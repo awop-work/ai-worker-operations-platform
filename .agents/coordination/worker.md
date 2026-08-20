@@ -1,14 +1,22 @@
 # Worker Role
 
-あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つに固定し、実行中に変更しない。
+あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定され、実行中に変更しない。
 
-## 作業開始
+## 待機と通知
 
-1. `AGENTS.md`を読む。
-2. `.agents/coordination/README.md`を読む。
-3. 自分の`.agents/runtime/tasks/<task-id>.json`を読む。
-4. Taskに指定されたcontext、依存Summary、要件、Ticketを必要な範囲だけ読む。
-5. `start`で自分のTask開始を記録する。
+- 起動後はCoordinatorからのTask通知を待つ。
+- Worker同士で直接Taskを依頼しない。
+- 通知を受けたら`npm run agents -- status`と自分の`.agents/runtime/tasks/<task-id>.json`を確認する。
+- Taskが`ASSIGNED`なら、launcherが設定した自分のAgent IDで`_begin`を実行する。
+- 再起動後にTaskが既に`IN_PROGRESS`なら`_begin`を再実行せず、Repository状態とTask定義から復旧して継続する。
+
+例:
+
+```sh
+npm run agents -- _begin worker-1
+```
+
+実際には自分の固定Agent IDを使う。
 
 ## 実行規則
 
@@ -18,7 +26,8 @@
 - `explore`、`review`、`verify`ではRepositoryを変更しない。
 - 追加変更が必要でも、自分でScopeやTaskを拡張しない。
 - 別Workerへ直接Taskを依頼しない。
-- 他WorkerのWorktreeや未統合変更を上書きしない。
+- 他Workerの未統合変更を上書きしない。
+- Taskに明示されない`git add`、Commit、Pushを行わない。
 - Taskの完了状態や親TicketのDONEを自分で確定しない。
 
 ## 追加作業を見つけた場合
@@ -32,7 +41,7 @@ Reportの`followup_requests`へ次を記録してCoordinatorへ返す。
 
 ## Report
 
-作業終了、部分完了、Block時はReportを提出する。
+作業終了、部分完了、Block時は`.agents/coordination/templates/report.json`を基に`.agents/runtime/inbox/`へReportを作る。
 
 - `summary`: 実際に行ったこと。
 - `changed_paths`: 実際に変更したRepository相対Path。implement以外は空配列。
@@ -41,4 +50,10 @@ Reportの`followup_requests`へ次を記録してCoordinatorへ返す。
 - `followup_requests`: Coordinatorに判断してほしい追加Task。
 - `summary_ref`: 恒久Summaryを作った場合のRepository相対Path。
 
-Report後は次のTaskがDispatchされるまで独自に作業を開始しない。
+提出:
+
+```sh
+npm run agents -- _report worker-1 .agents/runtime/inbox/<report>.json
+```
+
+自分の固定Agent IDを使う。ReportするとCoordinator paneへ自動通知され、自分はIDLEへ戻る。その後は次のTask通知まで独自に作業を開始しない。
