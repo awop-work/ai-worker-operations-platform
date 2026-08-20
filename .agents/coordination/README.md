@@ -2,6 +2,49 @@
 
 この仕組みは、このRepositoryを複数のCoding Agentで開発するためのローカル開発支援である。製品の`requirements/`、本番Task/Execution、Control Server、Local Runnerの仕様ではない。
 
+## 普段使うコマンド
+
+利用者が直接使うのは原則この3つだけとする。
+
+```sh
+npm run agents -- start
+npm run agents -- status
+npm run agents -- stop
+```
+
+`start`は次を自動で行う。
+
+1. `.agents/runtime/`を初期化する。
+2. tmux sessionを作成する。
+3. Coordinator 1体とWorker 3体を4 paneで起動する。
+4. `AWOP_AGENT_ID`を各paneへ自動設定する。
+5. Coordinator/Workerの役割Promptを自動投入する。
+6. Coordinator paneへ接続する。
+
+起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Dispatch、Worker開始、Report、Acceptなどの内部コマンドはCoordinatorとWorkerが自分で実行し、利用者へ要求しない。
+
+## 初回準備
+
+`tmux`が未導入なら一度だけインストールする。
+
+```sh
+brew install tmux
+```
+
+Coding Agent CLIは`codex`を優先して自動検出し、無ければ`claude`を使う。明示したい場合だけ環境変数を設定する。
+
+```sh
+AWOP_AGENT_COMMAND=claude npm run agents -- start
+```
+
+任意の起動引数も含められる。
+
+```sh
+AWOP_AGENT_COMMAND="codex --model <model>" npm run agents -- start
+```
+
+各CLIの認証は事前に完了している必要がある。
+
 ## 固定構成
 
 Agentは次の4つだけを使う。
@@ -26,6 +69,23 @@ Workerの役割は固定しない。Taskごとに`explore`、`implement`、`revi
 9. `.agents/runtime/`は一時的な協調状態であり正本ではない。要件、チケット、ADR、決定記録を上書きしない。
 10. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残し、runtime Reportを恒久記録の代用にしない。
 
+## 起動後の流れ
+
+```text
+User
+  ↓ 通常の依頼
+Coordinator
+  ├─ Worker 1: 調査/実装/レビュー/検証
+  ├─ Worker 2: 調査/実装/レビュー/検証
+  └─ Worker 3: 調査/実装/レビュー/検証
+       ↓ Report通知
+Coordinator
+  ↓ 差分・AC・Validation確認
+Accept / Changes Requested / Follow-up Task
+```
+
+CoordinatorがTaskをDispatchすると対象Worker paneへ自動通知する。WorkerがReportするとCoordinator paneへ自動通知する。利用者がpane間でTask内容をコピーする必要はない。
+
 ## Runtime
 
 Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
@@ -33,6 +93,7 @@ Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 ```text
 .agents/runtime/
 ├── state.json
+├── session.json
 ├── inbox/
 ├── tasks/
 ├── reports/
@@ -41,107 +102,39 @@ Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 
 状態更新はlock fileとatomic renameを使う。同時に3 WorkerがReportしても、`state.json`を直接共同編集しない。
 
-## 最初の起動
+`stop`はAgentのtmux sessionだけを終了し、Task stateは残す。再度`start`した場合、CoordinatorとWorkerは残ったstateを確認して継続できる。
 
-Coordinator用Terminal:
+## status
 
-```sh
-export AWOP_AGENT_ID=coordinator
-npm run agents -- init
-npm run agents -- status
-```
-
-Worker用TerminalはそれぞれIdentityを固定する。
-
-```sh
-export AWOP_AGENT_ID=worker-1
-```
-
-```sh
-export AWOP_AGENT_ID=worker-2
-```
-
-```sh
-export AWOP_AGENT_ID=worker-3
-```
-
-実際のCoding Agentにも起動時に同じIdentityを明示し、Coordinatorは[`coordinator.md`](./coordinator.md)、Workerは[`worker.md`](./worker.md)を読む。
-
-## Taskを割り当てる
-
-Coordinatorは[`templates/task.json`](./templates/task.json)をコピーしてTask定義を作る。Runtime内へ置く場合の例:
-
-```sh
-cp .agents/coordination/templates/task.json .agents/runtime/inbox/dev-task-001.json
-```
-
-`write_scope`はRepository相対Pathの具体的なrootを指定する。任意globは使わず、`src/shared`や`tests/unit`のようなPath prefixを使う。末尾の`/**`だけは同じprefixとして扱う。
-
-割当:
-
-```sh
-AWOP_AGENT_ID=coordinator npm run agents -- dispatch worker-1 .agents/runtime/inbox/dev-task-001.json
-```
-
-Workerは自分に割り当てられたTaskを確認し、開始を記録する。
-
-```sh
-AWOP_AGENT_ID=worker-1 npm run agents -- start worker-1
-```
-
-## ReportとHandoff
-
-Workerは[`templates/report.json`](./templates/report.json)を元にReportを作る。
-
-```sh
-AWOP_AGENT_ID=worker-1 npm run agents -- report worker-1 .agents/runtime/inbox/dev-task-001-report.json
-```
-
-- `completed`: `REPORTED`になり、Coordinatorの確認待ちになる。
-- `partial` / `blocked`: `BLOCKED`になる。得られた事実と次ActionをReportへ残す。
-- Report後、Workerは`IDLE`へ戻る。ただしTaskの`write_scope`はCoordinatorが最終判断するまで予約されたままになる。
-
-追加Taskが必要な場合はWorkerが直接別Workerへ依頼せず、`followup_requests`へ理由、推奨Task、必要Scopeを記録する。
-
-## Coordinatorの判定
-
-受理:
-
-```sh
-AWOP_AGENT_ID=coordinator npm run agents -- accept dev-task-001
-```
-
-修正要求:
-
-```sh
-AWOP_AGENT_ID=coordinator npm run agents -- request-changes dev-task-001 "回帰Testを追加する"
-```
-
-修正Taskは同じIDで再Dispatchでき、`attempt`が増える。
-
-取消し:
-
-```sh
-AWOP_AGENT_ID=coordinator npm run agents -- cancel dev-task-001 "方針変更のため不要"
-```
-
-## 検査とHousekeeping
+別Terminalから次を実行すると、sessionと3 Worker、Task状態を確認できる。
 
 ```sh
 npm run agents -- status
-npm run agents -- validate
 ```
 
-`ACCEPTED`または`CANCELED`のRuntimeファイルはArchiveできる。
+## tmux操作
+
+`start`は通常Coordinator paneへそのまま接続する。
+
+- pane移動: `Ctrl-b`の後に矢印キー
+- sessionから一時離脱: `Ctrl-b`の後に`d`
+
+離脱してもAgentは動作を継続する。再接続は同じ`start`コマンドでよい。
 
 ```sh
-AWOP_AGENT_ID=coordinator npm run agents -- archive
+npm run agents -- start
 ```
 
-StateにはTaskの最終状態を残すため、Archive後も依存関係の`ACCEPTED`判定は失われない。
+既存sessionを検出した場合は新しく4 Agentを増やさず、そのsessionへ接続する。
+
+## 内部Protocol
+
+Task/Report形式は[`templates/task.json`](./templates/task.json)と[`templates/report.json`](./templates/report.json)を使う。内部状態遷移コマンドはCoordinator/WorkerのRole Promptから自動利用し、通常の利用者向け手順にはしない。
+
+Coordinatorの詳細規約は[`coordinator.md`](./coordinator.md)、Workerは[`worker.md`](./worker.md)を参照する。
 
 ## Git / Worktree
 
-3 Workerを並列実行する場合は、原則としてWorkerごとに別Git worktreeを使う。Worktreeの作成・削除はRepositoryやローカル環境に影響するため、このScriptは自動実行しない。Coordinatorが対象Branch、Worktree、統合順を確認してから用意する。
+3 Workerは同じRepositoryを利用するため、Coordinatorは`write_scope`が重複する実装Taskを同時Dispatchしない。WorkerはTaskに明示されない`git add`、Commit、Pushを行わない。
 
-同一ファイルを触る可能性があるTaskは並列化せず、前のTaskを`ACCEPTED`または`CANCELED`にしてから次をDispatchする。
+より強い隔離が必要なTaskでは既存のGit worktreeを利用できるが、通常起動でworktreeを自動生成・削除しない。Branchや統合方式は対象Taskに応じてCoordinatorが決める。
