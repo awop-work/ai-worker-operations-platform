@@ -6,6 +6,18 @@
 
 この領域は、確定済み決定の実装対応を確認し、未決定事項を実装前に閉じるための作業である。ここでは本番機能を重複実装しない。5人日を超えるチケットはない。
 
+## 管理成果物
+
+- [A-01〜A-24 実装対応表](./A-DECISION-MAPPING.md)
+- [B-01〜B-08 決定管理簿](./open-decisions.md)
+
+次の検査はNode.js標準機能だけを使い、決定ID、必須欄、Ticket参照、正本との対応を確認する。
+
+```sh
+node implementation-tasks/13-decisions/check-decision-mapping.mjs
+node implementation-tasks/13-decisions/check-open-decisions.mjs
+```
+
 ## チケット
 
 | ID | チケット | 人日 | 主な依存 |
