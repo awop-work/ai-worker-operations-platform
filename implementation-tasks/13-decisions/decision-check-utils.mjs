@@ -29,6 +29,10 @@ export function isDecisionHash(value) {
   return /^sha256:[0-9a-f]{64}$/i.test(normalizeField(value));
 }
 
+export function isOpenDecisionHash(value) {
+  return normalizeField(value) === "-";
+}
+
 export function expandAcceptanceTargets(text) {
   const expanded = new Set();
   const source = String(text ?? "");
@@ -54,6 +58,7 @@ export function buildDecisionHash(fields) {
     ["decisionItems", normalizeField(fields.decisionItems)],
     ["affectedTickets", normalizeField(fields.affectedTickets)],
     ["initialValue", normalizeField(fields.initialValue)],
+    ["finalDecision", normalizeField(fields.finalDecision)],
     ["reflectedTargets", normalizeField(fields.reflectedTargets)],
   ]
     .map(([key, value]) => `${key}=${value}`)
@@ -66,6 +71,7 @@ export function validateApprovedDecision({
   currentRevision,
   currentOwner,
   currentReviews,
+  currentFinalDecision,
   currentHash,
   definitionFields,
   historyRows,
@@ -90,6 +96,10 @@ export function validateApprovedDecision({
 
   if (!sameRoleSet(latest.reviews, currentReviews)) {
     errors.push("必須Reviewが現在のsectionと最新承認履歴で一致しません");
+  }
+
+  if (normalizeField(latest.decision) !== normalizeField(currentFinalDecision)) {
+    errors.push("最終決定値が現在のsectionと最新承認履歴で一致しません");
   }
 
   const expectedHash = buildDecisionHash(definitionFields);

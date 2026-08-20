@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   isDecisionHash,
+  isOpenDecisionHash,
   isRevision,
   normalizeField,
   validateApprovedDecision,
@@ -107,6 +108,7 @@ const requiredFields = [
   "選択肢または決める項目",
   "影響チケット",
   "現行初期値",
+  "最終決定値",
   "承認記録",
   "Decision Hash",
   "反映先",
@@ -189,6 +191,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
   const decisionItems = getField("選択肢または決める項目");
   const affectedTickets = getField("影響チケット");
   const initialValue = getField("現行初期値");
+  const currentFinalDecision = getField("最終決定値");
   const approvalRecord = getField("承認記録");
   const currentHash = getField("Decision Hash");
   const reflectionTargets = getField("反映先");
@@ -245,9 +248,12 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     }
   }
 
-  if (status === "OPEN" && normalizeField(currentHash) !== "-") {
-    if (!isDecisionHash(currentHash)) {
-      errors.push(`${id}のOPEN状態のDecision Hashが不正です`);
+  if (status === "OPEN") {
+    if (!isOpenDecisionHash(currentHash)) {
+      errors.push(`${id}のOPEN状態のDecision Hashは-である必要があります`);
+    }
+    if (normalizeField(currentFinalDecision) !== "未承認") {
+      errors.push(`${id}のOPEN状態の最終決定値は未承認である必要があります`);
     }
   }
 
@@ -255,10 +261,17 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     if (approvalRecord.includes("未承認")) {
       errors.push(`${id}はAPPROVEDですが承認記録が未承認のままです`);
     }
+    if (
+      !currentFinalDecision ||
+      /^(未承認|未定|TBD|なし|-)$/.test(normalizeField(currentFinalDecision))
+    ) {
+      errors.push(`${id}はAPPROVEDですが最終決定値が未確定です`);
+    }
     const approvalErrors = validateApprovedDecision({
       currentRevision: revision,
       currentOwner,
       currentReviews,
+      currentFinalDecision,
       currentHash,
       definitionFields: {
         owner: currentOwner,
@@ -267,6 +280,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
         decisionItems,
         affectedTickets,
         initialValue,
+        finalDecision: currentFinalDecision,
         reflectedTargets,
       },
       historyRows,
