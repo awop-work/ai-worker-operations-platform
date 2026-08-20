@@ -18,11 +18,23 @@
 
 6人日以上のAWOP-01-02、AWOP-01-03、AWOP-01-04は親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
 
+## 分割済み子チケット
+
+子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。
+
+| 親 | 子 | 人日 | 子の依存 |
+| --- | --- | ---: | --- |
+| AWOP-01-02 | [AWOP-01-07](./tickets/AWOP-01-07-shared-envelope-types.md) | 3 | AWOP-01-01 |
+| AWOP-01-02 | [AWOP-01-08](./tickets/AWOP-01-08-operation-identity-validation.md) | 3 | AWOP-01-07 |
+| AWOP-01-03 | [AWOP-01-09](./tickets/AWOP-01-09-postgres-prisma-baseline.md) | 3 | AWOP-01-01 |
+| AWOP-01-03 | [AWOP-01-10](./tickets/AWOP-01-10-migration-constraints-recovery.md) | 3 | AWOP-01-09 |
+| AWOP-01-03 | [AWOP-01-11](./tickets/AWOP-01-11-test-db-concurrency.md) | 2 | AWOP-01-09、AWOP-01-10 |
+
 ## 推奨順
 
 1. AWOP-01-01を完了する。
-2. AWOP-01-02、AWOP-01-03、AWOP-01-06を並行して進める。
-3. 共有契約とDB基盤の固定後にAWOP-01-04とAWOP-01-05を進める。
+2. AWOP-01-07を完了してからAWOP-01-08を進め、AWOP-01-09を完了してからAWOP-01-10とAWOP-01-11を進める。
+3. AWOP-01-08の完了後にAWOP-01-06を進め、AWOP-01-08とAWOP-01-11の完了後にAWOP-01-04とAWOP-01-05を進める。
 
 ## 領域外
 

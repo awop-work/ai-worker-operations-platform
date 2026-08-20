@@ -1,0 +1,41 @@
+# AWOP-10-11: Staging Application・DB・Artifact配置
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：4人日
+- 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1
+- 対応AC：Release Readiness
+- 親チケット：AWOP-10-01
+- 依存：AWOP-10-10、B-07
+
+## 目的
+
+StagingのHTTPS入口の後段へ、Web、Controller、DB、Artifactを安全に配置する。
+
+## 対象
+
+- [ ] Next.js、Workflow Controller、PostgreSQL、Artifact VolumeをStagingへ配置する
+- [ ] Controllerを一台だけActiveにできる構成を確認する
+- [ ] DBとArtifactをInternetへ直接公開しない構成検査を追加する
+
+## 対象外
+
+- HTTPS入口、TLS更新、Caddy設定の変更
+- 契約先の決定前の外部Resource作成、複数VPS、Kubernetes
+
+## 受け入れ条件
+
+- [ ] HTTPS入口経由でWebとControllerへ接続できる
+- [ ] DBとArtifactへInternetから直接接続できない
+- [ ] Controllerが一台だけActiveになることを構成検査で確認できる
+- [ ] 外部Resource作成前に対象、設定、送信データの承認記録を確認できる
+
+## 検証
+
+- [ ] Staging構成検査
+- [ ] DBとArtifactの非公開確認
+- [ ] Active Controller重複の否定Test
+
+## 実装メモ
+
+AWOP-10-10の入口と親チケットの一台VPS構成を再利用する。DBやArtifactを公開するための追加Proxy、Cluster、Object Storage Adapterは作らない。

@@ -21,9 +21,18 @@
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
 
+## 分割済み子チケット
+
+子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。AWOP-10-01はB-07承認と外部Resource作成の許可が揃うまで着手しない。
+
+| 親 | 子 | 人日 | 子の依存 |
+| --- | --- | ---: | --- |
+| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 |
+| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 |
+
 ## 推奨順
 
-AWOP-10-01と02はPhase 1で開始する。Backup、Restore、Reconcileを閉じた後にRollback、監視、容量試験を行い、AWOP-10-09で技術手順を固定する。
+AWOP-10-10、AWOP-10-11の順でAWOP-10-01を完了し、AWOP-01-03の完了後にAWOP-10-02を開始する。Backup、Restore、Reconcileを閉じた後にRollback、監視、容量試験を行い、AWOP-10-09で技術手順を固定する。
 
 ## 領域外
 
