@@ -1,6 +1,6 @@
 # チケット開始順
 
-この一覧は、115チケットを着手可能になる順へ並べたものだ。チケットの要件、対象、受け入れ条件は変更しない。
+この一覧は、122チケットを着手可能になる順へ並べたものだ。チケットの要件、対象、受け入れ条件は変更しない。
 
 Waveは期間やSprintを表さない。担当者は、自分のチケットが参照する先行成果だけを確認する。前のWaveに未完了チケットがあっても、依存関係がなければ次のWaveを開始できる。同じWaveのチケットは、原則として並行開始できる。
 
@@ -13,6 +13,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - 正式なIntegration TestとAcceptance Evidenceは、実装済みの依存先を使って取得する
 
 この一覧とチケット本文に差がある場合は、要件定義とチケット本文を優先する。差を見つけた担当者は、実装前に依存またはWaveを更新する。
+
+分割済みの親チケットは実行単位として子チケットを掲載する。親チケットは子チケットの完了と親の受け入れ条件確認をまとめるGateであり、親自身を別の実装として並行開始しない。
 
 ## 区分
 
@@ -31,7 +33,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | Wave | 人日 | 決定と共通基盤 | 認証とRequest | Runnerと受領 | Workflow、Map、競合 | UIと運用 | 受入とRelease |
 | ---: | ---: | --- | --- | --- | --- | --- | --- |
 | W0 | 12 | [01-01](./01-system-boundary/tickets/AWOP-01-01.md)<br>[13-01](./13-decisions/tickets/AWOP-13-01-decision-mapping.md)<br>[13-02](./13-decisions/tickets/AWOP-13-02-open-decisions.md) | なし | なし | なし | なし | なし |
-| W1 | 37 | [01-02](./01-system-boundary/tickets/AWOP-01-02.md)<br>[01-03](./01-system-boundary/tickets/AWOP-01-03.md)<br>[13-03](./13-decisions/tickets/AWOP-13-03-deferred-items.md)<br>[13-04](./13-decisions/tickets/AWOP-13-04-runner-safety-spike.md)<br>[13-06](./13-decisions/tickets/AWOP-13-06-action-matrices.md)<br>[13-07](./13-decisions/tickets/AWOP-13-07-quality-decisions.md) | なし | なし | なし | [10-01](./10-deployment-and-quality/tickets/AWOP-10-01-staging-tls.md) | なし |
+| W1 | 37 | [01-07](./01-system-boundary/tickets/AWOP-01-07-shared-envelope-types.md)<br>[01-08](./01-system-boundary/tickets/AWOP-01-08-operation-identity-validation.md)<br>[01-09](./01-system-boundary/tickets/AWOP-01-09-postgres-prisma-baseline.md)<br>[01-10](./01-system-boundary/tickets/AWOP-01-10-migration-constraints-recovery.md)<br>[01-11](./01-system-boundary/tickets/AWOP-01-11-test-db-concurrency.md)<br>[13-03](./13-decisions/tickets/AWOP-13-03-deferred-items.md)<br>[13-04](./13-decisions/tickets/AWOP-13-04-runner-safety-spike.md)<br>[13-06](./13-decisions/tickets/AWOP-13-06-action-matrices.md)<br>[13-07](./13-decisions/tickets/AWOP-13-07-quality-decisions.md) | なし | なし | なし | [10-10](./10-deployment-and-quality/tickets/AWOP-10-10-staging-https-entry.md)<br>[10-11](./10-deployment-and-quality/tickets/AWOP-10-11-staging-services.md) | なし |
 | W2 | 39 | [01-05](./01-system-boundary/tickets/AWOP-01-05.md)<br>[01-06](./01-system-boundary/tickets/AWOP-01-06.md)<br>[13-05](./13-decisions/tickets/AWOP-13-05-concurrency-identity-spike.md) | なし | [05-01](./05-local-runner/tickets/AWOP-05-01.md) | なし | [10-02](./10-deployment-and-quality/tickets/AWOP-10-02-deploy-migrations.md) | なし |
 | W3 | 27 | [01-04](./01-system-boundary/tickets/AWOP-01-04.md)<br>[13-08](./13-decisions/tickets/AWOP-13-08-traceability-reestimate.md) | [02-01](./02-project-access/tickets/AWOP-02-01.md) | なし | なし | [10-06](./10-deployment-and-quality/tickets/AWOP-10-06-rollback.md) | なし |
 | W4 | 21 | なし | [02-02](./02-project-access/tickets/AWOP-02-02.md) | なし | [08-01](./08-maps/tickets/AWOP-08-01.md) | なし | [12-01](./12-acceptance-scenarios/tickets/AWOP-12-01-traceability.md) |
@@ -61,6 +63,16 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W28 | 12 | なし | なし | なし | なし | なし | [11-01](./11-release-plan/tickets/AWOP-11-01-release-candidate.md)<br>[11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md)<br>[12-07](./12-acceptance-scenarios/tickets/AWOP-12-07-security-recovery.md) |
 | W29 | 1 | なし | なし | なし | なし | なし | [12-08](./12-acceptance-scenarios/tickets/AWOP-12-08-evidence-report.md) |
 | W30 | 8 | なし | なし | なし | なし | なし | [11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)<br>[11-06](./11-release-plan/tickets/AWOP-11-06-rerelease.md) |
+
+## 子チケットGate
+
+| 親 | 子チケットの依存順 | 親の完了条件 |
+| --- | --- | --- |
+| AWOP-01-02 | AWOP-01-07 → AWOP-01-08 | 01-07、01-08の完了と共有契約全体の受け入れ確認 |
+| AWOP-01-03 | AWOP-01-09 → AWOP-01-10 → AWOP-01-11 | 01-09、01-10、01-11の完了とDB基盤全体の受け入れ確認 |
+| AWOP-10-01 | B-07承認 → AWOP-10-10 → AWOP-10-11 | 10-10、10-11の完了、外部Resource承認、Staging全体の受け入れ確認 |
+
+親チケットを依存先に指定する後続チケットは、対応する子チケットGateと親の受け入れ確認が完了するまで開始しない。
 
 ## 決定Gate
 

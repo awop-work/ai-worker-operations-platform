@@ -6,6 +6,14 @@
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1
 - 対応AC：Release Readiness
 - 依存：AWOP-01-01、B-07
+- 子チケット：AWOP-10-10、AWOP-10-11
+
+## 子チケット
+
+- [AWOP-10-10: Staging基盤とHTTPS入口](./AWOP-10-10-staging-https-entry.md)
+- [AWOP-10-11: Staging Application・DB・Artifact配置](./AWOP-10-11-staging-services.md)
+
+親チケットはB-07承認、外部Resource作成許可、二つの子チケットの完了後にRelease Readinessの受け入れ条件を確認して完了とする。
 
 ## 目的
 
