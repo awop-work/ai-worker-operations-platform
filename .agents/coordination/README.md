@@ -15,21 +15,58 @@ npm run agents -- stop
 `start`は次を自動で行う。
 
 1. `.agents/runtime/`を初期化する。
-2. tmux sessionを作成する。
-3. Coordinator 1体とWorker 3体を4 paneで起動する。
-4. `AWOP_AGENT_ID`を各paneへ自動設定する。
-5. Coordinator/Workerの役割Promptを自動投入する。
-6. Coordinator paneへ接続する。
+2. 実行中Terminalを判定する。
+3. WezTerm上ではWezTerm native pane、その他ではtmuxをフォールバックとして使う。
+4. Coordinator 1体とWorker 3体を4 paneで起動する。
+5. `AWOP_AGENT_ID`を各paneへ自動設定する。
+6. Coordinator/Workerの役割Promptを自動投入する。
+7. Coordinator paneを選択する。
 
 起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Dispatch、Worker開始、Report、Acceptなどの内部コマンドはCoordinatorとWorkerが自分で実行し、利用者へ要求しない。
 
-## 初回準備
+## Terminal
 
-`tmux`が未導入なら一度だけインストールする。
+### WezTerm
+
+普段WezTermを使っている場合、tmuxの追加インストールは不要である。
+
+```sh
+npm run agents -- start
+```
+
+`WEZTERM_PANE`または`TERM_PROGRAM=WezTerm`を検出すると、WezTerm CLIの`spawn`、`split-pane`、`send-text`、`kill-pane`を使って4 Agentを起動・通知・終了する。
+
+WezTerm CLIは次の順で探す。
+
+1. `AWOP_WEZTERM_COMMAND`
+2. `PATH`上の`wezterm`
+3. macOS標準配置の`/Applications/WezTerm.app/Contents/MacOS/wezterm`
+
+必要な場合だけ明示する。
+
+```sh
+AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm \
+  npm run agents -- start
+```
+
+### tmux fallback
+
+WezTerm以外のTerminalではtmuxをフォールバックとして使う。tmuxが未導入なら一度だけインストールする。
 
 ```sh
 brew install tmux
 ```
+
+Terminal transportを明示したい場合は次を使う。
+
+```sh
+AWOP_AGENT_TERMINAL=wezterm npm run agents -- start
+AWOP_AGENT_TERMINAL=tmux npm run agents -- start
+```
+
+既定値は`auto`である。
+
+## Coding Agent CLI
 
 Coding Agent CLIは`codex`を優先して自動検出し、無ければ`claude`を使う。明示したい場合だけ環境変数を設定する。
 
@@ -86,6 +123,8 @@ Accept / Changes Requested / Follow-up Task
 
 CoordinatorがTaskをDispatchすると対象Worker paneへ自動通知する。WorkerがReportするとCoordinator paneへ自動通知する。利用者がpane間でTask内容をコピーする必要はない。
 
+WezTerm native起動時も、既存のCoordinator/Worker状態管理は変更しない。内部通知だけをWezTermの`send-text`へ橋渡しするため、Task、Scope、依存関係、Acceptの不変条件はtmux利用時と同じである。
+
 ## Runtime
 
 Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
@@ -94,6 +133,7 @@ Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 .agents/runtime/
 ├── state.json
 ├── session.json
+├── bin/
 ├── inbox/
 ├── tasks/
 ├── reports/
@@ -102,30 +142,25 @@ Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 
 状態更新はlock fileとatomic renameを使う。同時に3 WorkerがReportしても、`state.json`を直接共同編集しない。
 
-`stop`はAgentのtmux sessionだけを終了し、Task stateは残す。再度`start`した場合、CoordinatorとWorkerは残ったstateを確認して継続できる。
+`stop`はAgent pane/sessionだけを終了し、Task stateは残す。再度`start`した場合、CoordinatorとWorkerは残ったstateを確認して継続できる。
 
 ## status
 
-別Terminalから次を実行すると、sessionと3 Worker、Task状態を確認できる。
+別Terminalから次を実行すると、Terminal transport、sessionと3 Worker、Task状態を確認できる。
 
 ```sh
 npm run agents -- status
 ```
 
-## tmux操作
+## 再接続
 
-`start`は通常Coordinator paneへそのまま接続する。
-
-- pane移動: `Ctrl-b`の後に矢印キー
-- sessionから一時離脱: `Ctrl-b`の後に`d`
-
-離脱してもAgentは動作を継続する。再接続は同じ`start`コマンドでよい。
+既存の4 Agent pane/sessionを検出した場合、`start`は新しいAgentを追加せず既存Coordinatorを再利用する。
 
 ```sh
 npm run agents -- start
 ```
 
-既存sessionを検出した場合は新しく4 Agentを増やさず、そのsessionへ接続する。
+WezTermではCoordinator paneをactivateする。tmuxでは既存sessionへattach/switchする。
 
 ## 内部Protocol
 
