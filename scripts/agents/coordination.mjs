@@ -12,12 +12,18 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import {
+  AGENT_IDS,
+  COORDINATOR_ID,
   RESERVED_SCOPE_STATES,
   WORKER_IDS,
   assertCanDispatch,
   assertChangedPathsWithinScope,
+  buildPaneShellCommand,
+  buildRolePrompt,
   createInitialState,
+  selectAgentCommand,
   validateReport,
   validateState,
   validateTaskDefinition,
@@ -26,11 +32,13 @@ import {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const runtime = join(root, ".agents/runtime");
 const statePath = join(runtime, "state.json");
+const sessionPath = join(runtime, "session.json");
 const lockPath = join(runtime, ".lock");
 const tasksDir = join(runtime, "tasks");
 const reportsDir = join(runtime, "reports");
 const archiveDir = join(runtime, "archive");
 const inboxDir = join(runtime, "inbox");
+const defaultSessionName = "awop-agents";
 
 function now() {
   return new Date().toISOString();
@@ -117,15 +125,156 @@ function requireActor(expected) {
   }
 }
 
-function commandInit() {
-  requireActor("coordinator");
+function execTmux(args, options = {}) {
+  const result = spawnSync("tmux", args, {
+    cwd: root,
+    encoding: "utf8",
+    stdio: options.stdio ?? "pipe",
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0 && !options.allowFailure) {
+    throw new Error(`tmux ${args.join(" ")} failed: ${(result.stderr || result.stdout || "unknown error").trim()}`);
+  }
+  return result;
+}
+
+function commandExists(command) {
+  const result = spawnSync("sh", ["-c", `command -v ${command} >/dev/null 2>&1`], { stdio: "ignore" });
+  return result.status === 0;
+}
+
+function requireTmux() {
+  if (!commandExists("tmux")) {
+    throw new Error("tmux is required. On macOS install it with: brew install tmux");
+  }
+}
+
+function sessionName() {
+  return process.env.AWOP_AGENT_SESSION?.trim() || defaultSessionName;
+}
+
+function tmuxSessionExists(name = sessionName()) {
+  if (!commandExists("tmux")) return false;
+  return execTmux(["has-session", "-t", name], { allowFailure: true }).status === 0;
+}
+
+function loadSessionMetadata() {
+  if (!existsSync(sessionPath)) return null;
+  try {
+    return readJson(sessionPath);
+  } catch {
+    return null;
+  }
+}
+
+function saveSessionMetadata(metadata) {
+  atomicWriteJson(sessionPath, metadata);
+}
+
+function availableAgentCommands() {
+  return ["codex", "claude"].filter(commandExists);
+}
+
+function sendPaneMessage(paneId, message) {
+  if (!paneId || !commandExists("tmux")) return false;
+  const literal = execTmux(["send-keys", "-t", paneId, "-l", message], { allowFailure: true });
+  if (literal.status !== 0) return false;
+  execTmux(["send-keys", "-t", paneId, "Enter"], { allowFailure: true });
+  return true;
+}
+
+function notifyAgent(agentId, message) {
+  if (!AGENT_IDS.includes(agentId)) return false;
+  const metadata = loadSessionMetadata();
+  if (!metadata || !tmuxSessionExists(metadata.session_name)) return false;
+  return sendPaneMessage(metadata.panes?.[agentId], message);
+}
+
+function attachSession(name) {
+  if (process.env.AWOP_AGENTS_NO_ATTACH === "1" || !process.stdin.isTTY || !process.stdout.isTTY) {
+    console.log(`agents are running in tmux session: ${name}`);
+    console.log(`attach manually with: tmux attach -t ${name}`);
+    return;
+  }
+  if (process.env.TMUX) {
+    execTmux(["switch-client", "-t", name], { stdio: "inherit" });
+    return;
+  }
+  execTmux(["attach-session", "-t", name], { stdio: "inherit" });
+}
+
+function launchAgents() {
+  requireTmux();
   ensureRuntime();
-  console.log(`agent coordination initialized: ${runtime}`);
+  const name = sessionName();
+  if (tmuxSessionExists(name)) {
+    console.log(`agent session already running: ${name}`);
+    attachSession(name);
+    return;
+  }
+
+  const agentCommand = selectAgentCommand(process.env.AWOP_AGENT_COMMAND, availableAgentCommands());
+  const panes = {};
+  const coordinatorCommand = buildPaneShellCommand(root, COORDINATOR_ID, agentCommand);
+  execTmux(["new-session", "-d", "-s", name, "-n", "agents", "-c", root, coordinatorCommand]);
+  panes[COORDINATOR_ID] = execTmux(["display-message", "-p", "-t", `${name}:0.0`, "#{pane_id}"]).stdout.trim();
+
+  for (const workerId of WORKER_IDS) {
+    const paneCommand = buildPaneShellCommand(root, workerId, agentCommand);
+    panes[workerId] = execTmux([
+      "split-window",
+      "-d",
+      "-P",
+      "-F",
+      "#{pane_id}",
+      "-t",
+      `${name}:0`,
+      "-c",
+      root,
+      paneCommand,
+    ]).stdout.trim();
+  }
+
+  execTmux(["select-layout", "-t", `${name}:0`, "tiled"]);
+  for (const agentId of AGENT_IDS) execTmux(["select-pane", "-t", panes[agentId], "-T", agentId], { allowFailure: true });
+  execTmux(["select-pane", "-t", panes[COORDINATOR_ID]]);
+
+  const metadata = {
+    version: 1,
+    session_name: name,
+    agent_command: agentCommand,
+    panes,
+    started_at: now(),
+    stopped_at: null,
+  };
+  saveSessionMetadata(metadata);
+
+  const bootDelay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
+  if (Number.isFinite(bootDelay) && bootDelay > 0) sleepSync(Math.min(bootDelay, 10_000));
+  for (const agentId of AGENT_IDS) sendPaneMessage(panes[agentId], buildRolePrompt(agentId));
+
+  console.log(`started Coordinator + 3 Workers using: ${agentCommand}`);
+  console.log(`tmux session: ${name}`);
+  attachSession(name);
+}
+
+function stopAgents() {
+  requireTmux();
+  const metadata = loadSessionMetadata();
+  const name = metadata?.session_name ?? sessionName();
+  if (!tmuxSessionExists(name)) {
+    console.log(`agent session is not running: ${name}`);
+    return;
+  }
+  execTmux(["kill-session", "-t", name]);
+  if (metadata) saveSessionMetadata({ ...metadata, stopped_at: now() });
+  console.log(`stopped agent session: ${name}`);
 }
 
 function commandDispatch(workerId, definitionPath) {
-  requireActor("coordinator");
-  if (!workerId || !definitionPath) throw new Error("usage: dispatch <worker-1|worker-2|worker-3> <task.json>");
+  requireActor(COORDINATOR_ID);
+  if (!workerId || !definitionPath) throw new Error("usage: _dispatch <worker-1|worker-2|worker-3> <task.json>");
+  let taskId;
   withLock(() => {
     const state = loadState();
     const definition = validateTaskDefinition(readJson(resolve(definitionPath)));
@@ -151,12 +300,14 @@ function commandDispatch(workerId, definitionPath) {
     state.workers[workerId] = { id: workerId, status: "BUSY", active_task: definition.id };
     atomicWriteJson(join(tasksDir, `${definition.id}.json`), state.tasks[definition.id]);
     saveState(state);
+    taskId = definition.id;
     console.log(`assigned ${definition.id} -> ${workerId} (attempt ${attempt})`);
   });
+  notifyAgent(workerId, `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read .agents/runtime/tasks/${taskId}.json and execute it according to worker.md.`);
 }
 
-function commandStart(workerId) {
-  if (!workerId) throw new Error("usage: start <worker-id>");
+function commandBegin(workerId) {
+  if (!workerId) throw new Error("usage: _begin <worker-id>");
   requireActor(workerId);
   withLock(() => {
     const state = loadState();
@@ -174,8 +325,10 @@ function commandStart(workerId) {
 }
 
 function commandReport(workerId, reportPath) {
-  if (!workerId || !reportPath) throw new Error("usage: report <worker-id> <report.json>");
+  if (!workerId || !reportPath) throw new Error("usage: _report <worker-id> <report.json>");
   requireActor(workerId);
+  let taskId;
+  let resultStatus;
   withLock(() => {
     const state = loadState();
     const report = validateReport(readJson(resolve(reportPath)));
@@ -195,13 +348,16 @@ function commandReport(workerId, reportPath) {
     releaseWorker(state, workerId, task.id);
     atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
     saveState(state);
+    taskId = task.id;
+    resultStatus = task.status;
     console.log(`${task.id} -> ${task.status}; ${workerId} is IDLE`);
   });
+  notifyAgent(COORDINATOR_ID, `${workerId} reported ${taskId} as ${resultStatus}. Inspect the stored report and actual repository diff, then accept, request changes, cancel, or dispatch follow-up work.`);
 }
 
 function commandAccept(taskId) {
-  requireActor("coordinator");
-  if (!taskId) throw new Error("usage: accept <task-id>");
+  requireActor(COORDINATOR_ID);
+  if (!taskId) throw new Error("usage: _accept <task-id>");
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -217,8 +373,8 @@ function commandAccept(taskId) {
 }
 
 function commandRequestChanges(taskId, note) {
-  requireActor("coordinator");
-  if (!taskId || !note) throw new Error("usage: request-changes <task-id> <note>");
+  requireActor(COORDINATOR_ID);
+  if (!taskId || !note) throw new Error("usage: _request-changes <task-id> <note>");
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -234,8 +390,8 @@ function commandRequestChanges(taskId, note) {
 }
 
 function commandCancel(taskId, note = "") {
-  requireActor("coordinator");
-  if (!taskId) throw new Error("usage: cancel <task-id> [note]");
+  requireActor(COORDINATOR_ID);
+  if (!taskId) throw new Error("usage: _cancel <task-id> [note]");
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -265,8 +421,12 @@ function commandValidate() {
 
 function commandStatus() {
   const state = loadState();
+  const metadata = loadSessionMetadata();
+  const name = metadata?.session_name ?? sessionName();
+  const running = tmuxSessionExists(name);
+  console.log(`Session: ${running ? "RUNNING" : "STOPPED"} (${name})${metadata?.agent_command ? ` command=${metadata.agent_command}` : ""}`);
   console.log("Agents");
-  console.log(`  coordinator: coordinator`);
+  console.log(`  coordinator: ${running ? "RUNNING" : "STOPPED"}`);
   for (const workerId of WORKER_IDS) {
     const worker = state.workers[workerId];
     console.log(`  ${workerId}: ${worker.status}${worker.active_task ? ` (${worker.active_task})` : ""}`);
@@ -280,7 +440,7 @@ function commandStatus() {
 }
 
 function commandArchive() {
-  requireActor("coordinator");
+  requireActor(COORDINATOR_ID);
   withLock(() => {
     const state = loadState();
     let archived = 0;
@@ -302,22 +462,23 @@ function commandArchive() {
 }
 
 function printUsage() {
-  console.log(`Usage:\n  coordination.mjs init\n  coordination.mjs dispatch <worker-id> <task.json>\n  coordination.mjs start <worker-id>\n  coordination.mjs report <worker-id> <report.json>\n  coordination.mjs accept <task-id>\n  coordination.mjs request-changes <task-id> <note>\n  coordination.mjs cancel <task-id> [note]\n  coordination.mjs status\n  coordination.mjs validate\n  coordination.mjs archive\n\nMutating coordinator commands require AWOP_AGENT_ID=coordinator.\nWorker start/report require AWOP_AGENT_ID matching the worker id.`);
+  console.log(`Usage:\n  npm run agents -- start\n  npm run agents -- status\n  npm run agents -- stop\n\nOptional environment:\n  AWOP_AGENT_COMMAND='codex'   # or claude / custom command\n  AWOP_AGENT_SESSION='awop-agents'\n  AWOP_AGENTS_NO_ATTACH=1\n\nInternal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
 
 const [command, ...args] = process.argv.slice(2);
 try {
   switch (command) {
-    case "init": commandInit(); break;
-    case "dispatch": commandDispatch(args[0], args[1]); break;
-    case "start": commandStart(args[0]); break;
-    case "report": commandReport(args[0], args[1]); break;
-    case "accept": commandAccept(args[0]); break;
-    case "request-changes": commandRequestChanges(args[0], args.slice(1).join(" ")); break;
-    case "cancel": commandCancel(args[0], args.slice(1).join(" ")); break;
+    case "start": launchAgents(); break;
     case "status": commandStatus(); break;
-    case "validate": commandValidate(); break;
-    case "archive": commandArchive(); break;
+    case "stop": stopAgents(); break;
+    case "_dispatch": commandDispatch(args[0], args[1]); break;
+    case "_begin": commandBegin(args[0]); break;
+    case "_report": commandReport(args[0], args[1]); break;
+    case "_accept": commandAccept(args[0]); break;
+    case "_request-changes": commandRequestChanges(args[0], args.slice(1).join(" ")); break;
+    case "_cancel": commandCancel(args[0], args.slice(1).join(" ")); break;
+    case "_validate": commandValidate(); break;
+    case "_archive": commandArchive(); break;
     case "help":
     case "--help":
     case "-h": printUsage(); break;
