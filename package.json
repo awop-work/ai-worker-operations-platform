@@ -1,0 +1,38 @@
+{
+  "name": "ai-worker-operations-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.9.0",
+  "engines": {
+    "node": ">=24.14.0 <25",
+    "npm": ">=11.9.0 <12"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "npm run build:web && npm run build:runner",
+    "build:web": "next build",
+    "build:runner": "tsc -p tsconfig.runner.json",
+    "start": "next start",
+    "start:runner": "node --env-file-if-exists=.env.runner.local dist/local-runner/main.js",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck:web && npm run typecheck:runner",
+    "typecheck:web": "tsc -p tsconfig.json --noEmit",
+    "typecheck:runner": "tsc -p tsconfig.runner.json --noEmit",
+    "test": "npm run build:runner && node --test tests/unit/*.test.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build:web"
+  },
+  "dependencies": {
+    "next": "^16.3.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.3.1",
+    "typescript": "^6.0.3"
+  }
+}

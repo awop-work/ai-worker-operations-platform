@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Next.js and TypeScript output
+.next/
+dist/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local configuration and logs
+.env*
+!.env.example
+!.env.runner.example
+*.log
+
+# Operating system files
+.DS_Store

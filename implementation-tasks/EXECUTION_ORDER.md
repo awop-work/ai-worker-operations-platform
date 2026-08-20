@@ -1,0 +1,93 @@
+# チケット開始順
+
+この一覧は、115チケットを着手可能になる順へ並べたものだ。チケットの要件、対象、受け入れ条件は変更しない。
+
+Waveは期間やSprintを表さない。担当者は、自分のチケットが参照する先行成果だけを確認する。前のWaveに未完了チケットがあっても、依存関係がなければ次のWaveを開始できる。同じWaveのチケットは、原則として並行開始できる。
+
+## 着手判定
+
+- チケット本文の明示依存と、この一覧の先行Gateを満たす
+- 依存先が未完了の場合は、固定済み契約とMockで代替できる範囲だけを開始する
+- 5人日を超える親チケットは、着手前に1〜5人日の子チケットへ分ける
+- Schema、状態、認可、外部操作の契約子チケットを実装子チケットより先に閉じる
+- 正式なIntegration TestとAcceptance Evidenceは、実装済みの依存先を使って取得する
+
+この一覧とチケット本文に差がある場合は、要件定義とチケット本文を優先する。差を見つけた担当者は、実装前に依存またはWaveを更新する。
+
+## 区分
+
+| Wave | 主な作業 | 区切り |
+| --- | --- | --- |
+| W0〜W3 | 決定、開発環境、共通契約、技術スパイク | Phase 0の決定と共通基盤を固定 |
+| W4〜W10 | 認証、Project、Request、Runner、Mapの基礎 | Task受領に必要な入力と通信を固定 |
+| W11〜W16 | 受領、Workflow、Conflict、Human Gate | 協調実行と検証契約を固定 |
+| W17〜W24 | Finalizer、Cancel、Map更新、画面結合 | Remote統合からDONEまでを接続 |
+| W25〜W30 | 障害試験、容量試験、Release | Release CandidateのEvidenceを固定 |
+
+## 開始Wave
+
+リンク表示では`AWOP-`を省略している。人日は同じWaveに置いた親チケットの標準工数合計であり、期間を表さない。
+
+| Wave | 人日 | 決定と共通基盤 | 認証とRequest | Runnerと受領 | Workflow、Map、競合 | UIと運用 | 受入とRelease |
+| ---: | ---: | --- | --- | --- | --- | --- | --- |
+| W0 | 12 | [01-01](./01-system-boundary/tickets/AWOP-01-01.md)<br>[13-01](./13-decisions/tickets/AWOP-13-01-decision-mapping.md)<br>[13-02](./13-decisions/tickets/AWOP-13-02-open-decisions.md) | なし | なし | なし | なし | なし |
+| W1 | 37 | [01-02](./01-system-boundary/tickets/AWOP-01-02.md)<br>[01-03](./01-system-boundary/tickets/AWOP-01-03.md)<br>[13-03](./13-decisions/tickets/AWOP-13-03-deferred-items.md)<br>[13-04](./13-decisions/tickets/AWOP-13-04-runner-safety-spike.md)<br>[13-06](./13-decisions/tickets/AWOP-13-06-action-matrices.md)<br>[13-07](./13-decisions/tickets/AWOP-13-07-quality-decisions.md) | なし | なし | なし | [10-01](./10-deployment-and-quality/tickets/AWOP-10-01-staging-tls.md) | なし |
+| W2 | 39 | [01-05](./01-system-boundary/tickets/AWOP-01-05.md)<br>[01-06](./01-system-boundary/tickets/AWOP-01-06.md)<br>[13-05](./13-decisions/tickets/AWOP-13-05-concurrency-identity-spike.md) | なし | [05-01](./05-local-runner/tickets/AWOP-05-01.md) | なし | [10-02](./10-deployment-and-quality/tickets/AWOP-10-02-deploy-migrations.md) | なし |
+| W3 | 27 | [01-04](./01-system-boundary/tickets/AWOP-01-04.md)<br>[13-08](./13-decisions/tickets/AWOP-13-08-traceability-reestimate.md) | [02-01](./02-project-access/tickets/AWOP-02-01.md) | なし | なし | [10-06](./10-deployment-and-quality/tickets/AWOP-10-06-rollback.md) | なし |
+| W4 | 21 | なし | [02-02](./02-project-access/tickets/AWOP-02-02.md) | なし | [08-01](./08-maps/tickets/AWOP-08-01.md) | なし | [12-01](./12-acceptance-scenarios/tickets/AWOP-12-01-traceability.md) |
+| W5 | 22 | なし | [02-03](./02-project-access/tickets/AWOP-02-03.md) | [05-02](./05-local-runner/tickets/AWOP-05-02.md) | なし | なし | [12-03](./12-acceptance-scenarios/tickets/AWOP-12-03-test-registry.md) |
+| W6 | 35 | なし | [02-04](./02-project-access/tickets/AWOP-02-04.md)<br>[02-05](./02-project-access/tickets/AWOP-02-05.md)<br>[02-07](./02-project-access/tickets/AWOP-02-07.md) | [05-03](./05-local-runner/tickets/AWOP-05-03.md) | なし | なし | なし |
+| W7 | 79 | なし | [02-06](./02-project-access/tickets/AWOP-02-06.md)<br>[02-08](./02-project-access/tickets/AWOP-02-08.md)<br>[03-01](./03-request-contract/tickets/AWOP-03-01.md)<br>[03-02](./03-request-contract/tickets/AWOP-03-02.md)<br>[03-04](./03-request-contract/tickets/AWOP-03-04.md) | [05-04](./05-local-runner/tickets/AWOP-05-04.md)<br>[05-07](./05-local-runner/tickets/AWOP-05-07.md) | なし | [09-01](./09-interface-and-artifacts/tickets/AWOP-09-01-internal-api-contracts.md)<br>[09-08](./09-interface-and-artifacts/tickets/AWOP-09-08-artifact-storage.md)<br>[09-10](./09-interface-and-artifacts/tickets/AWOP-09-10-audit-events.md) | なし |
+| W8 | 86 | なし | [03-03](./03-request-contract/tickets/AWOP-03-03.md)<br>[03-05](./03-request-contract/tickets/AWOP-03-05.md) | [05-05](./05-local-runner/tickets/AWOP-05-05.md)<br>[05-08](./05-local-runner/tickets/AWOP-05-08.md) | [08-02](./08-maps/tickets/AWOP-08-02.md) | [09-06](./09-interface-and-artifacts/tickets/AWOP-09-06-provider-permissions.md)<br>[09-07](./09-interface-and-artifacts/tickets/AWOP-09-07-invite-mail-adapter.md)<br>[10-03](./10-deployment-and-quality/tickets/AWOP-10-03-consistent-backups.md)<br>[10-07](./10-deployment-and-quality/tickets/AWOP-10-07-observability.md) | なし |
+| W9 | 73 | なし | [03-06](./03-request-contract/tickets/AWOP-03-06.md)<br>[03-07](./03-request-contract/tickets/AWOP-03-07.md) | [05-06](./05-local-runner/tickets/AWOP-05-06.md) | [04-01](./04-workflow/tickets/AWOP-04-01.md)<br>[07-01](./07-conflict-and-gates/tickets/AWOP-07-01.md)<br>[08-03](./08-maps/tickets/AWOP-08-03.md) | [09-09](./09-interface-and-artifacts/tickets/AWOP-09-09-secret-scanner.md)<br>[10-04](./10-deployment-and-quality/tickets/AWOP-10-04-restore-generation.md) | なし |
+| W10 | 81 | なし | [03-08](./03-request-contract/tickets/AWOP-03-08.md) | [05-09](./05-local-runner/tickets/AWOP-05-09.md) | [04-02](./04-workflow/tickets/AWOP-04-02.md)<br>[04-03](./04-workflow/tickets/AWOP-04-03.md)<br>[07-02](./07-conflict-and-gates/tickets/AWOP-07-02.md)<br>[08-04](./08-maps/tickets/AWOP-08-04.md) | [09-02](./09-interface-and-artifacts/tickets/AWOP-09-02-durable-runner-commands.md) | なし |
+| W11 | 46 | なし | なし | [05-10](./05-local-runner/tickets/AWOP-05-10.md) | [04-04](./04-workflow/tickets/AWOP-04-04.md)<br>[07-03](./07-conflict-and-gates/tickets/AWOP-07-03.md)<br>[08-05](./08-maps/tickets/AWOP-08-05.md) | [10-05](./10-deployment-and-quality/tickets/AWOP-10-05-runner-reconciliation.md) | なし |
+| W12 | 20 | なし | なし | [06-01](./06-task-assignment/tickets/AWOP-06-01.md) | [07-04](./07-conflict-and-gates/tickets/AWOP-07-04.md) | なし | [12-02](./12-acceptance-scenarios/tickets/AWOP-12-02-e2e-fixtures.md) |
+| W13 | 20 | なし | なし | [06-02](./06-task-assignment/tickets/AWOP-06-02.md) | [07-06](./07-conflict-and-gates/tickets/AWOP-07-06.md) | なし | なし |
+| W14 | 53 | なし | なし | [06-03](./06-task-assignment/tickets/AWOP-06-03.md)<br>[06-04](./06-task-assignment/tickets/AWOP-06-04.md)<br>[06-05](./06-task-assignment/tickets/AWOP-06-05.md)<br>[06-07](./06-task-assignment/tickets/AWOP-06-07.md) | [04-05](./04-workflow/tickets/AWOP-04-05.md)<br>[07-07](./07-conflict-and-gates/tickets/AWOP-07-07.md)<br>[07-10](./07-conflict-and-gates/tickets/AWOP-07-10.md) | なし | なし |
+| W15 | 60 | なし | なし | [06-06](./06-task-assignment/tickets/AWOP-06-06.md) | [04-06](./04-workflow/tickets/AWOP-04-06.md)<br>[07-05](./07-conflict-and-gates/tickets/AWOP-07-05.md)<br>[07-09](./07-conflict-and-gates/tickets/AWOP-07-09.md) | [09-03](./09-interface-and-artifacts/tickets/AWOP-09-03-project-dashboard.md)<br>[09-04](./09-interface-and-artifacts/tickets/AWOP-09-04-action-screens.md) | なし |
+| W16 | 29 | なし | なし | [06-08](./06-task-assignment/tickets/AWOP-06-08.md) | [04-07](./04-workflow/tickets/AWOP-04-07.md)<br>[07-08](./07-conflict-and-gates/tickets/AWOP-07-08.md)<br>[08-06](./08-maps/tickets/AWOP-08-06.md) | なし | なし |
+| W17 | 18 | なし | なし | なし | [04-08](./04-workflow/tickets/AWOP-04-08.md) | なし | なし |
+| W18 | 24 | なし | なし | なし | [04-09](./04-workflow/tickets/AWOP-04-09.md)<br>[07-11](./07-conflict-and-gates/tickets/AWOP-07-11.md) | なし | なし |
+| W19 | 14 | なし | なし | なし | [04-10](./04-workflow/tickets/AWOP-04-10.md) | なし | なし |
+| W20 | 24 | なし | なし | なし | [07-12](./07-conflict-and-gates/tickets/AWOP-07-12.md)<br>[08-07](./08-maps/tickets/AWOP-08-07.md) | なし | なし |
+| W21 | 12 | なし | なし | なし | [08-08](./08-maps/tickets/AWOP-08-08.md) | なし | [12-05](./12-acceptance-scenarios/tickets/AWOP-12-05-runner-faults.md) |
+| W22 | 10 | なし | なし | なし | [08-09](./08-maps/tickets/AWOP-08-09.md) | なし | なし |
+| W23 | 20 | なし | なし | なし | [04-11](./04-workflow/tickets/AWOP-04-11.md) | なし | なし |
+| W24 | 26 | なし | なし | なし | [04-12](./04-workflow/tickets/AWOP-04-12.md) | [09-05](./09-interface-and-artifacts/tickets/AWOP-09-05-evidence-screens.md) | なし |
+| W25 | 17 | なし | なし | なし | なし | [09-11](./09-interface-and-artifacts/tickets/AWOP-09-11-ui-quality.md) | [12-04](./12-acceptance-scenarios/tickets/AWOP-12-04-concurrency-faults.md)<br>[12-06](./12-acceptance-scenarios/tickets/AWOP-12-06-git-reconciliation.md) |
+| W26 | 16 | なし | なし | なし | なし | [10-08](./10-deployment-and-quality/tickets/AWOP-10-08-capacity-test.md) | [11-02](./11-release-plan/tickets/AWOP-11-02-demo-reset.md)<br>[11-04](./11-release-plan/tickets/AWOP-11-04-new-user-rehearsal.md) |
+| W27 | 8 | なし | なし | なし | なし | [10-09](./10-deployment-and-quality/tickets/AWOP-10-09-security-recovery.md) | なし |
+| W28 | 12 | なし | なし | なし | なし | なし | [11-01](./11-release-plan/tickets/AWOP-11-01-release-candidate.md)<br>[11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md)<br>[12-07](./12-acceptance-scenarios/tickets/AWOP-12-07-security-recovery.md) |
+| W29 | 1 | なし | なし | なし | なし | なし | [12-08](./12-acceptance-scenarios/tickets/AWOP-12-08-evidence-report.md) |
+| W30 | 8 | なし | なし | なし | なし | なし | [11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)<br>[11-06](./11-release-plan/tickets/AWOP-11-06-rerelease.md) |
+
+## 決定Gate
+
+AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08を自動的に確定しない。次のチケットへ進む前に、該当値の承認記録を確認する。
+
+| 決定 | 適用前に確認するチケット |
+| --- | --- |
+| B-01 Service名とDomain | AWOP-09-04、AWOP-10-01、公開画面の文言確定 |
+| B-02 Capability初期値 | AWOP-02-04、AWOP-06-01 |
+| B-03 Cancel後処理 | AWOP-12-05の正式なE2E |
+| B-04 Artifact保持と暗号化 | AWOP-09-08、AWOP-10-03 |
+| B-05 Git自動化初期値 | AWOP-04-10、AWOP-09-04 |
+| B-06 Runner配布と署名 | AWOP-05-10 |
+| B-07 VPS、Domain、Backup先 | AWOP-10-01、AWOP-10-03 |
+| B-08 Heartbeatなどの時間値 | AWOP-05-10、AWOP-12-05の合否判定 |
+
+外部のVPS、Domain、Mail、Git Service、Backup、Code Signingへ接続または送信する作業は、この開始順だけでは承認済みにならない。対象、送信データ、変更内容について別途承認を得る。
+
+## 契約Gate
+
+次の親チケットは相互の契約を参照する。親チケット同士を待たせず、契約子チケットを先に作る。
+
+- AWOP-13-04の実現可能性確認をAWOP-05-01へ引き継ぐ。同じmacOS実験とEvidenceを二重に作らない
+- W16でAWOP-04-08とAWOP-08-06のVerified Impact参照Schemaを固定し、AWOP-08-06、AWOP-04-08の順に結合する
+- AWOP-04-11のIntegration Evidence入力契約をW20より前に固定し、AWOP-08-07とAWOP-08-09を完了してからAWOP-04-11を閉じる
+- AWOP-04-11とAWOP-09-05のIntegration Confirmation契約を先に固定し、画面結合はW24で行う
+
+## 再実行
+
+AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。
