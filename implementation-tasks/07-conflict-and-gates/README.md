@@ -1,0 +1,40 @@
+# IP-07 競合、範囲変更、Human Gate
+
+- 要件：[07 競合、範囲変更、Human Gate](../../requirements/07-conflict-and-gates.md)
+- 実装計画：[IP-07 競合、範囲変更、Human Gate](../../implementation-plan.md#ip-07-競合範囲変更human-gate)
+- 標準工数：125人日
+
+## チケット
+
+| ID | チケット | 工数 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-07-01 | [Version固定Conflict入力](./tickets/AWOP-07-01.md) | 10 | AWOP-08-01、IP-01、IP-03 |
+| AWOP-07-02 | [READとWRITEの機械判定](./tickets/AWOP-07-02.md) | 12 | AWOP-07-01、AWOP-08-03 |
+| AWOP-07-03 | [判定結果、理由、適用](./tickets/AWOP-07-03.md) | 10 | AWOP-07-02 |
+| AWOP-07-04 | [Explore、未登録Repository、Review、Humanの振り分け](./tickets/AWOP-07-04.md) | 10 | AWOP-07-03、IP-04 |
+| AWOP-07-05 | [FIFOと再判定](./tickets/AWOP-07-05.md) | 8 | AWOP-07-03、AWOP-06-05 |
+| AWOP-07-06 | [Conflict ReviewとSupervisor連携](./tickets/AWOP-07-06.md) | 10 | AWOP-07-04、IP-04 |
+| AWOP-07-07 | [Human Gate lifecycle](./tickets/AWOP-07-07.md) | 14 | AWOP-07-06、IP-02 |
+| AWOP-07-08 | [Blockerと回復手順](./tickets/AWOP-07-08.md) | 8 | AWOP-07-05、AWOP-07-07 |
+| AWOP-07-09 | [実行中の範囲追加](./tickets/AWOP-07-09.md) | 9 | AWOP-07-07、AWOP-05-09、IP-04 |
+| AWOP-07-10 | [異なる責務の子Task分割](./tickets/AWOP-07-10.md) | 6 | AWOP-07-06、IP-03、IP-04 |
+| AWOP-07-11 | [Cancel状態機械とCancel Review](./tickets/AWOP-07-11.md) | 14 | AWOP-07-08、AWOP-05-09、AWOP-06-06、IP-04 |
+| AWOP-07-12 | [Remote Close、Delete、Revertとstale障害試験](./tickets/AWOP-07-12.md) | 14 | AWOP-07-11、IP-04 Finalizer |
+| **合計** |  | **125** |  |
+
+## 推奨順
+
+1. AWOP-08-01のMapとEvidence Schemaを受け、AWOP-07-01からAWOP-07-03をIP-07Aとして先行する。
+2. IP-07AをAWOP-06-01へ渡し、Task受領Transactionと結合する。
+3. AWOP-07-04からAWOP-07-06で、機械判定では決められない入力の行き先を閉じる。
+4. AWOP-07-07とAWOP-07-08でHuman GateとBlockerを実装する。
+5. AWOP-07-09とAWOP-07-10を並行し、最後にAWOP-07-11、AWOP-07-12でCancelを閉じる。
+
+IP-07AはVersion固定した入力に対する副作用のない判定までとし、IP-06より先に提供する。受領や再開へ判定を適用する時は、IP-06がDB上の最新Versionを再確認する。
+
+## 領域外
+
+- Supervisor、Explore Worker、Finalizerの役割実装はIP-04で扱う。IP-07は構造化した依頼と結果を使う。
+- Map、Analyzer、Task Impactの生成はIP-08で扱う。
+- Human Gate、Blocker、Cancel Reviewの画面ComponentはIP-09で扱う。
+- 複数領域をまたぐ競合、Cancel、Remote操作の公開判定E2EはIP-12で扱う。

@@ -1,0 +1,39 @@
+# AWOP-09-03: Project DashboardとTask画面
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：14人日
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.2
+- 対応AC：AC-03、AC-04、AC-07、AC-08、AC-14、AC-18
+- 依存：AWOP-09-01、AWOP-03〜AWOP-08のRead Model
+
+## 目的
+
+利用者がTaskの状態、担当、待機理由、次の操作を一画面から判断できるようにする。
+
+## 対象
+
+- [ ] Project一覧、Task Board、Task Detailを実装する
+- [ ] 表示状態、内部工程、Task Group、依存、Queue順、競合を表示する
+- [ ] Runner、Human Gate、再開可否、Cancelの操作状態を表示する
+
+## 対象外
+
+- 進捗率
+- Task状態や受領可否のDomain判定
+
+## 受け入れ条件
+
+- [ ] WAITINGに理由、次の操作者、解除手順を表示する
+- [ ] disabled操作に競合相手または不足条件を表示する
+- [ ] 権限のない操作と他ProjectのTaskを表示しない
+
+## 検証
+
+- [ ] Role別Component Test
+- [ ] Task状態ごとの表示Test
+- [ ] 再接続、再開可能、Cancel Reviewの画面Test
+
+## 実装メモ
+
+表示用の変換はRead Modelへ寄せ、画面内でWorkflow規則を再実装しない。

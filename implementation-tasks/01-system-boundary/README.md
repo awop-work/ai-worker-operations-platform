@@ -1,0 +1,32 @@
+# 01 システム境界と共通基盤
+
+- 対応要件：[01 サービス概要とシステム境界](../../requirements/01-overview.md)
+- 実装計画：[IP-01 システム境界と共通基盤](../../implementation-plan.md#ip-01-システム境界と共通基盤)
+- 標準工数：35人日
+
+## チケット
+
+| ID | 題名 | 人日 | 依存 | ファイル |
+| --- | --- | ---: | --- | --- |
+| AWOP-01-01 | RepositoryとTooling基盤 | 5 | なし | [AWOP-01-01](./tickets/AWOP-01-01.md) |
+| AWOP-01-02 | 共有IDと通信契約 | 6 | AWOP-01-01 | [AWOP-01-02](./tickets/AWOP-01-02.md) |
+| AWOP-01-03 | PostgreSQL、Prisma、Migration基盤 | 8 | AWOP-01-01 | [AWOP-01-03](./tickets/AWOP-01-03.md) |
+| AWOP-01-04 | Project Scope、Version、復元世代の共通永続化 | 6 | AWOP-01-02、AWOP-01-03、IP-13初期決定 | [AWOP-01-04](./tickets/AWOP-01-04.md) |
+| AWOP-01-05 | 状態機械Test Harness | 5 | AWOP-01-02、AWOP-01-03 | [AWOP-01-05](./tickets/AWOP-01-05.md) |
+| AWOP-01-06 | 構造化Log、Correlation、Secret伏字 | 5 | AWOP-01-01、AWOP-01-02 | [AWOP-01-06](./tickets/AWOP-01-06.md) |
+| **合計** |  | **35** |  |  |
+
+6人日以上のAWOP-01-02、AWOP-01-03、AWOP-01-04は親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
+
+## 推奨順
+
+1. AWOP-01-01を完了する。
+2. AWOP-01-02、AWOP-01-03、AWOP-01-06を並行して進める。
+3. 共有契約とDB基盤の固定後にAWOP-01-04とAWOP-01-05を進める。
+
+## 領域外
+
+- Project、認証、Role、Capabilityの業務実装は領域02で扱う。
+- Workflowの状態とWorkerの実行契約は領域04、Runner processとOperation Journalは領域05で扱う。
+- Mapは領域08、画面Componentと通信Endpointは領域09で扱う。
+- Human GateとCancelは領域07、横断E2Eは領域12で扱う。

@@ -1,0 +1,39 @@
+# AWOP-09-01: BrowserとRunnerの内部API契約
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：10人日
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
+- 対応AC：AC-03、AC-08、AC-13、AC-17、20.1
+- 依存：AWOP-01-02、AWOP-02-07
+
+## 目的
+
+BrowserとRunnerが同じ認可、Version、Error規則でControl Serverを利用できるようにする。
+
+## 対象
+
+- [ ] Browser SessionとRunner Credentialの認証境界を分ける
+- [ ] Request、Response、Error Code、Schema Version、Size上限を定義する
+- [ ] Project Scopeと対象Entityの対応を全Endpointで検査する
+
+## 対象外
+
+- 外部プログラム向けAPI Token
+- 各Domainの状態変更規則
+
+## 受け入れ条件
+
+- [ ] 未参加Projectや失効Runnerからの要求を、存在を推測できない応答で拒否する
+- [ ] 未対応Versionと不正Payloadを状態変更前に拒否する
+- [ ] ErrorへSecret、Token、ローカル絶対Pathを含めない
+
+## 検証
+
+- [ ] API契約Test
+- [ ] BrowserとRunnerの認可否定Test
+- [ ] Size上限とSchema不正のTest
+
+## 実装メモ
+
+一つのSchema定義からServer検証とClient型を生成し、Browser用とRunner用の認証Middlewareだけを分ける。

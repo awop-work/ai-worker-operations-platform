@@ -1,0 +1,31 @@
+# 12 受け入れシナリオ
+
+- 対応要件：[12 受け入れシナリオ](../../requirements/12-acceptance-scenarios.md)
+- 実装計画：[IP-12](../../implementation-plan.md)
+- 標準工数：25人日
+
+この領域では複数領域をまたぐE2E、障害注入、Release Evidenceだけを扱う。各機能のUnit Testと局所Integration Testは各領域チケットへ含める。
+
+## チケット
+
+| ID | チケット | 人日 | 主な依存 |
+| --- | --- | ---: | --- |
+| AWOP-12-01 | [要件、AC、Test、Evidence対応表](./tickets/AWOP-12-01-traceability.md) | 3 | AWOP-13-08 |
+| AWOP-12-02 | [再現可能なE2E Fixture](./tickets/AWOP-12-02-e2e-fixtures.md) | 4 | AWOP-01、AWOP-02、AWOP-05 |
+| AWOP-12-03 | [AC Test Registryと自動・手動分類](./tickets/AWOP-12-03-test-registry.md) | 3 | AWOP-12-01 |
+| AWOP-12-04 | [同時実行とstale障害注入](./tickets/AWOP-12-04-concurrency-faults.md) | 4 | AWOP-04、AWOP-06、AWOP-07 |
+| AWOP-12-05 | [Runner切断、Checkpoint、Cancel試験](./tickets/AWOP-12-05-runner-faults.md) | 4 | AWOP-05、AWOP-07 |
+| AWOP-12-06 | [Git Remote変更とReconcile試験](./tickets/AWOP-12-06-git-reconciliation.md) | 3 | AWOP-04、AWOP-05 |
+| AWOP-12-07 | [Backup、Security、Egress否定試験](./tickets/AWOP-12-07-security-recovery.md) | 3 | AWOP-09、AWOP-10 |
+| AWOP-12-08 | [結果とEvidence Report](./tickets/AWOP-12-08-evidence-report.md) | 1 | AWOP-12-03〜07 |
+| **合計** |  | **25** |  |
+
+## 推奨順
+
+AWOP-12-01〜03はPhase 0から準備する。機能完成後に04〜07を並行実行し、08でRelease Candidate単位の結果を固定する。
+
+## 領域外
+
+- 各機能のUnit Test
+- 個別画面のComponent Test
+- 不合格を回避するための要件緩和

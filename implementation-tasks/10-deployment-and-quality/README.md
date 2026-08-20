@@ -1,0 +1,33 @@
+# 10 デプロイと非機能要件
+
+- 対応要件：[10 デプロイ構成と非機能要件](../../requirements/10-deployment-and-quality.md)
+- 実装計画：[IP-10](../../implementation-plan.md)
+- 標準工数：75人日
+
+5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPO、RTO、容量、性能、Alertの数値はAWOP-13-07の承認前に固定しない。
+
+## チケット
+
+| ID | チケット | 人日 | 主な依存 |
+| --- | --- | ---: | --- |
+| AWOP-10-01 | [Staging、Caddy、TLS](./tickets/AWOP-10-01-staging-tls.md) | 8 | AWOP-01-01、B-07 |
+| AWOP-10-02 | [再現可能なDeployとMigration](./tickets/AWOP-10-02-deploy-migrations.md) | 8 | AWOP-01-03、AWOP-10-01 |
+| AWOP-10-03 | [DBとArtifactの整合Backup](./tickets/AWOP-10-03-consistent-backups.md) | 10 | AWOP-09-08、AWOP-13-07 |
+| AWOP-10-04 | [Restore世代と旧認証の失効](./tickets/AWOP-10-04-restore-generation.md) | 10 | AWOP-01-04、AWOP-10-03 |
+| AWOP-10-05 | [Runner再認証と状態照合](./tickets/AWOP-10-05-runner-reconciliation.md) | 8 | AWOP-05-09、AWOP-10-04 |
+| AWOP-10-06 | [RollbackとMigration障害](./tickets/AWOP-10-06-rollback.md) | 8 | AWOP-10-02 |
+| AWOP-10-07 | [Metrics、Alert、秘密非記録](./tickets/AWOP-10-07-observability.md) | 7 | AWOP-09-10、AWOP-13-07 |
+| AWOP-10-08 | [Load、Soak、2GB構成判定](./tickets/AWOP-10-08-capacity-test.md) | 8 | AWOP-10-01、AWOP-13-07 |
+| AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
+| **合計** |  | **75** |  |
+
+## 推奨順
+
+AWOP-10-01と02はPhase 1で開始する。Backup、Restore、Reconcileを閉じた後にRollback、監視、容量試験を行い、AWOP-10-09で技術手順を固定する。
+
+## 領域外
+
+- 本番事業者との契約と費用支払い
+- Release Candidateの選定と展示手順
+- 複数Active ControllerやKubernetes
+- Object Storageへの移行

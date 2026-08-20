@@ -1,0 +1,34 @@
+# 13 決定事項と技術スパイク
+
+- 対応要件：[13 決定事項](../../requirements/13-decisions.md)
+- 実装計画：[IP-13](../../implementation-plan.md)
+- 標準工数：30人日
+
+この領域は、確定済み決定の実装対応を確認し、未決定事項を実装前に閉じるための作業である。ここでは本番機能を重複実装しない。5人日を超えるチケットはない。
+
+## チケット
+
+| ID | チケット | 人日 | 主な依存 |
+| --- | --- | ---: | --- |
+| AWOP-13-01 | [確定済み決定A-01〜A-24の実装対応表](./tickets/AWOP-13-01-decision-mapping.md) | 4 | なし |
+| AWOP-13-02 | [未決定事項B-01〜B-08の決定管理](./tickets/AWOP-13-02-open-decisions.md) | 3 | なし |
+| AWOP-13-03 | [検討事項C-01〜C-08の除外と代替動作](./tickets/AWOP-13-03-deferred-items.md) | 2 | AWOP-13-01 |
+| AWOP-13-04 | [Runner安全境界の技術スパイク](./tickets/AWOP-13-04-runner-safety-spike.md) | 5 | AWOP-13-01 |
+| AWOP-13-05 | [DB排他と内容同一性の技術スパイク](./tickets/AWOP-13-05-concurrency-identity-spike.md) | 5 | AWOP-13-01 |
+| AWOP-13-06 | [認証失効、複数Runner、Task Group規則の決定](./tickets/AWOP-13-06-action-matrices.md) | 4 | AWOP-13-02 |
+| AWOP-13-07 | [検証、監査、容量、復旧、保持条件の決定](./tickets/AWOP-13-07-quality-decisions.md) | 4 | AWOP-13-02 |
+| AWOP-13-08 | [安定要件ID、追跡表、再見積もり](./tickets/AWOP-13-08-traceability-reestimate.md) | 3 | AWOP-13-01〜AWOP-13-07 |
+| **合計** |  | **30** |  |
+
+## 推奨順
+
+1. AWOP-13-01〜03で決定済み、未決定、初期Release外を分ける。
+2. AWOP-13-04とAWOP-13-05で高リスクな実現方式だけを検証する。
+3. AWOP-13-06とAWOP-13-07を承認し、AWOP-13-08で要件とチケットを結び直す。
+
+## 領域外
+
+- 各機能領域の本番実装
+- P1候補の先行実装
+- 承認者の合意が必要な数値や方針の推測による確定
+- 技術スパイク用コードの無条件な製品コード転用

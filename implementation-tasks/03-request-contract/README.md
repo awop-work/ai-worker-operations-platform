@@ -1,0 +1,34 @@
+# 03 RequestとTask Contract
+
+- 対応要件：[03 用語、Request、Task Contract](../../requirements/03-request-contract.md)
+- 実装計画：[IP-03 RequestとTask Contract](../../implementation-plan.md#ip-03-requestとtask-contract)
+- 標準工数：45人日
+
+## チケット
+
+| ID | 題名 | 人日 | 依存 | ファイル |
+| --- | --- | ---: | --- | --- |
+| AWOP-03-01 | Request状態と非公開Conversation | 7 | AWOP-01-03、AWOP-01-04、AWOP-02-07 | [AWOP-03-01](./tickets/AWOP-03-01.md) |
+| AWOP-03-02 | Requester Runner向けSupervisor契約 | 5 | AWOP-01-02、AWOP-02-01、AWOP-02-07 | [AWOP-03-02](./tickets/AWOP-03-02.md) |
+| AWOP-03-03 | ClarifyingとContract Draft | 7 | AWOP-03-01、AWOP-03-02 | [AWOP-03-03](./tickets/AWOP-03-03.md) |
+| AWOP-03-04 | Task Contract必須Schema | 7 | AWOP-01-03、AWOP-02-02、AWOP-02-04 | [AWOP-03-04](./tickets/AWOP-03-04.md) |
+| AWOP-03-05 | 不可変VersionとApproval | 7 | AWOP-03-01、AWOP-03-04、AWOP-02-07 | [AWOP-03-05](./tickets/AWOP-03-05.md) |
+| AWOP-03-06 | Contract、Plan、Task範囲包含検査 | 5 | AWOP-03-04、AWOP-03-05 | [AWOP-03-06](./tickets/AWOP-03-06.md) |
+| AWOP-03-07 | 承認後の公開Projection | 4 | AWOP-03-05、AWOP-02-07 | [AWOP-03-07](./tickets/AWOP-03-07.md) |
+| AWOP-03-08 | 再承認とWAITING連携 | 3 | AWOP-03-05、AWOP-03-06、AWOP-04-01 | [AWOP-03-08](./tickets/AWOP-03-08.md) |
+| **合計** |  | **45** |  |  |
+
+6人日以上のAWOP-03-01、AWOP-03-03、AWOP-03-04、AWOP-03-05は親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
+
+## 推奨順
+
+1. AWOP-03-01、AWOP-03-02、AWOP-03-04を並行して進める。
+2. AWOP-03-03とAWOP-03-05を進める。
+3. 承認済みVersionの固定後にAWOP-03-06とAWOP-03-07を進める。
+4. 領域04のTask状態契約が固定された後にAWOP-03-08を結合する。
+
+## 領域外
+
+- Supervisor、Worker、Task状態機械は領域04で扱い、Runner processとOperation Journalは領域05で扱う。
+- Mapは領域08、Human GateとCancelは領域07、画面Componentは領域09で扱う。
+- 横断E2EとRelease Evidenceは領域12で扱う。

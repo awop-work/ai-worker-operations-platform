@@ -1,0 +1,37 @@
+# IP-06 Task受領とTask Group
+
+- 要件：[06 Task受領とTask Group](../../requirements/06-task-assignment.md)
+- 実装計画：[IP-06 Task受領とTask Group](../../implementation-plan.md#ip-06-task受領とtask-group)
+- 標準工数：45人日
+
+## チケット
+
+| ID | チケット | 工数 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-06-01 | [受領Eligibility predicate](./tickets/AWOP-06-01.md) | 6 | AWOP-07-03、AWOP-08-03 |
+| AWOP-06-02 | [Claim、Lease、Reservation、Executionの原子Transaction](./tickets/AWOP-06-02.md) | 10 | AWOP-06-01、IP-01 |
+| AWOP-06-03 | [同時受領試験](./tickets/AWOP-06-03.md) | 6 | AWOP-06-02 |
+| AWOP-06-04 | [Task Group全件予約](./tickets/AWOP-06-04.md) | 7 | AWOP-06-02 |
+| AWOP-06-05 | [FIFO、依存、Queue](./tickets/AWOP-06-05.md) | 5 | AWOP-06-02、AWOP-07-03 |
+| AWOP-06-06 | [WAITING時Lease解放と占有維持](./tickets/AWOP-06-06.md) | 5 | AWOP-06-05、AWOP-05-09 |
+| AWOP-06-07 | [複数Runner Binding](./tickets/AWOP-06-07.md) | 3 | AWOP-06-01、AWOP-05-05、AWOP-05-07 |
+| AWOP-06-08 | [再開優先と新Execution](./tickets/AWOP-06-08.md) | 3 | AWOP-06-06、AWOP-06-07 |
+| **合計** |  | **45** |  |
+
+## 推奨順
+
+1. IP-08AのAWOP-08-01からAWOP-08-03でFile Map入力を作る。
+2. IP-07AのAWOP-07-01からAWOP-07-03でVersion固定した機械判定を作る。
+3. AWOP-06-01で両方を受領条件へ組み込み、AWOP-06-02で原子Transactionを実装する。
+4. AWOP-06-03とAWOP-06-04を並行し、競争状態とTask Groupを閉じる。
+5. AWOP-06-05からAWOP-06-08でQueue、WAITING、Runner固定、再開を接続する。
+
+IP-07AとIP-08AはIP-06より先行する。IP-06から独自の競合規則やFile Map形式を追加しない。
+
+## 領域外
+
+- Conflict Engineの判定規則、Human Gate、CancelはIP-07で扱う。
+- File Map、Task Impact、Map VersionはIP-08で扱う。
+- Task実行中のWorker roleとFinalizerはIP-04で扱う。
+- 受領、disabled理由、再開操作の画面ComponentはIP-09で扱う。
+- 複数領域をまたぐ同時実行E2EはIP-12で扱う。

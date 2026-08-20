@@ -1,0 +1,37 @@
+# 09 Dashboard、内部API、Artifact
+
+- 対応要件：[09 Dashboard、内部API、Artifact](../../requirements/09-interface-and-artifacts.md)
+- 実装計画：[IP-09](../../implementation-plan.md)
+- 標準工数：115人日
+
+5人日を超えるチケットは親チケットである。着手前に受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
+
+## チケット
+
+| ID | チケット | 人日 | 主な依存 |
+| --- | --- | ---: | --- |
+| AWOP-09-01 | [BrowserとRunnerの内部API契約](./tickets/AWOP-09-01-internal-api-contracts.md) | 10 | AWOP-01-02、AWOP-02-07 |
+| AWOP-09-02 | [Runner Commandの耐久送信と再送](./tickets/AWOP-09-02-durable-runner-commands.md) | 12 | AWOP-01-04、AWOP-05-06 |
+| AWOP-09-03 | [Project DashboardとTask画面](./tickets/AWOP-09-03-project-dashboard.md) | 14 | AWOP-03〜AWOP-08のRead Model |
+| AWOP-09-04 | [Request、Approval、Gate、設定画面](./tickets/AWOP-09-04-action-screens.md) | 12 | AWOP-02、AWOP-03、AWOP-07 |
+| AWOP-09-05 | [Map、Artifact、Evidence画面](./tickets/AWOP-09-05-evidence-screens.md) | 12 | AWOP-04、AWOP-08、AWOP-09-08 |
+| AWOP-09-06 | [ProviderとAdapterの二重許可](./tickets/AWOP-09-06-provider-permissions.md) | 8 | AWOP-02-03、AWOP-05-03 |
+| AWOP-09-07 | [招待メールAdapterと送信境界](./tickets/AWOP-09-07-invite-mail-adapter.md) | 5 | AWOP-02-05、AWOP-02-06 |
+| AWOP-09-08 | [Artifact Storageと手動Preview](./tickets/AWOP-09-08-artifact-storage.md) | 10 | AWOP-01-03、B-04 |
+| AWOP-09-09 | [Secret検査、隔離、伏字、再送](./tickets/AWOP-09-09-secret-scanner.md) | 12 | AWOP-05-05、AWOP-09-08 |
+| AWOP-09-10 | [Audit Event、検索、認可](./tickets/AWOP-09-10-audit-events.md) | 10 | AWOP-13-07 |
+| AWOP-09-11 | [UI状態、基本Accessibility、Error試験](./tickets/AWOP-09-11-ui-quality.md) | 10 | AWOP-09-03〜AWOP-09-05 |
+| **合計** |  | **115** |  |
+
+## 推奨順
+
+1. AWOP-09-01とAWOP-09-02で通信境界を固定する。
+2. DomainのRead Modelができた順にAWOP-09-03〜05を接続する。
+3. AWOP-09-06〜10を並行し、最後にAWOP-09-11で画面横断の品質を確認する。
+
+## 領域外
+
+- Request、Task、Map、Human GateのDomain規則
+- Runnerの実行枠、process制御、Operation Journal
+- 外部プログラム向けAPI Token
+- 完全Diff、Raw Log、未加工AI Sessionの自動送信
