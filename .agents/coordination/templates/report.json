@@ -1,0 +1,18 @@
+{
+  "task_id": "dev-task-001",
+  "worker_id": "worker-1",
+  "result": "completed",
+  "summary": "実施内容を簡潔に書く",
+  "changed_paths": [
+    "src/example/file.ts"
+  ],
+  "validation": [
+    {
+      "command": "npm test",
+      "result": "success"
+    }
+  ],
+  "findings": [],
+  "followup_requests": [],
+  "summary_ref": "implementation-tasks/summaries/AWOP-XX-YY/<timestamp>-worker-1.md"
+}

@@ -39,3 +39,15 @@ Workerは明示的に担当した実装と自分のSummaryだけを変更し、�
 - IssueまたはIssueに紐づくPRの修正では、発生元のHead Branchを作業対象として特定し、原則としてそのBranchへCommit・Pushする。発生元Branchが不明、保護対象、または競合している場合は、別Branchへ変更を保持する前にCoordinatorへ確認する。
 
 CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認してから統合する。チケットを`DONE`へ変更できるのは、受け入れ条件を満たしたことを確認した後だけである。`completed`のSummaryがあっても、それだけでチケット完了とはみなさない。
+
+## 開発用4-Agent Coordination
+
+司令塔1とTask実行者3で並列開発するときは、`.agents/coordination/README.md`のProtocolを使う。この仕組みは開発環境専用であり、製品の`requirements/`や本番Task/Execution仕様には含めない。
+
+- Agent IDは`coordinator`、`worker-1`、`worker-2`、`worker-3`の4つだけとする。
+- WorkerはCoordinatorが`.agents/runtime/`へDispatchしたTaskだけを実行し、Worker同士で直接Taskを依頼しない。
+- 一つのWorkerはActive Taskを一つだけ持つ。
+- 未完了の実装Task同士で`write_scope`を重複させない。Scope追加が必要ならCoordinatorへ返す。
+- `explore`、`review`、`verify` Taskは読み取り専用とする。
+- WorkerのReport後も、Coordinatorが`ACCEPTED`または`CANCELED`にするまで当該`write_scope`を予約済みとして扱う。
+- `.agents/runtime/`はローカル一時状態でありGitへ追加しない。恒久的な引き継ぎは既存のTask Summaryへ残す。
