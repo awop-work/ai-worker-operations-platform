@@ -1,0 +1,143 @@
+# Local Runner
+
+[要件定義目次](../requirements-draft.md)
+
+## 通信断から再開まで
+
+```mermaid
+flowchart TB
+    HB["HeartbeatとLeaseを更新"]
+    MISS["Heartbeatが30秒途絶"]
+    OFF["RunnerをOFFLINE<br/>TaskをWAITING"]
+    LEASE["Lease更新不能が60秒継続"]
+    STOP["AI CLIとCommandの停止開始"]
+    CHECK["30秒以内にCheckpoint保存と正常停止"]
+    FORCE["未停止のProcess Groupを強制終了"]
+    RECONNECT["同じRunnerが再接続"]
+    VERIFY["Checkpoint / Worktree / Git / 操作履歴を照合"]
+    EXEC["新しいExecutionとして再開"]
+
+    HB --> MISS --> OFF --> LEASE --> STOP --> CHECK
+    CHECK -->|停止完了| RECONNECT
+    CHECK -->|停止未完了| FORCE --> RECONNECT
+    RECONNECT --> VERIFY --> EXEC
+```
+
+## 8. Local Runner
+
+### 8.1 導入
+
+各ユーザーは自分のPCへLocal Runnerをインストールし、自分のアカウントへ登録する。
+
+初期対応OSはmacOSとする。
+
+Local Runnerは1台で複数のProjectとRepositoryへ接続できる。
+
+初回設定では、Webアプリケーションが有効期限10分のPairing Codeを発行する。
+
+ユーザーはTerminalからServer URLとPairing Codeを指定して登録する。
+
+Pairing Codeは一回の登録にだけ使用でき、使用後または期限切れ後は再利用できない。
+
+登録時に発行するRunner Device CredentialはRunner ID、Runner Owner、Control ServerへBindingし、macOS Keychainへ保存する。
+
+Runnerの認証情報は期限、更新、失効を管理できるようにする。Runnerを削除した場合やユーザーの権限が失われた場合は、接続中のRunnerを含めて利用を停止する。
+
+リポジトリのローカルパスとAI CLIの認証情報はControl Serverへ送信しない。
+
+### 8.2 自動起動と利用可否
+
+Local RunnerはmacOSのログイン時にLaunchAgentとして起動する。
+
+ログインのたびにTask受領状態をPAUSEDへ戻す。
+
+ユーザーはWebアプリケーションからAVAILABLEへ変更する。
+
+ブラウザを開いたことをRunner起動条件にはしない。
+
+### 8.3 実行枠
+
+Worker上限は各ユーザーのRunnerごとに管理する。
+
+Project全体で共有するWorker上限は設けない。
+
+Project Adminは他ユーザーのPC上限を上書きしない。
+
+Runner Ownerは、将来、全体の同時実行数とWorker種別ごとの上限を設定できる。
+
+初期リリースでは、1台のRunnerにつき重いExecutionを1件までとする。
+
+Heartbeat送信やArtifact転送などの軽量処理は別枠で動作できる。
+
+Secret Scannerも軽量処理として同じLocal Runner内の専用Queueで動かし、AI Worker上限とTaskの実行枠には含めない。
+
+Secret検査はRunnerごとに2件の並列実行を初期値とし、Runner Ownerが1件から4件まで変更できる。異なる送信データは並列に検査し、同じ送信データの検査、伏字、送信は順番に処理する。
+
+### 8.4 オフラインと再開
+
+Local Runnerは10秒間隔でHeartbeatを送信し、実行中はLeaseを更新する。
+
+Control Serverは最後のHeartbeatから30秒間応答がないRunnerをOFFLINEと表示し、実行中TaskをWAITINGにする。ClaimとChange Reservationは維持し、Executionを別Runnerへ移さない。
+
+Local Runnerは60秒間Leaseを更新できない場合、AI CLIとRepository由来Commandの停止を開始する。停止開始後30秒以内にCheckpoint保存と正常停止を試み、完了しないprocess groupは強制終了する。
+
+未保存の差分やローカル処理の状態を確認できないためである。
+
+通信断時のCheckpointはLocal Runnerへ保存し、次の情報を持つ。
+
+- Task、Execution、停止時の内部工程
+- Task Contractと使用したEvidenceの参照
+- 基準Commit、Branch、Worktree、Gitの状態
+- 完了したCommandとTest結果、未完了または結果未確認のCommand
+- 最後に保存した作業概要、判断、次に行う予定
+- 未確認のGit外部操作
+
+Checkpointは、保存前のAI内部状態、実行途中のCommand位置、未記録のTerminal出力を復元しない。
+
+Runnerが再接続した後、同じRunner上のCheckpoint、Worktree、操作履歴を照合し、新しいExecutionとして再開する。正常停止できなかった場合は、最後に保存済みのCheckpointと現在のWorktreeから状態を再構成し、完了を確認できないCommandとTestを再実行する。
+
+再開には同じ登録済みRunnerを使う。Runner IDは維持する。接続Session IDは再起動または再接続時に新しく発行し、停止前と一致する必要はない。
+
+AI CLIがSession再開に対応する場合も補助情報としてだけ利用し、再開の正しさをAI CLIのSessionに依存させない。
+
+再接続時に、停止前の処理とWorktreeが安全な状態であることを確認するまで、同じ変更範囲の処理を再開しない。
+
+明示的な引き継ぎを行う場合、差分とEvidenceを保存し、引き継ぎ先のCapabilityとRepositoryアクセスを検証する。
+
+### 8.5 画面上のRunner表示
+
+通常画面ではPCのホスト名を表示しない。
+
+Runnerの主体としてアプリケーションのユーザー名またはGitHubアカウント名を表示する。
+
+一人のユーザーが複数Runnerを登録した場合、本人が設定したRunner名を補助表示する。
+
+### 8.6 Runner CredentialとMessage認可
+
+Runner通信にはHTTPSまたはWSSを使う。
+
+Control ServerはRunnerからの指示や結果を受け取るたびに、ユーザー、Project、Repository、Task、Executionの対応と最新の権限を確認する。
+
+切断前のExecutionや、すでに失効したRunnerから届いた更新は反映しない。同じ指示や結果が再送されても、処理を重複させない。
+
+### 8.7 Local Runnerの実行境界
+
+Project AdminはProjectで使用するRepositoryと基準Branchを登録する。Runner Ownerは自分のPC上のRepository Pathを選び、そのRepositoryでの実行を明示的に許可する。両方が完了したRepositoryだけを実行対象にする。
+
+Project Adminは、他ユーザーのPC上でRepositoryの実行を一方的に許可できない。Public RepositoryとPrivate Repositoryのどちらも登録できる。
+
+AI CLIとRepository由来CommandはTask単位で実行し、Task取消しやTimeout時に停止できるようにする。
+
+コード変更はTask用Worktreeに限定する。Git認証を使うCommit、Push、PR操作は、AI CLIから分離したRunner機能として実行する。
+
+AI CLIにはAI Providerの認証情報と、Runner OwnerがTask実行用に許可した環境変数だけを渡す。Git認証情報、他Repositoryの認証情報、他RepositoryのPathは渡さない。
+
+Testに必要な環境変数とPC資源の上限はRunner Ownerが設定する。Project Adminはこれらの設定を上書きできない。
+
+Repository由来Commandの外部通信は既定で無効にする。Runner OwnerはRepositoryごとに宛先と用途を指定して許可できる。AI Providerへの通信は別の許可として扱う。
+
+localhost、LAN、link-local addressへの接続も、Runner Ownerが明示的に許可した場合だけ認める。
+
+必要な実行制限を適用できないRunnerでは、Implementation TaskとRepository由来Commandの受領をdisabledにし、設定手順を表示する。
+
+初期リリースでは、自分またはチームが管理し、Runner Ownerが内容を信頼したRepositoryを対象にする。第三者の未知のRepositoryを安全に実行する機能は扱わない。

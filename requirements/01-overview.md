@@ -1,0 +1,142 @@
+# サービス概要とシステム境界
+
+[要件定義目次](../requirements-draft.md)
+
+## 構成図
+
+```mermaid
+flowchart TB
+    Browser["Browser<br/>Dashboard / Chat / Approval / Map"]
+    Server["Control Server<br/>Workflow / Queue / Conflict / Artifact"]
+    Runner["Local Runner<br/>Supervisor / Worker / Git / Test"]
+    GitHub["GitHub Repository"]
+    Provider["AI Provider"]
+
+    Browser -->|HTTPS| Server
+    Server <-->|Task / Result / Heartbeat| Runner
+    Runner <-->|Git / GitHub CLI| GitHub
+    Runner -->|許可済みContext| Provider
+```
+
+## 1. 文書の位置付け
+
+本書は、複数ユーザーが共有するプロジェクト管理機能と、各ユーザーのPCで動くAI Worker実行環境を組み合わせたサービスの要件定義ドラフトである。
+
+今回の草案と、その後の対話で合意した内容を要件の根拠とする。
+
+2026年8月19日のレビュー結果は、矛盾と未決定事項の抽出に利用した。実装方式の候補は、合意済みの要件と区別して扱う。
+
+以前検討したManager／Worker管理システムの資料は、Task Contract、Lease、Artifactなどの用語を確認する参考資料としてのみ扱う。
+
+本書では、要件の状態を次の3種類に分ける。
+
+| 状態 | 意味 |
+| --- | --- |
+| 確定 | 対話で合意済みの要件 |
+| 暫定 | 現時点の採用案だが、実装前に詳細を詰める要件 |
+| 未決定 | 選択肢または判断主体が確定していない要件 |
+
+本文で暫定または未決定と明記していない項目は、現時点の確定事項として扱う。
+
+21.2は未決定事項、21.3は初期リリース対象外の事項として扱う。
+
+## 2. サービスの目的
+
+### 2.1 解決する問題
+
+開発チームの各ユーザーは、自分のPCにAI CLI、Git認証、リポジトリ、実行能力を持っている。
+
+各環境が独立したままでは、誰がどのTaskを進めているか、どの変更が競合するか、どの判断とEvidenceを後続工程へ渡すかをチーム全体で管理しにくい。
+
+本サービスは、Request、Task、Workflow、承認、競合、Artifact、監査をWebアプリケーションへ集約する。
+
+SupervisorとWorkerの実行は各ユーザーのLocal Runnerが担う。
+
+### 2.2 目的
+
+- 複数の開発チームが独立したProjectとして同じサービスを利用できること
+- Requestから実装、検証、統合までの状態をProject単位で共有できること
+- ファイル競合に加えて、機能、仕様、API契約の意味上の競合を実行前に検出しやすくすること
+- Taskを受領したユーザーのPCでAI CLIとGit操作を安全に実行すること
+- 実行結果、判断根拠、差分、検証結果を後続工程へ引き継げること
+- Runner、Worker、Task数を将来増やせること
+
+### 2.3 初期リリースで扱わない範囲
+
+- Control Server上でのリポジトリClone、Pull、Push
+- Control ServerへのGitHubリポジトリアクセストークン保管
+- 外部プログラム向けAPI TokenによるRequest作成
+- 複数ユーザーのRunnerを一つの共有Worker Poolとして扱う自動分配
+- Windows版およびLinux版Local Runner
+- Claude Codeの必須対応
+- GitHub Appを使ったサーバー側のRepository Picker、Webhook、PR操作
+- Runner Ownerが信頼済みとして登録していない第三者の未知のRepositoryでのAI CLI、Test、Build、Install Scriptの実行
+- 悪意あるRepositoryを安全に実行するためのVMまたは同等の強固な隔離
+
+Workerによる子Workerの直接起動は、初期リリース後も許可しない。
+
+追加Workerが必要な場合、WorkerがRun ControllerへTaskを提案し、Control Serverが起動条件を検査する。
+
+## 3. システム境界
+
+### 3.1 管理と実行の分離
+
+Control ServerはSupervisorとWorkerを一元管理する。
+
+AI CLI、Git、Worktree、Test CommandはLocal Runnerがローカルで実行する。
+
+```text
+Browser
+  └─ Dashboard、Chat、Approval、Map
+                 │
+                 ▼
+Control Server
+  ├─ Request／Task／Workflow
+  ├─ Queue／Claim／Lease
+  ├─ Conflict／Human Gate
+  ├─ Artifact／Audit
+  └─ Repository Map／Impact Map
+                 │
+                 ▼
+Local Runner
+  ├─ Supervisor
+  ├─ Explore Worker
+  ├─ Implementation Worker
+  ├─ Verifier／Evaluator
+  ├─ Finalizer
+  ├─ Secret Scanner
+  ├─ Codex CLI
+  └─ Git／Worktree／Test
+```
+
+Supervisorは中央サーバー上の共通プロセスではなく、各ユーザーのLocal Runnerに含める。Control Serverは実行先と状態を管理し、Supervisorそのものは選択されたLocal Runnerで動かす。
+
+ブラウザを閉じても、Local Runner上で開始済みのExecutionは継続する。
+
+Macがスリープまたはオフラインになった場合、Control ServerはHeartbeatの途絶を検知する。
+
+### 3.2 Control Serverの責務
+
+- Project、ユーザー、Role、Capabilityの管理
+- Request、Task Contract、Task Group、Task、Executionの管理
+- Workflowの状態遷移
+- Queue、Claim、Lease、FIFOの管理
+- 競合候補の抽出とConflict Reviewの制御
+- Human Gateと承認履歴の管理
+- Runnerの接続状態、利用可否、実行枠の管理
+- Artifact、Evidence、監査ログの保存
+- Repository Map／Code GraphとImpact Mapの保存
+- ブラウザおよびLocal Runner向け内部APIの提供
+
+### 3.3 Local Runnerの責務
+
+- AI CLIの起動、停止、再開用Artifactの作成
+- ローカルリポジトリの読み取り
+- WorktreeおよびTask用Branchの作成
+- 許可された範囲内でのコード変更
+- Lint、Typecheck、Test、Buildの実行
+- Git差分、Commit SHA、検証結果の報告
+- Heartbeatの送信
+- 認証情報とローカルパスの保持
+- Control Serverとの切断、再接続、重複指示への安全な対応
+- AI CLIおよびRepository由来Commandの実行制限

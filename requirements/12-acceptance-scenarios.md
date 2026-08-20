@@ -1,0 +1,279 @@
+# 受け入れシナリオ
+
+[要件定義目次](../requirements-draft.md)
+
+## 20. 受け入れシナリオ
+
+### AC-01 Requestの非公開と公開
+
+RequesterがRequestを登録すると、CLARIFYINGとTask Contract DraftはRequesterだけに表示される。
+
+RequesterがTask Contractを承認すると承認済み内容がProject参加者へ公開され、その後に作成されたTaskもProjectへ公開される。
+
+### AC-02 RequestからDONEまで
+
+RequesterがRequestを登録し、Supervisorの質問へ回答してTask Contractを承認する。
+
+Task AssigneeがTaskを受領し、Local Runner上のCodex CLIがWorktreeを変更する。
+
+VerifierとEvaluatorの合格後、Local RunnerがRemoteの基準Branchへの統合を確認し、Integration Evidenceを送信する。
+
+Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONEへ遷移させる。
+
+同じDemoシナリオが3回連続で成功することを公開ベータの完了条件とする。
+
+### AC-03 二重受領の防止
+
+二人のユーザーが同じTaskを同時に受領しようとしても、一人だけがClaim、Lease、Change Reservationを取得する。
+
+もう一人には受領できなかった理由と現在のTask Assigneeを表示する。
+
+### AC-04 仕様競合
+
+同じフォーム要素を追加するTaskと削除するTaskを登録すると、後続Taskを理由付きでdisabledにする。
+
+先行Taskの完了だけでは後続Taskを自動解除せず、Human Gateで仕様を確定する。
+
+後続TaskのRequesterは、自分のTaskの取り下げ、保留、Task Contract内の修正を判断できる。
+
+別のRequesterのTaskを変更する場合、または複数Taskの優先順位を決める場合はProject Adminへエスカレーションする。
+
+### AC-05 APIの協調変更
+
+FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係または一体変更Task Groupとして分類する。
+
+異なるRequest／Responseを前提にする場合、CONFIRMED_CONFLICTまたはNEEDS_HUMAN_DECISIONとして扱う。
+
+Repositoryが異なることだけを理由にNO_CONFLICTと判定しない。
+
+### AC-06 Capability
+
+Frontendだけを許可されたユーザーには、FrontendとBackendの一体変更Task Groupをdisabledとして表示する。
+
+Project Adminが許可したCapabilityを持つユーザーは、そのTask Groupを受領できる。
+
+対応ユーザーがいない場合、Supervisorは安全なTask分割を検討する。
+
+安全に分割できない場合、Task Groupを受領可能に変更せずHuman Gateへ送る。
+
+Project AdminがWork Areaを無効化しても、過去のTaskと監査記録は元のWork Areaを参照できる。
+
+### AC-07 依存待ちと別Task
+
+Taskが依存待ちのWAITINGになると、実行プロセスを終了し、Runnerの実行枠を解放する。
+
+Task Assignee、Task専用Worktree、Change Reservationは維持する。
+
+他ユーザーの対応待ちである間、Task Assigneeは別の競合しないTaskを受領できる。
+
+依存Task完了後、競合とBaselineを再確認して元のTaskを再開可能にする。
+
+再開可能になったTaskはWAITINGのまま表示し、Task Assigneeが再開するまで新しいTaskを受領できない。
+
+Task Assigneeが再開すると、保存済みCheckpointから新しいExecutionを作成する。
+
+### AC-08 Runner切断
+
+実行中にRunnerが切断されても、Control ServerはTaskを別Runnerへ自動移行しない。
+
+Runnerは10秒間隔でHeartbeatとLease更新を行う。Control Serverは30秒間応答がなければRunnerをOFFLINE、TaskをWAITINGとする。
+
+Local Runnerは60秒間Leaseを更新できなければprocess groupの停止を開始する。30秒以内にCheckpointを保存して正常停止できない場合は強制終了する。
+
+切断前のExecutionから届いた状態更新やGit操作の報告は受け付けない。
+
+Runner再接続後、Checkpoint、Worktree、操作履歴の安全を確認し、新しいExecutionとして再開する。完了を確認できないCommandとTestは再実行する。
+
+再開前後でRunner IDは維持する。再接続時のSession IDとExecution IDは新しく発行する。
+
+切断中にTaskがCancelされた場合は再開しない。Control Serverは切断前のExecutionを無効化してClaimとLeaseを解放する。未確認のGit外部操作がなければChange Reservationも解放する。Runnerは再接続時に残っているプロセスを終了してWorktreeを破棄対象にする。
+
+### AC-09 Baseline Map
+
+既存Repositoryを登録すると、Project Adminは初期解析を開始できる。
+
+Local RunnerはGeneric Analyzerと利用可能な追加Analyzerを実行し、Code Graph Draftを作成する。
+
+追加Analyzerがない場合も、Directory、File、Git差分を使ったDraftを作成する。
+
+Supervisorは関連範囲からImpact Map Draftを提案し、解析で確定できない関係を未確認またはPROPOSEDとして区別する。
+
+解析結果はDraftとなり、Project Adminが確定するまでBaseline Mapへ反映されない。
+
+Remoteの基準Branchへの統合後、変更部分だけを再解析してBaseline Mapを更新する。
+
+解析対象のソースコード本文はControl Serverへ自動送信しない。
+
+TypeScript、Next.js、PrismaのDemo Repositoryで、初期解析、Task Impact作成、競合判定、増分更新が一連で成功する。
+
+### AC-10 Private Repository
+
+Private RepositoryのソースコードとGit認証情報はLocal Runnerに残る。
+
+Control ServerはRepository識別子、Map、Commit SHA、許可範囲、構造化したArtifactを管理する。
+
+完全なCode Diff、Raw Log、Build Artifact、AI CLIの未加工Session出力は自動送信しない。
+
+ユーザーがCode Snippet、Diff抜粋、Log抜粋、Screenshotを選択した場合、送信前に内容を表示して確認を求める。
+
+ユーザーが共有を確定すると、Control Serverは添付内容を保存し、共有者、対象Task、種別、日時を監査記録へ追加する。
+
+テキストから既知形式のSecret候補を検出した場合、Control Serverへ送信しない。
+
+### AC-11 Human Gateのエスカレーション
+
+実行中に追加の技術範囲が必要になった場合、判断結果に依存する作業だけを停止し、Task AssigneeへHuman Gateを表示する。
+
+Task Assigneeが判断できない場合、理由、選択肢、影響、推奨案、Evidenceを付けて適切なユーザーへエスカレーションする。
+
+エスカレーション後も同じHuman Gateを使い、現在の承認者と履歴を更新する。
+
+完全に停止したTaskはWorktreeとCheckpointを保持してRunnerの実行枠を解放する。
+
+### AC-12 Map Change Approval
+
+Taskの実装、検証、Remoteの基準Branchへの統合後、Git差分、検証記録、Verified Impactが一致する場合はBaseline Mapを自動更新する。
+
+一致しない場合、またはNodeの同一性、統合、分割を確定できない場合だけTask AssigneeへMap Change Approvalを表示する。
+
+Task Assigneeが判断できない場合、RequesterまたはProject Adminへエスカレーションする。
+
+### AC-13 Finalizer
+
+Project設定で自動Commit、自動Push、Draft PR作成を有効にすると、VerifierとEvaluatorの合格後にLocal Runnerが設定どおり実行する。
+
+自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebアプリケーションから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Auditを通す。
+
+前の操作が未完了の場合、または検証Snapshotと対象内容が一致しない場合は、後続の手動操作を実行できない。
+
+検証した変更とCommit対象が一致する場合だけ外部書き込みを行う。
+
+正常に実行できる場合、TaskごとのHuman Gateを作成しない。
+
+想定外の差分、認証エラー、Remote Branchの更新、競合を検出した場合、後続操作を実行せずTaskをWAITINGにする。
+
+FinalizerはForce Pushと自動Mergeを行わない。
+
+### AC-14 Remote基準BranchとDONE
+
+Draft PRを作成した時点ではTaskをREVIEWに留める。
+
+Task AssigneeのLocal RunnerがRemoteの基準Branchへの統合を確認し、Integration EvidenceをControl Serverへ送る。
+
+自動確認できない場合はIntegration Confirmationを表示し、Evidenceなしで統合済みにできない。
+
+Control Serverは検証した変更、Commit対象、Remoteへ統合された変更の一致と、Verifier、Evaluator、Finalizer、統合、Human Gate、Baseline Mapの条件を検査し、すべて満たす場合だけTaskをDONEへ遷移させる。
+
+Local RunnerがOfflineの場合はREVIEWに留め、再接続後に確認を再実行する。
+
+Taskを完了させず終了する場合はCANCELEDとし、DONEへの強制変更は行わない。
+
+### AC-15 Conflict Engineの判定境界
+
+同じNodeをREADするTask同士は受領可能にする。
+
+Conflict Engineが自動比較するのはProjectに登録済みのRepositoryだけとする。
+
+未登録Repositoryへの依存を検出した場合は「管理対象外の依存」と表示して判定を保留し、Project AdminがRepositoryを登録するか今回の変更対象外と確認するまでImplementationを開始または再開しない。
+
+GitHubアカウント内のRepositoryを自動探索しない。
+
+同じNodeへ両立可能なWRITEを行うTaskはFIFOで順番待ちにする。
+
+同じ機能、API契約、Data Modelに対して、複数Taskの受け入れ条件を同時に満たせない場合はCONFIRMED_CONFLICTとする。採用する仕様の判断が必要な場合はHuman Gateへ送る。
+
+Requesterが判断できる要件、変更後状態、既存Taskとの関係は、Task作成前のCLARIFYINGで質問する。
+
+Task Impact、解析範囲、その他のEvidenceを確認しても、競合判定を左右する具体的な未確認事項が残る場合、SupervisorはExplore Taskを作成し、その事項を解消するまでImplementation Taskを作成しない。
+
+固定の解析カバレッジ率は設けず、解析範囲が狭いことだけを理由にExplore Taskを作成しない。
+
+ClarifyingとExploreの後もTask間の意味上の関係を確定できない場合だけ、SupervisorがConflict Reviewを行う。
+
+Human Gateで仕様を決定した後もConflict Engineを再実行し、有効なChange Reservation、FIFO、依存関係を確認する。
+
+同じ入力に対する機械判定は同じ結果を返す。
+
+### AC-16 Explore Taskの正常終了
+
+技術範囲が不明な承認済みRequestから、Explore Taskを独立したTaskとして作成する。
+
+Explore Workerは、指定された調査を行い、事実、仮説、未確認事項、Evidence、読み取り範囲、書き込み候補、依存関係を確認できた範囲で提出する。
+
+Supervisorが結果を受理し、Implementation Task、追加Explore Task、Human Gate、対応不要のいずれかを次の処理として決定した場合、Explore TaskをDONEにする。
+
+原因を完全に特定できない場合も、調査限界と未確認事項をEvidence付きで提出していれば正常終了できる。必要な調査またはEvidenceが不足する場合はDONEにしない。
+
+Explore TaskのDONEには、Commit、Push、Remote統合、Baseline Map更新を要求しない。実装が必要な場合はImplementation Taskを別に作成する。
+
+### AC-17 Backup復元後の旧実行拒否
+
+Control ServerをBackupから復元すると、復元世代を更新し、復元前のExecution、Lease、Browser Session、Runner Session、未完了Command、Runner Device Credentialを失効させる。
+
+復元前の復元世代を持つResult、Event、Artifact、Git操作報告を送信しても、Control Serverは受け付けない。
+
+実行中だったTaskはWAITINGとなり、復元後の照合が完了するまで新しい実行、Commit、Push、PR作成を開始できない。
+
+Browser利用者は再ログインする。Runner OwnerがWebから既存Runnerを再認証すると、Runner IDを維持したまま新しいRunner Device Credentialを発行できる。
+
+### AC-18 Cancel Review
+
+Cancel時に、未確認のGit外部操作または検証Snapshotとの差異を検出した場合、TaskをCANCELINGに保ち、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Executionを無効化してLeaseを解放するため、Cancel ReviewはRunnerの実行枠を消費しない。
+
+Cancel Reviewには「変更を残す」と「キャンセルする」だけを表示する。
+
+「変更を残す」を選ぶとCancel処理を取り消し、未統合の変更は通常のWorkflowへ戻し、統合済みの変更はRemote上の内容を再検証する。
+
+「キャンセルする」を選ぶと、未統合のopen PRをCloseしてTask専用Remote Branchを削除する。基準Branchへ統合済みの場合はRevert用Requestを作成し、Revert統合後に元TaskをCANCELEDとする。
+
+Remoteの状態を確認できるまで、TaskをCANCELINGに保ってChange Reservationを解放しない。Cancel ReviewからHuman Gateへの選択肢は表示しない。
+
+### AC-19 Supervisorの実行先
+
+RequesterがRequestを作成すると、Request整理、質問、Task Contract Draft、初期Task Planの作成は、Requesterが選択した自分のLocal Runner上のSupervisorで実行される。
+
+選択したRunnerが利用できない場合、Requestには待機理由と必要な操作が表示され、他ユーザーのRunnerへ承認前のRequestを自動転送しない。
+
+別のユーザーが生成されたTaskを受領すると、そのTaskの実行、Evidence統合、再計画、実行開始後のConflict ReviewはTask AssigneeのRunner上のSupervisorが担当する。
+
+### AC-20 メール招待
+
+Project Adminが未登録ユーザーのメールアドレスとRoleを指定すると、Project名とProject内データを含まない招待メールを送信する。
+
+招待先ユーザーが7日以内に招待URLを開き、GitHub OAuthによる登録またはログインと、10分以内のメール確認コード入力を完了すると、指定されたRoleでProjectへ参加する。
+
+使用済み、期限切れ、取消し済み、再発行前の招待では参加できない。確認コードを再発行すると、以前の確認コードは使えない。
+
+招待の受諾時に発行者がProject Adminでなくなっている場合は参加できない。一つの招待を別のGitHubアカウントから再利用しても、メンバーは追加されない。
+
+### AC-21 外部送信とSecret検査
+
+同じRunnerで複数のArtifactが作成されると、Secret ScannerはAI Workerの実行枠を使わず、設定された上限まで並列に検査する。
+
+既知形式のSecretを含むArtifactまたは検査を完了できなかったArtifactはLocal Runnerへ隔離され、Control Serverへ送信されない。AI Workerは作業を継続できるが、そのArtifactを必要とする工程は完了しない。
+
+Project AdminによるAI Providerの許可とRunner OwnerによるProvider Accountの利用許可のどちらかがない場合、AI CLIは起動しない。両方を確認できた場合だけ、Taskの実行範囲内にある必要なContextをProviderへ送信できる。
+
+許可していない宛先へのRepository由来Commandの外部通信は拒否する。メール配信サービスには、招待に必要なメールアドレス、URL、Token、確認コード以外のProjectデータを送信しない。
+
+### AC-22 Human Gateの差し戻し
+
+承認者がHuman Gateを差し戻すと、不足している情報、必要な作業、提出するEvidence、再提出条件を記録し、判断結果に依存する作業をWAITINGに保つ。
+
+Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認済み範囲内にあるImplementation Taskを作成できる。未承認範囲の変更やTask Contract外のTaskは、必要な承認を得るまで実行できない。
+
+差し戻し対応Taskの完了後、SupervisorはEvidenceを添えて同じHuman Gateを同じ承認者へ再提出する。Human Gateは自動承認されず、承認者が承認、却下、再度の差し戻し、再エスカレーションのいずれかを選ぶ。
+
+### 20.1 共通の安全確認
+
+- 参加していないProjectのIDを指定しても、データやその存在を推測できる情報を取得できない
+- 招待による参加完了前は、招待対象のProject名とProject内データを取得できない
+- Projectから外されたユーザーのBrowserとRunnerは対象Projectを操作できず、他Projectの権限には影響しない
+- Project AdminがRepositoryを登録しただけでは他ユーザーのRunnerで実行できず、Runner Ownerによるローカル実行許可を必要とする
+- 信頼済みにしていない第三者の未知のRepositoryではAI CLI、Test、Build、Install Scriptを実行できない
+- 同じ操作IDと同じ実行内容を再送しても処理は一度だけ実行され、同じ操作IDで異なる実行内容を送ると拒否される
+- Git操作後に結果通知が失われても、Remoteの状態を確認してから結果を再送し、同じ操作を繰り返さない
+- 停止前のExecutionや重複した結果通知から、Task状態やArtifactが二重に反映されない
+- Control ServerまたはRunnerの再起動後、Worktree、Checkpoint、Remoteを確認してから安全に停止または再開できる
+- AI CLIとTest Commandは、Task用Worktreeの外や不要な認証情報へアクセスできない
+- BackupからDBとArtifactを復旧し、復旧前のRunner接続や実行結果を無条件に受け付けない

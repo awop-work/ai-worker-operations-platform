@@ -1,0 +1,121 @@
+# 公開ベータ計画
+
+[要件定義目次](../requirements-draft.md)
+
+## 公開までの工程
+
+```mermaid
+flowchart TB
+    P1["8/20-8/23<br/>基盤"]
+    P2["8/24-8/30<br/>認証・Project・Staging"]
+    P3["8/31-9/6<br/>Local Runner"]
+    P4["9/7-9/13<br/>AI実行Workflow"]
+    P5["9/14-9/20<br/>Map・競合・Human Gate"]
+    P6["9/21-9/24<br/>統合・復旧・Feature Freeze"]
+    P7["9/25-9/27<br/>Release Readiness"]
+    P8["9/28-9/30<br/>公開ベータ・展示準備"]
+    P9["10/1-10/7<br/>予備期間"]
+
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7 --> P8 --> P9
+```
+
+## 19. ハッカソン向け公開ベータ
+
+### 19.1 期限と発表
+
+- 主期限：2026年9月30日
+- 予備期限：2026年10月7日
+- 発表形式：持ち込みによるブース展示
+- 提供形式：インターネットから接続できるWebサービス
+- 初期Client：macOS
+- AI CLI：Codex CLI
+- Demo Repository：新規作成する小規模なTypeScript／Next.js Webアプリケーション
+- 初期公開期間：少なくとも1か月
+
+Feature Freezeは2026年9月24日、Release Readiness Gateは9月27日とする。Feature Freeze後は新機能を追加せず、不具合修正、Security確認、復旧試験、デモ確認へ充てる。予備期限は、主期限までに解消できなかった公開阻害障害への対応と運用安定化に使う。
+
+Demo Projectでは、自動Commit、自動Push、Draft PR作成を有効にする。
+
+### 19.2 公開ベータの基準機能
+
+- IdentityとProject：GitHub Login、Project、招待、標準Role、Capability、Project Scope
+- Requestと共同作業：Request Chat、Task Contract、Requester承認、承認前の非公開、承認後のProject公開、Project Dashboard
+- Runnerと実行：Pairing、LaunchAgent、AVAILABLE切り替え、Repositoryと基準Branchの登録、Runner Credential、実行制限、Codex CLI Adapter、Worktree、Test、安全な停止・再開、重複指示防止
+- Workflow：Supervisor、任意のExplore、Implementation、Verifier、Evaluator、Finalizer、Queue、手動受領、Claim、Lease、Change Reservation、FIFO、Task Group、Task Assignee、BLOCKED、Human Gate
+- 競合と記録：ファイル競合、意味上の競合、Conflict Review、Repository Map／Code Graph、Impact Map、Artifact、Audit、検証記録、Integration Confirmation、Map Change Approval
+- 公開運用：Finalizerの自動Commit／Push／Draft PR設定、VPS、Domain、TLS、バックアップ、Demo Repositoryを使ったEnd-to-End Demo
+
+### 19.3 進捗が良い場合の実装順
+
+1. Claude Code Adapter
+2. 自動割り当て
+3. 複数Implementation Worker
+4. 詳細なCustom Role Editor
+5. GitHub CI結果の取得とDashboard表示
+6. Artifactの高度な保持設定
+7. macOS Installerと自動Update
+8. WindowsおよびLinux Runner
+9. Object Storage
+10. Project AdminによるHuman Gateの担当者変更
+
+### 19.4 公開ベータまでの工程
+
+A-07は、主担当者一人がAI Agentを併用し、2026年8月20日に実装を開始する前提とする。
+
+| 期間 | 実装対象 | 期間内の完了条件 |
+| --- | --- | --- |
+| 8月20日から8月23日 | Codebase、Database、状態遷移、Queue、Claim、Test基盤 | Task状態、二重受領防止、待機と再開の基本Testが通る |
+| 8月24日から8月30日 | GitHub Login、Project Scope、Project、Role、Capability、Request Chat、Task Contract、Approval、VPS上のStaging、TLS、DBとArtifactの外部Backup | 他Projectの既知IDを使う要求を拒否し、Requestの非公開作成から承認後のProject公開までStagingで操作できる。Backupを一度取得できる |
+| 8月31日から9月6日 | macOS Local Runner、Pairing、Keychain、LaunchAgent、Heartbeat、Repository Binding、実行制限、Generic Analyzer | WebからRunnerを登録し、信頼済みRepositoryのFile MapとArtifactをControl Serverへ送信できる |
+| 9月7日から9月13日 | Supervisor、Clarifying、Explore、Implementation、Worktree、Checkpoint、Codex CLI、Verifier、Evaluator、Finalizer | Webで承認したRequestからCodex CLIを実行し、検証した変更をCommit、Push、Draft PR作成まで一回通せる |
+| 9月14日から9月20日 | Repository Map、Impact Map、Task Impact、Conflict Engine、FIFO、Task Group、Human Gate、一時停止と再開 | 競合Taskを理由付きで制御し、Human Gate解決後にCheckpointから再開できる |
+| 9月21日から9月24日 | Remote統合確認、Baseline Map増分更新、DONE判定、Cancel、Dashboard、Artifact、Audit、Security確認、Backup復元、Rollback | 基準機能を実装し、復元とRollbackを一度確認したうえでFeature Freezeできる |
+| 9月25日から9月27日 | Release Candidate、Domainと本番設定、復旧・Rollbackの再試験、複数ユーザー試験 | 20章の受け入れシナリオを実行し、Release Readiness Gateを通過する |
+| 9月28日から9月30日 | 公開ベータ開始、ブース用リハーサル、Demo初期化手順、障害時の代替説明 | 初回利用手順とDemo復旧手順を別の端末から実行し、展示可能な状態にする |
+| 10月1日から10月7日 | 予備期間。公開阻害障害の修正、運用安定化、再Deploy、再試験 | Release Readinessの条件を再び満たし、公開ベータとDemoシナリオを安定して実行できる |
+
+期間内の完了条件を満たせない場合、未完了の基準機能を次期間の最優先にする。
+
+依存しない次期間の作業は並行できるが、19.3の追加機能には着手しない。
+
+基準機能の完了条件を満たし、未解決の重大障害がなく、End-to-End Demoが成功している場合だけ19.3の機能へ着手する。
+
+追加機能は基準機能から無効化できる構成にし、Feature Freeze時点で未完成なら公開ベータから外す。
+
+9月30日までに公開できた場合、予備期間は監視と不具合修正を優先する。公開ベータが安定し、追加機能を個別に無効化できる場合に限り、19.3の実装を進められる。
+
+### 19.5 Feature FreezeとRelease Readiness
+
+Feature Freezeでは次の条件を確認する。
+
+- 19.2の基準機能を実装している
+- Data Model変更、新しい外部連携、追加Adapterを停止している
+- 未完了の追加機能を無効化できる
+- Release Candidate用のMigrationとRollback手順を固定している
+
+Release Readiness Gateでは次の条件を確認する。
+
+- 20章の受け入れシナリオの結果とEvidenceを保存している
+- Demoシナリオが同じ環境で三回連続して成功する
+- Project間分離、権限、二重受領防止、停止前Executionの拒否、Secret送信防止のTestが通る
+- 新しいmacOSユーザーがRunner登録から最初のTask実行まで完了できる
+- VPS再起動後とBackup復元後に状態を照合し、安全に再開できる
+- DBとArtifactのBackupから復旧できる
+- データ消失、権限越境、二重実行、未検証内容の統合、Demo停止につながる既知障害が残っていない
+- 本番Deploy、Rollback、Demo初期化、障害時説明の手順を用意している
+
+Feature Freeze後は、Release Readinessの条件を満たすための修正と展示準備だけを行う。予備期間に修正した場合も、関連する回帰TestとEnd-to-End Demoを再実行し、Rollbackできることを確認する。
+
+Data Model変更、新しい外部連携、追加Adapterは、重大障害の修正に必要な場合を除いて行わない。
+
+### 19.6 Scope変更の扱い
+
+公開ベータのP0は19.2の基準機能とする。
+
+日程だけを理由に、Project間分離、Task Group、意味上の競合、Human Gate、Mapなどの基準機能をDemo専用機能へ置き換えない。
+
+基準機能を削る場合は、公開形態、受け入れ条件、Demoシナリオへの影響を示し、要件変更として明示的に決定する。
+
+主担当者一人で19.2を実装する日程は高い進行Riskを持つ。各期間の完了条件を週末に判定し、未完了のP0、原因、次期間への影響を記録する。
+
+Release Readiness GateでSecurityまたは整合性の条件を満たせない場合、受け入れ条件を黙って緩めない。予備期限への延期または明示的なScope変更を決定する。

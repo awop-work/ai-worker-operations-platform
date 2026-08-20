@@ -1,0 +1,119 @@
+# デプロイ構成と非機能要件
+
+[要件定義目次](../requirements-draft.md)
+
+## デプロイ構成
+
+```mermaid
+flowchart TB
+    Internet["Internet"]
+    Caddy["Caddy<br/>TLS / Reverse Proxy"]
+
+    subgraph VPS["Small VPS"]
+        Web["Next.js Web / Internal API"]
+        Controller["Workflow Controller<br/>Active 1台"]
+        DB["PostgreSQL"]
+        Artifact["Artifact Volume"]
+    end
+
+    Backup["VPS外Backup"]
+
+    Internet --> Caddy
+    Caddy --> Web
+    Web --> Controller
+    Web --> DB
+    Controller --> DB
+    Web --> Artifact
+    DB --> Backup
+    Artifact --> Backup
+```
+
+## 17. デプロイ構成
+
+### 17.1 初期構成
+
+初期リリースでは、インターネットから接続できる小規模VPSへControl Serverを配置する。
+
+一台のVPSで複数Projectを扱う。
+
+初期リリースでは状態を変更するWorkflow Controllerを一台だけActiveにする。
+
+初期候補はKAGOYA CLOUD VPSの2GB構成とする。
+
+OSはUbuntu LTSを想定する。
+
+```text
+Internet
+   │
+   ▼
+Caddy
+   ├─ TLS
+   └─ Reverse Proxy
+        │
+        ├─ Next.js Web／Internal API
+        ├─ Workflow Controller
+        ├─ PostgreSQL
+        └─ Artifact Volume
+```
+
+Domainは独自の.com Domainを取得する方針とし、XServer Domainを候補とする。
+
+TLS証明書はCaddyを使って取得、更新する。
+
+DBとArtifactはVPS外へバックアップする。
+
+事業者、料金、Domain名、バックアップ先は契約前に最新情報を確認する。
+
+### 17.2 実装上の前提
+
+初期実装にはTypeScript、Next.js、PostgreSQL、Prisma、macOS Local Runnerを使う。Caddyは17.1の公開構成に使う。
+
+Repository構成、Process分割、排他方式、Docker Composeの使用範囲は、前節までの要件を満たすよう設計段階で決める。
+
+## 18. 非機能要件
+
+### 18.1 Security
+
+- Web、Runner、Queue、Artifactの全操作でProject間を分離し、参加していないProjectの存在も推測させない
+- Runner CredentialはKeychainへ保存してLifecycleを管理し、GitとAI CLIの認証情報はControl Serverへ送らない
+- Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
+- AI CLIとTest CommandへTaskに不要な認証情報を渡さない
+- BrowserとRunnerの通信をTLSで保護し、権限、承認、外部Git操作、Runner失効、Cancelを監査する
+
+### 18.2 整合性
+
+- 一つのTaskに複数の有効なClaimを作らず、重なるChange Reservationを同時に取得させない
+- 受領時にQueue順、競合、Runnerの空き枠を再確認し、失効したExecutionと古いMap Versionからの更新を拒否する
+- Task Contract、Task、Execution、Artifact、Map変更を追跡できるようにする
+- 検証対象、Commit、Remote統合内容、Baseline Map更新対象の一致を確認する
+- 再送による状態変更やGit操作の重複を防ぎ、同じ入力に対する機械判定は同じ結果にする
+
+### 18.3 復旧性
+
+- 状態を変更するWorkflow Controllerは一台だけActiveにする
+- 再起動、Runner切断、Backup復元後は、Checkpoint、Worktree、Local Git、Remoteを照合するまで新しい実行と外部書き込みを止める
+- Runner切断時もWorktreeと差分を保持し、別Runnerへ自動移行せず、新しいExecutionとして再開する
+- DBとArtifactをBackupから復旧でき、WAITINGの解除条件、再開工程、照合結果を保存する
+
+Control ServerをBackupから復元するたびに新しい復元世代を発行する。Command、Result、Event、Artifactには復元世代を対応付け、現在と異なる世代の更新を拒否する。
+
+Backup復元時は、復元前のExecution、Lease、Browser Session、Runner Session、未完了Command、Runner Device Credentialを失効させ、実行中だったTaskをWAITINGにする。
+
+Browser利用者は再ログインする。Runner OwnerはWebから既存Runnerを再認証し、新しいRunner Device Credentialを発行する。Runner IDは維持する。
+
+### 18.4 拡張性
+
+- 一人のユーザーが複数Runnerを登録できる設計にする
+- Runner OwnerがWorker種別ごとの上限を将来設定できるようにする
+- Codex CLI以外のAgent Adapterを追加できるようにする
+- ProjectとRepositoryを一対多で管理する
+- Generic Analyzerへ言語やFramework別のAnalyzerを追加できるようにする
+
+### 18.5 PC負荷とAI利用量
+
+- Runner起動だけでは重い解析を開始しない
+- Task受領状態はログイン時にPAUSEDへ戻す
+- MapはGit差分から増分更新する
+- Code Graphで対象範囲を絞ってからAI CLIを使う
+- 待機中Taskは実行枠を消費しない
+- AIを使う解析の開始前に、実行ユーザーへ用途を表示する
