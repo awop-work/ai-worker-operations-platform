@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -21,9 +20,7 @@ import {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const runtime = join(root, ".agents/runtime");
 const sessionPath = join(runtime, "session.json");
-const runtimeBin = join(runtime, "bin");
 const coordinationScript = join(root, "scripts/agents/coordination.mjs");
-const wezTermShimScript = join(root, "scripts/agents/wezterm-tmux-shim.mjs");
 const defaultSessionName = "awop-agents";
 
 function now() {
@@ -67,57 +64,26 @@ function availableAgentCommands() {
   return ["codex", "claude"].filter(commandExists);
 }
 
-function resolveWezTermCommand() {
-  const configured = process.env.AWOP_WEZTERM_COMMAND?.trim();
-  if (configured) return configured;
-  if (commandExists("wezterm")) return "wezterm";
-  const macApp = "/Applications/WezTerm.app/Contents/MacOS/wezterm";
-  if (existsSync(macApp)) return macApp;
+export function resolveWezTermCommand({
+  configured = process.env.AWOP_WEZTERM_COMMAND,
+  pathAvailable = commandExists("wezterm"),
+  macAppExists = existsSync("/Applications/WezTerm.app/Contents/MacOS/wezterm"),
+} = {}) {
+  const explicit = String(configured ?? "").trim();
+  if (explicit) return explicit;
+  if (pathAvailable) return "wezterm";
+  if (macAppExists) return "/Applications/WezTerm.app/Contents/MacOS/wezterm";
   return null;
 }
 
-export function selectTerminalTransport({
-  configured = process.env.AWOP_AGENT_TERMINAL,
-  wezTermDetected = Boolean(process.env.WEZTERM_PANE || process.env.TERM_PROGRAM === "WezTerm"),
-  wezTermCommand = resolveWezTermCommand(),
-  tmuxAvailable = commandExists("tmux"),
-} = {}) {
-  const requested = String(configured ?? "auto").trim().toLowerCase() || "auto";
-  if (!["auto", "wezterm", "tmux"].includes(requested)) {
-    throw new Error("AWOP_AGENT_TERMINAL must be auto, wezterm, or tmux");
+function requireWezTermCommand() {
+  const command = resolveWezTermCommand();
+  if (!command) {
+    throw new Error(
+      "WezTerm CLI was not found. Run this command from WezTerm or set AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm.",
+    );
   }
-
-  if (requested === "wezterm") {
-    if (!wezTermCommand) {
-      throw new Error(
-        "WezTerm launcher requested but WezTerm CLI was not found. Set AWOP_WEZTERM_COMMAND or ensure the wezterm CLI is installed.",
-      );
-    }
-    return { transport: "wezterm", wezTermCommand };
-  }
-
-  if (requested === "tmux") {
-    if (!tmuxAvailable) {
-      throw new Error("tmux launcher requested but tmux was not found. On macOS install it with: brew install tmux");
-    }
-    return { transport: "tmux", wezTermCommand: null };
-  }
-
-  if (wezTermDetected) {
-    if (!wezTermCommand) {
-      throw new Error(
-        "WezTerm is the current terminal, but its CLI was not found. Set AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm if needed.",
-      );
-    }
-    return { transport: "wezterm", wezTermCommand };
-  }
-
-  if (tmuxAvailable) return { transport: "tmux", wezTermCommand: null };
-  if (wezTermCommand) return { transport: "wezterm", wezTermCommand };
-
-  throw new Error(
-    "No supported terminal multiplexer found. Run inside WezTerm or install tmux; you can also set AWOP_AGENT_TERMINAL and AWOP_WEZTERM_COMMAND explicitly.",
-  );
+  return command;
 }
 
 function execWezTerm(wezTermCommand, args, options = {}) {
@@ -136,7 +102,9 @@ function execWezTerm(wezTermCommand, args, options = {}) {
 }
 
 function listWezTermPaneIds(wezTermCommand) {
-  const result = execWezTerm(wezTermCommand, ["cli", "list", "--format", "json"], { allowFailure: true });
+  const result = execWezTerm(wezTermCommand, ["cli", "list", "--format", "json"], {
+    allowFailure: true,
+  });
   if (result.status !== 0) return new Set();
   try {
     const rows = JSON.parse(result.stdout || "[]");
@@ -156,18 +124,6 @@ function wezTermSessionState(metadata, wezTermCommand) {
   return "stopped";
 }
 
-function killWezTermPanes(metadata, wezTermCommand) {
-  if (!metadata?.panes) return;
-  const order = [...WORKER_IDS, COORDINATOR_ID];
-  for (const agentId of order) {
-    const paneId = metadata.panes[agentId];
-    if (!paneId) continue;
-    execWezTerm(wezTermCommand, ["cli", "kill-pane", "--pane-id", String(paneId)], {
-      allowFailure: true,
-    });
-  }
-}
-
 function sendWezTermMessage(wezTermCommand, paneId, message) {
   if (!paneId) return false;
   const result = execWezTerm(
@@ -178,8 +134,15 @@ function sendWezTermMessage(wezTermCommand, paneId, message) {
   return result.status === 0;
 }
 
-function paneCommand(agentId, agentCommand) {
-  return buildPaneShellCommand(root, agentId, agentCommand);
+function killWezTermPanes(metadata, wezTermCommand) {
+  if (!metadata?.panes) return;
+  for (const agentId of [...WORKER_IDS, COORDINATOR_ID]) {
+    const paneId = metadata.panes[agentId];
+    if (!paneId) continue;
+    execWezTerm(wezTermCommand, ["cli", "kill-pane", "--pane-id", String(paneId)], {
+      allowFailure: true,
+    });
+  }
 }
 
 function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand) {
@@ -191,28 +154,13 @@ function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand) {
     "--",
     "sh",
     "-lc",
-    paneCommand(agentId, agentCommand),
+    buildPaneShellCommand(root, agentId, agentCommand),
   ]);
   const paneId = result.stdout.trim();
-  if (!/^\d+$/.test(paneId)) throw new Error(`WezTerm returned an invalid pane id: ${paneId || "<empty>"}`);
+  if (!/^\d+$/.test(paneId)) {
+    throw new Error(`WezTerm returned an invalid pane id: ${paneId || "<empty>"}`);
+  }
   return paneId;
-}
-
-function ensureWezTermShim() {
-  mkdirSync(runtimeBin, { recursive: true });
-  const shimPath = join(runtimeBin, "tmux");
-  const body = `#!/bin/sh\nexec ${shellCommandQuote(process.execPath)} ${shellCommandQuote(wezTermShimScript)} "$@"\n`;
-  writeFileSync(shimPath, body, "utf8");
-  chmodSync(shimPath, 0o755);
-  return shimPath;
-}
-
-function withWezTermShimEnv(env = process.env) {
-  ensureWezTermShim();
-  return {
-    ...env,
-    PATH: `${runtimeBin}:${env.PATH ?? ""}`,
-  };
 }
 
 function initializeCoordinationRuntime() {
@@ -226,17 +174,21 @@ function initializeCoordinationRuntime() {
   }
 }
 
-function startWezTerm(wezTermCommand) {
+function startAgents() {
+  const wezTermCommand = requireWezTermCommand();
   initializeCoordinationRuntime();
+
   const existing = loadSessionMetadata();
   if (existing?.transport === "wezterm") {
     const state = wezTermSessionState(existing, wezTermCommand);
     if (state === "running") {
       console.log(`agent session already running with WezTerm: ${existing.session_name ?? sessionName()}`);
       if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
-        execWezTerm(wezTermCommand, ["cli", "activate-pane", "--pane-id", String(existing.panes[COORDINATOR_ID])], {
-          allowFailure: true,
-        });
+        execWezTerm(
+          wezTermCommand,
+          ["cli", "activate-pane", "--pane-id", String(existing.panes[COORDINATOR_ID])],
+          { allowFailure: true },
+        );
       }
       return;
     }
@@ -277,9 +229,8 @@ function startWezTerm(wezTermCommand) {
     { allowFailure: true },
   );
 
-  ensureWezTermShim();
   const metadata = {
-    version: 2,
+    version: 3,
     transport: "wezterm",
     session_name: sessionName(),
     agent_command: agentCommand,
@@ -292,78 +243,115 @@ function startWezTerm(wezTermCommand) {
 
   const bootDelay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
   if (Number.isFinite(bootDelay) && bootDelay > 0) sleepSync(Math.min(bootDelay, 10_000));
-  for (const agentId of AGENT_IDS) sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId));
+  for (const agentId of AGENT_IDS) {
+    sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId));
+  }
 
   console.log(`started Coordinator + 3 Workers using: ${agentCommand}`);
-  console.log(`transport: wezterm (${sessionName()})`);
+  console.log(`WezTerm session: ${sessionName()}`);
+
   if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
-    execWezTerm(wezTermCommand, ["cli", "activate-pane", "--pane-id", panes[COORDINATOR_ID]], {
-      allowFailure: true,
-    });
+    execWezTerm(
+      wezTermCommand,
+      ["cli", "activate-pane", "--pane-id", panes[COORDINATOR_ID]],
+      { allowFailure: true },
+    );
   }
 }
 
-function stopWezTerm(metadata, wezTermCommand) {
-  const state = wezTermSessionState(metadata, wezTermCommand);
-  if (state === "stopped") {
+function stopAgents() {
+  const metadata = loadSessionMetadata();
+  const wezTermCommand = metadata?.wezterm_command || requireWezTermCommand();
+
+  if (!metadata || wezTermSessionState(metadata, wezTermCommand) === "stopped") {
     console.log(`agent session is not running: ${metadata?.session_name ?? sessionName()}`);
     return;
   }
+
   killWezTermPanes(metadata, wezTermCommand);
   saveSessionMetadata({ ...metadata, stopped_at: now() });
-  console.log(`stopped agent session: ${metadata.session_name ?? sessionName()} (wezterm)`);
+  console.log(`stopped agent session: ${metadata.session_name ?? sessionName()} (WezTerm)`);
 }
 
-function delegateToCoordination(args, env = process.env) {
+function statusAgents() {
+  const metadata = loadSessionMetadata();
+  const wezTermCommand = metadata?.wezterm_command || resolveWezTermCommand();
+  const state =
+    metadata && wezTermCommand ? wezTermSessionState(metadata, wezTermCommand) : "stopped";
+
+  const displayState = state === "running" ? "RUNNING" : state === "partial" ? "PARTIAL" : "STOPPED";
+  console.log(
+    `Session: ${displayState} (WezTerm)${
+      metadata?.agent_command ? ` command=${metadata.agent_command}` : ""
+    }`,
+  );
+  console.log("Agents");
+  console.log(`  coordinator: ${displayState}`);
+  delegateToCoordination(["_status"]);
+}
+
+function notifyAgent(agentId, message) {
+  if (!AGENT_IDS.includes(agentId)) return false;
+  const metadata = loadSessionMetadata();
+  if (!metadata?.panes?.[agentId]) return false;
+
+  const wezTermCommand = metadata.wezterm_command || resolveWezTermCommand();
+  if (!wezTermCommand) return false;
+  if (wezTermSessionState(metadata, wezTermCommand) === "stopped") return false;
+
+  return sendWezTermMessage(wezTermCommand, metadata.panes[agentId], message);
+}
+
+function delegateToCoordination(args) {
   const result = spawnSync(process.execPath, [coordinationScript, ...args], {
     cwd: root,
-    env,
+    env: process.env,
     stdio: "inherit",
   });
   if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
-}
-
-function delegateWithCurrentTransport(args) {
-  const metadata = loadSessionMetadata();
-  if (metadata?.transport === "wezterm") {
-    delegateToCoordination(args, withWezTermShimEnv());
-    return;
-  }
-  delegateToCoordination(args);
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
 }
 
 function printUsage() {
-  console.log(`Usage:\n  npm run agents -- start\n  npm run agents -- status\n  npm run agents -- stop\n\nTerminal selection:\n  WezTerm is used natively when the command runs inside WezTerm.\n  tmux is used as the fallback outside WezTerm.\n\nOptional environment:\n  AWOP_AGENT_TERMINAL=auto|wezterm|tmux\n  AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm\n  AWOP_AGENT_COMMAND='codex'   # or claude / custom command\n  AWOP_AGENT_SESSION='awop-agents'\n  AWOP_AGENTS_NO_ATTACH=1\n\nInternal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
+  console.log(`Usage:
+  npm run agents -- start
+  npm run agents -- status
+  npm run agents -- stop
+
+Requirements:
+  WezTerm with its CLI available.
+
+Optional environment:
+  AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm
+  AWOP_AGENT_COMMAND='codex'   # or claude / custom command
+  AWOP_AGENT_SESSION='awop-agents'
+  AWOP_AGENTS_NO_ATTACH=1
+
+Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
 
 function main() {
   const [command, ...args] = process.argv.slice(2);
   try {
     if (command === "start") {
-      const selected = selectTerminalTransport();
-      if (selected.transport === "wezterm") startWezTerm(selected.wezTermCommand);
-      else delegateToCoordination(["start"]);
-      return;
-    }
-
-    if (command === "stop") {
-      const metadata = loadSessionMetadata();
-      if (metadata?.transport === "wezterm") {
-        const wezTermCommand = metadata.wezterm_command || resolveWezTermCommand();
-        if (!wezTermCommand) throw new Error("cannot stop WezTerm agent panes because the WezTerm CLI is unavailable");
-        stopWezTerm(metadata, wezTermCommand);
-      } else {
-        delegateToCoordination(["stop"]);
-      }
+      startAgents();
       return;
     }
 
     if (command === "status") {
-      const metadata = loadSessionMetadata();
-      if (metadata?.transport === "wezterm") console.log("Transport: wezterm");
-      else if (metadata) console.log("Transport: tmux");
-      delegateWithCurrentTransport(["status"]);
+      statusAgents();
+      return;
+    }
+
+    if (command === "stop") {
+      stopAgents();
+      return;
+    }
+
+    if (command === "_notify") {
+      const [agentId, ...messageParts] = args;
+      const ok = notifyAgent(agentId, messageParts.join(" "));
+      process.exitCode = ok ? 0 : 1;
       return;
     }
 
@@ -373,7 +361,7 @@ function main() {
     }
 
     if (command?.startsWith("_")) {
-      delegateWithCurrentTransport([command, ...args]);
+      delegateToCoordination([command, ...args]);
       return;
     }
 
@@ -385,4 +373,6 @@ function main() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
