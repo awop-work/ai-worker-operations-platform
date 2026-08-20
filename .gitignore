@@ -14,5 +14,8 @@ next-env.d.ts
 !.env.runner.example
 *.log
 
+# Local development agent coordination state
+.agents/runtime/
+
 # Operating system files
 .DS_Store
