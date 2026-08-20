@@ -1,56 +1,163 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 
-import { selectTerminalTransport } from "../../scripts/agents/launcher.mjs";
+import { resolveWezTermCommand } from "../../scripts/agents/launcher.mjs";
 
-test("WezTerm is preferred when the current terminal is WezTerm", () => {
-  assert.deepEqual(
-    selectTerminalTransport({
-      configured: "auto",
-      wezTermDetected: true,
-      wezTermCommand: "wezterm",
-      tmuxAvailable: true,
+test("explicit WezTerm command wins", () => {
+  assert.equal(
+    resolveWezTermCommand({
+      configured: "/custom/wezterm",
+      pathAvailable: true,
+      macAppExists: true,
     }),
-    { transport: "wezterm", wezTermCommand: "wezterm" },
+    "/custom/wezterm",
   );
 });
 
-test("WezTerm does not require tmux", () => {
-  assert.deepEqual(
-    selectTerminalTransport({
-      configured: "auto",
-      wezTermDetected: true,
-      wezTermCommand: "/Applications/WezTerm.app/Contents/MacOS/wezterm",
-      tmuxAvailable: false,
+test("PATH WezTerm is preferred over the macOS app fallback", () => {
+  assert.equal(
+    resolveWezTermCommand({
+      configured: "",
+      pathAvailable: true,
+      macAppExists: true,
     }),
-    {
-      transport: "wezterm",
-      wezTermCommand: "/Applications/WezTerm.app/Contents/MacOS/wezterm",
-    },
+    "wezterm",
   );
 });
 
-test("tmux remains the fallback outside WezTerm", () => {
-  assert.deepEqual(
-    selectTerminalTransport({
-      configured: "auto",
-      wezTermDetected: false,
-      wezTermCommand: null,
-      tmuxAvailable: true,
+test("macOS app path is used when WezTerm is not on PATH", () => {
+  assert.equal(
+    resolveWezTermCommand({
+      configured: "",
+      pathAvailable: false,
+      macAppExists: true,
     }),
-    { transport: "tmux", wezTermCommand: null },
+    "/Applications/WezTerm.app/Contents/MacOS/wezterm",
   );
 });
 
-test("forcing WezTerm gives a specific error when its CLI cannot be found", () => {
-  assert.throws(
-    () =>
-      selectTerminalTransport({
-        configured: "wezterm",
-        wezTermDetected: true,
-        wezTermCommand: null,
-        tmuxAvailable: false,
-      }),
-    /WezTerm CLI was not found/,
-  );
+test("start/status/stop manages four native WezTerm panes", () => {
+  const repositoryRoot = resolve(import.meta.dirname, "../..");
+  const runtime = join(repositoryRoot, ".agents/runtime");
+  const fakeRoot = mkdtempSync(join(tmpdir(), "awop-wezterm-launcher-"));
+  const fakeBin = join(fakeRoot, "bin");
+  const paneState = join(fakeRoot, "panes");
+  const counter = join(fakeRoot, "counter");
+  const log = join(fakeRoot, "wezterm.log");
+  mkdirSync(fakeBin, { recursive: true });
+
+  const weztermScript = `#!/bin/sh
+state='${paneState}'
+counter='${counter}'
+log='${log}'
+printf '%s\n' "$*" >> "$log"
+
+if [ "$1" != "cli" ]; then exit 2; fi
+cmd="$2"
+shift 2
+
+case "$cmd" in
+  list)
+    if [ ! -f "$state" ]; then
+      printf '[]\n'
+      exit 0
+    fi
+    ids=$(cat "$state")
+    printf '['
+    first=1
+    for id in $ids; do
+      if [ $first -eq 0 ]; then printf ','; fi
+      printf '{"pane_id":%s}' "$id"
+      first=0
+    done
+    printf ']\n'
+    ;;
+  spawn)
+    echo 1 > "$counter"
+    echo 1 > "$state"
+    echo 1
+    ;;
+  split-pane)
+    n=$(cat "$counter")
+    n=$((n+1))
+    echo "$n" > "$counter"
+    printf ' %s' "$n" >> "$state"
+    echo "$n"
+    ;;
+  send-text|set-tab-title|activate-pane)
+    exit 0
+    ;;
+  kill-pane)
+    target=""
+    while [ $# -gt 0 ]; do
+      if [ "$1" = "--pane-id" ]; then
+        target="$2"
+        shift 2
+      else
+        shift
+      fi
+    done
+    if [ -f "$state" ]; then
+      kept=""
+      for id in $(cat "$state"); do
+        [ "$id" = "$target" ] || kept="$kept $id"
+      done
+      printf '%s\n' "$kept" > "$state"
+    fi
+    ;;
+  *)
+    exit 2
+    ;;
+esac
+`;
+  writeFileSync(join(fakeBin, "wezterm"), weztermScript, "utf8");
+  writeFileSync(join(fakeBin, "codex"), "#!/bin/sh\nexit 0\n", "utf8");
+  chmodSync(join(fakeBin, "wezterm"), 0o755);
+  chmodSync(join(fakeBin, "codex"), 0o755);
+
+  const env = {
+    ...process.env,
+    PATH: `${fakeBin}:${process.env.PATH}`,
+    AWOP_WEZTERM_COMMAND: join(fakeBin, "wezterm"),
+    AWOP_AGENTS_NO_ATTACH: "1",
+    AWOP_AGENT_BOOT_DELAY_MS: "0",
+    AWOP_AGENT_SESSION: `awop-test-${process.pid}`,
+  };
+
+  const run = (...args) =>
+    spawnSync(process.execPath, ["scripts/agents/launcher.mjs", ...args], {
+      cwd: repositoryRoot,
+      env,
+      encoding: "utf8",
+    });
+
+  rmSync(runtime, { recursive: true, force: true });
+  try {
+    const started = run("start");
+    assert.equal(started.status, 0, started.stderr);
+    assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
+    assert.match(started.stdout, /WezTerm session/);
+
+    const status = run("status");
+    assert.equal(status.status, 0, status.stderr);
+    assert.match(status.stdout, /Session: RUNNING \(WezTerm\)/);
+    assert.match(status.stdout, /worker-3: IDLE/);
+
+    const stopped = run("stop");
+    assert.equal(stopped.status, 0, stopped.stderr);
+    assert.match(stopped.stdout, /stopped agent session/);
+
+    const weztermLog = readFileSync(log, "utf8");
+    assert.match(weztermLog, /cli spawn/);
+    assert.match(weztermLog, /cli split-pane/);
+    assert.match(weztermLog, /cli send-text/);
+    assert.match(weztermLog, /cli kill-pane/);
+  } finally {
+    rmSync(runtime, { recursive: true, force: true });
+    rmSync(fakeRoot, { recursive: true, force: true });
+  }
 });
