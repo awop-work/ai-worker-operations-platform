@@ -36,4 +36,6 @@ Workerは担当した実行単位を終了、部分完了、または中断す�
 
 Workerは明示的に担当した実装と自分のSummaryだけを変更し、チケット状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は更新しない。
 
+- IssueまたはIssueに紐づくPRの修正では、発生元のHead Branchを作業対象として特定し、原則としてそのBranchへCommit・Pushする。発生元Branchが不明、保護対象、または競合している場合は、別Branchへ変更を保持する前にCoordinatorへ確認する。
+
 CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認してから統合する。チケットを`DONE`へ変更できるのは、受け入れ条件を満たしたことを確認した後だけである。`completed`のSummaryがあっても、それだけでチケット完了とはみなさない。
