@@ -21,7 +21,7 @@
     "typecheck:runner": "tsc -p tsconfig.runner.json --noEmit",
     "test": "npm run build:runner && node --test tests/unit/*.test.mjs",
     "check:decisions": "node implementation-tasks/13-decisions/check-decision-mapping.mjs && node implementation-tasks/13-decisions/check-open-decisions.mjs",
-    "agents": "node scripts/agents/coordination.mjs",
+    "agents": "node scripts/agents/launcher.mjs",
     "check": "npm run lint && npm run typecheck && npm run test && npm run check:decisions && npm run build:web"
   },
   "dependencies": {
