@@ -5,11 +5,14 @@
 - `OPEN`の項目は未承認であり、候補、現行初期値、実測値を決定とみなさない。
 - 「影響チケット」は変更を受ける範囲、「期限 / Gate」は承認記録がなければ進めてはならない地点を表す。
 - 決定責任者と必須Reviewは個人名ではなく役割で記録する。AI WorkerとSupervisorは承認者にしない。
+- `Revision`は決定内容の版番号で、承認済みの項目を改訂するときは承認履歴の最新値より大きい番号へ進める。
+- `Decision Hash`は決定責任者、必須Review、期限、決定項目、影響チケット、現行初期値、反映先から計算するSHA-256値である。`OPEN`では`-`、`APPROVED`では現在の値と最新承認履歴の値を一致させる。
 - 契約、外部Resource作成、Appleその他の外部サービスへの送信は、この文書の承認とは別に、対象、操作、データ、影響範囲を示してユーザーの許可を得る。
 
 ## B-01
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `Product責任者`
 - 必須Review: `運用担当`
 - 期限 / Gate: `AWOP-09-04`でBranding文言を確定する前、かつ`AWOP-10-01`で公開環境の外部Resourceを作成する前。承認記録がない場合、この二つの作業でService名またはDomain名を固定しない。
@@ -17,11 +20,13 @@
 - 影響チケット: `AWOP-09-04`, `AWOP-09-07`, `AWOP-10-01`
 - 現行初期値: 独自の`.com` Domainを取得する方針とXServer Domainが候補であることだけが記載済み。Service名、実取得Domain、契約先は未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、Brandingを定義する要件、`AWOP-09-04`、招待メール境界を定義する要件、`AWOP-09-07`、公開構成を定義する要件、`AWOP-10-01`。
 
 ## B-02
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `Product責任者`
 - 必須Review: `Project・権限実装担当`
 - 期限 / Gate: `AWOP-02-04`でCapability初期化契約を固定する前、`AWOP-02-05`で招待後の参加フローを結合する前、かつ`AWOP-06-01`で受領Eligibilityの正式な判定入力を固定する前。
@@ -29,11 +34,13 @@
 - 影響チケット: `AWOP-02-04`, `AWOP-02-05`, `AWOP-06-01`, `AWOP-09-04`
 - 現行初期値: 標準Work AreaはFrontend、Backend、Database、Infrastructure。CapabilityはProject単位の許可で習熟度を持たず、一体変更集合は単独Capabilityの部分集合に限る。新規ユーザーの単独Capabilityと一体変更Capabilityの既定値は未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/02-project-access.md` 4.2・4.4、`AWOP-02-04`、`AWOP-02-05`、`AWOP-06-01`、`AWOP-09-04`。
 
 ## B-03
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `Product責任者`
 - 必須Review: `Local Runner実装担当`, `運用担当`
 - 期限 / Gate: `AWOP-12-05`の正式な複数ユーザーEnd-to-End Testを開始する前。承認までは失敗経路を仮の回数や最終文言で合否判定しない。
@@ -41,11 +48,13 @@
 - 影響チケット: `AWOP-05-09`, `AWOP-07-11`, `AWOP-09-03`, `AWOP-12-05`
 - 現行初期値: Cancel済みTaskを再開せず、旧Process終了とWorktreeの破棄対象化が完了するまで新しいTaskを受領しない安全条件は確定済み。後処理の再試行回数、間隔、上限後の画面文言は未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/05-local-runner.md` 8.4、`requirements/07-conflict-and-gates.md` 12.5、画面要件、`AWOP-05-09`、`AWOP-07-11`、`AWOP-09-03`、`AWOP-12-05`。
 
 ## B-04
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `運用担当`
 - 必須Review: `Security担当`, `Product責任者`
 - 期限 / Gate: `AWOP-09-08`でArtifact保存方式を固定する前、かつ`AWOP-10-03`で本番相当の保持・削除・Backup世代管理を実装する前。
@@ -53,11 +62,13 @@
 - 影響チケット: `AWOP-09-08`, `AWOP-09-10`, `AWOP-10-03`, `AWOP-10-08`, `AWOP-13-07`
 - 現行初期値: 構造化Artifactと確認済み添付だけをControl Serverへ保存し、完全Diff、Raw Log、Build Artifact、未加工SessionはLocal Runnerへ保持する。初期リリースは一つのArtifact Volumeを使う。容量、保持期間、削除手順、保存時暗号化方式は未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/09-interface-and-artifacts.md` 16、`requirements/10-deployment-and-quality.md` 17・18、`AWOP-09-08`、`AWOP-09-10`、`AWOP-10-03`、`AWOP-10-08`、`AWOP-13-07`。
 
 ## B-05
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `Product責任者`
 - 必須Review: `Workflow・Git実装担当`, `Security担当`
 - 期限 / Gate: `AWOP-04-09`と`AWOP-04-10`で通常Projectの設定初期化を固定する前、かつ`AWOP-09-04`でProject設定画面を結合する前。
@@ -65,11 +76,13 @@
 - 影響チケット: `AWOP-04-09`, `AWOP-04-10`, `AWOP-09-04`
 - 現行初期値: 三つの設定を独立したON／OFFとして持ち、OFFでも同じFinalizerをWebから手動実行できる契約は確定済み。Demo Projectは三つともON。通常Projectの三つの既定値は未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/04-workflow.md` 7.7、Project設定要件、`AWOP-04-09`、`AWOP-04-10`、`AWOP-09-04`。
 
 ## B-06
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `運用担当`
 - 必須Review: `Local Runner実装担当`, `Security担当`
 - 期限 / Gate: `AWOP-05-10`の公開ベータ向け配布物作成と配布テストを開始する前。`AWOP-13-04`のSpike結果を判断材料にし、承認されていない配布経路や署名方式を採用しない。
@@ -77,11 +90,13 @@
 - 影響チケット: `AWOP-05-10`, `AWOP-13-04`
 - 現行初期値: 初期対応OSはmacOSで、LaunchAgent起動、KeychainへのCredential保存、手動再配布を許容する要件がある。Installerと自動Updateは追加機能扱い。配布形式、Code Signing、notarizationは未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/05-local-runner.md` 8.1・8.2、配布Runbook、`AWOP-05-10`。Spikeの制約は`AWOP-13-04`のEvidenceとして参照する。
 
 ## B-07
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `運用担当`
 - 必須Review: `Security担当`, `Product責任者`
 - 期限 / Gate: `AWOP-10-01`でStagingまたは公開環境の外部Resourceを作成する前、かつ`AWOP-10-03`でVPS外Backup先を作成する前。
@@ -89,11 +104,13 @@
 - 影響チケット: `AWOP-10-01`, `AWOP-10-03`, `AWOP-13-07`
 - 現行初期値: 一台の小規模VPS、Ubuntu LTS、Caddy、単一Active Controllerを想定し、KAGOYA CLOUD VPSの2GB構成とXServer Domainを候補としている。独自`.com` Domain方針とVPS外Backupは要件。事業者、実構成、Domain名、Backup先、最新料金は未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/10-deployment-and-quality.md` 17、運用Runbook、`AWOP-10-01`、`AWOP-10-03`、`AWOP-13-07`。Domain名はB-01の承認記録と整合させる。
 
 ## B-08
 
 - 状態: `OPEN`
+- Revision: `1`
 - 決定責任者: `Local Runner実装担当`
 - 必須Review: `運用担当`, `Product責任者`
 - 期限 / Gate: `AWOP-05-10`で実測結果を記録した後、`AWOP-12-05`の正式な複数ユーザーEnd-to-End Testで合否判定する前。
@@ -101,20 +118,21 @@
 - 影響チケット: `AWOP-05-09`, `AWOP-05-10`, `AWOP-12-05`, `AWOP-13-07`
 - 現行初期値: Heartbeatは10秒間隔、最後のHeartbeatから30秒でOFFLINE、Leaseを60秒更新できなければ停止開始、停止開始後30秒以内に正常停止しなければ強制終了。これらを実測後も維持するかは未確定。
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/05-local-runner.md` 8.4、`requirements/07-conflict-and-gates.md` 12.5、`AWOP-05-09`、`AWOP-05-10`、`AWOP-12-05`、`AWOP-13-07`。
 
 ## 承認と反映の手順
 
 1. 担当者は、選択肢、根拠、非採用案、実測結果または見積もり、影響先をこの管理簿へ記載する。候補調査だけで外部契約やResource作成を行わない。
 2. 決定責任者と必須Review担当が内容を確認する。全員の確認前は`OPEN`を維持する。
-3. 承認時は対象項目を`APPROVED`へ変更し、「承認記録」を承認日時、承認した役割、決定の要約、EvidenceへのRepository相対Pathで更新する。同じ内容を下の承認履歴へ追記し、過去行は書き換えない。
+3. 承認時は対象項目を`APPROVED`へ変更し、「承認記録」を承認日時、承認した役割、決定の要約、EvidenceへのRepository相対Pathで更新する。現在の決定内容から`Decision Hash`を計算し、Revision、決定責任者、必須Review、Decision Hashを下の承認履歴へ追記する。過去行は書き換えない。
 4. `requirements/13-decisions.md`と各項目の「反映先」にある要件、チケット、受け入れ条件、Test、Runbookを同じ変更で更新する。値を利用するチケットは、正本への反映と承認Evidenceを確認してからGateを通過する。
 5. `node implementation-tasks/13-decisions/check-open-decisions.mjs`を実行し、B ID、必須欄、影響チケット参照を検査する。変更先の領域に対応するReviewとTestも実行する。
-6. 決定を改訂するときは項目を一度`OPEN`へ戻し、新しい承認を得る。承認履歴へ新しい行を追加し、影響先を再反映する。
+6. 決定を改訂するときは項目を一度`OPEN`へ戻し、Revisionを増やしてDecision Hashを`-`へ戻し、新しい承認を得る。承認履歴へ新しい行を追加し、影響先を再反映する。
 
 ## 承認履歴
 
 承認されるまで行を追加しない。改訂時は過去行を残し、新しい行を末尾へ追加する。
 
-| B ID | 承認日時（UTC） | 決定内容または参照 | 決定責任者の役割 | 必須Review | Evidence | 反映した要件・チケット |
-| --- | --- | --- | --- | --- | --- | --- |
+| B ID | Revision | 承認日時（UTC） | 決定内容または参照 | 決定責任者の役割 | 必須Review | Evidence | 反映した要件・チケット | Decision Hash |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |

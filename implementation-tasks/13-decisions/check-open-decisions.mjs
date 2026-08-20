@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  isDecisionHash,
+  isRevision,
+  normalizeField,
+  validateApprovedDecision,
+} from "./decision-check-utils.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../..");
@@ -94,6 +100,7 @@ for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
 
 const requiredFields = [
   "状態",
+  "Revision",
   "決定責任者",
   "必須Review",
   "期限 / Gate",
@@ -101,6 +108,7 @@ const requiredFields = [
   "影響チケット",
   "現行初期値",
   "承認記録",
+  "Decision Hash",
   "反映先",
 ];
 
@@ -108,10 +116,11 @@ const approvalRowsById = new Map();
 for (const line of register.split("\n")) {
   if (!/^\| B-\d{2} \|/.test(line)) continue;
   const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
-  const [id, approvedAt, decision, owner, reviews, evidence, reflectedTargets] = cells;
+  const [id, revision, approvedAt, decision, owner, reviews, evidence, reflectedTargets, decisionHash] = cells;
   const rowErrors = [];
 
   if (!expectedIds.includes(id)) rowErrors.push("対象外のB ID");
+  if (!isRevision(revision)) rowErrors.push("承認履歴のRevisionが不正");
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(approvedAt ?? "")) {
     rowErrors.push("UTC承認日時が不正");
   }
@@ -121,9 +130,11 @@ for (const line of register.split("\n")) {
     ["必須Review", reviews],
     ["Evidence", evidence],
     ["反映先", reflectedTargets],
+    ["Decision Hash", decisionHash],
   ]) {
     if (!value || /^(未定|TBD|なし|-)$/.test(value)) rowErrors.push(`${label}が空または未確定`);
   }
+  if (!isDecisionHash(decisionHash)) rowErrors.push("承認履歴のDecision Hashが不正");
   if (/https?:\/\/|(^|`)\/|\.\./.test(evidence ?? "")) {
     rowErrors.push("EvidenceはRepository相対Pathで記録する必要があります");
   }
@@ -132,8 +143,26 @@ for (const line of register.split("\n")) {
     errors.push(`${id || "承認履歴"}: ${rowErrors.join("、")}`);
   }
   const rows = approvalRowsById.get(id) ?? [];
-  rows.push(cells);
+  rows.push({
+    id,
+    revision: Number(revision),
+    approvedAt,
+    decision,
+    owner,
+    reviews,
+    evidence,
+    reflectedTargets,
+    decisionHash,
+  });
   approvalRowsById.set(id, rows);
+}
+
+for (const [id, rows] of approvalRowsById) {
+  for (let index = 1; index < rows.length; index += 1) {
+    if (rows[index].revision <= rows[index - 1].revision) {
+      errors.push(`${id}の承認履歴Revisionは単調増加である必要があります`);
+    }
+  }
 }
 
 for (let index = 0; index < sectionMatches.length; index += 1) {
@@ -141,22 +170,37 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
   const start = sectionMatches[index].index + sectionMatches[index][0].length;
   const end = sectionMatches[index + 1]?.index ?? register.indexOf("\n## 承認と反映の手順", start);
   const section = register.slice(start, end === -1 ? register.length : end);
+  const getField = (field) => {
+    const fieldLine = section.split("\n").find((line) => line.startsWith(`- ${field}:`));
+    return fieldLine ? fieldLine.slice(fieldLine.indexOf(":") + 1).trim() : "";
+  };
 
   for (const field of requiredFields) {
-    const fieldLine = section
-      .split("\n")
-      .find((line) => line.startsWith(`- ${field}:`));
-    if (!fieldLine || fieldLine.slice(fieldLine.indexOf(":") + 1).trim() === "") {
+    if (!getField(field)) {
       errors.push(`${id}の必須欄が空または欠落しています: ${field}`);
     }
   }
 
-  const status = section.match(/^- 状態: `([^`]+)`$/m)?.[1];
+  const status = normalizeField(getField("状態"));
+  const revision = normalizeField(getField("Revision"));
+  const currentOwner = getField("決定責任者");
+  const currentReviews = getField("必須Review");
+  const deadline = getField("期限 / Gate");
+  const decisionItems = getField("選択肢または決める項目");
+  const affectedTickets = getField("影響チケット");
+  const initialValue = getField("現行初期値");
+  const approvalRecord = getField("承認記録");
+  const currentHash = getField("Decision Hash");
+  const reflectionTargets = getField("反映先");
+  const historyRows = approvalRowsById.get(id) ?? [];
+
   if (status !== "OPEN" && status !== "APPROVED") {
     errors.push(`${id}の状態はOPENまたはAPPROVEDである必要があります`);
   }
+  if (!isRevision(revision)) {
+    errors.push(`${id}のRevisionは1以上の整数である必要があります`);
+  }
 
-  const affectedTickets = section.match(/^- 影響チケット: (.+)$/m)?.[1] ?? "";
   const ticketIds = [...affectedTickets.matchAll(/`(AWOP-\d{2}-\d{2})`/g)].map(
     (match) => match[1],
   );
@@ -171,7 +215,6 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     }
   }
 
-  const deadline = section.match(/^- 期限 \/ Gate: (.+)$/m)?.[1] ?? "";
   for (const gateTicketId of gateTicketsById.get(id) ?? []) {
     if (!deadline.includes(gateTicketId)) {
       errors.push(`${id}の期限 / Gateに${gateTicketId}がありません`);
@@ -181,7 +224,6 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     }
   }
 
-  const reflectionTargets = section.match(/^- 反映先: (.+)$/m)?.[1] ?? "";
   const reflectionTicketIds = [
     ...reflectionTargets.matchAll(/`(AWOP-\d{2}-\d{2})`/g),
   ].map((match) => match[1]);
@@ -192,17 +234,45 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     }
   }
 
-  const approvalRecord = section.match(/^- 承認記録: (.+)$/m)?.[1] ?? "";
   if (status === "OPEN" && !approvalRecord.includes("未承認")) {
     errors.push(`${id}はOPENですが承認記録が未承認を示していません`);
+  }
+
+  if (status === "OPEN" && historyRows.length > 0 && isRevision(revision)) {
+    const latestRevision = historyRows.at(-1).revision;
+    if (Number(revision) <= latestRevision) {
+      errors.push(`${id}を改訂してOPENへ戻す場合は、承認履歴より大きいRevisionが必要です`);
+    }
+  }
+
+  if (status === "OPEN" && normalizeField(currentHash) !== "-") {
+    if (!isDecisionHash(currentHash)) {
+      errors.push(`${id}のOPEN状態のDecision Hashが不正です`);
+    }
   }
 
   if (status === "APPROVED") {
     if (approvalRecord.includes("未承認")) {
       errors.push(`${id}はAPPROVEDですが承認記録が未承認のままです`);
     }
-    if ((approvalRowsById.get(id) ?? []).length === 0) {
-      errors.push(`${id}はAPPROVEDですが承認履歴がありません`);
+    const approvalErrors = validateApprovedDecision({
+      currentRevision: revision,
+      currentOwner,
+      currentReviews,
+      currentHash,
+      definitionFields: {
+        owner: currentOwner,
+        reviews: currentReviews,
+        deadline,
+        decisionItems,
+        affectedTickets,
+        initialValue,
+        reflectedTargets,
+      },
+      historyRows,
+    });
+    for (const error of approvalErrors) {
+      errors.push(`${id}: ${error}`);
     }
   }
 }

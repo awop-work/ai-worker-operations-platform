@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { expandAcceptanceTargets } from "./decision-check-utils.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../..");
@@ -70,7 +71,7 @@ if (requirementIds.length !== expectedIds.length || expectedIds.some((id) => !re
   errors.push(`requirements/13-decisions.md must contain A-01 through A-24 exactly as the mapping source`);
 }
 
-const acceptanceIds = new Set(uniqueMatches(acceptance, /AC-\d{2}/g));
+const acceptanceIds = new Set(expandAcceptanceTargets(acceptance));
 const rows = mapping
   .split("\n")
   .filter((line) => /^\|\s*A-\d{2}\s*\|/.test(line))
@@ -125,12 +126,20 @@ for (const row of rows) {
 
   mappedTicketsByDecision.set(decisionId, new Set([...primaryIds, ...relatedIds]));
 
-  const acIds = uniqueMatches(verification, /AC-\d{2}/g);
+  const acIds = expandAcceptanceTargets(verification);
   if (acIds.length === 0 && !verification.includes("20.1")) {
     errors.push(`${decisionId}: an AC or 20.1 verification target is required`);
   }
   for (const acId of acIds) {
     if (!acceptanceIds.has(acId)) errors.push(`${decisionId}: unknown acceptance target ${acId}`);
+  }
+  if (decisionId === "A-08") {
+    const expectedA08Targets = expandAcceptanceTargets("AC-01〜AC-22");
+    for (const acId of expectedA08Targets) {
+      if (!acIds.includes(acId)) {
+        errors.push(`${decisionId}: missing acceptance target ${acId}`);
+      }
+    }
   }
 
   for (const ticketId of [...primaryIds, ...relatedIds, ...verificationTicketIds]) {
