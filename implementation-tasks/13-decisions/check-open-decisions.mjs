@@ -1,0 +1,221 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+const repositoryRoot = resolve(scriptDirectory, "../..");
+const registerPath = join(scriptDirectory, "open-decisions.md");
+const requirementsPath = join(repositoryRoot, "requirements/13-decisions.md");
+const executionOrderPath = join(repositoryRoot, "implementation-tasks/EXECUTION_ORDER.md");
+const areaReadmePath = join(scriptDirectory, "README.md");
+const register = readFileSync(registerPath, "utf8");
+const requirements = readFileSync(requirementsPath, "utf8");
+const executionOrder = readFileSync(executionOrderPath, "utf8");
+const areaReadme = readFileSync(areaReadmePath, "utf8");
+
+const expectedIds = Array.from({ length: 8 }, (_, index) =>
+  `B-${String(index + 1).padStart(2, "0")}`,
+);
+const sectionMatches = [...register.matchAll(/^## (B-\d{2})$/gm)];
+const sectionIds = sectionMatches.map((match) => match[1]);
+const errors = [];
+
+const requirementIds = [
+  ...new Set([...requirements.matchAll(/B-\d{2}/g)].map((match) => match[0])),
+].filter((id) => expectedIds.includes(id));
+if (
+  requirementIds.length !== expectedIds.length ||
+  expectedIds.some((id) => !requirementIds.includes(id))
+) {
+  errors.push("requirements/13-decisions.mdにはB-01〜B-08が必要です");
+}
+
+if (!areaReadme.includes("(./open-decisions.md)")) {
+  errors.push("13-decisions READMEからopen-decisions.mdへのLinkが必要です");
+}
+
+const gateTicketsById = new Map();
+for (const line of executionOrder.split("\n")) {
+  const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
+  const id = cells[0]?.match(/^B-\d{2}/)?.[0];
+  if (!expectedIds.includes(id)) continue;
+  gateTicketsById.set(
+    id,
+    [...(cells[1] ?? "").matchAll(/AWOP-\d{2}-\d{2}/g)].map((match) => match[0]),
+  );
+}
+for (const id of expectedIds) {
+  if ((gateTicketsById.get(id) ?? []).length === 0) {
+    errors.push(`EXECUTION_ORDER.mdに${id}の決定Gate Ticketがありません`);
+  }
+}
+
+if (sectionIds.length !== expectedIds.length) {
+  errors.push(`B IDは8件必要です。検出件数: ${sectionIds.length}`);
+}
+
+for (const id of expectedIds) {
+  const count = sectionIds.filter((sectionId) => sectionId === id).length;
+  if (count !== 1) {
+    errors.push(`${id}は1件必要です。検出件数: ${count}`);
+  }
+}
+
+for (const id of sectionIds) {
+  if (!expectedIds.includes(id)) {
+    errors.push(`対象外のB IDがあります: ${id}`);
+  }
+}
+
+const ticketRoot = join(repositoryRoot, "implementation-tasks");
+const ticketPathsById = new Map();
+
+for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
+  if (!areaEntry.isDirectory()) continue;
+
+  const ticketsDirectory = join(ticketRoot, areaEntry.name, "tickets");
+  let ticketEntries;
+  try {
+    ticketEntries = readdirSync(ticketsDirectory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") continue;
+    throw error;
+  }
+
+  for (const ticketEntry of ticketEntries) {
+    if (!ticketEntry.isFile() || !ticketEntry.name.endsWith(".md")) continue;
+    const ticketId = ticketEntry.name.match(/^(AWOP-\d{2}-\d{2})(?:-|\.md)/)?.[1];
+    if (!ticketId) continue;
+    const paths = ticketPathsById.get(ticketId) ?? [];
+    paths.push(join(ticketsDirectory, ticketEntry.name));
+    ticketPathsById.set(ticketId, paths);
+  }
+}
+
+const requiredFields = [
+  "状態",
+  "決定責任者",
+  "必須Review",
+  "期限 / Gate",
+  "選択肢または決める項目",
+  "影響チケット",
+  "現行初期値",
+  "承認記録",
+  "反映先",
+];
+
+const approvalRowsById = new Map();
+for (const line of register.split("\n")) {
+  if (!/^\| B-\d{2} \|/.test(line)) continue;
+  const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
+  const [id, approvedAt, decision, owner, reviews, evidence, reflectedTargets] = cells;
+  const rowErrors = [];
+
+  if (!expectedIds.includes(id)) rowErrors.push("対象外のB ID");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(approvedAt ?? "")) {
+    rowErrors.push("UTC承認日時が不正");
+  }
+  for (const [label, value] of [
+    ["決定内容", decision],
+    ["決定責任者", owner],
+    ["必須Review", reviews],
+    ["Evidence", evidence],
+    ["反映先", reflectedTargets],
+  ]) {
+    if (!value || /^(未定|TBD|なし|-)$/.test(value)) rowErrors.push(`${label}が空または未確定`);
+  }
+  if (/https?:\/\/|(^|`)\/|\.\./.test(evidence ?? "")) {
+    rowErrors.push("EvidenceはRepository相対Pathで記録する必要があります");
+  }
+
+  if (rowErrors.length > 0) {
+    errors.push(`${id || "承認履歴"}: ${rowErrors.join("、")}`);
+  }
+  const rows = approvalRowsById.get(id) ?? [];
+  rows.push(cells);
+  approvalRowsById.set(id, rows);
+}
+
+for (let index = 0; index < sectionMatches.length; index += 1) {
+  const id = sectionMatches[index][1];
+  const start = sectionMatches[index].index + sectionMatches[index][0].length;
+  const end = sectionMatches[index + 1]?.index ?? register.indexOf("\n## 承認と反映の手順", start);
+  const section = register.slice(start, end === -1 ? register.length : end);
+
+  for (const field of requiredFields) {
+    const fieldLine = section
+      .split("\n")
+      .find((line) => line.startsWith(`- ${field}:`));
+    if (!fieldLine || fieldLine.slice(fieldLine.indexOf(":") + 1).trim() === "") {
+      errors.push(`${id}の必須欄が空または欠落しています: ${field}`);
+    }
+  }
+
+  const status = section.match(/^- 状態: `([^`]+)`$/m)?.[1];
+  if (status !== "OPEN" && status !== "APPROVED") {
+    errors.push(`${id}の状態はOPENまたはAPPROVEDである必要があります`);
+  }
+
+  const affectedTickets = section.match(/^- 影響チケット: (.+)$/m)?.[1] ?? "";
+  const ticketIds = [...affectedTickets.matchAll(/`(AWOP-\d{2}-\d{2})`/g)].map(
+    (match) => match[1],
+  );
+  if (ticketIds.length === 0) {
+    errors.push(`${id}に影響チケットがありません`);
+  }
+
+  for (const ticketId of new Set(ticketIds)) {
+    const paths = ticketPathsById.get(ticketId) ?? [];
+    if (paths.length !== 1) {
+      errors.push(`${id}の参照先${ticketId}は1件必要です。検出件数: ${paths.length}`);
+    }
+  }
+
+  const deadline = section.match(/^- 期限 \/ Gate: (.+)$/m)?.[1] ?? "";
+  for (const gateTicketId of gateTicketsById.get(id) ?? []) {
+    if (!deadline.includes(gateTicketId)) {
+      errors.push(`${id}の期限 / Gateに${gateTicketId}がありません`);
+    }
+    if (!ticketIds.includes(gateTicketId)) {
+      errors.push(`${id}の影響チケットにGate対象${gateTicketId}がありません`);
+    }
+  }
+
+  const reflectionTargets = section.match(/^- 反映先: (.+)$/m)?.[1] ?? "";
+  const reflectionTicketIds = [
+    ...reflectionTargets.matchAll(/`(AWOP-\d{2}-\d{2})`/g),
+  ].map((match) => match[1]);
+  for (const ticketId of new Set(reflectionTicketIds)) {
+    const paths = ticketPathsById.get(ticketId) ?? [];
+    if (paths.length !== 1) {
+      errors.push(`${id}の反映先${ticketId}は1件必要です。検出件数: ${paths.length}`);
+    }
+  }
+
+  const approvalRecord = section.match(/^- 承認記録: (.+)$/m)?.[1] ?? "";
+  if (status === "OPEN" && !approvalRecord.includes("未承認")) {
+    errors.push(`${id}はOPENですが承認記録が未承認を示していません`);
+  }
+
+  if (status === "APPROVED") {
+    if (approvalRecord.includes("未承認")) {
+      errors.push(`${id}はAPPROVEDですが承認記録が未承認のままです`);
+    }
+    if ((approvalRowsById.get(id) ?? []).length === 0) {
+      errors.push(`${id}はAPPROVEDですが承認履歴がありません`);
+    }
+  }
+}
+
+for (const [ticketId, paths] of ticketPathsById) {
+  if (paths.length > 1) {
+    errors.push(`Repository内でTicket IDが重複しています: ${ticketId}`);
+  }
+}
+
+if (errors.length > 0) {
+  for (const error of errors) console.error(`ERROR: ${error}`);
+  process.exitCode = 1;
+} else {
+  console.log(`OK: ${expectedIds.length}件のB ID、必須欄、影響チケット参照を確認しました`);
+}
