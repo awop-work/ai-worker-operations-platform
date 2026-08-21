@@ -15,16 +15,22 @@
     "build:runner": "tsc -p tsconfig.runner.json",
     "start": "next start",
     "start:runner": "node --env-file-if-exists=.env.runner.local dist/local-runner/main.js",
+    "db:validate": "DATABASE_URL=\"${DATABASE_URL:-postgresql://localhost:5432/awop_validation?schema=public}\" prisma validate --schema=prisma/schema.prisma",
+    "db:generate": "prisma generate --schema=prisma/schema.prisma",
+    "db:migrate": "prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate:dev": "prisma migrate dev --schema=prisma/schema.prisma",
+    "db:test:reset": "node --env-file-if-exists=.env scripts/database/reset-test-database.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck:web && npm run typecheck:runner",
     "typecheck:web": "tsc -p tsconfig.json --noEmit",
     "typecheck:runner": "tsc -p tsconfig.runner.json --noEmit",
-    "test": "npm run build:runner && node --test tests/unit/*.test.mjs",
+    "test": "npm run build:runner && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
     "check:decisions": "node implementation-tasks/13-decisions/check-decision-mapping.mjs && node implementation-tasks/13-decisions/check-open-decisions.mjs",
     "agents": "node scripts/agents/launcher.mjs",
     "check": "npm run lint && npm run typecheck && npm run test && npm run check:decisions && npm run build:web"
   },
   "dependencies": {
+    "@prisma/client": "6.17.1",
     "next": "^16.3.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
@@ -35,6 +41,7 @@
     "@types/react-dom": "^19.2.4",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.1",
+    "prisma": "6.17.1",
     "typescript": "^6.0.3"
   }
 }

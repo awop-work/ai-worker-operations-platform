@@ -30,6 +30,15 @@
 | AWOP-01-03 | [AWOP-01-10](./tickets/AWOP-01-10-migration-constraints-recovery.md) | 3 | AWOP-01-09 |
 | AWOP-01-03 | [AWOP-01-11](./tickets/AWOP-01-11-test-db-concurrency.md) | 2 | AWOP-01-09、AWOP-01-10 |
 
+## 受入Evidence支援
+
+次のFollow-upは、既存子チケットの受入条件を検証するための環境支援であり、親チケットの業務SchemaやMigration範囲を拡張しない。実行順のW1本体とは別に、対象Evidenceが不足している間だけ扱う。
+
+| ID | チケット | 人日 | 対象Ticket |
+| --- | --- | ---: | --- |
+| AWOP-01-12 | [専用Local PostgreSQL準備と実DBEvidence](./tickets/AWOP-01-12-local-postgresql-evidence.md) | 1 | AWOP-01-09 |
+| AWOP-01-13 | [専用Local PostgreSQL Provisioning](./tickets/AWOP-01-13-local-postgresql-provisioning.md) | 1 | AWOP-01-09 |
+
 ## 推奨順
 
 1. AWOP-01-01を完了する。
