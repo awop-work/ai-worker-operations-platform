@@ -1,0 +1,27 @@
+# Agent Runtimeの隔離
+
+AgentのCoordination状態とLauncherのSession metadataは、既定ではRepository相対の`.agents/runtime`へ保存する。通常のCoordinator・Worker運用では、この既定値を変更しない。
+
+## Runtime Rootの差し替え
+
+Testや使い捨ての検証では`AWOP_RUNTIME_ROOT`でRuntime Rootを差し替えられる。
+
+```sh
+AWOP_RUNTIME_ROOT=/tmp/awop-agent-runtime npm run agents -- status
+```
+
+LauncherとCoordinatorは同じ環境変数を読み、絶対Pathは指定どおり、相対PathはRepository Root基準で解決する。未設定または空文字の場合は、従来どおり`.agents/runtime`を使う。
+
+Runtime RootにはCoordinatorの`state.json`、Task・Report・Archive・Inboxと、Launcherの`session.json`が含まれる。Testで使うRootは実稼働Rootと異なる一時Directoryにし、既存のTask、Report、Lock、Worker状態を停止・削除・初期化しない。
+
+## Lifecycle Test
+
+`tests/unit/agent-terminal-launcher.test.mjs`は`mkdtemp`でTest専用Runtimeを作り、fake WezTermを使った`start`、`status`、`stop`の各子プロセスへ`AWOP_RUNTIME_ROOT`を渡す。LauncherからCoordinatorを起動するときも同じ環境が継承されるため、両方が同じTest Rootを参照する。Test終了時に削除するのはTest用一時Directoryだけである。
+
+単独で確認する場合は次を実行する。
+
+```sh
+node --test tests/unit/agent-terminal-launcher.test.mjs
+```
+
+通常の検証は`npm run check`で行う。実稼働Coordinatorが起動中でも、Lifecycle Testは実稼働`.agents/runtime`へ触れないため、協調状態を保持したまま検証できる。

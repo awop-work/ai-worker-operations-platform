@@ -5,7 +5,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {
@@ -18,7 +18,14 @@ import {
 } from "./coordination-lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const runtime = join(root, ".agents/runtime");
+
+export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT) {
+  const value = String(configured ?? "").trim();
+  if (!value) return join(root, ".agents/runtime");
+  return isAbsolute(value) ? resolve(value) : resolve(root, value);
+}
+
+const runtime = resolveRuntimeRoot();
 const sessionPath = join(runtime, "session.json");
 const coordinationScript = join(root, "scripts/agents/coordination.mjs");
 const defaultSessionName = "awop-agents";
