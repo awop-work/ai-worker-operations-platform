@@ -1,6 +1,6 @@
 # AWOP-13-04: Runner安全境界の技術スパイク
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/05-local-runner.md` 8.1〜8.7、`requirements/09-interface-and-artifacts.md` 15.4〜16.3、`requirements/13-decisions.md` B-06
@@ -13,10 +13,10 @@ macOS Runnerで必要なprocess、filesystem、credential、egress境界を、�
 
 ## 対象
 
-- [ ] 信頼済みRepositoryだけを専用Worktreeで実行する方法を検証する
-- [ ] process停止、資源上限、許可先egressの制御可否と失敗動作を検証する
-- [ ] Keychain保存、LaunchAgent、配布署名の制約を整理する
-- [ ] 採用方式、非採用方式、残るRisk、領域05への引き継ぎを記録する
+- [x] 信頼済みRepositoryだけを専用Worktreeで実行する方法を検証する
+- [x] process停止、資源上限、許可先egressの制御可否と失敗動作を検証する
+- [x] Keychain保存、LaunchAgent、配布署名の制約を整理する
+- [x] 採用方式、非採用方式、残るRisk、領域05への引き継ぎを記録する
 
 ## 対象外
 
@@ -26,15 +26,15 @@ macOS Runnerで必要なprocess、filesystem、credential、egress境界を、�
 
 ## 受け入れ条件
 
-- [ ] 仕様上の安全境界ごとに、実現可能性と制約が確認できる
-- [ ] 制御できない境界は安全停止またはRelease blockerとして記録される
-- [ ] 領域05の実装方式を一つに絞れる根拠がある
+- [x] 仕様上の安全境界ごとに、実現可能性と制約が確認できる
+- [x] 制御できない境界は安全停止またはRelease blockerとして記録される
+- [x] 領域05の実装方式を一つに絞れる根拠がある
 
 ## 検証
 
-- [ ] 実Mac上の限定的な検証
-- [ ] 許可外Path、Repository、egress、資源超過の否定試験
-- [ ] Spike生成物にSecretと利用者データがないことの確認
+- [x] 実Mac上の限定的な検証
+- [x] 許可外Path、Repository、egress、資源超過の否定試験
+- [x] Spike生成物にSecretと利用者データがないことの確認
 
 ## 実装メモ
 
