@@ -24,7 +24,7 @@
     "typecheck": "npm run typecheck:web && npm run typecheck:runner",
     "typecheck:web": "tsc -p tsconfig.json --noEmit",
     "typecheck:runner": "tsc -p tsconfig.runner.json --noEmit",
-    "test": "npm run build:runner && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
+    "test": "npm run build:runner && npm run db:generate && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
     "check:file-size": "node scripts/quality/check-file-sizes.mjs",
     "check:decisions": "node implementation-tasks/13-decisions/check-decision-mapping.mjs && node implementation-tasks/13-decisions/check-open-decisions.mjs",
     "agents": "node scripts/agents/launcher.mjs",
