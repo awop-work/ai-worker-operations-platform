@@ -13,11 +13,14 @@ import {
   validateResultEvent,
 } from "../../dist/shared/operation-identity.js";
 
+const PAYLOAD_DIGEST =
+  "sha256:af062acbe3e64aa039672b0bc0197abeb443bf0cc9685e7d96ea67d18afdb7d7";
+
 function envelope(overrides = {}) {
   return {
     schemaVersion: 1,
     operationId: "operation-1",
-    payloadDigest: "sha256:payload-1",
+    payloadDigest: PAYLOAD_DIGEST,
     restoreGeneration: 2,
     payload: { action: "test" },
     ...overrides,
@@ -31,35 +34,49 @@ function operationOptions(overrides = {}) {
   };
 }
 
-test("same operation and digest are identified as a replay", () => {
+test("same operation, payload, and digest are identified as a replay", async () => {
   const first = envelope();
   const retry = envelope();
 
   assert.equal(
-    validateOperationIdentity(retry, operationOptions({ previous: first })),
+    await validateOperationIdentity(retry, operationOptions({ previous: first })),
     "replay",
   );
   assert.equal(isOperationReplay(retry, first), true);
   assert.equal(compareOperationIdentity(retry, first), "replay");
 });
 
-test("same operation with a different digest is rejected", () => {
-  assert.throws(
+test("same operation with a different claimed digest is rejected", async () => {
+  await assert.rejects(
     () =>
       validateOperationIdentity(
-        envelope({ payloadDigest: "sha256:payload-2" }),
+        envelope({ payloadDigest: `sha256:${"1".repeat(64)}` }),
         operationOptions({ previous: envelope() }),
       ),
     (error) => {
       assert.ok(error instanceof OperationValidationError);
       assert.equal(error.code, "OPERATION_PAYLOAD_MISMATCH");
-      assert.doesNotMatch(error.message, /payload-2/);
       return true;
     },
   );
 });
 
-test("unsupported schema versions and stale or future restore generations are rejected", () => {
+test("same operation and claimed digest with changed payload is rejected", async () => {
+  await assert.rejects(
+    () =>
+      validateOperationIdentity(
+        envelope({ payload: { action: "changed" } }),
+        operationOptions({ previous: envelope() }),
+      ),
+    (error) => {
+      assert.ok(error instanceof OperationValidationError);
+      assert.equal(error.code, "OPERATION_PAYLOAD_MISMATCH");
+      return true;
+    },
+  );
+});
+
+test("unsupported schema versions and stale or future restore generations are rejected", async () => {
   const cases = [
     [envelope({ schemaVersion: 2 }), operationOptions(), "UNSUPPORTED_SCHEMA_VERSION"],
     [envelope({ restoreGeneration: 1 }), operationOptions(), "STALE_RESTORE_GENERATION"],
@@ -67,7 +84,7 @@ test("unsupported schema versions and stale or future restore generations are re
   ];
 
   for (const [input, options, code] of cases) {
-    assert.throws(
+    await assert.rejects(
       () => validateOperationIdentity(input, options),
       (error) => {
         assert.ok(error instanceof OperationValidationError);
@@ -78,10 +95,10 @@ test("unsupported schema versions and stale or future restore generations are re
   }
 });
 
-test("different operation IDs are new operations even with a different digest", () => {
+test("different operation IDs are new operations even with a different digest", async () => {
   assert.equal(
-    validateOperationIdentity(
-      envelope({ operationId: "operation-2", payloadDigest: "sha256:payload-2" }),
+    await validateOperationIdentity(
+      envelope({ operationId: "operation-2" }),
       operationOptions({ previous: envelope() }),
     ),
     "new",
@@ -93,6 +110,46 @@ test("different operation IDs are new operations even with a different digest", 
     ),
     "new",
   );
+});
+
+test("payload mismatch errors do not expose payload or identity values", async () => {
+  const secretLikeValue = "synthetic-secret-value";
+
+  await assert.rejects(
+    () =>
+      validateOperationIdentity(
+        envelope({ payload: { secret: secretLikeValue } }),
+        operationOptions({ previous: envelope() }),
+      ),
+    (error) => {
+      assert.ok(error instanceof OperationValidationError);
+      assert.equal(error.code, "OPERATION_PAYLOAD_MISMATCH");
+      assert.doesNotMatch(error.message, new RegExp(secretLikeValue));
+      assert.doesNotMatch(error.message, /operation-1/);
+      assert.doesNotMatch(error.message, /sha256:/);
+      return true;
+    },
+  );
+});
+
+test("malformed payload digests are rejected at the operation boundary", async () => {
+  const malformedDigests = [
+    "sha256:payload-1",
+    `sha256:${"A".repeat(64)}`,
+    `sha256:${"0".repeat(63)}`,
+    `sha512:${"0".repeat(64)}`,
+  ];
+
+  for (const payloadDigest of malformedDigests) {
+    await assert.rejects(
+      () => validateOperationIdentity(envelope({ payloadDigest }), operationOptions()),
+      (error) => {
+        assert.ok(error instanceof OperationValidationError);
+        assert.equal(error.code, "INVALID_OPERATION_IDENTITY");
+        return true;
+      },
+    );
+  }
 });
 
 test("Result/Event duplicate, out-of-order, and expired deliveries use common error codes", () => {

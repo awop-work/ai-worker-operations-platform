@@ -30,7 +30,8 @@ function buildEnvelope() {
     eventId: createEventId("event-1"),
     artifactId: createArtifactId("artifact-1"),
     operationId: "operation-1",
-    payloadDigest: "sha256:payload-1",
+    payloadDigest:
+      "sha256:0000000000000000000000000000000000000000000000000000000000000000",
     restoreGeneration: createRestoreGeneration(1),
     payload: { kind: "heartbeat", accepted: true },
   });
@@ -103,6 +104,25 @@ test("type-inconsistent envelope fields are rejected", () => {
         assert.ok(error instanceof SharedContractValidationError);
         assert.equal(error.code, "INVALID_FIELD");
         assert.equal(error.field, field);
+        return true;
+      },
+    );
+  }
+});
+
+test("payload digests require a lowercase SHA-256 hexadecimal value", () => {
+  for (const payloadDigest of [
+    "sha256:payload-1",
+    "sha256:ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
+    "sha256:000000000000000000000000000000000000000000000000000000000000000",
+    "sha512:0000000000000000000000000000000000000000000000000000000000000000",
+  ]) {
+    assert.throws(
+      () => validateEnvelope({ ...buildEnvelope(), payloadDigest }),
+      (error) => {
+        assert.ok(error instanceof SharedContractValidationError);
+        assert.equal(error.code, "INVALID_FIELD");
+        assert.equal(error.field, "payloadDigest");
         return true;
       },
     );

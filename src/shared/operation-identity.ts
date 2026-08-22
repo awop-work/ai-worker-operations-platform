@@ -82,6 +82,15 @@ function parseEnvelopeForOperation(
   }
 }
 
+async function assertPayloadDigestMatches(
+  envelope: VersionedEnvelope<unknown>,
+): Promise<void> {
+  const computedDigest = await computePayloadDigest(envelope.payload);
+  if (computedDigest !== envelope.payloadDigest) {
+    throw operationError("OPERATION_PAYLOAD_MISMATCH");
+  }
+}
+
 export function getOperationIdentity(value: unknown): OperationIdentity {
   if (!isRecord(value)) {
     throw operationError("INVALID_OPERATION_IDENTITY");
@@ -144,10 +153,10 @@ function isSupportedSchemaVersion(
  * command. A caller can therefore use the returned `replay` decision before
  * deciding whether to return a previously stored result.
  */
-export function validateOperationIdentity(
+export async function validateOperationIdentity(
   incoming: unknown,
   options: OperationValidationOptions,
-): OperationIdentityDecision {
+): Promise<OperationIdentityDecision> {
   const envelope = parseEnvelopeForOperation(incoming);
 
   let currentRestoreGeneration: RestoreGeneration;
@@ -172,6 +181,8 @@ export function validateOperationIdentity(
   if (envelope.restoreGeneration > currentRestoreGeneration) {
     throw operationError("FUTURE_RESTORE_GENERATION");
   }
+
+  await assertPayloadDigestMatches(envelope);
 
   if (options.previous === undefined || options.previous === null) {
     return "new";

@@ -248,11 +248,18 @@ export function createOperationId(value: string): OperationId {
 }
 
 export function isPayloadDigest(value: unknown): value is PayloadDigest {
-  return isOpaqueString(value);
+  return (
+    isOpaqueString(value) &&
+    /^sha256:[0-9a-f]{64}$/u.test(value)
+  );
 }
 
 export function parsePayloadDigest(value: unknown): PayloadDigest {
-  return parseBrandedString<"PayloadDigest">(value, "payloadDigest");
+  if (!isPayloadDigest(value)) {
+    throw new SharedContractValidationError("INVALID_FIELD", "payloadDigest");
+  }
+
+  return value;
 }
 
 export function createPayloadDigest(value: string): PayloadDigest {
