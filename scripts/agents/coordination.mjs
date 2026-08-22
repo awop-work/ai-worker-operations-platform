@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {
@@ -26,7 +26,14 @@ import {
 } from "./coordination-lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const runtime = join(root, ".agents/runtime");
+
+export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT) {
+  const value = String(configured ?? "").trim();
+  if (!value) return join(root, ".agents/runtime");
+  return isAbsolute(value) ? resolve(value) : resolve(root, value);
+}
+
+const runtime = resolveRuntimeRoot();
 const statePath = join(runtime, "state.json");
 const lockPath = join(runtime, ".lock");
 const tasksDir = join(runtime, "tasks");
@@ -177,7 +184,7 @@ function commandDispatch(workerId, definitionPath) {
 
   notifyAgent(
     workerId,
-    `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read .agents/runtime/tasks/${taskId}.json and execute it according to worker.md.`,
+    `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read ${join(runtime, "tasks", `${taskId}.json`).replaceAll("\\", "/")} and execute it according to worker.md.`,
   );
 }
 
@@ -243,7 +250,7 @@ function commandReport(workerId, reportPath) {
     );
     atomicWriteJson(reportFile, storedReport);
 
-    task.last_report = reportFile.slice(root.length + 1).replaceAll("\\", "/");
+    task.last_report = relative(runtime, reportFile).replaceAll("\\", "/");
     task.status = report.result === "completed" ? "REPORTED" : "BLOCKED";
     task.updated_at = submittedAt;
     releaseWorker(state, workerId, task.id);

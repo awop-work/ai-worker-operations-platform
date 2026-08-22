@@ -30,6 +30,15 @@
 | AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 |
 | AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 |
 
+## 継続的Repository衛生
+
+次のFollow-upは、Productの容量制御や本番監視ではなく、Repositoryの変更を定期的に確認する開発運用補助である。領域合計とW1本体の実行順には二重計上しない。
+
+| ID | チケット | 人日 | 主な依存 |
+| --- | --- | ---: | --- |
+| AWOP-10-12 | [Repositoryファイルサイズの定期チェック](./tickets/AWOP-10-12-file-size-hygiene.md) | 1 | なし |
+| AWOP-10-13 | [Agent Runtime隔離Test修正](./tickets/AWOP-10-13-agent-runtime-test-isolation.md) | 1 | なし |
+
 ## 推奨順
 
 AWOP-10-10、AWOP-10-11の順でAWOP-10-01を完了し、AWOP-01-03の完了後にAWOP-10-02を開始する。Backup、Restore、Reconcileを閉じた後にRollback、監視、容量試験を行い、AWOP-10-09で技術手順を固定する。
