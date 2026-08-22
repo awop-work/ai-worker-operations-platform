@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {
@@ -250,7 +250,7 @@ function commandReport(workerId, reportPath) {
     );
     atomicWriteJson(reportFile, storedReport);
 
-    task.last_report = reportFile.slice(root.length + 1).replaceAll("\\", "/");
+    task.last_report = relative(runtime, reportFile).replaceAll("\\", "/");
     task.status = report.result === "completed" ? "REPORTED" : "BLOCKED";
     task.updated_at = submittedAt;
     releaseWorker(state, workerId, task.id);

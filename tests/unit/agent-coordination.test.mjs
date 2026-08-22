@@ -1,4 +1,14 @@
 import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 import {
@@ -13,6 +23,22 @@ import {
   validateState,
   validateTaskDefinition,
 } from "../../scripts/agents/coordination-lib.mjs";
+
+const repositoryRoot = resolve(import.meta.dirname, "../..");
+const coordinationScript = join(repositoryRoot, "scripts/agents/coordination.mjs");
+
+function runCoordination(runtimeRoot, agentId, args) {
+  return spawnSync(process.execPath, [coordinationScript, ...args], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      AWOP_AGENT_ID: agentId,
+      AWOP_RUNTIME_ROOT: runtimeRoot,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
 
 function task(overrides = {}) {
   return validateTaskDefinition({
@@ -117,6 +143,70 @@ test("report identity is limited to the three workers", () => {
       }),
     /worker_id/,
   );
+});
+
+test("resolves the last report from an external runtime root", () => {
+  const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-coordination-runtime-"));
+  const taskId = "runtime-report-path";
+  const taskDefinitionPath = join(runtimeRoot, "task-definition.json");
+  const reportPath = join(runtimeRoot, "report.json");
+
+  writeFileSync(
+    taskDefinitionPath,
+    JSON.stringify({
+      id: taskId,
+      mode: "implement",
+      goal: "exercise the runtime report path",
+      acceptance_criteria: ["the stored report can be read"],
+      read_scope: ["scripts/agents"],
+      write_scope: ["scripts/agents"],
+      dependencies: [],
+      validation: [],
+      context: [],
+      constraints: [],
+    }),
+  );
+  writeFileSync(
+    reportPath,
+    JSON.stringify({
+      task_id: taskId,
+      worker_id: "worker-2",
+      result: "completed",
+      summary: "report stored",
+      changed_paths: ["scripts/agents/coordination.mjs"],
+      validation: [],
+      findings: [],
+      followup_requests: [],
+      summary_ref: "",
+    }),
+  );
+
+  try {
+    assert.equal(
+      runCoordination(runtimeRoot, "coordinator", [
+        "_dispatch",
+        "worker-2",
+        taskDefinitionPath,
+      ]).status,
+      0,
+    );
+    assert.equal(runCoordination(runtimeRoot, "worker-2", ["_begin", "worker-2"]).status, 0);
+    assert.equal(
+      runCoordination(runtimeRoot, "worker-2", ["_report", "worker-2", reportPath]).status,
+      0,
+    );
+
+    const state = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8"));
+    const taskState = state.tasks[taskId];
+    assert.equal(taskState.status, "REPORTED");
+    assert.equal(taskState.last_report, `reports/${taskId}/attempt-01.json`);
+
+    const storedReportPath = join(runtimeRoot, taskState.last_report);
+    assert.equal(existsSync(storedReportPath), true);
+    assert.equal(JSON.parse(readFileSync(storedReportPath, "utf8")).task_id, taskId);
+  } finally {
+    rmSync(runtimeRoot, { recursive: true, force: true });
+  }
 });
 
 test("launcher honors explicit agent command and otherwise auto-detects", () => {
