@@ -1,0 +1,2 @@
+-- This is an empty migration.
+-- AWOP-01-09 baseline: the business schema is introduced by later tasks.
