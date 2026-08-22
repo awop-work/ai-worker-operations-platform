@@ -14,6 +14,12 @@ LauncherとCoordinatorは同じ環境変数を読み、絶対Pathは指定どお
 
 Runtime RootにはCoordinatorの`state.json`、Task・Report・Archive・Inboxと、Launcherの`session.json`が含まれる。Testで使うRootは実稼働Rootと異なる一時Directoryにし、既存のTask、Report、Lock、Worker状態を停止・削除・初期化しない。
 
+## 起動paneへの伝播
+
+LauncherはRuntime Rootを一度だけ解決し、Coordinatorと3つのWorkerを起動する各Shell commandへ同じ値を安全にquoteして`AWOP_RUNTIME_ROOT`としてexportする。各paneへ送るRole PromptとCoordinatorのdispatch通知も、固定の`.agents/runtime`ではなく同じRuntime Root配下のTask・Inbox Pathを案内する。
+
+Repository外のabsolute Runtimeを使う場合も、paneの環境変数、Prompt、dispatch通知、CoordinatorのState保存先が同一Rootを指す。Testではfake WezTermの起動commandと送信Messageを確認し、Test専用の一時Rootだけを削除する。
+
 ## Lifecycle Test
 
 `tests/unit/agent-terminal-launcher.test.mjs`は`mkdtemp`でTest専用Runtimeを作り、fake WezTermを使った`start`、`status`、`stop`の各子プロセスへ`AWOP_RUNTIME_ROOT`を渡す。LauncherからCoordinatorを起動するときも同じ環境が継承されるため、両方が同じTest Rootを参照する。Test終了時に削除するのはTest用一時Directoryだけである。

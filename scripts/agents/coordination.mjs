@@ -184,7 +184,7 @@ function commandDispatch(workerId, definitionPath) {
 
   notifyAgent(
     workerId,
-    `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read .agents/runtime/tasks/${taskId}.json and execute it according to worker.md.`,
+    `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read ${join(runtime, "tasks", `${taskId}.json`).replaceAll("\\", "/")} and execute it according to worker.md.`,
   );
 }
 

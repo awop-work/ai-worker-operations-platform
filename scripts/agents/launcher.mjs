@@ -152,7 +152,7 @@ function killWezTermPanes(metadata, wezTermCommand) {
   }
 }
 
-function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand) {
+function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand, runtimeRoot) {
   const result = execWezTerm(wezTermCommand, [
     "cli",
     ...args,
@@ -161,7 +161,7 @@ function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand) {
     "--",
     "sh",
     "-lc",
-    buildPaneShellCommand(root, agentId, agentCommand),
+    buildPaneShellCommand(root, agentId, agentCommand, runtimeRoot),
   ]);
   const paneId = result.stdout.trim();
   if (!/^\d+$/.test(paneId)) {
@@ -210,24 +210,28 @@ function startAgents() {
     ["spawn"],
     COORDINATOR_ID,
     agentCommand,
+    runtime,
   );
   panes["worker-1"] = spawnWezTermPane(
     wezTermCommand,
     ["split-pane", "--pane-id", panes[COORDINATOR_ID], "--right", "--percent", "50"],
     "worker-1",
     agentCommand,
+    runtime,
   );
   panes["worker-2"] = spawnWezTermPane(
     wezTermCommand,
     ["split-pane", "--pane-id", panes[COORDINATOR_ID], "--bottom", "--percent", "50"],
     "worker-2",
     agentCommand,
+    runtime,
   );
   panes["worker-3"] = spawnWezTermPane(
     wezTermCommand,
     ["split-pane", "--pane-id", panes["worker-1"], "--bottom", "--percent", "50"],
     "worker-3",
     agentCommand,
+    runtime,
   );
 
   execWezTerm(
@@ -251,7 +255,7 @@ function startAgents() {
   const bootDelay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
   if (Number.isFinite(bootDelay) && bootDelay > 0) sleepSync(Math.min(bootDelay, 10_000));
   for (const agentId of AGENT_IDS) {
-    sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId));
+    sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId, runtime));
   }
 
   console.log(`started Coordinator + 3 Workers using: ${agentCommand}`);

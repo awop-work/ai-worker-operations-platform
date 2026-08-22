@@ -207,26 +207,36 @@ export function selectAgentCommand(configuredCommand, availableCommands = []) {
   throw new Error("no Coding Agent CLI found; install codex or claude, or set AWOP_AGENT_COMMAND");
 }
 
-export function buildPaneShellCommand(root, agentId, agentCommand) {
+export function buildPaneShellCommand(root, agentId, agentCommand, runtimeRoot) {
   assert(AGENT_IDS.includes(agentId), `unknown agent id: ${agentId}`);
   assert(typeof root === "string" && root.trim(), "root is required");
   assert(typeof agentCommand === "string" && agentCommand.trim(), "agent command is required");
-  return `cd ${shellQuote(root)} && export AWOP_AGENT_ID=${shellQuote(agentId)} && exec ${agentCommand}`;
+  assert(typeof runtimeRoot === "string" && runtimeRoot.trim(), "runtime root is required");
+  return `cd ${shellQuote(root)} && export AWOP_AGENT_ID=${shellQuote(agentId)} && export AWOP_RUNTIME_ROOT=${shellQuote(runtimeRoot)} && exec ${agentCommand}`;
 }
 
-export function buildRolePrompt(agentId) {
+function runtimeSubpath(runtimeRoot, suffix) {
+  const normalizedRoot = String(runtimeRoot ?? "").trim().replace(/[\\/]+$/, "") || "$AWOP_RUNTIME_ROOT";
+  return `${normalizedRoot}/${suffix}`;
+}
+
+export function buildRolePrompt(agentId, runtimeRoot = "$AWOP_RUNTIME_ROOT") {
   assert(AGENT_IDS.includes(agentId), `unknown agent id: ${agentId}`);
+  const runtimeLabel = String(runtimeRoot ?? "").trim() || "$AWOP_RUNTIME_ROOT";
+  const taskPath = runtimeSubpath(runtimeLabel, "tasks/<task-id>.json");
+  const inboxPath = runtimeSubpath(runtimeLabel, "inbox");
   if (agentId === COORDINATOR_ID) {
     return [
       "You are the sole development Coordinator for this repository.",
       "Read AGENTS.md and .agents/coordination/coordinator.md now.",
+      `This pane exports AWOP_RUNTIME_ROOT=${runtimeLabel}; use that Runtime Root for coordination state.`,
       "The human will give requests only in this pane. Do not ask the human to run coordination commands or create task/report JSON.",
       "Decompose work into at most three concurrent tasks and use the internal coordination commands yourself:",
       "npm run agents -- _dispatch <worker-id> <task.json>",
       "npm run agents -- _accept <task-id>",
       "npm run agents -- _request-changes <task-id> <note>",
       "npm run agents -- _cancel <task-id> <note>.",
-      "Create task JSON under .agents/runtime/inbox from the template. Use non-overlapping write_scope values.",
+      `Create task JSON under ${inboxPath} from the template. Use non-overlapping write_scope values.`,
       "Do not implement product changes yourself; inspect results, coordinate workers, and perform final acceptance.",
       "When worker reports arrive, verify the actual diff, acceptance criteria, and validation before accepting or requesting changes.",
       "Wait for the human's request after reading the rules.",
@@ -235,11 +245,12 @@ export function buildRolePrompt(agentId) {
   return [
     `You are ${agentId}, one of exactly three development Workers.`,
     "Read AGENTS.md and .agents/coordination/worker.md now.",
+    `This pane exports AWOP_RUNTIME_ROOT=${runtimeLabel}; use that Runtime Root for coordination state.`,
     "Do not start unassigned work and do not ask other Workers for tasks.",
-    "When the Coordinator notifies you of an assignment, inspect npm run agents -- status and .agents/runtime/tasks/<task-id>.json.",
+    `When the Coordinator notifies you of an assignment, inspect npm run agents -- status and ${taskPath}.`,
     `If its status is ASSIGNED, run npm run agents -- _begin ${agentId}. If it is already IN_PROGRESS after a restart, recover from the repository state and continue without calling _begin again.`,
     "Perform only the assigned mode/scope. Do not git add/commit/push unless the task explicitly requires it.",
-    `When done or blocked, create a report JSON under .agents/runtime/inbox using the report template and run npm run agents -- _report ${agentId} <report.json>.`,
+    `When done or blocked, create a report JSON under ${inboxPath} using the report template and run npm run agents -- _report ${agentId} <report.json>.`,
     "Then wait for the next Coordinator notification.",
   ].join(" ");
 }

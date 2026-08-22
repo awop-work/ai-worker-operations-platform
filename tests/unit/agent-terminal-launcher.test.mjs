@@ -68,6 +68,7 @@ test("start/status/stop manages four native WezTerm panes", () => {
   const paneState = join(fakeRoot, "panes");
   const counter = join(fakeRoot, "counter");
   const log = join(fakeRoot, "wezterm.log");
+  const taskDefinitionPath = join(fakeRoot, "dispatch-task.json");
   mkdirSync(fakeBin, { recursive: true });
 
   const weztermScript = `#!/bin/sh
@@ -138,6 +139,22 @@ esac
   writeFileSync(join(fakeBin, "codex"), "#!/bin/sh\nexit 0\n", "utf8");
   chmodSync(join(fakeBin, "wezterm"), 0o755);
   chmodSync(join(fakeBin, "codex"), 0o755);
+  writeFileSync(
+    taskDefinitionPath,
+    JSON.stringify({
+      id: "runtime-propagation",
+      mode: "implement",
+      goal: "exercise runtime propagation",
+      acceptance_criteria: ["the Runtime Root remains consistent"],
+      read_scope: ["scripts/agents"],
+      write_scope: ["scripts/agents"],
+      dependencies: [],
+      validation: [],
+      context: [],
+      constraints: [],
+    }),
+    "utf8",
+  );
 
   const env = {
     ...process.env,
@@ -161,6 +178,41 @@ esac
     assert.equal(started.status, 0, started.stderr);
     assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
     assert.match(started.stdout, /WezTerm session/);
+
+    const startupLines = readFileSync(log, "utf8").split("\n").filter(Boolean);
+    const paneCommands = startupLines.filter(
+      (line) => line.includes("cli spawn") || line.includes("cli split-pane"),
+    );
+    assert.equal(paneCommands.length, 4);
+    for (const line of paneCommands) {
+      assert.ok(line.includes(`export AWOP_RUNTIME_ROOT='${runtime}'`));
+      assert.doesNotMatch(line, /\.agents\/runtime/);
+    }
+
+    const promptLines = startupLines.filter((line) => line.includes("cli send-text"));
+    assert.equal(promptLines.length, 4);
+    for (const line of promptLines) {
+      assert.ok(line.includes(runtime));
+      assert.doesNotMatch(line, /\.agents\/runtime/);
+    }
+
+    const dispatched = spawnSync(
+      process.execPath,
+      ["scripts/agents/coordination.mjs", "_dispatch", "worker-1", taskDefinitionPath],
+      {
+        cwd: repositoryRoot,
+        env: { ...env, AWOP_AGENT_ID: "coordinator" },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(dispatched.status, 0, dispatched.stderr);
+
+    const dispatchLine = readFileSync(log, "utf8")
+      .split("\n")
+      .find((line) => line.includes("cli send-text") && line.includes("Coordinator assigned"));
+    assert.ok(dispatchLine);
+    assert.ok(dispatchLine.includes(runtime));
+    assert.doesNotMatch(dispatchLine, /\.agents\/runtime/);
 
     const status = run("status");
     assert.equal(status.status, 0, status.stderr);

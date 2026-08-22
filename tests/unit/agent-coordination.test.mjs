@@ -217,16 +217,25 @@ test("launcher honors explicit agent command and otherwise auto-detects", () => 
 });
 
 test("pane command pins identity and working directory", () => {
-  const command = buildPaneShellCommand("/tmp/repo with space", "worker-2", "codex");
+  const command = buildPaneShellCommand(
+    "/tmp/repo with space",
+    "worker-2",
+    "codex",
+    "/tmp/runtime with space",
+  );
   assert.match(command, /AWOP_AGENT_ID='worker-2'/);
+  assert.match(command, /export AWOP_RUNTIME_ROOT='\/tmp\/runtime with space'/);
   assert.match(command, /cd '\/tmp\/repo with space'/);
   assert.match(command, /exec codex$/);
 });
 
 test("role prompts hide manual orchestration from the human", () => {
-  const coordinator = buildRolePrompt("coordinator");
-  const worker = buildRolePrompt("worker-1");
+  const runtimeRoot = "/tmp/awop-runtime";
+  const coordinator = buildRolePrompt("coordinator", runtimeRoot);
+  const worker = buildRolePrompt("worker-1", runtimeRoot);
   assert.match(coordinator, /Do not ask the human to run coordination commands/);
   assert.match(coordinator, /_dispatch/);
   assert.match(worker, /_report worker-1/);
+  assert.match(worker, new RegExp(`${runtimeRoot}/tasks/<task-id>\\.json`));
+  assert.doesNotMatch(`${coordinator} ${worker}`, /\.agents\/runtime/);
 });
