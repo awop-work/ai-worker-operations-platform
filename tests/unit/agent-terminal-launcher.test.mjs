@@ -1,11 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { resolveWezTermCommand } from "../../scripts/agents/launcher.mjs";
+import { resolveRuntimeRoot, resolveWezTermCommand } from "../../scripts/agents/launcher.mjs";
+
+test("runtime root defaults to the repository and accepts a test override", () => {
+  const repositoryRoot = resolve(import.meta.dirname, "../..");
+  assert.equal(resolveRuntimeRoot(""), join(repositoryRoot, ".agents/runtime"));
+
+  const testRuntime = mkdtempSync(join(tmpdir(), "awop-runtime-root-"));
+  try {
+    assert.equal(resolveRuntimeRoot(testRuntime), testRuntime);
+  } finally {
+    rmSync(testRuntime, { recursive: true, force: true });
+  }
+});
 
 test("explicit WezTerm command wins", () => {
   assert.equal(
@@ -42,12 +62,13 @@ test("macOS app path is used when WezTerm is not on PATH", () => {
 
 test("start/status/stop manages four native WezTerm panes", () => {
   const repositoryRoot = resolve(import.meta.dirname, "../..");
-  const runtime = join(repositoryRoot, ".agents/runtime");
   const fakeRoot = mkdtempSync(join(tmpdir(), "awop-wezterm-launcher-"));
+  const runtime = mkdtempSync(join(tmpdir(), "awop-agent-runtime-"));
   const fakeBin = join(fakeRoot, "bin");
   const paneState = join(fakeRoot, "panes");
   const counter = join(fakeRoot, "counter");
   const log = join(fakeRoot, "wezterm.log");
+  const taskDefinitionPath = join(fakeRoot, "dispatch-task.json");
   mkdirSync(fakeBin, { recursive: true });
 
   const weztermScript = `#!/bin/sh
@@ -118,11 +139,28 @@ esac
   writeFileSync(join(fakeBin, "codex"), "#!/bin/sh\nexit 0\n", "utf8");
   chmodSync(join(fakeBin, "wezterm"), 0o755);
   chmodSync(join(fakeBin, "codex"), 0o755);
+  writeFileSync(
+    taskDefinitionPath,
+    JSON.stringify({
+      id: "runtime-propagation",
+      mode: "implement",
+      goal: "exercise runtime propagation",
+      acceptance_criteria: ["the Runtime Root remains consistent"],
+      read_scope: ["scripts/agents"],
+      write_scope: ["scripts/agents"],
+      dependencies: [],
+      validation: [],
+      context: [],
+      constraints: [],
+    }),
+    "utf8",
+  );
 
   const env = {
     ...process.env,
     PATH: `${fakeBin}:${process.env.PATH}`,
     AWOP_WEZTERM_COMMAND: join(fakeBin, "wezterm"),
+    AWOP_RUNTIME_ROOT: runtime,
     AWOP_AGENTS_NO_ATTACH: "1",
     AWOP_AGENT_BOOT_DELAY_MS: "0",
     AWOP_AGENT_SESSION: `awop-test-${process.pid}`,
@@ -135,12 +173,46 @@ esac
       encoding: "utf8",
     });
 
-  rmSync(runtime, { recursive: true, force: true });
   try {
     const started = run("start");
     assert.equal(started.status, 0, started.stderr);
     assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
     assert.match(started.stdout, /WezTerm session/);
+
+    const startupLines = readFileSync(log, "utf8").split("\n").filter(Boolean);
+    const paneCommands = startupLines.filter(
+      (line) => line.includes("cli spawn") || line.includes("cli split-pane"),
+    );
+    assert.equal(paneCommands.length, 4);
+    for (const line of paneCommands) {
+      assert.ok(line.includes(`export AWOP_RUNTIME_ROOT='${runtime}'`));
+      assert.doesNotMatch(line, /\.agents\/runtime/);
+    }
+
+    const promptLines = startupLines.filter((line) => line.includes("cli send-text"));
+    assert.equal(promptLines.length, 4);
+    for (const line of promptLines) {
+      assert.ok(line.includes(runtime));
+      assert.doesNotMatch(line, /\.agents\/runtime/);
+    }
+
+    const dispatched = spawnSync(
+      process.execPath,
+      ["scripts/agents/coordination.mjs", "_dispatch", "worker-1", taskDefinitionPath],
+      {
+        cwd: repositoryRoot,
+        env: { ...env, AWOP_AGENT_ID: "coordinator" },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(dispatched.status, 0, dispatched.stderr);
+
+    const dispatchLine = readFileSync(log, "utf8")
+      .split("\n")
+      .find((line) => line.includes("cli send-text") && line.includes("Coordinator assigned"));
+    assert.ok(dispatchLine);
+    assert.ok(dispatchLine.includes(runtime));
+    assert.doesNotMatch(dispatchLine, /\.agents\/runtime/);
 
     const status = run("status");
     assert.equal(status.status, 0, status.stderr);
@@ -156,6 +228,7 @@ esac
     assert.match(weztermLog, /cli split-pane/);
     assert.match(weztermLog, /cli send-text/);
     assert.match(weztermLog, /cli kill-pane/);
+    assert.equal(existsSync(join(runtime, "state.json")), true);
   } finally {
     rmSync(runtime, { recursive: true, force: true });
     rmSync(fakeRoot, { recursive: true, force: true });
