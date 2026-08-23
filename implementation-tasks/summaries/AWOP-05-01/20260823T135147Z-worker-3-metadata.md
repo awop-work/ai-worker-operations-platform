@@ -3,9 +3,9 @@
 - Task: `w2-pr-awop-05-parent-metadata`
 - Agent / Run: `worker-3` / `w2-pr-awop-05-parent-metadata-attempt-1`
 - 状態: `completed`
-- 更新時刻: `2026-08-23T13:57:25Z`
+- 更新時刻: `2026-08-23T14:10:50Z`
 - Base Commit: `7c8b890aab572f4c63c0f0e265e43178390dcf95`
-- Result Commit: metadata-only commit on `codex/w2-awop-05-parent`（最終SHAはReportに記録）
+- Result Commit: `7c1b00f5640ed3d6f280531e4546790eff85a498`（Summaryの最終検証追補CommitはReportに記録）
 
 ## 対象と前提
 
@@ -41,10 +41,11 @@
 | --- | --- | --- |
 | `git diff --check`（metadata候補） | 成功 | READMEと親Ticketにwhitespace errorなし。 |
 | 指定write scopeのstatus確認 | 成功 | README／親Ticketの変更と、指定9子Ticketだけを確認。 |
-| `git diff --cached --check` | 実行予定 | 一時Indexで指定Pathだけをstageした後に実行する。 |
-| `git diff --name-status`（既存PR headとの差分） | 実行予定 | metadata 12 Pathだけであることを確認する。 |
-| `gh pr view 11 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 実行予定 | Push後のPR #11のbase／head／Draft／最終ファイル一覧を確認する。 |
-| `gh pr checks 11` | 実行予定 | CI状態を取得し、未実行／保留を成功扱いにしない。 |
+| `git diff --cached --check`（一時Index） | 成功 | 指定12 Pathのmetadata-only stageにwhitespace errorなし。 |
+| `git diff-tree --name-status`（`7c8b890`→`7c1b00f`） | 成功 | 既存Headとの差分は指定12 Pathだけ。W1／W3／AWOP-01／10／13／`EXECUTION_ORDER`のhunkなし。 |
+| `git push origin codex/w2-awop-05-parent` | 成功 | 既存Branchを`7c1b00f`へ更新。新規PRは作成していない。 |
+| `gh pr view 11 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 成功 | base `main`、head `codex/w2-awop-05-parent`、head `7c1b00f`、OPEN／Draft、最終42 Path。 |
+| `gh pr checks 11` | 成功（保留あり） | `unit-test`はpass、`lint`／`build`／`decision-mapping`／`open-decisions`／`typecheck`はpending。 |
 
 ## 共有事項
 
@@ -62,7 +63,7 @@
 
 ### 未確認事項
 
-- Push後のPR #11最終head SHA、GitHub上の最終ファイル一覧、CI状態は検証Command実行時点で確定する。
+- CIのpending 5件が完了していないため、PR全体のCI成功は未確認である。
 
 ## BlockerとRisk
 
@@ -71,8 +72,8 @@
 
 ## 次のAction
 
-- Coordinatorはmetadata-only commitを既存BranchへPushし、PR #11のbodyへ本metadataと残存Blockerを反映する。
-- CoordinatorはPR #11のbase／head／Draft／files／CIを確認し、実装PRと混在していないことを確認する。
+- CoordinatorはPR #11のpending CI 5件を再確認し、失敗時はmetadata差分と無関係な依存差分を切り分ける。
+- CoordinatorはPR #11のbase／head／Draft／filesを確認し、実装PRとmetadata差分が混在していないことを維持する。
 - P2の解除にはB-06承認済みTrusted署名Host、専用macOSユーザーまたは一時VM、child sandbox継承、4つのSynthetic拒否Evidenceが必要である。
 
 ## Evidence
