@@ -1,20 +1,45 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  extractTicketId,
   isDecisionHash,
   isOpenDecisionHash,
   isRevision,
   normalizeField,
   validateApprovedDecision,
-} from "./decision-check-utils.mjs";
+} from "./decision-check-utils.js";
+import type { ApprovalHistoryRow } from "./decision-check-utils.js";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = resolve(scriptDirectory, "../..");
-const registerPath = join(scriptDirectory, "open-decisions.md");
+
+function findRepositoryRoot(startDirectory: string): string {
+  let candidate = resolve(startDirectory);
+  while (true) {
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "requirements"))) {
+      return candidate;
+    }
+    const parent = dirname(candidate);
+    if (parent === candidate) break;
+    candidate = parent;
+  }
+  throw new Error("unable to determine the repository root");
+}
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return undefined;
+  }
+  const code = error.code;
+  return typeof code === "string" ? code : undefined;
+}
+
+const repositoryRoot = findRepositoryRoot(scriptDirectory);
+const decisionsDirectory = join(repositoryRoot, "implementation-tasks", "13-decisions");
+const registerPath = join(decisionsDirectory, "open-decisions.md");
 const requirementsPath = join(repositoryRoot, "requirements/13-decisions.md");
 const executionOrderPath = join(repositoryRoot, "implementation-tasks/EXECUTION_ORDER.md");
-const areaReadmePath = join(scriptDirectory, "README.md");
+const areaReadmePath = join(decisionsDirectory, "README.md");
 const register = readFileSync(registerPath, "utf8");
 const requirements = readFileSync(requirementsPath, "utf8");
 const executionOrder = readFileSync(executionOrderPath, "utf8");
@@ -23,9 +48,9 @@ const areaReadme = readFileSync(areaReadmePath, "utf8");
 const expectedIds = Array.from({ length: 8 }, (_, index) =>
   `B-${String(index + 1).padStart(2, "0")}`,
 );
-const sectionMatches = [...register.matchAll(/^## (B-\d{2})$/gm)];
-const sectionIds = sectionMatches.map((match) => match[1]);
-const errors = [];
+const sectionMatches: RegExpMatchArray[] = [...register.matchAll(/^## (B-\d{2})$/gm)];
+const sectionIds: string[] = sectionMatches.map((match) => match[1] ?? "");
+const errors: string[] = [];
 
 const requirementIds = [
   ...new Set([...requirements.matchAll(/B-\d{2}/g)].map((match) => match[0])),
@@ -41,11 +66,11 @@ if (!areaReadme.includes("(./open-decisions.md)")) {
   errors.push("13-decisions READMEからopen-decisions.mdへのLinkが必要です");
 }
 
-const gateTicketsById = new Map();
+const gateTicketsById = new Map<string, string[]>();
 for (const line of executionOrder.split("\n")) {
   const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
   const id = cells[0]?.match(/^B-\d{2}/)?.[0];
-  if (!expectedIds.includes(id)) continue;
+  if (!id || !expectedIds.includes(id)) continue;
   gateTicketsById.set(
     id,
     [...(cells[1] ?? "").matchAll(/AWOP-\d{2}-\d{2}/g)].map((match) => match[0]),
@@ -75,7 +100,7 @@ for (const id of sectionIds) {
 }
 
 const ticketRoot = join(repositoryRoot, "implementation-tasks");
-const ticketPathsById = new Map();
+const ticketPathsById = new Map<string, string[]>();
 
 for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
   if (!areaEntry.isDirectory()) continue;
@@ -84,22 +109,23 @@ for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
   let ticketEntries;
   try {
     ticketEntries = readdirSync(ticketsDirectory, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") continue;
+  } catch (error: unknown) {
+    if (errorCode(error) === "ENOENT") continue;
     throw error;
   }
 
   for (const ticketEntry of ticketEntries) {
     if (!ticketEntry.isFile() || !ticketEntry.name.endsWith(".md")) continue;
-    const ticketId = ticketEntry.name.match(/^(AWOP-\d{2}-\d{2})(?:-|\.md)/)?.[1];
+    const ticketPath = join(ticketsDirectory, ticketEntry.name);
+    const ticketId = extractTicketId(ticketEntry.name, readFileSync(ticketPath, "utf8"));
     if (!ticketId) continue;
     const paths = ticketPathsById.get(ticketId) ?? [];
-    paths.push(join(ticketsDirectory, ticketEntry.name));
+    paths.push(ticketPath);
     ticketPathsById.set(ticketId, paths);
   }
 }
 
-const requiredFields = [
+const requiredFields: string[] = [
   "状態",
   "Revision",
   "決定責任者",
@@ -114,7 +140,7 @@ const requiredFields = [
   "反映先",
 ];
 
-const approvalRowsById = new Map();
+const approvalRowsById = new Map<string, ApprovalHistoryRow[]>();
 for (const line of register.split("\n")) {
   if (!/^\| B-\d{2} \|/.test(line)) continue;
   const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
@@ -161,19 +187,27 @@ for (const line of register.split("\n")) {
 
 for (const [id, rows] of approvalRowsById) {
   for (let index = 1; index < rows.length; index += 1) {
-    if (rows[index].revision <= rows[index - 1].revision) {
+    const currentRevision = rows[index]?.revision;
+    const previousRevision = rows[index - 1]?.revision;
+    if (
+      currentRevision !== undefined &&
+      previousRevision !== undefined &&
+      currentRevision <= previousRevision
+    ) {
       errors.push(`${id}の承認履歴Revisionは単調増加である必要があります`);
     }
   }
 }
 
 for (let index = 0; index < sectionMatches.length; index += 1) {
-  const id = sectionMatches[index][1];
-  const start = sectionMatches[index].index + sectionMatches[index][0].length;
+  const id = sectionMatches[index][1] ?? "";
+  const start = (sectionMatches[index].index ?? 0) + sectionMatches[index][0].length;
   const end = sectionMatches[index + 1]?.index ?? register.indexOf("\n## 承認と反映の手順", start);
   const section = register.slice(start, end === -1 ? register.length : end);
-  const getField = (field) => {
-    const fieldLine = section.split("\n").find((line) => line.startsWith(`- ${field}:`));
+  const getField = (field: string): string => {
+    const fieldLine = section
+      .split("\n")
+      .find((line: string) => line.startsWith(`- ${field}:`));
     return fieldLine ? fieldLine.slice(fieldLine.indexOf(":") + 1).trim() : "";
   };
 
@@ -242,8 +276,8 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
   }
 
   if (status === "OPEN" && historyRows.length > 0 && isRevision(revision)) {
-    const latestRevision = historyRows.at(-1).revision;
-    if (Number(revision) <= latestRevision) {
+    const latestRevision = historyRows.at(-1)?.revision;
+    if (latestRevision !== undefined && Number(revision) <= Number(latestRevision)) {
       errors.push(`${id}を改訂してOPENへ戻す場合は、承認履歴より大きいRevisionが必要です`);
     }
   }
@@ -281,7 +315,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
         affectedTickets,
         initialValue,
         finalDecision: currentFinalDecision,
-        reflectedTargets,
+        reflectedTargets: reflectionTargets,
       },
       historyRows,
     });

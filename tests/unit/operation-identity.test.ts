@@ -11,7 +11,8 @@ import {
   recordResultEventDelivery,
   validateOperationIdentity,
   validateResultEvent,
-} from "../../dist/shared/operation-identity.js";
+} from "../../src/shared/operation-identity.js";
+import type { OperationValidationOptions } from "../../src/shared/operation-identity.js";
 
 const PAYLOAD_DIGEST =
   "sha256:af062acbe3e64aa039672b0bc0197abeb443bf0cc9685e7d96ea67d18afdb7d7";
@@ -77,7 +78,7 @@ test("same operation and claimed digest with changed payload is rejected", async
 });
 
 test("unsupported schema versions and stale or future restore generations are rejected", async () => {
-  const cases = [
+  const cases: Array<readonly [unknown, OperationValidationOptions, string]> = [
     [envelope({ schemaVersion: 2 }), operationOptions(), "UNSUPPORTED_SCHEMA_VERSION"],
     [envelope({ restoreGeneration: 1 }), operationOptions(), "STALE_RESTORE_GENERATION"],
     [envelope({ restoreGeneration: 3 }), operationOptions(), "FUTURE_RESTORE_GENERATION"],

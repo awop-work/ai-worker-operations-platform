@@ -6,12 +6,22 @@ const DEFAULT_POSTGRES_PORT = "5432";
 const POSTGRES_PROTOCOLS = new Set(["postgres:", "postgresql:"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
-function normalizeLocalHost(hostname) {
+interface DatabaseIdentity {
+  protocol: "postgresql:";
+  host: string;
+  port: string;
+  databaseName: string;
+}
+
+function normalizeLocalHost(hostname: string): string {
   const normalized = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   return LOCAL_HOSTS.has(normalized) ? "loopback" : normalized;
 }
 
-function parseLocalPostgresIdentity(rawUrl, variableName) {
+function parseLocalPostgresIdentity(
+  rawUrl: string | undefined,
+  variableName: string,
+): DatabaseIdentity {
   if (!rawUrl) {
     throw new Error(`${variableName} is required to reset the test database.`);
   }
@@ -50,7 +60,7 @@ function parseLocalPostgresIdentity(rawUrl, variableName) {
   };
 }
 
-function sameDatabaseIdentity(left, right) {
+function sameDatabaseIdentity(left: DatabaseIdentity, right: DatabaseIdentity): boolean {
   return (
     left.protocol === right.protocol &&
     left.host === right.host &&
@@ -59,7 +69,10 @@ function sameDatabaseIdentity(left, right) {
   );
 }
 
-function validateResetTarget(testDatabaseUrl, databaseUrl) {
+function validateResetTarget(
+  testDatabaseUrl: string | undefined,
+  databaseUrl: string | undefined,
+): void {
   const testIdentity = parseLocalPostgresIdentity(
     testDatabaseUrl,
     "TEST_DATABASE_URL",

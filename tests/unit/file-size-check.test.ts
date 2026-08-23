@@ -19,11 +19,12 @@ import {
   getTrackedPaths,
   scanTrackedFiles,
   shouldExcludePath,
-} from "../../scripts/quality/check-file-sizes.mjs";
+} from "../../scripts/quality/check-file-sizes.js";
+import type { FileStatLike } from "../../scripts/quality/check-file-sizes.js";
 
-const scriptPath = fileURLToPath(new URL("../../scripts/quality/check-file-sizes.mjs", import.meta.url));
+const scriptPath = fileURLToPath(new URL("../../scripts/quality/check-file-sizes.js", import.meta.url));
 
-function withGitRepository(callback) {
+function withGitRepository<T>(callback: (repositoryRoot: string) => T): T {
   const repositoryRoot = mkdtempSync(join(tmpdir(), "awop-file-size-"));
   try {
     execFileSync("git", ["init", "--quiet"], { cwd: repositoryRoot, stdio: "ignore" });
@@ -33,7 +34,7 @@ function withGitRepository(callback) {
   }
 }
 
-function gitAdd(repositoryRoot, ...paths) {
+function gitAdd(repositoryRoot: string, ...paths: string[]): void {
   execFileSync("git", ["add", "--", ...paths], { cwd: repositoryRoot, stdio: "ignore" });
 }
 
@@ -64,11 +65,11 @@ test("generated, dependency, and non-regular paths are excluded", () => {
   assert.equal(shouldExcludePath(".cache/result.json"), true);
   assert.equal(shouldExcludePath("src/cache.ts"), false);
 
-  const visitedPaths = [];
+  const visitedPaths: string[] = [];
   const findings = scanTrackedFiles({
     root: "/repository",
     paths: ["node_modules/dependency.bin", ".next/build.js", "src/large.bin", "src/directory"],
-    statFile(fullPath) {
+    statFile(fullPath: string): FileStatLike {
       const relativePath = relative("/repository", fullPath).replaceAll("\\", "/");
       visitedPaths.push(relativePath);
       return {

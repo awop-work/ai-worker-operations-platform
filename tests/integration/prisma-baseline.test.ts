@@ -5,7 +5,21 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+function findRepositoryRoot(startDirectory: string): string {
+  let candidate = resolve(startDirectory);
+  while (true) {
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "requirements"))) {
+      return candidate;
+    }
+    const parent = dirname(candidate);
+    if (parent === candidate) break;
+    candidate = parent;
+  }
+  throw new Error("unable to determine the repository root");
+}
+
+const testDirectory = dirname(fileURLToPath(import.meta.url));
+const projectRoot = findRepositoryRoot(testDirectory);
 const schemaPath = join(projectRoot, "prisma", "schema.prisma");
 const baselineMigrationPath = join(
   projectRoot,
@@ -28,10 +42,12 @@ const migrationLockPath = join(
   "migration_lock.toml",
 );
 const resetScriptPath = join(
-  projectRoot,
+  testDirectory,
+  "..",
+  "..",
   "scripts",
   "database",
-  "reset-test-database.mjs",
+  "reset-test-database.js",
 );
 const prismaCommand = join(
   projectRoot,
@@ -46,7 +62,7 @@ const testEnvironment = {
     "postgresql://localhost:5432/awop_test?schema=public",
 };
 
-function runPrisma(args) {
+function runPrisma(args: readonly string[]): string {
   return execFileSync(prismaCommand, args, {
     cwd: projectRoot,
     encoding: "utf8",
@@ -55,11 +71,11 @@ function runPrisma(args) {
   });
 }
 
-function normalizeSql(sql) {
+function normalizeSql(sql: string): string {
   return sql.replace(/\s+/g, " ").trim();
 }
 
-function extractCreateTableStatements(sql) {
+function extractCreateTableStatements(sql: string): Map<string, string> {
   return new Map(
     [...sql.matchAll(/CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\);/g)].map(
       ([, tableName, body]) => [tableName, normalizeSql(body)],
@@ -67,7 +83,7 @@ function extractCreateTableStatements(sql) {
   );
 }
 
-function extractCreateIndexNames(sql) {
+function extractCreateIndexNames(sql: string): Set<string> {
   return new Set(
     [...sql.matchAll(/^CREATE (?:UNIQUE )?INDEX "([^"]+)"/gm)].map(
       ([, indexName]) => indexName,
@@ -75,7 +91,7 @@ function extractCreateIndexNames(sql) {
   );
 }
 
-function extractForeignKeyStatements(sql) {
+function extractForeignKeyStatements(sql: string): Set<string> {
   return new Set(
     [...sql.matchAll(/^ALTER TABLE "[^"]+" ADD CONSTRAINT[^;]+FOREIGN KEY[^;]+;/gm)].map(
       ([statement]) => normalizeSql(statement),
@@ -83,7 +99,11 @@ function extractForeignKeyStatements(sql) {
   );
 }
 
-function assertSetIncludes(actual, expected, label) {
+function assertSetIncludes(
+  actual: ReadonlySet<string>,
+  expected: ReadonlySet<string>,
+  label: string,
+): void {
   const missing = [...expected].filter((value) => !actual.has(value));
   assert.deepEqual(missing, [], `${label} missing: ${missing.join(", ")}`);
 }

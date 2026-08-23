@@ -1,15 +1,30 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expandAcceptanceTargets } from "./decision-check-utils.mjs";
+import { expandAcceptanceTargets, extractTicketId } from "./decision-check-utils.js";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = resolve(scriptDirectory, "../..");
-const mappingPath = join(scriptDirectory, "A-DECISION-MAPPING.md");
+
+function findRepositoryRoot(startDirectory: string): string {
+  let candidate = resolve(startDirectory);
+  while (true) {
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "requirements"))) {
+      return candidate;
+    }
+    const parent = dirname(candidate);
+    if (parent === candidate) break;
+    candidate = parent;
+  }
+  throw new Error("unable to determine the repository root");
+}
+
+const repositoryRoot = findRepositoryRoot(scriptDirectory);
+const decisionsDirectory = join(repositoryRoot, "implementation-tasks", "13-decisions");
+const mappingPath = join(decisionsDirectory, "A-DECISION-MAPPING.md");
 const requirementsPath = join(repositoryRoot, "requirements/13-decisions.md");
 const acceptancePath = join(repositoryRoot, "requirements/12-acceptance-scenarios.md");
 const taskRoot = join(repositoryRoot, "implementation-tasks");
-const areaReadmePath = join(scriptDirectory, "README.md");
+const areaReadmePath = join(decisionsDirectory, "README.md");
 
 const mapping = readFileSync(mappingPath, "utf8");
 const requirements = readFileSync(requirementsPath, "utf8");
@@ -17,17 +32,28 @@ const acceptance = readFileSync(acceptancePath, "utf8");
 const areaReadme = readFileSync(areaReadmePath, "utf8");
 const errors = [];
 
-function uniqueMatches(text, pattern) {
+function uniqueMatches(text: string, pattern: RegExp): string[] {
   return [...new Set([...text.matchAll(pattern)].map((match) => match[0]))];
 }
 
-function allMatches(text, pattern) {
+function allMatches(text: string, pattern: RegExp): string[] {
   return [...text.matchAll(pattern)].map((match) => match[0]);
 }
 
-function collectTicketIds() {
-  const ids = new Map();
-  const contents = new Map();
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return undefined;
+  }
+  const code = error.code;
+  return typeof code === "string" ? code : undefined;
+}
+
+function collectTicketIds(): {
+  ids: Map<string, string[]>;
+  contents: Map<string, string>;
+} {
+  const ids = new Map<string, string[]>();
+  const contents = new Map<string, string>();
 
   for (const area of readdirSync(taskRoot, { withFileTypes: true })) {
     if (!area.isDirectory()) continue;
@@ -36,20 +62,21 @@ function collectTicketIds() {
     let entries;
     try {
       entries = readdirSync(ticketDirectory, { withFileTypes: true });
-    } catch (error) {
-      if (error.code === "ENOENT") continue;
+    } catch (error: unknown) {
+      if (errorCode(error) === "ENOENT") continue;
       throw error;
     }
 
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const match = entry.name.match(/^(AWOP-\d{2}-\d{2})(?:-|\.md)/);
-      if (!match) continue;
       const ticketPath = join(ticketDirectory, entry.name);
-      const paths = ids.get(match[1]) ?? [];
+      const ticketContents = readFileSync(ticketPath, "utf8");
+      const ticketId = extractTicketId(entry.name, ticketContents);
+      if (!ticketId) continue;
+      const paths = ids.get(ticketId) ?? [];
       paths.push(ticketPath);
-      ids.set(match[1], paths);
-      contents.set(match[1], readFileSync(ticketPath, "utf8"));
+      ids.set(ticketId, paths);
+      contents.set(ticketId, ticketContents);
     }
   }
 

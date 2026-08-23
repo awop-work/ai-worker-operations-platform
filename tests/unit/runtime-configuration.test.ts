@@ -7,10 +7,10 @@ import {
   ConfigurationError,
   readHttpOrigin,
   toSafeConfigurationMessage,
-} from "../../dist/shared/runtime-configuration.js";
+} from "../../src/shared/runtime-configuration.js";
 
 const runnerEntry = fileURLToPath(
-  new URL("../../dist/local-runner/main.js", import.meta.url),
+  new URL("../../src/local-runner/main.js", import.meta.url),
 );
 
 test("HTTP originを正規化する", () => {

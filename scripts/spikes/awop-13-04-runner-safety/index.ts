@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
-import { createServer, get as httpGet } from "node:http";
+import { createServer, get as httpGet, type IncomingMessage } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -14,20 +15,26 @@ import {
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-const results = [];
+type ScenarioStatus = "PASS" | "FAIL" | "BLOCKER" | "SAFE_STOP";
+type ScenarioResult = { name: string; status: ScenarioStatus; detail: string };
+type ScenarioOutcome = { status: ScenarioStatus; detail: string };
+type RepositoryBinding = { repositoryCommonDir: string; worktreeRoot: string };
+type LocalResponse = { statusCode: number | undefined; body: string };
+
+const results: ScenarioResult[] = [];
 let failures = 0;
 const spikeRoot = mkdtempSync(join(tmpdir(), "awop-13-04-runner-safety-"));
 
-function record(name, status, detail) {
+function record(name: string, status: ScenarioStatus, detail: string): void {
   results.push({ name, status, detail });
   if (status === "FAIL") failures += 1;
 }
 
-function assert(condition, code) {
+function assert(condition: unknown, code: string): asserts condition {
   if (!condition) throw new Error(code);
 }
 
-function runGit(args, cwd) {
+function runGit(args: readonly string[], cwd: string): string {
   const result = spawnSync("git", args, {
     cwd,
     encoding: "utf8",
@@ -37,21 +44,21 @@ function runGit(args, cwd) {
   return result.stdout.trim();
 }
 
-function canonical(path) {
+function canonical(path: string): string {
   return realpathSync(path);
 }
 
-function isWithin(root, candidate) {
+function isWithin(root: string, candidate: string): boolean {
   const relativePath = relative(root, candidate);
   return relativePath === "" || (!relativePath.startsWith("..") && !isAbsolute(relativePath));
 }
 
-function gitCommonDir(repository) {
+function gitCommonDir(repository: string): string {
   const output = runGit(["rev-parse", "--git-common-dir"], repository);
   return canonical(resolve(repository, output));
 }
 
-function createFixtureRepository(repository) {
+function createFixtureRepository(repository: string): void {
   mkdirSync(repository, { recursive: true });
   runGit(["init", "-q"], repository);
   runGit(["checkout", "-qb", "main"], repository);
@@ -71,19 +78,19 @@ function createFixtureRepository(repository) {
   );
 }
 
-function assertRepositoryBinding(repository, expectedCommonDir) {
+function assertRepositoryBinding(repository: string, expectedCommonDir: string): void {
   assert(existsSync(join(repository, ".git")), "repository-not-found");
   assert(gitCommonDir(repository) === expectedCommonDir, "repository-identity-mismatch");
 }
 
-function assertDedicatedWorktree(worktree, binding) {
+function assertDedicatedWorktree(worktree: string, binding: RepositoryBinding): void {
   const topLevel = canonical(runGit(["rev-parse", "--show-toplevel"], worktree));
   assert(isWithin(binding.worktreeRoot, topLevel), "worktree-outside-allowlist");
   assert(gitCommonDir(worktree) === binding.repositoryCommonDir, "worktree-repository-mismatch");
   assert(runGit(["branch", "--show-current"], worktree) === "awop-spike", "worktree-branch-mismatch");
 }
 
-function executablePath(name) {
+function executablePath(name: string): string | null {
   const result = spawnSync("/usr/bin/which", [name], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
@@ -93,12 +100,12 @@ function executablePath(name) {
   return path === "" ? null : path;
 }
 
-function waitForExit(child, timeoutMs) {
+function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
 
-  return new Promise((resolveResult) => {
+  return new Promise<boolean>((resolveResult) => {
     let settled = false;
-    const finish = (value) => {
+    const finish = (value: boolean) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -111,7 +118,7 @@ function waitForExit(child, timeoutMs) {
   });
 }
 
-function signalProcessGroup(pid, signal) {
+function signalProcessGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
   try {
     process.kill(-pid, signal);
     return;
@@ -124,7 +131,8 @@ function signalProcessGroup(pid, signal) {
   }
 }
 
-async function stopProcessGroup(child) {
+async function stopProcessGroup(child: ChildProcess): Promise<"SIGTERM" | "SIGKILL"> {
+  if (typeof child.pid !== "number") throw new Error("process-pid-unavailable");
   signalProcessGroup(child.pid, "SIGTERM");
   const stoppedAfterGrace = await waitForExit(child, 300);
   if (stoppedAfterGrace) return "SIGTERM";
@@ -134,7 +142,10 @@ async function stopProcessGroup(child) {
   return "SIGKILL";
 }
 
-async function runScenario(name, action) {
+async function runScenario(
+  name: string,
+  action: () => Promise<ScenarioOutcome>,
+): Promise<void> {
   try {
     const outcome = await action();
     record(name, outcome.status, outcome.detail);
@@ -143,7 +154,7 @@ async function runScenario(name, action) {
   }
 }
 
-async function repositoryAndEnvironmentScenario() {
+async function repositoryAndEnvironmentScenario(): Promise<ScenarioOutcome> {
   const trustedRepository = join(spikeRoot, "trusted-repository");
   const untrustedRepository = join(spikeRoot, "untrusted-repository");
   const worktreeRoot = join(spikeRoot, "worktrees");
@@ -210,7 +221,7 @@ async function repositoryAndEnvironmentScenario() {
   };
 }
 
-async function processAndResourceScenario() {
+async function processAndResourceScenario(): Promise<ScenarioOutcome> {
   const ignoredTerm = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"], {
     detached: true,
     stdio: "ignore",
@@ -244,7 +255,7 @@ async function processAndResourceScenario() {
   };
 }
 
-function isAllowedDestination(url, allowedOrigins) {
+function isAllowedDestination(url: string, allowedOrigins: ReadonlySet<string>): boolean {
   try {
     return allowedOrigins.has(new URL(url).origin);
   } catch {
@@ -252,13 +263,13 @@ function isAllowedDestination(url, allowedOrigins) {
   }
 }
 
-function requestLocal(url) {
-  return new Promise((resolveResult, reject) => {
-    const request = httpGet(url, (response) => {
+function requestLocal(url: string): Promise<LocalResponse> {
+  return new Promise<LocalResponse>((resolveResult, reject) => {
+    const request = httpGet(url, (response: IncomingMessage) => {
       let body = "";
       response.setEncoding("utf8");
-      response.on("data", (chunk) => {
-        body += chunk;
+      response.on("data", (chunk: string | Buffer) => {
+        body += chunk.toString();
       });
       response.on("end", () => resolveResult({ statusCode: response.statusCode, body }));
     });
@@ -266,7 +277,7 @@ function requestLocal(url) {
   });
 }
 
-async function egressScenario() {
+async function egressScenario(): Promise<ScenarioOutcome> {
   let requestCount = 0;
   let bound = false;
   const syntheticAllowedOrigin = "http://127.0.0.1:1";
@@ -293,9 +304,9 @@ async function egressScenario() {
 
   try {
     try {
-      await new Promise((resolveResult, reject) => {
+      await new Promise<void>((resolveResult, reject) => {
         server.once("error", reject);
-        server.listen(0, "127.0.0.1", resolveResult);
+        server.listen(0, "127.0.0.1", () => resolveResult());
       });
       bound = true;
     } catch {
@@ -305,7 +316,9 @@ async function egressScenario() {
       };
     }
     const address = server.address();
-    assert(address && typeof address === "object", "loopback-server-did-not-bind");
+    if (address === null || typeof address === "string") {
+      throw new Error("loopback-server-did-not-bind");
+    }
     const allowedOrigin = `http://127.0.0.1:${address.port}`;
     const boundRepositoryAllowlist = new Set([allowedOrigin]);
 
@@ -328,11 +341,11 @@ async function egressScenario() {
   }
 }
 
-function escapedSandboxPath(path) {
+function escapedSandboxPath(path: string): string {
   return path.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 }
 
-async function osBoundaryScenario() {
+async function osBoundaryScenario(): Promise<ScenarioOutcome> {
   assert(process.platform === "darwin", "real-mac-required");
 
   const commandAvailability = Object.fromEntries(

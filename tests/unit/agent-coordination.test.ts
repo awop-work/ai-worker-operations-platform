@@ -7,7 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
@@ -22,17 +23,20 @@ import {
   validateReport,
   validateState,
   validateTaskDefinition,
-} from "../../scripts/agents/coordination-lib.mjs";
+  type CoordinationState,
+  type TaskDefinition,
+} from "../../scripts/agents/coordination-lib.js";
+import { resolveRepositoryRoot } from "../../scripts/agents/coordination.js";
 
-const repositoryRoot = resolve(import.meta.dirname, "../..");
-const coordinationScript = join(repositoryRoot, "scripts/agents/coordination.mjs");
+const repositoryRoot = resolveRepositoryRoot();
+const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
 
-function runCoordination(runtimeRoot, agentId, args) {
+function runCoordination(runtimeRoot: string, agentId: string, args: string[]) {
   return spawnSync(process.execPath, [coordinationScript, ...args], {
     cwd: repositoryRoot,
     encoding: "utf8",
     env: {
-      ...process.env,
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
       AWOP_AGENT_ID: agentId,
       AWOP_RUNTIME_ROOT: runtimeRoot,
     },
@@ -40,7 +44,7 @@ function runCoordination(runtimeRoot, agentId, args) {
   });
 }
 
-function task(overrides = {}) {
+function task(overrides: Record<string, unknown> = {}): TaskDefinition {
   return validateTaskDefinition({
     id: "dev-task-001",
     mode: "implement",
@@ -173,7 +177,7 @@ test("resolves the last report from an external runtime root", () => {
       worker_id: "worker-2",
       result: "completed",
       summary: "report stored",
-      changed_paths: ["scripts/agents/coordination.mjs"],
+      changed_paths: ["scripts/agents/coordination.ts"],
       validation: [],
       findings: [],
       followup_requests: [],
@@ -196,14 +200,18 @@ test("resolves the last report from an external runtime root", () => {
       0,
     );
 
-    const state = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8"));
+    const parsed: unknown = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8"));
+    assert(parsed && typeof parsed === "object" && !Array.isArray(parsed));
+    const state = parsed as CoordinationState;
     const taskState = state.tasks[taskId];
     assert.equal(taskState.status, "REPORTED");
     assert.equal(taskState.last_report, `reports/${taskId}/attempt-01.json`);
 
-    const storedReportPath = join(runtimeRoot, taskState.last_report);
+    const storedReportPath = join(runtimeRoot, taskState.last_report ?? "");
     assert.equal(existsSync(storedReportPath), true);
-    assert.equal(JSON.parse(readFileSync(storedReportPath, "utf8")).task_id, taskId);
+    const stored: unknown = JSON.parse(readFileSync(storedReportPath, "utf8"));
+    assert(stored && typeof stored === "object" && !Array.isArray(stored));
+    assert.equal((stored as { task_id: string }).task_id, taskId);
   } finally {
     rmSync(runtimeRoot, { recursive: true, force: true });
   }

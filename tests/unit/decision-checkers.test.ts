@@ -6,9 +6,13 @@ import {
   expandAcceptanceTargets,
   isOpenDecisionHash,
   validateApprovedDecision,
-} from "../../implementation-tasks/13-decisions/decision-check-utils.mjs";
+} from "../../implementation-tasks/13-decisions/decision-check-utils.js";
+import type {
+  ApprovalHistoryRow,
+  DecisionDefinitionFields,
+} from "../../implementation-tasks/13-decisions/decision-check-utils.js";
 
-const definitionFields = {
+const definitionFields: DecisionDefinitionFields = {
   owner: "Product責任者",
   reviews: "運用担当, Security担当",
   deadline: "AWOP-10-01の前",
@@ -19,7 +23,17 @@ const definitionFields = {
   reflectedTargets: "requirements/13-decisions.md, AWOP-09-08",
 };
 
-function validApproval(overrides = {}) {
+interface ApprovalFixture {
+  currentRevision: number;
+  currentOwner: string;
+  currentReviews: string;
+  currentFinalDecision: string;
+  currentHash: string;
+  definitionFields: DecisionDefinitionFields;
+  historyRows: ApprovalHistoryRow[];
+}
+
+function validApproval(overrides: Partial<ApprovalFixture> = {}): ApprovalFixture {
   const currentHash = buildDecisionHash(definitionFields);
   return {
     currentRevision: 2,

@@ -17,7 +17,7 @@ import {
   parseEnvelope,
   serializeEnvelope,
   validateEnvelope,
-} from "../../dist/shared/contracts.js";
+} from "../../src/shared/contracts.js";
 
 function buildEnvelope() {
   return createEnvelope({
@@ -70,7 +70,7 @@ test("missing required envelope fields are rejected without echoing values", () 
   ];
 
   for (const field of requiredFields) {
-    const missingField = { ...buildEnvelope() };
+    const missingField: Record<string, unknown> = { ...buildEnvelope() };
     delete missingField[field];
 
     assert.throws(
@@ -87,7 +87,7 @@ test("missing required envelope fields are rejected without echoing values", () 
 });
 
 test("type-inconsistent envelope fields are rejected", () => {
-  const malformedValues = [
+  const malformedValues: Array<readonly [string, unknown]> = [
     ["schemaVersion", "1"],
     ["operationId", 42],
     ["payloadDigest", null],

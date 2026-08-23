@@ -17,17 +17,37 @@ import {
   COORDINATOR_ID,
   RESERVED_SCOPE_STATES,
   WORKER_IDS,
+  type AgentId,
+  type CoordinationState,
+  type CoordinationReport,
+  type TaskRecord,
+  type TaskState,
+  type WorkerId,
   assertCanDispatch,
   assertChangedPathsWithinScope,
   createInitialState,
   validateReport,
   validateState,
   validateTaskDefinition,
-} from "./coordination-lib.mjs";
+} from "./coordination-lib.js";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+export function resolveRepositoryRoot(
+  startDir = dirname(fileURLToPath(import.meta.url)),
+): string {
+  let candidate = resolve(startDir);
+  while (true) {
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "scripts", "agents"))) {
+      return candidate;
+    }
+    const parent = dirname(candidate);
+    if (parent === candidate) throw new Error("repository root could not be resolved");
+    candidate = parent;
+  }
+}
 
-export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT) {
+const root = resolveRepositoryRoot();
+
+export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string {
   const value = String(configured ?? "").trim();
   if (!value) return join(root, ".agents/runtime");
   return isAbsolute(value) ? resolve(value) : resolve(root, value);
@@ -40,39 +60,59 @@ const tasksDir = join(runtime, "tasks");
 const reportsDir = join(runtime, "reports");
 const archiveDir = join(runtime, "archive");
 const inboxDir = join(runtime, "inbox");
-const launcherScript = join(root, "scripts/agents/launcher.mjs");
+const launcherScript = fileURLToPath(new URL("./launcher.js", import.meta.url));
 
-function now() {
+function now(): string {
   return new Date().toISOString();
 }
 
-function sleepSync(ms) {
+function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function ensureRuntime() {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function errorCode(error: unknown): string | undefined {
+  if (!isRecord(error)) return undefined;
+  return typeof error.code === "string" ? error.code : undefined;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function requireWorkerId(value: string): WorkerId {
+  if (!(WORKER_IDS as readonly string[]).includes(value)) {
+    throw new Error(`unknown worker: ${value}`);
+  }
+  return value as WorkerId;
+}
+
+function ensureRuntime(): void {
   for (const path of [runtime, tasksDir, reportsDir, archiveDir, inboxDir]) {
     mkdirSync(path, { recursive: true });
   }
   if (!existsSync(statePath)) atomicWriteJson(statePath, createInitialState());
 }
 
-function withLock(callback) {
+function withLock<T>(callback: () => T): T {
   ensureRuntime();
-  let fd = null;
+  let fd: number | null = null;
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
       fd = openSync(lockPath, "wx");
       break;
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+    } catch (error: unknown) {
+      if (errorCode(error) !== "EEXIST") throw error;
       try {
         if (Date.now() - statSync(lockPath).mtimeMs > 30_000) {
           rmSync(lockPath, { force: true });
           continue;
         }
-      } catch (statError) {
-        if (statError.code !== "ENOENT") throw statError;
+      } catch (statError: unknown) {
+        if (errorCode(statError) !== "ENOENT") throw statError;
       }
       sleepSync(50);
     }
@@ -86,29 +126,29 @@ function withLock(callback) {
   }
 }
 
-function atomicWriteJson(path, value) {
+function atomicWriteJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
   renameSync(temporary, path);
 }
 
-function readJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+function readJson<T>(path: string): T {
+  return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
-function loadState() {
+function loadState(): CoordinationState {
   ensureRuntime();
-  return validateState(readJson(statePath));
+  return validateState(readJson<unknown>(statePath));
 }
 
-function saveState(state) {
+function saveState(state: CoordinationState): void {
   state.updated_at = now();
   validateState(state);
   atomicWriteJson(statePath, state);
 }
 
-function releaseWorker(state, workerId, taskId) {
+function releaseWorker(state: CoordinationState, workerId: WorkerId, taskId: string): void {
   const worker = state.workers[workerId];
   if (worker?.active_task === taskId) {
     worker.status = "IDLE";
@@ -116,13 +156,13 @@ function releaseWorker(state, workerId, taskId) {
   }
 }
 
-function requireTask(state, taskId) {
+function requireTask(state: CoordinationState, taskId: string): TaskRecord {
   const task = state.tasks[taskId];
   if (!task) throw new Error(`unknown task: ${taskId}`);
   return task;
 }
 
-function requireActor(expected) {
+function requireActor(expected: string): void {
   const actor = process.env.AWOP_AGENT_ID;
   if (actor !== expected) {
     throw new Error(
@@ -131,7 +171,7 @@ function requireActor(expected) {
   }
 }
 
-function notifyAgent(agentId, message) {
+function notifyAgent(agentId: AgentId, message: string): boolean {
   const result = spawnSync(process.execPath, [launcherScript, "_notify", agentId, message], {
     cwd: root,
     env: process.env,
@@ -140,16 +180,17 @@ function notifyAgent(agentId, message) {
   return result.status === 0;
 }
 
-function commandDispatch(workerId, definitionPath) {
+function commandDispatch(workerIdArg: string | undefined, definitionPath: string | undefined): void {
   requireActor(COORDINATOR_ID);
-  if (!workerId || !definitionPath) {
+  if (!workerIdArg || !definitionPath) {
     throw new Error("usage: _dispatch <worker-1|worker-2|worker-3> <task.json>");
   }
+  const workerId = requireWorkerId(workerIdArg);
 
-  let taskId;
+  let taskId: string | undefined;
   withLock(() => {
     const state = loadState();
-    const definition = validateTaskDefinition(readJson(resolve(definitionPath)));
+    const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
     const existing = state.tasks[definition.id];
     if (existing && !["CHANGES_REQUESTED", "BLOCKED", "READY"].includes(existing.status)) {
       throw new Error(`${definition.id} cannot be dispatched from ${existing.status}`);
@@ -188,14 +229,13 @@ function commandDispatch(workerId, definitionPath) {
   );
 }
 
-function commandBegin(workerId) {
-  if (!workerId) throw new Error("usage: _begin <worker-id>");
-  requireActor(workerId);
+function commandBegin(workerIdArg: string | undefined): void {
+  if (!workerIdArg) throw new Error("usage: _begin <worker-id>");
+  requireActor(workerIdArg);
+  const workerId = requireWorkerId(workerIdArg);
 
   withLock(() => {
     const state = loadState();
-    if (!WORKER_IDS.includes(workerId)) throw new Error(`unknown worker: ${workerId}`);
-
     const taskId = state.workers[workerId].active_task;
     if (!taskId) throw new Error(`${workerId} has no assigned task`);
 
@@ -212,17 +252,18 @@ function commandBegin(workerId) {
   });
 }
 
-function commandReport(workerId, reportPath) {
-  if (!workerId || !reportPath) {
+function commandReport(workerIdArg: string | undefined, reportPath: string | undefined): void {
+  if (!workerIdArg || !reportPath) {
     throw new Error("usage: _report <worker-id> <report.json>");
   }
-  requireActor(workerId);
+  requireActor(workerIdArg);
+  const workerId = requireWorkerId(workerIdArg);
 
-  let taskId;
-  let resultStatus;
+  let taskId: string | undefined;
+  let resultStatus: TaskState | undefined;
   withLock(() => {
     const state = loadState();
-    const report = validateReport(readJson(resolve(reportPath)));
+    const report = validateReport(readJson<unknown>(resolve(reportPath)));
     if (report.worker_id !== workerId) {
       throw new Error("report.worker_id does not match command worker");
     }
@@ -238,7 +279,7 @@ function commandReport(workerId, reportPath) {
     assertChangedPathsWithinScope(task.definition, report.changed_paths);
 
     const submittedAt = now();
-    const storedReport = {
+    const storedReport: CoordinationReport & { attempt: number; submitted_at: string } = {
       ...report,
       attempt: task.attempt,
       submitted_at: submittedAt,
@@ -268,7 +309,7 @@ function commandReport(workerId, reportPath) {
   );
 }
 
-function commandAccept(taskId) {
+function commandAccept(taskId: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _accept <task-id>");
 
@@ -289,7 +330,7 @@ function commandAccept(taskId) {
   });
 }
 
-function commandRequestChanges(taskId, note) {
+function commandRequestChanges(taskId: string | undefined, note: string): void {
   requireActor(COORDINATOR_ID);
   if (!taskId || !note) {
     throw new Error("usage: _request-changes <task-id> <note>");
@@ -312,7 +353,7 @@ function commandRequestChanges(taskId, note) {
   });
 }
 
-function commandCancel(taskId, note = "") {
+function commandCancel(taskId: string | undefined, note = ""): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _cancel <task-id> [note]");
 
@@ -336,7 +377,7 @@ function commandCancel(taskId, note = "") {
   });
 }
 
-function commandValidate() {
+function commandValidate(): void {
   const state = loadState();
   for (const task of Object.values(state.tasks)) {
     const persisted = join(tasksDir, `${task.id}.json`);
@@ -354,7 +395,7 @@ function commandValidate() {
   console.log(`coordination state valid: ${Object.keys(state.tasks).length} tasks, 3 workers`);
 }
 
-function commandStatus() {
+function commandStatus(): void {
   const state = loadState();
   for (const workerId of WORKER_IDS) {
     const worker = state.workers[workerId];
@@ -373,7 +414,7 @@ function commandStatus() {
   }
 }
 
-function commandArchive() {
+function commandArchive(): void {
   requireActor(COORDINATOR_ID);
 
   withLock(() => {
@@ -407,7 +448,7 @@ function commandArchive() {
   });
 }
 
-function printUsage() {
+function printUsage(): void {
   console.log(`Internal coordination commands:
   _dispatch <worker-id> <task.json>
   _begin <worker-id>
@@ -420,46 +461,52 @@ function printUsage() {
   _archive`);
 }
 
-const [command, ...args] = process.argv.slice(2);
-try {
-  switch (command) {
-    case "_dispatch":
-      commandDispatch(args[0], args[1]);
-      break;
-    case "_begin":
-      commandBegin(args[0]);
-      break;
-    case "_report":
-      commandReport(args[0], args[1]);
-      break;
-    case "_accept":
-      commandAccept(args[0]);
-      break;
-    case "_request-changes":
-      commandRequestChanges(args[0], args.slice(1).join(" "));
-      break;
-    case "_cancel":
-      commandCancel(args[0], args.slice(1).join(" "));
-      break;
-    case "_validate":
-      commandValidate();
-      break;
-    case "_status":
-      commandStatus();
-      break;
-    case "_archive":
-      commandArchive();
-      break;
-    case "help":
-    case "--help":
-    case "-h":
-      printUsage();
-      break;
-    default:
-      printUsage();
-      process.exitCode = 1;
+export function main(argv = process.argv.slice(2)): void {
+  const [command, ...args] = argv;
+  try {
+    switch (command) {
+      case "_dispatch":
+        commandDispatch(args[0], args[1]);
+        break;
+      case "_begin":
+        commandBegin(args[0]);
+        break;
+      case "_report":
+        commandReport(args[0], args[1]);
+        break;
+      case "_accept":
+        commandAccept(args[0]);
+        break;
+      case "_request-changes":
+        commandRequestChanges(args[0], args.slice(1).join(" "));
+        break;
+      case "_cancel":
+        commandCancel(args[0], args.slice(1).join(" "));
+        break;
+      case "_validate":
+        commandValidate();
+        break;
+      case "_status":
+        commandStatus();
+        break;
+      case "_archive":
+        commandArchive();
+        break;
+      case "help":
+      case "--help":
+      case "-h":
+        printUsage();
+        break;
+      default:
+        printUsage();
+        process.exitCode = 1;
+    }
+  } catch (error: unknown) {
+    console.error(`ERROR: ${errorMessage(error)}`);
+    process.exitCode = 1;
   }
-} catch (error) {
-  console.error(`ERROR: ${error.message}`);
-  process.exitCode = 1;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
 }

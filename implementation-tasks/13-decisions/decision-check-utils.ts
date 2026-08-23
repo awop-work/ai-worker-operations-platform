@@ -1,12 +1,45 @@
 import { createHash } from "node:crypto";
 
-export function normalizeField(value) {
+export interface DecisionDefinitionFields {
+  owner: string;
+  reviews: string;
+  deadline: string;
+  decisionItems: string;
+  affectedTickets: string;
+  initialValue: string;
+  finalDecision: string;
+  reflectedTargets: string;
+}
+
+export interface ApprovalHistoryRow {
+  id?: string;
+  revision: number;
+  approvedAt?: string;
+  decision?: string;
+  owner?: string;
+  reviews?: string;
+  evidence?: string;
+  reflectedTargets?: string;
+  decisionHash?: string;
+}
+
+export interface ValidateApprovedDecisionInput {
+  currentRevision: unknown;
+  currentOwner: unknown;
+  currentReviews: unknown;
+  currentFinalDecision: unknown;
+  currentHash: unknown;
+  definitionFields: DecisionDefinitionFields;
+  historyRows: readonly ApprovalHistoryRow[];
+}
+
+export function normalizeField(value: unknown): string {
   return String(value ?? "")
     .replaceAll("`", "")
     .replace(/\s+/g, " ")
     .trim();
 }
-export function normalizeRoleSet(value) {
+export function normalizeRoleSet(value: unknown): string[] {
   return [
     ...new Set(
       normalizeField(value)
@@ -17,24 +50,24 @@ export function normalizeRoleSet(value) {
   ].sort();
 }
 
-export function sameRoleSet(left, right) {
+export function sameRoleSet(left: unknown, right: unknown): boolean {
   return JSON.stringify(normalizeRoleSet(left)) === JSON.stringify(normalizeRoleSet(right));
 }
 
-export function isRevision(value) {
+export function isRevision(value: unknown): boolean {
   return /^\d+$/.test(String(value ?? "")) && Number(value) >= 1;
 }
 
-export function isDecisionHash(value) {
+export function isDecisionHash(value: unknown): boolean {
   return /^sha256:[0-9a-f]{64}$/i.test(normalizeField(value));
 }
 
-export function isOpenDecisionHash(value) {
+export function isOpenDecisionHash(value: unknown): boolean {
   return normalizeField(value) === "-";
 }
 
-export function expandAcceptanceTargets(text) {
-  const expanded = new Set();
+export function expandAcceptanceTargets(text: unknown): string[] {
+  const expanded = new Set<string>();
   const source = String(text ?? "");
   const rangePattern = /AC-(\d{2})(?:\s*(?:〜|～|~|–|—|-)\s*AC-(\d{2}))?/g;
 
@@ -50,7 +83,7 @@ export function expandAcceptanceTargets(text) {
   return [...expanded];
 }
 
-export function buildDecisionHash(fields) {
+export function buildDecisionHash(fields: DecisionDefinitionFields): string {
   const canonical = [
     ["decisionOwner", normalizeField(fields.owner)],
     ["requiredReviews", normalizeRoleSet(fields.reviews).join(",")],
@@ -75,7 +108,7 @@ export function validateApprovedDecision({
   currentHash,
   definitionFields,
   historyRows,
-}) {
+}: ValidateApprovedDecisionInput): string[] {
   const errors = [];
   const latest = historyRows.at(-1);
 
@@ -112,4 +145,21 @@ export function validateApprovedDecision({
   }
 
   return errors;
+}
+
+/**
+ * Ticket filenames historically used a descriptive suffix while their H1
+ * declared the canonical ticket ID. Prefer that declaration so child tickets
+ * do not collapse into their parent during duplicate checks.
+ */
+export function extractTicketId(fileName: string, contents: string): string | null {
+  const fileMatch = fileName.match(
+    /^(AWOP-\d{2}-\d{2}(?:-[A-Za-z0-9][A-Za-z0-9_-]*)?)\.md$/,
+  );
+  if (!fileMatch) return null;
+
+  const headingMatch = contents.match(
+    /^#\s+(AWOP-\d{2}-\d{2}(?:-[A-Za-z0-9][A-Za-z0-9_-]*)?)(?::|\s|$)/m,
+  );
+  return headingMatch?.[1] ?? fileMatch[1];
 }

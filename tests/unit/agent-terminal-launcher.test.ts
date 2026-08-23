@@ -10,13 +10,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { resolveRuntimeRoot, resolveWezTermCommand } from "../../scripts/agents/launcher.mjs";
+import {
+  resolveRepositoryRoot,
+  resolveRuntimeRoot,
+  resolveWezTermCommand,
+} from "../../scripts/agents/launcher.js";
 
 test("runtime root defaults to the repository and accepts a test override", () => {
-  const repositoryRoot = resolve(import.meta.dirname, "../..");
+  const repositoryRoot = resolveRepositoryRoot();
   assert.equal(resolveRuntimeRoot(""), join(repositoryRoot, ".agents/runtime"));
 
   const testRuntime = mkdtempSync(join(tmpdir(), "awop-runtime-root-"));
@@ -61,7 +66,9 @@ test("macOS app path is used when WezTerm is not on PATH", () => {
 });
 
 test("start/status/stop manages four native WezTerm panes", () => {
-  const repositoryRoot = resolve(import.meta.dirname, "../..");
+  const repositoryRoot = resolveRepositoryRoot();
+  const launcherScript = fileURLToPath(new URL("../../scripts/agents/launcher.js", import.meta.url));
+  const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
   const fakeRoot = mkdtempSync(join(tmpdir(), "awop-wezterm-launcher-"));
   const runtime = mkdtempSync(join(tmpdir(), "awop-agent-runtime-"));
   const fakeBin = join(fakeRoot, "bin");
@@ -156,9 +163,9 @@ esac
     "utf8",
   );
 
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
-    PATH: `${fakeBin}:${process.env.PATH}`,
+    PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
     AWOP_WEZTERM_COMMAND: join(fakeBin, "wezterm"),
     AWOP_RUNTIME_ROOT: runtime,
     AWOP_AGENTS_NO_ATTACH: "1",
@@ -166,8 +173,8 @@ esac
     AWOP_AGENT_SESSION: `awop-test-${process.pid}`,
   };
 
-  const run = (...args) =>
-    spawnSync(process.execPath, ["scripts/agents/launcher.mjs", ...args], {
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [launcherScript, ...args], {
       cwd: repositoryRoot,
       env,
       encoding: "utf8",
@@ -198,7 +205,7 @@ esac
 
     const dispatched = spawnSync(
       process.execPath,
-      ["scripts/agents/coordination.mjs", "_dispatch", "worker-1", taskDefinitionPath],
+      [coordinationScript, "_dispatch", "worker-1", taskDefinitionPath],
       {
         cwd: repositoryRoot,
         env: { ...env, AWOP_AGENT_ID: "coordinator" },
@@ -211,6 +218,7 @@ esac
       .split("\n")
       .find((line) => line.includes("cli send-text") && line.includes("Coordinator assigned"));
     assert.ok(dispatchLine);
+    if (!dispatchLine) throw new Error("dispatch notification was not logged");
     assert.ok(dispatchLine.includes(runtime));
     assert.doesNotMatch(dispatchLine, /\.agents\/runtime/);
 

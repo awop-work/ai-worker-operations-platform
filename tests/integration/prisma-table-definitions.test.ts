@@ -1,33 +1,48 @@
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
+
+type DatabaseClient = PrismaClient | Prisma.TransactionClient;
+type QueryRow = Record<string, unknown>;
 
 const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
-let prisma;
+let prisma!: PrismaClient;
 let runNumber = 0;
 
-function nextId(kind) {
+function nextId(kind: string): string {
   runNumber += 1;
   return `schema-evidence-${process.pid}-${runNumber}-${kind}`;
 }
 
-function nextGithubId() {
+function nextGithubId(): bigint {
   runNumber += 1;
   return BigInt(Date.now()) * 1000n + BigInt(process.pid % 1000) + BigInt(runNumber);
 }
 
-async function execute(client, statement, ...values) {
+async function execute(
+  client: DatabaseClient,
+  statement: string,
+  ...values: unknown[]
+): Promise<number> {
   return client.$executeRawUnsafe(statement, ...values);
 }
 
-async function query(client, statement, ...values) {
-  return client.$queryRawUnsafe(statement, ...values);
+async function query<T extends QueryRow = QueryRow>(
+  client: DatabaseClient,
+  statement: string,
+  ...values: unknown[]
+): Promise<T[]> {
+  return client.$queryRawUnsafe<T[]>(statement, ...values);
 }
 
-async function insertUser(client, userId, githubNumericId = nextGithubId()) {
+async function insertUser(
+  client: DatabaseClient,
+  userId: string,
+  githubNumericId: bigint = nextGithubId(),
+): Promise<void> {
   await execute(
     client,
     `
@@ -40,7 +55,11 @@ async function insertUser(client, userId, githubNumericId = nextGithubId()) {
   );
 }
 
-async function insertProject(client, projectId, createdByUserId) {
+async function insertProject(
+  client: DatabaseClient,
+  projectId: string,
+  createdByUserId: string,
+): Promise<void> {
   await execute(
     client,
     `
@@ -53,7 +72,13 @@ async function insertProject(client, projectId, createdByUserId) {
   );
 }
 
-async function insertRepository(client, repositoryId, projectId, createdByUserId, identifier) {
+async function insertRepository(
+  client: DatabaseClient,
+  repositoryId: string,
+  projectId: string,
+  createdByUserId: string,
+  identifier: string,
+): Promise<void> {
   await execute(
     client,
     `
@@ -75,7 +100,11 @@ async function insertRepository(client, repositoryId, projectId, createdByUserId
   );
 }
 
-async function insertMembership(client, projectId, userId) {
+async function insertMembership(
+  client: DatabaseClient,
+  projectId: string,
+  userId: string,
+): Promise<void> {
   await execute(
     client,
     `
@@ -87,7 +116,11 @@ async function insertMembership(client, projectId, userId) {
   );
 }
 
-async function insertRunner(client, runnerId, ownerUserId) {
+async function insertRunner(
+  client: DatabaseClient,
+  runnerId: string,
+  ownerUserId: string,
+): Promise<void> {
   await execute(
     client,
     `
@@ -100,7 +133,10 @@ async function insertRunner(client, runnerId, ownerUserId) {
   );
 }
 
-async function expectDatabaseRejection(setup, violatingStatement) {
+async function expectDatabaseRejection(
+  setup: (client: Prisma.TransactionClient) => Promise<void>,
+  violatingStatement: (client: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<void> {
   let statementRejected = false;
 
   await assert.rejects(
@@ -121,10 +157,12 @@ async function expectDatabaseRejection(setup, violatingStatement) {
   );
 }
 
-async function withRollback(work) {
+async function withRollback(
+  work: (client: Prisma.TransactionClient) => Promise<void>,
+): Promise<void> {
   class RollbackFixture extends Error {}
 
-  let rollbackError;
+  let rollbackError: RollbackFixture | undefined;
   await assert.rejects(
     prisma.$transaction(async (transaction) => {
       await work(transaction);
@@ -169,7 +207,7 @@ test(
   "the dedicated test database has the forward migration and expected table set",
   { skip: !integrationEnabled },
   async () => {
-    const [connection] = await query(
+    const [connection] = await query<{ database_name: string }>(
       prisma,
       `
         SELECT current_database() AS database_name
@@ -177,7 +215,7 @@ test(
     );
     assert.equal(connection.database_name, "awop_test");
 
-    const migrations = await query(
+    const migrations = await query<{ migration_name: string }>(
       prisma,
       `
         SELECT migration_name
@@ -231,7 +269,7 @@ test(
       "evidence",
       "audit_events",
     ];
-    const tableRows = await query(
+    const tableRows = await query<{ table_name: string }>(
       prisma,
       `
         SELECT table_name
@@ -246,7 +284,7 @@ test(
       [],
     );
 
-    const [partialIndexCount] = await query(
+    const [partialIndexCount] = await query<{ count: number }>(
       prisma,
       `
         SELECT COUNT(*)::int AS count
@@ -256,7 +294,7 @@ test(
     );
     assert.equal(Number(partialIndexCount.count), 13);
 
-    const currentGenerations = await query(
+    const currentGenerations = await query<{ generation: string }>(
       prisma,
       `
         SELECT generation::text AS generation

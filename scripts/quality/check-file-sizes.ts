@@ -19,9 +19,37 @@ export const EXCLUDED_DIRECTORY_NAMES = Object.freeze([
   ".parcel-cache",
 ]);
 
+export type SizeStatus = "OK" | "WARN" | "FAIL" | "ERROR";
+export type FileSize = number | bigint;
+
+export interface FileStatLike {
+  isFile(): boolean;
+  size: FileSize;
+}
+
+export type StatFile = (fullPath: string) => FileStatLike;
+
+export interface FileFinding {
+  path: string;
+  size: FileSize | null;
+  status: SizeStatus;
+}
+
+export interface ScanTrackedFilesOptions {
+  root: string;
+  paths: readonly string[];
+  statFile?: StatFile;
+}
+
+export interface FileSizeCheckOptions {
+  cwd?: string;
+  gitBinary?: string;
+  statFile?: StatFile;
+}
+
 const excludedDirectoryNames = new Set(EXCLUDED_DIRECTORY_NAMES);
 
-function normalizeSize(size) {
+function normalizeSize(size: FileSize): bigint {
   if (typeof size === "bigint") {
     if (size < 0n) throw new RangeError("file size must not be negative");
     return size;
@@ -34,7 +62,7 @@ function normalizeSize(size) {
   return BigInt(size);
 }
 
-export function classifySize(size) {
+export function classifySize(size: FileSize): Exclude<SizeStatus, "ERROR"> {
   const normalizedSize = normalizeSize(size);
 
   if (normalizedSize > BigInt(FAILURE_BYTES)) return "FAIL";
@@ -42,7 +70,7 @@ export function classifySize(size) {
   return "OK";
 }
 
-export function shouldExcludePath(relativePath) {
+export function shouldExcludePath(relativePath: unknown): boolean {
   if (typeof relativePath !== "string" || relativePath.length === 0) return true;
 
   const normalizedPath = relativePath.replaceAll("\\", "/");
@@ -52,20 +80,24 @@ export function shouldExcludePath(relativePath) {
     .some((segment) => excludedDirectoryNames.has(segment));
 }
 
-function sortPaths(paths) {
+function sortPaths(paths: readonly string[]): string[] {
   return [...new Set(paths)].sort((left, right) => {
     if (left === right) return 0;
     return left < right ? -1 : 1;
   });
 }
 
-function defaultStatFile(fullPath) {
+function defaultStatFile(fullPath: string): FileStatLike {
   return lstatSync(fullPath, { bigint: true });
 }
 
-export function scanTrackedFiles({ root, paths, statFile = defaultStatFile }) {
+export function scanTrackedFiles({
+  root,
+  paths,
+  statFile = defaultStatFile,
+}: ScanTrackedFilesOptions): FileFinding[] {
   const repositoryRoot = resolve(root);
-  const findings = [];
+  const findings: FileFinding[] = [];
 
   for (const relativePath of sortPaths(paths)) {
     if (shouldExcludePath(relativePath)) continue;
@@ -88,7 +120,7 @@ export function scanTrackedFiles({ root, paths, statFile = defaultStatFile }) {
   return findings;
 }
 
-export function getRepositoryRoot(cwd = process.cwd(), gitBinary = "git") {
+export function getRepositoryRoot(cwd = process.cwd(), gitBinary = "git"): string {
   try {
     const output = execFileSync(gitBinary, ["rev-parse", "--show-toplevel"], {
       cwd,
@@ -101,7 +133,7 @@ export function getRepositoryRoot(cwd = process.cwd(), gitBinary = "git") {
   }
 }
 
-export function getTrackedPaths(repositoryRoot, gitBinary = "git") {
+export function getTrackedPaths(repositoryRoot: string, gitBinary = "git"): string[] {
   try {
     const output = execFileSync(gitBinary, ["ls-files", "--cached", "-z", "--"], {
       cwd: repositoryRoot,
@@ -114,16 +146,20 @@ export function getTrackedPaths(repositoryRoot, gitBinary = "git") {
   }
 }
 
-export function formatFinding({ path, size, status }) {
+export function formatFinding({ path, size, status }: FileFinding): string {
   const bytes = size === null ? "-" : String(size);
   return `status=${status}\tbytes=${bytes}\tpath=${JSON.stringify(path)}`;
 }
 
-export function getExitCode(findings) {
+export function getExitCode(findings: readonly FileFinding[]): 0 | 1 {
   return findings.some(({ status }) => status === "FAIL" || status === "ERROR") ? 1 : 0;
 }
 
-export function runFileSizeCheck({ cwd = process.cwd(), gitBinary = "git", statFile } = {}) {
+export function runFileSizeCheck({
+  cwd = process.cwd(),
+  gitBinary = "git",
+  statFile,
+}: FileSizeCheckOptions = {}) {
   const repositoryRoot = getRepositoryRoot(cwd, gitBinary);
   const trackedPaths = getTrackedPaths(repositoryRoot, gitBinary);
   const findings = scanTrackedFiles({
@@ -140,14 +176,14 @@ export function runFileSizeCheck({ cwd = process.cwd(), gitBinary = "git", statF
   };
 }
 
-function printSummary(findings) {
+function printSummary(findings: readonly FileFinding[]): void {
   const warnings = findings.filter(({ status }) => status === "WARN").length;
   const failures = findings.filter(({ status }) => status === "FAIL").length;
   const readErrors = findings.filter(({ status }) => status === "ERROR").length;
   console.log(`file-size-check: warnings=${warnings} failures=${failures} read-errors=${readErrors}`);
 }
 
-export function main(options = {}) {
+export function main(options: FileSizeCheckOptions = {}): 0 | 1 {
   try {
     const result = runFileSizeCheck(options);
     for (const finding of result.findings) console.log(formatFinding(finding));

@@ -1,17 +1,30 @@
 import assert from "node:assert/strict";
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+function findRepositoryRoot(startDirectory: string): string {
+  let candidate = resolve(startDirectory);
+  while (true) {
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "requirements"))) {
+      return candidate;
+    }
+    const parent = dirname(candidate);
+    if (parent === candidate) break;
+    candidate = parent;
+  }
+  throw new Error("unable to determine the repository root");
+}
+
+const projectRoot = findRepositoryRoot(dirname(fileURLToPath(import.meta.url)));
 const schemaPath = join(projectRoot, "prisma", "schema.prisma");
 const migrationsRoot = join(projectRoot, "prisma", "migrations");
 const policyPath = join(projectRoot, "docs", "dev", "migration-recovery.md");
 const baselineMigration = "00000000000000_baseline";
 const firstForwardMigration = "00000000000001_awop_table_definitions";
 
-function sortPaths(paths) {
+function sortPaths(paths: readonly string[]): string[] {
   return [...paths].sort((left, right) => {
     if (left === right) return 0;
     return left < right ? -1 : 1;

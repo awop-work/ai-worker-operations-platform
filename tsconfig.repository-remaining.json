@@ -1,0 +1,40 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "esModuleInterop": true,
+    "allowJs": false,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rootDir": ".",
+    "outDir": "dist/repository-remaining",
+    "sourceMap": false,
+    "declaration": false,
+    "incremental": false,
+    "types": ["node"]
+  },
+  "include": [
+    "eslint.config.ts",
+    "scripts/spikes/awop-05-01-process-control/index.ts",
+    "scripts/spikes/awop-05-01-resource-and-environment-limits/index.ts",
+    "scripts/spikes/awop-13-04-runner-safety/index.ts",
+    "tests/integration/awop-05-01-resource-and-environment-limits/resource-and-environment-limits.test.ts",
+    "tests/integration/state-machine-test-harness-db.test.ts",
+    "tests/unit/awop-05-01-resource-and-environment-limits.test.ts",
+    "tests/unit/operation-identity.test.ts",
+    "tests/unit/runtime-configuration.test.ts",
+    "tests/unit/shared-contracts.test.ts",
+    "tests/unit/state-machine-test-harness.test.ts",
+    "tests/unit/correlation-context.test.ts",
+    "tests/unit/structured-logging.test.ts",
+    "src/shared/**/*.ts",
+    "src/local-runner/**/*.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

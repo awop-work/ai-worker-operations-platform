@@ -1,34 +1,49 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
+
+type DatabaseClient = PrismaClient | Prisma.TransactionClient;
+type QueryRow = Record<string, unknown>;
 
 const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
-let primaryPrisma;
-let secondaryPrisma;
+let primaryPrisma!: PrismaClient;
+let secondaryPrisma!: PrismaClient;
 let fixtureSequence = 0;
 
-function nextId(kind) {
+function nextId(kind: string): string {
   fixtureSequence += 1;
   return `db-concurrency-${process.pid}-${fixtureSequence}-${kind}`;
 }
 
-function nextGithubId() {
+function nextGithubId(): bigint {
   fixtureSequence += 1;
   return BigInt(Date.now()) * 1000n + BigInt(process.pid % 1000) + BigInt(fixtureSequence);
 }
 
-async function execute(client, statement, ...values) {
+async function execute(
+  client: DatabaseClient,
+  statement: string,
+  ...values: unknown[]
+): Promise<number> {
   return client.$executeRawUnsafe(statement, ...values);
 }
 
-async function query(client, statement, ...values) {
-  return client.$queryRawUnsafe(statement, ...values);
+async function query<T extends QueryRow = QueryRow>(
+  client: DatabaseClient,
+  statement: string,
+  ...values: unknown[]
+): Promise<T[]> {
+  return client.$queryRawUnsafe<T[]>(statement, ...values);
 }
 
-async function insertUser(client, userId, githubNumericId = nextGithubId()) {
+async function insertUser(
+  client: DatabaseClient,
+  userId: string,
+  githubNumericId: bigint = nextGithubId(),
+): Promise<void> {
   await execute(
     client,
     `
@@ -41,7 +56,11 @@ async function insertUser(client, userId, githubNumericId = nextGithubId()) {
   );
 }
 
-async function insertProject(client, projectId, createdByUserId) {
+async function insertProject(
+  client: DatabaseClient,
+  projectId: string,
+  createdByUserId: string,
+): Promise<void> {
   await execute(
     client,
     `
@@ -54,7 +73,12 @@ async function insertProject(client, projectId, createdByUserId) {
   );
 }
 
-async function createProjectFixture() {
+interface ProjectFixture {
+  projectId: string;
+  userId: string;
+}
+
+async function createProjectFixture(): Promise<ProjectFixture> {
   const userId = nextId("user");
   const projectId = nextId("project");
 
@@ -66,17 +90,21 @@ async function createProjectFixture() {
   return { projectId, userId };
 }
 
-async function deleteProjectFixture({ projectId, userId }) {
+async function deleteProjectFixture({ projectId, userId }: ProjectFixture): Promise<void> {
   await primaryPrisma.$transaction(async (transaction) => {
     await execute(transaction, "DELETE FROM projects WHERE project_id = $1", projectId);
     await execute(transaction, "DELETE FROM users WHERE user_id = $1", userId);
   });
 }
 
-function createBarrier(expectedArrivals) {
+interface Barrier {
+  wait(): Promise<void>;
+}
+
+function createBarrier(expectedArrivals: number): Barrier {
   let arrivals = 0;
-  let release;
-  const released = new Promise((resolve) => {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
     release = resolve;
   });
 
@@ -98,9 +126,13 @@ function createBarrier(expectedArrivals) {
   };
 }
 
-async function updateWithExpectedVersion(client, projectId, barrier) {
+async function updateWithExpectedVersion(
+  client: PrismaClient,
+  projectId: string,
+  barrier: Barrier,
+): Promise<number> {
   return client.$transaction(async (transaction) => {
-    const [project] = await query(
+    const [project] = await query<{ version: number }>(
       transaction,
       "SELECT version FROM projects WHERE project_id = $1",
       projectId,
@@ -125,13 +157,16 @@ async function updateWithExpectedVersion(client, projectId, barrier) {
   });
 }
 
-async function expectConstraintRejection(work) {
+async function expectConstraintRejection(
+  work: (client: Prisma.TransactionClient) => Promise<void>,
+): Promise<void> {
   await assert.rejects(
     primaryPrisma.$transaction(async (transaction) => {
       try {
         await work(transaction);
-      } catch (error) {
-        assert.match(String(error?.message ?? error), /duplicate|unique|constraint/i);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        assert.match(message, /duplicate|unique|constraint/i);
         throw error;
       }
       throw new Error("Expected the database constraint to reject the fixture.");
@@ -204,7 +239,7 @@ test(
       await insertUser(transaction, nextId("duplicate-user"), githubNumericId);
     });
 
-    const [remaining] = await query(
+    const [remaining] = await query<{ count: number }>(
       primaryPrisma,
       "SELECT COUNT(*)::int AS count FROM users WHERE github_numeric_id = $1",
       githubNumericId,

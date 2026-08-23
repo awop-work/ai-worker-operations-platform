@@ -11,8 +11,16 @@ const resetScriptPath = join(
   projectRoot,
   "scripts",
   "database",
-  "reset-test-database.mjs",
+  "reset-test-database.js",
 );
+
+interface DatabaseUrlOptions {
+  databaseName: string;
+  host?: string;
+  port?: number;
+  protocol?: string;
+  schema?: string;
+}
 
 function databaseUrl({
   databaseName,
@@ -20,7 +28,7 @@ function databaseUrl({
   port,
   protocol = "postgresql:",
   schema = "public",
-}) {
+}: DatabaseUrlOptions): string {
   const authorityHost = host.includes(":") ? `[${host}]` : host;
   const url = new URL(`${protocol}//${authorityHost}`);
   if (port !== undefined) url.port = String(port);
@@ -29,7 +37,21 @@ function databaseUrl({
   return url.toString();
 }
 
-function runReset({ databaseUrl: developmentUrl, testDatabaseUrl }) {
+interface ResetOptions {
+  databaseUrl?: string;
+  testDatabaseUrl?: string;
+}
+
+interface ResetOutcome {
+  invokedPrisma: boolean;
+  result: {
+    status: number | null;
+    stdout: string;
+    stderr: string;
+  };
+}
+
+function runReset({ databaseUrl: developmentUrl, testDatabaseUrl }: ResetOptions): ResetOutcome {
   const temporaryRoot = mkdtempSync(join(tmpdir(), "awop-reset-test-"));
   const prismaBinDirectory = join(temporaryRoot, "node_modules", ".bin");
   const prismaCommand = join(

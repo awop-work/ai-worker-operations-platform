@@ -12,14 +12,59 @@ import {
   AGENT_IDS,
   COORDINATOR_ID,
   WORKER_IDS,
+  type AgentId,
   buildPaneShellCommand,
   buildRolePrompt,
   selectAgentCommand,
-} from "./coordination-lib.mjs";
+} from "./coordination-lib.js";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+interface SessionMetadata {
+  version: number;
+  transport: string;
+  session_name?: string;
+  agent_command?: string;
+  wezterm_command?: string;
+  panes: Partial<Record<AgentId, string>>;
+  started_at?: string;
+  stopped_at?: string | null;
+}
 
-export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT) {
+interface ResolveWezTermOptions {
+  configured?: string;
+  pathAvailable?: boolean;
+  macAppExists?: boolean;
+}
+
+interface ExecOptions {
+  stdio?: "pipe" | "ignore" | "inherit";
+  allowFailure?: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isAgentId(value: string): value is AgentId {
+  return (AGENT_IDS as readonly string[]).includes(value);
+}
+
+export function resolveRepositoryRoot(
+  startDir = dirname(fileURLToPath(import.meta.url)),
+): string {
+  let candidate = resolve(startDir);
+  while (true) {
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "scripts", "agents"))) {
+      return candidate;
+    }
+    const parent = dirname(candidate);
+    if (parent === candidate) throw new Error("repository root could not be resolved");
+    candidate = parent;
+  }
+}
+
+const root = resolveRepositoryRoot();
+
+export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string {
   const value = String(configured ?? "").trim();
   if (!value) return join(root, ".agents/runtime");
   return isAbsolute(value) ? resolve(value) : resolve(root, value);
@@ -27,47 +72,57 @@ export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT) {
 
 const runtime = resolveRuntimeRoot();
 const sessionPath = join(runtime, "session.json");
-const coordinationScript = join(root, "scripts/agents/coordination.mjs");
+const coordinationScript = fileURLToPath(new URL("./coordination.js", import.meta.url));
 const defaultSessionName = "awop-agents";
 
-function now() {
+function now(): string {
   return new Date().toISOString();
 }
 
-function sleepSync(ms) {
+function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function shellCommandQuote(value) {
-  return `'${String(value).replaceAll("'", `'"'"'`)}'`;
+function shellCommandQuote(value: unknown): string {
+  return `'${String(value).replaceAll("'", `\'"'"\'`)}'`;
 }
 
-function commandExists(command) {
-  const result = spawnSync("sh", ["-c", `command -v ${shellCommandQuote(command)} >/dev/null 2>&1`], {
-    stdio: "ignore",
-  });
+function commandExists(command: string): boolean {
+  const result = spawnSync(
+    "sh",
+    ["-c", `command -v ${shellCommandQuote(command)} >/dev/null 2>&1`],
+    { stdio: "ignore" },
+  );
   return result.status === 0;
 }
 
-function sessionName() {
+function sessionName(): string {
   return process.env.AWOP_AGENT_SESSION?.trim() || defaultSessionName;
 }
 
-function loadSessionMetadata() {
+function isSessionMetadata(value: unknown): value is SessionMetadata {
+  if (!isRecord(value) || typeof value.transport !== "string" || !isRecord(value.panes)) {
+    return false;
+  }
+  return Object.values(value.panes).every((paneId) => typeof paneId === "string");
+}
+
+function loadSessionMetadata(): SessionMetadata | null {
   if (!existsSync(sessionPath)) return null;
   try {
-    return JSON.parse(readFileSync(sessionPath, "utf8"));
+    const parsed: unknown = JSON.parse(readFileSync(sessionPath, "utf8"));
+    return isSessionMetadata(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 
-function saveSessionMetadata(metadata) {
+function saveSessionMetadata(metadata: SessionMetadata): void {
   mkdirSync(runtime, { recursive: true });
   writeFileSync(sessionPath, `${JSON.stringify(metadata, null, 2)}\n`, "utf8");
 }
 
-function availableAgentCommands() {
+function availableAgentCommands(): string[] {
   return ["codex", "claude"].filter(commandExists);
 }
 
@@ -75,7 +130,7 @@ export function resolveWezTermCommand({
   configured = process.env.AWOP_WEZTERM_COMMAND,
   pathAvailable = commandExists("wezterm"),
   macAppExists = existsSync("/Applications/WezTerm.app/Contents/MacOS/wezterm"),
-} = {}) {
+}: ResolveWezTermOptions = {}): string | null {
   const explicit = String(configured ?? "").trim();
   if (explicit) return explicit;
   if (pathAvailable) return "wezterm";
@@ -83,7 +138,7 @@ export function resolveWezTermCommand({
   return null;
 }
 
-function requireWezTermCommand() {
+function requireWezTermCommand(): string {
   const command = resolveWezTermCommand();
   if (!command) {
     throw new Error(
@@ -93,7 +148,7 @@ function requireWezTermCommand() {
   return command;
 }
 
-function execWezTerm(wezTermCommand, args, options = {}) {
+function execWezTerm(wezTermCommand: string, args: string[], options: ExecOptions = {}) {
   const result = spawnSync(wezTermCommand, args, {
     cwd: root,
     encoding: "utf8",
@@ -102,26 +157,36 @@ function execWezTerm(wezTermCommand, args, options = {}) {
   if (result.error) throw result.error;
   if (result.status !== 0 && !options.allowFailure) {
     throw new Error(
-      `wezterm ${args.join(" ")} failed: ${(result.stderr || result.stdout || "unknown error").trim()}`,
+      `wezterm ${args.join(" ")} failed: ${String(result.stderr || result.stdout || "unknown error").trim()}`,
     );
   }
   return result;
 }
 
-function listWezTermPaneIds(wezTermCommand) {
+function listWezTermPaneIds(wezTermCommand: string): Set<string> {
   const result = execWezTerm(wezTermCommand, ["cli", "list", "--format", "json"], {
     allowFailure: true,
   });
   if (result.status !== 0) return new Set();
   try {
-    const rows = JSON.parse(result.stdout || "[]");
-    return new Set(rows.map((row) => String(row.pane_id)));
+    const parsed: unknown = JSON.parse(String(result.stdout || "[]"));
+    if (!Array.isArray(parsed)) return new Set();
+    const paneIds = parsed.flatMap((row: unknown) => {
+      if (!isRecord(row) || (typeof row.pane_id !== "string" && typeof row.pane_id !== "number")) {
+        return [];
+      }
+      return [String(row.pane_id)];
+    });
+    return new Set(paneIds);
   } catch {
     return new Set();
   }
 }
 
-function wezTermSessionState(metadata, wezTermCommand) {
+function wezTermSessionState(
+  metadata: SessionMetadata | null,
+  wezTermCommand: string,
+): "running" | "partial" | "stopped" {
   if (!metadata || metadata.transport !== "wezterm" || !metadata.panes) return "stopped";
   const live = listWezTermPaneIds(wezTermCommand);
   const expected = AGENT_IDS.map((agentId) => String(metadata.panes[agentId] ?? ""));
@@ -131,7 +196,7 @@ function wezTermSessionState(metadata, wezTermCommand) {
   return "stopped";
 }
 
-function sendWezTermMessage(wezTermCommand, paneId, message) {
+function sendWezTermMessage(wezTermCommand: string, paneId: string | undefined, message: string): boolean {
   if (!paneId) return false;
   const result = execWezTerm(
     wezTermCommand,
@@ -141,7 +206,7 @@ function sendWezTermMessage(wezTermCommand, paneId, message) {
   return result.status === 0;
 }
 
-function killWezTermPanes(metadata, wezTermCommand) {
+function killWezTermPanes(metadata: SessionMetadata | null, wezTermCommand: string): void {
   if (!metadata?.panes) return;
   for (const agentId of [...WORKER_IDS, COORDINATOR_ID]) {
     const paneId = metadata.panes[agentId];
@@ -152,7 +217,13 @@ function killWezTermPanes(metadata, wezTermCommand) {
   }
 }
 
-function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand, runtimeRoot) {
+function spawnWezTermPane(
+  wezTermCommand: string,
+  args: string[],
+  agentId: AgentId,
+  agentCommand: string,
+  runtimeRoot: string,
+): string {
   const result = execWezTerm(wezTermCommand, [
     "cli",
     ...args,
@@ -163,25 +234,25 @@ function spawnWezTermPane(wezTermCommand, args, agentId, agentCommand, runtimeRo
     "-lc",
     buildPaneShellCommand(root, agentId, agentCommand, runtimeRoot),
   ]);
-  const paneId = result.stdout.trim();
+  const paneId = String(result.stdout).trim();
   if (!/^\d+$/.test(paneId)) {
     throw new Error(`WezTerm returned an invalid pane id: ${paneId || "<empty>"}`);
   }
   return paneId;
 }
 
-function initializeCoordinationRuntime() {
+function initializeCoordinationRuntime(): void {
   const result = spawnSync(process.execPath, [coordinationScript, "_validate"], {
     cwd: root,
     env: process.env,
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    throw new Error(`failed to initialize agent runtime: ${(result.stderr || result.stdout).trim()}`);
+    throw new Error(`failed to initialize agent runtime: ${String(result.stderr || result.stdout).trim()}`);
   }
 }
 
-function startAgents() {
+function startAgents(): void {
   const wezTermCommand = requireWezTermCommand();
   initializeCoordinationRuntime();
 
@@ -203,7 +274,12 @@ function startAgents() {
   }
 
   const agentCommand = selectAgentCommand(process.env.AWOP_AGENT_COMMAND, availableAgentCommands());
-  const panes = {};
+  const panes: Record<AgentId, string> = {
+    coordinator: "",
+    "worker-1": "",
+    "worker-2": "",
+    "worker-3": "",
+  };
 
   panes[COORDINATOR_ID] = spawnWezTermPane(
     wezTermCommand,
@@ -240,7 +316,7 @@ function startAgents() {
     { allowFailure: true },
   );
 
-  const metadata = {
+  const metadata: SessionMetadata = {
     version: 3,
     transport: "wezterm",
     session_name: sessionName(),
@@ -270,7 +346,7 @@ function startAgents() {
   }
 }
 
-function stopAgents() {
+function stopAgents(): void {
   const metadata = loadSessionMetadata();
   const wezTermCommand = metadata?.wezterm_command || requireWezTermCommand();
 
@@ -284,7 +360,7 @@ function stopAgents() {
   console.log(`stopped agent session: ${metadata.session_name ?? sessionName()} (WezTerm)`);
 }
 
-function statusAgents() {
+function statusAgents(): void {
   const metadata = loadSessionMetadata();
   const wezTermCommand = metadata?.wezterm_command || resolveWezTermCommand();
   const state =
@@ -301,19 +377,20 @@ function statusAgents() {
   delegateToCoordination(["_status"]);
 }
 
-function notifyAgent(agentId, message) {
-  if (!AGENT_IDS.includes(agentId)) return false;
+function notifyAgent(agentIdArg: string | undefined, message: string): boolean {
+  if (!agentIdArg || !isAgentId(agentIdArg)) return false;
   const metadata = loadSessionMetadata();
-  if (!metadata?.panes?.[agentId]) return false;
+  const paneId = metadata?.panes?.[agentIdArg];
+  if (!paneId) return false;
 
   const wezTermCommand = metadata.wezterm_command || resolveWezTermCommand();
   if (!wezTermCommand) return false;
   if (wezTermSessionState(metadata, wezTermCommand) === "stopped") return false;
 
-  return sendWezTermMessage(wezTermCommand, metadata.panes[agentId], message);
+  return sendWezTermMessage(wezTermCommand, paneId, message);
 }
 
-function delegateToCoordination(args) {
+function delegateToCoordination(args: string[]): void {
   const result = spawnSync(process.execPath, [coordinationScript, ...args], {
     cwd: root,
     env: process.env,
@@ -323,7 +400,7 @@ function delegateToCoordination(args) {
   if (result.status !== 0) process.exitCode = result.status ?? 1;
 }
 
-function printUsage() {
+function printUsage(): void {
   console.log(`Usage:
   npm run agents -- start
   npm run agents -- status
@@ -341,8 +418,8 @@ Optional environment:
 Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
 
-function main() {
-  const [command, ...args] = process.argv.slice(2);
+export function main(argv = process.argv.slice(2)): void {
+  const [command, ...args] = argv;
   try {
     if (command === "start") {
       startAgents();
@@ -366,7 +443,7 @@ function main() {
       return;
     }
 
-    if (["help", "--help", "-h"].includes(command)) {
+    if (["help", "--help", "-h"].includes(command ?? "")) {
       printUsage();
       return;
     }
@@ -378,8 +455,8 @@ function main() {
 
     printUsage();
     process.exitCode = 1;
-  } catch (error) {
-    console.error(`ERROR: ${error.message}`);
+  } catch (error: unknown) {
+    console.error(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   }
 }
