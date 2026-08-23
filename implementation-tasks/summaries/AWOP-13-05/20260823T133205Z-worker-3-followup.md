@@ -15,19 +15,21 @@
 ## 実施内容
 
 - 既存のAWOP-13-05実装7 Pathと既存2 Commitは変更せず、originへ`codex/w2-awop-13-parent`をPushした。
+- 既存Commit `3412a3ef3d5fea5917090d36fad9c89f8e15f20a`に含まれる親PR整理Summaryも、指定された既存Branchの一部として保持した。
 - 既存PRがないことを確認し、`base=main`、`head=codex/w2-awop-13-parent`のDraft PR #13を作成した。
 - PR本文に同一Operation／同一ContentのReplay、異なるContentの拒否、Sequence／Eventのstale・逆順・重複拒否、DB未設定時の安全なSkip／未確認範囲を記録した。
 - このSummaryを追加し、既存7 Pathと合わせた最終PR範囲へ更新する。
 
 ## PR範囲
 
-含めた範囲は次の既存7 Pathと本Summaryだけである。
+含めた範囲は、次の既存7 Path、既存Branchに含まれる親PR整理Summary、本Summaryだけである。実際の最終PRファイル一覧は9 Pathで、すべてAWOP-13-05のSpike／Test／Summaryである。
 
 - `docs/spikes/awop-13-05-concurrency-identity/README.md`
 - `implementation-tasks/summaries/AWOP-13-05/20260822T115702Z-worker-3.md`
 - `implementation-tasks/summaries/AWOP-13-05/20260822T121400Z-worker-3.md`
 - `implementation-tasks/summaries/AWOP-13-05/20260822T134350Z-worker-3.md`
 - `implementation-tasks/summaries/AWOP-13-05/20260822T141115Z-worker-3.md`
+- `implementation-tasks/summaries/AWOP-13-05/20260823T132455Z-worker-3.md`（既存Commit由来）
 - `scripts/spikes/awop-13-05-concurrency-identity/index.ts`
 - `tests/integration/awop-13-05-concurrency-identity/concurrency-identity.test.ts`
 - `implementation-tasks/summaries/AWOP-13-05/20260823T133205Z-worker-3-followup.md`
