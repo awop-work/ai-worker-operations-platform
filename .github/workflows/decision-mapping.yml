@@ -27,5 +27,8 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      - name: Install dependencies
+        run: npm ci
+
       - name: Validate decision mapping
-        run: node implementation-tasks/13-decisions/check-decision-mapping.mjs
+        run: npm run build:repository-maintenance && node dist/repository-maintenance/implementation-tasks/13-decisions/check-decision-mapping.js

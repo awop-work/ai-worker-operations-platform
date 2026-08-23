@@ -38,6 +38,17 @@
 | --- | --- | ---: | --- |
 | AWOP-10-12 | [Repositoryファイルサイズの定期チェック](./tickets/AWOP-10-12-file-size-hygiene.md) | 1 | なし |
 | AWOP-10-13 | [Agent Runtime隔離Test修正](./tickets/AWOP-10-13-agent-runtime-test-isolation.md) | 1 | なし |
+| AWOP-10-14 | [W2 Spike／TestのTypeScript移行](./tickets/AWOP-10-14-w2-spike-typescript-migration.md) | 2 | AWOP-05-01-P1〜P3、AWOP-13-05 |
+| AWOP-10-15 | [Repository全体のJavaScript排除／TypeScript移行](./tickets/AWOP-10-15-repository-typescript-migration.md) | 8 | AWOP-10-14 |
+
+AWOP-10-15は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
+
+| 親 | 子 | 人日 | 子の依存 |
+| --- | --- | ---: | --- |
+| AWOP-10-15 | [AWOP-10-15-P1](./tickets/AWOP-10-15-P1-agent-runtime-typescript.md) | 2 | AWOP-10-14 |
+| AWOP-10-15 | [AWOP-10-15-P2](./tickets/AWOP-10-15-P2-repository-maintenance-typescript.md) | 2 | AWOP-10-14 |
+| AWOP-10-15 | [AWOP-10-15-P3](./tickets/AWOP-10-15-P3-remaining-tests-and-spikes-typescript.md) | 3 | AWOP-10-14 |
+| AWOP-10-15 | [AWOP-10-15-P4](./tickets/AWOP-10-15-P4-repository-execution-integration.md) | 1 | P1〜P3 |
 
 ## 推奨順
 

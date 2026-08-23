@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import type { ChildProcess } from "node:child_process";
 
 import {
   classifyKnownDescendants,
@@ -13,9 +14,44 @@ import {
 } from "../../scripts/spikes/awop-05-01-process-control/index.js";
 
 const activeGroups = new Set<number>();
+const SYNTHETIC_READY_TOKEN = "AWOP_TEST_READY";
 
-function sleep(delayMs: number): Promise<void> {
-  return new Promise((resolveResult) => setTimeout(resolveResult, delayMs));
+function waitForSyntheticReady(child: ChildProcess, timeoutMs = 2_000): Promise<void> {
+  const stdout = child.stdout;
+  if (!stdout) return Promise.reject(new Error("fixture-ready-channel-unavailable"));
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.reject(new Error("fixture-early-exit"));
+  }
+
+  stdout.setEncoding("utf8");
+  return new Promise<void>((resolveResult, rejectResult) => {
+    let settled = false;
+    let output = "";
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stdout.removeListener("data", onData);
+      stdout.removeListener("error", onStdoutError);
+      child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+      if (error) rejectResult(error);
+      else resolveResult();
+    };
+    const onData = (chunk: Buffer | string) => {
+      output += chunk.toString();
+      if (output.includes(SYNTHETIC_READY_TOKEN)) finish();
+    };
+    const onError = () => finish(new Error("fixture-child-error"));
+    const onStdoutError = () => finish(new Error("fixture-ready-channel-error"));
+    const onExit = () => finish(new Error("fixture-early-exit"));
+
+    stdout.on("data", onData);
+    stdout.once("error", onStdoutError);
+    child.once("error", onError);
+    child.once("exit", onExit);
+    const timer = setTimeout(() => finish(new Error("fixture-ready-timeout")), timeoutMs);
+  });
 }
 
 function launchSyntheticProcess(signalBehavior: "graceful" | "ignore") {
@@ -24,8 +60,11 @@ function launchSyntheticProcess(signalBehavior: "graceful" | "ignore") {
     : "process.on('SIGTERM', () => {});";
   const child = startProcessGroup(
     process.execPath,
-    ["-e", `${signalHandler} setInterval(() => {}, 1000)`],
-    { stdio: "ignore" },
+    [
+      "-e",
+      `${signalHandler} process.stdout.write('${SYNTHETIC_READY_TOKEN}\\n'); setInterval(() => {}, 1000)`,
+    ],
+    { stdio: ["ignore", "pipe", "ignore"] },
   );
   activeGroups.add(child.pid);
   return child;
@@ -87,6 +126,7 @@ test("invalid grace, force, and polling windows reject without starting a proces
 
 test("a process that honors SIGTERM stops inside the grace window", async () => {
   const child = launchSyntheticProcess("graceful");
+  await waitForSyntheticReady(child);
   const result = await stopProcessGroup(child.pid, { graceMs: 500, forceMs: 500 });
 
   assert.deepEqual(result, {
@@ -101,7 +141,7 @@ test("a process that honors SIGTERM stops inside the grace window", async () => 
 
 test("a SIGTERM-ignoring process uses the force window and SIGKILL", async () => {
   const child = launchSyntheticProcess("ignore");
-  await sleep(80);
+  await waitForSyntheticReady(child);
   const result = await stopProcessGroup(child.pid, { graceMs: 20, forceMs: 1_000 });
 
   assert.deepEqual(result, {
@@ -116,6 +156,7 @@ test("a SIGTERM-ignoring process uses the force window and SIGKILL", async () =>
 
 test("a stopped group is idempotently classified as safe, while a known survivor is a release blocker", async () => {
   const child = launchSyntheticProcess("graceful");
+  await waitForSyntheticReady(child);
   const firstStop = await stopProcessGroup(child.pid, { graceMs: 500, forceMs: 500 });
   assert.equal(firstStop.status, "SAFE_STOP");
   assert.equal(await waitForProcessExit(child), true);

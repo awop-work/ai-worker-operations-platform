@@ -170,7 +170,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 ### 9.1 文書と決定記録の検査
 
 1. 各表の行に、対象、測定方法、合格条件、不合格・未定義時、決定者、Releaseへの影響があることを確認する。空欄は`BLOCKED_UNMEASURED`とする。
-2. `open-decisions.md`のB-04、B-07、B-08が`OPEN`、最終決定値が`未承認`、Decision Hashが`-`であることを`check-open-decisions.mjs`で確認する。
+2. `open-decisions.md`のB-04、B-07、B-08が`OPEN`、最終決定値が`未承認`、Decision Hashが`-`であることを`npm run check:decisions`で確認する。
 3. 本表に現れる具体的な数値は、要件記載の現行初期値またはACの明記値として出典を持つことを検索し、承認済み閾値と誤認していないことをReviewする。出典のない数値、料金、保持期間、RPO、RTO、容量値は削除する。
 4. `PASS`と`BLOCKED_UNAPPROVED`、`ACTIVE`と`REVOKED`、現行復元世代と旧復元世代、保存済みAuditと削除済みAuditが同時に成立していないことを検査する。相互排他的な状態が同時に存在する場合は`INCONCLUSIVE`として停止する。
 5. 同じData種別のSystem of Record、Backup範囲、削除起点、暗号化要否が複数表で矛盾しないことを照合する。矛盾を補正せず、運用・Security・Product責任者へ返す。
