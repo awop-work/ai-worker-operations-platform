@@ -43,8 +43,8 @@
 | `git diff --check 39ee0dfc40576d017a15811f11a2319cdb6ac545..141b5c02f80ca2c5ccb4dbd93425f6aadf04dad6` | 成功 | metadata Commitの差分を確認。 |
 | `git diff --name-status 39ee0dfc40576d017a15811f11a2319cdb6ac545..141b5c02f80ca2c5ccb4dbd93425f6aadf04dad6` | 成功 | 指定した11文書だけを確認。 |
 | `rg -n 'implementation-tasks/13-decisions/.*\\.mjs|check-decision-mapping\\.mjs|check-open-decisions\\.mjs' implementation-tasks/10-deployment-and-quality/tickets implementation-tasks/10-deployment-and-quality/README.md implementation-tasks/13-decisions .github/workflows` | 成功 | 対象metadata／Decision文書／Workflowには旧直接参照なし。Repository全体の残りは既存Historical Summaryのみ。 |
-| `gh pr view 12 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 未確認 | GitHub APIが一時的に接続不能だったため、Push後に再確認する。 |
-| `gh pr checks 12` | 未確認 | GitHub APIが一時的に接続不能だったため、Push後に再確認する。 |
+| `gh pr view 12 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 成功 | base `main`、head `codex/w2-awop-10-parent`、Head `6ae4939f09eb8e4081c439962c688f0478b995ac`、Draft／OPENを確認。 |
+| `gh pr checks 12` | 成功（実行中） | Build、Decision Mapping、Lint、Open Decisions、Typecheck、Unit Testの6件がPush後の新規RunでPending。 |
 
 ## 共有事項
 
@@ -60,11 +60,11 @@
 
 ### 未確認事項
 
-- Push後のDraft PR #12の最終Head、ファイル一覧、CI状態はGitHub API復旧後に確認する。
+- Draft PR #12の最終Head、ファイル一覧、CI状態はPush後に確認済み。CI完了結果は後続Runで更新される。
 
 ## BlockerとRisk
 
-- Task内のBlockerはない。GitHub APIの一時接続不能により、PR metadataとCI確認だけ保留している。
+- Task内のBlockerはない。PR metadataは確認済みで、CIはPush後の新規Runが実行中である。
 - PR #12のBuild／Typecheck／Unit Testは、AWOP-05／AWOP-13親側のSpike入力統合後に再評価する既存依存がある。
 
 ## 次のAction
