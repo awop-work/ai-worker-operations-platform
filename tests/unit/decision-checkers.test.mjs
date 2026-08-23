@@ -71,6 +71,18 @@ test("hierarchical ticket IDs stay distinct and duplicate only by full ID", () =
   assert.equal(new Set(ids).size, 3);
 });
 
+test("AWOP-01-06 and its PROP child remain separate canonical IDs", () => {
+  const ids = [
+    extractTicketIdFromFilename("AWOP-01-06.md"),
+    extractTicketIdFromFilename(
+      "AWOP-01-06-PROP-correlation-propagation-integration.md",
+    ),
+  ];
+
+  assert.deepEqual(ids, ["AWOP-01-06", "AWOP-01-06-PROP"]);
+  assert.equal(new Set(ids).size, 2);
+});
+
 test("ticket references retain complete hierarchical IDs", () => {
   assert.deepEqual(extractTicketIds("AWOP-01-06, AWOP-01-06-D0"), [
     "AWOP-01-06",
