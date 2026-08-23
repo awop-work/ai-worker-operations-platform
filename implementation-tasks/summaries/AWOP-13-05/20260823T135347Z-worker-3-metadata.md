@@ -3,9 +3,9 @@
 - Task: `w2-pr-awop-13-parent-metadata`
 - Agent / Run: `worker-3` / `w2-pr-awop-13-parent-metadata-attempt-1`
 - 状態: `completed`
-- 更新時刻: `2026-08-23T14:28:46Z`
+- 更新時刻: `2026-08-23T14:31:38Z`
 - Base Commit: `f0aed87cfca2dc6f6b47f5d3d1ee7fa30eea4c13`
-- Result Commit: metadata-only commit on `codex/w2-awop-13-parent`（最終SHAはReportに記録）
+- Result Commit: `f40cb7648636371d358ba83e23a5cf8713c754c3`＋Summary検証追補（最終SHAはReportに記録）
 
 ## 対象と前提
 
@@ -30,9 +30,11 @@
 | Commandまたは確認 | 結果 | 補足 |
 | --- | --- | --- |
 | `git diff --check`（Ticket候補） | 成功 | 指定Ticketにwhitespace errorなし。 |
-| `git diff --name-status`（既存`codex/w2-awop-13-parent` headとの差分） | 実行予定 | 一時Indexで指定2 PathだけをCommit対象にする。 |
-| `gh pr view 13 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 成功（既存head） | base `main`、head `codex/w2-awop-13-parent`、OPEN／Draft、既存9 Pathを確認。 |
-| `gh pr checks 13` | 実行予定 | 最終headのCI状態を取得し、pending／failureを成功扱いにしない。 |
+| `git diff-tree --name-status`（`f0aed87`→`f40cb76`） | 成功 | 指定Ticketと新Summaryの2 Pathだけ。AWOP-13-08、W3／W12、AWOP-01／05／10、`EXECUTION_ORDER`、トップREADMEのhunkなし。 |
+| `git diff-tree --check`（`f0aed87`→`f40cb76`） | 成功 | metadata-only差分にwhitespace errorなし。 |
+| `git push origin codex/w2-awop-13-parent` | 成功 | 既存Branchを`f40cb76`へ更新。新規PRは作成していない。 |
+| `gh pr view 13 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 成功 | base `main`、head `codex/w2-awop-13-parent`、head `f40cb76`、OPEN／Draft、最終11 Path。 |
+| `gh pr checks 13`（最終head確認） | 成功（状態取得、全件pending） | `lint`／`unit-test`／`build`／`decision-mapping`／`open-decisions`／`typecheck`の6件がpending。 |
 
 ## 共有事項
 
@@ -50,7 +52,7 @@
 
 ### 未確認事項
 
-- 最終metadata headのPRファイル一覧、head SHA、CI状態はPush後の確認で確定する。
+- 最終headでCI 6件がpendingのため、PR全体のCI成功は未確認である。
 - 本番Retry、Controller全状態遷移、外部Git／Provider連携、Web経由の実運用経路はこのPRの対象外で未確認である。
 
 ## BlockerとRisk
@@ -60,7 +62,7 @@
 
 ## 次のAction
 
-- CoordinatorはPR #13の最終11 Path、base／head／Draft状態、CIを確認する。
+- CoordinatorはPR #13のpending CI 6件を再確認し、依存PR統合後のclean checkout検証結果と切り分ける。
 - 依存PR統合後、clean checkoutでBuild／Typecheck／安全なSkipまたは承認済み専用DB検証を再実行する。
 - 本番ControllerのRetry、全状態遷移、外部Git／Provider連携は後続の実装／受入Taskとして別途Evidenceを取得する。
 
