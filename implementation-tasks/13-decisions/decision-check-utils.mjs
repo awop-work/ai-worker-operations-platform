@@ -1,5 +1,26 @@
 import { createHash } from "node:crypto";
 
+const ticketIdPattern = /AWOP-\d{2}-\d{2}(?:-[A-Z0-9]+)*/;
+
+export function extractTicketIdFromFilename(fileName) {
+  const match = String(fileName ?? "").match(
+    new RegExp(`^(${ticketIdPattern.source})(?:-|\\.md$)`),
+  );
+  return match?.[1] ?? null;
+}
+
+export function extractTicketIds(text) {
+  return [...String(text ?? "").matchAll(new RegExp(ticketIdPattern.source, "g"))].map(
+    ([match]) => match,
+  );
+}
+
+export function extractReferencedTicketIds(text) {
+  return [
+    ...String(text ?? "").matchAll(new RegExp("`(" + ticketIdPattern.source + ")`", "g")),
+  ].map((match) => match[1]);
+}
+
 export function normalizeField(value) {
   return String(value ?? "")
     .replaceAll("`", "")
