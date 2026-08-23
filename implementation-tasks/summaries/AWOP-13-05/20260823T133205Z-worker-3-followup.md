@@ -9,7 +9,8 @@
 - Existing Implementation Commit: `5783e8f21155bf6d5ac1ff53e196f09caed59177`
 - Existing Summary Commit: `3412a3ef3d5fea5917090d36fad9c89f8e15f20a`
 - Draft PR: https://github.com/ka-akehi/ai-worker-operations-platform/pull/13
-- Final Follow-up Summary Commit: pending final Summary-only revision
+- Follow-up Summary Commit: `8c61d54ad76e0e57c590ebdf53f7181668f70944`
+- Final branch head after the metadata correction is recorded in the coordination Report.
 
 ## 実施内容
 
