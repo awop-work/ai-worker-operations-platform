@@ -3,9 +3,9 @@
 - Task: `w2-pr-awop-05-parent-metadata`
 - Agent / Run: `worker-3` / `w2-pr-awop-05-parent-metadata-attempt-1`
 - 状態: `completed`
-- 更新時刻: `2026-08-23T14:10:50Z`
+- 更新時刻: `2026-08-23T14:14:19Z`
 - Base Commit: `7c8b890aab572f4c63c0f0e265e43178390dcf95`
-- Result Commit: `7c1b00f5640ed3d6f280531e4546790eff85a498`（Summaryの最終検証追補CommitはReportに記録）
+- Result Commit: `7c1b00f5640ed3d6f280531e4546790eff85a498`＋Summary検証追補（最終SHAはReportに記録）
 
 ## 対象と前提
 
@@ -45,7 +45,7 @@
 | `git diff-tree --name-status`（`7c8b890`→`7c1b00f`） | 成功 | 既存Headとの差分は指定12 Pathだけ。W1／W3／AWOP-01／10／13／`EXECUTION_ORDER`のhunkなし。 |
 | `git push origin codex/w2-awop-05-parent` | 成功 | 既存Branchを`7c1b00f`へ更新。新規PRは作成していない。 |
 | `gh pr view 11 --json files,baseRefName,headRefName,headRefOid,state,isDraft` | 成功 | base `main`、head `codex/w2-awop-05-parent`、head `7c1b00f`、OPEN／Draft、最終42 Path。 |
-| `gh pr checks 11` | 成功（保留あり） | `unit-test`はpass、`lint`／`build`／`decision-mapping`／`open-decisions`／`typecheck`はpending。 |
+| `gh pr checks 11`（最終head確認） | 成功（状態取得、全件pending） | `lint`／`unit-test`／`build`／`decision-mapping`／`open-decisions`／`typecheck`の6件がpending。直前headのunit-test passは最終headの成功とは扱わない。 |
 
 ## 共有事項
 
@@ -63,7 +63,7 @@
 
 ### 未確認事項
 
-- CIのpending 5件が完了していないため、PR全体のCI成功は未確認である。
+- 最終headでCI 6件がpendingのため、PR全体のCI成功は未確認である。
 
 ## BlockerとRisk
 
