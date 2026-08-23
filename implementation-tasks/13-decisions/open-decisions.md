@@ -136,7 +136,7 @@
 2. 決定責任者と必須Review担当が内容を確認する。全員の確認前は`OPEN`を維持する。
 3. 承認時は対象項目を`APPROVED`へ変更し、「最終決定値」を承認された値または同一の参照へ更新する。「承認記録」は承認日時、承認した役割、決定の要約、EvidenceへのRepository相対Pathで更新する。最終決定値を含む現在の決定内容から`Decision Hash`を計算し、Revision、決定責任者、必須Review、Decision Hashを下の承認履歴へ追記する。承認履歴の「決定内容または参照」には最終決定値と同じ値を記録し、過去行は書き換えない。
 4. `requirements/13-decisions.md`と各項目の「反映先」にある要件、チケット、受け入れ条件、Test、Runbookを同じ変更で更新する。値を利用するチケットは、正本への反映と承認Evidenceを確認してからGateを通過する。
-5. `node implementation-tasks/13-decisions/check-open-decisions.mjs`を実行し、B ID、必須欄、影響チケット参照を検査する。変更先の領域に対応するReviewとTestも実行する。
+5. `npm run check:decisions`を実行し、B ID、必須欄、影響チケット参照を検査する。変更先の領域に対応するReviewとTestも実行する。
 6. 決定を改訂するときは項目を一度`OPEN`へ戻し、Revisionを増やして最終決定値を`未承認`、Decision Hashを`-`へ戻し、新しい承認を得る。承認履歴へ新しい行を追加し、影響先を再反映する。
 
 ## 承認履歴
