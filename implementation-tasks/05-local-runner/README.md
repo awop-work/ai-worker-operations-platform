@@ -20,9 +20,32 @@
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
 | **合計** |  | **130** |  |
 
+### AWOP-05-01 分割済み子チケット
+
+AWOP-05-01の16人日は、着手前に次の5子チケットへ分割する。P1〜P4はAWOP-13-04の引継ぎを使って並行検証でき、P5は4領域の結果を受けて最後に実施する。子チケットの合計は親の16人日を超えない。
+
+| 子ID | チケット | 工数 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-05-01-P1 | [process group停止と子process制御](./tickets/AWOP-05-01-process-control.md) | 3 | AWOP-13-04 |
+| AWOP-05-01-P2 | [File隔離とCredential境界](./tickets/AWOP-05-01-file-isolation.md) | 4 | AWOP-13-04 |
+| AWOP-05-01-P3 | [egress制御と宛先分離](./tickets/AWOP-05-01-egress-control.md) | 4 | AWOP-13-04 |
+| AWOP-05-01-P4 | [Resource制限と環境変数allowlist](./tickets/AWOP-05-01-resource-and-environment-limits.md) | 3 | AWOP-13-04 |
+| AWOP-05-01-P5 | [ADRとRunner安全境界の判定](./tickets/AWOP-05-01-adr-and-verdict.md) | 2 | P1〜P4 |
+
+### 受入Evidence支援
+
+P2本体の工数と安全境界の判定を変更せず、OS Credential境界の解除条件を調査する支援Taskを別管理する。
+
+| ID | チケット | 工数 | 対象Ticket |
+| --- | --- | ---: | --- |
+| AWOP-05-01-P2-E1 | [OS Credential境界の検証環境調査](./tickets/AWOP-05-01-P2-E1-credential-boundary-environment-research.md) | 0.5 | AWOP-05-01-P2 |
+| AWOP-05-01-P2-E2 | [Node.js 24系でのsandbox再検証](./tickets/AWOP-05-01-P2-E2-supported-runtime-sandbox-recheck.md) | 0.5 | AWOP-05-01-P2 |
+| AWOP-05-01-P2-E3 | [一時App Sandbox Hostの実行可能性検証](./tickets/AWOP-05-01-P2-E3-temporary-sandbox-host-feasibility.md) | 1 | AWOP-05-01-P2 |
+| AWOP-05-01-R1 | [P1／P3対応runtimeと許可先接続の再検証](./tickets/AWOP-05-01-R1-supported-runtime-evidence.md) | 1 | AWOP-05-01-P1、P3 |
+
 ## 推奨順
 
-1. AWOP-05-01で、対応macOS上の停止、ファイル隔離、通信制御が成立するか確認する。
+1. AWOP-05-01-P1〜P4で、対応macOS上の停止、ファイル隔離、通信制御、Resource制限が成立するか確認し、AWOP-05-01-P5で採用方式と安全停止条件を固定する。
 2. AWOP-05-02の登録経路を作り、AWOP-05-03とAWOP-05-07を並行する。
 3. AWOP-05-04とAWOP-05-05を実装し、Runnerの起動とControl Server通信を通す。
 4. AWOP-05-06とAWOP-05-08を閉じてから、AWOP-05-09の切断復旧へ進む。
