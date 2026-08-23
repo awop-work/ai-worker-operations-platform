@@ -3,6 +3,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   extractTicketId,
+  extractReferencedTicketIds,
+  extractTicketIds,
   isDecisionHash,
   isOpenDecisionHash,
   isRevision,
@@ -73,7 +75,7 @@ for (const line of executionOrder.split("\n")) {
   if (!id || !expectedIds.includes(id)) continue;
   gateTicketsById.set(
     id,
-    [...(cells[1] ?? "").matchAll(/AWOP-\d{2}-\d{2}/g)].map((match) => match[0]),
+    extractTicketIds(cells[1] ?? ""),
   );
 }
 for (const id of expectedIds) {
@@ -238,9 +240,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     errors.push(`${id}のRevisionは1以上の整数である必要があります`);
   }
 
-  const ticketIds = [...affectedTickets.matchAll(/`(AWOP-\d{2}-\d{2})`/g)].map(
-    (match) => match[1],
-  );
+  const ticketIds = extractReferencedTicketIds(affectedTickets);
   if (ticketIds.length === 0) {
     errors.push(`${id}に影響チケットがありません`);
   }
@@ -261,9 +261,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     }
   }
 
-  const reflectionTicketIds = [
-    ...reflectionTargets.matchAll(/`(AWOP-\d{2}-\d{2})`/g),
-  ].map((match) => match[1]);
+  const reflectionTicketIds = extractReferencedTicketIds(reflectionTargets);
   for (const ticketId of new Set(reflectionTicketIds)) {
     const paths = ticketPathsById.get(ticketId) ?? [];
     if (paths.length !== 1) {

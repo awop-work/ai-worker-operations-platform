@@ -1,7 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expandAcceptanceTargets, extractTicketId } from "./decision-check-utils.js";
+import {
+  expandAcceptanceTargets,
+  extractTicketId,
+  extractTicketIds,
+} from "./decision-check-utils.js";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -34,10 +38,6 @@ const errors = [];
 
 function uniqueMatches(text: string, pattern: RegExp): string[] {
   return [...new Set([...text.matchAll(pattern)].map((match) => match[0]))];
-}
-
-function allMatches(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map((match) => match[0]);
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -129,9 +129,9 @@ for (const row of rows) {
     errors.push(`${decisionId}: summary and planned evidence are required`);
   }
 
-  const primaryIds = allMatches(primary, /AWOP-\d{2}-\d{2}/g);
-  const relatedIds = allMatches(related, /AWOP-\d{2}-\d{2}/g);
-  const verificationTicketIds = allMatches(verification, /AWOP-\d{2}-\d{2}/g);
+  const primaryIds = extractTicketIds(primary);
+  const relatedIds = extractTicketIds(related);
+  const verificationTicketIds = extractTicketIds(verification);
 
   if (primaryIds.length !== 1) {
     errors.push(`${decisionId}: expected one primary ticket, found ${primaryIds.length}`);

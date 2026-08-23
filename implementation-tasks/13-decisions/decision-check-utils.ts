@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+const ticketIdPattern = /AWOP-\d{2}-\d{2}(?:-[A-Z0-9]+)*/;
+
 export interface DecisionDefinitionFields {
   owner: string;
   reviews: string;
@@ -83,6 +85,20 @@ export function expandAcceptanceTargets(text: unknown): string[] {
   return [...expanded];
 }
 
+export function extractTicketIds(text: unknown): string[] {
+  return [...String(text ?? "").matchAll(new RegExp(ticketIdPattern.source, "g"))].map(
+    (match) => match[0],
+  );
+}
+
+export function extractReferencedTicketIds(text: unknown): string[] {
+  return [
+    ...String(text ?? "").matchAll(
+      new RegExp("`(" + ticketIdPattern.source + ")`", "g"),
+    ),
+  ].map((match) => match[1] ?? "");
+}
+
 export function buildDecisionHash(fields: DecisionDefinitionFields): string {
   const canonical = [
     ["decisionOwner", normalizeField(fields.owner)],
@@ -154,12 +170,12 @@ export function validateApprovedDecision({
  */
 export function extractTicketId(fileName: string, contents: string): string | null {
   const fileMatch = fileName.match(
-    /^(AWOP-\d{2}-\d{2}(?:-[A-Za-z0-9][A-Za-z0-9_-]*)?)\.md$/,
+    new RegExp(`^(${ticketIdPattern.source})(?:-|\\.md$)`),
   );
   if (!fileMatch) return null;
 
   const headingMatch = contents.match(
-    /^#\s+(AWOP-\d{2}-\d{2}(?:-[A-Za-z0-9][A-Za-z0-9_-]*)?)(?::|\s|$)/m,
+    new RegExp(`^#\\s+(${ticketIdPattern.source})(?=\\s|:|$)`, "m"),
   );
   return headingMatch?.[1] ?? fileMatch[1];
 }

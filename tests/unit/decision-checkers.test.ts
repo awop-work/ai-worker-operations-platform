@@ -4,6 +4,9 @@ import test from "node:test";
 import {
   buildDecisionHash,
   expandAcceptanceTargets,
+  extractReferencedTicketIds,
+  extractTicketId,
+  extractTicketIds,
   isOpenDecisionHash,
   validateApprovedDecision,
 } from "../../implementation-tasks/13-decisions/decision-check-utils.js";
@@ -63,6 +66,44 @@ test("acceptance range expands every intermediate AC", () => {
     "AC-03",
     "AC-22",
   ]);
+});
+
+test("canonical child IDs resolve from filename and H1", () => {
+  const tickets = [
+    ["AWOP-05-01.md", "# AWOP-05-01: Local Runner safety"],
+    [
+      "AWOP-05-01-P2-E3-temporary-sandbox-host-feasibility.md",
+      "# AWOP-05-01-P2-E3: temporary sandbox host feasibility",
+    ],
+    ["AWOP-01-06-PROP-correlation-propagation-integration.md", "# AWOP-01-06-PROP: propagation"],
+  ];
+
+  assert.deepEqual(
+    tickets.map(([fileName, contents]) => extractTicketId(fileName, contents)),
+    ["AWOP-05-01", "AWOP-05-01-P2-E3", "AWOP-01-06-PROP"],
+  );
+});
+
+test("ticket references retain complete hierarchical IDs", () => {
+  assert.deepEqual(extractTicketIds("AWOP-05-01, AWOP-05-01-P2-E3, AWOP-01-06-PROP"), [
+    "AWOP-05-01",
+    "AWOP-05-01-P2-E3",
+    "AWOP-01-06-PROP",
+  ]);
+  assert.deepEqual(
+    extractReferencedTicketIds("`AWOP-05-01-P2-E3` and `AWOP-01-06-PROP`"),
+    ["AWOP-05-01-P2-E3", "AWOP-01-06-PROP"],
+  );
+});
+
+test("removed or replaced child references do not fall back to the parent", () => {
+  const childReference = extractReferencedTicketIds("`AWOP-05-01-P2-E3`")[0];
+  assert.equal(childReference, "AWOP-05-01-P2-E3");
+
+  const parentOnly = new Set(["AWOP-05-01"]);
+  const replacement = new Set(["AWOP-05-01", "AWOP-05-01-P2-E4"]);
+  assert.equal(parentOnly.has(childReference), false);
+  assert.equal(replacement.has(childReference), false);
 });
 test("matching revision, decision hash, owner, and reviewers passes", () => {
   assert.deepEqual(validateApprovedDecision(validApproval()), []);
