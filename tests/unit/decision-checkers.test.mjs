@@ -72,6 +72,23 @@ test("canonical child IDs resolve from filename and H1 when the slug is generic"
   assert.equal(extractTicketIdFromFilename("AWOP-05-01-adr-and-verdict.md"), "AWOP-05-01");
 });
 
+test("hierarchical ticket IDs stay distinct and duplicate only by full ID", () => {
+  const ids = [
+    "AWOP-01-06.md",
+    "AWOP-01-06-D0-correlation-transport-contract.md",
+    "AWOP-01-06-D1-correlation-context-validator.md",
+    "AWOP-01-06-D0-revised-slug.md",
+  ].map(extractTicketIdFromFilename);
+
+  assert.deepEqual(ids, [
+    "AWOP-01-06",
+    "AWOP-01-06-D0",
+    "AWOP-01-06-D1",
+    "AWOP-01-06-D0",
+  ]);
+  assert.equal(new Set(ids).size, 3);
+});
+
 test("duplicate detection keys on the complete canonical ID", () => {
   const ids = [
     "AWOP-05-01-P2-E1-credential-boundary-environment-research.md",
@@ -84,13 +101,17 @@ test("duplicate detection keys on the complete canonical ID", () => {
 });
 
 test("ticket references retain complete hierarchical IDs", () => {
-  assert.deepEqual(extractTicketIds("AWOP-05-01, AWOP-05-01-P2-E1"), [
+  assert.deepEqual(extractTicketIds("AWOP-05-01, AWOP-05-01-P2-E1, AWOP-01-06, AWOP-01-06-D0"), [
     "AWOP-05-01",
     "AWOP-05-01-P2-E1",
+    "AWOP-01-06",
+    "AWOP-01-06-D0",
   ]);
-  assert.deepEqual(extractReferencedTicketIds("`AWOP-05-01` and `AWOP-05-01-P2-E1`"), [
+  assert.deepEqual(extractReferencedTicketIds("`AWOP-05-01` and `AWOP-05-01-P2-E1` and `AWOP-01-06` and `AWOP-01-06-D1`"), [
     "AWOP-05-01",
     "AWOP-05-01-P2-E1",
+    "AWOP-01-06",
+    "AWOP-01-06-D1",
   ]);
 });
 
