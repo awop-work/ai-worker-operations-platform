@@ -9,7 +9,7 @@
 - 同じ主担当が複数の決定を担当する場合は、同じSubsystem内の別の不変条件として扱う。主担当の重複だけを実装競合とはみなさない。
 - `検証先`は要件上のACまたは20.1、ならびに具体化または実行を追跡する領域12のチケットを示す。実Test名とEvidenceの保存先は `AWOP-12-03` のRegistryで一意にする。
 - `予定Evidence`は完了時に残すEvidenceの種類を示す。実行前の結果や保存先を確定したものではない。
-- この表の構造、決定ID、Ticket参照、重複、未対応は `node implementation-tasks/13-decisions/check-decision-mapping.mjs` で検査する。
+- この表の構造、決定ID、Ticket参照、重複、未対応は `npm run check:decisions` で検査する。
 
 ## 対応表
 
