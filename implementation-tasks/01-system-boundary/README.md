@@ -29,6 +29,8 @@
 | AWOP-01-03 | [AWOP-01-09](./tickets/AWOP-01-09-postgres-prisma-baseline.md) | 3 | AWOP-01-01 |
 | AWOP-01-03 | [AWOP-01-10](./tickets/AWOP-01-10-migration-constraints-recovery.md) | 3 | AWOP-01-09 |
 | AWOP-01-03 | [AWOP-01-11](./tickets/AWOP-01-11-test-db-concurrency.md) | 2 | AWOP-01-09、AWOP-01-10 |
+| AWOP-01-06 | [AWOP-01-06-D0](./tickets/AWOP-01-06-D0-correlation-transport-contract.md) | 1 | AWOP-01-06監査、AWOP-03-01／03-02、AWOP-04-02、AWOP-05-05／05-06、AWOP-09-01／09-02 |
+| AWOP-01-06 | [AWOP-01-06-D1](./tickets/AWOP-01-06-D1-correlation-context-validator.md) | 1 | AWOP-01-06-D0、AWOP-01-07／01-08 |
 
 ## 受入Evidence支援
 
