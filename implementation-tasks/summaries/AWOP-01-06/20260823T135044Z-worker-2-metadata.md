@@ -5,7 +5,7 @@
 - 状態: `partial`
 - 更新時刻: `2026-08-23T14:10:44Z`
 - Base Commit: `6c6c57d03a1c320e7cd4934137b11711eec95a00`
-- Result Commit: `3108dc5`（Metadata-only Commit。CI checker Blocker追補Commitは別）
+- Result Commits: `3108dc5`（Metadata-only）、`38b40d3`（CI checker Blocker追補）。最終HeadはReportへ記録する。
 - Branch: `codex/w2-awop-01-parent`
 - Draft PR: https://github.com/ka-akehi/ai-worker-operations-platform/pull/10
 
@@ -22,7 +22,7 @@
 - `AWOP-01-06-D0-correlation-transport-contract.md`と`AWOP-01-06-D1-correlation-context-validator.md`を追加し、両方を`DONE`として契約・Validator・非重複後続Scopeを記録した。
 - 領域READMEにはD0／D1のW2分割行だけを追加した。W3 AWOP-01-14〜01-17の行・推奨順、W12 AWOP-01-06-PROPのREADME差分は含めていない。
 - 新規PRは作成せず、既存Draft PR #10だけを更新する。
-- Push後のPR #10は最終22 Path、base=`main`、head=`codex/w2-awop-01-parent`、head=`3108dc5`であることを確認した。
+- Push後のPR #10は最終22 Path、base=`main`、head=`codex/w2-awop-01-parent`であることを確認した。最終Head SHAはReportへ記録する。
 - `check-decision-mapping.mjs`／`check-open-decisions.mjs`が子Ticket filenameの親Prefixを重複検出し、追加後CIの`open-decisions`がfailした。今回のwrite_scope外のChecker修正は行っていない。
 
 ## 変更ファイル
@@ -45,7 +45,7 @@
 | `npm run check:decisions` | 失敗（既知Blocker） | `Ticket ID AWOP-01-06 has 3 files`。D0／D1を親IDへ短縮する既存Regexが原因。 |
 | `git diff --check main...HEAD` | 成功 | Metadata-only差分を含むBranch全体に空白Errorなし。 |
 | `git diff --name-status 6c6c57d03a1c320e7cd4934137b11711eec95a00..HEAD` | 成功 | 指定6 Pathだけを追加・変更した。 |
-| `gh pr view 10`最終確認 | 成功 | PR #10はDraft、最終22 files、head=`3108dc5001b8aedd557a7c7223661b804bc89009`。 |
+| `gh pr view 10`最終確認 | 成功 | PR #10はDraft、最終22 files。最終Head SHAはReportへ記録する。 |
 | 既存PRの実装／Test／ADR／Summary差分確認 | 成功 | 既存16 Pathを変更対象から除外した。 |
 
 ## 共有事項
@@ -74,7 +74,7 @@
 ## 次のAction
 
 - CoordinatorはDecision checkerのchild Ticket ID解析を別Taskで修正し、PR #10のCIを再確認する。推奨read/write scopeは上記2 CheckerとそのUnit Test／Summary。
-- CoordinatorはPR #10の最終22 Path、Metadata Commit `3108dc5`、残存CI Blocker、除外差分をReviewする。
+- CoordinatorはPR #10の最終22 Path、Metadata Commits `3108dc5`／`38b40d3`、残存CI Blocker、除外差分をReviewする。
 
 ## Evidence
 
@@ -85,5 +85,6 @@
 - `implementation-tasks/summaries/AWOP-01-06-D0`
 - `implementation-tasks/summaries/AWOP-01-06-D1`
 - `3108dc5`
+- `38b40d3`
 - `implementation-tasks/13-decisions/check-decision-mapping.mjs`
 - `implementation-tasks/13-decisions/check-open-decisions.mjs`
