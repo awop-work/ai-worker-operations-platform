@@ -289,7 +289,9 @@ export function validateStructuredLog(value: unknown): StructuredLog {
 
   for (const field of Object.keys(value)) {
     if (!LOG_FIELDS.has(field)) {
-      fail("INVALID_FIELD", field);
+      // Do not echo an untrusted top-level field name. It may contain a
+      // secret-like value or a local absolute path.
+      fail("INVALID_FIELD");
     }
   }
 

@@ -219,6 +219,34 @@ test("malformed correlation and schema fields fail without echoing values", () =
   );
 });
 
+test("unknown top-level fields fail without echoing field names", () => {
+  const unknownFields = [
+    "api-token-secret-value",
+    "/Users/example/private/token.txt",
+  ];
+
+  for (const unknownField of unknownFields) {
+    assert.throws(
+      () =>
+        validateStructuredLog({
+          schemaVersion: 1,
+          level: "info",
+          event: "operation.received",
+          correlation: correlation(),
+          [unknownField]: "synthetic-secret-value",
+        }),
+      (error) => {
+        assert.ok(error instanceof StructuredLogValidationError);
+        assert.equal(error.code, "INVALID_FIELD");
+        assert.equal(error.field, undefined);
+        assert.equal(error.message.includes(unknownField), false);
+        assert.equal(error.message.includes("synthetic-secret-value"), false);
+        return true;
+      },
+    );
+  }
+});
+
 test("structured logs consume the shared correlation validator", () => {
   const log = createStructuredLog({
     level: "info",
