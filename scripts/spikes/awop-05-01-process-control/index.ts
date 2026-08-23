@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SUPPORTED_SPIKE_PLATFORM = "darwin";
+const PROBE_READY_TOKEN = "AWOP_PROBE_READY";
+const PROBE_READY_TIMEOUT_MS = 2_000;
 
 type ProcessGroupSignal = "SIGTERM" | "SIGKILL";
 type ProcessGroupChild = ChildProcess & { pid: number };
@@ -54,6 +56,54 @@ function errorCode(error: unknown): string {
 
 function sleep(delayMs: number): Promise<void> {
   return new Promise((resolveResult) => setTimeout(resolveResult, delayMs));
+}
+
+function waitForProbeReady(
+  child: ProcessGroupChild,
+  timeoutMs = PROBE_READY_TIMEOUT_MS,
+): Promise<void> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+    throw new TypeError("invalid-probe-ready-window");
+  }
+  const stdout = child.stdout;
+  if (!stdout) return Promise.reject(new Error("probe-ready-channel-unavailable"));
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.reject(new Error("probe-early-exit"));
+  }
+
+  stdout.setEncoding("utf8");
+  return new Promise<void>((resolveResult, rejectResult) => {
+    let settled = false;
+    let output = "";
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      stdout.removeListener("data", onData);
+      stdout.removeListener("error", onStdoutError);
+      child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+      if (error) {
+        rejectResult(error);
+      } else {
+        resolveResult();
+      }
+    };
+    const onData = (chunk: Buffer | string) => {
+      output += chunk.toString();
+      if (output.includes(PROBE_READY_TOKEN)) finish();
+    };
+    const onError = () => finish(new Error("probe-child-error"));
+    const onStdoutError = () => finish(new Error("probe-ready-channel-error"));
+    const onExit = () => finish(new Error("probe-early-exit"));
+
+    stdout.on("data", onData);
+    stdout.once("error", onStdoutError);
+    child.once("error", onError);
+    child.once("exit", onExit);
+    timer = setTimeout(() => finish(new Error("probe-ready-timeout")), timeoutMs);
+  });
 }
 
 /**
@@ -268,10 +318,13 @@ export async function runSimpleProcessGroupSpike() {
   try {
     child = startProcessGroup(
       process.execPath,
-      ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
-      { stdio: "ignore" },
+      [
+        "-e",
+        "process.on('SIGTERM', () => {}); process.stdout.write('AWOP_PROBE_READY\\n'); setInterval(() => {}, 1000)",
+      ],
+      { stdio: ["ignore", "pipe", "ignore"] },
     );
-    await sleep(80);
+    await waitForProbeReady(child);
     assertPositivePid(child.pid);
     const childPid = child.pid;
     const dedicatedGroup = isProcessGroupAlive(childPid);
@@ -285,11 +338,14 @@ export async function runSimpleProcessGroupSpike() {
       stopSignal: stop.signal ?? null,
       groupAliveAfterStop,
     };
-  } catch {
+  } catch (error) {
     return {
       status: "RELEASE_BLOCKER",
       platform: process.platform,
-      reason: "probe-failed",
+      reason:
+        error instanceof Error && error.message.startsWith("probe-")
+          ? error.message
+          : "probe-failed",
     };
   } finally {
     if (child?.pid && isProcessGroupAlive(child.pid)) {
