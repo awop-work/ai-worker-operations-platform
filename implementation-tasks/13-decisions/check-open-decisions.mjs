@@ -6,9 +6,9 @@ import {
   isOpenDecisionHash,
   isRevision,
   extractReferencedTicketIds,
-  extractTicketIdFromFilename,
   extractTicketIds,
   normalizeField,
+  resolveTicketId,
   validateApprovedDecision,
 } from "./decision-check-utils.mjs";
 
@@ -94,10 +94,11 @@ for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
 
   for (const ticketEntry of ticketEntries) {
     if (!ticketEntry.isFile() || !ticketEntry.name.endsWith(".md")) continue;
-    const ticketId = extractTicketIdFromFilename(ticketEntry.name);
+    const ticketPath = join(ticketsDirectory, ticketEntry.name);
+    const ticketId = resolveTicketId(ticketEntry.name, readFileSync(ticketPath, "utf8"));
     if (!ticketId) continue;
     const paths = ticketPathsById.get(ticketId) ?? [];
-    paths.push(join(ticketsDirectory, ticketEntry.name));
+    paths.push(ticketPath);
     ticketPathsById.set(ticketId, paths);
   }
 }
