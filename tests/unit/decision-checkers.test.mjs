@@ -8,6 +8,7 @@ import {
   extractTicketIdFromFilename,
   extractTicketIds,
   isOpenDecisionHash,
+  resolveTicketId,
   validateApprovedDecision,
 } from "../../implementation-tasks/13-decisions/decision-check-utils.mjs";
 
@@ -54,6 +55,23 @@ test("acceptance range expands every intermediate AC", () => {
   ]);
 });
 
+test("canonical child IDs resolve from filename and H1 when the slug is generic", () => {
+  const tickets = [
+    ["AWOP-05-01.md", "# AWOP-05-01: macOS安全境界Spike"],
+    [
+      "AWOP-05-01-P2-E1-credential-boundary-environment-research.md",
+      "# AWOP-05-01-P2-E1: OS Credential境界の検証環境調査",
+    ],
+    ["AWOP-05-01-adr-and-verdict.md", "# AWOP-05-01-P5: ADRとRunner安全境界の判定"],
+  ];
+
+  assert.deepEqual(
+    tickets.map(([fileName, content]) => resolveTicketId(fileName, content)),
+    ["AWOP-05-01", "AWOP-05-01-P2-E1", "AWOP-05-01-P5"],
+  );
+  assert.equal(extractTicketIdFromFilename("AWOP-05-01-adr-and-verdict.md"), "AWOP-05-01");
+});
+
 test("hierarchical ticket IDs stay distinct and duplicate only by full ID", () => {
   const ids = [
     "AWOP-01-06.md",
@@ -71,12 +89,27 @@ test("hierarchical ticket IDs stay distinct and duplicate only by full ID", () =
   assert.equal(new Set(ids).size, 3);
 });
 
+test("duplicate detection keys on the complete canonical ID", () => {
+  const ids = [
+    "AWOP-05-01-P2-E1-credential-boundary-environment-research.md",
+    "AWOP-05-01-P2-E1-renamed.md",
+    "AWOP-05-01-P2-E2-supported-runtime-sandbox-recheck.md",
+  ].map(extractTicketIdFromFilename);
+
+  assert.deepEqual(ids, ["AWOP-05-01-P2-E1", "AWOP-05-01-P2-E1", "AWOP-05-01-P2-E2"]);
+  assert.equal(new Set(ids).size, 2);
+});
+
 test("ticket references retain complete hierarchical IDs", () => {
-  assert.deepEqual(extractTicketIds("AWOP-01-06, AWOP-01-06-D0"), [
+  assert.deepEqual(extractTicketIds("AWOP-05-01, AWOP-05-01-P2-E1, AWOP-01-06, AWOP-01-06-D0"), [
+    "AWOP-05-01",
+    "AWOP-05-01-P2-E1",
     "AWOP-01-06",
     "AWOP-01-06-D0",
   ]);
-  assert.deepEqual(extractReferencedTicketIds("`AWOP-01-06` and `AWOP-01-06-D1`"), [
+  assert.deepEqual(extractReferencedTicketIds("`AWOP-05-01` and `AWOP-05-01-P2-E1` and `AWOP-01-06` and `AWOP-01-06-D1`"), [
+    "AWOP-05-01",
+    "AWOP-05-01-P2-E1",
     "AWOP-01-06",
     "AWOP-01-06-D1",
   ]);

@@ -3,8 +3,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   expandAcceptanceTargets,
-  extractTicketIdFromFilename,
   extractTicketIds,
+  resolveTicketId,
 } from "./decision-check-utils.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -43,13 +43,14 @@ function collectTicketIds() {
 
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const ticketId = extractTicketIdFromFilename(entry.name);
-      if (!ticketId) continue;
       const ticketPath = join(ticketDirectory, entry.name);
+      const content = readFileSync(ticketPath, "utf8");
+      const ticketId = resolveTicketId(entry.name, content);
+      if (!ticketId) continue;
       const paths = ids.get(ticketId) ?? [];
       paths.push(ticketPath);
       ids.set(ticketId, paths);
-      contents.set(ticketId, readFileSync(ticketPath, "utf8"));
+      contents.set(ticketId, content);
     }
   }
 
