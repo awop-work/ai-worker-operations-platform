@@ -27,5 +27,8 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      - name: Install dependencies
+        run: npm ci
+
       - name: Validate open decisions
-        run: node implementation-tasks/13-decisions/check-open-decisions.mjs
+        run: npm run build:repository-maintenance && node dist/repository-maintenance/implementation-tasks/13-decisions/check-open-decisions.js
