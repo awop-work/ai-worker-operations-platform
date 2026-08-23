@@ -18,17 +18,9 @@
     "types": ["node"]
   },
   "include": [
-    "scripts/spikes/awop-05-01-egress-control/index.ts",
-    "scripts/spikes/awop-05-01-file-isolation/index.ts",
-    "scripts/spikes/awop-05-01-process-control/index.ts",
-    "scripts/spikes/awop-13-05-concurrency-identity/index.ts",
-    "tests/unit/awop-05-01-egress-control.test.ts",
-    "tests/unit/awop-05-01-file-isolation.test.ts",
-    "tests/unit/awop-05-01-process-control.test.ts",
-    "tests/integration/awop-05-01-egress-control/egress-control.test.ts",
-    "tests/integration/awop-05-01-file-isolation/file-isolation.test.ts",
-    "tests/integration/awop-05-01-process-control/process-control.test.ts",
-    "tests/integration/awop-13-05-concurrency-identity/concurrency-identity.test.ts"
+    "scripts/spikes/**/*.ts",
+    "tests/unit/awop-*.test.ts",
+    "tests/integration/awop-*/**/*.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
