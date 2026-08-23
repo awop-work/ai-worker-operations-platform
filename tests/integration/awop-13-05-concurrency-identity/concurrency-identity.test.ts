@@ -325,6 +325,23 @@ test(
         await acceptEvent(primaryPrisma, fixture, {
           executionId,
           operationId,
+          sequence: 0,
+          eventKind: "SUCCEEDED",
+          payloadDigest: progressPayloadDigest,
+        }),
+        { status: "rejected", reason: "stale-event" },
+      );
+      const [afterEventKindMismatch] = await query(
+        primaryPrisma,
+        "SELECT display_state FROM tasks WHERE project_id = $1 AND task_id = $2",
+        fixture.projectId,
+        fixture.taskIds[0],
+      );
+      assert.equal(afterEventKindMismatch.display_state, "IN_PROGRESS");
+      assert.deepEqual(
+        await acceptEvent(primaryPrisma, fixture, {
+          executionId,
+          operationId,
           sequence: 1,
           eventKind: "SUCCEEDED",
           payloadDigest: donePayloadDigest,

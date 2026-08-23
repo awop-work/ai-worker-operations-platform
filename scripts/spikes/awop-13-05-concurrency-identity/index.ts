@@ -902,10 +902,15 @@ export async function acceptEvent(
       throw new Error("synthetic event task was not found");
     }
 
-    const existing = await query<{ event_sequence: bigint; operation_id: string; payload_digest: string }>(
+    const existing = await query<{
+      event_sequence: bigint;
+      event_kind: string;
+      operation_id: string;
+      payload_digest: string;
+    }>(
       transaction,
       `
-        SELECT event_sequence, operation_id, payload_digest
+        SELECT event_sequence, event_kind, operation_id, payload_digest
         FROM execution_events
         WHERE project_id = $1 AND execution_id = $2 AND event_sequence = $3
       `,
@@ -915,6 +920,7 @@ export async function acceptEvent(
     );
     if (existing.length === 1) {
       if (
+        existing[0].event_kind === input.eventKind &&
         existing[0].operation_id === input.operationId &&
         existing[0].payload_digest === input.payloadDigest
       ) {
