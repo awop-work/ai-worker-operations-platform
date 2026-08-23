@@ -75,11 +75,10 @@ function waitForProbeReady(
   return new Promise<void>((resolveResult, rejectResult) => {
     let settled = false;
     let output = "";
-    let timer: NodeJS.Timeout | undefined;
     const finish = (error?: Error) => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
       stdout.removeListener("data", onData);
       stdout.removeListener("error", onStdoutError);
       child.removeListener("error", onError);
@@ -102,7 +101,7 @@ function waitForProbeReady(
     stdout.once("error", onStdoutError);
     child.once("error", onError);
     child.once("exit", onExit);
-    timer = setTimeout(() => finish(new Error("probe-ready-timeout")), timeoutMs);
+    const timer = setTimeout(() => finish(new Error("probe-ready-timeout")), timeoutMs);
   });
 }
 
