@@ -25,7 +25,7 @@
 
 ## 実行順
 
-[チケット開始順](./EXECUTION_ORDER.md)に、全122チケット（既存親115件、子7件）の並行開始Wave、決定Gate、契約Gateをまとめている。Waveは一斉開始日ではなく、各チケットの依存が揃う相対順として扱う。
+[チケット開始順](./EXECUTION_ORDER.md)に、既存チケットと継続的Repository衛生のFollow-upを含む並行開始Wave、決定Gate、契約Gateをまとめている。Waveは一斉開始日ではなく、各チケットの依存が揃う相対順として扱う。
 
 ## Task実行Summary
 
