@@ -5,9 +5,10 @@ import {
   buildDecisionHash,
   expandAcceptanceTargets,
   extractReferencedTicketIds,
-  extractTicketId,
+  extractTicketIdFromFilename,
   extractTicketIds,
   isOpenDecisionHash,
+  resolveTicketId,
   validateApprovedDecision,
 } from "../../implementation-tasks/13-decisions/decision-check-utils.js";
 import type {
@@ -68,9 +69,14 @@ test("acceptance range expands every intermediate AC", () => {
   ]);
 });
 
-test("canonical child IDs resolve from filename and H1", () => {
+test("canonical child IDs resolve from filename and H1 when the slug is generic", () => {
   const tickets = [
-    ["AWOP-05-01.md", "# AWOP-05-01: Local Runner safety"],
+    ["AWOP-05-01.md", "# AWOP-05-01: macOS安全境界Spike"],
+    [
+      "AWOP-05-01-P2-E1-credential-boundary-environment-research.md",
+      "# AWOP-05-01-P2-E1: OS Credential境界の検証環境調査",
+    ],
+    ["AWOP-05-01-adr-and-verdict.md", "# AWOP-05-01-P5: ADRとRunner安全境界の判定"],
     [
       "AWOP-05-01-P2-E3-temporary-sandbox-host-feasibility.md",
       "# AWOP-05-01-P2-E3: temporary sandbox host feasibility",
@@ -79,20 +85,64 @@ test("canonical child IDs resolve from filename and H1", () => {
   ];
 
   assert.deepEqual(
-    tickets.map(([fileName, contents]) => extractTicketId(fileName, contents)),
-    ["AWOP-05-01", "AWOP-05-01-P2-E3", "AWOP-01-06-PROP"],
+    tickets.map(([fileName, contents]) => resolveTicketId(fileName, contents)),
+    ["AWOP-05-01", "AWOP-05-01-P2-E1", "AWOP-05-01-P5", "AWOP-05-01-P2-E3", "AWOP-01-06-PROP"],
   );
+  assert.equal(extractTicketIdFromFilename("AWOP-05-01-adr-and-verdict.md"), "AWOP-05-01");
+});
+
+test("hierarchical ticket IDs stay distinct and duplicate only by full ID", () => {
+  const ids = [
+    "AWOP-01-06.md",
+    "AWOP-01-06-D0-correlation-transport-contract.md",
+    "AWOP-01-06-D1-correlation-context-validator.md",
+    "AWOP-01-06-D0-revised-slug.md",
+  ].map(extractTicketIdFromFilename);
+
+  assert.deepEqual(ids, [
+    "AWOP-01-06",
+    "AWOP-01-06-D0",
+    "AWOP-01-06-D1",
+    "AWOP-01-06-D0",
+  ]);
+  assert.equal(new Set(ids).size, 3);
+});
+
+test("duplicate detection keys on the complete canonical ID", () => {
+  const ids = [
+    "AWOP-05-01-P2-E1-credential-boundary-environment-research.md",
+    "AWOP-05-01-P2-E1-renamed.md",
+    "AWOP-05-01-P2-E2-supported-runtime-sandbox-recheck.md",
+  ].map(extractTicketIdFromFilename);
+
+  assert.deepEqual(ids, ["AWOP-05-01-P2-E1", "AWOP-05-01-P2-E1", "AWOP-05-01-P2-E2"]);
+  assert.equal(new Set(ids).size, 2);
 });
 
 test("ticket references retain complete hierarchical IDs", () => {
-  assert.deepEqual(extractTicketIds("AWOP-05-01, AWOP-05-01-P2-E3, AWOP-01-06-PROP"), [
-    "AWOP-05-01",
-    "AWOP-05-01-P2-E3",
-    "AWOP-01-06-PROP",
-  ]);
   assert.deepEqual(
-    extractReferencedTicketIds("`AWOP-05-01-P2-E3` and `AWOP-01-06-PROP`"),
-    ["AWOP-05-01-P2-E3", "AWOP-01-06-PROP"],
+    extractTicketIds("AWOP-05-01, AWOP-05-01-P2-E1, AWOP-05-01-P2-E3, AWOP-01-06, AWOP-01-06-D0, AWOP-01-06-PROP"),
+    [
+      "AWOP-05-01",
+      "AWOP-05-01-P2-E1",
+      "AWOP-05-01-P2-E3",
+      "AWOP-01-06",
+      "AWOP-01-06-D0",
+      "AWOP-01-06-PROP",
+    ],
+  );
+  assert.deepEqual(
+    extractReferencedTicketIds(
+      "`AWOP-05-01` and `AWOP-05-01-P2-E1` and `AWOP-05-01-P2-E3` and `AWOP-01-06` and `AWOP-01-06-D1` and `AWOP-01-06-PROP`",
+    ),
+    [
+      "AWOP-05-01",
+      "AWOP-05-01-P2-E1",
+      "AWOP-05-01-P2-E3",
+      "AWOP-01-06",
+      "AWOP-01-06-D1",
+      "AWOP-01-06-PROP",
+    ],
   );
 });
 

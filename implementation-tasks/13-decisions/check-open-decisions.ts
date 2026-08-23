@@ -2,13 +2,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  extractTicketId,
   extractReferencedTicketIds,
   extractTicketIds,
   isDecisionHash,
   isOpenDecisionHash,
   isRevision,
   normalizeField,
+  resolveTicketId,
   validateApprovedDecision,
 } from "./decision-check-utils.js";
 import type { ApprovalHistoryRow } from "./decision-check-utils.js";
@@ -119,7 +119,7 @@ for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
   for (const ticketEntry of ticketEntries) {
     if (!ticketEntry.isFile() || !ticketEntry.name.endsWith(".md")) continue;
     const ticketPath = join(ticketsDirectory, ticketEntry.name);
-    const ticketId = extractTicketId(ticketEntry.name, readFileSync(ticketPath, "utf8"));
+    const ticketId = resolveTicketId(ticketEntry.name, readFileSync(ticketPath, "utf8"));
     if (!ticketId) continue;
     const paths = ticketPathsById.get(ticketId) ?? [];
     paths.push(ticketPath);

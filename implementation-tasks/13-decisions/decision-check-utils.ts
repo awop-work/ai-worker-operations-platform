@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 
 const ticketIdPattern = /AWOP-\d{2}-\d{2}(?:-[A-Z0-9]+)*/;
+const ticketHeadingPattern = new RegExp(
+  `^#\\s+(${ticketIdPattern.source})(?=\\s|:|$)`,
+  "m",
+);
 
 export interface DecisionDefinitionFields {
   owner: string;
@@ -40,6 +44,33 @@ export function normalizeField(value: unknown): string {
     .replaceAll("`", "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function extractTicketIdFromFilename(fileName: unknown): string | null {
+  const match = String(fileName ?? "").match(
+    new RegExp(`^(${ticketIdPattern.source})(?:-|\\.md$)`),
+  );
+  return match?.[1] ?? null;
+}
+
+export function extractTicketIdFromContent(content: unknown): string | null {
+  return String(content ?? "").match(ticketHeadingPattern)?.[1] ?? null;
+}
+
+export function resolveTicketId(fileName: unknown, content: unknown): string | null {
+  return extractTicketIdFromContent(content) ?? extractTicketIdFromFilename(fileName);
+}
+
+export function extractTicketIds(text: unknown): string[] {
+  return [...String(text ?? "").matchAll(new RegExp(ticketIdPattern.source, "g"))].map(
+    (match) => match[0],
+  );
+}
+
+export function extractReferencedTicketIds(text: unknown): string[] {
+  return [
+    ...String(text ?? "").matchAll(new RegExp("`(" + ticketIdPattern.source + ")`", "g")),
+  ].map((match) => match[1] ?? "");
 }
 export function normalizeRoleSet(value: unknown): string[] {
   return [
@@ -83,20 +114,6 @@ export function expandAcceptanceTargets(text: unknown): string[] {
   }
 
   return [...expanded];
-}
-
-export function extractTicketIds(text: unknown): string[] {
-  return [...String(text ?? "").matchAll(new RegExp(ticketIdPattern.source, "g"))].map(
-    (match) => match[0],
-  );
-}
-
-export function extractReferencedTicketIds(text: unknown): string[] {
-  return [
-    ...String(text ?? "").matchAll(
-      new RegExp("`(" + ticketIdPattern.source + ")`", "g"),
-    ),
-  ].map((match) => match[1] ?? "");
 }
 
 export function buildDecisionHash(fields: DecisionDefinitionFields): string {
@@ -169,13 +186,5 @@ export function validateApprovedDecision({
  * do not collapse into their parent during duplicate checks.
  */
 export function extractTicketId(fileName: string, contents: string): string | null {
-  const fileMatch = fileName.match(
-    new RegExp(`^(${ticketIdPattern.source})(?:-|\\.md$)`),
-  );
-  if (!fileMatch) return null;
-
-  const headingMatch = contents.match(
-    new RegExp(`^#\\s+(${ticketIdPattern.source})(?=\\s|:|$)`, "m"),
-  );
-  return headingMatch?.[1] ?? fileMatch[1];
+  return resolveTicketId(fileName, contents);
 }
