@@ -1,7 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expandAcceptanceTargets } from "./decision-check-utils.mjs";
+import {
+  expandAcceptanceTargets,
+  extractTicketIds,
+  resolveTicketId,
+} from "./decision-check-utils.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../..");
@@ -19,10 +23,6 @@ const errors = [];
 
 function uniqueMatches(text, pattern) {
   return [...new Set([...text.matchAll(pattern)].map((match) => match[0]))];
-}
-
-function allMatches(text, pattern) {
-  return [...text.matchAll(pattern)].map((match) => match[0]);
 }
 
 function collectTicketIds() {
@@ -43,13 +43,14 @@ function collectTicketIds() {
 
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const match = entry.name.match(/^(AWOP-\d{2}-\d{2})(?:-|\.md)/);
-      if (!match) continue;
       const ticketPath = join(ticketDirectory, entry.name);
-      const paths = ids.get(match[1]) ?? [];
+      const content = readFileSync(ticketPath, "utf8");
+      const ticketId = resolveTicketId(entry.name, content);
+      if (!ticketId) continue;
+      const paths = ids.get(ticketId) ?? [];
       paths.push(ticketPath);
-      ids.set(match[1], paths);
-      contents.set(match[1], readFileSync(ticketPath, "utf8"));
+      ids.set(ticketId, paths);
+      contents.set(ticketId, content);
     }
   }
 
@@ -102,9 +103,9 @@ for (const row of rows) {
     errors.push(`${decisionId}: summary and planned evidence are required`);
   }
 
-  const primaryIds = allMatches(primary, /AWOP-\d{2}-\d{2}/g);
-  const relatedIds = allMatches(related, /AWOP-\d{2}-\d{2}/g);
-  const verificationTicketIds = allMatches(verification, /AWOP-\d{2}-\d{2}/g);
+  const primaryIds = extractTicketIds(primary);
+  const relatedIds = extractTicketIds(related);
+  const verificationTicketIds = extractTicketIds(verification);
 
   if (primaryIds.length !== 1) {
     errors.push(`${decisionId}: expected one primary ticket, found ${primaryIds.length}`);

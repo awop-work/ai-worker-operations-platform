@@ -5,7 +5,10 @@ import {
   isDecisionHash,
   isOpenDecisionHash,
   isRevision,
+  extractReferencedTicketIds,
+  extractTicketIds,
   normalizeField,
+  resolveTicketId,
   validateApprovedDecision,
 } from "./decision-check-utils.mjs";
 
@@ -48,7 +51,7 @@ for (const line of executionOrder.split("\n")) {
   if (!expectedIds.includes(id)) continue;
   gateTicketsById.set(
     id,
-    [...(cells[1] ?? "").matchAll(/AWOP-\d{2}-\d{2}/g)].map((match) => match[0]),
+    extractTicketIds(cells[1] ?? ""),
   );
 }
 for (const id of expectedIds) {
@@ -91,10 +94,11 @@ for (const areaEntry of readdirSync(ticketRoot, { withFileTypes: true })) {
 
   for (const ticketEntry of ticketEntries) {
     if (!ticketEntry.isFile() || !ticketEntry.name.endsWith(".md")) continue;
-    const ticketId = ticketEntry.name.match(/^(AWOP-\d{2}-\d{2})(?:-|\.md)/)?.[1];
+    const ticketPath = join(ticketsDirectory, ticketEntry.name);
+    const ticketId = resolveTicketId(ticketEntry.name, readFileSync(ticketPath, "utf8"));
     if (!ticketId) continue;
     const paths = ticketPathsById.get(ticketId) ?? [];
-    paths.push(join(ticketsDirectory, ticketEntry.name));
+    paths.push(ticketPath);
     ticketPathsById.set(ticketId, paths);
   }
 }
@@ -204,9 +208,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     errors.push(`${id}のRevisionは1以上の整数である必要があります`);
   }
 
-  const ticketIds = [...affectedTickets.matchAll(/`(AWOP-\d{2}-\d{2})`/g)].map(
-    (match) => match[1],
-  );
+  const ticketIds = extractReferencedTicketIds(affectedTickets);
   if (ticketIds.length === 0) {
     errors.push(`${id}に影響チケットがありません`);
   }
@@ -227,9 +229,7 @@ for (let index = 0; index < sectionMatches.length; index += 1) {
     }
   }
 
-  const reflectionTicketIds = [
-    ...reflectionTargets.matchAll(/`(AWOP-\d{2}-\d{2})`/g),
-  ].map((match) => match[1]);
+  const reflectionTicketIds = extractReferencedTicketIds(reflectionTargets);
   for (const ticketId of new Set(reflectionTicketIds)) {
     const paths = ticketPathsById.get(ticketId) ?? [];
     if (paths.length !== 1) {
