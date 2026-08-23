@@ -4,6 +4,9 @@ import test from "node:test";
 import {
   buildDecisionHash,
   expandAcceptanceTargets,
+  extractReferencedTicketIds,
+  extractTicketIdFromFilename,
+  extractTicketIds,
   isOpenDecisionHash,
   validateApprovedDecision,
 } from "../../implementation-tasks/13-decisions/decision-check-utils.mjs";
@@ -50,6 +53,35 @@ test("acceptance range expands every intermediate AC", () => {
     "AC-22",
   ]);
 });
+
+test("hierarchical ticket IDs stay distinct and duplicate only by full ID", () => {
+  const ids = [
+    "AWOP-01-06.md",
+    "AWOP-01-06-D0-correlation-transport-contract.md",
+    "AWOP-01-06-D1-correlation-context-validator.md",
+    "AWOP-01-06-D0-revised-slug.md",
+  ].map(extractTicketIdFromFilename);
+
+  assert.deepEqual(ids, [
+    "AWOP-01-06",
+    "AWOP-01-06-D0",
+    "AWOP-01-06-D1",
+    "AWOP-01-06-D0",
+  ]);
+  assert.equal(new Set(ids).size, 3);
+});
+
+test("ticket references retain complete hierarchical IDs", () => {
+  assert.deepEqual(extractTicketIds("AWOP-01-06, AWOP-01-06-D0"), [
+    "AWOP-01-06",
+    "AWOP-01-06-D0",
+  ]);
+  assert.deepEqual(extractReferencedTicketIds("`AWOP-01-06` and `AWOP-01-06-D1`"), [
+    "AWOP-01-06",
+    "AWOP-01-06-D1",
+  ]);
+});
+
 test("matching revision, decision hash, owner, and reviewers passes", () => {
   assert.deepEqual(validateApprovedDecision(validApproval()), []);
 });
