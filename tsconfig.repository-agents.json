@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "esModuleInterop": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "rootDir": ".",
+    "outDir": "dist/repository-agents",
+    "declaration": false,
+    "sourceMap": false,
+    "incremental": false,
+    "types": ["node"]
+  },
+  "include": [
+    "scripts/agents/coordination-lib.ts",
+    "scripts/agents/coordination.ts",
+    "scripts/agents/launcher.ts",
+    "tests/unit/agent-coordination.test.ts",
+    "tests/unit/agent-terminal-launcher.test.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

@@ -14,8 +14,7 @@
 次の検査はNode.js標準機能だけを使い、決定ID、必須欄、Ticket参照、正本との対応を確認する。
 
 ```sh
-node implementation-tasks/13-decisions/check-decision-mapping.mjs
-node implementation-tasks/13-decisions/check-open-decisions.mjs
+npm run check:decisions
 ```
 
 ## チケット
