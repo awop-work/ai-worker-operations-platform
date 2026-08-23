@@ -29,6 +29,20 @@
 | AWOP-01-03 | [AWOP-01-09](./tickets/AWOP-01-09-postgres-prisma-baseline.md) | 3 | AWOP-01-01 |
 | AWOP-01-03 | [AWOP-01-10](./tickets/AWOP-01-10-migration-constraints-recovery.md) | 3 | AWOP-01-09 |
 | AWOP-01-03 | [AWOP-01-11](./tickets/AWOP-01-11-test-db-concurrency.md) | 2 | AWOP-01-09、AWOP-01-10 |
+| AWOP-01-04 | [AWOP-01-14](./tickets/AWOP-01-14-project-scope-persistence.md) | 2 | AWOP-01-02／01-03親Gate |
+| AWOP-01-04 | [AWOP-01-15](./tickets/AWOP-01-15-version-guard.md) | 2 | AWOP-01-02／01-03親Gate、AWOP-01-05、AWOP-13-05 |
+| AWOP-01-04 | [AWOP-01-16](./tickets/AWOP-01-16-restore-generation-fence.md) | 1 | AWOP-01-14 |
+| AWOP-01-04 | [AWOP-01-17](./tickets/AWOP-01-17-persistence-audit-context.md) | 1 | AWOP-01-14 |
+| AWOP-01-06 | [AWOP-01-06-D0](./tickets/AWOP-01-06-D0-correlation-transport-contract.md) | 1 | AWOP-01-06監査、AWOP-03-01／03-02、AWOP-04-02、AWOP-05-05／05-06、AWOP-09-01／09-02 |
+| AWOP-01-06 | [AWOP-01-06-D1](./tickets/AWOP-01-06-D1-correlation-context-validator.md) | 1 | AWOP-01-06-D0、AWOP-01-07／01-08 |
+
+## 後続Waveへ移管した実経路Ticket
+
+共有基盤と、後続Waveで初めて存在する実Operation経路を同じTicketへ混在させない。次のTicketはAWOP-01-06の未実施だった実経路部分を移管したものであり、W2へ二重計上しない。
+
+| ID | チケット | 人日 | 実行Wave | 依存 |
+| --- | --- | ---: | --- | --- |
+| AWOP-01-06-PROP | [Operation Correlation実経路統合](./tickets/AWOP-01-06-PROP-correlation-propagation-integration.md) | 3 | W12 | AWOP-03-01／03-02、AWOP-09-01、AWOP-05-05／05-06、AWOP-09-02、AWOP-12-02 |
 
 ## 受入Evidence支援
 
@@ -44,6 +58,7 @@
 1. AWOP-01-01を完了する。
 2. AWOP-01-07を完了してからAWOP-01-08を進め、AWOP-01-09を完了してからAWOP-01-10とAWOP-01-11を進める。
 3. AWOP-01-08の完了後にAWOP-01-06を進め、AWOP-01-08とAWOP-01-11の完了後にAWOP-01-04とAWOP-01-05を進める。
+4. AWOP-01-02／01-03の親Gate確認後、AWOP-01-14とAWOP-01-15を並行し、AWOP-01-14の完了後にAWOP-01-16とAWOP-01-17を進める。
 
 ## 領域外
 

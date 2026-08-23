@@ -58,4 +58,4 @@ status=WARN\tbytes=実サイズ\tpath="Repository相対Path"
 
 ## しきい値の変更
 
-しきい値を変更する場合は、`scripts/quality/check-file-sizes.mjs`、`tests/unit/file-size-check.test.mjs`、この手順を同じ変更で更新する。既存ファイルの削除・分割・圧縮やGit履歴の書換えは、この検査から自動では行わない。
+しきい値を変更する場合は、`scripts/quality/check-file-sizes.ts`、`tests/unit/file-size-check.test.ts`、この手順を同じ変更で更新する。実行時は`npm run check:file-size`がBuild済み`dist/repository-maintenance/scripts/quality/check-file-sizes.js`を使う。既存ファイルの削除・分割・圧縮やGit履歴の書換えは、この検査から自動では行わない。

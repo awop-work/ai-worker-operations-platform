@@ -22,12 +22,13 @@ Repository外のabsolute Runtimeを使う場合も、paneの環境変数、Promp
 
 ## Lifecycle Test
 
-`tests/unit/agent-terminal-launcher.test.mjs`は`mkdtemp`でTest専用Runtimeを作り、fake WezTermを使った`start`、`status`、`stop`の各子プロセスへ`AWOP_RUNTIME_ROOT`を渡す。LauncherからCoordinatorを起動するときも同じ環境が継承されるため、両方が同じTest Rootを参照する。Test終了時に削除するのはTest用一時Directoryだけである。
+`tests/unit/agent-terminal-launcher.test.ts`は`mkdtemp`でTest専用Runtimeを作り、fake WezTermを使った`start`、`status`、`stop`の各子プロセスへ`AWOP_RUNTIME_ROOT`を渡す。LauncherからCoordinatorを起動するときも同じ環境が継承されるため、両方が同じTest Rootを参照する。Test終了時に削除するのはTest用一時Directoryだけである。
 
 単独で確認する場合は次を実行する。
 
 ```sh
-node --test tests/unit/agent-terminal-launcher.test.mjs
+npm run build:repository-agents
+node --test dist/repository-agents/tests/unit/agent-terminal-launcher.test.js
 ```
 
 通常の検証は`npm run check`で行う。実稼働Coordinatorが起動中でも、Lifecycle Testは実稼働`.agents/runtime`へ触れないため、協調状態を保持したまま検証できる。

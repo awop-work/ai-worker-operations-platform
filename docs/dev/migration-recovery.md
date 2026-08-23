@@ -80,7 +80,7 @@ Test Databaseは開発用Databaseと別の専用Local Databaseであることを
 ```sh
 npm run db:test:reset
 RUN_DATABASE_INTEGRATION=1 RUN_PRISMA_GENERATE=1 \
-  node --test tests/integration/prisma-baseline.test.mjs
+  node --test dist/repository-maintenance/tests/integration/prisma-baseline.test.js
 ```
 
 Test後にMigration statusとTest結果を確認し、開発用DatabaseのDataやMigration履歴を対象にしていないことを記録する。未設定、開発用と同一、Local Host以外の`TEST_DATABASE_URL`はReset ScriptのGuardでDB接続前に拒否される。
@@ -95,7 +95,7 @@ Test後にMigration statusとTest結果を確認し、開発用DatabaseのData�
 - 制約違反の否定Testは専用Test Databaseで合成Recordだけを使い、重複Insertまたは更新が非0で拒否されることを確認する。
 - 適用済みSQL、Migration Directory、Checksumを後から編集しない。変更が必要なら新しい前進Migrationを作る。
 
-現行Forward Migrationの13件のPartial boundary Indexと業務Table制約は、専用Test DatabaseのTable Evidenceおよび対象Integration Testで検証する。新しいPrisma外制約を追加する場合は、対象とVersionを確定し、`tests/integration/migration-recovery.test.mjs`または対象固有の否定Testへ接続する。
+現行Forward Migrationの13件のPartial boundary Indexと業務Table制約は、専用Test DatabaseのTable Evidenceおよび対象Integration Testで検証する。新しいPrisma外制約を追加する場合は、対象とVersionを確定し、`dist/repository-maintenance/tests/integration/migration-recovery.test.js`または対象固有の否定Testへ接続する。
 
 ## Migration失敗時の停止と復旧
 
