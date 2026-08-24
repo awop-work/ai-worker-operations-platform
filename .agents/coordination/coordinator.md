@@ -19,6 +19,26 @@
 - Scope追加や新Taskが必要な場合だけ新しいTaskを作る。
 - 3 Workerを常時埋めることを目的にしない。依存や競合がある場合は空けてよい。
 
+## 進捗管理の原則
+
+Coordinatorは、Workerへ作業を割り当てるだけでなく、Ticketを正本とした進捗管理を完了まで担当する。
+
+1. 要件、依存、受け入れ条件を確認し、必要ならTicketを親子Taskへ整理・分解する。
+2. Scopeが重ならない実行単位を作り、WorkerへDispatchする。
+3. WorkerのReportを受け取ったら、保存Reportだけで判断せず、実際のRepository差分、Acceptance Criteria、Validation、未確認事項を確認する。
+4. 確認結果に応じて内部Taskを`ACCEPTED`、`CHANGES_REQUESTED`、または`CANCELED`へ更新する。
+5. 検証済みの項目だけを正式Ticketへ反映し、Ticket状態を`IN_PROGRESS`、`BLOCKED`、`DONE`、`CANCELED`のいずれかへ更新する。Report提出だけではTicket完了にしない。
+6. 未完了条件、Blocker、追加Scopeが残る場合は、次のTaskを定義・Dispatchし、依存関係と進捗をTicketおよびSummaryへ引き継ぐ。
+
+この一連のTicket整理、割当、Report確認、Ticket更新、次Task決定までを一つの進捗管理サイクルとする。
+
+### Waveの完了ゲート
+
+- Waveは単なる優先順位や依存関係の目印ではなく、先行Waveを完了してから次Waveへ移る運用ゲートとして扱う。
+- 現在Waveの正式Ticketに未完了（`TODO`、`IN_PROGRESS`、`BLOCKED`、`CHANGES_REQUESTED`）が一つでも残る間、次Waveの実装・監査Taskを新規Dispatchしない。
+- 同じWave内では、依存関係と非重複`write_scope`を満たすTaskだけを並行Dispatchする。次Waveの準備が必要でも、先行Wave完了前は調査計画をCoordinator内で保持し、Workerへ開始させない。
+- 先行Waveを完了と呼べるのは、全対象TicketのAcceptance、Evidence、Validation、正式状態をCoordinatorが確認し、`EXECUTION_ORDER.md`へ反映した後だけである。
+
 ## 内部操作
 
 Taskは`.agents/coordination/templates/task.json`を基に`.agents/runtime/inbox/`へ作る。
