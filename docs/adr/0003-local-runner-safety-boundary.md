@@ -1,6 +1,6 @@
 # ADR 0003: Local Runner安全境界の採用条件
 
-- 状態: 条件付き採用。Production Runnerは安全停止条件を満たすまで`DISABLED`とする
+- 状態: 条件付き採用。AWOP-05-01のSpikeは未証明境界を条件付き不成立として`DONE`にしたが、Production Runnerは安全停止条件を満たすまで`DISABLED`とする
 - 日付: 2026-08-22
 - 対象: AWOP-05-01-P1〜P5、AWOP-05-08、AWOP-05-10
 - 対応要件: `requirements/05-local-runner.md` 8.7、`requirements/13-decisions.md` B-06、B-08
@@ -45,7 +45,7 @@ Production Releaseは、該当Blockerの解除EvidenceとReviewがそろうま�
 | --- | --- | --- |
 | Process停止 | `detached: true`の専用Process Group、Group単位の`SIGTERM`、猶予後の`SIGKILL`、既知descendantの残存検査 | Group消滅、既知descendant停止、signal権限を確認できること。親Processだけの終了は成功条件にしない |
 | File隔離 | 専用Worktree、realpath後のPath allowlist、Git common directoryとRepository identityの検査、Task単位のcwd | Worktree外、symlink escape、path traversal、Repository差し替え、基準Branch不一致を拒否できること |
-| Credential境界 | 明示した非Credential環境変数だけをchild processへ渡す。Keychain、SSH agent、Git credential storeは別のOS強制境界として扱う | 合成環境のallowlist確認に加え、承認済み実macOS隔離方式でCredential storeへの到達拒否を確認すること |
+| Credential境界 | 明示した非Credential環境変数だけをchild processへ渡す。Keychain、Git credential helper、Git credential store、SSH agentは別のOS強制境界として扱う | 合成環境のallowlist確認に加え、承認済み実macOS隔離方式で各Credential境界への到達拒否を確認すること |
 | egress | AI Provider channelとRepository Command channelを分離し、Repositoryはdefault deny、用途ごとのorigin allowlistを接続前に検査する | 許可外宛先、localhost、LAN、link-localを拒否し、許可先の実接続と拒否接続を対象環境で確認すること |
 | Resource | CPU、Memory、File Descriptor、実行時間の起動前Probeとchild process制限、allowlist環境 | 必須Resourceを`APPLIED`または`MEASURED`で取得し、Memoryを含む未確認項目が残らないこと |
 
@@ -101,7 +101,7 @@ Runnerは次のいずれかに該当した時点でTask受領を止める。
 
 | Blocker | 未確認の内容 | 解除に必要なEvidence |
 | --- | --- | --- |
-| OS Credential境界 | Keychain、SSH agent、Git credential helperへのTask processからの拒否 | 承認済みの実macOS隔離環境で、Credential値を記録せずに拒否結果を確認するTest |
+| OS Credential境界 | Keychain、Git credential helper、Git credential store、SSH agentへのTask processからの拒否 | 承認済みの実macOS隔離環境で、Credential値を記録せずに各拒否結果を確認するTest |
 | 許可先egress | IPv4／IPv6許可先の実接続、許可外宛先のOS-level遮断 | 対象macOS版で、ProviderとRepository channelを分離した許可／拒否接続Test |
 | Memory enforcement | Repository engineに適合するNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で`taskpolicy -m`の短時間Probeは確認済みだが、別macOS版・別権限行列・Production Capacityは未確認 | 必要な対応OS／権限行列とCapacity条件を定義したうえで、同じ基準Workload・超過Workloadの適用結果と超過終了を再現するEvidence |
 | 対応版と権限 | Node.js 24系、対応macOS版、別User／権限境界 | Support matrix、実機Test、`EPERM`時の安全停止結果 |
@@ -172,7 +172,8 @@ P1〜P4の結果は、合成Fixtureによる安全境界の成立範囲を示す
 P1のProcess Group停止、P2のWorktree／Repository identity、P3の接続前default deny、P4の一部Resource制限は後続実装の入力として採用する。
 
 OS Credential境界、許可先egress実接続、別OS／権限行列、Production Capacity、B-06、B-08は未確認である。P1／P3の対応runtimeはNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で成立範囲を確認した。P4 Memory enforcementも同runtimeで成立範囲を確認し、正式P4を受入済みとした。
-これらが残るため、AWOP-05-01の正式P2とProduction Runner受領・Releaseは`BLOCKED`、`DISABLED`または`RELEASE_BLOCKER`とする。P4の現行host受入はProduction Runner全体の有効化を意味しない。
-P5のADRはこの判断を固定し、AWOP-05-02、AWOP-05-07、AWOP-05-08、AWOP-05-10が解除Evidenceを受け取るまで安全側の判定を維持する。
+P2のOS Credential境界とP3の許可先egress実接続は、現環境で証明できない不成立判定、安全停止、`RELEASE_BLOCKER`として記録した。この条件付き不成立を含むP1〜P5のSpike結果を受入し、AWOP-05-01とP2のSpike状態は`DONE`とする。ただし、これはCredential隔離または許可先egressの証明済みを意味しない。
+Production Runnerの受領・Releaseは、未確認境界、配布、Capacity、B-06／B-08が残るため`DISABLED`／`RELEASE_BLOCKER`とする。P2の対象実機でのOS Credential拒否EvidenceはB-06承認後のAWOP-05-10へ、P3の許可先egress実接続EvidenceはAWOP-05-08へ引き継ぐ。
+P5のADRはこの判断を固定し、後続Ticketが解除Evidenceを受け取るまで安全側の判定を維持する。
 
 このADRは、未確認のOS境界や未承認の配布・時間値を採用済みの仕様へ変換しない。
