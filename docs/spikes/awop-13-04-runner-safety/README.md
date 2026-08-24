@@ -18,7 +18,8 @@
 再実行Command:
 
 ```sh
-node scripts/spikes/awop-13-04-runner-safety/index.mjs
+npm run build:repository-remaining
+node dist/repository-remaining/scripts/spikes/awop-13-04-runner-safety/index.js
 ```
 
 ## 検証結果
@@ -80,10 +81,11 @@ macOS OS強制sandbox profileを必須probeとするRunner Hostを採用候補�
 
 ## 再確認
 
-生成物に対して`node --check scripts/spikes/awop-13-04-runner-safety/index.mjs`を実行し、Scriptの構文を確認する。併せてScriptとこの文書を目視および機械的な機密パターン検査で確認し、Secret・Credential・Token・利用者データ・絶対Pathを含めないことを確認した。
+生成物に対して`node --check dist/repository-remaining/scripts/spikes/awop-13-04-runner-safety/index.js`を実行し、Scriptの構文を確認する。併せてScriptとこの文書を目視および機械的な機密パターン検査で確認し、Secret・Credential・Token・利用者データ・絶対Pathを含めないことを確認した。
 
 ```sh
-node --check scripts/spikes/awop-13-04-runner-safety/index.mjs
+npm run build:repository-remaining
+node --check dist/repository-remaining/scripts/spikes/awop-13-04-runner-safety/index.js
 ```
 
 実行結果の全文や一時PathはSummaryへ転載せず、上表の判定と制約だけをEvidenceとして残す。

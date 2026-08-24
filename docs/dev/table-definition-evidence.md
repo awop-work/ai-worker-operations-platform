@@ -10,7 +10,7 @@
 - Test用Database: `awop_test`
 - Migration: `00000000000000_baseline`、`00000000000001_awop_table_definitions`
 - 対象Schema: `prisma/schema.prisma`
-- 対象Test: `tests/integration/prisma-table-definitions.test.mjs`
+- 対象Test: `tests/integration/prisma-table-definitions.test.ts`
 - DB接続値は、承認済みのローカル環境変数または専用Containerの既存認証注入だけから読み込み、文書、Test、Summary、Shell Traceへ出力しない。
 - `awop_test`のresetは破壊的操作であるため、対象Databaseが専用Test DBであることを確認した後にだけ実行する。`awop_dev`はresetしない。
 
@@ -65,7 +65,7 @@ npm run db:test:reset
 
 ```sh
 RUN_DATABASE_INTEGRATION=1 \
-  node --test tests/integration/prisma-table-definitions.test.mjs
+  node --test dist/repository-maintenance/tests/integration/prisma-table-definitions.test.js
 ```
 
 Testは`TEST_DATABASE_URL`だけを使用し、明示的に`RUN_DATABASE_INTEGRATION=1`を指定した場合にだけ接続します。URLのProtocol、Host、Database名がそれぞれPostgreSQL、Local Host、`awop_test`でなければ開始前に停止します。
@@ -96,7 +96,7 @@ Negative Fixtureは各Transaction内で作成し、失敗または明示Rollback
 | Test reset | `npm run db:test:reset`が専用`awop_test`だけをresetし、2 Migrationを再適用する |
 | Table状態 | 38業務Tableが存在する |
 | Index状態 | Current／Active／Queued境界のPartial Index 13件が存在する |
-| 制約Test | `prisma-table-definitions.test.mjs`の6 Testが成功する |
+| 制約Test | `prisma-table-definitions.test.ts`の6 Testが成功する |
 | 情報境界 | Credential、Secret、Token、Raw Log、接続値、絶対PathをEvidenceへ記録しない |
 
 ## ADRとDB制約の境界
@@ -127,12 +127,12 @@ Integration Testの旧Generationケースは、Restore後に`is_current` Marker�
 | 症状 | 確認 | 対応 |
 | --- | --- | --- |
 | `TEST_DATABASE_URL`が未設定 | 環境変数名だけを確認 | 値を記録せず、専用`awop_test`のLocal URLを設定してから再実行する |
-| 同一Database／非Local Host拒否 | `reset-test-database.mjs`のGuard結果を確認 | 開発用DBや外部Hostへ変更せず、専用Test DB分離を再確認する |
+| 同一Database／非Local Host拒否 | `npm run db:test:reset`のGuard結果を確認 | 開発用DBや外部Hostへ変更せず、専用Test DB分離を再確認する |
 | 接続拒否 | Container名、Status、Loopback Portを読み取り確認 | 未確認Resourceを操作せず、CoordinatorへBlockerを返す |
 | Pending／Failed Migration | `npm run db:validate`、Migration Tree、`migrate status`を確認 | 適用済みSQLを編集せず停止し、Migration Recovery手順に従う |
 | Table／Index数が不足 | 対象Database名とMigration履歴を確認 | `awop_test`だけを再確認後にresetし、`awop_dev`をresetしない |
 | Negative Testが失敗 | 失敗Test名と制約境界を確認 | Fixtureは合成値だけにし、DBへRaw Logや接続情報を出力しない |
-| 既存Baseline Testが空Schema前提で失敗 | `tests/integration/prisma-baseline.test.mjs`の期待値を確認 | 業務Schema導入後のBaseline Test更新は別Taskで扱い、今回のwrite scope外を変更しない |
+| 既存Baseline Testが空Schema前提で失敗 | `dist/repository-maintenance/tests/integration/prisma-baseline.test.js`の期待値を確認 | 業務Schema導入後のBaseline Test更新は別Taskで扱い、今回のwrite scope外を変更しない |
 
 失敗時に記録するのは、論理的なDatabase名、Migration名、Test名、エラーCode、失敗段階、DB変更の有無、次の操作者だけです。接続URL、Password、Credential、Token、Raw Log、絶対Path、完全なDiffは記録しません。
 
@@ -141,8 +141,8 @@ Integration Testの旧Generationケースは、Restore後に`is_current` Marker�
 - `prisma/schema.prisma`
 - `prisma/migrations/00000000000000_baseline/migration.sql`
 - `prisma/migrations/00000000000001_awop_table_definitions/migration.sql`
-- `scripts/database/reset-test-database.mjs`
-- `tests/integration/prisma-table-definitions.test.mjs`
+- `scripts/database/reset-test-database.ts`
+- `tests/integration/prisma-table-definitions.test.ts`
 - [AWOP-SCHEMA-IMPLEMENTATION Summary](../../implementation-tasks/summaries/AWOP-SCHEMA-IMPLEMENTATION/20260821T105112Z-worker-2.md)
 - [AWOP-01-12実DBEvidence Summary](../../implementation-tasks/summaries/AWOP-01-12/20260820T222949Z-worker-3.md)
 

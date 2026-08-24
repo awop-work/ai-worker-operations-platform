@@ -1,0 +1,59 @@
+# AWOP-01-14: Project Scope永続化境界
+
+- 状態：DONE
+- 優先度：P0
+- 見積もり：2人日
+- 対応要件：`requirements/01-overview.md` 3.2、`requirements/02-project-access.md` 4.5
+- 対応AC：AC-17、20.1共通安全確認
+- 親チケット：AWOP-01-04
+- 依存：AWOP-01-02、AWOP-01-03の親Gate
+
+## 目的
+
+Project Contextを必須とする共通永続化入口を作り、ProjectとEntityの整合性をRepository境界で検査する。
+
+## 対象
+
+- [x] Project Contextなし、または対象Projectと一致しないContextを安全に拒否する
+- [x] Project配下の代表的な親子参照でProject境界を再検査する
+- [x] Clientが指定したProject IDだけを認可根拠にしない入口を定義する
+- [x] Context不足とProject不一致の拒否結果から他Projectの存在を推測できないようにする
+
+## Write Scope
+
+- `src/control-server/persistence/project-context.ts`
+- `tests/unit/project-context.test.ts`
+- `tests/integration/awop-01-04-project-scope.test.ts`
+
+Schema、Migration、既存Test、共有barrelの変更が必要な場合は実装せずCoordinatorへ返す。
+
+## 対象外
+
+- Membership、Role、Capabilityの主体認可とAPI Endpoint
+- Runner／RunnerSessionのProject所有変更
+- Workflow状態、Map、Human Gate、Cancel、横断E2E
+
+## 受け入れ条件
+
+- [x] 異なるProjectの親子Recordを関連付けられない
+- [x] Project Contextなしでは読み書きできない
+- [x] Client指定のProject IDだけでは読み書きできない
+- [x] 拒否結果が対象Projectの存在やIDを開示しない
+
+## 検証
+
+- [x] Context欠落、不一致、境界値のUnit Test
+- [x] 代表的な複合参照の異Project否定DB Test
+- [x] Secret、Token、Payload本文、絶対Pathが拒否Errorへ含まれないことの確認
+
+## 実装メモ
+
+既存Schema／Migrationの複合参照を再利用する。Project認可の主体判定は領域02へ残し、このTaskでは永続化入口のContext整合性だけを扱う。
+
+## Coordinator Review
+
+指定されたSource／Unit／Integration Testの実差分がWrite Scope内であることを確認した。`PROJECT_SCOPE_DENIED`の固定拒否、Module内Context Token、Project単一参照・親子Relation検査、複合FKの異Project否定を確認した。
+
+専用loopback `awop_test`をreset後、AWOP-01-14 Integration Test 1件を実DBで実行して成功した。対象Unit 5件を含む01-14／01-15の専用Testは合計13件すべて成功し、`npm run typecheck`、`npm run lint`、`npm test`、`npm run db:validate`、`git diff --check`も確認済みである。新規TestのPackage／tsconfig登録は別のRepository統合Taskへ引き継ぐ。
+
+- [AWOP-01-14 Summary](../../../implementation-tasks/summaries/AWOP-01-14/20260822T171617Z-worker-1.md)

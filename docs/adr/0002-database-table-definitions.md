@@ -827,7 +827,7 @@ DB TransactionはServerの耐久RecordのAtomicityだけを保証する。Runner
 
 ### Validationで確認するもの
 
-- `node implementation-tasks/13-decisions/check-open-decisions.mjs`でB-01〜B-08がOPENのままであること。
+- `npm run check:decisions`でB-01〜B-08がOPENのままであること。
 - 本ADRと受入済みCore／Workflow／Execution・Evidence Summary、requirements 01〜10／13、関連Ticket、`src/shared/contracts.ts`のOperation／Envelope項目が相互に矛盾しないこと。
 - `git diff --check`相当でMarkdownの空白・構文上の異常がないこと。今回のTaskではSchema実装がないため、Prisma Generate／Migration／DB Integration Testは実行対象外とする。
 

@@ -6,8 +6,8 @@
 
 - Test Database: `awop_test`
 - 開発用Database: `awop_dev`（このTestから接続・reset・変更しない）
-- Test: `tests/integration/prisma-test-db-concurrency.test.mjs`
-- Reset: `scripts/database/reset-test-database.mjs`の専用Database／正規化identity Guardを利用する
+- Test: `tests/integration/prisma-test-db-concurrency.test.ts`
+- Reset: `npm run db:test:reset`の専用Database／正規化identity Guardを利用する
 - Opt-in: `RUN_DATABASE_INTEGRATION=1`を明示した場合だけDatabaseへ接続する
 - 接続先: `TEST_DATABASE_URL`を使い、ProtocolはPostgreSQL、Hostはloopback、Database名は`awop_test`であることを接続前に検査する
 
@@ -40,7 +40,7 @@ npm run db:test:reset
 
 ```sh
 RUN_DATABASE_INTEGRATION=1 \
-  node --test tests/integration/prisma-test-db-concurrency.test.mjs
+  node --test dist/repository-maintenance/tests/integration/prisma-test-db-concurrency.test.js
 ```
 
 Testは接続時に次を検査する。
@@ -95,12 +95,12 @@ TestごとにProcess／Counter由来の合成User／Project IDを生成し、次
 
 ## 業務Schemaとの境界
 
-`prisma-test-db-concurrency.test.mjs`は`projects.version`の期待値付き更新と既存Unique制約だけを利用する。業務の排他方式、状態遷移、外部副作用、Operation Replay、Runner timing、B-01〜B-08の未承認値を確定しない。範囲重複、旧Execution／Session／Generationの受領拒否、Operationの異Payload、Artifact Scan、Audit append-onlyは後続Controller／Integration Testの対象とする。
+`prisma-test-db-concurrency.test.ts`は`projects.version`の期待値付き更新と既存Unique制約だけを利用する。業務の排他方式、状態遷移、外部副作用、Operation Replay、Runner timing、B-01〜B-08の未承認値を確定しない。範囲重複、旧Execution／Session／Generationの受領拒否、Operationの異Payload、Artifact Scan、Audit append-onlyは後続Controller／Integration Testの対象とする。
 
 ## Evidence
 
-- `tests/integration/prisma-test-db-concurrency.test.mjs`
-- `scripts/database/reset-test-database.mjs`
+- `tests/integration/prisma-test-db-concurrency.test.ts`
+- `scripts/database/reset-test-database.ts`
 - `prisma/schema.prisma`
 - `prisma/migrations/00000000000000_baseline/migration.sql`
 - `prisma/migrations/00000000000001_awop_table_definitions/migration.sql`

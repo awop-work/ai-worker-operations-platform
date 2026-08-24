@@ -188,8 +188,8 @@ Test用Databaseが開発用Databaseと別の専用Databaseであることを確�
 
 ```sh
 npm run db:test:reset
-RUN_DATABASE_INTEGRATION=1 node --test tests/integration/prisma-baseline.test.mjs
-RUN_DATABASE_INTEGRATION=1 node --test tests/integration/prisma-table-definitions.test.mjs tests/integration/prisma-test-db-concurrency.test.mjs
+RUN_DATABASE_INTEGRATION=1 node --test dist/repository-maintenance/tests/integration/prisma-baseline.test.js
+RUN_DATABASE_INTEGRATION=1 node --test dist/repository-maintenance/tests/integration/prisma-table-definitions.test.js dist/repository-maintenance/tests/integration/prisma-test-db-concurrency.test.js
 ```
 
 `db:test:reset` はTest用Databaseをresetし、既存Migrationを再適用します。Integration Testも明示的なOpt-in時だけDBを初期化します。Test実行後は、Test用DatabaseのMigrationが適用済みであることを確認します。
