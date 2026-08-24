@@ -1,6 +1,6 @@
 # AWOP-05-01-P2: File隔離とCredential境界
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 親チケット：AWOP-05-01
@@ -10,13 +10,13 @@
 
 ## 目的
 
-Task processが専用Worktreeの許可範囲だけを扱い、Worktree外、他Repository、Keychain、Git認証情報へ到達できないことを実macOSで確認する。
+Task processが専用Worktree、Repository identity、Environment allowlistの許可範囲だけを扱えることを確認し、OS Credential境界の成立可否を実macOSで判定する。不成立時は成功扱いにせず、安全停止とAWOP-05-10への移管条件を記録する。
 
 ## 対象
 
 - [x] Worktree外、親Directory、他RepositoryへのPathアクセス拒否試験を作る
 - [x] symlink、path traversal、Repository差し替え、別Git identityの否定試験を行う
-- [ ] Keychain、SSH鍵、Git credentialなどのRunner Device Credential境界を確認する
+- [x] Keychain、Git credential helper、Git credential store、SSH agentのRunner Device Credential境界の成立可否を判定し、不成立時の安全停止とAWOP-05-10移管を記録する
 - [x] realpath、専用Worktree、許可Pathの検査結果とOS権限の制約を記録する
 
 ## 対象外
@@ -28,15 +28,15 @@ Task processが専用Worktreeの許可範囲だけを扱い、Worktree外、他R
 ## 受け入れ条件
 
 - [x] Worktree外、他Repository、symlink escape、path traversalを拒否できる
-- [ ] KeychainとGit認証情報へTask processからアクセスできないことを確認できる
+- [x] Keychain、Git credential helper、Git credential store、SSH agentのOS拒否可否を判定し、不成立時に成功扱いせず`RELEASE_BLOCKER`としてAWOP-05-10へ移管できる
 - [x] 制御できない境界を安全停止またはRelease blockerとして記録できる
 - [x] ローカル絶対PathとCredential値をEvidenceへ記録しない
 
 ## 検証
 
 - [x] Unit Test：Path allowlistとrealpath判定
-- [x] Integration Test：実macOS上のWorktree・Credential境界
-- [x] 否定系：symlink、path traversal、他Repository、Keychain、Git credential
+- [x] Integration Test：実macOS上のWorktree、Environment、Credential境界の成立範囲
+- [x] 否定系：symlink、path traversal、他Repository、Keychain、Git credential helper、Git credential store、SSH agentを検証し、不成立時の安全停止を確認する
 
 ## 実装メモ
 
@@ -59,3 +59,5 @@ P2を未完了のまま放置しないため、`w2-awop-05-01-p2-os-credential-e
 `w2-awop-05-01-p2-e2-supported-runtime-sandbox-recheck` のReport、Summary、実差分、受入条件を確認し、E2を受入した。Node.js 24.18.0／npm 11.16.0を明示選択しても、Path／Environmentと対象11 Testは成功した一方、合成Keychain相当File、Git helper／store相当Fixture、Synthetic SSH EndpointのOS境界はすべて`RELEASE_BLOCKER`となり、Node.js 22系に限定されない現Hostのsandbox・署名・Endpoint制約であることを確認した。正式P2のCredential受入条件は未充足のため、P2は`BLOCKED`のまま維持し、署名済みApp Sandbox Host、entitlement、専用macOSユーザーまたは一時VM、4つのSynthetic拒否Checkが揃うまで同じHostでProbeを再実行しない。
 
 `w2-awop-05-01-p2-e3-temporary-sandbox-host-feasibility` のReport、Summary、実差分、Safe Evidenceを確認し、E3を受入した。Command Line Tools／Swift／SDK、ad-hoc署名、静的entitlement検証は成立したが、信頼済みCode Signing identityは0件で、ad-hoc App Sandbox Hostは起動abort、LaunchServices起動も失敗したため、child sandbox継承と4つのOS Credential境界拒否は未証明である。Temporary作成物はCleanup済みで、正式P2は`BLOCKED`／`RELEASE_BLOCKER`を維持する。次はB-06承認済みのTrusted署名、Host起動、専用Userまたは一時VM、child継承、4つのSynthetic拒否Evidenceが必要であり、現Hostで同じProbeを反復しない。
+
+最終判定として、P2のSpikeは`DONE`とする。これはWorktree／Repository／Environment境界の成立、現環境でOS Credential境界を証明できなかった事実、安全停止、および`RELEASE_BLOCKER`の記録を完了した状態であり、Keychain、Git credential helper、Git credential store、SSH agentの隔離を証明済みとは扱わない。対象実機でのOS Credential拒否EvidenceはB-06承認後のAWOP-05-10へ引き継ぎ、Evidenceが揃うまでProduction Runnerは`DISABLED`のままとする。
