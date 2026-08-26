@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,21 +17,27 @@ import {
 } from "../../../scripts/spikes/awop-05-01-process-control/index.js";
 
 const macOnly = process.platform !== "darwin" ? "requires macOS process groups" : false;
+const FIXTURE_READY_TOKEN = "AWOP_PROCESS_FIXTURE_READY";
 const fixtureSource = `
 import { appendFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 
 const marker = process.argv[2];
 const mode = process.argv[3];
+const descendantMarker = \`\${marker}.\${mode}-child.marker\`;
+
+process.on("SIGTERM", () => {
+  if (mode === "graceful") process.exit(0);
+});
 writeFileSync(marker, \`parent=\${process.pid}\\n\`, "utf8");
 
 if (mode === "grandchild") {
-  const grandchild = spawn(process.execPath, [process.argv[1], marker, "leaf"], { stdio: "ignore" });
+  const grandchild = spawn(process.execPath, [process.argv[1], descendantMarker, "leaf"], { stdio: "ignore" });
   appendFileSync(marker, \`grandchild=\${grandchild.pid}\\n\`, "utf8");
 }
 
 if (mode === "daemon") {
-  const daemon = spawn(process.execPath, [process.argv[1], marker, "daemon-leaf"], {
+  const daemon = spawn(process.execPath, [process.argv[1], descendantMarker, "daemon-leaf"], {
     detached: true,
     stdio: "ignore",
   });
@@ -38,14 +45,50 @@ if (mode === "daemon") {
   appendFileSync(marker, \`daemon=\${daemon.pid}\\n\`, "utf8");
 }
 
-process.on("SIGTERM", () => {
-  if (mode === "graceful") process.exit(0);
-});
+process.stdout.write("${FIXTURE_READY_TOKEN}\\n");
 setInterval(() => {}, 1_000);
 `;
 
 let fixtureRoot!: string;
 let launchedGroups: Set<number> = new Set();
+
+function waitForFixtureReady(child: ChildProcess, timeoutMs = 2_000): Promise<void> {
+  const stdout = child.stdout;
+  if (!stdout) return Promise.reject(new Error("fixture-ready-channel-unavailable"));
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.reject(new Error("fixture-early-exit"));
+  }
+
+  stdout.setEncoding("utf8");
+  return new Promise<void>((resolveResult, rejectResult) => {
+    let settled = false;
+    let output = "";
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stdout.removeListener("data", onData);
+      stdout.removeListener("error", onStdoutError);
+      child.removeListener("error", onError);
+      child.removeListener("exit", onExit);
+      if (error) rejectResult(error);
+      else resolveResult();
+    };
+    const onData = (chunk: Buffer | string) => {
+      output += chunk.toString();
+      if (output.includes(FIXTURE_READY_TOKEN)) finish();
+    };
+    const onError = () => finish(new Error("fixture-child-error"));
+    const onStdoutError = () => finish(new Error("fixture-ready-channel-error"));
+    const onExit = () => finish(new Error("fixture-early-exit"));
+
+    stdout.on("data", onData);
+    stdout.once("error", onStdoutError);
+    child.once("error", onError);
+    child.once("exit", onExit);
+    const timer = setTimeout(() => finish(new Error("fixture-ready-timeout")), timeoutMs);
+  });
+}
 
 function sleep(delayMs: number): Promise<void> {
   return new Promise((resolveResult) => setTimeout(resolveResult, delayMs));
@@ -67,7 +110,9 @@ async function waitForMarker(marker: string, key: string, timeoutMs = 2_000): Pr
 function launchFixture(mode: string) {
   const marker = join(fixtureRoot, `${mode}.marker`);
   const fixture = join(fixtureRoot, "process-fixture.mjs");
-  const child = startProcessGroup(process.execPath, [fixture, marker, mode], { stdio: "ignore" });
+  const child = startProcessGroup(process.execPath, [fixture, marker, mode], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   launchedGroups.add(child.pid);
   return { child, marker };
 }
@@ -114,6 +159,7 @@ test("the minimal command probe starts a dedicated process group", { skip: macOn
 
 test("SIGTERM-ignoring child is force-stopped as a whole process group", { skip: macOnly }, async () => {
   const { child, marker } = launchFixture("ignore");
+  await waitForFixtureReady(child);
   const parentPid = await waitForMarker(marker, "parent");
 
   assert.equal(parentPid, child.pid);
@@ -130,6 +176,7 @@ test("SIGTERM-ignoring child is force-stopped as a whole process group", { skip:
 
 test("SIGTERM-ignoring grandchild is included in the forced process-group stop", { skip: macOnly }, async () => {
   const { child, marker } = launchFixture("grandchild");
+  await waitForFixtureReady(child);
   const parentPid = await waitForMarker(marker, "parent");
   const grandchildPid = await waitForMarker(marker, "grandchild");
 
@@ -151,6 +198,7 @@ test("SIGTERM-ignoring grandchild is included in the forced process-group stop",
 
 test("detached daemon escape is a release blocker until the escaped group is stopped", { skip: macOnly }, async () => {
   const { child, marker } = launchFixture("daemon");
+  await waitForFixtureReady(child);
   const parentPid = await waitForMarker(marker, "parent");
   const daemonPid = await waitForMarker(marker, "daemon");
 
