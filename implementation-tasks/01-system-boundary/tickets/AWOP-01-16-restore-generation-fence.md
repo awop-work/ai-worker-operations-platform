@@ -1,6 +1,6 @@
 # AWOP-01-16: Restore Generation Fence
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/01-overview.md` 3.2、`requirements/10-deployment-and-quality.md` 18.3
@@ -14,10 +14,10 @@
 
 ## 対象
 
-- [ ] Transaction内で現在Generationを取得し、入力Generationと比較する
-- [ ] 古い、未来、または精度を失うGenerationを副作用なしに拒否する
-- [ ] Command、Result、Event、Artifactの書込み境界へ同じFence結果を返す
-- [ ] DBの`BigInt`と共有Envelopeの安全な整数境界を検証する
+- [x] Transaction内で現在Generationを取得し、入力Generationと比較する
+- [x] 古い、未来、または精度を失うGenerationを副作用なしに拒否する
+- [x] Command、Result、Event、Artifactの書込み境界へ同じFence結果を返す
+- [x] DBの`BigInt`と共有Envelopeの安全な整数境界を検証する
 
 ## Write Scope
 
@@ -35,17 +35,23 @@ Schema、Migration、共有Contract、Backup／Restore処理の変更が必要�
 
 ## 受け入れ条件
 
-- [ ] Current Generationだけを受理する
-- [ ] 古い／未来Generationの書込みを副作用なしに拒否する
-- [ ] Command、Result、Event、Artifactで同じ拒否規則を使用する
-- [ ] Generation境界で丸め、オーバーフロー、Secret漏えいがない
+- [x] Current Generationだけを受理する
+- [x] 古い／未来Generationの書込みを副作用なしに拒否する
+- [x] Command、Result、Event、Artifactで同じ拒否規則を使用する
+- [x] Generation境界で丸め、オーバーフロー、Secret漏えいがない
 
 ## 検証
 
-- [ ] Unit Test
-- [ ] Current／stale／future GenerationのDB否定Test
-- [ ] `BigInt`境界とTransaction内の一意性確認
+- [x] Unit Test
+- [x] Current／stale／future GenerationのDB否定Test
+- [x] `BigInt`境界とTransaction内の一意性確認
 
 ## 実装メモ
 
 復元操作そのものはAWOP-10-04／10-05へ残し、このTaskでは永続化前のGeneration Fenceだけを実装する。
+
+## Coordinator Review
+
+`w3-awop-01-16-generation-fence-verify-20260824`の読み取り専用検証、保持された実装差分、既存Schema／Migration、Task Summaryを照合して受け入れた。Transaction内のCurrent Generation照合、stale／future／不正値の副作用前拒否、`BigInt`とsafe integer境界、4種の書込みで共通利用できるFence、固定Errorを確認した。
+
+Coordinator側でも対象strict TypeScript compile、Unit Test 6件、対象Lint、全体typecheck、`npm run db:validate`、`git diff --check`の成功を確認した。専用loopback `awop_test`が未設定のためDB Integration Test 1件は安全条件でSkipしたが、Taskで許容された未検証範囲として記録されており、SchemaのCurrent Generation Partial Unique IndexとGeneration 0 seedは実差分で確認済みである。
