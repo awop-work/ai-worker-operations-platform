@@ -145,12 +145,14 @@
 
 ## P0工数の正規化
 
-`implementation-plan.md` 4.2と同じ前提でCheckerが再集計する。P0の生集計は1014人日、親子重複を除いた正規化値は983人日、標準950人日との差分は+33人日である。P1の8チケット20人日はP0集計へ含めない。
+`implementation-plan.md` 4.2と同じ前提でCheckerが再集計する。P0の生集計は1032人日、親子重複を除いた正規化値は983人日、標準950人日との差分は+33人日である。P1の8チケット20人日はP0集計へ含めない。
 
 | Parent excluded | Excluded days | Replacement children | Reason |
 | --- | ---: | --- | --- |
 | `AWOP-01-06` | 5 | `AWOP-01-06-D0`, `AWOP-01-06-D1`, `AWOP-01-06-PROP` | 未実施ACを子Ticketへ移管 |
 | `AWOP-02-01` | 10 | `AWOP-02-01-D0`, `AWOP-02-01-D1`, `AWOP-02-01-D2`, `AWOP-02-01-D3` | OAuth／Application Session親Ticketを4子へ分割 |
+| `AWOP-02-02` | 8 | `AWOP-02-02-D0`, `AWOP-02-02-D1`, `AWOP-02-02-D2`, `AWOP-02-02-D3` | Project／Membership親Ticketを4子へ分割 |
 | `AWOP-05-01` | 16 | `AWOP-05-01-P1`〜`P5` | Spike本体を子Ticketへ分割 |
+| `AWOP-08-01` | 10 | `AWOP-08-01-C0`, `AWOP-08-01-C1`, `AWOP-08-01-C2` | Map Schema親Ticketを3子へ分割 |
 
 `AWOP-05-01-P2-E1`〜`E3` と `AWOP-05-01-R1` は受入Evidence支援の追加工数であり、上記の除外対象ではない。正規化値は承認済み見積もりではなく、B-01〜B-08、実測、AC実行結果の反映前の監査値である。

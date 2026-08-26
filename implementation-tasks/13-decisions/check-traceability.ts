@@ -97,6 +97,21 @@ export const parentExclusions: readonly ParentExclusion[] = [
       "AWOP-02-01-D3",
     ],
   },
+  {
+    parent: "AWOP-02-02",
+    days: 8,
+    children: [
+      "AWOP-02-02-D0",
+      "AWOP-02-02-D1",
+      "AWOP-02-02-D2",
+      "AWOP-02-02-D3",
+    ],
+  },
+  {
+    parent: "AWOP-08-01",
+    days: 10,
+    children: ["AWOP-08-01-C0", "AWOP-08-01-C1", "AWOP-08-01-C2"],
+  },
 ];
 
 function splitTableCells(line: string): string[] {

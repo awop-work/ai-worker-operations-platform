@@ -1,6 +1,6 @@
 # AWOP-01-15: Version Guard
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/01-overview.md` 3.2、`requirements/10-deployment-and-quality.md` 18.2
@@ -43,7 +43,7 @@ Schema、Migration、既存Test、共有barrelの変更が必要な場合は実�
 ## 検証
 
 - [x] Unit Test
-- [ ] 2 Clientの同時Expected Version更新DB Test
+- [x] 2 Clientの同時Expected Version更新DB Test
 - [x] stale／future、変更なし失敗、更新時刻の否定Test
 
 ## 実装メモ
@@ -57,5 +57,9 @@ Schema、Migration、既存Test、共有barrelの変更が必要な場合は実�
 AWOP-01-15 Summaryの実行記録に従い、対象Unit 5件は成功したが、同時更新およびstale／future拒否Integration Test 2件は専用loopback `awop_test`未設定のためSkip／未実行である。`npm run typecheck`、`npm run lint`、`npm test`、`npm run db:validate`、`git diff --check`の結果は維持し、新規TestのPackage／tsconfig登録は別のRepository統合Taskへ引き継ぐ。
 
 P1 metadata訂正: Coordinatorは専用loopback `awop_test`でAWOP-01-15のIntegration Test 2件を再実行し、競合・stale／future拒否・無変更のEvidenceを確認した後に、このDB checkboxとTicket statusを再判定する。
+
+P2 metadata更新: Coordinatorは`w3-awop-01-04-db-evidence-rerun-20260827` attempt 2を受け入れ、専用`awop_test`でAWOP-01-15の同時更新・stale／future拒否DB Test 2件がPassし、Fixture Cleanupがcleanであることを確認したため、DB検証checkboxとTicket statusを確定した。
+
+- [AWOP-01-04 DB Evidence Rerun Summary](../../../implementation-tasks/summaries/AWOP-01-04/20260826T174129Z-worker-1.md)
 
 - [AWOP-01-15 Summary](../../../implementation-tasks/summaries/AWOP-01-15/20260822T171719Z-worker-2.md)
