@@ -21,9 +21,60 @@ import {
 } from "../../src/control-server/persistence/membership-repository.js";
 import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
 
-const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION === "1";
+const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+const DATABASE_CONFIGURATION_ERROR_CODE =
+  "AWOP_02_02_DATABASE_CONFIGURATION_INVALID" as const;
+const DATABASE_CONFIGURATION_ERROR_MESSAGE =
+  "AWOP-02-02 database configuration is invalid.";
+
+class SafeConfigurationError extends Error {
+  readonly code = DATABASE_CONFIGURATION_ERROR_CODE;
+
+  constructor() {
+    super(DATABASE_CONFIGURATION_ERROR_MESSAGE);
+    this.name = "SafeConfigurationError";
+  }
+}
+
+class SafeDatabaseError extends Error {
+  constructor() {
+    super("AWOP-02-02 database operation failed.");
+    this.name = "SafeDatabaseError";
+  }
+}
+
+function isDedicatedTestDatabaseUrl(
+  value: string | undefined,
+): value is string {
+  if (value === undefined || value.length === 0) return false;
+
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "");
+    const databaseName = decodeURIComponent(parsed.pathname.slice(1));
+    return (
+      ["postgres:", "postgresql:"].includes(parsed.protocol) &&
+      localHosts.has(hostname) &&
+      databaseName === "awop_test"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function createConfigurationError(
+  value: string | undefined,
+): SafeConfigurationError | undefined {
+  return isDedicatedTestDatabaseUrl(value) ? undefined : new SafeConfigurationError();
+}
+
+const configurationError = integrationOptIn
+  ? createConfigurationError(testDatabaseUrl)
+  : undefined;
+const databaseIntegrationAvailable =
+  integrationOptIn && configurationError === undefined;
 
 let prisma: PrismaClient | undefined;
 let fixtureSequence = 0;
@@ -111,27 +162,19 @@ class FailingSink implements MembershipAuditAppendPort {
 }
 
 before(async () => {
-  if (!integrationEnabled) return;
+  if (configurationError !== undefined) throw configurationError;
+  if (!databaseIntegrationAvailable || testDatabaseUrl === undefined) return;
 
-  assert.ok(testDatabaseUrl, "TEST_DATABASE_URL is required for database integration tests.");
-  const parsedUrl = new URL(testDatabaseUrl);
-  assert.ok(
-    ["postgres:", "postgresql:"].includes(parsedUrl.protocol),
-    "TEST_DATABASE_URL must use PostgreSQL.",
-  );
-  assert.ok(localHosts.has(parsedUrl.hostname), "TEST_DATABASE_URL must use a loopback host.");
-  assert.equal(
-    parsedUrl.pathname.slice(1),
-    "awop_test",
-    "database integration tests must use the dedicated awop_test database.",
-  );
-
-  prisma = new PrismaClient({
-    datasources: {
-      db: { url: testDatabaseUrl },
-    },
-  });
-  await prisma.$connect();
+  try {
+    prisma = new PrismaClient({
+      datasources: {
+        db: { url: testDatabaseUrl },
+      },
+    });
+    await prisma.$connect();
+  } catch {
+    throw new SafeDatabaseError();
+  }
 });
 
 after(async () => {
@@ -157,7 +200,7 @@ after(async () => {
 
 test(
   "membership create, role change, and leave append bounded events atomically",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("user");
     const projectId = nextId("project");
@@ -234,7 +277,7 @@ test(
 
 test(
   "membership writes remain Project-scoped and reject stale or revoked rows",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const subjectId = nextId("subject");
     const userA = nextId("user-a");
@@ -338,7 +381,7 @@ test(
 
 test(
   "old restore generations and unsafe or unissued inputs fail before persistence",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("user");
     const projectId = nextId("project");
@@ -398,7 +441,7 @@ test(
 
 test(
   "audit append failure rolls back create and versioned updates",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("user");
     const projectId = nextId("project");

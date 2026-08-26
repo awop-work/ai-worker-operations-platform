@@ -12,9 +12,149 @@ import {
 } from "../../src/control-server/persistence/project-repository.js";
 import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
 
-const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION === "1";
+const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+const DATABASE_CONFIGURATION_ERROR_CODE =
+  "AWOP_02_02_DATABASE_CONFIGURATION_INVALID" as const;
+const DATABASE_CONFIGURATION_ERROR_MESSAGE =
+  "AWOP-02-02 database configuration is invalid.";
+const DATABASE_OPERATION_ERROR_MESSAGE =
+  "AWOP-02-02 database operation failed.";
+
+type DatabaseConstraintErrorCode = "POSTGRES_23505" | "PRISMA_P2002";
+type DatabaseErrorCode =
+  | DatabaseConstraintErrorCode
+  | "DATABASE_CONNECTION_FAILED"
+  | "DATABASE_MIGRATION_MISSING"
+  | "DATABASE_SQL_SYNTAX"
+  | "DATABASE_UNEXPECTED";
+
+class SafeConfigurationError extends Error {
+  readonly code = DATABASE_CONFIGURATION_ERROR_CODE;
+
+  constructor() {
+    super(DATABASE_CONFIGURATION_ERROR_MESSAGE);
+    this.name = "SafeConfigurationError";
+  }
+}
+
+class SafeDatabaseError extends Error {
+  constructor(readonly code: DatabaseErrorCode) {
+    super(DATABASE_OPERATION_ERROR_MESSAGE);
+    this.name = "SafeDatabaseError";
+  }
+}
+
+function isDedicatedTestDatabaseUrl(
+  value: string | undefined,
+): value is string {
+  if (value === undefined || value.length === 0) return false;
+
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "");
+    const databaseName = decodeURIComponent(parsed.pathname.slice(1));
+    return (
+      ["postgres:", "postgresql:"].includes(parsed.protocol) &&
+      localHosts.has(hostname) &&
+      databaseName === "awop_test"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function createConfigurationError(
+  value: string | undefined,
+): SafeConfigurationError | undefined {
+  return isDedicatedTestDatabaseUrl(value) ? undefined : new SafeConfigurationError();
+}
+
+const configurationError = integrationOptIn
+  ? createConfigurationError(testDatabaseUrl)
+  : undefined;
+const databaseIntegrationAvailable =
+  integrationOptIn && configurationError === undefined;
+
+function readProperty(value: unknown, property: string): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+
+  try {
+    return Reflect.get(value, property);
+  } catch {
+    return undefined;
+  }
+}
+
+function readStringProperty(
+  value: unknown,
+  property: string,
+): string | undefined {
+  const propertyValue = readProperty(value, property);
+  return typeof propertyValue === "string" ? propertyValue : undefined;
+}
+
+function classifyDatabaseError(error: unknown): DatabaseErrorCode {
+  const prismaCode = readStringProperty(error, "code");
+  const metaCode = readStringProperty(readProperty(error, "meta"), "code");
+  const postgresCode = metaCode ?? prismaCode;
+
+  switch (postgresCode) {
+    case "23505":
+      return "POSTGRES_23505";
+    case "42P01":
+      return "DATABASE_MIGRATION_MISSING";
+    case "42601":
+      return "DATABASE_SQL_SYNTAX";
+    default:
+      break;
+  }
+
+  switch (prismaCode) {
+    case "P2002":
+      return "PRISMA_P2002";
+    case "P1001":
+    case "P1002":
+    case "P1017":
+      return "DATABASE_CONNECTION_FAILED";
+    default:
+      return "DATABASE_UNEXPECTED";
+  }
+}
+
+function toSafeDatabaseError(error: unknown): SafeDatabaseError {
+  return error instanceof SafeDatabaseError
+    ? error
+    : new SafeDatabaseError(classifyDatabaseError(error));
+}
+
+async function expectDatabaseConstraintRejection(
+  expectedCodes: readonly DatabaseConstraintErrorCode[],
+  operation: () => Promise<unknown>,
+): Promise<void> {
+  let operationRejected = false;
+  let caughtError: unknown;
+
+  try {
+    await operation();
+  } catch (error: unknown) {
+    operationRejected = true;
+    caughtError = error;
+  }
+
+  assert.equal(
+    operationRejected,
+    true,
+    "expected the database constraint to reject the fixture",
+  );
+  const safeError = toSafeDatabaseError(caughtError);
+  assert.ok(safeError instanceof SafeDatabaseError);
+  assert.ok(
+    expectedCodes.includes(safeError.code as DatabaseConstraintErrorCode),
+    `unexpected database error code: ${safeError.code}`,
+  );
+}
 
 let prisma: PrismaClient | undefined;
 let fixtureSequence = 0;
@@ -102,60 +242,61 @@ class FailingSink implements MembershipAuditAppendPort {
 }
 
 before(async () => {
-  if (!integrationEnabled) return;
+  if (configurationError !== undefined) throw configurationError;
+  if (!databaseIntegrationAvailable || testDatabaseUrl === undefined) return;
 
-  assert.ok(testDatabaseUrl, "TEST_DATABASE_URL is required for database integration tests.");
-  const parsedUrl = new URL(testDatabaseUrl);
-  assert.ok(
-    ["postgres:", "postgresql:"].includes(parsedUrl.protocol),
-    "TEST_DATABASE_URL must use PostgreSQL.",
-  );
-  assert.ok(localHosts.has(parsedUrl.hostname), "TEST_DATABASE_URL must use a loopback host.");
-  assert.equal(
-    parsedUrl.pathname.slice(1),
-    "awop_test",
-    "database integration tests must use the dedicated awop_test database.",
-  );
-
-  prisma = new PrismaClient({
-    datasources: { db: { url: testDatabaseUrl } },
-  });
-  await prisma.$connect();
+  try {
+    prisma = new PrismaClient({
+      datasources: { db: { url: testDatabaseUrl } },
+    });
+    await prisma.$connect();
+  } catch (error: unknown) {
+    throw toSafeDatabaseError(error);
+  }
 });
 
 after(async () => {
   if (prisma === undefined) return;
 
-  const projectIds = [...fixtureProjects];
-  const userIds = [...fixtureUsers];
-  if (projectIds.length > 0) {
-    await prisma.membership.deleteMany({
-      where: { projectId: { in: projectIds } },
-    });
-    await prisma.repository.deleteMany({
-      where: { projectId: { in: projectIds } },
-    });
-    await prisma.project.deleteMany({
-      where: { projectId: { in: projectIds } },
-    });
-    assert.equal(
-      await prisma.project.count({ where: { projectId: { in: projectIds } } }),
-      0,
-    );
+  try {
+    const projectIds = [...fixtureProjects];
+    const userIds = [...fixtureUsers];
+    if (projectIds.length > 0) {
+      await prisma.membership.deleteMany({
+        where: { projectId: { in: projectIds } },
+      });
+      await prisma.repository.deleteMany({
+        where: { projectId: { in: projectIds } },
+      });
+      await prisma.project.deleteMany({
+        where: { projectId: { in: projectIds } },
+      });
+      assert.equal(
+        await prisma.project.count({ where: { projectId: { in: projectIds } } }),
+        0,
+      );
+    }
+    if (userIds.length > 0) {
+      await prisma.user.deleteMany({ where: { userId: { in: userIds } } });
+      assert.equal(
+        await prisma.user.count({ where: { userId: { in: userIds } } }),
+        0,
+      );
+    }
+  } catch (error: unknown) {
+    throw toSafeDatabaseError(error);
+  } finally {
+    try {
+      await prisma.$disconnect();
+    } catch (error: unknown) {
+      throw toSafeDatabaseError(error);
+    }
   }
-  if (userIds.length > 0) {
-    await prisma.user.deleteMany({ where: { userId: { in: userIds } } });
-    assert.equal(
-      await prisma.user.count({ where: { userId: { in: userIds } } }),
-      0,
-    );
-  }
-  await prisma.$disconnect();
 });
 
 test(
   "Project, creator Admin Membership, Repository, and Audit share one transaction",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("creator");
     const projectId = nextId("project");
@@ -192,7 +333,7 @@ test(
 
 test(
   "the same creator can create two Project-scoped Repository records",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("creator");
     const projectA = nextId("project-a");
@@ -252,7 +393,7 @@ test(
 
 test(
   "an Audit sink failure leaves no Project, Membership, or Repository",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("creator");
     const projectId = nextId("audit-failure-project");
@@ -281,7 +422,7 @@ test(
 
 test(
   "a Repository constraint failure rolls back the Project and Admin Membership",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("creator");
     const existingProjectId = nextId("existing-project");
@@ -302,16 +443,18 @@ test(
       database(),
       new ObservingSink(),
     );
-    await assert.rejects(() =>
-      failingRepository.create(
-        createInput(createProjectContext(failedProjectId), userId, {
-          repository: {
-            repositoryId: existing.repository.repositoryId,
-            normalizedIdentifier: "owner/duplicate-repository",
-            baseBranch: "main",
-          },
-        }),
-      ),
+    await expectDatabaseConstraintRejection(
+      ["PRISMA_P2002", "POSTGRES_23505"],
+      () =>
+        failingRepository.create(
+          createInput(createProjectContext(failedProjectId), userId, {
+            repository: {
+              repositoryId: existing.repository.repositoryId,
+              normalizedIdentifier: "owner/duplicate-repository",
+              baseBranch: "main",
+            },
+          }),
+        ),
     );
 
     assert.equal(
@@ -337,7 +480,7 @@ test(
 
 test(
   "stale Generation and untrusted Project input are rejected before persistence",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("creator");
     const staleProjectId = nextId("stale-project");

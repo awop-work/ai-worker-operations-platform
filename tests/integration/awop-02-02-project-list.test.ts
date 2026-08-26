@@ -13,23 +13,60 @@ import {
 } from "../../src/control-server/persistence/project-repository.js";
 import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
 
-const configuredDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
+const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
+const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
-const integrationEnabled =
-  process.env.RUN_DATABASE_INTEGRATION === "1" &&
-  configuredDatabaseUrl !== undefined &&
-  (() => {
-    try {
-      const parsed = new URL(configuredDatabaseUrl);
-      return (
-        ["postgres:", "postgresql:"].includes(parsed.protocol) &&
-        localHosts.has(parsed.hostname) &&
-        parsed.pathname.slice(1) === "awop_test"
-      );
-    } catch {
-      return false;
-    }
-  })();
+const DATABASE_CONFIGURATION_ERROR_CODE =
+  "AWOP_02_02_DATABASE_CONFIGURATION_INVALID" as const;
+const DATABASE_CONFIGURATION_ERROR_MESSAGE =
+  "AWOP-02-02 database configuration is invalid.";
+
+class SafeConfigurationError extends Error {
+  readonly code = DATABASE_CONFIGURATION_ERROR_CODE;
+
+  constructor() {
+    super(DATABASE_CONFIGURATION_ERROR_MESSAGE);
+    this.name = "SafeConfigurationError";
+  }
+}
+
+class SafeDatabaseError extends Error {
+  constructor() {
+    super("AWOP-02-02 database operation failed.");
+    this.name = "SafeDatabaseError";
+  }
+}
+
+function isDedicatedTestDatabaseUrl(
+  value: string | undefined,
+): value is string {
+  if (value === undefined || value.length === 0) return false;
+
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "");
+    const databaseName = decodeURIComponent(parsed.pathname.slice(1));
+    return (
+      ["postgres:", "postgresql:"].includes(parsed.protocol) &&
+      localHosts.has(hostname) &&
+      databaseName === "awop_test"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function createConfigurationError(
+  value: string | undefined,
+): SafeConfigurationError | undefined {
+  return isDedicatedTestDatabaseUrl(value) ? undefined : new SafeConfigurationError();
+}
+
+const configurationError = integrationOptIn
+  ? createConfigurationError(testDatabaseUrl)
+  : undefined;
+const databaseIntegrationAvailable =
+  integrationOptIn && configurationError === undefined;
 
 let prisma: PrismaClient | undefined;
 let fixtureSequence = 0;
@@ -117,13 +154,17 @@ function createInput(
 }
 
 before(async () => {
-  if (!integrationEnabled) return;
+  if (configurationError !== undefined) throw configurationError;
+  if (!databaseIntegrationAvailable || testDatabaseUrl === undefined) return;
 
-  assert.ok(configuredDatabaseUrl);
-  prisma = new PrismaClient({
-    datasources: { db: { url: configuredDatabaseUrl } },
-  });
-  await prisma.$connect();
+  try {
+    prisma = new PrismaClient({
+      datasources: { db: { url: testDatabaseUrl } },
+    });
+    await prisma.$connect();
+  } catch {
+    throw new SafeDatabaseError();
+  }
 });
 
 after(async () => {
@@ -157,14 +198,20 @@ after(async () => {
         0,
       );
     }
+  } catch {
+    throw new SafeDatabaseError();
   } finally {
-    await prisma.$disconnect();
+    try {
+      await prisma.$disconnect();
+    } catch {
+      throw new SafeDatabaseError();
+    }
   }
 });
 
 test(
   "lists only active Project memberships for the authenticated Application Session",
-  { skip: !integrationEnabled },
+  { skip: !integrationOptIn },
   async () => {
     const userId = nextId("user");
     const otherUserId = nextId("other-user");
@@ -259,3 +306,26 @@ test(
     assert.deepEqual(await model.list({ session }), []);
   },
 );
+
+test("unsafe database targets produce a fixed configuration error", () => {
+  const invalidValues: Array<string | undefined> = [
+    undefined,
+    "",
+    "not-a-url",
+    "mysql://127.0.0.1/awop_test",
+    "postgresql://example.invalid/awop_test",
+    "postgresql://127.0.0.1/other",
+  ];
+
+  for (const value of invalidValues) {
+    const error = createConfigurationError(value);
+    assert.ok(error instanceof SafeConfigurationError);
+    assert.equal(error.code, DATABASE_CONFIGURATION_ERROR_CODE);
+    assert.equal(error.message, DATABASE_CONFIGURATION_ERROR_MESSAGE);
+  }
+
+  assert.equal(
+    createConfigurationError("postgresql://127.0.0.1/awop_test"),
+    undefined,
+  );
+});
