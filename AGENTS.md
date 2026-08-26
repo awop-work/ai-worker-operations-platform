@@ -11,6 +11,12 @@
 
 要件、チケット、決定記録が正本であり、Summaryだけを根拠に仕様を変更しない。
 
+## PR作成前のCIチェック
+
+1. PRを作成する前に、対象Branchの最新Commitで、`.nvmrc`がある場合は指定Versionを使って`npm run check`と`git diff --check`を実行する。`npm run check`にはFile Size、Lint、Typecheck、Test、Decision Check、Web Buildを含む。
+2. いずれかのCheckが失敗した場合はPRを作成せず、対象変更または環境の原因を切り分けてから対応する。Baselineまたは環境依存の失敗と判定して進める場合も、失敗内容、根拠、未確認事項をSummaryへ記録し、Coordinatorの確認を得る。
+3. Local Checkの成功はGitHub CIの代替ではない。PR作成後にHeadを変更した場合は、変更後のCommitでも同じCheckを再実行する。
+
 ## コーディング規約
 
 1. 未公開の開発環境では、内部API、Schema、設定、古い呼び出しに対する後方互換のための処理を残さない。変更時は呼び出し側、Test、Fixture、文書も更新し、使わなくなったCode、設定、Feature Flag、依存Packageを同じ変更で削除する。DataやGit履歴を破壊する変更は、この方針だけを根拠に実行せず、対象と移行方法を確認する。
