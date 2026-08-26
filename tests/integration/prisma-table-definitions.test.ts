@@ -226,10 +226,15 @@ test(
     );
     assert.deepEqual(
       migrations.map(({ migration_name: migrationName }) => migrationName),
-      ["00000000000000_baseline", "00000000000001_awop_table_definitions"],
+      [
+        "00000000000000_baseline",
+        "00000000000001_awop_table_definitions",
+        "00000000000002_auth_session_boundaries",
+      ],
     );
 
     const expectedTables = [
+      "application_sessions",
       "users",
       "projects",
       "memberships",
@@ -268,6 +273,7 @@ test(
       "artifact_metadata",
       "evidence",
       "audit_events",
+      "oauth_states",
     ];
     const tableRows = await query<{ table_name: string }>(
       prisma,

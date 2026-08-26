@@ -36,6 +36,7 @@ model User {
   humanGateDecisions                 HumanGateDecision[]       @relation("HumanGateDecisionActor")
   cancelReviewDecisions              CancelReview[]            @relation("CancelReviewDecisionActor")
   restoreGenerationsActivated        RestoreGeneration[]       @relation("RestoreGenerationActivator")
+  applicationSessions                 ApplicationSession[]     @relation("ApplicationSessionUser")
   artifactsCreated                   ArtifactMetadata[]        @relation("ArtifactCreator")
   evidenceCreated                    Evidence[]                @relation("EvidenceCreator")
 
@@ -147,6 +148,8 @@ model RestoreGeneration {
   reasonCode        String   @map("reason_code")
 
   activatedBy      User?                @relation("RestoreGenerationActivator", fields: [activatedByUserId], references: [userId], onDelete: Restrict)
+  applicationSessions ApplicationSession[] @relation("ApplicationSessionRestore")
+  oauthStates       OAuthState[]         @relation("OAuthStateRestore")
   runnerSessions   RunnerSession[]      @relation("RestoreGenerationRunnerSessions")
   taskQueueEntries TaskQueueEntry[]     @relation("RestoreGenerationQueueEntries")
   claims           Claim[]              @relation("RestoreGenerationClaims")
@@ -162,6 +165,62 @@ model RestoreGeneration {
   auditEvents      AuditEvent[]         @relation("RestoreGenerationAuditEvents")
 
   @@map("restore_generations")
+}
+
+model ApplicationSession {
+  applicationSessionId String   @id @map("application_session_id")
+  materialDigest       String   @map("material_digest")
+  hmacEnvironment      String   @map("hmac_environment")
+  hmacPurpose          String   @map("hmac_purpose")
+  digestVersion        Int      @map("digest_version")
+  userId               String   @map("user_id")
+  restoreGeneration    BigInt   @map("restore_generation")
+  status               String
+  issuedAt             DateTime @map("issued_at") @db.Timestamptz(3)
+  lastActivityAt       DateTime @map("last_activity_at") @db.Timestamptz(3)
+  idleExpiresAt        DateTime @map("idle_expires_at") @db.Timestamptz(3)
+  absoluteExpiresAt    DateTime @map("absolute_expires_at") @db.Timestamptz(3)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(3)
+  rotatedAt            DateTime? @map("rotated_at") @db.Timestamptz(3)
+  version              Int      @default(0)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user    User              @relation("ApplicationSessionUser", fields: [userId], references: [userId], onDelete: Restrict)
+  restore RestoreGeneration @relation("ApplicationSessionRestore", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([hmacEnvironment, hmacPurpose, digestVersion, materialDigest])
+  @@index([userId, status])
+  @@index([restoreGeneration, status])
+  @@index([status, idleExpiresAt])
+  @@map("application_sessions")
+}
+
+model OAuthState {
+  oauthStateId       String    @id @map("oauth_state_id")
+  materialDigest     String    @map("material_digest")
+  hmacEnvironment    String    @map("hmac_environment")
+  hmacPurpose        String    @map("hmac_purpose")
+  digestVersion      Int       @map("digest_version")
+  providerId         String    @map("provider_id")
+  callbackRouteId    String    @map("callback_route_id")
+  transactionBinding String    @map("transaction_binding")
+  restoreGeneration  BigInt    @map("restore_generation")
+  status             String
+  issuedAt           DateTime  @map("issued_at") @db.Timestamptz(3)
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt         DateTime? @map("consumed_at") @db.Timestamptz(3)
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(3)
+  version            Int       @default(0)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  restore RestoreGeneration @relation("OAuthStateRestore", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([hmacEnvironment, hmacPurpose, digestVersion, materialDigest])
+  @@index([status, expiresAt])
+  @@index([restoreGeneration, status])
+  @@map("oauth_states")
 }
 
 model Runner {
