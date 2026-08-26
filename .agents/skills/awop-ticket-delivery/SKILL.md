@@ -43,13 +43,13 @@ description: Use when a request must move from AWOP requirements or a specificat
 
 ## Wave末尾の品質レビューとRefactor
 
-各Waveの正式Ticketを完了扱いにする前に、統合済み成果を対象に、オーバーエンジニアリング、ファイルの責務分け、可読性、保守性を確認する。これは次Waveへ進む前の品質レビューとして扱うが、Wave内のTicketが未完了の間は開始せず、Coordinatorの計画として保持する。
+各Waveの正式Ticketを完了扱いにする前に、統合済み成果を対象に、オーバーエンジニアリング、ファイルの責務分け、可読性、保守性を確認する。これは対象Waveの完了と、その成果に依存する後続Taskの開始を判定する品質レビューとして扱う。対象Wave内のTicketが未完了の間は開始せず、Coordinatorの計画として保持する。依存のない後続Waveをこのレビュー未完了だけを理由に停止しない。
 
 - まず変更禁止の`review`または`verify` Taskで、実際の統合差分と関連コードを確認する。判定基準と手順は[Worker実行とCoordination](references/worker-and-coordination.md)のWave末尾レビューに従う。
 - 問題が見つからなければ、確認範囲、判定、ValidationをEvidenceへ記録してWave完了判定へ進む。
 - 改善が必要な場合は、完了済みTicketへ黙ってScopeを追加せず、正式なCanonical AWOP IDを持つ明示的なRefactor Follow-up Taskとして分離する。既存の依存、Group Branch、非重複`write_scope`、Report、Coordinator受入の規約をそのTaskにも適用する。
 - Refactorは、根拠のある最小変更で責務境界、可読性、保守性を改善するものに限る。挙動、公開Contract、Schema、認証・認可方針、要件、依存Packageを変更する場合はRefactorの範囲外として、要件確認または別Ticketへ戻す。
-- Refactor Follow-upが必要な場合、Coordinatorが受入するまでWaveを完了とせず、次Waveの実装・監査TaskをDispatchしない。
+- Refactor Follow-upが必要な場合、Coordinatorが受入するまで対象Waveを完了とせず、その成果に依存する後続TaskをDispatchしない。依存のない後続Waveは、正式な依存とGateを満たす範囲で停止しない。
 
 ## 停止条件
 

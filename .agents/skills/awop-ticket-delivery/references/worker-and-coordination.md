@@ -56,7 +56,7 @@ CoordinatorはReportだけで受入せず、次を実際のRepository状態と�
 
 ## Wave末尾の品質レビュー
 
-Waveの正式Ticketがすべて受入可能になった後、Coordinatorは次Waveへ進む前に、統合済みのGroup Branchまたは記録済みの統合Snapshotを対象として、変更の構造を読み取り専用でレビューする。現Waveに未完了Ticketが残る間はこのTaskをDispatchしない。
+対象Waveの正式Ticketがすべて受入可能になった後、CoordinatorはそのWaveの完了判定前に、統合済みのGroup Branchまたは記録済みの統合Snapshotを対象として、変更の構造を読み取り専用でレビューする。対象Waveに未完了Ticketが残る間はこのTaskをDispatchしない。依存のない後続Waveは、正式な依存とGateを満たす範囲でこのレビューを待たずに開始できる。
 
 レビューでは、少なくとも次を変更の実態に基づいて確認する。
 
@@ -73,4 +73,4 @@ Waveの正式Ticketがすべて受入可能になった後、Coordinatorは次Wa
 2. 改善が必要なら、Coordinatorが正式TicketのCanonical AWOP IDに紐づくRefactor Follow-up Taskを作成する。Taskには、問題のEvidence、対象Path、非重複`write_scope`、対象外、挙動不変のAcceptance Criteria、依存、Branch／Base commit、Validationを明記する。
 3. Refactor Follow-upは通常の`implement` TaskとしてGroup Branch上で実施し、Worker Reportだけで受入せず、実差分、Scope、Acceptance Criteria、ValidationをCoordinatorが再確認する。
 4. Refactorで要件、公開Contract、Schema、認証・認可方針、依存Packageの変更が必要になった場合は、そのTaskを拡張せず、要件確認または別の正式Ticketへ返す。
-5. Follow-upを受入するまでWave完了や次Waveの実装・監査TaskのDispatchを行わない。
+5. Follow-upを受入するまで対象Waveを完了扱いにせず、その成果に依存する後続TaskをDispatchしない。依存のない後続Waveの実装・監査Taskは、正式な依存とGateを満たす範囲で停止しない。
