@@ -1,6 +1,6 @@
 # AWOP-01-14: Project Scope永続化境界
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/01-overview.md` 3.2、`requirements/02-project-access.md` 4.5
