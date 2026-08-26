@@ -8,7 +8,9 @@ import {
   GITHUB_USER_ENDPOINT,
   GitHubOAuthAuthenticationError,
   GitHubOAuthConfigurationError,
+  createGitHubOAuthTransactionBinding,
   createGitHubOAuthProvider,
+  isGitHubOAuthTransactionBinding,
   type GitHubOAuthFetch,
 } from "../../src/auth/github-oauth.js";
 
@@ -27,6 +29,19 @@ function createProvider(fetchImpl: GitHubOAuthFetch) {
     fetch: fetchImpl,
   });
 }
+
+test("OAuth transaction bindings are opaque, fixed-size, and not reused", () => {
+  const first = createGitHubOAuthTransactionBinding();
+  const second = createGitHubOAuthTransactionBinding();
+
+  assert.notEqual(first, second);
+  assert.equal(first.length, 43);
+  assert.equal(second.length, 43);
+  assert.equal(isGitHubOAuthTransactionBinding(first), true);
+  assert.equal(isGitHubOAuthTransactionBinding(second), true);
+  assert.equal(isGitHubOAuthTransactionBinding("github-login"), false);
+  assert.equal(isGitHubOAuthTransactionBinding(`${first}=`), false);
+});
 
 test("authorization URL uses fixed GitHub endpoint and no repository scope", () => {
   const provider = createProvider(async () => {

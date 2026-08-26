@@ -7,6 +7,7 @@ import type {
   AuthServerOAuthRouteDependencies,
   AuthServerRouteDependencies,
 } from "../../src/auth/server-bootstrap.js";
+import { GITHUB_OAUTH_TRANSACTION_COOKIE_NAME } from "../../src/auth/github-oauth.js";
 import { APPLICATION_SESSION_COOKIE_NAME } from "../../src/auth/session-cookie.js";
 import { CSRF_COOKIE_NAME } from "../../src/auth/csrf.js";
 import { GET as callback } from "../../src/app/api/auth/github/callback/route.js";
@@ -29,7 +30,10 @@ let behavior: Behavior;
 let events: string[];
 let stateMaterial: string;
 let sessionMaterial: string;
-let issuedStateInput: unknown;
+let transactionBinding: string;
+let issuedStateInputs: unknown[];
+let issuedStateMaterials: string[];
+let issuedStateBindings: Map<string, string>;
 let oauthDependencies: AuthServerOAuthRouteDependencies;
 
 function createOpaqueTestValue(): string {
@@ -48,7 +52,10 @@ function resetFixture(): void {
   events = [];
   stateMaterial = createOpaqueTestValue();
   sessionMaterial = createOpaqueTestValue();
-  issuedStateInput = undefined;
+  transactionBinding = createOpaqueTestValue();
+  issuedStateInputs = [];
+  issuedStateMaterials = [];
+  issuedStateBindings = new Map();
   oauthDependencies = createOAuthDependencies();
 }
 
@@ -56,10 +63,10 @@ function createOAuthDependencies(): AuthServerOAuthRouteDependencies {
   return {
     createAuthorizationUrl: (state: unknown): string => {
       events.push("authorize");
-      assert.equal(state, stateMaterial);
       if (typeof state !== "string") {
         throw new Error("invalid State fixture");
       }
+      assert.ok(issuedStateMaterials.includes(state));
       const url = new URL("https://github.example.test/authorize");
       url.searchParams.set("state", state);
       return url.toString();
@@ -77,19 +84,32 @@ function createOAuthDependencies(): AuthServerOAuthRouteDependencies {
     },
     issueState: async (input) => {
       events.push("issue-state");
-      issuedStateInput = input;
+      issuedStateInputs.push(input);
       if (behavior.issueStateFailure) {
         throw new Error("state failure");
       }
-      return { material: stateMaterial };
+      const material =
+        issuedStateMaterials.length === 0
+          ? stateMaterial
+          : createOpaqueTestValue();
+      issuedStateMaterials.push(material);
+      issuedStateBindings.set(material, input.transactionBinding);
+      return { material };
     },
     consumeState: async (input) => {
       events.push("consume");
-      assert.equal(typeof input.material, "string");
+      const material = input.material;
+      if (typeof material !== "string") {
+        throw new Error("invalid State fixture");
+      }
       assert.equal(input.providerId, "github");
       assert.equal(input.callbackRouteId, "/api/auth/github/callback");
-      assert.equal(input.transactionBinding, "github-login");
-      return behavior.consumeStateResult;
+      const expectedBinding = issuedStateBindings.get(material);
+      return (
+        behavior.consumeStateResult &&
+        (expectedBinding === undefined ||
+          expectedBinding === input.transactionBinding)
+      );
     },
     upsertGithubIdentity: async (identity) => {
       events.push("upsert");
@@ -141,6 +161,7 @@ function createCallbackRequest(options: Readonly<{
   duplicateState?: string;
   error?: string;
   duplicateError?: string;
+  cookieHeader?: string | null;
 }> = {}): Request {
   const query = new URLSearchParams();
   if (options.state !== undefined) {
@@ -159,10 +180,21 @@ function createCallbackRequest(options: Readonly<{
     query.append("error", options.duplicateError);
   }
   const queryString = query.toString();
+  const init: RequestInit =
+    options.cookieHeader === null
+      ? {}
+      : {
+          headers: {
+            cookie:
+              options.cookieHeader ??
+              `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=${transactionBinding}`,
+          },
+        };
   return new Request(
     `${ALLOWED_ORIGIN}/api/auth/github/callback${
       queryString.length === 0 ? "" : `?${queryString}`
     }`,
+    init,
   );
 }
 
@@ -176,6 +208,20 @@ function setCookieHeaders(response: Response): string[] {
 
   const combined = response.headers.get("set-cookie");
   return combined === null ? [] : combined.split(/, (?=__awop_)/u);
+}
+
+function readSetCookieValue(response: Response, cookieName: string): string {
+  const cookie = setCookieHeaders(response).find((candidate) =>
+    candidate.startsWith(`${cookieName}=`),
+  );
+  if (cookie === undefined) {
+    throw new Error("missing Cookie fixture");
+  }
+  const value = cookie.slice(cookieName.length + 1).split(";", 1)[0];
+  if (value === undefined || value.length === 0) {
+    throw new Error("invalid Cookie fixture");
+  }
+  return value;
 }
 
 async function assertFailure(response: Response): Promise<void> {
@@ -192,25 +238,110 @@ beforeEach(() => {
   resetFixture();
 });
 
-test("OAuth start issues fixed State and redirects to the provider", async () => {
+test("OAuth start issues a transaction-bound State and redirects to the provider", async () => {
   const response = await start();
 
   assert.equal(response.status, 302);
   assert.deepEqual(events, ["issue-state", "authorize"]);
-  assert.deepEqual(issuedStateInput, {
+  const binding = readSetCookieValue(
+    response,
+    GITHUB_OAUTH_TRANSACTION_COOKIE_NAME,
+  );
+  assert.deepEqual(issuedStateInputs[0], {
     providerId: "github",
     callbackRouteId: "/api/auth/github/callback",
-    transactionBinding: "github-login",
+    transactionBinding: binding,
   });
+  assert.notEqual(binding, "github-login");
+  assert.match(
+    setCookieHeaders(response).find((cookie) =>
+      cookie.startsWith(`${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=`),
+    ) ?? "",
+    new RegExp(
+      `^${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=[A-Za-z0-9_-]{43}; Path=/; HttpOnly; SameSite=Lax; Secure$`,
+    ),
+  );
 
   const location = response.headers.get("location");
-  assert.ok(location);
+  if (location === null) {
+    throw new Error("missing authorization URL fixture");
+  }
   const providerUrl = new URL(location);
   assert.equal(providerUrl.origin, "https://github.example.test");
   assert.equal(providerUrl.pathname, "/authorize");
   assert.equal(providerUrl.searchParams.get("state"), stateMaterial);
   assert.equal(providerUrl.searchParams.get("scope"), null);
-  assert.equal(response.headers.get("set-cookie"), null);
+  assert.equal(setCookieHeaders(response).length, 1);
+});
+
+test("Multiple OAuth starts use distinct transaction bindings and State material", async () => {
+  const first = await start();
+  const second = await start();
+  const firstBinding = readSetCookieValue(
+    first,
+    GITHUB_OAUTH_TRANSACTION_COOKIE_NAME,
+  );
+  const secondBinding = readSetCookieValue(
+    second,
+    GITHUB_OAUTH_TRANSACTION_COOKIE_NAME,
+  );
+  const firstLocation = first.headers.get("location");
+  const secondLocation = second.headers.get("location");
+
+  assert.notEqual(firstBinding, secondBinding);
+  assert.notEqual(firstBinding, "github-login");
+  assert.notEqual(secondBinding, "github-login");
+  if (firstLocation === null || secondLocation === null) {
+    throw new Error("missing authorization URL fixture");
+  }
+  const firstState = new URL(firstLocation).searchParams.get("state");
+  const secondState = new URL(secondLocation).searchParams.get("state");
+  if (firstState === null || secondState === null) {
+    throw new Error("missing State fixture");
+  }
+  assert.notEqual(firstState, secondState);
+  assert.equal(issuedStateInputs.length, 2);
+  assert.equal(issuedStateMaterials.length, 2);
+  assert.deepEqual(events, [
+    "issue-state",
+    "authorize",
+    "issue-state",
+    "authorize",
+  ]);
+});
+
+test("A callback cannot consume Browser A State with Browser B binding", async () => {
+  const first = await start();
+  const second = await start();
+  const firstBinding = readSetCookieValue(
+    first,
+    GITHUB_OAUTH_TRANSACTION_COOKIE_NAME,
+  );
+  const secondBinding = readSetCookieValue(
+    second,
+    GITHUB_OAUTH_TRANSACTION_COOKIE_NAME,
+  );
+  const firstLocation = first.headers.get("location");
+  if (firstLocation === null) {
+    throw new Error("missing authorization URL fixture");
+  }
+  const firstState = new URL(firstLocation).searchParams.get("state");
+  if (firstState === null) {
+    throw new Error("missing State fixture");
+  }
+
+  events = [];
+  const response = await callback(
+    createCallbackRequest({
+      state: firstState,
+      code: createOpaqueTestValue(),
+      cookieHeader: `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=${secondBinding}`,
+    }),
+  );
+
+  await assertFailure(response);
+  assert.notEqual(firstBinding, secondBinding);
+  assert.deepEqual(events, ["consume"]);
 });
 
 test("OAuth callback consumes State before provider, identity, and Session work", async () => {
@@ -271,6 +402,31 @@ test("Missing State fails before the State store and Provider", async () => {
 
   await assertFailure(response);
   assert.deepEqual(events, []);
+});
+
+test("Missing, duplicate, or malformed transaction binding Cookie fails before the State store", async () => {
+  const invalidHeaders = [
+    null,
+    `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=`,
+    `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=invalid`,
+    `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=${transactionBinding}=extra`,
+    `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=${transactionBinding}; ${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=${transactionBinding}`,
+    `${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}=${transactionBinding}; ${GITHUB_OAUTH_TRANSACTION_COOKIE_NAME}`,
+  ] as const;
+
+  for (const cookieHeader of invalidHeaders) {
+    resetFixture();
+    const response = await callback(
+      createCallbackRequest({
+        state: stateMaterial,
+        code: createOpaqueTestValue(),
+        cookieHeader,
+      }),
+    );
+
+    await assertFailure(response);
+    assert.deepEqual(events, []);
+  }
 });
 
 test("Missing code consumes State but does not call the Provider", async () => {

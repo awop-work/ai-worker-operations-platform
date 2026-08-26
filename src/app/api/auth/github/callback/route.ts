@@ -1,10 +1,13 @@
 import { getAuthServerOAuthRouteDependencies } from "@/src/instrumentation";
 import { generateCsrfToken, serializeCsrfCookie } from "@/src/auth/csrf";
 import { serializeApplicationSessionCookie } from "@/src/auth/session-cookie";
+import {
+  GITHUB_OAUTH_TRANSACTION_COOKIE_NAME,
+  isGitHubOAuthTransactionBinding,
+} from "@/src/auth/github-oauth";
 
 const PROVIDER_ID = "github" as const;
 const CALLBACK_ROUTE_ID = "/api/auth/github/callback" as const;
-const TRANSACTION_BINDING = "github-login" as const;
 
 const AUTH_FAILURE_BODY = {
   error: "AUTH_GITHUB_OAUTH_FAILED",
@@ -24,6 +27,42 @@ function readSingleQueryParameter(url: URL, name: string): string | null {
   return value === undefined || value.length === 0 ? null : value;
 }
 
+function readTransactionBindingCookie(header: unknown): string | null {
+  if (typeof header !== "string" || header.length === 0) {
+    return null;
+  }
+
+  let found: string | undefined;
+  for (const segment of header.split(";")) {
+    const trimmedSegment = segment.trim();
+    if (trimmedSegment === GITHUB_OAUTH_TRANSACTION_COOKIE_NAME) {
+      return null;
+    }
+
+    const separator = trimmedSegment.indexOf("=");
+    if (separator <= 0) {
+      continue;
+    }
+
+    const name = trimmedSegment.slice(0, separator).trim();
+    if (name !== GITHUB_OAUTH_TRANSACTION_COOKIE_NAME) {
+      continue;
+    }
+
+    if (found !== undefined) {
+      return null;
+    }
+
+    const binding = trimmedSegment.slice(separator + 1).trim();
+    if (!isGitHubOAuthTransactionBinding(binding)) {
+      return null;
+    }
+    found = binding;
+  }
+
+  return found ?? null;
+}
+
 export async function GET(request: Request): Promise<Response> {
   try {
     const dependencies = getAuthServerOAuthRouteDependencies();
@@ -33,11 +72,18 @@ export async function GET(request: Request): Promise<Response> {
       return authFailureResponse();
     }
 
+    const transactionBinding = readTransactionBindingCookie(
+      request.headers.get("cookie"),
+    );
+    if (transactionBinding === null) {
+      return authFailureResponse();
+    }
+
     const consumed = await dependencies.consumeState({
       material: stateMaterial,
       providerId: PROVIDER_ID,
       callbackRouteId: CALLBACK_ROUTE_ID,
-      transactionBinding: TRANSACTION_BINDING,
+      transactionBinding,
     });
     if (!consumed) {
       return authFailureResponse();

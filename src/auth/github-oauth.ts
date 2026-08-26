@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 export const GITHUB_AUTHORIZATION_ENDPOINT =
   "https://github.com/login/oauth/authorize" as const;
 export const GITHUB_ACCESS_TOKEN_ENDPOINT =
@@ -8,6 +10,13 @@ export const GITHUB_OAUTH_AUTHENTICATION_FAILED =
   "AUTH_GITHUB_OAUTH_FAILED" as const;
 export const GITHUB_OAUTH_CONFIGURATION_INVALID =
   "AUTH_GITHUB_OAUTH_CONFIGURATION_INVALID" as const;
+export const GITHUB_OAUTH_TRANSACTION_COOKIE_NAME =
+  "__awop_oauth_transaction" as const;
+export const GITHUB_OAUTH_TRANSACTION_BINDING_BYTES = 32 as const;
+
+const GITHUB_OAUTH_TRANSACTION_BINDING_LENGTH = Math.ceil(
+  (GITHUB_OAUTH_TRANSACTION_BINDING_BYTES * 8) / 6,
+);
 
 const MAX_CLIENT_ID_LENGTH = 256;
 const MAX_CLIENT_SECRET_LENGTH = 512;
@@ -54,6 +63,22 @@ export type GitHubOAuthProvider = Readonly<{
   createAuthorizationUrl(state: unknown): string;
   authenticate(code: unknown): Promise<GitHubIdentity>;
 }>;
+
+export function createGitHubOAuthTransactionBinding(): string {
+  return randomBytes(GITHUB_OAUTH_TRANSACTION_BINDING_BYTES).toString(
+    "base64url",
+  );
+}
+
+export function isGitHubOAuthTransactionBinding(
+  value: unknown,
+): value is string {
+  return (
+    typeof value === "string" &&
+    value.length === GITHUB_OAUTH_TRANSACTION_BINDING_LENGTH &&
+    /^[A-Za-z0-9_-]+$/u.test(value)
+  );
+}
 
 function isSafeString(value: unknown, maxLength: number): value is string {
   return (
