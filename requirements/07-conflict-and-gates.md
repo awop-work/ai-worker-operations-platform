@@ -61,7 +61,7 @@ flowchart TB
     REVIEW --> DROP --> REMOTE --> CONFIRM --> CANCELED
 ```
 
-## 10. 競合判定と排他制御
+## 10. 競合判定と排他制御 <!-- awop-requirement-id: REQ-07-10 -->
 
 ### 10.1 競合の種類
 
@@ -161,7 +161,7 @@ Conflict EngineはTask Contract、Map、Task Impact、依存関係、Queue、Cla
 
 判定結果には、競合相手、対象Node、根拠、解除条件、判定者、日時を記録する。同じ入力に対する機械判定は同じ結果を返すことを求める。
 
-## 11. 実行中の範囲変更とTask分割
+## 11. 実行中の範囲変更とTask分割 <!-- awop-requirement-id: REQ-07-11 -->
 
 ### 11.1 同じ責務内の範囲変更
 
@@ -207,7 +207,7 @@ Task Contract外であれば、Requesterによる再承認を求める。
 
 停止中の未統合範囲は競合判定の対象とする。再開時は同じRunnerで新しいExecutionを作り、Worktree、基準Branch、Map Version、競合状況を再確認する。
 
-## 12. BLOCKEDとHuman Gate
+## 12. BLOCKEDとHuman Gate <!-- awop-requirement-id: REQ-07-12 -->
 
 BLOCKEDは利用者向けのTask状態ではなく、WAITINGになった理由と解除条件を表す内部情報とする。
 

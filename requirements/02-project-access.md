@@ -27,7 +27,7 @@ sequenceDiagram
     Server-->>User: 指定RoleでProjectへ参加
 ```
 
-## 4. Project、ユーザー、権限
+## 4. Project、ユーザー、権限 <!-- awop-requirement-id: REQ-02-04 -->
 
 ### 4.1 管理階層
 

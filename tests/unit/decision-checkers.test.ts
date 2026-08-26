@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildDependencyGraph,
+  calculateP0Effort,
+  detectDependencyCycles,
+  extractDependencyReferences,
+  isRepositoryRelativePath,
+  parentExclusions,
+  parseTraceabilityRows,
+  validateEvidenceDecisionCombination,
+  validateExecutedEvidence,
+  validateParentExclusions,
+  validateRequirementSource,
+} from "../../implementation-tasks/13-decisions/check-traceability.js";
+import {
   buildDecisionHash,
   expandAcceptanceTargets,
   extractReferencedTicketIds,
@@ -15,6 +28,7 @@ import type {
   ApprovalHistoryRow,
   DecisionDefinitionFields,
 } from "../../implementation-tasks/13-decisions/decision-check-utils.js";
+import type { TicketRecord } from "../../implementation-tasks/13-decisions/check-traceability.js";
 
 const definitionFields: DecisionDefinitionFields = {
   owner: "Product責任者",
@@ -258,4 +272,249 @@ test("changing decision content without updating its hash is rejected", () => {
 test("OPEN accepts only the placeholder decision hash", () => {
   assert.equal(isOpenDecisionHash("-"), true);
   assert.equal(isOpenDecisionHash("sha256:" + "a".repeat(64)), false);
+});
+
+test("dependency references expand ticket and area ranges", () => {
+  assert.deepEqual(
+    extractDependencyReferences("AWOP-13-01〜AWOP-13-03、AWOP-05〜AWOP-07"),
+    [
+      "AWOP-13-01",
+      "AWOP-13-02",
+      "AWOP-13-03",
+      "AWOP-05",
+      "AWOP-06",
+      "AWOP-07",
+    ],
+  );
+});
+
+test("duplicate dependency references preserve order and are rejected", () => {
+  assert.deepEqual(
+    extractDependencyReferences("AWOP-02, AWOP-01-01, AWOP-02"),
+    ["AWOP-02", "AWOP-01-01", "AWOP-02"],
+  );
+
+  const result = buildDependencyGraph(
+    [
+      {
+        id: "AWOP-01-01",
+        area: "01",
+        priority: "P0",
+        estimate: 1,
+        dependencyText: "AWOP-02、AWOP-02",
+        path: "AWOP-01-01.md",
+      },
+      {
+        id: "AWOP-02-01",
+        area: "02",
+        priority: "P0",
+        estimate: 1,
+        dependencyText: "",
+        path: "AWOP-02-01.md",
+      },
+    ],
+    new Map([["AWOP-02", "AREA-02"]]),
+  );
+
+  assert.ok(result.errors.some((error) => error.includes("duplicate dependency reference AWOP-02")));
+});
+
+test("dependency graph reports a normalized cycle", () => {
+  const records: TicketRecord[] = [
+    {
+      id: "AWOP-01-01",
+      area: "01",
+      priority: "P0",
+      estimate: 1,
+      dependencyText: "AWOP-02",
+      path: "implementation-tasks/01-system-boundary/tickets/AWOP-01-01.md",
+    },
+    {
+      id: "AWOP-02-01",
+      area: "02",
+      priority: "P0",
+      estimate: 1,
+      dependencyText: "AWOP-01-01",
+      path: "implementation-tasks/02-project-access/tickets/AWOP-02-01.md",
+    },
+  ];
+  const result = buildDependencyGraph(
+    records,
+    new Map([
+      ["AWOP-01", "AREA-01"],
+      ["AWOP-02", "AREA-02"],
+    ]),
+  );
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(detectDependencyCycles(result.graph).length, 1);
+});
+
+test("P0 effort excludes only replaced parents and retains evidence support", () => {
+  const record = (id: string, estimate: number, priority = "P0"): TicketRecord => ({
+    id,
+    area: id.slice(5, 7),
+    priority,
+    estimate,
+    dependencyText: "",
+    path: `${id}.md`,
+  });
+  const summary = calculateP0Effort([
+    record("AWOP-01-06", 5),
+    record("AWOP-01-06-D0", 1),
+    record("AWOP-01-06-D1", 1),
+    record("AWOP-01-06-PROP", 3),
+    record("AWOP-05-01", 16),
+    record("AWOP-05-01-P1", 3),
+    record("AWOP-05-01-P2", 4),
+    record("AWOP-05-01-P3", 4),
+    record("AWOP-05-01-P4", 3),
+    record("AWOP-05-01-P5", 2),
+    record("AWOP-05-01-P2-E1", 0.5),
+    record("AWOP-05-01-P2-E2", 0.5),
+    record("AWOP-05-01-P2-E3", 1),
+    record("AWOP-05-01-R1", 1),
+    record("AWOP-10-15", 8, "P1"),
+  ]);
+
+  assert.equal(summary.p0Raw, 45);
+  assert.equal(summary.excluded, 21);
+  assert.equal(summary.normalized, 24);
+  assert.equal(summary.byArea.get("01")?.normalized, 5);
+  assert.equal(summary.byArea.get("05")?.normalized, 19);
+  assert.equal(summary.p1TicketCount, 1);
+});
+
+test("AWOP-02-01 parent exclusion covers all four children", () => {
+  const record = (id: string, estimate: number, priority = "P0"): TicketRecord => ({
+    id,
+    area: id.slice(5, 7),
+    priority,
+    estimate,
+    dependencyText: "",
+    path: `${id}.md`,
+  });
+  const exclusion = parentExclusions.find((candidate) => candidate.parent === "AWOP-02-01");
+  assert.deepEqual(exclusion, {
+    parent: "AWOP-02-01",
+    days: 10,
+    children: [
+      "AWOP-02-01-D0",
+      "AWOP-02-01-D1",
+      "AWOP-02-01-D2",
+      "AWOP-02-01-D3",
+    ],
+  });
+
+  const summary = calculateP0Effort([
+    record("AWOP-02-01", 10),
+    record("AWOP-02-01-D0", 1),
+    record("AWOP-02-01-D1", 3),
+    record("AWOP-02-01-D2", 3),
+    record("AWOP-02-01-D3", 3),
+  ]);
+  assert.equal(summary.p0Raw, 20);
+  assert.equal(summary.excluded, 10);
+  assert.equal(summary.normalized, 10);
+});
+
+test("AWOP-02-01 parent exclusion rejects missing children and estimate mismatches", () => {
+  const record = (id: string, estimate: number, priority = "P0"): TicketRecord => ({
+    id,
+    area: id.slice(5, 7),
+    priority,
+    estimate,
+    dependencyText: "",
+    path: `${id}.md`,
+  });
+  const exclusion = parentExclusions.find((candidate) => candidate.parent === "AWOP-02-01");
+  assert.ok(exclusion);
+  assert.equal(exclusion.days, 10);
+
+  const missingChildErrors = validateParentExclusions([
+    record("AWOP-02-01", 10),
+    record("AWOP-02-01-D0", 1),
+    record("AWOP-02-01-D1", 3),
+    record("AWOP-02-01-D2", 3),
+  ], [exclusion]);
+  assert.ok(
+    missingChildErrors.some((error) => error.includes("replacement children must be existing P0 Tickets")),
+  );
+
+  const mismatchedParentEstimateErrors = validateParentExclusions([
+    record("AWOP-02-01", 9),
+    record("AWOP-02-01-D0", 1),
+    record("AWOP-02-01-D1", 3),
+    record("AWOP-02-01-D2", 3),
+    record("AWOP-02-01-D3", 3),
+  ], [exclusion]);
+  assert.ok(
+    mismatchedParentEstimateErrors.some((error) => error.includes("expected excluded estimate 10, found 9")),
+  );
+
+  const mismatchedChildTotalErrors = validateParentExclusions([
+    record("AWOP-02-01", 10),
+    record("AWOP-02-01-D0", 1),
+    record("AWOP-02-01-D1", 3),
+    record("AWOP-02-01-D2", 3),
+    record("AWOP-02-01-D3", 2),
+  ], [exclusion]);
+  assert.ok(
+    mismatchedChildTotalErrors.some((error) => error.includes("child estimate total 9 does not equal excluded 10")),
+  );
+});
+
+test("Traceability rows retain planned Evidence and non-accepted decision", () => {
+  const [row] = parseTraceabilityRows(
+    "| AC-01 / REQ-12-20-01 | A-01, B-01, C-01 | `AWOP-01-01` | `AWOP-12-03` | planned | PLANNED | - | NOT_ACCEPTED |",
+  );
+  assert.equal(row?.target, "AC-01");
+  assert.equal(row?.evidenceState, "PLANNED");
+  assert.equal(row?.decision, "NOT_ACCEPTED");
+});
+
+test("EXECUTED Evidence rejects missing, nonexistent, and absolute paths", () => {
+  const repositoryRoot = process.cwd();
+  assert.deepEqual(
+    validateExecutedEvidence(repositoryRoot, "`tests/unit/decision-checkers.test.ts`"),
+    [],
+  );
+  assert.deepEqual(
+    validateExecutedEvidence(repositoryRoot, "tests/unit/decision-checkers.test.ts"),
+    [],
+  );
+  assert.ok(validateExecutedEvidence(repositoryRoot, "-").length > 0);
+  assert.ok(
+    validateExecutedEvidence(repositoryRoot, "`tests/unit/does-not-exist.test.ts`")
+      .some((error) => error.includes("does not exist")),
+  );
+  assert.ok(
+    validateExecutedEvidence(repositoryRoot, "`/tmp/evidence.txt`")
+      .some((error) => error.includes("not Repository-relative")),
+  );
+});
+
+test("Evidence State and Decision combinations reject invalid values", () => {
+  assert.deepEqual(validateEvidenceDecisionCombination("EXECUTED", "ACCEPTED"), []);
+  assert.deepEqual(validateEvidenceDecisionCombination("EXECUTED", "NOT_ACCEPTED"), []);
+  assert.ok(validateEvidenceDecisionCombination("PLANNED", "ACCEPTED").length > 0);
+  assert.ok(validateEvidenceDecisionCombination("EXECUTED", "UNKNOWN").length > 0);
+});
+
+test("Requirement Source must contain its declared ID comment", () => {
+  const repositoryRoot = process.cwd();
+  assert.deepEqual(
+    validateRequirementSource(repositoryRoot, "REQ-01-01", "requirements/01-overview.md"),
+    [],
+  );
+  assert.ok(
+    validateRequirementSource(repositoryRoot, "REQ-01-01", "requirements/02-project-access.md")
+      .some((error) => error.includes("missing its requirement ID comment")),
+  );
+  assert.ok(
+    validateRequirementSource(repositoryRoot, "REQ-01-01", "requirements/missing.md")
+      .some((error) => error.includes("missing requirement source")),
+  );
+  assert.equal(isRepositoryRelativePath("/tmp/evidence.txt"), false);
+  assert.equal(isRepositoryRelativePath("requirements/01-overview.md"), true);
 });

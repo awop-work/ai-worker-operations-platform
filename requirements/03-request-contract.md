@@ -18,7 +18,7 @@ stateDiagram-v2
     PLANNING --> IMPLEMENTATION_TASK: 実装範囲が確定
 ```
 
-## 5. 用語とデータ単位
+## 5. 用語とデータ単位 <!-- awop-requirement-id: REQ-03-05 -->
 
 | 用語 | 定義 |
 | --- | --- |
@@ -65,7 +65,7 @@ Taskの利用者向け状態はControl Serverだけが変更する。同時更�
 
 Human GateはTaskをWAITINGにし、エスカレーション時も同じGateへ判断履歴を残す。
 
-## 6. RequestとTask Contract
+## 6. RequestとTask Contract <!-- awop-requirement-id: REQ-03-06 -->
 
 ### 6.1 Request作成
 
