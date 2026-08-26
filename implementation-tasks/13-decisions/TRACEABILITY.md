@@ -64,7 +64,7 @@
 
 | Target / Requirement ID | A/B/C | AWOP implementation | Test / coverage entry | Evidence (planned) | Evidence State | Executed Evidence | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| AC-01 / REQ-12-20-01 | A-08, A-16, A-20, A-21, B-02 | `AWOP-03-01`, `AWOP-03-04`, `AWOP-03-05`, `AWOP-09-04` | `AWOP-12-03` | `AWOP-12-03` fixture、公開Projection、招待Test結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-01 / REQ-12-20-01 | A-08, A-16, A-20, A-21, B-02 | `AWOP-03-01`, `AWOP-03-04`, `AWOP-03-05`, `AWOP-09-04` | `AWOP-12-03`, `AWOP-12-08` | `AWOP-12-03` fixture、公開Projection、招待Test結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-02 / REQ-12-20-02 | A-06, A-07, A-08, A-14, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-10`, `AWOP-04-11`, `AWOP-08-07` | `AWOP-12-06`, `AWOP-12-08` | Remote統合、DONE条件、Demo連続結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-03 / REQ-12-20-03 | A-02, A-08, B-01, C-02 | `AWOP-04-01`, `AWOP-06-01`, `AWOP-06-02`, `AWOP-06-04`, `AWOP-09-03` | `AWOP-12-04` | Claim、Lease、Reservationの競合Test結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-04 / REQ-12-20-04 | A-04, A-08, C-07 | `AWOP-03-03`, `AWOP-07-04`, `AWOP-07-06`, `AWOP-07-07`, `AWOP-09-03` | `AWOP-12-04` | Conflict ReviewとHuman Gateの分岐Test結果 | PLANNED | - | NOT_ACCEPTED |

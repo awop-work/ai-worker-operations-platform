@@ -318,6 +318,10 @@ function isPlaceholder(value: string): boolean {
   return /^(?:-|TBD|RC-TBD)$/i.test(value.trim());
 }
 
+function isDashPlaceholder(value: string): boolean {
+  return value.trim() === "-";
+}
+
 function isUtcTimestamp(value: string): boolean {
   return utcTimestampPattern.test(value.trim()) && Number.isFinite(Date.parse(value));
 }
@@ -346,9 +350,28 @@ export function validateTraceabilityTestCase(
     }
   }
 
-  if (!isPlaceholder(testCase.evidencePath)) {
-    errors.push(...validateExecutedEvidence(repositoryRoot, testCase.evidencePath));
+  if (testCase.evidenceState === "PLANNED") {
+    if (!isDashPlaceholder(testCase.releaseCandidate)) {
+      errors.push("PLANNED requires Release Candidate to be '-'");
+    }
+    if (!isDashPlaceholder(testCase.executedAt)) {
+      errors.push("PLANNED requires Executed At (UTC) to be '-'");
+    }
+    if (!isDashPlaceholder(testCase.evidencePath)) {
+      errors.push("PLANNED requires Evidence Path to be '-'");
+    }
+  } else if (testCase.evidenceState === "PARTIAL") {
+    const evidencePath = testCase.evidencePath.trim();
+    if (evidencePath && evidencePath !== "-") {
+      if (isPlaceholder(evidencePath)) {
+        errors.push("PARTIAL Evidence Path must be '-' or a Repository-relative Evidence path");
+      } else {
+        errors.push(...validateExecutedEvidence(repositoryRoot, evidencePath));
+      }
+    }
   } else if (testCase.evidenceState === "EXECUTED") {
+    errors.push(...validateExecutedEvidence(repositoryRoot, testCase.evidencePath));
+  } else if (testCase.evidencePath.trim() && !isPlaceholder(testCase.evidencePath)) {
     errors.push(...validateExecutedEvidence(repositoryRoot, testCase.evidencePath));
   }
   return errors;
@@ -791,6 +814,13 @@ export function validateTestCaseRegistry(
   ];
   const expectedTargetSet = new Set(expectedTargets);
   const testCaseIds = testCases.flatMap((testCase) => testCase.testCaseIds);
+  const masterTestTicketsByTarget = new Map<string, Set<string>>();
+  for (const masterRow of parseTraceabilityRows(traceability)) {
+    if (!expectedTargetSet.has(masterRow.target)) continue;
+    const testTickets = masterTestTicketsByTarget.get(masterRow.target) ?? new Set<string>();
+    for (const ticketId of masterRow.testTicketIds) testTickets.add(ticketId);
+    masterTestTicketsByTarget.set(masterRow.target, testTickets);
+  }
 
   if (testCases.length === 0) {
     errors.push("AWOP-12-01 Test Case Registry must contain at least one row");
@@ -827,8 +857,17 @@ export function validateTestCaseRegistry(
     if (testCase.testTicketIds.length === 0) {
       errors.push(`${label}: Test / coverage entry is empty`);
     }
+    const masterTestTickets = masterTestTicketsByTarget.get(testCase.target);
+    if (expectedTargetSet.has(testCase.target) && !masterTestTickets) {
+      errors.push(`${label}: missing Master Traceability coverage for ${testCase.target}`);
+    }
     for (const ticketId of testCase.testTicketIds) {
       if (!ticketIds.has(ticketId)) errors.push(`${label}: missing Test Ticket ${ticketId}`);
+      if (masterTestTickets && !masterTestTickets.has(ticketId)) {
+        errors.push(
+          `${label}: Test Ticket ${ticketId} is not included in Master Traceability coverage for ${testCase.target}`,
+        );
+      }
     }
     for (const error of validateTraceabilityTestCase(repositoryRoot, testCase)) {
       errors.push(`${label}: ${error}`);

@@ -544,6 +544,25 @@ test("Test Case Registry rejects duplicate IDs and missing AC coverage", () => {
   assert.ok(mismatchedTargetErrors.some((error) => error.includes("does not match AC-01")));
 });
 
+test("Test Case Registry rejects a Test Ticket outside matching Master coverage", () => {
+  const traceability = [
+    "| AC-01 / REQ-12-20-01 | A-01 | `AWOP-01-01` | `AWOP-12-03` | planned | PLANNED | - | NOT_ACCEPTED |",
+    "| `TC-12-01-AC-01-01` | AC-01 / REQ-12-20-01 | `AWOP-12-08` | - | - | - | PLANNED | NOT_ACCEPTED |",
+  ].join("\n");
+  const errors = validateTestCaseRegistry(
+    process.cwd(),
+    traceability,
+    new Set(["AWOP-12-03", "AWOP-12-08"]),
+  );
+
+  assert.ok(
+    errors.some((error) =>
+      error.includes("AWOP-12-08") &&
+      error.includes("not included in Master Traceability coverage for AC-01"),
+    ),
+  );
+});
+
 test("Test Case execution metadata keeps partial and accepted states fail closed", () => {
   const partial: TraceabilityTestCase = {
     testCaseIds: ["TC-12-01-AC-01-01"],
@@ -557,6 +576,62 @@ test("Test Case execution metadata keeps partial and accepted states fail closed
     decision: "NOT_ACCEPTED",
   };
   assert.deepEqual(validateTraceabilityTestCase(process.cwd(), partial), []);
+
+  const planned: TraceabilityTestCase = {
+    ...partial,
+    releaseCandidate: "-",
+    executedAt: "-",
+    evidencePath: "-",
+    evidenceState: "PLANNED",
+  };
+  assert.deepEqual(validateTraceabilityTestCase(process.cwd(), planned), []);
+
+  const plannedWithExecutedMetadata: TraceabilityTestCase = {
+    ...planned,
+    releaseCandidate: partial.releaseCandidate,
+    executedAt: partial.executedAt,
+    evidencePath: "tests/unit/decision-checkers.test.ts",
+  };
+  const plannedMetadataErrors = validateTraceabilityTestCase(
+    process.cwd(),
+    plannedWithExecutedMetadata,
+  );
+  assert.ok(
+    plannedMetadataErrors.some((error) => error.includes("PLANNED requires Release Candidate")),
+  );
+  assert.ok(
+    plannedMetadataErrors.some((error) => error.includes("PLANNED requires Executed At (UTC)")),
+  );
+  assert.ok(
+    plannedMetadataErrors.some((error) => error.includes("PLANNED requires Evidence Path")),
+  );
+
+  assert.deepEqual(
+    validateTraceabilityTestCase(process.cwd(), {
+      ...partial,
+      evidencePath: "tests/unit/decision-checkers.test.ts",
+    }),
+    [],
+  );
+  const partialPlaceholderErrors = validateTraceabilityTestCase(process.cwd(), {
+    ...partial,
+    evidencePath: "TBD",
+  });
+  assert.ok(
+    partialPlaceholderErrors.some((error) =>
+      error.includes("PARTIAL Evidence Path must be '-' or a Repository-relative Evidence path"),
+    ),
+  );
+
+  assert.deepEqual(
+    validateTraceabilityTestCase(process.cwd(), {
+      ...partial,
+      evidenceState: "EXECUTED",
+      decision: "ACCEPTED",
+      evidencePath: "tests/unit/decision-checkers.test.ts",
+    }),
+    [],
+  );
 
   const acceptedWithoutEvidence: TraceabilityTestCase = {
     ...partial,
