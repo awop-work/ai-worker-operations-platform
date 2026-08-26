@@ -22,7 +22,7 @@ flowchart TB
     GROUP -->|いいえ| RUN
 ```
 
-## 9. Task受領とTask Group
+## 9. Task受領とTask Group <!-- awop-requirement-id: REQ-06-09 -->
 
 ### 9.1 手動受領
 

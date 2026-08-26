@@ -10,8 +10,9 @@
 
 - [A-01〜A-24 実装対応表](./A-DECISION-MAPPING.md)
 - [B-01〜B-08 決定管理簿](./open-decisions.md)
+- [P0要件TraceabilityとAWOP-13-08再見積もり](./TRACEABILITY.md)
 
-次の検査はNode.js標準機能だけを使い、決定ID、必須欄、Ticket参照、正本との対応を確認する。
+次の検査はNode.js標準機能だけを使い、決定ID、必須欄、Ticket参照、安定要件ID、AC Coverage、依存循環、P0工数の正規化、正本との対応を確認する。
 
 ```sh
 npm run check:decisions

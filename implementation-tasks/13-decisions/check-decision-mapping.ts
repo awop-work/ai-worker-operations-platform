@@ -6,6 +6,8 @@ import {
   extractTicketIds,
   resolveTicketId,
 } from "./decision-check-utils.js";
+// Keep the standalone Traceability checker in the maintenance build graph.
+import "./check-traceability.js";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 

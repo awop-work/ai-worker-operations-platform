@@ -1,0 +1,156 @@
+# P0要件TraceabilityとAWOP-13-08再見積もり
+
+この文書は、P0の規範要件、A/B/Cの決定、AWOPチケット、AC、Test入口、Evidenceを一つの追跡表で結ぶ。要件本文と `requirements/13-decisions.md` の決定値が正本であり、この表は参照と検証状態を記録する索引である。
+
+## ID規約
+
+- `REQ-*` は番号付きのP0要件章またはAC項目へ付けた安定IDである。Markdown heading末尾の `awop-requirement-id` HTMLコメントは表示内容と要件の意味を変更しない。
+- 章のIDは `REQ-文書番号-章番号`、AC項目のIDは `REQ-12-20-連番` とする。削除したIDを再利用せず、要件変更時は既存IDの意味を変えない。
+- A/B/C、AWOP、Test、Evidenceの参照はこの文書内で更新し、参照先の存在と重複を `npm run check:decisions` から検査する。
+
+## 要件ID Registry
+
+| Requirement ID | Source | Scope |
+| --- | --- | --- |
+| REQ-01-01 | `requirements/01-overview.md` 1章 | 文書の位置付け |
+| REQ-01-02 | `requirements/01-overview.md` 2章 | サービスの目的 |
+| REQ-01-03 | `requirements/01-overview.md` 3章 | システム境界 |
+| REQ-02-04 | `requirements/02-project-access.md` 4章 | Project、ユーザー、権限 |
+| REQ-03-05 | `requirements/03-request-contract.md` 5章 | 用語とデータ単位 |
+| REQ-03-06 | `requirements/03-request-contract.md` 6章 | RequestとTask Contract |
+| REQ-04-07 | `requirements/04-workflow.md` 7章 | 開発Workflow |
+| REQ-05-08 | `requirements/05-local-runner.md` 8章 | Local Runner |
+| REQ-06-09 | `requirements/06-task-assignment.md` 9章 | Task受領とTask Group |
+| REQ-07-10 | `requirements/07-conflict-and-gates.md` 10章 | 競合判定と排他制御 |
+| REQ-07-11 | `requirements/07-conflict-and-gates.md` 11章 | 実行中の範囲変更とTask分割 |
+| REQ-07-12 | `requirements/07-conflict-and-gates.md` 12章 | BLOCKEDとHuman Gate |
+| REQ-08-13 | `requirements/08-maps.md` 13章 | Repository Map、Code Graph、Impact Map |
+| REQ-09-14 | `requirements/09-interface-and-artifacts.md` 14章 | Dashboardと操作画面 |
+| REQ-09-15 | `requirements/09-interface-and-artifacts.md` 15章 | 内部APIと外部連携 |
+| REQ-09-16 | `requirements/09-interface-and-artifacts.md` 16章 | Artifact、State、監査 |
+| REQ-10-17 | `requirements/10-deployment-and-quality.md` 17章 | デプロイ構成 |
+| REQ-10-18 | `requirements/10-deployment-and-quality.md` 18章 | 非機能要件 |
+| REQ-11-19 | `requirements/11-release-plan.md` 19章 | ハッカソン向け公開ベータ |
+| REQ-12-20 | `requirements/12-acceptance-scenarios.md` 20章 | 受け入れシナリオ |
+| REQ-12-20-01 | `requirements/12-acceptance-scenarios.md` AC-01 | Requestの非公開と公開 |
+| REQ-12-20-02 | `requirements/12-acceptance-scenarios.md` AC-02 | RequestからDONEまで |
+| REQ-12-20-03 | `requirements/12-acceptance-scenarios.md` AC-03 | 二重受領の防止 |
+| REQ-12-20-04 | `requirements/12-acceptance-scenarios.md` AC-04 | 仕様競合 |
+| REQ-12-20-05 | `requirements/12-acceptance-scenarios.md` AC-05 | APIの協調変更 |
+| REQ-12-20-06 | `requirements/12-acceptance-scenarios.md` AC-06 | Capability |
+| REQ-12-20-07 | `requirements/12-acceptance-scenarios.md` AC-07 | 依存待ちと別Task |
+| REQ-12-20-08 | `requirements/12-acceptance-scenarios.md` AC-08 | Runner切断 |
+| REQ-12-20-09 | `requirements/12-acceptance-scenarios.md` AC-09 | Baseline Map |
+| REQ-12-20-10 | `requirements/12-acceptance-scenarios.md` AC-10 | Private Repository |
+| REQ-12-20-11 | `requirements/12-acceptance-scenarios.md` AC-11 | Human Gateのエスカレーション |
+| REQ-12-20-12 | `requirements/12-acceptance-scenarios.md` AC-12 | Map Change Approval |
+| REQ-12-20-13 | `requirements/12-acceptance-scenarios.md` AC-13 | Finalizer |
+| REQ-12-20-14 | `requirements/12-acceptance-scenarios.md` AC-14 | Remote基準BranchとDONE |
+| REQ-12-20-15 | `requirements/12-acceptance-scenarios.md` AC-15 | Conflict Engineの判定境界 |
+| REQ-12-20-16 | `requirements/12-acceptance-scenarios.md` AC-16 | Explore Taskの正常終了 |
+| REQ-12-20-17 | `requirements/12-acceptance-scenarios.md` AC-17 | Backup復元後の旧実行拒否 |
+| REQ-12-20-18 | `requirements/12-acceptance-scenarios.md` AC-18 | Cancel Review |
+| REQ-12-20-19 | `requirements/12-acceptance-scenarios.md` AC-19 | Supervisorの実行先 |
+| REQ-12-20-20 | `requirements/12-acceptance-scenarios.md` AC-20 | メール招待 |
+| REQ-12-20-21 | `requirements/12-acceptance-scenarios.md` AC-21 | 外部送信とSecret検査 |
+| REQ-12-20-22 | `requirements/12-acceptance-scenarios.md` AC-22 | Human Gateの差し戻し |
+| REQ-12-20-23 | `requirements/12-acceptance-scenarios.md` 20.1 | 共通の安全確認 |
+| REQ-13-21 | `requirements/13-decisions.md` 21章 | 決定時期別の整理 |
+| REQ-13-22 | `requirements/13-decisions.md` 22章 | レビュー後の実装前確認 |
+
+## Master Traceability
+
+`Evidence State` は、実行前の成果物計画を `PLANNED`、一部の実行結果だけを登録した状態を `PARTIAL`、対象ACの実行結果と保存先が揃った状態だけを `EXECUTED` とする。現在のAC判定は全件 `NOT_ACCEPTED` であり、未実装または未実行の予定Testを成功Evidenceとして扱わない。
+
+| Target / Requirement ID | A/B/C | AWOP implementation | Test / coverage entry | Evidence (planned) | Evidence State | Executed Evidence | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AC-01 / REQ-12-20-01 | A-08, A-16, A-20, A-21, B-02 | `AWOP-03-01`, `AWOP-03-04`, `AWOP-03-05`, `AWOP-09-04` | `AWOP-12-03` | `AWOP-12-03` fixture、公開Projection、招待Test結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-02 / REQ-12-20-02 | A-06, A-07, A-08, A-14, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-10`, `AWOP-04-11`, `AWOP-08-07` | `AWOP-12-06`, `AWOP-12-08` | Remote統合、DONE条件、Demo連続結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-03 / REQ-12-20-03 | A-02, A-08, B-01, C-02 | `AWOP-04-01`, `AWOP-06-01`, `AWOP-06-02`, `AWOP-06-04`, `AWOP-09-03` | `AWOP-12-04` | Claim、Lease、Reservationの競合Test結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-04 / REQ-12-20-04 | A-04, A-08, C-07 | `AWOP-03-03`, `AWOP-07-04`, `AWOP-07-06`, `AWOP-07-07`, `AWOP-09-03` | `AWOP-12-04` | Conflict ReviewとHuman Gateの分岐Test結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-05 / REQ-12-20-05 | A-04, A-08, A-15, C-01 | `AWOP-07-01`, `AWOP-07-02`, `AWOP-07-04`, `AWOP-08-05` | `AWOP-12-02`, `AWOP-12-04` | Repository横断fixtureと未登録依存の保留結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-06 / REQ-12-20-06 | A-01, A-08 | `AWOP-02-03`, `AWOP-02-04`, `AWOP-06-01`, `AWOP-06-04`, `AWOP-09-04` | `AWOP-12-03` | Capability組合せ、Work Area無効化、受領可否のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-07 / REQ-12-20-07 | A-02, A-08, A-09, B-08, C-02, C-03, C-04 | `AWOP-05-09`, `AWOP-06-06`, `AWOP-06-08`, `AWOP-09-03` | `AWOP-12-05` | WAITING、実行枠解放、再開優先度のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-08 / REQ-12-20-08 | A-02, A-08, A-09, A-10, A-13, A-18, B-06, B-08, C-06 | `AWOP-01-02`, `AWOP-04-02`, `AWOP-05-06`, `AWOP-05-09`, `AWOP-06-06`, `AWOP-10-04` | `AWOP-12-05`, `AWOP-12-06`, `AWOP-12-07` | Heartbeat、停止、再接続、旧Execution拒否の障害結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-09 / REQ-12-20-09 | A-03, A-08, C-01 | `AWOP-08-01`, `AWOP-08-02`, `AWOP-08-05`, `AWOP-08-06`, `AWOP-08-07` | `AWOP-12-02`, `AWOP-12-03` | 初期解析、Impact、増分MapのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-10 / REQ-12-20-10 | A-05, A-08, A-11, A-12, A-22, B-03, B-04, C-01 | `AWOP-05-07`, `AWOP-05-08`, `AWOP-09-08`, `AWOP-09-09`, `AWOP-09-10` | `AWOP-12-07` | Private境界、Preview、Secret隔離、共有AuditのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-11 / REQ-12-20-11 | A-04, A-08, A-24, C-08 | `AWOP-04-04`, `AWOP-07-07`, `AWOP-07-08`, `AWOP-07-10`, `AWOP-09-04` | `AWOP-12-03` | Human Gateの停止、Escalation、履歴のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-12 / REQ-12-20-12 | A-03, A-06, A-08, A-14, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-11`, `AWOP-08-07` | `AWOP-12-06`, `AWOP-12-08` | Verified Impact、Map Change ApprovalのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-13 / REQ-12-20-13 | A-06, A-08, A-10, A-14, A-23, B-05, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-10`, `AWOP-09-04`, `AWOP-09-10` | `AWOP-12-06` | 自動・手動Finalizer、Snapshot照合、AuditのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-14 / REQ-12-20-14 | A-06, A-07, A-08, A-14, C-02, C-05 | `AWOP-04-11`, `AWOP-05-09`, `AWOP-08-07`, `AWOP-09-05` | `AWOP-12-06`, `AWOP-12-08` | Remote基準Branch、Integration Evidence、DONE否定条件 | PLANNED | - | NOT_ACCEPTED |
+| AC-15 / REQ-12-20-15 | A-03, A-04, A-08, A-15, C-01, C-07 | `AWOP-04-04`, `AWOP-07-01`, `AWOP-07-02`, `AWOP-07-04`, `AWOP-08-05` | `AWOP-12-02`, `AWOP-12-04` | 同一入力の決定性、未登録依存、Explore境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-16 / REQ-12-20-16 | A-02, A-04, A-08, A-15, A-17, C-04 | `AWOP-04-03`, `AWOP-04-04`, `AWOP-07-04` | `AWOP-12-03` | Explore TaskのEvidence充足とDONE条件のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-17 / REQ-12-20-17 | A-02, A-05, A-08, A-09, A-10, A-11, A-18, B-01, B-07, C-03, C-06 | `AWOP-01-04`, `AWOP-01-15`, `AWOP-01-16`, `AWOP-01-17`, `AWOP-05-09`, `AWOP-09-02`, `AWOP-10-04`, `AWOP-10-05` | `AWOP-12-05`, `AWOP-12-07` | Restore世代、旧Session・Command・Result拒否のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-18 / REQ-12-20-18 | A-08, A-13, A-19, C-03 | `AWOP-05-09`, `AWOP-07-11`, `AWOP-07-12`, `AWOP-09-03` | `AWOP-12-05`, `AWOP-12-06` | CANCELING、Remote確認、二択ReviewのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-19 / REQ-12-20-19 | A-08, A-20 | `AWOP-03-02`, `AWOP-04-03`, `AWOP-06-07`, `AWOP-07-06`, `AWOP-09-04` | `AWOP-12-03` | Claim前後のSupervisor Runnerと待機理由のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-20 / REQ-12-20-20 | A-08, A-11, A-21, A-22, B-02, B-07, C-08 | `AWOP-02-01`, `AWOP-02-05`, `AWOP-02-06`, `AWOP-09-07` | `AWOP-12-02`, `AWOP-12-07` | 招待期限、Identity、Code一回性、最小Mail PayloadのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-21 / REQ-12-20-21 | A-05, A-08, A-12, A-22, B-03, B-04, B-06, B-08, C-06 | `AWOP-05-01`, `AWOP-05-07`, `AWOP-05-08`, `AWOP-09-08`, `AWOP-09-09` | `AWOP-12-07` | Secret Scanner、Provider許可、外部通信拒否のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-22 / REQ-12-20-22 | A-08, A-16, A-24, C-08 | `AWOP-03-05`, `AWOP-03-08`, `AWOP-07-07`, `AWOP-07-08`, `AWOP-07-10`, `AWOP-09-04` | `AWOP-12-03` | 差し戻し理由、対応Task、同一Gate再提出のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| 20.1 / REQ-12-20-23 | A-02, A-05, A-08, A-10, A-11, A-12, A-13, A-14, A-18, A-19, A-22, B-01, B-02, B-03, B-04, B-05, B-06, B-07, B-08, C-03, C-05, C-06, C-08 | `AWOP-01-04`, `AWOP-02-07`, `AWOP-05-07`, `AWOP-05-09`, `AWOP-09-08`, `AWOP-10-04` | `AWOP-12-05`, `AWOP-12-07` | 共通安全確認の否定Testと再送・復旧Evidence | PLANNED | - | NOT_ACCEPTED |
+
+### P0章の実装・検証Coverage
+
+章IDにも実装先と検証先を持たせ、章に含まれる規範記述をAC行だけへ隠さない。ここでも実行前のEvidenceは成功扱いにしない。
+
+| Target / Requirement ID | A/B/C | AWOP implementation | Test / coverage entry | Evidence (planned) | Evidence State | Executed Evidence | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SECTION REQ-01-01 / 文書の位置付け | A-08 | `AWOP-13-08` | `AWOP-12-03` | 要件IDと更新手順のReview結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-01-02 / サービスの目的 | A-08 | `AWOP-01-01`, `AWOP-11-01` | `AWOP-12-02` | 初期Release範囲のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-01-03 / システム境界 | A-02, A-10, A-11 | `AWOP-01-02`, `AWOP-01-03`, `AWOP-01-04` | `AWOP-12-02`, `AWOP-12-05` | Project境界と共通EnvelopeのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-02-04 / Project、ユーザー、権限 | A-01, A-11, A-21 | `AWOP-02-01`, `AWOP-02-07` | `AWOP-12-02`, `AWOP-12-03` | Membership、Role、Project ScopeのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-03-05 / 用語とデータ単位 | A-02, A-20 | `AWOP-03-01`, `AWOP-03-02` | `AWOP-12-03` | Entity分離とSupervisor担当のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-03-06 / RequestとTask Contract | A-16, A-24 | `AWOP-03-04`, `AWOP-03-05`, `AWOP-03-08` | `AWOP-12-03` | Contract承認、再承認、Gate分離のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-04-07 / 開発Workflow | A-04, A-06, A-17 | `AWOP-04-01`, `AWOP-04-02`, `AWOP-04-03`, `AWOP-04-04`, `AWOP-04-11` | `AWOP-12-04`, `AWOP-12-05`, `AWOP-12-06` | Workflow状態とFinalizer連鎖のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-05-08 / Local Runner | A-09, A-10, A-12 | `AWOP-05-06`, `AWOP-05-07`, `AWOP-05-08`, `AWOP-05-09` | `AWOP-12-05`, `AWOP-12-07` | Runner停止、再送、隔離、外部通信境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-06-09 / Task受領とTask Group | A-02, A-20 | `AWOP-06-01`, `AWOP-06-02`, `AWOP-06-06`, `AWOP-06-07` | `AWOP-12-04`, `AWOP-12-05` | Claim、Lease、Task GroupのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-07-10 / 競合判定と排他制御 | A-04, A-15 | `AWOP-07-01`, `AWOP-07-02`, `AWOP-07-04`, `AWOP-07-06` | `AWOP-12-04` | Conflict EngineとReview境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-07-11 / 実行中の範囲変更とTask分割 | A-13, A-19, A-24 | `AWOP-07-09`, `AWOP-07-10`, `AWOP-07-11`, `AWOP-07-12` | `AWOP-12-05`, `AWOP-12-06` | Cancel、Revert、差し戻しTaskのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-07-12 / BLOCKEDとHuman Gate | A-24 | `AWOP-07-07`, `AWOP-07-08` | `AWOP-12-03` | Gate履歴、WAITING、再提出のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-08-13 / Repository Map、Code Graph、Impact Map | A-03, A-06, A-15 | `AWOP-08-01`, `AWOP-08-02`, `AWOP-08-03`, `AWOP-08-04`, `AWOP-08-05`, `AWOP-08-06`, `AWOP-08-07` | `AWOP-12-02`, `AWOP-12-03`, `AWOP-12-06` | Map Version、Impact、解析送信境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-09-14 / Dashboardと操作画面 | A-06, A-19, A-23 | `AWOP-09-03`, `AWOP-09-04`, `AWOP-09-05` | `AWOP-12-03`, `AWOP-12-06` | 操作画面、Cancel Review、統合確認のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-09-15 / 内部APIと外部連携 | A-10, A-20, A-22 | `AWOP-09-01`, `AWOP-09-02`, `AWOP-09-06`, `AWOP-09-07` | `AWOP-12-02`, `AWOP-12-07` | API、耐久Command、Mail、Provider境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-09-16 / Artifact、State、監査 | A-05, A-11, A-22 | `AWOP-09-08`, `AWOP-09-09`, `AWOP-09-10` | `AWOP-12-07` | Artifact検査、隔離、共有AuditのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-10-17 / デプロイ構成 | A-18 | `AWOP-10-01`, `AWOP-10-02`, `AWOP-10-03`, `AWOP-10-06` | `AWOP-12-07` | Deploy、Migration、Backup、RollbackのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-10-18 / 非機能要件 | A-07, A-18 | `AWOP-10-04`, `AWOP-10-05`, `AWOP-10-07`, `AWOP-10-08`, `AWOP-10-09`, `AWOP-10-10`, `AWOP-10-11` | `AWOP-12-05`, `AWOP-12-07` | Restore、容量、監視、StagingのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-11-19 / ハッカソン向け公開ベータ | A-07, A-08 | `AWOP-11-01`, `AWOP-11-03`, `AWOP-11-05`, `AWOP-11-06` | `AWOP-12-08` | Release Readiness、Runbook、Demo結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-12-20 / 受け入れシナリオ | A-08 | `AWOP-12-01`, `AWOP-12-03`, `AWOP-12-08` | `AWOP-12-03`, `AWOP-12-08` | AC Registry、実行結果、欠落Report | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-13-21 / 決定時期別の整理 | A-01, A-02, A-03, A-04, A-05, A-06, A-07, A-08 | `AWOP-13-01`, `AWOP-13-03`, `AWOP-13-06`, `AWOP-13-07` | `AWOP-12-03`, `AWOP-12-08` | A/B/C決定と反映先のReview結果 | PLANNED | - | NOT_ACCEPTED |
+| SECTION REQ-13-22 / レビュー後の実装前確認 | A-07, A-08, B-01, B-02, B-03, B-04, B-05, B-06, B-07, B-08, C-01, C-02, C-03, C-04, C-05, C-06, C-07, C-08 | `AWOP-13-02`, `AWOP-13-04`, `AWOP-13-05`, `AWOP-13-08` | `AWOP-12-03`, `AWOP-12-04`, `AWOP-12-05` | Decision Gate、Traceability、技術検証のReview結果 | PLANNED | - | NOT_ACCEPTED |
+
+### Evidence更新手順
+
+1. `AWOP-12-03` のTest Registryへ、ACごとのTest Case ID、実行コマンド、対象Commit、結果、保存先を登録する。
+2. 実行結果が対象ACの全条件を覆う場合だけ `Executed Evidence` にRepository相対Pathを記録し、`Evidence State` を `EXECUTED` へ更新する。部分結果は `PARTIAL` とし、ACの成功判定には使わない。
+3. 失敗、未実装、未実行、Evidence欠落は `NOT_ACCEPTED` のまま残し、原因と次のActionを `AWOP-12-08` の集約Reportへ反映する。
+
+## AWOP依存の正規化
+
+依存欄の `AWOP-XX` は単一Ticketを指さない領域参照であるため、Checkerでは `AREA-XX` ノードへ正規化する。`AREA-XX` はその領域の全Canonical Ticketへ展開してから、存在しない参照、重複ID、循環を検査する。単一Ticketは完全な `AWOP-XX-YY`（および子Suffix）で記録する。
+
+| Source reference | Normalized node | Rule |
+| --- | --- | --- |
+| AWOP-01 | AREA-01 | 領域01のCanonical Ticket集合 |
+| AWOP-02 | AREA-02 | 領域02のCanonical Ticket集合 |
+| AWOP-03 | AREA-03 | 領域03のCanonical Ticket集合 |
+| AWOP-04 | AREA-04 | 領域04のCanonical Ticket集合 |
+| AWOP-05 | AREA-05 | 領域05のCanonical Ticket集合 |
+| AWOP-06 | AREA-06 | 領域06のCanonical Ticket集合 |
+| AWOP-07 | AREA-07 | 領域07のCanonical Ticket集合 |
+| AWOP-08 | AREA-08 | 領域08のCanonical Ticket集合 |
+| AWOP-09 | AREA-09 | 領域09のCanonical Ticket集合 |
+| AWOP-10 | AREA-10 | 領域10のCanonical Ticket集合 |
+| AWOP-11 | AREA-11 | 領域11のCanonical Ticket集合 |
+| AWOP-12 | AREA-12 | 領域12のCanonical Ticket集合 |
+| AWOP-13 | AREA-13 | 領域13のCanonical Ticket集合 |
+
+## P0工数の正規化
+
+`implementation-plan.md` 4.2と同じ前提でCheckerが再集計する。P0の生集計は1014人日、親子重複を除いた正規化値は983人日、標準950人日との差分は+33人日である。P1の8チケット20人日はP0集計へ含めない。
+
+| Parent excluded | Excluded days | Replacement children | Reason |
+| --- | ---: | --- | --- |
+| `AWOP-01-06` | 5 | `AWOP-01-06-D0`, `AWOP-01-06-D1`, `AWOP-01-06-PROP` | 未実施ACを子Ticketへ移管 |
+| `AWOP-02-01` | 10 | `AWOP-02-01-D0`, `AWOP-02-01-D1`, `AWOP-02-01-D2`, `AWOP-02-01-D3` | OAuth／Application Session親Ticketを4子へ分割 |
+| `AWOP-05-01` | 16 | `AWOP-05-01-P1`〜`P5` | Spike本体を子Ticketへ分割 |
+
+`AWOP-05-01-P2-E1`〜`E3` と `AWOP-05-01-R1` は受入Evidence支援の追加工数であり、上記の除外対象ではない。正規化値は承認済み見積もりではなく、B-01〜B-08、実測、AC実行結果の反映前の監査値である。

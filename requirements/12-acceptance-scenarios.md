@@ -2,15 +2,15 @@
 
 [要件定義目次](../requirements-draft.md)
 
-## 20. 受け入れシナリオ
+## 20. 受け入れシナリオ <!-- awop-requirement-id: REQ-12-20 -->
 
-### AC-01 Requestの非公開と公開
+### AC-01 Requestの非公開と公開 <!-- awop-requirement-id: REQ-12-20-01 -->
 
 RequesterがRequestを登録すると、CLARIFYINGとTask Contract DraftはRequesterだけに表示される。
 
 RequesterがTask Contractを承認すると承認済み内容がProject参加者へ公開され、その後に作成されたTaskもProjectへ公開される。
 
-### AC-02 RequestからDONEまで
+### AC-02 RequestからDONEまで <!-- awop-requirement-id: REQ-12-20-02 -->
 
 RequesterがRequestを登録し、Supervisorの質問へ回答してTask Contractを承認する。
 
@@ -22,13 +22,13 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 同じDemoシナリオが3回連続で成功することを公開ベータの完了条件とする。
 
-### AC-03 二重受領の防止
+### AC-03 二重受領の防止 <!-- awop-requirement-id: REQ-12-20-03 -->
 
 二人のユーザーが同じTaskを同時に受領しようとしても、一人だけがClaim、Lease、Change Reservationを取得する。
 
 もう一人には受領できなかった理由と現在のTask Assigneeを表示する。
 
-### AC-04 仕様競合
+### AC-04 仕様競合 <!-- awop-requirement-id: REQ-12-20-04 -->
 
 同じフォーム要素を追加するTaskと削除するTaskを登録すると、後続Taskを理由付きでdisabledにする。
 
@@ -38,7 +38,7 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 別のRequesterのTaskを変更する場合、または複数Taskの優先順位を決める場合はProject Adminへエスカレーションする。
 
-### AC-05 APIの協調変更
+### AC-05 APIの協調変更 <!-- awop-requirement-id: REQ-12-20-05 -->
 
 FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係または一体変更Task Groupとして分類する。
 
@@ -46,7 +46,7 @@ FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合�
 
 Repositoryが異なることだけを理由にNO_CONFLICTと判定しない。
 
-### AC-06 Capability
+### AC-06 Capability <!-- awop-requirement-id: REQ-12-20-06 -->
 
 Frontendだけを許可されたユーザーには、FrontendとBackendの一体変更Task Groupをdisabledとして表示する。
 
@@ -58,7 +58,7 @@ Project Adminが許可したCapabilityを持つユーザーは、そのTask Grou
 
 Project AdminがWork Areaを無効化しても、過去のTaskと監査記録は元のWork Areaを参照できる。
 
-### AC-07 依存待ちと別Task
+### AC-07 依存待ちと別Task <!-- awop-requirement-id: REQ-12-20-07 -->
 
 Taskが依存待ちのWAITINGになると、実行プロセスを終了し、Runnerの実行枠を解放する。
 
@@ -72,7 +72,7 @@ Task Assignee、Task専用Worktree、Change Reservationは維持する。
 
 Task Assigneeが再開すると、保存済みCheckpointから新しいExecutionを作成する。
 
-### AC-08 Runner切断
+### AC-08 Runner切断 <!-- awop-requirement-id: REQ-12-20-08 -->
 
 実行中にRunnerが切断されても、Control ServerはTaskを別Runnerへ自動移行しない。
 
@@ -88,7 +88,7 @@ Runner再接続後、Checkpoint、Worktree、操作履歴の安全を確認し�
 
 切断中にTaskがCancelされた場合は再開しない。Control Serverは切断前のExecutionを無効化してClaimとLeaseを解放する。未確認のGit外部操作がなければChange Reservationも解放する。Runnerは再接続時に残っているプロセスを終了してWorktreeを破棄対象にする。
 
-### AC-09 Baseline Map
+### AC-09 Baseline Map <!-- awop-requirement-id: REQ-12-20-09 -->
 
 既存Repositoryを登録すると、Project Adminは初期解析を開始できる。
 
@@ -106,7 +106,7 @@ Remoteの基準Branchへの統合後、変更部分だけを再解析してBasel
 
 TypeScript、Next.js、PrismaのDemo Repositoryで、初期解析、Task Impact作成、競合判定、増分更新が一連で成功する。
 
-### AC-10 Private Repository
+### AC-10 Private Repository <!-- awop-requirement-id: REQ-12-20-10 -->
 
 Private RepositoryのソースコードとGit認証情報はLocal Runnerに残る。
 
@@ -120,7 +120,7 @@ Control ServerはRepository識別子、Map、Commit SHA、許可範囲、構造�
 
 テキストから既知形式のSecret候補を検出した場合、Control Serverへ送信しない。
 
-### AC-11 Human Gateのエスカレーション
+### AC-11 Human Gateのエスカレーション <!-- awop-requirement-id: REQ-12-20-11 -->
 
 実行中に追加の技術範囲が必要になった場合、判断結果に依存する作業だけを停止し、Task AssigneeへHuman Gateを表示する。
 
@@ -130,7 +130,7 @@ Task Assigneeが判断できない場合、理由、選択肢、影響、推奨�
 
 完全に停止したTaskはWorktreeとCheckpointを保持してRunnerの実行枠を解放する。
 
-### AC-12 Map Change Approval
+### AC-12 Map Change Approval <!-- awop-requirement-id: REQ-12-20-12 -->
 
 Taskの実装、検証、Remoteの基準Branchへの統合後、Git差分、検証記録、Verified Impactが一致する場合はBaseline Mapを自動更新する。
 
@@ -138,7 +138,7 @@ Taskの実装、検証、Remoteの基準Branchへの統合後、Git差分、検�
 
 Task Assigneeが判断できない場合、RequesterまたはProject Adminへエスカレーションする。
 
-### AC-13 Finalizer
+### AC-13 Finalizer <!-- awop-requirement-id: REQ-12-20-13 -->
 
 Project設定で自動Commit、自動Push、Draft PR作成を有効にすると、VerifierとEvaluatorの合格後にLocal Runnerが設定どおり実行する。
 
@@ -154,7 +154,7 @@ Project設定で自動Commit、自動Push、Draft PR作成を有効にすると�
 
 FinalizerはForce Pushと自動Mergeを行わない。
 
-### AC-14 Remote基準BranchとDONE
+### AC-14 Remote基準BranchとDONE <!-- awop-requirement-id: REQ-12-20-14 -->
 
 Draft PRを作成した時点ではTaskをREVIEWに留める。
 
@@ -168,7 +168,7 @@ Local RunnerがOfflineの場合はREVIEWに留め、再接続後に確認を再�
 
 Taskを完了させず終了する場合はCANCELEDとし、DONEへの強制変更は行わない。
 
-### AC-15 Conflict Engineの判定境界
+### AC-15 Conflict Engineの判定境界 <!-- awop-requirement-id: REQ-12-20-15 -->
 
 同じNodeをREADするTask同士は受領可能にする。
 
@@ -194,7 +194,7 @@ Human Gateで仕様を決定した後もConflict Engineを再実行し、有効�
 
 同じ入力に対する機械判定は同じ結果を返す。
 
-### AC-16 Explore Taskの正常終了
+### AC-16 Explore Taskの正常終了 <!-- awop-requirement-id: REQ-12-20-16 -->
 
 技術範囲が不明な承認済みRequestから、Explore Taskを独立したTaskとして作成する。
 
@@ -206,7 +206,7 @@ Supervisorが結果を受理し、Implementation Task、追加Explore Task、Hum
 
 Explore TaskのDONEには、Commit、Push、Remote統合、Baseline Map更新を要求しない。実装が必要な場合はImplementation Taskを別に作成する。
 
-### AC-17 Backup復元後の旧実行拒否
+### AC-17 Backup復元後の旧実行拒否 <!-- awop-requirement-id: REQ-12-20-17 -->
 
 Control ServerをBackupから復元すると、復元世代を更新し、復元前のExecution、Lease、Browser Session、Runner Session、未完了Command、Runner Device Credentialを失効させる。
 
@@ -216,7 +216,7 @@ Control ServerをBackupから復元すると、復元世代を更新し、復元
 
 Browser利用者は再ログインする。Runner OwnerがWebから既存Runnerを再認証すると、Runner IDを維持したまま新しいRunner Device Credentialを発行できる。
 
-### AC-18 Cancel Review
+### AC-18 Cancel Review <!-- awop-requirement-id: REQ-12-20-18 -->
 
 Cancel時に、未確認のGit外部操作または検証Snapshotとの差異を検出した場合、TaskをCANCELINGに保ち、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Executionを無効化してLeaseを解放するため、Cancel ReviewはRunnerの実行枠を消費しない。
 
@@ -228,7 +228,7 @@ Cancel Reviewには「変更を残す」と「キャンセルする」だけを�
 
 Remoteの状態を確認できるまで、TaskをCANCELINGに保ってChange Reservationを解放しない。Cancel ReviewからHuman Gateへの選択肢は表示しない。
 
-### AC-19 Supervisorの実行先
+### AC-19 Supervisorの実行先 <!-- awop-requirement-id: REQ-12-20-19 -->
 
 RequesterがRequestを作成すると、Request整理、質問、Task Contract Draft、初期Task Planの作成は、Requesterが選択した自分のLocal Runner上のSupervisorで実行される。
 
@@ -236,7 +236,7 @@ RequesterがRequestを作成すると、Request整理、質問、Task Contract D
 
 別のユーザーが生成されたTaskを受領すると、そのTaskの実行、Evidence統合、再計画、実行開始後のConflict ReviewはTask AssigneeのRunner上のSupervisorが担当する。
 
-### AC-20 メール招待
+### AC-20 メール招待 <!-- awop-requirement-id: REQ-12-20-20 -->
 
 Project Adminが未登録ユーザーのメールアドレスとRoleを指定すると、Project名とProject内データを含まない招待メールを送信する。
 
@@ -246,7 +246,7 @@ Project Adminが未登録ユーザーのメールアドレスとRoleを指定す
 
 招待の受諾時に発行者がProject Adminでなくなっている場合は参加できない。一つの招待を別のGitHubアカウントから再利用しても、メンバーは追加されない。
 
-### AC-21 外部送信とSecret検査
+### AC-21 外部送信とSecret検査 <!-- awop-requirement-id: REQ-12-20-21 -->
 
 同じRunnerで複数のArtifactが作成されると、Secret ScannerはAI Workerの実行枠を使わず、設定された上限まで並列に検査する。
 
@@ -256,7 +256,7 @@ Project AdminによるAI Providerの許可とRunner OwnerによるProvider Accou
 
 許可していない宛先へのRepository由来Commandの外部通信は拒否する。メール配信サービスには、招待に必要なメールアドレス、URL、Token、確認コード以外のProjectデータを送信しない。
 
-### AC-22 Human Gateの差し戻し
+### AC-22 Human Gateの差し戻し <!-- awop-requirement-id: REQ-12-20-22 -->
 
 承認者がHuman Gateを差し戻すと、不足している情報、必要な作業、提出するEvidence、再提出条件を記録し、判断結果に依存する作業をWAITINGに保つ。
 
@@ -264,7 +264,7 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 
 差し戻し対応Taskの完了後、SupervisorはEvidenceを添えて同じHuman Gateを同じ承認者へ再提出する。Human Gateは自動承認されず、承認者が承認、却下、再度の差し戻し、再エスカレーションのいずれかを選ぶ。
 
-### 20.1 共通の安全確認
+### 20.1 共通の安全確認 <!-- awop-requirement-id: REQ-12-20-23 -->
 
 - 参加していないProjectのIDを指定しても、データやその存在を推測できる情報を取得できない
 - 招待による参加完了前は、招待対象のProject名とProject内データを取得できない

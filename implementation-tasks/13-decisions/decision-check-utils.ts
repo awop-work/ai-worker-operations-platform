@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 const ticketIdPattern = /AWOP-\d{2}-\d{2}(?:-[A-Z0-9]+)*/;
+const requirementIdPattern = /REQ-\d{2}-\d{2}(?:-\d{2})?/;
 const ticketHeadingPattern = new RegExp(
   `^#\\s+(${ticketIdPattern.source})(?=\\s|:|$)`,
   "m",
@@ -65,6 +66,12 @@ export function extractTicketIds(text: unknown): string[] {
   return [...String(text ?? "").matchAll(new RegExp(ticketIdPattern.source, "g"))].map(
     (match) => match[0],
   );
+}
+
+export function extractRequirementIds(text: unknown): string[] {
+  return [
+    ...String(text ?? "").matchAll(new RegExp(requirementIdPattern.source, "g")),
+  ].map((match) => match[0]);
 }
 
 export function extractReferencedTicketIds(text: unknown): string[] {

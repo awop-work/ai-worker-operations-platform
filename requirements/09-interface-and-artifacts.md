@@ -20,7 +20,7 @@ flowchart TB
     SCAN -->|はい| SEND --> STORE --> NEXT
 ```
 
-## 14. Dashboardと操作画面
+## 14. Dashboardと操作画面 <!-- awop-requirement-id: REQ-09-14 -->
 
 ### 14.1 主要画面
 
@@ -69,7 +69,7 @@ Repositoryと基準Branchの登録後、Project Adminに初期解析操作を表
 
 RunnerがOFFLINE、基準Branchが未設定、Repositoryへアクセスできない場合、操作をdisabledにして解除手順を表示する。
 
-## 15. 内部APIと外部連携
+## 15. 内部APIと外部連携 <!-- awop-requirement-id: REQ-09-15 -->
 
 ### 15.1 内部API
 
@@ -125,7 +125,7 @@ Local Runnerは、Providerとの暗号化通信を後から検査する方式に
 
 メール配信サービスへ送る情報は、招待先メールアドレス、招待URL、招待Token、確認コードに限る。Project名とProject内データは送らない。
 
-## 16. Artifact、State、監査
+## 16. Artifact、State、監査 <!-- awop-requirement-id: REQ-09-16 -->
 
 ### 16.1 Control Serverへ保存する情報
 

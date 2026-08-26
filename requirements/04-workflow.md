@@ -28,7 +28,7 @@ flowchart TB
     GATE -->|解決後に再計画| SUP
 ```
 
-## 7. 開発Workflow
+## 7. 開発Workflow <!-- awop-requirement-id: REQ-04-07 -->
 
 ### 7.1 基本フロー
 
