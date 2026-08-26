@@ -88,6 +88,8 @@ W1の共通基盤完了だけでは外部Stagingを開始しない。W25まで�
 | ---------- | ------------------------------------ | --------------------------------------------------------------- |
 | AWOP-01-02 | AWOP-01-07 → AWOP-01-08              | 01-07、01-08の完了と共有契約全体の受け入れ確認                  |
 | AWOP-01-03 | AWOP-01-09 → AWOP-01-10 → AWOP-01-11 | 01-09、01-10、01-11の完了とDB基盤全体の受け入れ確認             |
+| AWOP-02-02 | [AWOP-02-02-D0](./02-project-access/tickets/AWOP-02-02-D0-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-02-D1-membership-lifecycle-audit.md) → [D2](./02-project-access/tickets/AWOP-02-02-D2-project-transaction.md) → [D3](./02-project-access/tickets/AWOP-02-02-D3-project-list-read-model.md) | D0〜D3の完了、Project／Membership／Audit Transaction、一覧の親AC確認 |
+| AWOP-08-01 | [AWOP-08-01-C0](./08-maps/tickets/AWOP-08-01-C0-map-schema-contract.md) → [C1](./08-maps/tickets/AWOP-08-01-C1-map-domain-constraints.md) → [C2](./08-maps/tickets/AWOP-08-01-C2-map-integrity-gate.md) | C0〜C2の完了、Version 0、Project Scope、Map整合性の親AC確認 |
 | AWOP-10-01 | ローカル動作確認Gate → B-07承認 → AWOP-10-10 → AWOP-10-11 | 10-10、10-11の完了、外部Resource承認、Staging全体の受け入れ確認 |
 
 親チケットを依存先に指定する後続チケットは、対応する子チケットGateと親の受け入れ確認が完了するまで開始しない。

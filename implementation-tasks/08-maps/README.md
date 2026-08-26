@@ -19,6 +19,16 @@
 | AWOP-08-09 | [Map Change Approval、Version競合、領域内E2E](./tickets/AWOP-08-09.md) | 10 | AWOP-08-07、AWOP-08-08、AWOP-07-07 |
 | **合計** |  | **80** |  |
 
+## 分割済み子チケット
+
+AWOP-08-01は親の10人日をC0〜C2へ分ける。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
+
+| 親 | 子 | 人日 | 子の依存 |
+| --- | --- | ---: | --- |
+| AWOP-08-01 | [AWOP-08-01-C0](./tickets/AWOP-08-01-C0-map-schema-contract.md) | 4 | AWOP-01-04、AWOP-01-14、AWOP-01-15、AWOP-01-16 |
+| AWOP-08-01 | [AWOP-08-01-C1](./tickets/AWOP-08-01-C1-map-domain-constraints.md) | 3 | AWOP-08-01-C0 |
+| AWOP-08-01 | [AWOP-08-01-C2](./tickets/AWOP-08-01-C2-map-integrity-gate.md) | 3 | AWOP-08-01-C0、AWOP-08-01-C1 |
+
 ## 推奨順
 
 1. AWOP-08-01からAWOP-08-03をIP-08Aとして先行し、File単位のMap入力をIP-07Aへ渡す。
