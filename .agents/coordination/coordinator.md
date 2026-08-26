@@ -34,10 +34,10 @@ Coordinatorは、Workerへ作業を割り当てるだけでなく、Ticketを正
 
 ### Waveの完了ゲート
 
-- Waveは単なる優先順位や依存関係の目印ではなく、先行Waveを完了してから次Waveへ移る運用ゲートとして扱う。
-- 現在Waveの正式Ticketに未完了（`TODO`、`IN_PROGRESS`、`BLOCKED`、`CHANGES_REQUESTED`）が一つでも残る間、次Waveの実装・監査Taskを新規Dispatchしない。
-- 同じWave内では、依存関係と非重複`write_scope`を満たすTaskだけを並行Dispatchする。次Waveの準備が必要でも、先行Wave完了前は調査計画をCoordinator内で保持し、Workerへ開始させない。
-- 先行Waveを完了と呼べるのは、全対象TicketのAcceptance、Evidence、Validation、正式状態をCoordinatorが確認し、`EXECUTION_ORDER.md`へ反映した後だけである。
+- Waveは優先順位と依存関係を整理する単位として扱い、開始可否は対象Ticketの明示依存、先行Gate、実装依存、受入Evidenceで判定する。前のWaveに未完了Ticketがあるだけでは、依存のない後続Waveを停止しない。
+- 対象Waveの正式Ticketに未完了（`TODO`、`IN_PROGRESS`、`BLOCKED`、`CHANGES_REQUESTED`）が残る間は、そのWaveの品質レビュー・完了判定と、その成果に依存する後続Taskを新規Dispatchしない。依存のない後続WaveのTaskは、明示依存とGateを満たす範囲で開始できる。
+- 同じWave内では、依存関係と非重複`write_scope`を満たすTaskだけを並行Dispatchする。
+- Waveを完了と呼べるのは、対象TicketのAcceptance、Evidence、Validation、正式状態をCoordinatorが確認し、`EXECUTION_ORDER.md`へ反映した後だけである。
 
 ## 内部操作
 
