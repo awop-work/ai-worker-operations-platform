@@ -30,6 +30,10 @@
 | AWOP-02-01 | [AWOP-02-01-D2](./tickets/AWOP-02-01-D2-application-session.md) | 3 | AWOP-02-01-D0 |
 | AWOP-02-01 | [AWOP-02-01-D3](./tickets/AWOP-02-01-D3-browser-session-security.md) | 3 | AWOP-02-01-D0、AWOP-02-01-D2 |
 | AWOP-02-01 | [AWOP-02-01-D1](./tickets/AWOP-02-01-D1-github-oauth-identity.md) | 3 | AWOP-02-01-D0、AWOP-02-01-D2、AWOP-02-01-D3 |
+| AWOP-02-02 | [AWOP-02-02-D0](./tickets/AWOP-02-02-D0-persistence-contract.md) | 1 | AWOP-01-03、AWOP-01-04 |
+| AWOP-02-02 | [AWOP-02-02-D1](./tickets/AWOP-02-02-D1-membership-lifecycle-audit.md) | 2 | AWOP-02-02-D0、AWOP-01-17 |
+| AWOP-02-02 | [AWOP-02-02-D2](./tickets/AWOP-02-02-D2-project-transaction.md) | 3 | AWOP-02-02-D1 |
+| AWOP-02-02 | [AWOP-02-02-D3](./tickets/AWOP-02-02-D3-project-list-read-model.md) | 2 | AWOP-02-02-D2 |
 
 ## 推奨順
 

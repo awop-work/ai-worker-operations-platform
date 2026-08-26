@@ -1,6 +1,6 @@
 # AWOP-01-16: Restore Generation Fence
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/01-overview.md` 3.2、`requirements/10-deployment-and-quality.md` 18.3
@@ -43,7 +43,7 @@ Schema、Migration、共有Contract、Backup／Restore処理の変更が必要�
 ## 検証
 
 - [x] Unit Test
-- [ ] Current／stale／future GenerationのDB否定Test
+- [x] Current／stale／future GenerationのDB否定Test
 - [x] `BigInt`境界とTransaction内の一意性確認
 
 ## 実装メモ
@@ -57,3 +57,7 @@ Schema、Migration、共有Contract、Backup／Restore処理の変更が必要�
 Coordinator側でも対象strict TypeScript compile、Unit Test 6件、対象Lint、全体typecheck、`npm run db:validate`、`git diff --check`の成功を確認した。専用loopback `awop_test`が未設定のためDB Integration Test 1件は安全条件でSkipしたが、Taskで許容された未検証範囲として記録されており、SchemaのCurrent Generation Partial Unique IndexとGeneration 0 seedは実差分で確認済みである。
 
 P1 metadata訂正: AWOP-01-16 Summaryと上記Reviewのとおり、DB Integration Test 1件は現行Headで未実行／Skipである。Coordinatorは専用loopback `awop_test`で再実行し、Current／stale／future判定とCleanupのEvidenceを確認した後に、このDB checkboxとTicket statusを再判定する。
+
+P2 metadata更新: Coordinatorは`w3-awop-01-04-db-evidence-rerun-20260827` attempt 2を受け入れ、専用`awop_test`でAWOP-01-16のCurrent／stale／future判定DB Test 1件がPassし、Fixture Cleanupがcleanであることを確認したため、DB検証checkboxとTicket statusを確定した。
+
+- [AWOP-01-04 DB Evidence Rerun Summary](../../../implementation-tasks/summaries/AWOP-01-04/20260826T174129Z-worker-1.md)
