@@ -45,3 +45,9 @@
 ## 実装メモ
 
 一台のVPS構成を直接表現し、Cluster用の抽象化を追加しない。
+
+## Coordinator Review (2026-08-26)
+
+Human Gateで、Staging／本番候補のHTTPS入口はCaddyを採用することを確定した。単一VPS上でCaddyがTLS終端、証明書の取得・更新、HTTPからHTTPSへのRedirect、Next.jsへのReverse Proxyを担当し、Next.jsはlocalhostで単一Processとしてsystemd管理する。Nginx、custom server、Cluster用の抽象化は追加しない。
+
+この記録は構成方針の確定であり、外部VPS、Domain、DNS、TLS証明書、GitHub、Secretへ接続またはResource作成を行ったものではない。B-07承認、外部Resource作成許可、実DomainとStaging設定は未確定である。AWOP-10-10／AWOP-10-11の開始条件は、各Ticketの正式依存と`EXECUTION_ORDER.md`の既存のStaging開始Gate／子チケットGateに従う。
