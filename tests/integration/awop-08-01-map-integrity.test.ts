@@ -29,14 +29,51 @@ const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 const mapMigrationName = "00000000000003_awop_08_01_map_schema";
 const safeCommitSha = "0123456789abcdef0123456789abcdef01234567";
 
+const DATABASE_CONFIGURATION_ERROR_CODE =
+  "AWOP_08_01_DATABASE_CONFIGURATION_INVALID" as const;
+const DATABASE_CONFIGURATION_ERROR_MESSAGE =
+  "C2 database configuration is invalid.";
+const DATABASE_OPERATION_ERROR_MESSAGE = "C2 database operation failed.";
+
+type DatabaseConstraintErrorCode =
+  | "POSTGRES_23503"
+  | "POSTGRES_23514"
+  | "PRISMA_P2003"
+  | "PRISMA_P2004"
+  | "PRISMA_P2014";
+type DatabaseErrorCode =
+  | DatabaseConstraintErrorCode
+  | "DATABASE_CONNECTION_FAILED"
+  | "DATABASE_MIGRATION_MISSING"
+  | "DATABASE_SQL_SYNTAX"
+  | "DATABASE_UNEXPECTED"
+  | "DATABASE_NOT_CONNECTED";
+
+class SafeConfigurationError extends Error {
+  readonly code = DATABASE_CONFIGURATION_ERROR_CODE;
+
+  constructor() {
+    super(DATABASE_CONFIGURATION_ERROR_MESSAGE);
+    this.name = "SafeConfigurationError";
+  }
+}
+
+class SafeDatabaseError extends Error {
+  constructor(readonly code: DatabaseErrorCode) {
+    super(DATABASE_OPERATION_ERROR_MESSAGE);
+    this.name = "SafeDatabaseError";
+  }
+}
+
 function isDedicatedTestDatabaseUrl(value: string | undefined): value is string {
   if (value === undefined) return false;
 
   try {
     const parsed = new URL(value);
+    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "");
     return (
       ["postgres:", "postgresql:"].includes(parsed.protocol) &&
-      localHosts.has(parsed.hostname) &&
+      localHosts.has(hostname) &&
       decodeURIComponent(parsed.pathname.slice(1)) === "awop_test"
     );
   } catch {
@@ -44,14 +81,55 @@ function isDedicatedTestDatabaseUrl(value: string | undefined): value is string 
   }
 }
 
+function createConfigurationError(
+  value: string | undefined,
+): SafeConfigurationError | undefined {
+  return isDedicatedTestDatabaseUrl(value) ? undefined : new SafeConfigurationError();
+}
+
+function readProperty(value: unknown, property: string): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+
+  try {
+    return Reflect.get(value, property);
+  } catch {
+    return undefined;
+  }
+}
+
+function readStringProperty(value: unknown, property: string): string | undefined {
+  const candidate = readProperty(value, property);
+  return typeof candidate === "string" ? candidate : undefined;
+}
+
+function classifyDatabaseError(error: unknown): DatabaseErrorCode {
+  const prismaCode = readStringProperty(error, "code");
+  const metaCode = readStringProperty(readProperty(error, "meta"), "code");
+
+  if (metaCode === "23503") return "POSTGRES_23503";
+  if (metaCode === "23514") return "POSTGRES_23514";
+  if (metaCode === "42P01") return "DATABASE_MIGRATION_MISSING";
+  if (metaCode === "42601") return "DATABASE_SQL_SYNTAX";
+  if (prismaCode === "P2003") return "PRISMA_P2003";
+  if (prismaCode === "P2004") return "PRISMA_P2004";
+  if (prismaCode === "P2014") return "PRISMA_P2014";
+  if (["P1001", "P1002", "P1017"].includes(prismaCode ?? "")) {
+    return "DATABASE_CONNECTION_FAILED";
+  }
+  return "DATABASE_UNEXPECTED";
+}
+
+const configurationError = integrationOptIn
+  ? createConfigurationError(testDatabaseUrl)
+  : undefined;
 const databaseIntegrationAvailable =
-  integrationOptIn && isDedicatedTestDatabaseUrl(testDatabaseUrl);
+  integrationOptIn && configurationError === undefined;
 
 let prisma: PrismaClient | undefined;
 
 function database(): PrismaClient {
   if (prisma === undefined) {
-    throw new Error("database integration is not enabled");
+    throw new SafeDatabaseError("DATABASE_NOT_CONNECTED");
   }
   return prisma;
 }
@@ -71,8 +149,8 @@ async function execute(
 ): Promise<number> {
   try {
     return await client.$executeRawUnsafe(statement, ...values);
-  } catch {
-    throw new Error("database operation failed");
+  } catch (error: unknown) {
+    throw new SafeDatabaseError(classifyDatabaseError(error));
   }
 }
 
@@ -83,21 +161,26 @@ async function query<T extends QueryRow = QueryRow>(
 ): Promise<T[]> {
   try {
     return await client.$queryRawUnsafe<T[]>(statement, ...values);
-  } catch {
-    throw new Error("database query failed");
+  } catch (error: unknown) {
+    throw new SafeDatabaseError(classifyDatabaseError(error));
   }
 }
 
 async function expectDatabaseRejection(
+  expectedCodes: readonly DatabaseConstraintErrorCode[],
   operation: () => Promise<unknown>,
 ): Promise<void> {
-  let rejected = false;
   try {
     await operation();
-  } catch {
-    rejected = true;
+  } catch (error: unknown) {
+    assert.ok(error instanceof SafeDatabaseError);
+    assert.ok(
+      expectedCodes.includes(error.code as DatabaseConstraintErrorCode),
+      `unexpected database error code: ${error.code}`,
+    );
+    return;
   }
-  assert.equal(rejected, true);
+  assert.fail("expected a database constraint rejection");
 }
 
 function expectMapError(
@@ -1130,7 +1213,7 @@ async function assertNegativeCases(
     to: "VERIFIED",
   });
 
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `
       INSERT INTO map_edges (
@@ -1144,7 +1227,7 @@ async function assertNegativeCases(
     fixtures.mapNodeA,
     fixtures.foreignMapNode,
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `
       INSERT INTO map_edges (
@@ -1155,11 +1238,11 @@ async function assertNegativeCases(
     "cross-project-evidence-db",
     fixtures.projectA,
     fixtures.mapVersionA,
-    fixtures.mapNodeA,
     fixtures.mapNodeB,
+    fixtures.mapNodeA,
     fixtures.foreignEvidence,
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `
       INSERT INTO task_impacts (
@@ -1175,7 +1258,7 @@ async function assertNegativeCases(
     json({ status: "old" }),
     json({ status: "new" }),
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `
       INSERT INTO task_impacts (
@@ -1192,7 +1275,7 @@ async function assertNegativeCases(
     json({ status: "new" }),
     fixtures.foreignEvidence,
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `
       INSERT INTO map_version_nodes (
@@ -1206,7 +1289,7 @@ async function assertNegativeCases(
     fixtures.mergedMapNodeA,
     fixtures.foreignMapNode,
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23514"], () => execute(
     client,
     `
       INSERT INTO map_version_nodes (
@@ -1219,7 +1302,7 @@ async function assertNegativeCases(
     fixtures.mapVersionA,
     fixtures.missingMergeMapNodeA,
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `
       INSERT INTO map_edges (
@@ -1234,12 +1317,12 @@ async function assertNegativeCases(
     "deleted-map-node",
   ));
 
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `DELETE FROM evidence WHERE evidence_id = $1`,
     fixtures.evidenceA,
   ));
-  await expectDatabaseRejection(() => execute(
+  await expectDatabaseRejection(["POSTGRES_23503"], () => execute(
     client,
     `DELETE FROM map_version_nodes WHERE map_version_node_id = $1`,
     fixtures.mapVersionNodeA,
@@ -1363,15 +1446,69 @@ async function cleanupFixtures(client: PrismaClient, prefix: string): Promise<vo
   assert.deepEqual(remaining, []);
 }
 
+test("database rejection normalization is fail-closed and safe", () => {
+  assert.equal(
+    classifyDatabaseError({ code: "P2010", meta: { code: "23503", message: "sensitive" } }),
+    "POSTGRES_23503",
+  );
+  assert.equal(
+    classifyDatabaseError({ code: "P2010", meta: { code: "23514", message: "sensitive" } }),
+    "POSTGRES_23514",
+  );
+  assert.equal(
+    classifyDatabaseError({ code: "P2010", meta: { code: "42P01", message: "sensitive" } }),
+    "DATABASE_MIGRATION_MISSING",
+  );
+  assert.equal(
+    classifyDatabaseError({ code: "P2010", meta: { code: "42601", message: "sensitive" } }),
+    "DATABASE_SQL_SYNTAX",
+  );
+  assert.equal(
+    classifyDatabaseError({ code: "P2010", meta: { code: "23505", message: "sensitive" } }),
+    "DATABASE_UNEXPECTED",
+  );
+  assert.equal(classifyDatabaseError({ code: "P1001" }), "DATABASE_CONNECTION_FAILED");
+  assert.equal(classifyDatabaseError({ code: "P2003" }), "PRISMA_P2003");
+  assert.equal(classifyDatabaseError({ code: "P2004" }), "PRISMA_P2004");
+  assert.equal(classifyDatabaseError({ code: "P2014" }), "PRISMA_P2014");
+  assert.equal(classifyDatabaseError(new Error("sensitive")), "DATABASE_UNEXPECTED");
+
+  const safeError = new SafeDatabaseError("POSTGRES_23503");
+  assert.equal(safeError.message, DATABASE_OPERATION_ERROR_MESSAGE);
+  assert.equal(safeError.message.includes("sensitive"), false);
+});
+
+test("unsafe opt-in database targets produce a fixed configuration error", () => {
+  const invalidValues: readonly (string | undefined)[] = [
+    undefined,
+    "not-a-url",
+    "mysql://127.0.0.1/awop_test",
+    "postgresql://example.invalid/awop_test",
+    "postgresql://127.0.0.1/other",
+  ];
+
+  for (const value of invalidValues) {
+    const error = createConfigurationError(value);
+    assert.ok(error instanceof SafeConfigurationError);
+    assert.equal(error.code, DATABASE_CONFIGURATION_ERROR_CODE);
+    assert.equal(error.message, DATABASE_CONFIGURATION_ERROR_MESSAGE);
+  }
+
+  assert.equal(createConfigurationError("postgresql://127.0.0.1/awop_test"), undefined);
+});
+
 before(async () => {
-  if (!databaseIntegrationAvailable) return;
+  if (configurationError !== undefined) {
+    throw configurationError;
+  }
+  if (!databaseIntegrationAvailable || testDatabaseUrl === undefined) return;
   prisma = new PrismaClient({
     datasources: { db: { url: testDatabaseUrl } },
   });
   try {
     await prisma.$connect();
   } catch {
-    throw new Error("database connection failed");
+    throw new SafeDatabaseError("DATABASE_CONNECTION_FAILED");
   }
 });
 
@@ -1379,13 +1516,13 @@ after(async () => {
   try {
     await prisma?.$disconnect();
   } catch {
-    throw new Error("database disconnect failed");
+    throw new SafeDatabaseError("DATABASE_CONNECTION_FAILED");
   }
 });
 
 test(
   "C0 migration and C1 validators enforce Project-scoped Map integrity",
-  { skip: !databaseIntegrationAvailable },
+  { skip: !integrationOptIn },
   async () => {
     const fixtures = createFixtures();
     try {
