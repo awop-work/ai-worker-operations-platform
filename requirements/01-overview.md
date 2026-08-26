@@ -18,7 +18,7 @@ flowchart TB
     Runner -->|許可済みContext| Provider
 ```
 
-## 1. 文書の位置付け
+## 1. 文書の位置付け <!-- awop-requirement-id: REQ-01-01 -->
 
 本書は、複数ユーザーが共有するプロジェクト管理機能と、各ユーザーのPCで動くAI Worker実行環境を組み合わせたサービスの要件定義ドラフトである。
 
@@ -40,7 +40,7 @@ flowchart TB
 
 21.2は未決定事項、21.3は初期リリース対象外の事項として扱う。
 
-## 2. サービスの目的
+## 2. サービスの目的 <!-- awop-requirement-id: REQ-01-02 -->
 
 ### 2.1 解決する問題
 
@@ -77,7 +77,7 @@ Workerによる子Workerの直接起動は、初期リリース後も許可し�
 
 追加Workerが必要な場合、WorkerがRun ControllerへTaskを提案し、Control Serverが起動条件を検査する。
 
-## 3. システム境界
+## 3. システム境界 <!-- awop-requirement-id: REQ-01-03 -->
 
 ### 3.1 管理と実行の分離
 

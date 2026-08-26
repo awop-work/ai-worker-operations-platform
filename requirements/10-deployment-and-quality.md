@@ -28,7 +28,7 @@ flowchart TB
     Artifact --> Backup
 ```
 
-## 17. デプロイ構成
+## 17. デプロイ構成 <!-- awop-requirement-id: REQ-10-17 -->
 
 ### 17.1 初期構成
 
@@ -70,7 +70,7 @@ DBとArtifactはVPS外へバックアップする。
 
 Repository構成、Process分割、排他方式、Docker Composeの使用範囲は、前節までの要件を満たすよう設計段階で決める。
 
-## 18. 非機能要件
+## 18. 非機能要件 <!-- awop-requirement-id: REQ-10-18 -->
 
 ### 18.1 Security
 

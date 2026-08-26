@@ -2,7 +2,7 @@
 
 [要件定義目次](../requirements-draft.md)
 
-## 21. 決定時期別の整理
+## 21. 決定時期別の整理 <!-- awop-requirement-id: REQ-13-21 -->
 
 決定が必要な事項は、決定を遅らせた場合の影響で三つに分ける。
 
@@ -65,7 +65,7 @@
 | C-07 | Task間競合の判断権限をMemberへ委任する機能 | Project Adminが複数Taskの優先順位を判断する |
 | C-08 | Project AdminによるHuman Gateの担当者変更 | 指定された承認者の対応または再エスカレーションを待つ |
 
-## 22. レビュー後の実装前確認
+## 22. レビュー後の実装前確認 <!-- awop-requirement-id: REQ-13-22 -->
 
 A-01からA-24は確定済みとする。Data ModelとSecurity境界は、この確定事項に基づいて設計する。
 
