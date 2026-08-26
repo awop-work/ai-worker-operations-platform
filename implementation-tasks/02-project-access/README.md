@@ -20,9 +20,20 @@
 
 6人日以上のAWOP-02-01〜AWOP-02-07は親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
 
+## 分割済み子チケット
+
+子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。
+
+| 親 | 子 | 人日 | 子の依存 |
+| --- | --- | ---: | --- |
+| AWOP-02-01 | [AWOP-02-01-D0](./tickets/AWOP-02-01-D0-auth-session-boundary.md) | 1 | AWOP-01-02、AWOP-01-03、AWOP-01-06 |
+| AWOP-02-01 | [AWOP-02-01-D2](./tickets/AWOP-02-01-D2-application-session.md) | 3 | AWOP-02-01-D0 |
+| AWOP-02-01 | [AWOP-02-01-D3](./tickets/AWOP-02-01-D3-browser-session-security.md) | 3 | AWOP-02-01-D0、AWOP-02-01-D2 |
+| AWOP-02-01 | [AWOP-02-01-D1](./tickets/AWOP-02-01-D1-github-oauth-identity.md) | 3 | AWOP-02-01-D0、AWOP-02-01-D2、AWOP-02-01-D3 |
+
 ## 推奨順
 
-1. AWOP-02-01とAWOP-02-02を並行して進める。
+1. AWOP-02-01-D0→D2→D3→D1の順で進め、AWOP-02-02とは並行できる。
 2. ProjectとMembershipの確定後にAWOP-02-03、続いてAWOP-02-04を進める。
 3. AWOP-02-05とAWOP-02-06を順に実装し、AWOP-02-07で全操作へProject Scopeを適用する。
 4. IP-13のAction Matrix確定後にAWOP-02-08を結合する。
