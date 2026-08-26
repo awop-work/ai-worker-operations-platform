@@ -9,6 +9,7 @@ import {
   isRepositoryRelativePath,
   parentExclusions,
   parseTraceabilityRows,
+  validateDecisionReferences,
   validateEvidenceDecisionCombination,
   validateExecutedEvidence,
   validateParentExclusions,
@@ -272,6 +273,28 @@ test("changing decision content without updating its hash is rejected", () => {
 test("OPEN accepts only the placeholder decision hash", () => {
   assert.equal(isOpenDecisionHash("-"), true);
   assert.equal(isOpenDecisionHash("sha256:" + "a".repeat(64)), false);
+});
+
+test("Traceability accepts OPEN and APPROVED decision references", () => {
+  const decisionSources = [
+    "## B-01\n- 状態: `OPEN`",
+    "## B-02\n- 状態: `APPROVED`",
+  ].join("\n");
+
+  assert.deepEqual(
+    validateDecisionReferences(
+      "| B-01, B-02 |",
+      decisionSources,
+    ),
+    [],
+  );
+});
+
+test("Traceability rejects unknown decision references", () => {
+  assert.deepEqual(
+    validateDecisionReferences("B-01, B-09", "## B-01\n- 状態: `OPEN`"),
+    ["B-09: missing decision source"],
+  );
 });
 
 test("dependency references expand ticket and area ranges", () => {

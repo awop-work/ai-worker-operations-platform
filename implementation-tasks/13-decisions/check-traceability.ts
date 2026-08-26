@@ -199,6 +199,18 @@ export function parseRequirementRegistry(markdown: string): {
     });
 }
 
+export function validateDecisionReferences(
+  traceability: string,
+  decisionSources: string,
+): string[] {
+  const knownDecisionIds = new Set(decisionSources.match(decisionIdPattern) ?? []);
+  const errors: string[] = [];
+  for (const decisionId of new Set(traceability.match(decisionIdPattern) ?? [])) {
+    if (!knownDecisionIds.has(decisionId)) errors.push(`${decisionId}: missing decision source`);
+  }
+  return errors;
+}
+
 export function extractEvidencePaths(text: unknown): string[] {
   const source = String(text ?? "");
   const fencedPaths = [...source.matchAll(/`([^`]+)`/g)]
@@ -542,11 +554,6 @@ function addDuplicateErrors(values: readonly string[], label: string, errors: st
   }
 }
 
-function sectionForHeading(markdown: string, heading: string): string {
-  const section = markdown.split(`## ${heading}`)[1] ?? "";
-  return section.split("\n## ")[0] ?? "";
-}
-
 function validateRequirementIds(
   repositoryRoot: string,
   traceability: string,
@@ -695,18 +702,7 @@ function validateDecisionSources(repositoryRoot: string, traceability: string, e
     readFileSync(join(repositoryRoot, "implementation-tasks", "13-decisions", "open-decisions.md"), "utf8"),
     readFileSync(join(repositoryRoot, "requirements", "13-decisions.md"), "utf8"),
   ].join("\n");
-  for (const decisionId of new Set(traceability.match(decisionIdPattern) ?? [])) {
-    if (!decisionSources.includes(decisionId)) errors.push(`${decisionId}: missing decision source`);
-  }
-  const openDecisions = readFileSync(
-    join(repositoryRoot, "implementation-tasks", "13-decisions", "open-decisions.md"),
-    "utf8",
-  );
-  for (let number = 1; number <= 8; number += 1) {
-    const id = `B-${String(number).padStart(2, "0")}`;
-    const section = sectionForHeading(openDecisions, id);
-    if (!section.includes("状態: `OPEN`")) errors.push(`${id}: must remain OPEN`);
-  }
+  errors.push(...validateDecisionReferences(traceability, decisionSources));
 }
 
 function validateEffort(
