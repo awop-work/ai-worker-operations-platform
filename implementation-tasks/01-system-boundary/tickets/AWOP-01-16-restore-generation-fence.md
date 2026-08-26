@@ -43,7 +43,7 @@ Schema、Migration、共有Contract、Backup／Restore処理の変更が必要�
 ## 検証
 
 - [x] Unit Test
-- [x] Current／stale／future GenerationのDB否定Test
+- [ ] Current／stale／future GenerationのDB否定Test
 - [x] `BigInt`境界とTransaction内の一意性確認
 
 ## 実装メモ
@@ -55,3 +55,5 @@ Schema、Migration、共有Contract、Backup／Restore処理の変更が必要�
 `w3-awop-01-16-generation-fence-verify-20260824`の読み取り専用検証、保持された実装差分、既存Schema／Migration、Task Summaryを照合して受け入れた。Transaction内のCurrent Generation照合、stale／future／不正値の副作用前拒否、`BigInt`とsafe integer境界、4種の書込みで共通利用できるFence、固定Errorを確認した。
 
 Coordinator側でも対象strict TypeScript compile、Unit Test 6件、対象Lint、全体typecheck、`npm run db:validate`、`git diff --check`の成功を確認した。専用loopback `awop_test`が未設定のためDB Integration Test 1件は安全条件でSkipしたが、Taskで許容された未検証範囲として記録されており、SchemaのCurrent Generation Partial Unique IndexとGeneration 0 seedは実差分で確認済みである。
+
+P1 metadata訂正: AWOP-01-16 Summaryと上記Reviewのとおり、DB Integration Test 1件は現行Headで未実行／Skipである。Coordinatorは専用loopback `awop_test`で再実行し、Current／stale／future判定とCleanupのEvidenceを確認した後に、このDB checkboxとTicket statusを再判定する。

@@ -43,7 +43,7 @@ Schema、Migration、既存Test、共有barrelの変更が必要な場合は実�
 ## 検証
 
 - [x] Context欠落、不一致、境界値のUnit Test
-- [x] 代表的な複合参照の異Project否定DB Test
+- [ ] 代表的な複合参照の異Project否定DB Test
 - [x] Secret、Token、Payload本文、絶対Pathが拒否Errorへ含まれないことの確認
 
 ## 実装メモ
@@ -54,6 +54,8 @@ Schema、Migration、既存Test、共有barrelの変更が必要な場合は実�
 
 指定されたSource／Unit／Integration Testの実差分がWrite Scope内であることを確認した。`PROJECT_SCOPE_DENIED`の固定拒否、Module内Context Token、Project単一参照・親子Relation検査、複合FKの異Project否定を確認した。
 
-専用loopback `awop_test`をreset後、AWOP-01-14 Integration Test 1件を実DBで実行して成功した。対象Unit 5件を含む01-14／01-15の専用Testは合計13件すべて成功し、`npm run typecheck`、`npm run lint`、`npm test`、`npm run db:validate`、`git diff --check`も確認済みである。新規TestのPackage／tsconfig登録は別のRepository統合Taskへ引き継ぐ。
+AWOP-01-14 Summaryの実行記録に従い、対象Unit 5件は成功したが、AWOP-01-14 Integration Test 1件は専用loopback `awop_test`未設定のためSkip／未実行である。`npm run typecheck`、`npm run lint`、`npm test`、`npm run db:validate`、`git diff --check`の結果は維持し、新規TestのPackage／tsconfig登録は別のRepository統合Taskへ引き継ぐ。
+
+P1 metadata訂正: Coordinatorは専用loopback `awop_test`でAWOP-01-14 Integration Testを再実行し、異Project否定とCleanupのEvidenceを確認した後に、このDB checkboxとTicket statusを再判定する。
 
 - [AWOP-01-14 Summary](../../../implementation-tasks/summaries/AWOP-01-14/20260822T171617Z-worker-1.md)

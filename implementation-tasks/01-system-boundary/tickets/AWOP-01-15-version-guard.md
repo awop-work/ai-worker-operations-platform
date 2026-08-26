@@ -43,7 +43,7 @@ Schema、Migration、既存Test、共有barrelの変更が必要な場合は実�
 ## 検証
 
 - [x] Unit Test
-- [x] 2 Clientの同時Expected Version更新DB Test
+- [ ] 2 Clientの同時Expected Version更新DB Test
 - [x] stale／future、変更なし失敗、更新時刻の否定Test
 
 ## 実装メモ
@@ -54,6 +54,8 @@ Schema、Migration、既存Test、共有barrelの変更が必要な場合は実�
 
 指定されたSource／Unit／Integration Testの実差分がWrite Scope内であることを確認した。Expected Version条件、Atomic Updateの影響行数、Version加算、成功時`updatedAt`、stale／future／missingの`VERSION_CONFLICT`統一、Invariant時のfail closedを確認した。
 
-専用loopback `awop_test`をreset後、AWOP-01-15の同時更新およびstale／future拒否Integration Test 2件を実DBで実行して成功した。対象Unit 5件を含む01-14／01-15の専用Testは合計13件すべて成功し、`npm run typecheck`、`npm run lint`、`npm test`、`npm run db:validate`、`git diff --check`も確認済みである。新規TestのPackage／tsconfig登録は別のRepository統合Taskへ引き継ぐ。
+AWOP-01-15 Summaryの実行記録に従い、対象Unit 5件は成功したが、同時更新およびstale／future拒否Integration Test 2件は専用loopback `awop_test`未設定のためSkip／未実行である。`npm run typecheck`、`npm run lint`、`npm test`、`npm run db:validate`、`git diff --check`の結果は維持し、新規TestのPackage／tsconfig登録は別のRepository統合Taskへ引き継ぐ。
+
+P1 metadata訂正: Coordinatorは専用loopback `awop_test`でAWOP-01-15のIntegration Test 2件を再実行し、競合・stale／future拒否・無変更のEvidenceを確認した後に、このDB checkboxとTicket statusを再判定する。
 
 - [AWOP-01-15 Summary](../../../implementation-tasks/summaries/AWOP-01-15/20260822T171719Z-worker-2.md)
