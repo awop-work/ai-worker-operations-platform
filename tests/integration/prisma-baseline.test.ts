@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -21,24 +21,15 @@ function findRepositoryRoot(startDirectory: string): string {
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const projectRoot = findRepositoryRoot(testDirectory);
 const schemaPath = join(projectRoot, "prisma", "schema.prisma");
+const migrationsRoot = join(projectRoot, "prisma", "migrations");
+const baselineMigrationName = "00000000000000_baseline";
 const baselineMigrationPath = join(
-  projectRoot,
-  "prisma",
-  "migrations",
-  "00000000000000_baseline",
-  "migration.sql",
-);
-const forwardMigrationPath = join(
-  projectRoot,
-  "prisma",
-  "migrations",
-  "00000000000001_awop_table_definitions",
+  migrationsRoot,
+  baselineMigrationName,
   "migration.sql",
 );
 const migrationLockPath = join(
-  projectRoot,
-  "prisma",
-  "migrations",
+  migrationsRoot,
   "migration_lock.toml",
 );
 const resetScriptPath = join(
@@ -99,6 +90,13 @@ function extractForeignKeyStatements(sql: string): Set<string> {
   );
 }
 
+function findForwardMigrationPaths(): string[] {
+  return readdirSync(migrationsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== baselineMigrationName)
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((entry) => join(migrationsRoot, entry.name, "migration.sql"));
+}
+
 function assertSetIncludes(
   actual: ReadonlySet<string>,
   expected: ReadonlySet<string>,
@@ -118,8 +116,11 @@ test(
   "the checked-in baseline stays empty while the forward migration tracks the current schema",
   () => {
     const baselineMigration = readFileSync(baselineMigrationPath, "utf8");
-    assert.ok(existsSync(forwardMigrationPath));
-    const forwardMigration = readFileSync(forwardMigrationPath, "utf8");
+    const forwardMigrationPaths = findForwardMigrationPaths();
+    assert.ok(forwardMigrationPaths.length > 0);
+    const forwardMigration = forwardMigrationPaths
+      .map((migrationPath) => readFileSync(migrationPath, "utf8"))
+      .join("\n");
 
     assert.match(baselineMigration, /This is an empty migration/);
     assert.doesNotMatch(baselineMigration, /CREATE TABLE|CREATE INDEX|ALTER TABLE/i);

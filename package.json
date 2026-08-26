@@ -18,7 +18,7 @@
     "build:repository-remaining": "tsc -p tsconfig.repository-remaining.json",
     "build:spikes": "tsc -p tsconfig.spikes.json",
     "build:repository": "npm run build:runner && npm run build:repository-agents && npm run build:repository-maintenance && npm run build:repository-remaining && npm run build:spikes",
-    "start": "next start",
+    "start": "NEXT_MANUAL_SIG_HANDLE=1 next start",
     "start:runner": "node --env-file-if-exists=.env.runner.local dist/local-runner/main.js",
     "db:validate": "DATABASE_URL=\"${DATABASE_URL:-postgresql://localhost:5432/awop_validation?schema=public}\" prisma validate --schema=prisma/schema.prisma",
     "db:generate": "prisma generate --schema=prisma/schema.prisma",
