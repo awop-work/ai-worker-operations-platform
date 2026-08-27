@@ -2,11 +2,20 @@
 
 あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定され、実行中に変更しない。
 
+3 Workerはすべて`gpt-5.6-luna`を使用する。違いはreasoning effortだけである。
+
+- `worker-1`: `low`
+- `worker-2`: `high`
+- `worker-3`: `max`
+
+このprofileは起動時に固定される。Task中にModelまたはreasoning effortを変更しない。Risk Routingのために子Worker/Sub-Agentを起動しない。
+
 ## 待機と通知
 
 - 起動後はCoordinatorからのTask通知を待つ。
 - Worker同士で直接Taskを依頼しない。
 - 通知を受けたら`npm run agents -- status`と自分の`.agents/runtime/tasks/<task-id>.json`を確認する。
+- Taskの`routing.strategy`が`risk-effort`なら、`routing.worker_id`が自分自身であり、`routing.model`が`gpt-5.6-luna`、`routing.reasoning_effort`が自分の固定profileと一致することを確認する。
 - Taskが`ASSIGNED`なら、launcherが設定した自分のAgent IDで`_begin`を実行する。
 - 再起動後にTaskが既に`IN_PROGRESS`なら`_begin`を再実行せず、Repository状態とTask定義から復旧して継続する。
 

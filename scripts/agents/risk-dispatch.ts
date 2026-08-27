@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+import {
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import {
+  formatRiskRoute,
+  materializeRoutedTask,
+  readRiskRouting,
+} from "./risk-routing.js";
+
+const coordinationScript = fileURLToPath(new URL("./coordination.js", import.meta.url));
+
+function runtimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string {
+  const value = String(configured ?? "").trim();
+  if (!value) return resolve(process.cwd(), ".agents/runtime");
+  return isAbsolute(value) ? resolve(value) : resolve(process.cwd(), value);
+}
+
+export function routeDefinitionFile(definitionPath: string): {
+  workerId: "worker-1" | "worker-2" | "worker-3";
+  routedPath: string;
+  summary: string;
+} {
+  const sourcePath = resolve(definitionPath);
+  const source: unknown = JSON.parse(readFileSync(sourcePath, "utf8"));
+  const routed = materializeRoutedTask(source as never);
+  const metadata = readRiskRouting(routed);
+  if (metadata === null) throw new Error("risk routing metadata is missing");
+
+  const inbox = join(runtimeRoot(), "inbox");
+  mkdirSync(inbox, { recursive: true });
+  const routedPath = join(inbox, `.routed-${routed.id}-${process.pid}.json`);
+  writeFileSync(routedPath, `${JSON.stringify(routed, null, 2)}\n`, "utf8");
+
+  return {
+    workerId: metadata.worker_id,
+    routedPath,
+    summary: formatRiskRoute(routed),
+  };
+}
+
+export function main(argv = process.argv.slice(2)): void {
+  try {
+    if (process.env.AWOP_AGENT_ID !== "coordinator") {
+      throw new Error("risk dispatch may only be run by the coordinator");
+    }
+    const definitionPath = argv[0];
+    if (!definitionPath) throw new Error("usage: risk-dispatch <task.json>");
+
+    const routed = routeDefinitionFile(definitionPath);
+    console.log(`risk route: ${routed.summary}`);
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [coordinationScript, "_dispatch", routed.workerId, routed.routedPath],
+        {
+          cwd: process.cwd(),
+          env: process.env,
+          stdio: "inherit",
+        },
+      );
+      if (result.error) throw result.error;
+      process.exitCode = result.status ?? 1;
+    } finally {
+      rmSync(routed.routedPath, { force: true });
+    }
+  } catch (error: unknown) {
+    console.error(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

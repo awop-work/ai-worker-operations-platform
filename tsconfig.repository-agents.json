@@ -23,8 +23,12 @@
     "scripts/agents/coordination-lib.ts",
     "scripts/agents/coordination.ts",
     "scripts/agents/launcher.ts",
+    "scripts/agents/risk-routing.ts",
+    "scripts/agents/risk-dispatch.ts",
+    "scripts/agents/agent-entry.ts",
     "tests/unit/agent-coordination.test.ts",
-    "tests/unit/agent-terminal-launcher.test.ts"
+    "tests/unit/agent-terminal-launcher.test.ts",
+    "tests/unit/agent-risk-routing.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

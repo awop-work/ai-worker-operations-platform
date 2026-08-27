@@ -15,8 +15,6 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 import {
-  WORKER_MODEL,
-  buildModelAgentCommand,
   resolveRepositoryRoot,
   resolveRuntimeRoot,
   resolveWezTermCommand,
@@ -67,23 +65,7 @@ test("macOS app path is used when WezTerm is not on PATH", () => {
   );
 });
 
-test("all workers use the fixed Luna model command", () => {
-  assert.equal(WORKER_MODEL, "gpt-5.6-luna");
-  assert.equal(
-    buildModelAgentCommand("codex"),
-    "codex --model 'gpt-5.6-luna'",
-  );
-  assert.equal(
-    buildModelAgentCommand("custom --selected {model}"),
-    "custom --selected 'gpt-5.6-luna'",
-  );
-  assert.throws(
-    () => buildModelAgentCommand("codex --model gpt-5.6-sol"),
-    /must not pin --model/,
-  );
-});
-
-test("start/status/stop manages four native WezTerm panes with Luna workers", () => {
+test("start/status/stop manages four native WezTerm panes", () => {
   const repositoryRoot = resolveRepositoryRoot();
   const launcherScript = fileURLToPath(new URL("../../scripts/agents/launcher.js", import.meta.url));
   const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
@@ -202,9 +184,7 @@ esac
     const started = run("start");
     assert.equal(started.status, 0, started.stderr);
     assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
-    assert.match(started.stdout, /worker-1: model=gpt-5\.6-luna/);
-    assert.match(started.stdout, /worker-2: model=gpt-5\.6-luna/);
-    assert.match(started.stdout, /worker-3: model=gpt-5\.6-luna/);
+    assert.match(started.stdout, /WezTerm session/);
 
     const startupLines = readFileSync(log, "utf8").split("\n").filter(Boolean);
     const paneCommands = startupLines.filter(
@@ -215,16 +195,13 @@ esac
       assert.ok(line.includes(`export AWOP_RUNTIME_ROOT='${runtime}'`));
       assert.doesNotMatch(line, /\.agents\/runtime/);
     }
-    assert.equal(paneCommands.filter((line) => line.includes("gpt-5.6-luna")).length, 3);
-    assert.equal(paneCommands.some((line) => line.includes("gpt-5.6-terra")), false);
-    assert.equal(paneCommands.some((line) => line.includes("gpt-5.6-sol")), false);
 
     const promptLines = startupLines.filter((line) => line.includes("cli send-text"));
-    assert.ok(promptLines.length >= 7);
-    assert.equal(
-      promptLines.filter((line) => line.includes("pinned to model gpt-5.6-luna")).length,
-      3,
-    );
+    assert.equal(promptLines.length, 4);
+    for (const line of promptLines) {
+      assert.ok(line.includes(runtime));
+      assert.doesNotMatch(line, /\.agents\/runtime/);
+    }
 
     const dispatched = spawnSync(
       process.execPath,
@@ -248,9 +225,7 @@ esac
     const status = run("status");
     assert.equal(status.status, 0, status.stderr);
     assert.match(status.stdout, /Session: RUNNING \(WezTerm\)/);
-    assert.match(status.stdout, /worker-1 model=gpt-5\.6-luna/);
-    assert.match(status.stdout, /worker-2 model=gpt-5\.6-luna/);
-    assert.match(status.stdout, /worker-3 model=gpt-5\.6-luna/);
+    assert.match(status.stdout, /worker-3: IDLE/);
 
     const stopped = run("stop");
     assert.equal(stopped.status, 0, stopped.stderr);
