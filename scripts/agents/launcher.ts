@@ -13,16 +13,23 @@ import {
   COORDINATOR_ID,
   WORKER_IDS,
   type AgentId,
+  type WorkerId,
   buildPaneShellCommand,
   buildRolePrompt,
   selectAgentCommand,
 } from "./coordination-lib.js";
+import {
+  DEFAULT_CODEX_MODELS,
+  MODEL_PROFILE_WORKERS,
+  type ModelProfile,
+} from "./risk-routing.js";
 
 interface SessionMetadata {
   version: number;
   transport: string;
   session_name?: string;
   agent_command?: string;
+  worker_models?: Partial<Record<WorkerId, string>>;
   wezterm_command?: string;
   panes: Partial<Record<AgentId, string>>;
   started_at?: string;
@@ -39,6 +46,18 @@ interface ExecOptions {
   stdio?: "pipe" | "ignore" | "inherit";
   allowFailure?: boolean;
 }
+
+const WORKER_MODEL_PROFILES: Readonly<Record<WorkerId, ModelProfile>> = Object.freeze({
+  "worker-1": "LOW",
+  "worker-2": "MEDIUM",
+  "worker-3": "HIGH",
+});
+
+const CLAUDE_DEFAULT_MODELS: Readonly<Record<ModelProfile, string>> = Object.freeze({
+  LOW: "sonnet",
+  MEDIUM: "sonnet",
+  HIGH: "opus",
+});
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -84,7 +103,7 @@ function sleepSync(ms: number): void {
 }
 
 function shellCommandQuote(value: unknown): string {
-  return `'${String(value).replaceAll("'", `\'"'"\'`)}'`;
+  return `'${String(value).replaceAll("'", `'"'"'`)}'`;
 }
 
 function commandExists(command: string): boolean {
@@ -124,6 +143,44 @@ function saveSessionMetadata(metadata: SessionMetadata): void {
 
 function availableAgentCommands(): string[] {
   return ["codex", "claude"].filter(commandExists);
+}
+
+function commandExecutableName(command: string): string {
+  const executable = command.trim().split(/\s+/u)[0] ?? "";
+  return executable.split(/[\\/]/u).at(-1) ?? executable;
+}
+
+export function resolveRiskModel(
+  profile: ModelProfile,
+  agentCommand: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const configured = env[`AWOP_AGENT_MODEL_${profile}`]?.trim();
+  if (configured) return configured;
+
+  const executable = commandExecutableName(agentCommand);
+  if (executable === "codex") return DEFAULT_CODEX_MODELS[profile];
+  if (executable === "claude") return CLAUDE_DEFAULT_MODELS[profile];
+
+  throw new Error(
+    `AWOP_AGENT_MODEL_${profile} is required for custom agent command: ${executable || "<empty>"}`,
+  );
+}
+
+export function buildModelAgentCommand(agentCommand: string, model: string): string {
+  const base = agentCommand.trim();
+  if (!base) throw new Error("agent command is required");
+  if (!model.trim()) throw new Error("agent model is required");
+
+  if (base.includes("{model}")) {
+    return base.replaceAll("{model}", shellCommandQuote(model.trim()));
+  }
+  if (/(?:^|\s)(?:--model|-m)(?:=|\s)/u.test(base)) {
+    throw new Error(
+      "AWOP_AGENT_COMMAND must not pin --model/-m when risk model routing is enabled; use AWOP_AGENT_MODEL_LOW/MEDIUM/HIGH or a {model} placeholder.",
+    );
+  }
+  return `${base} --model ${shellCommandQuote(model.trim())}`;
 }
 
 export function resolveWezTermCommand({
@@ -274,6 +331,19 @@ function startAgents(): void {
   }
 
   const agentCommand = selectAgentCommand(process.env.AWOP_AGENT_COMMAND, availableAgentCommands());
+  const workerModels = Object.fromEntries(
+    WORKER_IDS.map((workerId) => {
+      const profile = WORKER_MODEL_PROFILES[workerId];
+      return [workerId, resolveRiskModel(profile, agentCommand)];
+    }),
+  ) as Record<WorkerId, string>;
+  const workerCommands = Object.fromEntries(
+    WORKER_IDS.map((workerId) => [
+      workerId,
+      buildModelAgentCommand(agentCommand, workerModels[workerId]),
+    ]),
+  ) as Record<WorkerId, string>;
+
   const panes: Record<AgentId, string> = {
     coordinator: "",
     "worker-1": "",
@@ -292,21 +362,21 @@ function startAgents(): void {
     wezTermCommand,
     ["split-pane", "--pane-id", panes[COORDINATOR_ID], "--right", "--percent", "50"],
     "worker-1",
-    agentCommand,
+    workerCommands["worker-1"],
     runtime,
   );
   panes["worker-2"] = spawnWezTermPane(
     wezTermCommand,
     ["split-pane", "--pane-id", panes[COORDINATOR_ID], "--bottom", "--percent", "50"],
     "worker-2",
-    agentCommand,
+    workerCommands["worker-2"],
     runtime,
   );
   panes["worker-3"] = spawnWezTermPane(
     wezTermCommand,
     ["split-pane", "--pane-id", panes["worker-1"], "--bottom", "--percent", "50"],
     "worker-3",
-    agentCommand,
+    workerCommands["worker-3"],
     runtime,
   );
 
@@ -317,10 +387,11 @@ function startAgents(): void {
   );
 
   const metadata: SessionMetadata = {
-    version: 3,
+    version: 4,
     transport: "wezterm",
     session_name: sessionName(),
     agent_command: agentCommand,
+    worker_models: workerModels,
     wezterm_command: wezTermCommand,
     panes,
     started_at: now(),
@@ -333,8 +404,26 @@ function startAgents(): void {
   for (const agentId of AGENT_IDS) {
     sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId, runtime));
   }
+  sendWezTermMessage(
+    wezTermCommand,
+    panes[COORDINATOR_ID],
+    "Use npm run agents -- _route <task.json> as the normal assignment entrypoint. Risk routing selects exactly one model-profile Worker per task; do not create automatic review/verify stages.",
+  );
+  for (const profile of Object.keys(MODEL_PROFILE_WORKERS) as ModelProfile[]) {
+    const workerId = MODEL_PROFILE_WORKERS[profile];
+    sendWezTermMessage(
+      wezTermCommand,
+      panes[workerId],
+      `Your fixed risk model profile is ${profile}; this pane runs model ${workerModels[workerId]}. Execute each assigned task once and do not spawn child Workers.`,
+    );
+  }
 
   console.log(`started Coordinator + 3 Workers using: ${agentCommand}`);
+  for (const workerId of WORKER_IDS) {
+    console.log(
+      `  ${workerId}: profile=${WORKER_MODEL_PROFILES[workerId]} model=${workerModels[workerId]}`,
+    );
+  }
   console.log(`WezTerm session: ${sessionName()}`);
 
   if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
@@ -372,6 +461,12 @@ function statusAgents(): void {
       metadata?.agent_command ? ` command=${metadata.agent_command}` : ""
     }`,
   );
+  if (metadata?.worker_models) {
+    for (const workerId of WORKER_IDS) {
+      const model = metadata.worker_models[workerId];
+      if (model) console.log(`  ${workerId} model=${model}`);
+    }
+  }
   console.log("Agents");
   console.log(`  coordinator: ${displayState}`);
   delegateToCoordination(["_status"]);
@@ -411,11 +506,14 @@ Requirements:
 
 Optional environment:
   AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm
-  AWOP_AGENT_COMMAND='codex'   # or claude / custom command
+  AWOP_AGENT_COMMAND='codex'   # or claude / custom command; do not pin --model
+  AWOP_AGENT_MODEL_LOW='gpt-5.6-luna'
+  AWOP_AGENT_MODEL_MEDIUM='gpt-5.6-terra'
+  AWOP_AGENT_MODEL_HIGH='gpt-5.6-sol'
   AWOP_AGENT_SESSION='awop-agents'
   AWOP_AGENTS_NO_ATTACH=1
 
-Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
+Custom agent commands may use a {model} placeholder. Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
 
 export function main(argv = process.argv.slice(2)): void {
