@@ -60,14 +60,6 @@ const HARD_RISK_FACTORS = new Set([
   "irreversible_external_write",
 ]);
 
-const HIGH_RISK_FACTORS = new Set([
-  "external_side_effect",
-  "concurrency_state",
-  "shared_contract",
-  "coordination_protocol",
-  "wide_write_scope",
-]);
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -191,17 +183,11 @@ function maxLevel(left: RiskLevel, right: RiskLevel): RiskLevel {
 
 function inferredLevel(factors: readonly string[]): RiskLevel {
   if (factors.some((factor) => HARD_RISK_FACTORS.has(factor))) return "MAX";
-  if (
-    factors.some(
-      (factor) => HIGH_RISK_FACTORS.has(factor) || !HARD_RISK_FACTORS.has(factor),
-    )
-  ) {
-    return "HIGH";
-  }
+  if (factors.length > 0) return "HIGH";
   return "LOW";
 }
 
-export function classifyTaskRisk(taskInput: TaskDefinition): RiskAssessment {
+export function classifyTaskRisk(taskInput: unknown): RiskAssessment {
   const task = validateTaskDefinition(taskInput);
   const explicit = readExplicitRisk(task);
   const factors = [...new Set([...explicit.factors, ...inferFactors(task)])].sort();
@@ -215,7 +201,7 @@ export function classifyTaskRisk(taskInput: TaskDefinition): RiskAssessment {
   });
 }
 
-export function routeTaskByRisk(taskInput: TaskDefinition): RiskRoute {
+export function routeTaskByRisk(taskInput: unknown): RiskRoute {
   const assessment = classifyTaskRisk(taskInput);
   const workerId = RISK_WORKERS[assessment.level];
   return Object.freeze({
@@ -225,7 +211,7 @@ export function routeTaskByRisk(taskInput: TaskDefinition): RiskRoute {
   });
 }
 
-export function materializeRoutedTask(taskInput: TaskDefinition): TaskDefinition {
+export function materializeRoutedTask(taskInput: unknown): TaskDefinition {
   const task = validateTaskDefinition(taskInput);
   const route = routeTaskByRisk(task);
   const routing: RiskRoutingMetadata = Object.freeze({
@@ -248,7 +234,7 @@ export function materializeRoutedTask(taskInput: TaskDefinition): TaskDefinition
 }
 
 export function readRiskRouting(
-  taskInput: TaskDefinition,
+  taskInput: unknown,
 ): RiskRoutingMetadata | null {
   const task = validateTaskDefinition(taskInput);
   const raw = task.routing;
@@ -258,10 +244,16 @@ export function readRiskRouting(
     !isReasoningEffort(raw.reasoning_effort) ||
     !isRiskLevel(raw.risk_level) ||
     !Array.isArray(raw.risk_factors) ||
-    !raw.risk_factors.every((factor) => typeof factor === "string") ||
+    !raw.risk_factors.every((factor) => normalizeFactor(factor) !== null) ||
     !isWorkerId(raw.worker_id)
   ) {
     throw new Error("task.routing risk-effort metadata is invalid");
+  }
+
+  const expectedWorker = RISK_WORKERS[raw.risk_level];
+  const expectedEffort = WORKER_REASONING_EFFORTS[expectedWorker];
+  if (raw.worker_id !== expectedWorker || raw.reasoning_effort !== expectedEffort) {
+    throw new Error("task.routing risk-effort metadata is inconsistent");
   }
 
   return Object.freeze({
@@ -274,7 +266,7 @@ export function readRiskRouting(
   });
 }
 
-export function formatRiskRoute(taskInput: TaskDefinition): string {
+export function formatRiskRoute(taskInput: unknown): string {
   const routed = materializeRoutedTask(taskInput);
   const metadata = readRiskRouting(routed);
   if (metadata === null) throw new Error("risk route metadata was not materialized");
