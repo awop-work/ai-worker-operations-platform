@@ -68,10 +68,6 @@ const archiveDir = join(runtime, "archive");
 const inboxDir = join(runtime, "inbox");
 const launcherScript = fileURLToPath(new URL("./launcher.js", import.meta.url));
 
-type RoutedTaskRecord = TaskRecord & {
-  completed_worker?: WorkerId | null;
-};
-
 type AssignmentNotice = Readonly<{
   taskId: string;
   workerId: WorkerId;
@@ -207,10 +203,6 @@ function notifyAssignment(notice: AssignmentNotice): void {
   );
 }
 
-function notifyAssignments(notices: readonly AssignmentNotice[]): void {
-  for (const notice of notices) notifyAssignment(notice);
-}
-
 function assignTaskInState(
   state: CoordinationState,
   definition: ReturnType<typeof validateTaskDefinition>,
@@ -243,37 +235,7 @@ function assignTaskInState(
     active_task: definition.id,
   };
   persistTask(state.tasks[definition.id]);
-
   return Object.freeze({ taskId: definition.id, workerId, attempt });
-}
-
-function assignAvailableRiskStages(state: CoordinationState): AssignmentNotice[] {
-  const notices: AssignmentNotice[] = [];
-  const candidates = Object.values(state.tasks)
-    .filter((task) => {
-      const routing = readRiskRouteMetadata(task.definition);
-      return (
-        routing !== null &&
-        task.status === "READY" &&
-        task.definition.dependencies.every(
-          (dependency) => state.tasks[dependency]?.status === "ACCEPTED",
-        )
-      );
-    })
-    .sort((left, right) => {
-      const createdDelta = left.created_at.localeCompare(right.created_at);
-      if (createdDelta !== 0) return createdDelta;
-      const leftRoute = readRiskRouteMetadata(left.definition);
-      const rightRoute = readRiskRouteMetadata(right.definition);
-      return (leftRoute?.stage_index ?? 0) - (rightRoute?.stage_index ?? 0);
-    });
-
-  for (const candidate of candidates) {
-    const workerId = selectWorkerForRiskStage(state, candidate.definition);
-    if (workerId === null) continue;
-    notices.push(assignTaskInState(state, candidate.definition, workerId));
-  }
-  return notices;
 }
 
 function commandDispatch(workerIdArg: string | undefined, definitionPath: string | undefined): void {
@@ -287,8 +249,8 @@ function commandDispatch(workerIdArg: string | undefined, definitionPath: string
   withLock(() => {
     const state = loadState();
     const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
-    if (definition.mode === "implement" && readRiskRouteMetadata(definition) === null) {
-      console.warn("WARNING: manual _dispatch bypasses risk-based routing; prefer _route for new implementation tasks");
+    if (readRiskRouteMetadata(definition) === null) {
+      console.warn("WARNING: manual _dispatch bypasses risk-model routing; prefer _route for new tasks");
     }
     notice = assignTaskInState(state, definition, workerId);
     saveState(state);
@@ -307,39 +269,24 @@ function commandRoute(definitionPath: string | undefined): void {
   withLock(() => {
     const state = loadState();
     const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
-    const stages = materializeRiskRoute(definition);
-    routeDescription = formatRiskRoute(stages);
+    const routed = materializeRiskRoute(definition);
+    if (routed.length !== 1) throw new Error("risk-model routing must produce exactly one task");
+    const routedDefinition = routed[0];
+    routeDescription = formatRiskRoute(routed);
 
-    for (const stage of stages) {
-      if (state.tasks[stage.id] !== undefined) {
-        throw new Error(`risk route task already exists: ${stage.id}`);
-      }
+    if (state.tasks[routedDefinition.id] !== undefined) {
+      throw new Error(`risk route task already exists: ${routedDefinition.id}`);
     }
 
-    const firstWorker = selectWorkerForRiskStage(state, stages[0]);
-    if (firstWorker === null) {
-      throw new Error("no eligible IDLE worker is available for the first risk route stage");
-    }
-    assertCanDispatch(state, stages[0], firstWorker);
-
-    const timestamp = now();
-    for (const stage of stages) {
-      state.tasks[stage.id] = {
-        id: stage.id,
-        status: "READY",
-        definition: stage,
-        assigned_worker: null,
-        attempt: 0,
-        last_report: null,
-        review_note: null,
-        archived_at: null,
-        created_at: timestamp,
-        updated_at: timestamp,
-      };
-      persistTask(state.tasks[stage.id]);
+    const workerId = selectWorkerForRiskStage(state, routedDefinition);
+    if (workerId === null) {
+      const metadata = readRiskRouteMetadata(routedDefinition);
+      throw new Error(
+        `model-profile worker is not IDLE: ${metadata?.model_profile ?? "unknown"}`,
+      );
     }
 
-    notice = assignTaskInState(state, stages[0], firstWorker);
+    notice = assignTaskInState(state, routedDefinition, workerId);
     saveState(state);
     console.log(`${routeDescription}; assigned ${notice.taskId} -> ${notice.workerId}`);
   });
@@ -379,7 +326,6 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
 
   let taskId: string | undefined;
   let resultStatus: TaskState | undefined;
-  let resumedAssignments: AssignmentNotice[] = [];
   withLock(() => {
     const state = loadState();
     const report = validateReport(readJson<unknown>(resolve(reportPath)));
@@ -415,29 +361,23 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
     task.updated_at = submittedAt;
     releaseWorker(state, workerId, task.id);
     persistTask(task);
-    resumedAssignments = assignAvailableRiskStages(state);
     saveState(state);
 
     taskId = task.id;
     resultStatus = task.status;
     console.log(`${task.id} -> ${task.status}; ${workerId} is IDLE`);
-    for (const notice of resumedAssignments) {
-      console.log(`resumed risk route ${notice.taskId} -> ${notice.workerId}`);
-    }
   });
 
   notifyAgent(
     COORDINATOR_ID,
-    `${workerId} reported ${taskId} as ${resultStatus}. Inspect the stored report and actual repository diff, then accept, request changes, cancel, or dispatch follow-up work.`,
+    `${workerId} reported ${taskId} as ${resultStatus}. Inspect the stored report and actual repository diff, then accept, request changes, cancel, or route follow-up work.`,
   );
-  notifyAssignments(resumedAssignments);
 }
 
 function commandAccept(taskId: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _accept <task-id>");
 
-  let resumedAssignments: AssignmentNotice[] = [];
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -445,26 +385,14 @@ function commandAccept(taskId: string | undefined): void {
       throw new Error(`${task.id} cannot be accepted from ${task.status}`);
     }
 
-    const completedWorker = task.assigned_worker;
     task.status = "ACCEPTED";
     task.assigned_worker = null;
     task.review_note = null;
     task.updated_at = now();
-    if (completedWorker !== null) {
-      (task as RoutedTaskRecord).completed_worker = completedWorker;
-    }
     persistTask(task);
-
-    resumedAssignments = assignAvailableRiskStages(state);
     saveState(state);
-
     console.log(`accepted ${task.id}`);
-    for (const notice of resumedAssignments) {
-      console.log(`routed ready risk stage ${notice.taskId} -> ${notice.workerId}`);
-    }
   });
-
-  notifyAssignments(resumedAssignments);
 }
 
 function commandRequestChanges(taskId: string | undefined, note: string): void {
@@ -494,7 +422,6 @@ function commandCancel(taskId: string | undefined, note = ""): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _cancel <task-id> [note]");
 
-  let resumedAssignments: AssignmentNotice[] = [];
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -510,15 +437,9 @@ function commandCancel(taskId: string | undefined, note = ""): void {
     task.review_note = note || task.review_note;
     task.updated_at = now();
     persistTask(task);
-    resumedAssignments = assignAvailableRiskStages(state);
     saveState(state);
     console.log(`canceled ${task.id}`);
-    for (const notice of resumedAssignments) {
-      console.log(`resumed risk route ${notice.taskId} -> ${notice.workerId}`);
-    }
   });
-
-  notifyAssignments(resumedAssignments);
 }
 
 function commandValidate(): void {
@@ -557,7 +478,7 @@ function commandStatus(): void {
     const routeLabel =
       routing === null
         ? ""
-        : ` risk=${routing.risk_level} stage=${routing.stage}(${routing.stage_index}/${routing.total_stages})`;
+        : ` risk=${routing.risk_level} model_profile=${routing.model_profile}`;
     console.log(
       `  ${task.id}: ${task.status} mode=${task.definition.mode} worker=${task.assigned_worker ?? "-"} attempt=${task.attempt}${routeLabel}`,
     );
