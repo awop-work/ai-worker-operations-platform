@@ -1,6 +1,6 @@
 # AWOP-02-03-D2: Role／Permission MutationとAudit境界
 
-- 状態：DONE
+- 状態：TODO
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.3

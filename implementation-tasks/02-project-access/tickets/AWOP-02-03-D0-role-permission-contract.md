@@ -1,6 +1,6 @@
 # AWOP-02-03-D0: Role／Permission契約とSchema
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.3
