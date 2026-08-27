@@ -1,0 +1,38 @@
+# AWOP-02-07-D3: Queue／Artifact Scope統合
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：2人日
+- 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
+- 対応AC：20.1共通安全確認
+- 親チケット：AWOP-02-07
+- 依存：AWOP-02-07-D0〜D2、AWOP-06／09のRepository・API・Audit契約
+
+## 目的
+
+06／09が所有するQueue／Artifactの実RepositoryとAPI契約へD0〜D2のProject Scopeを接続し、Browser／Runnerを通した同一判定とDB Evidenceを確認する。
+
+## Write Scope
+
+- `tests/integration/awop-02-07-project-scope.test.ts`
+- Queue／Artifactの実RepositoryにおけるProject Context接続部分は、所有Ticketのファイル作成・受入後にCoordinatorが明示予約する
+- `tsconfig.awop-02-07.json`と`package.json`の専用登録部分は、Coordinatorが共有登録Scopeを明示した場合だけ予約する
+
+存在しないRepositoryやAPIを02-07が先行作成せず、Queue業務状態、Artifact本文、Audit Writerを所有しない。
+
+## 受け入れ条件
+
+- [ ] Queue／Artifactの読み書きが発行済みProject ContextとD0判定を必須とし、Project ID／Record ID／親ID単独で通らない
+- [ ] Task／Queue Entry、Artifact／Task、Artifact／ExecutionのProject不一致を拒否する
+- [ ] Browser／Runnerの同じ入力が同じ判定・外部非開示結果となる
+- [ ] ID列挙、失効Membership、Runner偽装、別Project権限混入でQueue、Artifact、Auditへ成功副作用を残さない
+
+## 検証
+
+- [ ] 専用DBのProject A／B、親子Record、Queue Entry、Artifact MetadataによるIntegration Test
+- [ ] ID列挙、越境、失効、偽装、別Project混入、Rollback、Fixture Cleanup
+- [ ] `npm run lint`、`npm run typecheck`、`npm run check:decisions`、`git diff --check`
+
+## 実装停止条件
+
+AWOP-06／09の実Repository、Transaction、API非開示Error、Audit Append契約と共有Test登録が受入済みになるまで開始しない。

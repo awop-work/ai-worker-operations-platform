@@ -1,0 +1,55 @@
+# AWOP-02-04-D0: Work Area／Capability契約Schema
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：2人日
+- 対応要件：`requirements/02-project-access.md` 4.4
+- 対応AC：AC-06、20.1共通安全確認
+- 親チケット：AWOP-02-04
+- 依存：AWOP-02-02、AWOP-02-03
+
+## 目的
+
+ProjectをRootとするWork Area、単独Capability、一体変更Capability集合の最小永続化契約を、既存のProject／Membership境界へ追加できる形で固定する。
+
+## Write Scope
+
+- `prisma/schema.prisma` のAWOP-02-04追加部分
+- W5のSchema統合後にCoordinatorが指定する新規の前方Migration 1件
+- `src/control-server/persistence/work-area-capability-contract.ts`
+- `tests/unit/work-area-capability-contract.test.ts`
+
+適用済みMigration、Project／Membershipの既存業務Mutation、Role／Permissionの業務Mutation、API、Audit Writer、Task、Runner、UIは変更しない。
+
+## 対象
+
+- [ ] Work Area、User、Projectの境界を表現する最小Schema契約を定義する
+- [ ] 4標準Work AreaとProject内の追加Work Areaを、Schema enumや固定Columnではなくデータ行として表現できるようにする
+- [ ] 単独Capabilityと一体変更Capability集合を、D2の保存・判定へ渡せる契約として表現する
+- [ ] Project複合境界、未知入力、Version不変条件を契約で検証する
+
+## 対象外
+
+- Project作成時の標準Work Area Seed、Capability既定値、Role／Permission認可
+- Work Areaの追加／無効化Mutation、Capability保存、subset Predicate、API、UI、Audit永続化
+- Task／Task Group、Queue、Runner、Map、Human Gate、横断E2E
+- Skill、Proficiency、汎用Rule Engine、既存Migrationの編集
+
+## 受け入れ条件
+
+- [ ] 4標準領域と将来のProject内追加領域を、領域追加ごとのSchema変更なしに表現できる
+- [ ] Work Area、User、Capability集合がProject境界を持ち、Project外のRecordを同じCapabilityへ結合できない
+- [ ] 単独集合と一体変更集合の関係を、D2が検査できる最小入力として定義できる
+- [ ] 未知値、Project越境、負のVersion、不正な関連をfail-closedで拒否できる
+
+## 検証
+
+- [ ] `npm run db:validate`
+- [ ] Prisma Schemaと新規Migrationの構文確認
+- [ ] Work Area／CapabilityのProject境界、未知入力、Version、Roleとの混同を確認するUnit Test
+
+専用DBへのMigration適用、既存Projectの扱い、Fixture CleanupはD3へ残す。Migrationの採番はW5統合後にCoordinatorが指定し、適用済みMigrationは編集しない。
+
+## 実装メモ
+
+要件4.4、A-01、A-11と、Coordinatorが承認したDecisionだけを根拠にする。B-02の未承認のCapability既定値や未設定時の受領可否をSchemaへ埋め込まない。

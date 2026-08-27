@@ -91,14 +91,14 @@
 - Revision: `1`
 - 決定責任者: `運用担当`
 - 必須Review: `Local Runner実装担当`, `Security担当`
-- 期限 / Gate: `AWOP-05-10`の公開ベータ向け配布物作成と配布テストを開始する前。`AWOP-13-04`のSpike結果を判断材料にし、承認されていない配布経路や署名方式を採用しない。
+- 期限 / Gate: `AWOP-05-03-D0`でKeychain itemのaccess・配布Policyを確定する前、`AWOP-05-03-D3`で実macOS Keychain検証を開始する前、かつ`AWOP-05-10`の公開ベータ向け配布物作成と配布テストを開始する前。`AWOP-13-04`のSpike結果を判断材料にし、承認されていない配布経路や署名方式を採用しない。
 - 選択肢または決める項目: 初期リリースの配布形式、配布元、対応macOS版、Code Signingの有無と証明書管理者、notarizationの要否、install・uninstall・手動再配布の手順。
-- 影響チケット: `AWOP-05-10`, `AWOP-13-04`
+- 影響チケット: `AWOP-05-03-D0`, `AWOP-05-03-D3`, `AWOP-05-10`, `AWOP-13-04`
 - 現行初期値: 初期対応OSはmacOSで、LaunchAgent起動、KeychainへのCredential保存、手動再配布を許容する要件がある。Installerと自動Updateは追加機能扱い。配布形式、Code Signing、notarizationは未確定。
 - 最終決定値: 未承認
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
 - Decision Hash: `-`
-- 反映先: `requirements/13-decisions.md`、`requirements/05-local-runner.md` 8.1・8.2、配布Runbook、`AWOP-05-10`。Spikeの制約は`AWOP-13-04`のEvidenceとして参照する。
+- 反映先: `requirements/13-decisions.md`、`requirements/05-local-runner.md` 8.1・8.2、配布Runbook、`AWOP-05-03-D0`、`AWOP-05-03-D3`、`AWOP-05-10`。Spikeの制約は`AWOP-13-04`のEvidenceとして参照する。
 
 ## B-07
 

@@ -35,12 +35,34 @@
 | AWOP-02-02 | [AWOP-02-02-D2](./tickets/AWOP-02-02-D2-project-transaction.md) | 3 | AWOP-02-02-D1 |
 | AWOP-02-02 | [AWOP-02-02-D3](./tickets/AWOP-02-02-D3-project-list-read-model.md) | 2 | AWOP-02-02-D2 |
 
+| AWOP-02-03 | [AWOP-02-03-D0](./tickets/AWOP-02-03-D0-role-permission-contract.md) | 2 | AWOP-02-02、ADR 0007 |
+| AWOP-02-03 | [AWOP-02-03-D1](./tickets/AWOP-02-03-D1-project-authorization-read.md) | 2 | AWOP-02-03-D0 |
+| AWOP-02-03 | [AWOP-02-03-D2](./tickets/AWOP-02-03-D2-role-permission-mutation-audit.md) | 2 | AWOP-02-03-D1 |
+| AWOP-02-03 | [AWOP-02-03-D3](./tickets/AWOP-02-03-D3-api-db-integration.md) | 1 | AWOP-02-03-D2 |
+
+| AWOP-02-04 | [AWOP-02-04-D0](./tickets/AWOP-02-04-D0-work-area-capability-contract.md) | 2 | AWOP-02-02、AWOP-02-03 |
+| AWOP-02-04 | [AWOP-02-04-D1](./tickets/AWOP-02-04-D1-work-area-lifecycle-seed.md) | 2 | AWOP-02-04-D0、AWOP-02-03 |
+| AWOP-02-04 | [AWOP-02-04-D2](./tickets/AWOP-02-04-D2-capability-subset.md) | 2 | AWOP-02-04-D0、AWOP-02-04-D1 |
+| AWOP-02-04 | [AWOP-02-04-D3](./tickets/AWOP-02-04-D3-db-integration.md) | 2 | AWOP-02-04-D0、AWOP-02-04-D1、AWOP-02-04-D2 |
+| AWOP-02-05 | [AWOP-02-05-D0](./tickets/AWOP-02-05-D0-invite-persistence-contract.md) | 2 | AWOP-02-01、AWOP-02-02、AWOP-02-03-D0、W5 Schema統合 |
+| AWOP-02-05 | [AWOP-02-05-D1](./tickets/AWOP-02-05-D1-invite-lifecycle.md) | 2 | AWOP-02-05-D0、AWOP-02-03-D1、Invite Audit契約 |
+| AWOP-02-05 | [AWOP-02-05-D2](./tickets/AWOP-02-05-D2-invite-acceptance-transaction.md) | 3 | AWOP-02-05-D1、AWOP-02-03認可／Membership、AWOP-02-06検証Port |
+| AWOP-02-05 | [AWOP-02-05-D3](./tickets/AWOP-02-05-D3-invite-api-db-integration.md) | 3 | AWOP-02-05-D2、API／Audit契約、W5共有登録 |
+| AWOP-02-06 | [AWOP-02-06-D0](./tickets/AWOP-02-06-D0-confirmation-code-persistence-contract.md) | 2 | AWOP-02-05-D0、共有Schema統合、確認Code設計Gate |
+| AWOP-02-06 | [AWOP-02-06-D1](./tickets/AWOP-02-06-D1-confirmation-code-lifecycle.md) | 2 | AWOP-02-06-D0、試行／再発行上限、Audit分類 |
+| AWOP-02-06 | [AWOP-02-06-D2](./tickets/AWOP-02-06-D2-verification-db-integration.md) | 2 | AWOP-02-06-D1、AWOP-02-01、AWOP-02-05-D0、AWOP-09-10 |
+| AWOP-02-07 | [AWOP-02-07-D0](./tickets/AWOP-02-07-D0-project-scope-contract.md) | 1 | AWOP-01-04、AWOP-02-03-D0 |
+| AWOP-02-07 | [AWOP-02-07-D1](./tickets/AWOP-02-07-D1-browser-project-scope.md) | 2 | AWOP-02-07-D0、AWOP-02-01、AWOP-02-02、AWOP-02-03-D1 |
+| AWOP-02-07 | [AWOP-02-07-D2](./tickets/AWOP-02-07-D2-runner-project-scope.md) | 2 | AWOP-02-07-D0、D1、Runner Principal／Binding契約 |
+| AWOP-02-07 | [AWOP-02-07-D3](./tickets/AWOP-02-07-D3-queue-artifact-integration.md) | 2 | AWOP-02-07-D0〜D2、AWOP-06／09契約 |
+
 ## 推奨順
 
 1. AWOP-02-01-D0→D2→D3→D1の順で進め、AWOP-02-02とは並行できる。
 2. ProjectとMembershipの確定後にAWOP-02-03、続いてAWOP-02-04を進める。
-3. AWOP-02-05とAWOP-02-06を順に実装し、AWOP-02-07で全操作へProject Scopeを適用する。
-4. IP-13のAction Matrix確定後にAWOP-02-08を結合する。
+3. W6ではAWOP-02-05をD0→D1→D2→D3、AWOP-02-07をD0→D1／D2→D3で進める。各子の共有契約が未受入なら開始しない。
+4. AWOP-02-06はW7でD0→D1→D2の順に進め、Verification PortをAWOP-02-05-D2へ接続する。暗号、試行上限、Audit分類は先行Gateとする。
+5. IP-13のAction Matrix確定後にAWOP-02-08を結合する。
 
 ## 領域外
 

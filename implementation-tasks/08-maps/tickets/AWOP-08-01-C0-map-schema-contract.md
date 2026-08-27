@@ -1,6 +1,6 @@
 # AWOP-08-01-C0: Map SchemaとVersion 0契約
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/08-maps.md` 13.1、13.3、13.4、13.6、13.10、13.11
@@ -14,14 +14,14 @@ Project-ownedな空のMap Version 0と、Repository-boundな後続Map Versionを
 
 ## 対象
 
-- [ ] Projectごとに一つのMap root/containerを表し、空のVersion 0をRepositoryなしで表現する
-- [ ] 既存`MapVersion`のRepository、Base Commit SHA、Source Digest必須契約を維持する
-- [ ] Project内で不変IDを持つCanonical Map Nodeと、Versionごとのmembership/snapshotを追加する
-- [ ] Map Edge、Map Change Set、Task ImpactをRelational Recordとして追加する
-- [ ] TaskとNodeを多対多で関連付け、TaskごとのNode複製を避ける
-- [ ] Edge、Task Impact、Evidence参照をProject ID付きForeign Keyで越境拒否する
-- [ ] EvidenceのMap参照をJSONのID配列ではなくRelationalな単一参照として追加する
-- [ ] Node／Edge／Change Set／Task Impactの削除を履歴を壊すCascadeにしない
+- [x] Projectごとに一つのMap root/containerを表し、空のVersion 0をRepositoryなしで表現する
+- [x] 既存`MapVersion`のRepository、Base Commit SHA、Source Digest必須契約を維持する
+- [x] Project内で不変IDを持つCanonical Map Nodeと、Versionごとのmembership/snapshotを追加する
+- [x] Map Edge、Map Change Set、Task ImpactをRelational Recordとして追加する
+- [x] TaskとNodeを多対多で関連付け、TaskごとのNode複製を避ける
+- [x] Edge、Task Impact、Evidence参照をProject ID付きForeign Keyで越境拒否する
+- [x] EvidenceのMap参照をJSONのID配列ではなくRelationalな単一参照として追加する
+- [x] Node／Edge／Change Set／Task Impactの削除を履歴を壊すCascadeにしない
 
 ## Write Scope
 
@@ -40,16 +40,24 @@ MigrationへAnalyzer、Supervisor、Map Change Approvalの意味判断、外部R
 
 ## 受け入れ条件
 
-- [ ] 新規ProjectがRepository未登録でも空のroot Version 0を持てる
-- [ ] Repository-boundなMapVersionは既存の必須基準情報を維持する
-- [ ] Mapの各関連RecordがProjectをまたいで接続できない
-- [ ] Node IDはProject内で安定し、Taskとの関連は多対多である
-- [ ] Evidence参照がRelational Foreign Keyであり、JSON ID配列ではない
+- [x] 新規ProjectがRepository未登録でも空のroot Version 0を持てる
+- [x] Repository-boundなMapVersionは既存の必須基準情報を維持する
+- [x] Mapの各関連RecordがProjectをまたいで接続できない
+- [x] Node IDはProject内で安定し、Taskとの関連は多対多である
+- [x] Evidence参照がRelational Foreign Keyであり、JSON ID配列ではない
 
 ## 検証
 
-- [ ] Prisma Schema validation
-- [ ] Migration適用とRollback／復旧方針の確認
-- [ ] Unit Test：Version 0、状態値、必須列、Relational ref
-- [ ] DB Integration Test：Project Scope、Foreign Key、削除制限
-- [ ] `git diff --check`
+- [x] Prisma Schema validation
+- [x] Migration適用とRollback／復旧方針の確認
+- [x] Unit Test：Version 0、状態値、必須列、Relational ref
+- [x] DB Integration Test：Project Scope、Foreign Key、削除制限
+- [x] `git diff --check`
+
+## Coordinator Review（2026-08-27）
+
+`w4-awop-08-01-c0-map-schema-20260827` のReport、Summary、`codex/w4-awop-08-01` の実差分を照合し、C0の実装Taskを受入れた。変更は既存Migrationを編集せず、新規Forward Migration、Schema、専用Unit／Integration Test、SummaryのScope内に収まっている。
+
+Project-ownedなMapRoot／Version 0とRepository-boundな既存MapVersionを分離し、Canonical NodeとVersion membership、Map Edge、Change Set、Task Impact、Project付きRelational参照、非Cascade削除を確認した。専用`awop_test`でMigration reset後のC0 Integration Test 4件が成功し、Fixture残留がないことを確認した。専用Worktreeへ依存関係を導入後、`npm run check`（147成功、17 Skip、失敗0）、`npm run check:decisions`、`git diff --check`も成功した。
+
+Database resetは専用`awop_test`だけを対象とした直接Migration resetで確認しており、接続値やCredentialは記録していない。MapKind／Evidence Version整合、Merge循環、C1 Domain制約、C2の追加DB Gateは後続Ticketの対象であり、C0の完了条件へ先取りしていない。

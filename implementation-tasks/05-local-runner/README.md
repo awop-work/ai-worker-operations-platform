@@ -43,10 +43,31 @@ P2本体の工数と安全境界の判定を変更せず、OS Credential境界�
 | AWOP-05-01-P2-E3 | [一時App Sandbox Hostの実行可能性検証](./tickets/AWOP-05-01-P2-E3-temporary-sandbox-host-feasibility.md) | 1 | AWOP-05-01-P2 |
 | AWOP-05-01-R1 | [P1／P3対応runtimeと許可先接続の再検証](./tickets/AWOP-05-01-R1-supported-runtime-evidence.md) | 1 | AWOP-05-01-P1、P3 |
 
+### AWOP-05-02 分割済み子チケット
+
+AWOP-05-02の12人日は、Pairing、CLI、Binding／契約統合の3子チケットへ分割する。AWOP-02-03-D0とC0は共有Schemaを変更するため、D0受入後にC0を開始する。
+
+| 子ID | チケット | 工数 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-05-02-C0 | [Pairing Recordと一回限り交換](./tickets/AWOP-05-02-C0-pairing-exchange.md) | 4 | AWOP-02-03-D0、AWOP-05-01-P5、IP-01 |
+| AWOP-05-02-C1 | [Runner CLIと安全なCommand Surface](./tickets/AWOP-05-02-C1-runner-cli.md) | 4 | C0 |
+| AWOP-05-02-C2 | [Runner Bindingと契約統合Gate](./tickets/AWOP-05-02-C2-registration-binding.md) | 4 | C0、C1 |
+
+### AWOP-05-03 分割済み子チケット
+
+AWOP-05-03の10人日は、Keychain契約、保存Adapter、Credential lifecycle、承認済み実macOS Evidenceの4子チケットへ分割する。
+
+| 子ID | チケット | 工数 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-05-03-D0 | [Keychain itemとCredential契約](./tickets/AWOP-05-03-D0-keychain-item-contract.md) | 2 | AWOP-05-02-C2、AWOP-05-01-P5、設計Gate |
+| AWOP-05-03-D1 | [Keychain Credential Store](./tickets/AWOP-05-03-D1-keychain-store.md) | 2 | D0 |
+| AWOP-05-03-D2 | [Credential lifecycleと再認証](./tickets/AWOP-05-03-D2-credential-lifecycle.md) | 3 | D1、AWOP-05-05／10-04／10-05契約 |
+| AWOP-05-03-D3 | [実macOS Keychain Evidence](./tickets/AWOP-05-03-D3-real-macos-evidence.md) | 3 | D0〜D2、B-06、承認済み実機環境 |
+
 ## 推奨順
 
 1. AWOP-05-01-P1〜P4で、対応macOS上の停止、ファイル隔離、通信制御、Resource制限が成立するか確認し、AWOP-05-01-P5で採用方式と安全停止条件を固定する。
-2. AWOP-05-02の登録経路を作り、AWOP-05-03とAWOP-05-07を並行する。
+2. AWOP-05-02の登録経路を受入・統合後、AWOP-05-03をD0→D1→D2→D3で進め、AWOP-05-07とはScopeが重ならない範囲で並行する。
 3. AWOP-05-04とAWOP-05-05を実装し、Runnerの起動とControl Server通信を通す。
 4. AWOP-05-06とAWOP-05-08を閉じてから、AWOP-05-09の切断復旧へ進む。
 5. B-06を確定し、AWOP-05-10で配布物と実機試験を閉じる。
