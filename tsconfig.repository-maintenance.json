@@ -22,6 +22,8 @@
     "implementation-tasks/13-decisions/decision-check-utils.ts",
     "scripts/database/reset-test-database.ts",
     "scripts/quality/check-file-sizes.ts",
+    "scripts/quality/run-compiled-tests.ts",
+    "tests/unit/compiled-test-runner.test.ts",
     "tests/unit/decision-checkers.test.ts",
     "tests/unit/file-size-check.test.ts",
     "tests/unit/reset-test-database.test.ts",
