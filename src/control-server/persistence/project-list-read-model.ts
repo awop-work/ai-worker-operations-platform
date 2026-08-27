@@ -15,12 +15,20 @@ export class ProjectListReadModelError extends Error {
 }
 
 /**
- * The application-session service supplies this handle after authenticating
- * the browser session. The read model deliberately does not accept a User ID
- * from the caller; it resolves the User through the active session row.
+ * The application-session service supplies this authenticated projection after
+ * authenticating the browser session. The read model verifies its identity and
+ * validity attributes against the active session row before resolving the
+ * canonical User for Membership lookup.
  */
 export type ProjectListSession = Readonly<
-  Pick<AuthenticatedApplicationSession, "applicationSessionId">
+  Pick<
+    AuthenticatedApplicationSession,
+    | "applicationSessionId"
+    | "userId"
+    | "restoreGeneration"
+    | "idleExpiresAt"
+    | "absoluteExpiresAt"
+  >
 >;
 
 export type ProjectListRequest = Readonly<{
@@ -35,6 +43,10 @@ export type ProjectListItem = Readonly<{
 }>;
 
 const EMPTY_PROJECT_LIST: readonly ProjectListItem[] = Object.freeze([]);
+
+export type ProjectListReadModelOptions = Readonly<{
+  now?: () => Date;
+}>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -51,19 +63,64 @@ function isOpaqueIdentifier(value: unknown): value is string {
   );
 }
 
-function readApplicationSessionId(value: unknown): string | null {
+function readTimestamp(value: unknown): Date | null {
+  if (!(value instanceof Date)) {
+    return null;
+  }
+
+  try {
+    const timestamp = Date.prototype.getTime.call(value);
+    return Number.isFinite(timestamp) ? new Date(timestamp) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readRestoreGeneration(value: unknown): bigint | null {
+  return typeof value === "bigint" && value >= 0n ? value : null;
+}
+
+function readAuthenticatedSession(value: unknown): ProjectListSession | null {
   if (!isRecord(value)) {
     return null;
   }
 
-  let sessionId: unknown;
+  let applicationSessionId: unknown;
+  let userId: unknown;
+  let restoreGeneration: unknown;
+  let idleExpiresAt: unknown;
+  let absoluteExpiresAt: unknown;
   try {
-    sessionId = value.applicationSessionId;
+    applicationSessionId = value.applicationSessionId;
+    userId = value.userId;
+    restoreGeneration = value.restoreGeneration;
+    idleExpiresAt = value.idleExpiresAt;
+    absoluteExpiresAt = value.absoluteExpiresAt;
   } catch {
     return null;
   }
 
-  return isOpaqueIdentifier(sessionId) ? sessionId : null;
+  const validRestoreGeneration = readRestoreGeneration(restoreGeneration);
+  const validIdleExpiresAt = readTimestamp(idleExpiresAt);
+  const validAbsoluteExpiresAt = readTimestamp(absoluteExpiresAt);
+  if (
+    !isOpaqueIdentifier(applicationSessionId) ||
+    !isOpaqueIdentifier(userId) ||
+    validRestoreGeneration === null ||
+    validIdleExpiresAt === null ||
+    validAbsoluteExpiresAt === null ||
+    validIdleExpiresAt.getTime() > validAbsoluteExpiresAt.getTime()
+  ) {
+    return null;
+  }
+
+  return Object.freeze({
+    applicationSessionId,
+    userId,
+    restoreGeneration: validRestoreGeneration,
+    idleExpiresAt: validIdleExpiresAt,
+    absoluteExpiresAt: validAbsoluteExpiresAt,
+  });
 }
 
 function readSession(value: unknown): unknown {
@@ -107,6 +164,52 @@ function failInvariant(): never {
   throw new ProjectListReadModelError();
 }
 
+type ProjectListSessionSnapshot = Readonly<{
+  userId: string;
+  restoreGeneration: bigint;
+  idleExpiresAt: Date;
+  absoluteExpiresAt: Date;
+}>;
+
+function readSessionSnapshot(value: unknown): ProjectListSessionSnapshot | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  let userId: unknown;
+  let restoreGeneration: unknown;
+  let idleExpiresAt: unknown;
+  let absoluteExpiresAt: unknown;
+  try {
+    userId = value.userId;
+    restoreGeneration = value.restoreGeneration;
+    idleExpiresAt = value.idleExpiresAt;
+    absoluteExpiresAt = value.absoluteExpiresAt;
+  } catch {
+    return null;
+  }
+
+  const validIdleExpiresAt = readTimestamp(idleExpiresAt);
+  const validAbsoluteExpiresAt = readTimestamp(absoluteExpiresAt);
+  const validRestoreGeneration = readRestoreGeneration(restoreGeneration);
+  if (
+    !isOpaqueIdentifier(userId) ||
+    validRestoreGeneration === null ||
+    validIdleExpiresAt === null ||
+    validAbsoluteExpiresAt === null ||
+    validIdleExpiresAt.getTime() > validAbsoluteExpiresAt.getTime()
+  ) {
+    return null;
+  }
+
+  return {
+    userId,
+    restoreGeneration: validRestoreGeneration,
+    idleExpiresAt: validIdleExpiresAt,
+    absoluteExpiresAt: validAbsoluteExpiresAt,
+  };
+}
+
 function toProjectListItem(value: unknown): ProjectListItem {
   if (!isRecord(value)) {
     return failInvariant();
@@ -135,68 +238,121 @@ function toProjectListItem(value: unknown): ProjectListItem {
  * this response shape.
  */
 export class ProjectListReadModel {
-  constructor(private readonly client: PrismaClient) {}
+  private readonly now: () => Date;
+
+  constructor(
+    private readonly client: PrismaClient,
+    options: ProjectListReadModelOptions = {},
+  ) {
+    this.now = options.now ?? (() => new Date());
+  }
 
   async list(input: ProjectListRequest): Promise<readonly ProjectListItem[]> {
-    const sessionId = readApplicationSessionId(readSession(input));
+    const authenticatedSession = readAuthenticatedSession(readSession(input));
     const projectFilter = readProjectFilter(input);
-    if (sessionId === null || projectFilter === null) {
+    if (authenticatedSession === null || projectFilter === null) {
       return EMPTY_PROJECT_LIST;
     }
 
-    const session = await this.client.applicationSession.findFirst({
-      where: {
-        applicationSessionId: sessionId,
-        status: "ACTIVE",
-      },
-      select: {
-        userId: true,
-      },
-    });
-    if (session === null) {
-      return EMPTY_PROJECT_LIST;
-    }
-    if (!isOpaqueIdentifier(session.userId)) {
-      return failInvariant();
-    }
+    try {
+      const session = await this.client.applicationSession.findFirst({
+        where: {
+          applicationSessionId: authenticatedSession.applicationSessionId,
+          status: "ACTIVE",
+        },
+        select: {
+          userId: true,
+          restoreGeneration: true,
+          idleExpiresAt: true,
+          absoluteExpiresAt: true,
+        },
+      });
+      if (session === null) {
+        return EMPTY_PROJECT_LIST;
+      }
 
-    const memberships = await this.client.membership.findMany({
-      where: {
-        userId: session.userId,
-        status: "ACTIVE",
-        leftAt: null,
-        ...(projectFilter === undefined ? {} : { projectId: projectFilter }),
-      },
-      orderBy: {
-        projectId: "asc",
-      },
-      select: {
-        project: {
-          select: {
-            projectId: true,
-            name: true,
+      const sessionSnapshot = readSessionSnapshot(session);
+      if (sessionSnapshot === null) {
+        return failInvariant();
+      }
+      if (
+        sessionSnapshot.userId !== authenticatedSession.userId ||
+        sessionSnapshot.restoreGeneration !== authenticatedSession.restoreGeneration ||
+        sessionSnapshot.idleExpiresAt.getTime() !== authenticatedSession.idleExpiresAt.getTime() ||
+        sessionSnapshot.absoluteExpiresAt.getTime() !== authenticatedSession.absoluteExpiresAt.getTime()
+      ) {
+        return EMPTY_PROJECT_LIST;
+      }
+
+      const currentGeneration = await this.client.restoreGeneration.findFirst({
+        where: { isCurrent: true },
+        select: { generation: true },
+      });
+      const currentGenerationValue =
+        currentGeneration === null
+          ? null
+          : readRestoreGeneration(currentGeneration.generation);
+      if (
+        currentGenerationValue === null ||
+        currentGenerationValue !== sessionSnapshot.restoreGeneration
+      ) {
+        return EMPTY_PROJECT_LIST;
+      }
+
+      const now = readTimestamp(this.now());
+      if (
+        now === null ||
+        now.getTime() >= sessionSnapshot.idleExpiresAt.getTime() ||
+        now.getTime() >= sessionSnapshot.absoluteExpiresAt.getTime()
+      ) {
+        return now === null ? failInvariant() : EMPTY_PROJECT_LIST;
+      }
+
+      const memberships = await this.client.membership.findMany({
+        where: {
+          userId: sessionSnapshot.userId,
+          status: "ACTIVE",
+          leftAt: null,
+          ...(projectFilter === undefined ? {} : { projectId: projectFilter }),
+        },
+        orderBy: {
+          projectId: "asc",
+        },
+        select: {
+          project: {
+            select: {
+              projectId: true,
+              name: true,
+            },
           },
         },
-      },
-    });
+      });
 
-    const seenProjectIds = new Set<string>();
-    const projects: ProjectListItem[] = [];
-    for (const membership of memberships) {
-      const project = toProjectListItem(membership.project);
-      if (seenProjectIds.has(project.projectId)) {
-        continue;
+      const seenProjectIds = new Set<string>();
+      const projects: ProjectListItem[] = [];
+      for (const membership of memberships) {
+        const project = toProjectListItem(membership.project);
+        if (seenProjectIds.has(project.projectId)) {
+          continue;
+        }
+        seenProjectIds.add(project.projectId);
+        projects.push(project);
       }
-      seenProjectIds.add(project.projectId);
-      projects.push(project);
-    }
 
-    return Object.freeze(projects);
+      return Object.freeze(projects);
+    } catch (error: unknown) {
+      if (error instanceof ProjectListReadModelError) {
+        throw error;
+      }
+
+      throw new ProjectListReadModelError();
+    }
   }
 }
 
 export function createProjectListReadModel(
   client: PrismaClient,
+  options: ProjectListReadModelOptions = {},
 ): ProjectListReadModel {
-  return new ProjectListReadModel(client);
+  return new ProjectListReadModel(client, options);
 }

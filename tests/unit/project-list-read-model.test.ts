@@ -3,13 +3,18 @@ import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
 
 import {
+  ProjectListReadModelError,
   ProjectListReadModel,
   type ProjectListRequest,
+  type ProjectListSession,
 } from "../../src/control-server/persistence/project-list-read-model.js";
 
 type SessionSeed = Readonly<{
   userId: string;
   status: string;
+  restoreGeneration: bigint;
+  idleExpiresAt: Date;
+  absoluteExpiresAt: Date;
 }>;
 
 type MembershipSeed = Readonly<{
@@ -25,7 +30,24 @@ type SessionQuery = Readonly<{
     applicationSessionId: string;
     status: string;
   }>;
-  select: Readonly<{ userId: true }>;
+  select: Readonly<{
+    userId: true;
+    restoreGeneration: true;
+    idleExpiresAt: true;
+    absoluteExpiresAt: true;
+  }>;
+}>;
+
+type SessionLookup = Readonly<{
+  userId: string;
+  restoreGeneration: bigint;
+  idleExpiresAt: Date;
+  absoluteExpiresAt: Date;
+}>;
+
+type RestoreGenerationQuery = Readonly<{
+  where: Readonly<{ isCurrent: true }>;
+  select: Readonly<{ generation: true }>;
 }>;
 
 type MembershipQuery = Readonly<{
@@ -37,18 +59,46 @@ type MembershipQuery = Readonly<{
 class FakeProjectListDatabase {
   readonly sessions = new Map<string, SessionSeed>();
   readonly memberships: MembershipSeed[] = [];
+  currentGeneration: bigint | null = 0n;
+  failure: Error | undefined;
   sessionQuery: SessionQuery | undefined;
+  restoreGenerationQuery: RestoreGenerationQuery | undefined;
   membershipQuery: MembershipQuery | undefined;
+  readonly callOrder: string[] = [];
 
   readonly applicationSession = {
-    findFirst: async (query: SessionQuery): Promise<{ userId: string } | null> => {
+    findFirst: async (query: SessionQuery): Promise<SessionLookup | null> => {
+      this.callOrder.push("session");
       this.sessionQuery = query;
+      if (this.failure !== undefined) {
+        throw this.failure;
+      }
       const session = this.sessions.get(query.where.applicationSessionId);
       if (session === undefined || session.status !== query.where.status) {
         return null;
       }
 
-      return { userId: session.userId };
+      return {
+        userId: session.userId,
+        restoreGeneration: session.restoreGeneration,
+        idleExpiresAt: new Date(session.idleExpiresAt.getTime()),
+        absoluteExpiresAt: new Date(session.absoluteExpiresAt.getTime()),
+      };
+    },
+  };
+
+  readonly restoreGeneration = {
+    findFirst: async (
+      query: RestoreGenerationQuery,
+    ): Promise<{ generation: bigint } | null> => {
+      this.callOrder.push("restore-generation");
+      this.restoreGenerationQuery = query;
+      if (this.failure !== undefined) {
+        throw this.failure;
+      }
+      return this.currentGeneration === null
+        ? null
+        : { generation: this.currentGeneration };
     },
   };
 
@@ -56,7 +106,11 @@ class FakeProjectListDatabase {
     findMany: async (query: MembershipQuery): Promise<
       Array<{ project: { projectId: string; name: string } }>
     > => {
+      this.callOrder.push("membership");
       this.membershipQuery = query;
+      if (this.failure !== undefined) {
+        throw this.failure;
+      }
       const userId = query.where.userId;
       const status = query.where.status;
       const leftAt = query.where.leftAt;
@@ -83,25 +137,63 @@ class FakeProjectListDatabase {
 
 function readModel(
   database: FakeProjectListDatabase,
+  now = new Date("2026-08-27T02:00:00.000Z"),
 ): ProjectListReadModel {
   return new ProjectListReadModel(
     database as unknown as PrismaClient,
+    { now: () => new Date(now.getTime()) },
   );
+}
+
+function authenticatedSession(
+  applicationSessionId: string,
+  userId = "user-1",
+  overrides: Partial<ProjectListSession> = {},
+): ProjectListSession {
+  return {
+    applicationSessionId,
+    userId,
+    restoreGeneration: 0n,
+    idleExpiresAt: new Date("2026-08-27T03:00:00.000Z"),
+    absoluteExpiresAt: new Date("2026-08-28T02:00:00.000Z"),
+    ...overrides,
+  };
+}
+
+function sessionSeed(
+  userId = "user-1",
+  status = "ACTIVE",
+  overrides: Partial<ProjectListSession> = {},
+): SessionSeed {
+  const session = authenticatedSession("unused", userId, overrides);
+  return { ...session, status };
 }
 
 function request(
   applicationSessionId: string,
   projectId?: unknown,
+  sessionOverrides: Partial<ProjectListSession> = {},
 ): ProjectListRequest {
   return {
-    session: { applicationSessionId },
+    session: authenticatedSession(
+      applicationSessionId,
+      "user-1",
+      sessionOverrides,
+    ),
     ...(projectId === undefined ? {} : { projectId }),
   };
 }
 
+function clearQueries(database: FakeProjectListDatabase): void {
+  database.sessionQuery = undefined;
+  database.restoreGenerationQuery = undefined;
+  database.membershipQuery = undefined;
+  database.callOrder.length = 0;
+}
+
 test("returns only active memberships for the canonical session User", async () => {
   const database = new FakeProjectListDatabase();
-  database.sessions.set("session-1", { userId: "user-1", status: "ACTIVE" });
+  database.sessions.set("session-1", sessionSeed());
   database.memberships.push(
     {
       userId: "user-1",
@@ -150,6 +242,12 @@ test("returns only active memberships for the canonical session User", async () 
     applicationSessionId: "session-1",
     status: "ACTIVE",
   });
+  assert.deepEqual(database.sessionQuery?.select, {
+    userId: true,
+    restoreGeneration: true,
+    idleExpiresAt: true,
+    absoluteExpiresAt: true,
+  });
   assert.deepEqual(database.membershipQuery?.where, {
     userId: "user-1",
     status: "ACTIVE",
@@ -158,17 +256,23 @@ test("returns only active memberships for the canonical session User", async () 
   assert.deepEqual(database.membershipQuery?.select, {
     project: { select: { projectId: true, name: true } },
   });
+  assert.deepEqual(database.restoreGenerationQuery, {
+    where: { isCurrent: true },
+    select: { generation: true },
+  });
+  assert.deepEqual(database.callOrder, [
+    "session",
+    "restore-generation",
+    "membership",
+  ]);
   assert.deepEqual(Object.keys(result[0] ?? {}), ["projectId", "name"]);
   assert.equal(Object.isFrozen(result), true);
   assert.equal(Object.isFrozen(result[0]), true);
 });
 
-test("ignores a caller-supplied User ID and resolves the User from Session", async () => {
+test("rejects an authenticated Session whose User differs from the canonical row", async () => {
   const database = new FakeProjectListDatabase();
-  database.sessions.set("session-1", {
-    userId: "canonical-user",
-    status: "ACTIVE",
-  });
+  database.sessions.set("session-1", sessionSeed("canonical-user"));
   database.memberships.push({
     userId: "canonical-user",
     projectId: "canonical-project",
@@ -184,21 +288,17 @@ test("ignores a caller-supplied User ID and resolves the User from Session", asy
     leftAt: null,
   });
 
-  const spoofedSession = Object.freeze({
-    applicationSessionId: "session-1",
-    userId: "spoofed-user",
+  const result = await readModel(database).list({
+    session: authenticatedSession("session-1", "spoofed-user"),
   });
-  const result = await readModel(database).list({ session: spoofedSession });
 
-  assert.deepEqual(result, [
-    { projectId: "canonical-project", name: "Canonical Project" },
-  ]);
-  assert.equal(database.membershipQuery?.where.userId, "canonical-user");
+  assert.deepEqual(result, []);
+  assert.equal(database.membershipQuery, undefined);
 });
 
 test("treats an unjoined Project ID as an empty result without an existence lookup", async () => {
   const database = new FakeProjectListDatabase();
-  database.sessions.set("session-1", { userId: "user-1", status: "ACTIVE" });
+  database.sessions.set("session-1", sessionSeed());
   database.memberships.push({
     userId: "user-1",
     projectId: "project-joined",
@@ -221,10 +321,7 @@ test("treats an unjoined Project ID as an empty result without an existence look
 
 test("returns the same empty shape for an invalid filter or inactive Session", async () => {
   const database = new FakeProjectListDatabase();
-  database.sessions.set("session-revoked", {
-    userId: "user-1",
-    status: "REVOKED",
-  });
+  database.sessions.set("session-revoked", sessionSeed("user-1", "REVOKED"));
   database.memberships.push({
     userId: "user-1",
     projectId: "project-joined",
@@ -247,17 +344,105 @@ test("returns the same empty shape for an invalid filter or inactive Session", a
   assert.equal(database.membershipQuery, undefined);
 });
 
+test("does not accept an Application Session ID without authenticated attributes", async () => {
+  const database = new FakeProjectListDatabase();
+  database.sessions.set("session-1", sessionSeed());
+  database.memberships.push({
+    userId: "user-1",
+    projectId: "project-joined",
+    name: "Joined Project",
+    status: "ACTIVE",
+    leftAt: null,
+  });
+
+  const result = await readModel(database).list({
+    session: { applicationSessionId: "session-1" } as unknown as ProjectListSession,
+  });
+
+  assert.deepEqual(result, []);
+  assert.equal(database.sessionQuery, undefined);
+  assert.equal(database.membershipQuery, undefined);
+});
+
+test("rejects expired and stale-generation Sessions before Membership lookup", async () => {
+  const database = new FakeProjectListDatabase();
+  database.sessions.set("idle-expired", sessionSeed());
+  database.sessions.set(
+    "absolute-expired",
+    sessionSeed("user-1", "ACTIVE", {
+      idleExpiresAt: new Date("2026-08-28T01:00:00.000Z"),
+      absoluteExpiresAt: new Date("2026-08-28T02:00:00.000Z"),
+    }),
+  );
+  database.sessions.set("stale-generation", sessionSeed());
+  database.memberships.push({
+    userId: "user-1",
+    projectId: "project-joined",
+    name: "Joined Project",
+    status: "ACTIVE",
+    leftAt: null,
+  });
+
+  assert.deepEqual(
+    await readModel(database, new Date("2026-08-27T03:00:00.000Z")).list(
+      request("idle-expired"),
+    ),
+    [],
+  );
+  assert.equal(database.membershipQuery, undefined);
+
+  clearQueries(database);
+  assert.deepEqual(
+    await readModel(database, new Date("2026-08-28T02:00:00.000Z")).list(
+      request("absolute-expired", undefined, {
+        idleExpiresAt: new Date("2026-08-28T01:00:00.000Z"),
+        absoluteExpiresAt: new Date("2026-08-28T02:00:00.000Z"),
+      }),
+    ),
+    [],
+  );
+  assert.equal(database.membershipQuery, undefined);
+
+  clearQueries(database);
+  database.currentGeneration = 1n;
+  assert.deepEqual(
+    await readModel(database).list(request("stale-generation")),
+    [],
+  );
+  assert.deepEqual(database.callOrder, ["session", "restore-generation"]);
+  assert.equal(database.membershipQuery, undefined);
+});
+
+test("normalizes database failures at the read-model boundary", async () => {
+  const database = new FakeProjectListDatabase();
+  database.failure = new Error();
+
+  await assert.rejects(
+    () => readModel(database).list(request("session-1")),
+    (error: unknown) => {
+      assert.ok(error instanceof ProjectListReadModelError);
+      assert.equal(error.message, "Project list read model invariant violated.");
+      return true;
+    },
+  );
+  assert.equal(database.membershipQuery, undefined);
+});
+
 test("rejects malformed session handles with the same empty result", async () => {
   const database = new FakeProjectListDatabase();
   const model = readModel(database);
 
   assert.deepEqual(
-    await model.list({ session: { applicationSessionId: " " } }),
+    await model.list({
+      session: { applicationSessionId: " " } as ProjectListSession,
+    }),
     [],
   );
   assert.equal(database.sessionQuery, undefined);
   assert.deepEqual(
-    await model.list({ session: { applicationSessionId: "unknown-session" } }),
+    await model.list({
+      session: authenticatedSession("unknown-session"),
+    }),
     [],
   );
   assert.equal(database.membershipQuery, undefined);

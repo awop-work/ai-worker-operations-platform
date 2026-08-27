@@ -6,7 +6,10 @@ import type {
   MembershipAuditAppendInput,
   MembershipAuditAppendPort,
 } from "../../src/control-server/persistence/membership-repository.js";
-import { ProjectListReadModel } from "../../src/control-server/persistence/project-list-read-model.js";
+import {
+  ProjectListReadModel,
+  type ProjectListSession,
+} from "../../src/control-server/persistence/project-list-read-model.js";
 import {
   ProjectRepository,
   type ProjectCreateInput,
@@ -112,7 +115,19 @@ class NoopAuditSink implements MembershipAuditAppendPort {
 async function insertApplicationSession(
   applicationSessionId: string,
   userId: string,
-): Promise<void> {
+  overrides: Readonly<{
+    restoreGeneration?: bigint;
+    idleExpiresAt?: Date;
+    absoluteExpiresAt?: Date;
+  }> = {},
+): Promise<ProjectListSession> {
+  const restoreGeneration = overrides.restoreGeneration ?? 0n;
+  const issuedAt = new Date("2026-08-27T02:45:00.000Z");
+  const lastActivityAt = new Date(issuedAt.getTime());
+  const idleExpiresAt =
+    overrides.idleExpiresAt ?? new Date("2026-08-27T03:15:00.000Z");
+  const absoluteExpiresAt =
+    overrides.absoluteExpiresAt ?? new Date("2026-08-28T02:45:00.000Z");
   await database().applicationSession.create({
     data: {
       applicationSessionId,
@@ -121,14 +136,22 @@ async function insertApplicationSession(
       hmacPurpose: "application-session",
       digestVersion: 1,
       userId,
-      restoreGeneration: 0n,
+      restoreGeneration,
       status: "ACTIVE",
-      issuedAt: new Date("2026-08-27T02:45:00.000Z"),
-      lastActivityAt: new Date("2026-08-27T02:45:00.000Z"),
-      idleExpiresAt: new Date("2026-08-27T03:15:00.000Z"),
-      absoluteExpiresAt: new Date("2026-08-28T02:45:00.000Z"),
+      issuedAt,
+      lastActivityAt,
+      idleExpiresAt,
+      absoluteExpiresAt,
       version: 0,
     },
+  });
+
+  return Object.freeze({
+    applicationSessionId,
+    userId,
+    restoreGeneration,
+    idleExpiresAt: new Date(idleExpiresAt.getTime()),
+    absoluteExpiresAt: new Date(absoluteExpiresAt.getTime()),
   });
 }
 
@@ -278,9 +301,10 @@ test(
     });
 
     const applicationSessionId = nextId("application-session");
-    await insertApplicationSession(applicationSessionId, userId);
-    const model = new ProjectListReadModel(database());
-    const session = { applicationSessionId };
+    const session = await insertApplicationSession(applicationSessionId, userId);
+    const model = new ProjectListReadModel(database(), {
+      now: () => new Date("2026-08-27T02:46:00.000Z"),
+    });
 
     assert.deepEqual(await model.list({ session }), [
       { projectId: activeProjectA, name: "Active Project A" },
@@ -304,6 +328,94 @@ test(
       data: { status: "REVOKED", revokedAt: new Date("2026-08-27T02:46:00.000Z") },
     });
     assert.deepEqual(await model.list({ session }), []);
+  },
+);
+
+test(
+  "rejects expired and stale-generation Sessions before Membership lookup",
+  { skip: !integrationOptIn },
+  async () => {
+    const userId = nextId("session-boundary-user");
+    await insertUser(userId);
+
+    const projectId = nextId("session-boundary-project");
+    fixtureProjects.add(projectId);
+    const projectRepository = new ProjectRepository(
+      database(),
+      new NoopAuditSink(),
+    );
+    await projectRepository.create(
+      createInput(projectId, userId, "Session Boundary Project"),
+    );
+
+    const idleExpired = await insertApplicationSession(
+      nextId("idle-expired-session"),
+      userId,
+      {
+        idleExpiresAt: new Date("2026-08-27T03:00:00.000Z"),
+      },
+    );
+    const absoluteExpired = await insertApplicationSession(
+      nextId("absolute-expired-session"),
+      userId,
+      {
+        idleExpiresAt: new Date("2026-08-28T01:00:00.000Z"),
+        absoluteExpiresAt: new Date("2026-08-28T02:00:00.000Z"),
+      },
+    );
+    const staleGeneration = await insertApplicationSession(
+      nextId("stale-generation-session"),
+      userId,
+    );
+
+    let generationFixtureCreated = false;
+    try {
+      const idleModel = new ProjectListReadModel(database(), {
+        now: () => new Date("2026-08-27T03:00:00.000Z"),
+      });
+      assert.deepEqual(await idleModel.list({ session: idleExpired }), []);
+
+      const absoluteModel = new ProjectListReadModel(database(), {
+        now: () => new Date("2026-08-28T02:00:00.000Z"),
+      });
+      assert.deepEqual(
+        await absoluteModel.list({ session: absoluteExpired }),
+        [],
+      );
+
+      await database().$transaction(async (transaction) => {
+        await transaction.restoreGeneration.update({
+          where: { generation: 0n },
+          data: { isCurrent: false },
+        });
+        await transaction.restoreGeneration.create({
+          data: {
+            generation: 1n,
+            isCurrent: true,
+            activatedAt: new Date("2026-08-27T03:00:00.000Z"),
+            reasonCode: "awop-02-02-d5-test",
+          },
+        });
+      });
+      generationFixtureCreated = true;
+
+      const staleModel = new ProjectListReadModel(database(), {
+        now: () => new Date("2026-08-27T02:46:00.000Z"),
+      });
+      assert.deepEqual(await staleModel.list({ session: staleGeneration }), []);
+    } finally {
+      if (generationFixtureCreated) {
+        await database().$transaction(async (transaction) => {
+          await transaction.restoreGeneration.delete({
+            where: { generation: 1n },
+          });
+          await transaction.restoreGeneration.update({
+            where: { generation: 0n },
+            data: { isCurrent: true },
+          });
+        });
+      }
+    }
   },
 );
 
