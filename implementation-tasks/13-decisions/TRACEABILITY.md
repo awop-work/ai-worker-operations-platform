@@ -90,38 +90,44 @@
 
 ## AWOP-12-01 Test Case Registry
 
+AWOP-12-03では、既存24 canonical Test Case IDを唯一のIdentityとして、実行契約と実行結果を同じRegistryで管理する。Execution ClassはAUTOMATED、REAL_MACOS、MANUAL、ResultはPASS、FAIL、ERROR、NOT_RUNとする。Execution Entry、Pass Criteria、Test Data、Preconditions、Cleanup、Retest Scope、Failure Impactは各Entryの契約値として必須であり、Entryを一意に特定できなければならない。
+
+ResultはEvidence Stateと分離する。NOT_RUNはPLANNEDかつDecision NOT_ACCEPTEDだけを許可し、PASSはEXECUTED、有効なRepository相対Evidence、成功したCleanup、同一Release Candidateを要求する。FAIL、ERROR、Evidence欠落、未承認環境、Cleanup未確認、基準識別子不一致はPASSまたはACCEPTEDへ昇格しない。AC-01は01と02の2 Entryを個別に要求し、両方が条件を満たすまでTargetの受入候補にしない。
+
+Evidence Pathが参照するArtifactはSanitized structured Evidenceに限る。Secret、Credential、Token、Raw Log、完全Diff、絶対Path、未加工Sessionを保存せず、送信または共有の直前に内容・metadata・attachmentを検査する。保持期間・削除・暗号化・外部Backupの具体値はB-04／B-07承認前に固定しない。
+
 このRegistryは、Master TraceabilityのAC行から実行可能なTest Case入口とEvidence記録へ進むための最小の実行台帳である。同じRequirement／ACは複数のTest Case行を持てる。Test Case IDは `TC-12-01-<target>-<連番>` とし、`<target>` は `AC-01`〜`AC-22` または `20-1` とする。
 
 - `Release Candidate` は実行対象の識別子、`Executed At (UTC)` は実行開始または完了を記録するRFC3339 UTC時刻とする。
 - `PLANNED` は未実行で、`Release Candidate`、`Executed At (UTC)`、`Evidence Path` を `-` とする。`PARTIAL` は部分実行またはEvidence不足、`EXECUTED` は対象条件を実行しEvidenceを保存した状態である。
 - `PARTIAL` と `EXECUTED` は実行時のRelease CandidateとUTC時刻を必須とし、`EXECUTED` のEvidence Pathは実在するRepository相対Pathでなければならない。どの状態でも `ACCEPTED` は `EXECUTED` 以外に設定できず、未実行・部分実行・Evidence不足は `NOT_ACCEPTED` のままにする。
 
-| Test Case ID | Target / Requirement ID | Test / coverage entry | Release Candidate | Executed At (UTC) | Evidence Path | Evidence State | Decision |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `TC-12-01-AC-01-01` | AC-01 / REQ-12-20-01 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-01-02` | AC-01 / REQ-12-20-01 | `AWOP-12-08` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-02-01` | AC-02 / REQ-12-20-02 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-03-01` | AC-03 / REQ-12-20-03 | `AWOP-12-04` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-04-01` | AC-04 / REQ-12-20-04 | `AWOP-12-04` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-05-01` | AC-05 / REQ-12-20-05 | `AWOP-12-02` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-06-01` | AC-06 / REQ-12-20-06 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-07-01` | AC-07 / REQ-12-20-07 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-08-01` | AC-08 / REQ-12-20-08 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-09-01` | AC-09 / REQ-12-20-09 | `AWOP-12-02` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-10-01` | AC-10 / REQ-12-20-10 | `AWOP-12-07` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-11-01` | AC-11 / REQ-12-20-11 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-12-01` | AC-12 / REQ-12-20-12 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-13-01` | AC-13 / REQ-12-20-13 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-14-01` | AC-14 / REQ-12-20-14 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-15-01` | AC-15 / REQ-12-20-15 | `AWOP-12-04` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-16-01` | AC-16 / REQ-12-20-16 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-17-01` | AC-17 / REQ-12-20-17 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-18-01` | AC-18 / REQ-12-20-18 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-19-01` | AC-19 / REQ-12-20-19 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-20-01` | AC-20 / REQ-12-20-20 | `AWOP-12-02` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-21-01` | AC-21 / REQ-12-20-21 | `AWOP-12-07` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-22-01` | AC-22 / REQ-12-20-22 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-20-1-01` | 20.1 / REQ-12-20-23 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
+| Test Case ID | Target / Requirement ID | Test / coverage entry | Execution Class | Execution Entry | Pass Criteria | Test Data | Preconditions | Cleanup | Retest Scope | Failure Impact | Result | Release Candidate | Executed At (UTC) | Evidence Path | Evidence State | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `TC-12-01-AC-01-01` | AC-01 / REQ-12-20-01 | `AWOP-12-03` | AUTOMATED | TC-12-01-AC-01-01 registry checker | Canonical IDとMember-only Projectionの公開範囲を検証し未承認公開を拒否 | synthetic project member fixture | compiled checker and synthetic fixture ready | CLEANUP_REQUIRED: fixture prefix and generated report removed | TC-12-01-AC-01-01; AC-01 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-01-02` | AC-01 / REQ-12-20-01 | `AWOP-12-08` | AUTOMATED | TC-12-01-AC-01-02 aggregate report checker | 同一RCの全EntryとEvidence欠落を集約し欠落時は受入不可 | synthetic RC evidence index | compiled checker and source entries available | CLEANUP_REQUIRED: generated report fixture removed | TC-12-01-AC-01-02; AC-01 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-02-01` | AC-02 / REQ-12-20-02 | `AWOP-12-06` | MANUAL | TC-12-01-AC-02-01 manual procedure demo | RequestからDONEまでのVerifier、Evaluator、Remote、連続Demo成功を確認 | synthetic demo project | manual procedure and approved demo environment ready | CLEANUP_REQUIRED: demo fixture and local remote removed | TC-12-01-AC-02-01; AC-02 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-03-01` | AC-03 / REQ-12-20-03 | `AWOP-12-04` | AUTOMATED | TC-12-01-AC-03-01 claim race test | 同時Claimで有効なReservationを一件だけ成立させ敗者理由を確認 | synthetic concurrent claims | compiled test barrier and isolated database ready | CLEANUP_REQUIRED: claim fixture and database rows removed | TC-12-01-AC-03-01; AC-03; AC-07; AC-15 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-04-01` | AC-04 / REQ-12-20-04 | `AWOP-12-04` | AUTOMATED | TC-12-01-AC-04-01 conflict gate test | 仕様競合で後続Taskを停止し理由とHuman Gateを保持 | synthetic specification conflict | compiled checker and conflict fixture ready | CLEANUP_REQUIRED: conflict fixture and gate record removed | TC-12-01-AC-04-01; AC-04; AC-11; AC-22 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-05-01` | AC-05 / REQ-12-20-05 | `AWOP-12-02` | AUTOMATED | TC-12-01-AC-05-01 repository coordination test | 登録済みRepositoryの協調変更と未登録依存の保留を決定的に確認 | synthetic repository graph | compiled test and registered repository fixture ready | CLEANUP_REQUIRED: repository fixture and local remote removed | TC-12-01-AC-05-01; AC-05; AC-09; AC-15 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-06-01` | AC-06 / REQ-12-20-06 | `AWOP-12-03` | AUTOMATED | TC-12-01-AC-06-01 capability checker | Capability組合せとWork Area無効化を検証し安全な分割だけを許可 | synthetic capability matrix | compiled checker and capability fixture ready | CLEANUP_REQUIRED: capability fixture removed | TC-12-01-AC-06-01; AC-06; AC-19 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-07-01` | AC-07 / REQ-12-20-07 | `AWOP-12-05` | AUTOMATED | TC-12-01-AC-07-01 waiting state test | Dependency WAITING中にExecution枠を解放しRunnerとReservationを保持 | synthetic dependency and runner fixture | compiled test and checkpoint fixture ready | CLEANUP_REQUIRED: waiting fixture and reservation removed | TC-12-01-AC-07-01; AC-07; AC-08; AC-18 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-08-01` | AC-08 / REQ-12-20-08 | `AWOP-12-05` | REAL_MACOS | TC-12-01-AC-08-01 macOS runner procedure | Heartbeat、OFFLINE、停止、Checkpoint、同じRunnerの新Executionを確認 | synthetic runner disconnect scenario | approved macOS runner and controlled process group ready | CLEANUP_REQUIRED: process group, worktree, and runner fixture removed | TC-12-01-AC-08-01; AC-07; AC-08; AC-17; AC-18 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-09-01` | AC-09 / REQ-12-20-09 | `AWOP-12-02` | AUTOMATED | TC-12-01-AC-09-01 baseline map test | 合成Repositoryから初期Map、Impact、管理者確認、増分Mapを検証 | synthetic TypeScript repository | compiled test and map fixture ready | CLEANUP_REQUIRED: map fixture and generated graph removed | TC-12-01-AC-09-01; AC-09; AC-12; AC-14 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-10-01` | AC-10 / REQ-12-20-10 | `AWOP-12-07` | AUTOMATED | TC-12-01-AC-10-01 private boundary checker | Private Repository由来の不要な外部送信を拒否し選択Artifactだけを扱う | synthetic private repository fixture | compiled checker and outbound scan fixture ready | CLEANUP_REQUIRED: outbound fixture and selected attachment removed | TC-12-01-AC-10-01; AC-10; AC-21; AC-20.1 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-11-01` | AC-11 / REQ-12-20-11 | `AWOP-12-03` | MANUAL | TC-12-01-AC-11-01 manual gate procedure | Human Gateの停止範囲、理由、選択肢、Evidence、履歴を確認 | synthetic human gate case | manual procedure and reviewer confirmation available | CLEANUP_REQUIRED: gate fixture and review record retained per policy | TC-12-01-AC-11-01; AC-11; AC-16; AC-22 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-12-01` | AC-12 / REQ-12-20-12 | `AWOP-12-06` | AUTOMATED | TC-12-01-AC-12-01 impact approval test | Verified ImpactとMap変更の一致時だけ自動更新し不確実時はApprovalへ送る | synthetic map impact versions | compiled test and approved map fixture ready | CLEANUP_REQUIRED: map versions and approval fixture removed | TC-12-01-AC-12-01; AC-09; AC-12; AC-14 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-13-01` | AC-13 / REQ-12-20-13 | `AWOP-12-06` | MANUAL | TC-12-01-AC-13-01 manual finalizer procedure | Verifier、Evaluator、Snapshot、Operation ID、外部書込禁止を確認 | synthetic finalizer case | manual procedure and reviewer confirmation available | CLEANUP_REQUIRED: finalizer fixture and local snapshot removed | TC-12-01-AC-13-01; AC-13; AC-14; AC-18 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-14-01` | AC-14 / REQ-12-20-14 | `AWOP-12-06` | MANUAL | TC-12-01-AC-14-01 manual remote procedure | Draft PRからREVIEW、Integration Evidence、基準Branch、DONE条件を確認 | synthetic local remote case | manual procedure and approved local remote available | CLEANUP_REQUIRED: local remote and integration fixture removed | TC-12-01-AC-14-01; AC-02; AC-12; AC-13 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-15-01` | AC-15 / REQ-12-20-15 | `AWOP-12-04` | AUTOMATED | TC-12-01-AC-15-01 conflict engine test | 同一入力の決定性とConflict、Explore、Human Gate分岐を検証 | synthetic registered repository set | compiled test and deterministic fixture ready | CLEANUP_REQUIRED: repository set and conflict records removed | TC-12-01-AC-15-01; AC-03; AC-04; AC-05 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-16-01` | AC-16 / REQ-12-20-16 | `AWOP-12-03` | MANUAL | TC-12-01-AC-16-01 manual explore procedure | ExploreのFacts、Hypotheses、Unknowns、Evidenceと次Actionを確認 | synthetic explore task | manual procedure and supervisor reviewer available | CLEANUP_REQUIRED: explore fixture and review record retained per policy | TC-12-01-AC-16-01; AC-11; AC-15; AC-22 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-17-01` | AC-17 / REQ-12-20-17 | `AWOP-12-05` | AUTOMATED | TC-12-01-AC-17-01 restore generation test | Restore Generation更新後に旧Session、Command、Resultを拒否 | synthetic restore generation case | compiled test and restore fixture ready | CLEANUP_REQUIRED: restore fixture and stale records removed | TC-12-01-AC-17-01; AC-08; AC-18; AC-20.1 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-18-01` | AC-18 / REQ-12-20-18 | `AWOP-12-05` | MANUAL | TC-12-01-AC-18-01 manual cancel procedure | CANCELING中のReservation、二択Review、Remote確認後の完了を確認 | synthetic cancellation case | manual procedure and reviewer confirmation available | CLEANUP_REQUIRED: cancellation fixture and local changes removed | TC-12-01-AC-18-01; AC-13; AC-14; AC-18 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-19-01` | AC-19 / REQ-12-20-19 | `AWOP-12-03` | MANUAL | TC-12-01-AC-19-01 manual runner selection | Requesterが選択したRunnerとUnavailable時のWAITINGを確認 | synthetic runner selection case | manual procedure and requester reviewer available | CLEANUP_REQUIRED: runner selection fixture removed | TC-12-01-AC-19-01; AC-02; AC-06 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-20-01` | AC-20 / REQ-12-20-20 | `AWOP-12-02` | MANUAL | TC-12-01-AC-20-01 manual invitation procedure | Invite期限、OAuth、Email Code、Identity、取消を最小Payloadで確認 | synthetic invitation identity case | manual procedure and individually approved mail environment available | CLEANUP_REQUIRED: invitation, code, and identity fixture removed | TC-12-01-AC-20-01; AC-01; AC-20.1 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-21-01` | AC-21 / REQ-12-20-21 | `AWOP-12-07` | REAL_MACOS | TC-12-01-AC-21-01 macOS egress scanner | Secret Scanner、許可先境界、不許可Artifactの隔離を確認 | synthetic egress and scan fixture | approved macOS runner and controlled egress boundary ready | CLEANUP_REQUIRED: scanner fixture and isolated artifact removed | TC-12-01-AC-21-01; AC-10; AC-20.1 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-22-01` | AC-22 / REQ-12-20-22 | `AWOP-12-03` | MANUAL | TC-12-01-AC-22-01 manual gate return procedure | 差し戻し理由、対応Task、Evidence、同じGateへの再提出を確認 | synthetic returned gate case | manual procedure and approver reviewer available | CLEANUP_REQUIRED: gate return fixture and review record retained per policy | TC-12-01-AC-22-01; AC-04; AC-11; AC-16 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-20-1-01` | 20.1 / REQ-12-20-23 | `AWOP-12-05` | MANUAL | TC-12-01-20-1-01 manual safety procedure | 未知Repository、重複Operation、旧Execution、復元、不要送信を横断確認 | synthetic common safety fixture | manual procedure and reviewer confirmation available | CLEANUP_REQUIRED: all synthetic safety fixtures removed | TC-12-01-20-1-01; AC-08; AC-10; AC-17; AC-20.1 | TARGET_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
 
 ### P0章の実装・検証Coverage
 
@@ -180,14 +186,38 @@
 
 ## P0工数の正規化
 
-`implementation-plan.md` 4.2と同じ前提でCheckerが再集計する。P0の生集計は1032人日、親子重複を除いた正規化値は983人日、標準950人日との差分は+33人日である。P1の8チケット20人日はP0集計へ含めない。
+`implementation-plan.md` 4.2の標準工数・責務境界を前提に、Checkerが現行の正式Ticketから再集計する。P0の生集計は1092人日、親子重複を除いた正規化値は983人日、標準950人日との差分は+33人日である。P1の8チケット20人日はP0集計へ含めない。
+
+| IP | 標準工数 | P0生集計 | 親子重複除外 | P0正規化 | 差分 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| IP-01 | 35 | 62 | 5 | 57 | +22 |
+| IP-02 | 60 | 116 | 56 | 60 | 0 |
+| IP-03 | 45 | 45 | 0 | 45 | 0 |
+| IP-04 | 160 | 160 | 0 | 160 | 0 |
+| IP-05 | 130 | 171 | 38 | 133 | +3 |
+| IP-06 | 45 | 45 | 0 | 45 | 0 |
+| IP-07 | 125 | 125 | 0 | 125 | 0 |
+| IP-08 | 80 | 90 | 10 | 80 | 0 |
+| IP-09 | 115 | 115 | 0 | 115 | 0 |
+| IP-10 | 75 | 83 | 0 | 83 | +8 |
+| IP-11 | 25 | 25 | 0 | 25 | 0 |
+| IP-12 | 25 | 25 | 0 | 25 | 0 |
+| IP-13 | 30 | 30 | 0 | 30 | 0 |
+| **合計** | **950** | **1092** | **109** | **983** | **+33** |
 
 | Parent excluded | Excluded days | Replacement children | Reason |
 | --- | ---: | --- | --- |
 | `AWOP-01-06` | 5 | `AWOP-01-06-D0`, `AWOP-01-06-D1`, `AWOP-01-06-PROP` | 未実施ACを子Ticketへ移管 |
 | `AWOP-02-01` | 10 | `AWOP-02-01-D0`, `AWOP-02-01-D1`, `AWOP-02-01-D2`, `AWOP-02-01-D3` | OAuth／Application Session親Ticketを4子へ分割 |
 | `AWOP-02-02` | 8 | `AWOP-02-02-D0`, `AWOP-02-02-D1`, `AWOP-02-02-D2`, `AWOP-02-02-D3` | Project／Membership親Ticketを4子へ分割 |
+| `AWOP-02-03` | 7 | `AWOP-02-03-D0`, `AWOP-02-03-D1`, `AWOP-02-03-D2`, `AWOP-02-03-D3` | Role／操作権限親Ticketを4子へ分割 |
+| `AWOP-02-04` | 8 | `AWOP-02-04-D0`, `AWOP-02-04-D1`, `AWOP-02-04-D2`, `AWOP-02-04-D3` | Work Area／Capability親Ticketを4子へ分割 |
+| `AWOP-02-05` | 10 | `AWOP-02-05-D0`, `AWOP-02-05-D1`, `AWOP-02-05-D2`, `AWOP-02-05-D3` | Invite lifecycle親Ticketを4子へ分割 |
+| `AWOP-02-06` | 6 | `AWOP-02-06-D0`, `AWOP-02-06-D1`, `AWOP-02-06-D2` | 確認Code親Ticketを3子へ分割 |
+| `AWOP-02-07` | 7 | `AWOP-02-07-D0`, `AWOP-02-07-D1`, `AWOP-02-07-D2`, `AWOP-02-07-D3` | Project Scope認可親Ticketを4子へ分割 |
 | `AWOP-05-01` | 16 | `AWOP-05-01-P1`〜`P5` | Spike本体を子Ticketへ分割 |
+| `AWOP-05-02` | 12 | `AWOP-05-02-C0`, `AWOP-05-02-C1`, `AWOP-05-02-C2` | Runner CLI／Pairing親Ticketを3子へ分割 |
+| `AWOP-05-03` | 10 | `AWOP-05-03-D0`, `AWOP-05-03-D1`, `AWOP-05-03-D2`, `AWOP-05-03-D3` | Keychain／Credential lifecycle親Ticketを4子へ分割 |
 | `AWOP-08-01` | 10 | `AWOP-08-01-C0`, `AWOP-08-01-C1`, `AWOP-08-01-C2` | Map Schema親Ticketを3子へ分割 |
 
-`AWOP-05-01-P2-E1`〜`E3` と `AWOP-05-01-R1` は受入Evidence支援の追加工数であり、上記の除外対象ではない。正規化値は承認済み見積もりではなく、B-01〜B-08、実測、AC実行結果の反映前の監査値である。
+各除外は、現行Ticketの親見積もりと親Ticketの正式な分割表から導出した子Ticketの合計が一致する場合だけ適用する。表で`P0工数対象外`と明記されたWave品質レビュー追補は置換集合へ含めず、親表にない補足Evidence／品質Ticketも推測で除外しない。`AWOP-05-01-P2-E1`〜`E3` と `AWOP-05-01-R1` は受入Evidence支援の追加工数であり、上記の除外対象ではない。正規化値は承認済み見積もりではなく、B-01〜B-08、実測、AC実行結果の反映前の監査値である。
