@@ -38,7 +38,7 @@ function task(overrides: Record<string, unknown> = {}) {
   });
 }
 
-test("risk routing keeps Luna fixed and scales reasoning effort", () => {
+test("risk routing keeps Luna fixed and scales four reasoning efforts", () => {
   const low = routeTaskByRisk(
     task({
       id: "risk-low",
@@ -48,8 +48,17 @@ test("risk routing keeps Luna fixed and scales reasoning effort", () => {
     }),
   );
   assert.equal(low.assessment.level, "LOW");
-  assert.equal(low.workerId, "worker-1");
   assert.equal(low.reasoningEffort, "low");
+
+  const medium = routeTaskByRisk(
+    task({
+      id: "risk-medium",
+      goal: "Update several implementation files",
+      write_scope: ["src/a", "src/b", "src/c", "src/d"],
+    }),
+  );
+  assert.equal(medium.assessment.level, "MEDIUM");
+  assert.equal(medium.reasoningEffort, "medium");
 
   const high = routeTaskByRisk(
     task({
@@ -59,7 +68,6 @@ test("risk routing keeps Luna fixed and scales reasoning effort", () => {
     }),
   );
   assert.equal(high.assessment.level, "HIGH");
-  assert.equal(high.workerId, "worker-2");
   assert.equal(high.reasoningEffort, "high");
 
   const max = routeTaskByRisk(
@@ -70,7 +78,6 @@ test("risk routing keeps Luna fixed and scales reasoning effort", () => {
     }),
   );
   assert.equal(max.assessment.level, "MAX");
-  assert.equal(max.workerId, "worker-3");
   assert.equal(max.reasoningEffort, "max");
 });
 
@@ -87,16 +94,15 @@ test("explicit LOW cannot downgrade an inferred safety boundary", () => {
   assert.ok(assessment.factors.includes("credential_boundary"));
 });
 
-test("routed task remains one task and records effort metadata", () => {
+test("routed task remains one task and records selected worker and effort", () => {
   const original = task({
     id: "risk-single",
     goal: "Update shared contract",
     risk: { level: "HIGH", factors: [] },
   });
-  const routed = materializeRoutedTask(original);
+  const routed = materializeRoutedTask(original, "worker-2");
   assert.equal(routed.id, original.id);
   assert.equal(routed.mode, original.mode);
-  assert.equal(routed.write_scope.length, original.write_scope.length);
   const metadata = readRiskRouting(routed);
   assert.equal(metadata?.strategy, "risk-effort");
   assert.equal(metadata?.model, WORKER_MODEL);
@@ -104,13 +110,14 @@ test("routed task remains one task and records effort metadata", () => {
   assert.equal(metadata?.worker_id, "worker-2");
 });
 
-test("routing metadata rejects worker or effort mismatches", () => {
+test("routing metadata rejects an effort mismatch", () => {
   const routed = materializeRoutedTask(
     task({
       id: "risk-metadata-max",
       goal: "Change authentication boundary",
       risk: { level: "MAX", factors: [] },
     }),
+    "worker-1",
   );
   assert(routed.routing && typeof routed.routing === "object" && !Array.isArray(routed.routing));
   const routing = routed.routing as Record<string, unknown>;
@@ -119,42 +126,35 @@ test("routing metadata rejects worker or effort mismatches", () => {
     routing: {
       ...routing,
       reasoning_effort: "low",
-      worker_id: "worker-1",
     },
   });
   assert.throws(() => readRiskRouting(inconsistent), /inconsistent/);
 });
 
-test("agent entry pins Luna and the Worker-specific effort", () => {
+test("agent entry pins Luna and accepts task-selected effort", () => {
   const coordinator = buildAgentInvocation("coordinator", {
     AWOP_BASE_AGENT_COMMAND: "codex",
   });
   assert.deepEqual(coordinator.args, []);
 
-  const low = buildAgentInvocation("worker-1", {
-    AWOP_BASE_AGENT_COMMAND: "codex",
-  });
-  assert.deepEqual(low.args, [
-    "--model",
-    "gpt-5.6-luna",
-    "-c",
-    "model_reasoning_effort=low",
-  ]);
-
-  const high = buildAgentInvocation("worker-2", {
-    AWOP_BASE_AGENT_COMMAND: "codex",
-  });
-  assert.equal(high.reasoningEffort, "high");
-  assert.equal(high.model, "gpt-5.6-luna");
-
-  const max = buildAgentInvocation("worker-3", {
-    AWOP_BASE_AGENT_COMMAND: "codex",
-  });
-  assert.equal(max.reasoningEffort, "max");
-  assert.equal(max.model, "gpt-5.6-luna");
+  for (const effort of ["low", "medium", "high", "max"] as const) {
+    const invocation = buildAgentInvocation(
+      "worker-1",
+      { AWOP_BASE_AGENT_COMMAND: "codex" },
+      effort,
+    );
+    assert.equal(invocation.model, "gpt-5.6-luna");
+    assert.equal(invocation.reasoningEffort, effort);
+    assert.deepEqual(invocation.args, [
+      "--model",
+      "gpt-5.6-luna",
+      "-c",
+      `model_reasoning_effort=\"${effort}\"`,
+    ]);
+  }
 });
 
-test("risk-dispatch assigns one MAX-risk task to worker-3", () => {
+test("risk-dispatch keeps one task and records MAX effort on an idle worker", () => {
   const runtime = mkdtempSync(join(tmpdir(), "awop-risk-dispatch-"));
   const taskPath = join(runtime, "task.json");
   const riskDispatchScript = fileURLToPath(
@@ -203,8 +203,9 @@ test("risk-dispatch assigns one MAX-risk task to worker-3", () => {
       >;
     };
     const routed = state.tasks["risk-dispatch-max"];
-    assert.equal(routed.assigned_worker, "worker-3");
+    assert.equal(routed.assigned_worker, "worker-1");
     assert.equal(readRiskRouting(routed.definition)?.reasoning_effort, "max");
+    assert.equal(readRiskRouting(routed.definition)?.worker_id, "worker-1");
   } finally {
     rmSync(runtime, { recursive: true, force: true });
   }
