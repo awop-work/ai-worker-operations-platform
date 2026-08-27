@@ -121,6 +121,18 @@ PR #24（`626c7a6`）とPR #23（`d207a8f`）をmainへ統合し、両PRのBuild
 
 W4の親Ticket、子Ticket、受入Evidence、main統合、CI結果をCoordinatorが確認したため、W4を完了とし、W5を開始可能な状態へ更新する。
 
+## W5開始（2026-08-28）
+
+W5の3領域は、Decision GateのReportをCoordinatorが確認し、ADR 0007と子Ticketへ反映した。W5の人日合計22人日は親Ticketの内訳であり、子Ticketの追加工数ではない。
+
+| 親 | 子チケットの依存順 | 状態 | 備考 |
+| --- | --- | --- | --- |
+| AWOP-02-03 | [D0](./02-project-access/tickets/AWOP-02-03-D0-role-permission-contract.md) → [D1](./02-project-access/tickets/AWOP-02-03-D1-project-authorization-read.md) → [D2](./02-project-access/tickets/AWOP-02-03-D2-role-permission-mutation-audit.md) → [D3](./02-project-access/tickets/AWOP-02-03-D3-api-db-integration.md) | D0 IN_PROGRESS | Project Role／Permissionの契約先行。D0のSchemaを受入後にD1以降を開始する |
+| AWOP-05-02 | [C0](./05-local-runner/tickets/AWOP-05-02-C0-pairing-exchange.md) → [C1](./05-local-runner/tickets/AWOP-05-02-C1-runner-cli.md) → [C2](./05-local-runner/tickets/AWOP-05-02-C2-registration-binding.md) | TODO | D0とC0は`prisma/schema.prisma`が重なるため同時実行しない |
+| AWOP-12-03 | 単独Ticket | IN_PROGRESS | 24 canonical Test Caseを正本とするRegistry／Checkerを実装する。個別AC実行は12-02〜12-08へ残す |
+
+W5の開始時点では、worker-1へAWOP-02-03-D0、worker-3へAWOP-12-03をDispatchする。worker-2のAWOP-05-02-C0はD0のSchema統合と受入後にDispatchする。`package.json`やCompiled Test登録の共有部分は、各子Ticketの予約範囲をCoordinatorが調整する。
+
 ## 決定Gate
 
 AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08を自動的に確定しない。次のチケットへ進む前に、該当値の承認記録を確認する。

@@ -1,11 +1,11 @@
 # AWOP-12-03: AC Test Registryと自動・手動分類
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[12](../../../requirements/12-acceptance-scenarios.md) AC-01〜AC-22
 - 対応AC：AC-01〜AC-22
-- 依存：AWOP-12-01
+- 依存：AWOP-12-01、ADR 0007
 
 ## 目的
 
@@ -35,4 +35,4 @@
 
 ## 実装メモ
 
-既存Test Runnerの分類と追跡表を使う。登録のためだけのTest Frameworkは作らない。
+既存Test Runnerの分類と追跡表を使う。登録のためだけのTest Frameworkは作らない。既存`TRACEABILITY.md`の24 canonical Test Case IDを唯一のRegistry Identityとし、`Execution Class`、`Execution Entry`、`Pass Criteria`、`Test Data`、`Preconditions`、`Cleanup`、`Retest Scope`、`Failure Impact`、`Result`を追加する。`NOT_RUN`、`ERROR`、`FAIL`、Evidence欠落はPASSへ昇格させず、AC-01の2 Entryは両方の受入を要求する。基準は[ADR 0007](../../../docs/adr/0007-w5-access-pairing-acceptance-baselines.md)に記録する。
