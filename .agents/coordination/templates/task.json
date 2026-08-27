@@ -22,10 +22,6 @@
   "constraints": [
     "Scope外を変更しない"
   ],
-  "risk": {
-    "level": "AUTO",
-    "factors": []
-  },
   "parent_ticket": "AWOP-XX-YY",
   "branch": "codex/example-task"
 }
