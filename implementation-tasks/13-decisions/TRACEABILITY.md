@@ -64,7 +64,7 @@
 
 | Target / Requirement ID | A/B/C | AWOP implementation | Test / coverage entry | Evidence (planned) | Evidence State | Executed Evidence | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| AC-01 / REQ-12-20-01 | A-08, A-16, A-20, A-21, B-02 | `AWOP-03-01`, `AWOP-03-04`, `AWOP-03-05`, `AWOP-09-04` | `AWOP-12-03` | `AWOP-12-03` fixture、公開Projection、招待Test結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-01 / REQ-12-20-01 | A-08, A-16, A-20, A-21, B-02 | `AWOP-03-01`, `AWOP-03-04`, `AWOP-03-05`, `AWOP-09-04` | `AWOP-12-03`, `AWOP-12-08` | `AWOP-12-03` fixture、公開Projection、招待Test結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-02 / REQ-12-20-02 | A-06, A-07, A-08, A-14, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-10`, `AWOP-04-11`, `AWOP-08-07` | `AWOP-12-06`, `AWOP-12-08` | Remote統合、DONE条件、Demo連続結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-03 / REQ-12-20-03 | A-02, A-08, B-01, C-02 | `AWOP-04-01`, `AWOP-06-01`, `AWOP-06-02`, `AWOP-06-04`, `AWOP-09-03` | `AWOP-12-04` | Claim、Lease、Reservationの競合Test結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-04 / REQ-12-20-04 | A-04, A-08, C-07 | `AWOP-03-03`, `AWOP-07-04`, `AWOP-07-06`, `AWOP-07-07`, `AWOP-09-03` | `AWOP-12-04` | Conflict ReviewとHuman Gateの分岐Test結果 | PLANNED | - | NOT_ACCEPTED |
@@ -87,6 +87,41 @@
 | AC-21 / REQ-12-20-21 | A-05, A-08, A-12, A-22, B-03, B-04, B-06, B-08, C-06 | `AWOP-05-01`, `AWOP-05-07`, `AWOP-05-08`, `AWOP-09-08`, `AWOP-09-09` | `AWOP-12-07` | Secret Scanner、Provider許可、外部通信拒否のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-22 / REQ-12-20-22 | A-08, A-16, A-24, C-08 | `AWOP-03-05`, `AWOP-03-08`, `AWOP-07-07`, `AWOP-07-08`, `AWOP-07-10`, `AWOP-09-04` | `AWOP-12-03` | 差し戻し理由、対応Task、同一Gate再提出のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | 20.1 / REQ-12-20-23 | A-02, A-05, A-08, A-10, A-11, A-12, A-13, A-14, A-18, A-19, A-22, B-01, B-02, B-03, B-04, B-05, B-06, B-07, B-08, C-03, C-05, C-06, C-08 | `AWOP-01-04`, `AWOP-02-07`, `AWOP-05-07`, `AWOP-05-09`, `AWOP-09-08`, `AWOP-10-04` | `AWOP-12-05`, `AWOP-12-07` | 共通安全確認の否定Testと再送・復旧Evidence | PLANNED | - | NOT_ACCEPTED |
+
+## AWOP-12-01 Test Case Registry
+
+このRegistryは、Master TraceabilityのAC行から実行可能なTest Case入口とEvidence記録へ進むための最小の実行台帳である。同じRequirement／ACは複数のTest Case行を持てる。Test Case IDは `TC-12-01-<target>-<連番>` とし、`<target>` は `AC-01`〜`AC-22` または `20-1` とする。
+
+- `Release Candidate` は実行対象の識別子、`Executed At (UTC)` は実行開始または完了を記録するRFC3339 UTC時刻とする。
+- `PLANNED` は未実行で、`Release Candidate`、`Executed At (UTC)`、`Evidence Path` を `-` とする。`PARTIAL` は部分実行またはEvidence不足、`EXECUTED` は対象条件を実行しEvidenceを保存した状態である。
+- `PARTIAL` と `EXECUTED` は実行時のRelease CandidateとUTC時刻を必須とし、`EXECUTED` のEvidence Pathは実在するRepository相対Pathでなければならない。どの状態でも `ACCEPTED` は `EXECUTED` 以外に設定できず、未実行・部分実行・Evidence不足は `NOT_ACCEPTED` のままにする。
+
+| Test Case ID | Target / Requirement ID | Test / coverage entry | Release Candidate | Executed At (UTC) | Evidence Path | Evidence State | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `TC-12-01-AC-01-01` | AC-01 / REQ-12-20-01 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-01-02` | AC-01 / REQ-12-20-01 | `AWOP-12-08` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-02-01` | AC-02 / REQ-12-20-02 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-03-01` | AC-03 / REQ-12-20-03 | `AWOP-12-04` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-04-01` | AC-04 / REQ-12-20-04 | `AWOP-12-04` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-05-01` | AC-05 / REQ-12-20-05 | `AWOP-12-02` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-06-01` | AC-06 / REQ-12-20-06 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-07-01` | AC-07 / REQ-12-20-07 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-08-01` | AC-08 / REQ-12-20-08 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-09-01` | AC-09 / REQ-12-20-09 | `AWOP-12-02` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-10-01` | AC-10 / REQ-12-20-10 | `AWOP-12-07` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-11-01` | AC-11 / REQ-12-20-11 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-12-01` | AC-12 / REQ-12-20-12 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-13-01` | AC-13 / REQ-12-20-13 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-14-01` | AC-14 / REQ-12-20-14 | `AWOP-12-06` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-15-01` | AC-15 / REQ-12-20-15 | `AWOP-12-04` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-16-01` | AC-16 / REQ-12-20-16 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-17-01` | AC-17 / REQ-12-20-17 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-18-01` | AC-18 / REQ-12-20-18 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-19-01` | AC-19 / REQ-12-20-19 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-20-01` | AC-20 / REQ-12-20-20 | `AWOP-12-02` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-21-01` | AC-21 / REQ-12-20-21 | `AWOP-12-07` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-22-01` | AC-22 / REQ-12-20-22 | `AWOP-12-03` | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-20-1-01` | 20.1 / REQ-12-20-23 | `AWOP-12-05` | - | - | - | PLANNED | NOT_ACCEPTED |
 
 ### P0章の実装・検証Coverage
 
