@@ -34,13 +34,15 @@ export type RiskAssessment = Readonly<{
   score: number;
 }>;
 
+type RiskRouteStageDefinition = Readonly<{
+  id: string;
+  stage: RiskStage;
+  mode: TaskMode;
+}>;
+
 export type RiskRoutePlan = Readonly<{
   assessment: RiskAssessment;
-  stages: readonly Readonly<{
-    id: string;
-    stage: RiskStage;
-    mode: TaskMode;
-  }>[];
+  stages: readonly RiskRouteStageDefinition[];
 }>;
 
 type RoutedTaskRecord = TaskRecord & Readonly<{
@@ -165,7 +167,15 @@ function inferFactors(task: TaskDefinition): string[] {
   if (/(shared contract|api contract|protocol|compatibility|共有契約|共通契約|互換性)/u.test(text)) {
     factors.add("shared_contract");
   }
-  if (task.write_scope.some((path) => path === "scripts/agents" || path.startsWith("scripts/agents/") || path === ".agents/coordination" || path.startsWith(".agents/coordination/"))) {
+  if (
+    task.write_scope.some(
+      (path) =>
+        path === "scripts/agents" ||
+        path.startsWith("scripts/agents/") ||
+        path === ".agents/coordination" ||
+        path.startsWith(".agents/coordination/"),
+    )
+  ) {
     factors.add("coordination_protocol");
   }
   if (task.write_scope.length >= 4) factors.add("wide_write_scope");
@@ -184,12 +194,31 @@ function maxLevel(left: RiskLevel, right: RiskLevel): RiskLevel {
   return LEVEL_ORDER[left] >= LEVEL_ORDER[right] ? left : right;
 }
 
+function routeStage(
+  id: string,
+  stage: RiskStage,
+  mode: TaskMode,
+): RiskRouteStageDefinition {
+  return Object.freeze({ id, stage, mode });
+}
+
+function freezeStages(
+  stages: readonly RiskRouteStageDefinition[],
+): readonly RiskRouteStageDefinition[] {
+  return Object.freeze([...stages]);
+}
+
 export function classifyTaskRisk(taskInput: TaskDefinition): RiskAssessment {
   const task = validateTaskDefinition(taskInput);
   const explicit = readExplicitRisk(task);
   const factors = [...new Set([...explicit.factors, ...inferFactors(task)])].sort();
-  const score = factors.reduce((total, factor) => total + (FACTOR_WEIGHTS[factor] ?? 1), 0);
-  const hardFactorCount = factors.filter((factor) => HARD_RISK_FACTORS.has(factor)).length;
+  const score = factors.reduce(
+    (total, factor) => total + (FACTOR_WEIGHTS[factor] ?? 1),
+    0,
+  );
+  const hardFactorCount = factors.filter((factor) =>
+    HARD_RISK_FACTORS.has(factor),
+  ).length;
 
   let level = levelFromScore(score);
   if (hardFactorCount >= 2) level = "CRITICAL";
@@ -214,55 +243,65 @@ export function buildRiskRoutePlan(taskInput: TaskDefinition): RiskRoutePlan {
   if (task.mode !== "implement") {
     return Object.freeze({
       assessment,
-      stages: Object.freeze([{ id: task.id, stage: "single", mode: task.mode }]),
+      stages: freezeStages([routeStage(task.id, "single", task.mode)]),
     });
   }
 
   if (assessment.level === "LOW") {
     return Object.freeze({
       assessment,
-      stages: Object.freeze([{ id: task.id, stage: "implement", mode: "implement" }]),
+      stages: freezeStages([routeStage(task.id, "implement", "implement")]),
     });
   }
 
   if (assessment.level === "MEDIUM") {
     return Object.freeze({
       assessment,
-      stages: Object.freeze([
-        { id: `${task.id}.implement`, stage: "implement", mode: "implement" },
-        { id: task.id, stage: "verify", mode: "verify" },
+      stages: freezeStages([
+        routeStage(`${task.id}.implement`, "implement", "implement"),
+        routeStage(task.id, "verify", "verify"),
       ]),
     });
   }
 
   return Object.freeze({
     assessment,
-    stages: Object.freeze([
-      { id: `${task.id}.implement`, stage: "implement", mode: "implement" },
-      { id: `${task.id}.review`, stage: "review", mode: "review" },
-      { id: task.id, stage: "verify", mode: "verify" },
+    stages: freezeStages([
+      routeStage(`${task.id}.implement`, "implement", "implement"),
+      routeStage(`${task.id}.review`, "review", "review"),
+      routeStage(task.id, "verify", "verify"),
     ]),
   });
 }
 
 function stageGoal(task: TaskDefinition, stage: RiskStage): string {
-  if (stage === "review") return `Independently review the implementation for: ${task.goal}`;
-  if (stage === "verify") return `Independently verify the acceptance criteria for: ${task.goal}`;
+  if (stage === "review") {
+    return `Independently review the implementation for: ${task.goal}`;
+  }
+  if (stage === "verify") {
+    return `Independently verify the acceptance criteria for: ${task.goal}`;
+  }
   return task.goal;
 }
 
 function stageConstraints(task: TaskDefinition, stage: RiskStage): string[] {
   const constraints = [...task.constraints];
   if (stage === "review") {
-    constraints.push("Do not modify the repository; report defects, regressions, and unresolved risks only.");
+    constraints.push(
+      "Do not modify the repository; report defects, regressions, and unresolved risks only.",
+    );
   }
   if (stage === "verify") {
-    constraints.push("Do not modify the repository; independently execute the required validation and report results.");
+    constraints.push(
+      "Do not modify the repository; independently execute the required validation and report results.",
+    );
   }
   return constraints;
 }
 
-export function materializeRiskRoute(taskInput: TaskDefinition): readonly TaskDefinition[] {
+export function materializeRiskRoute(
+  taskInput: TaskDefinition,
+): readonly TaskDefinition[] {
   const task = validateTaskDefinition(taskInput);
   const plan = buildRiskRoutePlan(task);
   const readScope = [...new Set([...task.read_scope, ...task.write_scope])].sort();
@@ -287,7 +326,10 @@ export function materializeRiskRoute(taskInput: TaskDefinition): readonly TaskDe
         goal: stageGoal(task, stage.stage),
         acceptance_criteria:
           stage.stage === "review"
-            ? [...task.acceptance_criteria, "No unresolved blocking finding remains after independent review."]
+            ? [
+                ...task.acceptance_criteria,
+                "No unresolved blocking finding remains after independent review.",
+              ]
             : task.acceptance_criteria,
         dependencies:
           previousStage === undefined ? task.dependencies : [previousStage.id],
@@ -309,7 +351,9 @@ export function materializeRiskRoute(taskInput: TaskDefinition): readonly TaskDe
   );
 }
 
-export function readRiskRouteMetadata(definition: TaskDefinition): RiskRouteMetadata | null {
+export function readRiskRouteMetadata(
+  definition: TaskDefinition,
+): RiskRouteMetadata | null {
   const raw = definition.routing;
   if (!isRecord(raw) || raw.strategy !== "risk-based") return null;
   if (
@@ -342,7 +386,10 @@ function completedWorker(task: TaskRecord): WorkerId | null {
   return isWorkerId(value) ? value : null;
 }
 
-function routeWorkers(state: CoordinationState, rootTaskId: string): Set<WorkerId> {
+function routeWorkers(
+  state: CoordinationState,
+  rootTaskId: string,
+): Set<WorkerId> {
   const workers = new Set<WorkerId>();
   for (const task of Object.values(state.tasks)) {
     const metadata = readRiskRouteMetadata(task.definition);
@@ -354,10 +401,15 @@ function routeWorkers(state: CoordinationState, rootTaskId: string): Set<WorkerI
   return workers;
 }
 
-function assignmentCount(state: CoordinationState, workerId: WorkerId): number {
+function assignmentCount(
+  state: CoordinationState,
+  workerId: WorkerId,
+): number {
   let count = 0;
   for (const task of Object.values(state.tasks)) {
-    if (task.assigned_worker === workerId || completedWorker(task) === workerId) count += 1;
+    if (task.assigned_worker === workerId || completedWorker(task) === workerId) {
+      count += 1;
+    }
   }
   return count;
 }
@@ -367,16 +419,24 @@ export function selectWorkerForRiskStage(
   definition: TaskDefinition,
 ): WorkerId | null {
   const metadata = readRiskRouteMetadata(definition);
-  const idleWorkers = WORKER_IDS.filter((workerId) => state.workers[workerId].status === "IDLE");
+  const idleWorkers = WORKER_IDS.filter(
+    (workerId) => state.workers[workerId].status === "IDLE",
+  );
   if (idleWorkers.length === 0) return null;
 
-  const usedWorkers = metadata === null ? new Set<WorkerId>() : routeWorkers(state, metadata.root_task_id);
+  const usedWorkers =
+    metadata === null
+      ? new Set<WorkerId>()
+      : routeWorkers(state, metadata.root_task_id);
   const candidates = idleWorkers.filter((workerId) => !usedWorkers.has(workerId));
-  if (metadata !== null && metadata.stage_index > 1 && candidates.length === 0) return null;
+  if (metadata !== null && metadata.stage_index > 1 && candidates.length === 0) {
+    return null;
+  }
 
   const pool = candidates.length > 0 ? candidates : idleWorkers;
   return [...pool].sort((left, right) => {
-    const countDelta = assignmentCount(state, left) - assignmentCount(state, right);
+    const countDelta =
+      assignmentCount(state, left) - assignmentCount(state, right);
     return countDelta === 0 ? left.localeCompare(right) : countDelta;
   })[0] ?? null;
 }
@@ -399,17 +459,25 @@ export function findNextReadyRiskStage(
     .sort((left, right) => {
       const leftMetadata = readRiskRouteMetadata(left.definition);
       const rightMetadata = readRiskRouteMetadata(right.definition);
-      return (leftMetadata?.stage_index ?? 0) - (rightMetadata?.stage_index ?? 0);
+      return (
+        (leftMetadata?.stage_index ?? 0) -
+        (rightMetadata?.stage_index ?? 0)
+      );
     });
 
   return candidates[0] ?? null;
 }
 
-export function formatRiskRoute(definitions: readonly TaskDefinition[]): string {
+export function formatRiskRoute(
+  definitions: readonly TaskDefinition[],
+): string {
   if (definitions.length === 0) return "risk route: empty";
   const metadata = readRiskRouteMetadata(definitions[0]);
   if (metadata === null) return "risk route: unavailable";
   return `risk=${metadata.risk_level} factors=${metadata.risk_factors.join(",") || "none"} stages=${definitions
-    .map((definition) => readRiskRouteMetadata(definition)?.stage ?? definition.mode)
+    .map(
+      (definition) =>
+        readRiskRouteMetadata(definition)?.stage ?? definition.mode,
+    )
     .join("->")}`;
 }
