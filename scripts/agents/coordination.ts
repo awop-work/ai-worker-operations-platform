@@ -31,7 +31,6 @@ import {
   validateTaskDefinition,
 } from "./coordination-lib.js";
 import {
-  findNextReadyRiskStage,
   formatRiskRoute,
   materializeRiskRoute,
   readRiskRouteMetadata,
@@ -208,6 +207,10 @@ function notifyAssignment(notice: AssignmentNotice): void {
   );
 }
 
+function notifyAssignments(notices: readonly AssignmentNotice[]): void {
+  for (const notice of notices) notifyAssignment(notice);
+}
+
 function assignTaskInState(
   state: CoordinationState,
   definition: ReturnType<typeof validateTaskDefinition>,
@@ -242,6 +245,35 @@ function assignTaskInState(
   persistTask(state.tasks[definition.id]);
 
   return Object.freeze({ taskId: definition.id, workerId, attempt });
+}
+
+function assignAvailableRiskStages(state: CoordinationState): AssignmentNotice[] {
+  const notices: AssignmentNotice[] = [];
+  const candidates = Object.values(state.tasks)
+    .filter((task) => {
+      const routing = readRiskRouteMetadata(task.definition);
+      return (
+        routing !== null &&
+        task.status === "READY" &&
+        task.definition.dependencies.every(
+          (dependency) => state.tasks[dependency]?.status === "ACCEPTED",
+        )
+      );
+    })
+    .sort((left, right) => {
+      const createdDelta = left.created_at.localeCompare(right.created_at);
+      if (createdDelta !== 0) return createdDelta;
+      const leftRoute = readRiskRouteMetadata(left.definition);
+      const rightRoute = readRiskRouteMetadata(right.definition);
+      return (leftRoute?.stage_index ?? 0) - (rightRoute?.stage_index ?? 0);
+    });
+
+  for (const candidate of candidates) {
+    const workerId = selectWorkerForRiskStage(state, candidate.definition);
+    if (workerId === null) continue;
+    notices.push(assignTaskInState(state, candidate.definition, workerId));
+  }
+  return notices;
 }
 
 function commandDispatch(workerIdArg: string | undefined, definitionPath: string | undefined): void {
@@ -347,6 +379,7 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
 
   let taskId: string | undefined;
   let resultStatus: TaskState | undefined;
+  let resumedAssignments: AssignmentNotice[] = [];
   withLock(() => {
     const state = loadState();
     const report = validateReport(readJson<unknown>(resolve(reportPath)));
@@ -382,24 +415,29 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
     task.updated_at = submittedAt;
     releaseWorker(state, workerId, task.id);
     persistTask(task);
+    resumedAssignments = assignAvailableRiskStages(state);
     saveState(state);
 
     taskId = task.id;
     resultStatus = task.status;
     console.log(`${task.id} -> ${task.status}; ${workerId} is IDLE`);
+    for (const notice of resumedAssignments) {
+      console.log(`resumed risk route ${notice.taskId} -> ${notice.workerId}`);
+    }
   });
 
   notifyAgent(
     COORDINATOR_ID,
     `${workerId} reported ${taskId} as ${resultStatus}. Inspect the stored report and actual repository diff, then accept, request changes, cancel, or dispatch follow-up work.`,
   );
+  notifyAssignments(resumedAssignments);
 }
 
 function commandAccept(taskId: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _accept <task-id>");
 
-  let nextNotice: AssignmentNotice | undefined;
+  let resumedAssignments: AssignmentNotice[] = [];
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -417,32 +455,16 @@ function commandAccept(taskId: string | undefined): void {
     }
     persistTask(task);
 
-    const routing = readRiskRouteMetadata(task.definition);
-    if (routing !== null) {
-      const nextTask = findNextReadyRiskStage(state, routing.root_task_id);
-      if (nextTask !== null) {
-        const nextWorker = selectWorkerForRiskStage(state, nextTask.definition);
-        if (nextWorker === null) {
-          console.log(
-            `accepted ${task.id}; ${nextTask.id} remains READY until a distinct IDLE worker is available`,
-          );
-        } else {
-          nextNotice = assignTaskInState(state, nextTask.definition, nextWorker);
-          console.log(
-            `accepted ${task.id}; routed ${nextNotice.taskId} -> ${nextNotice.workerId}`,
-          );
-        }
-      } else {
-        console.log(`accepted ${task.id}; risk route ${routing.root_task_id} has no ready follow-up stage`);
-      }
-    } else {
-      console.log(`accepted ${task.id}`);
-    }
-
+    resumedAssignments = assignAvailableRiskStages(state);
     saveState(state);
+
+    console.log(`accepted ${task.id}`);
+    for (const notice of resumedAssignments) {
+      console.log(`routed ready risk stage ${notice.taskId} -> ${notice.workerId}`);
+    }
   });
 
-  if (nextNotice !== undefined) notifyAssignment(nextNotice);
+  notifyAssignments(resumedAssignments);
 }
 
 function commandRequestChanges(taskId: string | undefined, note: string): void {
@@ -472,6 +494,7 @@ function commandCancel(taskId: string | undefined, note = ""): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _cancel <task-id> [note]");
 
+  let resumedAssignments: AssignmentNotice[] = [];
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -487,9 +510,15 @@ function commandCancel(taskId: string | undefined, note = ""): void {
     task.review_note = note || task.review_note;
     task.updated_at = now();
     persistTask(task);
+    resumedAssignments = assignAvailableRiskStages(state);
     saveState(state);
     console.log(`canceled ${task.id}`);
+    for (const notice of resumedAssignments) {
+      console.log(`resumed risk route ${notice.taskId} -> ${notice.workerId}`);
+    }
   });
+
+  notifyAssignments(resumedAssignments);
 }
 
 function commandValidate(): void {
