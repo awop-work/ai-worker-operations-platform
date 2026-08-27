@@ -104,6 +104,27 @@ test("routed task remains one task and records effort metadata", () => {
   assert.equal(metadata?.worker_id, "worker-2");
 });
 
+test("routing metadata rejects worker or effort mismatches", () => {
+  const routed = materializeRoutedTask(
+    task({
+      id: "risk-metadata-max",
+      goal: "Change authentication boundary",
+      risk: { level: "MAX", factors: [] },
+    }),
+  );
+  assert(routed.routing && typeof routed.routing === "object" && !Array.isArray(routed.routing));
+  const routing = routed.routing as Record<string, unknown>;
+  const inconsistent = validateTaskDefinition({
+    ...routed,
+    routing: {
+      ...routing,
+      reasoning_effort: "low",
+      worker_id: "worker-1",
+    },
+  });
+  assert.throws(() => readRiskRouting(inconsistent), /inconsistent/);
+});
+
 test("agent entry pins Luna and the Worker-specific effort", () => {
   const coordinator = buildAgentInvocation("coordinator", {
     AWOP_BASE_AGENT_COMMAND: "codex",

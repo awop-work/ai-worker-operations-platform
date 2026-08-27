@@ -29,7 +29,7 @@ export function routeDefinitionFile(definitionPath: string): {
 } {
   const sourcePath = resolve(definitionPath);
   const source: unknown = JSON.parse(readFileSync(sourcePath, "utf8"));
-  const routed = materializeRoutedTask(source as never);
+  const routed = materializeRoutedTask(source);
   const metadata = readRiskRouting(routed);
   if (metadata === null) throw new Error("risk routing metadata is missing");
 
