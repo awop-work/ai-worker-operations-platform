@@ -30,6 +30,13 @@ import {
   validateState,
   validateTaskDefinition,
 } from "./coordination-lib.js";
+import {
+  findNextReadyRiskStage,
+  formatRiskRoute,
+  materializeRiskRoute,
+  readRiskRouteMetadata,
+  selectWorkerForRiskStage,
+} from "./risk-routing.js";
 
 export function resolveRepositoryRoot(
   startDir = dirname(fileURLToPath(import.meta.url)),
@@ -61,6 +68,16 @@ const reportsDir = join(runtime, "reports");
 const archiveDir = join(runtime, "archive");
 const inboxDir = join(runtime, "inbox");
 const launcherScript = fileURLToPath(new URL("./launcher.js", import.meta.url));
+
+type RoutedTaskRecord = TaskRecord & {
+  completed_worker?: WorkerId | null;
+};
+
+type AssignmentNotice = Readonly<{
+  taskId: string;
+  workerId: WorkerId;
+  attempt: number;
+}>;
 
 function now(): string {
   return new Date().toISOString();
@@ -148,6 +165,10 @@ function saveState(state: CoordinationState): void {
   atomicWriteJson(statePath, state);
 }
 
+function persistTask(task: TaskRecord): void {
+  atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+}
+
 function releaseWorker(state: CoordinationState, workerId: WorkerId, taskId: string): void {
   const worker = state.workers[workerId];
   if (worker?.active_task === taskId) {
@@ -180,53 +201,118 @@ function notifyAgent(agentId: AgentId, message: string): boolean {
   return result.status === 0;
 }
 
+function notifyAssignment(notice: AssignmentNotice): void {
+  notifyAgent(
+    notice.workerId,
+    `Coordinator assigned ${notice.taskId}. Run npm run agents -- _begin ${notice.workerId}, then read ${join(runtime, "tasks", `${notice.taskId}.json`).replaceAll("\\", "/")} and execute it according to worker.md.`,
+  );
+}
+
+function assignTaskInState(
+  state: CoordinationState,
+  definition: ReturnType<typeof validateTaskDefinition>,
+  workerId: WorkerId,
+): AssignmentNotice {
+  const existing = state.tasks[definition.id];
+  if (existing && !["CHANGES_REQUESTED", "BLOCKED", "READY"].includes(existing.status)) {
+    throw new Error(`${definition.id} cannot be dispatched from ${existing.status}`);
+  }
+
+  assertCanDispatch(state, definition, workerId, existing?.id ?? null);
+  const attempt = (existing?.attempt ?? 0) + 1;
+  const timestamp = now();
+
+  state.tasks[definition.id] = {
+    id: definition.id,
+    status: "ASSIGNED",
+    definition,
+    assigned_worker: workerId,
+    attempt,
+    last_report: existing?.last_report ?? null,
+    review_note: null,
+    archived_at: null,
+    created_at: existing?.created_at ?? timestamp,
+    updated_at: timestamp,
+  };
+  state.workers[workerId] = {
+    id: workerId,
+    status: "BUSY",
+    active_task: definition.id,
+  };
+  persistTask(state.tasks[definition.id]);
+
+  return Object.freeze({ taskId: definition.id, workerId, attempt });
+}
+
 function commandDispatch(workerIdArg: string | undefined, definitionPath: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!workerIdArg || !definitionPath) {
     throw new Error("usage: _dispatch <worker-1|worker-2|worker-3> <task.json>");
   }
   const workerId = requireWorkerId(workerIdArg);
+  let notice: AssignmentNotice | undefined;
 
-  let taskId: string | undefined;
   withLock(() => {
     const state = loadState();
     const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
-    const existing = state.tasks[definition.id];
-    if (existing && !["CHANGES_REQUESTED", "BLOCKED", "READY"].includes(existing.status)) {
-      throw new Error(`${definition.id} cannot be dispatched from ${existing.status}`);
+    if (definition.mode === "implement" && readRiskRouteMetadata(definition) === null) {
+      console.warn("WARNING: manual _dispatch bypasses risk-based routing; prefer _route for new implementation tasks");
     }
-
-    assertCanDispatch(state, definition, workerId, existing?.id ?? null);
-    const attempt = (existing?.attempt ?? 0) + 1;
-
-    state.tasks[definition.id] = {
-      id: definition.id,
-      status: "ASSIGNED",
-      definition,
-      assigned_worker: workerId,
-      attempt,
-      last_report: existing?.last_report ?? null,
-      review_note: null,
-      archived_at: null,
-      created_at: existing?.created_at ?? now(),
-      updated_at: now(),
-    };
-    state.workers[workerId] = {
-      id: workerId,
-      status: "BUSY",
-      active_task: definition.id,
-    };
-
-    atomicWriteJson(join(tasksDir, `${definition.id}.json`), state.tasks[definition.id]);
+    notice = assignTaskInState(state, definition, workerId);
     saveState(state);
-    taskId = definition.id;
-    console.log(`assigned ${definition.id} -> ${workerId} (attempt ${attempt})`);
+    console.log(`assigned ${notice.taskId} -> ${notice.workerId} (attempt ${notice.attempt})`);
   });
 
-  notifyAgent(
-    workerId,
-    `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read ${join(runtime, "tasks", `${taskId}.json`).replaceAll("\\", "/")} and execute it according to worker.md.`,
-  );
+  if (notice !== undefined) notifyAssignment(notice);
+}
+
+function commandRoute(definitionPath: string | undefined): void {
+  requireActor(COORDINATOR_ID);
+  if (!definitionPath) throw new Error("usage: _route <task.json>");
+
+  let notice: AssignmentNotice | undefined;
+  let routeDescription = "";
+  withLock(() => {
+    const state = loadState();
+    const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
+    const stages = materializeRiskRoute(definition);
+    routeDescription = formatRiskRoute(stages);
+
+    for (const stage of stages) {
+      if (state.tasks[stage.id] !== undefined) {
+        throw new Error(`risk route task already exists: ${stage.id}`);
+      }
+    }
+
+    const firstWorker = selectWorkerForRiskStage(state, stages[0]);
+    if (firstWorker === null) {
+      throw new Error("no eligible IDLE worker is available for the first risk route stage");
+    }
+    assertCanDispatch(state, stages[0], firstWorker);
+
+    const timestamp = now();
+    for (const stage of stages) {
+      state.tasks[stage.id] = {
+        id: stage.id,
+        status: "READY",
+        definition: stage,
+        assigned_worker: null,
+        attempt: 0,
+        last_report: null,
+        review_note: null,
+        archived_at: null,
+        created_at: timestamp,
+        updated_at: timestamp,
+      };
+      persistTask(state.tasks[stage.id]);
+    }
+
+    notice = assignTaskInState(state, stages[0], firstWorker);
+    saveState(state);
+    console.log(`${routeDescription}; assigned ${notice.taskId} -> ${notice.workerId}`);
+  });
+
+  if (notice !== undefined) notifyAssignment(notice);
 }
 
 function commandBegin(workerIdArg: string | undefined): void {
@@ -246,7 +332,7 @@ function commandBegin(workerIdArg: string | undefined): void {
 
     task.status = "IN_PROGRESS";
     task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    persistTask(task);
     saveState(state);
     console.log(`started ${task.id} on ${workerId}`);
   });
@@ -295,7 +381,7 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
     task.status = report.result === "completed" ? "REPORTED" : "BLOCKED";
     task.updated_at = submittedAt;
     releaseWorker(state, workerId, task.id);
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    persistTask(task);
     saveState(state);
 
     taskId = task.id;
@@ -313,6 +399,7 @@ function commandAccept(taskId: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!taskId) throw new Error("usage: _accept <task-id>");
 
+  let nextNotice: AssignmentNotice | undefined;
   withLock(() => {
     const state = loadState();
     const task = requireTask(state, taskId);
@@ -320,14 +407,42 @@ function commandAccept(taskId: string | undefined): void {
       throw new Error(`${task.id} cannot be accepted from ${task.status}`);
     }
 
+    const completedWorker = task.assigned_worker;
     task.status = "ACCEPTED";
     task.assigned_worker = null;
     task.review_note = null;
     task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    if (completedWorker !== null) {
+      (task as RoutedTaskRecord).completed_worker = completedWorker;
+    }
+    persistTask(task);
+
+    const routing = readRiskRouteMetadata(task.definition);
+    if (routing !== null) {
+      const nextTask = findNextReadyRiskStage(state, routing.root_task_id);
+      if (nextTask !== null) {
+        const nextWorker = selectWorkerForRiskStage(state, nextTask.definition);
+        if (nextWorker === null) {
+          console.log(
+            `accepted ${task.id}; ${nextTask.id} remains READY until a distinct IDLE worker is available`,
+          );
+        } else {
+          nextNotice = assignTaskInState(state, nextTask.definition, nextWorker);
+          console.log(
+            `accepted ${task.id}; routed ${nextNotice.taskId} -> ${nextNotice.workerId}`,
+          );
+        }
+      } else {
+        console.log(`accepted ${task.id}; risk route ${routing.root_task_id} has no ready follow-up stage`);
+      }
+    } else {
+      console.log(`accepted ${task.id}`);
+    }
+
     saveState(state);
-    console.log(`accepted ${task.id}`);
   });
+
+  if (nextNotice !== undefined) notifyAssignment(nextNotice);
 }
 
 function commandRequestChanges(taskId: string | undefined, note: string): void {
@@ -347,7 +462,7 @@ function commandRequestChanges(taskId: string | undefined, note: string): void {
     task.assigned_worker = null;
     task.review_note = note;
     task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    persistTask(task);
     saveState(state);
     console.log(`changes requested for ${task.id}`);
   });
@@ -371,7 +486,7 @@ function commandCancel(taskId: string | undefined, note = ""): void {
     task.assigned_worker = null;
     task.review_note = note || task.review_note;
     task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    persistTask(task);
     saveState(state);
     console.log(`canceled ${task.id}`);
   });
@@ -391,6 +506,7 @@ function commandValidate(): void {
     ) {
       throw new Error(`${task.id} reserves no write scope`);
     }
+    readRiskRouteMetadata(task.definition);
   }
   console.log(`coordination state valid: ${Object.keys(state.tasks).length} tasks, 3 workers`);
 }
@@ -408,8 +524,13 @@ function commandStatus(): void {
   const tasks = Object.values(state.tasks).filter((task) => !task.archived_at);
   if (tasks.length === 0) console.log("  none");
   for (const task of tasks) {
+    const routing = readRiskRouteMetadata(task.definition);
+    const routeLabel =
+      routing === null
+        ? ""
+        : ` risk=${routing.risk_level} stage=${routing.stage}(${routing.stage_index}/${routing.total_stages})`;
     console.log(
-      `  ${task.id}: ${task.status} mode=${task.definition.mode} worker=${task.assigned_worker ?? "-"} attempt=${task.attempt}`,
+      `  ${task.id}: ${task.status} mode=${task.definition.mode} worker=${task.assigned_worker ?? "-"} attempt=${task.attempt}${routeLabel}`,
     );
   }
 }
@@ -450,6 +571,7 @@ function commandArchive(): void {
 
 function printUsage(): void {
   console.log(`Internal coordination commands:
+  _route <task.json>
   _dispatch <worker-id> <task.json>
   _begin <worker-id>
   _report <worker-id> <report.json>
@@ -465,6 +587,9 @@ export function main(argv = process.argv.slice(2)): void {
   const [command, ...args] = argv;
   try {
     switch (command) {
+      case "_route":
+        commandRoute(args[0]);
+        break;
       case "_dispatch":
         commandDispatch(args[0], args[1]);
         break;
