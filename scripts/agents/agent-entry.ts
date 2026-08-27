@@ -6,11 +6,10 @@ import {
   AGENT_IDS,
   COORDINATOR_ID,
   type AgentId,
-  type WorkerId,
 } from "./coordination-lib.js";
 import {
+  REASONING_EFFORTS,
   WORKER_MODEL,
-  WORKER_REASONING_EFFORTS,
   type ReasoningEffort,
 } from "./risk-routing.js";
 
@@ -22,19 +21,18 @@ export type AgentInvocation = Readonly<{
 }>;
 
 function isAgentId(value: unknown): value is AgentId {
-  return (
-    typeof value === "string" &&
-    (AGENT_IDS as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (AGENT_IDS as readonly string[]).includes(value);
+}
+
+function isReasoningEffort(value: unknown): value is ReasoningEffort {
+  return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
 }
 
 function baseAgentCommand(env: NodeJS.ProcessEnv): string {
   const value = String(env.AWOP_BASE_AGENT_COMMAND ?? "codex").trim();
   if (!value) throw new Error("AWOP_BASE_AGENT_COMMAND must not be empty");
   if (/\s/u.test(value)) {
-    throw new Error(
-      "AWOP_BASE_AGENT_COMMAND must be one executable path/name without arguments",
-    );
+    throw new Error("AWOP_BASE_AGENT_COMMAND must be one executable path/name without arguments");
   }
   return value;
 }
@@ -42,6 +40,7 @@ function baseAgentCommand(env: NodeJS.ProcessEnv): string {
 export function buildAgentInvocation(
   agentIdInput: unknown,
   env: NodeJS.ProcessEnv = process.env,
+  reasoningEffortInput?: unknown,
 ): AgentInvocation {
   if (!isAgentId(agentIdInput)) throw new Error("AWOP_AGENT_ID is invalid");
   const command = baseAgentCommand(env);
@@ -55,24 +54,37 @@ export function buildAgentInvocation(
     });
   }
 
-  const workerId = agentIdInput as WorkerId;
-  const reasoningEffort = WORKER_REASONING_EFFORTS[workerId];
+  const candidate = reasoningEffortInput ?? env.AWOP_REASONING_EFFORT ?? "medium";
+  if (!isReasoningEffort(candidate)) {
+    throw new Error("Worker reasoning effort must be low, medium, high, or max");
+  }
+
   return Object.freeze({
     command,
     args: Object.freeze([
       "--model",
       WORKER_MODEL,
       "-c",
-      `model_reasoning_effort=${reasoningEffort}`,
+      `model_reasoning_effort=\"${candidate}\"`,
     ]),
     model: WORKER_MODEL,
-    reasoningEffort,
+    reasoningEffort: candidate,
   });
 }
 
-export function main(): void {
+function readEffortArg(argv: readonly string[]): string | undefined {
+  const index = argv.indexOf("--effort");
+  if (index < 0) return undefined;
+  return argv[index + 1];
+}
+
+export function main(argv = process.argv.slice(2)): void {
   try {
-    const invocation = buildAgentInvocation(process.env.AWOP_AGENT_ID);
+    const invocation = buildAgentInvocation(
+      process.env.AWOP_AGENT_ID,
+      process.env,
+      readEffortArg(argv),
+    );
     const result = spawnSync(invocation.command, invocation.args, {
       cwd: process.cwd(),
       env: process.env,
