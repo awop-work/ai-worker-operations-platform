@@ -15,9 +15,9 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 import {
+  WORKER_MODEL,
   buildModelAgentCommand,
   resolveRepositoryRoot,
-  resolveRiskModel,
   resolveRuntimeRoot,
   resolveWezTermCommand,
 } from "../../scripts/agents/launcher.js";
@@ -67,39 +67,23 @@ test("macOS app path is used when WezTerm is not on PATH", () => {
   );
 });
 
-test("Codex risk profiles default to Luna, Terra, and Sol", () => {
-  assert.equal(resolveRiskModel("LOW", "codex", {}), "gpt-5.6-luna");
-  assert.equal(resolveRiskModel("MEDIUM", "codex", {}), "gpt-5.6-terra");
-  assert.equal(resolveRiskModel("HIGH", "codex", {}), "gpt-5.6-sol");
-});
-
-test("risk models can be overridden and custom commands require explicit models", () => {
+test("all workers use the fixed Luna model command", () => {
+  assert.equal(WORKER_MODEL, "gpt-5.6-luna");
   assert.equal(
-    resolveRiskModel("LOW", "custom-agent", { AWOP_AGENT_MODEL_LOW: "cheap-model" }),
-    "cheap-model",
+    buildModelAgentCommand("codex"),
+    "codex --model 'gpt-5.6-luna'",
+  );
+  assert.equal(
+    buildModelAgentCommand("custom --selected {model}"),
+    "custom --selected 'gpt-5.6-luna'",
   );
   assert.throws(
-    () => resolveRiskModel("MEDIUM", "custom-agent", {}),
-    /AWOP_AGENT_MODEL_MEDIUM is required/,
-  );
-});
-
-test("model command appends one model or substitutes a placeholder", () => {
-  assert.equal(
-    buildModelAgentCommand("codex", "gpt-5.6-terra"),
-    "codex --model 'gpt-5.6-terra'",
-  );
-  assert.equal(
-    buildModelAgentCommand("custom --selected {model}", "model x"),
-    "custom --selected 'model x'",
-  );
-  assert.throws(
-    () => buildModelAgentCommand("codex --model gpt-5.6-sol", "gpt-5.6-luna"),
+    () => buildModelAgentCommand("codex --model gpt-5.6-sol"),
     /must not pin --model/,
   );
 });
 
-test("start/status/stop manages four native WezTerm panes with risk models", () => {
+test("start/status/stop manages four native WezTerm panes with Luna workers", () => {
   const repositoryRoot = resolveRepositoryRoot();
   const launcherScript = fileURLToPath(new URL("../../scripts/agents/launcher.js", import.meta.url));
   const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
@@ -187,13 +171,12 @@ esac
       mode: "implement",
       goal: "exercise runtime propagation",
       acceptance_criteria: ["the Runtime Root remains consistent"],
-      read_scope: ["src/example"],
-      write_scope: ["src/example"],
+      read_scope: ["scripts/agents"],
+      write_scope: ["scripts/agents"],
       dependencies: [],
       validation: [],
       context: [],
       constraints: [],
-      risk: { level: "LOW", factors: [] },
     }),
     "utf8",
   );
@@ -219,9 +202,9 @@ esac
     const started = run("start");
     assert.equal(started.status, 0, started.stderr);
     assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
-    assert.match(started.stdout, /worker-1: profile=LOW model=gpt-5\.6-luna/);
-    assert.match(started.stdout, /worker-2: profile=MEDIUM model=gpt-5\.6-terra/);
-    assert.match(started.stdout, /worker-3: profile=HIGH model=gpt-5\.6-sol/);
+    assert.match(started.stdout, /worker-1: model=gpt-5\.6-luna/);
+    assert.match(started.stdout, /worker-2: model=gpt-5\.6-luna/);
+    assert.match(started.stdout, /worker-3: model=gpt-5\.6-luna/);
 
     const startupLines = readFileSync(log, "utf8").split("\n").filter(Boolean);
     const paneCommands = startupLines.filter(
@@ -232,24 +215,27 @@ esac
       assert.ok(line.includes(`export AWOP_RUNTIME_ROOT='${runtime}'`));
       assert.doesNotMatch(line, /\.agents\/runtime/);
     }
-    assert.equal(paneCommands.filter((line) => line.includes("gpt-5.6-luna")).length, 1);
-    assert.equal(paneCommands.filter((line) => line.includes("gpt-5.6-terra")).length, 1);
-    assert.equal(paneCommands.filter((line) => line.includes("gpt-5.6-sol")).length, 1);
+    assert.equal(paneCommands.filter((line) => line.includes("gpt-5.6-luna")).length, 3);
+    assert.equal(paneCommands.some((line) => line.includes("gpt-5.6-terra")), false);
+    assert.equal(paneCommands.some((line) => line.includes("gpt-5.6-sol")), false);
 
     const promptLines = startupLines.filter((line) => line.includes("cli send-text"));
-    assert.ok(promptLines.length >= 8);
-    assert.ok(promptLines.some((line) => line.includes("do not create automatic review/verify stages")));
+    assert.ok(promptLines.length >= 7);
+    assert.equal(
+      promptLines.filter((line) => line.includes("pinned to model gpt-5.6-luna")).length,
+      3,
+    );
 
-    const routed = spawnSync(
+    const dispatched = spawnSync(
       process.execPath,
-      [coordinationScript, "_route", taskDefinitionPath],
+      [coordinationScript, "_dispatch", "worker-1", taskDefinitionPath],
       {
         cwd: repositoryRoot,
         env: { ...env, AWOP_AGENT_ID: "coordinator" },
         encoding: "utf8",
       },
     );
-    assert.equal(routed.status, 0, routed.stderr);
+    assert.equal(dispatched.status, 0, dispatched.stderr);
 
     const dispatchLine = readFileSync(log, "utf8")
       .split("\n")
@@ -257,13 +243,14 @@ esac
     assert.ok(dispatchLine);
     if (!dispatchLine) throw new Error("dispatch notification was not logged");
     assert.ok(dispatchLine.includes(runtime));
+    assert.doesNotMatch(dispatchLine, /\.agents\/runtime/);
 
     const status = run("status");
     assert.equal(status.status, 0, status.stderr);
     assert.match(status.stdout, /Session: RUNNING \(WezTerm\)/);
     assert.match(status.stdout, /worker-1 model=gpt-5\.6-luna/);
-    assert.match(status.stdout, /worker-2 model=gpt-5\.6-terra/);
-    assert.match(status.stdout, /worker-3 model=gpt-5\.6-sol/);
+    assert.match(status.stdout, /worker-2 model=gpt-5\.6-luna/);
+    assert.match(status.stdout, /worker-3 model=gpt-5\.6-luna/);
 
     const stopped = run("stop");
     assert.equal(stopped.status, 0, stopped.stderr);
