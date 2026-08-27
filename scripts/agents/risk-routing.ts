@@ -5,23 +5,18 @@ import {
 } from "./coordination-lib.js";
 
 export const WORKER_MODEL = "gpt-5.6-luna" as const;
-export const RISK_LEVELS = Object.freeze(["LOW", "HIGH", "MAX"] as const);
-export const REASONING_EFFORTS = Object.freeze(["low", "high", "max"] as const);
+export const RISK_LEVELS = Object.freeze(["LOW", "MEDIUM", "HIGH", "MAX"] as const);
+export const REASONING_EFFORTS = Object.freeze(["low", "medium", "high", "max"] as const);
 
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-export const RISK_WORKERS: Readonly<Record<RiskLevel, WorkerId>> = Object.freeze({
-  LOW: "worker-1",
-  HIGH: "worker-2",
-  MAX: "worker-3",
-});
-
-export const WORKER_REASONING_EFFORTS: Readonly<Record<WorkerId, ReasoningEffort>> =
+export const RISK_REASONING_EFFORTS: Readonly<Record<RiskLevel, ReasoningEffort>> =
   Object.freeze({
-    "worker-1": "low",
-    "worker-2": "high",
-    "worker-3": "max",
+    LOW: "low",
+    MEDIUM: "medium",
+    HIGH: "high",
+    MAX: "max",
   });
 
 export type RiskAssessment = Readonly<{
@@ -31,7 +26,6 @@ export type RiskAssessment = Readonly<{
 
 export type RiskRoute = Readonly<{
   assessment: RiskAssessment;
-  workerId: WorkerId;
   reasoningEffort: ReasoningEffort;
 }>;
 
@@ -46,11 +40,12 @@ export type RiskRoutingMetadata = Readonly<{
 
 const LEVEL_ORDER: Readonly<Record<RiskLevel, number>> = {
   LOW: 0,
-  HIGH: 1,
-  MAX: 2,
+  MEDIUM: 1,
+  HIGH: 2,
+  MAX: 3,
 };
 
-const HARD_RISK_FACTORS = new Set([
+const MAX_RISK_FACTORS = new Set([
   "security_boundary",
   "credential_boundary",
   "database_migration",
@@ -60,22 +55,23 @@ const HARD_RISK_FACTORS = new Set([
   "irreversible_external_write",
 ]);
 
+const HIGH_RISK_FACTORS = new Set([
+  "external_side_effect",
+  "concurrency_state",
+  "shared_contract",
+  "coordination_protocol",
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isRiskLevel(value: unknown): value is RiskLevel {
-  return (
-    typeof value === "string" &&
-    (RISK_LEVELS as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (RISK_LEVELS as readonly string[]).includes(value);
 }
 
 function isReasoningEffort(value: unknown): value is ReasoningEffort {
-  return (
-    typeof value === "string" &&
-    (REASONING_EFFORTS as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
 }
 
 function isWorkerId(value: unknown): value is WorkerId {
@@ -98,7 +94,7 @@ function readExplicitRisk(task: TaskDefinition): {
 
   const rawLevel = raw.level ?? "AUTO";
   if (rawLevel !== "AUTO" && !isRiskLevel(rawLevel)) {
-    throw new Error("task.risk.level must be AUTO, LOW, HIGH, or MAX");
+    throw new Error("task.risk.level must be AUTO, LOW, MEDIUM, HIGH, or MAX");
   }
 
   const rawFactors = raw.factors ?? [];
@@ -131,36 +127,16 @@ function inferFactors(task: TaskDefinition): string[] {
   const text = taskSearchText(task);
   const factors = new Set<string>();
 
-  if (/(oauth|auth(?:entication|orization)?|session|csrf|認証|認可|セキュリティ)/u.test(text)) {
-    factors.add("security_boundary");
-  }
-  if (/(credential|secret|token|keychain|ssh agent|秘密|機密|資格情報)/u.test(text)) {
-    factors.add("credential_boundary");
-  }
-  if (/(migration|schema|prisma|database|postgres|マイグレーション|スキーマ|データベース)/u.test(text)) {
-    factors.add("database_migration");
-  }
-  if (/(cross[- ]project|project scope|tenant|越境|project間|プロジェクト間)/u.test(text)) {
-    factors.add("project_isolation");
-  }
-  if (/(restore|backup|recovery|復元|バックアップ|リストア)/u.test(text)) {
-    factors.add("restore_recovery");
-  }
-  if (/(production|deploy|release gate|本番|デプロイ|リリース)/u.test(text)) {
-    factors.add("production_release");
-  }
-  if (/(irreversible|destructive|force push|delete remote|破壊的|不可逆)/u.test(text)) {
-    factors.add("irreversible_external_write");
-  }
-  if (/(push|merge|external write|side effect|外部書き込み|外部操作)/u.test(text)) {
-    factors.add("external_side_effect");
-  }
-  if (/(concurr|idempot|retry|state machine|lease|lock|race|競合|再送|並行|同時実行)/u.test(text)) {
-    factors.add("concurrency_state");
-  }
-  if (/(shared contract|api contract|protocol|compatibility|共有契約|共通契約|互換性)/u.test(text)) {
-    factors.add("shared_contract");
-  }
+  if (/(oauth|auth(?:entication|orization)?|session|csrf|認証|認可|セキュリティ)/u.test(text)) factors.add("security_boundary");
+  if (/(credential|secret|token|keychain|ssh agent|秘密|機密|資格情報)/u.test(text)) factors.add("credential_boundary");
+  if (/(migration|schema|prisma|database|postgres|マイグレーション|スキーマ|データベース)/u.test(text)) factors.add("database_migration");
+  if (/(cross[- ]project|project scope|tenant|越境|project間|プロジェクト間)/u.test(text)) factors.add("project_isolation");
+  if (/(restore|backup|recovery|復元|バックアップ|リストア)/u.test(text)) factors.add("restore_recovery");
+  if (/(production|deploy|release gate|本番|デプロイ|リリース)/u.test(text)) factors.add("production_release");
+  if (/(irreversible|destructive|force push|delete remote|破壊的|不可逆)/u.test(text)) factors.add("irreversible_external_write");
+  if (/(push|merge|external write|side effect|外部書き込み|外部操作)/u.test(text)) factors.add("external_side_effect");
+  if (/(concurr|idempot|retry|state machine|lease|lock|race|競合|再送|並行|同時実行)/u.test(text)) factors.add("concurrency_state");
+  if (/(shared contract|api contract|protocol|compatibility|共有契約|共通契約|互換性)/u.test(text)) factors.add("shared_contract");
   if (
     task.write_scope.some(
       (path) =>
@@ -169,9 +145,7 @@ function inferFactors(task: TaskDefinition): string[] {
         path === ".agents/coordination" ||
         path.startsWith(".agents/coordination/"),
     )
-  ) {
-    factors.add("coordination_protocol");
-  }
+  ) factors.add("coordination_protocol");
   if (task.write_scope.length >= 4) factors.add("wide_write_scope");
 
   return [...factors].sort();
@@ -182,8 +156,9 @@ function maxLevel(left: RiskLevel, right: RiskLevel): RiskLevel {
 }
 
 function inferredLevel(factors: readonly string[]): RiskLevel {
-  if (factors.some((factor) => HARD_RISK_FACTORS.has(factor))) return "MAX";
-  if (factors.length > 0) return "HIGH";
+  if (factors.some((factor) => MAX_RISK_FACTORS.has(factor))) return "MAX";
+  if (factors.some((factor) => HIGH_RISK_FACTORS.has(factor))) return "HIGH";
+  if (factors.length > 0) return "MEDIUM";
   return "LOW";
 }
 
@@ -203,15 +178,13 @@ export function classifyTaskRisk(taskInput: unknown): RiskAssessment {
 
 export function routeTaskByRisk(taskInput: unknown): RiskRoute {
   const assessment = classifyTaskRisk(taskInput);
-  const workerId = RISK_WORKERS[assessment.level];
   return Object.freeze({
     assessment,
-    workerId,
-    reasoningEffort: WORKER_REASONING_EFFORTS[workerId],
+    reasoningEffort: RISK_REASONING_EFFORTS[assessment.level],
   });
 }
 
-export function materializeRoutedTask(taskInput: unknown): TaskDefinition {
+export function materializeRoutedTask(taskInput: unknown, workerId: WorkerId): TaskDefinition {
   const task = validateTaskDefinition(taskInput);
   const route = routeTaskByRisk(task);
   const routing: RiskRoutingMetadata = Object.freeze({
@@ -220,7 +193,7 @@ export function materializeRoutedTask(taskInput: unknown): TaskDefinition {
     reasoning_effort: route.reasoningEffort,
     risk_level: route.assessment.level,
     risk_factors: route.assessment.factors,
-    worker_id: route.workerId,
+    worker_id: workerId,
   });
 
   return validateTaskDefinition({
@@ -233,9 +206,7 @@ export function materializeRoutedTask(taskInput: unknown): TaskDefinition {
   });
 }
 
-export function readRiskRouting(
-  taskInput: unknown,
-): RiskRoutingMetadata | null {
+export function readRiskRouting(taskInput: unknown): RiskRoutingMetadata | null {
   const task = validateTaskDefinition(taskInput);
   const raw = task.routing;
   if (!isRecord(raw) || raw.strategy !== "risk-effort") return null;
@@ -250,9 +221,7 @@ export function readRiskRouting(
     throw new Error("task.routing risk-effort metadata is invalid");
   }
 
-  const expectedWorker = RISK_WORKERS[raw.risk_level];
-  const expectedEffort = WORKER_REASONING_EFFORTS[expectedWorker];
-  if (raw.worker_id !== expectedWorker || raw.reasoning_effort !== expectedEffort) {
+  if (raw.reasoning_effort !== RISK_REASONING_EFFORTS[raw.risk_level]) {
     throw new Error("task.routing risk-effort metadata is inconsistent");
   }
 
@@ -267,8 +236,7 @@ export function readRiskRouting(
 }
 
 export function formatRiskRoute(taskInput: unknown): string {
-  const routed = materializeRoutedTask(taskInput);
-  const metadata = readRiskRouting(routed);
-  if (metadata === null) throw new Error("risk route metadata was not materialized");
+  const metadata = readRiskRouting(taskInput);
+  if (metadata === null) throw new Error("risk route metadata is missing");
   return `risk=${metadata.risk_level} model=${metadata.model} effort=${metadata.reasoning_effort} worker=${metadata.worker_id}`;
 }
