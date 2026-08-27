@@ -9,6 +9,9 @@ import {
 
 const requirementCommentPattern = /awop-requirement-id:\s*(REQ-\d{2}-\d{2}(?:-\d{2})?)/g;
 const decisionIdPattern = /[ABC]-\d{2}/g;
+const testCaseIdPattern = /\bTC-12-01-(?:AC-\d{2}|20-1)-\d{2}\b/g;
+const testCaseIdStructurePattern = /^TC-12-01-(AC-\d{2}|20-1)-\d{2}$/;
+const utcTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const areaAliasPattern = /^AWOP-(\d{2})$/;
 const normalizedAreaPattern = /^AREA-(\d{2})$/;
 
@@ -22,6 +25,18 @@ export interface TraceabilityRow {
   testTicketIds: string[];
   evidenceState: string;
   executedEvidence: string;
+  decision: string;
+}
+
+export interface TraceabilityTestCase {
+  testCaseIds: string[];
+  target: string;
+  requirementId: string;
+  testTicketIds: string[];
+  releaseCandidate: string;
+  executedAt: string;
+  evidencePath: string;
+  evidenceState: string;
   decision: string;
 }
 
@@ -125,6 +140,10 @@ function extractDecisionIds(text: string): string[] {
   return [...text.matchAll(decisionIdPattern)].map((match) => match[0]);
 }
 
+export function extractTestCaseIds(text: unknown): string[] {
+  return [...String(text ?? "").matchAll(testCaseIdPattern)].map((match) => match[0]);
+}
+
 function parseNumericCell(value: string): number | null {
   const normalized = value.trim().replaceAll("人日", "");
   if (!/^[+-]?\d+(?:\.\d+)?$/.test(normalized)) return null;
@@ -192,6 +211,27 @@ export function parseTraceabilityRows(markdown: string): TraceabilityRow[] {
         testTicketIds: extractTicketIds(cells[3] ?? ""),
         evidenceState: cells[5] ?? "",
         executedEvidence: cells[6] ?? "",
+        decision: cells[7] ?? "",
+      };
+    });
+}
+
+export function parseTraceabilityTestCases(markdown: string): TraceabilityTestCase[] {
+  return markdown
+    .split(/\r?\n/)
+    .filter((line) => /^\|\s*`?TC-/.test(line))
+    .map((line) => {
+      const cells = splitTableCells(line);
+      const targetAndRequirement = cells[1] ?? "";
+      return {
+        testCaseIds: extractTestCaseIds(cells[0] ?? ""),
+        target: targetAndRequirement.split("/")[0]?.trim() ?? "",
+        requirementId: extractRequirementIds(targetAndRequirement)[0] ?? "",
+        testTicketIds: extractTicketIds(cells[2] ?? ""),
+        releaseCandidate: cells[3] ?? "",
+        executedAt: cells[4] ?? "",
+        evidencePath: cells[5] ?? "",
+        evidenceState: cells[6] ?? "",
         decision: cells[7] ?? "",
       };
     });
@@ -285,6 +325,69 @@ export function validateExecutedEvidence(repositoryRoot: string, text: unknown):
     if (!existsSync(join(repositoryRoot, path))) {
       errors.push(`Evidence path does not exist: ${path}`);
     }
+  }
+  return errors;
+}
+
+function isPlaceholder(value: string): boolean {
+  return /^(?:-|TBD|RC-TBD)$/i.test(value.trim());
+}
+
+function isDashPlaceholder(value: string): boolean {
+  return value.trim() === "-";
+}
+
+function isUtcTimestamp(value: string): boolean {
+  return utcTimestampPattern.test(value.trim()) && Number.isFinite(Date.parse(value));
+}
+
+export function validateTraceabilityTestCase(
+  repositoryRoot: string,
+  testCase: TraceabilityTestCase,
+): string[] {
+  const errors = validateEvidenceDecisionCombination(testCase.evidenceState, testCase.decision);
+  if (!testCase.releaseCandidate.trim()) {
+    errors.push("Release Candidate field is empty");
+  }
+  if (!testCase.executedAt.trim()) {
+    errors.push("Executed At (UTC) field is empty");
+  }
+  if (!testCase.evidencePath.trim()) {
+    errors.push("Evidence Path field is empty");
+  }
+
+  if (testCase.evidenceState === "PARTIAL" || testCase.evidenceState === "EXECUTED") {
+    if (isPlaceholder(testCase.releaseCandidate)) {
+      errors.push(`${testCase.evidenceState} requires a Release Candidate`);
+    }
+    if (isPlaceholder(testCase.executedAt) || !isUtcTimestamp(testCase.executedAt)) {
+      errors.push(`${testCase.evidenceState} requires an RFC3339 UTC Executed At timestamp`);
+    }
+  }
+
+  if (testCase.evidenceState === "PLANNED") {
+    if (!isDashPlaceholder(testCase.releaseCandidate)) {
+      errors.push("PLANNED requires Release Candidate to be '-'");
+    }
+    if (!isDashPlaceholder(testCase.executedAt)) {
+      errors.push("PLANNED requires Executed At (UTC) to be '-'");
+    }
+    if (!isDashPlaceholder(testCase.evidencePath)) {
+      errors.push("PLANNED requires Evidence Path to be '-'");
+    }
+  } else if (testCase.evidenceState === "PARTIAL") {
+    const evidencePath = testCase.evidencePath.trim();
+    if (evidencePath && evidencePath !== "-") {
+      if (isPlaceholder(evidencePath)) {
+        errors.push("PARTIAL Evidence Path must be '-' or a Repository-relative Evidence path");
+      } else {
+        errors.push(...validateExecutedEvidence(repositoryRoot, evidencePath));
+      }
+    }
+  } else if (testCase.evidenceState === "EXECUTED") {
+    errors.push(...validateExecutedEvidence(repositoryRoot, testCase.evidencePath));
+  } else if (testCase.evidencePath.trim() && !isPlaceholder(testCase.evidencePath)) {
+    errors.push(...validateExecutedEvidence(repositoryRoot, testCase.evidencePath));
   }
   return errors;
 }
@@ -709,6 +812,89 @@ function validateTraceabilityRows(
     const heading = target === "20.1" ? "### 20.1" : `### ${target}`;
     if (!acceptance.includes(heading)) errors.push(`${target}: missing acceptance source heading`);
   }
+
+  errors.push(...validateTestCaseRegistry(repositoryRoot, traceability, ticketIds));
+}
+
+export function validateTestCaseRegistry(
+  repositoryRoot: string,
+  traceability: string,
+  ticketIds: ReadonlySet<string>,
+): string[] {
+  const errors: string[] = [];
+  const testCases = parseTraceabilityTestCases(traceability);
+  const expectedTargets = [
+    ...Array.from({ length: 22 }, (_, index) => `AC-${String(index + 1).padStart(2, "0")}`),
+    "20.1",
+  ];
+  const expectedTargetSet = new Set(expectedTargets);
+  const testCaseIds = testCases.flatMap((testCase) => testCase.testCaseIds);
+  const masterTestTicketsByTarget = new Map<string, Set<string>>();
+  for (const masterRow of parseTraceabilityRows(traceability)) {
+    if (!expectedTargetSet.has(masterRow.target)) continue;
+    const testTickets = masterTestTicketsByTarget.get(masterRow.target) ?? new Set<string>();
+    for (const ticketId of masterRow.testTicketIds) testTickets.add(ticketId);
+    masterTestTicketsByTarget.set(masterRow.target, testTickets);
+  }
+
+  if (testCases.length === 0) {
+    errors.push("AWOP-12-01 Test Case Registry must contain at least one row");
+  }
+  addDuplicateErrors(testCaseIds, "Test Case ID", errors);
+
+  for (const testCase of testCases) {
+    const label = testCase.testCaseIds[0] ?? (testCase.target || "(unnamed Test Case)");
+    if (testCase.testCaseIds.length !== 1) {
+      errors.push(`${label}: exactly one canonical Test Case ID is required`);
+    }
+    for (const testCaseId of testCase.testCaseIds) {
+      const embeddedTarget = testCaseId.match(testCaseIdStructurePattern)?.[1];
+      const expectedTarget = embeddedTarget === "20-1" ? "20.1" : embeddedTarget;
+      if (expectedTarget !== testCase.target) {
+        errors.push(
+          `${label}: Test Case ID target ${expectedTarget || "(invalid)"} does not match ${testCase.target || "(empty)"}`,
+        );
+      }
+    }
+    if (!expectedTargetSet.has(testCase.target)) {
+      errors.push(`${label}: unexpected Test Case target ${testCase.target || "(empty)"}`);
+    } else {
+      const expectedRequirementId =
+        testCase.target === "20.1"
+          ? "REQ-12-20-23"
+          : `REQ-12-20-${testCase.target.slice(3)}`;
+      if (testCase.requirementId !== expectedRequirementId) {
+        errors.push(
+          `${label}: expected ${expectedRequirementId}, found ${testCase.requirementId || "(empty)"}`,
+        );
+      }
+    }
+    if (testCase.testTicketIds.length === 0) {
+      errors.push(`${label}: Test / coverage entry is empty`);
+    }
+    const masterTestTickets = masterTestTicketsByTarget.get(testCase.target);
+    if (expectedTargetSet.has(testCase.target) && !masterTestTickets) {
+      errors.push(`${label}: missing Master Traceability coverage for ${testCase.target}`);
+    }
+    for (const ticketId of testCase.testTicketIds) {
+      if (!ticketIds.has(ticketId)) errors.push(`${label}: missing Test Ticket ${ticketId}`);
+      if (masterTestTickets && !masterTestTickets.has(ticketId)) {
+        errors.push(
+          `${label}: Test Ticket ${ticketId} is not included in Master Traceability coverage for ${testCase.target}`,
+        );
+      }
+    }
+    for (const error of validateTraceabilityTestCase(repositoryRoot, testCase)) {
+      errors.push(`${label}: ${error}`);
+    }
+  }
+
+  for (const target of expectedTargets) {
+    if (!testCases.some((testCase) => testCase.target === target)) {
+      errors.push(`${target}: missing Test Case Registry coverage`);
+    }
+  }
+  return errors;
 }
 
 function validateDecisionSources(repositoryRoot: string, traceability: string, errors: string[]): void {
