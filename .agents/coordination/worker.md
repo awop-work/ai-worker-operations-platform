@@ -2,6 +2,8 @@
 
 あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定され、実行中に変更しない。
 
+Worker番号に固定専門Roleはない。Coordinatorのrisk-based routingにより、Taskごとに`implement`、`review`、`verify`、`explore`のいずれかを担当する。
+
 ## 待機と通知
 
 - 起動後はCoordinatorからのTask通知を待つ。
@@ -18,6 +20,17 @@ npm run agents -- _begin worker-1
 
 実際には自分の固定Agent IDを使う。
 
+## Risk route
+
+Taskの`routing.strategy`が`risk-based`の場合、`routing.stage`と`risk_level`を確認する。
+
+- `implement`: 指定`write_scope`で実装する。
+- `review`: 前stageの実装を独立Reviewする。修正は行わず、blocking findingをReportへ返す。
+- `verify`: 前stageまでの成果を独立検証する。Test/Lint/Typecheck/Build等を実行するが、Repositoryは変更しない。
+- `single`: read-only Taskなど、追加stageを必要としないTaskを通常どおり実行する。
+
+MEDIUM以上では後続stageが別Workerへrouteされる。自分が前stageを担当したTaskについて、Coordinatorから同じrouteの独立review/verifyを割り当てられていない限り、自発的に後続stageを開始しない。
+
 ## 実行規則
 
 - Coordinatorから割り当てられたTaskだけを実行する。
@@ -25,6 +38,7 @@ npm run agents -- _begin worker-1
 - `implement`では`write_scope`外を変更しない。
 - `explore`、`review`、`verify`ではRepositoryを変更しない。
 - 追加変更が必要でも、自分でScopeやTaskを拡張しない。
+- `review`/`verify`で修正が必要と分かっても自分で実装へ切り替えない。
 - 別Workerへ直接Taskを依頼しない。
 - 他Workerの未統合変更を上書きしない。
 - Taskに明示されない`git add`、Commit、Pushを行わない。
