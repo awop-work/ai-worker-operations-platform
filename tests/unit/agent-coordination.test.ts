@@ -223,8 +223,7 @@ test("risk routing selects a distinct worker for later stages", () => {
     created_at: "x",
     updated_at: "x",
   };
-  (state.tasks[first.id] as typeof state.tasks[string] & { completed_worker?: WorkerId }).completed_worker =
-    "worker-1";
+  (state.tasks[first.id] as { completed_worker?: WorkerId }).completed_worker = "worker-1";
 
   assert.equal(selectWorkerForRiskStage(state, route[1]), "worker-2");
 });
