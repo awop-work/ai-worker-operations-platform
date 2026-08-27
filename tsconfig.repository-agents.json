@@ -21,7 +21,6 @@
   },
   "include": [
     "scripts/agents/coordination-lib.ts",
-    "scripts/agents/risk-routing.ts",
     "scripts/agents/coordination.ts",
     "scripts/agents/launcher.ts",
     "tests/unit/agent-coordination.test.ts",
