@@ -47,7 +47,11 @@ export interface TicketRecord {
   estimate: number | null;
   dependencyText: string;
   path: string;
+  p0EffortTreatment?: P0EffortTreatment;
+  metadataErrors?: readonly string[];
 }
+
+export type P0EffortTreatment = "INCLUDED" | "EXCLUDED_WAVE_FOLLOW_UP";
 
 export interface DependencyGraphResult {
   graph: Map<string, string[]>;
@@ -128,6 +132,65 @@ export const parentExclusions: readonly ParentExclusion[] = [
     children: ["AWOP-08-01-C0", "AWOP-08-01-C1", "AWOP-08-01-C2"],
   },
 ];
+
+const p0EffortExemptionKinds: ReadonlyMap<string, string> = new Map([
+  [
+    "AWOP-02-02-D4",
+    "Wave品質レビュー追補（D0〜D3の見積もり・実装Scopeには追加計上しない）",
+  ],
+  ["AWOP-08-01-C3", "Test-onlyのWave品質レビュー追補"],
+  [
+    "AWOP-02-02-D5",
+    "Wave品質レビュー追補（D3 Project一覧のSession検証境界）",
+  ],
+]);
+
+const p0EffortMetadataPrefix = "- P0工数：";
+const ticketKindMetadataPrefix = "- 種別：";
+
+function readTicketMetadataValues(contents: string, prefix: string): string[] {
+  return contents
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(prefix))
+    .map((line) => line.slice(prefix.length).trim());
+}
+
+export function parseP0EffortMetadata(
+  ticketId: string,
+  priority: string,
+  contents: string,
+): Pick<TicketRecord, "p0EffortTreatment" | "metadataErrors"> {
+  const metadataErrors: string[] = [];
+  const exemptionKind = p0EffortExemptionKinds.get(ticketId);
+  const p0EffortValues = readTicketMetadataValues(contents, p0EffortMetadataPrefix);
+  const ticketKindValues = readTicketMetadataValues(contents, ticketKindMetadataPrefix);
+  const hasKnownFollowUpKind = ticketKindValues.some((value) =>
+    [...p0EffortExemptionKinds.values()].includes(value),
+  );
+
+  if (priority !== "P0") {
+    if (p0EffortValues.length > 0 || exemptionKind !== undefined || hasKnownFollowUpKind) {
+      metadataErrors.push(`${ticketId}: P0 effort exclusion metadata requires a P0 Ticket`);
+    }
+  } else if (p0EffortValues.length === 0) {
+    if (exemptionKind !== undefined || hasKnownFollowUpKind) {
+      metadataErrors.push(`${ticketId}: P0 effort exclusion metadata is missing`);
+    }
+  } else if (
+    p0EffortValues.length !== 1 ||
+    p0EffortValues[0] !== "対象外" ||
+    exemptionKind === undefined ||
+    ticketKindValues.length !== 1 ||
+    ticketKindValues[0] !== exemptionKind
+  ) {
+    metadataErrors.push(`${ticketId}: invalid P0 effort exclusion metadata`);
+  } else {
+    return { p0EffortTreatment: "EXCLUDED_WAVE_FOLLOW_UP" };
+  }
+
+  if (metadataErrors.length > 0) return { metadataErrors };
+  return {};
+}
 
 function splitTableCells(line: string): string[] {
   return line
@@ -546,6 +609,7 @@ export function collectTicketRecords(
           .find((line) => line.startsWith("- 依存："))
           ?.slice("- 依存：".length)
           .trim() ?? "";
+      const p0EffortMetadata = parseP0EffortMetadata(id, priority, contents);
       records.push({
         id,
         area: id.slice(5, 7),
@@ -553,6 +617,7 @@ export function collectTicketRecords(
         estimate: estimateText === undefined ? null : Number(estimateText),
         dependencyText,
         path: relative(repositoryRoot, ticketPath),
+        ...p0EffortMetadata,
       });
     }
   }
@@ -560,7 +625,11 @@ export function collectTicketRecords(
 }
 
 export function calculateP0Effort(records: readonly TicketRecord[]): P0EffortSummary {
-  const p0Records = records.filter((record) => record.priority === "P0");
+  const p0Records = records.filter(
+    (record) =>
+      record.priority === "P0" &&
+      record.p0EffortTreatment !== "EXCLUDED_WAVE_FOLLOW_UP",
+  );
   const p1Records = records.filter((record) => record.priority === "P1");
   const byArea = new Map<string, AreaEffort>();
   for (const record of p0Records) {
@@ -912,7 +981,14 @@ function validateEffort(
   records: readonly TicketRecord[],
   errors: string[],
 ): void {
-  for (const record of records.filter((candidate) => candidate.priority === "P0")) {
+  for (const record of records) {
+    for (const metadataError of record.metadataErrors ?? []) errors.push(metadataError);
+  }
+  for (const record of records.filter(
+    (candidate) =>
+      candidate.priority === "P0" &&
+      candidate.p0EffortTreatment !== "EXCLUDED_WAVE_FOLLOW_UP",
+  )) {
     if (record.estimate === null) errors.push(`${record.id}: P0 estimate is missing or non-numeric`);
   }
   const summary = calculateP0Effort(records);

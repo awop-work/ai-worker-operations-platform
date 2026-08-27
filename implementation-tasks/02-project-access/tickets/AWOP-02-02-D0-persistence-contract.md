@@ -1,6 +1,6 @@
 # AWOP-02-02-D0: Project/Membership永続化契約Gate
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/02-project-access.md` 4.1〜4.3
@@ -32,12 +32,18 @@ Schema、Migration、業務Repositoryの変更はこのGateの対象外である
 
 ## 受け入れ条件
 
-- [ ] 専用DBでMigrationと対象Integration Testが再現可能である
-- [ ] Project境界と複数Project参加の成功／否定条件がTestで観測できる
-- [ ] 既存Schemaへ不要なNullable化、Sentinel、Tenant抽象化を追加していない
+- [x] 専用DBでMigrationと対象Integration Testが再現可能である
+- [x] Project境界と複数Project参加の成功／否定条件がTestで観測できる
+- [x] 既存Schemaへ不要なNullable化、Sentinel、Tenant抽象化を追加していない
 
 ## 検証
 
-- [ ] 対象DB Integration Test
-- [ ] `npx prisma validate --schema=prisma/schema.prisma`
-- [ ] `git diff --check`
+- [x] 対象DB Integration Test
+- [x] `npx prisma validate --schema=prisma/schema.prisma`
+- [x] `git diff --check`
+
+## Coordinator Review（2026-08-27）
+
+Worker-1のReport、専用Summary、実際のGroup Branch差分を照合し、内部Task `w4-awop-02-02-d0-persistence-contract-20260827`を`ACCEPTED`とした。追加されたのはD0専用Integration TestとSummaryだけで、Schema、Migration、業務Repository、Package、共通Test設定への変更はない。
+
+専用`awop_test`で既存3 Migration、Project／Membership／RepositoryのProject境界、同一Userの複数Project参加、Repositoryの複合参照拒否、Project内一意性を5件の成功Testとして確認した。Membershipを別Project-owned Recordから直接参照する既存Foreign Keyは存在しないため、その種類の否定系は未確認事項として後続Schema判断へ残すが、D0のBlockerではない。

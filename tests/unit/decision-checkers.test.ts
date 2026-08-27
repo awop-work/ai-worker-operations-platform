@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
   buildDependencyGraph,
   calculateP0Effort,
+  collectTicketRecords,
   detectDependencyCycles,
   extractDependencyReferences,
   extractTestCaseIds,
   isRepositoryRelativePath,
   parentExclusions,
+  parseP0EffortMetadata,
   parseTraceabilityRows,
   parseTraceabilityTestCases,
   validateDecisionReferences,
@@ -413,6 +416,61 @@ test("P0 effort excludes only replaced parents and retains evidence support", ()
   assert.equal(summary.byArea.get("01")?.normalized, 5);
   assert.equal(summary.byArea.get("05")?.normalized, 19);
   assert.equal(summary.p1TicketCount, 1);
+});
+
+test("Wave quality follow-up exemptions preserve approved effort totals", () => {
+  const repositoryRoot = process.cwd();
+  const records = collectTicketRecords(join(repositoryRoot, "implementation-tasks"), repositoryRoot);
+  const summary = calculateP0Effort(records);
+  const followUps = records
+    .filter((record) => ["AWOP-02-02-D4", "AWOP-02-02-D5", "AWOP-08-01-C3"].includes(record.id))
+    .map((record) => ({ id: record.id, treatment: record.p0EffortTreatment }));
+
+  assert.deepEqual(followUps, [
+    { id: "AWOP-02-02-D4", treatment: "EXCLUDED_WAVE_FOLLOW_UP" },
+    { id: "AWOP-02-02-D5", treatment: "EXCLUDED_WAVE_FOLLOW_UP" },
+    { id: "AWOP-08-01-C3", treatment: "EXCLUDED_WAVE_FOLLOW_UP" },
+  ]);
+  assert.equal(summary.p0Raw, 1033);
+  assert.equal(summary.excluded, 50);
+  assert.equal(summary.normalized, 983);
+  assert.equal(summary.p1TicketCount, 8);
+  assert.equal(summary.p1Raw, 20);
+  assert.deepEqual(validateParentExclusions(records), []);
+});
+
+test("unknown or incomplete P0 effort exemptions fail closed", () => {
+  const unknown = parseP0EffortMetadata(
+    "AWOP-99-99",
+    "P0",
+    "- P0工数：対象外\n- 種別：Test-onlyのWave品質レビュー追補",
+  );
+  assert.equal(unknown.p0EffortTreatment, undefined);
+  assert.equal(unknown.metadataErrors?.length, 1);
+
+  const missing = parseP0EffortMetadata(
+    "AWOP-02-02-D4",
+    "P0",
+    "- 種別：Wave品質レビュー追補（D0〜D3の見積もり・実装Scopeには追加計上しない）",
+  );
+  assert.equal(missing.p0EffortTreatment, undefined);
+  assert.equal(missing.metadataErrors?.length, 1);
+
+  const duplicate = parseP0EffortMetadata(
+    "AWOP-08-01-C3",
+    "P0",
+    "- P0工数：対象外\n- P0工数：対象外\n- 種別：Test-onlyのWave品質レビュー追補",
+  );
+  assert.equal(duplicate.p0EffortTreatment, undefined);
+  assert.equal(duplicate.metadataErrors?.length, 1);
+
+  const d5Missing = parseP0EffortMetadata(
+    "AWOP-02-02-D5",
+    "P0",
+    "- 種別：Wave品質レビュー追補（D3 Project一覧のSession検証境界）",
+  );
+  assert.equal(d5Missing.p0EffortTreatment, undefined);
+  assert.equal(d5Missing.metadataErrors?.length, 1);
 });
 
 test("AWOP-02-01 parent exclusion covers all four children", () => {
