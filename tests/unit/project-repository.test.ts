@@ -341,6 +341,7 @@ test("project creation commits Project, Admin Membership, Repository, and audit 
   assert.equal(result.adminMembership.userId, "user-a");
   assert.equal(result.adminMembership.roleKey, "PROJECT_ADMIN");
   assert.equal(result.adminMembership.status, "ACTIVE");
+  assert.ok(result.repository);
   assert.equal(result.repository.projectId, "project-a");
   assert.equal(result.repository.repositoryId, "repository-a");
   assert.equal(result.repository.status, "ACTIVE");
@@ -368,6 +369,31 @@ test("project creation commits Project, Admin Membership, Repository, and audit 
   assert.equal(sink.events[0]?.safeMetadata.roleKey, "PROJECT_ADMIN");
   assert.equal(Object.isFrozen(sink.events[0]), true);
   assert.equal(Object.isFrozen(sink.events[0]?.safeMetadata), true);
+  assert.deepEqual(sink.membershipVisibleInTransaction, [true]);
+  assert.equal(sink.transactions[0], database.transactions[0]);
+});
+
+test("project creation can omit Repository registration", async () => {
+  const database = new FakeProjectDatabase();
+  const sink = new RecordingSink();
+  const repository = new ProjectRepository(database.asPrismaClient(), sink);
+  const {
+    repository: repositoryInput,
+    ...projectWithoutRepository
+  } = createInput();
+  assert.ok(repositoryInput);
+
+  const result = await repository.create(projectWithoutRepository);
+
+  assert.equal(result.repository, null);
+  assert.equal(result.project.projectId, "project-a");
+  assert.equal(result.adminMembership.projectId, "project-a");
+  assert.equal(result.adminMembership.userId, "user-a");
+  assert.equal(result.adminMembership.roleKey, "PROJECT_ADMIN");
+  assert.equal(result.adminMembership.status, "ACTIVE");
+  assert.equal(database.projects.size, 1);
+  assert.equal(database.memberships.size, 1);
+  assert.equal(database.repositories.size, 0);
   assert.deepEqual(sink.membershipVisibleInTransaction, [true]);
   assert.equal(sink.transactions[0], database.transactions[0]);
 });
@@ -491,6 +517,7 @@ test("returned Project and Repository records are immutable copies", async () =>
   assert.equal(Object.isFrozen(result), true);
   assert.equal(Object.isFrozen(result.project), true);
   assert.equal(Object.isFrozen(result.adminMembership), true);
+  assert.ok(result.repository);
   assert.equal(Object.isFrozen(result.repository), true);
   assert.notEqual(result.project.createdAt, database.projects.get("project-a")?.createdAt);
   assert.notEqual(result.repository.updatedAt, database.repositories.get("repository-a")?.updatedAt);

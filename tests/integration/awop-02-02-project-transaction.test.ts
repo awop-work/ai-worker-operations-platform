@@ -307,6 +307,7 @@ test(
     const sink = new ObservingSink();
     const repository = new ProjectRepository(database(), sink);
     const result = await repository.create(createInput(context, userId));
+    assert.ok(result.repository);
 
     const [project, membership, registeredRepository] = await Promise.all([
       database().project.findUnique({ where: { projectId } }),
@@ -328,6 +329,39 @@ test(
     assert.equal(sink.events[0]?.subjectKind, "MEMBERSHIP");
     assert.equal(sink.events[0]?.action, "CREATE");
     assert.equal("payload" in (sink.events[0] ?? {}), false);
+  },
+);
+
+test(
+  "Project creation can precede Repository registration",
+  { skip: !integrationOptIn },
+  async () => {
+    const userId = nextId("creator");
+    const projectId = nextId("project-without-repository");
+    await insertUser(userId);
+    fixtureProjects.add(projectId);
+
+    const repository = new ProjectRepository(database(), new ObservingSink());
+    const { repository: repositoryInput, ...projectWithoutRepository } = createInput(
+      createProjectContext(projectId),
+      userId,
+    );
+    assert.ok(repositoryInput);
+    const result = await repository.create(projectWithoutRepository);
+
+    const [project, membership, registeredRepositories] = await Promise.all([
+      database().project.findUnique({ where: { projectId } }),
+      database().membership.findUnique({
+        where: { projectId_userId: { projectId, userId } },
+      }),
+      database().repository.findMany({ where: { projectId } }),
+    ]);
+    assert.equal(result.repository, null);
+    assert.equal(project?.projectId, projectId);
+    assert.equal(project?.createdByUserId, userId);
+    assert.equal(membership?.roleKey, "PROJECT_ADMIN");
+    assert.equal(membership?.status, "ACTIVE");
+    assert.deepEqual(registeredRepositories, []);
   },
 );
 
@@ -363,6 +397,8 @@ test(
         },
       }),
     );
+    assert.ok(resultA.repository);
+    assert.ok(resultB.repository);
 
     const memberships = await database().membership.findMany({
       where: { userId, projectId: { in: [projectA, projectB] } },
@@ -438,6 +474,8 @@ test(
     const existing = await successRepository.create(
       createInput(createProjectContext(existingProjectId), userId),
     );
+    assert.ok(existing.repository);
+    const existingRepository = existing.repository;
 
     const failingRepository = new ProjectRepository(
       database(),
@@ -449,7 +487,7 @@ test(
         failingRepository.create(
           createInput(createProjectContext(failedProjectId), userId, {
             repository: {
-              repositoryId: existing.repository.repositoryId,
+              repositoryId: existingRepository.repositoryId,
               normalizedIdentifier: "owner/duplicate-repository",
               baseBranch: "main",
             },

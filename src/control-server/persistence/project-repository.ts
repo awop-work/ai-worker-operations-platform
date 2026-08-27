@@ -71,7 +71,7 @@ export type ProjectRepositoryRecord = Readonly<{
 export type ProjectCreationResult = Readonly<{
   project: ProjectRecord;
   adminMembership: MembershipRecord;
-  repository: ProjectRepositoryRecord;
+  repository: ProjectRepositoryRecord | null;
 }>;
 
 type ProjectAuditFields = Readonly<{
@@ -93,7 +93,7 @@ export type ProjectRepositoryInput = Readonly<{
 
 export type ProjectCreateInput = ProjectAuditFields & Readonly<{
   name: unknown;
-  repository: unknown;
+  repository?: unknown;
 }>;
 
 export type ProjectCreationInput = ProjectCreateInput;
@@ -108,7 +108,7 @@ type PreparedRepository = Readonly<{
 type PreparedProjectCreate = Readonly<{
   context: AuditEventContext;
   name: string;
-  repository: PreparedRepository;
+  repository?: PreparedRepository;
 }>;
 
 const PROJECT_CREATE_INPUT_FIELDS = new Set([
@@ -311,12 +311,17 @@ function auditContextFromInput(
 
 function prepareCreateInput(input: unknown): PreparedProjectCreate {
   const value = readInput(input, PROJECT_CREATE_INPUT_FIELDS);
+  const context = auditContextFromInput(value);
+  const name = parseName(requireInputField(value, "name"));
+  const repository =
+    !hasOwn(value, "repository") || value.repository === undefined
+      ? undefined
+      : prepareRepositoryInput(value.repository);
+
   return Object.freeze({
-    context: auditContextFromInput(value),
-    name: parseName(requireInputField(value, "name")),
-    repository: prepareRepositoryInput(
-      requireInputField(value, "repository"),
-    ),
+    context,
+    name,
+    ...(repository === undefined ? {} : { repository }),
   });
 }
 
@@ -496,26 +501,32 @@ export class ProjectRepository {
       );
       assertAdminMembership(adminMembership, projectId, creatorId);
 
-      const repository = await transaction.repository.create({
-        data: {
-          repositoryId: prepared.repository.repositoryId,
-          projectId,
-          normalizedIdentifier: prepared.repository.normalizedIdentifier,
-          baseBranch: prepared.repository.baseBranch,
-          currentCommitSha: prepared.repository.currentCommitSha ?? null,
-          status: PROJECT_REPOSITORY_ACTIVE_STATUS,
-          createdByUserId: creatorId,
-          version: 0,
-          createdAt: cloneDate(prepared.context.createdAt),
-          updatedAt: cloneDate(prepared.context.createdAt),
-          disabledAt: null,
-        },
-      });
+      const repository =
+        prepared.repository === undefined
+          ? null
+          : await transaction.repository.create({
+              data: {
+                repositoryId: prepared.repository.repositoryId,
+                projectId,
+                normalizedIdentifier: prepared.repository.normalizedIdentifier,
+                baseBranch: prepared.repository.baseBranch,
+                currentCommitSha: prepared.repository.currentCommitSha ?? null,
+                status: PROJECT_REPOSITORY_ACTIVE_STATUS,
+                createdByUserId: creatorId,
+                version: 0,
+                createdAt: cloneDate(prepared.context.createdAt),
+                updatedAt: cloneDate(prepared.context.createdAt),
+                disabledAt: null,
+              },
+            });
 
       return Object.freeze({
         project: toProjectRecord(project, projectId, creatorId),
         adminMembership,
-        repository: toRepositoryRecord(repository, projectId, creatorId),
+        repository:
+          repository === null
+            ? null
+            : toRepositoryRecord(repository, projectId, creatorId),
       });
     });
   }
