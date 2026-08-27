@@ -59,16 +59,16 @@ export function validateMapVersionTransition(
     if (current.versionNumber !== next.versionNumber) {
       return fail(MAP_VERSION_CONFLICT_CODE, "versionNumber");
     }
+
+    if (
+      current.version === undefined ||
+      next.version === undefined ||
+      next.version !== current.version + 1
+    ) {
+      return fail(MAP_VERSION_CONFLICT_CODE, "version");
+    }
   } else if (next.versionNumber !== current.versionNumber + 1) {
     return fail(MAP_VERSION_CONFLICT_CODE, "versionNumber");
-  }
-
-  if (
-    current.version !== undefined &&
-    next.version !== undefined &&
-    next.version !== current.version + 1
-  ) {
-    return fail(MAP_VERSION_CONFLICT_CODE, "version");
   }
 
   return Object.freeze({ current, next });
@@ -95,7 +95,10 @@ export function assertMapVersionBase(
     base.mapVersionId !== current.mapVersionId ||
     base.versionNumber !== current.versionNumber ||
     base.repositoryId !== current.repositoryId ||
-    base.mapKind !== current.mapKind
+    base.mapKind !== current.mapKind ||
+    base.version === undefined ||
+    current.version === undefined ||
+    base.version !== current.version
   ) {
     return fail(MAP_VERSION_CONFLICT_CODE);
   }

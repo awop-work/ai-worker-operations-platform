@@ -48,6 +48,7 @@ function version(
     versionNumber: 1,
     mapKind: "IMPACT",
     status: "CURRENT",
+    version: 0,
     repository: { projectId, repositoryId },
     ...overrides,
   };
@@ -362,6 +363,23 @@ test("Map Version base and status transitions fail closed for stale or invalid h
   assertMapVersionBase(context, version(), version());
 
   expectMapError(
+    () => assertMapVersionBase(
+      context,
+      version({ version: 0 }),
+      version({ version: 1 }),
+    ),
+    MAP_VERSION_CONFLICT_CODE,
+  );
+  expectMapError(
+    () => assertMapVersionBase(
+      context,
+      version({ version: undefined }),
+      version({ version: 0 }),
+    ),
+    MAP_VERSION_CONFLICT_CODE,
+  );
+
+  expectMapError(
     () =>
       assertMapVersionBase(
         context,
@@ -376,10 +394,32 @@ test("Map Version base and status transitions fail closed for stale or invalid h
   );
 
   const next = assertMapVersionTransition(context, {
-    current: version({ version: 0 }),
-    next: version({ mapVersionId: "map-version-b", versionNumber: 2, version: 1 }),
+    current: version({ version: 7 }),
+    next: version({ mapVersionId: "map-version-b", versionNumber: 2, version: 0 }),
   });
   assert.equal(next.next.versionNumber, 2);
+  assert.equal(next.next.version, 0);
+
+  const optimisticUpdate = assertMapVersionTransition(context, {
+    current: version({ version: 0 }),
+    next: version({ version: 1 }),
+  });
+  assert.equal(optimisticUpdate.current.version, 0);
+  assert.equal(optimisticUpdate.next.version, 1);
+  expectMapError(
+    () => assertMapVersionTransition(context, {
+      current: version({ version: 1 }),
+      next: version({ version: 1 }),
+    }),
+    MAP_VERSION_CONFLICT_CODE,
+  );
+  expectMapError(
+    () => assertMapVersionTransition(context, {
+      current: version({ version: 1 }),
+      next: version({ version: undefined }),
+    }),
+    MAP_VERSION_CONFLICT_CODE,
+  );
 
   expectMapError(
     () =>
@@ -418,6 +458,16 @@ test("Change Sets require an exact current base and structured relational propos
       context,
       changeSet({
         currentMapVersion: version({ mapVersionId: "map-version-b", versionNumber: 2 }),
+      }),
+    ),
+    MAP_VERSION_CONFLICT_CODE,
+  );
+  expectMapError(
+    () => validateMapChangeSet(
+      context,
+      changeSet({
+        baseMapVersion: version({ version: undefined }),
+        currentMapVersion: version({ version: 0 }),
       }),
     ),
     MAP_VERSION_CONFLICT_CODE,

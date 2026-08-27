@@ -42,12 +42,13 @@ export async function assertNegativeCases(
     versionNumber: 1,
     mapKind: "IMPACT",
     status: "CURRENT",
+    version: 0,
     repository: { projectId: fixtures.projectA, repositoryId: fixtures.repositoryA },
   };
   const persistedStaleRows = await query<MapVersionRow>(
     client,
     `
-      SELECT map_version_id, project_id, repository_id, version_number, map_kind, status
+      SELECT map_version_id, project_id, repository_id, version_number, version, map_kind, status
       FROM map_versions
       WHERE map_version_id = $1
     `,
@@ -341,7 +342,7 @@ export async function assertNegativeCases(
   const foreignProjectVersion = await query<MapVersionRow>(
     client,
     `
-      SELECT map_version_id, project_id, repository_id, version_number, map_kind, status
+      SELECT map_version_id, project_id, repository_id, version_number, version, map_kind, status
       FROM map_versions
       WHERE project_id = $1
     `,

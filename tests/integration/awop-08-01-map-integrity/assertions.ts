@@ -34,6 +34,7 @@ export type MapVersionRow = {
   project_id: string;
   repository_id: string;
   version_number: number;
+  version: number;
   map_kind: string;
   status: string;
 };
@@ -44,6 +45,7 @@ export function mapVersionInput(row: MapVersionRow): Record<string, unknown> {
     projectId: row.project_id,
     repositoryId: row.repository_id,
     versionNumber: row.version_number,
+    version: row.version,
     mapKind: row.map_kind,
     status: row.status,
     repository: {
@@ -62,6 +64,7 @@ export function assertDomainInputsBeforePersistence(fixtures: Fixtures): void {
     versionNumber: 1,
     mapKind: "IMPACT",
     status: "CURRENT",
+    version: 0,
     repository: {
       projectId: fixtures.projectA,
       repositoryId: fixtures.repositoryA,
@@ -226,7 +229,7 @@ export async function assertMigrationAndVersionZero(
   const versionRows = await query<MapVersionRow>(
     client,
     `
-      SELECT map_version_id, project_id, repository_id, version_number, map_kind, status
+      SELECT map_version_id, project_id, repository_id, version_number, version, map_kind, status
       FROM map_versions
       WHERE map_version_id = $1
     `,
@@ -237,6 +240,7 @@ export async function assertMigrationAndVersionZero(
   assert.equal(storedVersion.project_id, fixtures.projectA);
   assert.equal(storedVersion.repository_id, fixtures.repositoryA);
   assert.equal(storedVersion.version_number, 1);
+  assert.equal(storedVersion.version, 0);
   assert.equal(storedVersion.status, "CURRENT");
   assert.equal(validateMapVersion(createProjectContext(fixtures.projectA), mapVersionInput(storedVersion)).mapVersionId, fixtures.mapVersionA);
 }
@@ -249,7 +253,7 @@ export async function assertPersistedMapGraph(
   const versionRows = await query<MapVersionRow>(
     client,
     `
-      SELECT map_version_id, project_id, repository_id, version_number, map_kind, status
+      SELECT map_version_id, project_id, repository_id, version_number, version, map_kind, status
       FROM map_versions
       WHERE map_version_id = $1
     `,
