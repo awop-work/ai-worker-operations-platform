@@ -2,20 +2,17 @@
 
 あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定され、実行中に変更しない。
 
-3 Workerはすべて`gpt-5.6-luna`を使用する。違いはreasoning effortだけである。
+3 Workerはすべて`gpt-5.6-luna`を使用する。Worker番号にreasoning effortは固定しない。CoordinatorがTaskをDispatchする直前にRiskを判定し、選択されたWorker paneをそのTaskの`low` / `medium` / `high` / `max`へretuneしてから割り当てる。
 
-- `worker-1`: `low`
-- `worker-2`: `high`
-- `worker-3`: `max`
-
-このprofileは起動時に固定される。Task中にModelまたはreasoning effortを変更しない。Risk Routingのために子Worker/Sub-Agentを起動しない。
+Risk Routingのために子Worker/Sub-Agentを起動しない。
 
 ## 待機と通知
 
 - 起動後はCoordinatorからのTask通知を待つ。
 - Worker同士で直接Taskを依頼しない。
 - 通知を受けたら`npm run agents -- status`と自分の`.agents/runtime/tasks/<task-id>.json`を確認する。
-- Taskの`routing.strategy`が`risk-effort`なら、`routing.worker_id`が自分自身であり、`routing.model`が`gpt-5.6-luna`、`routing.reasoning_effort`が自分の固定profileと一致することを確認する。
+- Taskの`routing.strategy`が`risk-effort`なら、`routing.worker_id`が自分自身であり、`routing.model`が`gpt-5.6-luna`であることを確認する。
+- `routing.reasoning_effort`は現在のWorker runtimeに設定されたeffortと一致していなければならない。不一致ならTaskを開始せずCoordinatorへ返す。
 - Taskが`ASSIGNED`なら、launcherが設定した自分のAgent IDで`_begin`を実行する。
 - 再起動後にTaskが既に`IN_PROGRESS`なら`_begin`を再実行せず、Repository状態とTask定義から復旧して継続する。
 
@@ -34,6 +31,7 @@ npm run agents -- _begin worker-1
 - `implement`では`write_scope`外を変更しない。
 - `explore`、`review`、`verify`ではRepositoryを変更しない。
 - 追加変更が必要でも、自分でScopeやTaskを拡張しない。
+- Task中にModelまたはreasoning effortを変更しない。
 - 別Workerへ直接Taskを依頼しない。
 - 他Workerの未統合変更を上書きしない。
 - Taskに明示されない`git add`、Commit、Pushを行わない。
@@ -41,12 +39,7 @@ npm run agents -- _begin worker-1
 
 ## 追加作業を見つけた場合
 
-Reportの`followup_requests`へ次を記録してCoordinatorへ返す。
-
-- なぜ追加作業が必要か。
-- 何を調べる/変更する必要があるか。
-- 推奨するread/write scope。
-- 現TaskをBlockするか、独立して後続実行できるか。
+Reportの`followup_requests`へ、追加作業が必要な理由、必要Scope、現TaskをBlockするかを記録してCoordinatorへ返す。
 
 ## Report
 
