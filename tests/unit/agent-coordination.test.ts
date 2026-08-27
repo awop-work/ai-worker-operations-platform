@@ -25,7 +25,15 @@ import {
   validateTaskDefinition,
   type CoordinationState,
   type TaskDefinition,
+  type WorkerId,
 } from "../../scripts/agents/coordination-lib.js";
+import {
+  buildRiskRoutePlan,
+  classifyTaskRisk,
+  materializeRiskRoute,
+  readRiskRouteMetadata,
+  selectWorkerForRiskStage,
+} from "../../scripts/agents/risk-routing.js";
 import { resolveRepositoryRoot } from "../../scripts/agents/coordination.js";
 
 const repositoryRoot = resolveRepositoryRoot();
@@ -56,8 +64,15 @@ function task(overrides: Record<string, unknown> = {}): TaskDefinition {
     validation: ["npm test"],
     context: [],
     constraints: [],
+    risk: { level: "AUTO", factors: [] },
     ...overrides,
   });
+}
+
+function readState(runtimeRoot: string): CoordinationState {
+  const parsed: unknown = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8"));
+  assert(parsed && typeof parsed === "object" && !Array.isArray(parsed));
+  return parsed as CoordinationState;
 }
 
 test("fixed state has one coordinator and three workers", () => {
@@ -127,6 +142,91 @@ test("dispatcher requires accepted dependencies", () => {
       ),
     /dependency is not ACCEPTED/,
   );
+});
+
+test("risk classification is fail-closed for hard safety factors", () => {
+  const assessment = classifyTaskRisk(
+    task({
+      goal: "Change OAuth session persistence and database migration",
+      write_scope: ["src/auth", "prisma/migrations"],
+      risk: { level: "LOW", factors: [] },
+    }),
+  );
+  assert.equal(assessment.level, "CRITICAL");
+  assert.ok(assessment.factors.includes("security_boundary"));
+  assert.ok(assessment.factors.includes("database_migration"));
+});
+
+test("risk route scales independent stages with risk level", () => {
+  const low = materializeRiskRoute(
+    task({
+      id: "risk-low",
+      goal: "Update documentation text",
+      read_scope: ["docs"],
+      write_scope: ["docs"],
+      risk: { level: "LOW", factors: [] },
+    }),
+  );
+  assert.deepEqual(low.map(({ id, mode }) => ({ id, mode })), [
+    { id: "risk-low", mode: "implement" },
+  ]);
+
+  const medium = materializeRiskRoute(
+    task({
+      id: "risk-medium",
+      goal: "Update a shared contract",
+      read_scope: ["src/shared"],
+      write_scope: ["src/shared"],
+      risk: { level: "MEDIUM", factors: ["shared_contract"] },
+    }),
+  );
+  assert.deepEqual(medium.map(({ id, mode }) => ({ id, mode })), [
+    { id: "risk-medium.implement", mode: "implement" },
+    { id: "risk-medium", mode: "verify" },
+  ]);
+
+  const highPlan = buildRiskRoutePlan(
+    task({
+      id: "risk-high",
+      goal: "Change authorization boundary",
+      write_scope: ["src/auth"],
+      risk: { level: "HIGH", factors: ["security_boundary"] },
+    }),
+  );
+  assert.deepEqual(highPlan.stages.map(({ stage, mode }) => ({ stage, mode })), [
+    { stage: "implement", mode: "implement" },
+    { stage: "review", mode: "review" },
+    { stage: "verify", mode: "verify" },
+  ]);
+});
+
+test("risk routing selects a distinct worker for later stages", () => {
+  const state = createInitialState();
+  const route = materializeRiskRoute(
+    task({
+      id: "risk-separation",
+      goal: "Change authorization boundary",
+      write_scope: ["src/auth"],
+      risk: { level: "HIGH", factors: ["security_boundary"] },
+    }),
+  );
+  const first = route[0];
+  state.tasks[first.id] = {
+    id: first.id,
+    status: "ACCEPTED",
+    definition: first,
+    assigned_worker: null,
+    attempt: 1,
+    last_report: "reports/risk-separation.implement/attempt-01.json",
+    review_note: null,
+    archived_at: null,
+    created_at: "x",
+    updated_at: "x",
+  };
+  (state.tasks[first.id] as typeof state.tasks[string] & { completed_worker?: WorkerId }).completed_worker =
+    "worker-1";
+
+  assert.equal(selectWorkerForRiskStage(state, route[1]), "worker-2");
 });
 
 test("worker report cannot claim changes outside assigned write scope", () => {
@@ -200,9 +300,7 @@ test("resolves the last report from an external runtime root", () => {
       0,
     );
 
-    const parsed: unknown = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8"));
-    assert(parsed && typeof parsed === "object" && !Array.isArray(parsed));
-    const state = parsed as CoordinationState;
+    const state = readState(runtimeRoot);
     const taskState = state.tasks[taskId];
     assert.equal(taskState.status, "REPORTED");
     assert.equal(taskState.last_report, `reports/${taskId}/attempt-01.json`);
@@ -212,6 +310,101 @@ test("resolves the last report from an external runtime root", () => {
     const stored: unknown = JSON.parse(readFileSync(storedReportPath, "utf8"));
     assert(stored && typeof stored === "object" && !Array.isArray(stored));
     assert.equal((stored as { task_id: string }).task_id, taskId);
+  } finally {
+    rmSync(runtimeRoot, { recursive: true, force: true });
+  }
+});
+
+test("high-risk _route automatically advances across three distinct workers", () => {
+  const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-risk-route-runtime-"));
+  const rootTaskId = "risk-route-high";
+  const taskDefinitionPath = join(runtimeRoot, "risk-task.json");
+  const reportPath = join(runtimeRoot, "risk-report.json");
+
+  writeFileSync(
+    taskDefinitionPath,
+    JSON.stringify({
+      id: rootTaskId,
+      mode: "implement",
+      goal: "Change authorization boundary",
+      acceptance_criteria: ["authorization behavior is preserved"],
+      read_scope: ["scripts/agents"],
+      write_scope: ["scripts/agents"],
+      dependencies: [],
+      validation: ["npm test"],
+      context: [],
+      constraints: [],
+      risk: { level: "HIGH", factors: ["security_boundary"] },
+    }),
+  );
+
+  function reportAndAccept(stageId: string): WorkerId {
+    const before = readState(runtimeRoot);
+    const stage = before.tasks[stageId];
+    assert.equal(stage.status, "ASSIGNED");
+    const workerId = stage.assigned_worker;
+    assert.ok(workerId);
+
+    assert.equal(runCoordination(runtimeRoot, workerId, ["_begin", workerId]).status, 0);
+    writeFileSync(
+      reportPath,
+      JSON.stringify({
+        task_id: stageId,
+        worker_id: workerId,
+        result: "completed",
+        summary: `${stageId} completed`,
+        changed_paths:
+          stage.definition.mode === "implement" ? ["scripts/agents/coordination.ts"] : [],
+        validation: [],
+        findings: [],
+        followup_requests: [],
+        summary_ref: "",
+      }),
+    );
+    assert.equal(
+      runCoordination(runtimeRoot, workerId, ["_report", workerId, reportPath]).status,
+      0,
+    );
+    assert.equal(
+      runCoordination(runtimeRoot, "coordinator", ["_accept", stageId]).status,
+      0,
+    );
+    return workerId;
+  }
+
+  try {
+    const routeResult = runCoordination(runtimeRoot, "coordinator", ["_route", taskDefinitionPath]);
+    assert.equal(routeResult.status, 0, routeResult.stderr);
+
+    const routed = readState(runtimeRoot);
+    assert.equal(routed.tasks[`${rootTaskId}.implement`].status, "ASSIGNED");
+    assert.equal(routed.tasks[`${rootTaskId}.review`].status, "READY");
+    assert.equal(routed.tasks[rootTaskId].status, "READY");
+    assert.equal(readRiskRouteMetadata(routed.tasks[rootTaskId].definition)?.risk_level, "HIGH");
+
+    const implementWorker = reportAndAccept(`${rootTaskId}.implement`);
+    const afterImplement = readState(runtimeRoot);
+    assert.equal(afterImplement.tasks[`${rootTaskId}.review`].status, "ASSIGNED");
+    const reviewWorker = afterImplement.tasks[`${rootTaskId}.review`].assigned_worker;
+    assert.ok(reviewWorker);
+    assert.notEqual(reviewWorker, implementWorker);
+
+    const acceptedReviewWorker = reportAndAccept(`${rootTaskId}.review`);
+    assert.equal(acceptedReviewWorker, reviewWorker);
+    const afterReview = readState(runtimeRoot);
+    assert.equal(afterReview.tasks[rootTaskId].status, "ASSIGNED");
+    const verifyWorker = afterReview.tasks[rootTaskId].assigned_worker;
+    assert.ok(verifyWorker);
+    assert.notEqual(verifyWorker, implementWorker);
+    assert.notEqual(verifyWorker, reviewWorker);
+
+    reportAndAccept(rootTaskId);
+    const completed = readState(runtimeRoot);
+    assert.equal(completed.tasks[rootTaskId].status, "ACCEPTED");
+    assert.deepEqual(
+      new Set([implementWorker, reviewWorker, verifyWorker]),
+      new Set(["worker-1", "worker-2", "worker-3"]),
+    );
   } finally {
     rmSync(runtimeRoot, { recursive: true, force: true });
   }
