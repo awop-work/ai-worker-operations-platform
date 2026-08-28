@@ -12,9 +12,9 @@ npm run agents -- status
 npm run agents -- stop
 ```
 
-`start`はWezTermのnative pane機能を使い、Coordinator 1体とWorker 3体を起動する。Coordinator paneは対話型Codex Sessionを保持し、3つのWorker paneは固定Worker hostとして常駐する。Worker hostはTaskを受信するたびに`codex exec`を1回だけ起動し、TaskのRiskに応じて`gpt-5.6-luna`のreasoning effortを`low` / `medium` / `high` / `max`から選ぶ。effort変更のためにWorker paneをkill／再作成しない。
+`start`はWezTermのnative pane機能を使い、Coordinator 1体とWorker 3体を起動する。Coordinator paneは対話型Codex Sessionを保持し、3つのWorker paneは固定Worker hostとして常駐する。Worker hostはTaskを受信するたびに`codex exec`を1回だけ起動し、Routingで確定したreasoning effortを`gpt-5.6-luna`へ渡す。effort変更のためにWorker paneをkill／再作成しない。
 
-起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Risk判定、Worker選択、effort選択、Dispatch、Report、Acceptなどの内部操作を利用者へ要求しない。
+起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Risk/Complexity判定、Worker選択、effort選択、Dispatch、Report、Acceptなどの内部操作を利用者へ要求しない。
 
 ## 前提
 
@@ -30,16 +30,16 @@ WorkerがTaskごとに起動するCodex executableは既定で`codex`である�
 
 ## 固定構成
 
-Agentは次の4つだけを使う。Risk Routingのために子Worker/Sub-Agentを増やさない。
+Agentは次の4つだけを使う。Routingのために子Worker/Sub-Agentを増やさない。
 
-- `coordinator`: 対話型Codex。Task分解、Risk判定、割当、依存関係、競合、成果確認、完了判定を担当する。
+- `coordinator`: 対話型Codex。Task分解、Risk/Complexity判定、割当、依存関係、競合、成果確認、完了判定を担当する。
 - `worker-1`: 固定Worker host。TaskごとにLunaの`codex exec`を起動する。
 - `worker-2`: 固定Worker host。TaskごとにLunaの`codex exec`を起動する。
 - `worker-3`: 固定Worker host。TaskごとにLunaの`codex exec`を起動する。
 
 Worker番号にRiskや専門Roleを固定しない。空いているWorkerへTaskを割り当て、そのTask executionだけに必要なreasoning effortを渡す。pane IDとpane配置は`start`から`stop`まで維持する。
 
-## Risk-based reasoning routing
+## Risk + Complexity reasoning routing
 
 Coordinatorは新規Taskを`.agents/runtime/inbox/`へ作成し、通常は次の内部CommandでDispatchする。
 
@@ -47,27 +47,46 @@ Coordinatorは新規Taskを`.agents/runtime/inbox/`へ作成し、通常は次�
 node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
 ```
 
-Task Templateの`risk.level`は通常`AUTO`とする。RoutingはTaskのGoal、Acceptance Criteria、Context、Constraints、read/write scopeと明示`risk.factors`からRiskを判定する。
+Task Templateでは通常、`risk.level=AUTO`、`reasoning.effort=AUTO`を使う。
 
-| Risk | Model | Reasoning effort |
-| --- | --- | --- |
-| `LOW` | `gpt-5.6-luna` | `low` |
-| `MEDIUM` | `gpt-5.6-luna` | `medium` |
-| `HIGH` | `gpt-5.6-luna` | `high` |
-| `MAX` | `gpt-5.6-luna` | `max` |
+### Complexityから基本effortを選ぶ
+
+| Complexity | 基本reasoning effort |
+| --- | --- |
+| `SIMPLE` | `low` |
+| `STANDARD` | `medium` |
+| `COMPLEX` | `high` |
+| `EXTREME` | `max` |
+
+通常の局所実装・調査は`STANDARD / medium`を既定とする。明確な文書・文言・局所的な機械修正だけを`SIMPLE / low`へ落とす。複数依存、広いScope、多数のAC/Validation、Integration、Lifecycle、State Machine、Reconcile、Migration、Rollback等は`COMPLEX`以上へ引き上げる。
+
+必要な場合は`reasoning.effort`へ`low` / `medium` / `high` / `max`を明示できる。ただしSafety Riskの下限を下回ることはできない。
+
+### Riskは安全下限を決める
+
+RiskはTaskの難しさではなく、安全境界・失敗時影響・外部副作用を表す。
 
 代表的な判定:
 
 - `MAX`: 認証/認可、Credential/Secret、Database Migration、Project/Tenant分離、Restore/Backup、Production/Release、不可逆な外部Write。
 - `HIGH`: Concurrency、Idempotency、State Machine、Shared/API Contract、外部Side Effect、Coordination Protocol。
 - `MEDIUM`: Risk factorはあるがHIGH/MAX境界ではない変更、または広い`write_scope`。
-- `LOW`: 局所的な変更、文書、狭いTest修正など。
+- `LOW`: 上記Safety Riskに該当しないTask。
 
-明示Riskは自動判定より上げるために使えるが、自動推定された安全境界を下げない。
+| Risk | reasoning effortの下限 |
+| --- | --- |
+| `LOW` | `low` |
+| `MEDIUM` | `medium` |
+| `HIGH` | `high` |
+| `MAX` | `high` |
 
-Risk RoutingはTaskを分割しない。**1 Task = 1 Worker host上の1回の`codex exec`**を基本とし、自動的な`implement -> review -> verify`連鎖や子Worker/Sub-Agent生成は行わない。必要なReview/Verifyは通常の独立Taskとして定義し、そのTask自身を再びRisk Routingへ通す。
+このため、`LOW Risk + COMPLEX = high`、`MAX Risk + STANDARD = high`、`MAX Risk + EXTREME = max`になる。**MAX Riskだけを理由にmaxへ固定しない。**
 
-Dispatch時は現在IDLEなWorkerを選び、Task JSONへ`routing.strategy=risk-effort`、Risk、Luna、reasoning effort、Worker IDを記録する。Worker hostはRuntime stateを監視し、`ASSIGNED`を`IN_PROGRESS`へ遷移させた後、そのTask専用の`codex exec`を起動する。
+新規Taskは`routing_version=2`として、Risk、Complexity、reasoning request、最終reasoning effort、Worker IDを`routing` metadataへ保存する。旧runtime Taskのversion 1 metadataは復旧互換として読み取る。
+
+RoutingはTaskを分割しない。**1 Task = 1 Worker host上の1回の`codex exec`**を基本とし、自動的な`implement -> review -> verify`連鎖や子Worker/Sub-Agent生成は行わない。必要なReview/Verifyは通常の独立Taskとして定義し、そのTask自身を同じRoutingへ通す。
+
+Dispatch時は現在IDLEなWorkerを選び、Task JSONへRouting metadataを記録する。Worker hostはRuntime stateを監視し、`ASSIGNED`を`IN_PROGRESS`へ遷移させた後、そのTask専用の`codex exec`を起動する。
 
 ## Report handoff
 
@@ -86,13 +105,14 @@ structured resultには`result`、`summary`、`changed_paths`、`validation`、`
 5. `explore`、`review`、`verify`は読み取り専用とする。
 6. `implement`は`write_scope`内だけを変更する。
 7. 依存Taskは`ACCEPTED`になるまで後続TaskをDispatchできない。
-8. Modelは常にLuna。Task Riskで切り替えるのはreasoning effortだけとする。
-9. Risk Routingのために子Worker/Sub-Agentを生成しない。
-10. Worker paneはTask単位で再生成しない。TaskごとのCodex processだけを生成・終了する。
-11. Worker hostがReport handoffを完了する。Task内CodexはCoordination commandを直接実行しない。
-12. 完了判定はCoordinatorだけが行う。
-13. `.agents/runtime/`は一時的な協調状態であり正本ではない。
-14. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残す。
+8. Modelは常にLuna。Taskごとに切り替えるのはreasoning effortだけとする。
+9. LOW Riskだけを理由に通常Taskをlow effortへ落とさない。
+10. Routingのために子Worker/Sub-Agentを生成しない。
+11. Worker paneはTask単位で再生成しない。TaskごとのCodex processだけを生成・終了する。
+12. Worker hostがReport handoffを完了する。Task内CodexはCoordination commandを直接実行しない。
+13. 完了判定はCoordinatorだけが行う。
+14. `.agents/runtime/`は一時的な協調状態であり正本ではない。
+15. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残す。
 
 ## 起動後の流れ
 
@@ -100,12 +120,10 @@ structured resultには`result`、`summary`、`changed_paths`、`validation`、`
 User
   ↓
 Coordinator (interactive Codex)
-  ↓ Task分解 + Risk判定
-Risk Router
-  ├─ LOW    → Luna / low
-  ├─ MEDIUM → Luna / medium
-  ├─ HIGH   → Luna / high
-  └─ MAX    → Luna / max
+  ↓ Task分解 + Risk/Complexity判定
+Reasoning Router
+  ├─ Complexity → 基本 effort
+  └─ Safety Risk → effort下限
   ↓ IDLE Workerを選択
 Fixed Worker host pane
   ↓ ASSIGNED -> IN_PROGRESS
@@ -136,7 +154,7 @@ Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 └── archive/
 ```
 
-`session.json`には固定4 paneのIDとWorker execution modeを保持する。Task JSONには`routing.strategy=risk-effort`、Risk、Luna、reasoning effort、選択Worker IDを保存する。`worker-host/`にはattemptごとのstructured-output schema、Codex final result、Host生成Reportを診断用に残す。`npm run agents -- status`では固定paneの状態とCoordination Task状態を確認できる。
+`session.json`には固定4 paneのIDとWorker execution modeを保持する。Task JSONにはRouting metadataを保存する。`worker-host/`にはattemptごとのstructured-output schema、Codex final result、Host生成Reportを診断用に残す。`npm run agents -- status`では固定paneの状態とCoordination Task状態を確認できる。
 
 `stop`はAgent用WezTerm paneだけを終了し、Task stateは残す。Worker hostが再起動され、Taskがすでに`IN_PROGRESS`なら、同じattemptをRepository状態から復旧して再度`codex exec`で継続できる。
 
