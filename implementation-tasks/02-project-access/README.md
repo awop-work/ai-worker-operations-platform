@@ -35,6 +35,11 @@
 | AWOP-02-02 | [AWOP-02-02-D2](./tickets/AWOP-02-02-D2-project-transaction.md) | 3 | AWOP-02-02-D1 |
 | AWOP-02-02 | [AWOP-02-02-D3](./tickets/AWOP-02-02-D3-project-list-read-model.md) | 2 | AWOP-02-02-D2 |
 
+| AWOP-02-03 | [AWOP-02-03-D0](./tickets/AWOP-02-03-D0-role-permission-contract.md) | 2 | AWOP-02-02、ADR 0007 |
+| AWOP-02-03 | [AWOP-02-03-D1](./tickets/AWOP-02-03-D1-project-authorization-read.md) | 2 | AWOP-02-03-D0 |
+| AWOP-02-03 | [AWOP-02-03-D2](./tickets/AWOP-02-03-D2-role-permission-mutation-audit.md) | 2 | AWOP-02-03-D1 |
+| AWOP-02-03 | [AWOP-02-03-D3](./tickets/AWOP-02-03-D3-api-db-integration.md) | 1 | AWOP-02-03-D2 |
+
 ## 推奨順
 
 1. AWOP-02-01-D0→D2→D3→D1の順で進め、AWOP-02-02とは並行できる。
