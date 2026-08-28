@@ -339,7 +339,7 @@ test("worker host rejects routing metadata assigned to another Worker", () => {
   );
 });
 
-test("direct recovery Task still derives Risk effort without routing metadata", () => {
+test("direct recovery Task derives complexity-aware effort without routing metadata", () => {
   const definition = validateTaskDefinition({
     id: "worker-host-direct-max",
     mode: "implement",
@@ -352,5 +352,5 @@ test("direct recovery Task still derives Risk effort without routing metadata", 
     read_scope: ["src/auth"],
     write_scope: ["src/auth"],
   });
-  assert.equal(resolveTaskReasoningEffort(definition, "worker-1"), "max");
+  assert.equal(resolveTaskReasoningEffort(definition, "worker-1"), "high");
 });
