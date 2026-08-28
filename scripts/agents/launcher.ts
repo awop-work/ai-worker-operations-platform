@@ -18,11 +18,7 @@ import {
   buildRolePrompt,
   selectAgentCommand,
 } from "./coordination-lib.js";
-import {
-  REASONING_EFFORTS,
-  WORKER_MODEL,
-  type ReasoningEffort,
-} from "./risk-routing.js";
+import { WORKER_MODEL } from "./risk-routing.js";
 
 interface SessionMetadata {
   version: number;
@@ -30,8 +26,8 @@ interface SessionMetadata {
   session_name?: string;
   agent_command?: string;
   wezterm_command?: string;
+  worker_mode?: "codex-exec";
   panes: Partial<Record<AgentId, string>>;
-  worker_efforts?: Partial<Record<WorkerId, ReasoningEffort>>;
   started_at?: string;
   stopped_at?: string | null;
 }
@@ -57,10 +53,6 @@ function isAgentId(value: string): value is AgentId {
 
 function isWorkerId(value: unknown): value is WorkerId {
   return typeof value === "string" && (WORKER_IDS as readonly string[]).includes(value);
-}
-
-function isReasoningEffort(value: unknown): value is ReasoningEffort {
-  return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
 }
 
 export function resolveRepositoryRoot(
@@ -260,10 +252,6 @@ function spawnWezTermPane(
   return paneId;
 }
 
-function workerCommand(agentCommand: string, effort: ReasoningEffort): string {
-  return `${agentCommand} --effort ${effort}`;
-}
-
 function workerSplitArgs(panes: Partial<Record<AgentId, string>>, workerId: WorkerId): string[] {
   const coordinatorPane = panes[COORDINATOR_ID];
   if (!coordinatorPane) throw new Error("coordinator pane is unavailable");
@@ -334,7 +322,7 @@ function startAgents(): void {
       wezTermCommand,
       workerSplitArgs(panes, workerId),
       workerId,
-      workerCommand(agentCommand, "medium"),
+      agentCommand,
       runtime,
     );
   }
@@ -346,29 +334,27 @@ function startAgents(): void {
   );
 
   const metadata: SessionMetadata = {
-    version: 4,
+    version: 5,
     transport: "wezterm",
     session_name: sessionName(),
     agent_command: agentCommand,
     wezterm_command: wezTermCommand,
+    worker_mode: "codex-exec",
     panes,
-    worker_efforts: {
-      "worker-1": "medium",
-      "worker-2": "medium",
-      "worker-3": "medium",
-    },
     started_at: now(),
     stopped_at: null,
   };
   saveSessionMetadata(metadata);
 
   bootDelay();
-  for (const agentId of AGENT_IDS) {
-    sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId, runtime));
-  }
+  sendWezTermMessage(
+    wezTermCommand,
+    panes[COORDINATOR_ID],
+    buildRolePrompt(COORDINATOR_ID, runtime),
+  );
 
-  console.log(`started Coordinator + 3 Workers using: ${agentCommand}`);
-  console.log(`Workers use ${WORKER_MODEL}; task dispatch retunes reasoning effort as needed`);
+  console.log(`started Coordinator + 3 fixed Worker hosts using: ${agentCommand}`);
+  console.log(`Workers keep their panes; each Task runs ${WORKER_MODEL} through codex exec with task-selected reasoning effort`);
   console.log(`WezTerm session: ${sessionName()}`);
 
   if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
@@ -378,55 +364,6 @@ function startAgents(): void {
       { allowFailure: true },
     );
   }
-}
-
-function restartWorker(workerIdInput: string | undefined, effortInput: string | undefined): void {
-  if (!isWorkerId(workerIdInput)) throw new Error("usage: _restart-worker <worker-id> <effort>");
-  if (!isReasoningEffort(effortInput)) {
-    throw new Error("reasoning effort must be low, medium, high, or max");
-  }
-
-  const metadata = loadSessionMetadata();
-  const wezTermCommand = metadata?.wezterm_command || resolveWezTermCommand();
-  if (!metadata || !wezTermCommand || wezTermSessionState(metadata, wezTermCommand) === "stopped") {
-    throw new Error("agent session is not running");
-  }
-  if (!metadata.agent_command) throw new Error("agent command is missing from session metadata");
-
-  const live = listWezTermPaneIds(wezTermCommand);
-  const currentPane = metadata.panes[workerIdInput];
-  if (
-    metadata.worker_efforts?.[workerIdInput] === effortInput &&
-    currentPane &&
-    live.has(String(currentPane))
-  ) {
-    console.log(`${workerIdInput} already uses ${WORKER_MODEL}/${effortInput}`);
-    return;
-  }
-
-  killWezTermPane(wezTermCommand, currentPane);
-  const paneId = spawnWezTermPane(
-    wezTermCommand,
-    workerSplitArgs(metadata.panes, workerIdInput),
-    workerIdInput,
-    workerCommand(metadata.agent_command, effortInput),
-    runtime,
-  );
-  metadata.panes[workerIdInput] = paneId;
-  metadata.worker_efforts = {
-    ...metadata.worker_efforts,
-    [workerIdInput]: effortInput,
-  };
-  saveSessionMetadata(metadata);
-
-  bootDelay();
-  sendWezTermMessage(wezTermCommand, paneId, buildRolePrompt(workerIdInput, runtime));
-  sendWezTermMessage(
-    wezTermCommand,
-    paneId,
-    `This task uses ${WORKER_MODEL} with reasoning effort ${effortInput}.`,
-  );
-  console.log(`restarted ${workerIdInput} with ${WORKER_MODEL}/${effortInput}`);
 }
 
 function stopAgents(): void {
@@ -455,14 +392,17 @@ function statusAgents(): void {
   console.log("Agents");
   console.log(`  coordinator: ${displayState}`);
   for (const workerId of WORKER_IDS) {
-    const effort = metadata?.worker_efforts?.[workerId];
-    if (effort) console.log(`  ${workerId} runtime=${WORKER_MODEL}/${effort}`);
+    console.log(`  ${workerId}: host=${displayState} model=${WORKER_MODEL} execution=codex-exec`);
   }
   delegateToCoordination(["_status"]);
 }
 
 function notifyAgent(agentIdArg: string | undefined, message: string): boolean {
   if (!agentIdArg || !isAgentId(agentIdArg)) return false;
+  if (isWorkerId(agentIdArg)) {
+    // Fixed Worker hosts poll coordination state. Do not write Task notifications into their TTY stdin.
+    return true;
+  }
   const metadata = loadSessionMetadata();
   const paneId = metadata?.panes?.[agentIdArg];
   if (!paneId) return false;
@@ -492,15 +432,17 @@ function printUsage(): void {
 
 Requirements:
   WezTerm with its CLI available.
+  Codex CLI authenticated and available to AWOP_BASE_AGENT_COMMAND (default: codex).
 
 Worker model:
-  ${WORKER_MODEL} (fixed); reasoning effort is selected per task
+  ${WORKER_MODEL} (fixed); reasoning effort is selected per Task and passed to codex exec
 
 Optional environment:
   AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm
-  AWOP_AGENT_COMMAND='codex'   # normally supplied by the package script
+  AWOP_BASE_AGENT_COMMAND=codex
   AWOP_AGENT_SESSION='awop-agents'
   AWOP_AGENTS_NO_ATTACH=1
+  AWOP_WORKER_POLL_MS=500
 
 Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
@@ -518,10 +460,6 @@ export function main(argv = process.argv.slice(2)): void {
     }
     if (command === "stop") {
       stopAgents();
-      return;
-    }
-    if (command === "_restart-worker") {
-      restartWorker(args[0], args[1]);
       return;
     }
     if (command === "_notify") {
