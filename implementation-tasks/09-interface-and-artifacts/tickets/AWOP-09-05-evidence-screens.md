@@ -37,3 +37,13 @@ Map、Artifact、Validation、Integration EvidenceをTaskから追跡し、必�
 ## 実装メモ
 
 初期リリースではMapの編集体験を必要な項目に限定し、汎用Graph Editorを作らない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-05-C0](./AWOP-09-05-C0-map-artifact-evidence-read-ui.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-09-05-C1](./AWOP-09-05-C1-integration-confirmation-ui.md) | 4 | C0、AWOP-04-11 | TODO |
+| [AWOP-09-05-C2](./AWOP-09-05-C2-map-change-approval-ui.md) | 4 | C0、AWOP-08-09 | TODO |
+
+合計12人日。ConfirmationとMap Approvalを別操作として実装する。
