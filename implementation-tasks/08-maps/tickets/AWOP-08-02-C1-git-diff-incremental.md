@@ -1,0 +1,42 @@
+# AWOP-08-02-C1: Git差分・増分解析
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：3人日
+- 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
+- 対応AC：AC-09
+- 親チケット：AWOP-08-02
+- 依存：AWOP-08-02-C0
+
+## 目的
+
+C0のGeneric Analyzerへ基準Commitとの差分を追加し、追加・変更・削除・renameを区別して初期解析と増分解析を切り替えられるようにする。
+
+## 対象
+
+- [ ] 基準Commitとの差分取得を実装する
+- [ ] 追加、変更、削除、renameを分類する
+- [ ] 初期解析と増分解析の入力を切り替える
+- [ ] 増分解析では指定差分だけを対象にする
+- [ ] Git treeと差分結果をC0の安定順序へ統合する
+
+## 対象外
+
+- binary、submodule、読取不能File等の異常系網羅
+- 言語／Framework／Schema固有Analyzer
+- Mapへの直接適用
+
+## 受け入れ条件
+
+- [ ] 追加、変更、削除、renameを区別した変更案を作れる
+- [ ] 初期解析ではRepository全体、増分解析では指定差分だけを対象にできる
+- [ ] 同じRepositoryと基準Commitへ同じ差分結果を返す
+
+## 検証
+
+- [ ] Unit Test：差分分類、rename、安定順序
+- [ ] local Git fixtureでの初期／増分解析Integration Test
+
+## 実装メモ
+
+Git差分の事実をFile単位で返すだけに限定し、意味上の変更分類は後続Analyzerへ残す。C2が異常系と決定性を仕上げる。
