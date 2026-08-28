@@ -15,6 +15,7 @@ import { resolveAgentCliInvocation } from "../../scripts/agents/agent-cli.js";
 import { buildAgentInvocation } from "../../scripts/agents/agent-entry.js";
 import {
   WORKER_MODEL,
+  classifyTaskComplexity,
   classifyTaskRisk,
   materializeRoutedTask,
   readRiskRouting,
@@ -35,54 +36,102 @@ function task(overrides: Record<string, unknown> = {}) {
     read_scope: ["src/example"],
     write_scope: ["src/example"],
     risk: { level: "AUTO", factors: [] },
+    reasoning: { effort: "AUTO" },
     ...overrides,
   });
 }
 
-test("risk routing keeps Luna fixed and scales four reasoning efforts", () => {
-  const low = routeTaskByRisk(
+test("reasoning effort is driven by complexity with risk acting as a safety floor", () => {
+  const simple = routeTaskByRisk(
     task({
-      id: "risk-low",
-      goal: "Update documentation text",
-      read_scope: ["docs"],
-      write_scope: ["docs"],
+      id: "reasoning-simple",
+      goal: "Fix README documentation wording",
+      acceptance_criteria: ["wording is corrected"],
+      validation: [],
+      read_scope: ["README.md"],
+      write_scope: ["README.md"],
     }),
   );
-  assert.equal(low.assessment.level, "LOW");
-  assert.equal(low.reasoningEffort, "low");
+  assert.equal(simple.assessment.level, "LOW");
+  assert.equal(simple.complexity.level, "SIMPLE");
+  assert.equal(simple.reasoningEffort, "low");
 
-  const medium = routeTaskByRisk(
+  const standard = routeTaskByRisk(
     task({
-      id: "risk-medium",
-      goal: "Update several implementation files",
-      write_scope: ["src/a", "src/b", "src/c", "src/d"],
+      id: "reasoning-standard",
+      goal: "Update a focused implementation",
     }),
   );
-  assert.equal(medium.assessment.level, "MEDIUM");
-  assert.equal(medium.reasoningEffort, "medium");
+  assert.equal(standard.assessment.level, "LOW");
+  assert.equal(standard.complexity.level, "STANDARD");
+  assert.equal(standard.reasoningEffort, "medium");
 
-  const high = routeTaskByRisk(
+  const complexLowRisk = routeTaskByRisk(
     task({
-      id: "risk-high",
-      goal: "Update a shared API contract with concurrency behavior",
-      risk: { level: "AUTO", factors: ["shared_contract"] },
+      id: "reasoning-complex-low-risk",
+      goal: "Update processing behavior",
+      acceptance_criteria: ["case A passes", "case B passes", "case C passes", "case D passes"],
+      dependencies: ["task-a", "task-b"],
     }),
   );
-  assert.equal(high.assessment.level, "HIGH");
-  assert.equal(high.reasoningEffort, "high");
+  assert.equal(complexLowRisk.assessment.level, "LOW");
+  assert.equal(complexLowRisk.complexity.level, "COMPLEX");
+  assert.equal(complexLowRisk.reasoningEffort, "high");
 
-  const max = routeTaskByRisk(
+  const maxRiskSimple = routeTaskByRisk(
     task({
-      id: "risk-max",
-      goal: "Change OAuth session persistence and database migration",
-      write_scope: ["src/auth", "prisma/migrations"],
+      id: "reasoning-max-risk-simple",
+      goal: "Update OAuth session documentation wording",
+      acceptance_criteria: ["documentation is accurate"],
+      validation: [],
+      read_scope: ["docs/auth.md"],
+      write_scope: ["docs/auth.md"],
     }),
   );
-  assert.equal(max.assessment.level, "MAX");
-  assert.equal(max.reasoningEffort, "max");
+  assert.equal(maxRiskSimple.assessment.level, "MAX");
+  assert.equal(maxRiskSimple.complexity.level, "SIMPLE");
+  assert.equal(maxRiskSimple.reasoningEffort, "high");
+
+  const extreme = routeTaskByRisk(
+    task({
+      id: "reasoning-extreme",
+      goal: "Update processing behavior",
+      acceptance_criteria: ["case A", "case B", "case C", "case D"],
+      dependencies: ["task-a", "task-b"],
+      validation: ["test:a", "test:b", "test:c"],
+      write_scope: ["src/a", "src/b", "src/c"],
+    }),
+  );
+  assert.equal(extreme.complexity.level, "EXTREME");
+  assert.equal(extreme.reasoningEffort, "max");
 });
 
-test("explicit LOW cannot downgrade an inferred safety boundary", () => {
+test("explicit reasoning can raise effort but cannot bypass the risk safety floor", () => {
+  const explicitMax = routeTaskByRisk(
+    task({
+      id: "reasoning-explicit-max",
+      reasoning: { effort: "max" },
+    }),
+  );
+  assert.equal(explicitMax.assessment.level, "LOW");
+  assert.equal(explicitMax.reasoningEffort, "max");
+
+  const attemptedDowngrade = routeTaskByRisk(
+    task({
+      id: "reasoning-risk-floor",
+      goal: "Update authentication token documentation wording",
+      acceptance_criteria: ["documentation is accurate"],
+      validation: [],
+      read_scope: ["docs/auth.md"],
+      write_scope: ["docs/auth.md"],
+      reasoning: { effort: "low" },
+    }),
+  );
+  assert.equal(attemptedDowngrade.assessment.level, "MAX");
+  assert.equal(attemptedDowngrade.reasoningEffort, "high");
+});
+
+test("explicit LOW risk cannot downgrade an inferred safety boundary", () => {
   const assessment = classifyTaskRisk(
     task({
       goal: "Change authentication token handling",
@@ -95,7 +144,13 @@ test("explicit LOW cannot downgrade an inferred safety boundary", () => {
   assert.ok(assessment.factors.includes("credential_boundary"));
 });
 
-test("routed task remains one task and records selected worker and effort", () => {
+test("complexity classification defaults ordinary focused work to STANDARD", () => {
+  const complexity = classifyTaskComplexity(task());
+  assert.equal(complexity.level, "STANDARD");
+  assert.deepEqual(complexity.factors, []);
+});
+
+test("routed task records v2 risk, complexity, requested effort, and selected worker", () => {
   const original = task({
     id: "risk-single",
     goal: "Update shared contract",
@@ -106,12 +161,15 @@ test("routed task remains one task and records selected worker and effort", () =
   assert.equal(routed.mode, original.mode);
   const metadata = readRiskRouting(routed);
   assert.equal(metadata?.strategy, "risk-effort");
+  assert.equal(metadata?.routing_version, 2);
   assert.equal(metadata?.model, WORKER_MODEL);
   assert.equal(metadata?.reasoning_effort, "high");
+  assert.equal(metadata?.reasoning_request, "AUTO");
+  assert.equal(metadata?.complexity_level, "STANDARD");
   assert.equal(metadata?.worker_id, "worker-2");
 });
 
-test("routing metadata rejects an effort mismatch", () => {
+test("v2 routing metadata rejects an effort mismatch", () => {
   const routed = materializeRoutedTask(
     task({
       id: "risk-metadata-max",
@@ -130,6 +188,28 @@ test("routing metadata rejects an effort mismatch", () => {
     },
   });
   assert.throws(() => readRiskRouting(inconsistent), /inconsistent/);
+});
+
+test("legacy v1 routing metadata remains readable for existing runtime tasks", () => {
+  const legacy = validateTaskDefinition({
+    ...task({
+      id: "risk-legacy-v1",
+      goal: "Change authentication boundary",
+      risk: { level: "MAX", factors: [] },
+    }),
+    routing: {
+      strategy: "risk-effort",
+      model: WORKER_MODEL,
+      reasoning_effort: "max",
+      risk_level: "MAX",
+      risk_factors: ["security_boundary"],
+      worker_id: "worker-3",
+    },
+  });
+  const metadata = readRiskRouting(legacy);
+  assert.equal(metadata?.routing_version, 1);
+  assert.equal(metadata?.reasoning_effort, "max");
+  assert.equal(metadata?.worker_id, "worker-3");
 });
 
 test("agent entry keeps Coordinator interactive and Workers on fixed hosts", () => {
@@ -171,7 +251,7 @@ test("legacy _dispatch command is forced through risk routing", () => {
   ]);
 });
 
-test("risk-dispatch keeps one task and records MAX effort on an idle worker", () => {
+test("risk-dispatch records MAX safety risk without forcing max reasoning", () => {
   const runtime = mkdtempSync(join(tmpdir(), "awop-risk-dispatch-"));
   const taskPath = join(runtime, "task.json");
   const riskDispatchScript = fileURLToPath(
@@ -192,6 +272,7 @@ test("risk-dispatch keeps one task and records MAX effort on an idle worker", ()
       read_scope: ["src/auth", "prisma/migrations"],
       write_scope: ["src/auth", "prisma/migrations"],
       risk: { level: "AUTO", factors: [] },
+      reasoning: { effort: "AUTO" },
     }),
     "utf8",
   );
@@ -208,7 +289,8 @@ test("risk-dispatch keeps one task and records MAX effort on an idle worker", ()
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /risk=MAX/);
-    assert.match(result.stdout, /effort=max/);
+    assert.match(result.stdout, /complexity=COMPLEX/);
+    assert.match(result.stdout, /effort=high/);
 
     const state = JSON.parse(readFileSync(join(runtime, "state.json"), "utf8")) as {
       tasks: Record<
@@ -221,7 +303,8 @@ test("risk-dispatch keeps one task and records MAX effort on an idle worker", ()
     };
     const routedTask = state.tasks["risk-dispatch-max"];
     assert.equal(routedTask.assigned_worker, "worker-1");
-    assert.equal(readRiskRouting(routedTask.definition)?.reasoning_effort, "max");
+    assert.equal(readRiskRouting(routedTask.definition)?.routing_version, 2);
+    assert.equal(readRiskRouting(routedTask.definition)?.reasoning_effort, "high");
     assert.equal(readRiskRouting(routedTask.definition)?.worker_id, "worker-1");
   } finally {
     rmSync(runtime, { recursive: true, force: true });
