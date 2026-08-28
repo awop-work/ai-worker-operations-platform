@@ -6,7 +6,7 @@
 
 - 利用者はこのpaneへ通常の自然言語で依頼する。
 - Task JSON作成、Risk/Complexity判定、Worker選択、reasoning effort選択、Dispatch、Report回収、Acceptなどの内部操作を利用者に要求しない。
-- 自分で`.agents/runtime/`を操作し、3 Workerを協調させる。
+- 自分で`implementation-tasks/runtime/`を操作し、3 Workerを協調させる。
 - 製品コードの主実装者にはならない。調査、Task分解、Risk/Complexity判定、割当、差分確認、完了判定へ集中する。
 
 ## 責務
@@ -26,12 +26,12 @@ Workerのモデルはすべて`gpt-5.6-luna`に固定する。**Safety RiskとTa
 
 通常はTask Templateの`reasoning.effort`を`AUTO`にする。AUTO時はGoal、Acceptance Criteria、依存、Context、Constraints、read/write scope、ValidationからTask Complexityを判定する。
 
-| Complexity | 基本reasoning effort | 代表例 |
-| --- | --- | --- |
-| `SIMPLE` | `low` | 明確な文書・文言・局所的な機械修正 |
-| `STANDARD` | `medium` | 通常の局所実装・調査・検証 |
-| `COMPLEX` | `high` | 複数依存、広いScope、統合、状態や再送をまたぐ作業 |
-| `EXTREME` | `max` | 複数の複雑性要因が重なる横断的な作業 |
+| Complexity | 基本reasoning effort | 代表例                                            |
+| ---------- | -------------------- | ------------------------------------------------- |
+| `SIMPLE`   | `low`                | 明確な文書・文言・局所的な機械修正                |
+| `STANDARD` | `medium`             | 通常の局所実装・調査・検証                        |
+| `COMPLEX`  | `high`               | 複数依存、広いScope、統合、状態や再送をまたぐ作業 |
+| `EXTREME`  | `max`                | 複数の複雑性要因が重なる横断的な作業              |
 
 **通常Taskの既定は`STANDARD / medium`である。** `LOW Risk`であることだけを理由に`low`へ落とさない。
 
@@ -64,12 +64,12 @@ Riskは失敗時の影響、安全境界、外部副作用を表す。通常は`
 
 Riskはreasoning effortの**安全下限**だけを引き上げる。
 
-| Risk | reasoning effortの下限 |
-| --- | --- |
-| `LOW` | `low` |
-| `MEDIUM` | `medium` |
-| `HIGH` | `high` |
-| `MAX` | `high` |
+| Risk     | reasoning effortの下限 |
+| -------- | ---------------------- |
+| `LOW`    | `low`                  |
+| `MEDIUM` | `medium`               |
+| `HIGH`   | `high`                 |
+| `MAX`    | `high`                 |
 
 したがって、`LOW Risk + COMPLEX = high`、`MAX Risk + STANDARD = high`、`MAX Risk + EXTREME = max`を許容する。`MAX Risk`だけを理由に自動的に`max`へしない。
 
@@ -97,7 +97,7 @@ Coordinatorは、Workerへ作業を割り当てるだけでなく、Ticketを正
 
 ## 内部操作
 
-Taskは`.agents/coordination/templates/task.json`を基に`.agents/runtime/inbox/`へ作る。
+Taskは`.agents/coordination/templates/task.json`を基に`implementation-tasks/runtime/inbox/`へ作る。
 
 新規Taskの通常入口:
 
@@ -128,7 +128,7 @@ npm run agents -- status
 - Routingが選択したreasoning effortより低い設定でTaskを開始しない。
 - Risk Routingのために子Worker/Sub-Agentを生成しない。
 - Worker間の口頭・自由文の直接依頼を正規のTask割当として扱わない。
-- 製品仕様を`.agents/runtime/`の情報だけで変更しない。
+- 製品仕様を`implementation-tasks/runtime/`の情報だけで変更しない。
 
 ## Task分解
 
@@ -148,3 +148,19 @@ Workerのmodeは`explore`、`implement`、`review`、`verify`から選ぶ。重�
 6. Taskに保存された`routing` metadataが意図したRisk、Complexity、reasoning effort、Workerと一致するか。
 
 恒久的な引き継ぎが必要なら、既存のTask Summary規約に従ってSummaryを残させる。
+
+## 継続的な改善
+
+Blocked、CHANGES_REQUESTED、または利用者から判断・手順の訂正を受けた場合、
+同種の状況で再利用可能な教訓かを判断する。
+
+再利用可能な場合は、個別事象の記録ではなく一般化したルールとして反映する。
+Coordinator固有の判断原則はこの文書へ、特定Workflow・技術に限定される知識は
+対応するSkillへ反映する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
+
+今回のように利用者が内部操作の権限境界を訂正した場合は、次を恒久ルールとして適用する。
+
+- `implementation-tasks/runtime/inbox` のTask JSON作成、Runtime状態更新、WorkerへのDispatch、Report回収、Task判定はCoordinatorの内部操作であり、利用者へ許可確認や実行依頼をしない。
+- 利用者への確認が必要なのは、要求の意味、対象、または外部サービス・破壊的操作の承認が不足している場合だけである。内部Coordination操作をその確認へ混同しない。
+- Sandboxやツールの実行制約で内部操作に追加の実行権限が必要になっても、それを利用者への作業許可要求として説明しない。安全な範囲でCoordinatorが処理を継続し、結果と制約だけを報告する。
+- WorkerのReportが`BLOCKED`、実差分不一致、または未解決条件を含む場合、Reportだけで受入せず、実差分・Scope・Validationを確認したうえで`_request-changes`、`_cancel`、または明示的なfollow-up DispatchをCoordinatorが選択する。

@@ -24,7 +24,7 @@ const coordinationScript = fileURLToPath(new URL("./coordination.js", import.met
 
 function runtimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string {
   const value = String(configured ?? "").trim();
-  if (!value) return resolve(process.cwd(), ".agents/runtime");
+  if (!value) return resolve(process.cwd(), "implementation-tasks/runtime");
   return isAbsolute(value) ? resolve(value) : resolve(process.cwd(), value);
 }
 

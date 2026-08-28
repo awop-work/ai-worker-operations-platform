@@ -41,7 +41,7 @@ Worker番号にRiskや専門Roleを固定しない。空いているWorkerへTas
 
 ## Risk + Complexity reasoning routing
 
-Coordinatorは新規Taskを`.agents/runtime/inbox/`へ作成し、通常は次の内部CommandでDispatchする。
+Coordinatorは新規Taskを`implementation-tasks/runtime/inbox/`へ作成し、通常は次の内部CommandでDispatchする。
 
 ```sh
 node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
@@ -52,11 +52,11 @@ Task Templateでは通常、`risk.level=AUTO`、`reasoning.effort=AUTO`を使う
 ### Complexityから基本effortを選ぶ
 
 | Complexity | 基本reasoning effort |
-| --- | --- |
-| `SIMPLE` | `low` |
-| `STANDARD` | `medium` |
-| `COMPLEX` | `high` |
-| `EXTREME` | `max` |
+| ---------- | -------------------- |
+| `SIMPLE`   | `low`                |
+| `STANDARD` | `medium`             |
+| `COMPLEX`  | `high`               |
+| `EXTREME`  | `max`                |
 
 通常の局所実装・調査は`STANDARD / medium`を既定とする。明確な文書・文言・局所的な機械修正だけを`SIMPLE / low`へ落とす。複数依存、広いScope、多数のAC/Validation、Integration、Lifecycle、State Machine、Reconcile、Migration、Rollback等は`COMPLEX`以上へ引き上げる。
 
@@ -73,12 +73,12 @@ RiskはTaskの難しさではなく、安全境界・失敗時影響・外部副
 - `MEDIUM`: Risk factorはあるがHIGH/MAX境界ではない変更、または広い`write_scope`。
 - `LOW`: 上記Safety Riskに該当しないTask。
 
-| Risk | reasoning effortの下限 |
-| --- | --- |
-| `LOW` | `low` |
-| `MEDIUM` | `medium` |
-| `HIGH` | `high` |
-| `MAX` | `high` |
+| Risk     | reasoning effortの下限 |
+| -------- | ---------------------- |
+| `LOW`    | `low`                  |
+| `MEDIUM` | `medium`               |
+| `HIGH`   | `high`                 |
+| `MAX`    | `high`                 |
 
 このため、`LOW Risk + COMPLEX = high`、`MAX Risk + STANDARD = high`、`MAX Risk + EXTREME = max`になる。**MAX Riskだけを理由にmaxへ固定しない。**
 
@@ -111,7 +111,7 @@ structured resultには`result`、`summary`、`changed_paths`、`validation`、`
 11. Worker paneはTask単位で再生成しない。TaskごとのCodex processだけを生成・終了する。
 12. Worker hostがReport handoffを完了する。Task内CodexはCoordination commandを直接実行しない。
 13. 完了判定はCoordinatorだけが行う。
-14. `.agents/runtime/`は一時的な協調状態であり正本ではない。
+14. `implementation-tasks/runtime/`は一時的な協調状態であり正本ではない。
 15. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残す。
 
 ## 起動後の流れ
@@ -141,10 +141,10 @@ Accept / Changes Requested / Follow-up Task
 
 ## Runtime / status
 
-Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
+Runtimeは`.gitignore`対象の`implementation-tasks/runtime/`に作る。
 
 ```text
-.agents/runtime/
+implementation-tasks/runtime/
 ├── state.json
 ├── session.json
 ├── inbox/

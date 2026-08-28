@@ -22,7 +22,7 @@ import {
 
 test("runtime root defaults to the repository and accepts a test override", () => {
   const repositoryRoot = resolveRepositoryRoot();
-  assert.equal(resolveRuntimeRoot(""), join(repositoryRoot, ".agents/runtime"));
+  assert.equal(resolveRuntimeRoot(""), join(repositoryRoot, "implementation-tasks/runtime"));
 
   const testRuntime = mkdtempSync(join(tmpdir(), "awop-runtime-root-"));
   try {

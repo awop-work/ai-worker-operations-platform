@@ -67,7 +67,7 @@ const launcherScript = fileURLToPath(new URL("./launcher.js", import.meta.url));
 
 export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string {
   const value = String(configured ?? "").trim();
-  if (!value) return join(root, ".agents/runtime");
+  if (!value) return join(root, "implementation-tasks/runtime");
   return isAbsolute(value) ? resolve(value) : resolve(root, value);
 }
 

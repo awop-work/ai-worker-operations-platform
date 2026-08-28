@@ -23,14 +23,14 @@ Agent協調Runtimeの`.mjs`実装と関連Testをstrict TypeScriptへ移行し�
 ## 対象外
 
 - `package.json`の全体Script統合。これはP4で行う
-- `.agents/runtime/`の実状態、既存Ticket、`README.md`、`EXECUTION_ORDER.md`
+- `implementation-tasks/runtime/`の実状態、既存Ticket、`README.md`、`EXECUTION_ORDER.md`
 - Agent Protocolの仕様変更、実外部paneの起動、SecretやCredentialへのアクセス
 
 ## 受け入れ条件
 
 - [x] 3つのAgent実装と2つの関連Testがstrict NodeNext TypeScriptでBuildできる
 - [x] Build出力から`_dispatch`、`_accept`、`_request-changes`、`_cancel`、statusの既存動作を検証できる
-- [x] `AWOP_RUNTIME_ROOT`のTest用一時Directoryが実Repositoryの`.agents/runtime`を削除・変更しない
+- [x] `AWOP_RUNTIME_ROOT`のTest用一時Directoryが実Repositoryの`implementation-tasks/runtime`を削除・変更しない
 - [x] コンパイル後の実行でもRepository root、Task JSON、Report JSONの解決先が`dist`内へ誤って移動しない
 - [x] 旧`.mjs`を残した二重実装、生成物のGit追跡、Scope外変更を作らない
 
