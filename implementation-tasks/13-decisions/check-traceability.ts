@@ -154,13 +154,14 @@ function validateRequirementIds(
   }
 }
 
-function validateTraceabilityRows(
+export function validateTraceabilityRows(
   repositoryRoot: string,
   traceability: string,
   ticketIds: ReadonlySet<string>,
   errors: string[],
 ): void {
   const rows = parseTraceabilityRows(traceability);
+  const testCases = parseTraceabilityTestCases(traceability);
   const expectedTargets = [
     ...Array.from({ length: 22 }, (_, index) => `AC-${String(index + 1).padStart(2, "0")}`),
     "20.1",
@@ -206,6 +207,14 @@ function validateTraceabilityRows(
     }
     for (const error of validateEvidenceDecisionCombination(row.evidenceState, row.decision)) {
       errors.push(`${row.target}: ${error}`);
+    }
+    if (
+      row.decision === "ACCEPTED" &&
+      !isTargetAcceptanceCandidate(repositoryRoot, testCases, row.target)
+    ) {
+      errors.push(
+        `${row.target}: ACCEPTED requires all canonical Test Case Registry entries to be PASS and EXECUTED for one Release Candidate`,
+      );
     }
     if (row.evidenceState === "EXECUTED") {
       for (const error of validateExecutedEvidence(repositoryRoot, row.executedEvidence)) {

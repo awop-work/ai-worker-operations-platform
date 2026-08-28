@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
+  collectTicketRecords,
   extractTestCaseIds,
   isTargetAcceptanceCandidate,
   isRepositoryRelativePath,
@@ -13,6 +16,7 @@ import {
   validateExecutedEvidence,
   validateSanitizedEvidenceContract,
   validateTestCaseRegistry,
+  validateTraceabilityRows,
   validateTraceabilityTestCase,
   validateRequirementSource,
 } from "../../implementation-tasks/13-decisions/check-traceability.js";
@@ -58,6 +62,85 @@ function registryRow(
     execution.evidenceState ?? "PLANNED",
     execution.decision ?? "NOT_ACCEPTED",
   ].join(" | ") + " |";
+}
+
+function repositoryTraceability(): string {
+  return readFileSync(
+    join(process.cwd(), "implementation-tasks", "13-decisions", "TRACEABILITY.md"),
+    "utf8",
+  );
+}
+
+function setAc01MasterAccepted(traceability: string): string {
+  let replaced = false;
+  const result = traceability
+    .split(/\r?\n/)
+    .map((line) => {
+      if (!line.startsWith("| AC-01 / REQ-12-20-01 |")) return line;
+      replaced = true;
+      return line.replace(
+        "| PLANNED | - | NOT_ACCEPTED |",
+        "| EXECUTED | `tests/unit/decision-checkers.test.ts` | ACCEPTED |",
+      );
+    })
+    .join("\n");
+  assert.equal(replaced, true);
+  return result;
+}
+
+function setAc01RegistryPassed(traceability: string): string {
+  return traceability
+    .split(/\r?\n/)
+    .map((line) => {
+      if (line.startsWith("| `TC-12-01-AC-01-01`")) {
+        return registryRow(
+          "TC-12-01-AC-01-01",
+          "AC-01",
+          "REQ-12-20-01",
+          "AWOP-12-03",
+          {
+            cleanup: "CLEANUP_PASS: fixture removed",
+            result: "PASS",
+            releaseCandidate: "rc-2026-08-28.1",
+            executedAt: "2026-08-28T00:00:00Z",
+            evidencePath: "tests/unit/decision-checkers.test.ts",
+            evidenceState: "EXECUTED",
+            decision: "NOT_ACCEPTED",
+          },
+        );
+      }
+      if (line.startsWith("| `TC-12-01-AC-01-02`")) {
+        return registryRow(
+          "TC-12-01-AC-01-02",
+          "AC-01",
+          "REQ-12-20-01",
+          "AWOP-12-08",
+          {
+            executionEntry: "second compiled checker test",
+            cleanup: "CLEANUP_PASS: fixture removed",
+            result: "PASS",
+            releaseCandidate: "rc-2026-08-28.1",
+            executedAt: "2026-08-28T00:00:00Z",
+            evidencePath: "tests/unit/decision-checkers.test.ts",
+            evidenceState: "EXECUTED",
+            decision: "NOT_ACCEPTED",
+          },
+        );
+      }
+      return line;
+    })
+    .join("\n");
+}
+
+function validateRepositoryTraceability(traceability: string): string[] {
+  const repositoryRoot = process.cwd();
+  const ticketIds = new Set(
+    collectTicketRecords(join(repositoryRoot, "implementation-tasks"), repositoryRoot)
+      .map((record) => record.id),
+  );
+  const errors: string[] = [];
+  validateTraceabilityRows(repositoryRoot, traceability, ticketIds, errors);
+  return errors;
 }
 
 test("Traceability rows retain planned Evidence and non-accepted decision", () => {
@@ -135,6 +218,27 @@ test("Test Case Registry rejects a Test Ticket outside matching Master coverage"
       error.includes("not included in Master Traceability coverage for AC-01"),
     ),
   );
+});
+
+test("Master ACCEPTED rejects a planned Test Case Registry", () => {
+  const traceability = setAc01MasterAccepted(repositoryTraceability());
+  const errors = validateRepositoryTraceability(traceability);
+
+  assert.ok(
+    errors.some((error) =>
+      error.includes(
+        "AC-01: ACCEPTED requires all canonical Test Case Registry entries to be PASS and EXECUTED for one Release Candidate",
+      ),
+    ),
+  );
+});
+
+test("Master ACCEPTED allows all canonical Test Cases from one passing Release Candidate", () => {
+  const traceability = setAc01RegistryPassed(
+    setAc01MasterAccepted(repositoryTraceability()),
+  );
+
+  assert.deepEqual(validateRepositoryTraceability(traceability), []);
 });
 
 test("Test Case execution metadata keeps partial and accepted states fail closed", () => {
