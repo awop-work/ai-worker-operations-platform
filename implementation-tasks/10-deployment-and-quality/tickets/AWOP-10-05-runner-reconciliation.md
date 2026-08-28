@@ -37,3 +37,12 @@ Restore後のRunnerを再認証し、Local状態とServer状態を照合して�
 ## 実装メモ
 
 通常再接続のReconcilerを再利用し、Restore専用の別実装を作らない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-05-C0](./AWOP-10-05-C0-runner-reauth-credential.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-10-05-C1](./AWOP-10-05-C1-runner-reconcile-git-waiting.md) | 4 | C0 | TODO |
+
+合計8人日。C0→C1の順で進め、通常Reconcilerを再利用する。

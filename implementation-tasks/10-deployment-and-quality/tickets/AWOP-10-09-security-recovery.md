@@ -37,3 +37,12 @@ Security、整合性、復旧性の横断条件を試験し、運用者が再現
 ## 実装メモ
 
 個別チケットのTestを再利用し、新しい試験Frameworkを追加しない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-09-C0](./AWOP-10-09-C0-security-recovery-regression.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-10-09-C1](./AWOP-10-09-C1-technical-runbook-repro.md) | 4 | C0 | TODO |
+
+合計8人日。C0→C1の順で進め、既存Testを再利用する。

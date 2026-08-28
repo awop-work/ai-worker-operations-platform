@@ -37,3 +37,12 @@
 ## 実装メモ
 
 容量不足をApplicationの複雑化で隠さず、まずVPS構成またはQuotaを見直す。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-08-C0](./AWOP-10-08-C0-load-data-metrics.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-10-08-C1](./AWOP-10-08-C1-soak-capacity-decision.md) | 4 | C0 | TODO |
+
+合計8人日。C0→C1の順で進め、容量不足をApplication複雑化で隠さない。

@@ -37,3 +37,12 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 ## 実装メモ
 
 公開ベータで必要な一つのBackup方式に限定し、複数Backendの共通層を作らない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-03-C0](./AWOP-10-03-C0-backup-generation-checksum.md) | 5 | 親の先行依存 | TODO |
+| [AWOP-10-03-C1](./AWOP-10-03-C1-backup-retention-integrity.md) | 5 | C0、B-07 | TODO |
+
+合計10人日。C0→C1の順で進め、外部保存は明示承認を必要とする。

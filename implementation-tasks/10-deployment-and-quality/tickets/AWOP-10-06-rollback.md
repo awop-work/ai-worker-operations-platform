@@ -37,3 +37,12 @@ Application更新またはMigration失敗時に、検証済みReleaseへ安全�
 ## 実装メモ
 
 公開ベータで必要な直前ReleaseへのRollbackだけを保証する。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-06-C0](./AWOP-10-06-C0-rollback-policy-backup.md) | 4 | AWOP-10-02 | TODO |
+| [AWOP-10-06-C1](./AWOP-10-06-C1-rollback-exercise-audit.md) | 4 | C0 | TODO |
+
+合計8人日。C0→C1の順で進め、直前ReleaseへのRollbackだけを保証する。
