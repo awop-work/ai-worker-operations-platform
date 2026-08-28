@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
+import { resolveAgentCliInvocation } from "../../scripts/agents/agent-cli.js";
 import { buildAgentInvocation } from "../../scripts/agents/agent-entry.js";
 import {
   WORKER_MODEL,
@@ -154,6 +155,28 @@ test("agent entry pins Luna and accepts task-selected effort", () => {
   }
 });
 
+test("legacy _dispatch command is forced through risk routing", () => {
+  const routed = resolveAgentCliInvocation([
+    "_dispatch",
+    "worker-1",
+    "/tmp/task.json",
+  ]);
+  assert.equal(routed.kind, "risk-dispatch");
+  assert.deepEqual(routed.args, ["/tmp/task.json"]);
+
+  const direct = resolveAgentCliInvocation([
+    "_dispatch-direct",
+    "worker-1",
+    "/tmp/routed-task.json",
+  ]);
+  assert.equal(direct.kind, "launcher");
+  assert.deepEqual(direct.args, [
+    "_dispatch",
+    "worker-1",
+    "/tmp/routed-task.json",
+  ]);
+});
+
 test("risk-dispatch keeps one task and records MAX effort on an idle worker", () => {
   const runtime = mkdtempSync(join(tmpdir(), "awop-risk-dispatch-"));
   const taskPath = join(runtime, "task.json");
@@ -202,10 +225,10 @@ test("risk-dispatch keeps one task and records MAX effort on an idle worker", ()
         }
       >;
     };
-    const routed = state.tasks["risk-dispatch-max"];
-    assert.equal(routed.assigned_worker, "worker-1");
-    assert.equal(readRiskRouting(routed.definition)?.reasoning_effort, "max");
-    assert.equal(readRiskRouting(routed.definition)?.worker_id, "worker-1");
+    const routedTask = state.tasks["risk-dispatch-max"];
+    assert.equal(routedTask.assigned_worker, "worker-1");
+    assert.equal(readRiskRouting(routedTask.definition)?.reasoning_effort, "max");
+    assert.equal(readRiskRouting(routedTask.definition)?.worker_id, "worker-1");
   } finally {
     rmSync(runtime, { recursive: true, force: true });
   }

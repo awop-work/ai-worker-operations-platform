@@ -26,6 +26,7 @@
     "scripts/agents/risk-routing.ts",
     "scripts/agents/risk-dispatch.ts",
     "scripts/agents/agent-entry.ts",
+    "scripts/agents/agent-cli.ts",
     "tests/unit/agent-coordination.test.ts",
     "tests/unit/agent-terminal-launcher.test.ts",
     "tests/unit/agent-risk-routing.test.ts"
