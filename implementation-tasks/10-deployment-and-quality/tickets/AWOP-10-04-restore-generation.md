@@ -37,3 +37,12 @@ Backup復元後に、復元前のSession、Credential、Command、Resultを新�
 ## 実装メモ
 
 復元世代は共通の整数またはIDとして比較し、Entityごとの独自世代を作らない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-04-C0](./AWOP-10-04-C0-restore-generation-invalidation.md) | 5 | 親の先行依存 | TODO |
+| [AWOP-10-04-C1](./AWOP-10-04-C1-restore-waiting-relogin-tests.md) | 5 | C0 | TODO |
+
+合計10人日。C0→C1の順で進め、共通Restore世代を正本とする。

@@ -37,3 +37,12 @@
 ## 実装メモ
 
 手動手順で再現性を保てる部分まで複雑なOrchestratorを導入しない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-02-C0](./AWOP-10-02-C0-deploy-sequence-contract.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-10-02-C1](./AWOP-10-02-C1-migration-upgrade-failure-tests.md) | 4 | C0 | TODO |
+
+合計8人日。C0→C1の順で進める。

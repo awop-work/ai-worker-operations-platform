@@ -37,3 +37,12 @@
 ## 実装メモ
 
 VPS構成で扱える既存の監視手段を使い、独自Collectorを作らない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-10-07-C0](./AWOP-10-07-C0-safe-metrics-labels.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-10-07-C1](./AWOP-10-07-C1-alert-runbook-thresholds.md) | 3 | C0 | TODO |
+
+合計7人日。C0→C1の順で進める。
