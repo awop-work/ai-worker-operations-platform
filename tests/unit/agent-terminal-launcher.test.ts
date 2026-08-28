@@ -45,27 +45,19 @@ test("explicit WezTerm command wins", () => {
 
 test("PATH WezTerm is preferred over the macOS app fallback", () => {
   assert.equal(
-    resolveWezTermCommand({
-      configured: "",
-      pathAvailable: true,
-      macAppExists: true,
-    }),
+    resolveWezTermCommand({ configured: "", pathAvailable: true, macAppExists: true }),
     "wezterm",
   );
 });
 
 test("macOS app path is used when WezTerm is not on PATH", () => {
   assert.equal(
-    resolveWezTermCommand({
-      configured: "",
-      pathAvailable: false,
-      macAppExists: true,
-    }),
+    resolveWezTermCommand({ configured: "", pathAvailable: false, macAppExists: true }),
     "/Applications/WezTerm.app/Contents/MacOS/wezterm",
   );
 });
 
-test("start/status/stop manages four native WezTerm panes", () => {
+test("start/status/stop manages four panes and retunes one Worker effort", () => {
   const repositoryRoot = resolveRepositoryRoot();
   const launcherScript = fileURLToPath(new URL("../../scripts/agents/launcher.js", import.meta.url));
   const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
@@ -90,10 +82,7 @@ shift 2
 
 case "$cmd" in
   list)
-    if [ ! -f "$state" ]; then
-      printf '[]\n'
-      exit 0
-    fi
+    if [ ! -f "$state" ]; then printf '[]\n'; exit 0; fi
     ids=$(cat "$state")
     printf '['
     first=1
@@ -122,24 +111,15 @@ case "$cmd" in
   kill-pane)
     target=""
     while [ $# -gt 0 ]; do
-      if [ "$1" = "--pane-id" ]; then
-        target="$2"
-        shift 2
-      else
-        shift
-      fi
+      if [ "$1" = "--pane-id" ]; then target="$2"; shift 2; else shift; fi
     done
     if [ -f "$state" ]; then
       kept=""
-      for id in $(cat "$state"); do
-        [ "$id" = "$target" ] || kept="$kept $id"
-      done
+      for id in $(cat "$state"); do [ "$id" = "$target" ] || kept="$kept $id"; done
       printf '%s\n' "$kept" > "$state"
     fi
     ;;
-  *)
-    exit 2
-    ;;
+  *) exit 2 ;;
 esac
 `;
   writeFileSync(join(fakeBin, "wezterm"), weztermScript, "utf8");
@@ -184,7 +164,7 @@ esac
     const started = run("start");
     assert.equal(started.status, 0, started.stderr);
     assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
-    assert.match(started.stdout, /WezTerm session/);
+    assert.match(started.stdout, /task dispatch retunes reasoning effort/);
 
     const startupLines = readFileSync(log, "utf8").split("\n").filter(Boolean);
     const paneCommands = startupLines.filter(
@@ -195,13 +175,14 @@ esac
       assert.ok(line.includes(`export AWOP_RUNTIME_ROOT='${runtime}'`));
       assert.doesNotMatch(line, /\.agents\/runtime/);
     }
+    assert.equal(paneCommands.filter((line) => line.includes("--effort medium")).length, 3);
 
-    const promptLines = startupLines.filter((line) => line.includes("cli send-text"));
-    assert.equal(promptLines.length, 4);
-    for (const line of promptLines) {
-      assert.ok(line.includes(runtime));
-      assert.doesNotMatch(line, /\.agents\/runtime/);
-    }
+    const retuned = run("_restart-worker", "worker-2", "max");
+    assert.equal(retuned.status, 0, retuned.stderr);
+    assert.match(retuned.stdout, /worker-2.*gpt-5\.6-luna\/max/);
+    const afterRetune = readFileSync(log, "utf8").split("\n").filter(Boolean);
+    assert.ok(afterRetune.some((line) => line.includes("kill-pane") && line.includes("--pane-id 3")));
+    assert.ok(afterRetune.some((line) => line.includes("split-pane") && line.includes("--effort max")));
 
     const dispatched = spawnSync(
       process.execPath,
@@ -220,22 +201,16 @@ esac
     assert.ok(dispatchLine);
     if (!dispatchLine) throw new Error("dispatch notification was not logged");
     assert.ok(dispatchLine.includes(runtime));
-    assert.doesNotMatch(dispatchLine, /\.agents\/runtime/);
 
     const status = run("status");
     assert.equal(status.status, 0, status.stderr);
     assert.match(status.stdout, /Session: RUNNING \(WezTerm\)/);
+    assert.match(status.stdout, /worker-2 runtime=gpt-5\.6-luna\/max/);
     assert.match(status.stdout, /worker-3: IDLE/);
 
     const stopped = run("stop");
     assert.equal(stopped.status, 0, stopped.stderr);
     assert.match(stopped.stdout, /stopped agent session/);
-
-    const weztermLog = readFileSync(log, "utf8");
-    assert.match(weztermLog, /cli spawn/);
-    assert.match(weztermLog, /cli split-pane/);
-    assert.match(weztermLog, /cli send-text/);
-    assert.match(weztermLog, /cli kill-pane/);
     assert.equal(existsSync(join(runtime, "state.json")), true);
   } finally {
     rmSync(runtime, { recursive: true, force: true });

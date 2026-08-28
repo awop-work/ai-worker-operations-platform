@@ -46,7 +46,7 @@
     "check:file-size": "npm run build:repository-maintenance && node dist/repository-maintenance/scripts/quality/check-file-sizes.js",
     "check:traceability": "npm run build:repository-maintenance && node dist/repository-maintenance/implementation-tasks/13-decisions/check-traceability.js",
     "check:decisions": "npm run build:repository-maintenance && node dist/repository-maintenance/implementation-tasks/13-decisions/check-decision-mapping.js && node dist/repository-maintenance/implementation-tasks/13-decisions/check-open-decisions.js && node dist/repository-maintenance/implementation-tasks/13-decisions/check-traceability.js",
-    "agents": "npm run build:repository-agents && node dist/repository-agents/scripts/agents/launcher.js",
+    "agents": "npm run build:repository-agents && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
     "check": "npm run check:file-size && npm run lint && npm run typecheck && npm run test && npm run check:decisions && npm run build:web"
   },
   "dependencies": {

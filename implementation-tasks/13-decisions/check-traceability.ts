@@ -107,6 +107,11 @@ export const parentExclusions: readonly ParentExclusion[] = [
     ],
   },
   {
+    parent: "AWOP-05-02",
+    days: 12,
+    children: ["AWOP-05-02-C0", "AWOP-05-02-C1", "AWOP-05-02-C2"],
+  },
+  {
     parent: "AWOP-02-01",
     days: 10,
     children: [
@@ -124,6 +129,16 @@ export const parentExclusions: readonly ParentExclusion[] = [
       "AWOP-02-02-D1",
       "AWOP-02-02-D2",
       "AWOP-02-02-D3",
+    ],
+  },
+  {
+    parent: "AWOP-02-03",
+    days: 7,
+    children: [
+      "AWOP-02-03-D0",
+      "AWOP-02-03-D1",
+      "AWOP-02-03-D2",
+      "AWOP-02-03-D3",
     ],
   },
   {
