@@ -431,8 +431,8 @@ test("Wave quality follow-up exemptions preserve approved effort totals", () => 
     { id: "AWOP-02-02-D5", treatment: "EXCLUDED_WAVE_FOLLOW_UP" },
     { id: "AWOP-08-01-C3", treatment: "EXCLUDED_WAVE_FOLLOW_UP" },
   ]);
-  assert.equal(summary.p0Raw, 1033);
-  assert.equal(summary.excluded, 50);
+  assert.equal(summary.p0Raw, 1051);
+  assert.equal(summary.excluded, 68);
   assert.equal(summary.normalized, 983);
   assert.equal(summary.p1TicketCount, 8);
   assert.equal(summary.p1Raw, 20);

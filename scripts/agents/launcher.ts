@@ -13,10 +13,16 @@ import {
   COORDINATOR_ID,
   WORKER_IDS,
   type AgentId,
+  type WorkerId,
   buildPaneShellCommand,
   buildRolePrompt,
   selectAgentCommand,
 } from "./coordination-lib.js";
+import {
+  REASONING_EFFORTS,
+  WORKER_MODEL,
+  type ReasoningEffort,
+} from "./risk-routing.js";
 
 interface SessionMetadata {
   version: number;
@@ -25,6 +31,7 @@ interface SessionMetadata {
   agent_command?: string;
   wezterm_command?: string;
   panes: Partial<Record<AgentId, string>>;
+  worker_efforts?: Partial<Record<WorkerId, ReasoningEffort>>;
   started_at?: string;
   stopped_at?: string | null;
 }
@@ -46,6 +53,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isAgentId(value: string): value is AgentId {
   return (AGENT_IDS as readonly string[]).includes(value);
+}
+
+function isWorkerId(value: unknown): value is WorkerId {
+  return typeof value === "string" && (WORKER_IDS as readonly string[]).includes(value);
+}
+
+function isReasoningEffort(value: unknown): value is ReasoningEffort {
+  return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
 }
 
 export function resolveRepositoryRoot(
@@ -84,7 +99,7 @@ function sleepSync(ms: number): void {
 }
 
 function shellCommandQuote(value: unknown): string {
-  return `'${String(value).replaceAll("'", `\'"'"\'`)}'`;
+  return `'${String(value).replaceAll("'", `'"'"'`)}'`;
 }
 
 function commandExists(command: string): boolean {
@@ -171,13 +186,14 @@ function listWezTermPaneIds(wezTermCommand: string): Set<string> {
   try {
     const parsed: unknown = JSON.parse(String(result.stdout || "[]"));
     if (!Array.isArray(parsed)) return new Set();
-    const paneIds = parsed.flatMap((row: unknown) => {
-      if (!isRecord(row) || (typeof row.pane_id !== "string" && typeof row.pane_id !== "number")) {
-        return [];
-      }
-      return [String(row.pane_id)];
-    });
-    return new Set(paneIds);
+    return new Set(
+      parsed.flatMap((row: unknown) => {
+        if (!isRecord(row) || (typeof row.pane_id !== "string" && typeof row.pane_id !== "number")) {
+          return [];
+        }
+        return [String(row.pane_id)];
+      }),
+    );
   } catch {
     return new Set();
   }
@@ -206,14 +222,17 @@ function sendWezTermMessage(wezTermCommand: string, paneId: string | undefined, 
   return result.status === 0;
 }
 
+function killWezTermPane(wezTermCommand: string, paneId: string | undefined): void {
+  if (!paneId) return;
+  execWezTerm(wezTermCommand, ["cli", "kill-pane", "--pane-id", String(paneId)], {
+    allowFailure: true,
+  });
+}
+
 function killWezTermPanes(metadata: SessionMetadata | null, wezTermCommand: string): void {
   if (!metadata?.panes) return;
   for (const agentId of [...WORKER_IDS, COORDINATOR_ID]) {
-    const paneId = metadata.panes[agentId];
-    if (!paneId) continue;
-    execWezTerm(wezTermCommand, ["cli", "kill-pane", "--pane-id", String(paneId)], {
-      allowFailure: true,
-    });
+    killWezTermPane(wezTermCommand, metadata.panes[agentId]);
   }
 }
 
@@ -241,6 +260,23 @@ function spawnWezTermPane(
   return paneId;
 }
 
+function workerCommand(agentCommand: string, effort: ReasoningEffort): string {
+  return `${agentCommand} --effort ${effort}`;
+}
+
+function workerSplitArgs(panes: Partial<Record<AgentId, string>>, workerId: WorkerId): string[] {
+  const coordinatorPane = panes[COORDINATOR_ID];
+  if (!coordinatorPane) throw new Error("coordinator pane is unavailable");
+  if (workerId === "worker-1") {
+    return ["split-pane", "--pane-id", coordinatorPane, "--right", "--percent", "50"];
+  }
+  if (workerId === "worker-2") {
+    return ["split-pane", "--pane-id", coordinatorPane, "--bottom", "--percent", "50"];
+  }
+  const anchor = panes["worker-1"] || coordinatorPane;
+  return ["split-pane", "--pane-id", anchor, "--bottom", "--percent", "50"];
+}
+
 function initializeCoordinationRuntime(): void {
   const result = spawnSync(process.execPath, [coordinationScript, "_validate"], {
     cwd: root,
@@ -250,6 +286,11 @@ function initializeCoordinationRuntime(): void {
   if (result.status !== 0) {
     throw new Error(`failed to initialize agent runtime: ${String(result.stderr || result.stdout).trim()}`);
   }
+}
+
+function bootDelay(): void {
+  const delay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
+  if (Number.isFinite(delay) && delay > 0) sleepSync(Math.min(delay, 10_000));
 }
 
 function startAgents(): void {
@@ -288,27 +329,15 @@ function startAgents(): void {
     agentCommand,
     runtime,
   );
-  panes["worker-1"] = spawnWezTermPane(
-    wezTermCommand,
-    ["split-pane", "--pane-id", panes[COORDINATOR_ID], "--right", "--percent", "50"],
-    "worker-1",
-    agentCommand,
-    runtime,
-  );
-  panes["worker-2"] = spawnWezTermPane(
-    wezTermCommand,
-    ["split-pane", "--pane-id", panes[COORDINATOR_ID], "--bottom", "--percent", "50"],
-    "worker-2",
-    agentCommand,
-    runtime,
-  );
-  panes["worker-3"] = spawnWezTermPane(
-    wezTermCommand,
-    ["split-pane", "--pane-id", panes["worker-1"], "--bottom", "--percent", "50"],
-    "worker-3",
-    agentCommand,
-    runtime,
-  );
+  for (const workerId of WORKER_IDS) {
+    panes[workerId] = spawnWezTermPane(
+      wezTermCommand,
+      workerSplitArgs(panes, workerId),
+      workerId,
+      workerCommand(agentCommand, "medium"),
+      runtime,
+    );
+  }
 
   execWezTerm(
     wezTermCommand,
@@ -317,24 +346,29 @@ function startAgents(): void {
   );
 
   const metadata: SessionMetadata = {
-    version: 3,
+    version: 4,
     transport: "wezterm",
     session_name: sessionName(),
     agent_command: agentCommand,
     wezterm_command: wezTermCommand,
     panes,
+    worker_efforts: {
+      "worker-1": "medium",
+      "worker-2": "medium",
+      "worker-3": "medium",
+    },
     started_at: now(),
     stopped_at: null,
   };
   saveSessionMetadata(metadata);
 
-  const bootDelay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
-  if (Number.isFinite(bootDelay) && bootDelay > 0) sleepSync(Math.min(bootDelay, 10_000));
+  bootDelay();
   for (const agentId of AGENT_IDS) {
     sendWezTermMessage(wezTermCommand, panes[agentId], buildRolePrompt(agentId, runtime));
   }
 
   console.log(`started Coordinator + 3 Workers using: ${agentCommand}`);
+  console.log(`Workers use ${WORKER_MODEL}; task dispatch retunes reasoning effort as needed`);
   console.log(`WezTerm session: ${sessionName()}`);
 
   if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
@@ -344,6 +378,55 @@ function startAgents(): void {
       { allowFailure: true },
     );
   }
+}
+
+function restartWorker(workerIdInput: string | undefined, effortInput: string | undefined): void {
+  if (!isWorkerId(workerIdInput)) throw new Error("usage: _restart-worker <worker-id> <effort>");
+  if (!isReasoningEffort(effortInput)) {
+    throw new Error("reasoning effort must be low, medium, high, or max");
+  }
+
+  const metadata = loadSessionMetadata();
+  const wezTermCommand = metadata?.wezterm_command || resolveWezTermCommand();
+  if (!metadata || !wezTermCommand || wezTermSessionState(metadata, wezTermCommand) === "stopped") {
+    throw new Error("agent session is not running");
+  }
+  if (!metadata.agent_command) throw new Error("agent command is missing from session metadata");
+
+  const live = listWezTermPaneIds(wezTermCommand);
+  const currentPane = metadata.panes[workerIdInput];
+  if (
+    metadata.worker_efforts?.[workerIdInput] === effortInput &&
+    currentPane &&
+    live.has(String(currentPane))
+  ) {
+    console.log(`${workerIdInput} already uses ${WORKER_MODEL}/${effortInput}`);
+    return;
+  }
+
+  killWezTermPane(wezTermCommand, currentPane);
+  const paneId = spawnWezTermPane(
+    wezTermCommand,
+    workerSplitArgs(metadata.panes, workerIdInput),
+    workerIdInput,
+    workerCommand(metadata.agent_command, effortInput),
+    runtime,
+  );
+  metadata.panes[workerIdInput] = paneId;
+  metadata.worker_efforts = {
+    ...metadata.worker_efforts,
+    [workerIdInput]: effortInput,
+  };
+  saveSessionMetadata(metadata);
+
+  bootDelay();
+  sendWezTermMessage(wezTermCommand, paneId, buildRolePrompt(workerIdInput, runtime));
+  sendWezTermMessage(
+    wezTermCommand,
+    paneId,
+    `This task uses ${WORKER_MODEL} with reasoning effort ${effortInput}.`,
+  );
+  console.log(`restarted ${workerIdInput} with ${WORKER_MODEL}/${effortInput}`);
 }
 
 function stopAgents(): void {
@@ -363,17 +446,18 @@ function stopAgents(): void {
 function statusAgents(): void {
   const metadata = loadSessionMetadata();
   const wezTermCommand = metadata?.wezterm_command || resolveWezTermCommand();
-  const state =
-    metadata && wezTermCommand ? wezTermSessionState(metadata, wezTermCommand) : "stopped";
+  const state = metadata && wezTermCommand ? wezTermSessionState(metadata, wezTermCommand) : "stopped";
 
   const displayState = state === "running" ? "RUNNING" : state === "partial" ? "PARTIAL" : "STOPPED";
   console.log(
-    `Session: ${displayState} (WezTerm)${
-      metadata?.agent_command ? ` command=${metadata.agent_command}` : ""
-    }`,
+    `Session: ${displayState} (WezTerm)${metadata?.agent_command ? ` command=${metadata.agent_command}` : ""}`,
   );
   console.log("Agents");
   console.log(`  coordinator: ${displayState}`);
+  for (const workerId of WORKER_IDS) {
+    const effort = metadata?.worker_efforts?.[workerId];
+    if (effort) console.log(`  ${workerId} runtime=${WORKER_MODEL}/${effort}`);
+  }
   delegateToCoordination(["_status"]);
 }
 
@@ -409,9 +493,12 @@ function printUsage(): void {
 Requirements:
   WezTerm with its CLI available.
 
+Worker model:
+  ${WORKER_MODEL} (fixed); reasoning effort is selected per task
+
 Optional environment:
   AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm
-  AWOP_AGENT_COMMAND='codex'   # or claude / custom command
+  AWOP_AGENT_COMMAND='codex'   # normally supplied by the package script
   AWOP_AGENT_SESSION='awop-agents'
   AWOP_AGENTS_NO_ATTACH=1
 
@@ -425,29 +512,28 @@ export function main(argv = process.argv.slice(2)): void {
       startAgents();
       return;
     }
-
     if (command === "status") {
       statusAgents();
       return;
     }
-
     if (command === "stop") {
       stopAgents();
       return;
     }
-
+    if (command === "_restart-worker") {
+      restartWorker(args[0], args[1]);
+      return;
+    }
     if (command === "_notify") {
       const [agentId, ...messageParts] = args;
       const ok = notifyAgent(agentId, messageParts.join(" "));
       process.exitCode = ok ? 0 : 1;
       return;
     }
-
     if (["help", "--help", "-h"].includes(command ?? "")) {
       printUsage();
       return;
     }
-
     if (command?.startsWith("_")) {
       delegateToCoordination([command, ...args]);
       return;
