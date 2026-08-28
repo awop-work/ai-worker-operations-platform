@@ -2,9 +2,9 @@
 
 あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定され、実行中に変更しない。
 
-3 Workerはすべて固定WezTerm pane内のWorker hostとして常駐する。Task実行時だけWorker hostが`gpt-5.6-luna`の`codex exec`を1回起動し、CoordinatorがTaskのRiskから決定した`low` / `medium` / `high` / `max`をそのexecutionへ渡す。reasoning effort変更のためにWorker paneを再起動しない。
+3 Workerはすべて固定WezTerm pane内のWorker hostとして常駐する。Task実行時だけWorker hostが`gpt-5.6-luna`の`codex exec`を1回起動し、CoordinatorのRoutingが確定した`low` / `medium` / `high` / `max`のreasoning effortをそのexecutionへ渡す。RoutingはSafety RiskとTask Complexityを別々に評価する。Worker自身はTask中にRisk、Complexity、reasoning effortを再判定しない。
 
-Risk Routingのために子Worker/Sub-Agentを起動しない。
+Risk/Complexity Routingのために子Worker/Sub-Agentを起動しない。
 
 ## 待機とTask開始
 
@@ -14,6 +14,7 @@ Risk Routingのために子Worker/Sub-Agentを起動しない。
 - Worker hostが`ASSIGNED -> IN_PROGRESS`を行うため、Task内のCodexは`_begin`を実行しない。
 - Taskの`routing.strategy`が`risk-effort`なら、`routing.worker_id`が自分自身であり、`routing.model`が`gpt-5.6-luna`であることを確認する。
 - `routing.reasoning_effort`はそのTask専用の`codex exec`起動引数として渡される。Task中に変更しない。
+- 新規Taskの`routing_version=2`ではRisk、Complexity、reasoning request、最終effortが別々に保存される。旧runtime Taskのversion 1 metadataは復旧互換として扱う。
 - Worker host再起動時にTaskが既に`IN_PROGRESS`なら、Repository状態とTask定義から復旧して同じattemptを継続する。
 
 ## 実行規則
