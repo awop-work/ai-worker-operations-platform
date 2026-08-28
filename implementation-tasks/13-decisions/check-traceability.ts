@@ -2,79 +2,105 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  requirementCommentPattern,
-  testCaseIdStructurePattern,
-} from "./check-traceability/contracts.js";
-import type {
-  DependencyGraphResult,
-  TicketRecord,
-} from "./check-traceability/contracts.js";
-import { parentExclusions } from "./check-traceability/contracts.js";
-import {
-  extractDependencyReferences,
+  canonicalTestCaseIds,
+  executionClasses,
+  executionResults,
   extractEvidencePaths,
   extractTestCaseIds,
-  parseDependencyAliases,
-  parseReestimateRows,
+  isRepositoryRelativePath,
+  isTargetAcceptanceCandidate,
   parseRequirementRegistry,
   parseTraceabilityRows,
   parseTraceabilityTestCases,
-} from "./check-traceability/parsers.js";
-import {
-  isRepositoryRelativePath,
+  validateDecisionReferences,
   validateEvidenceDecisionCombination,
   validateExecutedEvidence,
+  validateExecutionContract,
+  validateExecutionResult,
   validateRequirementSource,
+  validateSanitizedEvidenceContract,
+  validateTestCaseRegistry,
   validateTraceabilityTestCase,
-} from "./check-traceability/evidence-validation.js";
+} from "./traceability-registry.js";
 import {
   buildDependencyGraph,
-  collectTicketRecords,
-  detectDependencyCycles,
-  normalizeDependencyReference,
-  validateDecisionReferences,
-} from "./check-traceability/dependency-validation.js";
-import {
   calculateP0Effort,
+  collectTicketRecords,
+  deriveParentExclusions,
+  detectDependencyCycles,
+  extractDependencyReferences,
+  normalizeDependencyReference,
+  parseDependencyAliases,
   parseP0EffortMetadata,
+  parseReestimateRows,
+  parseTraceabilityEffortRows,
   validateParentExclusions,
-} from "./check-traceability/effort-validation.js";
+} from "./traceability-ticket-effort.js";
+import type {
+  AreaEffort,
+  DependencyGraphResult,
+  ParentExclusion,
+  P0EffortSummary,
+  P0EffortTreatment,
+  ReestimateRow,
+  TicketRecord,
+} from "./traceability-ticket-effort.js";
+import type {
+  EvidenceState,
+  ExecutionClass,
+  ExecutionResult,
+  TraceabilityRow,
+  TraceabilityTestCase,
+} from "./traceability-registry.js";
 
+const requirementCommentPattern = /awop-requirement-id:\s*(REQ-\d{2}-\d{2}(?:-\d{2})?)/g;
+
+export {
+  buildDependencyGraph,
+  calculateP0Effort,
+  canonicalTestCaseIds,
+  collectTicketRecords,
+  deriveParentExclusions,
+  detectDependencyCycles,
+  executionClasses,
+  executionResults,
+  extractDependencyReferences,
+  extractEvidencePaths,
+  extractTestCaseIds,
+  isRepositoryRelativePath,
+  isTargetAcceptanceCandidate,
+  normalizeDependencyReference,
+  parseDependencyAliases,
+  parseP0EffortMetadata,
+  parseReestimateRows,
+  parseRequirementRegistry,
+  parseTraceabilityEffortRows,
+  parseTraceabilityRows,
+  parseTraceabilityTestCases,
+  validateDecisionReferences,
+  validateEvidenceDecisionCombination,
+  validateExecutedEvidence,
+  validateExecutionContract,
+  validateExecutionResult,
+  validateParentExclusions,
+  validateRequirementSource,
+  validateSanitizedEvidenceContract,
+  validateTestCaseRegistry,
+  validateTraceabilityTestCase,
+};
 export type {
   AreaEffort,
   DependencyGraphResult,
   EvidenceState,
+  ExecutionClass,
+  ExecutionResult,
+  ParentExclusion,
   P0EffortSummary,
   P0EffortTreatment,
-  ParentExclusion,
   ReestimateRow,
   TicketRecord,
   TraceabilityRow,
   TraceabilityTestCase,
-} from "./check-traceability/contracts.js";
-export {
-  buildDependencyGraph,
-  calculateP0Effort,
-  collectTicketRecords,
-  detectDependencyCycles,
-  extractDependencyReferences,
-  extractEvidencePaths,
-  extractTestCaseIds,
-  isRepositoryRelativePath,
-  normalizeDependencyReference,
-  parentExclusions,
-  parseDependencyAliases,
-  parseP0EffortMetadata,
-  parseReestimateRows,
-  parseRequirementRegistry,
-  parseTraceabilityRows,
-  parseTraceabilityTestCases,
-  validateDecisionReferences,
-  validateEvidenceDecisionCombination,
-  validateExecutedEvidence,
-  validateParentExclusions,
-  validateRequirementSource,
-  validateTraceabilityTestCase,
 };
 
 function findRepositoryRoot(startDirectory: string): string {
@@ -128,13 +154,14 @@ function validateRequirementIds(
   }
 }
 
-function validateTraceabilityRows(
+export function validateTraceabilityRows(
   repositoryRoot: string,
   traceability: string,
   ticketIds: ReadonlySet<string>,
   errors: string[],
 ): void {
   const rows = parseTraceabilityRows(traceability);
+  const testCases = parseTraceabilityTestCases(traceability);
   const expectedTargets = [
     ...Array.from({ length: 22 }, (_, index) => `AC-${String(index + 1).padStart(2, "0")}`),
     "20.1",
@@ -180,6 +207,14 @@ function validateTraceabilityRows(
     }
     for (const error of validateEvidenceDecisionCombination(row.evidenceState, row.decision)) {
       errors.push(`${row.target}: ${error}`);
+    }
+    if (
+      row.decision === "ACCEPTED" &&
+      !isTargetAcceptanceCandidate(repositoryRoot, testCases, row.target)
+    ) {
+      errors.push(
+        `${row.target}: ACCEPTED requires all canonical Test Case Registry entries to be PASS and EXECUTED for one Release Candidate`,
+      );
     }
     if (row.evidenceState === "EXECUTED") {
       for (const error of validateExecutedEvidence(repositoryRoot, row.executedEvidence)) {
@@ -242,87 +277,6 @@ function validateTraceabilityRows(
   errors.push(...validateTestCaseRegistry(repositoryRoot, traceability, ticketIds));
 }
 
-export function validateTestCaseRegistry(
-  repositoryRoot: string,
-  traceability: string,
-  ticketIds: ReadonlySet<string>,
-): string[] {
-  const errors: string[] = [];
-  const testCases = parseTraceabilityTestCases(traceability);
-  const expectedTargets = [
-    ...Array.from({ length: 22 }, (_, index) => `AC-${String(index + 1).padStart(2, "0")}`),
-    "20.1",
-  ];
-  const expectedTargetSet = new Set(expectedTargets);
-  const testCaseIds = testCases.flatMap((testCase) => testCase.testCaseIds);
-  const masterTestTicketsByTarget = new Map<string, Set<string>>();
-  for (const masterRow of parseTraceabilityRows(traceability)) {
-    if (!expectedTargetSet.has(masterRow.target)) continue;
-    const testTickets = masterTestTicketsByTarget.get(masterRow.target) ?? new Set<string>();
-    for (const ticketId of masterRow.testTicketIds) testTickets.add(ticketId);
-    masterTestTicketsByTarget.set(masterRow.target, testTickets);
-  }
-
-  if (testCases.length === 0) {
-    errors.push("AWOP-12-01 Test Case Registry must contain at least one row");
-  }
-  addDuplicateErrors(testCaseIds, "Test Case ID", errors);
-
-  for (const testCase of testCases) {
-    const label = testCase.testCaseIds[0] ?? (testCase.target || "(unnamed Test Case)");
-    if (testCase.testCaseIds.length !== 1) {
-      errors.push(`${label}: exactly one canonical Test Case ID is required`);
-    }
-    for (const testCaseId of testCase.testCaseIds) {
-      const embeddedTarget = testCaseId.match(testCaseIdStructurePattern)?.[1];
-      const expectedTarget = embeddedTarget === "20-1" ? "20.1" : embeddedTarget;
-      if (expectedTarget !== testCase.target) {
-        errors.push(
-          `${label}: Test Case ID target ${expectedTarget || "(invalid)"} does not match ${testCase.target || "(empty)"}`,
-        );
-      }
-    }
-    if (!expectedTargetSet.has(testCase.target)) {
-      errors.push(`${label}: unexpected Test Case target ${testCase.target || "(empty)"}`);
-    } else {
-      const expectedRequirementId =
-        testCase.target === "20.1"
-          ? "REQ-12-20-23"
-          : `REQ-12-20-${testCase.target.slice(3)}`;
-      if (testCase.requirementId !== expectedRequirementId) {
-        errors.push(
-          `${label}: expected ${expectedRequirementId}, found ${testCase.requirementId || "(empty)"}`,
-        );
-      }
-    }
-    if (testCase.testTicketIds.length === 0) {
-      errors.push(`${label}: Test / coverage entry is empty`);
-    }
-    const masterTestTickets = masterTestTicketsByTarget.get(testCase.target);
-    if (expectedTargetSet.has(testCase.target) && !masterTestTickets) {
-      errors.push(`${label}: missing Master Traceability coverage for ${testCase.target}`);
-    }
-    for (const ticketId of testCase.testTicketIds) {
-      if (!ticketIds.has(ticketId)) errors.push(`${label}: missing Test Ticket ${ticketId}`);
-      if (masterTestTickets && !masterTestTickets.has(ticketId)) {
-        errors.push(
-          `${label}: Test Ticket ${ticketId} is not included in Master Traceability coverage for ${testCase.target}`,
-        );
-      }
-    }
-    for (const error of validateTraceabilityTestCase(repositoryRoot, testCase)) {
-      errors.push(`${label}: ${error}`);
-    }
-  }
-
-  for (const target of expectedTargets) {
-    if (!testCases.some((testCase) => testCase.target === target)) {
-      errors.push(`${target}: missing Test Case Registry coverage`);
-    }
-  }
-  return errors;
-}
-
 function validateDecisionSources(repositoryRoot: string, traceability: string, errors: string[]): void {
   const decisionSources = [
     readFileSync(join(repositoryRoot, "implementation-tasks", "13-decisions", "A-DECISION-MAPPING.md"), "utf8"),
@@ -350,6 +304,65 @@ function validateEffort(
   }
   const summary = calculateP0Effort(records);
   errors.push(...validateParentExclusions(records));
+
+  const traceabilityRows = parseTraceabilityEffortRows(traceability);
+  const expectedIps = Array.from(
+    { length: 13 },
+    (_, index) => `IP-${String(index + 1).padStart(2, "0")}`,
+  );
+  if (traceabilityRows.length !== expectedIps.length) {
+    errors.push(
+      `TRACEABILITY.md P0 effort table must contain 13 IP rows; found ${traceabilityRows.length}`,
+    );
+  }
+  const traceabilityIps = new Set<string>();
+  for (const row of traceabilityRows) {
+    if (traceabilityIps.has(row.ip)) {
+      errors.push(`TRACEABILITY.md P0 effort table has duplicate row ${row.ip}`);
+    }
+    traceabilityIps.add(row.ip);
+    const area = row.ip.slice(3, 5);
+    const actual = summary.byArea.get(area) ?? { raw: 0, excluded: 0, normalized: 0 };
+    if (
+      row.raw !== actual.raw ||
+      row.excluded !== actual.excluded ||
+      row.normalized !== actual.normalized
+    ) {
+      errors.push(
+        `${row.ip}: TRACEABILITY P0 values ${row.raw}/${row.excluded}/${row.normalized} do not match ${actual.raw}/${actual.excluded}/${actual.normalized}`,
+      );
+    }
+    if (row.delta !== row.normalized - row.standard) {
+      errors.push(`${row.ip}: TRACEABILITY delta does not equal normalized minus standard`);
+    }
+  }
+  for (const ip of expectedIps) {
+    if (!traceabilityIps.has(ip)) {
+      errors.push(`TRACEABILITY.md P0 effort table is missing ${ip}`);
+    }
+  }
+  const traceabilityTotals = traceabilityRows.reduce(
+    (current, row) => ({
+      standard: current.standard + row.standard,
+      raw: current.raw + row.raw,
+      excluded: current.excluded + row.excluded,
+      normalized: current.normalized + row.normalized,
+      delta: current.delta + row.delta,
+    }),
+    { standard: 0, raw: 0, excluded: 0, normalized: 0, delta: 0 },
+  );
+  if (
+    traceabilityTotals.raw !== summary.p0Raw ||
+    traceabilityTotals.excluded !== summary.excluded ||
+    traceabilityTotals.normalized !== summary.normalized
+  ) {
+    errors.push("TRACEABILITY.md P0 effort total does not match calculated P0 effort");
+  }
+  if (traceabilityTotals.standard !== 950 || traceabilityTotals.delta !== 33) {
+    errors.push(
+      `TRACEABILITY.md P0 standard/delta must remain 950/+33; found ${traceabilityTotals.standard}/${traceabilityTotals.delta}`,
+    );
+  }
 
   const plan = readFileSync(join(repositoryRoot, "implementation-plan.md"), "utf8");
   const planRows = parseReestimateRows(plan);
@@ -420,7 +433,7 @@ function main(): void {
     const source = `AWOP-${String(number).padStart(2, "0")}`;
     if (!aliases.has(source)) errors.push(`${source}: missing dependency alias`);
   }
-  const dependencyResult: DependencyGraphResult = buildDependencyGraph(records, aliases);
+  const dependencyResult = buildDependencyGraph(records, aliases);
   errors.push(...dependencyResult.errors);
   for (const cycle of detectDependencyCycles(dependencyResult.graph)) {
     errors.push(`dependency cycle: ${cycle.join(" -> ")}`);
