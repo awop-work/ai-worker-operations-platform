@@ -37,3 +37,13 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 ## 実装メモ
 
 送信の耐久化にはAWOP-01で決めたTransaction境界を使い、別のQueue基盤を追加しない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-02-C0](./AWOP-09-02-C0-durable-command-outbox.md) | 4 | AWOP-01-04、AWOP-05-06、AWOP-09-01 | TODO |
+| [AWOP-09-02-C1](./AWOP-09-02-C1-result-replay-stale-guard.md) | 4 | C0、AWOP-05-06 | TODO |
+| [AWOP-09-02-C2](./AWOP-09-02-C2-git-notification-reconcile.md) | 4 | C0、C1 | TODO |
+
+合計12人日。C0→C1→C2の順で進め、Git外部操作の通知喪失は一般Command再送と分離する。
