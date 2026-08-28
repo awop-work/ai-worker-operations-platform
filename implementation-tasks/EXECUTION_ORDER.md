@@ -30,12 +30,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 リンク表示では`AWOP-`を省略している。人日は同じWaveに置いた親チケットの標準工数合計であり、期間を表さない。
 
-分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の進行状況は別セクションへ複製せず、この表と各チケット本文を正本として管理する。
+分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の進行状況は別セクションへ複製せず、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
 | Wave | 人日 | 決定と共通基盤 | 認証とRequest | Runnerと受領 | Workflow、Map、競合 | UIと運用 | 受入とRelease |
 | ---: | ---: | --- | --- | --- | --- | --- | --- |
 | W0 | 12 | ~~[01-01](./01-system-boundary/tickets/AWOP-01-01.md)~~<br>~~[13-01](./13-decisions/tickets/AWOP-13-01-decision-mapping.md)~~<br>~~[13-02](./13-decisions/tickets/AWOP-13-02-open-decisions.md)~~ | なし | なし | なし | なし | なし |
-| W1 | 29 | ~~[01-07](./01-system-boundary/tickets/AWOP-01-07-shared-envelope-types.md)~~<br>~~[01-08](./01-system-boundary/tickets/AWOP-01-08-operation-identity-validation.md)~~<br>~~[01-09](./01-system-boundary/tickets/AWOP-01-09-postgres-prisma-baseline.md)~~<br>~~[01-10](./01-system-boundary/tickets/AWOP-01-10-migration-constraints-recovery.md)~~<br>~~[01-11](./01-system-boundary/tickets/AWOP-01-11-test-db-concurrency.md)~~<br>~~[13-03](./13-decisions/tickets/AWOP-13-03-deferred-items.md)~~<br>~~[13-04](./13-decisions/tickets/AWOP-13-04-runner-safety-spike.md)~~<br>~~[13-06](./13-decisions/tickets/AWOP-13-06-action-matrices.md)~~<br>~~[13-07](./13-decisions/tickets/AWOP-13-07-quality-decisions.md)~~ | なし | なし | なし | なし | なし |
+| W1 | 29 | ~~[01-02](./01-system-boundary/tickets/AWOP-01-02.md)~~<br>↳ ~~[01-07](./01-system-boundary/tickets/AWOP-01-07-shared-envelope-types.md)~~ → ~~[01-08](./01-system-boundary/tickets/AWOP-01-08-operation-identity-validation.md)~~<br>~~[01-03](./01-system-boundary/tickets/AWOP-01-03.md)~~<br>↳ ~~[01-09](./01-system-boundary/tickets/AWOP-01-09-postgres-prisma-baseline.md)~~ → ~~[01-10](./01-system-boundary/tickets/AWOP-01-10-migration-constraints-recovery.md)~~ → ~~[01-11](./01-system-boundary/tickets/AWOP-01-11-test-db-concurrency.md)~~<br>~~[13-03](./13-decisions/tickets/AWOP-13-03-deferred-items.md)~~<br>~~[13-04](./13-decisions/tickets/AWOP-13-04-runner-safety-spike.md)~~<br>~~[13-06](./13-decisions/tickets/AWOP-13-06-action-matrices.md)~~<br>~~[13-07](./13-decisions/tickets/AWOP-13-07-quality-decisions.md)~~ | なし | なし | なし | なし | なし |
 | W2 | 31 | ~~[01-05](./01-system-boundary/tickets/AWOP-01-05.md)~~<br>~~[01-06](./01-system-boundary/tickets/AWOP-01-06.md)~~<br>↳ ~~[01-06-D0](./01-system-boundary/tickets/AWOP-01-06-D0-correlation-transport-contract.md)~~<br>↳ ~~[01-06-D1](./01-system-boundary/tickets/AWOP-01-06-D1-correlation-context-validator.md)~~<br>~~[13-05](./13-decisions/tickets/AWOP-13-05-concurrency-identity-spike.md)~~ | なし | ~~[05-01](./05-local-runner/tickets/AWOP-05-01.md)~~ | なし | なし | なし |
 | W3 | 19 | ~~[01-04](./01-system-boundary/tickets/AWOP-01-04.md)~~<br>↳ ~~[01-14](./01-system-boundary/tickets/AWOP-01-14-project-scope-persistence.md)~~、~~[01-15](./01-system-boundary/tickets/AWOP-01-15-version-guard.md)~~、~~[01-16](./01-system-boundary/tickets/AWOP-01-16-restore-generation-fence.md)~~、~~[01-17](./01-system-boundary/tickets/AWOP-01-17-persistence-audit-context.md)~~<br>~~[13-08](./13-decisions/tickets/AWOP-13-08-traceability-reestimate.md)~~ | ~~[02-01](./02-project-access/tickets/AWOP-02-01.md)~~<br>↳ ~~[02-01-D0](./02-project-access/tickets/AWOP-02-01-D0-auth-session-boundary.md)~~、~~[02-01-D2](./02-project-access/tickets/AWOP-02-01-D2-application-session.md)~~、~~[02-01-D3](./02-project-access/tickets/AWOP-02-01-D3-browser-session-security.md)~~、~~[02-01-D1](./02-project-access/tickets/AWOP-02-01-D1-github-oauth-identity.md)~~ | なし | なし | なし | なし |
 | W4 | 21 | なし | ~~[02-02](./02-project-access/tickets/AWOP-02-02.md)~~<br>↳ ~~[02-02-D0](./02-project-access/tickets/AWOP-02-02-D0-persistence-contract.md)~~ → ~~[02-02-D1](./02-project-access/tickets/AWOP-02-02-D1-membership-lifecycle-audit.md)~~ → ~~[02-02-D2](./02-project-access/tickets/AWOP-02-02-D2-project-transaction.md)~~ → ~~[02-02-D3](./02-project-access/tickets/AWOP-02-02-D3-project-list-read-model.md)~~<br>↳ ~~[02-02-D4 Test hardening](./02-project-access/tickets/AWOP-02-02-D4-test-execution-hardening.md)~~ → ~~[02-02-D5 Session boundary](./02-project-access/tickets/AWOP-02-02-D5-project-list-session-boundary.md)~~ | なし | ~~[08-01](./08-maps/tickets/AWOP-08-01.md)~~<br>↳ ~~[08-01-C0](./08-maps/tickets/AWOP-08-01-C0-map-schema-contract.md)~~ → ~~[08-01-C1](./08-maps/tickets/AWOP-08-01-C1-map-domain-constraints.md)~~ → ~~[08-01-C2](./08-maps/tickets/AWOP-08-01-C2-map-integrity-gate.md)~~ → ~~[08-01-C3 Test execution hardening](./08-maps/tickets/AWOP-08-01-C3-test-execution-hardening.md)~~ | なし | ~~[12-01](./12-acceptance-scenarios/tickets/AWOP-12-01-traceability.md)~~ |
@@ -84,17 +84,15 @@ W1の共通基盤完了だけでは外部Stagingを開始しない。W25まで�
 
 このGateは外部VPS、Domain、Mail、Backupへ接続する許可ではない。W26の`AWOP-10-10`開始前にB-07承認と、対象・設定・送信データの個別承認を別途確認する。
 
-## 子チケットGate
+## 親チケット完了Gate
 
-| 親 | 子チケットの依存順 | 親の完了条件 |
+開始Waveに子チケットを掲載した分割済み親は、掲載した子チケットをすべて完了し、親の受け入れ条件を確認した後に完了とする。親チケットを依存先に指定する後続チケットは、この確認が完了するまで開始しない。
+
+AWOP-10-01はW26とW27へ子チケットを分けているため、Staging開始Gateに加えて次を満たしてから親を完了とする。
+
+| 親 | 追加Gate | 親の完了条件 |
 | --- | --- | --- |
-| AWOP-01-02 | AWOP-01-07 → AWOP-01-08 | 01-07、01-08の完了と共有契約全体の受け入れ確認 |
-| AWOP-01-03 | AWOP-01-09 → AWOP-01-10 → AWOP-01-11 | 01-09、01-10、01-11の完了とDB基盤全体の受け入れ確認 |
-| AWOP-02-02 | [AWOP-02-02-D0](./02-project-access/tickets/AWOP-02-02-D0-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-02-D1-membership-lifecycle-audit.md) → [D2](./02-project-access/tickets/AWOP-02-02-D2-project-transaction.md) → [D3](./02-project-access/tickets/AWOP-02-02-D3-project-list-read-model.md) → [D4](./02-project-access/tickets/AWOP-02-02-D4-test-execution-hardening.md) → [D5](./02-project-access/tickets/AWOP-02-02-D5-project-list-session-boundary.md) | D0〜D5の完了、Project／Membership／Audit Transaction、Session境界、一覧の親AC確認 |
-| AWOP-08-01 | [AWOP-08-01-C0](./08-maps/tickets/AWOP-08-01-C0-map-schema-contract.md) → [C1](./08-maps/tickets/AWOP-08-01-C1-map-domain-constraints.md) → [C2](./08-maps/tickets/AWOP-08-01-C2-map-integrity-gate.md) → [C3](./08-maps/tickets/AWOP-08-01-C3-test-execution-hardening.md) | C0〜C3の完了、Version 0、Project Scope、Map整合性の親AC確認 |
 | AWOP-10-01 | ローカル動作確認Gate → B-07承認 → AWOP-10-10 → AWOP-10-11 | 10-10、10-11の完了、外部Resource承認、Staging全体の受け入れ確認 |
-
-親チケットを依存先に指定する後続チケットは、対応する子チケットGateと親の受け入れ確認が完了するまで開始しない。
 
 ## 決定Gate
 
