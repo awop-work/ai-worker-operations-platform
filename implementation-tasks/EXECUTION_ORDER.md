@@ -133,6 +133,35 @@ W5の3領域は、Decision GateのReportをCoordinatorが確認し、ADR 0007と
 
 W5の開始時点では、worker-1へAWOP-02-03-D0、worker-3へAWOP-12-03をDispatchする。worker-2のAWOP-05-02-C0はD0のSchema統合と受入後にDispatchする。`package.json`やCompiled Test登録の共有部分は、各子Ticketの予約範囲をCoordinatorが調整する。
 
+## W6子Ticket分解開始（2026-08-28）
+
+W6のAWOP-02-04は、worker-2の分解監査をCoordinatorが確認し、親の8人日を2人日×4子Ticketへ正式化した。これは実装開始を意味しない。W5のSchema／Migration／Project Repository／共有Test登録をmainへ統合し、Coordinatorが実際のBase refとScopeを再確認した後に、専用Group Branch `codex/w6-awop-02-04`を作成してD0から開始する。Integration targetは`main`とする候補であり、Group Branchは未作成である。
+
+| 親 | 子チケットの依存順 | 状態 | 備考 |
+| --- | --- | --- | --- |
+| AWOP-02-04 | [D0](./02-project-access/tickets/AWOP-02-04-D0-work-area-capability-contract.md) → [D1](./02-project-access/tickets/AWOP-02-04-D1-work-area-lifecycle-seed.md) → [D2](./02-project-access/tickets/AWOP-02-04-D2-capability-subset.md) → [D3](./02-project-access/tickets/AWOP-02-04-D3-db-integration.md) | TODO | B-02の既定値は未承認。D0〜D3のScopeは同時予約せず、D0→D1→D2→D3で進める |
+| AWOP-02-05 | [D0](./02-project-access/tickets/AWOP-02-05-D0-invite-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-05-D1-invite-lifecycle.md) → [D2](./02-project-access/tickets/AWOP-02-05-D2-invite-acceptance-transaction.md) → [D3](./02-project-access/tickets/AWOP-02-05-D3-invite-api-db-integration.md) | TODO | 分解監査は受入済み。確認Code検証Port、Transaction-bound Membership、API／Audit契約、W5共有登録が揃うまで実装を開始しない |
+| AWOP-02-07 | [D0](./02-project-access/tickets/AWOP-02-07-D0-project-scope-contract.md) → [D1](./02-project-access/tickets/AWOP-02-07-D1-browser-project-scope.md)／[D2](./02-project-access/tickets/AWOP-02-07-D2-runner-project-scope.md) → [D3](./02-project-access/tickets/AWOP-02-07-D3-queue-artifact-integration.md) | TODO | 02-03-D1、Runner Principal、Queue／Artifact Repository、API／Audit契約が揃うまで該当子を開始しない |
+| AWOP-05-03 | [D0](./05-local-runner/tickets/AWOP-05-03-D0-keychain-item-contract.md) → [D1](./05-local-runner/tickets/AWOP-05-03-D1-keychain-store.md) → [D2](./05-local-runner/tickets/AWOP-05-03-D2-credential-lifecycle.md) → [D3](./05-local-runner/tickets/AWOP-05-03-D3-real-macos-evidence.md) | TODO | AWOP-05-02-C2統合、Keychain Policy設計Gate、B-06と承認済み実macOS環境を段階ごとの停止条件とする |
+
+AWOP-02-04のD1はAWOP-02-03-D2が所有する`project-repository.ts`の受入・統合後に、標準Work Area Seed接続部分だけを予約する。D3の`package.json`登録とCompiled Test入口は、W5の共有登録が確定した後にCoordinatorが予約する。
+
+AWOP-02-05の分解監査はworker-2のReportをCoordinatorが受入し、親の10人日を2＋2＋3＋3人日のD0〜D3へ正式化した。これは実装開始を意味しない。D2はAWOP-02-03側のTransaction-bound Membership操作とAWOP-02-06の確認Code検証Port、D3は承認済みAPI／Audit契約とW5共有登録を先行Gateとする。B-02のCapability初期値をInviteへ推測で追加しない。
+
+AWOP-02-07の分解監査はworker-2のReportをCoordinatorが受入し、親の7人日を1＋2＋2＋2人日のD0〜D3へ正式化した。これは実装開始を意味しない。D1／D2はAWOP-02-03-D1と05側のPrincipal契約、D3は06／09側の実Repository・API・Audit契約を先行Gateとする。
+
+AWOP-05-03の分解監査はworker-2のReportをCoordinatorが受入し、親の10人日を2＋2＋3＋3人日のD0〜D3へ正式化した。これは実装開始を意味しない。AWOP-05-02-C2の登録Binding、Keychain item identity／access policy／Credential形式／更新・失効契約を先行Gateとし、D3の実Keychain操作はB-06と承認済み実機環境が揃うまで実行しない。
+
+## W7子Ticket分解開始（2026-08-28）
+
+AWOP-02-06の分解はW6中に先行して実施したが、実装Waveは上表のW7を維持する。worker-3のReportをCoordinatorが受入し、親の6人日を2人日×3子Ticketへ正式化した。
+
+| 親 | 子チケットの依存順 | 状態 | 備考 |
+| --- | --- | --- | --- |
+| AWOP-02-06 | [D0](./02-project-access/tickets/AWOP-02-06-D0-confirmation-code-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-06-D1-confirmation-code-lifecycle.md) → [D2](./02-project-access/tickets/AWOP-02-06-D2-verification-db-integration.md) | TODO | 暗号Purpose／Version、試行・再発行上限、Identity結合、Audit分類、共有Schema／Test登録が揃うまで実装を開始しない |
+
+AWOP-02-06-D2のVerification PortはAWOP-02-05-D2が受諾Transaction内で消費する。02-06はInvite状態やMembershipを変更せず、Code検証の一回性と最小結果だけを所有する。
+
 ## 決定Gate
 
 AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08を自動的に確定しない。次のチケットへ進む前に、該当値の承認記録を確認する。
@@ -144,7 +173,7 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 | B-03 Cancel後処理          | AWOP-12-05の正式なE2E                      |
 | B-04 Artifact保持と暗号化  | AWOP-09-08、AWOP-10-03                     |
 | B-05 Git自動化初期値       | AWOP-04-10、AWOP-09-04                     |
-| B-06 Runner配布と署名      | AWOP-05-10                                 |
+| B-06 Runner配布と署名      | AWOP-05-03-D0、AWOP-05-03-D3、AWOP-05-10             |
 | B-07 VPS、Domain、Backup先 | AWOP-10-01、AWOP-10-03                     |
 | B-08 Heartbeatなどの時間値 | AWOP-05-10、AWOP-12-05の合否判定           |
 
