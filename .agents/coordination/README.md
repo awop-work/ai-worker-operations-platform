@@ -12,88 +12,99 @@ npm run agents -- status
 npm run agents -- stop
 ```
 
-`start`はWezTermのnative pane機能を使い、次を自動で行う。
+`start`はWezTermのnative pane機能を使い、Coordinator 1体とWorker 3体を起動する。Workerのモデルはすべて`gpt-5.6-luna`で、待機時は`medium`を使う。Task Dispatch直前にRiskを判定し、割り当てるWorker paneだけを必要なreasoning effortで再起動してからTaskを渡す。
 
-1. `.agents/runtime/`を初期化する。
-2. Coordinator 1体とWorker 3体を4 paneで起動する。
-3. `AWOP_AGENT_ID`を各paneへ自動設定する。
-4. Coordinator/Workerの役割Promptを自動投入する。
-5. Coordinator paneをactiveにする。
-
-起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Dispatch、Worker開始、Report、Acceptなどの内部コマンドはCoordinatorとWorkerが自分で実行し、利用者へ要求しない。
+起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Risk判定、Worker選択、effort切替、Dispatch、Report、Acceptなどの内部操作を利用者へ要求しない。
 
 ## 前提
 
-WezTermを使用する。
-
-通常はWezTerm内で次を実行するだけでよい。
+WezTermとCodex CLIを使用する。
 
 ```sh
 npm run agents -- start
 ```
 
-WezTerm CLIがPATHに無い場合、macOSでは`/Applications/WezTerm.app/Contents/MacOS/wezterm`も自動検出する。特殊な配置の場合だけ明示する。
+WezTerm CLIがPATHに無い場合、macOSでは`/Applications/WezTerm.app/Contents/MacOS/wezterm`も自動検出する。特殊な配置の場合だけ`AWOP_WEZTERM_COMMAND`を指定する。
 
-```sh
-AWOP_WEZTERM_COMMAND=/path/to/wezterm npm run agents -- start
-```
-
-Coding Agent CLIは`codex`を優先して自動検出し、無ければ`claude`を使う。明示したい場合だけ環境変数を設定する。
-
-```sh
-AWOP_AGENT_COMMAND=claude npm run agents -- start
-```
-
-任意の起動引数も含められる。
-
-```sh
-AWOP_AGENT_COMMAND="codex --model <model>" npm run agents -- start
-```
-
-各CLIの認証は事前に完了している必要がある。
+Workerの基底Commandは既定で`codex`である。Codex互換Executableを明示する必要がある場合だけ、引数を含まないExecutable path/nameを`AWOP_BASE_AGENT_COMMAND`へ指定する。
 
 ## 固定構成
 
-Agentは次の4つだけを使う。
+Agentは次の4つだけを使う。Risk Routingのために子Worker/Sub-Agentを増やさない。
 
-- `coordinator`: 司令塔。Task分解、割当、依存関係、競合、成果確認、再割当、完了判定を担当する。
-- `worker-1`: Task実行者。
-- `worker-2`: Task実行者。
-- `worker-3`: Task実行者。
+- `coordinator`: Task分解、Risk判定、割当、依存関係、競合、成果確認、完了判定を担当する。
+- `worker-1`: Task実行者。ModelはLuna。
+- `worker-2`: Task実行者。ModelはLuna。
+- `worker-3`: Task実行者。ModelはLuna。
 
-Workerの役割は固定しない。Taskごとに`explore`、`implement`、`review`、`verify`のいずれかをCoordinatorが指定する。
+Worker番号にRiskや専門Roleを固定しない。空いているWorkerへTaskを割り当て、そのTaskに必要なreasoning effortへpaneをretuneする。
+
+## Risk-based reasoning routing
+
+Coordinatorは新規Taskを`.agents/runtime/inbox/`へ作成し、通常は次の内部CommandでDispatchする。
+
+```sh
+node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
+```
+
+Task Templateの`risk.level`は通常`AUTO`とする。RoutingはTaskのGoal、Acceptance Criteria、Context、Constraints、read/write scopeと明示`risk.factors`からRiskを判定する。
+
+| Risk | Model | Reasoning effort |
+| --- | --- | --- |
+| `LOW` | `gpt-5.6-luna` | `low` |
+| `MEDIUM` | `gpt-5.6-luna` | `medium` |
+| `HIGH` | `gpt-5.6-luna` | `high` |
+| `MAX` | `gpt-5.6-luna` | `max` |
+
+代表的な判定:
+
+- `MAX`: 認証/認可、Credential/Secret、Database Migration、Project/Tenant分離、Restore/Backup、Production/Release、不​​可逆な外部Write。
+- `HIGH`: Concurrency、Idempotency、State Machine、Shared/API Contract、外部Side Effect、Coordination Protocol。
+- `MEDIUM`: Risk factorはあるがHIGH/MAX境界ではない変更、または広い`write_scope`。
+- `LOW`: 局所的な変更、文書、狭いTest修正など。
+
+明示Riskは自動判定より上げるために使えるが、自動推定された安全境界を下げない。
+
+Risk RoutingはTaskを分割しない。**1 Task = 1 Worker実行**を維持し、自動的な`implement -> review -> verify`連鎖や子Worker/Sub-Agent生成は行わない。必要なReview/Verifyは通常の独立Taskとして定義し、そのTask自身を再びRisk Routingへ通す。
+
+Dispatch時は現在IDLEなWorkerを選ぶ。選択Workerの現在effortがTask要求と異なる場合、そのpaneだけを同じLuna・新しいeffortで再起動してから既存`_dispatch`へ渡す。これにより3 Workerの固定構成のまま4段階effortを扱う。
 
 ## 不変条件
 
 1. WorkerはCoordinatorから割り当てられたTaskだけを実行する。
-2. Worker同士はTaskを直接依頼、再割当、完了判定しない。追加作業はReportの`followup_requests`でCoordinatorへ返す。
+2. Worker同士はTaskを直接依頼、再割当、完了判定しない。
 3. 一つのWorkerが同時に持てるActive Taskは一つだけとする。
-4. 未完了Task同士で`write_scope`を重複させない。`REPORTED`、`CHANGES_REQUESTED`、`BLOCKED`も、Coordinatorが`ACCEPTED`または`CANCELED`にするまでScopeを保持する。
-5. `explore`、`review`、`verify`は読み取り専用とし、Repository変更を報告できない。
-6. `implement`は`write_scope`内だけを変更する。Scope外変更が必要なら作業を広げずCoordinatorへ返す。
+4. 未完了Task同士で`write_scope`を重複させない。
+5. `explore`、`review`、`verify`は読み取り専用とする。
+6. `implement`は`write_scope`内だけを変更する。
 7. 依存Taskは`ACCEPTED`になるまで後続TaskをDispatchできない。
-8. 完了判定はCoordinatorだけが行い、Reportだけでなく実際の差分、Acceptance Criteria、Validationを確認する。
-9. `.agents/runtime/`は一時的な協調状態であり正本ではない。要件、チケット、ADR、決定記録を上書きしない。
-10. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残し、runtime Reportを恒久記録の代用にしない。
+8. Modelは常にLuna。Task Riskで切り替えるのはreasoning effortだけとする。
+9. Risk Routingのために子Worker/Sub-Agentを生成しない。
+10. 完了判定はCoordinatorだけが行う。
+11. `.agents/runtime/`は一時的な協調状態であり正本ではない。
+12. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残す。
 
 ## 起動後の流れ
 
 ```text
 User
-  ↓ 通常の依頼
+  ↓
 Coordinator
-  ├─ Worker 1: 調査/実装/レビュー/検証
-  ├─ Worker 2: 調査/実装/レビュー/検証
-  └─ Worker 3: 調査/実装/レビュー/検証
-       ↓ Report通知
+  ↓ Task分解 + Risk判定
+Risk Router
+  ├─ LOW    → Luna / low
+  ├─ MEDIUM → Luna / medium
+  ├─ HIGH   → Luna / high
+  └─ MAX    → Luna / max
+  ↓ IDLE Workerを選択 + 必要ならpaneをretune
+Worker
+  ↓ 1 Taskを1回実行
 Coordinator
-  ↓ 差分・AC・Validation確認
+  ↓ Report・差分・AC・Validation確認
 Accept / Changes Requested / Follow-up Task
 ```
 
-CoordinatorがTaskをDispatchすると、`wezterm cli send-text`で対象Worker paneへ自動通知する。WorkerがReportするとCoordinator paneへ自動通知する。利用者がpane間でTask内容をコピーする必要はない。
-
-## Runtime
+## Runtime / status
 
 Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 
@@ -107,34 +118,16 @@ Runtimeは`.gitignore`対象の`.agents/runtime/`に作る。
 └── archive/
 ```
 
-状態更新はlock fileとatomic renameを使う。同時に3 WorkerがReportしても、`state.json`を直接共同編集しない。
+`session.json`には各Workerの現在effortを保持し、`npm run agents -- status`でも確認できる。Task JSONには`routing.strategy=risk-effort`、Risk、Luna、reasoning effort、選択Worker IDを保存する。
 
-`stop`はAgent用WezTerm paneだけを終了し、Task stateは残す。再度`start`した場合、CoordinatorとWorkerは残ったstateを確認して継続できる。
-
-## status
-
-別paneから次を実行すると、Agent paneと3 Worker、Task状態を確認できる。
-
-```sh
-npm run agents -- status
-```
-
-## WezTermでの操作
-
-`start`はCoordinator paneをactiveにする。
-
-pane間の移動やtab操作は、普段使っているWezTermのkey bindingをそのまま利用できる。
-
-既存の4 Agent paneが残っている場合、`start`は新しいAgentを増やさずCoordinator paneをactiveにする。paneの一部だけが残る場合は残存paneを終了して4 paneを作り直す。
+`stop`はAgent用WezTerm paneだけを終了し、Task stateは残す。
 
 ## 内部Protocol
 
-Task/Report形式は[`templates/task.json`](./templates/task.json)と[`templates/report.json`](./templates/report.json)を使う。内部状態遷移コマンドはCoordinator/WorkerのRole Promptから自動利用し、通常の利用者向け手順にはしない。
+Task/Report形式は[`templates/task.json`](./templates/task.json)と[`templates/report.json`](./templates/report.json)を使う。通常の新規Taskは`risk-dispatch.js`を入口とし、既存`_dispatch`は復旧・明示的な低レベル操作に残す。
 
 Coordinatorの詳細規約は[`coordinator.md`](./coordinator.md)、Workerは[`worker.md`](./worker.md)を参照する。
 
 ## Git / Worktree
 
 3 Workerは同じRepositoryを利用するため、Coordinatorは`write_scope`が重複する実装Taskを同時Dispatchしない。WorkerはTaskに明示されない`git add`、Commit、Pushを行わない。
-
-より強い隔離が必要なTaskでは既存のGit worktreeを利用できるが、通常起動でworktreeを自動生成・削除しない。Branchや統合方式は対象Taskに応じてCoordinatorが決める。
