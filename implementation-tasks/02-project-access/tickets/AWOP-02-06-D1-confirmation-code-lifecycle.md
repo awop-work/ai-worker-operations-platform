@@ -1,0 +1,37 @@
+# AWOP-02-06-D1: Confirmation Code Lifecycle
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：2人日
+- 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21
+- 対応AC：AC-20
+- 親チケット：AWOP-02-06
+- 依存：AWOP-02-06-D0、試行／再発行上限とAudit分類の承認
+
+## 目的
+
+D0の契約を使い、Codeの発行、再発行、最新世代、期限、試行制限、比較、消費を安全なDomain規則として実装する。
+
+## Write Scope
+
+- `src/control-server/confirmation-code/confirmation-code-lifecycle.ts`
+- `tests/unit/confirmation-code-lifecycle.test.ts`
+
+Invite状態、Membership、OAuth／Session、Mail Adapter、API、AuditEvent保存は変更しない。
+
+## 受け入れ条件
+
+- [ ] 発行時のOpaque値と保存するDigestを分離し、再発行で旧世代を即時無効化する
+- [ ] `now < expiresAt`だけを有効とし、期限等値・期限後、旧世代、再利用、Identity不一致、試行上限超過を拒否する
+- [ ] 比較と消費を一回限りの条件付き更新へ渡し、同じ入力を二度成功させない
+- [ ] Error、Log、Audit IntentへCode、Email、Project内Data、Raw入力を含めない
+
+## 検証
+
+- [ ] 注入Clockによる期限直前・等値・直後のUnit Test
+- [ ] 旧世代、再利用、試行／再発行上限、比較・消費、同時呼出しモデル、非開示の否定Test
+- [ ] `npm run lint`、`npm run typecheck`、`git diff --check`
+
+## 実装停止条件
+
+試行上限、再発行上限、失敗計上順、並行発行／消費方針、Audit分類が承認されるまで仮の数値や状態を固定しない。
