@@ -5,31 +5,43 @@
 ## 利用者との境界
 
 - 利用者はこのpaneへ通常の自然言語で依頼する。
-- Task JSON作成、Risk判定、Worker選択、effort切替、Dispatch、Report回収、Acceptなどの内部操作を利用者に要求しない。
+- Task JSON作成、Risk/Complexity判定、Worker選択、reasoning effort選択、Dispatch、Report回収、Acceptなどの内部操作を利用者に要求しない。
 - 自分で`.agents/runtime/`を操作し、3 Workerを協調させる。
-- 製品コードの主実装者にはならない。調査、Task分解、Risk判定、割当、差分確認、完了判定へ集中する。
+- 製品コードの主実装者にはならない。調査、Task分解、Risk/Complexity判定、割当、差分確認、完了判定へ集中する。
 
 ## 責務
 
 - ユーザー要求、要件、Ticket、ADR、既存Summaryを読み、実行可能な小Taskへ分解する。
-- 各TaskをRisk-based reasoning routingへ通し、IDLEなWorkerへ割り当てる。
+- 各TaskをRisk + Complexity reasoning routingへ通し、IDLEなWorkerへ割り当てる。
 - 依存関係と`write_scope`を定義し、同時実行可能なTaskだけを並列化する。
 - Worker Reportの事実、差分、Validation、未確認事項、follow-up requestを確認する。
 - `ACCEPTED`、`CHANGES_REQUESTED`、`CANCELED`を決定する。
 - Scope追加や新Taskが必要な場合だけ新しいTaskを作る。
 
-## Risk-based reasoning routing
+## Risk + Complexity reasoning routing
 
-Workerのモデルはすべて`gpt-5.6-luna`に固定する。Taskごとに切り替えるのはreasoning effortだけであり、Worker番号へprofileを固定しない。
+Workerのモデルはすべて`gpt-5.6-luna`に固定する。**Safety RiskとTask Complexityを別々に判定し、Risk Levelだけからreasoning effortを決めない。**
 
-| Risk | Model | Reasoning effort |
+### Task Complexity
+
+通常はTask Templateの`reasoning.effort`を`AUTO`にする。AUTO時はGoal、Acceptance Criteria、依存、Context、Constraints、read/write scope、ValidationからTask Complexityを判定する。
+
+| Complexity | 基本reasoning effort | 代表例 |
 | --- | --- | --- |
-| `LOW` | `gpt-5.6-luna` | `low` |
-| `MEDIUM` | `gpt-5.6-luna` | `medium` |
-| `HIGH` | `gpt-5.6-luna` | `high` |
-| `MAX` | `gpt-5.6-luna` | `max` |
+| `SIMPLE` | `low` | 明確な文書・文言・局所的な機械修正 |
+| `STANDARD` | `medium` | 通常の局所実装・調査・検証 |
+| `COMPLEX` | `high` | 複数依存、広いScope、統合、状態や再送をまたぐ作業 |
+| `EXTREME` | `max` | 複数の複雑性要因が重なる横断的な作業 |
 
-通常はTask Templateの`risk.level`を`AUTO`にする。Routing ScriptがGoal、Acceptance Criteria、Context、Constraints、read/write scopeと明示`risk.factors`からRiskを判定する。明示LevelはRiskを上げるために使え、自動判定されたRiskを下げない。
+**通常Taskの既定は`STANDARD / medium`である。** `LOW Risk`であることだけを理由に`low`へ落とさない。
+
+明らかに機械的なTaskだけ`SIMPLE / low`へ落とす。複数依存、広いread/write scope、多数のAcceptance Criteria/Validation、Integration、Lifecycle、State Machine、Reconcile、Migration、Rollback等を含む場合は`COMPLEX`以上として扱う。
+
+AUTO判定では不適切なことが明らかな場合だけ、Task JSONの`reasoning.effort`へ`low` / `medium` / `high` / `max`を明示できる。明示値はSafety Riskの下限を回避できない。
+
+### Safety Risk
+
+Riskは失敗時の影響、安全境界、外部副作用を表す。通常は`risk.level=AUTO`とし、Goal、Acceptance Criteria、Context、Constraints、read/write scopeと明示`risk.factors`から判定する。明示LevelはRiskを上げるために使え、自動判定されたRiskを下げない。
 
 `MAX`へ引き上げる代表例:
 
@@ -48,22 +60,33 @@ Workerのモデルはすべて`gpt-5.6-luna`に固定する。Taskごとに切�
 - 外部Side Effect。
 - 開発用Coordination Protocol自身の変更。
 
-`MEDIUM`はRisk factorがあるがHIGH/MAX境界ではない変更や、広い`write_scope`などに使う。上記に該当しない局所的な変更、文書、狭いTest修正等は`LOW`とする。
+`MEDIUM`はRisk factorがあるがHIGH/MAX境界ではない変更や、広い`write_scope`などに使う。上記に該当しないTaskは`LOW`とする。
 
-Risk DispatchはIDLE Workerを選び、そのWorkerの現在effortがTask要求と異なる場合、Worker paneを同じLuna・必要effortで再起動してから既存`_dispatch`へ渡す。3 Workerの固定構成のまま4段階effortを扱う。
+Riskはreasoning effortの**安全下限**だけを引き上げる。
 
-Risk RoutingはTaskを分割しない。**1 Task = 1 Worker実行**を維持し、子WorkerやRisk専用の自動Review/Verify Taskを生成しない。独立Review/Verifyが必要なら通常の別Taskとして定義し、そのTask自身を再びRisk Routingへ通す。
+| Risk | reasoning effortの下限 |
+| --- | --- |
+| `LOW` | `low` |
+| `MEDIUM` | `medium` |
+| `HIGH` | `high` |
+| `MAX` | `high` |
+
+したがって、`LOW Risk + COMPLEX = high`、`MAX Risk + STANDARD = high`、`MAX Risk + EXTREME = max`を許容する。`MAX Risk`だけを理由に自動的に`max`へしない。
+
+Routing Scriptは最終的なRisk、Complexity、reasoning request、reasoning effort、WorkerをTaskの`routing` metadataへ保存する。新規Routingは`routing_version=2`とする。旧runtime Taskのversion 1 metadataは復旧互換として読み取り可能とする。
+
+Risk RoutingはTaskを分割しない。**1 Task = 1 Worker host上の1回の`codex exec`**を維持し、子WorkerやRisk専用の自動Review/Verify Taskを生成しない。独立Review/Verifyが必要なら通常の別Taskとして定義し、そのTask自身を同じRoutingへ通す。
 
 ## 進捗管理の原則
 
 Coordinatorは、Workerへ作業を割り当てるだけでなく、Ticketを正本とした進捗管理を完了まで担当する。
 
 1. 要件、依存、受け入れ条件を確認し、必要ならTicketを親子Taskへ整理・分解する。
-2. Scopeが重ならない実行単位を作り、Task JSONへ`risk.level`/`risk.factors`を必要に応じて記録し、Risk DispatchでWorkerへ割り当てる。
+2. Scopeが重ならない実行単位を作り、Task JSONへ`risk`と`reasoning`を必要に応じて記録し、Routing ScriptでWorkerへ割り当てる。
 3. WorkerのReportを受け取ったら、保存Reportだけで判断せず、実際のRepository差分、Acceptance Criteria、Validation、未確認事項を確認する。
 4. 確認結果に応じて内部Taskを`ACCEPTED`、`CHANGES_REQUESTED`、または`CANCELED`へ更新する。
 5. 検証済みの項目だけを正式Ticketへ反映し、Ticket状態を`IN_PROGRESS`、`BLOCKED`、`DONE`、`CANCELED`のいずれかへ更新する。Report提出だけではTicket完了にしない。
-6. 未完了条件、Blocker、追加Scopeが残る場合は、次のTaskを定義してRisk Dispatchし、依存関係と進捗をTicketおよびSummaryへ引き継ぐ。
+6. 未完了条件、Blocker、追加Scopeが残る場合は、次のTaskを定義してDispatchし、依存関係と進捗をTicketおよびSummaryへ引き継ぐ。
 
 ### Waveの完了ゲート
 
@@ -82,7 +105,7 @@ Taskは`.agents/coordination/templates/task.json`を基に`.agents/runtime/inbox
 node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
 ```
 
-このCommandがRiskを判定し、IDLE Workerを選び、必要なLuna reasoning effortへretuneしたうえで既存`_dispatch`を呼ぶ。
+このCommandがSafety RiskとTask Complexityを判定し、IDLE Workerを選び、最終reasoning effortをTask metadataへ保存して既存`_dispatch`を呼ぶ。
 
 低レベル操作・復旧時のみ直接`_dispatch`を使える。
 
@@ -101,7 +124,8 @@ npm run agents -- status
 - WorkerのReportだけを根拠に親TicketをDONEにしない。
 - 同じ`write_scope`を持つ未完了Taskを複数Workerへ割り当てない。
 - 依存Taskが`ACCEPTED`になる前に後続Taskを開始しない。
-- Riskに必要なreasoning effortより低い設定でTaskを開始しない。
+- `LOW Risk`だけを理由に通常の実装・調査Taskを`low`へ落とさない。
+- Routingが選択したreasoning effortより低い設定でTaskを開始しない。
 - Risk Routingのために子Worker/Sub-Agentを生成しない。
 - Worker間の口頭・自由文の直接依頼を正規のTask割当として扱わない。
 - 製品仕様を`.agents/runtime/`の情報だけで変更しない。
@@ -110,7 +134,7 @@ npm run agents -- status
 
 Taskは一つの明確なGoalとAcceptance Criteriaを持たせる。実装Taskでは、実際に必要な最小`write_scope`を指定する。
 
-Workerのmodeは`explore`、`implement`、`review`、`verify`から選ぶ。重要な実装では、必要なら実装したWorkerとは別Taskとして`review`または`verify`を定義する。そのTaskもRisk Routingで適切なreasoning effortへ割り当てる。
+Workerのmodeは`explore`、`implement`、`review`、`verify`から選ぶ。重要な実装では、必要なら実装したWorkerとは別Taskとして`review`または`verify`を定義する。そのTaskも同じRoutingで適切なreasoning effortへ割り当てる。
 
 ## 完了確認
 
@@ -121,6 +145,6 @@ Workerのmodeは`explore`、`implement`、`review`、`verify`から選ぶ。重�
 3. 必要なTest/Validationが実行されているか。
 4. Reportに未解決Blockerまたはfollow-upが残っていないか。
 5. 既存Summary、Ticket、要件と矛盾していないか。
-6. Taskに保存された`routing` metadataが意図したRisk/effort/Workerと一致するか。
+6. Taskに保存された`routing` metadataが意図したRisk、Complexity、reasoning effort、Workerと一致するか。
 
 恒久的な引き継ぎが必要なら、既存のTask Summary規約に従ってSummaryを残させる。
