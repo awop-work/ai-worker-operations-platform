@@ -1,0 +1,29 @@
+# AWOP-04-02-D1: TimeoutとRetry policy
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：4人日
+- 対応要件：`requirements/04-workflow.md` 7.2、7.8
+- 対応AC：AC-02、AC-08
+- 親チケット：AWOP-04-02
+- 依存：AWOP-04-02-D0
+
+## 目的
+
+TimeoutとRetry上限、Retry可能／再計画必要／安全停止の失敗分類を機械的なPolicyとして定義する。
+
+## 対象
+
+- [ ] TimeoutとRetry上限を設定値として扱う
+- [ ] 失敗をRetry可能、再計画必要、安全停止へ分類する
+- [ ] Retry回数と新Execution作成条件を検査する
+
+## 受け入れ条件
+
+- [ ] Retry上限超過後にExecutionを自動作成し続けない
+- [ ] 同じ失敗入力へ同じ分類を返す
+- [ ] 再計画必要な失敗を単純Retryへ落とさない
+
+## 検証
+
+- [ ] Timeout、Retry上限、失敗分類の表駆動Test
