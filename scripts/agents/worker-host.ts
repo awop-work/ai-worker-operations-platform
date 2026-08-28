@@ -1,15 +1,22 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {
   COORDINATOR_ID,
   WORKER_IDS,
+  type CoordinationReport,
   type CoordinationState,
   type TaskDefinition,
   type TaskRecord,
   type WorkerId,
+  validateReport,
   validateState,
   validateTaskDefinition,
 } from "./coordination-lib.js";
@@ -26,6 +33,18 @@ export type CodexExecInvocation = Readonly<{
   model: typeof WORKER_MODEL;
   reasoningEffort: ReasoningEffort;
   prompt: string;
+  outputSchemaPath: string;
+  outputPath: string;
+}>;
+
+export type WorkerExecResult = Readonly<{
+  result: "completed" | "partial" | "blocked";
+  summary: string;
+  changed_paths: readonly string[];
+  validation: readonly Readonly<{ command: string; result: string }>[];
+  findings: readonly string[];
+  followup_requests: readonly string[];
+  summary_ref: string;
 }>;
 
 export function resolveRepositoryRoot(
@@ -68,9 +87,31 @@ function baseCodexCommand(env: NodeJS.ProcessEnv): string {
   return value;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function isWithinDirectory(parent: string, candidate: string): boolean {
   const rel = relative(resolve(parent), resolve(candidate));
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isValidationArray(
+  value: unknown,
+): value is Array<{ command: string; result: string }> {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.command === "string" &&
+        typeof item.result === "string",
+    )
+  );
 }
 
 export function resolveTaskReasoningEffort(
@@ -88,6 +129,91 @@ export function resolveTaskReasoningEffort(
     return routing.reasoning_effort;
   }
   return routeTaskByRisk(task).reasoningEffort;
+}
+
+export function buildWorkerResultSchema(): Record<string, unknown> {
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: [
+      "result",
+      "summary",
+      "changed_paths",
+      "validation",
+      "findings",
+      "followup_requests",
+      "summary_ref",
+    ],
+    properties: {
+      result: {
+        type: "string",
+        enum: ["completed", "partial", "blocked"],
+      },
+      summary: { type: "string", minLength: 1 },
+      changed_paths: {
+        type: "array",
+        items: { type: "string" },
+      },
+      validation: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["command", "result"],
+          properties: {
+            command: { type: "string" },
+            result: { type: "string" },
+          },
+        },
+      },
+      findings: {
+        type: "array",
+        items: { type: "string" },
+      },
+      followup_requests: {
+        type: "array",
+        items: { type: "string" },
+      },
+      summary_ref: { type: "string" },
+    },
+  };
+}
+
+export function parseWorkerExecResult(value: unknown): WorkerExecResult {
+  if (!isRecord(value)) throw new Error("worker result must be an object");
+  if (!(["completed", "partial", "blocked"] as const).includes(value.result as never)) {
+    throw new Error("worker result.result must be completed, partial, or blocked");
+  }
+  if (typeof value.summary !== "string" || !value.summary.trim()) {
+    throw new Error("worker result.summary is required");
+  }
+  if (!isStringArray(value.changed_paths)) {
+    throw new Error("worker result.changed_paths must be a string array");
+  }
+  if (!isValidationArray(value.validation)) {
+    throw new Error("worker result.validation is invalid");
+  }
+  if (!isStringArray(value.findings)) {
+    throw new Error("worker result.findings must be a string array");
+  }
+  if (!isStringArray(value.followup_requests)) {
+    throw new Error("worker result.followup_requests must be a string array");
+  }
+  if (typeof value.summary_ref !== "string") {
+    throw new Error("worker result.summary_ref must be a string");
+  }
+
+  return Object.freeze({
+    result: value.result as WorkerExecResult["result"],
+    summary: value.summary.trim(),
+    changed_paths: Object.freeze([...value.changed_paths]),
+    validation: Object.freeze(
+      value.validation.map((item) => Object.freeze({ ...item })),
+    ),
+    findings: Object.freeze([...value.findings]),
+    followup_requests: Object.freeze([...value.followup_requests]),
+    summary_ref: value.summary_ref.trim(),
+  });
 }
 
 export function buildWorkerTaskPrompt(
@@ -109,11 +235,48 @@ export function buildWorkerTaskPrompt(
     task.definition.mode === "implement"
       ? "Repository changes are allowed only inside write_scope."
       : "This mode is read-only: do not modify repository files.",
-    "Do not run _begin; the Worker host handles ASSIGNED -> IN_PROGRESS before this Codex execution.",
-    `Before exiting, create a report JSON under ${join(runtimeRoot, "inbox").replaceAll("\\", "/")} using .agents/coordination/templates/report.json and run npm run agents -- _report ${workerId} <report.json>.`,
-    "The report must describe actual changed paths and validation. If blocked or partial, report that state instead of inventing success.",
-    "After the report command completes, end this Codex execution. Do not wait for another Task in this process.",
+    "Do not run _begin or _report. The fixed Worker host owns both lifecycle transitions and report submission.",
+    "Your final response is machine-consumed. Return only the structured result required by the supplied output schema.",
+    "Report actual changed_paths and validation. Use result=partial or result=blocked when appropriate instead of inventing success.",
+    "After returning the structured result, end this Codex execution. Do not wait for another Task in this process.",
   ].join(" ");
+}
+
+function workerAttemptDirectory(
+  runtimeRoot: string,
+  workerId: WorkerId,
+  task: TaskRecord,
+): string {
+  return join(
+    runtimeRoot,
+    "worker-host",
+    workerId,
+    task.id,
+    `attempt-${String(task.attempt).padStart(2, "0")}`,
+  );
+}
+
+export function prepareWorkerAttemptArtifacts(
+  runtimeRoot: string,
+  workerId: WorkerId,
+  task: TaskRecord,
+): Readonly<{
+  directory: string;
+  outputSchemaPath: string;
+  outputPath: string;
+  reportPath: string;
+}> {
+  const directory = workerAttemptDirectory(runtimeRoot, workerId, task);
+  mkdirSync(directory, { recursive: true });
+  const outputSchemaPath = join(directory, "result-schema.json");
+  const outputPath = join(directory, "codex-result.json");
+  const reportPath = join(directory, "coordination-report.json");
+  writeFileSync(
+    outputSchemaPath,
+    `${JSON.stringify(buildWorkerResultSchema(), null, 2)}\n`,
+    "utf8",
+  );
+  return Object.freeze({ directory, outputSchemaPath, outputPath, reportPath });
 }
 
 export function buildCodexExecInvocation(
@@ -122,12 +285,18 @@ export function buildCodexExecInvocation(
   repositoryRoot = root,
   runtimeRoot = resolveRuntimeRoot(),
   env: NodeJS.ProcessEnv = process.env,
+  outputSchemaPath?: string,
+  outputPath?: string,
 ): CodexExecInvocation {
   const definition: TaskDefinition = validateTaskDefinition(taskInput.definition);
   const task: TaskRecord = { ...taskInput, definition };
   const reasoningEffort = resolveTaskReasoningEffort(definition, workerId);
   const taskPath = join(runtimeRoot, "tasks", `${task.id}.json`).replaceAll("\\", "/");
   const prompt = buildWorkerTaskPrompt(task, workerId, taskPath, runtimeRoot);
+  const artifacts =
+    outputSchemaPath && outputPath
+      ? { outputSchemaPath, outputPath }
+      : prepareWorkerAttemptArtifacts(runtimeRoot, workerId, task);
   const args: string[] = [
     "exec",
     "--model",
@@ -138,6 +307,10 @@ export function buildCodexExecInvocation(
     repositoryRoot,
     "-c",
     `model_reasoning_effort=\"${reasoningEffort}\"`,
+    "--output-schema",
+    artifacts.outputSchemaPath,
+    "--output-last-message",
+    artifacts.outputPath,
   ];
   if (!isWithinDirectory(repositoryRoot, runtimeRoot)) {
     args.push("--add-dir", runtimeRoot);
@@ -149,6 +322,8 @@ export function buildCodexExecInvocation(
     model: WORKER_MODEL,
     reasoningEffort,
     prompt,
+    outputSchemaPath: artifacts.outputSchemaPath,
+    outputPath: artifacts.outputPath,
   });
 }
 
@@ -163,10 +338,26 @@ function loadState(runtimeRoot: string): CoordinationState | null {
   }
 }
 
-function beginAssignedTask(workerId: WorkerId): void {
+function coordinationEnvironment(
+  runtimeRoot: string,
+  workerId: WorkerId,
+  env: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  return {
+    ...env,
+    AWOP_AGENT_ID: workerId,
+    AWOP_RUNTIME_ROOT: runtimeRoot,
+  };
+}
+
+function beginAssignedTask(
+  workerId: WorkerId,
+  runtimeRoot: string,
+  env: NodeJS.ProcessEnv,
+): void {
   const result = spawnSync(process.execPath, [coordinationScript, "_begin", workerId], {
     cwd: root,
-    env: process.env,
+    env: coordinationEnvironment(runtimeRoot, workerId, env),
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -192,13 +383,113 @@ function notifyCoordinator(message: string): void {
   if (result.error) console.error(`worker host notification failed: ${result.error.message}`);
 }
 
-function taskStillActive(runtimeRoot: string, workerId: WorkerId, taskId: string): boolean {
-  const state = loadState(runtimeRoot);
-  const task = state?.tasks[taskId];
-  return (
-    state?.workers[workerId]?.active_task === taskId &&
-    (task?.status === "ASSIGNED" || task?.status === "IN_PROGRESS")
+function reportFromWorkerResult(
+  task: TaskRecord,
+  workerId: WorkerId,
+  result: WorkerExecResult,
+): CoordinationReport {
+  return validateReport({
+    task_id: task.id,
+    worker_id: workerId,
+    result: result.result,
+    summary: result.summary,
+    changed_paths: [...result.changed_paths],
+    validation: result.validation.map((item) => ({ ...item })),
+    findings: [...result.findings],
+    followup_requests: [...result.followup_requests],
+    summary_ref: result.summary_ref,
+  });
+}
+
+function blockedHostReport(
+  task: TaskRecord,
+  workerId: WorkerId,
+  status: number,
+  detail: string,
+): CoordinationReport {
+  return validateReport({
+    task_id: task.id,
+    worker_id: workerId,
+    result: "blocked",
+    summary:
+      status === 0
+        ? `Codex exec ended without a valid structured result: ${detail}`
+        : `Codex exec exited with status ${status} before a valid structured result: ${detail}`,
+    changed_paths: [],
+    validation: [{ command: "codex exec", result: `exit ${status}` }],
+    findings: [
+      "The repository may contain unreported changes from this attempt; inspect the actual diff before redispatching.",
+    ],
+    followup_requests: [
+      "Coordinator should inspect the worker output and repository diff before retrying this Task.",
+    ],
+    summary_ref: "",
+  });
+}
+
+function submitCoordinationReport(
+  report: CoordinationReport,
+  reportPath: string,
+  runtimeRoot: string,
+  workerId: WorkerId,
+  env: NodeJS.ProcessEnv,
+): void {
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  const result = spawnSync(
+    process.execPath,
+    [coordinationScript, "_report", workerId, reportPath],
+    {
+      cwd: root,
+      env: coordinationEnvironment(runtimeRoot, workerId, env),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
   );
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(
+      `failed to submit report for ${report.task_id}: ${String(result.stderr || result.stdout || "unknown error").trim()}`,
+    );
+  }
+  if (result.stdout) process.stdout.write(result.stdout);
+}
+
+export function finalizeTaskReport(
+  task: TaskRecord,
+  workerId: WorkerId,
+  status: number,
+  outputPath: string,
+  reportPath: string,
+  runtimeRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+): CoordinationReport {
+  let report: CoordinationReport;
+  let structuredFailure = "";
+
+  if (status === 0) {
+    try {
+      if (!existsSync(outputPath)) throw new Error("output-last-message file is missing");
+      const parsed: unknown = JSON.parse(readFileSync(outputPath, "utf8"));
+      report = reportFromWorkerResult(task, workerId, parseWorkerExecResult(parsed));
+    } catch (error: unknown) {
+      structuredFailure = error instanceof Error ? error.message : String(error);
+      report = blockedHostReport(task, workerId, status, structuredFailure);
+    }
+  } else {
+    structuredFailure = "codex exec returned a non-zero status";
+    report = blockedHostReport(task, workerId, status, structuredFailure);
+  }
+
+  try {
+    submitCoordinationReport(report, reportPath, runtimeRoot, workerId, env);
+    return report;
+  } catch (error: unknown) {
+    if (report.result === "blocked") throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    const fallback = blockedHostReport(task, workerId, status, detail);
+    submitCoordinationReport(fallback, reportPath, runtimeRoot, workerId, env);
+    return fallback;
+  }
 }
 
 export function executeTaskAttempt(
@@ -210,7 +501,7 @@ export function executeTaskAttempt(
   if (task.assigned_worker !== workerId) {
     throw new Error(`${task.id} is not assigned to ${workerId}`);
   }
-  if (task.status === "ASSIGNED") beginAssignedTask(workerId);
+  if (task.status === "ASSIGNED") beginAssignedTask(workerId, runtimeRoot, env);
   else if (task.status !== "IN_PROGRESS") {
     throw new Error(`${task.id} cannot execute from ${task.status}`);
   }
@@ -219,7 +510,16 @@ export function executeTaskAttempt(
   const latestTask = latestState?.tasks[task.id];
   if (!latestTask) throw new Error(`task disappeared from runtime state: ${task.id}`);
 
-  const invocation = buildCodexExecInvocation(latestTask, workerId, root, runtimeRoot, env);
+  const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, latestTask);
+  const invocation = buildCodexExecInvocation(
+    latestTask,
+    workerId,
+    root,
+    runtimeRoot,
+    env,
+    artifacts.outputSchemaPath,
+    artifacts.outputPath,
+  );
   console.log(
     `executing ${latestTask.id} attempt ${latestTask.attempt} with ${invocation.model}/${invocation.reasoningEffort}`,
   );
@@ -231,13 +531,21 @@ export function executeTaskAttempt(
   if (result.error) throw result.error;
   const status = result.status ?? 1;
 
-  if (taskStillActive(runtimeRoot, workerId, latestTask.id)) {
-    const reason =
-      status === 0
-        ? `${workerId} Codex exec ended without submitting a report for ${latestTask.id}.`
-        : `${workerId} Codex exec exited with status ${status} before reporting ${latestTask.id}.`;
-    console.error(reason);
-    notifyCoordinator(reason);
+  try {
+    finalizeTaskReport(
+      latestTask,
+      workerId,
+      status,
+      artifacts.outputPath,
+      artifacts.reportPath,
+      runtimeRoot,
+      env,
+    );
+  } catch (error: unknown) {
+    const message = `${workerId} host could not submit a report for ${latestTask.id}: ${error instanceof Error ? error.message : String(error)}`;
+    console.error(message);
+    notifyCoordinator(message);
+    throw error;
   }
   return status;
 }

@@ -28,30 +28,28 @@ Risk Routingのために子Worker/Sub-Agentを起動しない。
 - 他Workerの未統合変更を上書きしない。
 - Taskに明示されない`git add`、Commit、Pushを行わない。
 - Taskの完了状態や親TicketのDONEを自分で確定しない。
-- 一つの`codex exec`は一つのTask attemptだけを処理し、Report提出後に終了する。
+- 一つの`codex exec`は一つのTask attemptだけを処理する。
+- `_report`を直接実行しない。Worker hostがstructured final resultを受け取り、Coordination Reportへ変換して提出する。
 
 ## 追加作業を見つけた場合
 
-Reportの`followup_requests`へ、追加作業が必要な理由、必要Scope、現TaskをBlockするかを記録してCoordinatorへ返す。
+structured final resultの`followup_requests`へ、追加作業が必要な理由、必要Scope、現TaskをBlockするかを記録してCoordinatorへ返す。
 
-## Report
+## Report handoff
 
-作業終了、部分完了、Block時は`.agents/coordination/templates/report.json`を基に`${AWOP_RUNTIME_ROOT}/inbox/`へReportを作る。
+Task内のCodexはReport fileやCoordination commandを直接操作しない。`codex exec`の最終応答を、Worker hostが指定したstructured output schemaに従って返す。
 
-- `summary`: 実際に行ったこと。
-- `changed_paths`: 実際に変更したRepository相対Path。implement以外は空配列。
-- `validation`: 実行Command、結果、未実行理由。
-- `findings`: 事実、Risk、未確認事項。
-- `followup_requests`: Coordinatorに判断してほしい追加Task。
-- `summary_ref`: 恒久Summaryを作った場合のRepository相対Path。
+必須項目:
 
-提出:
+- `result`: `completed` / `partial` / `blocked`
+- `summary`: 実際に行ったこと
+- `changed_paths`: 実際に変更したRepository相対Path。implement以外は空配列
+- `validation`: 実行Commandと結果
+- `findings`: 事実、Risk、未確認事項
+- `followup_requests`: Coordinatorに判断してほしい追加Task
+- `summary_ref`: 恒久Summaryを作った場合のRepository相対Path。無ければ空文字列
 
-```sh
-npm run agents -- _report worker-1 "$AWOP_RUNTIME_ROOT/inbox/<report>.json"
-```
-
-実際には自分の固定Agent IDを使う。ReportするとCoordination state上で自分はIDLEへ戻り、Coordinator paneへ自動通知される。その`codex exec`はReport提出後に終了する。固定Worker hostは同じpaneで次のTaskを待機する。
+Worker hostは`--output-schema`と`--output-last-message`を使ってこの結果を受け取り、`task_id`と`worker_id`をHost側で付与した後に`_report`を実行する。正常なstructured resultを返せなかった場合や`codex exec`が非0終了した場合も、Hostが`blocked` Reportを生成して提出する。Report未提出のままTaskを終了しない。
 
 ## codex exec lifecycle
 
@@ -62,10 +60,14 @@ _begin (hostが実行)
   ↓
 codex exec --model gpt-5.6-luna -c model_reasoning_effort="..."
   ↓ Task実行
-_report
+structured final result
+  ↓
+Worker hostが_Reportを生成・提出
+  ↓
+REPORTED または BLOCKED / Worker IDLE
   ↓ codex exec終了
 fixed Worker pane / Worker host
   ↓ 次Task待機
 ```
 
-`codex exec`がReportを提出せず終了した場合、Worker hostは同じattemptを自動で無限再実行しない。Coordinatorへ異常を通知し、Cancel／再Dispatch／復旧判断をCoordinatorへ戻す。
+`codex exec`がstructured resultを返さず終了した場合も、Worker hostは同じattemptを自動で無限再実行しない。Hostが`blocked` Reportを提出し、Repositoryに未報告変更が残っている可能性をCoordinatorへ明示して、再Dispatch／復旧判断をCoordinatorへ戻す。
