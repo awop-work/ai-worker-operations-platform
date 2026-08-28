@@ -37,3 +37,12 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 ## 実装メモ
 
 許可は二つの明示的なRecordで表し、複雑なPolicy言語を導入しない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-06-C0](./AWOP-09-06-C0-provider-permission-records.md) | 4 | AWOP-02-03、AWOP-05-03、AWOP-09-01 | TODO |
+| [AWOP-09-06-C1](./AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | TODO |
+
+合計8人日。C0でProject／Runner Ownerの二重許可Recordを固定し、C1でPolicy Version、Audit、途中失効をAction Matrixへ接続する。
