@@ -37,3 +37,12 @@
 ## 実装メモ
 
 既存のHTML要素と最小限の共通Componentを使い、独自UI Frameworkを作らない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-11-C0](./AWOP-09-11-C0-common-ui-states-accessibility.md) | 5 | 親の先行依存 | TODO |
+| [AWOP-09-11-C1](./AWOP-09-11-C1-error-role-responsive-tests.md) | 5 | C0 | TODO |
+
+合計10人日。C0→C1の順で進め、独自UI Frameworkを作らない。
