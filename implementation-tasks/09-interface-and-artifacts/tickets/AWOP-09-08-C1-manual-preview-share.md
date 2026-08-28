@@ -1,0 +1,45 @@
+# AWOP-09-08-C1: 手動Preview・明示共有・Audit結合
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：5人日
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3
+- 対応AC：AC-10
+- 親チケット：AWOP-09-08
+- 依存：AWOP-09-08-C0、B-04
+
+## 目的
+
+利用者が選択したCode Snippet、Diff抜粋、Log抜粋、ScreenshotをローカルPreviewし、明示確認後だけC0のArtifact Storageへ共有する。
+
+## 対象
+
+- [ ] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
+- [ ] 利用者の明示確認前は添付内容をServerへ送信しない
+- [ ] 確認済み添付だけをC0のArtifact Storageへ保存する
+- [ ] 共有者、Task、種別、日時をAuditへ記録する
+- [ ] Preview対象から完全Diff、Raw Log、Build Artifact、未加工Sessionを自動収集しない
+- [ ] Preview前送信がないことを検証する
+
+## 対象外
+
+- Artifact Storageの保持・削除・暗号化基盤
+- Object Storage抽象化
+- 未選択Artifactの自動Upload
+
+## 受け入れ条件
+
+- [ ] 利用者の明示確認前に添付をServerへ送らない
+- [ ] 確認済みArtifactだけがTask／Projectへ関連付けて保存される
+- [ ] Artifact共有をAuditで追跡できる
+- [ ] Raw Logや完全Diffを自動保存しない
+
+## 検証
+
+- [ ] Preview Component／境界のUnit Test
+- [ ] Preview前送信がないことのIntegration Test
+- [ ] Project越境、未確認Upload、対象外Artifact自動収集の否定Test
+
+## 実装メモ
+
+Previewと確認はC0のStorage APIより手前で完結させる。利用者確認をServer保存後の表示確認へ置き換えない。
