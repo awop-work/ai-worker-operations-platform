@@ -37,3 +37,12 @@ BrowserとRunnerが同じ認可、Version、Error規則でControl Serverを利�
 ## 実装メモ
 
 一つのSchema定義からServer検証とClient型を生成し、Browser用とRunner用の認証Middlewareだけを分ける。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-01-C0](./AWOP-09-01-C0-api-schema-version-error-contract.md) | 5 | AWOP-01-02、AWOP-02-07 | TODO |
+| [AWOP-09-01-C1](./AWOP-09-01-C1-auth-scope-contract-integration.md) | 5 | C0、AWOP-02-07 | TODO |
+
+合計10人日。C0で共通Schema、Version、Error、Size上限を固定し、C1でBrowser／Runner認証境界とProject Scopeを全Endpointへ接続する。
