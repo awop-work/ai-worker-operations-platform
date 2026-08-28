@@ -36,7 +36,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W1 | 29 | ~~[01-07](./01-system-boundary/tickets/AWOP-01-07-shared-envelope-types.md)~~<br>~~[01-08](./01-system-boundary/tickets/AWOP-01-08-operation-identity-validation.md)~~<br>~~[01-09](./01-system-boundary/tickets/AWOP-01-09-postgres-prisma-baseline.md)~~<br>~~[01-10](./01-system-boundary/tickets/AWOP-01-10-migration-constraints-recovery.md)~~<br>~~[01-11](./01-system-boundary/tickets/AWOP-01-11-test-db-concurrency.md)~~<br>~~[13-03](./13-decisions/tickets/AWOP-13-03-deferred-items.md)~~<br>~~[13-04](./13-decisions/tickets/AWOP-13-04-runner-safety-spike.md)~~<br>~~[13-06](./13-decisions/tickets/AWOP-13-06-action-matrices.md)~~<br>~~[13-07](./13-decisions/tickets/AWOP-13-07-quality-decisions.md)~~ | なし | なし | なし | なし | なし |
 | W2 | 31 | ~~[01-05](./01-system-boundary/tickets/AWOP-01-05.md)~~<br>~~[01-06](./01-system-boundary/tickets/AWOP-01-06.md)~~<br>↳ ~~[01-06-D0](./01-system-boundary/tickets/AWOP-01-06-D0-correlation-transport-contract.md)~~<br>↳ ~~[01-06-D1](./01-system-boundary/tickets/AWOP-01-06-D1-correlation-context-validator.md)~~<br>~~[13-05](./13-decisions/tickets/AWOP-13-05-concurrency-identity-spike.md)~~ | なし | ~~[05-01](./05-local-runner/tickets/AWOP-05-01.md)~~ | なし | なし | なし |
 | W3 | 19 | ~~[01-04](./01-system-boundary/tickets/AWOP-01-04.md)~~<br>↳ ~~[01-14](./01-system-boundary/tickets/AWOP-01-14-project-scope-persistence.md)~~、~~[01-15](./01-system-boundary/tickets/AWOP-01-15-version-guard.md)~~、~~[01-16](./01-system-boundary/tickets/AWOP-01-16-restore-generation-fence.md)~~、~~[01-17](./01-system-boundary/tickets/AWOP-01-17-persistence-audit-context.md)~~<br>~~[13-08](./13-decisions/tickets/AWOP-13-08-traceability-reestimate.md)~~ | ~~[02-01](./02-project-access/tickets/AWOP-02-01.md)~~<br>↳ ~~[02-01-D0](./02-project-access/tickets/AWOP-02-01-D0-auth-session-boundary.md)~~、~~[02-01-D2](./02-project-access/tickets/AWOP-02-01-D2-application-session.md)~~、~~[02-01-D3](./02-project-access/tickets/AWOP-02-01-D3-browser-session-security.md)~~、~~[02-01-D1](./02-project-access/tickets/AWOP-02-01-D1-github-oauth-identity.md)~~ | なし | なし | なし | なし |
-| W4 | 21 | なし | ~~[02-02](./02-project-access/tickets/AWOP-02-02.md)~~<br>↳ ~~[02-02-D0](./02-project-access/tickets/AWOP-02-02-D0-persistence-contract.md)~~ → ~~[02-02-D1](./02-project-access/tickets/AWOP-02-02-D1-membership-lifecycle-audit.md)~~ → ~~[02-02-D2](./02-project-access/tickets/AWOP-02-02-D2-project-transaction.md)~~ → ~~[02-02-D3](./02-project-access/tickets/AWOP-02-02-D3-project-list-read-model.md)~~<br>↳ ~~[02-02-D4 Test hardening](./02-project-access/tickets/AWOP-02-02-D4-test-execution-hardening.md)~~ → ~~[02-02-D5 Session boundary](./02-project-access/tickets/AWOP-02-02-D5-project-list-session-boundary.md)~~ | なし | ~~[08-01](./08-maps/tickets/AWOP-08-01.md)~~<br>↳ ~~[08-01-C0](./08-maps/tickets/AWOP-08-01-C0-map-schema-contract.md)~~ → ~~[08-01-C1](./08-maps/tickets/AWOP-08-01-C1-map-domain-constraints.md)~~ → ~~[08-01-C2](./08-maps/tickets/AWOP-08-01-C2-map-integrity-gate.md)~~ → ~~[08-01-C3 Test execution hardening](./08-maps/tickets/AWOP-08-01-C3-test-execution-hardening.md)~~ | なし | ~~[12-01](./12-acceptance-scenarios/tickets/AWOP-12-01-traceability.md)~~ |
+|   W4 |   21 | なし                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [02-02](./02-project-access/tickets/AWOP-02-02.md)                                                                                                                                                                                                                               | なし                                                                                                                                                                                                                     | [08-01](./08-maps/tickets/AWOP-08-01.md)                                                                                                                                                           | なし                                                                                                                                                                                                                                                                                                                             | [12-01](./12-acceptance-scenarios/tickets/AWOP-12-01-traceability.md)                                                                                                                                                 |
 |   W5 |   22 | なし                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [02-03](./02-project-access/tickets/AWOP-02-03.md)                                                                                                                                                                                                                               | [05-02](./05-local-runner/tickets/AWOP-05-02.md)                                                                                                                                                                         | なし                                                                                                                                                                                               | なし                                                                                                                                                                                                                                                                                                                             | [12-03](./12-acceptance-scenarios/tickets/AWOP-12-03-test-registry.md)                                                                                                                                                |
 |   W6 |   35 | なし                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [02-04](./02-project-access/tickets/AWOP-02-04.md)<br>[02-05](./02-project-access/tickets/AWOP-02-05.md)<br>[02-07](./02-project-access/tickets/AWOP-02-07.md)                                                                                                                   | [05-03](./05-local-runner/tickets/AWOP-05-03.md)                                                                                                                                                                         | なし                                                                                                                                                                                               | なし                                                                                                                                                                                                                                                                                                                             | なし                                                                                                                                                                                                                  |
 |   W7 |   79 | なし                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [02-06](./02-project-access/tickets/AWOP-02-06.md)<br>[02-08](./02-project-access/tickets/AWOP-02-08.md)<br>[03-01](./03-request-contract/tickets/AWOP-03-01.md)<br>[03-02](./03-request-contract/tickets/AWOP-03-02.md)<br>[03-04](./03-request-contract/tickets/AWOP-03-04.md) | [05-04](./05-local-runner/tickets/AWOP-05-04.md)<br>[05-07](./05-local-runner/tickets/AWOP-05-07.md)                                                                                                                     | なし                                                                                                                                                                                               | [09-01](./09-interface-and-artifacts/tickets/AWOP-09-01-internal-api-contracts.md)<br>[09-08](./09-interface-and-artifacts/tickets/AWOP-09-08-artifact-storage.md)<br>[09-10](./09-interface-and-artifacts/tickets/AWOP-09-10-audit-events.md)                                                                                   | なし                                                                                                                                                                                                                  |
@@ -88,79 +88,11 @@ W1の共通基盤完了だけでは外部Stagingを開始しない。W25まで�
 | ---------- | ------------------------------------ | --------------------------------------------------------------- |
 | AWOP-01-02 | AWOP-01-07 → AWOP-01-08              | 01-07、01-08の完了と共有契約全体の受け入れ確認                  |
 | AWOP-01-03 | AWOP-01-09 → AWOP-01-10 → AWOP-01-11 | 01-09、01-10、01-11の完了とDB基盤全体の受け入れ確認             |
-| AWOP-02-02 | [AWOP-02-02-D0](./02-project-access/tickets/AWOP-02-02-D0-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-02-D1-membership-lifecycle-audit.md) → [D2](./02-project-access/tickets/AWOP-02-02-D2-project-transaction.md) → [D3](./02-project-access/tickets/AWOP-02-02-D3-project-list-read-model.md) → [D4](./02-project-access/tickets/AWOP-02-02-D4-test-execution-hardening.md) → [D5](./02-project-access/tickets/AWOP-02-02-D5-project-list-session-boundary.md) | D0〜D5の完了、Project／Membership／Audit Transaction、Session境界、一覧の親AC確認 |
-| AWOP-08-01 | [AWOP-08-01-C0](./08-maps/tickets/AWOP-08-01-C0-map-schema-contract.md) → [C1](./08-maps/tickets/AWOP-08-01-C1-map-domain-constraints.md) → [C2](./08-maps/tickets/AWOP-08-01-C2-map-integrity-gate.md) → [C3](./08-maps/tickets/AWOP-08-01-C3-test-execution-hardening.md) | C0〜C3の完了、Version 0、Project Scope、Map整合性の親AC確認 |
+| AWOP-02-02 | [AWOP-02-02-D0](./02-project-access/tickets/AWOP-02-02-D0-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-02-D1-membership-lifecycle-audit.md) → [D2](./02-project-access/tickets/AWOP-02-02-D2-project-transaction.md) → [D3](./02-project-access/tickets/AWOP-02-02-D3-project-list-read-model.md) | D0〜D3の完了、Project／Membership／Audit Transaction、一覧の親AC確認 |
+| AWOP-08-01 | [AWOP-08-01-C0](./08-maps/tickets/AWOP-08-01-C0-map-schema-contract.md) → [C1](./08-maps/tickets/AWOP-08-01-C1-map-domain-constraints.md) → [C2](./08-maps/tickets/AWOP-08-01-C2-map-integrity-gate.md) | C0〜C2の完了、Version 0、Project Scope、Map整合性の親AC確認 |
 | AWOP-10-01 | ローカル動作確認Gate → B-07承認 → AWOP-10-10 → AWOP-10-11 | 10-10、10-11の完了、外部Resource承認、Staging全体の受け入れ確認 |
 
 親チケットを依存先に指定する後続チケットは、対応する子チケットGateと親の受け入れ確認が完了するまで開始しない。
-
-## W4進行状況（2026-08-27時点）
-
-W4は、親チケットを子チケットへ分けて、依存順に進める。
-状態は2026-08-27時点のCoordinator確認結果である。
-
-| 親 | 完了済み | 実行中 | 次に開始できる子チケット |
-| ---- | ---- | ---- | ---- |
-| AWOP-02-02 | D0、D1、D2、D3、D4（受入済み） | D5 Project一覧Session境界 | 追補後Wave品質レビューと親Gate |
-| AWOP-08-01 | C0、C1、C2、C2 Test hardening Follow-up、C3（受入済み） | なし | 最終Wave品質レビューと親Gate |
-
-D2とC2は、それぞれの先行子チケットを受け入れた後に開始する。
-D3はD2を受け入れた後に開始し、受入済みとなった。AWOP-02-02はD4 Test hardeningを受入済みとしたが、追補後のWave品質レビューでProject一覧Read ModelのSession期限／restore generation境界が未確認だったため、D5 Project一覧Session境界をworker-2へDispatchする。D5受入後に追補後のWave品質レビューと親Gateを再確認する。AWOP-08-01-C2 Test hardening Follow-upとC3 Test execution hardeningは受入済みであり、最終Wave品質レビューと親Gateの確認待ちである。各親Ticketは追補、Wave品質レビュー、親Acceptance Gateの確認後に完了とする。
-D0／C0の受入は各Group Branchでの子チケット完了を示すものであり、親チケットの完了および`main`への統合を示さない。
-親チケットは、全子チケットの受入と親の受け入れ条件確認が完了した時点で完了とする。
-
-## W4完了（2026-08-28）
-
-PR #24（`626c7a6`）とPR #23（`d207a8f`）をmainへ統合し、両PRのBuild、Lint、Typecheck、Unit Test、Decision Mapping、Open Decisionsを確認した。AWOP-02-02はD0〜D5と親Acceptance、AWOP-08-01はC0〜C3と親Acceptance、AWOP-12-01は受入済みであり、W4の対象Gateに未完了Taskは残っていない。
-
-| 親 | 完了済み | 実行中 | 次に開始できる子チケット |
-| ---- | ---- | ---- | ---- |
-| AWOP-02-02 | D0〜D5、親Acceptance、PR #24統合 | なし | なし |
-| AWOP-08-01 | C0〜C3、親Acceptance、PR #23統合 | なし | なし |
-| AWOP-12-01 | Traceability受入、PR #22統合 | なし | なし |
-
-W4の親Ticket、子Ticket、受入Evidence、main統合、CI結果をCoordinatorが確認したため、W4を完了とし、W5を開始可能な状態へ更新する。
-
-## W5開始（2026-08-28）
-
-W5の3領域は、Decision GateのReportをCoordinatorが確認し、ADR 0007と子Ticketへ反映した。W5の人日合計22人日は親Ticketの内訳であり、子Ticketの追加工数ではない。
-
-| 親 | 子チケットの依存順 | 状態 | 備考 |
-| --- | --- | --- | --- |
-| AWOP-02-03 | [D0](./02-project-access/tickets/AWOP-02-03-D0-role-permission-contract.md) → [D1](./02-project-access/tickets/AWOP-02-03-D1-project-authorization-read.md) → [D2](./02-project-access/tickets/AWOP-02-03-D2-role-permission-mutation-audit.md) → [D3](./02-project-access/tickets/AWOP-02-03-D3-api-db-integration.md) | D0 IN_PROGRESS | Project Role／Permissionの契約先行。D0のSchemaを受入後にD1以降を開始する |
-| AWOP-05-02 | [C0](./05-local-runner/tickets/AWOP-05-02-C0-pairing-exchange.md) → [C1](./05-local-runner/tickets/AWOP-05-02-C1-runner-cli.md) → [C2](./05-local-runner/tickets/AWOP-05-02-C2-registration-binding.md) | TODO | D0とC0は`prisma/schema.prisma`が重なるため同時実行しない |
-| AWOP-12-03 | 単独Ticket | IN_PROGRESS | 24 canonical Test Caseを正本とするRegistry／Checkerを実装する。個別AC実行は12-02〜12-08へ残す |
-
-W5の開始時点では、worker-1へAWOP-02-03-D0、worker-3へAWOP-12-03をDispatchする。worker-2のAWOP-05-02-C0はD0のSchema統合と受入後にDispatchする。`package.json`やCompiled Test登録の共有部分は、各子Ticketの予約範囲をCoordinatorが調整する。
-
-## W6子Ticket分解開始（2026-08-28）
-
-W6のAWOP-02-04は、worker-2の分解監査をCoordinatorが確認し、親の8人日を2人日×4子Ticketへ正式化した。これは実装開始を意味しない。W5のSchema／Migration／Project Repository／共有Test登録をmainへ統合し、Coordinatorが実際のBase refとScopeを再確認した後に、専用Group Branch `codex/w6-awop-02-04`を作成してD0から開始する。Integration targetは`main`とする候補であり、Group Branchは未作成である。
-
-| 親 | 子チケットの依存順 | 状態 | 備考 |
-| --- | --- | --- | --- |
-| AWOP-02-04 | [D0](./02-project-access/tickets/AWOP-02-04-D0-work-area-capability-contract.md) → [D1](./02-project-access/tickets/AWOP-02-04-D1-work-area-lifecycle-seed.md) → [D2](./02-project-access/tickets/AWOP-02-04-D2-capability-subset.md) → [D3](./02-project-access/tickets/AWOP-02-04-D3-db-integration.md) | TODO | B-02の既定値は未承認。D0〜D3のScopeは同時予約せず、D0→D1→D2→D3で進める |
-| AWOP-02-05 | [D0](./02-project-access/tickets/AWOP-02-05-D0-invite-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-05-D1-invite-lifecycle.md) → [D2](./02-project-access/tickets/AWOP-02-05-D2-invite-acceptance-transaction.md) → [D3](./02-project-access/tickets/AWOP-02-05-D3-invite-api-db-integration.md) | TODO | 分解監査は受入済み。確認Code検証Port、Transaction-bound Membership、API／Audit契約、W5共有登録が揃うまで実装を開始しない |
-| AWOP-02-07 | [D0](./02-project-access/tickets/AWOP-02-07-D0-project-scope-contract.md) → [D1](./02-project-access/tickets/AWOP-02-07-D1-browser-project-scope.md)／[D2](./02-project-access/tickets/AWOP-02-07-D2-runner-project-scope.md) → [D3](./02-project-access/tickets/AWOP-02-07-D3-queue-artifact-integration.md) | TODO | 02-03-D1、Runner Principal、Queue／Artifact Repository、API／Audit契約が揃うまで該当子を開始しない |
-| AWOP-05-03 | [D0](./05-local-runner/tickets/AWOP-05-03-D0-keychain-item-contract.md) → [D1](./05-local-runner/tickets/AWOP-05-03-D1-keychain-store.md) → [D2](./05-local-runner/tickets/AWOP-05-03-D2-credential-lifecycle.md) → [D3](./05-local-runner/tickets/AWOP-05-03-D3-real-macos-evidence.md) | TODO | AWOP-05-02-C2統合、Keychain Policy設計Gate、B-06と承認済み実macOS環境を段階ごとの停止条件とする |
-
-AWOP-02-04のD1はAWOP-02-03-D2が所有する`project-repository.ts`の受入・統合後に、標準Work Area Seed接続部分だけを予約する。D3の`package.json`登録とCompiled Test入口は、W5の共有登録が確定した後にCoordinatorが予約する。
-
-AWOP-02-05の分解監査はworker-2のReportをCoordinatorが受入し、親の10人日を2＋2＋3＋3人日のD0〜D3へ正式化した。これは実装開始を意味しない。D2はAWOP-02-03側のTransaction-bound Membership操作とAWOP-02-06の確認Code検証Port、D3は承認済みAPI／Audit契約とW5共有登録を先行Gateとする。B-02のCapability初期値をInviteへ推測で追加しない。
-
-AWOP-02-07の分解監査はworker-2のReportをCoordinatorが受入し、親の7人日を1＋2＋2＋2人日のD0〜D3へ正式化した。これは実装開始を意味しない。D1／D2はAWOP-02-03-D1と05側のPrincipal契約、D3は06／09側の実Repository・API・Audit契約を先行Gateとする。
-
-AWOP-05-03の分解監査はworker-2のReportをCoordinatorが受入し、親の10人日を2＋2＋3＋3人日のD0〜D3へ正式化した。これは実装開始を意味しない。AWOP-05-02-C2の登録Binding、Keychain item identity／access policy／Credential形式／更新・失効契約を先行Gateとし、D3の実Keychain操作はB-06と承認済み実機環境が揃うまで実行しない。
-
-## W7子Ticket分解開始（2026-08-28）
-
-AWOP-02-06の分解はW6中に先行して実施したが、実装Waveは上表のW7を維持する。worker-3のReportをCoordinatorが受入し、親の6人日を2人日×3子Ticketへ正式化した。
-
-| 親 | 子チケットの依存順 | 状態 | 備考 |
-| --- | --- | --- | --- |
-| AWOP-02-06 | [D0](./02-project-access/tickets/AWOP-02-06-D0-confirmation-code-persistence-contract.md) → [D1](./02-project-access/tickets/AWOP-02-06-D1-confirmation-code-lifecycle.md) → [D2](./02-project-access/tickets/AWOP-02-06-D2-verification-db-integration.md) | TODO | 暗号Purpose／Version、試行・再発行上限、Identity結合、Audit分類、共有Schema／Test登録が揃うまで実装を開始しない |
-
-AWOP-02-06-D2のVerification PortはAWOP-02-05-D2が受諾Transaction内で消費する。02-06はInvite状態やMembershipを変更せず、Code検証の一回性と最小結果だけを所有する。
 
 ## 決定Gate
 
@@ -173,7 +105,7 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 | B-03 Cancel後処理          | AWOP-12-05の正式なE2E                      |
 | B-04 Artifact保持と暗号化  | AWOP-09-08、AWOP-10-03                     |
 | B-05 Git自動化初期値       | AWOP-04-10、AWOP-09-04                     |
-| B-06 Runner配布と署名      | AWOP-05-03-D0、AWOP-05-03-D3、AWOP-05-10             |
+| B-06 Runner配布と署名      | AWOP-05-10                                 |
 | B-07 VPS、Domain、Backup先 | AWOP-10-01、AWOP-10-03                     |
 | B-08 Heartbeatなどの時間値 | AWOP-05-10、AWOP-12-05の合否判定           |
 
