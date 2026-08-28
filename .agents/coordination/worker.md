@@ -72,3 +72,13 @@ fixed Worker pane / Worker host
 ```
 
 `codex exec`がstructured resultを返さず終了した場合も、Worker hostは同じattemptを自動で無限再実行しない。Hostが`blocked` Reportを提出し、Repositoryに未報告変更が残っている可能性をCoordinatorへ明示して、再Dispatch／復旧判断をCoordinatorへ戻す。
+自分の固定Agent IDを使う。ReportするとCoordinator paneへ自動通知され、自分はIDLEへ戻る。その後は次のTask通知まで独自に作業を開始しない。
+
+## 継続的な改善
+
+Blocked、CHANGES_REQUESTED、または利用者から判断・手順の訂正を受けた場合、
+同種の状況で再利用可能な教訓かを判断する。
+
+再利用可能な場合は、個別事象の記録ではなく一般化したルールとして反映する。
+Coordinator固有の判断原則はこの文書へ、特定Workflow・技術に限定される知識は
+対応するSkillへ反映する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。

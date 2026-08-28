@@ -129,7 +129,7 @@ test("worker host runs one Task through codex exec with routed Luna effort", () 
     task,
     "worker-2",
     "/repo",
-    "/repo/.agents/runtime",
+    "/repo/implementation-tasks/runtime",
     { AWOP_BASE_AGENT_COMMAND: "codex-custom" },
     "/repo/result-schema.json",
     "/repo/codex-result.json",
@@ -227,8 +227,8 @@ test("read-only Task prompt forbids repository mutation and leaves report submis
   const prompt = buildWorkerTaskPrompt(
     task,
     "worker-1",
-    "/repo/.agents/runtime/tasks/worker-host-review.json",
-    "/repo/.agents/runtime",
+    "/repo/implementation-tasks/runtime/tasks/worker-host-review.json",
+    "/repo/implementation-tasks/runtime",
   );
   assert.match(prompt, /mode review/);
   assert.match(prompt, /read-only: do not modify repository files/);
