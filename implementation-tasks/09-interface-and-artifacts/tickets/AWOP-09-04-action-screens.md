@@ -37,3 +37,13 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 ## 実装メモ
 
 共通Form抽象化は、現在の二画面以上で同じ入力規則を共有する場合だけ導入する。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | TODO |
+| [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | TODO |
+| [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | TODO |
+
+合計12人日。C0／C1／C2は共有UI規則を再利用するが、Domain状態機械を画面へ複製しない。

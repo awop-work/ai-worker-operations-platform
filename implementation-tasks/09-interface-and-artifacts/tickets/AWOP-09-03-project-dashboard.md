@@ -37,3 +37,13 @@
 ## 実装メモ
 
 表示用の変換はRead Modelへ寄せ、画面内でWorkflow規則を再実装しない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-03-C0](./AWOP-09-03-C0-project-task-read-ui.md) | 5 | AWOP-09-01、Read Model | TODO |
+| [AWOP-09-03-C1](./AWOP-09-03-C1-waiting-actions-ui.md) | 5 | C0 | TODO |
+| [AWOP-09-03-C2](./AWOP-09-03-C2-dashboard-role-state-tests.md) | 4 | C0、C1 | TODO |
+
+合計14人日。C0→C1→C2の順で進め、Workflow規則はRead Model／Domainを正本とする。
