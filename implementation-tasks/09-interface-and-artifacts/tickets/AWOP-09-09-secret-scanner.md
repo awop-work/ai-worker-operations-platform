@@ -37,3 +37,13 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 ## 実装メモ
 
 実行枠とQueueはAWOP-05-05を再利用し、検査器を汎用Plugin基盤にしない。
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-09-C0](./AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | TODO |
+| [AWOP-09-09-C1](./AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | TODO |
+| [AWOP-09-09-C2](./AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | TODO |
+
+合計12人日。C0→C1→C2の順で進め、AWOP-05-05の軽量Queueを再利用する。
