@@ -57,10 +57,10 @@ test("macOS app path is used when WezTerm is not on PATH", () => {
   );
 });
 
-test("start/status/stop manages four panes and retunes one Worker effort", () => {
+test("start/status/stop keeps four fixed panes across Task dispatch", () => {
   const repositoryRoot = resolveRepositoryRoot();
   const launcherScript = fileURLToPath(new URL("../../scripts/agents/launcher.js", import.meta.url));
-  const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
+  const riskDispatchScript = fileURLToPath(new URL("../../scripts/agents/risk-dispatch.js", import.meta.url));
   const fakeRoot = mkdtempSync(join(tmpdir(), "awop-wezterm-launcher-"));
   const runtime = mkdtempSync(join(tmpdir(), "awop-agent-runtime-"));
   const fakeBin = join(fakeRoot, "bin");
@@ -131,7 +131,7 @@ esac
     JSON.stringify({
       id: "runtime-propagation",
       mode: "implement",
-      goal: "exercise runtime propagation",
+      goal: "change authentication boundary to exercise MAX routing",
       acceptance_criteria: ["the Runtime Root remains consistent"],
       read_scope: ["scripts/agents"],
       write_scope: ["scripts/agents"],
@@ -163,8 +163,8 @@ esac
   try {
     const started = run("start");
     assert.equal(started.status, 0, started.stderr);
-    assert.match(started.stdout, /started Coordinator \+ 3 Workers/);
-    assert.match(started.stdout, /task dispatch retunes reasoning effort/);
+    assert.match(started.stdout, /started Coordinator \+ 3 fixed Worker hosts/);
+    assert.match(started.stdout, /codex exec/);
 
     const startupLines = readFileSync(log, "utf8").split("\n").filter(Boolean);
     const paneCommands = startupLines.filter(
@@ -174,38 +174,34 @@ esac
     for (const line of paneCommands) {
       assert.ok(line.includes(`export AWOP_RUNTIME_ROOT='${runtime}'`));
       assert.doesNotMatch(line, /\.agents\/runtime/);
+      assert.doesNotMatch(line, /--effort/);
     }
-    assert.equal(paneCommands.filter((line) => line.includes("--effort medium")).length, 3);
 
-    const retuned = run("_restart-worker", "worker-2", "max");
-    assert.equal(retuned.status, 0, retuned.stderr);
-    assert.match(retuned.stdout, /worker-2.*gpt-5\.6-luna\/max/);
-    const afterRetune = readFileSync(log, "utf8").split("\n").filter(Boolean);
-    assert.ok(afterRetune.some((line) => line.includes("kill-pane") && line.includes("--pane-id 3")));
-    assert.ok(afterRetune.some((line) => line.includes("split-pane") && line.includes("--effort max")));
-
-    const dispatched = spawnSync(
-      process.execPath,
-      [coordinationScript, "_dispatch", "worker-1", taskDefinitionPath],
-      {
-        cwd: repositoryRoot,
-        env: { ...env, AWOP_AGENT_ID: "coordinator" },
-        encoding: "utf8",
-      },
-    );
+    const dispatched = spawnSync(process.execPath, [riskDispatchScript, taskDefinitionPath], {
+      cwd: repositoryRoot,
+      env: { ...env, AWOP_AGENT_ID: "coordinator" },
+      encoding: "utf8",
+    });
     assert.equal(dispatched.status, 0, dispatched.stderr);
+    assert.match(dispatched.stdout, /risk=MAX/);
+    assert.match(dispatched.stdout, /effort=max/);
 
-    const dispatchLine = readFileSync(log, "utf8")
-      .split("\n")
-      .find((line) => line.includes("cli send-text") && line.includes("Coordinator assigned"));
-    assert.ok(dispatchLine);
-    if (!dispatchLine) throw new Error("dispatch notification was not logged");
-    assert.ok(dispatchLine.includes(runtime));
+    const afterDispatch = readFileSync(log, "utf8").split("\n").filter(Boolean);
+    const afterPaneCommands = afterDispatch.filter(
+      (line) => line.includes("cli spawn") || line.includes("cli split-pane"),
+    );
+    assert.equal(afterPaneCommands.length, 4);
+    assert.equal(afterDispatch.some((line) => line.includes("kill-pane")), false);
+    assert.equal(
+      afterDispatch.some((line) => line.includes("send-text") && line.includes("Coordinator assigned")),
+      false,
+    );
 
     const status = run("status");
     assert.equal(status.status, 0, status.stderr);
     assert.match(status.stdout, /Session: RUNNING \(WezTerm\)/);
-    assert.match(status.stdout, /worker-2 runtime=gpt-5\.6-luna\/max/);
+    assert.match(status.stdout, /worker-1: host=RUNNING model=gpt-5\.6-luna execution=codex-exec/);
+    assert.match(status.stdout, /worker-1: BUSY \(runtime-propagation\)/);
     assert.match(status.stdout, /worker-3: IDLE/);
 
     const stopped = run("stop");

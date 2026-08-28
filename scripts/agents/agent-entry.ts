@@ -7,25 +7,17 @@ import {
   COORDINATOR_ID,
   type AgentId,
 } from "./coordination-lib.js";
-import {
-  REASONING_EFFORTS,
-  WORKER_MODEL,
-  type ReasoningEffort,
-} from "./risk-routing.js";
+
+const workerHostScript = fileURLToPath(new URL("./worker-host.js", import.meta.url));
 
 export type AgentInvocation = Readonly<{
+  kind: "coordinator" | "worker-host";
   command: string;
   args: readonly string[];
-  model: string | null;
-  reasoningEffort: ReasoningEffort | null;
 }>;
 
 function isAgentId(value: unknown): value is AgentId {
   return typeof value === "string" && (AGENT_IDS as readonly string[]).includes(value);
-}
-
-function isReasoningEffort(value: unknown): value is ReasoningEffort {
-  return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
 }
 
 function baseAgentCommand(env: NodeJS.ProcessEnv): string {
@@ -40,51 +32,27 @@ function baseAgentCommand(env: NodeJS.ProcessEnv): string {
 export function buildAgentInvocation(
   agentIdInput: unknown,
   env: NodeJS.ProcessEnv = process.env,
-  reasoningEffortInput?: unknown,
 ): AgentInvocation {
   if (!isAgentId(agentIdInput)) throw new Error("AWOP_AGENT_ID is invalid");
-  const command = baseAgentCommand(env);
 
   if (agentIdInput === COORDINATOR_ID) {
     return Object.freeze({
-      command,
+      kind: "coordinator",
+      command: baseAgentCommand(env),
       args: Object.freeze([]),
-      model: null,
-      reasoningEffort: null,
     });
   }
 
-  const candidate = reasoningEffortInput ?? env.AWOP_REASONING_EFFORT ?? "medium";
-  if (!isReasoningEffort(candidate)) {
-    throw new Error("Worker reasoning effort must be low, medium, high, or max");
-  }
-
   return Object.freeze({
-    command,
-    args: Object.freeze([
-      "--model",
-      WORKER_MODEL,
-      "-c",
-      `model_reasoning_effort=\"${candidate}\"`,
-    ]),
-    model: WORKER_MODEL,
-    reasoningEffort: candidate,
+    kind: "worker-host",
+    command: process.execPath,
+    args: Object.freeze([workerHostScript]),
   });
 }
 
-function readEffortArg(argv: readonly string[]): string | undefined {
-  const index = argv.indexOf("--effort");
-  if (index < 0) return undefined;
-  return argv[index + 1];
-}
-
-export function main(argv = process.argv.slice(2)): void {
+export function main(): void {
   try {
-    const invocation = buildAgentInvocation(
-      process.env.AWOP_AGENT_ID,
-      process.env,
-      readEffortArg(argv),
-    );
+    const invocation = buildAgentInvocation(process.env.AWOP_AGENT_ID, process.env);
     const result = spawnSync(invocation.command, invocation.args, {
       cwd: process.cwd(),
       env: process.env,

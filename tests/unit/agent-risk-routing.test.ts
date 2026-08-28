@@ -132,27 +132,21 @@ test("routing metadata rejects an effort mismatch", () => {
   assert.throws(() => readRiskRouting(inconsistent), /inconsistent/);
 });
 
-test("agent entry pins Luna and accepts task-selected effort", () => {
+test("agent entry keeps Coordinator interactive and Workers on fixed hosts", () => {
   const coordinator = buildAgentInvocation("coordinator", {
     AWOP_BASE_AGENT_COMMAND: "codex",
   });
+  assert.equal(coordinator.kind, "coordinator");
+  assert.equal(coordinator.command, "codex");
   assert.deepEqual(coordinator.args, []);
 
-  for (const effort of ["low", "medium", "high", "max"] as const) {
-    const invocation = buildAgentInvocation(
-      "worker-1",
-      { AWOP_BASE_AGENT_COMMAND: "codex" },
-      effort,
-    );
-    assert.equal(invocation.model, "gpt-5.6-luna");
-    assert.equal(invocation.reasoningEffort, effort);
-    assert.deepEqual(invocation.args, [
-      "--model",
-      "gpt-5.6-luna",
-      "-c",
-      `model_reasoning_effort=\"${effort}\"`,
-    ]);
-  }
+  const worker = buildAgentInvocation("worker-1", {
+    AWOP_BASE_AGENT_COMMAND: "codex",
+  });
+  assert.equal(worker.kind, "worker-host");
+  assert.equal(worker.command, process.execPath);
+  assert.equal(worker.args.length, 1);
+  assert.match(worker.args[0] ?? "", /worker-host\.js$/);
 });
 
 test("legacy _dispatch command is forced through risk routing", () => {
