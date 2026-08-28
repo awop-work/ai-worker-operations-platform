@@ -1,0 +1,45 @@
+# AWOP-05-08-C1: Path・環境変数・Credential分離
+
+- 状態：TODO
+- 優先度：P0
+- 見積もり：5人日
+- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
+- 対応AC：AC-21、20.1共通安全確認
+- 親チケット：AWOP-05-08
+- 依存：AWOP-05-08-C0、AWOP-05-07
+
+## 目的
+
+C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環境変数だけを渡してGit、他Repository、Runner Device Credentialから分離する。
+
+## 対象
+
+- [ ] cwdをTask Worktreeへ固定する
+- [ ] Worktree外Pathへのアクセスを制限する
+- [ ] Runner Ownerが許可した環境変数だけを子processへ渡す
+- [ ] Runner Device Credentialを子processから分離する
+- [ ] 他RepositoryとGit外部Credentialを子processから分離する
+- [ ] Secret環境変数や未許可Pathを読めないことを検証する
+
+## 対象外
+
+- egress allowlist
+- CPU／Memory／実行時間上限と起動前probe
+- Provider Account Credential保存
+
+## 受け入れ条件
+
+- [ ] 未許可の環境変数、Path、Credentialをprocessから読めない
+- [ ] cwdと変更対象がTask Worktreeへ固定される
+- [ ] 他RepositoryやRunner Device Credentialへアクセスできない
+- [ ] C0の子／孫processへ同じ分離を適用する
+
+## 検証
+
+- [ ] Unit Test：環境変数・Path Policy生成
+- [ ] 実macOS Integration Test：Worktree外Path、Secret環境変数、Credential分離
+- [ ] 子／孫processでの回避試行の否定Test
+
+## 実装メモ
+
+AWOP-05-07のRepository Binding／Worktree境界を再利用し、別のPath解決規則を追加しない。C2が通信境界を追加する。
