@@ -29,6 +29,7 @@ import {
   validateReport,
   validateState,
   validateTaskDefinition,
+  preflightTaskExecutionTarget,
 } from "./coordination-lib.js";
 
 export function resolveRepositoryRoot(
@@ -191,6 +192,7 @@ function commandDispatch(workerIdArg: string | undefined, definitionPath: string
   withLock(() => {
     const state = loadState();
     const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
+    preflightTaskExecutionTarget(definition, root);
     const existing = state.tasks[definition.id];
     if (existing && !["CHANGES_REQUESTED", "BLOCKED", "READY"].includes(existing.status)) {
       throw new Error(`${definition.id} cannot be dispatched from ${existing.status}`);
