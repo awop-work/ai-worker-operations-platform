@@ -174,10 +174,15 @@ export function ticketToTaskDefinition(
     throw new Error(`${ticket.id} requires a non-empty Write Scope before dispatch`);
   }
   const readScope = normalizeScopeList([ticket.path, "requirements", ...ticket.write_scope]);
-  // The formal Ticket file is included only in this in-memory execution scope so
-  // execution-target preflight can tolerate Coordinator-owned status changes.
-  // Workers are still forbidden to change the Ticket, and report validation rejects it.
-  const executionWriteScope = normalizeScopeList([ticket.path, ...ticket.write_scope]);
+  // This in-memory scope is broader than the formal Ticket Write Scope only so
+  // execution-target preflight can tolerate Coordinator status changes and dirty
+  // paths owned by other non-overlapping active Tickets. Report validation still
+  // checks Worker changes against the formal Ticket Write Scope only.
+  const executionWriteScope = normalizeScopeList([
+    ticket.path,
+    ...ticket.write_scope,
+    ...(options.execution_target?.allowed_dirty_paths ?? []),
+  ]);
   return validateTaskDefinition({
     id: ticket.id,
     mode: "implement",
