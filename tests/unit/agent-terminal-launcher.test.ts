@@ -18,7 +18,7 @@ import {
   resolveRepositoryRoot,
   resolveRuntimeRoot,
   resolveWezTermCommand,
-} from "../../scripts/agents/launcher.js";
+} from "@/scripts/agents/launcher.js";
 
 test("runtime root defaults to the repository and accepts a test override", () => {
   const repositoryRoot = resolveRepositoryRoot();

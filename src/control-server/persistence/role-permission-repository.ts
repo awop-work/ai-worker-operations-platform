@@ -7,7 +7,7 @@ import {
   type ProjectOperation,
   type ProjectRole,
   type ProjectRolePermissionRecord,
-} from "../authorization/role-permissions-contract.js";
+} from "@/src/control-server/authorization/role-permissions-contract.js";
 import {
   projectScopeWhere,
   type ProjectContext,

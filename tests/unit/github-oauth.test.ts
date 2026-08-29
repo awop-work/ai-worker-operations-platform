@@ -12,7 +12,7 @@ import {
   createGitHubOAuthProvider,
   isGitHubOAuthTransactionBinding,
   type GitHubOAuthFetch,
-} from "../../src/auth/github-oauth.js";
+} from "@/src/auth/github-oauth.js";
 
 const CLIENT_ID = "fixture-client-id";
 const CALLBACK_URI = "https://app.example.test/api/auth/github/callback";

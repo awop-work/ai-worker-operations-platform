@@ -7,7 +7,7 @@ import {
   assertIdentifier,
   assertTimestamp,
   parseMaterial,
-} from "../../src/auth/auth-input-validation.js";
+} from "@/src/auth/auth-input-validation.js";
 
 function assertConfigurationError(action: () => unknown): void {
   assert.throws(action, (error: unknown) => {

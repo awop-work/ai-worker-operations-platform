@@ -6,30 +6,30 @@ import {
   CSRF_TOKEN_HEADER_NAME,
   generateCsrfToken,
   serializeCsrfCookie,
-} from "../../src/auth/csrf.js";
+} from "@/src/auth/csrf.js";
 import {
   serializeApplicationSessionCookie,
-} from "../../src/auth/session-cookie.js";
+} from "@/src/auth/session-cookie.js";
 import {
   createProjectAuthorization,
   type ProjectAuthorizationSession,
-} from "../../src/control-server/authorization/project-authorization.js";
+} from "@/src/control-server/authorization/project-authorization.js";
 import {
   createRolePermissionMutation,
   type ProjectPermissionAuditAppendInput,
   type ProjectPermissionAuditAppendPort,
-} from "../../src/control-server/authorization/role-permission-mutation.js";
-import { createRolePermissionRoute } from "../../src/app/api/projects/[projectId]/roles/route.js";
+} from "@/src/control-server/authorization/role-permission-mutation.js";
+import { createRolePermissionRoute } from "@/src/app/api/projects/[projectId]/roles/route.js";
 import {
   MembershipRepository,
   type MembershipAuditAppendInput,
   type MembershipAuditAppendPort,
-} from "../../src/control-server/persistence/membership-repository.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/membership-repository.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
   ProjectRepository,
   type ProjectCreateInput,
-} from "../../src/control-server/persistence/project-repository.js";
+} from "@/src/control-server/persistence/project-repository.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { runResourceAndEnvironmentSpike } from "../../../scripts/spikes/awop-05-01-resource-and-environment-limits/index.js";
+import { runResourceAndEnvironmentSpike } from "@/scripts/spikes/awop-05-01-resource-and-environment-limits/index.js";
 
 type ResourceReport = {
   outcome: "PASS" | "DISABLED";

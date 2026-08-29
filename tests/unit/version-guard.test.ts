@@ -7,7 +7,7 @@ import {
   VersionGuardInvariantError,
   type VersionGuardExecutor,
   type VersionGuardMutation,
-} from "../../src/control-server/persistence/version-guard.js";
+} from "@/src/control-server/persistence/version-guard.js";
 
 type ProjectState = {
   id: string;

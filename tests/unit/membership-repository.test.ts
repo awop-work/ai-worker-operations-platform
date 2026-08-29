@@ -10,12 +10,12 @@ import {
   type MembershipAuditAppendPort,
   type MembershipCreateInput,
   type MembershipRecord,
-} from "../../src/control-server/persistence/membership-repository.js";
+} from "@/src/control-server/persistence/membership-repository.js";
 import {
   AuditContextValidationError,
-} from "../../src/control-server/persistence/audit-context.js";
-import { GenerationFenceError } from "../../src/control-server/persistence/generation-fence.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/audit-context.js";
+import { GenerationFenceError } from "@/src/control-server/persistence/generation-fence.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 type FakeRow = PrismaMembership;
 type FakeWhere = Record<string, unknown>;

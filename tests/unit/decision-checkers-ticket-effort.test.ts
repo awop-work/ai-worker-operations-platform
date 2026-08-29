@@ -12,8 +12,8 @@ import {
   parseP0EffortMetadata,
   parseTraceabilityEffortRows,
   validateParentExclusions,
-} from "../../implementation-tasks/13-decisions/check-traceability.js";
-import type { TicketRecord } from "../../implementation-tasks/13-decisions/check-traceability.js";
+} from "@/implementation-tasks/13-decisions/check-traceability.js";
+import type { TicketRecord } from "@/implementation-tasks/13-decisions/check-traceability.js";
 
 test("P0 effort excludes only replaced parents and retains evidence support", () => {
   const record = (
