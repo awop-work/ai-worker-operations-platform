@@ -42,6 +42,7 @@ function runCoordination(runtimeRoot: string, agentId: string, args: string[]) {
     encoding: "utf8",
     env: {
       PATH: process.env.PATH ?? "/usr/bin:/bin",
+      CI: "true",
       AWOP_AGENT_ID: agentId,
       AWOP_RUNTIME_ROOT: runtimeRoot,
     },
