@@ -9,6 +9,8 @@ import {
   validateTaskDefinition,
 } from "./coordination-lib.js";
 
+export const DETACHED_EXECUTION_BRANCH = "(detached)" as const;
+
 function git(worktree: string, args: readonly string[]): string {
   const result = spawnSync("git", ["-C", worktree, ...args], {
     encoding: "utf8",
@@ -32,10 +34,12 @@ export function deriveExecutionTarget(
   taskInput: unknown,
   repositoryRoot: string,
   additionalAllowedDirtyPaths: readonly string[] = [],
+  allowDetached = process.env.AWOP_ALLOW_DETACHED_EXECUTION_TARGET === "1",
 ): TaskExecutionTarget {
   const task: TaskDefinition = validateTaskDefinition(taskInput);
   const worktree = canonicalPath(git(repositoryRoot, ["rev-parse", "--show-toplevel"]));
-  const branch = git(worktree, ["branch", "--show-current"]);
+  const currentBranch = git(worktree, ["branch", "--show-current"]);
+  const branch = currentBranch || (allowDetached ? DETACHED_EXECUTION_BRANCH : "");
   if (!branch) throw new Error("execution target requires a checked-out branch");
   const expectedHead = git(worktree, ["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/u.test(expectedHead)) {
