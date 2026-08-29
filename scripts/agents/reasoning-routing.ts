@@ -153,3 +153,12 @@ export function formatReasoningRouting(taskInput: unknown): string {
   if (metadata === null) throw new Error("reasoning routing metadata is missing");
   return `model=${metadata.model} effort=${metadata.reasoning_effort} reason=${metadata.reason} worker=${metadata.worker_id}`;
 }
+
+// Temporary API aliases keep existing callers small while the implementation and
+// persisted metadata use only reasoning-effort terminology.
+export type RiskRoute = ReasoningSelection;
+export type RiskRoutingMetadata = ReasoningRoutingMetadata;
+export const routeTaskByRisk = selectReasoningEffort;
+export const materializeRoutedTask = materializeReasoningRouting;
+export const readRiskRouting = readReasoningRouting;
+export const formatRiskRoute = formatReasoningRouting;
