@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/triple-slash-reference */
 /// <reference path="./decision-checkers-registry.test.ts" />
-/// <reference path="./decision-checkers-ticket-effort.test.ts" />
 /* eslint-enable @typescript-eslint/triple-slash-reference */
 
 import assert from "node:assert/strict";
