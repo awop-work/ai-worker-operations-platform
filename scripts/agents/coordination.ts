@@ -36,7 +36,7 @@ import {
 } from "./risk-routing.js";
 import {
   findTicketPathById,
-  listTickets,
+  listTicketReservations,
   loadTicket,
   ticketToTaskDefinition,
   updateTicketStatus,
@@ -197,7 +197,7 @@ function definitionForAttempt(attempt: AttemptRecord) {
 
 function assertNoWriteConflict(ticketPath: string, currentTicketId: string): void {
   const candidate = loadTicket(ticketPath, root);
-  for (const other of listTickets(root)) {
+  for (const other of listTicketReservations(root)) {
     if (other.id === currentTicketId) continue;
     if (!["IN_PROGRESS", "BLOCKED"].includes(other.status)) continue;
     if (candidate.write_scope.length === 0 || other.write_scope.length === 0) continue;
@@ -367,9 +367,9 @@ function commandRequestChanges(ticketId: string | undefined, note: string): void
 }
 
 function resolveTicketPath(ticketId: string, state: CoordinationState): string {
-  return state.attempts[ticketId]?.ticket_path ?? findTicketPathById(ticketId, root) ?? (() => {
-    throw new Error(`unknown formal Ticket: ${ticketId}`);
-  })();
+  const path = state.attempts[ticketId]?.ticket_path ?? findTicketPathById(ticketId, root);
+  if (!path) throw new Error(`unknown formal Ticket: ${ticketId}`);
+  return path;
 }
 
 function commandBlock(ticketId: string | undefined, note: string): void {
