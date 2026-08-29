@@ -62,7 +62,9 @@ test("start/status/stop keeps four fixed panes across formal Ticket dispatch", (
   const launcherScript = fileURLToPath(new URL("../../scripts/agents/launcher.js", import.meta.url));
   const fakeRoot = mkdtempSync(join(tmpdir(), "awop-wezterm-launcher-"));
   const runtime = mkdtempSync(join(tmpdir(), "awop-agent-runtime-"));
-  const fixtureDir = mkdtempSync(join(repositoryRoot, "implementation-tasks", ".launcher-test-"));
+  const fixtureParent = join(repositoryRoot, "implementation-tasks", "runtime");
+  mkdirSync(fixtureParent, { recursive: true });
+  const fixtureDir = mkdtempSync(join(fixtureParent, "launcher-test-"));
   const ticketPath = join(fixtureDir, "AWOP-99-21-launcher.md");
   const relativeTicketPath = relative(repositoryRoot, ticketPath).replaceAll("\\", "/");
   const fakeBin = join(fakeRoot, "bin");
