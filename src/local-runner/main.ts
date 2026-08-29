@@ -1,5 +1,5 @@
 import { createLocalRunnerHealth } from "./health.js";
-import { toSafeConfigurationMessage } from "@/src/shared/runtime-configuration";
+import { toSafeConfigurationMessage } from "@/src/shared/runtime-configuration.js";
 
 try {
   const report = createLocalRunnerHealth(process.env);
