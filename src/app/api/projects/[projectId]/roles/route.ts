@@ -1,10 +1,10 @@
 import {
   CSRF_TOKEN_HEADER_NAME,
   validateCsrfRequest,
-} from "../../../../../auth/csrf.js";
+} from "@/src/auth/csrf";
 import {
   parseApplicationSessionCookie,
-} from "../../../../../auth/session-cookie.js";
+} from "@/src/auth/session-cookie";
 import {
   parseProjectOperation,
   parseProjectPermissionVersion,
@@ -12,19 +12,19 @@ import {
   type ProjectOperation,
   type ProjectRolePermissionRecord,
   type ProjectRole,
-} from "../../../../../control-server/authorization/role-permissions-contract.js";
-import { parseProjectId } from "../../../../../shared/contracts.js";
+} from "@/src/control-server/authorization/role-permissions-contract";
+import { parseProjectId } from "@/src/shared/contracts";
 import type {
   ProjectAuthorizationDecision,
   ProjectAuthorizationRequest,
   ProjectAuthorizationSession,
-} from "../../../../../control-server/authorization/project-authorization.js";
+} from "@/src/control-server/authorization/project-authorization";
 import type {
   MembershipRoleMutationInput,
   ProjectPermissionMutationInput,
   RolePermissionMutationDecision,
-} from "../../../../../control-server/authorization/role-permission-mutation.js";
-import type { MembershipRecord } from "../../../../../control-server/persistence/membership-repository.js";
+} from "@/src/control-server/authorization/role-permission-mutation";
+import type { MembershipRecord } from "@/src/control-server/persistence/membership-repository";
 
 export const dynamic = "force-dynamic";
 
@@ -566,7 +566,7 @@ type ProductionRouteDependencies = Readonly<{
 
 async function readProductionRoute(): Promise<RolePermissionRoute | null> {
   try {
-    const instrumentation = await import("../../../../../instrumentation.js");
+    const instrumentation = await import("@/src/instrumentation");
     const route = instrumentation.getAuthServerRouteDependencies() as unknown as
       ProductionRouteDependencies;
     const candidate = route.rolePermission;
