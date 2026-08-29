@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -100,6 +101,12 @@ Formal Ticketから直接実行する。
 `;
 }
 
+function ticketFixtureDirectory(prefix: string): string {
+  const parent = join(repositoryRoot, "implementation-tasks", "runtime");
+  mkdirSync(parent, { recursive: true });
+  return mkdtempSync(join(parent, prefix));
+}
+
 test("runtime state keeps only workers and Ticket attempts", () => {
   const state = createInitialState("2026-08-29T00:00:00.000Z");
   assert.equal(state.version, 2);
@@ -112,7 +119,7 @@ test("runtime state keeps only workers and Ticket attempts", () => {
 test("formal Ticket parser normalizes legacy TODO to BACKLOG", () => {
   const ticket = parseTicketMarkdown(
     ticketMarkdown("AWOP-99-01", "TODO", "src/example"),
-    "implementation-tasks/99-fixture/AWOP-99-01.md",
+    "implementation-tasks/runtime/AWOP-99-01.md",
   );
   assert.equal(ticket.status, "BACKLOG");
   assert.deepEqual(ticket.write_scope, ["src/example"]);
@@ -121,7 +128,7 @@ test("formal Ticket parser normalizes legacy TODO to BACKLOG", () => {
 
 test("partial attempt keeps Ticket IN_PROGRESS and retry reuses the same Ticket", () => {
   const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-ticket-runtime-"));
-  const fixtureDir = mkdtempSync(join(repositoryRoot, "implementation-tasks", ".coordination-test-"));
+  const fixtureDir = ticketFixtureDirectory("coordination-test-");
   const ticketPath = join(fixtureDir, "AWOP-99-02-ticket-first.md");
   const relativeTicketPath = relative(repositoryRoot, ticketPath).replaceAll("\\", "/");
   const partialReport = join(runtimeRoot, "partial-report.json");
@@ -173,6 +180,7 @@ test("partial attempt keeps Ticket IN_PROGRESS and retry reuses the same Ticket"
     assert.equal(state.attempts["AWOP-99-02"].outcome, "partial");
     assert.equal(loadTicket(relativeTicketPath, repositoryRoot).status, "IN_PROGRESS");
     assert.equal("definition" in state.attempts["AWOP-99-02"], false);
+    assert.ok(state.attempts["AWOP-99-02"].execution_target);
 
     assert.equal(
       runCoordination(runtimeRoot, "coordinator", ["_request-changes", "AWOP-99-02", "continue remaining validation"]).status,
