@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { rewriteAliasImports } from "@/scripts/quality/rewrite-import-aliases";
+import { rewriteAliasImports } from "@/scripts/quality/rewrite-import-aliases.js";
 
 async function withFixture(run: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(path.join(tmpdir(), "awop-import-alias-"));
