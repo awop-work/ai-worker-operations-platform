@@ -43,11 +43,11 @@ PR #37のレビュー指摘に対応し、D1／D2の追加Unit Testを最新`mai
 
 ## 検証
 
-- `npm run build:repository-remaining`
-- `npm run typecheck:repository-remaining`
-- `npm test`
-- `npm run lint`
-- `git diff --check`
+- [x] `npm run build:repository-remaining`
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm test`
+- [x] `npm run lint`
+- [x] `git diff --check`
 
 ## Evidence
 
