@@ -379,21 +379,39 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
   );
 }
 
+function resolveTicketPath(ticketId: string, state: CoordinationState): string {
+  const path = state.attempts[ticketId]?.ticket_path ?? findTicketPathById(ticketId, root);
+  if (!path) throw new Error(`unknown formal Ticket: ${ticketId}`);
+  return path;
+}
+
 function commandAccept(ticketId: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!ticketId) throw new Error("usage: _accept <ticket-id>");
   withLock(() => {
     const state = loadState();
-    const attempt = requireAttempt(state, ticketId);
-    if (attempt.phase !== "REVIEW" || attempt.outcome !== "completed") {
+    const attempt = state.attempts[ticketId];
+    if (attempt && ["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
+      throw new Error(`${ticketId} cannot be accepted while an attempt is active`);
+    }
+    if (attempt && (attempt.phase !== "REVIEW" || attempt.outcome !== "completed")) {
       throw new Error(`${ticketId} can be accepted only from REVIEW with outcome=completed`);
     }
-    updateTicketStatus(attempt.ticket_path, "DONE", root);
-    attempt.phase = "CLOSED";
-    attempt.feedback = null;
-    attempt.updated_at = now();
+
+    const ticketPath = resolveTicketPath(ticketId, state);
+    const ticket = loadTicket(ticketPath, root);
+    if (ticket.status !== "IN_PROGRESS") {
+      throw new Error(`${ticketId} can be accepted only from IN_PROGRESS; current status is ${ticket.status}`);
+    }
+
+    updateTicketStatus(ticketPath, "DONE", root);
+    if (attempt) {
+      attempt.phase = "CLOSED";
+      attempt.feedback = null;
+      attempt.updated_at = now();
+    }
     saveState(state);
-    console.log(`${ticketId} -> DONE`);
+    console.log(`${ticketId} -> DONE${attempt ? "" : " (recovered without Runtime attempt)"}`);
   });
 }
 
@@ -410,12 +428,6 @@ function commandRequestChanges(ticketId: string | undefined, note: string): void
     saveState(state);
     console.log(`changes requested for ${ticketId}; Ticket remains IN_PROGRESS`);
   });
-}
-
-function resolveTicketPath(ticketId: string, state: CoordinationState): string {
-  const path = state.attempts[ticketId]?.ticket_path ?? findTicketPathById(ticketId, root);
-  if (!path) throw new Error(`unknown formal Ticket: ${ticketId}`);
-  return path;
 }
 
 function commandBlock(ticketId: string | undefined, note: string): void {
