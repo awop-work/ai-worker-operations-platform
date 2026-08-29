@@ -7,7 +7,7 @@ import test from "node:test";
 import {
   discoverCompiledTests,
   runCompiledTests,
-} from "../../scripts/quality/run-compiled-tests.js";
+} from "@/scripts/quality/run-compiled-tests.js";
 
 function withTemporaryDirectory<T>(callback: (directory: string) => T): T {
   const directory = mkdtempSync(join(tmpdir(), "awop-compiled-tests-"));

@@ -16,12 +16,12 @@ import {
   type HmacKeyNamespace,
   type HmacKeyResolver,
   deriveHmacDigest,
-} from "../../src/auth/application-session-store.js";
-import { ApplicationSessionService } from "../../src/auth/application-session.js";
+} from "@/src/auth/application-session-store.js";
+import { ApplicationSessionService } from "@/src/auth/application-session.js";
 import {
   OAUTH_STATE_TTL_MS,
   PrismaOAuthStateStore,
-} from "../../src/auth/oauth-state-store.js";
+} from "@/src/auth/oauth-state-store.js";
 
 type MutableApplicationSessionRecord = {
   -readonly [Key in keyof ApplicationSessionRecord]: ApplicationSessionRecord[Key];

@@ -6,7 +6,7 @@ import {
   updateWithExpectedVersion,
   type VersionGuardMutation,
   type VersionGuardResult,
-} from "../../src/control-server/persistence/version-guard.js";
+} from "@/src/control-server/persistence/version-guard.js";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 type QueryRow = Record<string, unknown>;

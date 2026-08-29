@@ -26,12 +26,12 @@ import {
   validateTaskDefinition,
   type CoordinationState,
   type TaskDefinition,
-} from "../../scripts/agents/coordination-lib.js";
-import { resolveRepositoryRoot } from "../../scripts/agents/coordination.js";
+} from "@/scripts/agents/coordination-lib.js";
+import { resolveRepositoryRoot } from "@/scripts/agents/coordination.js";
 import {
   loadTicket,
   parseTicketMarkdown,
-} from "../../scripts/agents/ticket.js";
+} from "@/scripts/agents/ticket.js";
 
 const repositoryRoot = resolveRepositoryRoot();
 const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));

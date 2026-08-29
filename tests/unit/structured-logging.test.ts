@@ -11,7 +11,7 @@ import {
   serializeStructuredLog,
   toSafeStructuredLogError,
   validateStructuredLog,
-} from "../../src/shared/structured-logging.js";
+} from "@/src/shared/structured-logging.js";
 
 function correlation() {
   return {

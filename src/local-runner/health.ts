@@ -1,8 +1,8 @@
-import { createHealthReport, type HealthReport } from "../shared/health.js";
+import { createHealthReport, type HealthReport } from "@/src/shared/health.js";
 import {
   readHttpOrigin,
   type RuntimeEnvironment,
-} from "../shared/runtime-configuration.js";
+} from "@/src/shared/runtime-configuration.js";
 
 export function createLocalRunnerHealth(
   environment: RuntimeEnvironment,

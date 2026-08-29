@@ -21,7 +21,7 @@ import {
   PROJECT_ROLES,
   type ProjectOperation,
   type ProjectRole,
-} from "../authorization/role-permissions-contract.js";
+} from "@/src/control-server/authorization/role-permissions-contract.js";
 
 export const PROJECT_ADMIN_ROLE = "PROJECT_ADMIN" as const;
 export const PROJECT_REPOSITORY_ACTIVE_STATUS = "ACTIVE" as const;

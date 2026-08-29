@@ -10,7 +10,7 @@ import {
   type HmacKeyResolver,
   type IdleExpiryMinutes,
 } from "./application-session-store";
-import { readHttpOrigin } from "../shared/runtime-configuration";
+import { readHttpOrigin } from "@/src/shared/runtime-configuration";
 
 export const AUTH_SERVER_PROVIDER_CONFIGURATION_INVALID =
   "AUTH_SERVER_PROVIDER_CONFIGURATION_INVALID" as const;

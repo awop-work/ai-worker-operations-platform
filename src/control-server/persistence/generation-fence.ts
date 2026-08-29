@@ -1,7 +1,7 @@
 import {
   parseRestoreGeneration,
   type RestoreGeneration,
-} from "../../shared/contracts.js";
+} from "@/src/shared/contracts.js";
 
 export const GENERATION_FENCE_REJECTED_CODE = "GENERATION_FENCE_REJECTED" as const;
 

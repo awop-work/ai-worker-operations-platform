@@ -7,8 +7,8 @@ import {
   createAuditRecordContext,
   type AuditEventContext,
   type AuditRecordContext,
-} from "../../src/control-server/persistence/audit-context.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/audit-context.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const projectContext = createProjectContext("project-integration");
 const payloadDigest = `sha256:${"b".repeat(64)}`;

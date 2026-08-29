@@ -12,8 +12,8 @@ import {
   resolveAllowedWorktreePath,
   runMacOsCredentialBoundaryProbe,
   validateDedicatedWorktree,
-} from "../../scripts/spikes/awop-05-01-file-isolation/index.js";
-import type { RepositoryFixture } from "../../scripts/spikes/awop-05-01-file-isolation/index.js";
+} from "@/scripts/spikes/awop-05-01-file-isolation/index.js";
+import type { RepositoryFixture } from "@/scripts/spikes/awop-05-01-file-isolation/index.js";
 
 function bindingFor(fixture: RepositoryFixture) {
   return {

@@ -8,7 +8,7 @@ import {
   clearApplicationSessionCookie,
   parseApplicationSessionCookie,
   serializeApplicationSessionCookie,
-} from "../../src/auth/session-cookie.js";
+} from "@/src/auth/session-cookie.js";
 import {
   clearCsrfCookie,
   CSRF_COOKIE_NAME,
@@ -17,11 +17,11 @@ import {
   parseCsrfCookie,
   serializeCsrfCookie,
   validateCsrfRequest,
-} from "../../src/auth/csrf.js";
+} from "@/src/auth/csrf.js";
 import {
   DisplayNameError,
   resolveDisplayName,
-} from "../../src/auth/display-name.js";
+} from "@/src/auth/display-name.js";
 
 function createOpaqueTestValue(): string {
   return randomBytes(32).toString("base64url");

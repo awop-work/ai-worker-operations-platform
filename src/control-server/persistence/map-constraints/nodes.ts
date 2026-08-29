@@ -1,4 +1,4 @@
-import type { ProjectId } from "../../../shared/contracts.js";
+import type { ProjectId } from "@/src/shared/contracts.js";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_KINDS,
