@@ -17,8 +17,22 @@ function findRepositoryRoot(startDirectory: string): string {
   throw new Error("unable to determine the repository root");
 }
 
+function readPrismaSources(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true })
+    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .flatMap((entry) => {
+      const entryPath = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        return readPrismaSources(entryPath);
+      }
+      return entry.isFile() && entry.name.endsWith(".prisma")
+        ? [readFileSync(entryPath, "utf8")]
+        : [];
+    });
+}
+
 const projectRoot = findRepositoryRoot(dirname(fileURLToPath(import.meta.url)));
-const schemaPath = join(projectRoot, "prisma", "schema.prisma");
+const schemaDirectory = join(projectRoot, "prisma");
 const migrationsRoot = join(projectRoot, "prisma", "migrations");
 const policyPath = join(projectRoot, "docs", "dev", "migration-recovery.md");
 const baselineMigration = "00000000000000_baseline";
@@ -53,7 +67,7 @@ test("the migration tree keeps the empty baseline and allows forward migrations"
     assert.notEqual(readFileSync(migrationPath, "utf8").trim(), "");
   }
 
-  const schema = readFileSync(schemaPath, "utf8");
+  const schema = readPrismaSources(schemaDirectory).join("\n");
   assert.match(schema, /provider\s*=\s*"postgresql"/);
   assert.match(schema, /url\s*=\s*env\("DATABASE_URL"\)/);
   assert.match(schema, /^\s*model\s+\w+/m);

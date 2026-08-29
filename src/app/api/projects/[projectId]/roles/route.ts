@@ -1,10 +1,10 @@
 import {
   CSRF_TOKEN_HEADER_NAME,
   validateCsrfRequest,
-} from "../../../../../auth/csrf.js";
+} from "@/src/auth/csrf";
 import {
   parseApplicationSessionCookie,
-} from "../../../../../auth/session-cookie.js";
+} from "@/src/auth/session-cookie";
 import {
   parseProjectOperation,
   parseProjectPermissionVersion,
@@ -12,19 +12,19 @@ import {
   type ProjectOperation,
   type ProjectRolePermissionRecord,
   type ProjectRole,
-} from "../../../../../control-server/authorization/role-permissions-contract.js";
-import { parseProjectId } from "../../../../../shared/contracts.js";
+} from "@/src/control-server/authorization/role-permissions-contract";
+import { parseProjectId } from "@/src/shared/contracts";
 import type {
   ProjectAuthorizationDecision,
   ProjectAuthorizationRequest,
   ProjectAuthorizationSession,
-} from "../../../../../control-server/authorization/project-authorization.js";
+} from "@/src/control-server/authorization/project-authorization";
 import type {
   MembershipRoleMutationInput,
   ProjectPermissionMutationInput,
   RolePermissionMutationDecision,
-} from "../../../../../control-server/authorization/role-permission-mutation.js";
-import type { MembershipRecord } from "../../../../../control-server/persistence/membership-repository.js";
+} from "@/src/control-server/authorization/role-permission-mutation";
+import type { MembershipRecord } from "@/src/control-server/persistence/membership-repository";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +125,8 @@ function responseForError(
     case ROLE_PERMISSION_UNAVAILABLE_CODE:
       return Response.json(UNAVAILABLE_BODY, { status });
   }
+
+  return Response.json(UNAVAILABLE_BODY, { status: 503 });
 }
 
 function accessDeniedResponse(): Response {
@@ -357,6 +359,8 @@ function mutationResponse<T>(
         ? responseForError(ROLE_PERMISSION_VERSION_CONFLICT_CODE, 409)
         : responseForError(ROLE_PERMISSION_SAFETY_REJECTED_CODE, 409);
   }
+
+  return unavailableResponse();
 }
 
 function serializeMembership(value: MembershipRecord): Record<string, unknown> {
@@ -566,7 +570,7 @@ type ProductionRouteDependencies = Readonly<{
 
 async function readProductionRoute(): Promise<RolePermissionRoute | null> {
   try {
-    const instrumentation = await import("../../../../../instrumentation.js");
+    const instrumentation = await import("@/src/instrumentation");
     const route = instrumentation.getAuthServerRouteDependencies() as unknown as
       ProductionRouteDependencies;
     const candidate = route.rolePermission;

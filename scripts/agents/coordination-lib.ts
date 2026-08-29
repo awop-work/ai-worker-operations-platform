@@ -1,9 +1,12 @@
-import { isAbsolute, posix } from "node:path";
+import { isAbsolute, posix, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 
 export const COORDINATOR_ID = "coordinator" as const;
 export const WORKER_IDS = Object.freeze(["worker-1", "worker-2", "worker-3"] as const);
 export const AGENT_IDS = Object.freeze([COORDINATOR_ID, ...WORKER_IDS] as const);
 export const TASK_MODES = Object.freeze(["explore", "implement", "review", "verify"] as const);
+export const ENVIRONMENT_PROFILES = Object.freeze(["none", "local-test-db"] as const);
 export const TASK_STATES = Object.freeze([
   "READY",
   "ASSIGNED",
@@ -18,6 +21,7 @@ export const TASK_STATES = Object.freeze([
 export type AgentId = (typeof AGENT_IDS)[number];
 export type WorkerId = (typeof WORKER_IDS)[number];
 export type TaskMode = (typeof TASK_MODES)[number];
+export type EnvironmentProfile = (typeof ENVIRONMENT_PROFILES)[number];
 export type TaskState = (typeof TASK_STATES)[number];
 export type ReportResult = "completed" | "partial" | "blocked";
 
@@ -43,6 +47,16 @@ export interface TaskDefinition {
   constraints: string[];
   read_scope: string[];
   write_scope: string[];
+  environment_profile: EnvironmentProfile;
+  execution_target?: TaskExecutionTarget;
+}
+
+export interface TaskExecutionTarget {
+  repository_root: string;
+  worktree: string;
+  branch: string;
+  expected_head: string;
+  allowed_dirty_paths: string[];
 }
 
 export interface CoordinationReport {
@@ -126,6 +140,49 @@ function isTaskState(value: unknown): value is TaskState {
   return typeof value === "string" && (TASK_STATES as readonly string[]).includes(value);
 }
 
+export function normalizeEnvironmentProfile(value: unknown): EnvironmentProfile {
+  if (value === undefined) return "none";
+  assert(
+    typeof value === "string",
+    `task.environment_profile must be one of: ${ENVIRONMENT_PROFILES.join(", ")}`,
+  );
+  const normalized = value.trim();
+  assert(
+    (ENVIRONMENT_PROFILES as readonly string[]).includes(normalized),
+    `task.environment_profile must be one of: ${ENVIRONMENT_PROFILES.join(", ")}`,
+  );
+  return normalized as EnvironmentProfile;
+}
+
+function validateExecutionTarget(value: unknown): TaskExecutionTarget {
+  assert(isRecord(value), "task.execution_target must be an object");
+  assert(
+    isNonEmptyString(value.repository_root),
+    "task.execution_target.repository_root is required",
+  );
+  assert(
+    isNonEmptyString(value.worktree),
+    "task.execution_target.worktree is required",
+  );
+  assert(
+    isNonEmptyString(value.branch) && !value.branch.trim().startsWith("-"),
+    "task.execution_target.branch is invalid",
+  );
+  assert(
+    typeof value.expected_head === "string" && /^[0-9a-f]{40}$/u.test(value.expected_head),
+    "task.execution_target.expected_head must be a complete commit SHA",
+  );
+
+  return {
+    ...value,
+    repository_root: value.repository_root.trim(),
+    worktree: value.worktree.trim(),
+    branch: value.branch.trim(),
+    expected_head: value.expected_head,
+    allowed_dirty_paths: normalizeScopeList(value.allowed_dirty_paths ?? []),
+  };
+}
+
 export function normalizeRepositoryPath(value: unknown): string {
   assert(typeof value === "string" && value.trim() !== "", "path must be a non-empty string");
   const trimmed = value.trim().replaceAll("\\", "/");
@@ -188,6 +245,19 @@ export function validateTaskDefinition(task: unknown): TaskDefinition {
   const writeScope = normalizeScopeList(task.write_scope ?? []);
   const readScope = normalizeScopeList(task.read_scope ?? []);
   const mode = task.mode as TaskMode;
+  const environmentProfile = normalizeEnvironmentProfile(task.environment_profile);
+  const executionTarget =
+    task.execution_target === undefined
+      ? undefined
+      : validateExecutionTarget(task.execution_target);
+  if (executionTarget) {
+    assert(
+      executionTarget.allowed_dirty_paths.every((path) =>
+        writeScope.some((scope) => scopeContains(scope, path)),
+      ),
+      "task.execution_target.allowed_dirty_paths must be within write_scope",
+    );
+  }
   if (mode === "implement") {
     assert(writeScope.length > 0, "implement task requires write_scope");
   } else {
@@ -206,7 +276,116 @@ export function validateTaskDefinition(task: unknown): TaskDefinition {
     constraints: constraints.map((item) => String(item).trim()).filter(Boolean),
     read_scope: readScope,
     write_scope: writeScope,
+    environment_profile: environmentProfile,
+    ...(executionTarget ? { execution_target: executionTarget } : {}),
   };
+}
+
+export type ExecutionTargetPreflightResult = Readonly<{
+  declared: boolean;
+  worktree: string;
+}>;
+
+function gitPreflight(
+  worktree: string,
+  args: readonly string[],
+  trimOutput = true,
+): string {
+  const result = spawnSync("git", ["-C", worktree, ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (result.error || result.status !== 0) {
+    throw new Error("execution target Git state could not be inspected");
+  }
+  const output = String(result.stdout ?? "");
+  return trimOutput ? output.trim() : output.replace(/\n+$/u, "");
+}
+
+function canonicalPath(value: string): string {
+  try {
+    return realpathSync(value);
+  } catch {
+    return resolve(value);
+  }
+}
+
+function resolveTargetPath(value: string, repositoryRoot: string): string {
+  return canonicalPath(isAbsolute(value) ? value : resolve(repositoryRoot, value));
+}
+
+function parseGitStatusPaths(status: string): string[] {
+  const paths: string[] = [];
+  for (const line of status.split("\n").filter(Boolean)) {
+    if (line.length < 4) continue;
+    const pathText = line.slice(3);
+    const renameParts = pathText.split(" -> ");
+    paths.push(renameParts[renameParts.length - 1]);
+    if (renameParts.length > 1) paths.push(renameParts[0]);
+  }
+  return paths.map((path) => normalizeRepositoryPath(path));
+}
+
+export function preflightTaskExecutionTarget(
+  taskInput: unknown,
+  repositoryRoot: string,
+): ExecutionTargetPreflightResult {
+  const task = validateTaskDefinition(taskInput);
+  const rawTarget = task.execution_target;
+  if (!isRecord(rawTarget)) {
+    return Object.freeze({ declared: false, worktree: canonicalPath(repositoryRoot) });
+  }
+
+  const target = validateExecutionTarget(rawTarget);
+  const hostRoot = canonicalPath(repositoryRoot);
+  const declaredRoot = resolveTargetPath(target.repository_root, hostRoot);
+  if (declaredRoot !== hostRoot) {
+    throw new Error("execution target repository root mismatch");
+  }
+
+  const worktree = resolveTargetPath(target.worktree, hostRoot);
+  const actualWorktree = canonicalPath(gitPreflight(worktree, ["rev-parse", "--show-toplevel"]));
+  if (actualWorktree !== worktree) {
+    throw new Error("execution target worktree mismatch");
+  }
+  const actualHostRoot = canonicalPath(gitPreflight(hostRoot, ["rev-parse", "--show-toplevel"]));
+  if (actualHostRoot !== hostRoot) {
+    throw new Error("execution target repository root mismatch");
+  }
+
+  const commonGitDir = (gitRoot: string): string => {
+    const common = gitPreflight(gitRoot, ["rev-parse", "--git-common-dir"]);
+    return canonicalPath(isAbsolute(common) ? common : resolve(gitRoot, common));
+  };
+  if (commonGitDir(worktree) !== commonGitDir(hostRoot)) {
+    throw new Error("execution target repository mismatch");
+  }
+
+  const branch = gitPreflight(worktree, ["branch", "--show-current"]);
+  if (branch !== target.branch) {
+    throw new Error("execution target branch mismatch");
+  }
+  const head = gitPreflight(worktree, ["rev-parse", "HEAD"]);
+  if (head !== target.expected_head) {
+    throw new Error("execution target HEAD mismatch");
+  }
+  if (gitPreflight(worktree, ["ls-files", "-u"]) !== "") {
+    throw new Error("execution target has unmerged index entries");
+  }
+
+  const dirtyPaths = parseGitStatusPaths(
+    gitPreflight(worktree, ["status", "--porcelain=v1", "--untracked-files=all"], false),
+  );
+  if (task.mode === "implement") {
+    const unapproved = dirtyPaths.filter(
+      (path) => !target.allowed_dirty_paths.some((allowed) => scopeContains(allowed, path)),
+    );
+    if (unapproved.length > 0) {
+      throw new Error("execution target has unapproved dirty paths");
+    }
+  }
+
+  return Object.freeze({ declared: true, worktree });
 }
 
 export function validateReport(report: unknown): CoordinationReport {

@@ -15,6 +15,13 @@ import {
   type MembershipCreateInput,
   type MembershipRecord,
 } from "./membership-repository.js";
+import {
+  DEFAULT_PROJECT_PERMISSION_MATRIX,
+  PROJECT_OPERATIONS,
+  PROJECT_ROLES,
+  type ProjectOperation,
+  type ProjectRole,
+} from "../authorization/role-permissions-contract.js";
 
 export const PROJECT_ADMIN_ROLE = "PROJECT_ADMIN" as const;
 export const PROJECT_REPOSITORY_ACTIVE_STATUS = "ACTIVE" as const;
@@ -456,6 +463,34 @@ function membershipInputFromContext(
   };
 }
 
+/**
+ * Seed the finite D0 Role/Permission catalog as part of the existing Project
+ * create write. Nesting permissions beneath each role keeps the role's
+ * composite Project boundary implicit in Prisma's one transaction and avoids
+ * a second seed transaction or a backfill path.
+ */
+function projectRoleSeedData(
+  createdAt: Date,
+): Prisma.ProjectRoleUncheckedCreateNestedManyWithoutProjectInput {
+  return {
+    create: PROJECT_ROLES.map((role: ProjectRole) => ({
+      roleKey: role,
+      version: 0,
+      createdAt: cloneDate(createdAt),
+      updatedAt: cloneDate(createdAt),
+      permissions: {
+        create: PROJECT_OPERATIONS.map((operation: ProjectOperation) => ({
+          operationKey: operation,
+          enabled: DEFAULT_PROJECT_PERMISSION_MATRIX[role][operation],
+          version: 0,
+          createdAt: cloneDate(createdAt),
+          updatedAt: cloneDate(createdAt),
+        })),
+      },
+    })),
+  };
+}
+
 export class ProjectRepository {
   constructor(
     private readonly client: PrismaClient,
@@ -489,6 +524,7 @@ export class ProjectRepository {
           version: 0,
           createdAt: cloneDate(prepared.context.createdAt),
           updatedAt: cloneDate(prepared.context.createdAt),
+          projectRoles: projectRoleSeedData(prepared.context.createdAt),
         },
       });
 

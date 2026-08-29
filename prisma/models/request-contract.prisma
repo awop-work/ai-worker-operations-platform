@@ -1,0 +1,148 @@
+model Request {
+  requestId       String    @id @map("request_id")
+  projectId       String    @map("project_id")
+  requesterUserId String    @map("requester_user_id")
+  status          String
+  version         Int       @default(0)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  withdrawnAt     DateTime? @map("withdrawn_at") @db.Timestamptz(3)
+
+  project       Project               @relation("ProjectRequests", fields: [projectId], references: [projectId], onDelete: Restrict)
+  requester     User                  @relation("RequestRequester", fields: [requesterUserId], references: [userId], onDelete: Restrict)
+  conversations ConversationMessage[] @relation("RequestConversationMessages")
+  contractRoot  ContractRoot?         @relation("RequestContractRoot")
+  taskPlans     TaskPlan[]            @relation("RequestTaskPlans")
+
+  @@unique([projectId, requestId])
+  @@index([projectId, status, createdAt])
+  @@index([projectId, requesterUserId, createdAt])
+  @@map("requests")
+}
+model ConversationMessage {
+  conversationMessageId String   @id @map("conversation_message_id")
+  projectId             String   @map("project_id")
+  requestId             String   @map("request_id")
+  authorUserId          String   @map("author_user_id")
+  sequence              BigInt
+  messageKind           String   @map("message_kind")
+  body                  String
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation("ProjectConversationMessages", fields: [projectId], references: [projectId], onDelete: Restrict)
+  request Request @relation("RequestConversationMessages", fields: [projectId, requestId], references: [projectId, requestId], onDelete: Restrict)
+  author  User    @relation("ConversationAuthor", fields: [authorUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, conversationMessageId])
+  @@unique([projectId, requestId, sequence])
+  @@map("conversation_messages")
+}
+
+model ContractRoot {
+  contractRootId  String   @id @map("contract_root_id")
+  projectId       String   @map("project_id")
+  requestId       String   @map("request_id")
+  requesterUserId String   @map("requester_user_id")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project           @relation("ProjectContractRoots", fields: [projectId], references: [projectId], onDelete: Restrict)
+  request   Request           @relation("RequestContractRoot", fields: [projectId, requestId], references: [projectId, requestId], onDelete: Restrict)
+  requester User              @relation("ContractRootRequester", fields: [requesterUserId], references: [userId], onDelete: Restrict)
+  versions  ContractVersion[] @relation("ContractRootVersions")
+
+  @@unique([projectId, contractRootId])
+  @@unique([projectId, requestId])
+  @@map("contract_roots")
+}
+
+model ContractVersion {
+  contractVersionId      String   @id @map("contract_version_id")
+  projectId              String   @map("project_id")
+  contractRootId         String   @map("contract_root_id")
+  versionNumber          Int      @map("version_number")
+  goal                   String
+  acceptanceCriteria     Json     @map("acceptance_criteria")
+  scope                  Json
+  forbiddenScope         Json     @map("forbidden_scope")
+  constraints            Json
+  nonGoals               Json     @map("non_goals")
+  validationRequirements Json     @map("validation_requirements")
+  knownRisks             Json     @map("known_risks")
+  humanGateConditions    Json     @map("human_gate_conditions")
+  evidenceRefs           Json     @map("evidence_refs")
+  contentDigest          String   @map("content_digest")
+  createdByUserId        String?  @map("created_by_user_id")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project      Project              @relation("ProjectContractVersions", fields: [projectId], references: [projectId], onDelete: Restrict)
+  root         ContractRoot         @relation("ContractRootVersions", fields: [projectId, contractRootId], references: [projectId, contractRootId], onDelete: Restrict)
+  createdBy    User?                @relation("ContractVersionCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+  repositories ContractRepository[] @relation("ContractVersionRepositories")
+  approvals    Approval[]           @relation("ContractVersionApprovals")
+  taskPlans    TaskPlan[]           @relation("ApprovedContractTaskPlans")
+  executions   Execution[]          @relation("ExecutionContractVersion")
+  evidence     Evidence[]           @relation("EvidenceContractVersion")
+  taskGroups   TaskGroup[]          @relation("TaskGroupContractVersion")
+
+  @@unique([projectId, contractVersionId])
+  @@unique([projectId, contractRootId, versionNumber])
+  @@map("contract_versions")
+}
+
+model ContractRepository {
+  projectId         String  @map("project_id")
+  contractVersionId String  @map("contract_version_id")
+  repositoryId      String  @map("repository_id")
+  baseBranch        String  @map("base_branch")
+  baseCommitSha     String? @map("base_commit_sha")
+  scopeDigest       String  @map("scope_digest")
+
+  project    Project         @relation("ProjectContractRepositories", fields: [projectId], references: [projectId], onDelete: Restrict)
+  contract   ContractVersion @relation("ContractVersionRepositories", fields: [projectId, contractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
+  repository Repository      @relation("RepositoryContractRepositories", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+
+  @@id([projectId, contractVersionId, repositoryId])
+  @@map("contract_repositories")
+}
+
+model Approval {
+  approvalId        String   @id @map("approval_id")
+  projectId         String   @map("project_id")
+  contractVersionId String   @map("contract_version_id")
+  requesterUserId   String   @map("requester_user_id")
+  decision          String
+  reason            String?
+  decidedAt         DateTime @map("decided_at") @db.Timestamptz(3)
+
+  project   Project         @relation("ProjectApprovals", fields: [projectId], references: [projectId], onDelete: Restrict)
+  contract  ContractVersion @relation("ContractVersionApprovals", fields: [projectId, contractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
+  requester User            @relation("ApprovalRequester", fields: [requesterUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, approvalId])
+  @@map("approvals")
+}
+
+model TaskPlan {
+  taskPlanId                String   @id @map("task_plan_id")
+  projectId                 String   @map("project_id")
+  requestId                 String   @map("request_id")
+  approvedContractVersionId String   @map("approved_contract_version_id")
+  revisionNumber            Int      @map("revision_number")
+  status                    String
+  scope                     Json
+  version                   Int      @default(0)
+  createdByUserId           String?  @map("created_by_user_id")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project          Project         @relation("ProjectTaskPlans", fields: [projectId], references: [projectId], onDelete: Restrict)
+  request          Request         @relation("RequestTaskPlans", fields: [projectId, requestId], references: [projectId, requestId], onDelete: Restrict)
+  approvedContract ContractVersion @relation("ApprovedContractTaskPlans", fields: [projectId, approvedContractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
+  createdBy        User?           @relation("TaskPlanCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+  taskGroups       TaskGroup[]     @relation("TaskPlanGroups")
+  tasks            Task[]          @relation("TaskPlanTasks")
+
+  @@unique([projectId, taskPlanId])
+  @@unique([projectId, requestId, revisionNumber])
+  @@map("task_plans")
+}

@@ -1,0 +1,262 @@
+model MapRoot {
+  mapRootId     String   @id @map("map_root_id")
+  projectId     String   @map("project_id")
+  versionNumber Int      @default(0) @map("version_number")
+  status        String   @default("CURRENT")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation("ProjectMapRoots", fields: [projectId], references: [projectId], onDelete: Restrict)
+
+  @@unique([projectId])
+  @@map("map_roots")
+}
+
+model MapVersion {
+  mapVersionId      String   @id @map("map_version_id")
+  projectId         String   @map("project_id")
+  repositoryId      String   @map("repository_id")
+  versionNumber     Int      @map("version_number")
+  mapKind           String   @map("map_kind")
+  baseCommitSha     String   @map("base_commit_sha")
+  sourceDigest      String   @map("source_digest")
+  status            String
+  createdByRunnerId String?  @map("created_by_runner_id")
+  restoreGeneration BigInt   @map("restore_generation")
+  version           Int      @default(0)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project         Project           @relation("ProjectMapVersions", fields: [projectId], references: [projectId], onDelete: Restrict)
+  repository      Repository        @relation("RepositoryMapVersions", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+  createdByRunner Runner?           @relation("MapVersionCreatorRunner", fields: [createdByRunnerId], references: [runnerId], onDelete: Restrict)
+  restore         RestoreGeneration @relation("RestoreGenerationMapVersions", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  evidence        Evidence[]        @relation("EvidenceMapVersion")
+  versionNodes    MapVersionNode[]  @relation("MapVersionNodes")
+  edges           MapEdge[]         @relation("MapVersionEdges")
+  changeSets      MapChangeSet[]    @relation("MapChangeSets")
+  taskImpacts     TaskImpact[]      @relation("MapVersionTaskImpacts")
+
+  @@unique([projectId, mapVersionId])
+  @@unique([projectId, repositoryId, versionNumber, mapKind])
+  @@map("map_versions")
+}
+
+model MapNode {
+  mapNodeId   String   @id @map("map_node_id")
+  projectId   String   @map("project_id")
+  mapKind     String   @map("map_kind")
+  nodeKind    String   @map("node_kind")
+  identityKey String   @map("identity_key")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project         Project          @relation("ProjectMapNodes", fields: [projectId], references: [projectId], onDelete: Restrict)
+  versionSnapshots MapVersionNode[] @relation("MapNodeVersionSnapshots")
+  taskImpacts     TaskImpact[]     @relation("TaskImpactCanonicalNode")
+
+  @@unique([projectId, mapNodeId])
+  @@unique([projectId, mapKind, identityKey])
+  @@index([projectId, mapKind, nodeKind])
+  @@map("map_nodes")
+}
+
+model MapVersionNode {
+  mapVersionNodeId String   @id @map("map_version_node_id")
+  projectId        String   @map("project_id")
+  mapVersionId     String   @map("map_version_id")
+  mapNodeId        String   @map("map_node_id")
+  displayName      String?  @map("display_name")
+  responsibility   String?
+  parentNodeId     String?  @map("parent_node_id")
+  status           String
+  mergeTargetNodeId String? @map("merge_target_node_id")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project      Project          @relation("ProjectMapVersionNodes", fields: [projectId], references: [projectId], onDelete: Restrict)
+  mapVersion   MapVersion       @relation("MapVersionNodes", fields: [projectId, mapVersionId], references: [projectId, mapVersionId], onDelete: Restrict)
+  mapNode      MapNode          @relation("MapNodeVersionSnapshots", fields: [projectId, mapNodeId], references: [projectId, mapNodeId], onDelete: Restrict)
+  parent       MapVersionNode?  @relation("MapVersionNodeParent", fields: [projectId, mapVersionId, parentNodeId], references: [projectId, mapVersionId, mapNodeId], onDelete: Restrict)
+  children     MapVersionNode[] @relation("MapVersionNodeParent")
+  mergeTarget  MapVersionNode?  @relation("MapVersionNodeMergeTarget", fields: [projectId, mapVersionId, mergeTargetNodeId], references: [projectId, mapVersionId, mapNodeId], onDelete: Restrict)
+  mergedNodes  MapVersionNode[] @relation("MapVersionNodeMergeTarget")
+  sourceEdges  MapEdge[]        @relation("MapEdgeSourceNode")
+  targetEdges  MapEdge[]        @relation("MapEdgeTargetNode")
+  taskImpacts  TaskImpact[]     @relation("TaskImpactVersionNode")
+
+  @@unique([projectId, mapVersionNodeId])
+  @@unique([projectId, mapVersionId, mapNodeId])
+  @@index([projectId, mapVersionId, status])
+  @@map("map_version_nodes")
+}
+
+model MapEdge {
+  mapEdgeId    String   @id @map("map_edge_id")
+  projectId    String   @map("project_id")
+  mapVersionId String   @map("map_version_id")
+  sourceNodeId String   @map("source_node_id")
+  targetNodeId String   @map("target_node_id")
+  relationKind String   @map("relation_kind")
+  status       String
+  evidenceId   String?  @map("evidence_id")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project    Project         @relation("ProjectMapEdges", fields: [projectId], references: [projectId], onDelete: Restrict)
+  mapVersion MapVersion       @relation("MapVersionEdges", fields: [projectId, mapVersionId], references: [projectId, mapVersionId], onDelete: Restrict)
+  sourceNode MapVersionNode   @relation("MapEdgeSourceNode", fields: [projectId, mapVersionId, sourceNodeId], references: [projectId, mapVersionId, mapNodeId], onDelete: Restrict)
+  targetNode MapVersionNode   @relation("MapEdgeTargetNode", fields: [projectId, mapVersionId, targetNodeId], references: [projectId, mapVersionId, mapNodeId], onDelete: Restrict)
+  evidence   Evidence?        @relation("MapEdgeEvidence", fields: [projectId, evidenceId], references: [projectId, evidenceId], onDelete: Restrict)
+
+  @@unique([projectId, mapEdgeId])
+  @@unique([projectId, mapVersionId, sourceNodeId, targetNodeId, relationKind])
+  @@index([projectId, mapVersionId, status])
+  @@index([projectId, sourceNodeId])
+  @@index([projectId, targetNodeId])
+  @@map("map_edges")
+}
+
+model MapChangeSet {
+  mapChangeSetId  String   @id @map("map_change_set_id")
+  projectId       String   @map("project_id")
+  baseMapVersionId String  @map("base_map_version_id")
+  taskId          String   @map("task_id")
+  proposal        Json
+  applyStatus     String   @map("apply_status")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project       Project    @relation("ProjectMapChangeSets", fields: [projectId], references: [projectId], onDelete: Restrict)
+  baseMapVersion MapVersion @relation("MapChangeSets", fields: [projectId, baseMapVersionId], references: [projectId, mapVersionId], onDelete: Restrict)
+  task          Task       @relation("TaskMapChangeSets", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+
+  @@unique([projectId, mapChangeSetId])
+  @@index([projectId, baseMapVersionId])
+  @@index([projectId, taskId])
+  @@map("map_change_sets")
+}
+
+model TaskImpact {
+  taskImpactId String   @id @map("task_impact_id")
+  projectId    String   @map("project_id")
+  taskId       String   @map("task_id")
+  mapVersionId String   @map("map_version_id")
+  mapNodeId    String   @map("map_node_id")
+  accessMode   String   @map("access_mode")
+  operation    String
+  beforeState  Json     @map("before_state")
+  afterState   Json     @map("after_state")
+  phase        String
+  evidenceId   String?  @map("evidence_id")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project      Project        @relation("ProjectTaskImpacts", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task         Task           @relation("TaskImpacts", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  mapVersion   MapVersion     @relation("MapVersionTaskImpacts", fields: [projectId, mapVersionId], references: [projectId, mapVersionId], onDelete: Restrict)
+  mapNode      MapNode        @relation("TaskImpactCanonicalNode", fields: [projectId, mapNodeId], references: [projectId, mapNodeId], onDelete: Restrict)
+  versionNode  MapVersionNode @relation("TaskImpactVersionNode", fields: [projectId, mapVersionId, mapNodeId], references: [projectId, mapVersionId, mapNodeId], onDelete: Restrict)
+  evidence     Evidence?      @relation("TaskImpactEvidence", fields: [projectId, evidenceId], references: [projectId, evidenceId], onDelete: Restrict)
+
+  @@unique([projectId, taskImpactId])
+  @@index([projectId, taskId, mapVersionId])
+  @@index([projectId, mapNodeId, phase])
+  @@map("task_impacts")
+}
+
+model ArtifactMetadata {
+  artifactId        String    @id @map("artifact_id")
+  projectId         String    @map("project_id")
+  taskId            String    @map("task_id")
+  executionId       String?   @map("execution_id")
+  artifactKind      String    @map("artifact_kind")
+  contentDigest     String    @map("content_digest")
+  mediaType         String    @map("media_type")
+  byteSize          BigInt    @map("byte_size")
+  scanStatus        String    @map("scan_status")
+  publicationScope  String    @map("publication_scope")
+  bodyState         String    @map("body_state")
+  createdByUserId   String?   @map("created_by_user_id")
+  restoreGeneration BigInt    @map("restore_generation")
+  version           Int       @default(0)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  publishedAt       DateTime? @map("published_at") @db.Timestamptz(3)
+
+  project   Project           @relation("ProjectArtifactMetadata", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task      Task              @relation("TaskArtifacts", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  execution Execution?        @relation("ExecutionArtifacts", fields: [projectId, executionId], references: [projectId, executionId], onDelete: Restrict)
+  createdBy User?             @relation("ArtifactCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+  restore   RestoreGeneration @relation("RestoreGenerationArtifacts", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  evidence  Evidence[]        @relation("EvidenceArtifact")
+
+  @@unique([projectId, artifactId])
+  @@index([projectId, taskId, createdAt])
+  @@index([projectId, scanStatus, createdAt])
+  @@map("artifact_metadata")
+}
+
+model Evidence {
+  evidenceId        String   @id @map("evidence_id")
+  projectId         String   @map("project_id")
+  taskId            String   @map("task_id")
+  executionId       String?  @map("execution_id")
+  contractVersionId String?  @map("contract_version_id")
+  artifactId        String?  @map("artifact_id")
+  mapVersionId      String?  @map("map_version_id")
+  evidenceKind      String   @map("evidence_kind")
+  sourceKind        String   @map("source_kind")
+  contentDigest     String   @map("content_digest")
+  safeSummary       Json     @map("safe_summary")
+  status            String
+  restoreGeneration BigInt   @map("restore_generation")
+  createdByUserId   String?  @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project    Project           @relation("ProjectEvidence", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task       Task              @relation("TaskEvidence", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  execution  Execution?        @relation("ExecutionEvidence", fields: [projectId, executionId], references: [projectId, executionId], onDelete: Restrict)
+  contract   ContractVersion?  @relation("EvidenceContractVersion", fields: [projectId, contractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
+  artifact   ArtifactMetadata? @relation("EvidenceArtifact", fields: [projectId, artifactId], references: [projectId, artifactId], onDelete: Restrict)
+  mapVersion MapVersion?       @relation("EvidenceMapVersion", fields: [projectId, mapVersionId], references: [projectId, mapVersionId], onDelete: Restrict)
+  mapEdges   MapEdge[]         @relation("MapEdgeEvidence")
+  taskImpacts TaskImpact[]     @relation("TaskImpactEvidence")
+  restore    RestoreGeneration @relation("RestoreGenerationEvidence", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  createdBy  User?             @relation("EvidenceCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, evidenceId])
+  @@index([projectId, taskId, evidenceKind, createdAt])
+  @@index([projectId, status])
+  @@map("evidence")
+}
+
+model AuditEvent {
+  auditEventId      String   @id @map("audit_event_id")
+  projectId         String   @map("project_id")
+  sequence          BigInt
+  actorKind         String   @map("actor_kind")
+  actorId           String?  @map("actor_id")
+  subjectKind       String   @map("subject_kind")
+  subjectId         String   @map("subject_id")
+  taskId            String?  @map("task_id")
+  executionId       String?  @map("execution_id")
+  operationId       String?  @map("operation_id")
+  eventKind         String   @map("event_kind")
+  outcome           String
+  payloadDigest     String   @map("payload_digest")
+  safeMetadata      Json?    @map("safe_metadata")
+  restoreGeneration BigInt   @map("restore_generation")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project           @relation("ProjectAuditEvents", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task      Task?             @relation("TaskAuditEvents", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  execution Execution?        @relation("ExecutionAuditEvents", fields: [projectId, executionId], references: [projectId, executionId], onDelete: Restrict)
+  restore   RestoreGeneration @relation("RestoreGenerationAuditEvents", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([projectId, auditEventId])
+  @@unique([projectId, sequence])
+  @@index([projectId, subjectKind, subjectId, createdAt])
+  @@index([projectId, eventKind, createdAt])
+  @@map("audit_events")
+}

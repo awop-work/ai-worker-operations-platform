@@ -20,7 +20,7 @@ function findRepositoryRoot(startDirectory: string): string {
 
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const projectRoot = findRepositoryRoot(testDirectory);
-const schemaPath = join(projectRoot, "prisma", "schema.prisma");
+const schemaPath = join(projectRoot, "prisma");
 const migrationsRoot = join(projectRoot, "prisma", "migrations");
 const baselineMigrationName = "00000000000000_baseline";
 const baselineMigrationPath = join(

@@ -112,7 +112,7 @@ const result = spawnSync(
     "reset",
     "--force",
     "--skip-seed",
-    "--schema=prisma/schema.prisma",
+    "--schema=prisma",
   ],
   {
     cwd: process.cwd(),
