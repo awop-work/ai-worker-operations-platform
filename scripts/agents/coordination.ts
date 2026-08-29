@@ -25,10 +25,13 @@ import {
   assertChangedPathsWithinScope,
   createInitialState,
   normalizeEnvironmentProfile,
+  preflightTaskExecutionTarget,
   scopesOverlap,
   validateReport,
   validateState,
+  validateTaskDefinition,
 } from "./coordination-lib.js";
+import { deriveExecutionTarget } from "./execution-target.js";
 import {
   formatRiskRoute,
   materializeRoutedTask,
@@ -243,7 +246,13 @@ function commandDispatch(
     workerId = selectIdleWorker(state);
 
     const baseDefinition = ticketToTaskDefinition(ticket, { environment_profile: environmentProfile });
-    const routed = materializeRoutedTask(baseDefinition, workerId);
+    const executionTarget = deriveExecutionTarget(baseDefinition, root);
+    const targetedDefinition = validateTaskDefinition({
+      ...baseDefinition,
+      execution_target: executionTarget,
+    });
+    preflightTaskExecutionTarget(targetedDefinition, root);
+    const routed = materializeRoutedTask(targetedDefinition, workerId);
     const routing = readRiskRouting(routed);
     if (!routing) throw new Error("reasoning routing metadata is missing");
     routingSummary = formatRiskRoute(routed);
@@ -259,6 +268,7 @@ function commandDispatch(
       last_report: existing?.last_report ?? null,
       feedback: existing?.feedback ?? null,
       environment_profile: environmentProfile,
+      execution_target: executionTarget,
       routing,
       created_at: existing?.created_at ?? stamp,
       updated_at: stamp,
@@ -306,6 +316,9 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
     if (attempt.assigned_worker !== workerId) throw new Error(`${attempt.ticket_id} is not assigned to ${workerId}`);
     if (!["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
       throw new Error(`${attempt.ticket_id} cannot report from ${attempt.phase}`);
+    }
+    if (report.changed_paths.includes(attempt.ticket_path)) {
+      throw new Error("Worker must not change the formal Ticket file");
     }
     assertChangedPathsWithinScope(definitionForAttempt(attempt), report.changed_paths);
 
@@ -398,8 +411,8 @@ function commandCancel(ticketId: string | undefined, note = ""): void {
   withLock(() => {
     const state = loadState();
     const attempt = state.attempts[ticketId];
-    if (attempt?.assigned_worker && state.workers[attempt.assigned_worker].active_ticket === ticketId) {
-      releaseWorker(state, attempt.assigned_worker, ticketId);
+    if (attempt && ["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
+      throw new Error(`${ticketId} cannot be canceled while an attempt is active`);
     }
     updateTicketStatus(resolveTicketPath(ticketId, state), "CANCELED", root);
     if (attempt) {
