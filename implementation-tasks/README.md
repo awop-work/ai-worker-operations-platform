@@ -37,23 +37,36 @@
 
 見積もりが5人日を超える親チケットは、担当者が着手前に1〜5人日の子チケットへ分割する。分割時に新しい機能を加えず、親チケットの対象、対象外、受け入れ条件を引き継ぐ。
 
-状態は次のいずれかを使う。
+正式チケットは実装進捗の唯一の正本である。開発用RuntimeはWorker割当とattempt結果だけを保持し、別の業務状態を持たない。
 
-- `TODO`
-- `IN_PROGRESS`
-- `BLOCKED`
-- `DONE`
-- `CANCELED`
+状態は次の6つだけを使う。
+
+| 状態 | 意味 |
+| --- | --- |
+| `BACKLOG` | 実施対象だが、まだ着手可能と判定していない |
+| `READY` | 依存、Gate、Scopeを確認済みで、今すぐ新規Dispatchできる |
+| `IN_PROGRESS` | 実装、検証、レビュー、修正のいずれかが進行中 |
+| `BLOCKED` | 開発者を追加しても解消できない明示的な外部条件・先行条件待ち |
+| `DONE` | 受け入れ条件と必要EvidenceをCoordinatorが確認済み |
+| `CANCELED` | 実施しないことが確定した |
+
+既存の`TODO`は移行期間中`BACKLOG`として読み取り、次に状態を変更するとき`BACKLOG`へ正規化する。
+
+`BLOCKED`は、Decision待ち、外部承認待ち、必要環境・Credential・権限の未提供、解消不能な先行仕様矛盾などに限定する。作業途中、Test失敗、レビュー指摘、Codex終了、structured output失敗は`BLOCKED`にせず、Ticketを`IN_PROGRESS`のまま維持する。
+
+Worker実行結果はTicket状態ではない。attempt outcomeとして`completed`、`partial`、`blocked`、`exec_error`を記録し、Coordinatorが実差分と前提を確認してTicket状態を決める。
 
 ## 着手条件
 
-チケットを`IN_PROGRESS`にする前に、次を確認する。
+チケットを`READY`にする前に、次を確認する。
 
 - 対応要件と受け入れ条件が特定されている
 - 依存チケットが完了しているか、Mockまたは固定済み契約で代替できる
 - 未決定事項がある場合、仮定、決定者、決定期限が記録されている
-- 変更する範囲と変更しない範囲が明確である
+- `Write Scope`と変更しない範囲が明確である
 - 外部接続やデータ送信が必要な場合、対象と送信内容の承認を得ている
+
+初回Dispatchできるのは`READY`だけとし、Dispatch時にCoordinatorが`IN_PROGRESS`へ変更する。retryは`IN_PROGRESS`のまま同じ正式Ticketを再Dispatchする。
 
 ## チケットの進め方
 
@@ -63,18 +76,8 @@
 
 - 対象Ticketが親か子かを、領域README、親子Ticket、EXECUTION_ORDERで照合する
 - 5人日を超える親Ticketは、対象、対象外、受け入れ条件を変えずに1〜5人日の子Ticketへ分割する
-- 子Ticketだけを担当する場合は、親Ticketの受け入れ確認を担当範囲へ含めない
+- 子Ticketが実行単位である場合、別の内部実装Task JSONを作らない
 - 親Ticketを担当する場合は、子Ticketを依存順に並べ、親の受け入れ条件と親Gateを別に確認する
-
-着手前の作業記録には、次の項目を残す。
-
-```text
-対象作業単位: 親Ticket / 子Ticket
-親Ticket: AWOP-XX-YY
-対象: AWOP-XX-YY
-実施範囲: 子TicketのIDと依存順
-親Gateの確認: する / しない。理由を記載
-```
 
 ### 2. 依存と開始可能範囲を判定する
 
@@ -84,43 +87,29 @@
 - 実装依存：対象機能が実際に呼び出すSchema、状態、認可、API、永続化、Runner、画面
 - 受け入れ・Evidence依存：Acceptance、Integration、E2E、動作Evidenceが要求する別Ticketの結果
 
-未完了の依存がある場合は、固定済みContractやMockで代替できる範囲だけを準備または部分実装として扱う。依存を推移的にたどり、先行機能が未実装のまま受け入れ条件を確認しない。Waveが早いことは、受け入れまで完了できる根拠にならない。
+未完了の依存がある場合は、固定済みContractやMockで代替できる範囲だけを準備または部分実装として扱う。依存を推移的にたどり、先行機能が未実装のまま受け入れ条件を確認しない。開始可能と確認できた時点でCoordinatorがTicketを`READY`へ変更する。
 
-### 3. 競合を確認して作業を予約する
+### 3. 競合を確認する
 
-作業開始前に、既存の作業ツリー、他Agentの作業マーカー、必要な範囲の差分、Summaryを確認する。同じTicket、親グループ、実装ファイル、共有Schema、Contract、設定を別Agentが所有している場合は着手せず、Coordinatorへ範囲調整を依頼する。
+作業開始前に、既存の作業ツリー、現在`IN_PROGRESS`または`BLOCKED`のTicket、必要な範囲の差分、Summaryを確認する。同じ実装ファイル、共有Schema、Contract、設定を別Ticketが所有している場合は同時Dispatchしない。
 
-着手直後に、次の項目を作業マーカーへ記録する。
+開発用Runtimeは`ticket_id`、Worker、attempt番号、attempt phase、outcome、feedbackだけを一時保持する。正式Ticketと同じGoal、Acceptance Criteria、依存、Write ScopeをRuntimeへ複製しない。
 
-```text
-Task group: AWOP-XX-YY
-Task: AWOP-XX-YY
-Agent: agent-id
-Started: UTC時刻
-Scope: 変更する実装、Test、文書
-Excluded: 変更しない兄弟Ticket、共有ファイル、他Agentの範囲
-Status: in-progress
-```
+### 4. 進捗とattempt結果を分離する
 
-既存マーカーを上書きまたは削除しない。競合が判明した場合は、別名のファイルを作って同じContractを二重実装しない。
-
-### 4. 着手時から進捗を記録する
-
-- 着手前にTicketの状態、チェック済みの受け入れ条件、未確認事項、未完了依存、Evidenceの予定を確認する
-- 作業中は、実施済み、未実施、依存待ちを分けて記録する
-- ファイルを作成したことと、実動作を検証したことを同じ完了として扱わない
-- Workerは、担当実装と自分のSummary以外のチケット状態、README、EXECUTION_ORDERを変更しない
-- Workerの進捗と未確認事項は、作業マーカーとTask実行Summaryへ記録する。Coordinatorは差分、Test、受け入れ条件を確認してからTicket状態を更新する
-- チケット本文を編集できる担当者またはCoordinatorは、実装と検証が完了しEvidenceを確認できた対象項目だけを`[x]`にする。ファイル作成だけではチェックを追加しない
-- Worker規約でチケット本文を編集できない場合、Workerはチェックボックスを変更せず、確認結果をSummaryへ記録してCoordinatorへ更新を依頼する
-
-Summaryには、担当範囲の状態をcompleted、partial、blockedのいずれかで記録する。completedは担当範囲の完了を表すだけで、親TicketやTicket全体のDONEを意味しない。
+- WorkerはTicket本文の状態を変更しない
+- Workerは現在のRepository状態と正式Ticketを直接読んで作業する
+- `partial`は有効な成果があるが同じTicketを継続できるattempt結果であり、Ticketは`IN_PROGRESS`のままにする
+- `exec_error`はCodex process、structured output、Host/report handoffの失敗であり、Ticketは`IN_PROGRESS`のままにする
+- Workerが`blocked`を返しても自動でTicketを`BLOCKED`にしない。Coordinatorが外部/先行条件待ちであることを確認した場合だけ`BLOCKED`へ変更する
+- ReviewやChanges RequestedはTicket状態を増やさず、Ticketは`IN_PROGRESS`のままattempt feedbackとして扱う
+- 実装と検証が完了しEvidenceを確認できた対象項目だけを`[x]`にする
 
 ### 5. 受け入れ条件をEvidenceで確認する
 
 引き渡し時は、各受け入れ条件を確認済み、未確認、対象外に分け、Repository相対Pathと検証Commandを記録する。未確認の条件をチェック済みにしない。
 
-Unit Testだけでなく、対象範囲に応じてIntegration Test、否定系、権限境界、古いVersion、重複処理、復旧、外部書き込みの結果を確認する。受け入れ依存が残る場合はpartialまたはblockedとして引き継ぎ、Ticket全体をDONEにしない。
+Unit Testだけでなく、対象範囲に応じてIntegration Test、否定系、権限境界、古いVersion、重複処理、復旧、外部書き込みの結果を確認する。受け入れ依存が残る場合はTicketを`IN_PROGRESS`または真の外部待ちなら`BLOCKED`として維持し、`DONE`にしない。
 
 子Ticketの完了は親Ticketの完了を意味しない。親Ticketは、全子Ticketの成果を統合し、親の受け入れ条件と親GateのEvidenceを確認した後に完了とする。
 
@@ -135,6 +124,8 @@ Unit Testだけでなく、対象範囲に応じてIntegration Test、否定系�
 - Migration、運用手順、利用者向け解除手順が必要な場合は同じチケットで更新している
 - Test結果とEvidenceの参照を記録している
 - 実装担当以外が、認可、排他、復旧、外部書き込みの変更をレビューしている
+
+Workerの`completed`は`DONE`を意味しない。Coordinatorが実差分、受け入れ条件、Validationを確認して初めて`DONE`へ変更する。
 
 ## 実装上の制約
 

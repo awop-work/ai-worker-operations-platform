@@ -1,26 +1,21 @@
 #!/usr/bin/env node
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+
 import {
   COORDINATOR_ID,
   WORKER_IDS,
+  type AttemptRecord,
   type CoordinationReport,
   type CoordinationState,
-  type TaskDefinition,
-  type TaskRecord,
-  type WorkerId,
   type EnvironmentProfile,
+  type TaskDefinition,
+  type WorkerId,
+  preflightTaskExecutionTarget,
   validateReport,
   validateState,
-  validateTaskDefinition,
-  preflightTaskExecutionTarget,
 } from "./coordination-lib.js";
 import {
   WORKER_MODEL,
@@ -28,6 +23,7 @@ import {
   routeTaskByRisk,
   type ReasoningEffort,
 } from "./risk-routing.js";
+import { loadTicket, ticketToTaskDefinition } from "./ticket.js";
 
 export type CodexExecInvocation = Readonly<{
   command: string;
@@ -54,9 +50,7 @@ export function resolveRepositoryRoot(
 ): string {
   let candidate = resolve(startDir);
   while (true) {
-    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "scripts", "agents"))) {
-      return candidate;
-    }
+    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "scripts", "agents"))) return candidate;
     const parent = dirname(candidate);
     if (parent === candidate) throw new Error("repository root could not be resolved");
     candidate = parent;
@@ -83,9 +77,7 @@ function requireWorkerId(value: unknown): WorkerId {
 function baseCodexCommand(env: NodeJS.ProcessEnv): string {
   const value = String(env.AWOP_BASE_AGENT_COMMAND ?? "codex").trim();
   if (!value) throw new Error("AWOP_BASE_AGENT_COMMAND must not be empty");
-  if (/\s/u.test(value)) {
-    throw new Error("AWOP_BASE_AGENT_COMMAND must be one executable path/name without arguments");
-  }
+  if (/\s/u.test(value)) throw new Error("AWOP_BASE_AGENT_COMMAND must not contain arguments");
   return value;
 }
 
@@ -102,17 +94,9 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-function isValidationArray(
-  value: unknown,
-): value is Array<{ command: string; result: string }> {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (item) =>
-        isRecord(item) &&
-        typeof item.command === "string" &&
-        typeof item.result === "string",
-    )
+function isValidationArray(value: unknown): value is Array<{ command: string; result: string }> {
+  return Array.isArray(value) && value.every(
+    (item) => isRecord(item) && typeof item.command === "string" && typeof item.result === "string",
   );
 }
 
@@ -120,25 +104,21 @@ const SAFE_ENVIRONMENT_KEYS = Object.freeze(["PATH"] as const);
 export const LOCAL_TEST_DATABASE_SOURCE_KEY = "TEST_DATABASE_URL" as const;
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-type DatabaseIdentity = Readonly<{
-  database: string;
-  host: string;
-  port: string;
-}>;
+type DatabaseIdentity = Readonly<{ database: string; host: string; port: string }>;
 
 function copySafeEnvironment(
   sourceEnvironment: NodeJS.ProcessEnv,
   runtimeRoot: string,
   workerId: WorkerId,
 ): NodeJS.ProcessEnv {
-  const safeEnvironment: NodeJS.ProcessEnv = {};
+  const safe: NodeJS.ProcessEnv = {};
   for (const key of SAFE_ENVIRONMENT_KEYS) {
     const value = sourceEnvironment[key];
-    if (typeof value === "string") safeEnvironment[key] = value;
+    if (typeof value === "string") safe[key] = value;
   }
-  safeEnvironment.AWOP_AGENT_ID = workerId;
-  safeEnvironment.AWOP_RUNTIME_ROOT = runtimeRoot;
-  return safeEnvironment;
+  safe.AWOP_AGENT_ID = workerId;
+  safe.AWOP_RUNTIME_ROOT = runtimeRoot;
+  return safe;
 }
 
 export function buildCoordinationEnvironment(
@@ -157,131 +137,101 @@ function databaseIdentity(value: unknown): DatabaseIdentity | null {
     const database = decodeURIComponent(url.pathname.slice(1));
     if (database === "" || database.includes("/")) return null;
     const host = url.hostname.toLowerCase();
-    if (host === "") return null;
-    return {
-      database,
-      host: LOOPBACK_HOSTS.has(host) ? "loopback" : host,
-      port: url.port || "5432",
-    };
+    if (!host) return null;
+    return { database, host: LOOPBACK_HOSTS.has(host) ? "loopback" : host, port: url.port || "5432" };
   } catch {
     return null;
   }
 }
 
-function isDedicatedLocalTestDatabase(value: unknown): value is string {
-  const identity = databaseIdentity(value);
-  return identity !== null && identity.host === "loopback" && identity.database === "awop_test";
-}
-
-function sameDatabaseIdentity(
-  left: DatabaseIdentity | null,
-  right: DatabaseIdentity | null,
-): boolean {
-  return (
-    left !== null &&
-    right !== null &&
-    left.database === right.database &&
-    left.host === right.host &&
-    left.port === right.port
-  );
+function sameDatabaseIdentity(left: DatabaseIdentity | null, right: DatabaseIdentity | null): boolean {
+  return left !== null && right !== null && left.database === right.database && left.host === right.host && left.port === right.port;
 }
 
 function resolveLocalTestDatabaseUrl(sourceEnvironment: NodeJS.ProcessEnv): string {
   const source = sourceEnvironment[LOCAL_TEST_DATABASE_SOURCE_KEY];
-  if (!isDedicatedLocalTestDatabase(source)) {
+  const identity = databaseIdentity(source);
+  if (identity === null || identity.host !== "loopback" || identity.database !== "awop_test") {
     throw new Error("local-test-db source is unavailable or unsafe");
   }
-
-  const sourceValue = source.trim();
-  const development = sourceEnvironment.DATABASE_URL;
-  const sourceIdentity = databaseIdentity(sourceValue);
-  const developmentIdentity = databaseIdentity(development);
-  if (
-    (typeof development === "string" && development.trim() === sourceValue) ||
-    sameDatabaseIdentity(developmentIdentity, sourceIdentity)
-  ) {
-    throw new Error("local-test-db source matches the development database");
-  }
-  return sourceValue;
+  const development = databaseIdentity(sourceEnvironment.DATABASE_URL);
+  if (sameDatabaseIdentity(development, identity)) throw new Error("local-test-db source matches the development database");
+  return String(source).trim();
 }
 
 export function buildWorkerChildEnvironment(
-  taskInput: unknown,
+  environmentProfile: EnvironmentProfile,
   workerId: WorkerId,
   runtimeRoot: string,
   sourceEnvironment: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
-  const task = validateTaskDefinition(taskInput);
-  const childEnvironment = copySafeEnvironment(sourceEnvironment, runtimeRoot, workerId);
-  const profile: EnvironmentProfile = task.environment_profile;
-  if (profile === "local-test-db") {
-    const testDatabaseUrl = resolveLocalTestDatabaseUrl(sourceEnvironment);
-    childEnvironment.DATABASE_URL = testDatabaseUrl;
-    childEnvironment.TEST_DATABASE_URL = testDatabaseUrl;
+  const child = copySafeEnvironment(sourceEnvironment, runtimeRoot, workerId);
+  if (environmentProfile === "local-test-db") {
+    const url = resolveLocalTestDatabaseUrl(sourceEnvironment);
+    child.DATABASE_URL = url;
+    child.TEST_DATABASE_URL = url;
   }
-  return childEnvironment;
+  return child;
 }
 
-export function resolveTaskReasoningEffort(
-  taskInput: unknown,
+function definitionForAttempt(
+  attempt: AttemptRecord,
+  repositoryRoot = root,
+): TaskDefinition {
+  const ticketRoot = attempt.execution_target
+    ? isAbsolute(attempt.execution_target.worktree)
+      ? attempt.execution_target.worktree
+      : resolve(repositoryRoot, attempt.execution_target.worktree)
+    : repositoryRoot;
+  let ticket;
+  try {
+    ticket = loadTicket(attempt.ticket_path, ticketRoot);
+  } catch {
+    ticket = loadTicket(attempt.ticket_path, repositoryRoot);
+  }
+  return ticketToTaskDefinition(ticket, {
+    environment_profile: attempt.environment_profile,
+    execution_target: attempt.execution_target,
+    routing: attempt.routing,
+  });
+}
+
+export function resolveAttemptReasoningEffort(
+  attempt: AttemptRecord,
   workerId: WorkerId,
+  repositoryRoot = root,
 ): ReasoningEffort {
-  const task = validateTaskDefinition(taskInput);
-  const routing = readRiskRouting(task);
-  if (routing !== null) {
+  const definition = definitionForAttempt(attempt, repositoryRoot);
+  const routing = readRiskRouting(definition);
+  if (routing) {
     if (routing.worker_id !== workerId) {
-      throw new Error(
-        `task routing worker ${routing.worker_id} does not match fixed host ${workerId}`,
-      );
+      throw new Error(`Ticket routing worker ${routing.worker_id} does not match fixed host ${workerId}`);
     }
     return routing.reasoning_effort;
   }
-  return routeTaskByRisk(task).reasoningEffort;
+  return routeTaskByRisk(definition).reasoningEffort;
 }
 
 export function buildWorkerResultSchema(): Record<string, unknown> {
   return {
     type: "object",
     additionalProperties: false,
-    required: [
-      "result",
-      "summary",
-      "changed_paths",
-      "validation",
-      "findings",
-      "followup_requests",
-      "summary_ref",
-    ],
+    required: ["result", "summary", "changed_paths", "validation", "findings", "followup_requests", "summary_ref"],
     properties: {
-      result: {
-        type: "string",
-        enum: ["completed", "partial", "blocked"],
-      },
+      result: { type: "string", enum: ["completed", "partial", "blocked"] },
       summary: { type: "string", minLength: 1 },
-      changed_paths: {
-        type: "array",
-        items: { type: "string" },
-      },
+      changed_paths: { type: "array", items: { type: "string" } },
       validation: {
         type: "array",
         items: {
           type: "object",
           additionalProperties: false,
           required: ["command", "result"],
-          properties: {
-            command: { type: "string" },
-            result: { type: "string" },
-          },
+          properties: { command: { type: "string" }, result: { type: "string" } },
         },
       },
-      findings: {
-        type: "array",
-        items: { type: "string" },
-      },
-      followup_requests: {
-        type: "array",
-        items: { type: "string" },
-      },
+      findings: { type: "array", items: { type: "string" } },
+      followup_requests: { type: "array", items: { type: "string" } },
       summary_ref: { type: "string" },
     },
   };
@@ -292,104 +242,73 @@ export function parseWorkerExecResult(value: unknown): WorkerExecResult {
   if (!(["completed", "partial", "blocked"] as const).includes(value.result as never)) {
     throw new Error("worker result.result must be completed, partial, or blocked");
   }
-  if (typeof value.summary !== "string" || !value.summary.trim()) {
-    throw new Error("worker result.summary is required");
-  }
-  if (!isStringArray(value.changed_paths)) {
-    throw new Error("worker result.changed_paths must be a string array");
-  }
-  if (!isValidationArray(value.validation)) {
-    throw new Error("worker result.validation is invalid");
-  }
-  if (!isStringArray(value.findings)) {
-    throw new Error("worker result.findings must be a string array");
-  }
-  if (!isStringArray(value.followup_requests)) {
-    throw new Error("worker result.followup_requests must be a string array");
-  }
-  if (typeof value.summary_ref !== "string") {
-    throw new Error("worker result.summary_ref must be a string");
-  }
-
+  if (typeof value.summary !== "string" || !value.summary.trim()) throw new Error("worker result.summary is required");
+  if (!isStringArray(value.changed_paths)) throw new Error("worker result.changed_paths must be a string array");
+  if (!isValidationArray(value.validation)) throw new Error("worker result.validation is invalid");
+  if (!isStringArray(value.findings)) throw new Error("worker result.findings must be a string array");
+  if (!isStringArray(value.followup_requests)) throw new Error("worker result.followup_requests must be a string array");
+  if (typeof value.summary_ref !== "string") throw new Error("worker result.summary_ref must be a string");
   return Object.freeze({
     result: value.result as WorkerExecResult["result"],
     summary: value.summary.trim(),
     changed_paths: Object.freeze([...value.changed_paths]),
-    validation: Object.freeze(
-      value.validation.map((item) => Object.freeze({ ...item })),
-    ),
+    validation: Object.freeze(value.validation.map((item) => Object.freeze({ ...item }))),
     findings: Object.freeze([...value.findings]),
     followup_requests: Object.freeze([...value.followup_requests]),
     summary_ref: value.summary_ref.trim(),
   });
 }
 
-export function buildWorkerTaskPrompt(
-  task: TaskRecord,
+export function buildWorkerTicketPrompt(
+  attempt: AttemptRecord,
   workerId: WorkerId,
-  taskPath: string,
   runtimeRoot: string,
+  repositoryRoot = root,
 ): string {
-  const effort = resolveTaskReasoningEffort(task.definition, workerId);
+  const effort = resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
+  const previous = attempt.last_report
+    ? `Previous attempt report is ${join(runtimeRoot, attempt.last_report).replaceAll("\\", "/")}; read it before continuing.`
+    : "There is no previous attempt report.";
+  const feedback = attempt.feedback
+    ? `Coordinator feedback from the previous attempt: ${attempt.feedback}`
+    : "There is no Coordinator feedback from a previous attempt.";
   return [
     `You are ${workerId}, one of exactly three development Workers for this repository.`,
-    "This is one non-interactive Codex execution for exactly one assigned Task.",
+    `Execute formal Ticket ${attempt.ticket_id}, attempt ${attempt.attempt}, with ${WORKER_MODEL}/${effort}.`,
+    `The formal Ticket is ${attempt.ticket_path}. Read it directly; it is the source of goal, scope, acceptance criteria, validation, and project status.`,
     "Read AGENTS.md and .agents/coordination/worker.md before making decisions or changes.",
-    `The fixed Worker host already owns the lifecycle for this attempt. The Task record is ${taskPath}.`,
-    `The Task is ${task.id}, attempt ${task.attempt}, mode ${task.definition.mode}, using ${WORKER_MODEL} with reasoning effort ${effort}.`,
-    `AWOP_RUNTIME_ROOT is ${runtimeRoot}.`,
-    "Read the Task record and current repository state before working. If the Task is already IN_PROGRESS, recover from the current repository state rather than restarting work blindly.",
-    "Perform only the assigned goal, acceptance criteria, constraints, read_scope, write_scope, and validation. Do not expand scope or delegate to another Worker/Sub-Agent.",
-    task.definition.mode === "implement"
-      ? "Repository changes are allowed only inside write_scope."
-      : "This mode is read-only: do not modify repository files.",
-    "Do not run _begin or _report. The fixed Worker host owns both lifecycle transitions and report submission.",
-    "Never copy connection URLs, passwords, credentials, or secret environment values into Task JSON, Runtime state, Report, Summary, or TTY output.",
-    "Your final response is machine-consumed. Return only the structured result required by the supplied output schema.",
-    "Report actual changed_paths and validation. Use result=partial or result=blocked when appropriate instead of inventing success.",
-    "After returning the structured result, end this Codex execution. Do not wait for another Task in this process.",
+    previous,
+    feedback,
+    "Recover from the current repository state and existing diff; do not restart completed work blindly.",
+    "Do not change the Ticket status. Repository changes are allowed only inside the Ticket Write Scope.",
+    "Use result=partial for unfinished but continuable work. Use result=blocked only when a concrete prerequisite outside this attempt prevents continuation.",
+    "A Codex/host/structured-output failure is not a Ticket blocker; the host records that separately as exec_error.",
+    "Do not run _begin or _report. The fixed Worker host owns lifecycle and report submission.",
+    "Never copy connection URLs, passwords, credentials, secret environment values, or local absolute paths into results.",
+    "Return only the structured result required by the supplied output schema.",
   ].join(" ");
 }
 
-function workerAttemptDirectory(
-  runtimeRoot: string,
-  workerId: WorkerId,
-  task: TaskRecord,
-): string {
-  return join(
-    runtimeRoot,
-    "worker-host",
-    workerId,
-    task.id,
-    `attempt-${String(task.attempt).padStart(2, "0")}`,
-  );
+function attemptDirectory(runtimeRoot: string, workerId: WorkerId, attempt: AttemptRecord): string {
+  return join(runtimeRoot, "worker-host", workerId, attempt.ticket_id, `attempt-${String(attempt.attempt).padStart(2, "0")}`);
 }
 
-export function prepareWorkerAttemptArtifacts(
+export function prepareAttemptArtifacts(
   runtimeRoot: string,
   workerId: WorkerId,
-  task: TaskRecord,
-): Readonly<{
-  directory: string;
-  outputSchemaPath: string;
-  outputPath: string;
-  reportPath: string;
-}> {
-  const directory = workerAttemptDirectory(runtimeRoot, workerId, task);
+  attempt: AttemptRecord,
+): Readonly<{ directory: string; outputSchemaPath: string; outputPath: string; reportPath: string }> {
+  const directory = attemptDirectory(runtimeRoot, workerId, attempt);
   mkdirSync(directory, { recursive: true });
   const outputSchemaPath = join(directory, "result-schema.json");
   const outputPath = join(directory, "codex-result.json");
   const reportPath = join(directory, "coordination-report.json");
-  writeFileSync(
-    outputSchemaPath,
-    `${JSON.stringify(buildWorkerResultSchema(), null, 2)}\n`,
-    "utf8",
-  );
+  writeFileSync(outputSchemaPath, `${JSON.stringify(buildWorkerResultSchema(), null, 2)}\n`, "utf8");
   return Object.freeze({ directory, outputSchemaPath, outputPath, reportPath });
 }
 
 export function buildCodexExecInvocation(
-  taskInput: TaskRecord,
+  attempt: AttemptRecord,
   workerId: WorkerId,
   repositoryRoot = root,
   runtimeRoot = resolveRuntimeRoot(),
@@ -398,40 +317,26 @@ export function buildCodexExecInvocation(
   outputPath?: string,
   preflightedWorktree?: string,
 ): CodexExecInvocation {
-  const definition: TaskDefinition = validateTaskDefinition(taskInput.definition);
-  const task: TaskRecord = { ...taskInput, definition };
-  const executionWorktree =
-    preflightedWorktree ??
-    (definition.execution_target
+  const definition = definitionForAttempt(attempt, repositoryRoot);
+  const executionWorktree = preflightedWorktree ?? (
+    definition.execution_target
       ? isAbsolute(definition.execution_target.worktree)
         ? definition.execution_target.worktree
         : resolve(repositoryRoot, definition.execution_target.worktree)
-      : repositoryRoot);
-  const reasoningEffort = resolveTaskReasoningEffort(definition, workerId);
-  const taskPath = join(runtimeRoot, "tasks", `${task.id}.json`).replaceAll("\\", "/");
-  const prompt = buildWorkerTaskPrompt(task, workerId, taskPath, runtimeRoot);
-  const artifacts =
-    outputSchemaPath && outputPath
-      ? { outputSchemaPath, outputPath }
-      : prepareWorkerAttemptArtifacts(runtimeRoot, workerId, task);
+      : repositoryRoot
+  );
+  const reasoningEffort = resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
+  const prompt = buildWorkerTicketPrompt(attempt, workerId, runtimeRoot, repositoryRoot);
+  const artifacts = outputSchemaPath && outputPath
+    ? { outputSchemaPath, outputPath }
+    : prepareAttemptArtifacts(runtimeRoot, workerId, attempt);
   const args: string[] = [
-    "exec",
-    "--model",
-    WORKER_MODEL,
-    "--sandbox",
-    "workspace-write",
-    "--cd",
-    executionWorktree,
-    "-c",
-    `model_reasoning_effort=\"${reasoningEffort}\"`,
-    "--output-schema",
-    artifacts.outputSchemaPath,
-    "--output-last-message",
-    artifacts.outputPath,
+    "exec", "--model", WORKER_MODEL, "--sandbox", "workspace-write", "--cd", executionWorktree,
+    "-c", `model_reasoning_effort=\"${reasoningEffort}\"`,
+    "--output-schema", artifacts.outputSchemaPath,
+    "--output-last-message", artifacts.outputPath,
   ];
-  if (!isWithinDirectory(executionWorktree, runtimeRoot)) {
-    args.push("--add-dir", runtimeRoot);
-  }
+  if (!isWithinDirectory(executionWorktree, runtimeRoot)) args.push("--add-dir", runtimeRoot);
   args.push(prompt);
   return Object.freeze({
     command: baseCodexCommand(env),
@@ -441,28 +346,6 @@ export function buildCodexExecInvocation(
     prompt,
     outputSchemaPath: artifacts.outputSchemaPath,
     outputPath: artifacts.outputPath,
-  });
-}
-
-function preflightBlockedReport(
-  task: TaskRecord,
-  workerId: WorkerId,
-  detail: string,
-): CoordinationReport {
-  return validateReport({
-    task_id: task.id,
-    worker_id: workerId,
-    result: "blocked",
-    summary: `Execution target preflight blocked this Task before Codex exec: ${detail}`,
-    changed_paths: [],
-    validation: [{ command: "execution target preflight", result: "blocked" }],
-    findings: [
-      "Codex exec was not started because the declared Repository execution target did not pass preflight.",
-    ],
-    followup_requests: [
-      "Coordinator should inspect the declared execution target and repository state before redispatching this Task.",
-    ],
-    summary_ref: "",
   });
 }
 
@@ -477,19 +360,11 @@ function loadState(runtimeRoot: string): CoordinationState | null {
   }
 }
 
-function coordinationEnvironment(
-  runtimeRoot: string,
-  workerId: WorkerId,
-  env: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
+function coordinationEnvironment(runtimeRoot: string, workerId: WorkerId, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return buildCoordinationEnvironment(runtimeRoot, workerId, env);
 }
 
-function beginAssignedTask(
-  workerId: WorkerId,
-  runtimeRoot: string,
-  env: NodeJS.ProcessEnv,
-): void {
+function beginAssignedAttempt(workerId: WorkerId, runtimeRoot: string, env: NodeJS.ProcessEnv): void {
   const result = spawnSync(process.execPath, [coordinationScript, "_begin", workerId], {
     cwd: root,
     env: coordinationEnvironment(runtimeRoot, workerId, env),
@@ -497,39 +372,22 @@ function beginAssignedTask(
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(
-      `failed to begin task on ${workerId}: ${String(result.stderr || result.stdout || "unknown error").trim()}`,
-    );
-  }
+  if (result.status !== 0) throw new Error(`failed to begin Ticket attempt on ${workerId}`);
   if (result.stdout) process.stdout.write(result.stdout);
 }
 
-function notifyCoordinator(
-  message: string,
-  runtimeRoot: string,
-  workerId: WorkerId,
-  env: NodeJS.ProcessEnv,
-): void {
-  const result = spawnSync(
-    process.execPath,
-    [launcherScript, "_notify", COORDINATOR_ID, message],
-    {
-      cwd: root,
-      env: coordinationEnvironment(runtimeRoot, workerId, env),
-      stdio: "ignore",
-    },
-  );
+function notifyCoordinator(message: string, runtimeRoot: string, workerId: WorkerId, env: NodeJS.ProcessEnv): void {
+  const result = spawnSync(process.execPath, [launcherScript, "_notify", COORDINATOR_ID, message], {
+    cwd: root,
+    env: coordinationEnvironment(runtimeRoot, workerId, env),
+    stdio: "ignore",
+  });
   if (result.error) console.error(`worker host notification failed: ${result.error.message}`);
 }
 
-function reportFromWorkerResult(
-  task: TaskRecord,
-  workerId: WorkerId,
-  result: WorkerExecResult,
-): CoordinationReport {
+function reportFromWorkerResult(attempt: AttemptRecord, workerId: WorkerId, result: WorkerExecResult): CoordinationReport {
   return validateReport({
-    task_id: task.id,
+    ticket_id: attempt.ticket_id,
     worker_id: workerId,
     result: result.result,
     summary: result.summary,
@@ -541,73 +399,47 @@ function reportFromWorkerResult(
   });
 }
 
-function blockedHostReport(
-  task: TaskRecord,
+function hostErrorReport(
+  attempt: AttemptRecord,
   workerId: WorkerId,
   status: number,
   detail: string,
 ): CoordinationReport {
   return validateReport({
-    task_id: task.id,
+    ticket_id: attempt.ticket_id,
     worker_id: workerId,
-    result: "blocked",
-    summary:
-      status === 0
-        ? `Codex exec ended without a valid structured result: ${detail}`
-        : `Codex exec exited with status ${status} before a valid structured result: ${detail}`,
+    result: "exec_error",
+    summary: status === 0
+      ? `Codex exec ended without a valid structured result: ${detail}`
+      : `Codex exec exited with status ${status} before a valid structured result: ${detail}`,
     changed_paths: [],
     validation: [{ command: "codex exec", result: `exit ${status}` }],
-    findings: [
-      "The repository may contain unreported changes from this attempt; inspect the actual diff before redispatching.",
-    ],
-    followup_requests: [
-      "Coordinator should inspect the worker output and repository diff before retrying this Task.",
-    ],
+    findings: ["Repository may contain changes from this attempt; inspect the actual diff before retrying."],
+    followup_requests: ["Coordinator should inspect the diff and retry the same Ticket if appropriate."],
     summary_ref: "",
   });
 }
 
-function blockedEnvironmentReport(
-  task: TaskRecord,
+function blockedBeforeExecReport(
+  attempt: AttemptRecord,
   workerId: WorkerId,
+  source: string,
   detail: string,
 ): CoordinationReport {
   return validateReport({
-    task_id: task.id,
+    ticket_id: attempt.ticket_id,
     worker_id: workerId,
     result: "blocked",
-    summary: "Worker environment profile was blocked before Codex exec: " + detail,
+    summary: `${source} blocked this attempt before Codex exec: ${detail}`,
     changed_paths: [],
-    validation: [{ command: "worker environment profile", result: "blocked" }],
-    findings: [
-      "Codex exec was not started because the Task environment profile did not pass safety validation.",
-    ],
-    followup_requests: [
-      "Coordinator should provide a valid environment profile and approved local-test-db source before retrying this Task.",
-    ],
+    validation: [{ command: source, result: "blocked" }],
+    findings: ["Codex exec was not started."],
+    followup_requests: ["Coordinator should decide whether this is a genuine Ticket blocker or a retryable attempt condition."],
     summary_ref: "",
   });
 }
 
-function reportEnvironmentBlock(
-  task: TaskRecord,
-  workerId: WorkerId,
-  runtimeRoot: string,
-  env: NodeJS.ProcessEnv,
-  detail: string,
-): number {
-  const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, task);
-  submitCoordinationReport(
-    blockedEnvironmentReport(task, workerId, detail),
-    artifacts.reportPath,
-    runtimeRoot,
-    workerId,
-    env,
-  );
-  return 1;
-}
-
-function submitCoordinationReport(
+function submitReport(
   report: CoordinationReport,
   reportPath: string,
   runtimeRoot: string,
@@ -615,27 +447,19 @@ function submitCoordinationReport(
   env: NodeJS.ProcessEnv,
 ): void {
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-  const result = spawnSync(
-    process.execPath,
-    [coordinationScript, "_report", workerId, reportPath],
-    {
-      cwd: root,
-      env: coordinationEnvironment(runtimeRoot, workerId, env),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
+  const result = spawnSync(process.execPath, [coordinationScript, "_report", workerId, reportPath], {
+    cwd: root,
+    env: coordinationEnvironment(runtimeRoot, workerId, env),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(
-      `failed to submit report for ${report.task_id}: ${String(result.stderr || result.stdout || "unknown error").trim()}`,
-    );
-  }
+  if (result.status !== 0) throw new Error(`failed to submit report for ${report.ticket_id}`);
   if (result.stdout) process.stdout.write(result.stdout);
 }
 
-export function finalizeTaskReport(
-  task: TaskRecord,
+export function finalizeAttemptReport(
+  attempt: AttemptRecord,
   workerId: WorkerId,
   status: number,
   outputPath: string,
@@ -644,80 +468,39 @@ export function finalizeTaskReport(
   env: NodeJS.ProcessEnv = process.env,
 ): CoordinationReport {
   let report: CoordinationReport;
-  let structuredFailure = "";
-
   if (status === 0) {
     try {
       if (!existsSync(outputPath)) throw new Error("output-last-message file is missing");
       const parsed: unknown = JSON.parse(readFileSync(outputPath, "utf8"));
-      report = reportFromWorkerResult(task, workerId, parseWorkerExecResult(parsed));
+      report = reportFromWorkerResult(attempt, workerId, parseWorkerExecResult(parsed));
     } catch (error: unknown) {
-      structuredFailure = error instanceof Error ? error.message : String(error);
-      report = blockedHostReport(task, workerId, status, structuredFailure);
+      report = hostErrorReport(attempt, workerId, status, error instanceof Error ? error.message : String(error));
     }
   } else {
-    structuredFailure = "codex exec returned a non-zero status";
-    report = blockedHostReport(task, workerId, status, structuredFailure);
+    report = hostErrorReport(attempt, workerId, status, "codex exec returned a non-zero status");
   }
-
-  try {
-    submitCoordinationReport(report, reportPath, runtimeRoot, workerId, env);
-    return report;
-  } catch (error: unknown) {
-    if (report.result === "blocked") throw error;
-    const detail = error instanceof Error ? error.message : String(error);
-    const fallback = blockedHostReport(task, workerId, status, detail);
-    submitCoordinationReport(fallback, reportPath, runtimeRoot, workerId, env);
-    return fallback;
-  }
+  submitReport(report, reportPath, runtimeRoot, workerId, env);
+  return report;
 }
 
-export function executeTaskAttempt(
-  task: TaskRecord,
+export function executeTicketAttempt(
+  attempt: AttemptRecord,
   workerId: WorkerId,
   runtimeRoot = resolveRuntimeRoot(),
   env: NodeJS.ProcessEnv = process.env,
 ): number {
-  if (task.assigned_worker !== workerId) {
-    throw new Error(`${task.id} is not assigned to ${workerId}`);
-  }
-  if (task.status !== "ASSIGNED" && task.status !== "IN_PROGRESS") {
-    throw new Error(`${task.id} cannot execute from ${task.status}`);
+  if (attempt.assigned_worker !== workerId) throw new Error(`${attempt.ticket_id} is not assigned to ${workerId}`);
+  if (!(["ASSIGNED", "RUNNING"] as const).includes(attempt.phase as "ASSIGNED" | "RUNNING")) {
+    throw new Error(`${attempt.ticket_id} cannot execute from ${attempt.phase}`);
   }
 
   let childEnvironment: NodeJS.ProcessEnv;
   try {
-    childEnvironment = buildWorkerChildEnvironment(task.definition, workerId, runtimeRoot, env);
+    childEnvironment = buildWorkerChildEnvironment(attempt.environment_profile, workerId, runtimeRoot, env);
   } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : "environment profile validation failed";
-    return reportEnvironmentBlock(task, workerId, runtimeRoot, env, detail);
-  }
-
-  if (task.status === "ASSIGNED") beginAssignedTask(workerId, runtimeRoot, env);
-
-  const latestState = loadState(runtimeRoot);
-  const latestTask = latestState?.tasks[task.id];
-  if (!latestTask) throw new Error(`task disappeared from runtime state: ${task.id}`);
-  try {
-    childEnvironment = buildWorkerChildEnvironment(
-      latestTask.definition,
-      workerId,
-      runtimeRoot,
-      env,
-    );
-  } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : "environment profile validation failed";
-    return reportEnvironmentBlock(latestTask, workerId, runtimeRoot, env, detail);
-  }
-
-  let executionWorktree: string;
-  try {
-    executionWorktree = preflightTaskExecutionTarget(latestTask.definition, root).worktree;
-  } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : "execution target preflight failed";
-    const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, latestTask);
-    submitCoordinationReport(
-      preflightBlockedReport(latestTask, workerId, detail),
+    const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, attempt);
+    submitReport(
+      blockedBeforeExecReport(attempt, workerId, "worker environment profile", error instanceof Error ? error.message : "validation failed"),
       artifacts.reportPath,
       runtimeRoot,
       workerId,
@@ -726,9 +509,30 @@ export function executeTaskAttempt(
     return 1;
   }
 
-  const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, latestTask);
+  if (attempt.phase === "ASSIGNED") beginAssignedAttempt(workerId, runtimeRoot, env);
+  const latestState = loadState(runtimeRoot);
+  const latest = latestState?.attempts[attempt.ticket_id];
+  if (!latest) throw new Error(`Ticket attempt disappeared from runtime state: ${attempt.ticket_id}`);
+  const definition = definitionForAttempt(latest, root);
+
+  let executionWorktree: string;
+  try {
+    executionWorktree = preflightTaskExecutionTarget(definition, root).worktree;
+  } catch (error: unknown) {
+    const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
+    submitReport(
+      blockedBeforeExecReport(latest, workerId, "execution target preflight", error instanceof Error ? error.message : "preflight failed"),
+      artifacts.reportPath,
+      runtimeRoot,
+      workerId,
+      env,
+    );
+    return 1;
+  }
+
+  const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
   const invocation = buildCodexExecInvocation(
-    latestTask,
+    latest,
     workerId,
     root,
     runtimeRoot,
@@ -737,9 +541,7 @@ export function executeTaskAttempt(
     artifacts.outputPath,
     executionWorktree,
   );
-  console.log(
-    `executing ${latestTask.id} attempt ${latestTask.attempt} with ${invocation.model}/${invocation.reasoningEffort}`,
-  );
+  console.log(`executing ${latest.ticket_id} attempt ${latest.attempt} with ${invocation.model}/${invocation.reasoningEffort}`);
   const result = spawnSync(invocation.command, invocation.args, {
     cwd: root,
     env: childEnvironment,
@@ -747,19 +549,10 @@ export function executeTaskAttempt(
   });
   if (result.error) throw result.error;
   const status = result.status ?? 1;
-
   try {
-    finalizeTaskReport(
-      latestTask,
-      workerId,
-      status,
-      artifacts.outputPath,
-      artifacts.reportPath,
-      runtimeRoot,
-      env,
-    );
+    finalizeAttemptReport(latest, workerId, status, artifacts.outputPath, artifacts.reportPath, runtimeRoot, env);
   } catch (error: unknown) {
-    const message = `${workerId} host could not submit a report for ${latestTask.id}: ${error instanceof Error ? error.message : String(error)}`;
+    const message = `${workerId} host could not submit a report for ${latest.ticket_id}: ${error instanceof Error ? error.message : String(error)}`;
     console.error(message);
     notifyCoordinator(message, runtimeRoot, workerId, env);
     throw error;
@@ -781,26 +574,25 @@ export function main(): void {
   const workerId = requireWorkerId(process.env.AWOP_AGENT_ID);
   const runtimeRoot = resolveRuntimeRoot();
   const executedAttempts = new Set<string>();
-  console.log(`${workerId} fixed host ready; Task executions use ${WORKER_MODEL} via codex exec`);
-
+  console.log(`${workerId} fixed host ready; formal Tickets run with ${WORKER_MODEL} via codex exec`);
   while (true) {
     const state = loadState(runtimeRoot);
     const worker = state?.workers[workerId];
-    const taskId = worker?.active_task;
-    const task = taskId ? state?.tasks[taskId] : undefined;
+    const ticketId = worker?.active_ticket;
+    const attempt = ticketId ? state?.attempts[ticketId] : undefined;
     if (
       worker?.status === "BUSY" &&
-      task &&
-      task.assigned_worker === workerId &&
-      (task.status === "ASSIGNED" || task.status === "IN_PROGRESS")
+      attempt &&
+      attempt.assigned_worker === workerId &&
+      (attempt.phase === "ASSIGNED" || attempt.phase === "RUNNING")
     ) {
-      const attemptKey = `${task.id}:${task.attempt}`;
-      if (!executedAttempts.has(attemptKey)) {
-        executedAttempts.add(attemptKey);
+      const key = `${attempt.ticket_id}:${attempt.attempt}`;
+      if (!executedAttempts.has(key)) {
+        executedAttempts.add(key);
         try {
-          executeTaskAttempt(task, workerId, runtimeRoot);
+          executeTicketAttempt(attempt, workerId, runtimeRoot);
         } catch (error: unknown) {
-          const message = `${workerId} host failed ${task.id}: ${error instanceof Error ? error.message : String(error)}`;
+          const message = `${workerId} host failed ${attempt.ticket_id}: ${error instanceof Error ? error.message : String(error)}`;
           console.error(message);
           notifyCoordinator(message, runtimeRoot, workerId, process.env);
         }
@@ -810,6 +602,4 @@ export function main(): void {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
-}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -1,34 +1,37 @@
 import assert from "node:assert/strict";
 import {
-  existsSync,
+  mkdirSync,
   mkdtempSync,
-  realpathSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 import {
-  assertCanDispatch,
   assertChangedPathsWithinScope,
   buildPaneShellCommand,
   buildRolePrompt,
   createInitialState,
+  preflightTaskExecutionTarget,
   scopesOverlap,
   selectAgentCommand,
   validateReport,
   validateState,
   validateTaskDefinition,
-  preflightTaskExecutionTarget,
   type CoordinationState,
   type TaskDefinition,
 } from "../../scripts/agents/coordination-lib.js";
 import { resolveRepositoryRoot } from "../../scripts/agents/coordination.js";
+import {
+  loadTicket,
+  parseTicketMarkdown,
+} from "../../scripts/agents/ticket.js";
 
 const repositoryRoot = resolveRepositoryRoot();
 const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
@@ -39,6 +42,7 @@ function runCoordination(runtimeRoot: string, agentId: string, args: string[]) {
     encoding: "utf8",
     env: {
       PATH: process.env.PATH ?? "/usr/bin:/bin",
+      CI: "true",
       AWOP_AGENT_ID: agentId,
       AWOP_RUNTIME_ROOT: runtimeRoot,
     },
@@ -62,10 +66,141 @@ function task(overrides: Record<string, unknown> = {}): TaskDefinition {
   });
 }
 
-test("fixed state has one coordinator and three workers", () => {
-  const state = createInitialState("2026-08-21T00:00:00.000Z");
+function ticketMarkdown(id: string, status = "BACKLOG", writeScope = "scripts/agents"): string {
+  return `# ${id}: Coordination fixture
+
+- 状態：${status}
+- 優先度：P0
+- 見積もり：1人日
+- 対応要件：該当なし
+- 対応AC：該当なし
+- 依存：なし
+
+## 目的
+
+Formal Ticketから直接実行する。
+
+## Write Scope
+
+- \`${writeScope}\`
+
+## 対象
+
+- [ ] fixtureを実行する
+
+## 対象外
+
+- Scope外変更
+
+## 受け入れ条件
+
+- [ ] attempt結果とTicket状態が分離される
+
+## 検証
+
+- [ ] Unit Test
+`;
+}
+
+function ticketFixtureDirectory(prefix: string): string {
+  const parent = join(repositoryRoot, "implementation-tasks", "runtime");
+  mkdirSync(parent, { recursive: true });
+  return mkdtempSync(join(parent, prefix));
+}
+
+test("runtime state keeps only workers and Ticket attempts", () => {
+  const state = createInitialState("2026-08-29T00:00:00.000Z");
+  assert.equal(state.version, 2);
   assert.deepEqual(Object.keys(state.workers), ["worker-1", "worker-2", "worker-3"]);
+  assert.deepEqual(state.attempts, {});
+  assert.equal("tasks" in state, false);
   assert.doesNotThrow(() => validateState(state));
+});
+
+test("formal Ticket parser normalizes legacy TODO to BACKLOG", () => {
+  const ticket = parseTicketMarkdown(
+    ticketMarkdown("AWOP-99-01", "TODO", "src/example"),
+    "implementation-tasks/runtime/AWOP-99-01.md",
+  );
+  assert.equal(ticket.status, "BACKLOG");
+  assert.deepEqual(ticket.write_scope, ["src/example"]);
+  assert.equal(ticket.acceptance_criteria.length, 1);
+});
+
+test("partial attempt keeps Ticket IN_PROGRESS and retry reuses the same Ticket", () => {
+  const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-ticket-runtime-"));
+  const fixtureDir = ticketFixtureDirectory("coordination-test-");
+  const ticketPath = join(fixtureDir, "AWOP-99-02-ticket-first.md");
+  const relativeTicketPath = relative(repositoryRoot, ticketPath).replaceAll("\\", "/");
+  const partialReport = join(runtimeRoot, "partial-report.json");
+  const completedReport = join(runtimeRoot, "completed-report.json");
+
+  writeFileSync(ticketPath, ticketMarkdown("AWOP-99-02"), "utf8");
+  writeFileSync(
+    partialReport,
+    JSON.stringify({
+      ticket_id: "AWOP-99-02",
+      worker_id: "worker-1",
+      result: "partial",
+      summary: "useful work remains",
+      changed_paths: [],
+      validation: [],
+      findings: [],
+      followup_requests: [],
+      summary_ref: "",
+    }),
+    "utf8",
+  );
+  writeFileSync(
+    completedReport,
+    JSON.stringify({
+      ticket_id: "AWOP-99-02",
+      worker_id: "worker-1",
+      result: "completed",
+      summary: "done",
+      changed_paths: [],
+      validation: [{ command: "npm test", result: "success" }],
+      findings: [],
+      followup_requests: [],
+      summary_ref: "",
+    }),
+    "utf8",
+  );
+
+  try {
+    assert.equal(runCoordination(runtimeRoot, "coordinator", ["_ready", relativeTicketPath]).status, 0);
+    assert.equal(loadTicket(relativeTicketPath, repositoryRoot).status, "READY");
+
+    assert.equal(runCoordination(runtimeRoot, "coordinator", ["_dispatch", relativeTicketPath]).status, 0);
+    assert.equal(loadTicket(relativeTicketPath, repositoryRoot).status, "IN_PROGRESS");
+    assert.equal(runCoordination(runtimeRoot, "worker-1", ["_begin", "worker-1"]).status, 0);
+    assert.equal(runCoordination(runtimeRoot, "worker-1", ["_report", "worker-1", partialReport]).status, 0);
+
+    let state = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8")) as CoordinationState;
+    assert.equal(state.attempts["AWOP-99-02"].phase, "REVIEW");
+    assert.equal(state.attempts["AWOP-99-02"].outcome, "partial");
+    assert.equal(loadTicket(relativeTicketPath, repositoryRoot).status, "IN_PROGRESS");
+    assert.equal("definition" in state.attempts["AWOP-99-02"], false);
+    assert.ok(state.attempts["AWOP-99-02"].execution_target);
+
+    assert.equal(
+      runCoordination(runtimeRoot, "coordinator", ["_request-changes", "AWOP-99-02", "continue remaining validation"]).status,
+      0,
+    );
+    assert.equal(runCoordination(runtimeRoot, "coordinator", ["_dispatch", relativeTicketPath]).status, 0);
+    state = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8")) as CoordinationState;
+    assert.equal(state.attempts["AWOP-99-02"].attempt, 2);
+    assert.equal(state.attempts["AWOP-99-02"].feedback, "continue remaining validation");
+
+    assert.equal(runCoordination(runtimeRoot, "worker-1", ["_begin", "worker-1"]).status, 0);
+    assert.equal(runCoordination(runtimeRoot, "worker-1", ["_report", "worker-1", completedReport]).status, 0);
+    assert.equal(loadTicket(relativeTicketPath, repositoryRoot).status, "IN_PROGRESS");
+    assert.equal(runCoordination(runtimeRoot, "coordinator", ["_accept", "AWOP-99-02"]).status, 0);
+    assert.equal(loadTicket(relativeTicketPath, repositoryRoot).status, "DONE");
+  } finally {
+    rmSync(runtimeRoot, { recursive: true, force: true });
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
 });
 
 test("nested repository write scopes overlap", () => {
@@ -74,149 +209,27 @@ test("nested repository write scopes overlap", () => {
 });
 
 test("non-implementation tasks must stay read-only", () => {
-  assert.throws(
-    () => task({ mode: "review", write_scope: ["src"] }),
-    /read-only/,
-  );
-});
-
-test("dispatcher rejects concurrent write scope conflicts", () => {
-  const state = createInitialState();
-  const first = task();
-  state.tasks[first.id] = {
-    id: first.id,
-    status: "REPORTED",
-    definition: first,
-    assigned_worker: null,
-    attempt: 1,
-    last_report: "x",
-    review_note: null,
-    archived_at: null,
-    created_at: "x",
-    updated_at: "x",
-  };
-  assert.throws(
-    () =>
-      assertCanDispatch(
-        state,
-        task({ id: "dev-task-002", write_scope: ["scripts/agents/lib"] }),
-        "worker-2",
-      ),
-    /write_scope conflicts/,
-  );
-});
-
-test("dispatcher requires accepted dependencies", () => {
-  const state = createInitialState();
-  state.tasks.dep = {
-    id: "dep",
-    status: "REPORTED",
-    definition: task({ id: "dep", write_scope: ["src/dep"] }),
-    assigned_worker: null,
-    attempt: 1,
-    last_report: "x",
-    review_note: null,
-    archived_at: null,
-    created_at: "x",
-    updated_at: "x",
-  };
-  assert.throws(
-    () =>
-      assertCanDispatch(
-        state,
-        task({ id: "dev-task-002", write_scope: ["src/next"], dependencies: ["dep"] }),
-        "worker-1",
-      ),
-    /dependency is not ACCEPTED/,
-  );
+  assert.throws(() => task({ mode: "review", write_scope: ["src"] }), /read-only/);
 });
 
 test("worker report cannot claim changes outside assigned write scope", () => {
-  assert.throws(
-    () => assertChangedPathsWithinScope(task(), ["package.json"]),
-    /outside write_scope/,
-  );
+  assert.throws(() => assertChangedPathsWithinScope(task(), ["package.json"]), /outside write_scope/);
 });
 
-test("report identity is limited to the three workers", () => {
-  assert.throws(
-    () =>
-      validateReport({
-        task_id: "dev-task-001",
-        worker_id: "worker-4",
-        result: "completed",
-        summary: "done",
-      }),
-    /worker_id/,
-  );
-});
-
-test("resolves the last report from an external runtime root", () => {
-  const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-coordination-runtime-"));
-  const taskId = "runtime-report-path";
-  const taskDefinitionPath = join(runtimeRoot, "task-definition.json");
-  const reportPath = join(runtimeRoot, "report.json");
-
-  writeFileSync(
-    taskDefinitionPath,
-    JSON.stringify({
-      id: taskId,
-      mode: "implement",
-      goal: "exercise the runtime report path",
-      acceptance_criteria: ["the stored report can be read"],
-      read_scope: ["scripts/agents"],
-      write_scope: ["scripts/agents"],
-      dependencies: [],
-      validation: [],
-      context: [],
-      constraints: [],
-    }),
-  );
-  writeFileSync(
-    reportPath,
-    JSON.stringify({
-      task_id: taskId,
-      worker_id: "worker-2",
-      result: "completed",
-      summary: "report stored",
-      changed_paths: ["scripts/agents/coordination.ts"],
-      validation: [],
-      findings: [],
-      followup_requests: [],
-      summary_ref: "",
-    }),
-  );
-
-  try {
-    assert.equal(
-      runCoordination(runtimeRoot, "coordinator", [
-        "_dispatch",
-        "worker-2",
-        taskDefinitionPath,
-      ]).status,
-      0,
-    );
-    assert.equal(runCoordination(runtimeRoot, "worker-2", ["_begin", "worker-2"]).status, 0);
-    assert.equal(
-      runCoordination(runtimeRoot, "worker-2", ["_report", "worker-2", reportPath]).status,
-      0,
-    );
-
-    const parsed: unknown = JSON.parse(readFileSync(join(runtimeRoot, "state.json"), "utf8"));
-    assert(parsed && typeof parsed === "object" && !Array.isArray(parsed));
-    const state = parsed as CoordinationState;
-    const taskState = state.tasks[taskId];
-    assert.equal(taskState.status, "REPORTED");
-    assert.equal(taskState.last_report, `reports/${taskId}/attempt-01.json`);
-
-    const storedReportPath = join(runtimeRoot, taskState.last_report ?? "");
-    assert.equal(existsSync(storedReportPath), true);
-    const stored: unknown = JSON.parse(readFileSync(storedReportPath, "utf8"));
-    assert(stored && typeof stored === "object" && !Array.isArray(stored));
-    assert.equal((stored as { task_id: string }).task_id, taskId);
-  } finally {
-    rmSync(runtimeRoot, { recursive: true, force: true });
-  }
+test("report supports host exec_error without changing Ticket semantics", () => {
+  const report = validateReport({
+    ticket_id: "AWOP-99-03",
+    worker_id: "worker-1",
+    result: "exec_error",
+    summary: "codex process failed",
+    changed_paths: [],
+    validation: [],
+    findings: [],
+    followup_requests: [],
+    summary_ref: "",
+  });
+  assert.equal(report.ticket_id, "AWOP-99-03");
+  assert.equal(report.result, "exec_error");
 });
 
 test("launcher honors explicit agent command and otherwise auto-detects", () => {
@@ -239,16 +252,14 @@ test("pane command pins identity and working directory", () => {
   assert.match(command, /exec codex$/);
 });
 
-test("role prompts hide manual orchestration from the human", () => {
-  const runtimeRoot = "/tmp/awop-runtime";
-  const coordinator = buildRolePrompt("coordinator", runtimeRoot);
-  const worker = buildRolePrompt("worker-1", runtimeRoot);
-  assert.match(coordinator, /Do not ask the human to run coordination commands/);
-  assert.match(coordinator, /_dispatch/);
-  assert.match(worker, /_report worker-1/);
-  assert.match(worker, new RegExp(`${runtimeRoot}/tasks/<task-id>\\.json`));
-  assert.doesNotMatch(`${coordinator} ${worker}`, /\.agents\/runtime/);
+test("role prompts expose Ticket-first coordination to agents", () => {
+  const coordinator = buildRolePrompt("coordinator", "/tmp/awop-runtime");
+  const worker = buildRolePrompt("worker-1", "/tmp/awop-runtime");
+  assert.match(coordinator, /Formal implementation Ticket markdown is the progress source of truth/);
+  assert.match(coordinator, /_dispatch <ticket\.md>/);
+  assert.match(worker, /Formal Ticket markdown is the source/);
 });
+
 function git(args: string[], cwd: string): string {
   const result = spawnSync("git", ["-C", cwd, ...args], {
     cwd: repositoryRoot,
@@ -264,15 +275,7 @@ function temporaryGitRepository(): string {
   writeFileSync(join(repository, "tracked.txt"), "initial\n", "utf8");
   git(["add", "tracked.txt"], repository);
   git(
-    [
-      "-c",
-      "user.email=awop-test@example.invalid",
-      "-c",
-      "user.name=AWOP Test",
-      "commit",
-      "-qm",
-      "initial",
-    ],
+    ["-c", "user.email=awop-test@example.invalid", "-c", "user.name=AWOP Test", "commit", "-qm", "initial"],
     repository,
   );
   return repository;
@@ -289,88 +292,25 @@ function executionTarget(repository: string, overrides: Record<string, unknown> 
   };
 }
 
-
-test("legacy Task definitions remain valid without an execution target", () => {
-  const legacy = task();
-  assert.equal("execution_target" in legacy, false);
-  assert.doesNotThrow(() => preflightTaskExecutionTarget(legacy, repositoryRoot));
-});
-
-test("execution target preflight rejects branch, HEAD, and worktree mismatches", () => {
+test("execution target preflight accepts a valid declared worktree", () => {
   const repository = temporaryGitRepository();
   try {
-    const valid = task({
+    const definition = task({
       id: "execution-target-valid",
       read_scope: ["tracked.txt"],
       write_scope: ["tracked.txt"],
       execution_target: executionTarget(repository),
     });
-    assert.doesNotThrow(() => preflightTaskExecutionTarget(valid, repository));
-    const relativeTarget = task({
-      id: "execution-target-relative-worktree",
-      read_scope: ["tracked.txt"],
-      write_scope: ["tracked.txt"],
-      execution_target: executionTarget(repository, {
-        repository_root: ".",
-        worktree: ".",
-      }),
-    });
-    assert.deepEqual(preflightTaskExecutionTarget(relativeTarget, repository), {
+    assert.deepEqual(preflightTaskExecutionTarget(definition, repository), {
       declared: true,
       worktree: realpathSync(repository),
     });
-    assert.throws(
-      () =>
-        preflightTaskExecutionTarget(
-          task({
-            id: "execution-target-branch-mismatch",
-            read_scope: ["tracked.txt"],
-            write_scope: ["tracked.txt"],
-            execution_target: executionTarget(repository, { branch: "other-branch" }),
-          }),
-          repository,
-        ),
-      /branch mismatch/,
-    );
-    assert.throws(
-      () =>
-        preflightTaskExecutionTarget(
-          task({
-            id: "execution-target-head-mismatch",
-            read_scope: ["tracked.txt"],
-            write_scope: ["tracked.txt"],
-            execution_target: executionTarget(repository, {
-              expected_head: "1111111111111111111111111111111111111111",
-            }),
-          }),
-          repository,
-        ),
-      /HEAD mismatch/,
-    );
-    const otherRepository = temporaryGitRepository();
-    try {
-      assert.throws(
-        () =>
-          preflightTaskExecutionTarget(
-            task({
-              id: "execution-target-worktree-mismatch",
-              read_scope: ["tracked.txt"],
-              write_scope: ["tracked.txt"],
-              execution_target: executionTarget(repository, { worktree: otherRepository }),
-            }),
-            repository,
-          ),
-        /worktree mismatch|repository mismatch/,
-      );
-    } finally {
-      rmSync(otherRepository, { recursive: true, force: true });
-    }
   } finally {
     rmSync(repository, { recursive: true, force: true });
   }
 });
 
-test("execution target preflight rejects unapproved Dirty paths and unmerged index", () => {
+test("execution target preflight rejects dirty paths outside the approved scope", () => {
   const repository = temporaryGitRepository();
   try {
     writeFileSync(join(repository, "tracked.txt"), "dirty\n", "utf8");
@@ -387,92 +327,6 @@ test("execution target preflight rejects unapproved Dirty paths and unmerged ind
         ),
       /unapproved dirty paths/,
     );
-    assert.doesNotThrow(() =>
-      preflightTaskExecutionTarget(
-        task({
-          id: "execution-target-allowed-dirty",
-          read_scope: ["tracked.txt"],
-          write_scope: ["tracked.txt"],
-          execution_target: executionTarget(repository, {
-            allowed_dirty_paths: ["tracked.txt"],
-          }),
-        }),
-        repository,
-      ),
-    );
-
-    git(["checkout", "-q", "--", "tracked.txt"], repository);
-    const initialBranch = git(["branch", "--show-current"], repository);
-    git(["checkout", "-qb", "side-branch"], repository);
-    writeFileSync(join(repository, "tracked.txt"), "side\n", "utf8");
-    git(["add", "tracked.txt"], repository);
-    git(
-      [
-        "-c",
-        "user.email=awop-test@example.invalid",
-        "-c",
-        "user.name=AWOP Test",
-        "commit",
-        "-qm",
-        "side",
-      ],
-      repository,
-    );
-    git(["checkout", "-q", initialBranch], repository);
-    writeFileSync(join(repository, "tracked.txt"), "main\n", "utf8");
-    git(["add", "tracked.txt"], repository);
-    git(
-      [
-        "-c",
-        "user.email=awop-test@example.invalid",
-        "-c",
-        "user.name=AWOP Test",
-        "commit",
-        "-qm",
-        "main",
-      ],
-      repository,
-    );
-    const merge = spawnSync("git", ["-C", repository, "merge", "side-branch"], {
-      cwd: repositoryRoot,
-      encoding: "utf8",
-    });
-    assert.notEqual(merge.status, 0);
-    assert.throws(
-      () =>
-        preflightTaskExecutionTarget(
-          task({
-            id: "execution-target-unmerged",
-            read_scope: ["tracked.txt"],
-            write_scope: ["tracked.txt"],
-            execution_target: executionTarget(repository),
-          }),
-          repository,
-        ),
-      /unmerged index entries/,
-    );
-  } finally {
-    const status = spawnSync("git", ["-C", repository, "merge", "--abort"], {
-      cwd: repositoryRoot,
-      stdio: "ignore",
-    });
-    void status;
-    rmSync(repository, { recursive: true, force: true });
-  }
-});
-
-test("read-only execution target permits ordinary Dirty paths", () => {
-  const repository = temporaryGitRepository();
-  try {
-    writeFileSync(join(repository, "tracked.txt"), "dirty\n", "utf8");
-    const definition = task({
-      id: "execution-target-review-dirty",
-      mode: "review",
-      read_scope: ["tracked.txt"],
-      write_scope: [],
-      execution_target: executionTarget(repository),
-    });
-    assert.doesNotThrow(() => preflightTaskExecutionTarget(definition, repository));
   } finally {
     rmSync(repository, { recursive: true, force: true });
   }

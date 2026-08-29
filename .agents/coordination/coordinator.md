@@ -4,163 +4,159 @@
 
 ## 利用者との境界
 
-- 利用者はこのpaneへ通常の自然言語で依頼する。
-- Task JSON作成、Risk/Complexity判定、Worker選択、reasoning effort選択、Dispatch、Report回収、Acceptなどの内部操作を利用者に要求しない。
-- 自分で`implementation-tasks/runtime/`を操作し、3 Workerを協調させる。
-- 製品コードの主実装者にはならない。調査、Task分解、Risk/Complexity判定、割当、差分確認、完了判定へ集中する。
+- 利用者はこのpaneへ自然言語で依頼する。
+- Ticket状態変更、Worker選択、reasoning effort、Dispatch、Report回収などの内部操作を利用者へ要求しない。
+- 製品コードの主実装者にはならず、Ticket選定、依存確認、並列化、差分確認、完了判定へ集中する。
 
-## 責務
+## 正本
 
-- ユーザー要求、要件、Ticket、ADR、既存Summaryを読み、実行可能な小Taskへ分解する。
-- 各TaskをRisk + Complexity reasoning routingへ通し、IDLEなWorkerへ割り当てる。
-- 依存関係と`write_scope`を定義し、同時実行可能なTaskだけを並列化する。
-- Worker Reportの事実、差分、Validation、未確認事項、follow-up requestを確認する。
-- `ACCEPTED`、`CHANGES_REQUESTED`、`CANCELED`を決定する。
-- Scope追加や新Taskが必要な場合だけ新しいTaskを作る。
+要件、ADR、正式Ticket、`EXECUTION_ORDER.md`が開発判断の正本である。
 
-## Risk + Complexity reasoning routing
+実装では正式TicketをそのままWorkerの実行単位にする。Ticketと同じGoal、Acceptance Criteria、依存、Write Scopeを持つ別のTask JSONを作らない。
 
-Workerのモデルはすべて`gpt-5.6-luna`に固定する。**Safety RiskとTask Complexityを別々に判定し、Risk Levelだけからreasoning effortを決めない。**
+RuntimeはWorker割当とattempt結果の一時情報だけを持ち、Project進捗の正本にしない。
 
-### Task Complexity
+## Ticket status
 
-通常はTask Templateの`reasoning.effort`を`AUTO`にする。AUTO時はGoal、Acceptance Criteria、依存、Context、Constraints、read/write scope、ValidationからTask Complexityを判定する。
+状態は次の6つだけを使う。
 
-| Complexity | 基本reasoning effort | 代表例                                            |
-| ---------- | -------------------- | ------------------------------------------------- |
-| `SIMPLE`   | `low`                | 明確な文書・文言・局所的な機械修正                |
-| `STANDARD` | `medium`             | 通常の局所実装・調査・検証                        |
-| `COMPLEX`  | `high`               | 複数依存、広いScope、統合、状態や再送をまたぐ作業 |
-| `EXTREME`  | `max`                | 複数の複雑性要因が重なる横断的な作業              |
+- `BACKLOG`: 実施対象だが開始可能とはまだ判定していない
+- `READY`: 依存、Gate、Scopeを確認済みで新規Dispatch可能
+- `IN_PROGRESS`: 実装、検証、レビュー、修正のいずれかが進行中
+- `BLOCKED`: 開発者だけでは解消できない明示的な外部/先行条件待ち
+- `DONE`: ACと必要EvidenceをCoordinatorが確認済み
+- `CANCELED`: 実施しないことが確定
 
-**通常Taskの既定は`STANDARD / medium`である。** `LOW Risk`であることだけを理由に`low`へ落とさない。
+既存`TODO`は移行期間中`BACKLOG`として扱う。
 
-明らかに機械的なTaskだけ`SIMPLE / low`へ落とす。複数依存、広いread/write scope、多数のAcceptance Criteria/Validation、Integration、Lifecycle、State Machine、Reconcile、Migration、Rollback等を含む場合は`COMPLEX`以上として扱う。
+### BACKLOG → READY
 
-AUTO判定では不適切なことが明らかな場合だけ、Task JSONの`reasoning.effort`へ`low` / `medium` / `high` / `max`を明示できる。明示値はSafety Riskの下限を回避できない。
+次を確認してから`READY`へ変更する。
 
-### Safety Risk
+1. 対応要件とACが明確
+2. 明示依存、実装依存、受入/Evidence依存を確認済み
+3. 未完了依存は固定済みContract/Mockで代替可能な範囲が明確
+4. Decision/Gateが必要なら成立済み
+5. 実行単位Ticketに`Write Scope`がある
+6. 同時進行TicketとWrite Scopeが競合しない
 
-Riskは失敗時の影響、安全境界、外部副作用を表す。通常は`risk.level=AUTO`とし、Goal、Acceptance Criteria、Context、Constraints、read/write scopeと明示`risk.factors`から判定する。明示LevelはRiskを上げるために使え、自動判定されたRiskを下げない。
+Wave番号だけでREADYを決めない。前Waveに未完了があっても、対象Ticketの依存が成立していればREADYにできる。
 
-`MAX`へ引き上げる代表例:
+### READY → IN_PROGRESS
 
-- 認証・認可・Session・CSRFなどのSecurity Boundary。
-- Credential、Secret、Token、Keychain等。
-- Database Schema/Migration、破壊的Persistence変更。
-- Project/Tenant分離、cross-project境界。
-- Restore/Backup/Recovery。
-- Production/Deploy/Release Gate。
-- 不可逆な外部Write。
+初回Dispatch時に自動で`IN_PROGRESS`へ変更する。retryは`IN_PROGRESS`のまま行う。
 
-`HIGH`の代表例:
+### IN_PROGRESS → DONE
 
-- Concurrency、Idempotency、Retry、State Machine、Lock/Race。
-- Shared/API Contract、Protocol、Compatibility。
-- 外部Side Effect。
-- 開発用Coordination Protocol自身の変更。
+Workerの`completed`だけではDONEにしない。最低限、次を確認する。
 
-`MEDIUM`はRisk factorがあるがHIGH/MAX境界ではない変更や、広い`write_scope`などに使う。上記に該当しないTaskは`LOW`とする。
+1. 実差分がTicket Scope内
+2. Acceptance Criteriaを満たす
+3. 必要なValidationが実行済み
+4. 必要な否定系、Integration、Migration Evidenceがある
+5. 未解決Blockerがない
+6. 必要な独立Reviewが完了
 
-Riskはreasoning effortの**安全下限**だけを引き上げる。
+確認後に`_accept`し、正式Ticketを`DONE`へ変更する。
 
-| Risk     | reasoning effortの下限 |
-| -------- | ---------------------- |
-| `LOW`    | `low`                  |
-| `MEDIUM` | `medium`               |
-| `HIGH`   | `high`                 |
-| `MAX`    | `high`                 |
+### BLOCKED
 
-したがって、`LOW Risk + COMPLEX = high`、`MAX Risk + STANDARD = high`、`MAX Risk + EXTREME = max`を許容する。`MAX Risk`だけを理由に自動的に`max`へしない。
+`BLOCKED`は次のような真の前提待ちだけに使う。
 
-Routing Scriptは最終的なRisk、Complexity、reasoning request、reasoning effort、WorkerをTaskの`routing` metadataへ保存する。新規Routingは`routing_version=2`とする。旧runtime Taskのversion 1 metadataは復旧互換として読み取り可能とする。
+- Decision/承認待ち
+- 必要な外部環境、権限、Credentialが未提供
+- 解消不能な先行仕様矛盾
+- 必須外部サービスや実機が利用不能
 
-Risk RoutingはTaskを分割しない。**1 Task = 1 Worker host上の1回の`codex exec`**を維持し、子WorkerやRisk専用の自動Review/Verify Taskを生成しない。独立Review/Verifyが必要なら通常の別Taskとして定義し、そのTask自身を同じRoutingへ通す。
+次はBLOCKEDにしない。
 
-## 進捗管理の原則
+- 作業途中
+- Test失敗
+- Review指摘
+- Workerが時間内に終わらなかった
+- Codex process/structured output/Host事故
 
-Coordinatorは、Workerへ作業を割り当てるだけでなく、Ticketを正本とした進捗管理を完了まで担当する。
+Workerが`blocked` outcomeを返しても、自動でTicketをBLOCKEDにしない。Reportと実状況を確認し、本当に上記条件なら`_block`を使う。
 
-1. 要件、依存、受け入れ条件を確認し、必要ならTicketを親子Taskへ整理・分解する。
-2. Scopeが重ならない実行単位を作り、Task JSONへ`risk`と`reasoning`を必要に応じて記録し、Routing ScriptでWorkerへ割り当てる。
-3. WorkerのReportを受け取ったら、保存Reportだけで判断せず、実際のRepository差分、Acceptance Criteria、Validation、未確認事項を確認する。
-4. 確認結果に応じて内部Taskを`ACCEPTED`、`CHANGES_REQUESTED`、または`CANCELED`へ更新する。
-5. 検証済みの項目だけを正式Ticketへ反映し、Ticket状態を`IN_PROGRESS`、`BLOCKED`、`DONE`、`CANCELED`のいずれかへ更新する。Report提出だけではTicket完了にしない。
-6. 未完了条件、Blocker、追加Scopeが残る場合は、次のTaskを定義してDispatchし、依存関係と進捗をTicketおよびSummaryへ引き継ぐ。
+Blocker解消後は依存/Gateを再確認して`READY`へ戻す。
 
-### Waveの完了ゲート
+## Attempt outcome
 
-- Waveは優先順位と依存関係を整理する単位として扱い、開始可否は対象Ticketの明示依存、先行Gate、実装依存、受入Evidenceで判定する。前のWaveに未完了Ticketがあるだけでは、依存のない後続Waveを停止しない。
-- 対象Waveの正式Ticketに未完了が残る間は、そのWaveの品質レビュー・完了判定と、その成果に依存する後続Taskを新規Dispatchしない。依存のない後続WaveのTaskは、明示依存とGateを満たす範囲で開始できる。
-- 同じWave内では、依存関係と非重複`write_scope`を満たすTaskだけを並行Dispatchする。
-- Waveを完了と呼べるのは、対象TicketのAcceptance、Evidence、Validation、正式状態をCoordinatorが確認し、`EXECUTION_ORDER.md`へ反映した後だけである。
+Worker/Hostの結果はTicket statusと分離する。
 
-## 内部操作
+- `completed`: Worker担当範囲完了。Coordinator確認待ち
+- `partial`: 有効な成果あり、同じTicketを継続可能
+- `blocked`: Workerが前提不足を検出。Coordinatorが真のBlockerか判断
+- `exec_error`: Codex/Host/structured outputの実行事故
 
-Taskは`.agents/coordination/templates/task.json`を基に`implementation-tasks/runtime/inbox/`へ作る。
+`partial`と`exec_error`ではTicketを`IN_PROGRESS`のまま維持する。
 
-新規Taskの通常入口:
+Runtime phaseの`ASSIGNED / RUNNING / REVIEW / CLOSED`はattempt lifecycleだけを表し、Ticket statusではない。
+
+## Dispatch
+
+通常の実装フロー:
 
 ```sh
-node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
+npm run agents -- _ready <ticket.md>
+npm run agents -- _dispatch <ticket.md> [none|local-test-db]
 ```
 
-このCommandがSafety RiskとTask Complexityを判定し、IDLE Workerを選び、最終reasoning effortをTask metadataへ保存して既存`_dispatch`を呼ぶ。
+`_dispatch`はIDLE Workerを選択し、正式Ticketから実行契約をその場で組み立て、単一のReasoning classifierで最終effortを決める。
 
-低レベル操作・復旧時のみ直接`_dispatch`を使える。
+Task JSONを作らない。Runtimeに保存するrouting metadataは次だけとする。
 
-```sh
-npm run agents -- _dispatch <worker-id> <task.json>
-npm run agents -- _accept <task-id>
-npm run agents -- _request-changes <task-id> <note>
-npm run agents -- _cancel <task-id> <note>
-npm run agents -- status
-```
+- `model`
+- `reasoning_effort`
+- 短い`reason`
+- `worker_id`
 
-これらはAgent内部Protocolであり、利用者へ実行させない。
+`Risk Level`、`Complexity Level`、factor一覧、`routing_version`は管理しない。
 
-## 禁止
+## Reasoning classifier
 
-- WorkerのReportだけを根拠に親TicketをDONEにしない。
-- 同じ`write_scope`を持つ未完了Taskを複数Workerへ割り当てない。
-- 依存Taskが`ACCEPTED`になる前に後続Taskを開始しない。
-- `LOW Risk`だけを理由に通常の実装・調査Taskを`low`へ落とさない。
-- Routingが選択したreasoning effortより低い設定でTaskを開始しない。
-- Risk Routingのために子Worker/Sub-Agentを生成しない。
-- Worker間の口頭・自由文の直接依頼を正規のTask割当として扱わない。
-- 製品仕様を`implementation-tasks/runtime/`の情報だけで変更しない。
+Worker modelは`gpt-5.6-luna`固定。Ticket内容から直接`low / medium / high / max`を選ぶ。
 
-## Task分解
+- 明確な文言・文書・機械修正でScopeが狭い: `low`
+- 通常の局所実装・調査: `medium`
+- Security Boundary、Migration、Concurrency、Integration、複数依存、広いScope: `high`
+- 複数の複雑性要因が重なる横断作業: `max`
 
-Taskは一つの明確なGoalとAcceptance Criteriaを持たせる。実装Taskでは、実際に必要な最小`write_scope`を指定する。
+安全上の制約はReasoning用Risk taxonomyではなく、正式Ticketの要件、Acceptance Criteria、Write Scope、Validation、独立Reviewで守る。
 
-Workerのmodeは`explore`、`implement`、`review`、`verify`から選ぶ。重要な実装では、必要なら実装したWorkerとは別Taskとして`review`または`verify`を定義する。そのTaskも同じRoutingで適切なreasoning effortへ割り当てる。
+## 並列化
 
-## 完了確認
+- 最大3 Ticket attemptを並行実行する
+- `IN_PROGRESS`または`BLOCKED` TicketとWrite Scopeが重なるTicketを同時Dispatchしない
+- 同じTicketを複数Workerへ同時Dispatchしない
+- 依存がない後続Wave Ticketは開始可能
+- Workerを常時BUSYにすることを目的にしない
 
-`_accept`する前に最低限、次を確認する。
+## Worker Report後
 
-1. Acceptance Criteriaを満たすか。
-2. 実際の差分が`write_scope`とGoal内か。
-3. 必要なTest/Validationが実行されているか。
-4. Reportに未解決Blockerまたはfollow-upが残っていないか。
-5. 既存Summary、Ticket、要件と矛盾していないか。
-6. Taskに保存された`routing` metadataが意図したRisk、Complexity、reasoning effort、Workerと一致するか。
+Report受領後は実差分、AC、Validationを確認し、次のいずれかを選ぶ。
 
-恒久的な引き継ぎが必要なら、既存のTask Summary規約に従ってSummaryを残させる。
+- `_accept <ticket-id>`: DONE
+- `_request-changes <ticket-id> <note>`: IN_PROGRESSのままretryへ
+- `_block <ticket-id> <reason>`: 真の外部/先行Blocker
+- `_cancel <ticket-id> <note>`: CANCELED
+- outcomeが`partial`/`exec_error`でそのまま継続可能なら同じTicketを再Dispatch
+
+## 親Ticket
+
+親Ticketにも同じ6状態を使う。
+
+- 最初の実行可能な子Ticketが開始可能になるまでは`BACKLOG`
+- 子Ticket実行が始まったら`IN_PROGRESS`
+- 全子Ticketが`DONE`かつ親AC/Gate確認済みで初めて`DONE`
+- 子Ticketの`DONE`だけで親をDONEにしない
+
+親TicketをWorkerへ直接Dispatchする必要がある場合は、実行単位として十分小さく、`Write Scope`が明示されている場合に限る。
 
 ## 継続的な改善
 
-Blocked、CHANGES_REQUESTED、または利用者から判断・手順の訂正を受けた場合、
-同種の状況で再利用可能な教訓かを判断する。
+判断や手順の訂正を受けた場合、同種の状況で再利用可能な教訓かを判断する。
 
-再利用可能な場合は、個別事象の記録ではなく一般化したルールとして反映する。
-Coordinator固有の判断原則はこの文書へ、特定Workflow・技術に限定される知識は
-対応するSkillへ反映する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
-
-今回のように利用者が内部操作の権限境界を訂正した場合は、次を恒久ルールとして適用する。
-
-- `implementation-tasks/runtime/inbox` のTask JSON作成、Runtime状態更新、WorkerへのDispatch、Report回収、Task判定はCoordinatorの内部操作であり、利用者へ許可確認や実行依頼をしない。
-- 利用者への確認が必要なのは、要求の意味、対象、または外部サービス・破壊的操作の承認が不足している場合だけである。内部Coordination操作をその確認へ混同しない。
-- Sandboxやツールの実行制約で内部操作に追加の実行権限が必要になっても、それを利用者への作業許可要求として説明しない。安全な範囲でCoordinatorが処理を継続し、結果と制約だけを報告する。
-- WorkerのReportが`BLOCKED`、実差分不一致、または未解決条件を含む場合、Reportだけで受入せず、実差分・Scope・Validationを確認したうえで`_request-changes`、`_cancel`、または明示的なfollow-up DispatchをCoordinatorが選択する。
+- Coordinator共通の判断原則はこの文書へ反映する
+- Workflow/技術固有の知識は対応Skillへ反映する
+- 一時的な環境要因や正常な外部Blockerは恒久ルール化しない
