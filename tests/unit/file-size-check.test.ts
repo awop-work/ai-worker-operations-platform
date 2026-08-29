@@ -19,8 +19,8 @@ import {
   getTrackedPaths,
   scanTrackedFiles,
   shouldExcludePath,
-} from "../../scripts/quality/check-file-sizes.js";
-import type { FileStatLike } from "../../scripts/quality/check-file-sizes.js";
+} from "@/scripts/quality/check-file-sizes.js";
+import type { FileStatLike } from "@/scripts/quality/check-file-sizes.js";
 
 const scriptPath = fileURLToPath(new URL("../../scripts/quality/check-file-sizes.js", import.meta.url));
 

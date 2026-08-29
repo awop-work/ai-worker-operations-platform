@@ -7,17 +7,17 @@ import type {
   PrismaClient,
 } from "@prisma/client";
 
-import { ApplicationSessionService } from "../../src/auth/application-session.js";
+import { ApplicationSessionService } from "@/src/auth/application-session.js";
 import {
   APPLICATION_SESSION_HMAC_PURPOSE,
   type HmacKeyResolver,
-} from "../../src/auth/application-session-store.js";
+} from "@/src/auth/application-session-store.js";
 import {
   OAUTH_STATE_HMAC_PURPOSE,
   OAUTH_STATE_TTL_MS,
   PrismaOAuthStateStore,
-} from "../../src/auth/oauth-state-store.js";
-import { createApplicationSessionRuntime } from "../../src/auth/application-session-runtime.js";
+} from "@/src/auth/oauth-state-store.js";
+import { createApplicationSessionRuntime } from "@/src/auth/application-session-runtime.js";
 
 type SessionCreateArgs = Readonly<{
   data: Prisma.ApplicationSessionUncheckedCreateInput;

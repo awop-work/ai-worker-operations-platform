@@ -26,12 +26,12 @@ import {
   validateTaskDefinition,
   type CoordinationState,
   type TaskDefinition,
-} from "../../scripts/agents/coordination-lib.js";
-import { resolveRepositoryRoot } from "../../scripts/agents/coordination.js";
+} from "@/scripts/agents/coordination-lib.js";
+import { resolveRepositoryRoot } from "@/scripts/agents/coordination.js";
 import {
   loadTicket,
   parseTicketMarkdown,
-} from "../../scripts/agents/ticket.js";
+} from "@/scripts/agents/ticket.js";
 
 const repositoryRoot = resolveRepositoryRoot();
 const coordinationScript = fileURLToPath(new URL("../../scripts/agents/coordination.js", import.meta.url));
@@ -115,6 +115,87 @@ test("runtime state keeps only workers and Ticket attempts", () => {
   assert.deepEqual(state.attempts, {});
   assert.equal("tasks" in state, false);
   assert.doesNotThrow(() => validateState(state));
+});
+
+test("startup validation ignores closed and foreign worktree attempts", () => {
+  const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-stale-ticket-runtime-"));
+  const state = createInitialState("2026-08-29T00:00:00.000Z");
+  state.attempts["AWOP-99-04"] = {
+    ticket_id: "AWOP-99-04",
+    ticket_path: "implementation-tasks/runtime/removed-closed-ticket.md",
+    phase: "CLOSED",
+    assigned_worker: "worker-1",
+    attempt: 1,
+    outcome: "completed",
+    last_report: null,
+    feedback: null,
+    environment_profile: "none",
+    created_at: "2026-08-29T00:00:00.000Z",
+    updated_at: "2026-08-29T00:00:00.000Z",
+  };
+  state.attempts["AWOP-99-05"] = {
+    ticket_id: "AWOP-99-05",
+    ticket_path: "implementation-tasks/runtime/removed-foreign-ticket.md",
+    phase: "REVIEW",
+    assigned_worker: "worker-1",
+    attempt: 1,
+    outcome: "blocked",
+    last_report: null,
+    feedback: "foreign worktree attempt",
+    environment_profile: "none",
+    execution_target: {
+      repository_root: "/private/tmp/awop-foreign-worktree",
+      worktree: "/private/tmp/awop-foreign-worktree",
+      branch: "codex/foreign-worktree",
+      expected_head: "0000000000000000000000000000000000000000",
+      allowed_dirty_paths: [],
+    },
+    created_at: "2026-08-29T00:00:00.000Z",
+    updated_at: "2026-08-29T00:00:00.000Z",
+  };
+  writeFileSync(join(runtimeRoot, "state.json"), JSON.stringify(state), "utf8");
+
+  try {
+    const result = runCoordination(runtimeRoot, "coordinator", ["_validate"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /coordination state valid/);
+  } finally {
+    rmSync(runtimeRoot, { recursive: true, force: true });
+  }
+});
+
+test("startup validation still rejects a missing Ticket for the current worktree", () => {
+  const runtimeRoot = mkdtempSync(join(tmpdir(), "awop-current-ticket-runtime-"));
+  const state = createInitialState("2026-08-29T00:00:00.000Z");
+  state.attempts["AWOP-99-06"] = {
+    ticket_id: "AWOP-99-06",
+    ticket_path: "implementation-tasks/runtime/removed-current-ticket.md",
+    phase: "RUNNING",
+    assigned_worker: "worker-1",
+    attempt: 1,
+    outcome: null,
+    last_report: null,
+    feedback: null,
+    environment_profile: "none",
+    execution_target: {
+      repository_root: repositoryRoot,
+      worktree: repositoryRoot,
+      branch: git(["branch", "--show-current"], repositoryRoot),
+      expected_head: git(["rev-parse", "HEAD"], repositoryRoot),
+      allowed_dirty_paths: [],
+    },
+    created_at: "2026-08-29T00:00:00.000Z",
+    updated_at: "2026-08-29T00:00:00.000Z",
+  };
+  writeFileSync(join(runtimeRoot, "state.json"), JSON.stringify(state), "utf8");
+
+  try {
+    const result = runCoordination(runtimeRoot, "coordinator", ["_validate"]);
+    assert.notEqual(result.status, 0);
+    assert.match(`${result.stdout}\n${result.stderr}`, /removed-current-ticket\.md/);
+  } finally {
+    rmSync(runtimeRoot, { recursive: true, force: true });
+  }
 });
 
 test("formal Ticket parser normalizes legacy TODO to BACKLOG", () => {

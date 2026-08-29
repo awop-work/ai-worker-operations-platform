@@ -11,7 +11,7 @@ import {
   stopProcessGroup,
   waitForProcessExit,
   waitForProcessGroupExit,
-} from "../../scripts/spikes/awop-05-01-process-control/index.js";
+} from "@/scripts/spikes/awop-05-01-process-control/index.js";
 
 const activeGroups = new Set<number>();
 const SYNTHETIC_READY_TOKEN = "AWOP_TEST_READY";

@@ -6,14 +6,14 @@ import {
   assertStateMachineCases,
   StateMachineHarnessError,
   runStateMachineCases,
-} from "../../src/shared/state-machine-test-harness.js";
+} from "@/src/shared/state-machine-test-harness.js";
 import type {
   StateMachineAccepted,
   StateMachineHarnessOptions,
   StateMachineRejected,
   StateMachineTestCase,
   StateMachineTransition,
-} from "../../src/shared/state-machine-test-harness.js";
+} from "@/src/shared/state-machine-test-harness.js";
 
 type State = {
   status: "idle" | "running";

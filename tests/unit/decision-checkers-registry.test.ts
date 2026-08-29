@@ -19,8 +19,8 @@ import {
   validateTraceabilityRows,
   validateTraceabilityTestCase,
   validateRequirementSource,
-} from "../../implementation-tasks/13-decisions/check-traceability.js";
-import type { TraceabilityTestCase } from "../../implementation-tasks/13-decisions/check-traceability.js";
+} from "@/implementation-tasks/13-decisions/check-traceability.js";
+import type { TraceabilityTestCase } from "@/implementation-tasks/13-decisions/check-traceability.js";
 
 const validExecutionContract = {
   executionClass: "AUTOMATED",

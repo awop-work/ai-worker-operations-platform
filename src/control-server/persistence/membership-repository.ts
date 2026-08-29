@@ -17,8 +17,8 @@ import {
 import {
   type PayloadDigest,
   type RestoreGeneration,
-} from "../../shared/contracts.js";
-import type { SafeLogAttributes } from "../../shared/structured-logging.js";
+} from "@/src/shared/contracts.js";
+import type { SafeLogAttributes } from "@/src/shared/structured-logging.js";
 
 export const MEMBERSHIP_ROLES = [
   "PROJECT_ADMIN",

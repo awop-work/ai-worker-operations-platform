@@ -7,7 +7,7 @@ import {
   GenerationFenceError,
   type GenerationFenceTransaction,
   withGenerationFence,
-} from "../../src/control-server/persistence/generation-fence.js";
+} from "@/src/control-server/persistence/generation-fence.js";
 
 function createTransaction(currentGeneration: unknown): {
   transaction: GenerationFenceTransaction;

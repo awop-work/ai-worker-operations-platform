@@ -7,7 +7,7 @@ import {
   ConfigurationError,
   readHttpOrigin,
   toSafeConfigurationMessage,
-} from "../../src/shared/runtime-configuration.js";
+} from "@/src/shared/runtime-configuration.js";
 
 const runnerEntry = fileURLToPath(
   new URL("../../src/local-runner/main.js", import.meta.url),

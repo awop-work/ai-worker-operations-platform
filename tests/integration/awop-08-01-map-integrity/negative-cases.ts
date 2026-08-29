@@ -13,8 +13,8 @@ import {
   validateMapVersionNodeGraph,
   validateTaskImpact,
   validateTaskImpactPhaseTransition,
-} from "../../../src/control-server/persistence/map-constraints.js";
-import { createProjectContext } from "../../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/map-constraints.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
   database,
   execute,

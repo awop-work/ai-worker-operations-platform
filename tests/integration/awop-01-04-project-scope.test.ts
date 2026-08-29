@@ -9,7 +9,7 @@ import {
   createProjectContext,
   projectScopeWhere,
   withProjectScope,
-} from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context.js";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 

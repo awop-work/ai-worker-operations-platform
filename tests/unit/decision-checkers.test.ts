@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/triple-slash-reference */
 /// <reference path="./decision-checkers-registry.test.ts" />
-/// <reference path="./decision-checkers-ticket-effort.test.ts" />
 /* eslint-enable @typescript-eslint/triple-slash-reference */
 
 import assert from "node:assert/strict";
@@ -11,7 +10,7 @@ import {
   detectDependencyCycles,
   extractDependencyReferences,
   validateDecisionReferences,
-} from "../../implementation-tasks/13-decisions/check-traceability.js";
+} from "@/implementation-tasks/13-decisions/check-traceability.js";
 import {
   buildDecisionHash,
   expandAcceptanceTargets,
@@ -21,12 +20,12 @@ import {
   isOpenDecisionHash,
   resolveTicketId,
   validateApprovedDecision,
-} from "../../implementation-tasks/13-decisions/decision-check-utils.js";
+} from "@/implementation-tasks/13-decisions/decision-check-utils.js";
 import type {
   ApprovalHistoryRow,
   DecisionDefinitionFields,
-} from "../../implementation-tasks/13-decisions/decision-check-utils.js";
-import type { TicketRecord } from "../../implementation-tasks/13-decisions/check-traceability.js";
+} from "@/implementation-tasks/13-decisions/decision-check-utils.js";
+import type { TicketRecord } from "@/implementation-tasks/13-decisions/check-traceability.js";
 
 const definitionFields: DecisionDefinitionFields = {
   owner: "Product責任者",

@@ -6,7 +6,7 @@ import {
   parseCorrelationContext,
   validateCorrelationContext,
   type CorrelationContextField,
-} from "../../src/shared/correlation-context.js";
+} from "@/src/shared/correlation-context.js";
 
 function validContext(): Record<string, string> {
   return {
