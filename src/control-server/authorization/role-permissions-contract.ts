@@ -1,7 +1,7 @@
 import {
   parseProjectId,
   type ProjectId,
-} from "../../shared/contracts.js";
+} from "@/src/shared/contracts";
 
 /**
  * The D0 catalog is intentionally finite.  Adding a role or operation is a

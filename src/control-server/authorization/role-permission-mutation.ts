@@ -6,7 +6,7 @@ import {
   type ProjectAuthorizationAllowed,
   type ProjectAuthorizationDecision,
   type ProjectAuthorizationSession,
-} from "./project-authorization.js";
+} from "@/src/control-server/authorization/project-authorization";
 import {
   evaluateProjectAdminSafety,
   parseProjectOperation,
@@ -20,12 +20,12 @@ import {
   type ProjectPermissionMatrix,
   type ProjectRole,
   type ProjectRolePermissionRecord,
-} from "./role-permissions-contract.js";
+} from "@/src/control-server/authorization/role-permissions-contract";
 import {
   validateAuditEventContext,
   type AuditEventContext,
-} from "../persistence/audit-context.js";
-import { assertCurrentGeneration } from "../persistence/generation-fence.js";
+} from "@/src/control-server/persistence/audit-context";
+import { assertCurrentGeneration } from "@/src/control-server/persistence/generation-fence";
 import {
   MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE,
   MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE,
@@ -35,19 +35,19 @@ import {
   type MembershipAuditAppendPort,
   type MembershipRecord,
   type MembershipRoleChangeInput,
-} from "../persistence/membership-repository.js";
+} from "@/src/control-server/persistence/membership-repository";
 import {
   projectScopeWhere,
   type ProjectContext,
-} from "../persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context";
 import {
   parseProjectId,
   parseRestoreGeneration,
   type PayloadDigest,
   type ProjectId,
   type RestoreGeneration,
-} from "../../shared/contracts.js";
-import type { SafeLogAttributes } from "../../shared/structured-logging.js";
+} from "@/src/shared/contracts";
+import type { SafeLogAttributes } from "@/src/shared/structured-logging";
 
 export const PROJECT_PERMISSION_AUDIT_EVENT_KIND = "STATE_CHANGE" as const;
 export const PROJECT_PERMISSION_AUDIT_SUBJECT_KIND =

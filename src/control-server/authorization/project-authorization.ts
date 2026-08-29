@@ -1,10 +1,10 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
-import type { AuthenticatedApplicationSession } from "../../auth/application-session.js";
+import type { AuthenticatedApplicationSession } from "@/src/auth/application-session";
 import {
   parseProjectId,
   type ProjectId,
-} from "../../shared/contracts.js";
+} from "@/src/shared/contracts";
 import {
   assertProjectRolePermissionProjectScope,
   parseProjectOperation,
@@ -12,15 +12,15 @@ import {
   type ProjectOperation,
   type ProjectRole,
   type ProjectRolePermissionRecord,
-} from "./role-permissions-contract.js";
+} from "@/src/control-server/authorization/role-permissions-contract";
 import {
   createProjectContext,
   type ProjectContext,
-} from "../persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context";
 import {
   createRolePermissionRepository,
   type RolePermissionReadPort,
-} from "../persistence/role-permission-repository.js";
+} from "@/src/control-server/persistence/role-permission-repository";
 
 export const PROJECT_AUTHORIZATION_ALLOWED_OUTCOME = "ALLOWED" as const;
 export const PROJECT_AUTHORIZATION_DENIED_OUTCOME = "DENIED" as const;
