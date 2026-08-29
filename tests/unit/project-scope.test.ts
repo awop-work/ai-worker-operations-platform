@@ -10,8 +10,8 @@ import {
   evaluateProjectScope,
   isProjectScopeAuditInput,
   parseProjectScopeAuditInput,
-} from "../../src/control-server/authorization/project-scope.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/authorization/project-scope.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const principal = createProjectScopePrincipal({
   actorKind: "USER",

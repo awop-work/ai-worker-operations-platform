@@ -1,12 +1,12 @@
 import {
   AUDIT_ACTOR_KINDS,
   type AuditActorKind,
-} from "../persistence/audit-context.js";
+} from "@/src/control-server/persistence/audit-context.js";
 import {
   PROJECT_SCOPE_ERROR_CODE,
   requireProjectContext,
   type ProjectContext,
-} from "../persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context.js";
 import {
   parseProjectOperation,
   type ProjectOperation,
@@ -16,7 +16,7 @@ import {
   parseProjectId,
   type ProjectId,
   type RestoreGeneration,
-} from "../../shared/contracts.js";
+} from "@/src/shared/contracts.js";
 
 /**
  * D0 is the common, side-effect-free contract for every Project-scoped
