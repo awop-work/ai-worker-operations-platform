@@ -59,6 +59,8 @@ Workerの`completed`だけではDONEにしない。最低限、次を確認す�
 
 確認後に`_accept`し、正式Ticketを`DONE`へ変更する。
 
+Runtimeは一時情報なので、Runtime resetやschema移行でattempt recordが失われていても、それだけを受け入れBlockerにしない。正式Ticketが`IN_PROGRESS`で、上記6項目をRepositoryの実差分とEvidenceから再確認できた場合は`_accept`で復旧受け入れできる。Runtime attemptが残っている場合は、従来どおり`REVIEW`かつ`completed`であることを要求する。
+
 ### BLOCKED
 
 `BLOCKED`は次のような真の前提待ちだけに使う。
