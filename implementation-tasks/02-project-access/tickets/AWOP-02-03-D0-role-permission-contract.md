@@ -1,6 +1,6 @@
 # AWOP-02-03-D0: Role／Permission契約とSchema
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.3
@@ -23,10 +23,10 @@ Project単位の標準Role、有限Operation catalog、既定Permissionと最後
 
 ## 対象
 
-- [ ] `ProjectRole`と`ProjectRolePermission`のProject境界、Role／Operationの有限値、Versionを定義する
-- [ ] Project作成と既存Project Backfillで標準3 RoleとADR 0007の既定Permissionを表現できるSchema契約を定義する
-- [ ] 最後のAdminが管理Operationを失う変更を拒否する不変条件を契約へ含める
-- [ ] Unknown Role／Operation、Project越境、負のVersion、既存Project不整合を拒否するUnit Testを追加する
+- [x] `ProjectRole`と`ProjectRolePermission`のProject境界、Role／Operationの有限値、Versionを定義する
+- [x] Project作成と既存Project Backfillで標準3 RoleとADR 0007の既定Permissionを表現できるSchema契約を定義する
+- [x] 最後のAdminが管理Operationを失う変更を拒否する不変条件を契約へ含める
+- [x] Unknown Role／Operation、Project越境、負のVersion、既存Project不整合を拒否するUnit Testを追加する
 
 ## 対象外
 
@@ -35,15 +35,15 @@ Project単位の標準Role、有限Operation catalog、既定Permissionと最後
 
 ## 受け入れ条件
 
-- [ ] 標準3 Roleと8 Operationの契約が一意に定義され、未知値をfail-closedで拒否する
-- [ ] 前方Migrationと既存Project Backfillの一貫性、Project複合境界、Version不変条件が確認できる
-- [ ] Admin安全床の拒否が副作用なしで表現できる
+- [x] 標準3 Roleと8 Operationの契約が一意に定義され、未知値をfail-closedで拒否する
+- [x] 前方Migrationと既存Project Backfillの一貫性、Project複合境界、Version不変条件が確認できる
+- [x] Admin安全床の拒否が副作用なしで表現できる
 
 ## 検証
 
-- [ ] Unit Test：Role／Operation catalog、既定Matrix、未知値、Version、最後のAdmin安全床
-- [ ] Prisma Schema validationとMigration構文確認
-- [ ] 専用DBが利用可能な環境でMigration／Backfillを確認する
+- [x] Unit Test：Role／Operation catalog、既定Matrix、未知値、Version、最後のAdmin安全床
+- [x] Prisma Schema validationとMigration構文確認
+- [x] 専用DBが利用可能な環境でMigration／Backfillを確認する
 
 ## 実装メモ
 

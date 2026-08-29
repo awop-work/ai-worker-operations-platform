@@ -68,10 +68,11 @@ Workerの`completed`だけではDONEにしない。最低限、次を確認す�
 4. 必要な否定系、Integration、Migration Evidenceがある
 5. 未解決Blockerがない
 6. 必要な独立Reviewが完了
+7. 正式Ticketの「対象」「受け入れ条件」「検証」チェックボックスをEvidenceと突合し、確認済みの項目だけを`[x]`にする
 
-確認後に`_accept`し、正式Ticketを`DONE`へ変更する。
+チェックボックスの確認と更新はステータス変更の代用ではなく、受入Evidenceの記録として必ず行う。未確認または対象外の項目は`[ ]`のままにする。上記を確認後に`_accept`し、正式Ticketを`DONE`へ変更する。
 
-Runtimeは一時情報なので、Runtime resetやschema移行でattempt recordが失われていても、それだけを受け入れBlockerにしない。正式Ticketが`IN_PROGRESS`で、上記6項目をRepositoryの実差分とEvidenceから再確認できた場合は`_accept`で復旧受け入れできる。Runtime attemptが残っている場合は、従来どおり`REVIEW`かつ`completed`であることを要求する。
+Runtimeは一時情報なので、Runtime resetやschema移行でattempt recordが失われていても、それだけを受け入れBlockerにしない。正式Ticketが`IN_PROGRESS`で、上記7項目をRepositoryの実差分とEvidenceから再確認できた場合は`_accept`で復旧受け入れできる。Runtime attemptが残っている場合は、従来どおり`REVIEW`かつ`completed`であることを要求する。
 
 ### BLOCKED
 
