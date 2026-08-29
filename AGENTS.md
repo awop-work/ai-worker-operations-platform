@@ -51,9 +51,14 @@ CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認して�
 司令塔1とTask実行者3で並列開発するときは、`.agents/coordination/README.md`のProtocolを使う。この仕組みは開発環境専用であり、製品の`requirements/`や本番Task/Execution仕様には含めない。
 
 - Agent IDは`coordinator`、`worker-1`、`worker-2`、`worker-3`の4つだけとする。
-- WorkerはCoordinatorが`implementation-tasks/runtime`へDispatchしたTaskだけを実行し、Worker同士で直接Taskを依頼しない。
-- 一つのWorkerはActive Taskを一つだけ持つ。
-- 未完了の実装Task同士で`write_scope`を重複させない。Scope追加が必要ならCoordinatorへ返す。
-- `explore`、`review`、`verify` Taskは読み取り専用とする。
-- WorkerのReport後も、Coordinatorが`ACCEPTED`または`CANCELED`にするまで当該`write_scope`を予約済みとして扱う。
-- `implementation-tasks/runtime`はローカル一時状態でありGitへ追加しない。恒久的な引き継ぎは既存のTask Summaryへ残す。
+- 正式Ticket markdownを実装実行単位とし、同内容の内部Task JSONを作らない。
+- Ticket statusは`BACKLOG / READY / IN_PROGRESS / BLOCKED / DONE / CANCELED`だけを使い、Project進捗の唯一の正本とする。
+- WorkerはCoordinatorが割り当てた正式Ticketだけを実行し、Worker同士で直接作業を依頼しない。
+- 一つのWorkerはActive Ticket attemptを一つだけ持つ。
+- `IN_PROGRESS`または`BLOCKED` Ticket同士で`Write Scope`を重複させない。Scope追加が必要ならCoordinatorへ返す。
+- Worker outcomeの`completed / partial / blocked`とHost outcomeの`exec_error`はTicket statusとは別のattempt結果として扱う。
+- `partial`、`exec_error`、Test失敗、Review指摘だけではTicketを`BLOCKED`にしない。
+- Workerが`blocked`を返しても、Coordinatorが外部/先行条件待ちと確認するまでTicketは`IN_PROGRESS`のままとする。
+- reasoning effortはTicket内容から単一classifierで`low / medium / high / max`を選ぶ。Risk Level、Complexity Level、routing versionを別管理しない。
+- WorkerのReport後も、Coordinatorが差分、AC、Validationを確認してTicket状態を決める。
+- `implementation-tasks/runtime`はWorker割当とattempt outcomeのローカル一時状態でありGitへ追加しない。恒久的な進捗は正式Ticket、引き継ぎは既存Task Summaryへ残す。

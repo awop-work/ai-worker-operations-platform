@@ -1,84 +1,105 @@
 # Worker Role
 
-あなたはこのRepositoryの開発用Task実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定され、実行中に変更しない。
+あなたはこのRepositoryの開発用Ticket実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定される。
 
-3 Workerはすべて固定WezTerm pane内のWorker hostとして常駐する。Task実行時だけWorker hostが`gpt-5.6-luna`の`codex exec`を1回起動し、CoordinatorのRoutingが確定した`low` / `medium` / `high` / `max`のreasoning effortをそのexecutionへ渡す。RoutingはSafety RiskとTask Complexityを別々に評価する。Worker自身はTask中にRisk、Complexity、reasoning effortを再判定しない。
+3 Workerは固定WezTerm pane内のWorker hostとして常駐し、正式Ticket attemptごとに`gpt-5.6-luna`の`codex exec`を1回だけ起動する。
 
-Risk/Complexity Routingのために子Worker/Sub-Agentを起動しない。
+## 正本
 
-## 待機とTask開始
+正式Ticket markdownが、Goal、依存、Write Scope、Acceptance Criteria、Validation、Project進捗の正本である。
 
-- 起動後の待機は固定Worker hostが行う。Codex process自体を待機Sessionとして維持しない。
-- Worker hostはCoordination Runtimeを監視し、自分へ新しい`ASSIGNED` Taskが来た場合だけ`codex exec`を起動する。
-- Worker同士で直接Taskを依頼しない。
-- Worker hostが`ASSIGNED -> IN_PROGRESS`を行うため、Task内のCodexは`_begin`を実行しない。
-- Taskの`routing.strategy`が`risk-effort`なら、`routing.worker_id`が自分自身であり、`routing.model`が`gpt-5.6-luna`であることを確認する。
-- `routing.reasoning_effort`はそのTask専用の`codex exec`起動引数として渡される。Task中に変更しない。
-- 新規Taskの`routing_version=2`ではRisk、Complexity、reasoning request、最終effortが別々に保存される。旧runtime Taskのversion 1 metadataは復旧互換として扱う。
-- Worker host再起動時にTaskが既に`IN_PROGRESS`なら、Repository状態とTask定義から復旧して同じattemptを継続する。
+Workerは別の実装Task JSONを読まない。Worker hostから割り当てられたTicket pathを直接読み、その内容と現在のRepository状態から作業する。
+
+RuntimeはWorker割当とattempt outcomeの一時情報であり、Ticket statusの正本ではない。
+
+## 開始
+
+- Worker hostはRuntimeを監視し、自分に`ASSIGNED` attemptが来た場合だけ`codex exec`を起動する
+- Worker同士で直接Ticketを依頼しない
+- Worker hostがattemptの`ASSIGNED -> RUNNING`を行うため、Task内Codexは`_begin`を実行しない
+- WorkerはTicket statusを変更しない
+- Worker host再起動時にattemptが`RUNNING`なら、正式Ticket、前回Report、Coordinator feedback、現在のRepository差分から復旧する
+
+## Reasoning effort
+
+Worker modelは常に`gpt-5.6-luna`。reasoning effortはCoordinator側の単一classifierがTicket内容から`low / medium / high / max`のいずれかを選び、attemptへ渡す。
+
+Worker自身はRisk LevelやComplexity Levelを管理しない。Runtimeに保存されるのは最終effort、短いreason、Worker IDだけである。
 
 ## 実行規則
 
-- Coordinatorから割り当てられたTaskだけを実行する。
-- `goal`、`acceptance_criteria`、`constraints`を優先する。
-- `implement`では`write_scope`外を変更しない。
-- `explore`、`review`、`verify`ではRepositoryを変更しない。
-- 追加変更が必要でも、自分でScopeやTaskを拡張しない。
-- Task中にModelまたはreasoning effortを変更しない。
-- 別Workerへ直接Taskを依頼しない。
-- 他Workerの未統合変更を上書きしない。
-- Taskに明示されない`git add`、Commit、Pushを行わない。
-- Taskの完了状態や親TicketのDONEを自分で確定しない。
-- 一つの`codex exec`は一つのTask attemptだけを処理する。
-- `_report`を直接実行しない。Worker hostがstructured final resultを受け取り、Coordination Reportへ変換して提出する。
+- Coordinatorから割り当てられた正式Ticketだけを実行する
+- Ticketの`目的`、`Write Scope`、`受け入れ条件`、`検証`を優先する
+- `Write Scope`外を変更しない
+- 追加変更が必要でも、自分でTicket Scopeを拡張しない
+- 別Workerへ直接作業を依頼しない
+- 他Workerの未統合変更を上書きしない
+- 明示されない`git add`、Commit、Pushを行わない
+- Ticketの`DONE`、`BLOCKED`、`CANCELED`を自分で確定しない
+- 一つの`codex exec`は一つのTicket attemptだけを処理する
+- `_report`を直接実行しない。Worker hostがstructured resultをReportへ変換して提出する
 
-## 追加作業を見つけた場合
+## structured outcome
 
-structured final resultの`followup_requests`へ、追加作業が必要な理由、必要Scope、現TaskをBlockするかを記録してCoordinatorへ返す。
+Workerが返す`result`は次の3つだけとする。
 
-## Report handoff
+- `completed`: 担当範囲と必要Validationを完了した
+- `partial`: 有効な成果があるが、同じTicketで継続作業が残る
+- `blocked`: 明示的な前提不足を検出し、このattemptだけでは継続できない
 
-Task内のCodexはReport fileやCoordination commandを直接操作しない。`codex exec`の最終応答を、Worker hostが指定したstructured output schemaに従って返す。
+`blocked`を返してもTicketが自動で`BLOCKED`になるわけではない。Coordinatorが外部/先行条件待ちかを確認する。
 
-必須項目:
+Codex process、structured output、Host/report handoffの失敗はWorker resultではなくHostが`exec_error` outcomeとして記録する。この場合もTicketは`IN_PROGRESS`のままである。
 
-- `result`: `completed` / `partial` / `blocked`
-- `summary`: 実際に行ったこと
-- `changed_paths`: 実際に変更したRepository相対Path。implement以外は空配列
-- `validation`: 実行Commandと結果
-- `findings`: 事実、Risk、未確認事項
-- `followup_requests`: Coordinatorに判断してほしい追加Task
-- `summary_ref`: 恒久Summaryを作った場合のRepository相対Path。無ければ空文字列
+必須result項目:
 
-Worker hostは`--output-schema`と`--output-last-message`を使ってこの結果を受け取り、`task_id`と`worker_id`をHost側で付与した後に`_report`を実行する。正常なstructured resultを返せなかった場合や`codex exec`が非0終了した場合も、Hostが`blocked` Reportを生成して提出する。Report未提出のままTaskを終了しない。
+- `result`
+- `summary`
+- `changed_paths`
+- `validation`
+- `findings`
+- `followup_requests`
+- `summary_ref`
 
-## codex exec lifecycle
+`followup_requests`には、追加作業が必要な理由、必要Scope、現Ticketを真にBlockするかを記録する。
+
+## lifecycle
 
 ```text
-fixed Worker pane / Worker host
-  ↓ Task ASSIGNED
-_begin (hostが実行)
+formal Ticket READY
+  ↓ Coordinator dispatch
+formal Ticket IN_PROGRESS
   ↓
+fixed Worker host
+  ↓ attempt ASSIGNED -> RUNNING
 codex exec --model gpt-5.6-luna -c model_reasoning_effort="..."
-  ↓ Task実行
-structured final result
   ↓
-Worker hostが_Reportを生成・提出
+structured result
   ↓
-REPORTED または BLOCKED / Worker IDLE
-  ↓ codex exec終了
-fixed Worker pane / Worker host
-  ↓ 次Task待機
+Worker host -> Report
+  ↓
+attempt REVIEW / Worker IDLE
+  ↓
+Coordinator
+  ├─ accept -> Ticket DONE
+  ├─ retry/changes -> Ticket IN_PROGRESS
+  ├─ genuine blocker -> Ticket BLOCKED
+  └─ cancel -> Ticket CANCELED
 ```
 
-`codex exec`がstructured resultを返さず終了した場合も、Worker hostは同じattemptを自動で無限再実行しない。Hostが`blocked` Reportを提出し、Repositoryに未報告変更が残っている可能性をCoordinatorへ明示して、再Dispatch／復旧判断をCoordinatorへ戻す。
-自分の固定Agent IDを使う。ReportするとCoordinator paneへ自動通知され、自分はIDLEへ戻る。その後は次のTask通知まで独自に作業を開始しない。
+## 再試行
+
+再試行時は同じ正式Ticketを使う。新しい実装Taskを作らない。
+
+次を必ず確認する。
+
+- 現在のRepository差分
+- 正式Ticket本文
+- 前回attempt Report
+- Coordinator feedback
+
+既に完了した作業を最初から繰り返さない。
 
 ## 継続的な改善
 
-Blocked、CHANGES_REQUESTED、または利用者から判断・手順の訂正を受けた場合、
-同種の状況で再利用可能な教訓かを判断する。
-
-再利用可能な場合は、個別事象の記録ではなく一般化したルールとして反映する。
-Coordinator固有の判断原則はこの文書へ、特定Workflow・技術に限定される知識は
-対応するSkillへ反映する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
+判断や手順の訂正を受けた場合、再利用可能な教訓だけを一般化する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。

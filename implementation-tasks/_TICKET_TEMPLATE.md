@@ -1,6 +1,6 @@
 # AWOP-XX-YY: チケット名
 
-- 状態：TODO
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：X人日
 - 対応要件：`requirements/xx-file.md` 節X.X
@@ -10,6 +10,13 @@
 ## 目的
 
 このチケットで成立させる結果を一文で記載する。
+
+## Write Scope
+
+- `src/example/file.ts`
+- `tests/example/file.test.ts`
+
+実装時に変更を許可する最小のRepository相対Pathを記載する。親Ticketなど直接DispatchしないTicketでは省略できるが、実行単位となる子Ticketは着手前に必須とする。
 
 ## 対象
 
