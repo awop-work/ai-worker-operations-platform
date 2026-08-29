@@ -1,0 +1,86 @@
+model Runner {
+  runnerId    String   @id @map("runner_id")
+  ownerUserId String   @map("owner_user_id")
+  displayName String   @map("display_name")
+  platform    String
+  status      String
+  version     Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner              User                      @relation("RunnerOwner", fields: [ownerUserId], references: [userId], onDelete: Restrict)
+  bindings           RunnerBinding[]           @relation("RunnerBindings")
+  repositoryBindings RepositoryRunnerBinding[] @relation("RunnerRepositoryBindings")
+  sessions           RunnerSession[]           @relation("RunnerSessions")
+  claims             Claim[]                   @relation("RunnerClaims")
+  leases             Lease[]                   @relation("RunnerLeases")
+  executions         Execution[]               @relation("RunnerExecutions")
+  checkpoints        CheckpointMetadata[]      @relation("RunnerCheckpoints")
+  mapVersionsCreated MapVersion[]              @relation("MapVersionCreatorRunner")
+
+  @@index([ownerUserId, status])
+  @@map("runners")
+}
+model RunnerBinding {
+  runnerBindingId String   @id @map("runner_binding_id")
+  projectId       String   @map("project_id")
+  runnerId        String   @map("runner_id")
+  status          String
+  changedByUserId String?  @map("changed_by_user_id")
+  version         Int      @default(0)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project   Project @relation("ProjectRunnerBindings", fields: [projectId], references: [projectId], onDelete: Restrict)
+  runner    Runner  @relation("RunnerBindings", fields: [runnerId], references: [runnerId], onDelete: Restrict)
+  changedBy User?   @relation("RunnerBindingChangedBy", fields: [changedByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, runnerBindingId])
+  @@unique([projectId, runnerId])
+  @@map("runner_bindings")
+}
+
+model RepositoryRunnerBinding {
+  repositoryRunnerBindingId String   @id @map("repository_runner_binding_id")
+  projectId                 String   @map("project_id")
+  repositoryId              String   @map("repository_id")
+  runnerId                  String   @map("runner_id")
+  status                    String
+  authorizedByUserId        String   @map("authorized_by_user_id")
+  authorizedAt              DateTime @map("authorized_at") @db.Timestamptz(3)
+  version                   Int      @default(0)
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project      Project    @relation("ProjectRepositoryRunnerBindings", fields: [projectId], references: [projectId], onDelete: Restrict)
+  repository   Repository @relation("RepositoryRunnerBindings", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+  runner       Runner     @relation("RunnerRepositoryBindings", fields: [runnerId], references: [runnerId], onDelete: Restrict)
+  authorizedBy User       @relation("RepositoryRunnerBindingAuthorizer", fields: [authorizedByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, repositoryRunnerBindingId])
+  @@unique([projectId, repositoryId, runnerId])
+  @@map("repository_runner_bindings")
+}
+
+model RunnerSession {
+  runnerSessionId   String    @id @map("runner_session_id")
+  runnerId          String    @map("runner_id")
+  restoreGeneration BigInt    @map("restore_generation")
+  status            String
+  connectedAt       DateTime  @map("connected_at") @db.Timestamptz(3)
+  lastHeartbeatAt   DateTime  @map("last_heartbeat_at") @db.Timestamptz(3)
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(3)
+  version           Int       @default(0)
+
+  runner           Runner               @relation("RunnerSessions", fields: [runnerId], references: [runnerId], onDelete: Restrict)
+  restore          RestoreGeneration    @relation("RestoreGenerationRunnerSessions", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  leases           Lease[]              @relation("RunnerSessionLeases")
+  executions       Execution[]          @relation("RunnerSessionExecutions")
+  commandOutbox    CommandOutbox[]      @relation("RunnerSessionCommandOutbox")
+  operationResults OperationResult[]    @relation("RunnerSessionOperationResults")
+  checkpoints      CheckpointMetadata[] @relation("RunnerSessionCheckpoints")
+
+  @@index([runnerId, status])
+  @@index([restoreGeneration, status])
+  @@map("runner_sessions")
+}

@@ -125,6 +125,8 @@ function responseForError(
     case ROLE_PERMISSION_UNAVAILABLE_CODE:
       return Response.json(UNAVAILABLE_BODY, { status });
   }
+
+  return Response.json(UNAVAILABLE_BODY, { status: 503 });
 }
 
 function accessDeniedResponse(): Response {
@@ -357,6 +359,8 @@ function mutationResponse<T>(
         ? responseForError(ROLE_PERMISSION_VERSION_CONFLICT_CODE, 409)
         : responseForError(ROLE_PERMISSION_SAFETY_REJECTED_CODE, 409);
   }
+
+  return unavailableResponse();
 }
 
 function serializeMembership(value: MembershipRecord): Record<string, unknown> {

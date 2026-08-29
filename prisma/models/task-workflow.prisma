@@ -1,0 +1,334 @@
+model TaskGroup {
+  taskGroupId       String   @id @map("task_group_id")
+  projectId         String   @map("project_id")
+  taskPlanId        String   @map("task_plan_id")
+  contractVersionId String   @map("contract_version_id")
+  status            String
+  version           Int      @default(0)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project     Project               @relation("ProjectTaskGroups", fields: [projectId], references: [projectId], onDelete: Restrict)
+  plan        TaskPlan              @relation("TaskPlanGroups", fields: [projectId, taskPlanId], references: [projectId, taskPlanId], onDelete: Restrict)
+  contract    ContractVersion       @relation("TaskGroupContractVersion", fields: [projectId, contractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
+  assignments TaskGroupAssignment[] @relation("TaskGroupAssignments")
+  tasks       Task[]                @relation("TaskGroupTasks")
+
+  @@unique([projectId, taskGroupId])
+  @@map("task_groups")
+}
+model TaskGroupAssignment {
+  taskGroupAssignmentId String    @id @map("task_group_assignment_id")
+  projectId             String    @map("project_id")
+  taskGroupId           String    @map("task_group_id")
+  assigneeUserId        String    @map("assignee_user_id")
+  status                String
+  reservedAt            DateTime  @map("reserved_at") @db.Timestamptz(3)
+  releasedAt            DateTime? @map("released_at") @db.Timestamptz(3)
+
+  project   Project   @relation("ProjectTaskGroupAssignments", fields: [projectId], references: [projectId], onDelete: Restrict)
+  taskGroup TaskGroup @relation("TaskGroupAssignments", fields: [projectId, taskGroupId], references: [projectId, taskGroupId], onDelete: Restrict)
+  assignee  User      @relation("TaskGroupAssignee", fields: [assigneeUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, taskGroupAssignmentId])
+  @@map("task_group_assignments")
+}
+
+model Task {
+  taskId          String    @id @map("task_id")
+  projectId       String    @map("project_id")
+  taskPlanId      String    @map("task_plan_id")
+  taskGroupId     String?   @map("task_group_id")
+  title           String
+  taskKind        String    @map("task_kind")
+  displayState    String    @map("display_state")
+  internalStage   String?   @map("internal_stage")
+  scope           Json
+  version         Int       @default(0)
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  completedAt     DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  project       Project              @relation("ProjectTasks", fields: [projectId], references: [projectId], onDelete: Restrict)
+  plan          TaskPlan             @relation("TaskPlanTasks", fields: [projectId, taskPlanId], references: [projectId, taskPlanId], onDelete: Restrict)
+  taskGroup     TaskGroup?           @relation("TaskGroupTasks", fields: [projectId, taskGroupId], references: [projectId, taskGroupId], onDelete: Restrict)
+  createdBy     User                 @relation("TaskCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+  repositories  TaskRepository[]     @relation("TaskRepositories")
+  dependencies  TaskDependency[]     @relation("TaskDependencies")
+  dependents    TaskDependency[]     @relation("TaskDependents")
+  queueEntries  TaskQueueEntry[]     @relation("TaskQueueEntries")
+  claims        Claim[]              @relation("TaskClaims")
+  leases        Lease[]              @relation("TaskLeases")
+  executions    Execution[]          @relation("TaskExecutions")
+  reservations  ChangeReservation[]  @relation("TaskChangeReservations")
+  humanGates    HumanGate[]          @relation("TaskHumanGates")
+  blockers      Blocker[]            @relation("TaskBlockers")
+  cancelReviews CancelReview[]       @relation("TaskCancelReviews")
+  commandOutbox CommandOutbox[]      @relation("TaskCommandOutbox")
+  checkpoints   CheckpointMetadata[] @relation("TaskCheckpoints")
+  mapChangeSets MapChangeSet[]       @relation("TaskMapChangeSets")
+  taskImpacts   TaskImpact[]         @relation("TaskImpacts")
+  artifacts     ArtifactMetadata[]   @relation("TaskArtifacts")
+  evidence      Evidence[]           @relation("TaskEvidence")
+  auditEvents   AuditEvent[]         @relation("TaskAuditEvents")
+
+  @@unique([projectId, taskId])
+  @@index([projectId, displayState, createdAt])
+  @@index([projectId, taskPlanId, displayState])
+  @@map("tasks")
+}
+
+model TaskRepository {
+  projectId     String  @map("project_id")
+  taskId        String  @map("task_id")
+  repositoryId  String  @map("repository_id")
+  baseBranch    String  @map("base_branch")
+  baseCommitSha String? @map("base_commit_sha")
+  scope         Json
+  scopeDigest   String  @map("scope_digest")
+
+  project    Project    @relation("ProjectTaskRepositories", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task       Task       @relation("TaskRepositories", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  repository Repository @relation("RepositoryTaskRepositories", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+
+  @@id([projectId, taskId, repositoryId])
+  @@map("task_repositories")
+}
+
+model TaskDependency {
+  projectId       String   @map("project_id")
+  taskId          String   @map("task_id")
+  dependsOnTaskId String   @map("depends_on_task_id")
+  dependencyKind  String   @map("dependency_kind")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project @relation("ProjectTaskDependencies", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task      Task    @relation("TaskDependencies", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  dependsOn Task    @relation("TaskDependents", fields: [projectId, dependsOnTaskId], references: [projectId, taskId], onDelete: Restrict)
+  createdBy User    @relation("TaskDependencyCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+
+  @@id([projectId, taskId, dependsOnTaskId])
+  @@index([projectId, dependsOnTaskId])
+  @@index([projectId, taskId])
+  @@map("task_dependencies")
+}
+
+model TaskQueueEntry {
+  queueEntryId      String    @id @map("queue_entry_id")
+  projectId         String    @map("project_id")
+  taskId            String    @map("task_id")
+  queueSequence     BigInt    @map("queue_sequence")
+  status            String
+  eligibleAt        DateTime  @map("eligible_at") @db.Timestamptz(3)
+  enqueuedAt        DateTime  @map("enqueued_at") @db.Timestamptz(3)
+  dequeuedAt        DateTime? @map("dequeued_at") @db.Timestamptz(3)
+  version           Int       @default(0)
+  restoreGeneration BigInt    @map("restore_generation")
+
+  project Project           @relation("ProjectTaskQueueEntries", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task    Task              @relation("TaskQueueEntries", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  restore RestoreGeneration @relation("RestoreGenerationQueueEntries", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([projectId, queueEntryId])
+  @@unique([projectId, queueSequence])
+  @@map("task_queue_entries")
+}
+
+model Claim {
+  claimId           String    @id @map("claim_id")
+  projectId         String    @map("project_id")
+  taskId            String    @map("task_id")
+  assigneeUserId    String    @map("assignee_user_id")
+  runnerId          String    @map("runner_id")
+  status            String
+  restoreGeneration BigInt    @map("restore_generation")
+  version           Int       @default(0)
+  claimedAt         DateTime  @map("claimed_at") @db.Timestamptz(3)
+  releasedAt        DateTime? @map("released_at") @db.Timestamptz(3)
+
+  project      Project             @relation("ProjectClaims", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task         Task                @relation("TaskClaims", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  assignee     User                @relation("ClaimAssignee", fields: [assigneeUserId], references: [userId], onDelete: Restrict)
+  runner       Runner              @relation("RunnerClaims", fields: [runnerId], references: [runnerId], onDelete: Restrict)
+  restore      RestoreGeneration   @relation("RestoreGenerationClaims", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  leases       Lease[]             @relation("ClaimLeases")
+  executions   Execution[]         @relation("ClaimExecutions")
+  reservations ChangeReservation[] @relation("ClaimChangeReservations")
+
+  @@unique([projectId, claimId])
+  @@map("claims")
+}
+
+model Lease {
+  leaseId           String    @id @map("lease_id")
+  projectId         String    @map("project_id")
+  taskId            String    @map("task_id")
+  claimId           String    @map("claim_id")
+  runnerId          String    @map("runner_id")
+  runnerSessionId   String    @map("runner_session_id")
+  restoreGeneration BigInt    @map("restore_generation")
+  status            String
+  acquiredAt        DateTime  @map("acquired_at") @db.Timestamptz(3)
+  renewedAt         DateTime  @map("renewed_at") @db.Timestamptz(3)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  releasedAt        DateTime? @map("released_at") @db.Timestamptz(3)
+  version           Int       @default(0)
+
+  project       Project           @relation("ProjectLeases", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task          Task              @relation("TaskLeases", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  claim         Claim             @relation("ClaimLeases", fields: [projectId, claimId], references: [projectId, claimId], onDelete: Restrict)
+  runner        Runner            @relation("RunnerLeases", fields: [runnerId], references: [runnerId], onDelete: Restrict)
+  runnerSession RunnerSession     @relation("RunnerSessionLeases", fields: [runnerSessionId], references: [runnerSessionId], onDelete: Restrict)
+  restore       RestoreGeneration @relation("RestoreGenerationLeases", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([projectId, leaseId])
+  @@map("leases")
+}
+
+model Execution {
+  executionId       String    @id @map("execution_id")
+  projectId         String    @map("project_id")
+  taskId            String    @map("task_id")
+  claimId           String    @map("claim_id")
+  contractVersionId String    @map("contract_version_id")
+  runnerId          String    @map("runner_id")
+  runnerSessionId   String    @map("runner_session_id")
+  restoreGeneration BigInt    @map("restore_generation")
+  attemptNumber     Int       @map("attempt_number")
+  status            String
+  internalStage     String?   @map("internal_stage")
+  version           Int       @default(0)
+  startedAt         DateTime  @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  project          Project              @relation("ProjectExecutions", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task             Task                 @relation("TaskExecutions", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  claim            Claim                @relation("ClaimExecutions", fields: [projectId, claimId], references: [projectId, claimId], onDelete: Restrict)
+  contract         ContractVersion      @relation("ExecutionContractVersion", fields: [projectId, contractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
+  runner           Runner               @relation("RunnerExecutions", fields: [runnerId], references: [runnerId], onDelete: Restrict)
+  runnerSession    RunnerSession        @relation("RunnerSessionExecutions", fields: [runnerSessionId], references: [runnerSessionId], onDelete: Restrict)
+  restore          RestoreGeneration    @relation("RestoreGenerationExecutions", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  humanGates       HumanGate[]          @relation("ExecutionHumanGates")
+  blockers         Blocker[]            @relation("ExecutionBlockers")
+  cancelReviews    CancelReview[]       @relation("ExecutionCancelReviews")
+  commandOutbox    CommandOutbox[]      @relation("ExecutionCommandOutbox")
+  operationResults OperationResult[]    @relation("ExecutionOperationResults")
+  events           ExecutionEvent[]     @relation("ExecutionEvents")
+  checkpoints      CheckpointMetadata[] @relation("ExecutionCheckpoints")
+  artifacts        ArtifactMetadata[]   @relation("ExecutionArtifacts")
+  evidence         Evidence[]           @relation("ExecutionEvidence")
+  auditEvents      AuditEvent[]         @relation("ExecutionAuditEvents")
+
+  @@unique([projectId, executionId])
+  @@unique([projectId, claimId, attemptNumber])
+  @@map("executions")
+}
+
+model ChangeReservation {
+  changeReservationId String    @id @map("change_reservation_id")
+  projectId           String    @map("project_id")
+  taskId              String    @map("task_id")
+  claimId             String    @map("claim_id")
+  repositoryId        String    @map("repository_id")
+  reservationKind     String    @map("reservation_kind")
+  range               Json
+  baseCommitSha       String    @map("base_commit_sha")
+  status              String
+  version             Int       @default(0)
+  reservedAt          DateTime  @default(now()) @map("reserved_at") @db.Timestamptz(3)
+  releasedAt          DateTime? @map("released_at") @db.Timestamptz(3)
+
+  project    Project    @relation("ProjectChangeReservations", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task       Task       @relation("TaskChangeReservations", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  claim      Claim      @relation("ClaimChangeReservations", fields: [projectId, claimId], references: [projectId, claimId], onDelete: Restrict)
+  repository Repository @relation("RepositoryChangeReservations", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+
+  @@unique([projectId, changeReservationId])
+  @@map("change_reservations")
+}
+
+model HumanGate {
+  humanGateId String    @id @map("human_gate_id")
+  projectId   String    @map("project_id")
+  taskId      String    @map("task_id")
+  executionId String?   @map("execution_id")
+  gateKind    String    @map("gate_kind")
+  status      String
+  reason      Json
+  version     Int       @default(0)
+  openedAt    DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  project   Project             @relation("ProjectHumanGates", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task      Task                @relation("TaskHumanGates", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  execution Execution?          @relation("ExecutionHumanGates", fields: [projectId, executionId], references: [projectId, executionId], onDelete: Restrict)
+  decisions HumanGateDecision[] @relation("HumanGateDecisions")
+
+  @@unique([projectId, humanGateId])
+  @@map("human_gates")
+}
+
+model HumanGateDecision {
+  humanGateDecisionId String   @id @map("human_gate_decision_id")
+  projectId           String   @map("project_id")
+  humanGateId         String   @map("human_gate_id")
+  decisionSequence    BigInt   @map("decision_sequence")
+  decidedByUserId     String   @map("decided_by_user_id")
+  choice              String
+  comment             String?
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project   @relation("ProjectHumanGateDecisions", fields: [projectId], references: [projectId], onDelete: Restrict)
+  gate      HumanGate @relation("HumanGateDecisions", fields: [projectId, humanGateId], references: [projectId, humanGateId], onDelete: Restrict)
+  decidedBy User      @relation("HumanGateDecisionActor", fields: [decidedByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, humanGateDecisionId])
+  @@unique([projectId, humanGateId, decisionSequence])
+  @@map("human_gate_decisions")
+}
+
+model Blocker {
+  blockerId   String    @id @map("blocker_id")
+  projectId   String    @map("project_id")
+  taskId      String    @map("task_id")
+  executionId String?   @map("execution_id")
+  blockerKind String    @map("blocker_kind")
+  status      String
+  details     Json
+  version     Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  project   Project    @relation("ProjectBlockers", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task      Task       @relation("TaskBlockers", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  execution Execution? @relation("ExecutionBlockers", fields: [projectId, executionId], references: [projectId, executionId], onDelete: Restrict)
+
+  @@unique([projectId, blockerId])
+  @@index([projectId, taskId, status])
+  @@index([projectId, status, createdAt])
+  @@map("blockers")
+}
+
+model CancelReview {
+  cancelReviewId  String    @id @map("cancel_review_id")
+  projectId       String    @map("project_id")
+  taskId          String    @map("task_id")
+  executionId     String?   @map("execution_id")
+  status          String
+  decision        String?
+  decidedByUserId String?   @map("decided_by_user_id")
+  reason          String?
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(3)
+  version         Int       @default(0)
+
+  project   Project    @relation("ProjectCancelReviews", fields: [projectId], references: [projectId], onDelete: Restrict)
+  task      Task       @relation("TaskCancelReviews", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  execution Execution? @relation("ExecutionCancelReviews", fields: [projectId, executionId], references: [projectId, executionId], onDelete: Restrict)
+  decidedBy User?      @relation("CancelReviewDecisionActor", fields: [decidedByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, cancelReviewId])
+  @@map("cancel_reviews")
+}
