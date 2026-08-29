@@ -48,14 +48,31 @@ function isReason(value: unknown): value is ReasoningReason {
   );
 }
 
+function formalTicketPath(task: TaskDefinition): string | null {
+  const path = task.context.find((entry) => entry.startsWith("implementation-tasks/"));
+  return path ?? null;
+}
+
+function effectiveWriteScope(task: TaskDefinition): string[] {
+  const ticketPath = formalTicketPath(task);
+  return task.write_scope.filter((scope) => scope !== ticketPath);
+}
+
+function effectiveReadScope(task: TaskDefinition): string[] {
+  const ticketPath = formalTicketPath(task);
+  return task.read_scope.filter(
+    (scope) => scope !== ticketPath && scope !== "requirements",
+  );
+}
+
 function searchText(task: TaskDefinition): string {
   return [
     task.goal,
     ...task.acceptance_criteria,
     ...task.context,
     ...task.constraints,
-    ...task.read_scope,
-    ...task.write_scope,
+    ...effectiveReadScope(task),
+    ...effectiveWriteScope(task),
     ...task.validation,
   ]
     .join("\n")
@@ -68,15 +85,15 @@ function isMechanical(task: TaskDefinition, text: string): boolean {
     task.dependencies.length === 0 &&
     task.acceptance_criteria.length <= 2 &&
     task.validation.length <= 1 &&
-    task.write_scope.length <= 1
+    effectiveWriteScope(task).length <= 1
   );
 }
 
 function complexitySignals(task: TaskDefinition, text: string): number {
   let count = 0;
   if (task.dependencies.length >= 2) count += 1;
-  if (task.write_scope.length >= 3) count += 1;
-  if (task.read_scope.length >= 4) count += 1;
+  if (effectiveWriteScope(task).length >= 3) count += 1;
+  if (effectiveReadScope(task).length >= 4) count += 1;
   if (task.acceptance_criteria.length >= 4) count += 1;
   if (task.validation.length >= 3) count += 1;
   if (
