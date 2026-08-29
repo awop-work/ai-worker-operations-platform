@@ -297,7 +297,10 @@ export function preflightTaskExecutionTarget(taskInput: unknown, repositoryRoot:
     return canonicalPath(isAbsolute(common) ? common : resolve(gitRoot, common));
   };
   if (commonGitDir(worktree) !== commonGitDir(hostRoot)) throw new Error("execution target repository mismatch");
-  if (gitPreflight(worktree, ["branch", "--show-current"]) !== target.branch) {
+  const actualBranch = gitPreflight(worktree, ["branch", "--show-current"]);
+  const branchMatches =
+    target.branch === "(detached)" ? actualBranch === "" : actualBranch === target.branch;
+  if (!branchMatches) {
     throw new Error("execution target branch mismatch");
   }
   if (gitPreflight(worktree, ["rev-parse", "HEAD"]) !== target.expected_head) {
