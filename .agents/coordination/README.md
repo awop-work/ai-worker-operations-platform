@@ -101,7 +101,7 @@ npm run agents -- _block <ticket-id> <reason>
 npm run agents -- _cancel <ticket-id> <note>
 ```
 
-`_dispatch`はIDLE Workerを選び、Ticket内容からRisk/Complexityとreasoning effortを計算する。Routing metadataはattempt診断用にRuntimeへ保存するが、Ticketの進捗状態にはしない。
+`_dispatch`はIDLE Workerを選び、Ticket内容からreasoning effortを一度だけ判定する。Runtimeへ保存するrouting情報は`model`、最終`reasoning_effort`、短い`reason`、`worker_id`だけである。
 
 Worker hostだけが`_begin`と`_report`を使う。
 
@@ -130,16 +130,16 @@ Runtime schema変更前の旧`state.json`は引き継がない。Agentを停止�
 - WorkerはTicket状態を変更しない
 - 完了判定とTicket状態変更はCoordinatorだけが行う
 
-## Reasoning routing
+## Reasoning classifier
 
-Modelは全Workerで`gpt-5.6-luna`固定。Safety RiskとComplexityからattemptごとのreasoning effortを選ぶ既存routingを維持する。
+Modelは全Workerで`gpt-5.6-luna`固定。Ticketの内容から直接`low / medium / high / max`を選ぶ。
 
-- 明確な機械修正: `low`
-- 通常の局所作業: `medium`
-- 複数依存、Integration、Security Boundary、Migration、Concurrency等: `high`
-- 複雑性要因が重なる横断作業: `max`
+- 明確な文言・文書・機械修正でScopeが狭い: `low`
+- 通常の局所実装・調査: `medium`
+- Security Boundary、Migration、Concurrency、Integration、複数依存、広いScopeなど: `high`
+- 複数の複雑性要因が重なる横断作業: `max`
 
-Routingは実行品質の設定であり、Ticket statusとは独立する。
+`Risk Level`、`Complexity Level`、factor一覧、`routing_version`は管理しない。安全上の制約は正式Ticketの要件・AC・Scope・Reviewで守る。
 
 ## Report / Summary
 
