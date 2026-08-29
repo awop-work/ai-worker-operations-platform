@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -68,7 +69,9 @@ Update a focused implementation.
 }
 
 function createTicketFixture(id: string): { directory: string; path: string } {
-  const directory = mkdtempSync(join(repositoryRoot, "implementation-tasks", ".worker-host-test-"));
+  const parent = join(repositoryRoot, "implementation-tasks", "runtime");
+  mkdirSync(parent, { recursive: true });
+  const directory = mkdtempSync(join(parent, "worker-host-test-"));
   const absolute = join(directory, `${id}.md`);
   writeFileSync(absolute, ticketMarkdown(id), "utf8");
   return {
@@ -150,6 +153,8 @@ test("worker invocation reads a formal Ticket and uses routed Luna effort", () =
     assert.match(invocation.prompt, /formal Ticket AWOP-99-11/i);
     assert.match(invocation.prompt, new RegExp(fixture.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.doesNotMatch(invocation.prompt, /Task record is/);
+    assert.equal(invocation.args[6], repositoryRoot);
+    assert.ok(attempt.execution_target);
   } finally {
     rmSync(runtime, { recursive: true, force: true });
     rmSync(fixture.directory, { recursive: true, force: true });
