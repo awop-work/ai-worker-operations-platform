@@ -24,9 +24,9 @@ PR #37のレビュー指摘に対応し、D1／D2の追加Unit Testを最新`mai
 
 ## 対象
 
-- [ ] D1／D2 Unit Testのcross-directory importをRepository aliasへ変更する
-- [ ] 2つのUnit Testを`tsconfig.repository-remaining.json`の恒久的なCompile対象へ追加する
-- [ ] 通常の`npm run build:repository-remaining`と`npm test`で追加Testが発見・実行されることを確認する
+- [x] D1／D2 Unit Testのcross-directory importをRepository aliasへ変更する
+- [x] 2つのUnit Testを`tsconfig.repository-remaining.json`の恒久的なCompile対象へ追加する
+- [x] 通常の`npm run build:repository-remaining`と`npm test`で追加Testが発見・実行されることを確認する
 
 ## 対象外
 
@@ -36,10 +36,10 @@ PR #37のレビュー指摘に対応し、D1／D2の追加Unit Testを最新`mai
 
 ## 受け入れ条件
 
-- [ ] 2つのUnit Testが`../../src/...`等の親ディレクトリ相対importを使わず、既存alias規約で依存Sourceを参照する
-- [ ] `tsconfig.repository-remaining.json`が2つのUnit Testを明示的にCompile対象とする
-- [ ] 通常Build後のCompiled Test discoveryでD1 7件とD2 13件を含む20件が実行される
-- [ ] 既存のTest Runner、D1／D2 Product実装、D3 Integrationの範囲を拡張しない
+- [x] 2つのUnit Testが`../../src/...`等の親ディレクトリ相対importを使わず、既存alias規約で依存Sourceを参照する
+- [x] `tsconfig.repository-remaining.json`が2つのUnit Testを明示的にCompile対象とする
+- [x] 通常Build後のCompiled Test discoveryでD1 7件とD2 13件を含む20件が実行される
+- [x] 既存のTest Runner、D1／D2 Product実装、D3 Integrationの範囲を拡張しない
 
 ## 検証
 
