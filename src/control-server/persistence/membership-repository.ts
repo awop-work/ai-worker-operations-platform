@@ -26,6 +26,17 @@ export const MEMBERSHIP_ROLES = [
   "VIEWER",
 ] as const;
 
+const MEMBERSHIP_ADMIN_ROLE = "PROJECT_ADMIN" as const;
+
+/**
+ * Admin role changes read a project-wide predicate before updating one
+ * membership row. Serializable isolation turns concurrent demotions into a
+ * retryable transaction conflict instead of allowing write skew.
+ */
+const SERIALIZABLE_TRANSACTION_OPTIONS = {
+  isolationLevel: "Serializable" as Prisma.TransactionIsolationLevel,
+};
+
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
 
 export const MEMBERSHIP_STATUSES = ["ACTIVE", "LEFT", "REVOKED"] as const;
@@ -45,11 +56,17 @@ export const MEMBERSHIP_AUDIT_SUBJECT_KIND = "MEMBERSHIP" as const;
 export const MEMBERSHIP_AUDIT_OUTCOME = "ACCEPTED" as const;
 
 export const MEMBERSHIP_VERSION_CONFLICT_CODE = "MEMBERSHIP_VERSION_CONFLICT" as const;
+export const MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE =
+  "MEMBERSHIP_ADMIN_SAFETY_REJECTION" as const;
+export const MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE =
+  "MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED" as const;
 export const MEMBERSHIP_INPUT_INVALID_CODE = "MEMBERSHIP_INPUT_INVALID" as const;
 export const MEMBERSHIP_INVARIANT_VIOLATION_CODE = "MEMBERSHIP_INVARIANT_VIOLATION" as const;
 
 export type MembershipRepositoryErrorCode =
   | typeof MEMBERSHIP_VERSION_CONFLICT_CODE
+  | typeof MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE
+  | typeof MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE
   | typeof MEMBERSHIP_INPUT_INVALID_CODE
   | typeof MEMBERSHIP_INVARIANT_VIOLATION_CODE;
 
@@ -61,6 +78,10 @@ export class MembershipRepositoryError extends Error {
     const message =
       code === MEMBERSHIP_VERSION_CONFLICT_CODE
         ? "Membership version conflict."
+        : code === MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE
+          ? "Project Admin safety rule rejected."
+          : code === MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE
+            ? "Project Admin authorization required."
         : code === MEMBERSHIP_INPUT_INVALID_CODE && field !== undefined
           ? `Invalid membership input field: ${field}`
           : code === MEMBERSHIP_INVARIANT_VIOLATION_CODE
@@ -136,6 +157,10 @@ export type MembershipRoleChangeInput = MembershipAuditFields & Readonly<{
   userId: unknown;
   roleKey: unknown;
   expectedVersion: unknown;
+  /** D2 enables the in-transaction Project Admin safety check. */
+  enforceAdminSafety?: unknown;
+  /** Canonical actor ID returned by ProjectAuthorization; never client role input. */
+  authorizedActorId?: unknown;
 }>;
 
 export type MembershipLeaveInput = MembershipAuditFields & Readonly<{
@@ -151,6 +176,8 @@ type PreparedAudit = Readonly<{
 type PreparedRoleChange = PreparedAudit & Readonly<{
   roleKey: MembershipRole;
   expectedVersion: number;
+  enforceAdminSafety: boolean;
+  authorizedActorId?: string;
 }>;
 
 type PreparedLeave = PreparedAudit & Readonly<{
@@ -172,6 +199,8 @@ const CREATE_INPUT_FIELDS = new Set([
 const ROLE_CHANGE_INPUT_FIELDS = new Set([
   ...CREATE_INPUT_FIELDS,
   "expectedVersion",
+  "enforceAdminSafety",
+  "authorizedActorId",
 ]);
 
 const LEAVE_INPUT_FIELDS = new Set([
@@ -294,6 +323,15 @@ function parseExpectedVersion(value: unknown): number {
   return value;
 }
 
+function parseOptionalBoolean(
+  input: Record<string, unknown>,
+  field: string,
+): boolean {
+  if (!hasOwn(input, field)) return false;
+  if (typeof input[field] !== "boolean") return failInput(field);
+  return input[field];
+}
+
 function auditFieldsFromInput(input: Record<string, unknown>): AuditEventContext {
   const value = {
     actorKind: requireInputField(input, "actorKind"),
@@ -332,6 +370,14 @@ function prepareRoleChangeInput(input: unknown): PreparedRoleChange {
     expectedVersion: parseExpectedVersion(
       requireInputField(value, "expectedVersion"),
     ),
+    enforceAdminSafety: parseOptionalBoolean(value, "enforceAdminSafety"),
+    ...(hasOwn(value, "authorizedActorId")
+      ? {
+          authorizedActorId: parseUserId(
+            requireInputField(value, "authorizedActorId"),
+          ),
+        }
+      : {}),
   });
 }
 
@@ -483,6 +529,118 @@ function isIncrementVersion(value: unknown): value is { readonly increment: 1 } 
   );
 }
 
+async function assertAuthorizedProjectAdmin(
+  transaction: Prisma.TransactionClient,
+  projectId: string,
+  actorId: string,
+): Promise<void> {
+  const actor = await transaction.membership.findUnique({
+    where: {
+      projectId_userId: {
+        projectId,
+        userId: actorId,
+      },
+    },
+  });
+
+  if (
+    actor === null ||
+    actor.projectId !== projectId ||
+    actor.userId !== actorId ||
+    actor.roleKey !== MEMBERSHIP_ADMIN_ROLE ||
+    actor.status !== "ACTIVE" ||
+    actor.leftAt !== null
+  ) {
+    throw new MembershipRepositoryError(
+      MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE,
+    );
+  }
+}
+
+async function assertActiveProjectAdminRemains(
+  transaction: Prisma.TransactionClient,
+  projectId: string,
+  minimumActiveAdminCount = 1,
+): Promise<void> {
+  /**
+   * D2 uses this delegate on the real Prisma transaction. The optional
+   * structural check keeps the existing repository-only test adapter usable
+   * when the D2 safety mode is not requested; D2 itself always requests the
+   * mode and therefore fails closed when the delegate is unavailable.
+   */
+  const membershipDelegate = transaction.membership as unknown as {
+    count?: (args: {
+      where: Prisma.MembershipWhereInput;
+    }) => Promise<number>;
+  };
+  if (typeof membershipDelegate.count !== "function") {
+    throw new MembershipRepositoryError(
+      MEMBERSHIP_INVARIANT_VIOLATION_CODE,
+    );
+  }
+
+  const activeAdminCount = await membershipDelegate.count({
+    where: {
+      projectId,
+      roleKey: MEMBERSHIP_ADMIN_ROLE,
+      status: "ACTIVE",
+      leftAt: null,
+    },
+  });
+  if (
+    typeof activeAdminCount !== "number" ||
+    !Number.isSafeInteger(activeAdminCount) ||
+    activeAdminCount < 0
+  ) {
+    throw new MembershipRepositoryError(
+      MEMBERSHIP_INVARIANT_VIOLATION_CODE,
+    );
+  }
+  if (activeAdminCount < minimumActiveAdminCount) {
+    throw new MembershipRepositoryError(
+      MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE,
+    );
+  }
+}
+
+async function assertRoleChangeSafetyBeforeUpdate(
+  transaction: Prisma.TransactionClient,
+  projectId: string,
+  userId: string,
+  nextRole: MembershipRole,
+): Promise<void> {
+  const current = await transaction.membership.findUnique({
+    where: {
+      projectId_userId: {
+        projectId,
+        userId,
+      },
+    },
+  });
+  if (current === null) return;
+  if (
+    current.projectId !== projectId ||
+    current.userId !== userId ||
+    !MEMBERSHIP_ROLES.some((role) => role === current.roleKey) ||
+    !MEMBERSHIP_STATUSES.some((status) => status === current.status)
+  ) {
+    throw new MembershipRepositoryError(
+      MEMBERSHIP_INVARIANT_VIOLATION_CODE,
+    );
+  }
+
+  if (
+    current.status === "ACTIVE" &&
+    current.leftAt === null &&
+    current.roleKey === MEMBERSHIP_ADMIN_ROLE &&
+    nextRole !== MEMBERSHIP_ADMIN_ROLE
+  ) {
+    // The count includes the target row, so two admins are required before
+    // demoting one of them. The post-update check still requires only one.
+    await assertActiveProjectAdminRemains(transaction, projectId, 2);
+  }
+}
+
 export class MembershipRepository {
   constructor(
     private readonly client: PrismaClient,
@@ -534,11 +692,32 @@ export class MembershipRepository {
 
   async changeRole(input: MembershipRoleChangeInput): Promise<MembershipRecord> {
     const prepared = prepareRoleChangeInput(input);
-    return this.client.$transaction(async (transaction) => {
+    const run = async (transaction: Prisma.TransactionClient) => {
       const fence = await assertCurrentGeneration(
         transaction,
         prepared.context.restoreGeneration,
       );
+      if (prepared.enforceAdminSafety) {
+        if (
+          prepared.context.actorKind !== "USER" ||
+          prepared.authorizedActorId === undefined
+        ) {
+          throw new MembershipRepositoryError(
+            MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE,
+          );
+        }
+        await assertAuthorizedProjectAdmin(
+          transaction,
+          prepared.context.projectContext.projectId,
+          prepared.authorizedActorId,
+        );
+        await assertRoleChangeSafetyBeforeUpdate(
+          transaction,
+          prepared.context.projectContext.projectId,
+          prepared.userId,
+          prepared.roleKey,
+        );
+      }
       const guardResult = await updateWithExpectedVersion(
         async (mutation) => {
           const updated = await transaction.membership.updateMany({
@@ -577,6 +756,13 @@ export class MembershipRepository {
         throw new MembershipRepositoryError(MEMBERSHIP_VERSION_CONFLICT_CODE);
       }
 
+      if (prepared.enforceAdminSafety) {
+        await assertActiveProjectAdminRemains(
+          transaction,
+          prepared.context.projectContext.projectId,
+        );
+      }
+
       const updated = await transaction.membership.findUnique({
         where: {
           projectId_userId: {
@@ -598,7 +784,11 @@ export class MembershipRepository {
       );
       await this.auditAppendPort.append(transaction, auditInput);
       return toMembershipRecord(updated);
-    });
+    };
+
+    return prepared.enforceAdminSafety
+      ? this.client.$transaction(run, SERIALIZABLE_TRANSACTION_OPTIONS)
+      : this.client.$transaction(run);
   }
 
   async leave(input: MembershipLeaveInput): Promise<MembershipRecord> {

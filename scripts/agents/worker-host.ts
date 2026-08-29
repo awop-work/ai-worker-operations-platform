@@ -16,9 +16,11 @@ import {
   type TaskDefinition,
   type TaskRecord,
   type WorkerId,
+  type EnvironmentProfile,
   validateReport,
   validateState,
   validateTaskDefinition,
+  preflightTaskExecutionTarget,
 } from "./coordination-lib.js";
 import {
   WORKER_MODEL,
@@ -112,6 +114,112 @@ function isValidationArray(
         typeof item.result === "string",
     )
   );
+}
+
+const SAFE_ENVIRONMENT_KEYS = Object.freeze(["PATH"] as const);
+export const LOCAL_TEST_DATABASE_SOURCE_KEY = "TEST_DATABASE_URL" as const;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+type DatabaseIdentity = Readonly<{
+  database: string;
+  host: string;
+  port: string;
+}>;
+
+function copySafeEnvironment(
+  sourceEnvironment: NodeJS.ProcessEnv,
+  runtimeRoot: string,
+  workerId: WorkerId,
+): NodeJS.ProcessEnv {
+  const safeEnvironment: NodeJS.ProcessEnv = {};
+  for (const key of SAFE_ENVIRONMENT_KEYS) {
+    const value = sourceEnvironment[key];
+    if (typeof value === "string") safeEnvironment[key] = value;
+  }
+  safeEnvironment.AWOP_AGENT_ID = workerId;
+  safeEnvironment.AWOP_RUNTIME_ROOT = runtimeRoot;
+  return safeEnvironment;
+}
+
+export function buildCoordinationEnvironment(
+  runtimeRoot: string,
+  workerId: WorkerId,
+  sourceEnvironment: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  return copySafeEnvironment(sourceEnvironment, runtimeRoot, workerId);
+}
+
+function databaseIdentity(value: unknown): DatabaseIdentity | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") return null;
+    const database = decodeURIComponent(url.pathname.slice(1));
+    if (database === "" || database.includes("/")) return null;
+    const host = url.hostname.toLowerCase();
+    if (host === "") return null;
+    return {
+      database,
+      host: LOOPBACK_HOSTS.has(host) ? "loopback" : host,
+      port: url.port || "5432",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isDedicatedLocalTestDatabase(value: unknown): value is string {
+  const identity = databaseIdentity(value);
+  return identity !== null && identity.host === "loopback" && identity.database === "awop_test";
+}
+
+function sameDatabaseIdentity(
+  left: DatabaseIdentity | null,
+  right: DatabaseIdentity | null,
+): boolean {
+  return (
+    left !== null &&
+    right !== null &&
+    left.database === right.database &&
+    left.host === right.host &&
+    left.port === right.port
+  );
+}
+
+function resolveLocalTestDatabaseUrl(sourceEnvironment: NodeJS.ProcessEnv): string {
+  const source = sourceEnvironment[LOCAL_TEST_DATABASE_SOURCE_KEY];
+  if (!isDedicatedLocalTestDatabase(source)) {
+    throw new Error("local-test-db source is unavailable or unsafe");
+  }
+
+  const sourceValue = source.trim();
+  const development = sourceEnvironment.DATABASE_URL;
+  const sourceIdentity = databaseIdentity(sourceValue);
+  const developmentIdentity = databaseIdentity(development);
+  if (
+    (typeof development === "string" && development.trim() === sourceValue) ||
+    sameDatabaseIdentity(developmentIdentity, sourceIdentity)
+  ) {
+    throw new Error("local-test-db source matches the development database");
+  }
+  return sourceValue;
+}
+
+export function buildWorkerChildEnvironment(
+  taskInput: unknown,
+  workerId: WorkerId,
+  runtimeRoot: string,
+  sourceEnvironment: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const task = validateTaskDefinition(taskInput);
+  const childEnvironment = copySafeEnvironment(sourceEnvironment, runtimeRoot, workerId);
+  const profile: EnvironmentProfile = task.environment_profile;
+  if (profile === "local-test-db") {
+    const testDatabaseUrl = resolveLocalTestDatabaseUrl(sourceEnvironment);
+    childEnvironment.DATABASE_URL = testDatabaseUrl;
+    childEnvironment.TEST_DATABASE_URL = testDatabaseUrl;
+  }
+  return childEnvironment;
 }
 
 export function resolveTaskReasoningEffort(
@@ -236,6 +344,7 @@ export function buildWorkerTaskPrompt(
       ? "Repository changes are allowed only inside write_scope."
       : "This mode is read-only: do not modify repository files.",
     "Do not run _begin or _report. The fixed Worker host owns both lifecycle transitions and report submission.",
+    "Never copy connection URLs, passwords, credentials, or secret environment values into Task JSON, Runtime state, Report, Summary, or TTY output.",
     "Your final response is machine-consumed. Return only the structured result required by the supplied output schema.",
     "Report actual changed_paths and validation. Use result=partial or result=blocked when appropriate instead of inventing success.",
     "After returning the structured result, end this Codex execution. Do not wait for another Task in this process.",
@@ -287,9 +396,17 @@ export function buildCodexExecInvocation(
   env: NodeJS.ProcessEnv = process.env,
   outputSchemaPath?: string,
   outputPath?: string,
+  preflightedWorktree?: string,
 ): CodexExecInvocation {
   const definition: TaskDefinition = validateTaskDefinition(taskInput.definition);
   const task: TaskRecord = { ...taskInput, definition };
+  const executionWorktree =
+    preflightedWorktree ??
+    (definition.execution_target
+      ? isAbsolute(definition.execution_target.worktree)
+        ? definition.execution_target.worktree
+        : resolve(repositoryRoot, definition.execution_target.worktree)
+      : repositoryRoot);
   const reasoningEffort = resolveTaskReasoningEffort(definition, workerId);
   const taskPath = join(runtimeRoot, "tasks", `${task.id}.json`).replaceAll("\\", "/");
   const prompt = buildWorkerTaskPrompt(task, workerId, taskPath, runtimeRoot);
@@ -304,7 +421,7 @@ export function buildCodexExecInvocation(
     "--sandbox",
     "workspace-write",
     "--cd",
-    repositoryRoot,
+    executionWorktree,
     "-c",
     `model_reasoning_effort=\"${reasoningEffort}\"`,
     "--output-schema",
@@ -312,7 +429,7 @@ export function buildCodexExecInvocation(
     "--output-last-message",
     artifacts.outputPath,
   ];
-  if (!isWithinDirectory(repositoryRoot, runtimeRoot)) {
+  if (!isWithinDirectory(executionWorktree, runtimeRoot)) {
     args.push("--add-dir", runtimeRoot);
   }
   args.push(prompt);
@@ -324,6 +441,28 @@ export function buildCodexExecInvocation(
     prompt,
     outputSchemaPath: artifacts.outputSchemaPath,
     outputPath: artifacts.outputPath,
+  });
+}
+
+function preflightBlockedReport(
+  task: TaskRecord,
+  workerId: WorkerId,
+  detail: string,
+): CoordinationReport {
+  return validateReport({
+    task_id: task.id,
+    worker_id: workerId,
+    result: "blocked",
+    summary: `Execution target preflight blocked this Task before Codex exec: ${detail}`,
+    changed_paths: [],
+    validation: [{ command: "execution target preflight", result: "blocked" }],
+    findings: [
+      "Codex exec was not started because the declared Repository execution target did not pass preflight.",
+    ],
+    followup_requests: [
+      "Coordinator should inspect the declared execution target and repository state before redispatching this Task.",
+    ],
+    summary_ref: "",
   });
 }
 
@@ -343,11 +482,7 @@ function coordinationEnvironment(
   workerId: WorkerId,
   env: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
-  return {
-    ...env,
-    AWOP_AGENT_ID: workerId,
-    AWOP_RUNTIME_ROOT: runtimeRoot,
-  };
+  return buildCoordinationEnvironment(runtimeRoot, workerId, env);
 }
 
 function beginAssignedTask(
@@ -370,13 +505,18 @@ function beginAssignedTask(
   if (result.stdout) process.stdout.write(result.stdout);
 }
 
-function notifyCoordinator(message: string): void {
+function notifyCoordinator(
+  message: string,
+  runtimeRoot: string,
+  workerId: WorkerId,
+  env: NodeJS.ProcessEnv,
+): void {
   const result = spawnSync(
     process.execPath,
     [launcherScript, "_notify", COORDINATOR_ID, message],
     {
       cwd: root,
-      env: process.env,
+      env: coordinationEnvironment(runtimeRoot, workerId, env),
       stdio: "ignore",
     },
   );
@@ -425,6 +565,46 @@ function blockedHostReport(
     ],
     summary_ref: "",
   });
+}
+
+function blockedEnvironmentReport(
+  task: TaskRecord,
+  workerId: WorkerId,
+  detail: string,
+): CoordinationReport {
+  return validateReport({
+    task_id: task.id,
+    worker_id: workerId,
+    result: "blocked",
+    summary: "Worker environment profile was blocked before Codex exec: " + detail,
+    changed_paths: [],
+    validation: [{ command: "worker environment profile", result: "blocked" }],
+    findings: [
+      "Codex exec was not started because the Task environment profile did not pass safety validation.",
+    ],
+    followup_requests: [
+      "Coordinator should provide a valid environment profile and approved local-test-db source before retrying this Task.",
+    ],
+    summary_ref: "",
+  });
+}
+
+function reportEnvironmentBlock(
+  task: TaskRecord,
+  workerId: WorkerId,
+  runtimeRoot: string,
+  env: NodeJS.ProcessEnv,
+  detail: string,
+): number {
+  const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, task);
+  submitCoordinationReport(
+    blockedEnvironmentReport(task, workerId, detail),
+    artifacts.reportPath,
+    runtimeRoot,
+    workerId,
+    env,
+  );
+  return 1;
 }
 
 function submitCoordinationReport(
@@ -501,14 +681,50 @@ export function executeTaskAttempt(
   if (task.assigned_worker !== workerId) {
     throw new Error(`${task.id} is not assigned to ${workerId}`);
   }
-  if (task.status === "ASSIGNED") beginAssignedTask(workerId, runtimeRoot, env);
-  else if (task.status !== "IN_PROGRESS") {
+  if (task.status !== "ASSIGNED" && task.status !== "IN_PROGRESS") {
     throw new Error(`${task.id} cannot execute from ${task.status}`);
   }
+
+  let childEnvironment: NodeJS.ProcessEnv;
+  try {
+    childEnvironment = buildWorkerChildEnvironment(task.definition, workerId, runtimeRoot, env);
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : "environment profile validation failed";
+    return reportEnvironmentBlock(task, workerId, runtimeRoot, env, detail);
+  }
+
+  if (task.status === "ASSIGNED") beginAssignedTask(workerId, runtimeRoot, env);
 
   const latestState = loadState(runtimeRoot);
   const latestTask = latestState?.tasks[task.id];
   if (!latestTask) throw new Error(`task disappeared from runtime state: ${task.id}`);
+  try {
+    childEnvironment = buildWorkerChildEnvironment(
+      latestTask.definition,
+      workerId,
+      runtimeRoot,
+      env,
+    );
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : "environment profile validation failed";
+    return reportEnvironmentBlock(latestTask, workerId, runtimeRoot, env, detail);
+  }
+
+  let executionWorktree: string;
+  try {
+    executionWorktree = preflightTaskExecutionTarget(latestTask.definition, root).worktree;
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : "execution target preflight failed";
+    const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, latestTask);
+    submitCoordinationReport(
+      preflightBlockedReport(latestTask, workerId, detail),
+      artifacts.reportPath,
+      runtimeRoot,
+      workerId,
+      env,
+    );
+    return 1;
+  }
 
   const artifacts = prepareWorkerAttemptArtifacts(runtimeRoot, workerId, latestTask);
   const invocation = buildCodexExecInvocation(
@@ -519,13 +735,14 @@ export function executeTaskAttempt(
     env,
     artifacts.outputSchemaPath,
     artifacts.outputPath,
+    executionWorktree,
   );
   console.log(
     `executing ${latestTask.id} attempt ${latestTask.attempt} with ${invocation.model}/${invocation.reasoningEffort}`,
   );
   const result = spawnSync(invocation.command, invocation.args, {
     cwd: root,
-    env,
+    env: childEnvironment,
     stdio: "inherit",
   });
   if (result.error) throw result.error;
@@ -544,7 +761,7 @@ export function executeTaskAttempt(
   } catch (error: unknown) {
     const message = `${workerId} host could not submit a report for ${latestTask.id}: ${error instanceof Error ? error.message : String(error)}`;
     console.error(message);
-    notifyCoordinator(message);
+    notifyCoordinator(message, runtimeRoot, workerId, env);
     throw error;
   }
   return status;
@@ -585,7 +802,7 @@ export function main(): void {
         } catch (error: unknown) {
           const message = `${workerId} host failed ${task.id}: ${error instanceof Error ? error.message : String(error)}`;
           console.error(message);
-          notifyCoordinator(message);
+          notifyCoordinator(message, runtimeRoot, workerId, process.env);
         }
       }
     }

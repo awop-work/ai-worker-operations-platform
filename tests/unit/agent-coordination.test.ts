@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   existsSync,
   mkdtempSync,
+  realpathSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -23,6 +24,7 @@ import {
   validateReport,
   validateState,
   validateTaskDefinition,
+  preflightTaskExecutionTarget,
   type CoordinationState,
   type TaskDefinition,
 } from "../../scripts/agents/coordination-lib.js";
@@ -246,4 +248,232 @@ test("role prompts hide manual orchestration from the human", () => {
   assert.match(worker, /_report worker-1/);
   assert.match(worker, new RegExp(`${runtimeRoot}/tasks/<task-id>\\.json`));
   assert.doesNotMatch(`${coordinator} ${worker}`, /\.agents\/runtime/);
+});
+function git(args: string[], cwd: string): string {
+  const result = spawnSync("git", ["-C", cwd, ...args], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return String(result.stdout ?? "").trim();
+}
+
+function temporaryGitRepository(): string {
+  const repository = mkdtempSync(join(tmpdir(), "awop-execution-target-"));
+  git(["init", "-q"], repository);
+  writeFileSync(join(repository, "tracked.txt"), "initial\n", "utf8");
+  git(["add", "tracked.txt"], repository);
+  git(
+    [
+      "-c",
+      "user.email=awop-test@example.invalid",
+      "-c",
+      "user.name=AWOP Test",
+      "commit",
+      "-qm",
+      "initial",
+    ],
+    repository,
+  );
+  return repository;
+}
+
+function executionTarget(repository: string, overrides: Record<string, unknown> = {}) {
+  return {
+    repository_root: repository,
+    worktree: repository,
+    branch: git(["branch", "--show-current"], repository),
+    expected_head: git(["rev-parse", "HEAD"], repository),
+    allowed_dirty_paths: [],
+    ...overrides,
+  };
+}
+
+
+test("legacy Task definitions remain valid without an execution target", () => {
+  const legacy = task();
+  assert.equal("execution_target" in legacy, false);
+  assert.doesNotThrow(() => preflightTaskExecutionTarget(legacy, repositoryRoot));
+});
+
+test("execution target preflight rejects branch, HEAD, and worktree mismatches", () => {
+  const repository = temporaryGitRepository();
+  try {
+    const valid = task({
+      id: "execution-target-valid",
+      read_scope: ["tracked.txt"],
+      write_scope: ["tracked.txt"],
+      execution_target: executionTarget(repository),
+    });
+    assert.doesNotThrow(() => preflightTaskExecutionTarget(valid, repository));
+    const relativeTarget = task({
+      id: "execution-target-relative-worktree",
+      read_scope: ["tracked.txt"],
+      write_scope: ["tracked.txt"],
+      execution_target: executionTarget(repository, {
+        repository_root: ".",
+        worktree: ".",
+      }),
+    });
+    assert.deepEqual(preflightTaskExecutionTarget(relativeTarget, repository), {
+      declared: true,
+      worktree: realpathSync(repository),
+    });
+    assert.throws(
+      () =>
+        preflightTaskExecutionTarget(
+          task({
+            id: "execution-target-branch-mismatch",
+            read_scope: ["tracked.txt"],
+            write_scope: ["tracked.txt"],
+            execution_target: executionTarget(repository, { branch: "other-branch" }),
+          }),
+          repository,
+        ),
+      /branch mismatch/,
+    );
+    assert.throws(
+      () =>
+        preflightTaskExecutionTarget(
+          task({
+            id: "execution-target-head-mismatch",
+            read_scope: ["tracked.txt"],
+            write_scope: ["tracked.txt"],
+            execution_target: executionTarget(repository, {
+              expected_head: "1111111111111111111111111111111111111111",
+            }),
+          }),
+          repository,
+        ),
+      /HEAD mismatch/,
+    );
+    const otherRepository = temporaryGitRepository();
+    try {
+      assert.throws(
+        () =>
+          preflightTaskExecutionTarget(
+            task({
+              id: "execution-target-worktree-mismatch",
+              read_scope: ["tracked.txt"],
+              write_scope: ["tracked.txt"],
+              execution_target: executionTarget(repository, { worktree: otherRepository }),
+            }),
+            repository,
+          ),
+        /worktree mismatch|repository mismatch/,
+      );
+    } finally {
+      rmSync(otherRepository, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(repository, { recursive: true, force: true });
+  }
+});
+
+test("execution target preflight rejects unapproved Dirty paths and unmerged index", () => {
+  const repository = temporaryGitRepository();
+  try {
+    writeFileSync(join(repository, "tracked.txt"), "dirty\n", "utf8");
+    assert.throws(
+      () =>
+        preflightTaskExecutionTarget(
+          task({
+            id: "execution-target-dirty",
+            read_scope: ["tracked.txt"],
+            write_scope: ["tracked.txt"],
+            execution_target: executionTarget(repository),
+          }),
+          repository,
+        ),
+      /unapproved dirty paths/,
+    );
+    assert.doesNotThrow(() =>
+      preflightTaskExecutionTarget(
+        task({
+          id: "execution-target-allowed-dirty",
+          read_scope: ["tracked.txt"],
+          write_scope: ["tracked.txt"],
+          execution_target: executionTarget(repository, {
+            allowed_dirty_paths: ["tracked.txt"],
+          }),
+        }),
+        repository,
+      ),
+    );
+
+    git(["checkout", "-q", "--", "tracked.txt"], repository);
+    const initialBranch = git(["branch", "--show-current"], repository);
+    git(["checkout", "-qb", "side-branch"], repository);
+    writeFileSync(join(repository, "tracked.txt"), "side\n", "utf8");
+    git(["add", "tracked.txt"], repository);
+    git(
+      [
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "-c",
+        "user.name=AWOP Test",
+        "commit",
+        "-qm",
+        "side",
+      ],
+      repository,
+    );
+    git(["checkout", "-q", initialBranch], repository);
+    writeFileSync(join(repository, "tracked.txt"), "main\n", "utf8");
+    git(["add", "tracked.txt"], repository);
+    git(
+      [
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "-c",
+        "user.name=AWOP Test",
+        "commit",
+        "-qm",
+        "main",
+      ],
+      repository,
+    );
+    const merge = spawnSync("git", ["-C", repository, "merge", "side-branch"], {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+    });
+    assert.notEqual(merge.status, 0);
+    assert.throws(
+      () =>
+        preflightTaskExecutionTarget(
+          task({
+            id: "execution-target-unmerged",
+            read_scope: ["tracked.txt"],
+            write_scope: ["tracked.txt"],
+            execution_target: executionTarget(repository),
+          }),
+          repository,
+        ),
+      /unmerged index entries/,
+    );
+  } finally {
+    const status = spawnSync("git", ["-C", repository, "merge", "--abort"], {
+      cwd: repositoryRoot,
+      stdio: "ignore",
+    });
+    void status;
+    rmSync(repository, { recursive: true, force: true });
+  }
+});
+
+test("read-only execution target permits ordinary Dirty paths", () => {
+  const repository = temporaryGitRepository();
+  try {
+    writeFileSync(join(repository, "tracked.txt"), "dirty\n", "utf8");
+    const definition = task({
+      id: "execution-target-review-dirty",
+      mode: "review",
+      read_scope: ["tracked.txt"],
+      write_scope: [],
+      execution_target: executionTarget(repository),
+    });
+    assert.doesNotThrow(() => preflightTaskExecutionTarget(definition, repository));
+  } finally {
+    rmSync(repository, { recursive: true, force: true });
+  }
 });

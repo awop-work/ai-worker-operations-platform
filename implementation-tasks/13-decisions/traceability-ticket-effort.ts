@@ -13,6 +13,7 @@ export interface TicketRecord {
   dependencyText: string;
   path: string;
   formalReplacementChildIds?: readonly string[];
+  includedInP0Effort?: boolean;
   p0EffortTreatment?: P0EffortTreatment;
   metadataErrors?: readonly string[];
 }
@@ -274,7 +275,6 @@ interface TicketSource {
   estimate: number | null;
   dependencyText: string;
   path: string;
-  contents: string;
   p0EffortMetadata: Pick<TicketRecord, "p0EffortTreatment" | "metadataErrors">;
 }
 
@@ -289,7 +289,6 @@ const formalReplacementSectionPattern =
 const transferredReplacementSectionPattern = /後続Waveへ移管した実経路Ticket/;
 const p0ExemptFormalRowPattern = /P0工数\s*(?::|：)?\s*対象外/;
 const markdownHeadingPattern = /^#{1,6}\s+/;
-const formalParentMetadataPattern = /^- 種別：.*親チケット/m;
 
 function isChildTicketId(parent: string, child: string): boolean {
   return child.startsWith(`${parent}-`);
@@ -408,34 +407,27 @@ export function collectTicketRecords(
         estimate: estimateText === undefined ? null : Number(estimateText),
         dependencyText,
         path: relative(repositoryRoot, ticketPath),
-        contents,
         p0EffortMetadata,
       });
     }
   }
 
   const formalChildrenByParent = new Map<string, Set<string>>();
-  const formalParents = new Set(
-    sources
-      .filter((source) => formalParentMetadataPattern.test(source.contents))
-      .map((source) => source.id),
-  );
   const formalReplacementPairs: FormalReplacementPair[] = [];
-  for (const source of sources) {
-    formalReplacementPairs.push(...parseFormalReplacementPairs(source.contents, source.id));
-  }
+  const listedTicketIds = new Set<string>();
   for (const areaEntry of readdirSync(taskRoot, { withFileTypes: true })) {
     if (!areaEntry.isDirectory()) continue;
     const readmePath = join(taskRoot, areaEntry.name, "README.md");
     try {
-      formalReplacementPairs.push(
-        ...parseFormalReplacementPairs(readFileSync(readmePath, "utf8")),
-      );
+      const readme = readFileSync(readmePath, "utf8");
+      formalReplacementPairs.push(...parseFormalReplacementPairs(readme));
+      for (const ticketId of extractTicketIds(readme)) listedTicketIds.add(ticketId);
     } catch (error: unknown) {
       if (!isMissingFileError(error)) throw error;
     }
   }
 
+  const formalParents = new Set<string>();
   for (const pair of formalReplacementPairs) {
     if (pair.transfer) formalParents.add(pair.parent);
   }
@@ -466,6 +458,7 @@ export function collectTicketRecords(
       estimate: source.estimate,
       dependencyText: source.dependencyText,
       path: source.path,
+      includedInP0Effort: listedTicketIds.has(source.id),
       ...(childIds
         ? { formalReplacementChildIds: [...childIds].sort() }
         : {}),
@@ -497,6 +490,7 @@ export function calculateP0Effort(records: readonly TicketRecord[]): P0EffortSum
   const p0Records = records.filter(
     (record) =>
       record.priority === "P0" &&
+      record.includedInP0Effort !== false &&
       record.p0EffortTreatment !== "EXCLUDED_WAVE_FOLLOW_UP",
   );
   const p1Records = records.filter((record) => record.priority === "P1");
