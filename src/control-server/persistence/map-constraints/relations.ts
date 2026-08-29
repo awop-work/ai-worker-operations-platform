@@ -1,7 +1,7 @@
 import {
   parseTaskId,
   type TaskId,
-} from "../../../shared/contracts.js";
+} from "@/src/shared/contracts.js";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_EVIDENCE_NOT_AUTHORIZATION_CODE,

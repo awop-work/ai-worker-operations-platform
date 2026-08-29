@@ -12,7 +12,7 @@ import {
   projectScopeWhere,
   requireProjectContext,
   withProjectScope,
-} from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context.js";
 
 function isProjectScopeError(error: unknown): boolean {
   assert.ok(error instanceof ProjectScopeError);

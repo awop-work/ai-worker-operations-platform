@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveAgentCliInvocation } from "../../scripts/agents/agent-cli.js";
-import { buildAgentInvocation } from "../../scripts/agents/agent-entry.js";
+import { resolveAgentCliInvocation } from "@/scripts/agents/agent-cli.js";
+import { buildAgentInvocation } from "@/scripts/agents/agent-entry.js";
 import {
   WORKER_MODEL,
   materializeRoutedTask,
   readRiskRouting,
   routeTaskByRisk,
-} from "../../scripts/agents/risk-routing.js";
-import { validateTaskDefinition } from "../../scripts/agents/coordination-lib.js";
+} from "@/scripts/agents/risk-routing.js";
+import { validateTaskDefinition } from "@/scripts/agents/coordination-lib.js";
 
 function task(overrides: Record<string, unknown> = {}) {
   return validateTaskDefinition({

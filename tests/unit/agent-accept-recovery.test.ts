@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
-import { resolveRepositoryRoot } from "../../scripts/agents/coordination.js";
-import { loadTicket } from "../../scripts/agents/ticket.js";
+import { resolveRepositoryRoot } from "@/scripts/agents/coordination.js";
+import { loadTicket } from "@/scripts/agents/ticket.js";
 
 const repositoryRoot = resolveRepositoryRoot();
 const coordinationScript = fileURLToPath(

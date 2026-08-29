@@ -13,8 +13,8 @@ import {
   validateTaskImpact,
   validateTaskImpactPhaseTransition,
   MapConstraintError,
-} from "../../../src/control-server/persistence/map-constraints.js";
-import { createProjectContext } from "../../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/map-constraints.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import { mapMigrationName, query } from "./database.js";
 import type { Fixtures } from "./fixtures.js";
 

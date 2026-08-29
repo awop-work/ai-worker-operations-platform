@@ -3,13 +3,13 @@ import { isDeepStrictEqual } from "node:util";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { after, before, test } from "node:test";
 
-import { assertStateMachineCases } from "../../src/shared/state-machine-test-harness.js";
+import { assertStateMachineCases } from "@/src/shared/state-machine-test-harness.js";
 import type {
   StateMachineAccepted,
   StateMachineHarnessOptions,
   StateMachineRejected,
   StateMachineTransition,
-} from "../../src/shared/state-machine-test-harness.js";
+} from "@/src/shared/state-machine-test-harness.js";
 
 type SqlClient = PrismaClient | Prisma.TransactionClient;
 type DatabaseState = {

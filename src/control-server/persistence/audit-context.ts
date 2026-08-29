@@ -3,11 +3,11 @@ import {
   parseRestoreGeneration,
   type PayloadDigest,
   type RestoreGeneration,
-} from "../../shared/contracts.js";
+} from "@/src/shared/contracts.js";
 import {
   redactLogAttributes,
   type SafeLogAttributes,
-} from "../../shared/structured-logging.js";
+} from "@/src/shared/structured-logging.js";
 import {
   requireProjectContext,
   type ProjectContext,

@@ -9,7 +9,7 @@ import {
   evaluateRunnerEnablement,
   inspectEnvironmentBoundary,
   runEnvironmentBoundaryProbe,
-} from "../../scripts/spikes/awop-05-01-resource-and-environment-limits/index.js";
+} from "@/scripts/spikes/awop-05-01-resource-and-environment-limits/index.js";
 
 test("resource policy uses bounded synthetic values and rejects unsafe overrides", () => {
   const policy = createResourcePolicy();

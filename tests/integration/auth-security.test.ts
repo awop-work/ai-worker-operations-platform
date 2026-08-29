@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { before, beforeEach, test } from "node:test";
 
-import { configureAuthServerRuntimeOwner } from "../../src/instrumentation.js";
-import type { AuthServerRouteDependencies } from "../../src/auth/server-bootstrap.js";
+import { configureAuthServerRuntimeOwner } from "@/src/instrumentation.js";
+import type { AuthServerRouteDependencies } from "@/src/auth/server-bootstrap.js";
 import {
   APPLICATION_SESSION_COOKIE_NAME,
   parseApplicationSessionCookie,
-} from "../../src/auth/session-cookie.js";
+} from "@/src/auth/session-cookie.js";
 import {
   CSRF_COOKIE_NAME,
   CSRF_TOKEN_HEADER_NAME,
   generateCsrfToken,
   serializeCsrfCookie,
-} from "../../src/auth/csrf.js";
-import { POST } from "../../src/app/api/auth/logout/route.js";
-import type { AuthServerRuntimeOwner } from "../../src/auth/server-runtime-owner.js";
+} from "@/src/auth/csrf.js";
+import { POST } from "@/src/app/api/auth/logout/route.js";
+import type { AuthServerRuntimeOwner } from "@/src/auth/server-runtime-owner.js";
 
 const ALLOWED_ORIGIN = "https://app.example.test";
 

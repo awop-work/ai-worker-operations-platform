@@ -21,11 +21,11 @@ import {
   buildWorkerTicketPrompt,
   executeTicketAttempt,
   resolveAttemptReasoningEffort,
-} from "../../scripts/agents/worker-host.js";
+} from "@/scripts/agents/worker-host.js";
 import {
   type AttemptRecord,
   type CoordinationState,
-} from "../../scripts/agents/coordination-lib.js";
+} from "@/scripts/agents/coordination-lib.js";
 
 const repositoryRoot = process.cwd();
 const coordinationScript = fileURLToPath(
