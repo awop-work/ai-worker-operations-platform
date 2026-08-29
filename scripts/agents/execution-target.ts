@@ -34,7 +34,9 @@ export function deriveExecutionTarget(
   taskInput: unknown,
   repositoryRoot: string,
   additionalAllowedDirtyPaths: readonly string[] = [],
-  allowDetached = process.env.AWOP_ALLOW_DETACHED_EXECUTION_TARGET === "1",
+  allowDetached =
+    process.env.AWOP_ALLOW_DETACHED_EXECUTION_TARGET === "1" ||
+    process.env.CI === "true",
 ): TaskExecutionTarget {
   const task: TaskDefinition = validateTaskDefinition(taskInput);
   const worktree = canonicalPath(git(repositoryRoot, ["rev-parse", "--show-toplevel"]));
