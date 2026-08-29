@@ -1,6 +1,6 @@
 # AWOP-02-03-R1: PR #37レビュー指摘のTest実行経路修正
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -18,6 +18,7 @@ PR #37のレビュー指摘に対応し、D1／D2の追加Unit Testを最新`mai
 - `tests/unit/role-permission-mutation.test.ts`
 - `tsconfig.repository-remaining.json`
 - `implementation-tasks/02-project-access/tickets/AWOP-02-03-R1-pr37-review-fixes.md`
+- `implementation-tasks/summaries/AWOP-02-03-R1/`
 
 既存のD1／D2 Product実装、`package.json`、Compiled Test Runner、D3 API／DB Integration、Ticket状態以外の進捗記録は変更しない。PRブランチへの最新`main`取り込みはCoordinatorが実施済みであり、WorkerはBranch操作を行わない。
 

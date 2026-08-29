@@ -8,14 +8,14 @@ import {
   type ProjectAuthorizationDecision,
   type ProjectAuthorizationRequest,
   type ProjectAuthorizationSession,
-} from "../../src/control-server/authorization/project-authorization.js";
+} from "@/src/control-server/authorization/project-authorization.js";
 import {
   DEFAULT_PROJECT_PERMISSION_MATRIX,
   PROJECT_OPERATIONS,
   PROJECT_ROLES,
   type ProjectOperation,
   type ProjectRole,
-} from "../../src/control-server/authorization/role-permissions-contract.js";
+} from "@/src/control-server/authorization/role-permissions-contract.js";
 import {
   RolePermissionMutation,
   ROLE_PERMISSION_MUTATION_INVARIANT_VIOLATION_CODE,
@@ -23,16 +23,16 @@ import {
   type ProjectPermissionAuditAppendPort,
   type MembershipRoleMutationInput,
   type ProjectPermissionMutationInput,
-} from "../../src/control-server/authorization/role-permission-mutation.js";
+} from "@/src/control-server/authorization/role-permission-mutation.js";
 import {
   ProjectRepository,
   type ProjectCreateInput,
-} from "../../src/control-server/persistence/project-repository.js";
+} from "@/src/control-server/persistence/project-repository.js";
 import {
   type MembershipAuditAppendInput,
   type MembershipAuditAppendPort,
-} from "../../src/control-server/persistence/membership-repository.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/membership-repository.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 type MembershipRow = {
   projectId: string;

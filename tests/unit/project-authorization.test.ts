@@ -7,15 +7,15 @@ import {
   ProjectAuthorizationError,
   type ProjectAuthorizationRequest,
   type ProjectAuthorizationSession,
-} from "../../src/control-server/authorization/project-authorization.js";
+} from "@/src/control-server/authorization/project-authorization.js";
 import {
   RolePermissionRepository,
   RolePermissionRepositoryError,
-} from "../../src/control-server/persistence/role-permission-repository.js";
+} from "@/src/control-server/persistence/role-permission-repository.js";
 import {
   createProjectContext,
   isProjectContext,
-} from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context.js";
 
 type SessionSeed = Readonly<{
   userId: string;
