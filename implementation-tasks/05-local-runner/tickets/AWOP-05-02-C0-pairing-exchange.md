@@ -50,3 +50,11 @@ D0のRole／Permission Schemaがmainへ統合されるまで開始しない。C1
 ## 実装メモ
 
 PairingはOAuth用途を流用しない。方式と安全境界はADR 0007、Safety Gateとの分離はADR 0003を参照する。
+
+## Coordinator実行記録
+
+- Group：AWOP-05-02
+- Integration target：`main`
+- Group Branch：`codex/w5-awop-05-02`（所有者：Coordinator、Base commit：`5d8e058c54344eefe7b19780913031a4498b1107`）
+- Child Task：AWOP-05-02-C0、担当WorkerはDispatch時に決定
+- 実装方式：このGroup Branch上でC0を実行し、子Ticketの成果を確認してから`main`へ統合する
