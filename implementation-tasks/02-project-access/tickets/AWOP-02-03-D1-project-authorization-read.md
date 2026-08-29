@@ -1,6 +1,6 @@
 # AWOP-02-03-D1: Project-scoped Authorization Read
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.3、4.5
@@ -22,9 +22,9 @@ Session、Membership、Project Contextの既存契約を再利用し、別のSes
 
 ## 対象
 
-- [ ] SessionのUser／期限／Restore Generationと対象Projectのactive Membershipを検査する
-- [ ] ProjectごとのRole／Permissionを解決し、許可／拒否をfail-closedで返す
-- [ ] 同一UserのProjectごとの差、未参加／LEFT／REVOKED、未知Operation、Project越境を検証する
+- [x] SessionのUser／期限／Restore Generationと対象Projectのactive Membershipを検査する
+- [x] ProjectごとのRole／Permissionを解決し、許可／拒否をfail-closedで返す
+- [x] 同一UserのProjectごとの差、未参加／LEFT／REVOKED、未知Operation、Project越境を検証する
 
 ## 対象外
 
@@ -33,13 +33,13 @@ Session、Membership、Project Contextの既存契約を再利用し、別のSes
 
 ## 受け入れ条件
 
-- [ ] Clientが送ったProject IDだけを認可根拠にせず、Server側ContextとMembershipを解決する
-- [ ] Member／ViewerのProjectごとの許可が独立し、他ProjectのRoleが影響しない
-- [ ] Session／Membership／Generation不一致、未知値、未参加Projectは情報を増やさず拒否する
+- [x] Clientが送ったProject IDだけを認可根拠にせず、Server側ContextとMembershipを解決する
+- [x] Member／ViewerのProjectごとの許可が独立し、他ProjectのRoleが影響しない
+- [x] Session／Membership／Generation不一致、未知値、未参加Projectは情報を増やさず拒否する
 
 ## 検証
 
-- [ ] Unit Test：Role別許可、同一UserのProject分離、期限／Generation、失効Membership、越境、未知Operation
+- [x] Unit Test：Role別許可、同一UserのProject分離、期限／Generation、失効Membership、越境、未知Operation
 
 ## 実装メモ
 
