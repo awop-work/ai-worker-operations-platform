@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as ts from "typescript";
@@ -10,6 +10,7 @@ export interface AliasRewriteOptions {
   repositoryRoot: string;
   rootDir: string;
   outDir: string;
+  includePaths?: string[];
   aliasPrefix?: string;
 }
 
@@ -133,18 +134,23 @@ async function rewriteJavaScriptFile(filePath: string, options: AliasRewriteOpti
   return replacements.length;
 }
 
-async function collectJavaScriptFiles(directory: string): Promise<string[]> {
-  const entries = await readdir(directory, { withFileTypes: true });
+async function collectJavaScriptFiles(entryPath: string): Promise<string[]> {
+  const entryStat = await stat(entryPath);
+  if (entryStat.isFile()) {
+    return /\.(?:c|m)?js$/u.test(entryPath) ? [entryPath] : [];
+  }
+
+  const entries = await readdir(entryPath, { withFileTypes: true });
   const files: string[] = [];
 
   for (const entry of entries) {
-    const entryPath = path.join(directory, entry.name);
+    const childPath = path.join(entryPath, entry.name);
     if (entry.isDirectory()) {
-      files.push(...(await collectJavaScriptFiles(entryPath)));
+      files.push(...(await collectJavaScriptFiles(childPath)));
       continue;
     }
     if (entry.isFile() && /\.(?:c|m)?js$/u.test(entry.name)) {
-      files.push(entryPath);
+      files.push(childPath);
     }
   }
 
@@ -154,7 +160,10 @@ async function collectJavaScriptFiles(directory: string): Promise<string[]> {
 export async function rewriteAliasImports(options: AliasRewriteOptions): Promise<number> {
   const repositoryRoot = path.resolve(options.repositoryRoot);
   const outDir = path.resolve(repositoryRoot, options.outDir);
-  const files = await collectJavaScriptFiles(outDir);
+  const scanRoots = options.includePaths?.length
+    ? options.includePaths.map((includePath) => path.resolve(outDir, includePath))
+    : [outDir];
+  const files = (await Promise.all(scanRoots.map((scanRoot) => collectJavaScriptFiles(scanRoot)))).flat();
   let rewrittenImports = 0;
 
   for (const filePath of files) {
@@ -169,17 +178,29 @@ function readOption(args: string[], name: string): string | undefined {
   return index >= 0 ? args[index + 1] : undefined;
 }
 
+function readOptions(args: string[], name: string): string[] {
+  const values: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === name && args[index + 1]) {
+      values.push(args[index + 1]);
+      index += 1;
+    }
+  }
+  return values;
+}
+
 async function runCli(): Promise<void> {
   const args = process.argv.slice(2);
   const rootDir = readOption(args, "--root-dir");
   const outDir = readOption(args, "--out-dir");
   const repositoryRoot = readOption(args, "--repository-root") ?? process.cwd();
+  const includePaths = readOptions(args, "--include");
 
   if (!rootDir || !outDir) {
-    throw new Error("Usage: rewrite-import-aliases --root-dir <path> --out-dir <path>");
+    throw new Error("Usage: rewrite-import-aliases --root-dir <path> --out-dir <path> [--include <path>]");
   }
 
-  const count = await rewriteAliasImports({ repositoryRoot, rootDir, outDir });
+  const count = await rewriteAliasImports({ repositoryRoot, rootDir, outDir, includePaths });
   process.stdout.write(`Rewrote ${count} aliased import specifier(s) in ${normalizePath(outDir)}.\n`);
 }
 
