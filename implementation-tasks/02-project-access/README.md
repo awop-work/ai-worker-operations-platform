@@ -22,7 +22,7 @@
 
 ## 分割済み子チケット
 
-子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。
+子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。PRレビュー追補のAWOP-02-03-R1は例外として親チケットと領域の標準工数へ含めない。
 
 | 親 | 子 | 人日 | 子の依存 |
 | --- | --- | ---: | --- |
@@ -38,6 +38,7 @@
 | AWOP-02-03 | [AWOP-02-03-D0](./tickets/AWOP-02-03-D0-role-permission-contract.md) | 2 | AWOP-02-02、ADR 0007 |
 | AWOP-02-03 | [AWOP-02-03-D1](./tickets/AWOP-02-03-D1-project-authorization-read.md) | 2 | AWOP-02-03-D0 |
 | AWOP-02-03 | [AWOP-02-03-D2](./tickets/AWOP-02-03-D2-role-permission-mutation-audit.md) | 2 | AWOP-02-03-D1 |
+| AWOP-02-03 | [AWOP-02-03-R1](./tickets/AWOP-02-03-R1-pr37-review-fixes.md) | 1 | AWOP-02-03-D1、D2、AWOP-10-16 |
 | AWOP-02-03 | [AWOP-02-03-D3](./tickets/AWOP-02-03-D3-api-db-integration.md) | 1 | AWOP-02-03-D2 |
 
 | AWOP-02-04 | [AWOP-02-04-D0](./tickets/AWOP-02-04-D0-work-area-capability-contract.md) | 2 | AWOP-02-02、AWOP-02-03 |
