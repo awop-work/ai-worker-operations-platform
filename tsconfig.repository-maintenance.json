@@ -27,7 +27,6 @@
     "scripts/quality/check-file-sizes.ts",
     "scripts/quality/run-compiled-tests.ts",
     "tests/unit/compiled-test-runner.test.ts",
-    "tests/unit/decision-checkers.test.ts",
     "tests/unit/file-size-check.test.ts",
     "tests/unit/reset-test-database.test.ts",
     "tests/integration/migration-recovery.test.ts",
