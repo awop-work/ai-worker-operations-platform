@@ -5,6 +5,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -178,6 +179,48 @@ function releaseWorker(state: CoordinationState, workerId: WorkerId, ticketId: s
     worker.status = "IDLE";
     worker.active_ticket = null;
   }
+}
+
+function canonicalPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+function currentBranch(): string {
+  const result = spawnSync("git", ["-C", root, "branch", "--show-current"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (result.error || result.status !== 0) throw new Error("current worktree Git state could not be inspected");
+  return String(result.stdout ?? "").trim();
+}
+
+function attemptBelongsToCurrentWorktree(
+  attempt: AttemptRecord,
+  worktree: string,
+  branch: string,
+): boolean {
+  const target = attempt.execution_target;
+  if (!target) return true;
+  if (canonicalPath(target.worktree) !== worktree) return false;
+  return target.branch === "(detached)" ? branch === "" : target.branch === branch;
+}
+
+function attemptsForCurrentWorktree(state: CoordinationState): AttemptRecord[] {
+  const worktree = canonicalPath(root);
+  const branch = currentBranch();
+  return Object.values(state.attempts).filter(
+    (attempt) => attemptBelongsToCurrentWorktree(attempt, worktree, branch),
+  );
+}
+
+function attemptsRequiringTicketValidation(state: CoordinationState): AttemptRecord[] {
+  // Runtime is shared by the repository, while execution targets are worktree-specific.
+  // A terminal or foreign attempt must not make the current worktree unstartable.
+  return attemptsForCurrentWorktree(state).filter((attempt) => attempt.phase !== "CLOSED");
 }
 
 function notifyAgent(agentId: AgentId, message: string): boolean {
@@ -472,7 +515,7 @@ function commandCancel(ticketId: string | undefined, note = ""): void {
 
 function commandValidate(): void {
   const state = loadState();
-  for (const attempt of Object.values(state.attempts)) loadTicket(attempt.ticket_path, root);
+  for (const attempt of attemptsRequiringTicketValidation(state)) loadTicket(attempt.ticket_path, root);
   console.log(`coordination state valid: ${Object.keys(state.attempts).length} Ticket attempt record(s), 3 workers`);
 }
 
@@ -483,7 +526,7 @@ function commandStatus(): void {
     console.log(`  ${workerId}: ${worker.status}${worker.active_ticket ? ` (${worker.active_ticket})` : ""}`);
   }
   console.log("Ticket attempts");
-  const attempts = Object.values(state.attempts);
+  const attempts = attemptsForCurrentWorktree(state);
   if (attempts.length === 0) console.log("  none");
   for (const attempt of attempts) {
     const ticket = loadTicket(attempt.ticket_path, root);
@@ -498,7 +541,9 @@ function commandArchive(): void {
   withLock(() => {
     const state = loadState();
     let archived = 0;
+    const currentAttempts = new Set(attemptsForCurrentWorktree(state).map((attempt) => attempt.ticket_id));
     for (const [ticketId, attempt] of Object.entries(state.attempts)) {
+      if (!currentAttempts.has(ticketId)) continue;
       const ticket = loadTicket(attempt.ticket_path, root);
       if (attempt.phase !== "CLOSED" || !["DONE", "CANCELED"].includes(ticket.status)) continue;
       delete state.attempts[ticketId];
