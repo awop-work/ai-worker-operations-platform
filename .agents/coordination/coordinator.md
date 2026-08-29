@@ -102,9 +102,27 @@ npm run agents -- _ready <ticket.md>
 npm run agents -- _dispatch <ticket.md> [none|local-test-db]
 ```
 
-`_dispatch`はIDLE Workerを選択し、正式Ticketから実行契約をその場で組み立て、既存のRisk/Complexity routingでreasoning effortを決める。
+`_dispatch`はIDLE Workerを選択し、正式Ticketから実行契約をその場で組み立て、単一のReasoning classifierで最終effortを決める。
 
-Task JSONを作らない。Routing metadataは診断用attempt情報としてだけRuntimeへ保存する。
+Task JSONを作らない。Runtimeに保存するrouting metadataは次だけとする。
+
+- `model`
+- `reasoning_effort`
+- 短い`reason`
+- `worker_id`
+
+`Risk Level`、`Complexity Level`、factor一覧、`routing_version`は管理しない。
+
+## Reasoning classifier
+
+Worker modelは`gpt-5.6-luna`固定。Ticket内容から直接`low / medium / high / max`を選ぶ。
+
+- 明確な文言・文書・機械修正でScopeが狭い: `low`
+- 通常の局所実装・調査: `medium`
+- Security Boundary、Migration、Concurrency、Integration、複数依存、広いScope: `high`
+- 複数の複雑性要因が重なる横断作業: `max`
+
+安全上の制約はReasoning用Risk taxonomyではなく、正式Ticketの要件、Acceptance Criteria、Write Scope、Validation、独立Reviewで守る。
 
 ## 並列化
 
@@ -123,17 +141,6 @@ Report受領後は実差分、AC、Validationを確認し、次のいずれか�
 - `_block <ticket-id> <reason>`: 真の外部/先行Blocker
 - `_cancel <ticket-id> <note>`: CANCELED
 - outcomeが`partial`/`exec_error`でそのまま継続可能なら同じTicketを再Dispatch
-
-## Risk + Complexity reasoning routing
-
-Worker modelは`gpt-5.6-luna`固定。Safety RiskとTask Complexityを別々に判定する既存方式を維持する。
-
-- 通常の局所実装は`STANDARD / medium`
-- 明確な機械修正のみ`SIMPLE / low`
-- Security Boundary、Migration、Concurrency、複数依存、Integration等は`high`以上
-- 複数の複雑性要因が重なる横断作業だけ`max`
-
-Reasoning routingはTicket statusとは独立し、進捗状態を増やさない。
 
 ## 親Ticket
 
