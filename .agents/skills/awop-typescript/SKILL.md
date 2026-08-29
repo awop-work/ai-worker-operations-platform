@@ -15,8 +15,10 @@ description: このリポジトリの TypeScript と TSX、共有契約、状態
 
 - Web は `tsconfig.json` の Bundler resolution と no-emit を使う。
 - Local Runner と共有コードは `tsconfig.runner.json` の NodeNext と emit を満たす。
-- `src/shared` では DOM、Next.js、Browser 専用 API、Web の path alias に依存しない。
-- NodeNext の出力で解決できるよう、Runner と共有コードの相対 import は既存規約に従って `.js` specifier を保つ。
+- `src/shared` では DOM、Next.js、Browser 専用 API に依存しない。
+- 同一ディレクトリ内の module は `./` の相対 import を使える。NodeNext 対象で相対 import を使う場合は、emit 後に解決できる `.js` specifier を維持する。
+- ディレクトリを跨ぐ import は Repository root 基準の `@/` alias を使い、`../` で親ディレクトリを遡らない。
+- NodeNext の `tsc` は `paths` を emit 時に書き換えないため、Repository の build 後処理で `@/` を各 `dist` 配下の相対 `.js` specifier へ変換する。source code に `dist` 基準の import や独自 alias resolver を追加しない。
 - `src/shared` の変更は Web と Runner の両方で型検査する。
 
 ## 実装規則
@@ -36,7 +38,7 @@ description: このリポジトリの TypeScript と TSX、共有契約、状態
 - Web のみ: 対象テストと `npm run typecheck:web`。
 - Runner のみ: 対象テストと `npm run typecheck:runner`。
 - `src/shared` または契約変更: 対象テスト、`npm run typecheck:web`、`npm run typecheck:runner`。
-- import、build output、runtime boundary に影響する変更では、該当 build または `npm run check` をリスクに応じて追加する。
+- import alias、build output、runtime boundary に影響する変更では、`npm run test:import-alias-tool` と該当 build、または `npm run check` をリスクに応じて追加する。
 - 実行できない検証は、理由と未検証範囲を明記する。
 
 ## 参考資料
