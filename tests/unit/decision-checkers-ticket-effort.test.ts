@@ -132,8 +132,8 @@ test("Wave quality follow-up exemptions preserve approved effort totals", () => 
     excluded: 38,
     normalized: 133,
   });
-  assert.equal(summary.p1TicketCount, 8);
-  assert.equal(summary.p1Raw, 20);
+  assert.equal(summary.p1TicketCount, 9);
+  assert.equal(summary.p1Raw, 22);
   assert.deepEqual(validateParentExclusions(currentRecords), []);
 });
 
