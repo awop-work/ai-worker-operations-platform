@@ -180,7 +180,7 @@ test("startup validation still rejects a missing Ticket for the current worktree
     execution_target: {
       repository_root: repositoryRoot,
       worktree: repositoryRoot,
-      branch: git(["branch", "--show-current"], repositoryRoot),
+      branch: git(["branch", "--show-current"], repositoryRoot) || "(detached)",
       expected_head: git(["rev-parse", "HEAD"], repositoryRoot),
       allowed_dirty_paths: [],
     },
