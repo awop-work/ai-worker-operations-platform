@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -30,9 +30,23 @@ function modelBlock(schema: string, modelName: string): string {
   return schema.slice(start, end + 2);
 }
 
+function readPrismaSources(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true })
+    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .flatMap((entry) => {
+      const entryPath = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        return readPrismaSources(entryPath);
+      }
+      return entry.isFile() && entry.name.endsWith(".prisma")
+        ? [readFileSync(entryPath, "utf8")]
+        : [];
+    });
+}
+
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const projectRoot = findRepositoryRoot(testDirectory);
-const schema = readFileSync(join(projectRoot, "prisma", "schema.prisma"), "utf8");
+const schema = readPrismaSources(join(projectRoot, "prisma")).join("\n");
 const migration = readFileSync(
   join(
     projectRoot,
