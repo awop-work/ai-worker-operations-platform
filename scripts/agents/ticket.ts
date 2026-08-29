@@ -94,7 +94,6 @@ export function parseTicketMarkdown(markdown: string, path: string): TicketDefin
 
   const validation = checklist(section(markdown, "検証"));
   const writeScope = bullets(section(markdown, "Write Scope")).map((value) => /^`([^`]+)`/u.exec(value)?.[1] ?? value);
-  if (writeScope.length === 0) throw new Error(`${titleMatch[1]} requires a non-empty Write Scope before dispatch`);
 
   const dependencyLine = /^-\s*依存：\s*([^\n]+)$/mu.exec(markdown)?.[1] ?? "";
   const dependencies = [
@@ -120,6 +119,27 @@ export function loadTicket(ticketPath: string, repositoryRoot = process.cwd()): 
   return parseTicketMarkdown(readFileSync(absolute, "utf8"), repositoryPath(absolute, repositoryRoot));
 }
 
+export function listTickets(repositoryRoot = process.cwd()): TicketDefinition[] {
+  const taskRoot = resolve(repositoryRoot, "implementation-tasks");
+  const tickets: TicketDefinition[] = [];
+  const visit = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (["runtime", "summaries"].includes(entry.name)) continue;
+      const absolute = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        visit(absolute);
+        continue;
+      }
+      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      const source = readFileSync(absolute, "utf8");
+      if (!/^#\s+AWOP-[A-Za-z0-9-]+:/mu.test(source)) continue;
+      tickets.push(parseTicketMarkdown(source, repositoryPath(absolute, repositoryRoot)));
+    }
+  };
+  visit(taskRoot);
+  return tickets.sort((left, right) => left.id.localeCompare(right.id));
+}
+
 export function updateTicketStatus(
   ticketPath: string,
   status: TicketStatus,
@@ -137,6 +157,9 @@ export function ticketToTaskDefinition(
   ticket: TicketDefinition,
   options: TicketExecutionOptions = {},
 ): TaskDefinition {
+  if (ticket.write_scope.length === 0) {
+    throw new Error(`${ticket.id} requires a non-empty Write Scope before dispatch`);
+  }
   const readScope = normalizeScopeList([ticket.path, "requirements", ...ticket.write_scope]);
   return validateTaskDefinition({
     id: ticket.id,
@@ -159,23 +182,7 @@ export function ticketToTaskDefinition(
 }
 
 export function findTicketPathById(ticketId: string, repositoryRoot = process.cwd()): string | null {
-  const root = resolve(repositoryRoot, "implementation-tasks");
-  const visit = (directory: string): string | null => {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (["runtime", "summaries"].includes(entry.name)) continue;
-      const absolute = join(directory, entry.name);
-      if (entry.isDirectory()) {
-        const found = visit(absolute);
-        if (found) return found;
-        continue;
-      }
-      if (!entry.isFile() || !entry.name.endsWith(".md") || !entry.name.startsWith(ticketId)) continue;
-      const firstLine = readFileSync(absolute, "utf8").split("\n", 1)[0] ?? "";
-      if (firstLine.startsWith(`# ${ticketId}:`)) return repositoryPath(absolute, repositoryRoot);
-    }
-    return null;
-  };
-  return visit(root);
+  return listTickets(repositoryRoot).find((ticket) => ticket.id === ticketId)?.path ?? null;
 }
 
 export function ticketPathDirectory(ticket: TicketDefinition): string {
