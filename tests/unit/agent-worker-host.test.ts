@@ -669,30 +669,31 @@ test("worker host submits a BLOCKED Report without starting Codex on target pref
       constraints: [],
       read_scope: ["scripts/agents"],
       write_scope: [],
-      execution_target: {
-        repository_root: repositoryRoot,
-        worktree: repositoryRoot,
-        branch: spawnSync("git", ["branch", "--show-current"], {
-          cwd: repositoryRoot,
-          encoding: "utf8",
-        }).stdout.trim(),
-        expected_head: spawnSync("git", ["rev-parse", "HEAD"], {
-          cwd: repositoryRoot,
-          encoding: "utf8",
-        }).stdout.trim(),
-        allowed_dirty_paths: [],
-      },
       risk: { level: "LOW", factors: [] },
     });
     const assigned = dispatchTask(runtime, "worker-1", definition);
     const state = readState(runtime);
     (
       state.tasks[definition.id].definition as TaskRecord["definition"] & {
-        execution_target: { branch: string };
+        execution_target: {
+          repository_root: string;
+          worktree: string;
+          branch: string;
+          expected_head: string;
+          allowed_dirty_paths: string[];
+        };
       }
-    ).execution_target.branch = "branch-that-does-not-exist";
+    ).execution_target = {
+      repository_root: repositoryRoot,
+      worktree: repositoryRoot,
+      branch: "branch-that-does-not-exist",
+      expected_head: spawnSync("git", ["rev-parse", "HEAD"], {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+      }).stdout.trim(),
+      allowed_dirty_paths: [],
+    };
     writeFileSync(join(runtime, "state.json"), `${JSON.stringify(state, null, 2)}\n`, "utf8");
-
     const marker = join(runtime, "codex-started");
     const fakeCodex = join(runtime, "fake-codex-should-not-run");
     writeFileSync(

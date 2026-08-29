@@ -183,8 +183,8 @@ esac
       encoding: "utf8",
     });
     assert.equal(dispatched.status, 0, dispatched.stderr);
-    assert.match(dispatched.stdout, /risk=MAX/);
-    assert.match(dispatched.stdout, /effort=max/);
+    assert.match(dispatched.stdout, /risk=MAX complexity=STANDARD/);
+    assert.match(dispatched.stdout, /effort=high/);
 
     const afterDispatch = readFileSync(log, "utf8").split("\n").filter(Boolean);
     const afterPaneCommands = afterDispatch.filter(
