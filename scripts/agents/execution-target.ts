@@ -31,6 +31,7 @@ function canonicalPath(value: string): string {
 export function deriveExecutionTarget(
   taskInput: unknown,
   repositoryRoot: string,
+  additionalAllowedDirtyPaths: readonly string[] = [],
 ): TaskExecutionTarget {
   const task: TaskDefinition = validateTaskDefinition(taskInput);
   const worktree = canonicalPath(git(repositoryRoot, ["rev-parse", "--show-toplevel"]));
@@ -45,6 +46,9 @@ export function deriveExecutionTarget(
     worktree,
     branch,
     expected_head: expectedHead,
-    allowed_dirty_paths: normalizeScopeList(task.write_scope),
+    allowed_dirty_paths: normalizeScopeList([
+      ...task.write_scope,
+      ...additionalAllowedDirtyPaths,
+    ]),
   });
 }
