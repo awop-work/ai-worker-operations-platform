@@ -20,16 +20,19 @@ export const TICKET_STATUSES = Object.freeze([
 
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
-export interface TicketDefinition {
+export interface TicketReservation {
   id: string;
-  title: string;
   path: string;
   status: TicketStatus;
+  write_scope: string[];
+}
+
+export interface TicketDefinition extends TicketReservation {
+  title: string;
   dependencies: string[];
   goal: string;
   acceptance_criteria: string[];
   validation: string[];
-  write_scope: string[];
   constraints: string[];
 }
 
@@ -76,24 +79,37 @@ function repositoryPath(absolutePath: string, repositoryRoot: string): string {
   return path;
 }
 
-export function parseTicketMarkdown(markdown: string, path: string): TicketDefinition {
+function parseWriteScope(markdown: string): string[] {
+  return normalizeScopeList(
+    bullets(section(markdown, "Write Scope")).map((value) => /^`([^`]+)`/u.exec(value)?.[1] ?? value),
+  );
+}
+
+export function parseTicketReservation(markdown: string, path: string): TicketReservation {
   const titleMatch = /^#\s+(AWOP-[A-Za-z0-9-]+):\s*(.+?)\s*$/mu.exec(markdown);
   if (!titleMatch) throw new Error("ticket H1 must contain an AWOP ticket id");
   const statusMatch = /^-\s*状態：\s*([^\n]+)$/mu.exec(markdown);
   if (!statusMatch) throw new Error(`${titleMatch[1]} is missing 状態 metadata`);
+  return {
+    id: titleMatch[1],
+    path,
+    status: normalizeTicketStatus(statusMatch[1]),
+    write_scope: parseWriteScope(markdown),
+  };
+}
 
+export function parseTicketMarkdown(markdown: string, path: string): TicketDefinition {
+  const reservation = parseTicketReservation(markdown, path);
+  const titleMatch = /^#\s+AWOP-[A-Za-z0-9-]+:\s*(.+?)\s*$/mu.exec(markdown);
   const goal = section(markdown, "目的")
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
     .join(" ");
-  if (!goal) throw new Error(`${titleMatch[1]} is missing 目的`);
+  if (!goal) throw new Error(`${reservation.id} is missing 目的`);
 
   const acceptanceCriteria = checklist(section(markdown, "受け入れ条件"));
-  if (acceptanceCriteria.length === 0) throw new Error(`${titleMatch[1]} is missing 受け入れ条件`);
-
-  const validation = checklist(section(markdown, "検証"));
-  const writeScope = bullets(section(markdown, "Write Scope")).map((value) => /^`([^`]+)`/u.exec(value)?.[1] ?? value);
+  if (acceptanceCriteria.length === 0) throw new Error(`${reservation.id} is missing 受け入れ条件`);
 
   const dependencyLine = /^-\s*依存：\s*([^\n]+)$/mu.exec(markdown)?.[1] ?? "";
   const dependencies = [
@@ -101,15 +117,12 @@ export function parseTicketMarkdown(markdown: string, path: string): TicketDefin
   ];
 
   return {
-    id: titleMatch[1],
-    title: titleMatch[2].trim(),
-    path,
-    status: normalizeTicketStatus(statusMatch[1]),
+    ...reservation,
+    title: titleMatch?.[1]?.trim() ?? reservation.id,
     dependencies,
     goal,
     acceptance_criteria: acceptanceCriteria,
-    validation,
-    write_scope: normalizeScopeList(writeScope),
+    validation: checklist(section(markdown, "検証")),
     constraints: bullets(section(markdown, "対象外")),
   };
 }
@@ -119,9 +132,9 @@ export function loadTicket(ticketPath: string, repositoryRoot = process.cwd()): 
   return parseTicketMarkdown(readFileSync(absolute, "utf8"), repositoryPath(absolute, repositoryRoot));
 }
 
-export function listTickets(repositoryRoot = process.cwd()): TicketDefinition[] {
+export function listTicketReservations(repositoryRoot = process.cwd()): TicketReservation[] {
   const taskRoot = resolve(repositoryRoot, "implementation-tasks");
-  const tickets: TicketDefinition[] = [];
+  const tickets: TicketReservation[] = [];
   const visit = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (["runtime", "summaries"].includes(entry.name)) continue;
@@ -133,7 +146,7 @@ export function listTickets(repositoryRoot = process.cwd()): TicketDefinition[] 
       if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
       const source = readFileSync(absolute, "utf8");
       if (!/^#\s+AWOP-[A-Za-z0-9-]+:/mu.test(source)) continue;
-      tickets.push(parseTicketMarkdown(source, repositoryPath(absolute, repositoryRoot)));
+      tickets.push(parseTicketReservation(source, repositoryPath(absolute, repositoryRoot)));
     }
   };
   visit(taskRoot);
@@ -182,7 +195,7 @@ export function ticketToTaskDefinition(
 }
 
 export function findTicketPathById(ticketId: string, repositoryRoot = process.cwd()): string | null {
-  return listTickets(repositoryRoot).find((ticket) => ticket.id === ticketId)?.path ?? null;
+  return listTicketReservations(repositoryRoot).find((ticket) => ticket.id === ticketId)?.path ?? null;
 }
 
 export function ticketPathDirectory(ticket: TicketDefinition): string {
