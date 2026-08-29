@@ -40,19 +40,19 @@
 
 ## 受け入れ条件
 
-- [ ] 削除したTestはすべて、`requirements/`または製品受け入れシナリオを検証しないとEvidenceで説明できる
-- [ ] Productの機能、Security、Persistence、Local Runner、外部接続制御、受け入れシナリオに対応するTestを削除していない
-- [ ] 削除Testへの直接参照が残っていない
-- [ ] Product Source、要件、正式Ticket、`.agents/coordination`、対象外Testに変更がない
-- [ ] Worker Summaryに削除一覧、残置判断、検証結果、未確認事項を記録する
+- [x] 削除したTestはすべて、`requirements/`または製品受け入れシナリオを検証しないとEvidenceで説明できる
+- [x] Productの機能、Security、Persistence、Local Runner、外部接続制御、受け入れシナリオに対応するTestを削除していない
+- [x] 削除Testへの直接参照が残っていない
+- [x] Product Source、要件、正式Ticket、`.agents/coordination`、対象外Testに変更がない
+- [x] Worker Summaryに削除一覧、残置判断、検証結果、未確認事項を記録する
 
 ## 検証
 
-- [ ] 削除Testと`requirements/`／受け入れシナリオの対応を確認する
-- [ ] 削除Testの参照検索
-- [ ] `npm run build:repository`
-- [ ] `npm run test`（既存Baseline失敗がある場合は原因と未確認事項を記録）
-- [ ] `git diff --check`
+- [x] 削除Testと`requirements/`／受け入れシナリオの対応を確認する
+- [x] 削除Testの参照検索
+- [x] `npm run build:repository`
+- [x] `npm run test`（初回Worker実行ではPrisma cacheのEPERMが発生したが、Coordinatorの昇格再実行で成功）
+- [x] `git diff --check`
 
 ## Coordinator実行記録
 
@@ -62,3 +62,12 @@
 - 所有者：Coordinator
 - Base commit：`844eb6d3d2ad11cd91f50fd5b6659b752cfc7149`
 - Child Task：AWOP-13-12、担当WorkerはDispatch時に決定
+
+## Coordinator受入Evidence
+
+- Worker-1の10件削除と、追補のtsconfig 2ファイルからのinclude参照8行除去を実差分で確認した。
+- 削除Testの完全パス参照検索（設定、package、scripts、tests、src）は一致なし。履歴・手順上の文書記述は製品実行経路ではないため残置した。
+- `npm run build:repository`：成功（Coordinator昇格実行）。
+- `npm run test`：成功（133 tests、111 pass、22 skip、0 fail）。
+- `git diff --check`：成功。
+- 変更範囲は削除10 Test、tsconfig 2ファイル、正式Ticket、Worker Summary 2件に限定され、Product Source／requirements／Migration／`.agents/coordination`／対象外Testの変更はない。
