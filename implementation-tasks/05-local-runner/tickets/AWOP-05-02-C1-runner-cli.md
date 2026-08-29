@@ -1,6 +1,6 @@
 # AWOP-05-02-C1: Runner CLIと安全なCommand Surface
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/05-local-runner.md` 8.1

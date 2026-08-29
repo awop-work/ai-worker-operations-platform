@@ -39,6 +39,7 @@ model User {
   applicationSessions                 ApplicationSession[]     @relation("ApplicationSessionUser")
   artifactsCreated                   ArtifactMetadata[]        @relation("ArtifactCreator")
   evidenceCreated                    Evidence[]                @relation("EvidenceCreator")
+  pairingCodesIssued                 PairingCode[]             @relation("PairingCodeOwner")
 
   @@map("users")
 }
@@ -193,6 +194,7 @@ model RestoreGeneration {
   applicationSessions ApplicationSession[] @relation("ApplicationSessionRestore")
   oauthStates       OAuthState[]         @relation("OAuthStateRestore")
   runnerSessions   RunnerSession[]      @relation("RestoreGenerationRunnerSessions")
+  pairingCodes     PairingCode[]        @relation("PairingCodeRestore")
   taskQueueEntries TaskQueueEntry[]     @relation("RestoreGenerationQueueEntries")
   claims           Claim[]              @relation("RestoreGenerationClaims")
   leases           Lease[]              @relation("RestoreGenerationLeases")
@@ -263,4 +265,30 @@ model OAuthState {
   @@index([status, expiresAt])
   @@index([restoreGeneration, status])
   @@map("oauth_states")
+}
+
+model PairingCode {
+  pairingCodeId     String    @id @map("pairing_code_id")
+  materialDigest    String    @map("material_digest")
+  digestPurpose     String    @map("digest_purpose")
+  digestVersion     Int       @map("digest_version")
+  ownerUserId       String    @map("owner_user_id")
+  canonicalOrigin   String    @map("canonical_origin")
+  restoreGeneration BigInt    @map("restore_generation")
+  status            String
+  issuedAt          DateTime  @map("issued_at") @db.Timestamptz(3)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(3)
+  version           Int       @default(0)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner   User              @relation("PairingCodeOwner", fields: [ownerUserId], references: [userId], onDelete: Restrict)
+  restore RestoreGeneration @relation("PairingCodeRestore", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([digestPurpose, digestVersion, materialDigest])
+  @@index([status, expiresAt])
+  @@index([ownerUserId, status])
+  @@index([restoreGeneration, status])
+  @@map("pairing_codes")
 }
