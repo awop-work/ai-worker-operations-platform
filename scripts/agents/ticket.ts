@@ -153,8 +153,6 @@ export function ticketToTaskDefinition(
     read_scope: readScope,
     write_scope: ticket.write_scope,
     environment_profile: options.environment_profile ?? "none",
-    risk: { level: "AUTO", factors: [] },
-    reasoning: { effort: "AUTO" },
     ...(options.execution_target ? { execution_target: options.execution_target } : {}),
     ...(options.routing ? { routing: options.routing } : {}),
   });
