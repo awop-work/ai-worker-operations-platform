@@ -5,15 +5,33 @@ import { fileURLToPath } from "node:url";
 
 const launcherScript = fileURLToPath(new URL("./launcher.js", import.meta.url));
 const riskDispatchScript = fileURLToPath(new URL("./risk-dispatch.js", import.meta.url));
+const nativeSessionScript = fileURLToPath(new URL("./native-session.js", import.meta.url));
+const nativeSubagentsScript = fileURLToPath(new URL("./native-subagents.js", import.meta.url));
 
 export type AgentCliInvocation = Readonly<{
-  kind: "launcher" | "risk-dispatch";
+  kind: "launcher" | "risk-dispatch" | "native-session" | "native-subagents";
   script: string;
   args: readonly string[];
 }>;
 
 export function resolveAgentCliInvocation(argv: readonly string[]): AgentCliInvocation {
   const [command, ...args] = argv;
+
+  if (command === "start-native") {
+    return Object.freeze({
+      kind: "native-session",
+      script: nativeSessionScript,
+      args: Object.freeze([]),
+    });
+  }
+
+  if (command === "_native-prepare" || command === "_native-submit" || command === "_native-fallback") {
+    return Object.freeze({
+      kind: "native-subagents",
+      script: nativeSubagentsScript,
+      args: Object.freeze([command.slice("_native-".length), ...args]),
+    });
+  }
 
   if (command === "_dispatch" && args.length >= 2) {
     return Object.freeze({

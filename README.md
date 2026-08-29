@@ -38,6 +38,28 @@ npm run start:runner
 
 Local Runnerは設定を検査してHealth情報を出力した後に終了します。Runnerの常駐処理、通信、Operation Journalは後続チケットで実装します。
 
+## 開発用Agent Coordination
+
+複数Coding AgentでこのRepositoryを開発するときは、`.agents/coordination/`の開発専用Protocolを使います。本番製品のTask/Execution仕様とは別です。
+
+既定のClassic modeは、Coordinator 1体と固定Worker host 3体をWezTermで起動し、Taskごとに`codex exec`を実行します。
+
+```sh
+npm run agents -- start
+npm run agents -- status
+npm run agents -- stop
+```
+
+Codex Native Subagentsを使うpilot modeも選択できます。
+
+```sh
+npm run agents -- start-native
+```
+
+Native modeでもAWOP側のTask lifecycle、Risk/Complexity routing、依存関係、`write_scope`排他、Report、CoordinatorによるAcceptance判定を維持します。Native AgentにはCoordinatorの会話履歴をforkせず、Taskごとに`fork_turns="none"`で明示Contextを渡します。
+
+Native Subagentsは同じworking directoryを共有し、利用中のCodex CLIのNative機能にもversion依存があるため、Classic modeは削除せずTask単位のfallbackとして維持します。詳細は[`.agents/coordination/native-subagents.md`](.agents/coordination/native-subagents.md)を参照してください。
+
 ## 配置
 
 - `src/app`: Next.jsによるWeb入口

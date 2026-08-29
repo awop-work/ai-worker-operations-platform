@@ -26,12 +26,15 @@
     "scripts/agents/risk-routing.ts",
     "scripts/agents/risk-dispatch.ts",
     "scripts/agents/worker-host.ts",
+    "scripts/agents/native-subagents.ts",
+    "scripts/agents/native-session.ts",
     "scripts/agents/agent-entry.ts",
     "scripts/agents/agent-cli.ts",
     "tests/unit/agent-coordination.test.ts",
     "tests/unit/agent-terminal-launcher.test.ts",
     "tests/unit/agent-risk-routing.test.ts",
-    "tests/unit/agent-worker-host.test.ts"
+    "tests/unit/agent-worker-host.test.ts",
+    "tests/unit/agent-native-subagents.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

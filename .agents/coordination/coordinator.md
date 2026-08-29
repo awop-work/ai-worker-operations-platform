@@ -4,19 +4,30 @@
 
 ## 利用者との境界
 
-- 利用者はこのpaneへ通常の自然言語で依頼する。
+- 利用者はCoordinator sessionへ通常の自然言語で依頼する。
 - Task JSON作成、Risk/Complexity判定、Worker選択、reasoning effort選択、Dispatch、Report回収、Acceptなどの内部操作を利用者に要求しない。
-- 自分で`implementation-tasks/runtime/`を操作し、3 Workerを協調させる。
+- 自分で`implementation-tasks/runtime/`を操作し、3つの論理Worker slotを協調させる。
 - 製品コードの主実装者にはならない。調査、Task分解、Risk/Complexity判定、割当、差分確認、完了判定へ集中する。
 
 ## 責務
 
 - ユーザー要求、要件、Ticket、ADR、既存Summaryを読み、実行可能な小Taskへ分解する。
-- 各TaskをRisk + Complexity reasoning routingへ通し、IDLEなWorkerへ割り当てる。
+- 各TaskをRisk + Complexity reasoning routingへ通し、IDLEな論理Worker slotへ割り当てる。
 - 依存関係と`write_scope`を定義し、同時実行可能なTaskだけを並列化する。
 - Worker Reportの事実、差分、Validation、未確認事項、follow-up requestを確認する。
 - `ACCEPTED`、`CHANGES_REQUESTED`、`CANCELED`を決定する。
 - Scope追加や新Taskが必要な場合だけ新しいTaskを作る。
+
+## Execution mode
+
+AWOP Coordination Control PlaneはExecution engineから独立させる。
+
+- Classic mode: 固定Worker hostがTaskごとに1回の`codex exec`を起動する。
+- Native mode: Coordinator sessionがTaskごとに1体のCodex Native Subagentを生成する。詳細は[`native-subagents.md`](./native-subagents.md)を正本とする。
+
+Native modeでもAWOP上のSchedulable Workerは`worker-1`、`worker-2`、`worker-3`だけである。Native Agent thread IDを新しいWorker IDとして扱わない。
+
+Native Subagentを使う場合は必ず`fork_turns="none"`とし、`_native-prepare`が返したmodel、reasoning effort、messageを使用する。Native Subagentからさらに子Subagentを生成しない。Native実行が成立しない場合は実差分を確認したうえで同じTask attemptを`_native-fallback`からClassic executionへ継続できる。
 
 ## Risk + Complexity reasoning routing
 
@@ -75,7 +86,7 @@ Riskはreasoning effortの**安全下限**だけを引き上げる。
 
 Routing Scriptは最終的なRisk、Complexity、reasoning request、reasoning effort、WorkerをTaskの`routing` metadataへ保存する。新規Routingは`routing_version=2`とする。旧runtime Taskのversion 1 metadataは復旧互換として読み取り可能とする。
 
-Risk RoutingはTaskを分割しない。**1 Task = 1 Worker host上の1回の`codex exec`**を維持し、子WorkerやRisk専用の自動Review/Verify Taskを生成しない。独立Review/Verifyが必要なら通常の別Taskとして定義し、そのTask自身を同じRoutingへ通す。
+Risk RoutingはTaskを分割しない。**1 Task attempt = 1論理Worker上の1 execution**を維持する。Classic modeでは1回の`codex exec`、Native modeでは1体のNative Subagentを使用する。自動的な`implement -> review -> verify`連鎖を生成せず、独立Review/Verifyが必要なら通常の別Taskとして定義して同じRoutingへ通す。
 
 ## 進捗管理の原則
 
@@ -105,7 +116,7 @@ Taskは`.agents/coordination/templates/task.json`を基に`implementation-tasks/
 node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
 ```
 
-このCommandがSafety RiskとTask Complexityを判定し、IDLE Workerを選び、最終reasoning effortをTask metadataへ保存して既存`_dispatch`を呼ぶ。
+このCommandがSafety RiskとTask Complexityを判定し、IDLEな論理Workerを選び、最終reasoning effortをTask metadataへ保存して既存`_dispatch`を呼ぶ。
 
 低レベル操作・復旧時のみ直接`_dispatch`を使える。
 
@@ -117,6 +128,16 @@ npm run agents -- _cancel <task-id> <note>
 npm run agents -- status
 ```
 
+Native modeではTaskをDispatchした後、次の内部Commandを使用する。
+
+```sh
+npm run agents -- _native-prepare <worker-id>
+npm run agents -- _native-submit <worker-id>
+npm run agents -- _native-fallback <worker-id>
+```
+
+`_native-prepare`のJSONを基に、Coordinator自身がCodexの`spawn_agent`を直接呼ぶ。shellから別の`codex`をNative Workerとして起動しない。
+
 これらはAgent内部Protocolであり、利用者へ実行させない。
 
 ## 禁止
@@ -126,7 +147,8 @@ npm run agents -- status
 - 依存Taskが`ACCEPTED`になる前に後続Taskを開始しない。
 - `LOW Risk`だけを理由に通常の実装・調査Taskを`low`へ落とさない。
 - Routingが選択したreasoning effortより低い設定でTaskを開始しない。
-- Risk Routingのために子Worker/Sub-Agentを生成しない。
+- Native modeで`fork_turns="all"`を使用しない。
+- Native Subagentへさらに子Worker/Sub-Agentを生成させない。
 - Worker間の口頭・自由文の直接依頼を正規のTask割当として扱わない。
 - 製品仕様を`implementation-tasks/runtime/`の情報だけで変更しない。
 
@@ -146,17 +168,15 @@ Workerのmodeは`explore`、`implement`、`review`、`verify`から選ぶ。重�
 4. Reportに未解決Blockerまたはfollow-upが残っていないか。
 5. 既存Summary、Ticket、要件と矛盾していないか。
 6. Taskに保存された`routing` metadataが意図したRisk、Complexity、reasoning effort、Workerと一致するか。
+7. Native modeの場合、Subagentのfinal statusだけでなく`_native-submit`経由のReportと実差分を確認したか。
 
 恒久的な引き継ぎが必要なら、既存のTask Summary規約に従ってSummaryを残させる。
 
 ## 継続的な改善
 
-Blocked、CHANGES_REQUESTED、または利用者から判断・手順の訂正を受けた場合、
-同種の状況で再利用可能な教訓かを判断する。
+Blocked、CHANGES_REQUESTED、または利用者から判断・手順の訂正を受けた場合、同種の状況で再利用可能な教訓かを判断する。
 
-再利用可能な場合は、個別事象の記録ではなく一般化したルールとして反映する。
-Coordinator固有の判断原則はこの文書へ、特定Workflow・技術に限定される知識は
-対応するSkillへ反映する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
+再利用可能な場合は、個別事象の記録ではなく一般化したルールとして反映する。Coordinator固有の判断原則はこの文書へ、特定Workflow・技術に限定される知識は対応するSkillへ反映する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
 
 今回のように利用者が内部操作の権限境界を訂正した場合は、次を恒久ルールとして適用する。
 

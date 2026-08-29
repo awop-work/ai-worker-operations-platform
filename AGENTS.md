@@ -48,12 +48,18 @@ CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認して�
 
 ## 開発用4-Agent Coordination
 
-司令塔1とTask実行者3で並列開発するときは、`.agents/coordination/README.md`のProtocolを使う。この仕組みは開発環境専用であり、製品の`requirements/`や本番Task/Execution仕様には含めない。
+司令塔1と論理Worker slot 3で並列開発するときは、`.agents/coordination/README.md`のProtocolを使う。この仕組みは開発環境専用であり、製品の`requirements/`や本番Task/Execution仕様には含めない。
 
-- Agent IDは`coordinator`、`worker-1`、`worker-2`、`worker-3`の4つだけとする。
+- SchedulableなAgent IDは`coordinator`、`worker-1`、`worker-2`、`worker-3`の4つだけとする。
 - WorkerはCoordinatorが`implementation-tasks/runtime`へDispatchしたTaskだけを実行し、Worker同士で直接Taskを依頼しない。
 - 一つのWorkerはActive Taskを一つだけ持つ。
 - 未完了の実装Task同士で`write_scope`を重複させない。Scope追加が必要ならCoordinatorへ返す。
 - `explore`、`review`、`verify` Taskは読み取り専用とする。
 - WorkerのReport後も、Coordinatorが`ACCEPTED`または`CANCELED`にするまで当該`write_scope`を予約済みとして扱う。
+- Execution engineはClassicの固定Worker host + `codex exec`、または明示的に起動したNative Subagents pilotを使う。
+- Native modeでもNative Agent thread IDを追加Worker IDとして扱わず、Taskごとの一時executionを論理`worker-1`〜`worker-3`へ対応付ける。
+- Native modeでは`fork_turns="none"`を必須とし、Coordinatorが`_native-prepare`で確定したmodel、reasoning effort、Task messageを使用する。
+- Task executionからさらにWorker/Sub-Agentを生成しない。
+- Native SubagentはAWOP lifecycle commandを直接実行せず、structured resultをCoordinator側Adapterへ返す。
+- Native executionが失敗した場合は、実差分を確認し、安全に継続できる場合だけ同じTask attemptを`_native-fallback`でClassic `codex exec`へ継続する。
 - `implementation-tasks/runtime`はローカル一時状態でありGitへ追加しない。恒久的な引き継ぎは既存のTask Summaryへ残す。
