@@ -22,14 +22,14 @@ import {
   type CoordinationState,
   type EnvironmentProfile,
   type WorkerId,
-  assertChangedPathsWithinScope,
   createInitialState,
   normalizeEnvironmentProfile,
+  normalizeScopeList,
   preflightTaskExecutionTarget,
+  scopeContains,
   scopesOverlap,
   validateReport,
   validateState,
-  validateTaskDefinition,
 } from "./coordination-lib.js";
 import { deriveExecutionTarget } from "./execution-target.js";
 import {
@@ -189,15 +189,6 @@ function notifyAgent(agentId: AgentId, message: string): boolean {
   return result.status === 0;
 }
 
-function definitionForAttempt(attempt: AttemptRecord) {
-  const ticket = loadTicket(attempt.ticket_path, root);
-  return ticketToTaskDefinition(ticket, {
-    environment_profile: attempt.environment_profile,
-    execution_target: attempt.execution_target,
-    routing: attempt.routing,
-  });
-}
-
 function assertNoWriteConflict(ticketPath: string, currentTicketId: string): void {
   const candidate = loadTicket(ticketPath, root);
   for (const other of listTicketReservations(root)) {
@@ -207,6 +198,35 @@ function assertNoWriteConflict(ticketPath: string, currentTicketId: string): voi
     if (scopesOverlap(candidate.write_scope, other.write_scope)) {
       throw new Error(`write_scope conflicts with ${other.id}`);
     }
+  }
+}
+
+function activeDirtyPaths(currentTicketId: string): string[] {
+  return listTicketReservations(root)
+    .filter(
+      (ticket) =>
+        ticket.id !== currentTicketId &&
+        ["IN_PROGRESS", "BLOCKED"].includes(ticket.status),
+    )
+    .flatMap((ticket) => [ticket.path, ...ticket.write_scope]);
+}
+
+function extendActiveAttemptPreflight(
+  state: CoordinationState,
+  newTicketPath: string,
+  newWriteScope: readonly string[],
+): void {
+  for (const attempt of Object.values(state.attempts)) {
+    if (!["ASSIGNED", "RUNNING"].includes(attempt.phase) || !attempt.execution_target) continue;
+    attempt.execution_target = {
+      ...attempt.execution_target,
+      allowed_dirty_paths: normalizeScopeList([
+        ...attempt.execution_target.allowed_dirty_paths,
+        newTicketPath,
+        ...newWriteScope,
+      ]),
+    };
+    attempt.updated_at = now();
   }
 }
 
@@ -246,16 +266,23 @@ function commandDispatch(
     workerId = selectIdleWorker(state);
 
     const baseDefinition = ticketToTaskDefinition(ticket, { environment_profile: environmentProfile });
-    const executionTarget = deriveExecutionTarget(baseDefinition, root);
-    const targetedDefinition = validateTaskDefinition({
-      ...baseDefinition,
-      execution_target: executionTarget,
-    });
-    preflightTaskExecutionTarget(targetedDefinition, root);
-    const routed = materializeRoutedTask(targetedDefinition, workerId);
+    const routed = materializeRoutedTask(baseDefinition, workerId);
     const routing = readRiskRouting(routed);
     if (!routing) throw new Error("reasoning routing metadata is missing");
     routingSummary = formatRiskRoute(routed);
+
+    const executionTarget = deriveExecutionTarget(
+      baseDefinition,
+      root,
+      activeDirtyPaths(ticket.id),
+    );
+    const targetedDefinition = ticketToTaskDefinition(ticket, {
+      environment_profile: environmentProfile,
+      execution_target: executionTarget,
+    });
+    preflightTaskExecutionTarget(targetedDefinition, root);
+
+    extendActiveAttemptPreflight(state, ticket.path, ticket.write_scope);
 
     const stamp = now();
     state.attempts[ticket.id] = {
@@ -317,10 +344,16 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
     if (!["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
       throw new Error(`${attempt.ticket_id} cannot report from ${attempt.phase}`);
     }
-    if (report.changed_paths.includes(attempt.ticket_path)) {
-      throw new Error("Worker must not change the formal Ticket file");
+
+    const formalTicket = loadTicket(attempt.ticket_path, root);
+    for (const path of report.changed_paths) {
+      if (
+        path === attempt.ticket_path ||
+        !formalTicket.write_scope.some((scope) => scopeContains(scope, path))
+      ) {
+        throw new Error(`changed path is outside formal Ticket Write Scope: ${path}`);
+      }
     }
-    assertChangedPathsWithinScope(definitionForAttempt(attempt), report.changed_paths);
 
     const submittedAt = now();
     const reportFile = join(
