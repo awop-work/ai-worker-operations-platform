@@ -1,6 +1,6 @@
 # AWOP-05-02-C0: Pairing Recordと一回限り交換
 
-- 状態：READY
+- 状態：TODO
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6、8.7
