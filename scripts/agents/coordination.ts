@@ -5,6 +5,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -18,7 +19,6 @@ import {
   WORKER_IDS,
   type AgentId,
   type AttemptRecord,
-  type CoordinationReport,
   type CoordinationState,
   type EnvironmentProfile,
   type WorkerId,
@@ -33,9 +33,10 @@ import {
   formatRiskRoute,
   materializeRoutedTask,
   readRiskRouting,
-  routeTaskByRisk,
 } from "./risk-routing.js";
 import {
+  findTicketPathById,
+  listTickets,
   loadTicket,
   ticketToTaskDefinition,
   updateTicketStatus,
@@ -112,9 +113,7 @@ function atomicWriteJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  rmSync(path, { force: true });
-  writeFileSync(path, readFileSync(temporary));
-  rmSync(temporary, { force: true });
+  renameSync(temporary, path);
 }
 
 function withLock<T>(callback: () => T): T {
@@ -196,16 +195,12 @@ function definitionForAttempt(attempt: AttemptRecord) {
   });
 }
 
-function assertNoWriteConflict(
-  state: CoordinationState,
-  ticketPath: string,
-  currentTicketId: string,
-): void {
+function assertNoWriteConflict(ticketPath: string, currentTicketId: string): void {
   const candidate = loadTicket(ticketPath, root);
-  for (const attempt of Object.values(state.attempts)) {
-    if (attempt.ticket_id === currentTicketId) continue;
-    const other = loadTicket(attempt.ticket_path, root);
+  for (const other of listTickets(root)) {
+    if (other.id === currentTicketId) continue;
     if (!["IN_PROGRESS", "BLOCKED"].includes(other.status)) continue;
+    if (candidate.write_scope.length === 0 || other.write_scope.length === 0) continue;
     if (scopesOverlap(candidate.write_scope, other.write_scope)) {
       throw new Error(`write_scope conflicts with ${other.id}`);
     }
@@ -240,17 +235,19 @@ function commandDispatch(
     if (!["READY", "IN_PROGRESS"].includes(ticket.status)) {
       throw new Error(`${ticket.id} must be READY before first dispatch; current status is ${ticket.status}`);
     }
-    assertNoWriteConflict(state, ticket.path, ticket.id);
+    const existing = state.attempts[ticket.id];
+    if (existing && ["ASSIGNED", "RUNNING"].includes(existing.phase)) {
+      throw new Error(`${ticket.id} already has an active attempt`);
+    }
+    assertNoWriteConflict(ticket.path, ticket.id);
     workerId = selectIdleWorker(state);
 
     const baseDefinition = ticketToTaskDefinition(ticket, { environment_profile: environmentProfile });
-    routeTaskByRisk(baseDefinition);
     const routed = materializeRoutedTask(baseDefinition, workerId);
     const routing = readRiskRouting(routed);
-    if (!routing) throw new Error("routing metadata is missing");
+    if (!routing) throw new Error("reasoning routing metadata is missing");
     routingSummary = formatRiskRoute(routed);
 
-    const existing = state.attempts[ticket.id];
     const stamp = now();
     state.attempts[ticket.id] = {
       ticket_id: ticket.id,
@@ -369,17 +366,27 @@ function commandRequestChanges(ticketId: string | undefined, note: string): void
   });
 }
 
+function resolveTicketPath(ticketId: string, state: CoordinationState): string {
+  return state.attempts[ticketId]?.ticket_path ?? findTicketPathById(ticketId, root) ?? (() => {
+    throw new Error(`unknown formal Ticket: ${ticketId}`);
+  })();
+}
+
 function commandBlock(ticketId: string | undefined, note: string): void {
   requireActor(COORDINATOR_ID);
   if (!ticketId || !note) throw new Error("usage: _block <ticket-id> <reason>");
   withLock(() => {
     const state = loadState();
-    const attempt = requireAttempt(state, ticketId);
-    if (attempt.phase !== "REVIEW") throw new Error(`${ticketId} can be blocked only after reviewing an attempt outcome`);
-    updateTicketStatus(attempt.ticket_path, "BLOCKED", root);
-    attempt.phase = "CLOSED";
-    attempt.feedback = note;
-    attempt.updated_at = now();
+    const attempt = state.attempts[ticketId];
+    if (attempt && ["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
+      throw new Error(`${ticketId} cannot be blocked while an attempt is active`);
+    }
+    updateTicketStatus(resolveTicketPath(ticketId, state), "BLOCKED", root);
+    if (attempt) {
+      attempt.phase = "CLOSED";
+      attempt.feedback = note;
+      attempt.updated_at = now();
+    }
     saveState(state);
     console.log(`${ticketId} -> BLOCKED`);
   });
@@ -390,14 +397,16 @@ function commandCancel(ticketId: string | undefined, note = ""): void {
   if (!ticketId) throw new Error("usage: _cancel <ticket-id> [note]");
   withLock(() => {
     const state = loadState();
-    const attempt = requireAttempt(state, ticketId);
-    if (attempt.assigned_worker && state.workers[attempt.assigned_worker].active_ticket === ticketId) {
+    const attempt = state.attempts[ticketId];
+    if (attempt?.assigned_worker && state.workers[attempt.assigned_worker].active_ticket === ticketId) {
       releaseWorker(state, attempt.assigned_worker, ticketId);
     }
-    updateTicketStatus(attempt.ticket_path, "CANCELED", root);
-    attempt.phase = "CLOSED";
-    attempt.feedback = note || attempt.feedback;
-    attempt.updated_at = now();
+    updateTicketStatus(resolveTicketPath(ticketId, state), "CANCELED", root);
+    if (attempt) {
+      attempt.phase = "CLOSED";
+      attempt.feedback = note || attempt.feedback;
+      attempt.updated_at = now();
+    }
     saveState(state);
     console.log(`${ticketId} -> CANCELED`);
   });
