@@ -5,7 +5,6 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -13,24 +12,34 @@ import {
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+
 import {
   COORDINATOR_ID,
-  RESERVED_SCOPE_STATES,
   WORKER_IDS,
   type AgentId,
-  type CoordinationState,
+  type AttemptRecord,
   type CoordinationReport,
-  type TaskRecord,
-  type TaskState,
+  type CoordinationState,
+  type EnvironmentProfile,
   type WorkerId,
-  assertCanDispatch,
   assertChangedPathsWithinScope,
   createInitialState,
+  normalizeEnvironmentProfile,
+  scopesOverlap,
   validateReport,
   validateState,
-  validateTaskDefinition,
-  preflightTaskExecutionTarget,
 } from "./coordination-lib.js";
+import {
+  formatRiskRoute,
+  materializeRoutedTask,
+  readRiskRouting,
+  routeTaskByRisk,
+} from "./risk-routing.js";
+import {
+  loadTicket,
+  ticketToTaskDefinition,
+  updateTicketStatus,
+} from "./ticket.js";
 
 export function resolveRepositoryRoot(
   startDir = dirname(fileURLToPath(import.meta.url)),
@@ -57,10 +66,8 @@ export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): 
 const runtime = resolveRuntimeRoot();
 const statePath = join(runtime, "state.json");
 const lockPath = join(runtime, ".lock");
-const tasksDir = join(runtime, "tasks");
 const reportsDir = join(runtime, "reports");
 const archiveDir = join(runtime, "archive");
-const inboxDir = join(runtime, "inbox");
 const launcherScript = fileURLToPath(new URL("./launcher.js", import.meta.url));
 
 function now(): string {
@@ -85,17 +92,29 @@ function errorMessage(error: unknown): string {
 }
 
 function requireWorkerId(value: string): WorkerId {
-  if (!(WORKER_IDS as readonly string[]).includes(value)) {
-    throw new Error(`unknown worker: ${value}`);
-  }
+  if (!(WORKER_IDS as readonly string[]).includes(value)) throw new Error(`unknown worker: ${value}`);
   return value as WorkerId;
 }
 
-function ensureRuntime(): void {
-  for (const path of [runtime, tasksDir, reportsDir, archiveDir, inboxDir]) {
-    mkdirSync(path, { recursive: true });
+function requireActor(expected: string): void {
+  const actor = process.env.AWOP_AGENT_ID;
+  if (actor !== expected) {
+    throw new Error(`AWOP_AGENT_ID must be ${expected} for this command (current: ${actor ?? "unset"})`);
   }
+}
+
+function ensureRuntime(): void {
+  for (const path of [runtime, reportsDir, archiveDir]) mkdirSync(path, { recursive: true });
   if (!existsSync(statePath)) atomicWriteJson(statePath, createInitialState());
+}
+
+function atomicWriteJson(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  rmSync(path, { force: true });
+  writeFileSync(path, readFileSync(temporary));
+  rmSync(temporary, { force: true });
 }
 
 function withLock<T>(callback: () => T): T {
@@ -127,20 +146,9 @@ function withLock<T>(callback: () => T): T {
   }
 }
 
-function atomicWriteJson(path: string, value: unknown): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  renameSync(temporary, path);
-}
-
-function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(path, "utf8")) as T;
-}
-
 function loadState(): CoordinationState {
   ensureRuntime();
-  return validateState(readJson<unknown>(statePath));
+  return validateState(JSON.parse(readFileSync(statePath, "utf8")) as unknown);
 }
 
 function saveState(state: CoordinationState): void {
@@ -149,26 +157,24 @@ function saveState(state: CoordinationState): void {
   atomicWriteJson(statePath, state);
 }
 
-function releaseWorker(state: CoordinationState, workerId: WorkerId, taskId: string): void {
-  const worker = state.workers[workerId];
-  if (worker?.active_task === taskId) {
-    worker.status = "IDLE";
-    worker.active_task = null;
+function requireAttempt(state: CoordinationState, ticketId: string): AttemptRecord {
+  const attempt = state.attempts[ticketId];
+  if (!attempt) throw new Error(`unknown ticket attempt: ${ticketId}`);
+  return attempt;
+}
+
+function selectIdleWorker(state: CoordinationState): WorkerId {
+  for (const workerId of WORKER_IDS) {
+    if (state.workers[workerId].status === "IDLE") return workerId;
   }
+  throw new Error("no IDLE worker is available");
 }
 
-function requireTask(state: CoordinationState, taskId: string): TaskRecord {
-  const task = state.tasks[taskId];
-  if (!task) throw new Error(`unknown task: ${taskId}`);
-  return task;
-}
-
-function requireActor(expected: string): void {
-  const actor = process.env.AWOP_AGENT_ID;
-  if (actor !== expected) {
-    throw new Error(
-      `AWOP_AGENT_ID must be ${expected} for this command (current: ${actor ?? "unset"})`,
-    );
+function releaseWorker(state: CoordinationState, workerId: WorkerId, ticketId: string): void {
+  const worker = state.workers[workerId];
+  if (worker.active_ticket === ticketId) {
+    worker.status = "IDLE";
+    worker.active_ticket = null;
   }
 }
 
@@ -181,283 +187,271 @@ function notifyAgent(agentId: AgentId, message: string): boolean {
   return result.status === 0;
 }
 
-function commandDispatch(workerIdArg: string | undefined, definitionPath: string | undefined): void {
-  requireActor(COORDINATOR_ID);
-  if (!workerIdArg || !definitionPath) {
-    throw new Error("usage: _dispatch <worker-1|worker-2|worker-3> <task.json>");
-  }
-  const workerId = requireWorkerId(workerIdArg);
+function definitionForAttempt(attempt: AttemptRecord) {
+  const ticket = loadTicket(attempt.ticket_path, root);
+  return ticketToTaskDefinition(ticket, {
+    environment_profile: attempt.environment_profile,
+    execution_target: attempt.execution_target,
+    routing: attempt.routing,
+  });
+}
 
-  let taskId: string | undefined;
+function assertNoWriteConflict(
+  state: CoordinationState,
+  ticketPath: string,
+  currentTicketId: string,
+): void {
+  const candidate = loadTicket(ticketPath, root);
+  for (const attempt of Object.values(state.attempts)) {
+    if (attempt.ticket_id === currentTicketId) continue;
+    const other = loadTicket(attempt.ticket_path, root);
+    if (!["IN_PROGRESS", "BLOCKED"].includes(other.status)) continue;
+    if (scopesOverlap(candidate.write_scope, other.write_scope)) {
+      throw new Error(`write_scope conflicts with ${other.id}`);
+    }
+  }
+}
+
+function commandReady(ticketPathArg: string | undefined): void {
+  requireActor(COORDINATOR_ID);
+  if (!ticketPathArg) throw new Error("usage: _ready <ticket.md>");
+  const ticket = loadTicket(ticketPathArg, root);
+  if (["DONE", "CANCELED", "IN_PROGRESS"].includes(ticket.status)) {
+    throw new Error(`${ticket.id} cannot become READY from ${ticket.status}`);
+  }
+  updateTicketStatus(ticket.path, "READY", root);
+  console.log(`${ticket.id} -> READY`);
+}
+
+function commandDispatch(
+  ticketPathArg: string | undefined,
+  environmentProfileArg: string | undefined,
+): void {
+  requireActor(COORDINATOR_ID);
+  if (!ticketPathArg) throw new Error("usage: _dispatch <ticket.md> [none|local-test-db]");
+  const environmentProfile: EnvironmentProfile = normalizeEnvironmentProfile(environmentProfileArg);
+  let ticketId = "";
+  let workerId: WorkerId = "worker-1";
+  let routingSummary = "";
+
   withLock(() => {
     const state = loadState();
-    const definition = validateTaskDefinition(readJson<unknown>(resolve(definitionPath)));
-    preflightTaskExecutionTarget(definition, root);
-    const existing = state.tasks[definition.id];
-    if (existing && !["CHANGES_REQUESTED", "BLOCKED", "READY"].includes(existing.status)) {
-      throw new Error(`${definition.id} cannot be dispatched from ${existing.status}`);
+    const ticket = loadTicket(ticketPathArg, root);
+    if (!["READY", "IN_PROGRESS"].includes(ticket.status)) {
+      throw new Error(`${ticket.id} must be READY before first dispatch; current status is ${ticket.status}`);
     }
+    assertNoWriteConflict(state, ticket.path, ticket.id);
+    workerId = selectIdleWorker(state);
 
-    assertCanDispatch(state, definition, workerId, existing?.id ?? null);
-    const attempt = (existing?.attempt ?? 0) + 1;
+    const baseDefinition = ticketToTaskDefinition(ticket, { environment_profile: environmentProfile });
+    routeTaskByRisk(baseDefinition);
+    const routed = materializeRoutedTask(baseDefinition, workerId);
+    const routing = readRiskRouting(routed);
+    if (!routing) throw new Error("routing metadata is missing");
+    routingSummary = formatRiskRoute(routed);
 
-    state.tasks[definition.id] = {
-      id: definition.id,
-      status: "ASSIGNED",
-      definition,
+    const existing = state.attempts[ticket.id];
+    const stamp = now();
+    state.attempts[ticket.id] = {
+      ticket_id: ticket.id,
+      ticket_path: ticket.path,
+      phase: "ASSIGNED",
       assigned_worker: workerId,
-      attempt,
+      attempt: (existing?.attempt ?? 0) + 1,
+      outcome: null,
       last_report: existing?.last_report ?? null,
-      review_note: null,
-      archived_at: null,
-      created_at: existing?.created_at ?? now(),
-      updated_at: now(),
+      feedback: existing?.feedback ?? null,
+      environment_profile: environmentProfile,
+      routing,
+      created_at: existing?.created_at ?? stamp,
+      updated_at: stamp,
     };
-    state.workers[workerId] = {
-      id: workerId,
-      status: "BUSY",
-      active_task: definition.id,
-    };
-
-    atomicWriteJson(join(tasksDir, `${definition.id}.json`), state.tasks[definition.id]);
+    state.workers[workerId] = { id: workerId, status: "BUSY", active_ticket: ticket.id };
+    if (ticket.status === "READY") updateTicketStatus(ticket.path, "IN_PROGRESS", root);
     saveState(state);
-    taskId = definition.id;
-    console.log(`assigned ${definition.id} -> ${workerId} (attempt ${attempt})`);
+    ticketId = ticket.id;
+    console.log(`route: ${routingSummary}`);
+    console.log(`assigned ${ticket.id} -> ${workerId} (attempt ${state.attempts[ticket.id].attempt})`);
   });
 
-  notifyAgent(
-    workerId,
-    `Coordinator assigned ${taskId}. Run npm run agents -- _begin ${workerId}, then read ${join(runtime, "tasks", `${taskId}.json`).replaceAll("\\", "/")} and execute it according to worker.md.`,
-  );
+  notifyAgent(workerId, `Coordinator assigned formal Ticket ${ticketId}. The fixed Worker host will execute it.`);
 }
 
 function commandBegin(workerIdArg: string | undefined): void {
   if (!workerIdArg) throw new Error("usage: _begin <worker-id>");
   requireActor(workerIdArg);
   const workerId = requireWorkerId(workerIdArg);
-
   withLock(() => {
     const state = loadState();
-    const taskId = state.workers[workerId].active_task;
-    if (!taskId) throw new Error(`${workerId} has no assigned task`);
-
-    const task = requireTask(state, taskId);
-    if (task.status !== "ASSIGNED") {
-      throw new Error(`${taskId} cannot start from ${task.status}`);
-    }
-
-    task.status = "IN_PROGRESS";
-    task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    const ticketId = state.workers[workerId].active_ticket;
+    if (!ticketId) throw new Error(`${workerId} has no assigned Ticket`);
+    const attempt = requireAttempt(state, ticketId);
+    if (attempt.phase !== "ASSIGNED") throw new Error(`${ticketId} cannot start from ${attempt.phase}`);
+    attempt.phase = "RUNNING";
+    attempt.updated_at = now();
     saveState(state);
-    console.log(`started ${task.id} on ${workerId}`);
+    console.log(`started ${ticketId} on ${workerId}`);
   });
 }
 
 function commandReport(workerIdArg: string | undefined, reportPath: string | undefined): void {
-  if (!workerIdArg || !reportPath) {
-    throw new Error("usage: _report <worker-id> <report.json>");
-  }
+  if (!workerIdArg || !reportPath) throw new Error("usage: _report <worker-id> <report.json>");
   requireActor(workerIdArg);
   const workerId = requireWorkerId(workerIdArg);
+  let ticketId = "";
+  let outcome = "";
 
-  let taskId: string | undefined;
-  let resultStatus: TaskState | undefined;
   withLock(() => {
     const state = loadState();
-    const report = validateReport(readJson<unknown>(resolve(reportPath)));
-    if (report.worker_id !== workerId) {
-      throw new Error("report.worker_id does not match command worker");
+    const report = validateReport(JSON.parse(readFileSync(resolve(reportPath), "utf8")) as unknown);
+    if (report.worker_id !== workerId) throw new Error("report.worker_id does not match command worker");
+    const attempt = requireAttempt(state, report.ticket_id);
+    if (attempt.assigned_worker !== workerId) throw new Error(`${attempt.ticket_id} is not assigned to ${workerId}`);
+    if (!["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
+      throw new Error(`${attempt.ticket_id} cannot report from ${attempt.phase}`);
     }
-
-    const task = requireTask(state, report.task_id);
-    if (task.assigned_worker !== workerId) {
-      throw new Error(`${task.id} is not assigned to ${workerId}`);
-    }
-    if (!["ASSIGNED", "IN_PROGRESS"].includes(task.status)) {
-      throw new Error(`${task.id} cannot report from ${task.status}`);
-    }
-
-    assertChangedPathsWithinScope(task.definition, report.changed_paths);
+    assertChangedPathsWithinScope(definitionForAttempt(attempt), report.changed_paths);
 
     const submittedAt = now();
-    const storedReport: CoordinationReport & { attempt: number; submitted_at: string } = {
-      ...report,
-      attempt: task.attempt,
-      submitted_at: submittedAt,
-    };
     const reportFile = join(
       reportsDir,
-      task.id,
-      `attempt-${String(task.attempt).padStart(2, "0")}.json`,
+      attempt.ticket_id,
+      `attempt-${String(attempt.attempt).padStart(2, "0")}.json`,
     );
-    atomicWriteJson(reportFile, storedReport);
-
-    task.last_report = relative(runtime, reportFile).replaceAll("\\", "/");
-    task.status = report.result === "completed" ? "REPORTED" : "BLOCKED";
-    task.updated_at = submittedAt;
-    releaseWorker(state, workerId, task.id);
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    atomicWriteJson(reportFile, { ...report, attempt: attempt.attempt, submitted_at: submittedAt });
+    attempt.last_report = relative(runtime, reportFile).replaceAll("\\", "/");
+    attempt.outcome = report.result;
+    attempt.phase = "REVIEW";
+    attempt.updated_at = submittedAt;
+    releaseWorker(state, workerId, attempt.ticket_id);
     saveState(state);
-
-    taskId = task.id;
-    resultStatus = task.status;
-    console.log(`${task.id} -> ${task.status}; ${workerId} is IDLE`);
+    ticketId = attempt.ticket_id;
+    outcome = report.result;
+    console.log(`${ticketId} attempt -> REVIEW outcome=${outcome}; ${workerId} is IDLE`);
   });
 
   notifyAgent(
     COORDINATOR_ID,
-    `${workerId} reported ${taskId} as ${resultStatus}. Inspect the stored report and actual repository diff, then accept, request changes, cancel, or dispatch follow-up work.`,
+    `${workerId} reported ${ticketId} outcome=${outcome}. Ticket status remains IN_PROGRESS until Coordinator acceptance or explicit block/cancel.`,
   );
 }
 
-function commandAccept(taskId: string | undefined): void {
+function commandAccept(ticketId: string | undefined): void {
   requireActor(COORDINATOR_ID);
-  if (!taskId) throw new Error("usage: _accept <task-id>");
-
+  if (!ticketId) throw new Error("usage: _accept <ticket-id>");
   withLock(() => {
     const state = loadState();
-    const task = requireTask(state, taskId);
-    if (task.status !== "REPORTED") {
-      throw new Error(`${task.id} cannot be accepted from ${task.status}`);
+    const attempt = requireAttempt(state, ticketId);
+    if (attempt.phase !== "REVIEW" || attempt.outcome !== "completed") {
+      throw new Error(`${ticketId} can be accepted only from REVIEW with outcome=completed`);
     }
-
-    task.status = "ACCEPTED";
-    task.assigned_worker = null;
-    task.review_note = null;
-    task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    updateTicketStatus(attempt.ticket_path, "DONE", root);
+    attempt.phase = "CLOSED";
+    attempt.feedback = null;
+    attempt.updated_at = now();
     saveState(state);
-    console.log(`accepted ${task.id}`);
+    console.log(`${ticketId} -> DONE`);
   });
 }
 
-function commandRequestChanges(taskId: string | undefined, note: string): void {
+function commandRequestChanges(ticketId: string | undefined, note: string): void {
   requireActor(COORDINATOR_ID);
-  if (!taskId || !note) {
-    throw new Error("usage: _request-changes <task-id> <note>");
-  }
-
+  if (!ticketId || !note) throw new Error("usage: _request-changes <ticket-id> <note>");
   withLock(() => {
     const state = loadState();
-    const task = requireTask(state, taskId);
-    if (task.status !== "REPORTED") {
-      throw new Error(`${task.id} cannot request changes from ${task.status}`);
-    }
-
-    task.status = "CHANGES_REQUESTED";
-    task.assigned_worker = null;
-    task.review_note = note;
-    task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    const attempt = requireAttempt(state, ticketId);
+    if (attempt.phase !== "REVIEW") throw new Error(`${ticketId} cannot request changes from ${attempt.phase}`);
+    attempt.phase = "CLOSED";
+    attempt.feedback = note;
+    attempt.updated_at = now();
     saveState(state);
-    console.log(`changes requested for ${task.id}`);
+    console.log(`changes requested for ${ticketId}; Ticket remains IN_PROGRESS`);
   });
 }
 
-function commandCancel(taskId: string | undefined, note = ""): void {
+function commandBlock(ticketId: string | undefined, note: string): void {
   requireActor(COORDINATOR_ID);
-  if (!taskId) throw new Error("usage: _cancel <task-id> [note]");
-
+  if (!ticketId || !note) throw new Error("usage: _block <ticket-id> <reason>");
   withLock(() => {
     const state = loadState();
-    const task = requireTask(state, taskId);
-    if (["ACCEPTED", "CANCELED"].includes(task.status)) {
-      throw new Error(`${task.id} is already terminal`);
-    }
-
-    if (task.assigned_worker) {
-      releaseWorker(state, task.assigned_worker, task.id);
-    }
-    task.status = "CANCELED";
-    task.assigned_worker = null;
-    task.review_note = note || task.review_note;
-    task.updated_at = now();
-    atomicWriteJson(join(tasksDir, `${task.id}.json`), task);
+    const attempt = requireAttempt(state, ticketId);
+    if (attempt.phase !== "REVIEW") throw new Error(`${ticketId} can be blocked only after reviewing an attempt outcome`);
+    updateTicketStatus(attempt.ticket_path, "BLOCKED", root);
+    attempt.phase = "CLOSED";
+    attempt.feedback = note;
+    attempt.updated_at = now();
     saveState(state);
-    console.log(`canceled ${task.id}`);
+    console.log(`${ticketId} -> BLOCKED`);
+  });
+}
+
+function commandCancel(ticketId: string | undefined, note = ""): void {
+  requireActor(COORDINATOR_ID);
+  if (!ticketId) throw new Error("usage: _cancel <ticket-id> [note]");
+  withLock(() => {
+    const state = loadState();
+    const attempt = requireAttempt(state, ticketId);
+    if (attempt.assigned_worker && state.workers[attempt.assigned_worker].active_ticket === ticketId) {
+      releaseWorker(state, attempt.assigned_worker, ticketId);
+    }
+    updateTicketStatus(attempt.ticket_path, "CANCELED", root);
+    attempt.phase = "CLOSED";
+    attempt.feedback = note || attempt.feedback;
+    attempt.updated_at = now();
+    saveState(state);
+    console.log(`${ticketId} -> CANCELED`);
   });
 }
 
 function commandValidate(): void {
   const state = loadState();
-  for (const task of Object.values(state.tasks)) {
-    const persisted = join(tasksDir, `${task.id}.json`);
-    if (!task.archived_at && !existsSync(persisted)) {
-      throw new Error(`missing runtime task file: ${task.id}`);
-    }
-    if (
-      RESERVED_SCOPE_STATES.has(task.status) &&
-      task.definition.write_scope.length === 0 &&
-      task.definition.mode === "implement"
-    ) {
-      throw new Error(`${task.id} reserves no write scope`);
-    }
-  }
-  console.log(`coordination state valid: ${Object.keys(state.tasks).length} tasks, 3 workers`);
+  for (const attempt of Object.values(state.attempts)) loadTicket(attempt.ticket_path, root);
+  console.log(`coordination state valid: ${Object.keys(state.attempts).length} Ticket attempt record(s), 3 workers`);
 }
 
 function commandStatus(): void {
   const state = loadState();
   for (const workerId of WORKER_IDS) {
     const worker = state.workers[workerId];
-    console.log(
-      `  ${workerId}: ${worker.status}${worker.active_task ? ` (${worker.active_task})` : ""}`,
-    );
+    console.log(`  ${workerId}: ${worker.status}${worker.active_ticket ? ` (${worker.active_ticket})` : ""}`);
   }
-
-  console.log("Tasks");
-  const tasks = Object.values(state.tasks).filter((task) => !task.archived_at);
-  if (tasks.length === 0) console.log("  none");
-  for (const task of tasks) {
+  console.log("Ticket attempts");
+  const attempts = Object.values(state.attempts);
+  if (attempts.length === 0) console.log("  none");
+  for (const attempt of attempts) {
+    const ticket = loadTicket(attempt.ticket_path, root);
     console.log(
-      `  ${task.id}: ${task.status} mode=${task.definition.mode} worker=${task.assigned_worker ?? "-"} attempt=${task.attempt}`,
+      `  ${ticket.id}: ticket=${ticket.status} phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt}`,
     );
   }
 }
 
 function commandArchive(): void {
   requireActor(COORDINATOR_ID);
-
   withLock(() => {
     const state = loadState();
     let archived = 0;
-
-    for (const task of Object.values(state.tasks)) {
-      if (task.archived_at || !["ACCEPTED", "CANCELED"].includes(task.status)) continue;
-
-      const stamp = now()
-        .replaceAll(":", "")
-        .replaceAll("-", "")
-        .replace(/\.\d{3}Z$/, "Z");
-      const target = join(archiveDir, `${stamp}-${task.id}`);
-      mkdirSync(target, { recursive: true });
-
-      const taskFile = join(tasksDir, `${task.id}.json`);
-      if (existsSync(taskFile)) renameSync(taskFile, join(target, "task.json"));
-
-      const reportFolder = join(reportsDir, task.id);
-      if (existsSync(reportFolder)) {
-        renameSync(reportFolder, join(target, "reports"));
-      }
-
-      task.archived_at = now();
+    for (const [ticketId, attempt] of Object.entries(state.attempts)) {
+      const ticket = loadTicket(attempt.ticket_path, root);
+      if (attempt.phase !== "CLOSED" || !["DONE", "CANCELED"].includes(ticket.status)) continue;
+      delete state.attempts[ticketId];
       archived += 1;
     }
-
     saveState(state);
-    console.log(`archived ${archived} terminal task(s)`);
+    console.log(`archived ${archived} closed Ticket attempt record(s)`);
   });
 }
 
 function printUsage(): void {
   console.log(`Internal coordination commands:
-  _dispatch <worker-id> <task.json>
+  _ready <ticket.md>
+  _dispatch <ticket.md> [none|local-test-db]
   _begin <worker-id>
   _report <worker-id> <report.json>
-  _accept <task-id>
-  _request-changes <task-id> <note>
-  _cancel <task-id> [note]
+  _accept <ticket-id>
+  _request-changes <ticket-id> <note>
+  _block <ticket-id> <reason>
+  _cancel <ticket-id> [note]
   _validate
   _status
   _archive`);
@@ -467,38 +461,20 @@ export function main(argv = process.argv.slice(2)): void {
   const [command, ...args] = argv;
   try {
     switch (command) {
-      case "_dispatch":
-        commandDispatch(args[0], args[1]);
-        break;
-      case "_begin":
-        commandBegin(args[0]);
-        break;
-      case "_report":
-        commandReport(args[0], args[1]);
-        break;
-      case "_accept":
-        commandAccept(args[0]);
-        break;
-      case "_request-changes":
-        commandRequestChanges(args[0], args.slice(1).join(" "));
-        break;
-      case "_cancel":
-        commandCancel(args[0], args.slice(1).join(" "));
-        break;
-      case "_validate":
-        commandValidate();
-        break;
-      case "_status":
-        commandStatus();
-        break;
-      case "_archive":
-        commandArchive();
-        break;
+      case "_ready": commandReady(args[0]); break;
+      case "_dispatch": commandDispatch(args[0], args[1]); break;
+      case "_begin": commandBegin(args[0]); break;
+      case "_report": commandReport(args[0], args[1]); break;
+      case "_accept": commandAccept(args[0]); break;
+      case "_request-changes": commandRequestChanges(args[0], args.slice(1).join(" ")); break;
+      case "_block": commandBlock(args[0], args.slice(1).join(" ")); break;
+      case "_cancel": commandCancel(args[0], args.slice(1).join(" ")); break;
+      case "_validate": commandValidate(); break;
+      case "_status": commandStatus(); break;
+      case "_archive": commandArchive(); break;
       case "help":
       case "--help":
-      case "-h":
-        printUsage();
-        break;
+      case "-h": printUsage(); break;
       default:
         printUsage();
         process.exitCode = 1;
@@ -509,6 +485,4 @@ export function main(argv = process.argv.slice(2)): void {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
-}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
