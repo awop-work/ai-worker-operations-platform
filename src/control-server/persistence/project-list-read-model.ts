@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
-import type { AuthenticatedApplicationSession } from "../../auth/application-session.js";
+import type { AuthenticatedApplicationSession } from "@/src/auth/application-session.js";
 
 export const PROJECT_LIST_READ_MODEL_INVARIANT_VIOLATION_CODE =
   "PROJECT_LIST_READ_MODEL_INVARIANT_VIOLATION" as const;

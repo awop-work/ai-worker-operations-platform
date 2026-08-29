@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runEgressSpike } from "../../../scripts/spikes/awop-05-01-egress-control/index.js";
+import { runEgressSpike } from "@/scripts/spikes/awop-05-01-egress-control/index.js";
 
 test("synthetic egress probe keeps provider and repository controls separate", async () => {
   const result = await runEgressSpike();

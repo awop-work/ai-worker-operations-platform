@@ -7,9 +7,9 @@ import {
   PrismaApplicationSessionStore,
   type HmacKeyNamespace,
   type HmacKeyResolver,
-} from "../../src/auth/application-session-store.js";
-import { ApplicationSessionService } from "../../src/auth/application-session.js";
-import { PrismaOAuthStateStore } from "../../src/auth/oauth-state-store.js";
+} from "@/src/auth/application-session-store.js";
+import { ApplicationSessionService } from "@/src/auth/application-session.js";
+import { PrismaOAuthStateStore } from "@/src/auth/oauth-state-store.js";
 
 const configuredDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);

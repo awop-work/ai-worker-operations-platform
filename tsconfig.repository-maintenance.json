@@ -14,7 +14,10 @@
     "sourceMap": false,
     "declaration": false,
     "incremental": false,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
   "include": [
     "implementation-tasks/13-decisions/check-decision-mapping.ts",

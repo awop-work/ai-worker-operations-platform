@@ -7,19 +7,19 @@ import {
   getAuthServerOAuthRouteDependencies,
   getAuthServerRouteDependencies,
   register,
-} from "../../src/instrumentation.js";
+} from "@/src/instrumentation.js";
 import {
   createAuthServerRuntimeOwner,
   AuthServerRuntimeOwnerStartError,
   AuthServerRuntimeOwnerStateError,
   type AuthServerRuntimeOwnerDependencies,
-} from "../../src/auth/server-runtime-owner.js";
-import { AuthServerOAuthBridgeConfigurationError } from "../../src/auth/server-bootstrap.js";
+} from "@/src/auth/server-runtime-owner.js";
+import { AuthServerOAuthBridgeConfigurationError } from "@/src/auth/server-bootstrap.js";
 import {
   createOpaqueMaterial,
   type HmacKeyDescriptor,
   type HmacKeyResolver,
-} from "../../src/auth/application-session-store.js";
+} from "@/src/auth/application-session-store.js";
 
 type UserUpsertArguments = Readonly<{
   where: Readonly<{ githubNumericId: bigint }>;

@@ -11,7 +11,7 @@ import {
   stopProcessGroup,
   waitForProcessExit,
   waitForProcessGroupExit,
-} from "../awop-05-01-process-control/index.js";
+} from "@/scripts/spikes/awop-05-01-process-control/index.js";
 import type { SpawnSyncReturns } from "node:child_process";
 
 const SUPPORTED_PLATFORM = "darwin";

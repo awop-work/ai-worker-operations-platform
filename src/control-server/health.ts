@@ -1,8 +1,8 @@
-import { createHealthReport, type HealthReport } from "../shared/health";
+import { createHealthReport, type HealthReport } from "@/src/shared/health";
 import {
   readHttpOrigin,
   type RuntimeEnvironment,
-} from "../shared/runtime-configuration";
+} from "@/src/shared/runtime-configuration";
 
 export function createControlServerHealth(
   environment: RuntimeEnvironment,

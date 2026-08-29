@@ -6,7 +6,7 @@ import {
   GENERATION_FENCE_REJECTED_CODE,
   GenerationFenceError,
   withGenerationFence,
-} from "../../src/control-server/persistence/generation-fence.js";
+} from "@/src/control-server/persistence/generation-fence.js";
 
 const configuredDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);

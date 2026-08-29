@@ -14,7 +14,7 @@ import {
   stopProcessGroup,
   waitForProcessExit,
   waitForProcessGroupExit,
-} from "../../../scripts/spikes/awop-05-01-process-control/index.js";
+} from "@/scripts/spikes/awop-05-01-process-control/index.js";
 
 const macOnly = process.platform !== "darwin" ? "requires macOS process groups" : false;
 const FIXTURE_READY_TOKEN = "AWOP_PROCESS_FIXTURE_READY";

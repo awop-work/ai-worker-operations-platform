@@ -10,18 +10,18 @@ import type {
 
 import {
   AuditContextValidationError,
-} from "../../src/control-server/persistence/audit-context.js";
+} from "@/src/control-server/persistence/audit-context.js";
 import {
   ProjectRepository,
   ProjectRepositoryError,
   PROJECT_REPOSITORY_INPUT_INVALID_CODE,
   type ProjectCreateInput,
-} from "../../src/control-server/persistence/project-repository.js";
+} from "@/src/control-server/persistence/project-repository.js";
 import {
   type MembershipAuditAppendInput,
   type MembershipAuditAppendPort,
-} from "../../src/control-server/persistence/membership-repository.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/membership-repository.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 type FailurePoint = "project" | "membership" | "repository";
 

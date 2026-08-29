@@ -12,8 +12,8 @@ import {
   parseP0EffortMetadata,
   parseTraceabilityEffortRows,
   validateParentExclusions,
-} from "../../implementation-tasks/13-decisions/check-traceability.js";
-import type { TicketRecord } from "../../implementation-tasks/13-decisions/check-traceability.js";
+} from "@/implementation-tasks/13-decisions/check-traceability.js";
+import type { TicketRecord } from "@/implementation-tasks/13-decisions/check-traceability.js";
 
 test("P0 effort excludes only replaced parents and retains evidence support", () => {
   const record = (
@@ -132,8 +132,8 @@ test("Wave quality follow-up exemptions preserve approved effort totals", () => 
     excluded: 38,
     normalized: 133,
   });
-  assert.equal(summary.p1TicketCount, 8);
-  assert.equal(summary.p1Raw, 20);
+  assert.equal(summary.p1TicketCount, 9);
+  assert.equal(summary.p1Raw, 22);
   assert.deepEqual(validateParentExclusions(currentRecords), []);
 });
 

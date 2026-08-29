@@ -20,8 +20,8 @@ import {
   validateTaskImpact,
   validateTaskImpactPhaseTransition,
   validateMapVersion,
-} from "../../src/control-server/persistence/map-constraints.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/map-constraints.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const context = createProjectContext("project-a");
 

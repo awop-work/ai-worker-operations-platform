@@ -7,10 +7,10 @@ import {
 
 import {
   AuditContextValidationError,
-} from "../../src/control-server/persistence/audit-context.js";
+} from "@/src/control-server/persistence/audit-context.js";
 import {
   GenerationFenceError,
-} from "../../src/control-server/persistence/generation-fence.js";
+} from "@/src/control-server/persistence/generation-fence.js";
 import {
   MembershipRepository,
   MembershipRepositoryError,
@@ -18,8 +18,8 @@ import {
   type MembershipAuditAppendInput,
   type MembershipAuditAppendPort,
   type MembershipCreateInput,
-} from "../../src/control-server/persistence/membership-repository.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/membership-repository.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

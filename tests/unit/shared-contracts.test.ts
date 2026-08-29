@@ -17,7 +17,7 @@ import {
   parseEnvelope,
   serializeEnvelope,
   validateEnvelope,
-} from "../../src/shared/contracts.js";
+} from "@/src/shared/contracts.js";
 
 function buildEnvelope() {
   return createEnvelope({
