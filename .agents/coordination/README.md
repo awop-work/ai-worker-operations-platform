@@ -1,10 +1,8 @@
 # Development Agent Coordination
 
-この仕組みは、このRepositoryを複数のCoding Agentで開発するためのローカル開発支援である。製品の`requirements/`、本番Task/Execution、Control Server、Local Runnerの仕様ではない。
+この仕組みは、このRepositoryをCoordinator 1体とWorker 3体で並列開発するためのローカル開発支援である。製品の本番Task/Execution仕様ではない。
 
-## 普段使うコマンド
-
-利用者が直接使うのは原則この3つだけとする。
+## 利用者が使うコマンド
 
 ```sh
 npm run agents -- start
@@ -12,158 +10,139 @@ npm run agents -- status
 npm run agents -- stop
 ```
 
-`start`はWezTermのnative pane機能を使い、Coordinator 1体とWorker 3体を起動する。Coordinator paneは対話型Codex Sessionを保持し、3つのWorker paneは固定Worker hostとして常駐する。Worker hostはTaskを受信するたびに`codex exec`を1回だけ起動し、Routingで確定したreasoning effortを`gpt-5.6-luna`へ渡す。effort変更のためにWorker paneをkill／再作成しない。
-
-起動後、利用者はCoordinatorへ通常の日本語で依頼するだけでよい。Task JSON作成、Risk/Complexity判定、Worker選択、effort選択、Dispatch、Report、Acceptなどの内部操作を利用者へ要求しない。
-
-## 前提
-
-WezTermとCodex CLIを使用する。
-
-```sh
-npm run agents -- start
-```
-
-WezTerm CLIがPATHに無い場合、macOSでは`/Applications/WezTerm.app/Contents/MacOS/wezterm`も自動検出する。特殊な配置の場合だけ`AWOP_WEZTERM_COMMAND`を指定する。
-
-WorkerがTaskごとに起動するCodex executableは既定で`codex`である。Codex互換Executableを明示する必要がある場合だけ、引数を含まないExecutable path/nameを`AWOP_BASE_AGENT_COMMAND`へ指定する。
+起動後、利用者はCoordinatorへ自然言語で依頼する。Ticket状態変更、Worker選択、reasoning effort、Dispatch、Report回収などの内部操作を利用者へ要求しない。
 
 ## 固定構成
 
-Agentは次の4つだけを使う。Routingのために子Worker/Sub-Agentを増やさない。
+- `coordinator`: Ticketの開始可否、並列化、Worker割当、成果確認、Ticket状態を管理する
+- `worker-1` / `worker-2` / `worker-3`: 固定Worker host。割り当てられたTicket attemptごとに`gpt-5.6-luna`の`codex exec`を1回起動する
 
-- `coordinator`: 対話型Codex。Task分解、Risk/Complexity判定、割当、依存関係、競合、成果確認、完了判定を担当する。
-- `worker-1`: 固定Worker host。TaskごとにLunaの`codex exec`を起動する。
-- `worker-2`: 固定Worker host。TaskごとにLunaの`codex exec`を起動する。
-- `worker-3`: 固定Worker host。TaskごとにLunaの`codex exec`を起動する。
+Worker番号へ専門RoleやRiskを固定しない。Worker同士でTaskを直接依頼しない。
 
-Worker番号にRiskや専門Roleを固定しない。空いているWorkerへTaskを割り当て、そのTask executionだけに必要なreasoning effortを渡す。pane IDとpane配置は`start`から`stop`まで維持する。
+## 正式Ticketが実行単位
 
-## Risk + Complexity reasoning routing
+実装作業では`implementation-tasks/**/tickets/*.md`の正式Ticketをそのまま実行単位にする。Ticketと同じGoal、Acceptance Criteria、依存、Write Scopeを持つ別のTask JSONは作らない。
 
-Coordinatorは新規Taskを`implementation-tasks/runtime/inbox/`へ作成し、通常は次の内部CommandでDispatchする。
+実行可能なTicketには最低限、次を持たせる。
 
-```sh
-node dist/repository-agents/scripts/agents/risk-dispatch.js <task.json>
-```
+- `状態`
+- `依存`
+- `目的`
+- `Write Scope`
+- `受け入れ条件`
+- `検証`
 
-Task Templateでは通常、`risk.level=AUTO`、`reasoning.effort=AUTO`を使う。
+5人日を超える親Ticketは、従来どおり1〜5人日の子Ticketへ分割し、子Ticketを実行単位にする。
 
-### Complexityから基本effortを選ぶ
+## Ticket status
 
-| Complexity | 基本reasoning effort |
-| ---------- | -------------------- |
-| `SIMPLE`   | `low`                |
-| `STANDARD` | `medium`             |
-| `COMPLEX`  | `high`               |
-| `EXTREME`  | `max`                |
+正式Ticketは進捗の唯一の正本で、状態は次の6つだけを使う。
 
-通常の局所実装・調査は`STANDARD / medium`を既定とする。明確な文書・文言・局所的な機械修正だけを`SIMPLE / low`へ落とす。複数依存、広いScope、多数のAC/Validation、Integration、Lifecycle、State Machine、Reconcile、Migration、Rollback等は`COMPLEX`以上へ引き上げる。
+| 状態 | 意味 |
+| --- | --- |
+| `BACKLOG` | 実施対象だが開始可能とはまだ判定していない |
+| `READY` | 依存・Gate・Scopeを確認済みで、新規Dispatch可能 |
+| `IN_PROGRESS` | 実装・検証・レビュー・修正のいずれかが進行中 |
+| `BLOCKED` | 開発者だけでは解消できない明示的な外部/先行条件待ち |
+| `DONE` | ACと必要EvidenceをCoordinatorが確認済み |
+| `CANCELED` | 実施しないことが確定した |
 
-必要な場合は`reasoning.effort`へ`low` / `medium` / `high` / `max`を明示できる。ただしSafety Riskの下限を下回ることはできない。
+既存`TODO`は移行中`BACKLOG`として読み取り、次の状態変更で正規化する。
 
-### Riskは安全下限を決める
+`BLOCKED`にはDecision待ち、外部承認待ち、必要環境/権限/Credentialの未提供、解消不能な先行仕様矛盾などだけを置く。作業途中、Test失敗、Review指摘、Codex終了、structured output失敗は`BLOCKED`ではない。
 
-RiskはTaskの難しさではなく、安全境界・失敗時影響・外部副作用を表す。
+## Attempt outcome
 
-代表的な判定:
+Worker実行結果はTicket状態と分離する。
 
-- `MAX`: 認証/認可、Credential/Secret、Database Migration、Project/Tenant分離、Restore/Backup、Production/Release、不可逆な外部Write。
-- `HIGH`: Concurrency、Idempotency、State Machine、Shared/API Contract、外部Side Effect、Coordination Protocol。
-- `MEDIUM`: Risk factorはあるがHIGH/MAX境界ではない変更、または広い`write_scope`。
-- `LOW`: 上記Safety Riskに該当しないTask。
+| outcome | 意味 | Ticketへの自動反映 |
+| --- | --- | --- |
+| `completed` | Worker担当範囲を完了 | なし。Coordinator確認後に`DONE` |
+| `partial` | 有効な成果があり継続可能 | `IN_PROGRESS`のまま |
+| `blocked` | Workerが前提不足を検出 | `IN_PROGRESS`のまま。Coordinatorが真のBlockerか判断 |
+| `exec_error` | Codex/Host/structured outputの実行事故 | `IN_PROGRESS`のまま |
 
-| Risk     | reasoning effortの下限 |
-| -------- | ---------------------- |
-| `LOW`    | `low`                  |
-| `MEDIUM` | `medium`               |
-| `HIGH`   | `high`                 |
-| `MAX`    | `high`                 |
+Runtimeのattempt phaseは`ASSIGNED / RUNNING / REVIEW / CLOSED`だけであり、Project進捗を表さない。
 
-このため、`LOW Risk + COMPLEX = high`、`MAX Risk + STANDARD = high`、`MAX Risk + EXTREME = max`になる。**MAX Riskだけを理由にmaxへ固定しない。**
-
-新規Taskは`routing_version=2`として、Risk、Complexity、reasoning request、最終reasoning effort、Worker IDを`routing` metadataへ保存する。旧runtime Taskのversion 1 metadataは復旧互換として読み取る。
-
-RoutingはTaskを分割しない。**1 Task = 1 Worker host上の1回の`codex exec`**を基本とし、自動的な`implement -> review -> verify`連鎖や子Worker/Sub-Agent生成は行わない。必要なReview/Verifyは通常の独立Taskとして定義し、そのTask自身を同じRoutingへ通す。
-
-Dispatch時は現在IDLEなWorkerを選び、Task JSONへRouting metadataを記録する。Worker hostはRuntime stateを監視し、`ASSIGNED`を`IN_PROGRESS`へ遷移させた後、そのTask専用の`codex exec`を起動する。
-
-## Report handoff
-
-Worker hostはTask lifecycleだけでなくReport提出も所有する。Task内の`codex exec`へ`_report`を実行させず、`--output-schema`と`--output-last-message`を使ってstructured final resultを受け取る。
-
-structured resultには`result`、`summary`、`changed_paths`、`validation`、`findings`、`followup_requests`、`summary_ref`を含める。Hostが正しい`task_id`と`worker_id`を付与してCoordination Reportを生成し、`_report`を実行する。
-
-`codex exec`が正常終了してもstructured resultを返さない場合、無効JSONを返した場合、非0終了した場合、または生成されたReportがScope validationを通らない場合は、Hostが`blocked` Reportを生成して提出する。TaskをReport未提出の`IN_PROGRESS`や`CANCELED`へ暗黙移行させず、Coordinatorが実差分を確認できる状態へ戻す。
-
-## 不変条件
-
-1. WorkerはCoordinatorから割り当てられたTaskだけを実行する。
-2. Worker同士はTaskを直接依頼、再割当、完了判定しない。
-3. 一つのWorkerが同時に持てるActive Taskは一つだけとする。
-4. 未完了Task同士で`write_scope`を重複させない。
-5. `explore`、`review`、`verify`は読み取り専用とする。
-6. `implement`は`write_scope`内だけを変更する。
-7. 依存Taskは`ACCEPTED`になるまで後続TaskをDispatchできない。
-8. Modelは常にLuna。Taskごとに切り替えるのはreasoning effortだけとする。
-9. LOW Riskだけを理由に通常Taskをlow effortへ落とさない。
-10. Routingのために子Worker/Sub-Agentを生成しない。
-11. Worker paneはTask単位で再生成しない。TaskごとのCodex processだけを生成・終了する。
-12. Worker hostがReport handoffを完了する。Task内CodexはCoordination commandを直接実行しない。
-13. 完了判定はCoordinatorだけが行う。
-14. `implementation-tasks/runtime/`は一時的な協調状態であり正本ではない。
-15. 長期的な引き継ぎは既存の`implementation-tasks/summaries/`へ残す。
-
-## 起動後の流れ
+## 基本フロー
 
 ```text
 User
   ↓
-Coordinator (interactive Codex)
-  ↓ Task分解 + Risk/Complexity判定
-Reasoning Router
-  ├─ Complexity → 基本 effort
-  └─ Safety Risk → effort下限
-  ↓ IDLE Workerを選択
-Fixed Worker host pane
-  ↓ ASSIGNED -> IN_PROGRESS
-  ↓ codex exec --model gpt-5.6-luna -c model_reasoning_effort=...
-  ↓ Task実行 + structured final result
-Worker host
-  ↓ ResultをCoordination Reportへ変換して_report
-  ↓ REPORTED / BLOCKED + Worker IDLE
-Fixed Worker host pane
-  ↓ 次Taskを待機（paneは同じ）
 Coordinator
-  ↓ Report・差分・AC・Validation確認
-Accept / Changes Requested / Follow-up Task
+  ↓ 要件 / Ticket / EXECUTION_ORDER / ADRを確認
+Ticket BACKLOG
+  ↓ 依存・Gate・Scope確認
+Ticket READY
+  ↓ _dispatch <ticket.md>
+Ticket IN_PROGRESS
+  ↓
+Worker host
+  ↓ codex exec
+Attempt outcome
+  ↓
+Coordinatorが実diff / AC / Validationを確認
+  ├─ accepted            → Ticket DONE
+  ├─ retry / changes     → Ticket IN_PROGRESS
+  ├─ genuine prerequisite blocker → Ticket BLOCKED
+  └─ canceled            → Ticket CANCELED
 ```
 
-## Runtime / status
+## 内部コマンド
 
-Runtimeは`.gitignore`対象の`implementation-tasks/runtime/`に作る。
+Coordinatorが内部で使う。
+
+```sh
+npm run agents -- _ready <ticket.md>
+npm run agents -- _dispatch <ticket.md> [none|local-test-db]
+npm run agents -- _accept <ticket-id>
+npm run agents -- _request-changes <ticket-id> <note>
+npm run agents -- _block <ticket-id> <reason>
+npm run agents -- _cancel <ticket-id> <note>
+```
+
+`_dispatch`はIDLE Workerを選び、Ticket内容からRisk/Complexityとreasoning effortを計算する。Routing metadataはattempt診断用にRuntimeへ保存するが、Ticketの進捗状態にはしない。
+
+Worker hostだけが`_begin`と`_report`を使う。
+
+## Runtime
+
+Runtimeは`.gitignore`対象の`implementation-tasks/runtime/`に置く。これは進捗の正本ではない。
 
 ```text
 implementation-tasks/runtime/
-├── state.json
-├── session.json
-├── inbox/
-├── tasks/
-├── reports/
-├── worker-host/
-└── archive/
+├── state.json       # Worker割当 + Ticket attemptだけ
+├── session.json     # WezTerm pane
+├── reports/         # attempt outcome
+└── worker-host/     # Codex structured output診断
 ```
 
-`session.json`には固定4 paneのIDとWorker execution modeを保持する。Task JSONにはRouting metadataを保存する。`worker-host/`にはattemptごとのstructured-output schema、Codex final result、Host生成Reportを診断用に残す。`npm run agents -- status`では固定paneの状態とCoordination Task状態を確認できる。
+`state.json`へTicketのGoal、AC、依存、Write Scopeを複製しない。Workerは毎attempt、正式Ticketを直接読み直す。
 
-`stop`はAgent用WezTerm paneだけを終了し、Task stateは残す。Worker hostが再起動され、Taskがすでに`IN_PROGRESS`なら、同じattemptをRepository状態から復旧して再度`codex exec`で継続できる。
+Runtime schema変更前の旧`state.json`は引き継がない。Agentを停止してから更新し、旧Runtime stateを削除して再起動する。Runtimeは一時状態であり、正式進捗はTicketに残る。
 
-## 内部Protocol
+## 並列化
 
-Task/Report形式は[`templates/task.json`](./templates/task.json)と[`templates/report.json`](./templates/report.json)を使う。通常の新規Taskは`risk-dispatch.js`を入口とし、既存`_dispatch`は復旧・明示的な低レベル操作に残す。
+- 新規Dispatchは`READY` Ticketだけ
+- retryは`IN_PROGRESS` Ticketを同じTicket IDで再Dispatchする
+- `IN_PROGRESS`または`BLOCKED` TicketのWrite Scopeと重なる別Ticketを同時Dispatchしない
+- WorkerはTicketの`Write Scope`外を変更しない
+- WorkerはTicket状態を変更しない
+- 完了判定とTicket状態変更はCoordinatorだけが行う
 
-Coordinatorの詳細規約は[`coordinator.md`](./coordinator.md)、Workerは[`worker.md`](./worker.md)を参照する。
+## Reasoning routing
 
-## Git / Worktree
+Modelは全Workerで`gpt-5.6-luna`固定。Safety RiskとComplexityからattemptごとのreasoning effortを選ぶ既存routingを維持する。
 
-3 Workerは同じRepositoryを利用するため、Coordinatorは`write_scope`が重複する実装Taskを同時Dispatchしない。WorkerはTaskに明示されない`git add`、Commit、Pushを行わない。
+- 明確な機械修正: `low`
+- 通常の局所作業: `medium`
+- 複数依存、Integration、Security Boundary、Migration、Concurrency等: `high`
+- 複雑性要因が重なる横断作業: `max`
+
+Routingは実行品質の設定であり、Ticket statusとは独立する。
+
+## Report / Summary
+
+Worker hostはstructured resultをCoordination Reportへ変換して保存する。Reportはattemptの診断情報で、Ticket状態の正本ではない。
+
+長期的な引き継ぎが必要な場合は従来の`implementation-tasks/summaries/`を使う。Summaryだけを根拠にTicketを`DONE`へ変更しない。
