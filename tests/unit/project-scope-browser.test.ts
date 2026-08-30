@@ -310,6 +310,27 @@ test("accepts a canonical AuthenticatedApplicationSession and reaches ALLOWED", 
   assert.equal(authorization.calls.length, 1);
 });
 
+test("rejects a legacy Session projection at the Browser boundary", async () => {
+  const authorization = new FakeAuthorization();
+  const scope = new BrowserProjectScopeAuthorization(authorization);
+
+  const decision = await scope.authorize(
+    {
+      ...request(),
+      session: {
+        applicationSessionId: SESSION.applicationSessionId,
+        userId: SESSION.userId,
+        restoreGeneration: SESSION.restoreGeneration,
+        idleExpiresAt: SESSION.idleExpiresAt,
+        absoluteExpiresAt: SESSION.absoluteExpiresAt,
+      },
+    },
+  );
+
+  assert.deepEqual(decision, { outcome: "DENIED" });
+  assert.equal(authorization.calls.length, 0);
+});
+
 test("re-reads Session, Membership, Role, and Permission server-side per Project", async () => {
   const database = seedBrowserAuthorizationDatabase();
   const scope = createBrowserProjectScopeAuthorization(

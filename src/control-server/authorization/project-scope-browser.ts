@@ -1,12 +1,12 @@
 import type { PrismaClient } from "@prisma/client";
 
+import type { AuthenticatedApplicationSession } from "@/src/auth/application-session.js";
 import {
   createProjectAuthorization,
   type ProjectAuthorization,
   type ProjectAuthorizationAllowed,
   type ProjectAuthorizationDecision,
   type ProjectAuthorizationOptions,
-  type ProjectAuthorizationSession,
 } from "./project-authorization.js";
 import {
   authorizeProjectScope,
@@ -28,7 +28,8 @@ import {
 import type { RolePermissionReadPort } from "@/src/control-server/persistence/role-permission-repository.js";
 
 export type BrowserProjectScopeRequest = Readonly<{
-  session: ProjectAuthorizationSession;
+  /** The complete, authentication-boundary session projection. */
+  session: AuthenticatedApplicationSession;
   /** A selector only; membership and permission are resolved server-side. */
   projectId: unknown;
   operationKey: unknown;
@@ -139,7 +140,7 @@ function readTimestamp(value: unknown): Date | null {
   }
 }
 
-function readSession(value: unknown): ProjectAuthorizationSession | null {
+function readSession(value: unknown): AuthenticatedApplicationSession | null {
   if (!isPlainRecord(value) || !hasExactDataProperties(value, SESSION_FIELDS)) {
     return null;
   }
@@ -180,8 +181,11 @@ function readSession(value: unknown): ProjectAuthorizationSession | null {
     applicationSessionId,
     userId,
     restoreGeneration,
+    issuedAt,
+    lastActivityAt,
     idleExpiresAt,
     absoluteExpiresAt,
+    version,
   });
 }
 
@@ -279,7 +283,13 @@ export class BrowserProjectScopeAuthorization {
     let authorization: ProjectAuthorizationDecision;
     try {
       authorization = await this.authorization.authorize({
-        session: request.session,
+        session: {
+          applicationSessionId: request.session.applicationSessionId,
+          userId: request.session.userId,
+          restoreGeneration: request.session.restoreGeneration,
+          idleExpiresAt: request.session.idleExpiresAt,
+          absoluteExpiresAt: request.session.absoluteExpiresAt,
+        },
         projectId: request.projectId,
         operationKey: request.operationKey,
       });
