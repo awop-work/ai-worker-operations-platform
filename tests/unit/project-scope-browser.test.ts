@@ -6,6 +6,7 @@ import {
   createBrowserProjectScopeAuthorization,
   type BrowserProjectScopeRequest,
 } from "@/src/control-server/authorization/project-scope-browser.js";
+import type { AuthenticatedApplicationSession } from "@/src/auth/application-session.js";
 import type {
   ProjectAuthorizationAllowed,
   ProjectAuthorizationDecision,
@@ -15,12 +16,15 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import { createProjectId } from "@/src/shared/contracts.js";
 import { parseProjectOperation } from "@/src/control-server/authorization/role-permissions-contract.js";
 
-const SESSION = Object.freeze({
+const SESSION: AuthenticatedApplicationSession = Object.freeze({
   applicationSessionId: "session-1",
   userId: "user-a",
   restoreGeneration: 3n,
+  issuedAt: new Date("2026-08-30T00:00:00.000Z"),
+  lastActivityAt: new Date("2026-08-30T00:00:00.000Z"),
   idleExpiresAt: new Date("2026-08-30T01:00:00.000Z"),
   absoluteExpiresAt: new Date("2026-08-31T00:00:00.000Z"),
+  version: 0,
 });
 
 function request(
@@ -33,6 +37,10 @@ function request(
     record: { projectId: "project-a", taskId: "task-a" },
     ...overrides,
   };
+}
+
+function untrustedRequest(overrides: Record<string, unknown>): unknown {
+  return { ...request(), ...overrides };
 }
 
 function allowed(
@@ -272,11 +280,34 @@ test("connects the server-verified Browser User and Project result to D0", async
   assert.equal(decision.restoreGeneration, 3);
   assert.deepEqual(authorization.calls, [
     {
-      session: SESSION,
+      session: {
+        applicationSessionId: SESSION.applicationSessionId,
+        userId: SESSION.userId,
+        restoreGeneration: SESSION.restoreGeneration,
+        idleExpiresAt: SESSION.idleExpiresAt,
+        absoluteExpiresAt: SESSION.absoluteExpiresAt,
+      },
       projectId: "project-a",
       operationKey: "TASK_VIEW",
     },
   ]);
+});
+
+test("accepts a canonical AuthenticatedApplicationSession and reaches ALLOWED", async () => {
+  const authorization = new FakeAuthorization();
+  const scope = new BrowserProjectScopeAuthorization(authorization);
+
+  const decision = await scope.authorize(request({ session: SESSION }));
+
+  assert.deepEqual(decision, {
+    outcome: "ALLOWED",
+    principal: { actorKind: "USER", actorId: "user-a" },
+    projectContext: createProjectContext("project-a"),
+    operationKey: "TASK_VIEW",
+    recordProjectId: "project-a",
+    restoreGeneration: 3,
+  });
+  assert.equal(authorization.calls.length, 1);
 });
 
 test("re-reads Session, Membership, Role, and Permission server-side per Project", async () => {
@@ -406,6 +437,9 @@ test("rejects record crossing, unknown operation, stale generation, and invalid 
     ),
     await scope.authorize(
       request({ session: { ...SESSION, userId: " user-a" } }),
+    ),
+    await scope.authorize(
+      untrustedRequest({ session: { ...SESSION, version: Number.NaN } }),
     ),
   ];
 

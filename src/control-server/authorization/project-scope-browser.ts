@@ -48,8 +48,11 @@ const SESSION_FIELDS = [
   "applicationSessionId",
   "userId",
   "restoreGeneration",
+  "issuedAt",
+  "lastActivityAt",
   "idleExpiresAt",
   "absoluteExpiresAt",
+  "version",
 ] as const;
 
 const REQUEST_FIELDS = [
@@ -144,21 +147,31 @@ function readSession(value: unknown): ProjectAuthorizationSession | null {
   const applicationSessionId = readDataProperty(value, "applicationSessionId");
   const userId = readDataProperty(value, "userId");
   const restoreGeneration = readDataProperty(value, "restoreGeneration");
+  const issuedAt = readTimestamp(readDataProperty(value, "issuedAt"));
+  const lastActivityAt = readTimestamp(
+    readDataProperty(value, "lastActivityAt"),
+  );
   const idleExpiresAt = readTimestamp(
     readDataProperty(value, "idleExpiresAt"),
   );
   const absoluteExpiresAt = readTimestamp(
     readDataProperty(value, "absoluteExpiresAt"),
   );
+  const version = readDataProperty(value, "version");
 
   if (
     !isOpaqueIdentifier(applicationSessionId) ||
     !isOpaqueIdentifier(userId) ||
     typeof restoreGeneration !== "bigint" ||
     restoreGeneration < 0n ||
+    issuedAt === null ||
+    lastActivityAt === null ||
     idleExpiresAt === null ||
     absoluteExpiresAt === null ||
-    idleExpiresAt.getTime() > absoluteExpiresAt.getTime()
+    idleExpiresAt.getTime() > absoluteExpiresAt.getTime() ||
+    typeof version !== "number" ||
+    !Number.isSafeInteger(version) ||
+    version < 0
   ) {
     return null;
   }
