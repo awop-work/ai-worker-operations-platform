@@ -1,6 +1,6 @@
 # AWOP-13-19: current mainへのB-02廃止決定統合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/13-decisions.md` B-02、`requirements/02-project-access.md`
@@ -24,7 +24,7 @@ PR #42で`main`へ統合済みのWork Area／Capability契約を、PR #45で承�
 - `prisma/migrations/00000000000009_remove_work_area_capability/migration.sql`の新規追加
 - `src/control-server/persistence/work-area-capability-contract.ts`の削除
 - `tests/unit/awop-02-04-work-area-capability-contract.test.ts`の削除
-- 上記削除に直接必要であることを実差分で確認できたTest／Build設定の最小修正
+- `tests/integration/prisma-baseline.test.ts`の前方Migration table-state整合Testに直接必要な最小修正
 - `implementation-tasks/summaries/AWOP-13-19/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Workerは本Ticket、`implementation-tasks/EXECUTION_ORDER.md`、AWOP-02-04とD0〜D3のTicket、要件、ADR、Decision文書、過去Summary、既存Migrationを変更しない。CoordinatorがDecision Branch統合と進捗Metadataの競合解消を担当する。
@@ -81,12 +81,15 @@ Repository全体の`npm run check`とDecision Branch統合後のBuild／TestはC
 - [x] Worker成果の実差分、Write Scope、Acceptance Criteria、局所Validation、SummaryをCoordinatorが確認する
 - [x] PR #45のDecision成果をGroup Branchへ統合し、AWOP-02-04 Ticketと`EXECUTION_ORDER.md`の競合を履歴を保持して解消する
 - [x] AWOP-02-04とD0〜D3がCANCELEDであり、current `main`の受入済み履歴を消していないことを確認する
-- [ ] Group Branch最終Snapshotで`npm run check`と`git diff --check`を実行する
-- [ ] Conflict marker、未統合Path、廃止Product実装の残存、Secret混入がないことを確認する
+- [x] Group Branch最終Snapshotで`npm run check`と`git diff --check`を実行する
+- [x] Conflict marker、未統合Path、廃止Product実装の残存、Secret混入がないことを確認する
 
 ## Coordinator検証記録
 
 - 2026-08-31：Decision Branch統合後の`npm run check`で229件中1件が失敗した。`tests/integration/prisma-baseline.test.ts`が前方Migrationの`CREATE TABLE`だけを集計し、`00009`の`DROP TABLE`を反映しないことが原因である。外部Blockerではないため、同Ticketの変更要求として最小修正と対象Test再検証をWorkerへ返す
+- 2026-08-31：attempt 2のHost Report送信は、Write Scopeの説明文が実Pathとしてparseされ、`tests/integration/prisma-baseline.test.ts`をScope外と判定したため失敗した。正式Ticketを明示Pathへ訂正し、Host生成済みReport artifactを変更せず再送してRuntime attemptを復旧する
+- 2026-08-31：attempt 2のTest修正後、Node.js 24.14.0で`npm run check`が成功した。Testは229件中189件成功・40件skip・失敗0件、Web Buildも成功。既知のFile Size警告2件とEdge Runtimeの`node:crypto`警告以外に未解決事項はない
+- 2026-08-31：`npm run check:decisions`は`origin/main`にも存在するAWOP-10-16のTicket ID重複2ファイルだけで失敗した。今回差分由来ではなく、標準`npm run check`の対象外であるため既存baselineとして記録する
 
 ## 実装メモ
 
