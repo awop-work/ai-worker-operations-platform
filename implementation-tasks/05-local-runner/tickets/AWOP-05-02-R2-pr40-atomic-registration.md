@@ -1,6 +1,6 @@
 # AWOP-05-02-R2: PR #40 Pairing登録の原子性修正
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
