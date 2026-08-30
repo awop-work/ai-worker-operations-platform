@@ -27,18 +27,18 @@
 
 ## B-02
 
-- 状態: `OPEN`
+- 状態: `APPROVED`
 - Revision: `1`
 - 決定責任者: `Product責任者`
 - 必須Review: `Project・権限実装担当`
-- 期限 / Gate: `AWOP-02-04`でCapability初期化契約を固定する前、`AWOP-02-05`で招待後の参加フローを結合する前、かつ`AWOP-06-01`で受領Eligibilityの正式な判定入力を固定する前。
-- 選択肢または決める項目: 新規Project作成者と招待された新規Memberに与える単独Capabilityの既定集合、一体変更Capabilityを既定で付与するか、Roleごとの差を設けるか、未設定時に受領不可とする範囲。
-- 影響チケット: `AWOP-02-04`, `AWOP-02-05`, `AWOP-06-01`, `AWOP-09-04`
-- 現行初期値: 標準Work AreaはFrontend、Backend、Database、Infrastructure。CapabilityはProject単位の許可で習熟度を持たず、一体変更集合は単独Capabilityの部分集合に限る。新規ユーザーの単独Capabilityと一体変更Capabilityの既定値は未確定。
-- 最終決定値: 未承認
-- 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
-- Decision Hash: `-`
-- 反映先: `requirements/13-decisions.md`、`requirements/02-project-access.md` 4.2・4.4、`AWOP-02-04`、`AWOP-02-05`、`AWOP-06-01`、`AWOP-09-04`。
+- 期限 / Gate: `AWOP-13-14`でWork Area／Capabilityの廃止方針を反映する前。以後の招待、受領、設定画面は廃止済みの担当範囲を参照しない。
+- 選択肢または決める項目: 旧B-02で検討した新規Project作成者と招待Memberへの技術領域の初期値を採用せず、担当と受領をどの条件で判定するか。
+- 影響チケット: `AWOP-13-14`, `AWOP-02-05`, `AWOP-06-01`, `AWOP-09-04`
+- 現行初期値: 旧B-02で検討していたWork Area、Capability、一体変更集合の初期値は廃止対象。Task受領は明示Assignee、Membership、Role／Permission、依存、競合、Queue、Runner／Repository Binding、空き枠で判定する。
+- 最終決定値: Capabilityを設けない。User、Task、Task GroupにCapabilityまたはrequired Work Areaを保存せず、技術領域を担当候補・割当・受領条件に使わない。TaskはProject AdminまたはMemberが明示的にAssigneeを設定した後に受領でき、ViewerはRequest／Taskの作成・割当・受領・実行ができない。Task Groupは子TaskごとにAssigneeを設定する。
+- 承認記録: 承認日時=2026-08-30T18:46:19Z、Product責任者が廃止方針を決定し、Project・権限実装担当が必須Reviewを完了した。Evidence: `implementation-tasks/13-decisions/tickets/AWOP-13-14-remove-work-area-capability.md`
+- Decision Hash: `sha256:0c43af8e6f54f232527a6cb42df6995e3e8fab327604b8ec69e2822d2f10d427`
+- 反映先: `requirements/13-decisions.md`、`requirements/02-project-access.md` 4.3・4.4、`requirements/03-request-contract.md` 5.1・6.4、`requirements/06-task-assignment.md` 9.1〜9.3、`requirements/12-acceptance-scenarios.md` AC-06、`implementation-tasks/13-decisions/A-DECISION-MAPPING.md`、`implementation-tasks/13-decisions/TRACEABILITY.md`。
 
 ## B-03
 
@@ -146,3 +146,4 @@
 | B ID | Revision | 承認日時（UTC） | 決定内容または参照 | 決定責任者の役割 | 必須Review | Evidence | 反映した要件・チケット | Decision Hash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | B-01 | 1 | 2026-08-30T13:07:46Z | Service表示名=AWOP、正式展開名=AI Worker Operations Platform、CLI名=awop（名称予約のみ）、Production origin=https://awop.app、Landing／Login／認証後画面はhttps://awop.app/の同一Origin配下のRoute、招待URLはhttps://awop.app配下、TLS対象Domain=awop.app、取得できない場合または取得価格が受容できない場合は代替Domainへ自動移行せずB-01をOPENへ戻して再決定する | Product責任者 | 運用担当 | implementation-tasks/13-decisions/tickets/AWOP-13-13-b01-service-domain-decision.md | requirements/13-decisions.md、requirements/10-deployment-and-quality.md、implementation-tasks/13-decisions/open-decisions.md、implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-04-action-screens.md、implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-01-staging-tls.md、implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-07-invite-mail-adapter.md | sha256:c2b21ddbb111a8965d1feb7aed20de04068286d7d1cccf330bd79aa3a32400bf |
+| B-02 | 1 | 2026-08-30T18:46:19Z | Capabilityを設けない。User、Task、Task GroupにCapabilityまたはrequired Work Areaを保存せず、技術領域を担当候補・割当・受領条件に使わない。TaskはProject AdminまたはMemberが明示的にAssigneeを設定した後に受領でき、ViewerはRequest／Taskの作成・割当・受領・実行ができない。Task Groupは子TaskごとにAssigneeを設定する。 | Product責任者 | Project・権限実装担当 | implementation-tasks/13-decisions/tickets/AWOP-13-14-remove-work-area-capability.md | requirements/13-decisions.md、requirements/02-project-access.md、requirements/03-request-contract.md、requirements/06-task-assignment.md、requirements/12-acceptance-scenarios.md、implementation-tasks/13-decisions/TRACEABILITY.md | sha256:0c43af8e6f54f232527a6cb42df6995e3e8fab327604b8ec69e2822d2f10d427 |

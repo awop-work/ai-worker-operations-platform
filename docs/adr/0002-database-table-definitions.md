@@ -93,7 +93,7 @@ Index: `(created_by_user_id, created_at)`。Project設定、Auto Commit／Push�
 | `version` | `integer!` | `DEFAULT 0`、`>= 0`。Role／Status変更のFence。 |
 | `created_at` / `updated_at` | `timestamptz!` | 作成・更新時刻。 |
 
-PKは`(project_id, user_id)`。Indexは`(user_id, status, project_id)`と`(project_id, status)`。Project作成時の`projects`、初期RoleのSeed、Creator Membership、Auditは一つのTransactionで成功／失敗を揃える。Role permission、Work Area、Capability、Invite／Codeの詳細はArea 02の後続Tableとする。
+PKは`(project_id, user_id)`。Indexは`(user_id, status, project_id)`と`(project_id, status)`。Project作成時の`projects`、初期RoleのSeed、Creator Membership、Auditは一つのTransactionで成功／失敗を揃える。Role permission、Invite／Codeの詳細はArea 02の後続Tableとする。
 
 #### `repositories`
 
@@ -239,7 +239,7 @@ UQは`(project_id, request_id)`。Rootを再承認のたびに作り直さず、
 | `version_number` | `integer!` | `>= 1`、Root内で単調増加。 |
 | `goal` | `text!` | RequestのGoal。 |
 | `acceptance_criteria` | `jsonb!` | object/array CHECK。 |
-| `scope` | `jsonb!` | 許可範囲、Repository／Work Area参照の構造化表現。 |
+| `scope` | `jsonb!` | 許可範囲、Repository参照の構造化表現。 |
 | `forbidden_scope` | `jsonb!` | 禁止範囲。 |
 | `constraints` | `jsonb!` | 仕様上・運用上の制約。 |
 | `non_goals` | `jsonb!` | 非目標。 |
@@ -705,7 +705,7 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 
 | 後続項目 | 所有領域／理由 | 初期Migrationへ入れない理由 |
 | --- | --- | --- |
-| Project Role詳細、Permission、Work Area、Capability、Invite／Invite Code、Provider／Adapter許可 | Core／Project Access（AWOP-02、09） | `memberships.role_key`は初期標準Roleの参照だけとし、B-02のCapability既定値、Invite配送、Provider Accountの詳細を未承認のまま固定しない。Token／確認Code本文は保存しない。 |
+| Project Role詳細、Permission、Invite／Invite Code、Provider／Adapter許可 | Core／Project Access（AWOP-02、09） | `memberships.role_key`は初期標準Roleの参照だけとし、B-02の廃止方針を適用する。Invite配送、Provider Accountの詳細は未承認のまま固定しない。Token／確認Code本文は保存しない。 |
 | Browser Session、UI Read Model、Session Cookie | Interface／Session境界（AWOP-02、09） | Restore時の失効対象はGeneration比較とAdapter境界で扱い、Session秘密値を業務Tableへ持ち込まない。 |
 | Local Operation Journal、Command本文、Runner process／Worktree／Credential／Keychain | Local Runner（AWOP-05） | Localだけが持つ正本。Server Outbox／Result／Eventと統合せず、Local Path、Raw Log、完全Diffを送信しない。 |
 | Artifact Body、Preview Blob、Artifact Volume／Object Storage参照、Retention／Deletion／Encryption設定 | Artifact Storage（AWOP-09-08、B-04） | 今回はMetadata／Digest／Scan／Publication状態のみ。本文の保存先、上限、保持期間、削除・暗号化をB-04未承認のままSchemaへ入れない。 |
@@ -793,7 +793,7 @@ Testは、同時実行（同一Task受領、Group受領、Reservation重複、Cu
 | Decision | 状態 | 本ADRでの扱い |
 | --- | --- | --- |
 | B-01 Branding／Domain | OPEN | Project／Userの表示Metadataだけを持ち、Domain／Brandingの値をSchemaへ固定しない。 |
-| B-02 Capability default | OPEN | Membershipの標準Role参照は持つが、Capability、Permission、既定許可のTable／Seedを作らない。 |
+| B-02 Capability廃止 | APPROVED | Membershipの標準Role参照だけを持ち、Capabilityまたは技術領域のTable／Seedを作らない。 |
 | B-03 Cancel retry／UI | OPEN | Cancel Reviewの履歴・二択のEnvelopeだけを定義し、Retry回数、UI文言、時間を既定化しない。 |
 | B-04 Artifact limit／Retention／Deletion／Encryption／Backup | OPEN | Artifact MetadataのDigest、Size、Scan、Publicationだけ。本文保存、上限、保持、暗号化、Backup先を決めない。 |
 | B-05 Auto Commit／Push／Draft PR default | OPEN | Finalizerの操作Evidence参照だけ。自動実行の既定値、Remote設定、Release Tableを作らない。 |

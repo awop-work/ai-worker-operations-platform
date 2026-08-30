@@ -15,7 +15,7 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 - [ ] Request Chat、Task Contract確認、Approvalを実装する
 - [ ] Human Gate Inbox、差し戻し、再提出、再エスカレーションを実装する
-- [ ] Runner、Role、Capability、Repository、Provider設定を接続する
+- [ ] Runner、Role、Repository、Provider設定を接続する
 
 ## 対象外
 

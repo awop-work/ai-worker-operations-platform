@@ -40,23 +40,21 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 ### AC-05 APIの協調変更 <!-- awop-requirement-id: REQ-12-20-05 -->
 
-FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係または一体変更Task Groupとして分類する。
+FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係またはTask Groupとして分類する。
 
 異なるRequest／Responseを前提にする場合、CONFIRMED_CONFLICTまたはNEEDS_HUMAN_DECISIONとして扱う。
 
 Repositoryが異なることだけを理由にNO_CONFLICTと判定しない。
 
-### AC-06 Capability <!-- awop-requirement-id: REQ-12-20-06 -->
+### AC-06 Taskの明示担当と受領権限 <!-- awop-requirement-id: REQ-12-20-06 -->
 
-Frontendだけを許可されたユーザーには、FrontendとBackendの一体変更Task Groupをdisabledとして表示する。
+Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
 
-Project Adminが許可したCapabilityを持つユーザーは、そのTask Groupを受領できる。
+受領時は、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認する。
 
-対応ユーザーがいない場合、Supervisorは安全なTask分割を検討する。
+ViewerはRequest／Taskの作成、割当、受領、実行を拒否される。Project AdminとMemberも、現在のMembership、Role／Permission、対象Projectの状態を満たさない操作を実行できない。
 
-安全に分割できない場合、Task Groupを受領可能に変更せずHuman Gateへ送る。
-
-Project AdminがWork Areaを無効化しても、過去のTaskと監査記録は元のWork Areaを参照できる。
+Task Groupは単一Assigneeを要求せず、子Taskごとに別のAssigneeを設定できる。同じAssigneeを設定することもできるが、子Taskの受領と資源確保は子Taskごとに行い、Group全体への暗黙の一括割当は行わない。
 
 ### AC-07 依存待ちと別Task <!-- awop-requirement-id: REQ-12-20-07 -->
 

@@ -36,7 +36,7 @@ flowchart TB
 - ApprovalとHuman GateのInbox
 - Repository Map／Code Graph
 - Impact Map
-- Project設定、Role、Capability
+- Project設定、Role、Permission
 
 ### 14.2 Project Dashboard
 
@@ -129,7 +129,7 @@ Local Runnerは、Providerとの暗号化通信を後から検査する方式に
 
 ### 16.1 Control Serverへ保存する情報
 
-- User、Project、Invite、メンバー、Role、Capability
+- User、Project、Invite、メンバー、Role、Permission
 - Request、Task Contract、Task Group、Task、Execution
 - Queue、Claim、Lease、Change Reservation、Runner状態
 - Approval、Human Gate、Blocker
@@ -191,7 +191,7 @@ Control Serverへ保存した添付内容は、Artifact閲覧権限を持つProj
 - AI ProviderとAdapterの許可、Runner OwnerによるProvider Account利用許可
 - Repository由来Commandの外部通信許可
 - Secret検査による送信拒否、隔離、再送
-- RoleとCapabilityの変更
+- RoleとPermissionの変更
 - Mapの作成、編集、確定、Version更新
 - Commit、Push、PRなどのGit操作
 - Artifactの作成、変更、削除

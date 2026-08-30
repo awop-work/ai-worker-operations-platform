@@ -102,7 +102,7 @@ AI CLIがSession再開に対応する場合も補助情報としてだけ利用�
 
 再接続時に、停止前の処理とWorktreeが安全な状態であることを確認するまで、同じ変更範囲の処理を再開しない。
 
-明示的な引き継ぎを行う場合、差分とEvidenceを保存し、引き継ぎ先のCapabilityとRepositoryアクセスを検証する。
+明示的な引き継ぎを行う場合、差分とEvidenceを保存し、引き継ぎ先のMembership、Role／Permission、Repositoryアクセスを検証する。
 
 ### 8.5 画面上のRunner表示
 

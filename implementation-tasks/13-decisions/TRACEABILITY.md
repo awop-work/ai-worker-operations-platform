@@ -37,7 +37,7 @@
 | REQ-12-20-03 | `requirements/12-acceptance-scenarios.md` AC-03 | 二重受領の防止 |
 | REQ-12-20-04 | `requirements/12-acceptance-scenarios.md` AC-04 | 仕様競合 |
 | REQ-12-20-05 | `requirements/12-acceptance-scenarios.md` AC-05 | APIの協調変更 |
-| REQ-12-20-06 | `requirements/12-acceptance-scenarios.md` AC-06 | Capability |
+| REQ-12-20-06 | `requirements/12-acceptance-scenarios.md` AC-06 | Taskの明示担当と受領権限 |
 | REQ-12-20-07 | `requirements/12-acceptance-scenarios.md` AC-07 | 依存待ちと別Task |
 | REQ-12-20-08 | `requirements/12-acceptance-scenarios.md` AC-08 | Runner切断 |
 | REQ-12-20-09 | `requirements/12-acceptance-scenarios.md` AC-09 | Baseline Map |
@@ -69,7 +69,7 @@
 | AC-03 / REQ-12-20-03 | A-02, A-08, B-01, C-02 | `AWOP-04-01`, `AWOP-06-01`, `AWOP-06-02`, `AWOP-06-04`, `AWOP-09-03` | `AWOP-12-04` | Claim、Lease、Reservationの競合Test結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-04 / REQ-12-20-04 | A-04, A-08, C-07 | `AWOP-03-03`, `AWOP-07-04`, `AWOP-07-06`, `AWOP-07-07`, `AWOP-09-03` | `AWOP-12-04` | Conflict ReviewとHuman Gateの分岐Test結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-05 / REQ-12-20-05 | A-04, A-08, A-15, C-01 | `AWOP-07-01`, `AWOP-07-02`, `AWOP-07-04`, `AWOP-08-05` | `AWOP-12-02`, `AWOP-12-04` | Repository横断fixtureと未登録依存の保留結果 | PLANNED | - | NOT_ACCEPTED |
-| AC-06 / REQ-12-20-06 | A-01, A-08 | `AWOP-02-03`, `AWOP-02-04`, `AWOP-06-01`, `AWOP-06-04`, `AWOP-09-04` | `AWOP-12-03` | Capability組合せ、Work Area無効化、受領可否のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-06 / REQ-12-20-06 | A-01, A-08, B-02 | `AWOP-02-03`, `AWOP-06-01`, `AWOP-06-04`, `AWOP-09-04`, `AWOP-13-14` | `AWOP-12-03` | 明示Assignee、Membership／Role／Permission、Viewer拒否、子Task別割当のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-07 / REQ-12-20-07 | A-02, A-08, A-09, B-08, C-02, C-03, C-04 | `AWOP-05-09`, `AWOP-06-06`, `AWOP-06-08`, `AWOP-09-03` | `AWOP-12-05` | WAITING、実行枠解放、再開優先度のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-08 / REQ-12-20-08 | A-02, A-08, A-09, A-10, A-13, A-18, B-06, B-08, C-06 | `AWOP-01-02`, `AWOP-04-02`, `AWOP-05-06`, `AWOP-05-09`, `AWOP-06-06`, `AWOP-10-04` | `AWOP-12-05`, `AWOP-12-06`, `AWOP-12-07` | Heartbeat、停止、再接続、旧Execution拒否の障害結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-09 / REQ-12-20-09 | A-03, A-08, C-01 | `AWOP-08-01`, `AWOP-08-02`, `AWOP-08-05`, `AWOP-08-06`, `AWOP-08-07` | `AWOP-12-02`, `AWOP-12-03` | 初期解析、Impact、増分MapのTest結果 | PLANNED | - | NOT_ACCEPTED |
@@ -110,7 +110,7 @@ Evidence Pathが参照するArtifactはSanitized structured Evidenceに限る。
 | `TC-12-01-AC-03-01` | AC-03 / REQ-12-20-03 | `AWOP-12-04` | AUTOMATED | TC-12-01-AC-03-01 claim race test | 同時Claimで有効なReservationを一件だけ成立させ敗者理由を確認 | synthetic concurrent claims | compiled test barrier and isolated database ready | CLEANUP_REQUIRED: claim fixture and database rows removed | TC-12-01-AC-03-01; AC-03; AC-07; AC-15 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
 | `TC-12-01-AC-04-01` | AC-04 / REQ-12-20-04 | `AWOP-12-04` | AUTOMATED | TC-12-01-AC-04-01 conflict gate test | 仕様競合で後続Taskを停止し理由とHuman Gateを保持 | synthetic specification conflict | compiled checker and conflict fixture ready | CLEANUP_REQUIRED: conflict fixture and gate record removed | TC-12-01-AC-04-01; AC-04; AC-11; AC-22 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
 | `TC-12-01-AC-05-01` | AC-05 / REQ-12-20-05 | `AWOP-12-02` | AUTOMATED | TC-12-01-AC-05-01 repository coordination test | 登録済みRepositoryの協調変更と未登録依存の保留を決定的に確認 | synthetic repository graph | compiled test and registered repository fixture ready | CLEANUP_REQUIRED: repository fixture and local remote removed | TC-12-01-AC-05-01; AC-05; AC-09; AC-15 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
-| `TC-12-01-AC-06-01` | AC-06 / REQ-12-20-06 | `AWOP-12-03` | AUTOMATED | TC-12-01-AC-06-01 capability checker | Capability組合せとWork Area無効化を検証し安全な分割だけを許可 | synthetic capability matrix | compiled checker and capability fixture ready | CLEANUP_REQUIRED: capability fixture removed | TC-12-01-AC-06-01; AC-06; AC-19 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
+| `TC-12-01-AC-06-01` | AC-06 / REQ-12-20-06 | `AWOP-12-03` | AUTOMATED | TC-12-01-AC-06-01 assignment boundary checker | 未割当Taskの受領拒否、Admin／Memberによる明示Assignee、Viewer操作拒否、子Task別Assigneeを検証 | synthetic assignment, role, membership, and task-group fixture | compiled checker and assignment-boundary fixture ready | CLEANUP_REQUIRED: assignment fixture removed | TC-12-01-AC-06-01; AC-06; AC-19 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
 | `TC-12-01-AC-07-01` | AC-07 / REQ-12-20-07 | `AWOP-12-05` | AUTOMATED | TC-12-01-AC-07-01 waiting state test | Dependency WAITING中にExecution枠を解放しRunnerとReservationを保持 | synthetic dependency and runner fixture | compiled test and checkpoint fixture ready | CLEANUP_REQUIRED: waiting fixture and reservation removed | TC-12-01-AC-07-01; AC-07; AC-08; AC-18 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
 | `TC-12-01-AC-08-01` | AC-08 / REQ-12-20-08 | `AWOP-12-05` | REAL_MACOS | TC-12-01-AC-08-01 macOS runner procedure | Heartbeat、OFFLINE、停止、Checkpoint、同じRunnerの新Executionを確認 | synthetic runner disconnect scenario | approved macOS runner and controlled process group ready | CLEANUP_REQUIRED: process group, worktree, and runner fixture removed | TC-12-01-AC-08-01; AC-07; AC-08; AC-17; AC-18 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED; RELEASE_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
 | `TC-12-01-AC-09-01` | AC-09 / REQ-12-20-09 | `AWOP-12-02` | AUTOMATED | TC-12-01-AC-09-01 baseline map test | 合成Repositoryから初期Map、Impact、管理者確認、増分Mapを検証 | synthetic TypeScript repository | compiled test and map fixture ready | CLEANUP_REQUIRED: map fixture and generated graph removed | TC-12-01-AC-09-01; AC-09; AC-12; AC-14 | TARGET_BLOCKED; DOWNSTREAM_BLOCKED | NOT_RUN | - | - | - | PLANNED | NOT_ACCEPTED |
@@ -186,15 +186,15 @@ Evidence Pathが参照するArtifactはSanitized structured Evidenceに限る。
 
 ## P0工数の正規化
 
-`implementation-plan.md` 4.2の標準工数・責務境界を前提に、Checkerが現行の正式Ticketから再集計する。P0の生集計は1092人日、親子重複を除いた正規化値は983人日、標準950人日との差分は+33人日である。P1の8チケット20人日はP0集計へ含めない。
+`implementation-plan.md` 4.2の標準工数・責務境界を前提に、Checkerが現行の正式Ticketから再集計する。P0の生集計は1089人日、親子重複を除いた正規化値は1007人日、標準950人日との差分は+57人日である。P1の8チケット20人日はP0集計へ含めず、別のRelease／品質計画で扱う。既存BaselineのP1集計差異と親子見積もり不一致は、P0正規化へ含めない。
 
 | IP | 標準工数 | P0生集計 | 親子重複除外 | P0正規化 | 差分 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | IP-01 | 35 | 62 | 5 | 57 | +22 |
-| IP-02 | 60 | 116 | 56 | 60 | 0 |
+| IP-02 | 60 | 109 | 41 | 68 | +8 |
 | IP-03 | 45 | 45 | 0 | 45 | 0 |
 | IP-04 | 160 | 160 | 0 | 160 | 0 |
-| IP-05 | 130 | 171 | 38 | 133 | +3 |
+| IP-05 | 130 | 175 | 26 | 149 | +19 |
 | IP-06 | 45 | 45 | 0 | 45 | 0 |
 | IP-07 | 125 | 125 | 0 | 125 | 0 |
 | IP-08 | 80 | 90 | 10 | 80 | 0 |
@@ -203,7 +203,7 @@ Evidence Pathが参照するArtifactはSanitized structured Evidenceに限る。
 | IP-11 | 25 | 25 | 0 | 25 | 0 |
 | IP-12 | 25 | 25 | 0 | 25 | 0 |
 | IP-13 | 30 | 30 | 0 | 30 | 0 |
-| **合計** | **950** | **1092** | **109** | **983** | **+33** |
+| **合計** | **950** | **1089** | **82** | **1007** | **+57** |
 
 | Parent excluded | Excluded days | Replacement children | Reason |
 | --- | ---: | --- | --- |
@@ -211,7 +211,6 @@ Evidence Pathが参照するArtifactはSanitized structured Evidenceに限る。
 | `AWOP-02-01` | 10 | `AWOP-02-01-D0`, `AWOP-02-01-D1`, `AWOP-02-01-D2`, `AWOP-02-01-D3` | OAuth／Application Session親Ticketを4子へ分割 |
 | `AWOP-02-02` | 8 | `AWOP-02-02-D0`, `AWOP-02-02-D1`, `AWOP-02-02-D2`, `AWOP-02-02-D3` | Project／Membership親Ticketを4子へ分割 |
 | `AWOP-02-03` | 7 | `AWOP-02-03-D0`, `AWOP-02-03-D1`, `AWOP-02-03-D2`, `AWOP-02-03-D3` | Role／操作権限親Ticketを4子へ分割 |
-| `AWOP-02-04` | 8 | `AWOP-02-04-D0`, `AWOP-02-04-D1`, `AWOP-02-04-D2`, `AWOP-02-04-D3` | Work Area／Capability親Ticketを4子へ分割 |
 | `AWOP-02-05` | 10 | `AWOP-02-05-D0`, `AWOP-02-05-D1`, `AWOP-02-05-D2`, `AWOP-02-05-D3` | Invite lifecycle親Ticketを4子へ分割 |
 | `AWOP-02-06` | 6 | `AWOP-02-06-D0`, `AWOP-02-06-D1`, `AWOP-02-06-D2` | 確認Code親Ticketを3子へ分割 |
 | `AWOP-02-07` | 7 | `AWOP-02-07-D0`, `AWOP-02-07-D1`, `AWOP-02-07-D2`, `AWOP-02-07-D3` | Project Scope認可親Ticketを4子へ分割 |
@@ -220,4 +219,4 @@ Evidence Pathが参照するArtifactはSanitized structured Evidenceに限る。
 | `AWOP-05-03` | 10 | `AWOP-05-03-D0`, `AWOP-05-03-D1`, `AWOP-05-03-D2`, `AWOP-05-03-D3` | Keychain／Credential lifecycle親Ticketを4子へ分割 |
 | `AWOP-08-01` | 10 | `AWOP-08-01-C0`, `AWOP-08-01-C1`, `AWOP-08-01-C2` | Map Schema親Ticketを3子へ分割 |
 
-各除外は、現行Ticketの親見積もりと親Ticketの正式な分割表から導出した子Ticketの合計が一致する場合だけ適用する。表で`P0工数対象外`と明記されたWave品質レビュー追補は置換集合へ含めず、親表にない補足Evidence／品質Ticketも推測で除外しない。`AWOP-05-01-P2-E1`〜`E3` と `AWOP-05-01-R1` は受入Evidence支援の追加工数であり、上記の除外対象ではない。正規化値は承認済み見積もりではなく、B-01〜B-08、実測、AC実行結果の反映前の監査値である。
+各除外は、現行Ticketの親見積もりと親Ticketの正式な分割表から導出した子Ticketの合計が一致する場合だけ適用する。表で`P0工数対象外`と明記されたWave品質レビュー追補は置換集合へ含めず、親表にない補足Evidence／品質Ticketも推測で除外しない。`AWOP-05-01-P2-E1`〜`E3` と `AWOP-05-01-R1` は受入Evidence支援の追加工数であり、上記の除外対象ではない。正規化値は承認済み見積もりではなく、B-01、B-03〜B-08、実測、AC実行結果の反映前の監査値である。

@@ -191,7 +191,7 @@ Workerは別のWorkerを直接起動しない。
 
 Workerが追加調査または子Taskを必要と判断した場合、Run Controllerへ提案する。
 
-Run ControllerはTask Contract、Capability、Concurrency、競合を検査してから次のExecutionを作成する。
+Run ControllerはTask Contract、明示Assignee、Membership、Role／Permission、Concurrency、競合を検査してから次のExecutionを作成する。
 
 ### 7.9 DONEへの遷移
 

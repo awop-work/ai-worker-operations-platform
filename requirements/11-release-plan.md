@@ -38,7 +38,7 @@ Demo Projectでは、自動Commit、自動Push、Draft PR作成を有効にす�
 
 ### 19.2 公開ベータの基準機能
 
-- IdentityとProject：GitHub Login、Project、招待、標準Role、Capability、Project Scope
+- IdentityとProject：GitHub Login、Project、招待、標準Role、Project Scope
 - Requestと共同作業：Request Chat、Task Contract、Requester承認、承認前の非公開、承認後のProject公開、Project Dashboard
 - Runnerと実行：Pairing、LaunchAgent、AVAILABLE切り替え、Repositoryと基準Branchの登録、Runner Credential、実行制限、Codex CLI Adapter、Worktree、Test、安全な停止・再開、重複指示防止
 - Workflow：Supervisor、任意のExplore、Implementation、Verifier、Evaluator、Finalizer、Queue、手動受領、Claim、Lease、Change Reservation、FIFO、Task Group、Task Assignee、BLOCKED、Human Gate
@@ -65,7 +65,7 @@ A-07は、主担当者一人がAI Agentを併用し、2026年8月20日に実装�
 | 期間 | 実装対象 | 期間内の完了条件 |
 | --- | --- | --- |
 | 8月20日から8月23日 | Codebase、Database、状態遷移、Queue、Claim、Test基盤 | Task状態、二重受領防止、待機と再開の基本Testが通る |
-| 8月24日から8月30日 | GitHub Login、Project Scope、Project、Role、Capability、Request Chat、Task Contract、Approval、VPS上のStaging、TLS、DBとArtifactの外部Backup | 他Projectの既知IDを使う要求を拒否し、Requestの非公開作成から承認後のProject公開までStagingで操作できる。Backupを一度取得できる |
+| 8月24日から8月30日 | GitHub Login、Project Scope、Project、Role、Request Chat、Task Contract、Approval、VPS上のStaging、TLS、DBとArtifactの外部Backup | 他Projectの既知IDを使う要求を拒否し、Requestの非公開作成から承認後のProject公開までStagingで操作できる。Backupを一度取得できる |
 | 8月31日から9月6日 | macOS Local Runner、Pairing、Keychain、LaunchAgent、Heartbeat、Repository Binding、実行制限、Generic Analyzer | WebからRunnerを登録し、信頼済みRepositoryのFile MapとArtifactをControl Serverへ送信できる |
 | 9月7日から9月13日 | Supervisor、Clarifying、Explore、Implementation、Worktree、Checkpoint、Codex CLI、Verifier、Evaluator、Finalizer | Webで承認したRequestからCodex CLIを実行し、検証した変更をCommit、Push、Draft PR作成まで一回通せる |
 | 9月14日から9月20日 | Repository Map、Impact Map、Task Impact、Conflict Engine、FIFO、Task Group、Human Gate、一時停止と再開 | 競合Taskを理由付きで制御し、Human Gate解決後にCheckpointから再開できる |

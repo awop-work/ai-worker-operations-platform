@@ -10,12 +10,12 @@
 
 ## 目的
 
-Runner、Role、Capability、Repository、Provider設定を既存Domain APIへ接続し、Roleと状態に沿って操作する。
+Runner、Role、Repository、Provider設定を既存Domain APIへ接続し、Roleと状態に沿って操作する。
 
 ## 対象
 
 - [ ] Runner設定を接続する
-- [ ] Role／Capability設定を接続する
+- [ ] Role／Permission設定を接続する
 - [ ] Repository／Provider設定を接続する
 - [ ] 共通Form抽象化は同じ入力規則が二画面以上で共有される場合だけ導入する
 

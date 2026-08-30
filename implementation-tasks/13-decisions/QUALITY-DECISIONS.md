@@ -2,7 +2,7 @@
 
 この文書は、Verifier、Evaluator、監査、容量、Backup・復旧、保持・削除・暗号化を、後続Ticketが同じ測定とRelease判定へ到達するための決定表として整理する。正本は`requirements/04-workflow.md`、`requirements/09-interface-and-artifacts.md`、`requirements/10-deployment-and-quality.md`、`requirements/11-release-plan.md`、`requirements/12-acceptance-scenarios.md`、`requirements/13-decisions.md`である。
 
-ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-04、B-07、B-08を含むB-01〜B-08は`OPEN`のままであり、候補、現行初期値、実測値を承認済みの決定値として扱わない。
+ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01、B-03〜B-08は`OPEN`、B-02は`APPROVED`であり、候補、現行初期値、実測値を承認済みの決定値として扱わない。
 
 ## 1. 共通の評価契約
 
@@ -37,7 +37,7 @@
 | --- | --- | --- | --- | --- |
 | 機械検証 | Task Contractが要求するLint、Typecheck、Test、Build、必要なEnd-to-Endを、基準Commitと固定した環境で実行し、終了理由と結果を記録する | 必須項目がすべて成功し、対象識別子とEvidenceのVersionが一致する | 一つでも失敗、異常終了、対象不一致なら`FAIL`。実行項目や合否条件が未承認なら`BLOCKED_UNAPPROVED` | Verifier。必要なTest範囲はSupervisorがTask Contractで確定 |
 | Timeout・異常終了 | 開始時刻、終了時刻、process終了理由、Checkpoint、未完了Command、Result未確認を記録し、承認済みTimeoutと再試行上限へ比較する | 承認済みTimeout内に正常終了し、結果を照合できる | Timeoutまたは異常終了はProcessを停止してWAITINGへ送る。再試行上限が未承認なら自動再試行を増やさず`BLOCKED_UNAPPROVED`、上限到達後はSupervisorへ戻す | Verifierが事実を記録し、Supervisorが再計画。未承認の回数・間隔・最終文言を推測しない |
-| Task Contract適合 | Goal、受け入れ条件、明示的除外範囲、Task Impact、依存、Capability、Repository境界をEvidenceと照合する | 変更とEvidenceが契約範囲内で、受け入れ条件を全件確認できる | 範囲外変更、必要Evidence不足、承認前の仕様混入は`FAIL`または`BLOCKED_UNAPPROVED`。未承認範囲を黙って受け入れない | Evaluator。契約変更はHuman Gateと再承認へ送る |
+| Task Contract適合 | Goal、受け入れ条件、明示的除外範囲、Task Impact、依存、Repository境界をEvidenceと照合する | 変更とEvidenceが契約範囲内で、受け入れ条件を全件確認できる | 範囲外変更、必要Evidence不足、承認前の仕様混入は`FAIL`または`BLOCKED_UNAPPROVED`。未承認範囲を黙って受け入れない | Evaluator。契約変更はHuman Gateと再承認へ送る |
 | 品質・不要変更 | 変更理由、変更対象、不要な新依存、削除対象、Security境界、既存Workflowとの整合をReviewし、理由をEvidenceへ記録する | 変更理由がTask Contractと一致し、不要変更、権限越境、未許可外部通信がない | 不要変更、不要な秘密情報、未登録Repository、未許可通信、矛盾する仕様は`FAIL`または`INCONCLUSIVE` | Evaluator。Project全体へ影響する場合はProject Adminへエスカレーション |
 | 検証SnapshotとFinalizer | Verifier・Evaluatorの結果、Commit対象、Remote統合内容、Verified Impact、Baseline Map更新対象を識別子とVersionで比較する | すべて同一内容で、Finalizer操作とAuditが完了している | 差分、Remote更新、認証エラー、結果通知欠落、Map不一致は外部書込みを止め`RECHECK_REQUIRED`またはWAITING | Run ControllerがDONE条件を検査し、旧`PASS`を再利用しない |
 | DemoとRelease前回帰 | AC-02の同じDemoシナリオを同じRelease Candidate、同じ測定条件で要求回数実行し、毎回のEvidenceを保存する | 要件に定めた3回連続成功を確認し、重大障害がない | 1回でも失敗、環境差、Evidence欠落なら`FAIL`または`BLOCKED_UNMEASURED`。日程を理由に回数を減らさない | Verifier、Evaluator、Release Readiness責任者 |
@@ -71,7 +71,7 @@ Security担当と運用担当はReview・決定の役割であり、新しいPro
 
 - Task Contract、Task、Task Group、Claim、Lease、Change Reservation、Execution、Workerの作成・受領・解放・開始・停止・失敗・再開。
 - Human Gate、Approval、Conflict Review、Mapの作成・編集・確定・Version更新、Verifier・Evaluator・Finalizerの結果。
-- Invite、Role、Capability、AI Provider・Adapter許可、Runner登録・Credential失効、Repository由来Commandの外部通信許可。
+- Invite、Role、Permission、AI Provider・Adapter許可、Runner登録・Credential失効、Repository由来Commandの外部通信許可。
 - Secret検査の拒否・隔離・再送、Artifactの作成・変更・削除、Commit・Push・PR、Cancel、Runner喪失、Backup復元。
 
 ## 4. 容量と応答条件

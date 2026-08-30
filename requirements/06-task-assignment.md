@@ -8,11 +8,11 @@
 flowchart TB
     READY["READY Task"]
     SELECT["ユーザーが受領を選択"]
-    CHECK{"Capability・依存関係・競合・<br/>Queue順・Runner枠を満たすか"}
+    CHECK{"明示Assignee・Membership・Role／Permission・<br/>依存関係・競合・Queue順・Runner枠を満たすか"}
     DISABLED["受領をdisabled<br/>理由と解除手順を表示"]
     LOCK["Claim・Lease・Change Reservationを確保"]
     GROUP{"Task Groupか"}
-    CHILDREN["子Taskを同じAssigneeへ予約"]
+    CHILDREN["子Taskごとに担当と資源を確定"]
     RUN["Task AssigneeのRunnerで実行"]
 
     READY --> SELECT --> CHECK
@@ -28,7 +28,11 @@ flowchart TB
 
 初期リリースでは、ユーザーがDashboardからTaskを選んで受領する。
 
-Control Serverは受領時にCapability、依存関係、競合、Queue順、Runnerの空き枠を再確認し、Claim、Lease、Change Reservationを確保して二重受領を防ぐ。
+Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
+
+Control Serverは受領時に、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認し、Claim、Lease、Change Reservationを確保して二重受領を防ぐ。
+
+ViewerはRequest／Taskの作成、割当、受領、実行を行えない。
 
 Taskを受領したユーザーがTask Assigneeになる。
 
@@ -36,32 +40,32 @@ TaskはTask AssigneeのRunnerで実行する。
 
 ### 9.2 Task Group
 
-同じ成果を一貫して変更する必要があるTaskは、Task Groupとして扱える。
+関連する複数のTaskをまとめて追跡する必要がある場合、Task Groupとして扱える。
 
 同一Repositoryで一つのImplementation Taskにまとめられる場合、過度に分割しない。
 
 RepositoryまたはWorktreeを分ける必要がある場合、同じTask Group内の子Taskとして管理する。
 
-Task Groupを受領したユーザーが子Taskも担当する。
+Task Group自体にAssigneeを設定せず、子Taskごとに明示Assigneeを設定する。子Taskには別々のAssigneeを設定でき、同じAssigneeを設定することもできる。
 
-子Taskはそのユーザーへ予約し、他ユーザーには理由付きでdisabledとして表示する。
+子Taskの受領、Claim、Lease、Runner Bindingは子Taskごとに行う。Groupを理由にした暗黙の一括割当や、未割当子Taskの受領は行わない。
 
 ### 9.3 依存関係と担当方針
 
 | 関係 | 担当方針 |
 | --- | --- |
-| 一体変更 | 対応Capabilityを持つユーザーにTask Groupを許可 |
-| 同一担当が効率的 | 同一担当を推奨するが、契約が固定できれば分割可能 |
+| 子Taskごとの明示担当 | 各子TaskのAssignee、Membership、Role／Permission、依存、競合、Runner条件が成立する場合に受領可能 |
+| 同一担当が効率的 | 同一Assigneeを設定できるが、同じ担当にすることを受領条件や一括割当の根拠にしない |
 | 順序依存 | 前後のTaskを別ユーザーが担当可能 |
 | 仕様競合 | 解決まで受領不可 |
 
-対応Capabilityを持つユーザーが存在しても、一体変更Task Groupの採用を強制しない。
+子Taskに対応するAssigneeが存在しても、Task Groupの採用や同一Assigneeの設定を強制しない。
 
 Supervisorは変更のまとまり、Taskの大きさ、API契約、チーム構成を見てTask Groupまたは分割を選ぶ。
 
-該当ユーザーがいない場合、SupervisorはAPI契約などの安定した境界を先に定義し、Taskを安全に分割する。
+該当するAssigneeを設定できない場合、SupervisorはAPI契約などの安定した境界を先に定義し、Taskを安全に分割する。
 
-変更を安全に分割できない場合、Task Groupの制約を外さずHuman Gateへ送る。
+変更を安全に分割できない場合、未割当Taskを受領可能にせずHuman Gateへ送る。
 
 ### 9.4 待機中のTask
 

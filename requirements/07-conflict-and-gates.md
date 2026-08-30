@@ -13,7 +13,6 @@ flowchart TB
     ENGINE["Conflict Engine"]
     CLEAR["NO_CONFLICT<br/>Queue登録または実行"]
     DEP["DEPENDENCY<br/>依存関係と順序を設定"]
-    OWNER["SAME_OWNER_REQUIRED<br/>Task Groupとして同じ担当者へ"]
     TURN["WAITING_FOR_TURN<br/>FIFO待機"]
     CONFLICT["CONFIRMED_CONFLICT<br/>受領をdisabled"]
     REVIEW["Conflict Review"]
@@ -25,13 +24,11 @@ flowchart TB
     IMPACT --> ENGINE
     ENGINE --> CLEAR
     ENGINE --> DEP
-    ENGINE --> OWNER
     ENGINE --> TURN
     ENGINE --> CONFLICT
     ENGINE -->|意味上の関係が未確定| REVIEW
     REVIEW --> CLEAR
     REVIEW --> DEP
-    REVIEW --> OWNER
     REVIEW --> TURN
     REVIEW --> CONFLICT
     REVIEW -->|仕様判断が必要| HUMAN
@@ -114,7 +111,7 @@ Repositoryが異なることだけでは実行可能と判定しない。同じ�
 
 同じフォーム要素の追加と削除など、複数Taskの受け入れ条件を同時に満たせない場合は、先行Taskの完了だけでは解除しない。採用する仕様をHuman Gateで決める。
 
-一体変更とTask分割の担当方針は9.3に従う。
+Task Groupと子Taskの担当方針は9.2と9.3に従う。
 
 ### 10.5 Conflict Review
 
@@ -126,7 +123,6 @@ Queue登録前のReviewはTask作成元のSupervisorが動くRunner、実行開�
 | --- | --- |
 | NO_CONFLICT | Queue登録または実行を許可 |
 | DEPENDENCY | 依存関係と順序を設定 |
-| SAME_OWNER_REQUIRED | 対応Capabilityを持つユーザー向けのTask Groupにする |
 | WAITING_FOR_TURN | FIFOで待機 |
 | CONFIRMED_CONFLICT | 解決までdisabled |
 | NEEDS_HUMAN_DECISION | Human Gateへ送る |
@@ -216,7 +212,7 @@ BLOCKEDは利用者向けのTask状態ではなく、WAITINGになった理由�
 - 依存Taskの未完了
 - Requesterの承認待ち
 - 仕様確認
-- Capability不足
+- 明示Assignee未設定またはRole／Permission不足
 - Runnerのオフライン
 - Repositoryまたは基準Branchの不整合
 - 外部サービスまたはCIの待機

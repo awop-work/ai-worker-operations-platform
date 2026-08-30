@@ -14,7 +14,7 @@
 
 | ID | 状態 | 決定項目 | 実装前に必要な理由 |
 | --- | --- | --- | --- |
-| A-01 | 確定 | 初期リリースで扱うWork AreaとCapabilityの最小構成 | 標準Work Areaを用意し、Projectごとの追加と無効化、単独担当、一体変更の許可を管理する |
+| A-01 | 確定（廃止／置換済み） | 旧決定で扱ったWork Area／Capabilityを廃止し、Taskの明示AssigneeとRole／Permission境界へ置換 | 技術領域の設定を持たず、Membership、Role／Permission、明示Assignee、現在の実行条件で受領を判定する |
 | A-02 | 確定 | Task、Task Group、Execution、Claim、Lease、Change Reservation、Human Gate、Checkpointの区別 | 担当関係、実行枠、未統合の変更範囲、再開情報を分けて扱う |
 | A-03 | 確定 | Impact Map、Code Graph、Task Impact、Map Version、Evidenceの最小構成 | 言語やFrameworkに依存しない共通形式とGeneric Analyzerを採用する |
 | A-04 | 確定 | Conflict Engineの機械判定範囲、Supervisorへ渡す条件、Human Gateへ送る条件 | 要件はTask化前に質問し、技術範囲はExplore Taskで調査する。残る意味上の関係をConflict Review、仕様と優先順位の決定をHuman Gateで扱う |
@@ -44,13 +44,19 @@
 | ID | 決定項目 | 決定期限 |
 | --- | --- | --- |
 | B-01 | サービス名と実際に取得するDomain名 | 画面のBrandingと公開環境の構築前 |
-| B-02 | 新規ユーザーに付与するCapabilityの初期値と一体変更の既定値 | Project設定画面と招待機能の実装前 |
+| B-02 | Capabilityを設けない方針 | AWOP-13-14で廃止方針を反映済み |
 | B-03 | Cancel後に再接続したRunnerで後処理に失敗した場合の再試行回数と画面文言 | 複数ユーザーでのEnd-to-End Test前 |
 | B-04 | Artifactの容量上限、保持期間、削除手順、保存時暗号化の具体方式 | Artifact保存機能と本番DBの構築前 |
 | B-05 | 通常Projectにおける自動Commit、自動Push、Draft PR作成の初期値 | Project設定画面の実装前 |
 | B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
+
+#### B-02 廃止決定
+
+B-02は、AWOP-13-14でCapabilityを設けない方針として承認済みである。User、Task、Task GroupにCapabilityまたはrequired Work Areaを保存せず、技術領域を担当候補、割当、受領条件に使わない。
+
+TaskはProject AdminまたはMemberが明示Assigneeを設定した後に受領できる。未割当Taskは受領できず、ViewerはRequest／Taskの作成、割当、受領、実行ができない。Task Groupは枠として扱い、子TaskごとにAssigneeを設定する。
 
 #### B-01 承認済み決定
 

@@ -1,6 +1,6 @@
 # AWOP-13-14: Work Area・Capability要件の廃止
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/02-project-access.md` 4.4、`requirements/03-request-contract.md`、`requirements/06-task-assignment.md`、`requirements/12-acceptance-scenarios.md` AC-06、`requirements/13-decisions.md` A-01・B-02
@@ -40,6 +40,7 @@ Work Area、Capability、担当可能範囲、Frontend／Backend等の技術領�
 - `docs/adr/0007-w5-access-pairing-acceptance-baselines.md`
 - `implementation-tasks/01-system-boundary/README.md`
 - `implementation-tasks/02-project-access/README.md`
+- `implementation-tasks/03-request-contract/README.md`
 - `implementation-tasks/02-project-access/tickets/AWOP-02-05.md`
 - `implementation-tasks/02-project-access/tickets/AWOP-02-05-D0-invite-persistence-contract.md`
 - `implementation-tasks/02-project-access/tickets/AWOP-02-05-D1-invite-lifecycle.md`
@@ -63,6 +64,8 @@ Work Area、Capability、担当可能範囲、Frontend／Backend等の技術領�
 - `implementation-tasks/06-task-assignment/tickets/AWOP-06-04-C0-group-reservation-transaction.md`
 - `implementation-tasks/07-conflict-and-gates/tickets/AWOP-07-10.md`
 - `implementation-tasks/07-conflict-and-gates/tickets/AWOP-07-10-C0-child-task-proposal-create.md`
+- `implementation-tasks/07-conflict-and-gates/tickets/AWOP-07-03.md`
+- `implementation-tasks/07-conflict-and-gates/tickets/AWOP-07-03-C0-decision-result-persistence.md`
 - `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-04-action-screens.md`
 - `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-04-C2-project-runner-settings-ui.md`
 - `implementation-tasks/11-release-plan/tickets/AWOP-11-02-demo-reset.md`
@@ -80,14 +83,14 @@ Workerは本Ticketと既存Ticketの状態を変更しない。`DONE`のTicket�
 
 ## 対象
 
-- [ ] 現行要件からWork Area、Capability、担当可能範囲、一体変更、required Work Areaを製品機能として削除する
-- [ ] TaskとTask Groupの割当・受領条件を、明示Assignee、Role／Permissionと既存の安全条件に整理する
-- [ ] ViewerがRequest／Taskを作成・割当・受領・実行できないことを要件と後続Ticketで一致させる
-- [ ] A-01を廃止／置換済みとし、B-02をCapabilityを持たない承認済決定として、Decision管理簿と対応表を更新する
-- [ ] AWOP-02-04とD0〜D3を実行順・領域READMEでCANCELEDとし、後続の依存から外す
-- [ ] AC-06とCapability用Test Case／Evidenceを削除または現行の割当・受領境界に置換し、Traceabilityと工数を再整合する
-- [ ] 現行の未完了TicketとADRから、廃止済み機能の実装指示・依存・検証を除去する
-- [ ] Summaryに変更Path、廃止決定、CANCELED Ticket、検証結果、意図して残した履歴参照を記録する
+- [x] 現行要件からWork Area、Capability、担当可能範囲、一体変更、required Work Areaを製品機能として削除する
+- [x] TaskとTask Groupの割当・受領条件を、明示Assignee、Role／Permissionと既存の安全条件に整理する
+- [x] ViewerがRequest／Taskを作成・割当・受領・実行できないことを要件と後続Ticketで一致させる
+- [x] A-01を廃止／置換済みとし、B-02をCapabilityを持たない承認済決定として、Decision管理簿と対応表を更新する
+- [x] AWOP-02-04とD0〜D3を実行順・領域READMEでCANCELEDとし、後続の依存から外す
+- [x] AC-06とCapability用Test Case／Evidenceを削除または現行の割当・受領境界に置換し、Traceabilityと工数を再整合する
+- [x] 現行の未完了TicketとADRから、廃止済み機能の実装指示・依存・検証を除去する
+- [x] Summaryに変更Path、廃止決定、CANCELED Ticket、検証結果、意図して残した履歴参照を記録する
 
 ## 対象外
 
@@ -99,21 +102,21 @@ Workerは本Ticketと既存Ticketの状態を変更しない。`DONE`のTicket�
 
 ## 受け入れ条件
 
-- [ ] 現行要件にWork Area／Capabilityを保存・設定・選択・検査する規範的な指示が残っていない
-- [ ] Task／Task GroupにFrontend／Backend等の技術領域を保持させず、技術領域で担当候補や受領可否を絞らない
-- [ ] 未割当Taskは受領不可で、Admin／Memberの明示Assigneeと現行の受領条件だけが判定に使われ、Viewerは作成・割当・受領・実行できない
-- [ ] Task Groupが単一担当者を必須とする誤った規則がなく、子Taskごとの割当を許容する
-- [ ] A-01とB-02の歴史が追跡可能でありながら、廃止済み要件が現行の実装Gateとして扱われない
-- [ ] AWOP-02-04とD0〜D3がCANCELEDで、現行の実行順・未完了Ticket・Traceabilityがそれらの実装を要求しない
-- [ ] DONE Ticket、過去Summary、Product Source、Schema、Migration、Test、Packageに変更がない
-- [ ] 変更がWrite Scope内に限定され、新しい代替機能を追加していない
+- [x] 現行要件にWork Area／Capabilityを保存・設定・選択・検査する規範的な指示が残っていない
+- [x] Task／Task GroupにFrontend／Backend等の技術領域を保持させず、技術領域で担当候補や受領可否を絞らない
+- [x] 未割当Taskは受領不可で、Admin／Memberの明示Assigneeと現行の受領条件だけが判定に使われ、Viewerは作成・割当・受領・実行できない
+- [x] Task Groupが単一担当者を必須とする誤った規則がなく、子Taskごとの割当を許容する
+- [x] A-01とB-02の歴史が追跡可能でありながら、廃止済み要件が現行の実装Gateとして扱われない
+- [x] AWOP-02-04とD0〜D3がCANCELEDで、現行の実行順・未完了Ticket・Traceabilityがそれらの実装を要求しない
+- [x] DONE Ticket、過去Summary、Product Source、Schema、Migration、Test、Packageに変更がない
+- [x] 変更がWrite Scope内に限定され、新しい代替機能を追加していない
 
 ## 検証
 
-- [ ] `rg`で現行要件、未完了Ticket、ADR、実行順のWork Area／Capability／担当可能範囲／一体変更参照を確認し、残存が歴史記録または非技術領域の一般表現だけであることを確認する
-- [ ] `npm run check:decisions`（既存Baseline失敗は本Ticket固有か切り分ける）
-- [ ] Ticket ID、依存、Traceability、見積もりの整合確認
-- [ ] `git diff --check`
+- [x] `rg`で現行要件、未完了Ticket、ADR、実行順のWork Area／Capability／担当可能範囲／一体変更参照を確認し、残存が歴史記録または非技術領域の一般表現だけであることを確認する
+- [x] `npm run check:decisions`（既存Baseline失敗は本Ticket固有か切り分ける）
+- [x] Ticket ID、依存、Traceability、見積もりの整合確認
+- [x] `git diff --check`
 
 ## Coordinator実行記録
 
