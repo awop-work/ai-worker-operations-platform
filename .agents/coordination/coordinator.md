@@ -128,6 +128,14 @@ Task JSONを作らない。Runtimeに保存するrouting metadataは次だけと
 
 `Risk Level`、`Complexity Level`、factor一覧、`routing_version`は管理しない。
 
+## Agent transport recovery
+
+- `npm run agents -- start`または`status`でWezTerm transport、multiplexer socket、権限、timeoutの問題により`UNAVAILABLE`になった場合、`STOPPED`と推測しない。
+- `UNAVAILABLE`の間は新しいTicketをDispatchせず、RuntimeとSession metadataを保持する。
+- `UNAVAILABLE`を古いSession cleanupと解釈して`npm run agents -- stop`を自動実行しない。Transportが再び検査可能になってから状態を再確認する。
+- 管理対象のCoordinator/Worker pane自身からSession全体の`stop`やPARTIAL Sessionの置換を実行しない。Agent hostの停止操作で呼び出し元Pane自身を終了させない。
+- WezTerm transport障害はTicketの業務Blockerではない。Ticket statusを`BLOCKED`へ変更せず、Host/Runtime復旧後に同じTicketを継続する。
+
 ## Reasoning classifier
 
 Worker modelは`gpt-5.6-luna`固定。Ticket内容から直接`low / medium / high / max`を選ぶ。
