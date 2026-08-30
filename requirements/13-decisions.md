@@ -14,7 +14,7 @@
 
 | ID | 状態 | 決定項目 | 実装前に必要な理由 |
 | --- | --- | --- | --- |
-| A-01 | 確定 | 初期リリースで扱うWork AreaとCapabilityの最小構成 | 標準Work Areaを用意し、Projectごとの追加と無効化、単独担当、一体変更の許可を管理する |
+| A-01 | 確定（廃止／置換済み） | 旧決定で扱ったWork Area／Capabilityを廃止し、Taskの明示AssigneeとRole／Permission境界へ置換 | 技術領域の設定を持たず、Membership、Role／Permission、明示Assignee、現在の実行条件で受領を判定する |
 | A-02 | 確定 | Task、Task Group、Execution、Claim、Lease、Change Reservation、Human Gate、Checkpointの区別 | 担当関係、実行枠、未統合の変更範囲、再開情報を分けて扱う |
 | A-03 | 確定 | Impact Map、Code Graph、Task Impact、Map Version、Evidenceの最小構成 | 言語やFrameworkに依存しない共通形式とGeneric Analyzerを採用する |
 | A-04 | 確定 | Conflict Engineの機械判定範囲、Supervisorへ渡す条件、Human Gateへ送る条件 | 要件はTask化前に質問し、技術範囲はExplore Taskで調査する。残る意味上の関係をConflict Review、仕様と優先順位の決定をHuman Gateで扱う |
@@ -44,13 +44,19 @@
 | ID | 決定項目 | 決定期限 |
 | --- | --- | --- |
 | B-01 | サービス名と実際に取得するDomain名 | 画面のBrandingと公開環境の構築前 |
-| B-02 | 新規ユーザーに付与するCapabilityの初期値と一体変更の既定値 | Project設定画面と招待機能の実装前 |
+| B-02 | Capabilityを設けない方針 | AWOP-13-14で廃止方針を反映済み |
 | B-03 | Cancel後に再接続したRunnerで後処理に失敗した場合の再試行回数と画面文言 | 複数ユーザーでのEnd-to-End Test前 |
 | B-04 | Artifactの容量上限、保持期間、削除手順、保存時暗号化の具体方式 | Artifact保存機能と本番DBの構築前 |
 | B-05 | 通常Projectにおける自動Commit、自動Push、Draft PR作成の初期値 | Project設定画面の実装前 |
 | B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
+
+#### B-02 廃止決定
+
+B-02は、AWOP-13-14でCapabilityを設けない方針として承認済みである。User、Task、Task GroupにCapabilityまたはrequired Work Areaを保存せず、技術領域を担当候補、割当、受領条件に使わない。
+
+TaskはProject AdminまたはMemberが明示Assigneeを設定した後に受領できる。未割当Taskは受領できず、ViewerはRequest／Taskの作成、割当、受領、実行ができない。Task Groupは枠として扱い、子TaskごとにAssigneeを設定する。
 
 #### B-01 承認済み決定
 
@@ -67,7 +73,70 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 
 `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
-B-07はRegistrar、契約先、料金、Data地域、VPS事業者、Backup先などの外部Resource条件を引き続き未承認とする。
+B-07 Revision 1で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先などの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
+
+#### B-03 承認済み決定
+
+B-03 Revision 1は、Product責任者が2026-08-30T19:23:00Zに決定し、Local Runner実装担当と運用担当が必須Reviewを完了した。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+
+- 対象：Cancel済みTaskを持つRunnerが再接続した際のローカル後処理。旧ExecutionのAI CLI、Test、Build、Repository由来Commandのprocess groupを終了して消滅を確認し、stale Resultと再開を拒否し、Task用Worktreeを破棄対象として記録する
+- 実行回数：再接続直後に1回実行し、失敗時は5秒固定間隔で3回再試行する。合計4 attemptとする
+- 失敗時：再試行中と上限到達後はRunner接続を維持してAvailabilityを`PAUSED`にし、新しいTask受領と`AVAILABLE`遷移を拒否する。上限後の理由Codeは`CANCEL_CLEANUP_FAILED`とする。Heartbeat、状態表示、手動再試行は許可し、全段階の完了確認後だけ`AVAILABLE`へ戻せる
+- 画面：Titleは「Cancel後のローカル整理を完了できませんでした」とする。失敗段階、安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名を示し、絶対Path、Raw Log、Command出力、Secretを表示しない。操作は「再試行」と「手順を表示」に限定する
+- 解除手順：process終了失敗ではRunner再起動、必要ならMac再起動、Worktree破棄対象化失敗ではDisk、Repository access、Permission確認を案内する。解消しなければ診断IDとVersionを運用担当へ渡す
+- 対象外：Worktree自動削除、PR Close、Remote Branch削除、Revert、Task retry、新しいCheckpoint・Test・Diff作成
+
+#### B-04 承認済み決定
+
+B-04 Revision 1は、運用担当が2026-08-30T19:23:00Zに決定し、Security担当とProduct責任者が必須Reviewを完了した。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+
+- 保存対象：Control Serverへ保存するのは構造化ArtifactとUser確認済み添付だけとする。完全Diff、Raw Log、Build Artifact、未加工SessionはLocal Runnerに置き、QuotaとBackup対象から除外する
+- Quota：Project合計`1 GiB`、User確認済み添付1件`25 MiB`、構造化Artifact1件`1 MiB`。上限到達時は新規保存を拒否して自動削除せず、完了必須Artifactを保存できないTaskは完了させない
+- 保持と削除：構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持、60日目に`PENDING_DELETION`、60〜90日は30日の猶予、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、翌日に再試行する。予定化、解除、成功、失敗、再試行をAuditへ追記し、添付本体削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する
+- 暗号化と鍵：DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、BackupはVPS外送信前に別鍵で暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理する。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
+- Backupと復元：DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持し、4世代目の成功後に最古を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めず、削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う
+- 対象外：Download／Export、個別Artifact復元、User向け復元、自動復元、強制削除、外部KMS。外部Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07に残す
+
+#### B-05 承認済み決定
+
+B-05 Revision 1は、Product責任者が2026-08-30T20:24:35Zに決定し、Workflow・Git実装担当とSecurity担当が必須Reviewを完了した。単独で開発を進める同一の開発責任者が各役割を記録上分離して完了したものであり、人数を増やしたものではない。
+
+- 通常Project作成時の自動Commit、自動Push、Draft PR自動作成はすべてOFFとする
+- Demo Projectは自動Commit、自動Push、Draft PR自動作成をすべてONとする
+- 三つの設定はProject単位の独立したON／OFFとして保持し、OFFは操作禁止を意味しない。Task AssigneeはWebから同じFinalizerを手動実行できる
+- 自動／手動を問わず、Commit完了後だけPush、Push完了後だけDraft PRを許可し、後段だけをONにしても前段未完了を自動補完または迂回しない。自動／手動のどちらにもTaskごとの追加Human Gateを設けず、既存のSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する
+- 通常Projectの初期値は三操作が無効で、必要に応じてProject設定で有効化でき、無効のままでも手動実行できると説明する
+- Force Push、自動Merge、Git CredentialのControl Server保存、GitHub操作の新規実行、外部Repository接続は本決定に含めない
+
+#### B-06 承認済み決定
+
+B-06 Revision 1は、運用担当が2026-08-30T20:53:20Zに決定し、Local Runner実装担当とSecurity担当が必須Reviewを完了した。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+
+- 正式な配布入口：`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページ。現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Version付きZIPへのDownload Link、install・手動更新・uninstall手順を掲載する
+- 初期配布物：Apple Silicon上のmacOS 26.x向けの署名・notarization済みRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きZIP。利用者にNode.js事前導入を要求しない
+- 対応環境：Apple Silicon上のmacOS 26.xのみ。Intel Mac、macOS 25以前、Windows、Linuxは対応済みと表示せず、別の実機EvidenceとDecision改訂なしに対象を広げない
+- 署名：Runner Hostと同梱実行物をDeveloper ID Applicationで署名し、各VersionをApple notarizationへ提出して成功を確認し、取得物でGatekeeper検証可能にする
+- Key管理：Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
+- install・更新：User scopeのみとし、管理者権限やSystem-wide installを要求しない。検証後にAWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgent登録とTerminalからのPairingを案内する。手動更新の失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない
+- uninstall：対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有local state、対象Runner Device Credentialを対象確認して削除する。Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できなければ利用可能状態として扱わず、Ownerによる削除・失効を要求する
+- 安全側：未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗を成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。Installer、DMG／PKG、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない
+- 本Decisionで実行しない操作：署名証明書の取得・Import、Apple notarization、配布物Upload、実Keychain操作、LaunchAgent永続登録、実macOS試験、外部Service接続。これらは後続Ticketで対象、送信Data、副作用を確認し、別途明示承認を得てから行う
+
+Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399afcd6b39`
+
+#### B-07 承認済み決定
+
+B-07 Revision 1は、運用担当が2026-08-30T21:24:09Zに決定し、Security担当とProduct責任者が必須Reviewを完了した。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+
+- VPS：KAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
+- VPSの再検証：`AWOP-10-08`のLoad・Soak・再起動・Backup容量試験で2 GBが不合格の場合、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GBでも不合格、または同一Instanceを安全に変更できない場合はB-07を`OPEN`へ戻して再決定する
+- Data配置：Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に国内配置、価格、構成を確認し、不一致なら契約しない
+- Domain：Production Domain `awop.app`はPorkbun LLCで1年登録する。購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認し、一つでも満たさなければ購入せずB-01とB-07を`OPEN`へ戻して再決定する。自動更新、Registrar Lock、2要素認証を有効にし、登録者Emailと支払方法を更新可能に保つ。更新価格と支払方法は更新日の60日前までに再確認し、RegistrarとAuthoritative DNSを固定結合せず、移管用Authorization Codeを取得できる契約を維持する
+- 外部Backup：Amazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`を使う。最初の50 TBまでの保存料金は0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとし、税、為替換算、Data transfer、復元時のRequestは付随費用として月次確認する。S3 Bucketは公開せず、BackupはVPS外送信前にB-04の別鍵で暗号化し、同じ整合点のDB、Artifact、Checksum、削除記録を一つの世代として保存する。直近3回の成功世代を保持し、4世代目成功後だけ最古を削除し、失敗時は既存の最終成功世代を削除しない。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない
+- 運用と移行：契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使う。VPS移行は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認後だけ旧VPSを削除する。Domain移管は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行は暗号化済みの3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する
+- 実行境界：契約、Account作成、Domain購入・移管、VPS・S3・DNS・TLS Resource作成、支払情報登録、Credential発行、Data Upload、削除、外部設定変更は本Decisionで実行しない。各操作は後続Ticketで対象Resource、送信Data、費用、副作用を示し、別途明示承認を得る。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Summary、Log、Auditへ保存しない
+
+Decision Hash: `sha256:af87c44bc14c6cc2eb4769dc1491542faa000aa6f64e149fd6263ed2bb107b35`
 
 ### 21.3 ハッカソン後に決定する項目
 

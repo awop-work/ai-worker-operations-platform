@@ -117,7 +117,7 @@ Macがスリープまたはオフラインになった場合、Control Serverは
 
 ### 3.2 Control Serverの責務
 
-- Project、ユーザー、Role、Capabilityの管理
+- Project、ユーザー、Membership、Role／Permissionの管理
 - Request、Task Contract、Task Group、Task、Executionの管理
 - Workflowの状態遷移
 - Queue、Claim、Lease、FIFOの管理

@@ -165,11 +165,13 @@ Project設定には次のON／OFFを用意する。
 - 自動Pushする
 - Draft PRを自動作成する
 
+B-05 Revision 1により、通常Projectの作成時は三つともOFF、Demo Projectの作成時は三つともONとする。三つの設定はProject単位の独立したON／OFFとして保存する。通常ProjectでProject設定が明示的に有効化される前は、自動Commit、自動Push、Draft PR自動作成を開始しない。
+
 ONの操作はFinalizerが自動実行する。OFFは操作を禁止せず、Task AssigneeがWebアプリケーションから手動実行する。
 
-手動実行でも同じLocal RunnerのFinalizerを使う。Control Serverは操作IDを発行し、自動実行と同じ検証Snapshotの照合、再送規則、Auditを適用する。
+手動実行でも同じLocal RunnerのFinalizerを使う。Control Serverは操作IDを発行し、自動実行と同じ検証Snapshotの照合、再送規則、Audit、安全停止を適用する。
 
-Commit、Push、Draft PR作成の順序を守り、前の操作が未完了または内容不一致の場合は後続の手動操作をdisabledにする。自動実行と手動実行のどちらにもTaskごとのHuman Gateを追加しない。
+Commit、Push、Draft PR作成の順序を守り、前の操作が未完了または内容不一致の場合は後続の手動操作をdisabledにする。後段の設定だけをONにしても、前段操作を自動補完または迂回しない。自動実行と手動実行のどちらにもTaskごとのHuman Gateを追加しない。
 
 CommitにはLocal Runner上のGitを使う。
 
@@ -191,7 +193,7 @@ Workerは別のWorkerを直接起動しない。
 
 Workerが追加調査または子Taskを必要と判断した場合、Run Controllerへ提案する。
 
-Run ControllerはTask Contract、Capability、Concurrency、競合を検査してから次のExecutionを作成する。
+Run ControllerはTask Contract、明示Assignee、Membership、Role／Permission、Concurrency、競合を検査してから次のExecutionを作成する。
 
 ### 7.9 DONEへの遷移
 

@@ -40,4 +40,4 @@ Inviteの状態、期限、Project境界、発行者、指定標準Role、Token�
 
 ## 対象外
 
-確認Code生成／照合、Membership作成、OAuth／Session、Mail送信、Audit Writer、API、UI、Capability初期値、Runner、Map、Human Gate、横断E2E、汎用Invitation Framework。
+確認Code生成／照合、Membership作成、OAuth／Session、Mail送信、Audit Writer、API、UI、Runner、Map、Human Gate、横断E2E、汎用Invitation Framework。

@@ -31,6 +31,10 @@ flowchart TB
 
 初期対応OSはmacOSとする。
 
+公開ベータの正式な配布入口は、`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページとする。ページには現行Version、対応環境（Apple Silicon上のmacOS 26.xのみ）、SHA-256 checksum、署名・notarizationの確認方法、Version付きZIPへのDownload Link、User scopeでのinstall・手動更新・uninstall手順を掲載する。初期配布物は、Developer ID Applicationで署名しApple notarizationの成功を確認したRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。利用者にNode.jsの事前導入を要求しない。Intel Mac、macOS 25以前、Windows、Linuxは初期対応環境として表示しない。
+
+Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない。配布する各Versionは、利用者が取得した配布物で署名とnotarizationを検証できる状態にする。
+
 Local Runnerは1台で複数のProjectとRepositoryへ接続できる。
 
 初回設定では、Webアプリケーションが有効期限10分のPairing Codeを発行する。
@@ -53,7 +57,15 @@ Local RunnerはmacOSのログイン時にLaunchAgentとして起動する。
 
 ユーザーはWebアプリケーションからAVAILABLEへ変更する。
 
+Cancel済みTaskのローカル整理中または整理失敗後も、ユーザーが手動で全段階の完了を確認するまでPAUSEDを維持し、新しいTaskの受領とAVAILABLEへの変更を拒否する。
+
 ブラウザを開いたことをRunner起動条件にはしない。
+
+installはUser scopeに限定し、管理者権限やSystem-wide installを要求しない。利用者は配布物のchecksum、署名、notarizationを確認してから、AWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgentを登録し、TerminalからPairingする。
+
+手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、`PAUSED`での再起動を行う。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
+
+uninstallは対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有のlocal state、対象Runner Device Credentialを対象確認して削除する。利用者のRepository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できない場合は利用可能状態として扱わず、Ownerへ削除・失効を要求する。
 
 ### 8.3 実行枠
 
@@ -83,6 +95,12 @@ Local Runnerは60秒間Leaseを更新できない場合、AI CLIとRepository由
 
 未保存の差分やローカル処理の状態を確認できないためである。
 
+Cancel済みTaskを持つRunnerが再接続した場合は、通常の再開処理より先にローカル整理を行う。旧ExecutionのAI CLI、Test、Build、Repository由来Commandのprocess groupを終了して消滅を確認し、stale Resultの受領とTaskの再開を拒否し、Task用Worktreeを破棄対象として記録する。
+
+ローカル整理は再接続直後に1回実行し、失敗時は5秒固定間隔で3回再試行する。合計4 attemptとする。再試行中と上限到達後はRunner接続を維持してAvailabilityをPAUSEDにし、新しいTask受領とAVAILABLE遷移を拒否する。上限後の理由Codeは`CANCEL_CLEANUP_FAILED`とする。上限後もHeartbeat、状態表示、手動再試行を許可し、Ownerが原因を解消して手動再試行し、全段階の完了確認後だけAVAILABLEへ戻せる。
+
+Cancel後のローカル整理では、Worktreeの自動削除、PR Close、Remote Branch削除、Revert、Task retry、新しいCheckpoint・Test・Diff作成を行わない。
+
 通信断時のCheckpointはLocal Runnerへ保存し、次の情報を持つ。
 
 - Task、Execution、停止時の内部工程
@@ -94,15 +112,15 @@ Local Runnerは60秒間Leaseを更新できない場合、AI CLIとRepository由
 
 Checkpointは、保存前のAI内部状態、実行途中のCommand位置、未記録のTerminal出力を復元しない。
 
-Runnerが再接続した後、同じRunner上のCheckpoint、Worktree、操作履歴を照合し、新しいExecutionとして再開する。正常停止できなかった場合は、最後に保存済みのCheckpointと現在のWorktreeから状態を再構成し、完了を確認できないCommandとTestを再実行する。
+Cancel済みTaskでないRunnerが再接続した後は、同じRunner上のCheckpoint、Worktree、操作履歴を照合し、新しいExecutionとして再開する。正常停止できなかった場合は、最後に保存済みのCheckpointと現在のWorktreeから状態を再構成し、完了を確認できないCommandとTestを再実行する。Cancel済みTaskにはこの再開処理を適用しない。
 
 再開には同じ登録済みRunnerを使う。Runner IDは維持する。接続Session IDは再起動または再接続時に新しく発行し、停止前と一致する必要はない。
 
 AI CLIがSession再開に対応する場合も補助情報としてだけ利用し、再開の正しさをAI CLIのSessionに依存させない。
 
-再接続時に、停止前の処理とWorktreeが安全な状態であることを確認するまで、同じ変更範囲の処理を再開しない。
+再接続時に、停止前の処理とWorktreeが安全な状態であることを確認するまで、同じ変更範囲の処理を再開しない。Cancel済みTaskは、ローカル整理の全段階が完了するまで再開しない。
 
-明示的な引き継ぎを行う場合、差分とEvidenceを保存し、引き継ぎ先のCapabilityとRepositoryアクセスを検証する。
+明示的な引き継ぎを行う場合、差分とEvidenceを保存し、引き継ぎ先のMembership、Role／Permission、Repositoryアクセスを検証する。
 
 ### 8.5 画面上のRunner表示
 
@@ -139,5 +157,7 @@ Repository由来Commandの外部通信は既定で無効にする。Runner Owner
 localhost、LAN、link-local addressへの接続も、Runner Ownerが明示的に許可した場合だけ認める。
 
 必要な実行制限を適用できないRunnerでは、Implementation TaskとRepository由来Commandの受領をdisabledにし、設定手順を表示する。
+
+未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗の配布物またはRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。Installer、DMG／PKG、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない。
 
 初期リリースでは、自分またはチームが管理し、Runner Ownerが内容を信頼したRepositoryを対象にする。第三者の未知のRepositoryを安全に実行する機能は扱わない。

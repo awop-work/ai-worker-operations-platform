@@ -62,7 +62,7 @@
 
 ## 領域外
 
-- Project、認証、Role、Capabilityの業務実装は領域02で扱う。
+- Project、認証、Role／Permissionの業務実装は領域02で扱う。
 - Workflowの状態とWorkerの実行契約は領域04、Runner processとOperation Journalは領域05で扱う。
 - Mapは領域08、画面Componentと通信Endpointは領域09で扱う。
 - Human GateとCancelは領域07、横断E2Eは領域12で扱う。
