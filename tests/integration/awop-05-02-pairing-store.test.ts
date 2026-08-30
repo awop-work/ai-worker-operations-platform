@@ -5,7 +5,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   PAIRING_CODE_TTL_MS,
   PrismaPairingCodeStore,
-} from "../../src/control-server/persistence/pairing-code-store.js";
+} from "@/src/control-server/persistence/pairing-code-store.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

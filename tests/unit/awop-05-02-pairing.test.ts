@@ -10,7 +10,7 @@ import {
   PAIRING_EXCHANGE_REJECTED_CODE,
   PairingExchange,
   PairingExchangeError,
-} from "../../src/control-server/pairing-exchange.js";
+} from "@/src/control-server/pairing-exchange.js";
 import {
   PAIRING_CODE_DIGEST_PURPOSE,
   PAIRING_CODE_DIGEST_VERSION,
@@ -19,12 +19,12 @@ import {
   PAIRING_CODE_TTL_MS,
   PrismaPairingCodeStore,
   type PairingCodeStore,
-} from "../../src/control-server/persistence/pairing-code-store.js";
+} from "@/src/control-server/persistence/pairing-code-store.js";
 import {
   PairingClientError,
   parsePairingClientRequest,
   serializePairingClientRequest,
-} from "../../src/local-runner/pairing-client.js";
+} from "@/src/local-runner/pairing-client.js";
 
 type PairingCodeWhere = Readonly<{
   pairingCodeId?: string;

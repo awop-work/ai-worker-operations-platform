@@ -8,12 +8,12 @@ import type {
 import {
   PairingExchange,
   PairingExchangeError,
-} from "../pairing-exchange.js";
-import type { RunnerRegistration } from "../../local-runner/cli.js";
+} from "@/src/control-server/pairing-exchange.js";
+import type { RunnerRegistration } from "@/src/local-runner/cli.js";
 import {
   parseCanonicalControlServerOrigin,
   type PairingClientRequest,
-} from "../../local-runner/pairing-client.js";
+} from "@/src/local-runner/pairing-client.js";
 
 export const RUNNER_PLATFORM_MACOS = "MACOS" as const;
 export const RUNNER_REGISTRATION_STATUS = "PAUSED" as const;

@@ -9,7 +9,7 @@ import type {
 import {
   PairingExchange,
   type PairingExchangeResult,
-} from "../../src/control-server/pairing-exchange.js";
+} from "@/src/control-server/pairing-exchange.js";
 import {
   PrismaRunnerRegistrationRepository,
   RUNNER_PLATFORM_MACOS,
@@ -18,17 +18,17 @@ import {
   RUNNER_REGISTRATION_STATUS,
   RUNNER_REGISTRATION_UNAVAILABLE_CODE,
   RunnerRegistrationError,
-} from "../../src/control-server/persistence/runner-registration.js";
+} from "@/src/control-server/persistence/runner-registration.js";
 import {
   runRunnerCli,
   type RunnerCliOperations,
-} from "../../src/local-runner/cli.js";
+} from "@/src/local-runner/cli.js";
 import type {
   IssuedPairingCode,
   PairingCodeConsumeInput,
   PairingCodeRecord,
   PairingCodeStore,
-} from "../../src/control-server/persistence/pairing-code-store.js";
+} from "@/src/control-server/persistence/pairing-code-store.js";
 
 const ORIGIN = "https://control.example.test";
 const VALID_CODE = "synthetic-pairing-code";

@@ -2,7 +2,7 @@ import {
   parseCanonicalControlServerOrigin,
   parsePairingClientRequest,
   type PairingClientRequest,
-} from "../local-runner/pairing-client.js";
+} from "@/src/local-runner/pairing-client.js";
 import {
   PairingCodeStoreError,
   type IssuedPairingCode,

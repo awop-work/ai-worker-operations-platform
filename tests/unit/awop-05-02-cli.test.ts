@@ -9,7 +9,7 @@ import {
   runRunnerCli,
   type RunnerCliIo,
   type RunnerCliOperations,
-} from "../../src/local-runner/cli.js";
+} from "@/src/local-runner/cli.js";
 
 function createIo(): RunnerCliIo & { stdoutLines: string[]; stderrLines: string[] } {
   const stdoutLines: string[] = [];

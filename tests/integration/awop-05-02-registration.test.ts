@@ -4,23 +4,23 @@ import { PrismaClient } from "@prisma/client";
 
 import {
   PairingExchange,
-} from "../../src/control-server/pairing-exchange.js";
+} from "@/src/control-server/pairing-exchange.js";
 import {
   PAIRING_CODE_TTL_MS,
   PrismaPairingCodeStore,
-} from "../../src/control-server/persistence/pairing-code-store.js";
+} from "@/src/control-server/persistence/pairing-code-store.js";
 import {
   PrismaRunnerRegistrationRepository,
   RUNNER_PLATFORM_MACOS,
   RUNNER_REGISTRATION_PAIRING_REJECTED_CODE,
   RUNNER_REGISTRATION_STATUS,
   RunnerRegistrationError,
-} from "../../src/control-server/persistence/runner-registration.js";
+} from "@/src/control-server/persistence/runner-registration.js";
 import {
   runRunnerCli,
   type RunnerCliOperations,
   type RunnerRegistration,
-} from "../../src/local-runner/cli.js";
+} from "@/src/local-runner/cli.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

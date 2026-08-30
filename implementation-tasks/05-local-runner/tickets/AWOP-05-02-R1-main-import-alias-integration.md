@@ -1,6 +1,6 @@
 # AWOP-05-02-R1: 最新main Import Alias統合
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/05-local-runner.md` 8.1

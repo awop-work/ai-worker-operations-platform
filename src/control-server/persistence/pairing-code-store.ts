@@ -8,7 +8,7 @@ import type {
 import {
   parseCanonicalControlServerOrigin,
   parsePairingCode,
-} from "../../local-runner/pairing-client.js";
+} from "@/src/local-runner/pairing-client.js";
 
 export const PAIRING_CODE_DIGEST_PURPOSE = "pairing-code" as const;
 export const PAIRING_CODE_DIGEST_VERSION = 1 as const;
