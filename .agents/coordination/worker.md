@@ -39,6 +39,33 @@ Worker自身はRisk LevelやComplexity Levelを管理しない。Runtimeに保�
 - 一つの`codex exec`は一つのTicket attemptだけを処理する
 - `_report`を直接実行しない。Worker hostがstructured resultをReportへ変換して提出する
 
+## Validation ownership
+
+Workerは、自分のTicketで変更した境界とAcceptance Criteriaを確認するための**最小の局所Validation**を実行する。Repository全体の回帰確認は、子Ticketごとに繰り返さず、Group統合時のCoordinatorとPR CIへ集約する。
+
+通常のWorker attemptでは、変更内容に応じて次のような局所Validationを組み合わせる。
+
+- 変更したUnit／Integration Test、またはそのTicket専用Test
+- 変更したTypeScript targetの`typecheck:*`
+- 変更Pathまたは対象targetのLint
+- Schema／Migrationを変更した場合だけ`db:validate`や対象Migration確認
+- `git diff --check`
+
+通常の子Ticketでは、次のRepository全体Commandを毎回実行しない。
+
+- `npm run check`
+- Repository全体を対象にする`npm test`
+- Repository全体の`npm run build`や`npm run build:web`
+- 同等の全target Typecheck／Build／Test一式
+
+例外は、その全体Command自体がTicketのAcceptance CriteriaであるCI／Test hardening Ticket、Repository-wide refactor、専用の統合／受入Ticket、またはCoordinator feedbackで明示的に要求された場合だけとする。
+
+古い子Ticketの`検証`にRepository全体Commandが一般的な回帰確認として含まれていても、全体CommandそのものがそのTicketの成果物でない場合は、Workerは局所的な同等確認を実行し、Reportの`validation`または`findings`へ「Repository全体確認はIntegration Gate／PR CIへdefer」と記録する。このdeferだけを理由に`partial`や`blocked`へしない。
+
+局所Validationが失敗した場合はそのTicket内で修正・再実行する。局所Validationが成功していても、Repository全体の最終整合性をWorker自身が保証したとは扱わない。
+
+詳細は`.agents/skills/awop-ticket-delivery/references/validation-ownership.md`を参照する。
+
 ## structured outcome
 
 Workerが返す`result`は次の3つだけとする。
@@ -98,7 +125,7 @@ Coordinator
 - 前回attempt Report
 - Coordinator feedback
 
-既に完了した作業を最初から繰り返さない。
+既に完了した作業を最初から繰り返さない。前回attemptで成功済みの重いValidationも、関連する変更がない限り無条件に再実行しない。
 
 ## 継続的な改善
 
