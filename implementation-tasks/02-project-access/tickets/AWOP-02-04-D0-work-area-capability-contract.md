@@ -1,6 +1,6 @@
 # AWOP-02-04-D0: Work Area／Capability契約Schema
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.4
@@ -17,7 +17,8 @@ ProjectをRootとするWork Area、単独Capability、一体変更Capability集�
 - `prisma/schema.prisma` のAWOP-02-04追加部分
 - `prisma/migrations/00000000000008_awop_02_04_work_area_capability_contract/migration.sql`
 - `src/control-server/persistence/work-area-capability-contract.ts`
-- `tests/unit/work-area-capability-contract.test.ts` から `tests/unit/awop-02-04-work-area-capability-contract.test.ts` へのReview修正Rename
+- `tests/unit/work-area-capability-contract.test.ts` のReview修正Rename元削除
+- `tests/unit/awop-02-04-work-area-capability-contract.test.ts` のReview修正Rename先追加
 - `implementation-tasks/summaries/AWOP-02-04/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 適用済みMigration、Project／Membershipの既存業務Mutation、Role／Permissionの業務Mutation、API、Audit Writer、Task、Runner、UIは変更しない。
@@ -54,9 +55,9 @@ ProjectをRootとするWork Area、単独Capability、一体変更Capability集�
 
 ## Review修正Gate
 
-- [ ] Work Area／Capability Unit Testを`tests/unit/awop-02-04-work-area-capability-contract.test.ts`へRenameし、既存の`tests/unit/awop-*.test.ts` compiled targetへ登録する
-- [ ] 通常の`npm test`でD0固有7件が列挙・実行され、契約破壊を標準CIで検知できることを確認する
-- [ ] Schema、Migration、公開Contract、既存7件の検証内容は変更しない
+- [x] Work Area／Capability Unit Testを`tests/unit/awop-02-04-work-area-capability-contract.test.ts`へRenameし、既存の`tests/unit/awop-*.test.ts` compiled targetへ登録する
+- [x] 通常の`npm test`でD0固有7件が列挙・実行され、契約破壊を標準CIで検知できることを確認する
+- [x] Schema、Migration、公開Contract、既存7件の検証内容は変更しない
 
 ## Coordinator実行記録
 
