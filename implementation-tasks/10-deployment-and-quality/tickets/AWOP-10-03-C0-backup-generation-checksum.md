@@ -31,3 +31,7 @@ DB SnapshotとArtifact一覧を同じ整合点のBackup世代へ対応付け、B
 
 - [ ] Backup生成／Checksum Test
 - [ ] B-04の日次、同一整合点、削除済みArtifact除外、削除記録、別鍵暗号化のTest
+
+## B-07反映
+
+B-07 Revision 1で承認したVPS外Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`である。C0はこの宛先を世代Metadataと検証条件へ反映するが、Bucket、IAM、Credential、外部接続、Backup Data Uploadは作成・実行しない。送信時はB-04の別鍵暗号化を先に行い、宛先、Data範囲、費用、副作用の個別明示承認を確認する。

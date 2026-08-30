@@ -24,6 +24,8 @@
 
 - 完全Diff、Raw Log、Build Artifact、未加工Sessionの自動保存
 - B-04承認値を変更すること
+- B-07 Revision 1で承認済みの外部Provider選択（VPS、Domain Registrar、外部Backup先）を変更または追加すること
+- B-07承認を根拠にした契約、購入、Account／Resource作成、Credential発行、Data Upload、外部設定変更、削除
 
 ## 受け入れ条件
 
@@ -43,7 +45,7 @@
 
 ## 実装メモ
 
-初期リリースでは一つのArtifact Volumeを使い、Object Storage抽象化は追加しない。B-04の外部Backup先、契約先、製品、配置地域はB-07で別途決定する。
+初期リリースでは一つのArtifact Volumeを使い、Object Storage抽象化は追加しない。B-07 Revision 1でVPS、Domain Registrar、外部Backup Providerの選択条件は承認済みであり、外部Backup先はAmazon S3 Standard東京（Region code `ap-northeast-1`）とする。B-07のProvider選択承認は外部操作の実行許可とは別であり、契約、購入、Account／Resource作成、Credential発行、Data Upload、外部設定変更、削除は、対象Resource、送信Data、費用、副作用を示した個別明示承認後にだけ行う。
 
 ## 分割済み子チケット
 

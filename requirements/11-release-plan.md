@@ -38,6 +38,10 @@ B-05 Revision 1により、通常Projectでは自動Commit、自動Push、Draft 
 
 B-06 Revision 1により、Runnerの正式な配布入口は`awop.app`と同一OriginのRunner設定・CLI利用手順ページとする。初期配布物は、Apple Silicon上のmacOS 26.xだけを対応環境とする、Developer ID Application署名・Apple notarization成功確認済みRunner Host bundleと固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。ページには現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Download Link、User scopeのinstall・手動更新・uninstall手順を掲載する。Node.jsの事前導入、管理者権限、System-wide install、自動Updateは要求しない。Intel Mac、macOS 25以前、Windows、Linuxは対応済みと表示しない。
 
+B-07 Revision 1により、初期VPSはKAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとし、日額28円・月額上限770円の日額・月額契約を使う。Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。2 GB構成がLoad・Soak・再起動・Backup容量試験で不合格の場合は、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円・月額上限1,760円へ変更して再検証し、4 GBでも不合格または安全な変更不可ならB-07を`OPEN`へ戻して再決定する。Production Domain `awop.app`はPorkbun LLCで1年登録し、購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認する。VPS外Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、`ap-northeast-1`とし、S3 Bucketを非公開にして送信前にB-04の別鍵で暗号化する。
+
+B-07の承認値はRelease Readinessの構成・料金・Data配置・Domain登録可否・非Premium・Backup送信境界の判定へ使う。承認値と不一致なら契約または購入を行わず、該当Decisionを`OPEN`へ戻して再決定する。B-07の承認だけでは契約、購入、Account・Resource作成、Credential発行、Data Upload、外部設定変更を実行せず、各操作は対象、送信Data、費用、副作用の明示承認を別途必要とする。
+
 ### 19.2 公開ベータの基準機能
 
 - IdentityとProject：GitHub Login、Project、招待、標準Role、Project Scope
@@ -46,6 +50,8 @@ B-06 Revision 1により、Runnerの正式な配布入口は`awop.app`と同一O
 - Workflow：Supervisor、任意のExplore、Implementation、Verifier、Evaluator、Finalizer、Queue、手動受領、Claim、Lease、Change Reservation、FIFO、Task Group、Task Assignee、BLOCKED、Human Gate
 - 競合と記録：ファイル競合、意味上の競合、Conflict Review、Repository Map／Code Graph、Impact Map、Artifact、Audit、検証記録、Integration Confirmation、Map Change Approval
 - 公開運用：Finalizerの自動Commit／Push／Draft PR設定、B-06承認済みRunner配布物、VPS、Domain、TLS、バックアップ、Demo Repositoryを使ったEnd-to-End Demo
+
+公開運用で使うVPS、Domain、VPS外BackupはB-07承認値に限定する。B-07で承認したS3 Standard東京は初期Backup先であり、19.3の「Object Storage」は追加Backendや汎用Storage機能を自動的に許可しない。
 
 ### 19.3 進捗が良い場合の実装順
 
@@ -57,7 +63,7 @@ B-06 Revision 1により、Runnerの正式な配布入口は`awop.app`と同一O
 6. Artifactの高度な保持設定
 7. macOS Installerと自動Update（B-06で初期Release外とした追加機能）
 8. WindowsおよびLinux Runner
-9. Object Storage
+9. Object Storage（B-07承認済みの初期Backup先以外）
 10. Project AdminによるHuman Gateの担当者変更
 
 ### 19.4 公開ベータまでの工程
@@ -67,7 +73,7 @@ A-07は、主担当者一人がAI Agentを併用し、2026年8月20日に実装�
 | 期間 | 実装対象 | 期間内の完了条件 |
 | --- | --- | --- |
 | 8月20日から8月23日 | Codebase、Database、状態遷移、Queue、Claim、Test基盤 | Task状態、二重受領防止、待機と再開の基本Testが通る |
-| 8月24日から8月30日 | GitHub Login、Project Scope、Project、Role、Request Chat、Task Contract、Approval、VPS上のStaging、TLS、DBとArtifactの外部Backup | 他Projectの既知IDを使う要求を拒否し、Requestの非公開作成から承認後のProject公開までStagingで操作できる。Backupを一度取得できる |
+| 8月24日から8月30日 | GitHub Login、Project Scope、Project、Role、Request Chat、Task Contract、Approval、B-07承認値に基づくVPS上のStaging、TLS、DBとArtifactの外部Backup | 他Projectの既知IDを使う要求を拒否し、Requestの非公開作成から承認後のProject公開までStagingで操作できる。Backupを一度取得できる。実際の契約・Resource作成・Backup Data送信は個別承認後に行う |
 | 8月31日から9月6日 | macOS Local Runner、Pairing、Keychain、LaunchAgent、Heartbeat、Repository Binding、実行制限、Generic Analyzer | B-06承認済みの対応環境と配布物からRunnerを登録し、信頼済みRepositoryのFile MapとArtifactをControl Serverへ送信できる |
 | 9月7日から9月13日 | Supervisor、Clarifying、Explore、Implementation、Worktree、Checkpoint、Codex CLI、Verifier、Evaluator、Finalizer | Webで承認したRequestからCodex CLIを実行し、検証した変更をCommit、Push、Draft PR作成まで一回通せる |
 | 9月14日から9月20日 | Repository Map、Impact Map、Task Impact、Conflict Engine、FIFO、Task Group、Human Gate、一時停止と再開 | 競合Taskを理由付きで制御し、Human Gate解決後にCheckpointから再開できる |
@@ -102,6 +108,8 @@ Release Readiness Gateでは次の条件を確認する。
 - Project間分離、権限、二重受領防止、停止前Executionの拒否、Secret送信防止のTestが通る
 - 新しいmacOSユーザーがRunner登録から最初のTask実行まで完了できる
 - Runner設定・CLI利用手順ページを入口として、対応環境、Version付きZIP、checksum、署名・notarization確認、User scopeのinstall・手動更新・uninstallを一意にたどれる
+- B-07のKAGOYA構成、日額・月額上限、国内Data配置、`awop.app`のPorkbun登録可能性・非Premium・価格、S3 Standard東京のRegion・価格・非公開・送信前暗号化を契約または購入直前に再確認している
+- B-07承認値との不一致時に契約・購入・Resource作成・Data Uploadを行わず、B-01またはB-07を`OPEN`へ戻せる
 - 未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを公開または有効化していない
 - VPS再起動後とBackup復元後に状態を照合し、安全に再開できる
 - DBとArtifactのBackupから復旧できる

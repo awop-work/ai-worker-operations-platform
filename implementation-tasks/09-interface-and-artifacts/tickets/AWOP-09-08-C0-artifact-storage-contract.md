@@ -29,7 +29,8 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 - Preview UIと利用者確認前の送信制御
 - Object Storage抽象化
 - 完全Diff、Raw Log、Build Artifact、未加工Sessionの自動保存
-- B-04承認値の変更、B-07で残す外部Backup先・製品の選定
+- B-04承認値の変更、B-07 Revision 1で承認済みの外部Provider選択を変更または追加すること
+- B-07承認を根拠にした契約、購入、Account／Resource作成、Credential発行、Data Upload、外部設定変更、削除
 
 ## 受け入れ条件
 
@@ -49,4 +50,4 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 
 ## 実装メモ
 
-初期リリースでは一つのArtifact Volumeに限定し、将来用のObject Storage Provider抽象化を追加しない。C1が手動Previewと明示送信を接続する。
+初期リリースでは一つのArtifact Volumeに限定し、将来用のObject Storage Provider抽象化を追加しない。B-07 Revision 1で外部Backup ProviderはAmazon S3 Standard東京（Region code `ap-northeast-1`）として選択済みだが、C0は選択条件の参照とArtifact Storage契約の確定に限る。契約、Bucket／Resource作成、IAM・Credential発行、Backup Data Upload、外部設定変更は、対象Resource、送信Data、費用、副作用を示した個別明示承認後にだけ行う。C1が手動Previewと明示送信を接続する。

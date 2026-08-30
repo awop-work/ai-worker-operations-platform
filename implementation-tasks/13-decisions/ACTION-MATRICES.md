@@ -2,7 +2,7 @@
 
 この文書は、認証・Project権限・Runner・Task Groupに関する状態とEventの組合せを、後続Ticketが同じ結果へ到達するための決定表として整理する。正本は`requirements/02-project-access.md`、`requirements/05-local-runner.md`、`requirements/06-task-assignment.md`、`requirements/07-conflict-and-gates.md`、`requirements/09-interface-and-artifacts.md`、`requirements/12-acceptance-scenarios.md`である。
 
-ここで定めるのは本番実装ではなく、状態遷移、停止条件、資源の所有、再認証と再開の境界である。B-01〜B-06は`APPROVED`、B-07〜B-08は`OPEN`である。B-03〜B-06の承認済み値はこの表へ反映し、未承認の外部Resource、B-07の契約条件、B-08の時間値は決定しない。
+ここで定めるのは本番実装ではなく、状態遷移、停止条件、資源の所有、再認証と再開の境界である。B-01〜B-07は`APPROVED`、B-08は`OPEN`である。B-03〜B-07の承認済み値はこの表へ反映し、B-07で承認した外部Resourceの選択条件と、実際の契約・接続・作成・Uploadは分離する。B-08の時間値は決定しない。
 
 ## 1. 共通の結果と不変条件
 
@@ -140,17 +140,17 @@ RequesterまたはHuman Gate承認者の退出は、承認者不在Blockerとし
 
 | B項目 | この表との関係 | 現在の扱い |
 | --- | --- | --- |
-| B-01 Service名・Domain | 認証・招待の内部状態判定に依存しない | 表の状態名とProject境界だけを使い、表示名・Domainを固定しない |
+| B-01 Service名・Domain | 認証・招待の内部状態判定に依存しない | 表の状態名とProject境界だけを使い、表示名・Domainを状態判定へ使わない。Production Domainの値と取得GateはB-01／B-07の決定記録で管理する |
 | B-02 Capability廃止方針 | 4章の候補条件と5章の子Task Eligibilityに影響する | 技術領域の設定を参照せず、明示Assignee、Membership、Role／Permission、依存、競合、Binding、Runner枠だけを現在条件として検査する |
 | B-03 Cancel後処理の再試行・文言 | 5章のCancel、CANCELING、Cancel Reviewに影響する | 承認済み値を適用する。Cancel済みTaskのRunner再接続後にローカル整理を即時1回、失敗時5秒間隔で3回（合計4 attempt）実行し、整理中と上限後は接続を維持して`PAUSED`、上限後は`CANCEL_CLEANUP_FAILED`とする。手動再試行と全段階完了後だけ`AVAILABLE`を許可し、画面は安全な理由・手順だけを表示する |
 | B-04 Artifact保持・暗号化 | 3章のArtifact拒否・Audit、5章の既存Artifact保持に影響する | 承認済み値を適用する。Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiB、添付本体0〜60日保持・60日目予定化・60〜90日猶予・90日目再確認削除、失敗翌日再試行、AES-256-GCM、別鍵Backup暗号化、成功Backup直近3世代を使用する。Project存続中のMetadata／lifecycle Auditは自動削除しない |
 | B-05 Commit・Push・Draft PR初期値 | 5章のRemote差異とCancel確認に影響する | 承認済み値を適用する。通常Projectは自動Commit、自動Push、Draft PR自動作成をすべてOFF、Demo Projectは三つともONとする。三つはProject単位の独立設定として保持し、OFFでもTask Assigneeが同じFinalizerをWebから手動実行できる。自動／手動ともSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用し、Commit完了後だけPush、Push完了後だけDraft PRを許可する。後段だけをONにしても前段未完了を自動補完または迂回せず、Taskごとの追加Human Gateも設けない |
 | B-06 Runner配布・Code Signing | 4章の候補Runnerが登録済みであること、登録後に利用者が安全な配布物を検証できることに影響する | 承認済み値を適用する。正式入口は`awop.app`と同一OriginのRunner設定・CLI利用手順ページ、初期配布物はApple Silicon／macOS 26.x向けのDeveloper ID Application署名・Apple notarization成功確認済みRunner Host bundleと固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。checksum、署名・notarization確認、User scope install／手動更新／uninstall、LaunchAgent、Pairing、安全停止を案内する。Private Keyは運用担当のKeychainとOffline recovery copyだけで管理し、実署名、notarization、Upload、Keychain、LaunchAgent操作は後続Ticketの明示承認まで実行しない |
-| B-07 VPS・Domain・外部Backup | 状態表のProject境界と外部接続承認に影響する | 外部Resourceを作成・選択・接続せず、表の決定から除外する |
+| B-07 VPS・Domain・外部Backup | 状態表のProject境界と外部接続承認に影響する | 初期VPSはKAGOYA CLOUD VPS Ubuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円の日額・月額契約。2 GB不合格時はB-04 Quotaを変えず同じKAGOYAの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証し、4 GB不合格または安全な変更不可ならB-07をOPENへ戻す。DomainはPorkbun LLCの`awop.app`を1年登録し、購入直前に登録可能・非Premium・初年度8.75 USD以下・更新・移管14.93 USD以下を確認する。外部BackupはAmazon S3 Standard東京（`ap-northeast-1`）を使い、非公開、送信前のB-04別鍵暗号化、3成功世代、4世代目成功後の最古削除、失敗時保持を適用する。価格、Data配置、移行・解約条件もB-07に従うが、契約、Resource作成、Credential発行、Data Upload、外部設定変更は個別明示承認なしに実行しない |
 | B-08 Heartbeat・OFFLINE・Lease・停止猶予 | 3章の失効停止、4章のOFFLINE、7章AC-08検証に影響する | 現行要件の閾値を参照するだけに留め、実測前に変更しない。承認値が変わったら表とTest条件を同時に更新する |
 
 ## 9. 参照とReview境界
 
 - `AWOP-02-08`、`AWOP-05-07`、`AWOP-05-09`、`AWOP-06-04`、`AWOP-06-06`、`AWOP-06-07`、`AWOP-06-08`、`AWOP-07-06`、`AWOP-07-11`、`AWOP-07-12`、`AWOP-09-01`、`AWOP-09-03`、`AWOP-09-04`は、本表の結果を本番実装へ適用する担当Ticketである。決定表自身は認証、Runner、Task Assignment、Policy Engineを実装しない。
-- B-07〜B-08の承認前は、決定責任者、必須Review担当、Project Admin、Requester、Task Assignee、Runner Ownerの責務を入れ替えない。B-01〜B-06は承認済み値だけを適用し、別の値や外部Resourceをこの表から追加しない。B-06の実署名、notarization、Upload、実Keychain／LaunchAgent操作は後続Ticketの明示承認なしに行わない。AI WorkerとSupervisorは承認者にならない。
+- B-08の承認前は、決定責任者、必須Review担当、Project Admin、Requester、Task Assignee、Runner Ownerの責務を入れ替えない。B-01〜B-07は承認済み値だけを適用し、別の値や外部Resourceをこの表から追加しない。B-06の実署名、notarization、Upload、実Keychain／LaunchAgent操作と、B-07の契約、Resource作成、Credential発行、Data Upload、外部設定変更は後続Ticketの明示承認なしに行わない。AI WorkerとSupervisorは承認者にならない。
 - 実装開始前に、CoordinatorはAC Coverage、表の未定義Event fallback、資源Transaction境界、B依存をReviewする。承認または要件変更があった場合は、変更箇所と検証先を新しいSummaryへ記録する。

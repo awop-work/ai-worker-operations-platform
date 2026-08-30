@@ -24,12 +24,12 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 ## 対象外
 
 - Backup先の契約
-- B-07で未承認の外部Backup先、契約先、配置地域、製品の固定
+- B-07承認値を超える外部Backup先、契約先、配置地域、製品の追加・変更
 
 ## 受け入れ条件
 
 - [ ] DBだけまたはArtifactだけの不完全世代を復元候補にしない
-- [ ] BackupをVPS外へ置く前に宛先とデータ範囲の承認を得る
+- [ ] BackupをVPS外へ置く前に、B-07の宛先・Region・料金条件とデータ範囲、費用、副作用の個別承認を得る
 - [ ] 定期検査で破損を検出できる
 - [ ] 直近3回の成功世代を保持し、4世代目の成功後だけ最古を削除する
 - [ ] Backup失敗時に既存の最終成功世代を削除せず、古い世代を部分書換えしない
@@ -44,7 +44,11 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 
 ## 実装メモ
 
-公開ベータで必要な一つのBackup方式に限定し、複数Backendの共通層を作らない。B-07で外部Backup先、契約先、配置地域、製品を別途承認する。
+公開ベータで必要な一つのBackup方式に限定し、複数Backendの共通層を作らない。B-07 Revision 1で、外部Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`と承認した。保存料金は最初の50 TBまで0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとし、税、為替換算、Data transfer、復元時のRequestは月次確認する。
+
+S3 Bucketは公開せず、BackupはVPS外送信前にB-04の別鍵で暗号化する。同じ整合点のDB、Artifact、Checksum、削除記録を一世代として扱い、直近3成功世代を保持し、4世代目成功後だけ最古を削除する。失敗時は最終成功世代を削除せず、S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない。契約、Bucket作成、IAM・Credential発行、Data Upload、外部設定変更は本Ticketで行わず、対象、送信Data、費用、副作用の明示承認後に行う。
+
+Backup先移行では暗号化済みの3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する。Backup失敗時は既存の最終成功世代と旧環境を保持する。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Log、Auditへ保存しない。
 
 ## 分割済み子チケット
 

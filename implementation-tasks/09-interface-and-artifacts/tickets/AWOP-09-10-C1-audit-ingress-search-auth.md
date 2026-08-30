@@ -28,7 +28,8 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - Audit Eventの更新・削除
 - 汎用BI／分析基盤
 - B-04のProject削除時Policyを変更すること
-- B-07で未承認の外部Backup先、契約先、製品を固定すること
+- B-07 Revision 1で承認済みの外部Provider選択を変更または追加すること
+- B-07承認を根拠にした契約、購入、Account／Resource作成、Credential発行、Data Upload、外部設定変更、削除
 
 ## 受け入れ条件
 
@@ -47,4 +48,4 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 
 ## 実装メモ
 
-各Domainへ独自Audit Tableを作らず、C0の共通Storeへ正規化して追記する。検索機能は初期要件に必要な絞り込みへ限定し、B-04のProject削除時Policyは別Decisionへ委ねる。
+各Domainへ独自Audit Tableを作らず、C0の共通Storeへ正規化して追記する。検索機能は初期要件に必要な絞り込みへ限定し、B-04のProject削除時Policyは別Decisionへ委ねる。B-07 Revision 1でVPS、Domain Registrar、外部Backup Providerの選択条件は承認済みであり、外部Backup先はAmazon S3 Standard東京（Region code `ap-northeast-1`）とする。C1は外部操作を実行せず、契約、Resource作成、Credential発行、Data Upload、外部設定変更をAuditへ記録または開始する場合も、対象Resource、送信Data、費用、副作用を示した個別明示承認を前提とする。

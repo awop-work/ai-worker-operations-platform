@@ -23,7 +23,8 @@
 
 - 汎用BI基盤
 - B-04で承認済みのArtifact lifecycleを変更すること
-- B-07で未承認の外部Backup先、契約先、製品を固定すること
+- B-07 Revision 1で承認済みの外部Provider選択を変更または追加すること
+- B-07承認を根拠にした契約、購入、Account／Resource作成、Credential発行、Data Upload、外部設定変更、削除
 
 ## 受け入れ条件
 
@@ -41,7 +42,7 @@
 
 ## 実装メモ
 
-初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。B-04のProject削除時の保持・消去は別Decisionとし、B-07の外部Backup先は固定しない。
+初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。B-04のProject削除時の保持・消去は別Decisionとする。B-07 Revision 1でVPS、Domain Registrar、外部Backup Providerの選択条件は承認済みであり、外部Backup先はAmazon S3 Standard東京（Region code `ap-northeast-1`）とする。B-07承認は契約、Resource作成、Credential発行、Data Upload、外部設定変更の実行許可を含まないため、これらは対象Resource、送信Data、費用、副作用を示した個別明示承認後にだけ実施する。
 
 ## 分割済み子チケット
 

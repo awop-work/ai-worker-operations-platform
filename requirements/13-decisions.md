@@ -73,7 +73,7 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 
 `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
-B-07はRegistrar、契約先、料金、Data地域、VPS事業者、Backup先などの外部Resource条件を引き続き未承認とする。
+B-07 Revision 1で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先などの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
 
 #### B-03 承認済み決定
 
@@ -123,6 +123,20 @@ B-06 Revision 1は、運用担当が2026-08-30T20:53:20Zに決定し、Local Run
 - 本Decisionで実行しない操作：署名証明書の取得・Import、Apple notarization、配布物Upload、実Keychain操作、LaunchAgent永続登録、実macOS試験、外部Service接続。これらは後続Ticketで対象、送信Data、副作用を確認し、別途明示承認を得てから行う
 
 Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399afcd6b39`
+
+#### B-07 承認済み決定
+
+B-07 Revision 1は、運用担当が2026-08-30T21:24:09Zに決定し、Security担当とProduct責任者が必須Reviewを完了した。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+
+- VPS：KAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
+- VPSの再検証：`AWOP-10-08`のLoad・Soak・再起動・Backup容量試験で2 GBが不合格の場合、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GBでも不合格、または同一Instanceを安全に変更できない場合はB-07を`OPEN`へ戻して再決定する
+- Data配置：Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に国内配置、価格、構成を確認し、不一致なら契約しない
+- Domain：Production Domain `awop.app`はPorkbun LLCで1年登録する。購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認し、一つでも満たさなければ購入せずB-01とB-07を`OPEN`へ戻して再決定する。自動更新、Registrar Lock、2要素認証を有効にし、登録者Emailと支払方法を更新可能に保つ。更新価格と支払方法は更新日の60日前までに再確認し、RegistrarとAuthoritative DNSを固定結合せず、移管用Authorization Codeを取得できる契約を維持する
+- 外部Backup：Amazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`を使う。最初の50 TBまでの保存料金は0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとし、税、為替換算、Data transfer、復元時のRequestは付随費用として月次確認する。S3 Bucketは公開せず、BackupはVPS外送信前にB-04の別鍵で暗号化し、同じ整合点のDB、Artifact、Checksum、削除記録を一つの世代として保存する。直近3回の成功世代を保持し、4世代目成功後だけ最古を削除し、失敗時は既存の最終成功世代を削除しない。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない
+- 運用と移行：契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使う。VPS移行は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認後だけ旧VPSを削除する。Domain移管は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行は暗号化済みの3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する
+- 実行境界：契約、Account作成、Domain購入・移管、VPS・S3・DNS・TLS Resource作成、支払情報登録、Credential発行、Data Upload、削除、外部設定変更は本Decisionで実行しない。各操作は後続Ticketで対象Resource、送信Data、費用、副作用を示し、別途明示承認を得る。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Summary、Log、Auditへ保存しない
+
+Decision Hash: `sha256:af87c44bc14c6cc2eb4769dc1491542faa000aa6f64e149fd6263ed2bb107b35`
 
 ### 21.3 ハッカソン後に決定する項目
 

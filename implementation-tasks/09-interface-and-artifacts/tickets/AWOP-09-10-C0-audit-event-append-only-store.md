@@ -27,7 +27,8 @@
 
 - 各Domainからの必須Event接続
 - 検索・詳細表示API
-- 汎用BI基盤、B-04のProject削除時Policyの変更、B-07外部Backup先の選定
+- 汎用BI基盤、B-04のProject削除時Policyの変更、B-07 Revision 1で承認済みの外部Provider選択の変更・追加
+- B-07承認を根拠にした契約、購入、Account／Resource作成、Credential発行、Data Upload、外部設定変更、削除
 
 ## 受け入れ条件
 
@@ -46,4 +47,4 @@
 
 ## 実装メモ
 
-初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。Event Busや分析基盤を追加せず、C1が各DomainのEventと検索を接続する。B-04のProject存続中保持をStoreの削除境界に反映する。
+初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。Event Busや分析基盤を追加せず、C1が各DomainのEventと検索を接続する。B-04のProject存続中保持をStoreの削除境界に反映する。B-07 Revision 1で外部Backup ProviderはAmazon S3 Standard東京（Region code `ap-northeast-1`）として選択済みだが、C0は外部操作を実行せず、選択条件の参照とAudit Storeの契約に限る。契約、Bucket／Resource作成、IAM・Credential発行、Backup Data Upload、外部設定変更は、対象Resource、送信Data、費用、副作用を示した個別明示承認後にだけ行う。

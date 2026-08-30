@@ -2,7 +2,7 @@
 
 この文書は、Verifier、Evaluator、監査、容量、Backup・復旧、保持・削除・暗号化を、後続Ticketが同じ測定とRelease判定へ到達するための決定表として整理する。正本は`requirements/04-workflow.md`、`requirements/09-interface-and-artifacts.md`、`requirements/10-deployment-and-quality.md`、`requirements/11-release-plan.md`、`requirements/12-acceptance-scenarios.md`、`requirements/13-decisions.md`である。
 
-ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01〜B-06は`APPROVED`、B-07〜B-08は`OPEN`である。B-03〜B-06は承認済み値を測定条件へ反映し、候補、現行初期値、実測値、B-07〜B-08の未承認条件を承認済みの決定値として扱わない。
+ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01〜B-07は`APPROVED`、B-08は`OPEN`である。B-03〜B-07は承認済み値を測定条件へ反映し、候補、現行初期値、実測値、B-08の未承認条件を承認済みの決定値として扱わない。
 
 ## 1. 共通の評価契約
 
@@ -89,7 +89,7 @@ Security担当と運用担当はReview・決定の役割であり、新しいPro
 
 ### 4.2 容量Profileの必須項目
 
-容量を合否判定へ使う前に、環境、同時利用条件、Request・Task・Artifact・Mapのデータ量、Runner台数、Queue設定、測定時間帯、集計方法、承認済み閾値、異常時の停止条件を一つのVersionへ固定する。B-04で承認されたArtifact容量はProject合計1 GiB、User確認済み添付1件25 MiB、構造化Artifact1件1 MiBとして入力へ含める。現行要件にある小規模VPS候補と2GB構成はB-07の契約・製品選定が未承認の構成候補であり、容量閾値やRelease保証ではない。
+容量を合否判定へ使う前に、環境、同時利用条件、Request・Task・Artifact・Mapのデータ量、Runner台数、Queue設定、測定時間帯、集計方法、承認済み閾値、異常時の停止条件を一つのVersionへ固定する。B-04で承認されたArtifact容量はProject合計1 GiB、User確認済み添付1件25 MiB、構造化Artifact1件1 MiBとして入力へ含める。B-07で承認した2 GB初期構成は測定環境の条件として扱うが、その構成だけで容量閾値やRelease保証を満たしたとはみなさない。2 GB不合格時はB-04のQuotaを変えず、B-07で定めた4 GB構成へ再検証する。
 
 容量不足が判明した場合、処理を黙って遅延許容へ変更せず、Scope変更、環境変更、Release延期のいずれかを決定者へ送る。Project分離、権限、二重実行防止、Secret送信防止を容量不足の代替条件にしない。
 
@@ -107,7 +107,7 @@ Security担当と運用担当はReview・決定の役割であり、新しいPro
 | Cancel後のローカル整理 | Cancel済みTaskを持つRunnerの再接続後に、旧Executionのprocess group消滅とWorktree破棄対象化を確認し、直後1回、失敗時5秒間隔で3回の合計4 attemptを測定する | 整理中と上限後はRunner接続を維持して`PAUSED`、上限後は`CANCEL_CLEANUP_FAILED`とし、全段階完了後の手動再試行だけで`AVAILABLE`へ戻る。stale Resultと再開を拒否する | 5秒間隔、4 attempt、`PAUSED`、理由Code、手動再試行、または安全な画面表示が不成立なら`FAIL`。B-03の対象外であるRemote操作やWorktree自動削除を実行しない | Local Runner実装担当、運用担当、Product責任者 |
 | 復旧後のRollback | 復旧後に新しいExecutionで再開できる状態と、再開できない状態をSynthetic Fixtureで作り、Task・Lease・Artifact・Auditの状態を照合する | 再開条件が明示され、復旧前の外部操作を再実行せず、Rollback手順を実行して結果を記録できる | 再開条件不明、旧Process継続、Rollback不能、Audit欠落は`FAIL`または`BLOCKED_UNMEASURED` | 運用担当、Verifier、Evaluator |
 
-Backup先、契約先、配置地域、料金、外部接続はB-07の承認対象であり、この表は外部Resourceを作成・選択しない。承認済みの試験環境がない場合はSynthetic Fixtureだけで仕様確認し、Release Backup成功とは扱わない。
+Backup先、契約先、配置地域、料金、外部接続はB-07で承認した選択条件に従う。この表は外部Resourceを作成・選択・接続せず、B-07承認だけで契約、Credential発行、Data Uploadを実行しない。承認済みの試験環境がない場合はSynthetic Fixtureだけで仕様確認し、Release Backup成功とは扱わない。初期Backup先はAmazon S3 Standard東京（`ap-northeast-1`）、Bucket非公開、送信前のB-04別鍵暗号化とする。
 
 ### 5.2 復旧時の安全境界
 
@@ -118,7 +118,7 @@ Backup先、契約先、配置地域、料金、外部接続はB-07の承認対�
 
 ## 6. Data種別ごとの保存、保持、削除、暗号化
 
-Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管理、Backup世代はB-04で承認済みである。Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07の承認前に固定しない。以下は保存場所、削除の安全境界、承認待ちの外部条件を分ける表である。
+Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管理、Backup世代はB-04で承認済みである。Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07 Revision 1で承認した値を使うが、実際の契約、Resource作成、Credential発行、Data Uploadは別途明示承認を要する。以下は保存場所、削除の安全境界、外部操作の承認条件を分ける表である。
 
 | Data種別 | System of Recordと保存場所 | Backup対象 | 保持・削除条件 | 暗号化要否と未承認扱い | Owner・Gate |
 | --- | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管
 | User確認済み添付、選択Code Snippet、Diff抜粋、Log抜粋、Screenshot | Secret検査後、User確認を得たものだけControl Serverへ保存。未加工Session、完全Diff、Raw Log、Build ArtifactはLocal Runner | 保存を確定した内容だけArtifact Backupへ含める。削除記録もBackupへ含める | Project合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiBを超える新規保存を拒否し、自動削除しない。終端Taskかつ有効参照がなくなった時点を起点に0〜60日保持、60日目`PENDING_DELETION`、60〜90日猶予、90日目再確認削除とする。参照が戻れば予定を解除し、失敗は`DELETE_FAILED`として本体を保持して翌日再試行する。予定化、解除、成功、失敗、再試行をAuditへ記録する | Artifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化する。BackupはVPS外送信前に別鍵で暗号化し、鍵はVersion付きでRepository、DB、Artifact、Backupへ保存しない | Security担当、Project Admin。B-04 |
 | Audit Event | Control Serverの追記型Audit。Credential、Token、Secret候補、Raw Logを保存しない | DB Backupへ含め、復旧後のEventと復元世代を照合する。Artifact削除記録も含める | Artifact lifecycle AuditはProject存続中に自動削除しない。添付本体削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する | DBとArtifact Volumeの暗号化Storageを使い、Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない | Security担当、運用担当。B-04 |
 | Runner metadata、Runner ID、Owner、Binding、状態、Session参照、Heartbeat・Leaseの履歴 | Bindingと非秘密状態はControl Server。Runner Device Credential、Local Path、Git・AI認証情報、Worktree、Checkpoint、Raw LogはLocal RunnerのKeychainまたはLocal領域 | 非秘密のBinding・状態はDB Backup。Credential Secret、Local Path、Raw LogはControl ServerやBackupへ送らない | Runner削除・Owner権限喪失ではRunnerを停止しCredentialを失効させる。安全停止とAudit後のLocal Credential削除、metadata保持期間は承認済みLifecycleへ従う | Credential、Token、Local PathをControl Serverへ保存しない。鍵管理・削除方式の未承認部分は実装・Releaseを止める | Local Runner実装担当、Security担当。B-04/B-08 |
-| Backup set、世代、整合点、検証結果、復元世代 | DBとArtifactのVPS外Backupを要件とする。宛先・契約先・配置地域・実際の製品はB-07承認前に未確定 | DBとArtifactを同じ整合点で1日1回含め、直近3回の成功世代を保持する。非秘密Metadata、世代、検証結果、削除記録をAuditへ参照付けする | 4世代目の成功後に最古の成功世代を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知し、古いBackupを部分書換えしない。移行・解約手順はB-07承認前に固定しない | BackupはVPS外送信前にB-04の別鍵で暗号化する。鍵はVersion付きでRepository、DB、Artifact、Backupへ保存せず、外部BackupへはB-07の個別承認なしに送らない | 運用担当、Security担当、Product責任者。B-04/B-07 |
+| Backup set、世代、整合点、検証結果、復元世代 | DBとArtifactのVPS外Backup。初期宛先はB-07承認済みのAmazon S3 Standard東京（`ap-northeast-1`）とし、S3 Bucketは公開しない | DBとArtifactを同じ整合点で1日1回含め、直近3回の成功世代を保持する。非秘密Metadata、世代、検証結果、削除記録をAuditへ参照付けする | 4世代目の成功後に最古の成功世代を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知し、古いBackupを部分書換えしない。移行時は暗号化済み3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する | BackupはVPS外送信前にB-04の別鍵で暗号化する。鍵はVersion付きでRepository、DB、Artifact、Backupへ保存せず、個別明示承認なしに外部Backupへ送らない。料金、Data transfer、復元時のRequestは月次確認する | 運用担当、Security担当、Product責任者。B-04/B-07 |
 
 「保持する」と「永久に保持する」は同義ではない。B-04で承認した添付本体Lifecycle以外のDataは、Project削除時の別Decisionがない限り自動削除せず、対象、削除理由、依存参照、Backup反映、Auditを確認できるまで安全側で保持する。Artifact lifecycle AuditとMetadataはProject存続中に自動削除しない。
 
@@ -138,9 +138,9 @@ Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管
 | Gate | 必須Evidenceと合否 | 未承認・未測定・矛盾時の安全側 | 決定者 |
 | --- | --- | --- | --- |
 | `RR-QUALITY` | AC-02、AC-08、AC-10、AC-17、AC-21、20.1の検証Snapshot、Verifier・Evaluator結果、関連Auditが同じRelease Candidateを指す | 一つでも未測定、Version不一致、重大障害、旧実行受理があればRelease不可 | Verifier、Evaluator、Product責任者 |
-| `RR-CAPACITY` | 承認済み容量Profileに対する同時利用、Runner、Scanner、Map、Artifact、APIの測定が完了し、全条件を満たす | Profileまたは閾値が未承認、測定なし、飽和、越境、重複副作用は`BLOCKED`。候補VPSへ合わせて条件を緩めない | 運用担当、Product責任者 |
-| `RR-RECOVERY` | RPO、RTO、Backup頻度、整合点、復元世代、旧実行拒否、DB・Artifact復元、RollbackのEvidenceが承認済み条件を満たす | B-07のBackup先またはRPO/RTOが未承認、復旧試験未測定、照合前に再開可能ならRelease不可 | 運用担当、Security担当、Product責任者 |
-| `RR-DATA-LIFECYCLE` | Request、Evidence、Audit、Runner metadata、Backupの保存場所、B-04承認済みのArtifact容量・保持・削除・暗号化・Key管理・Audit反映を対応付ける | B-04の承認値からの逸脱、測定不足、送信先不明、Secret境界不明なら本番保存とReleaseを開始しない。B-07の外部Backup先が未承認なら外部送信しない | 運用担当、Security担当、Product責任者 |
+| `RR-CAPACITY` | 承認済み容量Profileに対する同時利用、Runner、Scanner、Map、Artifact、APIの測定が完了し、全条件を満たす | Profileまたは閾値が未承認、測定なし、飽和、越境、重複副作用は`BLOCKED`。VPS構成へ合わせて条件を緩めない | 運用担当、Product責任者 |
+| `RR-RECOVERY` | RPO、RTO、Backup頻度、整合点、復元世代、旧実行拒否、DB・Artifact復元、RollbackのEvidenceが承認済み条件を満たし、B-07承認済みのS3 Standard東京（`ap-northeast-1`）を使う | B-08が未承認、RPO/RTOが未承認、B-07の構成・料金・Data配置または外部操作の個別承認が未確認、復旧試験未測定、照合前に再開可能ならRelease不可 | 運用担当、Security担当、Product責任者 |
+| `RR-DATA-LIFECYCLE` | Request、Evidence、Audit、Runner metadata、Backupの保存場所、B-04承認済みのArtifact容量・保持・削除・暗号化・Key管理・Audit反映を対応付け、Backupは非公開・送信前暗号化・同一世代条件を満たす | B-04の承認値からの逸脱、測定不足、送信先不明、Secret境界不明、B-07承認値との不一致、個別承認なしの契約・Resource作成・Data Uploadなら本番保存とReleaseを開始しない | 運用担当、Security担当、Product責任者 |
 | `RR-RUNNER-DISTRIBUTION` | B-06承認済みの正式配布入口、Apple Silicon／macOS 26.x対応、Version付きZIP、Node.js 24 runtime同梱、checksum、Developer ID署名、Apple notarization成功、User scope lifecycle、LaunchAgent、Pairing、失敗時の安全停止を対応付ける | 未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗、User scope外の導入、証明書Private Keyの不適切な保存は公開・有効化不可。実署名、notarization、Upload、Keychain、LaunchAgent操作を明示承認なしに実行しない | 運用担当、Local Runner実装担当、Security担当、Product責任者 |
 | `RR-RUNNER-TIMING` | B-08の現行値または改訂値を明示し、Heartbeat、OFFLINE、Lease停止、正常停止、強制終了、再接続を実測する | B-08がOPEN、測定なし、旧Execution受理、別Runner移行、停止不能なら正式なEnd-to-End Gateを通さない | Local Runner実装担当、運用担当、Product責任者 |
 | `RR-AUDIT` | 対象Event、共通項目、Project別閲覧権限、再送一度性、拒否、失効、削除・復旧のAuditを確認する | Event欠落、権限越境、秘密情報保存、削除の追跡不能はRelease不可 | Security担当、運用担当 |
@@ -151,7 +151,7 @@ Release Readinessは、20章の受け入れ結果、三回連続Demo、Project�
 
 - GateのEvidenceはRelease Candidate、基準Commit、Test Plan、決定Version、復元世代を固定して評価する。
 - Feature Freeze後に修正した場合、関連する回帰Test、復旧試験、Demo、Audit確認を再実行する。
-- B-07、B-08が`OPEN`のままなら、対応する外部ResourceまたはRunner timingのGateを`BLOCKED_UNAPPROVED`から`PASS`へ手動変更しない。B-04は承認済み値と測定Evidenceが一致した場合だけ`PASS`候補とする。
+- B-08が`OPEN`のままなら、Runner timingのGateを`BLOCKED_UNAPPROVED`から`PASS`へ手動変更しない。B-07は承認済みの構成・価格・Data配置・Domain・Backup条件を使うが、契約、Resource作成、Credential発行、Data Upload、外部設定変更のEvidenceがない状態をRelease Backup成功や`PASS`と扱わない。B-04は承認済み値と測定Evidenceが一致した場合だけ`PASS`候補とする。
 - Scope変更で条件を満たす場合も、対象機能、受け入れ条件、Demo、公開形態への影響を記録し、別の承認を得る。
 
 ## 8. ACと関連要件のCoverage
@@ -172,8 +172,8 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 ### 9.1 文書と決定記録の検査
 
 1. 各表の行に、対象、測定方法、合格条件、不合格・未定義時、決定者、Releaseへの影響があることを確認する。空欄は`BLOCKED_UNMEASURED`とする。
-2. `open-decisions.md`のB-03〜B-06が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-07〜B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。B-06の承認は実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を意味しない。
-3. 本表に現れる具体的な数値は、要件記載の現行初期値、B-04の承認値、またはACの明記値として出典を持つことを検索し、B-07の候補VPSや外部条件と混同していないことをReviewする。出典のない数値、料金、保持期間、RPO、RTO、容量値は削除する。
+2. `open-decisions.md`のB-03〜B-07が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。B-07の承認は契約、Resource作成、支払情報登録、Credential発行、Backup Data Upload、外部設定変更の実行許可を意味しない。B-06の承認も実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を意味しない。
+3. 本表に現れる具体的な数値は、要件記載の現行初期値、B-04またはB-07の承認値、またはACの明記値として出典を持つことを検索し、B-07の2 GB／4 GB構成、Domain価格、S3料金は承認済みの選択条件である一方、契約・購入直前の再確認を不要にするものではないことをReviewする。出典のない数値、料金、保持期間、RPO、RTO、容量値は削除する。
 4. `PASS`と`BLOCKED_UNAPPROVED`、`ACTIVE`と`REVOKED`、現行復元世代と旧復元世代、保存済みAuditと削除済みAuditが同時に成立していないことを検査する。相互排他的な状態が同時に存在する場合は`INCONCLUSIVE`として停止する。
 5. 同じData種別のSystem of Record、Backup範囲、削除起点、暗号化要否が複数表で矛盾しないことを照合する。矛盾を補正せず、運用・Security・Product責任者へ返す。
 
@@ -197,7 +197,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 | B-04 | Artifact容量上限、Metadata・添付・Auditの保持、削除起点・猶予・監査、保存時暗号化、鍵管理、Backup頻度・成功世代・削除記録反映 | 承認済み値を`RR-DATA-LIFECYCLE`、`RR-CAPACITY`、`RR-RECOVERY`と影響Ticketへ適用する。Project合計1 GiB、添付25 MiB、構造化Artifact1 MiB、0〜60日保持・60〜90日猶予・90日目削除、AES-256-GCM、別鍵Backup、直近3成功世代、手動復元を測定する |
 | B-05 | 通常ProjectのGit自動化初期値、OFF時の手動経路、Commit→Push→Draft PRの順序、Snapshot照合・Operation ID・再送・Audit・安全停止 | 承認済み値を`AC-13`、`20.1`、`RR-QUALITY`と影響Ticketへ適用する。通常Projectは三操作OFF、Demo Projectは三操作ON、三設定は独立、OFFでも同じFinalizerを手動実行可能とし、自動／手動でSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する。前段完了後だけ後段を許可し、明示設定前の自動Git書込み、後段設定による前段迂回、Taskごとの追加Human Gateを認めない |
 | B-06 | Runner配布入口、対応環境、Version付きZIP、Node.js 24 runtime、checksum、署名・notarization、証明書Private Key、User scopeのinstall・手動更新・uninstall、LaunchAgent、Pairing、安全停止 | 承認済み値を`AC-17`、`20.1`、`RR-RUNNER-DISTRIBUTION`と影響Ticketへ適用する。Apple Silicon／macOS 26.x限定、Developer ID Application署名、各Versionのnotarization成功確認、運用担当のKeychain／Offline recovery copyだけでのPrivate Key管理、旧Version・旧state保持を含む安全停止を確認する。実署名、notarization送信、Upload、実Keychain／LaunchAgent操作は個別承認と対象・Data・副作用の確認後に行う |
-| B-07 | VPS、Domain、外部Backup先、契約先、配置地域、料金、移行・解約、外部Backupの作成先 | Provider、Domain、料金、外部Resourceを選択・作成・接続しない。承認済み試験環境がなければ復旧仕様のSynthetic Testだけを行い、Release Backup成功とは扱わない |
+| B-07 | VPS、Domain、外部Backup先、契約先、配置地域、料金、移行・解約、外部Backupの作成先 | KAGOYA CLOUD VPS Ubuntu Server 24.04 LTSの2 GB初期構成、2 GB不合格時の4 GB再検証、Porkbun `awop.app`の購入直前Gate、Amazon S3 Standard東京（`ap-northeast-1`）の非公開・送信前暗号化・料金条件を測定・Reviewへ適用する。承認済み試験環境がなければ復旧仕様のSynthetic Testだけを行い、契約、Resource作成、Credential発行、Backup Data UploadなしにRelease Backup成功とは扱わない |
 | B-08 | Heartbeat、OFFLINE、Lease更新不能、停止猶予、実測条件、安全余裕、AC-08の正式合否 | 要件記載の現行初期値を測定入口として記録するだけにし、改訂値を推測しない。実測・承認・正式E2E確認がそろうまで`RR-RUNNER-TIMING`を通過させない |
 
 承認されたB項目は、管理簿、要件、Ticket、Test、Runbook、決定表へ同じ変更で反映し、Decision Hashと承認Evidenceを確認してからGateを再評価する。承認履歴だけを更新して本表のGateを開けない。
@@ -207,4 +207,4 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 - 本表は`AWOP-13-07`、`AWOP-09-08`、`AWOP-09-10`、`AWOP-10-03`、`AWOP-10-08`、`AWOP-12-05`の測定・Review入口として使う。Verifier、Evaluator、Audit、容量、Backup、保持処理を実装しない。
 - AI Worker、Supervisor、Verifierは承認者にならない。決定責任者、運用担当、Security担当、Product責任者の役割を入れ替えない。
 - 外部VPS、Domain、Backup、Mail、Code Signing、監視サービスへの接続、契約、Resource作成は本表の範囲外であり、別途対象、操作、Data、影響範囲を示したユーザー承認を必要とする。
-- CoordinatorはAC Coverage、B-07〜B-08など未承認値のFallback、B-03〜B-06承認値の適用、Data種別ごとの所有、復旧の整合点、Release GateをReviewし、承認または要件変更があれば新しいSummaryへ記録する。
+- CoordinatorはAC Coverage、B-07の構成・価格・Data配置・Domain条件との不一致時の再決定、B-08など未承認値のFallback、B-03〜B-07承認値の適用、Data種別ごとの所有、復旧の整合点、Release GateをReviewし、承認または要件変更があれば新しいSummaryへ記録する。

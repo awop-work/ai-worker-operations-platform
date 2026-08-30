@@ -24,8 +24,8 @@
 
 ## 受け入れ条件
 
-- [ ] B-07で未承認の外部Backup先、契約先、配置地域、製品を固定しない
-- [ ] 外部保存を承認なしに実行しない
+- [ ] B-07 Revision 1で承認したAmazon S3 Standard東京（`ap-northeast-1`）以外の外部Backup先、契約先、配置地域、製品を追加・変更しない
+- [ ] B-07の宛先・Data範囲・費用・副作用の個別明示承認なしに外部保存を実行しない
 - [ ] 定期検査で破損を検出できる
 - [ ] B-04の成功世代保持、失敗時保持、削除記録再適用、別鍵暗号化を満たす
 
@@ -33,3 +33,9 @@
 
 - [ ] 保持世代削除／破損否定Test
 - [ ] B-04の3成功世代、4世代目削除、失敗保持、部分書換え禁止、削除記録、手動復元のTest
+
+## B-07反映
+
+外部BackupはAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`に限定する。保存料金、Request料金、Data transfer、復元時のRequestを月次確認し、S3 Bucketは公開しない。送信前にB-04の別鍵で暗号化し、S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない。
+
+本Ticketで契約、Bucket作成、IAM・Credential発行、Backup Data Upload、削除、外部設定変更は行わない。Backup先を移行する場合は暗号化済み3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する。
