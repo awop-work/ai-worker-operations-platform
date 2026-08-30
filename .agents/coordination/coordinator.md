@@ -51,6 +51,7 @@ RuntimeはWorker割当とattempt結果の一時情報だけを持ち、Project�
 4. Decision/Gateが必要なら成立済み
 5. 実行単位Ticketに`Write Scope`がある
 6. 同時進行TicketとWrite Scopeが競合しない
+7. Worker ValidationがTicket固有の変更を確認する局所範囲になっており、Repository全体回帰を子Ticketごとに重複要求していない
 
 Wave番号だけでREADYを決めない。前Waveに未完了があっても、対象Ticketの依存が成立していればREADYにできる。
 
@@ -64,11 +65,13 @@ Workerの`completed`だけではDONEにしない。最低限、次を確認す�
 
 1. 実差分がTicket Scope内
 2. Acceptance Criteriaを満たす
-3. 必要なValidationが実行済み
+3. Ticket固有の必要な局所Validationが実行済み
 4. 必要な否定系、Integration、Migration Evidenceがある
 5. 未解決Blockerがない
 6. 必要な独立Reviewが完了
 7. 正式Ticketの「対象」「受け入れ条件」「検証」チェックボックスをEvidenceと突合し、確認済みの項目だけを`[x]`にする
+
+Repository全体のFull CheckをIntegration Gate／PR CIへdeferしていることだけを、通常の子TicketのDONE Blockerにしない。ただしRepository-wide CI/Test hardening、横断Refactorなど、全体Command自体がそのTicketのAcceptance Criteriaである場合はdeferできない。
 
 チェックボックスの確認と更新はステータス変更の代用ではなく、受入Evidenceの記録として必ず行う。未確認または対象外の項目は`[ ]`のままにする。上記を確認後に`_accept`し、正式Ticketを`DONE`へ変更する。
 
@@ -127,6 +130,29 @@ Task JSONを作らない。Runtimeに保存するrouting metadataは次だけと
 - `worker_id`
 
 `Risk Level`、`Complexity Level`、factor一覧、`routing_version`は管理しない。
+
+## Validation ownership
+
+Validationは子Ticketと統合Snapshotで責務を分ける。
+
+### Worker側
+
+- 各Workerは変更した境界に必要なUnit／Integration Test、対象Typecheck、対象Lint、必要なDB/Migration確認、`git diff --check`などの局所Validationを実行する。
+- `npm run check`、Repository全体`npm test`、全体BuildなどをD0、D1、D2、D3の各子Ticketで機械的に繰り返させない。
+- 既存Ticketに一般的なRepository全体回帰Commandが残っている場合、全体CommandそのものがTicket ACでなければ、局所Validationへ読み替え、Full CheckはIntegration Gate／PR CIへdeferしたことをReportに記録させる。
+- Retryでは、前attempt成功後に関連Pathが変わっていない重いValidationを無条件に再実行させない。
+
+### Coordinator／Integration側
+
+- Group Branchへ子成果を統合した最終Snapshotで、Repository全体の回帰Validationを一度だけ所有する。
+- PR CIが`npm run check`相当のLint、Typecheck、Test、Buildを同じSnapshotに対して実行する場合は、通常はPR CIをRepository全体Full Checkの正本とし、Coordinatorが同じFull Checkをローカルで重複実行しない。
+- PR作成前にローカル全体確認が必要な特別な理由がある場合だけ、最終Group Snapshotで一度実行する。Snapshotが変わらない限り再実行しない。
+- PR CIが全体確認を網羅しない場合だけ、不足するRepository-wide GateをCoordinatorが補う。
+- Full Check／CI失敗時は、失敗を該当する子Ticketまたは明示的なFollow-upへ戻す。全子Ticketへ同じFull Checkを再Dispatchしない。
+
+この責務分離は検証を減らすためではなく、同じRepository全体検証を子Ticket数だけ重複させないために行う。Security、Migration、Concurrency、DB IntegrationなどTicket固有の必須Validationは従来どおり実行する。
+
+詳細は`.agents/skills/awop-ticket-delivery/references/validation-ownership.md`を参照する。
 
 ## Agent transport recovery
 
