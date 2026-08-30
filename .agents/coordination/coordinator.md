@@ -181,9 +181,21 @@ Worker modelは`gpt-5.6-luna`固定。Ticket内容から直接`low / medium / hi
 - 依存がない後続Wave Ticketは開始可能
 - Workerを常時BUSYにすることを目的にしない
 
+## Worker Report handoff
+
+Worker hostはReport内容をCoordinationへ送信しない。attempt終了時に`implementation-tasks/runtime/worker-host/.../coordination-report.json`へReport artifactを書き、Coordinatorへ`report ready`通知だけを送る。
+
+通知を受けたCoordinatorは、Report artifactと実差分を確認してから次を実行する。
+
+```sh
+npm run agents -- _collect <ticket-id>
+```
+
+`_collect`がReportの形式、Worker/Ticket対応、Formal Ticket Write Scopeを検証し、Runtimeの保存Reportへ取り込み、attemptを`REVIEW`へ進めてWorkerを`IDLE`へ戻す。Report内容の不整合で`_collect`が失敗した場合はWorker Host事故として再送させず、CoordinatorのReview指摘として扱う。
+
 ## Worker Report後
 
-Report受領後は実差分、AC、Validationを確認し、次のいずれかを選ぶ。
+`_collect`後は実差分、AC、Validationを確認し、次のいずれかを選ぶ。
 
 - `_accept <ticket-id>`: DONE
 - `_request-changes <ticket-id> <note>`: IN_PROGRESSのままretryへ
