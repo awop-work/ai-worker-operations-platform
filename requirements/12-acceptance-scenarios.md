@@ -86,6 +86,8 @@ Runner再接続後、Checkpoint、Worktree、操作履歴の安全を確認し�
 
 切断中にTaskがCancelされた場合は再開しない。Control Serverは切断前のExecutionを無効化してClaimとLeaseを解放する。未確認のGit外部操作がなければChange Reservationも解放する。Runnerは再接続時に残っているプロセスを終了してWorktreeを破棄対象にする。
 
+Cancel済みTaskを持つRunnerの再接続後ローカル整理は、旧ExecutionのAI CLI、Test、Build、Repository由来Commandのprocess groupを終了して消滅を確認し、stale ResultとTask再開を拒否してからWorktreeを破棄対象として記録する。再接続直後に1回、失敗時は5秒固定間隔で3回、合計4 attemptまで実行する。再試行中と上限到達後は接続を維持してRunnerを`PAUSED`とし、新しいTask受領と`AVAILABLE`遷移を拒否する。上限後は`CANCEL_CLEANUP_FAILED`を記録し、Heartbeat、状態表示、手動再試行だけを許可する。全段階の完了確認後だけ`AVAILABLE`へ戻せる。画面には失敗段階、安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名だけを示し、絶対Path、Raw Log、Command出力、Secretを表示しない。操作は「再試行」と「手順を表示」に限定する。
+
 ### AC-09 Baseline Map <!-- awop-requirement-id: REQ-12-20-09 -->
 
 既存Repositoryを登録すると、Project Adminは初期解析を開始できる。
@@ -115,6 +117,10 @@ Control ServerはRepository識別子、Map、Commit SHA、許可範囲、構造�
 ユーザーがCode Snippet、Diff抜粋、Log抜粋、Screenshotを選択した場合、送信前に内容を表示して確認を求める。
 
 ユーザーが共有を確定すると、Control Serverは添付内容を保存し、共有者、対象Task、種別、日時を監査記録へ追加する。
+
+Project合計Quotaは`1 GiB`、User確認済み添付は1件`25 MiB`、構造化Artifactは1件`1 MiB`とする。上限到達時は新規保存を拒否して自動削除せず、完了必須Artifactを保存できないTaskは完了させない。完全Diff、Raw Log、Build Artifact、AI CLIの未加工Session出力はQuotaとBackup対象から除外する。
+
+添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、DBとArtifact Volumeは暗号化Storageを使う。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない。構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。
 
 テキストから既知形式のSecret候補を検出した場合、Control Serverへ送信しない。
 
@@ -214,6 +220,8 @@ Control ServerをBackupから復元すると、復元世代を更新し、復元
 
 Browser利用者は再ログインする。Runner OwnerがWebから既存Runnerを再認証すると、Runner IDを維持したまま新しいRunner Device Credentialを発行できる。
 
+DBとArtifactは同じ整合点で1日1回Backupし、直近3回の成功世代を保持する。4世代目の成功後に最古の成功世代を削除し、Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う。個別Artifact復元、User向け復元、自動復元は追加しない。
+
 ### AC-18 Cancel Review <!-- awop-requirement-id: REQ-12-20-18 -->
 
 Cancel時に、未確認のGit外部操作または検証Snapshotとの差異を検出した場合、TaskをCANCELINGに保ち、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Executionを無効化してLeaseを解放するため、Cancel ReviewはRunnerの実行枠を消費しない。
@@ -225,6 +233,8 @@ Cancel Reviewには「変更を残す」と「キャンセルする」だけを�
 「キャンセルする」を選ぶと、未統合のopen PRをCloseしてTask専用Remote Branchを削除する。基準Branchへ統合済みの場合はRevert用Requestを作成し、Revert統合後に元TaskをCANCELEDとする。
 
 Remoteの状態を確認できるまで、TaskをCANCELINGに保ってChange Reservationを解放しない。Cancel ReviewからHuman Gateへの選択肢は表示しない。
+
+Cancel ReviewのRemote確認と二択は別Workflowであり、B-03の再接続後ローカル整理にPR Close、Remote Branch削除、Revert、Worktree自動削除、Task retry、新しいCheckpoint・Test・Diff作成を含めない。
 
 ### AC-19 Supervisorの実行先 <!-- awop-requirement-id: REQ-12-20-19 -->
 
@@ -275,3 +285,5 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 - Control ServerまたはRunnerの再起動後、Worktree、Checkpoint、Remoteを確認してから安全に停止または再開できる
 - AI CLIとTest Commandは、Task用Worktreeの外や不要な認証情報へアクセスできない
 - BackupからDBとArtifactを復旧し、復旧前のRunner接続や実行結果を無条件に受け付けない
+- Artifact保存がProject合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiBを超える場合は新規保存を拒否し、自動削除やTaskの強制完了を行わない
+- 添付本体の削除予定、解除、成功、失敗、翌日再試行をAuditへ記録し、Project存続中のArtifact Metadataとlifecycle Auditを自動削除しない

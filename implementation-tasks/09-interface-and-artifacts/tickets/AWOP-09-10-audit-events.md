@@ -3,40 +3,45 @@
 - 状態：TODO
 - 優先度：P0
 - 見積もり：10人日
-- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-10、AC-13、AC-18、AC-20、AC-21
-- 依存：AWOP-13-07、AWOP-02-07
+- 依存：AWOP-13-07、AWOP-02-07、B-04 Revision 1
 
 ## 目的
 
-重要な状態変更と外部書き込みを、一つの共通Schemaで追跡できるようにする。
+重要な状態変更と外部書き込みを、一つの共通Schemaで追跡し、B-04で承認されたArtifact lifecycleのAuditをProject存続中保持できるようにする。
 
 ## 対象
 
 - [ ] Event ID、Project、Actor、Subject、Task、Execution、Operation、結果、時刻を保存する
 - [ ] 要件16.4の必須Eventを各Domainから受け付ける
+- [ ] B-04の削除予定化、予定解除、削除成功、削除失敗、削除再試行をAuditへ追記する
+- [ ] 添付本体削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由をAuditと関連Metadataで追跡する
 - [ ] Project権限付きの検索と詳細表示を実装する
 
 ## 対象外
 
 - 汎用BI基盤
-- 未決定の保持期間を独断で固定すること
+- B-04で承認済みのArtifact lifecycleを変更すること
+- B-07で未承認の外部Backup先、契約先、製品を固定すること
 
 ## 受け入れ条件
 
 - [ ] 認可拒否、Credential失効、Git操作、Artifact共有、Cancelを追跡できる
 - [ ] Audit Eventを通常の更新APIで上書きできない
 - [ ] 他ProjectのAuditと対象Entityの存在を取得できない
+- [ ] B-04のArtifact lifecycle AuditをProject存続中に自動削除しない
 
 ## 検証
 
 - [ ] 必須Eventの契約Test
 - [ ] Append-onlyとProject ScopeのIntegration Test
 - [ ] SecretとRaw Payloadの非記録Test
+- [ ] B-04 lifecycle Auditの予定化、解除、成功、失敗、再試行と削除後MetadataのTest
 
 ## 実装メモ
 
-初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。
+初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。B-04のProject削除時の保持・消去は別Decisionとし、B-07の外部Backup先は固定しない。
 
 ## 分割済み子チケット
 

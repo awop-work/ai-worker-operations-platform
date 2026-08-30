@@ -75,6 +75,28 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
 B-07はRegistrar、契約先、料金、Data地域、VPS事業者、Backup先などの外部Resource条件を引き続き未承認とする。
 
+#### B-03 承認済み決定
+
+B-03 Revision 1は、Product責任者が2026-08-30T19:23:00Zに決定し、Local Runner実装担当と運用担当が必須Reviewを完了した。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+
+- 対象：Cancel済みTaskを持つRunnerが再接続した際のローカル後処理。旧ExecutionのAI CLI、Test、Build、Repository由来Commandのprocess groupを終了して消滅を確認し、stale Resultと再開を拒否し、Task用Worktreeを破棄対象として記録する
+- 実行回数：再接続直後に1回実行し、失敗時は5秒固定間隔で3回再試行する。合計4 attemptとする
+- 失敗時：再試行中と上限到達後はRunner接続を維持してAvailabilityを`PAUSED`にし、新しいTask受領と`AVAILABLE`遷移を拒否する。上限後の理由Codeは`CANCEL_CLEANUP_FAILED`とする。Heartbeat、状態表示、手動再試行は許可し、全段階の完了確認後だけ`AVAILABLE`へ戻せる
+- 画面：Titleは「Cancel後のローカル整理を完了できませんでした」とする。失敗段階、安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名を示し、絶対Path、Raw Log、Command出力、Secretを表示しない。操作は「再試行」と「手順を表示」に限定する
+- 解除手順：process終了失敗ではRunner再起動、必要ならMac再起動、Worktree破棄対象化失敗ではDisk、Repository access、Permission確認を案内する。解消しなければ診断IDとVersionを運用担当へ渡す
+- 対象外：Worktree自動削除、PR Close、Remote Branch削除、Revert、Task retry、新しいCheckpoint・Test・Diff作成
+
+#### B-04 承認済み決定
+
+B-04 Revision 1は、運用担当が2026-08-30T19:23:00Zに決定し、Security担当とProduct責任者が必須Reviewを完了した。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+
+- 保存対象：Control Serverへ保存するのは構造化ArtifactとUser確認済み添付だけとする。完全Diff、Raw Log、Build Artifact、未加工SessionはLocal Runnerに置き、QuotaとBackup対象から除外する
+- Quota：Project合計`1 GiB`、User確認済み添付1件`25 MiB`、構造化Artifact1件`1 MiB`。上限到達時は新規保存を拒否して自動削除せず、完了必須Artifactを保存できないTaskは完了させない
+- 保持と削除：構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持、60日目に`PENDING_DELETION`、60〜90日は30日の猶予、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、翌日に再試行する。予定化、解除、成功、失敗、再試行をAuditへ追記し、添付本体削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する
+- 暗号化と鍵：DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、BackupはVPS外送信前に別鍵で暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理する。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
+- Backupと復元：DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持し、4世代目の成功後に最古を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めず、削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う
+- 対象外：Download／Export、個別Artifact復元、User向け復元、自動復元、強制削除、外部KMS。外部Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07に残す
+
 ### 21.3 ハッカソン後に決定する項目
 
 | ID | 決定項目 | 初期リリースの代替動作 |

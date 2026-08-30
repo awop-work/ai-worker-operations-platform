@@ -56,6 +56,18 @@ flowchart TB
     DIFF -->|ある| REVIEW
     REVIEW --> KEEP --> WORKFLOW
     REVIEW --> DROP --> REMOTE --> CONFIRM --> CANCELED
+
+    CLEANUP["Cancel済みTaskの<br/>再接続後ローカル整理"]
+    ATTEMPT["直後1回、失敗時5秒間隔で3回<br/>合計4 attempt"]
+    CLEANUP_CHECK{"全段階完了?"}
+    PAUSED["Runner接続維持・PAUSED<br/>新TaskとAVAILABLEを拒否"]
+    CLEANUP_FAILED["CANCEL_CLEANUP_FAILED<br/>手動再試行のみ"]
+    AVAILABLE["全段階完了後だけAVAILABLE"]
+    CANCELED --> CLEANUP --> ATTEMPT --> CLEANUP_CHECK
+    CLEANUP_CHECK -->|完了| AVAILABLE
+    CLEANUP_CHECK -->|失敗・残りあり| ATTEMPT
+    CLEANUP_CHECK -->|上限到達| CLEANUP_FAILED --> PAUSED
+    PAUSED -->|手動再試行| ATTEMPT
 ```
 
 ## 10. 競合判定と排他制御 <!-- awop-requirement-id: REQ-07-10 -->
@@ -299,7 +311,7 @@ Cancel Reviewの選択肢は「変更を残す」と「キャンセルする」�
 
 「変更を残す」を選ぶとCancel処理を取り消し、Taskを通常のWorkflowへ戻す。未統合の変更は必要な工程から新しいExecutionで再開し、統合済みの変更はRemote上の内容を再検証する。Task Contractの変更が必要な場合は、通常の再承認規則を適用する。
 
-「キャンセルする」を選んだ場合、未統合ならopen PRをCloseし、Task専用Remote Branchを削除する。基準Branchへ統合済みならRevert用Requestを作成し、Revertが基準Branchへ統合された後に元TaskをCANCELEDとする。いずれもRemoteの状態を確認できるまでCANCELINGとChange Reservationを維持する。
+「キャンセルする」を選んだ場合、未統合ならopen PRをCloseし、Task専用Remote Branchを削除する。基準Branchへ統合済みならRevert用Requestを作成し、Revertが基準Branchへ統合された後に元TaskをCANCELEDとする。いずれもRemoteの状態を確認できるまでCANCELINGとChange Reservationを維持する。これらはCancel Reviewで選択した別Workflowであり、B-03の再接続後ローカル整理には含めない。
 
 Cancel ReviewからHuman Gateへの分岐は設けない。Task Assigneeは必要に応じてチーム内で確認し、二つの選択肢のどちらかを選ぶ。
 
@@ -324,9 +336,11 @@ Claim成立後からDONE確定前までは、Task AssigneeとProject AdminがTas
 
 アプリ内にはCancel申請やSupervisorによるCancel提案の専用Workflowを設けない。権限を持つユーザーはチーム内の取り決めに基づいてCancelを実行する。
 
-Runnerが接続中の場合、無効化したExecutionのAI CLIとCommandを強制終了する。終了後はRunnerを再びAVAILABLEにできる。
+Runnerが接続中の場合、無効化したExecutionのAI CLIとCommandを強制終了する。Cancel済みTaskのRunnerは、再接続後にB-03のローカル整理を実行し、全段階の完了を確認した後だけRunnerを再びAVAILABLEにできる。
 
-Runnerがオフラインの場合も中央側のClaimとLeaseを解放し、RunnerはOFFLINEのまま保持する。Local RunnerはLeaseを60秒間更新できなければ旧processの停止を開始する。再接続時は無効化したExecutionのプロセス終了を確認し、Worktreeを破棄対象にするまで新しいTaskを受領できない。
+Runnerがオフラインの場合も中央側のClaimとLeaseを解放し、RunnerはOFFLINEのまま保持する。Local RunnerはLeaseを60秒間更新できなければ旧processの停止を開始する。再接続時は無効化したExecutionのAI CLI、Test、Build、Repository由来Commandのprocess group終了と消滅を確認し、stale ResultとTask再開を拒否し、Worktreeを破棄対象として記録するまで新しいTaskを受領できない。再接続直後に1回、失敗時は5秒固定間隔で3回、合計4 attemptまで整理を行う。
+
+ローカル整理の再試行中と上限到達後はRunner接続を維持してAvailabilityを`PAUSED`にする。上限到達後の理由Codeは`CANCEL_CLEANUP_FAILED`とし、新しいTask受領と`AVAILABLE`遷移を拒否する。Heartbeat、状態表示、手動再試行は許可するが、Ownerが原因を解消して全段階の完了を確認するまで`AVAILABLE`へ戻せない。ローカル整理ではWorktree自動削除、PR Close、Remote Branch削除、Revert、Task retry、新しいCheckpoint・Test・Diff作成を行わない。
 
 Runnerが恒久的に復帰しない場合も、CANCELEDにしたTaskとQueueを待機させない。実装を続ける場合は新しいTaskを作成し、別Runnerへ自動移行しない。
 

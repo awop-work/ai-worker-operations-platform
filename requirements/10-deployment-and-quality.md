@@ -64,7 +64,11 @@ TLS証明書はCaddyを使って取得、更新する。
 
 DBとArtifactはVPS外へバックアップする。
 
-VPS事業者、Registrar、契約先、料金、Data地域、バックアップ先はB-07で未承認であり、契約前に最新情報を確認する。
+DBとArtifactは同じ整合点で1日1回Backupする。直近3回の成功世代を保持し、4世代目の成功後に最古の成功世代を削除する。Backupが失敗した場合は既存の最終成功世代を削除せず、異常を通知する。
+
+BackupはVPS外へ送信する前に別鍵で暗号化する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録はBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。
+
+VPS事業者、Registrar、契約先、料金、Data地域、バックアップ先、実際に使うStorage／Backup製品はB-07で未承認であり、契約前に最新情報を確認する。B-04で承認した暗号化、Backup頻度、成功世代、削除記録の扱いは、外部Resourceの選定とは分離する。
 `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 
 ### 17.2 実装上の前提
@@ -82,6 +86,8 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 - Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
 - AI CLIとTest CommandへTaskに不要な認証情報を渡さない
 - BrowserとRunnerの通信をTLSで保護し、権限、承認、外部Git操作、Runner失効、Cancelを監査する
+- DBとArtifact Volumeは暗号化Storageを使い、添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理する
+- Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
 
 ### 18.2 整合性
 
@@ -97,6 +103,7 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 - 再起動、Runner切断、Backup復元後は、Checkpoint、Worktree、Local Git、Remoteを照合するまで新しい実行と外部書き込みを止める
 - Runner切断時もWorktreeと差分を保持し、別Runnerへ自動移行せず、新しいExecutionとして再開する
 - DBとArtifactをBackupから復旧でき、WAITINGの解除条件、再開工程、照合結果を保存する
+- 復元は障害復旧時に運用者が手動実行する。本番公開前に復元Testを一度行う。個別Artifact復元、User向け復元、自動復元、復元UIは初期リリースに含めない
 
 Control ServerをBackupから復元するたびに新しい復元世代を発行する。Command、Result、Event、Artifactには復元世代を対応付け、現在と異なる世代の更新を拒否する。
 

@@ -55,6 +55,8 @@ Dashboardは、Taskの一覧と次の実行判断に必要な情報を表示す�
 - WAITINGの理由、次に操作するユーザー、再開可否
 - 最新Artifact、検証結果、Runner再接続の状態
 - 権限とTask状態に応じたCancel操作と影響確認
+- Cancel後のローカル整理に失敗した場合のTitle、失敗段階、安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名。絶対Path、Raw Log、Command出力、Secretは表示しない
+- Cancel後の失敗画面の操作は「再試行」と「手順を表示」に限定し、全段階の完了前にRunnerをAVAILABLEへ戻さない
 - Mapの初期化状態と更新状態
 
 進捗率の算出方法は未決定とする。
@@ -137,8 +139,9 @@ Local Runnerは、Providerとの暗号化通信を後から検査する方式に
 - Task Impact、Task Summary、調査結果、判断根拠、構造化したTest結果
 - Repository識別子、Branch名、Commit SHA、PR番号などのGit MetadataとIntegration Evidence
 - ArtifactのMetadataと、ユーザーが共有を確定した添付内容
+- Artifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、body stateなどのArtifact lifecycle Metadata
 - Validation結果
-- Audit Event
+- Audit Event。Artifact lifecycleの予定化、解除、削除成功、削除失敗、再試行を含む
 
 ### 16.2 Local Runnerへ保持する情報
 
@@ -154,6 +157,8 @@ Local Runnerは、Providerとの暗号化通信を後から検査する方式に
 - Raw LogとBuild Artifact
 - 共有を確定していないCode SnippetとScreenshot
 
+完全なCode Diff、Raw Log、Build Artifact、未加工Session出力はControl ServerのQuotaおよびBackup対象に含めない。
+
 ### 16.3 Artifactの内容
 
 Control Serverは、Task Summary、調査結果、判断根拠、構造化したTest結果、再現結果、推定原因を自動送信のArtifactとして保存する。
@@ -163,6 +168,14 @@ Control Serverは、Task Summary、調査結果、判断根拠、構造化した
 Taskが既存のコード要素へ与える影響は、Artifact内へ相対PathやSymbolを複製せず、Task ImpactからMap Node IDを参照する。
 
 完全なCode Diff、Raw Log、Build Artifact、AI CLIの未加工Session出力はLocal Runnerへ保持し、自動送信しない。
+
+Control Serverへ保存するのは構造化ArtifactとUser確認済み添付だけとする。Project合計Quotaは`1 GiB`、User確認済み添付は1件`25 MiB`、構造化Artifactは1件`1 MiB`とする。上限到達時は新規保存を拒否し、自動削除せず、完了必須Artifactを保存できないTaskは完了させない。
+
+構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持し、60日目に`PENDING_DELETION`、60〜90日は30日の猶予とし、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、削除済みと記録せず翌日に再試行する。強制削除機能は初期リリースに含めない。
+
+添付本体を削除した後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する。Download／Exportなど未定義の利用機能、個別Artifact復元、User向け復元、自動復元、復元UIは追加しない。
+
+DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、BackupはVPS外送信前に別鍵で暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理し、Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない。
 
 Artifactを作成できるユーザーは、選択したCode Snippet、Diff抜粋、Log抜粋、Screenshotを明示操作で共有できる。
 
@@ -195,5 +208,6 @@ Control Serverへ保存した添付内容は、Artifact閲覧権限を持つProj
 - Mapの作成、編集、確定、Version更新
 - Commit、Push、PRなどのGit操作
 - Artifactの作成、変更、削除
+- 添付本体の削除予定、予定解除、削除成功、削除失敗、翌日再試行
 - Runnerの登録、失効
 - Cancelと恒久Runner喪失時の処理
