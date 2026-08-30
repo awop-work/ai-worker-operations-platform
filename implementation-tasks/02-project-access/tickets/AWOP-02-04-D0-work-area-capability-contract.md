@@ -1,6 +1,7 @@
 # AWOP-02-04-D0: Work Area／Capability契約Schema
 
-- 状態：DONE
+- 状態：CANCELED
+- 統合履歴：PR #42でD0実装を受入後、AWOP-13-14のB-02廃止決定により現行実装対象から取消し。受入当時のEvidenceとチェック済み項目は履歴として保持する
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.4

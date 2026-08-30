@@ -64,9 +64,9 @@ Project数が増えてもProjectごとにVPSを増やさず、同じControl Serv
 
 | Role | 既定の責務 |
 | --- | --- |
-| Project Admin | メンバー、Project設定、Role、操作権限、Capability、初期Baseline Mapの確定、複数Taskの優先順位を管理 |
+| Project Admin | メンバー、Project設定、Role、操作権限、初期Baseline Mapの確定、複数Taskの優先順位を管理 |
 | Member | 許可されたRequest作成、Task受領、実行、閲覧を行う |
-| Viewer | 閲覧のみを行い、Taskは実行しない |
+| Viewer | 閲覧のみ。Request／Taskの作成、割当、受領、実行はできない |
 
 Project作成者にはProject Adminを付与する。
 
@@ -82,58 +82,19 @@ Project Adminより上位のアプリ内Roleは設けない。
 
 デプロイ、認証方式、サーバー、アプリケーション更新はProject Roleの外側で運用者が管理する。
 
-### 4.4 実行Capability
+### 4.4 Taskの担当と受領条件
 
-RoleはWebアプリケーション上の操作権限を表す。
+RoleはWebアプリケーション上の操作権限を表す。Taskの担当は、Taskごとに保存された明示Assigneeで決める。
 
-Capabilityはユーザーが受領できるImplementation Taskの技術領域を表す。
+TaskまたはTask Groupに、Work AreaやCapabilityのような技術領域の設定項目を持たせない。技術領域を担当候補の選択、割当、受領可否の判定に使わない。
 
-画面ではWork Areaを「作業領域」、Capabilityを「担当可能範囲」と表示する。
+Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
 
-Project作成時に次の標準Work Areaを用意する。
+Control Serverは、受領者が明示Assignee本人であること、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、実行枠を受領Transaction内で再確認する。条件のいずれかが満たされない場合は受領を拒否し、理由と解除手順を表示する。
 
-- Frontend
-- Backend
-- Database
-- Infrastructure
+ViewerはRequest／Taskの作成、割当、受領、実行を行えない。Project AdminとMemberの操作範囲も、現在のMembership、Role／Permission、対象Projectの状態で毎回判定する。
 
-Work AreaはProjectごとのデータとして管理し、Schema変更なしで追加できるようにする。
-
-Project AdminはWork Areaを追加または無効化できる。
-
-無効化したWork Areaは新しいTaskで選択できないが、既存Taskと監査記録からは削除しない。
-
-TestとDocumentationは変更対象のWork Areaへ含める。専任領域として管理するProjectでは、Project AdminがWork Areaを追加する。
-
-Project Adminはユーザーごとに、単独で担当できる領域と、一体変更を許可する領域の組み合わせを設定できる。
-
-```text
-ユーザーA
-  単独領域：Frontend、Backend
-  一体変更：Frontend + Backend
-
-ユーザーB
-  単独領域：Frontend
-  一体変更：なし
-```
-
-CapabilityはProject単位で管理する。
-
-同じユーザーでも、Projectごとに異なるCapabilityを持てる。
-
-Capabilityには習熟度を持たせず、受領を許可するかどうかだけを記録する。
-
-一体変更の組み合わせには、そのユーザーが単独で担当できるWork Areaだけを設定できる。
-
-一体変更の許可範囲がFrontend、Backend、Databaseの場合、その部分集合であるFrontendとBackendなどの組み合わせも許可する。
-
-TaskまたはTask Groupは、必要なWork Areaを保持する。
-
-一つのWork Areaだけを必要とするTaskは、その領域を単独で担当できるユーザーが受領できる。
-
-複数のWork Areaを同じユーザーが担当するTask Groupは、必要領域を含む一体変更Capabilityを持つユーザーだけが受領できる。
-
-対応するユーザーがいない場合、Supervisorは安全に分割できるTaskへ分ける。分割できない場合はHuman Gateへ送る。
+Task Groupは複数Taskをまとめる枠であり、Group自体に単一Assigneeを要求しない。子Taskにはそれぞれ別のAssigneeを設定でき、同じAssigneeを設定することもできる。子Taskの受領、Claim、Lease、Runner Bindingは子Taskごとに行い、Group全体への暗黙の一括割当は行わない。
 
 ### 4.5 Project Scopeの強制
 

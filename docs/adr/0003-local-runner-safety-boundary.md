@@ -59,7 +59,7 @@ Production Releaseは、該当Blockerの解除EvidenceとReviewがそろうま�
 | 親Processだけを`child.kill()`で停止する | 子、孫、detach daemonが残るため、停止完了を確認できない | Group単位のsignal、Group存在確認、既知descendantの残存検査 |
 | Path allowlistだけでFileとCredential境界を成立させる | realpath検査はWorktree境界を扱えるが、macOS Credential storeへのOS拒否を証明しない | Worktree検査とOS Credential境界を別Checkとして通過させる |
 | Proxy環境変数やDNS設定をegress制御の根拠にする | child processや環境の変更後もOS-levelの宛先制御を保証できない | 接続前policyとOS強制egressの両方を検証する |
-| `sandbox-exec`のfeasibility probeをProduction APIへ昇格する | 対応macOS版、profile、署名、配布方式、許可先実接続が未確定である | B-06承認後、対象版のOS sandboxと配布物を別Testで確認する |
+| `sandbox-exec`のfeasibility probeをProduction APIへ昇格する | 対応macOS版、profile、署名、配布方式、許可先実接続が未確定である | B-06承認済み条件のもと、対象版のOS sandboxと配布物を別Testで確認する |
 | `ulimit -v`または`launchctl`のprobe結果だけをMemory enforcementの証拠にする | 現macOSでは適用方式と超過停止を証明できない | 対象環境で`taskpolicy -m`など採用方式を適用したchild processと、基準Workload・超過時の終了を測定する。方式が使えない場合は`UNAVAILABLE`／`RELEASE_BLOCKER`へ倒す |
 | Spikeの短い猶予値やResource値を本番基準へ流用する | 合成Fixtureの検証値であり、B-08またはCapacity Testの承認値ではない | 実測条件、安全余裕、承認記録、複数ユーザーの実機Test |
 
@@ -73,7 +73,7 @@ EvidenceのPathはRepository相対Pathで記載する。
 | P1 Process停止 | 専用Process Groupの起動、SIGTERM猶予、SIGKILL強制停止、同一Groupの子・孫Process停止、detach daemonの残存を`RELEASE_BLOCKER`として分類した | `npm run spike:awop-05-01-process-control`、`npm run test:spikes`。`scripts/spikes/awop-05-01-process-control/index.ts`、`tests/unit/awop-05-01-process-control.test.ts`、`tests/integration/awop-05-01-process-control/process-control.test.ts`、`docs/spikes/awop-05-01-process-control/README.md`、`implementation-tasks/summaries/AWOP-05-01-P1/20260822T122129Z-worker-2.md`、`implementation-tasks/summaries/AWOP-05-01-R1-supported-runtime-evidence/20260823T001228Z-worker-3.md` | 現行macOS・現User権限でNode.js 24.18.0／npm 11.16.0による再実行を確認済み。対応する全macOS版、別Userまたは権限外Group、double-fork／launchd daemon、実AI CLI、実Repository Command、B-08の停止時間、Checkpointとの接続は未確認。未追跡descendant、`EPERM`、Group残存を成功扱いにしない |
 | P2 File／Credential | 合成Git Repositoryのrealpath、専用Worktree、Git identity、Path allowlist、symlink／traversal／Repository差し替え拒否、child環境allowlistを確認した。Node.js 24.18.0／npm 11.16.0で再実行し、4つのSynthetic OS Credential境界はcandidate sandbox下でも拒否できず、ad-hoc Hostの静的entitlement確認後もHost起動とchild継承が成立しなかったため、実Credential storeを開かない方針を維持した | `npm run spike:awop-05-01-file-isolation`、`npm run test:spikes`。`scripts/spikes/awop-05-01-file-isolation/index.ts`、`tests/unit/awop-05-01-file-isolation.test.ts`、`tests/integration/awop-05-01-file-isolation/file-isolation.test.ts`、`implementation-tasks/summaries/AWOP-05-01-P2/20260822T141336Z-worker-1.md`、`implementation-tasks/summaries/AWOP-05-01-P2-os-credential-evidence/20260822T224254Z-worker-1.md`、`implementation-tasks/summaries/AWOP-05-01-P2-E2-supported-runtime-sandbox-recheck/20260823T004818Z-worker-1.md`、`implementation-tasks/summaries/AWOP-05-01-P2-E3-temporary-sandbox-host-feasibility/20260823T103537Z-worker-2.md` | Node.js 24系でもKeychain相当File、Git credential helper／store相当Fixture、Synthetic SSH Endpointの拒否、Trusted署名済みHostの起動、child sandbox継承を証明できず、Node.js 22系に限定されない現Hostのsandbox・署名・Endpoint制約が残る。macOSでは`RELEASE_BLOCKER`、macOS以外では`UNSUPPORTED`とする。実Credential storeを開かずにProduction境界を有効化しない |
 | P3 egress | Provider／Repository channel分離、Repository default deny、origin完全一致、localhost／LAN／link-local／DNS名の接続前拒否、deny時にrequesterを呼ばないことを確認した | `npm run spike:awop-05-01-egress-control`、`npm run test:spikes`。`scripts/spikes/awop-05-01-egress-control/index.ts`、`tests/unit/awop-05-01-egress-control.test.ts`、`tests/integration/awop-05-01-egress-control/egress-control.test.ts`、`implementation-tasks/summaries/AWOP-05-01-P3/20260822T141245Z-worker-2.md`、`implementation-tasks/summaries/AWOP-05-01-R1-supported-runtime-evidence/20260823T001228Z-worker-3.md` | IPv4／IPv6 loopbackの許可先bindはホスト実行Policyにより成立せず、許可先実接続を証明していない。Node.js 24.18.0／npm 11.16.0、現行macOS・現User権限によるcore判定の再実行は確認済み。実Provider、実Repository Command、実DNS、Network Gateway、OS-level packet filter、別macOS版、別権限は未確認。`PASS_WITH_BLOCKERS`をProduction成功へ変換しない |
-| P4 Resource | CPU、Memory、File Descriptor、実行時間、環境変数allowlistを、Repository engineに適合するNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で`APPLIED`として確認した。Memoryは`taskpolicy -m`配下で基準Workload完了と超過Workloadの`SIGKILL`を確認した | `npm run spike:awop-05-01-resource-and-environment-limits`、`npm run test:spikes`。`scripts/spikes/awop-05-01-resource-and-environment-limits/index.ts`、`tests/unit/awop-05-01-resource-and-environment-limits.test.ts`、`tests/integration/awop-05-01-resource-and-environment-limits/resource-and-environment-limits.test.ts`、`implementation-tasks/summaries/AWOP-05-01-P4/20260822T153850Z-worker-1-attempt-02.md`、`implementation-tasks/summaries/AWOP-05-01-P4-memory-enforcement-evidence/20260822T224256Z-worker-3.md`、`implementation-tasks/summaries/AWOP-05-01-P4-supported-runtime-rerun/20260822T230625Z-worker-3.md` | 別macOS版、別権限、実Runner、長時間挙動、Production Capacityは未確認。P4の現行対応runtime・host Evidenceは受入済みだが、Production RunnerのGlobal GateはP2／P3、配布、Capacity、B-06／B-08の未確認により`DISABLED`／`RELEASE_BLOCKER`とする |
+| P4 Resource | CPU、Memory、File Descriptor、実行時間、環境変数allowlistを、Repository engineに適合するNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で`APPLIED`として確認した。Memoryは`taskpolicy -m`配下で基準Workload完了と超過Workloadの`SIGKILL`を確認した | `npm run spike:awop-05-01-resource-and-environment-limits`、`npm run test:spikes`。`scripts/spikes/awop-05-01-resource-and-environment-limits/index.ts`、`tests/unit/awop-05-01-resource-and-environment-limits.test.ts`、`tests/integration/awop-05-01-resource-and-environment-limits/resource-and-environment-limits.test.ts`、`implementation-tasks/summaries/AWOP-05-01-P4/20260822T153850Z-worker-1-attempt-02.md`、`implementation-tasks/summaries/AWOP-05-01-P4-memory-enforcement-evidence/20260822T224256Z-worker-3.md`、`implementation-tasks/summaries/AWOP-05-01-P4-supported-runtime-rerun/20260822T230625Z-worker-3.md` | 別macOS版、別権限、実Runner、長時間挙動、Production Capacityは未確認。P4の現行対応runtime・host Evidenceは受入済みだが、Production RunnerのGlobal GateはP2／P3、配布実機Evidence、Capacity、B-06承認後の実運用、B-08の未確認により`DISABLED`／`RELEASE_BLOCKER`とする |
 
 P1〜P4のEvidenceにはmacOS 26.0.1での実機結果が含まれる。
 P1、P3、P4初回の該当記録にはNode.js 22.12.0での実行が含まれるため、それらを対応版の証拠として扱わない。P1／P3はR1で、P4は対応runtime再実行Evidenceで、Node.js 24.18.0／npm 11.16.0による現行hostの検証を確認済みである。
@@ -105,21 +105,22 @@ Runnerは次のいずれかに該当した時点でTask受領を止める。
 | 許可先egress | IPv4／IPv6許可先の実接続、許可外宛先のOS-level遮断 | 対象macOS版で、ProviderとRepository channelを分離した許可／拒否接続Test |
 | Memory enforcement | Repository engineに適合するNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で`taskpolicy -m`の短時間Probeは確認済みだが、別macOS版・別権限行列・Production Capacityは未確認 | 必要な対応OS／権限行列とCapacity条件を定義したうえで、同じ基準Workload・超過Workloadの適用結果と超過終了を再現するEvidence |
 | 対応版と権限 | Node.js 24系、対応macOS版、別User／権限境界 | Support matrix、実機Test、`EPERM`時の安全停止結果 |
-| B-06配布 | 配布形式、Code Signing、notarization、install／uninstall、LaunchAgent | B-06の承認記録と、対象版のclean install／uninstall Test |
+| B-06配布 | 配布形式、Code Signing、notarization、install／uninstall、LaunchAgent | B-06承認済み条件の記録と、対象版のclean install／uninstall Test |
 | B-08時間値 | Heartbeat、OFFLINE、Lease失効、停止猶予の維持または変更 | 実測条件、観測結果、承認記録、複数UserのEnd-to-End Test |
 
-## 未承認事項の扱い
+## B-06配布承認と未承認事項
 
-B-06とB-08は`OPEN`のまま扱う。
+B-06 Revision 1は`APPROVED`である。正式な配布入口は`awop.app`と同一OriginのRunner設定・CLI利用手順ページとし、初期配布物はApple Silicon上のmacOS 26.x向けのDeveloper ID Application署名・Apple notarization成功確認済みRunner Host bundleと固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。ページには現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Download Link、User scopeのinstall・手動更新・uninstall手順を掲載する。
 
-B-06について、配布元、配布形式、対応macOS版、Code Signing、notarization、install／uninstall手順をこのADRで選ばない。
-P1〜P4の合成Evidenceは配布方式の承認根拠にできない。
+Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない。未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerは公開または受領可能状態にしない。Installer、DMG／PKG、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期Release外とする。
 
-B-08について、要件8.4に記載されたHeartbeat 10秒、OFFLINE 30秒、Lease更新不能60秒、停止開始後30秒という値を現行要件の初期値として参照する。
+B-06の承認は、署名証明書の取得・Import、Apple notarization送信、配布物Upload、実Keychain操作、LaunchAgent永続登録、実macOS試験、外部Service接続の実行許可を含まない。各操作は後続Ticketで対象、送信Data、副作用を確認し、別途明示承認を得てから行う。P1〜P4の合成Evidenceは、B-06の承認済み配布物に対する実機Evidenceの代替にしない。
+
+B-08は`OPEN`のまま扱う。要件8.4に記載されたHeartbeat 10秒、OFFLINE 30秒、Lease更新不能60秒、停止開始後30秒という値を現行要件の初期値として参照する。
 これらを実測済みの合否基準や最終決定値へ変更しない。
 
-Decision管理簿の`OPEN`、`最終決定値: 未承認`、`Decision Hash: -`を維持する。
-承認後は`requirements/13-decisions.md`、影響Ticket、Test、Runbookを同じ変更で更新し、Decision HashとEvidenceを確認してからGateを再評価する。
+Decision管理簿ではB-08の`OPEN`、`最終決定値: 未承認`、`Decision Hash: -`を維持する。B-06のDecision Hashと最新承認履歴は管理簿の現行値と一致させる。
+承認済みB-06の実装・試験は、`requirements/13-decisions.md`、影響Ticket、Test、Runbookへ反映し、署名・notarization・配布・install／uninstallのEvidenceを確認してからGateを再評価する。
 
 ## 後続Ticketへの引継ぎ
 
@@ -130,7 +131,7 @@ Pairing結果はRunner ID、Owner、Control ServerへBindingし、Task受領可�
 CLIの登録要求へローカルRepository Path、AI CLI認証情報、Project内データを含めない。
 
 Pairing失敗時のMessageはCredential値、Project存在、外部Resource情報を開示しない。
-配布方式やCredential保存はB-06承認前に固定しない。
+B-06承認済みの対応環境と配布入口を参照するが、Pairing処理へPrivate Key、配布物本文、Local Pathを渡さない。
 
 ### AWOP-05-07 Repository BindingとWorktree
 
@@ -149,7 +150,7 @@ CPU、Memory、File Descriptor、実行時間を個別に測定し、対応版�
 
 ### AWOP-05-10 配布、署名、実macOS試験
 
-B-06承認後に配布形式、Code Signing、notarization、対応版、install／uninstall、LaunchAgentを確定する。
+B-06承認済みの配布形式、Code Signing、notarization、対応版、install／uninstall、LaunchAgentを実装・Runbookへ反映する。正式入口はRunner設定・CLI利用手順ページ、配布物はApple Silicon／macOS 26.x向けVersion付きZIP、固定VersionのNode.js 24 runtime同梱とする。実署名、notarization、Upload、実Keychain／LaunchAgent操作は別途明示承認が必要である。
 B-08承認前に時間値を変更せず、実測結果と複数Userの切断、停止、再接続Testを記録する。
 配布Testでは、Safety Gateが`DISABLED`になる環境を成功扱いにせず、利用者へ受領不可理由と解除条件を表示する。
 
@@ -171,9 +172,9 @@ B-08承認前に時間値を変更せず、実測結果と複数Userの切断、
 P1〜P4の結果は、合成Fixtureによる安全境界の成立範囲を示す。
 P1のProcess Group停止、P2のWorktree／Repository identity、P3の接続前default deny、P4の一部Resource制限は後続実装の入力として採用する。
 
-OS Credential境界、許可先egress実接続、別OS／権限行列、Production Capacity、B-06、B-08は未確認である。P1／P3の対応runtimeはNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で成立範囲を確認した。P4 Memory enforcementも同runtimeで成立範囲を確認し、正式P4を受入済みとした。
+OS Credential境界、許可先egress実接続、別OS／権限行列、Production Capacity、B-06の配布実機Evidence、B-08は未確認である。P1／P3の対応runtimeはNode.js 24.18.0／npm 11.16.0、現行macOS、現User権限で成立範囲を確認した。P4 Memory enforcementも同runtimeで成立範囲を確認し、正式P4を受入済みとした。
 P2のOS Credential境界とP3の許可先egress実接続は、現環境で証明できない不成立判定、安全停止、`RELEASE_BLOCKER`として記録した。この条件付き不成立を含むP1〜P5のSpike結果を受入し、AWOP-05-01とP2のSpike状態は`DONE`とする。ただし、これはCredential隔離または許可先egressの証明済みを意味しない。
-Production Runnerの受領・Releaseは、未確認境界、配布、Capacity、B-06／B-08が残るため`DISABLED`／`RELEASE_BLOCKER`とする。P2の対象実機でのOS Credential拒否EvidenceはB-06承認後のAWOP-05-10へ、P3の許可先egress実接続EvidenceはAWOP-05-08へ引き継ぐ。
+Production Runnerの受領・Releaseは、未確認境界、配布実機Evidence、Capacity、B-08が残るため`DISABLED`／`RELEASE_BLOCKER`とする。P2の対象実機でのOS Credential拒否EvidenceはB-06承認済みのAWOP-05-10へ、P3の許可先egress実接続EvidenceはAWOP-05-08へ引き継ぐ。
 P5のADRはこの判断を固定し、後続Ticketが解除Evidenceを受け取るまで安全側の判定を維持する。
 
 このADRは、未確認のOS境界や未承認の配布・時間値を採用済みの仕様へ変換しない。

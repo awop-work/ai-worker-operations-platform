@@ -16,7 +16,7 @@ DB Barrierで同一Taskへの同時受領を再現し、有効ClaimとExecution�
 
 - [ ] 二Userによる同一Task同時受領
 - [ ] 同じ受領Requestのretryとoperation ID再送
-- [ ] Transaction開始後のCapability失効
+- [ ] Transaction開始後のAssigneeまたはRole／Permission変更
 - [ ] 敗者へ返す最新Assigneeと拒否理由
 
 ## 受け入れ条件

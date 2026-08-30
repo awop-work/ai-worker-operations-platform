@@ -79,10 +79,14 @@ Repository全体の`npm run check`とDecision Branch統合後のBuild／TestはC
 ## Integration Gate
 
 - [x] Worker成果の実差分、Write Scope、Acceptance Criteria、局所Validation、SummaryをCoordinatorが確認する
-- [ ] PR #45のDecision成果をGroup Branchへ統合し、AWOP-02-04 Ticketと`EXECUTION_ORDER.md`の競合を履歴を保持して解消する
-- [ ] AWOP-02-04とD0〜D3がCANCELEDであり、current `main`の受入済み履歴を消していないことを確認する
+- [x] PR #45のDecision成果をGroup Branchへ統合し、AWOP-02-04 Ticketと`EXECUTION_ORDER.md`の競合を履歴を保持して解消する
+- [x] AWOP-02-04とD0〜D3がCANCELEDであり、current `main`の受入済み履歴を消していないことを確認する
 - [ ] Group Branch最終Snapshotで`npm run check`と`git diff --check`を実行する
 - [ ] Conflict marker、未統合Path、廃止Product実装の残存、Secret混入がないことを確認する
+
+## Coordinator検証記録
+
+- 2026-08-31：Decision Branch統合後の`npm run check`で229件中1件が失敗した。`tests/integration/prisma-baseline.test.ts`が前方Migrationの`CREATE TABLE`だけを集計し、`00009`の`DROP TABLE`を反映しないことが原因である。外部Blockerではないため、同Ticketの変更要求として最小修正と対象Test再検証をWorkerへ返す
 
 ## 実装メモ
 

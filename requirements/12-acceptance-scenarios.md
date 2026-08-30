@@ -40,23 +40,21 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 ### AC-05 APIの協調変更 <!-- awop-requirement-id: REQ-12-20-05 -->
 
-FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係または一体変更Task Groupとして分類する。
+FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係またはTask Groupとして分類する。
 
 異なるRequest／Responseを前提にする場合、CONFIRMED_CONFLICTまたはNEEDS_HUMAN_DECISIONとして扱う。
 
 Repositoryが異なることだけを理由にNO_CONFLICTと判定しない。
 
-### AC-06 Capability <!-- awop-requirement-id: REQ-12-20-06 -->
+### AC-06 Taskの明示担当と受領権限 <!-- awop-requirement-id: REQ-12-20-06 -->
 
-Frontendだけを許可されたユーザーには、FrontendとBackendの一体変更Task Groupをdisabledとして表示する。
+Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
 
-Project Adminが許可したCapabilityを持つユーザーは、そのTask Groupを受領できる。
+受領時は、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認する。
 
-対応ユーザーがいない場合、Supervisorは安全なTask分割を検討する。
+ViewerはRequest／Taskの作成、割当、受領、実行を拒否される。Project AdminとMemberも、現在のMembership、Role／Permission、対象Projectの状態を満たさない操作を実行できない。
 
-安全に分割できない場合、Task Groupを受領可能に変更せずHuman Gateへ送る。
-
-Project AdminがWork Areaを無効化しても、過去のTaskと監査記録は元のWork Areaを参照できる。
+Task Groupは単一Assigneeを要求せず、子Taskごとに別のAssigneeを設定できる。同じAssigneeを設定することもできるが、子Taskの受領と資源確保は子Taskごとに行い、Group全体への暗黙の一括割当は行わない。
 
 ### AC-07 依存待ちと別Task <!-- awop-requirement-id: REQ-12-20-07 -->
 
@@ -88,6 +86,8 @@ Runner再接続後、Checkpoint、Worktree、操作履歴の安全を確認し�
 
 切断中にTaskがCancelされた場合は再開しない。Control Serverは切断前のExecutionを無効化してClaimとLeaseを解放する。未確認のGit外部操作がなければChange Reservationも解放する。Runnerは再接続時に残っているプロセスを終了してWorktreeを破棄対象にする。
 
+Cancel済みTaskを持つRunnerの再接続後ローカル整理は、旧ExecutionのAI CLI、Test、Build、Repository由来Commandのprocess groupを終了して消滅を確認し、stale ResultとTask再開を拒否してからWorktreeを破棄対象として記録する。再接続直後に1回、失敗時は5秒固定間隔で3回、合計4 attemptまで実行する。再試行中と上限到達後は接続を維持してRunnerを`PAUSED`とし、新しいTask受領と`AVAILABLE`遷移を拒否する。上限後は`CANCEL_CLEANUP_FAILED`を記録し、Heartbeat、状態表示、手動再試行だけを許可する。全段階の完了確認後だけ`AVAILABLE`へ戻せる。画面には失敗段階、安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名だけを示し、絶対Path、Raw Log、Command出力、Secretを表示しない。操作は「再試行」と「手順を表示」に限定する。
+
 ### AC-09 Baseline Map <!-- awop-requirement-id: REQ-12-20-09 -->
 
 既存Repositoryを登録すると、Project Adminは初期解析を開始できる。
@@ -118,6 +118,10 @@ Control ServerはRepository識別子、Map、Commit SHA、許可範囲、構造�
 
 ユーザーが共有を確定すると、Control Serverは添付内容を保存し、共有者、対象Task、種別、日時を監査記録へ追加する。
 
+Project合計Quotaは`1 GiB`、User確認済み添付は1件`25 MiB`、構造化Artifactは1件`1 MiB`とする。上限到達時は新規保存を拒否して自動削除せず、完了必須Artifactを保存できないTaskは完了させない。完全Diff、Raw Log、Build Artifact、AI CLIの未加工Session出力はQuotaとBackup対象から除外する。
+
+添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、DBとArtifact Volumeは暗号化Storageを使う。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない。構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。
+
 テキストから既知形式のSecret候補を検出した場合、Control Serverへ送信しない。
 
 ### AC-11 Human Gateのエスカレーション <!-- awop-requirement-id: REQ-12-20-11 -->
@@ -142,9 +146,11 @@ Task Assigneeが判断できない場合、RequesterまたはProject Adminへエ
 
 Project設定で自動Commit、自動Push、Draft PR作成を有効にすると、VerifierとEvaluatorの合格後にLocal Runnerが設定どおり実行する。
 
-自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebアプリケーションから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Auditを通す。
+通常Projectの作成時は三つともOFF、Demo Projectの作成時は三つともONとし、三つの設定をProject単位で独立して保持する。通常Projectで明示的にProject設定を有効化するまで、自動Commit、自動Push、Draft PR自動作成を開始しない。
 
-前の操作が未完了の場合、または検証Snapshotと対象内容が一致しない場合は、後続の手動操作を実行できない。
+自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebアプリケーションから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Audit、安全停止を通す。
+
+前の操作が未完了の場合、または検証Snapshotと対象内容が一致しない場合は、後続の手動操作を実行できない。後段だけをONにしても、前段未完了の操作を自動補完または迂回しない。
 
 検証した変更とCommit対象が一致する場合だけ外部書き込みを行う。
 
@@ -216,6 +222,10 @@ Control ServerをBackupから復元すると、復元世代を更新し、復元
 
 Browser利用者は再ログインする。Runner OwnerがWebから既存Runnerを再認証すると、Runner IDを維持したまま新しいRunner Device Credentialを発行できる。
 
+DBとArtifactは同じ整合点で1日1回Backupし、直近3回の成功世代を保持する。4世代目の成功後に最古の成功世代を削除し、Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う。個別Artifact復元、User向け復元、自動復元は追加しない。
+
+復元後のRunner再認証または再配布は、B-06で承認した配布入口と対象環境だけを使用する。未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを復元後の実行開始や公開ベータの成功と扱わない。
+
 ### AC-18 Cancel Review <!-- awop-requirement-id: REQ-12-20-18 -->
 
 Cancel時に、未確認のGit外部操作または検証Snapshotとの差異を検出した場合、TaskをCANCELINGに保ち、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Executionを無効化してLeaseを解放するため、Cancel ReviewはRunnerの実行枠を消費しない。
@@ -227,6 +237,8 @@ Cancel Reviewには「変更を残す」と「キャンセルする」だけを�
 「キャンセルする」を選ぶと、未統合のopen PRをCloseしてTask専用Remote Branchを削除する。基準Branchへ統合済みの場合はRevert用Requestを作成し、Revert統合後に元TaskをCANCELEDとする。
 
 Remoteの状態を確認できるまで、TaskをCANCELINGに保ってChange Reservationを解放しない。Cancel ReviewからHuman Gateへの選択肢は表示しない。
+
+Cancel ReviewのRemote確認と二択は別Workflowであり、B-03の再接続後ローカル整理にPR Close、Remote Branch削除、Revert、Worktree自動削除、Task retry、新しいCheckpoint・Test・Diff作成を含めない。
 
 ### AC-19 Supervisorの実行先 <!-- awop-requirement-id: REQ-12-20-19 -->
 
@@ -273,7 +285,14 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 - 信頼済みにしていない第三者の未知のRepositoryではAI CLI、Test、Build、Install Scriptを実行できない
 - 同じ操作IDと同じ実行内容を再送しても処理は一度だけ実行され、同じ操作IDで異なる実行内容を送ると拒否される
 - Git操作後に結果通知が失われても、Remoteの状態を確認してから結果を再送し、同じ操作を繰り返さない
+- 通常Projectでは三つのGit自動操作を明示設定前に開始せず、後段設定だけで前段未完了の操作を自動補完または迂回しない
 - 停止前のExecutionや重複した結果通知から、Task状態やArtifactが二重に反映されない
 - Control ServerまたはRunnerの再起動後、Worktree、Checkpoint、Remoteを確認してから安全に停止または再開できる
 - AI CLIとTest Commandは、Task用Worktreeの外や不要な認証情報へアクセスできない
 - BackupからDBとArtifactを復旧し、復旧前のRunner接続や実行結果を無条件に受け付けない
+- Runner設定・CLI利用手順ページを正式な配布入口とし、Apple Silicon上のmacOS 26.x向けVersion付きZIP、固定VersionのNode.js 24 runtime、SHA-256 checksum、署名・notarization確認方法、install・手動更新・uninstall手順を一意に案内する
+- 未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗のRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ
+- Runnerのinstall・更新・uninstallはUser scopeに限定し、管理者権限、System-wide install、自動Updateを要求しない。失敗時は旧Version・旧stateを保持して安全停止し、Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態を削除しない
+- Code SigningのPrivate Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
+- Artifact保存がProject合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiBを超える場合は新規保存を拒否し、自動削除やTaskの強制完了を行わない
+- 添付本体の削除予定、解除、成功、失敗、翌日再試行をAuditへ記録し、Project存続中のArtifact Metadataとlifecycle Auditを自動削除しない

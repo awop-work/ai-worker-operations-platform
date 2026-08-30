@@ -3,9 +3,9 @@
 - 状態：TODO
 - 優先度：P0
 - 見積もり：14人日
-- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.2
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.2、[13](../../../requirements/13-decisions.md) B-03
 - 対応AC：AC-03、AC-04、AC-07、AC-08、AC-14、AC-18
-- 依存：AWOP-09-01、AWOP-03〜AWOP-08のRead Model
+- 依存：AWOP-09-01、AWOP-03〜AWOP-08のRead Model、B-03
 
 ## 目的
 
@@ -16,6 +16,7 @@
 - [ ] Project一覧、Task Board、Task Detailを実装する
 - [ ] 表示状態、内部工程、Task Group、依存、Queue順、競合を表示する
 - [ ] Runner、Human Gate、再開可否、Cancelの操作状態を表示する
+- [ ] B-03のCancel後処理失敗では安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名と固定Titleを表示する
 
 ## 対象外
 
@@ -27,12 +28,14 @@
 - [ ] WAITINGに理由、次の操作者、解除手順を表示する
 - [ ] disabled操作に競合相手または不足条件を表示する
 - [ ] 権限のない操作と他ProjectのTaskを表示しない
+- [ ] B-03の失敗画面は「再試行」「手順を表示」だけを提供し、全段階完了まで新しいTask受領とAVAILABLE遷移を表示しない
 
 ## 検証
 
 - [ ] Role別Component Test
 - [ ] Task状態ごとの表示Test
 - [ ] 再接続、再開可能、Cancel Reviewの画面Test
+- [ ] B-03のCancel後処理失敗、再試行、PAUSED、AVAILABLE復帰条件の画面Test
 
 ## 実装メモ
 
