@@ -283,7 +283,7 @@ export function buildWorkerTicketPrompt(
     "Do not change the Ticket status. Repository changes are allowed only inside the Ticket Write Scope.",
     "Use result=partial for unfinished but continuable work. Use result=blocked only when a concrete prerequisite outside this attempt prevents continuation.",
     "A Codex/host/structured-output failure is not a Ticket blocker; the host records that separately as exec_error.",
-    "Do not run _begin or _report. The fixed Worker host owns lifecycle and report submission.",
+    "Do not run _begin, _report, or _collect. The fixed Worker host writes the report artifact and only notifies the Coordinator that it is ready.",
     "Never copy connection URLs, passwords, credentials, secret environment values, or local absolute paths into results.",
     "Return only the structured result required by the supplied output schema.",
   ].join(" ");
@@ -439,23 +439,37 @@ function blockedBeforeExecReport(
   });
 }
 
-function submitReport(
+function writeReportArtifact(report: CoordinationReport, reportPath: string): void {
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+}
+
+function notifyReportReady(
+  attempt: AttemptRecord,
   report: CoordinationReport,
   reportPath: string,
   runtimeRoot: string,
   workerId: WorkerId,
   env: NodeJS.ProcessEnv,
 ): void {
-  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-  const result = spawnSync(process.execPath, [coordinationScript, "_report", workerId, reportPath], {
-    cwd: root,
-    env: coordinationEnvironment(runtimeRoot, workerId, env),
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`failed to submit report for ${report.ticket_id}`);
-  if (result.stdout) process.stdout.write(result.stdout);
+  const reportReference = relative(runtimeRoot, reportPath).replaceAll("\\", "/");
+  notifyCoordinator(
+    `${workerId} finished ${attempt.ticket_id} outcome=${report.result}. Report ready: ${reportReference}. Inspect it, then run _collect ${attempt.ticket_id}.`,
+    runtimeRoot,
+    workerId,
+    env,
+  );
+}
+
+function persistReportAndNotify(
+  attempt: AttemptRecord,
+  workerId: WorkerId,
+  report: CoordinationReport,
+  reportPath: string,
+  runtimeRoot: string,
+  env: NodeJS.ProcessEnv,
+): void {
+  writeReportArtifact(report, reportPath);
+  notifyReportReady(attempt, report, reportPath, runtimeRoot, workerId, env);
 }
 
 export function finalizeAttemptReport(
@@ -464,8 +478,6 @@ export function finalizeAttemptReport(
   status: number,
   outputPath: string,
   reportPath: string,
-  runtimeRoot: string,
-  env: NodeJS.ProcessEnv = process.env,
 ): CoordinationReport {
   let report: CoordinationReport;
   if (status === 0) {
@@ -479,7 +491,7 @@ export function finalizeAttemptReport(
   } else {
     report = hostErrorReport(attempt, workerId, status, "codex exec returned a non-zero status");
   }
-  submitReport(report, reportPath, runtimeRoot, workerId, env);
+  writeReportArtifact(report, reportPath);
   return report;
 }
 
@@ -499,11 +511,12 @@ export function executeTicketAttempt(
     childEnvironment = buildWorkerChildEnvironment(attempt.environment_profile, workerId, runtimeRoot, env);
   } catch (error: unknown) {
     const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, attempt);
-    submitReport(
+    persistReportAndNotify(
+      attempt,
+      workerId,
       blockedBeforeExecReport(attempt, workerId, "worker environment profile", error instanceof Error ? error.message : "validation failed"),
       artifacts.reportPath,
       runtimeRoot,
-      workerId,
       env,
     );
     return 1;
@@ -520,11 +533,12 @@ export function executeTicketAttempt(
     executionWorktree = preflightTaskExecutionTarget(definition, root).worktree;
   } catch (error: unknown) {
     const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
-    submitReport(
+    persistReportAndNotify(
+      latest,
+      workerId,
       blockedBeforeExecReport(latest, workerId, "execution target preflight", error instanceof Error ? error.message : "preflight failed"),
       artifacts.reportPath,
       runtimeRoot,
-      workerId,
       env,
     );
     return 1;
@@ -549,14 +563,8 @@ export function executeTicketAttempt(
   });
   if (result.error) throw result.error;
   const status = result.status ?? 1;
-  try {
-    finalizeAttemptReport(latest, workerId, status, artifacts.outputPath, artifacts.reportPath, runtimeRoot, env);
-  } catch (error: unknown) {
-    const message = `${workerId} host could not submit a report for ${latest.ticket_id}: ${error instanceof Error ? error.message : String(error)}`;
-    console.error(message);
-    notifyCoordinator(message, runtimeRoot, workerId, env);
-    throw error;
-  }
+  const report = finalizeAttemptReport(latest, workerId, status, artifacts.outputPath, artifacts.reportPath);
+  notifyReportReady(latest, report, artifacts.reportPath, runtimeRoot, workerId, env);
   return status;
 }
 
