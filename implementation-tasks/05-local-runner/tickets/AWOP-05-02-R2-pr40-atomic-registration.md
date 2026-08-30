@@ -17,6 +17,7 @@ PR #40のレビュー指摘に対応し、Pairing Code消費とRunner登録結�
 ## Write Scope
 
 - `prisma/schema.prisma`
+- `prisma/models/runner.prisma`
 - `prisma/migrations/00000000000006_awop_05_02_atomic_registration/migration.sql`
 - `src/control-server/pairing-exchange.ts`
 - `src/control-server/persistence/pairing-code-store.ts`
@@ -25,6 +26,7 @@ PR #40のレビュー指摘に対応し、Pairing Code消費とRunner登録結�
 - `tests/unit/awop-05-02-runner-registration.test.ts`
 - `tests/integration/awop-05-02-pairing-store.test.ts`
 - `tests/integration/awop-05-02-registration.test.ts`
+- `tests/integration/prisma-baseline.test.ts`
 - `implementation-tasks/05-local-runner/tickets/AWOP-05-02-R2-pr40-atomic-registration.md`
 - `implementation-tasks/summaries/AWOP-05-02-R2/`
 
@@ -54,10 +56,12 @@ PR #40のレビュー指摘に対応し、Pairing Code消費とRunner登録結�
 - [ ] 同一Codeの並行要求は一つのRunnerだけを作成し、後続の同一Code要求は確定済みの同じ結果を取得する
 - [ ] 改変Code、期限切れ、別Owner、別Origin、Client指定ID／Contextは引き続き拒否し、Secret、Credential、Path、Project Dataを保存・出力しない
 - [ ] 既存Migrationを変更せず、前進Migrationで既存Pairing Recordを安全に移行できる
+- [ ] RunnerとのRelation、Nullable一意Binding、Foreign KeyがPrisma複数Schemaと前進Migrationで一致する
 
 ## 検証
 
 - [ ] Prisma Schema Validate／Generateと前進Migration
+- [ ] Migration checker：`ALTER TABLE ... ADD COLUMN`を含む前進MigrationとCurrent Schemaを比較できる
 - [ ] Unit Test：Runner作成失敗Rollback、応答消失Replay、同時要求、入力拒否
 - [ ] 専用DB Integration Test：原子Commit／Rollback、Restore Generation競合、同一結果Replay、Fixture Cleanup
 - [ ] Compiled Test discovery、Typecheck、Lint、`npm run check`
