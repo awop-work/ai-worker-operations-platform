@@ -1,6 +1,6 @@
 # AWOP-13-09: Decision Checkの通常CI接続削除
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P2
 - 見積もり：0.5人日
 - 対応要件：なし（CI運用調整）
@@ -44,6 +44,14 @@ Product Source、Decision Checker本体、手動実行用`check:decisions`コマ
 - `npm test`
 - `npm run check:decisions`の手動コマンドが存在すること
 - `git diff --check`
+
+## 追補
+
+専用WorkflowとCompiled Unit Testの接続削除後も、標準Gateの`npm run check`から手動`check:decisions`を呼ぶ接続が残っていた。D3との`package.json` Scope重複が解消したため、[AWOP-13-09-R1](./AWOP-13-09-R1-standard-check-removal.md)で残件を完了する。
+
+| 子 | 依存 | 状態 |
+| --- | --- | --- |
+| [AWOP-13-09-R1](./AWOP-13-09-R1-standard-check-removal.md) | AWOP-02-03-D3 | BACKLOG |
 
 ## Coordinator実行記録
 
