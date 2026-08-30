@@ -104,7 +104,7 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 | B-02 Capability廃止方針    | AWOP-13-14                                 |
 | B-03 Cancel後処理          | 承認済みRevision 1を`AWOP-05-09`、`AWOP-07-11`、`AWOP-09-03`、`AWOP-12-05`へ反映し、正式E2E前に4 attempt・5秒間隔・`PAUSED`・`CANCEL_CLEANUP_FAILED`・手動再試行を確認 |
 | B-04 Artifact保持と暗号化  | 承認済みRevision 1を`AWOP-09-08`、`AWOP-09-10`、`AWOP-10-03`、`AWOP-10-08`へ反映し、容量・Lifecycle・暗号化・Backup・手動復元を確認 |
-| B-05 Git自動化初期値       | AWOP-04-10、AWOP-09-04                     |
+| B-05 Git自動化初期値       | 承認済みRevision 1を`AWOP-04-09`、`AWOP-04-10`、`AWOP-09-04`へ反映し、通常Project三操作OFF、Demo Project三操作ON、OFF時の同じFinalizer手動経路、Commit→Push→Draft PR順序を確認 |
 | B-06 Runner配布と署名      | AWOP-05-03-D0、AWOP-05-03-D3、AWOP-05-10   |
 | B-07 VPS、Domain、Backup先 | AWOP-10-01、AWOP-10-03                     |
 | B-08 Heartbeatなどの時間値 | AWOP-05-10、AWOP-12-05の合否判定           |

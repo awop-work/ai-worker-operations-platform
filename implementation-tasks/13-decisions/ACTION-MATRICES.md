@@ -2,7 +2,7 @@
 
 この文書は、認証・Project権限・Runner・Task Groupに関する状態とEventの組合せを、後続Ticketが同じ結果へ到達するための決定表として整理する。正本は`requirements/02-project-access.md`、`requirements/05-local-runner.md`、`requirements/06-task-assignment.md`、`requirements/07-conflict-and-gates.md`、`requirements/09-interface-and-artifacts.md`、`requirements/12-acceptance-scenarios.md`である。
 
-ここで定めるのは本番実装ではなく、状態遷移、停止条件、資源の所有、再認証と再開の境界である。B-01〜B-04は`APPROVED`、B-05〜B-08は`OPEN`である。B-03とB-04の承認済み値はこの表へ反映し、未承認の配布方式、外部Resource、B-07の契約条件は決定しない。
+ここで定めるのは本番実装ではなく、状態遷移、停止条件、資源の所有、再認証と再開の境界である。B-01〜B-05は`APPROVED`、B-06〜B-08は`OPEN`である。B-03〜B-05の承認済み値はこの表へ反映し、未承認の配布方式、外部Resource、B-07の契約条件は決定しない。
 
 ## 1. 共通の結果と不変条件
 
@@ -144,7 +144,7 @@ RequesterまたはHuman Gate承認者の退出は、承認者不在Blockerとし
 | B-02 Capability廃止方針 | 4章の候補条件と5章の子Task Eligibilityに影響する | 技術領域の設定を参照せず、明示Assignee、Membership、Role／Permission、依存、競合、Binding、Runner枠だけを現在条件として検査する |
 | B-03 Cancel後処理の再試行・文言 | 5章のCancel、CANCELING、Cancel Reviewに影響する | 承認済み値を適用する。Cancel済みTaskのRunner再接続後にローカル整理を即時1回、失敗時5秒間隔で3回（合計4 attempt）実行し、整理中と上限後は接続を維持して`PAUSED`、上限後は`CANCEL_CLEANUP_FAILED`とする。手動再試行と全段階完了後だけ`AVAILABLE`を許可し、画面は安全な理由・手順だけを表示する |
 | B-04 Artifact保持・暗号化 | 3章のArtifact拒否・Audit、5章の既存Artifact保持に影響する | 承認済み値を適用する。Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiB、添付本体0〜60日保持・60日目予定化・60〜90日猶予・90日目再確認削除、失敗翌日再試行、AES-256-GCM、別鍵Backup暗号化、成功Backup直近3世代を使用する。Project存続中のMetadata／lifecycle Auditは自動削除しない |
-| B-05 Commit・Push・Draft PR初期値 | 5章のRemote差異とCancel確認に影響する | Project設定が明示的に有効な操作だけを対象とし、通常Projectの未承認既定値を推測しない |
+| B-05 Commit・Push・Draft PR初期値 | 5章のRemote差異とCancel確認に影響する | 承認済み値を適用する。通常Projectは自動Commit、自動Push、Draft PR自動作成をすべてOFF、Demo Projectは三つともONとする。三つはProject単位の独立設定として保持し、OFFでもTask Assigneeが同じFinalizerをWebから手動実行できる。自動／手動ともSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用し、Commit完了後だけPush、Push完了後だけDraft PRを許可する。後段だけをONにしても前段未完了を自動補完または迂回せず、Taskごとの追加Human Gateも設けない |
 | B-06 Runner配布・Code Signing | 4章の候補Runnerが登録済みであることに影響する | 配布・署名方式を決めず、既存の登録・Credential・Owner許可だけを検査する |
 | B-07 VPS・Domain・外部Backup | 状態表のProject境界と外部接続承認に影響する | 外部Resourceを作成・選択・接続せず、表の決定から除外する |
 | B-08 Heartbeat・OFFLINE・Lease・停止猶予 | 3章の失効停止、4章のOFFLINE、7章AC-08検証に影響する | 現行要件の閾値を参照するだけに留め、実測前に変更しない。承認値が変わったら表とTest条件を同時に更新する |
@@ -152,5 +152,5 @@ RequesterまたはHuman Gate承認者の退出は、承認者不在Blockerとし
 ## 9. 参照とReview境界
 
 - `AWOP-02-08`、`AWOP-05-07`、`AWOP-05-09`、`AWOP-06-04`、`AWOP-06-06`、`AWOP-06-07`、`AWOP-06-08`、`AWOP-07-06`、`AWOP-07-11`、`AWOP-07-12`、`AWOP-09-01`、`AWOP-09-03`、`AWOP-09-04`は、本表の結果を本番実装へ適用する担当Ticketである。決定表自身は認証、Runner、Task Assignment、Policy Engineを実装しない。
-- B-05〜B-08の承認前は、決定責任者、必須Review担当、Project Admin、Requester、Task Assignee、Runner Ownerの責務を入れ替えない。B-01〜B-04は承認済み値だけを適用し、別の値や外部Resourceをこの表から追加しない。AI WorkerとSupervisorは承認者にならない。
+- B-06〜B-08の承認前は、決定責任者、必須Review担当、Project Admin、Requester、Task Assignee、Runner Ownerの責務を入れ替えない。B-01〜B-05は承認済み値だけを適用し、別の値や外部Resourceをこの表から追加しない。AI WorkerとSupervisorは承認者にならない。
 - 実装開始前に、CoordinatorはAC Coverage、表の未定義Event fallback、資源Transaction境界、B依存をReviewする。承認または要件変更があった場合は、変更箇所と検証先を新しいSummaryへ記録する。

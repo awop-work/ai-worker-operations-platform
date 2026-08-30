@@ -97,6 +97,17 @@ B-04 Revision 1は、運用担当が2026-08-30T19:23:00Zに決定し、Security�
 - Backupと復元：DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持し、4世代目の成功後に最古を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めず、削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う
 - 対象外：Download／Export、個別Artifact復元、User向け復元、自動復元、強制削除、外部KMS。外部Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07に残す
 
+#### B-05 承認済み決定
+
+B-05 Revision 1は、Product責任者が2026-08-30T20:24:35Zに決定し、Workflow・Git実装担当とSecurity担当が必須Reviewを完了した。単独で開発を進める同一の開発責任者が各役割を記録上分離して完了したものであり、人数を増やしたものではない。
+
+- 通常Project作成時の自動Commit、自動Push、Draft PR自動作成はすべてOFFとする
+- Demo Projectは自動Commit、自動Push、Draft PR自動作成をすべてONとする
+- 三つの設定はProject単位の独立したON／OFFとして保持し、OFFは操作禁止を意味しない。Task AssigneeはWebから同じFinalizerを手動実行できる
+- 自動／手動を問わず、Commit完了後だけPush、Push完了後だけDraft PRを許可し、後段だけをONにしても前段未完了を自動補完または迂回しない。自動／手動のどちらにもTaskごとの追加Human Gateを設けず、既存のSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する
+- 通常Projectの初期値は三操作が無効で、必要に応じてProject設定で有効化でき、無効のままでも手動実行できると説明する
+- Force Push、自動Merge、Git CredentialのControl Server保存、GitHub操作の新規実行、外部Repository接続は本決定に含めない
+
 ### 21.3 ハッカソン後に決定する項目
 
 | ID | 決定項目 | 初期リリースの代替動作 |

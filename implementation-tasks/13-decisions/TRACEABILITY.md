@@ -76,7 +76,7 @@
 | AC-10 / REQ-12-20-10 | A-05, A-08, A-11, A-12, A-22, B-03, B-04, C-01 | `AWOP-05-07`, `AWOP-05-08`, `AWOP-09-08`, `AWOP-09-09`, `AWOP-09-10` | `AWOP-12-07` | Private境界、Preview、Secret隔離、共有Audit、Project 1 GiB・添付25 MiB・構造化Artifact1 MiB、AES-256-GCM、鍵非保存、Metadata／Audit保持のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-11 / REQ-12-20-11 | A-04, A-08, A-24, C-08 | `AWOP-04-04`, `AWOP-07-07`, `AWOP-07-08`, `AWOP-07-10`, `AWOP-09-04` | `AWOP-12-03` | Human Gateの停止、Escalation、履歴のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-12 / REQ-12-20-12 | A-03, A-06, A-08, A-14, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-11`, `AWOP-08-07` | `AWOP-12-06`, `AWOP-12-08` | Verified Impact、Map Change ApprovalのTest結果 | PLANNED | - | NOT_ACCEPTED |
-| AC-13 / REQ-12-20-13 | A-06, A-08, A-10, A-14, A-23, B-05, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-10`, `AWOP-09-04`, `AWOP-09-10` | `AWOP-12-06` | 自動・手動Finalizer、Snapshot照合、AuditのTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-13 / REQ-12-20-13 | A-06, A-08, A-10, A-14, A-23, B-05, C-05 | `AWOP-04-08`, `AWOP-04-09`, `AWOP-04-10`, `AWOP-09-04`, `AWOP-09-10` | `AWOP-12-06` | 通常Project三操作OFF、Demo Project三操作ON、独立設定、明示設定前の自動書込み禁止、OFF時の同じFinalizer手動実行、Commit→Push→Draft PR順序、Snapshot照合・Operation ID・再送・Audit・安全停止のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-14 / REQ-12-20-14 | A-06, A-07, A-08, A-14, C-02, C-05 | `AWOP-04-11`, `AWOP-05-09`, `AWOP-08-07`, `AWOP-09-05` | `AWOP-12-06`, `AWOP-12-08` | Remote基準Branch、Integration Evidence、DONE否定条件 | PLANNED | - | NOT_ACCEPTED |
 | AC-15 / REQ-12-20-15 | A-03, A-04, A-08, A-15, C-01, C-07 | `AWOP-04-04`, `AWOP-07-01`, `AWOP-07-02`, `AWOP-07-04`, `AWOP-08-05` | `AWOP-12-02`, `AWOP-12-04` | 同一入力の決定性、未登録依存、Explore境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-16 / REQ-12-20-16 | A-02, A-04, A-08, A-15, A-17, C-04 | `AWOP-04-03`, `AWOP-04-04`, `AWOP-07-04` | `AWOP-12-03` | Explore TaskのEvidence充足とDONE条件のTest結果 | PLANNED | - | NOT_ACCEPTED |
@@ -86,7 +86,7 @@
 | AC-20 / REQ-12-20-20 | A-08, A-11, A-21, A-22, B-02, B-07, C-08 | `AWOP-02-01`, `AWOP-02-05`, `AWOP-02-06`, `AWOP-09-07` | `AWOP-12-02`, `AWOP-12-07` | 招待期限、Identity、Code一回性、最小Mail PayloadのTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-21 / REQ-12-20-21 | A-05, A-08, A-12, A-22, B-03, B-04, B-06, B-08, C-06 | `AWOP-05-01`, `AWOP-05-07`, `AWOP-05-08`, `AWOP-09-08`, `AWOP-09-09` | `AWOP-12-07` | Secret Scanner、Provider許可、外部通信拒否のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-22 / REQ-12-20-22 | A-08, A-16, A-24, C-08 | `AWOP-03-05`, `AWOP-03-08`, `AWOP-07-07`, `AWOP-07-08`, `AWOP-07-10`, `AWOP-09-04` | `AWOP-12-03` | 差し戻し理由、対応Task、同一Gate再提出のTest結果 | PLANNED | - | NOT_ACCEPTED |
-| 20.1 / REQ-12-20-23 | A-02, A-05, A-08, A-10, A-11, A-12, A-13, A-14, A-18, A-19, A-22, B-01, B-02, B-03, B-04, B-05, B-06, B-07, B-08, C-03, C-05, C-06, C-08 | `AWOP-01-04`, `AWOP-02-07`, `AWOP-05-07`, `AWOP-05-09`, `AWOP-09-08`, `AWOP-10-04` | `AWOP-12-05`, `AWOP-12-07` | 共通安全確認の否定Testと再送・復旧Evidence | PLANNED | - | NOT_ACCEPTED |
+| 20.1 / REQ-12-20-23 | A-02, A-05, A-08, A-10, A-11, A-12, A-13, A-14, A-18, A-19, A-22, B-01, B-02, B-03, B-04, B-05, B-06, B-07, B-08, C-03, C-05, C-06, C-08 | `AWOP-01-04`, `AWOP-02-07`, `AWOP-05-07`, `AWOP-05-09`, `AWOP-09-08`, `AWOP-10-04` | `AWOP-12-05`, `AWOP-12-07` | 通常Projectの三つのGit自動操作を明示設定前に開始しないこと、後段設定で前段未完了を自動補完・迂回しないことを含む共通安全確認（Snapshot照合、Operation ID、再送、Audit、安全停止）の否定Testと再送・復旧Evidence | PLANNED | - | NOT_ACCEPTED |
 
 ## AWOP-12-01 Test Case Registry
 

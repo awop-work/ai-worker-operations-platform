@@ -146,9 +146,11 @@ Task Assigneeが判断できない場合、RequesterまたはProject Adminへエ
 
 Project設定で自動Commit、自動Push、Draft PR作成を有効にすると、VerifierとEvaluatorの合格後にLocal Runnerが設定どおり実行する。
 
-自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebアプリケーションから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Auditを通す。
+通常Projectの作成時は三つともOFF、Demo Projectの作成時は三つともONとし、三つの設定をProject単位で独立して保持する。通常Projectで明示的にProject設定を有効化するまで、自動Commit、自動Push、Draft PR自動作成を開始しない。
 
-前の操作が未完了の場合、または検証Snapshotと対象内容が一致しない場合は、後続の手動操作を実行できない。
+自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebアプリケーションから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Audit、安全停止を通す。
+
+前の操作が未完了の場合、または検証Snapshotと対象内容が一致しない場合は、後続の手動操作を実行できない。後段だけをONにしても、前段未完了の操作を自動補完または迂回しない。
 
 検証した変更とCommit対象が一致する場合だけ外部書き込みを行う。
 
@@ -281,6 +283,7 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 - 信頼済みにしていない第三者の未知のRepositoryではAI CLI、Test、Build、Install Scriptを実行できない
 - 同じ操作IDと同じ実行内容を再送しても処理は一度だけ実行され、同じ操作IDで異なる実行内容を送ると拒否される
 - Git操作後に結果通知が失われても、Remoteの状態を確認してから結果を再送し、同じ操作を繰り返さない
+- 通常Projectでは三つのGit自動操作を明示設定前に開始せず、後段設定だけで前段未完了の操作を自動補完または迂回しない
 - 停止前のExecutionや重複した結果通知から、Task状態やArtifactが二重に反映されない
 - Control ServerまたはRunnerの再起動後、Worktree、Checkpoint、Remoteを確認してから安全に停止または再開できる
 - AI CLIとTest Commandは、Task用Worktreeの外や不要な認証情報へアクセスできない

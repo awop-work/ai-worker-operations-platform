@@ -34,7 +34,7 @@ flowchart TB
 
 Feature Freezeは2026年9月24日、Release Readiness Gateは9月27日とする。Feature Freeze後は新機能を追加せず、不具合修正、Security確認、復旧試験、デモ確認へ充てる。予備期限は、主期限までに解消できなかった公開阻害障害への対応と運用安定化に使う。
 
-Demo Projectでは、自動Commit、自動Push、Draft PR作成を有効にする。
+B-05 Revision 1により、通常Projectでは自動Commit、自動Push、Draft PR作成をすべて初期状態で無効（OFF）とし、必要に応じてProject設定で個別に有効化できる。Demo Projectでは三つとも有効（ON）にする。OFFのままでもTask Assigneeは同じFinalizerをWebから手動実行できる。
 
 ### 19.2 公開ベータの基準機能
 

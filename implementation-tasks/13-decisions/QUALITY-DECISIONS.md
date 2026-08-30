@@ -2,7 +2,7 @@
 
 この文書は、Verifier、Evaluator、監査、容量、Backup・復旧、保持・削除・暗号化を、後続Ticketが同じ測定とRelease判定へ到達するための決定表として整理する。正本は`requirements/04-workflow.md`、`requirements/09-interface-and-artifacts.md`、`requirements/10-deployment-and-quality.md`、`requirements/11-release-plan.md`、`requirements/12-acceptance-scenarios.md`、`requirements/13-decisions.md`である。
 
-ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01〜B-04は`APPROVED`、B-05〜B-08は`OPEN`である。B-03とB-04は承認済み値を測定条件へ反映し、候補、現行初期値、実測値、B-07の外部Resource条件を承認済みの決定値として扱わない。
+ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01〜B-05は`APPROVED`、B-06〜B-08は`OPEN`である。B-03〜B-05は承認済み値を測定条件へ反映し、候補、現行初期値、実測値、B-06〜B-08の未承認条件を承認済みの決定値として扱わない。
 
 ## 1. 共通の評価契約
 
@@ -171,7 +171,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 ### 9.1 文書と決定記録の検査
 
 1. 各表の行に、対象、測定方法、合格条件、不合格・未定義時、決定者、Releaseへの影響があることを確認する。空欄は`BLOCKED_UNMEASURED`とする。
-2. `open-decisions.md`のB-04が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-07、B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。
+2. `open-decisions.md`のB-03〜B-05が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-06〜B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。
 3. 本表に現れる具体的な数値は、要件記載の現行初期値、B-04の承認値、またはACの明記値として出典を持つことを検索し、B-07の候補VPSや外部条件と混同していないことをReviewする。出典のない数値、料金、保持期間、RPO、RTO、容量値は削除する。
 4. `PASS`と`BLOCKED_UNAPPROVED`、`ACTIVE`と`REVOKED`、現行復元世代と旧復元世代、保存済みAuditと削除済みAuditが同時に成立していないことを検査する。相互排他的な状態が同時に存在する場合は`INCONCLUSIVE`として停止する。
 5. 同じData種別のSystem of Record、Backup範囲、削除起点、暗号化要否が複数表で矛盾しないことを照合する。矛盾を補正せず、運用・Security・Product責任者へ返す。
@@ -194,6 +194,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 | --- | --- | --- |
 | B-03 | Cancel済みTaskのRunner再接続後ローカル整理、4 attempt、5秒間隔、`PAUSED`、`CANCEL_CLEANUP_FAILED`、手動再試行、画面安全境界 | 承認済み値を`AC-08`、`AC-18`、`RR-RUNNER-TIMING`と影響Ticketへ適用する。Remote操作、Worktree自動削除、Task retryはローカル整理へ含めない |
 | B-04 | Artifact容量上限、Metadata・添付・Auditの保持、削除起点・猶予・監査、保存時暗号化、鍵管理、Backup頻度・成功世代・削除記録反映 | 承認済み値を`RR-DATA-LIFECYCLE`、`RR-CAPACITY`、`RR-RECOVERY`と影響Ticketへ適用する。Project合計1 GiB、添付25 MiB、構造化Artifact1 MiB、0〜60日保持・60〜90日猶予・90日目削除、AES-256-GCM、別鍵Backup、直近3成功世代、手動復元を測定する |
+| B-05 | 通常ProjectのGit自動化初期値、OFF時の手動経路、Commit→Push→Draft PRの順序、Snapshot照合・Operation ID・再送・Audit・安全停止 | 承認済み値を`AC-13`、`20.1`、`RR-QUALITY`と影響Ticketへ適用する。通常Projectは三操作OFF、Demo Projectは三操作ON、三設定は独立、OFFでも同じFinalizerを手動実行可能とし、自動／手動でSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する。前段完了後だけ後段を許可し、明示設定前の自動Git書込み、後段設定による前段迂回、Taskごとの追加Human Gateを認めない |
 | B-07 | VPS、Domain、外部Backup先、契約先、配置地域、料金、移行・解約、外部Backupの作成先 | Provider、Domain、料金、外部Resourceを選択・作成・接続しない。承認済み試験環境がなければ復旧仕様のSynthetic Testだけを行い、Release Backup成功とは扱わない |
 | B-08 | Heartbeat、OFFLINE、Lease更新不能、停止猶予、実測条件、安全余裕、AC-08の正式合否 | 要件記載の現行初期値を測定入口として記録するだけにし、改訂値を推測しない。実測・承認・正式E2E確認がそろうまで`RR-RUNNER-TIMING`を通過させない |
 
@@ -204,4 +205,4 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 - 本表は`AWOP-13-07`、`AWOP-09-08`、`AWOP-09-10`、`AWOP-10-03`、`AWOP-10-08`、`AWOP-12-05`の測定・Review入口として使う。Verifier、Evaluator、Audit、容量、Backup、保持処理を実装しない。
 - AI Worker、Supervisor、Verifierは承認者にならない。決定責任者、運用担当、Security担当、Product責任者の役割を入れ替えない。
 - 外部VPS、Domain、Backup、Mail、Code Signing、監視サービスへの接続、契約、Resource作成は本表の範囲外であり、別途対象、操作、Data、影響範囲を示したユーザー承認を必要とする。
-- CoordinatorはAC Coverage、B-07／B-08など未承認値のFallback、B-03／B-04承認値の適用、Data種別ごとの所有、復旧の整合点、Release GateをReviewし、承認または要件変更があれば新しいSummaryへ記録する。
+- CoordinatorはAC Coverage、B-06〜B-08など未承認値のFallback、B-03〜B-05承認値の適用、Data種別ごとの所有、復旧の整合点、Release GateをReviewし、承認または要件変更があれば新しいSummaryへ記録する。
