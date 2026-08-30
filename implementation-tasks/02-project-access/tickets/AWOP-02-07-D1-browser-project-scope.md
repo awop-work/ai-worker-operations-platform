@@ -16,6 +16,7 @@
 
 - `src/control-server/authorization/project-scope-browser.ts`
 - `tests/unit/project-scope-browser.test.ts`
+- `tsconfig.repository-remaining.json`のD1 Unit Test登録部分だけ
 
 `project-authorization.ts`、Session発行／Cookie／CSRF、Membership／Role Mutation、API Routeは変更しない。
 

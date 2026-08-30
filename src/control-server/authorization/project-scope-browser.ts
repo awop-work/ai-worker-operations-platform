@@ -263,14 +263,20 @@ export class BrowserProjectScopeAuthorization {
     const request = readRequest(value);
     if (request === null) return DENIED_DECISION;
 
-    const authorization = await this.authorization.authorize({
-      session: request.session,
-      projectId: request.projectId,
-      operationKey: request.operationKey,
-    });
+    let authorization: ProjectAuthorizationDecision;
+    try {
+      authorization = await this.authorization.authorize({
+        session: request.session,
+        projectId: request.projectId,
+        operationKey: request.operationKey,
+      });
+    } catch {
+      return DENIED_DECISION;
+    }
     const allowedAuthorization = readAllowedAuthorization(authorization);
     if (
       allowedAuthorization === null ||
+      allowedAuthorization.userId !== request.session.userId ||
       allowedAuthorization.projectId !== parseProjectIdOrNull(request.projectId) ||
       allowedAuthorization.operationKey !==
         parseProjectOperationOrNull(request.operationKey)
