@@ -30,16 +30,17 @@ description: Use when a request must move from AWOP requirements or a specificat
 - implement Taskの`parent_ticket`には正式TicketのCanonical AWOP ID（`AWOP-...`）を要求する。正式IDが確認できない場合はTaskを作成・DispatchせずCoordinatorへ返し、Summary保存先にも擬似AWOP IDを発明しない。
 - Dirty worktree、他Agentの変更、既存Summaryを削除・上書き・強制リセットで整えない。Scope、Base commit、Branch、Worktreeを確認できないときは停止してCoordinatorへ返す。
 - Group BranchをTicket Groupの統合先として使う。子Branch／Worktreeは並行実装が必要な子だけに分離し、逐次実装では不要に増やさない。子成果はGroup Branchへ統合してからGateを通し、PRが許可された場合のsourceはGroup Branch、targetは記録済みIntegration targetとする。
+- WorkerはTicket固有の局所Validationを所有し、Repository全体のLint／Typecheck／Test／Build一式を子Ticketごとに繰り返さない。Repository全体回帰はGroup統合Snapshot／PR CIへ集約する。詳細は[Validation Ownership](references/validation-ownership.md)に従う。
 - Commit、Push、PR作成、Branch／Worktree削除は、依頼またはTaskで対象と範囲が明示的に許可された場合だけ行う。Force Pushと自動Mergeは使わない。
 
 ## Workflow
 
 1. 依頼の正本、対象Ticket、依存Ticket、ADR／Decision、`EXECUTION_ORDER.md`、関連Summary、既存差分を確認する。仕様抽出・分解が必要なら、まず[仕様抽出とTicket分解](references/spec-and-decomposition.md)を読む。
-2. 親／子のID、目的、Acceptance Criteria、対象外、依存、Validation、未決定事項、外部接続の承認条件を確定する。曖昧さがScopeや設計を変える場合はExploreまたはHuman Gateへ戻し、仮実装で埋めない。
+2. 親／子のID、目的、Acceptance Criteria、対象外、依存、Validation、未決定事項、外部接続の承認条件を確定する。Validationは子Ticketの変更へ直接対応する局所確認と、Group統合SnapshotのRepository全体回帰を分離する。曖昧さがScopeや設計を変える場合はExploreまたはHuman Gateへ戻し、仮実装で埋めない。
 3. 正式なTicket Groupを実装する場合は、子Ticketが一件または逐次実装でも専用Group Branchを用意し、Integration targetへ直接実装しない。仕様抽出、分解、単独Review／Verifyはこの必須条件の対象外とする。開始前に[Group BranchとWorktree](references/group-branch-worktree.md)を読み、Group Branch、統合先、Base commit、担当、依存、非重複`write_scope`を確認し、Group BranchのBranch名／refとIntegration targetのBranch名／refが同一でないことを確認する。
-4. CoordinatorのTask JSONでmode、goal、Acceptance Criteria、read/write scope、branch、validationを明示し、既存`context`へCanonical Group ID、Integration target、Group Branch名・所有者・Base commit、各TaskのWorktreeまたは逐次実装、Scopeの実値を記録してから既存ProtocolでDispatchする。Group Branchや対応付けが欠けていればDispatch／実装を止める。Worker実行、Report、Summary、Wave gateは[Worker実行とCoordination](references/worker-and-coordination.md)に従う。
-5. 並行実装が必要な子だけを子Branch／Worktreeへ分離し、逐次実装ではGroup Branch上で進める。子成果をIntegration targetへ直接載せず、Group Branchへ統合してから検証する。各WorkerのReportだけで受入済みとせず、Coordinatorが実差分、Acceptance Criteria、Validation、依存Task、Summary／Ticket状態、競合を確認する。
-6. 子成果を統合しPR準備へ進むのは、全依存と統合Gateを満たした後だけとする。PRが許可された場合もsourceはGroup Branch、targetはTask contextへ記録したIntegration targetとする。統合・外部書込み・CI／PR確認が必要な場合は[統合GateとPR準備](references/integration-gate-and-pr.md)を読む。
+4. CoordinatorのTask JSONでmode、goal、Acceptance Criteria、read/write scope、branch、validationを明示し、既存`context`へCanonical Group ID、Integration target、Group Branch名・所有者・Base commit、各TaskのWorktreeまたは逐次実装、Scopeの実値を記録してから既存ProtocolでDispatchする。Group Branchや対応付けが欠けていればDispatch／実装を止める。Worker実行、Report、Summary、Wave gateは[Worker実行とCoordination](references/worker-and-coordination.md)と[Validation Ownership](references/validation-ownership.md)に従う。
+5. 並行実装が必要な子だけを子Branch／Worktreeへ分離し、逐次実装ではGroup Branch上で進める。子成果をIntegration targetへ直接載せず、Group Branchへ統合してから検証する。各WorkerのReportだけで受入済みとせず、Coordinatorが実差分、Acceptance Criteria、Ticket固有Validation、依存Task、Summary／Ticket状態、競合を確認する。Repository全体Full CheckがIntegration Gateへdeferされていることだけを通常の子Ticketの受入Blockerにしない。
+6. 子成果を統合しPR準備へ進むのは、全依存と統合Gateを満たした後だけとする。PRが許可された場合もsourceはGroup Branch、targetはTask contextへ記録したIntegration targetとする。統合・外部書込み・CI／PR確認が必要な場合は[統合GateとPR準備](references/integration-gate-and-pr.md)と[Validation Ownership](references/validation-ownership.md)を読む。
 
 ## Wave末尾の品質レビューとRefactor
 
@@ -71,3 +72,4 @@ description: Use when a request must move from AWOP requirements or a specificat
 - `implementation-tasks/README.md`: Ticket、親子、依存、Summary、Evidence規約
 - `implementation-tasks/EXECUTION_ORDER.md`: Wave、子Ticket、Decision、Staging Gate
 - `.agents/coordination/README.md`: Coordinator／Workerのローカル開発Protocol
+- `references/validation-ownership.md`: Worker局所ValidationとIntegration／PR CI Full Checkの責務分離
