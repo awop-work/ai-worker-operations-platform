@@ -38,6 +38,8 @@
     "tests/unit/structured-logging.test.ts",
     "tests/unit/awop-05-02-runner-registration.test.ts",
     "tests/integration/awop-05-02-registration.test.ts",
+    "tests/unit/repository-runner-binding.test.ts",
+    "tests/integration/awop-05-07-repository-runner-binding.test.ts",
     "tests/unit/project-authorization.test.ts",
     "tests/unit/project-scope-browser.test.ts",
     "tests/unit/role-permission-mutation.test.ts",

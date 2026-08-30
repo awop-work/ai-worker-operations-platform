@@ -1,12 +1,12 @@
 # AWOP-05-07-C0: Repository Binding・Identity検証
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
 - 対応AC：AC-10、20.1共通安全確認
 - 親チケット：AWOP-05-07
-- 依存：AWOP-05-02、IP-02のRepository登録とProject Scope
+- 依存：AWOP-05-02、AWOP-02-02、AWOP-02-07-D0
 
 ## 目的
 
@@ -43,3 +43,12 @@ Project登録RepositoryとRunner Ownerが許可したlocal rootを同一Binding�
 ## 実装メモ
 
 同じRepositoryのCloneが複数あってもRunner Ownerが選んだBindingをTaskへ固定する。C1がこのBindingからTask専用Worktreeを作る。
+
+## 局所分割子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-05-07-C0-S0](./AWOP-05-07-C0-S0-repository-runner-binding-store.md) | 2 | AWOP-05-02、AWOP-02-02、AWOP-02-07-D0 | IN_PROGRESS |
+| [AWOP-05-07-C0-S1](./AWOP-05-07-C0-S1-local-repository-identity.md) | 2 | S0 | TODO |
+
+S0でServer側のRepository登録とRunner Owner許可を永続化・Read契約へ固定し、S1でlocal root、Git identity、基準Branch、Repository相対Pathを接続する。

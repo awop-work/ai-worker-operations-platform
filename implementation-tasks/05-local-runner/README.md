@@ -14,7 +14,7 @@
 | AWOP-05-04 | [LaunchAgentとRunner利用状態](./tickets/AWOP-05-04.md) | 8 | AWOP-05-03 |
 | AWOP-05-05 | [Transport、Session、Heartbeat、実行枠](./tickets/AWOP-05-05.md) | 12 | AWOP-05-03、AWOP-05-04 |
 | AWOP-05-06 | [Operation Journalと冪等受信](./tickets/AWOP-05-06.md) | 14 | AWOP-05-05 |
-| AWOP-05-07 | [Repository BindingとWorktree](./tickets/AWOP-05-07.md) | 12 | AWOP-05-02、IP-02 |
+| AWOP-05-07 | [Repository BindingとWorktree](./tickets/AWOP-05-07.md) | 12 | AWOP-05-02、AWOP-02-02、AWOP-02-07-D0 |
 | AWOP-05-08 | [process group、egress、資源制限](./tickets/AWOP-05-08.md) | 20 | AWOP-05-01、AWOP-05-07 |
 | AWOP-05-09 | [Checkpoint、停止、再接続、照合](./tickets/AWOP-05-09.md) | 18 | AWOP-05-05、AWOP-05-06、AWOP-05-08 |
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
@@ -65,6 +65,15 @@ AWOP-05-03の10人日は、Keychain契約、保存Adapter、Credential lifecycle
 | AWOP-05-03-D1 | [Keychain Credential Store](./tickets/AWOP-05-03-D1-keychain-store.md) | 2 | D0 |
 | AWOP-05-03-D2 | [Credential lifecycleと再認証](./tickets/AWOP-05-03-D2-credential-lifecycle.md) | 3 | D1、AWOP-05-05／10-04／10-05契約 |
 | AWOP-05-03-D3 | [実macOS Keychain Evidence](./tickets/AWOP-05-03-D3-real-macos-evidence.md) | 3 | D0〜D2、B-06、承認済み実機環境 |
+
+### AWOP-05-07-C0 局所分割子チケット
+
+Repository BindingのServer永続化境界とLocal Git identity境界を分け、先にServer側契約を固定する。C0の4人日は次の2子チケットに含まれ、親Scopeは増やさない。
+
+| 子ID | チケット | 工数 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-05-07-C0-S0 | [Repository Runner Binding永続化・Read契約](./tickets/AWOP-05-07-C0-S0-repository-runner-binding-store.md) | 2 | AWOP-05-02、AWOP-02-02、AWOP-02-07-D0 |
+| AWOP-05-07-C0-S1 | [Local Repository Identity・相対Path境界](./tickets/AWOP-05-07-C0-S1-local-repository-identity.md) | 2 | S0 |
 
 ## 推奨順
 
