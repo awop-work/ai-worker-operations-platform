@@ -1,6 +1,6 @@
 # AWOP-02-07-D1: Browser Session Project Scope入口
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5
@@ -21,14 +21,14 @@
 
 ## 受け入れ条件
 
-- [x] SessionのUser、期限、Restore Generation、active Membership、Role／PermissionをServer側で再確認する
+- [ ] SessionのUser、期限、Restore Generation、active Membership、Role／PermissionをServer側で再確認する
 - [x] 同一UserのProjectごとのMembershipと権限を混ぜず、Project IDを選択条件だけに使う
 - [x] 未参加、LEFT／REVOKED、期限切れ、Generation不一致、未知Operation、Record越境を情報非開示で拒否する
 - [x] D0と同じ判定結果と外部拒否形を使う
 
 ## 検証
 
-- [x] Project A／Bの参加差、Role差、既知ID列挙、Session失効、Generation、Record越境のUnit Test
+- [ ] Project A／Bの参加差、Role差、既知ID列挙、Session失効、Generation、Record越境のUnit Test
 - [x] `npm run lint`、`npm run typecheck`、`git diff --check`
 
 ## 実装停止条件
