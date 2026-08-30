@@ -41,6 +41,8 @@ model User {
   evidenceCreated                    Evidence[]                @relation("EvidenceCreator")
   pairingCodesIssued                 PairingCode[]             @relation("PairingCodeOwner")
   invitesIssued                      Invite[]                  @relation("InviteIssuer")
+  capabilities                        UserCapability[]          @relation("UserCapabilities")
+  capabilitySets                      CapabilitySet[]           @relation("UserCapabilitySets")
 
   @@map("users")
 }
@@ -96,6 +98,10 @@ model Project {
   evidence                 Evidence[]                @relation("ProjectEvidence")
   auditEvents              AuditEvent[]              @relation("ProjectAuditEvents")
   invites                  Invite[]                  @relation("ProjectInvites")
+  workAreas                WorkArea[]                @relation("ProjectWorkAreas")
+  capabilities             UserCapability[]          @relation("ProjectUserCapabilities")
+  capabilitySets           CapabilitySet[]           @relation("ProjectCapabilitySets")
+  capabilitySetWorkAreas   CapabilitySetWorkArea[]   @relation("ProjectCapabilitySetWorkAreas")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -151,6 +157,8 @@ model Membership {
   projectRole ProjectRole @relation("MembershipProjectRole", fields: [projectId, roleKey], references: [projectId, roleKey], onDelete: Restrict)
   user      User    @relation("MembershipUser", fields: [userId], references: [userId], onDelete: Restrict)
   changedBy User?   @relation("MembershipChangedBy", fields: [changedByUserId], references: [userId], onDelete: Restrict)
+  capabilities UserCapability[] @relation("MembershipUserCapabilities")
+  capabilitySets CapabilitySet[] @relation("MembershipCapabilitySets")
 
   @@id([projectId, userId])
   @@index([userId, status, projectId])
@@ -323,4 +331,80 @@ model Invite {
   @@index([projectId, recipientEmail, status])
   @@index([issuedByUserId, status])
   @@map("invites")
+}
+
+/**
+ * Project-owned technical areas. The area name is data, not an enum, so a
+ * Project can add a new area without a Prisma schema change.
+ */
+model WorkArea {
+  workAreaId String   @id @map("work_area_id")
+  projectId  String   @map("project_id")
+  name       String
+  status     String
+  version    Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project               Project                @relation("ProjectWorkAreas", fields: [projectId], references: [projectId], onDelete: Restrict)
+  capabilities          UserCapability[]       @relation("WorkAreaUserCapabilities")
+  capabilitySetWorkAreas CapabilitySetWorkArea[] @relation("WorkAreaCapabilitySetWorkAreas")
+
+  @@unique([projectId, workAreaId])
+  @@unique([projectId, name])
+  @@index([projectId, status])
+  @@map("work_areas")
+}
+
+/** A User's Project-scoped, single-area capability. */
+model UserCapability {
+  projectId  String   @map("project_id")
+  userId     String   @map("user_id")
+  workAreaId String   @map("work_area_id")
+  version    Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project    Project    @relation("ProjectUserCapabilities", fields: [projectId], references: [projectId], onDelete: Restrict)
+  user       User       @relation("UserCapabilities", fields: [userId], references: [userId], onDelete: Restrict)
+  membership Membership @relation("MembershipUserCapabilities", fields: [projectId, userId], references: [projectId, userId], onDelete: Restrict)
+  workArea   WorkArea   @relation("WorkAreaUserCapabilities", fields: [projectId, workAreaId], references: [projectId, workAreaId], onDelete: Restrict)
+
+  @@id([projectId, userId, workAreaId])
+  @@index([userId, projectId])
+  @@map("user_capabilities")
+}
+
+/** A Project/User-owned set of Work Areas that may be changed together. */
+model CapabilitySet {
+  capabilitySetId String   @id @map("capability_set_id")
+  projectId       String   @map("project_id")
+  userId          String   @map("user_id")
+  version         Int      @default(0)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project    Project                @relation("ProjectCapabilitySets", fields: [projectId], references: [projectId], onDelete: Restrict)
+  user       User                   @relation("UserCapabilitySets", fields: [userId], references: [userId], onDelete: Restrict)
+  membership Membership            @relation("MembershipCapabilitySets", fields: [projectId, userId], references: [projectId, userId], onDelete: Restrict)
+  workAreas  CapabilitySetWorkArea[] @relation("CapabilitySetWorkAreas")
+
+  @@unique([projectId, capabilitySetId])
+  @@index([projectId, userId])
+  @@map("capability_sets")
+}
+
+/** Relational membership for a combined CapabilitySet; no cross-Project joins. */
+model CapabilitySetWorkArea {
+  projectId       String @map("project_id")
+  capabilitySetId String @map("capability_set_id")
+  workAreaId      String @map("work_area_id")
+
+  project       Project       @relation("ProjectCapabilitySetWorkAreas", fields: [projectId], references: [projectId], onDelete: Restrict)
+  capabilitySet CapabilitySet @relation("CapabilitySetWorkAreas", fields: [projectId, capabilitySetId], references: [projectId, capabilitySetId], onDelete: Restrict)
+  workArea      WorkArea      @relation("WorkAreaCapabilitySetWorkAreas", fields: [projectId, workAreaId], references: [projectId, workAreaId], onDelete: Restrict)
+
+  @@id([projectId, capabilitySetId, workAreaId])
+  @@index([projectId, workAreaId])
+  @@map("capability_set_work_areas")
 }
