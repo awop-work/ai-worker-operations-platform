@@ -40,6 +40,7 @@ model User {
   artifactsCreated                   ArtifactMetadata[]        @relation("ArtifactCreator")
   evidenceCreated                    Evidence[]                @relation("EvidenceCreator")
   pairingCodesIssued                 PairingCode[]             @relation("PairingCodeOwner")
+  invitesIssued                      Invite[]                  @relation("InviteIssuer")
 
   @@map("users")
 }
@@ -94,6 +95,7 @@ model Project {
   artifactMetadata         ArtifactMetadata[]        @relation("ProjectArtifactMetadata")
   evidence                 Evidence[]                @relation("ProjectEvidence")
   auditEvents              AuditEvent[]              @relation("ProjectAuditEvents")
+  invites                  Invite[]                  @relation("ProjectInvites")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -109,6 +111,7 @@ model ProjectRole {
   project     Project                 @relation("ProjectRoles", fields: [projectId], references: [projectId], onDelete: Restrict)
   permissions ProjectRolePermission[] @relation("ProjectRolePermissionRows")
   memberships Membership[]            @relation("MembershipProjectRole")
+  invites     Invite[]                @relation("InviteProjectRole")
 
   @@id([projectId, roleKey])
   @@index([projectId])
@@ -294,4 +297,30 @@ model PairingCode {
   @@index([restoreGeneration, status])
   @@unique([registeredRunnerId])
   @@map("pairing_codes")
+}
+
+model Invite {
+  inviteId       String   @id @map("invite_id")
+  projectId      String   @map("project_id")
+  recipientEmail String   @map("recipient_email")
+  roleKey        String   @map("role_key")
+  issuedByUserId String   @map("issued_by_user_id")
+  tokenHash      String   @map("token_hash")
+  status         String
+  issuedAt       DateTime @map("issued_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  version        Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project     Project     @relation("ProjectInvites", fields: [projectId], references: [projectId], onDelete: Restrict)
+  issuedBy    User        @relation("InviteIssuer", fields: [issuedByUserId], references: [userId], onDelete: Restrict)
+  projectRole ProjectRole @relation("InviteProjectRole", fields: [projectId, roleKey], references: [projectId, roleKey], onDelete: Restrict)
+
+  @@unique([projectId, inviteId])
+  @@unique([tokenHash])
+  @@index([projectId, status, expiresAt])
+  @@index([projectId, recipientEmail, status])
+  @@index([issuedByUserId, status])
+  @@map("invites")
 }
