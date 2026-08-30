@@ -79,7 +79,11 @@ Ticket IN_PROGRESS
   ↓
 Worker host
   ↓ codex exec + scoped validation
-Attempt outcome
+Worker host writes Report artifact
+  ↓ report ready notification
+Coordinator inspects artifact
+  ↓ _collect <ticket-id>
+Attempt REVIEW / Worker IDLE
   ↓
 Coordinatorが実diff / AC / scoped validationを確認
   ├─ accepted            → Ticket DONE
@@ -114,6 +118,7 @@ Coordinatorが内部で使う。
 ```sh
 npm run agents -- _ready <ticket.md>
 npm run agents -- _dispatch <ticket.md> [none|local-test-db]
+npm run agents -- _collect <ticket-id>
 npm run agents -- _accept <ticket-id>
 npm run agents -- _request-changes <ticket-id> <note>
 npm run agents -- _block <ticket-id> <reason>
@@ -122,7 +127,7 @@ npm run agents -- _cancel <ticket-id> <note>
 
 `_dispatch`はIDLE Workerを選び、Ticket内容からreasoning effortを一度だけ判定する。Runtimeへ保存するrouting情報は`model`、最終`reasoning_effort`、短い`reason`、`worker_id`だけである。
 
-Worker hostだけが`_begin`と`_report`を使う。
+Worker hostだけが`_begin`を使う。Worker hostはReport artifactを保存してCoordinatorへ完了通知だけを送り、`_report`送信は行わない。Coordinatorが`_collect`でReportを取り込み、`REVIEW`遷移とWorker解放を行う。
 
 ## Runtime
 
@@ -132,8 +137,8 @@ Runtimeは`.gitignore`対象の`implementation-tasks/runtime/`に置く。これ
 implementation-tasks/runtime/
 ├── state.json       # Worker割当 + Ticket attemptだけ
 ├── session.json     # WezTerm pane
-├── reports/         # attempt outcome
-└── worker-host/     # Codex structured output診断
+├── reports/         # Coordinatorが収集したattempt outcome
+└── worker-host/     # Codex structured output + ready Report artifact
 ```
 
 `state.json`へTicketのGoal、AC、依存、Write Scopeを複製しない。Workerは毎attempt、正式Ticketを直接読み直す。
@@ -162,6 +167,6 @@ Modelは全Workerで`gpt-5.6-luna`固定。Ticketの内容から直接`low / med
 
 ## Report / Summary
 
-Worker hostはstructured resultをCoordination Reportへ変換して保存する。Reportはattemptの診断情報で、Ticket状態の正本ではない。
+Worker hostはstructured resultをCoordination Report artifactへ変換して`worker-host/`配下へ保存する。Coordinatorが`_collect`した後だけ`reports/`配下へ正式なattempt outcomeとして取り込む。Reportはattemptの診断情報で、Ticket状態の正本ではない。
 
 長期的な引き継ぎが必要な場合は従来の`implementation-tasks/summaries/`を使う。Summaryだけを根拠にTicketを`DONE`へ変更しない。
