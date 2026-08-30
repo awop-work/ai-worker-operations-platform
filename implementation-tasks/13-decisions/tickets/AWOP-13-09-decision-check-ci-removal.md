@@ -51,7 +51,7 @@ Product Source、Decision Checker本体、手動実行用`check:decisions`コマ
 
 | 子 | 依存 | 状態 |
 | --- | --- | --- |
-| [AWOP-13-09-R1](./AWOP-13-09-R1-standard-check-removal.md) | AWOP-02-03-D3 | BACKLOG |
+| [AWOP-13-09-R1](./AWOP-13-09-R1-standard-check-removal.md) | AWOP-02-03-D3 | READY |
 
 ## Coordinator実行記録
 
