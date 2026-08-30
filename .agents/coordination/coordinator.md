@@ -24,6 +24,8 @@
 
 要件、ADR、正式Ticket、`EXECUTION_ORDER.md`が開発判断の正本である。
 
+正本がDataの保存または表示だけを定義している場合、Decision整理の過程でDownload、Export、復元、共有などの利用操作を暗黙に追加しない。必要なら既存要件の根拠を確認し、未定義の操作は別のDecisionまたはTicketとして明示する。
+
 実装では正式TicketをそのままWorkerの実行単位にする。Ticketと同じGoal、Acceptance Criteria、依存、Write Scopeを持つ別のTask JSONを作らない。
 
 RuntimeはWorker割当とattempt結果の一時情報だけを持ち、Project進捗の正本にしない。
