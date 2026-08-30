@@ -16,7 +16,7 @@
 ## Write Scope
 
 - `package.json`
-- `implementation-tasks/summaries/AWOP-13-09/`
+- `implementation-tasks/summaries/AWOP-13-09-R1/`
 
 WorkerはTicket状態、Decision Checker本体、手動実行用`check:decisions`、Product Source、Test、他のScriptを変更しない。
 
