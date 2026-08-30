@@ -1,16 +1,27 @@
 # AWOP-09-01-C0: 内部API Schema・Version・Error契約
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
 - 対応AC：AC-03、AC-08、AC-13、AC-17、20.1
 - 親チケット：AWOP-09-01
-- 依存：AWOP-01-02、AWOP-02-07
+- 依存：AWOP-01-02
 
 ## 目的
 
 BrowserとRunnerが共通利用するRequest／Response／Error／Schema Version／Size上限を一つの内部API契約として固定する。
+
+## Write Scope
+
+- `src/shared/internal-api-contract.ts`
+- `tests/unit/internal-api-contract.test.ts`
+- `tsconfig.repository-remaining.json`のC0 Test登録部分だけ
+- `implementation-tasks/summaries/AWOP-09-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-01-internal-api-contracts.md`（Coordinator作成済みの依存／開始記録。Workerは変更しない）
+- `implementation-tasks/EXECUTION_ORDER.md`（Coordinator作成済みのW7 Gate記録。Workerは変更しない）
+
+`src/shared/contracts.ts`の共通Envelopeは利用するだけで変更しない。API Route、認証Middleware、Project Scope、Domain Source、`package.json`は変更しない。
 
 ## 対象
 
@@ -44,3 +55,17 @@ BrowserとRunnerが共通利用するRequest／Response／Error／Schema Version
 ## 実装メモ
 
 一つのSchema定義からServer検証とClient型を共有し、Browser用／Runner用に契約を複製しない。C1が認証境界とProject Scopeを接続する。
+
+Ticket IDに依存するnpm commandは追加せず、既存の汎用Build／Test入口または直接Commandで検証する。AWOP-02-07はC0の共通Schema／Version／Error／Size契約の実装依存ではなく、C1の認証・Project Scope結合Gateとする。
+
+## Coordinator実行記録
+
+- 開始Wave：W7
+- Integration target：`main`（開始時ref：`5bd0b1a`）
+- Group Branch：`codex/awop-09-01-c0`
+- Scope：共通API契約とそのUnit Testだけを予約し、C1の認証／Project Scope、他の進行中TicketのSourceと分離する
+
+## Coordinator Review
+
+- 2026-08-30 UTC：共通Schema、Version拒否、Error安全化、UTF-8 Byte計測、対象9件を含む共有契約Test 25件PASSを確認した。
+- Ticketは`IN_PROGRESS`を維持する。正本に具体値がないPayload上限を固定1 MiBとしており、未承認の製品仕様を追加している。固定既定値を削除し、承認された上限を明示的な設定またはLimit Profileとして渡す契約へ修正するまで受け入れない。
