@@ -31,6 +31,10 @@ flowchart TB
 
 初期対応OSはmacOSとする。
 
+公開ベータの正式な配布入口は、`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページとする。ページには現行Version、対応環境（Apple Silicon上のmacOS 26.xのみ）、SHA-256 checksum、署名・notarizationの確認方法、Version付きZIPへのDownload Link、User scopeでのinstall・手動更新・uninstall手順を掲載する。初期配布物は、Developer ID Applicationで署名しApple notarizationの成功を確認したRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。利用者にNode.jsの事前導入を要求しない。Intel Mac、macOS 25以前、Windows、Linuxは初期対応環境として表示しない。
+
+Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない。配布する各Versionは、利用者が取得した配布物で署名とnotarizationを検証できる状態にする。
+
 Local Runnerは1台で複数のProjectとRepositoryへ接続できる。
 
 初回設定では、Webアプリケーションが有効期限10分のPairing Codeを発行する。
@@ -56,6 +60,12 @@ Local RunnerはmacOSのログイン時にLaunchAgentとして起動する。
 Cancel済みTaskのローカル整理中または整理失敗後も、ユーザーが手動で全段階の完了を確認するまでPAUSEDを維持し、新しいTaskの受領とAVAILABLEへの変更を拒否する。
 
 ブラウザを開いたことをRunner起動条件にはしない。
+
+installはUser scopeに限定し、管理者権限やSystem-wide installを要求しない。利用者は配布物のchecksum、署名、notarizationを確認してから、AWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgentを登録し、TerminalからPairingする。
+
+手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、`PAUSED`での再起動を行う。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
+
+uninstallは対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有のlocal state、対象Runner Device Credentialを対象確認して削除する。利用者のRepository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できない場合は利用可能状態として扱わず、Ownerへ削除・失効を要求する。
 
 ### 8.3 実行枠
 
@@ -147,5 +157,7 @@ Repository由来Commandの外部通信は既定で無効にする。Runner Owner
 localhost、LAN、link-local addressへの接続も、Runner Ownerが明示的に許可した場合だけ認める。
 
 必要な実行制限を適用できないRunnerでは、Implementation TaskとRepository由来Commandの受領をdisabledにし、設定手順を表示する。
+
+未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗の配布物またはRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。Installer、DMG／PKG、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない。
 
 初期リリースでは、自分またはチームが管理し、Runner Ownerが内容を信頼したRepositoryを対象にする。第三者の未知のRepositoryを安全に実行する機能は扱わない。

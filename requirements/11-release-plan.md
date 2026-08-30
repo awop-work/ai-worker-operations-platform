@@ -36,6 +36,8 @@ Feature Freezeは2026年9月24日、Release Readiness Gateは9月27日とする�
 
 B-05 Revision 1により、通常Projectでは自動Commit、自動Push、Draft PR作成をすべて初期状態で無効（OFF）とし、必要に応じてProject設定で個別に有効化できる。Demo Projectでは三つとも有効（ON）にする。OFFのままでもTask Assigneeは同じFinalizerをWebから手動実行できる。
 
+B-06 Revision 1により、Runnerの正式な配布入口は`awop.app`と同一OriginのRunner設定・CLI利用手順ページとする。初期配布物は、Apple Silicon上のmacOS 26.xだけを対応環境とする、Developer ID Application署名・Apple notarization成功確認済みRunner Host bundleと固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。ページには現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Download Link、User scopeのinstall・手動更新・uninstall手順を掲載する。Node.jsの事前導入、管理者権限、System-wide install、自動Updateは要求しない。Intel Mac、macOS 25以前、Windows、Linuxは対応済みと表示しない。
+
 ### 19.2 公開ベータの基準機能
 
 - IdentityとProject：GitHub Login、Project、招待、標準Role、Project Scope
@@ -43,7 +45,7 @@ B-05 Revision 1により、通常Projectでは自動Commit、自動Push、Draft 
 - Runnerと実行：Pairing、LaunchAgent、AVAILABLE切り替え、Repositoryと基準Branchの登録、Runner Credential、実行制限、Codex CLI Adapter、Worktree、Test、安全な停止・再開、重複指示防止
 - Workflow：Supervisor、任意のExplore、Implementation、Verifier、Evaluator、Finalizer、Queue、手動受領、Claim、Lease、Change Reservation、FIFO、Task Group、Task Assignee、BLOCKED、Human Gate
 - 競合と記録：ファイル競合、意味上の競合、Conflict Review、Repository Map／Code Graph、Impact Map、Artifact、Audit、検証記録、Integration Confirmation、Map Change Approval
-- 公開運用：Finalizerの自動Commit／Push／Draft PR設定、VPS、Domain、TLS、バックアップ、Demo Repositoryを使ったEnd-to-End Demo
+- 公開運用：Finalizerの自動Commit／Push／Draft PR設定、B-06承認済みRunner配布物、VPS、Domain、TLS、バックアップ、Demo Repositoryを使ったEnd-to-End Demo
 
 ### 19.3 進捗が良い場合の実装順
 
@@ -53,7 +55,7 @@ B-05 Revision 1により、通常Projectでは自動Commit、自動Push、Draft 
 4. 詳細なCustom Role Editor
 5. GitHub CI結果の取得とDashboard表示
 6. Artifactの高度な保持設定
-7. macOS Installerと自動Update
+7. macOS Installerと自動Update（B-06で初期Release外とした追加機能）
 8. WindowsおよびLinux Runner
 9. Object Storage
 10. Project AdminによるHuman Gateの担当者変更
@@ -66,7 +68,7 @@ A-07は、主担当者一人がAI Agentを併用し、2026年8月20日に実装�
 | --- | --- | --- |
 | 8月20日から8月23日 | Codebase、Database、状態遷移、Queue、Claim、Test基盤 | Task状態、二重受領防止、待機と再開の基本Testが通る |
 | 8月24日から8月30日 | GitHub Login、Project Scope、Project、Role、Request Chat、Task Contract、Approval、VPS上のStaging、TLS、DBとArtifactの外部Backup | 他Projectの既知IDを使う要求を拒否し、Requestの非公開作成から承認後のProject公開までStagingで操作できる。Backupを一度取得できる |
-| 8月31日から9月6日 | macOS Local Runner、Pairing、Keychain、LaunchAgent、Heartbeat、Repository Binding、実行制限、Generic Analyzer | WebからRunnerを登録し、信頼済みRepositoryのFile MapとArtifactをControl Serverへ送信できる |
+| 8月31日から9月6日 | macOS Local Runner、Pairing、Keychain、LaunchAgent、Heartbeat、Repository Binding、実行制限、Generic Analyzer | B-06承認済みの対応環境と配布物からRunnerを登録し、信頼済みRepositoryのFile MapとArtifactをControl Serverへ送信できる |
 | 9月7日から9月13日 | Supervisor、Clarifying、Explore、Implementation、Worktree、Checkpoint、Codex CLI、Verifier、Evaluator、Finalizer | Webで承認したRequestからCodex CLIを実行し、検証した変更をCommit、Push、Draft PR作成まで一回通せる |
 | 9月14日から9月20日 | Repository Map、Impact Map、Task Impact、Conflict Engine、FIFO、Task Group、Human Gate、一時停止と再開 | 競合Taskを理由付きで制御し、Human Gate解決後にCheckpointから再開できる |
 | 9月21日から9月24日 | Remote統合確認、Baseline Map増分更新、DONE判定、Cancel、Dashboard、Artifact、Audit、Security確認、Backup復元、Rollback | 基準機能を実装し、復元とRollbackを一度確認したうえでFeature Freezeできる |
@@ -99,6 +101,8 @@ Release Readiness Gateでは次の条件を確認する。
 - Demoシナリオが同じ環境で三回連続して成功する
 - Project間分離、権限、二重受領防止、停止前Executionの拒否、Secret送信防止のTestが通る
 - 新しいmacOSユーザーがRunner登録から最初のTask実行まで完了できる
+- Runner設定・CLI利用手順ページを入口として、対応環境、Version付きZIP、checksum、署名・notarization確認、User scopeのinstall・手動更新・uninstallを一意にたどれる
+- 未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを公開または有効化していない
 - VPS再起動後とBackup復元後に状態を照合し、安全に再開できる
 - DBとArtifactのBackupから復旧できる
 - データ消失、権限越境、二重実行、未検証内容の統合、Demo停止につながる既知障害が残っていない

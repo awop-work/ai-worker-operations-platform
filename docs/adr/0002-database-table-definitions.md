@@ -17,7 +17,7 @@ Core（Identity／Project／Membership／Repository／Restore Generation）、Co
 2. **Project境界をDBとServerの両方で守る。** Project所有Recordは`project_id`を必須にし、子のForeign Keyは親IDだけでなく`(project_id, parent_id)`を参照する。Project IDは認可根拠ではなく、認証主体・Membership・対象Recordを解決した後のscope条件とする。
 3. **VersionはRecord単位、Restore GenerationはGlobal一世代表とする。** Mutable Recordは期待Version一致更新で原子的にVersionを進め、Map／Contractなどの不変Versionは各Ownerが追記する。Restore GenerationはCoreの一つのTableだけを正本とし、Recoveryはその世代に対する照合状態とEvidenceを記録する。
 4. **Operation／Outbox／Journalを分ける。** Serverの`command_outbox`は送信前の耐久Intent、`operation_results`と`execution_events`はServerが受理した結果・通知、Local Operation JournalはLocal Runnerだけの耐久履歴とする。三者を一つのTableへ統合せず、Operation ID、Payload Digest、Schema Version、Sequence、Restore Generationで再送安全性を作る。
-5. **初期MigrationはServer側の安全なMetadataに限定する。** Runnerの認証情報・Local Path・Worktree、Artifact本文、Raw Log、完全Diff、未加工Session、MapのNode／Edge／Analyzer実体、外部Backup／Release情報は初期業務Tableへ保存しない。B-01、B-05〜B-08のProject設定・外部Resourceに関する値も、Schema default、保持期間、暗号化、外部Resource、Runner timingとして固定しない。承認済みB-03〜B-05の値は、Schemaへ不要な秘密値・本文・Runner情報を追加せず、対応する後続Policyの境界へ反映する。
+5. **初期MigrationはServer側の安全なMetadataに限定する。** Runnerの認証情報・Local Path・Worktree、Artifact本文、Raw Log、完全Diff、未加工Session、MapのNode／Edge／Analyzer実体、外部Backup／Release情報は初期業務Tableへ保存しない。B-01、B-05、B-07〜B-08のProject設定・外部Resourceに関する値も、Schema default、保持期間、暗号化、外部Resource、Runner timingとして固定しない。承認済みB-03〜B-06の値は、Schemaへ不要な秘密値・本文・Runner情報を追加せず、対応する後続Policyの境界へ反映する。
 
 ## 型と共通制約の記法
 
@@ -135,7 +135,7 @@ Runnerの登録CLI、Credential、Keychain、LaunchAgent、Process、Local Path�
 | `runner_id` | `text!` | PK。登録後も維持するRunner identity。 |
 | `owner_user_id` | `text!` | FK→`users.user_id`、RESTRICT。 |
 | `display_name` | `text!` | Userが設定する補助名。Host名、Local Pathは持たない。 |
-| `platform` | `text!` | CHECK `MACOS`。配布方式はB-06で決めない。 |
+| `platform` | `text!` | CHECK `MACOS`。Apple Silicon／macOS 26.xの対応条件と配布方式はB-06のRelease Policyで管理し、Runner Metadataへ配布物やPrivate Keyを保存しない。 |
 | `status` | `text!` | CHECK `PAUSED | AVAILABLE | OFFLINE | REVOKED`。 |
 | `version` | `integer!` | `DEFAULT 0`、`>= 0`。状態Fence。 |
 | `created_at` / `updated_at` | `timestamptz!` | 作成・更新時刻。 |
@@ -712,7 +712,7 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 | Map Node、Edge、Change Set、Task Impact、Analyzer／Map更新詳細 | Map（AWOP-08） | 初期はMap Version Headerだけ。Source本文、絶対Path、汎用Graph構造、Analyzerの実装・Versionを設計決定しない。 |
 | Recovery Run、Backup Manifest、DB／Artifact照合詳細、External Backup Destination | Recovery／Deployment（AWOP-10、B-07） | `restore_generations`を正本にし、復元前Recordの失効Fenceだけを初期へ含める。B-04の1日1回、同じ整合点、直近3回の成功世代、削除記録再適用、VPS外送信前の別鍵暗号化は後続Recoveryへ反映する。VPS、Domain、外部Backup先、契約先、配置地域、実際の製品はB-07未承認であり、外部Resourceを定義しない。 |
 | Release、Commit／Push／Draft PR設定、Remote Integration詳細 | Finalizer／Provider（AWOP-04、09、B-05） | Evidence Envelopeで統合確認の参照を持つ。B-05承認値（通常Projectは三操作OFF、Demo Projectは三操作ON、三設定は独立、OFFでも同じFinalizerを手動実行可能）は後続のProject設定Policyへ渡すが、Release物理SchemaとRemote詳細は初期Migrationへ入れない。Git CredentialはLocalだけに置く。 |
-| Runner Distribution、Signing、Update Channel、Pairing Code／Device Credential | Runner（AWOP-05、B-06） | `runners`とBinding／SessionはServer認可に必要なMetadataだけ。配布、署名、Update、Pairing SecretはB-06未承認。 |
+| Runner Distribution、Signing、Update Channel、Pairing Code／Device Credential | Runner（AWOP-05、B-06） | `runners`とBinding／SessionはServer認可に必要なMetadataだけ。B-06承認済みの同一Origin入口、Apple Silicon／macOS 26.x向けVersion付きZIP、固定Node.js 24、checksum、署名・notarization確認、User scopeの配布Lifecycleは後続実装へ反映するが、配布物、Private Key、署名・Uploadの実体はSchemaへ保存しない。 |
 | Heartbeat／OFFLINE／Lease／Stop猶予のPolicy、Queue／Retry／Timeout既定値 | Runner／Workflow（B-08） | Timestampと`expires_at`の実値はRuntimeで検証するが、秒数、DEFAULT、Retention、Retry上限をSchemaに埋め込まない。 |
 | 汎用`tenants`、汎用`versions`、汎用`operations`、汎用Event／Graph／Policy基盤 | なし（作らない） | Project、Record Version、Operation identity、Domain Eventの責務を迂回し、Data isolation／Replay Fenceを弱めるため追加しない。 |
 
@@ -761,6 +761,7 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 3. **Serverへ送らないData:** Token、Credential、Keychain、Session Cookie、Local Path、Host名、Worktree、Raw Log、完全Diff、未加工Session、Source本文は初期TableのColumn、JSON、Digestの原文、Audit、Error messageへ入れない。Digestは漏洩しない入力境界で計算し、Digestだけから秘密を復元できる設計にしない。
 4. **存在漏洩防止:** Cross-Project FK違反、認可拒否、旧Generation、未承認Artifact、存在しないOperationのエラーは、対象が別Projectに存在するかを区別して返さない。Serverの検索、UQ違反、Audit詳細、API statusを同じ規則で検査する。
 5. **Actorと公開範囲:** System／Runner／Provider起点のActorは安全な識別子と`actor_kind`へ限定する。UserのMembershipが失効した後のCommand、Artifact Share、Gate Decision、Cancel Reviewを受け付けない。公開状態を変更したActor、対象、Generation、Operation、DigestをAuditへ残す。
+6. **Runner配布のRelease metadata:** B-06の正式配布入口、対応環境、Version付きZIP、checksum、署名・notarization確認、install・更新・uninstallの手順は要件とRunbookで管理し、初期業務TableへPrivate Key、配布物本文、Download用Secret、Local Pathを保存しない。実署名、notarization、Upload、Keychain、LaunchAgent操作は後続Ticketの明示承認とEvidenceを必要とする。
 
 ## Negative test policy
 
@@ -788,7 +789,7 @@ Testは、同時実行（同一Task受領、Group受領、Reservation重複、Cu
 
 ## B-01〜B-08の扱い
 
-`requirements/13-decisions.md`および`implementation-tasks/13-decisions/open-decisions.md`で、B-01〜B-05はAPPROVED、B-06〜B-08はOPENである。本ADRでは、承認済みB-03〜B-05の値を初期業務Tableの不要なColumnやSchema Defaultへ変換せず、対応する後続実装のPolicy境界へ反映する。未承認項目の値をDefault、CHECK、Retention、Encryption、External Resource、Runner timingへ変換しない。
+`requirements/13-decisions.md`および`implementation-tasks/13-decisions/open-decisions.md`で、B-01〜B-06はAPPROVED、B-07〜B-08はOPENである。本ADRでは、承認済みB-03〜B-06の値を初期業務Tableの不要なColumnやSchema Defaultへ変換せず、対応する後続実装のPolicy境界へ反映する。未承認項目の値をDefault、CHECK、Retention、Encryption、External Resource、Runner timingへ変換しない。
 
 | Decision | 状態 | 本ADRでの扱い |
 | --- | --- | --- |
@@ -797,7 +798,7 @@ Testは、同時実行（同一Task受領、Group受領、Reservation重複、Cu
 | B-03 Cancel retry／UI | APPROVED | Cancel済みTaskを持つRunnerの再接続後ローカル整理だけに、直後1回、失敗時5秒間隔で3回（合計4 attempt）、整理中・上限後`PAUSED`、上限後`CANCEL_CLEANUP_FAILED`、手動再試行、全段階完了後だけ`AVAILABLE`を適用する。Cancel ReviewのRemote操作、Worktree自動削除、Task retry、新しいCheckpoint・Test・Diff作成はこの後処理へ含めない。 |
 | B-04 Artifact limit／Retention／Deletion／Encryption／Backup | APPROVED | Artifact MetadataのDigest、Size、Scan、Publicationを維持し、Project合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiB、添付Lifecycle、Metadata／lifecycle Audit保持、AES-256-GCM、別鍵Backup暗号化、1日1回・直近3成功世代・削除記録再適用を後続Policyへ反映する。本文、鍵、IV、外部Backup先は初期Schemaへ保存しない。 |
 | B-05 Auto Commit／Push／Draft PR default | APPROVED | 通常Projectは三操作OFF、Demo Projectは三操作ONとし、三設定を独立して保持する。OFFでも同じFinalizerを手動実行でき、自動／手動でSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用し、Commit完了後だけPush、Push完了後だけDraft PRを許可する。初期MigrationではProject設定の物理Column、Remote設定、Release Tableを作らない。 |
-| B-06 Runner distribution／Signing | OPEN | Runner identity／Binding／Session Metadataだけ。配布、署名、Update、Pairingの値を固定しない。 |
+| B-06 Runner distribution／Signing | APPROVED | Runner identity／Binding／Session Metadataだけを初期Schemaへ持つ。正式入口、Apple Silicon／macOS 26.x、Version付きZIP、固定VersionのNode.js 24 runtime、checksum、Developer ID署名、Apple notarization成功、User scope lifecycle、LaunchAgent、Pairing、安全停止は後続PolicyとRunbookへ反映する。Private Key、配布物本文、外部Upload情報は保存しない。 |
 | B-07 VPS／Domain／External Backup | OPEN | `restore_generations`で世代Fenceだけを持ち、VPS、Domain、外部Backup Destinationを作らない。 |
 | B-08 Heartbeat／Offline／Lease／Stop timing | OPEN | Timestamp、Runtime検証済み`expires_at`、状態だけ。秒数、Retry、猶予、Lease期限のDEFAULTは持たない。 |
 
@@ -827,7 +828,7 @@ DB TransactionはServerの耐久RecordのAtomicityだけを保証する。Runner
 
 ### Validationで確認するもの
 
-- `npm run check:decisions`でB-03〜B-05の承認値・Decision Hash・最新履歴の一致と、B-06〜B-08がOPENのままであること。
+- `npm run check:decisions`でB-03〜B-06の承認値・Decision Hash・最新履歴の一致と、B-07〜B-08がOPENのままであること。B-06の承認は実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を含まない。
 - 本ADRと受入済みCore／Workflow／Execution・Evidence Summary、requirements 01〜10／13、関連Ticket、`src/shared/contracts.ts`のOperation／Envelope項目が相互に矛盾しないこと。
 - `git diff --check`相当でMarkdownの空白・構文上の異常がないこと。今回のTaskではSchema実装がないため、Prisma Generate／Migration／DB Integration Testは実行対象外とする。
 
@@ -860,7 +861,7 @@ DB TransactionはServerの耐久RecordのAtomicityだけを保証する。Runner
 - `requirements/08-maps.md`: Map Version Header、base Commit、Version 0、Node／Edge詳細の後続化。
 - `requirements/09-interface-and-artifacts.md`: Operation ID／Payload Digest、Command／Result／Event、Artifact／Evidence／Audit、Secret／Raw data境界。
 - `requirements/10-deployment-and-quality.md`: single Controller、Project isolation、Restore Generation、失効とReconcile。
-- `requirements/13-decisions.md`: A decision、B-01〜B-05の承認済み値、B-06〜B-08のOPEN状態。
+- `requirements/13-decisions.md`: A decision、B-01〜B-06の承認済み値、B-07〜B-08のOPEN状態。
 - `implementation-tasks/summaries/AWOP-01-04/20260820T235526Z-worker-1.md`: CoreのProject／Repository／Membership／Restore Generation、Composite FK、Version、B項目境界。
 - `implementation-tasks/summaries/AWOP-03-01/20260820T235506Z-worker-2-schema-contract-workflow.md`: Contract／Workflow候補、Approval、Task状態、Claim／Lease／Reservation／Gate規則。
 - `implementation-tasks/summaries/AWOP-05-01/20260821T002353Z-worker-3.md`: Runner／Server metadata、Outbox／Journal、Result／Event／Generation、Artifact／Map／Auditの後続境界。

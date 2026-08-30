@@ -224,6 +224,8 @@ Browser利用者は再ログインする。Runner OwnerがWebから既存Runner�
 
 DBとArtifactは同じ整合点で1日1回Backupし、直近3回の成功世代を保持する。4世代目の成功後に最古の成功世代を削除し、Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う。個別Artifact復元、User向け復元、自動復元は追加しない。
 
+復元後のRunner再認証または再配布は、B-06で承認した配布入口と対象環境だけを使用する。未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを復元後の実行開始や公開ベータの成功と扱わない。
+
 ### AC-18 Cancel Review <!-- awop-requirement-id: REQ-12-20-18 -->
 
 Cancel時に、未確認のGit外部操作または検証Snapshotとの差異を検出した場合、TaskをCANCELINGに保ち、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Executionを無効化してLeaseを解放するため、Cancel ReviewはRunnerの実行枠を消費しない。
@@ -288,5 +290,9 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 - Control ServerまたはRunnerの再起動後、Worktree、Checkpoint、Remoteを確認してから安全に停止または再開できる
 - AI CLIとTest Commandは、Task用Worktreeの外や不要な認証情報へアクセスできない
 - BackupからDBとArtifactを復旧し、復旧前のRunner接続や実行結果を無条件に受け付けない
+- Runner設定・CLI利用手順ページを正式な配布入口とし、Apple Silicon上のmacOS 26.x向けVersion付きZIP、固定VersionのNode.js 24 runtime、SHA-256 checksum、署名・notarization確認方法、install・手動更新・uninstall手順を一意に案内する
+- 未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗のRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ
+- Runnerのinstall・更新・uninstallはUser scopeに限定し、管理者権限、System-wide install、自動Updateを要求しない。失敗時は旧Version・旧stateを保持して安全停止し、Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態を削除しない
+- Code SigningのPrivate Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
 - Artifact保存がProject合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiBを超える場合は新規保存を拒否し、自動削除やTaskの強制完了を行わない
 - 添付本体の削除予定、解除、成功、失敗、翌日再試行をAuditへ記録し、Project存続中のArtifact Metadataとlifecycle Auditを自動削除しない

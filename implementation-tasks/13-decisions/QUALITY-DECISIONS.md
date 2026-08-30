@@ -2,7 +2,7 @@
 
 この文書は、Verifier、Evaluator、監査、容量、Backup・復旧、保持・削除・暗号化を、後続Ticketが同じ測定とRelease判定へ到達するための決定表として整理する。正本は`requirements/04-workflow.md`、`requirements/09-interface-and-artifacts.md`、`requirements/10-deployment-and-quality.md`、`requirements/11-release-plan.md`、`requirements/12-acceptance-scenarios.md`、`requirements/13-decisions.md`である。
 
-ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01〜B-05は`APPROVED`、B-06〜B-08は`OPEN`である。B-03〜B-05は承認済み値を測定条件へ反映し、候補、現行初期値、実測値、B-06〜B-08の未承認条件を承認済みの決定値として扱わない。
+ここで定めるのは測定入口、安全側の合否、Evidenceの要件、未承認値のGateであり、本番の監視、Backup、保持処理、暗号化処理を実装しない。B-01〜B-06は`APPROVED`、B-07〜B-08は`OPEN`である。B-03〜B-06は承認済み値を測定条件へ反映し、候補、現行初期値、実測値、B-07〜B-08の未承認条件を承認済みの決定値として扱わない。
 
 ## 1. 共通の評価契約
 
@@ -141,6 +141,7 @@ Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管
 | `RR-CAPACITY` | 承認済み容量Profileに対する同時利用、Runner、Scanner、Map、Artifact、APIの測定が完了し、全条件を満たす | Profileまたは閾値が未承認、測定なし、飽和、越境、重複副作用は`BLOCKED`。候補VPSへ合わせて条件を緩めない | 運用担当、Product責任者 |
 | `RR-RECOVERY` | RPO、RTO、Backup頻度、整合点、復元世代、旧実行拒否、DB・Artifact復元、RollbackのEvidenceが承認済み条件を満たす | B-07のBackup先またはRPO/RTOが未承認、復旧試験未測定、照合前に再開可能ならRelease不可 | 運用担当、Security担当、Product責任者 |
 | `RR-DATA-LIFECYCLE` | Request、Evidence、Audit、Runner metadata、Backupの保存場所、B-04承認済みのArtifact容量・保持・削除・暗号化・Key管理・Audit反映を対応付ける | B-04の承認値からの逸脱、測定不足、送信先不明、Secret境界不明なら本番保存とReleaseを開始しない。B-07の外部Backup先が未承認なら外部送信しない | 運用担当、Security担当、Product責任者 |
+| `RR-RUNNER-DISTRIBUTION` | B-06承認済みの正式配布入口、Apple Silicon／macOS 26.x対応、Version付きZIP、Node.js 24 runtime同梱、checksum、Developer ID署名、Apple notarization成功、User scope lifecycle、LaunchAgent、Pairing、失敗時の安全停止を対応付ける | 未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗、User scope外の導入、証明書Private Keyの不適切な保存は公開・有効化不可。実署名、notarization、Upload、Keychain、LaunchAgent操作を明示承認なしに実行しない | 運用担当、Local Runner実装担当、Security担当、Product責任者 |
 | `RR-RUNNER-TIMING` | B-08の現行値または改訂値を明示し、Heartbeat、OFFLINE、Lease停止、正常停止、強制終了、再接続を実測する | B-08がOPEN、測定なし、旧Execution受理、別Runner移行、停止不能なら正式なEnd-to-End Gateを通さない | Local Runner実装担当、運用担当、Product責任者 |
 | `RR-AUDIT` | 対象Event、共通項目、Project別閲覧権限、再送一度性、拒否、失効、削除・復旧のAuditを確認する | Event欠落、権限越境、秘密情報保存、削除の追跡不能はRelease不可 | Security担当、運用担当 |
 
@@ -160,9 +161,9 @@ Release Readinessは、20章の受け入れ結果、三回連続Demo、Project�
 | AC-02 RequestからDONEまで | 2章のVerifier・Evaluator・Snapshot、7章`RR-QUALITY`。`requirements/04-workflow.md` 7.6〜7.9、`requirements/11-release-plan.md` 19.5 | 同じRelease CandidateでVerifier・Evaluator、Finalizer、Remote統合、Baseline Map、DONE条件を照合し、Demoを3回連続成功 | 検証後変更、Commit・Remote・Map不一致、Demo失敗、Evidence欠落は`RECHECK_REQUIRED`または`FAIL` |
 | AC-08 Runner切断 | 5章のRunner切断から復旧、7章`RR-RUNNER-TIMING`。`requirements/05-local-runner.md` 8.4・8.6、`requirements/07-conflict-and-gates.md` 12.5、`requirements/10-deployment-and-quality.md` 18.3 | 要件記載の現行初期値と承認済み改訂値を区別し、Heartbeat、OFFLINE、Lease、停止、Checkpoint、同じRunner IDの新Executionを実測する。Cancel済みTaskの再接続後はB-03の合計4 attempt、5秒間隔、`PAUSED`、`CANCEL_CLEANUP_FAILED`、手動再試行、全段階完了後の`AVAILABLE`を確認する | 旧Execution更新、別Runner自動移行、Checkpoint不一致、切断中Cancel後の再開、B-03の上限超過または安全情報漏えいは`FAIL` |
 | AC-10 Private Repository | 3章Data境界、4章Artifact容量、7章`RR-DATA-LIFECYCLE`。`requirements/09-interface-and-artifacts.md` 15.3・15.4・16.1〜16.3、`requirements/10-deployment-and-quality.md` 18.1 | Synthetic RepositoryでLocal Path、Git・AI認証情報、完全Diff、Raw Log、未加工SessionがControl Serverへ送られず、確認済み添付だけSecret検査後に保存されること、Project 1 GiB・添付25 MiB・構造化Artifact1 MiB、AES-256-GCM、鍵非保存、Metadata／Audit保持を確認する | 秘密情報、未検査Data、Project外Data、未知Repository、保存先不明、上限到達時の自動削除、暗号化または鍵管理逸脱は送信・保存を拒否 |
-| AC-17 Backup復元後の旧実行拒否 | 5章復元世代、7章`RR-RECOVERY`。`requirements/10-deployment-and-quality.md` 18.3、`requirements/09-interface-and-artifacts.md` 15.1・16.3 | DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持、4世代目成功後の最古削除、失敗時の最終成功世代保持、削除記録の再適用を確認する。復元世代を更新し、旧Session・Credential・Command・Result・Event・Artifact・Git報告を拒否し、TaskをWAITINGにして再認証・照合後だけ新Executionを許可する | 旧世代の受理、二重反映、照合前外部書込み、部分復元の成功扱い、削除済みArtifactの新世代混入、失敗時の最終成功世代削除は`FAIL` |
+| AC-17 Backup復元後の旧実行拒否 | 5章復元世代、7章`RR-RECOVERY`。`requirements/10-deployment-and-quality.md` 18.3、`requirements/09-interface-and-artifacts.md` 15.1・16.3、B-06配布Gate | DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持、4世代目成功後の最古削除、失敗時の最終成功世代保持、削除記録の再適用を確認する。復元世代を更新し、旧Session・Credential・Command・Result・Event・Artifact・Git報告を拒否し、TaskをWAITINGにして再認証・照合後だけ新Executionを許可する。Runner再認証・再配布を行う場合はB-06承認済みのVersion付きZIP、対応環境、checksum、署名・notarization確認を使用する | 旧世代の受理、二重反映、照合前外部書込み、部分復元の成功扱い、削除済みArtifactの新世代混入、失敗時の最終成功世代削除、未検証Runnerの有効化は`FAIL` |
 | AC-21 外部送信とSecret検査 | 3章Audit・Data境界、4章Scanner Queue、7章`RR-QUALITY`。`requirements/09-interface-and-artifacts.md` 16.3・16.4、`requirements/05-local-runner.md` 8.3、`requirements/10-deployment-and-quality.md` 18.1・18.5 | Synthetic Artifactを投入し、Secret ScannerがAI Worker枠を使わず設定済み範囲で検査し、Secret候補・検査不能を隔離、必要工程だけを止めることを確認 | 未検査送信、隔離漏れ、Queue上限超過、ProviderまたはRepository外部通信の未許可は`FAIL` |
-| 20.1 共通の安全確認 | 3〜7章のProject Scope、Event一度性、Data境界、復旧、Runner権限。`requirements/09-interface-and-artifacts.md` 15.1〜15.4、`requirements/10-deployment-and-quality.md` 18.1〜18.3 | 未参加Project、未知Repository、重複操作ID、停止前Execution、再起動・復元後、不要Credential・PathへのアクセスをSynthetic Testで確認 | 存在推測、重複副作用、旧状態受理、越境、照合前再開、不要Data送信は`FAIL` |
+| 20.1 共通の安全確認 | 3〜7章のProject Scope、Event一度性、Data境界、復旧、Runner権限。`requirements/09-interface-and-artifacts.md` 15.1〜15.4、`requirements/10-deployment-and-quality.md` 18.1〜18.3、B-06配布Gate | 未参加Project、未知Repository、重複操作ID、停止前Execution、再起動・復元後、不要Credential・Pathへのアクセス、B-06の対応環境・Version付きZIP・checksum・署名・notarization・User scope lifecycleをSynthetic Testまたは承認済み実機Testで確認 | 存在推測、重複副作用、旧状態受理、越境、照合前再開、不要Data送信、未署名・未検証Runnerの公開または有効化は`FAIL` |
 
 Coverageが要求する測定値、承認済み閾値、Evidence Versionのいずれかを欠く場合、Coverage行は未完了であり、Release Gateを通過したことにしない。
 
@@ -171,7 +172,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 ### 9.1 文書と決定記録の検査
 
 1. 各表の行に、対象、測定方法、合格条件、不合格・未定義時、決定者、Releaseへの影響があることを確認する。空欄は`BLOCKED_UNMEASURED`とする。
-2. `open-decisions.md`のB-03〜B-05が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-06〜B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。
+2. `open-decisions.md`のB-03〜B-06が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-07〜B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。B-06の承認は実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を意味しない。
 3. 本表に現れる具体的な数値は、要件記載の現行初期値、B-04の承認値、またはACの明記値として出典を持つことを検索し、B-07の候補VPSや外部条件と混同していないことをReviewする。出典のない数値、料金、保持期間、RPO、RTO、容量値は削除する。
 4. `PASS`と`BLOCKED_UNAPPROVED`、`ACTIVE`と`REVOKED`、現行復元世代と旧復元世代、保存済みAuditと削除済みAuditが同時に成立していないことを検査する。相互排他的な状態が同時に存在する場合は`INCONCLUSIVE`として停止する。
 5. 同じData種別のSystem of Record、Backup範囲、削除起点、暗号化要否が複数表で矛盾しないことを照合する。矛盾を補正せず、運用・Security・Product責任者へ返す。
@@ -195,6 +196,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 | B-03 | Cancel済みTaskのRunner再接続後ローカル整理、4 attempt、5秒間隔、`PAUSED`、`CANCEL_CLEANUP_FAILED`、手動再試行、画面安全境界 | 承認済み値を`AC-08`、`AC-18`、`RR-RUNNER-TIMING`と影響Ticketへ適用する。Remote操作、Worktree自動削除、Task retryはローカル整理へ含めない |
 | B-04 | Artifact容量上限、Metadata・添付・Auditの保持、削除起点・猶予・監査、保存時暗号化、鍵管理、Backup頻度・成功世代・削除記録反映 | 承認済み値を`RR-DATA-LIFECYCLE`、`RR-CAPACITY`、`RR-RECOVERY`と影響Ticketへ適用する。Project合計1 GiB、添付25 MiB、構造化Artifact1 MiB、0〜60日保持・60〜90日猶予・90日目削除、AES-256-GCM、別鍵Backup、直近3成功世代、手動復元を測定する |
 | B-05 | 通常ProjectのGit自動化初期値、OFF時の手動経路、Commit→Push→Draft PRの順序、Snapshot照合・Operation ID・再送・Audit・安全停止 | 承認済み値を`AC-13`、`20.1`、`RR-QUALITY`と影響Ticketへ適用する。通常Projectは三操作OFF、Demo Projectは三操作ON、三設定は独立、OFFでも同じFinalizerを手動実行可能とし、自動／手動でSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する。前段完了後だけ後段を許可し、明示設定前の自動Git書込み、後段設定による前段迂回、Taskごとの追加Human Gateを認めない |
+| B-06 | Runner配布入口、対応環境、Version付きZIP、Node.js 24 runtime、checksum、署名・notarization、証明書Private Key、User scopeのinstall・手動更新・uninstall、LaunchAgent、Pairing、安全停止 | 承認済み値を`AC-17`、`20.1`、`RR-RUNNER-DISTRIBUTION`と影響Ticketへ適用する。Apple Silicon／macOS 26.x限定、Developer ID Application署名、各Versionのnotarization成功確認、運用担当のKeychain／Offline recovery copyだけでのPrivate Key管理、旧Version・旧state保持を含む安全停止を確認する。実署名、notarization送信、Upload、実Keychain／LaunchAgent操作は個別承認と対象・Data・副作用の確認後に行う |
 | B-07 | VPS、Domain、外部Backup先、契約先、配置地域、料金、移行・解約、外部Backupの作成先 | Provider、Domain、料金、外部Resourceを選択・作成・接続しない。承認済み試験環境がなければ復旧仕様のSynthetic Testだけを行い、Release Backup成功とは扱わない |
 | B-08 | Heartbeat、OFFLINE、Lease更新不能、停止猶予、実測条件、安全余裕、AC-08の正式合否 | 要件記載の現行初期値を測定入口として記録するだけにし、改訂値を推測しない。実測・承認・正式E2E確認がそろうまで`RR-RUNNER-TIMING`を通過させない |
 
@@ -205,4 +207,4 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 - 本表は`AWOP-13-07`、`AWOP-09-08`、`AWOP-09-10`、`AWOP-10-03`、`AWOP-10-08`、`AWOP-12-05`の測定・Review入口として使う。Verifier、Evaluator、Audit、容量、Backup、保持処理を実装しない。
 - AI Worker、Supervisor、Verifierは承認者にならない。決定責任者、運用担当、Security担当、Product責任者の役割を入れ替えない。
 - 外部VPS、Domain、Backup、Mail、Code Signing、監視サービスへの接続、契約、Resource作成は本表の範囲外であり、別途対象、操作、Data、影響範囲を示したユーザー承認を必要とする。
-- CoordinatorはAC Coverage、B-06〜B-08など未承認値のFallback、B-03〜B-05承認値の適用、Data種別ごとの所有、復旧の整合点、Release GateをReviewし、承認または要件変更があれば新しいSummaryへ記録する。
+- CoordinatorはAC Coverage、B-07〜B-08など未承認値のFallback、B-03〜B-06承認値の適用、Data種別ごとの所有、復旧の整合点、Release GateをReviewし、承認または要件変更があれば新しいSummaryへ記録する。
