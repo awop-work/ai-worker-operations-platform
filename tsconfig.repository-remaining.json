@@ -33,8 +33,11 @@
     "tests/unit/state-machine-test-harness.test.ts",
     "tests/unit/correlation-context.test.ts",
     "tests/unit/structured-logging.test.ts",
+    "tests/unit/awop-05-02-runner-registration.test.ts",
+    "tests/integration/awop-05-02-registration.test.ts",
     "src/shared/**/*.ts",
-    "src/local-runner/**/*.ts"
+    "src/local-runner/**/*.ts",
+    "src/control-server/persistence/runner-registration.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
