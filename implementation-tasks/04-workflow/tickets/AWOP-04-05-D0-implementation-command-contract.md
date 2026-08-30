@@ -16,7 +16,7 @@ Implementation Worker CommandへTask、Execution、Assignee、Runner、Worktree�
 
 - [ ] Task、Execution、Assignee、Runner、Worktree参照を固定する
 - [ ] Task Contract Version、Task Plan、必要Validationを含める
-- [ ] Work Area、書込対象、禁止領域を明示する
+- [ ] 実行範囲、書込対象、禁止領域を明示する
 
 ## 受け入れ条件
 

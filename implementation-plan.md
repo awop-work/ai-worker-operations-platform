@@ -49,7 +49,7 @@ IP-01以降の本実装に入る前に、次をADRまたは決定記録として
 | ID | 決定Gate |
 | --- | --- |
 | B-01 | 公開環境と画面Brandingの作成前 |
-| B-02 | 招待、Capability設定画面、受領判定の固定前 |
+| B-02 | 廃止方針の反映前 |
 | B-03 | CancelとRunner再接続のE2E開始前 |
 | B-04 | Artifact Migrationと本番Storage作成前 |
 | B-05 | Finalizer設定画面とProject初期値の固定前 |
@@ -164,10 +164,10 @@ AWOP-13-08では、P0チケットの数値見積もりを機械的に再集計�
 | IP | 標準工数 | P0生集計 | 親子重複除外 | P0正規化 | 差分 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | IP-01 | 35 | 62 | 5 | 57 | +22 |
-| IP-02 | 60 | 116 | 56 | 60 | 0 |
+| IP-02 | 60 | 109 | 41 | 68 | +8 |
 | IP-03 | 45 | 45 | 0 | 45 | 0 |
 | IP-04 | 160 | 160 | 0 | 160 | 0 |
-| IP-05 | 130 | 171 | 38 | 133 | +3 |
+| IP-05 | 130 | 175 | 26 | 149 | +19 |
 | IP-06 | 45 | 45 | 0 | 45 | 0 |
 | IP-07 | 125 | 125 | 0 | 125 | 0 |
 | IP-08 | 80 | 90 | 10 | 80 | 0 |
@@ -176,11 +176,11 @@ AWOP-13-08では、P0チケットの数値見積もりを機械的に再集計�
 | IP-11 | 25 | 25 | 0 | 25 | 0 |
 | IP-12 | 25 | 25 | 0 | 25 | 0 |
 | IP-13 | 30 | 30 | 0 | 30 | 0 |
-| **合計** | **950** | **1092** | **109** | **983** | **+33** |
+| **合計** | **950** | **1089** | **82** | **1007** | **+57** |
 
-集計の前提は、`implementation-tasks/*/tickets/*.md` のうち `優先度：P0` かつ数値のある `見積もり` を対象とし、各親Ticketの正式な「分割済み子チケット」または「分割結果」表から置換対象の子集合を導出することである。親の見積もりは、親Ticketと正式な子Ticketがすべて存在し、P0かつ数値見積もりで、子の合計が親と一致する場合だけ除外する。現行の置換対象は、`AWOP-01-06` の5人日（D0／D1／PROP）、`AWOP-02-01` の10人日（D0〜D3）、`AWOP-02-02` の8人日（D0〜D3）、`AWOP-02-03` の7人日（D0〜D3）、`AWOP-02-04` の8人日（D0〜D3）、`AWOP-02-05` の10人日（D0〜D3）、`AWOP-02-06` の6人日（D0〜D2）、`AWOP-02-07` の7人日（D0〜D3）、`AWOP-05-01` の16人日（P1〜P5）、`AWOP-05-02` の12人日（C0〜C2）、`AWOP-05-03` の10人日（D0〜D3）、`AWOP-08-01` の10人日（C0〜C2）である。親表にない補足Evidence／品質Ticketや、表でP0工数対象外と明記された追補は置換集合へ含めず、通常のP0集計または明示されたP0対象外の規則に従う。P1の8チケット20人日はP0差分へ含めず、別のRelease／品質計画で扱う。
+集計の前提は、`implementation-tasks/*/tickets/*.md` のうち `優先度：P0` かつ数値のある `見積もり` を対象とし、各親Ticketの正式な「分割済み子チケット」または「分割結果」表から置換対象の子集合を導出することである。親の見積もりは、親Ticketと正式な子Ticketがすべて存在し、P0かつ数値見積もりで、子の合計が親と一致する場合だけ除外する。現行の置換対象は、`AWOP-01-06` の5人日（D0／D1／PROP）、`AWOP-02-01` の10人日（D0〜D3）、`AWOP-02-02` の8人日（D0〜D3）、`AWOP-02-03` の7人日（D0〜D3）、`AWOP-02-05` の10人日（D0〜D3）、`AWOP-02-06` の6人日（D0〜D2）、`AWOP-02-07` の7人日（D0〜D3）、`AWOP-05-01` の16人日（P1〜P5）、`AWOP-05-02` の12人日（C0〜C2）、`AWOP-05-03` の10人日（D0〜D3）、`AWOP-08-01` の10人日（C0〜C2）である。CANCELEDとなった旧Ticketは現行P0集計と実装順から除外し、履歴だけを各Ticket本文に残す。親表にない補足Evidence／品質Ticketや、表でP0工数対象外と明記された追補は置換集合へ含めず、通常のP0集計または明示されたP0対象外の規則に従う。P1の8チケット20人日はP0差分へ含めず、別のRelease／品質計画で扱う。
 
-差分の主な残Riskは、B-01〜B-08がOPENであること、AC-01〜AC-22と20.1の正式な実行Evidenceが未登録であること、領域別の作業実績が未入力であることである。差分を縮小するためにScopeを削らず、B決定、技術検証、実Testの結果を反映して再見積もりを更新する。
+差分の主な残Riskは、B-01、B-03〜B-08がOPENであること、AC-01〜AC-22と20.1の正式な実行Evidenceが未登録であること、領域別の作業実績が未入力であることである。差分を縮小するためにScopeを削らず、B決定、技術検証、実Testの結果を反映して再見積もりを更新する。
 
 ## 5. 領域別実装計画
 
@@ -222,16 +222,16 @@ AWOP-13-08では、P0チケットの数値見積もりを機械的に再集計�
 
 1. GitHub OAuth transaction、数値User ID、Application Session、Logoutと失効を実装する。
 2. Project作成、Membership、標準Role、操作権限を実装する。
-3. Work Area、単独Capability、一体変更Capability、無効化履歴を実装する。
+3. Taskの明示Assignee、Membership、Role／Permission、現在条件による受領境界を実装する。
 4. Inviteの状態、Hash化Token、7日期限、確認Code、試行制限、再発行と取消しを実装する。
 5. 受諾時にInvite、Code、発行者権限、対象Identityを一つのTransactionで再検査する。
 6. Browser、Runner、Queue、Artifactへ共通のProject Scope認可を適用する。
 7. Projectから外された場合は、そのProjectのBrowser認可とRunner Bindingを失効させ、実行中TaskをWAITINGにする。他ProjectのMembershipとRunner Bindingは維持する。
-8. RoleまたはCapabilityの途中変更は、IP-13で決めたAction Matrixに従って新規操作の拒否、継続、停止を分ける。Application Session全体を一律に失効させない。
+8. RoleまたはPermissionの途中変更は、IP-13で決めたAction Matrixに従って新規操作の拒否、継続、停止を分ける。Application Session全体を一律に失効させない。
 
 #### 成果物と試験
 
-- OAuth、Session、Project、Membership、Role、Capability、InviteのData ModelとAPI
+- OAuth、Session、Project、Membership、Role、Permission、InviteのData ModelとAPI
 - 招待発行、メール確認、受諾、拒否、取消し、期限切れの画面用APIとRead Model
 - CSRF、Token再利用、Code総当たり、既知Project IDによる越境の否定Test
 - Project退出後の対象Projectに対するBrowserとRunner拒否、他Projectの継続確認
@@ -253,7 +253,7 @@ AC-06とAC-20、および20.1のProject分離に関する項目が自動Testで�
 2. Requesterが選んだRunnerへSupervisor処理を依頼する契約を作り、先にMockで接続する。
 3. 質問、回答、Task Contract Draft生成と差し戻しを実装する。
 4. Task Contractを上書き不可のVersionとして保存し、ApprovalをVersionへ固定する。
-5. Goal、受け入れ条件、対象ProjectとRepository、変更を許可する技術領域、変更禁止領域、仕様上と運用上の制約、非目標、Validation、既知Risk、Human Gate条件、EvidenceのSchemaを実装する。
+5. Goal、受け入れ条件、対象ProjectとRepository、変更を許可する範囲、変更禁止領域、仕様上と運用上の制約、非目標、Validation、既知Risk、Human Gate条件、EvidenceのSchemaを実装する。
 6. 承認後に公開用Projectionを作り、会話履歴をProjectへ公開しない。
 7. 再承認時に実行中TaskをWAITINGにし、再計画を要求する連携を実装する。
 8. 個別Taskの実行範囲がTask Planに含まれ、Task Planが承認済みTask Contractの範囲に含まれることをTask作成時と再計画時に検査する。
@@ -359,10 +359,10 @@ AC-07、AC-08、AC-17、AC-19のRunner側条件を実macOSで再現できる。�
 
 #### 実装順
 
-1. Capability、依存、Queue、競合、Runner Binding、空き枠を一つの受領Predicateへまとめる。
+1. 明示Assignee、Membership、Role／Permission、依存、Queue、競合、Runner Binding、空き枠を一つの受領Predicateへまとめる。
 2. Claim、Lease、Change Reservation、Execution作成、IN_PROGRESS遷移を一つのDB Transactionで処理する。Runner Commandは同じTransaction内またはIP-01で選んだTransaction連携済みの耐久送信境界へ登録する。
 3. 同時受領時に一人だけが成功し、失敗者へ最新理由を返す。Command送信に失敗しても占有だけが不明な状態で残らないよう、再送またはWAITINGへの回復経路を持たせる。
-4. Task Groupと子Task予約を全件成功または全件失敗として実装する。
+4. Task Groupを枠として扱い、子TaskごとのAssignee、Claim、Lease、Reservationを独立して確定する。
 5. FIFO、依存完了、保留、Queue投入日時の更新規則を実装する。
 6. 完全停止したWAITINGではLeaseだけを解放し、Claim、Task Assignee、Task用Worktree参照、Change Reservationを維持する。
 7. 他者対応待ちの間だけ別Taskを受領可能にする。元Taskが再開可能になった後は新規受領を止めるが、現在実行中の別Taskは強制停止しない。
@@ -373,7 +373,7 @@ AC-07、AC-08、AC-17、AC-19のRunner側条件を実macOSで再現できる。�
 
 - 受領Predicate、TransactionとCommand耐久送信の境界、Queue API、Task Group予約
 - 競争状態をBarrierで再現するDB並行Test
-- 子Task途中失敗、Capability途中失効、依存完了直後の同時受領Test
+- 子Task途中失敗、AssigneeまたはRole／Permission変更、依存完了直後の同時受領Test
 
 #### 完了条件
 
@@ -390,7 +390,7 @@ AC-03、AC-06、AC-07が通る。二つのTaskが重なるChange Reservationを�
 
 1. Conflict Decision入力へContract、Task Impact、Map、Queue、Claim、ReservationのVersionを固定する。
 2. READとWRITE、Repository、Node、操作、変更前後状態を使う機械判定を副作用のない関数で実装する。
-3. NO_CONFLICT、DEPENDENCY、SAME_OWNER_REQUIRED、WAITING_FOR_TURN、CONFIRMED_CONFLICT、NEEDS_HUMAN_DECISIONを理由と入力Version付きで返す。
+3. NO_CONFLICT、DEPENDENCY、ASSIGNMENT_REQUIRED、WAITING_FOR_TURN、CONFIRMED_CONFLICT、NEEDS_HUMAN_DECISIONを理由と入力Version付きで返す。
 4. File、Symbol、API、Dataなどの技術範囲が不明な場合はExplore Taskへ戻し、解消までImplementation Taskを作成しない。
 5. 未登録Repositoryへの依存はBlockerとしてWAITINGにし、Project AdminがRepositoryを登録するか今回の対象外と確認するまで開始または再開しない。
 6. ClarifyingとExploreの後も残る意味上の関係だけをConflict Reviewへ渡す。

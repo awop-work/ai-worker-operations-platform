@@ -1,6 +1,6 @@
 # AWOP-02-04-D2: Capability保存とsubset Predicate
 
-- 状態：TODO
+- 状態：CANCELED
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.4

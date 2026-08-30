@@ -10,25 +10,25 @@
 
 ## 目的
 
-承認済みのStaging環境で、Ubuntu LTS、Caddy、TLS、Reverse Proxyの安全な入口を成立させる。
+承認済みのStaging環境で、B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 24.04 LTS、Caddy、TLS、Reverse Proxyの安全な入口を成立させる。
 
 ## 対象
 
-- [ ] Ubuntu LTS上にCaddyとReverse Proxyを設定する
+- [ ] Ubuntu Server 24.04 LTS上にCaddyとReverse Proxyを設定する
 - [ ] TLS設定とHTTPからHTTPSへのRedirectまたは拒否を検証する
 - [ ] TLS更新手順と構成検査の記録形式を用意する
 
 ## 対象外
 
 - Next.js、Controller、PostgreSQL、Artifact Volumeの配置
-- B-07承認前の外部Resource作成、契約、支払い
+- B-07承認だけを根拠にした外部Resource作成、契約、支払い、Credential発行、Data送信
 - 複数VPS、複数Active Controller、Kubernetes
 
 ## 受け入れ条件
 
 - [ ] HTTPS以外のApplication Accessを安全にRedirectまたは拒否できる
 - [ ] TLS設定と更新手順を実装担当以外が確認できる
-- [ ] 外部Resource作成前に対象、設定、送信データの承認記録を確認できる
+- [ ] 外部Resource作成前に、B-07の構成・価格・Data配置・Domain条件と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
 
 ## 検証
 
@@ -38,4 +38,4 @@
 
 ## 実装メモ
 
-親チケットの一台VPS構成を直接表現し、Cluster用の抽象化や未承認の外部接続を追加しない。
+親チケットの一台VPS構成を直接表現し、Cluster用の抽象化や未承認の外部接続を追加しない。初期VPSはKAGOYA CLOUD VPSの2 vCPU、2 GB memory、NVMe SSD 200 GBとし、契約直前にUbuntu Server 24.04 LTS、価格、国内Data配置を再確認する。`awop.app`はPorkbun LLCの1年登録条件と購入直前の登録可能性・非Premium・価格Gateを確認する。B-07の承認は実際の契約やResource作成の許可を含まない。

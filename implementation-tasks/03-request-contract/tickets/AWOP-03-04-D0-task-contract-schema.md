@@ -6,7 +6,7 @@
 - 対応要件：`requirements/03-request-contract.md` 6.4、`requirements/13-decisions.md` A-05、A-16
 - 対応AC：AC-01、AC-21の許可範囲条件
 - 親チケット：AWOP-03-04
-- 依存：AWOP-01-03、AWOP-02-02、AWOP-02-04
+- 依存：AWOP-01-03、AWOP-02-02
 
 ## 目的
 
@@ -15,8 +15,8 @@ Task Contractの承認対象を、Goal、Acceptance、Project／Repository、許
 ## 対象
 
 - [ ] Goalと受け入れ条件を必須化する
-- [ ] 対象Project、Repository、Work Areaの参照Fieldを定義する
-- [ ] 変更を許可する技術領域と変更禁止領域を構造化する
+- [ ] 対象Project、Repositoryの参照Fieldを定義する
+- [ ] 変更を許可する範囲と変更禁止領域を構造化する
 - [ ] 仕様上・運用上の制約と非目標を保存する
 - [ ] 必要なValidationを構造化する
 - [ ] 既知RiskとHuman Gate条件を保存する

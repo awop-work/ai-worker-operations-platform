@@ -15,7 +15,7 @@
 
 | ID | 決定要旨 | 主担当 | 関連チケット（非重複の責務） | 検証先 | 予定Evidence |
 | --- | --- | --- | --- | --- | --- |
-| A-01 | Work AreaとCapabilityの最小構成 | `AWOP-02-04` | `AWOP-02-03`（Role認可）、`AWOP-06-01`（受領Eligibility）、`AWOP-06-04`（Task Group全件予約）、`AWOP-02-08`（途中変更） | AC-06、`AWOP-12-03` | Work Area無効化、Capability組合せ、受領可否、過去参照維持のTest結果 |
+| A-01 | 旧Work Area／Capability決定を廃止し、Taskの明示AssigneeとRole／Permission境界へ置換 | `AWOP-13-14` | `AWOP-02-04`（CANCELED履歴）、`AWOP-02-03`（Role／Permission認可）、`AWOP-06-01`（受領条件）、`AWOP-06-04`（子Taskごとの割当）、`AWOP-02-08`（Role変更時の安全停止） | AC-06、`AWOP-12-03` | 旧決定のCANCELED記録、明示Assignee、Viewer拒否、子Task別割当のTest結果 |
 | A-02 | Task等8概念の分離 | `AWOP-06-02` | `AWOP-04-01`（Task状態とExecution整合）、`AWOP-06-04`（Task Group）、`AWOP-07-07`（Human Gate）、`AWOP-05-09`（Checkpoint） | AC-03、AC-07、AC-08、AC-11、AC-16、20.1、`AWOP-12-04`、`AWOP-12-05` | Entity間参照と一意制約のMigration、原子受領、状態遷移、再開、Gate lifecycleのTest結果 |
 | A-03 | Map、Graph、Impact、Version、Evidenceの最小構成 | `AWOP-08-01` | `AWOP-08-02`（Generic Analyzer）、`AWOP-08-05`（Impact Map関連付け）、`AWOP-08-06`（Task Impact）、`AWOP-08-07`（Map VersionとEvidence） | AC-09、AC-12、AC-15、`AWOP-12-02`、`AWOP-12-03` | Schema検査、Generic Analyzer fixture、Task Impact lifecycle、Map Version追跡のTest結果 |
 | A-04 | Conflict Engine、Supervisor、Human Gateの判定境界 | `AWOP-07-04` | `AWOP-03-03`（Task化前Clarifying）、`AWOP-04-04`（Explore lifecycle）、`AWOP-07-06`（Conflict Review）、`AWOP-07-07`（Human Gate） | AC-04、AC-05、AC-15、AC-16、`AWOP-12-02`、`AWOP-12-04` | 不明点routing表、決定的な機械判定、Explore・Review・Gateへの結合Test結果 |
