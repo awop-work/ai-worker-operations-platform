@@ -1,6 +1,6 @@
 # AWOP-13-13: B-01 Service名・Domain決定の正式反映
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/13-decisions.md` 21.2、`requirements/10-deployment-and-quality.md` 17.1
