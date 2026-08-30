@@ -9,7 +9,7 @@
 | ID | チケット | 工数 | 依存 |
 | --- | --- | ---: | --- |
 | AWOP-05-01 | [macOS安全境界Spike](./tickets/AWOP-05-01.md) | 16 | なし |
-| AWOP-05-02 | [Runner CLIとPairing](./tickets/AWOP-05-02.md) | 12 | IP-01、IP-02 |
+| ~~AWOP-05-02~~ | ~~[Runner CLIとPairing](./tickets/AWOP-05-02.md)~~ | 12 | IP-01、IP-02 |
 | AWOP-05-03 | [KeychainとCredential lifecycle](./tickets/AWOP-05-03.md) | 10 | AWOP-05-02 |
 | AWOP-05-04 | [LaunchAgentとRunner利用状態](./tickets/AWOP-05-04.md) | 8 | AWOP-05-03 |
 | AWOP-05-05 | [Transport、Session、Heartbeat、実行枠](./tickets/AWOP-05-05.md) | 12 | AWOP-05-03、AWOP-05-04 |
@@ -45,13 +45,15 @@ P2本体の工数と安全境界の判定を変更せず、OS Credential境界�
 
 ### AWOP-05-02 分割済み子チケット
 
-AWOP-05-02の12人日は、Pairing、CLI、Binding／契約統合の3子チケットへ分割する。AWOP-02-03-D0とC0は共有Schemaを変更するため、D0受入後にC0を開始する。
+AWOP-05-02の12人日は、Pairing、CLI、Binding／契約統合の3子チケットへ分割する。PRレビュー追補R1／R2は標準工数に含めない。AWOP-02-03-D0とC0は共有Schemaを変更するため、D0受入後にC0を開始する。
 
 | 子ID | チケット | 工数 | 依存 |
 | --- | --- | ---: | --- |
-| AWOP-05-02-C0 | [Pairing Recordと一回限り交換](./tickets/AWOP-05-02-C0-pairing-exchange.md) | 4 | AWOP-02-03-D0、AWOP-05-01-P5、IP-01 |
-| AWOP-05-02-C1 | [Runner CLIと安全なCommand Surface](./tickets/AWOP-05-02-C1-runner-cli.md) | 4 | C0 |
-| AWOP-05-02-C2 | [Runner Bindingと契約統合Gate](./tickets/AWOP-05-02-C2-registration-binding.md) | 4 | C0、C1 |
+| ~~AWOP-05-02-C0~~ | ~~[Pairing Recordと一回限り交換](./tickets/AWOP-05-02-C0-pairing-exchange.md)~~ | 4 | AWOP-02-03-D0、AWOP-05-01-P5、IP-01 |
+| ~~AWOP-05-02-C1~~ | ~~[Runner CLIと安全なCommand Surface](./tickets/AWOP-05-02-C1-runner-cli.md)~~ | 4 | C0 |
+| ~~AWOP-05-02-C2~~ | ~~[Runner Bindingと契約統合Gate](./tickets/AWOP-05-02-C2-registration-binding.md)~~ | 4 | C0、C1 |
+| ~~AWOP-05-02-R1~~ | ~~[最新main Import Alias統合](./tickets/AWOP-05-02-R1-main-import-alias-integration.md)~~ | 1 | C0〜C2、AWOP-10-16 |
+| ~~AWOP-05-02-R2~~ | ~~[PR #40 Pairing登録の原子性修正](./tickets/AWOP-05-02-R2-pr40-atomic-registration.md)~~ | 3 | C0〜C2、R1、ADR 0007 |
 
 ### AWOP-05-03 分割済み子チケット
 

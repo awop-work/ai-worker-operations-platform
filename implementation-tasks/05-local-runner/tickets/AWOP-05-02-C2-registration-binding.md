@@ -1,6 +1,6 @@
 # AWOP-05-02-C2: Runner Bindingと契約統合Gate
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/05-local-runner.md` 8.1
@@ -18,15 +18,16 @@ PairingのServer側結果とCLI要求を既存Runner正本へ接続し、Runner 
 - `tests/unit/awop-05-02-runner-registration.test.ts`
 - `tests/integration/awop-05-02-registration.test.ts`
 - `tsconfig.repository-remaining.json`のAWOP-05-02専用Source／Test登録部分
+- `implementation-tasks/summaries/AWOP-05-02`
 
 C0のPairing Store、C1のCLI入口、`prisma/schema.prisma`、Migration、Keychain、LaunchAgent、Repository Binding、Session／Command Sourceは変更しない。
 
 ## 対象
 
-- [ ] Server発行Runner ID、Owner、Canonical Control Server Originを既存Runner正本と照合する
-- [ ] Client指定ID／Owner／Projectで結果を差し替えられないことを確認する
-- [ ] 有効Codeの登録結果を一度だけ確定し、応答消失時のBlind Retryで二重登録しない
-- [ ] Safety Gate未確認の登録をProduction Runner有効化へ昇格させない
+- [x] Server発行Runner ID、Owner、Canonical Control Server Originを既存Runner正本と照合する
+- [x] Client指定ID／Owner／Projectで結果を差し替えられないことを確認する
+- [x] 有効Codeの登録結果を一度だけ確定し、応答消失時のBlind Retryで二重登録しない
+- [x] Safety Gate未確認の登録をProduction Runner有効化へ昇格させない
 
 ## 対象外
 
@@ -34,15 +35,21 @@ C0のPairing Store、C1のCLI入口、`prisma/schema.prisma`、Migration、Keych
 
 ## 受け入れ条件
 
-- [ ] 合成Issuer→C0→C1→C2で有効Codeの登録成功が一件だけ成立する
-- [ ] Replay、期限切れ、改竄、同時利用、別Origin、別Owner ContextでRunner／Binding副作用がない
-- [ ] Request／Response／Error／EvidenceにSecret、Credential、Path、Project内Dataがない
+- [x] 合成Issuer→C0→C1→C2で有効Codeの登録成功が一件だけ成立する
+- [x] Replay、期限切れ、改竄、同時利用、別Origin、別Owner ContextでRunner／Binding副作用がない
+- [x] Request／Response／Error／EvidenceにSecret、Credential、Path、Project内Dataがない
 
 ## 検証
 
-- [ ] Unit／Contract Integration Test
-- [ ] 専用DBが利用可能な環境で登録、失敗、Cleanupを確認する
-- [ ] Compiled Test discovery、Typecheck、Lint、`git diff --check`
+- [x] Unit／Contract Integration Test
+- [x] 専用DBが利用可能な環境で登録、失敗、Cleanupを確認する
+- [x] Compiled Test discovery、Typecheck、Lint、`git diff --check`
+
+## Coordinator受入Evidence
+
+- Worker-1 attempt-1の実差分はC2 Write Scope内。Unit 8件、Build、全体Typecheck、対象Lint、file-size、`git diff --check`が成功。
+- Coordinator側で専用DB `awop_test` をreset後、Compiled Integration 3件を実行し、3 PASS・0 Fail・0 Skipを確認。
+- 有効CodeのRunner 1件登録、失敗時Runner／Binding副作用なし、同時Consumeの勝者1件とRunner 1件、Fixture Cleanupを確認。
 
 ## 実装メモ
 

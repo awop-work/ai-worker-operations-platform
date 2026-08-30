@@ -1,35 +1,44 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { PrismaClient, type Prisma } from "@prisma/client";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
-import {
-  CSRF_TOKEN_HEADER_NAME,
-  generateCsrfToken,
-  serializeCsrfCookie,
-} from "@/src/auth/csrf.js";
-import {
-  serializeApplicationSessionCookie,
-} from "@/src/auth/session-cookie.js";
-import {
-  createProjectAuthorization,
-  type ProjectAuthorizationSession,
-} from "@/src/control-server/authorization/project-authorization.js";
-import {
-  createRolePermissionMutation,
-  type ProjectPermissionAuditAppendInput,
-  type ProjectPermissionAuditAppendPort,
+import type { ProjectAuthorizationSession } from "@/src/control-server/authorization/project-authorization.js";
+import type {
+  ProjectPermissionAuditAppendInput,
+  ProjectPermissionAuditAppendPort,
 } from "@/src/control-server/authorization/role-permission-mutation.js";
-import { createRolePermissionRoute } from "@/src/app/api/projects/[projectId]/roles/route.js";
-import {
-  MembershipRepository,
-  type MembershipAuditAppendInput,
-  type MembershipAuditAppendPort,
+import type {
+  MembershipAuditAppendInput,
+  MembershipAuditAppendPort,
 } from "@/src/control-server/persistence/membership-repository.js";
-import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
-import {
-  ProjectRepository,
-  type ProjectCreateInput,
-} from "@/src/control-server/persistence/project-repository.js";
+import type { ProjectCreateInput } from "@/src/control-server/persistence/project-repository.js";
+
+type RolePermissionRuntime = Readonly<{
+  csrf: typeof import("@/src/auth/csrf.js");
+  sessionCookie: typeof import("@/src/auth/session-cookie.js");
+  authorization: typeof import("@/src/control-server/authorization/project-authorization.js");
+  mutation: typeof import("@/src/control-server/authorization/role-permission-mutation.js");
+  route: typeof import("@/src/app/api/projects/[projectId]/roles/route.js");
+  membership: typeof import("@/src/control-server/persistence/membership-repository.js");
+  context: typeof import("@/src/control-server/persistence/project-context.js");
+  project: typeof import("@/src/control-server/persistence/project-repository.js");
+}>;
+
+type JitiRuntimeLoader = (modulePath: string) => unknown;
+type JitiPackage = Readonly<{
+  createJiti: (
+    id: string,
+    options: Readonly<{
+      alias: Record<string, string>;
+      tryNative: false;
+    }>,
+  ) => JitiRuntimeLoader;
+}>;
+
+const testRequire = createRequire(import.meta.url);
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -75,11 +84,60 @@ const configurationError =
     : undefined;
 
 let prisma: PrismaClient | undefined;
+let rolePermissionRuntime: RolePermissionRuntime | undefined;
 let fixtureSequence = 0;
 const fixtureUsers = new Set<string>();
 const fixtureProjects = new Set<string>();
 const fixtureSessions = new Set<string>();
 let createdRestoreGeneration = false;
+
+function loadedRuntime(): RolePermissionRuntime {
+  if (rolePermissionRuntime === undefined) {
+    throw new Error("Role/Permission integration runtime is unavailable.");
+  }
+  return rolePermissionRuntime;
+}
+
+function loadRuntime(): RolePermissionRuntime {
+  const runtimeSourceRoot = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../src",
+  );
+  // The compiled-test command already supplies Jiti; keep alias handling local
+  // so nested application imports do not fall through to native Node ESM.
+  const { createJiti } = testRequire("jiti") as JitiPackage;
+  const load = createJiti(import.meta.url, {
+    alias: { "@/src": runtimeSourceRoot },
+    tryNative: false,
+  });
+  const loadModule = <T>(modulePath: string): T =>
+    load(resolve(runtimeSourceRoot, modulePath)) as T;
+
+  return Object.freeze({
+    csrf: loadModule<RolePermissionRuntime["csrf"]>("auth/csrf"),
+    sessionCookie: loadModule<RolePermissionRuntime["sessionCookie"]>(
+      "auth/session-cookie",
+    ),
+    authorization: loadModule<RolePermissionRuntime["authorization"]>(
+      "control-server/authorization/project-authorization",
+    ),
+    mutation: loadModule<RolePermissionRuntime["mutation"]>(
+      "control-server/authorization/role-permission-mutation",
+    ),
+    route: loadModule<RolePermissionRuntime["route"]>(
+      "app/api/projects/[projectId]/roles/route",
+    ),
+    membership: loadModule<RolePermissionRuntime["membership"]>(
+      "control-server/persistence/membership-repository",
+    ),
+    context: loadModule<RolePermissionRuntime["context"]>(
+      "control-server/persistence/project-context",
+    ),
+    project: loadModule<RolePermissionRuntime["project"]>(
+      "control-server/persistence/project-repository",
+    ),
+  });
+}
 
 function database(): PrismaClient {
   if (prisma === undefined) {
@@ -106,7 +164,7 @@ class RecordingAuditPort
   implements MembershipAuditAppendPort, ProjectPermissionAuditAppendPort
 {
   readonly membershipEvents: MembershipAuditAppendInput[] = [];
-  readonly permissionEvents: string[] = [];
+  readonly permissionEvents: ProjectPermissionAuditAppendInput[] = [];
 
   async append(
     transaction: Prisma.TransactionClient,
@@ -120,7 +178,7 @@ class RecordingAuditPort
     if (input.subjectKind === "MEMBERSHIP") {
       this.membershipEvents.push(input);
     } else {
-      this.permissionEvents.push(input.subjectId);
+      this.permissionEvents.push(input);
     }
   }
 }
@@ -133,6 +191,14 @@ class FailingPermissionAuditPort
   }
 }
 
+class FailingMembershipAuditPort
+  implements MembershipAuditAppendPort
+{
+  append(): never {
+    throw new Error("injected membership audit failure");
+  }
+}
+
 /**
  * D3 receives the narrow auth boundary as a dependency. The adapter below
  * resolves the browser material to a persisted Application Session fixture;
@@ -141,18 +207,23 @@ class FailingPermissionAuditPort
 function createRouteFixture(
   materialToSession: ReadonlyMap<string, string>,
   permissionAuditAppendPort: ProjectPermissionAuditAppendPort,
+  membershipAuditAppendPort: MembershipAuditAppendPort = new RecordingAuditPort(),
 ) {
-  const authorization = createProjectAuthorization(database(), undefined, {
-    now: () => new Date(fixedNow.getTime()),
-  });
-  const membershipAuditAppendPort = new RecordingAuditPort();
-  const mutation = createRolePermissionMutation(database(), {
+  const runtime = loadedRuntime();
+  const authorization = runtime.authorization.createProjectAuthorization(
+    database(),
+    undefined,
+    {
+      now: () => new Date(fixedNow.getTime()),
+    },
+  );
+  const mutation = runtime.mutation.createRolePermissionMutation(database(), {
     membershipAuditAppendPort,
     projectPermissionAuditAppendPort: permissionAuditAppendPort,
     authorization,
   });
 
-  return createRolePermissionRoute({
+  return runtime.route.createRolePermissionRoute({
     authenticate: async (
       material: string,
     ): Promise<ProjectAuthorizationSession | null> => {
@@ -194,7 +265,7 @@ function createProjectInput(
   restoreGeneration: number,
 ): ProjectCreateInput {
   return {
-    projectContext: createProjectContext(projectId),
+    projectContext: loadedRuntime().context.createProjectContext(projectId),
     actorKind: "USER",
     actorId: creatorId,
     restoreGeneration,
@@ -213,6 +284,16 @@ async function insertUser(userId: string): Promise<void> {
       githubAccountName: userId,
     },
   });
+}
+
+function projectRepository(auditAppendPort: MembershipAuditAppendPort) {
+  const { ProjectRepository } = loadedRuntime().project;
+  return new ProjectRepository(database(), auditAppendPort);
+}
+
+function membershipRepository(auditAppendPort: MembershipAuditAppendPort) {
+  const { MembershipRepository } = loadedRuntime().membership;
+  return new MembershipRepository(database(), auditAppendPort);
 }
 
 async function currentRestoreGeneration(): Promise<bigint> {
@@ -263,18 +344,24 @@ async function createSession(
 }
 
 function sessionHeaders(material: string, withCsrf = false): Headers {
-  const sessionCookie = serializeApplicationSessionCookie(material, {
+  const runtime = loadedRuntime();
+  const sessionCookie = runtime.sessionCookie.serializeApplicationSessionCookie(
+    material,
+    {
     secure: false,
     idleExpiresAt: futureIdleExpiry,
     absoluteExpiresAt: futureAbsoluteExpiry,
+    },
+  );
+  const csrfToken = runtime.csrf.generateCsrfToken();
+  const csrfCookie = runtime.csrf.serializeCsrfCookie(csrfToken, {
+    secure: false,
   });
-  const csrfToken = generateCsrfToken();
-  const csrfCookie = serializeCsrfCookie(csrfToken, { secure: false });
   const headers = new Headers({
     cookie: `${sessionCookie}; ${csrfCookie}`,
   });
   if (withCsrf) {
-    headers.set(CSRF_TOKEN_HEADER_NAME, csrfToken);
+    headers.set(runtime.csrf.CSRF_TOKEN_HEADER_NAME, csrfToken);
     headers.set("origin", allowedOrigin);
   }
   return headers;
@@ -313,6 +400,8 @@ before(async () => {
   if (!databaseIntegrationAvailable) return;
   assert.ok(testDatabaseUrl);
   try {
+    rolePermissionRuntime = await loadRuntime();
+    const { PrismaClient } = await import("@prisma/client");
     prisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } });
     await prisma.$connect();
   } catch {
@@ -332,6 +421,12 @@ after(async () => {
       await client.applicationSession.deleteMany({
         where: { applicationSessionId: { in: sessionIds } },
       });
+      assert.equal(
+        await client.applicationSession.count({
+          where: { applicationSessionId: { in: sessionIds } },
+        }),
+        0,
+      );
     }
     if (projectIds.length > 0) {
       await client.projectRolePermission.deleteMany({
@@ -346,6 +441,24 @@ after(async () => {
       await client.project.deleteMany({
         where: { projectId: { in: projectIds } },
       });
+      assert.equal(
+        await client.projectRolePermission.count({
+          where: { projectId: { in: projectIds } },
+        }),
+        0,
+      );
+      assert.equal(
+        await client.membership.count({
+          where: { projectId: { in: projectIds } },
+        }),
+        0,
+      );
+      assert.equal(
+        await client.projectRole.count({
+          where: { projectId: { in: projectIds } },
+        }),
+        0,
+      );
       assert.equal(
         await client.project.count({ where: { projectId: { in: projectIds } } }),
         0,
@@ -362,6 +475,10 @@ after(async () => {
       await client.restoreGeneration.deleteMany({
         where: { generation: 0n },
       });
+      assert.equal(
+        await client.restoreGeneration.count({ where: { generation: 0n } }),
+        0,
+      );
     }
   } finally {
     await prisma.$disconnect();
@@ -378,7 +495,7 @@ test(
     const projectId = nextId("project");
     await insertUser(adminId);
     fixtureProjects.add(projectId);
-    await new ProjectRepository(database(), new RecordingAuditPort()).create(
+    await projectRepository(new RecordingAuditPort()).create(
       createProjectInput(projectId, adminId, Number(generation)),
     );
     const session = await createSession(adminId, generation);
@@ -401,6 +518,150 @@ test(
 );
 
 test(
+  "seeded roles keep independent defaults and Project permission changes",
+  { skip: !integrationOptIn },
+  async () => {
+    const generation = await currentRestoreGeneration();
+    const adminId = nextId("admin");
+    const memberId = nextId("member");
+    const viewerId = nextId("viewer");
+    const projectId = nextId("role-defaults-project");
+    await insertUser(adminId);
+    await insertUser(memberId);
+    await insertUser(viewerId);
+    fixtureProjects.add(projectId);
+
+    const audit = new RecordingAuditPort();
+    await projectRepository(audit).create(
+      createProjectInput(projectId, adminId, Number(generation)),
+    );
+    const projectContext = loadedRuntime().context.createProjectContext(projectId);
+    const memberships = membershipRepository(audit);
+    await memberships.create({
+      projectContext,
+      actorKind: "USER",
+      actorId: adminId,
+      restoreGeneration: Number(generation),
+      userId: memberId,
+      roleKey: "MEMBER",
+      safeMetadata: { source: "awop-02-03-role-permission-integration" },
+      createdAt: new Date(fixedNow.getTime()),
+    });
+    await memberships.create({
+      projectContext,
+      actorKind: "USER",
+      actorId: adminId,
+      restoreGeneration: Number(generation),
+      userId: viewerId,
+      roleKey: "VIEWER",
+      safeMetadata: { source: "awop-02-03-role-permission-integration" },
+      createdAt: new Date(fixedNow.getTime()),
+    });
+
+    assert.equal(
+      await database().projectRole.count({ where: { projectId } }),
+      3,
+    );
+    assert.equal(
+      await database().projectRolePermission.count({ where: { projectId } }),
+      24,
+    );
+    for (const expected of [
+      { roleKey: "PROJECT_ADMIN", enabled: 8 },
+      { roleKey: "MEMBER", enabled: 5 },
+      { roleKey: "VIEWER", enabled: 2 },
+    ] as const) {
+      assert.equal(
+        await database().projectRolePermission.count({
+          where: { projectId, roleKey: expected.roleKey, enabled: true },
+        }),
+        expected.enabled,
+      );
+    }
+
+    const adminSession = await createSession(adminId, generation);
+    const memberSession = await createSession(memberId, generation);
+    const viewerSession = await createSession(viewerId, generation);
+    const materialToSession = new Map([
+      [adminSession.material, adminSession.applicationSessionId],
+      [memberSession.material, memberSession.applicationSessionId],
+      [viewerSession.material, viewerSession.applicationSessionId],
+    ]);
+    const permissionAudit = new RecordingAuditPort();
+    const route = createRouteFixture(materialToSession, permissionAudit);
+
+    for (const expected of [
+      [adminSession.material, "ROLE_PERMISSION_MANAGE", "PROJECT_ADMIN"],
+      [memberSession.material, "REQUEST_CREATE", "MEMBER"],
+      [viewerSession.material, "PROJECT_VIEW", "VIEWER"],
+    ] as const) {
+      const [material, operationKey, roleKey] = expected;
+      const response = await route.GET(
+        getRequest(projectId, operationKey, material),
+        routeContext(projectId),
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        projectId,
+        roleKey,
+        operationKey,
+        enabled: true,
+        version: 0,
+      });
+    }
+
+    for (const expected of [
+      [memberSession.material, "ROLE_PERMISSION_MANAGE"],
+      [viewerSession.material, "REQUEST_CREATE"],
+    ] as const) {
+      const [material, operationKey] = expected;
+      const response = await route.GET(
+        getRequest(projectId, operationKey, material),
+        routeContext(projectId),
+      );
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), {
+        error: "ROLE_PERMISSION_ACCESS_DENIED",
+      });
+    }
+
+    const changed = await route.PATCH(
+      patchRequest(projectId, adminSession.material, {
+        kind: "permission",
+        roleKey: "MEMBER",
+        operationKey: "REQUEST_CREATE",
+        enabled: false,
+        expectedVersion: 0,
+      }),
+      routeContext(projectId),
+    );
+    assert.equal(changed.status, 200);
+    assert.deepEqual(await changed.json(), {
+      projectId,
+      roleKey: "MEMBER",
+      operationKey: "REQUEST_CREATE",
+      enabled: false,
+      version: 1,
+    });
+    assert.equal(permissionAudit.permissionEvents.length, 1);
+    const permissionEvent = permissionAudit.permissionEvents[0];
+    assert.ok(permissionEvent);
+    assert.equal(permissionEvent.projectContext.projectId, projectId);
+    assert.equal(permissionEvent.subjectId, "MEMBER:REQUEST_CREATE");
+    assert.equal(permissionEvent.actorId, adminId);
+
+    const memberAfterChange = await route.GET(
+      getRequest(projectId, "REQUEST_CREATE", memberSession.material),
+      routeContext(projectId),
+    );
+    assert.equal(memberAfterChange.status, 403);
+    assert.deepEqual(await memberAfterChange.json(), {
+      error: "ROLE_PERMISSION_ACCESS_DENIED",
+    });
+  },
+);
+
+test(
   "cross-Project reads and mutations return one safe denial",
   { skip: !integrationOptIn },
   async () => {
@@ -413,7 +674,7 @@ test(
     await insertUser(otherAdminId);
     fixtureProjects.add(projectA);
     fixtureProjects.add(projectB);
-    const repository = new ProjectRepository(database(), new RecordingAuditPort());
+    const repository = projectRepository(new RecordingAuditPort());
     await repository.create(createProjectInput(projectA, adminId, Number(generation)));
     await repository.create(createProjectInput(projectB, otherAdminId, Number(generation)));
     const session = await createSession(adminId, generation);
@@ -470,11 +731,11 @@ test(
     await insertUser(memberId);
     fixtureProjects.add(projectId);
     const audit = new RecordingAuditPort();
-    await new ProjectRepository(database(), audit).create(
+    await projectRepository(audit).create(
       createProjectInput(projectId, adminId, Number(generation)),
     );
-    await new MembershipRepository(database(), audit).create({
-      projectContext: createProjectContext(projectId),
+    await membershipRepository(audit).create({
+      projectContext: loadedRuntime().context.createProjectContext(projectId),
       actorKind: "USER",
       actorId: adminId,
       restoreGeneration: Number(generation),
@@ -536,7 +797,7 @@ test(
     const projectId = nextId("safety-project");
     await insertUser(adminId);
     fixtureProjects.add(projectId);
-    await new ProjectRepository(database(), new RecordingAuditPort()).create(
+    await projectRepository(new RecordingAuditPort()).create(
       createProjectInput(projectId, adminId, Number(generation)),
     );
     const session = await createSession(adminId, generation);
@@ -574,6 +835,33 @@ test(
     );
     assert.equal(permissionMutation.status, 200);
 
+    const adminFloorRejected = await route.PATCH(
+      patchRequest(projectId, session.material, {
+        kind: "permission",
+        roleKey: "PROJECT_ADMIN",
+        operationKey: "ROLE_PERMISSION_MANAGE",
+        enabled: false,
+        expectedVersion: 0,
+      }),
+      routeContext(projectId),
+    );
+    assert.equal(adminFloorRejected.status, 409);
+    assert.deepEqual(await adminFloorRejected.json(), {
+      error: "ROLE_PERMISSION_SAFETY_REJECTED",
+    });
+    const unchangedAdminPermission =
+      await database().projectRolePermission.findUnique({
+        where: {
+          projectId_roleKey_operationKey: {
+            projectId,
+            roleKey: "PROJECT_ADMIN",
+            operationKey: "ROLE_PERMISSION_MANAGE",
+          },
+        },
+      });
+    assert.equal(unchangedAdminPermission?.enabled, true);
+    assert.equal(unchangedAdminPermission?.version, 0);
+
     const staleMutation = await route.PATCH(
       patchRequest(projectId, session.material, {
         kind: "permission",
@@ -603,6 +891,62 @@ test(
 );
 
 test(
+  "membership audit failure rolls back the Role update and does not leak details",
+  { skip: !integrationOptIn },
+  async () => {
+    const generation = await currentRestoreGeneration();
+    const adminId = nextId("admin");
+    const memberId = nextId("member");
+    const projectId = nextId("role-rollback-project");
+    await insertUser(adminId);
+    await insertUser(memberId);
+    fixtureProjects.add(projectId);
+    const audit = new RecordingAuditPort();
+    await projectRepository(audit).create(
+      createProjectInput(projectId, adminId, Number(generation)),
+    );
+    await membershipRepository(audit).create({
+      projectContext: loadedRuntime().context.createProjectContext(projectId),
+      actorKind: "USER",
+      actorId: adminId,
+      restoreGeneration: Number(generation),
+      userId: memberId,
+      roleKey: "MEMBER",
+      safeMetadata: { source: "awop-02-03-role-permission-integration" },
+      createdAt: new Date(fixedNow.getTime()),
+    });
+    const adminSession = await createSession(adminId, generation);
+    const materialToSession = new Map([
+      [adminSession.material, adminSession.applicationSessionId],
+    ]);
+    const route = createRouteFixture(
+      materialToSession,
+      new RecordingAuditPort(),
+      new FailingMembershipAuditPort(),
+    );
+
+    const response = await route.PATCH(
+      patchRequest(projectId, adminSession.material, {
+        kind: "role",
+        userId: memberId,
+        roleKey: "VIEWER",
+        expectedVersion: 0,
+      }),
+      routeContext(projectId),
+    );
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      error: "ROLE_PERMISSION_UNAVAILABLE",
+    });
+    const membership = await database().membership.findUnique({
+      where: { projectId_userId: { projectId, userId: memberId } },
+    });
+    assert.equal(membership?.roleKey, "MEMBER");
+    assert.equal(membership?.version, 0);
+  },
+);
+
+test(
   "permission audit failure rolls back the mutation and does not leak details",
   { skip: !integrationOptIn },
   async () => {
@@ -611,7 +955,7 @@ test(
     const projectId = nextId("rollback-project");
     await insertUser(adminId);
     fixtureProjects.add(projectId);
-    await new ProjectRepository(database(), new RecordingAuditPort()).create(
+    await projectRepository(new RecordingAuditPort()).create(
       createProjectInput(projectId, adminId, Number(generation)),
     );
     const session = await createSession(adminId, generation);
@@ -658,7 +1002,7 @@ test(
     const projectId = nextId("input-project");
     await insertUser(adminId);
     fixtureProjects.add(projectId);
-    await new ProjectRepository(database(), new RecordingAuditPort()).create(
+    await projectRepository(new RecordingAuditPort()).create(
       createProjectInput(projectId, adminId, Number(generation)),
     );
     const session = await createSession(adminId, generation);

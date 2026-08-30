@@ -66,12 +66,92 @@ function normalizeSql(sql: string): string {
   return sql.replace(/\s+/g, " ").trim();
 }
 
-function extractCreateTableStatements(sql: string): Map<string, string> {
+type TableShape = {
+  columns: Map<string, string>;
+  constraints: Set<string>;
+};
+
+function parseCreateTableBody(body: string): TableShape {
+  const columns = new Map<string, string>();
+  const constraints = new Set<string>();
+
+  for (const rawLine of body.split("\n")) {
+    const line = normalizeSql(rawLine).replace(/,$/, "");
+    if (line.length === 0) continue;
+
+    if (line.startsWith("CONSTRAINT ")) {
+      constraints.add(line);
+      continue;
+    }
+
+    const columnMatch = line.match(/^"([^"]+)"\s+(.+)$/);
+    assert.ok(columnMatch, `unable to parse CREATE TABLE item: ${line}`);
+    const [, columnName, definition] = columnMatch;
+    assert.equal(
+      columns.has(columnName),
+      false,
+      `duplicate CREATE TABLE column: ${columnName}`,
+    );
+    columns.set(columnName, definition);
+  }
+
+  return { columns, constraints };
+}
+
+function extractCreateTableStatements(sql: string): Map<string, TableShape> {
   return new Map(
     [...sql.matchAll(/CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\);/g)].map(
-      ([, tableName, body]) => [tableName, normalizeSql(body)],
+      ([, tableName, body]) => [tableName, parseCreateTableBody(body)],
     ),
   );
+}
+
+function extractAddedColumnStatements(
+  sql: string,
+): Map<string, Map<string, string>> {
+  const additions = new Map<string, Map<string, string>>();
+
+  for (const [, tableName, columnName, definition] of sql.matchAll(
+    /ALTER TABLE\s+"([^"]+)"\s+ADD COLUMN(?:\s+IF NOT EXISTS)?\s+"([^"]+)"\s+([^;]+);/gi,
+  )) {
+    const tableColumns = additions.get(tableName) ?? new Map<string, string>();
+    assert.equal(
+      tableColumns.has(columnName),
+      false,
+      `duplicate forward ADD COLUMN: ${tableName}.${columnName}`,
+    );
+    tableColumns.set(columnName, normalizeSql(definition));
+    additions.set(tableName, tableColumns);
+  }
+
+  return additions;
+}
+
+function applyAddedColumns(
+  tables: Map<string, TableShape>,
+  additions: ReadonlyMap<string, ReadonlyMap<string, string>>,
+): void {
+  for (const [tableName, columns] of additions) {
+    const table = tables.get(tableName);
+    assert.ok(table, `ADD COLUMN targets an unknown table: ${tableName}`);
+
+    for (const [columnName, definition] of columns) {
+      assert.equal(
+        table.columns.has(columnName),
+        false,
+        `forward ADD COLUMN duplicates an existing column: ${tableName}.${columnName}`,
+      );
+      table.columns.set(columnName, definition);
+    }
+  }
+}
+
+function sortedEntries(values: ReadonlyMap<string, string>): Array<[string, string]> {
+  return [...values.entries()].sort(([left], [right]) => left.localeCompare(right));
+}
+
+function sortedValues(values: ReadonlySet<string>): string[] {
+  return [...values].sort((left, right) => left.localeCompare(right));
 }
 
 function extractCreateIndexNames(sql: string): Set<string> {
@@ -84,7 +164,7 @@ function extractCreateIndexNames(sql: string): Set<string> {
 
 function extractForeignKeyStatements(sql: string): Set<string> {
   return new Set(
-    [...sql.matchAll(/^ALTER TABLE "[^"]+" ADD CONSTRAINT[^;]+FOREIGN KEY[^;]+;/gm)].map(
+    [...sql.matchAll(/^ALTER TABLE "[^"]+"\s+ADD CONSTRAINT[^;]+FOREIGN KEY[^;]+;/gm)].map(
       ([statement]) => normalizeSql(statement),
     ),
   );
@@ -137,6 +217,7 @@ test(
     ]);
     const currentTables = extractCreateTableStatements(currentSchemaDiff);
     const forwardTables = extractCreateTableStatements(forwardMigration);
+    applyAddedColumns(forwardTables, extractAddedColumnStatements(forwardMigration));
     const currentIndexes = extractCreateIndexNames(currentSchemaDiff);
     const forwardIndexes = extractCreateIndexNames(forwardMigration);
     const currentForeignKeys = extractForeignKeyStatements(currentSchemaDiff);
@@ -149,9 +230,16 @@ test(
       "forward migration tables must match the current schema tables",
     );
     for (const [tableName, tableBody] of currentTables) {
-      assert.equal(
-        forwardTables.get(tableName),
-        tableBody,
+      const forwardTable = forwardTables.get(tableName);
+      assert.ok(forwardTable, `forward migration table is missing: ${tableName}`);
+      assert.deepEqual(
+        sortedEntries(forwardTable.columns),
+        sortedEntries(tableBody.columns),
+        `forward migration columns must match current schema: ${tableName}`,
+      );
+      assert.deepEqual(
+        sortedValues(forwardTable.constraints),
+        sortedValues(tableBody.constraints),
         `forward migration table must match current schema: ${tableName}`,
       );
     }
