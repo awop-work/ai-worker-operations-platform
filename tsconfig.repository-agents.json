@@ -32,7 +32,8 @@
     "scripts/agents/launcher.ts",
     "scripts/agents/worker-host.ts",
     "scripts/agents/agent-entry.ts",
-    "scripts/agents/agent-cli.ts"
+    "scripts/agents/agent-cli.ts",
+    "tests/unit/agent-launcher.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

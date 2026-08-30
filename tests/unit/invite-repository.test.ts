@@ -14,6 +14,7 @@ import {
 } from "@/src/control-server/invite/invite-contract.js";
 import {
   createInviteRepository,
+  createTransactionBoundInviteRepository,
   InviteRepositoryError,
   INVITE_REPOSITORY_INVARIANT_VIOLATION_CODE,
   INVITE_REPOSITORY_INPUT_INVALID_CODE,
@@ -53,6 +54,8 @@ class MemoryInviteClient {
     Readonly<{ where: InviteWhere; data: InviteUpdate }>
   > = [];
   lastTransactionIsolation: Prisma.TransactionIsolationLevel | undefined;
+  lastTransaction: unknown;
+  transactionCalls = 0;
   transactionFailure: unknown;
 
   readonly invite = {
@@ -117,11 +120,25 @@ class MemoryInviteClient {
       isolationLevel?: Prisma.TransactionIsolationLevel;
     }>,
   ): Promise<T> {
+    this.transactionCalls += 1;
     this.lastTransactionIsolation = options?.isolationLevel;
     if (this.transactionFailure !== undefined) {
       throw this.transactionFailure;
     }
-    return callback(this);
+    this.lastTransaction = this;
+    const snapshot = new Map<string, PrismaInvite>();
+    for (const [key, row] of this.rows) {
+      snapshot.set(key, this.cloneRow(row));
+    }
+    try {
+      return await callback(this);
+    } catch (error: unknown) {
+      this.rows.clear();
+      for (const [key, row] of snapshot) {
+        this.rows.set(key, row);
+      }
+      throw error;
+    }
   }
 
   asPrismaClient(): PrismaClient {
@@ -513,4 +530,75 @@ test("token-hash lookup is internal and persisted-row corruption is an invariant
     () => repo.read({ projectContext: context, inviteId: issued.inviteId }),
     repositoryError(INVITE_REPOSITORY_INVARIANT_VIOLATION_CODE),
   );
+});
+
+test("transaction-bound Invite persistence composes reissue and rolls back callback or Audit failure", async () => {
+  const client = new MemoryInviteClient();
+  const clock = createClock();
+  const context = createProjectContext("project-a");
+  const rootRepository = repository(client, clock);
+  const auditTransactions: unknown[] = [];
+
+  const attempts = [
+    {
+      oldHash: "opaque-hash-callback-old",
+      newHash: "opaque-hash-callback-new",
+      failure: async (): Promise<void> => {
+        throw new Error("composed callback failed");
+      },
+      message: /composed callback failed/u,
+    },
+    {
+      oldHash: "opaque-hash-audit-old",
+      newHash: "opaque-hash-audit-new",
+      failure: async (transaction: unknown): Promise<void> => {
+        auditTransactions.push(transaction);
+        throw new Error("audit append failed");
+      },
+      message: /audit append failed/u,
+    },
+  ] as const;
+
+  for (const attempt of attempts) {
+    const oldInvite = await rootRepository.issue(
+      issueInput(context, { tokenHash: attempt.oldHash }),
+    );
+
+    await assert.rejects(
+      () =>
+        client.asPrismaClient().$transaction(async (transaction) => {
+          const scopedRepository = createTransactionBoundInviteRepository(
+            transaction,
+            { now: clock.now },
+          );
+          const revoked = await scopedRepository.revoke({
+            projectContext: context,
+            inviteId: oldInvite.inviteId,
+            expectedVersion: 0,
+          });
+          assert.equal(revoked?.status, "REVOKED");
+
+          const replacement = await scopedRepository.issue(
+            issueInput(context, { tokenHash: attempt.newHash }),
+          );
+          assert.equal(replacement.status, "PENDING");
+          await attempt.failure(transaction);
+        }),
+      attempt.message,
+    );
+
+    const rolledBackOld = await rootRepository.read({
+      projectContext: context,
+      inviteId: oldInvite.inviteId,
+    });
+    assert.equal(rolledBackOld?.status, "PENDING");
+    assert.equal(rolledBackOld?.version, 0);
+    assert.equal(
+      await rootRepository.findByTokenHash({ tokenHash: attempt.newHash }),
+      null,
+    );
+  }
+
+  assert.equal(client.transactionCalls, attempts.length);
+  assert.equal(auditTransactions[0], client.lastTransaction);
 });

@@ -96,6 +96,17 @@ export interface InviteRepositoryPort {
   expire(input: InviteScopedTransitionInput): Promise<InviteRecord | null>;
 }
 
+type InviteTransactionOperation<T> = (
+  transaction: Prisma.TransactionClient,
+) => Promise<T>;
+
+type InviteTransactionRunner = <T>(
+  operation: InviteTransactionOperation<T>,
+  options?: Readonly<{
+    isolationLevel?: Prisma.TransactionIsolationLevel;
+  }>,
+) => Promise<T>;
+
 const SERIALIZABLE_TRANSACTION_OPTIONS = {
   isolationLevel: "Serializable" as Prisma.TransactionIsolationLevel,
 };
@@ -536,10 +547,12 @@ function compositeWhere(projectId: string, inviteId: string): {
  */
 export class PrismaInviteRepository implements InviteRepositoryPort {
   private readonly now: () => Date;
+  private readonly runInTransaction: InviteTransactionRunner;
 
   constructor(
-    private readonly client: PrismaClient,
+    private readonly client: PrismaClient | Prisma.TransactionClient,
     options: InviteRepositoryOptions = {},
+    transactionRunner?: InviteTransactionRunner,
   ) {
     if (
       typeof options !== "object" ||
@@ -552,6 +565,25 @@ export class PrismaInviteRepository implements InviteRepositoryPort {
       );
     }
     this.now = options.now ?? (() => new Date());
+    if (transactionRunner !== undefined) {
+      this.runInTransaction = transactionRunner;
+    } else {
+      if (!("$transaction" in client)) {
+        throw new InviteRepositoryError(
+          INVITE_REPOSITORY_STORE_UNAVAILABLE_CODE,
+        );
+      }
+      this.runInTransaction = <T>(
+        operation: InviteTransactionOperation<T>,
+        transactionOptions?: Readonly<{
+          isolationLevel?: Prisma.TransactionIsolationLevel;
+        }>,
+      ): Promise<T> =>
+        client.$transaction(
+          (transaction: Prisma.TransactionClient) => operation(transaction),
+          transactionOptions,
+        );
+    }
   }
 
   async issue(input: InviteIssueInput): Promise<InviteRecord> {
@@ -670,7 +702,7 @@ export class PrismaInviteRepository implements InviteRepositoryPort {
     const tokenHash = "tokenHash" in prepared ? prepared.tokenHash : undefined;
 
     try {
-      return await this.client.$transaction(
+      return await this.runInTransaction(
         async (transaction: Prisma.TransactionClient) => {
           const row = await transaction.invite.findUnique({
             where: compositeWhere(prepared.projectId, prepared.inviteId),
@@ -746,4 +778,22 @@ export function createInviteRepository(
   options: InviteRepositoryOptions = {},
 ): PrismaInviteRepository {
   return new PrismaInviteRepository(client, options);
+}
+
+/**
+ * Bind Invite persistence to a caller-owned Prisma transaction. Every
+ * operation on the returned repository uses this exact transaction client;
+ * no nested or independent transaction is started. The caller must own the
+ * surrounding `client.$transaction` so Invite changes can be composed with
+ * other writes and an Audit append before the callback returns.
+ */
+export function createTransactionBoundInviteRepository(
+  transaction: Prisma.TransactionClient,
+  options: InviteRepositoryOptions = {},
+): PrismaInviteRepository {
+  const runInTransaction: InviteTransactionRunner = async <T>(
+    operation: InviteTransactionOperation<T>,
+  ): Promise<T> => operation(transaction);
+
+  return new PrismaInviteRepository(transaction, options, runInTransaction);
 }

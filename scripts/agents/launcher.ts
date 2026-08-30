@@ -20,7 +20,7 @@ import {
 } from "./coordination-lib.js";
 import { WORKER_MODEL } from "./risk-routing.js";
 
-interface SessionMetadata {
+export interface SessionMetadata {
   version: number;
   transport: string;
   session_name?: string;
@@ -41,7 +41,18 @@ interface ResolveWezTermOptions {
 interface ExecOptions {
   stdio?: "pipe" | "ignore" | "inherit";
   allowFailure?: boolean;
+  timeoutMs?: number;
 }
+
+export type WezTermSessionState =
+  | "running"
+  | "partial"
+  | "stopped"
+  | "unavailable";
+
+const DEFAULT_WEZTERM_CLI_TIMEOUT_MS = 2_000;
+const MIN_WEZTERM_CLI_TIMEOUT_MS = 100;
+const MAX_WEZTERM_CLI_TIMEOUT_MS = 10_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -55,23 +66,36 @@ function isWorkerId(value: unknown): value is WorkerId {
   return typeof value === "string" && (WORKER_IDS as readonly string[]).includes(value);
 }
 
+function errorCode(error: unknown): string | undefined {
+  return isRecord(error) && typeof error.code === "string"
+    ? error.code
+    : undefined;
+}
+
 export function resolveRepositoryRoot(
   startDir = dirname(fileURLToPath(import.meta.url)),
 ): string {
   let candidate = resolve(startDir);
   while (true) {
-    if (existsSync(join(candidate, "package.json")) && existsSync(join(candidate, "scripts", "agents"))) {
+    if (
+      existsSync(join(candidate, "package.json")) &&
+      existsSync(join(candidate, "scripts", "agents"))
+    ) {
       return candidate;
     }
     const parent = dirname(candidate);
-    if (parent === candidate) throw new Error("repository root could not be resolved");
+    if (parent === candidate) {
+      throw new Error("repository root could not be resolved");
+    }
     candidate = parent;
   }
 }
 
 const root = resolveRepositoryRoot();
 
-export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string {
+export function resolveRuntimeRoot(
+  configured = process.env.AWOP_RUNTIME_ROOT,
+): string {
   const value = String(configured ?? "").trim();
   if (!value) return join(root, "implementation-tasks/runtime");
   return isAbsolute(value) ? resolve(value) : resolve(root, value);
@@ -79,7 +103,9 @@ export function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): 
 
 const runtime = resolveRuntimeRoot();
 const sessionPath = join(runtime, "session.json");
-const coordinationScript = fileURLToPath(new URL("./coordination.js", import.meta.url));
+const coordinationScript = fileURLToPath(
+  new URL("./coordination.js", import.meta.url),
+);
 const defaultSessionName = "awop-agents";
 
 function now(): string {
@@ -108,10 +134,16 @@ function sessionName(): string {
 }
 
 function isSessionMetadata(value: unknown): value is SessionMetadata {
-  if (!isRecord(value) || typeof value.transport !== "string" || !isRecord(value.panes)) {
+  if (
+    !isRecord(value) ||
+    typeof value.transport !== "string" ||
+    !isRecord(value.panes)
+  ) {
     return false;
   }
-  return Object.values(value.panes).every((paneId) => typeof paneId === "string");
+  return Object.values(value.panes).every(
+    (paneId) => typeof paneId === "string",
+  );
 }
 
 function loadSessionMetadata(): SessionMetadata | null {
@@ -136,13 +168,33 @@ function availableAgentCommands(): string[] {
 export function resolveWezTermCommand({
   configured = process.env.AWOP_WEZTERM_COMMAND,
   pathAvailable = commandExists("wezterm"),
-  macAppExists = existsSync("/Applications/WezTerm.app/Contents/MacOS/wezterm"),
+  macAppExists = existsSync(
+    "/Applications/WezTerm.app/Contents/MacOS/wezterm",
+  ),
 }: ResolveWezTermOptions = {}): string | null {
   const explicit = String(configured ?? "").trim();
   if (explicit) return explicit;
   if (pathAvailable) return "wezterm";
-  if (macAppExists) return "/Applications/WezTerm.app/Contents/MacOS/wezterm";
+  if (macAppExists) {
+    return "/Applications/WezTerm.app/Contents/MacOS/wezterm";
+  }
   return null;
+}
+
+export function resolveWezTermCliTimeoutMs(
+  configured: unknown = process.env.AWOP_WEZTERM_CLI_TIMEOUT_MS,
+): number {
+  if (configured === undefined || configured === null || configured === "") {
+    return DEFAULT_WEZTERM_CLI_TIMEOUT_MS;
+  }
+  const parsed = Number(configured);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_WEZTERM_CLI_TIMEOUT_MS;
+  }
+  return Math.min(
+    Math.max(Math.trunc(parsed), MIN_WEZTERM_CLI_TIMEOUT_MS),
+    MAX_WEZTERM_CLI_TIMEOUT_MS,
+  );
 }
 
 function requireWezTermCommand(): string {
@@ -155,77 +207,147 @@ function requireWezTermCommand(): string {
   return command;
 }
 
-function execWezTerm(wezTermCommand: string, args: string[], options: ExecOptions = {}) {
+export function execWezTerm(
+  wezTermCommand: string,
+  args: string[],
+  options: ExecOptions = {},
+) {
+  const timeoutMs = resolveWezTermCliTimeoutMs(options.timeoutMs);
   const result = spawnSync(wezTermCommand, args, {
     cwd: root,
     encoding: "utf8",
     stdio: options.stdio ?? "pipe",
+    timeout: timeoutMs,
+    killSignal: "SIGTERM",
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    if (options.allowFailure) return result;
+    if (errorCode(result.error) === "ETIMEDOUT") {
+      throw new Error(`WezTerm CLI timed out after ${timeoutMs}ms.`);
+    }
+    throw new Error("WezTerm CLI could not be executed.");
+  }
   if (result.status !== 0 && !options.allowFailure) {
     throw new Error(
-      `wezterm ${args.join(" ")} failed: ${String(result.stderr || result.stdout || "unknown error").trim()}`,
+      `WezTerm CLI command failed with exit status ${result.status ?? "unknown"}.`,
     );
   }
   return result;
 }
 
-function listWezTermPaneIds(wezTermCommand: string): Set<string> {
-  const result = execWezTerm(wezTermCommand, ["cli", "list", "--format", "json"], {
-    allowFailure: true,
-  });
-  if (result.status !== 0) return new Set();
+function listWezTermPaneIds(wezTermCommand: string): Set<string> | null {
+  const result = execWezTerm(
+    wezTermCommand,
+    ["cli", "list", "--format", "json"],
+    { allowFailure: true },
+  );
+  if (result.error || result.status !== 0) return null;
   try {
     const parsed: unknown = JSON.parse(String(result.stdout || "[]"));
-    if (!Array.isArray(parsed)) return new Set();
+    if (!Array.isArray(parsed)) return null;
     return new Set(
       parsed.flatMap((row: unknown) => {
-        if (!isRecord(row) || (typeof row.pane_id !== "string" && typeof row.pane_id !== "number")) {
+        if (
+          !isRecord(row) ||
+          (typeof row.pane_id !== "string" &&
+            typeof row.pane_id !== "number")
+        ) {
           return [];
         }
         return [String(row.pane_id)];
       }),
     );
   } catch {
-    return new Set();
+    return null;
   }
 }
 
-function wezTermSessionState(
+export function classifyWezTermSessionState(
   metadata: SessionMetadata | null,
-  wezTermCommand: string,
-): "running" | "partial" | "stopped" {
-  if (!metadata || metadata.transport !== "wezterm" || !metadata.panes) return "stopped";
-  const live = listWezTermPaneIds(wezTermCommand);
-  const expected = AGENT_IDS.map((agentId) => String(metadata.panes[agentId] ?? ""));
-  const count = expected.filter((paneId) => paneId && live.has(paneId)).length;
+  livePaneIds: ReadonlySet<string> | null,
+): WezTermSessionState {
+  if (!metadata || metadata.transport !== "wezterm" || !metadata.panes) {
+    return "stopped";
+  }
+  if (livePaneIds === null) return "unavailable";
+  const expected = AGENT_IDS.map((agentId) =>
+    String(metadata.panes[agentId] ?? ""),
+  );
+  const count = expected.filter(
+    (paneId) => paneId && livePaneIds.has(paneId),
+  ).length;
   if (count === expected.length) return "running";
   if (count > 0) return "partial";
   return "stopped";
 }
 
-function sendWezTermMessage(wezTermCommand: string, paneId: string | undefined, message: string): boolean {
+function wezTermSessionState(
+  metadata: SessionMetadata | null,
+  wezTermCommand: string,
+): WezTermSessionState {
+  return classifyWezTermSessionState(
+    metadata,
+    listWezTermPaneIds(wezTermCommand),
+  );
+}
+
+export function isManagedSessionPane(
+  metadata: SessionMetadata | null,
+  paneId: unknown,
+): boolean {
+  const current = String(paneId ?? "").trim();
+  if (!metadata || !current) return false;
+  return Object.values(metadata.panes).some(
+    (managedPaneId) => managedPaneId === current,
+  );
+}
+
+function sendWezTermMessage(
+  wezTermCommand: string,
+  paneId: string | undefined,
+  message: string,
+): boolean {
   if (!paneId) return false;
   const result = execWezTerm(
     wezTermCommand,
-    ["cli", "send-text", "--pane-id", String(paneId), "--no-paste", `${message}\n`],
+    [
+      "cli",
+      "send-text",
+      "--pane-id",
+      String(paneId),
+      "--no-paste",
+      `${message}\n`,
+    ],
     { allowFailure: true },
   );
-  return result.status === 0;
+  return !result.error && result.status === 0;
 }
 
-function killWezTermPane(wezTermCommand: string, paneId: string | undefined): void {
-  if (!paneId) return;
-  execWezTerm(wezTermCommand, ["cli", "kill-pane", "--pane-id", String(paneId)], {
-    allowFailure: true,
-  });
+function killWezTermPane(
+  wezTermCommand: string,
+  paneId: string | undefined,
+): boolean {
+  if (!paneId) return true;
+  const result = execWezTerm(
+    wezTermCommand,
+    ["cli", "kill-pane", "--pane-id", String(paneId)],
+    { allowFailure: true },
+  );
+  return !result.error && result.status === 0;
 }
 
-function killWezTermPanes(metadata: SessionMetadata | null, wezTermCommand: string): void {
-  if (!metadata?.panes) return;
+function killWezTermPanes(
+  metadata: SessionMetadata | null,
+  wezTermCommand: string,
+): boolean {
+  if (!metadata?.panes) return true;
+  let succeeded = true;
   for (const agentId of [...WORKER_IDS, COORDINATOR_ID]) {
-    killWezTermPane(wezTermCommand, metadata.panes[agentId]);
+    if (!killWezTermPane(wezTermCommand, metadata.panes[agentId])) {
+      succeeded = false;
+    }
   }
+  return succeeded;
 }
 
 function spawnWezTermPane(
@@ -247,22 +369,48 @@ function spawnWezTermPane(
   ]);
   const paneId = String(result.stdout).trim();
   if (!/^\d+$/.test(paneId)) {
-    throw new Error(`WezTerm returned an invalid pane id: ${paneId || "<empty>"}`);
+    throw new Error(
+      `WezTerm returned an invalid pane id: ${paneId || "<empty>"}`,
+    );
   }
   return paneId;
 }
 
-function workerSplitArgs(panes: Partial<Record<AgentId, string>>, workerId: WorkerId): string[] {
+function workerSplitArgs(
+  panes: Partial<Record<AgentId, string>>,
+  workerId: WorkerId,
+): string[] {
   const coordinatorPane = panes[COORDINATOR_ID];
   if (!coordinatorPane) throw new Error("coordinator pane is unavailable");
   if (workerId === "worker-1") {
-    return ["split-pane", "--pane-id", coordinatorPane, "--right", "--percent", "50"];
+    return [
+      "split-pane",
+      "--pane-id",
+      coordinatorPane,
+      "--right",
+      "--percent",
+      "50",
+    ];
   }
   if (workerId === "worker-2") {
-    return ["split-pane", "--pane-id", coordinatorPane, "--bottom", "--percent", "50"];
+    return [
+      "split-pane",
+      "--pane-id",
+      coordinatorPane,
+      "--bottom",
+      "--percent",
+      "50",
+    ];
   }
   const anchor = panes["worker-1"] || coordinatorPane;
-  return ["split-pane", "--pane-id", anchor, "--bottom", "--percent", "50"];
+  return [
+    "split-pane",
+    "--pane-id",
+    anchor,
+    "--bottom",
+    "--percent",
+    "50",
+  ];
 }
 
 function initializeCoordinationRuntime(): void {
@@ -272,37 +420,74 @@ function initializeCoordinationRuntime(): void {
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    throw new Error(`failed to initialize agent runtime: ${String(result.stderr || result.stdout).trim()}`);
+    throw new Error(
+      `failed to initialize agent runtime: ${String(result.stderr || result.stdout).trim()}`,
+    );
   }
 }
 
 function bootDelay(): void {
   const delay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
-  if (Number.isFinite(delay) && delay > 0) sleepSync(Math.min(delay, 10_000));
+  if (Number.isFinite(delay) && delay > 0) {
+    sleepSync(Math.min(delay, 10_000));
+  }
 }
 
 function startAgents(): void {
   const wezTermCommand = requireWezTermCommand();
+  const existing = loadSessionMetadata();
+  const transportState = wezTermSessionState(existing, wezTermCommand);
+  if (transportState === "unavailable") {
+    throw new Error(
+      "WezTerm transport is unavailable. Check the WezTerm multiplexer/socket permission and retry; existing session metadata was preserved.",
+    );
+  }
+
   initializeCoordinationRuntime();
 
-  const existing = loadSessionMetadata();
   if (existing?.transport === "wezterm") {
-    const state = wezTermSessionState(existing, wezTermCommand);
-    if (state === "running") {
-      console.log(`agent session already running with WezTerm: ${existing.session_name ?? sessionName()}`);
+    if (transportState === "running") {
+      console.log(
+        `agent session already running with WezTerm: ${existing.session_name ?? sessionName()}`,
+      );
       if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
         execWezTerm(
           wezTermCommand,
-          ["cli", "activate-pane", "--pane-id", String(existing.panes[COORDINATOR_ID])],
+          [
+            "cli",
+            "activate-pane",
+            "--pane-id",
+            String(existing.panes[COORDINATOR_ID]),
+          ],
           { allowFailure: true },
         );
       }
       return;
     }
-    if (state === "partial") killWezTermPanes(existing, wezTermCommand);
+    if (transportState === "partial") {
+      if (isManagedSessionPane(existing, process.env.WEZTERM_PANE)) {
+        throw new Error(
+          "Refusing to replace a PARTIAL agent session from inside one of its managed panes. Use an external shell after WezTerm transport is healthy.",
+        );
+      }
+      if (!killWezTermPanes(existing, wezTermCommand)) {
+        throw new Error(
+          "Could not clean the PARTIAL WezTerm agent session; no new session was started.",
+        );
+      }
+      const afterCleanup = wezTermSessionState(existing, wezTermCommand);
+      if (afterCleanup !== "stopped") {
+        throw new Error(
+          "PARTIAL WezTerm agent session cleanup could not be verified; no new session was started.",
+        );
+      }
+    }
   }
 
-  const agentCommand = selectAgentCommand(process.env.AWOP_AGENT_COMMAND, availableAgentCommands());
+  const agentCommand = selectAgentCommand(
+    process.env.AWOP_AGENT_COMMAND,
+    availableAgentCommands(),
+  );
   const panes: Record<AgentId, string> = {
     coordinator: "",
     "worker-1": "",
@@ -329,7 +514,13 @@ function startAgents(): void {
 
   execWezTerm(
     wezTermCommand,
-    ["cli", "set-tab-title", "--pane-id", panes[COORDINATOR_ID], "AWOP Agents"],
+    [
+      "cli",
+      "set-tab-title",
+      "--pane-id",
+      panes[COORDINATOR_ID],
+      "AWOP Agents",
+    ],
     { allowFailure: true },
   );
 
@@ -353,14 +544,23 @@ function startAgents(): void {
     buildRolePrompt(COORDINATOR_ID, runtime),
   );
 
-  console.log(`started Coordinator + 3 fixed Worker hosts using: ${agentCommand}`);
-  console.log(`Workers keep their panes; each Task runs ${WORKER_MODEL} through codex exec with task-selected reasoning effort`);
+  console.log(
+    `started Coordinator + 3 fixed Worker hosts using: ${agentCommand}`,
+  );
+  console.log(
+    `Workers keep their panes; each Task runs ${WORKER_MODEL} through codex exec with task-selected reasoning effort`,
+  );
   console.log(`WezTerm session: ${sessionName()}`);
 
   if (process.env.AWOP_AGENTS_NO_ATTACH !== "1") {
     execWezTerm(
       wezTermCommand,
-      ["cli", "activate-pane", "--pane-id", panes[COORDINATOR_ID]],
+      [
+        "cli",
+        "activate-pane",
+        "--pane-id",
+        panes[COORDINATOR_ID],
+      ],
       { allowFailure: true },
     );
   }
@@ -368,36 +568,87 @@ function startAgents(): void {
 
 function stopAgents(): void {
   const metadata = loadSessionMetadata();
-  const wezTermCommand = metadata?.wezterm_command || requireWezTermCommand();
-
-  if (!metadata || wezTermSessionState(metadata, wezTermCommand) === "stopped") {
-    console.log(`agent session is not running: ${metadata?.session_name ?? sessionName()}`);
+  if (!metadata) {
+    console.log(`agent session is not running: ${sessionName()}`);
     return;
   }
 
-  killWezTermPanes(metadata, wezTermCommand);
+  const wezTermCommand = metadata.wezterm_command || resolveWezTermCommand();
+  if (!wezTermCommand) {
+    throw new Error(
+      "WezTerm CLI is unavailable; no panes were killed and session metadata was preserved.",
+    );
+  }
+
+  const state = wezTermSessionState(metadata, wezTermCommand);
+  if (state === "unavailable") {
+    throw new Error(
+      "WezTerm transport is unavailable; no panes were killed and session metadata was preserved. Fix the multiplexer/socket permission before retrying stop.",
+    );
+  }
+  if (state === "stopped") {
+    saveSessionMetadata({ ...metadata, stopped_at: now() });
+    console.log(
+      `agent panes are already stopped; stale session metadata marked stopped: ${metadata.session_name ?? sessionName()}`,
+    );
+    return;
+  }
+  if (isManagedSessionPane(metadata, process.env.WEZTERM_PANE)) {
+    throw new Error(
+      "Refusing to stop the managed agent session from inside one of its own panes. Run stop from an external shell.",
+    );
+  }
+  if (!killWezTermPanes(metadata, wezTermCommand)) {
+    throw new Error(
+      "One or more WezTerm panes could not be stopped; session metadata was preserved for recovery.",
+    );
+  }
   saveSessionMetadata({ ...metadata, stopped_at: now() });
-  console.log(`stopped agent session: ${metadata.session_name ?? sessionName()} (WezTerm)`);
+  console.log(
+    `stopped agent session: ${metadata.session_name ?? sessionName()} (WezTerm)`,
+  );
 }
 
 function statusAgents(): void {
   const metadata = loadSessionMetadata();
   const wezTermCommand = metadata?.wezterm_command || resolveWezTermCommand();
-  const state = metadata && wezTermCommand ? wezTermSessionState(metadata, wezTermCommand) : "stopped";
+  const state: WezTermSessionState =
+    metadata && wezTermCommand
+      ? wezTermSessionState(metadata, wezTermCommand)
+      : metadata
+        ? "unavailable"
+        : "stopped";
 
-  const displayState = state === "running" ? "RUNNING" : state === "partial" ? "PARTIAL" : "STOPPED";
+  const displayState =
+    state === "running"
+      ? "RUNNING"
+      : state === "partial"
+        ? "PARTIAL"
+        : state === "unavailable"
+          ? "UNAVAILABLE"
+          : "STOPPED";
   console.log(
     `Session: ${displayState} (WezTerm)${metadata?.agent_command ? ` command=${metadata.agent_command}` : ""}`,
   );
+  if (state === "unavailable") {
+    console.log(
+      "WezTerm transport cannot be inspected. Session metadata is preserved and STOPPED is not assumed.",
+    );
+  }
   console.log("Agents");
   console.log(`  coordinator: ${displayState}`);
   for (const workerId of WORKER_IDS) {
-    console.log(`  ${workerId}: host=${displayState} model=${WORKER_MODEL} execution=codex-exec`);
+    console.log(
+      `  ${workerId}: host=${displayState} model=${WORKER_MODEL} execution=codex-exec`,
+    );
   }
   delegateToCoordination(["_status"]);
 }
 
-function notifyAgent(agentIdArg: string | undefined, message: string): boolean {
+function notifyAgent(
+  agentIdArg: string | undefined,
+  message: string,
+): boolean {
   if (!agentIdArg || !isAgentId(agentIdArg)) return false;
   if (isWorkerId(agentIdArg)) {
     // Fixed Worker hosts poll coordination state. Do not write Task notifications into their TTY stdin.
@@ -409,7 +660,8 @@ function notifyAgent(agentIdArg: string | undefined, message: string): boolean {
 
   const wezTermCommand = metadata.wezterm_command || resolveWezTermCommand();
   if (!wezTermCommand) return false;
-  if (wezTermSessionState(metadata, wezTermCommand) === "stopped") return false;
+  const state = wezTermSessionState(metadata, wezTermCommand);
+  if (state === "stopped" || state === "unavailable") return false;
 
   return sendWezTermMessage(wezTermCommand, paneId, message);
 }
@@ -439,6 +691,7 @@ Worker model:
 
 Optional environment:
   AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm
+  AWOP_WEZTERM_CLI_TIMEOUT_MS=2000
   AWOP_BASE_AGENT_COMMAND=codex
   AWOP_AGENT_SESSION='awop-agents'
   AWOP_AGENTS_NO_ATTACH=1
@@ -485,6 +738,9 @@ export function main(argv = process.argv.slice(2)): void {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }
