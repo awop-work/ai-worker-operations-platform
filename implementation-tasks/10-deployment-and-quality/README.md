@@ -40,7 +40,7 @@
 | AWOP-10-13 | [Agent Runtime隔離Test修正](./tickets/AWOP-10-13-agent-runtime-test-isolation.md) | 1 | なし |
 | AWOP-10-14 | [W2 Spike／TestのTypeScript移行](./tickets/AWOP-10-14-w2-spike-typescript-migration.md) | 2 | AWOP-05-01-P1〜P3、AWOP-13-05 |
 | AWOP-10-15 | [Repository全体のJavaScript排除／TypeScript移行](./tickets/AWOP-10-15-repository-typescript-migration.md) | 8 | AWOP-10-14 |
-| AWOP-10-16 | [Repository import alias統一](./tickets/AWOP-10-16-import-alias-standardization.md) | 2 | なし |
+| ~~AWOP-10-16~~ | ~~[Repository import alias統一](./tickets/AWOP-10-16-import-alias-standardization.md)~~ | 2 | なし |
 
 AWOP-10-15は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 

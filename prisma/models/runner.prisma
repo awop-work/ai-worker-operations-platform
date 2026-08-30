@@ -17,6 +17,7 @@ model Runner {
   executions         Execution[]               @relation("RunnerExecutions")
   checkpoints        CheckpointMetadata[]      @relation("RunnerCheckpoints")
   mapVersionsCreated MapVersion[]              @relation("MapVersionCreatorRunner")
+  pairingCode        PairingCode?              @relation("PairingCodeRegisteredRunner")
 
   @@index([ownerUserId, status])
   @@map("runners")
