@@ -17,12 +17,14 @@
     "incremental": false,
     "types": ["node"],
     "paths": {
+      "@/src/shared/contracts": ["./src/shared/contracts.ts"],
       "@/*": ["./*"]
     }
   },
   "include": [
     "scripts/spikes/**/*.ts",
     "tests/unit/awop-*.test.ts",
+    "tests/unit/invite-repository.test.ts",
     "tests/integration/awop-08-01-map-migration.test.ts",
     "tests/integration/awop-08-01-map-integrity.test.ts",
     "tests/integration/awop-*/**/*.test.ts"
