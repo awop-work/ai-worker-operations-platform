@@ -13,12 +13,12 @@ import {
   createAuthServerProviderComposition,
   createAuthServerProvider,
   type AuthServerProviderDependencies,
-} from "../../src/auth/server-bootstrap.js";
+} from "@/src/auth/server-bootstrap.js";
 import {
   createOpaqueMaterial,
   type HmacKeyDescriptor,
   type HmacKeyResolver,
-} from "../../src/auth/application-session-store.js";
+} from "@/src/auth/application-session-store.js";
 
 class ProviderPrismaClient {
   findCalls = 0;

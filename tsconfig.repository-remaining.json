@@ -3,8 +3,8 @@
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strict": true,
     "esModuleInterop": true,
     "allowJs": false,
@@ -17,7 +17,10 @@
     "sourceMap": false,
     "declaration": false,
     "incremental": false,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
   "include": [
     "eslint.config.ts",
@@ -35,6 +38,8 @@
     "tests/unit/structured-logging.test.ts",
     "tests/unit/awop-05-02-runner-registration.test.ts",
     "tests/integration/awop-05-02-registration.test.ts",
+    "tests/unit/project-authorization.test.ts",
+    "tests/unit/role-permission-mutation.test.ts",
     "src/shared/**/*.ts",
     "src/local-runner/**/*.ts",
     "src/control-server/persistence/runner-registration.ts"

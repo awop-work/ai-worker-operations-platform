@@ -17,7 +17,10 @@
     "declaration": false,
     "sourceMap": false,
     "incremental": false,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
   "include": [
     "scripts/agents/coordination-lib.ts",
@@ -29,12 +32,7 @@
     "scripts/agents/launcher.ts",
     "scripts/agents/worker-host.ts",
     "scripts/agents/agent-entry.ts",
-    "scripts/agents/agent-cli.ts",
-    "tests/unit/agent-coordination.test.ts",
-    "tests/unit/agent-accept-recovery.test.ts",
-    "tests/unit/agent-terminal-launcher.test.ts",
-    "tests/unit/agent-risk-routing.test.ts",
-    "tests/unit/agent-worker-host.test.ts"
+    "scripts/agents/agent-cli.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

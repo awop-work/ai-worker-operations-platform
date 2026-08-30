@@ -5,26 +5,26 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
-import type { ProjectAuthorizationSession } from "../../src/control-server/authorization/project-authorization.js";
+import type { ProjectAuthorizationSession } from "@/src/control-server/authorization/project-authorization.js";
 import type {
   ProjectPermissionAuditAppendInput,
   ProjectPermissionAuditAppendPort,
-} from "../../src/control-server/authorization/role-permission-mutation.js";
+} from "@/src/control-server/authorization/role-permission-mutation.js";
 import type {
   MembershipAuditAppendInput,
   MembershipAuditAppendPort,
-} from "../../src/control-server/persistence/membership-repository.js";
-import type { ProjectCreateInput } from "../../src/control-server/persistence/project-repository.js";
+} from "@/src/control-server/persistence/membership-repository.js";
+import type { ProjectCreateInput } from "@/src/control-server/persistence/project-repository.js";
 
 type RolePermissionRuntime = Readonly<{
-  csrf: typeof import("../../src/auth/csrf.js");
-  sessionCookie: typeof import("../../src/auth/session-cookie.js");
-  authorization: typeof import("../../src/control-server/authorization/project-authorization.js");
-  mutation: typeof import("../../src/control-server/authorization/role-permission-mutation.js");
-  route: typeof import("../../src/app/api/projects/[projectId]/roles/route.js");
-  membership: typeof import("../../src/control-server/persistence/membership-repository.js");
-  context: typeof import("../../src/control-server/persistence/project-context.js");
-  project: typeof import("../../src/control-server/persistence/project-repository.js");
+  csrf: typeof import("@/src/auth/csrf.js");
+  sessionCookie: typeof import("@/src/auth/session-cookie.js");
+  authorization: typeof import("@/src/control-server/authorization/project-authorization.js");
+  mutation: typeof import("@/src/control-server/authorization/role-permission-mutation.js");
+  route: typeof import("@/src/app/api/projects/[projectId]/roles/route.js");
+  membership: typeof import("@/src/control-server/persistence/membership-repository.js");
+  context: typeof import("@/src/control-server/persistence/project-context.js");
+  project: typeof import("@/src/control-server/persistence/project-repository.js");
 }>;
 
 type JitiRuntimeLoader = (modulePath: string) => unknown;

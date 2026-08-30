@@ -3,11 +3,11 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "../../../shared/contracts.js";
+} from "@/src/shared/contracts.js";
 import {
   assertProjectContext,
   assertProjectRelation,
-} from "../project-context.js";
+} from "@/src/control-server/persistence/project-context.js";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_KINDS,

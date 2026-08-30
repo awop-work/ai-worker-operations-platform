@@ -7,7 +7,7 @@ import {
   ProjectListReadModel,
   type ProjectListRequest,
   type ProjectListSession,
-} from "../../src/control-server/persistence/project-list-read-model.js";
+} from "@/src/control-server/persistence/project-list-read-model.js";
 
 type SessionSeed = Readonly<{
   userId: string;

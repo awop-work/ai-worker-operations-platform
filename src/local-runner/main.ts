@@ -1,6 +1,6 @@
 import { runRunnerCli, type RunnerCliOperations } from "./cli.js";
 import { createLocalRunnerHealth } from "./health.js";
-import { toSafeConfigurationMessage } from "../shared/runtime-configuration.js";
+import { toSafeConfigurationMessage } from "@/src/shared/runtime-configuration.js";
 
 const unavailableOperations: RunnerCliOperations = Object.freeze({
   async register() {

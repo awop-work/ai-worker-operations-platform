@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { before, beforeEach, test } from "node:test";
 
-import { configureAuthServerRuntimeOwner } from "../../src/instrumentation.js";
+import { configureAuthServerRuntimeOwner } from "@/src/instrumentation.js";
 import type {
   AuthServerOAuthRouteDependencies,
   AuthServerRouteDependencies,
-} from "../../src/auth/server-bootstrap.js";
-import { GITHUB_OAUTH_TRANSACTION_COOKIE_NAME } from "../../src/auth/github-oauth.js";
-import { APPLICATION_SESSION_COOKIE_NAME } from "../../src/auth/session-cookie.js";
-import { CSRF_COOKIE_NAME } from "../../src/auth/csrf.js";
-import { GET as callback } from "../../src/app/api/auth/github/callback/route.js";
-import { GET as start } from "../../src/app/api/auth/github/start/route.js";
-import type { AuthServerRuntimeOwner } from "../../src/auth/server-runtime-owner.js";
+} from "@/src/auth/server-bootstrap.js";
+import { GITHUB_OAUTH_TRANSACTION_COOKIE_NAME } from "@/src/auth/github-oauth.js";
+import { APPLICATION_SESSION_COOKIE_NAME } from "@/src/auth/session-cookie.js";
+import { CSRF_COOKIE_NAME } from "@/src/auth/csrf.js";
+import { GET as callback } from "@/src/app/api/auth/github/callback/route.js";
+import { GET as start } from "@/src/app/api/auth/github/start/route.js";
+import type { AuthServerRuntimeOwner } from "@/src/auth/server-runtime-owner.js";
 
 const FAILURE_BODY = '{"error":"AUTH_GITHUB_OAUTH_FAILED"}';
 const ALLOWED_ORIGIN = "https://app.example.test";

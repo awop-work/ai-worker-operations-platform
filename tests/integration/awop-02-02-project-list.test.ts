@@ -5,16 +5,16 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 import type {
   MembershipAuditAppendInput,
   MembershipAuditAppendPort,
-} from "../../src/control-server/persistence/membership-repository.js";
+} from "@/src/control-server/persistence/membership-repository.js";
 import {
   ProjectListReadModel,
   type ProjectListSession,
-} from "../../src/control-server/persistence/project-list-read-model.js";
+} from "@/src/control-server/persistence/project-list-read-model.js";
 import {
   ProjectRepository,
   type ProjectCreateInput,
-} from "../../src/control-server/persistence/project-repository.js";
-import { createProjectContext } from "../../src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/project-repository.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

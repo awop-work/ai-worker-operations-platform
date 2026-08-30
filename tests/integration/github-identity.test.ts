@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { PrismaClient } from "@prisma/client";
 
-import { createGithubIdentityUpsert } from "../../src/auth/github-identity.js";
+import { createGithubIdentityUpsert } from "@/src/auth/github-identity.js";
 
 const configuredDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);

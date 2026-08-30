@@ -7,7 +7,7 @@ import {
   inspectDestination,
   requestThroughPolicy,
   runEgressSpike,
-} from "../../scripts/spikes/awop-05-01-egress-control/index.js";
+} from "@/scripts/spikes/awop-05-01-egress-control/index.js";
 
 test("repository policy defaults to deny across IPv4, IPv6, DNS, localhost, LAN, and link-local hosts", () => {
   const repositoryPolicy = createEgressPolicy({ channel: "repository" });

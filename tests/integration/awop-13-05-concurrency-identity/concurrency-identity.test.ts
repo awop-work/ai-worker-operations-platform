@@ -23,8 +23,8 @@ import {
   query,
   recordContentIdentity,
   testDatabaseUrl,
-} from "../../../scripts/spikes/awop-13-05-concurrency-identity/index.js";
-import type { Fixture } from "../../../scripts/spikes/awop-13-05-concurrency-identity/index.js";
+} from "@/scripts/spikes/awop-13-05-concurrency-identity/index.js";
+import type { Fixture } from "@/scripts/spikes/awop-13-05-concurrency-identity/index.js";
 import type { PrismaClient } from "@prisma/client";
 
 let primaryPrisma!: PrismaClient;
