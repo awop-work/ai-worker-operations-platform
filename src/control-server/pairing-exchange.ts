@@ -5,8 +5,10 @@ import {
 } from "@/src/local-runner/pairing-client.js";
 import {
   PairingCodeStoreError,
+  type PairingCodeRegistrationHandler,
   type IssuedPairingCode,
   type PairingCodeIssueInput,
+  type PairingCodeRegistrationResult,
   type PairingCodeRecord,
   type PairingCodeStore,
 } from "./persistence/pairing-code-store.js";
@@ -51,6 +53,19 @@ export type PairingExchangeResult =
   | PairingExchangeRejected
   | PairingExchangeAccepted;
 
+export type PairingExchangeRegistrationAccepted = Readonly<{
+  status: "accepted";
+  runnerId: string;
+  ownerUserId: string;
+  canonicalOrigin: string;
+}>;
+
+export type PairingExchangeRegistrationResult =
+  | PairingExchangeRejected
+  | PairingExchangeRegistrationAccepted;
+
+export type PairingExchangeRegistrationHandler = PairingCodeRegistrationHandler;
+
 export type PairingExchangeOptions = Readonly<{
   store: PairingCodeStore;
   controlServerOrigin: unknown;
@@ -78,6 +93,10 @@ function safeOwnerId(value: unknown): value is string {
     !/[\u0000-\u001f\u007f]/u.test(value) &&
     !/[\\/]/u.test(value)
   );
+}
+
+function safeRunnerId(value: unknown): value is string {
+  return safeOwnerId(value);
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -143,6 +162,28 @@ function consumedPairingResult(
   return Object.freeze({
     status: "accepted" as const,
     ownerUserId: record.ownerUserId,
+    canonicalOrigin: expectedOrigin,
+  });
+}
+
+function registeredPairingResult(
+  result: PairingCodeRegistrationResult,
+  expectedOrigin: string,
+): PairingExchangeRegistrationAccepted {
+  if (
+    result.record.status !== "CONSUMED" ||
+    result.record.canonicalOrigin !== expectedOrigin ||
+    !safeOwnerId(result.record.ownerUserId) ||
+    result.record.registeredRunnerId !== result.runnerId ||
+    !safeRunnerId(result.runnerId)
+  ) {
+    throw new PairingExchangeError(PAIRING_EXCHANGE_UNAVAILABLE_CODE);
+  }
+
+  return Object.freeze({
+    status: "accepted" as const,
+    runnerId: result.runnerId,
+    ownerUserId: result.record.ownerUserId,
     canonicalOrigin: expectedOrigin,
   });
 }
@@ -236,6 +277,48 @@ export class PairingExchange {
     }
 
     return consumedPairingResult(consumed, this.controlServerOrigin);
+  }
+
+  /**
+   * Exchange and Runner registration share the Pairing Store transaction.
+   * A consumed registration is replayed through the persisted Runner binding
+   * without invoking a new-Runner creator.
+   */
+  async exchangeAndRegister(
+    input: unknown,
+    handler: PairingExchangeRegistrationHandler,
+  ): Promise<PairingExchangeRegistrationResult> {
+    let request: PairingClientRequest;
+    try {
+      request = parsePairingClientRequest(input);
+    } catch {
+      return REJECTED_RESULT;
+    }
+
+    if (request.serverUrl !== this.controlServerOrigin) {
+      return REJECTED_RESULT;
+    }
+
+    let registered: PairingCodeRegistrationResult | null;
+    try {
+      registered = await this.store.consumeAndRegister(
+        {
+          code: request.pairingCode,
+          canonicalOrigin: this.controlServerOrigin,
+        },
+        handler,
+      );
+    } catch (error: unknown) {
+      if (error instanceof PairingCodeStoreError) {
+        throw new PairingExchangeError(
+          PAIRING_EXCHANGE_UNAVAILABLE_CODE,
+        );
+      }
+      throw new PairingExchangeError(PAIRING_EXCHANGE_UNAVAILABLE_CODE);
+    }
+
+    if (registered === null) return REJECTED_RESULT;
+    return registeredPairingResult(registered, this.controlServerOrigin);
   }
 }
 

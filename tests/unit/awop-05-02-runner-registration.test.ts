@@ -26,6 +26,8 @@ import {
 import type {
   IssuedPairingCode,
   PairingCodeConsumeInput,
+  PairingCodeRegistrationHandler,
+  PairingCodeRegistrationResult,
   PairingCodeRecord,
   PairingCodeStore,
 } from "@/src/control-server/persistence/pairing-code-store.js";
@@ -38,6 +40,8 @@ const FIXED_TIME = new Date("2026-08-30T00:00:00.000Z");
 function pairingRecord(
   ownerUserId = OWNER,
   canonicalOrigin = ORIGIN,
+  status: "PENDING" | "CONSUMED" = "PENDING",
+  registeredRunnerId: string | null = null,
 ): PairingCodeRecord {
   return Object.freeze({
     pairingCodeId: "pairing-record-1",
@@ -47,21 +51,28 @@ function pairingRecord(
     ownerUserId,
     canonicalOrigin,
     restoreGeneration: 1n,
-    status: "CONSUMED",
+    status,
     issuedAt: new Date(FIXED_TIME.getTime()),
     expiresAt: new Date(FIXED_TIME.getTime() + 10 * 60 * 1000),
-    consumedAt: new Date(FIXED_TIME.getTime() + 1),
-    version: 1,
+    consumedAt:
+      status === "CONSUMED" ? new Date(FIXED_TIME.getTime() + 1) : null,
+    registeredRunnerId,
+    version: status === "CONSUMED" ? 1 : 0,
     createdAt: new Date(FIXED_TIME.getTime()),
     updatedAt: new Date(FIXED_TIME.getTime() + 1),
   });
 }
 
 class MemoryPairingStore implements PairingCodeStore {
+  private registrationInProgress = false;
+
   consumed = false;
+  registeredRunnerId: string | null = null;
   consumeCalls = 0;
   accept = true;
   returnedOrigin = ORIGIN;
+
+  constructor(private readonly transaction: Prisma.TransactionClient) {}
 
   async issue(): Promise<IssuedPairingCode> {
     return {
@@ -81,7 +92,74 @@ class MemoryPairingStore implements PairingCodeStore {
       return null;
     }
     this.consumed = true;
-    return pairingRecord(OWNER, this.returnedOrigin);
+    return pairingRecord(OWNER, this.returnedOrigin, "CONSUMED");
+  }
+
+  async consumeAndRegister(
+    input: PairingCodeConsumeInput,
+    handler: PairingCodeRegistrationHandler,
+  ): Promise<PairingCodeRegistrationResult | null> {
+    this.consumeCalls += 1;
+    if (
+      !this.accept ||
+      input.code !== VALID_CODE ||
+      input.canonicalOrigin !== ORIGIN
+    ) {
+      return null;
+    }
+
+    if (this.consumed) {
+      if (this.registeredRunnerId === null) return null;
+      const record = pairingRecord(
+        OWNER,
+        this.returnedOrigin,
+        "CONSUMED",
+        this.registeredRunnerId,
+      );
+      const replayedRunnerId = await handler(
+        this.transaction,
+        record,
+        this.registeredRunnerId,
+      );
+      assert.equal(replayedRunnerId, this.registeredRunnerId);
+      return {
+        record,
+        runnerId: this.registeredRunnerId,
+        replayed: true,
+      };
+    }
+
+    if (this.registrationInProgress) return null;
+    this.registrationInProgress = true;
+    try {
+      if (this.returnedOrigin !== ORIGIN) {
+        this.consumed = true;
+        this.registeredRunnerId = "server-runner-origin-mismatch";
+        return {
+          record: pairingRecord(
+            OWNER,
+            this.returnedOrigin,
+            "CONSUMED",
+            this.registeredRunnerId,
+          ),
+          runnerId: this.registeredRunnerId,
+          replayed: false,
+        };
+      }
+      const record = pairingRecord(OWNER, this.returnedOrigin, "PENDING");
+      const runnerId = await handler(this.transaction, record, null);
+      this.registeredRunnerId = runnerId;
+      this.consumed = true;
+      const consumedRecord = pairingRecord(
+        OWNER,
+        this.returnedOrigin,
+        "CONSUMED",
+        runnerId,
+      );
+      return { record: consumedRecord, runnerId, replayed: false };
+    } finally {
+      this.registrationInProgress = false;
+    }
   }
 }
 
@@ -91,12 +169,13 @@ type RunnerCreateArgs = Readonly<{
 
 function createMemoryRunnerClient(options: Readonly<{ fail?: boolean }> = {}) {
   const rows: PrismaRunner[] = [];
+  let fail = options.fail === true;
   let createCalls = 0;
 
   const runner = {
     async create(input: RunnerCreateArgs): Promise<PrismaRunner> {
       createCalls += 1;
-      if (options.fail === true) {
+      if (fail) {
         throw new Error("synthetic persistence failure");
       }
 
@@ -114,6 +193,10 @@ function createMemoryRunnerClient(options: Readonly<{ fail?: boolean }> = {}) {
       rows.push(row);
       return { ...row };
     },
+    async findUnique(input: Readonly<{ where: { runnerId: string } }>): Promise<PrismaRunner | null> {
+      const row = rows.find((candidate) => candidate.runnerId === input.where.runnerId);
+      return row === undefined ? null : { ...row };
+    },
   };
 
   const transaction = { runner } as unknown as Prisma.TransactionClient;
@@ -128,7 +211,11 @@ function createMemoryRunnerClient(options: Readonly<{ fail?: boolean }> = {}) {
 
   return {
     client,
+    transaction,
     rows,
+    setFail(value: boolean) {
+      fail = value;
+    },
     get createCalls() {
       return createCalls;
     },
@@ -136,12 +223,12 @@ function createMemoryRunnerClient(options: Readonly<{ fail?: boolean }> = {}) {
 }
 
 function createFixture(options: Readonly<{ fail?: boolean }> = {}) {
-  const pairingStore = new MemoryPairingStore();
+  const runnerClient = createMemoryRunnerClient(options);
+  const pairingStore = new MemoryPairingStore(runnerClient.transaction);
   const pairingExchange = new PairingExchange({
     store: pairingStore,
     controlServerOrigin: `${ORIGIN}/`,
   });
-  const runnerClient = createMemoryRunnerClient(options);
   let runnerSequence = 0;
   const registration = new PrismaRunnerRegistrationRepository({
     client: runnerClient.client,
@@ -271,15 +358,13 @@ test("an accepted result with a mismatched Origin fails closed before Runner per
   assert.equal(runnerClient.rows.length, 0);
 });
 
-test("a response-loss retry is rejected by Pairing replay and cannot create a second Runner", async () => {
+test("a response-loss retry replays the same Runner without creating a second one", async () => {
   const { registration, pairingStore, runnerClient } = createFixture();
 
-  await registration.register(validRequest());
-  await assert.rejects(
-    registration.register(validRequest()),
-    isRegistrationError(RUNNER_REGISTRATION_PAIRING_REJECTED_CODE),
-  );
+  const first = await registration.register(validRequest());
+  const replay = await registration.register(validRequest());
 
+  assert.deepEqual(replay, first);
   assert.equal(pairingStore.consumeCalls, 2);
   assert.equal(runnerClient.createCalls, 1);
   assert.equal(runnerClient.rows.length, 1);
@@ -298,6 +383,13 @@ test("concurrent registration has exactly one exchange winner and one Runner row
   assert.equal(pairingStore.consumeCalls, 2);
   assert.equal(runnerClient.createCalls, 1);
   assert.equal(runnerClient.rows.length, 1);
+
+  const winner = results.find(
+    (result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof registration.register>>> =>
+      result.status === "fulfilled",
+  );
+  assert.ok(winner);
+  assert.deepEqual(await registration.register(validRequest()), winner.value);
 });
 
 test("C1 CLI composition exposes only the safe server binding result", async () => {
@@ -342,19 +434,21 @@ test("C1 CLI composition exposes only the safe server binding result", async () 
   assert.equal(runnerClient.rows[0]?.status, RUNNER_REGISTRATION_STATUS);
 });
 
-test("Runner persistence failure is safe and is not retried as a second registration", async () => {
+test("Runner persistence failure rolls back Pairing consumption and can be retried", async () => {
   const { registration, pairingStore, runnerClient } = createFixture({ fail: true });
 
   await assert.rejects(
     registration.register(validRequest()),
     isRegistrationError(RUNNER_REGISTRATION_UNAVAILABLE_CODE),
   );
-  await assert.rejects(
-    registration.register(validRequest()),
-    isRegistrationError(RUNNER_REGISTRATION_PAIRING_REJECTED_CODE),
-  );
+  assert.equal(pairingStore.consumed, false);
+  assert.equal(pairingStore.registeredRunnerId, null);
+
+  runnerClient.setFail(false);
+  const retry = await registration.register(validRequest());
+  assert.equal(retry.status, "registered");
 
   assert.equal(pairingStore.consumeCalls, 2);
-  assert.equal(runnerClient.createCalls, 1);
-  assert.equal(runnerClient.rows.length, 0);
+  assert.equal(runnerClient.createCalls, 2);
+  assert.equal(runnerClient.rows.length, 1);
 });

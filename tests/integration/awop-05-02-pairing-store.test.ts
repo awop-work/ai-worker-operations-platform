@@ -3,8 +3,11 @@ import { after, before, test } from "node:test";
 import { PrismaClient } from "@prisma/client";
 
 import {
+  PAIRING_CODE_STORE_UNAVAILABLE_CODE,
   PAIRING_CODE_TTL_MS,
+  PairingCodeStoreError,
   PrismaPairingCodeStore,
+  type PairingCodeRegistrationHandler,
 } from "@/src/control-server/persistence/pairing-code-store.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
@@ -44,6 +47,7 @@ let prisma: PrismaClient | undefined;
 let secondaryPrisma: PrismaClient | undefined;
 let fixtureSequence = 0;
 const fixturePairingCodeIds = new Set<string>();
+const fixtureRunnerIds = new Set<string>();
 const fixtureUserIds = new Set<string>();
 
 function database(): PrismaClient {
@@ -156,9 +160,29 @@ after(async () => {
         }),
         0,
       );
+      await prisma.runner.deleteMany({
+        where: { ownerUserId: { in: userIds } },
+      });
+      assert.equal(
+        await prisma.runner.count({
+          where: { ownerUserId: { in: userIds } },
+        }),
+        0,
+      );
       await prisma.user.deleteMany({ where: { userId: { in: userIds } } });
       assert.equal(
         await prisma.user.count({ where: { userId: { in: userIds } } }),
+        0,
+      );
+    }
+
+    const runnerIds = [...fixtureRunnerIds];
+    if (runnerIds.length > 0) {
+      await prisma.runner.deleteMany({
+        where: { runnerId: { in: runnerIds } },
+      });
+      assert.equal(
+        await prisma.runner.count({ where: { runnerId: { in: runnerIds } } }),
         0,
       );
     }
@@ -206,6 +230,150 @@ test(
         where: { pairingCodeId: issued.record.pairingCodeId },
       }))?.status,
       "PENDING",
+    );
+  },
+);
+
+test(
+  "dedicated PostgreSQL atomic registration commits a Runner binding and replays it",
+  { skip: !integrationOptIn },
+  async () => {
+    const userId = nextId("registration-owner");
+    await insertUser(userId);
+    const clock = createClock();
+    const store = new PrismaPairingCodeStore(database(), { now: clock.now });
+    const issued = await store.issue({
+      ownerUserId: userId,
+      canonicalOrigin: allowedOrigin,
+    });
+    fixturePairingCodeIds.add(issued.record.pairingCodeId);
+    const runnerId = nextId("registered-runner");
+    const registerRunner: PairingCodeRegistrationHandler = async (
+      transaction,
+      record,
+      existingRunnerId,
+    ) => {
+      if (existingRunnerId !== null) {
+        const existing = await transaction.runner.findUnique({
+          where: { runnerId: existingRunnerId },
+        });
+        assert.ok(existing);
+        assert.equal(existing.ownerUserId, record.ownerUserId);
+        return existingRunnerId;
+      }
+
+      const created = await transaction.runner.create({
+        data: {
+          runnerId,
+          ownerUserId: record.ownerUserId,
+          displayName: "Local Runner",
+          platform: "MACOS",
+          status: "PAUSED",
+        },
+      });
+      return created.runnerId;
+    };
+
+    const first = await store.consumeAndRegister(
+      { code: issued.code, canonicalOrigin: allowedOrigin },
+      registerRunner,
+    );
+    assert.ok(first);
+    fixtureRunnerIds.add(first.runnerId);
+    assert.equal(first.replayed, false);
+
+    const replay = await store.consumeAndRegister(
+      { code: issued.code, canonicalOrigin: allowedOrigin },
+      registerRunner,
+    );
+    assert.ok(replay);
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.runnerId, first.runnerId);
+    assert.equal(
+      (await database().pairingCode.findUnique({
+        where: { pairingCodeId: issued.record.pairingCodeId },
+      }))?.registeredRunnerId,
+      runnerId,
+    );
+    assert.equal(
+      await database().runner.count({ where: { ownerUserId: userId } }),
+      1,
+    );
+  },
+);
+
+test(
+  "dedicated PostgreSQL atomic registration rolls back Runner and Pairing on handler failure",
+  { skip: !integrationOptIn },
+  async () => {
+    const userId = nextId("rollback-owner");
+    await insertUser(userId);
+    const clock = createClock();
+    const store = new PrismaPairingCodeStore(database(), { now: clock.now });
+    const issued = await store.issue({
+      ownerUserId: userId,
+      canonicalOrigin: allowedOrigin,
+    });
+    fixturePairingCodeIds.add(issued.record.pairingCodeId);
+    const failedRunnerId = nextId("failed-runner");
+
+    await assert.rejects(
+      store.consumeAndRegister(
+        { code: issued.code, canonicalOrigin: allowedOrigin },
+        async (transaction, record, existingRunnerId) => {
+          assert.equal(existingRunnerId, null);
+          await transaction.runner.create({
+            data: {
+              runnerId: failedRunnerId,
+              ownerUserId: record.ownerUserId,
+              displayName: "Local Runner",
+              platform: "MACOS",
+              status: "PAUSED",
+            },
+          });
+          throw new Error("synthetic registration failure");
+        },
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof PairingCodeStoreError);
+        assert.equal(error.code, PAIRING_CODE_STORE_UNAVAILABLE_CODE);
+        return true;
+      },
+    );
+    const afterFailure = await database().pairingCode.findUnique({
+      where: { pairingCodeId: issued.record.pairingCodeId },
+    });
+    assert.ok(afterFailure);
+    assert.equal(afterFailure.status, "PENDING");
+    assert.equal(afterFailure.registeredRunnerId, null);
+    assert.equal(
+      await database().runner.count({ where: { ownerUserId: userId } }),
+      0,
+    );
+
+    const retriedRunnerId = nextId("retried-runner");
+    const retried = await store.consumeAndRegister(
+      { code: issued.code, canonicalOrigin: allowedOrigin },
+      async (transaction, record, existingRunnerId) => {
+        assert.equal(existingRunnerId, null);
+        const created = await transaction.runner.create({
+          data: {
+            runnerId: retriedRunnerId,
+            ownerUserId: record.ownerUserId,
+            displayName: "Local Runner",
+            platform: "MACOS",
+            status: "PAUSED",
+          },
+        });
+        return created.runnerId;
+      },
+    );
+    assert.ok(retried);
+    fixtureRunnerIds.add(retried.runnerId);
+    assert.equal(retried.replayed, false);
+    assert.equal(
+      await database().runner.count({ where: { ownerUserId: userId } }),
+      1,
     );
   },
 );

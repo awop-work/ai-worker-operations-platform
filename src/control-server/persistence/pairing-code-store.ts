@@ -66,6 +66,7 @@ export type PairingCodeRecord = Readonly<{
   issuedAt: Date;
   expiresAt: Date;
   consumedAt: Date | null;
+  registeredRunnerId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -87,9 +88,25 @@ export type PairingCodeConsumeInput = Readonly<{
   canonicalOrigin: unknown;
 }>;
 
+export type PairingCodeRegistrationHandler = (
+  transaction: Prisma.TransactionClient,
+  record: PairingCodeRecord,
+  existingRunnerId: string | null,
+) => Promise<string>;
+
+export type PairingCodeRegistrationResult = Readonly<{
+  record: PairingCodeRecord;
+  runnerId: string;
+  replayed: boolean;
+}>;
+
 export type PairingCodeStore = Readonly<{
   issue(input: PairingCodeIssueInput): Promise<IssuedPairingCode>;
   consume(input: PairingCodeConsumeInput): Promise<PairingCodeRecord | null>;
+  consumeAndRegister(
+    input: PairingCodeConsumeInput,
+    handler: PairingCodeRegistrationHandler,
+  ): Promise<PairingCodeRegistrationResult | null>;
 }>;
 
 export type PairingCodeStoreOptions = Readonly<{
@@ -99,6 +116,13 @@ export type PairingCodeStoreOptions = Readonly<{
 const SERIALIZABLE_TRANSACTION_OPTIONS = {
   isolationLevel: "Serializable" as Prisma.TransactionIsolationLevel,
 };
+
+class PairingCodeRegistrationRejected extends Error {
+  constructor() {
+    super("Pairing Code registration was rejected.");
+    this.name = "PairingCodeRegistrationRejected";
+  }
+}
 
 function isSerializableTransactionConflict(error: unknown): boolean {
   if (typeof error !== "object" || error === null) {
@@ -339,6 +363,13 @@ function toPairingCodeRecord(row: PrismaPairingCode): PairingCodeRecord {
   if ((status === "CONSUMED") !== (consumedAt !== null)) {
     throw new PairingCodeStoreError(PAIRING_CODE_INVARIANT_VIOLATION_CODE);
   }
+  if (
+    row.registeredRunnerId !== null &&
+    (!isSafeOpaqueIdentifier(row.registeredRunnerId) ||
+      status !== "CONSUMED")
+  ) {
+    throw new PairingCodeStoreError(PAIRING_CODE_INVARIANT_VIOLATION_CODE);
+  }
 
   return Object.freeze({
     pairingCodeId: row.pairingCodeId,
@@ -352,6 +383,7 @@ function toPairingCodeRecord(row: PrismaPairingCode): PairingCodeRecord {
     issuedAt: cloneDate(issuedAt),
     expiresAt: cloneDate(expiresAt),
     consumedAt: consumedAt === null ? null : cloneDate(consumedAt),
+    registeredRunnerId: row.registeredRunnerId,
     version: parseRecordVersion(row.version),
     createdAt: cloneDate(parseTimestamp(row.createdAt)),
     updatedAt: cloneDate(parseTimestamp(row.updatedAt)),
@@ -378,8 +410,25 @@ function toCreateData(input: Readonly<{
     status: "PENDING",
     issuedAt: input.issuedAt,
     expiresAt: input.expiresAt,
+    registeredRunnerId: null,
     version: 0,
   };
+}
+
+function toRegistrationResult(
+  record: PairingCodeRecord,
+  runnerId: string,
+  replayed: boolean,
+): PairingCodeRegistrationResult {
+  if (
+    record.status !== "CONSUMED" ||
+    record.registeredRunnerId !== runnerId ||
+    !isSafeOpaqueIdentifier(runnerId)
+  ) {
+    throw new PairingCodeStoreError(PAIRING_CODE_INVARIANT_VIOLATION_CODE);
+  }
+
+  return Object.freeze({ record, runnerId, replayed });
 }
 
 function hasGeneration(
@@ -408,6 +457,29 @@ function currentGenerationFromRow(value: unknown): bigint {
       throw error;
     }
     throw new PairingCodeStoreError(PAIRING_CODE_INVARIANT_VIOLATION_CODE);
+  }
+}
+
+async function fenceCurrentGeneration(
+  transaction: Prisma.TransactionClient,
+  generation: bigint,
+): Promise<void> {
+  const fenced = await transaction.restoreGeneration.updateMany({
+    where: {
+      generation,
+      isCurrent: true,
+    },
+    data: {
+      isCurrent: true,
+    },
+  });
+  if (fenced.count === 0) {
+    throw new PairingCodeRegistrationRejected();
+  }
+  if (fenced.count !== 1) {
+    throw new PairingCodeStoreError(
+      PAIRING_CODE_INVARIANT_VIOLATION_CODE,
+    );
   }
 }
 
@@ -594,6 +666,161 @@ export class PrismaPairingCodeStore implements PairingCodeStore {
       );
     } catch (error: unknown) {
       if (isSerializableTransactionConflict(error)) {
+        return null;
+      }
+      if (error instanceof PairingCodeStoreError) {
+        throw error;
+      }
+      throw new PairingCodeStoreError(PAIRING_CODE_STORE_UNAVAILABLE_CODE);
+    }
+  }
+
+  /**
+   * Atomically consume a valid Pairing Code with its Runner registration.
+   *
+   * The handler receives the same Prisma transaction that owns the Pairing
+   * state transition. It creates a Runner for a pending record, or validates
+   * the persisted Runner for a replay. Any failure after the handler starts
+   * aborts the transaction so a consumed Code cannot outlive registration.
+   */
+  async consumeAndRegister(
+    input: PairingCodeConsumeInput,
+    handler: PairingCodeRegistrationHandler,
+  ): Promise<PairingCodeRegistrationResult | null> {
+    if (typeof handler !== "function") {
+      throw new PairingCodeStoreError(
+        PAIRING_CODE_CONFIGURATION_INVALID_CODE,
+      );
+    }
+
+    let code: string;
+    let canonicalOrigin: string;
+    try {
+      const value = readInput(input, ["code", "canonicalOrigin"]);
+      code = parsePairingCode(readRequired(value, "code"));
+      canonicalOrigin = parseOrigin(
+        readRequired(value, "canonicalOrigin"),
+      );
+    } catch {
+      return null;
+    }
+
+    const materialDigest = derivePairingDigest(code);
+    try {
+      return await this.client.$transaction(
+        async (transaction: Prisma.TransactionClient) => {
+          const initialCurrent = await transaction.restoreGeneration.findFirst(
+            {
+              where: { isCurrent: true },
+              select: { generation: true },
+            },
+          );
+          const initialGeneration = currentGenerationFromRow(initialCurrent);
+          const candidate = await transaction.pairingCode.findFirst({
+            where: {
+              materialDigest,
+              digestPurpose: PAIRING_CODE_DIGEST_PURPOSE,
+              digestVersion: PAIRING_CODE_DIGEST_VERSION,
+            },
+          });
+          if (candidate === null) return null;
+
+          const record = toPairingCodeRecord(candidate);
+          if (
+            !isConstantTimeDigestEqual(record.materialDigest, materialDigest) ||
+            record.digestPurpose !== PAIRING_CODE_DIGEST_PURPOSE ||
+            record.digestVersion !== PAIRING_CODE_DIGEST_VERSION ||
+            record.canonicalOrigin !== canonicalOrigin ||
+            record.restoreGeneration !== initialGeneration
+          ) {
+            return null;
+          }
+
+          const now = readClock(this.now);
+          if (now.getTime() >= record.expiresAt.getTime()) {
+            return null;
+          }
+
+          if (record.status === "CONSUMED") {
+            const existingRunnerId = record.registeredRunnerId;
+            if (existingRunnerId === null) return null;
+
+            const replayedRunnerId = await handler(
+              transaction,
+              record,
+              existingRunnerId,
+            );
+            if (replayedRunnerId !== existingRunnerId) {
+              throw new PairingCodeStoreError(
+                PAIRING_CODE_INVARIANT_VIOLATION_CODE,
+              );
+            }
+            await fenceCurrentGeneration(transaction, record.restoreGeneration);
+            return toRegistrationResult(record, existingRunnerId, true);
+          }
+
+          if (record.status !== "PENDING") return null;
+
+          const runnerId = await handler(transaction, record, null);
+          if (!isSafeOpaqueIdentifier(runnerId)) {
+            throw new PairingCodeStoreError(
+              PAIRING_CODE_INVARIANT_VIOLATION_CODE,
+            );
+          }
+
+          const consumed = await transaction.pairingCode.updateMany({
+            where: {
+              pairingCodeId: record.pairingCodeId,
+              materialDigest,
+              digestPurpose: PAIRING_CODE_DIGEST_PURPOSE,
+              digestVersion: PAIRING_CODE_DIGEST_VERSION,
+              ownerUserId: record.ownerUserId,
+              canonicalOrigin,
+              restoreGeneration: record.restoreGeneration,
+              status: "PENDING",
+              registeredRunnerId: null,
+              version: record.version,
+              expiresAt: { gt: now },
+            },
+            data: {
+              status: "CONSUMED",
+              consumedAt: now,
+              registeredRunnerId: runnerId,
+              version: { increment: 1 },
+            },
+          });
+          if (consumed.count === 0) {
+            throw new PairingCodeRegistrationRejected();
+          }
+          if (consumed.count !== 1) {
+            throw new PairingCodeStoreError(
+              PAIRING_CODE_INVARIANT_VIOLATION_CODE,
+            );
+          }
+
+          await fenceCurrentGeneration(transaction, record.restoreGeneration);
+
+          const consumedState = await transaction.pairingCode.findUnique({
+            where: { pairingCodeId: record.pairingCodeId },
+          });
+          if (consumedState === null) {
+            throw new PairingCodeStoreError(
+              PAIRING_CODE_INVARIANT_VIOLATION_CODE,
+            );
+          }
+          return toRegistrationResult(
+            toPairingCodeRecord(consumedState),
+            runnerId,
+            false,
+          );
+        },
+        SERIALIZABLE_TRANSACTION_OPTIONS,
+      );
+    } catch (error: unknown) {
+      if (
+        error instanceof PairingCodeRegistrationRejected ||
+        isSerializableTransactionConflict(error)
+      ) {
         return null;
       }
       if (error instanceof PairingCodeStoreError) {

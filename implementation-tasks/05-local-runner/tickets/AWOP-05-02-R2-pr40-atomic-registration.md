@@ -1,6 +1,6 @@
 # AWOP-05-02-R2: PR #40 Pairing登録の原子性修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -34,11 +34,11 @@ PR #40のレビュー指摘に対応し、Pairing Code消費とRunner登録結�
 
 ## 対象
 
-- [ ] Pairing Code消費とRunner作成・登録結果Bindingを一つのTransactionで確定する
-- [ ] Runner作成または登録結果保存が失敗した場合、Pairing Codeを未消費の状態へRollbackする
-- [ ] 応答消失後の同一Code再送で、同じ登録結果を返し、新しいRunnerを作成しない
-- [ ] ConsumeからRunner登録確定までにRestore Generationが切り替わった場合、旧GenerationのCodeで登録を確定しない
-- [ ] 同時登録でRunnerと登録結果を一件だけ確定する
+- [x] Pairing Code消費とRunner作成・登録結果Bindingを一つのTransactionで確定する
+- [x] Runner作成または登録結果保存が失敗した場合、Pairing Codeを未消費の状態へRollbackする
+- [x] 応答消失後の同一Code再送で、同じ登録結果を返し、新しいRunnerを作成しない
+- [x] ConsumeからRunner登録確定までにRestore Generationが切り替わった場合、旧GenerationのCodeで登録を確定しない
+- [x] 同時登録でRunnerと登録結果を一件だけ確定する
 
 ## 対象外
 
@@ -50,26 +50,29 @@ PR #40のレビュー指摘に対応し、Pairing Code消費とRunner登録結�
 
 ## 受け入れ条件
 
-- [ ] Runner作成失敗後にPairing Codeの消費副作用が残らず、有効期間・Owner・Origin・Generationが同じなら再試行できる
-- [ ] 登録Commit後に応答が失われても、同じCodeの再送は同じRunner ID、Owner、Canonical Control Server Originを返し、Runner件数を増やさない
-- [ ] Pairing消費とRunner登録の間にRestore Generationを切り替える競合では、旧Codeの登録結果をCommitしない
-- [ ] 同一Codeの並行要求は一つのRunnerだけを作成し、後続の同一Code要求は確定済みの同じ結果を取得する
-- [ ] 改変Code、期限切れ、別Owner、別Origin、Client指定ID／Contextは引き続き拒否し、Secret、Credential、Path、Project Dataを保存・出力しない
-- [ ] 既存Migrationを変更せず、前進Migrationで既存Pairing Recordを安全に移行できる
-- [ ] RunnerとのRelation、Nullable一意Binding、Foreign KeyがPrisma複数Schemaと前進Migrationで一致する
+- [x] Runner作成失敗後にPairing Codeの消費副作用が残らず、有効期間・Owner・Origin・Generationが同じなら再試行できる
+- [x] 登録Commit後に応答が失われても、同じCodeの再送は同じRunner ID、Owner、Canonical Control Server Originを返し、Runner件数を増やさない
+- [x] Pairing消費とRunner登録の間にRestore Generationを切り替える競合では、旧Codeの登録結果をCommitしない
+- [x] 同一Codeの並行要求は一つのRunnerだけを作成し、後続の同一Code要求は確定済みの同じ結果を取得する
+- [x] 改変Code、期限切れ、別Owner、別Origin、Client指定ID／Contextは引き続き拒否し、Secret、Credential、Path、Project Dataを保存・出力しない
+- [x] 既存Migrationを変更せず、前進Migrationで既存Pairing Recordを安全に移行できる
+- [x] RunnerとのRelation、Nullable一意Binding、Foreign KeyがPrisma複数Schemaと前進Migrationで一致する
 
 ## 検証
 
-- [ ] Prisma Schema Validate／Generateと前進Migration
-- [ ] Migration checker：`ALTER TABLE ... ADD COLUMN`を含む前進MigrationとCurrent Schemaを比較できる
-- [ ] Unit Test：Runner作成失敗Rollback、応答消失Replay、同時要求、入力拒否
-- [ ] 専用DB Integration Test：原子Commit／Rollback、Restore Generation競合、同一結果Replay、Fixture Cleanup
-- [ ] Compiled Test discovery、Typecheck、Lint、`npm run check`
-- [ ] `git diff --check`
+- [x] Prisma Schema Validate／Generateと前進Migration
+- [x] Migration checker：`ALTER TABLE ... ADD COLUMN`を含む前進MigrationとCurrent Schemaを比較できる
+- [x] Unit Test：Runner作成失敗Rollback、応答消失Replay、同時要求、入力拒否
+- [x] 専用DB Integration Test：原子Commit／Rollback、Restore Generation競合、同一結果Replay、Fixture Cleanup
+- [x] Compiled Test discovery、Typecheck、Lint、`npm run check`
+- [x] `git diff --check`
 
 ## Evidence
 
 - GitHub PR #40 review `PRR_kwDORLAzzs8DlRBZ`
+- Coordinator専用PostgreSQL Integration：10件成功、失敗・Skip 0件。Restore Generation commit raceを含む。
+- `npm run check`：207件中167件成功、40件Skip、失敗0件。Web Build成功。
+- `git diff --check`：成功。
 - `docs/adr/0007-w5-access-pairing-acceptance-baselines.md`
 - `requirements/05-local-runner.md`
 - `implementation-tasks/05-local-runner/tickets/AWOP-05-02-C0-pairing-exchange.md`

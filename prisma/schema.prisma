@@ -279,16 +279,19 @@ model PairingCode {
   issuedAt          DateTime  @map("issued_at") @db.Timestamptz(3)
   expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
   consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(3)
+  registeredRunnerId String?  @map("registered_runner_id")
   version           Int       @default(0)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   owner   User              @relation("PairingCodeOwner", fields: [ownerUserId], references: [userId], onDelete: Restrict)
   restore RestoreGeneration @relation("PairingCodeRestore", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+  registeredRunner Runner?   @relation("PairingCodeRegisteredRunner", fields: [registeredRunnerId], references: [runnerId], onDelete: Restrict)
 
   @@unique([digestPurpose, digestVersion, materialDigest])
   @@index([status, expiresAt])
   @@index([ownerUserId, status])
   @@index([restoreGeneration, status])
+  @@unique([registeredRunnerId])
   @@map("pairing_codes")
 }

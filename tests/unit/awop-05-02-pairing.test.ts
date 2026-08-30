@@ -4,6 +4,7 @@ import type {
   PairingCode as PrismaPairingCode,
   Prisma,
   PrismaClient,
+  Runner as PrismaRunner,
 } from "@prisma/client";
 
 import {
@@ -17,7 +18,9 @@ import {
   PAIRING_CODE_INVARIANT_VIOLATION_CODE,
   PAIRING_CODE_STORE_UNAVAILABLE_CODE,
   PAIRING_CODE_TTL_MS,
+  PairingCodeStoreError,
   PrismaPairingCodeStore,
+  type PairingCodeRecord,
   type PairingCodeStore,
 } from "@/src/control-server/persistence/pairing-code-store.js";
 import {
@@ -35,6 +38,7 @@ type PairingCodeWhere = Readonly<{
   canonicalOrigin?: string;
   restoreGeneration?: bigint;
   status?: string;
+  registeredRunnerId?: string | null;
   version?: number;
   expiresAt?: Readonly<{ gt: Date }>;
 }>;
@@ -42,8 +46,24 @@ type PairingCodeWhere = Readonly<{
 type PairingCodeUpdate = Readonly<{
   status?: string;
   consumedAt?: Date;
+  registeredRunnerId?: string | null;
   version?: Readonly<{ increment: number }>;
 }>;
+
+type RestoreGenerationWhere = Readonly<{
+  generation?: bigint;
+  isCurrent?: boolean;
+}>;
+
+type RestoreGenerationUpdate = Readonly<{
+  isCurrent?: boolean;
+}>;
+
+type RunnerCreateArgs = Readonly<{
+  data: Prisma.RunnerUncheckedCreateInput;
+}>;
+
+type RunnerWhere = Readonly<{ runnerId: string }>;
 
 type PairingCodeDelegate = Readonly<{
   findFirst(input: Readonly<{ where: PairingCodeWhere }>): Promise<PrismaPairingCode | null>;
@@ -55,8 +75,16 @@ type PairingCodeDelegate = Readonly<{
 type PairingTransaction = Readonly<{
   restoreGeneration: Readonly<{
     findFirst(input: unknown): Promise<{ generation: bigint } | null>;
+    updateMany(input: Readonly<{
+      where: RestoreGenerationWhere;
+      data: RestoreGenerationUpdate;
+    }>): Promise<{ count: number }>;
   }>;
   pairingCode: PairingCodeDelegate;
+  runner: Readonly<{
+    create(input: RunnerCreateArgs): Promise<PrismaRunner>;
+    findUnique(input: Readonly<{ where: RunnerWhere }>): Promise<PrismaRunner | null>;
+  }>;
 }>;
 
 function cloneDate(value: Date | string): Date {
@@ -71,8 +99,10 @@ function cloneDate(value: Date | string): Date {
 class MemoryPairingCodeClient {
   currentGeneration = 1n;
   transactionFailure: unknown;
+  runnerCreateFailure: unknown;
   lastTransactionIsolation: string | undefined;
   private readonly records = new Map<string, PrismaPairingCode>();
+  private readonly runners = new Map<string, PrismaRunner>();
   private readonly delegate: PairingCodeDelegate = {
     findFirst: (input) => this.findFirst(input),
     create: (input) => this.create(input),
@@ -82,10 +112,16 @@ class MemoryPairingCodeClient {
   private readonly transaction: PairingTransaction = {
     restoreGeneration: {
       findFirst: async () => ({ generation: this.currentGeneration }),
+      updateMany: (input) => this.fenceGeneration(input),
     },
     pairingCode: this.delegate,
+    runner: {
+      create: (input) => this.createRunner(input),
+      findUnique: (input) => this.findRunner(input),
+    },
   };
   readonly pairingCode = this.delegate;
+  readonly runner = this.transaction.runner;
 
   async $transaction<T>(
     callback: (transaction: PairingTransaction) => Promise<T>,
@@ -95,7 +131,21 @@ class MemoryPairingCodeClient {
     if (this.transactionFailure !== undefined) {
       throw this.transactionFailure;
     }
-    return callback(this.transaction);
+    const records = new Map(
+      [...this.records].map(([id, record]) => [id, this.cloneRecord(record)]),
+    );
+    const runners = new Map(
+      [...this.runners].map(([id, runner]) => [id, this.cloneRunner(runner)]),
+    );
+    try {
+      return await callback(this.transaction);
+    } catch (error: unknown) {
+      this.records.clear();
+      for (const [id, record] of records) this.records.set(id, record);
+      this.runners.clear();
+      for (const [id, runner] of runners) this.runners.set(id, runner);
+      throw error;
+    }
   }
 
   asPrismaClient(): PrismaClient {
@@ -107,6 +157,11 @@ class MemoryPairingCodeClient {
     return record === undefined ? undefined : this.cloneRecord(record);
   }
 
+  getRunner(runnerId: string): PrismaRunner | undefined {
+    const runner = this.runners.get(runnerId);
+    return runner === undefined ? undefined : this.cloneRunner(runner);
+  }
+
   private async findFirst(input: Readonly<{ where: PairingCodeWhere }>): Promise<PrismaPairingCode | null> {
     for (const record of this.records.values()) {
       if (this.matches(record, input.where)) {
@@ -114,6 +169,20 @@ class MemoryPairingCodeClient {
       }
     }
     return null;
+  }
+
+  private async fenceGeneration(input: Readonly<{
+    where: RestoreGenerationWhere;
+    data: RestoreGenerationUpdate;
+  }>): Promise<{ count: number }> {
+    if (
+      input.where.generation === this.currentGeneration &&
+      input.where.isCurrent === true &&
+      input.data.isCurrent === true
+    ) {
+      return { count: 1 };
+    }
+    return { count: 0 };
   }
 
   private async create(
@@ -132,6 +201,7 @@ class MemoryPairingCodeClient {
       issuedAt,
       expiresAt: cloneDate(input.data.expiresAt),
       consumedAt: null,
+      registeredRunnerId: null,
       version: input.data.version ?? 0,
       createdAt: cloneDate(issuedAt),
       updatedAt: cloneDate(issuedAt),
@@ -158,6 +228,9 @@ class MemoryPairingCodeClient {
         record.consumedAt = cloneDate(input.data.consumedAt);
         record.updatedAt = cloneDate(input.data.consumedAt);
       }
+      if (input.data.registeredRunnerId !== undefined) {
+        record.registeredRunnerId = input.data.registeredRunnerId;
+      }
       if (input.data.version !== undefined) {
         record.version += input.data.version.increment;
       }
@@ -175,6 +248,10 @@ class MemoryPairingCodeClient {
     if (where.canonicalOrigin !== undefined && record.canonicalOrigin !== where.canonicalOrigin) return false;
     if (where.restoreGeneration !== undefined && record.restoreGeneration !== where.restoreGeneration) return false;
     if (where.status !== undefined && record.status !== where.status) return false;
+    if (
+      where.registeredRunnerId !== undefined &&
+      record.registeredRunnerId !== where.registeredRunnerId
+    ) return false;
     if (where.version !== undefined && record.version !== where.version) return false;
     if (
       where.expiresAt !== undefined &&
@@ -194,6 +271,43 @@ class MemoryPairingCodeClient {
         record.consumedAt === null ? null : cloneDate(record.consumedAt),
       createdAt: cloneDate(record.createdAt),
       updatedAt: cloneDate(record.updatedAt),
+    };
+  }
+
+  private async createRunner(input: RunnerCreateArgs): Promise<PrismaRunner> {
+    if (this.runnerCreateFailure !== undefined) {
+      throw this.runnerCreateFailure;
+    }
+    if (this.runners.has(input.data.runnerId)) {
+      throw new Error("synthetic runner uniqueness failure");
+    }
+    const timestamp = new Date("2026-08-30T00:00:00.000Z");
+    const runner: PrismaRunner = {
+      runnerId: input.data.runnerId,
+      ownerUserId: input.data.ownerUserId,
+      displayName: input.data.displayName,
+      platform: input.data.platform,
+      status: input.data.status,
+      version: input.data.version ?? 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    this.runners.set(runner.runnerId, runner);
+    return this.cloneRunner(runner);
+  }
+
+  private async findRunner(
+    input: Readonly<{ where: RunnerWhere }>,
+  ): Promise<PrismaRunner | null> {
+    const runner = this.runners.get(input.where.runnerId);
+    return runner === undefined ? null : this.cloneRunner(runner);
+  }
+
+  private cloneRunner(runner: PrismaRunner): PrismaRunner {
+    return {
+      ...runner,
+      createdAt: cloneDate(runner.createdAt),
+      updatedAt: cloneDate(runner.updatedAt),
     };
   }
 }
@@ -253,6 +367,7 @@ test("Pairing issue stores only a versioned digest and server context", async ()
   assert.equal(stored.ownerUserId, "owner-1");
   assert.equal(stored.canonicalOrigin, "https://control.example.test");
   assert.equal(stored.restoreGeneration, 1n);
+  assert.equal(stored.registeredRunnerId, null);
   assert.equal(stored.materialDigest === issued.code, false);
   assert.equal(serializedRecord(stored).includes(issued.code), false);
   assert.equal("code" in stored, false);
@@ -346,6 +461,103 @@ test("serializable transaction conflict is a harmless losing consume", async () 
   assert.equal(client.getRecord(issued.record.pairingCodeId)?.status, "PENDING");
 });
 
+test("atomic registration rolls back a failed Runner create and replays its result", async () => {
+  const client = new MemoryPairingCodeClient();
+  const clock = createClock();
+  const store = createStore(client, clock);
+  const origin = "https://control.example.test";
+  const issued = await store.issue({ ownerUserId: "owner-registration", canonicalOrigin: origin });
+  const handler = async (
+    transaction: Prisma.TransactionClient,
+    record: PairingCodeRecord,
+    existingRunnerId: string | null,
+  ): Promise<string> => {
+    if (existingRunnerId !== null) {
+      const existing = await transaction.runner.findUnique({
+        where: { runnerId: existingRunnerId },
+      });
+      assert.ok(existing);
+      assert.equal(existing.ownerUserId, record.ownerUserId);
+      return existingRunnerId;
+    }
+    const created = await transaction.runner.create({
+      data: {
+        runnerId: "server-runner-atomic",
+        ownerUserId: record.ownerUserId,
+        displayName: "Local Runner",
+        platform: "MACOS",
+        status: "PAUSED",
+        version: 0,
+      },
+    });
+    return created.runnerId;
+  };
+
+  client.runnerCreateFailure = new Error("synthetic Runner create failure");
+  await assert.rejects(
+    () =>
+      store.consumeAndRegister(
+        { code: issued.code, canonicalOrigin: origin },
+        handler,
+      ),
+    (error: unknown) => {
+      assert.ok(error instanceof PairingCodeStoreError);
+      assert.equal(error.code, PAIRING_CODE_STORE_UNAVAILABLE_CODE);
+      return true;
+    },
+  );
+  assert.equal(client.getRecord(issued.record.pairingCodeId)?.status, "PENDING");
+  assert.equal(client.getRecord(issued.record.pairingCodeId)?.registeredRunnerId, null);
+  assert.equal(client.getRunner("server-runner-atomic"), undefined);
+
+  client.runnerCreateFailure = undefined;
+  const first = await store.consumeAndRegister(
+    { code: issued.code, canonicalOrigin: origin },
+    handler,
+  );
+  const replay = await store.consumeAndRegister(
+    { code: issued.code, canonicalOrigin: origin },
+    handler,
+  );
+  assert.equal(first?.runnerId, "server-runner-atomic");
+  assert.equal(first?.replayed, false);
+  assert.equal(replay?.runnerId, first?.runnerId);
+  assert.equal(replay?.replayed, true);
+  assert.equal(client.getRunner("server-runner-atomic")?.ownerUserId, "owner-registration");
+});
+
+test("atomic registration rolls back when Restore Generation changes before commit", async () => {
+  const client = new MemoryPairingCodeClient();
+  const clock = createClock();
+  const store = createStore(client, clock);
+  const origin = "https://control.example.test";
+  const issued = await store.issue({ ownerUserId: "owner-generation", canonicalOrigin: origin });
+
+  const result = await store.consumeAndRegister(
+    { code: issued.code, canonicalOrigin: origin },
+    async (transaction, record, existingRunnerId) => {
+      assert.equal(existingRunnerId, null);
+      const created = await transaction.runner.create({
+        data: {
+          runnerId: "server-runner-generation",
+          ownerUserId: record.ownerUserId,
+          displayName: "Local Runner",
+          platform: "MACOS",
+          status: "PAUSED",
+          version: 0,
+        },
+      });
+      client.currentGeneration = 2n;
+      return created.runnerId;
+    },
+  );
+
+  assert.equal(result, null);
+  assert.equal(client.getRecord(issued.record.pairingCodeId)?.status, "PENDING");
+  assert.equal(client.getRecord(issued.record.pairingCodeId)?.registeredRunnerId, null);
+  assert.equal(client.getRunner("server-runner-generation"), undefined);
+});
+
 test("exchange returns only server-derived owner/origin and ignores no client context", async () => {
   const client = new MemoryPairingCodeClient();
   const clock = createClock();
@@ -415,6 +627,9 @@ test("exchange maps storage failures to a stable error without exposing storage 
     async consume(): Promise<never> {
       throw new Error(`${secret}-consume`);
     },
+    async consumeAndRegister(): Promise<never> {
+      throw new Error(`${secret}-register`);
+    },
   };
   const exchange = new PairingExchange({
     store: failingStore,
@@ -452,6 +667,7 @@ test("invalid Store configuration and invariant errors remain stable", () => {
           throw new Error("unused");
         },
         consume: async () => null,
+        consumeAndRegister: async () => null,
       },
       controlServerOrigin: "https://control.example.test/path",
     }),

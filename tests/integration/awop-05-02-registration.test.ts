@@ -14,6 +14,7 @@ import {
   RUNNER_PLATFORM_MACOS,
   RUNNER_REGISTRATION_PAIRING_REJECTED_CODE,
   RUNNER_REGISTRATION_STATUS,
+  RUNNER_REGISTRATION_UNAVAILABLE_CODE,
   RunnerRegistrationError,
 } from "@/src/control-server/persistence/runner-registration.js";
 import {
@@ -119,14 +120,64 @@ async function insertUser(userId: string): Promise<void> {
   });
 }
 
+async function currentGeneration(): Promise<bigint> {
+  const current = await database().restoreGeneration.findFirst({
+    where: { isCurrent: true },
+    select: { generation: true },
+  });
+  assert.ok(current, "dedicated database must have a current restore generation");
+  return current.generation;
+}
+
+async function switchGeneration(
+  from: bigint,
+  to: bigint,
+): Promise<void> {
+  await secondaryDatabase().$transaction(async (transaction) => {
+    await transaction.restoreGeneration.update({
+      where: { generation: from },
+      data: { isCurrent: false },
+    });
+    await transaction.restoreGeneration.create({
+      data: {
+        generation: to,
+        isCurrent: true,
+        activatedAt: new Date(baseTimestamp),
+        reasonCode: "AWOP-05-02-R2-TEST",
+      },
+    });
+  });
+}
+
+async function restoreGeneration(
+  original: bigint,
+  switched: bigint,
+): Promise<void> {
+  await database().$transaction(async (transaction) => {
+    await transaction.restoreGeneration.update({
+      where: { generation: switched },
+      data: { isCurrent: false },
+    });
+    await transaction.restoreGeneration.update({
+      where: { generation: original },
+      data: { isCurrent: true },
+    });
+    await transaction.restoreGeneration.delete({
+      where: { generation: switched },
+    });
+  });
+}
+
 function createRegistration(
   client: PrismaClient,
   pairingExchange: PairingExchange,
+  runnerIdFactory?: () => string,
 ): PrismaRunnerRegistrationRepository {
   return new PrismaRunnerRegistrationRepository({
     client,
     pairingExchange,
     controlServerOrigin: allowedOrigin,
+    ...(runnerIdFactory === undefined ? {} : { runnerIdFactory }),
   });
 }
 
@@ -295,12 +346,21 @@ test(
       0,
     );
 
-    await assert.rejects(
-      registration.register({
-        serverUrl: allowedOrigin,
-        pairingCode: issued.code,
-      }),
-      registrationError(RUNNER_REGISTRATION_PAIRING_REJECTED_CODE),
+    const replay = await registration.register({
+      serverUrl: allowedOrigin,
+      pairingCode: issued.code,
+    });
+    assert.deepEqual(replay, {
+      status: "registered",
+      runnerId,
+      ownerUserId,
+      controlServerOrigin: allowedOrigin,
+    });
+    assert.equal(
+      (await database().pairingCode.findUnique({
+        where: { pairingCodeId: issued.record.pairingCodeId },
+      }))?.registeredRunnerId,
+      runnerId,
     );
     assert.equal(
       await database().runner.count({ where: { ownerUserId } }),
@@ -392,6 +452,144 @@ test(
 );
 
 test(
+  "Runner create failure rolls back Pairing consumption and permits a retry",
+  { skip: !integrationOptIn },
+  async () => {
+    const ownerUserId = nextId("rollback-owner");
+    await insertUser(ownerUserId);
+    const clock = createClock();
+    const store = new PrismaPairingCodeStore(database(), { now: clock.now });
+    const exchange = new PairingExchange({
+      store,
+      controlServerOrigin: allowedOrigin,
+    });
+    const collisionRunnerId = nextId("collision");
+    await database().runner.create({
+      data: {
+        runnerId: collisionRunnerId,
+        ownerUserId,
+        displayName: "Existing Runner",
+        platform: RUNNER_PLATFORM_MACOS,
+        status: RUNNER_REGISTRATION_STATUS,
+      },
+    });
+    fixtureRunnerIds.add(collisionRunnerId);
+
+    let attempts = 0;
+    const registration = createRegistration(
+      database(),
+      exchange,
+      () => {
+        attempts += 1;
+        return attempts === 1 ? collisionRunnerId : nextId("retry-runner");
+      },
+    );
+    const issued = await exchange.issue({ ownerUserId });
+    fixturePairingCodeIds.add(issued.record.pairingCodeId);
+
+    await assert.rejects(
+      registration.register({
+        serverUrl: allowedOrigin,
+        pairingCode: issued.code,
+      }),
+      registrationError(RUNNER_REGISTRATION_UNAVAILABLE_CODE),
+    );
+    const afterFailure = await database().pairingCode.findUnique({
+      where: { pairingCodeId: issued.record.pairingCodeId },
+    });
+    assert.ok(afterFailure);
+    assert.equal(afterFailure.status, "PENDING");
+    assert.equal(afterFailure.registeredRunnerId, null);
+    assert.equal(
+      await database().runner.count({ where: { ownerUserId } }),
+      1,
+    );
+
+    const retry = await registration.register({
+      serverUrl: allowedOrigin,
+      pairingCode: issued.code,
+    });
+    assert.equal(retry.status, "registered");
+    fixtureRunnerIds.add(retry.runnerId);
+    assert.notEqual(retry.runnerId, collisionRunnerId);
+    assert.equal(
+      (await database().pairingCode.findUnique({
+        where: { pairingCodeId: issued.record.pairingCodeId },
+      }))?.registeredRunnerId,
+      retry.runnerId,
+    );
+    assert.equal(
+      await database().runner.count({ where: { ownerUserId } }),
+      2,
+    );
+  },
+);
+
+test(
+  "Restore Generation switch before Pairing commit rolls back the Runner and Code",
+  { skip: !integrationOptIn },
+  async () => {
+    const ownerUserId = nextId("generation-owner");
+    await insertUser(ownerUserId);
+    const clock = createClock();
+    const originalGeneration = await currentGeneration();
+    const switchedGeneration = originalGeneration + 1n;
+    let generationSwitched = false;
+    const hookedClient = database().$extends({
+      query: {
+        pairingCode: {
+          async updateMany({ args, query }) {
+            if (!generationSwitched) {
+              generationSwitched = true;
+              await switchGeneration(originalGeneration, switchedGeneration);
+            }
+            return query(args);
+          },
+        },
+      },
+    });
+    const store = new PrismaPairingCodeStore(
+      hookedClient as unknown as PrismaClient,
+      { now: clock.now },
+    );
+    const exchange = new PairingExchange({
+      store,
+      controlServerOrigin: allowedOrigin,
+    });
+    const registration = createRegistration(database(), exchange);
+    const issued = await exchange.issue({ ownerUserId });
+    fixturePairingCodeIds.add(issued.record.pairingCodeId);
+
+    try {
+      await assert.rejects(
+        registration.register({
+          serverUrl: allowedOrigin,
+          pairingCode: issued.code,
+        }),
+        registrationError(
+          RUNNER_REGISTRATION_PAIRING_REJECTED_CODE,
+        ),
+      );
+      assert.equal(generationSwitched, true);
+      const afterRace = await database().pairingCode.findUnique({
+        where: { pairingCodeId: issued.record.pairingCodeId },
+      });
+      assert.ok(afterRace);
+      assert.equal(afterRace.status, "PENDING");
+      assert.equal(afterRace.registeredRunnerId, null);
+      assert.equal(
+        await database().runner.count({ where: { ownerUserId } }),
+        0,
+      );
+    } finally {
+      if (generationSwitched) {
+        await restoreGeneration(originalGeneration, switchedGeneration);
+      }
+    }
+  },
+);
+
+test(
   "concurrent C2 registration consumes a valid Code once and creates one Runner",
   { skip: !integrationOptIn },
   async () => {
@@ -435,7 +633,9 @@ test(
       results.filter((result) => result.status === "rejected").length,
       1,
     );
-    const runnerId = successful[0]?.value.runnerId;
+    const winner = successful[0]?.value;
+    assert.ok(winner);
+    const runnerId = winner.runnerId;
     fixtureRunnerIds.add(runnerId);
     assert.equal(
       await database().runner.count({ where: { ownerUserId } }),
@@ -444,6 +644,15 @@ test(
     assert.equal(
       await database().runnerBinding.count({ where: { runnerId } }),
       0,
+    );
+
+    assert.deepEqual(
+      await firstRegistration.register(request),
+      winner,
+    );
+    assert.equal(
+      await database().runner.count({ where: { ownerUserId } }),
+      1,
     );
   },
 );
