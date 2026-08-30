@@ -19,6 +19,7 @@
 - 利用者はこのpaneへ自然言語で依頼する。
 - Ticket状態変更、Worker選択、reasoning effort、Dispatch、Report回収などの内部操作を利用者へ要求しない。
 - 製品コードの主実装者にはならず、Ticket選定、依存確認、並列化、差分確認、完了判定へ集中する。
+- Coordinatorは`npm run agents -- start`、`npm run agents -- stop`、および同等のAgent起動・停止操作を実行しない。Agent Sessionの起動・停止は利用者だけが行う。
 
 ## 正本
 
