@@ -1,6 +1,6 @@
 # AWOP-02-05-D0: Invite Persistence契約
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21
@@ -43,10 +43,10 @@ Inviteの状態、期限、Project境界、発行者、指定標準Role、Token�
 
 ## Review修正Gate
 
-- [ ] D1が旧PENDING失効、新Invite作成、Audit Appendを一つのPrisma Transactionへ合成できるtransaction-scoped Repository境界を公開する
-- [ ] transaction-scoped操作は同じ`Prisma.TransactionClient`を使い、内部で独立Transactionを開始しない
-- [ ] 合成callbackまたはAudit相当処理が失敗した場合、旧Inviteと新Inviteのどちらも部分CommitされないことをUnit Testで確認する
-- [ ] 既存の単独`issue`／状態遷移、一回性、期限、Project境界の挙動を維持する
+- [x] D1が旧PENDING失効、新Invite作成、Audit Appendを一つのPrisma Transactionへ合成できるtransaction-scoped Repository境界を公開する
+- [x] transaction-scoped操作は同じ`Prisma.TransactionClient`を使い、内部で独立Transactionを開始しない
+- [x] 合成callbackまたはAudit相当処理が失敗した場合、旧Inviteと新Inviteのどちらも部分CommitされないことをUnit Testで確認する
+- [x] 既存の単独`issue`／状態遷移、一回性、期限、Project境界の挙動を維持する
 
 ## Coordinator実行記録
 
