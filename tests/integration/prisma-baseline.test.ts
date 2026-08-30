@@ -32,6 +32,12 @@ const migrationLockPath = join(
   migrationsRoot,
   "migration_lock.toml",
 );
+const removedWorkAreaTables = [
+  "capability_set_work_areas",
+  "user_capabilities",
+  "capability_sets",
+  "work_areas",
+] as const;
 const resetScriptPath = join(
   testDirectory,
   "..",
@@ -106,44 +112,122 @@ function extractCreateTableStatements(sql: string): Map<string, TableShape> {
   );
 }
 
-function extractAddedColumnStatements(
-  sql: string,
-): Map<string, Map<string, string>> {
-  const additions = new Map<string, Map<string, string>>();
+type TableMigrationOperation =
+  | {
+      kind: "create";
+      offset: number;
+      tableName: string;
+      table: TableShape;
+    }
+  | {
+      kind: "addColumn";
+      offset: number;
+      tableName: string;
+      columnName: string;
+      definition: string;
+    }
+  | {
+      kind: "drop";
+      offset: number;
+      tableName: string;
+    };
 
-  for (const [, tableName, columnName, definition] of sql.matchAll(
+function extractTableMigrationOperations(sql: string): TableMigrationOperation[] {
+  const operations: TableMigrationOperation[] = [];
+
+  for (const match of sql.matchAll(
+    /CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\);/g,
+  )) {
+    const [, tableName, body] = match;
+    assert.ok(tableName !== undefined && body !== undefined);
+    assert.ok(match.index !== undefined);
+    operations.push({
+      kind: "create",
+      offset: match.index,
+      tableName,
+      table: parseCreateTableBody(body),
+    });
+  }
+
+  for (const match of sql.matchAll(
     /ALTER TABLE\s+"([^"]+)"\s+ADD COLUMN(?:\s+IF NOT EXISTS)?\s+"([^"]+)"\s+([^;]+);/gi,
   )) {
-    const tableColumns = additions.get(tableName) ?? new Map<string, string>();
-    assert.equal(
-      tableColumns.has(columnName),
-      false,
-      `duplicate forward ADD COLUMN: ${tableName}.${columnName}`,
+    const [, tableName, columnName, definition] = match;
+    assert.ok(
+      tableName !== undefined &&
+        columnName !== undefined &&
+        definition !== undefined,
     );
-    tableColumns.set(columnName, normalizeSql(definition));
-    additions.set(tableName, tableColumns);
+    assert.ok(match.index !== undefined);
+    operations.push({
+      kind: "addColumn",
+      offset: match.index,
+      tableName,
+      columnName,
+      definition: normalizeSql(definition),
+    });
   }
 
-  return additions;
+  for (const match of sql.matchAll(/DROP TABLE\s+"([^"]+)"\s*;/gi)) {
+    const [, tableName] = match;
+    assert.ok(tableName !== undefined);
+    assert.ok(match.index !== undefined);
+    operations.push({
+      kind: "drop",
+      offset: match.index,
+      tableName,
+    });
+  }
+
+  return operations.sort((left, right) => left.offset - right.offset);
 }
 
-function applyAddedColumns(
+function applyTableMigration(
   tables: Map<string, TableShape>,
-  additions: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  sql: string,
 ): void {
-  for (const [tableName, columns] of additions) {
-    const table = tables.get(tableName);
-    assert.ok(table, `ADD COLUMN targets an unknown table: ${tableName}`);
-
-    for (const [columnName, definition] of columns) {
+  for (const operation of extractTableMigrationOperations(sql)) {
+    if (operation.kind === "create") {
       assert.equal(
-        table.columns.has(columnName),
+        tables.has(operation.tableName),
         false,
-        `forward ADD COLUMN duplicates an existing column: ${tableName}.${columnName}`,
+        `duplicate forward CREATE TABLE: ${operation.tableName}`,
       );
-      table.columns.set(columnName, definition);
+      tables.set(operation.tableName, operation.table);
+      continue;
     }
+
+    if (operation.kind === "addColumn") {
+      const table = tables.get(operation.tableName);
+      assert.ok(
+        table,
+        `ADD COLUMN targets an unknown table: ${operation.tableName}`,
+      );
+      assert.equal(
+        table.columns.has(operation.columnName),
+        false,
+        `forward ADD COLUMN duplicates an existing column: ${operation.tableName}.${operation.columnName}`,
+      );
+      table.columns.set(operation.columnName, operation.definition);
+      continue;
+    }
+
+    assert.equal(
+      tables.delete(operation.tableName),
+      true,
+      `DROP TABLE targets an unknown table: ${operation.tableName}`,
+    );
   }
+}
+
+function replayForwardTables(
+  migrationPaths: readonly string[],
+): Map<string, TableShape> {
+  const tables = new Map<string, TableShape>();
+  for (const migrationPath of migrationPaths) {
+    applyTableMigration(tables, readFileSync(migrationPath, "utf8"));
+  }
+  return tables;
 }
 
 function sortedEntries(values: ReadonlyMap<string, string>): Array<[string, string]> {
@@ -216,14 +300,20 @@ test(
       "--script",
     ]);
     const currentTables = extractCreateTableStatements(currentSchemaDiff);
-    const forwardTables = extractCreateTableStatements(forwardMigration);
-    applyAddedColumns(forwardTables, extractAddedColumnStatements(forwardMigration));
+    const forwardTables = replayForwardTables(forwardMigrationPaths);
     const currentIndexes = extractCreateIndexNames(currentSchemaDiff);
     const forwardIndexes = extractCreateIndexNames(forwardMigration);
     const currentForeignKeys = extractForeignKeyStatements(currentSchemaDiff);
     const forwardForeignKeys = extractForeignKeyStatements(forwardMigration);
 
     assert.ok(currentTables.size > 0, "the current schema must not be empty");
+    for (const tableName of removedWorkAreaTables) {
+      assert.equal(
+        forwardTables.has(tableName),
+        false,
+        `forward migration must remove obsolete table: ${tableName}`,
+      );
+    }
     assert.deepEqual(
       [...forwardTables.keys()].sort(),
       [...currentTables.keys()].sort(),

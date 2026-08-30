@@ -35,4 +35,4 @@ Role／Permission、Membership、AuditEvent、Mail Adapter、API Routeの既存�
 
 ## 対象外
 
-確認Code生成／照合、OAuth／Session、Membership／Capability作成、Mail送信／Retry、API、UI、Audit Writer／Sequence／検索、Runner、Map、Human Gate、横断E2E。Invite AuditのSubject／Event分類が未承認の間は実装を開始しない。
+確認Code生成／照合、OAuth／Session、Membership作成、Mail送信／Retry、API、UI、Audit Writer／Sequence／検索、Runner、Map、Human Gate、横断E2E。Invite AuditのSubject／Event分類が未承認の間は実装を開始しない。

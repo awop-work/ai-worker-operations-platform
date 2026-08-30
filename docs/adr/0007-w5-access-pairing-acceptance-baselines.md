@@ -34,7 +34,7 @@ Project AdminはProjectごとに標準RoleのPermissionを変更できる。た�
 
 Role変更は既存の狭い`MembershipAuditAppendPort`へ渡す。Permission変更は別の狭いProject Permission Audit Portへ検証済み入力を渡し、AWOP-09-10のWriterへ接続できる形にする。AWOP-02-03は`AuditEvent`への直接Insert、Sequence、検索、閲覧認可を持たない。
 
-RoleとCapability、Project認可とRunner／Task停止、Role基盤と各下流Operationの実処理は分離する。Capabilityの初期値（B-02）、RunnerのProject Binding、Task受領、全入口のScope適用は後続Ticketの責務である。
+Role／Permission、Project認可とRunner／Task停止、Role基盤と各下流Operationの実処理は分離する。B-02の廃止方針を適用し、RunnerのProject Binding、Task受領、全入口のScope適用は後続Ticketの責務である。
 
 ### 2. AWOP-05-02のPairing基準
 

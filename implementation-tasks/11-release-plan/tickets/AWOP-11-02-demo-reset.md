@@ -14,7 +14,7 @@ TypeScript、Next.js、PrismaのDemoを毎回同じ初期状態から実行で�
 ## 対象
 
 - [ ] Demo Repositoryの固定CommitとTest Dataを用意する
-- [ ] Project、Member、Capability、Map初期状態を再生成する
+- [ ] Project、Member、Map初期状態を再生成する
 - [ ] Demo後のRemote Branch、PR、Artifactを初期化する
 
 ## 対象外

@@ -27,13 +27,11 @@ stateDiagram-v2
 | Requester | Requestを作成し、Task Contractを承認するユーザー |
 | Task Contract | RequestのGoal、受け入れ条件、許可範囲、制約を定める承認済み契約 |
 | Task Plan | 承認済みTask ContractからSupervisorが作る、Queue登録前の実行計画 |
-| Task Group | 一体として進めるTaskのまとまり |
+| Task Group | 複数のTaskをまとめる枠 |
 | Task | Supervisorが分割した個別の実行単位。Explore TaskとImplementation Taskは別のTaskとして扱う |
 | Task Assignee | Taskを受領または割り当てられ、実行を担当するユーザー |
 | Runner Owner | Local Runnerを所有するユーザー |
 | Execution | Taskを一度実行する単位。同じTaskに複数のExecutionを持てる |
-| Work Area | TaskまたはTask Groupが必要とする大まかな技術領域。画面では「作業領域」と表示する |
-| Capability | ユーザーが受領を許可されたWork Areaと、一体変更可能な組み合わせ。画面では「担当可能範囲」と表示する |
 | Symbol | 関数、Component、Class、Type、Fieldなど、名前を持つコード要素。Repository Map／Code GraphのNodeの一種 |
 | Map Node | Repository Map／Code GraphまたはImpact Mapを構成する要素。変更されないNode IDを持つ |
 | Artifact | Summary、検証結果、Evidenceなど、工程間で共有する成果物 |
@@ -55,7 +53,7 @@ Explore TaskとImplementation Taskは、それぞれ独立した状態、Claim�
 
 Taskの表示状態とExecution内の工程は7.1に定める。
 
-一つのTaskに有効なClaimは一つだけとする。受領時にはCapability、依存関係、競合、Runnerの空き枠を再確認し、二重受領を防ぐ。
+一つのTaskに有効なClaimは一つだけとする。受領時には明示Assignee、Membership、Role／Permission、依存関係、競合、Runnerの空き枠を再確認し、二重受領を防ぐ。
 
 一時停止時はCheckpointを保存してLeaseを解放し、ClaimとChange Reservationを維持する。待機中のTaskはRunnerの実行枠を消費しない。
 
@@ -134,7 +132,7 @@ Task Contractは少なくとも次の内容を持つ。
 - Goal
 - 受け入れ条件
 - 対象ProjectとRepository
-- 変更を許可する技術領域
+- 変更を許可する範囲
 - 変更を許可しない領域
 - 仕様上および運用上の制約
 - 非目標
@@ -142,11 +140,11 @@ Task Contractは少なくとも次の内容を持つ。
 - 既知のRiskとHuman Gate条件
 - 参照するEvidence
 
-Task Contractは技術領域だけを表すものではない。
+Task Contractは担当者や権限だけを表すものではない。
 
 Task Contractの許可範囲は、Request全体で許可された変更の上限を表す。
 
-個別Taskの必要領域は、そのTaskが実行する範囲を表す。
+個別Taskの実行範囲は、そのTaskが実行する変更の範囲を表す。
 
 ```text
 個別Taskの実行範囲
@@ -158,7 +156,7 @@ Task Contractの承認範囲
 
 承認範囲は、判明している情報に対して必要な最小限の広さにする。
 
-許可された技術領域であっても、Goalと無関係な変更はContract外として扱う。
+許可された範囲であっても、Goalと無関係な変更はContract外として扱う。
 
 ### 6.5 承認とTask分割
 
