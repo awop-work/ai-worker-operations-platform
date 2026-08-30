@@ -1,6 +1,6 @@
 # AWOP-05-02-R1: 最新main Import Alias統合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/05-local-runner.md` 8.1
@@ -27,9 +27,9 @@
 
 ## 対象
 
-- [ ] cross-directoryの相対Importを既存`@/` repository aliasへ置換する
-- [ ] 同一directory内の相対Importと公開Contract、実行挙動は変更しない
-- [ ] C0〜C2のUnit／Integration Test discoveryを維持する
+- [x] cross-directoryの相対Importを既存`@/` repository aliasへ置換する
+- [x] 同一directory内の相対Importと公開Contract、実行挙動は変更しない
+- [x] C0〜C2のUnit／Integration Test discoveryを維持する
 
 ## 対象外
 
@@ -37,15 +37,21 @@
 
 ## 受け入れ条件
 
-- [ ] 対象9ファイルの`no-restricted-imports` Errorが0件になる
-- [ ] C0〜C2の既存Test結果と専用DB受入Evidenceを無効化する挙動変更がない
-- [ ] 最新main統合後の`npm run check`と`git diff --check`が成功する
+- [x] 対象9ファイルの`no-restricted-imports` Errorが0件になる
+- [x] C0〜C2の既存Test結果と専用DB受入Evidenceを無効化する挙動変更がない
+- [x] 最新main統合後の`npm run check`と`git diff --check`が成功する
 
 ## 検証
 
-- [ ] 対象Lint
-- [ ] Typecheck、Repository Build、Compiled Test
-- [ ] `npm run check`、`git diff --check`
+- [x] 対象Lint
+- [x] Typecheck、Repository Build、Compiled Test
+- [x] `npm run check`、`git diff --check`
+
+## Coordinator受入Evidence
+
+- 対象9ファイルの実差分がcross-directory Import specifierの`@/`置換だけであることを確認した。
+- Clean BuildでLint、Typecheck、Repository Build、Compiled Test 198件（165 pass、33 skip、0 fail）を確認した。
+- AWOP-13-09-R1適用後の`npm run check`と`git diff --check`が成功し、C0〜C2の既存専用DB受入Evidenceを無効化する挙動変更がないことを確認した。
 
 ## 実装メモ
 

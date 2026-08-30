@@ -1,6 +1,6 @@
 # AWOP-13-09: Decision Checkの通常CI接続削除
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P2
 - 見積もり：0.5人日
 - 対応要件：なし（CI運用調整）
@@ -22,8 +22,8 @@ Product Source、Decision Checker本体、手動実行用`check:decisions`コマ
 
 ## 対象
 
-- [ ] 通常の`npm test`でDecision Checker Unit TestをCompiled Test discoveryの対象外にする
-- [ ] Decision Mapping／Open Decisionsの専用CI Workflowを削除する
+- [x] 通常の`npm test`でDecision Checker Unit TestをCompiled Test discoveryの対象外にする
+- [x] Decision Mapping／Open Decisionsの専用CI Workflowを削除する
 
 ## 対象外
 
@@ -34,10 +34,10 @@ Product Source、Decision Checker本体、手動実行用`check:decisions`コマ
 
 ## 受け入れ条件
 
-- [ ] `npm test`がDecision Checker Unit Testを実行しない
-- [ ] Decision Mapping／Open Decisionsの専用Workflowが通常CIからなくなる
-- [ ] 既存の手動`npm run check:decisions`とDecision Checker本体は残る
-- [ ] 変更がWrite Scope内に限定され、他のCIを変更しない
+- [x] `npm test`がDecision Checker Unit Testを実行しない
+- [x] Decision Mapping／Open Decisionsの専用Workflowが通常CIからなくなる
+- [x] 既存の手動`npm run check:decisions`とDecision Checker本体は残る
+- [x] 変更がWrite Scope内に限定され、他のCIを変更しない
 
 ## 検証
 
@@ -51,7 +51,13 @@ Product Source、Decision Checker本体、手動実行用`check:decisions`コマ
 
 | 子 | 依存 | 状態 |
 | --- | --- | --- |
-| [AWOP-13-09-R1](./AWOP-13-09-R1-standard-check-removal.md) | AWOP-02-03-D3 | READY |
+| ~~[AWOP-13-09-R1](./AWOP-13-09-R1-standard-check-removal.md)~~ | AWOP-02-03-D3 | DONE |
+
+## Coordinator受入Evidence
+
+- 専用Decision WorkflowとDecision Checker Unit Testの通常Compiled discovery接続削除を既存AWOP-13-09差分で確認済み。
+- R1で標準`npm run check`からDecision Check呼び出しを除去し、File Size、Lint、Typecheck、Test、Web Buildを維持したFull Checkのexit 0を確認した。
+- 手動`check:decisions` ScriptとDecision Checker本体は残し、通常CIだけから分離した。
 
 ## Coordinator実行記録
 
