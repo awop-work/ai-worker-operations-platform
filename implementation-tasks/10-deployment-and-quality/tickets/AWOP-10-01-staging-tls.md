@@ -46,8 +46,15 @@
 
 一台のVPS構成を直接表現し、Cluster用の抽象化を追加しない。
 
+## B-01反映
+
+- B-01 Revision 1は`APPROVED`。Production originは`https://awop.app`、TLSのDomainは`awop.app`とする。
+- Caddyは`awop.app`でTLSを終端し、Landing、Login、認証後の画面を同一Origin配下のRouteへ転送する。別Application subdomainは初期リリースに設けない。
+- `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。B-07の外部Resource、契約先、料金、Data地域、Backup先は未承認のまま維持する。
+- 承認Evidenceは`implementation-tasks/13-decisions/tickets/AWOP-13-13-b01-service-domain-decision.md`と`implementation-tasks/13-decisions/open-decisions.md`のB-01承認履歴を参照する。
+
 ## Coordinator Review (2026-08-26)
 
 Human Gateで、Staging／本番候補のHTTPS入口はCaddyを採用することを確定した。単一VPS上でCaddyがTLS終端、証明書の取得・更新、HTTPからHTTPSへのRedirect、Next.jsへのReverse Proxyを担当し、Next.jsはlocalhostで単一Processとしてsystemd管理する。Nginx、custom server、Cluster用の抽象化は追加しない。
 
-この記録は構成方針の確定であり、外部VPS、Domain、DNS、TLS証明書、GitHub、Secretへ接続またはResource作成を行ったものではない。B-07承認、外部Resource作成許可、実DomainとStaging設定は未確定である。AWOP-10-10／AWOP-10-11の開始条件は、各Ticketの正式依存と`EXECUTION_ORDER.md`の既存のStaging開始Gate／子チケットGateに従う。
+この記録は構成方針の確定であり、外部VPS、Domain、DNS、TLS証明書、GitHub、Secretへ接続またはResource作成を行ったものではない。B-07承認、外部Resource作成許可、awop.appのRegistrar契約とStaging設定は未確定である。AWOP-10-10／AWOP-10-11の開始条件は、各Ticketの正式依存と`EXECUTION_ORDER.md`の既存のStaging開始Gate／子チケットGateに従う。

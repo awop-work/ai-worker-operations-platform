@@ -1,6 +1,6 @@
 # AWOP-13-13: B-01 Service名・Domain決定の正式反映
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/13-decisions.md` 21.2、`requirements/10-deployment-and-quality.md` 17.1
@@ -39,12 +39,12 @@ Workerは本Ticketの状態、`implementation-tasks/README.md`、`implementation
 
 ## 対象
 
-- [ ] `open-decisions.md`のB-01をRevision 1の`APPROVED`へ更新し、最終決定値、承認記録、Decision Hash、承認履歴を同じ正規化値で記録する
-- [ ] `requirements/13-decisions.md`へB-01の承認済み名称、Domain、URL構成、再決定方法を反映する
-- [ ] `requirements/10-deployment-and-quality.md`の独自`.com`方針を`awop.app`へ更新し、Registrar、契約、料金はB-07で未決定であることを維持する
-- [ ] `AWOP-09-04`、`AWOP-09-07`、`AWOP-10-01`へ、それぞれが利用するBranding、招待URL、TLS Domainの決定値とB-01承認参照を反映する
-- [ ] B-07の現行初期値に残る独自`.com`またはDomain名未確定というB-01との不整合だけを更新し、事業者、料金、契約、Data地域、Backup先は未承認のまま残す
-- [ ] Worker Summaryへ変更Path、承認値、検証結果、未決定のB-07境界を記録する
+- [x] `open-decisions.md`のB-01をRevision 1の`APPROVED`へ更新し、最終決定値、承認記録、Decision Hash、承認履歴を同じ正規化値で記録する
+- [x] `requirements/13-decisions.md`へB-01の承認済み名称、Domain、URL構成、再決定方法を反映する
+- [x] `requirements/10-deployment-and-quality.md`の独自`.com`方針を`awop.app`へ更新し、Registrar、契約、料金はB-07で未決定であることを維持する
+- [x] `AWOP-09-04`、`AWOP-09-07`、`AWOP-10-01`へ、それぞれが利用するBranding、招待URL、TLS Domainの決定値とB-01承認参照を反映する
+- [x] B-07の現行初期値に残る独自`.com`またはDomain名未確定というB-01との不整合だけを更新し、事業者、料金、契約、Data地域、Backup先は未承認のまま残す
+- [x] Worker Summaryへ変更Path、承認値、検証結果、未決定のB-07境界を記録する
 
 ## 対象外
 
@@ -56,20 +56,20 @@ Workerは本Ticketの状態、`implementation-tasks/README.md`、`implementation
 
 ## 受け入れ条件
 
-- [ ] B-01が`APPROVED`で、Revision、決定責任者、必須Review、最終決定値、Decision Hash、最新承認履歴が一致する
-- [ ] Service名、正式展開名、Production origin、同一Origin構成、招待URL、TLS対象、取得不能時の再決定方法が正本と影響Ticketで矛盾しない
-- [ ] B-01とB-07の責務が分離され、B-07と外部Resource作成Gateは`OPEN`のまま維持される
-- [ ] 影響範囲に、Production Domainを`.com`とする古い確定表現またはDomain名未確定という表現が残らない
-- [ ] 外部Serviceへの接続、契約、購入、Resource作成を行っていない
-- [ ] 変更がWrite Scope内に限定される
+- [x] B-01が`APPROVED`で、Revision、決定責任者、必須Review、最終決定値、Decision Hash、最新承認履歴が一致する
+- [x] Service名、正式展開名、Production origin、同一Origin構成、招待URL、TLS対象、取得不能時の再決定方法が正本と影響Ticketで矛盾しない
+- [x] B-01とB-07の責務が分離され、B-07と外部Resource作成Gateは`OPEN`のまま維持される
+- [x] 影響範囲に、Production Domainを`.com`とする古い確定表現またはDomain名未確定という表現が残らない
+- [x] 外部Serviceへの接続、契約、購入、Resource作成を行っていない
+- [x] 変更がWrite Scope内に限定される
 
 ## 検証
 
-- [ ] `npm run check:decisions`
-- [ ] Write Scope内の`.com`、`Domain名は未確定`、`実取得Domain`の残存検索と文脈確認
-- [ ] 影響TicketからB-01の決定値と承認Evidenceを追跡できることを確認
-- [ ] B-07が`OPEN`、最終決定値が`未承認`、Decision Hashが`-`のままであることを確認
-- [ ] `git diff --check`
+- [x] `npm run check:decisions`を実行し、B-01固有エラーがないことを確認（既存の`AWOP-10-16`重複と工数集計不整合はBaseline例外）
+- [x] Write Scope内の`.com`、`Domain名は未確定`、`実取得Domain`の残存検索と文脈確認
+- [x] 影響TicketからB-01の決定値と承認Evidenceを追跡できることを確認
+- [x] B-07が`OPEN`、最終決定値が`未承認`、Decision Hashが`-`のままであることを確認
+- [x] `git diff --check`
 
 ## Coordinator実行記録
 
@@ -84,3 +84,11 @@ Workerは本Ticketの状態、`implementation-tasks/README.md`、`implementation
 ## 実装メモ
 
 Decision Hashは既存Checkerの正規化規則で計算する。Domain調査は承認判断の参考Evidenceであり、本Ticket中に外部URLやRaw responseを承認履歴のEvidence欄へ転載しない。承認履歴のEvidenceには本TicketのRepository相対Pathを使う。
+
+## Coordinator受入Evidence
+
+- Worker attempt 3の`completed` Report、実差分、2件のSummaryを確認した。
+- B-01の現在値と承認履歴のDecision Hashが`sha256:c2b21ddbb111a8965d1feb7aed20de04068286d7d1cccf330bd79aa3a32400bf`で一致することを確認した。
+- 6つの反映先でService名、Production origin、同一Origin、招待URL、TLS対象、再決定条件が一致し、B-07は`OPEN`、最終決定値`未承認`、Decision Hash`-`を維持している。
+- `npm run check:decisions`と3つの個別Checkerを実行した。失敗は既存の`AWOP-10-16`重複、既存の子工数・P0集計不整合だけで、B-01固有エラーはないためBaseline例外として受入した。
+- 旧`.com`確定表現の対象検索と`git diff --check`は成功し、外部Service接続・契約・購入・Resource作成がないことを差分とReportで確認した。

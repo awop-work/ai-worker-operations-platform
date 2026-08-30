@@ -12,17 +12,17 @@
 
 ## B-01
 
-- 状態: `OPEN`
+- 状態: `APPROVED`
 - Revision: `1`
 - 決定責任者: `Product責任者`
 - 必須Review: `運用担当`
 - 期限 / Gate: `AWOP-09-04`でBranding文言を確定する前、かつ`AWOP-10-01`で公開環境の外部Resourceを作成する前。承認記録がない場合、この二つの作業でService名またはDomain名を固定しない。
-- 選択肢または決める項目: 正式なService表示名、取得する`.com` Domain名、画面・招待メール・TLS設定で使う表記、第一候補を取得できない場合の再決定方法。
+- 選択肢または決める項目: Service表示名、正式展開名、CLI名の予約、Production origin、Landing／Login／認証後画面の同一Origin構成、招待URLとTLS対象、取得不能・取得価格不受容時の再決定方法。
 - 影響チケット: `AWOP-09-04`, `AWOP-09-07`, `AWOP-10-01`
-- 現行初期値: 独自の`.com` Domainを取得する方針とXServer Domainが候補であることだけが記載済み。Service名、実取得Domain、契約先は未確定。
-- 最終決定値: 未承認
-- 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
-- Decision Hash: `-`
+- 現行初期値: 承認前はService名、取得対象Domain、契約先が未決定で、XServer Domainを候補としていた。
+- 最終決定値: Service表示名=AWOP、正式展開名=AI Worker Operations Platform、CLI名=awop（名称予約のみ）、Production origin=https://awop.app、Landing／Login／認証後画面はhttps://awop.app/の同一Origin配下のRoute、招待URLはhttps://awop.app配下、TLS対象Domain=awop.app、取得できない場合または取得価格が受容できない場合は代替Domainへ自動移行せずB-01をOPENへ戻して再決定する
+- 承認記録: 承認日時=2026-08-30T13:07:46Z、Product責任者が決定し、運用担当が必須Reviewを完了した。Domain調査EvidenceはGoogle Registry RDAPでawop.appがnot foundだったこと。最終的な取得可否と価格は契約時にRegistrarで再確認する。Repository Evidence: implementation-tasks/13-decisions/tickets/AWOP-13-13-b01-service-domain-decision.md
+- Decision Hash: `sha256:c2b21ddbb111a8965d1feb7aed20de04068286d7d1cccf330bd79aa3a32400bf`
 - 反映先: `requirements/13-decisions.md`、Brandingを定義する要件、`AWOP-09-04`、招待メール境界を定義する要件、`AWOP-09-07`、公開構成を定義する要件、`AWOP-10-01`。
 
 ## B-02
@@ -109,7 +109,7 @@
 - 期限 / Gate: `AWOP-10-01`でStagingまたは公開環境の外部Resourceを作成する前、かつ`AWOP-10-03`でVPS外Backup先を作成する前。
 - 選択肢または決める項目: VPS、Domain、外部Backup先の契約先、契約時点の構成・料金・利用条件、Data配置地域、支払・更新担当、解約・移行手順。RPO、RTO、保持期間そのものは`AWOP-13-07`で別途決定する。
 - 影響チケット: `AWOP-10-01`, `AWOP-10-03`, `AWOP-13-07`
-- 現行初期値: 一台の小規模VPS、Ubuntu LTS、Caddy、単一Active Controllerを想定し、KAGOYA CLOUD VPSの2GB構成とXServer Domainを候補としている。独自`.com` Domain方針とVPS外Backupは要件。事業者、実構成、Domain名、Backup先、最新料金は未確定。
+- 現行初期値: 一台の小規模VPS、Ubuntu LTS、Caddy、単一Active Controllerを想定し、KAGOYA CLOUD VPSの2GB構成を候補としている。VPS外Backupは要件である。B-01によりProduction originはawop.appと決定済みだが、Registrarでの取得可否・価格確認、VPS事業者、契約先、Backup先、料金、Data地域、支払・更新担当、移行・解約手順はB-07で未承認。
 - 最終決定値: 未承認
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
 - Decision Hash: `-`
@@ -145,3 +145,4 @@
 
 | B ID | Revision | 承認日時（UTC） | 決定内容または参照 | 決定責任者の役割 | 必須Review | Evidence | 反映した要件・チケット | Decision Hash |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B-01 | 1 | 2026-08-30T13:07:46Z | Service表示名=AWOP、正式展開名=AI Worker Operations Platform、CLI名=awop（名称予約のみ）、Production origin=https://awop.app、Landing／Login／認証後画面はhttps://awop.app/の同一Origin配下のRoute、招待URLはhttps://awop.app配下、TLS対象Domain=awop.app、取得できない場合または取得価格が受容できない場合は代替Domainへ自動移行せずB-01をOPENへ戻して再決定する | Product責任者 | 運用担当 | implementation-tasks/13-decisions/tickets/AWOP-13-13-b01-service-domain-decision.md | requirements/13-decisions.md、requirements/10-deployment-and-quality.md、implementation-tasks/13-decisions/open-decisions.md、implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-04-action-screens.md、implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-01-staging-tls.md、implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-07-invite-mail-adapter.md | sha256:c2b21ddbb111a8965d1feb7aed20de04068286d7d1cccf330bd79aa3a32400bf |

@@ -38,6 +38,12 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 共通Form抽象化は、現在の二画面以上で同じ入力規則を共有する場合だけ導入する。
 
+## B-01反映
+
+- B-01 Revision 1は`APPROVED`。Service表示名は`AWOP`、正式展開名は`AI Worker Operations Platform`とする。
+- Landing、Login、認証後の画面は`https://awop.app/`の同一Origin配下のRouteで提供し、別Application subdomainを設けない。
+- 承認Evidenceは`implementation-tasks/13-decisions/tickets/AWOP-13-13-b01-service-domain-decision.md`と`implementation-tasks/13-decisions/open-decisions.md`のB-01承認履歴を参照する。
+
 ## 分割済み子チケット
 
 | 子 | 人日 | 依存 | 状態 |

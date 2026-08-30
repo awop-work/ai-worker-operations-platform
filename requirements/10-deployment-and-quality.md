@@ -56,13 +56,16 @@ Caddy
         └─ Artifact Volume
 ```
 
-Domainは独自の.com Domainを取得する方針とし、XServer Domainを候補とする。
+Production originは`https://awop.app`とする。
+Landing、Login、認証後の画面は同一Origin配下のRouteで提供し、初期リリースに別Application subdomainを設けない。
+招待URLは`https://awop.app`配下、TLSのDomainは`awop.app`とする。
 
 TLS証明書はCaddyを使って取得、更新する。
 
 DBとArtifactはVPS外へバックアップする。
 
-事業者、料金、Domain名、バックアップ先は契約前に最新情報を確認する。
+VPS事業者、Registrar、契約先、料金、Data地域、バックアップ先はB-07で未承認であり、契約前に最新情報を確認する。
+`awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 
 ### 17.2 実装上の前提
 

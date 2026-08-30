@@ -52,6 +52,23 @@
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
 
+#### B-01 承認済み決定
+
+B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運用担当が必須Reviewを完了した。
+
+- Service表示名：`AWOP`
+- 正式展開名：`AI Worker Operations Platform`
+- CLI名：`awop`。本決定では名称だけを予約し、CLIは実装しない
+- Production origin：`https://awop.app`
+- URL構成：Landing、Login、認証後の画面を`https://awop.app/`の同一Origin配下のRouteで提供し、初期リリースに別Application subdomainを設けない
+- 招待URL：`https://awop.app`配下
+- TLSのDomain：`awop.app`
+- 取得不能または取得価格が受容できない場合：代替Domainへ自動移行せず、B-01を`OPEN`へ戻して再決定する
+
+`awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
+Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
+B-07はRegistrar、契約先、料金、Data地域、VPS事業者、Backup先などの外部Resource条件を引き続き未承認とする。
+
 ### 21.3 ハッカソン後に決定する項目
 
 | ID | 決定項目 | 初期リリースの代替動作 |
