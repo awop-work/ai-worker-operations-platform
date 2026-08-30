@@ -1,6 +1,6 @@
 # AWOP-02-05-D0: Invite Persistence契約
 
-- 状態：DONE
+- 状態：READY
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21
@@ -41,6 +41,13 @@ Inviteの状態、期限、Project境界、発行者、指定標準Role、Token�
 
 専用DBへのMigration適用、既存Projectの扱い、Fixture CleanupはD3へ残す。
 
+## Review修正Gate
+
+- [ ] D1が旧PENDING失効、新Invite作成、Audit Appendを一つのPrisma Transactionへ合成できるtransaction-scoped Repository境界を公開する
+- [ ] transaction-scoped操作は同じ`Prisma.TransactionClient`を使い、内部で独立Transactionを開始しない
+- [ ] 合成callbackまたはAudit相当処理が失敗した場合、旧Inviteと新Inviteのどちらも部分CommitされないことをUnit Testで確認する
+- [ ] 既存の単独`issue`／状態遷移、一回性、期限、Project境界の挙動を維持する
+
 ## Coordinator実行記録
 
 - Group：AWOP-02-05
@@ -49,6 +56,7 @@ Inviteの状態、期限、Project境界、発行者、指定標準Role、Token�
 - Child Task：AWOP-02-05-D0。Group Branch上で逐次実装し、担当WorkerはDispatch時に決定する
 - Migration：`00000000000007_awop_02_05_invite_persistence`を新規前方追加とし、既存Migrationを変更しない
 - Token HashのAlgorithm／Namespace／Versionは未決定のまま保持し、D0 Migrationやvalidatorで具体方式を固定しない
+- PR #41 review修正では`src/control-server/persistence/invite-repository.ts`、`tests/unit/invite-repository.test.ts`、新規SummaryだけをWorker変更対象とする。D1 LifecycleやAudit Writerは変更しない
 
 ## 対象外
 
