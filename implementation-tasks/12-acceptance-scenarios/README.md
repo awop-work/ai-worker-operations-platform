@@ -12,7 +12,7 @@
 | --- | --- | ---: | --- |
 | AWOP-12-01 | [要件、AC、Test、Evidence対応表](./tickets/AWOP-12-01-traceability.md) | 3 | AWOP-13-08 |
 | AWOP-12-02 | [再現可能なE2E Fixture](./tickets/AWOP-12-02-e2e-fixtures.md) | 4 | AWOP-01、AWOP-02、AWOP-05 |
-| AWOP-12-03 | [AC Test Registryと自動・手動分類](./tickets/AWOP-12-03-test-registry.md) | 3 | AWOP-12-01 |
+| ~~AWOP-12-03~~ | ~~[AC Test Registryと自動・手動分類](./tickets/AWOP-12-03-test-registry.md)~~ | 3 | AWOP-12-01 |
 | AWOP-12-04 | [同時実行とstale障害注入](./tickets/AWOP-12-04-concurrency-faults.md) | 4 | AWOP-04、AWOP-06、AWOP-07 |
 | AWOP-12-05 | [Runner切断、Checkpoint、Cancel試験](./tickets/AWOP-12-05-runner-faults.md) | 4 | AWOP-05、AWOP-07 |
 | AWOP-12-06 | [Git Remote変更とReconcile試験](./tickets/AWOP-12-06-git-reconciliation.md) | 3 | AWOP-04、AWOP-05 |
