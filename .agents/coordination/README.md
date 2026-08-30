@@ -78,15 +78,34 @@ Ticket READY
 Ticket IN_PROGRESS
   ↓
 Worker host
-  ↓ codex exec
+  ↓ codex exec + scoped validation
 Attempt outcome
   ↓
-Coordinatorが実diff / AC / Validationを確認
+Coordinatorが実diff / AC / scoped validationを確認
   ├─ accepted            → Ticket DONE
   ├─ retry / changes     → Ticket IN_PROGRESS
   ├─ genuine prerequisite blocker → Ticket BLOCKED
   └─ canceled            → Ticket CANCELED
+
+全子Ticket統合Snapshot
+  ↓
+Integration Gate / PR CI
+  ↓ repository-wide regression validation
+PR merge判断
 ```
+
+## Validation ownership
+
+Workerと統合GateでValidation責務を分ける。
+
+- Workerは自分のTicketに直接対応する対象Test、対象Typecheck、対象Lint、必要なDB／Migration確認、`git diff --check`を実行する。
+- 通常の子Ticketでは`npm run check`、Repository全体`npm test`、全体Buildを毎回実行しない。
+- D3という名前だけを理由にFull Checkを実行しない。D3 WorkerはそのTicket固有のDB/API/Integration境界を検証する。
+- Repository全体回帰はGroup統合後の最終Snapshotで一度だけ確認する。PR CIがLint／Typecheck／Test／Buildを網羅する場合は通常そのCIを正本にする。
+- Full Check失敗時は原因を所有するTicketまたはIntegration Follow-upへ戻し、全Workerへ同じFull Checkを再実行させない。
+- Retryでは関連Pathが変わっていない成功済みの重いValidationを無条件に繰り返さない。
+
+詳細は`.agents/skills/awop-ticket-delivery/references/validation-ownership.md`を参照する。
 
 ## 内部コマンド
 

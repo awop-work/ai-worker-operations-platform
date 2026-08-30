@@ -11,11 +11,16 @@
 
 要件、チケット、決定記録が正本であり、Summaryだけを根拠に仕様を変更しない。
 
-## PR作成前のCIチェック
+## ValidationとPR CI
 
-1. PRを作成する前に、対象Branchの最新Commitで、`.nvmrc`がある場合は指定Versionを使って`npm run check`と`git diff --check`を実行する。`npm run check`にはFile Size、Lint、Typecheck、Test、Decision Check、Web Buildを含む。
-2. いずれかのCheckが失敗した場合はPRを作成せず、対象変更または環境の原因を切り分けてから対応する。Baselineまたは環境依存の失敗と判定して進める場合も、失敗内容、根拠、未確認事項をSummaryへ記録し、Coordinatorの確認を得る。
-3. Local Checkの成功はGitHub CIの代替ではない。PR作成後にHeadを変更した場合は、変更後のCommitでも同じCheckを再実行する。
+1. Workerは子Ticketごとに、そのTicketの変更とAcceptance Criteriaへ直接対応する局所Validationを実行する。対象Test、対象Typecheck、対象Lint、必要なDB／Migration確認、`git diff --check`を優先し、`npm run check`、Repository全体`npm test`、全体BuildをD0〜D3などの各子Ticketで機械的に繰り返さない。
+2. 正式Ticketの`検証`にRepository全体Commandが一般回帰項目として残っていても、そのCommand自体がTicketのAcceptance Criteriaでなければ、Workerは局所的な同等確認を実行し、Repository全体回帰をIntegration Gate／PR CIへdeferしたことをSummaryへ記録する。このdeferだけを理由にTicketを未完了扱いにしない。
+3. PRを作成する前に、対象Branchの最終Snapshotで局所Validationと`git diff --check`が成功していることを確認する。PR CIがLint、Typecheck、Test、Buildを同じSnapshotへ実行する場合は、通常はGitHub CIをRepository全体Full Checkの正本とし、同じ`npm run check`をPR前にローカルで重複実行しない。
+4. CIで確認できないLocal-only Gate、またはRepository全体Command自体が成果物であるCI／Test hardening Ticketなどでは、必要なFull CheckをCoordinatorが最終Snapshotで一度だけ実行する。Snapshotが変わらない限り、子Ticket受入、PR準備、Review修正の各段階で同じFull Checkを繰り返さない。
+5. PR CIのいずれかが失敗した場合はMerge可能とせず、対象変更または環境の原因を切り分ける。失敗Pathを所有するTicketが特定できる場合はそのTicketへ、統合時だけ発生する場合は明示的なIntegration Follow-upへ戻す。全Workerへ同じFull Checkを再実行させない。
+6. PR Headを変更した場合は、変更後のHeadに対するGitHub CIを再確認する。ローカルの成功済みFull Checkは、関連するSnapshotが変わった場合またはCIで代替できないGateがある場合だけ再実行する。
+
+詳細な責務分離は`.agents/skills/awop-ticket-delivery/references/validation-ownership.md`を正本とする。
 
 ## コーディング規約
 
@@ -46,6 +51,8 @@ Workerは明示的に担当した実装と自分のSummaryだけを変更し、�
 
 CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認してから統合する。チケットを`DONE`へ変更できるのは、受け入れ条件を満たしたことを確認した後だけである。`completed`のSummaryがあっても、それだけでチケット完了とはみなさない。
 
+通常の子Ticketでは局所Validation成功を受入Evidenceとし、Repository全体Full Checkの未実行だけをDONE Blockerにしない。Repository全体回帰はGroup統合Snapshot／PR CIで確認する。
+
 ## 開発用4-Agent Coordination
 
 司令塔1とTask実行者3で並列開発するときは、`.agents/coordination/README.md`のProtocolを使う。この仕組みは開発環境専用であり、製品の`requirements/`や本番Task/Execution仕様には含めない。
@@ -60,5 +67,5 @@ CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認して�
 - `partial`、`exec_error`、Test失敗、Review指摘だけではTicketを`BLOCKED`にしない。
 - Workerが`blocked`を返しても、Coordinatorが外部/先行条件待ちと確認するまでTicketは`IN_PROGRESS`のままとする。
 - reasoning effortはTicket内容から単一classifierで`low / medium / high / max`を選ぶ。Risk Level、Complexity Level、routing versionを別管理しない。
-- WorkerのReport後も、Coordinatorが差分、AC、Validationを確認してTicket状態を決める。
+- WorkerのReport後も、Coordinatorが差分、AC、局所Validationを確認してTicket状態を決める。Repository全体回帰はGroup統合Snapshot／PR CIで確認する。
 - `implementation-tasks/runtime`はWorker割当とattempt outcomeのローカル一時状態でありGitへ追加しない。恒久的な進捗は正式Ticket、引き継ぎは既存Task Summaryへ残す。
