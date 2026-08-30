@@ -1,6 +1,6 @@
 # AWOP-02-04-D0: Work Area／Capability契約Schema
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.4
@@ -15,18 +15,19 @@ ProjectをRootとするWork Area、単独Capability、一体変更Capability集�
 ## Write Scope
 
 - `prisma/schema.prisma` のAWOP-02-04追加部分
-- W5のSchema統合後にCoordinatorが指定する新規の前方Migration 1件
+- `prisma/migrations/00000000000008_awop_02_04_work_area_capability_contract/migration.sql`
 - `src/control-server/persistence/work-area-capability-contract.ts`
 - `tests/unit/work-area-capability-contract.test.ts`
+- `implementation-tasks/summaries/AWOP-02-04/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 適用済みMigration、Project／Membershipの既存業務Mutation、Role／Permissionの業務Mutation、API、Audit Writer、Task、Runner、UIは変更しない。
 
 ## 対象
 
-- [ ] Work Area、User、Projectの境界を表現する最小Schema契約を定義する
-- [ ] 4標準Work AreaとProject内の追加Work Areaを、Schema enumや固定Columnではなくデータ行として表現できるようにする
-- [ ] 単独Capabilityと一体変更Capability集合を、D2の保存・判定へ渡せる契約として表現する
-- [ ] Project複合境界、未知入力、Version不変条件を契約で検証する
+- [x] Work Area、User、Projectの境界を表現する最小Schema契約を定義する
+- [x] 4標準Work AreaとProject内の追加Work Areaを、Schema enumや固定Columnではなくデータ行として表現できるようにする
+- [x] 単独Capabilityと一体変更Capability集合を、D2の保存・判定へ渡せる契約として表現する
+- [x] Project複合境界、未知入力、Version不変条件を契約で検証する
 
 ## 対象外
 
@@ -37,18 +38,28 @@ ProjectをRootとするWork Area、単独Capability、一体変更Capability集�
 
 ## 受け入れ条件
 
-- [ ] 4標準領域と将来のProject内追加領域を、領域追加ごとのSchema変更なしに表現できる
-- [ ] Work Area、User、Capability集合がProject境界を持ち、Project外のRecordを同じCapabilityへ結合できない
-- [ ] 単独集合と一体変更集合の関係を、D2が検査できる最小入力として定義できる
-- [ ] 未知値、Project越境、負のVersion、不正な関連をfail-closedで拒否できる
+- [x] 4標準領域と将来のProject内追加領域を、領域追加ごとのSchema変更なしに表現できる
+- [x] Work Area、User、Capability集合がProject境界を持ち、Project外のRecordを同じCapabilityへ結合できない
+- [x] 単独集合と一体変更集合の関係を、D2が検査できる最小入力として定義できる
+- [x] 未知値、Project越境、負のVersion、不正な関連をfail-closedで拒否できる
 
 ## 検証
 
-- [ ] `npm run db:validate`
-- [ ] Prisma Schemaと新規Migrationの構文確認
-- [ ] Work Area／CapabilityのProject境界、未知入力、Version、Roleとの混同を確認するUnit Test
+- [x] `npm run db:validate`
+- [x] Prisma Schemaと新規Migrationの構文確認
+- [x] 既存Prisma baseline／forward Migration整合Test
+- [x] Work Area／CapabilityのProject境界、未知入力、Version、Roleとの混同を確認するUnit Test
 
 専用DBへのMigration適用、既存Projectの扱い、Fixture CleanupはD3へ残す。Migrationの採番はW5統合後にCoordinatorが指定し、適用済みMigrationは編集しない。
+
+## Coordinator実行記録
+
+- Group：AWOP-02-04
+- Integration target：`main`（開始時ref：`8c763342884ded95110524af6aed28373d70a92a`）
+- Group Branch：`codex/awop-02-04`（所有者：Coordinator、Base commit：`ab5b24bbad747dbdeaa8ef70c93c968f0884c83b`）
+- Base commitはPR #41のHeadであり、`00000000000007_awop_02_05_invite_persistence`を前提に積み上げる。最終統合はPR #41の`main`統合後に行う
+- Migration：`00000000000008_awop_02_04_work_area_capability_contract`を新規前方追加とし、既存Migrationを変更しない
+- B-02のCapability既定値と未設定時の受領可否は未決定のまま保持し、D0 Schema、Migration、Contract、Testへ埋め込まない
 
 ## 実装メモ
 
