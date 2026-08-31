@@ -1,6 +1,6 @@
 # AWOP-03-04-D1: Task Contract Project Scope・Evidence・DB結合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.4、`requirements/13-decisions.md` A-05、A-16
