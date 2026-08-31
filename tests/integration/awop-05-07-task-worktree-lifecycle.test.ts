@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -30,6 +31,21 @@ const GIT_ENV = {
   LC_ALL: "C",
 };
 
+function fixtureTempRoot(): string {
+  const temporaryRoot = tmpdir();
+  if (process.platform !== "darwin") return temporaryRoot;
+  try {
+    const canonicalRoot = realpathSync(temporaryRoot);
+    if (canonicalRoot === "/private/var") return "/var";
+    if (canonicalRoot.startsWith("/private/var/")) {
+      return `/var/${canonicalRoot.slice("/private/var/".length)}`;
+    }
+  } catch {
+    // Let mkdtempSync report an unavailable temporary directory.
+  }
+  return temporaryRoot;
+}
+
 function runGit(args: readonly string[], cwd: string): string {
   const result = spawnSync("git", args, {
     cwd,
@@ -45,8 +61,9 @@ function createFixture(): Readonly<{
   repositoryRoot: string;
   worktreeRoot: string;
 }> {
-  const repositoryRoot = mkdtempSync(join(tmpdir(), "awop-05-07-c1-repo-"));
-  const worktreeRoot = mkdtempSync(join(tmpdir(), "awop-05-07-c1-worktrees-"));
+  const temporaryRoot = fixtureTempRoot();
+  const repositoryRoot = mkdtempSync(join(temporaryRoot, "awop-05-07-c1-repo-"));
+  const worktreeRoot = mkdtempSync(join(temporaryRoot, "awop-05-07-c1-worktrees-"));
   runGit(["init", "-q"], repositoryRoot);
   runGit(["checkout", "-qb", "main"], repositoryRoot);
   runGit(["config", "user.name", "AWOP Test"], repositoryRoot);

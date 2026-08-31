@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -35,6 +36,21 @@ const GIT_ENV = {
   GIT_TERMINAL_PROMPT: "0",
   LC_ALL: "C",
 };
+
+function fixtureTempRoot(): string {
+  const temporaryRoot = tmpdir();
+  if (process.platform !== "darwin") return temporaryRoot;
+  try {
+    const canonicalRoot = realpathSync(temporaryRoot);
+    if (canonicalRoot === "/private/var") return "/var";
+    if (canonicalRoot.startsWith("/private/var/")) {
+      return `/var/${canonicalRoot.slice("/private/var/".length)}`;
+    }
+  } catch {
+    // Let mkdtempSync report an unavailable temporary directory.
+  }
+  return temporaryRoot;
+}
 
 type Fixture = Readonly<{
   sandbox: string;
@@ -80,7 +96,7 @@ function createRepository(
 }
 
 function createFixture(): Fixture {
-  const sandbox = mkdtempSync(join(tmpdir(), "awop-05-07-c2-"));
+  const sandbox = mkdtempSync(join(fixtureTempRoot(), "awop-05-07-c2-"));
   const repositoryRoot = join(sandbox, "repository");
   const worktreeRoot = join(sandbox, "task-worktrees");
   const outsideRoot = join(sandbox, "outside");

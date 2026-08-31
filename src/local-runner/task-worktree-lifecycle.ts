@@ -311,10 +311,17 @@ function isMissingPathError(error: unknown): boolean {
   );
 }
 
-function isTrustedSystemTempAlias(value: string): boolean {
-  if (value !== "/tmp") return false;
+function isTrustedMacOsPathAlias(value: string): boolean {
+  if (process.platform !== "darwin") return false;
+  const expectedTarget =
+    value === "/tmp"
+      ? "/private/tmp"
+      : value === "/var"
+        ? "/private/var"
+        : undefined;
+  if (expectedTarget === undefined) return false;
   try {
-    return realpathSync(value) === "/private/tmp";
+    return realpathSync(value) === expectedTarget;
   } catch {
     return false;
   }
@@ -342,7 +349,7 @@ function assertNoSymlinkComponents(
     try {
       if (
         lstatSync(current).isSymbolicLink() &&
-        !isTrustedSystemTempAlias(current)
+        !isTrustedMacOsPathAlias(current)
       ) {
         return fail(code, field);
       }
