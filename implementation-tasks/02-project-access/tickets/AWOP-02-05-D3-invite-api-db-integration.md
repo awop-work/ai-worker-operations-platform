@@ -22,7 +22,9 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 - `src/app/api/invites/[token]/accept/route.ts`
 - `src/app/api/invites/[token]/decline/route.ts`
 - `src/auth/server-bootstrap.ts`のInvite route composition接続部分だけ
+- `src/auth/server-runtime-owner.ts`のInvite dependency forwarding部分だけ
 - `tests/integration/awop-02-05-invite-lifecycle.test.ts`
+- `tests/unit/auth-server-runtime-owner.test.ts`のInvite dependency forwarding確認部分だけ
 - `tsconfig.awop-02-05.json`
 - `implementation-tasks/summaries/AWOP-02-05-D3/`
 - `package.json`のAWOP-02-05専用Build／Test登録部分だけ
