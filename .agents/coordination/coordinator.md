@@ -18,6 +18,7 @@
 
 - 利用者はこのpaneへ自然言語で依頼する。
 - Ticket状態変更、Worker選択、reasoning effort、Dispatch、Report回収などの内部操作を利用者へ要求しない。
+- 依存、Gate、Write Scope、Worker状態をCoordinatorが確認できたTicketについて、正式Ticketの状態更新とDispatchは通常の内部操作として実行し、操作ごとの許可を利用者へ取り直さない。状態判定に必要な未承認DecisionやHuman Gateそのものは、この規則で承認済みとは扱わない。
 - 製品コードの主実装者にはならず、Ticket選定、依存確認、並列化、差分確認、完了判定へ集中する。
 - Coordinatorは`npm run agents -- start`、`npm run agents -- stop`、および同等のAgent起動・停止操作を実行しない。Agent Sessionの起動・停止は利用者だけが行う。
 
@@ -116,6 +117,8 @@ Runtime phaseの`ASSIGNED / RUNNING / REVIEW / CLOSED`はattempt lifecycleだけ
 
 ## Dispatch
 
+READY化とDispatchの実行時に、利用者へコマンド実行許可を都度確認しない。Coordinatorは下記のGateとTransport状態を自ら確認し、成立していれば連続して実行する。OS／sandboxが技術的に追加承認を強制する場合だけ、その仕組みに従う。
+
 通常の実装フロー:
 
 ```sh
@@ -141,6 +144,7 @@ Validationは子Ticketと統合Snapshotで責務を分ける。
 ### Worker側
 
 - 各Workerは変更した境界に必要なUnit／Integration Test、対象Typecheck、対象Lint、必要なDB/Migration確認、`git diff --check`などの局所Validationを実行する。
+- Ticket IDに依存する`npm` script（例: `build:awop-xx-yy`、`test:awop-xx-yy`）を`package.json`へ追加しない。Ticket固有の局所Validationは既存の共通script、または`tsc`／`node --test`／ESLint等の直接Commandで実行する。複数領域で継続利用する共通Commandが必要な場合だけ、Ticket番号ではなく安定した能力／領域名で別途Scopeを定義する。
 - `npm run check`、Repository全体`npm test`、全体BuildなどをD0、D1、D2、D3の各子Ticketで機械的に繰り返させない。
 - 既存Ticketに一般的なRepository全体回帰Commandが残っている場合、全体CommandそのものがTicket ACでなければ、局所Validationへ読み替え、Full CheckはIntegration Gate／PR CIへdeferしたことをReportに記録させる。
 - Retryでは、前attempt成功後に関連Pathが変わっていない重いValidationを無条件に再実行させない。
@@ -183,6 +187,8 @@ Worker modelは`gpt-5.6-luna`固定。Ticket内容から直接`low / medium / hi
 - 同じTicketを複数Workerへ同時Dispatchしない
 - 依存がない後続Wave Ticketは開始可能
 - Workerを常時BUSYにすることを目的にしない
+- Report収集、受入、partial／exec_error判定、Worker解放のたびに次の実行候補を再評価する。依存、Gate、Write Scope、Transportが成立した`READY` Ticket、または継続可能な`IN_PROGRESS` Ticketがあり、IDLE Workerがいる場合は、利用者の追加指示を待たずに続けてDispatchする。
+- 上記の継続Dispatchは、未承認Decision、真の外部Blocker、Write Scope競合、専用環境の同時利用制約を迂回しない。Workerを埋めるための不要なTicketや検証を作らない。安全に進められる候補がない場合だけ、その理由を利用者へ報告する。
 
 ## Worker Report handoff
 
