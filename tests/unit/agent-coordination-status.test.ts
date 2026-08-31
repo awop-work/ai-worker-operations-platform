@@ -6,20 +6,14 @@ import test from "node:test";
 
 import { shouldLoadTicketForStatus } from "@/scripts/agents/coordination.js";
 
-test("status skips any missing Ticket path regardless of attempt phase", () => {
+test("status skips a missing Ticket path instead of loading it", () => {
   const repositoryRoot = mkdtempSync(join(tmpdir(), "awop-agent-status-"));
   try {
     const missingPath = "implementation-tasks/tickets/removed-ticket.md";
-    for (const phase of ["ASSIGNED", "RUNNING", "REVIEW", "CLOSED"] as const) {
-      assert.equal(
-        shouldLoadTicketForStatus(
-          { ticket_path: missingPath },
-          repositoryRoot,
-        ),
-        false,
-        `expected missing ${phase} Ticket path to be skipped by status`,
-      );
-    }
+    assert.equal(
+      shouldLoadTicketForStatus({ ticket_path: missingPath }, repositoryRoot),
+      false,
+    );
 
     const existingPath = "implementation-tasks/tickets/existing-ticket.md";
     const absoluteExistingPath = join(repositoryRoot, existingPath);
@@ -27,11 +21,9 @@ test("status skips any missing Ticket path regardless of attempt phase", () => {
       recursive: true,
     });
     writeFileSync(absoluteExistingPath, "# ticket\n", "utf8");
+
     assert.equal(
-      shouldLoadTicketForStatus(
-        { ticket_path: existingPath },
-        repositoryRoot,
-      ),
+      shouldLoadTicketForStatus({ ticket_path: existingPath }, repositoryRoot),
       true,
     );
   } finally {
