@@ -1,6 +1,6 @@
 # AWOP-05-07-C1: Task専用Branch・Worktree lifecycle
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -14,12 +14,12 @@ C0で検証済みのRepository BindingからTask専用BranchとWorktreeを作成
 
 ## 対象
 
-- [ ] TaskごとのBranch名とWorktree識別を定義する
-- [ ] 検証済み基準BranchからTask専用BranchとWorktreeを作成する
-- [ ] 同一Taskの安全な再試行で既存Worktreeを再利用する
-- [ ] Taskと選択済みRepository Bindingの対応を固定する
-- [ ] 完了・Cancel後にWorktreeを破棄対象として記録する
-- [ ] Worktreeを自動削除しない
+- [x] TaskごとのBranch名とWorktree識別を定義する
+- [x] 検証済み基準BranchからTask専用BranchとWorktreeを作成する
+- [x] 同一Taskの安全な再試行で既存Worktreeを再利用する
+- [x] Taskと選択済みRepository Bindingの対応を固定する
+- [x] 完了・Cancel後にWorktreeを破棄対象として記録する
+- [x] Worktreeを自動削除しない
 
 ## 対象外
 
@@ -27,18 +27,24 @@ C0で検証済みのRepository BindingからTask専用BranchとWorktreeを作成
 - Worktree内で動くWorker role
 - Commit、Push、PR、Remote Branch削除
 
+## Write Scope
+
+- `src/local-runner/task-worktree-lifecycle.ts`
+- `tests/integration/awop-05-07-task-worktree-lifecycle.test.ts`
+- `implementation-tasks/summaries/AWOP-05-07-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
 ## 受け入れ条件
 
-- [ ] Taskの変更先が専用Worktreeへ固定される
-- [ ] 別TaskのWorktreeを誤って再利用しない
-- [ ] Task再試行時に同一BindingとTask identityを確認して再利用できる
-- [ ] Cancel後もWorktreeを自動削除せず破棄対象として残す
+- [x] Taskの変更先が専用Worktreeへ固定される
+- [x] 別TaskのWorktreeを誤って再利用しない
+- [x] Task再試行時に同一BindingとTask identityを確認して再利用できる
+- [x] Cancel後もWorktreeを自動削除せず破棄対象として残す
 
 ## 検証
 
-- [ ] Integration Test：Task Branch／Worktree作成と再利用
-- [ ] Task identity不一致、Binding不一致、基準Branch不一致の否定Test
-- [ ] Cancel／完了後の破棄対象化Test
+- [x] Integration Test：Task Branch／Worktree作成と再利用
+- [x] Task identity不一致、Binding不一致、基準Branch不一致の否定Test
+- [x] Cancel／完了後の破棄対象化Test
 
 ## 実装メモ
 
