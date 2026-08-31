@@ -4,7 +4,7 @@
 - 実装計画：[IP-10](../../implementation-plan.md)
 - 標準工数：75人日
 
-5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPO、RTO、容量、性能、Alertの数値はAWOP-13-07の承認前に固定しない。
+5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPO、RTO、容量、性能、Alertの数値はAWOP-13-07の承認前に固定しない。B-07 Revision 1は、KAGOYA CLOUD VPS、Porkbun `awop.app`、Amazon S3 Standard東京の契約・構成条件を承認済みとするが、契約、Resource作成、Credential発行、Backup Data送信、外部設定変更は別途明示承認が必要である。
 
 ## チケット
 
@@ -23,7 +23,7 @@
 
 ## 分割済み子チケット
 
-子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。AWOP-10-01はB-07承認と外部Resource作成の許可が揃うまで着手しない。
+子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。AWOP-10-01はB-07承認値の構成・価格・Data配置・Domain条件を確認し、外部Resource作成の個別承認が揃うまで実環境へ着手しない。
 
 | 親 | 子 | 人日 | 子の依存 |
 | --- | --- | ---: | --- |
@@ -50,6 +50,10 @@ AWOP-10-15は、次の子チケットへ分割して実行する。子チケッ�
 | AWOP-10-15 | [AWOP-10-15-P2](./tickets/AWOP-10-15-P2-repository-maintenance-typescript.md) | 2 | AWOP-10-14 |
 | AWOP-10-15 | [AWOP-10-15-P3](./tickets/AWOP-10-15-P3-remaining-tests-and-spikes-typescript.md) | 3 | AWOP-10-14 |
 | AWOP-10-15 | [AWOP-10-15-P4](./tickets/AWOP-10-15-P4-repository-execution-integration.md) | 1 | P1〜P3 |
+
+## B-07反映境界
+
+B-07で初期VPS、Production Domain、VPS外Backup先の選択条件を承認済みとする。AWOP-10-01、AWOP-10-03、AWOP-10-08とその子チケットは、KAGOYAの2 GB初期構成、2 GB不合格時の4 GB再検証、Porkbunの購入直前Gate、S3 Standard東京の非公開・送信前暗号化・料金確認を参照する。B-04のQuota・保持・暗号化方式とB-08のRunner timingは変更しない。実際の契約、購入、Account・VPS・Domain・S3・DNS・TLS Resource作成、Credential発行、Data Upload、削除は本領域READMEやB-07承認だけでは実行せず、対象、送信Data、費用、副作用を示した後続Ticketの明示承認を必要とする。
 
 ## 推奨順
 

@@ -44,7 +44,7 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 
 ## 対象外
 
-09-01の汎用API契約、09-07のMail送信／Retry、画面、OAuth、確認Code生成／照合、Capability、Runner、Map、Human Gate、横断E2E、Audit Writer、外部Service。
+09-01の汎用API契約、09-07のMail送信／Retry、画面、OAuth、確認Code生成／照合、Runner、Map、Human Gate、横断E2E、Audit Writer、外部Service。
 
 ## 実装停止条件
 

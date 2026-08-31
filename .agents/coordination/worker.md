@@ -37,7 +37,7 @@ Worker自身はRisk LevelやComplexity Levelを管理しない。Runtimeに保�
 - 明示されない`git add`、Commit、Pushを行わない
 - Ticketの`DONE`、`BLOCKED`、`CANCELED`を自分で確定しない
 - 一つの`codex exec`は一つのTicket attemptだけを処理する
-- `_report`を直接実行しない。Worker hostがstructured resultをReportへ変換して提出する
+- `_report`や`_collect`を実行しない。Worker hostはstructured resultをReport artifactへ変換して保存し、Coordinatorへ完了通知だけを送る。Reportの取り込みはCoordinatorが`_collect <ticket-id>`で行う
 
 ## Validation ownership
 
@@ -76,7 +76,7 @@ Workerが返す`result`は次の3つだけとする。
 
 `blocked`を返してもTicketが自動で`BLOCKED`になるわけではない。Coordinatorが外部/先行条件待ちかを確認する。
 
-Codex process、structured output、Host/report handoffの失敗はWorker resultではなくHostが`exec_error` outcomeとして記録する。この場合もTicketは`IN_PROGRESS`のままである。
+Codex process、structured output、Host/report artifact生成の失敗はWorker resultではなくHostが`exec_error` outcomeとして記録する。この場合もTicketは`IN_PROGRESS`のままである。
 
 必須result項目:
 
@@ -103,8 +103,10 @@ codex exec --model gpt-5.6-luna -c model_reasoning_effort="..."
   ↓
 structured result
   ↓
-Worker host -> Report
-  ↓
+Worker host writes Report artifact
+  ↓ completion notification
+Coordinator inspects Report artifact
+  ↓ _collect <ticket-id>
 attempt REVIEW / Worker IDLE
   ↓
 Coordinator
