@@ -1,6 +1,6 @@
 # AWOP-05-07-C2: Worktree Path安全性・統合検証
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -14,12 +14,12 @@ C0/C1のRepository BindingとTask Worktreeを、path traversal、symlink escape�
 
 ## 対象
 
-- [ ] Worktree外へのpath traversalを拒否する
-- [ ] symlink経由のWorktree外escapeを拒否する
-- [ ] Binding後のRepository差し替えを検出して拒否する
-- [ ] 別Project／別RepositoryのPathをTaskへ混入できないことを確認する
-- [ ] Control Server、Artifact、Errorへローカル絶対Pathを送らない
-- [ ] C0/C1を通したTask Worktree作成の統合安全Testを追加する
+- [x] Worktree外へのpath traversalを拒否する
+- [x] symlink経由のWorktree外escapeを拒否する
+- [x] Binding後のRepository差し替えを検出して拒否する
+- [x] 別Project／別RepositoryのPathをTaskへ混入できないことを確認する
+- [x] Control Server、Artifact、Errorへローカル絶対Pathを送らない
+- [x] C0/C1を通したTask Worktree作成の統合安全Testを追加する
 
 ## 対象外
 
@@ -27,18 +27,25 @@ C0/C1のRepository BindingとTask Worktreeを、path traversal、symlink escape�
 - Commit、Push、PR、Remote Branch削除
 - Cancel処理そのもの
 
+## Write Scope
+
+- `src/local-runner/task-worktree-lifecycle.ts`
+- `tests/integration/awop-05-07-task-worktree-lifecycle.test.ts`
+- `tests/integration/awop-05-07-path-safety.test.ts`
+- `implementation-tasks/summaries/AWOP-05-07-C2/`（新規Summaryのみ）
+
 ## 受け入れ条件
 
-- [ ] path traversalとsymlink escapeでWorktree外へ変更できない
-- [ ] Repository差し替えや別Project Bindingを検出して拒否する
-- [ ] Task変更が専用Worktree内へ限定される
-- [ ] ローカル絶対PathがServer側の通常データやErrorへ漏れない
+- [x] path traversalとsymlink escapeでWorktree外へ変更できない
+- [x] Repository差し替えや別Project Bindingを検出して拒否する
+- [x] Task変更が専用Worktree内へ限定される
+- [x] ローカル絶対PathがServer側の通常データやErrorへ漏れない
 
 ## 検証
 
-- [ ] Integration Test：Task Worktree作成とGit状態確認
-- [ ] symlink、path traversal、remote差し替え、別Project Bindingの否定Test
-- [ ] Server送信PayloadとErrorの絶対Path非含有Test
+- [x] Integration Test：Task Worktree作成とGit状態確認
+- [x] symlink、path traversal、remote差し替え、別Project Bindingの否定Test
+- [x] Server送信PayloadとErrorの絶対Path非含有Test
 
 ## 実装メモ
 
