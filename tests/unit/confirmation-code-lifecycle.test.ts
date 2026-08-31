@@ -362,6 +362,39 @@ test("reissue rolls back the previous generation when replacement issuance fails
   assert.equal(repository.transactionCalls, 1);
 });
 
+test("reissue fails closed when the repository cannot provide a transaction", async () => {
+  const clock = createClock();
+  const repository = new MemoryConfirmationCodeRepository(clock.now);
+  const service = lifecycle(repository, clock);
+  const first = await service.issue(issueInput());
+  assert.equal(first.outcome, "ISSUED");
+
+  Object.defineProperty(repository, "withTransaction", { value: undefined });
+
+  await assert.rejects(
+    () => service.reissue(issueInput()),
+    (error: unknown) => {
+      assert.ok(error instanceof ConfirmationCodeLifecycleError);
+      assert.equal(
+        error.code,
+        "CONFIRMATION_CODE_LIFECYCLE_STORE_UNAVAILABLE",
+      );
+      assert.equal(error.message.includes("invite-1"), false);
+      return true;
+    },
+  );
+
+  const current = await repository.findByGeneration({
+    projectContext: PROJECT_CONTEXT,
+    inviteId: "invite-1",
+    generation: 1,
+  });
+  assert.equal(current?.status, "PENDING");
+  assert.equal(current?.version, 0);
+  assert.equal(repository.transactionCalls, 0);
+  assert.deepEqual(repository.calls, ["findLatest", "issue"]);
+});
+
 test("verification honors the strict expiry boundary, identity binding, and one-time consume", async () => {
   const clock = createClock();
   const repository = new MemoryConfirmationCodeRepository(clock.now);

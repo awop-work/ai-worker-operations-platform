@@ -1,6 +1,6 @@
 # AWOP-02-06-D1: Confirmation Code Lifecycle
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21
@@ -48,3 +48,4 @@ Invite状態、Membership、OAuth／Session、Mail Adapter、API、AuditEvent保
 ## Coordinator Review Follow-up
 
 - 2026-08-31 UTC：PR #52レビューで、`reissue()`が旧世代の`REVOKED`を別Transactionで確定した後に新世代を発行しており、発行失敗時に有効なCodeが失われることを確認した。旧世代の失効と新世代の発行を同一Repository Transaction（または同一の呼出し側Transaction）へまとめ、発行失敗時は旧世代を`PENDING`へRollbackする。新世代発行失敗を意図的に発生させる否定Testを追加し、旧世代が残ることを検証する。D0のSchema／Migrationは変更しない。
+- 2026-08-31 UTC：再レビューで、transaction capabilityを持たないRepositoryへの非原子的fallbackが残っている指摘を受領した。fallbackを`CONFIRMATION_CODE_LIFECYCLE_STORE_UNAVAILABLE`へfail-closed化し、`revoke`へ進まないこと、旧世代の`PENDING`／Versionが保持されることを否定Unit Testで確認した。

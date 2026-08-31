@@ -500,7 +500,9 @@ export class ConfirmationCodeLifecycle {
       const repository = this.repository;
       try {
         if (!hasTransactionCapability(repository)) {
-          return this.reissueWithinRepository(input, repository);
+          // Reissuing without a transaction would make a failed replacement
+          // issuance permanently revoke the only usable generation.
+          return fail(CONFIRMATION_CODE_LIFECYCLE_STORE_UNAVAILABLE_CODE);
         }
         return await repository.withTransaction(
           (transactionRepository) =>
