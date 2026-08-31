@@ -1,6 +1,6 @@
 # AWOP-05-03-D1: Keychain Credential Store
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6
@@ -16,12 +16,13 @@ D0のitem identityだけを使い、macOS Keychainへの保存、取得、atomic
 
 - `src/local-runner/keychain-credential-store.ts`
 - `tests/unit/awop-05-03-keychain-store.test.ts`
+- `implementation-tasks/summaries/AWOP-05-03-D1/`（新規Summaryのみ）
 
 ## 対象
 
-- [ ] save／get／update／deleteとlocked／missing／access deniedの安全な結果を実装する
-- [ ] 更新中の部分値や中間状態を観測させず、失敗時は旧値または未成立の安全な状態だけを残す
-- [ ] Keychainが利用できないときは接続を開始せず、値を含まない解除手順を返す
+- [x] save／get／update／deleteとlocked／missing／access deniedの安全な結果を実装する
+- [x] 更新中の部分値や中間状態を観測させず、失敗時は旧値または未成立の安全な状態だけを残す
+- [x] Keychainが利用できないときは接続を開始せず、値を含まない解除手順を返す
 
 ## 対象外
 
@@ -29,13 +30,17 @@ expiry／renewal／revokeのPolicy、Runner ID再発行、Project認可、Transp
 
 ## 受け入れ条件
 
-- [ ] CredentialはKeychain以外に永続化しない
-- [ ] locked／missing／access deniedとCleanup失敗をfail-closedに扱う
-- [ ] Credential値、query、OS Error詳細をLog／Error／Summaryへ出さない
+- [x] CredentialはKeychain以外に永続化しない
+- [x] locked／missing／access deniedとCleanup失敗をfail-closedに扱う
+- [x] Credential値、query、OS Error詳細をLog／Error／Summaryへ出さない
 
 ## 検証
 
-- [ ] Unit Test：fake／fault injectionによるsave／get／update／delete、二重更新、部分失敗、locked／missing、Cleanup失敗
+- [x] Unit Test：fake／fault injectionによるsave／get／update／delete、二重更新、部分失敗、locked／missing、Cleanup失敗
+
+## Coordinator決定
+
+2026-08-31、CoordinatorがKeychain実装方式を承認済みとした。macOS標準の`/usr/bin/security` CLIを狭いAdapterから呼び出し、Credentialはargvへ載せずstdin経由で扱う。更新はCLIの既存item更新機能を使い、CredentialをKeychain以外へ永続化しない。新規Native bridge／Packageは追加せず、OS実機操作はD3のEvidence対象として残す。
 
 ## 実装停止Gate
 
