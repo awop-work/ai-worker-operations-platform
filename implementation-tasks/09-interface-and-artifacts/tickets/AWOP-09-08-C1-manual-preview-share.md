@@ -3,10 +3,10 @@
 - 状態：TODO
 - 優先度：P0
 - 見積もり：5人日
-- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-10
 - 親チケット：AWOP-09-08
-- 依存：AWOP-09-08-C0、B-04
+- 依存：AWOP-09-08-C0、B-04 Revision 1
 
 ## 目的
 
@@ -20,6 +20,8 @@
 - [ ] 共有者、Task、種別、日時をAuditへ記録する
 - [ ] Preview対象から完全Diff、Raw Log、Build Artifact、未加工Sessionを自動収集しない
 - [ ] Preview前送信がないことを検証する
+- [ ] B-04の確認済み添付25 MiB、Project合計1 GiBのQuota境界をC0へ渡し、構造化Artifact1 MiBを超える保存を許可しない
+- [ ] 添付本体のlifecycle Auditを予定化、解除、成功、失敗、再試行まで記録する
 
 ## 対象外
 
@@ -33,12 +35,15 @@
 - [ ] 確認済みArtifactだけがTask／Projectへ関連付けて保存される
 - [ ] Artifact共有をAuditで追跡できる
 - [ ] Raw Logや完全Diffを自動保存しない
+- [ ] 未確認添付、Quota超過、未加工ArtifactをServerへ保存せず、未定義のDownload／Exportを表示しない
+- [ ] 削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持できる
 
 ## 検証
 
 - [ ] Preview Component／境界のUnit Test
 - [ ] Preview前送信がないことのIntegration Test
 - [ ] Project越境、未確認Upload、対象外Artifact自動収集の否定Test
+- [ ] B-04のQuota、lifecycle Audit、削除後Metadata保持のIntegration Test
 
 ## 実装メモ
 

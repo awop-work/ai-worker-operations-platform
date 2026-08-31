@@ -3,19 +3,21 @@
 - 状態：TODO
 - 優先度：P0
 - 見積もり：8人日
-- 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5
-- 対応AC：Release Readiness
-- 依存：AWOP-10-01、AWOP-13-07
+- 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5、[13](../../../requirements/13-decisions.md) B-04
+- 対応AC：AC-10、AC-17、20.1、Release Readiness
+- 依存：AWOP-10-01、AWOP-13-07、B-04 Revision 1
 
 ## 目的
 
-承認済み公開ベータ容量で、2GB VPS候補とRunnerの負荷が合格範囲に収まるか判断する。
+承認済みB-04のArtifact Quotaを含む公開ベータ容量で、B-07承認済みのKAGOYA CLOUD VPS 2 GB構成とRunnerの負荷が合格範囲に収まるか判断する。2 GB構成の採否、4 GB再検証、外部Backupの実送信はB-07の承認境界と個別承認に従う。
 
 ## 対象
 
 - [ ] User、Project、Runner、Task、Map、ArtifactのTest Dataを生成する
 - [ ] API、Heartbeat、Queue、DB、Disk、Memoryを計測する
 - [ ] Soak TestとVPS再起動後の整合性確認を行う
+- [ ] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの保存拒否と自動削除なしを計測する
+- [ ] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backup対象外として計測範囲から除外する
 
 ## 対象外
 
@@ -25,7 +27,9 @@
 ## 受け入れ条件
 
 - [ ] 承認済み容量と閾値で結果を判定できる
-- [ ] 2GBが不合格なら、4GBまたはQuota変更を比較して記録する
+- [ ] B-04のQuota超過で新規保存を拒否し、完了必須Artifactを保存できないTaskを完了扱いにしない
+- [ ] 2 GBが不合格なら、B-04のQuotaを変えず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する
+- [ ] 4 GBでも不合格、または同一Instanceを安全に変更できない場合は、B-07を`OPEN`へ戻して再決定する
 - [ ] Runner起動だけで重い解析を始めない
 
 ## 検証
@@ -33,10 +37,13 @@
 - [ ] Load Test
 - [ ] Soak Test
 - [ ] 再起動とMemory圧迫のTest
+- [ ] B-04のQuota境界、拒否、自動削除なし、Backup対象外のLoad／Soak Test
 
 ## 実装メモ
 
-容量不足をApplicationの複雑化で隠さず、まずVPS構成またはQuotaを見直す。
+容量不足をApplicationの複雑化で隠さず、B-04の固定QuotaとB-07で承認したVPS構成を分けて記録する。2 GBの初期構成はUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円であり、Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。まず実測値をEvidence化する。
+
+Capacity試験ではS3 Standard東京（`ap-northeast-1`）のBackup世代、送信前暗号化、3成功世代保持も測定対象とするが、外部Resource、Account、Credential、Backup Dataの作成・Uploadは行わない。B-07の承認値と実際の契約・Resource操作は分離する。
 
 ## 分割済み子チケット
 

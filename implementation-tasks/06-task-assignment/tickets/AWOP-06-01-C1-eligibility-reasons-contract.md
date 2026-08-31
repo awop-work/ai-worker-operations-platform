@@ -16,7 +16,7 @@ Eligibility不成立を理由・解除者・解除手順付きで返し、IP-07A
 
 - [ ] 不足条件ごとの理由、次の操作者、解除条件を構造化する
 - [ ] 判定入力Versionを結果へ記録する
-- [ ] Capability失効、枠不足、Binding不一致、stale Versionを試験する
+- [ ] Assignee未設定、Role／Permission失効、枠不足、Binding不一致、stale Versionを試験する
 
 ## 受け入れ条件
 

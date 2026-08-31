@@ -11,14 +11,13 @@
 | AWOP-02-01 | GitHub OAuthとApplication Session | 10 | AWOP-01-02、AWOP-01-03、AWOP-01-06 | [AWOP-02-01](./tickets/AWOP-02-01.md) |
 | AWOP-02-02 | ProjectとMembership | 8 | AWOP-01-03、AWOP-01-04 | [AWOP-02-02](./tickets/AWOP-02-02.md) |
 | AWOP-02-03 | Roleと操作権限 | 7 | AWOP-02-02 | [AWOP-02-03](./tickets/AWOP-02-03.md) |
-| AWOP-02-04 | Work AreaとCapability | 8 | AWOP-02-02、AWOP-02-03 | [AWOP-02-04](./tickets/AWOP-02-04.md) |
 | AWOP-02-05 | Invite lifecycle | 10 | AWOP-02-01、AWOP-02-02、AWOP-02-03 | [AWOP-02-05](./tickets/AWOP-02-05.md) |
 | AWOP-02-06 | メール確認Code | 6 | AWOP-02-05 | [AWOP-02-06](./tickets/AWOP-02-06.md) |
 | AWOP-02-07 | Project Scope認可 | 7 | AWOP-02-01、AWOP-02-02、AWOP-02-03、AWOP-01-04 | [AWOP-02-07](./tickets/AWOP-02-07.md) |
-| AWOP-02-08 | Project退出とRole、Capability途中変更連携 | 4 | AWOP-02-04、AWOP-02-07、IP-13 Action Matrix | [AWOP-02-08](./tickets/AWOP-02-08.md) |
+| AWOP-02-08 | Project退出とRole／Permission途中変更連携 | 4 | AWOP-02-07、IP-13 Action Matrix | [AWOP-02-08](./tickets/AWOP-02-08.md) |
 | **合計** |  | **60** |  |  |
 
-6人日以上のAWOP-02-01〜AWOP-02-07は親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
+現行の6人日以上のTicketは親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。CANCELEDとなった旧親子Ticketは現行の作業対象に含めない。
 
 ## 分割済み子チケット
 
@@ -41,10 +40,6 @@
 | AWOP-02-03 | [AWOP-02-03-R1](./tickets/AWOP-02-03-R1-pr37-review-fixes.md) | 1 | AWOP-02-03-D1、D2、AWOP-10-16 |
 | AWOP-02-03 | [AWOP-02-03-D3](./tickets/AWOP-02-03-D3-api-db-integration.md) | 1 | AWOP-02-03-D2 |
 
-| AWOP-02-04 | [AWOP-02-04-D0](./tickets/AWOP-02-04-D0-work-area-capability-contract.md) | 2 | AWOP-02-02、AWOP-02-03 |
-| AWOP-02-04 | [AWOP-02-04-D1](./tickets/AWOP-02-04-D1-work-area-lifecycle-seed.md) | 2 | AWOP-02-04-D0、AWOP-02-03 |
-| AWOP-02-04 | [AWOP-02-04-D2](./tickets/AWOP-02-04-D2-capability-subset.md) | 2 | AWOP-02-04-D0、AWOP-02-04-D1 |
-| AWOP-02-04 | [AWOP-02-04-D3](./tickets/AWOP-02-04-D3-db-integration.md) | 2 | AWOP-02-04-D0、AWOP-02-04-D1、AWOP-02-04-D2 |
 | AWOP-02-05 | [AWOP-02-05-D0](./tickets/AWOP-02-05-D0-invite-persistence-contract.md) | 2 | AWOP-02-01、AWOP-02-02、AWOP-02-03-D0、W5 Schema統合 |
 | AWOP-02-05 | [AWOP-02-05-D1](./tickets/AWOP-02-05-D1-invite-lifecycle.md) | 2 | AWOP-02-05-D0、AWOP-02-03-D1、Invite Audit契約 |
 | AWOP-02-05 | [AWOP-02-05-D2](./tickets/AWOP-02-05-D2-invite-acceptance-transaction.md) | 3 | AWOP-02-05-D1、AWOP-02-03認可／Membership、AWOP-02-06検証Port |
@@ -60,10 +55,12 @@
 ## 推奨順
 
 1. AWOP-02-01-D0→D2→D3→D1の順で進め、AWOP-02-02とは並行できる。
-2. ProjectとMembershipの確定後にAWOP-02-03、続いてAWOP-02-04を進める。
+2. ProjectとMembershipの確定後にAWOP-02-03を進める。
 3. W6ではAWOP-02-05をD0→D1→D2→D3、AWOP-02-07をD0→D1／D2→D3で進める。各子の共有契約が未受入なら開始しない。
 4. AWOP-02-06はW7でD0→D1→D2の順に進め、Verification PortをAWOP-02-05-D2へ接続する。暗号、試行上限、Audit分類は先行Gateとする。
 5. IP-13のAction Matrix確定後にAWOP-02-08を結合する。
+
+旧Work Area／Capability親子TicketはCANCELEDとし、各Ticket本文の状態欄に履歴を残す。
 
 ## 領域外
 

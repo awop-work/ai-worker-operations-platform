@@ -13,7 +13,7 @@
 
 ## 対象
 
-- [ ] User、Role、Capability、Task、GateのFixtureを作る
+- [ ] User、Role、Permission、Task、GateのFixtureを作る
 - [ ] Local Git RemoteとDemo Repositoryを固定する
 - [ ] 実macOS RunnerとFake Runnerを切り替えられるようにする
 
