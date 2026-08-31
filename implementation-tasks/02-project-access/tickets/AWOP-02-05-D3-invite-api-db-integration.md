@@ -1,6 +1,6 @@
 # AWOP-02-05-D3: Invite API／DB Integration
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/02-project-access.md` 4.2、4.3、`requirements/09-interface-and-artifacts.md` 15.5、16.4
@@ -21,12 +21,13 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 - `src/app/api/invites/[token]/route.ts`
 - `src/app/api/invites/[token]/accept/route.ts`
 - `src/app/api/invites/[token]/decline/route.ts`
+- `src/auth/server-bootstrap.ts`のInvite route composition接続部分だけ
 - `tests/integration/awop-02-05-invite-lifecycle.test.ts`
 - `tsconfig.awop-02-05.json`
 - `implementation-tasks/summaries/AWOP-02-05-D3/`
 - `package.json`のAWOP-02-05専用Build／Test登録部分だけ
 
-共有Composition、共有Package登録、09-01の汎用API、09-07のMail、09-10のAudit Writerが必要になった場合は、実装を広げずCoordinatorへ返す。
+共有Package登録、09-01の汎用API、09-07のMail、09-10のAudit Writerが必要になった場合は、実装を広げずCoordinatorへ返す。Auth Server compositionのInvite route接続は本レビュー対応の正式Scopeとする。
 
 ## 受け入れ条件
 
@@ -35,6 +36,7 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 - [x] 専用DBでMigration、発行、再発行、取消し、拒否、期限境界、Issuer失効、Token再利用、同時受諾、Membership一件、Rollback、Cleanupを確認する
 - [x] Compiled Test discovery、Build、Lint、Typecheck、明示的DB opt-inを確認し、Skip／未実行／ErrorをPASSへ変換しない
 - [x] Token／Code／Project内DataをTest Log、Evidence、Mail payloadへ記録しない
+- [ ] Production composition rootが型付きInvite route依存を返し、exported Route handlerがcomposition経由で正常系を通ることを確認する
 
 ## 検証
 
@@ -42,6 +44,7 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 - [x] 専用`awop_test`のMigration／reset／Integration Test／Fixture Cleanup
 - [x] `npm run lint`、`npm run typecheck`、`npm run check:decisions`、`git diff --check`
 - [x] API／DBのCompiled Test入口が一度だけ登録され、他Groupの設定を上書きしないこと
+- [ ] Production composition経由のInvite Route smoke／Integration確認
 
 ## 対象外
 
