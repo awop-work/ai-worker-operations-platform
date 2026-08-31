@@ -1178,22 +1178,19 @@ function branchExists(
   branchName: string,
   runGit: GitCommandRunner,
 ): boolean {
-  try {
-    runGitCommand(
-      runGit,
-      ["show-ref", "--verify", "--quiet", "--", `refs/heads/${branchName}`],
-      repositoryRoot,
-    );
-    return true;
-  } catch (error: unknown) {
-    if (
-      error instanceof TaskWorktreeLifecycleError &&
-      error.code === TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE
-    ) {
-      return false;
-    }
-    throw error;
+  const expectedRef = `refs/heads/${branchName}`;
+  const output = runGitCommand(
+    runGit,
+    ["for-each-ref", "--format=%(refname)", "--", expectedRef],
+    repositoryRoot,
+  );
+  if (output.length === 0) {
+    return false;
   }
+  if (output !== expectedRef) {
+    return fail(TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE);
+  }
+  return true;
 }
 
 function hasMatchingTaskBranch(

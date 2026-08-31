@@ -13,6 +13,7 @@ import { test } from "node:test";
 
 import {
   TASK_WORKTREE_LIFECYCLE_BINDING_MISMATCH_CODE,
+  TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE,
   TASK_WORKTREE_LIFECYCLE_TASK_MISMATCH_CODE,
   TASK_WORKTREE_LIFECYCLE_TERMINAL_CODE,
   TaskWorktreeLifecycle,
@@ -238,6 +239,36 @@ test("rejects Task identity, Binding, and base Branch substitutions", () => {
   } finally {
     cleanupFixture(fixture, lifecycle, [taskId]);
     rmSync(alternateWorktreeRoot, { force: true, recursive: true });
+  }
+});
+
+test("fails closed when the branch probe fails before worktree add", () => {
+  const fixture = createFixture();
+  let branchProbeCalls = 0;
+  let worktreeAddCalls = 0;
+  const lifecycle = new TaskWorktreeLifecycle({
+    runGit: (args, cwd) => {
+      if (args[0] === "for-each-ref") {
+        branchProbeCalls += 1;
+        throw new Error("injected branch probe failure");
+      }
+      if (args[0] === "worktree" && args[1] === "add") {
+        worktreeAddCalls += 1;
+      }
+      return runGit(args, cwd);
+    },
+  });
+  const taskId = "task-branch-probe-failure";
+
+  try {
+    assert.throws(
+      () => lifecycle.prepare(input(fixture, taskId)),
+      expectLifecycleCode(TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE),
+    );
+    assert.equal(branchProbeCalls, 1);
+    assert.equal(worktreeAddCalls, 0);
+  } finally {
+    cleanupFixture(fixture, lifecycle, [taskId]);
   }
 });
 
