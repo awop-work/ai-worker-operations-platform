@@ -1,6 +1,6 @@
 # AWOP-02-06-D1: Confirmation Code Lifecycle
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21
@@ -16,21 +16,22 @@ D0の契約を使い、Codeの発行、再発行、最新世代、期限、試�
 
 - `src/control-server/confirmation-code/confirmation-code-lifecycle.ts`
 - `tests/unit/confirmation-code-lifecycle.test.ts`
+- `implementation-tasks/summaries/AWOP-02-06/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Invite状態、Membership、OAuth／Session、Mail Adapter、API、AuditEvent保存は変更しない。
 
 ## 受け入れ条件
 
-- [ ] 発行時のOpaque値と保存するDigestを分離し、再発行で旧世代を即時無効化する
-- [ ] `now < expiresAt`だけを有効とし、期限等値・期限後、旧世代、再利用、Identity不一致、試行上限超過を拒否する
-- [ ] 比較と消費を一回限りの条件付き更新へ渡し、同じ入力を二度成功させない
-- [ ] Error、Log、Audit IntentへCode、Email、Project内Data、Raw入力を含めない
+- [x] 発行時のOpaque値と保存するDigestを分離し、再発行で旧世代を即時無効化する
+- [x] `now < expiresAt`だけを有効とし、期限等値・期限後、旧世代、再利用、Identity不一致、試行上限超過を拒否する
+- [x] 比較と消費を一回限りの条件付き更新へ渡し、同じ入力を二度成功させない
+- [x] Error、Log、Audit IntentへCode、Email、Project内Data、Raw入力を含めない
 
 ## 検証
 
-- [ ] 注入Clockによる期限直前・等値・直後のUnit Test
-- [ ] 旧世代、再利用、試行／再発行上限、比較・消費、同時呼出しモデル、非開示の否定Test
-- [ ] `npm run lint`、`npm run typecheck`、`git diff --check`
+- [x] 注入Clockによる期限直前・等値・直後のUnit Test
+- [x] 旧世代、再利用、試行／再発行上限、比較・消費、同時呼出しモデル、非開示の否定Test
+- [x] `npm run lint`、`npm run typecheck`、`git diff --check`
 
 ## 実装停止条件
 
