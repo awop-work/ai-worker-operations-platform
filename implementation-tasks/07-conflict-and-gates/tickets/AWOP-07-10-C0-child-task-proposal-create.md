@@ -15,7 +15,7 @@ Workerの追加責務要求をSupervisor経由の子Task Proposalへ変換し、
 ## 対象
 
 - [ ] WorkerからSupervisorへの子Task Proposalを定義する
-- [ ] 責務、Repository、Worktree、Capability、依存を分離する
+- [ ] 責務、Repository、Worktree、明示Assignee、依存を分離する
 - [ ] Contract内の子Taskを作成する
 - [ ] Contract外範囲をRequester再承認へ送る
 

@@ -15,7 +15,7 @@ stale Version、deadlock、途中例外、重複RequestでTransactionが部分�
 ## 対象
 
 - [ ] deadlock retryを試験する
-- [ ] stale Capability／Queue／Conflict Versionを試験する
+- [ ] stale Assignee／Role／Permission、Queue、Conflict Versionを試験する
 - [ ] 途中例外と重複Requestを試験する
 - [ ] rollback後の最新拒否理由を検証する
 

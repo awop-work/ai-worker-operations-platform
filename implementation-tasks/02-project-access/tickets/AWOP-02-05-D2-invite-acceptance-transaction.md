@@ -34,7 +34,7 @@ AWOP-02-03のMembership Repository、OAuth／Session、確認Codeの所有ファ
 
 ## 対象外
 
-確認Codeの生成／Hash／10分期限／試行制限、OAuth、Session、既存Membership Repositoryの変更、API、Mail、UI、Capability、Runner、Map、Human Gate、横断E2E、Audit Writer。
+確認Codeの生成／Hash／10分期限／試行制限、OAuth、Session、既存Membership Repositoryの変更、API、Mail、UI、Runner、Map、Human Gate、横断E2E、Audit Writer。
 
 ## 実装停止条件
 

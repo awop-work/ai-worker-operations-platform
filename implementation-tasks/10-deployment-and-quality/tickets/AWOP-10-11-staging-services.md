@@ -10,7 +10,7 @@
 
 ## 目的
 
-StagingのHTTPS入口の後段へ、Web、Controller、DB、Artifactを安全に配置する。
+StagingのHTTPS入口の後段へ、B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 24.04 LTS、Web、Controller、DB、Artifactを安全に配置する。
 
 ## 対象
 
@@ -21,14 +21,14 @@ StagingのHTTPS入口の後段へ、Web、Controller、DB、Artifactを安全に
 ## 対象外
 
 - HTTPS入口、TLS更新、Caddy設定の変更
-- 契約先の決定前の外部Resource作成、複数VPS、Kubernetes
+- B-07承認だけを根拠にした契約、外部Resource作成、Credential発行、Data送信、複数VPS、Kubernetes
 
 ## 受け入れ条件
 
 - [ ] HTTPS入口経由でWebとControllerへ接続できる
 - [ ] DBとArtifactへInternetから直接接続できない
 - [ ] Controllerが一台だけActiveになることを構成検査で確認できる
-- [ ] 外部Resource作成前に対象、設定、送信データの承認記録を確認できる
+- [ ] 外部Resource作成前に、B-07の構成・価格・Data配置と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
 
 ## 検証
 
@@ -38,4 +38,4 @@ StagingのHTTPS入口の後段へ、Web、Controller、DB、Artifactを安全に
 
 ## 実装メモ
 
-AWOP-10-10の入口と親チケットの一台VPS構成を再利用する。DBやArtifactを公開するための追加Proxy、Cluster、Object Storage Adapterは作らない。
+AWOP-10-10の入口と親チケットの一台VPS構成を再利用する。Application、PostgreSQL、Artifact VolumeのData配置国は日本とし、DBやArtifactを公開するための追加Proxy、Cluster、Object Storage Adapterは作らない。VPS外BackupはB-07承認済みのAmazon S3 Standard東京（`ap-northeast-1`）を使う方針だが、Bucket作成、IAM・Credential発行、Backup Data Uploadは本Ticketで実行しない。

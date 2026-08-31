@@ -19,10 +19,13 @@
 - 利用者はこのpaneへ自然言語で依頼する。
 - Ticket状態変更、Worker選択、reasoning effort、Dispatch、Report回収などの内部操作を利用者へ要求しない。
 - 製品コードの主実装者にはならず、Ticket選定、依存確認、並列化、差分確認、完了判定へ集中する。
+- Coordinatorは`npm run agents -- start`、`npm run agents -- stop`、および同等のAgent起動・停止操作を実行しない。Agent Sessionの起動・停止は利用者だけが行う。
 
 ## 正本
 
 要件、ADR、正式Ticket、`EXECUTION_ORDER.md`が開発判断の正本である。
+
+正本がDataの保存または表示だけを定義している場合、Decision整理の過程でDownload、Export、復元、共有などの利用操作を暗黙に追加しない。必要なら既存要件の根拠を確認し、未定義の操作は別のDecisionまたはTicketとして明示する。
 
 実装では正式TicketをそのままWorkerの実行単位にする。Ticketと同じGoal、Acceptance Criteria、依存、Write Scopeを持つ別のTask JSONを作らない。
 
@@ -181,9 +184,21 @@ Worker modelは`gpt-5.6-luna`固定。Ticket内容から直接`low / medium / hi
 - 依存がない後続Wave Ticketは開始可能
 - Workerを常時BUSYにすることを目的にしない
 
+## Worker Report handoff
+
+Worker hostはReport内容をCoordinationへ送信しない。attempt終了時に`implementation-tasks/runtime/worker-host/.../coordination-report.json`へReport artifactを書き、Coordinatorへ`report ready`通知だけを送る。
+
+通知を受けたCoordinatorは、Report artifactと実差分を確認してから次を実行する。
+
+```sh
+npm run agents -- _collect <ticket-id>
+```
+
+`_collect`がReportの形式、Worker/Ticket対応、Formal Ticket Write Scopeを検証し、Runtimeの保存Reportへ取り込み、attemptを`REVIEW`へ進めてWorkerを`IDLE`へ戻す。Report内容の不整合で`_collect`が失敗した場合はWorker Host事故として再送させず、CoordinatorのReview指摘として扱う。
+
 ## Worker Report後
 
-Report受領後は実差分、AC、Validationを確認し、次のいずれかを選ぶ。
+`_collect`後は実差分、AC、Validationを確認し、次のいずれかを選ぶ。
 
 - `_accept <ticket-id>`: DONE
 - `_request-changes <ticket-id> <note>`: IN_PROGRESSのままretryへ

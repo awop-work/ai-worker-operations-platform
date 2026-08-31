@@ -1,4 +1,4 @@
-# AWOP-06-04-C0: Task Group全件予約Transaction
+# AWOP-06-04-C0: 子Task担当と受領Transaction
 
 - 状態：TODO
 - 優先度：P0
@@ -10,21 +10,22 @@
 
 ## 目的
 
-Task Group全子TaskのEligibility、Capability、Bindingを同一Transactionで再確認し、同一Assigneeへ全件予約する。
+Task Groupを単一担当としてClaimせず、各子Taskの明示Assignee、Eligibility、Bindingを受領Transactionで確認する。
 
 ## 対象
 
-- [ ] Groupと全子TaskのEligibility再判定
-- [ ] 一体変更CapabilityとRepository Binding確認
-- [ ] 全子TaskのAssignee予約
-- [ ] 先頭TaskのClaim、Lease、Reservation、Execution作成
-- [ ] 一子Task失敗時の全件rollback
+- [ ] Groupは単一Assigneeを持たない境界を確認する
+- [ ] 各子Taskの明示Assignee、Membership、Role／Permission、依存、競合を再判定する
+- [ ] 各子TaskのRepository／Runner Bindingを確認する
+- [ ] 子TaskごとにClaim、Lease、Reservation、Executionを作成する
+- [ ] 一子Taskの失敗時にその子Taskの副作用をRollbackする
 
 ## 受け入れ条件
 
-- [ ] 全子Taskを同じAssigneeへ予約できる場合だけ成功する
-- [ ] 一子Taskでも条件不成立なら全件失敗する
-- [ ] 子Taskごとの独立Transactionを順番に実行しない
+- [ ] 各子Taskに別のAssigneeを設定でき、同じAssigneeも設定できる
+- [ ] 明示Assignee未設定、Viewer、または条件不成立の子Taskは受領できない
+- [ ] Groupの単一Assigneeや暗黙の一括割当を作成しない
+- [ ] 子Taskごとの受領結果と理由を独立して記録する
 
 ## 検証
 

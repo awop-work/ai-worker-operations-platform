@@ -50,8 +50,8 @@ Local RunnerはBrowser認証の経路に参加せず、OAuth Token、Session mat
 | D1／D2／D3 → Audit／Log | 固定理由Code、既存のCorrelation、必要最小限の安全なmetadata | State、Session material、Cookie、OAuth Token、Credential、Provider response、callback queryの値 |
 
 Project認可はApplication Sessionの発行時だけで完了させない。
-Control Serverは各操作でUserのSession、対象ProjectのMembership、Role、Capabilityを再確認する。
-RoleまたはCapabilityの変更は、IP-02とAction Matrixの契約に従って新しい操作の拒否、継続、停止を判定し、Application Session全体を一律に失効させない。
+Control Serverは各操作でUserのSession、対象ProjectのMembership、Role／Permissionを再確認する。
+RoleまたはPermissionの変更は、IP-02とAction Matrixの契約に従って新しい操作の拒否、継続、停止を判定し、Application Session全体を一律に失効させない。
 
 ## OAuth Stateの契約
 
@@ -176,7 +176,7 @@ Sessionが存在しない、期限切れ、または既に失効している場�
 Logoutは同じRequestの再送で新しいSessionや副作用を作らない。
 
 Account境界の変更や明示的なSecurity revocationは、対象Sessionを失効させる。
-Projectからの離脱やRole、Capabilityの変更は、対象Projectの再認可と実行中処理の安全停止を通じて扱う。
+Projectからの離脱やRole、Permissionの変更は、対象Projectの再認可と実行中処理の安全停止を通じて扱う。
 これらの変更だけを理由に、他Projectへの権限を持つApplication Session全体を一律に失効させない。
 
 ### Restore後の失効境界

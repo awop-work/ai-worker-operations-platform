@@ -371,22 +371,40 @@ function commandBegin(workerIdArg: string | undefined): void {
   });
 }
 
-function commandReport(workerIdArg: string | undefined, reportPath: string | undefined): void {
-  if (!workerIdArg || !reportPath) throw new Error("usage: _report <worker-id> <report.json>");
-  requireActor(workerIdArg);
-  const workerId = requireWorkerId(workerIdArg);
-  let ticketId = "";
+function pendingWorkerReportPath(attempt: AttemptRecord): string {
+  if (!attempt.assigned_worker) throw new Error(`${attempt.ticket_id} has no assigned worker`);
+  return join(
+    runtime,
+    "worker-host",
+    attempt.assigned_worker,
+    attempt.ticket_id,
+    `attempt-${String(attempt.attempt).padStart(2, "0")}`,
+    "coordination-report.json",
+  );
+}
+
+function commandCollect(ticketIdArg: string | undefined): void {
+  requireActor(COORDINATOR_ID);
+  if (!ticketIdArg) throw new Error("usage: _collect <ticket-id>");
+  let workerId: WorkerId = "worker-1";
   let outcome = "";
 
   withLock(() => {
     const state = loadState();
-    const report = validateReport(JSON.parse(readFileSync(resolve(reportPath), "utf8")) as unknown);
-    if (report.worker_id !== workerId) throw new Error("report.worker_id does not match command worker");
-    const attempt = requireAttempt(state, report.ticket_id);
-    if (attempt.assigned_worker !== workerId) throw new Error(`${attempt.ticket_id} is not assigned to ${workerId}`);
+    const attempt = requireAttempt(state, ticketIdArg);
+    if (!attempt.assigned_worker) throw new Error(`${attempt.ticket_id} has no assigned worker`);
+    workerId = attempt.assigned_worker;
     if (!["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
-      throw new Error(`${attempt.ticket_id} cannot report from ${attempt.phase}`);
+      throw new Error(`${attempt.ticket_id} cannot collect a report from ${attempt.phase}`);
     }
+
+    const pendingReportPath = pendingWorkerReportPath(attempt);
+    if (!existsSync(pendingReportPath)) {
+      throw new Error(`worker report is not ready for ${attempt.ticket_id}`);
+    }
+    const report = validateReport(JSON.parse(readFileSync(pendingReportPath, "utf8")) as unknown);
+    if (report.worker_id !== workerId) throw new Error("report.worker_id does not match assigned worker");
+    if (report.ticket_id !== attempt.ticket_id) throw new Error("report.ticket_id does not match active attempt");
 
     const formalTicket = loadTicket(attempt.ticket_path, root);
     for (const path of report.changed_paths) {
@@ -398,28 +416,22 @@ function commandReport(workerIdArg: string | undefined, reportPath: string | und
       }
     }
 
-    const submittedAt = now();
+    const collectedAt = now();
     const reportFile = join(
       reportsDir,
       attempt.ticket_id,
       `attempt-${String(attempt.attempt).padStart(2, "0")}.json`,
     );
-    atomicWriteJson(reportFile, { ...report, attempt: attempt.attempt, submitted_at: submittedAt });
+    atomicWriteJson(reportFile, { ...report, attempt: attempt.attempt, submitted_at: collectedAt });
     attempt.last_report = relative(runtime, reportFile).replaceAll("\\", "/");
     attempt.outcome = report.result;
     attempt.phase = "REVIEW";
-    attempt.updated_at = submittedAt;
+    attempt.updated_at = collectedAt;
     releaseWorker(state, workerId, attempt.ticket_id);
     saveState(state);
-    ticketId = attempt.ticket_id;
     outcome = report.result;
-    console.log(`${ticketId} attempt -> REVIEW outcome=${outcome}; ${workerId} is IDLE`);
+    console.log(`${attempt.ticket_id} report collected -> REVIEW outcome=${outcome}; ${workerId} is IDLE`);
   });
-
-  notifyAgent(
-    COORDINATOR_ID,
-    `${workerId} reported ${ticketId} outcome=${outcome}. Ticket status remains IN_PROGRESS until Coordinator acceptance or explicit block/cancel.`,
-  );
 }
 
 function resolveTicketPath(ticketId: string, state: CoordinationState): string {
@@ -559,7 +571,7 @@ function printUsage(): void {
   _ready <ticket.md>
   _dispatch <ticket.md> [none|local-test-db]
   _begin <worker-id>
-  _report <worker-id> <report.json>
+  _collect <ticket-id>
   _accept <ticket-id>
   _request-changes <ticket-id> <note>
   _block <ticket-id> <reason>
@@ -576,7 +588,7 @@ export function main(argv = process.argv.slice(2)): void {
       case "_ready": commandReady(args[0]); break;
       case "_dispatch": commandDispatch(args[0], args[1]); break;
       case "_begin": commandBegin(args[0]); break;
-      case "_report": commandReport(args[0], args[1]); break;
+      case "_collect": commandCollect(args[0]); break;
       case "_accept": commandAccept(args[0]); break;
       case "_request-changes": commandRequestChanges(args[0], args.slice(1).join(" ")); break;
       case "_block": commandBlock(args[0], args.slice(1).join(" ")); break;
