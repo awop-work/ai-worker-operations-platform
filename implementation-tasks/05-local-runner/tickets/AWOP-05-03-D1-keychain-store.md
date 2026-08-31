@@ -1,6 +1,6 @@
 # AWOP-05-03-D1: Keychain Credential Store
 
-- 状態：TODO
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6
