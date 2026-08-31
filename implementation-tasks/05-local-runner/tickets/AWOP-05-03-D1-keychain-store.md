@@ -1,6 +1,6 @@
 # AWOP-05-03-D1: Keychain Credential Store
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6
@@ -16,6 +16,7 @@ D0のitem identityだけを使い、macOS Keychainへの保存、取得、atomic
 
 - `src/local-runner/keychain-credential-store.ts`
 - `tests/unit/awop-05-03-keychain-store.test.ts`
+- `implementation-tasks/summaries/AWOP-05-03/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 ## 対象
 
@@ -29,13 +30,13 @@ expiry／renewal／revokeのPolicy、Runner ID再発行、Project認可、Transp
 
 ## 受け入れ条件
 
-- [ ] CredentialはKeychain以外に永続化しない
-- [ ] locked／missing／access deniedとCleanup失敗をfail-closedに扱う
-- [ ] Credential値、query、OS Error詳細をLog／Error／Summaryへ出さない
+- [x] CredentialはKeychain以外に永続化しない
+- [x] locked／missing／access deniedとCleanup失敗をfail-closedに扱う
+- [x] Credential値、query、OS Error詳細をLog／Error／Summaryへ出さない
 
 ## 検証
 
-- [ ] Unit Test：fake／fault injectionによるsave／get／update／delete、二重更新、部分失敗、locked／missing、Cleanup失敗
+- [x] Unit Test：fake／fault injectionによるsave／get／update／delete、二重更新、部分失敗、locked／missing、Cleanup失敗
 
 ## 実装停止Gate
 
