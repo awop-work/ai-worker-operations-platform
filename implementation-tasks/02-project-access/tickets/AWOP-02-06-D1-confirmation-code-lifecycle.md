@@ -1,6 +1,6 @@
 # AWOP-02-06-D1: Confirmation Code Lifecycle
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21

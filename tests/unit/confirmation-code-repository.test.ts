@@ -23,6 +23,7 @@ import {
 import {
   CONFIRMATION_CODE_REPOSITORY_INPUT_INVALID_CODE,
   CONFIRMATION_CODE_REPOSITORY_INVARIANT_VIOLATION_CODE,
+  CONFIRMATION_CODE_REPOSITORY_STORE_UNAVAILABLE_CODE,
   ConfirmationCodeRepositoryError,
   createConfirmationCodeRepository,
   type ConfirmationCodeRepositoryPort,
@@ -95,6 +96,7 @@ class MemoryConfirmationCodeClient {
   > = [];
   transactionCalls = 0;
   lastTransactionIsolation: Prisma.TransactionIsolationLevel | undefined;
+  createFailure: unknown;
 
   readonly confirmationCode = {
     create: async ({
@@ -103,6 +105,11 @@ class MemoryConfirmationCodeClient {
       data: Prisma.ConfirmationCodeUncheckedCreateInput;
     }>): Promise<PrismaConfirmationCode> => {
       this.createCalls.push({ data });
+      if (this.createFailure !== undefined) {
+        const failure = this.createFailure;
+        this.createFailure = undefined;
+        throw failure;
+      }
       const issuedAt = toDate(data.issuedAt);
       const row: PrismaConfirmationCode = {
         confirmationCodeId: data.confirmationCodeId,
@@ -671,4 +678,56 @@ test("failed attempts consume five slots and end in EXHAUSTED", async () => {
     "REVOKED",
     "EXPIRED",
   ]);
+});
+
+test("withTransaction rolls back revocation when replacement issuance fails", async () => {
+  const client = new MemoryConfirmationCodeClient();
+  const clock = createClock();
+  const context = createProjectContext("project-a");
+  const repo = createConfirmationCodeRepository(client.asPrismaClient(), {
+    now: clock.now,
+    environment: "test",
+  });
+  const previous = await repo.issue(issueInput(context));
+  client.createFailure = new Error("simulated replacement issuance failure");
+
+  await assert.rejects(
+    () =>
+      repo.withTransaction(async (transactionRepository) => {
+        const revoked = await transactionRepository.revoke({
+          projectContext: context,
+          confirmationCodeId: previous.confirmationCodeId,
+          expectedVersion: previous.version,
+        });
+        assert.equal(revoked?.status, "REVOKED");
+        await transactionRepository.issue(
+          issueInput(context, {
+            generation: 2,
+            materialDigest: "b".repeat(64),
+          }),
+        );
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof ConfirmationCodeRepositoryError);
+      assert.equal(error.code, CONFIRMATION_CODE_REPOSITORY_STORE_UNAVAILABLE_CODE);
+      return true;
+    },
+  );
+
+  const restored = await repo.read({
+    projectContext: context,
+    confirmationCodeId: previous.confirmationCodeId,
+  });
+  assert.equal(restored?.status, "PENDING");
+  assert.equal(restored?.version, previous.version);
+  assert.equal(
+    await repo.findByGeneration({
+      projectContext: context,
+      inviteId: previous.inviteId,
+      generation: 2,
+    }),
+    null,
+  );
+  assert.equal(client.transactionCalls, 1);
+  assert.equal(client.lastTransactionIsolation, "Serializable");
 });
