@@ -62,12 +62,18 @@ function cloneRecord(record: ConfirmationCodeRecord): ConfirmationCodeRecord {
 class MemoryConfirmationCodeRepository implements ConfirmationCodeRepositoryPort {
   readonly records = new Map<string, ConfirmationCodeRecord>();
   readonly calls: string[] = [];
+  failNextIssue = false;
+  transactionCalls = 0;
   private nextId = 1;
 
   constructor(private readonly now: () => Date) {}
 
   async issue(input: Parameters<ConfirmationCodeRepositoryPort["issue"]>[0]) {
     this.calls.push("issue");
+    if (this.failNextIssue) {
+      this.failNextIssue = false;
+      throw new Error("simulated replacement issuance failure");
+    }
     const timestamp = this.now();
     const projectId = requireProjectContext(input.projectContext).projectId;
     const record: ConfirmationCodeRecord = Object.freeze({
@@ -97,6 +103,29 @@ class MemoryConfirmationCodeRepository implements ConfirmationCodeRepositoryPort
 
   async create(input: Parameters<ConfirmationCodeRepositoryPort["create"]>[0]) {
     return this.issue(input);
+  }
+
+  async withTransaction<T>(
+    operation: (
+      repository: ConfirmationCodeRepositoryPort,
+    ) => Promise<T>,
+  ): Promise<T> {
+    this.transactionCalls += 1;
+    const snapshot = new Map<string, ConfirmationCodeRecord>();
+    for (const [key, record] of this.records) {
+      snapshot.set(key, cloneRecord(record));
+    }
+    const nextId = this.nextId;
+    try {
+      return await operation(this);
+    } catch (error: unknown) {
+      this.records.clear();
+      for (const [key, record] of snapshot) {
+        this.records.set(key, record);
+      }
+      this.nextId = nextId;
+      throw error;
+    }
   }
 
   async read(input: Parameters<ConfirmationCodeRepositoryPort["read"]>[0]) {
@@ -291,6 +320,46 @@ test("reissue revokes the previous generation immediately and stops after three 
   const rejected = await service.reissue(issueInput());
   assert.equal(rejected.outcome, "REJECTED");
   assert.equal(repository.calls.filter((call) => call === "issue").length, 4);
+});
+
+test("reissue rolls back the previous generation when replacement issuance fails", async () => {
+  const clock = createClock();
+  const repository = new MemoryConfirmationCodeRepository(clock.now);
+  const service = lifecycle(repository, clock);
+  const first = await service.issue(issueInput());
+  assert.equal(first.outcome, "ISSUED");
+  if (first.outcome !== "ISSUED") return;
+
+  repository.failNextIssue = true;
+  await assert.rejects(
+    () => service.reissue(issueInput()),
+    (error: unknown) => {
+      assert.ok(error instanceof ConfirmationCodeLifecycleError);
+      assert.equal(
+        error.code,
+        "CONFIRMATION_CODE_LIFECYCLE_STORE_UNAVAILABLE",
+      );
+      assert.equal(error.message.includes("simulated"), false);
+      return true;
+    },
+  );
+
+  const restored = await repository.findByGeneration({
+    projectContext: PROJECT_CONTEXT,
+    inviteId: "invite-1",
+    generation: 1,
+  });
+  assert.equal(restored?.status, "PENDING");
+  assert.equal(restored?.version, 0);
+  assert.equal(
+    await repository.findByGeneration({
+      projectContext: PROJECT_CONTEXT,
+      inviteId: "invite-1",
+      generation: 2,
+    }),
+    null,
+  );
+  assert.equal(repository.transactionCalls, 1);
 });
 
 test("verification honors the strict expiry boundary, identity binding, and one-time consume", async () => {

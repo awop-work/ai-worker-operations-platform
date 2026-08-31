@@ -137,6 +137,16 @@ export interface ConfirmationCodeRepositoryPort {
   ): Promise<ConfirmationCodeRecord | null>;
 }
 
+/** Repository capability for composing mutations on one transaction. */
+export type ConfirmationCodeTransactionalRepositoryPort =
+  ConfirmationCodeRepositoryPort & {
+    withTransaction<T>(
+      operation: (
+        repository: ConfirmationCodeRepositoryPort,
+      ) => Promise<T>,
+    ): Promise<T>;
+  };
+
 type ConfirmationCodeTransactionOperation<T> = (
   transaction: Prisma.TransactionClient,
 ) => Promise<T>;
@@ -880,6 +890,37 @@ export class PrismaConfirmationCodeRepository
 
   async create(input: ConfirmationCodeIssueInput): Promise<ConfirmationCodeRecord> {
     return this.issue(input);
+  }
+
+  /**
+   * Compose lifecycle mutations without allowing the old generation to be
+   * committed if a replacement generation cannot be issued.
+   */
+  async withTransaction<T>(
+    operation: (
+      repository: ConfirmationCodeRepositoryPort,
+    ) => Promise<T>,
+  ): Promise<T> {
+    if (typeof operation !== "function") {
+      return failInput();
+    }
+
+    return this.runInTransaction(
+      async (transaction: Prisma.TransactionClient) => {
+        const transactionRepository = new PrismaConfirmationCodeRepository(
+          transaction,
+          {
+            now: this.now,
+            environment: this.expectedEnvironment,
+          },
+          async <T>(
+            nestedOperation: ConfirmationCodeTransactionOperation<T>,
+          ): Promise<T> => nestedOperation(transaction),
+        );
+        return operation(transactionRepository);
+      },
+      SERIALIZABLE_TRANSACTION_OPTIONS,
+    );
   }
 
   async read(input: ConfirmationCodeReadInput): Promise<ConfirmationCodeRecord | null> {

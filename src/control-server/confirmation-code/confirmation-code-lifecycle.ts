@@ -17,6 +17,7 @@ import {
   type ConfirmationCodeRecord,
 } from "@/src/control-server/confirmation-code/confirmation-code-contract.js";
 import type {
+  ConfirmationCodeTransactionalRepositoryPort,
   ConfirmationCodeRepositoryPort,
 } from "@/src/control-server/persistence/confirmation-code-repository.js";
 import { requireProjectContext } from "@/src/control-server/persistence/project-context.js";
@@ -417,6 +418,16 @@ function keyFailure(): never {
   return fail(CONFIRMATION_CODE_LIFECYCLE_KEY_UNAVAILABLE_CODE);
 }
 
+function hasTransactionCapability(
+  repository: ConfirmationCodeRepositoryPort,
+): repository is ConfirmationCodeTransactionalRepositoryPort {
+  try {
+    return typeof Reflect.get(repository, "withTransaction") === "function";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Domain lifecycle for issuing, reissuing, comparing, and consuming codes.
  * Persistence remains behind the D0 port; D2 can bind those calls to its
@@ -486,48 +497,67 @@ export class ConfirmationCodeLifecycle {
   ): Promise<IssuedConfirmationCode | ConfirmationCodeRejected> {
     const input = prepareIssueInput(value);
     return this.withInviteLock(input.inviteId, async () => {
-      let latest: ConfirmationCodeRecord | null;
+      const repository = this.repository;
       try {
-        latest = await this.repository.findLatest({
-          projectContext: input.projectContext,
-          inviteId: input.inviteId,
-        });
+        if (!hasTransactionCapability(repository)) {
+          return this.reissueWithinRepository(input, repository);
+        }
+        return await repository.withTransaction(
+          (transactionRepository) =>
+            this.reissueWithinRepository(input, transactionRepository),
+        );
       } catch (error: unknown) {
         return repositoryFailure(error);
       }
-      if (
-        latest === null ||
-        !sameIdentity(latest, input) ||
-        latest.generation >= CONFIRMATION_CODE_MAX_GENERATIONS
-      ) {
-        return rejected();
-      }
-
-      let revoked: ConfirmationCodeRecord | null;
-      try {
-        revoked = await this.repository.revoke({
-          projectContext: input.projectContext,
-          confirmationCodeId: latest.confirmationCodeId,
-          expectedVersion: latest.version,
-        });
-      } catch (error: unknown) {
-        return repositoryFailure(error);
-      }
-      if (
-        revoked === null ||
-        revoked.status !== "REVOKED" ||
-        !sameIdentity(revoked, input) ||
-        revoked.generation !== latest.generation ||
-        revoked.version !== latest.version + 1
-      ) {
-        return rejected();
-      }
-      return this.issueGeneration(
-        input,
-        latest.generation + 1,
-        "REISSUED",
-      );
     });
+  }
+
+  private async reissueWithinRepository(
+    input: PreparedIssueInput,
+    repository: ConfirmationCodeRepositoryPort,
+  ): Promise<IssuedConfirmationCode | ConfirmationCodeRejected> {
+    let latest: ConfirmationCodeRecord | null;
+    try {
+      latest = await repository.findLatest({
+        projectContext: input.projectContext,
+        inviteId: input.inviteId,
+      });
+    } catch (error: unknown) {
+      return repositoryFailure(error);
+    }
+    if (
+      latest === null ||
+      !sameIdentity(latest, input) ||
+      latest.generation >= CONFIRMATION_CODE_MAX_GENERATIONS
+    ) {
+      return rejected();
+    }
+
+    let revoked: ConfirmationCodeRecord | null;
+    try {
+      revoked = await repository.revoke({
+        projectContext: input.projectContext,
+        confirmationCodeId: latest.confirmationCodeId,
+        expectedVersion: latest.version,
+      });
+    } catch (error: unknown) {
+      return repositoryFailure(error);
+    }
+    if (
+      revoked === null ||
+      revoked.status !== "REVOKED" ||
+      !sameIdentity(revoked, input) ||
+      revoked.generation !== latest.generation ||
+      revoked.version !== latest.version + 1
+    ) {
+      return rejected();
+    }
+    return this.issueGeneration(
+      input,
+      latest.generation + 1,
+      "REISSUED",
+      repository,
+    );
   }
 
   async verify(
@@ -659,6 +689,7 @@ export class ConfirmationCodeLifecycle {
     input: PreparedIssueInput,
     generation: number,
     outcome: "ISSUED" | "REISSUED",
+    repository: ConfirmationCodeRepositoryPort = this.repository,
   ): Promise<IssuedConfirmationCode> {
     const code = generateConfirmationCode(this.randomBytesSource);
     let digest: string;
@@ -682,7 +713,7 @@ export class ConfirmationCodeLifecycle {
 
     let record: ConfirmationCodeRecord;
     try {
-      record = await this.repository.issue({
+      record = await repository.issue({
         projectContext: input.projectContext,
         inviteId: input.inviteId,
         canonicalEmail: input.canonicalEmail,
