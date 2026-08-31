@@ -57,7 +57,7 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-10-C0](./AWOP-09-10-C0-audit-event-append-only-store.md) | 5 | AWOP-13-07、AWOP-13-15、AWOP-02-07-D0 | IN_PROGRESS |
+| [AWOP-09-10-C0](./AWOP-09-10-C0-audit-event-append-only-store.md) | 5 | AWOP-13-07、AWOP-13-15、AWOP-02-07-D0 | DONE |
 | [AWOP-09-10-C1](./AWOP-09-10-C1-audit-ingress-search-auth.md) | 5 | C0、AWOP-02-07 | TODO |
 
 合計10人日。C0で共通Audit SchemaとAppend-only Storeを固定し、C1で必須Domain Event、Project権限付き検索、詳細取得を接続する。
