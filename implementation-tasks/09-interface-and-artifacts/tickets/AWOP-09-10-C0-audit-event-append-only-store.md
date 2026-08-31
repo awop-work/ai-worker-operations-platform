@@ -1,6 +1,6 @@
 # AWOP-09-10-C0: Audit Event Schema・Append-only Store
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -28,6 +28,7 @@
 - `tests/unit/audit-event-store.test.ts`
 - `tests/integration/awop-09-10-audit-event-store.test.ts`
 - `tsconfig.awop-09-10.json`
+- `tsconfig.repository-remaining.json`のAWOP-09-10 Source／Unit Test登録部分だけ
 - `package.json`の本Attemptで追加済みのAWOP-09-10専用scriptを除去し、開始前Snapshotへ戻す変更だけ
 - `implementation-tasks/summaries/AWOP-09-10-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
@@ -86,3 +87,4 @@
 - Worker Hostの`local-test-db` attempt-02は、既存Worker Hostプロセスへ`TEST_DATABASE_URL`が引き渡されていないため`blocked`となった。これは実行環境の受け渡し不備であり、Ticketの業務依存Blockerとは判定しない。Ticketは`IN_PROGRESS`のまま保持する。
 - Docker上の専用`awop_test`へCoordinator側でForward Migrationを適用し、C0のcompiled Integration Testを`RUN_DATABASE_INTEGRATION=1`で実行した結果、6件すべて成功、失敗・skipなしだった。Credential値は保存・記録していない。
 - Worker attemptのoutcomeが`completed`へ戻り、差分・AC・局所Validationを再確認するまで、`_accept`およびC1のdispatchは行わない。
+- 2026-08-31 UTC：PR #53レビューで、専用tsconfigのSource／Unit Testが通常Repository build／test入口から外れている指摘を受領した。専用Testを通常の`repository-remaining` compiled discoveryへ登録するFollow-upとして再開する。併せて、未確認のAC／Validation checkboxと親Ticket表の状態は受入Evidenceに基づき整合させる。
