@@ -1,6 +1,6 @@
 # AWOP-02-05-D3: Invite API／DB Integration
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/02-project-access.md` 4.2、4.3、`requirements/09-interface-and-artifacts.md` 15.5、16.4
@@ -23,6 +23,7 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 - `src/app/api/invites/[token]/decline/route.ts`
 - `tests/integration/awop-02-05-invite-lifecycle.test.ts`
 - `tsconfig.awop-02-05.json`
+- `implementation-tasks/summaries/AWOP-02-05-D3/`
 - `package.json`のAWOP-02-05専用Build／Test登録部分だけ
 
 共有Composition、共有Package登録、09-01の汎用API、09-07のMail、09-10のAudit Writerが必要になった場合は、実装を広げずCoordinatorへ返す。
