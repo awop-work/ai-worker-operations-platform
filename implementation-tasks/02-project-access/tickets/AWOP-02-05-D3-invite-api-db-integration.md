@@ -1,6 +1,6 @@
 # AWOP-02-05-D3: Invite API／DB Integration
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/02-project-access.md` 4.2、4.3、`requirements/09-interface-and-artifacts.md` 15.5、16.4
@@ -30,18 +30,18 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 
 ## 受け入れ条件
 
-- [ ] Browser Session、Project Membership／Role、Invite serviceの順にServer側で認可し、Client指定Project IDやRole文字列だけで認可しない
-- [ ] 参加前のToken Read／拒否／受諾応答は最小情報と安全なErrorだけを返し、Project名・存在・Project内Dataを推測可能にしない
-- [ ] 専用DBでMigration、発行、再発行、取消し、拒否、期限境界、Issuer失効、Token再利用、同時受諾、Membership一件、Rollback、Cleanupを確認する
-- [ ] Compiled Test discovery、Build、Lint、Typecheck、明示的DB opt-inを確認し、Skip／未実行／ErrorをPASSへ変換しない
-- [ ] Token／Code／Project内DataをTest Log、Evidence、Mail payloadへ記録しない
+- [x] Browser Session、Project Membership／Role、Invite serviceの順にServer側で認可し、Client指定Project IDやRole文字列だけで認可しない
+- [x] 参加前のToken Read／拒否／受諾応答は最小情報と安全なErrorだけを返し、Project名・存在・Project内Dataを推測可能にしない
+- [x] 専用DBでMigration、発行、再発行、取消し、拒否、期限境界、Issuer失効、Token再利用、同時受諾、Membership一件、Rollback、Cleanupを確認する
+- [x] Compiled Test discovery、Build、Lint、Typecheck、明示的DB opt-inを確認し、Skip／未実行／ErrorをPASSへ変換しない
+- [x] Token／Code／Project内DataをTest Log、Evidence、Mail payloadへ記録しない
 
 ## 検証
 
-- [ ] `npm run db:validate`
-- [ ] 専用`awop_test`のMigration／reset／Integration Test／Fixture Cleanup
-- [ ] `npm run lint`、`npm run typecheck`、`npm run check:decisions`、`git diff --check`
-- [ ] API／DBのCompiled Test入口が一度だけ登録され、他Groupの設定を上書きしないこと
+- [x] `npm run db:validate`
+- [x] 専用`awop_test`のMigration／reset／Integration Test／Fixture Cleanup
+- [x] `npm run lint`、`npm run typecheck`、`npm run check:decisions`、`git diff --check`
+- [x] API／DBのCompiled Test入口が一度だけ登録され、他Groupの設定を上書きしないこと
 
 ## 対象外
 
@@ -50,3 +50,9 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 ## 実装停止条件
 
 09-01またはCoordinator承認済みの最小API契約、09-10のInvite Audit分類、AWOP-02-06の確認Code検証Port、W5のSchema／Migration／Package登録が揃うまで、Route候補を正式Scopeへ変換しない。
+
+## Coordinator受入Evidence
+
+- Attempt-05でPR Buildの`.js`付きalias解決失敗を4つのD3 Route内で修正し、Web Build、Web Typecheck、対象Lint、Route smoke、Schema validation、`git diff --check`を確認した。
+- 最終Snapshot `390c501`で専用`awop_test`をMigration/resetし、Compiled D3 Integration Test 10件を明示opt-in実行して10件PASS、失敗0、Skip0、Fixture Cleanup完了を確認した。
+- PR #56の最終Head `390c501`でBuild、Lint、Typecheck、Unit Testがすべて成功した。Attempt-06で変更PathがD3 Write Scope内であることを再確認した。
