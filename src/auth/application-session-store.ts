@@ -25,7 +25,10 @@ export const HMAC_DIGEST_VERSION = 1 as const;
 export const APPLICATION_SESSION_ABSOLUTE_TTL_MS = 24 * 60 * 60 * 1000;
 export const APPLICATION_SESSION_IDLE_MINUTES = [30, 60, 120] as const;
 
-export type HmacPurpose = typeof APPLICATION_SESSION_HMAC_PURPOSE | "oauth-state";
+export type HmacPurpose =
+  | typeof APPLICATION_SESSION_HMAC_PURPOSE
+  | "oauth-state"
+  | "confirmation-code";
 export type IdleExpiryMinutes = (typeof APPLICATION_SESSION_IDLE_MINUTES)[number];
 export type HmacKeyMaterial = KeyObject | Uint8Array;
 
@@ -200,7 +203,8 @@ function assertHmacNamespace(namespace: HmacKeyNamespace): HmacKeyNamespace {
   const environment = assertEnvironment(namespace.environment);
   if (
     namespace.purpose !== APPLICATION_SESSION_HMAC_PURPOSE &&
-    namespace.purpose !== "oauth-state"
+    namespace.purpose !== "oauth-state" &&
+    namespace.purpose !== "confirmation-code"
   ) {
     throw new ApplicationSessionConfigurationError();
   }
