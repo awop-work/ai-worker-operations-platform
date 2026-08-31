@@ -1,0 +1,34 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "allowJs": false,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rootDir": ".",
+    "outDir": "dist/awop-02-05",
+    "sourceMap": false,
+    "declaration": false,
+    "incremental": false,
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "src/app/api/projects/[projectId]/invites/route.ts",
+    "src/app/api/projects/[projectId]/invites/[inviteId]/route.ts",
+    "src/app/api/invites/[token]/route.ts",
+    "src/app/api/invites/[token]/accept/route.ts",
+    "src/app/api/invites/[token]/decline/route.ts",
+    "tests/integration/awop-02-05-invite-lifecycle.test.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}
