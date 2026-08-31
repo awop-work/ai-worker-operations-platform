@@ -1,6 +1,6 @@
 # AWOP-03-04-D1: Task Contract Project Scope・Evidence・DB結合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.4、`requirements/13-decisions.md` A-05、A-16
@@ -23,12 +23,12 @@ D0のTask Contract SchemaをProject Scopeと永続化へ接続し、Repository�
 
 ## 対象
 
-- [ ] ContractをDBへ保存・取得する
-- [ ] 対象Repositoryが対象Projectへ属することを検査する
-- [ ] 参照EvidenceをProject Scope内で関連付ける
-- [ ] 許可範囲・禁止領域とProject参照を合わせて検証する
-- [ ] Project越境、Evidence越境を具体的な項目Errorとして返す
-- [ ] D0 SchemaとDBのIntegration Testを追加する
+- [x] ContractをDBへ保存・取得する
+- [x] 対象Repositoryが対象Projectへ属することを検査する
+- [x] 参照EvidenceをProject Scope内で関連付ける
+- [x] 許可範囲・禁止領域とProject参照を合わせて検証する
+- [x] Project越境、Evidence越境を具体的な項目Errorとして返す
+- [x] D0 SchemaとDBのIntegration Testを追加する
 
 ## 対象外
 
@@ -38,21 +38,21 @@ D0のTask Contract SchemaをProject Scopeと永続化へ接続し、Repository�
 
 ## 受け入れ条件
 
-- [ ] 対象Repositoryが対象Projectへ属する
-- [ ] Project外EvidenceをContractへ関連付けられない
-- [ ] 許可領域と禁止領域の矛盾を永続化前に拒否する
-- [ ] Contractと無関係な変更を許可範囲として解釈しない
+- [x] 対象Repositoryが対象Projectへ属する
+- [x] Project外EvidenceをContractへ関連付けられない
+- [x] 許可領域と禁止領域の矛盾を永続化前に拒否する
+- [x] Contractと無関係な変更を許可範囲として解釈しない
 
 ## 検証
 
-- [ ] DB Integration Test
-- [ ] Project越境、Evidence越境、範囲矛盾の否定Test
-- [ ] D0必須Schemaとの結合Test
-- [ ] 専用Local PostgreSQLでMigration適用済みの非Skip実行とFixture Cleanupを確認
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] `npm run build:repository-remaining`後、対象compiled Integration Testだけを実行
-- [ ] 対象Source／TestのESLint
-- [ ] `git diff --check`
+- [x] DB Integration Test
+- [x] Project越境、Evidence越境、範囲矛盾の否定Test
+- [x] D0必須Schemaとの結合Test
+- [x] 専用Local PostgreSQLでMigration適用済みの非Skip実行とFixture Cleanupを確認
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm run build:repository-remaining`後、対象compiled Integration Testだけを実行
+- [x] 対象Source／TestのESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -61,6 +61,7 @@ D0のSchemaを唯一のContract構造として再利用し、DB専用の別Schem
 ## Coordinator Review
 
 - Worker Hostのattempt-02は、既存Worker Hostプロセスへ`TEST_DATABASE_URL`が引き渡されていないため、Codex実行前に`blocked`となった。これは実行環境の受け渡し不備であり、Ticketの業務依存Blockerとは判定しない。Ticketは`IN_PROGRESS`のまま保持する。
-- Coordinator側で専用`awop_test`を使用し、`npm run build:repository-remaining`とcompiled D1 Integration Testを実行した。登録、Repository越境、Evidence越境、範囲矛盾、無関係Field推測禁止の5件がすべて成功し、失敗・skipはなかった。
-- Worker attemptのoutcomeが`completed`へ戻るか、Runtime attemptを失った状態で同じEvidenceを再確認できるまで、`_accept`は行わない。
+- Coordinator側で専用`awop_test`を使用し、現Headで`npm run build:repository-remaining`後のcompiled D1 Integration Test 6件を非Skip実行した。登録、Requester不一致、Repository越境、Evidence越境、範囲矛盾、無関係Field推測禁止が6/6成功し、失敗・skipはなかった。
+- Test後にD1 Fixtureの接頭辞を持つ`users`、`projects`、`requests`、`contract_roots`、`contract_versions`、`contract_repositories`、`evidence`の残存件数を確認し、すべて0件だった。
 - 2026-08-31 UTC：PR #54レビューで、ContractRootの`requesterUserId`と対象Requestの`requesterUserId`を永続化前に照合していないことが判明した。別Requesterの否定Integration Testを追加し、最新`main`との`tsconfig.repository-remaining.json`競合も解消する追補として再開する。
+- 2026-08-31 UTC：PR #54再レビューのDB Evidence指摘に対し、現Headで6件の専用`awop_test`非Skip成功とFixture Cleanupを確認した。Requester照合を含むD1 AC・検証を確認済みで、未解決Blockerはない。
