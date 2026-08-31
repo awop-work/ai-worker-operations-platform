@@ -418,6 +418,20 @@ function authorizationFor(
   return decision;
 }
 
+function forgedAuthorizationFor(
+  projectContext: ReturnType<typeof createProjectContext>,
+  actorId: string,
+): unknown {
+  return {
+    outcome: "ALLOWED",
+    principal: { actorKind: "USER", actorId },
+    projectContext,
+    operationKey: "TASK_EXECUTE",
+    recordProjectId: projectContext.projectId,
+    restoreGeneration: 0,
+  };
+}
+
 function authorizeInput(
   authorization: unknown,
   overrides: Record<string, unknown> = {},
@@ -515,6 +529,29 @@ test("re-authorizes and revokes with an atomic expected-version transition", asy
   );
   assert.equal(database.binding()?.status, "ALLOWED");
   assert.equal(database.binding()?.version, 2);
+});
+
+test("rejects a forged same-Project Owner decision before authorize or revoke side effects", async () => {
+  const { database, repository, projectContext } = fixture();
+  const forgedAuthorization = forgedAuthorizationFor(projectContext, OWNER_ID);
+
+  await assert.rejects(
+    repository.authorize(authorizeInput(forgedAuthorization)),
+    errorWithCode(REPOSITORY_RUNNER_BINDING_AUTHORIZATION_REQUIRED_CODE),
+  );
+  assert.equal(database.createCalls, 0);
+  assert.equal(database.repositoryRunnerBindings.size, 0);
+
+  const allowed = await repository.authorize(
+    authorizeInput(authorizationFor(projectContext, OWNER_ID)),
+  );
+  const beforeForgedRevoke = copyRow(database.binding()!);
+  await assert.rejects(
+    repository.revoke(revokeInput(forgedAuthorization, allowed.version)),
+    errorWithCode(REPOSITORY_RUNNER_BINDING_AUTHORIZATION_REQUIRED_CODE),
+  );
+  assert.equal(database.updateCalls, 0);
+  assert.deepEqual(database.binding(), beforeForgedRevoke);
 });
 
 test("rejects another user, another Project, and disabled parent records without a binding side effect", async () => {

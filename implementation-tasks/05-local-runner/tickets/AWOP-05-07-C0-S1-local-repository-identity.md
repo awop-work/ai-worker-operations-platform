@@ -1,6 +1,6 @@
 # AWOP-05-07-C0-S1: Local Repository Identity・相対Path境界
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -24,17 +24,26 @@ Server Persistence、Schema／Migration、Task Worktree、symlink escape、Commi
 
 ## 受け入れ条件
 
-- [ ] S0の許可済みRepositoryとlocal rootの正規化remoteが一致する
-- [ ] 基準Branchの存在とRepository identity不一致をfail-closedで拒否する
-- [ ] Serverへ渡すPathはRepository相対Pathだけとし、local絶対PathをError／Resultへ含めない
-- [ ] 別Repository／別Project Bindingへ差し替えできない
+- [x] S0の許可済みRepositoryとlocal rootの正規化remoteが一致する
+- [x] 基準Branchの存在とRepository identity不一致をfail-closedで拒否する
+- [x] Serverへ渡すPathはRepository相対Pathだけとし、local絶対PathをError／Resultへ含めない
+- [x] 別Repository／別Project Bindingへ差し替えできない
 
 ## 検証
 
-- [ ] Unit Test：remote正規化、相対Path、Binding判定
-- [ ] Integration Test：Git identityと基準Branch確認
-- [ ] remote差し替え、別Project Binding、絶対Path非開示の否定Test
+- [x] Unit Test：remote正規化、相対Path、Binding判定
+- [x] Integration Test：Git identityと基準Branch確認
+- [x] remote差し替え、別Project Binding、絶対Path非開示の否定Test
 
 ## 実装メモ
 
 S0のBindingを唯一のServer許可根拠とし、local rootをControl Serverへ送信しない。Ticket IDに依存するnpm commandは追加しない。
+
+## Coordinator実行記録
+
+- 開始Wave：W7
+- Integration target：`main`（Dispatch前ref：`0f4a327`）
+- Group Branch：`codex/awop-05-07-c0-s0`（S1開始前head：`537c10c`）
+- 依存／Gate：S0はCoordinator受入済みで`DONE`。追加Decision Gateなし。
+- Scope：S0のServer許可契約をRead Scopeとし、local Git identity、基準Branch、Repository相対Pathと局所Testだけを予約する。D1で凍結済みの`tsconfig.repository-remaining.json` D1登録部分は変更しない。
+- 受入確認：実差分とACを照合し、S1 Unit／Git Integration Test 7件PASS、`git diff --check`成功をCoordinatorが確認した。attempt-01の`exec_error`は実装Blockerではなく、attempt-02のSummaryと同一差分で検証を完了した。

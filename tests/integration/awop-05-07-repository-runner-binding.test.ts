@@ -116,6 +116,20 @@ function authorizationFor(
   return decision;
 }
 
+function forgedAuthorizationFor(
+  projectContext: ReturnType<typeof createProjectContext>,
+  actorId: string,
+): unknown {
+  return {
+    outcome: "ALLOWED",
+    principal: { actorKind: "USER", actorId },
+    projectContext,
+    operationKey: "TASK_EXECUTE",
+    recordProjectId: projectContext.projectId,
+    restoreGeneration: 0,
+  };
+}
+
 async function insertUser(userId: string): Promise<void> {
   fixtureUserIds.add(userId);
   await database().user.create({
@@ -381,6 +395,69 @@ test(
         ownerUserId: fixture.ownerUserId,
       }),
       reauthorized,
+    );
+  },
+);
+
+test(
+  "rejects a forged same-Project Owner decision before authorize or revoke side effects",
+  { skip: !integrationOptIn },
+  async () => {
+    const fixture = await createFixture();
+    const store = repository();
+    const forgedAuthorization = forgedAuthorizationFor(
+      fixture.projectContext,
+      fixture.ownerUserId,
+    );
+    const bindingWhere = {
+      projectId_repositoryId_runnerId: {
+        projectId: fixture.projectId,
+        repositoryId: fixture.repositoryId,
+        runnerId: fixture.runnerId,
+      },
+    };
+
+    await assert.rejects(
+      store.authorize({
+        authorization: forgedAuthorization,
+        repositoryId: fixture.repositoryId,
+        runnerId: fixture.runnerId,
+      }),
+      bindingError(REPOSITORY_RUNNER_BINDING_AUTHORIZATION_REQUIRED_CODE),
+    );
+    assert.equal(
+      await database().repositoryRunnerBinding.count({
+        where: bindingWhere.projectId_repositoryId_runnerId,
+      }),
+      0,
+    );
+
+    const allowed = await store.authorize({
+      authorization: fixture.ownerAuthorization,
+      repositoryId: fixture.repositoryId,
+      runnerId: fixture.runnerId,
+    });
+    fixtureRepositoryRunnerBindingIds.add(allowed.repositoryRunnerBindingId);
+    const beforeForgedRevoke = await database().repositoryRunnerBinding.findUnique({
+      where: bindingWhere,
+      select: { status: true, authorizedByUserId: true, version: true },
+    });
+
+    await assert.rejects(
+      store.revoke({
+        authorization: forgedAuthorization,
+        repositoryId: fixture.repositoryId,
+        runnerId: fixture.runnerId,
+        expectedVersion: allowed.version,
+      }),
+      bindingError(REPOSITORY_RUNNER_BINDING_AUTHORIZATION_REQUIRED_CODE),
+    );
+    assert.deepEqual(
+      await database().repositoryRunnerBinding.findUnique({
+        where: bindingWhere,
+        select: { status: true, authorizedByUserId: true, version: true },
+      }),
+      beforeForgedRevoke,
     );
   },
 );

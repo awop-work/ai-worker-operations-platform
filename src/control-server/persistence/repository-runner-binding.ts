@@ -5,6 +5,7 @@ import type {
 } from "@prisma/client";
 
 import {
+  evaluateProjectScope,
   PROJECT_SCOPE_ALLOWED_OUTCOME,
 } from "@/src/control-server/authorization/project-scope.js";
 import { parseProjectOperation } from "@/src/control-server/authorization/role-permissions-contract.js";
@@ -435,8 +436,9 @@ function parseAuthorization(value: unknown): PreparedAuthorization {
     return failAuthorization();
   }
 
+  const principalValue = requireOwnValue(input, "principal");
   const principal = readInput(
-    requireOwnValue(input, "principal"),
+    principalValue,
     new Set(["actorKind", "actorId"]),
   );
   const actorKind = requireOwnValue(principal, "actorKind");
@@ -448,11 +450,13 @@ function parseAuthorization(value: unknown): PreparedAuthorization {
     requireOwnValue(principal, "actorId"),
     "actorId",
   );
+  const projectContextValue = requireOwnValue(input, "projectContext");
   const projectContext = parseProjectScope(
-    requireOwnValue(input, "projectContext"),
+    projectContextValue,
   );
   const projectId = projectScopeWhere(projectContext).projectId;
-  parseProjectOperation(requireOwnValue(input, "operationKey"));
+  const operationKey = requireOwnValue(input, "operationKey");
+  parseProjectOperation(operationKey);
   const recordProjectId = parseIdentifier(
     requireOwnValue(input, "recordProjectId"),
     "recordProjectId",
@@ -460,7 +464,27 @@ function parseAuthorization(value: unknown): PreparedAuthorization {
   if (recordProjectId !== projectId) {
     return failAuthorization();
   }
-  parseRestoreGeneration(requireOwnValue(input, "restoreGeneration"));
+  const restoreGenerationValue = requireOwnValue(input, "restoreGeneration");
+  parseRestoreGeneration(restoreGenerationValue);
+
+  // The decision is an in-process capability. Re-evaluate its source fields
+  // through the Project Scope boundary so a structurally identical object
+  // with a copied actor ID cannot authorize a mutation.
+  const revalidated = evaluateProjectScope({
+    principal: principalValue,
+    projectContext: projectContextValue,
+    operationKey,
+    record: { projectId: recordProjectId },
+    restoreGeneration: restoreGenerationValue,
+    currentRestoreGeneration: restoreGenerationValue,
+  });
+  if (
+    revalidated.decision.outcome !== PROJECT_SCOPE_ALLOWED_OUTCOME ||
+    revalidated.decision.principal.actorKind !== actorKind ||
+    revalidated.decision.principal.actorId !== actorUserId
+  ) {
+    return failAuthorization();
+  }
 
   return Object.freeze({
     projectContext,
