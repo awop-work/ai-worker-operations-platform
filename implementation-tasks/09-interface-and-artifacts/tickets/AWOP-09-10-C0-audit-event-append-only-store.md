@@ -80,3 +80,9 @@
 ## 実装メモ
 
 初期リリースはPostgreSQLの追記Tableと必要なIndexに限定する。Event Busや分析基盤を追加せず、C1が各DomainのEventと検索を接続する。C0ではInviteの分類とAppend Portを契約として提供するが、Invite lifecycle自体は`AWOP-02-05-D1`が所有する。B-04のProject存続中保持をStoreの削除境界に反映する。B-07 Revision 1で外部Backup ProviderはAmazon S3 Standard東京（Region code `ap-northeast-1`）として選択済みだが、C0は外部操作を実行せず、選択条件の参照とAudit Storeの契約に限る。契約、Bucket／Resource作成、IAM・Credential発行、Backup Data Upload、外部設定変更は、対象Resource、送信Data、費用、副作用を示した個別明示承認後にだけ行う。
+
+## Coordinator Review
+
+- Worker Hostの`local-test-db` attempt-02は、既存Worker Hostプロセスへ`TEST_DATABASE_URL`が引き渡されていないため`blocked`となった。これは実行環境の受け渡し不備であり、Ticketの業務依存Blockerとは判定しない。Ticketは`IN_PROGRESS`のまま保持する。
+- Docker上の専用`awop_test`へCoordinator側でForward Migrationを適用し、C0のcompiled Integration Testを`RUN_DATABASE_INTEGRATION=1`で実行した結果、6件すべて成功、失敗・skipなしだった。Credential値は保存・記録していない。
+- Worker attemptのoutcomeが`completed`へ戻り、差分・AC・局所Validationを再確認するまで、`_accept`およびC1のdispatchは行わない。
