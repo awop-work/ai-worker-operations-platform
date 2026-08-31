@@ -9,6 +9,7 @@ import {
 import {
   KEYCHAIN_OPERATION_OK,
   KeychainCredentialStore,
+  KeychainCredentialStoreConfigurationError,
   type SecurityCommandRunner,
 } from "@/src/local-runner/keychain-credential-store.js";
 
@@ -30,6 +31,8 @@ const OTHER_IDENTITY = createKeychainItemIdentity({
 });
 const CREDENTIAL_A = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const CREDENTIAL_B = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
+const LOGIN_KEYCHAIN_PATH =
+  "/Users/test/Library/Keychains/login.keychain-db";
 
 type Command = Readonly<{
   args: readonly string[];
@@ -40,11 +43,49 @@ class FakeSecurityRunner implements SecurityCommandRunner {
   readonly commands: Command[] = [];
   credential: string | undefined;
   failure: "locked" | "denied" | "missing" | "cleanup" | "unknown" | undefined;
+  loginKeychainPath = LOGIN_KEYCHAIN_PATH;
+  loginKeychainFailure:
+    | "unavailable"
+    | "malformed"
+    | "mismatch"
+    | "stderr"
+    | undefined;
   failUpdateWithoutMutation = false;
 
   run(args: readonly string[], stdin?: string) {
     this.commands.push({ args: [...args], stdin });
     const command = args[0];
+    if (command === "login-keychain") {
+      if (this.loginKeychainFailure === "unavailable") {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr: "login keychain unavailable: operating system detail",
+        };
+      }
+      if (this.loginKeychainFailure === "malformed") {
+        return { exitCode: 0, stdout: "not-a-keychain\n", stderr: "" };
+      }
+      if (this.loginKeychainFailure === "mismatch") {
+        return {
+          exitCode: 0,
+          stdout: "/Users/test/Library/Keychains/other.keychain-db\n",
+          stderr: "",
+        };
+      }
+      if (this.loginKeychainFailure === "stderr") {
+        return {
+          exitCode: 0,
+          stdout: `${this.loginKeychainPath}\n`,
+          stderr: "unexpected operating system detail",
+        };
+      }
+      return {
+        exitCode: 0,
+        stdout: `${this.loginKeychainPath}\n`,
+        stderr: "",
+      };
+    }
     if (this.failure !== undefined) {
       const failure = this.failure;
       if (failure === "missing" && command === "find-generic-password") {
@@ -117,6 +158,14 @@ function assertFailure(
   });
 }
 
+function operationCommands(runner: FakeSecurityRunner): readonly Command[] {
+  return runner.commands.filter(({ args }) => args[0] !== "login-keychain");
+}
+
+function assertUsesResolvedLoginKeychain(command: Command): void {
+  assert.equal(command.args.at(-1), LOGIN_KEYCHAIN_PATH);
+}
+
 test("save/get use D0 identity and send credential only through stdin", () => {
   const runner = new FakeSecurityRunner();
   const keychain = store(runner);
@@ -131,10 +180,14 @@ test("save/get use D0 identity and send credential only through stdin", () => {
     value: CREDENTIAL_A,
   });
 
-  const save = runner.commands[0];
+  const save = operationCommands(runner).find(
+    ({ args }) => args[0] === "add-generic-password",
+  );
+  assert.ok(save);
   assert.equal(save.args[0], "add-generic-password");
   assert.equal(save.args.includes(CREDENTIAL_A), false);
   assert.equal(save.stdin, `${CREDENTIAL_A}\n`);
+  assertUsesResolvedLoginKeychain(save);
   assert.deepEqual(save.args.slice(0, 6), [
     "add-generic-password",
     "-a",
@@ -170,7 +223,43 @@ test("update preflights one exact item and changes it atomically", () => {
   assert.ok(update);
   assert.equal(update.args.includes(CREDENTIAL_B), false);
   assert.equal(update.stdin, `${CREDENTIAL_B}\n`);
+  assertUsesResolvedLoginKeychain(update);
   assert.equal(runner.commands.filter(({ args }) => args[0] === "delete-generic-password").length, 0);
+});
+
+test("all CRUD commands explicitly target the resolved Login Keychain", () => {
+  const runner = new FakeSecurityRunner();
+  const keychain = store(runner);
+
+  assert.deepEqual(keychain.save(IDENTITY, CREDENTIAL_A), {
+    ok: true,
+    status: KEYCHAIN_OPERATION_OK,
+  });
+  assert.equal(keychain.get(IDENTITY).ok, true);
+  assert.equal(keychain.update(IDENTITY, CREDENTIAL_B).ok, true);
+  assert.equal(keychain.delete(IDENTITY).ok, true);
+
+  const resolver = runner.commands.find(
+    ({ args }) => args[0] === "login-keychain",
+  );
+  assert.ok(resolver);
+  assert.deepEqual(resolver.args, ["login-keychain", "-d", "user"]);
+
+  const operations = operationCommands(runner);
+  assert.deepEqual(
+    operations.map(({ args }) => args[0]),
+    [
+      "add-generic-password",
+      "find-generic-password",
+      "find-generic-password",
+      "add-generic-password",
+      "delete-generic-password",
+    ],
+  );
+  for (const operation of operations) {
+    assertUsesResolvedLoginKeychain(operation);
+    assert.equal(operation.args.includes("default"), false);
+  }
 });
 
 test("update and delete never create or remove an item when it is missing", () => {
@@ -237,7 +326,7 @@ test("wrong identity and malformed credential fail closed without a command", ()
 
   assertFailure(keychain.save(wrongOwner, CREDENTIAL_A), "CREDENTIAL_UNAVAILABLE");
   assertFailure(keychain.save(IDENTITY, "credential-not-valid"), "CREDENTIAL_UNAVAILABLE");
-  assert.equal(runner.commands.length, 0);
+  assert.equal(operationCommands(runner).length, 0);
 });
 
 test("malformed output and unknown backend errors never expose values or OS details", () => {
@@ -264,12 +353,45 @@ test("store rejects an invalid policy and never accepts an arbitrary runner", ()
     () => new KeychainCredentialStore(BINDING, {}, KEYCHAIN_ACCESS_POLICY),
     /Keychain is unavailable/u,
   );
+  assert.throws(
+    () =>
+      new KeychainCredentialStore(BINDING, runner, {
+        ...KEYCHAIN_ACCESS_POLICY,
+        keychain: "default",
+      }),
+    (error: unknown) => error instanceof KeychainCredentialStoreConfigurationError,
+  );
+  assert.equal(runner.commands.length, 0);
+});
+
+test("Login Keychain resolution failure or mismatch stops without default fallback", () => {
+  for (const failure of [
+    "unavailable",
+    "malformed",
+    "mismatch",
+    "stderr",
+  ] as const) {
+    const runner = new FakeSecurityRunner();
+    runner.loginKeychainFailure = failure;
+
+    assert.throws(
+      () => new KeychainCredentialStore(BINDING, runner, KEYCHAIN_ACCESS_POLICY),
+      (error: unknown) =>
+        error instanceof KeychainCredentialStoreConfigurationError &&
+        error.message === "Runner Credential Keychain is unavailable.",
+    );
+    assert.equal(operationCommands(runner).length, 0);
+    assert.equal(
+      runner.commands.some(({ args }) => args.includes("default")),
+      false,
+    );
+  }
 });
 
 test("item identity remains exact and scoped to the server binding", () => {
   const runner = new FakeSecurityRunner();
   const keychain = store(runner);
   assertFailure(keychain.delete(OTHER_IDENTITY), "CREDENTIAL_UNAVAILABLE");
-  assert.equal(runner.commands.length, 0);
+  assert.equal(operationCommands(runner).length, 0);
   assert.equal(IDENTITY.account.includes(BINDING.runnerId), true);
 });

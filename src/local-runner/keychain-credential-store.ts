@@ -17,6 +17,11 @@ import {
 export const SECURITY_CLI_PATH = "/usr/bin/security" as const;
 export const KEYCHAIN_OPERATION_OK = "OK" as const;
 
+const LOGIN_KEYCHAIN_COMMAND = "login-keychain" as const;
+const LOGIN_KEYCHAIN_DOMAIN = "user" as const;
+const LOGIN_KEYCHAIN_PATH_PATTERN =
+  /^\/(?:[^/\u0000-\u001f\u007f]+\/)+Library\/Keychains\/login(?:\.keychain-db|\.keychain)$/u;
+
 type SecurityCommandResult = Readonly<{
   exitCode: number | null;
   stdout: string;
@@ -146,6 +151,57 @@ function isCommandResult(value: unknown): value is SecurityCommandResult {
   }
 }
 
+function parseLoginKeychainPath(output: string): string | undefined {
+  const line = output.replace(/\r?\n$/u, "");
+  if (line.length === 0 || /[\r\n\u0000-\u001f\u007f]/u.test(line)) {
+    return undefined;
+  }
+
+  let path = line;
+  if (line.startsWith('"') || line.endsWith('"')) {
+    if (!line.startsWith('"') || !line.endsWith('"') || line.length < 2) {
+      return undefined;
+    }
+    path = line.slice(1, -1);
+  }
+
+  return LOGIN_KEYCHAIN_PATH_PATTERN.test(path) ? path : undefined;
+}
+
+function resolveLoginKeychain(
+  policy: KeychainAccessPolicy,
+  runner: SecurityCommandRunner,
+): string {
+  if (policy.keychain !== KEYCHAIN_ACCESS_POLICY.keychain) {
+    throw new KeychainCredentialStoreConfigurationError();
+  }
+
+  let result: unknown;
+  try {
+    result = runner.run([
+      LOGIN_KEYCHAIN_COMMAND,
+      "-d",
+      LOGIN_KEYCHAIN_DOMAIN,
+    ]);
+  } catch {
+    throw new KeychainCredentialStoreConfigurationError();
+  }
+
+  if (
+    !isCommandResult(result) ||
+    result.exitCode !== 0 ||
+    result.stderr.length > 0
+  ) {
+    throw new KeychainCredentialStoreConfigurationError();
+  }
+
+  const keychainPath = parseLoginKeychainPath(result.stdout);
+  if (keychainPath === undefined) {
+    throw new KeychainCredentialStoreConfigurationError();
+  }
+  return keychainPath;
+}
+
 function successResult(): KeychainStoreSuccess {
   return Object.freeze({ ok: true as const, status: KEYCHAIN_OPERATION_OK });
 }
@@ -188,27 +244,32 @@ function credentialFromOutput(output: string): string {
 function commandArgs(
   operation: "add" | "find" | "delete",
   identity: KeychainItemIdentity,
+  keychainPath: string,
   update = false,
 ): readonly string[] {
   const base = [operation === "add" ? "add-generic-password" : `${operation}-generic-password`, "-a", identity.account, "-s", identity.service];
   if (operation === "find") {
-    return [...base, "-w"];
+    return [...base, "-w", "--", keychainPath];
   }
   if (operation === "delete") {
-    return base;
+    return [...base, "--", keychainPath];
   }
-  return update ? [...base, "-U", "-w"] : [...base, "-w"];
+  return update
+    ? [...base, "-U", "-w", "--", keychainPath]
+    : [...base, "-w", "--", keychainPath];
 }
 
 /**
  * Narrow Keychain adapter. Credentials go to the macOS `security` CLI only
  * through stdin; no filesystem, environment, database, or fallback store is
  * used. The binding is supplied by the server registration boundary, while
- * each operation revalidates the exact D0 identity against that binding.
+ * each operation revalidates the exact D0 identity against that binding. The
+ * Login Keychain is resolved once through the user preference domain and then
+ * passed explicitly to every CLI operation.
  */
 export class KeychainCredentialStore {
   readonly #binding: RunnerCredentialBinding;
-  readonly #policy: KeychainAccessPolicy;
+  readonly #keychainPath: string;
   readonly #runner: SecurityCommandRunner;
 
   constructor(
@@ -222,14 +283,15 @@ export class KeychainCredentialStore {
 
     try {
       const identity = createKeychainItemIdentity(binding as RunnerCredentialBinding);
+      const parsedPolicy = parseKeychainAccessPolicy(
+        policy === undefined ? KEYCHAIN_ACCESS_POLICY : policy,
+      );
       this.#binding = Object.freeze({
         runnerId: identity.runnerId,
         ownerUserId: identity.ownerUserId,
         canonicalControlServerOrigin: identity.canonicalControlServerOrigin,
       });
-      this.#policy = parseKeychainAccessPolicy(
-        policy === undefined ? KEYCHAIN_ACCESS_POLICY : policy,
-      );
+      this.#keychainPath = resolveLoginKeychain(parsedPolicy, runner);
     } catch {
       throw new KeychainCredentialStoreConfigurationError();
     }
@@ -266,7 +328,10 @@ export class KeychainCredentialStore {
     try {
       const exactIdentity = this.exactIdentity(identity);
       const value = parseDeviceCredential(credential);
-      this.execute(commandArgs("add", exactIdentity), `${value}\n`);
+      this.execute(
+        commandArgs("add", exactIdentity, this.#keychainPath),
+        `${value}\n`,
+      );
       return successResult();
     } catch (error: unknown) {
       return safeFailure(error);
@@ -276,7 +341,9 @@ export class KeychainCredentialStore {
   get(identity: unknown): KeychainStoreGetResult {
     try {
       const exactIdentity = this.exactIdentity(identity);
-      const result = this.execute(commandArgs("find", exactIdentity));
+      const result = this.execute(
+        commandArgs("find", exactIdentity, this.#keychainPath),
+      );
       return Object.freeze({
         ok: true as const,
         status: KEYCHAIN_OPERATION_OK,
@@ -297,7 +364,10 @@ export class KeychainCredentialStore {
       // Preflight makes a missing item fail closed. The update itself is one
       // Keychain operation (`-U`), so no delete-then-add intermediate exists.
       this.getExisting(exactIdentity);
-      this.execute(commandArgs("add", exactIdentity, true), `${value}\n`);
+      this.execute(
+        commandArgs("add", exactIdentity, this.#keychainPath, true),
+        `${value}\n`,
+      );
       return successResult();
     } catch (error: unknown) {
       return safeFailure(error);
@@ -314,7 +384,9 @@ export class KeychainCredentialStore {
   delete(identity: unknown): KeychainStoreOperationResult {
     try {
       const exactIdentity = this.exactIdentity(identity);
-      this.execute(commandArgs("delete", exactIdentity));
+      this.execute(
+        commandArgs("delete", exactIdentity, this.#keychainPath),
+      );
       return successResult();
     } catch (error: unknown) {
       return safeFailure(error);
@@ -322,7 +394,9 @@ export class KeychainCredentialStore {
   }
 
   private getExisting(identity: KeychainItemIdentity): string {
-    const result = this.execute(commandArgs("find", identity));
+    const result = this.execute(
+      commandArgs("find", identity, this.#keychainPath),
+    );
     return credentialFromOutput(result.stdout);
   }
 }
