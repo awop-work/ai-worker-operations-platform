@@ -5,6 +5,7 @@ import type {
   Evidence as PrismaEvidence,
   Prisma,
   PrismaClient,
+  Request as PrismaRequest,
   Repository as PrismaRepository,
 } from "@prisma/client";
 
@@ -208,6 +209,12 @@ const EVIDENCE_SELECT = {
   evidenceId: true,
 } as const satisfies Prisma.EvidenceSelect;
 
+const REQUEST_SELECT = {
+  projectId: true,
+  requestId: true,
+  requesterUserId: true,
+} as const satisfies Prisma.RequestSelect;
+
 const CONTRACT_VERSION_SELECT = {
   contractVersionId: true,
   projectId: true,
@@ -291,6 +298,11 @@ type RepositoryLookupRow = Pick<
 >;
 
 type EvidenceLookupRow = Pick<PrismaEvidence, "projectId" | "evidenceId">;
+
+type RequestLookupRow = Pick<
+  PrismaRequest,
+  "projectId" | "requestId" | "requesterUserId"
+>;
 
 function failInput(field?: TaskContractRepositoryField): never {
   throw new TaskContractRepositoryError(
@@ -741,6 +753,39 @@ function rethrowKnown(error: unknown): never {
   return failStore();
 }
 
+async function assertRequestRequesterInProject(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  requestId: string,
+  requesterUserId: string,
+): Promise<void> {
+  let row: RequestLookupRow | null;
+  try {
+    row = await transaction.request.findUnique({
+      where: {
+        projectId_requestId: {
+          projectId,
+          requestId,
+        },
+      },
+      select: REQUEST_SELECT,
+    });
+  } catch (error: unknown) {
+    return rethrowKnown(error);
+  }
+
+  if (
+    row === null ||
+    row.projectId !== projectId ||
+    row.requestId !== requestId
+  ) {
+    return failProjectScope("requestId");
+  }
+  if (row.requesterUserId !== requesterUserId) {
+    return failProjectScope("requesterUserId");
+  }
+}
+
 async function assertRepositoriesInProject(
   transaction: Prisma.TransactionClient,
   projectId: ProjectId,
@@ -834,6 +879,12 @@ async function readPersistedTaskContract(
   if (row === null) return null;
 
   const record = toTaskContractRecord(row, projectId);
+  await assertRequestRequesterInProject(
+    transaction,
+    projectId,
+    record.requestId,
+    record.requesterUserId,
+  );
   await assertEvidenceInProject(transaction, projectId, record.contract.evidenceRefs);
   return record;
 }
@@ -842,6 +893,12 @@ async function persistTaskContract(
   transaction: Prisma.TransactionClient,
   prepared: PreparedCreate,
 ): Promise<TaskContractRecord> {
+  await assertRequestRequesterInProject(
+    transaction,
+    prepared.projectId,
+    prepared.requestId,
+    prepared.requesterUserId,
+  );
   const repositories = await assertRepositoriesInProject(
     transaction,
     prepared.projectId,

@@ -6,6 +6,7 @@ import {
   createTaskContractRepository,
   TaskContractRepositoryError,
   TASK_CONTRACT_REPOSITORY_EVIDENCE_SCOPE_VIOLATION_CODE,
+  TASK_CONTRACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   TASK_CONTRACT_REPOSITORY_REPOSITORY_SCOPE_VIOLATION_CODE,
 } from "@/src/control-server/persistence/task-contract-repository.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
@@ -108,6 +109,7 @@ let githubSequence = 0n;
 type Fixtures = Readonly<{
   prefix: string;
   ownerUserId: string;
+  foreignRequesterUserId: string;
   projectA: string;
   projectB: string;
   repositoryA: string;
@@ -116,6 +118,7 @@ type Fixtures = Readonly<{
   requestA: string;
   requestB: string;
   requestTarget: string;
+  requestWithForeignRequester: string;
   seedContractRootA: string;
   seedContractRootB: string;
   seedContractVersionA: string;
@@ -137,6 +140,7 @@ function createFixtures(): Fixtures {
   return {
     prefix,
     ownerUserId: id("owner"),
+    foreignRequesterUserId: id("foreign-requester"),
     projectA: id("project-a"),
     projectB: id("project-b"),
     repositoryA: id("repository-a"),
@@ -145,6 +149,7 @@ function createFixtures(): Fixtures {
     requestA: id("request-a"),
     requestB: id("request-b"),
     requestTarget: id("request-target"),
+    requestWithForeignRequester: id("request-foreign-requester"),
     seedContractRootA: id("seed-contract-root-a"),
     seedContractRootB: id("seed-contract-root-b"),
     seedContractVersionA: id("seed-contract-version-a"),
@@ -172,16 +177,21 @@ function nextGithubId(): bigint {
 }
 
 async function insertFixtures(fixtures: Fixtures): Promise<void> {
-  await execute(
-    `
-      INSERT INTO users (
-        user_id, github_numeric_id, github_account_name, updated_at
-      ) VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-    `,
+  for (const userId of [
     fixtures.ownerUserId,
-    nextGithubId(),
-    fixtures.ownerUserId,
-  );
+    fixtures.foreignRequesterUserId,
+  ] as const) {
+    await execute(
+      `
+        INSERT INTO users (
+          user_id, github_numeric_id, github_account_name, updated_at
+        ) VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+      `,
+      userId,
+      nextGithubId(),
+      userId,
+    );
+  }
 
   for (const projectId of [fixtures.projectA, fixtures.projectB] as const) {
     await execute(
@@ -195,10 +205,15 @@ async function insertFixtures(fixtures: Fixtures): Promise<void> {
     );
   }
 
-  for (const [projectId, requestId] of [
-    [fixtures.projectA, fixtures.requestA],
-    [fixtures.projectB, fixtures.requestB],
-    [fixtures.projectA, fixtures.requestTarget],
+  for (const [projectId, requestId, requesterUserId] of [
+    [fixtures.projectA, fixtures.requestA, fixtures.ownerUserId],
+    [fixtures.projectB, fixtures.requestB, fixtures.ownerUserId],
+    [fixtures.projectA, fixtures.requestTarget, fixtures.ownerUserId],
+    [
+      fixtures.projectA,
+      fixtures.requestWithForeignRequester,
+      fixtures.foreignRequesterUserId,
+    ],
   ] as const) {
     await execute(
       `
@@ -208,7 +223,7 @@ async function insertFixtures(fixtures: Fixtures): Promise<void> {
       `,
       requestId,
       projectId,
-      fixtures.ownerUserId,
+      requesterUserId,
     );
   }
 
@@ -535,6 +550,38 @@ integrationTest(
         contractVersionId: fixtures.contractVersion,
       });
       assert.equal(foreignRead, null);
+    });
+  },
+);
+
+integrationTest(
+  "rejects a ContractRoot requester that differs from its Request requester before persistence",
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const projectContext = createProjectContext(fixtures.projectA);
+      const repository = createTaskContractRepository(database());
+      const contract = validContract(fixtures);
+      const input = createInput(fixtures, projectContext, contract);
+      input.requestId = fixtures.requestWithForeignRequester;
+
+      await expectRepositoryError(
+        () => repository.create(input),
+        TASK_CONTRACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
+        "requesterUserId",
+        fixtures.foreignRequesterUserId,
+      );
+      assert.equal(
+        await database().contractVersion.count({
+          where: { contractVersionId: fixtures.contractVersion },
+        }),
+        0,
+      );
+      assert.equal(
+        await database().contractRoot.count({
+          where: { contractRootId: fixtures.contractRoot },
+        }),
+        0,
+      );
     });
   },
 );
