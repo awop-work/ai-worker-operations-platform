@@ -41,9 +41,13 @@
     "tests/unit/project-authorization.test.ts",
     "tests/unit/project-scope-browser.test.ts",
     "tests/unit/role-permission-mutation.test.ts",
+    "tests/unit/task-contract-schema.test.ts",
+    "tests/integration/awop-03-04-task-contract-scope-evidence.test.ts",
     "src/shared/**/*.ts",
     "src/local-runner/**/*.ts",
-    "src/control-server/persistence/runner-registration.ts"
+    "src/control-server/persistence/runner-registration.ts",
+    "src/control-server/persistence/task-contract-repository.ts",
+    "src/control-server/task-contract/task-contract-schema.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

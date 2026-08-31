@@ -1,6 +1,6 @@
 # AWOP-03-04-D1: Task Contract Project Scope・Evidence・DB結合
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.4、`requirements/13-decisions.md` A-05、A-16
@@ -11,6 +11,15 @@
 ## 目的
 
 D0のTask Contract SchemaをProject Scopeと永続化へ接続し、RepositoryとEvidence参照が同一Projectの承認対象だけを指すことを保証する。
+
+## Write Scope
+
+- `src/control-server/persistence/task-contract-repository.ts`
+- `tests/integration/awop-03-04-task-contract-scope-evidence.test.ts`
+- `tsconfig.repository-remaining.json`の上記Source／Test include追加だけ
+- `implementation-tasks/summaries/AWOP-03-04-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+既存の`contract_roots`、`contract_versions`、`contract_repositories`、`evidence`、`repositories`を定義する適用済みMigrationを再利用する。`prisma/schema.prisma`、既存Migration、新規Migration、`package.json`、D0 Schema、Approval、Contract Version採番・Digest検証・更新／削除拒否は変更しない。追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 
 ## 対象
 
@@ -39,7 +48,12 @@ D0のTask Contract SchemaをProject Scopeと永続化へ接続し、Repository�
 - [ ] DB Integration Test
 - [ ] Project越境、Evidence越境、範囲矛盾の否定Test
 - [ ] D0必須Schemaとの結合Test
+- [ ] 専用Local PostgreSQLでMigration適用済みの非Skip実行とFixture Cleanupを確認
+- [ ] `npm run typecheck:repository-remaining`
+- [ ] `npm run build:repository-remaining`後、対象compiled Integration Testだけを実行
+- [ ] 対象Source／TestのESLint
+- [ ] `git diff --check`
 
 ## 実装メモ
 
-D0のSchemaを唯一のContract構造として再利用し、DB専用の別Schemaを作らない。Evidence本文やMapはそれぞれの領域へ残す。
+D0のSchemaを唯一のContract構造として再利用し、DB専用の別Schemaを作らない。D1は、呼び出し側から渡されたContract Version識別子・Version番号・作成Metadata・Digestを既存Tableへ保存し、同一Transaction内でRepositoryとEvidenceのProject所属を検証して読み戻す最小Persistence境界を所有する。次Version採番、Digest生成／整合検証、既存Versionの更新／削除拒否、最新承認待ちVersionのRead契約はAWOP-03-05-D0へ残す。Evidence本文やMapはそれぞれの領域へ残す。
