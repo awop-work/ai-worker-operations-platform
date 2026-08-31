@@ -35,3 +35,9 @@ Invite状態、Membership、OAuth／Session、Mail Adapter、API、AuditEvent保
 ## 実装停止条件
 
 試行上限、再発行上限、失敗計上順、並行発行／消費方針、Audit分類が承認されるまで仮の数値や状態を固定しない。
+
+## Coordinator Decision Gate
+
+- Audit分類は`CONFIRMATION_CODE` Subjectとし、Eventを`ISSUED`、`REISSUED`、`REJECTED`、`CONSUMED`、`EXHAUSTED`に限定する。
+- 1世代あたりの試行上限は5回、再発行は3回まで（初回を含め最大4世代）とする。旧世代は再発行時に即時無効化し、5回目の不正試行で`EXHAUSTED`へ遷移させる。
+- 試行計上、比較、消費、Audit Appendは同一Transaction境界で扱い、Code、Email、Project内Data、Raw入力をAuditへ記録しない。
