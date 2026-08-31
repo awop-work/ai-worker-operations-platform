@@ -200,15 +200,23 @@ function parseActorKind(value: unknown): ProjectScopeActorKind | null {
     : null;
 }
 
-function readPrincipal(value: unknown): ProjectScopePrincipal | null {
-  if (!isObject(value) || !principalTokens.has(value)) return null;
-  if (!hasExactDataProperties(value, ["actorKind", "actorId"])) return null;
+function isPrincipalShape(value: unknown): value is ProjectScopePrincipal {
+  if (!isObject(value)) return false;
+  if (!hasExactDataProperties(value, ["actorKind", "actorId"])) return false;
 
   const actorKind = parseActorKind(readDataProperty(value, "actorKind"));
   const actorId = readDataProperty(value, "actorId");
-  if (actorKind === null || !isOpaqueActorId(actorId)) return null;
+  return actorKind !== null && isOpaqueActorId(actorId);
+}
 
-  return Object.freeze({ actorKind, actorId });
+function readPrincipal(value: unknown): ProjectScopePrincipal | null {
+  if (!isPrincipalShape(value) || !principalTokens.has(value)) return null;
+
+  try {
+    return Object.isFrozen(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 function readProjectContext(value: unknown): ProjectContext | null {

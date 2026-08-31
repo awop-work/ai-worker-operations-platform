@@ -6,7 +6,7 @@
 - 対応要件：`requirements/03-request-contract.md` 6.1〜6.3
 - 対応AC：AC-01
 - 親チケット：AWOP-03-01
-- 依存：AWOP-03-01-D0、AWOP-02-07
+- 依存：AWOP-03-01-D0、AWOP-02-07、AWOP-09-10-C0
 
 ## 目的
 
