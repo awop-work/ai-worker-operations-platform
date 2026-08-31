@@ -1,6 +1,6 @@
 # AWOP-05-03-D1: Keychain Credential Store
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6
@@ -40,3 +40,9 @@ expiry／renewal／revokeのPolicy、Runner ID再発行、Project認可、Transp
 ## 実装停止Gate
 
 標準機能または既存依存でKeychain境界を実現できない場合は、Native bridge／Packageを推測で追加せずCoordinatorへ返す。
+
+## Coordinator Decision Gate
+
+- Keychain実装方式は、macOS標準の`Security.framework`を直接呼び出す署名済みin-process N-API bridgeとして承認する。
+- 使用APIは`SecItemAdd`、`SecItemCopyMatching`、`SecItemUpdate`、`SecItemDelete`に限定し、`security` CLI、第三者Package、plain pipe helperは使用しない。
+- User scopeのData Protection Keychainで、after-first-unlock、device-only、non-synchronizable、no-prompt、exact identity検索を不変条件とする。D1のAdapter境界はbyte-onlyとし、実macOSの署名・entitlement・atomicity EvidenceはD3へ残す。
