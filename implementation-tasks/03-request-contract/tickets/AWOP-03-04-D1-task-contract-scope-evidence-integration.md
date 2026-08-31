@@ -57,3 +57,9 @@ D0のTask Contract SchemaをProject Scopeと永続化へ接続し、Repository�
 ## 実装メモ
 
 D0のSchemaを唯一のContract構造として再利用し、DB専用の別Schemaを作らない。D1は、呼び出し側から渡されたContract Version識別子・Version番号・作成Metadata・Digestを既存Tableへ保存し、同一Transaction内でRepositoryとEvidenceのProject所属を検証して読み戻す最小Persistence境界を所有する。次Version採番、Digest生成／整合検証、既存Versionの更新／削除拒否、最新承認待ちVersionのRead契約はAWOP-03-05-D0へ残す。Evidence本文やMapはそれぞれの領域へ残す。
+
+## Coordinator Review
+
+- Worker Hostのattempt-02は、既存Worker Hostプロセスへ`TEST_DATABASE_URL`が引き渡されていないため、Codex実行前に`blocked`となった。これは実行環境の受け渡し不備であり、Ticketの業務依存Blockerとは判定しない。Ticketは`IN_PROGRESS`のまま保持する。
+- Coordinator側で専用`awop_test`を使用し、`npm run build:repository-remaining`とcompiled D1 Integration Testを実行した。登録、Repository越境、Evidence越境、範囲矛盾、無関係Field推測禁止の5件がすべて成功し、失敗・skipはなかった。
+- Worker attemptのoutcomeが`completed`へ戻るか、Runtime attemptを失った状態で同じEvidenceを再確認できるまで、`_accept`は行わない。
