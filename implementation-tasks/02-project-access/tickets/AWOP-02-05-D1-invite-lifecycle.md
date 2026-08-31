@@ -1,6 +1,6 @@
 # AWOP-02-05-D1: Invite Lifecycle
 
-- 状態：DONE
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/09-interface-and-artifacts.md` 16.4
@@ -41,3 +41,7 @@ Role／Permission、Membership、AuditEvent、Mail Adapter、API Route、`packag
 ## 対象外
 
 確認Code生成／照合、OAuth／Session、Membership作成、Mail送信／Retry、API、UI、Audit Writer／Sequence／検索、Runner、Map、Human Gate、横断E2E。Invite AuditのSubject `INVITE`と6 Event分類はAWOP-09-10-R1で承認済みであり、AWOP-09-10-C0のAppend契約を唯一の入力境界とする。
+
+## Coordinator Review
+
+- 2026-08-31 UTC：PR #51のBuild／Typecheck CIで、`src/control-server/audit/audit-event-contract.js`を解決できず失敗した。AWOP-09-10-C0のAppend契約がmainへ未統合であり、同契約をこのTicketへ重複実装することはWrite Scope外となるため、先行Ticket統合待ちのBLOCKEDとする。
