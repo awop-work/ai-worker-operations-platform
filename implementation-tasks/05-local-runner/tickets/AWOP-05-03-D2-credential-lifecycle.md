@@ -1,6 +1,6 @@
 # AWOP-05-03-D2: Credential lifecycleと再認証
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.6、`requirements/10-deployment-and-quality.md` 18.3
@@ -12,6 +12,15 @@
 
 Credentialのexpiry、renewal、revocation、Runner削除、Project権限喪失、Restore Generation変更をLocal lifecycleへ接続し、Runner IDを維持した再認証を可能にする。
 
+## AWOP-05-05-C0との境界契約（2026-09-01確定）
+
+- D2はLocal Runner内のCredential lifecycle判定とKeychain更新だけを所有し、C0は認証済みVersion付きTransportとRunner Sessionだけを所有する。D2はSession ID、Transport、Heartbeat、Project認可を持たない。
+- D2が受け取るBinding、Credentialの現在性、Project権限、Restore Generationは、C0またはServer側で認証・検証済みの入力に限る。Clientが送ったRunner／Owner／Project ID、保存済みKeychain item単独、Credential値を認証根拠にしない。
+- D2はD0で確定した30日TTL、期限7日前の更新、現在Credentialでの更新、新Credential保存後の旧Credential失効を使う。期限切れ、Server失効、Runner削除、権限喪失、Generation不一致、Keychain不在・拒否は`PAUSED`と安定した理由Codeへ収束させる。
+- D2が`PAUSED`または再認証要求を返した後、C0は接続中を含むCommand、Result、Event、Artifact、Git操作報告を受け付けない。Heartbeatまたは安全な状態表示を許可する場合も、Domain処理の認可や再開根拠には使わない。
+- 再認証後は同じRunner IDを維持し、C0は新しいSession IDを発行して旧Sessionを無効化する。Credential更新・再認証・Generation照合が完了するまで、Taskの自動再開、別Runnerへの自動移行、外部副作用を行わない。
+- C0との実際のHTTPS／WSS Header・Frame・失効通知WireはIP-01／C0の所有範囲に残し、D2は未承認の通信形式やTTL、Server認証を追加しない。D2とC0の共有結果面にはCredential値、Keychain query、OS Error、絶対Path、Raw Payloadを含めない。
+
 ## Write Scope
 
 - `src/local-runner/credential-lifecycle.ts`
@@ -19,9 +28,9 @@ Credentialのexpiry、renewal、revocation、Runner削除、Project権限喪失�
 
 ## 対象
 
-- [ ] 旧／失効Credentialと期限境界を接続中も含めて拒否する
-- [ ] Runner削除、Project権限喪失、Generation不一致で新しい指示・結果・外部副作用を止める
-- [ ] 新Credentialの再認証後もRunner IDを維持し、別Runnerへ自動移行または自動再開しない
+- [x] 旧／失効Credentialと期限境界を接続中も含めて拒否する
+- [x] Runner削除、Project権限喪失、Generation不一致で新しい指示・結果・外部副作用を止める
+- [x] 新Credentialの再認証後もRunner IDを維持し、別Runnerへ自動移行または自動再開しない
 
 ## 対象外
 
@@ -29,13 +38,19 @@ Backup／Restore実行、Browser再Login、Project Membership／Binding更新、
 
 ## 受け入れ条件
 
-- [ ] 旧／revoked CredentialからTask、Result、Event、Artifact、Git操作報告を反映しない
-- [ ] 権限・Generationの正本判定を注入し、Project認可やRestoreを再実装しない
-- [ ] 未承認のTTL／更新Trigger／失効Wireを発明しない
+- [x] 旧／revoked CredentialからTask、Result、Event、Artifact、Git操作報告を反映しない
+- [x] 権限・Generationの正本判定を注入し、Project認可やRestoreを再実装しない
+- [x] 未承認のTTL／更新Trigger／失効Wireを発明しない
 
 ## 検証
 
-- [ ] Unit Test：期限直前／境界／後、旧値、失効、削除、権限喪失、Generation変更、同一Runner IDの再認証
+- [x] Unit Test：期限直前／境界／後、旧値、失効、削除、権限喪失、Generation変更、同一Runner IDの再認証
+
+## Coordinator受入Evidence（2026-09-01）
+
+- Worker-1の変更Pathは`src/local-runner/credential-lifecycle.ts`と`tests/unit/awop-05-03-credential-lifecycle.test.ts`だけで、Write Scope内に収まっていることを確認した。
+- 期限境界、revoked／削除／権限喪失／Generation不一致、旧Credential拒否、接続中の保護操作拒否、Keychain更新、同一Runner IDの再認証、自動Resume／Migration禁止をUnit Test 9件で確認した。
+- `npm run build:runner:compiled`、`npm run build:spikes:compiled`、対象compiled Unit Test（9 passed／0 failed）、対象ESLint、`git diff --check`が成功した。Swiftの既存deprecated warningのみで、Full CheckはIntegration Gate／PR CIへ委譲する。
 
 ## 実装停止Gate
 

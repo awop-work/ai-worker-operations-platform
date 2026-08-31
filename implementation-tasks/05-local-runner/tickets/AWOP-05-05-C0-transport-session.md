@@ -12,6 +12,14 @@
 
 Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに新しいRunner Session IDを払い出して旧Sessionを無効化する。
 
+## AWOP-05-03-D2との境界契約（2026-09-01確定）
+
+- C0は認証済みVersion付きTransport、Runner Session ID、旧Sessionの拒否を所有し、Credentialの期限・更新・Keychain CRUD・再認証PolicyはD2へ委譲する。C0はD2のTTLやCredential値を再実装・保存しない。
+- C0がD2へ渡すBinding、Credentialの現在性、Project権限、Restore GenerationはServer側で検証済みの結果に限る。Client指定のRunner／Owner／Project IDやKeychain item単独を認証根拠にしない。
+- D2が期限切れ、Server失効、Runner削除、権限喪失、Generation不一致、Keychain不在・拒否を`PAUSED`または再認証要求へ変換した場合、C0は接続中のCommand、Result、Event、Artifact、Git操作報告を拒否する。Heartbeatまたは安全な状態表示を許可する場合も、Domain処理の認可や再開根拠には使わない。
+- 再認証後は同じRunner IDを維持し、新しいSession IDを発行して旧SessionのCommandとResultを拒否する。Credential更新、再認証、Generation照合が完了するまで、Taskの自動再開、別Runnerへの自動移行、外部副作用を許可しない。
+- 実際のHTTPS／WSS Header・Frame、失効通知Wire、Heartbeat・Leaseの時間制御はIP-01／C1の所有範囲に残す。共有境界は既存Versioned Envelopeと安定したCredential理由Codeを使い、Credential値、Keychain query、OS Error、絶対Path、Raw Payloadを含めない。
+
 ## 対象
 
 - [ ] HTTPSまたはWSSのRunner接続を実装する
