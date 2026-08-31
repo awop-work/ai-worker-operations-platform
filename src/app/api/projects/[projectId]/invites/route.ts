@@ -2,6 +2,7 @@ import {
   CSRF_TOKEN_HEADER_NAME,
   validateCsrfRequest,
 } from "@/src/auth/csrf";
+import type { AuthServerRouteDependencies } from "@/src/auth/server-bootstrap";
 import { parseApplicationSessionCookie } from "@/src/auth/session-cookie";
 import type {
   ProjectAuthorizationDecision,
@@ -858,27 +859,20 @@ export function createInviteCollectionRoute(
   });
 }
 
-type ProductionRouteDependencies = Readonly<{
-  invite?: unknown;
-  allowedOrigin?: unknown;
-}>;
-
 async function readProductionRoute(): Promise<InviteCollectionRoute | null> {
   try {
     const instrumentation = await import("@/src/instrumentation");
-    const root = instrumentation.getAuthServerRouteDependencies() as unknown as
-      ProductionRouteDependencies;
-    if (!isPlainRecord(root)) return null;
-    const invite = readDataProperty(root, "invite");
+    const root: AuthServerRouteDependencies =
+      instrumentation.getAuthServerRouteDependencies();
+    const invite = root.invite;
     if (!isPlainRecord(invite)) return null;
     const nestedAdmin = readDataProperty(invite, "admin");
     const candidate = isPlainRecord(nestedAdmin) ? nestedAdmin : invite;
     const allowedOriginValue = readDataProperty(candidate, "allowedOrigin");
-    const rootAllowedOrigin = readDataProperty(root, "allowedOrigin");
     const allowedOrigin =
       typeof allowedOriginValue === "string"
         ? allowedOriginValue
-        : rootAllowedOrigin;
+        : root.allowedOrigin;
     const authenticate = readDataProperty(candidate, "authenticate");
     const authorize = readDataProperty(candidate, "authorize");
     const issue = readDataProperty(candidate, "issue");

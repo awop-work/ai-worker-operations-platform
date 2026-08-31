@@ -1,4 +1,5 @@
 import type { InviteView } from "@/src/control-server/invite/invite-lifecycle";
+import type { AuthServerRouteDependencies } from "@/src/auth/server-bootstrap";
 import {
   deriveInviteTokenHash,
   inviteNotAvailableResponse,
@@ -146,17 +147,12 @@ export function createInviteTokenReadRoute(
   });
 }
 
-type ProductionRouteDependencies = Readonly<{
-  invite?: unknown;
-}>;
-
 async function readProductionRoute(): Promise<InviteTokenReadRoute | null> {
   try {
     const instrumentation = await import("@/src/instrumentation");
-    const root = instrumentation.getAuthServerRouteDependencies() as unknown as
-      ProductionRouteDependencies;
-    if (!isPlainRecord(root)) return null;
-    const invite = readDataProperty(root, "invite");
+    const root: AuthServerRouteDependencies =
+      instrumentation.getAuthServerRouteDependencies();
+    const invite = root.invite;
     if (!isPlainRecord(invite)) return null;
     const nestedToken = readDataProperty(invite, "token");
     const candidate = isPlainRecord(nestedToken) ? nestedToken : invite;

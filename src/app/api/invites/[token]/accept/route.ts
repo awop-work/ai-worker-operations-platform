@@ -1,4 +1,5 @@
 import type { ProjectAuthorizationSession } from "@/src/control-server/authorization/project-authorization";
+import type { AuthServerRouteDependencies } from "@/src/auth/server-bootstrap";
 import type {
   InviteAcceptanceDecision,
   InviteAcceptanceInput,
@@ -163,18 +164,12 @@ export function createInviteAcceptRoute(
   });
 }
 
-type ProductionRouteDependencies = Readonly<{
-  invite?: unknown;
-  allowedOrigin?: unknown;
-}>;
-
 async function readProductionRoute(): Promise<InviteAcceptRoute | null> {
   try {
     const instrumentation = await import("@/src/instrumentation");
-    const root = instrumentation.getAuthServerRouteDependencies() as unknown as
-      ProductionRouteDependencies;
-    if (!isPlainRecord(root)) return null;
-    const invite = readDataProperty(root, "invite");
+    const root: AuthServerRouteDependencies =
+      instrumentation.getAuthServerRouteDependencies();
+    const invite = root.invite;
     if (!isPlainRecord(invite)) return null;
     const nestedToken = readDataProperty(invite, "token");
     const candidate = isPlainRecord(nestedToken) ? nestedToken : invite;
@@ -183,11 +178,10 @@ async function readProductionRoute(): Promise<InviteAcceptRoute | null> {
     const resolveTarget = readDataProperty(candidate, "resolveTarget");
     const accept = readDataProperty(candidate, "accept");
     const candidateAllowedOrigin = readDataProperty(candidate, "allowedOrigin");
-    const rootAllowedOrigin = readDataProperty(root, "allowedOrigin");
     const allowedOrigin =
       typeof candidateAllowedOrigin === "string"
         ? candidateAllowedOrigin
-        : rootAllowedOrigin;
+        : root.allowedOrigin;
     if (
       !isCallable(authenticate) ||
       !isCallable(hashToken) ||

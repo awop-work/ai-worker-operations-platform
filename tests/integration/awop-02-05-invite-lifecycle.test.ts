@@ -8,6 +8,9 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 
 import type { HmacKeyResolver } from "@/src/auth/application-session-store.js";
 import type {
+  AuthServerInviteRouteDependencies,
+} from "@/src/auth/server-bootstrap.js";
+import type {
   ProjectAuthorizationSession,
 } from "@/src/control-server/authorization/project-authorization.js";
 import type {
@@ -35,6 +38,8 @@ import type {
 import type { ProjectCreateInput } from "@/src/control-server/persistence/project-repository.js";
 
 type InviteRuntime = Readonly<{
+  serverRuntimeOwner: typeof import("@/src/auth/server-runtime-owner.js");
+  instrumentation: typeof import("@/src/instrumentation.js");
   csrf: typeof import("@/src/auth/csrf.js");
   sessionCookie: typeof import("@/src/auth/session-cookie.js");
   context: typeof import("@/src/control-server/persistence/project-context.js");
@@ -150,6 +155,12 @@ function loadRuntime(): InviteRuntime {
     load(resolve(runtimeSourceRoot, modulePath)) as T;
 
   return Object.freeze({
+    serverRuntimeOwner: loadModule<InviteRuntime["serverRuntimeOwner"]>(
+      "auth/server-runtime-owner",
+    ),
+    instrumentation: loadModule<InviteRuntime["instrumentation"]>(
+      "instrumentation",
+    ),
     csrf: loadModule<InviteRuntime["csrf"]>("auth/csrf"),
     sessionCookie: loadModule<InviteRuntime["sessionCookie"]>(
       "auth/session-cookie",
@@ -943,6 +954,76 @@ test(
     assert.equal(databaseConfigurationValid, true);
   },
 );
+
+test("process-owned runtime forwards Invite bridge to exported Token Read", async () => {
+  const currentRuntime = runtime ?? loadRuntime();
+  const inviteView = Object.freeze({
+    inviteId: "composition-invite",
+    recipientEmail: "recipient@example.test",
+    roleKey: "MEMBER" as const,
+    status: "PENDING" as const,
+    expiresAt: cloneDate(futureAbsoluteExpiry),
+  });
+  const denied = Object.freeze({ outcome: "DENIED" as const });
+  let readCalls = 0;
+  const invite: AuthServerInviteRouteDependencies = Object.freeze({
+    admin: Object.freeze({
+      authenticate: async () => null,
+      authorize: async () => denied,
+      issue: async () => denied,
+      reissue: async () => denied,
+      read: async () => null,
+      revoke: async () => denied,
+      allowedOrigin,
+    }),
+    token: Object.freeze({
+      authenticate: async () => null,
+      hashToken: () => "composition-token-hash",
+      readByTokenHash: async (input: Readonly<{ tokenHash: string }>) => {
+        readCalls += 1;
+        assert.deepEqual(input, { tokenHash: "composition-token-hash" });
+        return inviteView;
+      },
+      now,
+      resolveTarget: async () => null,
+      accept: async () => denied,
+      decline: async () => denied,
+      allowedOrigin,
+    }),
+  });
+  const ownerClient = {
+    $disconnect: async () => undefined,
+  } as PrismaClient;
+  const owner = currentRuntime.serverRuntimeOwner.createAuthServerRuntimeOwner({
+    createPrismaClient: () => ownerClient,
+    hmacEnvironment: "test",
+    keyResolver,
+    appBaseUrl: allowedOrigin,
+    secure: false,
+    now,
+    invite,
+  });
+
+  currentRuntime.instrumentation.configureAuthServerRuntimeOwner(owner);
+
+  try {
+    const route = await owner.start();
+    assert.equal(route.invite, invite);
+
+    const response = await currentRuntime.token.GET(
+      new Request("http://localhost/api/invites/composition-token"),
+      tokenRouteContext("composition-token"),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      status: "PENDING",
+      expiresAt: futureAbsoluteExpiry.toISOString(),
+    });
+    assert.equal(readCalls, 1);
+  } finally {
+    await owner.stop();
+  }
+});
 
 test(
   "the dedicated migration keeps Invite token material opaque",
