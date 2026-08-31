@@ -1,5 +1,11 @@
 import type { PrismaClient } from "@prisma/client";
 
+import type { InviteCollectionRouteDependencies } from "@/src/app/api/projects/[projectId]/invites/route";
+import type { InviteItemRouteDependencies } from "@/src/app/api/projects/[projectId]/invites/[inviteId]/route";
+import type { InviteTokenReadRouteDependencies } from "@/src/app/api/invites/[token]/route";
+import type { InviteAcceptRouteDependencies } from "@/src/app/api/invites/[token]/accept/route";
+import type { InviteDeclineRouteDependencies } from "@/src/app/api/invites/[token]/decline/route";
+
 import {
   createApplicationSessionRuntime,
   type ApplicationSessionRuntime,
@@ -46,12 +52,41 @@ export type AuthServerProviderDependencies = Readonly<{
   now?: () => Date;
   githubProvider?: AuthServerGithubOAuthProvider;
   upsertGithubIdentity?: AuthServerGithubIdentityUpsert;
+  invite?: AuthServerInviteRouteDependencies;
 }>;
 
 export type AuthServerRouteDependencies = Readonly<{
   revoke: (material: unknown) => Promise<boolean>;
   allowedOrigin: string;
   secure: boolean;
+  invite?: AuthServerInviteRouteDependencies;
+}>;
+
+export type AuthServerInviteAdminRouteDependencies = Readonly<{
+  authenticate: InviteCollectionRouteDependencies["authenticate"];
+  authorize: InviteCollectionRouteDependencies["authorize"];
+  issue: InviteCollectionRouteDependencies["issue"];
+  reissue: InviteCollectionRouteDependencies["reissue"];
+  read: InviteItemRouteDependencies["read"];
+  revoke: InviteItemRouteDependencies["revoke"];
+  allowedOrigin: string;
+}>;
+
+export type AuthServerInviteTokenRouteDependencies = Readonly<{
+  authenticate: InviteAcceptRouteDependencies["authenticate"];
+  hashToken: InviteTokenReadRouteDependencies["hashToken"];
+  readByTokenHash: InviteTokenReadRouteDependencies["readByTokenHash"];
+  now?: InviteTokenReadRouteDependencies["now"];
+  resolveTarget: InviteAcceptRouteDependencies["resolveTarget"];
+  accept: InviteAcceptRouteDependencies["accept"];
+  decline: InviteDeclineRouteDependencies["decline"];
+  allowedOrigin: string;
+}>;
+
+/** Route-only dependency contract supplied by the Node composition caller. */
+export type AuthServerInviteRouteDependencies = Readonly<{
+  admin: AuthServerInviteAdminRouteDependencies;
+  token: AuthServerInviteTokenRouteDependencies;
 }>;
 
 export type AuthServerOAuthStateIssueInput = Readonly<{
@@ -222,6 +257,9 @@ export function createAuthServerProviderComposition(
     revoke: (material: unknown) => runtime.applicationSession.revoke(material),
     allowedOrigin,
     secure: dependencies.secure,
+    ...(dependencies.invite === undefined
+      ? {}
+      : { invite: dependencies.invite }),
   });
 
   const oauth =

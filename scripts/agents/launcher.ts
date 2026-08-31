@@ -53,6 +53,8 @@ export type WezTermSessionState =
 const DEFAULT_WEZTERM_CLI_TIMEOUT_MS = 2_000;
 const MIN_WEZTERM_CLI_TIMEOUT_MS = 100;
 const MAX_WEZTERM_CLI_TIMEOUT_MS = 10_000;
+const COORDINATOR_PROMPT_SEND_ATTEMPTS = 4;
+const COORDINATOR_PROMPT_RETRY_DELAY_MS = 500;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -302,25 +304,61 @@ export function isManagedSessionPane(
   );
 }
 
+export function buildWezTermMessageInputs(message: string): readonly string[] {
+  return Object.freeze([message, "\r"]);
+}
+
 function sendWezTermMessage(
   wezTermCommand: string,
   paneId: string | undefined,
   message: string,
 ): boolean {
   if (!paneId) return false;
-  const result = execWezTerm(
-    wezTermCommand,
-    [
-      "cli",
-      "send-text",
-      "--pane-id",
-      String(paneId),
-      "--no-paste",
-      `${message}\n`,
-    ],
-    { allowFailure: true },
+  for (const input of buildWezTermMessageInputs(message)) {
+    const result = execWezTerm(
+      wezTermCommand,
+      [
+        "cli",
+        "send-text",
+        "--pane-id",
+        String(paneId),
+        "--no-paste",
+        input,
+      ],
+      { allowFailure: true },
+    );
+    if (result.error || result.status !== 0) return false;
+  }
+  return true;
+}
+
+export function retrySuccessfulSend(
+  send: () => boolean,
+  attempts = COORDINATOR_PROMPT_SEND_ATTEMPTS,
+  retryDelayMs = COORDINATOR_PROMPT_RETRY_DELAY_MS,
+  sleep: (ms: number) => void = sleepSync,
+): boolean {
+  const maxAttempts = Math.max(1, Math.trunc(attempts));
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (send()) return true;
+    if (attempt < maxAttempts && retryDelayMs > 0) sleep(retryDelayMs);
+  }
+  return false;
+}
+
+function sendCoordinatorRolePrompt(
+  wezTermCommand: string,
+  paneId: string | undefined,
+): void {
+  const prompt = buildRolePrompt(COORDINATOR_ID, runtime);
+  const delivered = retrySuccessfulSend(() =>
+    sendWezTermMessage(wezTermCommand, paneId, prompt),
   );
-  return !result.error && result.status === 0;
+  if (!delivered) {
+    throw new Error(
+      `Coordinator initial prompt could not be delivered after ${COORDINATOR_PROMPT_SEND_ATTEMPTS} attempts. Session metadata was preserved; run start again to retry initialization.`,
+    );
+  }
 }
 
 function killWezTermPane(
@@ -447,6 +485,10 @@ function startAgents(): void {
 
   if (existing?.transport === "wezterm") {
     if (transportState === "running") {
+      sendCoordinatorRolePrompt(
+        wezTermCommand,
+        existing.panes[COORDINATOR_ID],
+      );
       console.log(
         `agent session already running with WezTerm: ${existing.session_name ?? sessionName()}`,
       );
@@ -538,11 +580,7 @@ function startAgents(): void {
   saveSessionMetadata(metadata);
 
   bootDelay();
-  sendWezTermMessage(
-    wezTermCommand,
-    panes[COORDINATOR_ID],
-    buildRolePrompt(COORDINATOR_ID, runtime),
-  );
+  sendCoordinatorRolePrompt(wezTermCommand, panes[COORDINATOR_ID]);
 
   console.log(
     `started Coordinator + 3 fixed Worker hosts using: ${agentCommand}`,

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildWezTermMessageInputs,
   classifyWezTermSessionState,
   execWezTerm,
   isManagedSessionPane,
   resolveWezTermCliTimeoutMs,
+  retrySuccessfulSend,
   type SessionMetadata,
 } from "@/scripts/agents/launcher.js";
 
@@ -47,6 +49,47 @@ test("managed panes are detected before destructive stop or replacement", () => 
   assert.equal(isManagedSessionPane(metadata, "13"), true);
   assert.equal(isManagedSessionPane(metadata, "999"), false);
   assert.equal(isManagedSessionPane(metadata, undefined), false);
+});
+
+test("agent messages send body and submit as separate terminal inputs", () => {
+  assert.deepEqual(buildWezTermMessageInputs("initial coordinator prompt"), [
+    "initial coordinator prompt",
+    "\r",
+  ]);
+});
+
+test("coordinator prompt delivery retries transient failures and stops after success", () => {
+  let sends = 0;
+  const sleeps: number[] = [];
+  const delivered = retrySuccessfulSend(
+    () => {
+      sends += 1;
+      return sends === 3;
+    },
+    4,
+    25,
+    (ms) => sleeps.push(ms),
+  );
+
+  assert.equal(delivered, true);
+  assert.equal(sends, 3);
+  assert.deepEqual(sleeps, [25, 25]);
+});
+
+test("coordinator prompt delivery reports failure after bounded retries", () => {
+  let sends = 0;
+  const delivered = retrySuccessfulSend(
+    () => {
+      sends += 1;
+      return false;
+    },
+    3,
+    0,
+    () => assert.fail("sleep should not be called when retry delay is zero"),
+  );
+
+  assert.equal(delivered, false);
+  assert.equal(sends, 3);
 });
 
 test("WezTerm CLI timeout is bounded and rejects unsafe configuration", () => {

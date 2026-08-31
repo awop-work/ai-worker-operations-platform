@@ -142,6 +142,9 @@ export function createAuthServerRuntimeOwner(
           ? {}
           : { githubProvider: dependencies.githubProvider }),
         ...(upsertGithubIdentity === undefined ? {} : { upsertGithubIdentity }),
+        ...(dependencies.invite === undefined
+          ? {}
+          : { invite: dependencies.invite }),
       });
     } catch {
       if (client !== undefined && typeof client.$disconnect === "function") {

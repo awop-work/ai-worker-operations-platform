@@ -223,6 +223,13 @@ function attemptsRequiringTicketValidation(state: CoordinationState): AttemptRec
   return attemptsForCurrentWorktree(state).filter((attempt) => attempt.phase !== "CLOSED");
 }
 
+export function shouldLoadTicketForStatus(
+  attempt: Pick<AttemptRecord, "ticket_path">,
+  repositoryRoot = root,
+): boolean {
+  return existsSync(resolve(repositoryRoot, attempt.ticket_path));
+}
+
 function notifyAgent(agentId: AgentId, message: string): boolean {
   const result = spawnSync(process.execPath, [launcherScript, "_notify", agentId, message], {
     cwd: root,
@@ -541,6 +548,12 @@ function commandStatus(): void {
   const attempts = attemptsForCurrentWorktree(state);
   if (attempts.length === 0) console.log("  none");
   for (const attempt of attempts) {
+    if (!shouldLoadTicketForStatus(attempt, root)) {
+      console.log(
+        `  ${attempt.ticket_id}: ticket=missing phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt}`,
+      );
+      continue;
+    }
     const ticket = loadTicket(attempt.ticket_path, root);
     console.log(
       `  ${ticket.id}: ticket=${ticket.status} phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt}`,
