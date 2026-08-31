@@ -5,6 +5,10 @@ export const NATIVE_KEYCHAIN_BRIDGE_PATH = fileURLToPath(
   new URL("./keychain-bridge", import.meta.url),
 );
 
+// The repository-wide ProcessEnv augmentation requires NODE_ENV for regular
+// application processes, while the native bridge must receive no environment.
+const EMPTY_BRIDGE_ENVIRONMENT = {} as NodeJS.ProcessEnv;
+
 export type NativeKeychainRequest = Readonly<
   | {
       operation: "save" | "update";
@@ -136,7 +140,7 @@ export class NativeKeychainBridgeProcess
 
     const result = spawnSync(this.#executablePath, [], {
       encoding: "utf8",
-      env: {},
+      env: EMPTY_BRIDGE_ENVIRONMENT,
       input: serialized,
       maxBuffer: 16 * 1024,
       stdio: ["pipe", "pipe", "pipe"],
