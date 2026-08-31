@@ -3,9 +3,6 @@ import type {
   ProjectAuthorizationSession,
 } from "@/src/control-server/authorization/project-authorization";
 import {
-  parseInviteExpectedVersion,
-} from "@/src/control-server/invite/invite-contract";
-import {
   type InviteLifecycleDecision,
   type InviteLifecycleRevokeInput,
   type InviteView,
@@ -85,13 +82,13 @@ function parseExpectedVersionBody(value: unknown): number | null {
     return null;
   }
 
-  try {
-    return parseInviteExpectedVersion(
-      readDataProperty(value, "expectedVersion"),
-    );
-  } catch {
-    return null;
-  }
+  const expectedVersion = readDataProperty(value, "expectedVersion");
+  return typeof expectedVersion === "number" &&
+    Number.isSafeInteger(expectedVersion) &&
+    expectedVersion >= 0 &&
+    expectedVersion <= 2_147_483_647
+    ? expectedVersion
+    : null;
 }
 
 async function readAuthorizedTarget(

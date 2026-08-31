@@ -1,9 +1,7 @@
 import type { ProjectAuthorizationSession } from "@/src/control-server/authorization/project-authorization";
-import {
-  INVITE_ACCEPTANCE_CONFLICT_CODE,
-  INVITE_ACCEPTANCE_INPUT_INVALID_CODE,
-  type InviteAcceptanceDecision,
-  type InviteAcceptanceInput,
+import type {
+  InviteAcceptanceDecision,
+  InviteAcceptanceInput,
 } from "@/src/control-server/invite/invite-acceptance";
 import {
   authenticateInviteRequest,
@@ -29,6 +27,10 @@ import {
 } from "@/src/app/api/projects/[projectId]/invites/route";
 
 export const dynamic = "force-dynamic";
+
+const INVITE_ACCEPTANCE_INPUT_INVALID_CODE =
+  "INVITE_ACCEPTANCE_INPUT_INVALID" as const;
+const INVITE_ACCEPTANCE_CONFLICT_CODE = "INVITE_ACCEPTANCE_CONFLICT" as const;
 
 export type InviteAcceptRouteDependencies = Readonly<{
   authenticate: InviteAuthenticationDependencies["authenticate"];

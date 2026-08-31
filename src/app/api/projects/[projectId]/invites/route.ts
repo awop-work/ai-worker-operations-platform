@@ -8,26 +8,14 @@ import type {
   ProjectAuthorizationRequest,
   ProjectAuthorizationSession,
 } from "@/src/control-server/authorization/project-authorization";
-import {
-  parseInviteExpectedVersion,
-  parseInviteId,
-  normalizeInviteRecipientEmail,
-  parseInviteRole,
-  parseInviteStatus,
-  parseInviteTokenHash,
-} from "@/src/control-server/invite/invite-contract";
-import {
-  INVITE_LIFECYCLE_CONFLICT_CODE,
-  INVITE_LIFECYCLE_INPUT_INVALID_CODE,
-  type InviteLifecycleDecision,
-  type InviteLifecycleIssueInput,
-  type InviteLifecycleReissueInput,
-  type InviteView,
+import { isProjectRole } from "@/src/control-server/authorization/role-permissions-contract";
+import type {
+  InviteLifecycleDecision,
+  InviteLifecycleIssueInput,
+  InviteLifecycleReissueInput,
+  InviteView,
 } from "@/src/control-server/invite/invite-lifecycle";
-import {
-  requireProjectContext,
-  type ProjectContext,
-} from "@/src/control-server/persistence/project-context";
+import type { ProjectContext } from "@/src/control-server/persistence/project-context";
 import {
   parseProjectId,
   parseRestoreGeneration,
@@ -106,6 +94,115 @@ export type InviteAuthenticationDependencies = Readonly<{
 
 type RouteObject = Record<string, unknown>;
 
+type InviteStatus = InviteView["status"];
+
+const INVITE_STATUSES = [
+  "PENDING",
+  "ACCEPTED",
+  "DECLINED",
+  "REVOKED",
+  "EXPIRED",
+] as const satisfies readonly InviteStatus[];
+
+const INVITE_LIFECYCLE_INPUT_INVALID_CODE =
+  "INVITE_LIFECYCLE_INPUT_INVALID" as const;
+const INVITE_LIFECYCLE_CONFLICT_CODE = "INVITE_LIFECYCLE_CONFLICT" as const;
+
+function parseInviteRole(value: unknown): InviteView["roleKey"] {
+  if (!isProjectRole(value)) {
+    throw new TypeError("Invite role is invalid.");
+  }
+  return value;
+}
+
+function isInviteStatus(value: unknown): value is InviteStatus {
+  return (
+    typeof value === "string" &&
+    INVITE_STATUSES.some((status) => status === value)
+  );
+}
+
+function parseInviteStatus(value: unknown): InviteStatus {
+  if (!isInviteStatus(value)) {
+    throw new TypeError("Invite status is invalid.");
+  }
+  return value;
+}
+
+function isSafeOpaqueIdentifier(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    value === value.trim() &&
+    !/\s/u.test(value) &&
+    !/[\u0000-\u001f\u007f]/u.test(value) &&
+    !/[\\/]/u.test(value)
+  );
+}
+
+function parseInviteId(value: unknown): string {
+  if (!isSafeOpaqueIdentifier(value)) {
+    throw new TypeError("Invite ID is invalid.");
+  }
+  return value;
+}
+
+function normalizeInviteRecipientEmail(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TypeError("Invite recipient email is invalid.");
+  }
+
+  const normalized = value.trim().toLowerCase();
+  const separator = normalized.indexOf("@");
+  const lastSeparator = normalized.lastIndexOf("@");
+  const localPart = separator > 0 ? normalized.slice(0, separator) : "";
+  const domain = separator >= 0 ? normalized.slice(separator + 1) : "";
+  if (
+    normalized.length < 3 ||
+    normalized.length > 320 ||
+    separator <= 0 ||
+    separator !== lastSeparator ||
+    domain.length === 0 ||
+    localPart.length > 64 ||
+    domain.length > 255 ||
+    /\s/u.test(normalized) ||
+    /[\u0000-\u001f\u007f]/u.test(normalized) ||
+    domain.startsWith(".") ||
+    domain.endsWith(".") ||
+    domain.includes("..")
+  ) {
+    throw new TypeError("Invite recipient email is invalid.");
+  }
+
+  return normalized;
+}
+
+function parseInviteTokenHash(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value !== value.trim() ||
+    /\s/u.test(value) ||
+    /[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    throw new TypeError("Invite token hash is invalid.");
+  }
+  return value;
+}
+
+function parseInviteExpectedVersion(value: unknown): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > 2_147_483_647
+  ) {
+    throw new TypeError("Invite version is invalid.");
+  }
+  return value;
+}
+
 export type InviteCollectionRouteDependencies = Readonly<{
   authenticate: InviteAuthenticationDependencies["authenticate"];
   authorize: (
@@ -175,6 +272,34 @@ export function hasExactDataKeys(
       return false;
     }
   });
+}
+
+function isIssuedProjectContext(value: unknown): value is ProjectContext {
+  if (
+    !isPlainRecord(value) ||
+    !hasExactDataKeys(value, ["projectId"])
+  ) {
+    return false;
+  }
+
+  try {
+    parseProjectId(readDataProperty(value, "projectId"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The authorization/resolve dependencies issue this server-side context.
+ * Keep its object identity so the downstream persistence boundary can perform
+ * its canonical context-token check.
+ */
+function requireProjectContext(value: unknown): ProjectContext {
+  if (!isIssuedProjectContext(value)) {
+    throw new TypeError("Invite project context is invalid.");
+  }
+  return value;
 }
 
 function isCallable(value: unknown): value is (...args: never[]) => unknown {

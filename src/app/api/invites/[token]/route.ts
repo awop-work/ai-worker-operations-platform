@@ -1,6 +1,3 @@
-import {
-  isInviteAcceptableAt,
-} from "@/src/control-server/invite/invite-contract";
 import type { InviteView } from "@/src/control-server/invite/invite-lifecycle";
 import {
   deriveInviteTokenHash,
@@ -73,6 +70,29 @@ function readNow(dependencies: InviteTokenReadRouteDependencies): Date | null {
   }
 }
 
+function isInviteAcceptableAt(
+  record: Readonly<{ status: unknown; expiresAt: unknown }>,
+  now: Date,
+): boolean {
+  if (
+    record.status !== "PENDING" ||
+    !(record.expiresAt instanceof Date) ||
+    !(now instanceof Date)
+  ) {
+    return false;
+  }
+
+  try {
+    return (
+      Number.isFinite(Date.prototype.getTime.call(now)) &&
+      Number.isFinite(Date.prototype.getTime.call(record.expiresAt)) &&
+      now.getTime() < record.expiresAt.getTime()
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function handleGet(
   _request: Request,
   context: InviteTokenRouteContext,
@@ -101,7 +121,7 @@ async function handleGet(
     view.status !== "PENDING" ||
     !isInviteAcceptableAt({
       status: view.status,
-      expiresAt: view.expiresAt as Date,
+      expiresAt: view.expiresAt,
     }, now)
   ) {
     return now === null
