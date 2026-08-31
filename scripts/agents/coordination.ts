@@ -224,10 +224,9 @@ function attemptsRequiringTicketValidation(state: CoordinationState): AttemptRec
 }
 
 export function shouldLoadTicketForStatus(
-  attempt: Pick<AttemptRecord, "phase" | "ticket_path">,
+  attempt: Pick<AttemptRecord, "ticket_path">,
   repositoryRoot = root,
 ): boolean {
-  if (attempt.phase !== "CLOSED") return true;
   return existsSync(resolve(repositoryRoot, attempt.ticket_path));
 }
 
@@ -551,7 +550,7 @@ function commandStatus(): void {
   for (const attempt of attempts) {
     if (!shouldLoadTicketForStatus(attempt, root)) {
       console.log(
-        `  ${attempt.ticket_id}: ticket=missing-history phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt}`,
+        `  ${attempt.ticket_id}: ticket=missing phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt}`,
       );
       continue;
     }
