@@ -47,7 +47,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-02-05`：D0〜D2完了、D3はREADY。親TicketのD3 dispatch待ち
 - `AWOP-02-06`：D0〜D2完了。親Ticketの受け入れ条件確認待ち
 - `AWOP-02-07`：D0/D1完了、D2/D3待ち
-- `AWOP-03-04`：D0/D1完了、親Ticket `DONE`
+- ~~`AWOP-03-04`~~：D0/D1完了、親Ticket `DONE`
 - `AWOP-03-01`：D0完了、D1は部分実装・未受入
 - `AWOP-05-03`：main上は子Ticket未統合、Keychain設計／実機Gate待ち
 - `AWOP-05-07`：C0/C0-S0/C0-S1完了、C1/C2待ち
