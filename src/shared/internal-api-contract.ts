@@ -21,15 +21,19 @@ export const SUPPORTED_INTERNAL_API_SCHEMA_VERSIONS = [
 ] as const;
 
 /**
- * Payloads are measured after JSON serialization, in UTF-8 bytes. The value
- * is deliberately owned by this shared contract rather than by an HTTP
- * route, so Browser and Runner apply the same boundary.
+ * The owner of an approved deployment limit must pass it to every
+ * request/response boundary. There is intentionally no product default in
+ * this shared contract.
  */
-export const MAX_INTERNAL_API_PAYLOAD_BYTES = 1_048_576 as const;
+export type InternalApiLimitProfile = Readonly<{
+  maxPayloadBytes: number;
+}>;
 
 export const INTERNAL_API_INVALID_REQUEST_CODE = "INVALID_REQUEST" as const;
 export const INTERNAL_API_INVALID_RESPONSE_CODE = "INVALID_RESPONSE" as const;
 export const INTERNAL_API_INVALID_PAYLOAD_CODE = "INVALID_PAYLOAD" as const;
+export const INTERNAL_API_INVALID_LIMIT_PROFILE_CODE =
+  "INVALID_LIMIT_PROFILE" as const;
 export const INTERNAL_API_PAYLOAD_TOO_LARGE_CODE =
   "PAYLOAD_TOO_LARGE" as const;
 export const INTERNAL_API_UNSUPPORTED_SCHEMA_VERSION_CODE =
@@ -43,6 +47,7 @@ export const INTERNAL_API_ERROR_CODES = [
   INTERNAL_API_INVALID_REQUEST_CODE,
   INTERNAL_API_INVALID_RESPONSE_CODE,
   INTERNAL_API_INVALID_PAYLOAD_CODE,
+  INTERNAL_API_INVALID_LIMIT_PROFILE_CODE,
   INTERNAL_API_PAYLOAD_TOO_LARGE_CODE,
   INTERNAL_API_UNSUPPORTED_SCHEMA_VERSION_CODE,
   INTERNAL_API_INVALID_ERROR_CODE,
@@ -58,7 +63,8 @@ export type InternalApiErrorField =
   | ContractField
   | "code"
   | "message"
-  | "field";
+  | "field"
+  | "maxPayloadBytes";
 
 export type InternalApiContractErrorCode = InternalApiErrorCode;
 
@@ -66,6 +72,8 @@ const ERROR_MESSAGES: Readonly<Record<InternalApiErrorCode, string>> = {
   [INTERNAL_API_INVALID_REQUEST_CODE]: "Internal API request is invalid.",
   [INTERNAL_API_INVALID_RESPONSE_CODE]: "Internal API response is invalid.",
   [INTERNAL_API_INVALID_PAYLOAD_CODE]: "Internal API payload is invalid.",
+  [INTERNAL_API_INVALID_LIMIT_PROFILE_CODE]:
+    "Internal API limit profile is invalid.",
   [INTERNAL_API_PAYLOAD_TOO_LARGE_CODE]:
     "Internal API payload exceeds the size limit.",
   [INTERNAL_API_UNSUPPORTED_SCHEMA_VERSION_CODE]:
@@ -91,8 +99,10 @@ export class InternalApiContractError extends Error {
         : code === INTERNAL_API_INVALID_RESPONSE_CODE && field !== undefined
           ? `Invalid internal API response field: ${field}`
           : code === INTERNAL_API_INVALID_PAYLOAD_CODE && field !== undefined
-            ? `Invalid internal API payload field: ${field}`
-            : code === INTERNAL_API_PAYLOAD_TOO_LARGE_CODE &&
+              ? `Invalid internal API payload field: ${field}`
+              : code === INTERNAL_API_INVALID_LIMIT_PROFILE_CODE
+                ? "Internal API limit profile is invalid."
+              : code === INTERNAL_API_PAYLOAD_TOO_LARGE_CODE &&
                 field !== undefined
               ? `Internal API payload size exceeded at field: ${field}`
               : code === INTERNAL_API_INVALID_ERROR_CODE &&
@@ -141,6 +151,7 @@ const ENVELOPE_FIELDS = [
 ] as const;
 
 const ERROR_FIELDS = ["code", "message", "field"] as const;
+const LIMIT_PROFILE_FIELDS = ["maxPayloadBytes"] as const;
 
 type RecordValue = Record<string, unknown>;
 
@@ -169,7 +180,8 @@ function isInternalApiErrorField(
 
   return (
     (ENVELOPE_FIELDS as readonly string[]).includes(value) ||
-    (ERROR_FIELDS as readonly string[]).includes(value)
+    (ERROR_FIELDS as readonly string[]).includes(value) ||
+    (LIMIT_PROFILE_FIELDS as readonly string[]).includes(value)
   );
 }
 
@@ -231,7 +243,46 @@ function hasOwn(record: RecordValue, field: string): boolean {
   }
 }
 
-function assertPayloadSize(payload: unknown): void {
+function normalizeInternalApiLimitProfile(
+  value: unknown,
+): InternalApiLimitProfile {
+  const record = readExactRecord(value, LIMIT_PROFILE_FIELDS);
+  if (record === undefined) {
+    return fail(INTERNAL_API_INVALID_LIMIT_PROFILE_CODE);
+  }
+
+  let maxPayloadBytes: unknown;
+  try {
+    maxPayloadBytes = record.maxPayloadBytes;
+  } catch {
+    return fail(
+      INTERNAL_API_INVALID_LIMIT_PROFILE_CODE,
+      "maxPayloadBytes",
+    );
+  }
+
+  if (
+    typeof maxPayloadBytes !== "number" ||
+    !Number.isSafeInteger(maxPayloadBytes) ||
+    maxPayloadBytes <= 0
+  ) {
+    return fail(
+      INTERNAL_API_INVALID_LIMIT_PROFILE_CODE,
+      "maxPayloadBytes",
+    );
+  }
+
+  return Object.freeze({ maxPayloadBytes });
+}
+
+/**
+ * Payloads are measured after JSON serialization, in UTF-8 bytes. The
+ * approved profile is normalized before any payload serialization occurs.
+ */
+function assertPayloadSize(
+  payload: unknown,
+  limitProfile: InternalApiLimitProfile,
+): void {
   let serializedPayload: string | undefined;
   try {
     serializedPayload = JSON.stringify(payload);
@@ -250,7 +301,7 @@ function assertPayloadSize(payload: unknown): void {
     fail(INTERNAL_API_INVALID_PAYLOAD_CODE, "payload");
   }
 
-  if (payloadBytes > MAX_INTERNAL_API_PAYLOAD_BYTES) {
+  if (payloadBytes > limitProfile.maxPayloadBytes) {
     fail(INTERNAL_API_PAYLOAD_TOO_LARGE_CODE, "payload");
   }
 }
@@ -260,7 +311,9 @@ function parseInternalApiMessage<TPayload>(
   invalidCode:
     | typeof INTERNAL_API_INVALID_REQUEST_CODE
     | typeof INTERNAL_API_INVALID_RESPONSE_CODE,
+  limitProfile: InternalApiLimitProfile,
 ): VersionedEnvelope<TPayload> {
+  const normalizedLimitProfile = normalizeInternalApiLimitProfile(limitProfile);
   const record = readExactRecord(value, ENVELOPE_FIELDS);
   if (record === undefined) {
     return fail(invalidCode);
@@ -288,27 +341,31 @@ function parseInternalApiMessage<TPayload>(
     );
   }
 
-  assertPayloadSize(envelope.payload);
+  assertPayloadSize(envelope.payload, normalizedLimitProfile);
   return envelope;
 }
 
 /** Validate an untrusted Browser or Runner request before domain handling. */
 export function validateInternalApiRequest<TPayload = unknown>(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiRequest<TPayload> {
   return parseInternalApiMessage<TPayload>(
     value,
     INTERNAL_API_INVALID_REQUEST_CODE,
+    limitProfile,
   );
 }
 
 /** Validate a response using exactly the same Envelope and size rules. */
 export function validateInternalApiResponse<TPayload = unknown>(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiResponse<TPayload> {
   return parseInternalApiMessage<TPayload>(
     value,
     INTERNAL_API_INVALID_RESPONSE_CODE,
+    limitProfile,
   );
 }
 
@@ -322,7 +379,9 @@ export const parseInternalApiResponse = validateInternalApiResponse;
  */
 export function createInternalApiRequest<TPayload>(
   input: CreateEnvelopeInput<TPayload>,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiRequest<TPayload> {
+  const normalizedLimitProfile = normalizeInternalApiLimitProfile(limitProfile);
   if (readExactRecord(input, ENVELOPE_FIELDS) === undefined) {
     return fail(INTERNAL_API_INVALID_REQUEST_CODE);
   }
@@ -337,12 +396,14 @@ export function createInternalApiRequest<TPayload>(
     return fail(INTERNAL_API_INVALID_REQUEST_CODE);
   }
 
-  return validateInternalApiRequest(envelope);
+  return validateInternalApiRequest(envelope, normalizedLimitProfile);
 }
 
 export function createInternalApiResponse<TPayload>(
   input: CreateEnvelopeInput<TPayload>,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiResponse<TPayload> {
+  const normalizedLimitProfile = normalizeInternalApiLimitProfile(limitProfile);
   if (readExactRecord(input, ENVELOPE_FIELDS) === undefined) {
     return fail(INTERNAL_API_INVALID_RESPONSE_CODE);
   }
@@ -357,14 +418,18 @@ export function createInternalApiResponse<TPayload>(
     return fail(INTERNAL_API_INVALID_RESPONSE_CODE);
   }
 
-  return validateInternalApiResponse(envelope);
+  return validateInternalApiResponse(envelope, normalizedLimitProfile);
 }
 
 function serializeMessage<TPayload>(
   value: unknown,
-  validate: (value: unknown) => VersionedEnvelope<TPayload>,
+  validate: (
+    value: unknown,
+    limitProfile: InternalApiLimitProfile,
+  ) => VersionedEnvelope<TPayload>,
+  limitProfile: InternalApiLimitProfile,
 ): string {
-  const envelope = validate(value);
+  const envelope = validate(value, limitProfile);
 
   try {
     const serialized = JSON.stringify(envelope);
@@ -382,7 +447,11 @@ function serializeMessage<TPayload>(
 
 function deserializeMessage<TPayload>(
   value: unknown,
-  validate: (value: unknown) => VersionedEnvelope<TPayload>,
+  validate: (
+    value: unknown,
+    limitProfile: InternalApiLimitProfile,
+  ) => VersionedEnvelope<TPayload>,
+  limitProfile: InternalApiLimitProfile,
 ): VersionedEnvelope<TPayload> {
   if (typeof value !== "string") {
     return fail(INTERNAL_API_SERIALIZATION_FAILED_CODE);
@@ -395,38 +464,59 @@ function deserializeMessage<TPayload>(
     return fail(INTERNAL_API_SERIALIZATION_FAILED_CODE);
   }
 
-  return validate(decoded);
+  return validate(decoded, limitProfile);
 }
 
 export function serializeInternalApiRequest<TPayload>(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): string {
-  return serializeMessage(value, validateInternalApiRequest<TPayload>);
+  return serializeMessage(
+    value,
+    validateInternalApiRequest<TPayload>,
+    limitProfile,
+  );
 }
 
 export function deserializeInternalApiRequest<TPayload = unknown>(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiRequest<TPayload> {
-  return deserializeMessage(value, validateInternalApiRequest<TPayload>);
+  return deserializeMessage(
+    value,
+    validateInternalApiRequest<TPayload>,
+    limitProfile,
+  );
 }
 
 export function serializeInternalApiResponse<TPayload>(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): string {
-  return serializeMessage(value, validateInternalApiResponse<TPayload>);
+  return serializeMessage(
+    value,
+    validateInternalApiResponse<TPayload>,
+    limitProfile,
+  );
 }
 
 export function deserializeInternalApiResponse<TPayload = unknown>(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiResponse<TPayload> {
-  return deserializeMessage(value, validateInternalApiResponse<TPayload>);
+  return deserializeMessage(
+    value,
+    validateInternalApiResponse<TPayload>,
+    limitProfile,
+  );
 }
 
 export function isInternalApiRequest(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): value is InternalApiRequest<unknown> {
   try {
-    validateInternalApiRequest(value);
+    validateInternalApiRequest(value, limitProfile);
     return true;
   } catch {
     return false;
@@ -435,9 +525,10 @@ export function isInternalApiRequest(
 
 export function isInternalApiResponse(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): value is InternalApiResponse<unknown> {
   try {
-    validateInternalApiResponse(value);
+    validateInternalApiResponse(value, limitProfile);
     return true;
   } catch {
     return false;
@@ -573,17 +664,19 @@ export function toInternalApiErrorPayload(
 /** Validate an Envelope-backed error response and its public error payload. */
 export function validateInternalApiErrorResponse(
   value: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiErrorResponse {
-  const response = validateInternalApiResponse<unknown>(value);
+  const response = validateInternalApiResponse<unknown>(value, limitProfile);
   const errorPayload = validateInternalApiError(response.payload);
   return Object.freeze({ ...response, payload: errorPayload });
 }
 
 export function createInternalApiErrorResponse(
   input: CreateEnvelopeInput<InternalApiErrorPayload>,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiErrorResponse {
-  const response = createInternalApiResponse(input);
-  return validateInternalApiErrorResponse(response);
+  const response = createInternalApiResponse(input, limitProfile);
+  return validateInternalApiErrorResponse(response, limitProfile);
 }
 
 /**
@@ -594,12 +687,15 @@ export function createInternalApiErrorResponse(
 export function validateInternalApiResponseForRequest<TRequestPayload, TResponsePayload>(
   request: unknown,
   response: unknown,
+  limitProfile: InternalApiLimitProfile,
 ): InternalApiResponse<TResponsePayload> {
   const validatedRequest = validateInternalApiRequest<TRequestPayload>(
     request,
+    limitProfile,
   );
   const validatedResponse = validateInternalApiResponse<TResponsePayload>(
     response,
+    limitProfile,
   );
 
   if (validatedResponse.operationId !== validatedRequest.operationId) {

@@ -42,7 +42,7 @@ BrowserとRunnerが同じ認可、Version、Error規則でControl Serverを利�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-01-C0](./AWOP-09-01-C0-api-schema-version-error-contract.md) | 5 | AWOP-01-02 | IN_PROGRESS |
+| [AWOP-09-01-C0](./AWOP-09-01-C0-api-schema-version-error-contract.md) | 5 | AWOP-01-02 | DONE |
 | [AWOP-09-01-C1](./AWOP-09-01-C1-auth-scope-contract-integration.md) | 5 | C0、AWOP-02-07 | TODO |
 
 合計10人日。C0で共通Schema、Version、Error、Size上限を固定し、C1でBrowser／Runner認証境界とProject Scopeを全Endpointへ接続する。
