@@ -279,10 +279,7 @@ function normalizeInternalApiLimitProfile(
  * Payloads are measured after JSON serialization, in UTF-8 bytes. The
  * approved profile is normalized before any payload serialization occurs.
  */
-function assertPayloadSize(
-  payload: unknown,
-  limitProfile: InternalApiLimitProfile,
-): void {
+function serializePayload(payload: unknown): string {
   let serializedPayload: string | undefined;
   try {
     serializedPayload = JSON.stringify(payload);
@@ -294,6 +291,13 @@ function assertPayloadSize(
     fail(INTERNAL_API_INVALID_PAYLOAD_CODE, "payload");
   }
 
+  return serializedPayload;
+}
+
+function assertSerializedPayloadSize(
+  serializedPayload: string,
+  limitProfile: InternalApiLimitProfile,
+): void {
   let payloadBytes: number;
   try {
     payloadBytes = new TextEncoder().encode(serializedPayload).byteLength;
@@ -306,12 +310,23 @@ function assertPayloadSize(
   }
 }
 
+function assertPayloadSize(
+  payload: unknown,
+  limitProfile: InternalApiLimitProfile,
+): void {
+  assertSerializedPayloadSize(
+    serializePayload(payload),
+    limitProfile,
+  );
+}
+
 function parseInternalApiMessage<TPayload>(
   value: unknown,
   invalidCode:
     | typeof INTERNAL_API_INVALID_REQUEST_CODE
     | typeof INTERNAL_API_INVALID_RESPONSE_CODE,
   limitProfile: InternalApiLimitProfile,
+  validatePayloadSize = true,
 ): VersionedEnvelope<TPayload> {
   const normalizedLimitProfile = normalizeInternalApiLimitProfile(limitProfile);
   const record = readExactRecord(value, ENVELOPE_FIELDS);
@@ -341,7 +356,9 @@ function parseInternalApiMessage<TPayload>(
     );
   }
 
-  assertPayloadSize(envelope.payload, normalizedLimitProfile);
+  if (validatePayloadSize) {
+    assertPayloadSize(envelope.payload, normalizedLimitProfile);
+  }
   return envelope;
 }
 
@@ -371,6 +388,30 @@ export function validateInternalApiResponse<TPayload = unknown>(
 
 export const parseInternalApiRequest = validateInternalApiRequest;
 export const parseInternalApiResponse = validateInternalApiResponse;
+
+function validateInternalApiRequestStructure<TPayload = unknown>(
+  value: unknown,
+  limitProfile: InternalApiLimitProfile,
+): InternalApiRequest<TPayload> {
+  return parseInternalApiMessage<TPayload>(
+    value,
+    INTERNAL_API_INVALID_REQUEST_CODE,
+    limitProfile,
+    false,
+  );
+}
+
+function validateInternalApiResponseStructure<TPayload = unknown>(
+  value: unknown,
+  limitProfile: InternalApiLimitProfile,
+): InternalApiResponse<TPayload> {
+  return parseInternalApiMessage<TPayload>(
+    value,
+    INTERNAL_API_INVALID_RESPONSE_CODE,
+    limitProfile,
+    false,
+  );
+}
 
 /**
  * Create an Envelope-backed request. `schemaVersion` remains optional here
@@ -423,16 +464,28 @@ export function createInternalApiResponse<TPayload>(
 
 function serializeMessage<TPayload>(
   value: unknown,
-  validate: (
+  validateStructure: (
     value: unknown,
     limitProfile: InternalApiLimitProfile,
   ) => VersionedEnvelope<TPayload>,
   limitProfile: InternalApiLimitProfile,
 ): string {
-  const envelope = validate(value, limitProfile);
+  const normalizedLimitProfile = normalizeInternalApiLimitProfile(limitProfile);
+  const envelope = validateStructure(value, normalizedLimitProfile);
+  const serializedPayload = serializePayload(envelope.payload);
+  assertSerializedPayloadSize(serializedPayload, normalizedLimitProfile);
+
+  let wirePayload: unknown;
+  try {
+    wirePayload = JSON.parse(serializedPayload) as unknown;
+  } catch {
+    return fail(INTERNAL_API_SERIALIZATION_FAILED_CODE);
+  }
+
+  const wireEnvelope = { ...envelope, payload: wirePayload };
 
   try {
-    const serialized = JSON.stringify(envelope);
+    const serialized = JSON.stringify(wireEnvelope);
     if (serialized === undefined) {
       return fail(INTERNAL_API_SERIALIZATION_FAILED_CODE);
     }
@@ -473,7 +526,7 @@ export function serializeInternalApiRequest<TPayload>(
 ): string {
   return serializeMessage(
     value,
-    validateInternalApiRequest<TPayload>,
+    validateInternalApiRequestStructure<TPayload>,
     limitProfile,
   );
 }
@@ -495,7 +548,7 @@ export function serializeInternalApiResponse<TPayload>(
 ): string {
   return serializeMessage(
     value,
-    validateInternalApiResponse<TPayload>,
+    validateInternalApiResponseStructure<TPayload>,
     limitProfile,
   );
 }

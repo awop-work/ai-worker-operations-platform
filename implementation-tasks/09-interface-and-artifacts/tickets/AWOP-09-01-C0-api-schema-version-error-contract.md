@@ -70,3 +70,5 @@ Ticket IDに依存するnpm commandは追加せず、既存の汎用Build／Test
 - 2026-08-30 UTC：共通Schema、Version拒否、Error安全化、UTF-8 Byte計測、対象9件を含む共有契約Test 25件PASSを確認した。
 - Ticketは`IN_PROGRESS`を維持する。正本に具体値がないPayload上限を固定1 MiBとしており、未承認の製品仕様を追加している。固定既定値を削除し、承認された上限を明示的な設定またはLimit Profileとして渡す契約へ修正するまで受け入れない。
 - 2026-08-31 UTC：固定1 MiB既定値の削除、明示`InternalApiLimitProfile`の有限入力検査、Request／Response／Serialization全境界への適用を実差分で確認した。Coordinator側でも対象Buildと共有契約26 Test、`git diff --check`の成功を確認し、未対応Version、不正Payload、Size超過、Error非開示の受け入れ条件を満たすため完了とする。
+- 2026-08-31 UTC：PRレビューで、stateful `toJSON()` が検証時とwire serialization時に異なる値を返すとPayload Size上限をバイパスできる指摘を受領した。実送信表現を一度だけ確定して同じ表現をSize検査・送信へ使う修正と回帰TestをReview Follow-upとして再開する。
+- 2026-08-31 UTC：PayloadのJSON表現を一度だけ確定してサイズ検査・wire送信へ共有する修正、stateful `toJSON()`回帰Test、関連27件PASS、Typecheck／Build／Lint／`git diff --check`成功をCoordinatorが確認し、Review Follow-upを受入済みとする。

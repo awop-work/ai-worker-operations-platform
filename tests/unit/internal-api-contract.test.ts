@@ -6,6 +6,7 @@ import {
   INTERNAL_API_INVALID_REQUEST_CODE,
   INTERNAL_API_INVALID_RESPONSE_CODE,
   INTERNAL_API_INTERNAL_ERROR_CODE,
+  INTERNAL_API_PAYLOAD_TOO_LARGE_CODE,
   INTERNAL_API_SCHEMA_VERSION,
   SUPPORTED_INTERNAL_API_SCHEMA_VERSIONS,
   INTERNAL_API_UNSUPPORTED_SCHEMA_VERSION_CODE,
@@ -165,7 +166,7 @@ test("payload size is measured in UTF-8 JSON bytes and rejects only values above
         request({ payload: oversizedPayload }),
         LIMIT_PROFILE,
       ),
-    "PAYLOAD_TOO_LARGE",
+    INTERNAL_API_PAYLOAD_TOO_LARGE_CODE,
     "payload",
   );
 
@@ -181,6 +182,34 @@ test("payload size is measured in UTF-8 JSON bytes and rejects only values above
     "PAYLOAD_TOO_LARGE",
     "payload",
   );
+});
+
+test("serialization size-checks and sends one stable toJSON representation", () => {
+  let serializationCount = 0;
+  const statefulPayload = {
+    toJSON() {
+      serializationCount += 1;
+      return serializationCount === 1
+        ? { state: "small" }
+        : { state: "x".repeat(LIMIT_PROFILE.maxPayloadBytes + 1) };
+    },
+  };
+
+  const serialized = serializeInternalApiRequest(
+    request({ payload: statefulPayload }),
+    LIMIT_PROFILE,
+  );
+  const decoded = JSON.parse(serialized) as { payload: unknown };
+
+  assert.equal(serializationCount, 1);
+  assert.deepEqual(decoded.payload, { state: "small" });
+  assert.doesNotThrow(() =>
+    validateInternalApiRequest(decoded, LIMIT_PROFILE),
+  );
+  const payloadBytes = new TextEncoder().encode(
+    JSON.stringify(decoded.payload),
+  ).byteLength;
+  assert.ok(payloadBytes <= LIMIT_PROFILE.maxPayloadBytes);
 });
 
 test("payload validation requires an explicit valid limit profile", () => {
