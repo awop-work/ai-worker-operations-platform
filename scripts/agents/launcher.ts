@@ -302,25 +302,32 @@ export function isManagedSessionPane(
   );
 }
 
+export function buildWezTermMessageInputs(message: string): readonly string[] {
+  return Object.freeze([message, "\r"]);
+}
+
 function sendWezTermMessage(
   wezTermCommand: string,
   paneId: string | undefined,
   message: string,
 ): boolean {
   if (!paneId) return false;
-  const result = execWezTerm(
-    wezTermCommand,
-    [
-      "cli",
-      "send-text",
-      "--pane-id",
-      String(paneId),
-      "--no-paste",
-      `${message}\n`,
-    ],
-    { allowFailure: true },
-  );
-  return !result.error && result.status === 0;
+  for (const input of buildWezTermMessageInputs(message)) {
+    const result = execWezTerm(
+      wezTermCommand,
+      [
+        "cli",
+        "send-text",
+        "--pane-id",
+        String(paneId),
+        "--no-paste",
+        input,
+      ],
+      { allowFailure: true },
+    );
+    if (result.error || result.status !== 0) return false;
+  }
+  return true;
 }
 
 function killWezTermPane(
