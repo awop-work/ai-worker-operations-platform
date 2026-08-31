@@ -31,6 +31,7 @@
     "tests/integration/state-machine-test-harness-db.test.ts",
     "tests/unit/awop-05-01-resource-and-environment-limits.test.ts",
     "tests/unit/operation-identity.test.ts",
+    "tests/unit/internal-api-contract.test.ts",
     "tests/unit/runtime-configuration.test.ts",
     "tests/unit/shared-contracts.test.ts",
     "tests/unit/state-machine-test-harness.test.ts",
