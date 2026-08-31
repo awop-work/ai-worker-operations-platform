@@ -1,6 +1,6 @@
 # AWOP-02-06-D0: Confirmation Code Persistence契約
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/13-decisions.md` A-21
@@ -53,6 +53,10 @@ AWOP-02-06-R1のレビュー後、2026-08-31にHuman Gate承認済み。D0は次
 - [x] `npx tsc -p tsconfig.confirmation-code.json`後、対象compiled Unit Testだけを直接実行
 - [x] 対象Source／TestのESLint
 - [x] `git diff --check`
+
+## Coordinator Review Follow-up
+
+- 2026-08-31 UTC：PR #52のUnit Test CIで、前方MigrationのConfirmationCode unique index名がPrisma生成Schemaの期待値と不一致と判明した。D0の既存Migration Scope内で生成名へ同期するFollow-upとして再開する。Repository-wide baseline test自体は変更しない。
 
 ## 実装停止条件
 
