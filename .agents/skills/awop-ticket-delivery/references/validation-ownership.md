@@ -15,6 +15,8 @@
 
 ## Worker Validation
 
+Ticket IDに依存する`npm` script（`build:awop-xx-yy`、`test:awop-xx-yy`等）は追加しない。局所Validationは既存の共通script、または`tsc`、`node --test`、ESLint等の直接Commandで実行する。複数Ticketから継続利用する共通入口が必要な場合だけ、Ticket番号ではなく安定した能力／領域名を使い、独立したWrite ScopeとIntegration Gateで追加する。
+
 Workerは変更に応じて必要なものだけを選ぶ。
 
 ### TypeScript／通常実装
