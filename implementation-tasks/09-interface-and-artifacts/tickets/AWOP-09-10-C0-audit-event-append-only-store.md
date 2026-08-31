@@ -1,6 +1,6 @@
 # AWOP-09-10-C0: Audit Event Schema・Append-only Store
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
