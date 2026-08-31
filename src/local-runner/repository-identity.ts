@@ -170,7 +170,10 @@ const MAX_REMOTE_LENGTH = 2_048;
 const MAX_LOCAL_PATH_LENGTH = 16_384;
 const MAX_RELATIVE_PATH_LENGTH = 16_384;
 const GIT_COMMAND_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+// Keep the runtime value as the fixed Git inspection allowlist. NODE_ENV is
+// fixed because Next's global ProcessEnv augmentation requires it.
 const GIT_INSPECTION_ENV = {
+  NODE_ENV: "production",
   PATH: GIT_COMMAND_PATH,
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",

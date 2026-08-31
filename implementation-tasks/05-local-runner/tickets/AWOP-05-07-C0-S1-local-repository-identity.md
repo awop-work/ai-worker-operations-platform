@@ -49,3 +49,4 @@ S0のBindingを唯一のServer許可根拠とし、local rootをControl Server�
 - 受入確認：実差分とACを照合し、S1 Unit／Git Integration Test 7件PASS、`git diff --check`成功をCoordinatorが確認した。attempt-01の`exec_error`は実装Blockerではなく、attempt-02のSummaryと同一差分で検証を完了した。
 - 2026-08-31 UTC：PRレビューで、Git inspection用の最小allowlist環境がTypeScriptの`ProcessEnv`型契約を満たさず、Typecheck／Buildが失敗する指摘を受領した。allowlistを維持した型修正と最新HeadでのTypecheck／Build再検証をReview Follow-upとして再開する。
 - 2026-08-31 UTC：`GIT_INSPECTION_ENV`を` satisfies NodeJS.ProcessEnv`で型検証する最小修正と、Runner／repository-remainingのTypecheck・Build、S1局所Test 7件、Lint、`git diff --check`成功を確認し、Review Follow-upを受入済みとする。
+- 2026-08-31 UTC：PR #50のTypecheck CIで`npm run typecheck`を再現したところ、Web tsconfigの`NodeJS.ProcessEnv`契約で`NODE_ENV`必須エラーが発生したため、CI Follow-upとして再開する。allowlistを維持した最小修正とFull Typecheckの再検証を行う。
