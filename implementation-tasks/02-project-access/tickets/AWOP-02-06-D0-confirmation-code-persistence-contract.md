@@ -54,6 +54,10 @@ AWOP-02-06-R1のレビュー後、2026-08-31にHuman Gate承認済み。D0は次
 - [x] 対象Source／TestのESLint
 - [x] `git diff --check`
 
+## Coordinator Review Follow-up
+
+- 2026-08-31 UTC：PR #52のUnit Test CIで、前方MigrationのConfirmationCode unique index名がPrisma生成Schemaの期待値と不一致と判明した。D0の既存Migration Scope内で生成名へ同期するFollow-upとして再開する。Repository-wide baseline test自体は変更しない。
+
 ## 実装停止条件
 
 生成方式、HMAC Purpose／Digest Version／鍵境界、Email正規化とIdentity結合、試行／再発行上限はAWOP-02-06-R1と2026-08-31のHuman Gate承認により成立した。Audit Event／Reason Codeの最終接続とlifecycle実処理はD1へ残し、D0で先取りしない。

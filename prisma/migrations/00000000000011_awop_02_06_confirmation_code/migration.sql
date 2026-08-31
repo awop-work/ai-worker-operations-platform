@@ -73,7 +73,7 @@ CREATE UNIQUE INDEX "confirmation_codes_project_id_confirmation_code_id_key"
   ON "confirmation_codes" ("project_id", "confirmation_code_id");
 CREATE UNIQUE INDEX "confirmation_codes_project_id_invite_id_generation_key"
   ON "confirmation_codes" ("project_id", "invite_id", "generation");
-CREATE UNIQUE INDEX "confirmation_codes_hmac_environment_hmac_purpose_digest_version_material_digest_key"
+CREATE UNIQUE INDEX "confirmation_codes_hmac_environment_hmac_purpose_digest_ver_key"
   ON "confirmation_codes" (
     "hmac_environment",
     "hmac_purpose",
