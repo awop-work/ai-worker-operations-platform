@@ -1,6 +1,6 @@
 # AWOP-02-05-D3: Invite API／DB Integration
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/02-project-access.md` 4.2、4.3、`requirements/09-interface-and-artifacts.md` 15.5、16.4
