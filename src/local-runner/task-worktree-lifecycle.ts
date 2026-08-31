@@ -6,6 +6,7 @@ import {
   statSync,
 } from "node:fs";
 import {
+  dirname,
   isAbsolute,
   join,
   relative,
@@ -45,6 +46,8 @@ export const TASK_WORKTREE_LIFECYCLE_TERMINAL_CODE =
   "TASK_WORKTREE_LIFECYCLE_TERMINAL" as const;
 export const TASK_WORKTREE_LIFECYCLE_STATE_CONFLICT_CODE =
   "TASK_WORKTREE_LIFECYCLE_STATE_CONFLICT" as const;
+export const TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE =
+  "TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH" as const;
 
 export type TaskWorktreeLifecycleErrorCode =
   | typeof TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE
@@ -56,7 +59,8 @@ export type TaskWorktreeLifecycleErrorCode =
   | typeof TASK_WORKTREE_LIFECYCLE_BASE_BRANCH_MISMATCH_CODE
   | typeof TASK_WORKTREE_LIFECYCLE_NOT_FOUND_CODE
   | typeof TASK_WORKTREE_LIFECYCLE_TERMINAL_CODE
-  | typeof TASK_WORKTREE_LIFECYCLE_STATE_CONFLICT_CODE;
+  | typeof TASK_WORKTREE_LIFECYCLE_STATE_CONFLICT_CODE
+  | typeof TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE;
 
 const ERROR_MESSAGES: Readonly<
   Record<TaskWorktreeLifecycleErrorCode, string>
@@ -81,20 +85,37 @@ const ERROR_MESSAGES: Readonly<
     "Task Worktree lifecycle record is terminal.",
   [TASK_WORKTREE_LIFECYCLE_STATE_CONFLICT_CODE]:
     "Task Worktree lifecycle state transition is invalid.",
+  [TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE]:
+    "Task Worktree lifecycle Repository identity does not match.",
 };
+
+const SAFE_INPUT_FIELDS = new Set([
+  "taskId",
+  "binding",
+  "repository",
+  "localRoot",
+  "worktreeRoot",
+]);
 
 /** Lifecycle errors intentionally contain no task identity or local Path. */
 export class TaskWorktreeLifecycleError extends Error {
+  readonly code: TaskWorktreeLifecycleErrorCode;
+  readonly field?: string;
+
   constructor(
-    readonly code: TaskWorktreeLifecycleErrorCode,
-    readonly field?: string,
+    code: TaskWorktreeLifecycleErrorCode,
+    field?: string,
   ) {
     super(
       code === TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE &&
-        field !== undefined
+        field !== undefined &&
+        SAFE_INPUT_FIELDS.has(field)
         ? `Invalid Task Worktree lifecycle input field: ${field}`
         : ERROR_MESSAGES[code],
     );
+    this.code = code;
+    this.field =
+      field !== undefined && SAFE_INPUT_FIELDS.has(field) ? field : undefined;
     this.name = "TaskWorktreeLifecycleError";
   }
 }
@@ -174,6 +195,33 @@ export type TaskWorktreeHandle = TaskWorktreeRecord &
     operation: "CREATED" | "REUSED";
   }>;
 
+/**
+ * Server and artifact boundaries receive this projection, never the local
+ * Worktree record. Local roots and Worktree paths are intentionally absent.
+ */
+export type TaskWorktreeServerPayload = Readonly<{
+  taskId: string;
+  repositoryRunnerBindingId?: string;
+  projectId: string;
+  repositoryId: string;
+  runnerId: string;
+  ownerUserId: string;
+  normalizedRemote: string;
+  baseBranch: string;
+  worktreeId: string;
+  branchName: string;
+  baseCommit: string;
+  status: TaskWorktreeLifecycleStatus;
+  discardStatus: TaskWorktreeDiscardStatus;
+  discardTarget: Readonly<{
+    taskId: string;
+    worktreeId: string;
+    branchName: string;
+  }> | null;
+  automaticDeletion: false;
+  reuseCount: number;
+}>;
+
 const CREATE_INPUT_FIELDS = new Set([
   "taskId",
   "binding",
@@ -232,6 +280,17 @@ type DerivedTaskWorktreeIdentity = Readonly<{
   worktreePath: string;
 }>;
 
+type FilesystemIdentity = Readonly<{
+  device: bigint;
+  inode: bigint;
+}>;
+
+type RepositoryFilesystemIdentity = Readonly<{
+  repositoryRoot: string;
+  root: FilesystemIdentity;
+  gitMetadata: FilesystemIdentity;
+}>;
+
 function fail(
   code: TaskWorktreeLifecycleErrorCode,
   field?: string,
@@ -241,6 +300,102 @@ function fail(
 
 function isWindowsAbsolute(value: string): boolean {
   return /^[A-Za-z]:[\\/]/u.test(value) || value.startsWith("\\\\");
+}
+
+function isMissingPathError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ENOENT"
+  );
+}
+
+function isTrustedSystemTempAlias(value: string): boolean {
+  if (value !== "/tmp") return false;
+  try {
+    return realpathSync(value) === "/private/tmp";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Check the lexical path components before realpath normalizes them. This
+ * catches a symlink followed by `..`, which a check of the final canonical
+ * path alone would otherwise lose.
+ */
+function assertNoSymlinkComponents(
+  value: string,
+  code: TaskWorktreeLifecycleErrorCode,
+  field?: string,
+): void {
+  let current = "/";
+  for (const component of value.split("/")) {
+    if (component.length === 0 || component === ".") continue;
+    if (component === "..") {
+      current = dirname(current);
+      continue;
+    }
+
+    current = join(current, component);
+    try {
+      if (
+        lstatSync(current).isSymbolicLink() &&
+        !isTrustedSystemTempAlias(current)
+      ) {
+        return fail(code, field);
+      }
+    } catch (error: unknown) {
+      if (!isMissingPathError(error)) {
+        return fail(code, field);
+      }
+    }
+  }
+}
+
+function pathIsWithin(root: string, candidate: string): boolean {
+  const candidateRelative = relative(root, candidate);
+  return (
+    candidateRelative === "" ||
+    (!candidateRelative.startsWith("../") &&
+      !candidateRelative.startsWith("..\\") &&
+      !isAbsolute(candidateRelative) &&
+      !isWindowsAbsolute(candidateRelative))
+  );
+}
+
+/** Worktree roots may not be nested in the selected Repository. */
+function assertWorktreeRootBoundary(
+  repositoryRoot: string,
+  worktreeRoot: string,
+): void {
+  if (pathIsWithin(repositoryRoot, worktreeRoot)) {
+    return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+  }
+}
+
+/**
+ * A Worktree root must not be nested inside another Git Repository. Doing so
+ * would allow a task path to become part of a Repository that was not selected
+ * by the verified C0 Binding.
+ */
+function assertNoGitRepositoryAncestor(worktreeRoot: string): void {
+  let current = worktreeRoot;
+  for (;;) {
+    try {
+      lstatSync(join(current, ".git"));
+      return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+    } catch (error: unknown) {
+      if (!isMissingPathError(error)) {
+        return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+      }
+    }
+
+    const parent = dirname(current);
+    if (parent === current) return;
+    current = parent;
+  }
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -316,11 +471,21 @@ function parseAbsoluteDirectory(value: unknown, field: string): string {
     return fail(TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE, field);
   }
 
+  assertNoSymlinkComponents(
+    value,
+    TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE,
+    field,
+  );
   try {
     const canonical = realpathSync(value);
     if (!statSync(canonical).isDirectory()) {
       return fail(TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE, field);
     }
+    assertNoSymlinkComponents(
+      canonical,
+      TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE,
+      field,
+    );
     return canonical;
   } catch {
     return fail(TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE, field);
@@ -329,7 +494,11 @@ function parseAbsoluteDirectory(value: unknown, field: string): string {
 
 function parseTaskIdentity(value: unknown): string {
   try {
-    return parseTaskId(value);
+    const taskId = parseTaskId(value);
+    if (/[\\/]/u.test(taskId)) {
+      return fail(TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE, "taskId");
+    }
+    return taskId;
   } catch {
     return fail(TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE, "taskId");
   }
@@ -425,11 +594,19 @@ function parseGitAbsolutePath(value: string): string {
   ) {
     return fail(TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE);
   }
+  assertNoSymlinkComponents(
+    value,
+    TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE,
+  );
   try {
     const canonical = realpathSync(value);
     if (!statSync(canonical).isDirectory()) {
       return fail(TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE);
     }
+    assertNoSymlinkComponents(
+      canonical,
+      TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE,
+    );
     return canonical;
   } catch {
     return fail(TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE);
@@ -479,6 +656,81 @@ function comparePath(value: string): string {
   }
 }
 
+function readFilesystemIdentity(
+  value: string,
+  code: TaskWorktreeLifecycleErrorCode,
+): FilesystemIdentity {
+  try {
+    const stats = lstatSync(value, { bigint: true });
+    if (stats.isSymbolicLink()) {
+      return fail(code);
+    }
+    return Object.freeze({
+      device: stats.dev,
+      inode: stats.ino,
+    });
+  } catch (error: unknown) {
+    if (error instanceof TaskWorktreeLifecycleError) throw error;
+    return fail(code);
+  }
+}
+
+function readRepositoryFilesystemIdentity(
+  repositoryRoot: string,
+): RepositoryFilesystemIdentity {
+  return Object.freeze({
+    repositoryRoot,
+    root: readFilesystemIdentity(
+      repositoryRoot,
+      TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE,
+    ),
+    // A symlinked `.git` metadata path is not a stable repository binding.
+    gitMetadata: readFilesystemIdentity(
+      join(repositoryRoot, ".git"),
+      TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE,
+    ),
+  });
+}
+
+function sameFilesystemIdentity(
+  left: FilesystemIdentity,
+  right: FilesystemIdentity,
+): boolean {
+  return left.device === right.device && left.inode === right.inode;
+}
+
+function assertFilesystemIdentityUnchanged(
+  value: string,
+  expected: FilesystemIdentity,
+  code: TaskWorktreeLifecycleErrorCode,
+): void {
+  const current = readFilesystemIdentity(value, code);
+  if (!sameFilesystemIdentity(current, expected)) {
+    return fail(code);
+  }
+}
+
+function sameRepositoryFilesystemIdentity(
+  left: RepositoryFilesystemIdentity,
+  right: RepositoryFilesystemIdentity,
+): boolean {
+  return (
+    left.repositoryRoot === right.repositoryRoot &&
+    sameFilesystemIdentity(left.root, right.root) &&
+    sameFilesystemIdentity(left.gitMetadata, right.gitMetadata)
+  );
+}
+
+function assertRepositoryIdentityUnchanged(
+  repositoryRoot: string,
+  expected: RepositoryFilesystemIdentity,
+): void {
+  const current = readRepositoryFilesystemIdentity(repositoryRoot);
+  if (!sameRepositoryFilesystemIdentity(current, expected)) {
+    return fail(TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE);
+  }
+}
+
 function parseListedPath(value: string): string {
   if (
     value.length === 0 ||
@@ -489,6 +741,10 @@ function parseListedPath(value: string): string {
   ) {
     return fail(TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE);
   }
+  assertNoSymlinkComponents(
+    value,
+    TASK_WORKTREE_LIFECYCLE_GIT_COMMAND_FAILED_CODE,
+  );
   return comparePath(value);
 }
 
@@ -762,59 +1018,129 @@ function makeRecord(
   baseCommit: string,
   reuseCount: number,
 ): TaskWorktreeRecord {
-  return Object.freeze({
-    taskId,
-    binding: identity,
-    ...(identity.repositoryRunnerBindingId === undefined
-      ? {}
-      : { repositoryRunnerBindingId: identity.repositoryRunnerBindingId }),
-    projectId: identity.projectId,
-    repositoryId: identity.repositoryId,
-    runnerId: identity.runnerId,
-    ownerUserId: identity.ownerUserId,
-    normalizedRemote: identity.normalizedRemote,
-    baseBranch: identity.baseBranch,
-    worktreeId: derived.worktreeId,
-    branchName: derived.branchName,
-    worktreeRoot,
-    worktreePath: derived.worktreePath,
-    baseCommit,
-    status: "ACTIVE" as const,
-    discardStatus: "NOT_TARGETED" as const,
-    discardTarget: null,
-    automaticDeletion: false as const,
-    reuseCount,
-  });
+  return attachSafeJson(
+    {
+      taskId,
+      binding: identity,
+      ...(identity.repositoryRunnerBindingId === undefined
+        ? {}
+        : { repositoryRunnerBindingId: identity.repositoryRunnerBindingId }),
+      projectId: identity.projectId,
+      repositoryId: identity.repositoryId,
+      runnerId: identity.runnerId,
+      ownerUserId: identity.ownerUserId,
+      normalizedRemote: identity.normalizedRemote,
+      baseBranch: identity.baseBranch,
+      worktreeId: derived.worktreeId,
+      branchName: derived.branchName,
+      worktreeRoot,
+      worktreePath: derived.worktreePath,
+      baseCommit,
+      status: "ACTIVE" as const,
+      discardStatus: "NOT_TARGETED" as const,
+      discardTarget: null,
+      automaticDeletion: false as const,
+      reuseCount,
+    },
+    (record) => toTaskWorktreeServerPayload(record as TaskWorktreeRecord),
+  ) as TaskWorktreeRecord;
 }
 
-function makeHandle(record: TaskWorktreeRecord, reused: boolean): TaskWorktreeHandle {
-  return Object.freeze({
-    ...record,
-    reused,
-    operation: reused ? ("REUSED" as const) : ("CREATED" as const),
-  });
+function makeHandle(
+  record: TaskWorktreeRecord,
+  reused: boolean,
+): TaskWorktreeHandle {
+  return attachSafeJson(
+    {
+      ...record,
+      reused,
+      operation: reused ? ("REUSED" as const) : ("CREATED" as const),
+    },
+    (handle) => toTaskWorktreeServerPayload(handle as TaskWorktreeRecord),
+  ) as TaskWorktreeHandle;
 }
 
 function makeDiscardTarget(record: TaskWorktreeRecord): TaskWorktreeDiscardTarget {
+  return attachSafeJson(
+    {
+      taskId: record.taskId,
+      worktreeId: record.worktreeId,
+      branchName: record.branchName,
+      worktreePath: record.worktreePath,
+    },
+    (target) => ({
+      taskId: target.taskId,
+      worktreeId: target.worktreeId,
+      branchName: target.branchName,
+    }),
+  ) as TaskWorktreeDiscardTarget;
+}
+
+/**
+ * Project the local-only record at a Control Server or Artifact boundary.
+ * Keep this list explicit so a future local path field cannot be serialized by
+ * accident.
+ */
+export function toTaskWorktreeServerPayload(
+  record: TaskWorktreeRecord,
+): TaskWorktreeServerPayload {
   return Object.freeze({
+    ...(record.repositoryRunnerBindingId === undefined
+      ? {}
+      : { repositoryRunnerBindingId: record.repositoryRunnerBindingId }),
     taskId: record.taskId,
+    projectId: record.projectId,
+    repositoryId: record.repositoryId,
+    runnerId: record.runnerId,
+    ownerUserId: record.ownerUserId,
+    normalizedRemote: record.normalizedRemote,
+    baseBranch: record.baseBranch,
     worktreeId: record.worktreeId,
     branchName: record.branchName,
-    worktreePath: record.worktreePath,
+    baseCommit: record.baseCommit,
+    status: record.status,
+    discardStatus: record.discardStatus,
+    discardTarget:
+      record.discardTarget === null
+        ? null
+        : Object.freeze({
+            taskId: record.discardTarget.taskId,
+            worktreeId: record.discardTarget.worktreeId,
+            branchName: record.discardTarget.branchName,
+          }),
+    automaticDeletion: false,
+    reuseCount: record.reuseCount,
   });
+}
+
+function attachSafeJson<T extends object>(
+  value: T,
+  serialize: (value: T) => unknown,
+): T {
+  Object.defineProperty(value, "toJSON", {
+    configurable: false,
+    enumerable: false,
+    value: () => serialize(value),
+    writable: false,
+  });
+  return Object.freeze(value);
 }
 
 function markTerminal(
   record: TaskWorktreeRecord,
   status: "COMPLETED" | "CANCELED",
 ): TaskWorktreeRecord {
-  return Object.freeze({
+  const nextRecord = {
     ...record,
     status,
     discardStatus: "DISCARD_PENDING" as const,
     discardTarget: makeDiscardTarget(record),
     automaticDeletion: false as const,
-  });
+  };
+  return attachSafeJson(
+    nextRecord,
+    (next) => toTaskWorktreeServerPayload(next as TaskWorktreeRecord),
+  ) as TaskWorktreeRecord;
 }
 
 function parseTerminalTaskId(value: unknown): string {
@@ -881,6 +1207,15 @@ function hasMatchingTaskBranch(
 export class TaskWorktreeLifecycle {
   private readonly runGit: GitCommandRunner;
   private readonly records = new Map<string, TaskWorktreeRecord>();
+  private readonly repositoryIdentityByTask = new Map<
+    string,
+    RepositoryFilesystemIdentity
+  >();
+  private readonly repositoryIdentityByRoot = new Map<
+    string,
+    RepositoryFilesystemIdentity
+  >();
+  private readonly repositoryBindingByRoot = new Map<string, string>();
 
   constructor(options: TaskWorktreeLifecycleOptions = {}) {
     const configuredRunGit = parseLifecycleOptions(options);
@@ -923,12 +1258,59 @@ export class TaskWorktreeLifecycle {
     }
 
     const repositoryRoot = readRepositoryRoot(parsed.localRoot, this.runGit);
+    assertWorktreeRootBoundary(repositoryRoot, parsed.worktreeRoot);
+    assertNoGitRepositoryAncestor(parsed.worktreeRoot);
+    const worktreeRootIdentity = readFilesystemIdentity(
+      parsed.worktreeRoot,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
+    const repositoryIdentity = readRepositoryFilesystemIdentity(repositoryRoot);
+    const taskRepositoryIdentity = this.repositoryIdentityByTask.get(
+      parsed.taskId,
+    );
+    const rootRepositoryIdentity = this.repositoryIdentityByRoot.get(
+      repositoryRoot,
+    );
+    if (
+      (taskRepositoryIdentity !== undefined &&
+        !sameRepositoryFilesystemIdentity(
+          taskRepositoryIdentity,
+          repositoryIdentity,
+        )) ||
+      (rootRepositoryIdentity !== undefined &&
+        !sameRepositoryFilesystemIdentity(
+          rootRepositoryIdentity,
+          repositoryIdentity,
+        ))
+    ) {
+      return fail(TASK_WORKTREE_LIFECYCLE_REPOSITORY_MISMATCH_CODE);
+    }
+    const repositoryBinding = bindingFingerprint(identity);
+    const rootBinding = this.repositoryBindingByRoot.get(repositoryRoot);
+    if (rootBinding !== undefined && rootBinding !== repositoryBinding) {
+      return fail(TASK_WORKTREE_LIFECYCLE_BINDING_MISMATCH_CODE);
+    }
     const baseCommit = readBaseCommit(
       repositoryRoot,
       verified.baseBranch,
       this.runGit,
     );
+    assertFilesystemIdentityUnchanged(
+      parsed.worktreeRoot,
+      worktreeRootIdentity,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
     const listings = readWorktreeListings(repositoryRoot, this.runGit);
+    assertFilesystemIdentityUnchanged(
+      parsed.worktreeRoot,
+      worktreeRootIdentity,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
+    assertRepositoryIdentityUnchanged(repositoryRoot, repositoryIdentity);
+    assertNoSymlinkComponents(
+      derived.worktreePath,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
     const target = inspectTarget(derived.worktreePath);
     const targetEntry = listings.find(
       (entry) => entry.path === target.comparisonPath,
@@ -966,11 +1348,17 @@ export class TaskWorktreeLifecycle {
       if (!sameBinding(record.binding, identity)) {
         return fail(TASK_WORKTREE_LIFECYCLE_BINDING_MISMATCH_CODE);
       }
-      const updated = Object.freeze({
-        ...record,
-        reuseCount: record.reuseCount + 1,
-      });
+      const updated = attachSafeJson(
+        {
+          ...record,
+          reuseCount: record.reuseCount + 1,
+        },
+        (next) => toTaskWorktreeServerPayload(next as TaskWorktreeRecord),
+      ) as TaskWorktreeRecord;
       this.records.set(parsed.taskId, updated);
+      this.repositoryIdentityByTask.set(parsed.taskId, repositoryIdentity);
+      this.repositoryIdentityByRoot.set(repositoryRoot, repositoryIdentity);
+      this.repositoryBindingByRoot.set(repositoryRoot, repositoryBinding);
       return makeHandle(updated, true);
     }
 
@@ -991,6 +1379,11 @@ export class TaskWorktreeLifecycle {
       return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
     }
 
+    assertRepositoryIdentityUnchanged(repositoryRoot, repositoryIdentity);
+    assertNoSymlinkComponents(
+      derived.worktreePath,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
     runGitCommand(
       this.runGit,
       [
@@ -1004,10 +1397,21 @@ export class TaskWorktreeLifecycle {
       repositoryRoot,
     );
 
+    assertFilesystemIdentityUnchanged(
+      parsed.worktreeRoot,
+      worktreeRootIdentity,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
+    assertRepositoryIdentityUnchanged(repositoryRoot, repositoryIdentity);
+    assertNoSymlinkComponents(
+      derived.worktreePath,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
     const createdListings = readWorktreeListings(repositoryRoot, this.runGit);
     const createdEntry = createdListings.find(
       (entry) => entry.path === comparePath(derived.worktreePath),
     );
+    assertRepositoryIdentityUnchanged(repositoryRoot, repositoryIdentity);
     if (createdEntry === undefined) {
       return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
     }
@@ -1029,6 +1433,9 @@ export class TaskWorktreeLifecycle {
       0,
     );
     this.records.set(parsed.taskId, record);
+    this.repositoryIdentityByTask.set(parsed.taskId, repositoryIdentity);
+    this.repositoryIdentityByRoot.set(repositoryRoot, repositoryIdentity);
+    this.repositoryBindingByRoot.set(repositoryRoot, repositoryBinding);
     return makeHandle(record, false);
   }
 
@@ -1045,6 +1452,12 @@ export class TaskWorktreeLifecycle {
   get(taskId: unknown): TaskWorktreeRecord | null {
     const parsedTaskId = parseTerminalTaskId(taskId);
     return this.records.get(parsedTaskId) ?? null;
+  }
+
+  /** Return only server-safe metadata for a local Task Worktree. */
+  getServerPayload(taskId: unknown): TaskWorktreeServerPayload | null {
+    const record = this.get(taskId);
+    return record === null ? null : toTaskWorktreeServerPayload(record);
   }
 
   /** Mark the Worktree for manual discard after successful Task completion. */
