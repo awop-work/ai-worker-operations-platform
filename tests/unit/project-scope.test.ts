@@ -42,6 +42,15 @@ test("allows a verified principal, trusted Project Context, finite operation, ma
   assert.equal(evaluation.decision.restoreGeneration, 3);
 });
 
+test("preserves the verified frozen principal object in an allowed decision", () => {
+  const decision = authorizeProjectScope(request());
+
+  assert.equal(decision.outcome, PROJECT_SCOPE_ALLOWED_OUTCOME);
+  if (decision.outcome !== PROJECT_SCOPE_ALLOWED_OUTCOME) return;
+  assert.equal(decision.principal, principal);
+  assert.equal(Object.isFrozen(decision.principal), true);
+});
+
 test("rejects client-created or missing principals and contexts without exposing details", () => {
   const denied = [
     authorizeProjectScope(request({ principal: { actorKind: "USER", actorId: "user-a" } })),
