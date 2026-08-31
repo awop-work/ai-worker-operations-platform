@@ -7,6 +7,7 @@ import {
   execWezTerm,
   isManagedSessionPane,
   resolveWezTermCliTimeoutMs,
+  retrySuccessfulSend,
   type SessionMetadata,
 } from "@/scripts/agents/launcher.js";
 
@@ -55,6 +56,40 @@ test("agent messages send body and submit as separate terminal inputs", () => {
     "initial coordinator prompt",
     "\r",
   ]);
+});
+
+test("coordinator prompt delivery retries transient failures and stops after success", () => {
+  let sends = 0;
+  const sleeps: number[] = [];
+  const delivered = retrySuccessfulSend(
+    () => {
+      sends += 1;
+      return sends === 3;
+    },
+    4,
+    25,
+    (ms) => sleeps.push(ms),
+  );
+
+  assert.equal(delivered, true);
+  assert.equal(sends, 3);
+  assert.deepEqual(sleeps, [25, 25]);
+});
+
+test("coordinator prompt delivery reports failure after bounded retries", () => {
+  let sends = 0;
+  const delivered = retrySuccessfulSend(
+    () => {
+      sends += 1;
+      return false;
+    },
+    3,
+    0,
+    () => assert.fail("sleep should not be called when retry delay is zero"),
+  );
+
+  assert.equal(delivered, false);
+  assert.equal(sends, 3);
 });
 
 test("WezTerm CLI timeout is bounded and rejects unsafe configuration", () => {
