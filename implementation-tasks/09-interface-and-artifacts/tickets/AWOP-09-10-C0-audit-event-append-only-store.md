@@ -1,6 +1,6 @@
 # AWOP-09-10-C0: Audit Event Schema・Append-only Store
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -28,6 +28,7 @@
 - `tests/unit/audit-event-store.test.ts`
 - `tests/integration/awop-09-10-audit-event-store.test.ts`
 - `tsconfig.awop-09-10.json`
+- `tsconfig.repository-remaining.json`のAWOP-09-10 Source／Unit Test登録部分だけ
 - `package.json`の本Attemptで追加済みのAWOP-09-10専用scriptを除去し、開始前Snapshotへ戻す変更だけ
 - `implementation-tasks/summaries/AWOP-09-10-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
@@ -35,16 +36,16 @@
 
 ## 対象
 
-- [x] Event ID、Project、Actor、Subject、Task、Execution、Operation、結果、時刻を共通Schemaとして定義する
-- [x] PostgreSQLの追記Tableと必要なIndexを定義する
-- [x] Audit Eventのappend操作を実装する
-- [x] 共通の型付きAppend契約と、Invite用の狭いAppend Portを定義する
-- [x] Inviteの承認済みSubject／Event分類をSchemaとStore入力境界に反映する
-- [x] 通常の更新／削除APIからAudit Eventを変更できない境界を作る
-- [x] Secret、Token、Raw Payloadを記録しない入力制約を定義する
-- [x] Project Scopeを必須Fieldとして保存する
-- [x] B-04のArtifact lifecycle（予定化、解除、成功、失敗、再試行）を表すAudit Eventを追記専用で保存する
-- [x] 添付本体削除後のArtifact MetadataとAudit EventをProject存続中保持する
+- [ ] Event ID、Project、Actor、Subject、Task、Execution、Operation、結果、時刻を共通Schemaとして定義する
+- [ ] PostgreSQLの追記Tableと必要なIndexを定義する
+- [ ] Audit Eventのappend操作を実装する
+- [ ] 共通の型付きAppend契約と、Invite用の狭いAppend Portを定義する
+- [ ] Inviteの承認済みSubject／Event分類をSchemaとStore入力境界に反映する
+- [ ] 通常の更新／削除APIからAudit Eventを変更できない境界を作る
+- [ ] Secret、Token、Raw Payloadを記録しない入力制約を定義する
+- [ ] Project Scopeを必須Fieldとして保存する
+- [ ] B-04のArtifact lifecycle（予定化、解除、成功、失敗、再試行）を表すAudit Eventを追記専用で保存する
+- [ ] 添付本体削除後のArtifact MetadataとAudit EventをProject存続中保持する
 
 ## 対象外
 
@@ -55,27 +56,27 @@
 
 ## 受け入れ条件
 
-- [x] 共通SchemaでAudit Eventを追記保存できる
-- [x] Audit Eventを通常の更新APIで上書き・削除できない
-- [x] Project ScopeなしのEventを保存できない
-- [x] Secret、Token、Raw PayloadをAudit本文へ記録しない
-- [x] B-04 lifecycle Eventを自動削除せず、削除後Metadataの必須項目を保持する
-- [x] Inviteの6 Eventを`INVITE`に追記でき、未知分類とInviteへの`OTHER`代用を拒否する
-- [x] Domainは狭いAppend Port経由で同一Transactionに合成でき、Storeが独立Transactionを暗黙に開始しない
+- [ ] 共通SchemaでAudit Eventを追記保存できる
+- [ ] Audit Eventを通常の更新APIで上書き・削除できない
+- [ ] Project ScopeなしのEventを保存できない
+- [ ] Secret、Token、Raw PayloadをAudit本文へ記録しない
+- [ ] B-04 lifecycle Eventを自動削除せず、削除後Metadataの必須項目を保持する
+- [ ] Inviteの6 Eventを`INVITE`に追記でき、未知分類とInviteへの`OTHER`代用を拒否する
+- [ ] Domainは狭いAppend Port経由で同一Transactionに合成でき、Storeが独立Transactionを暗黙に開始しない
 
 ## 検証
 
-- [x] Schema契約Test
-- [x] Append-only Integration Test
-- [x] 更新／削除、Project欠落、Secret／Raw Payloadの否定Test
-- [x] B-04 lifecycle Eventと削除後Metadata保持のSchema／Append-only Test
-- [x] Invite Subject／6 Event、未知分類、`OTHER`代用、Transaction Rollbackの契約／否定Test
-- [x] `npm run db:validate`
-- [x] `npx tsc -p tsconfig.awop-09-10.json --noEmit`
-- [x] `npx tsc -p tsconfig.awop-09-10.json`後、対象compiled Unit Testだけを直接実行
-- [x] 専用Test DatabaseへのForward Migration適用と対象Integration Test
-- [x] 対象Source／TestのESLint
-- [x] `git diff --check`
+- [ ] Schema契約Test
+- [ ] Append-only Integration Test
+- [ ] 更新／削除、Project欠落、Secret／Raw Payloadの否定Test
+- [ ] B-04 lifecycle Eventと削除後Metadata保持のSchema／Append-only Test
+- [ ] Invite Subject／6 Event、未知分類、`OTHER`代用、Transaction Rollbackの契約／否定Test
+- [ ] `npm run db:validate`
+- [ ] `npx tsc -p tsconfig.awop-09-10.json --noEmit`
+- [ ] `npx tsc -p tsconfig.awop-09-10.json`後、対象compiled Unit Testだけを直接実行
+- [ ] 専用Test DatabaseへのForward Migration適用と対象Integration Test
+- [ ] 対象Source／TestのESLint
+- [ ] `git diff --check`
 
 ## 実装メモ
 
@@ -86,3 +87,4 @@
 - Worker Hostの`local-test-db` attempt-02は、既存Worker Hostプロセスへ`TEST_DATABASE_URL`が引き渡されていないため`blocked`となった。これは実行環境の受け渡し不備であり、Ticketの業務依存Blockerとは判定しない。Ticketは`IN_PROGRESS`のまま保持する。
 - Docker上の専用`awop_test`へCoordinator側でForward Migrationを適用し、C0のcompiled Integration Testを`RUN_DATABASE_INTEGRATION=1`で実行した結果、6件すべて成功、失敗・skipなしだった。Credential値は保存・記録していない。
 - Worker attemptのoutcomeが`completed`へ戻り、差分・AC・局所Validationを再確認するまで、`_accept`およびC1のdispatchは行わない。
+- 2026-08-31 UTC：PR #53レビューで、専用tsconfigのSource／Unit Testが通常Repository build／test入口から外れている指摘を受領した。専用Testを通常の`repository-remaining` compiled discoveryへ登録するFollow-upとして再開する。併せて、未確認のAC／Validation checkboxと親Ticket表の状態は受入Evidenceに基づき整合させる。
