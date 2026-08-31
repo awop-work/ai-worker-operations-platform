@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -27,9 +27,9 @@ test("status skips a missing Ticket only for CLOSED history", () => {
 
     const existingPath = "implementation-tasks/tickets/existing-ticket.md";
     const absoluteExistingPath = join(repositoryRoot, existingPath);
-    const parent = join(repositoryRoot, "implementation-tasks", "tickets");
-    const { mkdirSync } = await import("node:fs");
-    mkdirSync(parent, { recursive: true });
+    mkdirSync(join(repositoryRoot, "implementation-tasks", "tickets"), {
+      recursive: true,
+    });
     writeFileSync(absoluteExistingPath, "# ticket\n", "utf8");
     assert.equal(
       shouldLoadTicketForStatus(
