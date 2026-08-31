@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildWezTermMessageInputs,
   classifyWezTermSessionState,
   execWezTerm,
   isManagedSessionPane,
@@ -47,6 +48,13 @@ test("managed panes are detected before destructive stop or replacement", () => 
   assert.equal(isManagedSessionPane(metadata, "13"), true);
   assert.equal(isManagedSessionPane(metadata, "999"), false);
   assert.equal(isManagedSessionPane(metadata, undefined), false);
+});
+
+test("agent messages send body and submit as separate terminal inputs", () => {
+  assert.deepEqual(buildWezTermMessageInputs("initial coordinator prompt"), [
+    "initial coordinator prompt",
+    "\r",
+  ]);
 });
 
 test("WezTerm CLI timeout is bounded and rejects unsafe configuration", () => {
