@@ -36,7 +36,6 @@ const LOGIN_KEYCHAIN_PATH =
 
 type Command = Readonly<{
   args: readonly string[];
-  stdin?: string;
 }>;
 
 class FakeSecurityRunner implements SecurityCommandRunner {
@@ -50,10 +49,9 @@ class FakeSecurityRunner implements SecurityCommandRunner {
     | "mismatch"
     | "stderr"
     | undefined;
-  failUpdateWithoutMutation = false;
 
-  run(args: readonly string[], stdin?: string) {
-    this.commands.push({ args: [...args], stdin });
+  run(args: readonly string[]) {
+    this.commands.push({ args: [...args] });
     const command = args[0];
     if (command === "login-keychain") {
       if (this.loginKeychainFailure === "unavailable") {
@@ -120,25 +118,6 @@ class FakeSecurityRunner implements SecurityCommandRunner {
       return { exitCode: 0, stdout: "", stderr: "" };
     }
 
-    if (command === "add-generic-password") {
-      const value = stdin?.replace(/\n$/u, "");
-      if (value === undefined) {
-        return { exitCode: 1, stdout: "", stderr: "password was not supplied" };
-      }
-      if (args.includes("-U")) {
-        if (this.failUpdateWithoutMutation) {
-          return { exitCode: 1, stdout: "", stderr: "update failed" };
-        }
-        if (this.credential === undefined) {
-          return { exitCode: 1, stdout: "", stderr: "item not found" };
-        }
-      } else if (this.credential !== undefined) {
-        return { exitCode: 1, stdout: "", stderr: "item already exists" };
-      }
-      this.credential = value;
-      return { exitCode: 0, stdout: "", stderr: "" };
-    }
-
     return { exitCode: 1, stdout: "", stderr: "unknown command" };
   }
 }
@@ -166,78 +145,36 @@ function assertUsesResolvedLoginKeychain(command: Command): void {
   assert.equal(command.args.at(-1), LOGIN_KEYCHAIN_PATH);
 }
 
-test("save/get use D0 identity and send credential only through stdin", () => {
+test("save and update fail closed without an approved credential input boundary", () => {
   const runner = new FakeSecurityRunner();
   const keychain = store(runner);
+  runner.credential = CREDENTIAL_A;
 
-  assert.deepEqual(keychain.save(IDENTITY, CREDENTIAL_A), {
-    ok: true,
-    status: KEYCHAIN_OPERATION_OK,
-  });
+  assertFailure(keychain.save(IDENTITY, CREDENTIAL_A), "CREDENTIAL_UNAVAILABLE");
+  assertFailure(
+    keychain.update(IDENTITY, CREDENTIAL_B),
+    "CREDENTIAL_UNAVAILABLE",
+  );
+  assert.equal(runner.credential, CREDENTIAL_A);
+  assert.equal(operationCommands(runner).length, 0);
+  assert.equal(JSON.stringify(runner.commands).includes(CREDENTIAL_A), false);
+  assert.equal(JSON.stringify(runner.commands).includes(CREDENTIAL_B), false);
+});
+
+test("get and delete continue to use the resolved Login Keychain", () => {
+  const runner = new FakeSecurityRunner();
+  const keychain = store(runner);
+  runner.credential = CREDENTIAL_A;
+
   assert.deepEqual(keychain.get(IDENTITY), {
     ok: true,
     status: KEYCHAIN_OPERATION_OK,
     value: CREDENTIAL_A,
   });
-
-  const save = operationCommands(runner).find(
-    ({ args }) => args[0] === "add-generic-password",
-  );
-  assert.ok(save);
-  assert.equal(save.args[0], "add-generic-password");
-  assert.equal(save.args.includes(CREDENTIAL_A), false);
-  assert.equal(save.stdin, `${CREDENTIAL_A}\n`);
-  assertUsesResolvedLoginKeychain(save);
-  assert.deepEqual(save.args.slice(0, 6), [
-    "add-generic-password",
-    "-a",
-    IDENTITY.account,
-    "-s",
-    IDENTITY.service,
-    "-w",
-  ]);
-});
-
-test("save does not overwrite an existing item", () => {
-  const runner = new FakeSecurityRunner();
-  const keychain = store(runner);
-
-  assert.equal(keychain.save(IDENTITY, CREDENTIAL_A).ok, true);
-  assertFailure(keychain.save(IDENTITY, CREDENTIAL_B), "CREDENTIAL_UNAVAILABLE");
-  assert.equal(runner.credential, CREDENTIAL_A);
-  assert.equal(runner.commands.filter(({ args }) => args.includes("-U")).length, 0);
-});
-
-test("update preflights one exact item and changes it atomically", () => {
-  const runner = new FakeSecurityRunner();
-  const keychain = store(runner);
-  runner.credential = CREDENTIAL_A;
-
-  assert.deepEqual(keychain.update(IDENTITY, CREDENTIAL_B), {
+  assert.deepEqual(keychain.delete(IDENTITY), {
     ok: true,
     status: KEYCHAIN_OPERATION_OK,
   });
-  assert.equal(runner.credential, CREDENTIAL_B);
-  assert.equal(runner.commands.filter(({ args }) => args[0] === "find-generic-password").length, 1);
-  const update = runner.commands.find(({ args }) => args.includes("-U"));
-  assert.ok(update);
-  assert.equal(update.args.includes(CREDENTIAL_B), false);
-  assert.equal(update.stdin, `${CREDENTIAL_B}\n`);
-  assertUsesResolvedLoginKeychain(update);
-  assert.equal(runner.commands.filter(({ args }) => args[0] === "delete-generic-password").length, 0);
-});
-
-test("all CRUD commands explicitly target the resolved Login Keychain", () => {
-  const runner = new FakeSecurityRunner();
-  const keychain = store(runner);
-
-  assert.deepEqual(keychain.save(IDENTITY, CREDENTIAL_A), {
-    ok: true,
-    status: KEYCHAIN_OPERATION_OK,
-  });
-  assert.equal(keychain.get(IDENTITY).ok, true);
-  assert.equal(keychain.update(IDENTITY, CREDENTIAL_B).ok, true);
-  assert.equal(keychain.delete(IDENTITY).ok, true);
 
   const resolver = runner.commands.find(
     ({ args }) => args[0] === "login-keychain",
@@ -248,13 +185,7 @@ test("all CRUD commands explicitly target the resolved Login Keychain", () => {
   const operations = operationCommands(runner);
   assert.deepEqual(
     operations.map(({ args }) => args[0]),
-    [
-      "add-generic-password",
-      "find-generic-password",
-      "find-generic-password",
-      "add-generic-password",
-      "delete-generic-password",
-    ],
+    ["find-generic-password", "delete-generic-password"],
   );
   for (const operation of operations) {
     assertUsesResolvedLoginKeychain(operation);
@@ -262,25 +193,27 @@ test("all CRUD commands explicitly target the resolved Login Keychain", () => {
   }
 });
 
-test("update and delete never create or remove an item when it is missing", () => {
-  const runner = new FakeSecurityRunner();
-  const keychain = store(runner);
-
-  assertFailure(keychain.update(IDENTITY, CREDENTIAL_B), "CREDENTIAL_NOT_FOUND");
-  assertFailure(keychain.delete(IDENTITY), "CREDENTIAL_NOT_FOUND");
-  assert.equal(runner.credential, undefined);
-  assert.equal(runner.commands.some(({ args }) => args.includes("-U")), false);
-});
-
-test("failed update preserves the previous credential and never deletes first", () => {
+test("update preserves the existing credential while writes are unavailable", () => {
   const runner = new FakeSecurityRunner();
   const keychain = store(runner);
   runner.credential = CREDENTIAL_A;
-  runner.failUpdateWithoutMutation = true;
+
+  assertFailure(
+    keychain.update(IDENTITY, CREDENTIAL_B),
+    "CREDENTIAL_UNAVAILABLE",
+  );
+  assert.equal(runner.credential, CREDENTIAL_A);
+  assert.equal(operationCommands(runner).length, 0);
+});
+
+test("an unavailable update and missing delete never mutate an item", () => {
+  const runner = new FakeSecurityRunner();
+  const keychain = store(runner);
 
   assertFailure(keychain.update(IDENTITY, CREDENTIAL_B), "CREDENTIAL_UNAVAILABLE");
-  assert.equal(runner.credential, CREDENTIAL_A);
-  assert.equal(runner.commands.some(({ args }) => args[0] === "delete-generic-password"), false);
+  assertFailure(keychain.delete(IDENTITY), "CREDENTIAL_NOT_FOUND");
+  assert.equal(runner.credential, undefined);
+  assert.equal(runner.commands.some(({ args }) => args.includes("-U")), false);
 });
 
 test("missing, locked, and access-denied states fail closed", () => {
@@ -338,7 +271,7 @@ test("malformed output and unknown backend errors never expose values or OS deta
   assert.equal(JSON.stringify(malformed).includes("not-a-valid-credential"), false);
 
   runner.failure = "unknown";
-  const failure = keychain.save(IDENTITY, CREDENTIAL_A);
+  const failure = keychain.delete(IDENTITY);
   assertFailure(failure, "CREDENTIAL_UNAVAILABLE");
   assert.equal(JSON.stringify(failure).includes("credential, query"), false);
 });

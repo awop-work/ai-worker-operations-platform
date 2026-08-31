@@ -29,7 +29,7 @@ type SecurityCommandResult = Readonly<{
 }>;
 
 export interface SecurityCommandRunner {
-  run(args: readonly string[], stdin?: string): SecurityCommandResult;
+  run(args: readonly string[]): SecurityCommandResult;
 }
 
 export type KeychainStoreSuccess = Readonly<{
@@ -74,12 +74,11 @@ class SecurityCommandError extends Error {
 }
 
 class SecurityCliCommandRunner implements SecurityCommandRunner {
-  run(args: readonly string[], stdin?: string): SecurityCommandResult {
+  run(args: readonly string[]): SecurityCommandResult {
     const result = spawnSync(SECURITY_CLI_PATH, [...args], {
       encoding: "utf8",
-      input: stdin,
       maxBuffer: 4096,
-      stdio: ["pipe", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"],
       timeout: 5_000,
     });
 
@@ -242,30 +241,38 @@ function credentialFromOutput(output: string): string {
 }
 
 function commandArgs(
-  operation: "add" | "find" | "delete",
+  operation: "find" | "delete",
   identity: KeychainItemIdentity,
   keychainPath: string,
-  update = false,
 ): readonly string[] {
-  const base = [operation === "add" ? "add-generic-password" : `${operation}-generic-password`, "-a", identity.account, "-s", identity.service];
+  const base = [
+    `${operation}-generic-password`,
+    "-a",
+    identity.account,
+    "-s",
+    identity.service,
+  ];
   if (operation === "find") {
     return [...base, "-w", "--", keychainPath];
   }
-  if (operation === "delete") {
-    return [...base, "--", keychainPath];
-  }
-  return update
-    ? [...base, "-U", "-w", "--", keychainPath]
-    : [...base, "-w", "--", keychainPath];
+  return [...base, "--", keychainPath];
+}
+
+function credentialWriteUnavailable(): KeychainStoreFailure {
+  // Apple SecurityTool accepts a generic-password write value only as the
+  // required `-w` argv argument. No approved stdin input exists, so writes
+  // must remain disabled until a safe input boundary is approved.
+  return failureResult("CREDENTIAL_UNAVAILABLE");
 }
 
 /**
- * Narrow Keychain adapter. Credentials go to the macOS `security` CLI only
- * through stdin; no filesystem, environment, database, or fallback store is
- * used. The binding is supplied by the server registration boundary, while
- * each operation revalidates the exact D0 identity against that binding. The
- * Login Keychain is resolved once through the user preference domain and then
- * passed explicitly to every CLI operation.
+ * Narrow Keychain adapter. Reads and deletes use the macOS `security` CLI;
+ * credential writes remain fail-closed because the approved CLI has no safe
+ * non-argv input boundary. No filesystem, environment, database, or fallback
+ * store is used. The binding is supplied by the server registration boundary,
+ * while each operation revalidates the exact D0 identity against that
+ * binding. The Login Keychain is resolved once through the user preference
+ * domain and then passed explicitly to every enabled CLI operation.
  */
 export class KeychainCredentialStore {
   readonly #binding: RunnerCredentialBinding;
@@ -303,13 +310,10 @@ export class KeychainCredentialStore {
     return parseKeychainItemIdentity(value, this.#binding);
   }
 
-  private execute(
-    args: readonly string[],
-    stdin?: string,
-  ): SecurityCommandResult {
+  private execute(args: readonly string[]): SecurityCommandResult {
     let result: unknown;
     try {
-      result = this.#runner.run(args, stdin);
+      result = this.#runner.run(args);
     } catch (error: unknown) {
       throw error instanceof SecurityCommandError
         ? error
@@ -325,17 +329,9 @@ export class KeychainCredentialStore {
   }
 
   save(identity: unknown, credential: unknown): KeychainStoreOperationResult {
-    try {
-      const exactIdentity = this.exactIdentity(identity);
-      const value = parseDeviceCredential(credential);
-      this.execute(
-        commandArgs("add", exactIdentity, this.#keychainPath),
-        `${value}\n`,
-      );
-      return successResult();
-    } catch (error: unknown) {
-      return safeFailure(error);
-    }
+    void identity;
+    void credential;
+    return credentialWriteUnavailable();
   }
 
   get(identity: unknown): KeychainStoreGetResult {
@@ -358,20 +354,9 @@ export class KeychainCredentialStore {
     identity: unknown,
     credential: unknown,
   ): KeychainStoreOperationResult {
-    try {
-      const exactIdentity = this.exactIdentity(identity);
-      const value = parseDeviceCredential(credential);
-      // Preflight makes a missing item fail closed. The update itself is one
-      // Keychain operation (`-U`), so no delete-then-add intermediate exists.
-      this.getExisting(exactIdentity);
-      this.execute(
-        commandArgs("add", exactIdentity, this.#keychainPath, true),
-        `${value}\n`,
-      );
-      return successResult();
-    } catch (error: unknown) {
-      return safeFailure(error);
-    }
+    void identity;
+    void credential;
+    return credentialWriteUnavailable();
   }
 
   replace(
@@ -393,12 +378,6 @@ export class KeychainCredentialStore {
     }
   }
 
-  private getExisting(identity: KeychainItemIdentity): string {
-    const result = this.execute(
-      commandArgs("find", identity, this.#keychainPath),
-    );
-    return credentialFromOutput(result.stdout);
-  }
 }
 
 export const KeychainStore = KeychainCredentialStore;
