@@ -1,6 +1,6 @@
 # AWOP-02-05-D1: Invite Lifecycle
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.2、`requirements/09-interface-and-artifacts.md` 16.4
@@ -45,3 +45,4 @@ Role／Permission、Membership、AuditEvent、Mail Adapter、API Route、`packag
 ## Coordinator Review
 
 - 2026-08-31 UTC：PR #51のBuild／Typecheck CIで、`src/control-server/audit/audit-event-contract.js`を解決できず失敗した。AWOP-09-10-C0のAppend契約がmainへ未統合であり、同契約をこのTicketへ重複実装することはWrite Scope外となるため、先行Ticket統合待ちのBLOCKEDとする。
+- 2026-08-31 UTC：AWOP-09-10-C0の狭いAppend契約を`coordination/awop-02-05`へ統合し、D1のUnit／Compiled検証とAudit失敗Rollbackを確認済み。上記先行条件は解消し、D1を受入済みとした。
