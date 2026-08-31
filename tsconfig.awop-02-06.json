@@ -1,0 +1,40 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "allowJs": false,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rootDir": ".",
+    "outDir": "dist/awop-02-06",
+    "sourceMap": false,
+    "declaration": false,
+    "incremental": false,
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "src/auth/application-session-store.ts",
+    "src/auth/auth-input-validation.ts",
+    "src/shared/contracts.ts",
+    "src/control-server/authorization/role-permissions-contract.ts",
+    "src/control-server/invite/invite-contract.ts",
+    "src/control-server/persistence/project-context.ts",
+    "src/control-server/confirmation-code/confirmation-code-contract.ts",
+    "src/control-server/persistence/confirmation-code-repository.ts",
+    "src/control-server/confirmation-code/confirmation-code-lifecycle.ts",
+    "src/control-server/confirmation-code/confirmation-code-verification-port.ts",
+    "tests/unit/confirmation-code-verification-port.test.ts",
+    "tests/integration/awop-02-06-confirmation-code.test.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

@@ -41,6 +41,7 @@ model User {
   evidenceCreated                    Evidence[]                @relation("EvidenceCreator")
   pairingCodesIssued                 PairingCode[]             @relation("PairingCodeOwner")
   invitesIssued                      Invite[]                  @relation("InviteIssuer")
+  confirmationCodes                  ConfirmationCode[]        @relation("ConfirmationCodeUser")
 
   @@map("users")
 }
@@ -96,6 +97,7 @@ model Project {
   evidence                 Evidence[]                @relation("ProjectEvidence")
   auditEvents              AuditEvent[]              @relation("ProjectAuditEvents")
   invites                  Invite[]                  @relation("ProjectInvites")
+  confirmationCodes        ConfirmationCode[]        @relation("ProjectConfirmationCodes")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -210,6 +212,7 @@ model RestoreGeneration {
   artifacts        ArtifactMetadata[]   @relation("RestoreGenerationArtifacts")
   evidence         Evidence[]           @relation("RestoreGenerationEvidence")
   auditEvents      AuditEvent[]         @relation("RestoreGenerationAuditEvents")
+  confirmationCodes ConfirmationCode[]  @relation("ConfirmationCodeRestore")
 
   @@map("restore_generations")
 }
@@ -316,6 +319,7 @@ model Invite {
   project     Project     @relation("ProjectInvites", fields: [projectId], references: [projectId], onDelete: Restrict)
   issuedBy    User        @relation("InviteIssuer", fields: [issuedByUserId], references: [userId], onDelete: Restrict)
   projectRole ProjectRole @relation("InviteProjectRole", fields: [projectId, roleKey], references: [projectId, roleKey], onDelete: Restrict)
+  confirmationCodes ConfirmationCode[] @relation("InviteConfirmationCodes")
 
   @@unique([projectId, inviteId])
   @@unique([tokenHash])
@@ -323,4 +327,40 @@ model Invite {
   @@index([projectId, recipientEmail, status])
   @@index([issuedByUserId, status])
   @@map("invites")
+}
+
+model ConfirmationCode {
+  confirmationCodeId String    @id @map("confirmation_code_id")
+  projectId          String    @map("project_id")
+  inviteId           String    @map("invite_id")
+  canonicalEmail     String    @map("canonical_email")
+  userId             String    @map("user_id")
+  generation         Int
+  materialDigest     String    @map("material_digest")
+  hmacEnvironment    String    @map("hmac_environment")
+  hmacPurpose        String    @map("hmac_purpose")
+  digestVersion      Int       @map("digest_version")
+  restoreGeneration  BigInt    @map("restore_generation")
+  status             String
+  attemptCount       Int       @map("attempt_count")
+  issuedAt           DateTime  @map("issued_at") @db.Timestamptz(3)
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt         DateTime? @map("consumed_at") @db.Timestamptz(3)
+  version            Int       @default(0)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project           @relation("ProjectConfirmationCodes", fields: [projectId], references: [projectId], onDelete: Restrict)
+  invite  Invite            @relation("InviteConfirmationCodes", fields: [projectId, inviteId], references: [projectId, inviteId], onDelete: Restrict)
+  user    User              @relation("ConfirmationCodeUser", fields: [userId], references: [userId], onDelete: Restrict)
+  restore RestoreGeneration @relation("ConfirmationCodeRestore", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
+
+  @@unique([projectId, confirmationCodeId])
+  @@unique([projectId, inviteId, generation])
+  @@unique([hmacEnvironment, hmacPurpose, digestVersion, materialDigest])
+  @@index([projectId, inviteId, status, generation])
+  @@index([projectId, status, expiresAt])
+  @@index([userId, status])
+  @@index([restoreGeneration, status])
+  @@map("confirmation_codes")
 }
