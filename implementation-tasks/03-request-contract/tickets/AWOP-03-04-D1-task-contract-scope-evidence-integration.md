@@ -1,6 +1,6 @@
 # AWOP-03-04-D1: Task Contract Project Scope・Evidence・DB結合
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.4、`requirements/13-decisions.md` A-05、A-16
@@ -63,3 +63,4 @@ D0のSchemaを唯一のContract構造として再利用し、DB専用の別Schem
 - Worker Hostのattempt-02は、既存Worker Hostプロセスへ`TEST_DATABASE_URL`が引き渡されていないため、Codex実行前に`blocked`となった。これは実行環境の受け渡し不備であり、Ticketの業務依存Blockerとは判定しない。Ticketは`IN_PROGRESS`のまま保持する。
 - Coordinator側で専用`awop_test`を使用し、`npm run build:repository-remaining`とcompiled D1 Integration Testを実行した。登録、Repository越境、Evidence越境、範囲矛盾、無関係Field推測禁止の5件がすべて成功し、失敗・skipはなかった。
 - Worker attemptのoutcomeが`completed`へ戻るか、Runtime attemptを失った状態で同じEvidenceを再確認できるまで、`_accept`は行わない。
+- 2026-08-31 UTC：PR #54レビューで、ContractRootの`requesterUserId`と対象Requestの`requesterUserId`を永続化前に照合していないことが判明した。別Requesterの否定Integration Testを追加し、最新`main`との`tsconfig.repository-remaining.json`競合も解消する追補として再開する。
