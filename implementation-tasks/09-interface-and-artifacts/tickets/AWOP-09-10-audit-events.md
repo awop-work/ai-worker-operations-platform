@@ -1,6 +1,6 @@
 # AWOP-09-10: Audit Event、検索、認可
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -10,6 +10,15 @@
 ## 目的
 
 重要な状態変更と外部書き込みを、一つの共通Schemaで追跡し、B-04で承認されたArtifact lifecycleのAuditをProject存続中保持できるようにする。
+
+## Write Scope
+
+- `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-10-R1-dependency-cycle-review.md`
+- `implementation-tasks/summaries/AWOP-09-10-R1/`
+- `.agents/coordination/coordinator.md`のTicket番号依存npm script禁止規則だけ
+- `.agents/skills/awop-ticket-delivery/references/validation-ownership.md`の同規則だけ
+
+このScopeは受入済み依存レビューのCoordinator統合記録に限り、親Ticket自体をWorkerへdispatchするためのProduct実装Scopeではない。
 
 ## 対象
 
@@ -48,7 +57,7 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-10-C0](./AWOP-09-10-C0-audit-event-append-only-store.md) | 5 | AWOP-13-07、AWOP-02-07 | TODO |
+| [AWOP-09-10-C0](./AWOP-09-10-C0-audit-event-append-only-store.md) | 5 | AWOP-13-07、AWOP-13-15、AWOP-02-07-D0 | DONE |
 | [AWOP-09-10-C1](./AWOP-09-10-C1-audit-ingress-search-auth.md) | 5 | C0、AWOP-02-07 | TODO |
 
 合計10人日。C0で共通Audit SchemaとAppend-only Storeを固定し、C1で必須Domain Event、Project権限付き検索、詳細取得を接続する。
