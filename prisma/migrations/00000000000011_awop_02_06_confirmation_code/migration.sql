@@ -92,14 +92,20 @@ CREATE INDEX "confirmation_codes_restore_generation_status_idx"
 ALTER TABLE "confirmation_codes"
   ADD CONSTRAINT "confirmation_codes_project_id_fkey"
     FOREIGN KEY ("project_id") REFERENCES "projects"("project_id")
-    ON DELETE RESTRICT ON UPDATE CASCADE,
+    ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "confirmation_codes"
   ADD CONSTRAINT "confirmation_codes_project_id_invite_id_fkey"
     FOREIGN KEY ("project_id", "invite_id")
     REFERENCES "invites"("project_id", "invite_id")
-    ON DELETE RESTRICT ON UPDATE CASCADE,
+    ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "confirmation_codes"
   ADD CONSTRAINT "confirmation_codes_user_id_fkey"
     FOREIGN KEY ("user_id") REFERENCES "users"("user_id")
-    ON DELETE RESTRICT ON UPDATE CASCADE,
+    ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "confirmation_codes"
   ADD CONSTRAINT "confirmation_codes_restore_generation_fkey"
     FOREIGN KEY ("restore_generation") REFERENCES "restore_generations"("generation")
     ON DELETE RESTRICT ON UPDATE CASCADE;
