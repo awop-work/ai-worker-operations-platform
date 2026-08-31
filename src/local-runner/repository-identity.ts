@@ -170,6 +170,13 @@ const MAX_REMOTE_LENGTH = 2_048;
 const MAX_LOCAL_PATH_LENGTH = 16_384;
 const MAX_RELATIVE_PATH_LENGTH = 16_384;
 const GIT_COMMAND_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+const GIT_INSPECTION_ENV = {
+  PATH: GIT_COMMAND_PATH,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_TERMINAL_PROMPT: "0",
+  LC_ALL: "C",
+} satisfies NodeJS.ProcessEnv;
 
 type ParsedBinding = Readonly<{
   repositoryRunnerBindingId?: string;
@@ -718,13 +725,7 @@ function defaultGitCommand(args: readonly string[], cwd: string): string {
     result = spawnSync("git", args, {
       cwd,
       encoding: "utf8",
-      env: {
-        PATH: GIT_COMMAND_PATH,
-        GIT_CONFIG_GLOBAL: "/dev/null",
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_TERMINAL_PROMPT: "0",
-        LC_ALL: "C",
-      },
+      env: GIT_INSPECTION_ENV,
       stdio: ["ignore", "pipe", "ignore"],
     });
   } catch {
