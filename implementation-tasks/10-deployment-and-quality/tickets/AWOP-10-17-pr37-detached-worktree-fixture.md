@@ -1,4 +1,4 @@
-# AWOP-10-16: PR #37のdetached worktree fixture修正
+# AWOP-10-17: PR #37のdetached worktree fixture修正
 
 - 状態：DONE
 - 優先度：P1
@@ -14,7 +14,7 @@ GitHub Actionsのdetached HEAD環境でも、missing Ticket検証テストが本
 ## Write Scope
 
 - `tests/unit/agent-coordination.test.ts`のcurrent-worktree missing Ticket fixture
-- `implementation-tasks/summaries/AWOP-10-16`
+- `implementation-tasks/summaries/AWOP-10-17`
 
 Production Source、package.json、Workflow、他のテストは変更しない。
 
@@ -37,7 +37,7 @@ Production Source、package.json、Workflow、他のテストは変更しない�
 
 ## Coordinator実行記録
 
-- Group：AWOP-10-16
+- Group：AWOP-10-17
 - Integration target：`main`
 - Group Branch：`codex/w5-awop-05-02`（所有者：Coordinator）
-- Child Task：AWOP-10-16、担当WorkerはDispatch時に決定
+- Child Task：AWOP-10-17、担当WorkerはDispatch時に決定
