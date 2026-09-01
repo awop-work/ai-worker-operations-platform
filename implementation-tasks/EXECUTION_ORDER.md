@@ -48,7 +48,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-02-07`：D0/D1完了、D2/D3待ち
 - `AWOP-03-01`：D0完了、D1は部分実装・未受入
 - `AWOP-05-03`：D0/D1完了、D2/D3待ち
-- `AWOP-05-08`：C0完了、C1はApplication-level検証済み・実RunnerのOS境界接続を確認中、C2/C3待ち
+- `AWOP-05-08`：C0完了、C1はApplication-level検証済みだが実RunnerのOS境界は未接続（既存C1のScope外）、C2/C3待ち
 - `AWOP-09-01`：C0完了、C1待ち
 - `AWOP-09-10`：C0完了、C1待ち
 
