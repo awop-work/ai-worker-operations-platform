@@ -1,6 +1,6 @@
 # AWOP-05-03-D2-R4: Credential Authorityの非同期Port境界
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：2人日（PRレビュー追補）
 - 種別：受入レビュー追補

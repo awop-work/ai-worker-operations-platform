@@ -45,6 +45,14 @@ export type CredentialAuthorityInput = Readonly<{
 /** Opaque, non-secret identifier for a server-persisted credential rotation. */
 export type CredentialRotationHandle = string;
 
+export const CREDENTIAL_ROTATION_PHASES = [
+  "PREPARED",
+  "PENDING_FINALIZE",
+] as const;
+
+export type CredentialRotationPhase =
+  (typeof CREDENTIAL_ROTATION_PHASES)[number];
+
 /**
  * C0 or the server supplies this authority. D2 never authenticates a
  * binding, a credential, a Project, or a Restore Generation itself.
@@ -65,6 +73,14 @@ export interface CredentialLifecycleAuthority {
   finalizeCredentialRevocation(
     input: CredentialAuthorityRevocationFinalizeInput,
   ): boolean;
+  /** Aborts a rotation before the replacement is confirmed in Keychain. */
+  abortCredentialRotation(
+    input: CredentialAuthorityRotationTerminalInput,
+  ): boolean;
+  /** Resolves an unfinished rotation without relying on a local credential. */
+  resolveCredentialRotation(
+    input: CredentialAuthorityRotationTerminalInput,
+  ): boolean;
 }
 
 export type CredentialAuthorityReplacementInput = Readonly<{
@@ -82,11 +98,19 @@ export type CredentialAuthorityRevocationFinalizeInput = Readonly<{
   restoreGeneration: RestoreGeneration;
 }>;
 
+export type CredentialAuthorityRotationTerminalInput = Readonly<{
+  binding: RunnerCredentialBinding;
+  rotationHandle: CredentialRotationHandle;
+  restoreGeneration: RestoreGeneration;
+}>;
+
 export type CredentialAuthorityDecision = Readonly<{
   status: CredentialAuthorityStatus;
   metadata?: unknown;
   /** Present only when the server has a durable, unfinished rotation. */
   rotationHandle?: unknown;
+  /** Present with rotationHandle and identifies the durable rotation phase. */
+  phase?: unknown;
 }>;
 
 export interface CredentialLifecycleStore {
@@ -149,7 +173,9 @@ function isAuthority(value: unknown): value is CredentialLifecycleAuthority {
     return (
       typeof Reflect.get(value, "inspect") === "function" &&
       typeof Reflect.get(value, "verifyReplacement") === "function" &&
-      typeof Reflect.get(value, "finalizeCredentialRevocation") === "function"
+      typeof Reflect.get(value, "finalizeCredentialRevocation") === "function" &&
+      typeof Reflect.get(value, "abortCredentialRotation") === "function" &&
+      typeof Reflect.get(value, "resolveCredentialRotation") === "function"
     );
   } catch {
     return false;
@@ -287,23 +313,45 @@ function isSafeRotationHandle(value: unknown): value is CredentialRotationHandle
   );
 }
 
-type ParsedRotationHandle =
+function isRotationPhase(value: unknown): value is CredentialRotationPhase {
+  return (
+    value === "PREPARED" ||
+    value === "PENDING_FINALIZE"
+  );
+}
+
+type ParsedRotation =
   | { kind: "ABSENT" }
-  | { kind: "PRESENT"; value: CredentialRotationHandle }
+  | {
+      kind: "PRESENT";
+      rotationHandle: CredentialRotationHandle;
+      phase: CredentialRotationPhase;
+    }
   | { kind: "INVALID"; reasonCode: CredentialReasonCode };
 
-function parseAuthorityRotationHandle(
+function parseAuthorityRotation(
   decision: CredentialAuthorityDecision,
   disallowedCredentials: readonly string[] = [],
-): ParsedRotationHandle {
-  const raw = readOptionalOwnValue(decision, "rotationHandle");
-  if (!raw.present) {
+): ParsedRotation {
+  const rawHandle = readOptionalOwnValue(decision, "rotationHandle");
+  const rawPhase = readOptionalOwnValue(decision, "phase");
+  if (!rawHandle.present && !rawPhase.present) {
     return { kind: "ABSENT" };
   }
-  return isSafeRotationHandle(raw.value) &&
-    !disallowedCredentials.includes(raw.value)
-    ? { kind: "PRESENT", value: raw.value }
-    : { kind: "INVALID", reasonCode: reasonForError() };
+  if (
+    !rawHandle.present ||
+    !rawPhase.present ||
+    !isSafeRotationHandle(rawHandle.value) ||
+    disallowedCredentials.includes(rawHandle.value) ||
+    !isRotationPhase(rawPhase.value)
+  ) {
+    return { kind: "INVALID", reasonCode: reasonForError() };
+  }
+  return {
+    kind: "PRESENT",
+    rotationHandle: rawHandle.value,
+    phase: rawPhase.value,
+  };
 }
 
 function reasonForAuthorityStatus(
@@ -370,19 +418,14 @@ function parseAuthorityReplacementMetadata(
   decision: CredentialAuthorityDecision,
   replacementCredential: string,
 ): DeviceCredential | CredentialReasonCode {
-  let rawMetadata: unknown;
-  try {
-    rawMetadata = Reflect.get(decision, "metadata");
-  } catch {
-    return reasonForError();
-  }
-  if (rawMetadata === undefined) {
+  const rawMetadata = readOptionalOwnValue(decision, "metadata");
+  if (!rawMetadata.present || rawMetadata.value === undefined) {
     return reasonForError();
   }
 
   let metadata: DeviceCredential;
   try {
-    metadata = parseDeviceCredentialMetadata(rawMetadata);
+    metadata = parseDeviceCredentialMetadata(rawMetadata.value);
   } catch {
     return reasonForError();
   }
@@ -391,9 +434,17 @@ function parseAuthorityReplacementMetadata(
     : "CREDENTIAL_REVOKED";
 }
 
+type PendingCredentialRotationOperation =
+  | "ABORT"
+  | "FINALIZE"
+  | "RESOLVE";
+
 type PendingCredentialRotation = Readonly<{
   rotationHandle: CredentialRotationHandle;
+  phase: CredentialRotationPhase;
   restoreGeneration: RestoreGeneration;
+  operation: PendingCredentialRotationOperation;
+  terminalReasonCode?: CredentialReasonCode;
 }>;
 
 export class CredentialLifecycle {
@@ -526,32 +577,119 @@ export class CredentialLifecycle {
     return decision;
   }
 
-  private decisionFromAuthority(
-    decision: CredentialAuthorityDecision | CredentialReasonCode,
-  ): CredentialLifecycleDecision | undefined {
-    if (typeof decision === "string") {
-      return this.paused(decision);
-    }
-    if (decision.status !== "CURRENT") {
-      return this.paused(reasonForAuthorityStatus(decision.status));
-    }
-    return undefined;
-  }
-
   /**
    * Reads the D1 Keychain item and asks the injected authority for the
    * authenticated currentness, permission, and generation decision.
    */
   inspect(restoreGeneration: unknown): CredentialLifecycleDecision {
+    if (this.#pendingRotation?.operation === "ABORT") {
+      return this.retryPreparedAbort(restoreGeneration);
+    }
+    if (this.#pendingRotation?.operation === "RESOLVE") {
+      return this.retryTerminalResolution();
+    }
+    if (this.#pendingRotation?.operation === "FINALIZE") {
+      return this.inspectPendingFinalizationAfterFailure(
+        this.#pendingRotation,
+        restoreGeneration,
+      );
+    }
     if (this.#pendingRotation !== undefined || this.#reauthenticationRequired) {
       return this.paused(this.#reasonCode);
     }
     const stored = this.readStoredCredential();
     if ("failure" in stored) {
+      if (stored.failure === "CREDENTIAL_NOT_FOUND") {
+        return this.inspectWithoutStoredCredential(restoreGeneration);
+      }
       return this.paused(stored.failure);
     }
 
     return this.inspectStoredCredential(stored.credential, restoreGeneration);
+  }
+
+  private createPendingRotation(
+    rotation: Extract<ParsedRotation, { kind: "PRESENT" }>,
+    restoreGeneration: RestoreGeneration,
+    operation: PendingCredentialRotationOperation,
+    terminalReasonCode?: CredentialReasonCode,
+  ): PendingCredentialRotation {
+    return Object.freeze({
+      rotationHandle: rotation.rotationHandle,
+      phase: rotation.phase,
+      restoreGeneration,
+      operation,
+      ...(terminalReasonCode === undefined ? {} : { terminalReasonCode }),
+    });
+  }
+
+  private withPendingOperation(
+    pending: PendingCredentialRotation,
+    operation: PendingCredentialRotationOperation,
+    terminalReasonCode?: CredentialReasonCode,
+  ): PendingCredentialRotation {
+    return Object.freeze({
+      rotationHandle: pending.rotationHandle,
+      phase: pending.phase,
+      restoreGeneration: pending.restoreGeneration,
+      operation,
+      ...(terminalReasonCode === undefined ? {} : { terminalReasonCode }),
+    });
+  }
+
+  private inspectWithoutStoredCredential(
+    restoreGeneration: unknown,
+  ): CredentialLifecycleDecision {
+    const authority = this.inspectAuthority(undefined, restoreGeneration);
+    if (typeof authority === "string") {
+      return this.paused("CREDENTIAL_NOT_FOUND");
+    }
+
+    const parsedRotation = parseAuthorityRotation(authority);
+    if (parsedRotation.kind === "INVALID") {
+      return this.paused(parsedRotation.reasonCode);
+    }
+
+    if (parsedRotation.kind !== "ABSENT") {
+      let generation: RestoreGeneration;
+      try {
+        generation = parseRestoreGeneration(restoreGeneration);
+      } catch {
+        return this.paused(reasonForError());
+      }
+      const pending = this.createPendingRotation(
+        parsedRotation,
+        generation,
+        parsedRotation.phase === "PREPARED" ? "ABORT" : "RESOLVE",
+        parsedRotation.phase === "PENDING_FINALIZE"
+          ? authority.status === "CURRENT"
+            ? "CREDENTIAL_NOT_FOUND"
+            : "CREDENTIAL_REVOKED"
+          : undefined,
+      );
+      this.#pendingRotation = pending;
+
+      if (parsedRotation.phase === "PREPARED") {
+        const abortFailure = this.abortCredentialRotation(pending);
+        if (abortFailure !== undefined) {
+          return this.paused(abortFailure);
+        }
+        this.#pendingRotation = undefined;
+        return authority.status === "CURRENT"
+          ? this.paused("CREDENTIAL_NOT_FOUND")
+          : this.paused(reasonForAuthorityStatus(authority.status));
+      }
+
+      return this.resolveTerminalRotation(
+        pending,
+        pending.terminalReasonCode ?? "CREDENTIAL_REVOKED",
+      );
+    }
+
+    if (authority.status !== "CURRENT") {
+      return this.paused(reasonForAuthorityStatus(authority.status));
+    }
+    return this.paused("CREDENTIAL_NOT_FOUND");
   }
 
   private inspectStoredCredential(
@@ -560,11 +698,112 @@ export class CredentialLifecycle {
     expectedPendingRotation?: PendingCredentialRotation,
   ): CredentialLifecycleDecision {
     const authority = this.inspectAuthority(credential, restoreGeneration);
-    const rejected = this.decisionFromAuthority(authority);
-    if (rejected !== undefined) {
-      return rejected;
+    if (typeof authority === "string") {
+      return this.paused(authority);
     }
-    if (typeof authority === "string" || authority.metadata === undefined) {
+
+    const parsedRotation = parseAuthorityRotation(authority, [
+      credential,
+    ]);
+    if (parsedRotation.kind === "INVALID") {
+      return this.paused(parsedRotation.reasonCode);
+    }
+
+    if (expectedPendingRotation !== undefined) {
+      if (parsedRotation.kind === "ABSENT") {
+        return this.paused(reasonForError());
+      }
+      if (
+        parsedRotation.rotationHandle !== expectedPendingRotation.rotationHandle
+      ) {
+        return this.paused("CREDENTIAL_POLICY_REJECTED");
+      }
+      if (parsedRotation.phase !== "PENDING_FINALIZE") {
+        return this.resolveTerminalRotation(
+          expectedPendingRotation,
+          "CREDENTIAL_POLICY_REJECTED",
+        );
+      }
+      return this.inspectPendingFinalization(
+        credential,
+        authority,
+        this.createPendingRotation(
+          parsedRotation,
+          expectedPendingRotation.restoreGeneration,
+          "FINALIZE",
+        ),
+      );
+    }
+
+    if (parsedRotation.kind !== "ABSENT") {
+      let generation: RestoreGeneration;
+      try {
+        generation = parseRestoreGeneration(restoreGeneration);
+      } catch {
+        return this.paused(reasonForError());
+      }
+      const pendingRotation = this.createPendingRotation(
+        parsedRotation,
+        generation,
+        parsedRotation.phase === "PREPARED" ? "ABORT" : "FINALIZE",
+      );
+      if (parsedRotation.phase === "PREPARED") {
+        const abortFailure = this.abortPreparedRotation(pendingRotation);
+        if (abortFailure !== undefined) {
+          return this.paused(abortFailure);
+        }
+        if (authority.status !== "CURRENT") {
+          return this.paused(reasonForAuthorityStatus(authority.status));
+        }
+        return this.inspectAfterPreparedAbort(credential, generation);
+      } else {
+        return this.inspectPendingFinalization(
+          credential,
+          authority,
+          pendingRotation,
+        );
+      }
+    }
+
+    return this.inspectCurrentCredential(credential, authority);
+  }
+
+  private inspectAfterPreparedAbort(
+    credential: string,
+    restoreGeneration: RestoreGeneration,
+  ): CredentialLifecycleDecision {
+    const authority = this.inspectAuthority(credential, restoreGeneration);
+    if (typeof authority === "string") {
+      return this.paused(authority);
+    }
+    const parsedRotation = parseAuthorityRotation(authority, [credential]);
+    if (parsedRotation.kind === "INVALID") {
+      return this.paused(parsedRotation.reasonCode);
+    }
+    if (parsedRotation.kind === "ABSENT") {
+      return this.inspectCurrentCredential(credential, authority);
+    }
+    const pending = this.createPendingRotation(
+      parsedRotation,
+      restoreGeneration,
+      "RESOLVE",
+      "CREDENTIAL_POLICY_REJECTED",
+    );
+    return this.resolveTerminalRotation(
+      pending,
+      "CREDENTIAL_POLICY_REJECTED",
+    );
+  }
+
+  private inspectCurrentCredential(
+    credential: string,
+    authority: CredentialAuthorityDecision,
+  ): CredentialLifecycleDecision {
+    if (authority.status !== "CURRENT") {
+      return this.paused(reasonForAuthorityStatus(authority.status));
+    }
+    const rawMetadata = readOptionalOwnValue(authority, "metadata");
+    if (!rawMetadata.present || rawMetadata.value === undefined) {
       return this.paused(reasonForError());
     }
 
@@ -575,7 +814,7 @@ export class CredentialLifecycle {
 
     let metadata: DeviceCredential;
     try {
-      metadata = parseDeviceCredentialMetadata(authority.metadata);
+      metadata = parseDeviceCredentialMetadata(rawMetadata.value);
     } catch {
       return this.paused(reasonForError());
     }
@@ -586,55 +825,136 @@ export class CredentialLifecycle {
     if (metadataReason !== undefined) {
       return this.paused(metadataReason);
     }
-
-    const parsedRotationHandle = parseAuthorityRotationHandle(authority, [
-      credential,
-    ]);
-    if (parsedRotationHandle.kind === "INVALID") {
-      return this.paused(parsedRotationHandle.reasonCode);
-    }
-
-    if (expectedPendingRotation !== undefined) {
-      if (parsedRotationHandle.kind === "ABSENT") {
-        return this.paused(reasonForError());
-      }
-      if (
-        parsedRotationHandle.value !== expectedPendingRotation.rotationHandle
-      ) {
-        return this.paused("CREDENTIAL_POLICY_REJECTED");
-      }
-      const finalizationFailure = this.finalizeCredentialRevocation(
-        expectedPendingRotation,
-        credential,
-      );
-      if (finalizationFailure !== undefined) {
-        return this.paused(finalizationFailure);
-      }
-      return this.available(isWithinRenewalWindow(metadata, now));
-    }
-
-    if (parsedRotationHandle.kind === "PRESENT") {
-      let generation: RestoreGeneration;
-      try {
-        generation = parseRestoreGeneration(restoreGeneration);
-      } catch {
-        return this.paused(reasonForError());
-      }
-      const pendingRotation = Object.freeze({
-        rotationHandle: parsedRotationHandle.value,
-        restoreGeneration: generation,
-      });
-      this.#pendingRotation = pendingRotation;
-      const finalizationFailure = this.finalizeCredentialRevocation(
-        pendingRotation,
-        credential,
-      );
-      if (finalizationFailure !== undefined) {
-        return this.paused(finalizationFailure);
-      }
-    }
-
     return this.available(isWithinRenewalWindow(metadata, now));
+  }
+
+  private inspectPendingFinalization(
+    credential: string,
+    authority: CredentialAuthorityDecision,
+    pending: PendingCredentialRotation,
+  ): CredentialLifecycleDecision {
+    this.#pendingRotation = pending;
+    if (authority.status !== "CURRENT") {
+      return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
+    }
+    const rawMetadata = readOptionalOwnValue(authority, "metadata");
+    if (!rawMetadata.present || rawMetadata.value === undefined) {
+      return this.resolveTerminalRotation(pending, reasonForError());
+    }
+
+    const now = safeNow(this.#now);
+    if (now === undefined) {
+      return this.paused(reasonForError());
+    }
+
+    let metadata: DeviceCredential;
+    try {
+      metadata = parseDeviceCredentialMetadata(rawMetadata.value);
+    } catch {
+      return this.resolveTerminalRotation(pending, reasonForError());
+    }
+    if (metadata.value !== credential) {
+      return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
+    }
+    const metadataReason = metadataFailureReason(metadata, now);
+    if (metadataReason !== undefined) {
+      return this.resolveTerminalRotation(
+        pending,
+        metadataReason === "CREDENTIAL_EXPIRED"
+          ? metadataReason
+          : "CREDENTIAL_REVOKED",
+      );
+    }
+
+    const finalizationFailure = this.finalizeCredentialRevocation(
+      pending,
+      credential,
+    );
+    if (finalizationFailure !== undefined) {
+      return this.paused(finalizationFailure);
+    }
+    return this.available(isWithinRenewalWindow(metadata, now));
+  }
+
+  private inspectPendingFinalizationAfterFailure(
+    pending: PendingCredentialRotation,
+    restoreGeneration: unknown,
+  ): CredentialLifecycleDecision {
+    let generation: RestoreGeneration;
+    try {
+      generation = parseRestoreGeneration(restoreGeneration);
+    } catch {
+      return this.paused(reasonForError());
+    }
+    if (generation !== pending.restoreGeneration) {
+      return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
+    }
+
+    const stored = this.readStoredCredential();
+    if ("failure" in stored) {
+      if (stored.failure === "CREDENTIAL_NOT_FOUND") {
+        return this.inspectMissingPendingRotation(pending);
+      }
+      return this.paused(stored.failure);
+    }
+
+    const authority = this.inspectAuthority(stored.credential, generation);
+    if (typeof authority === "string") {
+      return this.paused(authority);
+    }
+    if (authority.status !== "CURRENT") {
+      return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
+    }
+
+    const parsedRotation = parseAuthorityRotation(authority, [
+      stored.credential,
+    ]);
+    if (parsedRotation.kind === "INVALID") {
+      return this.paused(parsedRotation.reasonCode);
+    }
+    if (parsedRotation.kind === "ABSENT") {
+      return this.paused(reasonForError());
+    }
+    if (parsedRotation.rotationHandle !== pending.rotationHandle) {
+      return this.paused("CREDENTIAL_POLICY_REJECTED");
+    }
+    if (parsedRotation.phase !== "PENDING_FINALIZE") {
+      return this.resolveTerminalRotation(
+        pending,
+        "CREDENTIAL_POLICY_REJECTED",
+      );
+    }
+    const rawMetadata = readOptionalOwnValue(authority, "metadata");
+    if (!rawMetadata.present || rawMetadata.value === undefined) {
+      return this.resolveTerminalRotation(pending, reasonForError());
+    }
+
+    const now = safeNow(this.#now);
+    if (now === undefined) {
+      return this.paused(reasonForError());
+    }
+    let metadata: DeviceCredential;
+    try {
+      metadata = parseDeviceCredentialMetadata(rawMetadata.value);
+    } catch {
+      return this.resolveTerminalRotation(pending, reasonForError());
+    }
+    if (metadata.value !== stored.credential) {
+      return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
+    }
+    const metadataReason = metadataFailureReason(metadata, now);
+    if (metadataReason !== undefined) {
+      return this.resolveTerminalRotation(
+        pending,
+        metadataReason === "CREDENTIAL_EXPIRED"
+          ? metadataReason
+          : "CREDENTIAL_REVOKED",
+      );
+    }
+
+    // A transient Finalize failure is retried by renew(), while inspect()
+    // only observes the still-pending safe boundary.
+    return this.paused(this.#reasonCode);
   }
 
   private finalizeCredentialRevocation(
@@ -659,36 +979,180 @@ export class CredentialLifecycle {
     return undefined;
   }
 
-  private retryPendingRevocation(
-    prepared: Readonly<{
-      replacementCredential: string;
-      restoreGeneration: RestoreGeneration;
-    }>,
+  private abortCredentialRotation(
+    pending: PendingCredentialRotation,
+  ): CredentialReasonCode | undefined {
+    let accepted: unknown;
+    try {
+      accepted = this.#authority.abortCredentialRotation({
+        binding: this.#binding,
+        rotationHandle: pending.rotationHandle,
+        restoreGeneration: pending.restoreGeneration,
+      });
+    } catch {
+      return reasonForError();
+    }
+    return accepted === true ? undefined : reasonForError();
+  }
+
+  private resolveCredentialRotation(
+    pending: PendingCredentialRotation,
+  ): CredentialReasonCode | undefined {
+    let accepted: unknown;
+    try {
+      accepted = this.#authority.resolveCredentialRotation({
+        binding: this.#binding,
+        rotationHandle: pending.rotationHandle,
+        restoreGeneration: pending.restoreGeneration,
+      });
+    } catch {
+      return reasonForError();
+    }
+    return accepted === true ? undefined : reasonForError();
+  }
+
+  private abortPreparedRotation(
+    pending: PendingCredentialRotation,
+  ): CredentialReasonCode | undefined {
+    this.#pendingRotation = pending;
+    const failure = this.abortCredentialRotation(pending);
+    if (failure !== undefined) {
+      return failure;
+    }
+    this.#pendingRotation = undefined;
+    return undefined;
+  }
+
+  private resolveTerminalRotation(
+    pending: PendingCredentialRotation,
+    reasonCode: CredentialReasonCode,
+  ): CredentialLifecycleDecision {
+    const failure = this.resolveCredentialRotation(pending);
+    if (failure !== undefined) {
+      this.#pendingRotation = this.withPendingOperation(
+        pending,
+        "RESOLVE",
+        reasonCode,
+      );
+      return this.paused(failure);
+    }
+    this.#pendingRotation = undefined;
+    return this.paused(reasonCode);
+  }
+
+  private retryPreparedAbort(
+    restoreGeneration: unknown,
+  ): CredentialLifecycleDecision {
+    const pending = this.#pendingRotation;
+    if (pending === undefined) {
+      throw new Error("Pending credential rotation is unavailable.");
+    }
+
+    let generation: RestoreGeneration;
+    try {
+      generation = parseRestoreGeneration(restoreGeneration);
+    } catch {
+      return this.paused(reasonForError());
+    }
+    if (generation !== pending.restoreGeneration) {
+      return this.paused("CREDENTIAL_POLICY_REJECTED");
+    }
+
+    const failure = this.abortCredentialRotation(pending);
+    if (failure !== undefined) {
+      return this.paused(failure);
+    }
+    this.#pendingRotation = undefined;
+    return this.inspect(restoreGeneration);
+  }
+
+  private retryTerminalResolution(): CredentialLifecycleDecision {
+    const pending = this.#pendingRotation;
+    if (pending === undefined) {
+      throw new Error("Pending credential rotation is unavailable.");
+    }
+    const failure = this.resolveCredentialRotation(pending);
+    if (failure !== undefined) {
+      return this.paused(failure);
+    }
+    this.#pendingRotation = undefined;
+    return this.paused(
+      pending.terminalReasonCode ?? "CREDENTIAL_REVOKED",
+    );
+  }
+
+  private inspectMissingPendingRotation(
+    pending: PendingCredentialRotation,
+  ): CredentialLifecycleDecision {
+    const authority = this.inspectAuthority(
+      undefined,
+      pending.restoreGeneration,
+    );
+    if (typeof authority === "string") {
+      return this.paused(authority);
+    }
+
+    const parsedRotation = parseAuthorityRotation(authority);
+    if (parsedRotation.kind === "INVALID") {
+      return this.paused(parsedRotation.reasonCode);
+    }
+    if (parsedRotation.kind === "ABSENT") {
+      return this.paused(reasonForError());
+    }
+    if (parsedRotation.rotationHandle !== pending.rotationHandle) {
+      return this.paused("CREDENTIAL_POLICY_REJECTED");
+    }
+    if (parsedRotation.phase !== "PENDING_FINALIZE") {
+      return this.resolveTerminalRotation(
+        pending,
+        "CREDENTIAL_POLICY_REJECTED",
+      );
+    }
+    return this.resolveTerminalRotation(
+      pending,
+      authority.status === "CURRENT"
+        ? "CREDENTIAL_NOT_FOUND"
+        : "CREDENTIAL_REVOKED",
+    );
+  }
+
+  private retryPendingFinalization(
+    prepared:
+      | Readonly<{
+          replacementCredential: string;
+          restoreGeneration: RestoreGeneration;
+        }>
+      | undefined,
   ): CredentialRenewalResult {
     const pending = this.#pendingRotation;
     if (pending === undefined) {
       throw new Error("Pending credential rotation is unavailable.");
     }
 
-    if (prepared.restoreGeneration !== pending.restoreGeneration) {
-      const decision = this.paused("CREDENTIAL_POLICY_REJECTED");
+    if (
+      prepared !== undefined &&
+      prepared.restoreGeneration !== pending.restoreGeneration
+    ) {
+      const decision = this.resolveTerminalRotation(
+        pending,
+        "CREDENTIAL_REVOKED",
+      );
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
     const current = this.readStoredCredential();
     if ("failure" in current) {
+      if (current.failure === "CREDENTIAL_NOT_FOUND") {
+        const decision = this.inspectMissingPendingRotation(pending);
+        return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      }
       const decision = this.paused(current.failure);
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
-    }
-
-    if (current.credential !== prepared.replacementCredential) {
-      const decision = this.paused("CREDENTIAL_POLICY_REJECTED");
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
     const decision = this.inspectStoredCredential(
       current.credential,
-      prepared.restoreGeneration,
+      pending.restoreGeneration,
       pending,
     );
     if (decision.status !== "AVAILABLE") {
@@ -700,6 +1164,25 @@ export class CredentialLifecycle {
       automaticResume: false as const,
       ...completed,
     });
+  }
+
+  private abortPreparedRenewalFailure(
+    rotation: Extract<ParsedRotation, { kind: "PRESENT" }>,
+    restoreGeneration: RestoreGeneration,
+    reasonCode: CredentialReasonCode,
+  ): CredentialRenewalResult {
+    const pending = this.createPendingRotation(
+      rotation,
+      restoreGeneration,
+      "ABORT",
+    );
+    this.#pendingRotation = pending;
+    const abortFailure = this.abortCredentialRotation(pending);
+    if (abortFailure === undefined) {
+      this.#pendingRotation = undefined;
+    }
+    const decision = this.paused(abortFailure ?? reasonCode);
+    return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
   }
 
   /**
@@ -742,14 +1225,37 @@ export class CredentialLifecycle {
     }
 
     const prepared = this.parseReplacementInput(input);
+    if (this.#pendingRotation !== undefined) {
+      if (this.#pendingRotation.operation === "ABORT") {
+        const decision = this.retryPreparedAbort(
+          prepared?.restoreGeneration ?? this.#pendingRotation.restoreGeneration,
+        );
+        if (decision.status !== "AVAILABLE" || prepared === undefined) {
+          return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+        }
+        return this.renewPrepared(prepared);
+      }
+      if (this.#pendingRotation.operation === "RESOLVE") {
+        const decision = this.retryTerminalResolution();
+        return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      }
+      return this.retryPendingFinalization(prepared);
+    }
+
     if (prepared === undefined) {
       const decision = this.paused(reasonForError());
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
-    if (this.#pendingRotation !== undefined) {
-      return this.retryPendingRevocation(prepared);
-    }
+    return this.renewPrepared(prepared);
+  }
+
+  private renewPrepared(
+    prepared: Readonly<{
+      replacementCredential: string;
+      restoreGeneration: RestoreGeneration;
+    }>,
+  ): CredentialRenewalResult {
 
     const current = this.readStoredCredential();
     if ("failure" in current) {
@@ -772,12 +1278,47 @@ export class CredentialLifecycle {
       prepared.restoreGeneration,
       prepared.replacementCredential,
     );
-    const rejected = this.decisionFromAuthority(authority);
-    if (rejected !== undefined) {
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...rejected });
+    if (typeof authority === "string") {
+      const decision = this.paused(authority);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
-    if (typeof authority === "string" || authority.status !== "CURRENT") {
+
+    const parsedRotation = parseAuthorityRotation(authority, [
+      current.credential,
+      prepared.replacementCredential,
+    ]);
+    if (parsedRotation.kind === "INVALID") {
+      const decision = this.paused(parsedRotation.reasonCode);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+    if (parsedRotation.kind === "ABSENT") {
       const decision = this.paused(reasonForError());
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+    if (parsedRotation.phase !== "PREPARED") {
+      const pending = this.createPendingRotation(
+        parsedRotation,
+        prepared.restoreGeneration,
+        "RESOLVE",
+        "CREDENTIAL_POLICY_REJECTED",
+      );
+      const decision = this.resolveTerminalRotation(
+        pending,
+        "CREDENTIAL_POLICY_REJECTED",
+      );
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+    if (authority.status !== "CURRENT") {
+      const abortFailure = this.abortPreparedRotation(
+        this.createPendingRotation(
+          parsedRotation,
+          prepared.restoreGeneration,
+          "ABORT",
+        ),
+      );
+      const decision = this.paused(
+        abortFailure ?? reasonForAuthorityStatus(authority.status),
+      );
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
@@ -786,49 +1327,49 @@ export class CredentialLifecycle {
       prepared.replacementCredential,
     );
     if (typeof replacementMetadata === "string") {
-      const decision = this.paused(replacementMetadata);
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      return this.abortPreparedRenewalFailure(
+        parsedRotation,
+        prepared.restoreGeneration,
+        replacementMetadata,
+      );
     }
 
     const now = safeNow(this.#now);
     if (now === undefined) {
-      const decision = this.paused(reasonForError());
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      return this.abortPreparedRenewalFailure(
+        parsedRotation,
+        prepared.restoreGeneration,
+        reasonForError(),
+      );
     }
     const replacementReason = metadataFailureReason(replacementMetadata, now);
     if (replacementReason !== undefined) {
-      const decision = this.paused(replacementReason);
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
-    }
-
-    const parsedRotationHandle = parseAuthorityRotationHandle(authority, [
-      current.credential,
-      prepared.replacementCredential,
-    ]);
-    if (parsedRotationHandle.kind === "INVALID") {
-      const decision = this.paused(parsedRotationHandle.reasonCode);
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
-    }
-    if (parsedRotationHandle.kind === "ABSENT") {
-      const decision = this.paused(reasonForError());
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      return this.abortPreparedRenewalFailure(
+        parsedRotation,
+        prepared.restoreGeneration,
+        replacementReason,
+      );
     }
 
     let result: KeychainStoreOperationResult;
     try {
       result = this.#store.update(this.#identity, replacementMetadata.value);
     } catch {
-      const decision = this.paused(reasonForError());
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      result = { ok: false, status: "PAUSED", reasonCode: reasonForError() };
     }
     if (!isSuccessfulStoreResult(result)) {
-      const decision = this.paused(reasonForStoreResult(result));
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+      return this.abortPreparedRenewalFailure(
+        parsedRotation,
+        prepared.restoreGeneration,
+        reasonForStoreResult(result),
+      );
     }
 
     this.#pendingRotation = Object.freeze({
-      rotationHandle: parsedRotationHandle.value,
+      rotationHandle: parsedRotation.rotationHandle,
+      phase: "PENDING_FINALIZE" as const,
       restoreGeneration: prepared.restoreGeneration,
+      operation: "FINALIZE" as const,
     });
     const finalizationFailure = this.finalizeCredentialRevocation(
       this.#pendingRotation,
@@ -892,17 +1433,6 @@ export class CredentialLifecycle {
       prepared.restoreGeneration,
       prepared.replacementCredential,
     );
-    const rejected = this.decisionFromAuthority(authority);
-    if (rejected !== undefined) {
-      return Object.freeze({
-        outcome: "REAUTHENTICATION_REJECTED",
-        runnerId: this.#binding.runnerId,
-        status: rejected.status,
-        reasonCode: rejected.reasonCode,
-        automaticResume: false,
-        automaticRunnerMigration: false,
-      });
-    }
     if (typeof authority === "string" || authority.status !== "CURRENT") {
       const reasonCode = typeof authority === "string"
         ? authority
@@ -917,16 +1447,16 @@ export class CredentialLifecycle {
       });
     }
 
-    const parsedRotationHandle = parseAuthorityRotationHandle(
+    const parsedRotation = parseAuthorityRotation(
       authority,
       currentCredential === undefined
         ? [prepared.replacementCredential]
         : [currentCredential, prepared.replacementCredential],
     );
-    if (parsedRotationHandle.kind !== "ABSENT") {
+    if (parsedRotation.kind !== "ABSENT") {
       const decision = this.paused(
-        parsedRotationHandle.kind === "INVALID"
-          ? parsedRotationHandle.reasonCode
+        parsedRotation.kind === "INVALID"
+          ? parsedRotation.reasonCode
           : reasonForError(),
       );
       return Object.freeze({
