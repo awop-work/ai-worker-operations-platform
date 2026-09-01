@@ -1,6 +1,6 @@
 # AWOP-05-08-C3: 資源制限・起動前Probe
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
