@@ -6,7 +6,9 @@ import {
   createEgressPolicy,
   inheritEgressPolicy,
   inspectDestination,
+  requestThroughPinnedPolicy,
   requestThroughPolicy,
+  resolveAndPinDestination,
 } from "@/src/local-runner/egress-policy.js";
 
 type LocalResponse = Readonly<{
@@ -68,7 +70,24 @@ test(
 
     assert.equal(
       inspectDestination("https://provider.invalid/task", providerPolicy).decision,
-      "ALLOW",
+      "DENY",
+    );
+    assert.equal(
+      inspectDestination("https://provider.invalid/task", providerPolicy).reason,
+      "dns-resolution-required",
+    );
+    const providerResolution = await resolveAndPinDestination(
+      "https://provider.invalid/task",
+      providerPolicy,
+      async () => ["93.184.216.34"],
+    );
+    assert.equal(providerResolution.decision, "ALLOW");
+    assert.deepEqual(providerResolution.resolvedAddresses, [
+      { address: "93.184.216.34", family: 4 },
+    ]);
+    assert.equal(
+      providerResolution.pinnedDestination?.hostname,
+      "provider.invalid",
     );
     assert.equal(
       inspectDestination("https://provider.invalid/task", grandchildPolicy).decision,
@@ -171,3 +190,57 @@ test(
     }
   },
 );
+
+test("synthetic DNS rebinding cannot replace the pinned answer set", async () => {
+  const policy = createEgressPolicy({
+    channel: "repository",
+    allowedOrigins: [{ origin: "https://api.example.invalid", purpose: "status" }],
+  });
+  const publicAnswers = Object.freeze([
+    Object.freeze({ address: "93.184.216.34", family: 4 as const }),
+  ]);
+  const privateAnswers = Object.freeze([
+    Object.freeze({ address: "127.0.0.1", family: 4 as const }),
+  ]);
+  let currentAnswers = publicAnswers;
+  let resolverCalls = 0;
+  const resolver = async () => {
+    resolverCalls += 1;
+    const answer = currentAnswers;
+    currentAnswers = privateAnswers;
+    return answer;
+  };
+
+  const firstRequest = await requestThroughPinnedPolicy(
+    "https://api.example.invalid/status",
+    policy,
+    resolver,
+    async (destination) => {
+      assert.deepEqual(destination.resolvedAddresses, publicAnswers);
+      assert.equal(destination.hostname, "api.example.invalid");
+      return destination.resolvedAddresses[0]?.address;
+    },
+  );
+
+  assert.equal(firstRequest.decision, "ALLOW");
+  assert.equal(firstRequest.requestAttempted, true);
+  assert.equal(firstRequest.response, "93.184.216.34");
+  assert.equal(resolverCalls, 1);
+  assert.deepEqual(firstRequest.pinnedDestination?.resolvedAddresses, publicAnswers);
+
+  let secondRequestAttempted = false;
+  const reboundRequest = await requestThroughPinnedPolicy(
+    "https://api.example.invalid/status",
+    policy,
+    resolver,
+    async () => {
+      secondRequestAttempted = true;
+      return "unexpected";
+    },
+  );
+  assert.equal(reboundRequest.decision, "DENY");
+  assert.equal(reboundRequest.reason, "dns-resolved-address-not-allowed");
+  assert.equal(reboundRequest.requestAttempted, false);
+  assert.equal(secondRequestAttempted, false);
+  assert.equal(resolverCalls, 2);
+});

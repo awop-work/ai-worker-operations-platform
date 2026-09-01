@@ -12,7 +12,9 @@ import {
   createEgressPolicy,
   inheritEgressPolicy,
   inspectDestination,
+  requestThroughPinnedPolicy,
   requestThroughPolicy,
+  resolveAndPinDestination,
 } from "@/src/local-runner/egress-policy.js";
 
 function expectPolicyCode(code: string): (error: unknown) => boolean {
@@ -55,7 +57,11 @@ test("creates immutable Repository and Provider policies with purpose-carrying r
   assert.notEqual(repositoryPolicy, providerPolicy);
   assert.equal(
     inspectDestination("https://provider.invalid/task", providerPolicy).decision,
-    "ALLOW",
+    "DENY",
+  );
+  assert.equal(
+    inspectDestination("https://provider.invalid/task", providerPolicy).reason,
+    "dns-resolution-required",
   );
   assert.equal(
     inspectDestination("https://provider.invalid/task", repositoryPolicy).decision,
@@ -121,7 +127,7 @@ test("private destinations require exact explicit origins, including IPv4-mapped
   assert.equal(classifyHostname("::ffff:169.254.1.1"), "LINK_LOCAL_IPV4");
 });
 
-test("origin matching is exact and does not treat a subdomain, path, or port as an allowlist match", () => {
+test("origin matching is exact and does not treat a subdomain, path, or port as an allowlist match", async () => {
   const policy = createEgressPolicy({
     channel: "repository",
     allowedOrigins: ["https://repo.invalid"],
@@ -129,7 +135,20 @@ test("origin matching is exact and does not treat a subdomain, path, or port as 
 
   assert.equal(
     inspectDestination("https://repo.invalid/task", policy).decision,
-    "ALLOW",
+    "DENY",
+  );
+  const resolved = await resolveAndPinDestination(
+    "https://repo.invalid/task",
+    policy,
+    async () => ["93.184.216.34"],
+  );
+  assert.equal(resolved.decision, "ALLOW");
+  assert.deepEqual(resolved.resolvedAddresses, [
+    { address: "93.184.216.34", family: 4 },
+  ]);
+  assert.equal(
+    resolved.pinnedDestination?.resolvedAddresses[0]?.address,
+    "93.184.216.34",
   );
   assert.equal(
     inspectDestination("https://repo.invalid.evil/task", policy).decision,
@@ -219,7 +238,115 @@ test("deny decisions never invoke the requester and allowed decisions invoke it 
   assert.equal(requestCount, 1);
 });
 
-test("child and grandchild inheritance retain one immutable policy and cannot be forged", () => {
+test("DNS allow requires every A and AAAA answer to be public and pins the answer set", async () => {
+  const policy = createEgressPolicy({
+    channel: "repository",
+    allowedOrigins: [{ origin: "https://api.example.invalid", purpose: "metadata" }],
+  });
+  const resolverHosts: string[] = [];
+  const resolution = await resolveAndPinDestination(
+    "https://api.example.invalid/v1/status?format=json",
+    policy,
+    async (hostname: string) => {
+      resolverHosts.push(hostname);
+      return [
+        { address: "93.184.216.34", family: 4 },
+        { address: "2001:4860:4860::8888", family: 6 },
+      ];
+    },
+  );
+
+  assert.equal(resolution.decision, "ALLOW");
+  assert.equal(resolution.reason, "explicit-allowlist");
+  assert.deepEqual(resolution.resolvedAddresses, [
+    { address: "93.184.216.34", family: 4 },
+    { address: "2001:4860:4860::8888", family: 6 },
+  ]);
+  assert.deepEqual(resolverHosts, ["api.example.invalid"]);
+  assert.equal(Object.isFrozen(resolution.resolvedAddresses), true);
+  assert.equal(Object.isFrozen(resolution.pinnedDestination), true);
+  assert.deepEqual(resolution.pinnedDestination?.resolvedAddresses, resolution.resolvedAddresses);
+  assert.equal(resolution.pinnedDestination?.path, "/v1/status?format=json");
+});
+
+test("DNS resolution failure, empty answers, invalid answers, and private answers fail closed", async () => {
+  const policy = createEgressPolicy({
+    channel: "repository",
+    allowedOrigins: ["https://api.example.invalid"],
+  });
+  const cases = [
+    { reason: "dns-resolution-required", resolver: undefined },
+    {
+      reason: "dns-resolution-failed",
+      resolver: async () => {
+        throw new Error("synthetic resolver failure");
+      },
+    },
+    { reason: "dns-resolution-empty", resolver: async () => [] },
+    {
+      reason: "dns-resolved-address-invalid",
+      resolver: async () => [{ address: "not-an-ip", family: 4 }],
+    },
+    {
+      reason: "dns-resolved-address-not-allowed",
+      resolver: async () => [
+        { address: "93.184.216.34", family: 4 },
+        { address: "192.168.1.8", family: 4 },
+      ],
+    },
+  ] as const;
+
+  for (const { reason, resolver } of cases) {
+    let requestCount = 0;
+    const outcome = await requestThroughPinnedPolicy(
+      "https://api.example.invalid/status",
+      policy,
+      resolver,
+      async () => {
+        requestCount += 1;
+        return "unexpected";
+      },
+    );
+    assert.equal(outcome.decision, "DENY");
+    assert.equal(outcome.reason, reason);
+    assert.equal(outcome.requestAttempted, false);
+    assert.equal(requestCount, 0);
+  }
+});
+
+test("DNS resolver objects must provide complete A and AAAA answers", async () => {
+  const policy = createEgressPolicy({
+    channel: "provider",
+    allowedOrigins: ["https://provider.example.invalid"],
+  });
+  const calls: string[] = [];
+  const outcome = await resolveAndPinDestination(
+    "https://provider.example.invalid/task",
+    policy,
+    {
+      resolve4: async (hostname: string) => {
+        calls.push(`A:${hostname}`);
+        return ["93.184.216.34"];
+      },
+      resolve6: async (hostname: string) => {
+        calls.push(`AAAA:${hostname}`);
+        return ["2001:4860:4860::8844"];
+      },
+    },
+  );
+
+  assert.equal(outcome.decision, "ALLOW");
+  assert.deepEqual(outcome.resolvedAddresses, [
+    { address: "93.184.216.34", family: 4 },
+    { address: "2001:4860:4860::8844", family: 6 },
+  ]);
+  assert.deepEqual(calls.sort(), [
+    "A:provider.example.invalid",
+    "AAAA:provider.example.invalid",
+  ]);
+});
+
+test("child and grandchild inheritance retain one immutable policy and cannot be forged", async () => {
   const parent = createEgressPolicy({
     channel: "repository",
     allowedOrigins: [{ origin: "https://repo.invalid", purpose: "source" }],
@@ -230,9 +357,15 @@ test("child and grandchild inheritance retain one immutable policy and cannot be
   assert.strictEqual(child, parent);
   assert.strictEqual(grandchild, parent);
   assert.strictEqual(parent.inheritForDescendant(), parent);
+  const resolved = await resolveAndPinDestination(
+    "https://repo.invalid/task",
+    grandchild,
+    async () => ["93.184.216.34"],
+  );
+  assert.equal(resolved.decision, "ALLOW");
   assert.equal(
-    inspectDestination("https://repo.invalid/task", grandchild).decision,
-    "ALLOW",
+    inspectDestination("https://repo.invalid/task", grandchild).reason,
+    "dns-resolution-required",
   );
   assert.equal(
     inspectDestination("https://not-allowed.invalid/task", grandchild).decision,

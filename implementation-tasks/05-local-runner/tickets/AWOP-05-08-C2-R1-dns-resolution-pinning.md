@@ -1,6 +1,6 @@
 # AWOP-05-08-C2-R1: DNS解決結果の検証・接続先固定
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（PRレビュー追補）
 - 種別：受入レビュー追補
@@ -25,11 +25,11 @@ DNS hostnameの文字列とoriginがallowlistに一致することだけを根�
 
 ## 対象
 
-- [ ] DNS allowlistの接続前判定に、制御可能なResolverとA／AAAAの全結果検証を追加する
-- [ ] 解決結果にloopback、LAN、link-localまたはその他の不許可Addressが含まれる場合にfail-closedとする
-- [ ] 許可されたDNS接続で検証済みAddress集合を接続側へ渡し、接続中に別のDNS lookupへ差し替えない契約を作る
-- [ ] 許可結果の後にprivate Addressへ切り替わるDNS rebinding、Resolver failure、空結果を否定Testで確認する
-- [ ] Provider／Repository channel分離、default deny、child／grandchildのimmutable Policy継承を維持する
+- [x] DNS allowlistの接続前判定に、制御可能なResolverとA／AAAAの全結果検証を追加する
+- [x] 解決結果にloopback、LAN、link-localまたはその他の不許可Addressが含まれる場合にfail-closedとする
+- [x] 許可されたDNS接続で検証済みAddress集合を接続側へ渡し、接続中に別のDNS lookupへ差し替えない契約を作る
+- [x] 許可結果の後にprivate Addressへ切り替わるDNS rebinding、Resolver failure、空結果を否定Testで確認する
+- [x] Provider／Repository channel分離、default deny、child／grandchildのimmutable Policy継承を維持する
 
 ## 対象外
 
@@ -40,17 +40,25 @@ DNS hostnameの文字列とoriginがallowlistに一致することだけを根�
 
 ## 受け入れ条件
 
-- [ ] DNS hostnameはorigin完全一致だけでは`ALLOW`にならず、全A／AAAA結果を検証してから許可される
-- [ ] Resolverがprivate Addressを返す、失敗する、または結果が空の場合、接続側へRequestを渡さずdeny／fail-closedとなる
-- [ ] 許可時の接続は検証済みの解決結果を固定して使い、再解決によるDNS rebindingを受け入れない
-- [ ] IPv4／IPv6、localhost、LAN、link-local、Provider／Repository分離の既存Policyを壊さない
-- [ ] 直接socketをOSで遮断できることを、このApplication-level Ticketの成功Evidenceへ混ぜない
+- [x] DNS hostnameはorigin完全一致だけでは`ALLOW`にならず、全A／AAAA結果を検証してから許可される
+- [x] Resolverがprivate Addressを返す、失敗する、または結果が空の場合、接続側へRequestを渡さずdeny／fail-closedとなる
+- [x] 許可時の接続は検証済みの解決結果を固定して使い、再解決によるDNS rebindingを受け入れない
+- [x] IPv4／IPv6、localhost、LAN、link-local、Provider／Repository分離の既存Policyを壊さない
+- [x] 直接socketをOSで遮断できることを、このApplication-level Ticketの成功Evidenceへ混ぜない
 
 ## 検証
 
-- [ ] Unit Test：A／AAAA結果、private Address、Resolver failure、empty result、channel分離
-- [ ] Integration Test：合成Resolverによる許可結果からprivate Addressへのrebind、child／grandchild Policy継承
-- [ ] 変更ModuleのTypecheck、対象Lint、`git diff --check`
+- [x] Unit Test：A／AAAA結果、private Address、Resolver failure、empty result、channel分離
+- [x] Integration Test：合成Resolverによる許可結果からprivate Addressへのrebind、child／grandchild Policy継承
+- [x] 変更ModuleのTypecheck、対象Lint、`git diff --check`
+
+## Coordinator Review
+
+Worker-2 attempt-01のReport／Summaryと実差分を確認した。変更は`src/local-runner/egress-policy.ts`、対象Unit／Integration Test、C2-R1 SummaryのWrite Scope内に限定されている（C0-R1の差分および正式Ticket statusの変更は本Ticketの実装差分ではない）。DNS hostnameはorigin完全一致だけでは`ALLOW`にならず、注入ResolverのA／AAAA結果を全件正規化・検証する。空結果、Resolver失敗、形式不正、loopback／LAN／link-local等の不許可AddressをRequester到達前にdenyする。
+
+許可時は検証済みAddress集合をfreezeした`EgressPinnedDestination`へ固定し、`requestThroughPinnedPolicy`がその集合を接続側へ渡す。合成rebindで次回解決結果がprivate Addressへ変わった場合もRequesterを呼ばないこと、Provider／Repository channel分離、default deny、child／grandchildの同一immutable Policy継承を確認した。
+
+Coordinator側でもUnit 10件、Integration 2件、`npm run typecheck:runner`、`npm run typecheck:spikes`、Runner compiled build、対象Lint、`git diff --check`を再実行し成功した。外部DNS、実Service、実Credential、直接socket、OS-level egress遮断をEvidenceへ含めていないため、C2-R1を`DONE`として受け入れる。直接socketのOS強制遮断とPinned Destinationの実Runner接続はAWOP-05-08-I1／Release Evidenceで別途確認し、親AWOP-05-08およびProduction Runnerの有効化条件とは分離する。
 
 ## 実装メモ
 

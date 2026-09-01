@@ -25,11 +25,12 @@ import {
 const macOnly = process.platform !== "darwin" ? "requires macOS process groups" : false;
 const READY_TOKEN = "AWOP_PROCESS_GROUP_FIXTURE_READY";
 const fixtureSource = `
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 
 const marker = process.argv[2];
 const mode = process.argv[3];
+const cleanupMarker = process.argv[4];
 const descendantMarker = marker + "." + mode + "-descendant.marker";
 
 process.on("SIGTERM", () => {
@@ -54,11 +55,31 @@ if (mode === "daemon") {
   appendFileSync(marker, "daemon=" + daemon.pid + "\\n", "utf8");
 }
 
+if (mode === "uncooperative") {
+  const detached = spawn(
+    process.execPath,
+    [process.argv[1], descendantMarker, "uncooperative-leaf", cleanupMarker],
+    { detached: true, stdio: "ignore" },
+  );
+  detached.unref();
+}
+
+if (mode === "uncooperative-leaf") {
+  appendFileSync(marker, "escaped=ready\\n", "utf8");
+  const cleanup = setInterval(() => {
+    if (!cleanupMarker || !existsSync(cleanupMarker)) return;
+    appendFileSync(marker, "escaped=cleaned\\n", "utf8");
+    clearInterval(cleanup);
+    process.exit(0);
+  }, 10);
+}
+
 process.stdout.write("${READY_TOKEN}\\n");
 setInterval(() => {}, 1000);
 `;
 
 let fixtureRoot!: string;
+let cleanupMarker!: string;
 const activeGroups = new Set<number>();
 
 function waitForReady(child: ChildProcess, timeoutMs = 2_000): Promise<void> {
@@ -116,14 +137,29 @@ async function waitForMarker(marker: string, key: string, timeoutMs = 2_000): Pr
   throw new Error("fixture-marker-timeout");
 }
 
-function launchFixture(mode: "grandchild" | "daemon") {
+async function waitForMarkerLine(
+  marker: string,
+  line: string,
+  timeoutMs = 2_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(marker) && readFileSync(marker, "utf8").includes(line)) return;
+    await sleep(10);
+  }
+  throw new Error("fixture-marker-timeout");
+}
+
+function launchFixture(mode: "grandchild" | "daemon" | "uncooperative") {
   const marker = join(fixtureRoot, `${mode}.marker`);
   const fixture = join(fixtureRoot, "process-fixture.mjs");
-  const child = startProcessGroup(process.execPath, [fixture, marker, mode], {
-    stdio: ["ignore", "pipe", "ignore"],
-  });
+  const child = startProcessGroup(
+    process.execPath,
+    [fixture, marker, mode, cleanupMarker],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  );
   activeGroups.add(child.pid);
-  return { child, marker };
+  return { child, marker, descendantMarker: `${marker}.${mode}-descendant.marker` };
 }
 
 function retainRecordedPids(): void {
@@ -138,15 +174,22 @@ function retainRecordedPids(): void {
 
 beforeEach(() => {
   fixtureRoot = mkdtempSync(join(tmpdir(), "awop-05-08-process-group-"));
+  cleanupMarker = join(fixtureRoot, "cleanup.marker");
   writeFileSync(join(fixtureRoot, "process-fixture.mjs"), fixtureSource, "utf8");
   activeGroups.clear();
 });
 
 afterEach(async () => {
+  writeFileSync(cleanupMarker, "cleanup\n", "utf8");
+  await sleep(100);
   retainRecordedPids();
   for (const pid of activeGroups) {
     if (!isProcessGroupAlive(pid)) continue;
-    await stopProcessGroup(pid, { graceMs: 0, forceMs: 1_000 });
+    await stopProcessGroup(pid, {
+      graceMs: 0,
+      forceMs: 1_000,
+      descendantObservation: { status: "COMPLETE", pids: [] },
+    });
   }
   activeGroups.clear();
   rmSync(fixtureRoot, { recursive: true, force: true });
@@ -169,7 +212,11 @@ test("AI CLI and Repository command launches each receive a dedicated group", {
   }
 
   for (const child of commands) {
-    const stop = await stopProcessGroup(child.pid, { graceMs: 50, forceMs: 1_000 });
+    const stop = await stopProcessGroup(child.pid, {
+      graceMs: 50,
+      forceMs: 1_000,
+      descendantObservation: { status: "COMPLETE", pids: [] },
+    });
     assert.equal(stop.status, "SAFE_STOP");
     assert.equal(await waitForProcessGroupExit(child.pid, { timeoutMs: 500 }), true);
     activeGroups.delete(child.pid);
@@ -192,7 +239,11 @@ test("a grandchild remains in the parent process group and is force-stopped", {
   assert.equal(isProcessGroupAlive(child.pid), true);
   assert.equal(isProcessAlive(grandchildPid), true);
 
-  const stop = await stopProcessGroup(child.pid, { graceMs: 50, forceMs: 1_000 });
+  const stop = await stopProcessGroup(child.pid, {
+    graceMs: 50,
+    forceMs: 1_000,
+    descendantObservation: { status: "COMPLETE", pids: [grandchildPid] },
+  });
   assert.deepEqual(stop, {
     status: "SAFE_STOP",
     signal: "SIGKILL",
@@ -222,7 +273,7 @@ test("a detached daemon is rejected as escaped until its own group is stopped", 
   const stop = await stopProcessGroup(child.pid, {
     graceMs: 50,
     forceMs: 1_000,
-    knownDescendantPids: [daemonPid],
+    descendantObservation: { status: "COMPLETE", pids: [daemonPid] },
   });
   assert.deepEqual(stop, {
     status: "RELEASE_BLOCKER",
@@ -235,7 +286,11 @@ test("a detached daemon is rejected as escaped until its own group is stopped", 
   assert.equal(isProcessAlive(daemonPid), true);
   assert.equal(classifyKnownDescendants([daemonPid]).status, "RELEASE_BLOCKER");
 
-  const daemonStop = await stopProcessGroup(daemonPid, { graceMs: 50, forceMs: 1_000 });
+  const daemonStop = await stopProcessGroup(daemonPid, {
+    graceMs: 50,
+    forceMs: 1_000,
+    descendantObservation: { status: "COMPLETE", pids: [] },
+  });
   assert.deepEqual(daemonStop, {
     status: "SAFE_STOP",
     signal: "SIGKILL",
@@ -246,4 +301,32 @@ test("a detached daemon is rejected as escaped until its own group is stopped", 
   assert.equal(classifyKnownDescendants([daemonPid]).status, "SAFE_STOP");
   activeGroups.delete(child.pid);
   activeGroups.delete(daemonPid);
+});
+
+test("a PID-marker-free detached descendant is not treated as a safe stop", {
+  skip: macOnly,
+}, async () => {
+  const { child, marker, descendantMarker } = launchFixture("uncooperative");
+  await waitForReady(child);
+  await waitForMarkerLine(descendantMarker, "escaped=ready");
+
+  const stop = await stopProcessGroup(child.pid, {
+    graceMs: 50,
+    forceMs: 1_000,
+    descendantObservation: { status: "UNAVAILABLE" },
+  });
+  assert.deepEqual(stop, {
+    status: "RELEASE_BLOCKER",
+    reason: "descendant-observation-unavailable",
+    signal: "SIGKILL",
+  });
+  assert.equal(await waitForProcessExit(child), true);
+  assert.equal(await waitForProcessGroupExit(child.pid, { timeoutMs: 500 }), true);
+  assert.equal(isProcessAlive(child.pid), false);
+  assert.equal(/=(\\d+)/u.test(readFileSync(descendantMarker, "utf8")), false);
+
+  writeFileSync(cleanupMarker, "cleanup\n", "utf8");
+  await waitForMarkerLine(descendantMarker, "escaped=cleaned");
+  assert.equal(readFileSync(marker, "utf8").includes("parent="), true);
+  activeGroups.delete(child.pid);
 });

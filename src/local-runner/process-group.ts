@@ -26,14 +26,33 @@ export type ProcessGroupWaitOptions = Readonly<{
   intervalMs?: number;
 }>;
 
+/**
+ * The command host's observation of descendants outside the dedicated group.
+ * A complete empty list is meaningful: it says that enumeration succeeded and
+ * found no escaped descendants. Missing or incomplete observations are never
+ * enough to establish SAFE_STOP.
+ */
+export type ProcessGroupDescendantObservation =
+  | Readonly<{
+      status: "COMPLETE";
+      pids: readonly unknown[];
+    }>
+  | Readonly<{
+      status: "INCOMPLETE";
+      pids: readonly unknown[];
+    }>
+  | Readonly<{
+      status: "UNAVAILABLE";
+    }>;
+
 export type ProcessGroupStopOptions = Readonly<{
   graceMs?: number;
   forceMs?: number;
   /**
-   * PIDs created by the command that may have escaped with setsid()/detach.
-   * An alive PID after the parent group stops is never considered a success.
+   * The complete, partial, or unavailable observation of descendants that may
+   * have escaped with setsid()/detach. An omitted observation is unavailable.
    */
-  knownDescendantPids?: readonly unknown[];
+  descendantObservation?: ProcessGroupDescendantObservation;
 }>;
 
 export type ProcessGroupSignalResult =
@@ -65,6 +84,8 @@ export type ProcessGroupStopResult =
         | "process-group-unsupported"
         | "signal-permission-denied"
         | "signal-failed"
+        | "descendant-observation-unavailable"
+        | "descendant-observation-incomplete"
         | "group-observation-failed"
         | "known-descendant-observation-failed"
         | "known-descendant-survived"
@@ -152,10 +173,42 @@ function normalizeKnownDescendantPids(
   return normalizedPids;
 }
 
+type NormalizedDescendantObservation = Readonly<{
+  status: "COMPLETE" | "INCOMPLETE" | "UNAVAILABLE";
+  pids: readonly number[];
+}>;
+
+function normalizeDescendantObservation(
+  observation: unknown,
+): NormalizedDescendantObservation {
+  if (observation === undefined) {
+    return { status: "UNAVAILABLE", pids: [] };
+  }
+  if (!isObject(observation)) {
+    throw new TypeError("descendant-observation-required");
+  }
+
+  const status = observation.status;
+  if (status === "UNAVAILABLE") {
+    return { status, pids: [] };
+  }
+  if (status !== "COMPLETE" && status !== "INCOMPLETE") {
+    throw new TypeError("invalid-descendant-observation");
+  }
+
+  if (!Array.isArray(observation.pids)) {
+    throw new TypeError("descendant-observation-pids-required");
+  }
+  return {
+    status,
+    pids: normalizeKnownDescendantPids(observation.pids),
+  };
+}
+
 function readStopOptions(options: ProcessGroupStopOptions): {
   graceMs: number;
   forceMs: number;
-  knownDescendantPids: number[];
+  descendantObservation: NormalizedDescendantObservation;
 } {
   if (!isObject(options)) {
     throw new TypeError("options-object-required");
@@ -174,8 +227,8 @@ function readStopOptions(options: ProcessGroupStopOptions): {
       "invalid-process-group-stop-window",
       true,
     ),
-    knownDescendantPids: normalizeKnownDescendantPids(
-      options.knownDescendantPids,
+    descendantObservation: normalizeDescendantObservation(
+      options.descendantObservation,
     ),
   };
 }
@@ -415,11 +468,25 @@ export function classifyKnownDescendants(
 function finishSafeStop(
   signal: ProcessGroupSignal | null,
   reason: "group-not-running" | "stopped-within-grace" | "stopped-after-grace",
-  knownDescendantPids: readonly number[],
+  descendantObservation: NormalizedDescendantObservation,
 ): ProcessGroupStopResult {
-  if (knownDescendantPids.length > 0) {
+  if (descendantObservation.status === "UNAVAILABLE") {
+    if (signal === null) {
+      return {
+        status: "RELEASE_BLOCKER",
+        reason: "descendant-observation-unavailable",
+      };
+    }
+    return {
+      status: "RELEASE_BLOCKER",
+      reason: "descendant-observation-unavailable",
+      signal,
+    };
+  }
+
+  if (descendantObservation.pids.length > 0) {
     try {
-      const descendants = classifyKnownDescendants(knownDescendantPids);
+      const descendants = classifyKnownDescendants(descendantObservation.pids);
       if (descendants.status === "RELEASE_BLOCKER") {
         if (signal === null) {
           return {
@@ -447,6 +514,21 @@ function finishSafeStop(
       };
     }
   }
+
+  if (descendantObservation.status === "INCOMPLETE") {
+    if (signal === null) {
+      return {
+        status: "RELEASE_BLOCKER",
+        reason: "descendant-observation-incomplete",
+      };
+    }
+    return {
+      status: "RELEASE_BLOCKER",
+      reason: "descendant-observation-incomplete",
+      signal,
+    };
+  }
+
   return { status: "SAFE_STOP", signal, reason };
 }
 
@@ -487,7 +569,11 @@ export async function stopProcessGroup(
     return groupObservationFailed();
   }
   if (!groupAlive) {
-    return finishSafeStop(null, "group-not-running", normalizedOptions.knownDescendantPids);
+    return finishSafeStop(
+      null,
+      "group-not-running",
+      normalizedOptions.descendantObservation,
+    );
   }
 
   const gracefulSignal = signalProcessGroup(pid, "SIGTERM");
@@ -505,7 +591,7 @@ export async function stopProcessGroup(
     return finishSafeStop(
       "SIGTERM",
       "stopped-within-grace",
-      normalizedOptions.knownDescendantPids,
+      normalizedOptions.descendantObservation,
     );
   }
 
@@ -524,7 +610,7 @@ export async function stopProcessGroup(
     return finishSafeStop(
       "SIGKILL",
       "stopped-after-grace",
-      normalizedOptions.knownDescendantPids,
+      normalizedOptions.descendantObservation,
     );
   }
   return { status: "RELEASE_BLOCKER", reason: "group-survived-force" };

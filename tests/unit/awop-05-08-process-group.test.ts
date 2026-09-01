@@ -74,7 +74,11 @@ function launchProcess(signalBehavior: "graceful" | "ignore") {
 afterEach(async () => {
   for (const pid of activeGroups) {
     if (!isProcessGroupAlive(pid)) continue;
-    await stopProcessGroup(pid, { graceMs: 0, forceMs: 1_000 });
+    await stopProcessGroup(pid, {
+      graceMs: 0,
+      forceMs: 1_000,
+      descendantObservation: { status: "COMPLETE", pids: [] },
+    });
   }
   activeGroups.clear();
 });
@@ -146,6 +150,44 @@ test("stop and wait windows reject invalid values before touching a process", as
   });
 });
 
+test("an omitted descendant observation is a release blocker after group exit", {
+  skip: posixOnly,
+}, async () => {
+  const child = launchProcess("graceful");
+  await waitForReady(child);
+
+  const stop = await stopProcessGroup(child.pid, { graceMs: 500, forceMs: 500 });
+  assert.deepEqual(stop, {
+    status: "RELEASE_BLOCKER",
+    reason: "descendant-observation-unavailable",
+    signal: "SIGTERM",
+  });
+  assert.equal(await waitForProcessExit(child), true);
+  assert.equal(await waitForProcessGroupExit(child.pid, { timeoutMs: 500 }), true);
+  activeGroups.delete(child.pid);
+});
+
+test("an incomplete descendant observation is a release blocker after group exit", {
+  skip: posixOnly,
+}, async () => {
+  const child = launchProcess("graceful");
+  await waitForReady(child);
+
+  const stop = await stopProcessGroup(child.pid, {
+    graceMs: 500,
+    forceMs: 500,
+    descendantObservation: { status: "INCOMPLETE", pids: [] },
+  });
+  assert.deepEqual(stop, {
+    status: "RELEASE_BLOCKER",
+    reason: "descendant-observation-incomplete",
+    signal: "SIGTERM",
+  });
+  assert.equal(await waitForProcessExit(child), true);
+  assert.equal(await waitForProcessGroupExit(child.pid, { timeoutMs: 500 }), true);
+  activeGroups.delete(child.pid);
+});
+
 test("a SIGTERM-aware command stops as a complete group during the grace window", {
   skip: posixOnly,
 }, async () => {
@@ -153,7 +195,11 @@ test("a SIGTERM-aware command stops as a complete group during the grace window"
   await waitForReady(child);
   assert.equal(isProcessGroupAlive(child.pid), true);
 
-  const stop = await stopProcessGroup(child.pid, { graceMs: 500, forceMs: 500 });
+  const stop = await stopProcessGroup(child.pid, {
+    graceMs: 500,
+    forceMs: 500,
+    descendantObservation: { status: "COMPLETE", pids: [] },
+  });
   assert.deepEqual(stop, {
     status: "SAFE_STOP",
     signal: "SIGTERM",
@@ -172,7 +218,11 @@ test("a SIGTERM-ignoring command requires group-wide SIGKILL", {
   await waitForReady(child);
   assert.equal(isProcessGroupAlive(child.pid), true);
 
-  const stop = await stopProcessGroup(child.pid, { graceMs: 20, forceMs: 1_000 });
+  const stop = await stopProcessGroup(child.pid, {
+    graceMs: 20,
+    forceMs: 1_000,
+    descendantObservation: { status: "COMPLETE", pids: [] },
+  });
   assert.deepEqual(stop, {
     status: "SAFE_STOP",
     signal: "SIGKILL",
@@ -199,7 +249,7 @@ test("known descendants remain a release blocker while alive", {
   const stop = await stopProcessGroup(child.pid, {
     graceMs: 500,
     forceMs: 500,
-    knownDescendantPids: [process.pid],
+    descendantObservation: { status: "COMPLETE", pids: [process.pid] },
   });
   assert.deepEqual(stop, {
     status: "RELEASE_BLOCKER",
