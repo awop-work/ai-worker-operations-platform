@@ -74,3 +74,9 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - Task processはTask Worktree内のファイル操作を許可するが、Worktree外のPath、他Repository、Runner Device Credential、Git／SSH Credentialは許可しない。
 - 「OS強制capability」は、上記processへmacOSが実際にFile／Credential拒否を適用し、子・孫processにも継承できる実行能力を指す。Developer ID署名、notarization、外部Stagingはこの開発Attemptの前提ではない。
 - ただし、OSが未許可アクセスを拒否するEvidenceが未確認の間は、Application-levelの検証成功だけでC1の受け入れ条件を完了扱いにしない。
+
+## Coordinator次回確認（2026-09-01）
+
+- Coordinatorの制限外読み取り確認で、既に登録済みのDeveloper ID Application Identityが有効であることを確認した。これはRelease署名を開発時の必須条件へ変更する決定ではない。
+- 次回Attemptでは、証明書Import、Keychain変更、notarization、外部Staging、実Credentialを行わず、`/private/tmp`の明示した一時Directoryに合成Fixtureだけを置く。既存Identityは、一時的な検証用Hostの実効性確認に限って使用してよい。
+- Signed Hostからchild／grandchildへOS境界が継承され、Worktree外File、Git helper／store相当Fixture、Synthetic SSH Endpointの4境界が拒否されるかを確認する。Host起動または拒否Evidenceが成立しない場合は、未確認のまま報告し、C1を完了扱いにしない。
