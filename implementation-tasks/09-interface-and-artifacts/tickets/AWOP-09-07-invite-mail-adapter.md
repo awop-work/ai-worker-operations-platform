@@ -1,6 +1,6 @@
 # AWOP-09-07: 招待メールAdapterと送信境界
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.5
@@ -21,6 +21,15 @@ Project情報を漏らさず、招待に必要な情報だけをメール配信�
 
 - メール配信事業者との契約
 - Project名を含む通知メール
+
+## Write Scope
+
+- `src/control-server/invite/invite-lifecycle.ts`
+- `tests/unit/invite-lifecycle.test.ts`
+- `tests/integration/awop-09-07-invite-mail-adapter.test.ts`
+- `implementation-tasks/summaries/AWOP-09-07/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+既存のInvite永続化Schema、API Route、外部メール事業者との接続設定、Project情報のPayload、Ticket statusは変更しない。既存の狭いMail Adapter境界を利用し、Fake Adapterで送信・失敗・再送を検証する。
 
 ## 受け入れ条件
 
