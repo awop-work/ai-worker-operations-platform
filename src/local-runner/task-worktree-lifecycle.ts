@@ -6,6 +6,7 @@ import {
   statSync,
 } from "node:fs";
 import {
+  basename,
   dirname,
   isAbsolute,
   join,
@@ -221,6 +222,23 @@ export type TaskWorktreeServerPayload = Readonly<{
   automaticDeletion: false;
   reuseCount: number;
 }>;
+
+/**
+ * A local-only capability for starting a Task process in its active Worktree.
+ * The validation callback is intentionally retained with the lifecycle owner
+ * so a caller cannot substitute a path after the Worktree has been prepared.
+ */
+export type TaskWorktreeExecutionBoundary = Readonly<{
+  taskId: string;
+  worktreeId: string;
+  worktreePath: string;
+  assertValid: () => void;
+}>;
+
+// A Symbol property would be discoverable through Reflect.ownKeys and could
+// be copied onto a forged object. WeakSet membership keeps this capability
+// local to the lifecycle module.
+const TASK_WORKTREE_EXECUTION_BOUNDARIES = new WeakSet<object>();
 
 const CREATE_INPUT_FIELDS = new Set([
   "taskId",
@@ -660,6 +678,29 @@ function comparePath(value: string): string {
     return realpathSync(value);
   } catch {
     return resolve(value);
+  }
+}
+
+function canonicalizePathForAccess(
+  value: string,
+  code: TaskWorktreeLifecycleErrorCode,
+): string {
+  const missingParts: string[] = [];
+  let current = value;
+  for (;;) {
+    try {
+      const canonical = realpathSync(current);
+      if (missingParts.length > 0 && !statSync(canonical).isDirectory()) {
+        return fail(code);
+      }
+      return join(canonical, ...missingParts);
+    } catch (error: unknown) {
+      if (!isMissingPathError(error)) return fail(code);
+      const parent = dirname(current);
+      if (parent === current) return fail(code);
+      missingParts.unshift(basename(current));
+      current = parent;
+    }
   }
 }
 
@@ -1133,6 +1174,87 @@ function attachSafeJson<T extends object>(
   return Object.freeze(value);
 }
 
+function isTaskWorktreeExecutionBoundary(
+  value: unknown,
+): value is TaskWorktreeExecutionBoundary {
+  return (
+    isPlainRecord(value) &&
+    typeof value.taskId === "string" &&
+    typeof value.worktreeId === "string" &&
+    typeof value.worktreePath === "string" &&
+    typeof value.assertValid === "function" &&
+    Object.isFrozen(value) &&
+    TASK_WORKTREE_EXECUTION_BOUNDARIES.has(value)
+  );
+}
+
+/**
+ * Validate the lifecycle-issued capability before it crosses into a process
+ * start boundary. A caller cannot create a mutable substitute with a new
+ * Worktree path or bypass the lifecycle status check.
+ */
+export function assertTaskWorktreeExecutionBoundary(
+  value: unknown,
+): asserts value is TaskWorktreeExecutionBoundary {
+  if (!isTaskWorktreeExecutionBoundary(value)) {
+    return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+  }
+  try {
+    value.assertValid();
+  } catch (error: unknown) {
+    if (error instanceof TaskWorktreeLifecycleError) throw error;
+    return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+  }
+}
+
+/**
+ * Resolve a process-facing path through the same Worktree boundary used by
+ * the lifecycle. Existing symlink components are rejected before realpath;
+ * missing leaf components are allowed only below an existing Worktree
+ * directory so Task commands can create new files without widening the root.
+ */
+export function resolveTaskWorktreePath(
+  boundary: unknown,
+  candidate: unknown,
+): string {
+  assertTaskWorktreeExecutionBoundary(boundary);
+  if (
+    typeof candidate !== "string" ||
+    candidate.length === 0 ||
+    candidate.length > MAX_PATH_LENGTH ||
+    /[\u0000-\u001f\u007f]/u.test(candidate) ||
+    isWindowsAbsolute(candidate)
+  ) {
+    return fail(TASK_WORKTREE_LIFECYCLE_INPUT_INVALID_CODE, "worktreeRoot");
+  }
+
+  const lexicalCandidatePath = isAbsolute(candidate)
+    ? candidate
+    : `${boundary.worktreePath}/${candidate}`;
+  assertNoSymlinkComponents(
+    lexicalCandidatePath,
+    TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+  );
+  const candidatePath = resolve(lexicalCandidatePath);
+  if (!pathIsWithin(boundary.worktreePath, candidatePath)) {
+    return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+  }
+
+  const canonicalCandidate = canonicalizePathForAccess(
+    candidatePath,
+    TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+  );
+  assertNoSymlinkComponents(
+    canonicalCandidate,
+    TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+  );
+  if (!pathIsWithin(boundary.worktreePath, canonicalCandidate)) {
+    return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+  }
+  boundary.assertValid();
+  return canonicalCandidate;
+}
+
 function markTerminal(
   record: TaskWorktreeRecord,
   status: "COMPLETED" | "CANCELED",
@@ -1451,6 +1573,77 @@ export class TaskWorktreeLifecycle {
   /** Alias used by Runner code that opens a Task execution destination. */
   open(input: unknown): TaskWorktreeHandle {
     return this.prepare(input);
+  }
+
+  /**
+   * Return the active Worktree capability used by Task process isolation.
+   * The capability rechecks lifecycle state and filesystem identity each time
+   * it is used, while its JSON form contains only opaque identifiers.
+   */
+  getExecutionBoundary(taskId: unknown): TaskWorktreeExecutionBoundary {
+    const parsedTaskId = parseTerminalTaskId(taskId);
+    const record = this.records.get(parsedTaskId);
+    if (record === undefined) {
+      return fail(TASK_WORKTREE_LIFECYCLE_NOT_FOUND_CODE);
+    }
+    if (record.status !== "ACTIVE") {
+      return fail(TASK_WORKTREE_LIFECYCLE_TERMINAL_CODE);
+    }
+
+    const expectedPath = record.worktreePath;
+    const expectedWorktreeIdentity = readFilesystemIdentity(
+      expectedPath,
+      TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+    );
+    const assertValid = (): void => {
+      const current = this.records.get(parsedTaskId);
+      if (current === undefined) {
+        return fail(TASK_WORKTREE_LIFECYCLE_NOT_FOUND_CODE);
+      }
+      if (current.status !== "ACTIVE") {
+        return fail(TASK_WORKTREE_LIFECYCLE_TERMINAL_CODE);
+      }
+      if (
+        current.worktreeId !== record.worktreeId ||
+        current.worktreePath !== expectedPath
+      ) {
+        return fail(TASK_WORKTREE_LIFECYCLE_TASK_MISMATCH_CODE);
+      }
+
+      assertNoSymlinkComponents(
+        expectedPath,
+        TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+      );
+      const target = inspectTarget(expectedPath);
+      if (
+        !target.exists ||
+        target.kind !== "directory" ||
+        target.comparisonPath !== expectedPath
+      ) {
+        return fail(TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE);
+      }
+      assertFilesystemIdentityUnchanged(
+        expectedPath,
+        expectedWorktreeIdentity,
+        TASK_WORKTREE_LIFECYCLE_WORKTREE_CONFLICT_CODE,
+      );
+    };
+
+    assertValid();
+    const boundary = {
+      taskId: record.taskId,
+      worktreeId: record.worktreeId,
+      worktreePath: expectedPath,
+      assertValid,
+    };
+    TASK_WORKTREE_EXECUTION_BOUNDARIES.add(boundary);
+    return attachSafeJson(
+      boundary,
+      (boundary) => ({
+        taskId: boundary.taskId,
+        worktreeId: boundary.worktreeId,
+      }),
+    ) as TaskWorktreeExecutionBoundary;
   }
 
   get(taskId: unknown): TaskWorktreeRecord | null {

@@ -1,12 +1,24 @@
 # AWOP-05-08-C1: Path・環境変数・Credential分離
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
 - 対応AC：AC-21、20.1共通安全確認
 - 親チケット：AWOP-05-08
 - 依存：AWOP-05-08-C0、AWOP-05-07
+
+## Write Scope
+
+- `src/local-runner/process-group.ts`
+- `src/local-runner/process-isolation.ts`（必要な場合の新規境界Module）
+- `src/local-runner/task-worktree-lifecycle.ts`（Task Worktreeへ固定する最小接続だけ）
+- `tests/unit/awop-05-08-process-group.test.ts`
+- `tests/unit/awop-05-08-process-isolation.test.ts`（必要な場合の新規Unit Test）
+- `tests/integration/awop-05-08-path-env-credential-isolation.test.ts`
+- `implementation-tasks/summaries/AWOP-05-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+`src/local-runner/main.ts`、Credential Store／Keychain、Transport、egress policy、資源制限、Schema／Migration、`package.json`、Ticket statusは変更しない。C0のProcess Group契約を利用し、C2／C3の対象を先取りしない。
 
 ## 目的
 
@@ -43,3 +55,15 @@ C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環�
 ## 実装メモ
 
 AWOP-05-07のRepository Binding／Worktree境界を再利用し、別のPath解決規則を追加しない。C2が通信境界を追加する。
+
+## Coordinator再実行メモ（2026-09-01）
+
+初回AttemptはApplication-levelの実装と局所Testを完了したが、OS強制Credential境界のEvidence未確認により`partial`となった。再実行では本Ticketの実装・局所Validationを継続し、Developer ID署名、notarization、外部Stagingは通常の開発時検証の前提にしない。これらはRelease／配布Gateの後続Ticketで扱い、未確認のOS境界を確認済みとは記録しない。
+
+## CI追補（2026-09-01）
+
+PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で次の型エラーにより失敗した。次回AttemptではこのCI経路を修正し、`npm run typecheck:web`相当の確認を行う。`process-group.ts`の`spawn`引数／child型と、`process-isolation.ts`の環境型を対象とし、OS強制File／Credential境界のRelease Evidenceはこの開発Attemptへ追加しない。
+
+- `src/local-runner/process-group.ts:238`：`spawn`の`env`型不一致
+- `src/local-runner/process-group.ts:241`：`child.pid`が`never`になる型不一致
+- `src/local-runner/process-isolation.ts:335`：`NODE_ENV`を含まない環境型

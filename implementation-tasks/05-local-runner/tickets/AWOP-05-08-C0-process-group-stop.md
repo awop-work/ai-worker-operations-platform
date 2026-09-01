@@ -1,6 +1,6 @@
 # AWOP-05-08-C0: Process Group起動・停止境界
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -27,6 +27,15 @@ AWOP-05-01で採用した方式をRunnerへ組み込み、AI CLIとRepository由
 - egress allowlist
 - CPU／Memory／実行時間上限と起動前probe
 - Git Finalizer、Provider Credential保存
+
+## Write Scope
+
+- `src/local-runner/process-group.ts`
+- `tests/unit/awop-05-08-process-group.test.ts`
+- `tests/integration/awop-05-08-process-group.test.ts`
+- `implementation-tasks/summaries/AWOP-05-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+`src/local-runner/main.ts`、既存のAWOP-05-01 Spike、C1〜C3のSource／Test、Package Script、Ticket statusは変更しない。既存のAWOP-05-01実装を再利用し、C0のprocess group境界だけを追加する。
 
 ## 受け入れ条件
 
