@@ -1,6 +1,6 @@
 # AWOP-05-03-D2: Credential lifecycleと再認証
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.6、`requirements/10-deployment-and-quality.md` 18.3
@@ -43,11 +43,13 @@ Backup／Restore実行、Browser再Login、Project Membership／Binding更新、
 - [x] 権限・Generationの正本判定を注入し、Project認可やRestoreを再実装しない
 - [x] 未承認のTTL／更新Trigger／失効Wireを発明しない
 - [x] renewal／再認証の成功判定とTTL判定はAuthorityが返す認証済みCredential metadataだけを使い、呼出側metadataの改変およびAuthority metadata不在・不一致をfail-closedにする
+- [ ] 再認証必須の`PAUSED`状態では、Authorityが`CURRENT`へ戻っただけで`renew()`が状態を解除せず、再認証前にKeychain更新または`AVAILABLE`遷移を行わない
 
 ## 検証
 
 - [x] Unit Test：期限直前／境界／後、旧値、失効、削除、権限喪失、Generation変更、同一Runner IDの再認証
 - [x] Unit Test：呼出側metadataを改変してもAuthorityの正規metadataを採用し、Authority metadata不在・不一致ではKeychain更新とAVAILABLE遷移を行わない
+- [ ] Unit Test：失効／Runner削除／権限喪失／Generation不一致後にAuthorityが`CURRENT`へ戻ってもrenewalを拒否し、Keychain updateを行わない
 
 ## Coordinator受入Evidence（2026-09-01）
 
