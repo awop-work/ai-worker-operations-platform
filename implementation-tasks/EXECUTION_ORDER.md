@@ -50,14 +50,14 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | 区分 | Ticket | 状況 |
 | --- | --- | --- |
 | レビュー修正中 | `AWOP-02-07-D2` | PR #63をD2専用へ整理済み。attempt-03は`partial`収集済みで、実装と局所テストは確認済み。05側契約の正式受入前のためTicketは`IN_PROGRESS`。 |
-| 部分完了・継続対象 | `AWOP-05-08-C1` | attempt-05は`partial`収集済み。Web Typecheck／Buildと局所Validationは成功。OS強制境界の追加Evidenceは未確認で、専用Draft PR #64で継続する。C0は受入済み。 |
+| 部分完了・継続対象 | `AWOP-05-08-C1` | attempt-06は`partial`収集済み。Web Typecheck／Buildと局所Validationは成功。OS強制境界の追加Evidenceは未確認で、専用Draft PR #64で継続する。C0は受入済み。 |
 | 親Ticket継続中 | `AWOP-02-07` | D0〜D1完了。D2は05側認証契約待ち、D3はAWOP-06／09のRepository・API・Audit契約待ち。親自身はdispatchしない。 |
 | 親Ticket継続中 | `AWOP-03-01` | D0完了。D1は`AWOP-02-07`親Acceptance待ち。 |
 | 親Ticket継続中 | `AWOP-05-03` | D0〜D1-R3完了。D2は05-05／10-04／10-05契約待ち、D3はRelease Evidence。 |
 | 親Ticket継続中 | `AWOP-09-01` | C0完了。C1は`AWOP-02-07`親Acceptance待ち。 |
 | 親Ticket継続中 | `AWOP-09-10` | C0完了。C1は`AWOP-02-07`親Acceptance待ち。 |
 
-現在のRuntimeではWorker-1／Worker-2／Worker-3はIDLEである。AWOP-05-08-C1のattempt-05とAWOP-02-07-D2のattempt-03は収集済みで、C1はOS強制境界Evidence、D2は05側契約と最終受入の確認を継続する。残り5件は親Ticketまたは未完了依存の統合待ちである。完了済みTicketはこの表へ残さず、各Ticket本文の`DONE`で確認する。
+現在のRuntimeではWorker-1／Worker-2／Worker-3はIDLEである。AWOP-05-08-C1のattempt-06とAWOP-02-07-D2のattempt-03は収集済みで、C1はOS強制境界Evidence、D2は05側契約と最終受入の確認を継続する。残り5件は親Ticketまたは未完了依存の統合待ちである。完了済みTicketはこの表へ残さず、各Ticket本文の`DONE`で確認する。
 
 ### `IN_PROGRESS`以外の着手判定
 
