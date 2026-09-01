@@ -1,6 +1,6 @@
 # AWOP-05-08-C1: Path・環境変数・Credential分離
 
-- 状態：BLOCKED
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -80,3 +80,10 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - Coordinatorの制限外読み取り確認で、既に登録済みのDeveloper ID Application Identityが有効であることを確認した。これはRelease署名を開発時の必須条件へ変更する決定ではない。
 - 次回Attemptでは、証明書Import、Keychain変更、notarization、外部Staging、実Credentialを行わず、`/private/tmp`の明示した一時Directoryに合成Fixtureだけを置く。既存Identityは、一時的な検証用Hostの実効性確認に限って使用してよい。
 - Signed Hostからchild／grandchildへOS境界が継承され、Worktree外File、Git helper／store相当Fixture、Synthetic SSH Endpointの4境界が拒否されるかを確認する。Host起動または拒否Evidenceが成立しない場合は、未確認のまま報告し、C1を完了扱いにしない。
+
+## Coordinator一時Host確認結果（2026-09-01）
+
+- 既に登録済みのDeveloper ID Application Identityを、`/private/tmp`の明示した合成Probe Bundleへの一時署名だけに使用した。証明書Import、Keychain変更、notarization、外部Staging、実Credential、Repository変更は行っていない。署名とApp Sandbox entitlementの検証は成功した。
+- 通常環境で合成したWorktree外File、Credential相当File、Git credential相当File、Unix socketが存在することを確認した。署名済みHostを直接起動し、child／grandchildから4境界へアクセスさせた結果、両processとも4項目すべてがOS拒否（`ERRNO_1`）となった。値、実Credential、絶対Pathは記録していない。
+- 一時Bundle、Fixture、socketは検証後にCleanupし、Repository差分は発生していない。これは現在のMacで署名済みApp Sandbox Hostによるchild／grandchild拒否を再現できることのEvidenceであり、Developer ID署名やnotarizationを通常開発の前提へ変更するものではない。
+- このProbeはC1実装から起動されるProduction Runner Hostではないため、現在のRunner起動経路へOS境界が接続されていること、C1の全Acceptance Criteriaを満たすことは未確認である。次回Attemptでは既存C1 Source／Testの差分、依存、局所Validation、および実Runnerからの適用経路を確認する。
