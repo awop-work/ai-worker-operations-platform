@@ -1,6 +1,6 @@
 # AWOP-08-02-C0: Generic Analyzer共通Interface・Directory/File解析
 
-- 状態：DONE
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
