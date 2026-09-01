@@ -25,6 +25,7 @@ type MailHarness = Readonly<{
   deliveryAttempts: InviteMailDeliveryAttempt[];
   repositoryCalls: string[];
   setFailures(value: number): void;
+  setDeliveryRecordFailure(value: boolean): void;
 }>;
 
 function createHarness(): MailHarness {
@@ -32,6 +33,7 @@ function createHarness(): MailHarness {
   const deliveryAttempts: InviteMailDeliveryAttempt[] = [];
   const repositoryCalls: string[] = [];
   let failuresRemaining = 0;
+  let deliveryRecordFailure = false;
 
   const mailAdapter: InviteMailAdapter = {
     send: async () => {
@@ -102,6 +104,9 @@ function createHarness(): MailHarness {
     inviteRepository: repository,
     mailDeliveryRecorder: {
       record: async (input: InviteMailDeliveryAttempt): Promise<void> => {
+        if (deliveryRecordFailure) {
+          throw new Error("delivery record failure includes transient material");
+        }
         deliveryAttempts.push(input);
       },
     },
@@ -114,6 +119,9 @@ function createHarness(): MailHarness {
     repositoryCalls,
     setFailures: (value) => {
       failuresRemaining = value;
+    },
+    setDeliveryRecordFailure: (value) => {
+      deliveryRecordFailure = value;
     },
   };
 }
@@ -193,5 +201,36 @@ test("provider failure and retry are recorded without reviving the old code or m
     },
   ]);
   assert.equal(harness.confirmationMails.length, 1);
+  assert.deepEqual(harness.repositoryCalls, []);
+});
+
+test("delivery record failure is surfaced and retry does not duplicate provider delivery", async () => {
+  const harness = createHarness();
+  harness.setDeliveryRecordFailure(true);
+
+  await assert.rejects(
+    () => harness.service.sendConfirmationCode(codeInput),
+    (error: unknown) => {
+      assert.equal(
+        (error as { code?: unknown }).code,
+        INVITE_LIFECYCLE_MAIL_FAILED_CODE,
+      );
+      assert.doesNotMatch(String((error as Error).message), /ABCDEFGHJKMN/u);
+      return true;
+    },
+  );
+  assert.equal(harness.confirmationMails.length, 1);
+  assert.deepEqual(harness.deliveryAttempts, []);
+
+  harness.setDeliveryRecordFailure(false);
+  await harness.service.sendConfirmationCode(codeInput);
+  assert.equal(harness.confirmationMails.length, 1);
+  assert.deepEqual(harness.deliveryAttempts, [
+    {
+      inviteId: "invite-integration-1",
+      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+      status: INVITE_MAIL_DELIVERY_SENT,
+    },
+  ]);
   assert.deepEqual(harness.repositoryCalls, []);
 });

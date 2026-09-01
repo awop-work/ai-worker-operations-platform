@@ -34,6 +34,7 @@ import {
 import {
   InviteLifecycle,
   INVITE_LIFECYCLE_AUDIT_APPEND_FAILED_CODE,
+  INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
   INVITE_LIFECYCLE_INPUT_INVALID_CODE,
   INVITE_LIFECYCLE_MAIL_FAILED_CODE,
   INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
@@ -42,6 +43,7 @@ import {
   INVITE_MAIL_DELIVERY_SENT,
   type InviteLifecycleDecision,
   type InviteConfirmationCodeMailPayload,
+  type InviteLifecycleOptions,
   type InviteMailDeliveryAttempt,
   type InviteMailPayload,
   type InviteTransactionRunner,
@@ -253,6 +255,7 @@ type Harness = {
   authorizationCalls: ProjectAuthorizationRequest[];
   setAuditFailure(value: boolean): void;
   setMailFailure(value: boolean): void;
+  setDeliveryRecordFailure(value: boolean): void;
 };
 
 function session(userId = "admin-1"): ProjectAuthorizationSession {
@@ -284,6 +287,7 @@ function createHarness({
   const authorizationCalls: ProjectAuthorizationRequest[] = [];
   let auditFailure = false;
   let mailFailure = false;
+  let deliveryRecordFailure = false;
 
   const authorization = {
     authorize: async (
@@ -373,6 +377,9 @@ function createHarness({
     transactionRunner,
     mailDeliveryRecorder: {
       record: async (input: InviteMailDeliveryAttempt): Promise<void> => {
+        if (deliveryRecordFailure) {
+          throw new Error("delivery record failure includes transient material");
+        }
         deliveryAttempts.push(input);
       },
     },
@@ -393,6 +400,9 @@ function createHarness({
     },
     setMailFailure: (value) => {
       mailFailure = value;
+    },
+    setDeliveryRecordFailure: (value) => {
+      deliveryRecordFailure = value;
     },
   };
 }
@@ -534,6 +544,76 @@ test("confirmation-code delivery failure is recorded and retry leaves Invite sta
   assert.equal(harness.confirmationMails[0]?.confirmationCode, "0123456789AB");
   assert.equal(harness.repository.get(invite.inviteId)?.status, "PENDING");
   assert.equal(harness.repository.get(invite.inviteId)?.version, 0);
+});
+
+test("delivery record failure is surfaced and retry does not send the same material twice", async () => {
+  const harness = createHarness();
+  const codeInput = {
+    inviteId: "invite-1",
+    recipientEmail: "invitee@example.test",
+    confirmationCode: "0123-4567-89AB",
+  };
+
+  harness.setDeliveryRecordFailure(true);
+  await assert.rejects(
+    () => harness.service.sendConfirmationCode(codeInput),
+    (error: unknown) => {
+      assert.equal(
+        (error as { code?: unknown }).code,
+        INVITE_LIFECYCLE_MAIL_FAILED_CODE,
+      );
+      assert.doesNotMatch(String((error as Error).message), /0123456789AB/u);
+      return true;
+    },
+  );
+  assert.equal(harness.confirmationMails.length, 1);
+  assert.deepEqual(harness.deliveryAttempts, []);
+
+  harness.setDeliveryRecordFailure(false);
+  await harness.service.sendConfirmationCode(codeInput);
+  assert.equal(harness.confirmationMails.length, 1);
+  assert.deepEqual(harness.deliveryAttempts, [
+    {
+      inviteId: "invite-1",
+      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+      status: INVITE_MAIL_DELIVERY_SENT,
+    },
+  ]);
+});
+
+test("mail delivery cannot be constructed without a delivery recorder", () => {
+  const optionsWithoutRecorder: Omit<
+    InviteLifecycleOptions,
+    "mailDeliveryRecorder"
+  > = {
+    auditAppendPort: {
+      append: async () => undefined as never,
+    },
+    mailAdapter: {
+      send: async () => undefined,
+    },
+    tokenIssuer: {
+      issue: async () => ({
+        token: "transient-token",
+        tokenHash: "opaque-hash",
+      }),
+    },
+  };
+
+  assert.throws(
+    () =>
+      new InviteLifecycle(
+        {} as PrismaClient,
+        optionsWithoutRecorder as InviteLifecycleOptions,
+      ),
+    (error: unknown) => {
+      assert.equal(
+        (error as { code?: unknown }).code,
+        INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
+      );
+      return true;
+    },
+  );
 });
 
 test("invitation mail failure is recorded after Invite commit and reissue records a separate delivery", async () => {

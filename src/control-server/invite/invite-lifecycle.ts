@@ -283,10 +283,12 @@ export type InviteLifecycleOptions = Readonly<{
   transactionRunner?: InviteTransactionRunner;
   now?: () => Date;
   inviteUrlBuilder?: InviteUrlBuilder;
-  mailDeliveryRecorder?: InviteMailDeliveryRecorder;
+  mailDeliveryRecorder: InviteMailDeliveryRecorder;
   systemActorId?: unknown;
   systemRestoreGeneration?: unknown;
 }>;
+
+type MailDeliveryState = "PROVIDER_SENT" | "RECORDED_SENT";
 
 type PreparedAdminIssue = Readonly<{
   session: ProjectAuthorizationSession;
@@ -812,6 +814,21 @@ function validateInviteUrl(value: unknown): string {
   return value;
 }
 
+function mailDeliveryKey(
+  kind: InviteMailDeliveryKind,
+  inviteId: string,
+  material: string,
+): string {
+  return createHash("sha256")
+    .update("awop-invite-mail-delivery:", "utf8")
+    .update(kind, "utf8")
+    .update("\u0000", "utf8")
+    .update(inviteId, "utf8")
+    .update("\u0000", "utf8")
+    .update(material, "utf8")
+    .digest("hex");
+}
+
 function validAuthorization(
   decision: ProjectAuthorizationDecision,
   prepared: PreparedAdminIssue | PreparedAdminRevoke,
@@ -909,7 +926,9 @@ export class InviteLifecycle {
   private readonly transactionRunner: InviteTransactionRunner;
   private readonly now: () => Date;
   private readonly inviteUrlBuilder: InviteUrlBuilder;
-  private readonly mailDeliveryRecorder?: InviteMailDeliveryRecorder;
+  private readonly mailDeliveryRecorder: InviteMailDeliveryRecorder;
+  private readonly mailDeliveryStates = new Map<string, MailDeliveryState>();
+  private readonly mailDeliveryLocks = new Map<string, Promise<void>>();
   private readonly systemActorId: string;
   private readonly systemRestoreGeneration: number;
 
@@ -923,6 +942,17 @@ export class InviteLifecycle {
       typeof options.auditAppendPort?.append !== "function" ||
       typeof options.mailAdapter?.send !== "function" ||
       typeof options.tokenIssuer?.issue !== "function"
+    ) {
+      throw new InviteLifecycleError(
+        INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
+      );
+    }
+
+    const mailDeliveryRecorder = options.mailDeliveryRecorder;
+    if (
+      typeof mailDeliveryRecorder !== "object" ||
+      mailDeliveryRecorder === null ||
+      typeof mailDeliveryRecorder.record !== "function"
     ) {
       throw new InviteLifecycleError(
         INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
@@ -960,17 +990,6 @@ export class InviteLifecycle {
         INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
       );
     }
-    if (
-      options.mailDeliveryRecorder !== undefined &&
-      (typeof options.mailDeliveryRecorder !== "object" ||
-        options.mailDeliveryRecorder === null ||
-        typeof options.mailDeliveryRecorder.record !== "function")
-    ) {
-      throw new InviteLifecycleError(
-        INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
-      );
-    }
-
     this.now = options.now ?? (() => new Date());
     this.authorization = options.authorization ?? new ProjectAuthorization(client);
     this.inviteRepository =
@@ -979,7 +998,7 @@ export class InviteLifecycle {
     this.mailAdapter = options.mailAdapter;
     this.tokenIssuer = options.tokenIssuer;
     this.inviteUrlBuilder = options.inviteUrlBuilder ?? defaultInviteUrl;
-    this.mailDeliveryRecorder = options.mailDeliveryRecorder;
+    this.mailDeliveryRecorder = mailDeliveryRecorder;
     if (typeof this.inviteUrlBuilder !== "function") {
       throw new InviteLifecycleError(
         INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
@@ -1516,96 +1535,157 @@ export class InviteLifecycle {
   }
 
   private async sendMail(record: InviteRecord, token: string): Promise<void> {
-    let inviteUrl: string;
-    try {
-      inviteUrl = validateInviteUrl(
-        this.inviteUrlBuilder({ inviteId: record.inviteId, token }),
-      );
-    } catch (error: unknown) {
-      await this.recordMailDelivery({
-        inviteId: record.inviteId,
-        kind: INVITE_MAIL_DELIVERY_INVITATION,
-        status: INVITE_MAIL_DELIVERY_FAILED,
-      });
-      if (error instanceof InviteLifecycleError) throw error;
-      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
-    }
-
-    const payload = Object.freeze({
-      recipientEmail: record.recipientEmail,
-      inviteUrl,
+    const deliveryKey = mailDeliveryKey(
+      INVITE_MAIL_DELIVERY_INVITATION,
+      record.inviteId,
       token,
-    });
-    try {
-      await this.mailAdapter.send(payload);
-    } catch {
+    );
+    await this.withMailDeliveryLock(deliveryKey, async () => {
+      const previousState = this.mailDeliveryStates.get(deliveryKey);
+      if (previousState === "RECORDED_SENT") return;
+      if (previousState === "PROVIDER_SENT") {
+        await this.recordMailDelivery({
+          inviteId: record.inviteId,
+          kind: INVITE_MAIL_DELIVERY_INVITATION,
+          status: INVITE_MAIL_DELIVERY_SENT,
+        });
+        this.mailDeliveryStates.set(deliveryKey, "RECORDED_SENT");
+        return;
+      }
+
+      let inviteUrl: string;
+      try {
+        inviteUrl = validateInviteUrl(
+          this.inviteUrlBuilder({ inviteId: record.inviteId, token }),
+        );
+      } catch (error: unknown) {
+        await this.recordMailDelivery({
+          inviteId: record.inviteId,
+          kind: INVITE_MAIL_DELIVERY_INVITATION,
+          status: INVITE_MAIL_DELIVERY_FAILED,
+        });
+        if (error instanceof InviteLifecycleError) throw error;
+        throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+      }
+
+      const payload = Object.freeze({
+        recipientEmail: record.recipientEmail,
+        inviteUrl,
+        token,
+      });
+      try {
+        await this.mailAdapter.send(payload);
+      } catch {
+        await this.recordMailDelivery({
+          inviteId: record.inviteId,
+          kind: INVITE_MAIL_DELIVERY_INVITATION,
+          status: INVITE_MAIL_DELIVERY_FAILED,
+        });
+        throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+      }
+      this.mailDeliveryStates.set(deliveryKey, "PROVIDER_SENT");
       await this.recordMailDelivery({
         inviteId: record.inviteId,
         kind: INVITE_MAIL_DELIVERY_INVITATION,
-        status: INVITE_MAIL_DELIVERY_FAILED,
+        status: INVITE_MAIL_DELIVERY_SENT,
       });
-      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
-    }
-    await this.recordMailDelivery({
-      inviteId: record.inviteId,
-      kind: INVITE_MAIL_DELIVERY_INVITATION,
-      status: INVITE_MAIL_DELIVERY_SENT,
+      this.mailDeliveryStates.set(deliveryKey, "RECORDED_SENT");
     });
   }
 
   private async sendConfirmationCodeMail(
     input: PreparedConfirmationCodeMail,
   ): Promise<void> {
-    let sendConfirmationCode: InviteMailAdapter["sendConfirmationCode"];
-    try {
-      sendConfirmationCode = this.mailAdapter.sendConfirmationCode;
-    } catch {
-      await this.recordMailDelivery({
-        inviteId: input.inviteId,
-        kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-        status: INVITE_MAIL_DELIVERY_FAILED,
-      });
-      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
-    }
-    if (typeof sendConfirmationCode !== "function") {
-      await this.recordMailDelivery({
-        inviteId: input.inviteId,
-        kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-        status: INVITE_MAIL_DELIVERY_FAILED,
-      });
-      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
-    }
+    const deliveryKey = mailDeliveryKey(
+      INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+      input.inviteId,
+      input.confirmationCode,
+    );
+    await this.withMailDeliveryLock(deliveryKey, async () => {
+      const previousState = this.mailDeliveryStates.get(deliveryKey);
+      if (previousState === "RECORDED_SENT") return;
+      if (previousState === "PROVIDER_SENT") {
+        await this.recordMailDelivery({
+          inviteId: input.inviteId,
+          kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+          status: INVITE_MAIL_DELIVERY_SENT,
+        });
+        this.mailDeliveryStates.set(deliveryKey, "RECORDED_SENT");
+        return;
+      }
 
-    const payload = Object.freeze({
-      recipientEmail: input.recipientEmail,
-      confirmationCode: input.confirmationCode,
-    });
-    try {
-      await sendConfirmationCode.call(this.mailAdapter, payload);
-    } catch {
+      let sendConfirmationCode: InviteMailAdapter["sendConfirmationCode"];
+      try {
+        sendConfirmationCode = this.mailAdapter.sendConfirmationCode;
+      } catch {
+        await this.recordMailDelivery({
+          inviteId: input.inviteId,
+          kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+          status: INVITE_MAIL_DELIVERY_FAILED,
+        });
+        throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+      }
+      if (typeof sendConfirmationCode !== "function") {
+        await this.recordMailDelivery({
+          inviteId: input.inviteId,
+          kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+          status: INVITE_MAIL_DELIVERY_FAILED,
+        });
+        throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+      }
+
+      const payload = Object.freeze({
+        recipientEmail: input.recipientEmail,
+        confirmationCode: input.confirmationCode,
+      });
+      try {
+        await sendConfirmationCode.call(this.mailAdapter, payload);
+      } catch {
+        await this.recordMailDelivery({
+          inviteId: input.inviteId,
+          kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+          status: INVITE_MAIL_DELIVERY_FAILED,
+        });
+        throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+      }
+      this.mailDeliveryStates.set(deliveryKey, "PROVIDER_SENT");
       await this.recordMailDelivery({
         inviteId: input.inviteId,
         kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-        status: INVITE_MAIL_DELIVERY_FAILED,
+        status: INVITE_MAIL_DELIVERY_SENT,
       });
-      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
-    }
-    await this.recordMailDelivery({
-      inviteId: input.inviteId,
-      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-      status: INVITE_MAIL_DELIVERY_SENT,
+      this.mailDeliveryStates.set(deliveryKey, "RECORDED_SENT");
     });
   }
 
   private async recordMailDelivery(
     input: InviteMailDeliveryAttempt,
   ): Promise<void> {
-    if (this.mailDeliveryRecorder === undefined) return;
-
     try {
       await this.mailDeliveryRecorder.record(Object.freeze(input));
     } catch {
-      // Delivery truth must not be changed by a best-effort operational record.
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+  }
+
+  private async withMailDeliveryLock<T>(
+    deliveryKey: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const previous = this.mailDeliveryLocks.get(deliveryKey) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.mailDeliveryLocks.set(deliveryKey, current);
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (this.mailDeliveryLocks.get(deliveryKey) === current) {
+        this.mailDeliveryLocks.delete(deliveryKey);
+      }
     }
   }
 
