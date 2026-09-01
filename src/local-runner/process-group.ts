@@ -45,14 +45,52 @@ export type ProcessGroupDescendantObservation =
       status: "UNAVAILABLE";
     }>;
 
+/**
+ * A stop transaction re-observation is tied to the signal stage that caused
+ * it. The post-stop stage is used when the group was already gone before a
+ * signal could be sent.
+ */
+export type ProcessGroupStopObservationPhase =
+  | "after-sigterm"
+  | "after-sigkill"
+  | "after-stop";
+
+/**
+ * A caller-owned source of complete descendant observations. The provider is
+ * invoked after each signal stage; a complete empty list is meaningful, but
+ * omission, incompleteness, or an exception is never safe.
+ */
+export type ProcessGroupDescendantObservationProvider = (
+  phase: ProcessGroupStopObservationPhase,
+) =>
+  | ProcessGroupDescendantObservation
+  | Promise<ProcessGroupDescendantObservation>;
+
+/**
+ * Explicit containment capability accepted by the process-group stop
+ * boundary. The capability is deliberately observation-shaped so an OS or
+ * Supervisor implementation can own the actual process enumeration.
+ */
+export type ProcessGroupStopCapability = Readonly<{
+  observeDescendants: ProcessGroupDescendantObservationProvider;
+}>;
+
 export type ProcessGroupStopOptions = Readonly<{
   graceMs?: number;
   forceMs?: number;
   /**
-   * The complete, partial, or unavailable observation of descendants that may
-   * have escaped with setsid()/detach. An omitted observation is unavailable.
+   * An optional initial snapshot of descendants that may have escaped with
+   * setsid()/detach. It is retained for tracking, but it is never sufficient
+   * to establish SAFE_STOP by itself.
    */
   descendantObservation?: ProcessGroupDescendantObservation;
+  /**
+   * Re-observe descendants during the stop transaction. This provider is
+   * required for SAFE_STOP unless an equivalent stop capability is supplied.
+   */
+  descendantObservationProvider?: ProcessGroupDescendantObservationProvider;
+  /** An equivalent explicit containment capability supplied by the caller. */
+  stopCapability?: ProcessGroupStopCapability;
 }>;
 
 export type ProcessGroupSignalResult =
@@ -86,6 +124,7 @@ export type ProcessGroupStopResult =
         | "signal-failed"
         | "descendant-observation-unavailable"
         | "descendant-observation-incomplete"
+        | "descendant-observation-failed"
         | "group-observation-failed"
         | "known-descendant-observation-failed"
         | "known-descendant-survived"
@@ -178,6 +217,13 @@ type NormalizedDescendantObservation = Readonly<{
   pids: readonly number[];
 }>;
 
+type NormalizedStopOptions = Readonly<{
+  graceMs: number;
+  forceMs: number;
+  initialDescendantObservation?: NormalizedDescendantObservation;
+  descendantObservationProvider?: ProcessGroupDescendantObservationProvider;
+}>;
+
 function normalizeDescendantObservation(
   observation: unknown,
 ): NormalizedDescendantObservation {
@@ -205,13 +251,40 @@ function normalizeDescendantObservation(
   };
 }
 
-function readStopOptions(options: ProcessGroupStopOptions): {
-  graceMs: number;
-  forceMs: number;
-  descendantObservation: NormalizedDescendantObservation;
-} {
+function normalizeObservationProvider(
+  provider: unknown,
+): ProcessGroupDescendantObservationProvider | undefined {
+  if (provider === undefined) return undefined;
+  if (typeof provider !== "function") {
+    throw new TypeError("descendant-observation-provider-required");
+  }
+  return provider as ProcessGroupDescendantObservationProvider;
+}
+
+function readStopCapabilityProvider(
+  capability: unknown,
+): ProcessGroupDescendantObservationProvider | undefined {
+  if (capability === undefined) return undefined;
+  if (!isObject(capability) || typeof capability.observeDescendants !== "function") {
+    throw new TypeError("process-group-stop-capability-required");
+  }
+  return capability.observeDescendants as ProcessGroupDescendantObservationProvider;
+}
+
+function readStopOptions(options: ProcessGroupStopOptions): NormalizedStopOptions {
   if (!isObject(options)) {
     throw new TypeError("options-object-required");
+  }
+
+  const descendantObservationProvider = normalizeObservationProvider(
+    options.descendantObservationProvider,
+  );
+  const capabilityProvider = readStopCapabilityProvider(options.stopCapability);
+  if (
+    descendantObservationProvider !== undefined &&
+    capabilityProvider !== undefined
+  ) {
+    throw new TypeError("multiple-process-group-stop-capabilities");
   }
 
   return {
@@ -227,9 +300,12 @@ function readStopOptions(options: ProcessGroupStopOptions): {
       "invalid-process-group-stop-window",
       true,
     ),
-    descendantObservation: normalizeDescendantObservation(
-      options.descendantObservation,
-    ),
+    initialDescendantObservation:
+      options.descendantObservation === undefined
+        ? undefined
+        : normalizeDescendantObservation(options.descendantObservation),
+    descendantObservationProvider:
+      descendantObservationProvider ?? capabilityProvider,
   };
 }
 
@@ -465,68 +541,98 @@ export function classifyKnownDescendants(
   };
 }
 
+type DescendantObservationFailure =
+  | "descendant-observation-unavailable"
+  | "descendant-observation-incomplete"
+  | "descendant-observation-failed";
+type StopObservationBlockerReason =
+  | DescendantObservationFailure
+  | "known-descendant-observation-failed"
+  | "known-descendant-survived";
+
+type StopObservationState = {
+  readonly descendantObservationProvider?: ProcessGroupDescendantObservationProvider;
+  readonly knownPids: Set<number>;
+  failure?: DescendantObservationFailure;
+};
+
+function createStopObservationState(
+  options: NormalizedStopOptions,
+): StopObservationState {
+  const state: StopObservationState = {
+    descendantObservationProvider: options.descendantObservationProvider,
+    knownPids: new Set<number>(),
+  };
+  const initialObservation = options.initialDescendantObservation;
+  if (initialObservation === undefined) return state;
+
+  for (const pid of initialObservation.pids) state.knownPids.add(pid);
+  if (initialObservation.status === "UNAVAILABLE") {
+    state.failure = "descendant-observation-unavailable";
+  } else if (initialObservation.status === "INCOMPLETE") {
+    state.failure = "descendant-observation-incomplete";
+  }
+  return state;
+}
+
+/** Re-observe after a signal; every phase is part of the same stop transaction. */
+async function observeDescendantsDuringStop(
+  state: StopObservationState,
+  phase: ProcessGroupStopObservationPhase,
+): Promise<void> {
+  const provider = state.descendantObservationProvider;
+  if (provider === undefined) {
+    state.failure ??= "descendant-observation-unavailable";
+    return;
+  }
+
+  let observation: NormalizedDescendantObservation;
+  try {
+    observation = normalizeDescendantObservation(await provider(phase));
+  } catch {
+    state.failure ??= "descendant-observation-failed";
+    return;
+  }
+
+  for (const pid of observation.pids) state.knownPids.add(pid);
+  if (observation.status === "UNAVAILABLE") {
+    state.failure ??= "descendant-observation-unavailable";
+  } else if (observation.status === "INCOMPLETE") {
+    state.failure ??= "descendant-observation-incomplete";
+  }
+}
+
+function observationBlocker(
+  signal: ProcessGroupSignal | null,
+  reason: StopObservationBlockerReason,
+): ProcessGroupStopResult {
+  if (signal === null) return { status: "RELEASE_BLOCKER", reason };
+  return { status: "RELEASE_BLOCKER", reason, signal };
+}
+
 function finishSafeStop(
   signal: ProcessGroupSignal | null,
   reason: "group-not-running" | "stopped-within-grace" | "stopped-after-grace",
-  descendantObservation: NormalizedDescendantObservation,
+  observationState: StopObservationState,
 ): ProcessGroupStopResult {
-  if (descendantObservation.status === "UNAVAILABLE") {
-    if (signal === null) {
-      return {
-        status: "RELEASE_BLOCKER",
-        reason: "descendant-observation-unavailable",
-      };
-    }
-    return {
-      status: "RELEASE_BLOCKER",
-      reason: "descendant-observation-unavailable",
-      signal,
-    };
+  const observationFailure =
+    observationState.failure ??
+    (observationState.descendantObservationProvider === undefined
+      ? "descendant-observation-unavailable"
+      : undefined);
+  if (observationFailure !== undefined) {
+    return observationBlocker(signal, observationFailure);
   }
 
-  if (descendantObservation.pids.length > 0) {
-    try {
-      const descendants = classifyKnownDescendants(descendantObservation.pids);
-      if (descendants.status === "RELEASE_BLOCKER") {
-        if (signal === null) {
-          return {
-            status: "RELEASE_BLOCKER",
-            reason: "known-descendant-survived",
-          };
-        }
-        return {
-          status: "RELEASE_BLOCKER",
-          reason: "known-descendant-survived",
-          signal,
-        };
-      }
-    } catch {
-      if (signal === null) {
-        return {
-          status: "RELEASE_BLOCKER",
-          reason: "known-descendant-observation-failed",
-        };
-      }
-      return {
-        status: "RELEASE_BLOCKER",
-        reason: "known-descendant-observation-failed",
-        signal,
-      };
+  try {
+    const descendants = classifyKnownDescendants([
+      ...observationState.knownPids,
+    ]);
+    if (descendants.status === "RELEASE_BLOCKER") {
+      return observationBlocker(signal, "known-descendant-survived");
     }
-  }
-
-  if (descendantObservation.status === "INCOMPLETE") {
-    if (signal === null) {
-      return {
-        status: "RELEASE_BLOCKER",
-        reason: "descendant-observation-incomplete",
-      };
-    }
-    return {
-      status: "RELEASE_BLOCKER",
-      reason: "descendant-observation-incomplete",
-      signal,
-    };
+  } catch {
+    return observationBlocker(signal, "known-descendant-observation-failed");
   }
 
   return { status: "SAFE_STOP", signal, reason };
@@ -548,8 +654,8 @@ function groupObservationFailed(signal?: ProcessGroupSignal): ProcessGroupStopRe
 
 /**
  * Stop the complete group with SIGTERM grace followed by SIGKILL. The group
- * must disappear before SAFE_STOP is returned; known detached descendants are
- * checked separately and keep the result blocked while they remain alive.
+ * must disappear before SAFE_STOP is returned; descendant observations are
+ * repeated after every signal stage and all observed PIDs remain tracked.
  */
 export async function stopProcessGroup(
   pid: number,
@@ -557,6 +663,7 @@ export async function stopProcessGroup(
 ): Promise<ProcessGroupStopResult> {
   assertSignalPid(pid);
   const normalizedOptions = readStopOptions(options);
+  const observationState = createStopObservationState(normalizedOptions);
 
   if (process.platform === "win32") {
     return { status: "RELEASE_BLOCKER", reason: "process-group-unsupported" };
@@ -569,10 +676,11 @@ export async function stopProcessGroup(
     return groupObservationFailed();
   }
   if (!groupAlive) {
+    await observeDescendantsDuringStop(observationState, "after-stop");
     return finishSafeStop(
       null,
       "group-not-running",
-      normalizedOptions.descendantObservation,
+      observationState,
     );
   }
 
@@ -587,11 +695,13 @@ export async function stopProcessGroup(
   } catch {
     return groupObservationFailed("SIGTERM");
   }
+
+  await observeDescendantsDuringStop(observationState, "after-sigterm");
   if (stoppedWithinGrace) {
     return finishSafeStop(
       "SIGTERM",
       "stopped-within-grace",
-      normalizedOptions.descendantObservation,
+      observationState,
     );
   }
 
@@ -606,12 +716,16 @@ export async function stopProcessGroup(
   } catch {
     return groupObservationFailed("SIGKILL");
   }
+  await observeDescendantsDuringStop(observationState, "after-sigkill");
   if (stoppedAfterGrace) {
     return finishSafeStop(
       "SIGKILL",
       "stopped-after-grace",
-      normalizedOptions.descendantObservation,
+      observationState,
     );
+  }
+  if (observationState.failure !== undefined) {
+    return observationBlocker("SIGKILL", observationState.failure);
   }
   return { status: "RELEASE_BLOCKER", reason: "group-survived-force" };
 }

@@ -9,6 +9,7 @@ import {
   type ProcessGroupChild,
   type ProcessGroupDescendantObservation,
   type ProcessGroupStartOptions,
+  type ProcessGroupStopCapability,
   type ProcessGroupStopOptions,
   type ProcessGroupStopResult,
 } from "./process-group.js";
@@ -133,6 +134,9 @@ const FIXED_PROBE_DESCENDANT_OBSERVATION = Object.freeze({
   status: "COMPLETE",
   pids: Object.freeze([]),
 } as const) satisfies ProcessGroupDescendantObservation;
+const FIXED_PROBE_STOP_CAPABILITY = Object.freeze({
+  observeDescendants: () => FIXED_PROBE_DESCENDANT_OBSERVATION,
+}) satisfies ProcessGroupStopCapability;
 const CPU_PROBE_SCRIPT = [
   'ulimit -t "$1" 2>/dev/null',
   "limit_status=$?",
@@ -547,7 +551,7 @@ async function cleanupProcessGroup(
       await stopProcessGroup(child.pid, {
         graceMs: 0,
         forceMs: 1_000,
-        descendantObservation: FIXED_PROBE_DESCENDANT_OBSERVATION,
+        stopCapability: FIXED_PROBE_STOP_CAPABILITY,
       });
     }
   } catch {
@@ -682,7 +686,7 @@ async function probeExecutionTimeout(
     const stop = await stopProcessGroup(child.pid, {
       graceMs: 50,
       forceMs: policy.executionForceMs,
-      descendantObservation: FIXED_PROBE_DESCENDANT_OBSERVATION,
+      stopCapability: FIXED_PROBE_STOP_CAPABILITY,
     });
     return stop.status === "SAFE_STOP"
       ? appliedResource("execution-time-limit", "execution-timeout-applied")

@@ -135,7 +135,12 @@ test("execution timeout stops the complete resource-limited process group", {
     ["-e", "setInterval(() => {}, 10_000)"],
     gate,
     { stdio: "ignore" },
-    { descendantObservation: { status: "COMPLETE", pids: [] } },
+    {
+      descendantObservationProvider: () => ({
+        status: "COMPLETE",
+        pids: [],
+      }),
+    },
   );
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(result.timedOut, true);
@@ -176,7 +181,12 @@ test("task timeout remains fail-closed without a complete descendant observation
     ["-e", "setInterval(() => {}, 10_000)"],
     gate,
     { stdio: "ignore" },
-    { descendantObservation: { status: "INCOMPLETE", pids: [] } },
+    {
+      descendantObservationProvider: () => ({
+        status: "INCOMPLETE",
+        pids: [],
+      }),
+    },
   );
   assert.equal(incomplete.status, "RELEASE_BLOCKER");
   assert.equal(incomplete.timedOut, true);
