@@ -224,10 +224,11 @@ function readRequired(
 }
 
 function isDeniedEnvironmentKey(key: string): boolean {
+  const normalizedKey = key.toUpperCase();
   return (
-    DENIED_EXACT_KEYS.has(key) ||
-    DENIED_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
-    DENIED_NAME_PATTERNS.some((pattern) => pattern.test(key))
+    DENIED_EXACT_KEYS.has(normalizedKey) ||
+    DENIED_PREFIXES.some((prefix) => normalizedKey.startsWith(prefix)) ||
+    DENIED_NAME_PATTERNS.some((pattern) => pattern.test(normalizedKey))
   );
 }
 

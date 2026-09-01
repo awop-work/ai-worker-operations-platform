@@ -51,9 +51,12 @@ test("builds an explicit child environment without inheriting credential keys", 
 test("rejects credential, Git, SSH, and runtime-injection keys in the allowlist", () => {
   for (const key of [
     "HOME",
+    "home",
     "GIT_ASKPASS",
+    "git_askpass",
     "GIT_DIR",
     "SSH_AUTH_SOCK",
+    "ssh_auth_sock",
     "AWS_PROFILE",
     "DOCKER_CONFIG",
     "KUBECONFIG",
@@ -70,6 +73,8 @@ test("rejects credential, Git, SSH, and runtime-injection keys in the allowlist"
     );
   }
   assert.equal(isCredentialEnvironmentKey("AWOP_ALLOWED"), false);
+  assert.equal(isCredentialEnvironmentKey("awop_allowed"), false);
+  assert.equal(isCredentialEnvironmentKey("Other_Repository_Path"), true);
 });
 
 test("rejects malformed environment input and duplicate allowlist entries", () => {
@@ -103,6 +108,14 @@ test("environment inspection fails closed for exposed credential keys", () => {
     inspectTaskProcessEnvironment({ HOME: "runner-owner-home" }),
     {
       exposedKeys: ["HOME"],
+      reason: "credential-key-exposed",
+      status: "RELEASE_BLOCKER",
+    },
+  );
+  assert.deepEqual(
+    inspectTaskProcessEnvironment({ git_askpass: "credential-helper" }),
+    {
+      exposedKeys: ["git_askpass"],
       reason: "credential-key-exposed",
       status: "RELEASE_BLOCKER",
     },

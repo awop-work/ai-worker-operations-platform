@@ -59,3 +59,11 @@ AWOP-05-07のRepository Binding／Worktree境界を再利用し、別のPath解�
 ## Coordinator再実行メモ（2026-09-01）
 
 初回AttemptはApplication-levelの実装と局所Testを完了したが、OS強制Credential境界のEvidence未確認により`partial`となった。再実行では本Ticketの実装・局所Validationを継続し、Developer ID署名、notarization、外部Stagingは通常の開発時検証の前提にしない。これらはRelease／配布Gateの後続Ticketで扱い、未確認のOS境界を確認済みとは記録しない。
+
+## CI追補（2026-09-01）
+
+PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で次の型エラーにより失敗した。次回AttemptではこのCI経路を修正し、`npm run typecheck:web`相当の確認を行う。`process-group.ts`の`spawn`引数／child型と、`process-isolation.ts`の環境型を対象とし、OS強制File／Credential境界のRelease Evidenceはこの開発Attemptへ追加しない。
+
+- `src/local-runner/process-group.ts:238`：`spawn`の`env`型不一致
+- `src/local-runner/process-group.ts:241`：`child.pid`が`never`になる型不一致
+- `src/local-runner/process-isolation.ts:335`：`NODE_ENV`を含まない環境型

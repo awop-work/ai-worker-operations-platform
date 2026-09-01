@@ -50,7 +50,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | 区分 | Ticket | 状況 |
 | --- | --- | --- |
 | レビュー修正中 | `AWOP-02-07-D2` | PR #63のHigh指摘を受けて`IN_PROGRESS`へ戻し、公開Principal mintと認証境界を修正中。最終受入はAWOP-05-03-D2／AWOP-05-05-C0の契約確認後。 |
-| Worker実行中 | `AWOP-05-08-C1` | worker-1のattempt-03をDispatch済み。アプリケーション境界の残作業を継続中。C0は受入済み。 |
+| Worker実行中 | `AWOP-05-08-C1` | worker-1のattempt-05をDispatch予定。PR #63のWeb側Build／Typecheckエラーを修正中。C0は受入済み。 |
 | 親Ticket継続中 | `AWOP-02-07` | D0〜D1完了。D2は05側認証契約待ち、D3はAWOP-06／09のRepository・API・Audit契約待ち。親自身はdispatchしない。 |
 | 親Ticket継続中 | `AWOP-03-01` | D0完了。D1は`AWOP-02-07`親Acceptance待ち。 |
 | 親Ticket継続中 | `AWOP-05-03` | D0〜D1-R3完了。D2は05-05／10-04／10-05契約待ち、D3はRelease Evidence。 |
