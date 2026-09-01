@@ -1,6 +1,6 @@
 # AWOP-02-07-D2: Runner Project Scope入口
 
-- 状態：DONE
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/05-local-runner.md` 8.1、8.6、8.7
@@ -40,7 +40,7 @@ AWOP-05-03／05-05／05-07が提供する検証済みRunner Principal、Credenti
 ## Coordinator開始ゲート（2026-09-01）
 
 - AWOP-02-07-D0、AWOP-02-07-D1、AWOP-02-03-D1、AWOP-05-02-C2、AWOP-05-07はDONEを確認済み。
-- AWOP-05-03-D2とAWOP-05-05-C0のCredential／Session境界契約を確認済み。D2は検証済みPrincipal／失効状態のRead結果だけを消費し、Credential値・Keychain・Transportを扱わない。
+- AWOP-05-03-D2とAWOP-05-05-C0は正式受入前であり、Credential／Session境界契約は未成立。D2はこれらが提供する検証済みPrincipal／失効状態のRead結果だけを消費し、Credential値・Keychain・Transportを扱わない。公開factoryでPrincipalをmintしたり、D2側でCredential検証を代替したりしない。
 - AWOP-05-03-D3の実macOS Evidence待ちは本Ticketの依存ではなく、D2の開始を妨げない。
 - Group：`AWOP-02-07`、Integration target：`main`、Group Branch：`coordination/awop-02-07`、所有者：Coordinator、Base commit：`origin/main`の確認済み先頭。
 - 実装は専用Group Branch上で行い、変更Scopeは本TicketのWrite Scopeに限定する。`package.json`、共有tsconfig、Schema／Migration、05側実装は変更しない。
