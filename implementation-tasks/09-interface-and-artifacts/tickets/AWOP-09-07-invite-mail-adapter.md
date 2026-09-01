@@ -1,6 +1,6 @@
 # AWOP-09-07: 招待メールAdapterと送信境界
 
-- 状態：DONE
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.5
@@ -52,3 +52,7 @@ Project情報を漏らさず、招待に必要な情報だけをメール配信�
 - B-01 Revision 1は`APPROVED`。招待URLは`https://awop.app`配下で生成し、TLSのDomainは`awop.app`とする。
 - 招待メールでService名を表示する場合は`AWOP`、正式展開名は`AI Worker Operations Platform`を使う。Project名とProject内データは引き続き含めない。
 - 承認Evidenceは`implementation-tasks/13-decisions/tickets/AWOP-13-13-b01-service-domain-decision.md`と`implementation-tasks/13-decisions/open-decisions.md`のB-01承認履歴を参照する。
+
+## レビュー再開記録
+
+PR #66のレビューで、Mail Delivery Recorderが任意かつ記録失敗を握り潰すため、Provider送信の成功・失敗履歴を失い得る指摘を受けた。要件09 §15.5の狭いPayload境界と§16.1の送信失敗・再試行を含む監査記録を満たすよう、Recorder未設定と記録失敗を成功扱いにしない境界、および再送時の重複を制御するTestを追加する。
