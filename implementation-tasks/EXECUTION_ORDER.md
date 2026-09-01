@@ -37,8 +37,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 正式Ticket（ユニークID 378件）の状態：
 
 - `DONE`：126件
-- `IN_PROGRESS`：6件
-- `READY`：1件
+- `IN_PROGRESS`：7件
+- `READY`：0件
 - `BACKLOG`（新規1件と既存の`TODO`）：240件
 - `BLOCKED`：0件
 - `CANCELED`：5件
@@ -48,7 +48,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-02-07`：D0/D1完了、D2/D3待ち
 - `AWOP-03-01`：D0完了、D1は部分実装・未受入
 - `AWOP-05-03`：D0/D1完了、D2/D3待ち
-- `AWOP-05-08`：C0〜C2完了、C3はREADY、実Runner経路統合はI1へ分離
+- `AWOP-05-08`：C0〜C2完了、C3実装中、実Runner経路統合はI1へ分離
 - `AWOP-09-01`：C0完了、C1待ち
 - `AWOP-09-10`：C0完了、C1待ち
 
