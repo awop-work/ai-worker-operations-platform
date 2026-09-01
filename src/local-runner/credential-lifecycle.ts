@@ -522,6 +522,11 @@ export class CredentialLifecycle {
   renew(
     input: unknown,
   ): CredentialRenewalResult {
+    if (this.#state === "PAUSED" && this.#reauthenticationRequired) {
+      const decision = this.paused(this.#reasonCode);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
     const prepared = this.parseReplacementInput(input);
     if (prepared === undefined) {
       const decision = this.paused(reasonForError());

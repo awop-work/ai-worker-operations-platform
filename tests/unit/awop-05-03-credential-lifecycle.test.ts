@@ -163,6 +163,39 @@ test("a paused lifecycle does not resume when authority becomes current without 
   assert.equal(stillPaused.reasonCode, "CREDENTIAL_REVOKED");
 });
 
+test("renewal stays paused after revocation conditions clear until reauthentication", () => {
+  for (const status of [
+    "REVOKED",
+    "RUNNER_DELETED",
+    "PROJECT_PERMISSION_LOST",
+    "GENERATION_MISMATCH",
+  ] as const) {
+    const store = new FakeStore();
+    const authority = new FakeAuthority();
+    authority.status = status;
+    const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+
+    assert.equal(runner.inspect(0).status, "PAUSED");
+    authority.status = "CURRENT";
+
+    const result = runner.renew({
+      metadata: metadata(REPLACEMENT),
+      restoreGeneration: 0,
+    });
+
+    assert.deepEqual(result, {
+      outcome: "NOT_RENEWED",
+      status: "PAUSED",
+      runnerId: BINDING.runnerId,
+      reasonCode: "CREDENTIAL_REVOKED",
+      renewalRequired: false,
+      reauthenticationRequired: true,
+    });
+    assert.equal(store.value, CURRENT);
+    assert.deepEqual(store.operations, ["get"]);
+  }
+});
+
 test("old Keychain credential is rejected when authority reports the current credential", () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
