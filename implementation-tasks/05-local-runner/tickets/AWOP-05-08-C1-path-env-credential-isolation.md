@@ -93,3 +93,9 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - Attempt 14を収集した。既存C1 Source／Test、Web／Runner TypeScript、C1局所Test、対象Lint、`git diff --check`は確認済みだが、Sourceの追加変更はない。
 - 一時Signed HostのSynthetic拒否Evidenceは、現在のMacでOS境界を適用できることを示す。ただし、C1のWrite Scopeでは`main.ts`とHost接続を変更できず、現行Runnerの実起動経路から同じ拒否が適用されることは未確認である。
 - したがってC1は`IN_PROGRESS`を維持し、`_accept`は実行しない。C2はC1受入後まで開始しない。Developer ID署名・notarizationは通常開発の着手条件にせず、実Runnerの署名済みHostによるEvidenceはAWOP-05-10-C1のRelease／実macOS試験で扱う。
+
+## Coordinator起動経路監査（2026-09-01）
+
+- `src/local-runner/main.ts`は現在、CLI／healthの入口であり、`process-group.ts`または`process-isolation.ts`を呼び出してTask processを起動していないことを確認した。
+- そのため、Attempt 14で確認したApplication-level Policyと一時Signed HostのSynthetic Evidenceを、現行Runnerの実Taskへ接続済みとは扱わない。
+- `main.ts`およびHost起動経路をC1へ追加することは、既存C1のWrite ScopeとAcceptance Criteriaを超える。実Runnerへの接続を進めるには、別の正式Ticketを作成するか、C1のScopeを明示的に調整する必要がある。現時点ではC1を`IN_PROGRESS`、C2を未着手のまま維持する。
