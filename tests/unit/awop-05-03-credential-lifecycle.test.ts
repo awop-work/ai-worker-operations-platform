@@ -68,6 +68,7 @@ class FakeStore implements CredentialLifecycleStore {
 class FakeAuthority implements CredentialLifecycleAuthority {
   status: CredentialAuthorityDecision["status"] = "CURRENT";
   current = CURRENT;
+  replacementMetadata: DeviceCredential | undefined = metadata(REPLACEMENT);
 
   inspect(input: Parameters<CredentialLifecycleAuthority["inspect"]>[0]): CredentialAuthorityDecision {
     assert.equal(input.binding.runnerId, BINDING.runnerId);
@@ -80,9 +81,12 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     input: Parameters<CredentialLifecycleAuthority["verifyReplacement"]>[0],
   ): CredentialAuthorityDecision {
     assert.equal(input.binding.runnerId, BINDING.runnerId);
-    return this.status === "CURRENT"
+    if (this.status !== "CURRENT") {
+      return { status: this.status };
+    }
+    return this.replacementMetadata === undefined
       ? { status: "CURRENT" }
-      : { status: this.status };
+      : { status: "CURRENT", metadata: this.replacementMetadata };
   }
 }
 
@@ -186,6 +190,46 @@ test("renewal verifies the replacement and atomically updates the Keychain witho
   assert.deepEqual(store.operations, ["get", "update"]);
 });
 
+test("renewal uses Authority metadata when caller metadata dates are altered", () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+  const result = runner.renew({
+    metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
+    restoreGeneration: 0,
+  });
+
+  assert.equal(result.outcome, "RENEWED");
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(store.value, REPLACEMENT);
+  assert.deepEqual(store.operations, ["get", "update"]);
+});
+
+test("renewal fails closed when Authority replacement metadata is missing or mismatched", () => {
+  for (const replacementMetadata of [undefined, metadata(CURRENT)] as const) {
+    const store = new FakeStore();
+    const authority = new FakeAuthority();
+    authority.replacementMetadata = replacementMetadata;
+    const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+    const result = runner.renew({
+      metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
+      restoreGeneration: 0,
+    });
+
+    assert.equal(result.outcome, "NOT_RENEWED");
+    assert.equal(result.status, "PAUSED");
+    assert.equal(
+      result.reasonCode,
+      replacementMetadata === undefined
+        ? "CREDENTIAL_UNAVAILABLE"
+        : "CREDENTIAL_REVOKED",
+    );
+    assert.equal(store.value, CURRENT);
+    assert.deepEqual(store.operations, ["get"]);
+    assert.equal(runner.state, "PAUSED");
+  }
+});
+
 test("reauthentication keeps the Runner ID and never migrates or resumes automatically", () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
@@ -203,6 +247,46 @@ test("reauthentication keeps the Runner ID and never migrates or resumes automat
   });
   assert.equal(store.value, REPLACEMENT);
   assert.equal(runner.runnerId, BINDING.runnerId);
+});
+
+test("reauthentication uses Authority metadata when caller metadata dates are altered", () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+  const result = runner.reauthenticate({
+    metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
+    restoreGeneration: 0,
+  });
+
+  assert.equal(result.outcome, "REAUTHENTICATED");
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(store.value, REPLACEMENT);
+  assert.deepEqual(store.operations, ["get", "update"]);
+});
+
+test("reauthentication fails closed when Authority replacement metadata is missing or mismatched", () => {
+  for (const replacementMetadata of [undefined, metadata(CURRENT)] as const) {
+    const store = new FakeStore();
+    const authority = new FakeAuthority();
+    authority.replacementMetadata = replacementMetadata;
+    const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+    const result = runner.reauthenticate({
+      metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
+      restoreGeneration: 0,
+    });
+
+    assert.equal(result.outcome, "REAUTHENTICATION_REJECTED");
+    assert.equal(result.status, "PAUSED");
+    assert.equal(
+      result.reasonCode,
+      replacementMetadata === undefined
+        ? "CREDENTIAL_UNAVAILABLE"
+        : "CREDENTIAL_REVOKED",
+    );
+    assert.equal(store.value, CURRENT);
+    assert.deepEqual(store.operations, ["get"]);
+    assert.equal(runner.state, "PAUSED");
+  }
 });
 
 test("missing Keychain item can be reauthenticated through save, while a failed authority remains paused", () => {

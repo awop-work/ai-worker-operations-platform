@@ -1,6 +1,6 @@
 # AWOP-05-03-D2: Credential lifecycleと再認証
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.6、`requirements/10-deployment-and-quality.md` 18.3
@@ -42,18 +42,19 @@ Backup／Restore実行、Browser再Login、Project Membership／Binding更新、
 - [x] 旧／revoked CredentialからTask、Result、Event、Artifact、Git操作報告を反映しない
 - [x] 権限・Generationの正本判定を注入し、Project認可やRestoreを再実装しない
 - [x] 未承認のTTL／更新Trigger／失効Wireを発明しない
-- [ ] renewal／再認証の成功判定とTTL判定はAuthorityが返す認証済みCredential metadataだけを使い、呼出側metadataの改変およびAuthority metadata不在・不一致をfail-closedにする
+- [x] renewal／再認証の成功判定とTTL判定はAuthorityが返す認証済みCredential metadataだけを使い、呼出側metadataの改変およびAuthority metadata不在・不一致をfail-closedにする
 
 ## 検証
 
 - [x] Unit Test：期限直前／境界／後、旧値、失効、削除、権限喪失、Generation変更、同一Runner IDの再認証
-- [ ] Unit Test：呼出側metadataを改変してもAuthorityの正規metadataを採用し、Authority metadata不在・不一致ではKeychain更新とAVAILABLE遷移を行わない
+- [x] Unit Test：呼出側metadataを改変してもAuthorityの正規metadataを採用し、Authority metadata不在・不一致ではKeychain更新とAVAILABLE遷移を行わない
 
 ## Coordinator受入Evidence（2026-09-01）
 
-- Worker-1の変更Pathは`src/local-runner/credential-lifecycle.ts`と`tests/unit/awop-05-03-credential-lifecycle.test.ts`だけで、Write Scope内に収まっていることを確認した。
-- 期限境界、revoked／削除／権限喪失／Generation不一致、旧Credential拒否、接続中の保護操作拒否、Keychain更新、同一Runner IDの再認証、自動Resume／Migration禁止をUnit Test 9件で確認した。
-- `npm run build:runner:compiled`、`npm run build:spikes:compiled`、対象compiled Unit Test（9 passed／0 failed）、対象ESLint、`git diff --check`が成功した。Swiftの既存deprecated warningのみで、Full CheckはIntegration Gate／PR CIへ委譲する。
+- Worker-1の変更Pathは`src/local-runner/credential-lifecycle.ts`、`tests/unit/awop-05-03-credential-lifecycle.test.ts`、新規Summaryだけで、Write Scope内に収まっていることを確認した。
+- 期限境界、revoked／削除／権限喪失／Generation不一致、旧Credential拒否、接続中の保護操作拒否、Keychain更新、同一Runner IDの再認証、自動Resume／Migration禁止、およびAuthority metadata境界をUnit Test 13件で確認した。
+- PR #62のReview指摘に対し、呼出側metadataの日付を改変してもAuthorityの正規metadataを採用し、Authority metadataの不在・不一致ではKeychain更新／保存と`AVAILABLE`遷移を行わないことをrenewal／再認証の双方で確認した。
+- `npm run typecheck:runner`、`npm run typecheck:spikes`、`npm run build:runner:compiled`、`npm run build:spikes:compiled`、対象compiled Unit Test（13 passed／0 failed）、対象ESLint、`git diff --check`が成功した。Swiftの既存deprecated warningのみで、Full CheckはIntegration Gate／PR CIへ委譲する。
 
 ## 実装停止Gate
 

@@ -203,6 +203,34 @@ function isSuccessfulStoreResult(
   }
 }
 
+function hasOnlyOwnKeys(
+  value: object,
+  keys: readonly string[],
+): boolean {
+  try {
+    const ownKeys = Reflect.ownKeys(value);
+    return (
+      ownKeys.length === keys.length &&
+      ownKeys.every(
+        (key) => typeof key === "string" && keys.includes(key),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readOwnValue(value: object, key: string): unknown {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor !== undefined && "value" in descriptor
+      ? descriptor.value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function reasonForAuthorityStatus(
   status: CredentialAuthorityStatus,
 ): CredentialReasonCode {
@@ -252,6 +280,31 @@ function metadataFailureReason(
     return reasonForError();
   }
   return undefined;
+}
+
+function parseAuthorityReplacementMetadata(
+  decision: CredentialAuthorityDecision,
+  replacementCredential: string,
+): DeviceCredential | CredentialReasonCode {
+  let rawMetadata: unknown;
+  try {
+    rawMetadata = Reflect.get(decision, "metadata");
+  } catch {
+    return reasonForError();
+  }
+  if (rawMetadata === undefined) {
+    return reasonForError();
+  }
+
+  let metadata: DeviceCredential;
+  try {
+    metadata = parseDeviceCredentialMetadata(rawMetadata);
+  } catch {
+    return reasonForError();
+  }
+  return metadata.value === replacementCredential
+    ? metadata
+    : "CREDENTIAL_REVOKED";
 }
 
 export class CredentialLifecycle {
@@ -494,7 +547,7 @@ export class CredentialLifecycle {
     const authority = this.inspectAuthority(
       current.credential,
       prepared.restoreGeneration,
-      prepared.replacement.value,
+      prepared.replacementCredential,
     );
     const rejected = this.decisionFromAuthority(authority);
     if (rejected !== undefined) {
@@ -505,12 +558,21 @@ export class CredentialLifecycle {
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
+    const replacementMetadata = parseAuthorityReplacementMetadata(
+      authority,
+      prepared.replacementCredential,
+    );
+    if (typeof replacementMetadata === "string") {
+      const decision = this.paused(replacementMetadata);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
     const now = safeNow(this.#now);
     if (now === undefined) {
       const decision = this.paused(reasonForError());
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
-    const replacementReason = metadataFailureReason(prepared.replacement, now);
+    const replacementReason = metadataFailureReason(replacementMetadata, now);
     if (replacementReason !== undefined) {
       const decision = this.paused(replacementReason);
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
@@ -518,7 +580,7 @@ export class CredentialLifecycle {
 
     let result: KeychainStoreOperationResult;
     try {
-      result = this.#store.update(this.#identity, prepared.replacement.value);
+      result = this.#store.update(this.#identity, replacementMetadata.value);
     } catch {
       const decision = this.paused(reasonForError());
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
@@ -567,7 +629,7 @@ export class CredentialLifecycle {
     const authority = this.inspectAuthority(
       currentCredential,
       prepared.restoreGeneration,
-      prepared.replacement.value,
+      prepared.replacementCredential,
     );
     const rejected = this.decisionFromAuthority(authority);
     if (rejected !== undefined) {
@@ -594,10 +656,26 @@ export class CredentialLifecycle {
       });
     }
 
+    const replacementMetadata = parseAuthorityReplacementMetadata(
+      authority,
+      prepared.replacementCredential,
+    );
+    if (typeof replacementMetadata === "string") {
+      this.paused(replacementMetadata);
+      return Object.freeze({
+        outcome: "REAUTHENTICATION_REJECTED",
+        runnerId: this.#binding.runnerId,
+        status: "PAUSED",
+        reasonCode: replacementMetadata,
+        automaticResume: false,
+        automaticRunnerMigration: false,
+      });
+    }
+
     const now = safeNow(this.#now);
     const replacementReason = now === undefined
       ? reasonForError()
-      : metadataFailureReason(prepared.replacement, now);
+      : metadataFailureReason(replacementMetadata, now);
     if (replacementReason !== undefined) {
       this.paused(replacementReason);
       return Object.freeze({
@@ -613,8 +691,8 @@ export class CredentialLifecycle {
     let result: KeychainStoreOperationResult;
     try {
       result = "credential" in current
-        ? this.#store.update(this.#identity, prepared.replacement.value)
-        : this.#store.save(this.#identity, prepared.replacement.value);
+        ? this.#store.update(this.#identity, replacementMetadata.value)
+        : this.#store.save(this.#identity, replacementMetadata.value);
     } catch {
       result = { ok: false, status: "PAUSED", reasonCode: reasonForError() };
     }
@@ -643,7 +721,7 @@ export class CredentialLifecycle {
 
   private parseReplacementInput(
     value: unknown,
-  ): { replacement: DeviceCredential; restoreGeneration: RestoreGeneration } | undefined {
+  ): { replacementCredential: string; restoreGeneration: RestoreGeneration } | undefined {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return undefined;
     }
@@ -659,12 +737,22 @@ export class CredentialLifecycle {
       ) {
         return undefined;
       }
-      const metadata = Reflect.get(value, "metadata");
+      const metadata = readOwnValue(value, "metadata");
+      if (
+        typeof metadata !== "object" ||
+        metadata === null ||
+        Array.isArray(metadata) ||
+        !hasOnlyOwnKeys(metadata, ["value", "issuedAt", "expiresAt"])
+      ) {
+        return undefined;
+      }
       const restoreGeneration = parseRestoreGeneration(
-        Reflect.get(value, "restoreGeneration"),
+        readOwnValue(value, "restoreGeneration"),
       );
-      const replacement = parseDeviceCredentialMetadata(metadata);
-      return { replacement, restoreGeneration };
+      const replacementCredential = parseDeviceCredential(
+        readOwnValue(metadata, "value"),
+      );
+      return { replacementCredential, restoreGeneration };
     } catch {
       return undefined;
     }
