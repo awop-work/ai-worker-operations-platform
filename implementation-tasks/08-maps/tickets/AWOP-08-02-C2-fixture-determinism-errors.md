@@ -8,6 +8,15 @@
 - 親チケット：AWOP-08-02
 - 依存：AWOP-08-02-C0、AWOP-08-02-C1
 
+## Write Scope
+
+- `src/control-server/analysis/generic-analyzer.ts`
+- `tests/unit/awop-08-02-generic-analyzer.test.ts`
+- `tests/integration/awop-08-02-generic-analyzer.test.ts`
+- `implementation-tasks/summaries/AWOP-08-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+Map Schema／Migration、Mapへの直接適用、言語／Framework／Schema固有Analyzer、Ticket statusは変更しない。C0／C1のGit tree・差分境界を利用し、異常系と決定性の横断検証に限定する。
+
 ## 目的
 
 C0/C1のGeneric Analyzerをlocal Git fixtureで横断検証し、binary、submodule、symlink、読取不能Fileや壊れたRepositoryを結果または未確認事項として決定的に扱う。

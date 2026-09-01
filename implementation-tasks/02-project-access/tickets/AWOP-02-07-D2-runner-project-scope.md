@@ -1,6 +1,6 @@
 # AWOP-02-07-D2: Runner Project Scope入口
 
-- 状態：BLOCKED
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/05-local-runner.md` 8.1、8.6、8.7

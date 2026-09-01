@@ -3,6 +3,10 @@ import {
   type ChildProcess,
   type SpawnOptions,
 } from "node:child_process";
+import {
+  assertTaskProcessIsolationPolicy,
+  type TaskProcessIsolationPolicy,
+} from "./process-isolation.js";
 
 /** Signals that are safe for the process-group stop policy. */
 export type ProcessGroupSignal = "SIGTERM" | "SIGKILL";
@@ -11,9 +15,10 @@ export type ProcessGroupSignal = "SIGTERM" | "SIGKILL";
 export type ProcessGroupChild = ChildProcess & Readonly<{ pid: number }>;
 
 export type ProcessGroupStartOptions = Readonly<
-  Omit<SpawnOptions, "detached" | "shell">
+  Omit<SpawnOptions, "detached" | "shell" | "cwd" | "env">
 > & {
   stdio?: SpawnOptions["stdio"];
+  isolation?: TaskProcessIsolationPolicy;
 };
 
 export type ProcessGroupWaitOptions = Readonly<{
@@ -73,6 +78,12 @@ const DEFAULT_GRACE_MS = 300;
 const DEFAULT_FORCE_MS = 1_000;
 const DEFAULT_WAIT_INTERVAL_MS = 20;
 const DEFAULT_WAIT_TIMEOUT_MS = 1_000;
+const FORBIDDEN_START_OPTION_KEYS = [
+  "cwd",
+  "env",
+  "detached",
+  "shell",
+] as const;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -166,6 +177,27 @@ function readStopOptions(options: ProcessGroupStopOptions): {
   };
 }
 
+function readStartOptions(options: ProcessGroupStartOptions): {
+  isolation?: TaskProcessIsolationPolicy;
+  spawnOptions: Omit<SpawnOptions, "detached" | "shell" | "cwd" | "env">;
+} {
+  if (!isObject(options)) {
+    throw new TypeError("options-object-required");
+  }
+  for (const key of FORBIDDEN_START_OPTION_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(options, key)) {
+      throw new TypeError("process-group-isolation-controls-immutable");
+    }
+  }
+
+  const typedOptions = options as ProcessGroupStartOptions;
+  const { isolation, ...spawnOptions } = typedOptions;
+  if (isolation !== undefined) {
+    assertTaskProcessIsolationPolicy(isolation);
+  }
+  return { isolation, spawnOptions };
+}
+
 /**
  * Start either an AI CLI or a Repository command as the leader of its own
  * process group. The caller cannot disable detached mode or opt into a shell
@@ -188,21 +220,37 @@ export function startProcessGroup(
   if (args.some((argument) => argument.includes("\u0000"))) {
     throw new TypeError("argument-invalid");
   }
-  if (!isObject(options)) {
-    throw new TypeError("options-object-required");
-  }
+  const { isolation, spawnOptions } = readStartOptions(options);
   if (process.platform === "win32") {
     throw new Error("process-group-requires-posix");
   }
 
+  if (isolation !== undefined) isolation.assertValid();
+
   const child = spawn(command, [...args], {
-    ...options,
+    ...spawnOptions,
     detached: true,
     shell: false,
-    stdio: options.stdio ?? "ignore",
+    cwd: isolation?.cwd,
+    // An absent isolation context must never trigger Node's implicit parent
+    // environment inheritance. Isolated starts replace this with the
+    // lifecycle-issued allowlist environment below.
+    env: isolation?.environment ?? {},
+    stdio: spawnOptions.stdio ?? "ignore",
   });
   assertPositivePid(child.pid);
   return child as ProcessGroupChild;
+}
+
+/** Start a process group with an immutable Task Worktree isolation context. */
+export function startIsolatedProcessGroup(
+  command: unknown,
+  args: readonly unknown[],
+  isolation: unknown,
+  options: Omit<ProcessGroupStartOptions, "isolation"> = {},
+): ProcessGroupChild {
+  assertTaskProcessIsolationPolicy(isolation);
+  return startProcessGroup(command, args, { ...options, isolation });
 }
 
 /** Check whether one process is still visible to this user. */

@@ -55,6 +55,26 @@ function createFixtureRepository(root: string): void {
   );
 }
 
+function updateFixtureRepository(root: string): void {
+  writeFileSync(join(root, "README.md"), "fixture updated\n", "utf8");
+  rmSync(join(root, "docs", "guide.md"));
+  runFixtureGit(["mv", "src/nested/module.ts", "src/renamed.ts"], root);
+  writeFileSync(join(root, "added.ts"), "export const added = true;\n", "utf8");
+  runFixtureGit(["add", "--all"], root);
+  runFixtureGit(
+    [
+      "-c",
+      "user.name=AWOP Test",
+      "-c",
+      "user.email=awop-test@example.invalid",
+      "commit",
+      "-qm",
+      "generic analyzer incremental fixture",
+    ],
+    root,
+  );
+}
+
 test("analyzes a local Git fixture at a stable repository-relative boundary", () => {
   const root = mkdtempSync(join(tmpdir(), "awop-08-02-integration-"));
   try {
@@ -86,6 +106,73 @@ test("analyzes a local Git fixture at a stable repository-relative boundary", ()
     assert.equal(first.changeProposals.length, 6);
     assert.deepEqual(first, second);
     assert.equal(JSON.stringify(first).includes(root), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("switches from full initial analysis to the specified Git diff", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-incremental-"));
+  try {
+    createFixtureRepository(root);
+    const baseCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+    updateFixtureRepository(root);
+    const targetCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    const initial = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+    });
+    const incremental = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+      targetCommitSha,
+      analysisMode: "INCREMENTAL",
+    });
+
+    assert.equal(initial.analysisMode, "INITIAL");
+    assert.equal(initial.targetCommitSha, baseCommitSha);
+    assert.equal(initial.files.length, 3);
+    assert.equal(incremental.analysisMode, "INCREMENTAL");
+    assert.equal(incremental.baseCommitSha, baseCommitSha);
+    assert.equal(incremental.targetCommitSha, targetCommitSha);
+    assert.deepEqual(incremental.files.map((entry) => entry.path), [
+      "README.md",
+      "added.ts",
+      "docs/guide.md",
+      "src/renamed.ts",
+    ]);
+    assert.deepEqual(
+      incremental.changeProposals.map((change) => ({
+        path: change.path,
+        operation: change.operation,
+        ...(change.previousPath === undefined
+          ? {}
+          : { previousPath: change.previousPath }),
+      })),
+      [
+        { path: "README.md", operation: "MODIFY" },
+        { path: "added.ts", operation: "ADD" },
+        { path: "docs/guide.md", operation: "DELETE" },
+        {
+          path: "src/renamed.ts",
+          operation: "RENAME",
+          previousPath: "src/nested/module.ts",
+        },
+      ],
+    );
+    assert.equal(incremental.gitTree.commitSha, targetCommitSha);
+    assert.equal(incremental.gitTree.entries.some(({ path }) => path === "README.md"), true);
+    assert.equal(incremental.gitTree.entries.some(({ path }) => path === "docs/guide.md"), false);
+    assert.deepEqual(
+      incremental,
+      analyzeGenericRepository({
+        repositoryRoot: root,
+        baseCommitSha,
+        targetCommitSha,
+        analysisMode: "INCREMENTAL",
+      }),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

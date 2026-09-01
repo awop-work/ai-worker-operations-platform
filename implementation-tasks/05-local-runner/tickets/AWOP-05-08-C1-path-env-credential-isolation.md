@@ -1,6 +1,6 @@
 # AWOP-05-08-C1: Path・環境変数・Credential分離
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7

@@ -70,6 +70,8 @@ export interface Analyzer<Result = unknown> {
 export type GenericAnalyzerInput = Readonly<{
   repositoryRoot: unknown;
   baseCommitSha?: unknown;
+  analysisMode?: unknown;
+  targetCommitSha?: unknown;
 }>;
 
 export type GenericAnalyzerGitRunner = (
@@ -109,11 +111,14 @@ export type GenericFileEntry = Readonly<
 export type GenericAnalyzerChange = Readonly<{
   path: string;
   changeKind: "DIRECTORY" | "FILE";
-  operation: "ADD";
+  operation: "ADD" | "MODIFY" | "DELETE" | "RENAME";
   entryKind: GenericTreeEntryKind;
   mode: string;
   objectId: string;
+  previousPath?: string;
 }>;
+
+export type GenericAnalyzerMode = "INITIAL" | "INCREMENTAL";
 
 export type GenericGitTree = Readonly<{
   commitSha: string;
@@ -125,7 +130,9 @@ export type GenericAnalyzerResult = Readonly<{
   analyzerId: typeof GENERIC_ANALYZER_ID;
   interfaceVersion: typeof ANALYZER_INTERFACE_VERSION;
   analyzerVersion: typeof GENERIC_ANALYZER_VERSION;
+  analysisMode: GenericAnalyzerMode;
   baseCommitSha: string;
+  targetCommitSha: string;
   gitTreeSha: string;
   gitTree: GenericGitTree;
   directories: readonly GenericDirectoryEntry[];
@@ -156,6 +163,8 @@ const GIT_ENV = {
 const ANALYZER_INPUT_FIELDS = new Set([
   "repositoryRoot",
   "baseCommitSha",
+  "analysisMode",
+  "targetCommitSha",
 ]);
 
 function fail(code: GenericAnalyzerErrorCode): never {
@@ -196,6 +205,8 @@ function readOwnProperty(
 function parseInput(value: unknown): {
   repositoryRoot: unknown;
   baseCommitSha?: unknown;
+  analysisMode?: unknown;
+  targetCommitSha?: unknown;
 } {
   if (!isPlainRecord(value)) return fail(GENERIC_ANALYZER_INPUT_INVALID_CODE);
 
@@ -221,9 +232,15 @@ function parseInput(value: unknown): {
     return fail(GENERIC_ANALYZER_INPUT_INVALID_CODE);
   }
   const baseCommitSha = readOwnProperty(value, "baseCommitSha");
+  const analysisMode = readOwnProperty(value, "analysisMode");
+  const targetCommitSha = readOwnProperty(value, "targetCommitSha");
   return {
     repositoryRoot: repositoryRoot.value,
     ...(baseCommitSha.present ? { baseCommitSha: baseCommitSha.value } : {}),
+    ...(analysisMode.present ? { analysisMode: analysisMode.value } : {}),
+    ...(targetCommitSha.present
+      ? { targetCommitSha: targetCommitSha.value }
+      : {}),
   };
 }
 
@@ -332,6 +349,12 @@ function parseRevision(value: unknown): string {
     return fail(GENERIC_ANALYZER_INPUT_INVALID_CODE);
   }
   return value;
+}
+
+function parseAnalysisMode(value: unknown): GenericAnalyzerMode {
+  if (value === undefined) return "INITIAL";
+  if (value === "INITIAL" || value === "INCREMENTAL") return value;
+  return fail(GENERIC_ANALYZER_INPUT_INVALID_CODE);
 }
 
 function parseOptions(value: GenericAnalyzerOptions): GenericAnalyzerGitRunner {
@@ -475,6 +498,85 @@ function parseGitTree(output: string): readonly GenericGitTreeEntry[] {
   return Object.freeze(entries);
 }
 
+type GenericGitDiff = Readonly<{
+  operation: "ADD" | "MODIFY" | "DELETE" | "RENAME";
+  path: string;
+  previousPath?: string;
+}>;
+
+function parseGitDiff(output: string): readonly GenericGitDiff[] {
+  const fields = output.split("\u0000");
+  const changes: GenericGitDiff[] = [];
+  let index = 0;
+
+  while (index < fields.length) {
+    const status = fields[index];
+    index += 1;
+    if (status === undefined || status.length === 0) break;
+
+    const oldPath = fields[index];
+    index += 1;
+    if (oldPath === undefined || oldPath.length === 0) {
+      return fail(GENERIC_ANALYZER_GIT_TREE_INVALID_CODE);
+    }
+
+    let operation: GenericGitDiff["operation"];
+    let path = oldPath;
+    let previousPath: string | undefined;
+    switch (status[0]) {
+      case "A":
+        operation = "ADD";
+        break;
+      case "M":
+        operation = "MODIFY";
+        break;
+      case "D":
+        operation = "DELETE";
+        break;
+      case "R": {
+        operation = "RENAME";
+        const newPath = fields[index];
+        index += 1;
+        if (newPath === undefined || newPath.length === 0) {
+          return fail(GENERIC_ANALYZER_GIT_TREE_INVALID_CODE);
+        }
+        previousPath = normalizeRepositoryRelativePath(oldPath);
+        path = newPath;
+        break;
+      }
+      default:
+        return fail(GENERIC_ANALYZER_GIT_TREE_INVALID_CODE);
+    }
+
+    const normalizedPath = normalizeRepositoryRelativePath(path);
+    if (normalizedPath === ".") {
+      return fail(GENERIC_ANALYZER_GIT_TREE_INVALID_CODE);
+    }
+    changes.push(
+      Object.freeze({
+        operation,
+        path: normalizedPath,
+        ...(previousPath === undefined ? {} : { previousPath }),
+      }),
+    );
+  }
+
+  changes.sort(compareGitDiffs);
+  return Object.freeze(changes);
+}
+
+function compareGitDiffs(left: GenericGitDiff, right: GenericGitDiff): number {
+  if (left.path < right.path) return -1;
+  if (left.path > right.path) return 1;
+  if (left.operation < right.operation) return -1;
+  if (left.operation > right.operation) return 1;
+  return (left.previousPath ?? "") < (right.previousPath ?? "")
+    ? -1
+    : (left.previousPath ?? "") > (right.previousPath ?? "")
+      ? 1
+      : 0;
+}
+
 function compareTreeEntries(
   left: GenericGitTreeEntry,
   right: GenericGitTreeEntry,
@@ -527,25 +629,61 @@ function createChangeProposals(
   return Object.freeze(proposals);
 }
 
-function analyzeWithRunner(
-  input: unknown,
+function createDiffChangeProposals(
+  changes: readonly GenericGitDiff[],
+  baseEntries: readonly GenericGitTreeEntry[],
+  targetEntries: readonly GenericGitTreeEntry[],
+): readonly GenericAnalyzerChange[] {
+  const baseByPath = new Map(baseEntries.map((entry) => [entry.path, entry]));
+  const targetByPath = new Map(targetEntries.map((entry) => [entry.path, entry]));
+
+  const proposals = changes.map((change) => {
+    const entry =
+      change.operation === "DELETE"
+        ? baseByPath.get(change.path)
+        : targetByPath.get(change.path);
+    if (entry === undefined) {
+      return fail(GENERIC_ANALYZER_GIT_TREE_INVALID_CODE);
+    }
+    return Object.freeze({
+      path: change.path,
+      changeKind: entry.entryKind === "DIRECTORY" ? "DIRECTORY" : "FILE",
+      operation: change.operation,
+      entryKind: entry.entryKind,
+      mode: entry.mode,
+      objectId: entry.objectId,
+      ...(change.previousPath === undefined
+        ? {}
+        : { previousPath: change.previousPath }),
+    } satisfies GenericAnalyzerChange);
+  });
+  return Object.freeze(proposals);
+}
+
+function entriesForDiff(
+  changes: readonly GenericGitDiff[],
+  baseEntries: readonly GenericGitTreeEntry[],
+  targetEntries: readonly GenericGitTreeEntry[],
+): readonly GenericGitTreeEntry[] {
+  const baseByPath = new Map(baseEntries.map((entry) => [entry.path, entry]));
+  const targetByPath = new Map(targetEntries.map((entry) => [entry.path, entry]));
+  const entries = changes.map((change) => {
+    const entry =
+      change.operation === "DELETE"
+        ? baseByPath.get(change.path)
+        : targetByPath.get(change.path);
+    return entry ?? fail(GENERIC_ANALYZER_GIT_TREE_INVALID_CODE);
+  });
+  entries.sort(compareTreeEntries);
+  return Object.freeze(entries);
+}
+
+function resolveCommitSha(
   runner: GenericAnalyzerGitRunner,
-): GenericAnalyzerResult {
-  const parsedInput = parseInput(input);
-  const repositoryRoot = parseRepositoryRoot(parsedInput.repositoryRoot);
-
-  const gitRoot = parseGitRepositoryRoot(
-    runGit(runner, ["rev-parse", "--show-toplevel"], repositoryRoot),
-  );
-  if (gitRoot !== repositoryRoot) {
-    return fail(GENERIC_ANALYZER_REPOSITORY_ROOT_INVALID_CODE);
-  }
-
-  const revision =
-    parsedInput.baseCommitSha === undefined
-      ? "HEAD"
-      : parseRevision(parsedInput.baseCommitSha);
-  const baseCommitSha = parseObjectId(
+  repositoryRoot: string,
+  revision: string,
+): string {
+  return parseObjectId(
     parseSingleLineOutput(
       runGit(
         runner,
@@ -561,7 +699,14 @@ function analyzeWithRunner(
     ),
     GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE,
   );
-  const gitTreeSha = parseObjectId(
+}
+
+function resolveTreeSha(
+  runner: GenericAnalyzerGitRunner,
+  repositoryRoot: string,
+  commitSha: string,
+): string {
+  return parseObjectId(
     parseSingleLineOutput(
       runGit(
         runner,
@@ -569,7 +714,7 @@ function analyzeWithRunner(
           "rev-parse",
           "--verify",
           "--end-of-options",
-          `${baseCommitSha}^{tree}`,
+          `${commitSha}^{tree}`,
         ],
         repositoryRoot,
       ),
@@ -577,17 +722,113 @@ function analyzeWithRunner(
     ),
     GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE,
   );
-  const entries = parseGitTree(
+}
+
+function readGitTree(
+  runner: GenericAnalyzerGitRunner,
+  repositoryRoot: string,
+  commitSha: string,
+): readonly GenericGitTreeEntry[] {
+  return parseGitTree(
     runGit(
       runner,
-      ["ls-tree", "-z", "-r", "-t", "--full-tree", baseCommitSha],
+      ["ls-tree", "-z", "-r", "-t", "--full-tree", commitSha],
       repositoryRoot,
     ),
   );
-  const directories = asDirectoryEntries(entries);
-  const files = asFileEntries(entries);
+}
+
+function analyzeWithRunner(
+  input: unknown,
+  runner: GenericAnalyzerGitRunner,
+): GenericAnalyzerResult {
+  const parsedInput = parseInput(input);
+  const repositoryRoot = parseRepositoryRoot(parsedInput.repositoryRoot);
+
+  const gitRoot = parseGitRepositoryRoot(
+    runGit(runner, ["rev-parse", "--show-toplevel"], repositoryRoot),
+  );
+  if (gitRoot !== repositoryRoot) {
+    return fail(GENERIC_ANALYZER_REPOSITORY_ROOT_INVALID_CODE);
+  }
+
+  const analysisMode = parseAnalysisMode(parsedInput.analysisMode);
+  if (
+    analysisMode === "INCREMENTAL" &&
+    parsedInput.baseCommitSha === undefined
+  ) {
+    return fail(GENERIC_ANALYZER_INPUT_INVALID_CODE);
+  }
+  const baseRevision =
+    parsedInput.baseCommitSha === undefined
+      ? "HEAD"
+      : parseRevision(parsedInput.baseCommitSha);
+  const baseCommitSha = resolveCommitSha(
+    runner,
+    repositoryRoot,
+    baseRevision,
+  );
+
+  if (analysisMode === "INITIAL") {
+    const gitTreeSha = resolveTreeSha(runner, repositoryRoot, baseCommitSha);
+    const entries = readGitTree(runner, repositoryRoot, baseCommitSha);
+    const directories = asDirectoryEntries(entries);
+    const files = asFileEntries(entries);
+    const gitTree = Object.freeze({
+      commitSha: baseCommitSha,
+      treeSha: gitTreeSha,
+      entries,
+    });
+
+    return Object.freeze({
+      analyzerId: GENERIC_ANALYZER_ID,
+      interfaceVersion: ANALYZER_INTERFACE_VERSION,
+      analyzerVersion: GENERIC_ANALYZER_VERSION,
+      analysisMode,
+      baseCommitSha,
+      targetCommitSha: baseCommitSha,
+      gitTreeSha,
+      gitTree,
+      directories,
+      files,
+      changeProposals: createChangeProposals(entries),
+    });
+  }
+
+  const targetRevision =
+    parsedInput.targetCommitSha === undefined
+      ? "HEAD"
+      : parseRevision(parsedInput.targetCommitSha);
+  const targetCommitSha = resolveCommitSha(
+    runner,
+    repositoryRoot,
+    targetRevision,
+  );
+  const gitTreeSha = resolveTreeSha(runner, repositoryRoot, targetCommitSha);
+  const baseEntries = readGitTree(runner, repositoryRoot, baseCommitSha);
+  const entries = readGitTree(runner, repositoryRoot, targetCommitSha);
+  const changes = parseGitDiff(
+    runGit(
+      runner,
+      [
+        "diff",
+        "--name-status",
+        "-z",
+        "--find-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        baseCommitSha,
+        targetCommitSha,
+        "--",
+      ],
+      repositoryRoot,
+    ),
+  );
+  const analyzedEntries = entriesForDiff(changes, baseEntries, entries);
+  const directories = asDirectoryEntries(analyzedEntries);
+  const files = asFileEntries(analyzedEntries);
   const gitTree = Object.freeze({
-    commitSha: baseCommitSha,
+    commitSha: targetCommitSha,
     treeSha: gitTreeSha,
     entries,
   });
@@ -596,12 +837,14 @@ function analyzeWithRunner(
     analyzerId: GENERIC_ANALYZER_ID,
     interfaceVersion: ANALYZER_INTERFACE_VERSION,
     analyzerVersion: GENERIC_ANALYZER_VERSION,
+    analysisMode,
     baseCommitSha,
+    targetCommitSha,
     gitTreeSha,
     gitTree,
     directories,
     files,
-    changeProposals: createChangeProposals(entries),
+    changeProposals: createDiffChangeProposals(changes, baseEntries, entries),
   });
 }
 

@@ -96,6 +96,20 @@ test("process-group start validates commands, arguments, and options", () => {
     name: "TypeError",
     message: "options-object-required",
   });
+  assert.throws(
+    () => startProcessGroup(process.execPath, [], { env: {} } as never),
+    {
+      name: "TypeError",
+      message: "process-group-isolation-controls-immutable",
+    },
+  );
+  assert.throws(
+    () => startProcessGroup(process.execPath, [], { cwd: "/tmp" } as never),
+    {
+      name: "TypeError",
+      message: "process-group-isolation-controls-immutable",
+    },
+  );
 });
 
 test("only group signals are accepted and the current process is protected", () => {

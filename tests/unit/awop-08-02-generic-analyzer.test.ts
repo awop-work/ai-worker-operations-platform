@@ -20,6 +20,8 @@ import {
 
 const COMMIT_SHA = "a".repeat(40);
 const TREE_SHA = "b".repeat(40);
+const TARGET_COMMIT_SHA = "c".repeat(40);
+const TARGET_TREE_SHA = "d".repeat(40);
 
 function treeEntry(
   mode: string,
@@ -199,4 +201,119 @@ test("rejects malformed Git tree entries without exposing raw output", () =>
         return true;
       },
     );
+  }));
+
+test("classifies Git additions, modifications, deletions, and renames in stable order", () =>
+  withTemporaryRoot((root) => {
+    const calls: string[][] = [];
+    const canonicalRoot = realpathSync(root);
+    const runner: GenericAnalyzerGitRunner = (args, cwd) => {
+      assert.equal(cwd, canonicalRoot);
+      calls.push([...args]);
+      const command = args.join(" ");
+      if (command === "rev-parse --show-toplevel") return `${canonicalRoot}\n`;
+      if (command === "rev-parse --verify --end-of-options base^{commit}") {
+        return `${COMMIT_SHA}\n`;
+      }
+      if (command === "rev-parse --verify --end-of-options target^{commit}") {
+        return `${TARGET_COMMIT_SHA}\n`;
+      }
+      if (
+        command ===
+        `rev-parse --verify --end-of-options ${TARGET_COMMIT_SHA}^{tree}`
+      ) {
+        return `${TARGET_TREE_SHA}\n`;
+      }
+      if (
+        command ===
+        `ls-tree -z -r -t --full-tree ${COMMIT_SHA}`
+      ) {
+        return [
+          treeEntry("100644", "blob", "1".repeat(40), "gone.ts"),
+          treeEntry("100644", "blob", "2".repeat(40), "modified.ts"),
+          treeEntry("100644", "blob", "3".repeat(40), "old-name.ts"),
+        ].join("");
+      }
+      if (
+        command ===
+        `ls-tree -z -r -t --full-tree ${TARGET_COMMIT_SHA}`
+      ) {
+        return [
+          treeEntry("100644", "blob", "4".repeat(40), "added.ts"),
+          treeEntry("100644", "blob", "5".repeat(40), "modified.ts"),
+          treeEntry("100644", "blob", "6".repeat(40), "renamed.ts"),
+        ].join("");
+      }
+      if (
+        command ===
+        `diff --name-status -z --find-renames --no-ext-diff --no-textconv ${COMMIT_SHA} ${TARGET_COMMIT_SHA} --`
+      ) {
+        return [
+          "M",
+          "modified.ts",
+          "R100",
+          "old-name.ts",
+          "renamed.ts",
+          "D",
+          "gone.ts",
+          "A",
+          "added.ts",
+          "",
+        ].join("\u0000");
+      }
+      throw new Error(`unexpected fake Git command: ${command}`);
+    };
+
+    const result = createGenericAnalyzer({ runGit: runner }).analyze({
+      repositoryRoot: root,
+      baseCommitSha: "base",
+      targetCommitSha: "target",
+      analysisMode: "INCREMENTAL",
+    });
+
+    assert.equal(result.analysisMode, "INCREMENTAL");
+    assert.equal(result.baseCommitSha, COMMIT_SHA);
+    assert.equal(result.targetCommitSha, TARGET_COMMIT_SHA);
+    assert.deepEqual(result.files.map((entry) => entry.path), [
+      "added.ts",
+      "gone.ts",
+      "modified.ts",
+      "renamed.ts",
+    ]);
+    assert.deepEqual(
+      result.changeProposals.map(
+        ({ path, operation, previousPath, objectId }) => ({
+          path,
+          operation,
+          ...(previousPath === undefined ? {} : { previousPath }),
+          objectId,
+        }),
+      ),
+      [
+        { path: "added.ts", operation: "ADD", objectId: "4".repeat(40) },
+        { path: "gone.ts", operation: "DELETE", objectId: "1".repeat(40) },
+        {
+          path: "modified.ts",
+          operation: "MODIFY",
+          objectId: "5".repeat(40),
+        },
+        {
+          path: "renamed.ts",
+          operation: "RENAME",
+          previousPath: "old-name.ts",
+          objectId: "6".repeat(40),
+        },
+      ],
+    );
+    assert.deepEqual(calls.slice(-1)[0], [
+      "diff",
+      "--name-status",
+      "-z",
+      "--find-renames",
+      "--no-ext-diff",
+      "--no-textconv",
+      COMMIT_SHA,
+      TARGET_COMMIT_SHA,
+      "--",
+    ]);
   }));
