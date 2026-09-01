@@ -35,10 +35,17 @@ function metadata(value: string, issuedAt = ISSUED_AT): DeviceCredential {
 class FakeStore implements CredentialLifecycleStore {
   value: string | undefined = CURRENT;
   readonly operations: string[] = [];
+  getFailure: Extract<KeychainStoreGetResult, { ok: false }> | undefined;
+  updateFailure: Extract<KeychainStoreOperationResult, { ok: false }> | undefined;
 
   get(identity: unknown): KeychainStoreGetResult {
     assert.ok(identity);
     this.operations.push("get");
+    const failure = this.getFailure;
+    this.getFailure = undefined;
+    if (failure !== undefined) {
+      return failure;
+    }
     return this.value === undefined
       ? { ok: false, status: "PAUSED", reasonCode: "CREDENTIAL_NOT_FOUND" }
       : { ok: true, status: "OK", value: this.value };
@@ -57,6 +64,11 @@ class FakeStore implements CredentialLifecycleStore {
   update(identity: unknown, credential: unknown): KeychainStoreOperationResult {
     assert.ok(identity);
     this.operations.push("update");
+    const failure = this.updateFailure;
+    this.updateFailure = undefined;
+    if (failure !== undefined) {
+      return failure;
+    }
     if (this.value === undefined || typeof credential !== "string") {
       return { ok: false, status: "PAUSED", reasonCode: "CREDENTIAL_NOT_FOUND" };
     }
@@ -194,6 +206,97 @@ test("renewal stays paused after revocation conditions clear until reauthenticat
     assert.equal(store.value, CURRENT);
     assert.deepEqual(store.operations, ["get"]);
   }
+});
+
+test("temporary access denial can be retried after Keychain get recovers", () => {
+  const store = new FakeStore();
+  store.getFailure = {
+    ok: false,
+    status: "PAUSED",
+    reasonCode: "CREDENTIAL_ACCESS_DENIED",
+  };
+  const authority = new FakeAuthority();
+  const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+
+  assert.deepEqual(runner.inspect(0), {
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_ACCESS_DENIED",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.deepEqual(runner.inspect(0), {
+    status: "AVAILABLE",
+    runnerId: BINDING.runnerId,
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.deepEqual(store.operations, ["get", "get"]);
+});
+
+test("temporary unavailable renewal update can be retried before expiry", () => {
+  const store = new FakeStore();
+  store.updateFailure = {
+    ok: false,
+    status: "PAUSED",
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+  };
+  const authority = new FakeAuthority();
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+  const input = {
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  };
+
+  assert.deepEqual(runner.renew(input), {
+    outcome: "NOT_RENEWED",
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, CURRENT);
+  assert.deepEqual(runner.renew(input), {
+    outcome: "RENEWED",
+    automaticResume: false,
+    status: "AVAILABLE",
+    runnerId: BINDING.runnerId,
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, REPLACEMENT);
+  assert.deepEqual(store.operations, ["get", "update", "get", "update"]);
+});
+
+test("a transient reauthentication failure does not clear a permanent reauthentication boundary", () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  authority.status = "REVOKED";
+  const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+  assert.equal(runner.inspect(0).reasonCode, "CREDENTIAL_REVOKED");
+
+  authority.status = "CURRENT";
+  store.getFailure = {
+    ok: false,
+    status: "PAUSED",
+    reasonCode: "CREDENTIAL_ACCESS_DENIED",
+  };
+  const rejected = runner.reauthenticate({
+    metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
+    restoreGeneration: 0,
+  });
+  assert.equal(rejected.outcome, "REAUTHENTICATION_REJECTED");
+  assert.equal(rejected.reasonCode, "CREDENTIAL_ACCESS_DENIED");
+
+  assert.deepEqual(runner.inspect(0), {
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_REVOKED",
+    renewalRequired: false,
+    reauthenticationRequired: true,
+  });
+  assert.deepEqual(store.operations, ["get", "get"]);
 });
 
 test("old Keychain credential is rejected when authority reports the current credential", () => {

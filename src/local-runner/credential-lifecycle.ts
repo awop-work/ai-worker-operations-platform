@@ -258,6 +258,15 @@ function reasonForError(): CredentialReasonCode {
   return "CREDENTIAL_UNAVAILABLE";
 }
 
+function isTransientCredentialFailure(
+  reasonCode: CredentialReasonCode,
+): boolean {
+  return (
+    reasonCode === "CREDENTIAL_ACCESS_DENIED" ||
+    reasonCode === "CREDENTIAL_UNAVAILABLE"
+  );
+}
+
 function isWithinRenewalWindow(
   metadata: DeviceCredential,
   now: Date,
@@ -347,16 +356,24 @@ export class CredentialLifecycle {
   }
 
   private paused(reasonCode: CredentialReasonCode): CredentialLifecycleDecision {
+    const preserveReauthenticationReason =
+      this.#reauthenticationRequired &&
+      isTransientCredentialFailure(reasonCode);
+    const reauthenticationRequired =
+      this.#reauthenticationRequired ||
+      !isTransientCredentialFailure(reasonCode);
     this.#state = "PAUSED";
-    this.#reasonCode = reasonCode;
+    if (!preserveReauthenticationReason) {
+      this.#reasonCode = reasonCode;
+    }
     this.#renewalRequired = false;
-    this.#reauthenticationRequired = true;
+    this.#reauthenticationRequired = reauthenticationRequired;
     return Object.freeze({
       status: "PAUSED" as const,
       runnerId: this.#binding.runnerId,
-      reasonCode,
+      reasonCode: this.#reasonCode,
       renewalRequired: false,
-      reauthenticationRequired: true,
+      reauthenticationRequired,
     });
   }
 
