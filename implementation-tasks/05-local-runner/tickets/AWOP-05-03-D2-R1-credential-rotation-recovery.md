@@ -1,6 +1,6 @@
 # AWOP-05-03-D2-R1: Credential rotationの再起動回復
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日（PRレビュー追補）
 - 種別：受入レビュー追補
