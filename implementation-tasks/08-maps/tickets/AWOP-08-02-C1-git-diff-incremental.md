@@ -1,6 +1,6 @@
 # AWOP-08-02-C1: Git差分・増分解析
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
@@ -23,11 +23,11 @@ C0のGeneric Analyzerへ基準Commitとの差分を追加し、追加・変更�
 
 ## 対象
 
-- [ ] 基準Commitとの差分取得を実装する
-- [ ] 追加、変更、削除、renameを分類する
-- [ ] 初期解析と増分解析の入力を切り替える
-- [ ] 増分解析では指定差分だけを対象にする
-- [ ] Git treeと差分結果をC0の安定順序へ統合する
+- [x] 基準Commitとの差分取得を実装する
+- [x] 追加、変更、削除、renameを分類する
+- [x] 初期解析と増分解析の入力を切り替える
+- [x] 増分解析では指定差分だけを対象にする
+- [x] Git treeと差分結果をC0の安定順序へ統合する
 
 ## 対象外
 
@@ -37,15 +37,23 @@ C0のGeneric Analyzerへ基準Commitとの差分を追加し、追加・変更�
 
 ## 受け入れ条件
 
-- [ ] 追加、変更、削除、renameを区別した変更案を作れる
-- [ ] 初期解析ではRepository全体、増分解析では指定差分だけを対象にできる
-- [ ] 同じRepositoryと基準Commitへ同じ差分結果を返す
+- [x] 追加、変更、削除、renameを区別した変更案を作れる
+- [x] 初期解析ではRepository全体、増分解析では指定差分だけを対象にできる
+- [x] 同じRepositoryと基準Commitへ同じ差分結果を返す
 
 ## 検証
 
-- [ ] Unit Test：差分分類、rename、安定順序
-- [ ] local Git fixtureでの初期／増分解析Integration Test
+- [x] Unit Test：差分分類、rename、安定順序
+- [x] local Git fixtureでの初期／増分解析Integration Test
 
 ## 実装メモ
 
 Git差分の事実をFile単位で返すだけに限定し、意味上の変更分類は後続Analyzerへ残す。C2が異常系と決定性を仕上げる。
+
+## レビュー再開記録
+
+PR #65のレビューで、1MiBを超えるGit tree／diff出力が既定Buffer上限で失敗し得る指摘を受けた。C0のGit実行境界修正を前提に、C1では大容量tree／diffを含む初期／増分解析の回帰を追加し、変更案を失わず安定した順序で処理できることを確認する。
+
+## 受入記録
+
+CoordinatorがC1の実差分、Summary、Acceptance Criteria、局所Validationを確認した。12,000件の長いsymlink Pathでtree／diff出力がそれぞれ1MiBを超えるlocal Git fixtureを追加し、初期解析の全件保持、増分解析の全変更案保持、安定順序、SYMLINK分類を確認した。Integration 7件、Unit 6件、spikes TypeScript、対象PathのESLint、`git diff --check`が成功した。C0の有限64MiB Git stdout境界とBlob bounded prefix修正を前提にする。

@@ -30,10 +30,32 @@ function runFixtureGit(args: readonly string[], cwd: string): string {
       GIT_TERMINAL_PROMPT: "0",
       LC_ALL: "C",
     },
+    maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   });
   assert.equal(result.status, 0);
   return result.stdout.trim();
+}
+
+const LARGE_TREE_ENTRY_COUNT = 12_000;
+const LARGE_PATH_SUFFIX = "x".repeat(88);
+
+function largeSymlinkName(prefix: "base" | "target", index: number): string {
+  return `${prefix}-${index.toString().padStart(5, "0")}-${LARGE_PATH_SUFFIX}`;
+}
+
+function addLargeSymlinkSet(
+  root: string,
+  prefix: "base" | "target",
+): void {
+  const linksRoot = join(root, "links");
+  mkdirSync(linksRoot, { recursive: true });
+  for (let index = 0; index < LARGE_TREE_ENTRY_COUNT; index += 1) {
+    symlinkSync(
+      "README.md",
+      join(linksRoot, largeSymlinkName(prefix, index)),
+    );
+  }
 }
 
 function createFixtureRepository(root: string): void {
@@ -160,6 +182,109 @@ test("analyzes a local Git fixture at a stable repository-relative boundary", ()
     assert.equal(first.changeProposals.length, 6);
     assert.deepEqual(first, second);
     assert.equal(JSON.stringify(first).includes(root), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("handles Git tree and diff output above the default child-process buffer", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-large-tree-diff-"));
+  try {
+    runFixtureGit(["init", "-q"], root);
+    runFixtureGit(["checkout", "-qb", "main"], root);
+    writeFileSync(join(root, "README.md"), "large fixture\n", "utf8");
+    addLargeSymlinkSet(root, "base");
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "large tree base fixture",
+      ],
+      root,
+    );
+    const baseCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    addLargeSymlinkSet(root, "target");
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "large tree target fixture",
+      ],
+      root,
+    );
+    const targetCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    const treeOutput = runFixtureGit(
+      ["ls-tree", "-z", "-r", "-t", "--full-tree", baseCommitSha],
+      root,
+    );
+    const diffOutput = runFixtureGit(
+      [
+        "diff",
+        "--name-status",
+        "-z",
+        "--find-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        baseCommitSha,
+        targetCommitSha,
+        "--",
+      ],
+      root,
+    );
+    assert.ok(treeOutput.length > 1024 * 1024);
+    assert.ok(diffOutput.length > 1024 * 1024);
+
+    const initial = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+    });
+    const incremental = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+      targetCommitSha,
+      analysisMode: "INCREMENTAL",
+    });
+
+    assert.equal(initial.targetCommitSha, baseCommitSha);
+    assert.equal(initial.directories.length, 1);
+    assert.equal(initial.files.length, LARGE_TREE_ENTRY_COUNT + 1);
+    assert.equal(initial.changeProposals.length, LARGE_TREE_ENTRY_COUNT + 2);
+    assert.equal(initial.files[0]?.path, "README.md");
+    assert.equal(
+      initial.files.at(-1)?.path,
+      `links/${largeSymlinkName("base", LARGE_TREE_ENTRY_COUNT - 1)}`,
+    );
+
+    assert.equal(incremental.targetCommitSha, targetCommitSha);
+    assert.equal(incremental.files.length, LARGE_TREE_ENTRY_COUNT);
+    assert.equal(incremental.changeProposals.length, LARGE_TREE_ENTRY_COUNT);
+    assert.equal(incremental.unsupportedFormats.length, LARGE_TREE_ENTRY_COUNT);
+    assert.deepEqual(
+      incremental.changeProposals.slice(0, 2).map(({ path, operation }) => ({
+        path,
+        operation,
+      })),
+      [
+        { path: `links/${largeSymlinkName("target", 0)}`, operation: "ADD" },
+        { path: `links/${largeSymlinkName("target", 1)}`, operation: "ADD" },
+      ],
+    );
+    assert.equal(
+      incremental.changeProposals.at(-1)?.path,
+      `links/${largeSymlinkName("target", LARGE_TREE_ENTRY_COUNT - 1)}`,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
