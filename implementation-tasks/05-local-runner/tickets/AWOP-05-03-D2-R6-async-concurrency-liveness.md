@@ -1,6 +1,6 @@
 # AWOP-05-03-D2-R6: async lifecycleの排他とAuthority liveness境界
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PRレビュー追補）
 - 種別：受入レビュー追補
