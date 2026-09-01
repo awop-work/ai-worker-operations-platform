@@ -58,10 +58,10 @@ export type CredentialRotationPhase =
  * binding, a credential, a Project, or a Restore Generation itself.
  */
 export interface CredentialLifecycleAuthority {
-  inspect(input: CredentialAuthorityInput): CredentialAuthorityDecision;
+  inspect(input: CredentialAuthorityInput): Promise<CredentialAuthorityDecision>;
   verifyReplacement(
     input: CredentialAuthorityReplacementInput,
-  ): CredentialAuthorityDecision;
+  ): Promise<CredentialAuthorityDecision>;
   /**
    * Finalizes invalidation of the credential replaced by a successful
    * renewal. The server owns the rotation transaction addressed by the
@@ -72,15 +72,15 @@ export interface CredentialLifecycleAuthority {
    */
   finalizeCredentialRevocation(
     input: CredentialAuthorityRevocationFinalizeInput,
-  ): boolean;
+  ): Promise<boolean>;
   /** Aborts a rotation before the replacement is confirmed in Keychain. */
   abortCredentialRotation(
     input: CredentialAuthorityRotationTerminalInput,
-  ): boolean;
+  ): Promise<boolean>;
   /** Resolves an unfinished rotation without relying on a local credential. */
   resolveCredentialRotation(
     input: CredentialAuthorityRotationTerminalInput,
-  ): boolean;
+  ): Promise<boolean>;
 }
 
 export type CredentialAuthorityReplacementInput = Readonly<{
@@ -515,6 +515,12 @@ export class CredentialLifecycle {
     this.#state = "AVAILABLE";
     this.#renewalRequired = renewalRequired;
     this.#reauthenticationRequired = false;
+    return this.availableDecision(renewalRequired);
+  }
+
+  private availableDecision(
+    renewalRequired: boolean,
+  ): CredentialLifecycleDecision {
     return Object.freeze({
       status: "AVAILABLE" as const,
       runnerId: this.#binding.runnerId,
@@ -542,11 +548,11 @@ export class CredentialLifecycle {
     }
   }
 
-  private inspectAuthority(
+  private async inspectAuthority(
     credential: string | undefined,
     restoreGeneration: unknown,
     replacementCredential?: string,
-  ): CredentialAuthorityDecision | CredentialReasonCode {
+  ): Promise<CredentialAuthorityDecision | CredentialReasonCode> {
     let generation: RestoreGeneration;
     try {
       generation = parseRestoreGeneration(restoreGeneration);
@@ -557,12 +563,12 @@ export class CredentialLifecycle {
     let decision: unknown;
     try {
       decision = replacementCredential === undefined
-        ? this.#authority.inspect({
+        ? await this.#authority.inspect({
             binding: this.#binding,
             credential,
             restoreGeneration: generation,
           })
-        : this.#authority.verifyReplacement({
+        : await this.#authority.verifyReplacement({
             binding: this.#binding,
             currentCredential: credential,
             replacementCredential,
@@ -581,15 +587,17 @@ export class CredentialLifecycle {
    * Reads the D1 Keychain item and asks the injected authority for the
    * authenticated currentness, permission, and generation decision.
    */
-  inspect(restoreGeneration: unknown): CredentialLifecycleDecision {
+  async inspect(
+    restoreGeneration: unknown,
+  ): Promise<CredentialLifecycleDecision> {
     if (this.#pendingRotation?.operation === "ABORT") {
-      return this.retryPreparedAbort(restoreGeneration);
+      return await this.retryPreparedAbort(restoreGeneration);
     }
     if (this.#pendingRotation?.operation === "RESOLVE") {
-      return this.retryTerminalResolution();
+      return await this.retryTerminalResolution();
     }
     if (this.#pendingRotation?.operation === "FINALIZE") {
-      return this.inspectPendingFinalizationAfterFailure(
+      return await this.inspectPendingFinalizationAfterFailure(
         this.#pendingRotation,
         restoreGeneration,
       );
@@ -637,12 +645,12 @@ export class CredentialLifecycle {
     });
   }
 
-  private inspectWithoutStoredCredential(
+  private async inspectWithoutStoredCredential(
     restoreGeneration: unknown,
-  ): CredentialLifecycleDecision {
-    const authority = this.inspectAuthority(undefined, restoreGeneration);
+  ): Promise<CredentialLifecycleDecision> {
+    const authority = await this.inspectAuthority(undefined, restoreGeneration);
     if (typeof authority === "string") {
-      return this.paused("CREDENTIAL_NOT_FOUND");
+      return this.paused(authority);
     }
 
     const parsedRotation = parseAuthorityRotation(authority);
@@ -670,7 +678,7 @@ export class CredentialLifecycle {
       this.#pendingRotation = pending;
 
       if (parsedRotation.phase === "PREPARED") {
-        const abortFailure = this.abortCredentialRotation(pending);
+        const abortFailure = await this.abortCredentialRotation(pending);
         if (abortFailure !== undefined) {
           return this.paused(abortFailure);
         }
@@ -692,12 +700,13 @@ export class CredentialLifecycle {
     return this.paused("CREDENTIAL_NOT_FOUND");
   }
 
-  private inspectStoredCredential(
+  private async inspectStoredCredential(
     credential: string,
     restoreGeneration: unknown,
     expectedPendingRotation?: PendingCredentialRotation,
-  ): CredentialLifecycleDecision {
-    const authority = this.inspectAuthority(credential, restoreGeneration);
+    commitAvailable = true,
+  ): Promise<CredentialLifecycleDecision> {
+    const authority = await this.inspectAuthority(credential, restoreGeneration);
     if (typeof authority === "string") {
       return this.paused(authority);
     }
@@ -748,14 +757,18 @@ export class CredentialLifecycle {
         parsedRotation.phase === "PREPARED" ? "ABORT" : "FINALIZE",
       );
       if (parsedRotation.phase === "PREPARED") {
-        const abortFailure = this.abortPreparedRotation(pendingRotation);
+        const abortFailure = await this.abortPreparedRotation(pendingRotation);
         if (abortFailure !== undefined) {
           return this.paused(abortFailure);
         }
         if (authority.status !== "CURRENT") {
           return this.paused(reasonForAuthorityStatus(authority.status));
         }
-        return this.inspectAfterPreparedAbort(credential, generation);
+        return this.inspectAfterPreparedAbort(
+          credential,
+          generation,
+          commitAvailable,
+        );
       } else {
         return this.inspectPendingFinalization(
           credential,
@@ -765,14 +778,15 @@ export class CredentialLifecycle {
       }
     }
 
-    return this.inspectCurrentCredential(credential, authority);
+    return this.inspectCurrentCredential(credential, authority, commitAvailable);
   }
 
-  private inspectAfterPreparedAbort(
+  private async inspectAfterPreparedAbort(
     credential: string,
     restoreGeneration: RestoreGeneration,
-  ): CredentialLifecycleDecision {
-    const authority = this.inspectAuthority(credential, restoreGeneration);
+    commitAvailable = true,
+  ): Promise<CredentialLifecycleDecision> {
+    const authority = await this.inspectAuthority(credential, restoreGeneration);
     if (typeof authority === "string") {
       return this.paused(authority);
     }
@@ -781,7 +795,7 @@ export class CredentialLifecycle {
       return this.paused(parsedRotation.reasonCode);
     }
     if (parsedRotation.kind === "ABSENT") {
-      return this.inspectCurrentCredential(credential, authority);
+      return this.inspectCurrentCredential(credential, authority, commitAvailable);
     }
     const pending = this.createPendingRotation(
       parsedRotation,
@@ -798,6 +812,7 @@ export class CredentialLifecycle {
   private inspectCurrentCredential(
     credential: string,
     authority: CredentialAuthorityDecision,
+    commitAvailable = true,
   ): CredentialLifecycleDecision {
     if (authority.status !== "CURRENT") {
       return this.paused(reasonForAuthorityStatus(authority.status));
@@ -825,14 +840,17 @@ export class CredentialLifecycle {
     if (metadataReason !== undefined) {
       return this.paused(metadataReason);
     }
-    return this.available(isWithinRenewalWindow(metadata, now));
+    const renewalRequired = isWithinRenewalWindow(metadata, now);
+    return commitAvailable
+      ? this.available(renewalRequired)
+      : this.availableDecision(renewalRequired);
   }
 
-  private inspectPendingFinalization(
+  private async inspectPendingFinalization(
     credential: string,
     authority: CredentialAuthorityDecision,
     pending: PendingCredentialRotation,
-  ): CredentialLifecycleDecision {
+  ): Promise<CredentialLifecycleDecision> {
     this.#pendingRotation = pending;
     if (authority.status !== "CURRENT") {
       return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
@@ -866,7 +884,7 @@ export class CredentialLifecycle {
       );
     }
 
-    const finalizationFailure = this.finalizeCredentialRevocation(
+    const finalizationFailure = await this.finalizeCredentialRevocation(
       pending,
       credential,
     );
@@ -876,10 +894,10 @@ export class CredentialLifecycle {
     return this.available(isWithinRenewalWindow(metadata, now));
   }
 
-  private inspectPendingFinalizationAfterFailure(
+  private async inspectPendingFinalizationAfterFailure(
     pending: PendingCredentialRotation,
     restoreGeneration: unknown,
-  ): CredentialLifecycleDecision {
+  ): Promise<CredentialLifecycleDecision> {
     let generation: RestoreGeneration;
     try {
       generation = parseRestoreGeneration(restoreGeneration);
@@ -898,7 +916,7 @@ export class CredentialLifecycle {
       return this.paused(stored.failure);
     }
 
-    const authority = this.inspectAuthority(stored.credential, generation);
+    const authority = await this.inspectAuthority(stored.credential, generation);
     if (typeof authority === "string") {
       return this.paused(authority);
     }
@@ -957,13 +975,13 @@ export class CredentialLifecycle {
     return this.paused(this.#reasonCode);
   }
 
-  private finalizeCredentialRevocation(
+  private async finalizeCredentialRevocation(
     pending: PendingCredentialRotation,
     currentCredential: string,
-  ): CredentialReasonCode | undefined {
+  ): Promise<CredentialReasonCode | undefined> {
     let accepted: unknown;
     try {
-      accepted = this.#authority.finalizeCredentialRevocation({
+      accepted = await this.#authority.finalizeCredentialRevocation({
         binding: this.#binding,
         rotationHandle: pending.rotationHandle,
         currentCredential,
@@ -979,12 +997,12 @@ export class CredentialLifecycle {
     return undefined;
   }
 
-  private abortCredentialRotation(
+  private async abortCredentialRotation(
     pending: PendingCredentialRotation,
-  ): CredentialReasonCode | undefined {
+  ): Promise<CredentialReasonCode | undefined> {
     let accepted: unknown;
     try {
-      accepted = this.#authority.abortCredentialRotation({
+      accepted = await this.#authority.abortCredentialRotation({
         binding: this.#binding,
         rotationHandle: pending.rotationHandle,
         restoreGeneration: pending.restoreGeneration,
@@ -995,12 +1013,12 @@ export class CredentialLifecycle {
     return accepted === true ? undefined : reasonForError();
   }
 
-  private resolveCredentialRotation(
+  private async resolveCredentialRotation(
     pending: PendingCredentialRotation,
-  ): CredentialReasonCode | undefined {
+  ): Promise<CredentialReasonCode | undefined> {
     let accepted: unknown;
     try {
-      accepted = this.#authority.resolveCredentialRotation({
+      accepted = await this.#authority.resolveCredentialRotation({
         binding: this.#binding,
         rotationHandle: pending.rotationHandle,
         restoreGeneration: pending.restoreGeneration,
@@ -1011,11 +1029,11 @@ export class CredentialLifecycle {
     return accepted === true ? undefined : reasonForError();
   }
 
-  private abortPreparedRotation(
+  private async abortPreparedRotation(
     pending: PendingCredentialRotation,
-  ): CredentialReasonCode | undefined {
+  ): Promise<CredentialReasonCode | undefined> {
     this.#pendingRotation = pending;
-    const failure = this.abortCredentialRotation(pending);
+    const failure = await this.abortCredentialRotation(pending);
     if (failure !== undefined) {
       return failure;
     }
@@ -1023,11 +1041,11 @@ export class CredentialLifecycle {
     return undefined;
   }
 
-  private resolveTerminalRotation(
+  private async resolveTerminalRotation(
     pending: PendingCredentialRotation,
     reasonCode: CredentialReasonCode,
-  ): CredentialLifecycleDecision {
-    const failure = this.resolveCredentialRotation(pending);
+  ): Promise<CredentialLifecycleDecision> {
+    const failure = await this.resolveCredentialRotation(pending);
     if (failure !== undefined) {
       this.#pendingRotation = this.withPendingOperation(
         pending,
@@ -1040,9 +1058,9 @@ export class CredentialLifecycle {
     return this.paused(reasonCode);
   }
 
-  private retryPreparedAbort(
+  private async retryPreparedAbort(
     restoreGeneration: unknown,
-  ): CredentialLifecycleDecision {
+  ): Promise<CredentialLifecycleDecision> {
     const pending = this.#pendingRotation;
     if (pending === undefined) {
       throw new Error("Pending credential rotation is unavailable.");
@@ -1058,7 +1076,7 @@ export class CredentialLifecycle {
       return this.paused("CREDENTIAL_POLICY_REJECTED");
     }
 
-    const failure = this.abortCredentialRotation(pending);
+    const failure = await this.abortCredentialRotation(pending);
     if (failure !== undefined) {
       return this.paused(failure);
     }
@@ -1066,12 +1084,12 @@ export class CredentialLifecycle {
     return this.inspect(restoreGeneration);
   }
 
-  private retryTerminalResolution(): CredentialLifecycleDecision {
+  private async retryTerminalResolution(): Promise<CredentialLifecycleDecision> {
     const pending = this.#pendingRotation;
     if (pending === undefined) {
       throw new Error("Pending credential rotation is unavailable.");
     }
-    const failure = this.resolveCredentialRotation(pending);
+    const failure = await this.resolveCredentialRotation(pending);
     if (failure !== undefined) {
       return this.paused(failure);
     }
@@ -1081,10 +1099,10 @@ export class CredentialLifecycle {
     );
   }
 
-  private inspectMissingPendingRotation(
+  private async inspectMissingPendingRotation(
     pending: PendingCredentialRotation,
-  ): CredentialLifecycleDecision {
-    const authority = this.inspectAuthority(
+  ): Promise<CredentialLifecycleDecision> {
+    const authority = await this.inspectAuthority(
       undefined,
       pending.restoreGeneration,
     );
@@ -1116,14 +1134,14 @@ export class CredentialLifecycle {
     );
   }
 
-  private retryPendingFinalization(
+  private async retryPendingFinalization(
     prepared:
       | Readonly<{
           replacementCredential: string;
           restoreGeneration: RestoreGeneration;
         }>
       | undefined,
-  ): CredentialRenewalResult {
+  ): Promise<CredentialRenewalResult> {
     const pending = this.#pendingRotation;
     if (pending === undefined) {
       throw new Error("Pending credential rotation is unavailable.");
@@ -1133,7 +1151,7 @@ export class CredentialLifecycle {
       prepared !== undefined &&
       prepared.restoreGeneration !== pending.restoreGeneration
     ) {
-      const decision = this.resolveTerminalRotation(
+      const decision = await this.resolveTerminalRotation(
         pending,
         "CREDENTIAL_REVOKED",
       );
@@ -1143,14 +1161,14 @@ export class CredentialLifecycle {
     const current = this.readStoredCredential();
     if ("failure" in current) {
       if (current.failure === "CREDENTIAL_NOT_FOUND") {
-        const decision = this.inspectMissingPendingRotation(pending);
+        const decision = await this.inspectMissingPendingRotation(pending);
         return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
       }
       const decision = this.paused(current.failure);
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
-    const decision = this.inspectStoredCredential(
+    const decision = await this.inspectStoredCredential(
       current.credential,
       pending.restoreGeneration,
       pending,
@@ -1166,18 +1184,18 @@ export class CredentialLifecycle {
     });
   }
 
-  private abortPreparedRenewalFailure(
+  private async abortPreparedRenewalFailure(
     rotation: Extract<ParsedRotation, { kind: "PRESENT" }>,
     restoreGeneration: RestoreGeneration,
     reasonCode: CredentialReasonCode,
-  ): CredentialRenewalResult {
+  ): Promise<CredentialRenewalResult> {
     const pending = this.createPendingRotation(
       rotation,
       restoreGeneration,
       "ABORT",
     );
     this.#pendingRotation = pending;
-    const abortFailure = this.abortCredentialRotation(pending);
+    const abortFailure = await this.abortCredentialRotation(pending);
     if (abortFailure === undefined) {
       this.#pendingRotation = undefined;
     }
@@ -1189,10 +1207,10 @@ export class CredentialLifecycle {
    * A single gate for Task, Result, Event, Artifact and Git reports. It has
    * no side effect and cannot authorize a transport or a Project operation.
    */
-  authorizeOperation(
+  async authorizeOperation(
     operation: unknown,
     restoreGeneration: unknown,
-  ): CredentialOperationDecision {
+  ): Promise<CredentialOperationDecision> {
     if (!isCredentialOperation(operation)) {
       const decision = this.paused("CREDENTIAL_POLICY_REJECTED");
       return Object.freeze({
@@ -1201,7 +1219,7 @@ export class CredentialLifecycle {
         ...decision,
       });
     }
-    const decision = this.inspect(restoreGeneration);
+    const decision = await this.inspect(restoreGeneration);
     return Object.freeze({
       accepted: decision.status === "AVAILABLE",
       operation,
@@ -1216,9 +1234,9 @@ export class CredentialLifecycle {
    * the replacement. The result deliberately forbids automatic resume and
    * migration; Session issuance remains outside D2.
    */
-  renew(
+  async renew(
     input: unknown,
-  ): CredentialRenewalResult {
+  ): Promise<CredentialRenewalResult> {
     if (this.#state === "PAUSED" && this.#reauthenticationRequired) {
       const decision = this.paused(this.#reasonCode);
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
@@ -1227,19 +1245,19 @@ export class CredentialLifecycle {
     const prepared = this.parseReplacementInput(input);
     if (this.#pendingRotation !== undefined) {
       if (this.#pendingRotation.operation === "ABORT") {
-        const decision = this.retryPreparedAbort(
+        const decision = await this.retryPreparedAbort(
           prepared?.restoreGeneration ?? this.#pendingRotation.restoreGeneration,
         );
         if (decision.status !== "AVAILABLE" || prepared === undefined) {
           return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
         }
-        return this.renewPrepared(prepared);
+        return await this.renewPrepared(prepared);
       }
       if (this.#pendingRotation.operation === "RESOLVE") {
-        const decision = this.retryTerminalResolution();
+        const decision = await this.retryTerminalResolution();
         return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
       }
-      return this.retryPendingFinalization(prepared);
+      return await this.retryPendingFinalization(prepared);
     }
 
     if (prepared === undefined) {
@@ -1247,33 +1265,36 @@ export class CredentialLifecycle {
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
-    return this.renewPrepared(prepared);
+    return await this.renewPrepared(prepared);
   }
 
-  private renewPrepared(
+  private async renewPrepared(
     prepared: Readonly<{
       replacementCredential: string;
       restoreGeneration: RestoreGeneration;
     }>,
-  ): CredentialRenewalResult {
+  ): Promise<CredentialRenewalResult> {
 
     const current = this.readStoredCredential();
     if ("failure" in current) {
       const decision = this.paused(current.failure);
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
-    const currentDecision = this.inspectStoredCredential(
+    const currentDecision = await this.inspectStoredCredential(
       current.credential,
       prepared.restoreGeneration,
+      undefined,
+      false,
     );
     if (currentDecision.status !== "AVAILABLE") {
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...currentDecision });
     }
     if (!currentDecision.renewalRequired) {
-      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...currentDecision });
+      const decision = this.available(false);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
-    const authority = this.inspectAuthority(
+    const authority = await this.inspectAuthority(
       current.credential,
       prepared.restoreGeneration,
       prepared.replacementCredential,
@@ -1302,14 +1323,14 @@ export class CredentialLifecycle {
         "RESOLVE",
         "CREDENTIAL_POLICY_REJECTED",
       );
-      const decision = this.resolveTerminalRotation(
+      const decision = await this.resolveTerminalRotation(
         pending,
         "CREDENTIAL_POLICY_REJECTED",
       );
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
     if (authority.status !== "CURRENT") {
-      const abortFailure = this.abortPreparedRotation(
+      const abortFailure = await this.abortPreparedRotation(
         this.createPendingRotation(
           parsedRotation,
           prepared.restoreGeneration,
@@ -1327,7 +1348,7 @@ export class CredentialLifecycle {
       prepared.replacementCredential,
     );
     if (typeof replacementMetadata === "string") {
-      return this.abortPreparedRenewalFailure(
+      return await this.abortPreparedRenewalFailure(
         parsedRotation,
         prepared.restoreGeneration,
         replacementMetadata,
@@ -1336,7 +1357,7 @@ export class CredentialLifecycle {
 
     const now = safeNow(this.#now);
     if (now === undefined) {
-      return this.abortPreparedRenewalFailure(
+      return await this.abortPreparedRenewalFailure(
         parsedRotation,
         prepared.restoreGeneration,
         reasonForError(),
@@ -1344,7 +1365,7 @@ export class CredentialLifecycle {
     }
     const replacementReason = metadataFailureReason(replacementMetadata, now);
     if (replacementReason !== undefined) {
-      return this.abortPreparedRenewalFailure(
+      return await this.abortPreparedRenewalFailure(
         parsedRotation,
         prepared.restoreGeneration,
         replacementReason,
@@ -1358,7 +1379,7 @@ export class CredentialLifecycle {
       result = { ok: false, status: "PAUSED", reasonCode: reasonForError() };
     }
     if (!isSuccessfulStoreResult(result)) {
-      return this.abortPreparedRenewalFailure(
+      return await this.abortPreparedRenewalFailure(
         parsedRotation,
         prepared.restoreGeneration,
         reasonForStoreResult(result),
@@ -1371,7 +1392,7 @@ export class CredentialLifecycle {
       restoreGeneration: prepared.restoreGeneration,
       operation: "FINALIZE" as const,
     });
-    const finalizationFailure = this.finalizeCredentialRevocation(
+    const finalizationFailure = await this.finalizeCredentialRevocation(
       this.#pendingRotation,
       replacementMetadata.value,
     );
@@ -1388,7 +1409,9 @@ export class CredentialLifecycle {
     });
   }
 
-  reauthenticate(input: unknown): CredentialReauthenticationResult {
+  async reauthenticate(
+    input: unknown,
+  ): Promise<CredentialReauthenticationResult> {
     if (this.#pendingRotation !== undefined) {
       const decision = this.paused(this.#reasonCode);
       return Object.freeze({
@@ -1428,7 +1451,7 @@ export class CredentialLifecycle {
       });
     }
     const currentCredential = "credential" in current ? current.credential : undefined;
-    const authority = this.inspectAuthority(
+    const authority = await this.inspectAuthority(
       currentCredential,
       prepared.restoreGeneration,
       prepared.replacementCredential,

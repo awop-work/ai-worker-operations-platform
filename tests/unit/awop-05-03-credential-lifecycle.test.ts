@@ -29,6 +29,16 @@ const ISSUED_AT = new Date("2026-01-01T00:00:00.000Z");
 const EXPIRES_AT = new Date("2026-01-31T00:00:00.000Z");
 const RENEWAL_BOUNDARY = new Date("2026-01-24T00:00:00.000Z");
 
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve;
+    reject = promiseReject;
+  });
+  return { promise, resolve, reject };
+}
+
 function metadata(value: string, issuedAt = ISSUED_AT): DeviceCredential {
   return { value, issuedAt, expiresAt: new Date(issuedAt.getTime() + 30 * 24 * 60 * 60 * 1000) };
 }
@@ -100,6 +110,21 @@ class FakeAuthority implements CredentialLifecycleAuthority {
   revocationDecision: boolean | undefined;
   abortDecision: boolean | undefined;
   resolutionDecision: boolean | undefined;
+  inspectGate: Promise<void> | undefined = undefined;
+  verifyReplacementGate: Promise<void> | undefined = undefined;
+  finalizationGate: Promise<void> | undefined = undefined;
+  abortGate: Promise<void> | undefined = undefined;
+  resolutionGate: Promise<void> | undefined = undefined;
+  inspectFailure: unknown = undefined;
+  verifyReplacementFailure: unknown = undefined;
+  finalizationFailure: unknown = undefined;
+  abortFailure: unknown = undefined;
+  resolutionFailure: unknown = undefined;
+  onInspectStarted: (() => void) | undefined = undefined;
+  onVerifyReplacementStarted: (() => void) | undefined = undefined;
+  onFinalizationStarted: (() => void) | undefined = undefined;
+  onAbortStarted: (() => void) | undefined = undefined;
+  onResolutionStarted: (() => void) | undefined = undefined;
   readonly finalizationInputs: Parameters<
     CredentialLifecycleAuthority["finalizeCredentialRevocation"]
   >[0][] = [];
@@ -110,9 +135,16 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     CredentialLifecycleAuthority["resolveCredentialRotation"]
   >[0][] = [];
 
-  inspect(input: Parameters<CredentialLifecycleAuthority["inspect"]>[0]): CredentialAuthorityDecision {
+  async inspect(
+    input: Parameters<CredentialLifecycleAuthority["inspect"]>[0],
+  ): Promise<CredentialAuthorityDecision> {
     this.timeline.push("authority.inspect");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
+    this.onInspectStarted?.();
+    await this.inspectGate;
+    if (this.inspectFailure !== undefined) {
+      throw this.inspectFailure;
+    }
     const decision: CredentialAuthorityDecision = {
       status: this.status,
       metadata: metadata(
@@ -130,11 +162,16 @@ class FakeAuthority implements CredentialLifecycleAuthority {
       : decision;
   }
 
-  verifyReplacement(
+  async verifyReplacement(
     input: Parameters<CredentialLifecycleAuthority["verifyReplacement"]>[0],
-  ): CredentialAuthorityDecision {
+  ): Promise<CredentialAuthorityDecision> {
     this.timeline.push("authority.verifyReplacement");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
+    this.onVerifyReplacementStarted?.();
+    await this.verifyReplacementGate;
+    if (this.verifyReplacementFailure !== undefined) {
+      throw this.verifyReplacementFailure;
+    }
     if (this.status !== "CURRENT") {
       return { status: this.status };
     }
@@ -161,17 +198,22 @@ class FakeAuthority implements CredentialLifecycleAuthority {
       : decision;
   }
 
-  finalizeCredentialRevocation(
+  async finalizeCredentialRevocation(
     input: Parameters<
       CredentialLifecycleAuthority["finalizeCredentialRevocation"]
     >[0],
-  ): boolean {
+  ): Promise<boolean> {
     this.timeline.push("authority.finalizeCredentialRevocation");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
     assert.equal(input.rotationHandle, ROTATION_HANDLE);
     assert.equal(input.currentCredential, REPLACEMENT);
     assert.equal(input.restoreGeneration, 0);
     this.finalizationInputs.push(input);
+    this.onFinalizationStarted?.();
+    await this.finalizationGate;
+    if (this.finalizationFailure !== undefined) {
+      throw this.finalizationFailure;
+    }
     this.pendingRotationPresent = true;
     this.pendingRotationHandle = input.rotationHandle;
     this.pendingRotationPhase = "PENDING_FINALIZE";
@@ -185,16 +227,21 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     return accepted;
   }
 
-  abortCredentialRotation(
+  async abortCredentialRotation(
     input: Parameters<
       CredentialLifecycleAuthority["abortCredentialRotation"]
     >[0],
-  ): boolean {
+  ): Promise<boolean> {
     this.timeline.push("authority.abortCredentialRotation");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
     assert.equal(input.rotationHandle, ROTATION_HANDLE);
     assert.equal(input.restoreGeneration, 0);
     this.abortInputs.push(input);
+    this.onAbortStarted?.();
+    await this.abortGate;
+    if (this.abortFailure !== undefined) {
+      throw this.abortFailure;
+    }
     const decision = this.abortDecision;
     this.abortDecision = undefined;
     const accepted = decision ?? true;
@@ -204,16 +251,21 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     return accepted;
   }
 
-  resolveCredentialRotation(
+  async resolveCredentialRotation(
     input: Parameters<
       CredentialLifecycleAuthority["resolveCredentialRotation"]
     >[0],
-  ): boolean {
+  ): Promise<boolean> {
     this.timeline.push("authority.resolveCredentialRotation");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
     assert.equal(input.rotationHandle, ROTATION_HANDLE);
     assert.equal(input.restoreGeneration, 0);
     this.resolutionInputs.push(input);
+    this.onResolutionStarted?.();
+    await this.resolutionGate;
+    if (this.resolutionFailure !== undefined) {
+      throw this.resolutionFailure;
+    }
     const decision = this.resolutionDecision;
     this.resolutionDecision = undefined;
     const accepted = decision ?? true;
@@ -237,17 +289,174 @@ function lifecycle(
   });
 }
 
-test("expiry uses strict before/at/after boundaries and marks renewal at seven days", () => {
+test("async inspect waits for the Authority ACK before becoming available", async () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  const inspectGate = deferred<void>();
+  const inspectStarted = deferred<void>();
+  authority.inspectGate = inspectGate.promise;
+  authority.onInspectStarted = () => inspectStarted.resolve(undefined);
+  const runner = lifecycle(
+    store,
+    authority,
+    new Date("2026-01-10T00:00:00.000Z"),
+  );
+
+  let settled = false;
+  const resultPromise = runner.inspect(0).then((result) => {
+    settled = true;
+    return result;
+  });
+  await inspectStarted.promise;
+  await Promise.resolve();
+
+  assert.equal(settled, false);
+  assert.equal(runner.state, "PAUSED");
+  assert.deepEqual(store.operations, ["get"]);
+
+  inspectGate.resolve(undefined);
+  const result = await resultPromise;
+  assert.equal(result.status, "AVAILABLE");
+  assert.equal(settled, true);
+});
+
+test("async renewal waits for verify and Finalize ACKs before Keychain follow-up and availability", async () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  const verifyGate = deferred<void>();
+  const verifyStarted = deferred<void>();
+  const finalizationGate = deferred<void>();
+  const finalizationStarted = deferred<void>();
+  authority.verifyReplacementGate = verifyGate.promise;
+  authority.onVerifyReplacementStarted = () => verifyStarted.resolve(undefined);
+  authority.finalizationGate = finalizationGate.promise;
+  authority.onFinalizationStarted = () => finalizationStarted.resolve(undefined);
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+  const input = {
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  };
+
+  const resultPromise = runner.renew(input);
+  await verifyStarted.promise;
+  assert.deepEqual(store.operations, ["get"]);
+  assert.equal(store.value, CURRENT);
+  assert.equal(authority.finalizationInputs.length, 0);
+  assert.equal(runner.state, "PAUSED");
+
+  verifyGate.resolve(undefined);
+  await finalizationStarted.promise;
+  assert.deepEqual(store.operations, ["get", "update"]);
+  assert.equal(store.value, REPLACEMENT);
+  assert.equal(runner.state, "PAUSED");
+
+  let settled = false;
+  void resultPromise.then(() => {
+    settled = true;
+  });
+  await Promise.resolve();
+  assert.equal(settled, false);
+
+  finalizationGate.resolve(undefined);
+  const result = await resultPromise;
+  assert.equal(result.outcome, "RENEWED");
+  assert.equal(result.status, "AVAILABLE");
+});
+
+test("rejected async Authority ACKs fail closed without exposing values or running later operations", async () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  authority.verifyReplacementFailure = new Error("authority unavailable");
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+
+  const result = await runner.renew({
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  });
+
+  assert.deepEqual(result, {
+    outcome: "NOT_RENEWED",
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, CURRENT);
+  assert.deepEqual(store.operations, ["get"]);
+  assert.equal(authority.finalizationInputs.length, 0);
+  assert.equal(JSON.stringify(result).includes(CURRENT), false);
+  assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
+});
+
+test("a rejected async Finalize ACK keeps the replacement pending and unavailable", async () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  authority.finalizationFailure = new Error("finalize unavailable");
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+
+  const result = await runner.renew({
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  });
+
+  assert.deepEqual(result, {
+    outcome: "NOT_RENEWED",
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, REPLACEMENT);
+  assert.equal(authority.finalizationInputs.length, 1);
+  assert.equal(runner.state, "PAUSED");
+  assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
+});
+
+test("async terminal resolution waits for its ACK before leaving the safe boundary", async () => {
+  const store = new FakeStore();
+  store.value = REPLACEMENT;
+  const authority = new FakeAuthority();
+  authority.pendingRotationPresent = true;
+  authority.pendingRotationPhase = "PENDING_FINALIZE";
+  const resolutionGate = deferred<void>();
+  const resolutionStarted = deferred<void>();
+  authority.resolutionGate = resolutionGate.promise;
+  authority.onResolutionStarted = () => resolutionStarted.resolve(undefined);
+  const runner = lifecycle(store, authority, EXPIRES_AT);
+
+  let settled = false;
+  const resultPromise = runner.inspect(0).then((result) => {
+    settled = true;
+    return result;
+  });
+  await resolutionStarted.promise;
+  await Promise.resolve();
+
+  assert.equal(settled, false);
+  assert.equal(runner.state, "PAUSED");
+  assert.equal(authority.finalizationInputs.length, 0);
+  assert.equal(authority.resolutionInputs.length, 1);
+
+  resolutionGate.resolve(undefined);
+  const result = await resultPromise;
+  assert.equal(result.status, "PAUSED");
+  assert.equal(result.reasonCode, "CREDENTIAL_EXPIRED");
+  assert.equal(result.reauthenticationRequired, true);
+});
+
+test("expiry uses strict before/at/after boundaries and marks renewal at seven days", async () => {
   const authority = new FakeAuthority();
   const before = lifecycle(new FakeStore(), authority, new Date("2026-01-23T23:59:59.999Z"));
-  assert.equal(before.inspect(0).status, "AVAILABLE");
-  assert.equal(before.inspect(0).renewalRequired, false);
+  assert.equal((await before.inspect(0)).status, "AVAILABLE");
+  assert.equal((await before.inspect(0)).renewalRequired, false);
 
   const boundary = lifecycle(new FakeStore(), authority, RENEWAL_BOUNDARY);
-  assert.equal(boundary.inspect(0).renewalRequired, true);
+  assert.equal((await boundary.inspect(0)).renewalRequired, true);
 
   const expired = lifecycle(new FakeStore(), authority, EXPIRES_AT);
-  assert.deepEqual(expired.inspect(0), {
+  assert.deepEqual(await expired.inspect(0), {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
     reasonCode: "CREDENTIAL_EXPIRED",
@@ -256,7 +465,7 @@ test("expiry uses strict before/at/after boundaries and marks renewal at seven d
   });
 });
 
-test("revoked, deleted, permission-lost, and generation-mismatched authority results pause", () => {
+test("revoked, deleted, permission-lost, and generation-mismatched authority results pause", async () => {
   for (const status of [
     "REVOKED",
     "RUNNER_DELETED",
@@ -265,39 +474,39 @@ test("revoked, deleted, permission-lost, and generation-mismatched authority res
   ] as const) {
     const authority = new FakeAuthority();
     authority.status = status;
-    const result = lifecycle(new FakeStore(), authority, new Date("2026-01-10T00:00:00.000Z")).inspect(0);
+    const result = await lifecycle(new FakeStore(), authority, new Date("2026-01-10T00:00:00.000Z")).inspect(0);
     assert.equal(result.status, "PAUSED");
     assert.equal(result.reasonCode, "CREDENTIAL_REVOKED");
     assert.equal(result.reauthenticationRequired, true);
   }
 });
 
-test("all protected operation kinds are denied after authority revocation", () => {
+test("all protected operation kinds are denied after authority revocation", async () => {
   const authority = new FakeAuthority();
   authority.status = "REVOKED";
   const runner = lifecycle(new FakeStore(), authority, new Date("2026-01-10T00:00:00.000Z"));
   for (const operation of ["TASK", "RESULT", "EVENT", "ARTIFACT", "GIT_OPERATION_REPORT"] as const) {
-    const decision = runner.authorizeOperation(operation, 0);
+    const decision = await runner.authorizeOperation(operation, 0);
     assert.equal(decision.accepted, false);
     assert.equal(decision.operation, operation);
     assert.equal(decision.status, "PAUSED");
   }
 });
 
-test("a paused lifecycle does not resume when authority becomes current without reauthentication", () => {
+test("a paused lifecycle does not resume when authority becomes current without reauthentication", async () => {
   const authority = new FakeAuthority();
   authority.status = "GENERATION_MISMATCH";
   const runner = lifecycle(new FakeStore(), authority, new Date("2026-01-10T00:00:00.000Z"));
-  assert.equal(runner.inspect(0).status, "PAUSED");
+  assert.equal((await runner.inspect(0)).status, "PAUSED");
 
   authority.status = "CURRENT";
-  const stillPaused = runner.authorizeOperation("TASK", 0);
+  const stillPaused = await runner.authorizeOperation("TASK", 0);
   assert.equal(stillPaused.accepted, false);
   assert.equal(stillPaused.status, "PAUSED");
   assert.equal(stillPaused.reasonCode, "CREDENTIAL_REVOKED");
 });
 
-test("renewal stays paused after revocation conditions clear until reauthentication", () => {
+test("renewal stays paused after revocation conditions clear until reauthentication", async () => {
   for (const status of [
     "REVOKED",
     "RUNNER_DELETED",
@@ -309,10 +518,10 @@ test("renewal stays paused after revocation conditions clear until reauthenticat
     authority.status = status;
     const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
-    assert.equal(runner.inspect(0).status, "PAUSED");
+    assert.equal((await runner.inspect(0)).status, "PAUSED");
     authority.status = "CURRENT";
 
-    const result = runner.renew({
+    const result = await runner.renew({
       metadata: metadata(REPLACEMENT),
       restoreGeneration: 0,
     });
@@ -330,7 +539,7 @@ test("renewal stays paused after revocation conditions clear until reauthenticat
   }
 });
 
-test("temporary access denial can be retried after Keychain get recovers", () => {
+test("temporary access denial can be retried after Keychain get recovers", async () => {
   const store = new FakeStore();
   store.getFailure = {
     ok: false,
@@ -340,14 +549,14 @@ test("temporary access denial can be retried after Keychain get recovers", () =>
   const authority = new FakeAuthority();
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
-  assert.deepEqual(runner.inspect(0), {
+  assert.deepEqual(await runner.inspect(0), {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
     reasonCode: "CREDENTIAL_ACCESS_DENIED",
     renewalRequired: false,
     reauthenticationRequired: false,
   });
-  assert.deepEqual(runner.inspect(0), {
+  assert.deepEqual(await runner.inspect(0), {
     status: "AVAILABLE",
     runnerId: BINDING.runnerId,
     renewalRequired: false,
@@ -356,7 +565,7 @@ test("temporary access denial can be retried after Keychain get recovers", () =>
   assert.deepEqual(store.operations, ["get", "get"]);
 });
 
-test("temporary unavailable renewal update can be retried before expiry", () => {
+test("temporary unavailable renewal update can be retried before expiry", async () => {
   const store = new FakeStore();
   store.updateFailure = {
     ok: false,
@@ -370,7 +579,7 @@ test("temporary unavailable renewal update can be retried before expiry", () => 
     restoreGeneration: 0,
   };
 
-  assert.deepEqual(runner.renew(input), {
+  assert.deepEqual(await runner.renew(input), {
     outcome: "NOT_RENEWED",
     status: "PAUSED",
     runnerId: BINDING.runnerId,
@@ -379,7 +588,7 @@ test("temporary unavailable renewal update can be retried before expiry", () => 
     reauthenticationRequired: false,
   });
   assert.equal(store.value, CURRENT);
-  assert.deepEqual(runner.renew(input), {
+  assert.deepEqual(await runner.renew(input), {
     outcome: "RENEWED",
     automaticResume: false,
     status: "AVAILABLE",
@@ -391,12 +600,12 @@ test("temporary unavailable renewal update can be retried before expiry", () => 
   assert.deepEqual(store.operations, ["get", "update", "get", "update"]);
 });
 
-test("a transient reauthentication failure does not clear a permanent reauthentication boundary", () => {
+test("a transient reauthentication failure does not clear a permanent reauthentication boundary", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.status = "REVOKED";
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
-  assert.equal(runner.inspect(0).reasonCode, "CREDENTIAL_REVOKED");
+  assert.equal((await runner.inspect(0)).reasonCode, "CREDENTIAL_REVOKED");
 
   authority.status = "CURRENT";
   store.getFailure = {
@@ -404,14 +613,14 @@ test("a transient reauthentication failure does not clear a permanent reauthenti
     status: "PAUSED",
     reasonCode: "CREDENTIAL_ACCESS_DENIED",
   };
-  const rejected = runner.reauthenticate({
+  const rejected = await runner.reauthenticate({
     metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
     restoreGeneration: 0,
   });
   assert.equal(rejected.outcome, "REAUTHENTICATION_REJECTED");
   assert.equal(rejected.reasonCode, "CREDENTIAL_ACCESS_DENIED");
 
-  assert.deepEqual(runner.inspect(0), {
+  assert.deepEqual(await runner.inspect(0), {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
     reasonCode: "CREDENTIAL_REVOKED",
@@ -421,22 +630,22 @@ test("a transient reauthentication failure does not clear a permanent reauthenti
   assert.deepEqual(store.operations, ["get", "get"]);
 });
 
-test("old Keychain credential is rejected when authority reports the current credential", () => {
+test("old Keychain credential is rejected when authority reports the current credential", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.current = REPLACEMENT;
-  const result = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z")).inspect(0);
+  const result = await lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z")).inspect(0);
   assert.equal(result.status, "PAUSED");
   assert.equal(result.reasonCode, "CREDENTIAL_REVOKED");
   assert.deepEqual(store.operations, ["get"]);
 });
 
-test("renewal verifies the replacement and atomically updates the Keychain without auto-resume", () => {
+test("renewal verifies the replacement and atomically updates the Keychain without auto-resume", async () => {
   const timeline: string[] = [];
   const store = new FakeStore(timeline);
   const authority = new FakeAuthority(timeline);
   const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
-  const result = runner.renew({ metadata: metadata(REPLACEMENT, new Date("2026-01-24T00:00:00.000Z")), restoreGeneration: 0 });
+  const result = await runner.renew({ metadata: metadata(REPLACEMENT, new Date("2026-01-24T00:00:00.000Z")), restoreGeneration: 0 });
   assert.deepEqual(result, {
     outcome: "RENEWED",
     automaticResume: false,
@@ -456,7 +665,7 @@ test("renewal verifies the replacement and atomically updates the Keychain witho
   ]);
 });
 
-test("renewal does not request old Credential revocation when Keychain update fails", () => {
+test("renewal does not request old Credential revocation when Keychain update fails", async () => {
   const timeline: string[] = [];
   const store = new FakeStore(timeline);
   store.updateFailure = {
@@ -467,7 +676,7 @@ test("renewal does not request old Credential revocation when Keychain update fa
   const authority = new FakeAuthority(timeline);
   const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
 
-  const result = runner.renew({
+  const result = await runner.renew({
     metadata: metadata(REPLACEMENT),
     restoreGeneration: 0,
   });
@@ -491,7 +700,7 @@ test("renewal does not request old Credential revocation when Keychain update fa
   ]);
 });
 
-test("a PREPARED rotation is aborted after a Keychain failure and permits a fresh renewal", () => {
+test("a PREPARED rotation is aborted after a Keychain failure and permits a fresh renewal", async () => {
   const timeline: string[] = [];
   const store = new FakeStore(timeline);
   store.updateFailure = {
@@ -506,7 +715,7 @@ test("a PREPARED rotation is aborted after a Keychain failure and permits a fres
     restoreGeneration: 0,
   };
 
-  const first = runner.renew(input);
+  const first = await runner.renew(input);
   assert.equal(first.outcome, "NOT_RENEWED");
   assert.equal(first.status, "PAUSED");
   assert.equal(first.reasonCode, "CREDENTIAL_UNAVAILABLE");
@@ -520,7 +729,7 @@ test("a PREPARED rotation is aborted after a Keychain failure and permits a fres
   ]);
   assert.equal("currentCredential" in (authority.abortInputs[0] ?? {}), false);
 
-  const second = runner.renew(input);
+  const second = await runner.renew(input);
   assert.equal(second.outcome, "RENEWED");
   assert.equal(second.status, "AVAILABLE");
   assert.equal(store.value, REPLACEMENT);
@@ -540,7 +749,7 @@ test("a PREPARED rotation is aborted after a Keychain failure and permits a fres
   ]);
 });
 
-test("a failed PREPARED abort is retried with the same handle before fresh renewal", () => {
+test("a failed PREPARED abort is retried with the same handle before fresh renewal", async () => {
   const store = new FakeStore();
   store.updateFailure = {
     ok: false,
@@ -555,12 +764,12 @@ test("a failed PREPARED abort is retried with the same handle before fresh renew
     restoreGeneration: 0,
   };
 
-  assert.equal(runner.renew(input).outcome, "NOT_RENEWED");
+  assert.equal((await runner.renew(input)).outcome, "NOT_RENEWED");
   assert.equal(authority.abortInputs.length, 1);
   assert.equal(authority.finalizationInputs.length, 0);
   assert.equal(store.value, CURRENT);
 
-  const retry = runner.renew(input);
+  const retry = await runner.renew(input);
   assert.equal(retry.outcome, "RENEWED");
   assert.equal(authority.abortInputs.length, 2);
   assert.deepEqual(
@@ -570,7 +779,7 @@ test("a failed PREPARED abort is retried with the same handle before fresh renew
   assert.equal(authority.finalizationInputs.length, 1);
 });
 
-test("a recreated lifecycle aborts PREPARED before allowing the old credential to renew", () => {
+test("a recreated lifecycle aborts PREPARED before allowing the old credential to renew", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.pendingRotationPresent = true;
@@ -578,7 +787,7 @@ test("a recreated lifecycle aborts PREPARED before allowing the old credential t
   authority.pendingReplacementCredential = CURRENT;
   const recreated = lifecycle(store, authority, RENEWAL_BOUNDARY);
 
-  const inspected = recreated.inspect(0);
+  const inspected = await recreated.inspect(0);
   assert.deepEqual(inspected, {
     status: "AVAILABLE",
     runnerId: BINDING.runnerId,
@@ -589,7 +798,7 @@ test("a recreated lifecycle aborts PREPARED before allowing the old credential t
   assert.equal(authority.finalizationInputs.length, 0);
   assert.equal(store.value, CURRENT);
 
-  const renewed = recreated.renew({
+  const renewed = await recreated.renew({
     metadata: metadata(REPLACEMENT),
     restoreGeneration: 0,
   });
@@ -597,7 +806,7 @@ test("a recreated lifecycle aborts PREPARED before allowing the old credential t
   assert.equal(authority.finalizationInputs.length, 1);
 });
 
-test("renewal remains paused after revocation failure and retries only the pending request", () => {
+test("renewal remains paused after revocation failure and retries only the pending request", async () => {
   const timeline: string[] = [];
   const store = new FakeStore(timeline);
   const authority = new FakeAuthority(timeline);
@@ -608,7 +817,7 @@ test("renewal remains paused after revocation failure and retries only the pendi
     restoreGeneration: 0,
   };
 
-  assert.deepEqual(runner.renew(input), {
+  assert.deepEqual(await runner.renew(input), {
     outcome: "NOT_RENEWED",
     status: "PAUSED",
     runnerId: BINDING.runnerId,
@@ -617,7 +826,7 @@ test("renewal remains paused after revocation failure and retries only the pendi
     reauthenticationRequired: false,
   });
   assert.equal(store.value, REPLACEMENT);
-  assert.deepEqual(runner.inspect(0), {
+  assert.deepEqual(await runner.inspect(0), {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
     reasonCode: "CREDENTIAL_UNAVAILABLE",
@@ -625,7 +834,7 @@ test("renewal remains paused after revocation failure and retries only the pendi
     reauthenticationRequired: false,
   });
 
-  assert.deepEqual(runner.renew(input), {
+  assert.deepEqual(await runner.renew(input), {
     outcome: "RENEWED",
     automaticResume: false,
     status: "AVAILABLE",
@@ -649,7 +858,7 @@ test("renewal remains paused after revocation failure and retries only the pendi
   ]);
 });
 
-test("renewal requires a valid server rotation handle before updating Keychain", () => {
+test("renewal requires a valid server rotation handle before updating Keychain", async () => {
   const cases: ReadonlyArray<{
     present: boolean;
     value: unknown;
@@ -668,7 +877,7 @@ test("renewal requires a valid server rotation handle before updating Keychain",
     authority.replacementRotationHandle = rotationHandle.value;
     const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
 
-    const result = runner.renew({
+    const result = await runner.renew({
       metadata: metadata(REPLACEMENT),
       restoreGeneration: 0,
     });
@@ -682,7 +891,7 @@ test("renewal requires a valid server rotation handle before updating Keychain",
   }
 });
 
-test("a recreated lifecycle finalizes a durable rotation using the Keychain replacement", () => {
+test("a recreated lifecycle finalizes a durable rotation using the Keychain replacement", async () => {
   const store = new FakeStore();
   store.value = REPLACEMENT;
   const authority = new FakeAuthority();
@@ -693,7 +902,7 @@ test("a recreated lifecycle finalizes a durable rotation using the Keychain repl
     authority,
     new Date("2026-01-10T00:00:00.000Z"),
   );
-  const result = recreated.inspect(0);
+  const result = await recreated.inspect(0);
 
   assert.deepEqual(result, {
     status: "AVAILABLE",
@@ -719,7 +928,7 @@ test("a recreated lifecycle finalizes a durable rotation using the Keychain repl
   assert.equal("metadata" in finalization, false);
 });
 
-test("a restarted finalization failure remains paused and retries the same handle", () => {
+test("a restarted finalization failure remains paused and retries the same handle", async () => {
   const store = new FakeStore();
   store.value = REPLACEMENT;
   const authority = new FakeAuthority();
@@ -731,7 +940,7 @@ test("a restarted finalization failure remains paused and retries the same handl
     authority,
     new Date("2026-01-10T00:00:00.000Z"),
   );
-  assert.deepEqual(firstRestart.inspect(0), {
+  assert.deepEqual(await firstRestart.inspect(0), {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
     reasonCode: "CREDENTIAL_UNAVAILABLE",
@@ -744,7 +953,7 @@ test("a restarted finalization failure remains paused and retries the same handl
     authority,
     new Date("2026-01-10T00:00:00.000Z"),
   );
-  assert.deepEqual(nextLifecycle.inspect(0), {
+  assert.deepEqual(await nextLifecycle.inspect(0), {
     status: "AVAILABLE",
     runnerId: BINDING.runnerId,
     renewalRequired: false,
@@ -757,7 +966,7 @@ test("a restarted finalization failure remains paused and retries the same handl
   );
 });
 
-test("an expired PENDING_FINALIZE replacement uses terminal resolution before PAUSED reauthentication", () => {
+test("an expired PENDING_FINALIZE replacement uses terminal resolution before PAUSED reauthentication", async () => {
   const store = new FakeStore();
   store.value = REPLACEMENT;
   const authority = new FakeAuthority();
@@ -765,7 +974,7 @@ test("an expired PENDING_FINALIZE replacement uses terminal resolution before PA
   authority.pendingRotationPhase = "PENDING_FINALIZE";
   const runner = lifecycle(store, authority, EXPIRES_AT);
 
-  const result = runner.inspect(0);
+  const result = await runner.inspect(0);
   assert.deepEqual(result, {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
@@ -784,7 +993,7 @@ test("an expired PENDING_FINALIZE replacement uses terminal resolution before PA
   assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
 });
 
-test("a missing PENDING_FINALIZE Keychain item uses terminal resolution without a replacement input", () => {
+test("a missing PENDING_FINALIZE Keychain item uses terminal resolution without a replacement input", async () => {
   const store = new FakeStore();
   store.value = undefined;
   const authority = new FakeAuthority();
@@ -792,7 +1001,7 @@ test("a missing PENDING_FINALIZE Keychain item uses terminal resolution without 
   authority.pendingRotationPhase = "PENDING_FINALIZE";
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
-  const result = runner.inspect(0);
+  const result = await runner.inspect(0);
   assert.equal(result.status, "PAUSED");
   assert.equal(result.reasonCode, "CREDENTIAL_NOT_FOUND");
   assert.equal(result.reauthenticationRequired, true);
@@ -801,7 +1010,7 @@ test("a missing PENDING_FINALIZE Keychain item uses terminal resolution without 
   assert.equal(store.value, undefined);
 });
 
-test("permanent authority loss during PENDING_FINALIZE resolves the rotation before reauthentication", () => {
+test("permanent authority loss during PENDING_FINALIZE resolves the rotation before reauthentication", async () => {
   for (const status of [
     "REVOKED",
     "PROJECT_PERMISSION_LOST",
@@ -819,7 +1028,7 @@ test("permanent authority loss during PENDING_FINALIZE resolves the rotation bef
       new Date("2026-01-10T00:00:00.000Z"),
     );
 
-    const result = runner.inspect(0);
+    const result = await runner.inspect(0);
     assert.equal(result.status, "PAUSED");
     assert.equal(result.reasonCode, "CREDENTIAL_REVOKED");
     assert.equal(result.reauthenticationRequired, true);
@@ -828,7 +1037,7 @@ test("permanent authority loss during PENDING_FINALIZE resolves the rotation bef
   }
 });
 
-test("terminal resolution retries the same handle idempotently and never makes the lifecycle available", () => {
+test("terminal resolution retries the same handle idempotently and never makes the lifecycle available", async () => {
   const store = new FakeStore();
   store.value = REPLACEMENT;
   const authority = new FakeAuthority();
@@ -837,14 +1046,14 @@ test("terminal resolution retries the same handle idempotently and never makes t
   authority.resolutionDecision = false;
   const runner = lifecycle(store, authority, EXPIRES_AT);
 
-  const first = runner.inspect(0);
+  const first = await runner.inspect(0);
   assert.equal(first.status, "PAUSED");
   assert.equal(first.reasonCode, "CREDENTIAL_UNAVAILABLE");
   assert.equal(first.reauthenticationRequired, false);
   assert.equal(authority.resolutionInputs.length, 1);
   assert.equal(authority.finalizationInputs.length, 0);
 
-  const second = runner.inspect(0);
+  const second = await runner.inspect(0);
   assert.deepEqual(second, {
     status: "PAUSED",
     runnerId: BINDING.runnerId,
@@ -857,10 +1066,10 @@ test("terminal resolution retries the same handle idempotently and never makes t
     authority.resolutionInputs.map((input) => input.rotationHandle),
     [ROTATION_HANDLE, ROTATION_HANDLE],
   );
-  assert.equal(runner.authorizeOperation("TASK", 0).accepted, false);
+  assert.equal((await runner.authorizeOperation("TASK", 0)).accepted, false);
 });
 
-test("a PENDING_FINALIZE expiry discovered during retry resolves instead of finalizing", () => {
+test("a PENDING_FINALIZE expiry discovered during retry resolves instead of finalizing", async () => {
   const now = new Date(RENEWAL_BOUNDARY);
   const store = new FakeStore();
   const authority = new FakeAuthority();
@@ -871,11 +1080,11 @@ test("a PENDING_FINALIZE expiry discovered during retry resolves instead of fina
     restoreGeneration: 0,
   };
 
-  assert.equal(runner.renew(input).outcome, "NOT_RENEWED");
+  assert.equal((await runner.renew(input)).outcome, "NOT_RENEWED");
   assert.equal(authority.finalizationInputs.length, 1);
   now.setTime(EXPIRES_AT.getTime());
 
-  const retry = runner.renew(input);
+  const retry = await runner.renew(input);
   assert.equal(retry.outcome, "NOT_RENEWED");
   assert.equal(retry.status, "PAUSED");
   assert.equal(retry.reasonCode, "CREDENTIAL_EXPIRED");
@@ -884,7 +1093,7 @@ test("a PENDING_FINALIZE expiry discovered during retry resolves instead of fina
   assert.equal(authority.resolutionInputs.length, 1);
 });
 
-test("recovery fails closed for an absent or invalid handle and mismatched Keychain credential", () => {
+test("recovery fails closed for an absent or invalid handle and mismatched Keychain credential", async () => {
   const cases: ReadonlyArray<{
     handlePresent: boolean;
     handle: unknown;
@@ -925,7 +1134,7 @@ test("recovery fails closed for an absent or invalid handle and mismatched Keych
       new Date("2026-01-25T00:00:00.000Z"),
     );
 
-    const result = runner.inspect(0);
+    const result = await runner.inspect(0);
     assert.equal(result.status, "PAUSED");
     assert.equal(result.reasonCode, recovery.reasonCode);
     assert.equal(authority.finalizationInputs.length, 0);
@@ -933,11 +1142,11 @@ test("recovery fails closed for an absent or invalid handle and mismatched Keych
   }
 });
 
-test("renewal uses Authority metadata when caller metadata dates are altered", () => {
+test("renewal uses Authority metadata when caller metadata dates are altered", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
-  const result = runner.renew({
+  const result = await runner.renew({
     metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
     restoreGeneration: 0,
   });
@@ -948,13 +1157,13 @@ test("renewal uses Authority metadata when caller metadata dates are altered", (
   assert.deepEqual(store.operations, ["get", "update"]);
 });
 
-test("renewal fails closed when Authority replacement metadata is missing or mismatched", () => {
+test("renewal fails closed when Authority replacement metadata is missing or mismatched", async () => {
   for (const replacementMetadata of [undefined, metadata(CURRENT)] as const) {
     const store = new FakeStore();
     const authority = new FakeAuthority();
     authority.replacementMetadata = replacementMetadata;
     const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
-    const result = runner.renew({
+    const result = await runner.renew({
       metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
       restoreGeneration: 0,
     });
@@ -973,7 +1182,7 @@ test("renewal fails closed when Authority replacement metadata is missing or mis
   }
 });
 
-test("reauthentication keeps the Runner ID and never migrates or resumes automatically", () => {
+test("reauthentication keeps the Runner ID and never migrates or resumes automatically", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.status = "REVOKED";
@@ -981,7 +1190,7 @@ test("reauthentication keeps the Runner ID and never migrates or resumes automat
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
   authority.status = "CURRENT";
-  const result = runner.reauthenticate({ metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 0 });
+  const result = await runner.reauthenticate({ metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 0 });
   assert.deepEqual(result, {
     outcome: "REAUTHENTICATED",
     runnerId: BINDING.runnerId,
@@ -993,12 +1202,12 @@ test("reauthentication keeps the Runner ID and never migrates or resumes automat
   assert.equal(runner.runnerId, BINDING.runnerId);
 });
 
-test("reauthentication rejects an unfinished rotation before updating Keychain", () => {
+test("reauthentication rejects an unfinished rotation before updating Keychain", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
-  const result = runner.reauthenticate({
+  const result = await runner.reauthenticate({
     metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
     restoreGeneration: 0,
   });
@@ -1019,7 +1228,7 @@ test("reauthentication rejects an unfinished rotation before updating Keychain",
   assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
 });
 
-test("reauthentication cannot bypass a pending rotation after lifecycle recreation", () => {
+test("reauthentication cannot bypass a pending rotation after lifecycle recreation", async () => {
   const store = new FakeStore();
   store.value = REPLACEMENT;
   const authority = new FakeAuthority();
@@ -1031,7 +1240,7 @@ test("reauthentication cannot bypass a pending rotation after lifecycle recreati
     authority,
     new Date("2026-01-10T00:00:00.000Z"),
   );
-  const result = recreated.reauthenticate({
+  const result = await recreated.reauthenticate({
     metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
     restoreGeneration: 0,
   });
@@ -1045,7 +1254,7 @@ test("reauthentication cannot bypass a pending rotation after lifecycle recreati
   assert.equal(recreated.state, "PAUSED");
 });
 
-test("reauthentication rejects malformed and credential-colliding rotation handles without exposing secrets", () => {
+test("reauthentication rejects malformed and credential-colliding rotation handles without exposing secrets", async () => {
   const cases: ReadonlyArray<unknown> = [
     undefined,
     "",
@@ -1061,7 +1270,7 @@ test("reauthentication rejects malformed and credential-colliding rotation handl
     authority.replacementRotationHandle = rotationHandle;
     const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
-    const result = runner.reauthenticate({
+    const result = await runner.reauthenticate({
       metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
       restoreGeneration: 0,
     });
@@ -1077,16 +1286,16 @@ test("reauthentication rejects malformed and credential-colliding rotation handl
   }
 });
 
-test("reauthentication succeeds without a rotation handle and does not finalize revocation", () => {
+test("reauthentication succeeds without a rotation handle and does not finalize revocation", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.status = "REVOKED";
   authority.replacementRotationHandlePresent = false;
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
-  assert.equal(runner.inspect(0).status, "PAUSED");
+  assert.equal((await runner.inspect(0)).status, "PAUSED");
   authority.status = "CURRENT";
-  const result = runner.reauthenticate({
+  const result = await runner.reauthenticate({
     metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
     restoreGeneration: 0,
   });
@@ -1104,12 +1313,12 @@ test("reauthentication succeeds without a rotation handle and does not finalize 
   assert.equal(runner.runnerId, BINDING.runnerId);
 });
 
-test("reauthentication uses Authority metadata when caller metadata dates are altered", () => {
+test("reauthentication uses Authority metadata when caller metadata dates are altered", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.replacementRotationHandlePresent = false;
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
-  const result = runner.reauthenticate({
+  const result = await runner.reauthenticate({
     metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
     restoreGeneration: 0,
   });
@@ -1120,14 +1329,14 @@ test("reauthentication uses Authority metadata when caller metadata dates are al
   assert.deepEqual(store.operations, ["get", "update"]);
 });
 
-test("reauthentication fails closed when Authority replacement metadata is missing or mismatched", () => {
+test("reauthentication fails closed when Authority replacement metadata is missing or mismatched", async () => {
   for (const replacementMetadata of [undefined, metadata(CURRENT)] as const) {
     const store = new FakeStore();
     const authority = new FakeAuthority();
     authority.replacementRotationHandlePresent = false;
     authority.replacementMetadata = replacementMetadata;
     const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
-    const result = runner.reauthenticate({
+    const result = await runner.reauthenticate({
       metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
       restoreGeneration: 0,
     });
@@ -1146,27 +1355,27 @@ test("reauthentication fails closed when Authority replacement metadata is missi
   }
 });
 
-test("missing Keychain item can be reauthenticated through save, while a failed authority remains paused", () => {
+test("missing Keychain item can be reauthenticated through save, while a failed authority remains paused", async () => {
   const store = new FakeStore();
   store.value = undefined;
   const authority = new FakeAuthority();
   authority.replacementRotationHandlePresent = false;
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
-  const result = runner.reauthenticate({ metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 0 });
+  const result = await runner.reauthenticate({ metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 0 });
   assert.equal(result.outcome, "REAUTHENTICATED");
   assert.equal(result.runnerId, BINDING.runnerId);
   assert.deepEqual(store.operations, ["get", "save"]);
 
   authority.status = "GENERATION_MISMATCH";
-  const rejected = runner.reauthenticate({ metadata: metadata(CURRENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 1 });
+  const rejected = await runner.reauthenticate({ metadata: metadata(CURRENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 1 });
   assert.equal(rejected.outcome, "REAUTHENTICATION_REJECTED");
   assert.equal(rejected.status, "PAUSED");
   assert.equal(rejected.reasonCode, "CREDENTIAL_REVOKED");
 });
 
-test("invalid lifecycle inputs fail closed without exposing input values", () => {
+test("invalid lifecycle inputs fail closed without exposing input values", async () => {
   const runner = lifecycle(new FakeStore(), new FakeAuthority(), new Date("2026-01-10T00:00:00.000Z"));
-  const result = runner.renew({ metadata: { value: "not-a-credential" }, restoreGeneration: 0 });
+  const result = await runner.renew({ metadata: { value: "not-a-credential" }, restoreGeneration: 0 });
   assert.equal(result.outcome, "NOT_RENEWED");
   assert.equal(result.status, "PAUSED");
   assert.equal(result.reasonCode, "CREDENTIAL_UNAVAILABLE");
