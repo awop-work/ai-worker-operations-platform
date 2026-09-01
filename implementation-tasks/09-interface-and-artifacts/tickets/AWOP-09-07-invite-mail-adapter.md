@@ -1,6 +1,6 @@
 # AWOP-09-07: 招待メールAdapterと送信境界
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.5
@@ -70,31 +70,33 @@ PR #66のレビューで、Mail Delivery Recorderが任意かつ記録失敗を�
 
 2026-09-01 UTCのPR #66再レビューで、`sendConfirmationCode()`が呼び出し側の`recipientEmail`を信頼して送信できること、送信済み状態とLockが`InviteLifecycle`インスタンス内のMemoryだけでProcess再起動・複数Instanceを越えていないこと、必須Recorder変更を含むAWOP-02-05専用DB統合10件が未実行であることが指摘された。これは`requirements/02-project-access.md` §4.2の招待先EmailへのCode送信、AWOP-02-06-D0のInvite／Canonical Emailを含むDigest Context、`requirements/09-interface-and-artifacts.md` §15.1／§15.5／§16.1の送信操作Idempotency・狭いPayload・Retry記録に反するため、修正が必要である。
 
-## 再レビュー修正Scope
+## 再レビュー修正Scope（旧記録）
+
+> 2026-09-01の再レビューで、下記のうちProviderへ追加metadataを渡す方針は`requirements/09-interface-and-artifacts.md` §15.5の許可リストに反すると確認された。cross-restart／multi-instanceのProvider重複送信防止は現行要件および元のAWOP-09-07 ACに明示されていないため、このTicketの必須Scopeから外し、将来必要になった場合は要件またはDecisionを先に改訂したうえで別Ticket化する。現在の有効な修正Scopeは、宛先Binding、必須Recorder、狭いProvider Payload、および既存のIntegration／CI確認である。
 
 - `sendConfirmationCode`の宛先は呼び出し側の任意Emailを採用せず、Server-owned Invite RecordまたはAWOP-02-06で承認済みのOpaqueなDelivery ContextからCanonical Emailを解決する。Invite ID／Codeと宛先の不一致を拒否し、Providerへ渡さない
-- Process再起動、複数Instance競合、Recorder失敗後のRetryでもProvider二重送信を防ぐ。Lifecycle内Memory Mapだけに依存せず、Durable Delivery Attempt／OutboxまたはProviderの明示的なIdempotency ContractとStable Idempotency Keyを使う。Key、Recorder、Audit、ErrorへToken／Code／Project Dataを平文で渡さない
+- （撤回）Process再起動、複数Instance競合、Recorder失敗後のRetryでもProvider二重送信を防ぐため、ProviderへStable Idempotency Keyを渡す。これは現行要件§15.5の許可リスト外となるため採用しない
 - 既存AWOP-02-05専用DB Integration 10件を明示opt-inで実行し、Skipを成功扱いにしない
 - `origin/main`（`17d379f`）を最終PR Branchへ統合し、統合後SnapshotでBuild／Lint／Typecheck／Unit Testを再確認する。Developer ID署名、Notarization、Staging環境はこの開発時点の受入条件に含めない
 
 ## 再レビュー修正受け入れ条件
 
 - [x] Server-owned Invite／承認済みDelivery Contextからのみ確認CodeのCanonical Emailを決定し、任意の別宛先ではProvider送信0件で安全に拒否する
-- [x] 新しい`InviteLifecycle` Instance、複数Instanceの競合、Provider送信後のRecorder失敗からのRetryで、同一送信のProvider実行を一件にできる
+- [ ] Provider境界へ`idempotencyKey`などの追加metadataを渡さず、招待先メールアドレス、招待URL、招待Token、確認コードだけを送信する
 - [x] 再送で古い確認Codeを再有効化せず、Payload／Log／Delivery記録／ErrorにProject情報とToken・Code平文を含めない
 - [x] AWOP-02-05専用DB Integration 10件を失敗0、Skip0で実行し、Recorder変更による既存経路の回帰がない
 - [x] `origin/main`統合後のBuild／Lint／Typecheck／Unit Testと`git diff --check`が成功する
 
 ## 再レビュー修正検証
 
-- [x] 対象Unit／Fake Adapter Integrationで宛先Binding、Process再起動相当、複数Instance競合、Provider成功後Recorder失敗を検証する
+- [ ] 対象Unit／Fake Adapter Integrationで宛先Binding、許可Payload境界、Provider成功後Recorder失敗を検証する
 - [x] AWOP-02-05専用DB Integration 10件を明示opt-inで実行し、Fixture Cleanupを確認する
 - [x] 対象Typecheck、対象Lint、`git diff --check`を実行する
 
-## Coordinator再レビュー確認
+## Coordinator再レビュー確認（旧記録・現在は受入保留）
 
-attempt-05の実差分とSummaryを確認した。`sendConfirmationCode()`はProjectContextでServer-owned Inviteを読み、Canonical Emailと任意Claimの不一致をProvider送信前に拒否する。送信済み状態とLockはLifecycle内Memoryへ保持せず、ProviderへStable Idempotency Keyを渡す契約で、Lifecycle再生成、複数Instance競合、Provider成功後のRecorder失敗RetryをUnit／Fake Adapter Integrationで検証している。対象TypeScript、Web TypeScript、対象Lint、Unit 15件、Fake Adapter Integration 5件、`git diff --check`が成功した。
+attempt-05の実差分とSummaryを確認した。`sendConfirmationCode()`はProjectContextでServer-owned Inviteを読み、Canonical Emailと任意Claimの不一致をProvider送信前に拒否する点は確認できた。一方、ProviderへStable Idempotency Keyを渡す契約が要件§15.5の許可Payload境界に反するため、この時点の受入記録は保留とする。
 
 Coordinatorは専用loopback `awop_test`をresetしてMigrationを適用し、`RUN_DATABASE_INTEGRATION=1`でAWOP-02-05 Integration 11件（process-owned smoke 1件、専用DB 10件）を実行した。失敗0、Skip0、Fixture Cleanup完了を確認した。`origin/main`（`17d379f`）統合後の最終Snapshotで、Node 24.14.0による`npm run check`を実行し、Build／Lint／Typecheck／Unit Testは成功した。Unit Testは401件中331件成功、失敗0、Skip70で、Web Buildも成功した。初回の全体Testで検出された過去の未追跡`dist`生成物によるModule解決エラーは、CleanなCompiled Outputで再実行して解消を確認した。最終`git diff --check`も成功した。
 
-attempt-06の`completed` Reportと新規Summaryを確認した。現行の実装／Test差分は前回確認から変わらず、Write Scope内で、対象Typecheck、対象Lint、Unit 15件、Fake Adapter Integration 5件、`git diff --check`が成功している。Coordinator所有の専用DB統合とmain統合後の全体Gateを含め、再レビュー修正の受け入れ条件に未確認項目はない。
+attempt-06の`completed` Reportと新規Summaryを確認した。現行の実装／Test差分は前回確認から変わらず、対象Typecheck、対象Lint、Unit 15件、Fake Adapter Integration 5件、`git diff --check`が成功している。ただしProvider追加metadataの除去と、その後のPayload境界再検証が未完了である。
