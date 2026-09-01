@@ -167,6 +167,12 @@ B-08承認前に時間値を変更せず、実測結果と複数Userの切断、
 
 再見積もり中は既存の採用候補をProduction方式へ昇格させず、該当Runnerを`DISABLED`に保つ。
 
+## Coordinator承認済み決定（2026-09-01）
+
+人間承認により、現在のMacではOS隔離方式を採用しない。OS境界を適用できないRunnerは、Implementation TaskとRepository由来Commandの受領を無効化し、`DISABLED`のままにする。
+
+Developer ID署名とnotarizationはRelease／配布時のGateであり、通常の開発やAWOP-05-08-C1の実装着手条件にはしない。実証可能なmacOS隔離方式またはHostが別途用意され、Worktree外のFile、合成したCredential、子・孫Processの継承を含む拒否Evidenceを確認できた時点で、採用可否を再評価する。
+
 ## 受入判定
 
 P1〜P4の結果は、合成Fixtureによる安全境界の成立範囲を示す。

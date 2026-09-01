@@ -1,0 +1,59 @@
+# AWOP-05-08-I1: Runner Task境界の実経路統合
+
+- 状態：BACKLOG
+- 優先度：P0
+- 見積もり：4人日（AWOP-05-08の未実施親Gateからの統合Follow-up。C0〜C3の標準工数へ二重計上しない）
+- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
+- 対応AC：AC-21、20.1共通安全確認
+- 移管元：AWOP-05-08の実Runner起動経路統合範囲
+- 依存：AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0、AWOP-05-08-C0-R1、AWOP-05-08-C0-R2、AWOP-05-08-C1、AWOP-05-08-C2、AWOP-05-08-C2-R1、AWOP-05-08-C3、AWOP-05-08-C3-R1
+- 実行Wave：W10（05-04〜05-06と05-08-C0〜C3の実装契約が揃った後）
+
+## 目的
+
+AWOP-05-08-C0〜C3の境界Policyを、実際にAI CLIまたはRepository由来Commandを起動するRunnerのTask実行経路へ一度だけ接続し、必要な制限を適用できない場合は子processを開始せず安全停止する。
+
+## Write Scope
+
+- `src/local-runner/main.ts`
+- `src/local-runner/task-execution.ts`（必要な場合の実行境界Composition Module）
+- `tests/unit/awop-05-08-runner-boundary-composition.test.ts`
+- `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
+- `implementation-tasks/summaries/AWOP-05-08-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transport／Session、Journal／Schema／Migration、Git Finalizer、配布物、Developer ID署名、notarization、`package.json`、Ticket statusは変更しない。実行経路の既存契約が別Pathで確定した場合は、READY化前にWrite Scopeを実Pathへ更新する。
+
+## 対象
+
+- [ ] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
+- [ ] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
+- [ ] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
+- [ ] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
+- [ ] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
+
+## 対象外
+
+- 新しいOS隔離方式、Native Host、privileged helper、Network Extensionの選定・実装
+- Developer ID署名、notarization、配布、install／uninstall、実Credential、外部Service接続
+- Credential Store／Keychainのlifecycle
+- Transport、Session、Journal、Checkpoint、Git Finalizerの本体実装
+- C0〜C3のPolicy再実装または既存Policyの別Pathへの複製
+
+## 受け入れ条件
+
+- [ ] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
+- [ ] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
+- [ ] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
+- [ ] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
+- [ ] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
+
+## 検証
+
+- [ ] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
+- [ ] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
+- [ ] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
+- [ ] 対象Typecheck、Lint、`git diff --check`
+
+## 実装メモ
+
+AWOP-05-08-I1は、C0〜C3が提供するPolicyと、AWOP-05-04〜05-06が提供するRunnerの実行契約を接続する統合Ticketである。OS隔離方式をこのTicketで再選定せず、利用可能なCapabilityがなければ安全停止する。Developer ID署名・notarization・配布実機Evidenceは通常開発の着手条件にせず、Release／実macOS試験のAWOP-05-10で扱う。依存する実Task起動契約とWrite Scopeが確定するまでDispatchしない。
