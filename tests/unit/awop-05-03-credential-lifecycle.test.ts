@@ -133,8 +133,14 @@ class FakeAuthority implements CredentialLifecycleAuthority {
         ? {}
         : { metadata: this.replacementMetadata }),
     };
-    return this.replacementRotationHandlePresent
-      ? { ...decision, rotationHandle: this.replacementRotationHandle }
+    const rotationHandlePresent = this.pendingRotationPresent
+      ? this.pendingRotationHandlePresent
+      : this.replacementRotationHandlePresent;
+    const rotationHandle = this.pendingRotationPresent
+      ? this.pendingRotationHandle
+      : this.replacementRotationHandle;
+    return rotationHandlePresent
+      ? { ...decision, rotationHandle }
       : decision;
   }
 
@@ -679,6 +685,7 @@ test("reauthentication keeps the Runner ID and never migrates or resumes automat
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.status = "REVOKED";
+  authority.replacementRotationHandlePresent = false;
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
 
   authority.status = "CURRENT";
@@ -692,6 +699,90 @@ test("reauthentication keeps the Runner ID and never migrates or resumes automat
   });
   assert.equal(store.value, REPLACEMENT);
   assert.equal(runner.runnerId, BINDING.runnerId);
+});
+
+test("reauthentication rejects an unfinished rotation before updating Keychain", () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+
+  const result = runner.reauthenticate({
+    metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
+    restoreGeneration: 0,
+  });
+
+  assert.deepEqual(result, {
+    outcome: "REAUTHENTICATION_REJECTED",
+    runnerId: BINDING.runnerId,
+    status: "PAUSED",
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    automaticResume: false,
+    automaticRunnerMigration: false,
+  });
+  assert.equal(store.value, CURRENT);
+  assert.deepEqual(store.operations, ["get"]);
+  assert.equal(authority.finalizationInputs.length, 0);
+  assert.equal(runner.state, "PAUSED");
+  assert.equal(JSON.stringify(result).includes(CURRENT), false);
+  assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
+});
+
+test("reauthentication cannot bypass a pending rotation after lifecycle recreation", () => {
+  const store = new FakeStore();
+  store.value = REPLACEMENT;
+  const authority = new FakeAuthority();
+  authority.pendingRotationPresent = true;
+  authority.replacementRotationHandlePresent = false;
+
+  const recreated = lifecycle(
+    store,
+    authority,
+    new Date("2026-01-10T00:00:00.000Z"),
+  );
+  const result = recreated.reauthenticate({
+    metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
+    restoreGeneration: 0,
+  });
+
+  assert.equal(result.outcome, "REAUTHENTICATION_REJECTED");
+  assert.equal(result.status, "PAUSED");
+  assert.equal(result.reasonCode, "CREDENTIAL_UNAVAILABLE");
+  assert.equal(store.value, REPLACEMENT);
+  assert.deepEqual(store.operations, ["get"]);
+  assert.equal(authority.finalizationInputs.length, 0);
+  assert.equal(recreated.state, "PAUSED");
+});
+
+test("reauthentication rejects malformed and credential-colliding rotation handles without exposing secrets", () => {
+  const cases: ReadonlyArray<unknown> = [
+    undefined,
+    "",
+    " ",
+    { handle: ROTATION_HANDLE },
+    CURRENT,
+    REPLACEMENT,
+  ];
+
+  for (const rotationHandle of cases) {
+    const store = new FakeStore();
+    const authority = new FakeAuthority();
+    authority.replacementRotationHandle = rotationHandle;
+    const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
+
+    const result = runner.reauthenticate({
+      metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")),
+      restoreGeneration: 0,
+    });
+
+    assert.equal(result.outcome, "REAUTHENTICATION_REJECTED");
+    assert.equal(result.status, "PAUSED");
+    assert.equal(result.reasonCode, "CREDENTIAL_UNAVAILABLE");
+    assert.equal(store.value, CURRENT);
+    assert.deepEqual(store.operations, ["get"]);
+    assert.equal(authority.finalizationInputs.length, 0);
+    assert.equal(JSON.stringify(result).includes(CURRENT), false);
+    assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
+  }
 });
 
 test("reauthentication succeeds without a rotation handle and does not finalize revocation", () => {
@@ -724,6 +815,7 @@ test("reauthentication succeeds without a rotation handle and does not finalize 
 test("reauthentication uses Authority metadata when caller metadata dates are altered", () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
+  authority.replacementRotationHandlePresent = false;
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
   const result = runner.reauthenticate({
     metadata: metadata(REPLACEMENT, new Date("2024-01-01T00:00:00.000Z")),
@@ -740,6 +832,7 @@ test("reauthentication fails closed when Authority replacement metadata is missi
   for (const replacementMetadata of [undefined, metadata(CURRENT)] as const) {
     const store = new FakeStore();
     const authority = new FakeAuthority();
+    authority.replacementRotationHandlePresent = false;
     authority.replacementMetadata = replacementMetadata;
     const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
     const result = runner.reauthenticate({
@@ -765,6 +858,7 @@ test("missing Keychain item can be reauthenticated through save, while a failed 
   const store = new FakeStore();
   store.value = undefined;
   const authority = new FakeAuthority();
+  authority.replacementRotationHandlePresent = false;
   const runner = lifecycle(store, authority, new Date("2026-01-10T00:00:00.000Z"));
   const result = runner.reauthenticate({ metadata: metadata(REPLACEMENT, new Date("2026-01-10T00:00:00.000Z")), restoreGeneration: 0 });
   assert.equal(result.outcome, "REAUTHENTICATED");

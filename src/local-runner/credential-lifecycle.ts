@@ -917,6 +917,28 @@ export class CredentialLifecycle {
       });
     }
 
+    const parsedRotationHandle = parseAuthorityRotationHandle(
+      authority,
+      currentCredential === undefined
+        ? [prepared.replacementCredential]
+        : [currentCredential, prepared.replacementCredential],
+    );
+    if (parsedRotationHandle.kind !== "ABSENT") {
+      const decision = this.paused(
+        parsedRotationHandle.kind === "INVALID"
+          ? parsedRotationHandle.reasonCode
+          : reasonForError(),
+      );
+      return Object.freeze({
+        outcome: "REAUTHENTICATION_REJECTED",
+        runnerId: this.#binding.runnerId,
+        status: decision.status,
+        reasonCode: decision.reasonCode,
+        automaticResume: false,
+        automaticRunnerMigration: false,
+      });
+    }
+
     const replacementMetadata = parseAuthorityReplacementMetadata(
       authority,
       prepared.replacementCredential,

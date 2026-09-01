@@ -47,7 +47,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - `AWOP-02-07`：D0/D1完了、D2はRunner Principal／Binding・Session契約待ち、D3はD2と06／09契約待ち
 - `AWOP-03-01`：D0完了、D1は`AWOP-02-07`完了待ち
-- `AWOP-05-03`：D0/D1/D2/D2-R1完了、D2-R2はPRレビュー追補中、D3は信頼済み署名Host・承認済み実macOS実行条件・Safe Evidence手順待ち
+- `AWOP-05-03`：D0/D1/D2/D2-R1/D2-R2完了、D3は信頼済み署名Host・承認済み実macOS実行条件・Safe Evidence手順待ち
 - `AWOP-09-01`：C0完了、C1は`AWOP-02-07`完了待ち
 - `AWOP-09-10`：C0完了、C1は`AWOP-02-07`完了待ち
 
