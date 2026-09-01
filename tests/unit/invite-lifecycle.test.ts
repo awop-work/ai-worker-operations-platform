@@ -253,15 +253,9 @@ type Harness = {
   deliveryAttempts: InviteMailDeliveryAttempt[];
   materials: Array<{ token: string; tokenHash: string }>;
   authorizationCalls: ProjectAuthorizationRequest[];
-  providerState: MailProviderState;
   setAuditFailure(value: boolean): void;
   setMailFailure(value: boolean): void;
   setDeliveryRecordFailure(value: boolean): void;
-};
-
-type MailProviderState = {
-  sentKeys: Set<string>;
-  confirmationDeliveries: InviteConfirmationCodeMailPayload[];
 };
 
 type HarnessOptions = Readonly<{
@@ -269,7 +263,6 @@ type HarnessOptions = Readonly<{
   roleKey?: "PROJECT_ADMIN" | "MEMBER";
   authorizationProjectId?: string;
   repository?: MemoryInviteRepository;
-  providerState?: MailProviderState;
 }>;
 
 function session(userId = "admin-1"): ProjectAuthorizationSession {
@@ -287,15 +280,9 @@ function createHarness({
   roleKey = "PROJECT_ADMIN",
   authorizationProjectId,
   repository: suppliedRepository,
-  providerState: suppliedProviderState,
 }: HarnessOptions = {}): Harness {
   const clock = createClock();
   const repository = suppliedRepository ?? new MemoryInviteRepository(clock);
-  const providerState =
-    suppliedProviderState ?? {
-      sentKeys: new Set<string>(),
-      confirmationDeliveries: [],
-    };
   const audits: InviteAuditAppendInput[] = [];
   const mails: InviteMailPayload[] = [];
   const confirmationMails: InviteConfirmationCodeMailPayload[] = [];
@@ -371,26 +358,15 @@ function createHarness({
   };
 
   const mailAdapter = {
-    send: async (
-      input: InviteMailPayload,
-      options: { idempotencyKey: string },
-    ): Promise<void> => {
+    send: async (input: InviteMailPayload): Promise<void> => {
       if (mailFailure) throw new Error("mail failure includes invite-token");
-      if (!providerState.sentKeys.has(options.idempotencyKey)) {
-        providerState.sentKeys.add(options.idempotencyKey);
-        mails.push(input);
-      }
+      mails.push(input);
     },
     sendConfirmationCode: async (
       input: InviteConfirmationCodeMailPayload,
-      options: { idempotencyKey: string },
     ): Promise<void> => {
       if (mailFailure) throw new Error("mail failure includes confirmation-code");
-      if (!providerState.sentKeys.has(options.idempotencyKey)) {
-        providerState.sentKeys.add(options.idempotencyKey);
-        confirmationMails.push(input);
-        providerState.confirmationDeliveries.push(input);
-      }
+      confirmationMails.push(input);
     },
   };
 
@@ -423,7 +399,6 @@ function createHarness({
     deliveryAttempts,
     materials,
     authorizationCalls,
-    providerState,
     setAuditFailure: (value) => {
       auditFailure = value;
     },
@@ -618,12 +593,8 @@ test("confirmation-code delivery failure is recorded and retry leaves Invite sta
   assert.equal(harness.repository.get(invite.inviteId)?.version, 0);
 });
 
-test("delivery record failure is surfaced and a restarted lifecycle retries recording without duplicate provider delivery", async () => {
-  const providerState: MailProviderState = {
-    sentKeys: new Set<string>(),
-    confirmationDeliveries: [],
-  };
-  const harness = createHarness({ providerState });
+test("delivery record failure is surfaced and retry re-attempts provider delivery", async () => {
+  const harness = createHarness();
   const invite = await seedInvite(harness);
   const codeInput = {
     projectContext: projectContext(),
@@ -647,55 +618,16 @@ test("delivery record failure is surfaced and a restarted lifecycle retries reco
   assert.equal(harness.confirmationMails.length, 1);
   assert.deepEqual(harness.deliveryAttempts, []);
 
-  const restarted = createHarness({
-    providerState,
-    repository: harness.repository,
-  });
-  await restarted.service.sendConfirmationCode(codeInput);
-  assert.equal(providerState.confirmationDeliveries.length, 1);
-  assert.deepEqual(restarted.deliveryAttempts, [
+  harness.setDeliveryRecordFailure(false);
+  await harness.service.sendConfirmationCode(codeInput);
+  assert.equal(harness.confirmationMails.length, 2);
+  assert.deepEqual(harness.deliveryAttempts, [
     {
       inviteId: invite.inviteId,
       kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
       status: INVITE_MAIL_DELIVERY_SENT,
     },
   ]);
-});
-
-test("stable provider idempotency prevents duplicate delivery across lifecycle instances", async () => {
-  const providerState: MailProviderState = {
-    sentKeys: new Set<string>(),
-    confirmationDeliveries: [],
-  };
-  const first = createHarness({ providerState });
-  const invite = await seedInvite(first);
-  const input = {
-    projectContext: projectContext(),
-    inviteId: invite.inviteId,
-    recipientEmail: invite.recipientEmail,
-    confirmationCode: "0123-4567-89AB",
-  };
-  const second = createHarness({
-    providerState,
-    repository: first.repository,
-  });
-  const third = createHarness({
-    providerState,
-    repository: first.repository,
-  });
-
-  await Promise.all([
-    first.service.sendConfirmationCode(input),
-    second.service.sendConfirmationCode(input),
-    third.service.sendConfirmationCode(input),
-  ]);
-  await second.service.sendConfirmationCode(input);
-
-  assert.equal(providerState.confirmationDeliveries.length, 1);
-  assert.deepEqual(providerState.confirmationDeliveries[0], {
-    recipientEmail: "invitee@example.test",
-    confirmationCode: "0123456789AB",
-  });
 });
 
 test("mail delivery cannot be constructed without a delivery recorder", () => {

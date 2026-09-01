@@ -31,11 +31,6 @@ type MailHarness = Readonly<{
   setDeliveryRecordFailure(value: boolean): void;
 }>;
 
-type SharedProviderState = {
-  sentKeys: Set<string>;
-  confirmationDeliveries: InviteConfirmationCodeMailPayload[];
-};
-
 const inviteProjectContext = createProjectContext("project-integration");
 const inviteNow = new Date("2026-08-31T00:00:00.000Z");
 const inviteRecord: InviteRecord = Object.freeze({
@@ -53,12 +48,7 @@ const inviteRecord: InviteRecord = Object.freeze({
   updatedAt: new Date("2026-08-31T00:00:00.000Z"),
 });
 
-function createHarness(
-  providerState: SharedProviderState = {
-    sentKeys: new Set<string>(),
-    confirmationDeliveries: [],
-  },
-): MailHarness {
+function createHarness(): MailHarness {
   const confirmationMails: InviteConfirmationCodeMailPayload[] = [];
   const deliveryAttempts: InviteMailDeliveryAttempt[] = [];
   const repositoryCalls: string[] = [];
@@ -66,22 +56,17 @@ function createHarness(
   let deliveryRecordFailure = false;
 
   const mailAdapter: InviteMailAdapter = {
-    send: async (_input, _options) => {
+    send: async (_input) => {
       throw new Error("invitation sender is not used by this scenario");
     },
     sendConfirmationCode: async (
       input: InviteConfirmationCodeMailPayload,
-      options: { idempotencyKey: string },
     ): Promise<void> => {
       if (failuresRemaining > 0) {
         failuresRemaining -= 1;
         throw new Error("provider failure includes the transient code");
       }
-      if (!providerState.sentKeys.has(options.idempotencyKey)) {
-        providerState.sentKeys.add(options.idempotencyKey);
-        confirmationMails.push(input);
-        providerState.confirmationDeliveries.push(input);
-      }
+      confirmationMails.push(input);
     },
   };
 
@@ -270,7 +255,7 @@ test("provider failure and retry are recorded without reviving the old code or m
   assert.deepEqual(harness.repositoryCalls, ["read", "read"]);
 });
 
-test("delivery record failure is surfaced and retry does not duplicate provider delivery", async () => {
+test("delivery record failure is surfaced and retry re-attempts provider delivery", async () => {
   const harness = createHarness();
   harness.setDeliveryRecordFailure(true);
 
@@ -290,7 +275,7 @@ test("delivery record failure is surfaced and retry does not duplicate provider 
 
   harness.setDeliveryRecordFailure(false);
   await harness.service.sendConfirmationCode(codeInput);
-  assert.equal(harness.confirmationMails.length, 1);
+  assert.equal(harness.confirmationMails.length, 2);
   assert.deepEqual(harness.deliveryAttempts, [
     {
       inviteId: "invite-integration-1",
@@ -299,26 +284,4 @@ test("delivery record failure is surfaced and retry does not duplicate provider 
     },
   ]);
   assert.deepEqual(harness.repositoryCalls, ["read", "read"]);
-});
-
-test("the stable provider key deduplicates concurrent and restarted lifecycle instances", async () => {
-  const providerState: SharedProviderState = {
-    sentKeys: new Set<string>(),
-    confirmationDeliveries: [],
-  };
-  const first = createHarness(providerState);
-  const second = createHarness(providerState);
-
-  await Promise.all([
-    first.service.sendConfirmationCode(codeInput),
-    second.service.sendConfirmationCode(codeInput),
-  ]);
-  await second.service.sendConfirmationCode(codeInput);
-
-  assert.deepEqual(providerState.confirmationDeliveries, [
-    {
-      recipientEmail: "invitee@example.test",
-      confirmationCode: "ABCDEFGHJKMN",
-    },
-  ]);
 });

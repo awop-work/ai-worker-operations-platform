@@ -168,28 +168,13 @@ export type InviteConfirmationCodeMailPayload = Readonly<{
 }>;
 
 /**
- * The provider boundary must honor this key as its idempotency identity. The
- * key is deliberately separate from the mail payload so the provider gets no
- * Project data or additional delivery metadata in the approved fields.
- */
-export type InviteMailDeliveryOptions = Readonly<{
-  idempotencyKey: string;
-}>;
-
-/**
  * Mail is deliberately a narrow boundary: no Project ID, name, or payload.
- * The provider must implement idempotency for the stable key supplied in the
- * second argument. Confirmation-code delivery remains optional for
- * invitation-only providers.
+ * Confirmation-code delivery remains optional for invitation-only providers.
  */
 export interface InviteMailAdapter {
-  send(
-    input: InviteMailPayload,
-    options: InviteMailDeliveryOptions,
-  ): PromiseLike<void> | void;
+  send(input: InviteMailPayload): PromiseLike<void> | void;
   sendConfirmationCode?(
     input: InviteConfirmationCodeMailPayload,
-    options: InviteMailDeliveryOptions,
   ): PromiseLike<void> | void;
 }
 
@@ -835,21 +820,6 @@ function validateInviteUrl(value: unknown): string {
     throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
   }
   return value;
-}
-
-function mailDeliveryKey(
-  kind: InviteMailDeliveryKind,
-  inviteId: string,
-  material: string,
-): string {
-  return createHash("sha256")
-    .update("awop-invite-mail-delivery:", "utf8")
-    .update(kind, "utf8")
-    .update("\u0000", "utf8")
-    .update(inviteId, "utf8")
-    .update("\u0000", "utf8")
-    .update(material, "utf8")
-    .digest("hex");
 }
 
 function validAuthorization(
@@ -1616,11 +1586,6 @@ export class InviteLifecycle {
   }
 
   private async sendMail(record: InviteRecord, token: string): Promise<void> {
-    const deliveryKey = mailDeliveryKey(
-      INVITE_MAIL_DELIVERY_INVITATION,
-      record.inviteId,
-      record.tokenHash,
-    );
     let inviteUrl: string;
     try {
       inviteUrl = validateInviteUrl(
@@ -1641,11 +1606,8 @@ export class InviteLifecycle {
       inviteUrl,
       token,
     });
-    const deliveryOptions = Object.freeze({
-      idempotencyKey: deliveryKey,
-    });
     try {
-      await this.mailAdapter.send(payload, deliveryOptions);
+      await this.mailAdapter.send(payload);
     } catch {
       await this.recordMailDelivery({
         inviteId: record.inviteId,
@@ -1664,11 +1626,6 @@ export class InviteLifecycle {
   private async sendConfirmationCodeMail(
     input: PreparedConfirmationCodeDelivery,
   ): Promise<void> {
-    const deliveryKey = mailDeliveryKey(
-      INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-      input.inviteId,
-      input.confirmationCode,
-    );
     let sendConfirmationCode: InviteMailAdapter["sendConfirmationCode"];
     try {
       sendConfirmationCode = this.mailAdapter.sendConfirmationCode;
@@ -1693,11 +1650,8 @@ export class InviteLifecycle {
       recipientEmail: input.recipientEmail,
       confirmationCode: input.confirmationCode,
     });
-    const deliveryOptions = Object.freeze({
-      idempotencyKey: deliveryKey,
-    });
     try {
-      await sendConfirmationCode.call(this.mailAdapter, payload, deliveryOptions);
+      await sendConfirmationCode.call(this.mailAdapter, payload);
     } catch {
       await this.recordMailDelivery({
         inviteId: input.inviteId,
