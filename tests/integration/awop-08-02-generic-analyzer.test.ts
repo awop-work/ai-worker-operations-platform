@@ -39,6 +39,7 @@ function runFixtureGit(args: readonly string[], cwd: string): string {
 
 const LARGE_TREE_ENTRY_COUNT = 12_000;
 const LARGE_PATH_SUFFIX = "x".repeat(88);
+const MANY_NORMAL_FILE_COUNT = 2_048;
 
 function largeSymlinkName(prefix: "base" | "target", index: number): string {
   return `${prefix}-${index.toString().padStart(5, "0")}-${LARGE_PATH_SUFFIX}`;
@@ -290,6 +291,56 @@ test("handles Git tree and diff output above the default child-process buffer", 
   }
 });
 
+test("classifies many normal files through a bounded Git object batch", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-many-files-"));
+  try {
+    runFixtureGit(["init", "-q"], root);
+    runFixtureGit(["checkout", "-qb", "main"], root);
+    const filesRoot = join(root, "files");
+    mkdirSync(filesRoot, { recursive: true });
+    for (let index = 0; index < MANY_NORMAL_FILE_COUNT; index += 1) {
+      writeFileSync(
+        join(filesRoot, `normal-${index.toString().padStart(4, "0")}.txt`),
+        "normal fixture\n",
+        "utf8",
+      );
+    }
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "many normal files fixture",
+      ],
+      root,
+    );
+
+    const result = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha: runFixtureGit(["rev-parse", "HEAD"], root),
+    });
+
+    assert.equal(result.directories.length, 1);
+    assert.equal(result.files.length, MANY_NORMAL_FILE_COUNT);
+    assert.equal(result.changeProposals.length, MANY_NORMAL_FILE_COUNT + 1);
+    assert.deepEqual(result.unsupportedFormats, []);
+    assert.deepEqual(result.unconfirmedItems, []);
+    assert.equal(result.files[0]?.path, "files/normal-0000.txt");
+    assert.equal(
+      result.files.at(-1)?.path,
+      `files/normal-${(MANY_NORMAL_FILE_COUNT - 1)
+        .toString()
+        .padStart(4, "0")}.txt`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("classifies a Git blob larger than the child-process default buffer", () => {
   const root = mkdtempSync(join(tmpdir(), "awop-08-02-large-blob-"));
   try {
@@ -428,6 +479,57 @@ test("switches from full initial analysis to the specified Git diff", () => {
         analysisMode: "INCREMENTAL",
       }),
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("does not use the current Worktree when analyzing a historical commit", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-historical-"));
+  try {
+    runFixtureGit(["init", "-q"], root);
+    runFixtureGit(["checkout", "-qb", "main"], root);
+    writeFileSync(join(root, "historical.txt"), "historical fixture\n", "utf8");
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "historical fixture",
+      ],
+      root,
+    );
+    const historicalCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    writeFileSync(join(root, "current.txt"), "current fixture\n", "utf8");
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "current fixture",
+      ],
+      root,
+    );
+    rmSync(join(root, "historical.txt"));
+    symlinkSync("current.txt", join(root, "historical.txt"));
+
+    const result = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha: historicalCommitSha,
+    });
+
+    assert.deepEqual(result.files.map(({ path }) => path), ["historical.txt"]);
+    assert.deepEqual(result.unsupportedFormats, []);
+    assert.deepEqual(result.unconfirmedItems, []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

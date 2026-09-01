@@ -1,6 +1,6 @@
 # AWOP-08-02-C0: Generic Analyzer共通Interface・Directory/File解析
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
@@ -62,11 +62,15 @@ PR #65の再レビューで、通常Fileを多数含むRepositoryでFileごと�
 
 ## レビュー修正受け入れ条件
 
-- [ ] 通常Fileを多数含む初期解析がFileごとの無制限なGit／Shell子Process起動に依存せず、Blob読取りを有限・実用的な境界で処理できる
-- [ ] 明示された過去Commitを解析するとき、現在Worktreeの同一Pathがsymlink、読取不能、または別形式へ変わっていても、Commit内のBlobを誤って`UNREADABLE_FILE`へ変換しない
-- [ ] 既存のSecret非開示、Path正規化、安定順序、bounded出力の条件を維持する
+- [x] 通常Fileを多数含む初期解析がFileごとの無制限なGit／Shell子Process起動に依存せず、Blob読取りを有限・実用的な境界で処理できる
+- [x] 明示された過去Commitを解析するとき、現在Worktreeの同一Pathがsymlink、読取不能、または別形式へ変わっていても、Commit内のBlobを誤って`UNREADABLE_FILE`へ変換しない
+- [x] 既存のSecret非開示、Path正規化、安定順序、bounded出力の条件を維持する
 
 ## レビュー修正検証
 
-- [ ] Unit／local Git Integrationで通常File大量入力の処理と過去Commit固定解析を検証する
-- [ ] 対象Typecheck、対象Lint、`git diff --check`を実行する
+- [x] Unit／local Git Integrationで通常File大量入力の処理と過去Commit固定解析を検証する
+- [x] 対象Typecheck、対象Lint、`git diff --check`を実行する
+
+## 再レビュー受入記録
+
+Coordinatorがattempt-05の実差分、Summary、レビュー修正Acceptance Criteriaを確認した。通常FileのBlob分類は`git cat-file --batch`へ集約され、重複Blob要求を除去し、先頭8KiBの分類と固定Statusだけを扱う有限ストリームになっている。明示Commitが現在Worktree `HEAD`と異なる場合はWorktree Pathの読取状態を参照しない。通常File 2,048件および過去Commitの同一Pathを現Worktreeでsymlinkへ変更した回帰を含むUnit／local Git Integration（6／9件）、変更Source strict TypeScript、spikes TypeScript、Web TypeScript、対象ESLint、`git diff --check`が成功した。C1のGit type change（`T`）分類は対象外として未変更である。

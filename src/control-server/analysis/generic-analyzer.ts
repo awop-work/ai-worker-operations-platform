@@ -200,6 +200,150 @@ const ANALYZER_INPUT_FIELDS = new Set([
   "targetCommitSha",
 ]);
 
+type GenericGitBlobClassification = "BINARY" | "TEXT" | "UNCONFIRMED";
+
+/**
+ * The helper consumes Git's batch stream without materializing Blob contents.
+ * Object IDs are supplied on stdin, one per line, and only fixed status values
+ * are written to stdout. The parent process therefore has a bounded output
+ * regardless of the size or count of the requested Blobs.
+ */
+const GIT_BATCH_CLASSIFICATION_SCRIPT = String.raw`
+const { spawn } = require("node:child_process");
+
+const MAX_PREFIX = ${MAX_BLOB_CLASSIFICATION_PREFIX_BYTES};
+const inputChunks = [];
+process.stdin.on("data", (chunk) => inputChunks.push(chunk));
+process.stdin.on("end", () => {
+  const requested = Buffer.concat(inputChunks)
+    .toString("ascii")
+    .split("\n")
+    .filter((value) => value.length > 0);
+  const git = spawn("git", ["cat-file", "--batch"], {
+    cwd: process.cwd(),
+    env: process.env,
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const statuses = [];
+  let buffer = Buffer.alloc(0);
+  let requestIndex = 0;
+  let state = { kind: "HEADER" };
+  let failed = false;
+
+  const fail = () => {
+    if (failed) return;
+    failed = true;
+    git.kill();
+    process.exitCode = 1;
+  };
+
+  const consume = () => {
+    while (!failed) {
+      if (state.kind === "HEADER") {
+        const newline = buffer.indexOf(10);
+        if (newline < 0) return;
+        const header = buffer.subarray(0, newline).toString("ascii");
+        buffer = buffer.subarray(newline + 1);
+        const fields = header.split(" ");
+        const expectedObjectId = requested[requestIndex];
+        if (expectedObjectId === undefined) {
+          fail();
+          return;
+        }
+        if (
+          fields.length === 2 &&
+          fields[0] === expectedObjectId &&
+          fields[1] === "missing"
+        ) {
+          statuses.push("UNCONFIRMED");
+          requestIndex += 1;
+          continue;
+        }
+        if (
+          fields.length !== 3 ||
+          fields[0] !== expectedObjectId ||
+          fields[1] !== "blob" ||
+          !/^\d+$/.test(fields[2])
+        ) {
+          fail();
+          return;
+        }
+        const size = BigInt(fields[2]);
+        state = {
+          kind: "CONTENT",
+          remaining: size,
+          prefixRemaining: size < BigInt(MAX_PREFIX) ? size : BigInt(MAX_PREFIX),
+          binary: false,
+        };
+      }
+
+      if (state.kind !== "CONTENT") continue;
+      if (state.remaining > 0n) {
+        if (buffer.length === 0) return;
+        const chunkLength =
+          state.remaining > BigInt(buffer.length)
+            ? buffer.length
+            : Number(state.remaining);
+        const prefixLength =
+          state.prefixRemaining > BigInt(chunkLength)
+            ? chunkLength
+            : Number(state.prefixRemaining);
+        if (
+          prefixLength > 0 &&
+          buffer.subarray(0, prefixLength).includes(0)
+        ) {
+          state.binary = true;
+        }
+        state.remaining -= BigInt(chunkLength);
+        state.prefixRemaining -= BigInt(prefixLength);
+        buffer = buffer.subarray(chunkLength);
+        if (state.remaining > 0n) continue;
+      }
+
+      if (buffer.length === 0) return;
+      if (buffer[0] !== 10) {
+        fail();
+        return;
+      }
+      buffer = buffer.subarray(1);
+      statuses.push(state.binary ? "BINARY" : "TEXT");
+      requestIndex += 1;
+      state = { kind: "HEADER" };
+    }
+  };
+
+  git.stdout.on("data", (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    consume();
+  });
+  git.stdout.on("end", () => {
+    consume();
+    if (
+      !failed &&
+      (requestIndex !== requested.length ||
+        state.kind !== "HEADER" ||
+        buffer.length !== 0)
+    ) {
+      fail();
+    }
+  });
+  git.on("error", fail);
+  git.on("close", (code) => {
+    if (
+      failed ||
+      code !== 0 ||
+      requestIndex !== requested.length ||
+      statuses.length !== requested.length
+    ) {
+      process.exitCode = 1;
+      return;
+    }
+    process.stdout.write(statuses.join("\n") + "\n");
+  });
+  git.stdin.end(requested.join("\n") + "\n");
+});
+`;
+
 function fail(code: GenericAnalyzerErrorCode): never {
   throw new GenericAnalyzerError(code);
 }
@@ -449,6 +593,80 @@ function runGit(
     if (error instanceof GenericAnalyzerError) throw error;
     return fail(GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE);
   }
+}
+
+function isGenericGitBlobClassification(
+  value: string,
+): value is GenericGitBlobClassification {
+  return value === "BINARY" || value === "TEXT" || value === "UNCONFIRMED";
+}
+
+/**
+ * Classify all regular-file objects through one bounded streaming batch.
+ * Duplicate object IDs are requested once because Git trees commonly share
+ * identical Blobs across paths.
+ */
+function readDefaultGitBlobClassifications(
+  repositoryRoot: string,
+  entries: readonly GenericGitTreeEntry[],
+): ReadonlyMap<string, GenericGitBlobClassification> | undefined {
+  const objectIds = [
+    ...new Set(
+      entries
+        .filter((entry) => entry.entryKind === "FILE")
+        .map((entry) => entry.objectId),
+    ),
+  ];
+  if (objectIds.length === 0) return new Map();
+
+  const request = `${objectIds.join("\n")}\n`;
+  if (Buffer.byteLength(request, "ascii") > MAX_GIT_OUTPUT_BYTES) {
+    return undefined;
+  }
+
+  let result: ReturnType<typeof spawnSync>;
+  try {
+    result = spawnSync(
+      process.execPath,
+      ["-e", GIT_BATCH_CLASSIFICATION_SCRIPT],
+      {
+        cwd: repositoryRoot,
+        env: GIT_ENV,
+        input: request,
+        encoding: "utf8",
+        maxBuffer: MAX_GIT_OUTPUT_BYTES,
+        stdio: ["pipe", "pipe", "pipe"],
+      },
+    );
+  } catch {
+    return undefined;
+  }
+  if (
+    result.error !== undefined ||
+    result.status !== 0 ||
+    typeof result.stdout !== "string" ||
+    !result.stdout.endsWith("\n")
+  ) {
+    return undefined;
+  }
+
+  const statuses = result.stdout.slice(0, -1).split("\n");
+  if (statuses.length !== objectIds.length) {
+    return undefined;
+  }
+
+  const classifications = new Map<
+    string,
+    GenericGitBlobClassification
+  >();
+  for (const [index, objectId] of objectIds.entries()) {
+    const status = statuses[index];
+    if (status === undefined || !isGenericGitBlobClassification(status)) {
+      return undefined;
+    }
+    classifications.set(objectId, status);
+  }
+  return classifications;
 }
 
 function parseSingleLineOutput(
@@ -739,68 +957,12 @@ function readBlobSize(
   }
 }
 
-/**
- * Read only the bounded classification prefix from a Git Blob.
- *
- * The default Git runner pipes Blob output through a fixed `head -c` bound
- * instead of a child-process string buffer. A large Blob is therefore never
- * materialized in memory or written in full by the analyzer. Injected runners
- * are retained for deterministic unit tests and are sliced before
- * classification.
- */
-function readDefaultGitBlobPrefix(
-  repositoryRoot: string,
-  objectId: string,
-  blobSize: bigint,
-): Uint8Array | undefined {
-  try {
-    const prefixLength =
-      blobSize > BigInt(MAX_BLOB_CLASSIFICATION_PREFIX_BYTES)
-        ? MAX_BLOB_CLASSIFICATION_PREFIX_BYTES
-        : Number(blobSize);
-    const result = spawnSync(
-      "/bin/sh",
-      [
-        "-c",
-        'git cat-file blob "$1" | head -c "$2"',
-        "awop-generic-analyzer",
-        objectId,
-        String(prefixLength),
-      ],
-      {
-        cwd: repositoryRoot,
-        env: GIT_ENV,
-        encoding: "buffer",
-        // The pipe terminates the Blob at the bounded prefix. Keep stderr
-        // bounded for the same failure-safe process boundary used by tree
-        // and diff commands.
-        maxBuffer: MAX_GIT_OUTPUT_BYTES,
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    if (
-      result.error !== undefined ||
-      result.status !== 0 ||
-      !Buffer.isBuffer(result.stdout)
-    ) {
-      return undefined;
-    }
-    return result.stdout;
-  } catch {
-    return undefined;
-  }
-}
-
 function readBlobPrefixForClassification(
   runner: GenericAnalyzerGitRunner,
   repositoryRoot: string,
   objectId: string,
   blobSize: bigint,
 ): Uint8Array | undefined {
-  if (runner === defaultGitRunner) {
-    return readDefaultGitBlobPrefix(repositoryRoot, objectId, blobSize);
-  }
-
   try {
     const blob = runGit(
       runner,
@@ -835,9 +997,14 @@ function inspectEntries(
   entries: readonly GenericGitTreeEntry[],
   repositoryRoot: string,
   runner: GenericAnalyzerGitRunner,
+  checkWorktree: boolean,
 ): GenericAnalyzerMetadata {
   const unsupportedFormats: GenericAnalyzerUnsupportedFormatEntry[] = [];
   const unconfirmedItems: GenericAnalyzerUnconfirmedItem[] = [];
+  const defaultClassifications =
+    runner === defaultGitRunner
+      ? readDefaultGitBlobClassifications(repositoryRoot, entries)
+      : undefined;
 
   for (const entry of entries) {
     if (entry.entryKind === "DIRECTORY") continue;
@@ -852,37 +1019,58 @@ function inspectEntries(
       continue;
     }
 
-    const blobSize = readBlobSize(
-      runner,
-      repositoryRoot,
-      entry.objectId,
-    );
-    const blobPrefix =
-      blobSize === undefined
-        ? undefined
-        : readBlobPrefixForClassification(
-            runner,
-            repositoryRoot,
-            entry.objectId,
-            blobSize,
-          );
-    if (
-      blobSize === undefined ||
-      blobPrefix === undefined ||
-      isUnreadableWorktreeFile(repositoryRoot, entry.path)
-    ) {
+    let fileUnconfirmed = false;
+    if (runner === defaultGitRunner) {
+      const classification = defaultClassifications?.get(entry.objectId);
+      if (
+        classification === undefined ||
+        classification === "UNCONFIRMED"
+      ) {
+        fileUnconfirmed = true;
+      }
+      if (classification === "BINARY") {
+        unsupportedFormats.push(
+          Object.freeze({
+            path: entry.path,
+            format: "BINARY",
+          }),
+        );
+      }
+    } else {
+      const blobSize = readBlobSize(
+        runner,
+        repositoryRoot,
+        entry.objectId,
+      );
+      const blobPrefix =
+        blobSize === undefined
+          ? undefined
+          : readBlobPrefixForClassification(
+              runner,
+              repositoryRoot,
+              entry.objectId,
+              blobSize,
+            );
+      if (blobSize === undefined || blobPrefix === undefined) {
+        fileUnconfirmed = true;
+      }
+      if (blobPrefix !== undefined && blobPrefix.includes(0)) {
+        unsupportedFormats.push(
+          Object.freeze({
+            path: entry.path,
+            format: "BINARY",
+          }),
+        );
+      }
+    }
+    if (checkWorktree && isUnreadableWorktreeFile(repositoryRoot, entry.path)) {
+      fileUnconfirmed = true;
+    }
+    if (fileUnconfirmed) {
       unconfirmedItems.push(
         Object.freeze({
           path: entry.path,
           reason: "UNREADABLE_FILE",
-        }),
-      );
-    }
-    if (blobPrefix !== undefined && blobPrefix.includes(0)) {
-      unsupportedFormats.push(
-        Object.freeze({
-          path: entry.path,
-          format: "BINARY",
         }),
       );
     }
@@ -982,6 +1170,24 @@ function resolveCommitSha(
   );
 }
 
+function resolveOptionalCommitSha(
+  runner: GenericAnalyzerGitRunner,
+  repositoryRoot: string,
+  revision: string,
+): string | undefined {
+  try {
+    return resolveCommitSha(runner, repositoryRoot, revision);
+  } catch (error) {
+    if (
+      error instanceof GenericAnalyzerError &&
+      error.code === GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE
+    ) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 function resolveTreeSha(
   runner: GenericAnalyzerGitRunner,
   repositoryRoot: string,
@@ -1049,13 +1255,22 @@ function analyzeWithRunner(
     repositoryRoot,
     baseRevision,
   );
+  const worktreeCommitSha =
+    baseRevision === "HEAD"
+      ? baseCommitSha
+      : resolveOptionalCommitSha(runner, repositoryRoot, "HEAD");
 
   if (analysisMode === "INITIAL") {
     const gitTreeSha = resolveTreeSha(runner, repositoryRoot, baseCommitSha);
     const entries = readGitTree(runner, repositoryRoot, baseCommitSha);
     const directories = asDirectoryEntries(entries);
     const files = asFileEntries(entries);
-    const metadata = inspectEntries(entries, repositoryRoot, runner);
+    const metadata = inspectEntries(
+      entries,
+      repositoryRoot,
+      runner,
+      baseCommitSha === worktreeCommitSha,
+    );
     const gitTree = Object.freeze({
       commitSha: baseCommitSha,
       treeSha: gitTreeSha,
@@ -1084,11 +1299,10 @@ function analyzeWithRunner(
     parsedInput.targetCommitSha === undefined
       ? "HEAD"
       : parseRevision(parsedInput.targetCommitSha);
-  const targetCommitSha = resolveCommitSha(
-    runner,
-    repositoryRoot,
-    targetRevision,
-  );
+  const targetCommitSha =
+    targetRevision === "HEAD" && worktreeCommitSha !== undefined
+      ? worktreeCommitSha
+      : resolveCommitSha(runner, repositoryRoot, targetRevision);
   const gitTreeSha = resolveTreeSha(runner, repositoryRoot, targetCommitSha);
   const baseEntries = readGitTree(runner, repositoryRoot, baseCommitSha);
   const entries = readGitTree(runner, repositoryRoot, targetCommitSha);
@@ -1112,7 +1326,12 @@ function analyzeWithRunner(
   const analyzedEntries = entriesForDiff(changes, baseEntries, entries);
   const directories = asDirectoryEntries(analyzedEntries);
   const files = asFileEntries(analyzedEntries);
-  const metadata = inspectEntries(analyzedEntries, repositoryRoot, runner);
+  const metadata = inspectEntries(
+    analyzedEntries,
+    repositoryRoot,
+    runner,
+    targetCommitSha === worktreeCommitSha,
+  );
   const gitTree = Object.freeze({
     commitSha: targetCommitSha,
     treeSha: gitTreeSha,
