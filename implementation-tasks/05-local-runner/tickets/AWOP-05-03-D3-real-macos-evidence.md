@@ -1,6 +1,6 @@
 # AWOP-05-03-D3: 実macOS Keychain Evidence
 
-- 状態：TODO
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6、`requirements/10-deployment-and-quality.md` 18.1、`requirements/13-decisions.md` B-06

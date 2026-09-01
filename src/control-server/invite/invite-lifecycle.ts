@@ -88,7 +88,8 @@ export type InviteLifecycleField =
   | "expectedVersion"
   | "tokenHash"
   | "actorId"
-  | "restoreGeneration";
+  | "restoreGeneration"
+  | "confirmationCode";
 
 const ERROR_MESSAGES: Readonly<Record<InviteLifecycleErrorCode, string>> = {
   [INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE]:
@@ -161,12 +162,51 @@ export type InviteMailPayload = Readonly<{
   token: string;
 }>;
 
-/** Mail is deliberately a narrow boundary: no Project ID, name, or payload. */
+export type InviteConfirmationCodeMailPayload = Readonly<{
+  recipientEmail: string;
+  confirmationCode: string;
+}>;
+
+/**
+ * Mail is deliberately a narrow boundary: no Project ID, name, or payload.
+ * Confirmation-code delivery remains optional for invitation-only providers.
+ */
 export interface InviteMailAdapter {
   send(input: InviteMailPayload): PromiseLike<void> | void;
+  sendConfirmationCode?(
+    input: InviteConfirmationCodeMailPayload,
+  ): PromiseLike<void> | void;
 }
 
 export type InviteMailPort = InviteMailAdapter;
+
+export const INVITE_MAIL_DELIVERY_INVITATION = "INVITATION" as const;
+export const INVITE_MAIL_DELIVERY_CONFIRMATION_CODE =
+  "CONFIRMATION_CODE" as const;
+export const INVITE_MAIL_DELIVERY_SENT = "SENT" as const;
+export const INVITE_MAIL_DELIVERY_FAILED = "FAILED" as const;
+
+export type InviteMailDeliveryKind =
+  | typeof INVITE_MAIL_DELIVERY_INVITATION
+  | typeof INVITE_MAIL_DELIVERY_CONFIRMATION_CODE;
+
+export type InviteMailDeliveryStatus =
+  | typeof INVITE_MAIL_DELIVERY_SENT
+  | typeof INVITE_MAIL_DELIVERY_FAILED;
+
+/**
+ * Safe delivery metadata. Token, confirmation code, URL, and Project data are
+ * intentionally absent so a recorder can be backed by operational logging.
+ */
+export type InviteMailDeliveryAttempt = Readonly<{
+  inviteId: string;
+  kind: InviteMailDeliveryKind;
+  status: InviteMailDeliveryStatus;
+}>;
+
+export interface InviteMailDeliveryRecorder {
+  record(input: InviteMailDeliveryAttempt): PromiseLike<void> | void;
+}
 
 export type InviteUrlInput = Readonly<{
   inviteId: string;
@@ -210,6 +250,15 @@ export type InviteLifecycleTokenReadInput = Readonly<{
   tokenHash: unknown;
 }>;
 
+export type InviteLifecycleConfirmationCodeMailInput = Readonly<{
+  /** A server-issued ProjectContext used to read the Invite record. */
+  projectContext: unknown;
+  inviteId: unknown;
+  /** An optional caller claim checked against the server-owned Invite only. */
+  recipientEmail?: unknown;
+  confirmationCode: unknown;
+}>;
+
 export type InviteTransactionOperation<T> = (
   transaction: Prisma.TransactionClient,
 ) => Promise<T>;
@@ -236,6 +285,7 @@ export type InviteLifecycleOptions = Readonly<{
   transactionRunner?: InviteTransactionRunner;
   now?: () => Date;
   inviteUrlBuilder?: InviteUrlBuilder;
+  mailDeliveryRecorder: InviteMailDeliveryRecorder;
   systemActorId?: unknown;
   systemRestoreGeneration?: unknown;
 }>;
@@ -268,6 +318,19 @@ type PreparedExpire = Readonly<{
   inviteId: string;
   expectedVersion: number;
   restoreGeneration: number;
+}>;
+
+type PreparedConfirmationCodeMail = Readonly<{
+  projectContext: ProjectContext;
+  inviteId: string;
+  recipientEmail?: string;
+  confirmationCode: string;
+}>;
+
+type PreparedConfirmationCodeDelivery = Readonly<{
+  inviteId: string;
+  recipientEmail: string;
+  confirmationCode: string;
 }>;
 
 type PreparedAuthorization = Readonly<{
@@ -311,6 +374,12 @@ const EXPIRE_FIELDS = [
   "restoreGeneration",
 ] as const;
 const TOKEN_READ_FIELDS = ["tokenHash"] as const;
+const CONFIRMATION_CODE_MAIL_FIELDS = [
+  "projectContext",
+  "inviteId",
+  "recipientEmail",
+  "confirmationCode",
+] as const;
 const SESSION_FIELDS = [
   "applicationSessionId",
   "userId",
@@ -318,6 +387,16 @@ const SESSION_FIELDS = [
   "idleExpiresAt",
   "absoluteExpiresAt",
 ] as const;
+
+const CONFIRMATION_CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const CONFIRMATION_CODE_RAW_PATTERN = new RegExp(
+  `^[${CONFIRMATION_CODE_ALPHABET}]{12}$`,
+  "u",
+);
+const CONFIRMATION_CODE_DISPLAY_PATTERN = new RegExp(
+  `^[${CONFIRMATION_CODE_ALPHABET}]{4}(?:-[${CONFIRMATION_CODE_ALPHABET}]{4}){2}$`,
+  "u",
+);
 
 const DENIED_RESULT: InviteLifecycleDenied = Object.freeze({
   outcome: INVITE_LIFECYCLE_DENIED_OUTCOME,
@@ -533,6 +612,19 @@ function parseHash(value: unknown): string {
   }
 }
 
+function normalizeConfirmationCodeForMail(value: unknown): string {
+  if (typeof value !== "string") return failInput("confirmationCode");
+
+  const upper = value.toUpperCase();
+  if (
+    !CONFIRMATION_CODE_RAW_PATTERN.test(upper) &&
+    !CONFIRMATION_CODE_DISPLAY_PATTERN.test(upper)
+  ) {
+    return failInput("confirmationCode");
+  }
+  return upper.replaceAll("-", "");
+}
+
 function parseOptionalActor(
   input: Record<string, unknown>,
   systemActorId: string,
@@ -695,8 +787,10 @@ function inviteAuditInput(
   });
 }
 
+export const INVITE_URL_ORIGIN = "https://awop.app" as const;
+
 function defaultInviteUrl(input: InviteUrlInput): string {
-  return `/invites/${encodeURIComponent(input.inviteId)}?token=${encodeURIComponent(input.token)}`;
+  return `${INVITE_URL_ORIGIN}/invites/${encodeURIComponent(input.inviteId)}?token=${encodeURIComponent(input.token)}`;
 }
 
 function validateInviteUrl(value: unknown): string {
@@ -707,6 +801,21 @@ function validateInviteUrl(value: unknown): string {
     value !== value.trim() ||
     /\s/u.test(value) ||
     /[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+  }
+  if (
+    parsed.origin !== INVITE_URL_ORIGIN ||
+    parsed.protocol !== "https:" ||
+    parsed.username.length > 0 ||
+    parsed.password.length > 0
   ) {
     throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
   }
@@ -810,6 +919,7 @@ export class InviteLifecycle {
   private readonly transactionRunner: InviteTransactionRunner;
   private readonly now: () => Date;
   private readonly inviteUrlBuilder: InviteUrlBuilder;
+  private readonly mailDeliveryRecorder: InviteMailDeliveryRecorder;
   private readonly systemActorId: string;
   private readonly systemRestoreGeneration: number;
 
@@ -823,6 +933,17 @@ export class InviteLifecycle {
       typeof options.auditAppendPort?.append !== "function" ||
       typeof options.mailAdapter?.send !== "function" ||
       typeof options.tokenIssuer?.issue !== "function"
+    ) {
+      throw new InviteLifecycleError(
+        INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
+      );
+    }
+
+    const mailDeliveryRecorder = options.mailDeliveryRecorder;
+    if (
+      typeof mailDeliveryRecorder !== "object" ||
+      mailDeliveryRecorder === null ||
+      typeof mailDeliveryRecorder.record !== "function"
     ) {
       throw new InviteLifecycleError(
         INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
@@ -860,7 +981,6 @@ export class InviteLifecycle {
         INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
       );
     }
-
     this.now = options.now ?? (() => new Date());
     this.authorization = options.authorization ?? new ProjectAuthorization(client);
     this.inviteRepository =
@@ -869,6 +989,7 @@ export class InviteLifecycle {
     this.mailAdapter = options.mailAdapter;
     this.tokenIssuer = options.tokenIssuer;
     this.inviteUrlBuilder = options.inviteUrlBuilder ?? defaultInviteUrl;
+    this.mailDeliveryRecorder = mailDeliveryRecorder;
     if (typeof this.inviteUrlBuilder !== "function") {
       throw new InviteLifecycleError(
         INVITE_LIFECYCLE_CONFIGURATION_INVALID_CODE,
@@ -1038,6 +1159,29 @@ export class InviteLifecycle {
     return accepted(cloneView(record));
   }
 
+  /**
+   * Delivers the transient code issued by ConfirmationCodeLifecycle. This is
+   * mail-only: it never creates, revokes, or reactivates an Invite or Code.
+   * Calling it again is therefore a delivery retry for the same code.
+   */
+  async sendConfirmationCode(
+    input: InviteLifecycleConfirmationCodeMailInput,
+  ): Promise<void> {
+    const prepared = this.prepareConfirmationCodeMail(input);
+    const invite = await this.readConfirmationCodeInvite(prepared);
+    if (
+      prepared.recipientEmail !== undefined &&
+      invite.recipientEmail !== prepared.recipientEmail
+    ) {
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+    await this.sendConfirmationCodeMail({
+      inviteId: invite.inviteId,
+      recipientEmail: invite.recipientEmail,
+      confirmationCode: prepared.confirmationCode,
+    });
+  }
+
   async revoke(
     input: InviteLifecycleRevokeInput,
   ): Promise<InviteLifecycleDecision<InviteView>> {
@@ -1190,6 +1334,51 @@ export class InviteLifecycle {
       expectedVersion: parseVersion(
         requiredInput(value, "expectedVersion"),
       ),
+    });
+  }
+
+  private prepareConfirmationCodeMail(
+    input: unknown,
+  ): PreparedConfirmationCodeMail {
+    const value = readInput(
+      input,
+      CONFIRMATION_CODE_MAIL_FIELDS,
+      ["projectContext", "inviteId", "confirmationCode"],
+    );
+    let recipientEmail: string | undefined;
+    if (hasOwn(value, "recipientEmail")) {
+      try {
+        recipientEmail = normalizeInviteRecipientEmail(
+          requiredInput(value, "recipientEmail"),
+        );
+      } catch {
+        return failInput("recipientEmail");
+      }
+    }
+
+    let projectContext: ProjectContext;
+    try {
+      projectContext = requireProjectContext(
+        requiredInput(value, "projectContext"),
+      );
+    } catch {
+      return failInput("projectContext");
+    }
+
+    let confirmationCode: string;
+    try {
+      confirmationCode = normalizeConfirmationCodeForMail(
+        requiredInput(value, "confirmationCode"),
+      );
+    } catch {
+      return failInput("confirmationCode");
+    }
+
+    return Object.freeze({
+      projectContext,
+      inviteId: parseInviteIdentifier(requiredInput(value, "inviteId")),
+      recipientEmail,
+      confirmationCode,
     });
   }
 
@@ -1346,6 +1535,43 @@ export class InviteLifecycle {
     }
   }
 
+  private async readConfirmationCodeInvite(
+    input: PreparedConfirmationCodeMail,
+  ): Promise<InviteRecord> {
+    let record: InviteRecord | null;
+    try {
+      record = await this.inviteRepository.read({
+        projectContext: input.projectContext,
+        inviteId: input.inviteId,
+      });
+    } catch {
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+
+    if (record === null) {
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+
+    try {
+      const projectId = projectScopeWhere(input.projectContext).projectId;
+      const recipientEmail = normalizeInviteRecipientEmail(
+        record.recipientEmail,
+      );
+      const now = parseTimestamp(this.now(), "projectContext");
+      if (
+        record.inviteId !== input.inviteId ||
+        record.projectId !== projectId ||
+        recipientEmail !== record.recipientEmail ||
+        !isInviteAcceptableAt(record, now)
+      ) {
+        throw new Error();
+      }
+      return record;
+    } catch {
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+  }
+
   private async appendAudit(
     transaction: Prisma.TransactionClient,
     input: InviteAuditAppendInput,
@@ -1366,6 +1592,11 @@ export class InviteLifecycle {
         this.inviteUrlBuilder({ inviteId: record.inviteId, token }),
       );
     } catch (error: unknown) {
+      await this.recordMailDelivery({
+        inviteId: record.inviteId,
+        kind: INVITE_MAIL_DELIVERY_INVITATION,
+        status: INVITE_MAIL_DELIVERY_FAILED,
+      });
       if (error instanceof InviteLifecycleError) throw error;
       throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
     }
@@ -1377,6 +1608,70 @@ export class InviteLifecycle {
     });
     try {
       await this.mailAdapter.send(payload);
+    } catch {
+      await this.recordMailDelivery({
+        inviteId: record.inviteId,
+        kind: INVITE_MAIL_DELIVERY_INVITATION,
+        status: INVITE_MAIL_DELIVERY_FAILED,
+      });
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+    await this.recordMailDelivery({
+      inviteId: record.inviteId,
+      kind: INVITE_MAIL_DELIVERY_INVITATION,
+      status: INVITE_MAIL_DELIVERY_SENT,
+    });
+  }
+
+  private async sendConfirmationCodeMail(
+    input: PreparedConfirmationCodeDelivery,
+  ): Promise<void> {
+    let sendConfirmationCode: InviteMailAdapter["sendConfirmationCode"];
+    try {
+      sendConfirmationCode = this.mailAdapter.sendConfirmationCode;
+    } catch {
+      await this.recordMailDelivery({
+        inviteId: input.inviteId,
+        kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+        status: INVITE_MAIL_DELIVERY_FAILED,
+      });
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+    if (typeof sendConfirmationCode !== "function") {
+      await this.recordMailDelivery({
+        inviteId: input.inviteId,
+        kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+        status: INVITE_MAIL_DELIVERY_FAILED,
+      });
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+
+    const payload = Object.freeze({
+      recipientEmail: input.recipientEmail,
+      confirmationCode: input.confirmationCode,
+    });
+    try {
+      await sendConfirmationCode.call(this.mailAdapter, payload);
+    } catch {
+      await this.recordMailDelivery({
+        inviteId: input.inviteId,
+        kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+        status: INVITE_MAIL_DELIVERY_FAILED,
+      });
+      throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
+    }
+    await this.recordMailDelivery({
+      inviteId: input.inviteId,
+      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
+      status: INVITE_MAIL_DELIVERY_SENT,
+    });
+  }
+
+  private async recordMailDelivery(
+    input: InviteMailDeliveryAttempt,
+  ): Promise<void> {
+    try {
+      await this.mailDeliveryRecorder.record(Object.freeze(input));
     } catch {
       throw new InviteLifecycleError(INVITE_LIFECYCLE_MAIL_FAILED_CODE);
     }
