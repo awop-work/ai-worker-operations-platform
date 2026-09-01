@@ -6,7 +6,7 @@
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.3、8.4、8.6
 - 対応AC：AC-08、AC-21
 - 親チケット：AWOP-05-05
-- 依存：AWOP-05-03-D2-R1／R2、AWOP-05-04、IP-01のRunner通信契約
+- 依存：AWOP-05-03-D2-R1〜R4、AWOP-05-04、IP-01のRunner通信契約
 
 ## 目的
 
@@ -27,6 +27,19 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - Runnerの再接続／currentness確認では、未完了rotationの同じhandleを返す。D2がKeychainの現在CredentialとAuthority metadata／handleを照合してFinalizeを完了するまで、C0は`AVAILABLE`への復帰、Session発行、Command／Result／Event／Artifact／Git操作報告などのDomain処理を許可しない。
 - C0／ServerはCredential plaintext、Keychain query、OS Error、絶対Pathをdurable transaction、共有結果、Log、Auditへ保存・出力しない。失効Wireはこの認証済みPortへ接続し、同じ入力の再送で重複した失効副作用を発生させない。
 
+### Credential rotation phaseとterminal resolution（2026-09-01確定）
+
+- `verifyReplacement()`で作成したdurable rotationは、Keychainへのreplacement保存が確認される前の`PREPARED`と、保存後に旧Credential失効が未完了の`PENDING_FINALIZE`を区別する。`verifyReplacement()`は非Secret `rotationHandle`と`PREPARED` phaseを返し、この段階では旧Credentialを失効させない。
+- C0／Serverはrotation phase、handle、Binding、再送を識別する非Secret transaction情報だけをdurableに保持し、Credential plaintextやmetadataをDB・Local state・Log・Auditへ保存しない。replacement metadataは認証済みの呼出結果へ必要な範囲で返すが、永続化された回復根拠にはしない。
+- D2がKeychain replacementを保存した後のFinalize要求は、Server側でreplacement保存確認を認証してから`PENDING_FINALIZE`へ進め、旧Credential失効を実行する。要求が届かず再接続された`PREPARED`は、D2が旧CredentialをFinalizeへ渡さず`abortCredentialRotation()`を呼べるようにする。abortは同じhandleでidempotentに処理し、replacement保存未確認なら旧Credentialを次のfresh rotationに使える状態として扱う。
+- `PENDING_FINALIZE`でreplacementが期限切れ、Keychain itemが消失、またはRunner失効・権限喪失・Generation不一致になった場合は、D2が`resolveCredentialRotation()`を同じhandleで呼び出す。Server／C0は旧Credentialを有効なまま残さないterminal resolution（必要なら旧・replacement双方の失効）を完了し、handleをterminalとして扱う。成功ACK前にD2／C0は`AVAILABLE`、新Session、Command／Result／Event／Artifact／Git操作報告を許可しない。
+- Finalize／abort／terminal resolutionはいずれも同じhandleと再送識別子でidempotentに扱い、未確認のKeychain状態や旧Credentialを根拠に失効を先行させない。D2はphase不在・不正・不整合をfail-closedにする。
+
+### Authority I/Oの非同期境界（2026-09-01確定）
+
+- C0のHTTPS／WSS adapterは非同期I/Oとして`inspect()`、`verifyReplacement()`、Finalize、abort／terminal resolutionの認証済み結果を取得する。同期blocking bridgeでNetwork ACKを偽装しない。
+- AWOP-05-03-D2-R4で`CredentialLifecycleAuthority`とD2の各入口をawait可能なPortへ揃え、Finalize／terminal resolutionのACK完了後だけKeychain後続処理、`AVAILABLE`、Session発行、Domain処理へ進む。R4完了前にC0実装を開始しない。
+
 ## 対象
 
 - [ ] HTTPSまたはWSSのRunner接続を実装する
@@ -36,6 +49,8 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - [ ] Credential失効とProject権限喪失をSession境界へ反映する
 - [ ] Renewal replacementのdurable rotation transaction、非Secret handle、Keychain保存後のidempotent FinalizeをD2境界へ接続する
 - [ ] 再接続／currentnessで未完了rotation handleを返し、Finalize完了前のSession発行とDomain処理を拒否する
+- [ ] `PREPARED`／`PENDING_FINALIZE`を区別し、Keychain保存前のabortと、expiry／item消失／恒久失効時のterminal resolutionをD2境界へ接続する
+- [ ] Authorityの非同期ACKをD2のawait可能なPortへ接続し、同期blocking bridgeなしでFinalize／terminal resolution完了前の処理を拒否する
 - [ ] 重複接続とstale Sessionを安全に処理する
 
 ## 対象外
@@ -51,6 +66,8 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - [ ] 旧SessionのCommandとResultを受け付けない
 - [ ] Credential失効またはProject権限喪失後に処理を継続しない
 - [ ] 未完了rotationのhandleを再接続時に返し、D2のFinalize成功後だけ新SessionとDomain処理を許可する
+- [ ] `PREPARED`の再接続では旧Credentialを失効させずabortでき、`PENDING_FINALIZE`のterminal resolution成功後は旧Credentialを有効なまま残さない
+- [ ] async Authority ACKが完了するまで、D2のKeychain後続処理、`AVAILABLE`、Session発行、Domain処理を許可しない
 
 ## 検証
 
@@ -58,6 +75,8 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - [ ] Integration Test：接続、再接続、失効
 - [ ] 旧Session、重複接続、不正Versionの否定Test
 - [ ] rotation handleの永続化、再接続時の復元、idempotent Finalize、Finalize前の処理拒否のTest
+- [ ] `PREPARED`／`PENDING_FINALIZE`、Keychain保存前失敗、expiry／item消失／恒久失効のterminal resolution Test
+- [ ] async Authorityの遅延ACK、拒否、例外、再送とD2 fail-closed境界のTest
 
 ## 実装メモ
 
