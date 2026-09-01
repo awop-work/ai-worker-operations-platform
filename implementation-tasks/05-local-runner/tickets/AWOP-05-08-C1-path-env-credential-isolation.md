@@ -87,3 +87,9 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - 通常環境で合成したWorktree外File、Credential相当File、Git credential相当File、Unix socketが存在することを確認した。署名済みHostを直接起動し、child／grandchildから4境界へアクセスさせた結果、両processとも4項目すべてがOS拒否（`ERRNO_1`）となった。値、実Credential、絶対Pathは記録していない。
 - 一時Bundle、Fixture、socketは検証後にCleanupし、Repository差分は発生していない。これは現在のMacで署名済みApp Sandbox Hostによるchild／grandchild拒否を再現できることのEvidenceであり、Developer ID署名やnotarizationを通常開発の前提へ変更するものではない。
 - このProbeはC1実装から起動されるProduction Runner Hostではないため、現在のRunner起動経路へOS境界が接続されていること、C1の全Acceptance Criteriaを満たすことは未確認である。次回Attemptでは既存C1 Source／Testの差分、依存、局所Validation、および実Runnerからの適用経路を確認する。
+
+## Coordinator判定（2026-09-01）
+
+- Attempt 14を収集した。既存C1 Source／Test、Web／Runner TypeScript、C1局所Test、対象Lint、`git diff --check`は確認済みだが、Sourceの追加変更はない。
+- 一時Signed HostのSynthetic拒否Evidenceは、現在のMacでOS境界を適用できることを示す。ただし、C1のWrite Scopeでは`main.ts`とHost接続を変更できず、現行Runnerの実起動経路から同じ拒否が適用されることは未確認である。
+- したがってC1は`IN_PROGRESS`を維持し、`_accept`は実行しない。C2はC1受入後まで開始しない。Developer ID署名・notarizationは通常開発の着手条件にせず、実Runnerの署名済みHostによるEvidenceはAWOP-05-10-C1のRelease／実macOS試験で扱う。
