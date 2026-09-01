@@ -604,6 +604,9 @@ function createHarness(options: HarnessOptions): ApiHarness {
           mails.push(input);
         },
       },
+      mailDeliveryRecorder: {
+        record: async (): Promise<void> => undefined,
+      },
       now,
       tokenIssuer,
     },
