@@ -1,6 +1,6 @@
 # AWOP-05-03-D2: Credential lifecycleと再認証
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.6、`requirements/10-deployment-and-quality.md` 18.3
@@ -45,7 +45,7 @@ Backup／Restore実行、Browser再Login、Project Membership／Binding更新、
 - [x] renewal／再認証の成功判定とTTL判定はAuthorityが返す認証済みCredential metadataだけを使い、呼出側metadataの改変およびAuthority metadata不在・不一致をfail-closedにする
 - [x] 再認証必須の`PAUSED`状態では、Authorityが`CURRENT`へ戻っただけで`renew()`が状態を解除せず、再認証前にKeychain更新または`AVAILABLE`遷移を行わない
 - [x] `CREDENTIAL_ACCESS_DENIED`／`CREDENTIAL_UNAVAILABLE`による一時的な`PAUSED`では再認証必須に固定せず、Keychain／OS復旧後の`inspect()`／`renew()`再試行を許可し、D0で定めた明示失効・期限切れ・Item消失・Owner／権限変更の再認証必須境界は維持する
-- [ ] renewalはAuthorityのreplacement検証、Keychainへの新Credential保存、旧Credential失効要求をこの順序で実行し、Keychain保存失敗時は旧Credentialを失効せず、失効要求失敗時は`AVAILABLE`へ遷移せず再試行可能にする
+- [x] renewalはAuthorityのreplacement検証、Keychainへの新Credential保存、旧Credential失効要求をこの順序で実行し、Keychain保存失敗時は旧Credentialを失効せず、失効要求失敗時は`AVAILABLE`へ遷移せず再試行可能にする
 
 ## 検証
 
@@ -53,16 +53,17 @@ Backup／Restore実行、Browser再Login、Project Membership／Binding更新、
 - [x] Unit Test：呼出側metadataを改変してもAuthorityの正規metadataを採用し、Authority metadata不在・不一致ではKeychain更新とAVAILABLE遷移を行わない
 - [x] Unit Test：失効／Runner削除／権限喪失／Generation不一致後にAuthorityが`CURRENT`へ戻ってもrenewalを拒否し、Keychain updateを行わない
 - [x] Unit Test：一時的な`CREDENTIAL_ACCESS_DENIED`の`get()`復旧後に`inspect()`を再評価でき、期限前のrenewalで一時的に`CREDENTIAL_UNAVAILABLE`となった`update()`を再試行できる
-- [ ] Unit Test：replacement検証→Keychain更新→旧Credential失効要求の順序、Keychain更新失敗時の失効要求未実行、失効要求失敗時の再試行可能な`PAUSED`を確認する
+- [x] Unit Test：replacement検証→Keychain更新→旧Credential失効要求の順序、Keychain更新失敗時の失効要求未実行、失効要求失敗時の再試行可能な`PAUSED`を確認する
 
 ## Coordinator受入Evidence（2026-09-01）
 
 - Worker-1の変更Pathは`src/local-runner/credential-lifecycle.ts`、`tests/unit/awop-05-03-credential-lifecycle.test.ts`、新規Summaryだけで、Write Scope内に収まっていることを確認した。
-- 期限境界、revoked／削除／権限喪失／Generation不一致、旧Credential拒否、接続中の保護操作拒否、Keychain更新、同一Runner IDの再認証、自動Resume／Migration禁止、およびAuthority metadata境界をUnit Test 17件で確認した。
+- 期限境界、revoked／削除／権限喪失／Generation不一致、旧Credential拒否、接続中の保護操作拒否、Keychain更新、同一Runner IDの再認証、自動Resume／Migration禁止、およびAuthority metadata境界をUnit Test 19件で確認した。
 - PR #62のReview指摘に対し、呼出側metadataの日付を改変してもAuthorityの正規metadataを採用し、Authority metadataの不在・不一致ではKeychain更新／保存と`AVAILABLE`遷移を行わないことをrenewal／再認証の双方で確認した。
 - PR #62の新たなReview指摘に対し、失効／Runner削除／権限喪失／Generation不一致後にAuthorityが`CURRENT`へ戻っても、再認証必須の`PAUSED`を維持し、renewalがKeychainを更新しないことを4条件のUnit Testで確認した。
 - PR #62の新しいReview指摘に対し、`CREDENTIAL_ACCESS_DENIED`／`CREDENTIAL_UNAVAILABLE`を一時的な`PAUSED`として再試行可能にし、再認証必須状態の理由とラッチをTransient失敗で解除・上書きしないことを確認した。
-- `npm run typecheck:runner`、`npm run typecheck:spikes`、`npm run build:runner:compiled`、`npm run build:spikes:compiled`、対象compiled Unit Test（17 passed／0 failed）、対象ESLint、`git diff --check`が成功した。Swiftの既存deprecated warningのみで、Full CheckはIntegration Gate／PR CIへ委譲する。
+- PR #62の新しいReview指摘に対し、replacement検証→Keychain更新→旧Credential失効要求の順序を確認し、Keychain更新失敗時の失効要求未実行と、失効要求失敗時の`PAUSED`維持・同一要求再試行をUnit Testで確認した。
+- `npm run typecheck:runner`、`npm run typecheck:spikes`、`npm run build:runner:compiled`、`npm run build:spikes:compiled`、対象compiled Unit Test（19 passed／0 failed）、対象ESLint、`git diff --check`が成功した。Swiftの既存deprecated warningのみで、Full CheckはIntegration Gate／PR CIへ委譲する。
 
 ## 実装停止Gate
 

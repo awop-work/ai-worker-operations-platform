@@ -51,11 +51,27 @@ export interface CredentialLifecycleAuthority {
   verifyReplacement(
     input: CredentialAuthorityReplacementInput,
   ): CredentialAuthorityDecision;
+  /**
+   * Requests invalidation of the credential replaced by a successful
+   * renewal. The authority adapter normalizes only an accepted request to
+   * true; every other result is treated as retryable failure by the local
+   * lifecycle.
+   */
+  revokeCredential(
+    input: CredentialAuthorityRevocationInput,
+  ): boolean;
 }
 
 export type CredentialAuthorityReplacementInput = Readonly<{
   binding: RunnerCredentialBinding;
   currentCredential: string | undefined;
+  replacementCredential: string;
+  restoreGeneration: RestoreGeneration;
+}>;
+
+export type CredentialAuthorityRevocationInput = Readonly<{
+  binding: RunnerCredentialBinding;
+  currentCredential: string;
   replacementCredential: string;
   restoreGeneration: RestoreGeneration;
 }>;
@@ -124,7 +140,8 @@ function isAuthority(value: unknown): value is CredentialLifecycleAuthority {
   try {
     return (
       typeof Reflect.get(value, "inspect") === "function" &&
-      typeof Reflect.get(value, "verifyReplacement") === "function"
+      typeof Reflect.get(value, "verifyReplacement") === "function" &&
+      typeof Reflect.get(value, "revokeCredential") === "function"
     );
   } catch {
     return false;
@@ -316,6 +333,12 @@ function parseAuthorityReplacementMetadata(
     : "CREDENTIAL_REVOKED";
 }
 
+type PendingCredentialRevocation = Readonly<{
+  currentCredential: string;
+  replacementCredential: string;
+  restoreGeneration: RestoreGeneration;
+}>;
+
 export class CredentialLifecycle {
   readonly #binding: RunnerCredentialBinding;
   readonly #identity: ReturnType<typeof createKeychainItemIdentity>;
@@ -326,6 +349,7 @@ export class CredentialLifecycle {
   #reasonCode: CredentialReasonCode = "CREDENTIAL_NOT_FOUND";
   #renewalRequired = false;
   #reauthenticationRequired = false;
+  #pendingRevocation: PendingCredentialRevocation | undefined;
 
   constructor(options: CredentialLifecycleOptions) {
     if (!isStore(options.store) || !isAuthority(options.authority)) {
@@ -361,7 +385,8 @@ export class CredentialLifecycle {
       isTransientCredentialFailure(reasonCode);
     const reauthenticationRequired =
       this.#reauthenticationRequired ||
-      !isTransientCredentialFailure(reasonCode);
+      (this.#pendingRevocation === undefined &&
+        !isTransientCredentialFailure(reasonCode));
     this.#state = "PAUSED";
     if (!preserveReauthenticationReason) {
       this.#reasonCode = reasonCode;
@@ -378,6 +403,7 @@ export class CredentialLifecycle {
   }
 
   private available(renewalRequired: boolean): CredentialLifecycleDecision {
+    this.#pendingRevocation = undefined;
     this.#state = "AVAILABLE";
     this.#renewalRequired = renewalRequired;
     this.#reauthenticationRequired = false;
@@ -460,7 +486,7 @@ export class CredentialLifecycle {
    * authenticated currentness, permission, and generation decision.
    */
   inspect(restoreGeneration: unknown): CredentialLifecycleDecision {
-    if (this.#reauthenticationRequired) {
+    if (this.#pendingRevocation !== undefined || this.#reauthenticationRequired) {
       return this.paused(this.#reasonCode);
     }
     const stored = this.readStoredCredential();
@@ -503,6 +529,60 @@ export class CredentialLifecycle {
       return this.paused(metadataReason);
     }
     return this.available(isWithinRenewalWindow(metadata, now));
+  }
+
+  private requestCredentialRevocation(
+    pending: PendingCredentialRevocation,
+  ): CredentialReasonCode | undefined {
+    let accepted: unknown;
+    try {
+      accepted = this.#authority.revokeCredential({
+        binding: this.#binding,
+        currentCredential: pending.currentCredential,
+        replacementCredential: pending.replacementCredential,
+        restoreGeneration: pending.restoreGeneration,
+      });
+    } catch {
+      return reasonForError();
+    }
+
+    if (accepted !== true) {
+      return reasonForError();
+    }
+    return undefined;
+  }
+
+  private retryPendingRevocation(
+    prepared: Readonly<{
+      replacementCredential: string;
+      restoreGeneration: RestoreGeneration;
+    }>,
+  ): CredentialRenewalResult {
+    const pending = this.#pendingRevocation;
+    if (pending === undefined) {
+      throw new Error("Pending credential revocation is unavailable.");
+    }
+
+    if (
+      prepared.replacementCredential !== pending.replacementCredential ||
+      prepared.restoreGeneration !== pending.restoreGeneration
+    ) {
+      const decision = this.paused("CREDENTIAL_POLICY_REJECTED");
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
+    const failure = this.requestCredentialRevocation(pending);
+    if (failure !== undefined) {
+      const decision = this.paused(failure);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
+    const decision = this.available(false);
+    return Object.freeze({
+      outcome: "RENEWED" as const,
+      automaticResume: false as const,
+      ...decision,
+    });
   }
 
   /**
@@ -548,6 +628,10 @@ export class CredentialLifecycle {
     if (prepared === undefined) {
       const decision = this.paused(reasonForError());
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
+    if (this.#pendingRevocation !== undefined) {
+      return this.retryPendingRevocation(prepared);
     }
 
     const current = this.readStoredCredential();
@@ -612,6 +696,19 @@ export class CredentialLifecycle {
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
+    this.#pendingRevocation = Object.freeze({
+      currentCredential: current.credential,
+      replacementCredential: replacementMetadata.value,
+      restoreGeneration: prepared.restoreGeneration,
+    });
+    const revocationFailure = this.requestCredentialRevocation(
+      this.#pendingRevocation,
+    );
+    if (revocationFailure !== undefined) {
+      const decision = this.paused(revocationFailure);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
     const decision = this.available(false);
     return Object.freeze({
       outcome: "RENEWED" as const,
@@ -621,6 +718,18 @@ export class CredentialLifecycle {
   }
 
   reauthenticate(input: unknown): CredentialReauthenticationResult {
+    if (this.#pendingRevocation !== undefined) {
+      const decision = this.paused(this.#reasonCode);
+      return Object.freeze({
+        outcome: "REAUTHENTICATION_REJECTED",
+        runnerId: this.#binding.runnerId,
+        status: decision.status,
+        reasonCode: decision.reasonCode,
+        automaticResume: false,
+        automaticRunnerMigration: false,
+      });
+    }
+
     const prepared = this.parseReplacementInput(input);
     if (prepared === undefined) {
       const reasonCode = reasonForError();

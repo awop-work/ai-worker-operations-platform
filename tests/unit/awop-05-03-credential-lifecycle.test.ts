@@ -33,6 +33,8 @@ function metadata(value: string, issuedAt = ISSUED_AT): DeviceCredential {
 }
 
 class FakeStore implements CredentialLifecycleStore {
+  constructor(private readonly timeline: string[] = []) {}
+
   value: string | undefined = CURRENT;
   readonly operations: string[] = [];
   getFailure: Extract<KeychainStoreGetResult, { ok: false }> | undefined;
@@ -41,6 +43,7 @@ class FakeStore implements CredentialLifecycleStore {
   get(identity: unknown): KeychainStoreGetResult {
     assert.ok(identity);
     this.operations.push("get");
+    this.timeline.push("store.get");
     const failure = this.getFailure;
     this.getFailure = undefined;
     if (failure !== undefined) {
@@ -54,6 +57,7 @@ class FakeStore implements CredentialLifecycleStore {
   save(identity: unknown, credential: unknown): KeychainStoreOperationResult {
     assert.ok(identity);
     this.operations.push("save");
+    this.timeline.push("store.save");
     if (this.value !== undefined || typeof credential !== "string") {
       return { ok: false, status: "PAUSED", reasonCode: "CREDENTIAL_UNAVAILABLE" };
     }
@@ -64,6 +68,7 @@ class FakeStore implements CredentialLifecycleStore {
   update(identity: unknown, credential: unknown): KeychainStoreOperationResult {
     assert.ok(identity);
     this.operations.push("update");
+    this.timeline.push("store.update");
     const failure = this.updateFailure;
     this.updateFailure = undefined;
     if (failure !== undefined) {
@@ -78,11 +83,15 @@ class FakeStore implements CredentialLifecycleStore {
 }
 
 class FakeAuthority implements CredentialLifecycleAuthority {
+  constructor(private readonly timeline: string[] = []) {}
+
   status: CredentialAuthorityDecision["status"] = "CURRENT";
   current = CURRENT;
   replacementMetadata: DeviceCredential | undefined = metadata(REPLACEMENT);
+  revocationDecision: boolean | undefined;
 
   inspect(input: Parameters<CredentialLifecycleAuthority["inspect"]>[0]): CredentialAuthorityDecision {
+    this.timeline.push("authority.inspect");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
     return this.status === "CURRENT"
       ? { status: "CURRENT", metadata: metadata(this.current) }
@@ -92,6 +101,7 @@ class FakeAuthority implements CredentialLifecycleAuthority {
   verifyReplacement(
     input: Parameters<CredentialLifecycleAuthority["verifyReplacement"]>[0],
   ): CredentialAuthorityDecision {
+    this.timeline.push("authority.verifyReplacement");
     assert.equal(input.binding.runnerId, BINDING.runnerId);
     if (this.status !== "CURRENT") {
       return { status: this.status };
@@ -99,6 +109,18 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     return this.replacementMetadata === undefined
       ? { status: "CURRENT" }
       : { status: "CURRENT", metadata: this.replacementMetadata };
+  }
+
+  revokeCredential(
+    input: Parameters<CredentialLifecycleAuthority["revokeCredential"]>[0],
+  ): boolean {
+    this.timeline.push("authority.revokeCredential");
+    assert.equal(input.binding.runnerId, BINDING.runnerId);
+    assert.equal(input.currentCredential, CURRENT);
+    assert.equal(input.replacementCredential, REPLACEMENT);
+    const decision = this.revocationDecision;
+    this.revocationDecision = undefined;
+    return decision ?? true;
   }
 }
 
@@ -310,8 +332,9 @@ test("old Keychain credential is rejected when authority reports the current cre
 });
 
 test("renewal verifies the replacement and atomically updates the Keychain without auto-resume", () => {
-  const store = new FakeStore();
-  const authority = new FakeAuthority();
+  const timeline: string[] = [];
+  const store = new FakeStore(timeline);
+  const authority = new FakeAuthority(timeline);
   const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
   const result = runner.renew({ metadata: metadata(REPLACEMENT, new Date("2026-01-24T00:00:00.000Z")), restoreGeneration: 0 });
   assert.deepEqual(result, {
@@ -324,6 +347,95 @@ test("renewal verifies the replacement and atomically updates the Keychain witho
   });
   assert.equal(store.value, REPLACEMENT);
   assert.deepEqual(store.operations, ["get", "update"]);
+  assert.deepEqual(timeline, [
+    "store.get",
+    "authority.inspect",
+    "authority.verifyReplacement",
+    "store.update",
+    "authority.revokeCredential",
+  ]);
+});
+
+test("renewal does not request old Credential revocation when Keychain update fails", () => {
+  const timeline: string[] = [];
+  const store = new FakeStore(timeline);
+  store.updateFailure = {
+    ok: false,
+    status: "PAUSED",
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+  };
+  const authority = new FakeAuthority(timeline);
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+
+  const result = runner.renew({
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  });
+
+  assert.deepEqual(result, {
+    outcome: "NOT_RENEWED",
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, CURRENT);
+  assert.deepEqual(store.operations, ["get", "update"]);
+  assert.deepEqual(timeline, [
+    "store.get",
+    "authority.inspect",
+    "authority.verifyReplacement",
+    "store.update",
+  ]);
+});
+
+test("renewal remains paused after revocation failure and retries only the pending request", () => {
+  const timeline: string[] = [];
+  const store = new FakeStore(timeline);
+  const authority = new FakeAuthority(timeline);
+  authority.revocationDecision = false;
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+  const input = {
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  };
+
+  assert.deepEqual(runner.renew(input), {
+    outcome: "NOT_RENEWED",
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, REPLACEMENT);
+  assert.deepEqual(runner.inspect(0), {
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+
+  assert.deepEqual(runner.renew(input), {
+    outcome: "RENEWED",
+    automaticResume: false,
+    status: "AVAILABLE",
+    runnerId: BINDING.runnerId,
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, REPLACEMENT);
+  assert.deepEqual(store.operations, ["get", "update"]);
+  assert.deepEqual(timeline, [
+    "store.get",
+    "authority.inspect",
+    "authority.verifyReplacement",
+    "store.update",
+    "authority.revokeCredential",
+    "authority.revokeCredential",
+  ]);
 });
 
 test("renewal uses Authority metadata when caller metadata dates are altered", () => {
