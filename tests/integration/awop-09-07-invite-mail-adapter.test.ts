@@ -6,6 +6,11 @@ import type {
   InviteAuditAppendPort,
 } from "@/src/control-server/audit/audit-event-contract.js";
 import {
+  createProjectContext,
+  projectScopeWhere,
+} from "@/src/control-server/persistence/project-context.js";
+import type { InviteRecord } from "@/src/control-server/invite/invite-contract.js";
+import {
   InviteLifecycle,
   INVITE_LIFECYCLE_MAIL_FAILED_CODE,
   INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
@@ -15,9 +20,7 @@ import {
   type InviteMailAdapter,
   type InviteMailDeliveryAttempt,
 } from "@/src/control-server/invite/invite-lifecycle.js";
-import type {
-  InviteRepositoryPort,
-} from "@/src/control-server/persistence/invite-repository.js";
+import type { InviteRepositoryPort } from "@/src/control-server/persistence/invite-repository.js";
 
 type MailHarness = Readonly<{
   service: InviteLifecycle;
@@ -28,7 +31,34 @@ type MailHarness = Readonly<{
   setDeliveryRecordFailure(value: boolean): void;
 }>;
 
-function createHarness(): MailHarness {
+type SharedProviderState = {
+  sentKeys: Set<string>;
+  confirmationDeliveries: InviteConfirmationCodeMailPayload[];
+};
+
+const inviteProjectContext = createProjectContext("project-integration");
+const inviteNow = new Date("2026-08-31T00:00:00.000Z");
+const inviteRecord: InviteRecord = Object.freeze({
+  inviteId: "invite-integration-1",
+  projectId: "project-integration",
+  recipientEmail: "invitee@example.test",
+  roleKey: "MEMBER",
+  issuedByUserId: "admin-integration",
+  tokenHash: "a".repeat(64),
+  status: "PENDING",
+  issuedAt: new Date("2026-08-31T00:00:00.000Z"),
+  expiresAt: new Date("2026-09-07T00:00:00.000Z"),
+  version: 0,
+  createdAt: new Date("2026-08-31T00:00:00.000Z"),
+  updatedAt: new Date("2026-08-31T00:00:00.000Z"),
+});
+
+function createHarness(
+  providerState: SharedProviderState = {
+    sentKeys: new Set<string>(),
+    confirmationDeliveries: [],
+  },
+): MailHarness {
   const confirmationMails: InviteConfirmationCodeMailPayload[] = [];
   const deliveryAttempts: InviteMailDeliveryAttempt[] = [];
   const repositoryCalls: string[] = [];
@@ -36,17 +66,22 @@ function createHarness(): MailHarness {
   let deliveryRecordFailure = false;
 
   const mailAdapter: InviteMailAdapter = {
-    send: async () => {
+    send: async (_input, _options) => {
       throw new Error("invitation sender is not used by this scenario");
     },
     sendConfirmationCode: async (
       input: InviteConfirmationCodeMailPayload,
+      options: { idempotencyKey: string },
     ): Promise<void> => {
       if (failuresRemaining > 0) {
         failuresRemaining -= 1;
         throw new Error("provider failure includes the transient code");
       }
-      confirmationMails.push(input);
+      if (!providerState.sentKeys.has(options.idempotencyKey)) {
+        providerState.sentKeys.add(options.idempotencyKey);
+        confirmationMails.push(input);
+        providerState.confirmationDeliveries.push(input);
+      }
     },
   };
 
@@ -59,9 +94,17 @@ function createHarness(): MailHarness {
       repositoryCalls.push("create");
       throw new Error("unexpected Invite mutation");
     },
-    read: async () => {
+    read: async (input) => {
       repositoryCalls.push("read");
-      return null;
+      try {
+        return projectScopeWhere(input.projectContext).projectId ===
+            inviteRecord.projectId &&
+          input.inviteId === inviteRecord.inviteId
+          ? inviteRecord
+          : null;
+      } catch {
+        return null;
+      }
     },
     findByTokenHash: async () => {
       repositoryCalls.push("findByTokenHash");
@@ -102,6 +145,7 @@ function createHarness(): MailHarness {
       },
     },
     inviteRepository: repository,
+    now: () => new Date(inviteNow.getTime()),
     mailDeliveryRecorder: {
       record: async (input: InviteMailDeliveryAttempt): Promise<void> => {
         if (deliveryRecordFailure) {
@@ -128,6 +172,7 @@ function createHarness(): MailHarness {
 
 const codeInput = Object.freeze({
   inviteId: "invite-integration-1",
+  projectContext: inviteProjectContext,
   recipientEmail: " Invitee@Example.test ",
   confirmationCode: "abcd-efgh-jkmn",
 });
@@ -161,7 +206,28 @@ test("Fake Adapter receives only the approved confirmation-code fields", async (
     JSON.stringify(harness.deliveryAttempts),
     /ABCDEFGHJKMN|abcd-efgh-jkmn/u,
   );
-  assert.deepEqual(harness.repositoryCalls, []);
+  assert.deepEqual(harness.repositoryCalls, ["read"]);
+});
+
+test("a destination claim that differs from the server-owned Invite is rejected before provider delivery", async () => {
+  const harness = createHarness();
+
+  await assert.rejects(
+    () =>
+      harness.service.sendConfirmationCode({
+        ...codeInput,
+        recipientEmail: "attacker@example.test",
+      }),
+    (error: unknown) => {
+      assert.equal(
+        (error as { code?: unknown }).code,
+        INVITE_LIFECYCLE_MAIL_FAILED_CODE,
+      );
+      return true;
+    },
+  );
+  assert.equal(harness.confirmationMails.length, 0);
+  assert.deepEqual(harness.repositoryCalls, ["read"]);
 });
 
 test("provider failure and retry are recorded without reviving the old code or mutating Invite state", async () => {
@@ -201,7 +267,7 @@ test("provider failure and retry are recorded without reviving the old code or m
     },
   ]);
   assert.equal(harness.confirmationMails.length, 1);
-  assert.deepEqual(harness.repositoryCalls, []);
+  assert.deepEqual(harness.repositoryCalls, ["read", "read"]);
 });
 
 test("delivery record failure is surfaced and retry does not duplicate provider delivery", async () => {
@@ -232,5 +298,27 @@ test("delivery record failure is surfaced and retry does not duplicate provider 
       status: INVITE_MAIL_DELIVERY_SENT,
     },
   ]);
-  assert.deepEqual(harness.repositoryCalls, []);
+  assert.deepEqual(harness.repositoryCalls, ["read", "read"]);
+});
+
+test("the stable provider key deduplicates concurrent and restarted lifecycle instances", async () => {
+  const providerState: SharedProviderState = {
+    sentKeys: new Set<string>(),
+    confirmationDeliveries: [],
+  };
+  const first = createHarness(providerState);
+  const second = createHarness(providerState);
+
+  await Promise.all([
+    first.service.sendConfirmationCode(codeInput),
+    second.service.sendConfirmationCode(codeInput),
+  ]);
+  await second.service.sendConfirmationCode(codeInput);
+
+  assert.deepEqual(providerState.confirmationDeliveries, [
+    {
+      recipientEmail: "invitee@example.test",
+      confirmationCode: "ABCDEFGHJKMN",
+    },
+  ]);
 });

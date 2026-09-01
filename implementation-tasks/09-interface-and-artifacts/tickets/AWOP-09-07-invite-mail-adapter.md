@@ -79,14 +79,20 @@ PR #66のレビューで、Mail Delivery Recorderが任意かつ記録失敗を�
 
 ## 再レビュー修正受け入れ条件
 
-- [ ] Server-owned Invite／承認済みDelivery Contextからのみ確認CodeのCanonical Emailを決定し、任意の別宛先ではProvider送信0件で安全に拒否する
-- [ ] 新しい`InviteLifecycle` Instance、複数Instanceの競合、Provider送信後のRecorder失敗からのRetryで、同一送信のProvider実行を一件にできる
-- [ ] 再送で古い確認Codeを再有効化せず、Payload／Log／Delivery記録／ErrorにProject情報とToken・Code平文を含めない
-- [ ] AWOP-02-05専用DB Integration 10件を失敗0、Skip0で実行し、Recorder変更による既存経路の回帰がない
+- [x] Server-owned Invite／承認済みDelivery Contextからのみ確認CodeのCanonical Emailを決定し、任意の別宛先ではProvider送信0件で安全に拒否する
+- [x] 新しい`InviteLifecycle` Instance、複数Instanceの競合、Provider送信後のRecorder失敗からのRetryで、同一送信のProvider実行を一件にできる
+- [x] 再送で古い確認Codeを再有効化せず、Payload／Log／Delivery記録／ErrorにProject情報とToken・Code平文を含めない
+- [x] AWOP-02-05専用DB Integration 10件を失敗0、Skip0で実行し、Recorder変更による既存経路の回帰がない
 - [ ] `origin/main`統合後のBuild／Lint／Typecheck／Unit Testと`git diff --check`が成功する
 
 ## 再レビュー修正検証
 
-- [ ] 対象Unit／Fake Adapter Integrationで宛先Binding、Process再起動相当、複数Instance競合、Provider成功後Recorder失敗を検証する
-- [ ] AWOP-02-05専用DB Integration 10件を明示opt-inで実行し、Fixture Cleanupを確認する
-- [ ] 対象Typecheck、対象Lint、`git diff --check`を実行する
+- [x] 対象Unit／Fake Adapter Integrationで宛先Binding、Process再起動相当、複数Instance競合、Provider成功後Recorder失敗を検証する
+- [x] AWOP-02-05専用DB Integration 10件を明示opt-inで実行し、Fixture Cleanupを確認する
+- [x] 対象Typecheck、対象Lint、`git diff --check`を実行する
+
+## Coordinator再レビュー確認
+
+attempt-05の実差分とSummaryを確認した。`sendConfirmationCode()`はProjectContextでServer-owned Inviteを読み、Canonical Emailと任意Claimの不一致をProvider送信前に拒否する。送信済み状態とLockはLifecycle内Memoryへ保持せず、ProviderへStable Idempotency Keyを渡す契約で、Lifecycle再生成、複数Instance競合、Provider成功後のRecorder失敗RetryをUnit／Fake Adapter Integrationで検証している。対象TypeScript、Web TypeScript、対象Lint、Unit 15件、Fake Adapter Integration 5件、`git diff --check`が成功した。
+
+Coordinatorは専用loopback `awop_test`をresetしてMigrationを適用し、`RUN_DATABASE_INTEGRATION=1`でAWOP-02-05 Integration 11件（process-owned smoke 1件、専用DB 10件）を実行した。失敗0、Skip0、Fixture Cleanup完了を確認した。`origin/main`統合後の最終Build／Lint／Typecheck／Unit Testは、最終Snapshot確認として未実施のためTicketは`IN_PROGRESS`に保持する。

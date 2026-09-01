@@ -253,10 +253,24 @@ type Harness = {
   deliveryAttempts: InviteMailDeliveryAttempt[];
   materials: Array<{ token: string; tokenHash: string }>;
   authorizationCalls: ProjectAuthorizationRequest[];
+  providerState: MailProviderState;
   setAuditFailure(value: boolean): void;
   setMailFailure(value: boolean): void;
   setDeliveryRecordFailure(value: boolean): void;
 };
+
+type MailProviderState = {
+  sentKeys: Set<string>;
+  confirmationDeliveries: InviteConfirmationCodeMailPayload[];
+};
+
+type HarnessOptions = Readonly<{
+  authorized?: boolean;
+  roleKey?: "PROJECT_ADMIN" | "MEMBER";
+  authorizationProjectId?: string;
+  repository?: MemoryInviteRepository;
+  providerState?: MailProviderState;
+}>;
 
 function session(userId = "admin-1"): ProjectAuthorizationSession {
   return Object.freeze({
@@ -272,13 +286,16 @@ function createHarness({
   authorized = true,
   roleKey = "PROJECT_ADMIN",
   authorizationProjectId,
-}: Readonly<{
-  authorized?: boolean;
-  roleKey?: "PROJECT_ADMIN" | "MEMBER";
-  authorizationProjectId?: string;
-}> = {}): Harness {
+  repository: suppliedRepository,
+  providerState: suppliedProviderState,
+}: HarnessOptions = {}): Harness {
   const clock = createClock();
-  const repository = new MemoryInviteRepository(clock);
+  const repository = suppliedRepository ?? new MemoryInviteRepository(clock);
+  const providerState =
+    suppliedProviderState ?? {
+      sentKeys: new Set<string>(),
+      confirmationDeliveries: [],
+    };
   const audits: InviteAuditAppendInput[] = [];
   const mails: InviteMailPayload[] = [];
   const confirmationMails: InviteConfirmationCodeMailPayload[] = [];
@@ -354,15 +371,26 @@ function createHarness({
   };
 
   const mailAdapter = {
-    send: async (input: InviteMailPayload): Promise<void> => {
+    send: async (
+      input: InviteMailPayload,
+      options: { idempotencyKey: string },
+    ): Promise<void> => {
       if (mailFailure) throw new Error("mail failure includes invite-token");
-      mails.push(input);
+      if (!providerState.sentKeys.has(options.idempotencyKey)) {
+        providerState.sentKeys.add(options.idempotencyKey);
+        mails.push(input);
+      }
     },
     sendConfirmationCode: async (
       input: InviteConfirmationCodeMailPayload,
+      options: { idempotencyKey: string },
     ): Promise<void> => {
       if (mailFailure) throw new Error("mail failure includes confirmation-code");
-      confirmationMails.push(input);
+      if (!providerState.sentKeys.has(options.idempotencyKey)) {
+        providerState.sentKeys.add(options.idempotencyKey);
+        confirmationMails.push(input);
+        providerState.confirmationDeliveries.push(input);
+      }
     },
   };
 
@@ -395,6 +423,7 @@ function createHarness({
     deliveryAttempts,
     materials,
     authorizationCalls,
+    providerState,
     setAuditFailure: (value) => {
       auditFailure = value;
     },
@@ -405,6 +434,23 @@ function createHarness({
       deliveryRecordFailure = value;
     },
   };
+}
+
+function projectContext(): ReturnType<typeof createProjectContext> {
+  return createProjectContext("project-a");
+}
+
+async function seedInvite(
+  harness: Harness,
+  recipientEmail = "invitee@example.test",
+): Promise<InviteRecord> {
+  return harness.repository.issue({
+    projectContext: projectContext(),
+    issuedByUserId: "admin-1",
+    recipientEmail,
+    roleKey: "MEMBER",
+    tokenHash: "a".repeat(64),
+  });
 }
 
 function acceptedValue<T>(
@@ -458,9 +504,10 @@ test("issue authorizes the current admin and keeps Project data and plaintext to
 
 test("confirmation-code delivery exposes only the recipient and transient code", async () => {
   const harness = createHarness();
+  const invite = await seedInvite(harness);
   await harness.service.sendConfirmationCode({
-    inviteId: "invite-1",
-    recipientEmail: " Invitee@Example.test ",
+    projectContext: projectContext(),
+    inviteId: invite.inviteId,
     confirmationCode: "abcd-efgh-jkmn",
   });
 
@@ -481,12 +528,36 @@ test("confirmation-code delivery exposes only the recipient and transient code",
   );
   assert.deepEqual(harness.deliveryAttempts, [
     {
-      inviteId: "invite-1",
+      inviteId: invite.inviteId,
       kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
       status: INVITE_MAIL_DELIVERY_SENT,
     },
   ]);
-  assert.equal(harness.repository.rows.size, 0);
+  assert.equal(harness.repository.rows.size, 1);
+});
+
+test("confirmation-code delivery rejects a destination that is not bound to the Invite", async () => {
+  const harness = createHarness();
+  const invite = await seedInvite(harness);
+
+  await assert.rejects(
+    () =>
+      harness.service.sendConfirmationCode({
+        projectContext: projectContext(),
+        inviteId: invite.inviteId,
+        recipientEmail: "attacker@example.test",
+        confirmationCode: "abcd-efgh-jkmn",
+      }),
+    (error: unknown) => {
+      assert.equal(
+        (error as { code?: unknown }).code,
+        INVITE_LIFECYCLE_MAIL_FAILED_CODE,
+      );
+      return true;
+    },
+  );
+  assert.equal(harness.confirmationMails.length, 0);
+  assert.equal(harness.deliveryAttempts.length, 0);
 });
 
 test("confirmation-code delivery failure is recorded and retry leaves Invite state unchanged", async () => {
@@ -500,6 +571,7 @@ test("confirmation-code delivery failure is recorded and retry leaves Invite sta
     }),
   );
   const codeInput = {
+    projectContext: projectContext(),
     inviteId: invite.inviteId,
     recipientEmail: invite.recipientEmail,
     confirmationCode: "0123-4567-89AB",
@@ -546,11 +618,17 @@ test("confirmation-code delivery failure is recorded and retry leaves Invite sta
   assert.equal(harness.repository.get(invite.inviteId)?.version, 0);
 });
 
-test("delivery record failure is surfaced and retry does not send the same material twice", async () => {
-  const harness = createHarness();
+test("delivery record failure is surfaced and a restarted lifecycle retries recording without duplicate provider delivery", async () => {
+  const providerState: MailProviderState = {
+    sentKeys: new Set<string>(),
+    confirmationDeliveries: [],
+  };
+  const harness = createHarness({ providerState });
+  const invite = await seedInvite(harness);
   const codeInput = {
-    inviteId: "invite-1",
-    recipientEmail: "invitee@example.test",
+    projectContext: projectContext(),
+    inviteId: invite.inviteId,
+    recipientEmail: invite.recipientEmail,
     confirmationCode: "0123-4567-89AB",
   };
 
@@ -569,16 +647,55 @@ test("delivery record failure is surfaced and retry does not send the same mater
   assert.equal(harness.confirmationMails.length, 1);
   assert.deepEqual(harness.deliveryAttempts, []);
 
-  harness.setDeliveryRecordFailure(false);
-  await harness.service.sendConfirmationCode(codeInput);
-  assert.equal(harness.confirmationMails.length, 1);
-  assert.deepEqual(harness.deliveryAttempts, [
+  const restarted = createHarness({
+    providerState,
+    repository: harness.repository,
+  });
+  await restarted.service.sendConfirmationCode(codeInput);
+  assert.equal(providerState.confirmationDeliveries.length, 1);
+  assert.deepEqual(restarted.deliveryAttempts, [
     {
-      inviteId: "invite-1",
+      inviteId: invite.inviteId,
       kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
       status: INVITE_MAIL_DELIVERY_SENT,
     },
   ]);
+});
+
+test("stable provider idempotency prevents duplicate delivery across lifecycle instances", async () => {
+  const providerState: MailProviderState = {
+    sentKeys: new Set<string>(),
+    confirmationDeliveries: [],
+  };
+  const first = createHarness({ providerState });
+  const invite = await seedInvite(first);
+  const input = {
+    projectContext: projectContext(),
+    inviteId: invite.inviteId,
+    recipientEmail: invite.recipientEmail,
+    confirmationCode: "0123-4567-89AB",
+  };
+  const second = createHarness({
+    providerState,
+    repository: first.repository,
+  });
+  const third = createHarness({
+    providerState,
+    repository: first.repository,
+  });
+
+  await Promise.all([
+    first.service.sendConfirmationCode(input),
+    second.service.sendConfirmationCode(input),
+    third.service.sendConfirmationCode(input),
+  ]);
+  await second.service.sendConfirmationCode(input);
+
+  assert.equal(providerState.confirmationDeliveries.length, 1);
+  assert.deepEqual(providerState.confirmationDeliveries[0], {
+    recipientEmail: "invitee@example.test",
+    confirmationCode: "0123456789AB",
+  });
 });
 
 test("mail delivery cannot be constructed without a delivery recorder", () => {
