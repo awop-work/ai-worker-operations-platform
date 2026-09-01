@@ -1,6 +1,6 @@
 # AWOP-09-07: 招待メールAdapterと送信境界
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.5
@@ -83,7 +83,7 @@ PR #66のレビューで、Mail Delivery Recorderが任意かつ記録失敗を�
 - [x] 新しい`InviteLifecycle` Instance、複数Instanceの競合、Provider送信後のRecorder失敗からのRetryで、同一送信のProvider実行を一件にできる
 - [x] 再送で古い確認Codeを再有効化せず、Payload／Log／Delivery記録／ErrorにProject情報とToken・Code平文を含めない
 - [x] AWOP-02-05専用DB Integration 10件を失敗0、Skip0で実行し、Recorder変更による既存経路の回帰がない
-- [ ] `origin/main`統合後のBuild／Lint／Typecheck／Unit Testと`git diff --check`が成功する
+- [x] `origin/main`統合後のBuild／Lint／Typecheck／Unit Testと`git diff --check`が成功する
 
 ## 再レビュー修正検証
 
@@ -95,4 +95,6 @@ PR #66のレビューで、Mail Delivery Recorderが任意かつ記録失敗を�
 
 attempt-05の実差分とSummaryを確認した。`sendConfirmationCode()`はProjectContextでServer-owned Inviteを読み、Canonical Emailと任意Claimの不一致をProvider送信前に拒否する。送信済み状態とLockはLifecycle内Memoryへ保持せず、ProviderへStable Idempotency Keyを渡す契約で、Lifecycle再生成、複数Instance競合、Provider成功後のRecorder失敗RetryをUnit／Fake Adapter Integrationで検証している。対象TypeScript、Web TypeScript、対象Lint、Unit 15件、Fake Adapter Integration 5件、`git diff --check`が成功した。
 
-Coordinatorは専用loopback `awop_test`をresetしてMigrationを適用し、`RUN_DATABASE_INTEGRATION=1`でAWOP-02-05 Integration 11件（process-owned smoke 1件、専用DB 10件）を実行した。失敗0、Skip0、Fixture Cleanup完了を確認した。`origin/main`統合後の最終Build／Lint／Typecheck／Unit Testは、最終Snapshot確認として未実施のためTicketは`IN_PROGRESS`に保持する。
+Coordinatorは専用loopback `awop_test`をresetしてMigrationを適用し、`RUN_DATABASE_INTEGRATION=1`でAWOP-02-05 Integration 11件（process-owned smoke 1件、専用DB 10件）を実行した。失敗0、Skip0、Fixture Cleanup完了を確認した。`origin/main`（`17d379f`）統合後の最終Snapshotで、Node 24.14.0による`npm run check`を実行し、Build／Lint／Typecheck／Unit Testは成功した。Unit Testは401件中331件成功、失敗0、Skip70で、Web Buildも成功した。初回の全体Testで検出された過去の未追跡`dist`生成物によるModule解決エラーは、CleanなCompiled Outputで再実行して解消を確認した。最終`git diff --check`も成功した。
+
+attempt-06の`completed` Reportと新規Summaryを確認した。現行の実装／Test差分は前回確認から変わらず、Write Scope内で、対象Typecheck、対象Lint、Unit 15件、Fake Adapter Integration 5件、`git diff --check`が成功している。Coordinator所有の専用DB統合とmain統合後の全体Gateを含め、再レビュー修正の受け入れ条件に未確認項目はない。
