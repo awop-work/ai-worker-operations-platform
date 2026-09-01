@@ -1,21 +1,12 @@
 # AWOP-08-02-C1: Git差分・増分解析
 
-- 状態：DONE
+- 状態：TODO
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
 - 対応AC：AC-09
 - 親チケット：AWOP-08-02
 - 依存：AWOP-08-02-C0
-
-## Write Scope
-
-- `src/control-server/analysis/generic-analyzer.ts`
-- `tests/unit/awop-08-02-generic-analyzer.test.ts`
-- `tests/integration/awop-08-02-generic-analyzer.test.ts`
-- `implementation-tasks/summaries/AWOP-08-02-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
-
-Map Schema／Migration、Mapへの直接適用、言語／Framework／Schema固有Analyzer、C2の異常系網羅、Ticket statusは変更しない。C0のGit tree列挙と安定順序を利用する。
 
 ## 目的
 

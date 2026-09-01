@@ -7,7 +7,6 @@
 ## 原則
 
 - Workerは自分の変更とAcceptance Criteriaに直接対応する最小Validationを実行する。
-- 開発時の局所ValidationにRelease／Staging専用の前提を要求しない。Developer ID署名、notarization、配布物、承認済み実機、Staging環境、Production相当の外部環境は、それ自体が対象TicketのAcceptance CriteriaまたはRelease／Staging Gateである場合に限って要求する。通常のUnit／Integration Testは安全なLocal Fixture、Mock、またはAd-hoc実行物で実行し、Evidenceの適用範囲を開発時確認として明記する。
 - Repository全体のLint、Typecheck、Test、Build一式は通常の子Ticketごとには実行しない。
 - Group Branchへ子成果を統合した最終SnapshotでRepository全体回帰を確認する。
 - PR CIが同じSnapshotに対して全体回帰を網羅する場合は、通常はCIをFull Checkの正本とし、同じFull CheckをCoordinatorがローカルで重複実行しない。

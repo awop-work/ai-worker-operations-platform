@@ -35,14 +35,7 @@ import {
   InviteLifecycle,
   INVITE_LIFECYCLE_AUDIT_APPEND_FAILED_CODE,
   INVITE_LIFECYCLE_INPUT_INVALID_CODE,
-  INVITE_LIFECYCLE_MAIL_FAILED_CODE,
-  INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-  INVITE_MAIL_DELIVERY_FAILED,
-  INVITE_MAIL_DELIVERY_INVITATION,
-  INVITE_MAIL_DELIVERY_SENT,
   type InviteLifecycleDecision,
-  type InviteConfirmationCodeMailPayload,
-  type InviteMailDeliveryAttempt,
   type InviteMailPayload,
   type InviteTransactionRunner,
 } from "@/src/control-server/invite/invite-lifecycle.js";
@@ -247,12 +240,9 @@ type Harness = {
   service: InviteLifecycle;
   audits: InviteAuditAppendInput[];
   mails: InviteMailPayload[];
-  confirmationMails: InviteConfirmationCodeMailPayload[];
-  deliveryAttempts: InviteMailDeliveryAttempt[];
   materials: Array<{ token: string; tokenHash: string }>;
   authorizationCalls: ProjectAuthorizationRequest[];
   setAuditFailure(value: boolean): void;
-  setMailFailure(value: boolean): void;
 };
 
 function session(userId = "admin-1"): ProjectAuthorizationSession {
@@ -278,12 +268,9 @@ function createHarness({
   const repository = new MemoryInviteRepository(clock);
   const audits: InviteAuditAppendInput[] = [];
   const mails: InviteMailPayload[] = [];
-  const confirmationMails: InviteConfirmationCodeMailPayload[] = [];
-  const deliveryAttempts: InviteMailDeliveryAttempt[] = [];
   const materials: Array<{ token: string; tokenHash: string }> = [];
   const authorizationCalls: ProjectAuthorizationRequest[] = [];
   let auditFailure = false;
-  let mailFailure = false;
 
   const authorization = {
     authorize: async (
@@ -351,14 +338,7 @@ function createHarness({
 
   const mailAdapter = {
     send: async (input: InviteMailPayload): Promise<void> => {
-      if (mailFailure) throw new Error("mail failure includes invite-token");
       mails.push(input);
-    },
-    sendConfirmationCode: async (
-      input: InviteConfirmationCodeMailPayload,
-    ): Promise<void> => {
-      if (mailFailure) throw new Error("mail failure includes confirmation-code");
-      confirmationMails.push(input);
     },
   };
 
@@ -371,11 +351,6 @@ function createHarness({
     tokenIssuer,
     transactionRepositoryFactory: () => repository,
     transactionRunner,
-    mailDeliveryRecorder: {
-      record: async (input: InviteMailDeliveryAttempt): Promise<void> => {
-        deliveryAttempts.push(input);
-      },
-    },
   });
 
   return {
@@ -384,15 +359,10 @@ function createHarness({
     service,
     audits,
     mails,
-    confirmationMails,
-    deliveryAttempts,
     materials,
     authorizationCalls,
     setAuditFailure: (value) => {
       auditFailure = value;
-    },
-    setMailFailure: (value) => {
-      mailFailure = value;
     },
   };
 }
@@ -432,158 +402,10 @@ test("issue authorizes the current admin and keeps Project data and plaintext to
   ]);
   assert.equal(harness.mails[0]?.recipientEmail, "invitee@example.test");
   assert.equal(harness.mails[0]?.token, "invite-token-1");
-  assert.equal(
-    harness.mails[0]?.inviteUrl,
-    `https://awop.app/invites/${view.inviteId}?token=invite-token-1`,
-  );
+  assert.equal(harness.mails[0]?.inviteUrl, `/invites/${view.inviteId}?token=invite-token-1`);
   assert.equal("projectId" in (harness.mails[0] ?? {}), false);
   assert.equal(harness.audits[0]?.eventKind, "INVITE_ISSUED");
   assert.equal(JSON.stringify(harness.audits[0]).includes("invite-token-1"), false);
-  assert.deepEqual(harness.deliveryAttempts[0], {
-    inviteId: view.inviteId,
-    kind: INVITE_MAIL_DELIVERY_INVITATION,
-    status: INVITE_MAIL_DELIVERY_SENT,
-  });
-});
-
-test("confirmation-code delivery exposes only the recipient and transient code", async () => {
-  const harness = createHarness();
-  await harness.service.sendConfirmationCode({
-    inviteId: "invite-1",
-    recipientEmail: " Invitee@Example.test ",
-    confirmationCode: "abcd-efgh-jkmn",
-  });
-
-  assert.deepEqual(harness.confirmationMails[0], {
-    recipientEmail: "invitee@example.test",
-    confirmationCode: "ABCDEFGHJKMN",
-  });
-  assert.deepEqual(Object.keys(harness.confirmationMails[0] ?? {}).sort(), [
-    "confirmationCode",
-    "recipientEmail",
-  ]);
-  assert.equal("projectId" in (harness.confirmationMails[0] ?? {}), false);
-  assert.equal("inviteUrl" in (harness.confirmationMails[0] ?? {}), false);
-  assert.equal("token" in (harness.confirmationMails[0] ?? {}), false);
-  assert.equal(
-    JSON.stringify(harness.deliveryAttempts).includes("ABCDEFGHJKMN"),
-    false,
-  );
-  assert.deepEqual(harness.deliveryAttempts, [
-    {
-      inviteId: "invite-1",
-      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-      status: INVITE_MAIL_DELIVERY_SENT,
-    },
-  ]);
-  assert.equal(harness.repository.rows.size, 0);
-});
-
-test("confirmation-code delivery failure is recorded and retry leaves Invite state unchanged", async () => {
-  const harness = createHarness();
-  const invite = acceptedValue(
-    await harness.service.issue({
-      session: session(),
-      projectId: "project-a",
-      recipientEmail: "invitee@example.test",
-      roleKey: "MEMBER",
-    }),
-  );
-  const codeInput = {
-    inviteId: invite.inviteId,
-    recipientEmail: invite.recipientEmail,
-    confirmationCode: "0123-4567-89AB",
-  };
-
-  harness.setMailFailure(true);
-  await assert.rejects(
-    () => harness.service.sendConfirmationCode(codeInput),
-    (error: unknown) => {
-      assert.equal(
-        (error as { code?: unknown }).code,
-        INVITE_LIFECYCLE_MAIL_FAILED_CODE,
-      );
-      assert.doesNotMatch(String((error as Error).message), /0123456789AB/u);
-      return true;
-    },
-  );
-  assert.deepEqual(harness.deliveryAttempts.slice(1), [
-    {
-      inviteId: invite.inviteId,
-      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-      status: INVITE_MAIL_DELIVERY_FAILED,
-    },
-  ]);
-  assert.equal(harness.repository.get(invite.inviteId)?.status, "PENDING");
-  assert.equal(harness.repository.get(invite.inviteId)?.version, 0);
-
-  harness.setMailFailure(false);
-  await harness.service.sendConfirmationCode(codeInput);
-  assert.deepEqual(harness.deliveryAttempts.slice(1), [
-    {
-      inviteId: invite.inviteId,
-      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-      status: INVITE_MAIL_DELIVERY_FAILED,
-    },
-    {
-      inviteId: invite.inviteId,
-      kind: INVITE_MAIL_DELIVERY_CONFIRMATION_CODE,
-      status: INVITE_MAIL_DELIVERY_SENT,
-    },
-  ]);
-  assert.equal(harness.confirmationMails[0]?.confirmationCode, "0123456789AB");
-  assert.equal(harness.repository.get(invite.inviteId)?.status, "PENDING");
-  assert.equal(harness.repository.get(invite.inviteId)?.version, 0);
-});
-
-test("invitation mail failure is recorded after Invite commit and reissue records a separate delivery", async () => {
-  const harness = createHarness();
-  harness.setMailFailure(true);
-
-  await assert.rejects(
-    () =>
-      harness.service.issue({
-        session: session(),
-        projectId: "project-a",
-        recipientEmail: "invitee@example.test",
-        roleKey: "MEMBER",
-      }),
-    (error: unknown) => {
-      assert.equal(
-        (error as { code?: unknown }).code,
-        INVITE_LIFECYCLE_MAIL_FAILED_CODE,
-      );
-      assert.doesNotMatch(String((error as Error).message), /invite-token-1/u);
-      return true;
-    },
-  );
-  assert.equal(harness.repository.get("invite-1")?.status, "PENDING");
-  assert.deepEqual(harness.deliveryAttempts, [
-    {
-      inviteId: "invite-1",
-      kind: INVITE_MAIL_DELIVERY_INVITATION,
-      status: INVITE_MAIL_DELIVERY_FAILED,
-    },
-  ]);
-
-  harness.setMailFailure(false);
-  const replacement = acceptedValue(
-    await harness.service.reissue({
-      session: session(),
-      projectId: "project-a",
-      recipientEmail: "invitee@example.test",
-      roleKey: "MEMBER",
-    }),
-  );
-  assert.equal(harness.repository.get("invite-1")?.status, "REVOKED");
-  assert.equal(harness.repository.get(replacement.inviteId)?.status, "PENDING");
-  assert.deepEqual(harness.deliveryAttempts.slice(1), [
-    {
-      inviteId: replacement.inviteId,
-      kind: INVITE_MAIL_DELIVERY_INVITATION,
-      status: INVITE_MAIL_DELIVERY_SENT,
-    },
-  ]);
 });
 
 test("non-admin, non-member, revoked-session, and cross-project authorization denials have no side effect", async () => {

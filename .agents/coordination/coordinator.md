@@ -141,8 +141,6 @@ Task JSONを作らない。Runtimeに保存するrouting metadataは次だけと
 
 Validationは子Ticketと統合Snapshotで責務を分ける。
 
-開発時の局所Validationに、Release／Staging専用の前提を持ち込まない。Developer ID署名、notarization、配布物、承認済み実機、Staging環境、Production相当の外部環境は、それ自体が対象TicketのAcceptance CriteriaまたはRelease／Staging Gateである場合に限って要求する。通常のUnit／Integration Testは、仕様に適合する安全なLocal Fixture、Mock、Ad-hoc実行物などで実行し、Evidenceの適用範囲を開発時確認として明記する。Release Evidenceが必要なTicketでは、その時点で必要な署名・実機・外部環境を別途確認する。
-
 ### Worker側
 
 - 各Workerは変更した境界に必要なUnit／Integration Test、対象Typecheck、対象Lint、必要なDB/Migration確認、`git diff --check`などの局所Validationを実行する。
