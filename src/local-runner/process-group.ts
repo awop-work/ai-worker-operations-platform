@@ -78,6 +78,9 @@ const DEFAULT_GRACE_MS = 300;
 const DEFAULT_FORCE_MS = 1_000;
 const DEFAULT_WAIT_INTERVAL_MS = 20;
 const DEFAULT_WAIT_TIMEOUT_MS = 1_000;
+const DEFAULT_PROCESS_ENVIRONMENT: NodeJS.ProcessEnv = {
+  NODE_ENV: "production",
+};
 const FORBIDDEN_START_OPTION_KEYS = [
   "cwd",
   "env",
@@ -227,7 +230,7 @@ export function startProcessGroup(
 
   if (isolation !== undefined) isolation.assertValid();
 
-  const child = spawn(command, [...args], {
+  const spawnOptionsForChild: SpawnOptions = {
     ...spawnOptions,
     detached: true,
     shell: false,
@@ -235,9 +238,10 @@ export function startProcessGroup(
     // An absent isolation context must never trigger Node's implicit parent
     // environment inheritance. Isolated starts replace this with the
     // lifecycle-issued allowlist environment below.
-    env: isolation?.environment ?? {},
+    env: isolation?.environment ?? DEFAULT_PROCESS_ENVIRONMENT,
     stdio: spawnOptions.stdio ?? "ignore",
-  });
+  };
+  const child = spawn(command, [...args], spawnOptionsForChild);
   assertPositivePid(child.pid);
   return child as ProcessGroupChild;
 }

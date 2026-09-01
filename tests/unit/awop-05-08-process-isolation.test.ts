@@ -41,6 +41,7 @@ test("builds an explicit child environment without inheriting credential keys", 
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
     LC_ALL: "C",
+    NODE_ENV: "production",
     PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
   });
   assert.equal(inspectTaskProcessEnvironment(environment).status, "SAFE");
@@ -126,6 +127,7 @@ test("environment inspection fails closed for exposed credential keys", () => {
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_TERMINAL_PROMPT: "0",
       LC_ALL: "C",
+      NODE_ENV: "production",
       PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
     }),
     { reason: "credential-keys-absent", status: "SAFE" },

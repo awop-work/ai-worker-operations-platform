@@ -94,6 +94,7 @@ const ENVIRONMENT_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 const MAX_ENVIRONMENT_KEY_LENGTH = 256;
 const MAX_ENVIRONMENT_VALUE_LENGTH = 65_536;
 const FIXED_ENVIRONMENT: Readonly<Record<string, string>> = Object.freeze({
+  NODE_ENV: "production",
   PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
@@ -332,7 +333,10 @@ export function buildTaskProcessEnvironment(
     return fail(PROCESS_ISOLATION_ENVIRONMENT_INVALID_CODE);
   }
   const keys = parseAllowedEnvironmentKeys(allowedEnvironmentKeys);
-  const environment: TaskProcessEnvironment = { ...FIXED_ENVIRONMENT };
+  const environment: TaskProcessEnvironment = {
+    ...FIXED_ENVIRONMENT,
+    NODE_ENV: "production",
+  };
 
   for (const key of keys) {
     const selected = readEnvironmentValue(sourceEnvironment, key);
