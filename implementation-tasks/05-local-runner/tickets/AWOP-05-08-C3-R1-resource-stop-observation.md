@@ -26,11 +26,11 @@ C0-R1で停止時のdescendant観測を必須化した結果、C3の固定Probe�
 
 ## 対象
 
-- [ ] 固定されたCPU／Memory／実行時間Probeのcleanupが、対象Fixtureに限定した完全なdescendant観測を明示的に渡す
-- [ ] 正常なmacOS制御が成立する場合、C3 Probeが`APPLIED`／`MEASURED`となりResource Gateを`ENABLED`にできる
-- [ ] 実Task向け`runResourceLimitedProcessGroup`または同等のTimeout経路が、停止観測を暗黙に補完せず、I1から明示的に受け取って停止へ転送する
-- [ ] 観測の省略／不完全な観測はC0-R1どおり`RELEASE_BLOCKER`となり、明示的に完全な観測を渡した正常系だけが`TIMED_OUT`／`SAFE_STOP`へ到達する
-- [ ] child／grandchildへのResource制限継承と、disabled Gateの起動拒否を維持する
+- [x] 固定されたCPU／Memory／実行時間Probeのcleanupが、対象Fixtureに限定した完全なdescendant観測を明示的に渡す
+- [x] 正常なmacOS制御が成立する場合、C3 Probeが`APPLIED`／`MEASURED`となりResource Gateを`ENABLED`にできる
+- [x] 実Task向け`runResourceLimitedProcessGroup`または同等のTimeout経路が、停止観測を暗黙に補完せず、I1から明示的に受け取って停止へ転送する
+- [x] 観測の省略／不完全な観測はC0-R1どおり`RELEASE_BLOCKER`となり、明示的に完全な観測を渡した正常系だけが`TIMED_OUT`／`SAFE_STOP`へ到達する
+- [x] child／grandchildへのResource制限継承と、disabled Gateの起動拒否を維持する
 
 ## 対象外
 
@@ -41,19 +41,19 @@ C0-R1で停止時のdescendant観測を必須化した結果、C3の固定Probe�
 
 ## 受け入れ条件
 
-- [ ] 固定Probeの内部停止呼び出しだけが、固定Fixtureの構成に対する完全観測を明示的に使用し、任意の実Taskへ完全観測をハードコードしない
-- [ ] C3 macOS Integrationで、Resource Probeの3チェックが成立時に`APPLIED`／`MEASURED`となることを確認できる
-- [ ] C3 macOS Integrationで、Resource-limited processのTimeoutが`TIMED_OUT`、停止結果が`SAFE_STOP`となる
-- [ ] 実Task向け停止観測を省略／不完全にした場合は`RELEASE_BLOCKER`となり、C0-R1のfail-closedを維持する
-- [ ] 既存のResource policy継承、disabled Gate、probe判定、disabled理由のTestが成功する
-- [ ] C3のWrite Scope外へ変更を広げず、OS隔離未成立を理由にC3を有効化したと主張しない
+- [x] 固定Probeの内部停止呼び出しだけが、固定Fixtureの構成に対する完全観測を明示的に使用し、任意の実Taskへ完全観測をハードコードしない
+- [x] C3 macOS Integrationで、Resource Probeの3チェックが成立時に`APPLIED`／`MEASURED`となることを確認できる
+- [x] C3 macOS Integrationで、Resource-limited processのTimeoutが`TIMED_OUT`、停止結果が`SAFE_STOP`となる
+- [x] 実Task向け停止観測を省略／不完全にした場合は`RELEASE_BLOCKER`となり、C0-R1のfail-closedを維持する
+- [x] 既存のResource policy継承、disabled Gate、probe判定、disabled理由のTestが成功する
+- [x] C3のWrite Scope外へ変更を広げず、OS隔離未成立を理由にC3を有効化したと主張しない
 
 ## 検証
 
-- [ ] `tests/unit/awop-05-08-resource-limits-probe.test.ts`
-- [ ] 対応macOSで`tests/integration/awop-05-08-resource-limits-probe.test.ts`の4 Testを正常系／否定系として実行する（disabled分岐を通過しただけで正常系完了としない）
-- [ ] `NODENV_VERSION=24.14.0 nodenv exec npm run typecheck:runner`
-- [ ] 対象Lintと`git diff --check`
+- [x] `tests/unit/awop-05-08-resource-limits-probe.test.ts`
+- [x] 対応macOSで`tests/integration/awop-05-08-resource-limits-probe.test.ts`の5 Testを正常系／否定系として実行する（disabled分岐を通過しただけで正常系完了としない）
+- [x] `NODENV_VERSION=24.14.0 nodenv exec npm run typecheck:runner`
+- [x] 対象Lintと`git diff --check`
 
 ## 実装メモ
 
@@ -65,4 +65,4 @@ C0-R1で停止時のdescendant観測を必須化した結果、C3の固定Probe�
 - 固定Resource Probeのcleanupと実行時間Probeだけが、固定Fixtureに限定した完全なdescendant観測を明示する。`runResourceLimitedProcessGroup`は停止観測を暗黙に補完せず、明示されたstop optionsをC0へ転送する。
 - 観測省略／不完全時の`RELEASE_BLOCKER`、完全観測時の`TIMED_OUT`／`SAFE_STOP`、Resource Probeの成立、child／grandchild継承、disabled GateをmacOS Integrationで確認した。
 - Runner typecheck、Spikes typecheck、対象Lint、C3 Unit 5件、macOS Integration 5件、`git diff --check`が成功した。Repository全体回帰はIntegration Gate／PR CIへ委譲する。
-- 上記により本Ticketを`DONE`へ更新する。実Runner経路への観測／Containment Capability接続はI1の依存として残し、#64のC3レビュー指摘対応は本Ticketで完了とする。未Pushのため、PR #64への反映完了とはまだ扱わない。
+- 上記により本Ticketを`DONE`へ更新する。実Runner経路への観測／Containment Capability接続はI1の依存として残す。`cf5adb6`としてPR #64のsource branchへPush済みだが、停止トランザクション中の再観測に関する新しいHigh指摘はC0-R2で扱う。

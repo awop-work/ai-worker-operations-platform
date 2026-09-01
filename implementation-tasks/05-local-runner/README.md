@@ -97,7 +97,7 @@ AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3、AWOP-05-08-C3-R1 | BACKLOG |
+| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3、AWOP-05-08-C0-R2、AWOP-05-08-C3-R1 | BACKLOG |
 
 ### AWOP-05-08 PR #64レビュー追補
 
@@ -106,6 +106,7 @@ AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では�
 | AWOP-05-08-C0-R1 | [未追跡descendant脱出のfail-closed](./tickets/AWOP-05-08-C0-R1-uncooperative-descendant-fail-closed.md) | 2 | AWOP-05-08-C0 | DONE |
 | AWOP-05-08-C2-R1 | [DNS解決結果の検証・接続先固定](./tickets/AWOP-05-08-C2-R1-dns-resolution-pinning.md) | 2 | AWOP-05-08-C2 | DONE |
 | AWOP-05-08-C3-R1 | [C0 descendant観測契約のC3接続](./tickets/AWOP-05-08-C3-R1-resource-stop-observation.md) | 2 | AWOP-05-08-C3、AWOP-05-08-C0-R1 | DONE |
+| AWOP-05-08-C0-R2 | [停止トランザクション中のdescendant再観測](./tickets/AWOP-05-08-C0-R2-stop-observation-transaction.md) | 3 | AWOP-05-08-C0-R1、AWOP-05-08-C3-R1 | BACKLOG |
 
 C1のOS強制File／Credential境界はAWOP-05-10-C1とI1のProduction Gateで扱い、Developer ID署名・notarization・外部Stagingを通常の開発着手条件にはしない。
 
