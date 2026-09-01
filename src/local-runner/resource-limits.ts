@@ -7,6 +7,7 @@ import {
   waitForProcessExit,
   waitForProcessGroupExit,
   type ProcessGroupChild,
+  type ProcessGroupDescendantObservation,
   type ProcessGroupStartOptions,
   type ProcessGroupStopOptions,
   type ProcessGroupStopResult,
@@ -123,6 +124,15 @@ const SUPPORTED_PLATFORM = "darwin";
 const TASKPOLICY_PATH = "/usr/sbin/taskpolicy";
 const DD_PATH = "/bin/dd";
 const RESOURCE_WRAPPER_PATH = "/bin/sh";
+/**
+ * The fixed probes below launch one command without a child-process fixture.
+ * Keep this observation local to the probe paths; task callers must provide
+ * their own observation or C0 will return RELEASE_BLOCKER.
+ */
+const FIXED_PROBE_DESCENDANT_OBSERVATION = Object.freeze({
+  status: "COMPLETE",
+  pids: Object.freeze([]),
+} as const) satisfies ProcessGroupDescendantObservation;
 const CPU_PROBE_SCRIPT = [
   'ulimit -t "$1" 2>/dev/null',
   "limit_status=$?",
@@ -534,7 +544,11 @@ async function cleanupProcessGroup(
   if (child === undefined) return;
   try {
     if (isProcessGroupAlive(child.pid)) {
-      await stopProcessGroup(child.pid, { graceMs: 0, forceMs: 1_000 });
+      await stopProcessGroup(child.pid, {
+        graceMs: 0,
+        forceMs: 1_000,
+        descendantObservation: FIXED_PROBE_DESCENDANT_OBSERVATION,
+      });
     }
   } catch {
     // A failed cleanup is reflected by the probe's blocker result when the
@@ -668,6 +682,7 @@ async function probeExecutionTimeout(
     const stop = await stopProcessGroup(child.pid, {
       graceMs: 50,
       forceMs: policy.executionForceMs,
+      descendantObservation: FIXED_PROBE_DESCENDANT_OBSERVATION,
     });
     return stop.status === "SAFE_STOP"
       ? appliedResource("execution-time-limit", "execution-timeout-applied")
@@ -888,12 +903,17 @@ function waitForChildCompletion(child: ProcessGroupChild): Promise<void> {
   });
 }
 
-/** Run a task and enforce its timeout by stopping the complete C0 process group. */
+/**
+ * Run a task and enforce its timeout by stopping the complete C0 process group.
+ * `stopOptions` is supplied by the task boundary; it is intentionally not
+ * inferred from the start options, and omission remains fail-closed.
+ */
 export async function runResourceLimitedProcessGroup(
   command: unknown,
   args: readonly unknown[],
   gate: unknown,
   options: ProcessGroupStartOptions = {},
+  stopOptions: ProcessGroupStopOptions = {},
 ): Promise<ResourceLimitedExecutionResult> {
   assertResourceLimitGate(gate);
   assertGateCanStart(gate);
@@ -919,7 +939,7 @@ export async function runResourceLimitedProcessGroup(
         timedOut: false,
       };
     }
-    const stop = await stopResourceLimitedProcessGroup(child, gate);
+    const stop = await stopResourceLimitedProcessGroup(child, gate, stopOptions);
     return {
       exitCode: child.exitCode,
       signal: child.signalCode,
@@ -929,7 +949,7 @@ export async function runResourceLimitedProcessGroup(
     };
   }
 
-  const stop = await stopResourceLimitedProcessGroup(child, gate);
+  const stop = await stopResourceLimitedProcessGroup(child, gate, stopOptions);
   const childExited = await waitForProcessExit(
     child,
     gate.policy.executionForceMs + 250,

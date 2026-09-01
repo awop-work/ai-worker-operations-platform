@@ -135,10 +135,56 @@ test("execution timeout stops the complete resource-limited process group", {
     ["-e", "setInterval(() => {}, 10_000)"],
     gate,
     { stdio: "ignore" },
+    { descendantObservation: { status: "COMPLETE", pids: [] } },
   );
   assert.equal(result.status, "TIMED_OUT");
   assert.equal(result.timedOut, true);
   assert.equal(result.stop?.status, "SAFE_STOP");
+});
+
+test("task timeout remains fail-closed without a complete descendant observation", {
+  skip: macOnly,
+}, async () => {
+  const gate = await createResourceLimitGate(createResourcePolicy());
+  if (gate.status !== "ENABLED") {
+    assert.throws(
+      () => startResourceLimitedProcessGroup(process.execPath, ["-e", ""], gate),
+      (error: unknown) => {
+        assertResourceError(error, gate.decision.blockedChecks[0] ?? "cpu-limit");
+        return true;
+      },
+    );
+    return;
+  }
+
+  const omitted = await runResourceLimitedProcessGroup(
+    process.execPath,
+    ["-e", "setInterval(() => {}, 10_000)"],
+    gate,
+    { stdio: "ignore" },
+  );
+  assert.equal(omitted.status, "RELEASE_BLOCKER");
+  assert.equal(omitted.timedOut, true);
+  assert.deepEqual(omitted.stop, {
+    status: "RELEASE_BLOCKER",
+    reason: "descendant-observation-unavailable",
+    signal: omitted.stop?.signal,
+  });
+
+  const incomplete = await runResourceLimitedProcessGroup(
+    process.execPath,
+    ["-e", "setInterval(() => {}, 10_000)"],
+    gate,
+    { stdio: "ignore" },
+    { descendantObservation: { status: "INCOMPLETE", pids: [] } },
+  );
+  assert.equal(incomplete.status, "RELEASE_BLOCKER");
+  assert.equal(incomplete.timedOut, true);
+  assert.deepEqual(incomplete.stop, {
+    status: "RELEASE_BLOCKER",
+    reason: "descendant-observation-incomplete",
+    signal: incomplete.stop?.signal,
+  });
 });
 
 test("an unverified resource probe prevents task start and exposes the missing boundary", async () => {

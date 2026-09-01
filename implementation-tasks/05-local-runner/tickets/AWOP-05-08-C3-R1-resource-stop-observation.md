@@ -1,6 +1,6 @@
 # AWOP-05-08-C3-R1: C0 descendant観測契約のC3接続
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（PR #64レビュー追補）
 - 種別：受け入れレビュー追補
@@ -58,3 +58,11 @@ C0-R1で停止時のdescendant観測を必須化した結果、C3の固定Probe�
 ## 実装メモ
 
 `descendantObservation`の省略値を`COMPLETE`へ変更してはならない。固定Probeの制御対象だけは、Probe自身が起動Commandと子process構成を固定していることを根拠に、限定した完全観測を明示する。実Taskの観測／Containment CapabilityはI1で接続する。C3の修正後も、I1またはOS境界Capabilityが未成立ならRunnerは起動前に安全停止する。
+
+## Coordinator受入判定（2026-09-02）
+
+- Attempt 1を収集し、`completed` Report、担当Summary、実差分を確認した。変更は本TicketのWrite Scope内で、C0／C1／C2／I1やOS境界の実装へ広がっていない。
+- 固定Resource Probeのcleanupと実行時間Probeだけが、固定Fixtureに限定した完全なdescendant観測を明示する。`runResourceLimitedProcessGroup`は停止観測を暗黙に補完せず、明示されたstop optionsをC0へ転送する。
+- 観測省略／不完全時の`RELEASE_BLOCKER`、完全観測時の`TIMED_OUT`／`SAFE_STOP`、Resource Probeの成立、child／grandchild継承、disabled GateをmacOS Integrationで確認した。
+- Runner typecheck、Spikes typecheck、対象Lint、C3 Unit 5件、macOS Integration 5件、`git diff --check`が成功した。Repository全体回帰はIntegration Gate／PR CIへ委譲する。
+- 上記により本Ticketを`DONE`へ更新する。実Runner経路への観測／Containment Capability接続はI1の依存として残し、#64のC3レビュー指摘対応は本Ticketで完了とする。未Pushのため、PR #64への反映完了とはまだ扱わない。
