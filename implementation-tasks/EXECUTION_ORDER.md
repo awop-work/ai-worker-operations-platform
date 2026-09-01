@@ -50,14 +50,14 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | 区分 | Ticket | 状況 |
 | --- | --- | --- |
 | レビュー修正中 | `AWOP-02-07-D2` | PR #63のHigh指摘を受けて`IN_PROGRESS`へ戻し、公開Principal mintと認証境界を修正中。最終受入はAWOP-05-03-D2／AWOP-05-05-C0の契約確認後。 |
-| 部分完了レビュー中 | `AWOP-05-08-C1` | worker-3のattempt-02は部分完了として収集済み。アプリケーション境界は確認済みで、Ticketは継続中。C0は受入済み。 |
+| Worker実行中 | `AWOP-05-08-C1` | worker-1のattempt-03をDispatch済み。アプリケーション境界の残作業を継続中。C0は受入済み。 |
 | 親Ticket継続中 | `AWOP-02-07` | D0〜D1完了。D2は05側認証契約待ち、D3はAWOP-06／09のRepository・API・Audit契約待ち。親自身はdispatchしない。 |
 | 親Ticket継続中 | `AWOP-03-01` | D0完了。D1は`AWOP-02-07`親Acceptance待ち。 |
 | 親Ticket継続中 | `AWOP-05-03` | D0〜D1-R3完了。D2は05-05／10-04／10-05契約待ち、D3はRelease Evidence。 |
 | 親Ticket継続中 | `AWOP-09-01` | C0完了。C1は`AWOP-02-07`親Acceptance待ち。 |
 | 親Ticket継続中 | `AWOP-09-10` | C0完了。C1は`AWOP-02-07`親Acceptance待ち。 |
 
-Worker-1、Worker-2、Worker-3は現在待機中である。`IN_PROGRESS`のうちAWOP-05-08-C1は部分完了後の継続判定、AWOP-02-07-D2はPRレビュー修正後の契約待ち、残り5件は親Ticketまたは未完了依存の統合待ちである。完了済みTicketはこの表へ残さず、各Ticket本文の`DONE`で確認する。
+Worker-1はAWOP-05-08-C1を実行中、Worker-2は待機中、Worker-3はHost unavailableである。`IN_PROGRESS`のうちAWOP-05-08-C1は部分完了後の継続実装、AWOP-02-07-D2はPRレビュー修正後の契約待ち、残り5件は親Ticketまたは未完了依存の統合待ちである。完了済みTicketはこの表へ残さず、各Ticket本文の`DONE`で確認する。
 
 ### `IN_PROGRESS`以外の着手判定
 
