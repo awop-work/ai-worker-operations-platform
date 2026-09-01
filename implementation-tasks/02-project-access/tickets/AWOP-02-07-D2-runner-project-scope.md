@@ -44,3 +44,7 @@ AWOP-05-03／05-05／05-07が提供する検証済みRunner Principal、Credenti
 - AWOP-05-03-D3の実macOS Evidence待ちは本Ticketの依存ではなく、D2の開始を妨げない。
 - Group：`AWOP-02-07`、Integration target：`main`、Group Branch：`coordination/awop-02-07`、所有者：Coordinator、Base commit：`origin/main`の確認済み先頭。
 - 実装は専用Group Branch上で行い、変更Scopeは本TicketのWrite Scopeに限定する。`package.json`、共有tsconfig、Schema／Migration、05側実装は変更しない。
+
+## Coordinatorレビュー再実行メモ（2026-09-01）
+
+PR #63の指摘により、公開factoryから任意のRunner Principalをmintする構造は受け入れない。D2は05側の検証済みopaque capabilityまたはverifier結果をconsumeする境界だけを持ち、Credential値・Keychain・Transportの検証を代替実装しない。構造コピーと公開API経由の偽造、Credential失効後の既存Principal利用を拒否するTestを追加する。05側契約が未受入の間は最終`DONE`判定を行わない。

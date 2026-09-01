@@ -55,3 +55,7 @@ C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環�
 ## 実装メモ
 
 AWOP-05-07のRepository Binding／Worktree境界を再利用し、別のPath解決規則を追加しない。C2が通信境界を追加する。
+
+## Coordinator再実行メモ（2026-09-01）
+
+初回AttemptはApplication-levelの実装と局所Testを完了したが、OS強制Credential境界のEvidence未確認により`partial`となった。再実行では本Ticketの実装・局所Validationを継続し、Developer ID署名、notarization、外部Stagingは通常の開発時検証の前提にしない。これらはRelease／配布Gateの後続Ticketで扱い、未確認のOS境界を確認済みとは記録しない。
