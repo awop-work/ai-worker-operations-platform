@@ -85,6 +85,14 @@ Repository BindingのServer永続化境界とLocal Git identity境界を分け�
 
 AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では、Implementation TaskとRepository由来Commandを受領不可にする。制限を未検証のまま警告表示だけで通さない。
 
+### AWOP-05-08 実Runner経路統合Follow-up
+
+個別Policyを実Task起動へ接続する統合範囲は、C0〜C3のWrite Scope（`main.ts`を含まない）と重ならない後続Ticketへ分離する。標準20人日へ二重計上せず、依存契約が揃うまで開始しない。
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3 | BACKLOG |
+
 ## 領域外
 
 - Secret検査、隔離、伏字と関連画面はIP-09で扱う。IP-05はSecret Scanner用の実行枠とLocal Queueまでを担当する。

@@ -99,3 +99,10 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - `src/local-runner/main.ts`は現在、CLI／healthの入口であり、`process-group.ts`または`process-isolation.ts`を呼び出してTask processを起動していないことを確認した。
 - そのため、Attempt 14で確認したApplication-level Policyと一時Signed HostのSynthetic Evidenceを、現行Runnerの実Taskへ接続済みとは扱わない。
 - `main.ts`およびHost起動経路をC1へ追加することは、既存C1のWrite ScopeとAcceptance Criteriaを超える。実Runnerへの接続を進めるには、別の正式Ticketを作成するか、C1のScopeを明示的に調整する必要がある。現時点ではC1を`IN_PROGRESS`、C2を未着手のまま維持する。
+
+## Coordinator Scope Correction（2026-09-01）
+
+- 実RunnerのTask起動経路統合は、既存C1のWrite Scope外であることを確定し、親AWOP-05-08から`AWOP-05-08-I1`へ分離した。C1で`main.ts`またはHost起動経路を変更しない。
+- C1の開発受入範囲は、C0のProcess GroupへLifecycle-owned Worktree、明示Environment allowlist、Path解決、child／grandchild継承を接続するPolicy部品と、その局所否定Testである。実RunnerへのComposite接続はI1の受入条件とする。
+- Developer ID署名、notarization、配布、実Credential、Release用実macOS EvidenceはC1の着手条件にしない。現在のMacで実行した一時Signed HostのSynthetic拒否結果は、C1のOS境界実現可能性を補足するEvidenceとして扱うが、Production Runnerの有効化とは扱わない。
+- Attempt 14は、C1の開発受入範囲とI1の実経路統合範囲を分離したうえで、既存C1 Source／Testと局所Validationを再評価する。
