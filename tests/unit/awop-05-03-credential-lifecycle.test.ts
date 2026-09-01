@@ -134,6 +134,7 @@ class FakeAuthority implements CredentialLifecycleAuthority {
   readonly resolutionInputs: Parameters<
     CredentialLifecycleAuthority["resolveCredentialRotation"]
   >[0][] = [];
+  finalizationAckLoss = false;
 
   async inspect(
     input: Parameters<CredentialLifecycleAuthority["inspect"]>[0],
@@ -148,7 +149,7 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     const decision: CredentialAuthorityDecision = {
       status: this.status,
       metadata: metadata(
-        this.pendingRotationPresent && this.pendingRotationPhase === "PENDING_FINALIZE"
+        this.pendingRotationPresent
           ? this.pendingReplacementCredential
           : this.current,
       ),
@@ -220,9 +221,14 @@ class FakeAuthority implements CredentialLifecycleAuthority {
     const decision = this.revocationDecision;
     this.revocationDecision = undefined;
     const accepted = decision ?? true;
+    const loseAcknowledgement = this.finalizationAckLoss;
+    this.finalizationAckLoss = false;
     if (accepted) {
       this.current = input.currentCredential;
       this.pendingRotationPresent = false;
+    }
+    if (accepted && loseAcknowledgement) {
+      throw new Error("finalize acknowledgement lost");
     }
     return accepted;
   }
@@ -779,12 +785,41 @@ test("a failed PREPARED abort is retried with the same handle before fresh renew
   assert.equal(authority.finalizationInputs.length, 1);
 });
 
+test("a recreated PREPARED rotation finalizes when Keychain holds the replacement", async () => {
+  const store = new FakeStore();
+  store.value = REPLACEMENT;
+  const authority = new FakeAuthority();
+  authority.pendingRotationPresent = true;
+  authority.pendingRotationPhase = "PREPARED";
+  authority.pendingReplacementCredential = REPLACEMENT;
+
+  const recreated = lifecycle(
+    store,
+    authority,
+    new Date("2026-01-10T00:00:00.000Z"),
+  );
+  const result = await recreated.inspect(0);
+
+  assert.deepEqual(result, {
+    status: "AVAILABLE",
+    runnerId: BINDING.runnerId,
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(authority.abortInputs.length, 0);
+  assert.equal(authority.finalizationInputs.length, 1);
+  assert.equal(authority.finalizationInputs[0]?.rotationHandle, ROTATION_HANDLE);
+  assert.equal(authority.finalizationInputs[0]?.currentCredential, REPLACEMENT);
+  assert.equal(store.value, REPLACEMENT);
+  assert.equal(JSON.stringify(result).includes(REPLACEMENT), false);
+});
+
 test("a recreated lifecycle aborts PREPARED before allowing the old credential to renew", async () => {
   const store = new FakeStore();
   const authority = new FakeAuthority();
   authority.pendingRotationPresent = true;
   authority.pendingRotationPhase = "PREPARED";
-  authority.pendingReplacementCredential = CURRENT;
+  authority.pendingReplacementCredential = REPLACEMENT;
   const recreated = lifecycle(store, authority, RENEWAL_BOUNDARY);
 
   const inspected = await recreated.inspect(0);
@@ -964,6 +999,46 @@ test("a restarted finalization failure remains paused and retries the same handl
     authority.finalizationInputs.map((input) => input.rotationHandle),
     [ROTATION_HANDLE, ROTATION_HANDLE],
   );
+});
+
+test("a lost Finalize ACK is recovered with the same handle after active rotation disappears", async () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  authority.finalizationAckLoss = true;
+  const runner = lifecycle(store, authority, RENEWAL_BOUNDARY);
+  const input = {
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  };
+
+  const first = await runner.renew(input);
+  assert.deepEqual(first, {
+    outcome: "NOT_RENEWED",
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_UNAVAILABLE",
+    renewalRequired: false,
+    reauthenticationRequired: false,
+  });
+  assert.equal(store.value, REPLACEMENT);
+  assert.equal(authority.pendingRotationPresent, false);
+  assert.equal(authority.finalizationInputs.length, 1);
+  assert.equal(runner.state, "PAUSED");
+
+  const recovered = await runner.inspect(0);
+  assert.equal(recovered.status, "AVAILABLE");
+  assert.equal(recovered.runnerId, BINDING.runnerId);
+  assert.equal(recovered.reauthenticationRequired, false);
+  assert.equal(authority.finalizationInputs.length, 2);
+  assert.deepEqual(
+    authority.finalizationInputs.map((request) => request.rotationHandle),
+    [ROTATION_HANDLE, ROTATION_HANDLE],
+  );
+  assert.deepEqual(
+    authority.finalizationInputs.map((request) => request.currentCredential),
+    [REPLACEMENT, REPLACEMENT],
+  );
+  assert.equal(JSON.stringify(recovered).includes(REPLACEMENT), false);
 });
 
 test("an expired PENDING_FINALIZE replacement uses terminal resolution before PAUSED reauthentication", async () => {
@@ -1200,6 +1275,42 @@ test("reauthentication keeps the Runner ID and never migrates or resumes automat
   });
   assert.equal(store.value, REPLACEMENT);
   assert.equal(runner.runnerId, BINDING.runnerId);
+});
+
+test("non-CURRENT reauthentication rejection commits a sticky PAUSED boundary", async () => {
+  const store = new FakeStore();
+  const authority = new FakeAuthority();
+  const runner = lifecycle(
+    store,
+    authority,
+    new Date("2026-01-10T00:00:00.000Z"),
+  );
+  assert.equal((await runner.inspect(0)).status, "AVAILABLE");
+  authority.status = "REVOKED";
+
+  const rejected = await runner.reauthenticate({
+    metadata: metadata(REPLACEMENT),
+    restoreGeneration: 0,
+  });
+  assert.deepEqual(rejected, {
+    outcome: "REAUTHENTICATION_REJECTED",
+    runnerId: BINDING.runnerId,
+    status: "PAUSED",
+    reasonCode: "CREDENTIAL_REVOKED",
+    automaticResume: false,
+    automaticRunnerMigration: false,
+  });
+  assert.equal(runner.state, "PAUSED");
+
+  authority.status = "CURRENT";
+  assert.deepEqual(await runner.inspect(0), {
+    status: "PAUSED",
+    runnerId: BINDING.runnerId,
+    reasonCode: "CREDENTIAL_REVOKED",
+    renewalRequired: false,
+    reauthenticationRequired: true,
+  });
+  assert.deepEqual(store.operations, ["get", "get"]);
 });
 
 test("reauthentication rejects an unfinished rotation before updating Keychain", async () => {
