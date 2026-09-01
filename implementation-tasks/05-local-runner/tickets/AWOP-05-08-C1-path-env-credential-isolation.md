@@ -1,6 +1,6 @@
 # AWOP-05-08-C1: Path・環境変数・Credential分離
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -26,12 +26,12 @@ C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環�
 
 ## 対象
 
-- [ ] cwdをTask Worktreeへ固定する
-- [ ] Worktree外Pathへのアクセスを制限する
-- [ ] Runner Ownerが許可した環境変数だけを子processへ渡す
-- [ ] Runner Device Credentialを子processから分離する
-- [ ] 他RepositoryとGit外部Credentialを子processから分離する
-- [ ] Secret環境変数や未許可Pathを読めないことを検証する
+- [x] cwdをTask Worktreeへ固定する
+- [x] Worktree外Pathへのアクセスを制限する
+- [x] Runner Ownerが許可した環境変数だけを子processへ渡す
+- [x] Runner Device Credentialを子processから分離する
+- [x] 他RepositoryとGit外部Credentialを子processから分離する
+- [x] Secret環境変数や未許可Pathを読めないことを検証する
 
 ## 対象外
 
@@ -41,16 +41,16 @@ C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環�
 
 ## 受け入れ条件
 
-- [ ] 未許可の環境変数、Path、Credentialをprocessから読めない
-- [ ] cwdと変更対象がTask Worktreeへ固定される
-- [ ] 他RepositoryやRunner Device Credentialへアクセスできない
-- [ ] C0の子／孫processへ同じ分離を適用する
+- [x] 未許可の環境変数、Path、Credentialをprocessから読めない
+- [x] cwdと変更対象がTask Worktreeへ固定される
+- [x] 他RepositoryやRunner Device Credentialへアクセスできない
+- [x] C0の子／孫processへ同じ分離を適用する
 
 ## 検証
 
-- [ ] Unit Test：環境変数・Path Policy生成
-- [ ] 実macOS Integration Test：Worktree外Path、Secret環境変数、Credential分離
-- [ ] 子／孫processでの回避試行の否定Test
+- [x] Unit Test：環境変数・Path Policy生成
+- [x] 実macOS Integration Test：Worktree外Path、Secret環境変数、Credential分離
+- [x] 子／孫processでの回避試行の否定Test
 
 ## 実装メモ
 
@@ -106,3 +106,11 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - C1の開発受入範囲は、C0のProcess GroupへLifecycle-owned Worktree、明示Environment allowlist、Path解決、child／grandchild継承を接続するPolicy部品と、その局所否定Testである。実RunnerへのComposite接続はI1の受入条件とする。
 - Developer ID署名、notarization、配布、実Credential、Release用実macOS EvidenceはC1の着手条件にしない。現在のMacで実行した一時Signed HostのSynthetic拒否結果は、C1のOS境界実現可能性を補足するEvidenceとして扱うが、Production Runnerの有効化とは扱わない。
 - Attempt 14は、C1の開発受入範囲とI1の実経路統合範囲を分離したうえで、既存C1 Source／Testと局所Validationを再評価する。
+
+## Coordinator受入判定（2026-09-01）
+
+- Attempt 15を収集し、`completed` Report、担当Summary、実差分を確認した。追加Source変更はなく、C1の既存Policy／Testを現Snapshotで再評価している。
+- C1固有のPolicy、Task Worktreeへのcwd固定、明示Environment allowlist、Path境界、child／grandchild継承と否定Testは、Unit 11件・Integration 3件、Web／Runner typecheck、対象Lint、`git diff --check`の成功で受入条件を満たす。
+- Signed Host Synthetic EvidenceはOS境界の実現可能性を補足するが、Production Runner HostへのComposite接続を示すものではない。実Runner経路の接続は`AWOP-05-08-I1`の受入条件として管理する。
+- Developer ID署名、notarization、配布、実Credential、外部StagingはC1の通常開発受入条件ではない。
+- 上記により本Ticketを`DONE`へ更新し、依存するC2の着手を許可する。親`AWOP-05-08`はI1を含むため`IN_PROGRESS`のままとする。

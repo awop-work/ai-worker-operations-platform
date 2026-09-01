@@ -1,12 +1,21 @@
 # AWOP-05-08-C2: Repository Egress Policy
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
 - 対応AC：AC-21、20.1共通安全確認
 - 親チケット：AWOP-05-08
 - 依存：AWOP-05-08-C0、AWOP-05-08-C1
+
+## Write Scope
+
+- `src/local-runner/egress-policy.ts`（Repository／Provider channelを分離したallowlistと、接続前の宛先判定）
+- `tests/unit/awop-05-08-egress-policy.test.ts`
+- `tests/integration/awop-05-08-egress-policy.test.ts`
+- `implementation-tasks/summaries/AWOP-05-08-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+`src/local-runner/main.ts`、`src/local-runner/task-execution.ts`、C0／C1の既存Policy実装、Credential Store／Keychain、Transport、Resource／Probe、Schema／Migration、`package.json`、Ticket statusは変更しない。C2は接続前のApplication-level egress Policyとchild／grandchildへ継承する契約を実装し、実Runner Task起動経路へのComposite接続は`AWOP-05-08-I1`で行う。新しいFirewall製品、Network Extension、privileged helper、外部接続や実Credentialは追加しない。
 
 ## 目的
 
