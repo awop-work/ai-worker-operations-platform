@@ -1,6 +1,6 @@
 # AWOP-05-08-C0-R1: 未追跡descendant脱出のFail-closed補正
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：2人日（PRレビュー追補）
 - 種別：受入レビュー追補
