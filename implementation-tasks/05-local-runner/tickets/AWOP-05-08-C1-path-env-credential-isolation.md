@@ -67,3 +67,10 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - `src/local-runner/process-group.ts:238`：`spawn`の`env`型不一致
 - `src/local-runner/process-group.ts:241`：`child.pid`が`never`になる型不一致
 - `src/local-runner/process-isolation.ts:335`：`NODE_ENV`を含まない環境型
+
+## Coordinator境界確認（2026-09-01）
+
+- C1が制限する対象は、Runnerが起動するTask／AI CLI／Repository由来Commandと、その子・孫processである。人が通常のターミナルから行うGit操作や、そのCredential利用はC1の対象外とする。
+- Task processはTask Worktree内のファイル操作を許可するが、Worktree外のPath、他Repository、Runner Device Credential、Git／SSH Credentialは許可しない。
+- 「OS強制capability」は、上記processへmacOSが実際にFile／Credential拒否を適用し、子・孫processにも継承できる実行能力を指す。Developer ID署名、notarization、外部Stagingはこの開発Attemptの前提ではない。
+- ただし、OSが未許可アクセスを拒否するEvidenceが未確認の間は、Application-levelの検証成功だけでC1の受け入れ条件を完了扱いにしない。
