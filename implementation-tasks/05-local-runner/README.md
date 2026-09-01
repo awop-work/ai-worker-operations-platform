@@ -65,6 +65,7 @@ AWOP-05-03の10人日は、Keychain契約、保存Adapter、Credential lifecycle
 | AWOP-05-03-D1 | [Keychain Credential Store](./tickets/AWOP-05-03-D1-keychain-store.md) | 2 | D0 |
 | AWOP-05-03-D2 | [Credential lifecycleと再認証](./tickets/AWOP-05-03-D2-credential-lifecycle.md) | 3 | D1、AWOP-05-05／10-04／10-05契約 |
 | AWOP-05-03-D2-R1 | [Credential rotationの再起動回復](./tickets/AWOP-05-03-D2-R1-credential-rotation-recovery.md) | 1 | D2、C0境界契約 |
+| AWOP-05-03-D2-R2 | [再認証時の未完了Credential rotation迂回防止](./tickets/AWOP-05-03-D2-R2-reauthentication-rotation-guard.md) | 1 | D2-R1、C0境界契約追記 |
 | AWOP-05-03-D3 | [実macOS Keychain Evidence](./tickets/AWOP-05-03-D3-real-macos-evidence.md) | 3 | D0〜D2、B-06、承認済み実機環境 |
 
 ### AWOP-05-07-C0 局所分割子チケット

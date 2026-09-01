@@ -6,7 +6,7 @@
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.3、8.4、8.6
 - 対応AC：AC-08、AC-21
 - 親チケット：AWOP-05-05
-- 依存：AWOP-05-03、AWOP-05-04、IP-01のRunner通信契約
+- 依存：AWOP-05-03-D2-R1／R2、AWOP-05-04、IP-01のRunner通信契約
 
 ## 目的
 
@@ -20,6 +20,13 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - 再認証後は同じRunner IDを維持し、新しいSession IDを発行して旧SessionのCommandとResultを拒否する。Credential更新、再認証、Generation照合が完了するまで、Taskの自動再開、別Runnerへの自動移行、外部副作用を許可しない。
 - 実際のHTTPS／WSS Header・Frame、失効通知Wire、Heartbeat・Leaseの時間制御はIP-01／C1の所有範囲に残す。共有境界は既存Versioned Envelopeと安定したCredential理由Codeを使い、Credential値、Keychain query、OS Error、絶対Path、Raw Payloadを含めない。
 
+### Credential rotationの境界契約（2026-09-01確定）
+
+- Renewal replacementでは、Server／C0がRunner／Owner／Origin／最新権限を認証してからdurableなrotation transactionを作成し、非Secretの`rotationHandle`と検証済みreplacement metadataを`verifyReplacement()`の結果へ含める。旧Credentialの失効はこの検証段階で実行しない。
+- D2が新CredentialをKeychainへ保存した後、C0は同じ`rotationHandle`、Keychainに現在保存されたreplacement Credential、Restore Generationを使う`finalizeCredentialRevocation()`を呼び出す。Finalizeは同じhandleの完了済み要求を成功として扱うidempotentな境界にする。
+- Runnerの再接続／currentness確認では、未完了rotationの同じhandleを返す。D2がKeychainの現在CredentialとAuthority metadata／handleを照合してFinalizeを完了するまで、C0は`AVAILABLE`への復帰、Session発行、Command／Result／Event／Artifact／Git操作報告などのDomain処理を許可しない。
+- C0／ServerはCredential plaintext、Keychain query、OS Error、絶対Pathをdurable transaction、共有結果、Log、Auditへ保存・出力しない。失効Wireはこの認証済みPortへ接続し、同じ入力の再送で重複した失効副作用を発生させない。
+
 ## 対象
 
 - [ ] HTTPSまたはWSSのRunner接続を実装する
@@ -27,6 +34,8 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - [ ] 再接続ごとに新しいRunner Session IDを発行する
 - [ ] 旧SessionのCommandとResultを拒否する
 - [ ] Credential失効とProject権限喪失をSession境界へ反映する
+- [ ] Renewal replacementのdurable rotation transaction、非Secret handle、Keychain保存後のidempotent FinalizeをD2境界へ接続する
+- [ ] 再接続／currentnessで未完了rotation handleを返し、Finalize完了前のSession発行とDomain処理を拒否する
 - [ ] 重複接続とstale Sessionを安全に処理する
 
 ## 対象外
@@ -41,12 +50,14 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 - [ ] 再接続後のSession IDが変わる
 - [ ] 旧SessionのCommandとResultを受け付けない
 - [ ] Credential失効またはProject権限喪失後に処理を継続しない
+- [ ] 未完了rotationのhandleを再接続時に返し、D2のFinalize成功後だけ新SessionとDomain処理を許可する
 
 ## 検証
 
 - [ ] Unit Test：Session ID、Version交渉
 - [ ] Integration Test：接続、再接続、失効
 - [ ] 旧Session、重複接続、不正Versionの否定Test
+- [ ] rotation handleの永続化、再接続時の復元、idempotent Finalize、Finalize前の処理拒否のTest
 
 ## 実装メモ
 
