@@ -165,6 +165,82 @@ test("analyzes a local Git fixture at a stable repository-relative boundary", ()
   }
 });
 
+test("classifies a Git blob larger than the child-process default buffer", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-large-blob-"));
+  try {
+    runFixtureGit(["init", "-q"], root);
+    runFixtureGit(["checkout", "-qb", "main"], root);
+    writeFileSync(
+      join(root, "large-binary.dat"),
+      Buffer.concat([Buffer.from([0x00]), Buffer.alloc(1024 * 1024, 0x61)]),
+    );
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "large blob fixture",
+      ],
+      root,
+    );
+
+    const result = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha: runFixtureGit(["rev-parse", "HEAD"], root),
+    });
+
+    assert.deepEqual(result.files.map(({ path }) => path), [
+      "large-binary.dat",
+    ]);
+    assert.deepEqual(result.unsupportedFormats, [
+      { path: "large-binary.dat", format: "BINARY" },
+    ]);
+    assert.deepEqual(result.unconfirmedItems, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("classifies a large normal Git blob without marking it unreadable", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-large-text-"));
+  try {
+    runFixtureGit(["init", "-q"], root);
+    runFixtureGit(["checkout", "-qb", "main"], root);
+    writeFileSync(
+      join(root, "large-text.txt"),
+      Buffer.alloc(1024 * 1024 + 1, 0x61),
+    );
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "large text blob fixture",
+      ],
+      root,
+    );
+
+    const result = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha: runFixtureGit(["rev-parse", "HEAD"], root),
+    });
+
+    assert.deepEqual(result.files.map(({ path }) => path), ["large-text.txt"]);
+    assert.deepEqual(result.unsupportedFormats, []);
+    assert.deepEqual(result.unconfirmedItems, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("switches from full initial analysis to the specified Git diff", () => {
   const root = mkdtempSync(join(tmpdir(), "awop-08-02-incremental-"));
   try {

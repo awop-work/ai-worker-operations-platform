@@ -68,6 +68,9 @@ function fakeGitRunner(
         treeEntry("100644", "blob", "3".repeat(40), "lib/a.ts"),
       ].join("");
     }
+    if (args[0] === "cat-file" && args[1] === "-s") {
+      return "14\n";
+    }
     if (args[0] === "cat-file" && args[1] === "blob") {
       return "fixture text\n";
     }
@@ -202,9 +205,13 @@ test("enumerates Git tree entries and emits deterministic file changes", () =>
       "rev-parse --verify --end-of-options HEAD^{commit}",
       `rev-parse --verify --end-of-options ${COMMIT_SHA}^{tree}`,
       `ls-tree -z -r -t --full-tree ${COMMIT_SHA}`,
+      `cat-file -s ${"a".repeat(40)}`,
       `cat-file blob ${"a".repeat(40)}`,
+      `cat-file -s ${"3".repeat(40)}`,
       `cat-file blob ${"3".repeat(40)}`,
+      `cat-file -s ${"d".repeat(40)}`,
       `cat-file blob ${"d".repeat(40)}`,
+      `cat-file -s ${"c".repeat(40)}`,
       `cat-file blob ${"c".repeat(40)}`,
     ]);
   }));
@@ -249,6 +256,9 @@ test("records binary files as unsupported and unreadable blobs as unconfirmed", 
           treeEntry("100644", "blob", unreadableObjectId, "unreadable.bin"),
           treeEntry("100644", "blob", binaryObjectId, "binary.bin"),
         ].join("");
+      }
+      if (args[0] === "cat-file" && args[1] === "-s") {
+        return "14\n";
       }
       if (args[0] === "cat-file" && args[2] === binaryObjectId) {
         return "header\u0000payload";
@@ -334,6 +344,9 @@ test("classifies Git additions, modifications, deletions, and renames in stable 
           "added.ts",
           "",
         ].join("\u0000");
+      }
+      if (args[0] === "cat-file" && args[1] === "-s") {
+        return "14\n";
       }
       if (args[0] === "cat-file" && args[1] === "blob") {
         return "fixture text\n";

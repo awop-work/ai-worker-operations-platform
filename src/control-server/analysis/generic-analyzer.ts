@@ -1,5 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, lstatSync, openSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  lstatSync,
+  openSync,
+  realpathSync,
+} from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 
 /** Version shared by every analyzer implementation. */
@@ -176,6 +181,8 @@ export interface GenericAnalyzer
 const MAX_REPOSITORY_ROOT_LENGTH = 16_384;
 const MAX_REVISION_LENGTH = 512;
 const MAX_TREE_ENTRY_LENGTH = 16_384;
+const MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024;
+const MAX_BLOB_CLASSIFICATION_PREFIX_BYTES = 8 * 1024;
 const GIT_COMMAND_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 const GIT_ENV = {
   NODE_ENV: "production",
@@ -410,6 +417,11 @@ function defaultGitRunner(args: readonly string[], cwd: string): string {
     cwd,
     encoding: "utf8",
     env: GIT_ENV,
+    // Tree and diff output can be larger than Node's default, but must still
+    // have a finite process boundary. Blob classification uses the bounded
+    // pipe below so it does not route the whole Blob through this string
+    // buffer.
+    maxBuffer: MAX_GIT_OUTPUT_BYTES,
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (
@@ -699,17 +711,110 @@ function isUnreadableWorktreeFile(
   }
 }
 
-function readBlobForClassification(
+function readBlobSize(
   runner: GenericAnalyzerGitRunner,
   repositoryRoot: string,
   objectId: string,
-): string | undefined {
+): bigint | undefined {
   try {
-    return runGit(
+    const output = runGit(
+      runner,
+      ["cat-file", "-s", objectId],
+      repositoryRoot,
+    );
+    const value = parseSingleLineOutput(
+      output,
+      GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE,
+    );
+    if (!/^\d+$/u.test(value)) return undefined;
+    return BigInt(value);
+  } catch (error) {
+    if (
+      error instanceof GenericAnalyzerError &&
+      error.code === GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE
+    ) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Read only the bounded classification prefix from a Git Blob.
+ *
+ * The default Git runner pipes Blob output through a fixed `head -c` bound
+ * instead of a child-process string buffer. A large Blob is therefore never
+ * materialized in memory or written in full by the analyzer. Injected runners
+ * are retained for deterministic unit tests and are sliced before
+ * classification.
+ */
+function readDefaultGitBlobPrefix(
+  repositoryRoot: string,
+  objectId: string,
+  blobSize: bigint,
+): Uint8Array | undefined {
+  try {
+    const prefixLength =
+      blobSize > BigInt(MAX_BLOB_CLASSIFICATION_PREFIX_BYTES)
+        ? MAX_BLOB_CLASSIFICATION_PREFIX_BYTES
+        : Number(blobSize);
+    const result = spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        'git cat-file blob "$1" | head -c "$2"',
+        "awop-generic-analyzer",
+        objectId,
+        String(prefixLength),
+      ],
+      {
+        cwd: repositoryRoot,
+        env: GIT_ENV,
+        encoding: "buffer",
+        // The pipe terminates the Blob at the bounded prefix. Keep stderr
+        // bounded for the same failure-safe process boundary used by tree
+        // and diff commands.
+        maxBuffer: MAX_GIT_OUTPUT_BYTES,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    if (
+      result.error !== undefined ||
+      result.status !== 0 ||
+      !Buffer.isBuffer(result.stdout)
+    ) {
+      return undefined;
+    }
+    return result.stdout;
+  } catch {
+    return undefined;
+  }
+}
+
+function readBlobPrefixForClassification(
+  runner: GenericAnalyzerGitRunner,
+  repositoryRoot: string,
+  objectId: string,
+  blobSize: bigint,
+): Uint8Array | undefined {
+  if (runner === defaultGitRunner) {
+    return readDefaultGitBlobPrefix(repositoryRoot, objectId, blobSize);
+  }
+
+  try {
+    const blob = runGit(
       runner,
       ["cat-file", "blob", objectId],
       repositoryRoot,
     );
+    const prefixLength =
+      blobSize > BigInt(MAX_BLOB_CLASSIFICATION_PREFIX_BYTES)
+        ? MAX_BLOB_CLASSIFICATION_PREFIX_BYTES
+        : Number(blobSize);
+    return Buffer.from(
+      blob.slice(0, prefixLength),
+      "utf8",
+    ).subarray(0, prefixLength);
   } catch (error) {
     if (
       error instanceof GenericAnalyzerError &&
@@ -747,12 +852,25 @@ function inspectEntries(
       continue;
     }
 
-    const blob = readBlobForClassification(
+    const blobSize = readBlobSize(
       runner,
       repositoryRoot,
       entry.objectId,
     );
-    if (blob === undefined || isUnreadableWorktreeFile(repositoryRoot, entry.path)) {
+    const blobPrefix =
+      blobSize === undefined
+        ? undefined
+        : readBlobPrefixForClassification(
+            runner,
+            repositoryRoot,
+            entry.objectId,
+            blobSize,
+          );
+    if (
+      blobSize === undefined ||
+      blobPrefix === undefined ||
+      isUnreadableWorktreeFile(repositoryRoot, entry.path)
+    ) {
       unconfirmedItems.push(
         Object.freeze({
           path: entry.path,
@@ -760,7 +878,7 @@ function inspectEntries(
         }),
       );
     }
-    if (blob !== undefined && blob.includes("\u0000")) {
+    if (blobPrefix !== undefined && blobPrefix.includes(0)) {
       unsupportedFormats.push(
         Object.freeze({
           path: entry.path,

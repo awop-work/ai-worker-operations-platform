@@ -1,6 +1,6 @@
 # AWOP-08-02-C0: Generic Analyzer共通Interface・Directory/File解析
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
@@ -14,12 +14,12 @@
 
 ## 対象
 
-- [ ] Analyzer共通Interfaceとversionを定義する
-- [ ] Repository root基準のDirectory列挙を実装する
-- [ ] Repository root基準のFile列挙を実装する
-- [ ] 相対Pathを正規化する
-- [ ] 基準Commit SHAとGit tree情報を取得する
-- [ ] 安定した順序でDirectory／File変更案を生成する
+- [x] Analyzer共通Interfaceとversionを定義する
+- [x] Repository root基準のDirectory列挙を実装する
+- [x] Repository root基準のFile列挙を実装する
+- [x] 相対Pathを正規化する
+- [x] 基準Commit SHAとGit tree情報を取得する
+- [x] 安定した順序でDirectory／File変更案を生成する
 
 ## 対象外
 
@@ -38,16 +38,20 @@ Map Schema／Migration、既存Map Domain制約、Git差分・増分解析、Pac
 
 ## 受け入れ条件
 
-- [ ] 追加AnalyzerなしでDirectoryとFileの変更案を作れる
-- [ ] 相対PathをRepository root基準で正規化する
-- [ ] 同じ入力で安定した順序の結果を返す
-- [ ] 基準CommitとGit tree情報を結果へ関連付けられる
+- [x] 追加AnalyzerなしでDirectoryとFileの変更案を作れる
+- [x] 相対PathをRepository root基準で正規化する
+- [x] 同じ入力で安定した順序の結果を返す
+- [x] 基準CommitとGit tree情報を結果へ関連付けられる
 
 ## 検証
 
-- [ ] Unit Test：Path正規化、Directory/File列挙、安定順序
-- [ ] local Git fixtureでの初期解析Test
+- [x] Unit Test：Path正規化、Directory/File列挙、安定順序
+- [x] local Git fixtureでの初期解析Test
 
 ## 実装メモ
 
 Generic AnalyzerはFile単位の事実だけを出し、Feature名やUse Caseを推測しない。C1がGit差分と増分解析を追加する。
+
+## 受入記録
+
+CoordinatorがC0の実差分、Summary、Acceptance Criteria、局所Validationを確認した。Git tree／diffのstdoutには有限64MiBのBufferを設定し、Blobは`cat-file -s`でサイズを確認したうえで最大8KiBのbounded prefixだけを分類する。Unit 6件、local Git Integration 6件、変更Sourceのstrict TypeScript、spikes TypeScript、Web TypeScript、対象PathのESLint、`git diff --check`が成功した。C1の大容量tree／diff回帰はC1で継続する。
