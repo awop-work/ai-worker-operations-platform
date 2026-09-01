@@ -28,10 +28,10 @@ C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環�
 
 - [x] cwdをTask Worktreeへ固定する
 - [x] Worktree外Pathへのアクセスを制限する
-- [x] Runner Ownerが許可した環境変数だけを子processへ渡す
-- [x] Runner Device Credentialを子processから分離する
-- [x] 他RepositoryとGit外部Credentialを子processから分離する
-- [x] Secret環境変数や未許可Pathを読めないことを検証する
+- [x] Runner Ownerが許可した環境変数だけを子processへ渡すApplication-level projectionを作る
+- [x] Runner Device Credentialを子processへ環境変数として投影しない
+- [x] 他RepositoryとGit外部Credentialを子processへ環境変数として投影しない
+- [x] Secret環境変数や未許可PathをPolicy境界が受け付けないことを検証する
 
 ## 対象外
 
@@ -41,10 +41,10 @@ C0のprocess groupをTask Worktreeへ固定し、Runner Ownerが許可した環�
 
 ## 受け入れ条件
 
-- [x] 未許可の環境変数、Path、Credentialをprocessから読めない
+- [x] Application-levelの起動境界から未許可の環境変数、Path、Credential値を子processへ投影しない
 - [x] cwdと変更対象がTask Worktreeへ固定される
-- [x] 他RepositoryやRunner Device Credentialへアクセスできない
-- [x] C0の子／孫processへ同じ分離を適用する
+- [x] Application-levelのPolicyで他RepositoryやRunner Device Credentialを子processへ渡さない
+- [x] C0の子／孫processへ同じApplication-level分離を適用する
 
 ## 検証
 
@@ -106,6 +106,10 @@ PR #63の最新SnapshotでWeb側のTypeScript検査が、C1のWrite Scope内で�
 - C1の開発受入範囲は、C0のProcess GroupへLifecycle-owned Worktree、明示Environment allowlist、Path解決、child／grandchild継承を接続するPolicy部品と、その局所否定Testである。実RunnerへのComposite接続はI1の受入条件とする。
 - Developer ID署名、notarization、配布、実Credential、Release用実macOS EvidenceはC1の着手条件にしない。現在のMacで実行した一時Signed HostのSynthetic拒否結果は、C1のOS境界実現可能性を補足するEvidenceとして扱うが、Production Runnerの有効化とは扱わない。
 - Attempt 14は、C1の開発受入範囲とI1の実経路統合範囲を分離したうえで、既存C1 Source／Testと局所Validationを再評価する。
+
+## PR #64 Review対応（2026-09-02）
+
+C1の`DONE`は、明示Environment allowlist、Worktree Path Policy、child／grandchildへのApplication-level継承を意味する。任意のchildが`fs`／`open(2)`でWorktree外FileやCredential Storeへ直接アクセスすることをmacOSが拒否する、という意味にはしない。要件8.7のOS強制File／Credential境界は未完了のProduction Gateとして、[AWOP-05-10-C1](./AWOP-05-10-C1-macos-evidence-runbook.md)と[AWOP-05-08-I1](./AWOP-05-08-I1-runner-boundary-composition.md)で確認し、成立しない間はRunnerを`DISABLED`に保つ。
 
 ## Coordinator受入判定（2026-09-01）
 

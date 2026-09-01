@@ -99,6 +99,15 @@ AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では�
 | --- | --- | ---: | --- | --- |
 | AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3 | BACKLOG |
 
+### AWOP-05-08 PR #64レビュー追補
+
+| ID | チケット | 工数 | 対象Ticket | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-05-08-C0-R1 | [未追跡descendant脱出のfail-closed](./tickets/AWOP-05-08-C0-R1-uncooperative-descendant-fail-closed.md) | 2 | AWOP-05-08-C0 | BACKLOG |
+| AWOP-05-08-C2-R1 | [DNS解決結果の検証・接続先固定](./tickets/AWOP-05-08-C2-R1-dns-resolution-pinning.md) | 2 | AWOP-05-08-C2 | BACKLOG |
+
+C1のOS強制File／Credential境界はAWOP-05-10-C1とI1のProduction Gateで扱い、Developer ID署名・notarization・外部Stagingを通常の開発着手条件にはしない。
+
 ## 領域外
 
 - Secret検査、隔離、伏字と関連画面はIP-09で扱う。IP-05はSecret Scanner用の実行枠とLocal Queueまでを担当する。

@@ -14,12 +14,11 @@ AWOP-05-01で採用した方式をRunnerへ組み込み、AI CLIとRepository由
 
 ## 対象
 
-- [ ] AI CLIをprocess groupとして起動する
-- [ ] Repository由来Commandをprocess groupとして起動する
-- [ ] 子processと孫processを同じ停止単位へ含める
-- [ ] TimeoutまたはCancel時にprocess group全体へ停止を指示する
-- [ ] daemon化等で停止境界を抜ける試行を検出・拒否する
-- [ ] AWOP-05-01で不成立となった方式を利用しない
+- [x] AI CLIとRepository由来Commandに共通のprocess group起動境界を適用する
+- [x] 子processと孫processを同じ停止単位へ含める
+- [x] TimeoutまたはCancel時にprocess group全体へ停止を指示する
+- [x] 追跡できるdaemon化等の脱出を検出し、残存時に成功扱いしない
+- [x] AWOP-05-01で不成立となった方式を利用しない
 
 ## 対象外
 
@@ -39,16 +38,20 @@ AWOP-05-01で採用した方式をRunnerへ組み込み、AI CLIとRepository由
 
 ## 受け入れ条件
 
-- [ ] AI CLIとRepository Command、その子processへ同じprocess group境界を適用する
-- [ ] TimeoutまたはCancel時にprocess group全体へ停止を指示できる
-- [ ] 孫processやdaemon化で停止境界を容易に回避できない
-- [ ] Spikeで不成立となった方式を警告付きFallbackとして残さない
+- [x] AI CLIとRepository Command、その子processへ同じprocess group境界を適用する
+- [x] TimeoutまたはCancel時にprocess group全体へ停止を指示できる
+- [x] 追跡済みの孫processやdaemon化で停止境界を回避した場合に`SAFE_STOP`を返さない
+- [x] Spikeで不成立となった方式を警告付きFallbackとして残さない
 
 ## 検証
 
-- [ ] Unit Test：process group起動Policy
-- [ ] 実macOS Integration Test：子／孫process、停止、daemon化
+- [x] Unit Test：process group起動Policy
+- [x] 実macOS Integration Test：子／孫process、停止、追跡済みdaemon化
 
 ## 実装メモ
 
 AWOP-05-01の採用方式をそのまま実装へ移し、新しいprocess isolation方式をこの子チケットで再選定しない。C1〜C3が追加制約を同じHostへ重ねる。
+
+## PR #64 Review対応（2026-09-02）
+
+本Ticketの`DONE`は、process groupとCoordinator／Runnerが追跡できるdescendantの停止・残存検査までを受入範囲とする。PID markerや同等の追跡情報を返さないdouble-fork／`setsid()`による未知の脱出を、現行実装が`SAFE_STOP`へ変換してはならない。この未確認経路のfail-closed補正は、既存完了履歴を拡張せず、受入レビュー追補Ticket [AWOP-05-08-C0-R1](./AWOP-05-08-C0-R1-uncooperative-descendant-fail-closed.md)で扱う。

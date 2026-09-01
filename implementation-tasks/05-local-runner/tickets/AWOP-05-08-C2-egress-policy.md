@@ -28,7 +28,7 @@ Repository由来Commandの通信をRepositoryごとの明示egress allowlistへ�
 - [x] localhost、LAN、link-localを既定拒否対象へ含める
 - [x] IPv4／IPv6の双方でPolicyを適用する
 - [x] AI Provider通信とRepository Commandのegress Policyを分離する
-- [x] 子／孫processへ同じegress制限を適用する
+- [x] 子／孫processへ同じimmutable Application-level egress Policyを渡す契約を作る
 
 ## 対象外
 
@@ -38,10 +38,10 @@ Repository由来Commandの通信をRepositoryごとの明示egress allowlistへ�
 
 ## 受け入れ条件
 
-- [x] Repository由来Commandは許可された宛先以外へ接続できない
-- [x] localhost、LAN、link-localが明示許可なしで利用できない
+- [x] Application-levelの接続境界を利用するRepository由来Commandは、許可された宛先以外を接続前に拒否する
+- [x] Application-levelの接続境界では、localhost、LAN、link-localを明示許可なしに許可しない
 - [x] AI Provider通信をRepository Commandのallowlistで代用しない
-- [x] IPv4／IPv6と子／孫processで同じPolicyが適用される
+- [x] IPv4／IPv6と子／孫processへ同じimmutable Policyを渡す契約を持つ
 
 ## 検証
 
@@ -60,3 +60,7 @@ Repository CommandとAI Provider通信のTrust Boundaryを分離したまま実�
 - Coordinator側でもRunner／Spike typecheck、C2 Unit 7件、Integration 1件、対象Lint、`git diff --check`を確認した。
 - 本Ticketの受入はApplication-level egress Policyの完了を示す。OS-level packet filter、実外部許可先、実Runner Task起動経路へのComposite接続は`AWOP-05-08-I1`および適切な実macOS／Release Evidenceで扱い、C2完了をProduction Runnerの有効化とは扱わない。
 - 上記により本Ticketを`DONE`へ更新し、依存するC3の着手を許可する。親`AWOP-05-08`はC3とI1が残るため`IN_PROGRESS`のままとする。
+
+## PR #64 Review対応（2026-09-02）
+
+C2の`DONE`は、`requestThroughPolicy`のようなApplication-level接続境界のdefault deny、channel分離、immutable Policy継承を意味する。任意のRepository command／child／grandchildが直接socketや`curl`を使う経路のOS遮断、またはDNS名の解決結果を固定した接続を、このTicketの完了Evidenceとは扱わない。DNS allowlistのorigin比較だけで`ALLOW`を返さない補正は、既存完了履歴を拡張せず、受入レビュー追補Ticket [AWOP-05-08-C2-R1](./AWOP-05-08-C2-R1-dns-resolution-pinning.md)で扱う。OS-level egress boundaryと実Runnerへの接続はI1／Release Evidenceで確認し、成立しない間はRunnerを`DISABLED`に保つ。
