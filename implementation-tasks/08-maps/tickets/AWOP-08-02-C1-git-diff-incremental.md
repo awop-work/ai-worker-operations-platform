@@ -1,6 +1,6 @@
 # AWOP-08-02-C1: Git差分・増分解析
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
@@ -57,3 +57,18 @@ PR #65のレビューで、1MiBを超えるGit tree／diff出力が既定Buffer�
 ## 受入記録
 
 CoordinatorがC1の実差分、Summary、Acceptance Criteria、局所Validationを確認した。12,000件の長いsymlink Pathでtree／diff出力がそれぞれ1MiBを超えるlocal Git fixtureを追加し、初期解析の全件保持、増分解析の全変更案保持、安定順序、SYMLINK分類を確認した。Integration 7件、Unit 6件、spikes TypeScript、対象PathのESLint、`git diff --check`が成功した。C0の有限64MiB Git stdout境界とBlob bounded prefix修正を前提にする。
+
+## レビュー修正記録
+
+PR #65の再レビューで、Gitの通常Fileからsymlink、symlinkから通常Fileなどの型変更（`T`）を`parseGitDiff()`が扱わず、合法な差分を`GENERIC_ANALYZER_GIT_TREE_INVALID`へ変換する欠落が指摘された。要件08 §13.2／§13.12に従い、`T`は変更案として保持し、対象Entryの形式を事実として分類する。対象Entryがsubmodule等の対応外形式なら、全体解析Errorではなく既存のunsupported形式／未確認事項として返す。過去Commit固定解析と現在Worktree変更の回帰はC0修正を引き継ぎ、増分解析でも同じ境界を確認する。
+
+## レビュー修正受け入れ条件
+
+- [ ] 通常File↔symlink等のGit type change（`T`）を変更案として保持し、target Entryの形式と対応外形式を区別できる
+- [ ] `T`を含む差分で他の変更案を失わず、安定順序と初期／増分解析の範囲を維持する
+- [ ] 過去Commitを明示して解析した結果が現在WorktreeのPath変更に依存しないことを回帰Testで確認する
+
+## レビュー修正検証
+
+- [ ] Unit／local Git Integrationで通常File↔symlinkのtype change、unsupported形式、過去Commitの解析を検証する
+- [ ] 対象Typecheck、対象Lint、`git diff --check`を実行する

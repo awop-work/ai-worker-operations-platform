@@ -1,6 +1,6 @@
 # AWOP-08-02-C0: Generic Analyzer共通Interface・Directory/File解析
 
-- 状態：DONE
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
@@ -55,3 +55,18 @@ Generic AnalyzerはFile単位の事実だけを出し、Feature名やUse Caseを
 ## 受入記録
 
 CoordinatorがC0の実差分、Summary、Acceptance Criteria、局所Validationを確認した。Git tree／diffのstdoutには有限64MiBのBufferを設定し、Blobは`cat-file -s`でサイズを確認したうえで最大8KiBのbounded prefixだけを分類する。Unit 6件、local Git Integration 6件、変更Sourceのstrict TypeScript、spikes TypeScript、Web TypeScript、対象PathのESLint、`git diff --check`が成功した。C1の大容量tree／diff回帰はC1で継続する。
+
+## レビュー修正記録
+
+PR #65の再レビューで、通常Fileを多数含むRepositoryでFileごとにGit子Processを起動する実装、過去Commit解析時に現在Worktreeの状態を参照してしまう実装、Gitの型変更（`T`）を全体解析Errorへ変換する実装上の欠落が指摘された。要件08 §13.2／§13.12のFile単位の事実抽出と、基準Commitに対する決定的解析を満たすため、C0ではGit Objectの一括・有限読取りまたは同等の実用的な通常File大量回帰を追加し、解析対象Commitと現在Worktreeの状態を混同しない境界を修正する。`T`の差分分類と回帰はC1で続ける。
+
+## レビュー修正受け入れ条件
+
+- [ ] 通常Fileを多数含む初期解析がFileごとの無制限なGit／Shell子Process起動に依存せず、Blob読取りを有限・実用的な境界で処理できる
+- [ ] 明示された過去Commitを解析するとき、現在Worktreeの同一Pathがsymlink、読取不能、または別形式へ変わっていても、Commit内のBlobを誤って`UNREADABLE_FILE`へ変換しない
+- [ ] 既存のSecret非開示、Path正規化、安定順序、bounded出力の条件を維持する
+
+## レビュー修正検証
+
+- [ ] Unit／local Git Integrationで通常File大量入力の処理と過去Commit固定解析を検証する
+- [ ] 対象Typecheck、対象Lint、`git diff --check`を実行する
