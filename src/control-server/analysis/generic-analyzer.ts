@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, realpathSync } from "node:fs";
+import { closeSync, lstatSync, openSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 
 /** Version shared by every analyzer implementation. */
@@ -108,6 +108,29 @@ export type GenericFileEntry = Readonly<
   }
 >;
 
+export type GenericAnalyzerUnsupportedFormat =
+  | "BINARY"
+  | "SYMLINK"
+  | "SUBMODULE";
+
+export type GenericAnalyzerUnsupportedFormatEntry = Readonly<{
+  path: string;
+  format: GenericAnalyzerUnsupportedFormat;
+}>;
+
+export type GenericAnalyzerUnconfirmedReason = "UNREADABLE_FILE";
+
+export type GenericAnalyzerUnconfirmedItem = Readonly<{
+  path: string;
+  reason: GenericAnalyzerUnconfirmedReason;
+}>;
+
+export type GenericAnalyzerAnalysisScope = Readonly<{
+  mode: GenericAnalyzerMode;
+  kind: "REPOSITORY" | "CHANGED_PATHS";
+  paths: readonly string[];
+}>;
+
 export type GenericAnalyzerChange = Readonly<{
   path: string;
   changeKind: "DIRECTORY" | "FILE";
@@ -131,12 +154,15 @@ export type GenericAnalyzerResult = Readonly<{
   interfaceVersion: typeof ANALYZER_INTERFACE_VERSION;
   analyzerVersion: typeof GENERIC_ANALYZER_VERSION;
   analysisMode: GenericAnalyzerMode;
+  analysisScope: GenericAnalyzerAnalysisScope;
   baseCommitSha: string;
   targetCommitSha: string;
   gitTreeSha: string;
   gitTree: GenericGitTree;
   directories: readonly GenericDirectoryEntry[];
   files: readonly GenericFileEntry[];
+  unsupportedFormats: readonly GenericAnalyzerUnsupportedFormatEntry[];
+  unconfirmedItems: readonly GenericAnalyzerUnconfirmedItem[];
   changeProposals: readonly GenericAnalyzerChange[];
 }>;
 
@@ -613,6 +639,143 @@ function asFileEntries(
   );
 }
 
+function createAnalysisScope(
+  mode: GenericAnalyzerMode,
+  entries: readonly GenericGitTreeEntry[],
+): GenericAnalyzerAnalysisScope {
+  return Object.freeze({
+    mode,
+    kind: mode === "INITIAL" ? "REPOSITORY" : "CHANGED_PATHS",
+    paths: Object.freeze(entries.map((entry) => entry.path)),
+  });
+}
+
+function isMissingWorktreePath(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+  return error.code === "ENOENT";
+}
+
+function isPathWithinRepository(
+  repositoryRoot: string,
+  candidatePath: string,
+): boolean {
+  const relativePath = relative(repositoryRoot, candidatePath);
+  return (
+    relativePath === "" ||
+    (!isAbsolute(relativePath) &&
+      relativePath !== ".." &&
+      !relativePath.startsWith(`..${"/"}`))
+  );
+}
+
+/**
+ * Check the checked-out worktree without following an entry symlink. A file
+ * absent from the worktree is not an unreadable file: analysis is anchored to
+ * the requested Git tree and the checkout may intentionally be elsewhere.
+ */
+function isUnreadableWorktreeFile(
+  repositoryRoot: string,
+  repositoryRelativePath: string,
+): boolean {
+  const localPath = resolve(repositoryRoot, repositoryRelativePath);
+  let stats: ReturnType<typeof lstatSync>;
+  try {
+    stats = lstatSync(localPath);
+  } catch (error) {
+    return !isMissingWorktreePath(error);
+  }
+  if (!stats.isFile()) return true;
+
+  try {
+    const canonicalPath = realpathSync(localPath);
+    if (!isPathWithinRepository(repositoryRoot, canonicalPath)) return true;
+    const descriptor = openSync(localPath, "r");
+    closeSync(descriptor);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function readBlobForClassification(
+  runner: GenericAnalyzerGitRunner,
+  repositoryRoot: string,
+  objectId: string,
+): string | undefined {
+  try {
+    return runGit(
+      runner,
+      ["cat-file", "blob", objectId],
+      repositoryRoot,
+    );
+  } catch (error) {
+    if (
+      error instanceof GenericAnalyzerError &&
+      error.code === GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE
+    ) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+type GenericAnalyzerMetadata = Readonly<{
+  unsupportedFormats: readonly GenericAnalyzerUnsupportedFormatEntry[];
+  unconfirmedItems: readonly GenericAnalyzerUnconfirmedItem[];
+}>;
+
+function inspectEntries(
+  entries: readonly GenericGitTreeEntry[],
+  repositoryRoot: string,
+  runner: GenericAnalyzerGitRunner,
+): GenericAnalyzerMetadata {
+  const unsupportedFormats: GenericAnalyzerUnsupportedFormatEntry[] = [];
+  const unconfirmedItems: GenericAnalyzerUnconfirmedItem[] = [];
+
+  for (const entry of entries) {
+    if (entry.entryKind === "DIRECTORY") continue;
+
+    if (entry.entryKind === "SYMLINK" || entry.entryKind === "SUBMODULE") {
+      unsupportedFormats.push(
+        Object.freeze({
+          path: entry.path,
+          format: entry.entryKind,
+        }),
+      );
+      continue;
+    }
+
+    const blob = readBlobForClassification(
+      runner,
+      repositoryRoot,
+      entry.objectId,
+    );
+    if (blob === undefined || isUnreadableWorktreeFile(repositoryRoot, entry.path)) {
+      unconfirmedItems.push(
+        Object.freeze({
+          path: entry.path,
+          reason: "UNREADABLE_FILE",
+        }),
+      );
+    }
+    if (blob !== undefined && blob.includes("\u0000")) {
+      unsupportedFormats.push(
+        Object.freeze({
+          path: entry.path,
+          format: "BINARY",
+        }),
+      );
+    }
+  }
+
+  return Object.freeze({
+    unsupportedFormats: Object.freeze(unsupportedFormats),
+    unconfirmedItems: Object.freeze(unconfirmedItems),
+  });
+}
+
 function createChangeProposals(
   entries: readonly GenericGitTreeEntry[],
 ): readonly GenericAnalyzerChange[] {
@@ -774,6 +937,7 @@ function analyzeWithRunner(
     const entries = readGitTree(runner, repositoryRoot, baseCommitSha);
     const directories = asDirectoryEntries(entries);
     const files = asFileEntries(entries);
+    const metadata = inspectEntries(entries, repositoryRoot, runner);
     const gitTree = Object.freeze({
       commitSha: baseCommitSha,
       treeSha: gitTreeSha,
@@ -785,12 +949,15 @@ function analyzeWithRunner(
       interfaceVersion: ANALYZER_INTERFACE_VERSION,
       analyzerVersion: GENERIC_ANALYZER_VERSION,
       analysisMode,
+      analysisScope: createAnalysisScope(analysisMode, entries),
       baseCommitSha,
       targetCommitSha: baseCommitSha,
       gitTreeSha,
       gitTree,
       directories,
       files,
+      unsupportedFormats: metadata.unsupportedFormats,
+      unconfirmedItems: metadata.unconfirmedItems,
       changeProposals: createChangeProposals(entries),
     });
   }
@@ -827,6 +994,7 @@ function analyzeWithRunner(
   const analyzedEntries = entriesForDiff(changes, baseEntries, entries);
   const directories = asDirectoryEntries(analyzedEntries);
   const files = asFileEntries(analyzedEntries);
+  const metadata = inspectEntries(analyzedEntries, repositoryRoot, runner);
   const gitTree = Object.freeze({
     commitSha: targetCommitSha,
     treeSha: gitTreeSha,
@@ -838,12 +1006,15 @@ function analyzeWithRunner(
     interfaceVersion: ANALYZER_INTERFACE_VERSION,
     analyzerVersion: GENERIC_ANALYZER_VERSION,
     analysisMode,
+    analysisScope: createAnalysisScope(analysisMode, analyzedEntries),
     baseCommitSha,
     targetCommitSha,
     gitTreeSha,
     gitTree,
     directories,
     files,
+    unsupportedFormats: metadata.unsupportedFormats,
+    unconfirmedItems: metadata.unconfirmedItems,
     changeProposals: createDiffChangeProposals(changes, baseEntries, entries),
   });
 }

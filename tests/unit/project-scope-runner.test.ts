@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import * as projectScopeRunnerModule from "@/src/control-server/authorization/project-scope-runner.js";
 import {
   RunnerProjectScopeAuthorization,
-  createRunnerProjectScopePrincipal,
   type RunnerProjectScopePrincipal,
+  type RunnerProjectScopePrincipalVerification,
+  type RunnerProjectScopePrincipalVerifier,
 } from "@/src/control-server/authorization/project-scope-runner.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import type { RepositoryRunnerBindingRecord } from "@/src/control-server/persistence/repository-runner-binding.js";
@@ -18,12 +20,34 @@ const OWNER_ID = "owner-a";
 const SESSION_ID = "runner-session-a";
 const GENERATION = 4n;
 
-const principal: RunnerProjectScopePrincipal = createRunnerProjectScopePrincipal({
+const VERIFIED_CAPABILITY = Symbol("verified-runner-capability");
+
+const verifiedPrincipal: RunnerProjectScopePrincipal = Object.freeze({
   runnerId: RUNNER_ID as RunnerProjectScopePrincipal["runnerId"],
   ownerUserId: OWNER_ID,
   runnerSessionId: SESSION_ID,
   restoreGeneration: GENERATION,
 });
+
+const otherOwnerPrincipal: RunnerProjectScopePrincipal = Object.freeze({
+  ...verifiedPrincipal,
+  ownerUserId: "other-owner",
+});
+
+class FakePrincipalVerifier implements RunnerProjectScopePrincipalVerifier {
+  calls = 0;
+  result: RunnerProjectScopePrincipalVerification = {
+    outcome: "VERIFIED",
+    principal: verifiedPrincipal,
+  };
+
+  verify(value: unknown): RunnerProjectScopePrincipalVerification {
+    this.calls += 1;
+    return value === VERIFIED_CAPABILITY
+      ? this.result
+      : { outcome: "DENIED" };
+  }
+}
 
 function binding(
   overrides: Partial<RepositoryRunnerBindingRecord> = {},
@@ -53,8 +77,9 @@ function binding(
 }
 
 class FakeDatabase {
+  serverReads = 0;
   runnerStatus = "AVAILABLE";
-  sessionStatus = "ACTIVE";
+  sessionStatus = "CONNECTED";
   sessionGeneration = GENERATION;
   currentGeneration = GENERATION;
   membershipStatus = "ACTIVE";
@@ -68,32 +93,44 @@ class FakeDatabase {
 
   readonly client = {
     runner: {
-      findUnique: async () => ({
-        runnerId: RUNNER_ID,
-        ownerUserId: OWNER_ID,
-        status: this.runnerStatus,
-      }),
+      findUnique: async () => {
+        this.serverReads += 1;
+        return {
+          runnerId: RUNNER_ID,
+          ownerUserId: OWNER_ID,
+          status: this.runnerStatus,
+        };
+      },
     },
     runnerSession: {
-      findUnique: async () => ({
-        runnerSessionId: SESSION_ID,
-        runnerId: RUNNER_ID,
-        restoreGeneration: this.sessionGeneration,
-        status: this.sessionStatus,
-        closedAt: null,
-      }),
+      findUnique: async () => {
+        this.serverReads += 1;
+        return {
+          runnerSessionId: SESSION_ID,
+          runnerId: RUNNER_ID,
+          restoreGeneration: this.sessionGeneration,
+          status: this.sessionStatus,
+          closedAt: null,
+        };
+      },
     },
     restoreGeneration: {
-      findFirst: async () => ({ generation: this.currentGeneration }),
+      findFirst: async () => {
+        this.serverReads += 1;
+        return { generation: this.currentGeneration };
+      },
     },
     membership: {
-      findUnique: async () => ({
-        projectId: this.membershipProjectId,
-        userId: this.membershipUserId,
-        roleKey: this.membershipRole,
-        status: this.membershipStatus,
-        leftAt: null,
-      }),
+      findUnique: async () => {
+        this.serverReads += 1;
+        return {
+          projectId: this.membershipProjectId,
+          userId: this.membershipUserId,
+          roleKey: this.membershipRole,
+          status: this.membershipStatus,
+          leftAt: null,
+        };
+      },
     },
   } as unknown as PrismaClient;
 
@@ -114,7 +151,7 @@ class FakeDatabase {
 
 function request(overrides: Record<string, unknown> = {}): unknown {
   return {
-    principal,
+    principal: VERIFIED_CAPABILITY,
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
     operationKey: "TASK_EXECUTE",
@@ -123,9 +160,14 @@ function request(overrides: Record<string, unknown> = {}): unknown {
   };
 }
 
-function scope(database: FakeDatabase): RunnerProjectScopeAuthorization {
+function scope(
+  database: FakeDatabase,
+  principalVerifier: RunnerProjectScopePrincipalVerifier =
+    new FakePrincipalVerifier(),
+): RunnerProjectScopeAuthorization {
   return new RunnerProjectScopeAuthorization({
     client: database.client,
+    principalVerifier,
     repositoryRunnerBindingRepository: database.bindingRead,
     rolePermissionRepository: database.permissionRead,
   });
@@ -155,7 +197,9 @@ test("rejects stale, revoked, cross-owner, cross-project, and disabled permissio
 
   database.sessionStatus = "CLOSED";
   assert.deepEqual(await runnerScope.authorize(request()), { outcome: "DENIED" });
-  database.sessionStatus = "ACTIVE";
+  database.sessionStatus = "OFFLINE";
+  assert.deepEqual(await runnerScope.authorize(request()), { outcome: "DENIED" });
+  database.sessionStatus = "CONNECTED";
   database.currentGeneration = GENERATION + 1n;
   assert.deepEqual(await runnerScope.authorize(request()), { outcome: "DENIED" });
   database.currentGeneration = GENERATION;
@@ -173,19 +217,20 @@ test("rejects stale, revoked, cross-owner, cross-project, and disabled permissio
   assert.deepEqual(await runnerScope.authorize(request()), { outcome: "DENIED" });
 });
 
-test("rejects forged Principal, operation, record, and credential-bearing inputs without reading", async () => {
+test("rejects forged capability, operation, record, and credential-bearing inputs without reading", async () => {
   const database = new FakeDatabase();
-  let reads = 0;
-  const originalRead = database.bindingRead.read;
-  database.bindingRead.read = async (input) => {
-    reads += 1;
-    return originalRead(input);
-  };
-  const runnerScope = scope(database);
+  const verifier = new FakePrincipalVerifier();
+  const runnerScope = scope(database, verifier);
 
   assert.deepEqual(
     await runnerScope.authorize(
-      request({ principal: { ...principal, ownerUserId: "other-owner" } }),
+      request({ principal: { ...verifiedPrincipal, ownerUserId: "other-owner" } }),
+    ),
+    { outcome: "DENIED" },
+  );
+  assert.deepEqual(
+    await runnerScope.authorize(
+      request({ principal: { ...verifiedPrincipal, credential: "must-not-be-accepted" } }),
     ),
     { outcome: "DENIED" },
   );
@@ -203,5 +248,46 @@ test("rejects forged Principal, operation, record, and credential-bearing inputs
     await runnerScope.authorize(request({ credential: "must-not-be-accepted" })),
     { outcome: "DENIED" },
   );
-  assert.equal(reads, 0);
+  assert.equal(verifier.calls, 2);
+  assert.equal(database.serverReads, 0);
+});
+
+test("rejects a verified cross-owner projection before any Project read can authorize it", async () => {
+  const database = new FakeDatabase();
+  const verifier = new FakePrincipalVerifier();
+  verifier.result = { outcome: "VERIFIED", principal: otherOwnerPrincipal };
+
+  assert.deepEqual(await scope(database, verifier).authorize(request()), {
+    outcome: "DENIED",
+  });
+  assert.equal(database.serverReads, 3);
+});
+
+test("rejects credential-bearing verifier results and exposes no Principal minting factory", async () => {
+  const database = new FakeDatabase();
+  const malformedVerifier: RunnerProjectScopePrincipalVerifier = {
+    verify: () => ({
+      outcome: "VERIFIED",
+      principal: {
+        ...verifiedPrincipal,
+        credential: "must-not-cross-the-boundary",
+      },
+    } as unknown as RunnerProjectScopePrincipalVerification),
+  };
+
+  assert.deepEqual(await scope(database, malformedVerifier).authorize(request()), {
+    outcome: "DENIED",
+  });
+  assert.equal(database.serverReads, 0);
+  assert.equal("createRunnerProjectScopePrincipal" in projectScopeRunnerModule, false);
+});
+
+test("does not reuse an existing capability after the 05-side verifier revokes it", async () => {
+  const database = new FakeDatabase();
+  const verifier = new FakePrincipalVerifier();
+  const runnerScope = scope(database, verifier);
+
+  assert.equal((await runnerScope.authorize(request())).outcome, "ALLOWED");
+  verifier.result = { outcome: "DENIED" };
+  assert.deepEqual(await runnerScope.authorize(request()), { outcome: "DENIED" });
 });

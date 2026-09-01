@@ -47,6 +47,26 @@ export type RunnerProjectScopePrincipal = Readonly<{
   restoreGeneration: bigint;
 }>;
 
+export type RunnerProjectScopePrincipalVerification =
+  | Readonly<{
+      outcome: "VERIFIED";
+      principal: RunnerProjectScopePrincipal;
+    }>
+  | Readonly<{
+      outcome: "DENIED";
+    }>;
+
+/**
+ * The owning 05-side authentication boundary verifies the opaque capability
+ * and returns only this credential-free projection. D2 does not mint or
+ * authenticate a Runner Principal.
+ */
+export interface RunnerProjectScopePrincipalVerifier {
+  verify(
+    value: unknown,
+  ): RunnerProjectScopePrincipalVerification | Promise<RunnerProjectScopePrincipalVerification>;
+}
+
 export type RunnerProjectScopeRequest = Readonly<{
   principal: unknown;
   projectId: unknown;
@@ -57,6 +77,7 @@ export type RunnerProjectScopeRequest = Readonly<{
 
 export type RunnerProjectScopeAuthorizationOptions = Readonly<{
   client: PrismaClient;
+  principalVerifier: RunnerProjectScopePrincipalVerifier;
   rolePermissionRepository?: RolePermissionReadPort;
   repositoryRunnerBindingRepository?: RepositoryRunnerBindingReadPort;
 }>;
@@ -68,8 +89,6 @@ export type RunnerProjectScopeAuthorizationPort = Readonly<{
 const DENIED_DECISION: ProjectScopeDecision = Object.freeze({
   outcome: PROJECT_SCOPE_DENIED_OUTCOME,
 });
-
-const runnerPrincipalTokens = new WeakSet<object>();
 
 const REQUEST_FIELDS = [
   "principal",
@@ -108,6 +127,15 @@ const MEMBERSHIP_SELECT = {
   leftAt: true,
 } as const;
 
+type UnverifiedRequest = Readonly<{
+  principalInput: unknown;
+  projectId: ProjectId;
+  repositoryId: string;
+  operationKey: ProjectOperation;
+  record: unknown;
+  projectContext: ProjectContext;
+}>;
+
 type PreparedRequest = Readonly<{
   principal: RunnerProjectScopePrincipal;
   projectId: ProjectId;
@@ -138,10 +166,6 @@ type MembershipRow = Readonly<{
   status: string;
   leftAt: Date | null;
 }>;
-
-function invalidPrincipal(): never {
-  throw new TypeError("Invalid Runner Project Scope principal.");
-}
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -223,13 +247,29 @@ function parseIdentifier(value: unknown): string | null {
   return isSafeIdentifier(value) ? value : null;
 }
 
-function readPrincipal(value: unknown): RunnerProjectScopePrincipal | null {
+function isPrincipalVerifier(
+  value: unknown,
+): value is RunnerProjectScopePrincipalVerifier {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  try {
+    return typeof Reflect.get(value, "verify") === "function";
+  } catch {
+    return false;
+  }
+}
+
+function readVerifiedPrincipal(
+  value: unknown,
+): RunnerProjectScopePrincipal | null {
   if (!isPlainRecord(value) || !hasExactDataProperties(value, PRINCIPAL_FIELDS)) {
     return null;
   }
 
   try {
-    if (!runnerPrincipalTokens.has(value) || !Object.isFrozen(value)) {
+    if (!Object.isFrozen(value)) {
       return null;
     }
   } catch {
@@ -267,44 +307,17 @@ function readPrincipal(value: unknown): RunnerProjectScopePrincipal | null {
   });
 }
 
-/** Establish the 05-side verified Principal boundary without accepting a credential. */
-export function createRunnerProjectScopePrincipal(
+function readPrincipalVerification(
   value: unknown,
-): RunnerProjectScopePrincipal {
-  if (!isPlainRecord(value) || !hasExactDataProperties(value, PRINCIPAL_FIELDS)) {
-    return invalidPrincipal();
-  }
+): RunnerProjectScopePrincipal | null {
+  if (!isPlainRecord(value)) return null;
 
-  const runnerIdValue = readDataProperty(value, "runnerId");
-  const ownerUserId = parseIdentifier(readDataProperty(value, "ownerUserId"));
-  const runnerSessionId = parseIdentifier(
-    readDataProperty(value, "runnerSessionId"),
-  );
-  const restoreGenerationValue = readDataProperty(value, "restoreGeneration");
-  if (ownerUserId === null || runnerSessionId === null) return invalidPrincipal();
-
-  let runnerId: RunnerId;
-  if (!isSafeIdentifier(runnerIdValue)) return invalidPrincipal();
-  try {
-    runnerId = parseRunnerId(runnerIdValue);
-  } catch {
-    return invalidPrincipal();
-  }
-  if (
-    typeof restoreGenerationValue !== "bigint" ||
-    restoreGenerationValue < 0n
-  ) {
-    return invalidPrincipal();
-  }
-
-  const principal = Object.freeze({
-    runnerId,
-    ownerUserId,
-    runnerSessionId,
-    restoreGeneration: restoreGenerationValue,
-  });
-  runnerPrincipalTokens.add(principal);
-  return principal;
+  const outcome = readDataProperty(value, "outcome");
+  if (outcome === "DENIED") return null;
+  return outcome === "VERIFIED" &&
+      hasExactDataProperties(value, ["outcome", "principal"])
+    ? readVerifiedPrincipal(readDataProperty(value, "principal"))
+    : null;
 }
 
 function readRecordProjectId(value: unknown): ProjectId | null {
@@ -318,14 +331,16 @@ function readRecordProjectId(value: unknown): ProjectId | null {
   }
 }
 
-function readRequest(value: unknown): PreparedRequest | null {
+function readRequest(value: unknown): UnverifiedRequest | null {
   if (!isPlainRecord(value) || !hasExactDataProperties(value, REQUEST_FIELDS)) {
     return null;
   }
 
-  const principal = readPrincipal(readDataProperty(value, "principal"));
+  const principalInput = readDataProperty(value, "principal");
   const repositoryId = parseIdentifier(readDataProperty(value, "repositoryId"));
-  if (principal === null || repositoryId === null) return null;
+  if (!hasDataProperty(value, "principal") || repositoryId === null) {
+    return null;
+  }
 
   let projectId: ProjectId;
   let operationKey: ProjectOperation;
@@ -345,7 +360,7 @@ function readRequest(value: unknown): PreparedRequest | null {
   }
 
   return Object.freeze({
-    principal,
+    principalInput,
     projectId,
     repositoryId,
     operationKey,
@@ -515,7 +530,7 @@ function matchesPrincipal(
     runner.status !== "REVOKED" &&
     session.runnerSessionId === principal.runnerSessionId &&
     session.runnerId === principal.runnerId &&
-    session.status === "ACTIVE" &&
+    session.status === "CONNECTED" &&
     session.closedAt === null &&
     session.restoreGeneration === principal.restoreGeneration &&
     session.restoreGeneration === currentGeneration
@@ -532,11 +547,16 @@ export class RunnerProjectScopeAuthorization
   implements RunnerProjectScopeAuthorizationPort
 {
   private readonly client: PrismaClient;
+  private readonly principalVerifier: RunnerProjectScopePrincipalVerifier;
   private readonly rolePermissionRepository: RolePermissionReadPort;
   private readonly repositoryRunnerBindingRepository: RepositoryRunnerBindingReadPort;
 
   constructor(options: RunnerProjectScopeAuthorizationOptions) {
+    if (!isPrincipalVerifier(options.principalVerifier)) {
+      throw new TypeError("Runner Project Scope principal verifier is unavailable.");
+    }
     this.client = options.client;
+    this.principalVerifier = options.principalVerifier;
     this.rolePermissionRepository =
       options.rolePermissionRepository ??
       createRolePermissionRepository(options.client);
@@ -545,9 +565,35 @@ export class RunnerProjectScopeAuthorization
       createRepositoryRunnerBindingRepository({ client: options.client });
   }
 
+  private async verifyPrincipal(
+    value: unknown,
+  ): Promise<RunnerProjectScopePrincipal | null> {
+    try {
+      return readPrincipalVerification(
+        await this.principalVerifier.verify(value),
+      );
+    } catch {
+      return null;
+    }
+  }
+
   async authorize(value: unknown): Promise<ProjectScopeDecision> {
-    const request = readRequest(value);
-    if (request === null) return DENIED_DECISION;
+    const unverifiedRequest = readRequest(value);
+    if (unverifiedRequest === null) return DENIED_DECISION;
+
+    const principal = await this.verifyPrincipal(
+      unverifiedRequest.principalInput,
+    );
+    if (principal === null) return DENIED_DECISION;
+
+    const request: PreparedRequest = Object.freeze({
+      principal,
+      projectId: unverifiedRequest.projectId,
+      repositoryId: unverifiedRequest.repositoryId,
+      operationKey: unverifiedRequest.operationKey,
+      record: unverifiedRequest.record,
+      projectContext: unverifiedRequest.projectContext,
+    });
 
     try {
       const [runnerValue, sessionValue, generationValue] = await Promise.all([

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +13,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import {
+  GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE,
+  GenericAnalyzerError,
   analyzeGenericRepository,
   type GenericAnalyzerResult,
 } from "@/src/control-server/analysis/generic-analyzer.js";
@@ -73,6 +77,56 @@ function updateFixtureRepository(root: string): void {
     ],
     root,
   );
+}
+
+function createEmbeddedRepository(root: string): void {
+  runFixtureGit(["init", "-q"], root);
+  runFixtureGit(["checkout", "-qb", "main"], root);
+  writeFileSync(join(root, "module.txt"), "submodule fixture\n", "utf8");
+  runFixtureGit(["add", "--all"], root);
+  runFixtureGit(
+    [
+      "-c",
+      "user.name=AWOP Test",
+      "-c",
+      "user.email=awop-test@example.invalid",
+      "commit",
+      "-qm",
+      "embedded submodule fixture",
+    ],
+    root,
+  );
+}
+
+function createAbnormalFixtureRepository(root: string): string {
+  runFixtureGit(["init", "-q"], root);
+  runFixtureGit(["checkout", "-qb", "main"], root);
+  mkdirSync(join(root, "vendor", "module"), { recursive: true });
+  createEmbeddedRepository(join(root, "vendor", "module"));
+  writeFileSync(join(root, "README.md"), "abnormal fixture\n", "utf8");
+  writeFileSync(
+    join(root, "binary.dat"),
+    Buffer.from([0x41, 0x00, 0x42, 0xff, 0x43]),
+  );
+  writeFileSync(join(root, "unreadable.txt"), "permission fixture\n", "utf8");
+  symlinkSync("README.md", join(root, "link"));
+  runFixtureGit(["add", "--all"], root);
+  runFixtureGit(
+    [
+      "-c",
+      "user.name=AWOP Test",
+      "-c",
+      "user.email=awop-test@example.invalid",
+      "commit",
+      "-qm",
+      "generic analyzer abnormal fixture",
+    ],
+    root,
+  );
+
+  const unreadablePath = join(root, "unreadable.txt");
+  chmodSync(unreadablePath, 0o000);
+  return unreadablePath;
 }
 
 test("analyzes a local Git fixture at a stable repository-relative boundary", () => {
@@ -175,5 +229,94 @@ test("switches from full initial analysis to the specified Git diff", () => {
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("records binary, symlink, submodule, and unreadable entries deterministically", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-abnormal-"));
+  let unreadablePath: string | undefined;
+  try {
+    unreadablePath = createAbnormalFixtureRepository(root);
+    const baseCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    const first: GenericAnalyzerResult = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+    });
+    const second = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+    });
+
+    assert.deepEqual(first, second);
+    assert.deepEqual(first.analysisScope, {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: [
+        "README.md",
+        "binary.dat",
+        "link",
+        "unreadable.txt",
+        "vendor",
+        "vendor/module",
+      ],
+    });
+    assert.deepEqual(first.unsupportedFormats, [
+      { path: "binary.dat", format: "BINARY" },
+      { path: "link", format: "SYMLINK" },
+      { path: "vendor/module", format: "SUBMODULE" },
+    ]);
+    assert.deepEqual(first.unconfirmedItems, [
+      { path: "unreadable.txt", reason: "UNREADABLE_FILE" },
+    ]);
+    assert.deepEqual(
+      first.files.map(({ path, entryKind }) => ({ path, entryKind })),
+      [
+        { path: "README.md", entryKind: "FILE" },
+        { path: "binary.dat", entryKind: "FILE" },
+        { path: "link", entryKind: "SYMLINK" },
+        { path: "unreadable.txt", entryKind: "FILE" },
+        { path: "vendor/module", entryKind: "SUBMODULE" },
+      ],
+    );
+    assert.equal(JSON.stringify(first).includes(root), false);
+  } finally {
+    if (unreadablePath !== undefined) chmodSync(unreadablePath, 0o644);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fails safely for an unusable repository and a missing commit", () => {
+  const brokenRoot = mkdtempSync(join(tmpdir(), "awop-08-02-broken-"));
+  const validRoot = mkdtempSync(join(tmpdir(), "awop-08-02-missing-commit-"));
+  try {
+    writeFileSync(join(brokenRoot, ".git"), "gitdir: missing\n", "utf8");
+    assert.throws(
+      () => analyzeGenericRepository({ repositoryRoot: brokenRoot }),
+      (error: unknown) => {
+        assert.ok(error instanceof GenericAnalyzerError);
+        assert.equal(error.code, GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE);
+        assert.doesNotMatch(error.message, /missing|awop-08-02-broken/iu);
+        return true;
+      },
+    );
+
+    createFixtureRepository(validRoot);
+    assert.throws(
+      () =>
+        analyzeGenericRepository({
+          repositoryRoot: validRoot,
+          baseCommitSha: "does-not-exist",
+        }),
+      (error: unknown) => {
+        assert.ok(error instanceof GenericAnalyzerError);
+        assert.equal(error.code, GENERIC_ANALYZER_GIT_COMMAND_FAILED_CODE);
+        assert.doesNotMatch(error.message, /does-not-exist|awop-08-02-missing/iu);
+        return true;
+      },
+    );
+  } finally {
+    rmSync(brokenRoot, { recursive: true, force: true });
+    rmSync(validRoot, { recursive: true, force: true });
   }
 });

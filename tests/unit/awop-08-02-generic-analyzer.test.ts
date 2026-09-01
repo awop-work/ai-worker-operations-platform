@@ -68,6 +68,9 @@ function fakeGitRunner(
         treeEntry("100644", "blob", "3".repeat(40), "lib/a.ts"),
       ].join("");
     }
+    if (args[0] === "cat-file" && args[1] === "blob") {
+      return "fixture text\n";
+    }
     throw new Error("unexpected fake Git command");
   };
 }
@@ -139,6 +142,20 @@ test("enumerates Git tree entries and emits deterministic file changes", () =>
     assert.equal(result.gitTreeSha, TREE_SHA);
     assert.equal(result.gitTree.commitSha, COMMIT_SHA);
     assert.equal(result.gitTree.treeSha, TREE_SHA);
+    assert.deepEqual(result.analysisScope, {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: [
+        "README.md",
+        "lib",
+        "lib/a.ts",
+        "link",
+        "src",
+        "src/run.sh",
+        "vendor/module",
+        "zeta.txt",
+      ],
+    });
     assert.deepEqual(result.directories.map((entry) => entry.path), [
       "lib",
       "src",
@@ -168,14 +185,27 @@ test("enumerates Git tree entries and emits deterministic file changes", () =>
         { path: "zeta.txt", changeKind: "FILE", operation: "ADD" },
       ],
     );
+    assert.deepEqual(result.unsupportedFormats, [
+      { path: "link", format: "SYMLINK" },
+      { path: "vendor/module", format: "SUBMODULE" },
+    ]);
+    assert.deepEqual(result.unconfirmedItems, []);
     assert.equal(JSON.stringify(result).includes(root), false);
     assert.equal(Object.isFrozen(result), true);
+    assert.equal(Object.isFrozen(result.analysisScope), true);
+    assert.equal(Object.isFrozen(result.analysisScope.paths), true);
+    assert.equal(Object.isFrozen(result.unsupportedFormats), true);
+    assert.equal(Object.isFrozen(result.unconfirmedItems), true);
     assert.equal(Object.isFrozen(result.changeProposals), true);
     assert.deepEqual(calls.map((args) => args.join(" ")), [
       "rev-parse --show-toplevel",
       "rev-parse --verify --end-of-options HEAD^{commit}",
       `rev-parse --verify --end-of-options ${COMMIT_SHA}^{tree}`,
       `ls-tree -z -r -t --full-tree ${COMMIT_SHA}`,
+      `cat-file blob ${"a".repeat(40)}`,
+      `cat-file blob ${"3".repeat(40)}`,
+      `cat-file blob ${"d".repeat(40)}`,
+      `cat-file blob ${"c".repeat(40)}`,
     ]);
   }));
 
@@ -201,6 +231,50 @@ test("rejects malformed Git tree entries without exposing raw output", () =>
         return true;
       },
     );
+  }));
+
+test("records binary files as unsupported and unreadable blobs as unconfirmed", () =>
+  withTemporaryRoot((root) => {
+    const binaryObjectId = "e".repeat(40);
+    const unreadableObjectId = "f".repeat(40);
+    const canonicalRoot = realpathSync(root);
+    const runner: GenericAnalyzerGitRunner = (args, cwd) => {
+      assert.equal(cwd, canonicalRoot);
+      const command = args.join(" ");
+      if (command === "rev-parse --show-toplevel") return `${canonicalRoot}\n`;
+      if (args.includes("HEAD^{commit}")) return `${COMMIT_SHA}\n`;
+      if (args.includes(`${COMMIT_SHA}^{tree}`)) return `${TREE_SHA}\n`;
+      if (args[0] === "ls-tree") {
+        return [
+          treeEntry("100644", "blob", unreadableObjectId, "unreadable.bin"),
+          treeEntry("100644", "blob", binaryObjectId, "binary.bin"),
+        ].join("");
+      }
+      if (args[0] === "cat-file" && args[2] === binaryObjectId) {
+        return "header\u0000payload";
+      }
+      if (args[0] === "cat-file" && args[2] === unreadableObjectId) {
+        throw new Error("blob cannot be read");
+      }
+      throw new Error(`unexpected fake Git command: ${command}`);
+    };
+
+    const result = createGenericAnalyzer({ runGit: runner }).analyze({
+      repositoryRoot: root,
+    });
+
+    assert.deepEqual(result.unsupportedFormats, [
+      { path: "binary.bin", format: "BINARY" },
+    ]);
+    assert.deepEqual(result.unconfirmedItems, [
+      { path: "unreadable.bin", reason: "UNREADABLE_FILE" },
+    ]);
+    assert.deepEqual(result.analysisScope, {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: ["binary.bin", "unreadable.bin"],
+    });
+    assert.equal(JSON.stringify(result).includes(root), false);
   }));
 
 test("classifies Git additions, modifications, deletions, and renames in stable order", () =>
@@ -261,6 +335,9 @@ test("classifies Git additions, modifications, deletions, and renames in stable 
           "",
         ].join("\u0000");
       }
+      if (args[0] === "cat-file" && args[1] === "blob") {
+        return "fixture text\n";
+      }
       throw new Error(`unexpected fake Git command: ${command}`);
     };
 
@@ -274,6 +351,13 @@ test("classifies Git additions, modifications, deletions, and renames in stable 
     assert.equal(result.analysisMode, "INCREMENTAL");
     assert.equal(result.baseCommitSha, COMMIT_SHA);
     assert.equal(result.targetCommitSha, TARGET_COMMIT_SHA);
+    assert.deepEqual(result.analysisScope, {
+      mode: "INCREMENTAL",
+      kind: "CHANGED_PATHS",
+      paths: ["added.ts", "gone.ts", "modified.ts", "renamed.ts"],
+    });
+    assert.deepEqual(result.unsupportedFormats, []);
+    assert.deepEqual(result.unconfirmedItems, []);
     assert.deepEqual(result.files.map((entry) => entry.path), [
       "added.ts",
       "gone.ts",
@@ -305,7 +389,7 @@ test("classifies Git additions, modifications, deletions, and renames in stable 
         },
       ],
     );
-    assert.deepEqual(calls.slice(-1)[0], [
+    assert.deepEqual(calls.find((args) => args[0] === "diff"), [
       "diff",
       "--name-status",
       "-z",
