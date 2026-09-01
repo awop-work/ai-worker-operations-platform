@@ -55,7 +55,10 @@ export type CredentialRotationPhase =
 
 /**
  * C0 or the server supplies this authority. D2 never authenticates a
- * binding, a credential, a Project, or a Restore Generation itself.
+ * binding, a credential, a Project, or a Restore Generation itself. C0
+ * adapters must settle every Authority promise within their finite deadline,
+ * including timeout and cancellation rejection; D2 translates a rejection
+ * to a stable reason code and does not add a network timer here.
  */
 export interface CredentialLifecycleAuthority {
   inspect(input: CredentialAuthorityInput): Promise<CredentialAuthorityDecision>;
@@ -466,6 +469,9 @@ export class CredentialLifecycle {
   #renewalRequired = false;
   #reauthenticationRequired = false;
   #pendingRotation: PendingCredentialRotation | undefined;
+  #operationTail: Promise<void> = Promise.resolve();
+  #operationQueueDepth = 0;
+  #renewalPromise: Promise<CredentialRenewalResult> | undefined;
 
   constructor(options: CredentialLifecycleOptions) {
     if (!isStore(options.store) || !isAuthority(options.authority)) {
@@ -493,6 +499,33 @@ export class CredentialLifecycle {
 
   get reasonCode(): CredentialReasonCode | undefined {
     return this.#state === "PAUSED" ? this.#reasonCode : undefined;
+  }
+
+  /**
+   * Lifecycle state and Keychain side effects are local to this instance.
+   * C0 owns the bounded settlement of each Authority promise; this queue only
+   * prevents another lifecycle entry from observing or committing halfway
+   * through the current entry.
+   */
+  private runExclusive<T>(
+    operation: (queuedBehindExistingOperation: boolean) => Promise<T>,
+  ): Promise<T> {
+    const previous = this.#operationTail;
+    const queuedBehindExistingOperation = this.#operationQueueDepth > 0;
+    this.#operationQueueDepth += 1;
+
+    let release!: () => void;
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.#operationTail = previous.then(() => next);
+
+    return previous
+      .then(() => operation(queuedBehindExistingOperation))
+      .finally(() => {
+        this.#operationQueueDepth -= 1;
+        release();
+      });
   }
 
   private paused(reasonCode: CredentialReasonCode): CredentialLifecycleDecision {
@@ -596,6 +629,12 @@ export class CredentialLifecycle {
    * authenticated currentness, permission, and generation decision.
    */
   async inspect(
+    restoreGeneration: unknown,
+  ): Promise<CredentialLifecycleDecision> {
+    return await this.runExclusive(() => this.inspectImpl(restoreGeneration));
+  }
+
+  private async inspectImpl(
     restoreGeneration: unknown,
   ): Promise<CredentialLifecycleDecision> {
     if (this.#pendingRotation?.operation === "ABORT") {
@@ -1166,7 +1205,7 @@ export class CredentialLifecycle {
       return this.paused(failure);
     }
     this.#pendingRotation = undefined;
-    return this.inspect(restoreGeneration);
+    return this.inspectImpl(restoreGeneration);
   }
 
   private async retryTerminalResolution(): Promise<CredentialLifecycleDecision> {
@@ -1296,6 +1335,15 @@ export class CredentialLifecycle {
     operation: unknown,
     restoreGeneration: unknown,
   ): Promise<CredentialOperationDecision> {
+    return await this.runExclusive(() =>
+      this.authorizeOperationImpl(operation, restoreGeneration),
+    );
+  }
+
+  private async authorizeOperationImpl(
+    operation: unknown,
+    restoreGeneration: unknown,
+  ): Promise<CredentialOperationDecision> {
     if (!isCredentialOperation(operation)) {
       const decision = this.paused("CREDENTIAL_POLICY_REJECTED");
       return Object.freeze({
@@ -1304,7 +1352,7 @@ export class CredentialLifecycle {
         ...decision,
       });
     }
-    const decision = await this.inspect(restoreGeneration);
+    const decision = await this.inspectImpl(restoreGeneration);
     return Object.freeze({
       accepted: decision.status === "AVAILABLE",
       operation,
@@ -1322,12 +1370,50 @@ export class CredentialLifecycle {
   async renew(
     input: unknown,
   ): Promise<CredentialRenewalResult> {
+    if (this.#renewalPromise !== undefined) {
+      return await this.#renewalPromise;
+    }
+
+    const renewalPromise = this.runExclusive((queuedBehindExistingOperation) =>
+      this.renewImpl(input, queuedBehindExistingOperation),
+    );
+    this.#renewalPromise = renewalPromise;
+    void renewalPromise.then(
+      () => {
+        if (this.#renewalPromise === renewalPromise) {
+          this.#renewalPromise = undefined;
+        }
+      },
+      () => {
+        if (this.#renewalPromise === renewalPromise) {
+          this.#renewalPromise = undefined;
+        }
+      },
+    );
+    return await renewalPromise;
+  }
+
+  private async renewImpl(
+    input: unknown,
+    queuedBehindExistingOperation: boolean,
+  ): Promise<CredentialRenewalResult> {
     if (this.#state === "PAUSED" && this.#reauthenticationRequired) {
       const decision = this.paused(this.#reasonCode);
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
     const prepared = this.parseReplacementInput(input);
+    if (
+      queuedBehindExistingOperation &&
+      prepared !== undefined &&
+      this.#pendingRotation === undefined &&
+      this.#state === "AVAILABLE" &&
+      !this.#renewalRequired
+    ) {
+      const decision = this.availableDecision(false);
+      return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
+    }
+
     if (this.#pendingRotation !== undefined) {
       if (this.#pendingRotation.operation === "ABORT") {
         const decision = await this.retryPreparedAbort(
@@ -1497,6 +1583,12 @@ export class CredentialLifecycle {
   async reauthenticate(
     input: unknown,
   ): Promise<CredentialReauthenticationResult> {
+    return await this.runExclusive(() => this.reauthenticateImpl(input));
+  }
+
+  private async reauthenticateImpl(
+    input: unknown,
+  ): Promise<CredentialReauthenticationResult> {
     if (this.#pendingRotation !== undefined) {
       const decision = this.paused(this.#reasonCode);
       return Object.freeze({
@@ -1610,25 +1702,32 @@ export class CredentialLifecycle {
       });
     }
 
-    let result: KeychainStoreOperationResult;
-    try {
-      result = "credential" in current
-        ? this.#store.update(this.#identity, replacementMetadata.value)
-        : this.#store.save(this.#identity, replacementMetadata.value);
-    } catch {
-      result = { ok: false, status: "PAUSED", reasonCode: reasonForError() };
-    }
-    if (!isSuccessfulStoreResult(result)) {
-      const reasonCode = reasonForStoreResult(result);
-      this.paused(reasonCode);
-      return Object.freeze({
-        outcome: "REAUTHENTICATION_REJECTED",
-        runnerId: this.#binding.runnerId,
-        status: "PAUSED",
-        reasonCode,
-        automaticResume: false,
-        automaticRunnerMigration: false,
-      });
+    if (
+      !(
+        "credential" in current &&
+        current.credential === replacementMetadata.value
+      )
+    ) {
+      let result: KeychainStoreOperationResult;
+      try {
+        result = "credential" in current
+          ? this.#store.update(this.#identity, replacementMetadata.value)
+          : this.#store.save(this.#identity, replacementMetadata.value);
+      } catch {
+        result = { ok: false, status: "PAUSED", reasonCode: reasonForError() };
+      }
+      if (!isSuccessfulStoreResult(result)) {
+        const reasonCode = reasonForStoreResult(result);
+        this.paused(reasonCode);
+        return Object.freeze({
+          outcome: "REAUTHENTICATION_REJECTED",
+          runnerId: this.#binding.runnerId,
+          status: "PAUSED",
+          reasonCode,
+          automaticResume: false,
+          automaticRunnerMigration: false,
+        });
+      }
     }
 
     this.available(false);
