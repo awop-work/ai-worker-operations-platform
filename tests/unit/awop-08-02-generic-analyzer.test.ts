@@ -414,3 +414,116 @@ test("classifies Git additions, modifications, deletions, and renames in stable 
       "--",
     ]);
   }));
+
+test("keeps Git type changes as target-formatted proposals", () =>
+  withTemporaryRoot((root) => {
+    const canonicalRoot = realpathSync(root);
+    const runner: GenericAnalyzerGitRunner = (args, cwd) => {
+      assert.equal(cwd, canonicalRoot);
+      const command = args.join(" ");
+      if (command === "rev-parse --show-toplevel") return `${canonicalRoot}\n`;
+      if (command === "rev-parse --verify --end-of-options base^{commit}") {
+        return `${COMMIT_SHA}\n`;
+      }
+      if (command === "rev-parse --verify --end-of-options target^{commit}") {
+        return `${TARGET_COMMIT_SHA}\n`;
+      }
+      if (
+        command ===
+        `rev-parse --verify --end-of-options ${TARGET_COMMIT_SHA}^{tree}`
+      ) {
+        return `${TARGET_TREE_SHA}\n`;
+      }
+      if (
+        command ===
+        `ls-tree -z -r -t --full-tree ${COMMIT_SHA}`
+      ) {
+        return [
+          treeEntry("100644", "blob", "1".repeat(40), "alpha.ts"),
+          treeEntry("100644", "blob", "2".repeat(40), "mode-change.ts"),
+          treeEntry("100644", "blob", "3".repeat(40), "submodule.ts"),
+        ].join("");
+      }
+      if (
+        command ===
+        `ls-tree -z -r -t --full-tree ${TARGET_COMMIT_SHA}`
+      ) {
+        return [
+          treeEntry("100644", "blob", "4".repeat(40), "alpha.ts"),
+          treeEntry("120000", "blob", "5".repeat(40), "mode-change.ts"),
+          treeEntry("160000", "commit", "6".repeat(40), "submodule.ts"),
+        ].join("");
+      }
+      if (
+        command ===
+        `diff --name-status -z --find-renames --no-ext-diff --no-textconv ${COMMIT_SHA} ${TARGET_COMMIT_SHA} --`
+      ) {
+        return [
+          "T",
+          "submodule.ts",
+          "T",
+          "mode-change.ts",
+          "M",
+          "alpha.ts",
+          "",
+        ].join("\u0000");
+      }
+      if (args[0] === "cat-file" && args[1] === "-s") return "14\n";
+      if (args[0] === "cat-file" && args[1] === "blob") {
+        return "fixture text\n";
+      }
+      throw new Error(`unexpected fake Git command: ${command}`);
+    };
+
+    const result = createGenericAnalyzer({ runGit: runner }).analyze({
+      repositoryRoot: root,
+      baseCommitSha: "base",
+      targetCommitSha: "target",
+      analysisMode: "INCREMENTAL",
+    });
+
+    assert.deepEqual(result.analysisScope.paths, [
+      "alpha.ts",
+      "mode-change.ts",
+      "submodule.ts",
+    ]);
+    assert.deepEqual(result.unsupportedFormats, [
+      { path: "mode-change.ts", format: "SYMLINK" },
+      { path: "submodule.ts", format: "SUBMODULE" },
+    ]);
+    assert.deepEqual(result.unconfirmedItems, []);
+    assert.deepEqual(
+      result.changeProposals.map(
+        ({ path, operation, entryKind, mode, objectId }) => ({
+          path,
+          operation,
+          entryKind,
+          mode,
+          objectId,
+        }),
+      ),
+      [
+        {
+          path: "alpha.ts",
+          operation: "MODIFY",
+          entryKind: "FILE",
+          mode: "100644",
+          objectId: "4".repeat(40),
+        },
+        {
+          path: "mode-change.ts",
+          operation: "MODIFY",
+          entryKind: "SYMLINK",
+          mode: "120000",
+          objectId: "5".repeat(40),
+        },
+        {
+          path: "submodule.ts",
+          operation: "MODIFY",
+          entryKind: "SUBMODULE",
+          mode: "160000",
+          objectId: "6".repeat(40),
+        },
+      ],
+    );
+  }));

@@ -1,6 +1,6 @@
 # AWOP-08-02-C1: Git差分・増分解析
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[08 MapとRepository解析](../../../requirements/08-maps.md) 節13.2、13.12
@@ -64,11 +64,15 @@ PR #65の再レビューで、Gitの通常Fileからsymlink、symlinkから通�
 
 ## レビュー修正受け入れ条件
 
-- [ ] 通常File↔symlink等のGit type change（`T`）を変更案として保持し、target Entryの形式と対応外形式を区別できる
-- [ ] `T`を含む差分で他の変更案を失わず、安定順序と初期／増分解析の範囲を維持する
-- [ ] 過去Commitを明示して解析した結果が現在WorktreeのPath変更に依存しないことを回帰Testで確認する
+- [x] 通常File↔symlink等のGit type change（`T`）を変更案として保持し、target Entryの形式と対応外形式を区別できる
+- [x] `T`を含む差分で他の変更案を失わず、安定順序と初期／増分解析の範囲を維持する
+- [x] 過去Commitを明示して解析した結果が現在WorktreeのPath変更に依存しないことを回帰Testで確認する
 
 ## レビュー修正検証
 
-- [ ] Unit／local Git Integrationで通常File↔symlinkのtype change、unsupported形式、過去Commitの解析を検証する
-- [ ] 対象Typecheck、対象Lint、`git diff --check`を実行する
+- [x] Unit／local Git Integrationで通常File↔symlinkのtype change、unsupported形式、過去Commitの解析を検証する
+- [x] 対象Typecheck、対象Lint、`git diff --check`を実行する
+
+## 再レビュー受入記録
+
+Coordinatorがattempt-03の実差分、Summary、レビュー修正Acceptance Criteriaを確認した。`parseGitDiff()`はGitの`T` statusを`MODIFY`として保持し、target treeのmode／object ID／entryKindを変更案へ反映する。targetがsymlinkまたはsubmoduleの場合も変更案を失わず、既存のunsupported形式として記録する。Unit 7件、local Git Integration 10件、spikes TypeScript、対象ESLint、`git diff --check`が成功し、Integration Testでは通常File↔symlinkのtype change、他変更案の保持、dirty Worktreeを明示Commit解析へ混入させない境界を確認した。

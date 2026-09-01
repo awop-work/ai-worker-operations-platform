@@ -484,6 +484,90 @@ test("switches from full initial analysis to the specified Git diff", () => {
   }
 });
 
+test("preserves file/symlink type changes and ignores a dirty Worktree for an explicit target", () => {
+  const root = mkdtempSync(join(tmpdir(), "awop-08-02-type-change-"));
+  try {
+    runFixtureGit(["init", "-q"], root);
+    runFixtureGit(["checkout", "-qb", "main"], root);
+    writeFileSync(join(root, "other.txt"), "other base\n", "utf8");
+    writeFileSync(join(root, "target-symlink.txt"), "symlink base\n", "utf8");
+    symlinkSync("other.txt", join(root, "type-change.txt"));
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "type change base fixture",
+      ],
+      root,
+    );
+    const baseCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    rmSync(join(root, "type-change.txt"));
+    writeFileSync(join(root, "type-change.txt"), "regular target\n", "utf8");
+    rmSync(join(root, "target-symlink.txt"));
+    symlinkSync("other.txt", join(root, "target-symlink.txt"));
+    writeFileSync(join(root, "other.txt"), "other target\n", "utf8");
+    runFixtureGit(["add", "--all"], root);
+    runFixtureGit(
+      [
+        "-c",
+        "user.name=AWOP Test",
+        "-c",
+        "user.email=awop-test@example.invalid",
+        "commit",
+        "-qm",
+        "type change target fixture",
+      ],
+      root,
+    );
+    const targetCommitSha = runFixtureGit(["rev-parse", "HEAD"], root);
+
+    // Make the selected target's regular File differ in the current Worktree.
+    rmSync(join(root, "type-change.txt"));
+    symlinkSync("other.txt", join(root, "type-change.txt"));
+
+    const result = analyzeGenericRepository({
+      repositoryRoot: root,
+      baseCommitSha,
+      targetCommitSha,
+      analysisMode: "INCREMENTAL",
+    });
+
+    assert.deepEqual(result.analysisScope.paths, [
+      "other.txt",
+      "target-symlink.txt",
+      "type-change.txt",
+    ]);
+    assert.deepEqual(result.unsupportedFormats, [
+      { path: "target-symlink.txt", format: "SYMLINK" },
+    ]);
+    assert.deepEqual(result.unconfirmedItems, []);
+    assert.deepEqual(
+      result.changeProposals.map(({ path, operation, entryKind }) => ({
+        path,
+        operation,
+        entryKind,
+      })),
+      [
+        { path: "other.txt", operation: "MODIFY", entryKind: "FILE" },
+        {
+          path: "target-symlink.txt",
+          operation: "MODIFY",
+          entryKind: "SYMLINK",
+        },
+        { path: "type-change.txt", operation: "MODIFY", entryKind: "FILE" },
+      ],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("does not use the current Worktree when analyzing a historical commit", () => {
   const root = mkdtempSync(join(tmpdir(), "awop-08-02-historical-"));
   try {

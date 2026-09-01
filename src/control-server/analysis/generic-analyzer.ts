@@ -786,6 +786,12 @@ function parseGitDiff(output: string): readonly GenericGitDiff[] {
       case "M":
         operation = "MODIFY";
         break;
+      case "T":
+        // Git reports a mode/type change separately from content changes.
+        // Keep it as a modification proposal and classify the target tree
+        // entry below (for example, a regular file becoming a symlink).
+        operation = "MODIFY";
+        break;
       case "D":
         operation = "DELETE";
         break;
@@ -1330,7 +1336,10 @@ function analyzeWithRunner(
     analyzedEntries,
     repositoryRoot,
     runner,
-    targetCommitSha === worktreeCommitSha,
+    // An explicitly selected target is a Git object, even when it currently
+    // names HEAD. Do not let uncommitted Worktree changes alter its result.
+    (parsedInput.targetCommitSha === undefined) &&
+      targetCommitSha === worktreeCommitSha,
   );
   const gitTree = Object.freeze({
     commitSha: targetCommitSha,
