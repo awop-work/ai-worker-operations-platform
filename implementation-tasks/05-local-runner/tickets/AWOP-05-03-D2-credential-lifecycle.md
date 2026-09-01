@@ -1,6 +1,6 @@
 # AWOP-05-03-D2: Credential lifecycleと再認証
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.6、`requirements/10-deployment-and-quality.md` 18.3
@@ -44,12 +44,14 @@ Backup／Restore実行、Browser再Login、Project Membership／Binding更新、
 - [x] 未承認のTTL／更新Trigger／失効Wireを発明しない
 - [x] renewal／再認証の成功判定とTTL判定はAuthorityが返す認証済みCredential metadataだけを使い、呼出側metadataの改変およびAuthority metadata不在・不一致をfail-closedにする
 - [x] 再認証必須の`PAUSED`状態では、Authorityが`CURRENT`へ戻っただけで`renew()`が状態を解除せず、再認証前にKeychain更新または`AVAILABLE`遷移を行わない
+- [ ] `CREDENTIAL_ACCESS_DENIED`／`CREDENTIAL_UNAVAILABLE`による一時的な`PAUSED`では再認証必須に固定せず、Keychain／OS復旧後の`inspect()`／`renew()`再試行を許可し、D0で定めた明示失効・期限切れ・Item消失・Owner／権限変更の再認証必須境界は維持する
 
 ## 検証
 
 - [x] Unit Test：期限直前／境界／後、旧値、失効、削除、権限喪失、Generation変更、同一Runner IDの再認証
 - [x] Unit Test：呼出側metadataを改変してもAuthorityの正規metadataを採用し、Authority metadata不在・不一致ではKeychain更新とAVAILABLE遷移を行わない
 - [x] Unit Test：失効／Runner削除／権限喪失／Generation不一致後にAuthorityが`CURRENT`へ戻ってもrenewalを拒否し、Keychain updateを行わない
+- [ ] Unit Test：一時的な`CREDENTIAL_ACCESS_DENIED`の`get()`復旧後に`inspect()`を再評価でき、期限前のrenewalで一時的に`CREDENTIAL_UNAVAILABLE`となった`update()`を再試行できる
 
 ## Coordinator受入Evidence（2026-09-01）
 
