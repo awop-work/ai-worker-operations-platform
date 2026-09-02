@@ -1,6 +1,6 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -18,9 +18,10 @@
 - `tests/unit/audit-event-query.test.ts`
 - `tests/integration/awop-09-10-audit-ingress-search.test.ts`
 - `tsconfig.awop-09-10-c1.json`
+- Next／TurbopackがAudit Routeの依存グラフを解決するために必要な、既存Audit／Project Scope／Shared Moduleのimport specifier互換修正だけ（挙動、契約、設定構造は変更しない）
 - `implementation-tasks/summaries/AWOP-09-10-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
-既存の`src/control-server/audit/audit-event-contract.ts`、C0のMigration、既存のAppend処理、Project Scope実装、`src/auth/**`、09-01-C1の認証境界、Domain業務処理、Invite lifecycle、共有`tsconfig`、`package.json`はRead Scopeとする。未受入のDomain接続を先取りせず、C1のIngress／Query Portへ注入するFixtureまたはMockで検証する。
+既存の`src/control-server/audit/audit-event-contract.ts`の契約・業務処理、C0のMigration、既存のAppend処理、Project Scope実装の挙動、`src/auth/**`、09-01-C1の認証境界、Domain業務処理、Invite lifecycle、共有`tsconfig`、`package.json`はRead Scopeとする。ただし、上記Write Scopeに明記した既存Audit／Project Scope／Shared Moduleのimport specifierだけは、Next／Turbopack互換のために変更してよい。未受入のDomain接続を先取りせず、C1のIngress／Query Portへ注入するFixtureまたはMockで検証する。
 
 ## 目的
 
@@ -59,6 +60,12 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - [ ] Project Scope付き検索のIntegration Test
 - [ ] 他Project、未認可User、Secret／Raw Payloadの否定Test
 - [ ] B-04 lifecycle Event、削除後Metadata、Project存続中保持のIntegration Test
+
+## Coordinator PR CI再開（2026-09-02）
+
+- PR #71のBuildがNext／Turbopackで失敗した。新規Audit Routeから到達する`audit-event-query.ts`、`audit-event-contract.ts`、Project Scope／Shared Moduleのalias importに`.js`を付けた指定があり、TypeScriptのBundler解決とは異なりNextが実在する`.ts`を解決できない。
+- 本再開では、Audit Route依存グラフに限ったimport specifierの互換修正を行う。業務ロジック、C0契約、Schema、Migration、認証境界、`package.json`、新しいTicket固有設定は変更しない。
+- これは作業途中のCI修正であり、外部Blockerとして扱わず`IN_PROGRESS`を維持する。
 
 ## 実装メモ
 
