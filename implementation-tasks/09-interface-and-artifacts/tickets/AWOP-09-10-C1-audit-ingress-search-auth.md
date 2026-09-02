@@ -1,6 +1,6 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -89,3 +89,11 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - attempt-01、attempt-03、attempt-04のWorker Summaryと実差分を照合し、Write Scope内の実装、Acceptance Criteria、局所Validationを確認した。
 - PR #71の更新後Headで、Lint、Unit Test、Typecheck、Buildがすべて成功した（CI run 492）。
 - 上記により、本TicketをDONEへ遷移させる。
+
+## Coordinatorレビュー再開（2026-09-03）
+
+- PR #71の監査可視性を要件03 §6.3、要件02 §4.5と照合した結果、`PROJECT_VIEW`だけでProject内の全Audit Eventを返す現状は、承認前の非公開Requestの存在を同一Projectの他Userへ推測可能にするため、受入判定を再開する。
+- 非公開RequestのAuditは、他Userに対して未指定検索、`subjectKind=REQUEST`、`subjectId`指定のいずれからも除外する。詳細取得も、未存在と同じ404で返す。Requester本人の非公開Request Auditは取得でき、通常のProject公開Auditは従来どおりProject閲覧者へ返す。
+- 修正はC1のAudit Query／Route／TestのWrite Scope内で行い、C0 Schema・Append境界、共有Permission catalog、`src/auth/**`、#69／#70のファイルは変更しない。必要なUser単位の可視性判定はQueryへ注入するResolverまたはC1内の明示的分類で実装し、新しい共有認可Operationは追加しない。
+- 回帰Testとして、Requester本人の表示、同一ProjectのMember／Admin／Viewerからの未指定・`subjectKind`・`subjectId`検索の非表示、詳細404、通常Auditの表示を固定する。
+- PR本文のHead SHAとCI実行番号は、修正後の最終HeadをCoordinatorが確認して更新する。
