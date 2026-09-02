@@ -1,6 +1,6 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -120,14 +120,23 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 
 ## 再レビュー修正受け入れ条件（検索件数・sequence秘匿）
 
-- [ ] Visibility判定がuser-visibleな`limit`より前に適用され、hidden Request Auditの有無で同じ公開Audit集合の件数・位置・ページング結果が変わらない
-- [ ] `limit=1/2/...`の変更、未指定検索、`subjectKind`／`subjectId`指定のいずれでも非Requesterがhidden Request Auditの存在を推測できない
-- [ ] 公開レスポンスにProject共通monotonic `sequence`の値またはgapが残らず、Requester本人の非公開Audit表示は維持される
-- [ ] 非公開Requestを途中へ挿入したFixtureと挿入しないFixtureで、非Requesterの公開検索結果が同一になる回帰Testがある
-- [ ] 通常のProject公開Auditと既存のRequester／Member／Admin／Viewer可視性、詳細404、Project Scope／Secret-safe境界が回帰していない
+- [x] Visibility判定がuser-visibleな`limit`より前に適用され、hidden Request Auditの有無で同じ公開Audit集合の件数・位置・ページング結果が変わらない
+- [x] `limit=1/2/...`の変更、未指定検索、`subjectKind`／`subjectId`指定のいずれでも非Requesterがhidden Request Auditの存在を推測できない
+- [x] 公開レスポンスにProject共通monotonic `sequence`の値またはgapが残らず、Requester本人の非公開Audit表示は維持される
+- [x] 非公開Requestを途中へ挿入したFixtureと挿入しないFixtureで、非Requesterの公開検索結果が同一になる回帰Testがある
+- [x] 通常のProject公開Auditと既存のRequester／Member／Admin／Viewer可視性、詳細404、Project Scope／Secret-safe境界が回帰していない
 
 ## 再レビュー修正検証（検索件数・sequence秘匿）
 
-- [ ] C1対象Typecheck、対象Lint、Audit Query／Store／Route Unit・Integration Test、`git diff --check`を実行する
-- [ ] hidden rowを含む／含まないFixture、複数`limit`、Requester本人と非Requester、公開Auditの結果およびレスポンスProjectionを検証する
-- [ ] Repository全体Full CheckはPR CI／Integration Gateへ委譲し、同じ全体CommandをWorkerごとに重複実行しない
+- [x] C1対象Typecheck、対象Lint、Audit Query／Store／Route Unit・Integration Test、`git diff --check`を実行する
+- [x] hidden rowを含む／含まないFixture、複数`limit`、Requester本人と非Requester、公開Auditの結果およびレスポンスProjectionを検証する
+- [x] Repository全体Full CheckはPR CI／Integration Gateへ委譲し、同じ全体CommandをWorkerごとに重複実行しない
+
+## Coordinator再受入確認（2026-09-03、検索件数・sequence秘匿）
+
+- attempt-06の`completed` ReportとSummaryを確認し、変更はC1 Write Scope内（Query、Store検索Port、Collection Route、C1 Test）で、C0 Append境界、共有認証・Permission、#69／#70、共有設定を変更していないことを確認した。
+- QueryがStoreの内部ordered pageを順次取得し、各RecordのVisibility判定後に公開limitを満たす実装であること、同一Projectのhidden Request挿入前後・複数limit・未指定／subjectKind／subjectId検索の公開結果比較Testがあることを確認した。
+- `serializeAuditEventView()`からProject共通monotonic `sequence`を除去し、Collection／Detail APIのRequester／非Requester境界と通常Audit表示が維持されることを確認した。
+- Coordinator側でC1 Typecheck、対象ESLint、Unit 7件、Integration 6件、`git diff --check`を再実行して成功した。Worker側のWeb Typecheck／Build、repository remaining Typecheck／Buildも成功している。
+- 修正Code snapshot `6f568be7019fd9378567da2be7da71bf8955f464`に対するローカル受入条件を満たした。Repository全体Full CheckとPR CIはPush後の最終Headで統合Gateとして確認する。
+- 上記により、PR #71の今回のHigh指摘に関するC1修正を受入可能と判定する。
