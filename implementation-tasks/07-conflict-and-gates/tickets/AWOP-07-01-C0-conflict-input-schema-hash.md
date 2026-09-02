@@ -1,6 +1,6 @@
 # AWOP-07-01-C0: Conflict入力Schemaとcanonical hash
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.2、10.3、10.7
@@ -11,6 +11,14 @@
 ## 目的
 
 Conflict Decisionが参照する全入力Versionを表現するSchemaと、順序に依存しないcanonical hashを定義する。
+
+## Write Scope
+
+- `src/control-server/conflict/conflict-input.ts`
+- `tests/unit/awop-07-01-conflict-input.test.ts`
+- `implementation-tasks/summaries/AWOP-07-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+DBからのSnapshot読取、Conflict判定規則、Decision永続化、API、既存Map Domain、Task／Queue／Reservationの業務処理、Package設定、Ticket statusは変更しない。C0はConflict入力の型、検証、canonical hashだけを所有する。
 
 ## 対象
 
@@ -34,3 +42,9 @@ Conflict Decisionが参照する全入力Versionを表現するSchemaと、順�
 ## 検証
 
 - [ ] canonical化、hash、Schema ValidationのUnit Test
+
+## Coordinator開始ゲート（2026-09-02）
+
+- AWOP-08-01は`DONE`でMap Version／Repositoryの参照契約を利用できる。
+- IP-01の共通ID／Versioned Envelopeは`AWOP-01-02`、IP-03のTask Contract Versionは`AWOP-03-04`で受入済みである。
+- C0は入力Schemaとcanonical hashに限定し、DB Snapshot読取とConflict判定は後続C1／C2へ残す。実装は既存共有契約を再利用し、専用の秘密情報やProject外参照を追加しない。

@@ -1,12 +1,21 @@
 # AWOP-05-05-C0: Runner Transport・Session契約
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.3、8.4、8.6
 - 対応AC：AC-08、AC-21
 - 親チケット：AWOP-05-05
 - 依存：AWOP-05-03-D2-R1〜R6、AWOP-05-04、IP-01のRunner通信契約
+
+## Write Scope
+
+- `src/local-runner/transport-session.ts`
+- `tests/unit/awop-05-05-transport-session.test.ts`
+- `tests/integration/awop-05-05-transport-session.test.ts`
+- `implementation-tasks/summaries/AWOP-05-05-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+`src/local-runner/main.ts`、`src/local-runner/credential-lifecycle.ts`、Credential Store／Keychain、`src/control-server/authorization/project-scope-runner.ts`、Schema／Migration、Heartbeat／Lease、Execution枠／Queue、AI CLI／Task起動経路、既存Shared Envelope、`package.json`、Ticket statusは変更しない。C0は既存のCredential／Project権限検証PortとVersioned Envelopeを利用し、実HTTPS／WSS wire、外部Service、実Credential、Developer ID署名、notarization、永続的な利用者環境変更は追加しない。
 
 ## 目的
 
