@@ -705,10 +705,34 @@ export function serializeAuditEventView(
   });
 }
 
+type AuditEventVisibilityPolicy = "PROJECT_PUBLIC" | "RESOLVER_REQUIRED";
+
 /**
- * Request subjects are classified by an injected C1 resolver. Non-Request
- * audit events are Project-public once PROJECT_VIEW has been authorized.
- * A missing or malformed resolver never makes a Request event visible.
+ * Every known subject kind is explicitly classified at this boundary. Request
+ * and Contract visibility is decided by server-owned lifecycle state supplied
+ * through the resolver; only the remaining known kinds are Project-public.
+ * Keeping this as an exhaustive map prevents a newly-added subject from
+ * becoming public through a default branch.
+ */
+const AUDIT_EVENT_SUBJECT_VISIBILITY = Object.freeze({
+  PROJECT: "PROJECT_PUBLIC",
+  REQUEST: "RESOLVER_REQUIRED",
+  CONTRACT: "RESOLVER_REQUIRED",
+  TASK: "PROJECT_PUBLIC",
+  EXECUTION: "PROJECT_PUBLIC",
+  COMMAND: "PROJECT_PUBLIC",
+  ARTIFACT: "PROJECT_PUBLIC",
+  MAP: "PROJECT_PUBLIC",
+  RUNNER: "PROJECT_PUBLIC",
+  MEMBERSHIP: "PROJECT_PUBLIC",
+  INVITE: "PROJECT_PUBLIC",
+  OTHER: "PROJECT_PUBLIC",
+} satisfies Record<AuditSubjectKind, AuditEventVisibilityPolicy>);
+
+/**
+ * Resolve a Project-authorized viewer's visibility. A missing or malformed
+ * resolver never makes a Request or Contract event visible, and an unknown
+ * subject classification never falls through to Project-public behavior.
  */
 export async function resolveAuditEventVisibility(
   event: AuditEventView,
@@ -728,7 +752,20 @@ export async function resolveAuditEventVisibility(
   if (event.projectId !== projectContext.projectId) {
     fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
   }
-  if (event.subjectKind !== "REQUEST") return true;
+
+  const visibilityPolicy = Object.prototype.hasOwnProperty.call(
+    AUDIT_EVENT_SUBJECT_VISIBILITY,
+    event.subjectKind,
+  )
+    ? AUDIT_EVENT_SUBJECT_VISIBILITY[event.subjectKind]
+    : undefined;
+  if (visibilityPolicy === undefined) {
+    fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+  }
+  if (visibilityPolicy === "PROJECT_PUBLIC") return true;
+  if (visibilityPolicy !== "RESOLVER_REQUIRED") {
+    fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+  }
   if (resolver === undefined) fail(AUDIT_EVENT_QUERY_UNAVAILABLE_CODE);
 
   let visible: boolean;

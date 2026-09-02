@@ -233,10 +233,18 @@ function createAuthorizationFixtures(): Readonly<{
   };
 }
 
-/** Mocked Request state: only this pre-approval Request remains requester-only. */
+/** Mocked server-owned lifecycle state: only pre-approval subjects remain requester-only. */
 function resolveVisibility(input: AuditEventVisibilityRequest): boolean {
-  if (input.event.subjectKind !== "REQUEST") return true;
-  if (input.event.subjectId !== "request-private") return true;
+  if (
+    !(
+      (input.event.subjectKind === "REQUEST" &&
+        input.event.subjectId === "request-private") ||
+      (input.event.subjectKind === "CONTRACT" &&
+        input.event.subjectId === "contract-private")
+    )
+  ) {
+    return true;
+  }
   return input.viewerUserId === "user-a";
 }
 
@@ -364,9 +372,23 @@ test("unauthorized Project and entity reads do not reach the Audit query port", 
   assert.equal(database.findUniqueCalls.length, 1);
 });
 
-test("Request audit visibility is requester-only while ordinary Project audit remains visible", async () => {
+test("Request and Contract audit visibility is requester-only while ordinary Project audit remains visible", async () => {
   const database = new InMemoryAuditDatabase();
   database.rows.push(
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-contract-private",
+        actorId: "supervisor-a",
+        subjectKind: "CONTRACT",
+        subjectId: "contract-private",
+        safeMetadata: {
+          source: "integration-fixture",
+          contractStatus: "DRAFT",
+        },
+      },
+      5n,
+    ),
     makeRow(
       projectAContext,
       {
@@ -378,6 +400,15 @@ test("Request audit visibility is requester-only while ordinary Project audit re
           source: "integration-fixture",
           requestStatus: "AWAITING_REQUESTER_APPROVAL",
         },
+      },
+      4n,
+    ),
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-contract-approved",
+        subjectKind: "CONTRACT",
+        subjectId: "contract-approved",
       },
       3n,
     ),
@@ -414,9 +445,27 @@ test("Request audit visibility is requester-only while ordinary Project audit re
     { material: "admin-material", requester: false },
     { material: "viewer-material", requester: false },
   ] as const;
-  const requestSearches = [
-    "?subjectKind=REQUEST",
-    "?subjectKind=REQUEST&subjectId=request-private",
+  const protectedSearches = [
+    {
+      search: "?subjectKind=REQUEST",
+      privateId: "audit-request-private",
+      approvedId: "audit-request-approved",
+    },
+    {
+      search: "?subjectKind=REQUEST&subjectId=request-private",
+      privateId: "audit-request-private",
+      approvedId: null,
+    },
+    {
+      search: "?subjectKind=CONTRACT",
+      privateId: "audit-contract-private",
+      approvedId: "audit-contract-approved",
+    },
+    {
+      search: "?subjectKind=CONTRACT&subjectId=contract-private",
+      privateId: "audit-contract-private",
+      approvedId: null,
+    },
   ] as const;
 
   for (const viewer of viewers) {
@@ -437,7 +486,12 @@ test("Request audit visibility is requester-only while ordinary Project audit re
       unspecifiedIds.has("audit-request-private"),
       viewer.requester,
     );
+    assert.equal(
+      unspecifiedIds.has("audit-contract-private"),
+      viewer.requester,
+    );
     assert.equal(unspecifiedIds.has("audit-request-approved"), true);
+    assert.equal(unspecifiedIds.has("audit-contract-approved"), true);
     assert.equal(unspecifiedIds.has("audit-project-public"), true);
 
     const ordinaryResponse = await route.GET(
@@ -456,11 +510,12 @@ test("Request audit visibility is requester-only while ordinary Project audit re
       ["audit-project-public"],
     );
 
-    for (const search of requestSearches) {
+    for (const protectedSearch of protectedSearches) {
       const response = await route.GET(
-        new Request(`https://app.test/api/projects/project-a/audit${search}`, {
-          headers: cookie(viewer.material),
-        }),
+        new Request(
+          `https://app.test/api/projects/project-a/audit${protectedSearch.search}`,
+          { headers: cookie(viewer.material) },
+        ),
         projectContext("project-a"),
       );
       assert.equal(response.status, 200);
@@ -468,18 +523,22 @@ test("Request audit visibility is requester-only while ordinary Project audit re
         events: Array<Record<string, unknown>>;
       };
       const ids = new Set(body.events.map((event) => event.auditEventId));
-      assert.equal(ids.has("audit-request-private"), viewer.requester);
       assert.equal(
-        ids.has("audit-request-approved"),
-        search === "?subjectKind=REQUEST",
+        ids.has(protectedSearch.privateId),
+        viewer.requester,
       );
+      if (protectedSearch.approvedId === null) {
+        assert.equal(ids.size, viewer.requester ? 1 : 0);
+      } else {
+        assert.equal(ids.has(protectedSearch.approvedId), true);
+      }
       assert.equal(ids.has("audit-project-public"), false);
     }
   }
 });
 
-test("hidden Request rows do not affect visible limits, filters, or sequence projection", async () => {
-  const createFixture = (includeHiddenRequest: boolean) => {
+test("hidden Request and Contract rows do not affect visible limits, filters, or sequence projection", async () => {
+  const createFixture = (includeHiddenProtectedEvents: boolean) => {
     const database = new InMemoryAuditDatabase();
     database.rows.push(
       makeRow(
@@ -491,7 +550,7 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
         },
         5n,
       ),
-      ...(includeHiddenRequest
+      ...(includeHiddenProtectedEvents
         ? [
             makeRow(
               projectAContext,
@@ -502,6 +561,15 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
               },
               4n,
             ),
+            makeRow(
+              projectAContext,
+              {
+                auditEventId: "audit-contract-private",
+                subjectKind: "CONTRACT",
+                subjectId: "contract-private",
+              },
+              3n,
+            ),
           ]
         : []),
       makeRow(
@@ -511,7 +579,16 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
           subjectKind: "REQUEST",
           subjectId: "request-approved",
         },
-        3n,
+        2n,
+      ),
+      makeRow(
+        projectAContext,
+        {
+          auditEventId: "audit-contract-approved",
+          subjectKind: "CONTRACT",
+          subjectId: "contract-approved",
+        },
+        1n,
       ),
       makeRow(
         projectAContext,
@@ -520,7 +597,7 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
           subjectKind: "ARTIFACT",
           subjectId: "artifact-a",
         },
-        2n,
+        0n,
       ),
     );
     const query = new AuditEventQuery(new AuditEventStore(database.asClient()));
@@ -539,6 +616,8 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
     "",
     "?subjectKind=REQUEST",
     "?subjectKind=REQUEST&subjectId=request-private",
+    "?subjectKind=CONTRACT",
+    "?subjectKind=CONTRACT&subjectId=contract-private",
   ] as const;
 
   for (const material of [
@@ -576,6 +655,7 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
           withBody.events.map((event) => event.auditEventId),
           withoutBody.events.map((event) => event.auditEventId),
         );
+        assert.deepEqual(withBody.events, withoutBody.events);
         assert.equal(
           withBody.events.some((event) => "sequence" in event),
           false,
@@ -586,7 +666,7 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
 
   const requesterResponse = await withHidden.route.GET(
     new Request(
-      "https://app.test/api/projects/project-a/audit?limit=2",
+      "https://app.test/api/projects/project-a/audit?limit=4",
       { headers: cookie("member-material") },
     ),
     projectContext("project-a"),
@@ -602,12 +682,18 @@ test("hidden Request rows do not affect visible limits, filters, or sequence pro
     true,
   );
   assert.equal(
+    requesterBody.events.some(
+      (event) => event.auditEventId === "audit-contract-private",
+    ),
+    true,
+  );
+  assert.equal(
     requesterBody.events.some((event) => "sequence" in event),
     false,
   );
 });
 
-test("private Request detail is requester-only and indistinguishable from missing", async () => {
+test("private Request and Contract details are requester-only and indistinguishable from missing", async () => {
   const database = new InMemoryAuditDatabase();
   database.rows.push(
     makeRow(
@@ -622,11 +708,29 @@ test("private Request detail is requester-only and indistinguishable from missin
     makeRow(
       projectAContext,
       {
+        auditEventId: "audit-contract-private",
+        subjectKind: "CONTRACT",
+        subjectId: "contract-private",
+      },
+      1n,
+    ),
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-contract-approved",
+        subjectKind: "CONTRACT",
+        subjectId: "contract-approved",
+      },
+      2n,
+    ),
+    makeRow(
+      projectAContext,
+      {
         auditEventId: "audit-project-public",
         subjectKind: "PROJECT",
         subjectId: "project-a",
       },
-      1n,
+      3n,
     ),
   );
   const query = new AuditEventQuery(new AuditEventStore(database.asClient()));
@@ -637,14 +741,19 @@ test("private Request detail is requester-only and indistinguishable from missin
     resolveVisibility,
   });
 
-  const requesterResponse = await item.GET(
-    new Request(
-      "https://app.test/api/projects/project-a/audit/audit-request-private",
-      { headers: cookie("member-material") },
-    ),
-    itemContext("project-a", "audit-request-private"),
-  );
-  assert.equal(requesterResponse.status, 200);
+  for (const auditEventId of [
+    "audit-request-private",
+    "audit-contract-private",
+  ]) {
+    const requesterResponse = await item.GET(
+      new Request(
+        `https://app.test/api/projects/project-a/audit/${auditEventId}`,
+        { headers: cookie("member-material") },
+      ),
+      itemContext("project-a", auditEventId),
+    );
+    assert.equal(requesterResponse.status, 200);
+  }
 
   const missingResponse = await item.GET(
     new Request("https://app.test/api/projects/project-a/audit/not-present", {
@@ -660,15 +769,20 @@ test("private Request detail is requester-only and indistinguishable from missin
     "admin-material",
     "viewer-material",
   ]) {
-    const hiddenResponse = await item.GET(
-      new Request(
-        "https://app.test/api/projects/project-a/audit/audit-request-private",
-        { headers: cookie(material) },
-      ),
-      itemContext("project-a", "audit-request-private"),
-    );
-    assert.equal(hiddenResponse.status, 404);
-    assert.deepEqual(await hiddenResponse.json(), missingBody);
+    for (const auditEventId of [
+      "audit-request-private",
+      "audit-contract-private",
+    ]) {
+      const hiddenResponse = await item.GET(
+        new Request(
+          `https://app.test/api/projects/project-a/audit/${auditEventId}`,
+          { headers: cookie(material) },
+        ),
+        itemContext("project-a", auditEventId),
+      );
+      assert.equal(hiddenResponse.status, 404);
+      assert.deepEqual(await hiddenResponse.json(), missingBody);
+    }
   }
 
   const ordinaryResponse = await item.GET(
@@ -679,6 +793,15 @@ test("private Request detail is requester-only and indistinguishable from missin
     itemContext("project-a", "audit-project-public"),
   );
   assert.equal(ordinaryResponse.status, 200);
+
+  const approvedContractResponse = await item.GET(
+    new Request(
+      "https://app.test/api/projects/project-a/audit/audit-contract-approved",
+      { headers: cookie("viewer-material") },
+    ),
+    itemContext("project-a", "audit-contract-approved"),
+  );
+  assert.equal(approvedContractResponse.status, 200);
 });
 
 test("missing or invalid authentication cannot search audit events", async () => {

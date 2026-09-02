@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  AUDIT_EVENT_QUERY_INVARIANT_CODE,
   AUDIT_EVENT_QUERY_INVALID_CODE,
   AUDIT_EVENT_QUERY_UNAVAILABLE_CODE,
   AuditEventQuery,
@@ -158,12 +159,19 @@ test("query service passes scoped filters to the port and returns a safe view", 
   assert.equal(JSON.stringify(serialized).includes("secret"), false);
 });
 
-test("Request audit visibility uses the viewer resolver while ordinary audit bypasses it", async () => {
+test("Request and Contract audit visibility use the viewer resolver while ordinary audit bypasses it", async () => {
   const requestEvent = toAuditEventView(
     makeRecord({
       auditEventId: "audit-request-private",
       subjectKind: "REQUEST",
       subjectId: "request-private",
+    }),
+  );
+  const contractEvent = toAuditEventView(
+    makeRecord({
+      auditEventId: "audit-contract-private",
+      subjectKind: "CONTRACT",
+      subjectId: "contract-private",
     }),
   );
   const ordinaryEvent = toAuditEventView(
@@ -207,9 +215,28 @@ test("Request audit visibility uses the viewer resolver while ordinary audit byp
     ),
     false,
   );
-  assert.equal(calls.length, 2);
+  assert.equal(
+    await resolveAuditEventVisibility(
+      contractEvent,
+      projectContext,
+      "user-a",
+      resolver,
+    ),
+    true,
+  );
+  assert.equal(
+    await resolveAuditEventVisibility(
+      contractEvent,
+      projectContext,
+      "user-b",
+      resolver,
+    ),
+    false,
+  );
+  assert.equal(calls.length, 4);
   assert.equal(calls[0]?.projectContext, projectContext);
   assert.equal(calls[0]?.event, requestEvent);
+  assert.equal(calls[2]?.event, contractEvent);
 
   assert.equal(
     await resolveAuditEventVisibility(
@@ -233,6 +260,45 @@ test("Request audit visibility uses the viewer resolver while ordinary audit byp
       assert.equal(
         error instanceof AuditEventQueryError ? error.code : undefined,
         AUDIT_EVENT_QUERY_UNAVAILABLE_CODE,
+      );
+      return true;
+    },
+  );
+  await assert.rejects(
+    () =>
+      resolveAuditEventVisibility(
+        contractEvent,
+        projectContext,
+        "user-b",
+        undefined,
+      ),
+    (error: unknown) => {
+      assert.equal(error instanceof AuditEventQueryError, true);
+      assert.equal(
+        error instanceof AuditEventQueryError ? error.code : undefined,
+        AUDIT_EVENT_QUERY_UNAVAILABLE_CODE,
+      );
+      return true;
+    },
+  );
+
+  const unknownSubjectEvent = {
+    ...ordinaryEvent,
+    subjectKind: "UNKNOWN",
+  } as unknown as typeof ordinaryEvent;
+  await assert.rejects(
+    () =>
+      resolveAuditEventVisibility(
+        unknownSubjectEvent,
+        projectContext,
+        "user-b",
+        resolver,
+      ),
+    (error: unknown) => {
+      assert.equal(error instanceof AuditEventQueryError, true);
+      assert.equal(
+        error instanceof AuditEventQueryError ? error.code : undefined,
+        AUDIT_EVENT_QUERY_INVARIANT_CODE,
       );
       return true;
     },

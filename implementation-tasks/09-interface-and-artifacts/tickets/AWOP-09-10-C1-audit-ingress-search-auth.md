@@ -1,6 +1,6 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -155,14 +155,23 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 
 ## 再レビュー修正受け入れ条件（CONTRACT公開境界）
 
-- [ ] 承認前`CONTRACT` Auditが同一ProjectのMember／Admin／Viewerの未指定、`subjectKind=CONTRACT`、`subjectId`検索から除外される
-- [ ] 承認前`CONTRACT`の詳細取得は未存在と同じ404になり、Requester本人は取得できる
-- [ ] 承認済み`CONTRACT` Auditは同一Projectの閲覧権限者へ表示される
-- [ ] hidden Contractを途中へ挿入しても、非Requesterの複数`limit`検索結果、件数、順序、公開Projectionから存在を推測できない
-- [ ] `REQUEST`、通常のProject公開Audit、Project Scope、Secret-safe、Resolver異常時の既存境界が回帰していない
+- [x] 承認前`CONTRACT` Auditが同一ProjectのMember／Admin／Viewerの未指定、`subjectKind=CONTRACT`、`subjectId`検索から除外される
+- [x] 承認前`CONTRACT`の詳細取得は未存在と同じ404になり、Requester本人は取得できる
+- [x] 承認済み`CONTRACT` Auditは同一Projectの閲覧権限者へ表示される
+- [x] hidden Contractを途中へ挿入しても、非Requesterの複数`limit`検索結果、件数、順序、公開Projectionから存在を推測できない
+- [x] `REQUEST`、通常のProject公開Audit、Project Scope、Secret-safe、Resolver異常時の既存境界が回帰していない
 
 ## 再レビュー修正検証（CONTRACT公開境界）
 
-- [ ] C1対象Typecheck、対象Lint、Audit Query／Route Unit・Integration Test、`git diff --check`を実行する
-- [ ] 承認前／承認済みContract、Requester／Member／Admin／Viewer、未指定／Subject絞り込み／詳細、複数`limit`の回帰を検証する
-- [ ] Repository全体Full Checkは最新`origin/main`を含む最終SnapshotのPR CI／Integration Gateで確認し、Workerごとに重複実行しない
+- [x] C1対象Typecheck、対象Lint、Audit Query／Route Unit・Integration Test、`git diff --check`を実行する
+- [x] 承認前／承認済みContract、Requester／Member／Admin／Viewer、未指定／Subject絞り込み／詳細、複数`limit`の回帰を検証する
+- [x] Repository全体Full Checkは最新`origin/main`を含む最終SnapshotのPR CI／Integration Gateで確認し、Workerごとに重複実行しない
+
+## Coordinator再受入確認（2026-09-03、CONTRACT公開境界）
+
+- attempt-07のcompleted Report／Summaryと実差分を照合し、変更はC1 Write Scope内のAudit QueryとC1 Unit／Integration Test、Summaryだけであることを確認した。C0 Schema・Append境界、認証・Permission、`src/auth/**`、#69／#70、共有設定には変更がない。
+- `REQUEST`／`CONTRACT`をResolver必須、その他の既知Subjectを明示的なProject-publicとして分類し、未知SubjectはProject-publicへフォールスルーせず invariant errorへ収束する実装を確認した。承認状態はClient入力・Subject ID・Audit Metadataではなく、server-owned Resolverへ委譲されている。
+- 承認前Contractの未指定／`subjectKind`／`subjectId`検索、詳細404、Requester表示、Member／Admin／Viewer非表示、承認済みContract表示、hidden rowの複数limit・公開Projection不変の回帰Testを確認した。
+- Coordinator側でQuery Unit 7件、Audit ingress/search Integration 6件、C1 Typecheck、Web Typecheck、対象ESLint、`git diff --check`を実行して成功した。
+- 最新`origin/main`（#69統合済み`b57cb7a4`）をPR branchへ`7450b1b`として取り込み済みである。Repository全体Full CheckとPR CIは、最終HeadをPushした後のIntegration Gateで確認する。
+- 上記により、CONTRACT公開境界のC1受け入れ条件を満たしたため、Ticketを`DONE`とする。#70 Composition Rootの実Resolver接続とsmokeは、レビュー記載どおり別Integration Gateとして扱う。
