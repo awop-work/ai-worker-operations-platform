@@ -1,6 +1,6 @@
 # AWOP-09-01-I1: Request／AuditのComposition Root接続
 
-- 状態：IN_PROGRESS
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：2人日（既存C1／D1の工数へ二重計上しない）
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/03-request-contract.md` 6.1〜6.3、`requirements/09-interface-and-artifacts.md` 15.1・16.1・16.4
