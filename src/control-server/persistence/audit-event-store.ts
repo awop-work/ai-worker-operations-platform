@@ -10,6 +10,15 @@ import {
   type InviteAuditAppendPort,
   type ValidatedAuditEventAppendInput,
 } from "@/src/control-server/audit/audit-event-contract.js";
+import {
+  buildAuditEventWhere,
+  normalizePersistedAuditEvent,
+  parseAuditEventDetailRequest,
+  parseAuditEventSearchRequest,
+  type AuditEventDetailRequest,
+  type AuditEventQueryPort,
+  type AuditEventSearchRequest,
+} from "@/src/control-server/audit/audit-event-query.js";
 
 export const AUDIT_EVENT_STORE_PROJECT_SCOPE_CODE =
   "AUDIT_EVENT_PROJECT_SCOPE_DENIED" as const;
@@ -19,12 +28,15 @@ export const AUDIT_EVENT_STORE_INVARIANT_CODE =
   "AUDIT_EVENT_STORE_INVARIANT_VIOLATION" as const;
 export const AUDIT_EVENT_STORE_WRITE_CODE =
   "AUDIT_EVENT_STORE_WRITE_FAILED" as const;
+export const AUDIT_EVENT_STORE_READ_CODE =
+  "AUDIT_EVENT_STORE_READ_FAILED" as const;
 
 export type AuditEventStoreErrorCode =
   | typeof AUDIT_EVENT_STORE_PROJECT_SCOPE_CODE
   | typeof AUDIT_EVENT_STORE_TRANSACTION_CODE
   | typeof AUDIT_EVENT_STORE_INVARIANT_CODE
-  | typeof AUDIT_EVENT_STORE_WRITE_CODE;
+  | typeof AUDIT_EVENT_STORE_WRITE_CODE
+  | typeof AUDIT_EVENT_STORE_READ_CODE;
 
 /** Store failures do not expose SQL, IDs, payloads, or database messages. */
 export class AuditEventStoreError extends Error {
@@ -36,7 +48,9 @@ export class AuditEventStoreError extends Error {
           ? "Audit event transaction is invalid."
           : code === AUDIT_EVENT_STORE_INVARIANT_CODE
             ? "Audit event persistence invariant violated."
-            : "Audit event write failed.";
+            : code === AUDIT_EVENT_STORE_READ_CODE
+              ? "Audit event read failed."
+              : "Audit event write failed.";
     super(message);
     this.name = "AuditEventStoreError";
   }
@@ -46,6 +60,29 @@ export { AuditEventStoreError as AuditStoreError };
 
 type AuditEventRow = Readonly<{
   sequence: unknown;
+}>;
+
+export const AUDIT_EVENT_READ_SELECT = {
+  auditEventId: true,
+  projectId: true,
+  sequence: true,
+  actorKind: true,
+  actorId: true,
+  subjectKind: true,
+  subjectId: true,
+  taskId: true,
+  executionId: true,
+  operationId: true,
+  eventKind: true,
+  outcome: true,
+  payloadDigest: true,
+  safeMetadata: true,
+  restoreGeneration: true,
+  createdAt: true,
+} as const satisfies Prisma.AuditEventSelect;
+
+type AuditEventReadRow = Prisma.AuditEventGetPayload<{
+  select: typeof AUDIT_EVENT_READ_SELECT;
 }>;
 
 type RawQueryTransaction = {
@@ -235,12 +272,14 @@ async function persistValidatedAuditEvent(
  * Domain mutation atomically.
  */
 export class AuditEventStore
-  implements AuditEventAppendPort, InviteAuditAppendPort
+  implements AuditEventAppendPort, InviteAuditAppendPort, AuditEventQueryPort
 {
+  private readonly client: PrismaClient | undefined;
+
   constructor(client?: PrismaClient) {
-    // The client is intentionally not retained. Persistence belongs to the
-    // transaction supplied by the caller, including the Project row lock.
-    void client;
+    // Append still belongs to the caller-owned transaction. The client is
+    // retained only for the separately-scoped read port below.
+    this.client = client;
   }
 
   async append(
@@ -259,6 +298,77 @@ export class AuditEventStore
   ): Promise<AuditEventRecord> {
     const validated = validateInviteAuditAppendInput(input);
     return persistValidatedAuditEvent(transaction, validated);
+  }
+
+  async search(
+    input: AuditEventSearchRequest,
+  ): Promise<readonly AuditEventRecord[]> {
+    const prepared = parseAuditEventSearchRequest(input);
+    if (this.client === undefined) {
+      fail(AUDIT_EVENT_STORE_READ_CODE);
+    }
+
+    let rows: readonly AuditEventReadRow[];
+    try {
+      rows = await this.client.auditEvent.findMany({
+        where: buildAuditEventWhere(prepared),
+        orderBy: [{ createdAt: "desc" }, { sequence: "desc" }],
+        take: prepared.limit,
+        select: AUDIT_EVENT_READ_SELECT,
+      });
+    } catch {
+      fail(AUDIT_EVENT_STORE_READ_CODE);
+    }
+    if (!Array.isArray(rows)) {
+      fail(AUDIT_EVENT_STORE_INVARIANT_CODE);
+    }
+
+    try {
+      return Object.freeze(
+        rows.map((row) =>
+          normalizePersistedAuditEvent(row, prepared.projectContext),
+        ),
+      );
+    } catch {
+      fail(AUDIT_EVENT_STORE_INVARIANT_CODE);
+    }
+  }
+
+  async read(
+    input: AuditEventDetailRequest,
+  ): Promise<AuditEventRecord | null> {
+    const prepared = parseAuditEventDetailRequest(input);
+    if (this.client === undefined) {
+      fail(AUDIT_EVENT_STORE_READ_CODE);
+    }
+
+    let row: AuditEventReadRow | null;
+    try {
+      row = await this.client.auditEvent.findUnique({
+        where: {
+          projectId_auditEventId: {
+            projectId: prepared.projectContext.projectId,
+            auditEventId: prepared.auditEventId,
+          },
+        },
+        select: AUDIT_EVENT_READ_SELECT,
+      });
+    } catch {
+      fail(AUDIT_EVENT_STORE_READ_CODE);
+    }
+    if (row === null) return null;
+
+    try {
+      return normalizePersistedAuditEvent(row, prepared.projectContext);
+    } catch {
+      fail(AUDIT_EVENT_STORE_INVARIANT_CODE);
+    }
+  }
+
+  async get(
+    input: AuditEventDetailRequest,
+  ): Promise<AuditEventRecord | null> {
+    return this.read(input);
   }
 }
 
@@ -288,5 +398,15 @@ export function createAuditEventAppendPort(
       transaction: Prisma.TransactionClient,
       input: AuditEventAppendInput,
     ) => store.append(transaction, input),
+  });
+}
+
+/** Adapt the store to the read-only query port without exposing Prisma. */
+export function createAuditEventQueryPort(
+  store: Pick<AuditEventStore, "search" | "read">,
+): AuditEventQueryPort {
+  return Object.freeze({
+    search: (input: AuditEventSearchRequest) => store.search(input),
+    read: (input: AuditEventDetailRequest) => store.read(input),
   });
 }

@@ -1,12 +1,26 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-10、AC-13、AC-18、AC-20、AC-21
 - 親チケット：AWOP-09-10
 - 依存：AWOP-09-10-C0、AWOP-02-07、B-04 Revision 1
+
+## Write Scope
+
+- `src/control-server/audit/audit-event-ingress.ts`
+- `src/control-server/audit/audit-event-query.ts`
+- `src/control-server/persistence/audit-event-store.ts`のC1検索Port追加部分だけ（C0のAppend契約・永続化境界は変更しない）
+- `src/app/api/projects/[projectId]/audit/`
+- `tests/unit/audit-event-ingress.test.ts`
+- `tests/unit/audit-event-query.test.ts`
+- `tests/integration/awop-09-10-audit-ingress-search.test.ts`
+- `tsconfig.awop-09-10-c1.json`
+- `implementation-tasks/summaries/AWOP-09-10-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+既存の`src/control-server/audit/audit-event-contract.ts`、C0のMigration、既存のAppend処理、Project Scope実装、`src/auth/**`、09-01-C1の認証境界、Domain業務処理、Invite lifecycle、共有`tsconfig`、`package.json`はRead Scopeとする。未受入のDomain接続を先取りせず、C1のIngress／Query Portへ注入するFixtureまたはMockで検証する。
 
 ## 目的
 
@@ -49,3 +63,10 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 ## 実装メモ
 
 各Domainへ独自Audit Tableを作らず、C0の共通Storeへ正規化して追記する。検索機能は初期要件に必要な絞り込みへ限定し、B-04のProject削除時Policyは別Decisionへ委ねる。B-07 Revision 1でVPS、Domain Registrar、外部Backup Providerの選択条件は承認済みであり、外部Backup先はAmazon S3 Standard東京（Region code `ap-northeast-1`）とする。C1は外部操作を実行せず、契約、Resource作成、Credential発行、Data Upload、外部設定変更をAuditへ記録または開始する場合も、対象Resource、送信Data、費用、副作用を示した個別明示承認を前提とする。
+
+## Coordinator開始ゲート（2026-09-02）
+
+- AWOP-09-10-C0、AWOP-02-07-D0／D1、B-04 Revision 1の承認を確認済みである。
+- AWOP-02-07親のAcceptanceはBrowser／Runner／Queue／Artifactをまとめて閉じる集約Gateであり、C0共通Audit契約と受入済みBrowser Project Scopeを使う本C1のIngress／検索境界の開始を止めない。
+- 未受入のAWOP-02-07-D2／D3、Domain側のAudit発火元、Runner Credential／Transport wireは、注入Portまたは固定Fixtureで検証する。C1でCredentialをmint・再認証せず、Queue／Artifactの未受入実装を追加しない。
+- Audit EventはC0の共通Schema・安全Metadata・B-04 lifecycle分類へ正規化し、検索・詳細取得はProject Scope認可を先に行って未認可Project／Entityの存在を秘匿する。
