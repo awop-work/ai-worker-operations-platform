@@ -146,6 +146,21 @@ export type AuditEventView = Readonly<{
   createdAt: Date;
 }>;
 
+/**
+ * C1 visibility is evaluated after Project authorization and before an audit
+ * view crosses the route boundary. The resolver may consult the Request
+ * lifecycle without adding a shared authorization operation.
+ */
+export type AuditEventVisibilityRequest = Readonly<{
+  projectContext: ProjectContext;
+  viewerUserId: string;
+  event: AuditEventView;
+}>;
+
+export type AuditEventVisibilityResolver = (
+  input: AuditEventVisibilityRequest,
+) => boolean | Promise<boolean>;
+
 type QueryRecord = Record<string, unknown>;
 
 const SEARCH_INPUT_FIELDS = new Set([
@@ -673,6 +688,46 @@ export function serializeAuditEventView(
     restoreGeneration: view.restoreGeneration,
     createdAt: view.createdAt.toISOString(),
   });
+}
+
+/**
+ * Request subjects are classified by an injected C1 resolver. Non-Request
+ * audit events are Project-public once PROJECT_VIEW has been authorized.
+ * A missing or malformed resolver never makes a Request event visible.
+ */
+export async function resolveAuditEventVisibility(
+  event: AuditEventView,
+  projectContextValue: unknown,
+  viewerUserIdValue: unknown,
+  resolver: AuditEventVisibilityResolver | undefined,
+): Promise<boolean> {
+  let projectContext: ProjectContext;
+  let viewerUserId: string;
+  try {
+    projectContext = requireProjectContext(projectContextValue);
+    viewerUserId = parseOpaqueIdentifier(viewerUserIdValue);
+  } catch {
+    fail(AUDIT_EVENT_QUERY_INVALID_CODE);
+  }
+
+  if (event.projectId !== projectContext.projectId) {
+    fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+  }
+  if (event.subjectKind !== "REQUEST") return true;
+  if (resolver === undefined) fail(AUDIT_EVENT_QUERY_UNAVAILABLE_CODE);
+
+  let visible: boolean;
+  try {
+    visible = await resolver(
+      Object.freeze({ projectContext, viewerUserId, event }),
+    );
+  } catch {
+    fail(AUDIT_EVENT_QUERY_UNAVAILABLE_CODE);
+  }
+  if (typeof visible !== "boolean") {
+    fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+  }
+  return visible;
 }
 
 function readPortMethod(

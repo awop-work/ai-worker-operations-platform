@@ -6,8 +6,10 @@ import type {
 } from "@/src/control-server/authorization/project-authorization";
 import {
   parseAuditEventSearchRequest,
+  resolveAuditEventVisibility,
   serializeAuditEventView,
   type AuditEventSearchRequest,
+  type AuditEventVisibilityResolver,
   type AuditEventView,
 } from "@/src/control-server/audit/audit-event-query";
 import {
@@ -66,9 +68,10 @@ export type AuditRouteAuthorizationDependencies = Readonly<{
 export type AuditCollectionRouteDependencies =
   AuditRouteAuthorizationDependencies &
   Readonly<{
-  search: (
-    input: AuditEventSearchRequest,
-  ) => Promise<readonly AuditEventView[]>;
+    search: (
+      input: AuditEventSearchRequest,
+    ) => Promise<readonly AuditEventView[]>;
+    resolveVisibility: AuditEventVisibilityResolver;
   }>;
 
 export type AuditRouteDependencies = AuditCollectionRouteDependencies;
@@ -379,7 +382,8 @@ function isValidRouteDependencies(
   return (
     isCallable(readDataProperty(value, "authenticate")) &&
     isCallable(readDataProperty(value, "authorize")) &&
-    isCallable(readDataProperty(value, "search"))
+    isCallable(readDataProperty(value, "search")) &&
+    isCallable(readDataProperty(value, "resolveVisibility"))
   );
 }
 
@@ -425,7 +429,22 @@ async function handleGet(
   }
 
   try {
-    const serialized = events.map((event) => serializeAuditEventView(event));
+    const visibleEvents: AuditEventView[] = [];
+    for (const event of events) {
+      if (
+        await resolveAuditEventVisibility(
+          event,
+          authorized.projectContext,
+          authenticated.session.userId,
+          dependencies.resolveVisibility,
+        )
+      ) {
+        visibleEvents.push(event);
+      }
+    }
+    const serialized = visibleEvents.map((event) =>
+      serializeAuditEventView(event),
+    );
     return auditResponse({ events: serialized });
   } catch {
     return auditUnavailableResponse();
@@ -469,10 +488,22 @@ async function readProductionRoute(): Promise<AuditCollectionRoute | null> {
     const authenticate = readDataProperty(audit, "authenticate");
     const authorize = readDataProperty(audit, "authorize");
     const search = readDataProperty(query, "search");
+    const auditResolveVisibility = readDataProperty(
+      audit,
+      "resolveVisibility",
+    );
+    const queryResolveVisibility = readDataProperty(
+      query,
+      "resolveVisibility",
+    );
+    const resolveVisibility = auditResolveVisibility ?? queryResolveVisibility;
+    const visibilityOwner =
+      auditResolveVisibility !== undefined ? audit : query;
     if (
       !isCallable(authenticate) ||
       !isCallable(authorize) ||
-      !isCallable(search)
+      !isCallable(search) ||
+      !isCallable(resolveVisibility)
     ) {
       return null;
     }
@@ -488,6 +519,9 @@ async function readProductionRoute(): Promise<AuditCollectionRoute | null> {
       search: async (input) =>
         (await Reflect.apply(search, query, [input])) as
           readonly AuditEventView[],
+      resolveVisibility: async (input) =>
+        (await Reflect.apply(resolveVisibility, visibilityOwner, [input])) as
+          boolean,
     });
   } catch {
     return null;

@@ -9,9 +9,12 @@ import {
   buildAuditEventWhere,
   normalizePersistedAuditEvent,
   parseAuditEventSearchRequest,
+  resolveAuditEventVisibility,
   serializeAuditEventView,
+  toAuditEventView,
   type AuditEventQueryPort,
   type AuditEventSearchRequest,
+  type AuditEventVisibilityRequest,
 } from "@/src/control-server/audit/audit-event-query.js";
 import {
   type AuditEventAppendInput,
@@ -143,6 +146,87 @@ test("query service passes scoped filters to the port and returns a safe view", 
   assert.equal("rawPayload" in serialized, false);
   assert.equal("projectContext" in serialized, false);
   assert.equal(JSON.stringify(serialized).includes("secret"), false);
+});
+
+test("Request audit visibility uses the viewer resolver while ordinary audit bypasses it", async () => {
+  const requestEvent = toAuditEventView(
+    makeRecord({
+      auditEventId: "audit-request-private",
+      subjectKind: "REQUEST",
+      subjectId: "request-private",
+    }),
+  );
+  const ordinaryEvent = toAuditEventView(
+    makeRecord({
+      auditEventId: "audit-project-public",
+      subjectKind: "PROJECT",
+      subjectId: "project-a",
+    }),
+  );
+  const calls: AuditEventVisibilityRequest[] = [];
+  const resolver = (input: AuditEventVisibilityRequest): boolean => {
+    calls.push(input);
+    return input.viewerUserId === "user-a";
+  };
+
+  assert.equal(
+    await resolveAuditEventVisibility(
+      ordinaryEvent,
+      projectContext,
+      "user-b",
+      resolver,
+    ),
+    true,
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(
+    await resolveAuditEventVisibility(
+      requestEvent,
+      projectContext,
+      "user-a",
+      resolver,
+    ),
+    true,
+  );
+  assert.equal(
+    await resolveAuditEventVisibility(
+      requestEvent,
+      projectContext,
+      "user-b",
+      resolver,
+    ),
+    false,
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.projectContext, projectContext);
+  assert.equal(calls[0]?.event, requestEvent);
+
+  assert.equal(
+    await resolveAuditEventVisibility(
+      ordinaryEvent,
+      projectContext,
+      "user-b",
+      undefined,
+    ),
+    true,
+  );
+  await assert.rejects(
+    () =>
+      resolveAuditEventVisibility(
+        requestEvent,
+        projectContext,
+        "user-b",
+        undefined,
+      ),
+    (error: unknown) => {
+      assert.equal(error instanceof AuditEventQueryError, true);
+      assert.equal(
+        error instanceof AuditEventQueryError ? error.code : undefined,
+        AUDIT_EVENT_QUERY_UNAVAILABLE_CODE,
+      );
+      return true;
+    },
+  );
 });
 
 test("detail query uses the scoped port and conceals a missing or other-Project entity", async () => {

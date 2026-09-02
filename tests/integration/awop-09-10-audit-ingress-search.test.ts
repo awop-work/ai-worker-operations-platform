@@ -11,6 +11,7 @@ import type {
 import {
   AuditEventQuery,
   type AuditEventSearchRequest,
+  type AuditEventVisibilityRequest,
 } from "@/src/control-server/audit/audit-event-query.js";
 import {
   createAuditCollectionRoute,
@@ -162,7 +163,25 @@ const memberSession: ProjectAuthorizationSession = Object.freeze({
 const otherUserSession: ProjectAuthorizationSession = Object.freeze({
   ...memberSession,
   applicationSessionId: "session-other",
+  userId: "user-e",
+});
+
+const sameProjectMemberSession: ProjectAuthorizationSession = Object.freeze({
+  ...memberSession,
+  applicationSessionId: "session-member-2",
   userId: "user-b",
+});
+
+const adminSession: ProjectAuthorizationSession = Object.freeze({
+  ...memberSession,
+  applicationSessionId: "session-admin",
+  userId: "user-c",
+});
+
+const viewerSession: ProjectAuthorizationSession = Object.freeze({
+  ...memberSession,
+  applicationSessionId: "session-viewer",
+  userId: "user-d",
 });
 
 function allowed(
@@ -170,12 +189,18 @@ function allowed(
   session: ProjectAuthorizationSession,
 ): ProjectAuthorizationAllowed {
   const parsedProjectId: ProjectId = parseProjectId(projectId);
+  const roleKey =
+    session.userId === "user-c"
+      ? "PROJECT_ADMIN"
+      : session.userId === "user-d"
+        ? "VIEWER"
+        : "MEMBER";
   return {
     outcome: "ALLOWED",
     projectContext: createProjectContext(parsedProjectId),
     projectId: parsedProjectId,
     userId: session.userId,
-    roleKey: "MEMBER",
+    roleKey,
     operationKey: parseProjectOperation("PROJECT_VIEW"),
     permissionVersion: 0,
   };
@@ -190,16 +215,28 @@ function createAuthorizationFixtures(): Readonly<{
   return {
     authenticate: async (material) => {
       if (material === "member-material") return memberSession;
+      if (material === "member-2-material") return sameProjectMemberSession;
+      if (material === "admin-material") return adminSession;
+      if (material === "viewer-material") return viewerSession;
       if (material === "other-material") return otherUserSession;
       return null;
     },
     authorize: async (input) =>
       input.projectId === "project-a" &&
-      input.session.userId === "user-a" &&
+      ["user-a", "user-b", "user-c", "user-d"].includes(
+        input.session.userId,
+      ) &&
       input.operationKey === "PROJECT_VIEW"
         ? allowed("project-a", input.session)
         : { outcome: "DENIED" },
   };
+}
+
+/** Mocked Request state: only this pre-approval Request remains requester-only. */
+function resolveVisibility(input: AuditEventVisibilityRequest): boolean {
+  if (input.event.subjectKind !== "REQUEST") return true;
+  if (input.event.subjectId !== "request-private") return true;
+  return input.viewerUserId === "user-a";
 }
 
 function cookie(material: string): HeadersInit {
@@ -252,6 +289,7 @@ test("Project-scoped audit search retains post-body-delete metadata and uses req
   const route = createAuditCollectionRoute({
     ...authorization,
     search: (input: AuditEventSearchRequest) => query.search(input),
+    resolveVisibility,
   });
 
   const response = await route.GET(
@@ -294,6 +332,7 @@ test("unauthorized Project and entity reads do not reach the Audit query port", 
   const item = createAuditItemRoute({
     ...authorization,
     read: (input) => query.read(input),
+    resolveVisibility,
   });
 
   const otherProjectResponse = await item.GET(
@@ -324,6 +363,194 @@ test("unauthorized Project and entity reads do not reach the Audit query port", 
   assert.equal(database.findUniqueCalls.length, 1);
 });
 
+test("Request audit visibility is requester-only while ordinary Project audit remains visible", async () => {
+  const database = new InMemoryAuditDatabase();
+  database.rows.push(
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-request-private",
+        actorId: "supervisor-a",
+        subjectKind: "REQUEST",
+        subjectId: "request-private",
+        safeMetadata: {
+          source: "integration-fixture",
+          requestStatus: "AWAITING_REQUESTER_APPROVAL",
+        },
+      },
+      3n,
+    ),
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-request-approved",
+        subjectKind: "REQUEST",
+        subjectId: "request-approved",
+      },
+      2n,
+    ),
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-project-public",
+        subjectKind: "PROJECT",
+        subjectId: "project-a",
+      },
+      1n,
+    ),
+  );
+  const query = new AuditEventQuery(new AuditEventStore(database.asClient()));
+  const authorization = createAuthorizationFixtures();
+  const route = createAuditCollectionRoute({
+    ...authorization,
+    search: (input) => query.search(input),
+    resolveVisibility,
+  });
+
+  const viewers = [
+    { material: "member-material", requester: true },
+    { material: "member-2-material", requester: false },
+    { material: "admin-material", requester: false },
+    { material: "viewer-material", requester: false },
+  ] as const;
+  const requestSearches = [
+    "?subjectKind=REQUEST",
+    "?subjectKind=REQUEST&subjectId=request-private",
+  ] as const;
+
+  for (const viewer of viewers) {
+    const unspecifiedResponse = await route.GET(
+      new Request("https://app.test/api/projects/project-a/audit", {
+        headers: cookie(viewer.material),
+      }),
+      projectContext("project-a"),
+    );
+    assert.equal(unspecifiedResponse.status, 200);
+    const unspecifiedBody = (await unspecifiedResponse.json()) as {
+      events: Array<Record<string, unknown>>;
+    };
+    const unspecifiedIds = new Set(
+      unspecifiedBody.events.map((event) => event.auditEventId),
+    );
+    assert.equal(
+      unspecifiedIds.has("audit-request-private"),
+      viewer.requester,
+    );
+    assert.equal(unspecifiedIds.has("audit-request-approved"), true);
+    assert.equal(unspecifiedIds.has("audit-project-public"), true);
+
+    const ordinaryResponse = await route.GET(
+      new Request(
+        "https://app.test/api/projects/project-a/audit?subjectKind=PROJECT",
+        { headers: cookie(viewer.material) },
+      ),
+      projectContext("project-a"),
+    );
+    assert.equal(ordinaryResponse.status, 200);
+    const ordinaryBody = (await ordinaryResponse.json()) as {
+      events: Array<Record<string, unknown>>;
+    };
+    assert.deepEqual(
+      ordinaryBody.events.map((event) => event.auditEventId),
+      ["audit-project-public"],
+    );
+
+    for (const search of requestSearches) {
+      const response = await route.GET(
+        new Request(`https://app.test/api/projects/project-a/audit${search}`, {
+          headers: cookie(viewer.material),
+        }),
+        projectContext("project-a"),
+      );
+      assert.equal(response.status, 200);
+      const body = (await response.json()) as {
+        events: Array<Record<string, unknown>>;
+      };
+      const ids = new Set(body.events.map((event) => event.auditEventId));
+      assert.equal(ids.has("audit-request-private"), viewer.requester);
+      assert.equal(
+        ids.has("audit-request-approved"),
+        search === "?subjectKind=REQUEST",
+      );
+      assert.equal(ids.has("audit-project-public"), false);
+    }
+  }
+});
+
+test("private Request detail is requester-only and indistinguishable from missing", async () => {
+  const database = new InMemoryAuditDatabase();
+  database.rows.push(
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-request-private",
+        subjectKind: "REQUEST",
+        subjectId: "request-private",
+      },
+      0n,
+    ),
+    makeRow(
+      projectAContext,
+      {
+        auditEventId: "audit-project-public",
+        subjectKind: "PROJECT",
+        subjectId: "project-a",
+      },
+      1n,
+    ),
+  );
+  const query = new AuditEventQuery(new AuditEventStore(database.asClient()));
+  const authorization = createAuthorizationFixtures();
+  const item = createAuditItemRoute({
+    ...authorization,
+    read: (input) => query.read(input),
+    resolveVisibility,
+  });
+
+  const requesterResponse = await item.GET(
+    new Request(
+      "https://app.test/api/projects/project-a/audit/audit-request-private",
+      { headers: cookie("member-material") },
+    ),
+    itemContext("project-a", "audit-request-private"),
+  );
+  assert.equal(requesterResponse.status, 200);
+
+  const missingResponse = await item.GET(
+    new Request("https://app.test/api/projects/project-a/audit/not-present", {
+      headers: cookie("viewer-material"),
+    }),
+    itemContext("project-a", "not-present"),
+  );
+  assert.equal(missingResponse.status, 404);
+  const missingBody = await missingResponse.json();
+
+  for (const material of [
+    "member-2-material",
+    "admin-material",
+    "viewer-material",
+  ]) {
+    const hiddenResponse = await item.GET(
+      new Request(
+        "https://app.test/api/projects/project-a/audit/audit-request-private",
+        { headers: cookie(material) },
+      ),
+      itemContext("project-a", "audit-request-private"),
+    );
+    assert.equal(hiddenResponse.status, 404);
+    assert.deepEqual(await hiddenResponse.json(), missingBody);
+  }
+
+  const ordinaryResponse = await item.GET(
+    new Request(
+      "https://app.test/api/projects/project-a/audit/audit-project-public",
+      { headers: cookie("viewer-material") },
+    ),
+    itemContext("project-a", "audit-project-public"),
+  );
+  assert.equal(ordinaryResponse.status, 200);
+});
+
 test("missing or invalid authentication cannot search audit events", async () => {
   const database = new InMemoryAuditDatabase();
   database.rows.push(makeRow(projectAContext, {}, 0n));
@@ -332,6 +559,7 @@ test("missing or invalid authentication cannot search audit events", async () =>
   const route = createAuditCollectionRoute({
     ...authorization,
     search: (input) => query.search(input),
+    resolveVisibility,
   });
 
   const response = await route.GET(
