@@ -138,6 +138,15 @@ export function createAuthServerRuntimeOwner(
           ? {}
           : { idleExpiryMinutes: dependencies.idleExpiryMinutes }),
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
+        ...(dependencies.internalApiLimitProfile === undefined
+          ? {}
+          : { internalApiLimitProfile: dependencies.internalApiLimitProfile }),
+        ...(dependencies.internalApiRequestValidator === undefined
+          ? {}
+          : {
+              internalApiRequestValidator:
+                dependencies.internalApiRequestValidator,
+            }),
         ...(dependencies.githubProvider === undefined
           ? {}
           : { githubProvider: dependencies.githubProvider }),
@@ -145,6 +154,12 @@ export function createAuthServerRuntimeOwner(
         ...(dependencies.invite === undefined
           ? {}
           : { invite: dependencies.invite }),
+        ...(dependencies.request === undefined
+          ? {}
+          : { request: dependencies.request }),
+        ...(dependencies.audit === undefined
+          ? {}
+          : { audit: dependencies.audit }),
       });
     } catch {
       if (client !== undefined && typeof client.$disconnect === "function") {
