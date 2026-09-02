@@ -1,7 +1,7 @@
 import {
   validateCorrelationContext,
   type CorrelationContext as SharedCorrelationContext,
-} from "./correlation-context.js";
+} from "@/src/shared/correlation-context";
 
 export const STRUCTURED_LOG_SCHEMA_VERSION = 1 as const;
 export const LOG_SCHEMA_VERSION = STRUCTURED_LOG_SCHEMA_VERSION;

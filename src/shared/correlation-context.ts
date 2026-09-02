@@ -5,7 +5,7 @@ import {
   type ExecutionId,
   type OperationId,
   type TaskId,
-} from "./contracts.js";
+} from "@/src/shared/contracts";
 
 /**
  * Correlation is a scalar tracing context, not an authorization context.

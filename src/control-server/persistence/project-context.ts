@@ -1,7 +1,7 @@
 import {
   parseProjectId,
   type ProjectId,
-} from "@/src/shared/contracts.js";
+} from "@/src/shared/contracts";
 
 /**
  * All project-scope failures intentionally share one code and one message.

@@ -6,7 +6,7 @@ import {
   type AuditEventAppendInput,
   type AuditEventAppendPort,
   type AuditEventRecord,
-} from "@/src/control-server/audit/audit-event-contract.js";
+} from "@/src/control-server/audit/audit-event-contract";
 
 /**
  * The event kinds required by requirements/09. The C0 contract remains the

@@ -11,12 +11,12 @@ import {
   type AuditEventRecord,
   type AuditOutcome,
   type AuditSubjectKind,
-} from "@/src/control-server/audit/audit-event-contract.js";
+} from "@/src/control-server/audit/audit-event-contract";
 import {
   createProjectContext,
   requireProjectContext,
   type ProjectContext,
-} from "@/src/control-server/persistence/project-context.js";
+} from "@/src/control-server/persistence/project-context";
 import {
   parseArtifactId,
   parseEventId,
@@ -29,8 +29,8 @@ import {
   type OperationId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
-import type { SafeLogAttributes } from "@/src/shared/structured-logging.js";
+} from "@/src/shared/contracts";
+import type { SafeLogAttributes } from "@/src/shared/structured-logging";
 
 export const AUDIT_EVENT_QUERY_INVALID_CODE =
   "AUDIT_EVENT_QUERY_INVALID" as const;

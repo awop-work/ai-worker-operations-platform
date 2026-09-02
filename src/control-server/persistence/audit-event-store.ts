@@ -9,7 +9,7 @@ import {
   type InviteAuditAppendInput,
   type InviteAuditAppendPort,
   type ValidatedAuditEventAppendInput,
-} from "@/src/control-server/audit/audit-event-contract.js";
+} from "@/src/control-server/audit/audit-event-contract";
 import {
   buildAuditEventWhere,
   normalizePersistedAuditEvent,
@@ -18,7 +18,7 @@ import {
   type AuditEventDetailRequest,
   type AuditEventQueryPort,
   type AuditEventSearchRequest,
-} from "@/src/control-server/audit/audit-event-query.js";
+} from "@/src/control-server/audit/audit-event-query";
 
 export const AUDIT_EVENT_STORE_PROJECT_SCOPE_CODE =
   "AUDIT_EVENT_PROJECT_SCOPE_DENIED" as const;
