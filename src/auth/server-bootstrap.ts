@@ -7,7 +7,14 @@ import type { InviteAcceptRouteDependencies } from "@/src/app/api/invites/[token
 import type { InviteDeclineRouteDependencies } from "@/src/app/api/invites/[token]/decline/route";
 import type { AuditCollectionRouteDependencies } from "@/src/app/api/projects/[projectId]/audit/route";
 import type { AuditItemRouteDependencies } from "@/src/app/api/projects/[projectId]/audit/[auditEventId]/route";
-import type { RequestRouteDependencies } from "@/src/app/api/projects/[projectId]/requests/route";
+import type {
+  RequestRouteDependencies,
+  RequestRouteInternalApiBoundary,
+} from "@/src/app/api/projects/[projectId]/requests/route";
+import type {
+  InternalApiLimitProfile,
+  InternalApiRequest,
+} from "@/src/shared/internal-api-contract";
 
 import {
   createApplicationSessionRuntime,
@@ -55,6 +62,8 @@ export type AuthServerProviderDependencies = Readonly<{
   now?: () => Date;
   githubProvider?: AuthServerGithubOAuthProvider;
   upsertGithubIdentity?: AuthServerGithubIdentityUpsert;
+  internalApiLimitProfile?: InternalApiLimitProfile;
+  internalApiRequestValidator?: AuthServerInternalApiRequestValidator;
   invite?: AuthServerInviteRouteDependencies;
   request?: AuthServerRequestRouteDependencies;
   audit?: AuthServerAuditRouteDependencies;
@@ -64,6 +73,7 @@ export type AuthServerRouteDependencies = Readonly<{
   revoke: (material: unknown) => Promise<boolean>;
   allowedOrigin: string;
   secure: boolean;
+  browserBoundary?: AuthServerBrowserBoundary;
   invite?: AuthServerInviteRouteDependencies;
   request?: AuthServerRequestRouteDependencies;
   audit?: AuthServerAuditRouteDependencies;
@@ -71,6 +81,16 @@ export type AuthServerRouteDependencies = Readonly<{
 
 /** Route-only Request dependencies supplied by the process composition. */
 export type AuthServerRequestRouteDependencies = RequestRouteDependencies;
+
+/** Shared process-owned Browser C0, Session, and Project Scope boundary. */
+export type AuthServerBrowserBoundary = RequestRouteInternalApiBoundary &
+  Readonly<Pick<RequestRouteDependencies, "authenticate" | "authorize">>;
+
+/** C0 validator supplied by the process-owned internal API composition. */
+export type AuthServerInternalApiRequestValidator = <TPayload = unknown>(
+  value: unknown,
+  limitProfile: InternalApiLimitProfile,
+) => InternalApiRequest<TPayload>;
 
 /** Route-only Audit dependencies shared by collection and detail routes. */
 export type AuthServerAuditRouteDependencies =
@@ -208,6 +228,92 @@ function assertGithubOAuthProvider(
   }
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
+}
+
+function assertInternalApiLimitProfile(
+  value: unknown,
+): asserts value is InternalApiLimitProfile {
+  if (!isPlainRecord(value)) {
+    throw new AuthServerProviderConfigurationError();
+  }
+
+  let keys: readonly PropertyKey[];
+  let maxPayloadBytes: PropertyDescriptor | undefined;
+  try {
+    keys = Reflect.ownKeys(value);
+    maxPayloadBytes = Object.getOwnPropertyDescriptor(value, "maxPayloadBytes");
+  } catch {
+    throw new AuthServerProviderConfigurationError();
+  }
+
+  if (
+    keys.length !== 1 ||
+    keys[0] !== "maxPayloadBytes" ||
+    maxPayloadBytes === undefined
+  ) {
+    throw new AuthServerProviderConfigurationError();
+  }
+
+  if (
+    !("value" in maxPayloadBytes) ||
+    typeof maxPayloadBytes.value !== "number" ||
+    !Number.isSafeInteger(maxPayloadBytes.value) ||
+    maxPayloadBytes.value <= 0
+  ) {
+    throw new AuthServerProviderConfigurationError();
+  }
+}
+
+function createBrowserBoundary(
+  dependencies: AuthServerProviderDependencies,
+): AuthServerBrowserBoundary | undefined {
+  const request = dependencies.request;
+  const audit = dependencies.audit;
+  if (request === undefined && audit === undefined) return undefined;
+
+  if (
+    request !== undefined &&
+    audit !== undefined &&
+    (request.authenticate !== audit.authenticate ||
+      request.authorize !== audit.authorize)
+  ) {
+    throw new AuthServerProviderConfigurationError();
+  }
+
+  assertInternalApiLimitProfile(dependencies.internalApiLimitProfile);
+  const validator = dependencies.internalApiRequestValidator;
+  if (typeof validator !== "function") {
+    throw new AuthServerProviderConfigurationError();
+  }
+  const authenticate = request?.authenticate ?? audit?.authenticate;
+  const authorize = request?.authorize ?? audit?.authorize;
+  if (authenticate === undefined || authorize === undefined) {
+    throw new AuthServerProviderConfigurationError();
+  }
+  const limitProfile = Object.freeze({
+    maxPayloadBytes: dependencies.internalApiLimitProfile.maxPayloadBytes,
+  });
+
+  return Object.freeze({
+    authenticate,
+    authorize,
+    limitProfile,
+    validateRequest: <TPayload = unknown>(value: unknown) =>
+      validator<TPayload>(value, limitProfile),
+  });
+}
+
 function assertIdleExpiryMinutes(
   value: unknown,
 ): asserts value is IdleExpiryMinutes | undefined {
@@ -266,12 +372,14 @@ export function createAuthServerProviderComposition(
   assertGithubOAuthProvider(dependencies.githubProvider);
   assertGithubIdentityUpsert(dependencies.upsertGithubIdentity);
   const allowedOrigin = readAllowedOrigin(dependencies.appBaseUrl);
+  const browserBoundary = createBrowserBoundary(dependencies);
   const runtime = createRuntime(dependencies);
 
   const route = Object.freeze({
     revoke: (material: unknown) => runtime.applicationSession.revoke(material),
     allowedOrigin,
     secure: dependencies.secure,
+    ...(browserBoundary === undefined ? {} : { browserBoundary }),
     ...(dependencies.invite === undefined
       ? {}
       : { invite: dependencies.invite }),

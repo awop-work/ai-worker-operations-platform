@@ -27,6 +27,10 @@ import {
 import type { ProjectAuthorizationDecision } from
   "@/src/control-server/authorization/project-authorization.js";
 import type { RequestApiPort } from "@/src/control-server/request/request-api.js";
+import type {
+  InternalApiLimitProfile,
+  InternalApiRequest,
+} from "@/src/shared/internal-api-contract.js";
 
 type UserUpsertArguments = Readonly<{
   where: Readonly<{ githubNumericId: bigint }>;
@@ -101,6 +105,13 @@ function createDependencies(
     keyResolver: new OwnerKeyResolver(),
     appBaseUrl: "https://app.example.test/",
     secure: true,
+    internalApiRequestValidator: <TPayload = unknown>(
+      value: unknown,
+      limitProfile: InternalApiLimitProfile,
+    ): InternalApiRequest<TPayload> => {
+      void limitProfile;
+      return value as InternalApiRequest<TPayload>;
+    },
     ...overrides,
   };
 }
@@ -136,6 +147,7 @@ function createRouteBridges(): Readonly<{
       authenticate,
       authorize,
       search: async () => [],
+      resolveVisibility: async () => true,
       read: async () => null,
     }),
   });
@@ -145,7 +157,10 @@ test("forwards injected Request and Audit bridges through the process owner", as
   const client = new OwnerPrismaClient();
   const bridges = createRouteBridges();
   const owner = createAuthServerRuntimeOwner(
-    createDependencies(client, { ...bridges }),
+    createDependencies(client, {
+      ...bridges,
+      internalApiLimitProfile: { maxPayloadBytes: 4096 },
+    }),
   );
 
   const routeDependencies = await owner.start();
@@ -159,9 +174,42 @@ test("forwards injected Request and Audit bridges through the process owner", as
     routeDependencies.request?.authorize,
     routeDependencies.audit?.authorize,
   );
+  assert.equal(
+    routeDependencies.browserBoundary?.limitProfile.maxPayloadBytes,
+    4096,
+  );
+  assert.strictEqual(
+    routeDependencies.browserBoundary?.authenticate,
+    bridges.request.authenticate,
+  );
+  assert.strictEqual(
+    routeDependencies.browserBoundary?.authorize,
+    bridges.request.authorize,
+  );
   assert.strictEqual(owner.getRouteDependencies(), routeDependencies);
 
   await owner.stop();
+});
+
+test("fails closed when Request and Audit use different Browser boundaries", async () => {
+  const client = new OwnerPrismaClient();
+  const bridges = createRouteBridges();
+  const owner = createAuthServerRuntimeOwner(
+    createDependencies(client, {
+      internalApiLimitProfile: { maxPayloadBytes: 4096 },
+      request: bridges.request,
+      audit: {
+        ...bridges.audit,
+        authorize: async (): Promise<ProjectAuthorizationDecision> => ({
+          outcome: "DENIED",
+        }),
+      },
+    }),
+  );
+
+  await assert.rejects(owner.start(), AuthServerRuntimeOwnerStartError);
+  assert.equal(owner.getState(), "STOPPED");
+  assert.equal(client.disconnectCalls, 1);
 });
 
 test("starts once, exposes only Route dependencies, and disconnects on stop", async () => {

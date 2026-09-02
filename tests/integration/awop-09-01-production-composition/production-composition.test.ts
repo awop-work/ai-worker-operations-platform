@@ -15,8 +15,17 @@ import type {
   ProjectAuthorizationRequest,
   ProjectAuthorizationSession,
 } from "@/src/control-server/authorization/project-authorization.js";
-import type { AuditEventDetailInput, AuditEventSearchRequest, AuditEventView } from
+import type {
+  AuditEventDetailInput,
+  AuditEventSearchOptions,
+  AuditEventSearchPageRequest,
+  AuditEventSearchRequest,
+  AuditEventVisibilityRequest,
+  AuditEventView,
+} from
   "@/src/control-server/audit/audit-event-query.js";
+import type { AuditEventRecord } from
+  "@/src/control-server/audit/audit-event-contract.js";
 import type { RequestApiPort } from "@/src/control-server/request/request-api.js";
 import type { RequestRecord } from "@/src/control-server/persistence/request-repository.js";
 
@@ -26,6 +35,9 @@ type ProductionRuntime = Readonly<{
   csrf: typeof import("@/src/auth/csrf.js");
   sessionCookie: typeof import("@/src/auth/session-cookie.js");
   contracts: typeof import("@/src/shared/contracts.js");
+  internalApi: typeof import("@/src/shared/internal-api-contract.js");
+  auditContract: typeof import("@/src/control-server/audit/audit-event-contract.js");
+  auditQuery: typeof import("@/src/control-server/audit/audit-event-query.js");
   context: typeof import("@/src/control-server/persistence/project-context.js");
   requestCollection: typeof import("@/src/app/api/projects/[projectId]/requests/route.js");
   requestItem: typeof import("@/src/app/api/projects/[projectId]/requests/[requestId]/route.js");
@@ -83,6 +95,15 @@ function loadRuntime(): ProductionRuntime {
     ),
     contracts: loadModule<ProductionRuntime["contracts"]>(
       "shared/contracts",
+    ),
+    internalApi: loadModule<ProductionRuntime["internalApi"]>(
+      "shared/internal-api-contract",
+    ),
+    auditContract: loadModule<ProductionRuntime["auditContract"]>(
+      "control-server/audit/audit-event-contract",
+    ),
+    auditQuery: loadModule<ProductionRuntime["auditQuery"]>(
+      "control-server/audit/audit-event-query",
     ),
     context: loadModule<ProductionRuntime["context"]>(
       "control-server/persistence/project-context",
@@ -158,6 +179,51 @@ function auditItemContext(
   return { params: Promise.resolve({ projectId, auditEventId }) };
 }
 
+const internalApiLimitProfile = Object.freeze({ maxPayloadBytes: 1024 });
+
+function createRequestEnvelope(
+  runtime: ProductionRuntime,
+  projectId: string,
+  payload: unknown,
+): string {
+  return JSON.stringify(
+    runtime.internalApi.createInternalApiRequest(
+      {
+        schemaVersion: runtime.internalApi.INTERNAL_API_SCHEMA_VERSION,
+        operationId: `request-create-${projectId}`,
+        projectId,
+        payloadDigest,
+        restoreGeneration: 0,
+        payload,
+      },
+      internalApiLimitProfile,
+    ),
+  );
+}
+
+function makeAuditRecord(
+  runtime: ProductionRuntime,
+  projectContext: ReturnType<ProductionRuntime["context"]["createProjectContext"]>,
+  overrides: Record<string, unknown>,
+  sequence: bigint,
+): AuditEventRecord {
+  const validated = runtime.auditContract.validateAuditEventAppendInput({
+    auditEventId: `audit-${sequence.toString()}`,
+    projectContext,
+    actorKind: "USER",
+    actorId: "user-a",
+    subjectKind: "PROJECT",
+    subjectId: projectContext.projectId,
+    eventKind: "STATE_CHANGE",
+    outcome: "ACCEPTED",
+    payloadDigest,
+    restoreGeneration: 0,
+    createdAt: new Date(fixedNow),
+    ...overrides,
+  });
+  return Object.freeze({ ...validated, sequence });
+}
+
 test("process-owned Composition publishes Request and Audit routes", async () => {
   const runtime = loadRuntime();
   const projectContext = runtime.context.createProjectContext("project-a");
@@ -172,20 +238,36 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     withdrawnAt: null,
     withdrawnFromStatus: null,
   });
-  const auditEvent: AuditEventView = Object.freeze({
-    auditEventId: runtime.contracts.parseEventId("audit-bridge"),
-    projectId: projectContext.projectId,
-    sequence: 1n,
-    actorKind: "USER",
-    actorId: "user-a",
-    subjectKind: "REQUEST",
-    subjectId: "request-bridge",
-    eventKind: "STATE_CHANGE",
-    outcome: "ACCEPTED",
-    payloadDigest: runtime.contracts.parsePayloadDigest(payloadDigest),
-    restoreGeneration: runtime.contracts.parseRestoreGeneration(0),
-    createdAt: new Date(fixedNow),
-  });
+  const auditRequestRecord = makeAuditRecord(
+    runtime,
+    projectContext,
+    {
+      auditEventId: "audit-bridge",
+      subjectKind: "REQUEST",
+      subjectId: "request-bridge",
+    },
+    3n,
+  );
+  const auditContractRecord = makeAuditRecord(
+    runtime,
+    projectContext,
+    {
+      auditEventId: "audit-contract-private",
+      subjectKind: "CONTRACT",
+      subjectId: "contract-private",
+    },
+    2n,
+  );
+  const auditPublicRecord = makeAuditRecord(
+    runtime,
+    projectContext,
+    {
+      auditEventId: "audit-public",
+      subjectKind: "PROJECT",
+      subjectId: projectContext.projectId,
+    },
+    1n,
+  );
 
   const memberSession: ProjectAuthorizationSession = Object.freeze({
     applicationSessionId: "session-a",
@@ -215,11 +297,25 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     input: ProjectAuthorizationRequest,
   ): Promise<ProjectAuthorizationDecision> => {
     authorizeInputs.push(input);
+    if (input.projectId !== "project-a") {
+      return { outcome: "DENIED" };
+    }
     if (
-      input.projectId !== "project-a" ||
-      input.session.userId !== "user-a" ||
-      (input.operationKey !== "REQUEST_CREATE" &&
-        input.operationKey !== "PROJECT_VIEW")
+      input.operationKey === "REQUEST_CREATE" &&
+      input.session.userId !== "user-a"
+    ) {
+      return { outcome: "DENIED" };
+    }
+    if (
+      input.operationKey !== "REQUEST_CREATE" &&
+      input.operationKey !== "PROJECT_VIEW"
+    ) {
+      return { outcome: "DENIED" };
+    }
+    if (
+      input.operationKey === "PROJECT_VIEW" &&
+      input.session.userId !== "user-a" &&
+      input.session.userId !== "user-b"
     ) {
       return { outcome: "DENIED" };
     }
@@ -265,18 +361,58 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
   };
 
   const auditSearchInputs: AuditEventSearchRequest[] = [];
+  const auditSearchOptions: AuditEventSearchOptions[] = [];
+  const auditSearchPages: AuditEventSearchPageRequest[] = [];
   const auditReadInputs: AuditEventDetailInput[] = [];
+  const auditVisibilityInputs: AuditEventVisibilityRequest[] = [];
+  const auditRecords = [
+    auditRequestRecord,
+    auditContractRecord,
+    auditPublicRecord,
+  ] as const;
+  const auditQuery = new runtime.auditQuery.AuditEventQuery({
+    search: async (
+      input: AuditEventSearchRequest,
+    ): Promise<readonly AuditEventRecord[]> =>
+      auditRecords.slice(0, input.limit),
+    searchPage: async (
+      _input: AuditEventSearchRequest,
+      page: AuditEventSearchPageRequest,
+    ): Promise<readonly AuditEventRecord[]> => {
+      auditSearchPages.push(page);
+      return auditRecords.slice(page.offset, page.offset + page.limit);
+    },
+    read: async (
+      input: AuditEventDetailInput,
+    ): Promise<AuditEventRecord | null> =>
+      auditRecords.find((record) => record.auditEventId === input.auditEventId) ??
+      null,
+  });
   const search = async (
     input: AuditEventSearchRequest,
+    options: AuditEventSearchOptions,
   ): Promise<readonly AuditEventView[]> => {
     auditSearchInputs.push(input);
-    return [auditEvent];
+    auditSearchOptions.push(options);
+    return auditQuery.search(input, options);
+  };
+  const resolveVisibility = async (
+    input: AuditEventVisibilityRequest,
+  ): Promise<boolean> => {
+    auditVisibilityInputs.push(input);
+    if (
+      input.event.subjectKind === "REQUEST" ||
+      input.event.subjectKind === "CONTRACT"
+    ) {
+      return input.viewerUserId === "user-a";
+    }
+    return true;
   };
   const read = async (
     input: AuditEventDetailInput,
   ): Promise<AuditEventView | null> => {
     auditReadInputs.push(input);
-    return input.auditEventId === "audit-bridge" ? auditEvent : null;
+    return auditQuery.read(input);
   };
 
   const requestBridge: AuthServerRequestRouteDependencies = {
@@ -289,7 +425,7 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     authenticate,
     authorize,
     search,
-    resolveVisibility: async () => true,
+    resolveVisibility,
     read,
   };
   const ownerClient = {
@@ -302,6 +438,9 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     appBaseUrl: allowedOrigin,
     secure: false,
     now: () => new Date(fixedNow),
+    internalApiLimitProfile,
+    internalApiRequestValidator:
+      runtime.internalApi.validateInternalApiRequest,
     request: requestBridge,
     audit: auditBridge,
   });
@@ -343,12 +482,56 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     assert.strictEqual(route.audit, auditBridge);
     assert.strictEqual(route.request?.authenticate, route.audit?.authenticate);
     assert.strictEqual(route.request?.authorize, route.audit?.authorize);
+    assert.equal(typeof route.browserBoundary?.validateRequest, "function");
+    assert.strictEqual(
+      route.browserBoundary?.authenticate,
+      requestBridge.authenticate,
+    );
+    assert.strictEqual(
+      route.browserBoundary?.authorize,
+      requestBridge.authorize,
+    );
+    assert.equal(
+      route.browserBoundary?.limitProfile.maxPayloadBytes,
+      internalApiLimitProfile.maxPayloadBytes,
+    );
+
+    const authCallsBeforeInvalidC0 = authenticateInputs.length;
+    const createsBeforeInvalidC0 = requestCreateInputs.length;
+    const validEnvelope = JSON.parse(
+      createRequestEnvelope(runtime, "project-a", {}),
+    ) as Record<string, unknown>;
+    const invalidC0Bodies = [
+      JSON.stringify({}),
+      JSON.stringify({
+        ...validEnvelope,
+        schemaVersion: 2,
+        payload: "x".repeat(2048),
+      }),
+      JSON.stringify({
+        ...validEnvelope,
+        payload: "x".repeat(2048),
+      }),
+    ];
+    for (const body of invalidC0Bodies) {
+      const invalidC0Response = await runtime.requestCollection.POST(
+        new Request(`${allowedOrigin}/api/projects/project-a/requests`, {
+          method: "POST",
+          headers: sessionHeaders(runtime, "member-material", true),
+          body,
+        }),
+        requestProjectContext("project-a"),
+      );
+      assert.equal(invalidC0Response.status, 400);
+    }
+    assert.equal(authenticateInputs.length, authCallsBeforeInvalidC0);
+    assert.equal(requestCreateInputs.length, createsBeforeInvalidC0);
 
     const createResponse = await runtime.requestCollection.POST(
       new Request(`${allowedOrigin}/api/projects/project-a/requests`, {
         method: "POST",
         headers: sessionHeaders(runtime, "member-material", true),
-        body: "{}",
+        body: createRequestEnvelope(runtime, "project-a", {}),
       }),
       requestProjectContext("project-a"),
     );
@@ -392,9 +575,12 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     assert.equal(requestReadInputs[0]?.requesterUserId, "user-a");
 
     const auditSearchResponse = await runtime.auditCollection.GET(
-      new Request(`${allowedOrigin}/api/projects/project-a/audit`, {
-        headers: sessionHeaders(runtime, "member-material"),
-      }),
+      new Request(
+        `${allowedOrigin}/api/projects/project-a/audit?subjectKind=REQUEST&limit=1`,
+        {
+          headers: sessionHeaders(runtime, "member-material"),
+        },
+      ),
       auditProjectContext("project-a"),
     );
     assert.equal(auditSearchResponse.status, 200);
@@ -417,6 +603,10 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     });
     assert.equal(auditSearchInputs.length, 1);
     assert.deepEqual(auditSearchInputs[0]?.projectContext, projectContext);
+    assert.equal(auditSearchOptions.length, 1);
+    assert.equal(auditSearchOptions[0]?.viewerUserId, "user-a");
+    assert.equal(typeof auditSearchOptions[0]?.resolveVisibility, "function");
+    assert.deepEqual(auditSearchPages, [{ offset: 0, limit: 1 }]);
 
     const auditReadResponse = await runtime.auditItem.GET(
       new Request(`${allowedOrigin}/api/projects/project-a/audit/audit-bridge`, {
@@ -441,6 +631,67 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     assert.equal(auditReadInputs.length, 1);
     assert.deepEqual(auditReadInputs[0]?.projectContext, projectContext);
 
+    const privateAuditSearch = await runtime.auditCollection.GET(
+      new Request(`${allowedOrigin}/api/projects/project-a/audit?limit=1`, {
+        headers: sessionHeaders(runtime, "other-material"),
+      }),
+      auditProjectContext("project-a"),
+    );
+    assert.equal(privateAuditSearch.status, 200);
+    const privateAuditBody = (await privateAuditSearch.json()) as {
+      events: Array<Record<string, unknown>>;
+    };
+    assert.deepEqual(privateAuditBody.events, [
+      {
+        auditEventId: "audit-public",
+        projectId: "project-a",
+        actorKind: "USER",
+        actorId: "user-a",
+        subjectKind: "PROJECT",
+        subjectId: "project-a",
+        eventKind: "STATE_CHANGE",
+        outcome: "ACCEPTED",
+        payloadDigest,
+        restoreGeneration: 0,
+        createdAt: fixedNow.toISOString(),
+      },
+    ]);
+    assert.equal(auditSearchOptions.length, 2);
+    assert.equal(auditSearchOptions[1]?.viewerUserId, "user-b");
+    assert.equal(typeof auditSearchOptions[1]?.resolveVisibility, "function");
+    assert.equal(
+      await auditSearchOptions[1]?.resolveVisibility?.({
+        projectContext,
+        viewerUserId: "user-b",
+        event: runtime.auditQuery.toAuditEventView(auditRequestRecord),
+      }),
+      false,
+    );
+    assert.deepEqual(auditSearchPages, [
+      { offset: 0, limit: 1 },
+      { offset: 0, limit: 1 },
+      { offset: 1, limit: 1 },
+      { offset: 2, limit: 1 },
+    ]);
+    assert.equal(
+      auditVisibilityInputs.some(
+        (input) =>
+          input.viewerUserId === "user-b" &&
+          input.event.subjectKind === "REQUEST" &&
+          input.event.subjectId === "request-bridge",
+      ),
+      true,
+    );
+    assert.equal(
+      auditVisibilityInputs.some(
+        (input) =>
+          input.viewerUserId === "user-b" &&
+          input.event.subjectKind === "CONTRACT" &&
+          input.event.subjectId === "contract-private",
+      ),
+      true,
+    );
+
     const requestCallsBeforeDenied = requestReadInputs.length;
     const auditCallsBeforeDenied = auditSearchInputs.length;
     const auditReadsBeforeDenied = auditReadInputs.length;
@@ -461,7 +712,11 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
       requestItemContext("project-b", "request-bridge"),
     );
     assert.equal(otherProjectRequest.status, 404);
-    assert.equal(requestReadInputs.length, requestCallsBeforeDenied);
+    assert.equal(requestReadInputs.length, requestCallsBeforeDenied + 1);
+    assert.equal(
+      requestReadInputs[requestReadInputs.length - 1]?.requesterUserId,
+      "user-b",
+    );
 
     const otherUserAudit = await runtime.auditItem.GET(
       new Request(`${allowedOrigin}/api/projects/project-a/audit/audit-bridge`, {
@@ -469,9 +724,22 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
       }),
       auditItemContext("project-a", "audit-bridge"),
     );
-    assert.equal(otherUserAudit.status, 403);
+    assert.equal(otherUserAudit.status, 404);
     assert.deepEqual(await otherUserAudit.json(), {
-      error: "AUDIT_ACCESS_DENIED",
+      error: "AUDIT_NOT_FOUND",
+    });
+    const otherUserContractAudit = await runtime.auditItem.GET(
+      new Request(
+        `${allowedOrigin}/api/projects/project-a/audit/audit-contract-private`,
+        {
+          headers: sessionHeaders(runtime, "other-material"),
+        },
+      ),
+      auditItemContext("project-a", "audit-contract-private"),
+    );
+    assert.equal(otherUserContractAudit.status, 404);
+    assert.deepEqual(await otherUserContractAudit.json(), {
+      error: "AUDIT_NOT_FOUND",
     });
     const otherProjectAudit = await runtime.auditCollection.GET(
       new Request(`${allowedOrigin}/api/projects/project-b/audit`, {
@@ -481,7 +749,7 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     );
     assert.equal(otherProjectAudit.status, 403);
     assert.equal(auditSearchInputs.length, auditCallsBeforeDenied);
-    assert.equal(auditReadInputs.length, auditReadsBeforeDenied);
+    assert.equal(auditReadInputs.length, auditReadsBeforeDenied + 2);
 
     const authCallsBeforeInvalidBridge = authenticateInputs.length;
     const requestCallsBeforeInvalidBridge = requestReadInputs.length;

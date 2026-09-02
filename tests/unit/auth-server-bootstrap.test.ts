@@ -24,6 +24,10 @@ import {
 import type { ProjectAuthorizationDecision } from
   "@/src/control-server/authorization/project-authorization.js";
 import type { RequestApiPort } from "@/src/control-server/request/request-api.js";
+import type {
+  InternalApiLimitProfile,
+  InternalApiRequest,
+} from "@/src/shared/internal-api-contract.js";
 
 class ProviderPrismaClient {
   findCalls = 0;
@@ -242,6 +246,13 @@ function createDependencies(): {
       secure: true,
       idleExpiryMinutes: 30,
       now: () => new Date("2026-08-25T00:00:00.000Z"),
+      internalApiRequestValidator: <TPayload = unknown>(
+        value: unknown,
+        limitProfile: InternalApiLimitProfile,
+      ): InternalApiRequest<TPayload> => {
+        void limitProfile;
+        return value as InternalApiRequest<TPayload>;
+      },
     },
     keyResolver,
     prisma,
@@ -286,6 +297,7 @@ function createRouteBridges(): Readonly<{
       authenticate,
       authorize,
       search: async () => [],
+      resolveVisibility: async () => true,
       read: async () => null,
     }),
   });
@@ -296,17 +308,29 @@ test("forwards injected Request and Audit bridges by reference", () => {
   const bridges = createRouteBridges();
   const composition = createAuthServerProviderComposition({
     ...dependencies,
+    internalApiLimitProfile: { maxPayloadBytes: 4096 },
     ...bridges,
   });
 
   assert.deepEqual(Object.keys(composition.route).sort(), [
     "allowedOrigin",
     "audit",
+    "browserBoundary",
     "request",
     "revoke",
     "secure",
   ]);
   assert.equal(Object.isFrozen(composition.route), true);
+  assert.equal(Object.isFrozen(composition.route.browserBoundary), true);
+  assert.equal(composition.route.browserBoundary?.limitProfile.maxPayloadBytes, 4096);
+  assert.strictEqual(
+    composition.route.browserBoundary?.authenticate,
+    bridges.request.authenticate,
+  );
+  assert.strictEqual(
+    composition.route.browserBoundary?.authorize,
+    bridges.request.authorize,
+  );
   assert.strictEqual(composition.route.request, bridges.request);
   assert.strictEqual(composition.route.audit, bridges.audit);
   assert.strictEqual(
@@ -323,6 +347,26 @@ test("forwards injected Request and Audit bridges by reference", () => {
   );
   assert.strictEqual(composition.route.audit?.search, bridges.audit.search);
   assert.strictEqual(composition.route.audit?.read, bridges.audit.read);
+});
+
+test("rejects a Composition with different Browser auth boundaries", () => {
+  const { dependencies } = createDependencies();
+  const bridges = createRouteBridges();
+  const differentAuthenticate = async () => null;
+
+  assert.throws(
+    () =>
+      createAuthServerProviderComposition({
+        ...dependencies,
+        internalApiLimitProfile: { maxPayloadBytes: 4096 },
+        request: bridges.request,
+        audit: {
+          ...bridges.audit,
+          authenticate: differentAuthenticate,
+        },
+      }),
+    isProviderConfigurationError,
+  );
 });
 
 test("publishes only immutable Route dependencies", async () => {

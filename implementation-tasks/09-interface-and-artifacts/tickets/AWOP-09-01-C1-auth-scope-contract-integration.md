@@ -24,12 +24,12 @@ C0の共通API契約へBrowser SessionとRunner Credentialの異なる認証境�
 
 ## 対象
 
-- [ ] Browser Session用認証Middlewareを実装する
-- [ ] Runner Credential用認証Middlewareを実装する
-- [ ] Project Scopeと対象Entityの対応をEndpoint境界で検査する
-- [ ] 未参加Projectや失効Runnerからの要求を存在秘匿応答で拒否する
-- [ ] C0のVersion、Payload、Size検証を認証・状態変更前の適切な順序へ接続する
-- [ ] BrowserとRunnerの認可契約Testを追加する
+- [x] Browser Session用認証Middlewareを実装する
+- [x] Runner Credential用認証Middlewareを実装する
+- [x] Project Scopeと対象Entityの対応をEndpoint境界で検査する
+- [x] 未参加Projectや失効Runnerからの要求を存在秘匿応答で拒否する
+- [x] C0のVersion、Payload、Size検証を認証・状態変更前の適切な順序へ接続する
+- [x] BrowserとRunnerの認可契約Testを追加する
 
 ## 対象外
 
@@ -39,16 +39,22 @@ C0の共通API契約へBrowser SessionとRunner Credentialの異なる認証境�
 
 ## 受け入れ条件
 
-- [ ] Browser SessionとRunner Credentialの認証境界が分離される
-- [ ] 未参加Projectや失効Runnerから対象Entityの存在を推測できない
-- [ ] 全EndpointでProject Scopeと対象Entityの対応を確認できる
-- [ ] C0のSchema／Version／Size契約を迂回して状態変更できない
+- [x] Browser SessionとRunner Credentialの認証境界が分離される
+- [x] 未参加Projectや失効Runnerから対象Entityの存在を推測できない
+- [x] 全EndpointでProject Scopeと対象Entityの対応を確認できる
+- [x] C0のSchema／Version／Size契約を迂回して状態変更できない
 
 ## 検証
 
-- [ ] Browser／Runner認可のAPI契約Test
-- [ ] Project越境、失効Runner、未参加Userの否定Test
-- [ ] Version／Payload検証と認証境界の結合Test
+- [x] Browser／Runner認可のAPI契約Test
+- [x] Project越境、失効Runner、未参加Userの否定Test
+- [x] Version／Payload検証と認証境界の結合Test
+
+## Coordinator受入確認（2026-09-03）
+
+- C1 Summary、`src/control-server/api/internal-api-auth.ts`、専用Unit 11件、Integration 5件、Scoped TypeScript検査、Scoped ESLint、`git diff --check`を確認した。
+- Production Request RouteのC0接続は、レビュー修正Follow-up `AWOP-09-01-I1-R1`で実差分とIntegration 1件を確認した。invalid Envelopeで認証・状態変更へ到達しない。
+- Browser／Runnerの認証境界、Project／対象Entity一致、未参加／越境／失効Runnerの存在秘匿、C0検証順序はC1 Summaryと専用Testで確認した。
 
 ## 実装メモ
 

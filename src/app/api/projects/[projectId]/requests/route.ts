@@ -29,6 +29,10 @@ import {
   parseProjectId,
   parseRestoreGeneration,
 } from "@/src/shared/contracts";
+import {
+  type InternalApiLimitProfile,
+  type InternalApiRequest,
+} from "@/src/shared/internal-api-contract";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +94,14 @@ export type RequestItemRouteContext = Readonly<{
   params: Promise<Readonly<{ projectId: string; requestId: string }>>;
 }>;
 
+/** Process-owned C0 and Browser Session/Project Scope boundary for production. */
+export type RequestRouteInternalApiBoundary = Readonly<{
+  limitProfile: InternalApiLimitProfile;
+  validateRequest: <TPayload = unknown>(
+    value: unknown,
+  ) => InternalApiRequest<TPayload>;
+}>;
+
 export type RequestRouteDependencies = Readonly<{
   /** The auth boundary returns only its accepted Session projection. */
   authenticate: (
@@ -101,6 +113,8 @@ export type RequestRouteDependencies = Readonly<{
   ) => Promise<ProjectAuthorizationDecision>;
   requestApi: RequestApiPort;
   allowedOrigin: string;
+  /** Present only when the process Composition enables the C0 route path. */
+  internalApiBoundary?: RequestRouteInternalApiBoundary;
 }>;
 
 type RouteObject = Record<string, unknown>;
@@ -840,12 +854,17 @@ function isValidRequestApi(value: unknown): value is RequestApiPort {
 export function isValidRequestRouteDependencies(
   value: unknown,
 ): value is RequestRouteDependencies {
+  const internalApiBoundary = isObjectLike(value)
+    ? readDataProperty(value, "internalApiBoundary")
+    : undefined;
   return (
     isPlainRecord(value) &&
     isCallable(readDataProperty(value, "authenticate")) &&
     isCallable(readDataProperty(value, "authorize")) &&
     isValidRequestApi(readDataProperty(value, "requestApi")) &&
-    typeof readDataProperty(value, "allowedOrigin") === "string"
+    typeof readDataProperty(value, "allowedOrigin") === "string" &&
+    (internalApiBoundary === undefined ||
+      isValidRequestRouteInternalApiBoundary(internalApiBoundary))
   );
 }
 
@@ -862,11 +881,33 @@ function isObjectLike(value: unknown): value is RouteObject {
   return isObject(value) && !Array.isArray(value);
 }
 
+function isValidInternalApiLimitProfile(
+  value: unknown,
+): value is InternalApiLimitProfile {
+  return (
+    isPlainRecord(value) &&
+    hasExactDataKeys(value, ["maxPayloadBytes"]) &&
+    typeof readDataProperty(value, "maxPayloadBytes") === "number" &&
+    Number.isSafeInteger(readDataProperty(value, "maxPayloadBytes")) &&
+    (readDataProperty(value, "maxPayloadBytes") as number) > 0
+  );
+}
+
+function isValidRequestRouteInternalApiBoundary(
+  value: unknown,
+): value is RequestRouteInternalApiBoundary {
+  return (
+    isObjectLike(value) &&
+    isCallable(readDataProperty(value, "validateRequest")) &&
+    isValidInternalApiLimitProfile(readDataProperty(value, "limitProfile"))
+  );
+}
+
 /**
  * Resolve a future Composition Root bridge without importing Prisma or
- * configuration into a route module. C0 supplies the append-only Audit store;
- * the process owner may expose `{ request: { authenticate, authorize,
- * requestApi, allowedOrigin } }` when its wiring scope is accepted.
+ * configuration into a route module. The process owner supplies the C0
+ * validator and the Request bridge together; direct route callers retain the
+ * existing non-Composition path for focused domain tests.
  */
 export async function readProductionRequestRouteDependencies(): Promise<
   RequestRouteDependencies | null
@@ -892,6 +933,7 @@ export async function readProductionRequestRouteDependencies(): Promise<
     const authorize = readDataProperty(candidate, "authorize");
     const rootAllowedOrigin = readDataProperty(root, "allowedOrigin");
     const candidateAllowedOrigin = readDataProperty(candidate, "allowedOrigin");
+    const browserBoundary = readDataProperty(root, "browserBoundary");
     const allowedOrigin =
       typeof candidateAllowedOrigin === "string"
         ? candidateAllowedOrigin
@@ -900,7 +942,8 @@ export async function readProductionRequestRouteDependencies(): Promise<
       requestApi === null ||
       !isCallable(authenticate) ||
       !isCallable(authorize) ||
-      typeof allowedOrigin !== "string"
+      typeof allowedOrigin !== "string" ||
+      !isValidRequestRouteInternalApiBoundary(browserBoundary)
     ) {
       return null;
     }
@@ -915,6 +958,7 @@ export async function readProductionRequestRouteDependencies(): Promise<
           ProjectAuthorizationDecision,
       requestApi,
       allowedOrigin,
+      internalApiBoundary: browserBoundary,
     });
   } catch {
     return null;
@@ -938,31 +982,73 @@ async function handlePost(
     return requestCsrfRejectedResponse();
   }
 
-  const authenticated = await authenticateRequest(request, dependencies);
-  if ("response" in authenticated) return authenticated.response;
+  let projectContext: ProjectContext;
+  let requesterUserId: string;
+  let restoreGeneration: number;
 
-  if (!parseCreateBody(await readRequestJson(request))) {
-    return requestInvalidResponse();
+  if (dependencies.internalApiBoundary !== undefined) {
+    let envelope: InternalApiRequest<unknown>;
+    try {
+      envelope = dependencies.internalApiBoundary.validateRequest(
+        await readRequestJson(request),
+      );
+    } catch {
+      return requestInvalidResponse();
+    }
+    if (!parseCreateBody(envelope.payload)) {
+      return requestInvalidResponse();
+    }
+
+    const authenticated = await authenticateRequest(request, dependencies);
+    if ("response" in authenticated) return authenticated.response;
+
+    const authorized = await authorizeRequesterProject(
+      authenticated.session,
+      projectId,
+      dependencies.authorize,
+      false,
+    );
+    if ("response" in authorized) return authorized.response;
+
+    const sessionRestoreGeneration = sessionRestoreGenerationNumber(
+      authenticated.session,
+    );
+    if (sessionRestoreGeneration === null) return requestUnavailableResponse();
+
+    projectContext = authorized.projectContext;
+    requesterUserId = authenticated.session.userId;
+    restoreGeneration = sessionRestoreGeneration;
+  } else {
+    const authenticated = await authenticateRequest(request, dependencies);
+    if ("response" in authenticated) return authenticated.response;
+
+    if (!parseCreateBody(await readRequestJson(request))) {
+      return requestInvalidResponse();
+    }
+
+    const authorized = await authorizeRequesterProject(
+      authenticated.session,
+      projectId,
+      dependencies.authorize,
+      false,
+    );
+    if ("response" in authorized) return authorized.response;
+
+    const sessionRestoreGeneration = sessionRestoreGenerationNumber(
+      authenticated.session,
+    );
+    if (sessionRestoreGeneration === null) return requestUnavailableResponse();
+
+    projectContext = authorized.projectContext;
+    requesterUserId = authenticated.session.userId;
+    restoreGeneration = sessionRestoreGeneration;
   }
-
-  const authorized = await authorizeRequesterProject(
-    authenticated.session,
-    projectId,
-    dependencies.authorize,
-    false,
-  );
-  if ("response" in authorized) return authorized.response;
-
-  const restoreGeneration = sessionRestoreGenerationNumber(
-    authenticated.session,
-  );
-  if (restoreGeneration === null) return requestUnavailableResponse();
 
   let record: RequestRecord;
   try {
     record = await dependencies.requestApi.create({
-      projectContext: authorized.projectContext,
-      requesterUserId: authenticated.session.userId,
+      projectContext,
+      requesterUserId,
       restoreGeneration,
     });
   } catch (error: unknown) {
