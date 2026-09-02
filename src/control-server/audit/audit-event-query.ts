@@ -102,6 +102,12 @@ export type AuditEventSearchRequest = Readonly<{
   limit: number;
 }>;
 
+/** Internal ordered page used to apply per-user visibility before the limit. */
+export type AuditEventSearchPageRequest = Readonly<{
+  offset: number;
+  limit: number;
+}>;
+
 export type AuditEventDetailRequest = Readonly<{
   projectContext: ProjectContext;
   auditEventId: EventId;
@@ -116,6 +122,10 @@ export type AuditEventQueryPort = Readonly<{
   search(
     input: AuditEventSearchRequest,
   ): Promise<readonly AuditEventRecord[]>;
+  searchPage?: (
+    input: AuditEventSearchRequest,
+    page: AuditEventSearchPageRequest,
+  ) => Promise<readonly AuditEventRecord[]>;
   read?: (
     input: AuditEventDetailRequest,
   ) => Promise<AuditEventRecord | null>;
@@ -160,6 +170,12 @@ export type AuditEventVisibilityRequest = Readonly<{
 export type AuditEventVisibilityResolver = (
   input: AuditEventVisibilityRequest,
 ) => boolean | Promise<boolean>;
+
+/** Internal query option carrying the already-authenticated viewer boundary. */
+export type AuditEventSearchOptions = Readonly<{
+  viewerUserId: unknown;
+  resolveVisibility: AuditEventVisibilityResolver | undefined;
+}>;
 
 type QueryRecord = Record<string, unknown>;
 
@@ -667,7 +683,6 @@ export function serializeAuditEventView(
   return Object.freeze({
     auditEventId: view.auditEventId,
     projectId: view.projectId,
-    sequence: view.sequence.toString(),
     actorKind: view.actorKind,
     actorId: view.actorId,
     subjectKind: view.subjectKind,
@@ -738,6 +753,16 @@ function readPortMethod(
   fail(AUDIT_EVENT_QUERY_UNAVAILABLE_CODE);
 }
 
+function readSearchPageMethod(
+  port: AuditEventQueryPort,
+): (
+  input: AuditEventSearchRequest,
+  page: AuditEventSearchPageRequest,
+) => Promise<readonly AuditEventRecord[]> {
+  if (typeof port.searchPage === "function") return port.searchPage.bind(port);
+  fail(AUDIT_EVENT_QUERY_UNAVAILABLE_CODE);
+}
+
 function rethrowQueryError(error: unknown): never {
   if (error instanceof AuditEventQueryError) throw error;
   throw new AuditEventQueryError(AUDIT_EVENT_QUERY_UNAVAILABLE_CODE);
@@ -747,8 +772,16 @@ function rethrowQueryError(error: unknown): never {
 export class AuditEventQuery {
   constructor(private readonly port: AuditEventQueryPort) {}
 
-  async search(value: unknown): Promise<readonly AuditEventView[]> {
+  async search(
+    value: unknown,
+    options?: AuditEventSearchOptions,
+  ): Promise<readonly AuditEventView[]> {
     const input = parseAuditEventSearchRequest(value);
+
+    if (options !== undefined) {
+      return this.searchVisible(input, options);
+    }
+
     let records: readonly AuditEventRecord[];
     try {
       records = await this.port.search(input);
@@ -770,6 +803,68 @@ export class AuditEventQuery {
     } catch (error: unknown) {
       return rethrowQueryError(error);
     }
+  }
+
+  private async searchVisible(
+    input: AuditEventSearchRequest,
+    options: AuditEventSearchOptions,
+  ): Promise<readonly AuditEventView[]> {
+    const searchPage = readSearchPageMethod(this.port);
+    const visibleEvents: AuditEventView[] = [];
+    const seenEventIds = new Set<string>();
+    let offset = 0;
+
+    while (visibleEvents.length < input.limit) {
+      let records: readonly AuditEventRecord[];
+      try {
+        records = await searchPage(input, {
+          offset,
+          limit: input.limit,
+        });
+      } catch (error: unknown) {
+        return rethrowQueryError(error);
+      }
+      if (!Array.isArray(records) || records.length > input.limit) {
+        fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+      }
+      if (records.length === 0) break;
+
+      try {
+        for (const record of records) {
+          const view = toAuditEventView(record);
+          if (view.projectId !== input.projectContext.projectId) {
+            fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+          }
+          if (seenEventIds.has(view.auditEventId)) {
+            fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+          }
+          seenEventIds.add(view.auditEventId);
+
+          if (
+            await resolveAuditEventVisibility(
+              view,
+              input.projectContext,
+              options.viewerUserId,
+              options.resolveVisibility,
+            )
+          ) {
+            visibleEvents.push(view);
+            if (visibleEvents.length === input.limit) break;
+          }
+        }
+      } catch (error: unknown) {
+        return rethrowQueryError(error);
+      }
+
+      if (visibleEvents.length === input.limit) break;
+      if (records.length < input.limit) break;
+      if (offset > Number.MAX_SAFE_INTEGER - records.length) {
+        fail(AUDIT_EVENT_QUERY_INVARIANT_CODE);
+      }
+      offset += records.length;
+    }
+
+    return Object.freeze(visibleEvents);
   }
 
   async read(value: unknown): Promise<AuditEventView | null> {

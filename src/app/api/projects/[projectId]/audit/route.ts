@@ -8,6 +8,7 @@ import {
   parseAuditEventSearchRequest,
   resolveAuditEventVisibility,
   serializeAuditEventView,
+  type AuditEventSearchOptions,
   type AuditEventSearchRequest,
   type AuditEventVisibilityResolver,
   type AuditEventView,
@@ -70,6 +71,7 @@ export type AuditCollectionRouteDependencies =
   Readonly<{
     search: (
       input: AuditEventSearchRequest,
+      options: AuditEventSearchOptions,
     ) => Promise<readonly AuditEventView[]>;
     resolveVisibility: AuditEventVisibilityResolver;
   }>;
@@ -419,7 +421,10 @@ async function handleGet(
 
   let events: readonly AuditEventView[];
   try {
-    events = await dependencies.search(search);
+    events = await dependencies.search(search, {
+      viewerUserId: authenticated.session.userId,
+      resolveVisibility: dependencies.resolveVisibility,
+    });
   } catch {
     return auditUnavailableResponse();
   }
@@ -516,8 +521,8 @@ async function readProductionRoute(): Promise<AuditCollectionRoute | null> {
       authorize: async (input) =>
         (await Reflect.apply(authorize, audit, [input])) as
           ProjectAuthorizationDecision,
-      search: async (input) =>
-        (await Reflect.apply(search, query, [input])) as
+      search: async (input, options) =>
+        (await Reflect.apply(search, query, [input, options])) as
           readonly AuditEventView[],
       resolveVisibility: async (input) =>
         (await Reflect.apply(resolveVisibility, visibilityOwner, [input])) as

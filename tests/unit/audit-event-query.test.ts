@@ -13,6 +13,7 @@ import {
   serializeAuditEventView,
   toAuditEventView,
   type AuditEventQueryPort,
+  type AuditEventSearchPageRequest,
   type AuditEventSearchRequest,
   type AuditEventVisibilityRequest,
 } from "@/src/control-server/audit/audit-event-query.js";
@@ -56,6 +57,7 @@ function makeRecord(
 class FakeQueryPort implements AuditEventQueryPort {
   readonly searches: AuditEventSearchRequest[] = [];
   readonly reads: string[] = [];
+  readonly searchPages: AuditEventSearchPageRequest[] = [];
   searchResult: readonly AuditEventRecord[] = [makeRecord()];
   readResult: AuditEventRecord | null = makeRecord();
   failure: Error | null = null;
@@ -66,6 +68,14 @@ class FakeQueryPort implements AuditEventQueryPort {
     this.searches.push(input);
     if (this.failure !== null) throw this.failure;
     return this.searchResult;
+  }
+
+  async searchPage(
+    _input: AuditEventSearchRequest,
+    page: AuditEventSearchPageRequest,
+  ): Promise<readonly AuditEventRecord[]> {
+    this.searchPages.push(page);
+    return this.searchResult.slice(page.offset, page.offset + page.limit);
   }
 
   async read(input: {
@@ -142,7 +152,7 @@ test("query service passes scoped filters to the port and returns a safe view", 
   assert.equal(events[0]?.safeMetadata?.token, "[REDACTED]");
 
   const serialized = serializeAuditEventView(events[0]);
-  assert.equal(serialized.sequence, "0");
+  assert.equal("sequence" in serialized, false);
   assert.equal("rawPayload" in serialized, false);
   assert.equal("projectContext" in serialized, false);
   assert.equal(JSON.stringify(serialized).includes("secret"), false);
@@ -227,6 +237,55 @@ test("Request audit visibility uses the viewer resolver while ordinary audit byp
       return true;
     },
   );
+});
+
+test("visibility is resolved before the public limit and sequence is not serialized", async () => {
+  const port = new FakeQueryPort();
+  port.searchResult = [
+    makeRecord(
+      {
+        auditEventId: "audit-public-head",
+        subjectKind: "PROJECT",
+        subjectId: "project-a",
+      },
+      3n,
+    ),
+    makeRecord(
+      {
+        auditEventId: "audit-request-private",
+        subjectKind: "REQUEST",
+        subjectId: "request-private",
+      },
+      2n,
+    ),
+    makeRecord(
+      {
+        auditEventId: "audit-public-tail",
+        subjectKind: "ARTIFACT",
+        subjectId: "artifact-a",
+      },
+      1n,
+    ),
+  ];
+  const query = new AuditEventQuery(port);
+
+  const events = await query.search(
+    { projectContext, limit: 2 },
+    {
+      viewerUserId: "user-b",
+      resolveVisibility: (input) => input.event.subjectId !== "request-private",
+    },
+  );
+
+  assert.deepEqual(
+    events.map((event) => event.auditEventId),
+    ["audit-public-head", "audit-public-tail"],
+  );
+  assert.deepEqual(
+    port.searchPages.map((page) => page.offset),
+    [0, 2],
+  );
+  assert.equal("sequence" in serializeAuditEventView(events[0]), false);
 });
 
 test("detail query uses the scoped port and conceals a missing or other-Project entity", async () => {

@@ -10,7 +10,6 @@ import type {
 } from "@/src/control-server/authorization/project-authorization.js";
 import {
   AuditEventQuery,
-  type AuditEventSearchRequest,
   type AuditEventVisibilityRequest,
 } from "@/src/control-server/audit/audit-event-query.js";
 import {
@@ -103,6 +102,7 @@ class InMemoryAuditDatabase {
   readonly rows: PersistedRow[] = [];
   readonly findManyCalls: Array<{
     where: Record<string, unknown>;
+    skip: number;
     take: number;
   }> = [];
   readonly findUniqueCalls: Array<{
@@ -114,6 +114,7 @@ class InMemoryAuditDatabase {
   readonly auditEvent = {
     findMany: async (args: {
       where: Record<string, unknown>;
+      skip: number;
       take: number;
     }): Promise<readonly PersistedRow[]> => {
       this.findManyCalls.push(args);
@@ -125,7 +126,7 @@ class InMemoryAuditDatabase {
           if (leftDate !== rightDate) return rightDate - leftDate;
           return Number((right.sequence as bigint) - (left.sequence as bigint));
         })
-        .slice(0, args.take);
+        .slice(args.skip, args.skip + args.take);
     },
     findUnique: async (args: {
       where: {
@@ -288,7 +289,7 @@ test("Project-scoped audit search retains post-body-delete metadata and uses req
   const authorization = createAuthorizationFixtures();
   const route = createAuditCollectionRoute({
     ...authorization,
-    search: (input: AuditEventSearchRequest) => query.search(input),
+    search: (input, options) => query.search(input, options),
     resolveVisibility,
   });
 
@@ -403,7 +404,7 @@ test("Request audit visibility is requester-only while ordinary Project audit re
   const authorization = createAuthorizationFixtures();
   const route = createAuditCollectionRoute({
     ...authorization,
-    search: (input) => query.search(input),
+    search: (input, options) => query.search(input, options),
     resolveVisibility,
   });
 
@@ -475,6 +476,135 @@ test("Request audit visibility is requester-only while ordinary Project audit re
       assert.equal(ids.has("audit-project-public"), false);
     }
   }
+});
+
+test("hidden Request rows do not affect visible limits, filters, or sequence projection", async () => {
+  const createFixture = (includeHiddenRequest: boolean) => {
+    const database = new InMemoryAuditDatabase();
+    database.rows.push(
+      makeRow(
+        projectAContext,
+        {
+          auditEventId: "audit-public-head",
+          subjectKind: "PROJECT",
+          subjectId: "project-a",
+        },
+        5n,
+      ),
+      ...(includeHiddenRequest
+        ? [
+            makeRow(
+              projectAContext,
+              {
+                auditEventId: "audit-request-private",
+                subjectKind: "REQUEST",
+                subjectId: "request-private",
+              },
+              4n,
+            ),
+          ]
+        : []),
+      makeRow(
+        projectAContext,
+        {
+          auditEventId: "audit-request-approved",
+          subjectKind: "REQUEST",
+          subjectId: "request-approved",
+        },
+        3n,
+      ),
+      makeRow(
+        projectAContext,
+        {
+          auditEventId: "audit-public-tail",
+          subjectKind: "ARTIFACT",
+          subjectId: "artifact-a",
+        },
+        2n,
+      ),
+    );
+    const query = new AuditEventQuery(new AuditEventStore(database.asClient()));
+    const authorization = createAuthorizationFixtures();
+    const route = createAuditCollectionRoute({
+      ...authorization,
+      search: (input, options) => query.search(input, options),
+      resolveVisibility,
+    });
+    return { database, route };
+  };
+
+  const withoutHidden = createFixture(false);
+  const withHidden = createFixture(true);
+  const searches = [
+    "",
+    "?subjectKind=REQUEST",
+    "?subjectKind=REQUEST&subjectId=request-private",
+  ] as const;
+
+  for (const material of [
+    "member-2-material",
+    "admin-material",
+    "viewer-material",
+  ]) {
+    for (const limit of [1, 2]) {
+      for (const search of searches) {
+        const separator = search === "" ? "?" : "&";
+        const withoutResponse = await withoutHidden.route.GET(
+          new Request(
+            `https://app.test/api/projects/project-a/audit${search}${separator}limit=${limit}`,
+            { headers: cookie(material) },
+          ),
+          projectContext("project-a"),
+        );
+        const withResponse = await withHidden.route.GET(
+          new Request(
+            `https://app.test/api/projects/project-a/audit${search}${separator}limit=${limit}`,
+            { headers: cookie(material) },
+          ),
+          projectContext("project-a"),
+        );
+        assert.equal(withoutResponse.status, 200);
+        assert.equal(withResponse.status, 200);
+
+        const withoutBody = (await withoutResponse.json()) as {
+          events: Array<Record<string, unknown>>;
+        };
+        const withBody = (await withResponse.json()) as {
+          events: Array<Record<string, unknown>>;
+        };
+        assert.deepEqual(
+          withBody.events.map((event) => event.auditEventId),
+          withoutBody.events.map((event) => event.auditEventId),
+        );
+        assert.equal(
+          withBody.events.some((event) => "sequence" in event),
+          false,
+        );
+      }
+    }
+  }
+
+  const requesterResponse = await withHidden.route.GET(
+    new Request(
+      "https://app.test/api/projects/project-a/audit?limit=2",
+      { headers: cookie("member-material") },
+    ),
+    projectContext("project-a"),
+  );
+  assert.equal(requesterResponse.status, 200);
+  const requesterBody = (await requesterResponse.json()) as {
+    events: Array<Record<string, unknown>>;
+  };
+  assert.equal(
+    requesterBody.events.some(
+      (event) => event.auditEventId === "audit-request-private",
+    ),
+    true,
+  );
+  assert.equal(
+    requesterBody.events.some((event) => "sequence" in event),
+    false,
+  );
 });
 
 test("private Request detail is requester-only and indistinguishable from missing", async () => {
@@ -558,7 +688,7 @@ test("missing or invalid authentication cannot search audit events", async () =>
   const authorization = createAuthorizationFixtures();
   const route = createAuditCollectionRoute({
     ...authorization,
-    search: (input) => query.search(input),
+    search: (input, options) => query.search(input, options),
     resolveVisibility,
   });
 

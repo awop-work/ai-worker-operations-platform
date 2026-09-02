@@ -11,12 +11,14 @@ import {
   type ValidatedAuditEventAppendInput,
 } from "@/src/control-server/audit/audit-event-contract";
 import {
+  AUDIT_EVENT_QUERY_MAX_LIMIT,
   buildAuditEventWhere,
   normalizePersistedAuditEvent,
   parseAuditEventDetailRequest,
   parseAuditEventSearchRequest,
   type AuditEventDetailRequest,
   type AuditEventQueryPort,
+  type AuditEventSearchPageRequest,
   type AuditEventSearchRequest,
 } from "@/src/control-server/audit/audit-event-query";
 
@@ -137,6 +139,21 @@ function parseSequence(value: unknown): bigint {
     }
   }
   fail(AUDIT_EVENT_STORE_INVARIANT_CODE);
+}
+
+function validateSearchPage(
+  value: AuditEventSearchPageRequest,
+): AuditEventSearchPageRequest {
+  if (
+    !Number.isSafeInteger(value.offset) ||
+    value.offset < 0 ||
+    !Number.isSafeInteger(value.limit) ||
+    value.limit < 1 ||
+    value.limit > AUDIT_EVENT_QUERY_MAX_LIMIT
+  ) {
+    fail(AUDIT_EVENT_STORE_INVARIANT_CODE);
+  }
+  return value;
 }
 
 async function lockProjectRow(
@@ -304,6 +321,22 @@ export class AuditEventStore
     input: AuditEventSearchRequest,
   ): Promise<readonly AuditEventRecord[]> {
     const prepared = parseAuditEventSearchRequest(input);
+    return this.readSearchPage(prepared, { offset: 0, limit: prepared.limit });
+  }
+
+  async searchPage(
+    input: AuditEventSearchRequest,
+    page: AuditEventSearchPageRequest,
+  ): Promise<readonly AuditEventRecord[]> {
+    const prepared = parseAuditEventSearchRequest(input);
+    return this.readSearchPage(prepared, page);
+  }
+
+  private async readSearchPage(
+    prepared: AuditEventSearchRequest,
+    pageValue: AuditEventSearchPageRequest,
+  ): Promise<readonly AuditEventRecord[]> {
+    const page = validateSearchPage(pageValue);
     if (this.client === undefined) {
       fail(AUDIT_EVENT_STORE_READ_CODE);
     }
@@ -313,7 +346,8 @@ export class AuditEventStore
       rows = await this.client.auditEvent.findMany({
         where: buildAuditEventWhere(prepared),
         orderBy: [{ createdAt: "desc" }, { sequence: "desc" }],
-        take: prepared.limit,
+        skip: page.offset,
+        take: page.limit,
         select: AUDIT_EVENT_READ_SELECT,
       });
     } catch {
@@ -403,10 +437,14 @@ export function createAuditEventAppendPort(
 
 /** Adapt the store to the read-only query port without exposing Prisma. */
 export function createAuditEventQueryPort(
-  store: Pick<AuditEventStore, "search" | "read">,
+  store: Pick<AuditEventStore, "search" | "searchPage" | "read">,
 ): AuditEventQueryPort {
   return Object.freeze({
     search: (input: AuditEventSearchRequest) => store.search(input),
+    searchPage: (
+      input: AuditEventSearchRequest,
+      page: AuditEventSearchPageRequest,
+    ) => store.searchPage(input, page),
     read: (input: AuditEventDetailRequest) => store.read(input),
   });
 }
