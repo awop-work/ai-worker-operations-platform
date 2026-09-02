@@ -1,6 +1,6 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -140,3 +140,29 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - Coordinator側でC1 Typecheck、対象ESLint、Unit 7件、Integration 6件、`git diff --check`を再実行して成功した。Worker側のWeb Typecheck／Build、repository remaining Typecheck／Buildも成功している。
 - 修正Code snapshot `6f568be7019fd9378567da2be7da71bf8955f464`に対するローカル受入条件を満たした。Repository全体Full CheckとPR CIはPush後の最終Headで統合Gateとして確認する。
 - 上記により、PR #71の今回のHigh指摘に関するC1修正を受入可能と判定する。
+
+## Coordinatorレビュー再開（2026-09-03、CONTRACT公開境界）
+
+- PR #71の全面再レビューで、`resolveAuditEventVisibility()`が`subjectKind === "REQUEST"`だけをResolverへ渡し、`CONTRACT`を含む他のSubjectを無条件にProject公開していることを確認した。
+- `CONTRACT`はC0共通Audit Schemaの正式なSubject分類であり、要件09 §16.4はTask Contractの作成・承認・再承認を監査対象とする。要件03 §6.3はTask Contract承認前のRequestとContractをRequesterだけへ公開し、他のProject参加者へ未承認Requestの存在を表示しない。要件02 §4.5のProject Scope存在秘匿も同じ境界を要求する。
+- このまま後続Domainが承認前Contract Auditを`subjectKind: "CONTRACT"`で追記すると、Member／Admin／ViewerへContract ID・活動が表示され、非公開Requestの存在を別Subjectから推測できるため、前回受入を再開する。これは外部BlockerではなくC1の継続修正である。
+
+## 再レビュー修正Scope（CONTRACT公開境界）
+
+- C1のAudit Query／Collection・Detail Routeの可視性境界を、`REQUEST`だけの特例から、承認前にProject公開してはならないSubjectの明示的分類へ修正する。少なくとも`CONTRACT`は関連Request／Contractの承認状態をserver-ownedなResolver情報で判定し、承認前はRequester以外から隠し、承認後はProject閲覧者へ公開する。
+- 未知または非Project-publicなSubject分類がProject公開を迂回できないよう、分類漏れはfail-closedとなる契約を選ぶ。Clientの検索条件、Subject ID、Audit Metadataだけを可視性の認可根拠にしない。
+- 変更は既存のC1 Write Scope内（Audit Query、Audit Collection／Detail Route、C1 Unit／Integration Test）に限定する。C0 Schema・Append境界、`src/auth/**`、共有Permission catalog、#69／#70の実装、Domain接続、共有設定は変更しない。#70のComposition Rootで実Resolverを接続する作業は別Integration Gateとして扱う。
+
+## 再レビュー修正受け入れ条件（CONTRACT公開境界）
+
+- [ ] 承認前`CONTRACT` Auditが同一ProjectのMember／Admin／Viewerの未指定、`subjectKind=CONTRACT`、`subjectId`検索から除外される
+- [ ] 承認前`CONTRACT`の詳細取得は未存在と同じ404になり、Requester本人は取得できる
+- [ ] 承認済み`CONTRACT` Auditは同一Projectの閲覧権限者へ表示される
+- [ ] hidden Contractを途中へ挿入しても、非Requesterの複数`limit`検索結果、件数、順序、公開Projectionから存在を推測できない
+- [ ] `REQUEST`、通常のProject公開Audit、Project Scope、Secret-safe、Resolver異常時の既存境界が回帰していない
+
+## 再レビュー修正検証（CONTRACT公開境界）
+
+- [ ] C1対象Typecheck、対象Lint、Audit Query／Route Unit・Integration Test、`git diff --check`を実行する
+- [ ] 承認前／承認済みContract、Requester／Member／Admin／Viewer、未指定／Subject絞り込み／詳細、複数`limit`の回帰を検証する
+- [ ] Repository全体Full Checkは最新`origin/main`を含む最終SnapshotのPR CI／Integration Gateで確認し、Workerごとに重複実行しない
