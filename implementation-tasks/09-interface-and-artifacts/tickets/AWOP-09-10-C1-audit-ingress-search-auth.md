@@ -102,5 +102,5 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 
 - attempt-05のWorker Summaryと実差分を照合し、C1 Write Scope内でRequest AuditのCollection／Detail可視性Resolver、Requester／Member／Admin／Viewer回帰Test、通常Audit表示を確認した。
 - Coordinator側でC1 Typecheck、対象ESLint、Audit Query／Ingress／検索・詳細Integration Test、`git diff --check`を再実行して成功した。Worker実行の`npm run build:web`も成功している。
-- 修正Head `730040d71c88ace737dfd1d3a1a813ca61b84a0e`に対するPR CI run 497で、Lint、Typecheck、Unit Test、Buildがすべて成功した。
+- 最終Head `45e874f1019fe213bf90f7716b312b98340ca079`に対するPR CI run 498で、Lint、Typecheck、Unit Test、Buildがすべて成功した。
 - 非公開Request Auditの存在秘匿と通常AuditのProject閲覧を両立できることを確認したため、本Ticketの`DONE`を維持する。
