@@ -6,7 +6,7 @@ import {
   validateAuditEventContext,
   type AuditActorKind,
   type AuditEventContext,
-} from "@/src/control-server/persistence/audit-context.js";
+} from "@/src/control-server/persistence/audit-context";
 import {
   parseArtifactId,
   parseEventId,
@@ -22,9 +22,9 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/shared/contracts.js";
-import type { ProjectContext } from "@/src/control-server/persistence/project-context.js";
-import type { SafeLogAttributes } from "@/src/shared/structured-logging.js";
+} from "@/src/shared/contracts";
+import type { ProjectContext } from "@/src/control-server/persistence/project-context";
+import type { SafeLogAttributes } from "@/src/shared/structured-logging";
 
 /**
  * Audit classification is deliberately finite. `OTHER` remains available for
