@@ -1,7 +1,9 @@
 import {
   validateCorrelationContext,
   type CorrelationContext as SharedCorrelationContext,
-} from "./correlation-context.js";
+}
+// @ts-expect-error TS5097 -- the runner alias rewrite converts this source .ts target to emitted .js.
+from "@/src/shared/correlation-context.ts";
 
 export const STRUCTURED_LOG_SCHEMA_VERSION = 1 as const;
 export const LOG_SCHEMA_VERSION = STRUCTURED_LOG_SCHEMA_VERSION;
