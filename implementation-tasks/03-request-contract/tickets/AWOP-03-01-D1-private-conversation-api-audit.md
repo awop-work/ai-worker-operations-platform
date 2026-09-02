@@ -1,6 +1,6 @@
 # AWOP-03-01-D1: 非公開Conversation・認可・Audit結合
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.1〜6.3
@@ -12,14 +12,24 @@
 
 D0のRequest永続化契約へRequester限定の作成・取得、存在秘匿、取下げ、Auditを接続し、親チケットの外部境界を完成させる。
 
+## Write Scope
+
+- `src/app/api/projects/[projectId]/requests/`
+- `src/control-server/request/request-api.ts`
+- `tests/integration/awop-03-01-request-api.test.ts`
+- `tsconfig.awop-03-01-d1.json`
+- `implementation-tasks/summaries/AWOP-03-01-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+既存の`src/control-server/request/request-state.ts`、`src/control-server/persistence/request-repository.ts`、Browser Project Scope実装、Audit C0実装、共有`tsconfig`、`package.json`はRead Scopeとし、変更しない。09-01-C1の認証共通境界を先取りして変更せず、受入済みのBrowser認可契約を利用する。
+
 ## 対象
 
-- [ ] Requesterだけが承認前RequestとConversationを作成・取得できる認可を実装する
-- [ ] Project Adminを含む他UserへRequestの存在を推測できない応答を返す
-- [ ] 承認前の取下げ操作をAPIからD0の状態契約へ接続する
-- [ ] 状態変更へ期待Versionを伝播する
-- [ ] Request状態変更と取下げをAuditへ記録する
-- [ ] DBとAPIを結ぶIntegration Testを追加する
+- [x] Requesterだけが承認前RequestとConversationを作成・取得できる認可を実装する
+- [x] Project Adminを含む他UserへRequestの存在を推測できない応答を返す
+- [x] 承認前の取下げ操作をAPIからD0の状態契約へ接続する
+- [x] 状態変更へ期待Versionを伝播する
+- [x] Request状態変更と取下げをAuditへ記録する
+- [x] DBとAPIを結ぶIntegration Testを追加する
 
 ## 対象外
 
@@ -28,18 +38,25 @@ D0のRequest永続化契約へRequester限定の作成・取得、存在秘匿�
 
 ## 受け入れ条件
 
-- [ ] Requesterだけが承認前RequestとConversationを取得できる
-- [ ] 他Userや他ProjectからRequestの存在を推測できない
-- [ ] 不正遷移とstale Versionを状態変更前に拒否する
-- [ ] 取下げ後にClarifyingやApprovalへ進めない
-- [ ] 状態変更と取下げのAuditをProject Scope付きで確認できる
+- [x] Requesterだけが承認前RequestとConversationを取得できる
+- [x] 他Userや他ProjectからRequestの存在を推測できない
+- [x] 不正遷移とstale Versionを状態変更前に拒否する
+- [x] 取下げ後にClarifyingやApprovalへ進めない
+- [x] 状態変更と取下げのAuditをProject Scope付きで確認できる
 
 ## 検証
 
-- [ ] API Integration Test
-- [ ] 他User、Project越境、不正遷移、同時更新の否定Test
-- [ ] Audit Eventの契約Test
+- [x] API Integration Test
+- [x] 他User、Project越境、不正遷移、同時更新の否定Test
+- [x] Audit Eventの契約Test
 
 ## 実装メモ
 
 D0の状態・永続化契約を正本とし、API側へ別の状態判定を複製しない。Project公開一覧や汎用Conversation APIを追加しない。
+
+## Coordinator開始ゲート（2026-09-02）
+
+- AWOP-03-01-D0、AWOP-02-07-D0／D1、AWOP-09-10-C0はDONEを確認済みである。
+- AWOP-02-07親のAcceptanceはBrowser／Runner／Queue／Artifactをまとめて閉じる集約Gateであり、本TicketのRequester向けBrowser API開始条件とは分離する。D2／D3の未受入部分を本Ticketへ実装しない。
+- Browser Session、Membership、Project Scopeは受入済みの既存契約を使う。Runner Credential、Queue、Artifact、親Acceptance未確認の境界はMockへ置き、未確認範囲をSummaryへ記録する。
+- Request状態、Conversation分離、期待Version、取下げ終端性はD0のRepository契約を唯一の状態判定として利用し、API側で複製しない。

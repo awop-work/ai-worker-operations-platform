@@ -34,19 +34,19 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-02）
 
-正式Ticket（2026-09-02時点の正式Ticket 389件）の状態：
+正式Ticket（2026-09-02時点の正式Ticket 390件）の状態：
 
-- `DONE`：149件
+- `DONE`：153件
 - `IN_PROGRESS`：12件
 - `READY`：0件
-- `BACKLOG`（既存の`TODO` 221件と明示`BACKLOG` 1件）：222件
+- `BACKLOG`（既存の`TODO` 218件と明示`BACKLOG` 1件）：219件
 - `BLOCKED`：1件
 - `CANCELED`：5件
 
 継続中の主要項目：
 
 - `AWOP-02-07`：D0/D1完了、D2は実装とCIが完了しているが05-05-C0正式受入Gate待ちで`IN_PROGRESS`、D3は06／09契約待ち
-- `AWOP-03-01`：D0完了、D1は`AWOP-02-07`親Acceptance待ちで`TODO`
+- `AWOP-03-01`：D0／D1完了、親Ticketは`AWOP-02-07`親Acceptance待ちで`IN_PROGRESS`
 - `AWOP-05-03`：D0/D1/D2/D1-R6/D2-R1〜R6完了、D3は承認済み実macOS Evidence待ちで`BLOCKED`
 - `AWOP-05-04`：C0／C1と親Ticketの受入を完了して`DONE`。D3の実macOS Keychain EvidenceはRelease Gateとして別管理
 - `AWOP-05-05`：C0を`worker-1`へDispatch済みで`IN_PROGRESS`。C1／C2はC0後
@@ -54,8 +54,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-08-02`：C0〜C2と親Ticketが`DONE`
 - `AWOP-08-03`：C0は受入完了で`DONE`。C1は05-05待ち
 - `AWOP-07-01`：C0は受入完了で`DONE`。C1は最新attemptが`partial`のため`IN_PROGRESS`、C2はC1後
-- `AWOP-09-01`：C0完了、C1は`AWOP-02-07`親Acceptance待ちで`TODO`
-- `AWOP-09-10`：C0完了、C1は`AWOP-02-07`親Acceptance待ちで`TODO`
+- `AWOP-09-01`：C0／C1完了、親Ticketは`AWOP-02-07`親Acceptance待ちで`IN_PROGRESS`
+- `AWOP-09-10`：C0／C1完了、親Ticketは`AWOP-02-07`親Acceptance待ちで`IN_PROGRESS`
+- `AWOP-09-01-I1`：Request／Audit Routeのprocess-owned Composition Root接続を受入確認して`DONE`
 
 `AWOP-05-03-D3`の`BLOCKED`は、B-06で定めた承認済み実macOS環境などの外部Evidence Gateによる。Developer ID署名やnotarizationを通常の開発Validationへ持ち込まない。`AWOP-05-04`はD3を待たず、受入済みの05側開発契約とB-06に基づき`DONE`とした。`AWOP-05-05-C0`はAWOP-05-04、IP-01、D2-R1〜R6の依存とWrite Scopeを確認して`READY`化後、worker-1へDispatch済みである。
 
@@ -63,7 +64,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 着手可能性の確認（2026-09-02）
 
-現時点の正式`READY`は0件である。AWOP-05-04-C0／C1と親TicketはReport、実差分、受け入れ条件、局所Validationを確認して受入完了した。AWOP-07-01-C1は最新attemptが`partial`で正式状態を`IN_PROGRESS`に維持している。AWOP-05-05-C0は依存とWrite Scopeを再確認してREADY化し、worker-1へattempt 1をDispatch済みで現在`IN_PROGRESS`である。
+現時点の正式`READY`は0件である。AWOP-03-01-D1、AWOP-09-01-C1、AWOP-09-10-C1、AWOP-05-04-C0／C1と親Ticket、AWOP-09-01-I1はReport、実差分、受け入れ条件、局所Validationを確認して受入完了した。AWOP-07-01-C1は最新attemptが`partial`で正式状態を`IN_PROGRESS`に維持している。AWOP-05-05-C0は依存とWrite Scopeを再確認してREADY化し、worker-1へattempt 1をDispatch済みで現在`IN_PROGRESS`である。
 
 依存上の先行候補は次のとおりである。
 
