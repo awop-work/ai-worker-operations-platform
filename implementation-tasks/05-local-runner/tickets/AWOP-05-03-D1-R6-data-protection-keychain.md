@@ -9,9 +9,9 @@
 - 対象Ticket：AWOP-05-03-D0、AWOP-05-03-D1
 - 依存：AWOP-05-03-D0〜D1、AWOP-05-03-D1-R1〜R3、Data Protection Keychainへ切り替える方向の明示承認
 - Group：AWOP-05-03
-- Integration target：同一Repositoryの`main`（Coordinatorが差分確認後に統合）
-- Group Branch：`coordination/awop-05-03`（Coordinator所有、Base `ab6866baeca66871c2f4a28a16c3203d0ad98654`、現在の専用Worktree）
-- 実装方式：単一Workerによる逐次実装。子TicketのBranch／Worktreeは追加せず、本Group Branch上で実行する
+- Integration target：同一Repositoryの`main`（統合済みコミット：`326b7efcbbc47e67eb95501a98e7eb3500efde82`）
+- Group Branch：`coordination/awop-05-03`（実装時のCoordinator所有Group Branch、Base `ab6866baeca66871c2f4a28a16c3203d0ad98654`。2026-09-02に`main`へ統合し、Branch／専用Worktreeは整理済み）
+- 実装方式：単一Workerによる逐次実装。子TicketのBranch／Worktreeは追加せず、本Group Branch上で実行した
 
 ## 目的
 
