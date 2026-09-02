@@ -97,3 +97,10 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - 修正はC1のAudit Query／Route／TestのWrite Scope内で行い、C0 Schema・Append境界、共有Permission catalog、`src/auth/**`、#69／#70のファイルは変更しない。必要なUser単位の可視性判定はQueryへ注入するResolverまたはC1内の明示的分類で実装し、新しい共有認可Operationは追加しない。
 - 回帰Testとして、Requester本人の表示、同一ProjectのMember／Admin／Viewerからの未指定・`subjectKind`・`subjectId`検索の非表示、詳細404、通常Auditの表示を固定する。
 - PR本文のHead SHAとCI実行番号は、修正後の最終HeadをCoordinatorが確認して更新する。
+
+## Coordinator再受入確認（2026-09-03）
+
+- attempt-05のWorker Summaryと実差分を照合し、C1 Write Scope内でRequest AuditのCollection／Detail可視性Resolver、Requester／Member／Admin／Viewer回帰Test、通常Audit表示を確認した。
+- Coordinator側でC1 Typecheck、対象ESLint、Audit Query／Ingress／検索・詳細Integration Test、`git diff --check`を再実行して成功した。Worker実行の`npm run build:web`も成功している。
+- 修正Head `730040d71c88ace737dfd1d3a1a813ca61b84a0e`に対するPR CI run 497で、Lint、Typecheck、Unit Test、Buildがすべて成功した。
+- 非公開Request Auditの存在秘匿と通常AuditのProject閲覧を両立できることを確認したため、本Ticketの`DONE`を維持する。
