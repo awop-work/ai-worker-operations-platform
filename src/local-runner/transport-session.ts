@@ -18,18 +18,24 @@ import {
 } from "./pairing-client.js";
 import {
   SHARED_SCHEMA_VERSION,
+  createEnvelope,
   parseProjectId,
   parseRestoreGeneration,
   parseRunnerId,
   parseSchemaVersion,
+  parseTaskId,
+  parseExecutionId,
   validateEnvelope,
+  type ExecutionId,
   type ProjectId,
   type RestoreGeneration,
   type RunnerId,
   type SchemaVersion,
+  type TaskId,
   type VersionedEnvelope,
 } from "@/src/shared/contracts.js";
 import {
+  computePayloadDigest,
   OperationValidationError,
   validateOperationIdentity,
 } from "@/src/shared/operation-identity.js";
@@ -147,6 +153,23 @@ export type RunnerTransportMessageInput = Readonly<{
   kind: unknown;
   envelope: unknown;
   scope?: unknown;
+}>;
+
+/** The lease is carried by the existing lightweight heartbeat message kind. */
+export const RUNNER_TRANSPORT_LEASE_OPERATION_KEY = "LEASE" as const;
+
+export type RunnerTransportLeaseInput = Readonly<{
+  projectId: unknown;
+  repositoryId: unknown;
+  taskId: unknown;
+  executionId: unknown;
+}>;
+
+export type RunnerTransportLease = Readonly<{
+  projectId: ProjectId;
+  repositoryId: string;
+  taskId: TaskId;
+  executionId: ExecutionId;
 }>;
 
 export type RunnerTransportAcceptedMessage = Readonly<{
@@ -362,6 +385,10 @@ export type RunnerTransportConnectionResult = Readonly<{
   schemaVersion: SchemaVersion;
   restoreGeneration: RestoreGeneration;
 }>;
+
+export type RunnerTransportSessionChangeListener = (
+  session: RunnerSession | undefined,
+) => void;
 
 type InputRecord = Record<string, unknown>;
 
@@ -921,6 +948,35 @@ function parseScope(value: unknown): RunnerTransportScope {
   return Object.freeze({ projectId, repositoryId, operationKey, record });
 }
 
+function parseLeaseInput(value: unknown): RunnerTransportLease {
+  const fields = ["projectId", "repositoryId", "taskId", "executionId"];
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyKeys(value, fields) ||
+    fields.some((field) => !hasOwnDataProperty(value, field))
+  ) {
+    throw new RunnerTransportError("INVALID_MESSAGE", "message");
+  }
+
+  let projectId: ProjectId;
+  let taskId: TaskId;
+  let executionId: ExecutionId;
+  try {
+    projectId = parseProjectId(readOwnValue(value, "projectId"));
+    taskId = parseTaskId(readOwnValue(value, "taskId"));
+    executionId = parseExecutionId(readOwnValue(value, "executionId"));
+  } catch {
+    throw new RunnerTransportError("INVALID_MESSAGE", "message");
+  }
+
+  const repositoryId = readOwnValue(value, "repositoryId");
+  if (!isSafeOpaqueString(repositoryId)) {
+    throw new RunnerTransportError("INVALID_MESSAGE", "message");
+  }
+
+  return Object.freeze({ projectId, repositoryId, taskId, executionId });
+}
+
 function parseEnvelope(value: unknown): VersionedEnvelope<unknown> {
   try {
     return validateEnvelope(value);
@@ -985,6 +1041,49 @@ function parseMessage(value: unknown): ParsedMessage {
   }
 
   return Object.freeze({ sessionId, kind, envelope, scope });
+}
+
+type HeartbeatEnvelopeIdentifiers = Readonly<
+  Partial<{
+    projectId: ProjectId;
+    taskId: TaskId;
+    executionId: ExecutionId;
+  }>
+>;
+
+async function createHeartbeatMessage(
+  session: RunnerSession,
+  payload: unknown,
+  identifiers: HeartbeatEnvelopeIdentifiers = {},
+): Promise<RunnerTransportMessage> {
+  let operationId: string;
+  try {
+    operationId = randomUUID();
+    if (!isSafeOpaqueString(operationId, 256)) {
+      throw new Error("operation id is invalid");
+    }
+  } catch {
+    throw new RunnerTransportError("INVALID_MESSAGE", "message");
+  }
+
+  try {
+    const payloadDigest = await computePayloadDigest(payload);
+    const envelope = createEnvelope({
+      operationId,
+      payloadDigest,
+      restoreGeneration: session.restoreGeneration,
+      runnerId: session.runnerId,
+      ...identifiers,
+      payload,
+    });
+    return Object.freeze({
+      sessionId: session.sessionId,
+      kind: "heartbeat" as const,
+      envelope,
+    });
+  } catch {
+    throw new RunnerTransportError("INVALID_MESSAGE", "message");
+  }
 }
 
 function isCredentialGate(value: unknown): value is RunnerTransportCredentialGate {
@@ -1605,6 +1704,7 @@ export class RunnerTransportSession {
   readonly #createSessionId: () => string;
   readonly #runnerId: RunnerId;
   readonly #issuedSessionIds = new Set<RunnerSessionId>();
+  readonly #sessionChangeListeners = new Set<RunnerTransportSessionChangeListener>();
 
   #active: ActiveSession | undefined;
   #operationTail: Promise<void> = Promise.resolve();
@@ -1684,6 +1784,17 @@ export class RunnerTransportSession {
     return this.#active !== undefined;
   }
 
+  /** Subscribe to Session promotion/retirement so lightweight timers can reset. */
+  onSessionChange(listener: RunnerTransportSessionChangeListener): () => void {
+    if (typeof listener !== "function") {
+      throw new RunnerTransportError("INVALID_TRANSPORT_INPUT");
+    }
+    this.#sessionChangeListeners.add(listener);
+    return () => {
+      this.#sessionChangeListeners.delete(listener);
+    };
+  }
+
   private runExclusive<T>(operation: () => Promise<T>): Promise<T> {
     const previous = this.#operationTail;
 
@@ -1731,12 +1842,33 @@ export class RunnerTransportSession {
     return this.#active;
   }
 
+  private assertExpectedSession(
+    active: ActiveSession,
+    expectedSessionId: unknown,
+  ): void {
+    if (expectedSessionId === undefined) return;
+    if (parseSessionId(expectedSessionId) !== active.session.sessionId) {
+      throw new RunnerTransportError("STALE_SESSION", "sessionId");
+    }
+  }
+
   private retireActiveSession(): void {
     const active = this.#active;
     if (active === undefined) return;
     this.#active = undefined;
     this.#issuedSessionIds.add(active.session.sessionId);
     closeChannel(active.channel);
+    this.notifySessionChange(undefined);
+  }
+
+  private notifySessionChange(session: RunnerSession | undefined): void {
+    for (const listener of this.#sessionChangeListeners) {
+      try {
+        listener(session);
+      } catch {
+        // Timer subscribers cannot change the Session outcome.
+      }
+    }
   }
 
   private invalidateActiveSession(): void {
@@ -1775,6 +1907,18 @@ export class RunnerTransportSession {
     }
     if (!isAvailableCredentialDecision(decision, this.#runnerId)) {
       throw new RunnerTransportError("CREDENTIAL_UNAVAILABLE");
+    }
+  }
+
+  private async authorizeHeartbeatCredential(
+    restoreGeneration: RestoreGeneration,
+  ): Promise<void> {
+    try {
+      await this.inspectCredential(restoreGeneration);
+    } catch (error: unknown) {
+      this.invalidateActiveSession();
+      if (error instanceof RunnerTransportError) throw error;
+      throw new RunnerTransportError("AUTHENTICATION_REJECTED");
     }
   }
 
@@ -2019,6 +2163,7 @@ export class RunnerTransportSession {
         this.#issuedSessionIds.add(previous.session.sessionId);
         closeChannel(previous.channel);
       }
+      this.notifySessionChange(session);
 
       return Object.freeze({
         outcome: "CONNECTED" as const,
@@ -2085,6 +2230,89 @@ export class RunnerTransportSession {
 
   async send(value: unknown): Promise<RunnerTransportAcceptedMessage> {
     return await this.sendMessage(value);
+  }
+
+  /** Send one authenticated liveness Heartbeat on the current Session. */
+  async sendHeartbeat(
+    expectedSessionId?: unknown,
+  ): Promise<RunnerTransportAcceptedMessage> {
+    return await this.runExclusive(async () => {
+      const active = this.requireActiveSession();
+      this.assertExpectedSession(active, expectedSessionId);
+      const payload = Object.freeze({ kind: "heartbeat" as const });
+      const message = await createHeartbeatMessage(active.session, payload);
+      await this.authorizeHeartbeatCredential(active.session.restoreGeneration);
+      const accepted = await this.authorizeMessage(
+        message,
+        "OUTBOUND",
+        "heartbeat",
+      );
+      try {
+        await active.channel.send(this.frameFromAccepted(accepted));
+      } catch {
+        this.invalidateActiveSession();
+        throw new RunnerTransportError("TRANSPORT_SEND_FAILED");
+      }
+      return accepted;
+    });
+  }
+
+  /**
+   * Renew one Execution Lease using the current Session and Project scope.
+   * The wire message remains the existing lightweight Heartbeat kind; the
+   * payload and shared Envelope carry the Execution identity.
+   */
+  async sendLease(
+    value: unknown,
+    expectedSessionId?: unknown,
+  ): Promise<RunnerTransportAcceptedMessage> {
+    return await this.runExclusive(async () => {
+      const lease = parseLeaseInput(value);
+      const active = this.requireActiveSession();
+      this.assertExpectedSession(active, expectedSessionId);
+      const payload = Object.freeze({
+        kind: "lease" as const,
+        taskId: lease.taskId,
+        executionId: lease.executionId,
+      });
+      const message = await createHeartbeatMessage(active.session, payload, {
+        projectId: lease.projectId,
+        taskId: lease.taskId,
+        executionId: lease.executionId,
+      });
+      await this.authorizeHeartbeatCredential(active.session.restoreGeneration);
+      const accepted = await this.authorizeMessage(
+        message,
+        "OUTBOUND",
+        "heartbeat",
+      );
+      await this.authorizeProjectScope(
+        Object.freeze({
+          projectId: lease.projectId,
+          repositoryId: lease.repositoryId,
+          operationKey: RUNNER_TRANSPORT_LEASE_OPERATION_KEY,
+          record: Object.freeze({
+            taskId: lease.taskId,
+            executionId: lease.executionId,
+          }),
+        }),
+        active,
+      );
+      try {
+        await active.channel.send(this.frameFromAccepted(accepted));
+      } catch {
+        this.invalidateActiveSession();
+        throw new RunnerTransportError("TRANSPORT_SEND_FAILED");
+      }
+      return accepted;
+    });
+  }
+
+  async renewLease(
+    value: unknown,
+    expectedSessionId?: unknown,
+  ): Promise<RunnerTransportAcceptedMessage> {
+    return await this.sendLease(value, expectedSessionId);
   }
 
   async sendResult(value: unknown): Promise<RunnerTransportAcceptedMessage> {

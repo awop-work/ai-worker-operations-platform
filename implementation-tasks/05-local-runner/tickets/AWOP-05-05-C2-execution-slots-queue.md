@@ -1,12 +1,27 @@
 # AWOP-05-05-C2: 重いExecution枠・軽量Queue分離
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.3、8.4、8.6
 - 対応AC：AC-08、AC-21
 - 親チケット：AWOP-05-05
 - 依存：AWOP-05-05-C0、AWOP-05-05-C1
+
+## Write Scope
+
+- `src/local-runner/execution-slots-queue.ts`（新規作成する場合）
+- `tests/unit/awop-05-05-execution-slots-queue.test.ts`
+- `tests/integration/awop-05-05-execution-slots-queue.test.ts`
+- `implementation-tasks/summaries/AWOP-05-05-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+`src/local-runner/main.ts`、`src/local-runner/transport-session.ts`、`src/local-runner/heartbeat-lease.ts`、Credential／Keychain、Control Server、Schema／Migration、`package.json`、tsconfig、Ticket statusは変更しない。C2はC0／C1のSession／Heartbeat契約を再利用し、重いExecution枠と軽量処理Queueの小さな境界だけを実装する。汎用Scheduler、優先度制御、Secret検査、Artifact送信処理は追加しない。
+
+## Coordinator開始ゲート（2026-09-02）
+
+- AWOP-05-05-C0とAWOP-05-05-C1は正式`DONE`で、認証済みSessionとHeartbeat／Leaseの軽量経路を利用できる。
+- C2はRunnerごとの重いExecutionを1件に制限し、Heartbeat／Artifact／Secret Scannerを重い枠から分離する。Queue並列数は1〜4、初期値2に固定する。
+- 検証は注入された実行関数、合成軽量処理、Credential／Project権限Gateだけを使い、実HTTPS／WSS、実Keychain、外部Service／Credential、DB変更を要求しない。
 
 ## 目的
 
