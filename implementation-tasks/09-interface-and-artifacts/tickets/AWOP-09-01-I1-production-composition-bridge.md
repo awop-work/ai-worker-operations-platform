@@ -1,6 +1,6 @@
 # AWOP-09-01-I1: Request／AuditのComposition Root接続
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日（既存C1／D1の工数へ二重計上しない）
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/03-request-contract.md` 6.1〜6.3、`requirements/09-interface-and-artifacts.md` 15.1・16.1・16.4
@@ -22,6 +22,7 @@ Request、Audit、Browser Session、Project Scopeの既存契約を組み合わ�
 - `tests/unit/auth-server-bootstrap.test.ts`の本Ticketに必要なComposition bridge確認部分だけ
 - `tests/unit/auth-server-runtime-owner.test.ts`の本Ticketに必要なprocess owner確認部分だけ
 - `tests/integration/awop-09-01-production-composition/`
+- `tsconfig.spikes.json`の既存AWOP Integration test収集から本TicketのNode／Jiti Integration Testを分離するための最小変更だけ（新しい`tsconfig`や`npm` scriptは追加しない）
 - `implementation-tasks/summaries/AWOP-09-01-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 現在の共有Worktreeに残る受入済み子Ticketの実装を検証対象として参照するため、次の既存差分も実行時の前提として許可する。
@@ -73,6 +74,13 @@ Ticket固有の新しい`tsconfig`や`npm` scriptを追加せず、既存の領�
 - [x] 他User、他Project、未起動Composition、Bridge不正値の否定Test
 - [x] 既存の領域設定または直接Commandによる対象Lint
 - [x] `git diff --check`
+
+## Coordinator PR CI再開（2026-09-02）
+
+- PR #70のUnit Test、Typecheck、Buildが、#69／#71で追加されたRequest／Audit Routeがまだ`main`にない単独merge commit上で失敗した。これらのRouteを本Ticketへ複製したり、兄弟PRのファイルを変更したりしない。兄弟PR統合後に再検証する前提を保持する。
+- 同じUnit Testでは、`tsconfig.spikes.json`の広い`tests/integration/awop-*/**/*.test.ts`収集が本TicketのNode／Jiti Integration TestをNodeNextのcompiled test群へ取り込み、既存のWeb／Auth import境界でTypeScriptエラーを出している。
+- 本再開では、既存の領域設定からこのIntegration Testを適切に分離し、Ticket固有の新規設定を増やさず、I1の直接ValidationでTestを継続確認する。
+- これは作業途中のCI修正であり、外部Blockerとして扱わず`IN_PROGRESS`を維持する。
 
 ## Coordinator受入確認（2026-09-02）
 
