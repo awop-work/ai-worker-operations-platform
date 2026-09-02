@@ -115,6 +115,8 @@ Worker/Hostの結果はTicket statusと分離する。
 
 Runtime phaseの`ASSIGNED / RUNNING / REVIEW / CLOSED`はattempt lifecycleだけを表し、Ticket statusではない。
 
+Runtimeの`BUSY`／`RUNNING`およびHostの`RUNNING`は、割当またはHost稼働状態だけを示し、Codex execの開始・継続を保証しない。Workerが実際に実行中と判断する前に、attempt artifact／Reportと、必要に応じてHost・paneの実状態を突合する。Codex exec開始前のpreflight失敗はHost／attemptのretry可能な結果として回収し、Ticketを`IN_PROGRESS`のままretry条件を再評価する。
+
 ## Dispatch
 
 READY化とDispatchの実行時に、利用者へコマンド実行許可を都度確認しない。Coordinatorは下記のGateとTransport状態を自ら確認し、成立していれば連続して実行する。OS／sandboxが技術的に追加承認を強制する場合だけ、その仕組みに従う。

@@ -1,6 +1,6 @@
 # AWOP-07-01-C1: Conflict Snapshot読取
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.2、10.3、10.7
@@ -22,10 +22,10 @@ Task、Map、Queue、Claim、Reservationの現在Revisionを一つのVersion固�
 
 ## 対象
 
-- [ ] C0のSchemaへ各DomainのVersion付きRecordを読み込む
-- [ ] 基準Commit、Task Contract Version、Map Versionを固定する
-- [ ] Queue、Claim、Reservation revisionを同じSnapshotへ関連付ける
-- [ ] 判定後に現在Revisionとの差分を比較できる参照を保持する
+- [x] C0のSchemaへ各DomainのVersion付きRecordを読み込む
+- [x] 基準Commit、Task Contract Version、Map Versionを固定する
+- [x] Queue、Claim、Reservation revisionを同じSnapshotへ関連付ける
+- [x] 判定後に現在Revisionとの差分を比較できる参照を保持する
 
 ## 対象外
 
@@ -34,14 +34,14 @@ Task、Map、Queue、Claim、Reservationの現在Revisionを一つのVersion固�
 
 ## 受け入れ条件
 
-- [ ] 一つのSnapshotから使用した全入力Versionを追跡できる
-- [ ] 必須Versionが取得できない場合は判定入力を作らない
-- [ ] 判定後の更新をSnapshotと比較できる
+- [x] 一つのSnapshotから使用した全入力Versionを追跡できる
+- [x] 必須Versionが取得できない場合は判定入力を作らない
+- [x] 判定後の更新をSnapshotと比較できる
 
 ## 検証
 
-- [ ] DB Integration Test
-- [ ] 欠損Versionと更新競合の否定Test
+- [x] DB Integration Test
+- [x] 欠損Versionと更新競合の否定Test
 
 ## Coordinator開始ゲート（2026-09-02）
 

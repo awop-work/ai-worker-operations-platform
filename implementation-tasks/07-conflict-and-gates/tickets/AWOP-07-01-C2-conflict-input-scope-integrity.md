@@ -1,6 +1,6 @@
 # AWOP-07-01-C2: Conflict入力Project Scope整合
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.2、10.3、10.7
@@ -11,6 +11,22 @@
 ## 目的
 
 Conflict入力内のNode、Task、Evidence、Repositoryが同じProject境界に属することを検査し、不整合入力を判定前に拒否する。
+
+## Write Scope
+
+- `src/control-server/conflict/conflict-input.ts`
+- `src/control-server/conflict/conflict-snapshot.ts`
+- `tests/unit/awop-07-01-conflict-input.test.ts`
+- `tests/integration/awop-07-01-conflict-input-scope.test.ts`
+- `implementation-tasks/summaries/AWOP-07-01-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+Prisma Schema／Migration、Conflict判定規則、Decision永続化・適用、API、既存Domainの業務処理、`package.json`、Ticket statusは変更しない。C2はC0／C1の入力・Snapshot契約を再利用し、Project内参照の関係検証と安全な拒否だけを所有する。
+
+## Coordinator開始ゲート（2026-09-02）
+
+- AWOP-07-01-C0とAWOP-07-01-C1は`DONE`で、入力Schema／canonical hashとProject-scoped Snapshot読取を利用できる。
+- C2は同一ProjectのRepository、Task、Map Node／Version、Evidenceの関係検証と、削除済み／欠損参照の判定前拒否を実装する。Conflictの意味判定やDecision適用は追加しない。
+- 検証は専用local `awop_test` PostgreSQLと安全なSynthetic Fixtureだけを使い、staging／外部Resource／Credential／実データを要求しない。未成立の参照は部分的な入力やhashへ変換せず安全に失敗させる。
 
 ## 対象
 
