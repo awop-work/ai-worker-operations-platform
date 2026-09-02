@@ -326,7 +326,11 @@ type Harness = Readonly<{
   collection: ReturnType<typeof createRequestRoute>;
   item: ReturnType<typeof createRequestItemRoute>;
   conversation: ReturnType<typeof createRequestConversationRoute>;
-  addPrincipal(userId: string, roleKey?: "MEMBER" | "PROJECT_ADMIN"): string;
+  addPrincipal(
+    userId: string,
+    roleKey?: "MEMBER" | "PROJECT_ADMIN" | "VIEWER",
+  ): string;
+  setRequestCreateEnabled(userId: string, enabled: boolean): void;
 }>;
 
 function fakePrismaClient(): PrismaClient {
@@ -355,7 +359,8 @@ function createHarness(): Harness {
   const repository = new MemoryRequestRepository();
   const audits = new RecordingAuditPort();
   const principals = new Map<string, ProjectAuthorizationSession>();
-  const roles = new Map<string, "MEMBER" | "PROJECT_ADMIN">();
+  const roles = new Map<string, "MEMBER" | "PROJECT_ADMIN" | "VIEWER">();
+  const requestCreateEnabled = new Map<string, boolean>();
   const api = createRequestApi(fakePrismaClient(), {
     now: () => cloneDate(fixedNow),
     requestIdFactory: () => "generated-request",
@@ -367,10 +372,11 @@ function createHarness(): Harness {
 
   const addPrincipal = (
     userId: string,
-    roleKey: "MEMBER" | "PROJECT_ADMIN" = "MEMBER",
+    roleKey: "MEMBER" | "PROJECT_ADMIN" | "VIEWER" = "MEMBER",
   ): string => {
     principals.set(userId, makeSession(userId));
     roles.set(userId, roleKey);
+    requestCreateEnabled.set(userId, roleKey !== "VIEWER");
     return `material-${userId}`;
   };
   const materials = new Map<string, string>();
@@ -395,15 +401,29 @@ function createHarness(): Harness {
     ): Promise<ProjectAuthorizationDecision> => {
       const scopedProjectId = input.projectId as string;
       const session = principals.get(input.session.userId);
-      if (session === undefined) return { outcome: "DENIED" };
+      const roleKey = roles.get(input.session.userId);
+      const operationKey =
+        input.operationKey === "PROJECT_VIEW" ||
+        input.operationKey === "REQUEST_CREATE"
+          ? input.operationKey
+          : null;
+      if (session === undefined || roleKey === undefined || operationKey === null) {
+        return { outcome: "DENIED" };
+      }
+      if (
+        operationKey === "REQUEST_CREATE" &&
+        requestCreateEnabled.get(session.userId) !== true
+      ) {
+        return { outcome: "DENIED" };
+      }
       const context = createProjectContext(scopedProjectId);
       return {
         outcome: "ALLOWED",
         projectContext: context,
         projectId: scopedProjectId as ProjectContext["projectId"],
         userId: session.userId,
-        roleKey: roles.get(session.userId) ?? "MEMBER",
-        operationKey: "REQUEST_CREATE",
+        roleKey,
+        operationKey,
         permissionVersion: 0,
       };
     },
@@ -425,6 +445,9 @@ function createHarness(): Harness {
       const material = addPrincipal(userId, roleKey);
       materials.set(userId, material);
       return material;
+    },
+    setRequestCreateEnabled: (userId, enabled) => {
+      requestCreateEnabled.set(userId, enabled);
     },
   });
 }
@@ -484,6 +507,14 @@ async function jsonBody(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 
+function requestIdFrom(body: Record<string, unknown>): string {
+  const requestId = body.requestId;
+  if (typeof requestId !== "string") {
+    throw new Error("Request response did not contain a generated ID.");
+  }
+  return requestId;
+}
+
 test("Requester can create and read only their pre-approval Request", async () => {
   const harness = createHarness();
   const material = harness.addPrincipal("requester-create");
@@ -493,22 +524,25 @@ test("Requester can create and read only their pre-approval Request", async () =
       "POST",
       harness.projectId,
       undefined,
-      { requestId: "request-create" },
+      {},
       true,
     ),
     projectContext(harness.projectId),
   );
   assert.equal(created.status, 201);
-  assert.equal((await jsonBody(created)).status, "REQUEST_INTAKE");
+  const createdBody = await jsonBody(created);
+  assert.equal(createdBody.status, "REQUEST_INTAKE");
+  const requestId = requestIdFrom(createdBody);
+  assert.equal(requestId, "generated-request");
 
   const read = await harness.item.GET(
     routeRequest(
       material,
       "GET",
       harness.projectId,
-      "request-create",
+      requestId,
     ),
-    requestContext(harness.projectId, "request-create"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(read.status, 200);
   const body = await jsonBody(read);
@@ -525,12 +559,13 @@ test("other users, admins, and other Projects receive the same not-found respons
       "POST",
       harness.projectId,
       undefined,
-      { requestId: "request-private" },
+      {},
       true,
     ),
     projectContext(harness.projectId),
   );
   assert.equal(created.status, 201);
+  const requestId = requestIdFrom(await jsonBody(created));
 
   const denied = [];
   for (const material of [
@@ -542,9 +577,9 @@ test("other users, admins, and other Projects receive the same not-found respons
         material,
         "GET",
         harness.projectId,
-        "request-private",
+        requestId,
       ),
-      requestContext(harness.projectId, "request-private"),
+      requestContext(harness.projectId, requestId),
     );
     denied.push({ status: response.status, body: await jsonBody(response) });
   }
@@ -553,9 +588,9 @@ test("other users, admins, and other Projects receive the same not-found respons
       ownerMaterial,
       "GET",
       harness.otherProjectId,
-      "request-private",
+      requestId,
     ),
-    requestContext(harness.otherProjectId, "request-private"),
+    requestContext(harness.otherProjectId, requestId),
   );
   denied.push({ status: crossProject.status, body: await jsonBody(crossProject) });
 
@@ -564,6 +599,195 @@ test("other users, admins, and other Projects receive the same not-found respons
     { status: 404, body: { error: "REQUEST_NOT_FOUND" } },
     { status: 404, body: { error: "REQUEST_NOT_FOUND" } },
   ]);
+});
+
+test("public IDs are server-owned and cross-Project ID guesses have no existence signal", async () => {
+  const harness = createHarness();
+  const material = harness.addPrincipal("caller-id-owner");
+  const callerRequestId = "caller-specified-request";
+
+  await harness.api.create({
+    projectContext: createProjectContext(harness.otherProjectId),
+    requesterUserId: "caller-id-owner",
+    restoreGeneration: 0n,
+    requestId: callerRequestId,
+  });
+
+  const crossProjectRead = await harness.item.GET(
+    routeRequest(material, "GET", harness.projectId, callerRequestId),
+    requestContext(harness.projectId, callerRequestId),
+  );
+  const absentRead = await harness.item.GET(
+    routeRequest(material, "GET", harness.projectId, "caller-specified-absent"),
+    requestContext(harness.projectId, "caller-specified-absent"),
+  );
+  const readGuessResponses = await Promise.all(
+    [crossProjectRead, absentRead].map(async (response) => ({
+      status: response.status,
+      body: await jsonBody(response),
+    })),
+  );
+  assert.deepEqual(readGuessResponses, [
+    { status: 404, body: { error: "REQUEST_NOT_FOUND" } },
+    { status: 404, body: { error: "REQUEST_NOT_FOUND" } },
+  ]);
+
+  const crossProjectGuess = await harness.collection.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      undefined,
+      { requestId: callerRequestId },
+      true,
+    ),
+    projectContext(harness.projectId),
+  );
+  const absentIdGuess = await harness.collection.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      undefined,
+      { requestId: "caller-specified-absent" },
+      true,
+    ),
+    projectContext(harness.projectId),
+  );
+  const guessResponses = await Promise.all(
+    [crossProjectGuess, absentIdGuess].map(async (response) => ({
+      status: response.status,
+      body: await jsonBody(response),
+    })),
+  );
+  assert.deepEqual(
+    guessResponses,
+    [
+      {
+        status: 400,
+        body: { error: "REQUEST_REQUEST_INVALID" },
+      },
+      {
+        status: 400,
+        body: { error: "REQUEST_REQUEST_INVALID" },
+      },
+    ],
+  );
+
+  const created = await harness.collection.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      undefined,
+      {},
+      true,
+    ),
+    projectContext(harness.projectId),
+  );
+  assert.equal(created.status, 201);
+  const requestId = requestIdFrom(await jsonBody(created));
+
+  const callerMessageId = await harness.conversation.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      requestId,
+      {
+        messageKind: "QUESTION",
+        body: "A caller-chosen message ID must be rejected.",
+        conversationMessageId: "caller-specified-message",
+      },
+      true,
+    ),
+    requestContext(harness.projectId, requestId),
+  );
+  assert.equal(callerMessageId.status, 400);
+  assert.deepEqual(await jsonBody(callerMessageId), {
+    error: "REQUEST_REQUEST_INVALID",
+  });
+
+  const generatedMessage = await harness.conversation.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      requestId,
+      { messageKind: "QUESTION", body: "Use the generated message ID." },
+      true,
+    ),
+    requestContext(harness.projectId, requestId),
+  );
+  assert.equal(generatedMessage.status, 201);
+  assert.equal(
+    (await jsonBody(generatedMessage)).conversationMessageId,
+    "generated-message",
+  );
+});
+
+test("PROJECT_VIEW reads remain available when REQUEST_CREATE is disabled", async () => {
+  const harness = createHarness();
+  const material = harness.addPrincipal("read-only-requester");
+  const created = await harness.collection.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      undefined,
+      {},
+      true,
+    ),
+    projectContext(harness.projectId),
+  );
+  assert.equal(created.status, 201);
+  const requestId = requestIdFrom(await jsonBody(created));
+
+  const appended = await harness.conversation.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      requestId,
+      { messageKind: "QUESTION", body: "Private message" },
+      true,
+    ),
+    requestContext(harness.projectId, requestId),
+  );
+  assert.equal(appended.status, 201);
+  harness.setRequestCreateEnabled("read-only-requester", false);
+
+  const requestRead = await harness.item.GET(
+    routeRequest(material, "GET", harness.projectId, requestId),
+    requestContext(harness.projectId, requestId),
+  );
+  assert.equal(requestRead.status, 200);
+
+  const conversationRead = await harness.conversation.GET(
+    routeRequest(material, "GET", harness.projectId, requestId),
+    requestContext(harness.projectId, requestId),
+  );
+  assert.equal(conversationRead.status, 200);
+  assert.equal(
+    (await jsonBody(conversationRead)).messages instanceof Array,
+    true,
+  );
+
+  const deniedMutation = await harness.conversation.POST(
+    routeRequest(
+      material,
+      "POST",
+      harness.projectId,
+      requestId,
+      { messageKind: "ANSWER", body: "A disabled requester cannot answer." },
+      true,
+    ),
+    requestContext(harness.projectId, requestId),
+  );
+  assert.equal(deniedMutation.status, 404);
+  assert.deepEqual(await jsonBody(deniedMutation), {
+    error: "REQUEST_NOT_FOUND",
+  });
 });
 
 test("Conversation remains requester-only and does not expose a generic Project list", async () => {
@@ -575,23 +799,24 @@ test("Conversation remains requester-only and does not expose a generic Project 
       "POST",
       harness.projectId,
       undefined,
-      { requestId: "request-conversation" },
+      {},
       true,
     ),
     projectContext(harness.projectId),
   );
   assert.equal(created.status, 201);
+  const requestId = requestIdFrom(await jsonBody(created));
 
   const message = await harness.conversation.POST(
     routeRequest(
       ownerMaterial,
       "POST",
       harness.projectId,
-      "request-conversation",
+      requestId,
       { messageKind: "QUESTION", body: "What is the expected result?" },
       true,
     ),
-    requestContext(harness.projectId, "request-conversation"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(message.status, 201);
   assert.equal((await jsonBody(message)).sequence, "0");
@@ -601,15 +826,15 @@ test("Conversation remains requester-only and does not expose a generic Project 
       ownerMaterial,
       "GET",
       harness.projectId,
-      "request-conversation",
+      requestId,
     ),
-    requestContext(harness.projectId, "request-conversation"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(history.status, 200);
   assert.deepEqual((await jsonBody(history)).messages, [
     {
       conversationMessageId: "generated-message",
-      requestId: "request-conversation",
+      requestId,
       authorUserId: "conversation-owner",
       sequence: "0",
       messageKind: "QUESTION",
@@ -623,9 +848,9 @@ test("Conversation remains requester-only and does not expose a generic Project 
       harness.addPrincipal("conversation-other"),
       "GET",
       harness.projectId,
-      "request-conversation",
+      requestId,
     ),
-    requestContext(harness.projectId, "request-conversation"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(otherUser.status, 404);
   assert.deepEqual(await jsonBody(otherUser), {
@@ -642,24 +867,25 @@ test("state changes carry expected Version, stale updates conflict, and withdraw
       "POST",
       harness.projectId,
       undefined,
-      { requestId: "request-state" },
+      {},
       true,
     ),
     projectContext(harness.projectId),
   );
   assert.equal(created.status, 201);
-  harness.repository.seedAwaiting(harness.projectId, "request-state");
+  const requestId = requestIdFrom(await jsonBody(created));
+  harness.repository.seedAwaiting(harness.projectId, requestId);
 
   const clarified = await harness.item.PATCH(
     routeRequest(
       material,
       "PATCH",
       harness.projectId,
-      "request-state",
+      requestId,
       { expectedVersion: 0, toStatus: "CLARIFYING" },
       true,
     ),
-    requestContext(harness.projectId, "request-state"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(clarified.status, 200);
   assert.equal((await jsonBody(clarified)).version, 1);
@@ -669,11 +895,11 @@ test("state changes carry expected Version, stale updates conflict, and withdraw
       material,
       "PATCH",
       harness.projectId,
-      "request-state",
+      requestId,
       { expectedVersion: 0, toStatus: "CLARIFYING" },
       true,
     ),
-    requestContext(harness.projectId, "request-state"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(stale.status, 409);
   assert.deepEqual(await jsonBody(stale), {
@@ -685,11 +911,11 @@ test("state changes carry expected Version, stale updates conflict, and withdraw
       material,
       "DELETE",
       harness.projectId,
-      "request-state",
+      requestId,
       { expectedVersion: 1 },
       true,
     ),
-    requestContext(harness.projectId, "request-state"),
+    requestContext(harness.projectId, requestId),
   );
   assert.equal(withdrawn.status, 200);
   assert.equal((await jsonBody(withdrawn)).status, "WITHDRAWN");
@@ -700,11 +926,11 @@ test("state changes carry expected Version, stale updates conflict, and withdraw
         material,
         "PATCH",
         harness.projectId,
-        "request-state",
+        requestId,
         { expectedVersion: 2, toStatus },
         true,
       ),
-      requestContext(harness.projectId, "request-state"),
+      requestContext(harness.projectId, requestId),
     );
     assert.equal(afterWithdrawal.status, 409);
     assert.deepEqual(await jsonBody(afterWithdrawal), {

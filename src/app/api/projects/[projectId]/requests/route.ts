@@ -8,6 +8,8 @@ import type {
   ProjectAuthorizationRequest,
   ProjectAuthorizationSession,
 } from "@/src/control-server/authorization/project-authorization";
+import type { ProjectOperation } from
+  "@/src/control-server/authorization/role-permissions-contract";
 import {
   isRequestPreApprovalStatus,
   isRequestStatus,
@@ -426,10 +428,16 @@ type AuthorizedProject = Readonly<{
   projectContext: ProjectContext;
 }>;
 
-export async function authorizeRequesterProject(
+type RequestRouteOperation = Extract<
+  ProjectOperation,
+  "PROJECT_VIEW" | "REQUEST_CREATE"
+>;
+
+async function authorizeProjectOperation(
   session: ProjectAuthorizationSession,
   projectId: string,
   authorize: RequestRouteDependencies["authorize"],
+  operationKey: RequestRouteOperation,
   hideDenied: boolean,
 ): Promise<AuthorizedProject | Readonly<{ response: Response }>> {
   let decision: ProjectAuthorizationDecision;
@@ -437,7 +445,7 @@ export async function authorizeRequesterProject(
     decision = await authorize({
       session,
       projectId,
-      operationKey: "REQUEST_CREATE",
+      operationKey,
     });
   } catch {
     return { response: requestUnavailableResponse() };
@@ -456,7 +464,7 @@ export async function authorizeRequesterProject(
     decision.projectContext.projectId !== projectId ||
     decision.projectId !== projectId ||
     decision.userId !== session.userId ||
-    decision.operationKey !== "REQUEST_CREATE" ||
+    decision.operationKey !== operationKey ||
     !Number.isSafeInteger(decision.permissionVersion) ||
     decision.permissionVersion < 0
   ) {
@@ -469,7 +477,78 @@ export async function authorizeRequesterProject(
   });
 }
 
+export async function authorizeRequesterProject(
+  session: ProjectAuthorizationSession,
+  projectId: string,
+  authorize: RequestRouteDependencies["authorize"],
+  hideDenied: boolean,
+): Promise<AuthorizedProject | Readonly<{ response: Response }>> {
+  return authorizeProjectOperation(
+    session,
+    projectId,
+    authorize,
+    "REQUEST_CREATE",
+    hideDenied,
+  );
+}
+
+export async function authorizeProjectViewer(
+  session: ProjectAuthorizationSession,
+  projectId: string,
+  authorize: RequestRouteDependencies["authorize"],
+  hideDenied: boolean,
+): Promise<AuthorizedProject | Readonly<{ response: Response }>> {
+  return authorizeProjectOperation(
+    session,
+    projectId,
+    authorize,
+    "PROJECT_VIEW",
+    hideDenied,
+  );
+}
+
 export async function readAuthorizedRequestTarget(
+  request: Request,
+  context: RequestItemRouteContext,
+  dependencies: RequestRouteDependencies,
+): Promise<
+  | Readonly<{
+      projectId: string;
+      requestId: string;
+      session: ProjectAuthorizationSession;
+      projectContext: ProjectContext;
+    }>
+  | Readonly<{ response: Response }>
+> {
+  const target = await readProjectAndRequestIdParams(context);
+  if (target === null) return { response: requestInvalidResponse() };
+
+  const authenticated = await authenticateRequest(request, dependencies);
+  if ("response" in authenticated) {
+    return {
+      response:
+        authenticated.response.status === 503
+          ? authenticated.response
+          : requestNotFoundResponse(),
+    };
+  }
+
+  const authorized = await authorizeProjectViewer(
+    authenticated.session,
+    target.projectId,
+    dependencies.authorize,
+    true,
+  );
+  if ("response" in authorized) return authorized;
+
+  return Object.freeze({
+    ...target,
+    session: authenticated.session,
+    projectContext: authorized.projectContext,
+  });
+}
+
+export async function readAuthorizedRequesterTarget(
   request: Request,
   context: RequestItemRouteContext,
   dependencies: RequestRouteDependencies,
@@ -842,12 +921,10 @@ export async function readProductionRequestRouteDependencies(): Promise<
   }
 }
 
-function parseCreateBody(value: unknown): Readonly<{ requestId?: string }> | null {
-  if (!isPlainRecord(value)) return null;
-  if (hasExactDataKeys(value, [])) return Object.freeze({});
-  if (!hasExactDataKeys(value, ["requestId"])) return null;
-  const requestId = parseRequestId(readDataProperty(value, "requestId"));
-  return requestId === null ? null : Object.freeze({ requestId });
+function parseCreateBody(value: unknown): boolean {
+  // Request IDs are server-owned; the public create body intentionally has no
+  // identifier field.
+  return isPlainRecord(value) && hasExactDataKeys(value, []);
 }
 
 async function handlePost(
@@ -864,8 +941,9 @@ async function handlePost(
   const authenticated = await authenticateRequest(request, dependencies);
   if ("response" in authenticated) return authenticated.response;
 
-  const body = parseCreateBody(await readRequestJson(request));
-  if (body === null) return requestInvalidResponse();
+  if (!parseCreateBody(await readRequestJson(request))) {
+    return requestInvalidResponse();
+  }
 
   const authorized = await authorizeRequesterProject(
     authenticated.session,
@@ -886,7 +964,6 @@ async function handlePost(
       projectContext: authorized.projectContext,
       requesterUserId: authenticated.session.userId,
       restoreGeneration,
-      ...(body.requestId === undefined ? {} : { requestId: body.requestId }),
     });
   } catch (error: unknown) {
     return requestApiErrorResponse(error);

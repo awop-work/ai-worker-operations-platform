@@ -1,6 +1,6 @@
 # AWOP-03-01-D1: 非公開Conversation・認可・Audit結合
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.1〜6.3

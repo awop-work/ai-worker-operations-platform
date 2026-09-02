@@ -7,6 +7,7 @@ import type { RequestRecord } from
 import {
   requestApiErrorResponse,
   readAuthorizedRequestTarget,
+  readAuthorizedRequesterTarget,
   readDataProperty,
   readRequestJson,
   readProjectAndRequestIdParams,
@@ -135,7 +136,7 @@ async function handlePatch(
   const body = parseTransitionBody(await readRequestJson(request));
   if (body === null) return requestInvalidResponse();
 
-  const target = await readAuthorizedRequestTarget(
+  const target = await readAuthorizedRequesterTarget(
     request,
     context,
     dependencies,
@@ -183,7 +184,7 @@ async function handleDelete(
   const body = parseWithdrawBody(await readRequestJson(request));
   if (body === null) return requestInvalidResponse();
 
-  const target = await readAuthorizedRequestTarget(
+  const target = await readAuthorizedRequesterTarget(
     request,
     context,
     dependencies,
