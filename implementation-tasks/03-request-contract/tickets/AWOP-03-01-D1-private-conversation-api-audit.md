@@ -1,6 +1,6 @@
 # AWOP-03-01-D1: 非公開Conversation・認可・Audit結合
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.1〜6.3
@@ -60,3 +60,11 @@ D0の状態・永続化契約を正本とし、API側へ別の状態判定を複
 - AWOP-02-07親のAcceptanceはBrowser／Runner／Queue／Artifactをまとめて閉じる集約Gateであり、本TicketのRequester向けBrowser API開始条件とは分離する。D2／D3の未受入部分を本Ticketへ実装しない。
 - Browser Session、Membership、Project Scopeは受入済みの既存契約を使う。Runner Credential、Queue、Artifact、親Acceptance未確認の境界はMockへ置き、未確認範囲をSummaryへ記録する。
 - Request状態、Conversation分離、期待Version、取下げ終端性はD0のRepository契約を唯一の状態判定として利用し、API側で複製しない。
+
+## Coordinatorレビュー再開（2026-09-03）
+
+- PR #69のレビューを要件03 §6.3、要件02 §4.3／4.5、D0永続化契約と照合した結果、公開APIのcaller指定IDと、参照経路まで`REQUEST_CREATE`へ依存する認可に仕様矛盾があるため、受入判定を再開する。
+- 公開Request／Conversation APIはserver-owned IDを生成し、caller指定の`requestId`／`conversationMessageId`を受け付けない。内部Test用のfactoryまたはAPI注入境界は維持してよいが、公開wireへ露出させない。
+- 既存Request／ConversationのGETは、既存のProject閲覧権限とRequester ownershipを使う。作成・状態変更・取下げ・回答の権限は、現行Permission catalogの`REQUEST_CREATE`を使うことを明示し、読み取りと混同しない。共有認可catalogへ新しいOperationを追加しない。
+- 回帰Testとして、別Projectに存在するIDのcaller指定が存在差を返さないこと、`REQUEST_CREATE`無効でも本人の非公開Request／Conversationを読めること、他Userには引き続き存在を返さないことを固定する。
+- `implementation-tasks/EXECUTION_ORDER.md`の兄弟PR状態に関するSnapshot整合はCoordinatorが別途修正する。Workerは正式TicketのWrite Scope外へ広げない。
