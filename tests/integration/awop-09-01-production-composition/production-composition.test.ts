@@ -289,6 +289,7 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     authenticate,
     authorize,
     search,
+    resolveVisibility: async () => true,
     read,
   };
   const ownerClient = {
@@ -402,7 +403,6 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
         {
           auditEventId: "audit-bridge",
           projectId: "project-a",
-          sequence: "1",
           actorKind: "USER",
           actorId: "user-a",
           subjectKind: "REQUEST",
@@ -428,7 +428,6 @@ test("process-owned Composition publishes Request and Audit routes", async () =>
     assert.deepEqual(await auditReadResponse.json(), {
       auditEventId: "audit-bridge",
       projectId: "project-a",
-      sequence: "1",
       actorKind: "USER",
       actorId: "user-a",
       subjectKind: "REQUEST",
