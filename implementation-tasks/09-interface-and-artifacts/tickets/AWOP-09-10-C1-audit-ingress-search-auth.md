@@ -35,14 +35,14 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 
 ## 対象
 
-- [ ] 認可拒否、Credential失効、Git操作、Artifact共有、Cancelを含む必須Eventを受け付ける
-- [ ] Domain入力をC0共通Schemaへ正規化する
-- [ ] Project権限付きのAudit検索を実装する
-- [ ] Audit詳細取得で対象ProjectとEntityの存在を秘匿する
-- [ ] 検索に必要なIndex利用と絞り込み条件を検証する
-- [ ] Domain Event入力からSecret、Token、Raw Payloadを除外する
-- [ ] B-04のArtifact lifecycle Event（予定化、解除、成功、失敗、再試行）を正規化して受け付ける
-- [ ] 添付本体削除後の必須MetadataとAudit EventをProject Scope付きで検索できる
+- [x] 認可拒否、Credential失効、Git操作、Artifact共有、Cancelを含む必須Eventを受け付ける
+- [x] Domain入力をC0共通Schemaへ正規化する
+- [x] Project権限付きのAudit検索を実装する
+- [x] Audit詳細取得で対象ProjectとEntityの存在を秘匿する
+- [x] 検索に必要なIndex利用と絞り込み条件を検証する
+- [x] Domain Event入力からSecret、Token、Raw Payloadを除外する
+- [x] B-04のArtifact lifecycle Event（予定化、解除、成功、失敗、再試行）を正規化して受け付ける
+- [x] 添付本体削除後の必須MetadataとAudit EventをProject Scope付きで検索できる
 
 ## 対象外
 
@@ -54,18 +54,18 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 
 ## 受け入れ条件
 
-- [ ] 要件16.4の必須Eventを共通Schemaで追跡できる
-- [ ] 他ProjectのAuditと対象Entityの存在を取得できない
-- [ ] 検索・詳細取得がProject権限を必須とする
-- [ ] Secret、Token、Raw Payloadを記録しない
-- [ ] B-04 lifecycle AuditをProject存続中保持し、未定義のDownload／Exportや復元UIを検索・詳細画面へ追加しない
+- [x] 要件16.4の必須Eventを共通Schemaで追跡できる
+- [x] 他ProjectのAuditと対象Entityの存在を取得できない
+- [x] 検索・詳細取得がProject権限を必須とする
+- [x] Secret、Token、Raw Payloadを記録しない
+- [x] B-04 lifecycle AuditをProject存続中保持し、未定義のDownload／Exportや復元UIを検索・詳細画面へ追加しない
 
 ## 検証
 
-- [ ] 必須Eventの契約Test
-- [ ] Project Scope付き検索のIntegration Test
-- [ ] 他Project、未認可User、Secret／Raw Payloadの否定Test
-- [ ] B-04 lifecycle Event、削除後Metadata、Project存続中保持のIntegration Test
+- [x] 必須Eventの契約Test
+- [x] Project Scope付き検索のIntegration Test
+- [x] 他Project、未認可User、Secret／Raw Payloadの否定Test
+- [x] B-04 lifecycle Event、削除後Metadata、Project存続中保持のIntegration Test
 
 ## Coordinator PR CI再開（2026-09-02）
 
@@ -83,3 +83,9 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - AWOP-02-07親のAcceptanceはBrowser／Runner／Queue／Artifactをまとめて閉じる集約Gateであり、C0共通Audit契約と受入済みBrowser Project Scopeを使う本C1のIngress／検索境界の開始を止めない。
 - 未受入のAWOP-02-07-D2／D3、Domain側のAudit発火元、Runner Credential／Transport wireは、注入Portまたは固定Fixtureで検証する。C1でCredentialをmint・再認証せず、Queue／Artifactの未受入実装を追加しない。
 - Audit EventはC0の共通Schema・安全Metadata・B-04 lifecycle分類へ正規化し、検索・詳細取得はProject Scope認可を先に行って未認可Project／Entityの存在を秘匿する。
+
+## Coordinator受入確認（2026-09-03）
+
+- attempt-01、attempt-03、attempt-04のWorker Summaryと実差分を照合し、Write Scope内の実装、Acceptance Criteria、局所Validationを確認した。
+- PR #71の更新後Headで、Lint、Unit Test、Typecheck、Buildがすべて成功した（CI run 492）。
+- 上記により、本TicketをDONEへ遷移させる。
