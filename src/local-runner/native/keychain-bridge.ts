@@ -1,6 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import {
+  KEYCHAIN_ITEM_SERVICE,
+  isDeviceCredential,
+} from "@/src/local-runner/credential-contract.js";
+
 export const NATIVE_KEYCHAIN_BRIDGE_PATH = fileURLToPath(
   new URL("./keychain-bridge", import.meta.url),
 );
@@ -14,14 +19,12 @@ export type NativeKeychainRequest = Readonly<
       operation: "save" | "update";
       service: string;
       account: string;
-      keychainPath: string;
       credential: string;
     }
   | {
       operation: "get" | "delete";
       service: string;
       account: string;
-      keychainPath: string;
     }
 >;
 
@@ -82,6 +85,59 @@ function readOwnValue(
   }
 }
 
+function isSafeAccount(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 1024 &&
+    value === value.trim() &&
+    !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value) &&
+    value.startsWith("runner:") &&
+    value.includes(":origin:")
+  );
+}
+
+function parseNativeRequest(value: unknown): NativeKeychainRequest | undefined {
+  if (!isPlainRecord(value)) {
+    return undefined;
+  }
+
+  const operation = readOwnValue(value, "operation");
+  const service = readOwnValue(value, "service");
+  const account = readOwnValue(value, "account");
+  if (
+    (operation !== "save" &&
+      operation !== "get" &&
+      operation !== "update" &&
+      operation !== "delete") ||
+    service !== KEYCHAIN_ITEM_SERVICE ||
+    !isSafeAccount(account)
+  ) {
+    return undefined;
+  }
+
+  if (operation === "save" || operation === "update") {
+    if (
+      !hasOnlyKeys(value, ["operation", "service", "account", "credential"])
+    ) {
+      return undefined;
+    }
+    const credential = readOwnValue(value, "credential");
+    return isDeviceCredential(credential)
+      ? Object.freeze({
+          operation,
+          service,
+          account,
+          credential,
+        })
+      : undefined;
+  }
+
+  return hasOnlyKeys(value, ["operation", "service", "account"])
+    ? Object.freeze({ operation, service, account })
+    : undefined;
+}
+
 function parseBridgeResponse(value: unknown): NativeKeychainBridgeResult {
   if (!isPlainRecord(value)) {
     return unavailableResult();
@@ -116,29 +172,27 @@ function parseBridgeResponse(value: unknown): NativeKeychainBridgeResult {
 }
 
 /**
- * Runs the bundled Security.framework bridge. The executable receives no
- * argv and no inherited environment; the request is sent only over stdin.
- * The bridge writes a small, stable response to stdout and never emits OS
- * diagnostics.
+ * Runs the fixed native bridge for the signed Runner Host component. The
+ * executable receives no argv and no inherited environment; the request is
+ * sent only over stdin. The bridge fixes Data Protection Keychain access and
+ * has no request field for a keychain path or access group. It writes a small,
+ * stable response to stdout and never emits OS diagnostics.
  */
-export class NativeKeychainBridgeProcess
-  implements NativeKeychainBridgeRunner
-{
-  readonly #executablePath: string;
-
-  constructor(executablePath = NATIVE_KEYCHAIN_BRIDGE_PATH) {
-    this.#executablePath = executablePath;
-  }
-
+export class NativeKeychainBridgeProcess implements NativeKeychainBridgeRunner {
   run(request: NativeKeychainRequest): NativeKeychainBridgeResult {
+    const parsedRequest = parseNativeRequest(request);
+    if (parsedRequest === undefined) {
+      return unavailableResult();
+    }
+
     let serialized: string;
     try {
-      serialized = JSON.stringify(request);
+      serialized = JSON.stringify(parsedRequest);
     } catch {
       return unavailableResult();
     }
 
-    const result = spawnSync(this.#executablePath, [], {
+    const result = spawnSync(NATIVE_KEYCHAIN_BRIDGE_PATH, [], {
       encoding: "utf8",
       env: EMPTY_BRIDGE_ENVIRONMENT,
       input: serialized,

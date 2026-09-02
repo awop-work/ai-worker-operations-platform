@@ -10,12 +10,12 @@ import {
   KEYCHAIN_OPERATION_OK,
   KeychainCredentialStore,
   KeychainCredentialStoreConfigurationError,
-  type SecurityCommandRunner,
 } from "@/src/local-runner/keychain-credential-store.js";
-import type {
-  NativeKeychainBridgeResult,
-  NativeKeychainBridgeRunner,
-  NativeKeychainRequest,
+import {
+  NativeKeychainBridgeProcess,
+  type NativeKeychainBridgeResult,
+  type NativeKeychainBridgeRunner,
+  type NativeKeychainRequest,
 } from "@/src/local-runner/native/keychain-bridge.js";
 
 const BINDING = parseServerIssuedRunnerBinding({
@@ -36,60 +36,6 @@ const OTHER_IDENTITY = createKeychainItemIdentity({
 });
 const CREDENTIAL_A = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const CREDENTIAL_B = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
-const LOGIN_KEYCHAIN_PATH =
-  "/Users/test/Library/Keychains/login.keychain-db";
-
-type Command = Readonly<{
-  args: readonly string[];
-}>;
-
-class FakeSecurityRunner implements SecurityCommandRunner {
-  readonly commands: Command[] = [];
-  loginKeychainPath = LOGIN_KEYCHAIN_PATH;
-  loginKeychainFailure:
-    | "unavailable"
-    | "malformed"
-    | "mismatch"
-    | "stderr"
-    | undefined;
-
-  run(args: readonly string[]) {
-    this.commands.push({ args: [...args] });
-    if (args[0] !== "login-keychain") {
-      return { exitCode: 1, stdout: "", stderr: "unknown command" };
-    }
-
-    if (this.loginKeychainFailure === "unavailable") {
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: "login keychain unavailable: operating system detail",
-      };
-    }
-    if (this.loginKeychainFailure === "malformed") {
-      return { exitCode: 0, stdout: "not-a-keychain\n", stderr: "" };
-    }
-    if (this.loginKeychainFailure === "mismatch") {
-      return {
-        exitCode: 0,
-        stdout: "/Users/test/Library/Keychains/other.keychain-db\n",
-        stderr: "",
-      };
-    }
-    if (this.loginKeychainFailure === "stderr") {
-      return {
-        exitCode: 0,
-        stdout: `${this.loginKeychainPath}\n`,
-        stderr: "unexpected operating system detail",
-      };
-    }
-    return {
-      exitCode: 0,
-      stdout: `${this.loginKeychainPath}\n`,
-      stderr: "",
-    };
-  }
-}
 
 class FakeNativeKeychainRunner implements NativeKeychainBridgeRunner {
   readonly requests: NativeKeychainRequest[] = [];
@@ -159,13 +105,12 @@ class FakeNativeKeychainRunner implements NativeKeychainBridgeRunner {
 }
 
 function store(
-  runner: FakeSecurityRunner,
   nativeRunner: FakeNativeKeychainRunner,
+  policy: typeof KEYCHAIN_ACCESS_POLICY = KEYCHAIN_ACCESS_POLICY,
 ): KeychainCredentialStore {
   return new KeychainCredentialStore(
     BINDING,
-    runner,
-    KEYCHAIN_ACCESS_POLICY,
+    policy,
     nativeRunner,
   );
 }
@@ -181,10 +126,18 @@ function assertFailure(
   });
 }
 
-function assertUsesResolvedLoginKeychain(
+function assertUsesDataProtectionKeychain(
   request: NativeKeychainRequest,
 ): void {
-  assert.equal(request.keychainPath, LOGIN_KEYCHAIN_PATH);
+  assert.equal("keychainPath" in request, false);
+  assert.equal("accessGroup" in request, false);
+  assert.equal("applicationIdentifier" in request, false);
+  assert.deepEqual(
+    Object.keys(request).sort(),
+    request.operation === "save" || request.operation === "update"
+      ? ["account", "credential", "operation", "service"]
+      : ["account", "operation", "service"],
+  );
 }
 
 function assertCredential(
@@ -197,10 +150,9 @@ function assertCredential(
   assert.equal(request.credential, credential);
 }
 
-test("save/get use the native bridge and never put the credential in CLI argv", () => {
-  const runner = new FakeSecurityRunner();
+test("save/get use the fixed Data Protection bridge boundary", () => {
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
 
   assert.deepEqual(keychain.save(IDENTITY, CREDENTIAL_A), {
     ok: true,
@@ -217,18 +169,14 @@ test("save/get use the native bridge and never put the credential in CLI argv", 
     ["save", "get"],
   );
   assertCredential(nativeRunner.requests[0] as NativeKeychainRequest, CREDENTIAL_A);
-  assert.equal(JSON.stringify(runner.commands).includes(CREDENTIAL_A), false);
-  assert.equal(runner.commands.length, 1);
-  assert.deepEqual(runner.commands[0]?.args, ["login-keychain", "-d", "user"]);
   for (const request of nativeRunner.requests) {
-    assertUsesResolvedLoginKeychain(request);
+    assertUsesDataProtectionKeychain(request);
   }
 });
 
 test("save does not overwrite an existing item", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
 
   assert.equal(keychain.save(IDENTITY, CREDENTIAL_A).ok, true);
   assertFailure(
@@ -240,13 +188,14 @@ test("save does not overwrite an existing item", () => {
     nativeRunner.requests.map(({ operation }) => operation),
     ["save", "save"],
   );
-  assert.equal(JSON.stringify(runner.commands).includes(CREDENTIAL_B), false);
+  for (const request of nativeRunner.requests) {
+    assertUsesDataProtectionKeychain(request);
+  }
 });
 
 test("update replaces the item with one atomic native operation", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
   nativeRunner.credential = CREDENTIAL_A;
 
   assert.deepEqual(keychain.update(IDENTITY, CREDENTIAL_B), {
@@ -259,13 +208,12 @@ test("update replaces the item with one atomic native operation", () => {
     ["update"],
   );
   assertCredential(nativeRunner.requests[0] as NativeKeychainRequest, CREDENTIAL_B);
-  assert.equal(JSON.stringify(runner.commands).includes(CREDENTIAL_B), false);
+  assertUsesDataProtectionKeychain(nativeRunner.requests[0] as NativeKeychainRequest);
 });
 
 test("update and delete never create or remove an item when it is missing", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
 
   assertFailure(
     keychain.update(IDENTITY, CREDENTIAL_B),
@@ -280,9 +228,8 @@ test("update and delete never create or remove an item when it is missing", () =
 });
 
 test("failed update preserves the previous credential and never deletes first", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
   nativeRunner.credential = CREDENTIAL_A;
   nativeRunner.failUpdateWithoutMutation = true;
 
@@ -301,10 +248,9 @@ test("failed update preserves the previous credential and never deletes first", 
   );
 });
 
-test("all CRUD requests use the resolved Login Keychain", () => {
-  const runner = new FakeSecurityRunner();
+test("all CRUD requests use the fixed Data Protection request shape", () => {
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
   nativeRunner.credential = CREDENTIAL_A;
 
   assert.equal(keychain.get(IDENTITY).ok, true);
@@ -316,15 +262,13 @@ test("all CRUD requests use the resolved Login Keychain", () => {
     ["get", "update", "delete"],
   );
   for (const request of nativeRunner.requests) {
-    assertUsesResolvedLoginKeychain(request);
-    assert.equal(request.keychainPath.includes("default"), false);
+    assertUsesDataProtectionKeychain(request);
   }
 });
 
 test("missing, locked, and access-denied states fail closed", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
 
   assertFailure(keychain.get(IDENTITY), "CREDENTIAL_NOT_FOUND");
   nativeRunner.failure = "locked";
@@ -334,9 +278,8 @@ test("missing, locked, and access-denied states fail closed", () => {
 });
 
 test("delete treats cleanup failure as failure and removes only after success", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
   nativeRunner.credential = CREDENTIAL_A;
   nativeRunner.failure = "cleanup";
 
@@ -351,9 +294,8 @@ test("delete treats cleanup failure as failure and removes only after success", 
 });
 
 test("wrong identity and malformed credential fail closed without a bridge request", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
   const wrongOwner = createKeychainItemIdentity({
     ...BINDING,
     ownerUserId: "other-owner",
@@ -371,9 +313,8 @@ test("wrong identity and malformed credential fail closed without a bridge reque
 });
 
 test("malformed bridge output and backend errors never expose values or OS details", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
 
   nativeRunner.failure = "malformed";
   const malformed = keychain.get(IDENTITY);
@@ -390,14 +331,12 @@ test("malformed bridge output and backend errors never expose values or OS detai
   assert.equal(JSON.stringify(failure).includes("credential, query"), false);
 });
 
-test("store rejects invalid policy and arbitrary runners", () => {
-  const runner = new FakeSecurityRunner();
+test("store rejects invalid Data Protection policy and arbitrary runners", () => {
   const nativeRunner = new FakeNativeKeychainRunner();
   assert.throws(
     () =>
       new KeychainCredentialStore(
         BINDING,
-        runner,
         {
           ...KEYCHAIN_ACCESS_POLICY,
           allowExport: true,
@@ -411,7 +350,6 @@ test("store rejects invalid policy and arbitrary runners", () => {
       new KeychainCredentialStore(
         BINDING,
         {},
-        KEYCHAIN_ACCESS_POLICY,
         nativeRunner,
       ),
     /Keychain is unavailable/u,
@@ -420,7 +358,6 @@ test("store rejects invalid policy and arbitrary runners", () => {
     () =>
       new KeychainCredentialStore(
         BINDING,
-        runner,
         KEYCHAIN_ACCESS_POLICY,
         {},
       ),
@@ -430,53 +367,31 @@ test("store rejects invalid policy and arbitrary runners", () => {
     () =>
       new KeychainCredentialStore(
         BINDING,
-        runner,
         {
           ...KEYCHAIN_ACCESS_POLICY,
-          keychain: "default",
+          keychain: "login",
         },
         nativeRunner,
       ),
     (error: unknown) => error instanceof KeychainCredentialStoreConfigurationError,
   );
-  assert.equal(runner.commands.length, 0);
 });
 
-test("Login Keychain resolution failure or mismatch stops without default fallback", () => {
-  for (const failure of [
-    "unavailable",
-    "malformed",
-    "mismatch",
-    "stderr",
-  ] as const) {
-    const runner = new FakeSecurityRunner();
-    const nativeRunner = new FakeNativeKeychainRunner();
-    runner.loginKeychainFailure = failure;
+test("native bridge rejects request-supplied keychain identity overrides", () => {
+  const bridge = new NativeKeychainBridgeProcess();
+  const request = {
+    operation: "get",
+    service: IDENTITY.service,
+    account: IDENTITY.account,
+    keychainPath: "legacy-keychain-path",
+  } as unknown as NativeKeychainRequest;
 
-    assert.throws(
-      () =>
-        new KeychainCredentialStore(
-          BINDING,
-          runner,
-          KEYCHAIN_ACCESS_POLICY,
-          nativeRunner,
-        ),
-      (error: unknown) =>
-        error instanceof KeychainCredentialStoreConfigurationError &&
-        error.message === "Runner Credential Keychain is unavailable.",
-    );
-    assert.equal(nativeRunner.requests.length, 0);
-    assert.equal(
-      runner.commands.some(({ args }) => args.includes("default")),
-      false,
-    );
-  }
+  assert.deepEqual(bridge.run(request), { status: "unavailable" });
 });
 
 test("item identity remains exact and scoped to the server binding", () => {
-  const runner = new FakeSecurityRunner();
   const nativeRunner = new FakeNativeKeychainRunner();
-  const keychain = store(runner, nativeRunner);
+  const keychain = store(nativeRunner);
   assertFailure(keychain.delete(OTHER_IDENTITY), "CREDENTIAL_UNAVAILABLE");
   assert.equal(nativeRunner.requests.length, 0);
   assert.equal(IDENTITY.account.includes(BINDING.runnerId), true);

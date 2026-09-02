@@ -184,3 +184,9 @@ Production Runnerの受領・Releaseは、未確認境界、配布実機Evidence
 P5のADRはこの判断を固定し、後続Ticketが解除Evidenceを受け取るまで安全側の判定を維持する。
 
 このADRは、未確認のOS境界や未承認の配布・時間値を採用済みの仕様へ変換しない。
+
+## 2026-09-02 設計追補：Data Protection Keychain
+
+開発中のため既存Login Keychain itemのMigration、Dual-read／write、後方互換は不要という明示承認を受けた。AWOP-05-03-D1-R6で、Runner Device Credentialの保存方式をData Protection Keychainへ切り替える方向を採用する。App Sandbox、同一macOSユーザー、User scope、iCloud同期なし、Exportなし、他ユーザー・System-wide daemon・root禁止、Credential非開示の境界は維持する。
+
+これは方式の方向とD1-R6のadapter設計を承認した記録であり、署名済みTarget、Entitlement、Provisioning Profile、Access identity、実macOS CRUD／Cleanupの成立Evidenceではない。Concreteな署名境界と実機EvidenceはAWOP-05-10およびD3で確定し、未確認または`UNAVAILABLE`の間はProduction Runnerを`DISABLED`／`RELEASE_BLOCKER`のまま維持する。

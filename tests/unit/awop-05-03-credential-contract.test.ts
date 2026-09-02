@@ -94,10 +94,18 @@ test("client context, Owner/Runner mixups, and non-canonical origins fail closed
   }
 });
 
-test("only the approved same-user Login Keychain policy is accepted", () => {
+test("only the approved same-user Data Protection Keychain policy is accepted", () => {
   assert.deepEqual(parseKeychainAccessPolicy(KEYCHAIN_ACCESS_POLICY), KEYCHAIN_ACCESS_POLICY);
+  assert.equal(KEYCHAIN_ACCESS_POLICY.keychain, "data-protection");
   assert.throws(
     () => parseKeychainAccessPolicy({ ...KEYCHAIN_ACCESS_POLICY, allowExport: true }),
+    (error) =>
+      error instanceof CredentialContractError &&
+      error.code === "CREDENTIAL_POLICY_REJECTED" &&
+      error.field === "policy",
+  );
+  assert.throws(
+    () => parseKeychainAccessPolicy({ ...KEYCHAIN_ACCESS_POLICY, keychain: "login" }),
     (error) =>
       error instanceof CredentialContractError &&
       error.code === "CREDENTIAL_POLICY_REJECTED" &&
