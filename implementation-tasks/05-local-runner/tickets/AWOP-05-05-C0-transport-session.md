@@ -1,6 +1,6 @@
 # AWOP-05-05-C0: Runner Transport・Session契約
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.3、8.4、8.6
@@ -58,18 +58,18 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 
 ## 対象
 
-- [ ] HTTPSまたはWSSのRunner接続を実装する
-- [ ] Schema Version交渉を実装する
-- [ ] 再接続ごとに新しいRunner Session IDを発行する
-- [ ] 旧SessionのCommandとResultを拒否する
-- [ ] Credential失効とProject権限喪失をSession境界へ反映する
-- [ ] Renewal replacementのdurable rotation transaction、非Secret handle、Keychain保存後のidempotent FinalizeをD2境界へ接続する
-- [ ] 再接続／currentnessで未完了rotation handleを返し、Finalize完了前のSession発行とDomain処理を拒否する
-- [ ] `PREPARED`／`PENDING_FINALIZE`を区別し、Keychain保存前のabortと、expiry／item消失／恒久失効時のterminal resolutionをD2境界へ接続する
-- [ ] Authorityの非同期ACKをD2のawait可能なPortへ接続し、同期blocking bridgeなしでFinalize／terminal resolution完了前の処理を拒否する
-- [ ] 保存済みreplacementを持つ`PREPARED`の再接続確認と、Server側で完了済みのFinalize ACK再送をD2境界へ接続する
-- [ ] Authority adapterのbounded settle／timeout rejectionと、同一Runnerのactive rotation重複防止をD2境界へ接続する
-- [ ] 重複接続とstale Sessionを安全に処理する
+- [x] HTTPSまたはWSSのRunner接続を実装する
+- [x] Schema Version交渉を実装する
+- [x] 再接続ごとに新しいRunner Session IDを発行する
+- [x] 旧SessionのCommandとResultを拒否する
+- [x] Credential失効とProject権限喪失をSession境界へ反映する
+- [x] Renewal replacementのdurable rotation transaction、非Secret handle、Keychain保存後のidempotent FinalizeをD2境界へ接続する
+- [x] 再接続／currentnessで未完了rotation handleを返し、Finalize完了前のSession発行とDomain処理を拒否する
+- [x] `PREPARED`／`PENDING_FINALIZE`を区別し、Keychain保存前のabortと、expiry／item消失／恒久失効時のterminal resolutionをD2境界へ接続する
+- [x] Authorityの非同期ACKをD2のawait可能なPortへ接続し、同期blocking bridgeなしでFinalize／terminal resolution完了前の処理を拒否する
+- [x] 保存済みreplacementを持つ`PREPARED`の再接続確認と、Server側で完了済みのFinalize ACK再送をD2境界へ接続する
+- [x] Authority adapterのbounded settle／timeout rejectionと、同一Runnerのactive rotation重複防止をD2境界へ接続する
+- [x] 重複接続とstale Sessionを安全に処理する
 
 ## 対象外
 
@@ -79,25 +79,25 @@ Runnerを認証済みのVersion付きTransportへ接続し、再接続ごとに�
 
 ## 受け入れ条件
 
-- [ ] Version付き認証済みSessionでRunnerが接続する
-- [ ] 再接続後のSession IDが変わる
-- [ ] 旧SessionのCommandとResultを受け付けない
-- [ ] Credential失効またはProject権限喪失後に処理を継続しない
-- [ ] 未完了rotationのhandleを再接続時に返し、D2のFinalize成功後だけ新SessionとDomain処理を許可する
-- [ ] `PREPARED`の再接続では旧Credentialを失効させずabortでき、`PENDING_FINALIZE`のterminal resolution成功後は旧Credentialを有効なまま残さない
-- [ ] async Authority ACKが完了するまで、D2のKeychain後続処理、`AVAILABLE`、Session発行、Domain処理を許可しない
-- [ ] 保存済みreplacementを持つ`PREPARED`はabortせずFinalize／confirmへ進み、旧Credentialのままの`PREPARED`だけをabortできる
-- [ ] Finalize成功後のACK消失を同一handleで再送でき、bounded timeout rejection時は`AVAILABLE`へ進まない
+- [x] Version付き認証済みSessionでRunnerが接続する
+- [x] 再接続後のSession IDが変わる
+- [x] 旧SessionのCommandとResultを受け付けない
+- [x] Credential失効またはProject権限喪失後に処理を継続しない
+- [x] 未完了rotationのhandleを再接続時に返し、D2のFinalize成功後だけ新SessionとDomain処理を許可する
+- [x] `PREPARED`の再接続では旧Credentialを失効させずabortでき、`PENDING_FINALIZE`のterminal resolution成功後は旧Credentialを有効なまま残さない
+- [x] async Authority ACKが完了するまで、D2のKeychain後続処理、`AVAILABLE`、Session発行、Domain処理を許可しない
+- [x] 保存済みreplacementを持つ`PREPARED`はabortせずFinalize／confirmへ進み、旧Credentialのままの`PREPARED`だけをabortできる
+- [x] Finalize成功後のACK消失を同一handleで再送でき、bounded timeout rejection時は`AVAILABLE`へ進まない
 
 ## 検証
 
-- [ ] Unit Test：Session ID、Version交渉
-- [ ] Integration Test：接続、再接続、失効
-- [ ] 旧Session、重複接続、不正Versionの否定Test
-- [ ] rotation handleの永続化、再接続時の復元、idempotent Finalize、Finalize前の処理拒否のTest
-- [ ] `PREPARED`／`PENDING_FINALIZE`、Keychain保存前失敗、expiry／item消失／恒久失効のterminal resolution Test
-- [ ] async Authorityの遅延ACK、拒否、例外、再送とD2 fail-closed境界のTest
-- [ ] 保存後crash、Finalize ACK loss、active rotation重複、timeout rejectionのTest
+- [x] Unit Test：Session ID、Version交渉
+- [x] Integration Test：接続、再接続、失効
+- [x] 旧Session、重複接続、不正Versionの否定Test
+- [x] rotation handleの永続化、再接続時の復元、idempotent Finalize、Finalize前の処理拒否のTest
+- [x] `PREPARED`／`PENDING_FINALIZE`、Keychain保存前失敗、expiry／item消失／恒久失効のterminal resolution Test
+- [x] async Authorityの遅延ACK、拒否、例外、再送とD2 fail-closed境界のTest
+- [x] 保存後crash、Finalize ACK loss、active rotation重複、timeout rejectionのTest
 
 ## 実装メモ
 
