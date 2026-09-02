@@ -4,8 +4,10 @@ import {
 } from "@prisma/client";
 
 import {
+  CONFLICT_INPUT_PROJECT_SCOPE_CODE,
+  ConflictInputValidationError,
   createConflictDecisionIdentity,
-  validateConflictInput,
+  validateConflictInputScope,
   type ConflictAnalysisScope,
   type ConflictDecisionIdentity,
   type ConflictInput,
@@ -27,18 +29,31 @@ export const CONFLICT_SNAPSHOT_REQUIRED_VERSION_MISSING_CODE =
   "CONFLICT_SNAPSHOT_REQUIRED_VERSION_MISSING" as const;
 export const CONFLICT_SNAPSHOT_READ_FAILED_CODE =
   "CONFLICT_SNAPSHOT_READ_FAILED" as const;
+export const CONFLICT_SNAPSHOT_REFERENCE_MISSING_CODE =
+  "CONFLICT_SNAPSHOT_REFERENCE_MISSING" as const;
+export const CONFLICT_SNAPSHOT_REFERENCE_DELETED_CODE =
+  "CONFLICT_SNAPSHOT_REFERENCE_DELETED" as const;
+export const CONFLICT_SNAPSHOT_RELATION_INTEGRITY_CODE =
+  "CONFLICT_SNAPSHOT_RELATION_INTEGRITY_VIOLATION" as const;
 
 export type ConflictSnapshotReadErrorCode =
   | typeof CONFLICT_SNAPSHOT_INVALID_REQUEST_CODE
   | typeof CONFLICT_SNAPSHOT_PROJECT_SCOPE_CODE
   | typeof CONFLICT_SNAPSHOT_REQUIRED_VERSION_MISSING_CODE
-  | typeof CONFLICT_SNAPSHOT_READ_FAILED_CODE;
+  | typeof CONFLICT_SNAPSHOT_READ_FAILED_CODE
+  | typeof CONFLICT_SNAPSHOT_REFERENCE_MISSING_CODE
+  | typeof CONFLICT_SNAPSHOT_REFERENCE_DELETED_CODE
+  | typeof CONFLICT_SNAPSHOT_RELATION_INTEGRITY_CODE;
 
 export type ConflictSnapshotReadField =
   | "projectId"
   | "taskId"
   | "project"
   | "task"
+  | "repository"
+  | "mapNode"
+  | "mapVersion"
+  | "taskImpact"
   | "taskContractVersion"
   | "repositories"
   | "taskImpacts"
@@ -46,8 +61,12 @@ export type ConflictSnapshotReadField =
   | "relatedTasks"
   | "dependencies"
   | "queue"
+  | "queueEntry"
   | "claims"
+  | "claim"
   | "reservations"
+  | "reservation"
+  | "contractVersion"
   | "evidence";
 
 const ERROR_MESSAGES: Readonly<
@@ -61,6 +80,12 @@ const ERROR_MESSAGES: Readonly<
     "Conflict snapshot required version is missing.",
   [CONFLICT_SNAPSHOT_READ_FAILED_CODE]:
     "Conflict snapshot read failed.",
+  [CONFLICT_SNAPSHOT_REFERENCE_MISSING_CODE]:
+    "Conflict snapshot reference is missing.",
+  [CONFLICT_SNAPSHOT_REFERENCE_DELETED_CODE]:
+    "Conflict snapshot reference is no longer active.",
+  [CONFLICT_SNAPSHOT_RELATION_INTEGRITY_CODE]:
+    "Conflict snapshot reference relation is invalid.",
 };
 
 /** Snapshot errors intentionally never include database values or IDs. */
@@ -139,6 +164,27 @@ function requiredVersion(field: ConflictSnapshotReadField): never {
 function projectScope(field: ConflictSnapshotReadField): never {
   throw new ConflictSnapshotReadError(
     CONFLICT_SNAPSHOT_PROJECT_SCOPE_CODE,
+    field,
+  );
+}
+
+function missingReference(field: ConflictSnapshotReadField): never {
+  throw new ConflictSnapshotReadError(
+    CONFLICT_SNAPSHOT_REFERENCE_MISSING_CODE,
+    field,
+  );
+}
+
+function deletedReference(field: ConflictSnapshotReadField): never {
+  throw new ConflictSnapshotReadError(
+    CONFLICT_SNAPSHOT_REFERENCE_DELETED_CODE,
+    field,
+  );
+}
+
+function relationIntegrity(field: ConflictSnapshotReadField): never {
+  throw new ConflictSnapshotReadError(
+    CONFLICT_SNAPSHOT_RELATION_INTEGRITY_CODE,
     field,
   );
 }
@@ -245,6 +291,10 @@ function compareReferenceKey(referenceValue: ConflictSnapshotReference): string 
   return `${referenceValue.kind}:${referenceValue.referenceId}`;
 }
 
+function mapVersionNodeKey(mapVersionId: string, mapNodeId: string): string {
+  return JSON.stringify([mapVersionId, mapNodeId]);
+}
+
 function freezeSnapshot(
   projectId: ProjectId,
   taskId: TaskId,
@@ -306,6 +356,34 @@ export function compareConflictSnapshots(
   });
 }
 
+function validateSnapshotInput(value: unknown): ConflictInput {
+  try {
+    return validateConflictInputScope(value);
+  } catch (error: unknown) {
+    if (!(error instanceof ConflictInputValidationError)) throw error;
+    if (error.code === CONFLICT_INPUT_PROJECT_SCOPE_CODE) {
+      return projectScope("project");
+    }
+    switch (error.field) {
+      case "repositories":
+      case "repositoryId":
+        return relationIntegrity("repositories");
+      case "mapVersions":
+        return relationIntegrity("mapVersions");
+      case "dependencies":
+      case "dependencyTaskId":
+        return relationIntegrity("dependencies");
+      case "evidenceRefs":
+      case "evidenceId":
+        return relationIntegrity("evidence");
+      case "taskId":
+        return relationIntegrity("task");
+      default:
+        return relationIntegrity("taskImpact");
+    }
+  }
+}
+
 async function readInTransaction(
   transaction: SnapshotTransaction,
   request: ConflictSnapshotReadRequest,
@@ -343,9 +421,6 @@ async function readInTransaction(
           projectId: true, taskImpactId: true, taskId: true,
           mapVersionId: true, mapNodeId: true, accessMode: true, operation: true,
           beforeState: true, afterState: true, evidenceId: true, updatedAt: true,
-          mapVersion: {
-            select: { projectId: true, mapVersionId: true, repositoryId: true },
-          },
         },
         orderBy: { taskImpactId: "asc" },
       }),
@@ -356,7 +431,7 @@ async function readInTransaction(
       }),
       transaction.taskQueueEntry.findMany({
         where: { projectId },
-        select: { projectId: true, queueEntryId: true, version: true },
+        select: { projectId: true, queueEntryId: true, taskId: true, version: true },
         orderBy: { queueEntryId: "asc" },
       }),
       transaction.claim.findMany({
@@ -366,7 +441,14 @@ async function readInTransaction(
       }),
       transaction.changeReservation.findMany({
         where: { projectId },
-        select: { projectId: true, changeReservationId: true, taskId: true, version: true },
+        select: {
+          projectId: true,
+          changeReservationId: true,
+          taskId: true,
+          claimId: true,
+          repositoryId: true,
+          version: true,
+        },
         orderBy: { changeReservationId: "asc" },
       }),
     ]);
@@ -383,8 +465,9 @@ async function readInTransaction(
   }
   if (!taskImpacts.some((row) => row.taskId === taskId)) return requiredVersion("taskImpacts");
   for (const row of taskImpacts) {
-    assertProjectId(row.mapVersion.projectId, projectId);
-    if (row.mapVersion.mapVersionId !== row.mapVersionId) return requiredVersion("mapVersions");
+    if (row.mapVersionId.length === 0 || row.mapNodeId.length === 0) {
+      return missingReference("taskImpact");
+    }
   }
 
   const contract = await transaction.contractVersion.findUnique({
@@ -399,19 +482,6 @@ async function readInTransaction(
   if (contract === null) return requiredVersion("taskContractVersion");
   assertProjectId(contract.projectId, projectId);
 
-  const repositoryIds = uniqueStrings([
-    ...taskRepositories.map((row) => row.repositoryId),
-    ...taskImpacts.map((row) => row.mapVersion.repositoryId),
-  ]);
-  const repositories = await transaction.repository.findMany({
-    where: { projectId, repositoryId: { in: [...repositoryIds] } },
-    select: { projectId: true, repositoryId: true, currentCommitSha: true, version: true },
-    orderBy: { repositoryId: "asc" },
-  });
-  if (repositories.length !== repositoryIds.length) return requiredVersion("repositories");
-  for (const row of repositories) assertProjectId(row.projectId, projectId);
-  const repositoryById = new Map(repositories.map((row) => [row.repositoryId, row]));
-
   const mapVersionIds = uniqueStrings(taskImpacts.map((row) => row.mapVersionId));
   const mapVersions = await transaction.mapVersion.findMany({
     where: { projectId, mapVersionId: { in: [...mapVersionIds] } },
@@ -421,20 +491,111 @@ async function readInTransaction(
     },
     orderBy: { mapVersionId: "asc" },
   });
-  if (mapVersions.length !== mapVersionIds.length) return requiredVersion("mapVersions");
+  if (mapVersions.length !== mapVersionIds.length) return missingReference("mapVersion");
   for (const row of mapVersions) assertProjectId(row.projectId, projectId);
+  const mapVersionById = new Map(mapVersions.map((row) => [row.mapVersionId, row]));
+
+  const repositoryIds = uniqueStrings([
+    ...taskRepositories.map((row) => row.repositoryId),
+    ...mapVersions.map((row) => row.repositoryId),
+    ...reservations.map((row) => row.repositoryId),
+  ]);
+  const repositories = await transaction.repository.findMany({
+    where: { projectId, repositoryId: { in: [...repositoryIds] } },
+    select: { projectId: true, repositoryId: true, currentCommitSha: true, version: true },
+    orderBy: { repositoryId: "asc" },
+  });
+  if (repositories.length !== repositoryIds.length) return missingReference("repository");
+  for (const row of repositories) assertProjectId(row.projectId, projectId);
+  const repositoryById = new Map(repositories.map((row) => [row.repositoryId, row]));
+  for (const row of mapVersions) {
+    if (!repositoryById.has(row.repositoryId)) return relationIntegrity("mapVersion");
+  }
+
+  const mapNodeIds = uniqueStrings(taskImpacts.map((row) => row.mapNodeId));
+  const mapNodes = await transaction.mapNode.findMany({
+    where: { projectId, mapNodeId: { in: [...mapNodeIds] } },
+    select: { projectId: true, mapNodeId: true },
+  });
+  if (mapNodes.length !== mapNodeIds.length) return missingReference("mapNode");
+  for (const row of mapNodes) assertProjectId(row.projectId, projectId);
+  const mapNodeById = new Map(mapNodes.map((row) => [row.mapNodeId, row]));
+
+  const mapVersionNodes = await transaction.mapVersionNode.findMany({
+    where: {
+      projectId,
+      mapVersionId: { in: [...mapVersionIds] },
+      mapNodeId: { in: [...mapNodeIds] },
+    },
+    select: {
+      projectId: true,
+      mapVersionId: true,
+      mapNodeId: true,
+      status: true,
+    },
+  });
+  for (const row of mapVersionNodes) assertProjectId(row.projectId, projectId);
+  const mapVersionNodeByKey = new Map(
+    mapVersionNodes.map((row) => [mapVersionNodeKey(row.mapVersionId, row.mapNodeId), row]),
+  );
+  for (const row of taskImpacts) {
+    const mapVersion = mapVersionById.get(row.mapVersionId);
+    if (mapVersion === undefined) return missingReference("mapVersion");
+    if (!repositoryById.has(mapVersion.repositoryId)) return relationIntegrity("mapVersion");
+    if (!mapNodeById.has(row.mapNodeId)) return missingReference("mapNode");
+    const versionNode = mapVersionNodeByKey.get(mapVersionNodeKey(row.mapVersionId, row.mapNodeId));
+    if (versionNode === undefined) return deletedReference("mapNode");
+    if (["DELETED", "MERGED", "RETIRED"].includes(versionNode.status)) {
+      return deletedReference("mapNode");
+    }
+    if (!["ACTIVE", "PROPOSED"].includes(versionNode.status)) {
+      return relationIntegrity("mapNode");
+    }
+  }
+
   const allTaskIds = uniqueStrings([
+    taskId,
     ...taskImpacts.map((row) => row.taskId),
     ...dependencies.flatMap((row) => [row.taskId, row.dependsOnTaskId]),
+    ...queueEntries.map((row) => row.taskId),
+    ...claims.map((row) => row.taskId),
+    ...reservations.map((row) => row.taskId),
   ]);
   const tasks = await transaction.task.findMany({
     where: { projectId, taskId: { in: [...allTaskIds] } },
     select: { projectId: true, taskId: true, taskPlanId: true, version: true },
   });
-  if (tasks.length !== allTaskIds.length) return requiredVersion("relatedTasks");
+  if (tasks.length !== allTaskIds.length) return missingReference("task");
   for (const row of tasks) assertProjectId(row.projectId, projectId);
   const taskById = new Map(tasks.map((row) => [row.taskId, row]));
-  const relatedTaskIds = allTaskIds.filter((id) => id !== taskId);
+  for (const row of taskImpacts) {
+    if (!taskById.has(row.taskId)) return missingReference("taskImpact");
+  }
+  for (const row of dependencies) {
+    if (!taskById.has(row.taskId) || !taskById.has(row.dependsOnTaskId)) {
+      return missingReference("dependencies");
+    }
+  }
+  for (const row of queueEntries) {
+    if (!taskById.has(row.taskId)) return missingReference("queueEntry");
+  }
+  for (const row of claims) {
+    if (!taskById.has(row.taskId)) return missingReference("claim");
+  }
+  for (const row of reservations) {
+    if (!taskById.has(row.taskId)) return missingReference("reservation");
+  }
+  const claimsById = new Map(claims.map((row) => [row.claimId, row]));
+  for (const row of reservations) {
+    const claim = claimsById.get(row.claimId);
+    if (claim === undefined || claim.taskId !== row.taskId) {
+      return relationIntegrity("reservation");
+    }
+  }
+  const relatedTaskIds = uniqueStrings([
+    ...taskImpacts.map((row) => row.taskId),
+    ...dependencies.flatMap((row) => [row.taskId, row.dependsOnTaskId]),
+  ]).filter((id) => id !== taskId);
   const relatedContracts = await Promise.all(
     relatedTaskIds.map(async (relatedTaskId) => {
       const relatedTask = taskById.get(relatedTaskId);
@@ -467,11 +628,30 @@ async function readInTransaction(
     ? []
     : await transaction.evidence.findMany({
       where: { projectId, evidenceId: { in: [...evidenceIds] } },
-      select: { projectId: true, evidenceId: true, createdAt: true },
+      select: {
+        projectId: true,
+        evidenceId: true,
+        taskId: true,
+        mapVersionId: true,
+        createdAt: true,
+      },
       orderBy: { evidenceId: "asc" },
     });
-  if (evidence.length !== evidenceIds.length) return requiredVersion("evidence");
+  if (evidence.length !== evidenceIds.length) return missingReference("evidence");
   for (const row of evidence) assertProjectId(row.projectId, projectId);
+  const evidenceById = new Map(evidence.map((row) => [row.evidenceId, row]));
+  for (const impact of taskImpacts) {
+    if (impact.evidenceId === null) continue;
+    const evidenceRow = evidenceById.get(impact.evidenceId);
+    if (evidenceRow === undefined) return missingReference("evidence");
+    if (evidenceRow.taskId !== impact.taskId) return relationIntegrity("evidence");
+    if (
+      evidenceRow.mapVersionId !== null &&
+      evidenceRow.mapVersionId !== impact.mapVersionId
+    ) {
+      return relationIntegrity("evidence");
+    }
+  }
 
   const taskRepositoryById = new Map(taskRepositories.map((row) => [row.repositoryId, row]));
   const conflictRepositories = repositoryIds.map((repositoryId) => {
@@ -491,7 +671,8 @@ async function readInTransaction(
     projectId,
     taskImpactId: row.taskImpactId,
     taskId: parseTaskId(row.taskId),
-    repositoryId: row.mapVersion.repositoryId,
+    repositoryId: mapVersionById.get(row.mapVersionId)?.repositoryId ??
+      requiredVersion("mapVersion"),
     mapNodeId: row.mapNodeId,
     accessMode: row.accessMode,
     operation: row.operation,
@@ -562,7 +743,7 @@ async function readInTransaction(
     claims: conflictClaims,
     reservations: conflictReservations,
   };
-  const input = validateConflictInput(rawInput);
+  const input = validateSnapshotInput(rawInput);
   const decisionIdentity = await createConflictDecisionIdentity(input);
   const references: ConflictSnapshotReference[] = [
     reference(projectId, "PROJECT", projectId, project.version),

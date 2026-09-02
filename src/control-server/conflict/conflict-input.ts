@@ -14,12 +14,15 @@ export const CONFLICT_INPUT_PROJECT_SCOPE_CODE =
   "PROJECT_SCOPE_VIOLATION" as const;
 export const CONFLICT_INPUT_HASH_UNAVAILABLE_CODE =
   "HASH_UNAVAILABLE" as const;
+export const CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE =
+  "REFERENCE_INTEGRITY_VIOLATION" as const;
 
 export type ConflictInputErrorCode =
   | typeof CONFLICT_INPUT_MISSING_FIELD_CODE
   | typeof CONFLICT_INPUT_INVALID_FIELD_CODE
   | typeof CONFLICT_INPUT_PROJECT_SCOPE_CODE
-  | typeof CONFLICT_INPUT_HASH_UNAVAILABLE_CODE;
+  | typeof CONFLICT_INPUT_HASH_UNAVAILABLE_CODE
+  | typeof CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE;
 
 export type ConflictInputField =
   | "schemaVersion"
@@ -62,6 +65,8 @@ const ERROR_MESSAGES: Readonly<Record<ConflictInputErrorCode, string>> = {
   [CONFLICT_INPUT_INVALID_FIELD_CODE]: "Conflict input field is invalid.",
   [CONFLICT_INPUT_PROJECT_SCOPE_CODE]: "Conflict input project scope is invalid.",
   [CONFLICT_INPUT_HASH_UNAVAILABLE_CODE]: "Conflict input hash is unavailable.",
+  [CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE]:
+    "Conflict input references are inconsistent.",
 };
 
 /** Validation errors never include untrusted IDs, paths, or state values. */
@@ -585,6 +590,54 @@ function assertUniqueCanonicalItems<T>(items: readonly T[], field: ConflictInput
   }
 }
 
+function failReferenceIntegrity(field: ConflictInputField): never {
+  return fail(CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE, field);
+}
+
+/**
+ * Validate relationships that are expressible by the ConflictInput contract.
+ * Database-backed existence and lifecycle checks remain in the Snapshot gate.
+ */
+function assertConflictInputRelationships(input: ConflictInput): void {
+  const repositoryIds = new Set(input.repositories.map((item) => item.repositoryId));
+  const contextTaskIds = new Set([
+    input.taskContractVersion.taskId,
+    ...input.relatedTasks.map((item) => item.taskId),
+  ]);
+  const mapVersionRepositories = new Set<string>();
+
+  for (const item of input.mapVersions) {
+    if (!repositoryIds.has(item.repositoryId)) {
+      return failReferenceIntegrity("repositoryId");
+    }
+    mapVersionRepositories.add(item.repositoryId);
+  }
+
+  for (const item of input.taskImpacts) {
+    if (!repositoryIds.has(item.repositoryId)) {
+      return failReferenceIntegrity("repositoryId");
+    }
+    if (!contextTaskIds.has(item.taskId)) {
+      return failReferenceIntegrity("taskId");
+    }
+    if (!mapVersionRepositories.has(item.repositoryId)) {
+      return failReferenceIntegrity("mapVersions");
+    }
+  }
+
+  for (const item of input.analysisScopes) {
+    if (!repositoryIds.has(item.repositoryId)) {
+      return failReferenceIntegrity("repositoryId");
+    }
+  }
+
+  for (const item of input.dependencies) {
+    if (!contextTaskIds.has(item.taskId) || !contextTaskIds.has(item.dependencyTaskId)) {
+      return failReferenceIntegrity("dependencyTaskId");
+    }
+  }
+}
+
 /** Validate untrusted JSON and return a deeply immutable, project-scoped input. */
 export function validateConflictInput(value: unknown): ConflictInput {
   const record = requireRecord(value);
@@ -611,15 +664,27 @@ export function validateConflictInput(value: unknown): ConflictInput {
     claims: parseCollection(requireField(record, "claims"), "claims", (item) => parseClaim(item, projectId)),
     reservations: parseCollection(requireField(record, "reservations"), "reservations", (item) => parseReservation(item, projectId)),
   });
+  assertConflictInputRelationships(result);
   return result;
 }
 
-export const parseConflictInput = validateConflictInput;
-export const createConflictInput = validateConflictInput;
+/**
+ * Validate a complete Conflict input before it can be hashed or passed to a
+ * Decision. This is the C2 in-memory gate; the Snapshot gate additionally
+ * verifies that every referenced database row still exists in this Project.
+ */
+export function validateConflictInputScope(value: unknown): ConflictInput {
+  return validateConflictInput(value);
+}
+
+export const validateConflictInputIntegrity = validateConflictInputScope;
+
+export const parseConflictInput = validateConflictInputScope;
+export const createConflictInput = validateConflictInputScope;
 
 export function isConflictInput(value: unknown): value is ConflictInput {
   try {
-    validateConflictInput(value);
+    validateConflictInputScope(value);
     return true;
   } catch (error: unknown) {
     if (error instanceof ConflictInputValidationError) return false;
@@ -645,7 +710,7 @@ async function hashCanonical(canonical: string): Promise<ConflictInputHash> {
 
 /** Hash only the canonical validated input, never the caller's insertion order. */
 export async function computeConflictInputHash(value: unknown): Promise<ConflictInputHash> {
-  const input = validateConflictInput(value);
+  const input = validateConflictInputScope(value);
   return hashCanonical(canonicalizeConflictInput(input));
 }
 
