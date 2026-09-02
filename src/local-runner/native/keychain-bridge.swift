@@ -4,6 +4,10 @@ import Security
 
 private let expectedService = "awop.runner.device-credential.v1"
 
+// The signed Runner Host/native component supplies the application identity.
+// No caller-supplied access group is accepted; omitting kSecAttrAccessGroup
+// makes Security use that target's default application identity.
+
 private enum Operation: String {
     case save
     case get
@@ -22,7 +26,6 @@ private struct Request {
     let operation: Operation
     let service: String
     let account: String
-    let keychainPath: String
     let credential: String?
 }
 
@@ -47,22 +50,6 @@ private func isSafeString(_ value: String, maxBytes: Int = 4096) -> Bool {
     }
 }
 
-private func isLoginKeychainPath(_ value: String) -> Bool {
-    guard isSafeString(value, maxBytes: 4096), value.hasPrefix("/") else {
-        return false
-    }
-
-    let components = value.split(separator: "/")
-    guard components.count >= 4,
-          components[components.count - 3] == "Library",
-          components[components.count - 2] == "Keychains" else {
-        return false
-    }
-
-    let fileName = components[components.count - 1]
-    return fileName == "login.keychain-db" || fileName == "login.keychain"
-}
-
 private func isCredential(_ value: String) -> Bool {
     let bytes = Array(value.utf8)
     guard bytes.count == 43 else {
@@ -84,17 +71,15 @@ private func parseRequest(_ value: Any) -> Request? {
           let operation = Operation(rawValue: operationValue),
           let service = object["service"] as? String,
           let account = object["account"] as? String,
-          let keychainPath = object["keychainPath"] as? String,
           service == expectedService,
           isSafeString(account),
           account.hasPrefix("runner:"),
-          account.contains(":origin:"),
-          isLoginKeychainPath(keychainPath) else {
+          account.contains(":origin:") else {
         return nil
     }
 
     let hasCredential = object["credential"] != nil
-    let expectedKeyCount = operation == .save || operation == .update ? 5 : 4
+    let expectedKeyCount = operation == .save || operation == .update ? 4 : 3
     guard object.count == expectedKeyCount else {
         return nil
     }
@@ -108,7 +93,6 @@ private func parseRequest(_ value: Any) -> Request? {
             operation: operation,
             service: service,
             account: account,
-            keychainPath: keychainPath,
             credential: credential
         )
     }
@@ -120,7 +104,6 @@ private func parseRequest(_ value: Any) -> Request? {
         operation: operation,
         service: service,
         account: account,
-        keychainPath: keychainPath,
         credential: nil
     )
 }
@@ -131,39 +114,33 @@ private func status(for status: OSStatus) -> BridgeStatus {
         return .ok
     case errSecItemNotFound:
         return .notFound
-    case errSecAuthFailed, errSecInteractionNotAllowed, errSecUserCanceled:
+    case errSecAuthFailed,
+         errSecInteractionNotAllowed,
+         errSecUserCanceled,
+         errSecNoAccessForItem:
         return .accessDenied
     default:
         return .unavailable
     }
 }
 
-private func openLoginKeychain(_ path: String) -> SecKeychain? {
-    var keychain: SecKeychain?
-    let openStatus = path.withCString { pathPointer in
-        SecKeychainOpen(pathPointer, &keychain)
-    }
-    return openStatus == errSecSuccess ? keychain : nil
-}
-
 private func query(
     service: String,
-    account: String,
-    keychain: SecKeychain
+    account: String
 ) -> [String: Any] {
     [
         kSecClass as String: kSecClassGenericPassword as String,
         kSecAttrService as String: service,
         kSecAttrAccount as String: account,
-        kSecUseKeychain as String: keychain,
+        kSecUseDataProtectionKeychain as String: true,
+        kSecAttrSynchronizable as String: false,
     ]
 }
 
-private func perform(_ request: Request, keychain: SecKeychain) {
+private func perform(_ request: Request) {
     let itemQuery = query(
         service: request.service,
-        account: request.account,
-        keychain: keychain
+        account: request.account
     )
 
     switch request.operation {
@@ -173,6 +150,7 @@ private func perform(_ request: Request, keychain: SecKeychain) {
             return
         }
         var addQuery = itemQuery
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
         addQuery[kSecValueData as String] = Data(credential.utf8)
         let operationStatus = SecItemAdd(addQuery as CFDictionary, nil)
         writeResponse(status(for: operationStatus))
@@ -221,13 +199,12 @@ private func processRequest() {
         with: input,
         options: [.fragmentsAllowed]
     ),
-    let request = parseRequest(json),
-    let keychain = openLoginKeychain(request.keychainPath) else {
+    let request = parseRequest(json) else {
         writeResponse(.unavailable)
         return
     }
 
-    perform(request, keychain: keychain)
+    perform(request)
 }
 
 processRequest()

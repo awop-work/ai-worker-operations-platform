@@ -53,3 +53,5 @@ expiry／renewal／revokeのPolicy、Runner ID再発行、Project認可、Transp
 ## 実装停止Gate
 
 標準機能または既存依存でKeychain境界を実現できない場合は、Native bridge／Packageを推測で追加せずCoordinatorへ返す。
+
+2026-09-02、D1-R6で、上記のLogin Keychain resolver／CLIを現行の保存経路として使わず、Data Protection Keychainへ切り替える追補を受入した。Migration、Dual-read／write、Login Keychain fallbackは追加しない。D0のservice／account、同一macOSユーザー、User scope、iCloud同期なし、Exportなし、Credential非開示、stable result mappingは維持し、署名済みTarget・Entitlement・Provisioningと実macOS CRUD／CleanupはD3およびAWOP-05-10のGateで確認する。

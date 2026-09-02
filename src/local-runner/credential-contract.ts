@@ -19,12 +19,12 @@ export const DEVICE_CREDENTIAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DEVICE_CREDENTIAL_RENEWAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * This policy intentionally describes only the approved Login Keychain and
- * user LaunchAgent boundary. It does not grant permission to perform an OS
- * Keychain operation; that belongs to the D1 adapter.
+ * This policy intentionally describes only the approved Data Protection
+ * Keychain and user LaunchAgent boundary. It does not grant permission to
+ * perform an OS Keychain operation; that belongs to the D1 adapter.
  */
 export const KEYCHAIN_ACCESS_POLICY = Object.freeze({
-  keychain: "login" as const,
+  keychain: "data-protection" as const,
   userScope: "same-macos-user" as const,
   runnerScope: "user-launch-agent" as const,
   allowOtherUsers: false as const,

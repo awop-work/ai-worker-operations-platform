@@ -1,5 +1,3 @@
-import { spawnSync } from "node:child_process";
-
 import {
   KEYCHAIN_ACCESS_POLICY,
   createCredentialAvailability,
@@ -9,7 +7,6 @@ import {
   parseKeychainItemIdentity,
   type CredentialAvailability,
   type CredentialReasonCode,
-  type KeychainAccessPolicy,
   type KeychainItemIdentity,
   type RunnerCredentialBinding,
 } from "@/src/local-runner/credential-contract.js";
@@ -20,23 +17,7 @@ import {
   type NativeKeychainRequest,
 } from "./native/keychain-bridge.js";
 
-export const SECURITY_CLI_PATH = "/usr/bin/security" as const;
 export const KEYCHAIN_OPERATION_OK = "OK" as const;
-
-const LOGIN_KEYCHAIN_COMMAND = "login-keychain" as const;
-const LOGIN_KEYCHAIN_DOMAIN = "user" as const;
-const LOGIN_KEYCHAIN_PATH_PATTERN =
-  /^\/(?:[^/\u0000-\u001f\u007f]+\/)+Library\/Keychains\/login(?:\.keychain-db|\.keychain)$/u;
-
-type SecurityCommandResult = Readonly<{
-  exitCode: number | null;
-  stdout: string;
-  stderr: string;
-}>;
-
-export interface SecurityCommandRunner {
-  run(args: readonly string[]): SecurityCommandResult;
-}
 
 export type KeychainStoreSuccess = Readonly<{
   ok: true;
@@ -72,50 +53,10 @@ export class KeychainCredentialStoreConfigurationError extends Error {
   }
 }
 
-class SecurityCommandError extends Error {
-  constructor(readonly reasonCode: CredentialReasonCode) {
-    super("Runner Credential Keychain operation failed.");
-    this.name = "SecurityCommandError";
-  }
-}
-
 class NativeKeychainBridgeError extends Error {
   constructor(readonly reasonCode: CredentialReasonCode) {
     super("Runner Credential Keychain operation failed.");
     this.name = "NativeKeychainBridgeError";
-  }
-}
-
-class SecurityCliCommandRunner implements SecurityCommandRunner {
-  run(args: readonly string[]): SecurityCommandResult {
-    const result = spawnSync(SECURITY_CLI_PATH, [...args], {
-      encoding: "utf8",
-      maxBuffer: 4096,
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 5_000,
-    });
-
-    if (result.error !== undefined) {
-      throw new SecurityCommandError("CREDENTIAL_UNAVAILABLE");
-    }
-
-    return {
-      exitCode: result.status,
-      stdout: typeof result.stdout === "string" ? result.stdout : "",
-      stderr: typeof result.stderr === "string" ? result.stderr : "",
-    };
-  }
-}
-
-function isCommandRunner(value: unknown): value is SecurityCommandRunner {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  try {
-    return typeof Reflect.get(value, "run") === "function";
-  } catch {
-    return false;
   }
 }
 
@@ -131,74 +72,6 @@ function isNativeBridgeRunner(
   } catch {
     return false;
   }
-}
-
-function isCommandResult(value: unknown): value is SecurityCommandResult {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  try {
-    return (
-      (typeof Reflect.get(value, "exitCode") === "number" ||
-        Reflect.get(value, "exitCode") === null) &&
-      typeof Reflect.get(value, "stdout") === "string" &&
-      typeof Reflect.get(value, "stderr") === "string"
-    );
-  } catch {
-    return false;
-  }
-}
-
-function parseLoginKeychainPath(output: string): string | undefined {
-  const line = output.replace(/\r?\n$/u, "");
-  if (line.length === 0 || /[\r\n\u0000-\u001f\u007f]/u.test(line)) {
-    return undefined;
-  }
-
-  let path = line;
-  if (line.startsWith('"') || line.endsWith('"')) {
-    if (!line.startsWith('"') || !line.endsWith('"') || line.length < 2) {
-      return undefined;
-    }
-    path = line.slice(1, -1);
-  }
-
-  return LOGIN_KEYCHAIN_PATH_PATTERN.test(path) ? path : undefined;
-}
-
-function resolveLoginKeychain(
-  policy: KeychainAccessPolicy,
-  runner: SecurityCommandRunner,
-): string {
-  if (policy.keychain !== KEYCHAIN_ACCESS_POLICY.keychain) {
-    throw new KeychainCredentialStoreConfigurationError();
-  }
-
-  let result: unknown;
-  try {
-    result = runner.run([
-      LOGIN_KEYCHAIN_COMMAND,
-      "-d",
-      LOGIN_KEYCHAIN_DOMAIN,
-    ]);
-  } catch {
-    throw new KeychainCredentialStoreConfigurationError();
-  }
-
-  if (
-    !isCommandResult(result) ||
-    result.exitCode !== 0 ||
-    result.stderr.length > 0
-  ) {
-    throw new KeychainCredentialStoreConfigurationError();
-  }
-
-  const keychainPath = parseLoginKeychainPath(result.stdout);
-  if (keychainPath === undefined) {
-    throw new KeychainCredentialStoreConfigurationError();
-  }
-  return keychainPath;
 }
 
 function successResult(): KeychainStoreSuccess {
@@ -219,10 +92,7 @@ function failureResult(reasonCode: CredentialReasonCode): KeychainStoreFailure {
 }
 
 function safeFailure(error: unknown): KeychainStoreFailure {
-  if (
-    error instanceof SecurityCommandError ||
-    error instanceof NativeKeychainBridgeError
-  ) {
+  if (error instanceof NativeKeychainBridgeError) {
     return failureResult(error.reasonCode);
   }
   return failureResult("CREDENTIAL_UNAVAILABLE");
@@ -280,31 +150,30 @@ function nativeBridgeFailure(
 }
 
 /**
- * Narrow Keychain adapter. The Login Keychain is resolved once through the
- * user preference domain, then all CRUD operations are performed by the
- * bundled Security.framework bridge. Credential input is sent to that bridge
- * over stdin and is never placed in argv, a file, or the environment. The
- * binding is supplied by the server registration boundary, while each
- * operation revalidates the exact D0 identity against that binding.
+ * Narrow Data Protection Keychain adapter. All CRUD operations are performed
+ * by the bundled Security.framework bridge, which fixes the Keychain
+ * implementation and signed-target identity at the native boundary.
+ * Credential input is sent to that bridge over stdin and is never placed in
+ * argv, a file, or the environment. The binding is supplied by the server
+ * registration boundary, while each operation revalidates the exact D0
+ * identity against that binding.
  */
 export class KeychainCredentialStore {
   readonly #binding: RunnerCredentialBinding;
-  readonly #keychainPath: string;
   readonly #nativeRunner: NativeKeychainBridgeRunner;
 
   constructor(
     binding: unknown,
-    runner: unknown = new SecurityCliCommandRunner(),
     policy: unknown = undefined,
     nativeRunner: unknown = new NativeKeychainBridgeProcess(),
   ) {
-    if (!isCommandRunner(runner) || !isNativeBridgeRunner(nativeRunner)) {
+    if (!isNativeBridgeRunner(nativeRunner)) {
       throw new KeychainCredentialStoreConfigurationError();
     }
 
     try {
       const identity = createKeychainItemIdentity(binding as RunnerCredentialBinding);
-      const parsedPolicy = parseKeychainAccessPolicy(
+      parseKeychainAccessPolicy(
         policy === undefined ? KEYCHAIN_ACCESS_POLICY : policy,
       );
       this.#binding = Object.freeze({
@@ -312,7 +181,6 @@ export class KeychainCredentialStore {
         ownerUserId: identity.ownerUserId,
         canonicalControlServerOrigin: identity.canonicalControlServerOrigin,
       });
-      this.#keychainPath = resolveLoginKeychain(parsedPolicy, runner);
     } catch {
       throw new KeychainCredentialStoreConfigurationError();
     }
@@ -351,7 +219,6 @@ export class KeychainCredentialStore {
         operation: "save",
         service: exactIdentity.service,
         account: exactIdentity.account,
-        keychainPath: this.#keychainPath,
         credential: value,
       });
       return successResult();
@@ -367,7 +234,6 @@ export class KeychainCredentialStore {
         operation: "get",
         service: exactIdentity.service,
         account: exactIdentity.account,
-        keychainPath: this.#keychainPath,
       });
       if (result.value === undefined) {
         throw new NativeKeychainBridgeError("CREDENTIAL_UNAVAILABLE");
@@ -393,7 +259,6 @@ export class KeychainCredentialStore {
         operation: "update",
         service: exactIdentity.service,
         account: exactIdentity.account,
-        keychainPath: this.#keychainPath,
         credential: value,
       });
       return successResult();
@@ -416,7 +281,6 @@ export class KeychainCredentialStore {
         operation: "delete",
         service: exactIdentity.service,
         account: exactIdentity.account,
-        keychainPath: this.#keychainPath,
       });
       return successResult();
     } catch (error: unknown) {
@@ -428,8 +292,7 @@ export class KeychainCredentialStore {
 export const KeychainStore = KeychainCredentialStore;
 export const createKeychainCredentialStore = (
   binding: unknown,
-  runner?: unknown,
   policy?: unknown,
   nativeRunner?: unknown,
 ): KeychainCredentialStore =>
-  new KeychainCredentialStore(binding, runner, policy, nativeRunner);
+  new KeychainCredentialStore(binding, policy, nativeRunner);

@@ -52,3 +52,9 @@ Keychain API、CRUD、TTL／rotation／revoke、Transport／Session、Schema／M
 ## 実装停止Gate
 
 service／account naming、access policy、Credential形式、expiry／renewal／revocationの決定、B-06のKeychain管理境界、AWOP-05-02-C2統合を確認できなければ実装しない。
+
+## 設計追補
+
+2026-09-02、開発中のため既存Login Keychain itemのMigration、Dual-read／write、後方互換は不要とする明示承認を受けた。Login Keychain固定の具体実装はAWOP-05-03-D1-R6でData Protection Keychainへ置き換える。D0で確定したservice／account、同一macOSユーザー、User scope、iCloud同期なし、Exportなし、他ユーザー・System-wide daemon・root禁止、Credential非開示の不変条件は維持する。
+
+D1-R6ではData Protection Keychain adapterとcaller override拒否を受入済みとした。署名済みTarget、Entitlement、Provisioning境界と実macOS CRUD／Cleanup Evidenceは、引き続きD3およびAWOP-05-10のGateで確認する。
