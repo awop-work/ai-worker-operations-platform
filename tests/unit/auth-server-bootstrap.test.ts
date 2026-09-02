@@ -12,13 +12,18 @@ import {
   AuthServerProviderConfigurationError,
   createAuthServerProviderComposition,
   createAuthServerProvider,
+  type AuthServerAuditRouteDependencies,
   type AuthServerProviderDependencies,
+  type AuthServerRequestRouteDependencies,
 } from "@/src/auth/server-bootstrap.js";
 import {
   createOpaqueMaterial,
   type HmacKeyDescriptor,
   type HmacKeyResolver,
 } from "@/src/auth/application-session-store.js";
+import type { ProjectAuthorizationDecision } from
+  "@/src/control-server/authorization/project-authorization.js";
+import type { RequestApiPort } from "@/src/control-server/request/request-api.js";
 
 class ProviderPrismaClient {
   findCalls = 0;
@@ -249,6 +254,76 @@ function isProviderConfigurationError(error: unknown): boolean {
   assert.equal(error.message, "Auth Server provider configuration is invalid.");
   return true;
 }
+
+function createRouteBridges(): Readonly<{
+  request: AuthServerRequestRouteDependencies;
+  audit: AuthServerAuditRouteDependencies;
+}> {
+  const authenticate = async () => null;
+  const authorize = async (): Promise<ProjectAuthorizationDecision> => ({
+    outcome: "DENIED",
+  });
+  const unavailable = async (): Promise<never> => {
+    throw new Error("test route API method was not expected to run");
+  };
+  const requestApi: RequestApiPort = {
+    create: unavailable,
+    read: unavailable,
+    transition: unavailable,
+    withdraw: unavailable,
+    appendConversationMessage: unavailable,
+    listConversationMessages: unavailable,
+  };
+
+  return Object.freeze({
+    request: Object.freeze({
+      authenticate,
+      authorize,
+      requestApi,
+      allowedOrigin: "https://app.example.test",
+    }),
+    audit: Object.freeze({
+      authenticate,
+      authorize,
+      search: async () => [],
+      read: async () => null,
+    }),
+  });
+}
+
+test("forwards injected Request and Audit bridges by reference", () => {
+  const { dependencies } = createDependencies();
+  const bridges = createRouteBridges();
+  const composition = createAuthServerProviderComposition({
+    ...dependencies,
+    ...bridges,
+  });
+
+  assert.deepEqual(Object.keys(composition.route).sort(), [
+    "allowedOrigin",
+    "audit",
+    "request",
+    "revoke",
+    "secure",
+  ]);
+  assert.equal(Object.isFrozen(composition.route), true);
+  assert.strictEqual(composition.route.request, bridges.request);
+  assert.strictEqual(composition.route.audit, bridges.audit);
+  assert.strictEqual(
+    composition.route.request?.authenticate,
+    composition.route.audit?.authenticate,
+  );
+  assert.strictEqual(
+    composition.route.request?.authorize,
+    composition.route.audit?.authorize,
+  );
+  assert.strictEqual(
+    composition.route.request?.requestApi,
+    bridges.request.requestApi,
+  );
+  assert.strictEqual(composition.route.audit?.search, bridges.audit.search);
+  assert.strictEqual(composition.route.audit?.read, bridges.audit.read);
+});
 
 test("publishes only immutable Route dependencies", async () => {
   const { dependencies, keyResolver } = createDependencies();

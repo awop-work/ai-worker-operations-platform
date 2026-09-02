@@ -145,6 +145,12 @@ export function createAuthServerRuntimeOwner(
         ...(dependencies.invite === undefined
           ? {}
           : { invite: dependencies.invite }),
+        ...(dependencies.request === undefined
+          ? {}
+          : { request: dependencies.request }),
+        ...(dependencies.audit === undefined
+          ? {}
+          : { audit: dependencies.audit }),
       });
     } catch {
       if (client !== undefined && typeof client.$disconnect === "function") {

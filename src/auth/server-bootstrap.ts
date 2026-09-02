@@ -5,6 +5,9 @@ import type { InviteItemRouteDependencies } from "@/src/app/api/projects/[projec
 import type { InviteTokenReadRouteDependencies } from "@/src/app/api/invites/[token]/route";
 import type { InviteAcceptRouteDependencies } from "@/src/app/api/invites/[token]/accept/route";
 import type { InviteDeclineRouteDependencies } from "@/src/app/api/invites/[token]/decline/route";
+import type { AuditCollectionRouteDependencies } from "@/src/app/api/projects/[projectId]/audit/route";
+import type { AuditItemRouteDependencies } from "@/src/app/api/projects/[projectId]/audit/[auditEventId]/route";
+import type { RequestRouteDependencies } from "@/src/app/api/projects/[projectId]/requests/route";
 
 import {
   createApplicationSessionRuntime,
@@ -53,6 +56,8 @@ export type AuthServerProviderDependencies = Readonly<{
   githubProvider?: AuthServerGithubOAuthProvider;
   upsertGithubIdentity?: AuthServerGithubIdentityUpsert;
   invite?: AuthServerInviteRouteDependencies;
+  request?: AuthServerRequestRouteDependencies;
+  audit?: AuthServerAuditRouteDependencies;
 }>;
 
 export type AuthServerRouteDependencies = Readonly<{
@@ -60,7 +65,17 @@ export type AuthServerRouteDependencies = Readonly<{
   allowedOrigin: string;
   secure: boolean;
   invite?: AuthServerInviteRouteDependencies;
+  request?: AuthServerRequestRouteDependencies;
+  audit?: AuthServerAuditRouteDependencies;
 }>;
+
+/** Route-only Request dependencies supplied by the process composition. */
+export type AuthServerRequestRouteDependencies = RequestRouteDependencies;
+
+/** Route-only Audit dependencies shared by collection and detail routes. */
+export type AuthServerAuditRouteDependencies =
+  AuditCollectionRouteDependencies &
+  Readonly<Pick<AuditItemRouteDependencies, "read">>;
 
 export type AuthServerInviteAdminRouteDependencies = Readonly<{
   authenticate: InviteCollectionRouteDependencies["authenticate"];
@@ -260,6 +275,10 @@ export function createAuthServerProviderComposition(
     ...(dependencies.invite === undefined
       ? {}
       : { invite: dependencies.invite }),
+    ...(dependencies.request === undefined
+      ? {}
+      : { request: dependencies.request }),
+    ...(dependencies.audit === undefined ? {} : { audit: dependencies.audit }),
   });
 
   const oauth =

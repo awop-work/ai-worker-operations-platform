@@ -1,6 +1,6 @@
 # AWOP-09-01-C1: Browser／Runner認証境界・Project Scope結合
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
@@ -11,6 +11,16 @@
 ## 目的
 
 C0の共通API契約へBrowser SessionとRunner Credentialの異なる認証境界を接続し、全EndpointでProject Scopeと対象Entityを検証する。
+
+## Write Scope
+
+- `src/control-server/api/internal-api-auth.ts`
+- `tests/unit/internal-api-auth.test.ts`
+- `tests/integration/awop-09-01-auth-scope.test.ts`
+- `tsconfig.awop-09-01-c1.json`
+- `implementation-tasks/summaries/AWOP-09-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+既存の`src/control-server/authorization/project-scope.ts`、`project-scope-browser.ts`、`project-scope-runner.ts`、`src/auth/**`、Domain Route、共有`tsconfig`、`package.json`はRead Scopeとする。既存のBrowser／Runner Scope実装、05側Credential／Transport、Domainの状態変更を変更しない。
 
 ## 対象
 
@@ -43,3 +53,10 @@ C0の共通API契約へBrowser SessionとRunner Credentialの異なる認証境�
 ## 実装メモ
 
 共通API SchemaはC0を利用し、BrowserとRunnerで分けるのは認証Middlewareだけとする。Project Scope判定を各Domainへ重複実装しない。
+
+## Coordinator開始ゲート（2026-09-02）
+
+- AWOP-09-01-C0、AWOP-02-07-D0／D1はDONEを確認済みである。
+- AWOP-02-07親のAcceptanceは集約Gateであり、C0と受入済みBrowser Scope契約を使う本C1の共通認証境界実装開始を止めない。
+- Runner側は、既存のcredential-freeな`RunnerProjectScopePrincipalVerifier`／opaque Principal境界を利用する。未受入のAWOP-02-07-D2、AWOP-05-03、AWOP-05-05のCredential値・Keychain・Transport wireはMockまたは注入Portで検証し、C1でmint・再認証・Transport実装を行わない。
+- 未対応Version、Payload、Size検証はC0の検証を認証・Scope判定より前に通す。親Acceptance未確認のQueue／Artifact入口は本Ticketの実装対象に拡張しない。
