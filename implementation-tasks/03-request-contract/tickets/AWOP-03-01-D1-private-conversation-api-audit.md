@@ -68,3 +68,10 @@ D0の状態・永続化契約を正本とし、API側へ別の状態判定を複
 - 既存Request／ConversationのGETは、既存のProject閲覧権限とRequester ownershipを使う。作成・状態変更・取下げ・回答の権限は、現行Permission catalogの`REQUEST_CREATE`を使うことを明示し、読み取りと混同しない。共有認可catalogへ新しいOperationを追加しない。
 - 回帰Testとして、別Projectに存在するIDのcaller指定が存在差を返さないこと、`REQUEST_CREATE`無効でも本人の非公開Request／Conversationを読めること、他Userには引き続き存在を返さないことを固定する。
 - `implementation-tasks/EXECUTION_ORDER.md`の兄弟PR状態に関するSnapshot整合はCoordinatorが別途修正する。Workerは正式TicketのWrite Scope外へ広げない。
+
+## Coordinator再受入確認（2026-09-03）
+
+- attempt-07のWorker Summaryと実差分を照合し、公開Request／Conversationのserver-owned ID、`PROJECT_VIEW`読み取り、`REQUEST_CREATE`変更系認可、Requester ownershipの回帰Testを確認した。
+- Coordinator側でD1 Typecheck、対象ESLint、コンパイル済みIntegration Test（8 passed、4 skipped：opt-in DB Gate）、`git diff --check`を再実行して成功した。Web全体Typecheckの既存Audit Route欠落は兄弟統合前の環境要因としてPR CI／Integration Gateへ委譲した。
+- 最終Head `e010531541972cefca5d17a561de015f8e27ea37`に対するPR CI run 496で、Lint、Typecheck、Unit Test、Buildがすべて成功した。
+- `EXECUTION_ORDER.md`の兄弟PR状態スナップショットをこのPRから除外し、レビュー指摘の仕様矛盾を解消したため、本Ticketの`DONE`を維持する。
