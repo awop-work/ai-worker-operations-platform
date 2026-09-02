@@ -1,6 +1,6 @@
 # AWOP-09-10-C1: 必須Audit Event受領・Project検索認可
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.4、[13](../../../requirements/13-decisions.md) B-04
@@ -104,3 +104,30 @@ C0のAppend-only Storeへ要件16.4の必須Eventを各Domainから受け付け�
 - Coordinator側でC1 Typecheck、対象ESLint、Audit Query／Ingress／検索・詳細Integration Test、`git diff --check`を再実行して成功した。Worker実行の`npm run build:web`も成功している。
 - 最終Head `45e874f1019fe213bf90f7716b312b98340ca079`に対するPR CI run 498で、Lint、Typecheck、Unit Test、Buildがすべて成功した。
 - 非公開Request Auditの存在秘匿と通常AuditのProject閲覧を両立できることを確認したため、本Ticketの`DONE`を維持する。
+
+## Coordinatorレビュー再開（2026-09-03、検索件数・sequence秘匿）
+
+- PR #71の再レビューで、前回追加したRoute後段のVisibility FilterがStoreの`take(limit)`適用後に実行されるため、非Requesterが`limit`を変えたときの件数・位置の差から非公開Request Auditの存在を推測できることを確認した。これは要件03 §6.3の「他のProject参加者には未承認Requestの存在も表示しない」および要件02 §4.5の存在秘匿に反する。
+- Audit StoreのProject単位monotonic `sequence`をそのまま外部レスポンスへ返すと、Visibility Filter後のsequence gapからhidden Eventの存在を推測できる。raw Project sequenceを外部境界へ出さず、公開検索の件数・順序・ページングがhidden rowに依存しない契約へ修正する。
+- この再開はレビュー指摘への継続修正であり、外部Blockerではない。Ticketは`IN_PROGRESS`へ遷移してWorker実装を継続する。
+
+## 再レビュー修正Scope（検索件数・sequence秘匿）
+
+- `AuditEventStore.search()`またはC1 Query／RouteのRead境界で、Visibility判定をuser-visibleな`limit`より前に適用できるようにする。DB predicate、内部ページング、opaque cursorなど方式は実装上の最小構成を選ぶが、hidden rowの有無で公開結果の件数・位置が変わらないことを満たす。
+- Project共通のraw `sequence`、またはhidden Eventの存在・位置を推測できる同等の連番をAudit APIレスポンスへ露出しない。内部のAppend／並び順に必要なC0 sequenceは変更せず、C1の公開Projectionだけを修正する。
+- Requester本人は非公開Request Auditを従来どおり取得でき、同一ProjectのMember／Admin／Viewerは未指定、`subjectKind=REQUEST`、`subjectId`指定、詳細取得のいずれでも非公開Requestの存在を推測できない状態を維持する。通常のProject公開Auditの検索結果は維持する。
+- 変更はC1のAudit Query／Store検索Port／Audit Collection・Detail Route／C1 TestのWrite Scope内に限定する。C0 Schema・Append境界、`src/auth/**`、共有Permission catalog、#69／#70のファイル、`package.json`、共有`tsconfig`は変更しない。
+
+## 再レビュー修正受け入れ条件（検索件数・sequence秘匿）
+
+- [ ] Visibility判定がuser-visibleな`limit`より前に適用され、hidden Request Auditの有無で同じ公開Audit集合の件数・位置・ページング結果が変わらない
+- [ ] `limit=1/2/...`の変更、未指定検索、`subjectKind`／`subjectId`指定のいずれでも非Requesterがhidden Request Auditの存在を推測できない
+- [ ] 公開レスポンスにProject共通monotonic `sequence`の値またはgapが残らず、Requester本人の非公開Audit表示は維持される
+- [ ] 非公開Requestを途中へ挿入したFixtureと挿入しないFixtureで、非Requesterの公開検索結果が同一になる回帰Testがある
+- [ ] 通常のProject公開Auditと既存のRequester／Member／Admin／Viewer可視性、詳細404、Project Scope／Secret-safe境界が回帰していない
+
+## 再レビュー修正検証（検索件数・sequence秘匿）
+
+- [ ] C1対象Typecheck、対象Lint、Audit Query／Store／Route Unit・Integration Test、`git diff --check`を実行する
+- [ ] hidden rowを含む／含まないFixture、複数`limit`、Requester本人と非Requester、公開Auditの結果およびレスポンスProjectionを検証する
+- [ ] Repository全体Full CheckはPR CI／Integration Gateへ委譲し、同じ全体CommandをWorkerごとに重複実行しない
