@@ -36,6 +36,9 @@ function validInput(
       taskId,
       repositoryId,
       mapNodeId: `node-${taskId}`,
+      mapKind: "REPOSITORY_CODE_GRAPH",
+      nodeKind: "FILE",
+      identityKey: `file:src/${taskId}.ts`,
       accessMode,
       operation: "MODIFY",
       beforeState: state,
@@ -70,15 +73,16 @@ function apiContract(version: string): Record<string, unknown> {
   };
 }
 
-test("compares the same API contract across repositories", () => {
+test("routes a compatible cross-repository API write to review", () => {
   const left = validInput("task-a", "repository-a", apiContract("stable"));
   const right = validInput("task-b", "repository-b", apiContract("stable"));
 
   const result = evaluateSemanticImpact(left, right);
 
-  assert.equal(result.decision, NO_CONFLICT_SEMANTIC_CODE);
+  assert.equal(result.decision, NEEDS_SEMANTIC_REVIEW_CODE);
   assert.equal(result.physicalDecision, "NO_CONFLICT");
   assert.deepEqual(result.conflicts, []);
+  assert.equal(result.unknown, false);
   assert.deepEqual(result, evaluateSemanticImpact(right, left));
   assert.deepEqual(result.evidence, [{
     leftTaskId: "task-a",

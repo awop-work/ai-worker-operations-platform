@@ -1,6 +1,6 @@
 # AWOP-07-02-R2: PR #77レビュー追補（物理ScopeのTask／File境界）
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -25,11 +25,11 @@ R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration�
 
 ## 対象
 
-- [ ] Node targetの`taskId`を実際のImpactのTask IDから生成する
-- [ ] File targetのaccess modeをRepository内の別NodeのWRITEから推定せず、PathごとのCanonical情報から決定する
-- [ ] READ／READ、READ／WRITE、WRITE／WRITEのFile／Node判定を対象Task単位で行う
-- [ ] Multi-Repository scope、Impactなし、Canonical target不明などの未確定Scopeを`NO_CONFLICT`へ落とさない
-- [ ] 判定結果とEvidenceの順序・Task・Repository・target情報を決定的に保つ
+- [x] Node targetの`taskId`を実際のImpactのTask IDから生成する
+- [x] File targetのaccess modeをRepository内の別NodeのWRITEから推定せず、PathごとのCanonical情報から決定する
+- [x] READ／READ、READ／WRITE、WRITE／WRITEのFile／Node判定を対象Task単位で行う
+- [x] Multi-Repository scope、Impactなし、Canonical target不明などの未確定Scopeを`NO_CONFLICT`へ落とさない
+- [x] 判定結果とEvidenceの順序・Task・Repository・target情報を決定的に保つ
 
 ## 対象外
 
@@ -39,11 +39,11 @@ R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration�
 
 ## 受け入れ条件
 
-- [ ] 同じInput内にTask A／Task CのImpactがあっても、Task Aの物理targetへTask Cのaccess modeやTask IDが混入しない
-- [ ] 同一RepositoryでREAD Fileと無関係なWRITE Nodeが混在しても、READ File全体をWRITEへ昇格させない
-- [ ] 異なるRepositoryのscopeに対応Impactがない、またはPathごとのaccess modeが不明な場合、scopeを無視せず`NO_CONFLICT`以外の安全な結果と決定的Evidenceを返す
-- [ ] 同じNode／FileのREAD／READは競合にせず、READ／WRITEまたはWRITE／WRITEは競合にする
-- [ ] 入力順を変えても結果が変わらず、既存C0の判定表を維持する
+- [x] 同じInput内にTask A／Task CのImpactがあっても、Task Aの物理targetへTask Cのaccess modeやTask IDが混入しない
+- [x] 同一RepositoryでREAD Fileと無関係なWRITE Nodeが混在しても、READ File全体をWRITEへ昇格させない
+- [x] 異なるRepositoryのscopeに対応Impactがない、またはPathごとのaccess modeが不明な場合、scopeを無視せず`NO_CONFLICT`以外の安全な結果と決定的Evidenceを返す
+- [x] 同じNode／FileのREAD／READは競合にせず、READ／WRITEまたはWRITE／WRITEは競合にする
+- [x] 入力順を変えても結果が変わらず、既存C0の判定表を維持する
 
 ## 検証
 
@@ -62,3 +62,9 @@ R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration�
 - GitHub PR #77 review `5106012351`
 - `requirements/07-conflict-and-gates.md` 節10.3、10.7
 - `requirements/12-acceptance-scenarios.md` AC-05、AC-15
+
+## Coordinator Review
+
+- 2026-09-04: attempt-01 の Report、Summary、実差分を確認した。Node target は各 Impact の `taskId` から生成され、File target は Canonical `REPOSITORY_CODE_GRAPH`／`FILE` identity と Impact ごとの access mode から生成される。Repository 全体の WRITE を別Fileへ伝播させる実装は除去されている。
+- 2026-09-04: Canonical target欠落、ImpactなしのScope、Path access mode不明を `NEEDS_REVIEW` と決定的 evidence へ送り、既知の物理競合は保持することを確認した。既存Physical Unit 5/5、追補6/6、型検査、Lint、`git diff --check` は Report の成功結果と照合した。
+- 判定: 受け入れ条件を満たすため、`AWOP-07-02-R2` を DONE とする。

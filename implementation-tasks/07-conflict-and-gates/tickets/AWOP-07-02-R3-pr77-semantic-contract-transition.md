@@ -1,6 +1,6 @@
 # AWOP-07-02-R3: PR #77レビュー追補（意味契約と状態遷移）
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -26,11 +26,11 @@ R1のSnapshot／Input契約、Physical Overlap実装、Prisma Schema／Migration
 
 ## 対象
 
-- [ ] 比較対象を各Inputの`taskContractVersion.taskId`へ限定し、related TaskのImpactを対象Taskの意味判定へ混ぜない
-- [ ] 別Repositoryの同じAPI契約について、`COMPATIBLE_SAME_CONTRACT` Evidenceを保持しながら最終結果を`NO_CONFLICT`以外へ分類できる
-- [ ] `ADD`／`MODIFY`／`DELETE`のoperationとbefore／after状態を同時に比較する
-- [ ] DELETE×MODIFY、ADD×MODIFY、before／afterが部分的に欠落するケースを安全にレビューまたは競合へ送る
-- [ ] Physical結果が非独立の場合にSemantic結果を`NO_CONFLICT`へ戻さない
+- [x] 比較対象を各Inputの`taskContractVersion.taskId`へ限定し、related TaskのImpactを対象Taskの意味判定へ混ぜない
+- [x] 別Repositoryの同じAPI契約について、`COMPATIBLE_SAME_CONTRACT` Evidenceを保持しながら最終結果を`NO_CONFLICT`以外へ分類できる
+- [x] `ADD`／`MODIFY`／`DELETE`のoperationとbefore／after状態を同時に比較する
+- [x] DELETE×MODIFY、ADD×MODIFY、before／afterが部分的に欠落するケースを安全にレビューまたは競合へ送る
+- [x] Physical結果が非独立の場合にSemantic結果を`NO_CONFLICT`へ戻さない
 
 ## 対象外
 
@@ -40,11 +40,11 @@ R1のSnapshot／Input契約、Physical Overlap実装、Prisma Schema／Migration
 
 ## 受け入れ条件
 
-- [ ] Frontend／Backendの別Repositoryで同じAPI contractをWRITEするInputが、互換Evidenceを返しつつ`NO_CONFLICT`にならない
-- [ ] Request／Responseまたは同時受入条件が両立しない同一API変更を`CONFLICT`または`NEEDS_REVIEW`へ分類する
-- [ ] DELETE×MODIFYとADD×MODIFYで、見かけ上のeffective stateが一致しても`NO_CONFLICT`にならない
-- [ ] READ／READの同一契約は互換Evidenceを維持し、未知Node・不完全なsemantic・不明な遷移は`NO_CONFLICT`にならない
-- [ ] Task Impact／semantic descriptor／入力順の順列に対して結果とEvidenceが決定的である
+- [x] Frontend／Backendの別Repositoryで同じAPI contractをWRITEするInputが、互換Evidenceを返しつつ`NO_CONFLICT`にならない
+- [x] Request／Responseまたは同時受入条件が両立しない同一API変更を`CONFLICT`または`NEEDS_REVIEW`へ分類する
+- [x] DELETE×MODIFYとADD×MODIFYで、見かけ上のeffective stateが一致しても`NO_CONFLICT`にならない
+- [x] READ／READの同一契約は互換Evidenceを維持し、未知Node・不完全なsemantic・不明な遷移は`NO_CONFLICT`にならない
+- [x] Task Impact／semantic descriptor／入力順の順列に対して結果とEvidenceが決定的である
 
 ## 検証
 
@@ -64,3 +64,10 @@ AC-05の分類先が現段階のpure evaluatorのDecision unionに存在しな�
 - GitHub PR #77 review `5106012351`
 - `requirements/07-conflict-and-gates.md` 節10.3、10.5、10.7
 - `requirements/12-acceptance-scenarios.md` AC-05、AC-15
+
+## Coordinator Review
+
+- 2026-09-04: attempt-01 の Report、Summary、実差分を確認した。Semantic比較は各Inputの `taskContractVersion.taskId` と一致する Impact に限定され、related Task の Impact は evidence／conflict生成から除外されている。
+- 2026-09-04: 同一APIのCross-Repository WRITE/WRITEは `COMPATIBLE_SAME_CONTRACT` evidenceを保持して `NEEDS_REVIEW` へ送り、operation と before／after の遷移不一致は `INCOMPATIBLE_CONTRACT`／`CONFLICT`、不完全遷移と不明operationは `NEEDS_REVIEW` へ送ることを確認した。Physical `CONFLICT`／`NEEDS_REVIEW` もSemanticの `NO_CONFLICT` へ戻らない。
+- 2026-09-04: Semantic Unit 6/6、追補7/7、Determinism／Unknown 5/5、型検査、Lint、`git diff --check` は Report の成功結果と照合した。
+- 判定: 受け入れ条件を満たすため、`AWOP-07-02-R3` を DONE とする。

@@ -6,10 +6,12 @@ import type { ConflictSnapshot } from "@/src/control-server/conflict/conflict-sn
 
 export const CONFLICT_PHYSICAL_OVERLAP_CODE = "CONFLICT" as const;
 export const CONFLICT_PHYSICAL_NO_OVERLAP_CODE = "NO_CONFLICT" as const;
+export const NEEDS_PHYSICAL_REVIEW_CODE = "NEEDS_REVIEW" as const;
 
 export type ConflictPhysicalOverlapDecision =
   | typeof CONFLICT_PHYSICAL_OVERLAP_CODE
-  | typeof CONFLICT_PHYSICAL_NO_OVERLAP_CODE;
+  | typeof CONFLICT_PHYSICAL_NO_OVERLAP_CODE
+  | typeof NEEDS_PHYSICAL_REVIEW_CODE;
 
 export type ConflictPhysicalTargetKind = "FILE" | "NODE";
 
@@ -25,9 +27,24 @@ export type ConflictPhysicalOverlap = Readonly<{
   rightOperation?: string;
 }>;
 
+export type ConflictPhysicalUnknownReason =
+  | "CANONICAL_TARGET_UNKNOWN"
+  | "NO_IMPACT_FOR_SCOPE"
+  | "FILE_ACCESS_MODE_UNKNOWN";
+
+export type ConflictPhysicalScopeEvidence = Readonly<{
+  taskId: string;
+  repositoryId: string;
+  targetKind: ConflictPhysicalTargetKind;
+  targetId: string;
+  reason: ConflictPhysicalUnknownReason;
+}>;
+
 export type ConflictPhysicalOverlapResult = Readonly<{
   decision: ConflictPhysicalOverlapDecision;
   conflicts: readonly ConflictPhysicalOverlap[];
+  evidence: readonly ConflictPhysicalScopeEvidence[];
+  unknown: boolean;
 }>;
 
 type PhysicalTarget = Readonly<{
@@ -45,6 +62,8 @@ type PhysicalOverlapInput = ConflictInput | ConflictSnapshot;
 const NO_CONFLICT_RESULT: ConflictPhysicalOverlapResult = Object.freeze({
   decision: CONFLICT_PHYSICAL_NO_OVERLAP_CODE,
   conflicts: Object.freeze([]),
+  evidence: Object.freeze([]),
+  unknown: false,
 });
 
 function normalizePath(path: string): string {
@@ -71,27 +90,15 @@ function filePathsOverlap(left: string, right: string): boolean {
   );
 }
 
-function accessModeForRepository(
-  input: ConflictInput,
-  repositoryId: string,
-): "READ" | "WRITE" | undefined {
-  const impacts = input.taskImpacts.filter(
-    (impact) => impact.repositoryId === repositoryId,
-  );
-  if (impacts.some((impact) => impact.accessMode === "WRITE")) return "WRITE";
-  return impacts.length > 0 ? "READ" : undefined;
-}
-
 function nodeTargets(input: ConflictInput): readonly PhysicalTarget[] {
-  return input.taskImpacts.map((impact) => impactTarget(input, impact));
+  return input.taskImpacts.map((impact) => impactTarget(impact));
 }
 
 function impactTarget(
-  input: ConflictInput,
   impact: ConflictTaskImpact,
 ): PhysicalTarget {
   return Object.freeze({
-    taskId: input.taskContractVersion.taskId,
+    taskId: impact.taskId,
     repositoryId: impact.repositoryId,
     targetKind: "NODE",
     targetId: impact.mapNodeId,
@@ -101,22 +108,158 @@ function impactTarget(
   });
 }
 
-function fileTargets(input: ConflictInput): readonly PhysicalTarget[] {
-  const targets: PhysicalTarget[] = [];
-  for (const scope of input.analysisScopes) {
-    const accessMode = accessModeForRepository(input, scope.repositoryId);
-    if (accessMode === undefined) continue;
-    for (const path of scope.paths) {
-      targets.push(Object.freeze({
-        taskId: input.taskContractVersion.taskId,
-        repositoryId: scope.repositoryId,
-        targetKind: "FILE",
-        targetId: path === "*" ? "*" : normalizePath(path),
-        accessMode,
-      }));
+function hasCanonicalTarget(impact: ConflictTaskImpact): boolean {
+  return impact.mapKind !== undefined &&
+    impact.nodeKind !== undefined &&
+    impact.identityKey !== undefined;
+}
+
+function canonicalFilePath(impact: ConflictTaskImpact): string | undefined {
+  if (
+    impact.mapKind !== "REPOSITORY_CODE_GRAPH" ||
+    impact.nodeKind !== "FILE" ||
+    impact.identityKey === undefined
+  ) {
+    return undefined;
+  }
+
+  const path = impact.identityKey.startsWith("file:")
+    ? impact.identityKey.slice("file:".length)
+    : impact.identityKey.includes(":")
+      ? ""
+      : impact.identityKey;
+  const normalizedPath = normalizePath(path);
+  return normalizedPath.length === 0 || normalizedPath === "*"
+    ? undefined
+    : normalizedPath;
+}
+
+function targetKey(target: PhysicalTarget): string {
+  return [
+    target.taskId,
+    target.repositoryId,
+    target.targetKind,
+    target.targetId,
+    target.accessMode,
+    target.operation ?? "",
+    target.impactId ?? "",
+  ].join("\u0000");
+}
+
+function unknownEvidenceKey(evidence: ConflictPhysicalScopeEvidence): string {
+  return [
+    evidence.taskId,
+    evidence.repositoryId,
+    evidence.targetKind,
+    evidence.targetId,
+    evidence.reason,
+  ].join("\u0000");
+}
+
+function unknownEvidence(
+  input: ConflictInput,
+): readonly ConflictPhysicalScopeEvidence[] {
+  const evidence = new Map<string, ConflictPhysicalScopeEvidence>();
+  const add = (item: ConflictPhysicalScopeEvidence): void => {
+    evidence.set(unknownEvidenceKey(item), Object.freeze(item));
+  };
+
+  for (const impact of input.taskImpacts) {
+    if (!hasCanonicalTarget(impact)) {
+      add({
+        taskId: impact.taskId,
+        repositoryId: impact.repositoryId,
+        targetKind: "NODE",
+        targetId: impact.mapNodeId,
+        reason: "CANONICAL_TARGET_UNKNOWN",
+      });
     }
   }
-  return Object.freeze(targets);
+
+  const primaryTaskId = input.taskContractVersion.taskId;
+  const scopesByRepository = new Map(
+    input.analysisScopes.map((scope) => [scope.repositoryId, scope]),
+  );
+  const repositoryIds = new Set(input.repositories.map((repository) => repository.repositoryId));
+
+  for (const repositoryId of repositoryIds) {
+    if (!scopesByRepository.has(repositoryId)) {
+      add({
+        taskId: primaryTaskId,
+        repositoryId,
+        targetKind: "FILE",
+        targetId: "*",
+        reason: "FILE_ACCESS_MODE_UNKNOWN",
+      });
+    }
+  }
+
+  for (const scope of input.analysisScopes) {
+    const primaryImpacts = input.taskImpacts.filter(
+      (impact) =>
+        impact.taskId === primaryTaskId &&
+        impact.repositoryId === scope.repositoryId,
+    );
+    const primaryFileImpacts = primaryImpacts.filter(
+      (impact) => canonicalFilePath(impact) !== undefined,
+    );
+    const broadScope = scope.kind === "REPOSITORY" || scope.paths.includes("*");
+
+    if (scope.paths.length === 0) {
+      add({
+        taskId: primaryTaskId,
+        repositoryId: scope.repositoryId,
+        targetKind: "FILE",
+        targetId: "*",
+        reason: "FILE_ACCESS_MODE_UNKNOWN",
+      });
+      continue;
+    }
+
+    for (const path of scope.paths) {
+      const targetId = path === "*" ? "*" : normalizePath(path);
+      const matchingFileImpact = primaryFileImpacts.some((impact) => {
+        const canonicalPath = canonicalFilePath(impact);
+        return canonicalPath !== undefined && filePathsOverlap(canonicalPath, targetId);
+      });
+      if (!matchingFileImpact || broadScope) {
+        add({
+          taskId: primaryTaskId,
+          repositoryId: scope.repositoryId,
+          targetKind: "FILE",
+          targetId,
+          reason: primaryImpacts.length === 0
+            ? "NO_IMPACT_FOR_SCOPE"
+            : "FILE_ACCESS_MODE_UNKNOWN",
+        });
+      }
+    }
+  }
+
+  return Object.freeze(
+    [...evidence.values()].sort((left, right) =>
+      unknownEvidenceKey(left).localeCompare(unknownEvidenceKey(right)),
+    ),
+  );
+}
+
+function fileTargets(input: ConflictInput): readonly PhysicalTarget[] {
+  const targets = new Map<string, PhysicalTarget>();
+  for (const impact of input.taskImpacts) {
+    const targetId = canonicalFilePath(impact);
+    if (targetId === undefined) continue;
+    const target = Object.freeze({
+      taskId: impact.taskId,
+      repositoryId: impact.repositoryId,
+      targetKind: "FILE" as const,
+      targetId,
+      accessMode: impact.accessMode,
+      operation: impact.operation,
+      impactId: impact.taskImpactId,
+    });
+    targets.set(targetKey(target), target);
+  }
+  return Object.freeze([...targets.values()]);
 }
 
 function targets(input: ConflictInput): readonly PhysicalTarget[] {
@@ -191,6 +334,13 @@ function compareConflict(
   ].join("\u0000"));
 }
 
+function compareUnknownEvidence(
+  left: ConflictPhysicalScopeEvidence,
+  right: ConflictPhysicalScopeEvidence,
+): number {
+  return unknownEvidenceKey(left).localeCompare(unknownEvidenceKey(right));
+}
+
 function conflictEvidence(
   left: PhysicalTarget,
   right: PhysicalTarget,
@@ -223,6 +373,10 @@ export function evaluatePhysicalOverlap(
 
   const leftTargets = [...targets(leftInput)].sort(compareOverlap);
   const rightTargets = [...targets(rightInput)].sort(compareOverlap);
+  const unresolved = [
+    ...unknownEvidence(leftInput),
+    ...unknownEvidence(rightInput),
+  ].sort(compareUnknownEvidence);
   const conflicts: ConflictPhysicalOverlap[] = [];
 
   for (const leftTarget of leftTargets) {
@@ -236,11 +390,15 @@ export function evaluatePhysicalOverlap(
     }
   }
 
-  if (conflicts.length === 0) return NO_CONFLICT_RESULT;
+  if (conflicts.length === 0 && unresolved.length === 0) return NO_CONFLICT_RESULT;
   conflicts.sort(compareConflict);
   return Object.freeze({
-    decision: CONFLICT_PHYSICAL_OVERLAP_CODE,
+    decision: conflicts.length > 0
+      ? CONFLICT_PHYSICAL_OVERLAP_CODE
+      : NEEDS_PHYSICAL_REVIEW_CODE,
     conflicts: Object.freeze(conflicts),
+    evidence: Object.freeze(unresolved),
+    unknown: unresolved.length > 0,
   });
 }
 

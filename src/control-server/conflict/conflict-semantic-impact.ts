@@ -46,15 +46,20 @@ type SemanticDescriptor = Readonly<{
   stateKnown: boolean;
 }>;
 
-type EffectiveSemantic = Readonly<{
+type SemanticOperation = "ADD" | "MODIFY" | "DELETE";
+
+type SemanticTransition = Readonly<{
   impact: ConflictTaskImpact;
-  descriptor: SemanticDescriptor;
+  operation: SemanticOperation | undefined;
+  kind: ConflictSemanticKind;
+  semanticId: string;
+  before?: SemanticDescriptor;
+  after?: SemanticDescriptor;
 }>;
 
 type SemanticObservation = Readonly<{
   impact: ConflictTaskImpact;
-  before: readonly SemanticDescriptor[];
-  after: readonly SemanticDescriptor[];
+  transitions: readonly SemanticTransition[];
   hasSemanticField: boolean;
   hasInvalidSemanticField: boolean;
   hasUncertainTransition: boolean;
@@ -129,11 +134,16 @@ function stringField(
   return undefined;
 }
 
-function stateField(record: Record<string, unknown>): unknown {
+function stateField(record: Record<string, unknown>): {
+  present: boolean;
+  value: unknown;
+} {
   for (const field of STATE_FIELD_NAMES) {
-    if (Object.prototype.hasOwnProperty.call(record, field)) return record[field];
+    if (Object.prototype.hasOwnProperty.call(record, field)) {
+      return { present: true, value: record[field] };
+    }
   }
-  return undefined;
+  return { present: false, value: undefined };
 }
 
 function withoutDescriptorFields(
@@ -164,7 +174,10 @@ function descriptorFromRecord(
   const semanticId = stringField(value, IDENTITY_FIELD_NAMES);
   if (kind === undefined || semanticId === undefined) return undefined;
 
-  const state = stateField(value) ?? withoutDescriptorFields(value);
+  const explicitState = stateField(value);
+  const state = explicitState.present
+    ? explicitState.value
+    : withoutDescriptorFields(value);
   return Object.freeze({
     kind,
     semanticId,
@@ -219,56 +232,120 @@ function descriptorsFromValue(
 }
 
 function semanticValue(state: unknown): {
-  value: unknown;
   present: boolean;
   invalid: boolean;
+  descriptors: readonly SemanticDescriptor[];
 } {
-  if (!isRecord(state)) return { value: null, present: false, invalid: false };
+  if (!isRecord(state)) {
+    return { present: false, invalid: false, descriptors: Object.freeze([]) };
+  }
   for (const field of SEMANTIC_FIELD_NAMES) {
     if (!Object.prototype.hasOwnProperty.call(state, field)) continue;
     const value = state[field];
     const descriptors = descriptorsFromValue(value);
-    return { value, present: true, invalid: descriptors.length === 0 };
+    return { present: true, invalid: descriptors.length === 0, descriptors };
   }
   const direct = descriptorFromRecord(state);
-  return { value: state, present: direct !== undefined, invalid: false };
+  return {
+    present: direct !== undefined,
+    invalid: false,
+    descriptors: direct === undefined ? Object.freeze([]) : Object.freeze([direct]),
+  };
+}
+
+function semanticOperation(value: string): SemanticOperation | undefined {
+  const operation = value.toUpperCase();
+  return operation === "ADD" || operation === "MODIFY" || operation === "DELETE"
+    ? operation
+    : undefined;
+}
+
+function descriptorMap(
+  descriptors: readonly SemanticDescriptor[],
+): { map: ReadonlyMap<string, SemanticDescriptor>; duplicate: boolean } {
+  const map = new Map<string, SemanticDescriptor>();
+  let duplicate = false;
+  for (const descriptor of descriptors) {
+    const key = semanticKey(descriptor);
+    if (map.has(key)) duplicate = true;
+    map.set(key, descriptor);
+  }
+  return { map, duplicate };
+}
+
+function transitionSortKey(transition: SemanticTransition): string {
+  return [
+    transition.impact.taskId,
+    transition.impact.repositoryId,
+    transition.impact.taskImpactId,
+    transition.kind,
+    transition.semanticId,
+    transition.operation ?? "",
+    transition.before?.stateFingerprint ?? "",
+    transition.before?.stateKnown ? "1" : "0",
+    transition.after?.stateFingerprint ?? "",
+    transition.after?.stateKnown ? "1" : "0",
+  ].join("\u0000");
 }
 
 function readSemantics(impact: ConflictTaskImpact): SemanticObservation {
   const before = semanticValue(impact.beforeState);
   const after = semanticValue(impact.afterState);
-  const operation = impact.operation.toUpperCase();
+  const operation = semanticOperation(impact.operation);
+  const beforeDescriptors = descriptorMap(before.descriptors);
+  const afterDescriptors = descriptorMap(after.descriptors);
+  const keys = [...new Set([
+    ...beforeDescriptors.map.keys(),
+    ...afterDescriptors.map.keys(),
+  ])].sort();
+  const transitions = keys.map((key) => {
+    const beforeDescriptor = beforeDescriptors.map.get(key);
+    const afterDescriptor = afterDescriptors.map.get(key);
+    const descriptor = afterDescriptor ?? beforeDescriptor;
+    if (descriptor === undefined) throw new Error("semantic descriptor key disappeared");
+    return Object.freeze({
+      impact,
+      operation,
+      kind: descriptor.kind,
+      semanticId: descriptor.semanticId,
+      ...(beforeDescriptor === undefined ? {} : { before: beforeDescriptor }),
+      ...(afterDescriptor === undefined ? {} : { after: afterDescriptor }),
+    });
+  });
+  const uncertainByOperation = keys.some((key) => {
+    const hasBefore = beforeDescriptors.map.has(key);
+    const hasAfter = afterDescriptors.map.has(key);
+    if (operation === "ADD") return !hasAfter || hasBefore;
+    if (operation === "DELETE") return !hasBefore || hasAfter;
+    if (operation === "MODIFY") return !hasBefore || !hasAfter;
+    return true;
+  });
+  const unknownWriteState = transitions.some((transition) => {
+    if (impact.accessMode !== "WRITE") return false;
+    if (operation === "ADD") return transition.after?.stateKnown !== true;
+    if (operation === "DELETE") return transition.before?.stateKnown !== true;
+    if (operation === "MODIFY") {
+      return transition.before?.stateKnown !== true || transition.after?.stateKnown !== true;
+    }
+    return true;
+  });
   return Object.freeze({
     impact,
-    before: descriptorsFromValue(before.value),
-    after: descriptorsFromValue(after.value),
+    transitions: Object.freeze(transitions.sort((left, right) =>
+      transitionSortKey(left).localeCompare(transitionSortKey(right)),
+    )),
     hasSemanticField: before.present || after.present,
     hasInvalidSemanticField: before.invalid || after.invalid,
     hasUncertainTransition:
-      (before.present && !after.present && operation !== "DELETE") ||
-      (!before.present && after.present && operation !== "ADD"),
+      beforeDescriptors.duplicate ||
+      afterDescriptors.duplicate ||
+      uncertainByOperation ||
+      unknownWriteState,
   });
 }
 
 function semanticKey(descriptor: SemanticDescriptor): string {
   return `${descriptor.kind}\u0000${descriptor.semanticId}`;
-}
-
-function effectiveSemantics(
-  semantics: SemanticObservation,
-): readonly EffectiveSemantic[] {
-  const afterByKey = new Map<string, SemanticDescriptor>();
-  const beforeByKey = new Map<string, SemanticDescriptor>();
-  for (const descriptor of semantics.after) afterByKey.set(semanticKey(descriptor), descriptor);
-  for (const descriptor of semantics.before) beforeByKey.set(semanticKey(descriptor), descriptor);
-  const keys = [...new Set([...beforeByKey.keys(), ...afterByKey.keys()])].sort();
-  return Object.freeze(
-    keys.map((key) => {
-      const descriptor = afterByKey.get(key) ?? beforeByKey.get(key);
-      if (descriptor === undefined) throw new Error("semantic descriptor key disappeared");
-      return Object.freeze({ impact: semantics.impact, descriptor });
-    }),
-  );
 }
 
 function impactSortKey(impact: ConflictTaskImpact): string {
@@ -286,6 +363,11 @@ function impactSortKey(impact: ConflictTaskImpact): string {
 
 function inputValue(value: SemanticInput): ConflictInput {
   return "input" in value ? value.input : value;
+}
+
+function targetImpacts(input: ConflictInput): readonly ConflictTaskImpact[] {
+  const taskId = input.taskContractVersion.taskId;
+  return input.taskImpacts.filter((impact) => impact.taskId === taskId);
 }
 
 function compareEvidence(
@@ -315,22 +397,25 @@ function compareEvidence(
   ].join("\u0000"));
 }
 
-function targetSortKey(target: EffectiveSemantic): string {
+function targetSortKey(target: SemanticTransition): string {
   return [
     target.impact.taskId,
     target.impact.repositoryId,
     target.impact.taskImpactId,
     target.impact.accessMode,
-    target.descriptor.kind,
-    target.descriptor.semanticId,
-    target.descriptor.stateFingerprint ?? "",
-    target.descriptor.stateKnown ? "1" : "0",
+    target.kind,
+    target.semanticId,
+    target.operation ?? "",
+    target.before?.stateFingerprint ?? "",
+    target.before?.stateKnown ? "1" : "0",
+    target.after?.stateFingerprint ?? "",
+    target.after?.stateKnown ? "1" : "0",
   ].join("\u0000");
 }
 
 function evidence(
-  left: EffectiveSemantic,
-  right: EffectiveSemantic,
+  left: SemanticTransition,
+  right: SemanticTransition,
   relation: ConflictSemanticEvidence["relation"],
 ): ConflictSemanticEvidence {
   const [first, second] = targetSortKey(left) <= targetSortKey(right)
@@ -341,20 +426,41 @@ function evidence(
     rightTaskId: second.impact.taskId,
     leftRepositoryId: first.impact.repositoryId,
     rightRepositoryId: second.impact.repositoryId,
-    kind: first.descriptor.kind,
-    semanticId: first.descriptor.semanticId,
+    kind: first.kind,
+    semanticId: first.semanticId,
     leftAccessMode: first.impact.accessMode,
     rightAccessMode: second.impact.accessMode,
     relation,
   });
 }
 
-function hasAddDeletePair(left: EffectiveSemantic, right: EffectiveSemantic): boolean {
-  const operations = new Set([
-    left.impact.operation.toUpperCase(),
-    right.impact.operation.toUpperCase(),
-  ]);
-  return operations.has("ADD") && operations.has("DELETE");
+type TransitionComparison = "COMPATIBLE" | "INCOMPATIBLE" | "UNKNOWN";
+
+function descriptorStateComparison(
+  left: SemanticDescriptor | undefined,
+  right: SemanticDescriptor | undefined,
+): TransitionComparison {
+  if (left === undefined || right === undefined) {
+    return left === right ? "COMPATIBLE" : "INCOMPATIBLE";
+  }
+  if (!left.stateKnown || !right.stateKnown) return "UNKNOWN";
+  return left.stateFingerprint === right.stateFingerprint
+    ? "COMPATIBLE"
+    : "INCOMPATIBLE";
+}
+
+function compareTransitions(
+  left: SemanticTransition,
+  right: SemanticTransition,
+): TransitionComparison {
+  if (left.operation === undefined || right.operation === undefined) return "UNKNOWN";
+  if (left.operation !== right.operation) return "INCOMPATIBLE";
+  const before = descriptorStateComparison(left.before, right.before);
+  const after = descriptorStateComparison(left.after, right.after);
+  if (before === "UNKNOWN" || after === "UNKNOWN") return "UNKNOWN";
+  return before === "INCOMPATIBLE" || after === "INCOMPATIBLE"
+    ? "INCOMPATIBLE"
+    : "COMPATIBLE";
 }
 
 /**
@@ -372,18 +478,18 @@ export function evaluateSemanticImpact(
   if (leftInput.projectId !== rightInput.projectId) return NO_CONFLICT_RESULT;
 
   const physicalDecision = evaluatePhysicalOverlap(left, right).decision;
-  const leftSemantics = [...leftInput.taskImpacts]
+  const leftSemantics = [...targetImpacts(leftInput)]
     .sort((a, b) => impactSortKey(a).localeCompare(impactSortKey(b)))
     .map(readSemantics);
-  const rightSemantics = [...rightInput.taskImpacts]
+  const rightSemantics = [...targetImpacts(rightInput)]
     .sort((a, b) => impactSortKey(a).localeCompare(impactSortKey(b)))
     .map(readSemantics);
-  const leftEffective = leftSemantics.flatMap(effectiveSemantics);
-  const rightEffective = rightSemantics.flatMap(effectiveSemantics);
+  const leftTransitions = leftSemantics.flatMap((item) => item.transitions);
+  const rightTransitions = rightSemantics.flatMap((item) => item.transitions);
 
   if (
-    leftEffective.length === 0 ||
-    rightEffective.length === 0 ||
+    leftTransitions.length === 0 ||
+    rightTransitions.length === 0 ||
     leftSemantics.some((item) => item.hasInvalidSemanticField) ||
     rightSemantics.some((item) => item.hasInvalidSemanticField) ||
     leftSemantics.some((item) => !item.hasSemanticField) ||
@@ -403,10 +509,14 @@ export function evaluateSemanticImpact(
   const evidenceItems: ConflictSemanticEvidence[] = [];
   const conflicts: ConflictSemanticEvidence[] = [];
   let unknown = false;
+  let crossRepositoryCompatibleWrite = false;
 
-  for (const leftTarget of leftEffective) {
-    for (const rightTarget of rightEffective) {
-      if (semanticKey(leftTarget.descriptor) !== semanticKey(rightTarget.descriptor)) continue;
+  for (const leftTarget of leftTransitions) {
+    for (const rightTarget of rightTransitions) {
+      if (
+        `${leftTarget.kind}\u0000${leftTarget.semanticId}` !==
+        `${rightTarget.kind}\u0000${rightTarget.semanticId}`
+      ) continue;
 
       const leftWrite = leftTarget.impact.accessMode === "WRITE";
       const rightWrite = rightTarget.impact.accessMode === "WRITE";
@@ -414,30 +524,25 @@ export function evaluateSemanticImpact(
         evidenceItems.push(evidence(leftTarget, rightTarget, "COMPATIBLE_SAME_CONTRACT"));
         continue;
       }
-      if (
-        leftWrite &&
-        rightWrite &&
-        !hasAddDeletePair(leftTarget, rightTarget) &&
-        leftTarget.descriptor.stateKnown &&
-        rightTarget.descriptor.stateKnown &&
-        leftTarget.descriptor.stateFingerprint === rightTarget.descriptor.stateFingerprint
-      ) {
+      if (leftWrite !== rightWrite) {
+        const item = evidence(leftTarget, rightTarget, "INCOMPATIBLE_CONTRACT");
+        evidenceItems.push(item);
+        conflicts.push(item);
+        continue;
+      }
+      const comparison = compareTransitions(leftTarget, rightTarget);
+      if (comparison === "COMPATIBLE") {
         evidenceItems.push(evidence(leftTarget, rightTarget, "COMPATIBLE_SAME_CONTRACT"));
-        continue;
-      }
-      if (leftWrite !== rightWrite || (leftWrite && rightWrite && hasAddDeletePair(leftTarget, rightTarget))) {
+        if (leftTarget.impact.repositoryId !== rightTarget.impact.repositoryId) {
+          crossRepositoryCompatibleWrite = true;
+        }
+      } else if (comparison === "INCOMPATIBLE") {
         const item = evidence(leftTarget, rightTarget, "INCOMPATIBLE_CONTRACT");
         evidenceItems.push(item);
         conflicts.push(item);
-        continue;
+      } else {
+        unknown = true;
       }
-      if (leftWrite && rightWrite && leftTarget.descriptor.stateKnown && rightTarget.descriptor.stateKnown) {
-        const item = evidence(leftTarget, rightTarget, "INCOMPATIBLE_CONTRACT");
-        evidenceItems.push(item);
-        conflicts.push(item);
-        continue;
-      }
-      unknown = true;
     }
   }
 
@@ -446,14 +551,18 @@ export function evaluateSemanticImpact(
   const frozenEvidence = Object.freeze(evidenceItems);
   const frozenConflicts = Object.freeze(conflicts);
   return Object.freeze({
-    decision: conflicts.length > 0
+    decision: conflicts.length > 0 || physicalDecision === "CONFLICT"
       ? CONFLICT_SEMANTIC_CODE
       : unknown
         ? NEEDS_SEMANTIC_REVIEW_CODE
-        : NO_CONFLICT_SEMANTIC_CODE,
+        : crossRepositoryCompatibleWrite
+          ? NEEDS_SEMANTIC_REVIEW_CODE
+          : physicalDecision === "NEEDS_REVIEW"
+            ? NEEDS_SEMANTIC_REVIEW_CODE
+          : NO_CONFLICT_SEMANTIC_CODE,
     conflicts: frozenConflicts,
     evidence: frozenEvidence,
-    unknown,
+    unknown: unknown || physicalDecision === "NEEDS_REVIEW",
     physicalDecision,
   });
 }
