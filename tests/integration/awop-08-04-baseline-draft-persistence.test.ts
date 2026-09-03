@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import { join } from "node:path";
+import { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient as PrismaClientType } from "@prisma/client";
 
+import type {
+  AuditEventAppendInput,
+  AuditEventAppendPort,
+  AuditEventRecord,
+} from "@/src/control-server/audit/audit-event-contract.js";
+import { createAuditEventStore } from "@/src/control-server/persistence/audit-event-store.js";
 import {
+  BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
+  BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
   BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
   BaselineDraftRepositoryError,
   createBaselineDraftRepository,
@@ -10,88 +22,1088 @@ import {
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const CREATED_AT = new Date("2026-09-03T00:00:00.000Z");
-const context = createProjectContext("project-a");
+const projectContext = createProjectContext("project-a");
+const payloadDigest = `sha256:${"a".repeat(64)}`;
 
-type StoredDraft = Record<string, unknown>;
-type StoredHistory = Record<string, unknown>;
+const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
+const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
+const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+
+class SafeConfigurationError extends Error {
+  readonly code = "AWOP_08_04_DATABASE_CONFIGURATION_INVALID" as const;
+
+  constructor() {
+    super("AWOP-08-04 database configuration is invalid.");
+    this.name = "SafeConfigurationError";
+  }
+}
+
+type DatabaseFailureStage =
+  | "SETUP"
+  | "SETUP_DISCONNECT"
+  | "CLEANUP_PRECONDITION"
+  | "CLEANUP_DROP"
+  | "CLEANUP_POST_DROP"
+  | "CLEANUP_CLIENT_DISCONNECT"
+  | "TEST_CLIENT_DISCONNECT"
+  | "UNKNOWN";
+
+class SafeDatabaseError extends Error {
+  readonly code: "DATABASE_CONNECTION_FAILED" | "DATABASE_UNEXPECTED";
+  readonly stage: DatabaseFailureStage;
+
+  constructor(
+    code: "DATABASE_CONNECTION_FAILED" | "DATABASE_UNEXPECTED",
+    stage: DatabaseFailureStage,
+  ) {
+    super("AWOP-08-04 database operation failed.");
+    this.name = "SafeDatabaseError";
+    this.code = code;
+    this.stage = stage;
+  }
+}
+
+function isDedicatedTestDatabaseUrl(value: string | undefined): value is string {
+  if (value === undefined || value.length === 0) return false;
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "");
+    const databaseName = decodeURIComponent(parsed.pathname.slice(1));
+    return (
+      (parsed.protocol === "postgres:" || parsed.protocol === "postgresql:") &&
+      localHosts.has(hostname) &&
+      databaseName === "awop_test"
+    );
+  } catch {
+    return false;
+  }
+}
+
+const configurationError =
+  integrationOptIn && !isDedicatedTestDatabaseUrl(testDatabaseUrl)
+    ? new SafeConfigurationError()
+    : undefined;
+const databaseIntegrationAvailable =
+  integrationOptIn && configurationError === undefined;
+
+let prisma: PrismaClientType | undefined;
+let fixtureSequence = 0;
+let fixtureSchema: string | undefined;
+type FixtureCleanupEvidence = Readonly<{
+  schemaExistedBeforeDrop: true;
+  schemaExistsAfterDrop: false;
+  schemaCountAfterDrop: 0;
+  cleanupOperation: "DROP_SCHEMA_CASCADE";
+  directAuditMutation: "NONE";
+  appendOnlyAuditGuards: "PRESENT_AND_ENABLED_BEFORE_DROP";
+}>;
+let fixtureCleanupEvidence: FixtureCleanupEvidence | undefined;
+
+function createFixtureSchemaName(): string {
+  return `awop_08_04_r4_${process.pid}_${randomUUID().replaceAll("-", "")}`;
+}
+
+function quoteFixtureSchema(schema: string): string {
+  assert.match(schema, /^[a-z][a-z0-9_]{0,62}$/u);
+  return `"${schema}"`;
+}
+
+function fixtureDatabaseUrl(schema: string): string {
+  assert.ok(testDatabaseUrl);
+  const url = new URL(testDatabaseUrl);
+  url.searchParams.set("schema", schema);
+  return url.toString();
+}
+
+function maintenanceDatabaseUrl(): string {
+  assert.ok(testDatabaseUrl);
+  const url = new URL(testDatabaseUrl);
+  url.searchParams.set("schema", "public");
+  return url.toString();
+}
+
+function createMaintenanceClient(): PrismaClientType {
+  return new PrismaClient({
+    datasources: { db: { url: maintenanceDatabaseUrl() } },
+  });
+}
+
+function prismaCommand(): string {
+  return join(
+    process.cwd(),
+    "node_modules",
+    ".bin",
+    process.platform === "win32" ? "prisma.cmd" : "prisma",
+  );
+}
+
+function toSafeDatabaseError(
+  error: unknown,
+  stage: DatabaseFailureStage,
+): SafeDatabaseError {
+  return error instanceof SafeDatabaseError
+    ? error
+    : new SafeDatabaseError(classifyDatabaseError(error), stage);
+}
+
+async function disconnectClient(
+  client: PrismaClientType,
+  stage: DatabaseFailureStage,
+): Promise<void> {
+  try {
+    await client.$disconnect();
+    return;
+  } catch (firstError: unknown) {
+    try {
+      await client.$disconnect();
+    } catch {
+      throw toSafeDatabaseError(firstError, stage);
+    }
+  }
+}
+
+async function withCleanupClient<T>(
+  operation: (client: PrismaClientType) => Promise<T>,
+  failureMessage: string,
+  phase: DatabaseFailureStage,
+): Promise<T> {
+  assert.ok(testDatabaseUrl);
+  const client = createMaintenanceClient();
+  let operationError: unknown;
+  let disconnectError: unknown;
+  let outcome:
+    | { completed: false }
+    | { completed: true; value: T } = { completed: false };
+  try {
+    await client.$connect();
+    outcome = { completed: true, value: await operation(client) };
+  } catch (error: unknown) {
+    operationError = error;
+  } finally {
+    try {
+      await disconnectClient(client, "CLEANUP_CLIENT_DISCONNECT");
+    } catch (error: unknown) {
+      disconnectError = error;
+    }
+  }
+
+  if (operationError !== undefined || disconnectError !== undefined) {
+    if (operationError !== undefined && disconnectError !== undefined) {
+      throw new AggregateError(
+        [
+          toSafeDatabaseError(operationError, phase),
+          toSafeDatabaseError(disconnectError, "CLEANUP_CLIENT_DISCONNECT"),
+        ],
+        failureMessage,
+      );
+    }
+    if (operationError !== undefined) throw toSafeDatabaseError(operationError, phase);
+    throw toSafeDatabaseError(disconnectError, "CLEANUP_CLIENT_DISCONNECT");
+  }
+  if (!outcome.completed) {
+    throw new SafeDatabaseError("DATABASE_UNEXPECTED", phase);
+  }
+  return outcome.value;
+}
+
+async function dropFixtureSchema(): Promise<FixtureCleanupEvidence | undefined> {
+  const schema = fixtureSchema;
+  if (schema === undefined || testDatabaseUrl === undefined) return undefined;
+
+  await withCleanupClient(async (client) => {
+    const beforeRows = await client.$queryRawUnsafe<Array<{ exists: boolean }>>(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM information_schema.schemata
+          WHERE schema_name = $1
+        ) AS "exists"
+      `,
+      schema,
+    );
+    assert.equal(beforeRows[0]?.exists, true);
+    const auditGuardRows = await client.$queryRawUnsafe<
+      Array<{ triggerName: string; enabled: string }>
+    >(
+      `
+        SELECT pg_trigger.tgname AS "triggerName", pg_trigger.tgenabled::text AS "enabled"
+        FROM pg_trigger
+        JOIN pg_class ON pg_class.oid = pg_trigger.tgrelid
+        JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+        WHERE pg_namespace.nspname = $1
+          AND pg_class.relname = 'audit_events'
+          AND pg_trigger.tgname IN (
+            'audit_events_append_only_row_guard',
+            'audit_events_append_only_truncate_guard'
+          )
+          AND NOT pg_trigger.tgisinternal
+        ORDER BY pg_trigger.tgname
+      `,
+      schema,
+    );
+    assert.deepEqual(auditGuardRows, [
+      { triggerName: "audit_events_append_only_row_guard", enabled: "O" },
+      { triggerName: "audit_events_append_only_truncate_guard", enabled: "O" },
+    ]);
+  }, "AWOP-08-04 fixture cleanup precondition failed.", "CLEANUP_PRECONDITION");
+
+  await withCleanupClient(
+    (client) =>
+      client.$executeRawUnsafe(
+        `DROP SCHEMA ${quoteFixtureSchema(schema)} CASCADE`,
+      ),
+    "AWOP-08-04 fixture cleanup failed.",
+    "CLEANUP_DROP",
+  );
+
+  const evidence = await withCleanupClient(async (client) => {
+    const rows = await client.$queryRawUnsafe<Array<{ count: number }>>(
+      `
+        SELECT count(*)::int AS "count"
+        FROM information_schema.schemata
+        WHERE schema_name = $1
+      `,
+      schema,
+    );
+    assert.equal(rows[0]?.count, 0);
+    return Object.freeze({
+      schemaExistedBeforeDrop: true,
+      schemaExistsAfterDrop: false,
+      schemaCountAfterDrop: 0,
+      cleanupOperation: "DROP_SCHEMA_CASCADE",
+      directAuditMutation: "NONE",
+      appendOnlyAuditGuards: "PRESENT_AND_ENABLED_BEFORE_DROP",
+    });
+  }, "AWOP-08-04 fixture post-drop verification failed.", "CLEANUP_POST_DROP");
+  fixtureCleanupEvidence = evidence;
+  fixtureSchema = undefined;
+  return evidence;
+}
+
+function database(): PrismaClientType {
+  assert.ok(prisma, "Database integration is disabled.");
+  return prisma;
+}
+
+function nextId(kind: string): string {
+  fixtureSequence += 1;
+  return `awop-08-04-r4-${process.pid}-${fixtureSequence}-${kind}`;
+}
+
+function nextGithubId(): bigint {
+  fixtureSequence += 1;
+  return BigInt(Date.now()) * 1_000_000n + BigInt(process.pid % 1_000) + BigInt(fixtureSequence);
+}
+
+type Row = Record<string, unknown>;
+
+type State = {
+  drafts: Map<string, Row>;
+  histories: Row[];
+  repositories: Map<string, Row>;
+  mapRoots: Map<string, Row>;
+  mapVersions: Map<string, Row>;
+  auditEvents: AuditEventAppendInput[];
+};
+
+function cloneRow(row: Row): Row {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      value instanceof Date ? new Date(value.getTime()) : value,
+    ]),
+  );
+}
+
+function cloneState(source: State): State {
+  return {
+    drafts: new Map([...source.drafts].map(([key, row]) => [key, cloneRow(row)])),
+    histories: source.histories.map(cloneRow),
+    repositories: new Map([...source.repositories].map(([key, row]) => [key, cloneRow(row)])),
+    mapRoots: new Map([...source.mapRoots].map(([key, row]) => [key, cloneRow(row)])),
+    mapVersions: new Map([...source.mapVersions].map(([key, row]) => [key, cloneRow(row)])),
+    auditEvents: source.auditEvents.slice(),
+  };
+}
+
+function copyState(target: State, source: State): void {
+  target.drafts = source.drafts;
+  target.histories = source.histories;
+  target.repositories = source.repositories;
+  target.mapRoots = source.mapRoots;
+  target.mapVersions = source.mapVersions;
+  target.auditEvents = source.auditEvents;
+}
+
+function draftKey(projectId: string, baselineDraftId: string): string {
+  return `${projectId}\u0000${baselineDraftId}`;
+}
+
+function mapVersionKey(projectId: string, mapVersionId: string): string {
+  return `${projectId}\u0000${mapVersionId}`;
+}
+
+function makeDelegates(state: State): Record<string, unknown> {
+  return {
+    repository: {
+      findFirst: async (args: { where: Row }) => {
+        const matches = [...state.repositories.values()].filter(
+          (row) => row.projectId === args.where.projectId && row.status === args.where.status,
+        );
+        matches.sort((left, right) => {
+          const leftUpdated = (left.updatedAt as Date).getTime();
+          const rightUpdated = (right.updatedAt as Date).getTime();
+          if (leftUpdated !== rightUpdated) return rightUpdated - leftUpdated;
+          return String(left.repositoryId).localeCompare(String(right.repositoryId));
+        });
+        return matches[0] === undefined ? null : cloneRow(matches[0]);
+      },
+    },
+    mapRoot: {
+      findUnique: async (args: { where: { projectId: string } }) =>
+        state.mapRoots.get(args.where.projectId) === undefined
+          ? null
+          : cloneRow(state.mapRoots.get(args.where.projectId) as Row),
+      updateMany: async (args: { where: Row; data: Row }) => {
+        const current = state.mapRoots.get(String(args.where.projectId));
+        if (
+          current === undefined ||
+          current.versionNumber !== args.where.versionNumber ||
+          current.status !== args.where.status
+        ) {
+          return { count: 0 };
+        }
+        state.mapRoots.set(String(args.where.projectId), {
+          ...current,
+          ...args.data,
+        });
+        return { count: 1 };
+      },
+    },
+    mapVersion: {
+      findFirst: async (args: { where: Row }) => {
+        const matches = [...state.mapVersions.values()].filter(
+          (row) =>
+            row.projectId === args.where.projectId &&
+            row.repositoryId === args.where.repositoryId &&
+            row.mapKind === args.where.mapKind &&
+            row.status === args.where.status,
+        );
+        matches.sort((left, right) => {
+          const versionDifference = Number(right.versionNumber) - Number(left.versionNumber);
+          if (versionDifference !== 0) return versionDifference;
+          return String(left.mapVersionId).localeCompare(String(right.mapVersionId));
+        });
+        return matches[0] === undefined ? null : cloneRow(matches[0]);
+      },
+      updateMany: async (args: { where: Row; data: Row }) => {
+        const key = mapVersionKey(String(args.where.projectId), String(args.where.mapVersionId));
+        const current = state.mapVersions.get(key);
+        if (current === undefined || current.status !== args.where.status) return { count: 0 };
+        state.mapVersions.set(key, { ...current, ...args.data });
+        return { count: 1 };
+      },
+      create: async (args: { data: Row }) => {
+        const key = mapVersionKey(String(args.data.projectId), String(args.data.mapVersionId));
+        if (state.mapVersions.has(key)) throw { code: "P2002" };
+        const row = cloneRow(args.data);
+        state.mapVersions.set(key, row);
+        return row;
+      },
+    },
+    baselineDraft: {
+      create: async (args: { data: Row }) => {
+        const key = draftKey(String(args.data.projectId), String(args.data.baselineDraftId));
+        if (state.drafts.has(key)) throw { code: "P2002" };
+        const row = cloneRow(args.data);
+        state.drafts.set(key, row);
+        return row;
+      },
+      findFirst: async (args: { where: { projectId: string; baselineDraftId: string } }) => {
+        const row = state.drafts.get(draftKey(args.where.projectId, args.where.baselineDraftId));
+        return row === undefined ? null : cloneRow(row);
+      },
+      updateMany: async (args: { where: Row; data: Row }) => {
+        const key = draftKey(String(args.where.projectId), String(args.where.baselineDraftId));
+        const current = state.drafts.get(key);
+        if (
+          current === undefined ||
+          current.version !== args.where.version ||
+          current.status !== args.where.status
+        ) {
+          return { count: 0 };
+        }
+        state.drafts.set(key, {
+          ...current,
+          ...args.data,
+          version: Number(current.version) + 1,
+        });
+        return { count: 1 };
+      },
+    },
+    baselineDraftHistory: {
+      create: async (args: { data: Row }) => {
+        const row = cloneRow(args.data);
+        state.histories.push(row);
+        return row;
+      },
+      findMany: async () => state.histories.map(cloneRow),
+    },
+  };
+}
 
 class TransactionalDraftDatabase {
-  readonly drafts = new Map<string, StoredDraft>();
-  readonly histories: StoredHistory[] = [];
-  readonly baselineDraft = {
-    create: async (args: { data: StoredDraft }) => {
-      const key = `${args.data.projectId}\u0000${args.data.baselineDraftId}`;
-      if (this.drafts.has(key)) throw { code: "P2002" };
-      const row = { ...args.data };
-      this.drafts.set(key, row);
-      return row;
-    },
-    findFirst: async (args: { where: { projectId: string; baselineDraftId: string } }) =>
-      this.drafts.get(`${args.where.projectId}\u0000${args.where.baselineDraftId}`) ?? null,
-    updateMany: async (args: { where: StoredDraft; data: StoredDraft }) => {
-      const key = `${args.where.projectId}\u0000${args.where.baselineDraftId}`;
-      const current = this.drafts.get(key);
-      if (current === undefined || current.version !== args.where.version || current.status !== args.where.status) return { count: 0 };
-      const nextVersion = Number(current.version) + 1;
-      const next = { ...current, ...args.data, version: nextVersion };
-      this.drafts.set(key, next);
-      return { count: 1 };
-    },
+  state: State = {
+    drafts: new Map(),
+    histories: [],
+    repositories: new Map([
+      ["repository-a", {
+        projectId: "project-a",
+        repositoryId: "repository-a",
+        currentCommitSha: "commit-a",
+        status: "ACTIVE",
+        updatedAt: new Date(CREATED_AT.getTime()),
+      }],
+    ]),
+    mapRoots: new Map([
+      ["project-a", {
+        projectId: "project-a",
+        versionNumber: 0,
+        status: "CURRENT",
+      }],
+    ]),
+    mapVersions: new Map(),
+    auditEvents: [],
   };
-  readonly baselineDraftHistory = {
-    create: async (args: { data: StoredHistory }) => {
-      const row = { ...args.data };
-      this.histories.push(row);
-      return row;
-    },
-    findMany: async () => this.histories.slice(),
-  };
-  async $transaction<T>(callback: (transaction: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return callback(this as unknown as Prisma.TransactionClient);
+
+  private readonly delegates = makeDelegates(this.state);
+
+  get repository(): unknown { return this.delegates.repository; }
+  get mapRoot(): unknown { return this.delegates.mapRoot; }
+  get mapVersion(): unknown { return this.delegates.mapVersion; }
+  get baselineDraft(): unknown { return this.delegates.baselineDraft; }
+  get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
+
+  async $transaction<T>(
+    callback: (transaction: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    const transaction = new DraftTransaction(cloneState(this.state));
+    const result = await callback(transaction.asTransaction());
+    copyState(this.state, transaction.state);
+    return result;
   }
+
   asPrismaClient(): PrismaClient { return this as unknown as PrismaClient; }
+}
+
+class DraftTransaction {
+  private readonly delegates: Record<string, unknown>;
+
+  constructor(public state: State) {
+    this.delegates = makeDelegates(state);
+  }
+
+  get repository(): unknown { return this.delegates.repository; }
+  get mapRoot(): unknown { return this.delegates.mapRoot; }
+  get mapVersion(): unknown { return this.delegates.mapVersion; }
+  get baselineDraft(): unknown { return this.delegates.baselineDraft; }
+  get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
+
+  asTransaction(): Prisma.TransactionClient { return this as unknown as Prisma.TransactionClient; }
+}
+
+class RecordingAuditPort implements AuditEventAppendPort {
+  fail = false;
+
+  async append(
+    transaction: Prisma.TransactionClient,
+    input: AuditEventAppendInput,
+  ): Promise<AuditEventRecord> {
+    if (this.fail) throw new Error("audit append failed");
+    const state = (transaction as unknown as DraftTransaction).state;
+    state.auditEvents.push(input);
+    return {
+      ...input,
+      sequence: BigInt(state.auditEvents.length - 1),
+    } as unknown as AuditEventRecord;
+  }
+}
+
+function auditEvent(auditEventId: string, actorId: string): AuditEventAppendInput {
+  return {
+    auditEventId,
+    projectContext,
+    actorKind: "USER",
+    actorId,
+    subjectKind: "MAP",
+    subjectId: "draft-a",
+    eventKind: "STATE_CHANGE",
+    outcome: "ACCEPTED",
+    payloadDigest,
+    restoreGeneration: 0,
+    createdAt: CREATED_AT,
+  };
 }
 
 function input(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    projectContext: context,
+    projectContext,
     baselineDraftId: "draft-a",
-    actorUserId: "member-a",
+    actorUserId: "analyst-a",
+    auditEvent: auditEvent("audit-default", "analyst-a"),
     ...overrides,
   };
 }
 
-test("Draft and every lifecycle change are persisted in the Project-scoped transaction", async () => {
-  const database = new TransactionalDraftDatabase();
-  const repository = createBaselineDraftRepository(database.asPrismaClient(), { idFactory: (() => { let n = 0; return () => `history-${++n}`; })(), now: () => CREATED_AT });
+function repository(
+  database: TransactionalDraftDatabase,
+  auditEventAppendPort?: AuditEventAppendPort,
+) {
+  return createBaselineDraftRepository(database.asPrismaClient(), {
+    idFactory: (() => {
+      let sequence = 0;
+      return () => `generated-${++sequence}`;
+    })(),
+    now: () => CREATED_AT,
+    ...(auditEventAppendPort === undefined ? {} : { auditEventAppendPort }),
+  });
+}
 
-  const created = await repository.create(input({ content: { displayName: "Initial" }, reason: "Analyzer result" }));
-  const edited = await repository.edit(input({ expectedVersion: 0, content: { displayName: "Renamed" }, reason: "Name correction" }));
-  const submitted = await repository.submit(input({ expectedVersion: 1 }));
-  const confirmed = await repository.confirm(input({ expectedVersion: 2 }));
+function classifyDatabaseError(
+  error: unknown,
+): "DATABASE_CONNECTION_FAILED" | "DATABASE_UNEXPECTED" {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    ((error as { code?: unknown }).code === "P1001" ||
+      (error as { code?: unknown }).code === "P1002" ||
+      (error as { code?: unknown }).code === "P1017")
+  ) {
+    return "DATABASE_CONNECTION_FAILED";
+  }
+  return "DATABASE_UNEXPECTED";
+}
 
-  assert.equal(created.draft.status, "DRAFT");
-  assert.equal(edited.draft.version, 1);
-  assert.equal(submitted.draft.status, "SUBMITTED");
-  assert.equal(confirmed.draft.status, "CONFIRMED");
-  assert.equal(confirmed.draft.confirmedByUserId, "member-a");
-  assert.equal(database.histories.length, 4);
-  assert.deepEqual(database.histories.map((row) => row.action), ["CREATED", "EDITED", "SUBMITTED", "CONFIRMED"]);
-  assert.deepEqual(database.histories.map((row) => row.draftVersion), [0, 1, 2, 3]);
-  assert.equal(database.drafts.size, 1);
+before(async () => {
+  if (configurationError !== undefined) throw configurationError;
+  if (!databaseIntegrationAvailable || testDatabaseUrl === undefined) return;
+
+  const schema = createFixtureSchemaName();
+  const adminClient = createMaintenanceClient();
+  try {
+    await adminClient.$connect();
+    await adminClient.$executeRawUnsafe(
+      `CREATE SCHEMA ${quoteFixtureSchema(schema)}`,
+    );
+    fixtureSchema = schema;
+    execFileSync(
+      prismaCommand(),
+      ["migrate", "deploy", "--schema=prisma"],
+      {
+        cwd: process.cwd(),
+        env: { ...process.env, DATABASE_URL: fixtureDatabaseUrl(schema) },
+        stdio: "ignore",
+      },
+    );
+    prisma = new PrismaClient({
+      datasources: { db: { url: fixtureDatabaseUrl(schema) } },
+    });
+    await prisma.$connect();
+  } catch (error: unknown) {
+    try {
+      await adminClient.$executeRawUnsafe(
+        `DROP SCHEMA ${quoteFixtureSchema(schema)} CASCADE`,
+      );
+      fixtureSchema = undefined;
+    } catch {
+      // Preserve the safe setup error; the dedicated test database can be reset
+      // by the integration gate if setup cleanup itself is unavailable.
+    }
+    throw toSafeDatabaseError(error, "SETUP");
+  } finally {
+    try {
+      await disconnectClient(adminClient, "SETUP_DISCONNECT");
+    } catch (error: unknown) {
+      throw toSafeDatabaseError(error, "SETUP_DISCONNECT");
+    }
+  }
 });
 
-test("Concurrent edits use the database version predicate and reject the stale writer", async () => {
-  const database = new TransactionalDraftDatabase();
-  const repository = createBaselineDraftRepository(database.asPrismaClient(), { idFactory: (() => { let n = 0; return () => `history-${++n}`; })(), now: () => CREATED_AT });
-  await repository.create(input({ content: { displayName: "Initial" } }));
+after(async () => {
+  const connectedClient = prisma;
+  prisma = undefined;
+  let disconnectError: unknown;
+  let cleanupError: unknown;
+  try {
+    if (connectedClient !== undefined) {
+      await disconnectClient(connectedClient, "TEST_CLIENT_DISCONNECT");
+    }
+  } catch (error: unknown) {
+    disconnectError = error;
+  }
+  let evidence: FixtureCleanupEvidence | undefined;
+  try {
+    evidence = await dropFixtureSchema();
+  } catch (error: unknown) {
+    cleanupError = error;
+  }
+  if (disconnectError !== undefined && cleanupError !== undefined) {
+    throw new AggregateError(
+      [
+        toSafeDatabaseError(disconnectError, "TEST_CLIENT_DISCONNECT"),
+        toSafeDatabaseError(cleanupError, "UNKNOWN"),
+      ],
+      "AWOP-08-04 test teardown failed.",
+    );
+  }
+  if (disconnectError !== undefined) {
+    throw toSafeDatabaseError(disconnectError, "TEST_CLIENT_DISCONNECT");
+  }
+  if (cleanupError !== undefined) throw toSafeDatabaseError(cleanupError, "UNKNOWN");
+  if (evidence !== undefined) {
+    assert.deepEqual(fixtureCleanupEvidence, evidence);
+    assert.deepEqual(evidence, {
+      schemaExistedBeforeDrop: true,
+      schemaExistsAfterDrop: false,
+      schemaCountAfterDrop: 0,
+      cleanupOperation: "DROP_SCHEMA_CASCADE",
+      directAuditMutation: "NONE",
+      appendOnlyAuditGuards: "PRESENT_AND_ENABLED_BEFORE_DROP",
+    });
+  }
+});
 
-  const first = await repository.edit(input({ expectedVersion: 0, content: { displayName: "First" } }));
-  assert.equal(first.draft.version, 1);
-  await assert.rejects(
-    repository.edit(input({ expectedVersion: 0, content: { displayName: "Stale" } })),
-    (error: unknown) => error instanceof BaselineDraftRepositoryError && error.code === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
+class FailingAuditPort implements AuditEventAppendPort {
+  append(): never {
+    throw new Error("injected audit append failure");
+  }
+}
+
+function realAuditEvent(
+  context: ReturnType<typeof createProjectContext>,
+  baselineDraftId: string,
+  auditEventId: string,
+  actorId: string,
+): AuditEventAppendInput {
+  return {
+    auditEventId,
+    projectContext: context,
+    actorKind: "USER",
+    actorId,
+    subjectKind: "MAP",
+    subjectId: baselineDraftId,
+    eventKind: "STATE_CHANGE",
+    outcome: "ACCEPTED",
+    payloadDigest: `sha256:${"f".repeat(64)}`,
+    restoreGeneration: 0,
+    createdAt: CREATED_AT,
+  };
+}
+
+async function insertRealFixtureUser(userId: string): Promise<void> {
+  await database().user.create({
+    data: {
+      userId,
+      githubNumericId: nextGithubId(),
+      githubAccountName: userId,
+    },
+  });
+}
+
+async function insertRealDraftFixture(
+  projectId: string,
+  repositoryId: string,
+  analystId: string,
+  adminId: string,
+): Promise<ReturnType<typeof createProjectContext>> {
+  const context = createProjectContext(projectId);
+  await Promise.all([
+    insertRealFixtureUser(analystId),
+    insertRealFixtureUser(adminId),
+  ]);
+  await database().project.create({
+    data: {
+      projectId,
+      name: "Baseline Draft Integration Project",
+      createdByUserId: adminId,
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().repository.create({
+    data: {
+      repositoryId,
+      projectId,
+      normalizedIdentifier: `owner/${projectId}`,
+      baseBranch: "main",
+      currentCommitSha: "commit-a",
+      status: "ACTIVE",
+      createdByUserId: adminId,
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      disabledAt: null,
+    },
+  });
+  await database().mapRoot.create({
+    data: {
+      mapRootId: `root-${projectId}`,
+      projectId,
+      versionNumber: 0,
+      status: "CURRENT",
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  return context;
+}
+
+test("Draft binding, lifecycle Audit, and confirm atomically publish the Baseline Map", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  const created = await draftRepository.create(
+    input({ content: { displayName: "Initial" }, reason: "Analyzer result" }),
   );
-  assert.deepEqual((await repository.read({ projectContext: context, baselineDraftId: "draft-a" }))?.content, { displayName: "First" });
-  assert.equal((await repository.history({ projectContext: context, baselineDraftId: "draft-a" })).length, 2);
+  await draftRepository.edit(
+    input({
+      expectedVersion: 0,
+      content: { displayName: "Renamed" },
+      auditEvent: auditEvent("audit-edit", "analyst-a"),
+    }),
+  );
+  await draftRepository.submit(
+    input({
+      expectedVersion: 1,
+      auditEvent: auditEvent("audit-submit", "analyst-a"),
+    }),
+  );
+  const confirmed = await draftRepository.confirm(
+    input({
+      actorUserId: "admin-a",
+      expectedVersion: 2,
+      auditEvent: auditEvent("audit-confirm", "admin-a"),
+    }),
+  );
+
+  assert.equal(created.draft.repositoryId, "repository-a");
+  assert.equal(created.draft.baseCommitSha, "commit-a");
+  assert.equal(created.draft.baseMapVersionId, null);
+  assert.equal(created.draft.baseMapRootVersion, 0);
+  assert.equal(created.draft.baseSourceDigest, null);
+  assert.equal(confirmed.draft.status, "CONFIRMED");
+  assert.equal(confirmed.draft.confirmedByUserId, "admin-a");
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 1);
+  assert.equal(database.state.mapVersions.size, 1);
+  const mapVersion = [...database.state.mapVersions.values()][0];
+  assert.equal(mapVersion?.projectId, "project-a");
+  assert.equal(mapVersion?.repositoryId, "repository-a");
+  assert.equal(mapVersion?.baseCommitSha, "commit-a");
+  assert.equal(mapVersion?.status, "CURRENT");
+  assert.equal(typeof mapVersion?.sourceDigest, "string");
+  assert.match(String(mapVersion?.sourceDigest), /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(database.state.histories.length, 4);
+  assert.equal(database.state.auditEvents.length, 5);
+  assert.equal(database.state.auditEvents.at(-1)?.subjectKind, "MAP");
+  assert.equal(
+    (database.state.auditEvents.at(-1)?.safeMetadata as Record<string, unknown>)?.mapAction,
+    "BASELINE_VERSION_UPDATE",
+  );
 });
+
+test("confirm rejects a Draft whose Repository commit advanced after submit", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-stale", "analyst-a"),
+    }),
+  );
+  database.state.repositories.get("repository-a")!.currentCommitSha = "commit-b";
+
+  await assert.rejects(
+    () =>
+      draftRepository.confirm(
+        input({
+          actorUserId: "admin-a",
+          expectedVersion: 1,
+          auditEvent: auditEvent("audit-confirm-stale", "admin-a"),
+        }),
+      ),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "SUBMITTED");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 1);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 0);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.histories.length, 2);
+  assert.equal(database.state.auditEvents.length, 2);
+});
+
+test("confirm rejects a Draft whose current Map Version advanced after submit", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  database.state.mapRoots.set("project-a", {
+    projectId: "project-a",
+    versionNumber: 1,
+    status: "CURRENT",
+  });
+  database.state.mapVersions.set(mapVersionKey("project-a", "map-a"), {
+    projectId: "project-a",
+    mapVersionId: "map-a",
+    repositoryId: "repository-a",
+    versionNumber: 1,
+    mapKind: "REPOSITORY_CODE_GRAPH",
+    baseCommitSha: "commit-a",
+    sourceDigest: `sha256:${"d".repeat(64)}`,
+    status: "CURRENT",
+  });
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-map-stale", "analyst-a"),
+    }),
+  );
+  database.state.mapVersions.get(mapVersionKey("project-a", "map-a"))!.status = "SUPERSEDED";
+  database.state.mapVersions.set(mapVersionKey("project-a", "map-b"), {
+    projectId: "project-a",
+    mapVersionId: "map-b",
+    repositoryId: "repository-a",
+    versionNumber: 2,
+    mapKind: "REPOSITORY_CODE_GRAPH",
+    baseCommitSha: "commit-a",
+    sourceDigest: `sha256:${"e".repeat(64)}`,
+    status: "CURRENT",
+  });
+  database.state.mapRoots.get("project-a")!.versionNumber = 2;
+
+  await assert.rejects(
+    () =>
+      draftRepository.confirm(
+        input({
+          actorUserId: "admin-a",
+          expectedVersion: 1,
+          auditEvent: auditEvent("audit-confirm-map-stale", "admin-a"),
+        }),
+      ),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "SUBMITTED");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 1);
+  assert.equal(database.state.mapVersions.get(mapVersionKey("project-a", "map-b"))?.status, "CURRENT");
+  assert.equal(database.state.histories.length, 2);
+  assert.equal(database.state.auditEvents.length, 2);
+});
+
+test("only the saved analyst can edit or submit a Draft", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await assert.rejects(
+    () =>
+      draftRepository.edit(
+        input({
+          actorUserId: "analyst-b",
+          content: { displayName: "Unauthorized" },
+          auditEvent: auditEvent("audit-other-member", "analyst-b"),
+          expectedVersion: 0,
+        }),
+      ),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 0);
+  assert.equal(database.state.histories.length, 1);
+  assert.equal(database.state.auditEvents.length, 1);
+});
+
+test("Audit append failure rolls back Draft, history, and Baseline Map changes", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-rollback", "analyst-a"),
+    }),
+  );
+  audit.fail = true;
+
+  await assert.rejects(
+    () =>
+      draftRepository.confirm(
+        input({
+          actorUserId: "admin-a",
+          expectedVersion: 1,
+          auditEvent: auditEvent("audit-confirm-rollback", "admin-a"),
+        }),
+      ),
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "SUBMITTED");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 1);
+  assert.equal(database.state.histories.length, 2);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 0);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.auditEvents.length, 2);
+});
+
+test("missing Audit port fails closed before a Draft can commit", async () => {
+  const database = new TransactionalDraftDatabase();
+  const draftRepository = repository(database);
+
+  await assert.rejects(
+    () => draftRepository.create(input({ content: { displayName: "Initial" } })),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
+  );
+  assert.equal(database.state.drafts.size, 0);
+  assert.equal(database.state.histories.length, 0);
+});
+
+test(
+  "real PostgreSQL rejects stale binding and atomically confirms the Baseline Map",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    const projectId = nextId("draft-project");
+    const repositoryId = nextId("repository");
+    const analystId = nextId("analyst");
+    const adminId = nextId("admin");
+    const context = await insertRealDraftFixture(
+      projectId,
+      repositoryId,
+      analystId,
+      adminId,
+    );
+    const draftId = nextId("draft");
+    const store = createAuditEventStore();
+    const draftRepository = createBaselineDraftRepository(database(), {
+      auditEventAppendPort: store,
+      idFactory: () => nextId("history"),
+      now: () => CREATED_AT,
+    });
+
+    await draftRepository.create({
+      projectContext: context,
+      baselineDraftId: draftId,
+      actorUserId: analystId,
+      content: { displayName: "Initial" },
+      auditEvent: realAuditEvent(context, draftId, nextId("audit-create"), analystId),
+    });
+    await draftRepository.submit({
+      projectContext: context,
+      baselineDraftId: draftId,
+      actorUserId: analystId,
+      expectedVersion: 0,
+      auditEvent: realAuditEvent(context, draftId, nextId("audit-submit"), analystId),
+    });
+    await database().repository.update({
+      where: { repositoryId },
+      data: { currentCommitSha: "commit-b" },
+    });
+
+    await assert.rejects(
+      () =>
+        draftRepository.confirm({
+          projectContext: context,
+          baselineDraftId: draftId,
+          actorUserId: adminId,
+          expectedVersion: 1,
+          auditEvent: realAuditEvent(context, draftId, nextId("audit-stale"), adminId),
+        }),
+      (error: unknown) =>
+        error instanceof BaselineDraftRepositoryError &&
+        error.code === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
+    );
+    const staleDraft = await database().baselineDraft.findUnique({
+      where: { baselineDraftId: draftId },
+    });
+    assert.equal(staleDraft?.status, "SUBMITTED");
+    assert.equal(staleDraft?.version, 1);
+    assert.equal(
+      await database().mapVersion.count({ where: { projectId } }),
+      0,
+    );
+    assert.equal(
+      (await database().mapRoot.findUnique({ where: { projectId } }))?.versionNumber,
+      0,
+    );
+
+    await database().repository.update({
+      where: { repositoryId },
+      data: { currentCommitSha: "commit-a" },
+    });
+    const failingRepository = createBaselineDraftRepository(database(), {
+      auditEventAppendPort: new FailingAuditPort(),
+      idFactory: () => nextId("rollback-history"),
+      now: () => CREATED_AT,
+    });
+    await assert.rejects(() =>
+      failingRepository.confirm({
+        projectContext: context,
+        baselineDraftId: draftId,
+        actorUserId: adminId,
+        expectedVersion: 1,
+        auditEvent: realAuditEvent(context, draftId, nextId("audit-rollback"), adminId),
+      }),
+    );
+    assert.equal(
+      (await database().baselineDraft.findUnique({ where: { baselineDraftId: draftId } }))?.status,
+      "SUBMITTED",
+    );
+    assert.equal(
+      await database().mapVersion.count({ where: { projectId } }),
+      0,
+    );
+
+    const confirmed = await draftRepository.confirm({
+      projectContext: context,
+      baselineDraftId: draftId,
+      actorUserId: adminId,
+      expectedVersion: 1,
+      auditEvent: realAuditEvent(context, draftId, nextId("audit-confirm"), adminId),
+    });
+    assert.equal(confirmed.draft.status, "CONFIRMED");
+    assert.equal(
+      (await database().mapRoot.findUnique({ where: { projectId } }))?.versionNumber,
+      1,
+    );
+    const versions = await database().mapVersion.findMany({ where: { projectId } });
+    assert.equal(versions.length, 1);
+    assert.equal(versions[0]?.repositoryId, repositoryId);
+    assert.equal(versions[0]?.baseCommitSha, "commit-a");
+    assert.equal(versions[0]?.status, "CURRENT");
+    assert.match(versions[0]?.sourceDigest ?? "", /^sha256:[0-9a-f]{64}$/u);
+    assert.equal(
+      await database().baselineDraftHistory.count({
+        where: { projectId, baselineDraftId: draftId },
+      }),
+      3,
+    );
+    assert.equal(
+      await database().auditEvent.count({
+        where: { projectId, subjectKind: "MAP" },
+      }),
+      4,
+    );
+  },
+);

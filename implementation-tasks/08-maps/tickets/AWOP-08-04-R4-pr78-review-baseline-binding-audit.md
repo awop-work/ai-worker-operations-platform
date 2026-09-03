@@ -1,6 +1,6 @@
 # AWOP-08-04-R4: PR #78 Baseline Map binding・必須Audit・担当者境界修正
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -37,21 +37,29 @@ PR #78レビューHigh 2〜4の仕様矛盾を、`requirements/08-maps.md` §13.
 
 ## 受け入れ条件
 
-- [ ] DraftがRepository、基準Commit、基準Map Versionまたは同等のServer-owned snapshotへbindingされ、クライアント任意値で差し替えられない
-- [ ] submit後にRepository Commit／Map Versionが進んだ古いDraftのconfirmを拒否する
-- [ ] confirm成功時に実Baseline Map／Map VersionとMapRoot Versionが更新され、Draft状態・履歴・Map変更が一つのTransactionで整合する
-- [ ] Version 0、Draft作成／編集／提出／確定、実Baseline Version更新に必須Auditが残り、Audit失敗時はMap／Draft変更もrollbackする
-- [ ] Draft作成時の解析担当者bindingを別Memberがedit／submitで迂回できず、既存のProject Admin限定confirmを維持する
-- [ ] C0のVersion 0が実PostgreSQLで一度だけ作成され、同時／重複作成を拒否するEvidenceがSummaryに残る
-- [ ] 既存のProject境界、Map VersionのRepository／Commit／Source Digest必須性、Draft自動反映禁止、stale拒否、変更履歴を回帰させない
-- [ ] 変更がWrite Scope内で、`git diff --check`が成功する
+- [x] DraftがRepository、基準Commit、基準Map Versionまたは同等のServer-owned snapshotへbindingされ、クライアント任意値で差し替えられない
+- [x] submit後にRepository Commit／Map Versionが進んだ古いDraftのconfirmを拒否する
+- [x] confirm成功時に実Baseline Map／Map VersionとMapRoot Versionが更新され、Draft状態・履歴・Map変更が一つのTransactionで整合する
+- [x] Version 0、Draft作成／編集／提出／確定、実Baseline Version更新に必須Auditが残り、Audit失敗時はMap／Draft変更もrollbackする
+- [x] Draft作成時の解析担当者bindingを別Memberがedit／submitで迂回できず、既存のProject Admin限定confirmを維持する
+- [x] C0のVersion 0が実PostgreSQLで一度だけ作成され、同時／重複作成を拒否するEvidenceがSummaryに残る
+- [x] 既存のProject境界、Map VersionのRepository／Commit／Source Digest必須性、Draft自動反映禁止、stale拒否、変更履歴を回帰させない
+- [x] 変更がWrite Scope内で、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] Draft lifecycle担当者・Audit・confirm境界Unit Test
-- [ ] Version 0／Draft binding／stale confirm／実Baseline反映／Audit rollbackのDB Integration Test
-- [ ] `npx prisma validate --schema=prisma`
-- [ ] `npx prisma generate --schema=prisma`
-- [ ] `npm run typecheck:web`
-- [ ] 対象ESLint
-- [ ] `git diff --check`
+- [x] Draft lifecycle担当者・Audit・confirm境界Unit Test
+- [x] Version 0／Draft binding／stale confirm／実Baseline反映／Audit rollbackのDB Integration Test
+- [x] `npx prisma validate --schema=prisma`
+- [x] `npx prisma generate --schema=prisma`
+- [x] `npm run typecheck:web`
+- [x] 対象ESLint
+- [x] `git diff --check`
+
+## Coordinator Review
+
+- attempt-10のReport／Summaryと実差分を確認した。Workerは追加変更なしで担当範囲完了を報告し、TicketのWrite Scope外を変更していない。
+- Coordinatorの最終Snapshotで、専用`awop_test`へMigration 13を適用したPersistence Harness 7/7、Version 0 Harness 5/5を実行し、両方とも0 failed、0 skipped、teardown終了コード0を確認した。DROP前のSchema／append-only trigger確認、`DROP SCHEMA ... CASCADE`、post-drop count 0、cleanup evidence照合も成立している。
+- Server-owned binding、stale confirm拒否、confirm時のBaseline Map／Map Version原子反映、必須Map Auditとrollback、解析担当者binding、Version 0の重複／同時作成拒否をUnit／実DBIntegration Evidenceと突合した。
+- `npx prisma validate`、`npx prisma generate`、`npm run typecheck:web`、対象ESLint、`git diff --check`の成功Evidenceを確認した。R4の変更は正式Write Scope内である。
+- 受け入れ判定：完了。`_accept AWOP-08-04-R4`でTicketを`DONE`へ変更する。

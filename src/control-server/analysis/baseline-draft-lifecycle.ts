@@ -9,6 +9,7 @@ import {
 import {
   BASELINE_DRAFT_REPOSITORY_STATE_CONFLICT_CODE,
   BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
+  BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
   type BaselineDraftMutationResult,
   type BaselineDraftRecord,
   type BaselineDraftRepositoryPort,
@@ -72,7 +73,7 @@ type BaseInput = Readonly<{
   projectId: unknown;
   baselineDraftId: unknown;
   reason?: unknown;
-  auditEvent?: unknown;
+  auditEvent: unknown;
 }>;
 export type BaselineDraftSaveInput = BaseInput & Readonly<{ content: unknown }>;
 export type BaselineDraftEditInput = BaseInput & Readonly<{ expectedVersion: unknown; content: unknown }>;
@@ -124,19 +125,22 @@ function authorizationRecord(value: unknown, operationKey: AllowedAuthorization[
   if (!isRecord(value) || readField(value, "outcome") !== "ALLOWED" || readField(value, "operationKey") !== operationKey || readField(value, "projectId") !== projectId || typeof readField(value, "userId") !== "string" || (readField(value, "roleKey") !== "PROJECT_ADMIN" && readField(value, "roleKey") !== "MEMBER" && readField(value, "roleKey") !== "VIEWER")) return fail(BASELINE_DRAFT_LIFECYCLE_AUTHORIZATION_DENIED_CODE);
   let projectContext: ProjectContext;
   try { projectContext = requireProjectContext(readField(value, "projectContext")); } catch { return fail(BASELINE_DRAFT_LIFECYCLE_AUTHORIZATION_DENIED_CODE); }
+  if (projectContext.projectId !== projectId) return fail(BASELINE_DRAFT_LIFECYCLE_AUTHORIZATION_DENIED_CODE);
   return { outcome: "ALLOWED", projectContext, projectId, userId: readField(value, "userId") as string, roleKey: readField(value, "roleKey") as AllowedAuthorization["roleKey"], operationKey };
 }
-function parseAuditEvent(value: unknown, projectContext: ProjectContext, actorUserId: string, draftId: string): AuditEventAppendInput | undefined {
-  if (value === undefined) return undefined;
+function parseAuditEvent(value: unknown, projectContext: ProjectContext, actorUserId: string, draftId: string): AuditEventAppendInput {
+  if (value === undefined) return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE);
   if (!isRecord(value)) return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE);
-  try { validateAuditEventAppendInput(value); } catch { return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE); }
-  if (readField(value, "projectContext") !== projectContext || readField(value, "actorId") !== actorUserId || readField(value, "subjectKind") !== "MAP" || readField(value, "subjectId") !== draftId || readField(value, "eventKind") !== "STATE_CHANGE") return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE);
-  return value as AuditEventAppendInput;
+  let validated: ReturnType<typeof validateAuditEventAppendInput>;
+  try { validated = validateAuditEventAppendInput(value); } catch { return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE); }
+  if (validated.projectContext !== projectContext || validated.actorKind !== "USER" || validated.actorId !== actorUserId || validated.subjectKind !== "MAP" || validated.subjectId !== draftId || validated.eventKind !== "STATE_CHANGE" || validated.outcome !== "ACCEPTED" || validated.taskId !== undefined || validated.executionId !== undefined || validated.operationId !== undefined) return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE);
+  return validated;
 }
 function mapRepositoryError(error: unknown): never {
   if (error instanceof BaselineDraftLifecycleError) throw error;
   if (isRecord(error) && readField(error, "code") === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE) return fail(BASELINE_DRAFT_LIFECYCLE_VERSION_CONFLICT_CODE);
   if (isRecord(error) && readField(error, "code") === BASELINE_DRAFT_REPOSITORY_STATE_CONFLICT_CODE) return fail(BASELINE_DRAFT_LIFECYCLE_STATE_CONFLICT_CODE);
+  if (isRecord(error) && readField(error, "code") === BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE) return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
   throw error;
 }
 

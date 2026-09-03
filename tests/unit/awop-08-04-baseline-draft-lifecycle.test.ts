@@ -9,6 +9,9 @@ import {
 } from "@/src/control-server/analysis/baseline-draft-lifecycle.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import type {
+  AuditEventAppendInput,
+} from "@/src/control-server/audit/audit-event-contract.js";
+import type {
   BaselineDraftMutationResult,
   BaselineDraftHistoryRecord,
   BaselineDraftRecord,
@@ -17,10 +20,31 @@ import type {
 
 const projectContext = createProjectContext("project-a");
 const now = new Date("2026-09-03T00:00:00.000Z");
+const payloadDigest = `sha256:${"a".repeat(64)}`;
+
+function auditEvent(
+  auditEventId: string,
+  actorId: string,
+): AuditEventAppendInput {
+  return {
+    auditEventId,
+    projectContext,
+    actorKind: "USER",
+    actorId,
+    subjectKind: "MAP",
+    subjectId: "draft-a",
+    eventKind: "STATE_CHANGE",
+    outcome: "ACCEPTED",
+    payloadDigest,
+    restoreGeneration: 0,
+    createdAt: now,
+  };
+}
 
 function draft(status: BaselineDraftRecord["status"] = "DRAFT", version = 0): BaselineDraftRecord {
   return {
-    baselineDraftId: "draft-a", projectId: "project-a", content: { displayName: "Initial" }, status, version,
+    baselineDraftId: "draft-a", projectId: "project-a", repositoryId: "repository-a", baseCommitSha: "commit-a", baseMapVersionId: null, baseMapRootVersion: 0, baseSourceDigest: null,
+    content: { displayName: "Initial" }, status, version,
     createdByUserId: "member-a", updatedByUserId: "member-a", submittedByUserId: status === "SUBMITTED" || status === "CONFIRMED" ? "member-a" : null,
     confirmedByUserId: status === "CONFIRMED" ? "admin-a" : null, submittedAt: status === "DRAFT" ? null : now, confirmedAt: status === "CONFIRMED" ? now : null,
     createdAt: now, updatedAt: now,
@@ -71,11 +95,11 @@ test("Draft lifecycle authorizes each operation and keeps confirmation Admin-onl
   const authorization = new FakeAuthorization();
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
 
-  await lifecycle.save({ ...baseInput(), content: { displayName: "Initial" } });
-  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Renamed" } });
-  await lifecycle.submit({ ...baseInput(), expectedVersion: 1 });
+  await lifecycle.save({ ...baseInput(), content: { displayName: "Initial" }, auditEvent: auditEvent("event-create", "member-a") });
+  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Renamed" }, auditEvent: auditEvent("event-edit", "member-a") });
+  await lifecycle.submit({ ...baseInput(), expectedVersion: 1, auditEvent: auditEvent("event-submit", "member-a") });
   authorization.roleKey = "PROJECT_ADMIN";
-  const confirmed = await lifecycle.confirm({ ...baseInput(), expectedVersion: 2 });
+  const confirmed = await lifecycle.confirm({ ...baseInput(), expectedVersion: 2, auditEvent: auditEvent("event-confirm", "admin-a") });
 
   assert.equal(confirmed.draft.status, "CONFIRMED");
   assert.deepEqual(repository.calls, ["create", "edit", "submit", "confirm"]);
@@ -90,12 +114,12 @@ test("Member and Viewer confirmation are rejected before persistence", async () 
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
 
   await assert.rejects(
-    lifecycle.confirm({ ...baseInput(), expectedVersion: 0 }),
+    lifecycle.confirm({ ...baseInput(), expectedVersion: 0, auditEvent: auditEvent("event-member-confirm", "member-a") }),
     (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
   );
   authorization.roleKey = "VIEWER";
   await assert.rejects(
-    lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Nope" } }),
+    lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Nope" }, auditEvent: auditEvent("event-viewer-edit", "member-a") }),
     (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
   );
   assert.deepEqual(repository.calls, []);
@@ -106,8 +130,20 @@ test("Draft persistence receives a trusted ProjectContext and the expected versi
   const authorization = new FakeAuthorization();
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
 
-  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Renamed" } });
+  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Renamed" }, auditEvent: auditEvent("event-edit-context", "member-a") });
   const repositoryInput = await Promise.resolve(authorization.calls[0]);
   assert.equal((repositoryInput as { operationKey: string }).operationKey, "PROJECT_VIEW");
   assert.equal(projectContext.projectId, "project-a");
+});
+
+test("missing lifecycle Audit input is rejected before persistence", async () => {
+  const repository = new FakeRepository();
+  const authorization = new FakeAuthorization();
+  const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
+
+  await assert.rejects(
+    lifecycle.save({ ...baseInput(), content: { displayName: "Initial" } } as never),
+    (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === "BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID",
+  );
+  assert.deepEqual(repository.calls, []);
 });

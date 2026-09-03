@@ -375,6 +375,11 @@ model ConfirmationCode {
 model BaselineDraft {
   baselineDraftId   String    @id @map("baseline_draft_id")
   projectId         String    @map("project_id")
+  repositoryId      String    @map("repository_id")
+  baseCommitSha     String    @map("base_commit_sha")
+  baseMapVersionId  String?   @map("base_map_version_id")
+  baseMapRootVersion Int      @map("base_map_root_version")
+  baseSourceDigest  String?   @map("base_source_digest")
   content           Json
   status            String
   version           Int       @default(0)
