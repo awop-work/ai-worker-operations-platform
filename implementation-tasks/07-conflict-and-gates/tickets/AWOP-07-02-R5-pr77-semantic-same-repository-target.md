@@ -1,6 +1,6 @@
 # AWOP-07-02-R5: PR #77レビュー追補（同一Repository内のSemantic WRITE境界）
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：2人日（PRレビュー追補）
 - 種別：PRレビュー追補

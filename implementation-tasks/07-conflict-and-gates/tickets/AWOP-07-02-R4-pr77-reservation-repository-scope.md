@@ -1,6 +1,6 @@
 # AWOP-07-02-R4: PR #77レビュー追補（Reservation由来RepositoryのScope境界）
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
