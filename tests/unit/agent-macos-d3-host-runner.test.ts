@@ -70,7 +70,7 @@ const VALID_PROFILE = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>ApplicationIdentifierPrefix</key><array><string>${VALID_APPLICATION_IDENTIFIER_PREFIX}</string></array>
 <key>Entitlements</key><dict>
-<key>application-identifier</key><string>${VALID_APPLICATION_IDENTIFIER}</string>
+<key>com.apple.application-identifier</key><string>${VALID_APPLICATION_IDENTIFIER}</string>
 <key>com.apple.developer.team-identifier</key><string>${VALID_TEAM_IDENTIFIER}</string>
 </dict>
 <key>TeamIdentifier</key><array><string>${VALID_TEAM_IDENTIFIER}</string></array>
@@ -589,6 +589,38 @@ test("Provisioning Profile ApplicationIdentifierPrefix must match its entitlemen
           profile: VALID_PROFILE.replace(
             `<key>ApplicationIdentifierPrefix</key><array><string>${VALID_APPLICATION_IDENTIFIER_PREFIX}</string></array>`,
             "<key>ApplicationIdentifierPrefix</key><array><string>OTHER12345</string></array>",
+          ),
+        }),
+      },
+    );
+    assert.deepEqual(result, {
+      schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+      status: "NOT_RUN",
+      reasonCode: "D3_PROVISIONING_PROFILE_INVALID",
+      matched: false,
+      cleanup: "NOT_RUN",
+    });
+    assert.equal(calls.some((call) => call.command === fixture.host), false);
+    assert.equal(calls.some((call) => call.args.length === 0), false);
+  } finally {
+    removeFixture(fixture);
+  }
+});
+
+test("Provisioning Profile rejects the legacy unqualified application identity key", () => {
+  const fixture = createBundleFixture();
+  const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+  try {
+    const result = executeD3HostRequest(
+      createD3HostRequest("requestid12345678"),
+      {
+        env: environment(fixture.bundle),
+        platform: "darwin",
+        arch: "arm64",
+        processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, {
+          profile: VALID_PROFILE.replace(
+            "<key>com.apple.application-identifier</key>",
+            "<key>application-identifier</key>",
           ),
         }),
       },
