@@ -1,6 +1,6 @@
 # AWOP-05-03-D3: 実macOS Keychain Evidence
 
-- 状態：IN_PROGRESS
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6、`requirements/10-deployment-and-quality.md` 18.1、`requirements/13-decisions.md` B-06
@@ -129,3 +129,5 @@ B-06の承認済み環境、署名Host、対応macOS／権限、無害Fixture、
 
 2026-09-04、Attempt 15のReport、Summary、実差分、Acceptance Criteria、局所Validationを確認し、`_collect`を実行した。CoordinatorがWorker Hostの既存Bundle Pathへ、Host／Child／`AWOPKeychainBridge`の署名、embedded Provisioning Profile、Protocol markerを満たす一時Bundleを反映した後、固定D3 Host-side Brokerは`PASS`／`D3_EVIDENCE_CONFIRMED`／`matched=true`／`cleanup=PASS`を返した。BrokerのTest専用unique itemによる実Keychain missing、save／get、atomic update／get、malformed拒否、途中Bridge Process停止後のget、duplicate save拒否、delete、削除後get／delete、Host側cleanupを確認し、Credential、query、Raw Log、絶対PathはWorkerへ返していない。D3合成Integration 4件、Credential redaction Unit 4件、Host-runner Unit 28件、Runner／spike typecheck、対象Lint、`git diff --check`も成功した。旧／失効Credential等のLifecycle否定系と再認証後Runner IDは受入済みD2 Evidence、locked／cleanup failureの否定系はD3合成Integrationで確認済みであり、既存Credential・既定Keychain itemは使用していない。実差分は正式Write Scope内のSummaryのみで、Repository全体Full CheckはIntegration Gate／PR CIへ委譲する。これによりD3の対象、受け入れ条件、検証Evidenceを確認したため、正式Ticketを`DONE`へ更新可能と判定する。
 2026-09-04、PR #80のレビュー指摘を要件8.1／8.6と照合し、Attempt 15の実Evidenceを再確認した。固定Host-side Brokerの安全な結果はPASSだが、実測項目はmissing、CRUD、Process interruption、delete、cleanupであり、locked／access-denied相当の実macOS結果を含まない。`tests/integration/awop-05-03-keychain.test.ts`のlockedケースは`SyntheticNativeKeychainRunner`による合成結果で、同ファイル自身が非OS Runnerであることを明記しているため、D3の実機否定系Evidenceには使えない。D3を`IN_PROGRESS`へ戻し、次回Attemptで既存Credential・既定Keychainへ触れず、承認済み署名Host／Data Protection Keychain経路のlocked／access-denied相当結果とCleanupを確認する。実測できない場合は`NOT_RUN`／`RELEASE_BLOCKER`として扱い、正式なScope改訂なしにDONEへ戻さない。
+
+2026-09-04、Attempt 16／17のReport、Summary、実差分、固定Host protocol契約を確認した。両Attemptは固定Brokerの集約結果`PASS`／`D3_EVIDENCE_CONFIRMED`／`matched=true`／`cleanup=PASS`と局所Validationを記録したが、locked／access-denied相当の個別実機結果を含まない。現行の安全Responseは個別ケースのCoverageを表さず、`SyntheticNativeKeychainRunner`のlocked結果は実macOS Evidenceへ昇格できない。承認済み署名Host／Data Protection Keychain経路でlocked／access-denied相当とCleanupを個別に測定し、安全なCoverageを返す外部前提が未成立であるため、D3を`BLOCKED`とする。新しい承認済み実行経路または正式な要件／Scope判断が提供されるまで再Dispatchせず、既存Credential・既定Keychain・署名資材・Raw Logへ触れない。
