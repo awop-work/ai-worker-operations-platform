@@ -1,0 +1,41 @@
+# AWOP-08-04-R3: PR #78 初期解析Runner bindingレビュー修正
+
+- 状態：BACKLOG
+- 優先度：P0
+- 見積もり：1人日（PRレビュー追補）
+- 種別：PRレビュー追補
+- 親チケット：AWOP-08-04
+- 対象PR：#78
+- 依存：AWOP-08-04-C0、AWOP-08-04
+
+## 目的
+
+PR #78レビューHigh 1の、認可したRunnerとは異なる`runnerId`へ初期解析を委任できる不整合を、`requirements/08-maps.md` §13.7、`requirements/09-interface-and-artifacts.md` §16.4、AWOP-08-04 C0の契約へ一致させる。信頼済みRunner bindingを認可結果または同等のServer-owned decisionから導出し、入力Runner IDの取り替えを許可しない。
+
+## Write Scope
+
+- `src/control-server/analysis/initial-analysis.ts`（認可済みRunnerと委任先Runnerのbinding修正だけ）
+- `tests/unit/awop-08-04-initial-analysis-runner-binding.test.ts`（新規、Runner bindingの否定系と既存権限境界の回帰Testだけ）
+- `implementation-tasks/summaries/AWOP-08-04-R3/`（新規Summaryのみ）
+
+`src/control-server/persistence/**`、Prisma Schema／Migration、初期解析以外のMap／Draft実装、既存C0/C1 Ticket／Summary、`package.json`、共有tsconfig、Ticket statusは変更しない。Runner AのPrincipal／Repository bindingで認可し、入力だけRunner Bへ差し替えた場合にdelegateを呼ばない。委任権限をRepository READとDraft提出以外へ広げない。
+
+## 対象
+
+- Runner authorization decisionが返す信頼済みRunner IDを委任先へ結び付ける、または入力`runnerId`との完全一致をfail-closedで検証する
+- Runner A認可＋Runner B指定を拒否し、`runnerDelegation.delegate()`を呼ばない
+- Project Adminの明示開始、Repository登録だけでは自動開始しない契約、読取解析／Draft提出だけのcapabilityを維持する
+
+## 受け入れ条件
+
+- [ ] 認可済みRunnerと委任先RunnerがServer-ownedなbindingで一致し、別Runnerへの差し替えを拒否する
+- [ ] Runner A認可＋Runner B指定の否定Testでdelegate未呼出しを確認する
+- [ ] 既存のProject Admin認可、Repository／Runner binding検証、読取解析・Draft提出capability、fail-closed挙動を回帰させない
+- [ ] 変更がWrite Scope内で、`git diff --check`が成功する
+
+## 検証
+
+- [ ] Runner bindingのFocused Unit Test
+- [ ] `npm run typecheck:web`
+- [ ] 対象ESLint
+- [ ] `git diff --check`
