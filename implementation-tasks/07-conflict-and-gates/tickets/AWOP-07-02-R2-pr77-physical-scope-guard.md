@@ -1,0 +1,64 @@
+# AWOP-07-02-R2: PR #77レビュー追補（物理ScopeのTask／File境界）
+
+- 状態：BACKLOG
+- 優先度：P0
+- 見積もり：3人日（PRレビュー追補）
+- 種別：PRレビュー追補
+- 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.3、10.7、[08 Map](../../../requirements/08-maps.md) 節13.11
+- 対応AC：AC-05、AC-15
+- 親チケット：AWOP-07-02
+- 対象PR：#77（`codex/awop-07-02-pr`）
+- 依存：AWOP-07-02-C0、AWOP-07-02-R1
+
+## 目的
+
+Physical Overlapが対象TaskのCanonicalなNode／File targetを比較し、Repository全体のImpactからFile access modeを推定しない。対象Path、Task、access modeが確定できないScopeは黙って捨てず、`NO_CONFLICT`にならない安全な結果へ送る。
+
+## Write Scope
+
+- `src/control-server/conflict/conflict-physical-overlap.ts`
+- `tests/unit/awop-07-02-physical-overlap.test.ts`
+- `tests/unit/awop-07-02-physical-overlap-review.test.ts`
+- `implementation-tasks/summaries/AWOP-07-02-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration、既存C0／C1／C2のTicket状態・Summary、API、Queue／Claim／Reservation、`package.json`、Force Push、PR Mergeは変更しない。R1が提供するCanonical target情報だけを利用し、共有契約の追加が必要ならCoordinatorへ返す。
+
+## 対象
+
+- [ ] Node targetの`taskId`を実際のImpactのTask IDから生成する
+- [ ] File targetのaccess modeをRepository内の別NodeのWRITEから推定せず、PathごとのCanonical情報から決定する
+- [ ] READ／READ、READ／WRITE、WRITE／WRITEのFile／Node判定を対象Task単位で行う
+- [ ] Multi-Repository scope、Impactなし、Canonical target不明などの未確定Scopeを`NO_CONFLICT`へ落とさない
+- [ ] 判定結果とEvidenceの順序・Task・Repository・target情報を決定的に保つ
+
+## 対象外
+
+- API／Data／Feature／Use Caseの意味比較
+- Snapshot取得、Input validation、Map NodeのDB保存
+- Semantic Decisionの同じ契約／before／after分類
+
+## 受け入れ条件
+
+- [ ] 同じInput内にTask A／Task CのImpactがあっても、Task Aの物理targetへTask Cのaccess modeやTask IDが混入しない
+- [ ] 同一RepositoryでREAD Fileと無関係なWRITE Nodeが混在しても、READ File全体をWRITEへ昇格させない
+- [ ] 異なるRepositoryのscopeに対応Impactがない、またはPathごとのaccess modeが不明な場合、scopeを無視せず`NO_CONFLICT`以外の安全な結果と決定的Evidenceを返す
+- [ ] 同じNode／FileのREAD／READは競合にせず、READ／WRITEまたはWRITE／WRITEは競合にする
+- [ ] 入力順を変えても結果が変わらず、既存C0の判定表を維持する
+
+## 検証
+
+- [ ] `tests/unit/awop-07-02-physical-overlap.test.ts`
+- [ ] `tests/unit/awop-07-02-physical-overlap-review.test.ts`
+- [ ] 対象Conflict moduleの型検査
+- [ ] 対象Lint
+- [ ] `git diff --check`
+
+## 実装メモ
+
+要件10.7に従い、物理targetが不明なときに独立と仮定しない。既存のDecision unionを拡張する場合はSemantic evaluatorの責務と衝突しないよう結果契約を明示し、未確定Scopeが最終的に`NO_CONFLICT`へ変換されないことをTestで固定する。
+
+## Evidence
+
+- GitHub PR #77 review `5106012351`
+- `requirements/07-conflict-and-gates.md` 節10.3、10.7
+- `requirements/12-acceptance-scenarios.md` AC-05、AC-15
