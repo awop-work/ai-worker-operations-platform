@@ -320,7 +320,7 @@ function assertSnapshotProject(snapshot: ConflictSnapshot): void {
   }
 }
 
-/** Compare the immutable references captured by two Conflict snapshots. */
+/** Compare the immutable input and references captured by two Conflict snapshots. */
 export function compareConflictSnapshots(
   before: ConflictSnapshot,
   after: ConflictSnapshot,
@@ -349,8 +349,9 @@ export function compareConflictSnapshots(
   for (const item of after.references) {
     if (!beforeByKey.has(compareReferenceKey(item))) changedReferences.push(item);
   }
+  const inputChanged = before.inputHash !== after.inputHash;
   return Object.freeze({
-    changed: changedReferences.length > 0 || missingReferences.length > 0,
+    changed: inputChanged || changedReferences.length > 0 || missingReferences.length > 0,
     changedReferences: Object.freeze(changedReferences),
     missingReferences: Object.freeze(missingReferences),
   });
