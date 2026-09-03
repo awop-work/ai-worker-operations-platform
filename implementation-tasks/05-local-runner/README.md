@@ -75,6 +75,7 @@ AWOP-05-03の標準10人日は、Keychain契約、保存Adapter、Credential lif
 | AWOP-05-03-D2-R5 | [rotation ACK境界と再認証状態の回復](./tickets/AWOP-05-03-D2-R5-rotation-ack-recovery.md) | 4 | D2-R4、C0 rotation ACK追補契約 |
 | AWOP-05-03-D2-R6 | [async lifecycleの排他とAuthority liveness境界](./tickets/AWOP-05-03-D2-R6-async-concurrency-liveness.md) | 4 | D2-R5、C0 async timeout契約 |
 | AWOP-05-03-D3 | [実macOS Keychain Evidence](./tickets/AWOP-05-03-D3-real-macos-evidence.md) | 3 | D0〜D2、D2-R1〜R6、D1-R6、B-06、承認済み実機環境 |
+| AWOP-05-03-D3-R2 | [macOS Profileのapplication identity key整合](./tickets/AWOP-05-03-D3-R2-macos-profile-identity-key.md) | 1 | D3-R1、B-06、実macOS Profile形式 |
 
 ### AWOP-05-07-C0 局所分割子チケット
 
