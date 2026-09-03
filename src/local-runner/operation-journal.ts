@@ -68,6 +68,7 @@ export const OPERATION_JOURNAL_ERROR_CODES = [
   "OPERATION_JOURNAL_DUPLICATE",
   "OPERATION_JOURNAL_INTENT_REQUIRED",
   "OPERATION_JOURNAL_RESULT_FINALIZED",
+  "OPERATION_JOURNAL_STATE_TRANSITION_INVALID",
   "OPERATION_JOURNAL_PAYLOAD_MISMATCH",
   "OPERATION_JOURNAL_IDENTITY_MISMATCH",
   "OPERATION_JOURNAL_STALE_EXECUTION",
@@ -116,21 +117,23 @@ export class OperationJournalError extends Error {
               ? "Operation Journal intent must be persisted before its result."
               : code === "OPERATION_JOURNAL_RESULT_FINALIZED"
                 ? "Operation Journal result is already finalized."
-                : code === "OPERATION_JOURNAL_PAYLOAD_MISMATCH"
-                  ? "Operation Journal payload does not match the stored operation."
-                  : code === "OPERATION_JOURNAL_IDENTITY_MISMATCH"
-                    ? "Operation Journal identity does not match the stored operation."
-                    : code === "OPERATION_JOURNAL_STALE_EXECUTION"
-                      ? "Operation Journal execution is stale."
-                      : code === "OPERATION_JOURNAL_STALE_SESSION"
-                        ? "Operation Journal session is stale."
-                        : code === "OPERATION_JOURNAL_STALE_RESTORE_GENERATION"
-                          ? "Operation Journal restore generation is stale."
-                          : code === "OPERATION_JOURNAL_READ_FAILED"
-                            ? "Operation Journal could not be read."
-                            : code === "OPERATION_JOURNAL_STORAGE_INVALID"
-                              ? "Operation Journal storage is invalid."
-                              : "Operation Journal could not be written.";
+                : code === "OPERATION_JOURNAL_STATE_TRANSITION_INVALID"
+                  ? "Operation Journal state transition is not allowed."
+                  : code === "OPERATION_JOURNAL_PAYLOAD_MISMATCH"
+                    ? "Operation Journal payload does not match the stored operation."
+                    : code === "OPERATION_JOURNAL_IDENTITY_MISMATCH"
+                      ? "Operation Journal identity does not match the stored operation."
+                      : code === "OPERATION_JOURNAL_STALE_EXECUTION"
+                        ? "Operation Journal execution is stale."
+                        : code === "OPERATION_JOURNAL_STALE_SESSION"
+                          ? "Operation Journal session is stale."
+                          : code === "OPERATION_JOURNAL_STALE_RESTORE_GENERATION"
+                            ? "Operation Journal restore generation is stale."
+                            : code === "OPERATION_JOURNAL_READ_FAILED"
+                              ? "Operation Journal could not be read."
+                              : code === "OPERATION_JOURNAL_STORAGE_INVALID"
+                                ? "Operation Journal storage is invalid."
+                                : "Operation Journal could not be written.";
     super(message);
     this.name = "OperationJournalError";
   }
@@ -296,6 +299,17 @@ const RECORD_FIELDS = [
   "notificationStatus",
   "createdAt",
   "updatedAt",
+] as const;
+
+const JOURNAL_INTENT_FIELDS = ["operationKind", "intent", "preState"] as const;
+const JOURNAL_RESULT_FIELDS = [
+  "result",
+  "postState",
+  "notificationStatus",
+] as const;
+const JOURNAL_LIFECYCLE_FIELDS = [
+  ...JOURNAL_INTENT_FIELDS,
+  ...JOURNAL_RESULT_FIELDS,
 ] as const;
 
 function fail(
@@ -528,27 +542,11 @@ function parseRecord(
     if (hasOwnDataProperty(value, "notificationStatus")) {
       parsed.notificationStatus = parseNotificationStatus(notificationStatusValue);
     }
-    const frozenParsed = Object.freeze(parsed);
-    if (frozenParsed.updatedAt < frozenParsed.createdAt) {
+    if (parsed.updatedAt < parsed.createdAt) {
       return fail(errorCode, "updatedAt");
     }
-    if (
-      frozenParsed.intent !== undefined &&
-      (frozenParsed.operationKind === undefined || frozenParsed.preState === undefined)
-    ) {
-      return fail(errorCode, "intent");
-    }
-    if (
-      frozenParsed.result !== undefined &&
-      (frozenParsed.postState === undefined ||
-        frozenParsed.preState === undefined ||
-        frozenParsed.notificationStatus === undefined ||
-        frozenParsed.operationKind === undefined ||
-        !["SUCCEEDED", "FAILED", "UNKNOWN"].includes(frozenParsed.status))
-    ) {
-      return fail(errorCode, "result");
-    }
-    return frozenParsed;
+    validateRecordLifecycle(parsed, errorCode);
+    return Object.freeze(parsed);
   } catch (error: unknown) {
     if (error instanceof OperationJournalError) {
       if (errorCode === "OPERATION_JOURNAL_STORAGE_INVALID") {
@@ -557,6 +555,42 @@ function parseRecord(
       throw error;
     }
     return fail(errorCode);
+  }
+}
+
+function validateRecordLifecycle(
+  record: MutableOperationJournalRecord,
+  errorCode: "OPERATION_JOURNAL_INPUT_INVALID" | "OPERATION_JOURNAL_STORAGE_INVALID",
+): void {
+  const hasField = (field: string): boolean =>
+    hasOwnDataProperty(record as DataRecord, field);
+
+  if (record.status === "RECEIVED") {
+    if (JOURNAL_LIFECYCLE_FIELDS.some(hasField)) {
+      return fail(errorCode, "status");
+    }
+    return;
+  }
+
+  const missingIntentField = JOURNAL_INTENT_FIELDS.find(
+    (field) => !hasField(field),
+  );
+  if (missingIntentField !== undefined) {
+    return fail(errorCode, missingIntentField);
+  }
+
+  if (record.status === "STARTED") {
+    if (JOURNAL_RESULT_FIELDS.some(hasField)) {
+      return fail(errorCode, "result");
+    }
+    return;
+  }
+
+  const missingResultField = JOURNAL_RESULT_FIELDS.find(
+    (field) => !hasField(field),
+  );
+  if (missingResultField !== undefined) {
+    return fail(errorCode, missingResultField);
   }
 }
 
@@ -578,14 +612,26 @@ function parseCreateInput(
     return fail();
   }
 
+  const status = parseStatus(readOwnDataProperty(value, "status"));
+  if (status !== "RECEIVED") {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+  if (JOURNAL_LIFECYCLE_FIELDS.some((field) => hasOwnDataProperty(value, field))) {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+
   const suppliedCreatedAt = hasOwnDataProperty(value, "createdAt")
     ? readOwnDataProperty(value, "createdAt")
     : undefined;
-  const createdAtValue = suppliedCreatedAt ?? now;
+  const createdAtValue = hasOwnDataProperty(value, "createdAt")
+    ? suppliedCreatedAt
+    : now;
   const suppliedUpdatedAt = hasOwnDataProperty(value, "updatedAt")
     ? readOwnDataProperty(value, "updatedAt")
     : undefined;
-  const updatedAtValue = suppliedUpdatedAt ?? createdAtValue;
+  const updatedAtValue = hasOwnDataProperty(value, "updatedAt")
+    ? suppliedUpdatedAt
+    : createdAtValue;
 
   return parseRecord(
     {
@@ -595,7 +641,7 @@ function parseCreateInput(
       executionId: readOwnDataProperty(value, "executionId"),
       sessionId: readOwnDataProperty(value, "sessionId"),
       restoreGeneration: readOwnDataProperty(value, "restoreGeneration"),
-      status: readOwnDataProperty(value, "status"),
+      status,
       createdAt: createdAtValue,
       updatedAt: updatedAtValue,
     },
@@ -609,6 +655,7 @@ function parseIntentInput(
 ): OperationJournalRecord {
   if (
     !isPlainRecord(value) ||
+    !hasOnlyDataProperties(value, RECORD_FIELDS) ||
     !hasOwnDataProperty(value, "operationKind") ||
     !hasOwnDataProperty(value, "intent") ||
     !hasOwnDataProperty(value, "preState")
@@ -616,7 +663,30 @@ function parseIntentInput(
     return fail();
   }
 
-  const base = parseCreateInput(value, now);
+  const inputStatus = parseStatus(readOwnDataProperty(value, "status"));
+  if (inputStatus !== "RECEIVED") {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+  if (JOURNAL_RESULT_FIELDS.some((field) => hasOwnDataProperty(value, field))) {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+
+  const baseInput: Record<string, unknown> = {
+    operationId: readOwnDataProperty(value, "operationId"),
+    payloadDigest: readOwnDataProperty(value, "payloadDigest"),
+    taskId: readOwnDataProperty(value, "taskId"),
+    executionId: readOwnDataProperty(value, "executionId"),
+    sessionId: readOwnDataProperty(value, "sessionId"),
+    restoreGeneration: readOwnDataProperty(value, "restoreGeneration"),
+    status: "RECEIVED",
+  };
+  if (hasOwnDataProperty(value, "createdAt")) {
+    baseInput.createdAt = readOwnDataProperty(value, "createdAt");
+  }
+  if (hasOwnDataProperty(value, "updatedAt")) {
+    baseInput.updatedAt = readOwnDataProperty(value, "updatedAt");
+  }
+  const base = parseCreateInput(baseInput, now);
   return parseRecord(
     {
       ...base,
@@ -798,6 +868,51 @@ function assertReplayContext(
   }
 }
 
+function isTerminalStatus(
+  status: OperationJournalStatus,
+): status is Extract<OperationJournalStatus, "SUCCEEDED" | "FAILED" | "UNKNOWN"> {
+  return status === "SUCCEEDED" || status === "FAILED" || status === "UNKNOWN";
+}
+
+function assertStatusTransition(
+  current: OperationJournalRecord,
+  target: OperationJournalStatus,
+): void {
+  if (isTerminalStatus(current.status)) {
+    return fail("OPERATION_JOURNAL_RESULT_FINALIZED");
+  }
+  if (current.status === "RECEIVED" && target !== "RECEIVED") {
+    return fail("OPERATION_JOURNAL_STATE_TRANSITION_INVALID", "status");
+  }
+  if (current.status === "STARTED" && target !== "STARTED") {
+    return fail("OPERATION_JOURNAL_STATE_TRANSITION_INVALID", "status");
+  }
+}
+
+function assertRecordIdentity(
+  current: OperationJournalRecord,
+  candidate: OperationJournalRecord,
+): void {
+  if (current.payloadDigest !== candidate.payloadDigest) {
+    return fail("OPERATION_JOURNAL_PAYLOAD_MISMATCH", "payloadDigest");
+  }
+  if (current.taskId !== candidate.taskId) {
+    return fail("OPERATION_JOURNAL_IDENTITY_MISMATCH", "taskId");
+  }
+  if (current.executionId !== candidate.executionId) {
+    return fail("OPERATION_JOURNAL_STALE_EXECUTION", "executionId");
+  }
+  if (current.sessionId !== candidate.sessionId) {
+    return fail("OPERATION_JOURNAL_STALE_SESSION", "sessionId");
+  }
+  if (current.restoreGeneration !== candidate.restoreGeneration) {
+    return fail(
+      "OPERATION_JOURNAL_STALE_RESTORE_GENERATION",
+      "restoreGeneration",
+    );
+  }
+}
+
 function isFileNotFound(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   try {
@@ -826,7 +941,10 @@ function createDocument(
 }
 
 function parseDocument(value: unknown): Map<OperationId, OperationJournalRecord> {
-  if (!isPlainRecord(value)) {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyDataProperties(value, ["schemaVersion", "records"])
+  ) {
     return fail("OPERATION_JOURNAL_STORAGE_INVALID");
   }
 
@@ -887,9 +1005,9 @@ function isFileSystem(value: unknown): value is OperationJournalFileSystem {
 /**
  * Durable Local Runner operation Journal.
  *
- * Records contain only operation identity and execution metadata. Payloads and
- * results belong to later lifecycle work and are deliberately not persisted by
- * this schema boundary.
+ * Every record contains operation identity and execution metadata. STARTED and
+ * terminal records additionally contain validated Intent and Result lifecycle
+ * data.
  */
 export class OperationJournal {
   readonly #filePath: string;
@@ -954,12 +1072,30 @@ export class OperationJournal {
     const record = parseIntentInput(input, parseNow(this.#now()));
     return this.#enqueue(async () => {
       const records = await this.#readRecords();
-      if (records.has(record.operationId)) {
-        throw new OperationJournalError("OPERATION_JOURNAL_DUPLICATE");
+      const current = records.get(record.operationId);
+      if (current === undefined) {
+        records.set(record.operationId, record);
+        await this.#writeRecords(records);
+        return record;
       }
-      records.set(record.operationId, record);
-      await this.#writeRecords(records);
-      return record;
+      assertRecordIdentity(current, record);
+      if (current.status === "RECEIVED") {
+        const started = Object.freeze({
+          ...current,
+          status: "STARTED" as const,
+          operationKind: record.operationKind,
+          intent: record.intent,
+          preState: record.preState,
+          updatedAt: Math.max(current.updatedAt, parseNow(this.#now())),
+        });
+        records.set(record.operationId, started);
+        await this.#writeRecords(records);
+        return started;
+      }
+      if (isTerminalStatus(current.status)) {
+        throw new OperationJournalError("OPERATION_JOURNAL_RESULT_FINALIZED");
+      }
+      throw new OperationJournalError("OPERATION_JOURNAL_DUPLICATE");
     });
   }
 
@@ -986,6 +1122,12 @@ export class OperationJournal {
       const current = records.get(parsedOperationId);
       if (current === undefined) {
         throw new OperationJournalError("OPERATION_JOURNAL_NOT_FOUND");
+      }
+      if (current.status !== "STARTED") {
+        if (isTerminalStatus(current.status)) {
+          throw new OperationJournalError("OPERATION_JOURNAL_RESULT_FINALIZED");
+        }
+        throw new OperationJournalError("OPERATION_JOURNAL_INTENT_REQUIRED");
       }
       if (
         current.intent === undefined ||
@@ -1275,9 +1417,7 @@ export class OperationJournal {
       if (current === undefined) {
         throw new OperationJournalError("OPERATION_JOURNAL_NOT_FOUND");
       }
-      if (current.result !== undefined && current.status !== status) {
-        throw new OperationJournalError("OPERATION_JOURNAL_RESULT_FINALIZED");
-      }
+      assertStatusTransition(current, status);
 
       const updatedAt = Math.max(current.updatedAt, parseNow(this.#now()));
       const updated = Object.freeze({ ...current, status, updatedAt });
