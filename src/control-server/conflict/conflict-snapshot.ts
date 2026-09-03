@@ -501,10 +501,18 @@ async function readInTransaction(
   for (const row of mapVersions) assertProjectId(row.projectId, projectId);
   const mapVersionById = new Map(mapVersions.map((row) => [row.mapVersionId, row]));
 
-  const repositoryIds = uniqueStrings([
+  const physicalRepositoryIds = uniqueStrings([
     ...taskRepositories.map((row) => row.repositoryId),
     ...mapVersions.map((row) => row.repositoryId),
-    ...reservations.map((row) => row.repositoryId),
+  ]);
+  const contextRepositoryIds = uniqueStrings(
+    reservations.map((row) => row.repositoryId),
+  );
+  // Reservation repositories remain loaded for project/relation integrity and
+  // snapshot references, but are not physical targets for this Task.
+  const repositoryIds = uniqueStrings([
+    ...physicalRepositoryIds,
+    ...contextRepositoryIds,
   ]);
   const repositories = await transaction.repository.findMany({
     where: { projectId, repositoryId: { in: [...repositoryIds] } },
@@ -666,7 +674,7 @@ async function readInTransaction(
   }
 
   const taskRepositoryById = new Map(taskRepositories.map((row) => [row.repositoryId, row]));
-  const conflictRepositories = repositoryIds.map((repositoryId) => {
+  const conflictRepositories = physicalRepositoryIds.map((repositoryId) => {
     const taskRepository = taskRepositoryById.get(repositoryId);
     const repository = repositoryById.get(repositoryId);
     if (repository === undefined) return requiredVersion("repositories");

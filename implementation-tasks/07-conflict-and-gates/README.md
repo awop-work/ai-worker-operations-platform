@@ -16,9 +16,9 @@
 
 | Ticket | 内容 | 依存 | 状態 |
 | --- | --- | --- | --- |
-| [AWOP-07-02-R2](./tickets/AWOP-07-02-R2-pr77-physical-scope-guard.md) | 親Pathの部分coverageを未確定として扱う | C0、R1 | BACKLOG |
-| [AWOP-07-02-R4](./tickets/AWOP-07-02-R4-pr77-reservation-repository-scope.md) | Reservation由来context RepositoryをPhysical Scopeから分離 | 07-01-C1、R1 | BACKLOG |
-| [AWOP-07-02-R5](./tickets/AWOP-07-02-R5-pr77-semantic-same-repository-target.md) | 同一Repository内の同一semantic WRITEをReviewへ送る | C1、C2、R3 | BACKLOG |
+| [AWOP-07-02-R2](./tickets/AWOP-07-02-R2-pr77-physical-scope-guard.md) | 親Pathの部分coverageを未確定として扱う | C0、R1 | DONE |
+| [AWOP-07-02-R4](./tickets/AWOP-07-02-R4-pr77-reservation-repository-scope.md) | Reservation由来context RepositoryをPhysical Scopeから分離 | 07-01-C1、R1 | DONE |
+| [AWOP-07-02-R5](./tickets/AWOP-07-02-R5-pr77-semantic-same-repository-target.md) | 同一Repository内の同一semantic WRITEをReviewへ送る | C1、C2、R3 | DONE |
 | AWOP-07-04 | [Explore、未登録Repository、Review、Humanの振り分け](./tickets/AWOP-07-04.md) | 10 | AWOP-07-03、IP-04 |
 | AWOP-07-05 | [FIFOと再判定](./tickets/AWOP-07-05.md) | 8 | AWOP-07-03、AWOP-06-05 |
 | AWOP-07-06 | [Conflict ReviewとSupervisor連携](./tickets/AWOP-07-06.md) | 10 | AWOP-07-04、IP-04 |
