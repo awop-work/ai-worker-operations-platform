@@ -388,3 +388,65 @@ test("compares a captured snapshot with a later repository revision", {
   assert.equal(comparison.changed, true);
   assert.ok(comparison.changedReferences.some((item) => item.kind === "REPOSITORY"));
 });
+
+test("detects a TaskRepository base commit update through the input hash", {
+  skip: !integrationOptIn,
+}, async () => {
+  assert.ok(fixture);
+  const beforeSnapshot = await readConflictSnapshot(database(), {
+    projectId: fixture.projectId,
+    taskId: fixture.taskId,
+  });
+  await database().taskRepository.update({
+    where: {
+      projectId_taskId_repositoryId: {
+        projectId: fixture.projectId,
+        taskId: fixture.taskId,
+        repositoryId: fixture.repositoryId,
+      },
+    },
+    data: { baseCommitSha: "base-commit-b" },
+  });
+  const afterSnapshot = await readConflictSnapshot(database(), {
+    projectId: fixture.projectId,
+    taskId: fixture.taskId,
+  });
+
+  assert.deepEqual(afterSnapshot.references, beforeSnapshot.references);
+  assert.notEqual(afterSnapshot.inputHash, beforeSnapshot.inputHash);
+  const comparison = compareConflictSnapshots(beforeSnapshot, afterSnapshot);
+  assert.equal(comparison.changed, true);
+  assert.deepEqual(comparison.changedReferences, []);
+  assert.deepEqual(comparison.missingReferences, []);
+});
+
+test("detects a TaskRepository scope update through the input hash", {
+  skip: !integrationOptIn,
+}, async () => {
+  assert.ok(fixture);
+  const beforeSnapshot = await readConflictSnapshot(database(), {
+    projectId: fixture.projectId,
+    taskId: fixture.taskId,
+  });
+  await database().taskRepository.update({
+    where: {
+      projectId_taskId_repositoryId: {
+        projectId: fixture.projectId,
+        taskId: fixture.taskId,
+        repositoryId: fixture.repositoryId,
+      },
+    },
+    data: { scope: [{ repositoryId: fixture.repositoryId, path: "src/changed" }] },
+  });
+  const afterSnapshot = await readConflictSnapshot(database(), {
+    projectId: fixture.projectId,
+    taskId: fixture.taskId,
+  });
+
+  assert.deepEqual(afterSnapshot.references, beforeSnapshot.references);
+  assert.notEqual(afterSnapshot.inputHash, beforeSnapshot.inputHash);
+  const comparison = compareConflictSnapshots(beforeSnapshot, afterSnapshot);
+  assert.equal(comparison.changed, true);
+  assert.deepEqual(comparison.changedReferences, []);
+  assert.deepEqual(comparison.missingReferences, []);
+});

@@ -1,6 +1,6 @@
 # AWOP-02-07-D2: Runner Project Scope入口
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/05-local-runner.md` 8.1、8.6、8.7
@@ -22,16 +22,16 @@ Credential Store、Keychain、Pairing、Transport、Runner process、Binding CRU
 
 ## 受け入れ条件
 
-- [ ] Credentialの値を受け取らず、検証済みOwner／Runner／Binding／Sessionの現在性をServer側Readで確認する
-- [ ] Owner Membership、有限Operation、対象Record Projectを同じ判定で検査する
-- [ ] 失効Credential／Session、Binding不一致、別Owner偽装、別Project権限混入、Record越境を副作用なく拒否する
-- [ ] Browser入口と同じ外部非開示結果を使う
+- [x] Credentialの値を受け取らず、検証済みOwner／Runner／Binding／Sessionの現在性をServer側Readで確認する
+- [x] Owner Membership、有限Operation、対象Record Projectを同じ判定で検査する
+- [x] 失効Credential／Session、Binding不一致、別Owner偽装、別Project権限混入、Record越境を副作用なく拒否する
+- [x] Browser入口と同じ外部非開示結果を使う
 
 ## 検証
 
-- [ ] 合成PrincipalによるOwner／Runner／Binding／Membership／Operation／Record差替えのUnit Test
-- [ ] 失効、旧Session、Restore Generation、別Project混入、Credential非記録の否定Test
-- [ ] `npm run lint`、`npm run typecheck`、`git diff --check`
+- [x] 合成PrincipalによるOwner／Runner／Binding／Membership／Operation／Record差替えのUnit Test
+- [x] 失効、旧Session、Restore Generation、別Project混入、Credential非記録の否定Test
+- [x] `npm run lint`、`npm run typecheck`、`git diff --check`
 
 ## 実装停止条件
 
@@ -44,6 +44,13 @@ AWOP-05-03／05-05／05-07が提供する検証済みRunner Principal、Credenti
 - AWOP-05-03-D3の実macOS Evidence待ちは本Ticketの依存ではなく、D2の開始を妨げない。
 - Group：`AWOP-02-07`、Integration target：`main`、Group Branch：`coordination/awop-02-07`、所有者：Coordinator、Base commit：`origin/main`の確認済み先頭。
 - 実装は専用Group Branch上で行い、変更Scopeは本TicketのWrite Scopeに限定する。`package.json`、共有tsconfig、Schema／Migration、05側実装は変更しない。
+
+## Coordinator受入Evidence（2026-09-03）
+
+- `src/control-server/authorization/project-scope-runner.ts`、`tests/unit/project-scope-runner.test.ts`、本Ticket用SummaryをWrite Scopeと突合し、Scope外のProduct／Schema／設定変更がないことを確認した。実装はmainへ取り込まれた`17d379f`以降変更されていない。
+- AWOP-02-07-D0、D1、AWOP-02-03-D1、AWOP-05-03-D2、AWOP-05-05-C0、AWOP-05-05、AWOP-05-07の必要契約・依存が`DONE`であることを確認した。AWOP-05-03-D3の実macOS Evidenceは本Ticketの開始・受入条件ではない。
+- `JITI_TSCONFIG_PATHS=true node --env-file-if-exists=.env node_modules/jiti/lib/jiti-cli.mjs tests/unit/project-scope-runner.test.ts`を再実行し、6 PASS、0 FAIL、0 SKIPを確認した。対象ESLintと`git diff --check`も成功した。
+- Worker Summaryに記録された`npm run lint`、`npm run typecheck`の成功結果と、今回の実差分・局所Validationを突合した。Repository全体回帰はValidation ownershipに従い統合Gate／PR CIへ委譲する。
 
 ## Coordinatorレビュー再実行メモ（2026-09-01）
 

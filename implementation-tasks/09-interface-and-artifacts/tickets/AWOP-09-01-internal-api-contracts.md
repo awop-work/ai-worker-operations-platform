@@ -43,6 +43,9 @@ BrowserとRunnerが同じ認可、Version、Error規則でControl Serverを利�
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
 | [AWOP-09-01-C0](./AWOP-09-01-C0-api-schema-version-error-contract.md) | 5 | AWOP-01-02 | DONE |
-| [AWOP-09-01-C1](./AWOP-09-01-C1-auth-scope-contract-integration.md) | 5 | C0、AWOP-02-07 | TODO |
+| ~~[AWOP-09-01-C1](./AWOP-09-01-C1-auth-scope-contract-integration.md)~~ | 5 | C0、AWOP-02-07 | DONE |
+| ~~[AWOP-09-01-I1](./AWOP-09-01-I1-production-composition-bridge.md)~~ | 2 | C1、AWOP-03-01-D1、AWOP-09-10-C1 | DONE |
 
-合計10人日。C0で共通Schema、Version、Error、Size上限を固定し、C1でBrowser／Runner認証境界とProject Scopeを全Endpointへ接続する。
+既存C0／C1は合計10人日。C0で共通Schema、Version、Error、Size上限を固定し、C1でBrowser／Runner認証境界とProject Scopeを全Endpointへ接続する。I1の追加2人日は既存C1へ二重計上せず、後続Integration作業として扱う。
+
+既存Routeをprocess-owned Composition Rootへ接続する追加作業は、C1の工数へ二重計上せず、後続Integration Ticket [AWOP-09-01-I1](./AWOP-09-01-I1-production-composition-bridge.md)で扱う。

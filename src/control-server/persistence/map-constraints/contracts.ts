@@ -30,6 +30,7 @@ export type MapConstraintField =
   | "taskId"
   | "versionNumber"
   | "version"
+  | "baseCommitSha"
   | "mapKind"
   | "nodeKind"
   | "identityKey"
@@ -160,6 +161,7 @@ export type MapVersionInput = Readonly<{
   versionNumber: number;
   mapKind: MapKind;
   status: MapVersionStatus;
+  baseCommitSha?: string;
   repository: RepositoryReference;
   version?: number;
 }>;

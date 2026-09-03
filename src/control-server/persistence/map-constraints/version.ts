@@ -96,6 +96,7 @@ export function assertMapVersionBase(
     base.versionNumber !== current.versionNumber ||
     base.repositoryId !== current.repositoryId ||
     base.mapKind !== current.mapKind ||
+    base.baseCommitSha !== current.baseCommitSha ||
     base.version === undefined ||
     current.version === undefined ||
     base.version !== current.version
