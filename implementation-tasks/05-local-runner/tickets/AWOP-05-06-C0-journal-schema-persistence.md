@@ -1,12 +1,21 @@
 # AWOP-05-06-C0: Operation Journal Schemaと永続化
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6
 - 対応AC：AC-08、20.1共通安全確認
 - 親チケット：AWOP-05-06
 - 依存：AWOP-05-05、IP-01のOperation ID契約
+
+## Write Scope
+
+- `src/local-runner/operation-journal.ts`
+- `tests/unit/awop-05-06-operation-journal.test.ts`
+- `tests/integration/awop-05-06-journal-persistence.test.ts`
+- `implementation-tasks/summaries/AWOP-05-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+`src/local-runner/main.ts`、Transport／Session、Credential Store／Keychain、Checkpoint、Server側Command Outbox、Prisma Schema／Migration、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存の共有Operation Identityを再利用し、追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 
 ## 目的
 
