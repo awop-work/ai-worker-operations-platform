@@ -220,7 +220,10 @@ function unknownEvidence(
       const targetId = path === "*" ? "*" : normalizePath(path);
       const matchingFileImpact = primaryFileImpacts.some((impact) => {
         const canonicalPath = canonicalFilePath(impact);
-        return canonicalPath !== undefined && filePathsOverlap(canonicalPath, targetId);
+        // A parent scope is not fully covered by one of its child impacts.
+        // The current input contract has no complete-coverage assertion, so
+        // only an exact canonical File path can establish the access mode.
+        return canonicalPath !== undefined && canonicalPath === targetId;
       });
       if (!matchingFileImpact || broadScope) {
         add({

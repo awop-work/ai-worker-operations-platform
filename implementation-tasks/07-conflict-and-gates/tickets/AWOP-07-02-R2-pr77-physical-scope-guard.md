@@ -1,6 +1,6 @@
 # AWOP-07-02-R2: PR #77レビュー追補（物理ScopeのTask／File境界）
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -44,15 +44,15 @@ R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration�
 - [x] 異なるRepositoryのscopeに対応Impactがない、またはPathごとのaccess modeが不明な場合、scopeを無視せず`NO_CONFLICT`以外の安全な結果と決定的Evidenceを返す
 - [x] 同じNode／FileのREAD／READは競合にせず、READ／WRITEまたはWRITE／WRITEは競合にする
 - [x] 入力順を変えても結果が変わらず、既存C0の判定表を維持する
-- [ ] 親Directory／範囲を表すScopeは一部の子File Impactだけでcoverage済みとせず、残りの対象範囲が未確定なら`NO_CONFLICT`へ進めない
+- [x] 親Directory／範囲を表すScopeは一部の子File Impactだけでcoverage済みとせず、残りの対象範囲が未確定なら`NO_CONFLICT`へ進めない
 
 ## 検証
 
-- [ ] `tests/unit/awop-07-02-physical-overlap.test.ts`
-- [ ] `tests/unit/awop-07-02-physical-overlap-review.test.ts`
-- [ ] 対象Conflict moduleの型検査
-- [ ] 対象Lint
-- [ ] `git diff --check`
+- [x] `tests/unit/awop-07-02-physical-overlap.test.ts`
+- [x] `tests/unit/awop-07-02-physical-overlap-review.test.ts`
+- [x] 対象Conflict moduleの型検査
+- [x] 対象Lint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -72,4 +72,7 @@ PR #77再レビュー `5106012351` のHigh 1で、`analysisScopes.paths`の親Pa
 
 - 2026-09-04: attempt-01 の Report、Summary、実差分を確認した。Node target は各 Impact の `taskId` から生成され、File target は Canonical `REPOSITORY_CODE_GRAPH`／`FILE` identity と Impact ごとの access mode から生成される。Repository 全体の WRITE を別Fileへ伝播させる実装は除去されている。
 - 2026-09-04: Canonical target欠落、ImpactなしのScope、Path access mode不明を `NEEDS_REVIEW` と決定的 evidence へ送り、既知の物理競合は保持することを確認した。既存Physical Unit 5/5、追補6/6、型検査、Lint、`git diff --check` は Report の成功結果と照合した。
+- 判定: 受け入れ条件を満たすため、`AWOP-07-02-R2` を DONE とする。
+
+- 2026-09-04: attempt-02 の Report、Summary、実差分を確認した。親Scopeと一部の子File Impactだけが存在する場合にcoverage済みとせず、未確定範囲を`NEEDS_REVIEW`へ送る回帰を確認した。物理Unit 5/5、追補7/7、対象型検査、Lint、`git diff --check`の成功結果と照合した。
 - 判定: 受け入れ条件を満たすため、`AWOP-07-02-R2` を DONE とする。

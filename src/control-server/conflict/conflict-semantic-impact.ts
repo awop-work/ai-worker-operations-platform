@@ -509,7 +509,7 @@ export function evaluateSemanticImpact(
   const evidenceItems: ConflictSemanticEvidence[] = [];
   const conflicts: ConflictSemanticEvidence[] = [];
   let unknown = false;
-  let crossRepositoryCompatibleWrite = false;
+  let compatibleWriteRequiresReview = false;
 
   for (const leftTarget of leftTransitions) {
     for (const rightTarget of rightTransitions) {
@@ -533,9 +533,7 @@ export function evaluateSemanticImpact(
       const comparison = compareTransitions(leftTarget, rightTarget);
       if (comparison === "COMPATIBLE") {
         evidenceItems.push(evidence(leftTarget, rightTarget, "COMPATIBLE_SAME_CONTRACT"));
-        if (leftTarget.impact.repositoryId !== rightTarget.impact.repositoryId) {
-          crossRepositoryCompatibleWrite = true;
-        }
+        compatibleWriteRequiresReview = true;
       } else if (comparison === "INCOMPATIBLE") {
         const item = evidence(leftTarget, rightTarget, "INCOMPATIBLE_CONTRACT");
         evidenceItems.push(item);
@@ -555,7 +553,7 @@ export function evaluateSemanticImpact(
       ? CONFLICT_SEMANTIC_CODE
       : unknown
         ? NEEDS_SEMANTIC_REVIEW_CODE
-        : crossRepositoryCompatibleWrite
+        : compatibleWriteRequiresReview
           ? NEEDS_SEMANTIC_REVIEW_CODE
           : physicalDecision === "NEEDS_REVIEW"
             ? NEEDS_SEMANTIC_REVIEW_CODE

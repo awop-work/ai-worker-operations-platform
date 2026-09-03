@@ -225,6 +225,31 @@ test("routes a path whose File access mode cannot be determined to review", () =
   }]);
 });
 
+test("routes a parent scope with only partial File impact coverage to review", () => {
+  const left = inputFor({
+    impacts: [fileImpact("task-a", "repository-a", "impact-a", "src/a.ts", "READ")],
+    scopes: [scope("repository-a", ["src"])],
+  });
+  const right = inputFor({
+    taskId: "task-b",
+    impacts: [fileImpact("task-b", "repository-a", "impact-b", "src/b.ts", "WRITE")],
+    scopes: [scope("repository-a", ["src/b.ts"])],
+  });
+
+  const result = evaluatePhysicalOverlap(left, right);
+
+  assert.equal(result.decision, NEEDS_PHYSICAL_REVIEW_CODE);
+  assert.equal(result.unknown, true);
+  assert.deepEqual(result.conflicts, []);
+  assert.deepEqual(result.evidence, [{
+    taskId: "task-a",
+    repositoryId: "repository-a",
+    targetKind: "FILE",
+    targetId: "src",
+    reason: "FILE_ACCESS_MODE_UNKNOWN",
+  }]);
+});
+
 test("routes an impact with no canonical target to review", () => {
   const left = inputFor({
     impacts: [scoped({

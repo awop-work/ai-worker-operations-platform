@@ -126,6 +126,35 @@ test("keeps compatible cross-repository write evidence but requires review", () 
   }]);
 });
 
+test("requires review for compatible writes on distinct same-repository physical targets", () => {
+  const state = semanticState("stable");
+  const left = input("task-a", "repository-a", [
+    impact("task-a", "repository-a", "impact-left", "MODIFY", "WRITE", state, state, "node-left"),
+  ]);
+  const right = input("task-b", "repository-a", [
+    impact("task-b", "repository-a", "impact-right", "MODIFY", "WRITE", state, state, "node-right"),
+  ]);
+
+  const result = evaluateSemanticImpact(left, right);
+
+  assert.equal(result.physicalDecision, "NO_CONFLICT");
+  assert.equal(result.decision, NEEDS_SEMANTIC_REVIEW_CODE);
+  assert.equal(result.unknown, false);
+  assert.deepEqual(result.conflicts, []);
+  assert.deepEqual(result.evidence, [{
+    leftTaskId: "task-a",
+    rightTaskId: "task-b",
+    leftRepositoryId: "repository-a",
+    rightRepositoryId: "repository-a",
+    kind: "API",
+    semanticId: "orders.v1",
+    leftAccessMode: "WRITE",
+    rightAccessMode: "WRITE",
+    relation: "COMPATIBLE_SAME_CONTRACT",
+  }]);
+  assert.deepEqual(result, evaluateSemanticImpact(right, left));
+});
+
 test("keeps same-contract READ/READ compatible", () => {
   const state = semanticState("stable");
   const left = input("task-a", "repository-a", [

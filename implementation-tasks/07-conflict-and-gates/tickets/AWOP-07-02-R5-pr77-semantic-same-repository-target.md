@@ -1,6 +1,6 @@
 # AWOP-07-02-R5: PR #77レビュー追補（同一Repository内のSemantic WRITE境界）
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -24,10 +24,10 @@ R1／R2／R4のSnapshot／Physical実装、既存C0〜C2／R3のSummary／Ticket
 
 ## 対象
 
-- [ ] 同一Repository・別File／別Nodeの同一semantic targetへの互換WRITEを、物理独立だけで`NO_CONFLICT`へ落とさない
-- [ ] 同一semantic targetへのWRITEはRepositoryに関係なく意味関係のEvidenceを保持し、後段Review／Task Groupへ渡せる非`NO_CONFLICT`結果にする
-- [ ] READ／READの同一semantic target、独立したsemantic target、既存の物理競合／unknown伝播を維持する
-- [ ] 同一Repositoryの別File／別Nodeに同じAPI契約を持たせた否定fixtureを追加する
+- [x] 同一Repository・別File／別Nodeの同一semantic targetへの互換WRITEを、物理独立だけで`NO_CONFLICT`へ落とさない
+- [x] 同一semantic targetへのWRITEはRepositoryに関係なく意味関係のEvidenceを保持し、後段Review／Task Groupへ渡せる非`NO_CONFLICT`結果にする
+- [x] READ／READの同一semantic target、独立したsemantic target、既存の物理競合／unknown伝播を維持する
+- [x] 同一Repositoryの別File／別Nodeに同じAPI契約を持たせた否定fixtureを追加する
 
 ## 対象外
 
@@ -38,19 +38,19 @@ R1／R2／R4のSnapshot／Physical実装、既存C0〜C2／R3のSummary／Ticket
 
 ## 受け入れ条件
 
-- [ ] 同じRepositoryの別File／別Nodeが同じsemantic IDへ同じWRITE遷移を持つ場合、`COMPATIBLE_SAME_CONTRACT` Evidenceを保持し、最終結果を`NO_CONFLICT`にしない
-- [ ] Cross-Repository互換WRITEの既存分類、同一semantic targetのWRITE不一致、READ／WRITE、READ／READ、ADD／MODIFY、DELETE／MODIFYの既存結果を壊さない
-- [ ] 物理Fileが独立でも意味上の同一targetがある場合、要件10.7の「物理と意味の両方が独立した場合だけNO_CONFLICT」を満たす
-- [ ] Impact／descriptor／入力順を変えても結果とEvidenceが決定的である
+- [x] 同じRepositoryの別File／別Nodeが同じsemantic IDへ同じWRITE遷移を持つ場合、`COMPATIBLE_SAME_CONTRACT` Evidenceを保持し、最終結果を`NO_CONFLICT`にしない
+- [x] Cross-Repository互換WRITEの既存分類、同一semantic targetのWRITE不一致、READ／WRITE、READ／READ、ADD／MODIFY、DELETE／MODIFYの既存結果を壊さない
+- [x] 物理Fileが独立でも意味上の同一targetがある場合、要件10.7の「物理と意味の両方が独立した場合だけNO_CONFLICT」を満たす
+- [x] Impact／descriptor／入力順を変えても結果とEvidenceが決定的である
 
 ## 検証
 
-- [ ] `tests/unit/awop-07-02-semantic-impact-review.test.ts`
-- [ ] 既存 `tests/unit/awop-07-02-semantic-impact.test.ts` の回帰確認
-- [ ] `tests/unit/awop-07-02-determinism-unknown.test.ts` の回帰確認
-- [ ] 対象Conflict moduleの型検査
-- [ ] 対象Lint
-- [ ] `git diff --check`
+- [x] `tests/unit/awop-07-02-semantic-impact-review.test.ts`
+- [x] 既存 `tests/unit/awop-07-02-semantic-impact.test.ts` の回帰確認
+- [x] `tests/unit/awop-07-02-determinism-unknown.test.ts` の回帰確認
+- [x] 対象Conflict moduleの型検査
+- [x] 対象Lint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -61,3 +61,8 @@ R1／R2／R4のSnapshot／Physical実装、既存C0〜C2／R3のSummary／Ticket
 - GitHub PR #77再レビュー `5106012351` High 3
 - `requirements/07-conflict-and-gates.md` 節10.3、10.7
 - `requirements/12-acceptance-scenarios.md` AC-05、AC-15
+
+## Coordinator Review
+
+- 2026-09-04: attempt-01 の Report、Summary、実差分を確認した。同一Repositoryの別File／別Nodeで同一semantic targetへ互換WRITEする回帰を追加し、`COMPATIBLE_SAME_CONTRACT` Evidenceを保持した`NEEDS_REVIEW`へ分類することを確認した。既存Semantic Review 8件、Unit 6件、determinism／unknown 5件、型検査、Lint、`git diff --check`の成功結果と照合した。
+- 判定: 受け入れ条件を満たすため、`AWOP-07-02-R5` を DONE とする。
