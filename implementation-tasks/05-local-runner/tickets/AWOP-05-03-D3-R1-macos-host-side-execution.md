@@ -1,6 +1,6 @@
 # AWOP-05-03-D3-R1: 固定WorkerのD3専用macOS Host-side実行経路
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（D3実行基盤追補。AWOP-05-03標準工数とは別枠）
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.7、`requirements/13-decisions.md` B-06、`docs/adr/0003-local-runner-safety-boundary.md`
@@ -28,7 +28,7 @@
 ## 対象
 
 - [x] `AWOP-05-03-D3`のAttemptだけを識別し、通常のWorker Attemptの実行経路と分離した一時Host-side Brokerを起動する
-- [ ] Host-side Brokerが、HostプロセスのmacOSユーザー／ログインSessionで、許可されたBundleの存在、Host／Child／Bridgeの同梱、embedded Provisioning Profile、deep strict signature、Entitlement検査を行う
+- [x] Host-side Brokerが、HostプロセスのmacOSユーザー／ログインSessionで、許可されたBundleの存在、Host／Child／Bridgeの同梱、embedded Provisioning Profile、deep strict signature、Entitlement検査を行う
 - [x] Brokerが任意Command、任意Bundle、任意Keychain query、任意Access Group、任意EnvironmentをWorkerから受け取らず、固定されたD3操作だけを受け付ける
 - [x] WorkerのRequestをHost-sideで検証・実行し、Workerへ返すResponseを固定Status／理由Code／一致判定へ制限する。Credential、Token、Keychain query、OS Error詳細、Certificate／Private Key、Provisioning raw data、絶対Path、Raw Logは返さない
 - [x] Host-side subprocessへ渡すEnvironmentを明示的な最小allowlistへ再構成し、Codex child environmentへmacOS credential／signing contextを引き継がない
@@ -44,10 +44,10 @@ Code Signing証明書・Private Key・Provisioning Profileの取得／Import、A
 
 - [x] D3 AttemptだけがHost-side経路を起動し、別TicketではHost-side設定値、macOSユーザー環境、Broker領域が利用されない
 - [x] D3 Host-side経路は、WorkerのCodex実行Shell外で署名済みBundleを検証・実行し、Workerへ秘密値・Raw Log・絶対Pathを渡さない
-- [ ] 署名Bundle未指定、構成不正、deep strict signature失敗、Entitlement／Profile不成立、Host process失敗、Request不正、Timeout、Cleanup失敗の各否定系が安全停止し、実Keychainを成功扱いにしない
+- [x] 署名Bundle未指定、構成不正、deep strict signature失敗、Entitlement／Profile不成立、Host process失敗、Request不正、Timeout、Cleanup失敗の各否定系が安全停止し、実Keychainを成功扱いにしない
 - [x] BrokerはD3に必要な固定操作だけを実行し、任意のargv／Environment／Keychain Path／Access Group／Bundle PathをWorker入力から受け取らない
 - [x] Brokerが使用するTest itemはAttemptごとの一意な範囲に限定し、終了時のCleanupをHost側で実行する。既存Credential／既定Keychain itemへ触れない
-- [ ] Unit TestでD3専用Routing、一般TicketのSandbox維持、Host Environment allowlist、Request／ResponseのSchema、redaction、Fail-closed、Timeout／Cleanupを確認する
+- [x] Unit TestでD3専用Routing、一般TicketのSandbox維持、Host Environment allowlist、Request／ResponseのSchema、redaction、Fail-closed、Timeout／Cleanupを確認する
 - [x] 変更PathのRepository-agents Typecheck、対象Lint、Unit Test、`git diff --check`が成功する
 
 ## 検証
@@ -71,3 +71,5 @@ Host-side設定は固定Worker Hostの親Processだけが読む明示的なロ�
 同日、Attempt 2のReport、Summary、実差分、受入条件、局所Validationを確認した。Bridge名を実Artifactに一致させ、Protocol宣言がないGUI-only Host、空／非JSON応答を起動前／応答検査で安全停止する実装を確認した。外部Xcode projectと実Keychain CRUDは本Ticketの対象外として記録され、現状Artifactは成功扱いされない。
 
 同日、Attempt 3のReport、Summary、実差分、受入条件、局所Validationを確認した。Brokerの起動を`process.execPath`と同一compiled moduleの固定`D3_BROKER_SCRIPT`へ限定し、`brokerCommand`／`brokerScriptPath`の入力経路が残っていないことを確認した。また、Request／Response用temporary領域についてRuntime Rootのcanonical path・directory種別を検査し、Runtime Root内、Runtime Root未解決、判定不能ではBrokerを起動せずcleanupするfail-closed実装とUnit Testを確認した。15件のD3 Unit Test、compiled Agent回帰を含む26件、Repository-agents Typecheck、対象ESLint、Build、`git diff --check`が成功している。外部Xcode projectと実Keychain CRUD／Lifecycle Evidenceは対象外かつ未実行であり、親D3へ引き継ぐ。
+
+2026-09-03、Attempt 5のReport、Summary、実差分、受入条件、局所Validationを確認した。Host-owned `sw_vers`の非0終了・stdout欠落・空値・形式不正、macOS 25.xをすべてHost起動前に`NOT_RUN`へ倒す否定系を確認した。Provisioning Profileの`TeamIdentifier`／`ApplicationIdentifierPrefix`とProfile entitlement、Info.plistのBundle ID、Host／Child／Bridgeの署名application identity／team identityの突合を確認し、各不一致をHost起動前に拒否することを確認した。R1専用の27件Unit Test、compiled Agent回帰38件、Repository-agents Typecheck、対象ESLint、Build、`git diff --check`が成功したため、R1を`DONE`として受入する。実Keychain CRUD／Lifecycle Evidenceは親D3の未完了Scopeとして残す。

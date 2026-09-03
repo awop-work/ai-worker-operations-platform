@@ -46,18 +46,34 @@ import {
   buildWorkerChildEnvironment,
 } from "@/scripts/agents/worker-host.js";
 
+const VALID_TEAM_IDENTIFIER = "TEAM123456";
+const VALID_APPLICATION_IDENTIFIER_PREFIX = "PREF123456";
+const VALID_BUNDLE_IDENTIFIER = "com.awop.sandboxhost";
+const VALID_APPLICATION_IDENTIFIER = `${VALID_APPLICATION_IDENTIFIER_PREFIX}.${VALID_BUNDLE_IDENTIFIER}`;
+
 const VALID_ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>com.apple.security.app-sandbox</key><true/>
-<key>com.apple.application-identifier</key><string>TEAM.example</string>
-<key>com.apple.developer.team-identifier</key><string>TEAM</string>
+<key>com.apple.application-identifier</key><string>${VALID_APPLICATION_IDENTIFIER}</string>
+<key>com.apple.developer.team-identifier</key><string>${VALID_TEAM_IDENTIFIER}</string>
 <key>com.apple.security.inherit</key><true/>
 </dict></plist>`;
 
 const VALID_INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>${VALID_BUNDLE_IDENTIFIER}</string>
 <key>CFBundleExecutable</key><string>${D3_HOST_EXECUTABLE_NAME}</string>
 <key>${D3_HOST_PROTOCOL_INFO_KEY}</key><string>${D3_HOST_PROTOCOL_VERSION}</string>
+</dict></plist>`;
+
+const VALID_PROFILE = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>ApplicationIdentifierPrefix</key><array><string>${VALID_APPLICATION_IDENTIFIER_PREFIX}</string></array>
+<key>Entitlements</key><dict>
+<key>application-identifier</key><string>${VALID_APPLICATION_IDENTIFIER}</string>
+<key>com.apple.developer.team-identifier</key><string>${VALID_TEAM_IDENTIFIER}</string>
+</dict>
+<key>TeamIdentifier</key><array><string>${VALID_TEAM_IDENTIFIER}</string></array>
 </dict></plist>`;
 
 const PASS_RESULT: D3HostSafeResult = Object.freeze({
@@ -130,9 +146,24 @@ function successfulPreflightRunner(
   calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>>,
   hostResult: D3HostSafeResult = PASS_RESULT,
   hostOutput?: string,
+  options: Readonly<{
+    macosVersion?: string;
+    macosVersionResult?: Readonly<{ status: number | null; stdout?: string }>;
+    profile?: string;
+    hostEntitlements?: string;
+    childEntitlements?: string;
+    bridgeEntitlements?: string;
+  }> = {},
 ): D3ProcessRunner {
-  return (command, args, options) => {
-    calls.push({ command, args: [...args], env: { ...options.env }, input: options.input });
+  return (command, args, processOptions) => {
+    calls.push({ command, args: [...args], env: { ...processOptions.env }, input: processOptions.input });
+    if (command === "/usr/bin/sw_vers") {
+      if (options.macosVersionResult !== undefined) return options.macosVersionResult;
+      return { status: 0, stdout: `${options.macosVersion ?? "26.6.2"}\n` };
+    }
+    if (command === "/usr/bin/security") {
+      return { status: 0, stdout: options.profile ?? VALID_PROFILE };
+    }
     if (args.length === 0) {
       return { status: 0, stdout: hostOutput ?? `${JSON.stringify(hostResult)}\n` };
     }
@@ -144,7 +175,14 @@ function successfulPreflightRunner(
       };
     }
     if (command === "/usr/bin/codesign" && args.includes("--entitlements")) {
-      return { status: 0, stdout: VALID_ENTITLEMENTS };
+      const executablePath = args.at(-1);
+      if (executablePath?.endsWith(D3_CHILD_EXECUTABLE_NAME)) {
+        return { status: 0, stdout: options.childEntitlements ?? VALID_ENTITLEMENTS };
+      }
+      if (executablePath?.endsWith(D3_BRIDGE_EXECUTABLE_NAME)) {
+        return { status: 0, stdout: options.bridgeEntitlements ?? VALID_ENTITLEMENTS };
+      }
+      return { status: 0, stdout: options.hostEntitlements ?? VALID_ENTITLEMENTS };
     }
     return { status: 0 };
   };
@@ -355,6 +393,310 @@ test("signed Host, Child, Bridge, profile, deep strict signature, and entitlemen
   }
 });
 
+test("macOS product version is Host-owned and unsupported versions stop before Host launch", () => {
+  const fixture = createBundleFixture();
+  const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+  try {
+    const result = executeD3HostRequest(
+      createD3HostRequest("requestid12345678"),
+      {
+        env: environment(fixture.bundle),
+        platform: "darwin",
+        arch: "arm64",
+        processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, { macosVersion: "25.6.0" }),
+      },
+    );
+    assert.deepEqual(result, {
+      schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+      status: "NOT_RUN",
+      reasonCode: "D3_UNSUPPORTED_PLATFORM",
+      matched: false,
+      cleanup: "NOT_RUN",
+    });
+    assert.equal(calls.some((call) => call.command === fixture.host), false);
+  } finally {
+    removeFixture(fixture);
+  }
+});
+
+const INVALID_MACOS_VERSION_PROBES: readonly Readonly<{
+  label: string;
+  result: Readonly<{ status: number | null; stdout?: string }>;
+}>[] = [
+  { label: "non-zero exit status", result: { status: 1, stdout: "26.6.2\n" } },
+  { label: "missing stdout", result: { status: 0 } },
+  { label: "empty stdout", result: { status: 0, stdout: "" } },
+  { label: "invalid version format", result: { status: 0, stdout: "macOS 26.6.2\n" } },
+];
+
+for (const probe of INVALID_MACOS_VERSION_PROBES) {
+  test(`sw_vers ${probe.label} stops before the Host executable`, () => {
+    const fixture = createBundleFixture();
+    const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+    try {
+      const result = executeD3HostRequest(
+        createD3HostRequest("requestid12345678"),
+        {
+          env: environment(fixture.bundle),
+          platform: "darwin",
+          arch: "arm64",
+          processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, {
+            macosVersionResult: probe.result,
+          }),
+        },
+      );
+      assert.deepEqual(result, {
+        schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+        status: "NOT_RUN",
+        reasonCode: "D3_UNSUPPORTED_PLATFORM",
+        matched: false,
+        cleanup: "NOT_RUN",
+      });
+      assert.equal(calls.some((call) => call.command === fixture.host), false);
+      assert.equal(calls.some((call) => call.args.length === 0), false);
+    } finally {
+      removeFixture(fixture);
+    }
+  });
+}
+
+test("decoded profile identity must match Info.plist and every signed Host, Child, and Bridge identity", () => {
+  const fixture = createBundleFixture();
+  const request = createD3HostRequest("requestid12345678");
+  try {
+    const profileMismatch = executeD3HostRequest(request, {
+      env: environment(fixture.bundle),
+      platform: "darwin",
+      arch: "arm64",
+      processRunner: successfulPreflightRunner([], PASS_RESULT, undefined, {
+        profile: VALID_PROFILE.replace(
+          VALID_APPLICATION_IDENTIFIER,
+          `${VALID_APPLICATION_IDENTIFIER_PREFIX}.com.awop.other`,
+        ),
+      }),
+    });
+    assert.equal(profileMismatch.status, "NOT_RUN");
+    assert.equal(profileMismatch.reasonCode, "D3_PROVISIONING_PROFILE_INVALID");
+
+    const infoMismatchFixture = createBundleFixture({
+      infoPlist: VALID_INFO_PLIST.replace(
+        `<key>CFBundleIdentifier</key><string>${VALID_BUNDLE_IDENTIFIER}</string>`,
+        "<key>CFBundleIdentifier</key><string>com.awop.other</string>",
+      ),
+    });
+    try {
+      const infoMismatch = executeD3HostRequest(request, {
+        env: environment(infoMismatchFixture.bundle),
+        platform: "darwin",
+        arch: "arm64",
+        processRunner: successfulPreflightRunner([]),
+      });
+      assert.equal(infoMismatch.status, "NOT_RUN");
+      assert.equal(infoMismatch.reasonCode, "D3_PROVISIONING_PROFILE_INVALID");
+    } finally {
+      removeFixture(infoMismatchFixture);
+    }
+
+    const hostMismatch = executeD3HostRequest(request, {
+      env: environment(fixture.bundle),
+      platform: "darwin",
+      arch: "arm64",
+      processRunner: successfulPreflightRunner([], PASS_RESULT, undefined, {
+        hostEntitlements: VALID_ENTITLEMENTS.replace(
+          VALID_APPLICATION_IDENTIFIER,
+          `${VALID_APPLICATION_IDENTIFIER_PREFIX}.com.awop.host`,
+        ),
+      }),
+    });
+    assert.equal(hostMismatch.status, "NOT_RUN");
+    assert.equal(hostMismatch.reasonCode, "D3_ENTITLEMENTS_INVALID");
+
+    const childMismatch = executeD3HostRequest(request, {
+      env: environment(fixture.bundle),
+      platform: "darwin",
+      arch: "arm64",
+      processRunner: successfulPreflightRunner([], PASS_RESULT, undefined, {
+        childEntitlements: VALID_ENTITLEMENTS.replace(
+          VALID_APPLICATION_IDENTIFIER,
+          `${VALID_APPLICATION_IDENTIFIER_PREFIX}.com.awop.child`,
+        ),
+      }),
+    });
+    assert.equal(childMismatch.status, "NOT_RUN");
+    assert.equal(childMismatch.reasonCode, "D3_ENTITLEMENTS_INVALID");
+
+    const bridgeMismatch = executeD3HostRequest(request, {
+      env: environment(fixture.bundle),
+      platform: "darwin",
+      arch: "arm64",
+      processRunner: successfulPreflightRunner([], PASS_RESULT, undefined, {
+        bridgeEntitlements: VALID_ENTITLEMENTS.replace(
+          VALID_APPLICATION_IDENTIFIER,
+          `${VALID_APPLICATION_IDENTIFIER_PREFIX}.com.awop.bridge`,
+        ),
+      }),
+    });
+    assert.equal(bridgeMismatch.status, "NOT_RUN");
+    assert.equal(bridgeMismatch.reasonCode, "D3_ENTITLEMENTS_INVALID");
+  } finally {
+    removeFixture(fixture);
+  }
+});
+
+test("Provisioning Profile TeamIdentifier must match its entitlement team identity", () => {
+  const fixture = createBundleFixture();
+  const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+  try {
+    const result = executeD3HostRequest(
+      createD3HostRequest("requestid12345678"),
+      {
+        env: environment(fixture.bundle),
+        platform: "darwin",
+        arch: "arm64",
+        processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, {
+          profile: VALID_PROFILE.replace(
+            `<key>TeamIdentifier</key><array><string>${VALID_TEAM_IDENTIFIER}</string></array>`,
+            "<key>TeamIdentifier</key><array><string>OTHER12345</string></array>",
+          ),
+        }),
+      },
+    );
+    assert.deepEqual(result, {
+      schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+      status: "NOT_RUN",
+      reasonCode: "D3_PROVISIONING_PROFILE_INVALID",
+      matched: false,
+      cleanup: "NOT_RUN",
+    });
+    assert.equal(calls.some((call) => call.command === fixture.host), false);
+    assert.equal(calls.some((call) => call.args.length === 0), false);
+  } finally {
+    removeFixture(fixture);
+  }
+});
+
+test("Provisioning Profile ApplicationIdentifierPrefix must match its entitlement application identity", () => {
+  const fixture = createBundleFixture();
+  const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+  try {
+    const result = executeD3HostRequest(
+      createD3HostRequest("requestid12345678"),
+      {
+        env: environment(fixture.bundle),
+        platform: "darwin",
+        arch: "arm64",
+        processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, {
+          profile: VALID_PROFILE.replace(
+            `<key>ApplicationIdentifierPrefix</key><array><string>${VALID_APPLICATION_IDENTIFIER_PREFIX}</string></array>`,
+            "<key>ApplicationIdentifierPrefix</key><array><string>OTHER12345</string></array>",
+          ),
+        }),
+      },
+    );
+    assert.deepEqual(result, {
+      schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+      status: "NOT_RUN",
+      reasonCode: "D3_PROVISIONING_PROFILE_INVALID",
+      matched: false,
+      cleanup: "NOT_RUN",
+    });
+    assert.equal(calls.some((call) => call.command === fixture.host), false);
+    assert.equal(calls.some((call) => call.args.length === 0), false);
+  } finally {
+    removeFixture(fixture);
+  }
+});
+
+test("signed Host team identity must match the Provisioning Profile team identity", () => {
+  const fixture = createBundleFixture();
+  const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+  try {
+    const result = executeD3HostRequest(
+      createD3HostRequest("requestid12345678"),
+      {
+        env: environment(fixture.bundle),
+        platform: "darwin",
+        arch: "arm64",
+        processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, {
+          hostEntitlements: VALID_ENTITLEMENTS.replace(
+            `<key>com.apple.developer.team-identifier</key><string>${VALID_TEAM_IDENTIFIER}</string>`,
+            "<key>com.apple.developer.team-identifier</key><string>HOST123456</string>",
+          ),
+        }),
+      },
+    );
+    assert.deepEqual(result, {
+      schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+      status: "NOT_RUN",
+      reasonCode: "D3_ENTITLEMENTS_INVALID",
+      matched: false,
+      cleanup: "NOT_RUN",
+    });
+    assert.equal(calls.some((call) => call.command === fixture.host), false);
+    assert.equal(calls.some((call) => call.args.length === 0), false);
+  } finally {
+    removeFixture(fixture);
+  }
+});
+
+const INVALID_PROFILE_IDENTITY_SHAPES: readonly Readonly<{
+  label: string;
+  profile: string;
+}>[] = [
+  {
+    label: "a scalar TeamIdentifier",
+    profile: VALID_PROFILE.replace(
+      `<key>TeamIdentifier</key><array><string>${VALID_TEAM_IDENTIFIER}</string></array>`,
+      `<key>TeamIdentifier</key><string>${VALID_TEAM_IDENTIFIER}</string>`,
+    ),
+  },
+  {
+    label: "a scalar ApplicationIdentifierPrefix",
+    profile: VALID_PROFILE.replace(
+      `<key>ApplicationIdentifierPrefix</key><array><string>${VALID_APPLICATION_IDENTIFIER_PREFIX}</string></array>`,
+      `<key>ApplicationIdentifierPrefix</key><string>${VALID_APPLICATION_IDENTIFIER_PREFIX}</string>`,
+    ),
+  },
+  {
+    label: "a non-Apple identity component",
+    profile: VALID_PROFILE.replace(
+      `<key>TeamIdentifier</key><array><string>${VALID_TEAM_IDENTIFIER}</string></array>`,
+      "<key>TeamIdentifier</key><array><string>arbitrary</string></array>",
+    ),
+  },
+];
+
+for (const profileCase of INVALID_PROFILE_IDENTITY_SHAPES) {
+  test(`Provisioning Profile rejects ${profileCase.label}`, () => {
+    const fixture = createBundleFixture();
+    const calls: Array<Readonly<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv; input?: string }>> = [];
+    try {
+      const result = executeD3HostRequest(
+        createD3HostRequest("requestid12345678"),
+        {
+          env: environment(fixture.bundle),
+          platform: "darwin",
+          arch: "arm64",
+          processRunner: successfulPreflightRunner(calls, PASS_RESULT, undefined, {
+            profile: profileCase.profile,
+          }),
+        },
+      );
+      assert.deepEqual(result, {
+        schemaVersion: D3_HOST_REQUEST_SCHEMA_VERSION,
+        status: "NOT_RUN",
+        reasonCode: "D3_PROVISIONING_PROFILE_INVALID",
+        matched: false,
+        cleanup: "NOT_RUN",
+      });
+      assert.equal(calls.some((call) => call.command === fixture.host), false);
+      assert.equal(calls.some((call) => call.args.length === 0), false);
+    } finally {
+      removeFixture(fixture);
+    }
+  });
+}
+
 test("the legacy bridge product name is rejected even when the rest of the Bundle is present", () => {
   const fixture = createBundleFixture({ bridgeName: "keychain-bridge" });
   try {
@@ -497,6 +839,8 @@ test("signature, provisioning, and entitlement failures stop before the signed H
       arch: "arm64",
       processRunner: (command, args) => {
         if (command === "/usr/bin/codesign" && args.includes("--verify")) return { status: 1 };
+        if (command === "/usr/bin/sw_vers") return { status: 0, stdout: "26.6.2\n" };
+        if (command === "/usr/bin/security") return { status: 0, stdout: VALID_PROFILE };
         return { status: 0, stdout: VALID_ENTITLEMENTS };
       },
     });
@@ -514,6 +858,7 @@ test("signature, provisioning, and entitlement failures stop before the signed H
       arch: "arm64",
       processRunner: (command, args) => {
         if (command === "/usr/bin/security") return { status: 1 };
+        if (command === "/usr/bin/sw_vers") return { status: 0, stdout: "26.6.2\n" };
         if (command === "/usr/bin/codesign" && args.includes("--entitlements")) {
           return { status: 0, stdout: VALID_ENTITLEMENTS };
         }
@@ -528,6 +873,8 @@ test("signature, provisioning, and entitlement failures stop before the signed H
       platform: "darwin",
       arch: "arm64",
       processRunner: (command, args) => {
+        if (command === "/usr/bin/sw_vers") return { status: 0, stdout: "26.6.2\n" };
+        if (command === "/usr/bin/security") return { status: 0, stdout: VALID_PROFILE };
         if (command === "/usr/bin/codesign" && args.includes("--entitlements")) {
           return { status: 0, stdout: "not-a-plist" };
         }
