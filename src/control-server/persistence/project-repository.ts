@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   Prisma,
   PrismaClient,
@@ -525,6 +526,15 @@ export class ProjectRepository {
           createdAt: cloneDate(prepared.context.createdAt),
           updatedAt: cloneDate(prepared.context.createdAt),
           projectRoles: projectRoleSeedData(prepared.context.createdAt),
+          mapRoots: {
+            create: {
+              mapRootId: randomUUID(),
+              versionNumber: 0,
+              status: "CURRENT",
+              createdAt: cloneDate(prepared.context.createdAt),
+              updatedAt: cloneDate(prepared.context.createdAt),
+            },
+          },
         },
       });
 
