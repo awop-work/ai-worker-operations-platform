@@ -1,6 +1,6 @@
 # AWOP-05-06-R2: PR #76 main競合解消
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（PR競合解消）
 - 種別：PR競合解消追補
@@ -62,6 +62,8 @@ CoordinatorがPR #76の発生元Branch `codex/awop-pr76-review-fix-root`で`orig
 解消後のunmerged pathは0件で、main由来の非競合変更はmergeの親側変更として保持されている。実merge後Snapshotで`npm run typecheck:runner`、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false`、対象3 PathのESLint、対象Unit／Integration Test、staged／unstaged `git diff --check`を確認し、すべて成功した。Worker Summary記載の一時merge検証でもUnit 17件、Integration 8件が成功している。Repository全体のLint／Test／BuildはIntegration Gate／PR CIへ委譲する。
 
 本Ticketの競合解消による変更はWrite Scope内の3 Pathと新規Summaryに限定され、merge後のPR差分はPR #76の発生元Branchへ保持されている。受入後にPR #76へpushし、GitHub CIを確認する。
+
+Attempt 2のReport／Summaryも確認し、`_collect`を実行した。Attempt 2ではProduct code／Testの追加変更はなく、HEAD `2daf1f4`とPR #76 source tracking refが一致していることを確認した。Workerは`completed`で、追加の同一Snapshot検証は不要と判断した。以上により本TicketのAcceptance Criteriaと局所ValidationのEvidenceが揃ったため、Coordinator受入へ進める。Repository全体回帰とGitHub CIはPR #76のIntegration Gateで確認する。
 
 ## 実装メモ
 
