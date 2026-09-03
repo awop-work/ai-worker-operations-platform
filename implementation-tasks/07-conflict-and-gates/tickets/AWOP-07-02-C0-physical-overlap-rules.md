@@ -1,6 +1,6 @@
 # AWOP-07-02-C0: 物理範囲READ／WRITE判定
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.1、10.3、10.7
