@@ -23,6 +23,12 @@ import {
   routeTaskByRisk,
   type ReasoningEffort,
 } from "./risk-routing.js";
+import {
+  type D3HostSafeResult,
+  formatD3HostResultForWorker,
+  isD3Attempt,
+  runD3HostSideAttempt,
+} from "./macos-d3-host-runner.js";
 import { loadTicket, ticketToTaskDefinition } from "./ticket.js";
 
 export type CodexExecInvocation = Readonly<{
@@ -264,6 +270,7 @@ export function buildWorkerTicketPrompt(
   workerId: WorkerId,
   runtimeRoot: string,
   repositoryRoot = root,
+  d3HostResult?: D3HostSafeResult,
 ): string {
   const effort = resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
   const previous = attempt.last_report
@@ -272,6 +279,9 @@ export function buildWorkerTicketPrompt(
   const feedback = attempt.feedback
     ? `Coordinator feedback from the previous attempt: ${attempt.feedback}`
     : "There is no Coordinator feedback from a previous attempt.";
+  const d3Context = d3HostResult
+    ? `Fixed D3 Host-side Broker result: ${formatD3HostResultForWorker(d3HostResult)}. Use only this safe result; do not access signing material, Keychain data, Bundle paths, or raw process output.`
+    : undefined;
   return [
     `You are ${workerId}, one of exactly three development Workers for this repository.`,
     `Execute formal Ticket ${attempt.ticket_id}, attempt ${attempt.attempt}, with ${WORKER_MODEL}/${effort}.`,
@@ -285,6 +295,7 @@ export function buildWorkerTicketPrompt(
     "A Codex/host/structured-output failure is not a Ticket blocker; the host records that separately as exec_error.",
     "Do not run _begin, _report, or _collect. The fixed Worker host writes the report artifact and only notifies the Coordinator that it is ready.",
     "Never copy connection URLs, passwords, credentials, secret environment values, or local absolute paths into results.",
+    ...(d3Context ? [d3Context] : []),
     "Return only the structured result required by the supplied output schema.",
   ].join(" ");
 }
@@ -316,6 +327,7 @@ export function buildCodexExecInvocation(
   outputSchemaPath?: string,
   outputPath?: string,
   preflightedWorktree?: string,
+  d3HostResult?: D3HostSafeResult,
 ): CodexExecInvocation {
   const definition = definitionForAttempt(attempt, repositoryRoot);
   const executionWorktree = preflightedWorktree ?? (
@@ -326,7 +338,13 @@ export function buildCodexExecInvocation(
       : repositoryRoot
   );
   const reasoningEffort = resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
-  const prompt = buildWorkerTicketPrompt(attempt, workerId, runtimeRoot, repositoryRoot);
+  const prompt = buildWorkerTicketPrompt(
+    attempt,
+    workerId,
+    runtimeRoot,
+    repositoryRoot,
+    d3HostResult,
+  );
   const artifacts = outputSchemaPath && outputPath
     ? { outputSchemaPath, outputPath }
     : prepareAttemptArtifacts(runtimeRoot, workerId, attempt);
@@ -472,6 +490,40 @@ function persistReportAndNotify(
   notifyReportReady(attempt, report, reportPath, runtimeRoot, workerId, env);
 }
 
+function reportFromD3HostResult(
+  attempt: AttemptRecord,
+  workerId: WorkerId,
+  result: D3HostSafeResult,
+): CoordinationReport {
+  const passed = result.status === "PASS" && result.matched && result.cleanup === "PASS";
+  const fixedHostPrerequisite = "D3 requires a signed Host artifact that declares and implements the fixed stdin/stdout protocol and bundles AWOPKeychainBridge; a GUI-only Host is not accepted as success.";
+  return validateReport({
+    ticket_id: attempt.ticket_id,
+    worker_id: workerId,
+    result: passed ? "completed" : "blocked",
+    summary: passed
+      ? "D3 Host-side operation completed with a safe matching result."
+      : "D3 Host-side operation did not reach a safe PASS result; no Keychain result was accepted.",
+    changed_paths: [],
+    validation: [
+      { command: "D3 Host-side Broker", result: formatD3HostResultForWorker(result) },
+    ],
+    findings: passed
+      ? ["Only the fixed D3 status, reason code, match decision, and cleanup status were returned to the Worker."]
+      : [
+        "D3 Host-side failure was handled fail-closed without returning credentials, queries, paths, or raw logs.",
+        fixedHostPrerequisite,
+      ],
+    followup_requests: passed
+      ? []
+      : [
+        "Coordinator should inspect the safe D3 result and provide the approved Host-side execution context before retrying.",
+        `${fixedHostPrerequisite} Changes to the external Xcode project are outside this Worker Ticket's Write Scope and must be supplied as an external prerequisite.`,
+      ],
+    summary_ref: "",
+  });
+}
+
 export function finalizeAttemptReport(
   attempt: AttemptRecord,
   workerId: WorkerId,
@@ -545,6 +597,21 @@ export function executeTicketAttempt(
   }
 
   const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
+  const d3HostResult = isD3Attempt(latest.ticket_id)
+    ? runD3HostSideAttempt({ env }, runtimeRoot)
+    : undefined;
+  if (d3HostResult && d3HostResult.status !== "PASS") {
+    const report = reportFromD3HostResult(latest, workerId, d3HostResult);
+    persistReportAndNotify(
+      latest,
+      workerId,
+      report,
+      artifacts.reportPath,
+      runtimeRoot,
+      env,
+    );
+    return 1;
+  }
   const invocation = buildCodexExecInvocation(
     latest,
     workerId,
@@ -554,6 +621,7 @@ export function executeTicketAttempt(
     artifacts.outputSchemaPath,
     artifacts.outputPath,
     executionWorktree,
+    d3HostResult,
   );
   console.log(`executing ${latest.ticket_id} attempt ${latest.attempt} with ${invocation.model}/${invocation.reasoningEffort}`);
   const result = spawnSync(invocation.command, invocation.args, {
