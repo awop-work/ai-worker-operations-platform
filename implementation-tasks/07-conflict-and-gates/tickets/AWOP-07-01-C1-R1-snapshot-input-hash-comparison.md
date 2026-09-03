@@ -1,6 +1,6 @@
 # AWOP-07-01-C1-R1: Conflict Snapshot入力Hash比較の補正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1.5人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.7
