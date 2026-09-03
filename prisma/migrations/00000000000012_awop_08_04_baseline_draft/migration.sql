@@ -12,7 +12,7 @@ CREATE TABLE "baseline_drafts" (
     "submitted_at" TIMESTAMPTZ(3),
     "confirmed_at" TIMESTAMPTZ(3),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
 
     CONSTRAINT "baseline_drafts_pkey" PRIMARY KEY ("baseline_draft_id")
 );
@@ -40,27 +40,33 @@ CREATE INDEX "baseline_drafts_project_id_status_updated_at_idx"
     ON "baseline_drafts"("project_id", "status", "updated_at");
 CREATE UNIQUE INDEX "baseline_draft_history_project_id_baseline_draft_history_id_key"
     ON "baseline_draft_history"("project_id", "baseline_draft_history_id");
-CREATE INDEX "baseline_draft_history_project_id_baseline_draft_id_draft_version_idx"
+CREATE INDEX "baseline_draft_history_project_id_baseline_draft_id_draft_v_idx"
     ON "baseline_draft_history"("project_id", "baseline_draft_id", "draft_version");
 
 ALTER TABLE "baseline_drafts"
   ADD CONSTRAINT "baseline_drafts_project_id_fkey"
-    FOREIGN KEY ("project_id") REFERENCES "projects"("project_id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("project_id") REFERENCES "projects"("project_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "baseline_drafts"
   ADD CONSTRAINT "baseline_drafts_created_by_user_id_fkey"
-    FOREIGN KEY ("created_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("created_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "baseline_drafts"
   ADD CONSTRAINT "baseline_drafts_updated_by_user_id_fkey"
-    FOREIGN KEY ("updated_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("updated_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "baseline_drafts"
   ADD CONSTRAINT "baseline_drafts_submitted_by_user_id_fkey"
-    FOREIGN KEY ("submitted_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("submitted_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "baseline_drafts"
   ADD CONSTRAINT "baseline_drafts_confirmed_by_user_id_fkey"
     FOREIGN KEY ("confirmed_by_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "baseline_draft_history"
   ADD CONSTRAINT "baseline_draft_history_project_id_fkey"
-    FOREIGN KEY ("project_id") REFERENCES "projects"("project_id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY ("project_id") REFERENCES "projects"("project_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "baseline_draft_history"
   ADD CONSTRAINT "baseline_draft_history_project_id_baseline_draft_id_fkey"
     FOREIGN KEY ("project_id", "baseline_draft_id")
-    REFERENCES "baseline_drafts"("project_id", "baseline_draft_id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    REFERENCES "baseline_drafts"("project_id", "baseline_draft_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "baseline_draft_history"
   ADD CONSTRAINT "baseline_draft_history_actor_user_id_fkey"
     FOREIGN KEY ("actor_user_id") REFERENCES "users"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 

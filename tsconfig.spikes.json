@@ -17,7 +17,10 @@
     "incremental": false,
     "types": ["node"],
     "paths": {
+      "@/src/control-server/persistence/audit-context": ["./src/control-server/persistence/audit-context.ts"],
+      "@/src/control-server/persistence/project-context": ["./src/control-server/persistence/project-context.ts"],
       "@/src/shared/contracts": ["./src/shared/contracts.ts"],
+      "@/src/shared/structured-logging": ["./src/shared/structured-logging.ts"],
       "@/*": ["./*"]
     }
   },
