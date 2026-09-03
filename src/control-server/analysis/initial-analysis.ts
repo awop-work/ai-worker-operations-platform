@@ -81,6 +81,10 @@ type PreparedInput = Readonly<{
   runnerPrincipal: unknown;
 }>;
 
+type AllowedRunnerAuthorization = Readonly<{
+  runnerId: RunnerId;
+}>;
+
 const START_INPUT_FIELDS = [
   "session",
   "projectId",
@@ -235,24 +239,33 @@ function isAllowedProjectAuthorization(
   );
 }
 
-function isAllowedRunnerAuthorization(
+function readAllowedRunnerAuthorization(
   value: unknown,
   projectId: ProjectId,
-): boolean {
-  if (!isPlainRecord(value)) return false;
+): AllowedRunnerAuthorization | null {
+  if (!isPlainRecord(value)) return null;
   if (
     readDataProperty(value, "outcome") !== "ALLOWED" ||
     readDataProperty(value, "operationKey") !== INITIAL_ANALYSIS_RUNNER_OPERATION ||
     readDataProperty(value, "recordProjectId") !== projectId
   ) {
-    return false;
+    return null;
   }
 
   const projectContext = readDataProperty(value, "projectContext");
-  return (
+  if (
     isPlainRecord(projectContext) &&
     readDataProperty(projectContext, "projectId") === projectId
-  );
+  ) {
+    try {
+      return Object.freeze({
+        runnerId: parseRunnerId(readDataProperty(value, "runnerId")),
+      });
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export class InitialAnalysis {
@@ -304,14 +317,21 @@ export class InitialAnalysis {
     } catch {
       return DENIED;
     }
-    if (!isAllowedRunnerAuthorization(runnerDecision, prepared.projectId)) {
+    const authorizedRunner = readAllowedRunnerAuthorization(
+      runnerDecision,
+      prepared.projectId,
+    );
+    if (
+      authorizedRunner === null ||
+      authorizedRunner.runnerId !== prepared.runnerId
+    ) {
       return DENIED;
     }
 
     const delegation: InitialAnalysisRunnerDelegationInput = Object.freeze({
       projectId: prepared.projectId,
       repositoryId: prepared.repositoryId,
-      runnerId: prepared.runnerId,
+      runnerId: authorizedRunner.runnerId,
       analysisMode: INITIAL_ANALYSIS_MODE,
       capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
     });
@@ -325,7 +345,7 @@ export class InitialAnalysis {
       outcome: INITIAL_ANALYSIS_STARTED_OUTCOME,
       projectId: prepared.projectId,
       repositoryId: prepared.repositoryId,
-      runnerId: prepared.runnerId,
+      runnerId: authorizedRunner.runnerId,
       analysisMode: INITIAL_ANALYSIS_MODE,
       capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
     });

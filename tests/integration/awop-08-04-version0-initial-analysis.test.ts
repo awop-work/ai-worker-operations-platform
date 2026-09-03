@@ -103,6 +103,7 @@ class RunnerAuthorizationStub {
     return this.allowed
       ? {
           outcome: "ALLOWED",
+          runnerId: "runner-a",
           operationKey: INITIAL_ANALYSIS_RUNNER_OPERATION,
           recordProjectId: "project-a",
           projectContext: { projectId: "project-a" },
