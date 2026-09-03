@@ -4,6 +4,10 @@ import {
   type ProjectId,
   type TaskId,
 } from "@/src/shared/contracts.js";
+import {
+  MAP_KINDS,
+  type MapKind,
+} from "@/src/control-server/persistence/map-constraints.js";
 
 export const CONFLICT_INPUT_SCHEMA_VERSION = 1 as const;
 export const CONFLICT_INPUT_HASH_PREFIX = "sha256:" as const;
@@ -37,6 +41,9 @@ export type ConflictInputField =
   | "taskImpacts"
   | "taskImpactId"
   | "mapNodeId"
+  | "mapKind"
+  | "nodeKind"
+  | "identityKey"
   | "accessMode"
   | "operation"
   | "beforeState"
@@ -100,6 +107,10 @@ export type ConflictTaskImpact = Readonly<{
   taskId: TaskId;
   repositoryId: string;
   mapNodeId: string;
+  /** Canonical MapNode fields are present on DB-backed Snapshot inputs. */
+  mapKind?: MapKind;
+  nodeKind?: string;
+  identityKey?: string;
   accessMode: "READ" | "WRITE";
   operation: string;
   beforeState: JsonValue;
@@ -356,6 +367,11 @@ function parseTask(value: unknown, field: ConflictInputField): TaskId {
   }
 }
 
+function parseMapKind(value: unknown): MapKind {
+  const mapKind = MAP_KINDS.find((candidate) => candidate === value);
+  return mapKind === undefined ? fail(INVALID_FIELD_CODE, "mapKind") : mapKind;
+}
+
 function parseStringList(value: unknown, field: ConflictInputField): readonly string[] {
   if (!Array.isArray(value)) {
     return fail(INVALID_FIELD_CODE, field);
@@ -440,11 +456,19 @@ function parseTaskImpact(value: unknown, projectId: ProjectId): ConflictTaskImpa
   const record = requireRecord(value, "taskImpacts");
   assertKnownFields(record, [
     "projectId", "taskImpactId", "taskId", "repositoryId", "mapNodeId",
+    "mapKind", "nodeKind", "identityKey",
     "accessMode", "operation", "beforeState", "afterState",
   ]);
   const accessMode = requireField(record, "accessMode");
   if (accessMode !== "READ" && accessMode !== "WRITE") {
     return fail(INVALID_FIELD_CODE, "accessMode");
+  }
+  const canonicalTargetFields = ["mapKind", "nodeKind", "identityKey"] as const;
+  const hasCanonicalTarget = canonicalTargetFields.some((field) => hasOwn(record, field));
+  if (hasCanonicalTarget) {
+    for (const field of canonicalTargetFields) {
+      if (!hasOwn(record, field)) return fail(CONFLICT_INPUT_MISSING_FIELD_CODE, field);
+    }
   }
   return Object.freeze({
     projectId: parseScopedProject(requireField(record, "projectId"), projectId),
@@ -452,6 +476,13 @@ function parseTaskImpact(value: unknown, projectId: ProjectId): ConflictTaskImpa
     taskId: parseTask(requireField(record, "taskId"), "taskId"),
     repositoryId: parseOpaque(requireField(record, "repositoryId"), "repositoryId"),
     mapNodeId: parseOpaque(requireField(record, "mapNodeId"), "mapNodeId"),
+    ...(hasCanonicalTarget
+      ? {
+          mapKind: parseMapKind(requireField(record, "mapKind")),
+          nodeKind: parseOpaque(requireField(record, "nodeKind"), "nodeKind"),
+          identityKey: parseOpaque(requireField(record, "identityKey"), "identityKey"),
+        }
+      : {}),
     accessMode,
     operation: parseOpaque(requireField(record, "operation"), "operation"),
     beforeState: parseJsonValue(requireField(record, "beforeState"), "beforeState"),
