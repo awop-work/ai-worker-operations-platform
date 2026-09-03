@@ -371,6 +371,11 @@ function validateSnapshotInput(value: unknown): ConflictInput {
         return relationIntegrity("repositories");
       case "mapVersions":
         return relationIntegrity("mapVersions");
+      case "mapNodeId":
+      case "mapKind":
+      case "nodeKind":
+      case "identityKey":
+        return relationIntegrity("mapNode");
       case "dependencies":
       case "dependencyTaskId":
         return relationIntegrity("dependencies");
@@ -417,7 +422,7 @@ async function readInTransaction(
         orderBy: { repositoryId: "asc" },
       }),
       transaction.taskImpact.findMany({
-        where: { projectId },
+        where: { projectId, taskId },
         select: {
           projectId: true, taskImpactId: true, taskId: true,
           mapVersionId: true, mapNodeId: true, accessMode: true, operation: true,
@@ -516,7 +521,13 @@ async function readInTransaction(
   const mapNodeIds = uniqueStrings(taskImpacts.map((row) => row.mapNodeId));
   const mapNodes = await transaction.mapNode.findMany({
     where: { projectId, mapNodeId: { in: [...mapNodeIds] } },
-    select: { projectId: true, mapNodeId: true },
+    select: {
+      projectId: true,
+      mapNodeId: true,
+      mapKind: true,
+      nodeKind: true,
+      identityKey: true,
+    },
   });
   if (mapNodes.length !== mapNodeIds.length) return missingReference("mapNode");
   for (const row of mapNodes) assertProjectId(row.projectId, projectId);
@@ -668,18 +679,25 @@ async function readInTransaction(
       revision: assertVersion(repository.version, "repositories"),
     };
   });
-  const conflictImpacts = taskImpacts.map((row) => ({
-    projectId,
-    taskImpactId: row.taskImpactId,
-    taskId: parseTaskId(row.taskId),
-    repositoryId: mapVersionById.get(row.mapVersionId)?.repositoryId ??
-      requiredVersion("mapVersion"),
-    mapNodeId: row.mapNodeId,
-    accessMode: row.accessMode,
-    operation: row.operation,
-    beforeState: jsonValue(row.beforeState, "taskImpacts"),
-    afterState: jsonValue(row.afterState, "taskImpacts"),
-  }));
+  const conflictImpacts = taskImpacts.map((row) => {
+    const mapNode = mapNodeById.get(row.mapNodeId);
+    if (mapNode === undefined) return missingReference("mapNode");
+    return {
+      projectId,
+      taskImpactId: row.taskImpactId,
+      taskId: parseTaskId(row.taskId),
+      repositoryId: mapVersionById.get(row.mapVersionId)?.repositoryId ??
+        requiredVersion("mapVersion"),
+      mapNodeId: row.mapNodeId,
+      mapKind: mapNode.mapKind,
+      nodeKind: mapNode.nodeKind,
+      identityKey: mapNode.identityKey,
+      accessMode: row.accessMode,
+      operation: row.operation,
+      beforeState: jsonValue(row.beforeState, "taskImpacts"),
+      afterState: jsonValue(row.afterState, "taskImpacts"),
+    };
+  });
   const conflictMapVersions = mapVersions.map((row) => ({
     projectId,
     mapVersionId: row.mapVersionId,

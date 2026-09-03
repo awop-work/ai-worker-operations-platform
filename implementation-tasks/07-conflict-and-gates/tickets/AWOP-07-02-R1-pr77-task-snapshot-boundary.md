@@ -1,6 +1,6 @@
 # AWOP-07-02-R1: PR #77レビュー追補（Task Snapshot境界とCanonical Target）
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -27,10 +27,10 @@ R2／R3の判定実装、既存C0〜C2のSummary／Ticket状態、Prisma Schema�
 
 ## 対象
 
-- [ ] Snapshot取得時のTask Impactを要求されたTask IDへ限定する
-- [ ] Impact、Map Version、Map Node、Evidenceの参照集合を限定したImpactと整合させる
-- [ ] Map NodeのNode種別／識別Keyなど、File単位の判定に必要なCanonical target情報をvalidated inputへ保持する
-- [ ] 同一Projectに3つ以上のTaskがあるDB fixtureで、対象Task以外のImpactがSnapshotとC0／C1判定へ混入しないことを確認する
+- [x] Snapshot取得時のTask Impactを要求されたTask IDへ限定する
+- [x] Impact、Map Version、Map Node、Evidenceの参照集合を限定したImpactと整合させる
+- [x] Map NodeのNode種別／識別Keyなど、File単位の判定に必要なCanonical target情報をvalidated inputへ保持する
+- [x] 同一Projectに3つ以上のTaskがあるDB fixtureで、対象Task以外のImpactがSnapshotとC0／C1判定へ混入しないことを確認する
 
 ## 対象外
 
@@ -40,10 +40,10 @@ R2／R3の判定実装、既存C0〜C2のSummary／Ticket状態、Prisma Schema�
 
 ## 受け入れ条件
 
-- [ ] `readConflictSnapshot(projectId, taskId)`の`input.taskImpacts`が対象TaskのImpactだけを含み、対象外TaskのImpact／Map／Evidenceを経由して判定対象へ入れない
-- [ ] 対象TaskのImpactに対応するMap NodeのCanonical target情報が、project scope validationとinput hashの対象として保持される
-- [ ] 対象Taskと同じProjectに無関係なTask Cを追加した3-Task fixtureで、Task A／Task BのSnapshotをC0／C1へ渡してもTask C由来のfalse conflict／semantic evidenceが生成されない
-- [ ] 既存のSnapshot必須参照、Project境界、決定性、既存Conflict Inputの不正入力拒否を維持する
+- [x] `readConflictSnapshot(projectId, taskId)`の`input.taskImpacts`が対象TaskのImpactだけを含み、対象外TaskのImpact／Map／Evidenceを経由して判定対象へ入れない
+- [x] 対象TaskのImpactに対応するMap NodeのCanonical target情報が、project scope validationとinput hashの対象として保持される
+- [x] 対象Taskと同じProjectに無関係なTask Cを追加した3-Task fixtureで、Task A／Task BのSnapshotをC0／C1へ渡してもTask C由来のfalse conflict／semantic evidenceが生成されない
+- [x] 既存のSnapshot必須参照、Project境界、決定性、既存Conflict Inputの不正入力拒否を維持する
 
 ## 検証
 
@@ -62,3 +62,9 @@ R2／R3の判定実装、既存C0〜C2のSummary／Ticket状態、Prisma Schema�
 - `requirements/07-conflict-and-gates.md` 節10.3、10.7
 - `requirements/08-maps.md` 節13.11
 - `requirements/12-acceptance-scenarios.md` AC-05、AC-15
+
+## Coordinator Review
+
+- 2026-09-04: attempt-06 の Report、実差分、受け入れ条件を確認した。`taskImpact.findMany` は要求された `taskId` で絞り込まれ、Map Version／Map Node／Evidence はその Impact 集合から導出される。Map Node の `mapKind`／`nodeKind`／`identityKey` は validated input と input hash に含まれる。
+- 2026-09-04: 専用 `awop_test` PostgreSQL で `tests/integration/awop-07-02-conflict-snapshot-task-scope.test.ts` を実行し、3-Task fixture、Snapshot、C0／C1 evaluator の 1/1 test passed（0 failed、0 skipped）を確認した。局所 Unit、型検査、Lint、`git diff --check` も Report の成功結果と照合した。
+- 判定: 受け入れ条件を満たすため、`AWOP-07-02-R1` を DONE とする。
