@@ -39,9 +39,11 @@ import {
   type TaskId,
   type VersionedEnvelope,
 } from "@/src/shared/contracts.js";
-import type {
-  MapChangeSetDraftRecord,
-  MapChangeSetDraftRepositoryPort,
+import {
+  MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE,
+  MapChangeSetDraftRepositoryError,
+  type MapChangeSetDraftRecord,
+  type MapChangeSetDraftRepositoryPort,
 } from "@/src/control-server/persistence/map-change-set-draft.js";
 import { normalizeRepositoryRelativePath } from "./generic-analyzer.js";
 
@@ -64,6 +66,8 @@ export const CHANGE_SET_DRAFT_INGRESS_MESSAGE_INVALID_CODE =
   "CHANGE_SET_DRAFT_INGRESS_MESSAGE_INVALID" as const;
 export const CHANGE_SET_DRAFT_INGRESS_STORE_UNAVAILABLE_CODE =
   "CHANGE_SET_DRAFT_INGRESS_STORE_UNAVAILABLE" as const;
+export const CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT_CODE =
+  "CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT" as const;
 
 export type ChangeSetDraftIngressErrorCode =
   | typeof CHANGE_SET_DRAFT_INGRESS_INPUT_INVALID_CODE
@@ -73,7 +77,8 @@ export type ChangeSetDraftIngressErrorCode =
   | typeof CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_INVALID_CODE
   | typeof CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_CONFLICT_CODE
   | typeof CHANGE_SET_DRAFT_INGRESS_MESSAGE_INVALID_CODE
-  | typeof CHANGE_SET_DRAFT_INGRESS_STORE_UNAVAILABLE_CODE;
+  | typeof CHANGE_SET_DRAFT_INGRESS_STORE_UNAVAILABLE_CODE
+  | typeof CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT_CODE;
 
 export type ChangeSetDraftIngressField =
   | "projectContext"
@@ -84,7 +89,8 @@ export type ChangeSetDraftIngressField =
   | "scope"
   | "mapChangeSetId"
   | "mapVersion"
-  | "authorization";
+  | "authorization"
+  | "taskRepository";
 
 const ERROR_MESSAGES: Readonly<Record<ChangeSetDraftIngressErrorCode, string>> = {
   [CHANGE_SET_DRAFT_INGRESS_INPUT_INVALID_CODE]:
@@ -103,6 +109,8 @@ const ERROR_MESSAGES: Readonly<Record<ChangeSetDraftIngressErrorCode, string>> =
     "Change Set Draft transport message is invalid.",
   [CHANGE_SET_DRAFT_INGRESS_STORE_UNAVAILABLE_CODE]:
     "Change Set Draft persistence is unavailable.",
+  [CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT_CODE]:
+    "Change Set Draft Task/Repository reference is invalid.",
 };
 
 /** Ingress errors contain no source body, path value, or credential material. */
@@ -843,7 +851,8 @@ function validateCurrentMapVersion(
     current.status !== "CURRENT" ||
     current.mapVersionId !== draft.baseMapVersionId ||
     current.repositoryId !== draft.repositoryId ||
-    current.mapKind !== draft.mapKind
+    current.mapKind !== draft.mapKind ||
+    current.baseCommitSha !== draft.baseCommitSha
   ) {
     return fail(CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_CONFLICT_CODE, "mapVersion");
   }
@@ -975,6 +984,21 @@ export class ChangeSetDraftIngress {
         mapChangeSet,
       });
     } catch (error: unknown) {
+      if (
+        error instanceof MapChangeSetDraftRepositoryError &&
+        error.code === MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE
+      ) {
+        return fail(
+          CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT_CODE,
+          "taskRepository",
+        );
+      }
+      if (error instanceof MapConstraintError && error.code === MAP_VERSION_CONFLICT_CODE) {
+        return fail(
+          CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_CONFLICT_CODE,
+          "mapVersion",
+        );
+      }
       if (error instanceof ChangeSetDraftIngressError) throw error;
       return fail(CHANGE_SET_DRAFT_INGRESS_STORE_UNAVAILABLE_CODE);
     }

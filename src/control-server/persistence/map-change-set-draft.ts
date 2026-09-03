@@ -1,18 +1,20 @@
-import type {
-  MapChangeSet as PrismaMapChangeSet,
+import {
   Prisma,
-  PrismaClient,
+  type MapChangeSet as PrismaMapChangeSet,
+  type PrismaClient,
 } from "@prisma/client";
-
 import {
   projectScopeWhere,
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
 import {
+  MAP_VERSION_CONFLICT_CODE,
+  MapConstraintError,
   validateMapChangeSet,
   type JsonDocument,
   type MapChangeSetInput,
+  type MapVersionInput,
 } from "./map-constraints.js";
 
 export const MAP_CHANGE_SET_DRAFT_REPOSITORY_INPUT_INVALID_CODE =
@@ -25,18 +27,23 @@ export const MAP_CHANGE_SET_DRAFT_REPOSITORY_STORE_UNAVAILABLE_CODE =
   "MAP_CHANGE_SET_DRAFT_REPOSITORY_STORE_UNAVAILABLE" as const;
 export const MAP_CHANGE_SET_DRAFT_REPOSITORY_INVARIANT_VIOLATION_CODE =
   "MAP_CHANGE_SET_DRAFT_REPOSITORY_INVARIANT_VIOLATION" as const;
+export const MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE =
+  "MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT" as const;
 
 export type MapChangeSetDraftRepositoryErrorCode =
   | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_INPUT_INVALID_CODE
   | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE
   | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_DUPLICATE_CODE
   | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_STORE_UNAVAILABLE_CODE
-  | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_INVARIANT_VIOLATION_CODE;
+  | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_INVARIANT_VIOLATION_CODE
+  | typeof MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE;
 
 export type MapChangeSetDraftRepositoryField =
   | "projectContext"
   | "mapChangeSet"
-  | "mapChangeSetId";
+  | "mapChangeSetId"
+  | "repositoryId"
+  | "mapKind";
 
 const ERROR_MESSAGES: Readonly<
   Record<MapChangeSetDraftRepositoryErrorCode, string>
@@ -51,6 +58,8 @@ const ERROR_MESSAGES: Readonly<
     "Map Change Set Draft repository is unavailable.",
   [MAP_CHANGE_SET_DRAFT_REPOSITORY_INVARIANT_VIOLATION_CODE]:
     "Map Change Set Draft persistence invariant was violated.",
+  [MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE]:
+    "Map Change Set Draft Task/Repository reference is invalid.",
 };
 
 /** Repository errors contain only fixed messages and safe field names. */
@@ -83,6 +92,13 @@ export type MapChangeSetDraftReadInput = Readonly<{
   mapChangeSetId: unknown;
 }>;
 
+/** Input accepted by the Prisma-backed current MapVersion reader. */
+export type PrismaCurrentMapVersionReadInput = Readonly<{
+  projectContext: unknown;
+  repositoryId: unknown;
+  mapKind: unknown;
+}>;
+
 /** The persisted columns of the existing MapChangeSet model. */
 export type MapChangeSetDraftRecord = Readonly<{
   mapChangeSetId: string;
@@ -113,8 +129,30 @@ type PreparedReadInput = Readonly<{
   mapChangeSetId: string;
 }>;
 
+type PreparedCurrentMapVersionReadInput = Readonly<{
+  projectContext: ProjectContext;
+  projectId: MapChangeSetInput["projectId"];
+  repositoryId: string;
+  mapKind: "REPOSITORY_CODE_GRAPH";
+}>;
+
 const SAVE_INPUT_FIELDS = ["projectContext", "mapChangeSet"] as const;
 const READ_INPUT_FIELDS = ["projectContext", "mapChangeSetId"] as const;
+const CURRENT_MAP_VERSION_READ_INPUT_FIELDS = [
+  "projectContext",
+  "repositoryId",
+  "mapKind",
+] as const;
+const CURRENT_MAP_VERSION_SELECT = {
+  projectId: true,
+  mapVersionId: true,
+  repositoryId: true,
+  versionNumber: true,
+  mapKind: true,
+  baseCommitSha: true,
+  status: true,
+  version: true,
+} as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -213,7 +251,20 @@ function failInvariant(): never {
   );
 }
 
-function parseOpaqueId(value: unknown): string {
+function failTaskRepositoryConflict(): never {
+  throw new MapChangeSetDraftRepositoryError(
+    MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE,
+  );
+}
+
+function failMapVersionConflict(): never {
+  throw new MapConstraintError(MAP_VERSION_CONFLICT_CODE, "currentMapVersion");
+}
+
+function parseOpaqueId(
+  value: unknown,
+  field: MapChangeSetDraftRepositoryField = "mapChangeSetId",
+): string {
   if (
     typeof value !== "string" ||
     value.length === 0 ||
@@ -222,7 +273,7 @@ function parseOpaqueId(value: unknown): string {
     /\s/u.test(value) ||
     /[\u0000-\u001f\u007f]/u.test(value)
   ) {
-    return failInput("mapChangeSetId");
+    return failInput(field);
   }
   return value;
 }
@@ -282,6 +333,35 @@ function prepareReadInput(value: unknown): PreparedReadInput {
     projectContext,
     projectId,
     mapChangeSetId: parseOpaqueId(readDataProperty(input, "mapChangeSetId")),
+  });
+}
+
+function prepareCurrentMapVersionReadInput(
+  value: unknown,
+): PreparedCurrentMapVersionReadInput {
+  const input = readInput(value, CURRENT_MAP_VERSION_READ_INPUT_FIELDS);
+  let projectContext: ProjectContext;
+  let projectId: MapChangeSetInput["projectId"];
+  try {
+    projectContext = requireProjectContext(
+      readDataProperty(input, "projectContext"),
+    );
+    projectId = projectScopeWhere(projectContext).projectId;
+  } catch {
+    return failScope();
+  }
+
+  const mapKind = readDataProperty(input, "mapKind");
+  if (mapKind !== "REPOSITORY_CODE_GRAPH") return failInput("mapKind");
+
+  return Object.freeze({
+    projectContext,
+    projectId,
+    repositoryId: parseOpaqueId(
+      readDataProperty(input, "repositoryId"),
+      "repositoryId",
+    ),
+    mapKind,
   });
 }
 
@@ -354,6 +434,230 @@ function fromPrismaRow(
   });
 }
 
+type PersistedMapVersionRow = Readonly<{
+  projectId: string;
+  mapVersionId: string;
+  repositoryId: string;
+  versionNumber: number;
+  mapKind: string;
+  baseCommitSha: string;
+  status: string;
+  version: number;
+}>;
+
+type PrismaTransactionClient = Prisma.TransactionClient;
+
+function isPersistedMapVersionRow(
+  value: unknown,
+): value is PersistedMapVersionRow {
+  if (!isPlainRecord(value)) return false;
+  return (
+    typeof value.projectId === "string" &&
+    typeof value.mapVersionId === "string" &&
+    typeof value.repositoryId === "string" &&
+    typeof value.versionNumber === "number" &&
+    Number.isSafeInteger(value.versionNumber) &&
+    value.versionNumber >= 0 &&
+    typeof value.mapKind === "string" &&
+    typeof value.baseCommitSha === "string" &&
+    typeof value.status === "string" &&
+    typeof value.version === "number" &&
+    Number.isSafeInteger(value.version) &&
+    value.version >= 0
+  );
+}
+
+function toCurrentMapVersion(
+  row: unknown,
+  prepared: PreparedCurrentMapVersionReadInput,
+): MapVersionInput {
+  if (
+    !isPersistedMapVersionRow(row) ||
+    row.projectId !== prepared.projectId ||
+    row.repositoryId !== prepared.repositoryId ||
+    row.mapKind !== prepared.mapKind ||
+    row.status !== "CURRENT"
+  ) {
+    return failInvariant();
+  }
+
+  return Object.freeze({
+    projectId: prepared.projectId,
+    mapVersionId: row.mapVersionId,
+    repositoryId: prepared.repositoryId,
+    versionNumber: row.versionNumber,
+    mapKind: prepared.mapKind,
+    baseCommitSha: row.baseCommitSha.toLowerCase(),
+    status: "CURRENT",
+    repository: Object.freeze({
+      projectId: prepared.projectId,
+      repositoryId: prepared.repositoryId,
+    }),
+    version: row.version,
+  });
+}
+
+function prismaErrorCode(value: unknown): string | undefined {
+  if (!isObject(value)) return undefined;
+  try {
+    const code = Reflect.get(value, "code");
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function lockMapVersionRow(
+  transaction: PrismaTransactionClient,
+  prepared: PreparedSaveInput,
+): Promise<void> {
+  const rows = await transaction.$queryRaw<Array<{ map_version_id: string }>>(
+    Prisma.sql`
+      SELECT "map_version_id"
+      FROM "map_versions"
+      WHERE "project_id" = ${prepared.projectId}
+        AND "map_version_id" = ${prepared.mapChangeSet.baseMapVersionId}
+      FOR UPDATE
+    `,
+  );
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return failMapVersionConflict();
+  }
+  if (rows.length !== 1) return failInvariant();
+  const row = rows[0];
+  if (
+    !isPlainRecord(row) ||
+    typeof row.map_version_id !== "string" ||
+    row.map_version_id !== prepared.mapChangeSet.baseMapVersionId
+  ) {
+    return failInvariant();
+  }
+}
+
+async function readLockedMapVersion(
+  transaction: PrismaTransactionClient,
+  prepared: PreparedSaveInput,
+): Promise<unknown> {
+  const row = await transaction.mapVersion.findFirst({
+    where: {
+      projectId: prepared.projectId,
+      mapVersionId: prepared.mapChangeSet.baseMapVersionId,
+    },
+    select: CURRENT_MAP_VERSION_SELECT,
+  });
+  if (row === null) return failMapVersionConflict();
+  return row;
+}
+
+function assertPersistedCurrentMapVersion(
+  row: unknown,
+  prepared: PreparedSaveInput,
+): void {
+  const expected = prepared.mapChangeSet.currentMapVersion;
+  if (
+    !isPersistedMapVersionRow(row) ||
+    expected.status !== "CURRENT" ||
+    expected.baseCommitSha === undefined ||
+    expected.version === undefined ||
+    row.projectId !== prepared.projectId ||
+    row.mapVersionId !== expected.mapVersionId ||
+    row.mapVersionId !== prepared.mapChangeSet.baseMapVersionId ||
+    row.repositoryId !== expected.repositoryId ||
+    row.mapKind !== expected.mapKind ||
+    row.status !== "CURRENT" ||
+    row.versionNumber !== expected.versionNumber ||
+    row.version !== expected.version ||
+    row.baseCommitSha.toLowerCase() !== expected.baseCommitSha ||
+    expected.repository.projectId !== row.projectId ||
+    expected.repository.repositoryId !== row.repositoryId
+  ) {
+    return failMapVersionConflict();
+  }
+}
+
+async function assertTaskRepository(
+  transaction: PrismaTransactionClient,
+  prepared: PreparedSaveInput,
+): Promise<void> {
+  const taskRepository = await transaction.taskRepository.findUnique({
+    where: {
+      projectId_taskId_repositoryId: {
+        projectId: prepared.projectId,
+        taskId: prepared.mapChangeSet.taskId,
+        repositoryId: prepared.mapChangeSet.currentMapVersion.repositoryId,
+      },
+    },
+    select: {
+      projectId: true,
+      taskId: true,
+      repositoryId: true,
+    },
+  });
+  if (
+    taskRepository === null ||
+    taskRepository.projectId !== prepared.projectId ||
+    taskRepository.taskId !== prepared.mapChangeSet.taskId ||
+    taskRepository.repositoryId !== prepared.mapChangeSet.currentMapVersion.repositoryId
+  ) {
+    return failTaskRepositoryConflict();
+  }
+}
+
+async function createInTransaction(
+  transaction: PrismaTransactionClient,
+  prepared: PreparedSaveInput,
+): Promise<PrismaMapChangeSet> {
+  await lockMapVersionRow(transaction, prepared);
+  const currentMapVersion = await readLockedMapVersion(transaction, prepared);
+  assertPersistedCurrentMapVersion(currentMapVersion, prepared);
+  await assertTaskRepository(transaction, prepared);
+
+  return transaction.mapChangeSet.create({
+    data: {
+      mapChangeSetId: prepared.mapChangeSet.mapChangeSetId,
+      projectId: prepared.mapChangeSet.projectId,
+      baseMapVersionId: prepared.mapChangeSet.baseMapVersionId,
+      taskId: prepared.mapChangeSet.taskId,
+      proposal: toPrismaJson(prepared.mapChangeSet.proposal),
+      applyStatus: prepared.mapChangeSet.applyStatus,
+    },
+  });
+}
+
+/** Prisma-backed current MapVersion reader for the Server ingress boundary. */
+export class PrismaCurrentMapVersionReader {
+  constructor(private readonly client: PrismaClient) {
+    if (!isObject(client) || !isObject(Reflect.get(client, "mapVersion"))) {
+      throw new TypeError("Current Map Version Prisma store is unavailable.");
+    }
+  }
+
+  async readCurrent(
+    input: PrismaCurrentMapVersionReadInput,
+  ): Promise<unknown> {
+    const prepared = prepareCurrentMapVersionReadInput(input);
+    try {
+      const row = await this.client.mapVersion.findFirst({
+        where: {
+          projectId: prepared.projectId,
+          repositoryId: prepared.repositoryId,
+          mapKind: prepared.mapKind,
+          status: "CURRENT",
+        },
+        orderBy: [
+          { versionNumber: "desc" },
+          { mapVersionId: "asc" },
+        ],
+        select: CURRENT_MAP_VERSION_SELECT,
+      });
+      return row === null ? null : toCurrentMapVersion(row, prepared);
+    } catch (error: unknown) {
+      if (error instanceof MapChangeSetDraftRepositoryError) throw error;
+      return failStore();
+    }
+  }
+}
+
 /** Small in-memory implementation for local composition and integration tests. */
 export class InMemoryMapChangeSetDraftRepository
   implements MapChangeSetDraftRepositoryPort
@@ -399,7 +703,13 @@ export class PrismaMapChangeSetDraftRepository
   implements MapChangeSetDraftRepositoryPort
 {
   constructor(private readonly client: PrismaClient) {
-    if (!isObject(client) || !isObject(Reflect.get(client, "mapChangeSet"))) {
+    if (
+      !isObject(client) ||
+      !isObject(Reflect.get(client, "mapChangeSet")) ||
+      !isObject(Reflect.get(client, "mapVersion")) ||
+      !isObject(Reflect.get(client, "taskRepository")) ||
+      typeof Reflect.get(client, "$transaction") !== "function"
+    ) {
       throw new TypeError("Map Change Set Draft Prisma store is unavailable.");
     }
   }
@@ -407,19 +717,21 @@ export class PrismaMapChangeSetDraftRepository
   async create(input: unknown): Promise<MapChangeSetDraftRecord> {
     const prepared = prepareSaveInput(input);
     try {
-      const row = await this.client.mapChangeSet.create({
-        data: {
-          mapChangeSetId: prepared.mapChangeSet.mapChangeSetId,
-          projectId: prepared.mapChangeSet.projectId,
-          baseMapVersionId: prepared.mapChangeSet.baseMapVersionId,
-          taskId: prepared.mapChangeSet.taskId,
-          proposal: toPrismaJson(prepared.mapChangeSet.proposal),
-          applyStatus: prepared.mapChangeSet.applyStatus,
-        },
-      });
+      const row = await this.client.$transaction(
+        (transaction) => createInTransaction(transaction, prepared),
+        { isolationLevel: "Serializable" as Prisma.TransactionIsolationLevel },
+      );
       return fromPrismaRow(row, prepared.projectId);
     } catch (error: unknown) {
-      if (error instanceof MapChangeSetDraftRepositoryError) throw error;
+      if (
+        error instanceof MapChangeSetDraftRepositoryError ||
+        error instanceof MapConstraintError
+      ) {
+        throw error;
+      }
+      const code = prismaErrorCode(error);
+      if (code === "P2002") return failDuplicate();
+      if (code === "P2034") return failMapVersionConflict();
       return failStore();
     }
   }
@@ -455,6 +767,12 @@ export function createMapChangeSetDraftRepository(
   client: PrismaClient,
 ): PrismaMapChangeSetDraftRepository {
   return new PrismaMapChangeSetDraftRepository(client);
+}
+
+export function createPrismaCurrentMapVersionReader(
+  client: PrismaClient,
+): PrismaCurrentMapVersionReader {
+  return new PrismaCurrentMapVersionReader(client);
 }
 
 export { PrismaMapChangeSetDraftRepository as MapChangeSetDraftRepository };

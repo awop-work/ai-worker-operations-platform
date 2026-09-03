@@ -155,6 +155,14 @@ export function parseOpaqueId(
   return value;
 }
 
+function parseOptionalCommitSha(value: unknown): string {
+  const parsed = parseOpaqueId(value, "baseCommitSha");
+  if (!/^[0-9a-f]{40,64}$/iu.test(parsed)) {
+    return fail(MAP_CONSTRAINT_ERROR_CODE, "baseCommitSha");
+  }
+  return parsed.toLowerCase();
+}
+
 export function parseText(value: unknown, field: MapConstraintField): string {
   if (
     typeof value !== "string" ||
@@ -518,6 +526,7 @@ export function parseMapVersion(
     "versionNumber",
     "mapKind",
     "status",
+    "baseCommitSha",
     "repository",
     "version",
   ]);
@@ -544,6 +553,12 @@ export function parseMapVersion(
     return fail(MAP_CONSTRAINT_ERROR_CODE, "status");
   }
 
+  const baseCommitShaValue = optionalField(record, "baseCommitSha");
+  const baseCommitSha =
+    baseCommitShaValue === undefined || baseCommitShaValue === null
+      ? undefined
+      : parseOptionalCommitSha(baseCommitShaValue);
+
   const repository = parseRepositoryReference(
     context,
     requireField(record, "repository"),
@@ -565,6 +580,7 @@ export function parseMapVersion(
     versionNumber,
     mapKind: mapKindValue,
     status: statusValue,
+    ...(baseCommitSha === undefined ? {} : { baseCommitSha }),
     repository,
     ...(version === undefined ? {} : { version }),
   });

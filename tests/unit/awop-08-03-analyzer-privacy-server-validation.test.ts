@@ -14,6 +14,12 @@ import {
   ChangeSetDraftIngressError,
   parseMapChangeSetDraftPayload,
 } from "@/src/control-server/analysis/change-set-draft-ingress.js";
+import {
+  MAP_VERSION_CONFLICT_CODE,
+  MapConstraintError,
+  assertMapVersionBase,
+} from "@/src/control-server/persistence/map-constraints.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const REPOSITORY_ROOT = process.cwd();
 const BASE_COMMIT_SHA = "a".repeat(40);
@@ -197,6 +203,38 @@ test("server Draft parser rejects malformed received messages without echoing da
       assert.ok(error instanceof ChangeSetDraftIngressError);
       assert.notEqual(error.code, CHANGE_SET_DRAFT_INGRESS_MESSAGE_INVALID_CODE);
       assert.equal(error.message.includes("secret diff"), false);
+      return true;
+    },
+  );
+});
+
+test("server MapVersion validation requires the exact base commit", () => {
+  const context = createProjectContext("project-a");
+  const current = {
+    mapVersionId: "map-version-a",
+    projectId: "project-a",
+    repositoryId: "repository-a",
+    versionNumber: 3,
+    mapKind: "REPOSITORY_CODE_GRAPH",
+    baseCommitSha: BASE_COMMIT_SHA,
+    status: "CURRENT",
+    repository: { projectId: "project-a", repositoryId: "repository-a" },
+    version: 0,
+  };
+
+  const accepted = assertMapVersionBase(context, current, current);
+  assert.equal(accepted.current.baseCommitSha, BASE_COMMIT_SHA);
+
+  assert.throws(
+    () =>
+      assertMapVersionBase(
+        context,
+        current,
+        { ...current, baseCommitSha: "f".repeat(40) },
+      ),
+    (error: unknown) => {
+      assert.ok(error instanceof MapConstraintError);
+      assert.equal(error.code, MAP_VERSION_CONFLICT_CODE);
       return true;
     },
   );

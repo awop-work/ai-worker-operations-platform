@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
+import { PrismaClient } from "@prisma/client";
 
 import {
   CHANGE_SET_DRAFT_INGRESS_AUTHORIZATION_DENIED_CODE,
   CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_CONFLICT_CODE,
+  CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT_CODE,
   ChangeSetDraftIngress,
   ChangeSetDraftIngressError,
   type CurrentMapVersionReadInput,
+  type CurrentMapVersionReadPort,
 } from "@/src/control-server/analysis/change-set-draft-ingress.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
   InMemoryMapChangeSetDraftRepository,
+  PrismaCurrentMapVersionReader,
+  PrismaMapChangeSetDraftRepository,
 } from "@/src/control-server/persistence/map-change-set-draft.js";
 import {
   createAnalyzerDraftTransportPayload,
@@ -42,6 +47,74 @@ const STALE_MAP_VERSION_ID = "map-version-stale";
 const RUNNER_ID = parseRunnerId("runner-c1");
 const RESTORE_GENERATION = parseRestoreGeneration(7);
 const PRINCIPAL = Symbol("authenticated-runner-principal");
+const BASE_COMMIT_SHA = "a".repeat(40);
+const OTHER_COMMIT_SHA = "d".repeat(40);
+
+const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
+const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
+const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+
+function isDedicatedTestDatabaseUrl(
+  value: string | undefined,
+): value is string {
+  if (value === undefined || value.length === 0) return false;
+
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "");
+    const databaseName = decodeURIComponent(parsed.pathname.slice(1));
+    return (
+      ["postgres:", "postgresql:"].includes(parsed.protocol) &&
+      localHosts.has(hostname) &&
+      databaseName === "awop_test"
+    );
+  } catch {
+    return false;
+  }
+}
+
+const databaseIntegrationAvailable =
+  integrationOptIn && isDedicatedTestDatabaseUrl(testDatabaseUrl);
+
+type DatabaseFixture = Readonly<{
+  userId: string;
+  projectId: string;
+  repositoryAId: string;
+  repositoryBId: string;
+  repositoryCId: string;
+  requestId: string;
+  contractRootId: string;
+  contractVersionId: string;
+  taskPlanId: string;
+  taskId: string;
+  mapVersionAId: string;
+  mapVersionBId: string;
+  mapVersionCId: string;
+  restoreGeneration: bigint;
+}>;
+
+let prisma: PrismaClient | undefined;
+let fixtureSequence = 0;
+let databaseFixture: DatabaseFixture | undefined;
+
+function database(): PrismaClient {
+  assert.ok(prisma, "Database integration is disabled.");
+  return prisma;
+}
+
+function nextDatabaseId(kind: string): string {
+  fixtureSequence += 1;
+  return `awop-08-03-c1-r1-${process.pid}-${Date.now()}-${fixtureSequence}-${kind}`;
+}
+
+function nextGithubId(): bigint {
+  fixtureSequence += 1;
+  return (
+    BigInt(Date.now()) * 1_000_000n +
+    BigInt(process.pid % 100_000) * 1_000n +
+    BigInt(fixtureSequence)
+  );
+}
 
 function analyzerResult(): Record<string, unknown> {
   return {
@@ -104,12 +177,243 @@ function currentMapVersion(
     repositoryId: REPOSITORY_ID,
     versionNumber: 3,
     mapKind: "REPOSITORY_CODE_GRAPH",
+    baseCommitSha: BASE_COMMIT_SHA,
     status: "CURRENT",
     repository: { projectId: PROJECT_ID, repositoryId: REPOSITORY_ID },
     version: 0,
     ...overrides,
   };
 }
+
+before(async () => {
+  if (!databaseIntegrationAvailable) return;
+
+  assert.ok(testDatabaseUrl);
+  prisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } });
+  await prisma.$connect();
+
+  const userId = nextDatabaseId("user");
+  const projectId = nextDatabaseId("project");
+  const repositoryAId = nextDatabaseId("repository-a");
+  const repositoryBId = nextDatabaseId("repository-b");
+  const repositoryCId = nextDatabaseId("repository-c");
+  const requestId = nextDatabaseId("request");
+  const contractRootId = nextDatabaseId("contract-root");
+  const contractVersionId = nextDatabaseId("contract-version");
+  const taskPlanId = nextDatabaseId("task-plan");
+  const taskId = nextDatabaseId("task");
+  const mapVersionAId = nextDatabaseId("map-version-a");
+  const mapVersionBId = nextDatabaseId("map-version-b");
+  const mapVersionCId = nextDatabaseId("map-version-c");
+  fixtureSequence += 1;
+  const restoreGeneration =
+    BigInt(Date.now()) * 1_000n +
+    BigInt(process.pid % 1_000) +
+    BigInt(fixtureSequence);
+  const now = new Date("2026-09-03T00:00:00.000Z");
+  databaseFixture = {
+    userId,
+    projectId,
+    repositoryAId,
+    repositoryBId,
+    repositoryCId,
+    requestId,
+    contractRootId,
+    contractVersionId,
+    taskPlanId,
+    taskId,
+    mapVersionAId,
+    mapVersionBId,
+    mapVersionCId,
+    restoreGeneration,
+  };
+
+  await database().$transaction(async (transaction) => {
+    await transaction.user.create({
+      data: {
+        userId,
+        githubNumericId: nextGithubId(),
+        githubAccountName: userId,
+      },
+    });
+    await transaction.project.create({
+      data: {
+        projectId,
+        name: "Analyzer draft ingress integration",
+        createdByUserId: userId,
+      },
+    });
+    for (const [repositoryId, normalizedIdentifier] of [
+      [repositoryAId, "repository-a"],
+      [repositoryBId, "repository-b"],
+      [repositoryCId, "repository-c"],
+    ] as const) {
+      await transaction.repository.create({
+        data: {
+          repositoryId,
+          projectId,
+          normalizedIdentifier,
+          baseBranch: "main",
+          currentCommitSha: BASE_COMMIT_SHA,
+          status: "ACTIVE",
+          createdByUserId: userId,
+        },
+      });
+    }
+    await transaction.request.create({
+      data: {
+        requestId,
+        projectId,
+        requesterUserId: userId,
+        status: "APPROVED",
+      },
+    });
+    await transaction.contractRoot.create({
+      data: {
+        contractRootId,
+        projectId,
+        requestId,
+        requesterUserId: userId,
+      },
+    });
+    await transaction.contractVersion.create({
+      data: {
+        contractVersionId,
+        projectId,
+        contractRootId,
+        versionNumber: 1,
+        goal: "Analyzer draft ingress",
+        acceptanceCriteria: [],
+        scope: [{ repositoryId: repositoryAId, path: "src" }],
+        forbiddenScope: [],
+        constraints: [],
+        nonGoals: [],
+        validationRequirements: [],
+        knownRisks: [],
+        humanGateConditions: [],
+        evidenceRefs: [],
+        contentDigest: `sha256:${"1".repeat(64)}`,
+        createdByUserId: userId,
+      },
+    });
+    await transaction.taskPlan.create({
+      data: {
+        taskPlanId,
+        projectId,
+        requestId,
+        approvedContractVersionId: contractVersionId,
+        revisionNumber: 1,
+        status: "READY",
+        scope: [{ repositoryId: repositoryAId, path: "src" }],
+        createdByUserId: userId,
+      },
+    });
+    await transaction.task.create({
+      data: {
+        taskId,
+        projectId,
+        taskPlanId,
+        title: "Analyzer draft ingress task",
+        taskKind: "IMPLEMENT",
+        displayState: "READY",
+        scope: [{ repositoryId: repositoryAId, path: "src" }],
+        createdByUserId: userId,
+      },
+    });
+    await transaction.taskRepository.create({
+      data: {
+        projectId,
+        taskId,
+        repositoryId: repositoryAId,
+        baseBranch: "main",
+        baseCommitSha: BASE_COMMIT_SHA,
+        scope: [{ repositoryId: repositoryAId, path: "src" }],
+        scopeDigest: `sha256:${"2".repeat(64)}`,
+      },
+    });
+    await transaction.restoreGeneration.create({
+      data: {
+        generation: restoreGeneration,
+        isCurrent: false,
+        activatedAt: now,
+        reasonCode: "awop-08-03-c1-r1-test",
+      },
+    });
+    for (const [mapVersionId, repositoryId, baseCommitSha] of [
+      [mapVersionAId, repositoryAId, BASE_COMMIT_SHA],
+      [mapVersionBId, repositoryBId, BASE_COMMIT_SHA],
+      [mapVersionCId, repositoryCId, OTHER_COMMIT_SHA],
+    ] as const) {
+      await transaction.mapVersion.create({
+        data: {
+          mapVersionId,
+          projectId,
+          repositoryId,
+          versionNumber: 3,
+          mapKind: "REPOSITORY_CODE_GRAPH",
+          baseCommitSha,
+          sourceDigest: `sha256:${"3".repeat(64)}`,
+          status: "CURRENT",
+          restoreGeneration,
+        },
+      });
+    }
+  });
+});
+
+after(async () => {
+  if (prisma === undefined) return;
+  const current = databaseFixture;
+  try {
+    if (current !== undefined) {
+      await prisma.$transaction(async (transaction) => {
+        await transaction.mapChangeSet.deleteMany({
+          where: { projectId: current.projectId },
+        });
+        await transaction.mapVersion.deleteMany({
+          where: { projectId: current.projectId },
+        });
+        await transaction.taskRepository.deleteMany({
+          where: { projectId: current.projectId, taskId: current.taskId },
+        });
+        await transaction.task.deleteMany({
+          where: { projectId: current.projectId, taskId: current.taskId },
+        });
+        await transaction.taskPlan.deleteMany({
+          where: { projectId: current.projectId, taskPlanId: current.taskPlanId },
+        });
+        await transaction.contractVersion.deleteMany({
+          where: {
+            projectId: current.projectId,
+            contractVersionId: current.contractVersionId,
+          },
+        });
+        await transaction.contractRoot.deleteMany({
+          where: { projectId: current.projectId, contractRootId: current.contractRootId },
+        });
+        await transaction.request.deleteMany({
+          where: { projectId: current.projectId, requestId: current.requestId },
+        });
+        await transaction.repository.deleteMany({
+          where: { projectId: current.projectId },
+        });
+        await transaction.project.deleteMany({
+          where: { projectId: current.projectId },
+        });
+        await transaction.restoreGeneration.deleteMany({
+          where: { generation: current.restoreGeneration },
+        });
+        await transaction.user.deleteMany({
+          where: { userId: current.userId },
+        });
+      });
+    }
+  } finally {
+    await prisma.$disconnect();
+    prisma = undefined;
+    databaseFixture = undefined;
+  }
+});
 
 class IntegrationCredentialGate implements RunnerTransportCredentialGate {
   readonly runnerId: RunnerId = RUNNER_ID;
@@ -252,6 +556,46 @@ async function sendWireDraft(): Promise<{
     message,
     draft: sent.payload as unknown as Record<string, unknown>,
   };
+}
+
+function requireDatabaseFixture(): DatabaseFixture {
+  assert.ok(databaseFixture);
+  return databaseFixture;
+}
+
+function databaseDraftFor(
+  current: DatabaseFixture,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return createAnalyzerDraftTransportPayload(analyzerResult(), {
+    projectId: current.projectId,
+    repositoryId: current.repositoryAId,
+    taskId: current.taskId,
+    baseMapVersionId: current.mapVersionAId,
+    ...overrides,
+  }) as unknown as Record<string, unknown>;
+}
+
+function createDatabaseIngress(
+  current: DatabaseFixture,
+  currentMapVersion: CurrentMapVersionReadPort = new PrismaCurrentMapVersionReader(
+    database(),
+  ),
+): ChangeSetDraftIngress {
+  const authorization = {
+    async authorize(): Promise<unknown> {
+      return {
+        outcome: "ALLOWED",
+        recordProjectId: current.projectId,
+        operationKey: "TASK_EXECUTE",
+      };
+    },
+  };
+  return new ChangeSetDraftIngress({
+    projectScopeAuthorization: authorization,
+    currentMapVersion,
+    draftRepository: new PrismaMapChangeSetDraftRepository(database()),
+  });
 }
 
 test("integrates Runner Draft send, server validation, and MapChangeSet persistence", async () => {
@@ -436,4 +780,140 @@ test("rejects a denied Runner Project authorization before MapVersion read", asy
     },
   );
   assert.equal(currentMap.calls.length, 0);
+});
+
+test("persists a valid Draft through the atomic Prisma boundary", {
+  skip: !databaseIntegrationAvailable,
+}, async () => {
+  const current = requireDatabaseFixture();
+  const ingress = createDatabaseIngress(current);
+  const mapChangeSetId = nextDatabaseId("valid-change-set");
+  const draft = databaseDraftFor(current);
+  const stored = await ingress.ingest({
+    projectContext: createProjectContext(current.projectId),
+    principal: PRINCIPAL,
+    draft,
+    mapChangeSetId,
+  });
+
+  assert.equal(stored.mapChangeSetId, mapChangeSetId);
+  assert.equal(stored.projectId, current.projectId);
+  assert.equal(stored.baseMapVersionId, current.mapVersionAId);
+  assert.equal(stored.taskId, current.taskId);
+  const persisted = await database().mapChangeSet.findUnique({
+    where: { mapChangeSetId },
+  });
+  assert.ok(persisted);
+  assert.equal(persisted.projectId, current.projectId);
+  assert.deepEqual(persisted.proposal, draft);
+});
+
+test("rejects a same-Project Draft without the canonical TaskRepository", {
+  skip: !databaseIntegrationAvailable,
+}, async () => {
+  const current = requireDatabaseFixture();
+  const ingress = createDatabaseIngress(current);
+  const mapChangeSetId = nextDatabaseId("wrong-task-repository-change-set");
+  const draft = databaseDraftFor(current, {
+    repositoryId: current.repositoryBId,
+    baseMapVersionId: current.mapVersionBId,
+  });
+
+  await assert.rejects(
+    () =>
+      ingress.ingest({
+        projectContext: createProjectContext(current.projectId),
+        principal: PRINCIPAL,
+        draft,
+        mapChangeSetId,
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof ChangeSetDraftIngressError);
+      assert.equal(
+        error.code,
+        CHANGE_SET_DRAFT_INGRESS_TASK_REPOSITORY_CONFLICT_CODE,
+      );
+      return true;
+    },
+  );
+  assert.equal(
+    await database().mapChangeSet.findUnique({ where: { mapChangeSetId } }),
+    null,
+  );
+});
+
+test("rejects a Draft whose base commit differs from the current MapVersion", {
+  skip: !databaseIntegrationAvailable,
+}, async () => {
+  const current = requireDatabaseFixture();
+  const ingress = createDatabaseIngress(current);
+  const mapChangeSetId = nextDatabaseId("base-commit-mismatch-change-set");
+  const draft = databaseDraftFor(current, {
+    repositoryId: current.repositoryCId,
+    baseMapVersionId: current.mapVersionCId,
+  });
+
+  await assert.rejects(
+    () =>
+      ingress.ingest({
+        projectContext: createProjectContext(current.projectId),
+        principal: PRINCIPAL,
+        draft,
+        mapChangeSetId,
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof ChangeSetDraftIngressError);
+      assert.equal(error.code, CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_CONFLICT_CODE);
+      return true;
+    },
+  );
+  assert.equal(
+    await database().mapChangeSet.findUnique({ where: { mapChangeSetId } }),
+    null,
+  );
+});
+
+test("does not save after a current MapVersion changes after the read", {
+  skip: !databaseIntegrationAvailable,
+}, async () => {
+  const current = requireDatabaseFixture();
+  const reader = new PrismaCurrentMapVersionReader(database());
+  const transitioningReader: CurrentMapVersionReadPort = {
+    async readCurrent(input: CurrentMapVersionReadInput): Promise<unknown> {
+      const currentValue = await reader.readCurrent(input);
+      await database().mapVersion.update({
+        where: { mapVersionId: current.mapVersionAId },
+        data: { status: "SUPERSEDED", version: { increment: 1 } },
+      });
+      return currentValue;
+    },
+  };
+  const ingress = createDatabaseIngress(current, transitioningReader);
+  const mapChangeSetId = nextDatabaseId("version-race-change-set");
+
+  try {
+    await assert.rejects(
+      () =>
+        ingress.ingest({
+          projectContext: createProjectContext(current.projectId),
+          principal: PRINCIPAL,
+          draft: databaseDraftFor(current),
+          mapChangeSetId,
+        }),
+      (error: unknown) => {
+        assert.ok(error instanceof ChangeSetDraftIngressError);
+        assert.equal(error.code, CHANGE_SET_DRAFT_INGRESS_MAP_VERSION_CONFLICT_CODE);
+        return true;
+      },
+    );
+    assert.equal(
+      await database().mapChangeSet.findUnique({ where: { mapChangeSetId } }),
+      null,
+    );
+  } finally {
+    await database().mapVersion.update({
+      where: { mapVersionId: current.mapVersionAId },
+      data: { status: "CURRENT", version: { increment: 1 } },
+    });
+  }
 });
