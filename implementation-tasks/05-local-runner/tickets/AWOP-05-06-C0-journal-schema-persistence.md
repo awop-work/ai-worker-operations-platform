@@ -1,6 +1,6 @@
 # AWOP-05-06-C0: Operation Journal Schemaと永続化
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6
