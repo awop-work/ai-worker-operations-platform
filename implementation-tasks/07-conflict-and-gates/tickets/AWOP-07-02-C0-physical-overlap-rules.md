@@ -22,16 +22,20 @@ File・Node単位のREAD／WRITE重なりを副作用なし関数で判定する
 
 ## 対象
 
-- [ ] READ/READを実行可能とする
-- [ ] READ/WRITE、WRITE/WRITEの同一対象を排他する
-- [ ] File、Node、追加、変更、削除の重なりを比較する
+- [x] READ/READを実行可能とする
+- [x] READ/WRITE、WRITE/WRITEの同一対象を排他する
+- [x] File、Node、追加、変更、削除の重なりを比較する
 
 ## 受け入れ条件
 
-- [ ] READ同士を競合にしない
-- [ ] 同じ対象へのREAD/WRITE、WRITE/WRITEを同時実行可にしない
-- [ ] 同じSnapshotへ同じ結果を返す
+- [x] READ同士を競合にしない
+- [x] 同じ対象へのREAD/WRITE、WRITE/WRITEを同時実行可にしない
+- [x] 同じSnapshotへ同じ結果を返す
 
 ## 検証
 
-- [ ] 判定表Unit Test
+- [x] 判定表Unit Test
+
+## Coordinator Review
+
+既存Summary、実差分、受入条件、局所Validationを再確認した。File／Nodeの物理重なり、READ／WRITE排他、ADD／MODIFY／DELETE／RENAME、決定的な結果を確認し、変更は本TicketのWrite Scope内である。物理範囲Unit Test 5件、対象ESLint、`npm run typecheck:web`、`git diff --check`の成功Evidenceを確認した。

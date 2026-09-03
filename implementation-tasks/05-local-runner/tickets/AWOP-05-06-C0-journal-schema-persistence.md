@@ -23,9 +23,9 @@
 
 ## 対象
 
-- [ ] operation ID、payload hash、Task、Execution、Session、復元世代を保存する
-- [ ] RECEIVED、STARTED、SUCCEEDED、FAILED、UNKNOWNを表現する
-- [ ] Journalの作成、読取、更新を耐久化する
+- [x] operation ID、payload hash、Task、Execution、Session、復元世代を保存する
+- [x] RECEIVED、STARTED、SUCCEEDED、FAILED、UNKNOWNを表現する
+- [x] Journalの作成、読取、更新を耐久化する
 
 ## 対象外
 
@@ -35,11 +35,15 @@
 
 ## 受け入れ条件
 
-- [ ] Runner再起動後も受信済みoperation IDと状態を参照できる
-- [ ] payload hashと実行Identityを同じJournal Recordから検証できる
-- [ ] 不正な状態値や必須Identity欠落を保存できない
+- [x] Runner再起動後も受信済みoperation IDと状態を参照できる
+- [x] payload hashと実行Identityを同じJournal Recordから検証できる
+- [x] 不正な状態値や必須Identity欠落を保存できない
 
 ## 検証
 
-- [ ] Journal SchemaのUnit Test
-- [ ] 永続化と再起動読取のIntegration Test
+- [x] Journal SchemaのUnit Test
+- [x] 永続化と再起動読取のIntegration Test
+
+## Coordinator Review
+
+既存Summary、実差分、受入条件、局所Validationを再確認した。Operation identity／status schema、atomic JSON persistence、再起動相当の読取、不正値のfail-closedを確認し、変更は本TicketのWrite Scope内である。`npm run typecheck:runner`、対象Unit／Integration Test、対象ESLint、`git diff --check`の成功Evidenceを確認した。
