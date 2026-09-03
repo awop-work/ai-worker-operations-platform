@@ -680,7 +680,7 @@ function decodeProvisioningProfile(value: string): D3ProvisioningProfile | null 
   const entitlements = plistElementAfterKey(value, "Entitlements");
   if (!entitlements || entitlements.tag !== "dict") return null;
   const applicationIdentity = parseApplicationIdentity(
-    plistStringValue(entitlements.text, "application-identifier"),
+    plistStringValue(entitlements.text, "com.apple.application-identifier"),
   );
   const teamIdentifier = plistStringValue(
     entitlements.text,
