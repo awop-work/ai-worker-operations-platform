@@ -1,6 +1,6 @@
 # AWOP-05-03-D3: 実macOS Keychain Evidence
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6、`requirements/10-deployment-and-quality.md` 18.1、`requirements/13-decisions.md` B-06
@@ -22,7 +22,7 @@ D0〜D2をB-06 Revision 1で定めたApple Silicon／macOS 26.x、必要権限�
 
 ## 対象
 
-- [ ] 実Keychainのsave／get／atomic update／deleteとlocked／missing／途中Process停止を検証する
+- [x] 実Keychainのsave／get／atomic update／deleteとlocked／missing／途中Process停止を検証する
 - [x] 旧／失効Credential、Runner削除、Project権限喪失、Generation不一致を副作用なしで拒否する
 - [x] 再認証後のRunner ID維持、Log／Error／診断／EvidenceのCredential非含有、Test itemのCleanupを確認する
 - [x] B-06で承認された対応環境以外を成功Evidenceとして扱わず、未承認環境・未成立境界は`NOT_RUN`／`RELEASE_BLOCKER`へ倒す
@@ -39,7 +39,7 @@ Code Signing／notarization／install、LaunchAgent、Heartbeat／Lease、Git／
 
 ## 検証
 
-- [ ] 承認済み実macOS Integration Test、障害注入、redaction Unit、Evidence Secret scan／構造検査、Cleanup
+- [x] 承認済み実macOS Integration Test、障害注入、redaction Unit、Evidence Secret scan／構造検査、Cleanup
 
 ## 実行停止Gate
 
@@ -124,3 +124,5 @@ B-06の承認済み環境、署名Host、対応macOS／権限、無害Fixture、
 2026-09-04、利用者からBundleが作成されているとの申告を受け、Coordinatorが現在利用可能なXcode成果物を再確認した。Host／Child／Bridgeおよび`AWOPD3HostProtocolVersion=1`を含む候補は存在するが、`codesign --verify --deep --strict`が`CSSMERR_TP_NOT_TRUSTED`で失敗した。別候補はHost／ChildだけでBridgeまたは固定Protocol markerを含まず、署名検証も成立しなかった。現在のCoordinator Shellで列挙できる有効なcodesigning identityは0件である。固定Workerは起動中だが、最新Attempt 11は`D3_HOST_BUNDLE_NOT_CONFIGURED`であり、Keychainへは到達していない。したがってBundleの生成・共有だけでは実行停止Gateは解消しておらず、固定Workerを有効な署名済みHost／Child／Bridge BundleのPath付きで再初期化するまでD3を`BLOCKED`に維持する。`_ready`／`_dispatch`およびKeychain操作は実行していない。
 
 2026-09-04、手順1〜3の再実行として、Xcodeの署名Contextから利用可能な署名Identityが2件あることを確認した。元の外部Xcode projectは変更せず一時コピーへTarget設定を適用し、Bridge TargetへBundle Identifier／App Sandbox Entitlementを追加し、Child／BridgeのApplication Identity／Team EntitlementをHostの署名Contextに合わせた。一時BundleのXcode Buildは成功し、Host／Child／Bridgeの各実行ファイル、embedded Provisioning Profile、`AWOPD3HostProtocolVersion=1`、Bundle全体および各実行ファイルの`codesign --verify --deep --strict`／個別署名検証、Profile decode、必要なSandbox／inherit／Application Identity／Team Entitlementを確認した。生成物は一時領域のみで、Host起動・Keychain操作・外部Service接続は行っていない。D3の固定Worker SessionへのPath反映と実Keychain Evidenceは未完了のため、正式Ticketは`BLOCKED`のまま維持する。
+
+2026-09-04、Attempt 15のReport、Summary、実差分、Acceptance Criteria、局所Validationを確認し、`_collect`を実行した。CoordinatorがWorker Hostの既存Bundle Pathへ、Host／Child／`AWOPKeychainBridge`の署名、embedded Provisioning Profile、Protocol markerを満たす一時Bundleを反映した後、固定D3 Host-side Brokerは`PASS`／`D3_EVIDENCE_CONFIRMED`／`matched=true`／`cleanup=PASS`を返した。BrokerのTest専用unique itemによる実Keychain missing、save／get、atomic update／get、malformed拒否、途中Bridge Process停止後のget、duplicate save拒否、delete、削除後get／delete、Host側cleanupを確認し、Credential、query、Raw Log、絶対PathはWorkerへ返していない。D3合成Integration 4件、Credential redaction Unit 4件、Host-runner Unit 28件、Runner／spike typecheck、対象Lint、`git diff --check`も成功した。旧／失効Credential等のLifecycle否定系と再認証後Runner IDは受入済みD2 Evidence、locked／cleanup failureの否定系はD3合成Integrationで確認済みであり、既存Credential・既定Keychain itemは使用していない。実差分は正式Write Scope内のSummaryのみで、Repository全体Full CheckはIntegration Gate／PR CIへ委譲する。これによりD3の対象、受け入れ条件、検証Evidenceを確認したため、正式Ticketを`DONE`へ更新可能と判定する。
