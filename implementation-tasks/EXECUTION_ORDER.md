@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-03）
 
-正式Ticket 396件：`DONE` 164／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 218（TODO 214＋明示BACKLOG 4）／`BLOCKED` 1／`CANCELED` 5。
+正式Ticket 396件：`DONE` 165／`IN_PROGRESS` 7／`READY` 1／`BACKLOG` 218（TODO 214＋明示BACKLOG 3）／`BLOCKED` 1／`CANCELED` 5。
 
 ### 停止・親Acceptance待ち
 
@@ -43,7 +43,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：実Runner経路統合 `I1`（BACKLOG）待ち。
-- `AWOP-07-01-C1-R1`：実装／DB検証済み。最新attemptがpartialのため正式受入待ち。
+- `AWOP-07-01-C1-R1`：実装／DB検証済み。Coordinatorが受入済み。
 - `AWOP-05-03-D3`：承認済み実macOS Evidence待ちで`BLOCKED`。
 
 - `AWOP-07-02`：PR #77レビュー追補により`IN_PROGRESS`。R1（Task Snapshot境界）完了後、R2（物理Scope）とR3（意味契約・遷移）を開始する。
