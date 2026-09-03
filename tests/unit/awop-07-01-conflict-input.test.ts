@@ -4,11 +4,13 @@ import { test } from "node:test";
 import {
   CONFLICT_INPUT_INVALID_FIELD_CODE,
   CONFLICT_INPUT_PROJECT_SCOPE_CODE,
+  CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE,
   ConflictInputValidationError,
   createConflictDecisionIdentity,
   createConflictDecisionId,
   computeConflictInputHash,
   validateConflictInput,
+  validateConflictInputScope,
 } from "@/src/control-server/conflict/conflict-input.js";
 
 const PROJECT_ID = "project-a";
@@ -83,6 +85,33 @@ test("rejects cross-project references before producing a Conflict input", () =>
     mapVersions: [{ ...scoped({ mapVersionId: "map-version-a", repositoryId: "repository-a", versionNumber: 7 }), projectId: "project-b" }],
   });
   expectError(() => validateConflictInput(input), CONFLICT_INPUT_PROJECT_SCOPE_CODE, "projectId");
+});
+
+test("rejects references outside the input Project relationship", () => {
+  const impact = (validInput().taskImpacts as Record<string, unknown>[])[0];
+  const input = validInput({
+    taskImpacts: [{ ...impact, repositoryId: "repository-not-in-input" }],
+  });
+  expectError(
+    () => validateConflictInputScope(input),
+    CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE,
+    "repositoryId",
+  );
+});
+
+test("does not hash an input that fails the scope integrity gate", async () => {
+  const impact = (validInput().taskImpacts as Record<string, unknown>[])[0];
+  await assert.rejects(
+    computeConflictInputHash(validInput({
+      taskImpacts: [{ ...impact, taskId: "task-not-in-context" }],
+    })),
+    (error: unknown) => {
+      assert.ok(error instanceof ConflictInputValidationError);
+      assert.equal(error.code, CONFLICT_INPUT_REFERENCE_INTEGRITY_CODE);
+      assert.equal(error.field, "taskId");
+      return true;
+    },
+  );
 });
 
 test("canonical hash is independent of collection, object, and path order", async () => {

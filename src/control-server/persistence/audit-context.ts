@@ -3,15 +3,15 @@ import {
   parseRestoreGeneration,
   type PayloadDigest,
   type RestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/shared/contracts";
 import {
   redactLogAttributes,
   type SafeLogAttributes,
-} from "@/src/shared/structured-logging.js";
+} from "@/src/shared/structured-logging";
 import {
   requireProjectContext,
   type ProjectContext,
-} from "./project-context.js";
+} from "@/src/control-server/persistence/project-context";
 
 export const AUDIT_ACTOR_KINDS = [
   "USER",
