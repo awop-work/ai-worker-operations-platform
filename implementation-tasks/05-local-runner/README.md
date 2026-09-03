@@ -57,7 +57,7 @@ AWOP-05-02の12人日は、Pairing、CLI、Binding／契約統合の3子チケ�
 
 ### AWOP-05-03 分割済み子チケット
 
-AWOP-05-03の標準10人日は、Keychain契約、保存Adapter、Credential lifecycle、承認済み実macOS Evidenceの4子チケットへ分割する。D1-R1〜R3、D1-R6およびD2-R1〜R6はPRレビュー、CI、契約追補の別枠であり、標準10人日へ二重計上しない。
+AWOP-05-03の標準10人日は、Keychain契約、保存Adapter、Credential lifecycle、承認済み実macOS Evidenceの4子チケットへ分割する。D1-R1〜R3、D1-R6、D2-R1〜R6、D3-R1およびD3-R2はPRレビュー、CI、契約／実行基盤追補の別枠であり、標準10人日へ二重計上しない。
 
 | 子ID | チケット | 工数 | 依存 |
 | --- | --- | ---: | --- |
@@ -75,6 +75,8 @@ AWOP-05-03の標準10人日は、Keychain契約、保存Adapter、Credential lif
 | AWOP-05-03-D2-R5 | [rotation ACK境界と再認証状態の回復](./tickets/AWOP-05-03-D2-R5-rotation-ack-recovery.md) | 4 | D2-R4、C0 rotation ACK追補契約 |
 | AWOP-05-03-D2-R6 | [async lifecycleの排他とAuthority liveness境界](./tickets/AWOP-05-03-D2-R6-async-concurrency-liveness.md) | 4 | D2-R5、C0 async timeout契約 |
 | AWOP-05-03-D3 | [実macOS Keychain Evidence](./tickets/AWOP-05-03-D3-real-macos-evidence.md) | 3 | D0〜D2、D2-R1〜R6、D1-R6、B-06、承認済み実機環境 |
+| AWOP-05-03-D3-R1 | [macOS Host-side実行経路](./tickets/AWOP-05-03-D3-R1-macos-host-side-execution.md) | 3 | D3実行停止Gate、固定Worker Host-side Protocol契約 |
+| AWOP-05-03-D3-R2 | [macOS Profileのapplication identity key整合](./tickets/AWOP-05-03-D3-R2-macos-profile-identity-key.md) | 1 | D3-R1、B-06、実macOS Profile形式 |
 
 ### AWOP-05-07-C0 局所分割子チケット
 
