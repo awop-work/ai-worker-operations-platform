@@ -1,6 +1,6 @@
 # AWOP-07-02-R2: PR #77レビュー追補（物理ScopeのTask／File境界）
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：3人日（PRレビュー追補）
 - 種別：PRレビュー追補
@@ -44,6 +44,7 @@ R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration�
 - [x] 異なるRepositoryのscopeに対応Impactがない、またはPathごとのaccess modeが不明な場合、scopeを無視せず`NO_CONFLICT`以外の安全な結果と決定的Evidenceを返す
 - [x] 同じNode／FileのREAD／READは競合にせず、READ／WRITEまたはWRITE／WRITEは競合にする
 - [x] 入力順を変えても結果が変わらず、既存C0の判定表を維持する
+- [ ] 親Directory／範囲を表すScopeは一部の子File Impactだけでcoverage済みとせず、残りの対象範囲が未確定なら`NO_CONFLICT`へ進めない
 
 ## 検証
 
@@ -62,6 +63,10 @@ R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration�
 - GitHub PR #77 review `5106012351`
 - `requirements/07-conflict-and-gates.md` 節10.3、10.7
 - `requirements/12-acceptance-scenarios.md` AC-05、AC-15
+
+## 再レビュー対応（2026-09-04）
+
+PR #77再レビュー `5106012351` のHigh 1で、`analysisScopes.paths`の親PathとCanonical File Impactの親子重複をcoverage済みと扱う不足が指摘された。既存R2の「Pathごとのaccess modeが不明な場合は`NO_CONFLICT`以外へ送る」という受け入れ条件に対する未達として本Ticketを再開する。`scope=src`＋`src/a.ts` READに対する`src/b.ts` WRITEの回帰を追加し、明示的な完全coverage契約がない限り安全側へ分類する。
 
 ## Coordinator Review
 
