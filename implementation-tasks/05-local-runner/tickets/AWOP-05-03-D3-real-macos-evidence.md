@@ -1,6 +1,6 @@
 # AWOP-05-03-D3: 実macOS Keychain Evidence
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6、`requirements/10-deployment-and-quality.md` 18.1、`requirements/13-decisions.md` B-06
@@ -22,7 +22,7 @@ D0〜D2をB-06 Revision 1で定めたApple Silicon／macOS 26.x、必要権限�
 
 ## 対象
 
-- [x] 実Keychainのsave／get／atomic update／deleteとlocked／missing／途中Process停止を検証する
+- [ ] 実Keychainのsave／get／atomic update／deleteとlocked／missing／途中Process停止を検証する
 - [x] 旧／失効Credential、Runner削除、Project権限喪失、Generation不一致を副作用なしで拒否する
 - [x] 再認証後のRunner ID維持、Log／Error／診断／EvidenceのCredential非含有、Test itemのCleanupを確認する
 - [x] B-06で承認された対応環境以外を成功Evidenceとして扱わず、未承認環境・未成立境界は`NOT_RUN`／`RELEASE_BLOCKER`へ倒す
@@ -39,7 +39,7 @@ Code Signing／notarization／install、LaunchAgent、Heartbeat／Lease、Git／
 
 ## 検証
 
-- [x] 承認済み実macOS Integration Test、障害注入、redaction Unit、Evidence Secret scan／構造検査、Cleanup
+- [ ] 承認済み実macOS Integration Test、障害注入、redaction Unit、Evidence Secret scan／構造検査、Cleanup
 
 ## 実行停止Gate
 
@@ -52,6 +52,8 @@ B-06の承認済み環境、署名Host、対応macOS／権限、無害Fixture、
 実機Evidenceの停止Gateは未成立のままだが、Block解消に必要な準備として、Keychainを開かない範囲のpartial実行を許可する。WorkerはD1-R6の現行`NativeKeychainRequest` shapeへD3 Integration Helperを合わせ、合成Native RunnerによるHelper／redaction／Safe Evidence構造のTestだけを追加できる。署名済みTarget、Entitlement、Provisioning、marker、`security` CLI、native bridge、既存Credential、実Keychain item、実CRUD／障害注入／Cleanupは使用しない。実機Contextが未成立でも、未実行をPASSに変換せず`NOT_RUN`／`RELEASE_BLOCKER`または`partial`として報告する。実機Contextが整った後に同じTicketを再Dispatchし、実CRUD／Cleanup Evidenceを取得する。
 
 ## Coordinator Review
+
+2026-09-03、PR #75のレビューで、Attempt 10の実Keychain Evidenceにはmissing、CRUD、interruption、duplicate／malformed、delete、cleanupはあるが、実macOS signed Host／Data Protection Keychain経路のlocked／access-denied Evidenceがなく、合成Runnerの`locked`だけでは本Ticketの実機Scopeを満たさないことを確認した。D3を`IN_PROGRESS`へ戻し、既存Credential・既定Keychainへ触れずTest専用itemだけを使って、承認済み実行Contextでlocked／access-denied相当の実測とCleanupを取得する。承認済み方法で取得できない場合は、実機lockedを対象外へ変更する正式Scope改訂なしにDONEへ戻さない。
 
 2026-09-01、Attempt 5のReport、Summary、実差分、局所Validationを確認した。Login Keychain resolverの不整合は解消し、Coordinator側の契約準拠・読み取り専用ProbeではNative bridgeの不存在応答を確認できた。一方、固定Workerの承認済み実行コンテキストでは初回のmissing-item readが`CREDENTIAL_UNAVAILABLE`で停止し、実CRUD、障害注入、Cleanupへ到達していない。既存CredentialやTest itemは変更されていない。D3の実行停止Gateが要求する承認済みsigned Hostと利用可能なLogin KeychainコンテキストをWorkerから利用できないため、D3を`BLOCKED`と判定する。条件が整った後、同じunique testを再実行し、実CRUDとCleanupのPASSを確認するまで受入しない。
 
