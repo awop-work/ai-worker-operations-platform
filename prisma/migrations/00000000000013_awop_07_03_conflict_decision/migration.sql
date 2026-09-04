@@ -71,10 +71,14 @@ CREATE INDEX "conflict_decisions_restore_generation_result_idx"
 ALTER TABLE "conflict_decisions"
   ADD CONSTRAINT "conflict_decisions_project_id_fkey"
     FOREIGN KEY ("project_id") REFERENCES "projects"("project_id")
-    ON DELETE RESTRICT ON UPDATE CASCADE,
+    ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "conflict_decisions"
   ADD CONSTRAINT "conflict_decisions_project_id_task_id_fkey"
     FOREIGN KEY ("project_id", "task_id") REFERENCES "tasks"("project_id", "task_id")
-    ON DELETE RESTRICT ON UPDATE CASCADE,
+    ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "conflict_decisions"
   ADD CONSTRAINT "conflict_decisions_restore_generation_fkey"
     FOREIGN KEY ("restore_generation") REFERENCES "restore_generations"("generation")
     ON DELETE RESTRICT ON UPDATE CASCADE;

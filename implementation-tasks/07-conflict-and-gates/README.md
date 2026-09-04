@@ -20,6 +20,7 @@
 | AWOP-07-03-C1 | [Conflict Decision条件付き適用](./tickets/AWOP-07-03-C1-stale-decision-apply.md) | 3 | C0 | DONE |
 | AWOP-07-03-C2 | [Eligibility向けConflict契約試験](./tickets/AWOP-07-03-C2-eligibility-contract-tests.md) | 3 | C0、C1 | DONE |
 | AWOP-07-03-I1 | [PR CI Test型絞り込み修正](./tickets/AWOP-07-03-I1-pr-ci-type-narrowing.md) | 1 | C0〜C2、PR #82 Typecheck | DONE |
+| AWOP-07-03-I2 | [PR CI Migration外部キー整合](./tickets/AWOP-07-03-I2-pr-ci-migration-foreign-keys.md) | 1 | C0〜C2、I1、PR #82 Unit Test | DONE |
 
 ## PR #77再レビュー追補（2026-09-04）
 
