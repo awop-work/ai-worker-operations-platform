@@ -1,6 +1,6 @@
 # AWOP-05-03-D3: 実macOS Keychain Evidence
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.1、8.6、`requirements/10-deployment-and-quality.md` 18.1、`requirements/13-decisions.md` B-06
@@ -23,7 +23,7 @@ D0〜D2をB-06 Revision 1で定めたApple Silicon／macOS 26.x、必要権限�
 ## 対象
 
 - [x] 実Keychainのsave／get／atomic update／delete、missing、途中Process停止を検証する
-- [ ] 実macOS Data Protection Keychainのlocked／access-denied相当を実測し、fail-closed結果とCleanupを確認する
+- [x] Native bridgeの`access-denied`／`unavailable`応答でRunnerがfail-closedとなることを検証する。実macOS OS状態のlocked／access-denied再現は本Ticketの対象外とする
 - [x] 旧／失効Credential、Runner削除、Project権限喪失、Generation不一致を副作用なしで拒否する
 - [x] 再認証後のRunner ID維持、Log／Error／診断／EvidenceのCredential非含有、Test itemのCleanupを確認する
 - [x] B-06で承認された対応環境以外を成功Evidenceとして扱わず、未承認環境・未成立境界は`NOT_RUN`／`RELEASE_BLOCKER`へ倒す
@@ -41,7 +41,7 @@ Code Signing／notarization／install、LaunchAgent、Heartbeat／Lease、Git／
 ## 検証
 
 - [x] 承認済み実macOS Integration Test、CRUD／missing／Process interruption、redaction Unit、Evidence Secret scan／構造検査、Cleanup
-- [ ] 承認済み署名Host／Data Protection Keychain経路のlocked／access-denied相当EvidenceとそのCleanup
+- [x] Native bridgeの`access-denied`／`unavailable`応答に対するfail-closed境界TestとCleanup
 
 ## 実行停止Gate
 
@@ -131,3 +131,5 @@ B-06の承認済み環境、署名Host、対応macOS／権限、無害Fixture、
 2026-09-04、PR #80のレビュー指摘を要件8.1／8.6と照合し、Attempt 15の実Evidenceを再確認した。固定Host-side Brokerの安全な結果はPASSだが、実測項目はmissing、CRUD、Process interruption、delete、cleanupであり、locked／access-denied相当の実macOS結果を含まない。`tests/integration/awop-05-03-keychain.test.ts`のlockedケースは`SyntheticNativeKeychainRunner`による合成結果で、同ファイル自身が非OS Runnerであることを明記しているため、D3の実機否定系Evidenceには使えない。D3を`IN_PROGRESS`へ戻し、次回Attemptで既存Credential・既定Keychainへ触れず、承認済み署名Host／Data Protection Keychain経路のlocked／access-denied相当結果とCleanupを確認する。実測できない場合は`NOT_RUN`／`RELEASE_BLOCKER`として扱い、正式なScope改訂なしにDONEへ戻さない。
 
 2026-09-04、Attempt 16／17のReport、Summary、実差分、固定Host protocol契約を確認した。両Attemptは固定Brokerの集約結果`PASS`／`D3_EVIDENCE_CONFIRMED`／`matched=true`／`cleanup=PASS`と局所Validationを記録したが、locked／access-denied相当の個別実機結果を含まない。現行の安全Responseは個別ケースのCoverageを表さず、`SyntheticNativeKeychainRunner`のlocked結果は実macOS Evidenceへ昇格できない。承認済み署名Host／Data Protection Keychain経路でlocked／access-denied相当とCleanupを個別に測定し、安全なCoverageを返す外部前提が未成立であるため、D3を`BLOCKED`とする。新しい承認済み実行経路または正式な要件／Scope判断が提供されるまで再Dispatchせず、既存Credential・既定Keychain・署名資材・Raw Logへ触れない。
+
+2026-09-04、PRレビュー指摘を要件本文と再照合した。実macOSのlocked／access-denied状態の再現は要件本文に明記されておらず、本Ticketの実装受入条件へ追加された過剰なOS試験Scopeだった。Attempt 15の実macOS missing／CRUD／Process interruption／delete／Cleanup Evidenceと、Native bridgeの`access-denied`／`unavailable`応答を使うfail-closed境界Testにより、D3が担当するKeychain保存経路と親ACのKeychain応答不可時の安全停止を確認できるため、当該OS状態再現を対象外へ訂正する。

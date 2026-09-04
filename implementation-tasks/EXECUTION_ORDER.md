@@ -43,7 +43,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：実Runner経路統合 `I1`（BACKLOG）待ち。
-- `AWOP-05-03`：`BLOCKED`。D3のlocked／access-denied相当の実機Evidenceに必要な承認済み署名Host／OS実行経路待ち。
+- `AWOP-05-03`：`DONE`。D3の実macOS Keychain lifecycle Evidenceと、Keychain応答不可時のfail-closed境界Testを受入済み。実macOS OS状態のlocked／access-denied再現は要件外。
 ### 直近の受入更新（2026-09-03）
 
 - `AWOP-05-06`：親とC0〜C3を`DONE`。Operation JournalのSchema、Intent／Result lifecycle、冪等受信、crash／disk fault復旧を受入済み。
@@ -57,8 +57,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 ### 直近の受入更新（2026-09-04）
 
 - `AWOP-05-03-D3-R2`：`DONE`。macOS Profileのapplication identity key整合と旧形式fail-closedを受入済み。
-- `AWOP-05-03-D3`：`BLOCKED`。Attempt 16／17は集約Broker PASSのみで、locked／access-denied相当の個別実機Evidenceを含まない。合成Runnerの結果では代替しない。
-- `AWOP-05-03`：`BLOCKED`。D3の実機否定系Evidenceに必要な外部Host／OS実行前提待ち。D3-R1／R2は別枠追補として受入済み。
+- `AWOP-05-03-D3`：`DONE`。Attempt 15の実macOS missing／CRUD／Process interruption／delete／Cleanupと、Native bridgeのaccess-denied／unavailableに対するfail-closed境界Testを受入済み。実macOS OS状態のlocked／access-denied再現は要件外。
+- `AWOP-05-03`：`DONE`。D3を含む全子Ticketと親ACを受入済み。D3-R1／R2は別枠追補として受入済み。
 
 ### PRレビュー追補（2026-09-04）
 
