@@ -1,0 +1,67 @@
+# AWOP-10-18-C3-F4-R1: import-only Test entrypointの整理
+
+- 状態：BACKLOG
+- 優先度：P2
+- 見積もり：1人日
+- 親チケット：AWOP-10-18
+- 関連Ticket：AWOP-10-18-C3-F4
+- 対応要件：なし（Test構成の保守性改善）
+- 依存：AWOP-10-18-C3-F4
+
+## 目的
+
+C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを削除する。各scenarioをcompiled Test discoveryの直接対象へ移し、Testの要件対応、否定系、Security検証、実行前提、判定結果を変更しない。
+
+## Write Scope
+
+- `tests/unit/awop-05-03-credential-lifecycle.test.ts`
+- `tests/integration/awop-02-05-invite-lifecycle.test.ts`
+- `tests/integration/awop-03-01-request-api.test.ts`
+- `tests/unit/agent-macos-d3-host-runner.test.ts`
+- `tests/integration/awop-02-03-role-permission.test.ts`
+- `tests/unit/awop-05-05-transport-session.test.ts`
+- `tests/unit/awop-05-03-credential-lifecycle/`
+- `tests/integration/awop-02-05-invite-lifecycle/`
+- `tests/integration/awop-03-01-request-api/`
+- `tests/unit/agent-macos-d3-host-runner/`
+- `tests/integration/awop-02-03-role-permission/`
+- `tests/unit/awop-05-05-transport-session/`
+- `implementation-tasks/summaries/AWOP-10-18-C3-F4-R1/`
+
+## 対象
+
+- [ ] import-onlyの6つのroot Test entrypointを削除する
+- [ ] Testを登録するscenario Moduleを直接compiled Testとして検出できる命名へ整理する
+- [ ] fixture ModuleをTestとして誤検出せず、各scenarioを一度だけ実行する
+- [ ] F4で確認したcase数、Test name、assertion、setup／teardown、DB／macOS／Process前提を維持する
+
+## 対象外
+
+- Product Source、requirements、公開Contract、Schema、Migration、依存Packageの変更
+- Test assertion、Skip条件、DB／macOS／Process Gate、fixtureの意味の変更
+- Write Scope外のSource、Package script、Test runner、Ticket、Summaryの書換え
+- 未実行Testの新規接続、全体回帰Commandの子Ticket内での反復実行
+
+## 受け入れ条件
+
+- [ ] 6つのimport-only root Test entrypointが削除されている
+- [ ] scenario Moduleがcompiled Test discoveryへ直接登録され、root entrypointによる二重実行がない
+- [ ] F4で確認した6 suiteの全case、Test name、assertion、fixture境界、実行前提が維持されている
+- [ ] fixtureだけのModuleとTest登録Moduleが区別され、Test discoveryが安定している
+- [ ] Write Scope外の差分、不要な互換Layer、依存Package、重複Test経路がない
+- [ ] Summaryに削除理由、命名／discovery方式、case維持、局所Validationを記録する
+
+## 検証
+
+- [ ] 各所属targetのTypecheck／compile
+- [ ] 6 suiteのcompiled Testを局所実行する
+- [ ] Base SnapshotとのTest registration比較とcompiled discovery重複監査
+- [ ] `git diff --check`
+
+## Coordinator実行記録
+
+- Group：AWOP-10-18
+- Integration target：`main`
+- Group Branch：`coordination/awop-10-18-cleanup`
+- 起点Ticket：`AWOP-10-18-C3-F4`
+- 起点Evidence：F4でroot Test entrypointを維持し、`.test.ts`以外のscenarioをrootからimportしていた。利用者追加指示により、import-only root Fileを削除し、scenarioを直接検出する構成へ整理する。
