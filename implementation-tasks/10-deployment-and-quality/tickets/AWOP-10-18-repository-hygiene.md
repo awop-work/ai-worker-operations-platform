@@ -1,6 +1,6 @@
 # AWOP-10-18: Repository構成と保守性の整理
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：なし（開発運用・Repository衛生）
@@ -45,9 +45,9 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 
 | 子 | 内容 | 人日 | 状態 |
 | --- | --- | ---: | --- |
-| [AWOP-10-18-C1](./AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 孤児設定と旧Coordination状態の整理 | 2 | BACKLOG |
-| [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | BACKLOG |
-| [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | BACKLOG |
+| [AWOP-10-18-C1](./AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 孤児設定と旧Coordination状態の整理 | 2 | READY |
+| [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | READY |
+| [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | READY |
 
 ## Coordinator実行記録
 
