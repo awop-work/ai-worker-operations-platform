@@ -1,6 +1,6 @@
 # AWOP-08-04-R12: PR #78 Migration baseline CI修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：0.5人日（Migration replay検証の最小修正）
 - 種別：PR CI追補
@@ -51,7 +51,7 @@ PR #78の最終Snapshotで`npm run check`を実行した際、`tests/integration
 
 - [x] Workerの実差分、Summary、Acceptance Criteria、局所Validationを確認する
 - [x] 最終Group Snapshotで`npm run check`を一度だけ再実行し、R11のMap変更を含む全体Checkが成功する
-- [ ] PR #78のHead更新後のCIを確認する
+- [x] PR #78のHead更新後のCIを確認する
 
 ## 実装メモ
 
@@ -62,4 +62,4 @@ PR #78の最終Snapshotで`npm run check`を実行した際、`tests/integration
 - 2026-09-04: attempt-01の`completed` Reportを確認し、`_collect AWOP-08-04-R12`を実行した。実差分はWrite Scope内で、既存Migration、Schema、Product Source、他Ticketは変更されていない。
 - Workerの`npm run build:repository-maintenance`、compiled `prisma-baseline` test（2件成功・2件skip）、対象ESLint、`git diff --check`の成功を確認した。`setNotNull` replayは対象Table／Columnの存在と重複適用を検証し、Foreign Key比較も維持している。
 - CoordinatorがR11／R12を含む最終Group Snapshotで`npm run check`を一度実行し、Test 567件（518 pass、49 skip、fail 0）とWeb Buildを成功確認した。File Size 2件、既存Lint 1件、既存Edge Runtime warningは警告として残るが、失敗はない。
-- PR #78のHead更新後CIの確認は、修正Snapshotを発生元BranchへPushした後の外部Integration Gateで行う。
+- 修正Snapshotを発生元BranchへPush後、PR #78のHead `1ba78f20274a4bec1063050c2cd514cd88bf29fb`に対するGitHub Actions run 554のLint／Unit Test／Typecheck／Buildを確認し、4件すべて`success`だった。
