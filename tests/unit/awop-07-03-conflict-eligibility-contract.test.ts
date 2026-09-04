@@ -264,6 +264,9 @@ test("never makes a stale Decision eligible after Map, Queue, or Reservation upd
     });
     const eligibility = evaluateConflictEligibility(staleApplication);
 
+    if (staleApplication.status !== "rejected") {
+      throw new Error(`Expected rejected result, got ${staleApplication.status}.`);
+    }
     assert.equal(staleApplication.code, CONFLICT_DECISION_APPLICATION_STALE_CODE);
     assert.equal(eligibility.eligible, false);
     assert.equal(eligibility.state, "RECHECK_REQUIRED");

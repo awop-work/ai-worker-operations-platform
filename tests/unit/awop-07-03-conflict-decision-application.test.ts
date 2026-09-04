@@ -204,6 +204,9 @@ test("returns CONFIRMED_CONFLICT as an explicit unavailable reason", async () =>
     currentSnapshot: inputSnapshot,
   });
 
+  if (result.status !== "rejected") {
+    throw new Error(`Expected rejected result, got ${result.status}.`);
+  }
   assert.deepEqual(
     { status: result.status, eligible: result.eligible, code: result.code },
     { status: "rejected", eligible: false, code: "CONFIRMED_CONFLICT" },
