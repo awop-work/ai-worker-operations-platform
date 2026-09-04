@@ -1,21 +1,25 @@
-import type {
-  ContractRepository as PrismaContractRepository,
-  ContractRoot as PrismaContractRoot,
-  ContractVersion as PrismaContractVersion,
-  Evidence as PrismaEvidence,
-  Prisma,
-  PrismaClient,
-  Request as PrismaRequest,
-  Repository as PrismaRepository,
-} from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 import {
   TaskContractValidationError,
-  validateTaskContract,
   type TaskContract,
 } from "@/src/control-server/task-contract/task-contract-schema.js";
-import { projectScopeWhere } from "@/src/control-server/persistence/project-context.js";
 import type { ProjectId } from "@/src/shared/contracts.js";
+import {
+  createTaskContractRepositoryInputParser,
+  type PreparedCreate,
+} from "./task-contract-repository-input.js";
+import {
+  CONTRACT_VERSION_SELECT,
+  EVIDENCE_SELECT,
+  REPOSITORY_SELECT,
+  REQUEST_SELECT,
+  createTaskContractRepositoryMapping,
+  type ContractVersionRow,
+  type EvidenceLookupRow,
+  type RepositoryLookupRow,
+  type RequestLookupRow,
+} from "./task-contract-repository-mapping.js";
 
 export const TASK_CONTRACT_REPOSITORY_INPUT_INVALID_CODE =
   "TASK_CONTRACT_REPOSITORY_INPUT_INVALID" as const;
@@ -159,151 +163,6 @@ type TaskContractTransactionRunner = <T>(
   operation: TaskContractTransactionOperation<T>,
 ) => Promise<T>;
 
-type PreparedCreate = Readonly<{
-  projectId: ProjectId;
-  contract: TaskContract;
-  contractRootId: string;
-  requestId: string;
-  requesterUserId: string;
-  contractVersionId: string;
-  versionNumber: number;
-  contentDigest: string;
-  scopeDigest: string;
-  createdByUserId: string | null;
-  createdAt: Date;
-}>;
-
-type PreparedRead = Readonly<{
-  projectId: ProjectId;
-  contractVersionId: string;
-}>;
-
-const CREATE_INPUT_FIELDS = [
-  "projectContext",
-  "contract",
-  "contractRootId",
-  "requestId",
-  "requesterUserId",
-  "contractVersionId",
-  "versionNumber",
-  "contentDigest",
-  "createdAt",
-  "createdByUserId",
-  "scopeDigest",
-] as const;
-const CREATE_OPTIONAL_FIELDS = new Set<string>([
-  "createdByUserId",
-  "scopeDigest",
-]);
-const READ_INPUT_FIELDS = ["projectContext", "contractVersionId"] as const;
-
-const REPOSITORY_SELECT = {
-  projectId: true,
-  repositoryId: true,
-  baseBranch: true,
-  currentCommitSha: true,
-} as const satisfies Prisma.RepositorySelect;
-
-const EVIDENCE_SELECT = {
-  projectId: true,
-  evidenceId: true,
-} as const satisfies Prisma.EvidenceSelect;
-
-const REQUEST_SELECT = {
-  projectId: true,
-  requestId: true,
-  requesterUserId: true,
-} as const satisfies Prisma.RequestSelect;
-
-const CONTRACT_VERSION_SELECT = {
-  contractVersionId: true,
-  projectId: true,
-  contractRootId: true,
-  versionNumber: true,
-  goal: true,
-  acceptanceCriteria: true,
-  scope: true,
-  forbiddenScope: true,
-  constraints: true,
-  nonGoals: true,
-  validationRequirements: true,
-  knownRisks: true,
-  humanGateConditions: true,
-  evidenceRefs: true,
-  contentDigest: true,
-  createdByUserId: true,
-  createdAt: true,
-  root: {
-    select: {
-      contractRootId: true,
-      projectId: true,
-      requestId: true,
-      requesterUserId: true,
-      createdAt: true,
-    },
-  },
-  repositories: {
-    orderBy: { repositoryId: "asc" },
-    select: {
-      projectId: true,
-      contractVersionId: true,
-      repositoryId: true,
-      baseBranch: true,
-      baseCommitSha: true,
-      scopeDigest: true,
-    },
-  },
-} as const satisfies Prisma.ContractVersionSelect;
-
-type ContractVersionRow = Pick<
-  PrismaContractVersion,
-  | "contractVersionId"
-  | "projectId"
-  | "contractRootId"
-  | "versionNumber"
-  | "goal"
-  | "acceptanceCriteria"
-  | "scope"
-  | "forbiddenScope"
-  | "constraints"
-  | "nonGoals"
-  | "validationRequirements"
-  | "knownRisks"
-  | "humanGateConditions"
-  | "evidenceRefs"
-  | "contentDigest"
-  | "createdByUserId"
-  | "createdAt"
-> & {
-  root: Pick<
-    PrismaContractRoot,
-    "contractRootId" | "projectId" | "requestId" | "requesterUserId" | "createdAt"
-  >;
-  repositories: Array<
-    Pick<
-      PrismaContractRepository,
-      | "projectId"
-      | "contractVersionId"
-      | "repositoryId"
-      | "baseBranch"
-      | "baseCommitSha"
-      | "scopeDigest"
-    >
-  >;
-};
-
-type RepositoryLookupRow = Pick<
-  PrismaRepository,
-  "projectId" | "repositoryId" | "baseBranch" | "currentCommitSha"
->;
-
-type EvidenceLookupRow = Pick<PrismaEvidence, "projectId" | "evidenceId">;
-
-type RequestLookupRow = Pick<
-  PrismaRequest,
-  "projectId" | "requestId" | "requesterUserId"
->;
-
 function failInput(field?: TaskContractRepositoryField): never {
   throw new TaskContractRepositoryError(
     TASK_CONTRACT_REPOSITORY_INPUT_INVALID_CODE,
@@ -344,404 +203,17 @@ function failInvariant(): never {
   );
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
-
-function hasOwn(value: Record<string, unknown>, property: string): boolean {
-  return Object.prototype.hasOwnProperty.call(value, property);
-}
-
-function readInput(
-  value: unknown,
-  fields: readonly string[],
-  optionalFields: ReadonlySet<string> = new Set(),
-): Record<string, unknown> {
-  if (!isPlainRecord(value)) return failInput();
-
-  let ownKeys: readonly PropertyKey[];
-  try {
-    ownKeys = Reflect.ownKeys(value);
-  } catch {
-    return failInput();
-  }
-
-  const knownFields = new Set(fields);
-  if (
-    ownKeys.some(
-      (key) => typeof key !== "string" || !knownFields.has(key),
-    )
-  ) {
-    return failInput();
-  }
-
-  for (const field of fields) {
-    if (!hasOwn(value, field)) {
-      if (optionalFields.has(field)) continue;
-      return failInput(field as TaskContractRepositoryField);
-    }
-
-    let descriptor: PropertyDescriptor | undefined;
-    try {
-      descriptor = Object.getOwnPropertyDescriptor(value, field);
-    } catch {
-      return failInput(field as TaskContractRepositoryField);
-    }
-    if (descriptor === undefined || !("value" in descriptor)) {
-      return failInput(field as TaskContractRepositoryField);
-    }
-  }
-
-  return value;
-}
-
-function readRequiredInputField(
-  value: Record<string, unknown>,
-  field: TaskContractRepositoryField,
-): unknown {
-  let descriptor: PropertyDescriptor | undefined;
-  try {
-    descriptor = Object.getOwnPropertyDescriptor(value, field);
-  } catch {
-    return failInput(field);
-  }
-  if (
-    descriptor === undefined ||
-    !("value" in descriptor) ||
-    descriptor.value === undefined
-  ) {
-    return failInput(field);
-  }
-  return descriptor.value;
-}
-
-function readOptionalInputField(
-  value: Record<string, unknown>,
-  field: TaskContractRepositoryField,
-): unknown {
-  if (!hasOwn(value, field)) return undefined;
-
-  let descriptor: PropertyDescriptor | undefined;
-  try {
-    descriptor = Object.getOwnPropertyDescriptor(value, field);
-  } catch {
-    return failInput(field);
-  }
-  if (descriptor === undefined || !("value" in descriptor)) {
-    return failInput(field);
-  }
-  return descriptor.value;
-}
-
-function isSafeOpaqueIdentifier(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 512 &&
-    value === value.trim() &&
-    !/\s/u.test(value) &&
-    !/[\u0000-\u001f\u007f]/u.test(value) &&
-    !/[\\/]/u.test(value)
-  );
-}
-
-function parseIdentifier(
-  value: unknown,
-  field: TaskContractRepositoryField,
-): string {
-  if (!isSafeOpaqueIdentifier(value)) return failInput(field);
-  return value;
-}
-
-function isSafeText(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 8192 &&
-    value === value.trim() &&
-    !/[\u0000-\u001f\u007f]/u.test(value)
-  );
-}
-
-function parseText(
-  value: unknown,
-  field: TaskContractRepositoryField,
-): string {
-  if (!isSafeText(value)) return failInput(field);
-  return value;
-}
-
-function parseVersionNumber(value: unknown): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < 1 ||
-    value > 2_147_483_647
-  ) {
-    return failInput("versionNumber");
-  }
-  return value;
-}
-
-function parseDate(
-  value: unknown,
-  field: TaskContractRepositoryField,
-): Date {
-  if (!(value instanceof Date)) return failInput(field);
-
-  let timestamp: number;
-  try {
-    timestamp = Date.prototype.getTime.call(value);
-  } catch {
-    return failInput(field);
-  }
-  if (!Number.isFinite(timestamp)) return failInput(field);
-  return new Date(timestamp);
-}
-
-function parseOptionalUserId(value: unknown): string | null {
-  if (value === undefined || value === null) return null;
-  return parseIdentifier(value, "createdByUserId");
-}
-
-function projectIdFromContext(value: unknown): ProjectId {
-  try {
-    return projectScopeWhere(value).projectId;
-  } catch {
-    return failProjectScope("projectContext");
-  }
-}
-
-function parseContract(value: unknown, projectId: ProjectId): TaskContract {
-  const contract = validateTaskContract(value);
-  if (contract.projectId !== projectId) return failProjectScope("projectId");
-  return contract;
-}
-
-function prepareCreateInput(value: unknown): PreparedCreate {
-  const input = readInput(
-    value,
-    CREATE_INPUT_FIELDS,
-    CREATE_OPTIONAL_FIELDS,
-  );
-  const projectId = projectIdFromContext(
-    readRequiredInputField(input, "projectContext"),
-  );
-  const contract = parseContract(
-    readRequiredInputField(input, "contract"),
-    projectId,
-  );
-  const contentDigest = parseText(
-    readRequiredInputField(input, "contentDigest"),
-    "contentDigest",
-  );
-  const rawScopeDigest = readOptionalInputField(input, "scopeDigest");
-  const scopeDigest =
-    rawScopeDigest === undefined
-      ? contentDigest
-      : parseText(rawScopeDigest, "scopeDigest");
-
-  return Object.freeze({
-    projectId,
-    contract,
-    contractRootId: parseIdentifier(
-      readRequiredInputField(input, "contractRootId"),
-      "contractRootId",
-    ),
-    requestId: parseIdentifier(
-      readRequiredInputField(input, "requestId"),
-      "requestId",
-    ),
-    requesterUserId: parseIdentifier(
-      readRequiredInputField(input, "requesterUserId"),
-      "requesterUserId",
-    ),
-    contractVersionId: parseIdentifier(
-      readRequiredInputField(input, "contractVersionId"),
-      "contractVersionId",
-    ),
-    versionNumber: parseVersionNumber(
-      readRequiredInputField(input, "versionNumber"),
-    ),
-    contentDigest,
-    scopeDigest,
-    createdByUserId: parseOptionalUserId(
-      readOptionalInputField(input, "createdByUserId"),
-    ),
-    createdAt: parseDate(
-      readRequiredInputField(input, "createdAt"),
-      "createdAt",
-    ),
+const { prepareCreateInput, prepareReadInput } =
+  createTaskContractRepositoryInputParser({
+    input: failInput,
+    projectScope: failProjectScope,
   });
-}
 
-function prepareReadInput(value: unknown): PreparedRead {
-  const input = readInput(value, READ_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      readRequiredInputField(input, "projectContext"),
-    ),
-    contractVersionId: parseIdentifier(
-      readRequiredInputField(input, "contractVersionId"),
-      "contractVersionId",
-    ),
+const { cloneDate, toJsonValue, toTaskContractRecord } =
+  createTaskContractRepositoryMapping({
+    input: failInput,
+    invariant: failInvariant,
   });
-}
-
-function toJsonValue(value: unknown): Prisma.InputJsonValue {
-  try {
-    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-  } catch {
-    return failInput("contract");
-  }
-}
-
-function cloneDate(value: Date): Date {
-  return new Date(value.getTime());
-}
-
-function parsePersistedIdentifier(value: unknown): string {
-  if (!isSafeOpaqueIdentifier(value)) return failInvariant();
-  return value;
-}
-
-function parsePersistedText(value: unknown): string {
-  if (!isSafeText(value)) return failInvariant();
-  return value;
-}
-
-function parsePersistedDate(value: unknown): Date {
-  if (!(value instanceof Date)) return failInvariant();
-
-  let timestamp: number;
-  try {
-    timestamp = Date.prototype.getTime.call(value);
-  } catch {
-    return failInvariant();
-  }
-  if (!Number.isFinite(timestamp)) return failInvariant();
-  return new Date(timestamp);
-}
-
-function parsePersistedVersion(value: unknown): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < 1 ||
-    value > 2_147_483_647
-  ) {
-    return failInvariant();
-  }
-  return value;
-}
-
-function toRepositoryRecord(
-  row: ContractVersionRow["repositories"][number],
-  expectedProjectId: ProjectId,
-  expectedContractVersionId: string,
-): TaskContractRepositoryRecord {
-  if (
-    row.projectId !== expectedProjectId ||
-    row.contractVersionId !== expectedContractVersionId
-  ) {
-    return failInvariant();
-  }
-
-  const repositoryId = parsePersistedIdentifier(row.repositoryId);
-  const baseBranch = parsePersistedText(row.baseBranch);
-  const baseCommitSha =
-    row.baseCommitSha === null
-      ? null
-      : parsePersistedText(row.baseCommitSha);
-  const scopeDigest = parsePersistedText(row.scopeDigest);
-
-  return Object.freeze({
-    projectId: expectedProjectId,
-    contractVersionId: expectedContractVersionId,
-    repositoryId,
-    baseBranch,
-    baseCommitSha,
-    scopeDigest,
-  });
-}
-
-function toTaskContractRecord(
-  row: ContractVersionRow,
-  expectedProjectId: ProjectId,
-): TaskContractRecord {
-  if (
-    row.projectId !== expectedProjectId ||
-    row.root.projectId !== expectedProjectId ||
-    row.root.contractRootId !== row.contractRootId
-  ) {
-    return failInvariant();
-  }
-
-  const contractVersionId = parsePersistedIdentifier(row.contractVersionId);
-  const contractRootId = parsePersistedIdentifier(row.contractRootId);
-  const requestId = parsePersistedIdentifier(row.root.requestId);
-  const requesterUserId = parsePersistedIdentifier(row.root.requesterUserId);
-  const versionNumber = parsePersistedVersion(row.versionNumber);
-  const contentDigest = parsePersistedText(row.contentDigest);
-  const createdByUserId =
-    row.createdByUserId === null
-      ? null
-      : parsePersistedIdentifier(row.createdByUserId);
-  const rootCreatedAt = parsePersistedDate(row.root.createdAt);
-  const createdAt = parsePersistedDate(row.createdAt);
-
-  const repositories = row.repositories.map((repository) =>
-    toRepositoryRecord(repository, expectedProjectId, contractVersionId),
-  );
-  if (repositories.length === 0) return failInvariant();
-
-  const rawContract: Record<string, unknown> = {
-    goal: row.goal,
-    acceptanceCriteria: row.acceptanceCriteria,
-    projectId: row.projectId,
-    repositoryIds: repositories.map((repository) => repository.repositoryId),
-    scope: row.scope,
-    forbiddenScope: row.forbiddenScope,
-    constraints: row.constraints,
-    nonGoals: row.nonGoals,
-    validationRequirements: row.validationRequirements,
-    knownRisks: row.knownRisks,
-    humanGateConditions: row.humanGateConditions,
-    evidenceRefs: row.evidenceRefs,
-  };
-
-  let contract: TaskContract;
-  try {
-    contract = validateTaskContract(rawContract);
-  } catch {
-    return failInvariant();
-  }
-  if (contract.projectId !== expectedProjectId) return failInvariant();
-
-  return Object.freeze({
-    projectId: expectedProjectId,
-    contractRootId,
-    requestId,
-    requesterUserId,
-    rootCreatedAt: cloneDate(rootCreatedAt),
-    contractVersionId,
-    versionNumber,
-    contract,
-    contentDigest,
-    createdByUserId,
-    createdAt: cloneDate(createdAt),
-    repositories: Object.freeze(repositories),
-  });
-}
 
 function rethrowKnown(error: unknown): never {
   if (
@@ -885,7 +357,11 @@ async function readPersistedTaskContract(
     record.requestId,
     record.requesterUserId,
   );
-  await assertEvidenceInProject(transaction, projectId, record.contract.evidenceRefs);
+  await assertEvidenceInProject(
+    transaction,
+    projectId,
+    record.contract.evidenceRefs,
+  );
   return record;
 }
 

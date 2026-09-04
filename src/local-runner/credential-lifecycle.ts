@@ -2,8 +2,6 @@ import {
   createKeychainItemIdentity,
   parseDeviceCredential,
   parseDeviceCredentialMetadata,
-  parseServerIssuedRunnerBinding,
-  DEVICE_CREDENTIAL_RENEWAL_WINDOW_MS,
   type CredentialReasonCode,
   type DeviceCredential,
   type RunnerCredentialBinding,
@@ -17,6 +15,35 @@ import {
   type RestoreGeneration,
   type RunnerId,
 } from "@/src/shared/contracts.js";
+
+import {
+  isAuthority,
+  isStore,
+  safeNow,
+  isCredentialOperation,
+  parseBinding,
+  isAuthorityDecision,
+  isSuccessfulStoreResult,
+  hasOnlyOwnKeys,
+  readOwnValue,
+  readOptionalOwnValue,
+  parseAuthorityRotation,
+  reasonForAuthorityStatus,
+  reasonForStoreResult,
+  reasonForError,
+  isTransientCredentialFailure,
+  isWithinRenewalWindow,
+  metadataFailureReason,
+  parseAuthorityMetadata,
+  parseAuthorityReplacementMetadata,
+  type ParsedRotation,
+} from "./credential-validation.js";
+import {
+  createPendingRotation,
+  withPendingOperation,
+  type PendingCredentialRotation,
+} from "./credential-rotation.js";
+import { readStoredCredential } from "./credential-store.js";
 
 export const CREDENTIAL_LIFECYCLE_OPERATIONS = [
   "TASK",
@@ -164,300 +191,6 @@ export type CredentialLifecycleOptions = Readonly<{
   now?: () => Date;
 }>;
 
-const PROTECTED_OPERATION_SET = new Set<string>(
-  CREDENTIAL_LIFECYCLE_OPERATIONS,
-);
-
-function isAuthority(value: unknown): value is CredentialLifecycleAuthority {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  try {
-    return (
-      typeof Reflect.get(value, "inspect") === "function" &&
-      typeof Reflect.get(value, "verifyReplacement") === "function" &&
-      typeof Reflect.get(value, "finalizeCredentialRevocation") === "function" &&
-      typeof Reflect.get(value, "abortCredentialRotation") === "function" &&
-      typeof Reflect.get(value, "resolveCredentialRotation") === "function"
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isStore(value: unknown): value is CredentialLifecycleStore {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  try {
-    return (
-      typeof Reflect.get(value, "get") === "function" &&
-      typeof Reflect.get(value, "save") === "function" &&
-      typeof Reflect.get(value, "update") === "function"
-    );
-  } catch {
-    return false;
-  }
-}
-
-function safeNow(now: () => Date): Date | undefined {
-  try {
-    const value = now();
-    const timestamp = Date.prototype.getTime.call(value);
-    return Number.isFinite(timestamp) ? new Date(timestamp) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function isCredentialOperation(value: unknown): value is CredentialLifecycleOperation {
-  return typeof value === "string" && PROTECTED_OPERATION_SET.has(value);
-}
-
-function parseBinding(value: unknown): RunnerCredentialBinding {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return parseServerIssuedRunnerBinding(value);
-  }
-  return parseServerIssuedRunnerBinding({
-    status: "registered",
-    runnerId: Reflect.get(value, "runnerId"),
-    ownerUserId: Reflect.get(value, "ownerUserId"),
-    controlServerOrigin: Reflect.get(value, "canonicalControlServerOrigin"),
-  });
-}
-
-function isAuthorityDecision(value: unknown): value is CredentialAuthorityDecision {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  try {
-    const status = Reflect.get(value, "status");
-    return (
-      status === "CURRENT" ||
-      status === "REVOKED" ||
-      status === "RUNNER_DELETED" ||
-      status === "PROJECT_PERMISSION_LOST" ||
-      status === "GENERATION_MISMATCH"
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isSuccessfulStoreResult(
-  value: unknown,
-): value is Readonly<{ ok: true }> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  try {
-    return Reflect.get(value, "ok") === true;
-  } catch {
-    return false;
-  }
-}
-
-function hasOnlyOwnKeys(
-  value: object,
-  keys: readonly string[],
-): boolean {
-  try {
-    const ownKeys = Reflect.ownKeys(value);
-    return (
-      ownKeys.length === keys.length &&
-      ownKeys.every(
-        (key) => typeof key === "string" && keys.includes(key),
-      )
-    );
-  } catch {
-    return false;
-  }
-}
-
-function readOwnValue(value: object, key: string): unknown {
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    return descriptor !== undefined && "value" in descriptor
-      ? descriptor.value
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-type OptionalOwnValue =
-  | { present: false }
-  | { present: true; value: unknown };
-
-function readOptionalOwnValue(value: object, key: string): OptionalOwnValue {
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (descriptor === undefined) {
-      return { present: false };
-    }
-    return {
-      present: true,
-      value: "value" in descriptor ? descriptor.value : undefined,
-    };
-  } catch {
-    return { present: true, value: undefined };
-  }
-}
-
-function isSafeRotationHandle(value: unknown): value is CredentialRotationHandle {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 512 &&
-    value === value.trim() &&
-    !/\s/u.test(value) &&
-    !/[\u0000-\u001f\u007f]/u.test(value) &&
-    !/[\\/]/u.test(value)
-  );
-}
-
-function isRotationPhase(value: unknown): value is CredentialRotationPhase {
-  return (
-    value === "PREPARED" ||
-    value === "PENDING_FINALIZE"
-  );
-}
-
-type ParsedRotation =
-  | { kind: "ABSENT" }
-  | {
-      kind: "PRESENT";
-      rotationHandle: CredentialRotationHandle;
-      phase: CredentialRotationPhase;
-    }
-  | { kind: "INVALID"; reasonCode: CredentialReasonCode };
-
-function parseAuthorityRotation(
-  decision: CredentialAuthorityDecision,
-  disallowedCredentials: readonly string[] = [],
-): ParsedRotation {
-  const rawHandle = readOptionalOwnValue(decision, "rotationHandle");
-  const rawPhase = readOptionalOwnValue(decision, "phase");
-  if (!rawHandle.present && !rawPhase.present) {
-    return { kind: "ABSENT" };
-  }
-  if (
-    !rawHandle.present ||
-    !rawPhase.present ||
-    !isSafeRotationHandle(rawHandle.value) ||
-    disallowedCredentials.includes(rawHandle.value) ||
-    !isRotationPhase(rawPhase.value)
-  ) {
-    return { kind: "INVALID", reasonCode: reasonForError() };
-  }
-  return {
-    kind: "PRESENT",
-    rotationHandle: rawHandle.value,
-    phase: rawPhase.value,
-  };
-}
-
-function reasonForAuthorityStatus(
-  status: CredentialAuthorityStatus,
-): CredentialReasonCode {
-  switch (status) {
-    case "CURRENT":
-      throw new Error("Current authority status has no failure reason.");
-    case "GENERATION_MISMATCH":
-    case "PROJECT_PERMISSION_LOST":
-    case "REVOKED":
-    case "RUNNER_DELETED":
-      return "CREDENTIAL_REVOKED";
-  }
-}
-
-function reasonForStoreResult(
-  result: KeychainStoreGetResult | KeychainStoreOperationResult,
-): CredentialReasonCode {
-  if (result.ok) {
-    throw new Error("Successful Keychain result has no failure reason.");
-  }
-  return result.reasonCode;
-}
-
-function reasonForError(): CredentialReasonCode {
-  return "CREDENTIAL_UNAVAILABLE";
-}
-
-function isTransientCredentialFailure(
-  reasonCode: CredentialReasonCode,
-): boolean {
-  return (
-    reasonCode === "CREDENTIAL_ACCESS_DENIED" ||
-    reasonCode === "CREDENTIAL_UNAVAILABLE"
-  );
-}
-
-function isWithinRenewalWindow(
-  metadata: DeviceCredential,
-  now: Date,
-): boolean {
-  return (
-    now.getTime() >=
-    metadata.expiresAt.getTime() -
-      DEVICE_CREDENTIAL_RENEWAL_WINDOW_MS
-  );
-}
-
-function metadataFailureReason(
-  metadata: DeviceCredential,
-  now: Date,
-): CredentialReasonCode | undefined {
-  if (now.getTime() >= metadata.expiresAt.getTime()) {
-    return "CREDENTIAL_EXPIRED";
-  }
-  if (now.getTime() < metadata.issuedAt.getTime()) {
-    return reasonForError();
-  }
-  return undefined;
-}
-
-function parseAuthorityMetadata(
-  decision: CredentialAuthorityDecision,
-): DeviceCredential | CredentialReasonCode {
-  const rawMetadata = readOptionalOwnValue(decision, "metadata");
-  if (!rawMetadata.present || rawMetadata.value === undefined) {
-    return reasonForError();
-  }
-
-  try {
-    return parseDeviceCredentialMetadata(rawMetadata.value);
-  } catch {
-    return reasonForError();
-  }
-}
-
-function parseAuthorityReplacementMetadata(
-  decision: CredentialAuthorityDecision,
-  replacementCredential: string,
-): DeviceCredential | CredentialReasonCode {
-  const metadata = parseAuthorityMetadata(decision);
-  if (typeof metadata === "string") {
-    return metadata;
-  }
-  return metadata.value === replacementCredential
-    ? metadata
-    : "CREDENTIAL_REVOKED";
-}
-
-type PendingCredentialRotationOperation =
-  | "ABORT"
-  | "FINALIZE"
-  | "RESOLVE";
-
-type PendingCredentialRotation = Readonly<{
-  rotationHandle: CredentialRotationHandle;
-  phase: CredentialRotationPhase;
-  restoreGeneration: RestoreGeneration;
-  operation: PendingCredentialRotationOperation;
-  terminalReasonCode?: CredentialReasonCode;
-}>;
-
 export class CredentialLifecycle {
   readonly #binding: RunnerCredentialBinding;
   readonly #identity: ReturnType<typeof createKeychainItemIdentity>;
@@ -570,25 +303,6 @@ export class CredentialLifecycle {
     });
   }
 
-  private readStoredCredential():
-    | { credential: string }
-    | { failure: CredentialReasonCode } {
-    let result: KeychainStoreGetResult;
-    try {
-      result = this.#store.get(this.#identity);
-    } catch {
-      return { failure: reasonForError() };
-    }
-    if (!result.ok) {
-      return { failure: reasonForStoreResult(result) };
-    }
-    try {
-      return { credential: parseDeviceCredential(result.value) };
-    } catch {
-      return { failure: reasonForError() };
-    }
-  }
-
   private async inspectAuthority(
     credential: string | undefined,
     restoreGeneration: unknown,
@@ -652,7 +366,7 @@ export class CredentialLifecycle {
     if (this.#pendingRotation !== undefined || this.#reauthenticationRequired) {
       return this.paused(this.#reasonCode);
     }
-    const stored = this.readStoredCredential();
+    const stored = readStoredCredential(this.#store, this.#identity);
     if ("failure" in stored) {
       if (stored.failure === "CREDENTIAL_NOT_FOUND") {
         return this.inspectWithoutStoredCredential(restoreGeneration);
@@ -661,35 +375,6 @@ export class CredentialLifecycle {
     }
 
     return this.inspectStoredCredential(stored.credential, restoreGeneration);
-  }
-
-  private createPendingRotation(
-    rotation: Extract<ParsedRotation, { kind: "PRESENT" }>,
-    restoreGeneration: RestoreGeneration,
-    operation: PendingCredentialRotationOperation,
-    terminalReasonCode?: CredentialReasonCode,
-  ): PendingCredentialRotation {
-    return Object.freeze({
-      rotationHandle: rotation.rotationHandle,
-      phase: rotation.phase,
-      restoreGeneration,
-      operation,
-      ...(terminalReasonCode === undefined ? {} : { terminalReasonCode }),
-    });
-  }
-
-  private withPendingOperation(
-    pending: PendingCredentialRotation,
-    operation: PendingCredentialRotationOperation,
-    terminalReasonCode?: CredentialReasonCode,
-  ): PendingCredentialRotation {
-    return Object.freeze({
-      rotationHandle: pending.rotationHandle,
-      phase: pending.phase,
-      restoreGeneration: pending.restoreGeneration,
-      operation,
-      ...(terminalReasonCode === undefined ? {} : { terminalReasonCode }),
-    });
   }
 
   private async inspectWithoutStoredCredential(
@@ -712,7 +397,7 @@ export class CredentialLifecycle {
       } catch {
         return this.paused(reasonForError());
       }
-      const pending = this.createPendingRotation(
+      const pending = createPendingRotation(
         parsedRotation,
         generation,
         parsedRotation.phase === "PREPARED" ? "ABORT" : "RESOLVE",
@@ -787,7 +472,7 @@ export class CredentialLifecycle {
       return this.inspectPendingFinalization(
         credential,
         authority,
-        this.createPendingRotation(
+        createPendingRotation(
           parsedRotation,
           expectedPendingRotation.restoreGeneration,
           "FINALIZE",
@@ -802,7 +487,7 @@ export class CredentialLifecycle {
       } catch {
         return this.paused(reasonForError());
       }
-      const pendingRotation = this.createPendingRotation(
+      const pendingRotation = createPendingRotation(
         parsedRotation,
         generation,
         parsedRotation.phase === "PREPARED" ? "ABORT" : "FINALIZE",
@@ -816,7 +501,7 @@ export class CredentialLifecycle {
           return this.inspectPendingFinalization(
             credential,
             authority,
-            this.createPendingRotation(
+            createPendingRotation(
               parsedRotation,
               generation,
               "FINALIZE",
@@ -864,7 +549,7 @@ export class CredentialLifecycle {
     if (parsedRotation.kind === "ABSENT") {
       return this.inspectCurrentCredential(credential, authority, commitAvailable);
     }
-    const pending = this.createPendingRotation(
+    const pending = createPendingRotation(
       parsedRotation,
       restoreGeneration,
       "RESOLVE",
@@ -1028,7 +713,7 @@ export class CredentialLifecycle {
       return this.resolveTerminalRotation(pending, "CREDENTIAL_REVOKED");
     }
 
-    const stored = this.readStoredCredential();
+    const stored = readStoredCredential(this.#store, this.#identity);
     if ("failure" in stored) {
       if (stored.failure === "CREDENTIAL_NOT_FOUND") {
         return this.inspectMissingPendingRotation(pending);
@@ -1171,7 +856,7 @@ export class CredentialLifecycle {
   ): Promise<CredentialLifecycleDecision> {
     const failure = await this.resolveCredentialRotation(pending);
     if (failure !== undefined) {
-      this.#pendingRotation = this.withPendingOperation(
+      this.#pendingRotation = withPendingOperation(
         pending,
         "RESOLVE",
         reasonCode,
@@ -1282,7 +967,7 @@ export class CredentialLifecycle {
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
 
-    const current = this.readStoredCredential();
+    const current = readStoredCredential(this.#store, this.#identity);
     if ("failure" in current) {
       if (current.failure === "CREDENTIAL_NOT_FOUND") {
         const decision = await this.inspectMissingPendingRotation(pending);
@@ -1313,7 +998,7 @@ export class CredentialLifecycle {
     restoreGeneration: RestoreGeneration,
     reasonCode: CredentialReasonCode,
   ): Promise<CredentialRenewalResult> {
-    const pending = this.createPendingRotation(
+    const pending = createPendingRotation(
       rotation,
       restoreGeneration,
       "ABORT",
@@ -1446,7 +1131,7 @@ export class CredentialLifecycle {
     }>,
   ): Promise<CredentialRenewalResult> {
 
-    const current = this.readStoredCredential();
+    const current = readStoredCredential(this.#store, this.#identity);
     if ("failure" in current) {
       const decision = this.paused(current.failure);
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
@@ -1488,7 +1173,7 @@ export class CredentialLifecycle {
       return Object.freeze({ outcome: "NOT_RENEWED" as const, ...decision });
     }
     if (parsedRotation.phase !== "PREPARED") {
-      const pending = this.createPendingRotation(
+      const pending = createPendingRotation(
         parsedRotation,
         prepared.restoreGeneration,
         "RESOLVE",
@@ -1502,7 +1187,7 @@ export class CredentialLifecycle {
     }
     if (authority.status !== "CURRENT") {
       const abortFailure = await this.abortPreparedRotation(
-        this.createPendingRotation(
+        createPendingRotation(
           parsedRotation,
           prepared.restoreGeneration,
           "ABORT",
@@ -1615,7 +1300,7 @@ export class CredentialLifecycle {
       });
     }
 
-    const current = this.readStoredCredential();
+    const current = readStoredCredential(this.#store, this.#identity);
     if ("failure" in current && current.failure !== "CREDENTIAL_NOT_FOUND") {
       this.paused(current.failure);
       return Object.freeze({

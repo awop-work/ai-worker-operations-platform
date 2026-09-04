@@ -37,7 +37,7 @@
     "tests/unit/agent-launcher.test.ts",
     "tests/unit/agent-coordination-status.test.ts",
     "tests/unit/agent-report-handoff.test.ts",
-    "tests/unit/agent-macos-d3-host-runner.test.ts"
+    "tests/unit/agent-macos-d3-host-runner/**/*.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
