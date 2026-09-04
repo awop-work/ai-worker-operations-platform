@@ -55,6 +55,7 @@ import {
 import type {
   InviteRepositoryPort,
 } from "@/src/control-server/persistence/invite-repository.js";
+import { createInviteMailBoundary } from "@/src/control-server/invite/invite-mail-boundary.js";
 
 type Clock = {
   now(): Date;
@@ -427,6 +428,40 @@ async function seedInvite(
     tokenHash: "a".repeat(64),
   });
 }
+
+test("mail boundary rejects a non-fixed HTTPS origin before provider delivery", async () => {
+  const mails: InviteMailPayload[] = [];
+  const deliveryAttempts: InviteMailDeliveryAttempt[] = [];
+  const boundary = createInviteMailBoundary({
+    inviteUrlBuilder: () => "https://untrusted.example/invites/invite-1",
+    mailAdapter: {
+      send: (input) => {
+        mails.push(input);
+      },
+    },
+    mailDeliveryRecorder: {
+      record: (input) => {
+        deliveryAttempts.push(input);
+      },
+    },
+  });
+
+  await assert.rejects(() =>
+    boundary.sendInvitation({
+      inviteId: "invite-1",
+      recipientEmail: "invitee@example.test",
+      token: "transient-token",
+    }),
+  );
+  assert.deepEqual(mails, []);
+  assert.deepEqual(deliveryAttempts, [
+    {
+      inviteId: "invite-1",
+      kind: INVITE_MAIL_DELIVERY_INVITATION,
+      status: INVITE_MAIL_DELIVERY_FAILED,
+    },
+  ]);
+});
 
 function acceptedValue<T>(
   decision: InviteLifecycleDecision<T>,
