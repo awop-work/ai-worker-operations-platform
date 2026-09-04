@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-F2: Invite／Request責務分割
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：2人日
 - 親チケット：AWOP-10-18
