@@ -52,6 +52,7 @@ export type InitialAnalysisBindingRecord = Readonly<{
   baseSourceDigest: string | null;
   status: InitialAnalysisBindingStatus;
   issuedAt: Date;
+  // The expiry bounds the unclaimed ACTIVE binding; a CLAIMED Draft uses its saved lifecycle snapshot.
   expiresAt: Date;
   version: number;
   createdAt: Date;

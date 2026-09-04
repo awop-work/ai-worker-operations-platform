@@ -1,6 +1,6 @@
 # AWOP-08-04-R19: PR #78 AnalysisBindingのDraft review lifecycle
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：1人日
 - 種別：PRレビュー追補
@@ -31,10 +31,10 @@ R17／R18のNode identity、Evidence／coverage Parser、Schema／Migration、�
 
 ## 対象
 
-- [ ] ACTIVE Bindingは期限前だけが新規Draft作成を許可し、期限後の新規作成・再利用を拒否する
-- [ ] BindingがDraft作成時にCLAIMEDとなった後は、`expiresAt`経過だけを理由に既存Draftのedit／submit／confirmを拒否しない
-- [ ] 既存Draft lifecycleでもProjectContext、analyst、Task／Repository／Runner binding、Map Version／commit stale guard、Project Admin confirm、Audit、Transaction rollbackを再検証する
-- [ ] Binding refresh、Runner再委任、権限拡張、無期限の新規Draft作成を追加しない
+- [x] ACTIVE Bindingは期限前だけが新規Draft作成を許可し、期限後の新規作成・再利用を拒否する
+- [x] BindingがDraft作成時にCLAIMEDとなった後は、`expiresAt`経過だけを理由に既存Draftのedit／submit／confirmを拒否しない
+- [x] 既存Draft lifecycleでもProjectContext、analyst、Task／Repository／Runner binding、Map Version／commit stale guard、Project Admin confirm、Audit、Transaction rollbackを再検証する
+- [x] Binding refresh、Runner再委任、権限拡張、無期限の新規Draft作成を追加しない
 
 ## 対象外
 
@@ -44,18 +44,18 @@ R17／R18のNode identity、Evidence／coverage Parser、Schema／Migration、�
 
 ## 受け入れ条件
 
-- [ ] controlled clockでACTIVE Bindingの期限後にDraft createが失敗する
-- [ ] 同じBindingで作成済みのDraftについて、期限経過後のedit／submit／Project Admin confirmが成功し、最終Map／Evidence／Auditが一度だけ反映される
-- [ ] 期限経過後も別Project、別Repository、別Task、別Runner、別analyst、stale Map Version、権限外Actorの操作は従来どおり拒否される
-- [ ] TTL lifecycleのFocused Unit／Integration、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] controlled clockでACTIVE Bindingの期限後にDraft createが失敗する
+- [x] 同じBindingで作成済みのDraftについて、期限経過後のedit／submit／Project Admin confirmが成功し、最終Map／Evidence／Auditが一度だけ反映される
+- [x] 期限経過後も別Project、別Repository、別Task、別Runner、別analyst、stale Map Version、権限外Actorの操作は従来どおり拒否される
+- [x] TTL lifecycleのFocused Unit／Integration、対象Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] controlled clockを使った期限前／期限後のBindingとDraft lifecycle Test
-- [ ] 既存のDraft lifecycle、stale拒否、Admin限定confirm、Audit／rollback回帰
-- [ ] 対象Typecheck、対象ESLint
-- [ ] `git diff --check`
-- [ ] 必要なDB IntegrationはCoordinatorがR19最終Snapshotで専用`awop_test`へ実行する
+- [x] controlled clockを使った期限前／期限後のBindingとDraft lifecycle Test
+- [x] 既存のDraft lifecycle、stale拒否、Admin限定confirm、Audit／rollback回帰
+- [x] 対象Typecheck、対象ESLint
+- [x] `git diff --check`
+- [x] 必要なDB IntegrationはCoordinatorがR19最終Snapshotで専用`awop_test`へ実行する
 
 ## 実装メモ
 
@@ -63,5 +63,11 @@ R17／R18のNode identity、Evidence／coverage Parser、Schema／Migration、�
 
 ## Coordinator受入記録
 
-- [ ] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
-- [ ] 期限後の既存Draft lifecycleと、期限後の新規create拒否を確認する
+- [x] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
+- [x] 期限後の既存Draft lifecycleと、期限後の新規create拒否を確認する
+
+### Coordinator Evidence（2026-09-05）
+
+- attempt-01の`completed` Reportと`implementation-tasks/summaries/AWOP-08-04-R19/20260904T213028Z-worker-1.md`を確認し、`_collect AWOP-08-04-R19`を実行した。実差分はR19のWrite Scope内で、R18のParser／Node／Evidence境界、Schema／Migration、親Ticket、`EXECUTION_ORDER.md`に変更はない。
+- R19のcontrolled-clock Unit／Integrationと既存境界回帰を確認した。Baseline Draft lifecycle Unitは6/6、Runner binding Unitは6/6、専用`awop_test`を有効化したPersistence Integrationはfake 17＋real 3の20/20で成功した。期限後のACTIVE新規create拒否、CLAIMED Draftのedit／submit／confirm、Map／Evidence／Audit一回反映、stale／権限／Scope／rollback境界を確認した。
+- `npm run typecheck:web`、`npm run build:spikes`、R19対象5 PathのESLint、`git diff --check`が成功した。Repository-wide Full CheckとPR CIは最終R19 SnapshotのIntegration Gateへ委譲する。

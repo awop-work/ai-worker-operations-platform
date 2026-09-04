@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   createInitialAnalysis,
+  INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS,
   INITIAL_ANALYSIS_PROJECT_OPERATION,
   INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
   INITIAL_ANALYSIS_RUNNER_OPERATION,
@@ -241,6 +242,10 @@ test("rejects a missing or mismatched binding without delegation", async () => {
     {
       ...(new AnalysisBindingStub().binding as Record<string, unknown>),
       taskId: parseTaskId("task-b"),
+    },
+    {
+      ...(new AnalysisBindingStub().binding as Record<string, unknown>),
+      status: INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS,
     },
   ]) {
     const { initialAnalysis, analysisBinding, runnerDelegation } = fixture();

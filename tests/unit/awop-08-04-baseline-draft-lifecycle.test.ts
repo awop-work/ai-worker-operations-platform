@@ -134,16 +134,17 @@ class FakeRepository implements BaselineDraftRepositoryPort {
   readonly calls: string[] = [];
   readonly bindingIds: unknown[] = [];
   current = draft();
+  constructor(private readonly clock: () => Date = () => now) {}
   private historyRecord(action: BaselineDraftHistoryRecord["action"], version: number): BaselineDraftHistoryRecord {
-    return { baselineDraftHistoryId: `history-${version}`, projectId: "project-a", baselineDraftId: "draft-a", actorUserId: "member-a", action, beforeStatus: null, afterStatus: "DRAFT", beforeContent: null, afterContent: this.current.content, reason: null, draftVersion: version, createdAt: now };
+    return { baselineDraftHistoryId: `history-${version}`, projectId: "project-a", baselineDraftId: "draft-a", actorUserId: "member-a", action, beforeStatus: null, afterStatus: "DRAFT", beforeContent: null, afterContent: this.current.content, reason: null, draftVersion: version, createdAt: this.clock() };
   }
   private mutation(action: string, version: unknown): BaselineDraftMutationResult {
     assert.equal(version, this.current.version);
     this.calls.push(action);
     const before = this.current;
     const nextStatus = action === "submit" ? "SUBMITTED" : action === "confirm" ? "CONFIRMED" : "DRAFT";
-    this.current = { ...before, status: nextStatus, version: before.version + 1, updatedAt: now };
-    return { draft: this.current, history: { baselineDraftHistoryId: `history-${this.current.version}`, projectId: "project-a", baselineDraftId: "draft-a", actorUserId: "member-a", action: action === "edit" ? "EDITED" : action === "submit" ? "SUBMITTED" : "CONFIRMED", beforeStatus: before.status, afterStatus: this.current.status, beforeContent: before.content, afterContent: this.current.content, reason: null, draftVersion: this.current.version, createdAt: now } };
+    this.current = { ...before, status: nextStatus, version: before.version + 1, updatedAt: this.clock() };
+    return { draft: this.current, history: { baselineDraftHistoryId: `history-${this.current.version}`, projectId: "project-a", baselineDraftId: "draft-a", actorUserId: "member-a", action: action === "edit" ? "EDITED" : action === "submit" ? "SUBMITTED" : "CONFIRMED", beforeStatus: before.status, afterStatus: this.current.status, beforeContent: before.content, afterContent: this.current.content, reason: null, draftVersion: this.current.version, createdAt: this.clock() } };
   }
   async create(input: { analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.calls.push("create"); this.bindingIds.push(input.analysisBindingId); return { draft: this.current, history: this.historyRecord("CREATED", 0) }; }
   async edit(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("edit", input.expectedVersion); }
@@ -188,6 +189,26 @@ test("Draft lifecycle authorizes each operation and keeps confirmation Admin-onl
   assert.deepEqual(authorization.calls.map((call) => (call as { operationKey: string }).operationKey), [
     "PROJECT_VIEW", "PROJECT_VIEW", "PROJECT_VIEW", BASELINE_DRAFT_CONFIRM_OPERATION,
   ]);
+});
+
+test("Draft lifecycle forwards a claimed Draft after its review window has elapsed", async () => {
+  let currentTime = now;
+  const repository = new FakeRepository(() => new Date(currentTime.getTime()));
+  const authorization = new FakeAuthorization();
+  const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
+
+  await lifecycle.save({ ...baseInput(), content: baselineContent(), auditEvent: auditEvent("event-expired-create", "member-a") });
+  currentTime = new Date(now.getTime() + 30 * 60 * 1000);
+  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: baselineContent("Reviewed"), auditEvent: auditEvent("event-expired-edit", "member-a") });
+  await lifecycle.submit({ ...baseInput(), expectedVersion: 1, auditEvent: auditEvent("event-expired-submit", "member-a") });
+  authorization.roleKey = "PROJECT_ADMIN";
+  const confirmed = await lifecycle.confirm({ ...baseInput(), expectedVersion: 2, auditEvent: auditEvent("event-expired-confirm", "admin-a") });
+
+  assert.equal(currentTime.getTime(), now.getTime() + 30 * 60 * 1000);
+  assert.equal(confirmed.draft.status, "CONFIRMED");
+  assert.equal(confirmed.draft.updatedAt.getTime(), currentTime.getTime());
+  assert.deepEqual(repository.calls, ["create", "edit", "submit", "confirm"]);
+  assert.deepEqual(repository.bindingIds, ["binding-a", "binding-a", "binding-a", "binding-a"]);
 });
 
 test("Member and Viewer confirmation are rejected before persistence", async () => {

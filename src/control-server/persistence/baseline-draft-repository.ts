@@ -1238,7 +1238,8 @@ async function readAnalysisBindingForDraft(
   const binding = toAnalysisBindingRecord(row, prepared.projectId);
   if (
     !allowedStatuses.includes(binding.status) ||
-    binding.expiresAt.getTime() <= nowValue.getTime()
+    (binding.status === INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS &&
+      binding.expiresAt.getTime() <= nowValue.getTime())
   ) {
     return failState();
   }

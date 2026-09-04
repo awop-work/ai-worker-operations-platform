@@ -20,6 +20,7 @@ import {
   BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
   BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
   BaselineDraftRepositoryError,
+  INITIAL_ANALYSIS_BINDING_DEFAULT_TTL_MS,
   createAnalysisBindingRepository,
   createBaselineDraftRepository,
 } from "@/src/control-server/persistence/baseline-draft-repository.js";
@@ -1097,13 +1098,14 @@ function activeAnalysisBinding(
 function repository(
   database: TransactionalDraftDatabase,
   auditEventAppendPort?: AuditEventAppendPort,
+  now: () => Date = () => CREATED_AT,
 ) {
   return createBaselineDraftRepository(database.asPrismaClient(), {
     idFactory: (() => {
       let sequence = 0;
       return () => `generated-${++sequence}`;
     })(),
-    now: () => CREATED_AT,
+    now,
     ...(auditEventAppendPort === undefined ? {} : { auditEventAppendPort }),
   });
 }
@@ -1523,6 +1525,88 @@ test("initial-analysis binding requires an existing EXPLORE Task relationship", 
       error.code === ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE,
   );
   assert.equal(database.state.analysisBindings.size, 1);
+});
+
+test("an expired ACTIVE binding cannot claim a new Draft", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const expiry = new Date(
+    CREATED_AT.getTime() + INITIAL_ANALYSIS_BINDING_DEFAULT_TTL_MS,
+  );
+  const draftRepository = repository(database, audit, () => expiry);
+
+  await assert.rejects(
+    () => draftRepository.create(input()),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_STATE_CONFLICT_CODE,
+  );
+  assert.equal(database.state.analysisBindings.get(draftKey("project-a", "binding-a"))?.status, "ACTIVE");
+  assert.equal(database.state.analysisBindings.get(draftKey("project-a", "binding-a"))?.claimedAt, null);
+  assert.equal(database.state.drafts.size, 0);
+  assert.equal(database.state.histories.length, 0);
+  assert.equal(database.state.auditEvents.length, 0);
+});
+
+test("a CLAIMED binding keeps its Draft lifecycle available after expiry", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  let currentTime = CREATED_AT;
+  const draftRepository = repository(
+    database,
+    audit,
+    () => new Date(currentTime.getTime()),
+  );
+
+  await draftRepository.create(input());
+  currentTime = new Date(
+    CREATED_AT.getTime() + INITIAL_ANALYSIS_BINDING_DEFAULT_TTL_MS,
+  );
+
+  const edited = await draftRepository.edit(
+    input({
+      expectedVersion: 0,
+      content: baselineContent({ displayName: "Reviewed" }),
+      auditEvent: auditEvent("audit-expired-edit", "analyst-a"),
+    }),
+  );
+  const submitted = await draftRepository.submit(
+    input({
+      expectedVersion: edited.draft.version,
+      auditEvent: auditEvent("audit-expired-submit", "analyst-a"),
+    }),
+  );
+  const confirmed = await draftRepository.confirm(
+    input({
+      actorUserId: "admin-a",
+      expectedVersion: submitted.draft.version,
+      auditEvent: auditEvent("audit-expired-confirm", "admin-a"),
+    }),
+  );
+
+  assert.equal(confirmed.draft.status, "CONFIRMED");
+  assert.equal(confirmed.draft.confirmedByUserId, "admin-a");
+  assert.equal(database.state.analysisBindings.get(draftKey("project-a", "binding-a"))?.status, "CLAIMED");
+  assert.equal(
+    (
+      database.state.analysisBindings.get(draftKey("project-a", "binding-a"))
+        ?.expiresAt as Date
+    ).getTime(),
+    CREATED_AT.getTime() + INITIAL_ANALYSIS_BINDING_DEFAULT_TTL_MS,
+  );
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 1);
+  assert.equal(database.state.mapVersions.size, 1);
+  assert.equal(database.state.evidence.size, 1);
+  assert.equal(database.state.histories.length, 4);
+  assert.equal(database.state.auditEvents.length, 5);
+  assert.equal(
+    database.state.auditEvents.filter(
+      (event) =>
+        (event.safeMetadata as Record<string, unknown> | undefined)?.mapAction ===
+        "BASELINE_VERSION_UPDATE",
+    ).length,
+    1,
+  );
 });
 
 test("Draft binding, lifecycle Audit, and confirm atomically publish the Baseline Map", async () => {
