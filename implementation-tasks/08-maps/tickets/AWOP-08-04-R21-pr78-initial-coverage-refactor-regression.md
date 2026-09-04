@@ -27,11 +27,11 @@ Group ID、Integration target、Group BranchはR9〜R20と同じ`AWOP-08-04-PR78
 
 ## 対象
 
-- [ ] INITIAL時に`analysisScope.kind=REPOSITORY`であること、scope path集合がGit Tree Entry集合と完全一致することを検証する
-- [ ] `gitTree`のcommit／tree identity、directories／filesの型別partition、重複、集合一致を検証する
-- [ ] INITIALのchange proposalが各Tree Entryと一致する`ADD` proposalで完全被覆され、`previousPath`やmetadata不一致を拒否することを復元する
-- [ ] unsupported／unconfirmed項目のpath重複・対象Entry種別・存在整合を検証する
-- [ ] R18の既存TestとIncremental MapChangeSetDraft／transport contractを回帰させず、分割後の公開Facadeを維持する
+- [x] INITIAL時に`analysisScope.kind=REPOSITORY`であること、scope path集合がGit Tree Entry集合と完全一致することを検証する
+- [x] `gitTree`のcommit／tree identity、directories／filesの型別partition、重複、集合一致を検証する
+- [x] INITIALのchange proposalが各Tree Entryと一致する`ADD` proposalで完全被覆され、`previousPath`やmetadata不一致を拒否することを復元する
+- [x] unsupported／unconfirmed項目のpath重複・対象Entry種別・存在整合を検証する
+- [x] R18の既存TestとIncremental MapChangeSetDraft／transport contractを回帰させず、分割後の公開Facadeを維持する
 
 ## 対象外
 
@@ -43,20 +43,20 @@ Group ID、Integration target、Group BranchはR9〜R20と同じ`AWOP-08-04-PR78
 
 ## 受け入れ条件
 
-- [ ] R18の既存`validates the complete Generic Analyzer INITIAL tree before transport`が、partial scope、partial Git Tree、partial change proposalを拒否して成功する
-- [ ] INITIALのscope／Tree／partition／proposal／unsupported／unconfirmed coverage不変条件が、分割前と同じfail-closed境界で維持される
-- [ ] Incremental transport、privacy／raw source拒否、既存のAnalyzer／Draft contractを回帰させない
-- [ ] 実差分がWrite Scope内に限定され、Schema／Migration、他のProduct code、既存Testの期待値変更がない
-- [ ] Ticket固有のUnit／Build／Typecheck／Lint、`git diff --check`が成功する
+- [x] R18の既存`validates the complete Generic Analyzer INITIAL tree before transport`が、partial scope、partial Git Tree、partial change proposalを拒否して成功する
+- [x] INITIALのscope／Tree／partition／proposal／unsupported／unconfirmed coverage不変条件が、分割前と同じfail-closed境界で維持される
+- [x] Incremental transport、privacy／raw source拒否、既存のAnalyzer／Draft contractを回帰させない
+- [x] 実差分がWrite Scope内に限定され、Schema／Migration、他のProduct code、既存Testの期待値変更がない
+- [x] Ticket固有のUnit／Build／Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run build:spikes`
-- [ ] `node --test dist/spikes/tests/unit/awop-08-04-initial-baseline-contract.test.js`
-- [ ] `npm run typecheck:runner`
-- [ ] `npm run typecheck:spikes`
-- [ ] 対象Parser／R18関連Unit TestのESLint
-- [ ] `git diff --check`
+- [x] `npm run build:spikes`
+- [x] `node --test dist/spikes/tests/unit/awop-08-04-initial-baseline-contract.test.js`
+- [x] `npm run typecheck:runner`
+- [x] `npm run typecheck:spikes`
+- [x] 対象Parser／R18関連Unit TestのESLint
+- [x] `git diff --check`
 - [ ] R21受入後のRepository-wide `npm run check`はCoordinatorが最終Snapshotで一度実行する
 
 ## 実装メモ
@@ -65,6 +65,6 @@ Group ID、Integration target、Group BranchはR9〜R20と同じ`AWOP-08-04-PR78
 
 ## Coordinator受入記録
 
-- [ ] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
-- [ ] R18のINITIAL coverage不変性とIncremental contract維持を確認する
+- [x] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
+- [x] R18のINITIAL coverage不変性とIncremental contract維持を確認する
 - [ ] R21受入後にRepository-wide `npm run check`を実行し、PR #78のCI再実行へ反映する
