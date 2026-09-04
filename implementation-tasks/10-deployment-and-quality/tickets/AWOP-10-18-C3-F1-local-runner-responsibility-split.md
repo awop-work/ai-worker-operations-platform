@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-F1: Local Runner責務分割
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：2人日
 - 親チケット：AWOP-10-18
