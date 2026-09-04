@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-R2: Draft入力Parserの責務分割
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P2
 - 見積もり：1.5人日
 - 親チケット：AWOP-10-18
@@ -23,11 +23,11 @@
 
 ## 対象
 
-- [ ] Draft payloadのnode／edge／evidence／unsupported／unconfirmed parserと、transport result message／scope parserを別責務Moduleへ分ける
-- [ ] 既存の`parseMapChangeSetDraftPayload`、`validateMapChangeSetDraftPayload`、`normalizeMapChangeSetDraftPayload`、`normalizeChangeSetDraftIngressInput`、`validateChangeSetDraftIngressInput`、`parseChangeSetDraftIngressInput`の公開入口と型を維持する
-- [ ] `unknown`入力のallowlist、型・長さ・path・scope・Digest・MapVersion・privacy制約、拒否時のError契約を変更しない
-- [ ] 既存Caller、Facade、Testの実行経路を維持し、抽出した内部Moduleを直接の新規公開APIにしない
-- [ ] 重複parser、単なるimport-only入口、不要な再Export、将来用の抽象化を追加しない
+- [x] Draft payloadのnode／edge／evidence／unsupported／unconfirmed parserと、transport result message／scope parserを別責務Moduleへ分ける
+- [x] 既存の`parseMapChangeSetDraftPayload`、`validateMapChangeSetDraftPayload`、`normalizeMapChangeSetDraftPayload`、`normalizeChangeSetDraftIngressInput`、`validateChangeSetDraftIngressInput`、`parseChangeSetDraftIngressInput`の公開入口と型を維持する
+- [x] `unknown`入力のallowlist、型・長さ・path・scope・Digest・MapVersion・privacy制約、拒否時のError契約を変更しない
+- [x] 既存Caller、Facade、Testの実行経路を維持し、抽出した内部Moduleを直接の新規公開APIにしない
+- [x] 重複parser、単なるimport-only入口、不要な再Export、将来用の抽象化を追加しない
 
 ## 対象外
 
@@ -38,20 +38,20 @@
 
 ## 受け入れ条件
 
-- [ ] payload parserとmessage／scope parserが責務別の内部Moduleに分かれ、元のFacadeが公開入口として残っている
-- [ ] 既存の全公開aliasと既存Callerが解決し、重複定義・循環依存・不要な再Exportがない
-- [ ] allowlist、scope、digest、map version、privacy／fullDiff拒否、Error codeとfield契約が分割前後で維持される
-- [ ] 対象Testのcase、assertion、Test name、fixture境界が意味を変えずに維持される
-- [ ] Write Scope外のSource／Test／設定／Document／Migration／Package差分がない
-- [ ] Summaryに責務境界、公開入口維持、変更File、局所Validation、未分割理由を記録する
+- [x] payload parserとmessage／scope parserが責務別の内部Moduleに分かれ、元のFacadeが公開入口として残っている
+- [x] 既存の全公開aliasと既存Callerが解決し、重複定義・循環依存・不要な再Exportがない
+- [x] allowlist、scope、digest、map version、privacy／fullDiff拒否、Error codeとfield契約が分割前後で維持される
+- [x] 対象Testのcase、assertion、Test name、fixture境界が意味を変えずに維持される
+- [x] Write Scope外のSource／Test／設定／Document／Migration／Package差分がない
+- [x] Summaryに責務境界、公開入口維持、変更File、局所Validation、未分割理由を記録する
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] `npm run typecheck:spikes`
-- [ ] Draft／Analyzerの関連compiled Unit／Integration Test
-- [ ] 対象FileのESLint
-- [ ] `git diff --check`
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm run typecheck:spikes`
+- [x] Draft／Analyzerの関連compiled Unit／Integration Test
+- [x] 対象FileのESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -64,3 +64,11 @@
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 起点Ticket：`AWOP-10-18-C3-R1`
 - 起点Evidence：`change-set-draft-ingress-input.ts`にpayload parserとmessage／scope parserが同居することを再監査で確認した。C3-R1の監査中は実装せず、本Ticketへ分離した。
+
+## Coordinator受入確認
+
+- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R2/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-R2/20260904T062740Z-worker-1.md`を確認し、`_collect AWOP-10-18-C3-R2`を実行した。
+- Reportの変更Pathは本TicketのSource 3件とSummaryだけであり、R3のD3 Source、Test、requirements、Schema、Migration、Package、runtimeへの変更はない。
+- `change-set-draft-ingress-input.ts`を入力形式選択・scope照合のFacadeへ縮小し、payload parserを688行、message／scope parserを194行の責務別内部Moduleへ移した。既存Facadeの公開入口とaliasは維持し、内部相互利用に必要なExport以外の新規公開APIは追加していない。
+- allowlist、unknown入力検証、path／Digest／MapVersion、Project／Repository／Task／Evidence scope、privacy／fullDiff拒否、Error code／field契約、既存CallerとTest discoveryを確認した。対象Testのassertion、name、fixture、意味は変更されていない。
+- Worker Validation：`npm run typecheck:repository-remaining`、`npm run typecheck:spikes`、関連compiled Unit 10 pass、Analyzer ingress 6 pass・DB opt-in 4 skip、対象ESLint、`git diff --check`が成功した。DB skipとRepository-wide Full Checkは既存Gate／Integration Gateへ委譲する。
