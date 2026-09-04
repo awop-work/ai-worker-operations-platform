@@ -52,7 +52,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-F1](./AWOP-10-18-C3-F1-local-runner-responsibility-split.md) | Local Runner責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F2](./AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | Invite／Request責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | DONE |
-| [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | BACKLOG |
+| [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | IN_PROGRESS |
 
 ## Coordinator実行記録
 
