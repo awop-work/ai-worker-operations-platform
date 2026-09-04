@@ -37,7 +37,7 @@ function baselineDraft(): DraftInput {
     analyzerVersion: "1.0.0",
     analysisMode: "INITIAL",
     baseCommitSha: "base-commit",
-    targetCommitSha: "target-commit",
+    targetCommitSha: "base-commit",
     gitTreeSha: "tree-sha",
     analysisScope: {
       mode: "INITIAL",
@@ -87,7 +87,7 @@ function baselineDraft(): DraftInput {
           analyzerVersion: "1.0.0",
           analysisMode: "INITIAL",
           baseCommitSha: "base-commit",
-          targetCommitSha: "target-commit",
+          targetCommitSha: "base-commit",
           gitTreeSha: "tree-sha",
           analyzedPathCount: 2,
           changeCount: 2,
@@ -172,10 +172,10 @@ function initialAnalyzerResult(): GenericAnalyzerResult {
       paths: ["src", "src/index.ts"],
     },
     baseCommitSha: "a".repeat(40),
-    targetCommitSha: "b".repeat(40),
+    targetCommitSha: "a".repeat(40),
     gitTreeSha: "c".repeat(40),
     gitTree: {
-      commitSha: "b".repeat(40),
+      commitSha: "a".repeat(40),
       treeSha: "c".repeat(40),
       entries: [
         {
@@ -231,6 +231,58 @@ function initialAnalyzerResult(): GenericAnalyzerResult {
   };
 }
 
+function emptyInitialAnalyzerResult(): GenericAnalyzerResult {
+  const commitSha = "e".repeat(40);
+  const treeSha = "f".repeat(40);
+  const result = initialAnalyzerResult();
+  return {
+    ...result,
+    analysisScope: {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: [],
+    },
+    baseCommitSha: commitSha,
+    targetCommitSha: commitSha,
+    gitTreeSha: treeSha,
+    gitTree: {
+      commitSha,
+      treeSha,
+      entries: [],
+    },
+    directories: [],
+    files: [],
+    changeProposals: [],
+  };
+}
+
+function emptyBaselineDraft(): DraftInput {
+  const draft = baselineDraft();
+  const commitSha = "empty-commit";
+  return {
+    ...draft,
+    baseCommitSha: commitSha,
+    targetCommitSha: commitSha,
+    analysisScope: {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: [],
+    },
+    nodes: [],
+    edges: [],
+    evidence: draft.evidence.map((item: Record<string, unknown>) => ({
+      ...item,
+      summary: {
+        ...(item.summary as Record<string, unknown>),
+        baseCommitSha: commitSha,
+        targetCommitSha: commitSha,
+        analyzedPathCount: 0,
+        changeCount: 0,
+      },
+    })),
+  };
+}
+
 function assertBaselineRejected(value: unknown): void {
   assert.throws(
     () => parseBaselineMapDraft(value, "project-a"),
@@ -261,6 +313,59 @@ test("accepts an INITIAL repository-wide ADD-only baseline", () => {
   );
   assert.deepEqual(parsed.edges.map(({ operation }) => operation), ["ADD"]);
   assert.equal("previousPath" in parsed.nodes[0]!, false);
+});
+
+test("accepts an empty INITIAL repository through Runner and Draft parsing", () => {
+  const payload = createAnalyzerDraftTransportPayload(
+    emptyInitialAnalyzerResult(),
+    {
+      projectId: "project-a",
+      repositoryId: "repository-a",
+      taskId: "task-a",
+    },
+  );
+  const parsed = parseBaselineMapDraft(payload, "project-a");
+
+  assert.deepEqual(parsed.analysisScope.paths, []);
+  assert.equal(parsed.nodes.length, 0);
+  assert.equal(parsed.edges.length, 0);
+  assert.equal(parsed.evidence[0]?.summary.analyzedPathCount, 0);
+  assert.equal(parsed.evidence[0]?.summary.changeCount, 0);
+
+  const emptyDraft = parseBaselineMapDraft(emptyBaselineDraft(), "project-a");
+  assert.equal(emptyDraft.nodes.length, 0);
+  assert.equal(emptyDraft.edges.length, 0);
+});
+
+test("rejects mixed INITIAL commit identities at both parser boundaries", () => {
+  const result = initialAnalyzerResult();
+  assertTransportRejected({
+    ...result,
+    baseCommitSha: "a".repeat(40),
+    targetCommitSha: "b".repeat(40),
+    gitTree: { ...result.gitTree, commitSha: "b".repeat(40) },
+  });
+
+  const draft = baselineDraft();
+  assertBaselineRejected({
+    ...draft,
+    targetCommitSha: "target-commit",
+    evidence: draft.evidence.map((item: Record<string, unknown>) => ({
+      ...item,
+      summary: {
+        ...(item.summary as Record<string, unknown>),
+        targetCommitSha: "target-commit",
+      },
+    })),
+  });
+});
+
+test("rejects an INITIAL Git Tree whose commit differs from the target", () => {
+  const result = emptyInitialAnalyzerResult();
+  assertTransportRejected({
+    ...result,
+    gitTree: { ...result.gitTree, commitSha: "a".repeat(40) },
+  });
 });
 
 test("rejects CHANGED_PATHS for an INITIAL baseline", () => {

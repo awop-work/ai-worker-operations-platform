@@ -1,6 +1,6 @@
 # AWOP-08-04-R22: PR #78 INITIAL commit同一性と空Repository対応
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2.5人日
 - 種別：PRレビュー追補
@@ -31,11 +31,11 @@ R21の既存coverage不変条件、Generic Analyzerの意味解析、増分Draft
 
 ## 対象
 
-- [ ] INITIALでは`targetCommitSha === baseCommitSha === AnalysisBinding.baseCommitSha`を要求し、`gitTree.commitSha`も同じ値であることをRunnerとControl Serverの両方で検証する
-- [ ] A/B Commitが混在するDraftを、Binding claim、Draft／History、Map／Evidence／Auditの副作用前に拒否する
-- [ ] Git Treeが空の場合も、`analysisScope.paths`、directories／files、change proposals、Node／Edgeが空のINITIALを有効な入力として扱う。ただし解析Evidenceは既存のTask-bound契約を維持する
-- [ ] 空RepositoryのMapVersion、Evidence、Project-global Version進行、後続Repositoryのcarry-forwardを破綻させない
-- [ ] 上記の受理系・否定系をUnit／Integration Testで固定する
+- [x] INITIALでは`targetCommitSha === baseCommitSha === AnalysisBinding.baseCommitSha`を要求し、`gitTree.commitSha`も同じ値であることをRunnerとControl Serverの両方で検証する
+- [x] A/B Commitが混在するDraftを、Binding claim、Draft／History、Map／Evidence／Auditの副作用前に拒否する
+- [x] Git Treeが空の場合も、`analysisScope.paths`、directories／files、change proposals、Node／Edgeが空のINITIALを有効な入力として扱う。ただし解析Evidenceは既存のTask-bound契約を維持する
+- [x] 空RepositoryのMapVersion、Evidence、Project-global Version進行、後続Repositoryのcarry-forwardを破綻させない
+- [x] 上記の受理系・否定系をUnit／Integration Testで固定する
 
 ## 対象外
 
@@ -47,22 +47,22 @@ R21の既存coverage不変条件、Generic Analyzerの意味解析、増分Draft
 
 ## 受け入れ条件
 
-- [ ] INITIALのbase、target、Git Tree commitがBindingの基準Commitと一致しない入力を、create／edit／submit／confirmの各該当経路で副作用なく拒否する
-- [ ] 有効なINITIALでは`targetCommitSha`と`baseCommitSha`が同一であり、Evidence summaryにも同じ検証済みmetadataが保存される
-- [ ] 空Git RepositoryのINITIAL DraftをParser、Draft lifecycle、confirmまで通過させ、Node／Edge 0件のMapVersionとEvidenceを作成できる
-- [ ] 空Repositoryを含むProjectで別Repositoryのconfirmとcarry-forwardを実行しても、既存のVersion／Repository境界を壊さない
-- [ ] 実差分がWrite Scope内に限定され、R18／R21の非空Repository coverageとIncremental contractを回帰させない
-- [ ] Ticket固有のUnit／Integration、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] INITIALのbase、target、Git Tree commitがBindingの基準Commitと一致しない入力を、create／edit／submit／confirmの各該当経路で副作用なく拒否する
+- [x] 有効なINITIALでは`targetCommitSha`と`baseCommitSha`が同一であり、Evidence summaryにも同じ検証済みmetadataが保存される
+- [x] 空Git RepositoryのINITIAL DraftをParser、Draft lifecycle、confirmまで通過させ、Node／Edge 0件のMapVersionとEvidenceを作成できる
+- [x] 空Repositoryを含むProjectで別Repositoryのconfirmとcarry-forwardを実行しても、既存のVersion／Repository境界を壊さない
+- [x] 実差分がWrite Scope内に限定され、R18／R21の非空Repository coverageとIncremental contractを回帰させない
+- [x] Ticket固有のUnit／Integration、対象Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] INITIAL base／target／Git TreeのA/B不一致、Evidence改変、副作用なし拒否のFocused Unit Test
-- [ ] 空RepositoryのDraft作成・提出・confirmと、空MapのDB／Transaction Integration Test
-- [ ] R18／R21の非空Repository coverage、Incremental transport回帰
-- [ ] `npm run build:spikes`
-- [ ] `npm run typecheck:runner`、`npm run typecheck:web`（変更範囲に応じて）
-- [ ] 対象ESLint
-- [ ] `git diff --check`
+- [x] INITIAL base／target／Git TreeのA/B不一致、Evidence改変、副作用なし拒否のFocused Unit Test
+- [x] 空RepositoryのDraft作成・提出・confirmと、空MapのDB／Transaction Integration Test
+- [x] R18／R21の非空Repository coverage、Incremental transport回帰
+- [x] `npm run build:spikes`
+- [x] `npm run typecheck:runner`、`npm run typecheck:web`（変更範囲に応じて）
+- [x] 対象ESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 

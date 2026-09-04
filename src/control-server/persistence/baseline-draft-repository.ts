@@ -2078,7 +2078,6 @@ async function readCurrentRepositoryMapSnapshots(
     const edges = edgeRows.map((edgeRow) =>
       parseCurrentMapEdgeSnapshot(edgeRow, projectId, version.mapVersionId),
     );
-    if (nodes.length === 0) return failInvariant();
     const edgeKeys = new Set<string>();
     for (const edge of edges) {
       if (!nodeIds.has(edge.sourceNodeId) || !nodeIds.has(edge.targetNodeId)) {
@@ -2144,6 +2143,7 @@ function assertContentMatchesSnapshot(
   if (
     content.repositoryId !== snapshot.repositoryId ||
     content.baseCommitSha !== snapshot.baseCommitSha ||
+    content.targetCommitSha !== snapshot.baseCommitSha ||
     (content.baseMapVersionId ?? null) !== snapshot.baseMapVersionId
   ) {
     return failVersion();

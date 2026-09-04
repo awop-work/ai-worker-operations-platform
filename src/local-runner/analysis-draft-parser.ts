@@ -449,9 +449,9 @@ function assertInitialAnalyzerCoverage(result: ParsedAnalyzerResult): void {
   }
   const { gitTree, directories, files } = result;
   if (
+    result.baseCommitSha !== result.targetCommitSha ||
     gitTree.commitSha !== result.targetCommitSha ||
-    gitTree.treeSha !== result.gitTreeSha ||
-    gitTree.entries.length === 0
+    gitTree.treeSha !== result.gitTreeSha
   ) {
     return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
   }

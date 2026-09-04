@@ -1,6 +1,6 @@
 # AWOP-08-04-R23: PR #78 unreadable File Nodeと未確認事項の分離
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：1.5人日
 - 種別：PRレビュー追補

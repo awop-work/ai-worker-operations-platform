@@ -6,7 +6,11 @@ import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import type { Prisma, PrismaClient as PrismaClientType } from "@prisma/client";
 
-import type { AuditEventAppendInput } from "@/src/control-server/audit/audit-event-contract.js";
+import type {
+  AuditEventAppendInput,
+  AuditEventAppendPort,
+  AuditEventRecord,
+} from "@/src/control-server/audit/audit-event-contract.js";
 
 import {
   createInitialAnalysis,
@@ -16,6 +20,8 @@ import {
   type InitialAnalysisBindingRecord,
   type InitialAnalysisStartInput,
 } from "@/src/control-server/analysis/initial-analysis.js";
+import { createAnalyzerDraftTransportPayload } from "@/src/local-runner/analysis-draft-transport.js";
+import { createBaselineDraftRepository } from "@/src/control-server/persistence/baseline-draft-repository.js";
 import {
   ProjectRepository,
   type ProjectCreateInput,
@@ -366,6 +372,514 @@ class ProjectCreationIntegrationDatabase {
   asPrismaClient(): PrismaClient {
     return this as unknown as PrismaClient;
   }
+}
+
+type EmptyBaselineRow = Record<string, unknown>;
+
+type EmptyBaselineState = {
+  repository: EmptyBaselineRow;
+  secondaryRepository?: EmptyBaselineRow;
+  task: EmptyBaselineRow;
+  taskRepository: EmptyBaselineRow;
+  runner: EmptyBaselineRow;
+  runnerBinding: EmptyBaselineRow;
+  repositoryRunnerBinding: EmptyBaselineRow;
+  membership: EmptyBaselineRow;
+  analysisBinding: EmptyBaselineRow;
+  mapRoot: EmptyBaselineRow;
+  draft: EmptyBaselineRow | undefined;
+  histories: EmptyBaselineRow[];
+  mapVersions: EmptyBaselineRow[];
+  mapNodes: EmptyBaselineRow[];
+  mapVersionNodes: EmptyBaselineRow[];
+  mapEdges: EmptyBaselineRow[];
+  evidence: EmptyBaselineRow[];
+};
+
+function cloneEmptyBaselineRow(row: EmptyBaselineRow): EmptyBaselineRow {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      value instanceof Date ? new Date(value.getTime()) :
+        Array.isArray(value) ? value.slice() : value,
+    ]),
+  );
+}
+
+function cloneEmptyBaselineState(
+  state: EmptyBaselineState,
+): EmptyBaselineState {
+  return {
+    repository: cloneEmptyBaselineRow(state.repository),
+    ...(state.secondaryRepository === undefined
+      ? {}
+      : { secondaryRepository: cloneEmptyBaselineRow(state.secondaryRepository) }),
+    task: cloneEmptyBaselineRow(state.task),
+    taskRepository: cloneEmptyBaselineRow(state.taskRepository),
+    runner: cloneEmptyBaselineRow(state.runner),
+    runnerBinding: cloneEmptyBaselineRow(state.runnerBinding),
+    repositoryRunnerBinding: cloneEmptyBaselineRow(state.repositoryRunnerBinding),
+    membership: cloneEmptyBaselineRow(state.membership),
+    analysisBinding: cloneEmptyBaselineRow(state.analysisBinding),
+    mapRoot: cloneEmptyBaselineRow(state.mapRoot),
+    draft: state.draft === undefined ? undefined : cloneEmptyBaselineRow(state.draft),
+    histories: state.histories.map(cloneEmptyBaselineRow),
+    mapVersions: state.mapVersions.map(cloneEmptyBaselineRow),
+    mapNodes: state.mapNodes.map(cloneEmptyBaselineRow),
+    mapVersionNodes: state.mapVersionNodes.map(cloneEmptyBaselineRow),
+    mapEdges: state.mapEdges.map(cloneEmptyBaselineRow),
+    evidence: state.evidence.map(cloneEmptyBaselineRow),
+  };
+}
+
+function matchesEmptyBaselineWhere(
+  row: EmptyBaselineRow,
+  where: Record<string, unknown>,
+): boolean {
+  return Object.entries(where).every(([key, value]) => row[key] === value);
+}
+
+function createEmptyBaselineDelegates(
+  state: EmptyBaselineState,
+): Record<string, unknown> {
+  const currentMapVersion = (where: Record<string, unknown>) => {
+    const rows = state.mapVersions.filter((row) =>
+      matchesEmptyBaselineWhere(row, where),
+    );
+    rows.sort(
+      (left, right) =>
+        Number(right.versionNumber) - Number(left.versionNumber) ||
+        String(left.mapVersionId).localeCompare(String(right.mapVersionId)),
+    );
+    return rows[0] === undefined ? null : cloneEmptyBaselineRow(rows[0]);
+  };
+
+  return {
+    repository: {
+      findUnique: async (args: { where?: Record<string, unknown> } = {}) => {
+        const composite = args.where?.projectId_repositoryId;
+        const repositoryId =
+          typeof composite === "object" &&
+          composite !== null &&
+          !Array.isArray(composite)
+            ? (composite as Record<string, unknown>).repositoryId
+            : undefined;
+        const secondary = state.secondaryRepository;
+        const row =
+          secondary !== undefined && repositoryId === secondary.repositoryId
+            ? secondary
+            : state.repository;
+        return cloneEmptyBaselineRow(row);
+      },
+    },
+    task: {
+      findUnique: async () => cloneEmptyBaselineRow(state.task),
+    },
+    taskRepository: {
+      findUnique: async () => cloneEmptyBaselineRow(state.taskRepository),
+    },
+    runner: {
+      findUnique: async () => cloneEmptyBaselineRow(state.runner),
+    },
+    runnerBinding: {
+      findUnique: async () => cloneEmptyBaselineRow(state.runnerBinding),
+    },
+    repositoryRunnerBinding: {
+      findUnique: async () => cloneEmptyBaselineRow(state.repositoryRunnerBinding),
+    },
+    membership: {
+      findUnique: async () => cloneEmptyBaselineRow(state.membership),
+    },
+    analysisBinding: {
+      findUnique: async () => cloneEmptyBaselineRow(state.analysisBinding),
+      updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        if (state.analysisBinding.status !== args.where.status) return { count: 0 };
+        state.analysisBinding = {
+          ...state.analysisBinding,
+          ...args.data,
+          version: Number(state.analysisBinding.version) + 1,
+        };
+        return { count: 1 };
+      },
+    },
+    mapRoot: {
+      findUnique: async () => cloneEmptyBaselineRow(state.mapRoot),
+      updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        if (!matchesEmptyBaselineWhere(state.mapRoot, args.where)) return { count: 0 };
+        state.mapRoot = { ...state.mapRoot, ...args.data };
+        return { count: 1 };
+      },
+    },
+    mapVersion: {
+      findFirst: async (args: { where: Record<string, unknown> }) =>
+        currentMapVersion(args.where),
+      findMany: async (args: { where: Record<string, unknown> }) =>
+        state.mapVersions
+          .filter((row) => matchesEmptyBaselineWhere(row, args.where))
+          .map(cloneEmptyBaselineRow),
+      updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        const index = state.mapVersions.findIndex((row) =>
+          matchesEmptyBaselineWhere(row, args.where),
+        );
+        if (index < 0) return { count: 0 };
+        const current = state.mapVersions[index];
+        if (current === undefined) return { count: 0 };
+        state.mapVersions[index] = { ...current, ...args.data };
+        return { count: 1 };
+      },
+      create: async (args: { data: Record<string, unknown> }) => {
+        const row = cloneEmptyBaselineRow(args.data);
+        state.mapVersions.push(row);
+        return row;
+      },
+    },
+    mapNode: {
+      findUnique: async () => null,
+      create: async (args: { data: Record<string, unknown> }) => {
+        const row = cloneEmptyBaselineRow(args.data);
+        state.mapNodes.push(row);
+        return row;
+      },
+    },
+    mapVersionNode: {
+      findMany: async (args: { where: Record<string, unknown> }) =>
+        state.mapVersionNodes
+          .filter((row) => matchesEmptyBaselineWhere(row, args.where))
+          .map(cloneEmptyBaselineRow),
+      create: async (args: { data: Record<string, unknown> }) => {
+        const row = cloneEmptyBaselineRow(args.data);
+        state.mapVersionNodes.push(row);
+        return row;
+      },
+    },
+    mapEdge: {
+      findMany: async (args: { where: Record<string, unknown> }) =>
+        state.mapEdges
+          .filter((row) => matchesEmptyBaselineWhere(row, args.where))
+          .map(cloneEmptyBaselineRow),
+      create: async (args: { data: Record<string, unknown> }) => {
+        const row = cloneEmptyBaselineRow(args.data);
+        state.mapEdges.push(row);
+        return row;
+      },
+    },
+    evidence: {
+      create: async (args: { data: Record<string, unknown> }) => {
+        const row = cloneEmptyBaselineRow(args.data);
+        state.evidence.push(row);
+        return row;
+      },
+    },
+    baselineDraft: {
+      create: async (args: { data: Record<string, unknown> }) => {
+        if (state.draft !== undefined) throw { code: "P2002" };
+        state.draft = cloneEmptyBaselineRow(args.data);
+        return cloneEmptyBaselineRow(state.draft);
+      },
+      findFirst: async () =>
+        state.draft === undefined ? null : cloneEmptyBaselineRow(state.draft),
+      updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        if (
+          state.draft === undefined ||
+          !matchesEmptyBaselineWhere(state.draft, args.where)
+        ) {
+          return { count: 0 };
+        }
+        state.draft = {
+          ...state.draft,
+          ...args.data,
+          version: Number(state.draft.version) + 1,
+        };
+        return { count: 1 };
+      },
+    },
+    baselineDraftHistory: {
+      create: async (args: { data: Record<string, unknown> }) => {
+        const row = cloneEmptyBaselineRow(args.data);
+        state.histories.push(row);
+        return row;
+      },
+      findMany: async () => state.histories.map(cloneEmptyBaselineRow),
+    },
+  };
+}
+
+class EmptyBaselineIntegrationTransaction {
+  private readonly delegates: Record<string, unknown>;
+
+  constructor(public readonly state: EmptyBaselineState) {
+    this.delegates = createEmptyBaselineDelegates(state);
+  }
+
+  get repository(): unknown { return this.delegates.repository; }
+  get task(): unknown { return this.delegates.task; }
+  get taskRepository(): unknown { return this.delegates.taskRepository; }
+  get runner(): unknown { return this.delegates.runner; }
+  get runnerBinding(): unknown { return this.delegates.runnerBinding; }
+  get repositoryRunnerBinding(): unknown { return this.delegates.repositoryRunnerBinding; }
+  get membership(): unknown { return this.delegates.membership; }
+  get analysisBinding(): unknown { return this.delegates.analysisBinding; }
+  get mapRoot(): unknown { return this.delegates.mapRoot; }
+  get mapVersion(): unknown { return this.delegates.mapVersion; }
+  get mapNode(): unknown { return this.delegates.mapNode; }
+  get mapVersionNode(): unknown { return this.delegates.mapVersionNode; }
+  get mapEdge(): unknown { return this.delegates.mapEdge; }
+  get evidence(): unknown { return this.delegates.evidence; }
+  get baselineDraft(): unknown { return this.delegates.baselineDraft; }
+  get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
+
+  asTransaction(): Prisma.TransactionClient {
+    return this as unknown as Prisma.TransactionClient;
+  }
+}
+
+class EmptyBaselineIntegrationDatabase {
+  state: EmptyBaselineState;
+  private delegates: Record<string, unknown>;
+
+  constructor(state: EmptyBaselineState = createEmptyBaselineState()) {
+    this.state = state;
+    this.delegates = createEmptyBaselineDelegates(state);
+  }
+
+  get repository(): unknown { return this.delegates.repository; }
+  get task(): unknown { return this.delegates.task; }
+  get taskRepository(): unknown { return this.delegates.taskRepository; }
+  get runner(): unknown { return this.delegates.runner; }
+  get runnerBinding(): unknown { return this.delegates.runnerBinding; }
+  get repositoryRunnerBinding(): unknown { return this.delegates.repositoryRunnerBinding; }
+  get membership(): unknown { return this.delegates.membership; }
+  get analysisBinding(): unknown { return this.delegates.analysisBinding; }
+  get mapRoot(): unknown { return this.delegates.mapRoot; }
+  get mapVersion(): unknown { return this.delegates.mapVersion; }
+  get mapNode(): unknown { return this.delegates.mapNode; }
+  get mapVersionNode(): unknown { return this.delegates.mapVersionNode; }
+  get mapEdge(): unknown { return this.delegates.mapEdge; }
+  get evidence(): unknown { return this.delegates.evidence; }
+  get baselineDraft(): unknown { return this.delegates.baselineDraft; }
+  get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
+
+  async $transaction<T>(
+    callback: (transaction: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    const transaction = new EmptyBaselineIntegrationTransaction(
+      cloneEmptyBaselineState(this.state),
+    );
+    const result = await callback(transaction.asTransaction());
+    this.state = transaction.state;
+    this.delegates = createEmptyBaselineDelegates(this.state);
+    return result;
+  }
+
+  asPrismaClient(): PrismaClient {
+    return this as unknown as PrismaClient;
+  }
+}
+
+function createEmptyBaselineState(): EmptyBaselineState {
+  const commitSha = "a".repeat(40);
+  return {
+    repository: {
+      projectId: "project-a",
+      repositoryId: "repository-a",
+      currentCommitSha: commitSha,
+      status: "ACTIVE",
+    },
+    task: {
+      projectId: "project-a",
+      taskId: TASK_ID,
+      taskKind: "EXPLORE",
+    },
+    taskRepository: {
+      projectId: "project-a",
+      taskId: TASK_ID,
+      repositoryId: "repository-a",
+    },
+    runner: {
+      runnerId: "runner-a",
+      ownerUserId: "analyst-a",
+      status: "AVAILABLE",
+    },
+    runnerBinding: {
+      projectId: "project-a",
+      runnerId: "runner-a",
+      status: "ACTIVE",
+    },
+    repositoryRunnerBinding: {
+      projectId: "project-a",
+      repositoryId: "repository-a",
+      runnerId: "runner-a",
+      status: "ALLOWED",
+    },
+    membership: {
+      projectId: "project-a",
+      userId: "analyst-a",
+      status: "ACTIVE",
+      leftAt: null,
+    },
+    analysisBinding: {
+      analysisBindingId: "analysis-binding-empty",
+      projectId: "project-a",
+      repositoryId: "repository-a",
+      taskId: TASK_ID,
+      runnerId: "runner-a",
+      analystUserId: "analyst-a",
+      analysisMode: "INITIAL",
+      capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+      baseCommitSha: commitSha,
+      baseMapVersionId: null,
+      baseMapRootVersion: 0,
+      baseSourceDigest: null,
+      status: "ACTIVE",
+      issuedAt: CREATED_AT,
+      expiresAt: new Date(CREATED_AT.getTime() + 30 * 60 * 1000),
+      claimedAt: null,
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+    mapRoot: {
+      projectId: "project-a",
+      versionNumber: 0,
+      status: "CURRENT",
+    },
+    draft: undefined,
+    histories: [],
+    mapVersions: [],
+    mapNodes: [],
+    mapVersionNodes: [],
+    mapEdges: [],
+    evidence: [],
+  };
+}
+
+function createEmptyCarryForwardState(): EmptyBaselineState {
+  const state = createEmptyBaselineState();
+  const secondaryCommitSha = "c".repeat(40);
+  state.secondaryRepository = {
+    projectId: "project-a",
+    repositoryId: "repository-b",
+    currentCommitSha: secondaryCommitSha,
+    status: "ACTIVE",
+  };
+  state.mapRoot.versionNumber = 1;
+  state.analysisBinding.baseMapRootVersion = 1;
+  state.mapVersions.push({
+    mapVersionId: "map-version-b-1",
+    projectId: "project-a",
+    repositoryId: "repository-b",
+    versionNumber: 1,
+    mapKind: "REPOSITORY_CODE_GRAPH",
+    baseCommitSha: secondaryCommitSha,
+    sourceDigest: "digest-b-1",
+    status: "CURRENT",
+    createdByRunnerId: "runner-a",
+    restoreGeneration: 0n,
+    version: 0,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  });
+  return state;
+}
+
+class EmptyBaselineAuditAppendPort implements AuditEventAppendPort {
+  readonly events: AuditEventAppendInput[] = [];
+
+  async append(
+    _transaction: Prisma.TransactionClient,
+    input: AuditEventAppendInput,
+  ): Promise<AuditEventRecord> {
+    this.events.push(input);
+    return {
+      ...input,
+      sequence: BigInt(this.events.length - 1),
+    } as unknown as AuditEventRecord;
+  }
+}
+
+function emptyInitialAnalyzerResult(): Record<string, unknown> {
+  const commitSha = "a".repeat(40);
+  const treeSha = "b".repeat(40);
+  return {
+    analyzerId: "generic",
+    interfaceVersion: 1,
+    analyzerVersion: "1.0.0",
+    analysisMode: "INITIAL",
+    analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: [] },
+    baseCommitSha: commitSha,
+    targetCommitSha: commitSha,
+    gitTreeSha: treeSha,
+    gitTree: { commitSha, treeSha, entries: [] },
+    directories: [],
+    files: [],
+    unsupportedFormats: [],
+    unconfirmedItems: [],
+    changeProposals: [],
+  };
+}
+
+function emptyInitialBaselineContent(): Record<string, unknown> {
+  return createAnalyzerDraftTransportPayload(emptyInitialAnalyzerResult(), {
+    projectId: "project-a",
+    repositoryId: "repository-a",
+    taskId: TASK_ID,
+  }) as unknown as Record<string, unknown>;
+}
+
+function emptyInitialBaselineContentAtCommit(
+  commitSha: string,
+): Record<string, unknown> {
+  const content = emptyInitialBaselineContent();
+  const evidence = content.evidence as readonly Record<string, unknown>[];
+  return {
+    ...content,
+    baseCommitSha: commitSha,
+    targetCommitSha: commitSha,
+    evidence: evidence.map((item) => ({
+      ...item,
+      summary: {
+        ...(item.summary as Record<string, unknown>),
+        baseCommitSha: commitSha,
+        targetCommitSha: commitSha,
+      },
+    })),
+  };
+}
+
+function emptyBaselineAuditEvent(
+  baselineDraftId: string,
+  auditEventId: string,
+  actorId: string,
+  projectContext: ReturnType<typeof createProjectContext>,
+): AuditEventAppendInput {
+  return {
+    auditEventId,
+    projectContext,
+    actorKind: "USER",
+    actorId,
+    subjectKind: "MAP",
+    subjectId: baselineDraftId,
+    eventKind: "STATE_CHANGE",
+    outcome: "ACCEPTED",
+    payloadDigest: `sha256:${"a".repeat(64)}`,
+    restoreGeneration: 0,
+    createdAt: CREATED_AT,
+  };
+}
+
+function createEmptyBaselineRepository(
+  database: EmptyBaselineIntegrationDatabase,
+  audit: EmptyBaselineAuditAppendPort,
+  idPrefix = "empty-generated",
+) {
+  return createBaselineDraftRepository(database.asPrismaClient(), {
+    auditEventAppendPort: audit,
+    idFactory: (() => {
+      let sequence = 0;
+      return () => `${idPrefix}-${++sequence}`;
+    })(),
+    now: () => CREATED_AT,
+  });
 }
 class NoopAuditAppendPort {
   append(): void {}
@@ -747,6 +1261,341 @@ test("non-Project-Admin authorization cannot start initial analysis", async () =
   assert.deepEqual(result, { outcome: "DENIED" });
   assert.equal(runnerAuthorization.calls.length, 0);
   assert.equal(runnerDelegation.calls.length, 0);
+});
+
+test("empty INITIAL Draft reaches confirm with an empty MapVersion and Evidence", async () => {
+  const database = new EmptyBaselineIntegrationDatabase();
+  const audit = new EmptyBaselineAuditAppendPort();
+  const repository = createBaselineDraftRepository(database.asPrismaClient(), {
+    auditEventAppendPort: audit,
+    idFactory: (() => {
+      let sequence = 0;
+      return () => `empty-generated-${++sequence}`;
+    })(),
+    now: () => CREATED_AT,
+  });
+  const content = emptyInitialBaselineContent();
+  const context = createProjectContext("project-a");
+
+  const created = await repository.create({
+    projectContext: context,
+    baselineDraftId: "empty-draft",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    content,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-draft",
+      "empty-create",
+      "analyst-a",
+      context,
+    ),
+  });
+  assert.equal(created.draft.status, "DRAFT");
+  assert.equal(created.draft.content.nodes instanceof Object, true);
+  assert.equal((created.draft.content as { nodes: readonly unknown[] }).nodes.length, 0);
+
+  const submitted = await repository.submit({
+    projectContext: context,
+    baselineDraftId: "empty-draft",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    expectedVersion: 0,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-draft",
+      "empty-submit",
+      "analyst-a",
+      context,
+    ),
+  });
+  assert.equal(submitted.draft.status, "SUBMITTED");
+
+  const confirmed = await repository.confirm({
+    projectContext: context,
+    baselineDraftId: "empty-draft",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "admin-a",
+    expectedVersion: 1,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-draft",
+      "empty-confirm",
+      "admin-a",
+      context,
+    ),
+  });
+
+  assert.equal(confirmed.draft.status, "CONFIRMED");
+  assert.equal(database.state.mapRoot.versionNumber, 1);
+  assert.equal(database.state.mapVersions.length, 1);
+  assert.equal(database.state.mapNodes.length, 0);
+  assert.equal(database.state.mapVersionNodes.length, 0);
+  assert.equal(database.state.mapEdges.length, 0);
+  assert.equal(database.state.evidence.length, 1);
+  assert.deepEqual(database.state.evidence[0]?.safeSummary, {
+    runnerId: "runner-a",
+    analyzerId: "generic",
+    analyzerInterfaceVersion: 1,
+    analyzerVersion: "1.0.0",
+    analysisMode: "INITIAL",
+    baseCommitSha: "a".repeat(40),
+    targetCommitSha: "a".repeat(40),
+    gitTreeSha: "b".repeat(40),
+    analyzedPathCount: 0,
+    changeCount: 0,
+    unsupportedFormatCount: 0,
+    unconfirmedItemCount: 0,
+  });
+  assert.equal(database.state.histories.length, 3);
+  assert.equal(audit.events.length, 4);
+});
+
+test("empty INITIAL confirm carries forward another repository's empty MapVersion", async () => {
+  const database = new EmptyBaselineIntegrationDatabase(
+    createEmptyCarryForwardState(),
+  );
+  const audit = new EmptyBaselineAuditAppendPort();
+  const repository = createEmptyBaselineRepository(database, audit);
+  const content = emptyInitialBaselineContent();
+  const context = createProjectContext("project-a");
+
+  await repository.create({
+    projectContext: context,
+    baselineDraftId: "empty-carry-forward",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    content,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-carry-forward",
+      "empty-carry-forward-create",
+      "analyst-a",
+      context,
+    ),
+  });
+  await repository.submit({
+    projectContext: context,
+    baselineDraftId: "empty-carry-forward",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    expectedVersion: 0,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-carry-forward",
+      "empty-carry-forward-submit",
+      "analyst-a",
+      context,
+    ),
+  });
+  const confirmed = await repository.confirm({
+    projectContext: context,
+    baselineDraftId: "empty-carry-forward",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "admin-a",
+    expectedVersion: 1,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-carry-forward",
+      "empty-carry-forward-confirm",
+      "admin-a",
+      context,
+    ),
+  });
+
+  assert.equal(confirmed.draft.status, "CONFIRMED");
+  assert.equal(database.state.mapRoot.versionNumber, 2);
+  assert.deepEqual(
+    database.state.mapVersions.map((version) => ({
+      repositoryId: version.repositoryId,
+      versionNumber: version.versionNumber,
+      status: version.status,
+    })),
+    [
+      { repositoryId: "repository-b", versionNumber: 1, status: "SUPERSEDED" },
+      { repositoryId: "repository-b", versionNumber: 2, status: "CURRENT" },
+      { repositoryId: "repository-a", versionNumber: 2, status: "CURRENT" },
+    ],
+  );
+  assert.equal(database.state.mapNodes.length, 0);
+  assert.equal(database.state.mapVersionNodes.length, 0);
+  assert.equal(database.state.mapEdges.length, 0);
+  assert.equal(database.state.evidence.length, 1);
+  assert.equal(database.state.histories.length, 3);
+  assert.equal(audit.events.length, 4);
+});
+
+test("rejects INITIAL commit mismatch against AnalysisBinding without mutation", async () => {
+  const mismatchedContent = emptyInitialBaselineContentAtCommit("c".repeat(40));
+  const createRepository = (
+    database: EmptyBaselineIntegrationDatabase,
+    audit: EmptyBaselineAuditAppendPort,
+  ) =>
+    createBaselineDraftRepository(database.asPrismaClient(), {
+      auditEventAppendPort: audit,
+      idFactory: (() => {
+        let sequence = 0;
+        return () => `empty-mismatch-${++sequence}`;
+      })(),
+      now: () => CREATED_AT,
+    });
+  const context = createProjectContext("project-a");
+
+  const createDatabase = new EmptyBaselineIntegrationDatabase();
+  const createAudit = new EmptyBaselineAuditAppendPort();
+  await assert.rejects(
+    () =>
+      createRepository(createDatabase, createAudit).create({
+        projectContext: context,
+        baselineDraftId: "empty-mismatch-create",
+        analysisBindingId: "analysis-binding-empty",
+        actorUserId: "analyst-a",
+        content: mismatchedContent,
+        auditEvent: emptyBaselineAuditEvent(
+          "empty-mismatch-create",
+          "empty-mismatch-create-audit",
+          "analyst-a",
+          context,
+        ),
+      }),
+    (error: unknown) => {
+      assert.equal(
+        (error as { code?: unknown }).code,
+        "BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT",
+      );
+      return true;
+    },
+  );
+  assert.equal(createDatabase.state.analysisBinding.status, "ACTIVE");
+  assert.equal(createDatabase.state.draft, undefined);
+  assert.equal(createDatabase.state.histories.length, 0);
+  assert.equal(createAudit.events.length, 0);
+
+  const editDatabase = new EmptyBaselineIntegrationDatabase();
+  const editAudit = new EmptyBaselineAuditAppendPort();
+  const editRepository = createRepository(editDatabase, editAudit);
+  await editRepository.create({
+    projectContext: context,
+    baselineDraftId: "empty-mismatch-edit",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    content: emptyInitialBaselineContent(),
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-mismatch-edit",
+      "empty-mismatch-edit-create-audit",
+      "analyst-a",
+      context,
+    ),
+  });
+  await assert.rejects(
+    () =>
+      editRepository.edit({
+        projectContext: context,
+        baselineDraftId: "empty-mismatch-edit",
+        analysisBindingId: "analysis-binding-empty",
+        actorUserId: "analyst-a",
+        expectedVersion: 0,
+        content: mismatchedContent,
+        auditEvent: emptyBaselineAuditEvent(
+          "empty-mismatch-edit",
+          "empty-mismatch-edit-audit",
+          "analyst-a",
+          context,
+        ),
+      }),
+    /Baseline Draft version is stale\./u,
+  );
+  assert.equal(editDatabase.state.draft?.status, "DRAFT");
+  assert.equal(editDatabase.state.draft?.version, 0);
+  assert.equal(editDatabase.state.histories.length, 1);
+  assert.equal(editAudit.events.length, 1);
+
+  const submitDatabase = new EmptyBaselineIntegrationDatabase();
+  const submitAudit = new EmptyBaselineAuditAppendPort();
+  const submitRepository = createRepository(submitDatabase, submitAudit);
+  await submitRepository.create({
+    projectContext: context,
+    baselineDraftId: "empty-mismatch-submit",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    content: emptyInitialBaselineContent(),
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-mismatch-submit",
+      "empty-mismatch-submit-create-audit",
+      "analyst-a",
+      context,
+    ),
+  });
+  await assert.rejects(
+    () =>
+      submitRepository.submit({
+        projectContext: context,
+        baselineDraftId: "empty-mismatch-submit",
+        analysisBindingId: "analysis-binding-empty",
+        actorUserId: "analyst-a",
+        expectedVersion: 0,
+        content: mismatchedContent,
+        auditEvent: emptyBaselineAuditEvent(
+          "empty-mismatch-submit",
+          "empty-mismatch-submit-audit",
+          "analyst-a",
+          context,
+        ),
+      }),
+    /Baseline Draft version is stale\./u,
+  );
+  assert.equal(submitDatabase.state.draft?.status, "DRAFT");
+  assert.equal(submitDatabase.state.draft?.version, 0);
+  assert.equal(submitDatabase.state.histories.length, 1);
+  assert.equal(submitAudit.events.length, 1);
+
+  const confirmDatabase = new EmptyBaselineIntegrationDatabase();
+  const confirmAudit = new EmptyBaselineAuditAppendPort();
+  const confirmRepository = createRepository(confirmDatabase, confirmAudit);
+  await confirmRepository.create({
+    projectContext: context,
+    baselineDraftId: "empty-mismatch-confirm",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    content: emptyInitialBaselineContent(),
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-mismatch-confirm",
+      "empty-mismatch-confirm-create-audit",
+      "analyst-a",
+      context,
+    ),
+  });
+  await confirmRepository.submit({
+    projectContext: context,
+    baselineDraftId: "empty-mismatch-confirm",
+    analysisBindingId: "analysis-binding-empty",
+    actorUserId: "analyst-a",
+    expectedVersion: 0,
+    auditEvent: emptyBaselineAuditEvent(
+      "empty-mismatch-confirm",
+      "empty-mismatch-confirm-submit-audit",
+      "analyst-a",
+      context,
+    ),
+  });
+  await assert.rejects(
+    () =>
+      confirmRepository.confirm({
+        projectContext: context,
+        baselineDraftId: "empty-mismatch-confirm",
+        analysisBindingId: "analysis-binding-empty",
+        actorUserId: "admin-a",
+        expectedVersion: 1,
+        content: mismatchedContent,
+        auditEvent: emptyBaselineAuditEvent(
+          "empty-mismatch-confirm",
+          "empty-mismatch-confirm-audit",
+          "admin-a",
+          context,
+        ),
+      }),
+    /Baseline Draft version is stale\./u,
+  );
+  assert.equal(confirmDatabase.state.draft?.status, "SUBMITTED");
+  assert.equal(confirmDatabase.state.draft?.version, 1);
+  assert.equal(confirmDatabase.state.mapVersions.length, 0);
+  assert.equal(confirmDatabase.state.evidence.length, 0);
+  assert.equal(confirmDatabase.state.histories.length, 2);
+  assert.equal(confirmAudit.events.length, 2);
 });
 
 test(

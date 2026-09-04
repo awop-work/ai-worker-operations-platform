@@ -244,7 +244,7 @@ function parseAnalysisScope(
   const paths = parseList(readRequired(record, "paths"), "analysisScope.paths").map(
     (path) => parsePath(path, "analysisScope.paths"),
   );
-  if (paths.length === 0 || new Set(paths).size !== paths.length) {
+  if (new Set(paths).size !== paths.length) {
     return fail("analysisScope.paths");
   }
   return Object.freeze({
@@ -484,7 +484,6 @@ function validateEvidenceAndCoverage(
   const scopePaths = new Set(analysisScope.paths);
   if (
     scopePaths.size !== analysisScope.paths.length ||
-    scopePaths.size === 0 ||
     representedPaths.size !== scopePaths.size ||
     [...representedPaths].some((path) => !scopePaths.has(path))
   ) {
@@ -544,7 +543,6 @@ function validateStructure(
   nodes: readonly BaselineMapDraftNode[],
   edges: readonly BaselineMapDraftEdge[],
 ): void {
-  if (nodes.length === 0) return fail("nodes");
   const nodesByIdentity = new Map<string, BaselineMapDraftNode>();
   for (const node of nodes) {
     if (nodesByIdentity.has(node.identityKey)) return fail("nodes.identityKey");
@@ -667,6 +665,7 @@ export function parseBaselineMapDraft(
   const baseCommitSha = parseOpaqueText(readRequired(record, "baseCommitSha"), "baseCommitSha");
   const targetCommitSha = parseOpaqueText(readRequired(record, "targetCommitSha"), "targetCommitSha");
   const gitTreeSha = parseOpaqueText(readRequired(record, "gitTreeSha"), "gitTreeSha");
+  if (baseCommitSha !== targetCommitSha) return fail("targetCommitSha");
   validateEvidenceAndCoverage(
     analysisScope,
     nodes,
