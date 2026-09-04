@@ -1,6 +1,6 @@
 # AWOP-05-08-I1: Runner Task境界の実経路統合
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（AWOP-05-08の未実施親Gateからの統合Follow-up。C0〜C3の標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -8,6 +8,15 @@
 - 移管元：AWOP-05-08の実Runner起動経路統合範囲
 - 依存：AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0、AWOP-05-08-C0-R1、AWOP-05-08-C0-R2、AWOP-05-08-C1、AWOP-05-08-C2、AWOP-05-08-C2-R1、AWOP-05-08-C3、AWOP-05-08-C3-R1
 - 実行Wave：W10（05-04〜05-06と05-08-C0〜C3の実装契約が揃った後）
+
+## Group実行Context
+
+- Canonical Group：`AWOP-05-08`
+- Integration target：`main`（開始Base `05414c8644871bacca3df16dcd7f15aaaa93b2b5`）
+- Group Branch：`coordination/awop-05-08-runner-boundary-composition`（所有者：Coordinator）
+- Worktree：Group Branchの現行Repository worktree
+- 実装方式：単一Workerによる逐次実装。子Branch／追加Worktreeは作成しない
+- Scope：本Ticketの`Write Scope`だけを予約し、AWOP-05-08-C0〜C3の既存実装は読み取り参照に限る
 
 ## 目的
 
@@ -25,11 +34,11 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 対象
 
-- [ ] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
-- [ ] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
-- [ ] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
-- [ ] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
-- [ ] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
+- [x] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
+- [x] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
+- [x] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
+- [x] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
+- [x] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
 
 ## 対象外
 
@@ -41,19 +50,25 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 受け入れ条件
 
-- [ ] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
-- [ ] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
-- [ ] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
-- [ ] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
-- [ ] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
+- [x] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
+- [x] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
+- [x] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
+- [x] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
+- [x] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
 
 ## 検証
 
-- [ ] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
-- [ ] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
-- [ ] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
-- [ ] 対象Typecheck、Lint、`git diff --check`
+- [x] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
+- [x] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
+- [x] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
+- [x] 対象Typecheck、Lint、`git diff --check`
 
 ## 実装メモ
 
 AWOP-05-08-I1は、C0〜C3が提供するPolicyと、AWOP-05-04〜05-06が提供するRunnerの実行契約を接続する統合Ticketである。OS隔離方式をこのTicketで再選定せず、利用可能なCapabilityがなければ安全停止する。Developer ID署名・notarization・配布実機Evidenceは通常開発の着手条件にせず、Release／実macOS試験のAWOP-05-10で扱う。依存する実Task起動契約とWrite Scopeが確定するまでDispatchしない。
+
+## Coordinator受入確認（2026-09-05）
+
+attempt-01／02のReport、Summary、実差分を突合し、AI CLIとRepository Commandが`src/local-runner/main.ts`の共通Task実行入口から単一のComposite Boundaryを通ることを確認した。起動前にWorktree、Environment／Credential、Process Group、egress、Resource／Probe、Runner Availability、Execution Queue、OS境界を検証し、未成立時は子processを開始せず`DISABLED`へ倒す。既存C0〜C3、Transport、Journal、Credential Storeの責務は再実装していない。
+
+Coordinatorが修正後SnapshotでUnit 3件、macOS Integration 3件を再実行し、child／grandchildのWorktree・Environment継承、OS境界Capability呼出し、Timeout／Cancel時の両process消滅、Worktree／Credential／egress／Resource／OS否定系、結果へのCredential値・PID・ローカル絶対Path非混入を確認した。`npm run typecheck:runner`、spikes対象Typecheck、対象ESLint、`git diff --check`も成功した。Repository全体回帰はGroup統合Snapshot／PR CIへ委譲する。

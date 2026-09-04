@@ -103,7 +103,7 @@ AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3、AWOP-05-08-C0-R2、AWOP-05-08-C3-R1 | BACKLOG |
+| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3、AWOP-05-08-C0-R2、AWOP-05-08-C3-R1 | DONE |
 
 ### AWOP-05-08 PR #64レビュー追補
 
