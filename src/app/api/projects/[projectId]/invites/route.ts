@@ -25,7 +25,7 @@ import {
   readProjectIdParam,
   requireProjectContext,
   parseIssueBody,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/invites/route-input";
 import {
   inviteAccessDeniedResponse,
   inviteCsrfRejectedResponse,
@@ -34,7 +34,7 @@ import {
   inviteResponse,
   inviteUnavailableResponse,
   serializeInviteView,
-} from "./route-serialization.js";
+} from "@/src/app/api/projects/[projectId]/invites/route-serialization";
 
 
 export {
@@ -56,8 +56,8 @@ export {
   readErrorCode,
   serializeInviteAdminView,
   serializeInviteView,
-} from "./route-serialization.js";
-export type { InviteRouteErrorCode } from "./route-serialization.js";
+} from "@/src/app/api/projects/[projectId]/invites/route-serialization";
+export type { InviteRouteErrorCode } from "@/src/app/api/projects/[projectId]/invites/route-serialization";
 
 export {
   deriveInviteTokenHash,
@@ -72,7 +72,7 @@ export {
   sessionRestoreGenerationNumber,
   toInviteAcceptanceSession,
   validateInviteAcceptanceTarget,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/invites/route-input";
 
 export const dynamic = "force-dynamic";
 
