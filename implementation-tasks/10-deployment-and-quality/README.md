@@ -42,6 +42,7 @@
 | AWOP-10-15 | [Repository全体のJavaScript排除／TypeScript移行](./tickets/AWOP-10-15-repository-typescript-migration.md) | 8 | AWOP-10-14 |
 | ~~AWOP-10-16~~ | ~~[Repository import alias統一](./tickets/AWOP-10-16-import-alias-standardization.md)~~ | 2 | なし |
 | AWOP-10-18 | [Repository構成と保守性の整理](./tickets/AWOP-10-18-repository-hygiene.md) | 5 | AWOP-10-12、AWOP-10-15-P4 |
+| AWOP-10-19 | [不要なTest Caseの重複整理](./tickets/AWOP-10-19-test-case-pruning.md) | 3 | AWOP-10-18 |
 
 AWOP-10-18は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
@@ -54,6 +55,14 @@ AWOP-10-18は、次の子チケットへ分割して実行する。子チケッ�
 | AWOP-10-18 | [AWOP-10-18-C3-F2](./tickets/AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | 2 | AWOP-10-18-C3 |
 | AWOP-10-18 | [AWOP-10-18-C3-F3](./tickets/AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | 2 | AWOP-10-18-C3 |
 | AWOP-10-18 | [AWOP-10-18-C3-F4](./tickets/AWOP-10-18-C3-F4-large-test-suite-split.md) | 1 | AWOP-10-18-C3-F1〜F3 |
+
+AWOP-10-19は、現行Testの個別Caseを要件・Contract・実行境界へ照合し、重複または明確に不要なCaseだけを削除する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
+
+| 親 | 子 | 人日 | 子の依存 |
+| --- | --- | ---: | --- |
+| AWOP-10-19 | [AWOP-10-19-C1](./tickets/AWOP-10-19-C1-core-unit-test-case-pruning.md) | 1 | AWOP-10-18 |
+| AWOP-10-19 | [AWOP-10-19-C2](./tickets/AWOP-10-19-C2-runner-unit-test-case-pruning.md) | 1 | AWOP-10-18 |
+| AWOP-10-19 | [AWOP-10-19-C3](./tickets/AWOP-10-19-C3-integration-test-case-pruning.md) | 1 | AWOP-10-18 |
 
 AWOP-10-15は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
