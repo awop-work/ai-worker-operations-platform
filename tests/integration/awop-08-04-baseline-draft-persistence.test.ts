@@ -583,17 +583,18 @@ function makeDelegates(state: State): Record<string, unknown> {
     },
     mapNode: {
       findUnique: async (args: { where: Row }) => {
-        const identity = args.where.projectId_mapKind_identityKey as
-          | { projectId: string; mapKind: string; identityKey: string }
+        const scopedIdentity = args.where.projectId_repositoryId_mapKind_identityKey as
+          | { projectId: string; repositoryId: string; mapKind: string; identityKey: string }
           | undefined;
         const mapNode = args.where.projectId_mapNodeId as
           | { projectId: string; mapNodeId: string }
           | undefined;
         const row = [...state.mapNodes.values()].find((candidate) =>
-          identity !== undefined
-            ? candidate.projectId === identity.projectId &&
-              candidate.mapKind === identity.mapKind &&
-              candidate.identityKey === identity.identityKey
+          scopedIdentity !== undefined
+            ? candidate.projectId === scopedIdentity.projectId &&
+              candidate.repositoryId === scopedIdentity.repositoryId &&
+              candidate.mapKind === scopedIdentity.mapKind &&
+              candidate.identityKey === scopedIdentity.identityKey
             : mapNode !== undefined &&
               candidate.projectId === mapNode.projectId &&
               candidate.mapNodeId === mapNode.mapNodeId,
@@ -605,7 +606,10 @@ function makeDelegates(state: State): Record<string, unknown> {
         if (state.mapNodes.has(key)) throw { code: "P2002" };
         const duplicate = [...state.mapNodes.values()].some(
           (row) =>
+            args.data.repositoryId !== null &&
+            args.data.repositoryId !== undefined &&
             row.projectId === args.data.projectId &&
+            row.repositoryId === args.data.repositoryId &&
             row.mapKind === args.data.mapKind &&
             row.identityKey === args.data.identityKey,
         );
@@ -1779,6 +1783,12 @@ test("confirm advances one Project-global version and carries forward other Repo
           `${right.sourceNodeId}\u0000${right.targetNodeId}`,
         ),
       );
+  const canonicalNodeIds = (repositoryId: string) =>
+    new Map(
+      [...database.state.mapNodes.values()]
+        .filter((row) => row.repositoryId === repositoryId)
+        .map((row) => [String(row.identityKey), String(row.mapNodeId)]),
+    );
 
   await draftRepository.create(input({
     content: baselineContent({ displayName: "A initial" }),
@@ -1799,8 +1809,10 @@ test("confirm advances one Project-global version and carries forward other Repo
   assert.ok(firstA);
   const firstANodes = snapshotNodes(String(firstA.mapVersionId));
   const firstAEdges = snapshotEdges(String(firstA.mapVersionId));
+  const firstACanonicalNodeIds = canonicalNodeIds("repository-a");
   assert.ok(firstANodes.length > 0);
   assert.ok(firstANodes.every((node) => node.status === "ACTIVE"));
+  assert.equal(firstACanonicalNodeIds.size, 3);
   assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 1);
   assert.equal(database.state.mapVersions.size, 1);
 
@@ -1841,8 +1853,14 @@ test("confirm advances one Project-global version and carries forward other Repo
   const currentAfterB = versionsAfterB.filter((row) => row.status === "CURRENT");
   const carriedA = currentAfterB.find((row) => row.repositoryId === "repository-a");
   const secondB = currentAfterB.find((row) => row.repositoryId === "repository-b");
+  const secondBCanonicalNodeIds = canonicalNodeIds("repository-b");
   assert.ok(carriedA);
   assert.ok(secondB);
+  assert.equal(database.state.mapNodes.size, 6);
+  assert.equal(secondBCanonicalNodeIds.size, firstACanonicalNodeIds.size);
+  for (const [identityKey, mapNodeId] of firstACanonicalNodeIds) {
+    assert.notEqual(secondBCanonicalNodeIds.get(identityKey), mapNodeId);
+  }
   assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 2);
   assert.equal(currentAfterB.length, 2);
   assert.equal(versionsAfterB.length, 3);
@@ -1852,6 +1870,10 @@ test("confirm advances one Project-global version and carries forward other Repo
   assert.equal(carriedA.sourceDigest, firstA.sourceDigest);
   assert.deepEqual(snapshotNodes(String(carriedA.mapVersionId)), firstANodes);
   assert.deepEqual(snapshotEdges(String(carriedA.mapVersionId)), firstAEdges);
+  assert.deepEqual(
+    new Set(snapshotNodes(String(secondB.mapVersionId)).map((node) => node.mapNodeId)),
+    new Set(secondBCanonicalNodeIds.values()),
+  );
 
   database.state.analysisBindings.set(
     draftKey("project-a", "binding-a-after-b"),
@@ -1911,6 +1933,10 @@ test("confirm advances one Project-global version and carries forward other Repo
   assert.equal(thirdA.versionNumber, 3);
   assert.equal(carriedB.versionNumber, 3);
   assert.notEqual(thirdA.mapVersionId, carriedA.mapVersionId);
+  assert.deepEqual(
+    new Set(snapshotNodes(String(thirdA.mapVersionId)).map((node) => node.mapNodeId)),
+    new Set(firstANodes.map((node) => node.mapNodeId)),
+  );
   assert.equal(carriedB.baseCommitSha, secondB.baseCommitSha);
   assert.equal(carriedB.sourceDigest, secondB.sourceDigest);
   assert.deepEqual(
@@ -1932,6 +1958,67 @@ test("confirm advances one Project-global version and carries forward other Repo
       mapVersionKey("project-a", String(carriedA.mapVersionId)),
     )?.status,
     "SUPERSEDED",
+  );
+
+  database.state.analysisBindings.set(
+    draftKey("project-a", "binding-b-after-a"),
+    activeAnalysisBinding({
+      analysisBindingId: "binding-b-after-a",
+      repositoryId: "repository-b",
+      baseCommitSha: "commit-b",
+      baseMapVersionId: String(carriedB.mapVersionId),
+      baseMapRootVersion: 3,
+      baseSourceDigest: String(carriedB.sourceDigest),
+    }),
+  );
+  await draftRepository.create(input({
+    baselineDraftId: "draft-b-after-a",
+    analysisBindingId: "binding-b-after-a",
+    content: baselineContent({
+      repositoryId: "repository-b",
+      baseCommitSha: "commit-b",
+      displayName: "B after A",
+      baseMapVersionId: String(carriedB.mapVersionId),
+    }),
+    auditEvent: auditEvent(
+      "audit-create-global-b-after-a",
+      "analyst-a",
+      "draft-b-after-a",
+    ),
+  }));
+  await draftRepository.submit(input({
+    baselineDraftId: "draft-b-after-a",
+    analysisBindingId: "binding-b-after-a",
+    expectedVersion: 0,
+    auditEvent: auditEvent(
+      "audit-submit-global-b-after-a",
+      "analyst-a",
+      "draft-b-after-a",
+    ),
+  }));
+  await draftRepository.confirm(input({
+    baselineDraftId: "draft-b-after-a",
+    analysisBindingId: "binding-b-after-a",
+    actorUserId: "admin-a",
+    expectedVersion: 1,
+    auditEvent: auditEvent(
+      "audit-confirm-global-b-after-a",
+      "admin-a",
+      "draft-b-after-a",
+    ),
+  }));
+
+  const currentAfterBAgain = [...database.state.mapVersions.values()].filter(
+    (row) => row.status === "CURRENT",
+  );
+  const fourthB = currentAfterBAgain.find((row) => row.repositoryId === "repository-b");
+  assert.ok(fourthB);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 4);
+  assert.equal(currentAfterBAgain.length, 2);
+  assert.equal(database.state.mapNodes.size, 6);
+  assert.deepEqual(
+    new Set(snapshotNodes(String(fourthB.mapVersionId)).map((node) => node.mapNodeId)),
+    new Set(snapshotNodes(String(secondB.mapVersionId)).map((node) => node.mapNodeId)),
   );
   assert.equal(
     database.state.mapVersions.get(
@@ -2723,10 +2810,15 @@ test(
       where: { projectId, mapVersionId: firstA.mapVersionId },
       orderBy: { mapNodeId: "asc" },
     });
+    const firstACanonicalNodes = await database().mapNode.findMany({
+      where: { projectId, repositoryId, mapKind: "REPOSITORY_CODE_GRAPH" },
+      orderBy: { identityKey: "asc" },
+    });
     const firstAEdges = await database().mapEdge.findMany({
       where: { projectId, mapVersionId: firstA.mapVersionId },
       orderBy: { sourceNodeId: "asc" },
     });
+    assert.equal(firstACanonicalNodes.length, 3);
     assert.equal(
       (await database().mapRoot.findUnique({ where: { projectId } }))?.versionNumber,
       1,
@@ -2849,8 +2941,24 @@ test(
     const currentAfterB = versionsAfterB.filter((version) => version.status === "CURRENT");
     const carriedA = currentAfterB.find((version) => version.repositoryId === repositoryId);
     const secondB = currentAfterB.find((version) => version.repositoryId === repositoryBId);
+    const secondBCanonicalNodes = await database().mapNode.findMany({
+      where: { projectId, repositoryId: repositoryBId, mapKind: "REPOSITORY_CODE_GRAPH" },
+      orderBy: { identityKey: "asc" },
+    });
     assert.ok(carriedA);
     assert.ok(secondB);
+    assert.equal(
+      await database().mapNode.count({ where: { projectId } }),
+      6,
+    );
+    assert.equal(secondBCanonicalNodes.length, firstACanonicalNodes.length);
+    assert.deepEqual(
+      secondBCanonicalNodes.map((node) => node.identityKey),
+      firstACanonicalNodes.map((node) => node.identityKey),
+    );
+    for (const [index, node] of firstACanonicalNodes.entries()) {
+      assert.notEqual(secondBCanonicalNodes[index]?.mapNodeId, node.mapNodeId);
+    }
     assert.equal(currentAfterB.length, 2);
     assert.equal(versionsAfterB.length, 3);
     assert.equal(carriedA.versionNumber, 2);
@@ -2958,6 +3066,14 @@ test(
     assert.equal(versionsAfterA.length, 5);
     assert.equal(thirdA.versionNumber, 3);
     assert.equal(carriedB.versionNumber, 3);
+    const thirdANodes = await database().mapVersionNode.findMany({
+      where: { projectId, mapVersionId: thirdA.mapVersionId },
+      orderBy: { mapNodeId: "asc" },
+    });
+    assert.deepEqual(
+      thirdANodes.map((node) => node.mapNodeId),
+      firstANodes.map((node) => node.mapNodeId),
+    );
     assert.equal(carriedB.baseCommitSha, secondB.baseCommitSha);
     assert.equal(carriedB.sourceDigest, secondB.sourceDigest);
     const carriedBNodes = await database().mapVersionNode.findMany({

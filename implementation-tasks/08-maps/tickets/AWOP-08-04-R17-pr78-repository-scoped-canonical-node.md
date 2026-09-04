@@ -1,6 +1,6 @@
 # AWOP-08-04-R17: PR #78 Repository別Canonical Node境界
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 種別：PRレビュー追補
@@ -33,11 +33,11 @@ Group ID、Integration target、Group BranchはR9〜R16と同じ`AWOP-08-04-PR78
 
 ## 対象
 
-- [ ] Canonical Nodeの一意性とLookupが`projectId`、`repositoryId`、`mapKind`、Repository内の識別Keyを同じ境界で扱う。実装方式は既存複合FK／Version Snapshot整合性を壊さない最小構成とする
-- [ ] Repository A／Bが同じ相対Path（Directory／File）を持つ場合、確定後の`MapNode` IDが異なる
-- [ ] 同一Repositoryで再度確定した同じ意味のNodeは既存のNode IDを再利用し、別RepositoryのNodeを再利用しない
-- [ ] MapVersionNode、MapEdge、親Node、carry-forwardの投影が対象RepositoryのCanonical Nodeだけを参照する
-- [ ] Node識別にLocal Runnerの絶対Path、Credential、Raw Sourceを追加しない
+- [x] Canonical Nodeの一意性とLookupが`projectId`、`repositoryId`、`mapKind`、Repository内の識別Keyを同じ境界で扱う。実装方式は既存複合FK／Version Snapshot整合性を壊さない最小構成とする
+- [x] Repository A／Bが同じ相対Path（Directory／File）を持つ場合、確定後の`MapNode` IDが異なる
+- [x] 同一Repositoryで再度確定した同じ意味のNodeは既存のNode IDを再利用し、別RepositoryのNodeを再利用しない
+- [x] MapVersionNode、MapEdge、親Node、carry-forwardの投影が対象RepositoryのCanonical Nodeだけを参照する
+- [x] Node識別にLocal Runnerの絶対Path、Credential、Raw Sourceを追加しない
 
 ## 対象外
 
@@ -49,20 +49,20 @@ Group ID、Integration target、Group BranchはR9〜R16と同じ`AWOP-08-04-PR78
 
 ## 受け入れ条件
 
-- [ ] 同一ProjectのRepository A／Bで同じ`src/index.ts`を含む初期Baselineを順にconfirmしたとき、DB queryでA／Bの`MapNode.mapNodeId`が異なることを確認できる
-- [ ] A→Aの再confirmではAのNode ID、B→Bの再confirmではBのNode IDがそれぞれ維持され、AのVersion／Edge／carry-forwardへBのNode IDが混入しない
-- [ ] Prisma Schemaと新規Migrationが同じRepository境界を表し、既存Migrationを編集せず、baselineからのreplayと`npm run db:validate`／`npm run db:generate`が成功する
-- [ ] 対象Unit／fake Integration、必要なSchema Integration、対象Typecheck／Lint、`git diff --check`が成功する
-- [ ] 実差分がWrite Scope内に限定され、R13〜R16の初期Baseline、Node状態、Task／Evidence provenanceを回帰させない
+- [x] 同一ProjectのRepository A／Bで同じ`src/index.ts`を含む初期Baselineを順にconfirmしたとき、DB queryでA／Bの`MapNode.mapNodeId`が異なることを確認できる
+- [x] A→Aの再confirmではAのNode ID、B→Bの再confirmではBのNode IDがそれぞれ維持され、AのVersion／Edge／carry-forwardへBのNode IDが混入しない
+- [x] Prisma Schemaと新規Migrationが同じRepository境界を表し、既存Migrationを編集せず、baselineからのreplayと`npm run db:validate`／`npm run db:generate`が成功する
+- [x] 対象Unit／fake Integration、必要なSchema Integration、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] 実差分がWrite Scope内に限定され、R13〜R16の初期Baseline、Node状態、Task／Evidence provenanceを回帰させない
 
 ## 検証
 
-- [ ] 同一相対Pathの複数Repositoryを使うFocused Unit／fake Integration
-- [ ] 専用`awop_test` PostgreSQLでA／BのCanonical Node ID、Version Node／Edge、再利用、carry-forwardをqueryするCoordinator DB Gate
-- [ ] `npm run db:validate`
-- [ ] `npm run db:generate`
-- [ ] 対象Typecheck、対象ESLint
-- [ ] `git diff --check`
+- [x] 同一相対Pathの複数Repositoryを使うFocused Unit／fake Integration
+- [x] 専用`awop_test` PostgreSQLでA／BのCanonical Node ID、Version Node／Edge、再利用、carry-forwardをqueryするCoordinator DB Gate
+- [x] `npm run db:validate`
+- [x] `npm run db:generate`
+- [x] 対象Typecheck、対象ESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -70,6 +70,8 @@ Group ID、Integration target、Group BranchはR9〜R16と同じ`AWOP-08-04-PR78
 
 ## Coordinator受入記録
 
-- [ ] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
-- [ ] 専用PostgreSQL DB Gateで同一相対PathのA／B分離と同一Repository内の再利用を確認する
-- [ ] R17受入後にR18をREADYへ進める
+- [x] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
+- [x] 専用PostgreSQL DB Gateで同一相対PathのA／B分離と同一Repository内の再利用を確認する
+- [x] R17受入後にR18をREADYへ進める
+
+受入Evidence（2026-09-05）：Worker Reportの局所Validationに加え、Coordinatorが専用`awop_test`の一時schemaでMigration replayと実DB Integration 17件（fake 14件、実DB 3件）を実行し、全件成功を確認した。`npm run db:validate`、`npm run db:generate`、`npm run typecheck:web`、対象ESLint、`git diff --check`も成功した。

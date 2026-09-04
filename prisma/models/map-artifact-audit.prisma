@@ -43,11 +43,12 @@ model MapVersion {
 }
 
 model MapNode {
-  mapNodeId   String   @id @map("map_node_id")
-  projectId   String   @map("project_id")
-  mapKind     String   @map("map_kind")
-  nodeKind    String   @map("node_kind")
-  identityKey String   @map("identity_key")
+  mapNodeId    String   @id @map("map_node_id")
+  projectId    String   @map("project_id")
+  repositoryId String?  @map("repository_id")
+  mapKind      String   @map("map_kind")
+  nodeKind     String   @map("node_kind")
+  identityKey  String   @map("identity_key")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -56,7 +57,7 @@ model MapNode {
   taskImpacts     TaskImpact[]     @relation("TaskImpactCanonicalNode")
 
   @@unique([projectId, mapNodeId])
-  @@unique([projectId, mapKind, identityKey])
+  @@unique([projectId, repositoryId, mapKind, identityKey])
   @@index([projectId, mapKind, nodeKind])
   @@map("map_nodes")
 }

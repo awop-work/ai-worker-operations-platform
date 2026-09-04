@@ -713,6 +713,7 @@ const MAP_EDGE_CARRY_FORWARD_SELECT = {
 const MAP_NODE_SELECT = {
   projectId: true,
   mapNodeId: true,
+  repositoryId: true,
   mapKind: true,
   nodeKind: true,
   identityKey: true,
@@ -2052,6 +2053,7 @@ async function readCurrentRepositoryMapSnapshots(
         !isRecord(canonicalNode) ||
         canonicalNode.projectId !== projectId ||
         canonicalNode.mapNodeId !== node.mapNodeId ||
+        canonicalNode.repositoryId !== version.repositoryId ||
         canonicalNode.mapKind !== BASELINE_MAP_KIND
       ) {
         return failInvariant();
@@ -2446,8 +2448,9 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
     for (const node of projection.nodes) {
       const existing = await transaction.mapNode.findUnique({
         where: {
-          projectId_mapKind_identityKey: {
+          projectId_repositoryId_mapKind_identityKey: {
             projectId: binding.projectId,
+            repositoryId: binding.repositoryId,
             mapKind: BASELINE_MAP_KIND,
             identityKey: node.identityKey,
           },
@@ -2463,6 +2466,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
       if (
         !isRecord(row) ||
         row.projectId !== binding.projectId ||
+        row.repositoryId !== binding.repositoryId ||
         row.mapKind !== BASELINE_MAP_KIND ||
         row.identityKey !== node.identityKey ||
         row.nodeKind !== node.nodeKind ||
@@ -2547,6 +2551,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         data: {
           mapNodeId: entry.mapNodeId,
           projectId: binding.projectId,
+          repositoryId: binding.repositoryId,
           mapKind: BASELINE_MAP_KIND,
           nodeKind: entry.node.nodeKind,
           identityKey: entry.node.identityKey,
@@ -2560,6 +2565,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         !isRecord(row) ||
         row.projectId !== binding.projectId ||
         row.mapNodeId !== entry.mapNodeId ||
+        row.repositoryId !== binding.repositoryId ||
         row.mapKind !== BASELINE_MAP_KIND ||
         row.nodeKind !== entry.node.nodeKind ||
         row.identityKey !== entry.node.identityKey
