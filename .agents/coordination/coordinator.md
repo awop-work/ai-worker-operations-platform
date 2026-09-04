@@ -28,6 +28,8 @@
 
 正本がDataの保存または表示だけを定義している場合、Decision整理の過程でDownload、Export、復元、共有などの利用操作を暗黙に追加しない。必要なら既存要件の根拠を確認し、未定義の操作は別のDecisionまたはTicketとして明示する。
 
+レビュー指摘は、それだけで要件やAcceptance Criteriaへ昇格させない。要件本文、ADR／Decision、正式Ticketを再照合し、正式Ticketが要件を過剰に具体化している場合は、追加Scopeを受入条件として扱う前にScopeを訂正する。OS／Release固有のEvidenceは、要件または正式Ticket／Release Gateに明記された場合だけ完了条件にする。
+
 実装では正式TicketをそのままWorkerの実行単位にする。Ticketと同じGoal、Acceptance Criteria、依存、Write Scopeを持つ別のTask JSONを作らない。
 
 RuntimeはWorker割当とattempt結果の一時情報だけを持ち、Project進捗の正本にしない。
@@ -114,6 +116,8 @@ Worker/Hostの結果はTicket statusと分離する。
 `partial`と`exec_error`ではTicketを`IN_PROGRESS`のまま維持する。
 
 Runtime phaseの`ASSIGNED / RUNNING / REVIEW / CLOSED`はattempt lifecycleだけを表し、Ticket statusではない。
+
+Runtimeの`BUSY`／`RUNNING`およびHostの`RUNNING`は、割当またはHost稼働状態だけを示し、Codex execの開始・継続を保証しない。Workerが実際に実行中と判断する前に、attempt artifact／Reportと、必要に応じてHost・paneの実状態を突合する。Codex exec開始前のpreflight失敗はHost／attemptのretry可能な結果として回収し、Ticketを`IN_PROGRESS`のままretry条件を再評価する。
 
 ## Dispatch
 
