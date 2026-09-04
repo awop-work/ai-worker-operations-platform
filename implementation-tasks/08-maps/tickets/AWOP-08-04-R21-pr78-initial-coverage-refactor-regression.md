@@ -1,6 +1,6 @@
 # AWOP-08-04-R21: PR #78 INITIAL coverage validator分割回帰
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 種別：Integration Follow-up
