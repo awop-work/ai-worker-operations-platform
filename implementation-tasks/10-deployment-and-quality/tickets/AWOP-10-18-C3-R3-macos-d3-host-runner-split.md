@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-R3: macOS D3 Host Runnerの責務分割
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P2
 - 見積もり：1.5人日
 - 親チケット：AWOP-10-18
