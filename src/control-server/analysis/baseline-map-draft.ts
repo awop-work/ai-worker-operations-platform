@@ -242,9 +242,11 @@ function parseAnalysisScope(
   if (readRequired(record, "mode") !== "INITIAL") return fail("analysisScope");
   if (readRequired(record, "kind") !== "REPOSITORY") return fail("analysisScope");
   const paths = parseList(readRequired(record, "paths"), "analysisScope.paths").map(
-    (path) => parsePath(path, "analysisScope.paths", true),
+    (path) => parsePath(path, "analysisScope.paths"),
   );
-  if (new Set(paths).size !== paths.length) return fail("analysisScope.paths");
+  if (paths.length === 0 || new Set(paths).size !== paths.length) {
+    return fail("analysisScope.paths");
+  }
   return Object.freeze({
     mode: "INITIAL",
     kind: "REPOSITORY",
@@ -352,7 +354,7 @@ function parseUnsupportedFormats(
         return fail("unsupportedFormats.format");
       }
       return Object.freeze({
-        path: parsePath(readRequired(record, "path"), "unsupportedFormats.path", true),
+        path: parsePath(readRequired(record, "path"), "unsupportedFormats.path"),
         format,
       });
     }),
@@ -370,7 +372,7 @@ function parseUnconfirmedItems(
         return fail("unconfirmedItems.reason");
       }
       return Object.freeze({
-        path: parsePath(readRequired(record, "path"), "unconfirmedItems.path", true),
+        path: parsePath(readRequired(record, "path"), "unconfirmedItems.path"),
         reason: "UNREADABLE_FILE" as const,
       });
     }),
@@ -442,6 +444,100 @@ function parseEvidence(value: unknown): BaselineMapDraft["evidence"] {
       });
     }),
   );
+}
+
+type BaselineDraftMetadata = Readonly<{
+  analyzerId: string;
+  analyzerInterfaceVersion: number;
+  analyzerVersion: string;
+  analysisMode: "INITIAL";
+  baseCommitSha: string;
+  targetCommitSha: string;
+  gitTreeSha: string;
+}>;
+
+function validateEvidenceAndCoverage(
+  analysisScope: BaselineMapDraft["analysisScope"],
+  nodes: readonly BaselineMapDraftNode[],
+  evidence: BaselineMapDraft["evidence"],
+  unsupportedFormats: readonly MapChangeSetDraftUnsupportedFormat[],
+  unconfirmedItems: readonly MapChangeSetDraftUnconfirmedItem[],
+  metadata: BaselineDraftMetadata,
+): void {
+  const nodePaths = new Set<string>();
+  const nodesByPath = new Map<string, BaselineMapDraftNode>();
+  for (const node of nodes) {
+    if (nodePaths.has(node.path)) return fail("nodes.path");
+    nodePaths.add(node.path);
+    nodesByPath.set(node.path, node);
+  }
+
+  const unconfirmedPaths = new Set<string>();
+  for (const item of unconfirmedItems) {
+    if (unconfirmedPaths.has(item.path) || nodePaths.has(item.path)) {
+      return fail("unconfirmedItems.path");
+    }
+    unconfirmedPaths.add(item.path);
+  }
+
+  const representedPaths = new Set([...nodePaths, ...unconfirmedPaths]);
+  const scopePaths = new Set(analysisScope.paths);
+  if (
+    scopePaths.size !== analysisScope.paths.length ||
+    scopePaths.size === 0 ||
+    representedPaths.size !== scopePaths.size ||
+    [...representedPaths].some((path) => !scopePaths.has(path))
+  ) {
+    return fail("analysisScope.paths");
+  }
+
+  const unsupportedPaths = new Set<string>();
+  for (const item of unsupportedFormats) {
+    if (unsupportedPaths.has(item.path) || !representedPaths.has(item.path)) {
+      return fail("unsupportedFormats.path");
+    }
+    const node = nodesByPath.get(item.path);
+    if (
+      (node === undefined &&
+        (!unconfirmedPaths.has(item.path) || item.format !== "BINARY")) ||
+      (node !== undefined &&
+        ((item.format === "BINARY" && node.entryKind !== "FILE") ||
+          (item.format === "SYMLINK" && node.entryKind !== "SYMLINK") ||
+          (item.format === "SUBMODULE" && node.entryKind !== "SUBMODULE")))
+    ) {
+      return fail("unsupportedFormats.format");
+    }
+    unsupportedPaths.add(item.path);
+  }
+
+  const expectedCounts = {
+    analyzedPathCount: analysisScope.paths.length,
+    changeCount: nodes.length + unconfirmedItems.length,
+    unsupportedFormatCount: unsupportedFormats.length,
+    unconfirmedItemCount: unconfirmedItems.length,
+  };
+  for (const item of evidence) {
+    const summary = item.summary;
+    if (
+      summary.analyzerId !== metadata.analyzerId ||
+      summary.analyzerInterfaceVersion !== metadata.analyzerInterfaceVersion ||
+      summary.analyzerVersion !== metadata.analyzerVersion ||
+      summary.analysisMode !== metadata.analysisMode ||
+      summary.baseCommitSha !== metadata.baseCommitSha ||
+      summary.targetCommitSha !== metadata.targetCommitSha ||
+      summary.gitTreeSha !== metadata.gitTreeSha
+    ) {
+      return fail("evidence.summary");
+    }
+    if (
+      summary.analyzedPathCount !== expectedCounts.analyzedPathCount ||
+      summary.changeCount !== expectedCounts.changeCount ||
+      summary.unsupportedFormatCount !== expectedCounts.unsupportedFormatCount ||
+      summary.unconfirmedItemCount !== expectedCounts.unconfirmedItemCount
+    ) {
+      return fail("evidence.summary.counts");
+    }
+  }
 }
 
 function validateStructure(
@@ -571,6 +667,22 @@ export function parseBaselineMapDraft(
   const baseCommitSha = parseOpaqueText(readRequired(record, "baseCommitSha"), "baseCommitSha");
   const targetCommitSha = parseOpaqueText(readRequired(record, "targetCommitSha"), "targetCommitSha");
   const gitTreeSha = parseOpaqueText(readRequired(record, "gitTreeSha"), "gitTreeSha");
+  validateEvidenceAndCoverage(
+    analysisScope,
+    nodes,
+    evidence,
+    unsupportedFormats,
+    unconfirmedItems,
+    {
+      analyzerId,
+      analyzerInterfaceVersion,
+      analyzerVersion,
+      analysisMode,
+      baseCommitSha,
+      targetCommitSha,
+      gitTreeSha,
+    },
+  );
 
   return Object.freeze({
     schemaVersion: BASELINE_MAP_DRAFT_SCHEMA_VERSION,

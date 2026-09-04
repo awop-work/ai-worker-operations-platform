@@ -2150,6 +2150,42 @@ function assertContentMatchesSnapshot(
   return content;
 }
 
+function immutableDraftProjection(
+  content: BaselineMapDraft,
+): Readonly<Record<string, unknown>> {
+  return {
+    ...content,
+    nodes: content.nodes.map((node) => {
+      const immutableNode: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(node)) {
+        if (key !== "displayName" && key !== "responsibility") {
+          immutableNode[key] = value;
+        }
+      }
+      return immutableNode;
+    }),
+  };
+}
+
+function immutableDraftEncoding(content: BaselineMapDraft): string {
+  try {
+    const encoded = JSON.stringify(immutableDraftProjection(content));
+    return encoded === undefined ? failInvariant() : encoded;
+  } catch {
+    return failInvariant();
+  }
+}
+
+function assertDraftStructureUnchanged(
+  previousValue: unknown,
+  nextContent: BaselineMapDraft,
+): void {
+  const previousContent = parseProjectionContent(previousValue);
+  if (immutableDraftEncoding(previousContent) !== immutableDraftEncoding(nextContent)) {
+    return failState();
+  }
+}
+
 function parentIdentityForNode(node: BaselineMapDraftNode): string | undefined {
   if (node.parentIdentityKey !== undefined) return node.parentIdentityKey ?? undefined;
   const separator = node.path.lastIndexOf("/");
@@ -2331,9 +2367,10 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
 
       const nextStatus: BaselineDraftStatus = operation === "EDITED" ? "DRAFT" : operation === "SUBMITTED" ? "SUBMITTED" : "CONFIRMED";
       const nextContent = prepared.content ?? currentRecord.content;
-      assertContentMatchesSnapshot(nextContent, currentRecord);
+      const nextProjection = assertContentMatchesSnapshot(nextContent, currentRecord);
+      assertDraftStructureUnchanged(currentRecord.content, nextProjection);
       if (currentBinding !== undefined) {
-        assertContentMatchesSnapshot(nextContent, currentBinding);
+        assertContentMatchesSnapshot(nextProjection, currentBinding);
       }
       const now = parseDate(this.now(), "updatedAt");
       const guardResult = await updateWithExpectedVersion(
@@ -2352,7 +2389,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
           },
           expectedVersion: prepared.expectedVersion,
           data: {
-            content: nextContent as Prisma.InputJsonValue,
+            content: nextProjection as Prisma.InputJsonValue,
             status: nextStatus,
             updatedByUserId: prepared.actorUserId,
             ...(operation === "SUBMITTED"
@@ -2382,7 +2419,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         confirmedMapVersion = await this.applyBaselineInTransaction(
           transaction,
           latestBinding,
-          nextContent,
+          nextProjection,
           prepared.auditEvent.restoreGeneration,
           now,
         );
@@ -2413,7 +2450,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
   private async applyBaselineInTransaction(
     transaction: Prisma.TransactionClient,
     binding: CurrentBinding,
-    content: BaselineDraftContent,
+    content: unknown,
     restoreGeneration: unknown,
     createdAt: Date,
   ): Promise<Readonly<{ mapVersionId: string; versionNumber: number }>> {

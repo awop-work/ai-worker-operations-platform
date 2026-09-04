@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE,
+  AnalyzerDraftTransportError,
+  createAnalyzerDraftTransportPayload,
+} from "@/src/local-runner/analysis-draft-transport.js";
+import {
   BASELINE_MAP_DRAFT_INVALID_CODE,
   BaselineMapDraftError,
   parseBaselineMapDraft,
@@ -16,6 +21,7 @@ type DraftInput = Record<string, unknown> & {
   nodes: readonly Record<string, unknown>[];
   edges: readonly Record<string, unknown>[];
   analysisScope: Record<string, unknown>;
+  evidence: readonly Record<string, unknown>[];
 };
 
 function baselineDraft(): DraftInput {
@@ -33,7 +39,11 @@ function baselineDraft(): DraftInput {
     baseCommitSha: "base-commit",
     targetCommitSha: "target-commit",
     gitTreeSha: "tree-sha",
-    analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: ["."] },
+    analysisScope: {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: ["src", "src/index.ts"],
+    },
     nodes: [
       {
         mapKind: "REPOSITORY_CODE_GRAPH",
@@ -79,7 +89,7 @@ function baselineDraft(): DraftInput {
           baseCommitSha: "base-commit",
           targetCommitSha: "target-commit",
           gitTreeSha: "tree-sha",
-          analyzedPathCount: 1,
+          analyzedPathCount: 2,
           changeCount: 2,
           unsupportedFormatCount: 0,
           unconfirmedItemCount: 0,
@@ -116,6 +126,111 @@ function withEdgeOperation(operation: string): DraftInput {
   };
 }
 
+function withEvidenceSummaryPatch(
+  patch: Record<string, unknown>,
+): DraftInput {
+  const draft = baselineDraft();
+  return {
+    ...draft,
+    evidence: draft.evidence.map((item: Record<string, unknown>) => ({
+      ...item,
+      summary: {
+        ...(item.summary as Record<string, unknown>),
+        ...patch,
+      },
+    })),
+  };
+}
+
+function assertTransportRejected(value: unknown): void {
+  assert.throws(
+    () =>
+      createAnalyzerDraftTransportPayload(value, {
+        projectId: "project-a",
+        repositoryId: "repository-a",
+        taskId: "task-a",
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof AnalyzerDraftTransportError);
+      assert.equal(error.code, ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
+      return true;
+    },
+  );
+}
+
+function initialAnalyzerResult(): GenericAnalyzerResult {
+  const directoryObjectId = "d".repeat(40);
+  const fileObjectId = "f".repeat(40);
+  return {
+    analyzerId: "generic",
+    interfaceVersion: 1,
+    analyzerVersion: "1.0.0",
+    analysisMode: "INITIAL",
+    analysisScope: {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: ["src", "src/index.ts"],
+    },
+    baseCommitSha: "a".repeat(40),
+    targetCommitSha: "b".repeat(40),
+    gitTreeSha: "c".repeat(40),
+    gitTree: {
+      commitSha: "b".repeat(40),
+      treeSha: "c".repeat(40),
+      entries: [
+        {
+          path: "src",
+          mode: "040000",
+          objectId: directoryObjectId,
+          entryKind: "DIRECTORY",
+        },
+        {
+          path: "src/index.ts",
+          mode: "100644",
+          objectId: fileObjectId,
+          entryKind: "FILE",
+        },
+      ],
+    },
+    directories: [
+      {
+        path: "src",
+        mode: "040000",
+        objectId: directoryObjectId,
+        entryKind: "DIRECTORY",
+      },
+    ],
+    files: [
+      {
+        path: "src/index.ts",
+        mode: "100644",
+        objectId: fileObjectId,
+        entryKind: "FILE",
+      },
+    ],
+    unsupportedFormats: [],
+    unconfirmedItems: [],
+    changeProposals: [
+      {
+        path: "src",
+        changeKind: "DIRECTORY",
+        operation: "ADD",
+        entryKind: "DIRECTORY",
+        mode: "040000",
+        objectId: directoryObjectId,
+      },
+      {
+        path: "src/index.ts",
+        changeKind: "FILE",
+        operation: "ADD",
+        entryKind: "FILE",
+        mode: "100644",
+        objectId: fileObjectId,
+      },
+    ],
+  };
+}
+
 function assertBaselineRejected(value: unknown): void {
   assert.throws(
     () => parseBaselineMapDraft(value, "project-a"),
@@ -135,7 +250,7 @@ test("accepts an INITIAL repository-wide ADD-only baseline", () => {
   assert.deepEqual(parsed.analysisScope, {
     mode: "INITIAL",
     kind: "REPOSITORY",
-    paths: ["."],
+    paths: ["src", "src/index.ts"],
   });
   assert.deepEqual(
     parsed.nodes.map(({ identityKey, operation }) => ({ identityKey, operation })),
@@ -180,6 +295,83 @@ test("rejects a previousPath key regardless of its value", () => {
   for (const previousPath of [undefined, null, "src/old-index.ts"]) {
     assertBaselineRejected(withNodePatch(1, { previousPath }));
   }
+});
+
+test("cross-validates INITIAL Evidence metadata and coverage counts", () => {
+  for (const [field, value] of [
+    ["analyzerId", "other"],
+    ["analyzerInterfaceVersion", 2],
+    ["analyzerVersion", "2.0.0"],
+    ["analysisMode", "INCREMENTAL"],
+    ["baseCommitSha", "other-base"],
+    ["targetCommitSha", "other-target"],
+    ["gitTreeSha", "other-tree"],
+    ["analyzedPathCount", 1],
+    ["changeCount", 1],
+    ["unsupportedFormatCount", 1],
+    ["unconfirmedItemCount", 1],
+  ] as const) {
+    assertBaselineRejected(withEvidenceSummaryPatch({ [field]: value }));
+  }
+});
+
+test("rejects a root-only or partial INITIAL scope claim", () => {
+  assertBaselineRejected(
+    withScope({ mode: "INITIAL", kind: "REPOSITORY", paths: ["."] }),
+  );
+  assertBaselineRejected(
+    withScope({ mode: "INITIAL", kind: "REPOSITORY", paths: ["src"] }),
+  );
+});
+
+test("accepts an unreadable file as coverage outside the persisted Node list", () => {
+  const draft = baselineDraft();
+  const parsed = parseBaselineMapDraft(
+    {
+      ...draft,
+      nodes: [draft.nodes[0]],
+      edges: [],
+      evidence: [
+        {
+          ...draft.evidence[0],
+          summary: {
+            ...(draft.evidence[0]?.summary as Record<string, unknown>),
+            changeCount: 2,
+            unconfirmedItemCount: 1,
+          },
+        },
+      ],
+      unconfirmedItems: [{ path: "src/index.ts", reason: "UNREADABLE_FILE" }],
+    },
+    "project-a",
+  );
+  assert.equal(parsed.nodes.length, 1);
+  assert.equal(parsed.unconfirmedItems.length, 1);
+});
+
+test("validates the complete Generic Analyzer INITIAL tree before transport", () => {
+  const draft = createAnalyzerDraftTransportPayload(initialAnalyzerResult(), {
+    projectId: "project-a",
+    repositoryId: "repository-a",
+    taskId: "task-a",
+  });
+  assert.equal(draft.analysisScope.paths.length, 2);
+  assert.equal(draft.nodes.length, 2);
+  assert.equal(draft.evidence[0]?.summary.analyzedPathCount, 2);
+
+  const result = initialAnalyzerResult();
+  assertTransportRejected({
+    ...result,
+    analysisScope: { ...result.analysisScope, paths: ["src"] },
+  });
+  assertTransportRejected({
+    ...result,
+    gitTree: { ...result.gitTree, entries: [result.gitTree.entries[0]!] },
+  });
+  assertTransportRejected({
+    ...result,
+    changeProposals: result.changeProposals.slice(0, 1),
+  });
 });
 
 test("keeps the incremental MapChangeSetDraft contract unchanged", () => {

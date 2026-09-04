@@ -16,6 +16,7 @@ import {
   ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE,
   BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
   BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE,
+  BASELINE_DRAFT_REPOSITORY_STATE_CONFLICT_CODE,
   BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
   BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
   BaselineDraftRepositoryError,
@@ -892,6 +893,7 @@ class RecordingAuditPort implements AuditEventAppendPort {
 function baselineContent(
   options: Readonly<{
     displayName?: string;
+    responsibility?: string;
     baseMapVersionId?: string;
     baseCommitSha?: string;
     projectId?: string;
@@ -916,7 +918,11 @@ function baselineContent(
     baseCommitSha: options.baseCommitSha ?? "commit-a",
     targetCommitSha: "commit-b",
     gitTreeSha: "tree-a",
-    analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: ["."] },
+    analysisScope: {
+      mode: "INITIAL",
+      kind: "REPOSITORY",
+      paths: ["src", "src/index.ts", "src/helper.ts"],
+    },
     nodes: [
       {
         mapKind: "REPOSITORY_CODE_GRAPH",
@@ -942,7 +948,7 @@ function baselineContent(
         mode: "100644",
         objectId: "index-object",
         displayName: options.displayName ?? "index.ts",
-        responsibility: "Entry point",
+        responsibility: options.responsibility ?? "Entry point",
       },
       {
         mapKind: "REPOSITORY_CODE_GRAPH",
@@ -986,7 +992,7 @@ function baselineContent(
           baseCommitSha: options.baseCommitSha ?? "commit-a",
           targetCommitSha: "commit-b",
           gitTreeSha: "tree-a",
-          analyzedPathCount: 1,
+          analyzedPathCount: 3,
           changeCount: 3,
           unsupportedFormatCount: 0,
           unconfirmedItemCount: 0,
@@ -1530,7 +1536,10 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   await draftRepository.edit(
     input({
       expectedVersion: 0,
-      content: baselineContent({ displayName: "Renamed" }),
+      content: baselineContent({
+        displayName: "Renamed",
+        responsibility: "Renamed entry",
+      }),
       auditEvent: auditEvent("audit-edit", "analyst-a"),
     }),
   );
@@ -1596,7 +1605,7 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   assert.equal(directorySnapshot?.parentNodeId, null);
   assert.equal(directorySnapshot?.status, "ACTIVE");
   assert.equal(entrySnapshot?.displayName, "Renamed");
-  assert.equal(entrySnapshot?.responsibility, "Entry point");
+  assert.equal(entrySnapshot?.responsibility, "Renamed entry");
   assert.equal(entrySnapshot?.parentNodeId, projectedDirectory.mapNodeId);
   assert.equal(entrySnapshot?.status, "ACTIVE");
   const projectedEdge = [...database.state.mapEdges.values()][0];
@@ -2083,6 +2092,157 @@ test("malformed, cross-Project, cross-Version, and legacy content has no Draft s
   assert.equal(database.state.mapEdges.size, 0);
   assert.equal(database.state.evidence.size, 0);
   assert.equal(database.state.auditEvents.length, 0);
+});
+
+function withEvidenceSummaryPatch(
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  const content = baselineContent();
+  const evidence = content.evidence as Array<Record<string, unknown>>;
+  const firstEvidence = evidence[0];
+  if (firstEvidence === undefined) throw new Error("test fixture is missing evidence");
+  content.evidence = evidence.map((item) => ({
+    ...item,
+    summary: {
+      ...(firstEvidence.summary as Record<string, unknown>),
+      ...patch,
+    },
+  }));
+  return content;
+}
+
+function withAnalyzerIdChange(): Record<string, unknown> {
+  const content = baselineContent();
+  content.analyzerId = "alternate";
+  const evidence = content.evidence as Array<Record<string, unknown>>;
+  content.evidence = evidence.map((item) => ({
+    ...item,
+    summary: {
+      ...(item.summary as Record<string, unknown>),
+      analyzerId: "alternate",
+    },
+  }));
+  return content;
+}
+
+function withPartialNodes(): Record<string, unknown> {
+  const content = baselineContent();
+  content.nodes = (content.nodes as readonly unknown[]).slice(0, 2);
+  content.edges = (content.edges as readonly unknown[]).slice(0, 1);
+  return content;
+}
+
+function withPartialEdges(): Record<string, unknown> {
+  const content = baselineContent();
+  content.edges = [];
+  return content;
+}
+
+function withPartialScope(): Record<string, unknown> {
+  const content = baselineContent();
+  content.analysisScope = {
+    mode: "INITIAL",
+    kind: "REPOSITORY",
+    paths: ["src", "src/helper.ts"],
+  };
+  return content;
+}
+
+function assertDraftMutationRejected(error: unknown): boolean {
+  return (
+    error instanceof BaselineDraftRepositoryError &&
+    (error.code === BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE ||
+      error.code === BASELINE_DRAFT_REPOSITORY_STATE_CONFLICT_CODE ||
+      error.code === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE)
+  );
+}
+
+test("INITIAL Draft metadata and structure remain immutable across lifecycle inputs", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await assert.rejects(
+    () =>
+      draftRepository.create(
+        input({
+          content: withEvidenceSummaryPatch({ baseCommitSha: "commit-z" }),
+        }),
+      ),
+    assertDraftMutationRejected,
+  );
+  assert.equal(database.state.drafts.size, 0);
+  assert.equal(database.state.histories.length, 0);
+  assert.equal(database.state.auditEvents.length, 0);
+
+  await draftRepository.create(input());
+  const rejectedContents = [
+    withEvidenceSummaryPatch({ changeCount: 99 }),
+    withAnalyzerIdChange(),
+    withPartialNodes(),
+    withPartialEdges(),
+    withPartialScope(),
+  ];
+  for (const [index, content] of rejectedContents.entries()) {
+    await assert.rejects(
+      () =>
+        draftRepository.edit(
+          input({
+            expectedVersion: 0,
+            content,
+            auditEvent: auditEvent(`audit-rejected-edit-${index}`, "analyst-a"),
+          }),
+        ),
+      assertDraftMutationRejected,
+    );
+  }
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "DRAFT");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 0);
+  assert.equal(database.state.histories.length, 1);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.evidence.size, 0);
+  assert.equal(database.state.auditEvents.length, 1);
+
+  await assert.rejects(
+    () =>
+      draftRepository.submit(
+        input({
+          expectedVersion: 0,
+          content: withAnalyzerIdChange(),
+          auditEvent: auditEvent("audit-rejected-submit", "analyst-a"),
+        }),
+      ),
+    assertDraftMutationRejected,
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "DRAFT");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 0);
+  assert.equal(database.state.histories.length, 1);
+  assert.equal(database.state.auditEvents.length, 1);
+
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-immutable", "analyst-a"),
+    }),
+  );
+  await assert.rejects(
+    () =>
+      draftRepository.confirm(
+        input({
+          actorUserId: "admin-a",
+          expectedVersion: 1,
+          content: withPartialScope(),
+          auditEvent: auditEvent("audit-rejected-confirm", "admin-a"),
+        }),
+      ),
+    assertDraftMutationRejected,
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "SUBMITTED");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 1);
+  assert.equal(database.state.histories.length, 2);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.evidence.size, 0);
+  assert.equal(database.state.auditEvents.length, 2);
 });
 
 test("Map projection failure rolls back Draft, history, MapVersion, nodes, and edges", async () => {
@@ -2573,7 +2733,7 @@ test(
       baseCommitSha: "commit-a",
       targetCommitSha: "commit-b",
       gitTreeSha: "tree-a",
-      analyzedPathCount: 1,
+      analyzedPathCount: 3,
       changeCount: 3,
       unsupportedFormatCount: 0,
       unconfirmedItemCount: 0,
