@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-F4-R1: import-only Test entrypointの整理
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P2
 - 見積もり：1人日
 - 親チケット：AWOP-10-18
@@ -33,10 +33,10 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 
 ## 対象
 
-- [ ] import-onlyの6つのroot Test entrypointを削除する
-- [ ] Testを登録するscenario Moduleを直接compiled Testとして検出できる命名へ整理する
-- [ ] fixture ModuleをTestとして誤検出せず、各scenarioを一度だけ実行する
-- [ ] F4で確認したcase数、Test name、assertion、setup／teardown、DB／macOS／Process前提を維持する
+- [x] import-onlyの6つのroot Test entrypointを削除する
+- [x] Testを登録するscenario Moduleを直接compiled Testとして検出できる命名へ整理する
+- [x] fixture ModuleをTestとして誤検出せず、各scenarioを一度だけ実行する
+- [x] F4で確認したcase数、Test name、assertion、setup／teardown、DB／macOS／Process前提を維持する
 
 ## 対象外
 
@@ -47,19 +47,19 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 
 ## 受け入れ条件
 
-- [ ] 6つのimport-only root Test entrypointが削除されている
-- [ ] scenario Moduleがcompiled Test discoveryへ直接登録され、root entrypointによる二重実行がない
-- [ ] F4で確認した6 suiteの全case、Test name、assertion、fixture境界、実行前提が維持されている
-- [ ] fixtureだけのModuleとTest登録Moduleが区別され、Test discoveryが安定している
-- [ ] Write Scope外の差分、不要な互換Layer、依存Package、重複Test経路がない
-- [ ] Summaryに削除理由、命名／discovery方式、case維持、局所Validationを記録する
+- [x] 6つのimport-only root Test entrypointが削除されている
+- [x] scenario Moduleがcompiled Test discoveryへ直接登録され、root entrypointによる二重実行がない
+- [x] F4で確認した6 suiteの全case、Test name、assertion、fixture境界、実行前提が維持されている
+- [x] fixtureだけのModuleとTest登録Moduleが区別され、Test discoveryが安定している
+- [x] Write Scope外の差分、不要な互換Layer、依存Package、重複Test経路がない
+- [x] Summaryに削除理由、命名／discovery方式、case維持、局所Validationを記録する
 
 ## 検証
 
-- [ ] 各所属targetのTypecheck／compile
-- [ ] 6 suiteのcompiled Testを局所実行する
-- [ ] Base SnapshotとのTest registration比較とcompiled discovery重複監査
-- [ ] `git diff --check`
+- [x] 各所属targetのTypecheck／compile
+- [x] 6 suiteのcompiled Testを局所実行する
+- [x] Base SnapshotとのTest registration比較とcompiled discovery重複監査
+- [x] `git diff --check`
 
 ## Coordinator実行記録
 
@@ -69,3 +69,10 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 - 起点Ticket：`AWOP-10-18-C3-F4`
 - 起点Evidence：F4でroot Test entrypointを維持し、`.test.ts`以外のscenarioをrootからimportしていた。利用者追加指示により、import-only root Fileを削除し、scenarioを直接検出する構成へ整理する。
 - Scope補正：attempt-01の監査で、直接compiled discoveryには`tsconfig.repository-remaining.json`、`tsconfig.repository-agents.json`、`tsconfig.spikes.json`のinclude更新が必要と判明したため、これら3設定をWrite Scopeへ追加した。
+
+## Coordinator受入確認
+
+- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F4-R1/attempt-02/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-F4-R1/20260904T054833Z-worker-1.md`を確認した。
+- 6つのimport-only root Testを削除し、21個のscenario Moduleを`.test.ts`へrenameした。`fixtures.ts`は維持し、3つのtarget tsconfigのinclude／excludeだけを直接discoveryに合わせて更新した。
+- Base Snapshotとのscenario内容・登録比較は21/21一致し、case数はCredential 48、Invite 11、Request 12、macOS 28、Role 8、Transport 24で維持されている。fresh compiled discoveryはscenario 21件を各1回、root 0件、fixture 0件で検出した。
+- Worker Validation：3 targetのTypecheck／compile、6 suiteのcompiled Test、重複監査、対象ESLint、`npm run test:import-alias-tool`、`git diff --check`が成功した。Dedicated DBのSkipは既存opt-in条件による。
