@@ -60,7 +60,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | DONE |
 | [AWOP-10-18-C3-R4](./AWOP-10-18-C3-R4-strict-facade-review.md) | 残存大型Facadeの厳格再審査 | 1.5 | DONE |
 | [AWOP-10-18-C3-R5](./AWOP-10-18-C3-R5-transport-boundary-cleanup.md) | Transport Contract／Store境界整理 | 1.5 | READY |
-| [AWOP-10-18-C3-R6](./AWOP-10-18-C3-R6-invite-mail-boundary-cleanup.md) | Invite Mail境界整理 | 1.5 | BACKLOG |
+| [AWOP-10-18-C3-R6](./AWOP-10-18-C3-R6-invite-mail-boundary-cleanup.md) | Invite Mail境界整理 | 1.5 | READY |
 
 ## Coordinator実行記録
 

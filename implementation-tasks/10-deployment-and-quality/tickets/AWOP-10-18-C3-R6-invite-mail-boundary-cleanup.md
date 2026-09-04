@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-R6: Invite Mail境界整理
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P2
 - 見積もり：1.5人日
 - 対応要件：なし（既存AWOP-02-05／AWOP-09-07のInvite／Mail契約を保った保守性整理）
