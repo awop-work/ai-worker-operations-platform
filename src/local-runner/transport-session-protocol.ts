@@ -2,15 +2,18 @@ import { randomUUID } from "node:crypto";
 
 import { parseCanonicalControlServerOrigin } from "./pairing-client.js";
 import {
+  RUNNER_TRANSPORT_MESSAGE_KINDS,
   RunnerTransportError,
-  type RunnerSession,
-  type RunnerSessionId,
-  type RunnerTransportLease,
-  type RunnerTransportMessage,
-  type RunnerTransportMessageKind,
-  type RunnerTransportProtocol,
-  type RunnerTransportScope,
-} from "./transport-session.js";
+} from "./transport-session-contract.js";
+import type {
+  RunnerSession,
+  RunnerSessionId,
+  RunnerTransportLease,
+  RunnerTransportMessage,
+  RunnerTransportMessageKind,
+  RunnerTransportProtocol,
+  RunnerTransportScope,
+} from "./transport-session-contract.js";
 import {
   SHARED_SCHEMA_VERSION,
   createEnvelope,
@@ -31,7 +34,7 @@ export type InputRecord = Record<string, unknown>;
 
 export type ParsedMessage = RunnerTransportMessage;
 
-const MESSAGE_KIND_SET = new Set<string>(["command", "result", "event", "artifact", "git-operation-report", "heartbeat"]);
+const MESSAGE_KIND_SET = new Set<string>(RUNNER_TRANSPORT_MESSAGE_KINDS);
 const PROTECTED_OPERATION_FOR_KIND: Readonly<
   Partial<Record<RunnerTransportMessageKind, string>>
 > = {
