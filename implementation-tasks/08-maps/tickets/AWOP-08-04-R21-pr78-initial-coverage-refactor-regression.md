@@ -57,7 +57,7 @@ Group ID、Integration target、Group BranchはR9〜R20と同じ`AWOP-08-04-PR78
 - [x] `npm run typecheck:spikes`
 - [x] 対象Parser／R18関連Unit TestのESLint
 - [x] `git diff --check`
-- [ ] R21受入後のRepository-wide `npm run check`はCoordinatorが最終Snapshotで一度実行する
+- [x] R21受入後のRepository-wide `npm run check`はCoordinatorが最終Snapshotで一度実行する
 
 ## 実装メモ
 
@@ -67,4 +67,4 @@ Group ID、Integration target、Group BranchはR9〜R20と同じ`AWOP-08-04-PR78
 
 - [x] Worker Report、実差分、Acceptance Criteria、局所Validationを確認する
 - [x] R18のINITIAL coverage不変性とIncremental contract維持を確認する
-- [ ] R21受入後にRepository-wide `npm run check`を実行し、PR #78のCI再実行へ反映する
+- [x] R21受入後にRepository-wide `npm run check`を実行し、PR #78のCI再実行へ反映する
