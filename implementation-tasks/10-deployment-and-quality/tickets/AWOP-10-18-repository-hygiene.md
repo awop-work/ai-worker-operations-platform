@@ -58,7 +58,9 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-R1](./AWOP-10-18-C3-R1-large-file-reassessment.md) | 残存肥大Fileの再監査 | 1.5 | DONE |
 | [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | DONE |
 | [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | DONE |
-| [AWOP-10-18-C3-R4](./AWOP-10-18-C3-R4-strict-facade-review.md) | 残存大型Facadeの厳格再審査 | 1.5 | IN_PROGRESS |
+| [AWOP-10-18-C3-R4](./AWOP-10-18-C3-R4-strict-facade-review.md) | 残存大型Facadeの厳格再審査 | 1.5 | DONE |
+| [AWOP-10-18-C3-R5](./AWOP-10-18-C3-R5-transport-boundary-cleanup.md) | Transport Contract／Store境界整理 | 1.5 | BACKLOG |
+| [AWOP-10-18-C3-R6](./AWOP-10-18-C3-R6-invite-mail-boundary-cleanup.md) | Invite Mail境界整理 | 1.5 | BACKLOG |
 
 ## Coordinator実行記録
 
@@ -93,3 +95,5 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - C3-R3：Report `implementation-tasks/runtime/worker-host/worker-2/AWOP-10-18-C3-R3/attempt-01/coordination-report.json`、Summary、実差分を確認し、Bundle検証／Broker・cleanupの責務分離、既存D3 Facade／安全境界／Callerの維持、局所Typecheck・Build・28 compiled Test・Lint・`git diff --check`成功を確認して受入済み。Commit `203b95a`。
 - 最終統合Gate：R2/R3適用後のCommit `203b95a`で`NODENV_VERSION=24.14.0 nodenv exec npm run check`が成功した。file-sizeは既存WARN 2件（`implementation-tasks/EXECUTION_ORDER.md`、`package-lock.json`）、Lintは既存WARN 1件、全982 Testは823 pass・159既存skip・0 fail、全target typecheck成功、`build:web`成功（既存Edge Runtime `node:crypto` warning）を確認した。R2/R3のSource／Summary／Ticket以外のProduct変更はない。
 - 利用者追加Scope：R2/R3後も1,000行超Facadeが残るため、`AWOP-10-18-C3-R4`で800行以上の残存Source／Testと1,000行超Facadeの維持判定を厳格に再審査する。実装は監査後の別Follow-upへ分離し、完了まで親Ticketを`IN_PROGRESS`とする。
+- C3-R4：Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R4/attempt-01/coordination-report.json`、Summary、実差分を確認した。変更はWrite Scope内のSummary 1件のみで、800行以上22件・1,000行以上5件の全件列挙、3 Facadeの不変条件に基づくMaintain／Follow-up判定、Test境界・入口・再Export・設定監査、局所Validation成功を確認し、`DONE`として受入済み。Transportのruntime import cycleとInvite Mail責務混在は、別Follow-upへ分離した。
+- 利用者追加Scope：C3-R4の監査結果に基づき、TransportのContract／Store依存方向整理を`AWOP-10-18-C3-R5`、Invite Mail delivery境界整理を`AWOP-10-18-C3-R6`として起票する。両TicketはR4受入済みSnapshotと既存のAWOP-05-05／AWOP-09-07契約に依存し、互いにWrite Scopeを重複させない。完了まで親Ticketを`IN_PROGRESS`とする。
