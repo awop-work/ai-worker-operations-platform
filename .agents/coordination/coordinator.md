@@ -28,6 +28,8 @@
 
 正本がDataの保存または表示だけを定義している場合、Decision整理の過程でDownload、Export、復元、共有などの利用操作を暗黙に追加しない。必要なら既存要件の根拠を確認し、未定義の操作は別のDecisionまたはTicketとして明示する。
 
+レビュー指摘は、それだけで要件やAcceptance Criteriaへ昇格させない。要件本文、ADR／Decision、正式Ticketを再照合し、正式Ticketが要件を過剰に具体化している場合は、追加Scopeを受入条件として扱う前にScopeを訂正する。OS／Release固有のEvidenceは、要件または正式Ticket／Release Gateに明記された場合だけ完了条件にする。
+
 実装では正式TicketをそのままWorkerの実行単位にする。Ticketと同じGoal、Acceptance Criteria、依存、Write Scopeを持つ別のTask JSONを作らない。
 
 RuntimeはWorker割当とattempt結果の一時情報だけを持ち、Project進捗の正本にしない。
