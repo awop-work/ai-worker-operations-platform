@@ -1,6 +1,6 @@
 # AWOP-08-04-R9: PR #78 初期解析Analysis／Delegation bindingのDraft接続
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日（PR再レビュー追補）
 - 種別：PRレビュー追補
