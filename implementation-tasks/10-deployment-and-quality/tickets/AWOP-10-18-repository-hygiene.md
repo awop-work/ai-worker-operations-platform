@@ -55,7 +55,9 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | DONE |
 | [AWOP-10-18-C3-F4-R1](./AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md) | import-only Test entrypointの整理 | 1 | DONE |
-| [AWOP-10-18-C3-R1](./AWOP-10-18-C3-R1-large-file-reassessment.md) | 残存肥大Fileの再監査 | 1.5 | IN_PROGRESS |
+| [AWOP-10-18-C3-R1](./AWOP-10-18-C3-R1-large-file-reassessment.md) | 残存肥大Fileの再監査 | 1.5 | DONE |
+| [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | BACKLOG |
+| [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | BACKLOG |
 
 ## Coordinator実行記録
 
@@ -84,3 +86,5 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、C2および`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 - C3の分割候補は、Source挙動・公開Contract・Security境界を変えない最小ScopeでF1〜F3を先行Dispatchし、F4はSource分割後に再評価する。
 - 利用者追加Scope：F1〜F4-R1後も肥大Fileが残るため、`AWOP-10-18-C3-R1`で追跡Text File全体の再計測と責務監査を先行する。実装は監査後の別Follow-upへ分離し、完了まで親Ticketを`IN_PROGRESS`とする。
+- C3-R1：再監査Summary `implementation-tasks/summaries/AWOP-10-18-C3-R1/20260904T060744Z-worker-1.md` とReportを確認し、500行以上94件・1,000行以上6件の全件判定、既存WARN 2件、実行経路監査、`git diff --check`成功を確認して受入済み。明確な追加実装候補をC3-R2／C3-R3へ分離した。
+- 利用者追加Scope：C3-R1の判定に基づき、Draft入力Parser分割を`AWOP-10-18-C3-R2`、macOS D3 Host Runner分割を`AWOP-10-18-C3-R3`として作成した。両Ticketの依存・Write Scope・局所Validationを確認し、完了まで親Ticketを`IN_PROGRESS`とする。
