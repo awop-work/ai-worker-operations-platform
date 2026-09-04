@@ -27,11 +27,11 @@
 
 ## 対象
 
-- [ ] Transportの公開Error／Contract、rotation-store interface／in-memory implementationの所有Moduleを責務に沿って整理する
-- [ ] `transport-session.ts`を公開入口として維持し、既存Callerのimportと公開alias／re-exportを壊さない
-- [ ] protocol／authority／contract／storeからFacadeへのruntime importをなくし、依存方向を一方向へ整理する
-- [ ] active Session、restore generation、Credential／Project authorization、rotation replay／idempotencyの順序と非Secret record境界を保持する
-- [ ] 既存TransportのUnit／Integration Testと公開Facade／adapterの実行経路を、同じ契約のまま確認する
+- [x] Transportの公開Error／Contract、rotation-store interface／in-memory implementationの所有Moduleを責務に沿って整理する
+- [x] `transport-session.ts`を公開入口として維持し、既存Callerのimportと公開alias／re-exportを壊さない
+- [x] protocol／authority／contract／storeからFacadeへのruntime importをなくし、依存方向を一方向へ整理する
+- [x] active Session、restore generation、Credential／Project authorization、rotation replay／idempotencyの順序と非Secret record境界を保持する
+- [x] 既存TransportのUnit／Integration Testと公開Facade／adapterの実行経路を、同じ契約のまま確認する
 
 ## 対象外
 
@@ -43,22 +43,22 @@
 
 ## 受け入れ条件
 
-- [ ] `transport-session.ts`が従来の公開Facadeとして全既存Callerから解決し、公開Error／type／alias／Store Exportに意図しない破壊的変更がない
-- [ ] `transport-session.ts`、`transport-session-protocol.ts`、`transport-session-authority.ts`間のruntime import cycleがなく、Contract／Storeの依存方向が一方向である
-- [ ] Session coreのactive Session、queue、current-session／restore-generation検証、Credential／Project gate、stale channel cleanupを同じ順序で保持する
-- [ ] rotation recordがrunner binding、handle、phase／status、restore generation、request idだけを必要範囲で扱い、Credential plaintextと秘密metadataを保持しない
-- [ ] reconnect、stale Session、invalid message、rotation finalize／abort／resolveのidempotencyとfail-closed挙動に回帰がない
-- [ ] 変更はWrite Scope内に限られ、不要な再Export、互換Layer、重複型、依存Packageが増えていない
-- [ ] Summaryに移動した責務、依存方向、維持した不変条件、Caller／Test Evidence、未分割のSession coreを記録する
+- [x] `transport-session.ts`が従来の公開Facadeとして全既存Callerから解決し、公開Error／type／alias／Store Exportに意図しない破壊的変更がない
+- [x] `transport-session.ts`、`transport-session-protocol.ts`、`transport-session-authority.ts`間のruntime import cycleがなく、Contract／Storeの依存方向が一方向である
+- [x] Session coreのactive Session、queue、current-session／restore-generation検証、Credential／Project gate、stale channel cleanupを同じ順序で保持する
+- [x] rotation recordがrunner binding、handle、phase／status、restore generation、request idだけを必要範囲で扱い、Credential plaintextと秘密metadataを保持しない
+- [x] reconnect、stale Session、invalid message、rotation finalize／abort／resolveのidempotencyとfail-closed挙動に回帰がない
+- [x] 変更はWrite Scope内に限られ、不要な再Export、互換Layer、重複型、依存Packageが増えていない
+- [x] Summaryに移動した責務、依存方向、維持した不変条件、Caller／Test Evidence、未分割のSession coreを記録する
 
 ## 検証
 
-- [ ] `npm run typecheck:runner`
-- [ ] `npm run typecheck:spikes`または変更されたTransport Testを含む同等の局所Typecheck
-- [ ] `npm run build:runner:compiled`およびTestを含む必要なcompiled build
-- [ ] Transport SessionのUnit／Integration compiled Test、公開Facade／adapter import smoke、stale／rotation否定Test
-- [ ] 変更Pathのtarget ESLintと`git diff --check`
-- [ ] runtime import graphを`rg`等で確認し、Facadeを経由するcycleが残っていないことを記録する
+- [x] `npm run typecheck:runner`
+- [x] `npm run typecheck:spikes`または変更されたTransport Testを含む同等の局所Typecheck
+- [x] `npm run build:runner:compiled`およびTestを含む必要なcompiled build
+- [x] Transport SessionのUnit／Integration compiled Test、公開Facade／adapter import smoke、stale／rotation否定Test
+- [x] 変更Pathのtarget ESLintと`git diff --check`
+- [x] runtime import graphを`rg`等で確認し、Facadeを経由するcycleが残っていないことを記録する
 
 ## 実装メモ
 
@@ -71,3 +71,11 @@
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 起点Snapshot：C3-R4受入済みSnapshot
 - 起点：C3-R4で`transport-session.ts`とprotocol／authority間のruntime import cycleが確認され、Contract／Store境界の整理候補として分離された。Invite Mail境界のR6とはWrite Scopeを重複させない。
+
+## Coordinator受入Evidence
+
+- Report：`implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R5/attempt-01/coordination-report.json`
+- Summary：`implementation-tasks/summaries/AWOP-10-18-C3-R5/20260904T070047Z-worker-1.md`
+- Reportの変更Pathと実差分を突合し、R5の変更が`transport-session.ts`、`transport-session-protocol.ts`、`transport-session-authority.ts`、新規Contract／rotation-store Module、R5 Summaryに限られることを確認した。作業ツリーに存在するR6のInvite Mail差分はR5の受入対象として扱わず、変更しない。
+- Facadeの公開Export identity、既存Caller、Session／restore generation／Credential／Project gate、stale Session cleanup、rotationの非Secret・冪等境界を確認し、protocol／authority／contract／storeからFacadeへのruntime import cycleが除去されていることを確認した。
+- `npm run typecheck:runner`、`npm run typecheck:spikes`、`npm run build:runner:compiled`、`npm run build:spikes:compiled`、Transport Unit 24件、Integration 2件、target ESLint、public import smoke、runtime graph確認、`git diff --check`が成功した。全体Full Checkは既存Integration Gate／PR CIへ委譲する。

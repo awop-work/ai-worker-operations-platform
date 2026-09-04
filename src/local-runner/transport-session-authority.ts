@@ -14,17 +14,23 @@ import type {
   CredentialRotationPhase,
 } from "./credential-lifecycle.js";
 import {
-  InMemoryRunnerTransportRotationStore,
   RunnerTransportError,
-  type RunnerTransportAuthorityAdapterOptions,
-  type RunnerTransportAuthorityClient,
-  type RunnerTransportAuthorityOperation,
-  type RunnerTransportAuthorityRequest,
-  type RunnerTransportRotationRecord,
-  type RunnerTransportRotationStatus,
-  type RunnerTransportRotationStore,
-  type RunnerTransportProtocol,
-} from "./transport-session.js";
+} from "./transport-session-contract.js";
+import type {
+  RunnerTransportAuthorityAdapterOptions,
+  RunnerTransportAuthorityClient,
+  RunnerTransportAuthorityOperation,
+  RunnerTransportAuthorityRequest,
+  RunnerTransportProtocol,
+} from "./transport-session-contract.js";
+import {
+  InMemoryRunnerTransportRotationStore,
+} from "./transport-session-rotation-store.js";
+import type {
+  RunnerTransportRotationRecord,
+  RunnerTransportRotationStatus,
+  RunnerTransportRotationStore,
+} from "./transport-session-rotation-store.js";
 import {
   parseRestoreGeneration,
   parseRunnerId,
