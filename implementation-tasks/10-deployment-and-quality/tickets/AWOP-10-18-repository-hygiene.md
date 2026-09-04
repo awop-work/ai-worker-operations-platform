@@ -56,8 +56,8 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | DONE |
 | [AWOP-10-18-C3-F4-R1](./AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md) | import-only Test entrypointの整理 | 1 | DONE |
 | [AWOP-10-18-C3-R1](./AWOP-10-18-C3-R1-large-file-reassessment.md) | 残存肥大Fileの再監査 | 1.5 | DONE |
-| [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | READY |
-| [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | READY |
+| [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | IN_PROGRESS |
+| [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | IN_PROGRESS |
 
 ## Coordinator実行記録
 
