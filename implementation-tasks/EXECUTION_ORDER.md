@@ -54,12 +54,6 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-07-03-C0`：`DONE`。Conflict Decision結果の検証とProject-scoped永続化を受入済み。
 - `AWOP-08-05-C0`：`DONE`。Impact Map／Code Graph関連付けContractを受入済み。
 
-### 直近の受入更新（2026-09-04）
-
-- `AWOP-05-03-D3-R2`：`DONE`。macOS Profileのapplication identity key整合と旧形式fail-closedを受入済み。
-- `AWOP-05-03-D3`：`BLOCKED`。Attempt 16／17は集約Broker PASSのみで、locked／access-denied相当の個別実機Evidenceを含まない。合成Runnerの結果では代替しない。
-- `AWOP-05-03`：`BLOCKED`。D3の実機否定系Evidenceに必要な外部Host／OS実行前提待ち。D3-R1／R2は別枠追補として受入済み。
-
 ### PRレビュー追補（2026-09-04）
 
 - [07-02-R1](./07-conflict-and-gates/tickets/AWOP-07-02-R1-pr77-task-snapshot-boundary.md)／[07-02-R3](./07-conflict-and-gates/tickets/AWOP-07-02-R3-pr77-semantic-contract-transition.md)：`DONE`
