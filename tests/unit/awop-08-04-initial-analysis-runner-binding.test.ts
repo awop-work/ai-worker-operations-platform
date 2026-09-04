@@ -6,6 +6,7 @@ import {
   INITIAL_ANALYSIS_PROJECT_OPERATION,
   INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
   INITIAL_ANALYSIS_RUNNER_OPERATION,
+  type InitialAnalysisStartInput,
 } from "@/src/control-server/analysis/initial-analysis.js";
 
 const PROJECT_ID = "project-a";
@@ -53,7 +54,7 @@ class RunnerDelegationStub {
   }
 }
 
-function startInput(runnerId: string): Record<string, unknown> {
+function startInput(runnerId: string): InitialAnalysisStartInput {
   return {
     session: { applicationSessionId: "session-a" },
     projectId: PROJECT_ID,
