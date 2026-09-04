@@ -1,6 +1,6 @@
 # AWOP-08-04-R11: PR #78 複数RepositoryのProject-global Map Version進行
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日（PR再レビュー追補）
 - 種別：PRレビュー追補
