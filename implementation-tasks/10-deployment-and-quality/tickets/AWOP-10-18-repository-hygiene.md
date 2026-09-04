@@ -1,6 +1,6 @@
 # AWOP-10-18: Repository構成と保守性の整理
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：なし（開発運用・Repository衛生）
@@ -25,17 +25,17 @@
 
 ## 受け入れ条件
 
-- [ ] C1とC3の対象Ticketが受入済みで、C2は利用者判断で対象外とし、各判定にRepository相対PathとValidation Evidenceがある
+- [x] C1とC3の対象Ticketが受入済みで、C2は利用者判断で対象外とし、各判定にRepository相対PathとValidation Evidenceがある
 - [x] 現行経路に不要な設定・旧状態artifactが、Product Testの実行経路を欠落させずに整理されている
-- [ ] `EXECUTION_ORDER.md`の順序、依存、Gate、進捗の正本性を維持した構造整理または不要性の根拠がある
+- [x] `EXECUTION_ORDER.md`の順序、依存、Gate、進捗の正本性を維持した構造整理または不要性の根拠がある
 - [x] 大きなFileと未実行Testについて、削除・分割・現状維持の判断が要件と責務に対応付けられている
 - [x] 製品挙動、公開Contract、Security境界、Migration、外部接続に変更がない
 
 ## 検証
 
-- [ ] 子Ticket固有の設定・参照・構造監査
-- [ ] 子Ticketの対象Pathに対応するTypecheck／Test／Lintまたは読み取り専用監査
-- [ ] 統合SnapshotのRepository-wide回帰と`git diff --check`
+- [x] 子Ticket固有の設定・参照・構造監査
+- [x] 子Ticketの対象Pathに対応するTypecheck／Test／Lintまたは読み取り専用監査
+- [x] 統合SnapshotのRepository-wide回帰と`git diff --check`
 
 ## 実装メモ
 
@@ -75,5 +75,6 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - C3-F4：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F4-large-test-suite-split.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F4/20260904T045919Z-worker-1.md`、Commit `8754b4a`。6つの大規模Testのroot entrypoint／fixture／scenario分割、case登録一致、compiled Test、対象ESLint、`git diff --check`を確認し、`DONE`として受入済み。Dedicated DBのSkipは既存opt-in条件による。
 - C3-F2-R1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F2-R1-next-route-import-resolution.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F2-R1/20260904T051514Z-worker-1.md`、Commit `222dfb1`。9つのRoute関連Moduleを確認し、8つの実変更でNext.js/Turbopackの相対Module解決を修正。Web build／typecheck、対象compiled Test 9 pass・22 skip・0 fail、対象ESLint、`git diff --check`を確認し、`DONE`として受入済み。
 - 統合Gate：`npm run check`のfile-size、Lint、Typecheck、全769 Test（636 pass・133既存Skip・0 fail）は成功したが、`build:web`がF2で追加したRoute内部Moduleの`.js`相対ImportをTurbopackで解決できず失敗した。原因切り分けのため`AWOP-10-18-C3-F2-R1`を追加し、親Ticketは`IN_PROGRESS`を維持する。
+- 最終統合Gate：F2-R1適用後の最終Snapshotで`npm run check`（file-size warnings 2、既存Lint warning 1、全769 Test 636 pass・133既存Skip・0 fail、`build:web`成功）と`git diff --check`が成功した。`build:web`の既存Edge Runtime `node:crypto` warningは変更対象外である。
 - C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、C2および`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 - C3の分割候補は、Source挙動・公開Contract・Security境界を変えない最小ScopeでF1〜F3を先行Dispatchし、F4はSource分割後に再評価する。
