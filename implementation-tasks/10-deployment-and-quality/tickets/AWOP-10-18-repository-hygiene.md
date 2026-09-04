@@ -47,7 +47,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | --- | --- | ---: | --- |
 | [AWOP-10-18-C1](./AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 孤児設定と旧Coordination状態の整理 | 2 | DONE |
 | [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | DONE |
-| [AWOP-10-18-C2-R1](./AWOP-10-18-C2-R1-execution-order-structure.md) | `EXECUTION_ORDER.md`分割構造の実施 | 1 | IN_PROGRESS |
+| [AWOP-10-18-C2-R1](./AWOP-10-18-C2-R1-execution-order-structure.md) | `EXECUTION_ORDER.md`分割構造の実施 | 1 | CANCELED |
 | [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | DONE |
 
 ## Coordinator実行記録
@@ -64,4 +64,4 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - C1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C1-orphan-config-and-state-cleanup.md` と `implementation-tasks/summaries/AWOP-10-18-C1/20260904T022156Z-worker-1.md`。不要設定・root artifactを整理し、共通targetへの引継ぎと `npm test` 成功を確認済み。
 - C2：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C2-execution-order-audit.md` と `implementation-tasks/summaries/AWOP-10-18-C2/20260904T014321Z-worker-2.md`。W0〜W37、339リンク、Gate、参照切れ、サイズ、依存差異を監査済み。
 - C3：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-hygiene-audit.md` と `implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`。未実行Test 48件と大規模Source／Testを全件分類し、削除候補を根拠なく作らないことを確認済み。
-- C2の監査結果に基づく構造整理は、意味変更を避けるため `AWOP-10-18-C2-R1` として別Scope化し、現在進行中である。
+- C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
