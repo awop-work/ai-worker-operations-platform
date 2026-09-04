@@ -1,6 +1,6 @@
 # AWOP-08-04-R14: PR #78 確定済み初期Baseline Node状態の反映
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（PR再レビュー追補）
 - 種別：PRレビュー追補
@@ -28,10 +28,10 @@ R9のBinding、R13のDraft入力契約、R15のTask／Evidence provenance、`pri
 
 ## 対象
 
-- [ ] 初期解析Draftのconfirmで作る`MapVersionNode`のNode状態を`ACTIVE`として保存する
-- [ ] 保存済みDraft、Draft History、解析提案のNode状態は`PROPOSED`のまま保持する
-- [ ] 既存Versionからcarry-forwardするNode／Edge snapshotの状態、Node identity、stale／rollback境界を維持する
-- [ ] 実DB queryでconfirm後のNode状態とDraft／Historyの提案状態を検証する
+- [x] 初期解析Draftのconfirmで作る`MapVersionNode`のNode状態を`ACTIVE`として保存する
+- [x] 保存済みDraft、Draft History、解析提案のNode状態は`PROPOSED`のまま保持する
+- [x] 既存Versionからcarry-forwardするNode／Edge snapshotの状態、Node identity、stale／rollback境界を維持する
+- [x] 実DB queryでconfirm後のNode状態とDraft／Historyの提案状態を検証する
 
 ## 対象外
 
@@ -41,17 +41,17 @@ R9のBinding、R13のDraft入力契約、R15のTask／Evidence provenance、`pri
 
 ## 受け入れ条件
 
-- [ ] 構造化された初期Baseline DraftをProject Adminがconfirmした後、新MapVersionの全Node snapshotを`ACTIVE`としてqueryできる
-- [ ] 同じconfirm後もDraft本体とHistoryの提案Nodeは`PROPOSED`であり、提出前のDraftが直接Mapへ反映されない
-- [ ] 複数Repositoryのcarry-forward、旧Version不変、stale／invalid／rollbackの既存挙動を回帰させない
-- [ ] 対象DB Integration、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] 構造化された初期Baseline DraftをProject Adminがconfirmした後、新MapVersionの全Node snapshotを`ACTIVE`としてqueryできる
+- [x] 同じconfirm後もDraft本体とHistoryの提案Nodeは`PROPOSED`であり、提出前のDraftが直接Mapへ反映されない
+- [x] 複数Repositoryのcarry-forward、旧Version不変、stale／invalid／rollbackの既存挙動を回帰させない
+- [x] 対象DB Integration、対象Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] 専用loopback PostgreSQL `awop_test`でconfirm後の`MapVersionNode.status`、Draft／Historyをqueryする
-- [ ] carry-forward、stale／invalid／rollbackの既存Integration回帰
-- [ ] 対象Typecheck、対象Lint
-- [ ] `git diff --check`
+- [x] 専用loopback PostgreSQL `awop_test`でconfirm後の`MapVersionNode.status`、Draft／Historyをqueryする
+- [x] carry-forward、stale／invalid／rollbackの既存Integration回帰
+- [x] 対象Typecheck、対象Lint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -63,3 +63,6 @@ R9のBinding、R13のDraft入力契約、R15のTask／Evidence provenance、`pri
 - 実差分はR14のWrite Scope内で、confirm対象の`MapVersionNode`を`ACTIVE`へ投影し、Draft／Historyを`PROPOSED`に保つ変更と対応Testだけである。fake Integration 12件、`npm run typecheck:spikes`、対象ESLint、`git diff --check`は成功した。
 - Coordinatorの専用loopback `awop_test` Gateは、接続先とコンテナの稼働を確認したが、現在の`TEST_DATABASE_URL` credentialがPostgreSQLの`AWOP_POSTGRES_USER`認証で`P1000`になり、Migration／DB queryを実行できなかった。Credentialを推測・出力・変更せず、専用DB credentialを有効化するまでR14を`BLOCKED`とする。解除後は同じTicketを`READY`へ戻し、DB Gateを再実行する。
 - 2026-09-05: `.env`のURLを`AWOP_*`参照形式へ修正後、Prisma CLIの開発DB認証と、現在の`AWOP_*`から一時生成した専用`awop_test` URLによる認証付き`SELECT 1`が成功したため、外部前提を解消して`_ready`を実行した。Worker hostへCredentialを渡さず、R14はnone profileで再Dispatchし、Coordinatorが同じ接続方式で専用DB Gateを実行する。
+- 2026-09-05: attempt-03の`blocked` Reportを確認し、`_collect AWOP-08-04-R14`を実行した。Worker hostのloopback sandbox EPERMのみで、製品コードと対応Testの追加変更はなかった。Coordinatorが現行HEADに対して解決済みURLをプロセス内生成し、専用`awop_test`でDB Integration 15件（実DB query 3件を含む）を実行し、15 passed／0 failed／0 skippedを確認した。
+- 同じDB Integrationで、初期confirm後のNode `ACTIVE`、Draft／History `PROPOSED`、複数Repository carry-forward、stale／invalid／rollback境界を確認した。既存実装差分、Workerのfake Integration 12件、対象Typecheck／Lint、`git diff --check`と合わせ、R14の受入条件を満たすと判定する。
+- 2026-09-05: attempt-04の`completed` Reportを確認し、`_collect AWOP-08-04-R14`を実行した。Workerは製品コードを変更せず、fake Integration 12件、`npm run typecheck:spikes`、対象ESLint、`git diff --check`を再確認した。既存のCoordinator専用`awop_test` DB Gate 15件全PASSを受入Evidenceとして突合した。
