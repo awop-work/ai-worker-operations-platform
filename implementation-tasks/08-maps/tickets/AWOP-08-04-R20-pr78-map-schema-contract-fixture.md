@@ -1,6 +1,6 @@
 # AWOP-08-04-R20: PR #78 Repository-scoped MapNode Schema契約Fixture追随
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：0.5人日
 - 種別：Integration Follow-up
