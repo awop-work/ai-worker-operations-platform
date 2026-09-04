@@ -56,8 +56,9 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | DONE |
 | [AWOP-10-18-C3-F4-R1](./AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md) | import-only Test entrypointの整理 | 1 | DONE |
 | [AWOP-10-18-C3-R1](./AWOP-10-18-C3-R1-large-file-reassessment.md) | 残存肥大Fileの再監査 | 1.5 | DONE |
-| [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | IN_PROGRESS |
-| [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | IN_PROGRESS |
+| [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | DONE |
+| [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | DONE |
+| [AWOP-10-18-C3-R4](./AWOP-10-18-C3-R4-strict-facade-review.md) | 残存大型Facadeの厳格再審査 | 1.5 | BACKLOG |
 
 ## Coordinator実行記録
 
@@ -88,3 +89,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - 利用者追加Scope：F1〜F4-R1後も肥大Fileが残るため、`AWOP-10-18-C3-R1`で追跡Text File全体の再計測と責務監査を先行する。実装は監査後の別Follow-upへ分離し、完了まで親Ticketを`IN_PROGRESS`とする。
 - C3-R1：再監査Summary `implementation-tasks/summaries/AWOP-10-18-C3-R1/20260904T060744Z-worker-1.md` とReportを確認し、500行以上94件・1,000行以上6件の全件判定、既存WARN 2件、実行経路監査、`git diff --check`成功を確認して受入済み。明確な追加実装候補をC3-R2／C3-R3へ分離した。
 - 利用者追加Scope：C3-R1の判定に基づき、Draft入力Parser分割を`AWOP-10-18-C3-R2`、macOS D3 Host Runner分割を`AWOP-10-18-C3-R3`として作成した。両Ticketの依存・Write Scope・局所Validationを確認し、完了まで親Ticketを`IN_PROGRESS`とする。
+- C3-R2：Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R2/attempt-01/coordination-report.json`、Summary、実差分を確認し、payload／message parserの責務分離、既存Facade／alias／入力検証の維持、局所Typecheck・Build・Test・Lint・`git diff --check`成功を確認して受入済み。Commit `203b95a`。
+- C3-R3：Report `implementation-tasks/runtime/worker-host/worker-2/AWOP-10-18-C3-R3/attempt-01/coordination-report.json`、Summary、実差分を確認し、Bundle検証／Broker・cleanupの責務分離、既存D3 Facade／安全境界／Callerの維持、局所Typecheck・Build・28 compiled Test・Lint・`git diff --check`成功を確認して受入済み。Commit `203b95a`。
+- 最終統合Gate：R2/R3適用後のCommit `203b95a`で`NODENV_VERSION=24.14.0 nodenv exec npm run check`が成功した。file-sizeは既存WARN 2件（`implementation-tasks/EXECUTION_ORDER.md`、`package-lock.json`）、Lintは既存WARN 1件、全982 Testは823 pass・159既存skip・0 fail、全target typecheck成功、`build:web`成功（既存Edge Runtime `node:crypto` warning）を確認した。R2/R3のSource／Summary／Ticket以外のProduct変更はない。
+- 利用者追加Scope：R2/R3後も1,000行超Facadeが残るため、`AWOP-10-18-C3-R4`で800行以上の残存Source／Testと1,000行超Facadeの維持判定を厳格に再審査する。実装は監査後の別Follow-upへ分離し、完了まで親Ticketを`IN_PROGRESS`とする。
