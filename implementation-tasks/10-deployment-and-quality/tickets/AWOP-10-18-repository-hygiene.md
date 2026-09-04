@@ -51,7 +51,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | DONE |
 | [AWOP-10-18-C3-F1](./AWOP-10-18-C3-F1-local-runner-responsibility-split.md) | Local Runner責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F2](./AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | Invite／Request責務分割 | 2 | DONE |
-| [AWOP-10-18-C3-F2-R1](./AWOP-10-18-C3-F2-R1-next-route-import-resolution.md) | Next.js Route分割後の相対Module解決 | 0.5 | BACKLOG |
+| [AWOP-10-18-C3-F2-R1](./AWOP-10-18-C3-F2-R1-next-route-import-resolution.md) | Next.js Route分割後の相対Module解決 | 0.5 | DONE |
 | [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | DONE |
 
@@ -73,6 +73,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - C3-F2：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F2-invite-request-responsibility-split.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F2/20260904T041514Z-worker-1.md`、Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F2/attempt-01/coordination-report.json`。Route／Invite／Persistenceの責務分割、Web／remaining typecheck、compiled Test 45 pass・39 skip・0 failを確認し、`DONE`として受入済み。
 - C3-F3：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F3/20260904T043828Z-worker-1.md`、Commit `096567c`。Analyzer／Draft／Task Contractの責務分割、remaining／spikes typecheck、compiled Test 17 pass・6 skip・0 failを確認し、`DONE`として受入済み。
 - C3-F4：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F4-large-test-suite-split.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F4/20260904T045919Z-worker-1.md`、Commit `8754b4a`。6つの大規模Testのroot entrypoint／fixture／scenario分割、case登録一致、compiled Test、対象ESLint、`git diff --check`を確認し、`DONE`として受入済み。Dedicated DBのSkipは既存opt-in条件による。
+- C3-F2-R1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F2-R1-next-route-import-resolution.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F2-R1/20260904T051514Z-worker-1.md`、Commit `222dfb1`。9つのRoute関連Moduleを確認し、8つの実変更でNext.js/Turbopackの相対Module解決を修正。Web build／typecheck、対象compiled Test 9 pass・22 skip・0 fail、対象ESLint、`git diff --check`を確認し、`DONE`として受入済み。
 - 統合Gate：`npm run check`のfile-size、Lint、Typecheck、全769 Test（636 pass・133既存Skip・0 fail）は成功したが、`build:web`がF2で追加したRoute内部Moduleの`.js`相対ImportをTurbopackで解決できず失敗した。原因切り分けのため`AWOP-10-18-C3-F2-R1`を追加し、親Ticketは`IN_PROGRESS`を維持する。
 - C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、C2および`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 - C3の分割候補は、Source挙動・公開Contract・Security境界を変えない最小ScopeでF1〜F3を先行Dispatchし、F4はSource分割後に再評価する。
