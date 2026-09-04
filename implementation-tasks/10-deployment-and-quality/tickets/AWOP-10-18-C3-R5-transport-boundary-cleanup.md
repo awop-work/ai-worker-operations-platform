@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-R5: Transport Contract／Store境界整理
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P2
 - 見積もり：1.5人日
 - 対応要件：なし（既存AWOP-05-05 Transport契約とRunner安全境界の保守性整理）
