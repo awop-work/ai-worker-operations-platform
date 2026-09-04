@@ -25,6 +25,34 @@ function record(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function lifecycleRecord(
+  status: (typeof OPERATION_JOURNAL_STATUSES)[number],
+) {
+  const base = record({ status });
+  if (status === "RECEIVED") {
+    return base;
+  }
+
+  const started = {
+    ...base,
+    status: "STARTED",
+    operationKind: "COMMAND",
+    intent: { command: "write" },
+    preState: { revision: "before" },
+  };
+  if (status === "STARTED") {
+    return started;
+  }
+
+  return {
+    ...started,
+    status,
+    result: { exitCode: 0 },
+    postState: { revision: "after" },
+    notificationStatus: "NOTIFIED",
+  };
+}
+
 function recordWithoutTimestamps() {
   return {
     operationId: "operation-journal-unit",
@@ -52,7 +80,7 @@ test("validates the Journal identity schema and all lifecycle statuses", () => {
   assert.equal(Object.isFrozen(validated), true);
 
   for (const status of OPERATION_JOURNAL_STATUSES) {
-    assert.equal(validateOperationJournalRecord(record({ status })).status, status);
+    assert.equal(validateOperationJournalRecord(lifecycleRecord(status)).status, status);
   }
 });
 
@@ -100,10 +128,22 @@ test("creates, reads, and updates a Journal record without changing its identity
   assert.equal(created.createdAt, 200);
   assert.equal((await journal.read(created.operationId))?.status, "RECEIVED");
 
-  const updated = await journal.update(created.operationId, { status: "STARTED" });
-  assert.equal(updated.status, "STARTED");
-  assert.equal(updated.operationId, created.operationId);
-  assert.equal(updated.payloadDigest, created.payloadDigest);
+  const started = await journal.recordIntent({
+    ...recordWithoutTimestamps(),
+    operationId: "operation-journal-intent-unit",
+    operationKind: "COMMAND",
+    intent: { command: "write" },
+    preState: { revision: "before" },
+  });
+  const updated = await journal.recordResult(started.operationId, {
+    status: "SUCCEEDED",
+    result: { exitCode: 0 },
+    postState: { revision: "after" },
+    notificationStatus: "NOTIFIED",
+  });
+  assert.equal(updated.status, "SUCCEEDED");
+  assert.equal(updated.operationId, started.operationId);
+  assert.equal(updated.payloadDigest, started.payloadDigest);
   assert.equal(updated.updatedAt, 200);
 
   await assert.rejects(

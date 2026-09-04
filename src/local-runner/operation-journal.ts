@@ -28,10 +28,52 @@ export const OPERATION_JOURNAL_STATUSES = [
 export type OperationJournalStatus =
   (typeof OPERATION_JOURNAL_STATUSES)[number];
 
+export const OPERATION_JOURNAL_RECEIVE_OUTCOMES = [
+  "NEW",
+  "DUPLICATE",
+  "REPLAY",
+] as const;
+
+export type OperationJournalReceiveOutcome =
+  (typeof OPERATION_JOURNAL_RECEIVE_OUTCOMES)[number];
+
+export const OPERATION_JOURNAL_OPERATION_KINDS = [
+  "COMMAND",
+  "TEST",
+  "GIT_EXTERNAL",
+] as const;
+
+export type OperationJournalOperationKind =
+  (typeof OPERATION_JOURNAL_OPERATION_KINDS)[number];
+
+export const OPERATION_JOURNAL_NOTIFICATION_STATUSES = [
+  "NOT_NOTIFIED",
+  "NOTIFIED",
+] as const;
+
+export type OperationJournalNotificationStatus =
+  (typeof OPERATION_JOURNAL_NOTIFICATION_STATUSES)[number];
+
+export type OperationJournalJsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly OperationJournalJsonValue[]
+  | Readonly<{ [key: string]: OperationJournalJsonValue }>;
+
 export const OPERATION_JOURNAL_ERROR_CODES = [
   "OPERATION_JOURNAL_INPUT_INVALID",
   "OPERATION_JOURNAL_NOT_FOUND",
   "OPERATION_JOURNAL_DUPLICATE",
+  "OPERATION_JOURNAL_INTENT_REQUIRED",
+  "OPERATION_JOURNAL_RESULT_FINALIZED",
+  "OPERATION_JOURNAL_STATE_TRANSITION_INVALID",
+  "OPERATION_JOURNAL_PAYLOAD_MISMATCH",
+  "OPERATION_JOURNAL_IDENTITY_MISMATCH",
+  "OPERATION_JOURNAL_STALE_EXECUTION",
+  "OPERATION_JOURNAL_STALE_SESSION",
+  "OPERATION_JOURNAL_STALE_RESTORE_GENERATION",
   "OPERATION_JOURNAL_READ_FAILED",
   "OPERATION_JOURNAL_WRITE_FAILED",
   "OPERATION_JOURNAL_STORAGE_INVALID",
@@ -48,6 +90,12 @@ export type OperationJournalField =
   | "sessionId"
   | "restoreGeneration"
   | "status"
+  | "operationKind"
+  | "intent"
+  | "preState"
+  | "result"
+  | "postState"
+  | "notificationStatus"
   | "createdAt"
   | "updatedAt"
   | "filePath";
@@ -65,11 +113,27 @@ export class OperationJournalError extends Error {
           ? "Operation Journal record was not found."
           : code === "OPERATION_JOURNAL_DUPLICATE"
             ? "Operation Journal record already exists."
-            : code === "OPERATION_JOURNAL_READ_FAILED"
-              ? "Operation Journal could not be read."
-              : code === "OPERATION_JOURNAL_STORAGE_INVALID"
-                ? "Operation Journal storage is invalid."
-                : "Operation Journal could not be written.";
+            : code === "OPERATION_JOURNAL_INTENT_REQUIRED"
+              ? "Operation Journal intent must be persisted before its result."
+              : code === "OPERATION_JOURNAL_RESULT_FINALIZED"
+                ? "Operation Journal result is already finalized."
+                : code === "OPERATION_JOURNAL_STATE_TRANSITION_INVALID"
+                  ? "Operation Journal state transition is not allowed."
+                  : code === "OPERATION_JOURNAL_PAYLOAD_MISMATCH"
+                    ? "Operation Journal payload does not match the stored operation."
+                    : code === "OPERATION_JOURNAL_IDENTITY_MISMATCH"
+                      ? "Operation Journal identity does not match the stored operation."
+                      : code === "OPERATION_JOURNAL_STALE_EXECUTION"
+                        ? "Operation Journal execution is stale."
+                        : code === "OPERATION_JOURNAL_STALE_SESSION"
+                          ? "Operation Journal session is stale."
+                          : code === "OPERATION_JOURNAL_STALE_RESTORE_GENERATION"
+                            ? "Operation Journal restore generation is stale."
+                            : code === "OPERATION_JOURNAL_READ_FAILED"
+                              ? "Operation Journal could not be read."
+                              : code === "OPERATION_JOURNAL_STORAGE_INVALID"
+                                ? "Operation Journal storage is invalid."
+                                : "Operation Journal could not be written.";
     super(message);
     this.name = "OperationJournalError";
   }
@@ -83,9 +147,19 @@ export type OperationJournalRecord = Readonly<{
   sessionId: string;
   restoreGeneration: RestoreGeneration;
   status: OperationJournalStatus;
+  operationKind?: OperationJournalOperationKind;
+  intent?: OperationJournalJsonValue;
+  preState?: OperationJournalJsonValue;
+  result?: OperationJournalJsonValue;
+  postState?: OperationJournalJsonValue;
+  notificationStatus?: OperationJournalNotificationStatus;
   createdAt: number;
   updatedAt: number;
 }>;
+
+type MutableOperationJournalRecord = {
+  -readonly [Key in keyof OperationJournalRecord]: OperationJournalRecord[Key];
+};
 
 export type OperationJournalRecordInput = Readonly<{
   operationId: unknown;
@@ -98,6 +172,76 @@ export type OperationJournalRecordInput = Readonly<{
   createdAt?: unknown;
   updatedAt?: unknown;
 }>;
+
+export type OperationJournalIntentInput = Readonly<
+  OperationJournalRecordInput & {
+    operationKind: unknown;
+    intent: unknown;
+    preState: unknown;
+  }
+>;
+
+export type OperationJournalResultInput = Readonly<{
+  status: unknown;
+  result: unknown;
+  postState: unknown;
+  notificationStatus: unknown;
+}>;
+
+export type OperationJournalStoredResult = Readonly<{
+  status: Extract<OperationJournalStatus, "SUCCEEDED" | "FAILED" | "UNKNOWN">;
+  result: OperationJournalJsonValue;
+  preState: OperationJournalJsonValue;
+  postState: OperationJournalJsonValue;
+  notificationStatus: OperationJournalNotificationStatus;
+}>;
+
+export type OperationJournalReplayContextInput =
+  | Readonly<{
+      executionId: unknown;
+      sessionId: unknown;
+      restoreGeneration: unknown;
+    }>
+  | Readonly<{
+      currentExecutionId: unknown;
+      currentSessionId: unknown;
+      currentRestoreGeneration: unknown;
+    }>;
+
+export type OperationJournalReplayContext = Readonly<{
+  executionId: ExecutionId;
+  sessionId: string;
+  restoreGeneration: RestoreGeneration;
+}>;
+
+export type OperationJournalReceiveInput = Readonly<
+  OperationJournalRecordInput &
+    Partial<{
+      operationKind: unknown;
+      intent: unknown;
+      preState: unknown;
+    }>
+>;
+
+export type OperationJournalReplayInput = Readonly<{
+  operationId: unknown;
+  payloadDigest: unknown;
+}>;
+
+export type OperationJournalReceiveResult =
+  | Readonly<{
+      outcome: "NEW";
+      record: OperationJournalRecord;
+    }>
+  | Readonly<{
+      outcome: "DUPLICATE";
+      record: OperationJournalRecord;
+    }>
+  | Readonly<{
+      outcome: "REPLAY";
+      record: OperationJournalRecord;
+      result: OperationJournalStoredResult;
+    }>;
 
 export type OperationJournalUpdateInput = Readonly<{
   status: unknown;
@@ -147,8 +291,25 @@ const RECORD_FIELDS = [
   "sessionId",
   "restoreGeneration",
   "status",
+  "operationKind",
+  "intent",
+  "preState",
+  "result",
+  "postState",
+  "notificationStatus",
   "createdAt",
   "updatedAt",
+] as const;
+
+const JOURNAL_INTENT_FIELDS = ["operationKind", "intent", "preState"] as const;
+const JOURNAL_RESULT_FIELDS = [
+  "result",
+  "postState",
+  "notificationStatus",
+] as const;
+const JOURNAL_LIFECYCLE_FIELDS = [
+  ...JOURNAL_INTENT_FIELDS,
+  ...JOURNAL_RESULT_FIELDS,
 ] as const;
 
 function fail(
@@ -218,6 +379,79 @@ function parseStatus(value: unknown): OperationJournalStatus {
   return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
 }
 
+function parseOperationKind(value: unknown): OperationJournalOperationKind {
+  if (
+    typeof value === "string" &&
+    (OPERATION_JOURNAL_OPERATION_KINDS as readonly string[]).includes(value)
+  ) {
+    return value as OperationJournalOperationKind;
+  }
+  return fail("OPERATION_JOURNAL_INPUT_INVALID", "operationKind");
+}
+
+function parseNotificationStatus(
+  value: unknown,
+): OperationJournalNotificationStatus {
+  if (
+    typeof value === "string" &&
+    (OPERATION_JOURNAL_NOTIFICATION_STATUSES as readonly string[]).includes(value)
+  ) {
+    return value as OperationJournalNotificationStatus;
+  }
+  return fail("OPERATION_JOURNAL_INPUT_INVALID", "notificationStatus");
+}
+
+function parseJsonValue(
+  value: unknown,
+  field: "intent" | "preState" | "result" | "postState",
+): OperationJournalJsonValue {
+  const ancestors = new WeakSet<object>();
+
+  const parse = (candidate: unknown): OperationJournalJsonValue => {
+    if (candidate === null) return null;
+    if (typeof candidate === "string" || typeof candidate === "boolean") {
+      return candidate;
+    }
+    if (typeof candidate === "number") {
+      if (Number.isFinite(candidate)) return candidate;
+      return fail("OPERATION_JOURNAL_INPUT_INVALID", field);
+    }
+    if (typeof candidate !== "object") {
+      return fail("OPERATION_JOURNAL_INPUT_INVALID", field);
+    }
+
+    if (ancestors.has(candidate)) {
+      return fail("OPERATION_JOURNAL_INPUT_INVALID", field);
+    }
+    ancestors.add(candidate);
+    try {
+      if (Array.isArray(candidate)) {
+        const parsedArray = candidate.map(parse);
+        return Object.freeze(parsedArray);
+      }
+
+      if (!isPlainRecord(candidate) || !hasOnlyDataProperties(candidate, Object.keys(candidate))) {
+        return fail("OPERATION_JOURNAL_INPUT_INVALID", field);
+      }
+
+      const parsedObject: Record<string, OperationJournalJsonValue> = {};
+      for (const key of Object.keys(candidate)) {
+        Object.defineProperty(parsedObject, key, {
+          configurable: true,
+          enumerable: true,
+          value: parse(readOwnDataProperty(candidate, key)),
+          writable: true,
+        });
+      }
+      return Object.freeze(parsedObject);
+    } finally {
+      ancestors.delete(candidate);
+    }
+  };
+
+  return parse(value);
+}
+
 function parseSessionId(value: unknown): string {
   if (
     typeof value !== "string" ||
@@ -266,11 +500,20 @@ function parseRecord(
   const sessionIdValue = readOwnDataProperty(value, "sessionId");
   const restoreGenerationValue = readOwnDataProperty(value, "restoreGeneration");
   const statusValue = readOwnDataProperty(value, "status");
+  const operationKindValue = readOwnDataProperty(value, "operationKind");
+  const intentValue = readOwnDataProperty(value, "intent");
+  const preStateValue = readOwnDataProperty(value, "preState");
+  const resultValue = readOwnDataProperty(value, "result");
+  const postStateValue = readOwnDataProperty(value, "postState");
+  const notificationStatusValue = readOwnDataProperty(
+    value,
+    "notificationStatus",
+  );
   const createdAtValue = readOwnDataProperty(value, "createdAt");
   const updatedAtValue = readOwnDataProperty(value, "updatedAt");
 
   try {
-    const parsed = Object.freeze({
+    const parsed: MutableOperationJournalRecord = {
       operationId: parseOperationId(operationIdValue),
       payloadDigest: parsePayloadDigest(payloadDigestValue),
       taskId: parseTaskId(taskIdValue),
@@ -280,11 +523,30 @@ function parseRecord(
       status: parseStatus(statusValue),
       createdAt: parseTimestamp(createdAtValue, "createdAt"),
       updatedAt: parseTimestamp(updatedAtValue, "updatedAt"),
-    });
+    };
+    if (hasOwnDataProperty(value, "operationKind")) {
+      parsed.operationKind = parseOperationKind(operationKindValue);
+    }
+    if (hasOwnDataProperty(value, "intent")) {
+      parsed.intent = parseJsonValue(intentValue, "intent");
+    }
+    if (hasOwnDataProperty(value, "preState")) {
+      parsed.preState = parseJsonValue(preStateValue, "preState");
+    }
+    if (hasOwnDataProperty(value, "result")) {
+      parsed.result = parseJsonValue(resultValue, "result");
+    }
+    if (hasOwnDataProperty(value, "postState")) {
+      parsed.postState = parseJsonValue(postStateValue, "postState");
+    }
+    if (hasOwnDataProperty(value, "notificationStatus")) {
+      parsed.notificationStatus = parseNotificationStatus(notificationStatusValue);
+    }
     if (parsed.updatedAt < parsed.createdAt) {
       return fail(errorCode, "updatedAt");
     }
-    return parsed;
+    validateRecordLifecycle(parsed, errorCode);
+    return Object.freeze(parsed);
   } catch (error: unknown) {
     if (error instanceof OperationJournalError) {
       if (errorCode === "OPERATION_JOURNAL_STORAGE_INVALID") {
@@ -293,6 +555,42 @@ function parseRecord(
       throw error;
     }
     return fail(errorCode);
+  }
+}
+
+function validateRecordLifecycle(
+  record: MutableOperationJournalRecord,
+  errorCode: "OPERATION_JOURNAL_INPUT_INVALID" | "OPERATION_JOURNAL_STORAGE_INVALID",
+): void {
+  const hasField = (field: string): boolean =>
+    hasOwnDataProperty(record as DataRecord, field);
+
+  if (record.status === "RECEIVED") {
+    if (JOURNAL_LIFECYCLE_FIELDS.some(hasField)) {
+      return fail(errorCode, "status");
+    }
+    return;
+  }
+
+  const missingIntentField = JOURNAL_INTENT_FIELDS.find(
+    (field) => !hasField(field),
+  );
+  if (missingIntentField !== undefined) {
+    return fail(errorCode, missingIntentField);
+  }
+
+  if (record.status === "STARTED") {
+    if (JOURNAL_RESULT_FIELDS.some(hasField)) {
+      return fail(errorCode, "result");
+    }
+    return;
+  }
+
+  const missingResultField = JOURNAL_RESULT_FIELDS.find(
+    (field) => !hasField(field),
+  );
+  if (missingResultField !== undefined) {
+    return fail(errorCode, missingResultField);
   }
 }
 
@@ -314,14 +612,26 @@ function parseCreateInput(
     return fail();
   }
 
+  const status = parseStatus(readOwnDataProperty(value, "status"));
+  if (status !== "RECEIVED") {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+  if (JOURNAL_LIFECYCLE_FIELDS.some((field) => hasOwnDataProperty(value, field))) {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+
   const suppliedCreatedAt = hasOwnDataProperty(value, "createdAt")
     ? readOwnDataProperty(value, "createdAt")
     : undefined;
-  const createdAtValue = suppliedCreatedAt ?? now;
+  const createdAtValue = hasOwnDataProperty(value, "createdAt")
+    ? suppliedCreatedAt
+    : now;
   const suppliedUpdatedAt = hasOwnDataProperty(value, "updatedAt")
     ? readOwnDataProperty(value, "updatedAt")
     : undefined;
-  const updatedAtValue = suppliedUpdatedAt ?? createdAtValue;
+  const updatedAtValue = hasOwnDataProperty(value, "updatedAt")
+    ? suppliedUpdatedAt
+    : createdAtValue;
 
   return parseRecord(
     {
@@ -331,12 +641,276 @@ function parseCreateInput(
       executionId: readOwnDataProperty(value, "executionId"),
       sessionId: readOwnDataProperty(value, "sessionId"),
       restoreGeneration: readOwnDataProperty(value, "restoreGeneration"),
-      status: readOwnDataProperty(value, "status"),
+      status,
       createdAt: createdAtValue,
       updatedAt: updatedAtValue,
     },
     "OPERATION_JOURNAL_INPUT_INVALID",
   );
+}
+
+function parseIntentInput(
+  value: unknown,
+  now: number,
+): OperationJournalRecord {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyDataProperties(value, RECORD_FIELDS) ||
+    !hasOwnDataProperty(value, "operationKind") ||
+    !hasOwnDataProperty(value, "intent") ||
+    !hasOwnDataProperty(value, "preState")
+  ) {
+    return fail();
+  }
+
+  const inputStatus = parseStatus(readOwnDataProperty(value, "status"));
+  if (inputStatus !== "RECEIVED") {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+  if (JOURNAL_RESULT_FIELDS.some((field) => hasOwnDataProperty(value, field))) {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+
+  const baseInput: Record<string, unknown> = {
+    operationId: readOwnDataProperty(value, "operationId"),
+    payloadDigest: readOwnDataProperty(value, "payloadDigest"),
+    taskId: readOwnDataProperty(value, "taskId"),
+    executionId: readOwnDataProperty(value, "executionId"),
+    sessionId: readOwnDataProperty(value, "sessionId"),
+    restoreGeneration: readOwnDataProperty(value, "restoreGeneration"),
+    status: "RECEIVED",
+  };
+  if (hasOwnDataProperty(value, "createdAt")) {
+    baseInput.createdAt = readOwnDataProperty(value, "createdAt");
+  }
+  if (hasOwnDataProperty(value, "updatedAt")) {
+    baseInput.updatedAt = readOwnDataProperty(value, "updatedAt");
+  }
+  const base = parseCreateInput(baseInput, now);
+  return parseRecord(
+    {
+      ...base,
+      status: "STARTED",
+      operationKind: readOwnDataProperty(value, "operationKind"),
+      intent: readOwnDataProperty(value, "intent"),
+      preState: readOwnDataProperty(value, "preState"),
+    },
+    "OPERATION_JOURNAL_INPUT_INVALID",
+  );
+}
+
+function parseReceiveCandidate(
+  value: unknown,
+  now: number,
+): OperationJournalRecord {
+  if (!isPlainRecord(value)) {
+    return fail();
+  }
+
+  const hasOperationKind = hasOwnDataProperty(value, "operationKind");
+  const hasIntent = hasOwnDataProperty(value, "intent");
+  const hasPreState = hasOwnDataProperty(value, "preState");
+  const lifecycleFieldCount =
+    Number(hasOperationKind) + Number(hasIntent) + Number(hasPreState);
+  if (lifecycleFieldCount === 3) {
+    return parseIntentInput(value, now);
+  }
+  if (lifecycleFieldCount !== 0) {
+    return fail("OPERATION_JOURNAL_INTENT_REQUIRED", "intent");
+  }
+  return parseCreateInput(value, now);
+}
+
+function parseResultInput(value: unknown): Readonly<{
+  status: Extract<OperationJournalStatus, "SUCCEEDED" | "FAILED" | "UNKNOWN">;
+  result: OperationJournalJsonValue;
+  postState: OperationJournalJsonValue;
+  notificationStatus: OperationJournalNotificationStatus;
+}> {
+  if (
+    !isPlainRecord(value) ||
+    !hasOwnDataProperty(value, "status") ||
+    !hasOwnDataProperty(value, "result") ||
+    !hasOwnDataProperty(value, "postState") ||
+    !hasOwnDataProperty(value, "notificationStatus")
+  ) {
+    return fail();
+  }
+
+  const status = parseStatus(readOwnDataProperty(value, "status"));
+  if (status !== "SUCCEEDED" && status !== "FAILED" && status !== "UNKNOWN") {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "status");
+  }
+
+  return Object.freeze({
+    status,
+    result: parseJsonValue(readOwnDataProperty(value, "result"), "result"),
+    postState: parseJsonValue(
+      readOwnDataProperty(value, "postState"),
+      "postState",
+    ),
+    notificationStatus: parseNotificationStatus(
+      readOwnDataProperty(value, "notificationStatus"),
+    ),
+  });
+}
+
+function parseReplayContext(
+  value: unknown,
+): OperationJournalReplayContext {
+  const contextFields = [
+    "executionId",
+    "sessionId",
+    "restoreGeneration",
+    "currentExecutionId",
+    "currentSessionId",
+    "currentRestoreGeneration",
+  ] as const;
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyDataProperties(value, contextFields)
+  ) {
+    return fail();
+  }
+
+  const hasCurrentContext =
+    hasOwnDataProperty(value, "currentExecutionId") ||
+    hasOwnDataProperty(value, "currentSessionId") ||
+    hasOwnDataProperty(value, "currentRestoreGeneration");
+  const hasRecordContext =
+    hasOwnDataProperty(value, "executionId") ||
+    hasOwnDataProperty(value, "sessionId") ||
+    hasOwnDataProperty(value, "restoreGeneration");
+  if (hasCurrentContext === hasRecordContext) {
+    return fail();
+  }
+
+  const executionIdField = hasCurrentContext
+    ? "currentExecutionId"
+    : "executionId";
+  const sessionIdField = hasCurrentContext ? "currentSessionId" : "sessionId";
+  const restoreGenerationField = hasCurrentContext
+    ? "currentRestoreGeneration"
+    : "restoreGeneration";
+  if (
+    !hasOwnDataProperty(value, executionIdField) ||
+    !hasOwnDataProperty(value, sessionIdField) ||
+    !hasOwnDataProperty(value, restoreGenerationField)
+  ) {
+    return fail();
+  }
+
+  let executionId: ExecutionId;
+  try {
+    executionId = parseExecutionId(readOwnDataProperty(value, executionIdField));
+  } catch {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "executionId");
+  }
+
+  let sessionId: string;
+  try {
+    sessionId = parseSessionId(readOwnDataProperty(value, sessionIdField));
+  } catch {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "sessionId");
+  }
+
+  let restoreGeneration: RestoreGeneration;
+  try {
+    restoreGeneration = parseRestoreGeneration(
+      readOwnDataProperty(value, restoreGenerationField),
+    );
+  } catch {
+    return fail("OPERATION_JOURNAL_INPUT_INVALID", "restoreGeneration");
+  }
+
+  return Object.freeze({ executionId, sessionId, restoreGeneration });
+}
+
+function storedResultFromRecord(
+  record: OperationJournalRecord,
+): OperationJournalStoredResult | null {
+  if (
+    record.result === undefined ||
+    record.preState === undefined ||
+    record.postState === undefined ||
+    record.notificationStatus === undefined ||
+    (record.status !== "SUCCEEDED" &&
+      record.status !== "FAILED" &&
+      record.status !== "UNKNOWN")
+  ) {
+    return null;
+  }
+
+  return Object.freeze({
+    status: record.status,
+    result: record.result,
+    preState: record.preState,
+    postState: record.postState,
+    notificationStatus: record.notificationStatus,
+  });
+}
+
+function assertReplayContext(
+  record: OperationJournalRecord,
+  context: OperationJournalReplayContext,
+): void {
+  if (record.executionId !== context.executionId) {
+    return fail("OPERATION_JOURNAL_STALE_EXECUTION", "executionId");
+  }
+  if (record.sessionId !== context.sessionId) {
+    return fail("OPERATION_JOURNAL_STALE_SESSION", "sessionId");
+  }
+  if (record.restoreGeneration !== context.restoreGeneration) {
+    return fail(
+      "OPERATION_JOURNAL_STALE_RESTORE_GENERATION",
+      "restoreGeneration",
+    );
+  }
+}
+
+function isTerminalStatus(
+  status: OperationJournalStatus,
+): status is Extract<OperationJournalStatus, "SUCCEEDED" | "FAILED" | "UNKNOWN"> {
+  return status === "SUCCEEDED" || status === "FAILED" || status === "UNKNOWN";
+}
+
+function assertStatusTransition(
+  current: OperationJournalRecord,
+  target: OperationJournalStatus,
+): void {
+  if (isTerminalStatus(current.status)) {
+    return fail("OPERATION_JOURNAL_RESULT_FINALIZED");
+  }
+  if (current.status === "RECEIVED" && target !== "RECEIVED") {
+    return fail("OPERATION_JOURNAL_STATE_TRANSITION_INVALID", "status");
+  }
+  if (current.status === "STARTED" && target !== "STARTED") {
+    return fail("OPERATION_JOURNAL_STATE_TRANSITION_INVALID", "status");
+  }
+}
+
+function assertRecordIdentity(
+  current: OperationJournalRecord,
+  candidate: OperationJournalRecord,
+): void {
+  if (current.payloadDigest !== candidate.payloadDigest) {
+    return fail("OPERATION_JOURNAL_PAYLOAD_MISMATCH", "payloadDigest");
+  }
+  if (current.taskId !== candidate.taskId) {
+    return fail("OPERATION_JOURNAL_IDENTITY_MISMATCH", "taskId");
+  }
+  if (current.executionId !== candidate.executionId) {
+    return fail("OPERATION_JOURNAL_STALE_EXECUTION", "executionId");
+  }
+  if (current.sessionId !== candidate.sessionId) {
+    return fail("OPERATION_JOURNAL_STALE_SESSION", "sessionId");
+  }
+  if (current.restoreGeneration !== candidate.restoreGeneration) {
+    return fail(
+      "OPERATION_JOURNAL_STALE_RESTORE_GENERATION",
+      "restoreGeneration",
+    );
+  }
 }
 
 function isFileNotFound(error: unknown): boolean {
@@ -367,7 +941,10 @@ function createDocument(
 }
 
 function parseDocument(value: unknown): Map<OperationId, OperationJournalRecord> {
-  if (!isPlainRecord(value)) {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyDataProperties(value, ["schemaVersion", "records"])
+  ) {
     return fail("OPERATION_JOURNAL_STORAGE_INVALID");
   }
 
@@ -428,9 +1005,9 @@ function isFileSystem(value: unknown): value is OperationJournalFileSystem {
 /**
  * Durable Local Runner operation Journal.
  *
- * Records contain only operation identity and execution metadata. Payloads and
- * results belong to later lifecycle work and are deliberately not persisted by
- * this schema boundary.
+ * Every record contains operation identity and execution metadata. STARTED and
+ * terminal records additionally contain validated Intent and Result lifecycle
+ * data.
  */
 export class OperationJournal {
   readonly #filePath: string;
@@ -484,6 +1061,331 @@ export class OperationJournal {
     });
   }
 
+  /**
+   * Persist the operation Intent before a caller is allowed to start its
+   * side effect. Intent records enter STARTED and retain the pre-operation
+   * state for later result inspection.
+   */
+  async recordIntent(
+    input: OperationJournalIntentInput,
+  ): Promise<OperationJournalRecord> {
+    const record = parseIntentInput(input, parseNow(this.#now()));
+    return this.#enqueue(async () => {
+      const records = await this.#readRecords();
+      const current = records.get(record.operationId);
+      if (current === undefined) {
+        records.set(record.operationId, record);
+        await this.#writeRecords(records);
+        return record;
+      }
+      assertRecordIdentity(current, record);
+      if (current.status === "RECEIVED") {
+        const started = Object.freeze({
+          ...current,
+          status: "STARTED" as const,
+          operationKind: record.operationKind,
+          intent: record.intent,
+          preState: record.preState,
+          updatedAt: Math.max(current.updatedAt, parseNow(this.#now())),
+        });
+        records.set(record.operationId, started);
+        await this.#writeRecords(records);
+        return started;
+      }
+      if (isTerminalStatus(current.status)) {
+        throw new OperationJournalError("OPERATION_JOURNAL_RESULT_FINALIZED");
+      }
+      throw new OperationJournalError("OPERATION_JOURNAL_DUPLICATE");
+    });
+  }
+
+  /** Alias emphasizing that an Intent is the operation start boundary. */
+  async beginOperation(
+    input: OperationJournalIntentInput,
+  ): Promise<OperationJournalRecord> {
+    return this.recordIntent(input);
+  }
+
+  /**
+   * Persist a terminal Result only after an Intent exists. UNKNOWN is a
+   * durable terminal state and is never promoted to success by this API.
+   */
+  async recordResult(
+    operationId: unknown,
+    input: OperationJournalResultInput,
+  ): Promise<OperationJournalRecord> {
+    const parsedOperationId = this.#parseOperationId(operationId);
+    const result = parseResultInput(input);
+
+    return this.#enqueue(async () => {
+      const records = await this.#readRecords();
+      const current = records.get(parsedOperationId);
+      if (current === undefined) {
+        throw new OperationJournalError("OPERATION_JOURNAL_NOT_FOUND");
+      }
+      if (current.status !== "STARTED") {
+        if (isTerminalStatus(current.status)) {
+          throw new OperationJournalError("OPERATION_JOURNAL_RESULT_FINALIZED");
+        }
+        throw new OperationJournalError("OPERATION_JOURNAL_INTENT_REQUIRED");
+      }
+      if (
+        current.intent === undefined ||
+        current.preState === undefined ||
+        current.operationKind === undefined
+      ) {
+        throw new OperationJournalError("OPERATION_JOURNAL_INTENT_REQUIRED");
+      }
+      if (current.result !== undefined) {
+        throw new OperationJournalError("OPERATION_JOURNAL_RESULT_FINALIZED");
+      }
+
+      const updated = Object.freeze({
+        ...current,
+        status: result.status,
+        result: result.result,
+        postState: result.postState,
+        notificationStatus: result.notificationStatus,
+        updatedAt: Math.max(current.updatedAt, parseNow(this.#now())),
+      });
+      records.set(parsedOperationId, updated);
+      await this.#writeRecords(records);
+      return updated;
+    });
+  }
+
+  /** Read the durable Result payload without exposing an incomplete record. */
+  async readResult(
+    operationId: unknown,
+    context?: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalStoredResult | null> {
+    const record = await this.read(operationId);
+    if (record === null) {
+      return null;
+    }
+    if (context !== undefined) {
+      assertReplayContext(record, parseReplayContext(context));
+    }
+    return storedResultFromRecord(record);
+  }
+
+  async getResult(
+    operationId: unknown,
+    context?: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalStoredResult | null> {
+    return this.readResult(operationId, context);
+  }
+
+  /**
+   * Return one saved Result only when the incoming identity and current
+   * execution context still match the durable record.
+   */
+  async replayResult(
+    input: OperationJournalReplayInput,
+    context: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalStoredResult | null> {
+    if (
+      !isPlainRecord(input) ||
+      !hasOnlyDataProperties(input, ["operationId", "payloadDigest"]) ||
+      !hasOwnDataProperty(input, "operationId") ||
+      !hasOwnDataProperty(input, "payloadDigest")
+    ) {
+      return fail();
+    }
+
+    const operationId = this.#parseOperationId(
+      readOwnDataProperty(input, "operationId"),
+    );
+    const payloadDigest = (() => {
+      try {
+        return parsePayloadDigest(readOwnDataProperty(input, "payloadDigest"));
+      } catch {
+        return fail("OPERATION_JOURNAL_INPUT_INVALID", "payloadDigest");
+      }
+    })();
+    const replayContext = parseReplayContext(context);
+
+    return this.#enqueue(async () => {
+      const records = await this.#readRecords();
+      const record = records.get(operationId);
+      if (record === undefined) return null;
+      if (record.payloadDigest !== payloadDigest) {
+        throw new OperationJournalError(
+          "OPERATION_JOURNAL_PAYLOAD_MISMATCH",
+          "payloadDigest",
+        );
+      }
+      assertReplayContext(record, replayContext);
+      return storedResultFromRecord(record);
+    });
+  }
+
+  /**
+   * Serialize the side-effect boundary for callers. The effect is invoked
+   * only after recordIntent has durably completed. An effect that throws is
+   * recorded as UNKNOWN because its external completion cannot be established.
+   */
+  async runWithIntent(
+    input: OperationJournalIntentInput,
+    effect: (
+      intent: OperationJournalRecord,
+    ) => OperationJournalResultInput | PromiseLike<OperationJournalResultInput>,
+    context?: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalRecord> {
+    if (typeof effect !== "function") {
+      return fail("OPERATION_JOURNAL_INPUT_INVALID", "intent");
+    }
+
+    if (context !== undefined) {
+      const received = await this.receiveAndRun(input, context, effect);
+      return received.record;
+    }
+
+    const intent = await this.recordIntent(input);
+    let result: OperationJournalResultInput;
+    try {
+      result = await effect(intent);
+    } catch (error: unknown) {
+      await this.recordResult(intent.operationId, {
+        status: "UNKNOWN",
+        result: null,
+        postState: input.preState,
+        notificationStatus: "NOT_NOTIFIED",
+      });
+      throw error;
+    }
+    return this.recordResult(intent.operationId, result);
+  }
+
+  async executeWithIntent(
+    input: OperationJournalIntentInput,
+    effect: (
+      intent: OperationJournalRecord,
+    ) => OperationJournalResultInput | PromiseLike<OperationJournalResultInput>,
+    context?: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalRecord> {
+    return this.runWithIntent(input, effect, context);
+  }
+
+  /**
+   * Atomically classify one received operation and persist a new Intent. A
+   * replay never writes the Journal and is returned with its saved Result;
+   * an in-flight duplicate is returned without permission to run a side
+   * effect again.
+   */
+  async receiveOperation(
+    input: OperationJournalReceiveInput,
+    context: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalReceiveResult> {
+    const candidate = parseReceiveCandidate(input, parseNow(this.#now()));
+    const replayContext = parseReplayContext(context);
+
+    return this.#enqueue(async () => {
+      const records = await this.#readRecords();
+      const current = records.get(candidate.operationId);
+      if (current === undefined) {
+        if (
+          candidate.operationKind === undefined ||
+          candidate.intent === undefined ||
+          candidate.preState === undefined
+        ) {
+          throw new OperationJournalError(
+            "OPERATION_JOURNAL_INTENT_REQUIRED",
+            "intent",
+          );
+        }
+        assertReplayContext(candidate, replayContext);
+        records.set(candidate.operationId, candidate);
+        await this.#writeRecords(records);
+        return Object.freeze({ outcome: "NEW" as const, record: candidate });
+      }
+
+      if (current.payloadDigest !== candidate.payloadDigest) {
+        throw new OperationJournalError(
+          "OPERATION_JOURNAL_PAYLOAD_MISMATCH",
+          "payloadDigest",
+        );
+      }
+      if (current.taskId !== candidate.taskId) {
+        throw new OperationJournalError(
+          "OPERATION_JOURNAL_IDENTITY_MISMATCH",
+          "taskId",
+        );
+      }
+
+      // Validate the incoming context as well as the stored context. This
+      // prevents a retry from an old Session or Execution from being treated
+      // as a valid replay merely because its operation identity matches.
+      assertReplayContext(candidate, replayContext);
+      assertReplayContext(current, replayContext);
+
+      const result = storedResultFromRecord(current);
+      if (result === null) {
+        return Object.freeze({ outcome: "DUPLICATE" as const, record: current });
+      }
+      return Object.freeze({
+        outcome: "REPLAY" as const,
+        record: current,
+        result,
+      });
+    });
+  }
+
+  async receive(
+    input: OperationJournalReceiveInput,
+    context: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalReceiveResult> {
+    return this.receiveOperation(input, context);
+  }
+
+  async receiveOrReplay(
+    input: OperationJournalReceiveInput,
+    context: OperationJournalReplayContextInput,
+  ): Promise<OperationJournalReceiveResult> {
+    return this.receiveOperation(input, context);
+  }
+
+  /**
+   * Run a newly received operation exactly once. Duplicate in-flight receives
+   * do not invoke the effect, while completed receives return the durable
+   * Result through the REPLAY branch.
+   */
+  async receiveAndRun(
+    input: OperationJournalIntentInput,
+    context: OperationJournalReplayContextInput,
+    effect: (
+      intent: OperationJournalRecord,
+    ) => OperationJournalResultInput | PromiseLike<OperationJournalResultInput>,
+  ): Promise<OperationJournalReceiveResult> {
+    if (typeof effect !== "function") {
+      return fail("OPERATION_JOURNAL_INPUT_INVALID", "intent");
+    }
+
+    const received = await this.receiveOperation(input, context);
+    if (received.outcome !== "NEW") {
+      return received;
+    }
+
+    let result: OperationJournalResultInput;
+    try {
+      result = await effect(received.record);
+    } catch (error: unknown) {
+      await this.recordResult(received.record.operationId, {
+        status: "UNKNOWN",
+        result: null,
+        postState: received.record.preState ?? null,
+        notificationStatus: "NOT_NOTIFIED",
+      });
+      throw error;
+    }
+
+    const completed = await this.recordResult(
+      received.record.operationId,
+      result,
+    );
+    return Object.freeze({ outcome: "NEW" as const, record: completed });
+  }
+
   async read(operationId: unknown): Promise<OperationJournalRecord | null> {
     const parsedOperationId = this.#parseOperationId(operationId);
     const records = await this.#readRecords();
@@ -515,6 +1417,7 @@ export class OperationJournal {
       if (current === undefined) {
         throw new OperationJournalError("OPERATION_JOURNAL_NOT_FOUND");
       }
+      assertStatusTransition(current, status);
 
       const updatedAt = Math.max(current.updatedAt, parseNow(this.#now()));
       const updated = Object.freeze({ ...current, status, updatedAt });
