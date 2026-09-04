@@ -1,6 +1,6 @@
 # AWOP-08-04-R11: PR #78 複数RepositoryのProject-global Map Version進行
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PR再レビュー追補）
 - 種別：PRレビュー追補
@@ -35,10 +35,10 @@ R9のAnalysis／Delegation binding、R10のDraft構造contract／Node／Edge app
 
 ## 対象
 
-- [ ] `readCurrentBinding()`がProject内の最新`updatedAt` Repositoryを推測せず、R9のServer-owned repository bindingから対象を読み取る
-- [ ] Baseline confirmがGlobal MapRoot Versionを一度だけ進め、既存Baseline snapshotを持つ他Repositoryも新Global Versionへcarry-forwardして、各RepositoryのCURRENT MapVersionとMapRootのVersion関係を保つ
-- [ ] carry-forwardしたMapVersionが基準Commit、sourceDigest、Node／Edge identityを保持し、対象Repositoryの変更だけが新しいsnapshot構造へ置き換わる
-- [ ] Serializable／optimistic guardとstale再確認を維持し、同時confirmの二重Version、旧MapVersion上書き、別Project越境を拒否する
+- [x] `readCurrentBinding()`がProject内の最新`updatedAt` Repositoryを推測せず、R9のServer-owned repository bindingから対象を読み取る
+- [x] Baseline confirmがGlobal MapRoot Versionを一度だけ進め、既存Baseline snapshotを持つ他Repositoryも新Global Versionへcarry-forwardして、各RepositoryのCURRENT MapVersionとMapRootのVersion関係を保つ
+- [x] carry-forwardしたMapVersionが基準Commit、sourceDigest、Node／Edge identityを保持し、対象Repositoryの変更だけが新しいsnapshot構造へ置き換わる
+- [x] Serializable／optimistic guardとstale再確認を維持し、同時confirmの二重Version、旧MapVersion上書き、別Project越境を拒否する
 
 ## 対象外
 
@@ -49,19 +49,26 @@ R9のAnalysis／Delegation binding、R10のDraft構造contract／Node／Edge app
 
 ## 受け入れ条件
 
-- [ ] 実PostgreSQLでRepository Aをconfirmし、続けてRepository Bをconfirmした後、Aを再度Draft／confirmできる。Aが`VERSION_CONFLICT`で恒久的に停止しない
-- [ ] A→B→Aの各Global Versionについて、MapRootのVersion、各RepositoryのCURRENT MapVersion、基準Commit、carry-forwardされたNode／Edge snapshotをqueryで確認できる
-- [ ] 未BaselineのRepositoryを含むProjectでも、dummy MapVersion／空Commitを作らず、対象Repositoryの初期解析bindingからDraftを作成できる
-- [ ] 同時confirm、stale Draft、Repository／Project不一致、MapVersion欠落／不整合をfail-closedで拒否し、既存Audit／rollbackを維持する
-- [ ] R9／R10の受入条件、`npx prisma validate --schema=prisma`、対象Validation、`git diff --check`を回帰させない
+- [x] 実PostgreSQLでRepository Aをconfirmし、続けてRepository Bをconfirmした後、Aを再度Draft／confirmできる。Aが`VERSION_CONFLICT`で恒久的に停止しない
+- [x] A→B→Aの各Global Versionについて、MapRootのVersion、各RepositoryのCURRENT MapVersion、基準Commit、carry-forwardされたNode／Edge snapshotをqueryで確認できる
+- [x] 未BaselineのRepositoryを含むProjectでも、dummy MapVersion／空Commitを作らず、対象Repositoryの初期解析bindingからDraftを作成できる
+- [x] 同時confirm、stale Draft、Repository／Project不一致、MapVersion欠落／不整合をfail-closedで拒否し、既存Audit／rollbackを維持する
+- [x] R9／R10の受入条件、`npx prisma validate --schema=prisma`、対象Validation、`git diff --check`を回帰させない
 
 ## 検証
 
-- [ ] A→B→Aの専用DB Integration Test（各MapRoot／MapVersion／Node／Edge snapshot queryを含む）
-- [ ] 未Baseline Repository、carry-forward、同時confirm／stale拒否の否定系
-- [ ] Migrationが必要な場合の`npx prisma validate --schema=prisma`、`npx prisma generate --schema=prisma`
-- [ ] 対象Typecheck、対象Lint、`git diff --check`
+- [x] A→B→Aの専用DB Integration Test（各MapRoot／MapVersion／Node／Edge snapshot queryを含む）
+- [x] 未Baseline Repository、carry-forward、同時confirm／stale拒否の否定系
+- [x] Migrationが必要な場合の`npx prisma validate --schema=prisma`、`npx prisma generate --schema=prisma`
+- [x] 対象Typecheck、対象Lint、`git diff --check`
 
 ## 実装メモ
 
 Project-global Versionを採用するが、既存Nodeの意味と内部IDはVersion間で維持する。carry-forwardは既存snapshotを不変に保つ最小方式とし、未解析RepositoryへVersion 0用のSentinelを導入しない。既存R10のMap apply primitiveを再利用し、Version semanticsのためだけにRepository別独立Versionへ戻さない。
+
+## Coordinator受入記録
+
+- 2026-09-04: attempt-01の`completed` Reportを確認し、`_collect AWOP-08-04-R11`を実行した。実差分はR11のWrite Scope内で、R9／R10の専用ファイルと既存Migrationは変更されていない。
+- Workerの局所Validation（`npx prisma generate --schema=prisma`、`npx prisma validate --schema=prisma`、対象Integration、`npm run typecheck:spikes`、対象ESLint、`git diff --check`）の成功を確認した。
+- Coordinatorが専用`awop_test`の一時SchemaでR11のBaseline Draft Integrationを実行し、15件（local 12件、PostgreSQL 3件）とVersion 0／初期解析Integration 5件（local 4件、PostgreSQL 1件）を全件成功確認した。A→B→AのGlobal Version、RepositoryごとのCURRENT MapVersion、carry-forwardされたNode／Edge、未Baseline Repository、stale／不整合／rollback境界をqueryで確認した。
+- Repository全体Full Check、PR CI、main統合後の親AC-09確認はGroup Integration Gate／PR CIへ委譲する。

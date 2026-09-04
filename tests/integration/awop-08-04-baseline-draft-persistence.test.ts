@@ -493,6 +493,12 @@ function makeDelegates(state: State): Record<string, unknown> {
         const row = state.mapVersions.get(mapVersionKey(value.projectId, value.mapVersionId));
         return row === undefined ? null : cloneRow(row);
       },
+      findMany: async (args: { where: Row }) =>
+        [...state.mapVersions.values()]
+          .filter((row) =>
+            Object.entries(args.where).every(([key, value]) => row[key] === value),
+          )
+          .map(cloneRow),
       findFirst: async (args: { where: Row }) => {
         const matches = [...state.mapVersions.values()].filter(
           (row) =>
@@ -511,7 +517,12 @@ function makeDelegates(state: State): Record<string, unknown> {
       updateMany: async (args: { where: Row; data: Row }) => {
         const key = mapVersionKey(String(args.where.projectId), String(args.where.mapVersionId));
         const current = state.mapVersions.get(key);
-        if (current === undefined || current.status !== args.where.status) return { count: 0 };
+        if (
+          current === undefined ||
+          !Object.entries(args.where).every(([field, value]) => current[field] === value)
+        ) {
+          return { count: 0 };
+        }
         state.mapVersions.set(key, { ...current, ...args.data });
         return { count: 1 };
       },
@@ -524,13 +535,21 @@ function makeDelegates(state: State): Record<string, unknown> {
       },
     },
     mapNode: {
-      findUnique: async (args: { where: { projectId_mapKind_identityKey: { projectId: string; mapKind: string; identityKey: string } } }) => {
-        const value = args.where.projectId_mapKind_identityKey;
-        const row = [...state.mapNodes.values()].find(
-          (candidate) =>
-            candidate.projectId === value.projectId &&
-            candidate.mapKind === value.mapKind &&
-            candidate.identityKey === value.identityKey,
+      findUnique: async (args: { where: Row }) => {
+        const identity = args.where.projectId_mapKind_identityKey as
+          | { projectId: string; mapKind: string; identityKey: string }
+          | undefined;
+        const mapNode = args.where.projectId_mapNodeId as
+          | { projectId: string; mapNodeId: string }
+          | undefined;
+        const row = [...state.mapNodes.values()].find((candidate) =>
+          identity !== undefined
+            ? candidate.projectId === identity.projectId &&
+              candidate.mapKind === identity.mapKind &&
+              candidate.identityKey === identity.identityKey
+            : mapNode !== undefined &&
+              candidate.projectId === mapNode.projectId &&
+              candidate.mapNodeId === mapNode.mapNodeId,
         );
         return row === undefined ? null : cloneRow(row);
       },
@@ -550,6 +569,12 @@ function makeDelegates(state: State): Record<string, unknown> {
       },
     },
     mapVersionNode: {
+      findMany: async (args: { where: Row }) =>
+        [...state.mapVersionNodes.values()]
+          .filter((row) =>
+            Object.entries(args.where).every(([key, value]) => row[key] === value),
+          )
+          .map(cloneRow),
       create: async (args: { data: Row }) => {
         const key = mapVersionNodeKey(String(args.data.projectId), String(args.data.mapVersionNodeId));
         if (state.mapVersionNodes.has(key)) throw { code: "P2002" };
@@ -566,6 +591,12 @@ function makeDelegates(state: State): Record<string, unknown> {
       },
     },
     mapEdge: {
+      findMany: async (args: { where: Row }) =>
+        [...state.mapEdges.values()]
+          .filter((row) =>
+            Object.entries(args.where).every(([key, value]) => row[key] === value),
+          )
+          .map(cloneRow),
       create: async (args: { data: Row }) => {
         if (state.failMapEdgeCreate) throw new Error("map edge create failed");
         const key = mapEdgeKey(String(args.data.projectId), String(args.data.mapEdgeId));
@@ -778,6 +809,7 @@ function baselineContent(
   options: Readonly<{
     displayName?: string;
     baseMapVersionId?: string;
+    baseCommitSha?: string;
     projectId?: string;
     repositoryId?: string;
   }> = {},
@@ -795,7 +827,7 @@ function baselineContent(
     analyzerInterfaceVersion: 1,
     analyzerVersion: "1.0.0",
     analysisMode: "INITIAL",
-    baseCommitSha: "commit-a",
+    baseCommitSha: options.baseCommitSha ?? "commit-a",
     targetCommitSha: "commit-b",
     gitTreeSha: "tree-a",
     analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: ["."] },
@@ -904,6 +936,40 @@ function input(overrides: Record<string, unknown> = {}): Record<string, unknown>
     defaults.content = baselineContent();
   }
   return { ...defaults, ...overrides };
+}
+
+function activeAnalysisBinding(
+  options: Readonly<{
+    analysisBindingId: string;
+    repositoryId: string;
+    baseCommitSha: string;
+    baseMapRootVersion: number;
+    baseMapVersionId?: string | null;
+    baseSourceDigest?: string | null;
+  }>,
+): Row {
+  const baseMapVersionId = options.baseMapVersionId ?? null;
+  const baseSourceDigest = options.baseSourceDigest ?? null;
+  return {
+    analysisBindingId: options.analysisBindingId,
+    projectId: "project-a",
+    repositoryId: options.repositoryId,
+    runnerId: "runner-a",
+    analystUserId: "analyst-a",
+    analysisMode: "INITIAL",
+    capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+    baseCommitSha: options.baseCommitSha,
+    baseMapVersionId,
+    baseMapRootVersion: options.baseMapRootVersion,
+    baseSourceDigest,
+    status: "ACTIVE",
+    issuedAt: CREATED_AT,
+    expiresAt: new Date(CREATED_AT.getTime() + 30 * 60 * 1000),
+    claimedAt: null,
+    version: 0,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  };
 }
 
 function repository(
@@ -1366,6 +1432,215 @@ test("confirm reuses canonical MapNodes while appending a new version snapshot",
     assert.ok(identity);
     assert.equal(snapshot.mapNodeId, firstNodeIds.get(identity));
   }
+});
+
+test("confirm advances one Project-global version and carries forward other Repository snapshots", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  database.state.repositories.set("repository-b", {
+    projectId: "project-a",
+    repositoryId: "repository-b",
+    currentCommitSha: "commit-b",
+    status: "ACTIVE",
+    updatedAt: new Date(CREATED_AT.getTime() + 1_000),
+  });
+  database.state.repositoryRunnerBindings.set(
+    projectRepositoryRunnerKey("project-a", "repository-b", "runner-a"),
+    {
+      projectId: "project-a",
+      repositoryId: "repository-b",
+      runnerId: "runner-a",
+      status: "ALLOWED",
+    },
+  );
+
+  const snapshotNodes = (mapVersionId: string) =>
+    [...database.state.mapVersionNodes.values()]
+      .filter((row) => row.mapVersionId === mapVersionId)
+      .map((row) => ({
+        mapNodeId: row.mapNodeId,
+        displayName: row.displayName,
+        responsibility: row.responsibility,
+        parentNodeId: row.parentNodeId,
+        status: row.status,
+        mergeTargetNodeId: row.mergeTargetNodeId,
+      }))
+      .sort((left, right) => String(left.mapNodeId).localeCompare(String(right.mapNodeId)));
+  const snapshotEdges = (mapVersionId: string) =>
+    [...database.state.mapEdges.values()]
+      .filter((row) => row.mapVersionId === mapVersionId)
+      .map((row) => ({
+        sourceNodeId: row.sourceNodeId,
+        targetNodeId: row.targetNodeId,
+        relationKind: row.relationKind,
+        status: row.status,
+        evidenceId: row.evidenceId,
+      }))
+      .sort((left, right) =>
+        `${left.sourceNodeId}\u0000${left.targetNodeId}`.localeCompare(
+          `${right.sourceNodeId}\u0000${right.targetNodeId}`,
+        ),
+      );
+
+  await draftRepository.create(input({
+    content: baselineContent({ displayName: "A initial" }),
+  }));
+  await draftRepository.submit(input({
+    expectedVersion: 0,
+    auditEvent: auditEvent("audit-submit-global-a", "analyst-a"),
+  }));
+  await draftRepository.confirm(input({
+    actorUserId: "admin-a",
+    expectedVersion: 1,
+    auditEvent: auditEvent("audit-confirm-global-a", "admin-a"),
+  }));
+
+  const firstA = [...database.state.mapVersions.values()].find(
+    (row) => row.repositoryId === "repository-a" && row.status === "CURRENT",
+  );
+  assert.ok(firstA);
+  const firstANodes = snapshotNodes(String(firstA.mapVersionId));
+  const firstAEdges = snapshotEdges(String(firstA.mapVersionId));
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 1);
+  assert.equal(database.state.mapVersions.size, 1);
+
+  database.state.analysisBindings.set(
+    draftKey("project-a", "binding-b"),
+    activeAnalysisBinding({
+      analysisBindingId: "binding-b",
+      repositoryId: "repository-b",
+      baseCommitSha: "commit-b",
+      baseMapRootVersion: 1,
+    }),
+  );
+  await draftRepository.create(input({
+    baselineDraftId: "draft-b",
+    analysisBindingId: "binding-b",
+    content: baselineContent({
+      repositoryId: "repository-b",
+      baseCommitSha: "commit-b",
+      displayName: "B baseline",
+    }),
+    auditEvent: auditEvent("audit-create-global-b", "analyst-a", "draft-b"),
+  }));
+  await draftRepository.submit(input({
+    baselineDraftId: "draft-b",
+    analysisBindingId: "binding-b",
+    expectedVersion: 0,
+    auditEvent: auditEvent("audit-submit-global-b", "analyst-a", "draft-b"),
+  }));
+  await draftRepository.confirm(input({
+    baselineDraftId: "draft-b",
+    analysisBindingId: "binding-b",
+    actorUserId: "admin-a",
+    expectedVersion: 1,
+    auditEvent: auditEvent("audit-confirm-global-b", "admin-a", "draft-b"),
+  }));
+
+  const versionsAfterB = [...database.state.mapVersions.values()];
+  const currentAfterB = versionsAfterB.filter((row) => row.status === "CURRENT");
+  const carriedA = currentAfterB.find((row) => row.repositoryId === "repository-a");
+  const secondB = currentAfterB.find((row) => row.repositoryId === "repository-b");
+  assert.ok(carriedA);
+  assert.ok(secondB);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 2);
+  assert.equal(currentAfterB.length, 2);
+  assert.equal(versionsAfterB.length, 3);
+  assert.equal(carriedA.versionNumber, 2);
+  assert.equal(secondB.versionNumber, 2);
+  assert.equal(carriedA.baseCommitSha, firstA.baseCommitSha);
+  assert.equal(carriedA.sourceDigest, firstA.sourceDigest);
+  assert.deepEqual(snapshotNodes(String(carriedA.mapVersionId)), firstANodes);
+  assert.deepEqual(snapshotEdges(String(carriedA.mapVersionId)), firstAEdges);
+
+  database.state.analysisBindings.set(
+    draftKey("project-a", "binding-a-after-b"),
+    activeAnalysisBinding({
+      analysisBindingId: "binding-a-after-b",
+      repositoryId: "repository-a",
+      baseCommitSha: "commit-a",
+      baseMapVersionId: String(carriedA.mapVersionId),
+      baseMapRootVersion: 2,
+      baseSourceDigest: String(carriedA.sourceDigest),
+    }),
+  );
+  await draftRepository.create(input({
+    baselineDraftId: "draft-a-after-b",
+    analysisBindingId: "binding-a-after-b",
+    content: baselineContent({
+      displayName: "A after B",
+      baseMapVersionId: String(carriedA.mapVersionId),
+    }),
+    auditEvent: auditEvent(
+      "audit-create-global-a-after-b",
+      "analyst-a",
+      "draft-a-after-b",
+    ),
+  }));
+  await draftRepository.submit(input({
+    baselineDraftId: "draft-a-after-b",
+    analysisBindingId: "binding-a-after-b",
+    expectedVersion: 0,
+    auditEvent: auditEvent(
+      "audit-submit-global-a-after-b",
+      "analyst-a",
+      "draft-a-after-b",
+    ),
+  }));
+  await draftRepository.confirm(input({
+    baselineDraftId: "draft-a-after-b",
+    analysisBindingId: "binding-a-after-b",
+    actorUserId: "admin-a",
+    expectedVersion: 1,
+    auditEvent: auditEvent(
+      "audit-confirm-global-a-after-b",
+      "admin-a",
+      "draft-a-after-b",
+    ),
+  }));
+
+  const versionsAfterA = [...database.state.mapVersions.values()];
+  const currentAfterA = versionsAfterA.filter((row) => row.status === "CURRENT");
+  const thirdA = currentAfterA.find((row) => row.repositoryId === "repository-a");
+  const carriedB = currentAfterA.find((row) => row.repositoryId === "repository-b");
+  assert.ok(thirdA);
+  assert.ok(carriedB);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 3);
+  assert.equal(currentAfterA.length, 2);
+  assert.equal(versionsAfterA.length, 5);
+  assert.equal(thirdA.versionNumber, 3);
+  assert.equal(carriedB.versionNumber, 3);
+  assert.notEqual(thirdA.mapVersionId, carriedA.mapVersionId);
+  assert.equal(carriedB.baseCommitSha, secondB.baseCommitSha);
+  assert.equal(carriedB.sourceDigest, secondB.sourceDigest);
+  assert.deepEqual(
+    snapshotNodes(String(carriedB.mapVersionId)),
+    snapshotNodes(String(secondB.mapVersionId)),
+  );
+  assert.deepEqual(
+    snapshotEdges(String(carriedB.mapVersionId)),
+    snapshotEdges(String(secondB.mapVersionId)),
+  );
+  assert.equal(
+    database.state.mapVersions.get(
+      mapVersionKey("project-a", String(firstA.mapVersionId)),
+    )?.status,
+    "SUPERSEDED",
+  );
+  assert.equal(
+    database.state.mapVersions.get(
+      mapVersionKey("project-a", String(carriedA.mapVersionId)),
+    )?.status,
+    "SUPERSEDED",
+  );
+  assert.equal(
+    database.state.mapVersions.get(
+      mapVersionKey("project-a", String(secondB.mapVersionId)),
+    )?.status,
+    "SUPERSEDED",
+  );
 });
 
 test("malformed, cross-Project, cross-Version, and legacy content has no Draft side effects", async () => {
@@ -1986,6 +2261,351 @@ test(
     assert.equal(
       await database().mapEdge.count({ where: { projectId } }),
       4,
+    );
+  },
+);
+
+test(
+  "real PostgreSQL advances one global version across Repository A to B to A",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    const projectId = nextId("global-project");
+    const repositoryId = nextId("repository-a");
+    const repositoryBId = nextId("repository-b");
+    const analystId = nextId("analyst");
+    const adminId = nextId("admin");
+    const fixture = await insertRealDraftFixture(
+      projectId,
+      repositoryId,
+      analystId,
+      adminId,
+    );
+    const { context, analysisBindingId } = fixture;
+    const store = createAuditEventStore();
+    const draftRepository = createBaselineDraftRepository(database(), {
+      auditEventAppendPort: store,
+      idFactory: () => nextId("history"),
+      now: () => CREATED_AT,
+    });
+
+    const firstDraftId = nextId("draft-a-initial");
+    await draftRepository.create({
+      projectContext: context,
+      baselineDraftId: firstDraftId,
+      analysisBindingId,
+      actorUserId: analystId,
+      content: baselineContent({
+        projectId,
+        repositoryId,
+        displayName: "A initial",
+      }),
+      auditEvent: realAuditEvent(
+        context,
+        firstDraftId,
+        nextId("audit-create-a-initial"),
+        analystId,
+      ),
+    });
+    await draftRepository.submit({
+      projectContext: context,
+      baselineDraftId: firstDraftId,
+      analysisBindingId,
+      actorUserId: analystId,
+      expectedVersion: 0,
+      auditEvent: realAuditEvent(
+        context,
+        firstDraftId,
+        nextId("audit-submit-a-initial"),
+        analystId,
+      ),
+    });
+    await draftRepository.confirm({
+      projectContext: context,
+      baselineDraftId: firstDraftId,
+      analysisBindingId,
+      actorUserId: adminId,
+      expectedVersion: 1,
+      auditEvent: realAuditEvent(
+        context,
+        firstDraftId,
+        nextId("audit-confirm-a-initial"),
+        adminId,
+      ),
+    });
+
+    const firstA = await database().mapVersion.findFirst({
+      where: { projectId, repositoryId, status: "CURRENT" },
+    });
+    assert.ok(firstA);
+    const firstANodes = await database().mapVersionNode.findMany({
+      where: { projectId, mapVersionId: firstA.mapVersionId },
+      orderBy: { mapNodeId: "asc" },
+    });
+    const firstAEdges = await database().mapEdge.findMany({
+      where: { projectId, mapVersionId: firstA.mapVersionId },
+      orderBy: { sourceNodeId: "asc" },
+    });
+    assert.equal(
+      (await database().mapRoot.findUnique({ where: { projectId } }))?.versionNumber,
+      1,
+    );
+
+    await database().repository.create({
+      data: {
+        repositoryId: repositoryBId,
+        projectId,
+        normalizedIdentifier: `owner/${projectId}/b`,
+        baseBranch: "main",
+        currentCommitSha: "commit-b",
+        status: "ACTIVE",
+        createdByUserId: adminId,
+        version: 0,
+        createdAt: new Date(CREATED_AT.getTime() + 1_000),
+        updatedAt: new Date(CREATED_AT.getTime() + 1_000),
+        disabledAt: null,
+      },
+    });
+    await database().repositoryRunnerBinding.create({
+      data: {
+        repositoryRunnerBindingId: `${projectId}-repository-runner-binding-b`,
+        projectId,
+        repositoryId: repositoryBId,
+        runnerId: `${projectId}-runner-a`,
+        status: "ALLOWED",
+        authorizedByUserId: adminId,
+        authorizedAt: CREATED_AT,
+        version: 0,
+        createdAt: CREATED_AT,
+        updatedAt: CREATED_AT,
+      },
+    });
+
+    const bindingB = await createAnalysisBindingRepository({
+      client: database(),
+      bindingIdFactory: () => nextId("analysis-binding-b"),
+      now: () => CREATED_AT,
+    }).issue({
+      projectContext: context,
+      projectId: parseProjectId(projectId),
+      repositoryId: repositoryBId,
+      runnerId: parseRunnerId(`${projectId}-runner-a`),
+      analystUserId: analystId,
+      analysisMode: "INITIAL",
+      capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+    });
+    assert.equal(bindingB.baseMapVersionId, null);
+    assert.equal(bindingB.baseSourceDigest, null);
+    assert.equal(bindingB.baseMapRootVersion, 1);
+    assert.equal(
+      await database().mapVersion.count({ where: { projectId } }),
+      1,
+    );
+
+    const secondDraftId = nextId("draft-b");
+    await draftRepository.create({
+      projectContext: context,
+      baselineDraftId: secondDraftId,
+      analysisBindingId: bindingB.analysisBindingId,
+      actorUserId: analystId,
+      content: baselineContent({
+        projectId,
+        repositoryId: repositoryBId,
+        baseCommitSha: "commit-b",
+        displayName: "B baseline",
+      }),
+      auditEvent: realAuditEvent(
+        context,
+        secondDraftId,
+        nextId("audit-create-b"),
+        analystId,
+      ),
+    });
+    await draftRepository.submit({
+      projectContext: context,
+      baselineDraftId: secondDraftId,
+      analysisBindingId: bindingB.analysisBindingId,
+      actorUserId: analystId,
+      expectedVersion: 0,
+      auditEvent: realAuditEvent(
+        context,
+        secondDraftId,
+        nextId("audit-submit-b"),
+        analystId,
+      ),
+    });
+    await draftRepository.confirm({
+      projectContext: context,
+      baselineDraftId: secondDraftId,
+      analysisBindingId: bindingB.analysisBindingId,
+      actorUserId: adminId,
+      expectedVersion: 1,
+      auditEvent: realAuditEvent(
+        context,
+        secondDraftId,
+        nextId("audit-confirm-b"),
+        adminId,
+      ),
+    });
+
+    const versionsAfterB = await database().mapVersion.findMany({
+      where: { projectId },
+      orderBy: [{ versionNumber: "asc" }, { repositoryId: "asc" }],
+    });
+    const currentAfterB = versionsAfterB.filter((version) => version.status === "CURRENT");
+    const carriedA = currentAfterB.find((version) => version.repositoryId === repositoryId);
+    const secondB = currentAfterB.find((version) => version.repositoryId === repositoryBId);
+    assert.ok(carriedA);
+    assert.ok(secondB);
+    assert.equal(currentAfterB.length, 2);
+    assert.equal(versionsAfterB.length, 3);
+    assert.equal(carriedA.versionNumber, 2);
+    assert.equal(secondB.versionNumber, 2);
+    assert.equal(carriedA.baseCommitSha, firstA.baseCommitSha);
+    assert.equal(carriedA.sourceDigest, firstA.sourceDigest);
+    assert.deepEqual(
+      (await database().mapVersionNode.findMany({
+        where: { projectId, mapVersionId: carriedA.mapVersionId },
+        orderBy: { mapNodeId: "asc" },
+      })).map(({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId }) =>
+        ({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId })),
+      firstANodes.map(({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId }) =>
+        ({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId })),
+    );
+    assert.deepEqual(
+      (await database().mapEdge.findMany({
+        where: { projectId, mapVersionId: carriedA.mapVersionId },
+        orderBy: { sourceNodeId: "asc" },
+      })).map(({ sourceNodeId, targetNodeId, relationKind, status, evidenceId }) =>
+        ({ sourceNodeId, targetNodeId, relationKind, status, evidenceId })),
+      firstAEdges.map(({ sourceNodeId, targetNodeId, relationKind, status, evidenceId }) =>
+        ({ sourceNodeId, targetNodeId, relationKind, status, evidenceId })),
+    );
+    assert.equal(
+      (await database().mapRoot.findUnique({ where: { projectId } }))?.versionNumber,
+      2,
+    );
+
+    const bindingAAfterB = await createAnalysisBindingRepository({
+      client: database(),
+      bindingIdFactory: () => nextId("analysis-binding-a-after-b"),
+      now: () => CREATED_AT,
+    }).issue({
+      projectContext: context,
+      projectId: parseProjectId(projectId),
+      repositoryId,
+      runnerId: parseRunnerId(`${projectId}-runner-a`),
+      analystUserId: analystId,
+      analysisMode: "INITIAL",
+      capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+    });
+    assert.equal(bindingAAfterB.baseMapVersionId, carriedA.mapVersionId);
+    assert.equal(bindingAAfterB.baseMapRootVersion, 2);
+    assert.equal(bindingAAfterB.baseSourceDigest, carriedA.sourceDigest);
+
+    const thirdDraftId = nextId("draft-a-after-b");
+    await draftRepository.create({
+      projectContext: context,
+      baselineDraftId: thirdDraftId,
+      analysisBindingId: bindingAAfterB.analysisBindingId,
+      actorUserId: analystId,
+      content: baselineContent({
+        projectId,
+        repositoryId,
+        baseMapVersionId: carriedA.mapVersionId,
+        displayName: "A after B",
+      }),
+      auditEvent: realAuditEvent(
+        context,
+        thirdDraftId,
+        nextId("audit-create-a-after-b"),
+        analystId,
+      ),
+    });
+    await draftRepository.submit({
+      projectContext: context,
+      baselineDraftId: thirdDraftId,
+      analysisBindingId: bindingAAfterB.analysisBindingId,
+      actorUserId: analystId,
+      expectedVersion: 0,
+      auditEvent: realAuditEvent(
+        context,
+        thirdDraftId,
+        nextId("audit-submit-a-after-b"),
+        analystId,
+      ),
+    });
+    await draftRepository.confirm({
+      projectContext: context,
+      baselineDraftId: thirdDraftId,
+      analysisBindingId: bindingAAfterB.analysisBindingId,
+      actorUserId: adminId,
+      expectedVersion: 1,
+      auditEvent: realAuditEvent(
+        context,
+        thirdDraftId,
+        nextId("audit-confirm-a-after-b"),
+        adminId,
+      ),
+    });
+
+    const versionsAfterA = await database().mapVersion.findMany({
+      where: { projectId },
+      orderBy: [{ versionNumber: "asc" }, { repositoryId: "asc" }],
+    });
+    const currentAfterA = versionsAfterA.filter((version) => version.status === "CURRENT");
+    const thirdA = currentAfterA.find((version) => version.repositoryId === repositoryId);
+    const carriedB = currentAfterA.find((version) => version.repositoryId === repositoryBId);
+    assert.ok(thirdA);
+    assert.ok(carriedB);
+    assert.equal(currentAfterA.length, 2);
+    assert.equal(versionsAfterA.length, 5);
+    assert.equal(thirdA.versionNumber, 3);
+    assert.equal(carriedB.versionNumber, 3);
+    assert.equal(carriedB.baseCommitSha, secondB.baseCommitSha);
+    assert.equal(carriedB.sourceDigest, secondB.sourceDigest);
+    const carriedBNodes = await database().mapVersionNode.findMany({
+      where: { projectId, mapVersionId: carriedB.mapVersionId },
+      orderBy: { mapNodeId: "asc" },
+    });
+    const secondBNodes = await database().mapVersionNode.findMany({
+      where: { projectId, mapVersionId: secondB.mapVersionId },
+      orderBy: { mapNodeId: "asc" },
+    });
+    assert.deepEqual(
+      carriedBNodes.map(({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId }) =>
+        ({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId })),
+      secondBNodes.map(({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId }) =>
+        ({ mapNodeId, displayName, responsibility, parentNodeId, status, mergeTargetNodeId })),
+    );
+    const carriedBEdges = await database().mapEdge.findMany({
+      where: { projectId, mapVersionId: carriedB.mapVersionId },
+      orderBy: { sourceNodeId: "asc" },
+    });
+    const secondBEdges = await database().mapEdge.findMany({
+      where: { projectId, mapVersionId: secondB.mapVersionId },
+      orderBy: { sourceNodeId: "asc" },
+    });
+    assert.deepEqual(
+      carriedBEdges.map(({ sourceNodeId, targetNodeId, relationKind, status, evidenceId }) =>
+        ({ sourceNodeId, targetNodeId, relationKind, status, evidenceId })),
+      secondBEdges.map(({ sourceNodeId, targetNodeId, relationKind, status, evidenceId }) =>
+        ({ sourceNodeId, targetNodeId, relationKind, status, evidenceId })),
+    );
+    assert.equal(
+      (await database().mapRoot.findUnique({ where: { projectId } }))?.versionNumber,
+      3,
+    );
+    assert.equal(
+      await database().mapVersion.count({ where: { projectId, repositoryId: repositoryBId } }),
+      2,
+    );
+    assert.equal(
+      await database().mapVersionNode.count({ where: { projectId } }),
+      15,
+    );
+    assert.equal(
+      await database().mapEdge.count({ where: { projectId } }),
+      10,
     );
   },
 );

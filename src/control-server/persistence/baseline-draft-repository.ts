@@ -271,6 +271,48 @@ type CurrentBinding = Readonly<{
   mapVersion: CurrentMapVersionBinding | null;
 }>;
 
+type CurrentMapVersionSnapshot = Readonly<{
+  projectId: string;
+  mapVersionId: string;
+  repositoryId: string;
+  versionNumber: number;
+  mapKind: typeof BASELINE_MAP_KIND;
+  baseCommitSha: string;
+  sourceDigest: string;
+  status: "CURRENT";
+  createdByRunnerId: string | null;
+  restoreGeneration: bigint;
+}>;
+
+type CurrentMapVersionNodeSnapshot = Readonly<{
+  projectId: string;
+  mapVersionNodeId: string;
+  mapVersionId: string;
+  mapNodeId: string;
+  displayName: string | null;
+  responsibility: string | null;
+  parentNodeId: string | null;
+  status: string;
+  mergeTargetNodeId: string | null;
+}>;
+
+type CurrentMapEdgeSnapshot = Readonly<{
+  projectId: string;
+  mapEdgeId: string;
+  mapVersionId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  relationKind: string;
+  status: string;
+  evidenceId: string | null;
+}>;
+
+type CurrentRepositoryMapSnapshot = Readonly<{
+  version: CurrentMapVersionSnapshot;
+  nodes: readonly CurrentMapVersionNodeSnapshot[];
+  edges: readonly CurrentMapEdgeSnapshot[];
+}>;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   try { return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null; } catch { return false; }
@@ -343,6 +385,36 @@ function parseDate(value: unknown, field: string): Date {
   void field;
   if (!(value instanceof Date) || !Number.isFinite(value.getTime())) return failInvariant();
   return new Date(value.getTime());
+}
+
+function parseStoredInteger(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    return failInvariant();
+  }
+  return value;
+}
+
+function parseStoredBigInt(value: unknown): bigint {
+  if (typeof value !== "bigint" || value < 0n) return failInvariant();
+  return value;
+}
+
+function parseStoredText(value: unknown, nullable = false): string | null {
+  if (value === null && nullable) return null;
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    /[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    return failInvariant();
+  }
+  return value;
+}
+
+function parseStoredIdentifier(value: unknown, nullable = false): string | null {
+  if (value === null && nullable) return null;
+  if (!isSafeStoredIdentifier(value)) return failInvariant();
+  return value;
 }
 
 function cloneDate(value: Date): Date {
@@ -574,6 +646,42 @@ const MAP_VERSION_BINDING_SELECT = {
   baseCommitSha: true,
   sourceDigest: true,
   status: true,
+} as const;
+
+const MAP_VERSION_CARRY_FORWARD_SELECT = {
+  projectId: true,
+  mapVersionId: true,
+  repositoryId: true,
+  versionNumber: true,
+  mapKind: true,
+  baseCommitSha: true,
+  sourceDigest: true,
+  status: true,
+  createdByRunnerId: true,
+  restoreGeneration: true,
+} as const;
+
+const MAP_VERSION_NODE_CARRY_FORWARD_SELECT = {
+  projectId: true,
+  mapVersionNodeId: true,
+  mapVersionId: true,
+  mapNodeId: true,
+  displayName: true,
+  responsibility: true,
+  parentNodeId: true,
+  status: true,
+  mergeTargetNodeId: true,
+} as const;
+
+const MAP_EDGE_CARRY_FORWARD_SELECT = {
+  projectId: true,
+  mapEdgeId: true,
+  mapVersionId: true,
+  sourceNodeId: true,
+  targetNodeId: true,
+  relationKind: true,
+  status: true,
+  evidenceId: true,
 } as const;
 
 const MAP_NODE_SELECT = {
@@ -1025,13 +1133,8 @@ function assertAnalysisBindingSnapshot(
   }
 
   if (binding.baseMapVersionId === null) {
-    if (
-      binding.baseSourceDigest !== null ||
-      binding.baseMapRootVersion !== 0 ||
-      mapVersion !== null
-    ) {
-      return failInvariant();
-    }
+    if (binding.baseSourceDigest !== null) return failInvariant();
+    if (mapVersion !== null) return failVersion();
     return;
   }
 
@@ -1127,7 +1230,16 @@ async function readAnalysisBindingForDraft(
       select: ANALYSIS_BINDING_MAP_ROOT_SELECT,
     }),
     binding.baseMapVersionId === null
-      ? Promise.resolve(null)
+      ? transaction.mapVersion.findFirst({
+          where: {
+            projectId: binding.projectId,
+            repositoryId: binding.repositoryId,
+            mapKind: BASELINE_MAP_KIND,
+            status: "CURRENT",
+          },
+          orderBy: [{ versionNumber: "desc" }, { mapVersionId: "asc" }],
+          select: ANALYSIS_BINDING_MAP_VERSION_SELECT,
+        })
       : transaction.mapVersion.findUnique({
           where: {
             projectId_mapVersionId: {
@@ -1251,7 +1363,6 @@ async function readAnalysisBindingSnapshot(
   const baseCommitSha = repository.currentCommitSha;
   const baseMapRootVersion = mapRoot.versionNumber;
   if (mapVersion === null) {
-    if (baseMapRootVersion !== 0) return failAnalysisBindingState();
     return Object.freeze({
       projectId: prepared.projectId,
       repositoryId: prepared.repositoryId,
@@ -1259,7 +1370,7 @@ async function readAnalysisBindingSnapshot(
       analystUserId: prepared.analystUserId,
       baseCommitSha,
       baseMapVersionId: null,
-      baseMapRootVersion: 0,
+      baseMapRootVersion,
       baseSourceDigest: null,
     });
   }
@@ -1489,10 +1600,16 @@ function readBindingText(value: unknown, field: string): string {
 async function readCurrentBinding(
   transaction: Prisma.TransactionClient,
   projectId: string,
+  repositoryId: string,
 ): Promise<CurrentBinding> {
-  const repository = await transaction.repository.findFirst({
-    where: { projectId, status: "ACTIVE" },
-    orderBy: [{ updatedAt: "desc" }, { repositoryId: "asc" }],
+  if (!isSafeStoredIdentifier(repositoryId)) return failInvariant();
+  const repository = await transaction.repository.findUnique({
+    where: {
+      projectId_repositoryId: {
+        projectId,
+        repositoryId,
+      },
+    },
     select: REPOSITORY_BINDING_SELECT,
   });
   const mapRoot = await transaction.mapRoot.findUnique({
@@ -1506,7 +1623,7 @@ async function readCurrentBinding(
   const mapRootRow = mapRoot as unknown as Record<string, unknown>;
   if (
     readBindingText(repositoryRow.projectId, "repository.projectId") !== projectId ||
-    readBindingText(repositoryRow.repositoryId, "repositoryId") === "" ||
+    readBindingText(repositoryRow.repositoryId, "repositoryId") !== repositoryId ||
     repositoryRow.status !== "ACTIVE" ||
     typeof repositoryRow.currentCommitSha !== "string" ||
     repositoryRow.currentCommitSha.length === 0 ||
@@ -1519,7 +1636,6 @@ async function readCurrentBinding(
     return failInvariant();
   }
 
-  const repositoryId = readBindingText(repositoryRow.repositoryId, "repositoryId");
   const baseCommitSha = readBindingText(
     repositoryRow.currentCommitSha,
     "baseCommitSha",
@@ -1599,6 +1715,268 @@ async function readCurrentBinding(
     baseSourceDigest: sourceDigest,
     mapVersion: currentMapVersion,
   });
+}
+
+function parseCurrentMapVersionSnapshot(
+  value: unknown,
+  projectId: string,
+  expectedRootVersion: number,
+): CurrentMapVersionSnapshot {
+  if (!isRecord(value)) return failInvariant();
+  const rowProjectId = parseStoredIdentifier(value.projectId);
+  const mapVersionId = parseStoredIdentifier(value.mapVersionId);
+  const repositoryId = parseStoredIdentifier(value.repositoryId);
+  const mapKind = parseStoredIdentifier(value.mapKind);
+  const baseCommitSha = parseStoredIdentifier(value.baseCommitSha);
+  const sourceDigest = parseStoredIdentifier(value.sourceDigest);
+  const createdByRunnerId = parseStoredIdentifier(value.createdByRunnerId, true);
+  if (
+    rowProjectId !== projectId ||
+    mapVersionId === null ||
+    repositoryId === null ||
+    mapKind !== BASELINE_MAP_KIND ||
+    baseCommitSha === null ||
+    sourceDigest === null ||
+    value.status !== "CURRENT" ||
+    parseStoredInteger(value.versionNumber) !== expectedRootVersion
+  ) {
+    return failInvariant();
+  }
+  return Object.freeze({
+    projectId,
+    mapVersionId,
+    repositoryId,
+    versionNumber: expectedRootVersion,
+    mapKind: BASELINE_MAP_KIND,
+    baseCommitSha,
+    sourceDigest,
+    status: "CURRENT",
+    createdByRunnerId,
+    restoreGeneration: parseStoredBigInt(value.restoreGeneration),
+  });
+}
+
+function parseCurrentMapVersionNodeSnapshot(
+  value: unknown,
+  projectId: string,
+  mapVersionId: string,
+): CurrentMapVersionNodeSnapshot {
+  if (!isRecord(value)) return failInvariant();
+  const rowProjectId = parseStoredIdentifier(value.projectId);
+  const mapVersionNodeId = parseStoredIdentifier(value.mapVersionNodeId);
+  const rowMapVersionId = parseStoredIdentifier(value.mapVersionId);
+  const mapNodeId = parseStoredIdentifier(value.mapNodeId);
+  const displayName = parseStoredText(value.displayName, true);
+  const responsibility = parseStoredText(value.responsibility, true);
+  const parentNodeId = parseStoredIdentifier(value.parentNodeId, true);
+  const status = parseStoredIdentifier(value.status);
+  const mergeTargetNodeId = parseStoredIdentifier(value.mergeTargetNodeId, true);
+  if (
+    rowProjectId !== projectId ||
+    mapVersionNodeId === null ||
+    rowMapVersionId !== mapVersionId ||
+    mapNodeId === null ||
+    status === null
+  ) {
+    return failInvariant();
+  }
+  return Object.freeze({
+    projectId,
+    mapVersionNodeId,
+    mapVersionId,
+    mapNodeId,
+    displayName,
+    responsibility,
+    parentNodeId,
+    status,
+    mergeTargetNodeId,
+  });
+}
+
+function parseCurrentMapEdgeSnapshot(
+  value: unknown,
+  projectId: string,
+  mapVersionId: string,
+): CurrentMapEdgeSnapshot {
+  if (!isRecord(value)) return failInvariant();
+  const rowProjectId = parseStoredIdentifier(value.projectId);
+  const mapEdgeId = parseStoredIdentifier(value.mapEdgeId);
+  const rowMapVersionId = parseStoredIdentifier(value.mapVersionId);
+  const sourceNodeId = parseStoredIdentifier(value.sourceNodeId);
+  const targetNodeId = parseStoredIdentifier(value.targetNodeId);
+  const relationKind = parseStoredIdentifier(value.relationKind);
+  const status = parseStoredIdentifier(value.status);
+  const evidenceId = parseStoredIdentifier(value.evidenceId, true);
+  if (
+    rowProjectId !== projectId ||
+    mapEdgeId === null ||
+    rowMapVersionId !== mapVersionId ||
+    sourceNodeId === null ||
+    targetNodeId === null ||
+    sourceNodeId === targetNodeId ||
+    relationKind === null ||
+    status === null
+  ) {
+    return failInvariant();
+  }
+  return Object.freeze({
+    projectId,
+    mapEdgeId,
+    mapVersionId,
+    sourceNodeId,
+    targetNodeId,
+    relationKind,
+    status,
+    evidenceId,
+  });
+}
+
+function orderedSnapshotNodes(
+  nodes: readonly CurrentMapVersionNodeSnapshot[],
+): readonly CurrentMapVersionNodeSnapshot[] {
+  const byMapNodeId = new Map(nodes.map((node) => [node.mapNodeId, node]));
+  const visited = new Set<string>();
+  const active = new Set<string>();
+  const ordered: CurrentMapVersionNodeSnapshot[] = [];
+
+  const visit = (node: CurrentMapVersionNodeSnapshot): void => {
+    if (visited.has(node.mapNodeId)) return;
+    if (active.has(node.mapNodeId)) return failInvariant();
+    active.add(node.mapNodeId);
+    for (const dependency of [node.parentNodeId, node.mergeTargetNodeId]) {
+      if (dependency === null) continue;
+      const dependencyNode = byMapNodeId.get(dependency);
+      if (dependencyNode === undefined) return failInvariant();
+      visit(dependencyNode);
+    }
+    active.delete(node.mapNodeId);
+    visited.add(node.mapNodeId);
+    ordered.push(node);
+  };
+
+  for (const node of nodes) visit(node);
+  return ordered;
+}
+
+async function readCurrentRepositoryMapSnapshots(
+  transaction: Prisma.TransactionClient,
+  projectId: string,
+  rootVersion: number,
+): Promise<readonly CurrentRepositoryMapSnapshot[]> {
+  const rows = await transaction.mapVersion.findMany({
+    where: {
+      projectId,
+      mapKind: BASELINE_MAP_KIND,
+      status: "CURRENT",
+    },
+    select: MAP_VERSION_CARRY_FORWARD_SELECT,
+  });
+  const repositoryIds = new Set<string>();
+  const snapshots: CurrentRepositoryMapSnapshot[] = [];
+
+  for (const row of rows) {
+    const version = parseCurrentMapVersionSnapshot(row, projectId, rootVersion);
+    if (repositoryIds.has(version.repositoryId)) return failInvariant();
+    repositoryIds.add(version.repositoryId);
+
+    const repository = await transaction.repository.findUnique({
+      where: {
+        projectId_repositoryId: {
+          projectId,
+          repositoryId: version.repositoryId,
+        },
+      },
+      select: REPOSITORY_BINDING_SELECT,
+    });
+    if (!isRecord(repository)) return failInvariant();
+    if (
+      repository.projectId !== projectId ||
+      repository.repositoryId !== version.repositoryId ||
+      repository.status !== "ACTIVE" ||
+      typeof repository.currentCommitSha !== "string" ||
+      repository.currentCommitSha !== version.baseCommitSha
+    ) {
+      return failVersion();
+    }
+
+    const [nodeRows, edgeRows] = await Promise.all([
+      transaction.mapVersionNode.findMany({
+        where: { projectId, mapVersionId: version.mapVersionId },
+        select: MAP_VERSION_NODE_CARRY_FORWARD_SELECT,
+      }),
+      transaction.mapEdge.findMany({
+        where: { projectId, mapVersionId: version.mapVersionId },
+        select: MAP_EDGE_CARRY_FORWARD_SELECT,
+      }),
+    ]);
+    const nodes = nodeRows.map((nodeRow) =>
+      parseCurrentMapVersionNodeSnapshot(
+        nodeRow,
+        projectId,
+        version.mapVersionId,
+      ),
+    );
+    const nodeIds = new Set<string>();
+    for (const node of nodes) {
+      if (nodeIds.has(node.mapNodeId)) return failInvariant();
+      nodeIds.add(node.mapNodeId);
+      const canonicalNode = await transaction.mapNode.findUnique({
+        where: {
+          projectId_mapNodeId: {
+            projectId,
+            mapNodeId: node.mapNodeId,
+          },
+        },
+        select: MAP_NODE_SELECT,
+      });
+      if (
+        !isRecord(canonicalNode) ||
+        canonicalNode.projectId !== projectId ||
+        canonicalNode.mapNodeId !== node.mapNodeId ||
+        canonicalNode.mapKind !== BASELINE_MAP_KIND
+      ) {
+        return failInvariant();
+      }
+    }
+    for (const node of nodes) {
+      if (
+        node.parentNodeId !== null &&
+        (node.parentNodeId === node.mapNodeId || !nodeIds.has(node.parentNodeId))
+      ) {
+        return failInvariant();
+      }
+      if (
+        node.mergeTargetNodeId !== null &&
+        (node.mergeTargetNodeId === node.mapNodeId ||
+          !nodeIds.has(node.mergeTargetNodeId))
+      ) {
+        return failInvariant();
+      }
+    }
+    const edges = edgeRows.map((edgeRow) =>
+      parseCurrentMapEdgeSnapshot(edgeRow, projectId, version.mapVersionId),
+    );
+    if (nodes.length === 0) return failInvariant();
+    const edgeKeys = new Set<string>();
+    for (const edge of edges) {
+      if (!nodeIds.has(edge.sourceNodeId) || !nodeIds.has(edge.targetNodeId)) {
+        return failInvariant();
+      }
+      const edgeKey = `${edge.sourceNodeId}\u0000${edge.targetNodeId}\u0000${edge.relationKind}`;
+      if (edgeKeys.has(edgeKey)) return failInvariant();
+      edgeKeys.add(edgeKey);
+    }
+    snapshots.push(
+      Object.freeze({
+        version,
+        nodes: orderedSnapshotNodes(nodes),
+        edges,
+      }),
+    );
+  }
+
+  if (rootVersion > 0 && snapshots.length === 0) return failInvariant();
+  return Object.freeze(snapshots);
 }
 
 function assertBindingMatches(
@@ -1805,7 +2183,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         return failAnalyst();
       }
 
-      await readAnalysisBindingForDraft(
+      const analysisBinding = await readAnalysisBindingForDraft(
         transaction,
         prepared,
         [INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS],
@@ -1815,7 +2193,11 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
 
       const currentBinding =
         operation === "CONFIRMED"
-          ? await readCurrentBinding(transaction, prepared.projectId)
+          ? await readCurrentBinding(
+              transaction,
+              prepared.projectId,
+              analysisBinding.repositoryId,
+            )
           : undefined;
       if (currentBinding !== undefined) {
         assertBindingMatches(currentRecord, currentBinding);
@@ -1867,6 +2249,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         const latestBinding = await readCurrentBinding(
           transaction,
           prepared.projectId,
+          analysisBinding.repositoryId,
         );
         assertBindingMatches(currentRecord, latestBinding);
         confirmedMapVersion = await this.applyBaselineInTransaction(
@@ -1913,6 +2296,22 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
     const mapVersionId = generatedIdentifier(this.idFactory);
     const sourceDigest = deriveSourceDigest(projection);
     const restoreGenerationValue = toBigIntGeneration(restoreGeneration);
+    const currentSnapshots = await readCurrentRepositoryMapSnapshots(
+      transaction,
+      binding.projectId,
+      binding.baseMapRootVersion,
+    );
+    const targetSnapshot = currentSnapshots.find(
+      (snapshot) => snapshot.version.repositoryId === binding.repositoryId,
+    );
+    if (binding.mapVersion === null) {
+      if (targetSnapshot !== undefined) return failInvariant();
+    } else if (
+      targetSnapshot === undefined ||
+      targetSnapshot.version.mapVersionId !== binding.mapVersion.mapVersionId
+    ) {
+      return failVersion();
+    }
 
     const canonicalNodes = new Map<string, Readonly<{
       node: BaselineMapDraftNode;
@@ -1952,16 +2351,26 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
       );
     }
 
-    if (binding.mapVersion !== null) {
+    for (const snapshot of currentSnapshots) {
       const superseded = await transaction.mapVersion.updateMany({
         where: {
           projectId: binding.projectId,
-          mapVersionId: binding.mapVersion.mapVersionId,
+          mapVersionId: snapshot.version.mapVersionId,
           status: "CURRENT",
         },
         data: { status: "SUPERSEDED", updatedAt: cloneDate(createdAt) },
       });
       if (superseded.count !== 1) return failVersion();
+    }
+
+    for (const snapshot of currentSnapshots) {
+      if (snapshot.version.repositoryId === binding.repositoryId) continue;
+      await this.carryForwardMapSnapshot(
+        transaction,
+        snapshot,
+        versionNumber,
+        createdAt,
+      );
     }
 
     await transaction.mapVersion.create({
@@ -2069,6 +2478,67 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
     if (rootUpdated.count !== 1) return failVersion();
 
     return Object.freeze({ mapVersionId, versionNumber });
+  }
+
+  private async carryForwardMapSnapshot(
+    transaction: Prisma.TransactionClient,
+    snapshot: CurrentRepositoryMapSnapshot,
+    versionNumber: number,
+    createdAt: Date,
+  ): Promise<void> {
+    const mapVersionId = generatedIdentifier(this.idFactory);
+    await transaction.mapVersion.create({
+      data: {
+        mapVersionId,
+        projectId: snapshot.version.projectId,
+        repositoryId: snapshot.version.repositoryId,
+        versionNumber,
+        mapKind: BASELINE_MAP_KIND,
+        baseCommitSha: snapshot.version.baseCommitSha,
+        sourceDigest: snapshot.version.sourceDigest,
+        status: "CURRENT",
+        createdByRunnerId: snapshot.version.createdByRunnerId,
+        restoreGeneration: snapshot.version.restoreGeneration,
+        version: 0,
+        createdAt: cloneDate(createdAt),
+        updatedAt: cloneDate(createdAt),
+      },
+    });
+
+    for (const node of snapshot.nodes) {
+      await transaction.mapVersionNode.create({
+        data: {
+          mapVersionNodeId: generatedIdentifier(this.idFactory),
+          projectId: snapshot.version.projectId,
+          mapVersionId,
+          mapNodeId: node.mapNodeId,
+          displayName: node.displayName,
+          responsibility: node.responsibility,
+          parentNodeId: node.parentNodeId,
+          status: node.status,
+          mergeTargetNodeId: node.mergeTargetNodeId,
+          createdAt: cloneDate(createdAt),
+          updatedAt: cloneDate(createdAt),
+        },
+      });
+    }
+
+    for (const edge of snapshot.edges) {
+      await transaction.mapEdge.create({
+        data: {
+          mapEdgeId: generatedIdentifier(this.idFactory),
+          projectId: snapshot.version.projectId,
+          mapVersionId,
+          sourceNodeId: edge.sourceNodeId,
+          targetNodeId: edge.targetNodeId,
+          relationKind: edge.relationKind,
+          status: edge.status,
+          evidenceId: edge.evidenceId,
+          createdAt: cloneDate(createdAt),
+          updatedAt: cloneDate(createdAt),
+        },
+      });
+    }
   }
 
   private async appendAudit(
