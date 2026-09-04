@@ -25,11 +25,11 @@
 
 ## 受け入れ条件
 
-- [ ] C1〜C3の全子Ticketが受入済みで、各判定にRepository相対PathとValidation Evidenceがある
-- [ ] 現行経路に不要な設定・旧状態artifactが、Product Testの実行経路を欠落させずに整理されている
+- [x] C1〜C3の全子Ticketが受入済みで、各判定にRepository相対PathとValidation Evidenceがある
+- [x] 現行経路に不要な設定・旧状態artifactが、Product Testの実行経路を欠落させずに整理されている
 - [ ] `EXECUTION_ORDER.md`の順序、依存、Gate、進捗の正本性を維持した構造整理または不要性の根拠がある
-- [ ] 大きなFileと未実行Testについて、削除・分割・現状維持の判断が要件と責務に対応付けられている
-- [ ] 製品挙動、公開Contract、Security境界、Migration、外部接続に変更がない
+- [x] 大きなFileと未実行Testについて、削除・分割・現状維持の判断が要件と責務に対応付けられている
+- [x] 製品挙動、公開Contract、Security境界、Migration、外部接続に変更がない
 
 ## 検証
 
@@ -45,9 +45,10 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 
 | 子 | 内容 | 人日 | 状態 |
 | --- | --- | ---: | --- |
-| [AWOP-10-18-C1](./AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 孤児設定と旧Coordination状態の整理 | 2 | READY |
-| [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | READY |
-| [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | READY |
+| [AWOP-10-18-C1](./AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 孤児設定と旧Coordination状態の整理 | 2 | DONE |
+| [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | DONE |
+| [AWOP-10-18-C2-R1](./AWOP-10-18-C2-R1-execution-order-structure.md) | `EXECUTION_ORDER.md`分割構造の実施 | 1 | IN_PROGRESS |
+| [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | DONE |
 
 ## Coordinator実行記録
 
@@ -57,3 +58,10 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - 所有者：Coordinator
 - Base commit：`681faf7c5af780869a04f9ae303e297e685037b8`
 - Child Task：C1、C2、C3。C1〜C3は同一Group Branch上で非重複Scopeを実行する
+
+## Coordinator受入Evidence
+
+- C1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C1-orphan-config-and-state-cleanup.md` と `implementation-tasks/summaries/AWOP-10-18-C1/20260904T022156Z-worker-1.md`。不要設定・root artifactを整理し、共通targetへの引継ぎと `npm test` 成功を確認済み。
+- C2：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C2-execution-order-audit.md` と `implementation-tasks/summaries/AWOP-10-18-C2/20260904T014321Z-worker-2.md`。W0〜W37、339リンク、Gate、参照切れ、サイズ、依存差異を監査済み。
+- C3：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-hygiene-audit.md` と `implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`。未実行Test 48件と大規模Source／Testを全件分類し、削除候補を根拠なく作らないことを確認済み。
+- C2の監査結果に基づく構造整理は、意味変更を避けるため `AWOP-10-18-C2-R1` として別Scope化し、現在進行中である。
