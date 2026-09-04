@@ -1,6 +1,6 @@
 # AWOP-08-04-R6: PR #78 main実merge確定
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：0.5人日（PR実merge追補）
 - 種別：PR統合追補
@@ -56,6 +56,8 @@ Worker-1のAttempt 1 Report／Summaryを確認し、`_collect`を実行した。
 Coordinatorが最新`origin/main`（`924c086`）をPR #78の発生元Branchへ`git merge --no-ff --no-edit origin/main`で実mergeし、競合した`implementation-tasks/08-maps/tickets/AWOP-08-04.md`をR5の解決方針どおりに解消した。PR側の`IN_PROGRESS`、R3／R3-F1／R4の完了Evidence、R5のReview Evidenceを保持し、main側のC0／C1進捗も親Ticket本文へ残している。main側の非競合変更は実mergeの親側変更として保持し、Product codeの手動変更は行っていない。
 
 解消後の`git ls-files -u`は空で、親Ticketにconflict markerはなく、staged／unstaged `git diff --check`は成功した。実merge commitの作成とpush後に、最終completed handoffを確認して受入する。
+
+Attempt 2のReport／Summaryを確認し、`_collect`を実行した。Reportは実merge commit `c0233e0`の親がPR側`6b96fb6`と対象main `924c086`であること、unmerged path・conflict markerがなく、追加Product変更もないことを確認している。受入前の追加確認では、その後の`origin/main` `f5546fe`との`git merge-tree`にも追加競合がなく、R6の対象Snapshotに対する受入EvidenceとPR公開条件は満たされている。Repository全体回帰とGitHub CI、main統合後のAC-09再確認はPR #78のIntegration Gateへ委譲する。
 
 ## 実装メモ
 
