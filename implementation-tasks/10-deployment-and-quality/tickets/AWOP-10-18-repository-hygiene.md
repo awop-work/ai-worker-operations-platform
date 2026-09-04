@@ -25,7 +25,7 @@
 
 ## 受け入れ条件
 
-- [x] C1〜C3の全子Ticketが受入済みで、各判定にRepository相対PathとValidation Evidenceがある
+- [ ] C1とC3の対象Ticketが受入済みで、C2は利用者判断で対象外とし、各判定にRepository相対PathとValidation Evidenceがある
 - [x] 現行経路に不要な設定・旧状態artifactが、Product Testの実行経路を欠落させずに整理されている
 - [ ] `EXECUTION_ORDER.md`の順序、依存、Gate、進捗の正本性を維持した構造整理または不要性の根拠がある
 - [x] 大きなFileと未実行Testについて、削除・分割・現状維持の判断が要件と責務に対応付けられている
@@ -46,9 +46,13 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | 子 | 内容 | 人日 | 状態 |
 | --- | --- | ---: | --- |
 | [AWOP-10-18-C1](./AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 孤児設定と旧Coordination状態の整理 | 2 | DONE |
-| [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | DONE |
+| [AWOP-10-18-C2](./AWOP-10-18-C2-execution-order-audit.md) | `EXECUTION_ORDER.md`構造監査 | 1 | CANCELED |
 | [AWOP-10-18-C2-R1](./AWOP-10-18-C2-R1-execution-order-structure.md) | `EXECUTION_ORDER.md`分割構造の実施 | 1 | CANCELED |
 | [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | DONE |
+| [AWOP-10-18-C3-F1](./AWOP-10-18-C3-F1-local-runner-responsibility-split.md) | Local Runner責務分割 | 2 | IN_PROGRESS |
+| [AWOP-10-18-C3-F2](./AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | Invite／Request責務分割 | 2 | IN_PROGRESS |
+| [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | IN_PROGRESS |
+| [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | BACKLOG |
 
 ## Coordinator実行記録
 
@@ -62,6 +66,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 ## Coordinator受入Evidence
 
 - C1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C1-orphan-config-and-state-cleanup.md` と `implementation-tasks/summaries/AWOP-10-18-C1/20260904T022156Z-worker-1.md`。不要設定・root artifactを整理し、共通targetへの引継ぎと `npm test` 成功を確認済み。
-- C2：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C2-execution-order-audit.md` と `implementation-tasks/summaries/AWOP-10-18-C2/20260904T014321Z-worker-2.md`。W0〜W37、339リンク、Gate、参照切れ、サイズ、依存差異を監査済み。
+- C2：監査Summary `implementation-tasks/summaries/AWOP-10-18-C2/20260904T014321Z-worker-2.md` は履歴として保持するが、利用者判断によりC2 TicketはCANCELED。`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 - C3：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-hygiene-audit.md` と `implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`。未実行Test 48件と大規模Source／Testを全件分類し、削除候補を根拠なく作らないことを確認済み。
-- C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
+- C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、C2および`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
+- C3の分割候補は、Source挙動・公開Contract・Security境界を変えない最小ScopeでF1〜F3を先行Dispatchし、F4はSource分割後に再評価する。
