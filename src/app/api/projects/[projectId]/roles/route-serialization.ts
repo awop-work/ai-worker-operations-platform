@@ -5,7 +5,7 @@ import type {
 import type { MembershipRecord } from "@/src/control-server/persistence/membership-repository";
 import type {
   RolePermissionRouteDependencies,
-} from "./route.js";
+} from "@/src/app/api/projects/[projectId]/roles/route";
 
 export const ROLE_PERMISSION_ACCESS_DENIED_CODE =
   "ROLE_PERMISSION_ACCESS_DENIED" as const;

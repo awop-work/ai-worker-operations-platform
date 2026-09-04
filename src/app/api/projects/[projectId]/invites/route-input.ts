@@ -6,7 +6,7 @@ import { parseProjectId, parseRestoreGeneration } from "@/src/shared/contracts";
 import type {
   InviteAcceptanceTarget,
   InviteCollectionRouteDependencies,
-} from "./route.js";
+} from "@/src/app/api/projects/[projectId]/invites/route";
 
 export type RouteObject = Record<string, unknown>;
 export type InviteStatus = InviteView["status"];

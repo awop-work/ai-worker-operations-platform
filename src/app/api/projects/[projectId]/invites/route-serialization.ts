@@ -11,7 +11,7 @@ import {
   readDataProperty,
   parseInviteExpectedVersion,
   cloneDate,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/invites/route-input";
 
 export const INVITE_ROUTE_ACCESS_DENIED_CODE = "INVITE_ACCESS_DENIED" as const;
 export const INVITE_ROUTE_REQUEST_INVALID_CODE =

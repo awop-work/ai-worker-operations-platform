@@ -15,7 +15,7 @@ import {
   isPlainRecord,
   isSafeOpaqueIdentifier,
   readDataProperty,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/requests/route-input";
 
 export const REQUEST_ROUTE_ACCESS_DENIED_CODE =
   "REQUEST_ACCESS_DENIED" as const;

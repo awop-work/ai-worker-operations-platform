@@ -33,7 +33,7 @@ import {
   parseCreateBody,
   sessionRestoreGenerationNumber,
   type RouteObject,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/requests/route-input";
 import {
   requestAccessDeniedResponse,
   requestApiErrorResponse,
@@ -43,7 +43,7 @@ import {
   requestResponse,
   requestUnavailableResponse,
   serializeRequestRecord,
-} from "./route-serialization.js";
+} from "@/src/app/api/projects/[projectId]/requests/route-serialization";
 
 export {
   REQUEST_ROUTE_ACCESS_DENIED_CODE,
@@ -68,8 +68,8 @@ export {
   serializeConversationMessage,
   serializeConversationMessages,
   serializeRequestRecord,
-} from "./route-serialization.js";
-export type { RequestRouteErrorCode } from "./route-serialization.js";
+} from "@/src/app/api/projects/[projectId]/requests/route-serialization";
+export type { RequestRouteErrorCode } from "@/src/app/api/projects/[projectId]/requests/route-serialization";
 
 export {
   hasExactDataKeys,
@@ -80,7 +80,7 @@ export {
   readRequestJson,
   readRouteParams,
   sessionRestoreGenerationNumber,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/requests/route-input";
 
 export const dynamic = "force-dynamic";
 

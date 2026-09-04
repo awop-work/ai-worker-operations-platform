@@ -29,7 +29,7 @@ import {
   readDataProperty,
   readProjectId,
   readSingleQueryParameter,
-} from "./route-input.js";
+} from "@/src/app/api/projects/[projectId]/roles/route-input";
 import {
   accessDeniedResponse,
   csrfRejectedResponse,
@@ -40,7 +40,7 @@ import {
   serializeMembership,
   serializePermission,
   unavailableResponse,
-} from "./route-serialization.js";
+} from "@/src/app/api/projects/[projectId]/roles/route-serialization";
 
 export const dynamic = "force-dynamic";
 
@@ -50,8 +50,8 @@ export {
   ROLE_PERMISSION_SAFETY_REJECTED_CODE,
   ROLE_PERMISSION_UNAVAILABLE_CODE,
   ROLE_PERMISSION_VERSION_CONFLICT_CODE,
-} from "./route-serialization.js";
-export type { RolePermissionRouteErrorCode } from "./route-serialization.js";
+} from "@/src/app/api/projects/[projectId]/roles/route-serialization";
+export type { RolePermissionRouteErrorCode } from "@/src/app/api/projects/[projectId]/roles/route-serialization";
 
 export type RolePermissionRouteContext = Readonly<{
   params: Promise<Readonly<{ projectId: string }>>;

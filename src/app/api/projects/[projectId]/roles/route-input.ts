@@ -9,7 +9,7 @@ import { parseProjectId } from "@/src/shared/contracts";
 import type {
   RolePermissionRouteContext,
   RolePermissionRouteDependencies,
-} from "./route.js";
+} from "@/src/app/api/projects/[projectId]/roles/route";
 
 export type RouteObject = Record<string, unknown>;
 
