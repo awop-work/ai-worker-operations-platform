@@ -25,12 +25,12 @@
 
 ## 対象
 
-- [ ] invitation／confirmation Mail payload、fixed HTTPS URL validation、delivery attempt／recordingを独立したMail boundaryの責務として整理する
-- [ ] `invite-lifecycle.ts`を公開入口として維持し、Invite issue／reissue／revoke／decline／expire／readとtransaction／audit orderingをFacadeに残す
-- [ ] `sendConfirmationCode`のrecipientをServer-owned Inviteまたは承認済みOpaque Delivery Contextから解決し、任意Claimとの不一致をProvider送信前に拒否する
-- [ ] Providerへ渡すPayloadを許可項目（宛先、招待URL、招待Token、確認Code）に限定し、Project情報と追加metadataを渡さない
-- [ ] Mail failureをInvite transactionのcommit後に扱い、Delivery Recorderの失敗を成功扱いにせず、confirmation code処理がInvite／Codeをmutateしないことを確認する
-- [ ] 既存Unit／Mail Adapter Integration Testの契約境界と環境Gateを、同じ意味のまま確認する
+- [x] invitation／confirmation Mail payload、fixed HTTPS URL validation、delivery attempt／recordingを独立したMail boundaryの責務として整理する
+- [x] `invite-lifecycle.ts`を公開入口として維持し、Invite issue／reissue／revoke／decline／expire／readとtransaction／audit orderingをFacadeに残す
+- [x] `sendConfirmationCode`のrecipientをServer-owned Inviteまたは承認済みOpaque Delivery Contextから解決し、任意Claimとの不一致をProvider送信前に拒否する
+- [x] Providerへ渡すPayloadを許可項目（宛先、招待URL、招待Token、確認Code）に限定し、Project情報と追加metadataを渡さない
+- [x] Mail failureをInvite transactionのcommit後に扱い、Delivery Recorderの失敗を成功扱いにせず、confirmation code処理がInvite／Codeをmutateしないことを確認する
+- [x] 既存Unit／Mail Adapter Integration Testの契約境界と環境Gateを、同じ意味のまま確認する
 
 ## 対象外
 
@@ -41,22 +41,22 @@
 
 ## 受け入れ条件
 
-- [ ] `invite-lifecycle.ts`が従来の公開Facadeとして全既存Callerから解決し、公開type／Error／aliasに意図しない破壊的変更がない
-- [ ] Mail boundaryがInvite aggregate stateを所有せず、Invite transaction／audit orderingを迂回しない
-- [ ] invitation／confirmationのProvider Payloadに許可項目以外がなく、Project情報、Token／CodeのLog・Audit・Delivery recordへの平文混入がない
-- [ ] Server-owned recipient binding、固定`https://awop.app` URL、post-commit Mail、delivery failure／retry、Recorder必須・fail-closed境界が維持される
-- [ ] confirmation codeの送信はInvite／Codeを発行・再有効化・変更せず、古いCodeを再有効化しない
-- [ ] 変更はWrite Scope内に限られ、不要な再Export、互換Layer、重複型、依存Packageが増えていない
-- [ ] SummaryにMail boundaryの責務、Invite coreとの境界、不変条件、Caller／Test Evidence、維持したtransaction orderingを記録する
+- [x] `invite-lifecycle.ts`が従来の公開Facadeとして全既存Callerから解決し、公開type／Error／aliasに意図しない破壊的変更がない
+- [x] Mail boundaryがInvite aggregate stateを所有せず、Invite transaction／audit orderingを迂回しない
+- [x] invitation／confirmationのProvider Payloadに許可項目以外がなく、Project情報、Token／CodeのLog・Audit・Delivery recordへの平文混入がない
+- [x] Server-owned recipient binding、固定`https://awop.app` URL、post-commit Mail、delivery failure／retry、Recorder必須・fail-closed境界が維持される
+- [x] confirmation codeの送信はInvite／Codeを発行・再有効化・変更せず、古いCodeを再有効化しない
+- [x] 変更はWrite Scope内に限られ、不要な再Export、互換Layer、重複型、依存Packageが増えていない
+- [x] SummaryにMail boundaryの責務、Invite coreとの境界、不変条件、Caller／Test Evidence、維持したtransaction orderingを記録する
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] `npm run build:repository-remaining:compiled`
-- [ ] Invite lifecycle UnitとAWOP-09-07 Mail Adapter Integrationのcompiled Test
-- [ ] recipient binding、許可Payload、fixed HTTPS origin、post-commit order、delivery failure／retry、Secret非記録の局所Testまたはsmoke
-- [ ] 変更Pathのtarget ESLintと`git diff --check`
-- [ ] 公開Facade／Route／fixtureのimport smokeを確認し、Mail boundaryからInvite lifecycleへのruntime cycleがないことを記録する
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm run build:repository-remaining:compiled`
+- [x] Invite lifecycle UnitとAWOP-09-07 Mail Adapter Integrationのcompiled Test
+- [x] recipient binding、許可Payload、fixed HTTPS origin、post-commit order、delivery failure／retry、Secret非記録の局所Testまたはsmoke
+- [x] 変更Pathのtarget ESLintと`git diff --check`
+- [x] 公開Facade／Route／fixtureのimport smokeを確認し、Mail boundaryからInvite lifecycleへのruntime cycleがないことを記録する
 
 ## 実装メモ
 
@@ -69,3 +69,12 @@
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 起点Snapshot：C3-R4受入済みSnapshot
 - 起点：C3-R4でInvite aggregate／transaction coreとは独立したMail delivery責務が確認され、Mail boundary整理候補として分離された。Transport境界のR5とはWrite Scopeを重複させない。
+
+## Coordinator受入Evidence
+
+- Report：`implementation-tasks/runtime/worker-host/worker-2/AWOP-10-18-C3-R6/attempt-01/coordination-report.json`
+- Summary：`implementation-tasks/summaries/AWOP-10-18-C3-R6/20260904T070609Z-worker-2.md`
+- Reportの変更Pathと実差分を突合し、R6の変更が`invite-lifecycle.ts`、新規`invite-mail-boundary.ts`、Invite Unit Test、R6 Summaryに限られることを確認した。
+- Mail boundaryがInvite aggregate／Repository／Prisma transaction／Auditを所有せず、FacadeのServer-owned recipient binding、Invite transaction／audit ordering、post-commit delivery、confirmationのnon-mutating境界を維持していることを確認した。
+- Provider Payloadのallow-list、固定`https://awop.app` URL、Recorder必須・fail-closed、delivery failure／retry、Secret非記録を確認した。`npm run typecheck:repository-remaining`、`npm run typecheck:web`、`npm run build:repository-remaining:compiled`、Invite Unit 15件、AWOP-09-07 Mail Adapter Integration 4件、target ESLint、Facade／Route smoke、runtime cycle確認、`git diff --check`が成功した。
+- AWOP-09-07 root-level Testは標準compiled discoveryのScope外だったため、Workerはtracked tsconfigを変更せず一時compiled outputで検証した。このDiscovery登録を行う場合は別Formal Scopeとし、R6の受入Blockerにはしない。
