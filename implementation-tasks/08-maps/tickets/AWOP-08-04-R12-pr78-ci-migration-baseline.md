@@ -63,3 +63,4 @@ PR #78の最終Snapshotで`npm run check`を実行した際、`tests/integration
 - Workerの`npm run build:repository-maintenance`、compiled `prisma-baseline` test（2件成功・2件skip）、対象ESLint、`git diff --check`の成功を確認した。`setNotNull` replayは対象Table／Columnの存在と重複適用を検証し、Foreign Key比較も維持している。
 - CoordinatorがR11／R12を含む最終Group Snapshotで`npm run check`を一度実行し、Test 567件（518 pass、49 skip、fail 0）とWeb Buildを成功確認した。File Size 2件、既存Lint 1件、既存Edge Runtime warningは警告として残るが、失敗はない。
 - 修正Snapshotを発生元BranchへPush後、PR #78のHead `1ba78f20274a4bec1063050c2cd514cd88bf29fb`に対するGitHub Actions run 554のLint／Unit Test／Typecheck／Buildを確認し、4件すべて`success`だった。
+- 受入記録とWave進捗を含む最終Head `0b4fbadb11c014954c672643cabe7ad8626c2142`をPush後、GitHub Actions run 555のLint／Unit Test／Typecheck／Buildも確認し、4件すべて`success`だった。
