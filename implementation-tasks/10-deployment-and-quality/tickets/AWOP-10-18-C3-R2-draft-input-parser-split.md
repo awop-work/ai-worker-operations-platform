@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-R2: Draft入力Parserの責務分割
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P2
 - 見積もり：1.5人日
 - 親チケット：AWOP-10-18
