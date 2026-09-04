@@ -50,8 +50,8 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C2-R1](./AWOP-10-18-C2-R1-execution-order-structure.md) | `EXECUTION_ORDER.md`分割構造の実施 | 1 | CANCELED |
 | [AWOP-10-18-C3](./AWOP-10-18-C3-hygiene-audit.md) | 未実行Testと肥大Moduleの分類監査 | 2 | DONE |
 | [AWOP-10-18-C3-F1](./AWOP-10-18-C3-F1-local-runner-responsibility-split.md) | Local Runner責務分割 | 2 | IN_PROGRESS |
-| [AWOP-10-18-C3-F2](./AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | Invite／Request責務分割 | 2 | IN_PROGRESS |
-| [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | IN_PROGRESS |
+| [AWOP-10-18-C3-F2](./AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | Invite／Request責務分割 | 2 | READY |
+| [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | READY |
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | BACKLOG |
 
 ## Coordinator実行記録
