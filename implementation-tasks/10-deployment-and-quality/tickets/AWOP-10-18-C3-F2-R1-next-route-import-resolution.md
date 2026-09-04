@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-F2-R1: Next.js Route分割後の相対Module解決
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：0.5人日
 - 親チケット：AWOP-10-18
