@@ -7,13 +7,9 @@ import {
 } from "@/src/auth/session-cookie";
 import {
   parseProjectOperation,
-  parseProjectPermissionVersion,
-  parseProjectRole,
   type ProjectOperation,
   type ProjectRolePermissionRecord,
-  type ProjectRole,
 } from "@/src/control-server/authorization/role-permissions-contract";
-import { parseProjectId } from "@/src/shared/contracts";
 import type {
   ProjectAuthorizationDecision,
   ProjectAuthorizationRequest,
@@ -25,27 +21,37 @@ import type {
   RolePermissionMutationDecision,
 } from "@/src/control-server/authorization/role-permission-mutation";
 import type { MembershipRecord } from "@/src/control-server/persistence/membership-repository";
+import {
+  isCallable,
+  isPlainRecord,
+  isValidRouteDependencies,
+  parseMutation,
+  readDataProperty,
+  readProjectId,
+  readSingleQueryParameter,
+} from "./route-input.js";
+import {
+  accessDeniedResponse,
+  csrfRejectedResponse,
+  mutationAuditFields,
+  mutationResponse,
+  readErrorCode,
+  requestInvalidResponse,
+  serializeMembership,
+  serializePermission,
+  unavailableResponse,
+} from "./route-serialization.js";
 
 export const dynamic = "force-dynamic";
 
-export const ROLE_PERMISSION_ACCESS_DENIED_CODE =
-  "ROLE_PERMISSION_ACCESS_DENIED" as const;
-export const ROLE_PERMISSION_REQUEST_INVALID_CODE =
-  "ROLE_PERMISSION_REQUEST_INVALID" as const;
-export const ROLE_PERMISSION_VERSION_CONFLICT_CODE =
-  "ROLE_PERMISSION_VERSION_CONFLICT" as const;
-export const ROLE_PERMISSION_SAFETY_REJECTED_CODE =
-  "ROLE_PERMISSION_SAFETY_REJECTED" as const;
-export const ROLE_PERMISSION_UNAVAILABLE_CODE =
-  "ROLE_PERMISSION_UNAVAILABLE" as const;
-
-type RolePermissionRouteErrorCode =
-  | typeof ROLE_PERMISSION_ACCESS_DENIED_CODE
-  | typeof ROLE_PERMISSION_REQUEST_INVALID_CODE
-  | typeof ROLE_PERMISSION_VERSION_CONFLICT_CODE
-  | typeof ROLE_PERMISSION_SAFETY_REJECTED_CODE
-  | typeof ROLE_PERMISSION_UNAVAILABLE_CODE
-  | "AUTH_CSRF_REJECTED";
+export {
+  ROLE_PERMISSION_ACCESS_DENIED_CODE,
+  ROLE_PERMISSION_REQUEST_INVALID_CODE,
+  ROLE_PERMISSION_SAFETY_REJECTED_CODE,
+  ROLE_PERMISSION_UNAVAILABLE_CODE,
+  ROLE_PERMISSION_VERSION_CONFLICT_CODE,
+} from "./route-serialization.js";
+export type { RolePermissionRouteErrorCode } from "./route-serialization.js";
 
 export type RolePermissionRouteContext = Readonly<{
   params: Promise<Readonly<{ projectId: string }>>;
@@ -69,156 +75,6 @@ export type RolePermissionRouteDependencies = Readonly<{
   now?: () => Date;
 }>;
 
-type ParsedRoleMutation = Readonly<{
-  kind: "role";
-  userId: string;
-  roleKey: ProjectRole;
-  expectedVersion: number;
-}>;
-
-type ParsedPermissionMutation = Readonly<{
-  kind: "permission";
-  roleKey: ProjectRole;
-  operationKey: ProjectOperation;
-  enabled: boolean;
-  expectedVersion: number;
-}>;
-
-type ParsedMutation = ParsedRoleMutation | ParsedPermissionMutation;
-
-type RouteObject = Record<string, unknown>;
-
-const ACCESS_DENIED_BODY = Object.freeze({
-  error: ROLE_PERMISSION_ACCESS_DENIED_CODE,
-});
-const REQUEST_INVALID_BODY = Object.freeze({
-  error: ROLE_PERMISSION_REQUEST_INVALID_CODE,
-});
-const VERSION_CONFLICT_BODY = Object.freeze({
-  error: ROLE_PERMISSION_VERSION_CONFLICT_CODE,
-});
-const SAFETY_REJECTED_BODY = Object.freeze({
-  error: ROLE_PERMISSION_SAFETY_REJECTED_CODE,
-});
-const UNAVAILABLE_BODY = Object.freeze({
-  error: ROLE_PERMISSION_UNAVAILABLE_CODE,
-});
-const CSRF_REJECTED_BODY = Object.freeze({
-  error: "AUTH_CSRF_REJECTED",
-});
-
-function responseForError(
-  code: RolePermissionRouteErrorCode,
-  status: number,
-): Response {
-  switch (code) {
-    case ROLE_PERMISSION_ACCESS_DENIED_CODE:
-      return Response.json(ACCESS_DENIED_BODY, { status });
-    case ROLE_PERMISSION_REQUEST_INVALID_CODE:
-      return Response.json(REQUEST_INVALID_BODY, { status });
-    case ROLE_PERMISSION_VERSION_CONFLICT_CODE:
-      return Response.json(VERSION_CONFLICT_BODY, { status });
-    case ROLE_PERMISSION_SAFETY_REJECTED_CODE:
-      return Response.json(SAFETY_REJECTED_BODY, { status });
-    case "AUTH_CSRF_REJECTED":
-      return Response.json(CSRF_REJECTED_BODY, { status });
-    case ROLE_PERMISSION_UNAVAILABLE_CODE:
-      return Response.json(UNAVAILABLE_BODY, { status });
-  }
-
-  return Response.json(UNAVAILABLE_BODY, { status: 503 });
-}
-
-function accessDeniedResponse(): Response {
-  return responseForError(ROLE_PERMISSION_ACCESS_DENIED_CODE, 403);
-}
-
-function requestInvalidResponse(): Response {
-  return responseForError(ROLE_PERMISSION_REQUEST_INVALID_CODE, 400);
-}
-
-function unavailableResponse(): Response {
-  return responseForError(ROLE_PERMISSION_UNAVAILABLE_CODE, 503);
-}
-
-function csrfRejectedResponse(): Response {
-  return responseForError("AUTH_CSRF_REJECTED", 403);
-}
-
-function isPlainRecord(value: unknown): value is RouteObject {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
-
-function readDataProperty(value: RouteObject, field: string): unknown {
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, field);
-    return descriptor !== undefined && "value" in descriptor
-      ? descriptor.value
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function hasExactDataKeys(
-  value: RouteObject,
-  expectedKeys: readonly string[],
-): boolean {
-  let keys: readonly PropertyKey[];
-  try {
-    keys = Reflect.ownKeys(value);
-  } catch {
-    return false;
-  }
-
-  if (
-    keys.length !== expectedKeys.length ||
-    keys.some(
-      (key) => typeof key !== "string" || !expectedKeys.includes(key),
-    )
-  ) {
-    return false;
-  }
-
-  return expectedKeys.every((key) => {
-    try {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      return descriptor !== undefined && "value" in descriptor;
-    } catch {
-      return false;
-    }
-  });
-}
-
-function isCallable(value: unknown): value is (...args: never[]) => unknown {
-  return typeof value === "function";
-}
-
-function isValidRouteDependencies(
-  value: unknown,
-): value is RolePermissionRouteDependencies {
-  if (!isPlainRecord(value)) return false;
-
-  return (
-    isCallable(readDataProperty(value, "authenticate")) &&
-    isCallable(readDataProperty(value, "authorize")) &&
-    isCallable(readDataProperty(value, "changeRole")) &&
-    isCallable(readDataProperty(value, "changePermission")) &&
-    typeof readDataProperty(value, "allowedOrigin") === "string" &&
-    (readDataProperty(value, "now") === undefined ||
-      isCallable(readDataProperty(value, "now")))
-  );
-}
-
 function requireRouteDependencies(
   value: RolePermissionRouteDependencies,
 ): RolePermissionRouteDependencies {
@@ -227,180 +83,6 @@ function requireRouteDependencies(
   }
 
   return Object.freeze(value);
-}
-
-function readProjectIdFromParams(value: unknown): string | null {
-  if (!isPlainRecord(value) || !hasExactDataKeys(value, ["projectId"])) {
-    return null;
-  }
-
-  try {
-    return parseProjectId(readDataProperty(value, "projectId"));
-  } catch {
-    return null;
-  }
-}
-
-async function readProjectId(
-  context: RolePermissionRouteContext,
-): Promise<string | null> {
-  try {
-    return readProjectIdFromParams(await context.params);
-  } catch {
-    return null;
-  }
-}
-
-function readSingleQueryParameter(
-  request: Request,
-  name: string,
-): unknown {
-  let url: URL;
-  try {
-    url = new URL(request.url);
-  } catch {
-    return null;
-  }
-
-  const names = [...url.searchParams.keys()];
-  if (names.some((candidate) => candidate !== name)) return null;
-
-  const values = url.searchParams.getAll(name);
-  if (values.length !== 1 || values[0] === undefined) return null;
-  return values[0];
-}
-
-function parseUserId(value: unknown): string | null {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.length > 512 ||
-    value !== value.trim() ||
-    /\s/u.test(value) ||
-    /[\u0000-\u001f\u007f]/u.test(value) ||
-    /[\\/]/u.test(value)
-  ) {
-    return null;
-  }
-
-  return value;
-}
-
-function parseMutation(value: unknown): ParsedMutation | null {
-  if (!isPlainRecord(value)) return null;
-
-  const kind = readDataProperty(value, "kind");
-  try {
-    if (
-      kind === "role" &&
-      hasExactDataKeys(value, ["kind", "userId", "roleKey", "expectedVersion"])
-    ) {
-      const userId = parseUserId(readDataProperty(value, "userId"));
-      if (userId === null) return null;
-      return Object.freeze({
-        kind,
-        userId,
-        roleKey: parseProjectRole(readDataProperty(value, "roleKey")),
-        expectedVersion: parseProjectPermissionVersion(
-          readDataProperty(value, "expectedVersion"),
-        ),
-      });
-    }
-
-    if (
-      kind === "permission" &&
-      hasExactDataKeys(
-        value,
-        ["kind", "roleKey", "operationKey", "enabled", "expectedVersion"],
-      )
-    ) {
-      const enabled = readDataProperty(value, "enabled");
-      if (typeof enabled !== "boolean") return null;
-      return Object.freeze({
-        kind,
-        roleKey: parseProjectRole(readDataProperty(value, "roleKey")),
-        operationKey: parseProjectOperation(
-          readDataProperty(value, "operationKey"),
-        ),
-        enabled,
-        expectedVersion: parseProjectPermissionVersion(
-          readDataProperty(value, "expectedVersion"),
-        ),
-      });
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
-function readErrorCode(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-  try {
-    const code = Reflect.get(error, "code");
-    return typeof code === "string" ? code : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function mutationResponse<T>(
-  decision: RolePermissionMutationDecision<T>,
-  serialize: (value: T) => Record<string, unknown>,
-): Response {
-  switch (decision.outcome) {
-    case "ACCEPTED":
-      return Response.json(serialize(decision.value), { status: 200 });
-    case "DENIED":
-      return accessDeniedResponse();
-    case "REJECT_NO_SIDE_EFFECT":
-      return decision.reason === "VERSION_CONFLICT"
-        ? responseForError(ROLE_PERMISSION_VERSION_CONFLICT_CODE, 409)
-        : responseForError(ROLE_PERMISSION_SAFETY_REJECTED_CODE, 409);
-  }
-
-  return unavailableResponse();
-}
-
-function serializeMembership(value: MembershipRecord): Record<string, unknown> {
-  return {
-    projectId: value.projectId,
-    userId: value.userId,
-    roleKey: value.roleKey,
-    status: value.status,
-    version: value.version,
-  };
-}
-
-function serializePermission(
-  value: ProjectRolePermissionRecord,
-): Record<string, unknown> {
-  return {
-    projectId: value.projectId,
-    roleKey: value.roleKey,
-    operationKey: value.operationKey,
-    enabled: value.enabled,
-    version: value.version,
-  };
-}
-
-function mutationAuditFields(
-  dependencies: RolePermissionRouteDependencies,
-): Readonly<{ createdAt: Date; safeMetadata: Readonly<{ source: string }> }> | null {
-  let now: Date;
-  try {
-    now = dependencies.now?.() ?? new Date();
-  } catch {
-    return null;
-  }
-
-  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return null;
-
-  return Object.freeze({
-    createdAt: new Date(now.getTime()),
-    safeMetadata: Object.freeze({ source: "role-permission-api" }),
-  });
 }
 
 async function authenticateRequest(

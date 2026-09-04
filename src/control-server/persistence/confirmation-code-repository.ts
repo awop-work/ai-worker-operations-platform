@@ -1,35 +1,13 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
-import type {
-  ConfirmationCode as PrismaConfirmationCode,
-  Prisma,
-  PrismaClient,
-} from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
-import { projectScopeWhere } from "@/src/control-server/persistence/project-context.js";
 import {
   canTransitionConfirmationCodeStatus,
   CONFIRMATION_CODE_DIGEST_VERSION,
   CONFIRMATION_CODE_HMAC_PURPOSE,
   CONFIRMATION_CODE_MAX_ATTEMPTS,
   CONFIRMATION_CODE_TTL_MS,
-  isConfirmationCodeDigest,
-  isConfirmationCodeLifetimeValid,
   isConfirmationCodeUsableAt,
-  parseConfirmationCodeAttemptCount,
-  parseConfirmationCodeDigest,
-  parseConfirmationCodeDigestVersion,
-  parseConfirmationCodeEmail,
-  parseConfirmationCodeExpectedVersion,
-  parseConfirmationCodeGeneration,
-  parseConfirmationCodeHmacEnvironment,
-  parseConfirmationCodeHmacPurpose,
-  parseConfirmationCodeId,
-  parseConfirmationCodeInviteId,
-  parseConfirmationCodeRestoreGeneration,
-  parseConfirmationCodeStatus,
-  parseConfirmationCodeTimestamp,
-  parseConfirmationCodeUserId,
-  parseConfirmationCodeVersion,
   type ConfirmationCodeDigestLookupInput,
   type ConfirmationCodeGenerationReadInput,
   type ConfirmationCodeIssueInput,
@@ -39,6 +17,12 @@ import {
   type ConfirmationCodeStatus,
   type ConfirmationCodeVerificationInput,
 } from "@/src/control-server/confirmation-code/confirmation-code-contract.js";
+import {
+  createConfirmationCodeRepositoryInputParser,
+  type PreparedScopedTransition,
+  type PreparedVerification,
+} from "./confirmation-code-repository-input.js";
+import { createConfirmationCodeRepositoryMapping } from "./confirmation-code-repository-mapping.js";
 
 export const CONFIRMATION_CODE_REPOSITORY_INPUT_INVALID_CODE =
   "CONFIRMATION_CODE_REPOSITORY_INPUT_INVALID" as const;
@@ -158,104 +142,9 @@ type ConfirmationCodeTransactionRunner = <T>(
   }>,
 ) => Promise<T>;
 
-type PreparedIssue = Readonly<{
-  projectId: string;
-  inviteId: string;
-  canonicalEmail: string;
-  userId: string;
-  generation: number;
-  materialDigest: string;
-  hmacEnvironment: string;
-  restoreGeneration: bigint;
-}>;
-
-type PreparedRead = Readonly<{
-  projectId: string;
-  confirmationCodeId: string;
-}>;
-
-type PreparedGenerationRead = Readonly<{
-  projectId: string;
-  inviteId: string;
-  generation: number;
-}>;
-
-type PreparedLatestRead = Readonly<{
-  projectId: string;
-  inviteId: string;
-}>;
-
-type PreparedDigestLookup = Readonly<{
-  projectId: string;
-  inviteId: string;
-  canonicalEmail: string;
-  userId: string;
-  generation: number;
-  materialDigest: string;
-  hmacEnvironment: string;
-}>;
-
-type PreparedScopedTransition = Readonly<{
-  projectId: string;
-  confirmationCodeId: string;
-  expectedVersion: number;
-}>;
-
-type PreparedVerification = PreparedScopedTransition &
-  Readonly<{
-    canonicalEmail: string;
-    userId: string;
-    generation: number;
-    materialDigest: string;
-    hmacEnvironment: string;
-  }>;
-
 const SERIALIZABLE_TRANSACTION_OPTIONS = {
   isolationLevel: "Serializable" as Prisma.TransactionIsolationLevel,
 };
-
-const ISSUE_INPUT_FIELDS = [
-  "projectContext",
-  "inviteId",
-  "canonicalEmail",
-  "userId",
-  "generation",
-  "materialDigest",
-  "hmacEnvironment",
-  "restoreGeneration",
-] as const;
-
-const READ_INPUT_FIELDS = ["projectContext", "confirmationCodeId"] as const;
-const GENERATION_READ_INPUT_FIELDS = [
-  "projectContext",
-  "inviteId",
-  "generation",
-] as const;
-const LATEST_READ_INPUT_FIELDS = ["projectContext", "inviteId"] as const;
-const DIGEST_LOOKUP_INPUT_FIELDS = [
-  "projectContext",
-  "inviteId",
-  "canonicalEmail",
-  "userId",
-  "generation",
-  "materialDigest",
-  "hmacEnvironment",
-] as const;
-const SCOPED_TRANSITION_INPUT_FIELDS = [
-  "projectContext",
-  "confirmationCodeId",
-  "expectedVersion",
-] as const;
-const VERIFICATION_INPUT_FIELDS = [
-  "projectContext",
-  "confirmationCodeId",
-  "expectedVersion",
-  "canonicalEmail",
-  "userId",
-  "generation",
-  "materialDigest",
-  "hmacEnvironment",
-] as const;
 
 function failInput(field?: ConfirmationCodeRepositoryField): never {
   throw new ConfirmationCodeRepositoryError(
@@ -276,513 +165,50 @@ function failInvariant(): never {
   );
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
-
-function readInput(
-  value: unknown,
-  fields: readonly string[],
-): Record<string, unknown> {
-  if (!isPlainRecord(value)) {
-    return failInput();
-  }
-
-  let ownKeys: readonly PropertyKey[];
-  try {
-    ownKeys = Reflect.ownKeys(value);
-  } catch {
-    return failInput();
-  }
-
-  if (
-    ownKeys.length !== fields.length ||
-    ownKeys.some(
-      (key) => typeof key !== "string" || !fields.includes(key),
-    )
-  ) {
-    return failInput();
-  }
-
-  for (const field of fields) {
-    let descriptor: PropertyDescriptor | undefined;
-    try {
-      descriptor = Object.getOwnPropertyDescriptor(value, field);
-    } catch {
-      return failInput();
-    }
-    if (descriptor === undefined || !("value" in descriptor)) {
-      return failInput(field as ConfirmationCodeRepositoryField);
-    }
-  }
-
-  return value;
-}
-
-function requireInputField(
-  input: Record<string, unknown>,
-  field: ConfirmationCodeRepositoryField,
-): unknown {
-  let descriptor: PropertyDescriptor | undefined;
-  try {
-    descriptor = Object.getOwnPropertyDescriptor(input, field);
-  } catch {
-    return failInput(field);
-  }
-  if (
-    descriptor === undefined ||
-    !("value" in descriptor) ||
-    descriptor.value === undefined
-  ) {
-    return failInput(field);
-  }
-  return descriptor.value;
-}
-
-function parseContract<T>(operation: () => T): T {
-  try {
-    return operation();
-  } catch (error: unknown) {
-    if (error instanceof ConfirmationCodeRepositoryError) {
-      throw error;
-    }
-    const field =
-      typeof error === "object" &&
-      error !== null &&
-      "field" in error &&
-      typeof error.field === "string"
-        ? error.field
-        : undefined;
-    return failInput(
-      field === undefined
-        ? undefined
-        : (field as ConfirmationCodeRepositoryField),
-    );
-  }
-}
-
-function parsePersisted<T>(operation: () => T): T {
-  try {
-    return operation();
-  } catch {
-    return failInvariant();
-  }
-}
-
-function projectIdFromContext(value: unknown): string {
-  try {
-    return projectScopeWhere(value).projectId;
-  } catch {
-    return failScope();
-  }
-}
-
-function isSafeOpaqueIdentifier(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 512 &&
-    value === value.trim() &&
-    !/\s/u.test(value) &&
-    !/[\u0000-\u001f\u007f]/u.test(value) &&
-    !/[\\/]/u.test(value)
+function failStoreUnavailable(): never {
+  throw new ConfirmationCodeRepositoryError(
+    CONFIRMATION_CODE_REPOSITORY_STORE_UNAVAILABLE_CODE,
   );
 }
 
-function prepareIssueInput(value: unknown): PreparedIssue {
-  const input = readInput(value, ISSUE_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      requireInputField(input, "projectContext"),
-    ),
-    inviteId: parseContract(() =>
-      parseConfirmationCodeInviteId(requireInputField(input, "inviteId")),
-    ),
-    canonicalEmail: parseContract(() =>
-      parseConfirmationCodeEmail(
-        requireInputField(input, "canonicalEmail"),
-      ),
-    ),
-    userId: parseContract(() =>
-      parseConfirmationCodeUserId(requireInputField(input, "userId")),
-    ),
-    generation: parseContract(() =>
-      parseConfirmationCodeGeneration(requireInputField(input, "generation")),
-    ),
-    materialDigest: parseContract(() =>
-      parseConfirmationCodeDigest(
-        requireInputField(input, "materialDigest"),
-      ),
-    ),
-    hmacEnvironment: parseContract(() =>
-      parseConfirmationCodeHmacEnvironment(
-        requireInputField(input, "hmacEnvironment"),
-      ),
-    ),
-    restoreGeneration: parseContract(() =>
-      parseConfirmationCodeRestoreGeneration(
-        requireInputField(input, "restoreGeneration"),
-      ),
-    ),
-  });
-}
+const repositoryInput = createConfirmationCodeRepositoryInputParser({
+  input: failInput,
+  scope: failScope,
+  isRepositoryError: (
+    error: unknown,
+  ): error is ConfirmationCodeRepositoryError =>
+    error instanceof ConfirmationCodeRepositoryError,
+});
 
-function prepareReadInput(value: unknown): PreparedRead {
-  const input = readInput(value, READ_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      requireInputField(input, "projectContext"),
-    ),
-    confirmationCodeId: parseContract(() =>
-      parseConfirmationCodeId(
-        requireInputField(input, "confirmationCodeId"),
-      ),
-    ),
-  });
-}
+const repositoryMapping = createConfirmationCodeRepositoryMapping({
+  invariant: failInvariant,
+  storeUnavailable: failStoreUnavailable,
+});
 
-function prepareGenerationReadInput(
-  value: unknown,
-): PreparedGenerationRead {
-  const input = readInput(value, GENERATION_READ_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      requireInputField(input, "projectContext"),
-    ),
-    inviteId: parseContract(() =>
-      parseConfirmationCodeInviteId(requireInputField(input, "inviteId")),
-    ),
-    generation: parseContract(() =>
-      parseConfirmationCodeGeneration(requireInputField(input, "generation")),
-    ),
-  });
-}
+const {
+  parseEnvironment,
+  prepareIssueInput,
+  prepareReadInput,
+  prepareGenerationReadInput,
+  prepareLatestReadInput,
+  prepareDigestLookupInput,
+  prepareScopedTransitionInput,
+  prepareVerificationInput,
+} = repositoryInput;
 
-function prepareLatestReadInput(value: unknown): PreparedLatestRead {
-  const input = readInput(value, LATEST_READ_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      requireInputField(input, "projectContext"),
-    ),
-    inviteId: parseContract(() =>
-      parseConfirmationCodeInviteId(requireInputField(input, "inviteId")),
-    ),
-  });
-}
-
-function prepareDigestLookupInput(
-  value: unknown,
-): PreparedDigestLookup {
-  const input = readInput(value, DIGEST_LOOKUP_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      requireInputField(input, "projectContext"),
-    ),
-    inviteId: parseContract(() =>
-      parseConfirmationCodeInviteId(requireInputField(input, "inviteId")),
-    ),
-    canonicalEmail: parseContract(() =>
-      parseConfirmationCodeEmail(
-        requireInputField(input, "canonicalEmail"),
-      ),
-    ),
-    userId: parseContract(() =>
-      parseConfirmationCodeUserId(requireInputField(input, "userId")),
-    ),
-    generation: parseContract(() =>
-      parseConfirmationCodeGeneration(requireInputField(input, "generation")),
-    ),
-    materialDigest: parseContract(() =>
-      parseConfirmationCodeDigest(
-        requireInputField(input, "materialDigest"),
-      ),
-    ),
-    hmacEnvironment: parseContract(() =>
-      parseConfirmationCodeHmacEnvironment(
-        requireInputField(input, "hmacEnvironment"),
-      ),
-    ),
-  });
-}
-
-function prepareScopedTransitionInput(
-  value: unknown,
-): PreparedScopedTransition {
-  const input = readInput(value, SCOPED_TRANSITION_INPUT_FIELDS);
-  return Object.freeze({
-    projectId: projectIdFromContext(
-      requireInputField(input, "projectContext"),
-    ),
-    confirmationCodeId: parseContract(() =>
-      parseConfirmationCodeId(
-        requireInputField(input, "confirmationCodeId"),
-      ),
-    ),
-    expectedVersion: parseContract(() =>
-      parseConfirmationCodeExpectedVersion(
-        requireInputField(input, "expectedVersion"),
-      ),
-    ),
-  });
-}
-
-function prepareVerificationInput(value: unknown): PreparedVerification {
-  const input = readInput(value, VERIFICATION_INPUT_FIELDS);
-  return Object.freeze({
-    ...prepareScopedTransitionInput({
-      projectContext: requireInputField(input, "projectContext"),
-      confirmationCodeId: requireInputField(input, "confirmationCodeId"),
-      expectedVersion: requireInputField(input, "expectedVersion"),
-    }),
-    canonicalEmail: parseContract(() =>
-      parseConfirmationCodeEmail(
-        requireInputField(input, "canonicalEmail"),
-      ),
-    ),
-    userId: parseContract(() =>
-      parseConfirmationCodeUserId(requireInputField(input, "userId")),
-    ),
-    generation: parseContract(() =>
-      parseConfirmationCodeGeneration(requireInputField(input, "generation")),
-    ),
-    materialDigest: parseContract(() =>
-      parseConfirmationCodeDigest(
-        requireInputField(input, "materialDigest"),
-      ),
-    ),
-    hmacEnvironment: parseContract(() =>
-      parseConfirmationCodeHmacEnvironment(
-        requireInputField(input, "hmacEnvironment"),
-      ),
-    ),
-  });
-}
-
-function readClock(now: () => Date): Date {
-  try {
-    return parsePersisted(() => parseConfirmationCodeTimestamp(now(), "issuedAt"));
-  } catch (error: unknown) {
-    if (error instanceof ConfirmationCodeRepositoryError) {
-      throw new ConfirmationCodeRepositoryError(
-        CONFIRMATION_CODE_REPOSITORY_STORE_UNAVAILABLE_CODE,
-      );
-    }
-    throw new ConfirmationCodeRepositoryError(
-      CONFIRMATION_CODE_REPOSITORY_STORE_UNAVAILABLE_CODE,
-    );
-  }
-}
+const {
+  readClock,
+  toConfirmationCodeRecord,
+  toCreateData,
+  idWhere,
+  generationWhere,
+  matchesVerification,
+  matchesDigestLookup,
+  isSerializableTransactionConflict,
+} = repositoryMapping;
 
 function cloneDate(value: Date): Date {
   return new Date(value.getTime());
-}
-
-function parsePersistedDate(
-  value: unknown,
-  field: "issuedAt" | "expiresAt" | "consumedAt",
-): Date {
-  return parsePersisted(() => parseConfirmationCodeTimestamp(value, field));
-}
-
-function parseNullablePersistedDate(value: unknown): Date | null {
-  return value === null ? null : parsePersistedDate(value, "consumedAt");
-}
-
-function isConstantTimeDigestEqual(left: string, right: string): boolean {
-  if (!isConfirmationCodeDigest(left) || !isConfirmationCodeDigest(right)) {
-    return false;
-  }
-  return timingSafeEqual(Buffer.from(left, "ascii"), Buffer.from(right, "ascii"));
-}
-
-function toConfirmationCodeRecord(
-  row: PrismaConfirmationCode,
-  expectedProjectId?: string,
-  expectedEnvironment?: string,
-): ConfirmationCodeRecord {
-  if (
-    !isSafeOpaqueIdentifier(row.confirmationCodeId) ||
-    !isSafeOpaqueIdentifier(row.projectId) ||
-    (expectedProjectId !== undefined && row.projectId !== expectedProjectId) ||
-    !isSafeOpaqueIdentifier(row.inviteId) ||
-    !isSafeOpaqueIdentifier(row.userId)
-  ) {
-    return failInvariant();
-  }
-
-  const canonicalEmail = parsePersisted(() =>
-    parseConfirmationCodeEmail(row.canonicalEmail),
-  );
-  if (canonicalEmail !== row.canonicalEmail) {
-    return failInvariant();
-  }
-
-  const generation = parsePersisted(() =>
-    parseConfirmationCodeGeneration(row.generation),
-  );
-  const materialDigest = parsePersisted(() =>
-    parseConfirmationCodeDigest(row.materialDigest),
-  );
-  const hmacEnvironment = parsePersisted(() =>
-    parseConfirmationCodeHmacEnvironment(row.hmacEnvironment),
-  );
-  if (
-    expectedEnvironment !== undefined &&
-    hmacEnvironment !== expectedEnvironment
-  ) {
-    return failInvariant();
-  }
-  const hmacPurpose = parsePersisted(() =>
-    parseConfirmationCodeHmacPurpose(row.hmacPurpose),
-  );
-  const digestVersion = parsePersisted(() =>
-    parseConfirmationCodeDigestVersion(row.digestVersion),
-  );
-  const restoreGeneration = parsePersisted(() =>
-    parseConfirmationCodeRestoreGeneration(row.restoreGeneration),
-  );
-  const status = parsePersisted(() => parseConfirmationCodeStatus(row.status));
-  const attemptCount = parsePersisted(() =>
-    parseConfirmationCodeAttemptCount(row.attemptCount),
-  );
-  const issuedAt = parsePersistedDate(row.issuedAt, "issuedAt");
-  const expiresAt = parsePersistedDate(row.expiresAt, "expiresAt");
-  if (!isConfirmationCodeLifetimeValid(issuedAt, expiresAt)) {
-    return failInvariant();
-  }
-
-  const consumedAt = parseNullablePersistedDate(row.consumedAt);
-  if ((status === "CONSUMED") !== (consumedAt !== null)) {
-    return failInvariant();
-  }
-  if (status === "PENDING" && attemptCount >= CONFIRMATION_CODE_MAX_ATTEMPTS) {
-    return failInvariant();
-  }
-  if (status === "EXHAUSTED" && attemptCount !== CONFIRMATION_CODE_MAX_ATTEMPTS) {
-    return failInvariant();
-  }
-  if (status === "CONSUMED" && attemptCount < 1) {
-    return failInvariant();
-  }
-
-  const version = parsePersisted(() => parseConfirmationCodeVersion(row.version));
-  const createdAt = parsePersistedDate(row.createdAt, "issuedAt");
-  const updatedAt = parsePersistedDate(row.updatedAt, "issuedAt");
-
-  return Object.freeze({
-    confirmationCodeId: row.confirmationCodeId,
-    projectId: row.projectId,
-    inviteId: row.inviteId,
-    canonicalEmail,
-    userId: row.userId,
-    generation,
-    materialDigest,
-    hmacEnvironment,
-    hmacPurpose,
-    digestVersion,
-    restoreGeneration,
-    status,
-    attemptCount,
-    issuedAt: cloneDate(issuedAt),
-    expiresAt: cloneDate(expiresAt),
-    consumedAt: consumedAt === null ? null : cloneDate(consumedAt),
-    version,
-    createdAt: cloneDate(createdAt),
-    updatedAt: cloneDate(updatedAt),
-  });
-}
-
-function toCreateData(input: Readonly<{
-  confirmationCodeId: string;
-  projectId: string;
-  inviteId: string;
-  canonicalEmail: string;
-  userId: string;
-  generation: number;
-  materialDigest: string;
-  hmacEnvironment: string;
-  restoreGeneration: bigint;
-  issuedAt: Date;
-  expiresAt: Date;
-}>): Prisma.ConfirmationCodeUncheckedCreateInput {
-  return {
-    confirmationCodeId: input.confirmationCodeId,
-    projectId: input.projectId,
-    inviteId: input.inviteId,
-    canonicalEmail: input.canonicalEmail,
-    userId: input.userId,
-    generation: input.generation,
-    materialDigest: input.materialDigest,
-    hmacEnvironment: input.hmacEnvironment,
-    hmacPurpose: CONFIRMATION_CODE_HMAC_PURPOSE,
-    digestVersion: CONFIRMATION_CODE_DIGEST_VERSION,
-    restoreGeneration: input.restoreGeneration,
-    status: "PENDING",
-    attemptCount: 0,
-    issuedAt: cloneDate(input.issuedAt),
-    expiresAt: cloneDate(input.expiresAt),
-    consumedAt: null,
-    version: 0,
-  };
-}
-
-function isSerializableTransactionConflict(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-
-  try {
-    return Reflect.get(error, "code") === "P2034";
-  } catch {
-    return false;
-  }
-}
-
-function idWhere(projectId: string, confirmationCodeId: string): {
-  projectId_confirmationCodeId: {
-    projectId: string;
-    confirmationCodeId: string;
-  };
-} {
-  return {
-    projectId_confirmationCodeId: { projectId, confirmationCodeId },
-  };
-}
-
-function generationWhere(projectId: string, inviteId: string, generation: number): {
-  projectId_inviteId_generation: {
-    projectId: string;
-    inviteId: string;
-    generation: number;
-  };
-} {
-  return {
-    projectId_inviteId_generation: { projectId, inviteId, generation },
-  };
-}
-
-function matchesVerification(
-  record: ConfirmationCodeRecord,
-  input: PreparedVerification,
-): boolean {
-  return (
-    record.projectId === input.projectId &&
-    record.confirmationCodeId === input.confirmationCodeId &&
-    record.canonicalEmail === input.canonicalEmail &&
-    record.userId === input.userId &&
-    record.generation === input.generation &&
-    record.hmacEnvironment === input.hmacEnvironment &&
-    isConstantTimeDigestEqual(record.materialDigest, input.materialDigest)
-  );
 }
 
 /** Prisma-backed hash-only Confirmation Code persistence. */
@@ -812,9 +238,7 @@ export class PrismaConfirmationCodeRepository
     this.expectedEnvironment =
       options.environment === undefined
         ? undefined
-        : parseContract(() =>
-            parseConfirmationCodeHmacEnvironment(options.environment),
-          );
+        : parseEnvironment(options.environment);
 
     if (transactionRunner !== undefined) {
       if (typeof transactionRunner !== "function") {
@@ -1266,21 +690,6 @@ export class PrismaConfirmationCodeRepository
       );
     }
   }
-}
-
-function matchesDigestLookup(
-  record: ConfirmationCodeRecord,
-  input: PreparedDigestLookup,
-): boolean {
-  return (
-    record.projectId === input.projectId &&
-    record.inviteId === input.inviteId &&
-    record.canonicalEmail === input.canonicalEmail &&
-    record.userId === input.userId &&
-    record.generation === input.generation &&
-    record.hmacEnvironment === input.hmacEnvironment &&
-    isConstantTimeDigestEqual(record.materialDigest, input.materialDigest)
-  );
 }
 
 export function createConfirmationCodeRepository(
