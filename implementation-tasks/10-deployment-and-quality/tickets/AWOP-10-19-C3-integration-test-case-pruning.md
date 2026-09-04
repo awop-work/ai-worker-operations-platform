@@ -1,6 +1,6 @@
 # AWOP-10-19-C3: Integration Test Caseの重複・不要性整理
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P1
 - 見積もり：1人日
 - 親チケット：AWOP-10-19

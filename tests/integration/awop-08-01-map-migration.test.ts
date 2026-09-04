@@ -740,26 +740,3 @@ test("database errors are normalized without exposing raw details", () => {
   assert.equal(safeError.message, DATABASE_OPERATION_ERROR_MESSAGE);
   assert.equal(safeError.message.includes("private"), false);
 });
-
-test("unsafe database targets produce a fixed configuration error", () => {
-  const invalidValues: Array<string | undefined> = [
-    undefined,
-    "",
-    "not-a-url",
-    "mysql://127.0.0.1/awop_test",
-    "postgresql://example.invalid/awop_test",
-    "postgresql://127.0.0.1/other",
-  ];
-
-  for (const value of invalidValues) {
-    const error = createConfigurationError(value);
-    assert.ok(error instanceof SafeConfigurationError);
-    assert.equal(error.code, DATABASE_CONFIGURATION_ERROR_CODE);
-    assert.equal(error.message, DATABASE_CONFIGURATION_ERROR_MESSAGE);
-  }
-
-  assert.equal(
-    createConfigurationError("postgresql://127.0.0.1/awop_test"),
-    undefined,
-  );
-});
