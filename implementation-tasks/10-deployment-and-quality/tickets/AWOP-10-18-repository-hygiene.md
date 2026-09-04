@@ -59,7 +59,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-R2](./AWOP-10-18-C3-R2-draft-input-parser-split.md) | Draft入力Parserの責務分割 | 1.5 | DONE |
 | [AWOP-10-18-C3-R3](./AWOP-10-18-C3-R3-macos-d3-host-runner-split.md) | macOS D3 Host Runnerの責務分割 | 1.5 | DONE |
 | [AWOP-10-18-C3-R4](./AWOP-10-18-C3-R4-strict-facade-review.md) | 残存大型Facadeの厳格再審査 | 1.5 | DONE |
-| [AWOP-10-18-C3-R5](./AWOP-10-18-C3-R5-transport-boundary-cleanup.md) | Transport Contract／Store境界整理 | 1.5 | IN_PROGRESS |
+| [AWOP-10-18-C3-R5](./AWOP-10-18-C3-R5-transport-boundary-cleanup.md) | Transport Contract／Store境界整理 | 1.5 | DONE |
 | [AWOP-10-18-C3-R6](./AWOP-10-18-C3-R6-invite-mail-boundary-cleanup.md) | Invite Mail境界整理 | 1.5 | IN_PROGRESS |
 
 ## Coordinator実行記録
@@ -97,3 +97,4 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - 利用者追加Scope：R2/R3後も1,000行超Facadeが残るため、`AWOP-10-18-C3-R4`で800行以上の残存Source／Testと1,000行超Facadeの維持判定を厳格に再審査する。実装は監査後の別Follow-upへ分離し、完了まで親Ticketを`IN_PROGRESS`とする。
 - C3-R4：Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R4/attempt-01/coordination-report.json`、Summary、実差分を確認した。変更はWrite Scope内のSummary 1件のみで、800行以上22件・1,000行以上5件の全件列挙、3 Facadeの不変条件に基づくMaintain／Follow-up判定、Test境界・入口・再Export・設定監査、局所Validation成功を確認し、`DONE`として受入済み。Transportのruntime import cycleとInvite Mail責務混在は、別Follow-upへ分離した。
 - 利用者追加Scope：C3-R4の監査結果に基づき、TransportのContract／Store依存方向整理を`AWOP-10-18-C3-R5`、Invite Mail delivery境界整理を`AWOP-10-18-C3-R6`として起票する。両TicketはR4受入済みSnapshotと既存のAWOP-05-05／AWOP-09-07契約に依存し、互いにWrite Scopeを重複させない。完了まで親Ticketを`IN_PROGRESS`とする。
+- C3-R5：Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R5/attempt-01/coordination-report.json`、Summary、実差分を確認し、Transport Contract／Errorとrotation storeの専用Module化、公開Facade／既存Caller／Session不変条件の維持、runtime import cycle除去、局所Typecheck・Build・Unit 24件・Integration 2件・Lint・import smoke・`git diff --check`成功を確認して受入済み。Commit `a9f85b8`。R6のInvite Mail差分は別Ticketとして保持した。
