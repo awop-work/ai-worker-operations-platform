@@ -94,10 +94,10 @@ test("Map records preserve canonical Node identity, version membership, and Task
   assert.match(task, /mapChangeSets\s+MapChangeSet\[\]/);
   assert.match(task, /taskImpacts\s+TaskImpact\[\]/);
 
-  for (const field of ["projectId", "mapKind", "nodeKind", "identityKey"]) {
+  for (const field of ["projectId", "repositoryId", "mapKind", "nodeKind", "identityKey"]) {
     assert.match(node, new RegExp(`${field}\\s+`), `MapNode must retain ${field}`);
   }
-  assert.match(node, /@@unique\(\[projectId, mapKind, identityKey\]\)/);
+  assert.match(node, /@@unique\(\[projectId, repositoryId, mapKind, identityKey\]\)/);
   assert.match(node, /versionSnapshots\s+MapVersionNode\[\]/);
 
   for (const field of ["mapVersionId", "mapNodeId", "status", "parentNodeId", "mergeTargetNodeId"]) {
