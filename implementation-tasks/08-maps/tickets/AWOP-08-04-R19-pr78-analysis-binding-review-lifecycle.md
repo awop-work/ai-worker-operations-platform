@@ -1,6 +1,6 @@
 # AWOP-08-04-R19: PR #78 AnalysisBindingのDraft review lifecycle
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：1人日
 - 種別：PRレビュー追補
