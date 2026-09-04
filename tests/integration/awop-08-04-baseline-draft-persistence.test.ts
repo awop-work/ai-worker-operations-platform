@@ -17,9 +17,13 @@ import {
   BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
   BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
   BaselineDraftRepositoryError,
+  createAnalysisBindingRepository,
   createBaselineDraftRepository,
 } from "@/src/control-server/persistence/baseline-draft-repository.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  parseRunnerId,
+} from "@/src/shared/contracts.js";
 
 const CREATED_AT = new Date("2026-09-03T00:00:00.000Z");
 const projectContext = createProjectContext("project-a");
@@ -301,6 +305,11 @@ type State = {
   drafts: Map<string, Row>;
   histories: Row[];
   repositories: Map<string, Row>;
+  runners: Map<string, Row>;
+  runnerBindings: Map<string, Row>;
+  repositoryRunnerBindings: Map<string, Row>;
+  memberships: Map<string, Row>;
+  analysisBindings: Map<string, Row>;
   mapRoots: Map<string, Row>;
   mapVersions: Map<string, Row>;
   auditEvents: AuditEventAppendInput[];
@@ -320,6 +329,11 @@ function cloneState(source: State): State {
     drafts: new Map([...source.drafts].map(([key, row]) => [key, cloneRow(row)])),
     histories: source.histories.map(cloneRow),
     repositories: new Map([...source.repositories].map(([key, row]) => [key, cloneRow(row)])),
+    runners: new Map([...source.runners].map(([key, row]) => [key, cloneRow(row)])),
+    runnerBindings: new Map([...source.runnerBindings].map(([key, row]) => [key, cloneRow(row)])),
+    repositoryRunnerBindings: new Map([...source.repositoryRunnerBindings].map(([key, row]) => [key, cloneRow(row)])),
+    memberships: new Map([...source.memberships].map(([key, row]) => [key, cloneRow(row)])),
+    analysisBindings: new Map([...source.analysisBindings].map(([key, row]) => [key, cloneRow(row)])),
     mapRoots: new Map([...source.mapRoots].map(([key, row]) => [key, cloneRow(row)])),
     mapVersions: new Map([...source.mapVersions].map(([key, row]) => [key, cloneRow(row)])),
     auditEvents: source.auditEvents.slice(),
@@ -330,6 +344,11 @@ function copyState(target: State, source: State): void {
   target.drafts = source.drafts;
   target.histories = source.histories;
   target.repositories = source.repositories;
+  target.runners = source.runners;
+  target.runnerBindings = source.runnerBindings;
+  target.repositoryRunnerBindings = source.repositoryRunnerBindings;
+  target.memberships = source.memberships;
+  target.analysisBindings = source.analysisBindings;
   target.mapRoots = source.mapRoots;
   target.mapVersions = source.mapVersions;
   target.auditEvents = source.auditEvents;
@@ -343,9 +362,26 @@ function mapVersionKey(projectId: string, mapVersionId: string): string {
   return `${projectId}\u0000${mapVersionId}`;
 }
 
+function projectRunnerKey(projectId: string, runnerId: string): string {
+  return `${projectId}\u0000${runnerId}`;
+}
+
+function projectRepositoryRunnerKey(projectId: string, repositoryId: string, runnerId: string): string {
+  return `${projectId}\u0000${repositoryId}\u0000${runnerId}`;
+}
+
+function projectUserKey(projectId: string, userId: string): string {
+  return `${projectId}\u0000${userId}`;
+}
+
 function makeDelegates(state: State): Record<string, unknown> {
   return {
     repository: {
+      findUnique: async (args: { where: { projectId_repositoryId: { projectId: string; repositoryId: string } } }) => {
+        const value = args.where.projectId_repositoryId;
+        const row = state.repositories.get(value.repositoryId);
+        return row === undefined || row.projectId !== value.projectId ? null : cloneRow(row);
+      },
       findFirst: async (args: { where: Row }) => {
         const matches = [...state.repositories.values()].filter(
           (row) => row.projectId === args.where.projectId && row.status === args.where.status,
@@ -357,6 +393,51 @@ function makeDelegates(state: State): Record<string, unknown> {
           return String(left.repositoryId).localeCompare(String(right.repositoryId));
         });
         return matches[0] === undefined ? null : cloneRow(matches[0]);
+      },
+    },
+    runner: {
+      findUnique: async (args: { where: { runnerId: string } }) => {
+        const row = state.runners.get(args.where.runnerId);
+        return row === undefined ? null : cloneRow(row);
+      },
+    },
+    runnerBinding: {
+      findUnique: async (args: { where: { projectId_runnerId: { projectId: string; runnerId: string } } }) => {
+        const value = args.where.projectId_runnerId;
+        const row = state.runnerBindings.get(projectRunnerKey(value.projectId, value.runnerId));
+        return row === undefined ? null : cloneRow(row);
+      },
+    },
+    repositoryRunnerBinding: {
+      findUnique: async (args: { where: { projectId_repositoryId_runnerId: { projectId: string; repositoryId: string; runnerId: string } } }) => {
+        const value = args.where.projectId_repositoryId_runnerId;
+        const row = state.repositoryRunnerBindings.get(projectRepositoryRunnerKey(value.projectId, value.repositoryId, value.runnerId));
+        return row === undefined ? null : cloneRow(row);
+      },
+    },
+    membership: {
+      findUnique: async (args: { where: { projectId_userId: { projectId: string; userId: string } } }) => {
+        const value = args.where.projectId_userId;
+        const row = state.memberships.get(projectUserKey(value.projectId, value.userId));
+        return row === undefined ? null : cloneRow(row);
+      },
+    },
+    analysisBinding: {
+      findUnique: async (args: { where: { projectId_analysisBindingId: { projectId: string; analysisBindingId: string } } }) => {
+        const value = args.where.projectId_analysisBindingId;
+        const row = state.analysisBindings.get(draftKey(value.projectId, value.analysisBindingId));
+        return row === undefined ? null : cloneRow(row);
+      },
+      updateMany: async (args: { where: Row; data: Row }) => {
+        const key = draftKey(String(args.where.projectId), String(args.where.analysisBindingId));
+        const current = state.analysisBindings.get(key);
+        if (current === undefined || current.status !== args.where.status) return { count: 0 };
+        state.analysisBindings.set(key, {
+          ...current,
+          ...args.data,
+          version: Number(current.version) + 1,
+        });
+        return { count: 1 };
       },
     },
     mapRoot: {
@@ -381,6 +462,11 @@ function makeDelegates(state: State): Record<string, unknown> {
       },
     },
     mapVersion: {
+      findUnique: async (args: { where: { projectId_mapVersionId: { projectId: string; mapVersionId: string } } }) => {
+        const value = args.where.projectId_mapVersionId;
+        const row = state.mapVersions.get(mapVersionKey(value.projectId, value.mapVersionId));
+        return row === undefined ? null : cloneRow(row);
+      },
       findFirst: async (args: { where: Row }) => {
         const matches = [...state.mapVersions.values()].filter(
           (row) =>
@@ -465,6 +551,58 @@ class TransactionalDraftDatabase {
         updatedAt: new Date(CREATED_AT.getTime()),
       }],
     ]),
+    runners: new Map([
+      ["runner-a", {
+        runnerId: "runner-a",
+        ownerUserId: "analyst-a",
+        status: "AVAILABLE",
+      }],
+    ]),
+    runnerBindings: new Map([
+      [projectRunnerKey("project-a", "runner-a"), {
+        projectId: "project-a",
+        runnerId: "runner-a",
+        status: "ACTIVE",
+      }],
+    ]),
+    repositoryRunnerBindings: new Map([
+      [projectRepositoryRunnerKey("project-a", "repository-a", "runner-a"), {
+        projectId: "project-a",
+        repositoryId: "repository-a",
+        runnerId: "runner-a",
+        status: "ALLOWED",
+      }],
+    ]),
+    memberships: new Map([
+      [projectUserKey("project-a", "analyst-a"), {
+        projectId: "project-a",
+        userId: "analyst-a",
+        status: "ACTIVE",
+        leftAt: null,
+      }],
+    ]),
+    analysisBindings: new Map([
+      [draftKey("project-a", "binding-a"), {
+        analysisBindingId: "binding-a",
+        projectId: "project-a",
+        repositoryId: "repository-a",
+        runnerId: "runner-a",
+        analystUserId: "analyst-a",
+        analysisMode: "INITIAL",
+        capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+        baseCommitSha: "commit-a",
+        baseMapVersionId: null,
+        baseMapRootVersion: 0,
+        baseSourceDigest: null,
+        status: "ACTIVE",
+        issuedAt: CREATED_AT,
+        expiresAt: new Date(CREATED_AT.getTime() + 30 * 60 * 1000),
+        claimedAt: null,
+        version: 0,
+        createdAt: CREATED_AT,
+        updatedAt: CREATED_AT,
+      }],
+    ]),
     mapRoots: new Map([
       ["project-a", {
         projectId: "project-a",
@@ -479,6 +617,11 @@ class TransactionalDraftDatabase {
   private readonly delegates = makeDelegates(this.state);
 
   get repository(): unknown { return this.delegates.repository; }
+  get runner(): unknown { return this.delegates.runner; }
+  get runnerBinding(): unknown { return this.delegates.runnerBinding; }
+  get repositoryRunnerBinding(): unknown { return this.delegates.repositoryRunnerBinding; }
+  get membership(): unknown { return this.delegates.membership; }
+  get analysisBinding(): unknown { return this.delegates.analysisBinding; }
   get mapRoot(): unknown { return this.delegates.mapRoot; }
   get mapVersion(): unknown { return this.delegates.mapVersion; }
   get baselineDraft(): unknown { return this.delegates.baselineDraft; }
@@ -504,6 +647,11 @@ class DraftTransaction {
   }
 
   get repository(): unknown { return this.delegates.repository; }
+  get runner(): unknown { return this.delegates.runner; }
+  get runnerBinding(): unknown { return this.delegates.runnerBinding; }
+  get repositoryRunnerBinding(): unknown { return this.delegates.repositoryRunnerBinding; }
+  get membership(): unknown { return this.delegates.membership; }
+  get analysisBinding(): unknown { return this.delegates.analysisBinding; }
   get mapRoot(): unknown { return this.delegates.mapRoot; }
   get mapVersion(): unknown { return this.delegates.mapVersion; }
   get baselineDraft(): unknown { return this.delegates.baselineDraft; }
@@ -549,6 +697,7 @@ function input(overrides: Record<string, unknown> = {}): Record<string, unknown>
   return {
     projectContext,
     baselineDraftId: "draft-a",
+    analysisBindingId: "binding-a",
     actorUserId: "analyst-a",
     auditEvent: auditEvent("audit-default", "analyst-a"),
     ...overrides,
@@ -716,8 +865,12 @@ async function insertRealDraftFixture(
   repositoryId: string,
   analystId: string,
   adminId: string,
-): Promise<ReturnType<typeof createProjectContext>> {
+): Promise<{
+  context: ReturnType<typeof createProjectContext>;
+  analysisBindingId: string;
+}> {
   const context = createProjectContext(projectId);
+  const runnerId = `${projectId}-runner-a`;
   await Promise.all([
     insertRealFixtureUser(analystId),
     insertRealFixtureUser(adminId),
@@ -727,6 +880,29 @@ async function insertRealDraftFixture(
       projectId,
       name: "Baseline Draft Integration Project",
       createdByUserId: adminId,
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().projectRole.create({
+    data: {
+      projectId,
+      roleKey: "MEMBER",
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().membership.create({
+    data: {
+      projectId,
+      userId: analystId,
+      roleKey: "MEMBER",
+      status: "ACTIVE",
+      joinedAt: CREATED_AT,
+      leftAt: null,
+      changedByUserId: adminId,
       version: 0,
       createdAt: CREATED_AT,
       updatedAt: CREATED_AT,
@@ -757,7 +933,58 @@ async function insertRealDraftFixture(
       updatedAt: CREATED_AT,
     },
   });
-  return context;
+  await database().runner.create({
+    data: {
+      runnerId,
+      ownerUserId: analystId,
+      displayName: "Runner A",
+      platform: "MACOS",
+      status: "AVAILABLE",
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().runnerBinding.create({
+    data: {
+      runnerBindingId: `${projectId}-runner-binding-a`,
+      projectId,
+      runnerId,
+      status: "ACTIVE",
+      changedByUserId: adminId,
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().repositoryRunnerBinding.create({
+    data: {
+      repositoryRunnerBindingId: `${projectId}-repository-runner-binding-a`,
+      projectId,
+      repositoryId,
+      runnerId,
+      status: "ALLOWED",
+      authorizedByUserId: adminId,
+      authorizedAt: CREATED_AT,
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  const analysisBinding = await createAnalysisBindingRepository({
+    client: database(),
+    bindingIdFactory: () => `${projectId}-analysis-binding-a`,
+    now: () => CREATED_AT,
+  }).issue({
+    projectContext: context,
+    projectId: context.projectId,
+    repositoryId,
+    runnerId: parseRunnerId(runnerId),
+    analystUserId: analystId,
+    analysisMode: "INITIAL",
+    capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+  });
+  return { context, analysisBindingId: analysisBinding.analysisBindingId };
 }
 
 test("Draft binding, lifecycle Audit, and confirm atomically publish the Baseline Map", async () => {
@@ -852,6 +1079,15 @@ test("confirm rejects a Draft whose Repository commit advanced after submit", as
 test("confirm rejects a Draft whose current Map Version advanced after submit", async () => {
   const database = new TransactionalDraftDatabase();
   const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-map-stale", "analyst-a"),
+      }),
+  );
   database.state.mapRoots.set("project-a", {
     projectId: "project-a",
     versionNumber: 1,
@@ -867,15 +1103,6 @@ test("confirm rejects a Draft whose current Map Version advanced after submit", 
     sourceDigest: `sha256:${"d".repeat(64)}`,
     status: "CURRENT",
   });
-  const draftRepository = repository(database, audit);
-
-  await draftRepository.create(input({ content: { displayName: "Initial" } }));
-  await draftRepository.submit(
-    input({
-      expectedVersion: 0,
-      auditEvent: auditEvent("audit-submit-map-stale", "analyst-a"),
-    }),
-  );
   database.state.mapVersions.get(mapVersionKey("project-a", "map-a"))!.status = "SUPERSEDED";
   database.state.mapVersions.set(mapVersionKey("project-a", "map-b"), {
     projectId: "project-a",
@@ -980,6 +1207,109 @@ test("missing Audit port fails closed before a Draft can commit", async () => {
   assert.equal(database.state.histories.length, 0);
 });
 
+test("a Draft keeps the Repository A snapshot after a newer active Repository B appears", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  database.state.repositories.set("repository-b", {
+    projectId: "project-a",
+    repositoryId: "repository-b",
+    currentCommitSha: "commit-b",
+    status: "ACTIVE",
+    updatedAt: new Date(CREATED_AT.getTime() + 1_000),
+  });
+  const created = await repository(database, audit).create(
+    input({ content: { displayName: "Repository A baseline" } }),
+  );
+
+  assert.equal(created.draft.analysisBindingId, "binding-a");
+  assert.equal(created.draft.repositoryId, "repository-a");
+  assert.equal(created.draft.baseCommitSha, "commit-a");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.repositoryId, "repository-a");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.baseCommitSha, "commit-a");
+});
+
+test("a missing or analyst-mismatched binding fails before Draft side effects", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await assert.rejects(
+    () => draftRepository.create(input({ analysisBindingId: "missing-binding" })),
+    (error: unknown) => error instanceof BaselineDraftRepositoryError,
+  );
+  await assert.rejects(
+    () => draftRepository.create({
+      ...input({
+        actorUserId: "analyst-b",
+        content: { displayName: "Rejected" },
+        auditEvent: auditEvent("audit-analyst-b", "analyst-b"),
+      }),
+    }),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
+  );
+  assert.equal(database.state.drafts.size, 0);
+  assert.equal(database.state.histories.length, 0);
+  assert.equal(database.state.auditEvents.length, 0);
+});
+
+test(
+  "real PostgreSQL Draft binding remains on Repository A after newer Repository B registration",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    const projectId = nextId("a-b-project");
+    const repositoryId = nextId("repository-a");
+    const repositoryBId = nextId("repository-b");
+    const analystId = nextId("analyst");
+    const adminId = nextId("admin");
+    const { context, analysisBindingId } = await insertRealDraftFixture(
+      projectId,
+      repositoryId,
+      analystId,
+      adminId,
+    );
+    await database().repository.create({
+      data: {
+        repositoryId: repositoryBId,
+        projectId,
+        normalizedIdentifier: `owner/${projectId}/b`,
+        baseBranch: "main",
+        currentCommitSha: "commit-b",
+        status: "ACTIVE",
+        createdByUserId: adminId,
+        version: 0,
+        createdAt: new Date(CREATED_AT.getTime() + 1_000),
+        updatedAt: new Date(CREATED_AT.getTime() + 1_000),
+        disabledAt: null,
+      },
+    });
+
+    const draftId = nextId("draft-a-binding");
+    const draftRepository = createBaselineDraftRepository(database(), {
+      auditEventAppendPort: createAuditEventStore(),
+      now: () => CREATED_AT,
+    });
+    const created = await draftRepository.create({
+      projectContext: context,
+      baselineDraftId: draftId,
+      analysisBindingId,
+      actorUserId: analystId,
+      content: { displayName: "Repository A baseline" },
+      auditEvent: realAuditEvent(context, draftId, nextId("audit-a-binding"), analystId),
+    });
+    const stored = await database().baselineDraft.findUnique({
+      where: { baselineDraftId: draftId },
+    });
+    assert.equal(created.draft.analysisBindingId, analysisBindingId);
+    assert.equal(created.draft.repositoryId, repositoryId);
+    assert.equal(created.draft.baseCommitSha, "commit-a");
+    assert.equal(stored?.analysisBindingId, analysisBindingId);
+    assert.equal(stored?.repositoryId, repositoryId);
+    assert.equal(stored?.baseCommitSha, "commit-a");
+  },
+);
+
 test(
   "real PostgreSQL rejects stale binding and atomically confirms the Baseline Map",
   { skip: !databaseIntegrationAvailable },
@@ -988,12 +1318,13 @@ test(
     const repositoryId = nextId("repository");
     const analystId = nextId("analyst");
     const adminId = nextId("admin");
-    const context = await insertRealDraftFixture(
+    const fixture = await insertRealDraftFixture(
       projectId,
       repositoryId,
       analystId,
       adminId,
     );
+    const { context, analysisBindingId } = fixture;
     const draftId = nextId("draft");
     const store = createAuditEventStore();
     const draftRepository = createBaselineDraftRepository(database(), {
@@ -1005,6 +1336,7 @@ test(
     await draftRepository.create({
       projectContext: context,
       baselineDraftId: draftId,
+      analysisBindingId,
       actorUserId: analystId,
       content: { displayName: "Initial" },
       auditEvent: realAuditEvent(context, draftId, nextId("audit-create"), analystId),
@@ -1012,6 +1344,7 @@ test(
     await draftRepository.submit({
       projectContext: context,
       baselineDraftId: draftId,
+      analysisBindingId,
       actorUserId: analystId,
       expectedVersion: 0,
       auditEvent: realAuditEvent(context, draftId, nextId("audit-submit"), analystId),
@@ -1026,6 +1359,7 @@ test(
         draftRepository.confirm({
           projectContext: context,
           baselineDraftId: draftId,
+          analysisBindingId,
           actorUserId: adminId,
           expectedVersion: 1,
           auditEvent: realAuditEvent(context, draftId, nextId("audit-stale"), adminId),
@@ -1061,6 +1395,7 @@ test(
       failingRepository.confirm({
         projectContext: context,
         baselineDraftId: draftId,
+        analysisBindingId,
         actorUserId: adminId,
         expectedVersion: 1,
         auditEvent: realAuditEvent(context, draftId, nextId("audit-rollback"), adminId),
@@ -1078,6 +1413,7 @@ test(
     const confirmed = await draftRepository.confirm({
       projectContext: context,
       baselineDraftId: draftId,
+      analysisBindingId,
       actorUserId: adminId,
       expectedVersion: 1,
       auditEvent: realAuditEvent(context, draftId, nextId("audit-confirm"), adminId),

@@ -5,12 +5,30 @@ import type {
   AuditEventAppendInput,
   AuditEventAppendPort,
 } from "@/src/control-server/audit/audit-event-contract.js";
+import {
+  INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS,
+  INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS,
+  INITIAL_ANALYSIS_BINDING_EXPIRED_STATUS,
+  INITIAL_ANALYSIS_BINDING_REVOKED_STATUS,
+  INITIAL_ANALYSIS_MODE,
+  INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+  type InitialAnalysisBindingIssueInput,
+  type InitialAnalysisBindingInvalidationInput,
+  type InitialAnalysisBindingPort,
+  type InitialAnalysisBindingRecord,
+} from "@/src/control-server/analysis/initial-analysis.js";
 import { validateAuditEventAppendInput } from "@/src/control-server/audit/audit-event-contract.js";
 import {
   projectScopeWhere,
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
+import {
+  parseProjectId,
+  parseRunnerId,
+  type ProjectId,
+  type RunnerId,
+} from "@/src/shared/contracts.js";
 import { updateWithExpectedVersion } from "@/src/control-server/persistence/version-guard.js";
 
 export const BASELINE_DRAFT_STATUSES = [
@@ -42,6 +60,16 @@ export const BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE =
   "BASELINE_DRAFT_REPOSITORY_UNAVAILABLE" as const;
 export const BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE =
   "BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT" as const;
+export const ANALYSIS_BINDING_REPOSITORY_INPUT_INVALID_CODE =
+  "ANALYSIS_BINDING_REPOSITORY_INPUT_INVALID" as const;
+export const ANALYSIS_BINDING_REPOSITORY_PROJECT_SCOPE_DENIED_CODE =
+  "ANALYSIS_BINDING_REPOSITORY_PROJECT_SCOPE_DENIED" as const;
+export const ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE =
+  "ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT" as const;
+export const ANALYSIS_BINDING_REPOSITORY_INVARIANT_VIOLATION_CODE =
+  "ANALYSIS_BINDING_REPOSITORY_INVARIANT_VIOLATION" as const;
+export const ANALYSIS_BINDING_REPOSITORY_UNAVAILABLE_CODE =
+  "ANALYSIS_BINDING_REPOSITORY_UNAVAILABLE" as const;
 
 export type BaselineDraftRepositoryErrorCode =
   | typeof BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE
@@ -50,7 +78,12 @@ export type BaselineDraftRepositoryErrorCode =
   | typeof BASELINE_DRAFT_REPOSITORY_STATE_CONFLICT_CODE
   | typeof BASELINE_DRAFT_REPOSITORY_INVARIANT_VIOLATION_CODE
   | typeof BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE
-  | typeof BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE;
+  | typeof BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE
+  | typeof ANALYSIS_BINDING_REPOSITORY_INPUT_INVALID_CODE
+  | typeof ANALYSIS_BINDING_REPOSITORY_PROJECT_SCOPE_DENIED_CODE
+  | typeof ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE
+  | typeof ANALYSIS_BINDING_REPOSITORY_INVARIANT_VIOLATION_CODE
+  | typeof ANALYSIS_BINDING_REPOSITORY_UNAVAILABLE_CODE;
 
 const ERROR_MESSAGES: Readonly<Record<BaselineDraftRepositoryErrorCode, string>> = {
   BASELINE_DRAFT_REPOSITORY_INPUT_INVALID: "Baseline Draft repository input is invalid.",
@@ -60,6 +93,11 @@ const ERROR_MESSAGES: Readonly<Record<BaselineDraftRepositoryErrorCode, string>>
   BASELINE_DRAFT_REPOSITORY_INVARIANT_VIOLATION: "Baseline Draft persistence invariant was violated.",
   BASELINE_DRAFT_REPOSITORY_UNAVAILABLE: "Baseline Draft persistence is unavailable.",
   BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT: "Baseline Draft analyst binding does not match.",
+  ANALYSIS_BINDING_REPOSITORY_INPUT_INVALID: "Analysis binding input is invalid.",
+  ANALYSIS_BINDING_REPOSITORY_PROJECT_SCOPE_DENIED: "Analysis binding Project scope is unavailable.",
+  ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT: "Analysis binding state transition is invalid.",
+  ANALYSIS_BINDING_REPOSITORY_INVARIANT_VIOLATION: "Analysis binding persistence invariant was violated.",
+  ANALYSIS_BINDING_REPOSITORY_UNAVAILABLE: "Analysis binding persistence is unavailable.",
 };
 
 export class BaselineDraftRepositoryError extends Error {
@@ -76,6 +114,7 @@ export type BaselineDraftContent = Prisma.JsonValue;
 export type BaselineDraftRecord = Readonly<{
   baselineDraftId: string;
   projectId: string;
+  analysisBindingId: string;
   repositoryId: string;
   baseCommitSha: string;
   baseMapVersionId: string | null;
@@ -117,6 +156,7 @@ export type BaselineDraftMutationResult = Readonly<{
 type CommonInput = Readonly<{
   projectContext: unknown;
   baselineDraftId: unknown;
+  analysisBindingId: unknown;
   actorUserId: unknown;
   reason?: unknown;
   auditEvent: unknown;
@@ -150,12 +190,42 @@ export type BaselineDraftRepositoryOptions = Readonly<{
   auditEventAppendPort?: AuditEventAppendPort;
 }>;
 
+export type AnalysisBindingStatus =
+  | typeof INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS
+  | typeof INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS
+  | typeof INITIAL_ANALYSIS_BINDING_EXPIRED_STATUS
+  | typeof INITIAL_ANALYSIS_BINDING_REVOKED_STATUS;
+
+export type AnalysisBindingRecord = Omit<
+  InitialAnalysisBindingRecord,
+  "status"
+> & Readonly<{ status: AnalysisBindingStatus }>;
+
+export type AnalysisBindingReadInput = Readonly<{
+  projectContext: unknown;
+  analysisBindingId: unknown;
+}>;
+
+export type AnalysisBindingRepositoryOptions = Readonly<{
+  client: PrismaClient;
+  bindingIdFactory?: () => string;
+  now?: () => Date;
+  ttlMs?: number;
+}>;
+
+export const INITIAL_ANALYSIS_BINDING_DEFAULT_TTL_MS = 30 * 60 * 1000;
+
+export interface AnalysisBindingRepositoryPort extends InitialAnalysisBindingPort {
+  read(input: AnalysisBindingReadInput): Promise<AnalysisBindingRecord | null>;
+}
+
 type PreparedScope = Readonly<{
   projectContext: ProjectContext;
   projectId: string;
 }>;
 type PreparedCreate = PreparedScope & Readonly<{
   baselineDraftId: string;
+  analysisBindingId: string;
   actorUserId: string;
   content: BaselineDraftContent;
   reason: string | null;
@@ -164,6 +234,7 @@ type PreparedCreate = PreparedScope & Readonly<{
 }>;
 type PreparedMutation = PreparedScope & Readonly<{
   baselineDraftId: string;
+  analysisBindingId: string;
   actorUserId: string;
   expectedVersion: number;
   content?: BaselineDraftContent;
@@ -172,8 +243,8 @@ type PreparedMutation = PreparedScope & Readonly<{
 }>;
 
 const MAX_INT = 2_147_483_647;
-const CREATE_FIELDS = new Set(["projectContext", "baselineDraftId", "actorUserId", "content", "reason", "auditEvent"]);
-const MUTATION_FIELDS = new Set(["projectContext", "baselineDraftId", "actorUserId", "expectedVersion", "content", "reason", "auditEvent"]);
+const CREATE_FIELDS = new Set(["projectContext", "baselineDraftId", "analysisBindingId", "actorUserId", "content", "reason", "auditEvent"]);
+const MUTATION_FIELDS = new Set(["projectContext", "baselineDraftId", "analysisBindingId", "actorUserId", "expectedVersion", "content", "reason", "auditEvent"]);
 const READ_FIELDS = new Set(["projectContext", "baselineDraftId"]);
 const BASELINE_MAP_KIND = "REPOSITORY_CODE_GRAPH" as const;
 
@@ -335,10 +406,15 @@ function prepareCreate(value: BaselineDraftCreateInput, now: () => Date): Prepar
   const input = readInput(value, CREATE_FIELDS);
   const scope = prepareScope(input);
   const baselineDraftId = parseIdentifier(readField(input, "baselineDraftId"), "baselineDraftId");
+  const analysisBindingId = parseIdentifier(
+    readField(input, "analysisBindingId"),
+    "analysisBindingId",
+  );
   const actorUserId = parseIdentifier(readField(input, "actorUserId"), "actorUserId");
   return {
     ...scope,
     baselineDraftId,
+    analysisBindingId,
     actorUserId,
     content: parseContent(readField(input, "content")),
     reason: parseReason(readField(input, "reason")),
@@ -356,10 +432,15 @@ function prepareMutation(value: BaselineDraftMutationInput): PreparedMutation {
   const scope = prepareScope(input);
   const content = readField(input, "content");
   const baselineDraftId = parseIdentifier(readField(input, "baselineDraftId"), "baselineDraftId");
+  const analysisBindingId = parseIdentifier(
+    readField(input, "analysisBindingId"),
+    "analysisBindingId",
+  );
   const actorUserId = parseIdentifier(readField(input, "actorUserId"), "actorUserId");
   return {
     ...scope,
     baselineDraftId,
+    analysisBindingId,
     actorUserId,
     expectedVersion: parseVersion(readField(input, "expectedVersion")),
     ...(content === undefined ? {} : { content: parseContent(content) }),
@@ -422,6 +503,7 @@ function toDraftRecord(row: Record<string, unknown>, projectId: string): Baselin
   return Object.freeze({
     baselineDraftId: row.baselineDraftId,
     projectId,
+    analysisBindingId: parseIdentifier(row.analysisBindingId, "analysisBindingId"),
     repositoryId: parseIdentifier(row.repositoryId, "repositoryId"),
     baseCommitSha: parseIdentifier(row.baseCommitSha, "baseCommitSha"),
     baseMapVersionId,
@@ -447,7 +529,7 @@ function toHistoryRecord(row: Record<string, unknown>, projectId: string): Basel
 }
 
 const DRAFT_SELECT = {
-  baselineDraftId: true, projectId: true, repositoryId: true, baseCommitSha: true,
+  baselineDraftId: true, projectId: true, analysisBindingId: true, repositoryId: true, baseCommitSha: true,
   baseMapVersionId: true, baseMapRootVersion: true, baseSourceDigest: true,
   content: true, status: true, version: true,
   createdByUserId: true, updatedByUserId: true, submittedByUserId: true, confirmedByUserId: true,
@@ -482,6 +564,904 @@ const MAP_VERSION_BINDING_SELECT = {
   sourceDigest: true,
   status: true,
 } as const;
+
+const ANALYSIS_BINDING_SELECT = {
+  analysisBindingId: true,
+  projectId: true,
+  repositoryId: true,
+  runnerId: true,
+  analystUserId: true,
+  analysisMode: true,
+  capabilities: true,
+  baseCommitSha: true,
+  baseMapVersionId: true,
+  baseMapRootVersion: true,
+  baseSourceDigest: true,
+  status: true,
+  issuedAt: true,
+  expiresAt: true,
+  claimedAt: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const ANALYSIS_BINDING_REPOSITORY_SELECT = {
+  projectId: true,
+  repositoryId: true,
+  currentCommitSha: true,
+  status: true,
+} as const;
+
+const ANALYSIS_BINDING_RUNNER_SELECT = {
+  runnerId: true,
+  ownerUserId: true,
+  status: true,
+} as const;
+
+const ANALYSIS_BINDING_RUNNER_BINDING_SELECT = {
+  projectId: true,
+  runnerId: true,
+  status: true,
+} as const;
+
+const ANALYSIS_BINDING_REPOSITORY_RUNNER_BINDING_SELECT = {
+  projectId: true,
+  repositoryId: true,
+  runnerId: true,
+  status: true,
+} as const;
+
+const ANALYSIS_BINDING_MEMBERSHIP_SELECT = {
+  projectId: true,
+  userId: true,
+  status: true,
+  leftAt: true,
+} as const;
+
+const ANALYSIS_BINDING_MAP_ROOT_SELECT = {
+  projectId: true,
+  versionNumber: true,
+  status: true,
+} as const;
+
+const ANALYSIS_BINDING_MAP_VERSION_SELECT = {
+  projectId: true,
+  mapVersionId: true,
+  repositoryId: true,
+  versionNumber: true,
+  mapKind: true,
+  baseCommitSha: true,
+  sourceDigest: true,
+  status: true,
+} as const;
+
+type PreparedAnalysisBindingIssue = Readonly<{
+  projectContext: ProjectContext;
+  projectId: ProjectId;
+  repositoryId: string;
+  runnerId: RunnerId;
+  analystUserId: string;
+  analysisMode: typeof INITIAL_ANALYSIS_MODE;
+  capabilities: readonly ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"];
+}>;
+
+type PreparedAnalysisBindingInvalidation = Readonly<{
+  projectContext: ProjectContext;
+  projectId: ProjectId;
+  analysisBindingId: string;
+}>;
+
+type AnalysisBindingSnapshot = Readonly<{
+  projectId: ProjectId;
+  repositoryId: string;
+  runnerId: RunnerId;
+  analystUserId: string;
+  baseCommitSha: string;
+  baseMapVersionId: string | null;
+  baseMapRootVersion: number;
+  baseSourceDigest: string | null;
+}>;
+
+const ANALYSIS_BINDING_ISSUE_FIELDS = new Set([
+  "projectContext",
+  "projectId",
+  "repositoryId",
+  "runnerId",
+  "analystUserId",
+  "analysisMode",
+  "capabilities",
+]);
+const ANALYSIS_BINDING_INVALIDATION_FIELDS = new Set([
+  "projectContext",
+  "analysisBindingId",
+]);
+
+function failAnalysisBinding(
+  code:
+    | typeof ANALYSIS_BINDING_REPOSITORY_INPUT_INVALID_CODE
+    | typeof ANALYSIS_BINDING_REPOSITORY_PROJECT_SCOPE_DENIED_CODE
+    | typeof ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE
+    | typeof ANALYSIS_BINDING_REPOSITORY_INVARIANT_VIOLATION_CODE
+    | typeof ANALYSIS_BINDING_REPOSITORY_UNAVAILABLE_CODE,
+  field?: string,
+): never {
+  throw new BaselineDraftRepositoryError(code, field);
+}
+
+function failAnalysisBindingInput(field?: string): never {
+  return failAnalysisBinding(ANALYSIS_BINDING_REPOSITORY_INPUT_INVALID_CODE, field);
+}
+
+function failAnalysisBindingScope(): never {
+  return failAnalysisBinding(ANALYSIS_BINDING_REPOSITORY_PROJECT_SCOPE_DENIED_CODE);
+}
+
+function failAnalysisBindingState(): never {
+  return failAnalysisBinding(ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE);
+}
+
+function failAnalysisBindingInvariant(): never {
+  return failAnalysisBinding(ANALYSIS_BINDING_REPOSITORY_INVARIANT_VIOLATION_CODE);
+}
+
+function failAnalysisBindingUnavailable(): never {
+  return failAnalysisBinding(ANALYSIS_BINDING_REPOSITORY_UNAVAILABLE_CODE);
+}
+
+function readAnalysisBindingInput(
+  value: unknown,
+  fields: ReadonlySet<string>,
+): Record<string, unknown> {
+  if (!isRecord(value)) return failAnalysisBindingInput();
+  let keys: readonly PropertyKey[];
+  try {
+    keys = Reflect.ownKeys(value);
+  } catch {
+    return failAnalysisBindingInput();
+  }
+  for (const key of keys) {
+    if (
+      typeof key !== "string" ||
+      !fields.has(key) ||
+      !ownData(value, key)
+    ) {
+      return failAnalysisBindingInput();
+    }
+  }
+  return value;
+}
+
+function parseAnalysisBindingIdentifier(value: unknown, field: string): string {
+  if (!isSafeStoredIdentifier(value)) return failAnalysisBindingInput(field);
+  return value;
+}
+
+function parseAnalysisBindingDate(value: unknown, field: string): Date {
+  void field;
+  if (!(value instanceof Date)) return failAnalysisBindingInvariant();
+  let timestamp: number;
+  try {
+    timestamp = Date.prototype.getTime.call(value);
+  } catch {
+    return failAnalysisBindingInvariant();
+  }
+  if (!Number.isFinite(timestamp)) return failAnalysisBindingInvariant();
+  return new Date(timestamp);
+}
+
+function analysisBindingCapabilitiesInput(
+  value: unknown,
+): readonly ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"] {
+  if (
+    !Array.isArray(value) ||
+    value.length !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES.length ||
+    value.some(
+      (capability, index) =>
+        capability !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES[index],
+    )
+  ) {
+    return failAnalysisBindingInput("capabilities");
+  }
+  return INITIAL_ANALYSIS_RUNNER_CAPABILITIES;
+}
+
+function prepareAnalysisBindingIssue(
+  value: InitialAnalysisBindingIssueInput,
+): PreparedAnalysisBindingIssue {
+  const input = readAnalysisBindingInput(value, ANALYSIS_BINDING_ISSUE_FIELDS);
+  let projectContext: ProjectContext;
+  try {
+    projectContext = requireProjectContext(readField(input, "projectContext"));
+  } catch {
+    return failAnalysisBindingScope();
+  }
+
+  let projectId: ProjectId;
+  try {
+    projectId = parseProjectId(readField(input, "projectId"));
+    if (projectId !== projectContext.projectId) return failAnalysisBindingScope();
+  } catch {
+    return failAnalysisBindingInput("projectId");
+  }
+
+  let runnerId: RunnerId;
+  try {
+    runnerId = parseRunnerId(readField(input, "runnerId"));
+  } catch {
+    return failAnalysisBindingInput("runnerId");
+  }
+  const repositoryId = parseAnalysisBindingIdentifier(
+    readField(input, "repositoryId"),
+    "repositoryId",
+  );
+  const analystUserId = parseAnalysisBindingIdentifier(
+    readField(input, "analystUserId"),
+    "analystUserId",
+  );
+  if (readField(input, "analysisMode") !== INITIAL_ANALYSIS_MODE) {
+    return failAnalysisBindingInput("analysisMode");
+  }
+
+  return Object.freeze({
+    projectContext,
+    projectId,
+    repositoryId,
+    runnerId,
+    analystUserId,
+    analysisMode: INITIAL_ANALYSIS_MODE,
+    capabilities: analysisBindingCapabilitiesInput(
+      readField(input, "capabilities"),
+    ),
+  });
+}
+
+function prepareAnalysisBindingInvalidation(
+  value: InitialAnalysisBindingInvalidationInput | AnalysisBindingReadInput,
+): PreparedAnalysisBindingInvalidation {
+  const input = readAnalysisBindingInput(
+    value,
+    ANALYSIS_BINDING_INVALIDATION_FIELDS,
+  );
+  let projectContext: ProjectContext;
+  try {
+    projectContext = requireProjectContext(readField(input, "projectContext"));
+  } catch {
+    return failAnalysisBindingScope();
+  }
+  return Object.freeze({
+    projectContext,
+    projectId: projectContext.projectId,
+    analysisBindingId: parseAnalysisBindingIdentifier(
+      readField(input, "analysisBindingId"),
+      "analysisBindingId",
+    ),
+  });
+}
+
+function analysisBindingStatus(value: unknown): AnalysisBindingStatus {
+  if (
+    value === INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS ||
+    value === INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS ||
+    value === INITIAL_ANALYSIS_BINDING_EXPIRED_STATUS ||
+    value === INITIAL_ANALYSIS_BINDING_REVOKED_STATUS
+  ) {
+    return value;
+  }
+  return failInvariant();
+}
+
+function analysisBindingCapabilities(
+  value: unknown,
+): readonly ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"] {
+  if (
+    !Array.isArray(value) ||
+    value.length !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES.length ||
+    value.some(
+      (capability, index) =>
+        capability !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES[index],
+    )
+  ) {
+    return failInvariant();
+  }
+  return INITIAL_ANALYSIS_RUNNER_CAPABILITIES;
+}
+
+function toAnalysisBindingRecord(
+  row: unknown,
+  expectedProjectId: string,
+): AnalysisBindingRecord {
+  if (!isRecord(row)) return failInvariant();
+  if (
+    row.projectId !== expectedProjectId ||
+    typeof row.analysisBindingId !== "string" ||
+    typeof row.repositoryId !== "string" ||
+    typeof row.runnerId !== "string" ||
+    typeof row.analystUserId !== "string" ||
+    row.analysisMode !== INITIAL_ANALYSIS_MODE ||
+    typeof row.baseCommitSha !== "string" ||
+    typeof row.baseMapRootVersion !== "number" ||
+    !Number.isSafeInteger(row.baseMapRootVersion) ||
+    row.baseMapRootVersion < 0 ||
+    row.baseMapVersionId !== null && !isSafeStoredIdentifier(row.baseMapVersionId) ||
+    row.baseSourceDigest !== null && !isSafeStoredIdentifier(row.baseSourceDigest)
+  ) {
+    return failInvariant();
+  }
+  const baseMapVersionId =
+    row.baseMapVersionId === null ? null : row.baseMapVersionId;
+  const baseSourceDigest =
+    row.baseSourceDigest === null ? null : row.baseSourceDigest;
+  if ((baseMapVersionId === null) !== (baseSourceDigest === null)) {
+    return failInvariant();
+  }
+  if (
+    !isSafeStoredIdentifier(row.analysisBindingId) ||
+    !isSafeStoredIdentifier(row.repositoryId) ||
+    !isSafeStoredIdentifier(row.runnerId) ||
+    !isSafeStoredIdentifier(row.analystUserId) ||
+    !isSafeStoredIdentifier(row.baseCommitSha)
+  ) {
+    return failInvariant();
+  }
+  const issuedAt = parseAnalysisBindingDate(row.issuedAt, "issuedAt");
+  const expiresAt = parseAnalysisBindingDate(row.expiresAt, "expiresAt");
+  const claimedAt =
+    row.claimedAt === null
+      ? null
+      : parseAnalysisBindingDate(row.claimedAt, "claimedAt");
+  const createdAt = parseAnalysisBindingDate(row.createdAt, "createdAt");
+  const updatedAt = parseAnalysisBindingDate(row.updatedAt, "updatedAt");
+  const bindingStatus = analysisBindingStatus(row.status);
+  if (
+    expiresAt.getTime() <= issuedAt.getTime() ||
+    (bindingStatus === INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS &&
+      claimedAt !== null) ||
+    (bindingStatus === INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS &&
+      claimedAt === null)
+  ) {
+    return failInvariant();
+  }
+  if (
+    typeof row.version !== "number" ||
+    !Number.isSafeInteger(row.version) ||
+    row.version < 0
+  ) {
+    return failInvariant();
+  }
+  return Object.freeze({
+    analysisBindingId: row.analysisBindingId,
+    projectId: expectedProjectId as InitialAnalysisBindingRecord["projectId"],
+    repositoryId: row.repositoryId,
+    runnerId: row.runnerId as InitialAnalysisBindingRecord["runnerId"],
+    analystUserId: row.analystUserId,
+    analysisMode: INITIAL_ANALYSIS_MODE,
+    capabilities: analysisBindingCapabilities(row.capabilities),
+    baseCommitSha: row.baseCommitSha,
+    baseMapVersionId,
+    baseMapRootVersion: row.baseMapRootVersion,
+    baseSourceDigest,
+    status: bindingStatus,
+    issuedAt,
+    expiresAt,
+    version: row.version,
+    createdAt,
+    updatedAt,
+  });
+}
+
+function isSafeStoredIdentifier(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    value === value.trim() &&
+    !/[\s\u0000-\u001f\u007f\\/]/u.test(value)
+  );
+}
+
+function assertAnalysisBindingSnapshot(
+  binding: AnalysisBindingRecord,
+  repository: unknown,
+  runner: unknown,
+  runnerBinding: unknown,
+  repositoryRunnerBinding: unknown,
+  membership: unknown,
+  mapRoot: unknown,
+  mapVersion: unknown,
+): void {
+  if (
+    !isRecord(repository) ||
+    repository.projectId !== binding.projectId ||
+    repository.repositoryId !== binding.repositoryId ||
+    repository.status !== "ACTIVE" ||
+    typeof repository.currentCommitSha !== "string" ||
+    !isSafeStoredIdentifier(repository.currentCommitSha) ||
+    !isRecord(runner) ||
+    runner.runnerId !== binding.runnerId ||
+    runner.ownerUserId !== binding.analystUserId ||
+    runner.status === "REVOKED" ||
+    !isRecord(runnerBinding) ||
+    runnerBinding.projectId !== binding.projectId ||
+    runnerBinding.runnerId !== binding.runnerId ||
+    runnerBinding.status !== "ACTIVE" ||
+    !isRecord(repositoryRunnerBinding) ||
+    repositoryRunnerBinding.projectId !== binding.projectId ||
+    repositoryRunnerBinding.repositoryId !== binding.repositoryId ||
+    repositoryRunnerBinding.runnerId !== binding.runnerId ||
+    repositoryRunnerBinding.status !== "ALLOWED" ||
+    !isRecord(membership) ||
+    membership.projectId !== binding.projectId ||
+    membership.userId !== binding.analystUserId ||
+    membership.status !== "ACTIVE" ||
+    membership.leftAt !== null ||
+    !isRecord(mapRoot) ||
+    mapRoot.projectId !== binding.projectId ||
+    mapRoot.status !== "CURRENT" ||
+    typeof mapRoot.versionNumber !== "number" ||
+    !Number.isSafeInteger(mapRoot.versionNumber) ||
+    mapRoot.versionNumber < 0
+  ) {
+    return failInvariant();
+  }
+
+  if (binding.baseMapVersionId === null) {
+    if (
+      binding.baseSourceDigest !== null ||
+      binding.baseMapRootVersion !== 0 ||
+      mapVersion !== null
+    ) {
+      return failInvariant();
+    }
+    return;
+  }
+
+  if (!isRecord(mapVersion)) return failInvariant();
+  if (
+    mapVersion.projectId !== binding.projectId ||
+    mapVersion.mapVersionId !== binding.baseMapVersionId ||
+    mapVersion.repositoryId !== binding.repositoryId ||
+    mapVersion.mapKind !== BASELINE_MAP_KIND ||
+    (mapVersion.status !== "CURRENT" && mapVersion.status !== "SUPERSEDED") ||
+    mapVersion.baseCommitSha !== binding.baseCommitSha ||
+    mapVersion.sourceDigest !== binding.baseSourceDigest ||
+    mapVersion.versionNumber !== binding.baseMapRootVersion ||
+    typeof mapVersion.sourceDigest !== "string" ||
+    !isSafeStoredIdentifier(mapVersion.sourceDigest)
+  ) {
+    return failInvariant();
+  }
+}
+
+async function readAnalysisBindingForDraft(
+  transaction: Prisma.TransactionClient,
+  prepared: PreparedCreate | PreparedMutation,
+  allowedStatuses: readonly AnalysisBindingStatus[],
+  actorMustMatch: boolean,
+  nowValue: Date,
+): Promise<AnalysisBindingRecord> {
+  const row = await transaction.analysisBinding.findUnique({
+    where: {
+      projectId_analysisBindingId: {
+        projectId: prepared.projectId,
+        analysisBindingId: prepared.analysisBindingId,
+      },
+    },
+    select: ANALYSIS_BINDING_SELECT,
+  });
+  if (row === null) return failState();
+  const binding = toAnalysisBindingRecord(row, prepared.projectId);
+  if (
+    !allowedStatuses.includes(binding.status) ||
+    binding.expiresAt.getTime() <= nowValue.getTime()
+  ) {
+    return failState();
+  }
+  if (actorMustMatch && binding.analystUserId !== prepared.actorUserId) {
+    return failAnalyst();
+  }
+
+  const [repository, runner, runnerBinding, repositoryRunnerBinding, membership, mapRoot, mapVersion] = await Promise.all([
+    transaction.repository.findUnique({
+      where: {
+        projectId_repositoryId: {
+          projectId: binding.projectId,
+          repositoryId: binding.repositoryId,
+        },
+      },
+      select: ANALYSIS_BINDING_REPOSITORY_SELECT,
+    }),
+    transaction.runner.findUnique({
+      where: { runnerId: binding.runnerId },
+      select: ANALYSIS_BINDING_RUNNER_SELECT,
+    }),
+    transaction.runnerBinding.findUnique({
+      where: {
+        projectId_runnerId: {
+          projectId: binding.projectId,
+          runnerId: binding.runnerId,
+        },
+      },
+      select: ANALYSIS_BINDING_RUNNER_BINDING_SELECT,
+    }),
+    transaction.repositoryRunnerBinding.findUnique({
+      where: {
+        projectId_repositoryId_runnerId: {
+          projectId: binding.projectId,
+          repositoryId: binding.repositoryId,
+          runnerId: binding.runnerId,
+        },
+      },
+      select: ANALYSIS_BINDING_REPOSITORY_RUNNER_BINDING_SELECT,
+    }),
+    transaction.membership.findUnique({
+      where: {
+        projectId_userId: {
+          projectId: binding.projectId,
+          userId: binding.analystUserId,
+        },
+      },
+      select: ANALYSIS_BINDING_MEMBERSHIP_SELECT,
+    }),
+    transaction.mapRoot.findUnique({
+      where: { projectId: binding.projectId },
+      select: ANALYSIS_BINDING_MAP_ROOT_SELECT,
+    }),
+    binding.baseMapVersionId === null
+      ? Promise.resolve(null)
+      : transaction.mapVersion.findUnique({
+          where: {
+            projectId_mapVersionId: {
+              projectId: binding.projectId,
+              mapVersionId: binding.baseMapVersionId,
+            },
+          },
+          select: ANALYSIS_BINDING_MAP_VERSION_SELECT,
+        }),
+  ]);
+  assertAnalysisBindingSnapshot(
+    binding,
+    repository,
+    runner,
+    runnerBinding,
+    repositoryRunnerBinding,
+    membership,
+    mapRoot,
+    mapVersion,
+  );
+  return binding;
+}
+
+async function readAnalysisBindingSnapshot(
+  transaction: Prisma.TransactionClient,
+  prepared: PreparedAnalysisBindingIssue,
+): Promise<AnalysisBindingSnapshot> {
+  const [repository, runner, runnerBinding, repositoryRunnerBinding, membership, mapRoot, mapVersion] = await Promise.all([
+    transaction.repository.findUnique({
+      where: {
+        projectId_repositoryId: {
+          projectId: prepared.projectId,
+          repositoryId: prepared.repositoryId,
+        },
+      },
+      select: ANALYSIS_BINDING_REPOSITORY_SELECT,
+    }),
+    transaction.runner.findUnique({
+      where: { runnerId: prepared.runnerId },
+      select: ANALYSIS_BINDING_RUNNER_SELECT,
+    }),
+    transaction.runnerBinding.findUnique({
+      where: {
+        projectId_runnerId: {
+          projectId: prepared.projectId,
+          runnerId: prepared.runnerId,
+        },
+      },
+      select: ANALYSIS_BINDING_RUNNER_BINDING_SELECT,
+    }),
+    transaction.repositoryRunnerBinding.findUnique({
+      where: {
+        projectId_repositoryId_runnerId: {
+          projectId: prepared.projectId,
+          repositoryId: prepared.repositoryId,
+          runnerId: prepared.runnerId,
+        },
+      },
+      select: ANALYSIS_BINDING_REPOSITORY_RUNNER_BINDING_SELECT,
+    }),
+    transaction.membership.findUnique({
+      where: {
+        projectId_userId: {
+          projectId: prepared.projectId,
+          userId: prepared.analystUserId,
+        },
+      },
+      select: ANALYSIS_BINDING_MEMBERSHIP_SELECT,
+    }),
+    transaction.mapRoot.findUnique({
+      where: { projectId: prepared.projectId },
+      select: ANALYSIS_BINDING_MAP_ROOT_SELECT,
+    }),
+    transaction.mapVersion.findFirst({
+      where: {
+        projectId: prepared.projectId,
+        repositoryId: prepared.repositoryId,
+        mapKind: BASELINE_MAP_KIND,
+        status: "CURRENT",
+      },
+      orderBy: [{ versionNumber: "desc" }, { mapVersionId: "asc" }],
+      select: ANALYSIS_BINDING_MAP_VERSION_SELECT,
+    }),
+  ]);
+
+  if (
+    !isRecord(repository) ||
+    repository.projectId !== prepared.projectId ||
+    repository.repositoryId !== prepared.repositoryId ||
+    repository.status !== "ACTIVE" ||
+    !isSafeStoredIdentifier(repository.currentCommitSha) ||
+    !isRecord(runner) ||
+    runner.runnerId !== prepared.runnerId ||
+    runner.ownerUserId !== prepared.analystUserId ||
+    typeof runner.status !== "string" ||
+    runner.status === "REVOKED" ||
+    !isRecord(runnerBinding) ||
+    runnerBinding.projectId !== prepared.projectId ||
+    runnerBinding.runnerId !== prepared.runnerId ||
+    runnerBinding.status !== "ACTIVE" ||
+    !isRecord(repositoryRunnerBinding) ||
+    repositoryRunnerBinding.projectId !== prepared.projectId ||
+    repositoryRunnerBinding.repositoryId !== prepared.repositoryId ||
+    repositoryRunnerBinding.runnerId !== prepared.runnerId ||
+    repositoryRunnerBinding.status !== "ALLOWED" ||
+    !isRecord(membership) ||
+    membership.projectId !== prepared.projectId ||
+    membership.userId !== prepared.analystUserId ||
+    membership.status !== "ACTIVE" ||
+    membership.leftAt !== null ||
+    !isRecord(mapRoot) ||
+    mapRoot.projectId !== prepared.projectId ||
+    mapRoot.status !== "CURRENT" ||
+    typeof mapRoot.versionNumber !== "number" ||
+    !Number.isSafeInteger(mapRoot.versionNumber) ||
+    mapRoot.versionNumber < 0
+  ) {
+    return failAnalysisBindingState();
+  }
+
+  const baseCommitSha = repository.currentCommitSha;
+  const baseMapRootVersion = mapRoot.versionNumber;
+  if (mapVersion === null) {
+    if (baseMapRootVersion !== 0) return failAnalysisBindingState();
+    return Object.freeze({
+      projectId: prepared.projectId,
+      repositoryId: prepared.repositoryId,
+      runnerId: prepared.runnerId,
+      analystUserId: prepared.analystUserId,
+      baseCommitSha,
+      baseMapVersionId: null,
+      baseMapRootVersion: 0,
+      baseSourceDigest: null,
+    });
+  }
+
+  if (
+    !isRecord(mapVersion) ||
+    mapVersion.projectId !== prepared.projectId ||
+    mapVersion.repositoryId !== prepared.repositoryId ||
+    mapVersion.mapKind !== BASELINE_MAP_KIND ||
+    mapVersion.status !== "CURRENT" ||
+    !isSafeStoredIdentifier(mapVersion.mapVersionId) ||
+    !isSafeStoredIdentifier(mapVersion.baseCommitSha) ||
+    !isSafeStoredIdentifier(mapVersion.sourceDigest) ||
+    typeof mapVersion.versionNumber !== "number" ||
+    !Number.isSafeInteger(mapVersion.versionNumber) ||
+    mapVersion.versionNumber < 0 ||
+    mapVersion.baseCommitSha !== baseCommitSha ||
+    mapVersion.versionNumber !== baseMapRootVersion
+  ) {
+    return failAnalysisBindingState();
+  }
+
+  return Object.freeze({
+    projectId: prepared.projectId,
+    repositoryId: prepared.repositoryId,
+    runnerId: prepared.runnerId,
+    analystUserId: prepared.analystUserId,
+    baseCommitSha,
+    baseMapVersionId: mapVersion.mapVersionId,
+    baseMapRootVersion,
+    baseSourceDigest: mapVersion.sourceDigest,
+  });
+}
+
+function assertAnalysisBindingIssueRecord(
+  value: AnalysisBindingRecord,
+  prepared: PreparedAnalysisBindingIssue,
+  snapshot: AnalysisBindingSnapshot,
+): AnalysisBindingRecord {
+  if (
+    value.projectId !== prepared.projectId ||
+    value.repositoryId !== snapshot.repositoryId ||
+    value.runnerId !== snapshot.runnerId ||
+    value.analystUserId !== snapshot.analystUserId ||
+    value.analysisMode !== prepared.analysisMode ||
+    value.capabilities !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES ||
+    value.baseCommitSha !== snapshot.baseCommitSha ||
+    value.baseMapVersionId !== snapshot.baseMapVersionId ||
+    value.baseMapRootVersion !== snapshot.baseMapRootVersion ||
+    value.baseSourceDigest !== snapshot.baseSourceDigest ||
+    value.status !== INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS
+  ) {
+    return failAnalysisBindingInvariant();
+  }
+  return value;
+}
+
+function translateAnalysisBindingDatabaseError(error: unknown): never {
+  if (error instanceof BaselineDraftRepositoryError) throw error;
+  if (
+    isRecord(error) &&
+    readField(error, "code") === "P2002"
+  ) {
+    return failAnalysisBindingState();
+  }
+  if (
+    isRecord(error) &&
+    readField(error, "code") === "P2034"
+  ) {
+    return failVersion();
+  }
+  return failAnalysisBindingUnavailable();
+}
+
+export class AnalysisBindingRepository implements AnalysisBindingRepositoryPort {
+  private readonly client!: PrismaClient;
+  private readonly bindingIdFactory!: () => string;
+  private readonly now!: () => Date;
+  private readonly ttlMs!: number;
+
+  constructor(options: AnalysisBindingRepositoryOptions) {
+    if (
+      !isRecord(options) ||
+      typeof options.client !== "object" ||
+      options.client === null ||
+      (options.bindingIdFactory !== undefined &&
+        typeof options.bindingIdFactory !== "function") ||
+      (options.now !== undefined && typeof options.now !== "function") ||
+      (options.ttlMs !== undefined &&
+        (!Number.isSafeInteger(options.ttlMs) || options.ttlMs <= 0))
+    ) {
+      return failAnalysisBindingUnavailable();
+    }
+    this.client = options.client;
+    this.bindingIdFactory = options.bindingIdFactory ?? randomUUID;
+    this.now = options.now ?? (() => new Date());
+    this.ttlMs = options.ttlMs ?? INITIAL_ANALYSIS_BINDING_DEFAULT_TTL_MS;
+  }
+
+  async issue(
+    input: InitialAnalysisBindingIssueInput,
+  ): Promise<InitialAnalysisBindingRecord> {
+    const prepared = prepareAnalysisBindingIssue(input);
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const issuedAt = parseAnalysisBindingDate(this.now(), "issuedAt");
+          const expiresAt = new Date(issuedAt.getTime() + this.ttlMs);
+          if (
+            !Number.isFinite(expiresAt.getTime()) ||
+            expiresAt.getTime() <= issuedAt.getTime()
+          ) {
+            return failAnalysisBindingInvariant();
+          }
+          const snapshot = await readAnalysisBindingSnapshot(
+            transaction,
+            prepared,
+          );
+          const analysisBindingId = parseAnalysisBindingIdentifier(
+            this.bindingIdFactory(),
+            "analysisBindingId",
+          );
+          const row = await transaction.analysisBinding.create({
+            data: {
+              analysisBindingId,
+              projectId: prepared.projectId,
+              repositoryId: snapshot.repositoryId,
+              runnerId: snapshot.runnerId,
+              analystUserId: snapshot.analystUserId,
+              analysisMode: prepared.analysisMode,
+              capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES as unknown as Prisma.InputJsonValue,
+              baseCommitSha: snapshot.baseCommitSha,
+              baseMapVersionId: snapshot.baseMapVersionId,
+              baseMapRootVersion: snapshot.baseMapRootVersion,
+              baseSourceDigest: snapshot.baseSourceDigest,
+              status: INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS,
+              issuedAt,
+              expiresAt,
+              claimedAt: null,
+              version: 0,
+              createdAt: issuedAt,
+              updatedAt: issuedAt,
+            },
+            select: ANALYSIS_BINDING_SELECT,
+          });
+          const binding = toAnalysisBindingRecord(
+            row,
+            prepared.projectId,
+          );
+          return assertAnalysisBindingIssueRecord(binding, prepared, snapshot);
+        },
+        { isolationLevel: "Serializable" },
+      );
+    } catch (error: unknown) {
+      return translateAnalysisBindingDatabaseError(error);
+    }
+  }
+
+  async invalidate(
+    input: InitialAnalysisBindingInvalidationInput,
+  ): Promise<void> {
+    const prepared = prepareAnalysisBindingInvalidation(input);
+    try {
+      const updatedAt = parseAnalysisBindingDate(this.now(), "updatedAt");
+      await this.client.$transaction(
+        async (transaction) => {
+          await transaction.analysisBinding.updateMany({
+            where: {
+              projectId: prepared.projectId,
+              analysisBindingId: prepared.analysisBindingId,
+              status: INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS,
+            },
+            data: {
+              status: INITIAL_ANALYSIS_BINDING_REVOKED_STATUS,
+              version: { increment: 1 },
+              updatedAt,
+            },
+          });
+        },
+        { isolationLevel: "Serializable" },
+      );
+    } catch (error: unknown) {
+      return translateAnalysisBindingDatabaseError(error);
+    }
+  }
+
+  async read(
+    input: AnalysisBindingReadInput,
+  ): Promise<AnalysisBindingRecord | null> {
+    const prepared = prepareAnalysisBindingInvalidation(input);
+    try {
+      const row = await this.client.analysisBinding.findUnique({
+        where: {
+          projectId_analysisBindingId: {
+            projectId: prepared.projectId,
+            analysisBindingId: prepared.analysisBindingId,
+          },
+        },
+        select: ANALYSIS_BINDING_SELECT,
+      });
+      return row === null
+        ? null
+        : toAnalysisBindingRecord(row, prepared.projectId);
+    } catch (error: unknown) {
+      return translateAnalysisBindingDatabaseError(error);
+    }
+  }
+}
+
+export {
+  AnalysisBindingRepository as InitialAnalysisBindingRepository,
+};
+
+export function createAnalysisBindingRepository(
+  options: AnalysisBindingRepositoryOptions,
+): AnalysisBindingRepository {
+  return new AnalysisBindingRepository(options);
+}
+
+export const createInitialAnalysisBindingRepository =
+  createAnalysisBindingRepository;
 
 function readBindingText(value: unknown, field: string): string {
   return parseIdentifier(value, field);
@@ -681,10 +1661,31 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
     const createdAt = prepared.createdAt;
     const baselineDraftId = prepared.baselineDraftId;
     try {
-      const binding = await readCurrentBinding(transaction, prepared.projectId);
+      const binding = await readAnalysisBindingForDraft(
+        transaction,
+        prepared,
+        [INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS],
+        true,
+        createdAt,
+      );
+      const claimed = await transaction.analysisBinding.updateMany({
+        where: {
+          projectId: prepared.projectId,
+          analysisBindingId: prepared.analysisBindingId,
+          status: INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS,
+        },
+        data: {
+          status: INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS,
+          claimedAt: cloneDate(createdAt),
+          version: { increment: 1 },
+          updatedAt: cloneDate(createdAt),
+        },
+      });
+      if (claimed.count !== 1) return failState();
       const draft = await transaction.baselineDraft.create({ data: {
         baselineDraftId,
         projectId: prepared.projectId,
+        analysisBindingId: binding.analysisBindingId,
         repositoryId: binding.repositoryId,
         baseCommitSha: binding.baseCommitSha,
         baseMapVersionId: binding.baseMapVersionId,
@@ -708,6 +1709,9 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
       const current = await transaction.baselineDraft.findFirst({ where: { projectId: prepared.projectId, baselineDraftId: prepared.baselineDraftId }, select: DRAFT_SELECT });
       if (current === null) return failVersion();
       const currentRecord = toDraftRecord(current as unknown as Record<string, unknown>, prepared.projectId);
+      if (currentRecord.analysisBindingId !== prepared.analysisBindingId) {
+        return failAnalyst();
+      }
       const expectedStatus: BaselineDraftStatus = operation === "EDITED" ? "DRAFT" : operation === "SUBMITTED" ? "DRAFT" : "SUBMITTED";
       if (currentRecord.status !== expectedStatus) return failState();
       if (
@@ -716,6 +1720,14 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
       ) {
         return failAnalyst();
       }
+
+      await readAnalysisBindingForDraft(
+        transaction,
+        prepared,
+        [INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS],
+        operation !== "CONFIRMED",
+        this.now(),
+      );
 
       if (operation === "CONFIRMED") {
         assertBindingMatches(currentRecord, await readCurrentBinding(transaction, prepared.projectId));

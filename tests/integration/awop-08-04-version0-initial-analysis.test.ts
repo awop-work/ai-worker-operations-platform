@@ -13,6 +13,7 @@ import {
   INITIAL_ANALYSIS_PROJECT_OPERATION,
   INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
   INITIAL_ANALYSIS_RUNNER_OPERATION,
+  type InitialAnalysisBindingRecord,
 } from "@/src/control-server/analysis/initial-analysis.js";
 import {
   ProjectRepository,
@@ -553,7 +554,8 @@ class ProjectAuthorizationStub {
           projectId: "project-a",
           roleKey: "PROJECT_ADMIN",
           operationKey: INITIAL_ANALYSIS_PROJECT_OPERATION,
-          projectContext: { projectId: "project-a" },
+          projectContext: createProjectContext("project-a"),
+          userId: "admin-a",
         }
       : { outcome: "DENIED" };
   }
@@ -571,7 +573,8 @@ class RunnerAuthorizationStub {
           runnerId: "runner-a",
           operationKey: INITIAL_ANALYSIS_RUNNER_OPERATION,
           recordProjectId: "project-a",
-          projectContext: { projectId: "project-a" },
+          projectContext: createProjectContext("project-a"),
+          analystUserId: "analyst-a",
         }
       : { outcome: "DENIED" };
   }
@@ -582,6 +585,32 @@ class RunnerDelegationStub {
 
   async delegate(input: unknown): Promise<void> {
     this.calls.push(input);
+  }
+}
+
+class AnalysisBindingStub {
+  readonly binding: InitialAnalysisBindingRecord = {
+    analysisBindingId: "analysis-binding-a",
+    projectId: "project-a" as InitialAnalysisBindingRecord["projectId"],
+    repositoryId: "repository-a",
+    runnerId: "runner-a" as InitialAnalysisBindingRecord["runnerId"],
+    analystUserId: "analyst-a",
+    analysisMode: "INITIAL",
+    capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+    baseCommitSha: "commit-a",
+    baseMapVersionId: null,
+    baseMapRootVersion: 0,
+    baseSourceDigest: null,
+    status: "ACTIVE",
+    issuedAt: CREATED_AT,
+    expiresAt: new Date(CREATED_AT.getTime() + 30 * 60 * 1000),
+    version: 0,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  };
+
+  async issue(): Promise<InitialAnalysisBindingRecord> {
+    return this.binding;
   }
 }
 
@@ -647,10 +676,12 @@ test("initial analysis starts only after Project Admin authorization and delegat
   const projectAuthorization = new ProjectAuthorizationStub();
   const runnerAuthorization = new RunnerAuthorizationStub();
   const runnerDelegation = new RunnerDelegationStub();
+  const analysisBinding = new AnalysisBindingStub();
   const initialAnalysis = createInitialAnalysis({
     projectAuthorization,
     runnerAuthorization,
     runnerDelegation,
+    analysisBinding,
   });
 
   assert.equal(projectAuthorization.calls.length, 0);
@@ -678,8 +709,15 @@ test("initial analysis starts only after Project Admin authorization and delegat
     "projectId",
     "repositoryId",
     "runnerId",
+    "analystUserId",
+    "analysisBindingId",
     "analysisMode",
     "capabilities",
+    "baseCommitSha",
+    "baseMapVersionId",
+    "baseMapRootVersion",
+    "baseSourceDigest",
+    "expiresAt",
   ]);
 });
 
@@ -688,10 +726,12 @@ test("non-Project-Admin authorization cannot start initial analysis", async () =
   projectAuthorization.allowed = false;
   const runnerAuthorization = new RunnerAuthorizationStub();
   const runnerDelegation = new RunnerDelegationStub();
+  const analysisBinding = new AnalysisBindingStub();
   const initialAnalysis = createInitialAnalysis({
     projectAuthorization,
     runnerAuthorization,
     runnerDelegation,
+    analysisBinding,
   });
 
   const result = await initialAnalysis.start(startInput());

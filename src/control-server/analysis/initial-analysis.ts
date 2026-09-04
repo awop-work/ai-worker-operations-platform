@@ -4,6 +4,10 @@ import {
   type ProjectId,
   type RunnerId,
 } from "@/src/shared/contracts.js";
+import {
+  requireProjectContext,
+  type ProjectContext,
+} from "@/src/control-server/persistence/project-context.js";
 
 export const INITIAL_ANALYSIS_PROJECT_OPERATION =
   "PROJECT_SETTINGS_MANAGE" as const;
@@ -17,9 +21,63 @@ export const INITIAL_ANALYSIS_RUNNER_CAPABILITIES = Object.freeze([
 
 export const INITIAL_ANALYSIS_DENIED_OUTCOME = "DENIED" as const;
 export const INITIAL_ANALYSIS_STARTED_OUTCOME = "STARTED" as const;
+export const INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS = "ACTIVE" as const;
+export const INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS = "CLAIMED" as const;
+export const INITIAL_ANALYSIS_BINDING_EXPIRED_STATUS = "EXPIRED" as const;
+export const INITIAL_ANALYSIS_BINDING_REVOKED_STATUS = "REVOKED" as const;
+
+export type InitialAnalysisBindingStatus =
+  | typeof INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS
+  | typeof INITIAL_ANALYSIS_BINDING_CLAIMED_STATUS
+  | typeof INITIAL_ANALYSIS_BINDING_EXPIRED_STATUS
+  | typeof INITIAL_ANALYSIS_BINDING_REVOKED_STATUS;
 
 export type InitialAnalysisRunnerCapability =
   (typeof INITIAL_ANALYSIS_RUNNER_CAPABILITIES)[number];
+
+export type InitialAnalysisBindingRecord = Readonly<{
+  analysisBindingId: string;
+  projectId: ProjectId;
+  repositoryId: string;
+  runnerId: RunnerId;
+  analystUserId: string;
+  analysisMode: typeof INITIAL_ANALYSIS_MODE;
+  capabilities: readonly ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"];
+  baseCommitSha: string;
+  baseMapVersionId: string | null;
+  baseMapRootVersion: number;
+  baseSourceDigest: string | null;
+  status: InitialAnalysisBindingStatus;
+  issuedAt: Date;
+  expiresAt: Date;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}>;
+
+export type InitialAnalysisBindingIssueInput = Readonly<{
+  projectContext: ProjectContext;
+  projectId: ProjectId;
+  repositoryId: string;
+  runnerId: RunnerId;
+  analystUserId: string;
+  analysisMode: typeof INITIAL_ANALYSIS_MODE;
+  capabilities: readonly ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"];
+}>;
+
+export type InitialAnalysisBindingInvalidationInput = Readonly<{
+  projectContext: ProjectContext;
+  analysisBindingId: string;
+}>;
+
+export interface InitialAnalysisBindingPort {
+  issue(
+    input: InitialAnalysisBindingIssueInput,
+  ): InitialAnalysisBindingRecord | PromiseLike<InitialAnalysisBindingRecord>;
+  invalidate?(
+    input: InitialAnalysisBindingInvalidationInput,
+  ): void | PromiseLike<void>;
+}
 
 export type InitialAnalysisStartInput = Readonly<{
   session: unknown;
@@ -33,11 +91,18 @@ export type InitialAnalysisRunnerDelegationInput = Readonly<{
   projectId: ProjectId;
   repositoryId: string;
   runnerId: RunnerId;
+  analystUserId: string;
+  analysisBindingId: string;
   analysisMode: typeof INITIAL_ANALYSIS_MODE;
   capabilities: readonly [
     "REPOSITORY_READ",
     "MAP_DRAFT_SUBMIT",
   ];
+  baseCommitSha: string;
+  baseMapVersionId: string | null;
+  baseMapRootVersion: number;
+  baseSourceDigest: string | null;
+  expiresAt: Date;
 }>;
 
 export interface InitialAnalysisRunnerDelegationPort {
@@ -50,6 +115,8 @@ export type InitialAnalysisOptions = Readonly<{
   projectAuthorization: unknown;
   runnerAuthorization: unknown;
   runnerDelegation: unknown;
+  analysisBinding?: unknown;
+  analysisBindingRepository?: unknown;
 }>;
 
 export type InitialAnalysisDenied = Readonly<{
@@ -61,8 +128,15 @@ export type InitialAnalysisStarted = Readonly<{
   projectId: ProjectId;
   repositoryId: string;
   runnerId: RunnerId;
+  analystUserId: string;
+  analysisBindingId: string;
   analysisMode: typeof INITIAL_ANALYSIS_MODE;
   capabilities: readonly ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"];
+  baseCommitSha: string;
+  baseMapVersionId: string | null;
+  baseMapRootVersion: number;
+  baseSourceDigest: string | null;
+  expiresAt: Date;
 }>;
 
 export type InitialAnalysisStartResult =
@@ -71,6 +145,12 @@ export type InitialAnalysisStartResult =
 
 type AuthorizationPort = Readonly<{
   authorize(input: unknown): Promise<unknown>;
+}>;
+
+type AllowedProjectAuthorization = Readonly<{
+  projectContext: ProjectContext;
+  projectId: ProjectId;
+  userId: string;
 }>;
 
 type PreparedInput = Readonly<{
@@ -83,6 +163,7 @@ type PreparedInput = Readonly<{
 
 type AllowedRunnerAuthorization = Readonly<{
   runnerId: RunnerId;
+  analystUserId: string;
 }>;
 
 const START_INPUT_FIELDS = [
@@ -166,6 +247,16 @@ function isSafeIdentifier(value: unknown): value is string {
   );
 }
 
+function readDate(value: unknown): Date | null {
+  if (!(value instanceof Date)) return null;
+  try {
+    const timestamp = Date.prototype.getTime.call(value);
+    return Number.isFinite(timestamp) ? new Date(timestamp) : null;
+  } catch {
+    return null;
+  }
+}
+
 function readPreparedInput(value: unknown): PreparedInput | null {
   if (!isPlainRecord(value) || !hasOnlyDataProperties(value, START_INPUT_FIELDS)) {
     return null;
@@ -218,25 +309,52 @@ function isDelegationPort(
   }
 }
 
-function isAllowedProjectAuthorization(
+function isBindingPort(
+  value: unknown,
+): value is InitialAnalysisBindingPort {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    return typeof Reflect.get(value, "issue") === "function";
+  } catch {
+    return false;
+  }
+}
+
+function readAllowedProjectAuthorization(
   value: unknown,
   projectId: ProjectId,
-): boolean {
-  if (!isPlainRecord(value)) return false;
+): AllowedProjectAuthorization | null {
+  if (!isPlainRecord(value)) return null;
   if (
     readDataProperty(value, "outcome") !== "ALLOWED" ||
     readDataProperty(value, "projectId") !== projectId ||
     readDataProperty(value, "roleKey") !== "PROJECT_ADMIN" ||
     readDataProperty(value, "operationKey") !== INITIAL_ANALYSIS_PROJECT_OPERATION
   ) {
-    return false;
+    return null;
   }
 
   const projectContext = readDataProperty(value, "projectContext");
-  return (
-    isPlainRecord(projectContext) &&
-    readDataProperty(projectContext, "projectId") === projectId
-  );
+  let trustedProjectContext: ProjectContext;
+  try {
+    trustedProjectContext = requireProjectContext(projectContext);
+  } catch {
+    return null;
+  }
+  const userId = readDataProperty(value, "userId");
+  if (
+    trustedProjectContext.projectId !== projectId ||
+    !isSafeIdentifier(userId)
+  ) {
+    return null;
+  }
+  return Object.freeze({
+    projectContext: trustedProjectContext,
+    projectId,
+    userId,
+  });
 }
 
 function readAllowedRunnerAuthorization(
@@ -252,32 +370,143 @@ function readAllowedRunnerAuthorization(
     return null;
   }
 
-  const projectContext = readDataProperty(value, "projectContext");
-  if (
-    isPlainRecord(projectContext) &&
-    readDataProperty(projectContext, "projectId") === projectId
-  ) {
-    try {
-      return Object.freeze({
-        runnerId: parseRunnerId(readDataProperty(value, "runnerId")),
-      });
-    } catch {
-      return null;
+  const decisionProjectContextValue = readDataProperty(value, "projectContext");
+  let decisionProjectContext: ProjectContext;
+  try {
+    decisionProjectContext = requireProjectContext(decisionProjectContextValue);
+  } catch {
+    return null;
+  }
+  if (decisionProjectContext.projectId !== projectId) return null;
+
+  let runnerId: RunnerId;
+  try {
+    runnerId = parseRunnerId(readDataProperty(value, "runnerId"));
+  } catch {
+    return null;
+  }
+
+  const explicitAnalyst =
+    readDataProperty(value, "analystUserId") ??
+    readDataProperty(value, "ownerUserId");
+  let analystUserId = isSafeIdentifier(explicitAnalyst)
+    ? explicitAnalyst
+    : undefined;
+  const principal = readDataProperty(value, "principal");
+  if (analystUserId === undefined && isPlainRecord(principal)) {
+    const actorKind = readDataProperty(principal, "actorKind");
+    const actorId = readDataProperty(principal, "actorId");
+    if (actorKind === "USER" && isSafeIdentifier(actorId)) {
+      analystUserId = actorId;
     }
   }
-  return null;
+  if (analystUserId === undefined) return null;
+  return Object.freeze({ runnerId, analystUserId });
+}
+
+function readBindingRecord(
+  value: unknown,
+  projectId: ProjectId,
+  repositoryId: string,
+  runnerId: RunnerId,
+  analystUserId: string,
+): InitialAnalysisBindingRecord | null {
+  if (!isPlainRecord(value)) return null;
+  let bindingProjectId: ProjectId;
+  let bindingRunnerId: RunnerId;
+  try {
+    bindingProjectId = parseProjectId(readDataProperty(value, "projectId"));
+    bindingRunnerId = parseRunnerId(readDataProperty(value, "runnerId"));
+  } catch {
+    return null;
+  }
+  const analysisBindingId = readDataProperty(value, "analysisBindingId");
+  const bindingRepositoryId = readDataProperty(value, "repositoryId");
+  const bindingAnalystUserId = readDataProperty(value, "analystUserId");
+  const baseCommitSha = readDataProperty(value, "baseCommitSha");
+  const baseMapVersionId = readDataProperty(value, "baseMapVersionId");
+  const baseMapRootVersion = readDataProperty(value, "baseMapRootVersion");
+  const baseSourceDigest = readDataProperty(value, "baseSourceDigest");
+  const expiresAt = readDate(readDataProperty(value, "expiresAt"));
+  const issuedAt = readDate(readDataProperty(value, "issuedAt"));
+  const createdAt = readDate(readDataProperty(value, "createdAt"));
+  const updatedAt = readDate(readDataProperty(value, "updatedAt"));
+  const version = readDataProperty(value, "version");
+  if (
+    bindingProjectId !== projectId ||
+    bindingRepositoryId !== repositoryId ||
+    bindingRunnerId !== runnerId ||
+    bindingAnalystUserId !== analystUserId ||
+    !isSafeIdentifier(analysisBindingId) ||
+    readDataProperty(value, "analysisMode") !== INITIAL_ANALYSIS_MODE ||
+    readDataProperty(value, "status") !== INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS ||
+    !isSafeIdentifier(bindingRepositoryId) ||
+    !isSafeIdentifier(bindingAnalystUserId) ||
+    !isSafeIdentifier(baseCommitSha) ||
+    (baseMapVersionId !== null && !isSafeIdentifier(baseMapVersionId)) ||
+    typeof baseMapRootVersion !== "number" ||
+    !Number.isSafeInteger(baseMapRootVersion) ||
+    baseMapRootVersion < 0 ||
+    (baseSourceDigest !== null && !isSafeIdentifier(baseSourceDigest)) ||
+    (baseMapVersionId === null && baseSourceDigest !== null) ||
+    (baseMapVersionId !== null && baseSourceDigest === null) ||
+    issuedAt === null ||
+    expiresAt === null ||
+    (issuedAt !== null &&
+      expiresAt !== null &&
+      expiresAt.getTime() <= issuedAt.getTime()) ||
+    createdAt === null ||
+    updatedAt === null ||
+    typeof version !== "number" ||
+    !Number.isSafeInteger(version) ||
+    version < 0
+  ) {
+    return null;
+  }
+  const capabilities = readDataProperty(value, "capabilities");
+  if (
+    !Array.isArray(capabilities) ||
+    capabilities.length !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES.length ||
+    capabilities.some(
+      (capability, index) =>
+        capability !== INITIAL_ANALYSIS_RUNNER_CAPABILITIES[index],
+    )
+  ) {
+    return null;
+  }
+  return Object.freeze({
+    analysisBindingId,
+    projectId: bindingProjectId,
+    repositoryId: bindingRepositoryId,
+    runnerId: bindingRunnerId,
+    analystUserId: bindingAnalystUserId,
+    analysisMode: INITIAL_ANALYSIS_MODE,
+    capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+    baseCommitSha,
+    baseMapVersionId,
+    baseMapRootVersion,
+    baseSourceDigest,
+    status: INITIAL_ANALYSIS_BINDING_ACTIVE_STATUS,
+    issuedAt,
+    expiresAt,
+    version,
+    createdAt,
+    updatedAt,
+  });
 }
 
 export class InitialAnalysis {
   private readonly projectAuthorization: AuthorizationPort;
   private readonly runnerAuthorization: AuthorizationPort;
   private readonly runnerDelegation: InitialAnalysisRunnerDelegationPort;
+  private readonly analysisBinding: InitialAnalysisBindingPort;
 
   constructor(options: InitialAnalysisOptions) {
     if (
       !isAuthorizationPort(options.projectAuthorization) ||
       !isAuthorizationPort(options.runnerAuthorization) ||
-      !isDelegationPort(options.runnerDelegation)
+      !isDelegationPort(options.runnerDelegation) ||
+      !isBindingPort(options.analysisBindingRepository ?? options.analysisBinding)
     ) {
       throw new TypeError("Initial analysis dependencies are unavailable.");
     }
@@ -285,6 +514,8 @@ export class InitialAnalysis {
     this.projectAuthorization = options.projectAuthorization;
     this.runnerAuthorization = options.runnerAuthorization;
     this.runnerDelegation = options.runnerDelegation;
+    this.analysisBinding = (options.analysisBindingRepository ??
+      options.analysisBinding) as InitialAnalysisBindingPort;
   }
 
   async start(input: InitialAnalysisStartInput): Promise<InitialAnalysisStartResult> {
@@ -301,7 +532,11 @@ export class InitialAnalysis {
     } catch {
       return DENIED;
     }
-    if (!isAllowedProjectAuthorization(projectDecision, prepared.projectId)) {
+    const allowedProject = readAllowedProjectAuthorization(
+      projectDecision,
+      prepared.projectId,
+    );
+    if (allowedProject === null) {
       return DENIED;
     }
 
@@ -328,26 +563,73 @@ export class InitialAnalysis {
       return DENIED;
     }
 
+    let binding: InitialAnalysisBindingRecord;
+    try {
+      binding = await this.analysisBinding.issue({
+        projectContext: allowedProject.projectContext,
+        projectId: allowedProject.projectId,
+        repositoryId: prepared.repositoryId,
+        runnerId: authorizedRunner.runnerId,
+        analystUserId: authorizedRunner.analystUserId,
+        analysisMode: INITIAL_ANALYSIS_MODE,
+        capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+      });
+    } catch {
+      return DENIED;
+    }
+    const trustedBinding = readBindingRecord(
+      binding,
+      prepared.projectId,
+      prepared.repositoryId,
+      authorizedRunner.runnerId,
+      authorizedRunner.analystUserId,
+    );
+    if (trustedBinding === null) return DENIED;
+
     const delegation: InitialAnalysisRunnerDelegationInput = Object.freeze({
-      projectId: prepared.projectId,
-      repositoryId: prepared.repositoryId,
-      runnerId: authorizedRunner.runnerId,
-      analysisMode: INITIAL_ANALYSIS_MODE,
-      capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+      projectId: trustedBinding.projectId,
+      repositoryId: trustedBinding.repositoryId,
+      runnerId: trustedBinding.runnerId,
+      analystUserId: trustedBinding.analystUserId,
+      analysisBindingId: trustedBinding.analysisBindingId,
+      analysisMode: trustedBinding.analysisMode,
+      capabilities: trustedBinding.capabilities,
+      baseCommitSha: trustedBinding.baseCommitSha,
+      baseMapVersionId: trustedBinding.baseMapVersionId,
+      baseMapRootVersion: trustedBinding.baseMapRootVersion,
+      baseSourceDigest: trustedBinding.baseSourceDigest,
+      expiresAt: new Date(trustedBinding.expiresAt.getTime()),
     });
     try {
       await this.runnerDelegation.delegate(delegation);
     } catch {
+      if (typeof this.analysisBinding.invalidate === "function") {
+        try {
+          await this.analysisBinding.invalidate({
+            projectContext: allowedProject.projectContext,
+            analysisBindingId: trustedBinding.analysisBindingId,
+          });
+        } catch {
+          // A failed delegation remains denied even if invalidation is unavailable.
+        }
+      }
       return DENIED;
     }
 
     return Object.freeze({
       outcome: INITIAL_ANALYSIS_STARTED_OUTCOME,
-      projectId: prepared.projectId,
-      repositoryId: prepared.repositoryId,
-      runnerId: authorizedRunner.runnerId,
-      analysisMode: INITIAL_ANALYSIS_MODE,
-      capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+      projectId: trustedBinding.projectId,
+      repositoryId: trustedBinding.repositoryId,
+      runnerId: trustedBinding.runnerId,
+      analystUserId: trustedBinding.analystUserId,
+      analysisBindingId: trustedBinding.analysisBindingId,
+      analysisMode: trustedBinding.analysisMode,
+      capabilities: trustedBinding.capabilities,
+      baseCommitSha: trustedBinding.baseCommitSha,
+      baseMapVersionId: trustedBinding.baseMapVersionId,
+      baseMapRootVersion: trustedBinding.baseMapRootVersion,
+      baseSourceDigest: trustedBinding.baseSourceDigest,
+      expiresAt: new Date(trustedBinding.expiresAt.getTime()),
     });
   }
 }

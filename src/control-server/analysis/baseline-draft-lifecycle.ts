@@ -72,10 +72,12 @@ type BaseInput = Readonly<{
   session: unknown;
   projectId: unknown;
   baselineDraftId: unknown;
+  analysisBindingId: unknown;
   reason?: unknown;
   auditEvent: unknown;
 }>;
 export type BaselineDraftSaveInput = BaseInput & Readonly<{ content: unknown }>;
+export type BaselineDraftClaimInput = BaselineDraftSaveInput;
 export type BaselineDraftEditInput = BaseInput & Readonly<{ expectedVersion: unknown; content: unknown }>;
 export type BaselineDraftSubmitInput = BaseInput & Readonly<{ expectedVersion: unknown }>;
 export type BaselineDraftConfirmInput = BaseInput & Readonly<{ expectedVersion: unknown }>;
@@ -92,9 +94,9 @@ type AllowedAuthorization = Readonly<{
   operationKey: typeof BASELINE_DRAFT_READ_OPERATION | typeof BASELINE_DRAFT_CONFIRM_OPERATION;
 }>;
 
-const SAVE_FIELDS = new Set(["session", "projectId", "baselineDraftId", "content", "reason", "auditEvent"]);
-const EDIT_FIELDS = new Set(["session", "projectId", "baselineDraftId", "content", "expectedVersion", "reason", "auditEvent"]);
-const TRANSITION_FIELDS = new Set(["session", "projectId", "baselineDraftId", "expectedVersion", "reason", "auditEvent"]);
+const SAVE_FIELDS = new Set(["session", "projectId", "baselineDraftId", "analysisBindingId", "content", "reason", "auditEvent"]);
+const EDIT_FIELDS = new Set(["session", "projectId", "baselineDraftId", "analysisBindingId", "content", "expectedVersion", "reason", "auditEvent"]);
+const TRANSITION_FIELDS = new Set(["session", "projectId", "baselineDraftId", "analysisBindingId", "expectedVersion", "reason", "auditEvent"]);
 const READ_FIELDS = new Set(["session", "projectId", "baselineDraftId"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -151,9 +153,15 @@ export class BaselineDraftLifecycle {
     const value = readInput(input, SAVE_FIELDS);
     const allowed = await this.authorize(value, BASELINE_DRAFT_READ_OPERATION);
     if (allowed.roleKey === "VIEWER") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
+    const draftId = identifier(readField(value, "baselineDraftId"));
+    const analysisBindingId = identifier(readField(value, "analysisBindingId"));
     try {
-      return await this.dependencies.repository.create({ projectContext: allowed.projectContext, baselineDraftId: identifier(readField(value, "baselineDraftId")), actorUserId: allowed.userId, content: readField(value, "content"), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, identifier(readField(value, "baselineDraftId"))) });
+      return await this.dependencies.repository.create({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, content: readField(value, "content"), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) });
     } catch (error: unknown) { return mapRepositoryError(error); }
+  }
+
+  async claim(input: BaselineDraftClaimInput): Promise<BaselineDraftLifecycleResult> {
+    return this.save(input);
   }
 
   async edit(input: BaselineDraftEditInput): Promise<BaselineDraftLifecycleResult> {
@@ -161,7 +169,8 @@ export class BaselineDraftLifecycle {
     const allowed = await this.authorize(value, BASELINE_DRAFT_READ_OPERATION);
     if (allowed.roleKey === "VIEWER") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
     const draftId = identifier(readField(value, "baselineDraftId"));
-    try { return await this.dependencies.repository.edit({ projectContext: allowed.projectContext, baselineDraftId: draftId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), content: readField(value, "content"), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
+    const analysisBindingId = identifier(readField(value, "analysisBindingId"));
+    try { return await this.dependencies.repository.edit({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), content: readField(value, "content"), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
   async submit(input: BaselineDraftSubmitInput): Promise<BaselineDraftLifecycleResult> {
@@ -169,7 +178,8 @@ export class BaselineDraftLifecycle {
     const allowed = await this.authorize(value, BASELINE_DRAFT_READ_OPERATION);
     if (allowed.roleKey === "VIEWER") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
     const draftId = identifier(readField(value, "baselineDraftId"));
-    try { return await this.dependencies.repository.submit({ projectContext: allowed.projectContext, baselineDraftId: draftId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
+    const analysisBindingId = identifier(readField(value, "analysisBindingId"));
+    try { return await this.dependencies.repository.submit({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
   async confirm(input: BaselineDraftConfirmInput): Promise<BaselineDraftLifecycleResult> {
@@ -177,7 +187,8 @@ export class BaselineDraftLifecycle {
     const allowed = await this.authorize(value, BASELINE_DRAFT_CONFIRM_OPERATION);
     if (allowed.roleKey !== "PROJECT_ADMIN") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
     const draftId = identifier(readField(value, "baselineDraftId"));
-    try { return await this.dependencies.repository.confirm({ projectContext: allowed.projectContext, baselineDraftId: draftId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
+    const analysisBindingId = identifier(readField(value, "analysisBindingId"));
+    try { return await this.dependencies.repository.confirm({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
   async read(input: BaselineDraftReadInput): Promise<BaselineDraftRecord | null> {

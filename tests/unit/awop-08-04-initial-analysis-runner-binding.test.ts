@@ -6,21 +6,32 @@ import {
   INITIAL_ANALYSIS_PROJECT_OPERATION,
   INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
   INITIAL_ANALYSIS_RUNNER_OPERATION,
+  type InitialAnalysisBindingRecord,
   type InitialAnalysisStartInput,
 } from "@/src/control-server/analysis/initial-analysis.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
+import { parseProjectId, parseRunnerId } from "@/src/shared/contracts.js";
 
 const PROJECT_ID = "project-a";
 const REPOSITORY_ID = "repository-a";
 const RUNNER_A = "runner-a";
 const RUNNER_B = "runner-b";
+const ANALYST_A = "analyst-a";
+const ANALYSIS_BINDING_ID = "analysis-binding-a";
+const projectContext = createProjectContext(PROJECT_ID);
+const parsedProjectId = parseProjectId(PROJECT_ID);
+const parsedRunnerA = parseRunnerId(RUNNER_A);
+const issuedAt = new Date("2026-09-03T00:00:00.000Z");
+const expiresAt = new Date("2026-09-03T00:30:00.000Z");
 
 class ProjectAuthorizationStub {
   allowed: unknown = {
     outcome: "ALLOWED",
-    projectId: PROJECT_ID,
+    projectId: parsedProjectId,
     roleKey: "PROJECT_ADMIN",
     operationKey: INITIAL_ANALYSIS_PROJECT_OPERATION,
-    projectContext: { projectId: PROJECT_ID },
+    projectContext,
+    userId: "admin-a",
   };
   readonly calls: unknown[] = [];
 
@@ -33,10 +44,11 @@ class ProjectAuthorizationStub {
 class RunnerAuthorizationStub {
   allowed: unknown = {
     outcome: "ALLOWED",
-    runnerId: RUNNER_A,
+    runnerId: parsedRunnerA,
     operationKey: INITIAL_ANALYSIS_RUNNER_OPERATION,
     recordProjectId: PROJECT_ID,
-    projectContext: { projectId: PROJECT_ID },
+    projectContext,
+    analystUserId: ANALYST_A,
   };
   readonly calls: unknown[] = [];
 
@@ -48,9 +60,44 @@ class RunnerAuthorizationStub {
 
 class RunnerDelegationStub {
   readonly calls: unknown[] = [];
+  fail = false;
 
   async delegate(input: unknown): Promise<void> {
+    if (this.fail) throw new Error("delegation failed");
     this.calls.push(input);
+  }
+}
+
+class AnalysisBindingStub {
+  readonly calls: unknown[] = [];
+  readonly invalidateCalls: unknown[] = [];
+  binding: unknown = {
+    analysisBindingId: ANALYSIS_BINDING_ID,
+    projectId: parsedProjectId,
+    repositoryId: REPOSITORY_ID,
+    runnerId: parsedRunnerA,
+    analystUserId: ANALYST_A,
+    analysisMode: "INITIAL",
+    capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+    baseCommitSha: "commit-a",
+    baseMapVersionId: null,
+    baseMapRootVersion: 0,
+    baseSourceDigest: null,
+    status: "ACTIVE",
+    issuedAt,
+    expiresAt,
+    version: 0,
+    createdAt: issuedAt,
+    updatedAt: issuedAt,
+  } satisfies InitialAnalysisBindingRecord;
+
+  async issue(input: unknown): Promise<unknown> {
+    this.calls.push(input);
+    return this.binding;
+  }
+
+  async invalidate(input: unknown): Promise<void> {
+    this.invalidateCalls.push(input);
   }
 }
 
@@ -68,25 +115,29 @@ function fixture(): {
   projectAuthorization: ProjectAuthorizationStub;
   runnerAuthorization: RunnerAuthorizationStub;
   runnerDelegation: RunnerDelegationStub;
+  analysisBinding: AnalysisBindingStub;
   initialAnalysis: ReturnType<typeof createInitialAnalysis>;
 } {
   const projectAuthorization = new ProjectAuthorizationStub();
   const runnerAuthorization = new RunnerAuthorizationStub();
   const runnerDelegation = new RunnerDelegationStub();
+  const analysisBinding = new AnalysisBindingStub();
   return {
     projectAuthorization,
     runnerAuthorization,
     runnerDelegation,
+    analysisBinding,
     initialAnalysis: createInitialAnalysis({
       projectAuthorization,
       runnerAuthorization,
       runnerDelegation,
+      analysisBinding,
     }),
   };
 }
 
-test("delegates only to the runner returned by the server-owned authorization decision", async () => {
-  const { initialAnalysis, runnerDelegation } = fixture();
+test("delegates through one server-owned binding with its fixed snapshot", async () => {
+  const { initialAnalysis, runnerDelegation, analysisBinding } = fixture();
 
   const result = await initialAnalysis.start(startInput(RUNNER_A));
 
@@ -95,6 +146,22 @@ test("delegates only to the runner returned by the server-owned authorization de
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
     runnerId: RUNNER_A,
+    analystUserId: ANALYST_A,
+    analysisBindingId: ANALYSIS_BINDING_ID,
+    analysisMode: "INITIAL",
+    capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+    baseCommitSha: "commit-a",
+    baseMapVersionId: null,
+    baseMapRootVersion: 0,
+    baseSourceDigest: null,
+    expiresAt,
+  });
+  assert.deepEqual(analysisBinding.calls[0], {
+    projectContext,
+    projectId: PROJECT_ID,
+    repositoryId: REPOSITORY_ID,
+    runnerId: RUNNER_A,
+    analystUserId: ANALYST_A,
     analysisMode: "INITIAL",
     capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
   });
@@ -103,8 +170,15 @@ test("delegates only to the runner returned by the server-owned authorization de
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
     runnerId: RUNNER_A,
+    analystUserId: ANALYST_A,
+    analysisBindingId: ANALYSIS_BINDING_ID,
     analysisMode: "INITIAL",
     capabilities: INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
+    baseCommitSha: "commit-a",
+    baseMapVersionId: null,
+    baseMapRootVersion: 0,
+    baseSourceDigest: null,
+    expiresAt,
   });
 });
 
@@ -124,14 +198,16 @@ test("rejects a missing or malformed server-owned runner binding", async () => {
       outcome: "ALLOWED",
       operationKey: INITIAL_ANALYSIS_RUNNER_OPERATION,
       recordProjectId: PROJECT_ID,
-      projectContext: { projectId: PROJECT_ID },
+      projectContext,
+      analystUserId: ANALYST_A,
     },
     {
       outcome: "ALLOWED",
       runnerId: "runner with whitespace",
       operationKey: INITIAL_ANALYSIS_RUNNER_OPERATION,
       recordProjectId: PROJECT_ID,
-      projectContext: { projectId: PROJECT_ID },
+      projectContext,
+      analystUserId: ANALYST_A,
     },
   ]) {
     const { initialAnalysis, runnerAuthorization, runnerDelegation } = fixture();
@@ -142,6 +218,38 @@ test("rejects a missing or malformed server-owned runner binding", async () => {
     });
     assert.equal(runnerDelegation.calls.length, 0);
   }
+});
+
+test("rejects a missing or mismatched binding without delegation", async () => {
+  for (const binding of [
+    undefined,
+    {
+      ...(new AnalysisBindingStub().binding as Record<string, unknown>),
+      repositoryId: "repository-b",
+    },
+  ]) {
+    const { initialAnalysis, analysisBinding, runnerDelegation } = fixture();
+    analysisBinding.binding = binding;
+
+    assert.deepEqual(await initialAnalysis.start(startInput(RUNNER_A)), {
+      outcome: "DENIED",
+    });
+    assert.equal(runnerDelegation.calls.length, 0);
+  }
+});
+
+test("revokes the active binding when delegation fails", async () => {
+  const { initialAnalysis, runnerDelegation, analysisBinding } = fixture();
+  runnerDelegation.fail = true;
+
+  assert.deepEqual(await initialAnalysis.start(startInput(RUNNER_A)), {
+    outcome: "DENIED",
+  });
+  assert.equal(analysisBinding.invalidateCalls.length, 1);
+  assert.deepEqual(analysisBinding.invalidateCalls[0], {
+    projectContext,
+    analysisBindingId: ANALYSIS_BINDING_ID,
+  });
 });
 
 test("keeps Project Admin and read-only capability boundaries in the positive path", async () => {

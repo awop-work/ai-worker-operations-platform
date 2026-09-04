@@ -43,7 +43,7 @@ function auditEvent(
 
 function draft(status: BaselineDraftRecord["status"] = "DRAFT", version = 0): BaselineDraftRecord {
   return {
-    baselineDraftId: "draft-a", projectId: "project-a", repositoryId: "repository-a", baseCommitSha: "commit-a", baseMapVersionId: null, baseMapRootVersion: 0, baseSourceDigest: null,
+    baselineDraftId: "draft-a", projectId: "project-a", analysisBindingId: "binding-a", repositoryId: "repository-a", baseCommitSha: "commit-a", baseMapVersionId: null, baseMapRootVersion: 0, baseSourceDigest: null,
     content: { displayName: "Initial" }, status, version,
     createdByUserId: "member-a", updatedByUserId: "member-a", submittedByUserId: status === "SUBMITTED" || status === "CONFIRMED" ? "member-a" : null,
     confirmedByUserId: status === "CONFIRMED" ? "admin-a" : null, submittedAt: status === "DRAFT" ? null : now, confirmedAt: status === "CONFIRMED" ? now : null,
@@ -53,6 +53,7 @@ function draft(status: BaselineDraftRecord["status"] = "DRAFT", version = 0): Ba
 
 class FakeRepository implements BaselineDraftRepositoryPort {
   readonly calls: string[] = [];
+  readonly bindingIds: unknown[] = [];
   current = draft();
   private historyRecord(action: BaselineDraftHistoryRecord["action"], version: number): BaselineDraftHistoryRecord {
     return { baselineDraftHistoryId: `history-${version}`, projectId: "project-a", baselineDraftId: "draft-a", actorUserId: "member-a", action, beforeStatus: null, afterStatus: "DRAFT", beforeContent: null, afterContent: this.current.content, reason: null, draftVersion: version, createdAt: now };
@@ -65,10 +66,10 @@ class FakeRepository implements BaselineDraftRepositoryPort {
     this.current = { ...before, status: nextStatus, version: before.version + 1, updatedAt: now };
     return { draft: this.current, history: { baselineDraftHistoryId: `history-${this.current.version}`, projectId: "project-a", baselineDraftId: "draft-a", actorUserId: "member-a", action: action === "edit" ? "EDITED" : action === "submit" ? "SUBMITTED" : "CONFIRMED", beforeStatus: before.status, afterStatus: this.current.status, beforeContent: before.content, afterContent: this.current.content, reason: null, draftVersion: this.current.version, createdAt: now } };
   }
-  async create(): Promise<BaselineDraftMutationResult> { this.calls.push("create"); return { draft: this.current, history: this.historyRecord("CREATED", 0) }; }
-  async edit(input: { expectedVersion: unknown }): Promise<BaselineDraftMutationResult> { return this.mutation("edit", input.expectedVersion); }
-  async submit(input: { expectedVersion: unknown }): Promise<BaselineDraftMutationResult> { return this.mutation("submit", input.expectedVersion); }
-  async confirm(input: { expectedVersion: unknown }): Promise<BaselineDraftMutationResult> { return this.mutation("confirm", input.expectedVersion); }
+  async create(input: { analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.calls.push("create"); this.bindingIds.push(input.analysisBindingId); return { draft: this.current, history: this.historyRecord("CREATED", 0) }; }
+  async edit(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("edit", input.expectedVersion); }
+  async submit(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("submit", input.expectedVersion); }
+  async confirm(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("confirm", input.expectedVersion); }
   async read(): Promise<BaselineDraftRecord> { return this.current; }
   async history(): Promise<readonly never[]> { return []; }
 }
@@ -86,8 +87,9 @@ function baseInput(): {
   session: { sessionId: string };
   projectId: string;
   baselineDraftId: string;
+  analysisBindingId: string;
 } {
-  return { session: { sessionId: "session-a" }, projectId: "project-a", baselineDraftId: "draft-a" };
+  return { session: { sessionId: "session-a" }, projectId: "project-a", baselineDraftId: "draft-a", analysisBindingId: "binding-a" };
 }
 
 test("Draft lifecycle authorizes each operation and keeps confirmation Admin-only", async () => {
@@ -103,6 +105,7 @@ test("Draft lifecycle authorizes each operation and keeps confirmation Admin-onl
 
   assert.equal(confirmed.draft.status, "CONFIRMED");
   assert.deepEqual(repository.calls, ["create", "edit", "submit", "confirm"]);
+  assert.deepEqual(repository.bindingIds, ["binding-a", "binding-a", "binding-a", "binding-a"]);
   assert.deepEqual(authorization.calls.map((call) => (call as { operationKey: string }).operationKey), [
     "PROJECT_VIEW", "PROJECT_VIEW", "PROJECT_VIEW", BASELINE_DRAFT_CONFIRM_OPERATION,
   ]);
