@@ -1,6 +1,6 @@
 # AWOP-10-18: Repository構成と保守性の整理
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：なし（開発運用・Repository衛生）
@@ -55,6 +55,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | DONE |
 | [AWOP-10-18-C3-F4-R1](./AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md) | import-only Test entrypointの整理 | 1 | DONE |
+| [AWOP-10-18-C3-R1](./AWOP-10-18-C3-R1-large-file-reassessment.md) | 残存肥大Fileの再監査 | 1.5 | IN_PROGRESS |
 
 ## Coordinator実行記録
 
@@ -82,3 +83,4 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - F4-R1後の最終統合Gate：削除・rename・3 target設定適用後の`npm run check`（file-size warnings 2、既存Lint warning 1、全972 Test 817 pass・155既存Skip・0 fail、`build:web`成功）と`git diff --check`が成功した。既存のEdge Runtime `node:crypto` warningおよびDedicated DBのSkipは変更対象外・既存条件による。
 - C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、C2および`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 - C3の分割候補は、Source挙動・公開Contract・Security境界を変えない最小ScopeでF1〜F3を先行Dispatchし、F4はSource分割後に再評価する。
+- 利用者追加Scope：F1〜F4-R1後も肥大Fileが残るため、`AWOP-10-18-C3-R1`で追跡Text File全体の再計測と責務監査を先行する。実装は監査後の別Follow-upへ分離し、完了まで親Ticketを`IN_PROGRESS`とする。
