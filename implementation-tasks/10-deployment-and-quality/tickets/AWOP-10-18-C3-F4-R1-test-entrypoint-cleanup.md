@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-F4-R1: import-only Test entrypointの整理
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P2
 - 見積もり：1人日
 - 親チケット：AWOP-10-18
