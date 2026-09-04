@@ -19,7 +19,12 @@ C3監査で1,000行超の分割候補と判定した6つのTestを、fixture、s
 - `tests/unit/agent-macos-d3-host-runner.test.ts`
 - `tests/integration/awop-02-03-role-permission.test.ts`
 - `tests/unit/awop-05-05-transport-session.test.ts`
-- 上記6 Testから抽出する新規Test／fixture Module（各対象Testの所属Directoryに直接対応するFileのみ）
+- `tests/unit/awop-05-03-credential-lifecycle/`
+- `tests/integration/awop-02-05-invite-lifecycle/`
+- `tests/integration/awop-03-01-request-api/`
+- `tests/unit/agent-macos-d3-host-runner/`
+- `tests/integration/awop-02-03-role-permission/`
+- `tests/unit/awop-05-05-transport-session/`
 - `implementation-tasks/summaries/AWOP-10-18-C3-F4/`
 
 ## 対象
