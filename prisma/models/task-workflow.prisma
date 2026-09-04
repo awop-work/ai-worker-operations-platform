@@ -72,6 +72,7 @@ model Task {
   artifacts     ArtifactMetadata[]   @relation("TaskArtifacts")
   evidence      Evidence[]           @relation("TaskEvidence")
   auditEvents   AuditEvent[]         @relation("TaskAuditEvents")
+  conflictDecisions ConflictDecision[] @relation("TaskConflictDecisions")
 
   @@unique([projectId, taskId])
   @@index([projectId, displayState, createdAt])

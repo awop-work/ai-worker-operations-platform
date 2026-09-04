@@ -12,6 +12,14 @@
 | AWOP-07-02 | [READとWRITEの機械判定](./tickets/AWOP-07-02.md) | 12 | AWOP-07-01、AWOP-08-03 |
 | AWOP-07-03 | [判定結果、理由、適用](./tickets/AWOP-07-03.md) | 10 | AWOP-07-02 |
 
+### AWOP-07-03 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-07-03-C0 | [Conflict Decision結果と永続化](./tickets/AWOP-07-03-C0-decision-result-persistence.md) | 4 | AWOP-07-02 | DONE |
+| AWOP-07-03-C1 | [Conflict Decision条件付き適用](./tickets/AWOP-07-03-C1-stale-decision-apply.md) | 3 | C0 | DONE |
+| AWOP-07-03-C2 | [Eligibility向けConflict契約試験](./tickets/AWOP-07-03-C2-eligibility-contract-tests.md) | 3 | C0、C1 | DONE |
+
 ## PR #77再レビュー追補（2026-09-04）
 
 | Ticket | 内容 | 依存 | 状態 |

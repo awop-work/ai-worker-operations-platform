@@ -1,0 +1,431 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+
+import {
+  validateConflictDecisionWithSnapshot,
+  type ConflictDecision,
+  type ConflictDecisionResult,
+} from "@/src/control-server/conflict/conflict-decision.js";
+import type { ConflictSnapshot } from "@/src/control-server/conflict/conflict-snapshot.js";
+import {
+  assertProjectContext,
+  requireProjectContext,
+  type ProjectContext,
+} from "./project-context.js";
+import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/shared/contracts.js";
+
+export const CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE =
+  "CONFLICT_DECISION_REPOSITORY_INPUT_INVALID" as const;
+export const CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE =
+  "CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION" as const;
+export const CONFLICT_DECISION_REPOSITORY_STORE_UNAVAILABLE_CODE =
+  "CONFLICT_DECISION_REPOSITORY_STORE_UNAVAILABLE" as const;
+export const CONFLICT_DECISION_REPOSITORY_INVARIANT_VIOLATION_CODE =
+  "CONFLICT_DECISION_REPOSITORY_INVARIANT_VIOLATION" as const;
+
+export type ConflictDecisionRepositoryErrorCode =
+  | typeof CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE
+  | typeof CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE
+  | typeof CONFLICT_DECISION_REPOSITORY_STORE_UNAVAILABLE_CODE
+  | typeof CONFLICT_DECISION_REPOSITORY_INVARIANT_VIOLATION_CODE;
+
+export type ConflictDecisionRepositoryField =
+  | "projectContext"
+  | "decision"
+  | "inputSnapshot"
+  | "restoreGeneration"
+  | "conflictDecisionId"
+  | "taskId"
+  | "result";
+
+const ERROR_MESSAGES: Readonly<Record<ConflictDecisionRepositoryErrorCode, string>> = {
+  [CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE]: "Invalid Conflict Decision repository input.",
+  [CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE]: "Conflict Decision project scope rejected.",
+  [CONFLICT_DECISION_REPOSITORY_STORE_UNAVAILABLE_CODE]: "Conflict Decision repository is unavailable.",
+  [CONFLICT_DECISION_REPOSITORY_INVARIANT_VIOLATION_CODE]: "Conflict Decision persistence invariant violated.",
+};
+
+export class ConflictDecisionRepositoryError extends Error {
+  constructor(
+    readonly code: ConflictDecisionRepositoryErrorCode,
+    readonly field?: ConflictDecisionRepositoryField,
+  ) {
+    super(
+      code === CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE && field !== undefined
+        ? `Invalid Conflict Decision repository input field: ${field}`
+        : ERROR_MESSAGES[code],
+    );
+    this.name = "ConflictDecisionRepositoryError";
+  }
+}
+
+export type ConflictDecisionCreateInput = Readonly<{
+  projectContext: unknown;
+  decision?: unknown;
+  conflictDecision?: unknown;
+  inputSnapshot?: unknown;
+  snapshot?: unknown;
+  restoreGeneration?: unknown;
+  [key: string]: unknown;
+}>;
+
+export type ConflictDecisionReadInput = Readonly<{
+  projectContext: unknown;
+  conflictDecisionId: unknown;
+}>;
+
+export type ConflictDecisionListInput = Readonly<{
+  projectContext: unknown;
+  taskId?: unknown;
+  result?: unknown;
+}>;
+
+export type ConflictDecisionRecord = Readonly<
+  ConflictDecision & {
+    taskId: TaskId;
+    inputSnapshot: ConflictSnapshot;
+    restoreGeneration: bigint;
+    createdAt: Date;
+    updatedAt: Date;
+  }
+>;
+
+export interface ConflictDecisionRepositoryPort {
+  create(input: ConflictDecisionCreateInput): Promise<ConflictDecisionRecord>;
+  read(input: ConflictDecisionReadInput): Promise<ConflictDecisionRecord | null>;
+  list(input: ConflictDecisionListInput): Promise<readonly ConflictDecisionRecord[]>;
+  findBySnapshot(input: Readonly<{ projectContext: unknown; inputSnapshotId: unknown }>): Promise<ConflictDecisionRecord | null>;
+}
+
+type TransactionRunner = <T>(operation: (transaction: Prisma.TransactionClient) => Promise<T>) => Promise<T>;
+type DecisionRow = Readonly<{
+  conflictDecisionId: string;
+  projectId: string;
+  taskId: string;
+  schemaVersion: number;
+  result: string;
+  reason: string;
+  releaseCondition: string;
+  evidence: unknown;
+  conflictingTaskIds: unknown;
+  targetNodeIds: unknown;
+  decidedBy: string;
+  decidedAt: Date;
+  inputSnapshotId: string;
+  inputSnapshotHash: string;
+  inputSnapshot: unknown;
+  restoreGeneration: bigint;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}>;
+type DecisionCreateData = Readonly<Record<string, unknown>>;
+type DecisionWhere = Readonly<Record<string, unknown>>;
+type DecisionClient = {
+  conflictDecision: {
+    create(input: { data: DecisionCreateData }): Promise<DecisionRow>;
+    findUnique(input: { where: DecisionWhere }): Promise<DecisionRow | null>;
+    findMany(input: { where: DecisionWhere; orderBy: unknown }): Promise<readonly DecisionRow[]>;
+  };
+};
+
+function decisionClient(transaction: Prisma.TransactionClient): DecisionClient {
+  return transaction as unknown as DecisionClient;
+}
+
+function failInput(field?: ConflictDecisionRepositoryField): never {
+  throw new ConflictDecisionRepositoryError(CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE, field);
+}
+
+function failScope(): never {
+  throw new ConflictDecisionRepositoryError(CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE);
+}
+
+function failStore(): never {
+  throw new ConflictDecisionRepositoryError(CONFLICT_DECISION_REPOSITORY_STORE_UNAVAILABLE_CODE);
+}
+
+function failInvariant(): never {
+  throw new ConflictDecisionRepositoryError(CONFLICT_DECISION_REPOSITORY_INVARIANT_VIOLATION_CODE);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function opaque(value: unknown, field: ConflictDecisionRepositoryField): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    /\s|[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    return failInput(field);
+  }
+  return value;
+}
+
+function projectContext(value: unknown): ProjectContext {
+  try {
+    return requireProjectContext(value);
+  } catch {
+    return failScope();
+  }
+}
+
+function readProjectId(context: unknown): ProjectId {
+  try {
+    return projectContext(context).projectId;
+  } catch (error: unknown) {
+    if (error instanceof ConflictDecisionRepositoryError) throw error;
+    return failScope();
+  }
+}
+
+function restoreGeneration(value: unknown): bigint {
+  if (typeof value === "bigint" && value >= 0n) return value;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  if (typeof value === "string" && /^[0-9]+$/u.test(value)) {
+    try {
+      return BigInt(value);
+    } catch {
+      return failInput("restoreGeneration");
+    }
+  }
+  return failInput("restoreGeneration");
+}
+
+function jsonForPrisma(value: unknown): Prisma.InputJsonValue {
+  if (value === null) return null as unknown as Prisma.InputJsonValue;
+  if (typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map((item) => jsonForPrisma(item));
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, jsonForPrisma(item)]),
+    ) as Prisma.InputJsonObject;
+  }
+  return failInput("decision");
+}
+
+function decisionCandidate(input: ConflictDecisionCreateInput): Record<string, unknown> {
+  const nested = input.decision ?? input.conflictDecision;
+  if (isRecord(nested)) return { ...nested };
+  const candidate: Record<string, unknown> = { ...input };
+  delete candidate.projectContext;
+  delete candidate.decision;
+  delete candidate.conflictDecision;
+  delete candidate.inputSnapshot;
+  delete candidate.snapshot;
+  delete candidate.restoreGeneration;
+  return candidate;
+}
+
+function snapshotCandidate(input: ConflictDecisionCreateInput, decision: Record<string, unknown>): unknown {
+  return input.inputSnapshot ?? input.snapshot ?? decision.inputSnapshot;
+}
+
+function normalizeCreateInput(input: ConflictDecisionCreateInput): {
+  context: ProjectContext;
+  decision: ConflictDecision;
+  snapshot: ConflictSnapshot;
+  restoreGeneration: bigint;
+} {
+  if (!isRecord(input)) return failInput();
+  const snapshot = snapshotCandidate(input, decisionCandidate(input));
+  if (snapshot === undefined) return failInput("inputSnapshot");
+  const context = projectContext(input.projectContext);
+  const candidate = decisionCandidate(input);
+  let decision: ConflictDecision;
+  try {
+    decision = validateConflictDecisionWithSnapshot(candidate, snapshot);
+    assertProjectContext(context, decision.projectId);
+  } catch (error: unknown) {
+    if (error instanceof ConflictDecisionRepositoryError) throw error;
+    return failInput("decision");
+  }
+  if (decision.projectId !== context.projectId) return failScope();
+  const generation = input.restoreGeneration ?? candidate.restoreGeneration;
+  return {
+    context,
+    decision,
+    snapshot: snapshot as ConflictSnapshot,
+    restoreGeneration: restoreGeneration(generation),
+  };
+}
+
+function toRecord(row: DecisionRow, expectedProjectId: ProjectId): ConflictDecisionRecord {
+  if (row.projectId !== expectedProjectId) return failScope();
+  let projectId: ProjectId;
+  let taskId;
+  try {
+    projectId = parseProjectId(row.projectId);
+    taskId = parseTaskId(row.taskId);
+  } catch {
+    return failInvariant();
+  }
+  const snapshot = row.inputSnapshot as unknown;
+  let decision: ConflictDecision;
+  try {
+    decision = validateConflictDecisionWithSnapshot(
+      {
+        schemaVersion: row.schemaVersion,
+        conflictDecisionId: row.conflictDecisionId,
+        projectId,
+        result: row.result,
+        reason: row.reason,
+        releaseCondition: row.releaseCondition,
+        evidence: row.evidence,
+        conflictingTaskIds: row.conflictingTaskIds,
+        targetNodeIds: row.targetNodeIds,
+        decidedBy: row.decidedBy,
+        decidedAt: row.decidedAt,
+        inputSnapshotId: row.inputSnapshotId,
+        inputSnapshotHash: row.inputSnapshotHash,
+        version: row.version,
+      },
+      snapshot,
+    );
+  } catch {
+    return failInvariant();
+  }
+  if (decision.projectId !== projectId || !decision.conflictingTaskIds.every((id) => typeof id === "string")) {
+    return failInvariant();
+  }
+  return Object.freeze({
+    ...decision,
+    projectId,
+    taskId,
+    inputSnapshot: snapshot as ConflictSnapshot,
+    restoreGeneration: BigInt(row.restoreGeneration),
+    createdAt: new Date(row.createdAt.getTime()),
+    updatedAt: new Date(row.updatedAt.getTime()),
+  });
+}
+
+function rethrow(error: unknown): never {
+  if (error instanceof ConflictDecisionRepositoryError) throw error;
+  return failStore();
+}
+
+export class ConflictDecisionRepository implements ConflictDecisionRepositoryPort {
+  private readonly runInTransaction!: TransactionRunner;
+
+  constructor(client: PrismaClient | Prisma.TransactionClient, transactionRunner?: TransactionRunner) {
+    if (transactionRunner !== undefined) {
+      this.runInTransaction = transactionRunner;
+      return;
+    }
+    if (!("$transaction" in client)) return failStore();
+    this.runInTransaction = <T>(operation: (transaction: Prisma.TransactionClient) => Promise<T>) =>
+      client.$transaction(operation, { isolationLevel: "Serializable" });
+  }
+
+  async create(input: ConflictDecisionCreateInput): Promise<ConflictDecisionRecord> {
+    const prepared = normalizeCreateInput(input);
+    try {
+      const row = await this.runInTransaction((transaction) =>
+        decisionClient(transaction).conflictDecision.create({
+          data: {
+            conflictDecisionId: prepared.decision.conflictDecisionId,
+            projectId: prepared.context.projectId,
+            taskId: prepared.snapshot.input.taskContractVersion.taskId,
+            schemaVersion: prepared.decision.schemaVersion,
+            result: prepared.decision.result,
+            reason: prepared.decision.reason,
+            releaseCondition: prepared.decision.releaseCondition,
+            evidence: jsonForPrisma(prepared.decision.evidence),
+            conflictingTaskIds: jsonForPrisma(prepared.decision.conflictingTaskIds),
+            targetNodeIds: jsonForPrisma(prepared.decision.targetNodeIds),
+            decidedBy: prepared.decision.decidedBy,
+            decidedAt: prepared.decision.decidedAt,
+            inputSnapshotId: prepared.decision.inputSnapshotId,
+            inputSnapshotHash: prepared.decision.inputSnapshotHash,
+            inputSnapshot: jsonForPrisma(prepared.snapshot),
+            restoreGeneration: prepared.restoreGeneration,
+            version: prepared.decision.version,
+          },
+        }),
+      );
+      return toRecord(row, prepared.context.projectId);
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+
+  async read(input: ConflictDecisionReadInput): Promise<ConflictDecisionRecord | null> {
+    const projectId = readProjectId(input.projectContext);
+    const conflictDecisionId = opaque(input.conflictDecisionId, "conflictDecisionId");
+    try {
+      const row = await this.runInTransaction((transaction) =>
+        decisionClient(transaction).conflictDecision.findUnique({
+          // Resolve by the durable identifier first so an existing record from
+          // another Project is distinguishable from an absent record. The
+          // Project boundary is enforced immediately after this lookup.
+          where: { conflictDecisionId },
+        }),
+      );
+      if (row === null) return null;
+      if (row.projectId !== projectId) return failScope();
+      return toRecord(row, projectId);
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+
+  async findBySnapshot(input: Readonly<{ projectContext: unknown; inputSnapshotId: unknown }>): Promise<ConflictDecisionRecord | null> {
+    const projectId = readProjectId(input.projectContext);
+    const inputSnapshotId = opaque(input.inputSnapshotId, "conflictDecisionId");
+    try {
+      const row = await this.runInTransaction((transaction) =>
+        decisionClient(transaction).conflictDecision.findUnique({
+          where: { projectId_inputSnapshotId: { projectId, inputSnapshotId } },
+        }),
+      );
+      return row === null ? null : toRecord(row, projectId);
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+
+  async list(input: ConflictDecisionListInput): Promise<readonly ConflictDecisionRecord[]> {
+    const projectId = readProjectId(input.projectContext);
+    const where: DecisionWhere = { projectId };
+    if (input.taskId !== undefined) {
+      try {
+      (where as Record<string, unknown>).taskId = parseTaskId(input.taskId);
+      } catch {
+        return failInput("taskId");
+      }
+    }
+    if (input.result !== undefined) {
+      if (typeof input.result !== "string" || !["NO_CONFLICT", "DEPENDENCY", "WAITING_FOR_TURN", "CONFIRMED_CONFLICT", "NEEDS_HUMAN_DECISION"].includes(input.result)) {
+        return failInput("result");
+      }
+      (where as Record<string, unknown>).result = input.result as ConflictDecisionResult;
+    }
+    try {
+      const rows = await this.runInTransaction((transaction) =>
+        decisionClient(transaction).conflictDecision.findMany({
+          where,
+          orderBy: [{ decidedAt: "asc" }, { conflictDecisionId: "asc" }],
+        }),
+      );
+      return Object.freeze(rows.map((row) => toRecord(row, projectId)));
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+}
+
+export function createConflictDecisionRepository(client: PrismaClient): ConflictDecisionRepository {
+  return new ConflictDecisionRepository(client);
+}
+
+export function createTransactionBoundConflictDecisionRepository(
+  transaction: Prisma.TransactionClient,
+): ConflictDecisionRepository {
+  return new ConflictDecisionRepository(transaction, async (operation) => operation(transaction));
+}
+
+export { ConflictDecisionRepository as PrismaConflictDecisionRepository };
