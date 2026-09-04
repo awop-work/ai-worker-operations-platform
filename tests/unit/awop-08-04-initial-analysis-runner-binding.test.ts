@@ -10,10 +10,15 @@ import {
   type InitialAnalysisStartInput,
 } from "@/src/control-server/analysis/initial-analysis.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
-import { parseProjectId, parseRunnerId } from "@/src/shared/contracts.js";
+import {
+  parseProjectId,
+  parseRunnerId,
+  parseTaskId,
+} from "@/src/shared/contracts.js";
 
 const PROJECT_ID = "project-a";
 const REPOSITORY_ID = "repository-a";
+const TASK_ID = "task-a";
 const RUNNER_A = "runner-a";
 const RUNNER_B = "runner-b";
 const ANALYST_A = "analyst-a";
@@ -21,6 +26,7 @@ const ANALYSIS_BINDING_ID = "analysis-binding-a";
 const projectContext = createProjectContext(PROJECT_ID);
 const parsedProjectId = parseProjectId(PROJECT_ID);
 const parsedRunnerA = parseRunnerId(RUNNER_A);
+const parsedTaskId = parseTaskId(TASK_ID);
 const issuedAt = new Date("2026-09-03T00:00:00.000Z");
 const expiresAt = new Date("2026-09-03T00:30:00.000Z");
 
@@ -75,6 +81,7 @@ class AnalysisBindingStub {
     analysisBindingId: ANALYSIS_BINDING_ID,
     projectId: parsedProjectId,
     repositoryId: REPOSITORY_ID,
+    taskId: parsedTaskId,
     runnerId: parsedRunnerA,
     analystUserId: ANALYST_A,
     analysisMode: "INITIAL",
@@ -106,6 +113,7 @@ function startInput(runnerId: string): InitialAnalysisStartInput {
     session: { applicationSessionId: "session-a" },
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
+    taskId: TASK_ID,
     runnerId,
     runnerPrincipal: { opaque: true },
   };
@@ -145,6 +153,7 @@ test("delegates through one server-owned binding with its fixed snapshot", async
     outcome: "STARTED",
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
+    taskId: TASK_ID,
     runnerId: RUNNER_A,
     analystUserId: ANALYST_A,
     analysisBindingId: ANALYSIS_BINDING_ID,
@@ -160,6 +169,7 @@ test("delegates through one server-owned binding with its fixed snapshot", async
     projectContext,
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
+    taskId: TASK_ID,
     runnerId: RUNNER_A,
     analystUserId: ANALYST_A,
     analysisMode: "INITIAL",
@@ -169,6 +179,7 @@ test("delegates through one server-owned binding with its fixed snapshot", async
   assert.deepEqual(runnerDelegation.calls[0], {
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
+    taskId: TASK_ID,
     runnerId: RUNNER_A,
     analystUserId: ANALYST_A,
     analysisBindingId: ANALYSIS_BINDING_ID,
@@ -226,6 +237,10 @@ test("rejects a missing or mismatched binding without delegation", async () => {
     {
       ...(new AnalysisBindingStub().binding as Record<string, unknown>),
       repositoryId: "repository-b",
+    },
+    {
+      ...(new AnalysisBindingStub().binding as Record<string, unknown>),
+      taskId: parseTaskId("task-b"),
     },
   ]) {
     const { initialAnalysis, analysisBinding, runnerDelegation } = fixture();

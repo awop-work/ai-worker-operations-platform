@@ -1,8 +1,10 @@
 import {
   parseProjectId,
   parseRunnerId,
+  parseTaskId,
   type ProjectId,
   type RunnerId,
+  type TaskId,
 } from "@/src/shared/contracts.js";
 import {
   requireProjectContext,
@@ -39,6 +41,7 @@ export type InitialAnalysisBindingRecord = Readonly<{
   analysisBindingId: string;
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   analystUserId: string;
   analysisMode: typeof INITIAL_ANALYSIS_MODE;
@@ -59,6 +62,7 @@ export type InitialAnalysisBindingIssueInput = Readonly<{
   projectContext: ProjectContext;
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   analystUserId: string;
   analysisMode: typeof INITIAL_ANALYSIS_MODE;
@@ -83,6 +87,7 @@ export type InitialAnalysisStartInput = Readonly<{
   session: unknown;
   projectId: unknown;
   repositoryId: unknown;
+  taskId: unknown;
   runnerId: unknown;
   runnerPrincipal: unknown;
 }>;
@@ -90,6 +95,7 @@ export type InitialAnalysisStartInput = Readonly<{
 export type InitialAnalysisRunnerDelegationInput = Readonly<{
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   analystUserId: string;
   analysisBindingId: string;
@@ -127,6 +133,7 @@ export type InitialAnalysisStarted = Readonly<{
   outcome: typeof INITIAL_ANALYSIS_STARTED_OUTCOME;
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   analystUserId: string;
   analysisBindingId: string;
@@ -157,6 +164,7 @@ type PreparedInput = Readonly<{
   session: unknown;
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   runnerPrincipal: unknown;
 }>;
@@ -170,6 +178,7 @@ const START_INPUT_FIELDS = [
   "session",
   "projectId",
   "repositoryId",
+  "taskId",
   "runnerId",
   "runnerPrincipal",
 ] as const;
@@ -263,9 +272,11 @@ function readPreparedInput(value: unknown): PreparedInput | null {
   }
 
   let projectId: ProjectId;
+  let taskId: TaskId;
   let runnerId: RunnerId;
   try {
     projectId = parseProjectId(readDataProperty(value, "projectId"));
+    taskId = parseTaskId(readDataProperty(value, "taskId"));
     runnerId = parseRunnerId(readDataProperty(value, "runnerId"));
   } catch {
     return null;
@@ -278,6 +289,7 @@ function readPreparedInput(value: unknown): PreparedInput | null {
     session: readDataProperty(value, "session"),
     projectId,
     repositoryId,
+    taskId,
     runnerId,
     runnerPrincipal: readDataProperty(value, "runnerPrincipal"),
   });
@@ -408,6 +420,7 @@ function readBindingRecord(
   value: unknown,
   projectId: ProjectId,
   repositoryId: string,
+  taskId: TaskId,
   runnerId: RunnerId,
   analystUserId: string,
 ): InitialAnalysisBindingRecord | null {
@@ -422,6 +435,7 @@ function readBindingRecord(
   }
   const analysisBindingId = readDataProperty(value, "analysisBindingId");
   const bindingRepositoryId = readDataProperty(value, "repositoryId");
+  const bindingTaskId = readDataProperty(value, "taskId");
   const bindingAnalystUserId = readDataProperty(value, "analystUserId");
   const baseCommitSha = readDataProperty(value, "baseCommitSha");
   const baseMapVersionId = readDataProperty(value, "baseMapVersionId");
@@ -435,6 +449,7 @@ function readBindingRecord(
   if (
     bindingProjectId !== projectId ||
     bindingRepositoryId !== repositoryId ||
+    bindingTaskId !== taskId ||
     bindingRunnerId !== runnerId ||
     bindingAnalystUserId !== analystUserId ||
     !isSafeIdentifier(analysisBindingId) ||
@@ -478,6 +493,7 @@ function readBindingRecord(
     analysisBindingId,
     projectId: bindingProjectId,
     repositoryId: bindingRepositoryId,
+    taskId,
     runnerId: bindingRunnerId,
     analystUserId: bindingAnalystUserId,
     analysisMode: INITIAL_ANALYSIS_MODE,
@@ -547,7 +563,11 @@ export class InitialAnalysis {
         projectId: prepared.projectId,
         repositoryId: prepared.repositoryId,
         operationKey: INITIAL_ANALYSIS_RUNNER_OPERATION,
-        record: { projectId: prepared.projectId },
+        record: {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          repositoryId: prepared.repositoryId,
+        },
       });
     } catch {
       return DENIED;
@@ -569,6 +589,7 @@ export class InitialAnalysis {
         projectContext: allowedProject.projectContext,
         projectId: allowedProject.projectId,
         repositoryId: prepared.repositoryId,
+        taskId: prepared.taskId,
         runnerId: authorizedRunner.runnerId,
         analystUserId: authorizedRunner.analystUserId,
         analysisMode: INITIAL_ANALYSIS_MODE,
@@ -581,6 +602,7 @@ export class InitialAnalysis {
       binding,
       prepared.projectId,
       prepared.repositoryId,
+      prepared.taskId,
       authorizedRunner.runnerId,
       authorizedRunner.analystUserId,
     );
@@ -589,6 +611,7 @@ export class InitialAnalysis {
     const delegation: InitialAnalysisRunnerDelegationInput = Object.freeze({
       projectId: trustedBinding.projectId,
       repositoryId: trustedBinding.repositoryId,
+      taskId: trustedBinding.taskId,
       runnerId: trustedBinding.runnerId,
       analystUserId: trustedBinding.analystUserId,
       analysisBindingId: trustedBinding.analysisBindingId,
@@ -620,6 +643,7 @@ export class InitialAnalysis {
       outcome: INITIAL_ANALYSIS_STARTED_OUTCOME,
       projectId: trustedBinding.projectId,
       repositoryId: trustedBinding.repositoryId,
+      taskId: trustedBinding.taskId,
       runnerId: trustedBinding.runnerId,
       analystUserId: trustedBinding.analystUserId,
       analysisBindingId: trustedBinding.analysisBindingId,

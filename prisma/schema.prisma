@@ -413,6 +413,7 @@ model AnalysisBinding {
   analysisBindingId  String   @id @map("analysis_binding_id")
   projectId          String   @map("project_id")
   repositoryId       String   @map("repository_id")
+  taskId            String   @map("task_id")
   runnerId           String   @map("runner_id")
   analystUserId      String   @map("analyst_user_id")
   analysisMode       String   @map("analysis_mode")
@@ -431,12 +432,14 @@ model AnalysisBinding {
 
   project        Project        @relation("ProjectAnalysisBindings", fields: [projectId], references: [projectId], onDelete: Restrict)
   repository     Repository     @relation("RepositoryAnalysisBindings", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+  task           Task           @relation("TaskAnalysisBindings", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
   analyst        User           @relation("AnalysisBindingAnalyst", fields: [analystUserId], references: [userId], onDelete: Restrict)
   drafts         BaselineDraft[] @relation("AnalysisBindingDrafts")
 
   @@unique([projectId, analysisBindingId])
   @@index([projectId, status, expiresAt])
   @@index([projectId, repositoryId, status])
+  @@index([projectId, taskId, status])
   @@index([analystUserId, status])
   @@map("analysis_bindings")
 }

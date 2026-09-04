@@ -744,14 +744,19 @@ export function createAnalyzerDraftTransportPayload(
 ): MapChangeSetDraft {
   const input = parseInput(first, second);
   const result = parseAnalyzerResult(input.analyzerResult, input.repositoryRoot);
+  const taskId =
+    input.context.taskId === undefined
+      ? undefined
+      : parseTaskId(input.context.taskId);
+  if (result.analysisMode === "INITIAL" && taskId === undefined) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "context");
+  }
   const nodes = createNodes(result.changeProposals, result.unconfirmedItems);
   return Object.freeze({
     schemaVersion: ANALYZER_DRAFT_TRANSPORT_SCHEMA_VERSION,
     projectId: parseProjectId(input.context.projectId),
     repositoryId: parseOpaqueText(input.context.repositoryId, "context"),
-    ...(input.context.taskId === undefined
-      ? {}
-      : { taskId: parseTaskId(input.context.taskId) }),
+    ...(taskId === undefined ? {} : { taskId }),
     ...(input.context.baseMapVersionId === undefined
       ? {}
       : {

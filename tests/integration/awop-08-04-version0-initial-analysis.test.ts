@@ -14,6 +14,7 @@ import {
   INITIAL_ANALYSIS_RUNNER_CAPABILITIES,
   INITIAL_ANALYSIS_RUNNER_OPERATION,
   type InitialAnalysisBindingRecord,
+  type InitialAnalysisStartInput,
 } from "@/src/control-server/analysis/initial-analysis.js";
 import {
   ProjectRepository,
@@ -29,8 +30,11 @@ import type {
   MembershipAuditAppendInput,
   MembershipAuditAppendPort,
 } from "@/src/control-server/persistence/membership-repository.js";
+import { parseTaskId } from "@/src/shared/contracts.js";
 
 const CREATED_AT = new Date("2026-09-03T00:00:00.000Z");
+const TASK_ID = "task-a";
+const parsedTaskId = parseTaskId(TASK_ID);
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -310,6 +314,7 @@ class ProjectCreationIntegrationDatabase {
     create: async (args: { data: Record<string, unknown> }) => {
       const projectId = args.data.projectId;
       assert.equal(typeof projectId, "string");
+      if (typeof projectId !== "string") throw new TypeError("projectId");
       assert.equal(this.projects.has(projectId), false);
       this.projects.add(projectId);
 
@@ -593,6 +598,7 @@ class AnalysisBindingStub {
     analysisBindingId: "analysis-binding-a",
     projectId: "project-a" as InitialAnalysisBindingRecord["projectId"],
     repositoryId: "repository-a",
+    taskId: parsedTaskId,
     runnerId: "runner-a" as InitialAnalysisBindingRecord["runnerId"],
     analystUserId: "analyst-a",
     analysisMode: "INITIAL",
@@ -625,11 +631,12 @@ function projectInput(): ProjectCreateInput {
   };
 }
 
-function startInput(): Record<string, unknown> {
+function startInput(): InitialAnalysisStartInput {
   return {
     session: { applicationSessionId: "session-a" },
     projectId: "project-a",
     repositoryId: "repository-a",
+    taskId: TASK_ID,
     runnerId: "runner-a",
     runnerPrincipal: { opaque: true },
   };
@@ -708,6 +715,7 @@ test("initial analysis starts only after Project Admin authorization and delegat
   assert.deepEqual(Object.keys(delegation), [
     "projectId",
     "repositoryId",
+    "taskId",
     "runnerId",
     "analystUserId",
     "analysisBindingId",

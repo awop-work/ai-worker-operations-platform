@@ -31,8 +31,10 @@ import {
 import {
   parseProjectId,
   parseRunnerId,
+  parseTaskId,
   type ProjectId,
   type RunnerId,
+  type TaskId,
 } from "@/src/shared/contracts.js";
 import { updateWithExpectedVersion } from "@/src/control-server/persistence/version-guard.js";
 
@@ -252,6 +254,8 @@ const CREATE_FIELDS = new Set(["projectContext", "baselineDraftId", "analysisBin
 const MUTATION_FIELDS = new Set(["projectContext", "baselineDraftId", "analysisBindingId", "actorUserId", "expectedVersion", "content", "reason", "auditEvent"]);
 const READ_FIELDS = new Set(["projectContext", "baselineDraftId"]);
 const BASELINE_MAP_KIND = "REPOSITORY_CODE_GRAPH" as const;
+const INITIAL_ANALYSIS_EVIDENCE_KIND = "VALIDATION" as const;
+const INITIAL_ANALYSIS_EVIDENCE_SOURCE_KIND = "RUNNER" as const;
 
 type CurrentMapVersionBinding = Readonly<{
   mapVersionId: string;
@@ -264,6 +268,8 @@ type CurrentMapVersionBinding = Readonly<{
 type CurrentBinding = Readonly<{
   projectId: string;
   repositoryId: string;
+  taskId: string;
+  runnerId: string;
   baseCommitSha: string;
   baseMapVersionId: string | null;
   baseMapRootVersion: number;
@@ -429,6 +435,26 @@ function deriveSourceDigest(content: unknown): string {
   } catch {
     return failInvariant();
   }
+}
+
+function initialAnalysisEvidenceSummary(
+  binding: CurrentBinding,
+  evidence: BaselineMapDraft["evidence"][number],
+): Prisma.InputJsonValue {
+  return {
+    runnerId: binding.runnerId,
+    analyzerId: evidence.summary.analyzerId,
+    analyzerInterfaceVersion: evidence.summary.analyzerInterfaceVersion,
+    analyzerVersion: evidence.summary.analyzerVersion,
+    analysisMode: evidence.summary.analysisMode,
+    baseCommitSha: evidence.summary.baseCommitSha,
+    targetCommitSha: evidence.summary.targetCommitSha,
+    gitTreeSha: evidence.summary.gitTreeSha,
+    analyzedPathCount: evidence.summary.analyzedPathCount,
+    changeCount: evidence.summary.changeCount,
+    unsupportedFormatCount: evidence.summary.unsupportedFormatCount,
+    unconfirmedItemCount: evidence.summary.unconfirmedItemCount,
+  };
 }
 
 function parseAuditEvent(
@@ -696,6 +722,7 @@ const ANALYSIS_BINDING_SELECT = {
   analysisBindingId: true,
   projectId: true,
   repositoryId: true,
+  taskId: true,
   runnerId: true,
   analystUserId: true,
   analysisMode: true,
@@ -763,10 +790,23 @@ const ANALYSIS_BINDING_MAP_VERSION_SELECT = {
   status: true,
 } as const;
 
+const ANALYSIS_BINDING_TASK_SELECT = {
+  projectId: true,
+  taskId: true,
+  taskKind: true,
+} as const;
+
+const ANALYSIS_BINDING_TASK_REPOSITORY_SELECT = {
+  projectId: true,
+  taskId: true,
+  repositoryId: true,
+} as const;
+
 type PreparedAnalysisBindingIssue = Readonly<{
   projectContext: ProjectContext;
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   analystUserId: string;
   analysisMode: typeof INITIAL_ANALYSIS_MODE;
@@ -782,6 +822,7 @@ type PreparedAnalysisBindingInvalidation = Readonly<{
 type AnalysisBindingSnapshot = Readonly<{
   projectId: ProjectId;
   repositoryId: string;
+  taskId: TaskId;
   runnerId: RunnerId;
   analystUserId: string;
   baseCommitSha: string;
@@ -794,6 +835,7 @@ const ANALYSIS_BINDING_ISSUE_FIELDS = new Set([
   "projectContext",
   "projectId",
   "repositoryId",
+  "taskId",
   "runnerId",
   "analystUserId",
   "analysisMode",
@@ -922,6 +964,12 @@ function prepareAnalysisBindingIssue(
     readField(input, "repositoryId"),
     "repositoryId",
   );
+  let taskId: TaskId;
+  try {
+    taskId = parseTaskId(readField(input, "taskId"));
+  } catch {
+    return failAnalysisBindingInput("taskId");
+  }
   const analystUserId = parseAnalysisBindingIdentifier(
     readField(input, "analystUserId"),
     "analystUserId",
@@ -934,6 +982,7 @@ function prepareAnalysisBindingIssue(
     projectContext,
     projectId,
     repositoryId,
+    taskId,
     runnerId,
     analystUserId,
     analysisMode: INITIAL_ANALYSIS_MODE,
@@ -1003,6 +1052,7 @@ function toAnalysisBindingRecord(
     row.projectId !== expectedProjectId ||
     typeof row.analysisBindingId !== "string" ||
     typeof row.repositoryId !== "string" ||
+    typeof row.taskId !== "string" ||
     typeof row.runnerId !== "string" ||
     typeof row.analystUserId !== "string" ||
     row.analysisMode !== INITIAL_ANALYSIS_MODE ||
@@ -1025,6 +1075,7 @@ function toAnalysisBindingRecord(
   if (
     !isSafeStoredIdentifier(row.analysisBindingId) ||
     !isSafeStoredIdentifier(row.repositoryId) ||
+    !isSafeStoredIdentifier(row.taskId) ||
     !isSafeStoredIdentifier(row.runnerId) ||
     !isSafeStoredIdentifier(row.analystUserId) ||
     !isSafeStoredIdentifier(row.baseCommitSha)
@@ -1060,6 +1111,7 @@ function toAnalysisBindingRecord(
     analysisBindingId: row.analysisBindingId,
     projectId: expectedProjectId as InitialAnalysisBindingRecord["projectId"],
     repositoryId: row.repositoryId,
+    taskId: parseTaskId(row.taskId),
     runnerId: row.runnerId as InitialAnalysisBindingRecord["runnerId"],
     analystUserId: row.analystUserId,
     analysisMode: INITIAL_ANALYSIS_MODE,
@@ -1090,6 +1142,8 @@ function isSafeStoredIdentifier(value: unknown): value is string {
 function assertAnalysisBindingSnapshot(
   binding: AnalysisBindingRecord,
   repository: unknown,
+  task: unknown,
+  taskRepository: unknown,
   runner: unknown,
   runnerBinding: unknown,
   repositoryRunnerBinding: unknown,
@@ -1104,6 +1158,14 @@ function assertAnalysisBindingSnapshot(
     repository.status !== "ACTIVE" ||
     typeof repository.currentCommitSha !== "string" ||
     !isSafeStoredIdentifier(repository.currentCommitSha) ||
+    !isRecord(task) ||
+    task.projectId !== binding.projectId ||
+    task.taskId !== binding.taskId ||
+    task.taskKind !== "EXPLORE" ||
+    !isRecord(taskRepository) ||
+    taskRepository.projectId !== binding.projectId ||
+    taskRepository.taskId !== binding.taskId ||
+    taskRepository.repositoryId !== binding.repositoryId ||
     !isRecord(runner) ||
     runner.runnerId !== binding.runnerId ||
     runner.ownerUserId !== binding.analystUserId ||
@@ -1183,7 +1245,7 @@ async function readAnalysisBindingForDraft(
     return failAnalyst();
   }
 
-  const [repository, runner, runnerBinding, repositoryRunnerBinding, membership, mapRoot, mapVersion] = await Promise.all([
+  const [repository, task, taskRepository, runner, runnerBinding, repositoryRunnerBinding, membership, mapRoot, mapVersion] = await Promise.all([
     transaction.repository.findUnique({
       where: {
         projectId_repositoryId: {
@@ -1192,6 +1254,25 @@ async function readAnalysisBindingForDraft(
         },
       },
       select: ANALYSIS_BINDING_REPOSITORY_SELECT,
+    }),
+    transaction.task.findUnique({
+      where: {
+        projectId_taskId: {
+          projectId: binding.projectId,
+          taskId: binding.taskId,
+        },
+      },
+      select: ANALYSIS_BINDING_TASK_SELECT,
+    }),
+    transaction.taskRepository.findUnique({
+      where: {
+        projectId_taskId_repositoryId: {
+          projectId: binding.projectId,
+          taskId: binding.taskId,
+          repositoryId: binding.repositoryId,
+        },
+      },
+      select: ANALYSIS_BINDING_TASK_REPOSITORY_SELECT,
     }),
     transaction.runner.findUnique({
       where: { runnerId: binding.runnerId },
@@ -1253,6 +1334,8 @@ async function readAnalysisBindingForDraft(
   assertAnalysisBindingSnapshot(
     binding,
     repository,
+    task,
+    taskRepository,
     runner,
     runnerBinding,
     repositoryRunnerBinding,
@@ -1267,7 +1350,7 @@ async function readAnalysisBindingSnapshot(
   transaction: Prisma.TransactionClient,
   prepared: PreparedAnalysisBindingIssue,
 ): Promise<AnalysisBindingSnapshot> {
-  const [repository, runner, runnerBinding, repositoryRunnerBinding, membership, mapRoot, mapVersion] = await Promise.all([
+  const [repository, task, taskRepository, runner, runnerBinding, repositoryRunnerBinding, membership, mapRoot, mapVersion] = await Promise.all([
     transaction.repository.findUnique({
       where: {
         projectId_repositoryId: {
@@ -1276,6 +1359,25 @@ async function readAnalysisBindingSnapshot(
         },
       },
       select: ANALYSIS_BINDING_REPOSITORY_SELECT,
+    }),
+    transaction.task.findUnique({
+      where: {
+        projectId_taskId: {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+        },
+      },
+      select: ANALYSIS_BINDING_TASK_SELECT,
+    }),
+    transaction.taskRepository.findUnique({
+      where: {
+        projectId_taskId_repositoryId: {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          repositoryId: prepared.repositoryId,
+        },
+      },
+      select: ANALYSIS_BINDING_TASK_REPOSITORY_SELECT,
     }),
     transaction.runner.findUnique({
       where: { runnerId: prepared.runnerId },
@@ -1331,6 +1433,14 @@ async function readAnalysisBindingSnapshot(
     repository.repositoryId !== prepared.repositoryId ||
     repository.status !== "ACTIVE" ||
     !isSafeStoredIdentifier(repository.currentCommitSha) ||
+    !isRecord(task) ||
+    task.projectId !== prepared.projectId ||
+    task.taskId !== prepared.taskId ||
+    task.taskKind !== "EXPLORE" ||
+    !isRecord(taskRepository) ||
+    taskRepository.projectId !== prepared.projectId ||
+    taskRepository.taskId !== prepared.taskId ||
+    taskRepository.repositoryId !== prepared.repositoryId ||
     !isRecord(runner) ||
     runner.runnerId !== prepared.runnerId ||
     runner.ownerUserId !== prepared.analystUserId ||
@@ -1366,6 +1476,7 @@ async function readAnalysisBindingSnapshot(
     return Object.freeze({
       projectId: prepared.projectId,
       repositoryId: prepared.repositoryId,
+      taskId: prepared.taskId,
       runnerId: prepared.runnerId,
       analystUserId: prepared.analystUserId,
       baseCommitSha,
@@ -1396,6 +1507,7 @@ async function readAnalysisBindingSnapshot(
   return Object.freeze({
     projectId: prepared.projectId,
     repositoryId: prepared.repositoryId,
+    taskId: prepared.taskId,
     runnerId: prepared.runnerId,
     analystUserId: prepared.analystUserId,
     baseCommitSha,
@@ -1413,6 +1525,7 @@ function assertAnalysisBindingIssueRecord(
   if (
     value.projectId !== prepared.projectId ||
     value.repositoryId !== snapshot.repositoryId ||
+    value.taskId !== snapshot.taskId ||
     value.runnerId !== snapshot.runnerId ||
     value.analystUserId !== snapshot.analystUserId ||
     value.analysisMode !== prepared.analysisMode ||
@@ -1498,6 +1611,7 @@ export class AnalysisBindingRepository implements AnalysisBindingRepositoryPort 
               analysisBindingId,
               projectId: prepared.projectId,
               repositoryId: snapshot.repositoryId,
+              taskId: snapshot.taskId,
               runnerId: snapshot.runnerId,
               analystUserId: snapshot.analystUserId,
               analysisMode: prepared.analysisMode,
@@ -1601,6 +1715,7 @@ async function readCurrentBinding(
   transaction: Prisma.TransactionClient,
   projectId: string,
   repositoryId: string,
+  identity: Readonly<{ taskId: string; runnerId: string }>,
 ): Promise<CurrentBinding> {
   if (!isSafeStoredIdentifier(repositoryId)) return failInvariant();
   const repository = await transaction.repository.findUnique({
@@ -1657,6 +1772,8 @@ async function readCurrentBinding(
     return Object.freeze({
       projectId,
       repositoryId,
+      taskId: identity.taskId,
+      runnerId: identity.runnerId,
       baseCommitSha,
       baseMapVersionId: null,
       baseMapRootVersion,
@@ -1709,6 +1826,8 @@ async function readCurrentBinding(
   return Object.freeze({
     projectId,
     repositoryId,
+    taskId: identity.taskId,
+    runnerId: identity.runnerId,
     baseCommitSha,
     baseMapVersionId: mapVersionId,
     baseMapRootVersion,
@@ -1997,6 +2116,7 @@ function assertBindingMatches(
 type BaselineDraftSnapshot = Readonly<{
   projectId: string;
   repositoryId: string;
+  taskId?: string;
   baseCommitSha: string;
   baseMapVersionId: string | null;
 }>;
@@ -2015,6 +2135,9 @@ function assertContentMatchesSnapshot(
 ): BaselineMapDraft {
   const content = parseProjectionContent(value);
   if (content.projectId !== snapshot.projectId) return failScope();
+  if (snapshot.taskId !== undefined && content.taskId !== snapshot.taskId) {
+    return failState();
+  }
   if (
     content.repositoryId !== snapshot.repositoryId ||
     content.baseCommitSha !== snapshot.baseCommitSha ||
@@ -2197,6 +2320,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
               transaction,
               prepared.projectId,
               analysisBinding.repositoryId,
+              analysisBinding,
             )
           : undefined;
       if (currentBinding !== undefined) {
@@ -2250,6 +2374,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
           transaction,
           prepared.projectId,
           analysisBinding.repositoryId,
+          analysisBinding,
         );
         assertBindingMatches(currentRecord, latestBinding);
         confirmedMapVersion = await this.applyBaselineInTransaction(
@@ -2383,13 +2508,38 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         baseCommitSha: binding.baseCommitSha,
         sourceDigest,
         status: "CURRENT",
-        createdByRunnerId: null,
+        createdByRunnerId: binding.runnerId,
         restoreGeneration: restoreGenerationValue,
         version: 0,
         createdAt: cloneDate(createdAt),
         updatedAt: cloneDate(createdAt),
       },
     });
+
+    if (projection.evidence.length === 0) return failInvariant();
+    const evidenceIds: string[] = [];
+    for (const draftEvidence of projection.evidence) {
+      const safeSummary = initialAnalysisEvidenceSummary(binding, draftEvidence);
+      const evidenceId = generatedIdentifier(this.idFactory);
+      await transaction.evidence.create({
+        data: {
+          evidenceId,
+          projectId: binding.projectId,
+          taskId: binding.taskId,
+          mapVersionId,
+          evidenceKind: INITIAL_ANALYSIS_EVIDENCE_KIND,
+          sourceKind: INITIAL_ANALYSIS_EVIDENCE_SOURCE_KIND,
+          contentDigest: deriveSourceDigest(safeSummary),
+          safeSummary,
+          status: "CONFIRMED",
+          restoreGeneration: restoreGenerationValue,
+          createdByUserId: null,
+          createdAt: cloneDate(createdAt),
+        },
+      });
+      evidenceIds.push(evidenceId);
+    }
+    const evidenceId = evidenceIds[0] ?? failInvariant();
 
     for (const entry of canonicalNodes.values()) {
       if (!entry.create) continue;
@@ -2457,7 +2607,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
           targetNodeId,
           relationKind: edge.relationKind,
           status: edge.status,
-          evidenceId: null,
+          evidenceId,
           createdAt: cloneDate(createdAt),
           updatedAt: cloneDate(createdAt),
         },

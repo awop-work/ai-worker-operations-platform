@@ -59,7 +59,8 @@ export type BaselineMapDraftEdge = Readonly<
 >;
 
 export type BaselineMapDraft = Readonly<
-  Omit<MapChangeSetDraft, "analysisMode" | "nodes" | "edges"> & {
+  Omit<MapChangeSetDraft, "analysisMode" | "nodes" | "edges" | "taskId"> & {
+    taskId: TaskId;
     analysisMode: "INITIAL";
     analysisScope: GenericAnalyzerAnalysisScope &
       Readonly<{ mode: "INITIAL"; kind: "REPOSITORY" }>;
@@ -384,8 +385,10 @@ function parseCount(value: unknown, field: string): number {
 }
 
 function parseEvidence(value: unknown): BaselineMapDraft["evidence"] {
+  const items = parseList(value, "evidence");
+  if (items.length === 0) return fail("evidence");
   return Object.freeze(
-    parseList(value, "evidence").map((item) => {
+    items.map((item) => {
       const record = isPlainRecord(item) ? item : fail("evidence");
       assertKnownFields(record, ["evidenceKind", "sourceKind", "summary"]);
       if (
@@ -487,7 +490,7 @@ function validateStructure(
   }
 }
 
-/** Parse the serialized MapChangeSetDraft shape for taskless Baseline projection. */
+/** Parse the serialized initial-analysis Draft shape for Task-bound Baseline projection. */
 export function parseBaselineMapDraft(
   value: unknown,
   expectedProjectId?: unknown,
@@ -530,9 +533,8 @@ export function parseBaselineMapDraft(
   ) {
     return fail("mapKind");
   }
-  const taskIdValue = readOptional(record, "taskId");
+  const taskId = parseTask(readRequired(record, "taskId"));
   const baseMapVersionIdValue = readOptional(record, "baseMapVersionId");
-  const taskId = taskIdValue === undefined ? undefined : parseTask(taskIdValue);
   const baseMapVersionId =
     baseMapVersionIdValue === undefined
       ? undefined
@@ -574,7 +576,7 @@ export function parseBaselineMapDraft(
     schemaVersion: BASELINE_MAP_DRAFT_SCHEMA_VERSION,
     projectId,
     repositoryId,
-    ...(taskId === undefined ? {} : { taskId }),
+    taskId,
     ...(baseMapVersionId === undefined ? {} : { baseMapVersionId }),
     mapKind: BASELINE_MAP_DRAFT_MAP_KIND,
     applyStatus: BASELINE_MAP_DRAFT_APPLY_STATUS,

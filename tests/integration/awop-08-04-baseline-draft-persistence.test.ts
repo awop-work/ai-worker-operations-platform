@@ -13,6 +13,7 @@ import type {
 } from "@/src/control-server/audit/audit-event-contract.js";
 import { createAuditEventStore } from "@/src/control-server/persistence/audit-event-store.js";
 import {
+  ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE,
   BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
   BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE,
   BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
@@ -25,6 +26,8 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import {
   parseProjectId,
   parseRunnerId,
+  parseTaskId,
+  type TaskId,
 } from "@/src/shared/contracts.js";
 
 const CREATED_AT = new Date("2026-09-03T00:00:00.000Z");
@@ -307,6 +310,8 @@ type State = {
   drafts: Map<string, Row>;
   histories: Row[];
   repositories: Map<string, Row>;
+  tasks: Map<string, Row>;
+  taskRepositories: Map<string, Row>;
   runners: Map<string, Row>;
   runnerBindings: Map<string, Row>;
   repositoryRunnerBindings: Map<string, Row>;
@@ -317,7 +322,9 @@ type State = {
   mapNodes: Map<string, Row>;
   mapVersionNodes: Map<string, Row>;
   mapEdges: Map<string, Row>;
+  evidence: Map<string, Row>;
   failMapEdgeCreate: boolean;
+  failEvidenceCreate: boolean;
   auditEvents: AuditEventAppendInput[];
 };
 
@@ -335,6 +342,8 @@ function cloneState(source: State): State {
     drafts: new Map([...source.drafts].map(([key, row]) => [key, cloneRow(row)])),
     histories: source.histories.map(cloneRow),
     repositories: new Map([...source.repositories].map(([key, row]) => [key, cloneRow(row)])),
+    tasks: new Map([...source.tasks].map(([key, row]) => [key, cloneRow(row)])),
+    taskRepositories: new Map([...source.taskRepositories].map(([key, row]) => [key, cloneRow(row)])),
     runners: new Map([...source.runners].map(([key, row]) => [key, cloneRow(row)])),
     runnerBindings: new Map([...source.runnerBindings].map(([key, row]) => [key, cloneRow(row)])),
     repositoryRunnerBindings: new Map([...source.repositoryRunnerBindings].map(([key, row]) => [key, cloneRow(row)])),
@@ -345,7 +354,9 @@ function cloneState(source: State): State {
     mapNodes: new Map([...source.mapNodes].map(([key, row]) => [key, cloneRow(row)])),
     mapVersionNodes: new Map([...source.mapVersionNodes].map(([key, row]) => [key, cloneRow(row)])),
     mapEdges: new Map([...source.mapEdges].map(([key, row]) => [key, cloneRow(row)])),
+    evidence: new Map([...source.evidence].map(([key, row]) => [key, cloneRow(row)])),
     failMapEdgeCreate: source.failMapEdgeCreate,
+    failEvidenceCreate: source.failEvidenceCreate,
     auditEvents: source.auditEvents.slice(),
   };
 }
@@ -354,6 +365,8 @@ function copyState(target: State, source: State): void {
   target.drafts = source.drafts;
   target.histories = source.histories;
   target.repositories = source.repositories;
+  target.tasks = source.tasks;
+  target.taskRepositories = source.taskRepositories;
   target.runners = source.runners;
   target.runnerBindings = source.runnerBindings;
   target.repositoryRunnerBindings = source.repositoryRunnerBindings;
@@ -364,7 +377,9 @@ function copyState(target: State, source: State): void {
   target.mapNodes = source.mapNodes;
   target.mapVersionNodes = source.mapVersionNodes;
   target.mapEdges = source.mapEdges;
+  target.evidence = source.evidence;
   target.failMapEdgeCreate = source.failMapEdgeCreate;
+  target.failEvidenceCreate = source.failEvidenceCreate;
   target.auditEvents = source.auditEvents;
 }
 
@@ -400,6 +415,22 @@ function projectUserKey(projectId: string, userId: string): string {
   return `${projectId}\u0000${userId}`;
 }
 
+function taskKey(projectId: string, taskId: string): string {
+  return `${projectId}\u0000${taskId}`;
+}
+
+function taskRepositoryKey(
+  projectId: string,
+  taskId: string,
+  repositoryId: string,
+): string {
+  return `${projectId}\u0000${taskId}\u0000${repositoryId}`;
+}
+
+function evidenceKey(projectId: string, evidenceId: string): string {
+  return `${projectId}\u0000${evidenceId}`;
+}
+
 function makeDelegates(state: State): Record<string, unknown> {
   return {
     repository: {
@@ -419,6 +450,22 @@ function makeDelegates(state: State): Record<string, unknown> {
           return String(left.repositoryId).localeCompare(String(right.repositoryId));
         });
         return matches[0] === undefined ? null : cloneRow(matches[0]);
+      },
+    },
+    task: {
+      findUnique: async (args: { where: { projectId_taskId: { projectId: string; taskId: string } } }) => {
+        const value = args.where.projectId_taskId;
+        const row = state.tasks.get(taskKey(value.projectId, value.taskId));
+        return row === undefined ? null : cloneRow(row);
+      },
+    },
+    taskRepository: {
+      findUnique: async (args: { where: { projectId_taskId_repositoryId: { projectId: string; taskId: string; repositoryId: string } } }) => {
+        const value = args.where.projectId_taskId_repositoryId;
+        const row = state.taskRepositories.get(
+          taskRepositoryKey(value.projectId, value.taskId, value.repositoryId),
+        );
+        return row === undefined ? null : cloneRow(row);
       },
     },
     runner: {
@@ -615,6 +662,16 @@ function makeDelegates(state: State): Record<string, unknown> {
         return row;
       },
     },
+    evidence: {
+      create: async (args: { data: Row }) => {
+        if (state.failEvidenceCreate) throw new Error("evidence create failed");
+        const key = evidenceKey(String(args.data.projectId), String(args.data.evidenceId));
+        if (state.evidence.has(key)) throw { code: "P2002" };
+        const row = cloneRow(args.data);
+        state.evidence.set(key, row);
+        return row;
+      },
+    },
     baselineDraft: {
       create: async (args: { data: Row }) => {
         const key = draftKey(String(args.data.projectId), String(args.data.baselineDraftId));
@@ -669,6 +726,20 @@ class TransactionalDraftDatabase {
         updatedAt: new Date(CREATED_AT.getTime()),
       }],
     ]),
+    tasks: new Map([
+      [taskKey("project-a", "task-a"), {
+        projectId: "project-a",
+        taskId: "task-a",
+        taskKind: "EXPLORE",
+      }],
+    ]),
+    taskRepositories: new Map([
+      [taskRepositoryKey("project-a", "task-a", "repository-a"), {
+        projectId: "project-a",
+        taskId: "task-a",
+        repositoryId: "repository-a",
+      }],
+    ]),
     runners: new Map([
       ["runner-a", {
         runnerId: "runner-a",
@@ -703,6 +774,7 @@ class TransactionalDraftDatabase {
       [draftKey("project-a", "binding-a"), {
         analysisBindingId: "binding-a",
         projectId: "project-a",
+        taskId: "task-a",
         repositoryId: "repository-a",
         runnerId: "runner-a",
         analystUserId: "analyst-a",
@@ -732,13 +804,17 @@ class TransactionalDraftDatabase {
     mapNodes: new Map(),
     mapVersionNodes: new Map(),
     mapEdges: new Map(),
+    evidence: new Map(),
     failMapEdgeCreate: false,
+    failEvidenceCreate: false,
     auditEvents: [],
   };
 
   private readonly delegates = makeDelegates(this.state);
 
   get repository(): unknown { return this.delegates.repository; }
+  get task(): unknown { return this.delegates.task; }
+  get taskRepository(): unknown { return this.delegates.taskRepository; }
   get runner(): unknown { return this.delegates.runner; }
   get runnerBinding(): unknown { return this.delegates.runnerBinding; }
   get repositoryRunnerBinding(): unknown { return this.delegates.repositoryRunnerBinding; }
@@ -749,6 +825,7 @@ class TransactionalDraftDatabase {
   get mapNode(): unknown { return this.delegates.mapNode; }
   get mapVersionNode(): unknown { return this.delegates.mapVersionNode; }
   get mapEdge(): unknown { return this.delegates.mapEdge; }
+  get evidence(): unknown { return this.delegates.evidence; }
   get baselineDraft(): unknown { return this.delegates.baselineDraft; }
   get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
 
@@ -772,6 +849,8 @@ class DraftTransaction {
   }
 
   get repository(): unknown { return this.delegates.repository; }
+  get task(): unknown { return this.delegates.task; }
+  get taskRepository(): unknown { return this.delegates.taskRepository; }
   get runner(): unknown { return this.delegates.runner; }
   get runnerBinding(): unknown { return this.delegates.runnerBinding; }
   get repositoryRunnerBinding(): unknown { return this.delegates.repositoryRunnerBinding; }
@@ -782,6 +861,7 @@ class DraftTransaction {
   get mapNode(): unknown { return this.delegates.mapNode; }
   get mapVersionNode(): unknown { return this.delegates.mapVersionNode; }
   get mapEdge(): unknown { return this.delegates.mapEdge; }
+  get evidence(): unknown { return this.delegates.evidence; }
   get baselineDraft(): unknown { return this.delegates.baselineDraft; }
   get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
 
@@ -812,11 +892,13 @@ function baselineContent(
     baseCommitSha?: string;
     projectId?: string;
     repositoryId?: string;
+    taskId?: string;
   }> = {},
 ): Record<string, unknown> {
   return {
     schemaVersion: 1,
     projectId: options.projectId ?? "project-a",
+    taskId: options.taskId ?? "task-a",
     repositoryId: options.repositoryId ?? "repository-a",
     ...(options.baseMapVersionId === undefined
       ? {}
@@ -888,7 +970,25 @@ function baselineContent(
         status: "PROPOSED",
       },
     ],
-    evidence: [],
+    evidence: [
+      {
+        evidenceKind: "ANALYZER_RESULT",
+        sourceKind: "GENERIC_ANALYZER",
+        summary: {
+          analyzerId: "generic",
+          analyzerInterfaceVersion: 1,
+          analyzerVersion: "1.0.0",
+          analysisMode: "INITIAL",
+          baseCommitSha: options.baseCommitSha ?? "commit-a",
+          targetCommitSha: "commit-b",
+          gitTreeSha: "tree-a",
+          analyzedPathCount: 1,
+          changeCount: 3,
+          unsupportedFormatCount: 0,
+          unconfirmedItemCount: 0,
+        },
+      },
+    ],
     unsupportedFormats: [],
     unconfirmedItems: [],
   };
@@ -954,6 +1054,7 @@ function activeAnalysisBinding(
     repositoryId: string;
     baseCommitSha: string;
     baseMapRootVersion: number;
+    taskId?: string;
     baseMapVersionId?: string | null;
     baseSourceDigest?: string | null;
   }>,
@@ -963,6 +1064,7 @@ function activeAnalysisBinding(
   return {
     analysisBindingId: options.analysisBindingId,
     projectId: "project-a",
+    taskId: options.taskId ?? "task-a",
     repositoryId: options.repositoryId,
     runnerId: "runner-a",
     analystUserId: "analyst-a",
@@ -1146,9 +1248,11 @@ async function insertRealDraftFixture(
 ): Promise<{
   context: ReturnType<typeof createProjectContext>;
   analysisBindingId: string;
+  taskId: TaskId;
 }> {
   const context = createProjectContext(projectId);
   const runnerId = `${projectId}-runner-a`;
+  const taskId = parseTaskId(`${projectId}-initial-analysis-task`);
   await Promise.all([
     insertRealFixtureUser(analystId),
     insertRealFixtureUser(adminId),
@@ -1199,6 +1303,95 @@ async function insertRealDraftFixture(
       createdAt: CREATED_AT,
       updatedAt: CREATED_AT,
       disabledAt: null,
+    },
+  });
+  const requestId = `${projectId}-initial-analysis-request`;
+  const contractRootId = `${projectId}-initial-analysis-contract-root`;
+  const contractVersionId = `${projectId}-initial-analysis-contract-version`;
+  const taskPlanId = `${projectId}-initial-analysis-task-plan`;
+  const taskScope = [{ repositoryId, path: "." }];
+  await database().request.create({
+    data: {
+      requestId,
+      projectId,
+      requesterUserId: adminId,
+      status: "APPROVED",
+      version: 0,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().contractRoot.create({
+    data: {
+      contractRootId,
+      projectId,
+      requestId,
+      requesterUserId: adminId,
+      createdAt: CREATED_AT,
+    },
+  });
+  await database().contractVersion.create({
+    data: {
+      contractVersionId,
+      projectId,
+      contractRootId,
+      versionNumber: 1,
+      goal: "Initial repository analysis",
+      acceptanceCriteria: [],
+      scope: taskScope,
+      forbiddenScope: [],
+      constraints: [],
+      nonGoals: [],
+      validationRequirements: [],
+      knownRisks: [],
+      humanGateConditions: [],
+      evidenceRefs: [],
+      contentDigest: `sha256:${"1".repeat(64)}`,
+      createdByUserId: adminId,
+      createdAt: CREATED_AT,
+    },
+  });
+  await database().taskPlan.create({
+    data: {
+      taskPlanId,
+      projectId,
+      requestId,
+      approvedContractVersionId: contractVersionId,
+      revisionNumber: 1,
+      status: "READY",
+      scope: taskScope,
+      version: 0,
+      createdByUserId: adminId,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+    },
+  });
+  await database().task.create({
+    data: {
+      taskId,
+      projectId,
+      taskPlanId,
+      title: "Initial repository analysis",
+      taskKind: "EXPLORE",
+      displayState: "READY",
+      internalStage: null,
+      scope: taskScope,
+      version: 0,
+      createdByUserId: analystId,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      completedAt: null,
+    },
+  });
+  await database().taskRepository.create({
+    data: {
+      projectId,
+      taskId,
+      repositoryId,
+      baseBranch: "main",
+      baseCommitSha: "commit-a",
+      scope: taskScope,
+      scopeDigest: `sha256:${"2".repeat(64)}`,
     },
   });
   await database().mapRoot.create({
@@ -1257,13 +1450,70 @@ async function insertRealDraftFixture(
     projectContext: context,
     projectId: context.projectId,
     repositoryId,
+    taskId,
     runnerId: parseRunnerId(runnerId),
     analystUserId: analystId,
     analysisMode: "INITIAL",
     capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
   });
-  return { context, analysisBindingId: analysisBinding.analysisBindingId };
+  return { context, analysisBindingId: analysisBinding.analysisBindingId, taskId };
 }
+
+test("initial-analysis binding requires an existing EXPLORE Task relationship", async () => {
+  const issue = (
+    database: TransactionalDraftDatabase,
+    taskId: TaskId = parseTaskId("task-a"),
+  ) =>
+    createAnalysisBindingRepository({
+      client: database.asPrismaClient(),
+      bindingIdFactory: () => "generated-analysis-binding",
+      now: () => CREATED_AT,
+    }).issue({
+      projectContext,
+      projectId: parseProjectId("project-a"),
+      repositoryId: "repository-a",
+      taskId,
+      runnerId: parseRunnerId("runner-a"),
+      analystUserId: "analyst-a",
+      analysisMode: "INITIAL",
+      capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+    });
+
+  const invalidations: readonly ((database: TransactionalDraftDatabase) => void)[] = [
+    (database) => database.state.tasks.delete(taskKey("project-a", "task-a")),
+    (database) =>
+      database.state.tasks.set(taskKey("project-a", "task-a"), {
+        projectId: "project-a",
+        taskId: "task-a",
+        taskKind: "IMPLEMENT",
+      }),
+    (database) =>
+      database.state.taskRepositories.delete(
+        taskRepositoryKey("project-a", "task-a", "repository-a"),
+      ),
+  ];
+
+  for (const invalidate of invalidations) {
+    const database = new TransactionalDraftDatabase();
+    invalidate(database);
+    await assert.rejects(
+      () => issue(database),
+      (error: unknown) =>
+        error instanceof BaselineDraftRepositoryError &&
+        error.code === ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE,
+    );
+    assert.equal(database.state.analysisBindings.size, 1);
+  }
+
+  const database = new TransactionalDraftDatabase();
+  await assert.rejects(
+    () => issue(database, parseTaskId("task-b")),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === ANALYSIS_BINDING_REPOSITORY_STATE_CONFLICT_CODE,
+  );
+  assert.equal(database.state.analysisBindings.size, 1);
+});
 
 test("Draft binding, lifecycle Audit, and confirm atomically publish the Baseline Map", async () => {
   const database = new TransactionalDraftDatabase();
@@ -1308,8 +1558,18 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   assert.equal(mapVersion?.repositoryId, "repository-a");
   assert.equal(mapVersion?.baseCommitSha, "commit-a");
   assert.equal(mapVersion?.status, "CURRENT");
+  assert.equal(mapVersion?.createdByRunnerId, "runner-a");
   assert.equal(typeof mapVersion?.sourceDigest, "string");
   assert.match(String(mapVersion?.sourceDigest), /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(database.state.evidence.size, 1);
+  const evidence = [...database.state.evidence.values()][0];
+  assert.equal(evidence?.projectId, "project-a");
+  assert.equal(evidence?.taskId, "task-a");
+  assert.equal(evidence?.mapVersionId, mapVersion?.mapVersionId);
+  assert.equal(evidence?.evidenceKind, "VALIDATION");
+  assert.equal(evidence?.sourceKind, "RUNNER");
+  assert.equal(evidence?.status, "CONFIRMED");
+  assert.equal((evidence?.safeSummary as Row | undefined)?.runnerId, "runner-a");
   assert.equal(database.state.mapNodes.size, 3);
   assert.equal(database.state.mapVersionNodes.size, 3);
   assert.equal(database.state.mapEdges.size, 2);
@@ -1386,6 +1646,7 @@ test("confirm reuses canonical MapNodes while appending a new version snapshot",
   database.state.analysisBindings.set(draftKey("project-a", "binding-b"), {
     analysisBindingId: "binding-b",
     projectId: "project-a",
+    taskId: "task-a",
     repositoryId: "repository-a",
     runnerId: "runner-a",
     analystUserId: "analyst-a",
@@ -1473,6 +1734,14 @@ test("confirm advances one Project-global version and carries forward other Repo
     status: "ACTIVE",
     updatedAt: new Date(CREATED_AT.getTime() + 1_000),
   });
+  database.state.taskRepositories.set(
+    taskRepositoryKey("project-a", "task-a", "repository-b"),
+    {
+      projectId: "project-a",
+      taskId: "task-a",
+      repositoryId: "repository-b",
+    },
+  );
   database.state.repositoryRunnerBindings.set(
     projectRepositoryRunnerKey("project-a", "repository-b", "runner-a"),
     {
@@ -1725,6 +1994,7 @@ test("malformed, cross-Project, cross-Version, and legacy content has no Draft s
   assert.equal(database.state.mapNodes.size, 0);
   assert.equal(database.state.mapVersionNodes.size, 0);
   assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.evidence.size, 0);
   assert.equal(database.state.auditEvents.length, 0);
 });
 
@@ -1759,6 +2029,43 @@ test("Map projection failure rolls back Draft, history, MapVersion, nodes, and e
   assert.equal(database.state.mapNodes.size, 0);
   assert.equal(database.state.mapVersionNodes.size, 0);
   assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.evidence.size, 0);
+  assert.equal(database.state.auditEvents.length, 2);
+});
+
+test("Evidence insert failure rolls back the confirmed Draft and Map transaction", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input());
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-evidence-rollback", "analyst-a"),
+    }),
+  );
+  database.state.failEvidenceCreate = true;
+
+  await assert.rejects(() =>
+    draftRepository.confirm(
+      input({
+        actorUserId: "admin-a",
+        expectedVersion: 1,
+        auditEvent: auditEvent("audit-confirm-evidence-rollback", "admin-a"),
+      }),
+    ),
+  );
+
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "SUBMITTED");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 1);
+  assert.equal(database.state.histories.length, 2);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 0);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.mapNodes.size, 0);
+  assert.equal(database.state.mapVersionNodes.size, 0);
+  assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.evidence.size, 0);
   assert.equal(database.state.auditEvents.length, 2);
 });
 
@@ -1914,6 +2221,7 @@ test("Audit append failure rolls back Draft, history, and Baseline Map changes",
   assert.equal(database.state.mapNodes.size, 0);
   assert.equal(database.state.mapVersionNodes.size, 0);
   assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.evidence.size, 0);
   assert.equal(database.state.auditEvents.length, 2);
 });
 
@@ -1987,7 +2295,7 @@ test(
     const repositoryBId = nextId("repository-b");
     const analystId = nextId("analyst");
     const adminId = nextId("admin");
-    const { context, analysisBindingId } = await insertRealDraftFixture(
+    const { context, analysisBindingId, taskId } = await insertRealDraftFixture(
       projectId,
       repositoryId,
       analystId,
@@ -2022,6 +2330,7 @@ test(
       content: baselineContent({
         projectId,
         repositoryId,
+        taskId,
         displayName: "Repository A baseline",
       }),
       auditEvent: realAuditEvent(context, draftId, nextId("audit-a-binding"), analystId),
@@ -2052,7 +2361,7 @@ test(
       analystId,
       adminId,
     );
-    const { context, analysisBindingId } = fixture;
+    const { context, analysisBindingId, taskId } = fixture;
     const draftId = nextId("draft");
     const store = createAuditEventStore();
     const draftRepository = createBaselineDraftRepository(database(), {
@@ -2066,7 +2375,7 @@ test(
       baselineDraftId: draftId,
       analysisBindingId,
       actorUserId: analystId,
-      content: baselineContent({ projectId, repositoryId, displayName: "Initial" }),
+      content: baselineContent({ projectId, repositoryId, taskId, displayName: "Initial" }),
       auditEvent: realAuditEvent(context, draftId, nextId("audit-create"), analystId),
     });
     await draftRepository.submit({
@@ -2156,7 +2465,32 @@ test(
     assert.equal(versions[0]?.repositoryId, repositoryId);
     assert.equal(versions[0]?.baseCommitSha, "commit-a");
     assert.equal(versions[0]?.status, "CURRENT");
+    assert.equal(versions[0]?.createdByRunnerId, `${projectId}-runner-a`);
     assert.match(versions[0]?.sourceDigest ?? "", /^sha256:[0-9a-f]{64}$/u);
+    const evidences = await database().evidence.findMany({
+      where: { projectId, taskId },
+      orderBy: { createdAt: "asc" },
+    });
+    assert.equal(evidences.length, 1);
+    assert.equal(evidences[0]?.mapVersionId, versions[0]?.mapVersionId);
+    assert.equal(evidences[0]?.evidenceKind, "VALIDATION");
+    assert.equal(evidences[0]?.sourceKind, "RUNNER");
+    assert.equal(evidences[0]?.status, "CONFIRMED");
+    assert.equal(evidences[0]?.createdByUserId, null);
+    assert.deepEqual(evidences[0]?.safeSummary, {
+      runnerId: `${projectId}-runner-a`,
+      analyzerId: "generic",
+      analyzerInterfaceVersion: 1,
+      analyzerVersion: "1.0.0",
+      analysisMode: "INITIAL",
+      baseCommitSha: "commit-a",
+      targetCommitSha: "commit-b",
+      gitTreeSha: "tree-a",
+      analyzedPathCount: 1,
+      changeCount: 3,
+      unsupportedFormatCount: 0,
+      unconfirmedItemCount: 0,
+    });
     const canonicalNodes = await database().mapNode.findMany({
       where: { projectId },
       orderBy: { identityKey: "asc" },
@@ -2239,6 +2573,7 @@ test(
       projectContext: context,
       projectId: parseProjectId(projectId),
       repositoryId,
+      taskId,
       runnerId: parseRunnerId(`${projectId}-runner-a`),
       analystUserId: analystId,
       analysisMode: "INITIAL",
@@ -2253,6 +2588,7 @@ test(
       content: baselineContent({
         projectId,
         repositoryId,
+        taskId,
         baseMapVersionId: versions[0]?.mapVersionId,
       }),
       auditEvent: realAuditEvent(
@@ -2325,7 +2661,7 @@ test(
       analystId,
       adminId,
     );
-    const { context, analysisBindingId } = fixture;
+    const { context, analysisBindingId, taskId } = fixture;
     const store = createAuditEventStore();
     const draftRepository = createBaselineDraftRepository(database(), {
       auditEventAppendPort: store,
@@ -2342,6 +2678,7 @@ test(
       content: baselineContent({
         projectId,
         repositoryId,
+        taskId,
         displayName: "A initial",
       }),
       auditEvent: realAuditEvent(
@@ -2410,6 +2747,17 @@ test(
         disabledAt: null,
       },
     });
+    await database().taskRepository.create({
+      data: {
+        projectId,
+        taskId,
+        repositoryId: repositoryBId,
+        baseBranch: "main",
+        baseCommitSha: "commit-b",
+        scope: [{ repositoryId: repositoryBId, path: "." }],
+        scopeDigest: `sha256:${"3".repeat(64)}`,
+      },
+    });
     await database().repositoryRunnerBinding.create({
       data: {
         repositoryRunnerBindingId: `${projectId}-repository-runner-binding-b`,
@@ -2433,6 +2781,7 @@ test(
       projectContext: context,
       projectId: parseProjectId(projectId),
       repositoryId: repositoryBId,
+      taskId,
       runnerId: parseRunnerId(`${projectId}-runner-a`),
       analystUserId: analystId,
       analysisMode: "INITIAL",
@@ -2455,6 +2804,7 @@ test(
       content: baselineContent({
         projectId,
         repositoryId: repositoryBId,
+        taskId,
         baseCommitSha: "commit-b",
         displayName: "B baseline",
       }),
@@ -2538,6 +2888,7 @@ test(
       projectContext: context,
       projectId: parseProjectId(projectId),
       repositoryId,
+      taskId,
       runnerId: parseRunnerId(`${projectId}-runner-a`),
       analystUserId: analystId,
       analysisMode: "INITIAL",
@@ -2556,6 +2907,7 @@ test(
       content: baselineContent({
         projectId,
         repositoryId,
+        taskId,
         baseMapVersionId: carriedA.mapVersionId,
         displayName: "A after B",
       }),

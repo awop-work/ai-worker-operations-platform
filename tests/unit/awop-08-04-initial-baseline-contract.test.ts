@@ -23,6 +23,7 @@ function baselineDraft(): DraftInput {
     schemaVersion: 1,
     projectId: "project-a",
     repositoryId: "repository-a",
+    taskId: "task-a",
     mapKind: "REPOSITORY_CODE_GRAPH",
     applyStatus: "PROPOSED",
     analyzerId: "generic",
@@ -66,7 +67,25 @@ function baselineDraft(): DraftInput {
         status: "PROPOSED",
       },
     ],
-    evidence: [],
+    evidence: [
+      {
+        evidenceKind: "ANALYZER_RESULT",
+        sourceKind: "GENERIC_ANALYZER",
+        summary: {
+          analyzerId: "generic",
+          analyzerInterfaceVersion: 1,
+          analyzerVersion: "1.0.0",
+          analysisMode: "INITIAL",
+          baseCommitSha: "base-commit",
+          targetCommitSha: "target-commit",
+          gitTreeSha: "tree-sha",
+          analyzedPathCount: 1,
+          changeCount: 2,
+          unsupportedFormatCount: 0,
+          unconfirmedItemCount: 0,
+        },
+      },
+    ],
     unsupportedFormats: [],
     unconfirmedItems: [],
   };
@@ -112,6 +131,7 @@ test("accepts an INITIAL repository-wide ADD-only baseline", () => {
   const parsed = parseBaselineMapDraft(baselineDraft(), "project-a");
 
   assert.equal(parsed.analysisMode, "INITIAL");
+  assert.equal(parsed.taskId, "task-a");
   assert.deepEqual(parsed.analysisScope, {
     mode: "INITIAL",
     kind: "REPOSITORY",
@@ -132,6 +152,16 @@ test("rejects CHANGED_PATHS for an INITIAL baseline", () => {
   assertBaselineRejected({
     ...withScope({ mode: "INITIAL", kind: "CHANGED_PATHS", paths: ["src"] }),
   });
+});
+
+test("rejects an INITIAL baseline without its analysis Task", () => {
+  const draft = baselineDraft();
+  delete draft.taskId;
+  assertBaselineRejected(draft);
+});
+
+test("rejects an INITIAL baseline without analyzer Evidence metadata", () => {
+  assertBaselineRejected({ ...baselineDraft(), evidence: [] });
 });
 
 test("rejects every non-ADD node operation", () => {
