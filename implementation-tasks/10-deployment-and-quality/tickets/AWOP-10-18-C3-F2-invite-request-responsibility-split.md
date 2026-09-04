@@ -1,6 +1,6 @@
 # AWOP-10-18-C3-F2: Invite／Request責務分割
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：2人日
 - 親チケット：AWOP-10-18
@@ -21,16 +21,31 @@ C3監査で分割候補と判定したInvite、Confirmation、Runner Binding、R
 - `src/app/api/projects/[projectId]/requests/route.ts`
 - `src/app/api/projects/[projectId]/invites/route.ts`
 - `src/app/api/projects/[projectId]/roles/route.ts`
-- 上記8 Moduleから抽出する新規内部Module（各対象Moduleの所属Directoryに直接対応するFileのみ）
+- `src/control-server/invite/invite-lifecycle-input.ts`
+- `src/control-server/invite/invite-lifecycle-mapping.ts`
+- `src/control-server/invite/invite-acceptance-input.ts`
+- `src/control-server/invite/invite-acceptance-mapping.ts`
+- `src/control-server/persistence/confirmation-code-repository-input.ts`
+- `src/control-server/persistence/confirmation-code-repository-mapping.ts`
+- `src/control-server/persistence/repository-runner-binding-input.ts`
+- `src/control-server/persistence/repository-runner-binding-mapping.ts`
+- `src/control-server/persistence/request-repository-input.ts`
+- `src/control-server/persistence/request-repository-mapping.ts`
+- `src/app/api/projects/[projectId]/requests/route-input.ts`
+- `src/app/api/projects/[projectId]/requests/route-serialization.ts`
+- `src/app/api/projects/[projectId]/invites/route-input.ts`
+- `src/app/api/projects/[projectId]/invites/route-serialization.ts`
+- `src/app/api/projects/[projectId]/roles/route-input.ts`
+- `src/app/api/projects/[projectId]/roles/route-serialization.ts`
 - `implementation-tasks/summaries/AWOP-10-18-C3-F2/`
 
 ## 対象
 
-- [ ] Invite lifecycle／acceptanceとConfirmation code repositoryの入力、状態遷移、Persistence mappingを責務ごとに分ける
-- [ ] Runner bindingとRequest repositoryのScope validation、Transaction mapping、Query／Mutationを責務ごとに分ける
-- [ ] Route decoding、認証・Role／Capability／Project Scope確認、Domain呼出し、Response serializationをRoute glueから分ける
-- [ ] 既存のServer側認証・認可とTransaction境界を各Moduleで一度だけ適用し、UI隠蔽や重複経路を追加しない
-- [ ] 既存CallerとTestを維持し、不要な互換Layer、依存Package、新規API経路を追加しない
+- [x] Invite lifecycle／acceptanceとConfirmation code repositoryの入力、状態遷移、Persistence mappingを責務ごとに分ける
+- [x] Runner bindingとRequest repositoryのScope validation、Transaction mapping、Query／Mutationを責務ごとに分ける
+- [x] Route decoding、認証・Role／Capability／Project Scope確認、Domain呼出し、Response serializationをRoute glueから分ける
+- [x] 既存のServer側認証・認可とTransaction境界を各Moduleで一度だけ適用し、UI隠蔽や重複経路を追加しない
+- [x] 既存CallerとTestを維持し、不要な互換Layer、依存Package、新規API経路を追加しない
 
 ## 対象外
 
@@ -40,19 +55,27 @@ C3監査で分割候補と判定したInvite、Confirmation、Runner Binding、R
 
 ## 受け入れ条件
 
-- [ ] Route Handlerは既存の入力検証、認証、Role／Capability／Project Scope確認、Response契約を保持する
-- [ ] Domain／Persistence Moduleは既存のTransaction、version／state invariant、error normalizationを保持する
-- [ ] 8つの対象Moduleの全既存Callerが解決し、不要な再Export・互換Layer・重複型定義がない
-- [ ] 対応する既存Unit／Integration Testの契約を維持し、Test変更は分割に必要な最小範囲に限る
-- [ ] 対象外のSource、requirements、Ticket、Schema、Migration、依存Packageに変更がない
-- [ ] Summaryに変更Module、Server／Client境界、認可・Transaction境界、局所Validation、未分割理由を記録する
+- [x] Route Handlerは既存の入力検証、認証、Role／Capability／Project Scope確認、Response契約を保持する
+- [x] Domain／Persistence Moduleは既存のTransaction、version／state invariant、error normalizationを保持する
+- [x] 8つの対象Moduleの全既存Callerが解決し、不要な再Export・互換Layer・重複型定義がない
+- [x] 対応する既存Unit／Integration Testの契約を維持し、Test変更は分割に必要な最小範囲に限る
+- [x] 対象外のSource、requirements、Ticket、Schema、Migration、依存Packageに変更がない
+- [x] Summaryに変更Module、Server／Client境界、認可・Transaction境界、局所Validation、未分割理由を記録する
 
 ## 検証
 
-- [ ] `npm run typecheck:web`
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] Invite／Confirmation／Runner Binding／Requestの対応Unit・Integration Testの局所実行
-- [ ] `git diff --check`
+- [x] `npm run typecheck:web`
+- [x] `npm run typecheck:repository-remaining`
+- [x] Invite／Confirmation／Runner Binding／Requestの対応Unit・Integration Testの局所実行
+- [x] `git diff --check`
+
+## Coordinator受入確認
+
+- 実差分はWrite Scopeに列挙した8つの対象Facade、そこから抽出した16の内部Module、F2 Summary、およびWrite Scopeの明示化に限定されている。対象外のTest、requirements、Schema、Migration、依存Packageの差分はない。
+- Routeの入力解析／Response serializationを分離しつつ、認証、CSRF、Role／Capability、Project Scope、Domain呼出し、Transaction境界はFacade側に保持されている。既存公開Caller向けのExport解決も確認した。
+- Worker Summary `implementation-tasks/summaries/AWOP-10-18-C3-F2/20260904T041514Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F2/attempt-01/coordination-report.json` を確認した。
+- Worker実行結果：`npm run typecheck:web`、`npm run typecheck:repository-remaining`、`npm run build:repository-remaining:compiled`、対象ESLint、`git diff --check` は成功。対象compiled Testは45件成功、39件Skip、0件失敗、Invite Acceptance Unit Testは6件成功、0件失敗。
+- 専用PostgreSQLを必要とするIntegration TestのSkipは既存のopt-in条件によるもので、全体回帰とIntegration Gateは統合Snapshot／PR CIへ委譲する。
 
 ## 実装メモ
 
