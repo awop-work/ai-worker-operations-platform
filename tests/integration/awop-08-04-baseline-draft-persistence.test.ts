@@ -14,6 +14,7 @@ import type {
 import { createAuditEventStore } from "@/src/control-server/persistence/audit-event-store.js";
 import {
   BASELINE_DRAFT_REPOSITORY_ANALYST_CONFLICT_CODE,
+  BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE,
   BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
   BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
   BaselineDraftRepositoryError,
@@ -22,6 +23,7 @@ import {
 } from "@/src/control-server/persistence/baseline-draft-repository.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
+  parseProjectId,
   parseRunnerId,
 } from "@/src/shared/contracts.js";
 
@@ -312,6 +314,10 @@ type State = {
   analysisBindings: Map<string, Row>;
   mapRoots: Map<string, Row>;
   mapVersions: Map<string, Row>;
+  mapNodes: Map<string, Row>;
+  mapVersionNodes: Map<string, Row>;
+  mapEdges: Map<string, Row>;
+  failMapEdgeCreate: boolean;
   auditEvents: AuditEventAppendInput[];
 };
 
@@ -336,6 +342,10 @@ function cloneState(source: State): State {
     analysisBindings: new Map([...source.analysisBindings].map(([key, row]) => [key, cloneRow(row)])),
     mapRoots: new Map([...source.mapRoots].map(([key, row]) => [key, cloneRow(row)])),
     mapVersions: new Map([...source.mapVersions].map(([key, row]) => [key, cloneRow(row)])),
+    mapNodes: new Map([...source.mapNodes].map(([key, row]) => [key, cloneRow(row)])),
+    mapVersionNodes: new Map([...source.mapVersionNodes].map(([key, row]) => [key, cloneRow(row)])),
+    mapEdges: new Map([...source.mapEdges].map(([key, row]) => [key, cloneRow(row)])),
+    failMapEdgeCreate: source.failMapEdgeCreate,
     auditEvents: source.auditEvents.slice(),
   };
 }
@@ -351,6 +361,10 @@ function copyState(target: State, source: State): void {
   target.analysisBindings = source.analysisBindings;
   target.mapRoots = source.mapRoots;
   target.mapVersions = source.mapVersions;
+  target.mapNodes = source.mapNodes;
+  target.mapVersionNodes = source.mapVersionNodes;
+  target.mapEdges = source.mapEdges;
+  target.failMapEdgeCreate = source.failMapEdgeCreate;
   target.auditEvents = source.auditEvents;
 }
 
@@ -360,6 +374,18 @@ function draftKey(projectId: string, baselineDraftId: string): string {
 
 function mapVersionKey(projectId: string, mapVersionId: string): string {
   return `${projectId}\u0000${mapVersionId}`;
+}
+
+function mapNodeKey(projectId: string, mapNodeId: string): string {
+  return `${projectId}\u0000${mapNodeId}`;
+}
+
+function mapVersionNodeKey(projectId: string, mapVersionNodeId: string): string {
+  return `${projectId}\u0000${mapVersionNodeId}`;
+}
+
+function mapEdgeKey(projectId: string, mapEdgeId: string): string {
+  return `${projectId}\u0000${mapEdgeId}`;
 }
 
 function projectRunnerKey(projectId: string, runnerId: string): string {
@@ -497,6 +523,67 @@ function makeDelegates(state: State): Record<string, unknown> {
         return row;
       },
     },
+    mapNode: {
+      findUnique: async (args: { where: { projectId_mapKind_identityKey: { projectId: string; mapKind: string; identityKey: string } } }) => {
+        const value = args.where.projectId_mapKind_identityKey;
+        const row = [...state.mapNodes.values()].find(
+          (candidate) =>
+            candidate.projectId === value.projectId &&
+            candidate.mapKind === value.mapKind &&
+            candidate.identityKey === value.identityKey,
+        );
+        return row === undefined ? null : cloneRow(row);
+      },
+      create: async (args: { data: Row }) => {
+        const key = mapNodeKey(String(args.data.projectId), String(args.data.mapNodeId));
+        if (state.mapNodes.has(key)) throw { code: "P2002" };
+        const duplicate = [...state.mapNodes.values()].some(
+          (row) =>
+            row.projectId === args.data.projectId &&
+            row.mapKind === args.data.mapKind &&
+            row.identityKey === args.data.identityKey,
+        );
+        if (duplicate) throw { code: "P2002" };
+        const row = cloneRow(args.data);
+        state.mapNodes.set(key, row);
+        return row;
+      },
+    },
+    mapVersionNode: {
+      create: async (args: { data: Row }) => {
+        const key = mapVersionNodeKey(String(args.data.projectId), String(args.data.mapVersionNodeId));
+        if (state.mapVersionNodes.has(key)) throw { code: "P2002" };
+        const duplicate = [...state.mapVersionNodes.values()].some(
+          (row) =>
+            row.projectId === args.data.projectId &&
+            row.mapVersionId === args.data.mapVersionId &&
+            row.mapNodeId === args.data.mapNodeId,
+        );
+        if (duplicate) throw { code: "P2002" };
+        const row = cloneRow(args.data);
+        state.mapVersionNodes.set(key, row);
+        return row;
+      },
+    },
+    mapEdge: {
+      create: async (args: { data: Row }) => {
+        if (state.failMapEdgeCreate) throw new Error("map edge create failed");
+        const key = mapEdgeKey(String(args.data.projectId), String(args.data.mapEdgeId));
+        if (state.mapEdges.has(key)) throw { code: "P2002" };
+        const duplicate = [...state.mapEdges.values()].some(
+          (row) =>
+            row.projectId === args.data.projectId &&
+            row.mapVersionId === args.data.mapVersionId &&
+            row.sourceNodeId === args.data.sourceNodeId &&
+            row.targetNodeId === args.data.targetNodeId &&
+            row.relationKind === args.data.relationKind,
+        );
+        if (duplicate) throw { code: "P2002" };
+        const row = cloneRow(args.data);
+        state.mapEdges.set(key, row);
+        return row;
+      },
+    },
     baselineDraft: {
       create: async (args: { data: Row }) => {
         const key = draftKey(String(args.data.projectId), String(args.data.baselineDraftId));
@@ -611,6 +698,10 @@ class TransactionalDraftDatabase {
       }],
     ]),
     mapVersions: new Map(),
+    mapNodes: new Map(),
+    mapVersionNodes: new Map(),
+    mapEdges: new Map(),
+    failMapEdgeCreate: false,
     auditEvents: [],
   };
 
@@ -624,6 +715,9 @@ class TransactionalDraftDatabase {
   get analysisBinding(): unknown { return this.delegates.analysisBinding; }
   get mapRoot(): unknown { return this.delegates.mapRoot; }
   get mapVersion(): unknown { return this.delegates.mapVersion; }
+  get mapNode(): unknown { return this.delegates.mapNode; }
+  get mapVersionNode(): unknown { return this.delegates.mapVersionNode; }
+  get mapEdge(): unknown { return this.delegates.mapEdge; }
   get baselineDraft(): unknown { return this.delegates.baselineDraft; }
   get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
 
@@ -654,6 +748,9 @@ class DraftTransaction {
   get analysisBinding(): unknown { return this.delegates.analysisBinding; }
   get mapRoot(): unknown { return this.delegates.mapRoot; }
   get mapVersion(): unknown { return this.delegates.mapVersion; }
+  get mapNode(): unknown { return this.delegates.mapNode; }
+  get mapVersionNode(): unknown { return this.delegates.mapVersionNode; }
+  get mapEdge(): unknown { return this.delegates.mapEdge; }
   get baselineDraft(): unknown { return this.delegates.baselineDraft; }
   get baselineDraftHistory(): unknown { return this.delegates.baselineDraftHistory; }
 
@@ -677,14 +774,106 @@ class RecordingAuditPort implements AuditEventAppendPort {
   }
 }
 
-function auditEvent(auditEventId: string, actorId: string): AuditEventAppendInput {
+function baselineContent(
+  options: Readonly<{
+    displayName?: string;
+    baseMapVersionId?: string;
+    projectId?: string;
+    repositoryId?: string;
+  }> = {},
+): Record<string, unknown> {
+  return {
+    schemaVersion: 1,
+    projectId: options.projectId ?? "project-a",
+    repositoryId: options.repositoryId ?? "repository-a",
+    ...(options.baseMapVersionId === undefined
+      ? {}
+      : { baseMapVersionId: options.baseMapVersionId }),
+    mapKind: "REPOSITORY_CODE_GRAPH",
+    applyStatus: "PROPOSED",
+    analyzerId: "generic",
+    analyzerInterfaceVersion: 1,
+    analyzerVersion: "1.0.0",
+    analysisMode: "INITIAL",
+    baseCommitSha: "commit-a",
+    targetCommitSha: "commit-b",
+    gitTreeSha: "tree-a",
+    analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: ["."] },
+    nodes: [
+      {
+        mapKind: "REPOSITORY_CODE_GRAPH",
+        nodeKind: "DIRECTORY",
+        status: "PROPOSED",
+        identityKey: "directory:src",
+        path: "src",
+        operation: "ADD",
+        entryKind: "DIRECTORY",
+        mode: "040000",
+        objectId: "directory-object",
+        displayName: "src",
+        responsibility: "Source files",
+      },
+      {
+        mapKind: "REPOSITORY_CODE_GRAPH",
+        nodeKind: "FILE",
+        status: "PROPOSED",
+        identityKey: "file:src/index.ts",
+        path: "src/index.ts",
+        operation: "ADD",
+        entryKind: "FILE",
+        mode: "100644",
+        objectId: "index-object",
+        displayName: options.displayName ?? "index.ts",
+        responsibility: "Entry point",
+      },
+      {
+        mapKind: "REPOSITORY_CODE_GRAPH",
+        nodeKind: "FILE",
+        status: "PROPOSED",
+        identityKey: "file:src/helper.ts",
+        path: "src/helper.ts",
+        operation: "ADD",
+        entryKind: "FILE",
+        mode: "100644",
+        objectId: "helper-object",
+        displayName: "helper.ts",
+        responsibility: "Shared helper",
+      },
+    ],
+    edges: [
+      {
+        sourceIdentityKey: "directory:src",
+        targetIdentityKey: "file:src/index.ts",
+        relationKind: "CONTAINS",
+        operation: "ADD",
+        status: "PROPOSED",
+      },
+      {
+        sourceIdentityKey: "directory:src",
+        targetIdentityKey: "file:src/helper.ts",
+        relationKind: "CONTAINS",
+        operation: "ADD",
+        status: "PROPOSED",
+      },
+    ],
+    evidence: [],
+    unsupportedFormats: [],
+    unconfirmedItems: [],
+  };
+}
+
+function auditEvent(
+  auditEventId: string,
+  actorId: string,
+  baselineDraftId = "draft-a",
+): AuditEventAppendInput {
   return {
     auditEventId,
     projectContext,
     actorKind: "USER",
     actorId,
     subjectKind: "MAP",
-    subjectId: "draft-a",
+    subjectId: baselineDraftId,
     eventKind: "STATE_CHANGE",
     outcome: "ACCEPTED",
     payloadDigest,
@@ -693,15 +882,28 @@ function auditEvent(auditEventId: string, actorId: string): AuditEventAppendInpu
   };
 }
 
+function input(
+  overrides: Record<string, unknown> & { expectedVersion: unknown },
+): import("@/src/control-server/persistence/baseline-draft-repository.js").BaselineDraftMutationInput;
+function input(
+  overrides?: Record<string, unknown>,
+): import("@/src/control-server/persistence/baseline-draft-repository.js").BaselineDraftCreateInput;
 function input(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
+  const baselineDraftId =
+    typeof overrides.baselineDraftId === "string"
+      ? overrides.baselineDraftId
+      : "draft-a";
+  const defaults: Record<string, unknown> = {
     projectContext,
-    baselineDraftId: "draft-a",
+    baselineDraftId,
     analysisBindingId: "binding-a",
     actorUserId: "analyst-a",
-    auditEvent: auditEvent("audit-default", "analyst-a"),
-    ...overrides,
+    auditEvent: auditEvent("audit-default", "analyst-a", baselineDraftId),
   };
+  if (!Object.prototype.hasOwnProperty.call(overrides, "expectedVersion")) {
+    defaults.content = baselineContent();
+  }
+  return { ...defaults, ...overrides };
 }
 
 function repository(
@@ -993,12 +1195,12 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   const draftRepository = repository(database, audit);
 
   const created = await draftRepository.create(
-    input({ content: { displayName: "Initial" }, reason: "Analyzer result" }),
+    input({ content: baselineContent({ displayName: "Initial" }), reason: "Analyzer result" }),
   );
   await draftRepository.edit(
     input({
       expectedVersion: 0,
-      content: { displayName: "Renamed" },
+      content: baselineContent({ displayName: "Renamed" }),
       auditEvent: auditEvent("audit-edit", "analyst-a"),
     }),
   );
@@ -1032,6 +1234,36 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   assert.equal(mapVersion?.status, "CURRENT");
   assert.equal(typeof mapVersion?.sourceDigest, "string");
   assert.match(String(mapVersion?.sourceDigest), /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(database.state.mapNodes.size, 3);
+  assert.equal(database.state.mapVersionNodes.size, 3);
+  assert.equal(database.state.mapEdges.size, 2);
+  const projectedDirectory = [...database.state.mapNodes.values()].find(
+    (row) => row.identityKey === "directory:src",
+  );
+  const projectedEntry = [...database.state.mapNodes.values()].find(
+    (row) => row.identityKey === "file:src/index.ts",
+  );
+  assert.ok(projectedDirectory);
+  assert.ok(projectedEntry);
+  const directorySnapshot = [...database.state.mapVersionNodes.values()].find(
+    (row) => row.mapVersionId === mapVersion?.mapVersionId && row.mapNodeId === projectedDirectory.mapNodeId,
+  );
+  const entrySnapshot = [...database.state.mapVersionNodes.values()].find(
+    (row) => row.mapVersionId === mapVersion?.mapVersionId && row.mapNodeId === projectedEntry.mapNodeId,
+  );
+  assert.equal(directorySnapshot?.displayName, "src");
+  assert.equal(directorySnapshot?.responsibility, "Source files");
+  assert.equal(directorySnapshot?.parentNodeId, null);
+  assert.equal(directorySnapshot?.status, "PROPOSED");
+  assert.equal(entrySnapshot?.displayName, "Renamed");
+  assert.equal(entrySnapshot?.responsibility, "Entry point");
+  assert.equal(entrySnapshot?.parentNodeId, projectedDirectory.mapNodeId);
+  assert.equal(entrySnapshot?.status, "PROPOSED");
+  const projectedEdge = [...database.state.mapEdges.values()][0];
+  assert.equal(projectedEdge?.sourceNodeId, projectedDirectory.mapNodeId);
+  assert.equal(projectedEdge?.targetNodeId, projectedEntry.mapNodeId);
+  assert.equal(projectedEdge?.relationKind, "CONTAINS");
+  assert.equal(projectedEdge?.status, "PROPOSED");
   assert.equal(database.state.histories.length, 4);
   assert.equal(database.state.auditEvents.length, 5);
   assert.equal(database.state.auditEvents.at(-1)?.subjectKind, "MAP");
@@ -1041,12 +1273,197 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   );
 });
 
+test("confirm reuses canonical MapNodes while appending a new version snapshot", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input());
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-reuse-a", "analyst-a"),
+    }),
+  );
+  await draftRepository.confirm(
+    input({
+      actorUserId: "admin-a",
+      expectedVersion: 1,
+      auditEvent: auditEvent("audit-confirm-reuse-a", "admin-a"),
+    }),
+  );
+  const firstVersion = [...database.state.mapVersions.values()].find(
+    (row) => row.status === "CURRENT",
+  );
+  assert.ok(firstVersion);
+  const firstMapVersionId = String(firstVersion.mapVersionId);
+
+  database.state.analysisBindings.set(draftKey("project-a", "binding-b"), {
+    analysisBindingId: "binding-b",
+    projectId: "project-a",
+    repositoryId: "repository-a",
+    runnerId: "runner-a",
+    analystUserId: "analyst-a",
+    analysisMode: "INITIAL",
+    capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+    baseCommitSha: "commit-a",
+    baseMapVersionId: firstMapVersionId,
+    baseMapRootVersion: 1,
+    baseSourceDigest: firstVersion.sourceDigest,
+    status: "ACTIVE",
+    issuedAt: CREATED_AT,
+    expiresAt: new Date(CREATED_AT.getTime() + 30 * 60 * 1000),
+    claimedAt: null,
+    version: 0,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  });
+
+  await draftRepository.create(
+    input({
+      baselineDraftId: "draft-b",
+      analysisBindingId: "binding-b",
+      content: baselineContent({ baseMapVersionId: firstMapVersionId }),
+      auditEvent: auditEvent("audit-create-reuse-b", "analyst-a", "draft-b"),
+    }),
+  );
+  await draftRepository.submit(
+    input({
+      baselineDraftId: "draft-b",
+      analysisBindingId: "binding-b",
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-reuse-b", "analyst-a", "draft-b"),
+    }),
+  );
+  await draftRepository.confirm(
+    input({
+      baselineDraftId: "draft-b",
+      analysisBindingId: "binding-b",
+      actorUserId: "admin-a",
+      expectedVersion: 1,
+      auditEvent: auditEvent("audit-confirm-reuse-b", "admin-a", "draft-b"),
+    }),
+  );
+
+  const versions = [...database.state.mapVersions.values()];
+  const secondVersion = versions.find((row) => row.status === "CURRENT");
+  assert.ok(secondVersion);
+  assert.notEqual(secondVersion.mapVersionId, firstVersion.mapVersionId);
+  assert.equal(
+    database.state.mapVersions.get(mapVersionKey("project-a", firstMapVersionId))?.status,
+    "SUPERSEDED",
+  );
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 2);
+  assert.equal(database.state.mapNodes.size, 3);
+  assert.equal(database.state.mapVersionNodes.size, 6);
+  assert.equal(database.state.mapEdges.size, 4);
+
+  const firstNodeIds = new Map(
+    [...database.state.mapNodes.values()].map((row) => [row.identityKey, row.mapNodeId]),
+  );
+  for (const snapshot of database.state.mapVersionNodes.values()) {
+    const identity = [...firstNodeIds.entries()].find(([, mapNodeId]) => mapNodeId === snapshot.mapNodeId)?.[0];
+    assert.ok(identity);
+    assert.equal(snapshot.mapNodeId, firstNodeIds.get(identity));
+  }
+});
+
+test("malformed, cross-Project, cross-Version, and legacy content has no Draft side effects", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await assert.rejects(
+    () => draftRepository.create(input({ content: { displayName: "legacy" } })),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE,
+  );
+  const unknownField = { ...baselineContent(), unknownField: true };
+  await assert.rejects(
+    () => draftRepository.create(input({ content: unknownField })),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE,
+  );
+  const missingReference = baselineContent();
+  missingReference.edges = [
+    ...(missingReference.edges as unknown[]),
+    {
+      sourceIdentityKey: "directory:src",
+      targetIdentityKey: "file:src/missing.ts",
+      relationKind: "CONTAINS",
+      operation: "ADD",
+      status: "PROPOSED",
+    },
+  ];
+  await assert.rejects(
+    () => draftRepository.create(input({ content: missingReference })),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_INPUT_INVALID_CODE,
+  );
+  await assert.rejects(
+    () => draftRepository.create(input({ content: baselineContent({ projectId: "project-b" }) })),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === "BASELINE_DRAFT_REPOSITORY_PROJECT_SCOPE_DENIED",
+  );
+  await assert.rejects(
+    () => draftRepository.create(input({ content: baselineContent({ baseMapVersionId: "old-map-version" }) })),
+    (error: unknown) =>
+      error instanceof BaselineDraftRepositoryError &&
+      error.code === BASELINE_DRAFT_REPOSITORY_VERSION_CONFLICT_CODE,
+  );
+  assert.equal(database.state.drafts.size, 0);
+  assert.equal(database.state.histories.length, 0);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.mapNodes.size, 0);
+  assert.equal(database.state.mapVersionNodes.size, 0);
+  assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.auditEvents.length, 0);
+});
+
+test("Map projection failure rolls back Draft, history, MapVersion, nodes, and edges", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input());
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-map-rollback", "analyst-a"),
+    }),
+  );
+  database.state.failMapEdgeCreate = true;
+
+  await assert.rejects(() =>
+    draftRepository.confirm(
+      input({
+        actorUserId: "admin-a",
+        expectedVersion: 1,
+        auditEvent: auditEvent("audit-confirm-map-rollback", "admin-a"),
+      }),
+    ),
+  );
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.status, "SUBMITTED");
+  assert.equal(database.state.drafts.get(draftKey("project-a", "draft-a"))?.version, 1);
+  assert.equal(database.state.histories.length, 2);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 0);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.mapNodes.size, 0);
+  assert.equal(database.state.mapVersionNodes.size, 0);
+  assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.auditEvents.length, 2);
+});
+
 test("confirm rejects a Draft whose Repository commit advanced after submit", async () => {
   const database = new TransactionalDraftDatabase();
   const audit = new RecordingAuditPort();
   const draftRepository = repository(database, audit);
 
-  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.create(input({ content: baselineContent() }));
   await draftRepository.submit(
     input({
       expectedVersion: 0,
@@ -1081,7 +1498,7 @@ test("confirm rejects a Draft whose current Map Version advanced after submit", 
   const audit = new RecordingAuditPort();
   const draftRepository = repository(database, audit);
 
-  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.create(input({ content: baselineContent() }));
   await draftRepository.submit(
     input({
       expectedVersion: 0,
@@ -1141,13 +1558,13 @@ test("only the saved analyst can edit or submit a Draft", async () => {
   const audit = new RecordingAuditPort();
   const draftRepository = repository(database, audit);
 
-  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.create(input({ content: baselineContent() }));
   await assert.rejects(
     () =>
       draftRepository.edit(
         input({
           actorUserId: "analyst-b",
-          content: { displayName: "Unauthorized" },
+          content: baselineContent({ displayName: "Unauthorized" }),
           auditEvent: auditEvent("audit-other-member", "analyst-b"),
           expectedVersion: 0,
         }),
@@ -1166,7 +1583,7 @@ test("Audit append failure rolls back Draft, history, and Baseline Map changes",
   const audit = new RecordingAuditPort();
   const draftRepository = repository(database, audit);
 
-  await draftRepository.create(input({ content: { displayName: "Initial" } }));
+  await draftRepository.create(input({ content: baselineContent() }));
   await draftRepository.submit(
     input({
       expectedVersion: 0,
@@ -1190,6 +1607,9 @@ test("Audit append failure rolls back Draft, history, and Baseline Map changes",
   assert.equal(database.state.histories.length, 2);
   assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 0);
   assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.mapNodes.size, 0);
+  assert.equal(database.state.mapVersionNodes.size, 0);
+  assert.equal(database.state.mapEdges.size, 0);
   assert.equal(database.state.auditEvents.length, 2);
 });
 
@@ -1198,7 +1618,7 @@ test("missing Audit port fails closed before a Draft can commit", async () => {
   const draftRepository = repository(database);
 
   await assert.rejects(
-    () => draftRepository.create(input({ content: { displayName: "Initial" } })),
+    () => draftRepository.create(input({ content: baselineContent() })),
     (error: unknown) =>
       error instanceof BaselineDraftRepositoryError &&
       error.code === BASELINE_DRAFT_REPOSITORY_UNAVAILABLE_CODE,
@@ -1218,7 +1638,7 @@ test("a Draft keeps the Repository A snapshot after a newer active Repository B 
     updatedAt: new Date(CREATED_AT.getTime() + 1_000),
   });
   const created = await repository(database, audit).create(
-    input({ content: { displayName: "Repository A baseline" } }),
+    input({ content: baselineContent({ displayName: "Repository A baseline" }) }),
   );
 
   assert.equal(created.draft.analysisBindingId, "binding-a");
@@ -1241,7 +1661,7 @@ test("a missing or analyst-mismatched binding fails before Draft side effects", 
     () => draftRepository.create({
       ...input({
         actorUserId: "analyst-b",
-        content: { displayName: "Rejected" },
+        content: baselineContent({ displayName: "Rejected" }),
         auditEvent: auditEvent("audit-analyst-b", "analyst-b"),
       }),
     }),
@@ -1295,7 +1715,11 @@ test(
       baselineDraftId: draftId,
       analysisBindingId,
       actorUserId: analystId,
-      content: { displayName: "Repository A baseline" },
+      content: baselineContent({
+        projectId,
+        repositoryId,
+        displayName: "Repository A baseline",
+      }),
       auditEvent: realAuditEvent(context, draftId, nextId("audit-a-binding"), analystId),
     });
     const stored = await database().baselineDraft.findUnique({
@@ -1338,7 +1762,7 @@ test(
       baselineDraftId: draftId,
       analysisBindingId,
       actorUserId: analystId,
-      content: { displayName: "Initial" },
+      content: baselineContent({ projectId, repositoryId, displayName: "Initial" }),
       auditEvent: realAuditEvent(context, draftId, nextId("audit-create"), analystId),
     });
     await draftRepository.submit({
@@ -1429,6 +1853,51 @@ test(
     assert.equal(versions[0]?.baseCommitSha, "commit-a");
     assert.equal(versions[0]?.status, "CURRENT");
     assert.match(versions[0]?.sourceDigest ?? "", /^sha256:[0-9a-f]{64}$/u);
+    const canonicalNodes = await database().mapNode.findMany({
+      where: { projectId },
+      orderBy: { identityKey: "asc" },
+    });
+    assert.equal(canonicalNodes.length, 3);
+    const directoryNode = canonicalNodes.find(
+      (node) => node.identityKey === "directory:src",
+    );
+    const entryNode = canonicalNodes.find(
+      (node) => node.identityKey === "file:src/index.ts",
+    );
+    assert.ok(directoryNode);
+    assert.ok(entryNode);
+    const versionNodes = await database().mapVersionNode.findMany({
+      where: { projectId, mapVersionId: versions[0]?.mapVersionId },
+      orderBy: { mapNodeId: "asc" },
+    });
+    assert.equal(versionNodes.length, 3);
+    const directorySnapshot = versionNodes.find(
+      (node) => node.mapNodeId === directoryNode.mapNodeId,
+    );
+    const entrySnapshot = versionNodes.find(
+      (node) => node.mapNodeId === entryNode.mapNodeId,
+    );
+    assert.equal(directorySnapshot?.displayName, "src");
+    assert.equal(directorySnapshot?.responsibility, "Source files");
+    assert.equal(directorySnapshot?.parentNodeId, null);
+    assert.equal(directorySnapshot?.status, "PROPOSED");
+    assert.equal(entrySnapshot?.displayName, "Initial");
+    assert.equal(entrySnapshot?.responsibility, "Entry point");
+    assert.equal(entrySnapshot?.parentNodeId, directoryNode.mapNodeId);
+    assert.equal(entrySnapshot?.status, "PROPOSED");
+    const edges = await database().mapEdge.findMany({
+      where: { projectId, mapVersionId: versions[0]?.mapVersionId },
+    });
+    assert.equal(edges.length, 2);
+    assert.ok(
+      edges.some(
+        (edge) =>
+          edge.sourceNodeId === directoryNode.mapNodeId &&
+          edge.targetNodeId === entryNode.mapNodeId &&
+          edge.relationKind === "CONTAINS" &&
+          edge.status === "PROPOSED",
+      ),
+    );
     assert.equal(
       await database().baselineDraftHistory.count({
         where: { projectId, baselineDraftId: draftId },
@@ -1439,6 +1908,83 @@ test(
       await database().auditEvent.count({
         where: { projectId, subjectKind: "MAP" },
       }),
+      4,
+    );
+
+    const secondBinding = await createAnalysisBindingRepository({
+      client: database(),
+      bindingIdFactory: () => nextId("analysis-binding-b"),
+      now: () => CREATED_AT,
+    }).issue({
+      projectContext: context,
+      projectId: parseProjectId(projectId),
+      repositoryId,
+      runnerId: parseRunnerId(`${projectId}-runner-a`),
+      analystUserId: analystId,
+      analysisMode: "INITIAL",
+      capabilities: ["REPOSITORY_READ", "MAP_DRAFT_SUBMIT"],
+    });
+    const secondDraftId = nextId("draft-reuse");
+    await draftRepository.create({
+      projectContext: context,
+      baselineDraftId: secondDraftId,
+      analysisBindingId: secondBinding.analysisBindingId,
+      actorUserId: analystId,
+      content: baselineContent({
+        projectId,
+        repositoryId,
+        baseMapVersionId: versions[0]?.mapVersionId,
+      }),
+      auditEvent: realAuditEvent(
+        context,
+        secondDraftId,
+        nextId("audit-create-reuse"),
+        analystId,
+      ),
+    });
+    await draftRepository.submit({
+      projectContext: context,
+      baselineDraftId: secondDraftId,
+      analysisBindingId: secondBinding.analysisBindingId,
+      actorUserId: analystId,
+      expectedVersion: 0,
+      auditEvent: realAuditEvent(
+        context,
+        secondDraftId,
+        nextId("audit-submit-reuse"),
+        analystId,
+      ),
+    });
+    await draftRepository.confirm({
+      projectContext: context,
+      baselineDraftId: secondDraftId,
+      analysisBindingId: secondBinding.analysisBindingId,
+      actorUserId: adminId,
+      expectedVersion: 1,
+      auditEvent: realAuditEvent(
+        context,
+        secondDraftId,
+        nextId("audit-confirm-reuse"),
+        adminId,
+      ),
+    });
+    const versionsAfterReuse = await database().mapVersion.findMany({
+      where: { projectId },
+      orderBy: { versionNumber: "asc" },
+    });
+    assert.equal(versionsAfterReuse.length, 2);
+    assert.equal(versionsAfterReuse[0]?.status, "SUPERSEDED");
+    assert.equal(versionsAfterReuse[1]?.status, "CURRENT");
+    assert.equal(
+      await database().mapNode.count({ where: { projectId } }),
+      3,
+    );
+    assert.equal(
+      await database().mapVersionNode.count({ where: { projectId } }),
+      6,
+    );
+    assert.equal(
+      await database().mapEdge.count({ where: { projectId } }),
       4,
     );
   },

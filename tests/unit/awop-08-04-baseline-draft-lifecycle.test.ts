@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Prisma } from "@prisma/client";
 
 import {
   BASELINE_DRAFT_CONFIRM_OPERATION,
+  BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE,
   BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
   BaselineDraftLifecycleError,
   createBaselineDraftLifecycle,
@@ -21,6 +23,64 @@ import type {
 const projectContext = createProjectContext("project-a");
 const now = new Date("2026-09-03T00:00:00.000Z");
 const payloadDigest = `sha256:${"a".repeat(64)}`;
+
+function baselineContent(displayName = "Initial"): Prisma.JsonObject {
+  return {
+    schemaVersion: 1,
+    projectId: "project-a",
+    repositoryId: "repository-a",
+    mapKind: "REPOSITORY_CODE_GRAPH",
+    applyStatus: "PROPOSED",
+    analyzerId: "generic",
+    analyzerInterfaceVersion: 1,
+    analyzerVersion: "1.0.0",
+    analysisMode: "INITIAL",
+    baseCommitSha: "commit-a",
+    targetCommitSha: "commit-b",
+    gitTreeSha: "tree-a",
+    analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: ["."] },
+    nodes: [
+      {
+        mapKind: "REPOSITORY_CODE_GRAPH",
+        nodeKind: "DIRECTORY",
+        status: "PROPOSED",
+        identityKey: "directory:src",
+        path: "src",
+        operation: "ADD",
+        entryKind: "DIRECTORY",
+        mode: "040000",
+        objectId: "directory-object",
+        displayName: "src",
+        responsibility: "Source files",
+      },
+      {
+        mapKind: "REPOSITORY_CODE_GRAPH",
+        nodeKind: "FILE",
+        status: "PROPOSED",
+        identityKey: "file:src/index.ts",
+        path: "src/index.ts",
+        operation: "ADD",
+        entryKind: "FILE",
+        mode: "100644",
+        objectId: "file-object",
+        displayName,
+        responsibility: "Entry point",
+      },
+    ],
+    edges: [
+      {
+        sourceIdentityKey: "directory:src",
+        targetIdentityKey: "file:src/index.ts",
+        relationKind: "CONTAINS",
+        operation: "ADD",
+        status: "PROPOSED",
+      },
+    ],
+    evidence: [],
+    unsupportedFormats: [],
+    unconfirmedItems: [],
+  } as Prisma.JsonObject;
+}
 
 function auditEvent(
   auditEventId: string,
@@ -44,7 +104,7 @@ function auditEvent(
 function draft(status: BaselineDraftRecord["status"] = "DRAFT", version = 0): BaselineDraftRecord {
   return {
     baselineDraftId: "draft-a", projectId: "project-a", analysisBindingId: "binding-a", repositoryId: "repository-a", baseCommitSha: "commit-a", baseMapVersionId: null, baseMapRootVersion: 0, baseSourceDigest: null,
-    content: { displayName: "Initial" }, status, version,
+    content: baselineContent(), status, version,
     createdByUserId: "member-a", updatedByUserId: "member-a", submittedByUserId: status === "SUBMITTED" || status === "CONFIRMED" ? "member-a" : null,
     confirmedByUserId: status === "CONFIRMED" ? "admin-a" : null, submittedAt: status === "DRAFT" ? null : now, confirmedAt: status === "CONFIRMED" ? now : null,
     createdAt: now, updatedAt: now,
@@ -97,8 +157,8 @@ test("Draft lifecycle authorizes each operation and keeps confirmation Admin-onl
   const authorization = new FakeAuthorization();
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
 
-  await lifecycle.save({ ...baseInput(), content: { displayName: "Initial" }, auditEvent: auditEvent("event-create", "member-a") });
-  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Renamed" }, auditEvent: auditEvent("event-edit", "member-a") });
+  await lifecycle.save({ ...baseInput(), content: baselineContent(), auditEvent: auditEvent("event-create", "member-a") });
+  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: baselineContent("Renamed"), auditEvent: auditEvent("event-edit", "member-a") });
   await lifecycle.submit({ ...baseInput(), expectedVersion: 1, auditEvent: auditEvent("event-submit", "member-a") });
   authorization.roleKey = "PROJECT_ADMIN";
   const confirmed = await lifecycle.confirm({ ...baseInput(), expectedVersion: 2, auditEvent: auditEvent("event-confirm", "admin-a") });
@@ -122,7 +182,7 @@ test("Member and Viewer confirmation are rejected before persistence", async () 
   );
   authorization.roleKey = "VIEWER";
   await assert.rejects(
-    lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Nope" }, auditEvent: auditEvent("event-viewer-edit", "member-a") }),
+    lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: baselineContent("Nope"), auditEvent: auditEvent("event-viewer-edit", "member-a") }),
     (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
   );
   assert.deepEqual(repository.calls, []);
@@ -133,7 +193,7 @@ test("Draft persistence receives a trusted ProjectContext and the expected versi
   const authorization = new FakeAuthorization();
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
 
-  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: { displayName: "Renamed" }, auditEvent: auditEvent("event-edit-context", "member-a") });
+  await lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: baselineContent("Renamed"), auditEvent: auditEvent("event-edit-context", "member-a") });
   const repositoryInput = await Promise.resolve(authorization.calls[0]);
   assert.equal((repositoryInput as { operationKey: string }).operationKey, "PROJECT_VIEW");
   assert.equal(projectContext.projectId, "project-a");
@@ -145,8 +205,37 @@ test("missing lifecycle Audit input is rejected before persistence", async () =>
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
 
   await assert.rejects(
-    lifecycle.save({ ...baseInput(), content: { displayName: "Initial" } } as never),
+    lifecycle.save({ ...baseInput(), content: baselineContent() } as never),
     (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === "BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID",
+  );
+  assert.deepEqual(repository.calls, []);
+});
+
+test("lifecycle rejects legacy display-only and unknown Baseline content", async () => {
+  const repository = new FakeRepository();
+  const authorization = new FakeAuthorization();
+  const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
+
+  await assert.rejects(
+    lifecycle.save({
+      ...baseInput(),
+      content: { displayName: "legacy" },
+      auditEvent: auditEvent("event-legacy", "member-a"),
+    }),
+    (error: unknown) =>
+      error instanceof BaselineDraftLifecycleError &&
+      error.code === BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE,
+  );
+  const unknown = { ...baselineContent(), unknownField: true };
+  await assert.rejects(
+    lifecycle.save({
+      ...baseInput(),
+      content: unknown,
+      auditEvent: auditEvent("event-unknown", "member-a"),
+    }),
+    (error: unknown) =>
+      error instanceof BaselineDraftLifecycleError &&
+      error.code === BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE,
   );
   assert.deepEqual(repository.calls, []);
 });

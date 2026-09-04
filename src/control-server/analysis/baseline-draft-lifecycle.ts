@@ -19,6 +19,7 @@ import {
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
+import { parseBaselineMapDraft } from "./baseline-map-draft.js";
 
 export const BASELINE_DRAFT_READ_OPERATION = "PROJECT_VIEW" as const;
 export const BASELINE_DRAFT_CONFIRM_OPERATION = "PROJECT_SETTINGS_MANAGE" as const;
@@ -146,6 +147,14 @@ function mapRepositoryError(error: unknown): never {
   throw error;
 }
 
+function parseContent(value: unknown, projectId: ProjectId): ReturnType<typeof parseBaselineMapDraft> {
+  try {
+    return parseBaselineMapDraft(value, projectId);
+  } catch {
+    return fail(BASELINE_DRAFT_LIFECYCLE_INPUT_INVALID_CODE);
+  }
+}
+
 export class BaselineDraftLifecycle {
   constructor(private readonly dependencies: BaselineDraftLifecycleOptions) {}
 
@@ -156,7 +165,7 @@ export class BaselineDraftLifecycle {
     const draftId = identifier(readField(value, "baselineDraftId"));
     const analysisBindingId = identifier(readField(value, "analysisBindingId"));
     try {
-      return await this.dependencies.repository.create({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, content: readField(value, "content"), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) });
+      return await this.dependencies.repository.create({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, content: parseContent(readField(value, "content"), allowed.projectId), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) });
     } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
@@ -170,7 +179,7 @@ export class BaselineDraftLifecycle {
     if (allowed.roleKey === "VIEWER") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
     const draftId = identifier(readField(value, "baselineDraftId"));
     const analysisBindingId = identifier(readField(value, "analysisBindingId"));
-    try { return await this.dependencies.repository.edit({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), content: readField(value, "content"), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
+    try { return await this.dependencies.repository.edit({ projectContext: allowed.projectContext, baselineDraftId: draftId, analysisBindingId, actorUserId: allowed.userId, expectedVersion: expectedVersion(readField(value, "expectedVersion")), content: parseContent(readField(value, "content"), allowed.projectId), reason: readField(value, "reason"), auditEvent: parseAuditEvent(readField(value, "auditEvent"), allowed.projectContext, allowed.userId, draftId) }); } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
   async submit(input: BaselineDraftSubmitInput): Promise<BaselineDraftLifecycleResult> {

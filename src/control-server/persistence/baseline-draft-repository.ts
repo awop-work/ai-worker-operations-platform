@@ -17,6 +17,11 @@ import {
   type InitialAnalysisBindingPort,
   type InitialAnalysisBindingRecord,
 } from "@/src/control-server/analysis/initial-analysis.js";
+import {
+  parseBaselineMapDraft,
+  type BaselineMapDraft,
+  type BaselineMapDraftNode,
+} from "@/src/control-server/analysis/baseline-map-draft.js";
 import { validateAuditEventAppendInput } from "@/src/control-server/audit/audit-event-contract.js";
 import {
   projectScopeWhere,
@@ -309,19 +314,25 @@ function parseIdentifier(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0 || value.length > 512 || value !== value.trim() || /[\s\u0000-\u001f\u007f\\/]/u.test(value)) return failInput(field);
   return value;
 }
+function generatedIdentifier(idFactory: () => string): string {
+  let value: string;
+  try {
+    value = idFactory();
+  } catch {
+    return failInvariant();
+  }
+  return isSafeStoredIdentifier(value) ? value : failInvariant();
+}
 function parseVersion(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > MAX_INT) return failInput("expectedVersion");
   return value;
 }
 function parseContent(value: unknown, field = "content"): BaselineDraftContent {
-  if (!Array.isArray(value) && !isRecord(value)) return failInput(field);
   try {
-    const encoded = JSON.stringify(value);
-    if (encoded === undefined) return failInput(field);
-    const parsed: unknown = JSON.parse(encoded);
-    if (!Array.isArray(parsed) && !isRecord(parsed)) return failInput(field);
-    return parsed as BaselineDraftContent;
-  } catch { return failInput(field); }
+    return parseBaselineMapDraft(value) as unknown as BaselineDraftContent;
+  } catch {
+    return failInput(field);
+  }
 }
 function parseReason(value: unknown): string | null {
   if (value === undefined) return null;
@@ -338,7 +349,7 @@ function cloneDate(value: Date): Date {
   return new Date(value.getTime());
 }
 
-function deriveSourceDigest(content: BaselineDraftContent): string {
+function deriveSourceDigest(content: unknown): string {
   try {
     const encoded = JSON.stringify(content);
     if (encoded === undefined) return failInvariant();
@@ -563,6 +574,14 @@ const MAP_VERSION_BINDING_SELECT = {
   baseCommitSha: true,
   sourceDigest: true,
   status: true,
+} as const;
+
+const MAP_NODE_SELECT = {
+  projectId: true,
+  mapNodeId: true,
+  mapKind: true,
+  nodeKind: true,
+  identityKey: true,
 } as const;
 
 const ANALYSIS_BINDING_SELECT = {
@@ -1597,6 +1616,70 @@ function assertBindingMatches(
   }
 }
 
+type BaselineDraftSnapshot = Readonly<{
+  projectId: string;
+  repositoryId: string;
+  baseCommitSha: string;
+  baseMapVersionId: string | null;
+}>;
+
+function parseProjectionContent(value: unknown): BaselineMapDraft {
+  try {
+    return parseBaselineMapDraft(value);
+  } catch {
+    return failInvariant();
+  }
+}
+
+function assertContentMatchesSnapshot(
+  value: unknown,
+  snapshot: BaselineDraftSnapshot,
+): BaselineMapDraft {
+  const content = parseProjectionContent(value);
+  if (content.projectId !== snapshot.projectId) return failScope();
+  if (
+    content.repositoryId !== snapshot.repositoryId ||
+    content.baseCommitSha !== snapshot.baseCommitSha ||
+    (content.baseMapVersionId ?? null) !== snapshot.baseMapVersionId
+  ) {
+    return failVersion();
+  }
+  return content;
+}
+
+function parentIdentityForNode(node: BaselineMapDraftNode): string | undefined {
+  if (node.parentIdentityKey !== undefined) return node.parentIdentityKey ?? undefined;
+  const separator = node.path.lastIndexOf("/");
+  return separator <= 0 ? undefined : `directory:${node.path.slice(0, separator)}`;
+}
+
+function orderedProjectionNodes(
+  nodes: readonly BaselineMapDraftNode[],
+): readonly BaselineMapDraftNode[] {
+  const byIdentity = new Map(nodes.map((node) => [node.identityKey, node]));
+  const visited = new Set<string>();
+  const active = new Set<string>();
+  const ordered: BaselineMapDraftNode[] = [];
+
+  const visit = (node: BaselineMapDraftNode): void => {
+    if (visited.has(node.identityKey)) return;
+    if (active.has(node.identityKey)) return failInvariant();
+    active.add(node.identityKey);
+    const parentIdentity = parentIdentityForNode(node);
+    if (parentIdentity !== undefined) {
+      const parent = byIdentity.get(parentIdentity);
+      if (parent === undefined || parent.nodeKind !== "DIRECTORY") return failInvariant();
+      visit(parent);
+    }
+    active.delete(node.identityKey);
+    visited.add(node.identityKey);
+    ordered.push(node);
+  };
+
+  for (const node of nodes) visit(node);
+  return ordered;
+}
+
 function baselineAuditEvent(
   source: AuditEventAppendInput,
   mapVersionId: string,
@@ -1668,6 +1751,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         true,
         createdAt,
       );
+      assertContentMatchesSnapshot(prepared.content, binding);
       const claimed = await transaction.analysisBinding.updateMany({
         where: {
           projectId: prepared.projectId,
@@ -1729,12 +1813,20 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         this.now(),
       );
 
-      if (operation === "CONFIRMED") {
-        assertBindingMatches(currentRecord, await readCurrentBinding(transaction, prepared.projectId));
+      const currentBinding =
+        operation === "CONFIRMED"
+          ? await readCurrentBinding(transaction, prepared.projectId)
+          : undefined;
+      if (currentBinding !== undefined) {
+        assertBindingMatches(currentRecord, currentBinding);
       }
 
       const nextStatus: BaselineDraftStatus = operation === "EDITED" ? "DRAFT" : operation === "SUBMITTED" ? "SUBMITTED" : "CONFIRMED";
       const nextContent = prepared.content ?? currentRecord.content;
+      assertContentMatchesSnapshot(nextContent, currentRecord);
+      if (currentBinding !== undefined) {
+        assertContentMatchesSnapshot(nextContent, currentBinding);
+      }
       const now = parseDate(this.now(), "updatedAt");
       const guardResult = await updateWithExpectedVersion(
         async (mutation) => {
@@ -1816,9 +1908,49 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
     createdAt: Date,
   ): Promise<Readonly<{ mapVersionId: string; versionNumber: number }>> {
     if (binding.baseMapRootVersion >= MAX_INT) return failInvariant();
+    const projection = assertContentMatchesSnapshot(content, binding);
     const versionNumber = binding.baseMapRootVersion + 1;
-    const mapVersionId = this.idFactory();
-    const sourceDigest = deriveSourceDigest(content);
+    const mapVersionId = generatedIdentifier(this.idFactory);
+    const sourceDigest = deriveSourceDigest(projection);
+    const restoreGenerationValue = toBigIntGeneration(restoreGeneration);
+
+    const canonicalNodes = new Map<string, Readonly<{
+      node: BaselineMapDraftNode;
+      mapNodeId: string;
+      create: boolean;
+    }>>();
+    for (const node of projection.nodes) {
+      const existing = await transaction.mapNode.findUnique({
+        where: {
+          projectId_mapKind_identityKey: {
+            projectId: binding.projectId,
+            mapKind: BASELINE_MAP_KIND,
+            identityKey: node.identityKey,
+          },
+        },
+        select: MAP_NODE_SELECT,
+      });
+      if (existing === null) {
+        const mapNodeId = generatedIdentifier(this.idFactory);
+        canonicalNodes.set(node.identityKey, Object.freeze({ node, mapNodeId, create: true }));
+        continue;
+      }
+      const row = existing as unknown as Record<string, unknown>;
+      if (
+        !isRecord(row) ||
+        row.projectId !== binding.projectId ||
+        row.mapKind !== BASELINE_MAP_KIND ||
+        row.identityKey !== node.identityKey ||
+        row.nodeKind !== node.nodeKind ||
+        !isSafeStoredIdentifier(row.mapNodeId)
+      ) {
+        return failInvariant();
+      }
+      canonicalNodes.set(
+        node.identityKey,
+        Object.freeze({ node, mapNodeId: row.mapNodeId, create: false }),
+      );
+    }
 
     if (binding.mapVersion !== null) {
       const superseded = await transaction.mapVersion.updateMany({
@@ -1843,12 +1975,85 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
         sourceDigest,
         status: "CURRENT",
         createdByRunnerId: null,
-        restoreGeneration: toBigIntGeneration(restoreGeneration),
+        restoreGeneration: restoreGenerationValue,
         version: 0,
         createdAt: cloneDate(createdAt),
         updatedAt: cloneDate(createdAt),
       },
     });
+
+    for (const entry of canonicalNodes.values()) {
+      if (!entry.create) continue;
+      const created = await transaction.mapNode.create({
+        data: {
+          mapNodeId: entry.mapNodeId,
+          projectId: binding.projectId,
+          mapKind: BASELINE_MAP_KIND,
+          nodeKind: entry.node.nodeKind,
+          identityKey: entry.node.identityKey,
+          createdAt: cloneDate(createdAt),
+          updatedAt: cloneDate(createdAt),
+        },
+        select: MAP_NODE_SELECT,
+      });
+      const row = created as unknown as Record<string, unknown>;
+      if (
+        !isRecord(row) ||
+        row.projectId !== binding.projectId ||
+        row.mapNodeId !== entry.mapNodeId ||
+        row.mapKind !== BASELINE_MAP_KIND ||
+        row.nodeKind !== entry.node.nodeKind ||
+        row.identityKey !== entry.node.identityKey
+      ) {
+        return failInvariant();
+      }
+    }
+
+    const orderedNodes = orderedProjectionNodes(projection.nodes);
+    for (const node of orderedNodes) {
+      const parentIdentity = parentIdentityForNode(node);
+      const parentNodeId =
+        parentIdentity === undefined
+          ? null
+          : canonicalNodes.get(parentIdentity)?.mapNodeId ?? failInvariant();
+      const displayName =
+        node.displayName ?? node.path.slice(node.path.lastIndexOf("/") + 1);
+      await transaction.mapVersionNode.create({
+        data: {
+          mapVersionNodeId: generatedIdentifier(this.idFactory),
+          projectId: binding.projectId,
+          mapVersionId,
+          mapNodeId: canonicalNodes.get(node.identityKey)?.mapNodeId ?? failInvariant(),
+          displayName,
+          responsibility: node.responsibility ?? null,
+          parentNodeId,
+          status: node.status,
+          mergeTargetNodeId: null,
+          createdAt: cloneDate(createdAt),
+          updatedAt: cloneDate(createdAt),
+        },
+      });
+    }
+
+    for (const edge of projection.edges) {
+      const sourceNodeId = canonicalNodes.get(edge.sourceIdentityKey)?.mapNodeId;
+      const targetNodeId = canonicalNodes.get(edge.targetIdentityKey)?.mapNodeId;
+      if (sourceNodeId === undefined || targetNodeId === undefined) return failInvariant();
+      await transaction.mapEdge.create({
+        data: {
+          mapEdgeId: generatedIdentifier(this.idFactory),
+          projectId: binding.projectId,
+          mapVersionId,
+          sourceNodeId,
+          targetNodeId,
+          relationKind: edge.relationKind,
+          status: edge.status,
+          evidenceId: null,
+          createdAt: cloneDate(createdAt),
+          updatedAt: cloneDate(createdAt),
+        },
+      });
+    }
 
     const rootUpdated = await transaction.mapRoot.updateMany({
       where: {

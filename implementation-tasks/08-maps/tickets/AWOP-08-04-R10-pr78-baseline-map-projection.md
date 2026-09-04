@@ -1,6 +1,6 @@
 # AWOP-08-04-R10: PR #78 構造化Baseline DraftのMap反映
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PR再レビュー追補）
 - 種別：PRレビュー追補
@@ -33,10 +33,10 @@ R9のbinding契約、R11の複数Repository Version semantics、`src/local-runne
 
 ## 対象
 
-- [ ] Baseline Draft contentを任意JSONのままMap適用しない。既存`MapChangeSetDraft`／Map constraintを再利用するか、同等のallowlist済みBaseline Draft contractを固定し、Node／Edge／表示名／責務／親／状態を検証する
-- [ ] confirmの同一Serializable Transactionで、Canonical MapNodeをidentity keyで再利用または作成し、新MapVersionへMapVersionNode snapshotとMapEdgeを作成する。Project越境、membership欠落、自己Edge、親／統合先不整合を拒否する
-- [ ] Draft、Draft history、MapVersion、MapRoot、MapNode／MapVersionNode／MapEdge、必要なAuditを一つの成功／rollback境界で整合させる
-- [ ] 旧MapVersion／旧snapshotを上書きせず、同じ意味のNodeの内部IDをVersion間で維持する。Evidence参照は既存Relational FK／Task必須制約を緩めない
+- [x] Baseline Draft contentを任意JSONのままMap適用しない。既存`MapChangeSetDraft`／Map constraintを再利用するか、同等のallowlist済みBaseline Draft contractを固定し、Node／Edge／表示名／責務／親／状態を検証する
+- [x] confirmの同一Serializable Transactionで、Canonical MapNodeをidentity keyで再利用または作成し、新MapVersionへMapVersionNode snapshotとMapEdgeを作成する。Project越境、membership欠落、自己Edge、親／統合先不整合を拒否する
+- [x] Draft、Draft history、MapVersion、MapRoot、MapNode／MapVersionNode／MapEdge、必要なAuditを一つの成功／rollback境界で整合させる
+- [x] 旧MapVersion／旧snapshotを上書きせず、同じ意味のNodeの内部IDをVersion間で維持する。Evidence参照は既存Relational FK／Task必須制約を緩めない
 
 ## 対象外
 
@@ -47,20 +47,27 @@ R9のbinding契約、R11の複数Repository Version semantics、`src/local-runne
 
 ## 受け入れ条件
 
-- [ ] File／Node 2件以上とNode間Edgeを含む構造化Draftをconfirmすると、新MapVersionから同じidentity、displayName／responsibility、親、relation、statusをDB queryで取得できる
-- [ ] Canonical MapNodeは同じProject／Map kind／identity keyで重複作成されず、Versionごとの表示・所属はMapVersionNode snapshotで保持される
-- [ ] 構造不正、Project／Version越境、未知フィールド、任意displayNameだけの旧JSON、Node／Edge参照欠落を副作用なしで拒否する
-- [ ] MapNode／MapVersionNode／MapEdgeまたはAudit appendの失敗時にDraft、History、MapVersion、MapRootをcommitしないDB rollback Evidenceがある
-- [ ] 既存のstale確認、Project Admin限定confirm、Draft自動反映禁止、R9 binding、`git diff --check`を回帰させない
+- [x] File／Node 2件以上とNode間Edgeを含む構造化Draftをconfirmすると、新MapVersionから同じidentity、displayName／responsibility、親、relation、statusをDB queryで取得できる
+- [x] Canonical MapNodeは同じProject／Map kind／identity keyで重複作成されず、Versionごとの表示・所属はMapVersionNode snapshotで保持される
+- [x] 構造不正、Project／Version越境、未知フィールド、任意displayNameだけの旧JSON、Node／Edge参照欠落を副作用なしで拒否する
+- [x] MapNode／MapVersionNode／MapEdgeまたはAudit appendの失敗時にDraft、History、MapVersion、MapRootをcommitしないDB rollback Evidenceがある
+- [x] 既存のstale確認、Project Admin限定confirm、Draft自動反映禁止、R9 binding、`git diff --check`を回帰させない
 
 ## 検証
 
-- [ ] 構造化Draft contract／Map applyのFocused Unit Test
-- [ ] 専用loopback PostgreSQL `awop_test`でFile／Node／Edgeのconfirm後query、Node identity再利用、Project境界、invalid／rollbackを確認する
-- [ ] `npx prisma validate --schema=prisma`
-- [ ] `npx prisma generate --schema=prisma`
-- [ ] 対象Typecheck、対象Lint、`git diff --check`
+- [x] 構造化Draft contract／Map applyのFocused Unit Test
+- [x] 専用loopback PostgreSQL `awop_test`でFile／Node／Edgeのconfirm後query、Node identity再利用、Project境界、invalid／rollbackを確認する
+- [x] `npx prisma validate --schema=prisma`
+- [x] `npx prisma generate --schema=prisma`
+- [x] 対象Typecheck、対象Lint、`git diff --check`
 
 ## 実装メモ
 
 既存のMapNode、MapVersionNode、MapEdge、Map constraint、Audit Portを再利用する。Map全体をJSON一列へ保存する方式、Node／Edge IDをclientから信頼する方式、Evidence IDをJSON配列へ詰める方式は採用しない。初期解析EvidenceにTaskが必要な場合はADR 0006の契約を守り、未定義のTask自動生成を追加せずCoordinatorへ返す。
+
+## Coordinator受入記録
+
+- 2026-09-04: attempt-03の`completed` Reportを確認し、`_collect AWOP-08-04-R10`を実行した。
+- 実差分はR10のWrite Scope内。構造化Draft parser、canonical MapNode再利用、MapVersionNode／MapEdge投影、同一Transaction rollback、Focused Unit／fake Integration、対象Typecheck／Prisma／Lint／Build、`git diff --check`の成功を確認した。
+- Coordinatorが専用`awop_test`の一時SchemaでR10 Integrationを実行し、実DBのDraft／MapVersion／MapRoot、File／Node／Edge query、identity再利用、stale／invalid／rollbackを13件すべて成功確認した。
+- Repository全体Full Check、PR CI、main統合後の親AC-09確認はIntegration Gate／PR CIへ委譲する。
