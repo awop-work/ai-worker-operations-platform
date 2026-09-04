@@ -894,6 +894,16 @@ function baselineContent(
   };
 }
 
+function assertNodeStatuses(content: unknown, expectedStatus: "PROPOSED" | "ACTIVE"): void {
+  assert.ok(typeof content === "object" && content !== null && !Array.isArray(content));
+  const nodes = (content as { nodes?: unknown }).nodes;
+  assert.ok(Array.isArray(nodes));
+  for (const node of nodes) {
+    assert.ok(typeof node === "object" && node !== null && !Array.isArray(node));
+    assert.equal((node as { status?: unknown }).status, expectedStatus);
+  }
+}
+
 function auditEvent(
   auditEventId: string,
   actorId: string,
@@ -1320,16 +1330,25 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
   assert.equal(directorySnapshot?.displayName, "src");
   assert.equal(directorySnapshot?.responsibility, "Source files");
   assert.equal(directorySnapshot?.parentNodeId, null);
-  assert.equal(directorySnapshot?.status, "PROPOSED");
+  assert.equal(directorySnapshot?.status, "ACTIVE");
   assert.equal(entrySnapshot?.displayName, "Renamed");
   assert.equal(entrySnapshot?.responsibility, "Entry point");
   assert.equal(entrySnapshot?.parentNodeId, projectedDirectory.mapNodeId);
-  assert.equal(entrySnapshot?.status, "PROPOSED");
+  assert.equal(entrySnapshot?.status, "ACTIVE");
   const projectedEdge = [...database.state.mapEdges.values()][0];
   assert.equal(projectedEdge?.sourceNodeId, projectedDirectory.mapNodeId);
   assert.equal(projectedEdge?.targetNodeId, projectedEntry.mapNodeId);
   assert.equal(projectedEdge?.relationKind, "CONTAINS");
   assert.equal(projectedEdge?.status, "PROPOSED");
+  assertNodeStatuses(database.state.drafts.get(draftKey("project-a", "draft-a"))?.content, "PROPOSED");
+  for (const history of database.state.histories.filter(
+    (row) => row.projectId === "project-a" && row.baselineDraftId === "draft-a",
+  )) {
+    if (history.beforeContent !== undefined && history.beforeContent !== null) {
+      assertNodeStatuses(history.beforeContent, "PROPOSED");
+    }
+    assertNodeStatuses(history.afterContent, "PROPOSED");
+  }
   assert.equal(database.state.histories.length, 4);
   assert.equal(database.state.auditEvents.length, 5);
   assert.equal(database.state.auditEvents.at(-1)?.subjectKind, "MAP");
@@ -1424,6 +1443,14 @@ test("confirm reuses canonical MapNodes while appending a new version snapshot",
   assert.equal(database.state.mapVersionNodes.size, 6);
   assert.equal(database.state.mapEdges.size, 4);
 
+  for (const mapVersionId of [String(firstVersion.mapVersionId), String(secondVersion.mapVersionId)]) {
+    const snapshots = [...database.state.mapVersionNodes.values()].filter(
+      (row) => row.mapVersionId === mapVersionId,
+    );
+    assert.equal(snapshots.length, 3);
+    assert.ok(snapshots.every((snapshot) => snapshot.status === "ACTIVE"));
+  }
+
   const firstNodeIds = new Map(
     [...database.state.mapNodes.values()].map((row) => [row.identityKey, row.mapNodeId]),
   );
@@ -1503,6 +1530,8 @@ test("confirm advances one Project-global version and carries forward other Repo
   assert.ok(firstA);
   const firstANodes = snapshotNodes(String(firstA.mapVersionId));
   const firstAEdges = snapshotEdges(String(firstA.mapVersionId));
+  assert.ok(firstANodes.length > 0);
+  assert.ok(firstANodes.every((node) => node.status === "ACTIVE"));
   assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 1);
   assert.equal(database.state.mapVersions.size, 1);
 
@@ -2155,11 +2184,11 @@ test(
     assert.equal(directorySnapshot?.displayName, "src");
     assert.equal(directorySnapshot?.responsibility, "Source files");
     assert.equal(directorySnapshot?.parentNodeId, null);
-    assert.equal(directorySnapshot?.status, "PROPOSED");
+    assert.equal(directorySnapshot?.status, "ACTIVE");
     assert.equal(entrySnapshot?.displayName, "Initial");
     assert.equal(entrySnapshot?.responsibility, "Entry point");
     assert.equal(entrySnapshot?.parentNodeId, directoryNode.mapNodeId);
-    assert.equal(entrySnapshot?.status, "PROPOSED");
+    assert.equal(entrySnapshot?.status, "ACTIVE");
     const edges = await database().mapEdge.findMany({
       where: { projectId, mapVersionId: versions[0]?.mapVersionId },
     });
@@ -2179,6 +2208,22 @@ test(
       }),
       3,
     );
+    const storedDraft = await database().baselineDraft.findUnique({
+      where: { baselineDraftId: draftId },
+    });
+    assert.ok(storedDraft);
+    assertNodeStatuses(storedDraft.content, "PROPOSED");
+    const storedHistory = await database().baselineDraftHistory.findMany({
+      where: { projectId, baselineDraftId: draftId },
+      orderBy: [{ draftVersion: "asc" }, { createdAt: "asc" }],
+    });
+    assert.equal(storedHistory.length, 3);
+    for (const history of storedHistory) {
+      if (history.beforeContent !== undefined && history.beforeContent !== null) {
+        assertNodeStatuses(history.beforeContent, "PROPOSED");
+      }
+      assertNodeStatuses(history.afterContent, "PROPOSED");
+    }
     assert.equal(
       await database().auditEvent.count({
         where: { projectId, subjectKind: "MAP" },

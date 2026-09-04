@@ -19,7 +19,6 @@ import {
 import {
   normalizeRepositoryRelativePath,
   type GenericAnalyzerAnalysisScope,
-  type GenericAnalyzerChange,
   type GenericTreeEntryKind,
 } from "./generic-analyzer.js";
 
@@ -44,20 +43,28 @@ export class BaselineMapDraftError extends Error {
 }
 
 export type BaselineMapDraftNode = Readonly<
-  Omit<MapChangeSetDraftNode, "status"> & {
+  Omit<MapChangeSetDraftNode, "status" | "operation" | "previousPath"> & {
     status: "PROPOSED";
+    operation: "ADD";
     displayName?: string | null;
     responsibility?: string | null;
     parentIdentityKey?: string | null;
   }
 >;
 
+export type BaselineMapDraftEdge = Readonly<
+  Omit<MapChangeSetDraftEdge, "operation"> & {
+    operation: "ADD";
+  }
+>;
+
 export type BaselineMapDraft = Readonly<
   Omit<MapChangeSetDraft, "analysisMode" | "nodes" | "edges"> & {
     analysisMode: "INITIAL";
-    analysisScope: GenericAnalyzerAnalysisScope & Readonly<{ mode: "INITIAL" }>;
+    analysisScope: GenericAnalyzerAnalysisScope &
+      Readonly<{ mode: "INITIAL"; kind: "REPOSITORY" }>;
     nodes: readonly BaselineMapDraftNode[];
-    edges: readonly MapChangeSetDraftEdge[];
+    edges: readonly BaselineMapDraftEdge[];
   }
 >;
 
@@ -198,15 +205,8 @@ function parseTask(value: unknown): TaskId {
   }
 }
 
-function parseOperation(value: unknown): GenericAnalyzerChange["operation"] {
-  if (
-    value === "ADD" ||
-    value === "MODIFY" ||
-    value === "DELETE" ||
-    value === "RENAME"
-  ) {
-    return value;
-  }
+function parseAddOperation(value: unknown): "ADD" {
+  if (value === "ADD") return value;
   return fail("operation");
 }
 
@@ -232,21 +232,21 @@ function parentIdentityKey(path: string): string | undefined {
   return identityKey("DIRECTORY", path.slice(0, separator));
 }
 
-function parseAnalysisScope(value: unknown): GenericAnalyzerAnalysisScope & Readonly<{ mode: "INITIAL" }> {
+function parseAnalysisScope(
+  value: unknown,
+): GenericAnalyzerAnalysisScope &
+  Readonly<{ mode: "INITIAL"; kind: "REPOSITORY" }> {
   const record = isPlainRecord(value) ? value : fail("analysisScope");
   assertKnownFields(record, ["mode", "kind", "paths"]);
   if (readRequired(record, "mode") !== "INITIAL") return fail("analysisScope");
-  const kind = readRequired(record, "kind");
-  if (kind !== "REPOSITORY" && kind !== "CHANGED_PATHS") {
-    return fail("analysisScope");
-  }
+  if (readRequired(record, "kind") !== "REPOSITORY") return fail("analysisScope");
   const paths = parseList(readRequired(record, "paths"), "analysisScope.paths").map(
     (path) => parsePath(path, "analysisScope.paths", true),
   );
   if (new Set(paths).size !== paths.length) return fail("analysisScope.paths");
   return Object.freeze({
     mode: "INITIAL",
-    kind,
+    kind: "REPOSITORY",
     paths: Object.freeze(paths),
   });
 }
@@ -263,7 +263,6 @@ function parseNode(value: unknown): BaselineMapDraftNode {
     "entryKind",
     "mode",
     "objectId",
-    "previousPath",
     "displayName",
     "responsibility",
     "parentIdentityKey",
@@ -288,32 +287,26 @@ function parseNode(value: unknown): BaselineMapDraftNode {
   }
   const mode = parseOpaqueText(readRequired(record, "mode"), "nodes.mode");
   if (!/^[0-7]{6}$/u.test(mode)) return fail("nodes.mode");
-  const previousPathValue = readOptional(record, "previousPath");
   const displayName = parseOptionalHumanText(record, "displayName");
   const responsibility = parseOptionalHumanText(record, "responsibility");
   const parentIdentity = parseOptionalIdentity(record, "parentIdentityKey");
-  const previousPath =
-    previousPathValue === undefined
-      ? undefined
-      : parsePath(previousPathValue, "nodes.previousPath");
   return Object.freeze({
     mapKind: MAP_CHANGE_SET_DRAFT_MAP_KIND,
     nodeKind,
     status: "PROPOSED",
     identityKey: parsedIdentity,
     path,
-    operation: parseOperation(readRequired(record, "operation")),
+    operation: parseAddOperation(readRequired(record, "operation")),
     entryKind,
     mode,
     objectId: parseOpaqueText(readRequired(record, "objectId"), "nodes.objectId"),
-    ...(previousPath === undefined ? {} : { previousPath }),
     ...(displayName === undefined ? {} : { displayName }),
     ...(responsibility === undefined ? {} : { responsibility }),
     ...(parentIdentity === undefined ? {} : { parentIdentityKey: parentIdentity }),
   });
 }
 
-function parseEdge(value: unknown): MapChangeSetDraftEdge {
+function parseEdge(value: unknown): BaselineMapDraftEdge {
   const record = isPlainRecord(value) ? value : fail("edges");
   assertKnownFields(record, [
     "sourceIdentityKey",
@@ -341,7 +334,7 @@ function parseEdge(value: unknown): MapChangeSetDraftEdge {
     sourceIdentityKey,
     targetIdentityKey,
     relationKind: "CONTAINS",
-    operation: parseOperation(readRequired(record, "operation")),
+    operation: parseAddOperation(readRequired(record, "operation")),
     status: MAP_CHANGE_SET_DRAFT_APPLY_STATUS,
   });
 }
@@ -450,7 +443,7 @@ function parseEvidence(value: unknown): BaselineMapDraft["evidence"] {
 
 function validateStructure(
   nodes: readonly BaselineMapDraftNode[],
-  edges: readonly MapChangeSetDraftEdge[],
+  edges: readonly BaselineMapDraftEdge[],
 ): void {
   if (nodes.length === 0) return fail("nodes");
   const nodesByIdentity = new Map<string, BaselineMapDraftNode>();

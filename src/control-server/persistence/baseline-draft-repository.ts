@@ -2436,7 +2436,7 @@ export class BaselineDraftRepository implements BaselineDraftRepositoryPort {
           displayName,
           responsibility: node.responsibility ?? null,
           parentNodeId,
-          status: node.status,
+          status: "ACTIVE",
           mergeTargetNodeId: null,
           createdAt: cloneDate(createdAt),
           updatedAt: cloneDate(createdAt),

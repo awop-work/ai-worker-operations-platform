@@ -56,3 +56,10 @@ R9のBinding、R13のDraft入力契約、R15のTask／Evidence provenance、`pri
 ## 実装メモ
 
 初期解析は既存RepositoryをBaselineとして確定するため、仕様13.10の`PROPOSED`から`ACTIVE`へ反映する境界にあたる。Draftの提案状態を変更せず、Version snapshotへの投影時だけ状態を確定する。Edgeの既存状態や後続TaskのLifecycleは本Ticketで推測変更しない。
+
+## Coordinator確認記録
+
+- 2026-09-05: attempt-01はWorker hostの`local-test-db`環境変数未設定で開始前に停止したため、製品Blockerではないretryableな実行条件として扱い、none profileでattempt-02を再Dispatchした。attempt-02の`completed` Reportを確認し、`_collect AWOP-08-04-R14`を実行した。
+- 実差分はR14のWrite Scope内で、confirm対象の`MapVersionNode`を`ACTIVE`へ投影し、Draft／Historyを`PROPOSED`に保つ変更と対応Testだけである。fake Integration 12件、`npm run typecheck:spikes`、対象ESLint、`git diff --check`は成功した。
+- Coordinatorの専用loopback `awop_test` Gateは、接続先とコンテナの稼働を確認したが、現在の`TEST_DATABASE_URL` credentialがPostgreSQLの`AWOP_POSTGRES_USER`認証で`P1000`になり、Migration／DB queryを実行できなかった。Credentialを推測・出力・変更せず、専用DB credentialを有効化するまでR14を`BLOCKED`とする。解除後は同じTicketを`READY`へ戻し、DB Gateを再実行する。
+- 2026-09-05: `.env`のURLを`AWOP_*`参照形式へ修正後、Prisma CLIの開発DB認証と、現在の`AWOP_*`から一時生成した専用`awop_test` URLによる認証付き`SELECT 1`が成功したため、外部前提を解消して`_ready`を実行した。Worker hostへCredentialを渡さず、R14はnone profileで再Dispatchし、Coordinatorが同じ接続方式で専用DB Gateを実行する。
