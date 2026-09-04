@@ -1,6 +1,6 @@
 # AWOP-10-18: Repository構成と保守性の整理
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：なし（開発運用・Repository衛生）
@@ -54,7 +54,7 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 | [AWOP-10-18-C3-F2-R1](./AWOP-10-18-C3-F2-R1-next-route-import-resolution.md) | Next.js Route分割後の相対Module解決 | 0.5 | DONE |
 | [AWOP-10-18-C3-F3](./AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | Analyzer／Contract責務分割 | 2 | DONE |
 | [AWOP-10-18-C3-F4](./AWOP-10-18-C3-F4-large-test-suite-split.md) | 大規模Test Suite分割 | 1 | DONE |
-| [AWOP-10-18-C3-F4-R1](./AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md) | import-only Test entrypointの整理 | 1 | BACKLOG |
+| [AWOP-10-18-C3-F4-R1](./AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md) | import-only Test entrypointの整理 | 1 | DONE |
 
 ## Coordinator実行記録
 
@@ -75,8 +75,10 @@ AWOP-10-12のサイズ検査は検出だけを担当するため、既存Fileを
 - C3-F3：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F3/20260904T043828Z-worker-1.md`、Commit `096567c`。Analyzer／Draft／Task Contractの責務分割、remaining／spikes typecheck、compiled Test 17 pass・6 skip・0 failを確認し、`DONE`として受入済み。
 - C3-F4：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F4-large-test-suite-split.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F4/20260904T045919Z-worker-1.md`、Commit `8754b4a`。6つの大規模Testのroot entrypoint／fixture／scenario分割、case登録一致、compiled Test、対象ESLint、`git diff --check`を確認し、`DONE`として受入済み。Dedicated DBのSkipは既存opt-in条件による。
 - C3-F2-R1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F2-R1-next-route-import-resolution.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F2-R1/20260904T051514Z-worker-1.md`、Commit `222dfb1`。9つのRoute関連Moduleを確認し、8つの実変更でNext.js/Turbopackの相対Module解決を修正。Web build／typecheck、対象compiled Test 9 pass・22 skip・0 fail、対象ESLint、`git diff --check`を確認し、`DONE`として受入済み。
+- C3-F4-R1：`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-18-C3-F4-R1-test-entrypoint-cleanup.md`、`implementation-tasks/summaries/AWOP-10-18-C3-F4-R1/20260904T054833Z-worker-1.md`、Commit `07d210c`。6つのimport-only root Testを削除し、21 scenarioを直接`.test.ts`として検出する3 target設定へ整理。Base Snapshotとの内容一致、6 suiteのcase数、fresh discovery、対象compile／Test、`git diff --check`を確認し、`DONE`として受入済み。
 - 統合Gate：`npm run check`のfile-size、Lint、Typecheck、全769 Test（636 pass・133既存Skip・0 fail）は成功したが、`build:web`がF2で追加したRoute内部Moduleの`.js`相対ImportをTurbopackで解決できず失敗した。原因切り分けのため`AWOP-10-18-C3-F2-R1`を追加し、親Ticketは`IN_PROGRESS`を維持する。
 - 最終統合Gate：F2-R1適用後の最終Snapshotで`npm run check`（file-size warnings 2、既存Lint warning 1、全769 Test 636 pass・133既存Skip・0 fail、`build:web`成功）と`git diff --check`が成功した。`build:web`の既存Edge Runtime `node:crypto` warningは変更対象外である。
 - 利用者追加Scope：F4のroot Test entrypointがimport-onlyであるため、`AWOP-10-18-C3-F4-R1`を追加した。親Ticketは追加Scopeの完了まで`IN_PROGRESS`とする。
+- F4-R1後の最終統合Gate：削除・rename・3 target設定適用後の`npm run check`（file-size warnings 2、既存Lint warning 1、全972 Test 817 pass・155既存Skip・0 fail、`build:web`成功）と`git diff --check`が成功した。既存のEdge Runtime `node:crypto` warningおよびDedicated DBのSkipは変更対象外・既存条件による。
 - C2の監査結果に基づく構造整理は、利用者の明示判断により採用せず、C2および`AWOP-10-18-C2-R1`をCANCELEDとした。元の`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 - C3の分割候補は、Source挙動・公開Contract・Security境界を変えない最小ScopeでF1〜F3を先行Dispatchし、F4はSource分割後に再評価する。
