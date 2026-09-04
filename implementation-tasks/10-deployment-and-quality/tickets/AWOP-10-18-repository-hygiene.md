@@ -1,6 +1,6 @@
 # AWOP-10-18: Repository構成と保守性の整理
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：なし（開発運用・Repository衛生）
