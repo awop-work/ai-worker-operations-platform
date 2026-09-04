@@ -27,6 +27,7 @@ function validInput(overrides: Record<string, unknown> = {}): Record<string, unk
     taskContractVersion: scoped({ taskId: "task-a", contractVersionId: "contract-version-a", versionNumber: 3 }),
     taskImpacts: [scoped({
       taskImpactId: "impact-a", taskId: "task-a", repositoryId: "repository-a", mapNodeId: "node-a",
+      mapKind: "REPOSITORY_CODE_GRAPH", nodeKind: "FILE", identityKey: "file:src/conflict-input.ts",
       accessMode: "WRITE", operation: "MODIFY", beforeState: { z: 1, a: ["b", "a"] }, afterState: { enabled: true },
     })],
     mapVersions: [scoped({ mapVersionId: "map-version-a", repositoryId: "repository-a", versionNumber: 7, sourceDigest: "tree-a" })],
@@ -59,6 +60,18 @@ test("validates every versioned Conflict input and freezes its nested records", 
   assert.equal(Object.isFrozen(input.repositories[0]), true);
   assert.equal(Object.isFrozen(input.taskImpacts[0].beforeState), true);
   assert.equal(Object.isFrozen(input.analysisScopes[0].paths), true);
+  assert.deepEqual(
+    {
+      mapKind: input.taskImpacts[0].mapKind,
+      nodeKind: input.taskImpacts[0].nodeKind,
+      identityKey: input.taskImpacts[0].identityKey,
+    },
+    {
+      mapKind: "REPOSITORY_CODE_GRAPH",
+      nodeKind: "FILE",
+      identityKey: "file:src/conflict-input.ts",
+    },
+  );
 });
 
 test("rejects missing version sources and malformed fields", () => {
@@ -77,6 +90,20 @@ test("rejects missing version sources and malformed fields", () => {
     () => validateConflictInput(validInput({ taskImpacts: [impactWithoutTask] })),
     "MISSING_FIELD",
     "taskId",
+  );
+  const impactWithoutIdentityKey = { ...(validInput().taskImpacts as Record<string, unknown>[])[0] };
+  delete impactWithoutIdentityKey.identityKey;
+  expectError(
+    () => validateConflictInput(validInput({ taskImpacts: [impactWithoutIdentityKey] })),
+    "MISSING_FIELD",
+    "identityKey",
+  );
+  const impactWithInvalidMapKind = { ...(validInput().taskImpacts as Record<string, unknown>[])[0] };
+  impactWithInvalidMapKind.mapKind = "UNKNOWN";
+  expectError(
+    () => validateConflictInput(validInput({ taskImpacts: [impactWithInvalidMapKind] })),
+    CONFLICT_INPUT_INVALID_FIELD_CODE,
+    "mapKind",
   );
 });
 
@@ -130,6 +157,24 @@ test("canonical hash is independent of collection, object, and path order", asyn
     computeConflictInputHash(second),
   ]);
   assert.equal(firstHash, secondHash);
+});
+
+test("canonical MapNode target fields participate in the Conflict input hash", async () => {
+  const first = validInput();
+  const impact = (first.taskImpacts as Record<string, unknown>[])[0];
+  const second = validInput({
+    taskImpacts: [{ ...impact, identityKey: "file:src/other.ts" }],
+  });
+  const [firstInput, secondInput] = [
+    validateConflictInput(first),
+    validateConflictInput(second),
+  ];
+  assert.equal(firstInput.taskImpacts[0].mapKind, "REPOSITORY_CODE_GRAPH");
+  assert.equal(firstInput.taskImpacts[0].nodeKind, "FILE");
+  assert.notEqual(
+    await computeConflictInputHash(firstInput),
+    await computeConflictInputHash(secondInput),
+  );
 });
 
 test("Decision identity retains the input hash without exposing raw input", async () => {
