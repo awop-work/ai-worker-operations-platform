@@ -26,6 +26,9 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 - `tests/unit/agent-macos-d3-host-runner/`
 - `tests/integration/awop-02-03-role-permission/`
 - `tests/unit/awop-05-05-transport-session/`
+- `tsconfig.repository-remaining.json`
+- `tsconfig.repository-agents.json`
+- `tsconfig.spikes.json`
 - `implementation-tasks/summaries/AWOP-10-18-C3-F4-R1/`
 
 ## 対象
@@ -65,3 +68,4 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 起点Ticket：`AWOP-10-18-C3-F4`
 - 起点Evidence：F4でroot Test entrypointを維持し、`.test.ts`以外のscenarioをrootからimportしていた。利用者追加指示により、import-only root Fileを削除し、scenarioを直接検出する構成へ整理する。
+- Scope補正：attempt-01の監査で、直接compiled discoveryには`tsconfig.repository-remaining.json`、`tsconfig.repository-agents.json`、`tsconfig.spikes.json`のinclude更新が必要と判明したため、これら3設定をWrite Scopeへ追加した。
