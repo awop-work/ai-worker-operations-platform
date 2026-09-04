@@ -1,0 +1,58 @@
+# AWOP-08-04-R14: PR #78 確定済み初期Baseline Node状態の反映
+
+- 状態：READY
+- 優先度：P0
+- 見積もり：1人日（PR再レビュー追補）
+- 種別：PRレビュー追補
+- 対応要件：`requirements/08-maps.md` §13.8、§13.10、§13.11、`requirements/09-interface-and-artifacts.md` §16.4、ADR 0006
+- 対応AC：AWOP-08-04親TicketのAC-09
+- 親チケット：AWOP-08-04
+- 対象PR：#78
+- 依存：AWOP-08-04-R9、AWOP-08-04-R10、AWOP-08-04-R11、AWOP-08-04-R12
+
+## 目的
+
+Project Adminが初期解析Draftを確定したとき、既存Repositoryの確定済みBaseline Mapとして取得できるNode状態を`ACTIVE`で保存する。解析途中のDraft提案状態は`PROPOSED`のまま保持する。
+
+## Group実装境界
+
+Group ID、Integration target、Group BranchはR9〜R12と同じ`AWOP-08-04-PR78-FOLLOWUP`／`main`／PR #78専用Branchとする。R9〜R12の受入後、R13と並列に同じGroup Branch上で実装する。R15が共有するconfirm永続化境界は本Ticketの受入後にのみ変更できる。
+
+## Write Scope
+
+- `src/control-server/persistence/baseline-draft-repository.ts`
+- `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
+- `implementation-tasks/summaries/AWOP-08-04-R14/`（新規Summaryのみ）
+
+R9のBinding、R13のDraft入力契約、R15のTask／Evidence provenance、`prisma/schema.prisma`、Migration、Runner／API／画面、既存Ticket状態、`EXECUTION_ORDER.md`は変更しない。
+
+## 対象
+
+- [ ] 初期解析Draftのconfirmで作る`MapVersionNode`のNode状態を`ACTIVE`として保存する
+- [ ] 保存済みDraft、Draft History、解析提案のNode状態は`PROPOSED`のまま保持する
+- [ ] 既存Versionからcarry-forwardするNode／Edge snapshotの状態、Node identity、stale／rollback境界を維持する
+- [ ] 実DB queryでconfirm後のNode状態とDraft／Historyの提案状態を検証する
+
+## 対象外
+
+- Draftの自動反映、Project Admin以外のconfirm、stale Version／Audit／rollback規則の変更
+- 増分解析、Task Impact、Remote統合後の追加Lifecycle
+- 初期解析Task／Evidenceの追加、Schema／Migration、Runner Transport、画面／Route
+
+## 受け入れ条件
+
+- [ ] 構造化された初期Baseline DraftをProject Adminがconfirmした後、新MapVersionの全Node snapshotを`ACTIVE`としてqueryできる
+- [ ] 同じconfirm後もDraft本体とHistoryの提案Nodeは`PROPOSED`であり、提出前のDraftが直接Mapへ反映されない
+- [ ] 複数Repositoryのcarry-forward、旧Version不変、stale／invalid／rollbackの既存挙動を回帰させない
+- [ ] 対象DB Integration、対象Typecheck／Lint、`git diff --check`が成功する
+
+## 検証
+
+- [ ] 専用loopback PostgreSQL `awop_test`でconfirm後の`MapVersionNode.status`、Draft／Historyをqueryする
+- [ ] carry-forward、stale／invalid／rollbackの既存Integration回帰
+- [ ] 対象Typecheck、対象Lint
+- [ ] `git diff --check`
+
+## 実装メモ
+
+初期解析は既存RepositoryをBaselineとして確定するため、仕様13.10の`PROPOSED`から`ACTIVE`へ反映する境界にあたる。Draftの提案状態を変更せず、Version snapshotへの投影時だけ状態を確定する。Edgeの既存状態や後続TaskのLifecycleは本Ticketで推測変更しない。
