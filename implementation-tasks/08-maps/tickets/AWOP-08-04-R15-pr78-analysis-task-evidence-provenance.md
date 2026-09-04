@@ -1,6 +1,6 @@
 # AWOP-08-04-R15: PR #78 初期解析Task／Evidence provenanceの永続化
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：3人日（PR再レビュー追補）
 - 種別：PRレビュー追補
