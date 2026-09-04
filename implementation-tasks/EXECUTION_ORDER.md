@@ -44,16 +44,6 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：実Runner経路統合 `I1`（BACKLOG）待ち。
 - `AWOP-05-03`：`BLOCKED`。D3のlocked／access-denied相当の実機Evidenceに必要な承認済み署名Host／OS実行経路待ち。
-### 直近の受入更新（2026-09-03）
-
-- `AWOP-05-06`：親とC0〜C3を`DONE`。Operation JournalのSchema、Intent／Result lifecycle、冪等受信、crash／disk fault復旧を受入済み。
-- `AWOP-07-02`：親とPR #77再レビュー追補のR2／R4／R5を`DONE`。High 3件の修正、局所Acceptance、最新main追従後のPR CI（Build／Lint／Typecheck／Unit Test）を完了。
-- `AWOP-08-04`：親とC0〜C1を`DONE`。Version 0、明示的な初期解析、Baseline Draft lifecycleと確定履歴を受入済み。
-- `AWOP-05-03-D3-R1`：`DONE`。固定Worker向けHost-side経路、署名／Profile／Entitlement突合、fail-closedとcleanupを受入済み。
-- `AWOP-05-09-C0`：`DONE`。Checkpoint Schema、checksum、atomic保存、破損時のWAITING候補分類を受入済み。
-- `AWOP-07-03-C0`：`DONE`。Conflict Decision結果の検証とProject-scoped永続化を受入済み。
-- `AWOP-08-05-C0`：`DONE`。Impact Map／Code Graph関連付けContractを受入済み。
-
 ### PRレビュー追補（2026-09-04）
 
 - [07-02-R1](./07-conflict-and-gates/tickets/AWOP-07-02-R1-pr77-task-snapshot-boundary.md)／[07-02-R3](./07-conflict-and-gates/tickets/AWOP-07-02-R3-pr77-semantic-contract-transition.md)：`DONE`
