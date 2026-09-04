@@ -26,7 +26,24 @@ test("a new Runner Journal instance reads records persisted by a previous instan
       restoreGeneration: 7,
       status: "RECEIVED",
     });
-    await firstRunner.update(created.operationId, { status: "SUCCEEDED" });
+    const started = await firstRunner.recordIntent({
+      operationId: created.operationId,
+      payloadDigest: PAYLOAD_DIGEST,
+      taskId: "task-journal-integration",
+      executionId: "execution-journal-integration",
+      sessionId: "session-journal-integration",
+      restoreGeneration: 7,
+      status: "RECEIVED",
+      operationKind: "COMMAND",
+      intent: { command: "write" },
+      preState: { revision: "before" },
+    });
+    await firstRunner.recordResult(started.operationId, {
+      status: "SUCCEEDED",
+      result: { exitCode: 0 },
+      postState: { revision: "after" },
+      notificationStatus: "NOTIFIED",
+    });
 
     const persisted = await readFile(filePath, { encoding: "utf8" });
     assert.equal(persisted.includes("operation-journal-integration"), true);
@@ -42,6 +59,12 @@ test("a new Runner Journal instance reads records persisted by a previous instan
       sessionId: "session-journal-integration",
       restoreGeneration: 7,
       status: "SUCCEEDED",
+      operationKind: "COMMAND",
+      intent: { command: "write" },
+      preState: { revision: "before" },
+      result: { exitCode: 0 },
+      postState: { revision: "after" },
+      notificationStatus: "NOTIFIED",
       createdAt: 1_000,
       updatedAt: 1_000,
     });
