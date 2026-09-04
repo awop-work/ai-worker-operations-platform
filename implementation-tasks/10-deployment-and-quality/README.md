@@ -48,8 +48,12 @@ AWOP-10-18は、次の子チケットへ分割して実行する。子チケッ�
 | 親 | 子 | 人日 | 子の依存 |
 | --- | --- | ---: | --- |
 | AWOP-10-18 | [AWOP-10-18-C1](./tickets/AWOP-10-18-C1-orphan-config-and-state-cleanup.md) | 2 | AWOP-10-12、AWOP-10-15-P4 |
-| AWOP-10-18 | [AWOP-10-18-C2](./tickets/AWOP-10-18-C2-execution-order-audit.md) | 1 | なし |
+| AWOP-10-18 | [AWOP-10-18-C2](./tickets/AWOP-10-18-C2-execution-order-audit.md) | 1 | なし（CANCELED） |
 | AWOP-10-18 | [AWOP-10-18-C3](./tickets/AWOP-10-18-C3-hygiene-audit.md) | 2 | なし |
+| AWOP-10-18 | [AWOP-10-18-C3-F1](./tickets/AWOP-10-18-C3-F1-local-runner-responsibility-split.md) | 2 | AWOP-10-18-C3 |
+| AWOP-10-18 | [AWOP-10-18-C3-F2](./tickets/AWOP-10-18-C3-F2-invite-request-responsibility-split.md) | 2 | AWOP-10-18-C3 |
+| AWOP-10-18 | [AWOP-10-18-C3-F3](./tickets/AWOP-10-18-C3-F3-analysis-contract-responsibility-split.md) | 2 | AWOP-10-18-C3 |
+| AWOP-10-18 | [AWOP-10-18-C3-F4](./tickets/AWOP-10-18-C3-F4-large-test-suite-split.md) | 1 | AWOP-10-18-C3-F1〜F3 |
 
 AWOP-10-15は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
