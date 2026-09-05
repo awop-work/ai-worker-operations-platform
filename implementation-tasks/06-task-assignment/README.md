@@ -25,6 +25,12 @@
 | AWOP-06-01-C0 | [Eligibility入力と純粋Predicate](./tickets/AWOP-06-01-C0-eligibility-input-predicate.md) | 3 | 親の先行依存 | DONE |
 | AWOP-06-01-C1 | [Eligibility理由と契約試験](./tickets/AWOP-06-01-C1-eligibility-reasons-contract.md) | 3 | C0 | DONE |
 
+### AWOP-06-01 親Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-01-I1 | [Project／Task／Runner Eligibility統合試験](./tickets/AWOP-06-01-I1-eligibility-integration.md) | 1 | C0、C1、07-03、08-03、02-03、05-05 | READY |
+
 ## 推奨順
 
 1. IP-08AのAWOP-08-01からAWOP-08-03でFile Map入力を作る。
