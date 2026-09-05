@@ -1,6 +1,6 @@
 # AWOP-05-09-C0: Checkpoint Schemaとatomic保存
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6
