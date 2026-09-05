@@ -4,7 +4,8 @@ import { PrismaClient } from "@prisma/client";
 
 import {
   CONFLICT_DECISION_APPLICATION_STALE_CODE,
-  recheckConflictDecisionApplication,
+  INITIAL_QUEUE_OR_RECEIPT,
+  WAITING_RESUME,
   recheckConflictDecisionApplicationInTransaction,
 } from "@/src/control-server/conflict/conflict-decision-application.js";
 import { createConflictDecision } from "@/src/control-server/conflict/conflict-decision.js";
@@ -60,6 +61,11 @@ function id(kind: string): string {
   return `awop-07-03-c1-${process.pid}-${Date.now()}-${sequence}-${kind}`;
 }
 
+function githubNumericId(): bigint {
+  sequence += 1;
+  return BigInt(Date.now()) * 1_000n + BigInt(process.pid % 1_000) + BigInt(sequence);
+}
+
 function database(): PrismaClient {
   assert.ok(prisma, "Database integration is disabled.");
   return prisma;
@@ -71,21 +77,25 @@ before(async () => {
   prisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } });
   secondaryPrisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } });
   await Promise.all([prisma.$connect(), secondaryPrisma.$connect()]);
-  const values = {
-    userId: id("user"), projectId: id("project"), repositoryId: id("repository"),
-    requestId: id("request"), contractRootId: id("contract-root"), contractVersionId: id("contract-version"),
-    taskPlanId: id("task-plan"), taskId: id("task"), mapNodeId: id("map-node"), mapVersionId: id("map-version"),
-    mapVersionNodeId: id("map-version-node"), taskImpactId: id("task-impact"), evidenceId: id("evidence"),
-    runnerId: id("runner"), claimId: id("claim"), reservationId: id("reservation"),
-    restoreGeneration: BigInt(Date.now()) * 1_000_000n + BigInt(process.pid) * 1_000n + BigInt(sequence),
-  };
-  fixture = values;
   const now = new Date("2026-09-05T00:00:00.000Z");
   await database().$transaction(async (transaction) => {
-    await transaction.user.create({ data: { userId: values.userId, githubNumericId: values.restoreGeneration, githubAccountName: values.userId } });
+    const current = await transaction.restoreGeneration.findFirst({
+      where: { isCurrent: true },
+      select: { generation: true },
+    });
+    assert.ok(current, "dedicated database must have a current restore generation");
+    const values: Fixture = {
+      userId: id("user"), projectId: id("project"), repositoryId: id("repository"),
+      requestId: id("request"), contractRootId: id("contract-root"), contractVersionId: id("contract-version"),
+      taskPlanId: id("task-plan"), taskId: id("task"), mapNodeId: id("map-node"), mapVersionId: id("map-version"),
+      mapVersionNodeId: id("map-version-node"), taskImpactId: id("task-impact"), evidenceId: id("evidence"),
+      runnerId: id("runner"), claimId: id("claim"), reservationId: id("reservation"),
+      restoreGeneration: current.generation,
+    };
+    fixture = values;
+    await transaction.user.create({ data: { userId: values.userId, githubNumericId: githubNumericId(), githubAccountName: values.userId } });
     await transaction.project.create({ data: { projectId: values.projectId, name: "Conflict Decision apply", createdByUserId: values.userId } });
     await transaction.repository.create({ data: { repositoryId: values.repositoryId, projectId: values.projectId, normalizedIdentifier: `${values.projectId}/repository`, baseBranch: "main", currentCommitSha: "base-commit", status: "ACTIVE", createdByUserId: values.userId } });
-    await transaction.restoreGeneration.create({ data: { generation: values.restoreGeneration, isCurrent: false, activatedAt: now, reasonCode: "AWOP_07_03_C1_TEST" } });
     await transaction.request.create({ data: { requestId: values.requestId, projectId: values.projectId, requesterUserId: values.userId, status: "APPROVED" } });
     await transaction.contractRoot.create({ data: { contractRootId: values.contractRootId, projectId: values.projectId, requestId: values.requestId, requesterUserId: values.userId } });
     await transaction.contractVersion.create({ data: { contractVersionId: values.contractVersionId, projectId: values.projectId, contractRootId: values.contractRootId, versionNumber: 1, goal: "Conflict Decision apply", acceptanceCriteria: [], scope: [{ repositoryId: values.repositoryId, path: "src" }], forbiddenScope: [], constraints: [], nonGoals: [], validationRequirements: [], knownRisks: [], humanGateConditions: [], evidenceRefs: [], contentDigest: `sha256:${id("contract-digest")}`, createdByUserId: values.userId } });
@@ -122,7 +132,6 @@ after(async () => {
     await transaction.contractVersion.delete({ where: { contractVersionId: values.contractVersionId as string } });
     await transaction.contractRoot.delete({ where: { contractRootId: values.contractRootId as string } });
     await transaction.request.delete({ where: { requestId: values.requestId as string } });
-    await transaction.restoreGeneration.delete({ where: { generation: values.restoreGeneration as bigint } });
     await transaction.repository.delete({ where: { repositoryId: values.repositoryId as string } });
     await transaction.project.delete({ where: { projectId: values.projectId as string } });
     await transaction.user.delete({ where: { userId: values.userId as string } });
@@ -131,6 +140,86 @@ after(async () => {
   await secondaryPrisma?.$disconnect();
   prisma = undefined;
   secondaryPrisma = undefined;
+});
+
+test("allows initial receipt without a Reservation and acquires it in the same transaction", async (context) => {
+  if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
+  const values = fixture;
+  assert.ok(values);
+
+  await database().changeReservation.delete({ where: { changeReservationId: values.reservationId } });
+  try {
+    const original = await readConflictSnapshot(database(), { projectId: values.projectId, taskId: values.taskId });
+    assert.equal(original.input.reservations.length, 0);
+    const decision = await createConflictDecision({
+      projectId: values.projectId,
+      result: "NO_CONFLICT",
+      reason: "No overlapping target was found.",
+      releaseCondition: "The current inputs remain unchanged.",
+      evidence: { source: "C1 initial receipt integration" },
+      targetNodeIds: [values.mapNodeId],
+      decidedBy: values.userId,
+      decidedAt: new Date("2026-09-05T00:00:00.000Z"),
+      inputSnapshot: original,
+    });
+    const repository = createConflictDecisionRepository(database());
+    const record = await repository.create({
+      projectContext: createProjectContext(values.projectId),
+      actorId: values.userId,
+      decision,
+      inputSnapshot: original,
+      restoreGeneration: values.restoreGeneration,
+    });
+
+    const applied = await database().$transaction(async (transaction) => {
+      const result = await recheckConflictDecisionApplicationInTransaction(transaction, {
+        phase: INITIAL_QUEUE_OR_RECEIPT,
+        decision: record,
+        projectId: values.projectId,
+        taskId: values.taskId,
+      });
+      assert.equal(result.status, "allowed");
+      const reservation = await transaction.changeReservation.create({
+        data: {
+          changeReservationId: values.reservationId,
+          projectId: values.projectId,
+          taskId: values.taskId,
+          claimId: values.claimId,
+          repositoryId: values.repositoryId,
+          reservationKind: "WRITE",
+          range: [{ path: "src/app.ts" }],
+          baseCommitSha: "base-commit",
+          status: "HELD",
+          version: 1,
+        },
+      });
+      return { result, reservation };
+    }, { isolationLevel: "Serializable" });
+
+    assert.equal(applied.result.phase, INITIAL_QUEUE_OR_RECEIPT);
+    assert.equal(applied.reservation.status, "HELD");
+  } finally {
+    const reservation = await database().changeReservation.findUnique({
+      where: { changeReservationId: values.reservationId },
+      select: { changeReservationId: true },
+    });
+    if (reservation === null) {
+      await database().changeReservation.create({
+        data: {
+          changeReservationId: values.reservationId,
+          projectId: values.projectId,
+          taskId: values.taskId,
+          claimId: values.claimId,
+          repositoryId: values.repositoryId,
+          reservationKind: "WRITE",
+          range: [{ path: "src/app.ts" }],
+          baseCommitSha: "base-commit",
+          status: "HELD",
+          version: 1,
+        },
+      });
+    }
+  }
 });
 
 test("re-reads the DB Snapshot and rejects a Reservation optimistic race", async (context) => {
@@ -142,11 +231,21 @@ test("re-reads the DB Snapshot and rejects a Reservation optimistic race", async
   assert.equal(identity.inputHash, original.inputHash);
   const decision = await createConflictDecision({ projectId: values.projectId as string, result: "NO_CONFLICT", reason: "No overlapping target was found.", releaseCondition: "The Reservation remains current.", evidence: { source: "C1 integration" }, targetNodeIds: [values.mapNodeId as string], decidedBy: values.userId as string, decidedAt: new Date("2026-09-05T00:00:00.000Z"), inputSnapshot: original });
   const repository = createConflictDecisionRepository(database());
-  const record = await repository.create({ projectContext: createProjectContext(values.projectId), decision, inputSnapshot: original, restoreGeneration: values.restoreGeneration });
-  const allowed = await recheckConflictDecisionApplication(database(), { decision: record, projectId: values.projectId, taskId: values.taskId });
+  const record = await repository.create({ projectContext: createProjectContext(values.projectId), actorId: values.userId, decision, inputSnapshot: original, restoreGeneration: values.restoreGeneration });
+  const allowed = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, {
+    phase: WAITING_RESUME,
+    decision: record,
+    projectId: values.projectId,
+    taskId: values.taskId,
+  }), { isolationLevel: "Serializable" });
   assert.equal(allowed.status, "allowed");
   await database().changeReservation.update({ where: { changeReservationId: values.reservationId as string }, data: { version: { increment: 1 } } });
-  const rejected = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, { decision: record, projectId: values.projectId, taskId: values.taskId }), { isolationLevel: "Serializable" });
+  const rejected = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, {
+    phase: WAITING_RESUME,
+    decision: record,
+    projectId: values.projectId,
+    taskId: values.taskId,
+  }), { isolationLevel: "Serializable" });
   assert.equal(rejected.status, "rejected");
   assert.equal(rejected.code, CONFLICT_DECISION_APPLICATION_STALE_CODE);
   assert.equal(rejected.recheck?.changedReferenceKinds.includes("RESERVATION"), true);
@@ -171,6 +270,7 @@ test("rejects a released Reservation by status, not only by Snapshot revision", 
   const repository = createConflictDecisionRepository(database());
   const record = await repository.create({
     projectContext: createProjectContext(values.projectId),
+    actorId: values.userId,
     decision,
     inputSnapshot: original,
     restoreGeneration: values.restoreGeneration,
@@ -180,11 +280,12 @@ test("rejects a released Reservation by status, not only by Snapshot revision", 
     where: { changeReservationId: values.reservationId },
     data: { status: "RELEASED", version: { increment: 1 } },
   });
-  const rejected = await recheckConflictDecisionApplication(database(), {
+  const rejected = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, {
+    phase: WAITING_RESUME,
     decision: record,
     projectId: values.projectId,
     taskId: values.taskId,
-  });
+  }), { isolationLevel: "Serializable" });
   assert.equal(rejected.status, "rejected");
   assert.equal(rejected.code, "RESERVATION_REQUIRED");
   assert.equal(rejected.recheck?.reason, "RESERVATION_NOT_AVAILABLE");
@@ -215,6 +316,7 @@ test("keeps a Reservation release from racing between recheck and apply", async 
   const repository = createConflictDecisionRepository(database());
   const record = await repository.create({
     projectContext: createProjectContext(values.projectId),
+    actorId: values.userId,
     decision,
     inputSnapshot: original,
     restoreGeneration: values.restoreGeneration,
@@ -227,6 +329,7 @@ test("keeps a Reservation release from racing between recheck and apply", async 
   let released = false;
   const applyPromise = database().$transaction(async (transaction) => {
     const result = await recheckConflictDecisionApplicationInTransaction(transaction, {
+      phase: WAITING_RESUME,
       decision: record,
       projectId: values.projectId,
       taskId: values.taskId,

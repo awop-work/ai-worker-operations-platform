@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE,
   CONFLICT_DECISION_APPLICATION_STALE_CODE,
+  INITIAL_QUEUE_OR_RECEIPT,
+  WAITING_RESUME,
   evaluateConflictDecisionApplication,
 } from "@/src/control-server/conflict/conflict-decision-application.js";
 import {
@@ -110,10 +112,11 @@ function heldReservationStatuses(inputSnapshot: ConflictSnapshot): readonly {
   }));
 }
 
-test("allows NO_CONFLICT only after rechecking a current Reservation", async () => {
+test("allows WAITING_RESUME only with a current held Reservation", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
   const result = await evaluateConflictDecisionApplication({
+    phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
     reservationStatuses: heldReservationStatuses(inputSnapshot),
@@ -125,12 +128,42 @@ test("allows NO_CONFLICT only after rechecking a current Reservation", async () 
   assert.equal(result.comparison.changed, false);
 });
 
-test("rejects NO_CONFLICT when the Reservation is absent instead of skipping the check", async () => {
+test("allows INITIAL_QUEUE_OR_RECEIPT without a Task Reservation", async () => {
   const inputSnapshot = await snapshot(false);
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
   const result = await evaluateConflictDecisionApplication({
+    phase: INITIAL_QUEUE_OR_RECEIPT,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
+  });
+
+  assert.equal(result.status, "allowed");
+  assert.equal(result.eligible, true);
+  assert.equal(result.phase, INITIAL_QUEUE_OR_RECEIPT);
+});
+
+test("rechecks existing Reservations during INITIAL_QUEUE_OR_RECEIPT", async () => {
+  const inputSnapshot = await snapshot();
+  const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
+  const result = await evaluateConflictDecisionApplication({
+    phase: INITIAL_QUEUE_OR_RECEIPT,
+    decision: { ...conflictDecision, inputSnapshot },
+    currentSnapshot: inputSnapshot,
+  });
+
+  assert.equal(result.status, "rejected");
+  assert.equal(result.code, CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE);
+  assert.equal(result.requiresReevaluation, true);
+});
+
+test("rejects WAITING_RESUME when the Task Reservation is missing", async () => {
+  const inputSnapshot = await snapshot();
+  const currentSnapshot = await snapshot(false);
+  const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
+  const result = await evaluateConflictDecisionApplication({
+    phase: WAITING_RESUME,
+    decision: { ...conflictDecision, inputSnapshot },
+    currentSnapshot,
     reservationStatuses: [],
   });
 
@@ -140,17 +173,24 @@ test("rejects NO_CONFLICT when the Reservation is absent instead of skipping the
   assert.equal(result.recheck?.reason, "RESERVATION_NOT_AVAILABLE");
 });
 
-test("rejects NO_CONFLICT when Reservation status was not re-read", async () => {
+test("rejects WAITING_RESUME when the Task Reservation revision does not match", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
   const result = await evaluateConflictDecisionApplication({
+    phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
+    reservationStatuses: inputSnapshot.input.reservations.map((reservation) => ({
+      reservationId: reservation.reservationId,
+      revision: reservation.revision + 1,
+      status: "HELD",
+    })),
   });
 
   assert.equal(result.status, "rejected");
   assert.equal(result.code, CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE);
   assert.equal(result.requiresReevaluation, true);
+  assert.equal(result.recheck?.reason, "RESERVATION_NOT_AVAILABLE");
 });
 
 test("turns a post-decision Task, Map, Queue, Claim, or Reservation update into re-evaluation", async () => {
@@ -165,6 +205,7 @@ test("turns a post-decision Task, Map, Queue, Claim, or Reservation update into 
     };
     if (!currentSnapshot.references.some((reference) => reference.kind === kind)) continue;
     const result = await evaluateConflictDecisionApplication({
+      phase: INITIAL_QUEUE_OR_RECEIPT,
       decision: { ...conflictDecision, inputSnapshot },
       currentSnapshot,
       reservationStatuses: heldReservationStatuses(currentSnapshot),
@@ -181,6 +222,7 @@ test("rejects a released Reservation even when its Snapshot reference matches", 
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
   const result = await evaluateConflictDecisionApplication({
+    phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
     reservationStatuses: inputSnapshot.input.reservations.map((reservation) => ({
@@ -200,6 +242,7 @@ test("returns CONFIRMED_CONFLICT as an explicit unavailable reason", async () =>
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision(CONFIRMED_CONFLICT, inputSnapshot);
   const result = await evaluateConflictDecisionApplication({
+    phase: INITIAL_QUEUE_OR_RECEIPT,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
   });

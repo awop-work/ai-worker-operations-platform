@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import {
   computeConflictInputHash,
@@ -30,6 +30,16 @@ export const CONFLICT_DECISION_APPLICATION_NOT_APPLICABLE_CODE =
 export const CONFLICT_DECISION_APPLICATION_INVALID_CODE =
   "INVALID_APPLICATION_INPUT" as const;
 
+export const INITIAL_QUEUE_OR_RECEIPT = "INITIAL_QUEUE_OR_RECEIPT" as const;
+export const WAITING_RESUME = "WAITING_RESUME" as const;
+export const CONFLICT_DECISION_APPLICATION_PHASES = Object.freeze([
+  INITIAL_QUEUE_OR_RECEIPT,
+  WAITING_RESUME,
+] as const);
+
+export type ConflictDecisionApplicationPhase =
+  (typeof CONFLICT_DECISION_APPLICATION_PHASES)[number];
+
 export type ConflictDecisionApplicationCode =
   | typeof CONFLICT_DECISION_APPLICATION_STALE_CODE
   | typeof CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE
@@ -51,6 +61,7 @@ export type ConflictDecisionApplicationResult =
   | Readonly<{
       status: "allowed";
       eligible: true;
+      phase: ConflictDecisionApplicationPhase;
       decision: ConflictDecision;
       currentSnapshot: ConflictSnapshot;
       comparison: ConflictSnapshotComparison;
@@ -59,6 +70,7 @@ export type ConflictDecisionApplicationResult =
   | Readonly<{
       status: "rejected";
       eligible: false;
+      phase: ConflictDecisionApplicationPhase;
       code: ConflictDecisionApplicationCode;
       decision: ConflictDecision;
       currentSnapshot: ConflictSnapshot;
@@ -68,6 +80,8 @@ export type ConflictDecisionApplicationResult =
     }>;
 
 export type ConflictDecisionApplicationInput = Readonly<{
+  /** Pure evaluation may infer the legacy phase; transaction-bound callers must provide it. */
+  phase?: unknown;
   decision: unknown;
   /** Persisted C0 records carry this Snapshot next to the Decision. */
   inputSnapshot?: unknown;
@@ -81,6 +95,8 @@ export type ConflictDecisionApplicationInput = Readonly<{
 }>;
 
 export type ConflictDecisionSnapshotReadInput = Readonly<{
+  /** Required at the transaction-bound application boundary. */
+  phase: unknown;
   decision: unknown;
   inputSnapshot?: unknown;
   projectId: unknown;
@@ -113,6 +129,14 @@ function parseIds(value: unknown): { projectId: ProjectId; taskId: TaskId } {
   } catch {
     throw new ConflictDecisionApplicationValidationError();
   }
+}
+
+function parseApplicationPhase(
+  value: unknown,
+): ConflictDecisionApplicationPhase | undefined {
+  if (value === undefined) return undefined;
+  if (value === INITIAL_QUEUE_OR_RECEIPT || value === WAITING_RESUME) return value;
+  throw new ConflictDecisionApplicationValidationError();
 }
 
 function validReferenceKind(value: unknown): value is ConflictSnapshotReferenceKind {
@@ -166,6 +190,19 @@ async function validateApplicationSnapshot(value: unknown): Promise<ConflictSnap
     throw new ConflictDecisionApplicationValidationError();
   }
   for (const reference of value.references) validateReference(reference, projectId);
+  const reservationReferences = new Map<string, number>();
+  for (const reference of value.references) {
+    if (reference.kind !== "RESERVATION") continue;
+    if (reservationReferences.has(reference.referenceId)) {
+      throw new ConflictDecisionApplicationValidationError();
+    }
+    reservationReferences.set(reference.referenceId, reference.revision);
+  }
+  for (const reservation of input.reservations) {
+    if (!reservationReferences.has(reservation.reservationId)) {
+      throw new ConflictDecisionApplicationValidationError();
+    }
+  }
   if (
     !isRecord(value.decisionIdentity) ||
     value.decisionIdentity.inputHash !== value.inputHash ||
@@ -239,6 +276,24 @@ function hasCurrentReservation(
   );
 }
 
+/** Confirm that every Reservation represented by the current Snapshot was re-read. */
+function hasRecheckedReservations(
+  snapshot: ConflictSnapshot,
+  statuses: readonly ReservationStatus[],
+): boolean {
+  const reservationReferences = new Map(
+    snapshot.references
+      .filter((reference) => reference.kind === "RESERVATION")
+      .map((reference) => [reference.referenceId, reference.revision]),
+  );
+  const statusById = new Map(statuses.map((status) => [status.reservationId, status]));
+  return snapshot.input.reservations.every((reservation) => {
+    const status = statusById.get(reservation.reservationId);
+    return status !== undefined &&
+      reservationReferences.get(reservation.reservationId) === status.revision;
+  });
+}
+
 type RawQueryTransaction = Pick<Prisma.TransactionClient, "$queryRaw">;
 
 /**
@@ -288,6 +343,7 @@ async function readReservationStatuses(
 }
 
 function rejected(
+  phase: ConflictDecisionApplicationPhase,
   decision: ConflictDecision,
   currentSnapshot: ConflictSnapshot,
   comparison: ConflictSnapshotComparison,
@@ -298,6 +354,7 @@ function rejected(
   return Object.freeze({
     status: "rejected" as const,
     eligible: false as const,
+    phase,
     code,
     decision,
     currentSnapshot,
@@ -316,6 +373,7 @@ export async function evaluateConflictDecisionApplication(
   application: ConflictDecisionApplicationInput,
 ): Promise<ConflictDecisionApplicationResult> {
   if (!isRecord(application)) throw new ConflictDecisionApplicationValidationError();
+  const requestedPhase = parseApplicationPhase(application.phase);
   const decisionValue = application.decision;
   const decisionRecord = isRecord(decisionValue) ? decisionValue : undefined;
   const baselineValue = application.inputSnapshot ?? readField(decisionRecord ?? {}, "inputSnapshot");
@@ -340,9 +398,24 @@ export async function evaluateConflictDecisionApplication(
     throw new ConflictDecisionApplicationValidationError();
   }
 
+  // The pure IP-06 projection predates the explicit receipt phase. Preserve
+  // its side-effect-free call shape while making a real transaction-bound
+  // application require the phase at its own boundary.
+  const phase = requestedPhase ?? (
+    currentSnapshot.input.reservations.some(
+      (reservation) => reservation.taskId === currentSnapshot.taskId,
+    )
+      ? WAITING_RESUME
+      : INITIAL_QUEUE_OR_RECEIPT
+  );
   const comparison = compareConflictSnapshots(baselineSnapshot, currentSnapshot);
-  if (decision.result === "NO_CONFLICT" && !hasCurrentReservation(currentSnapshot, reservationStatuses)) {
+  if (
+    phase === WAITING_RESUME &&
+    decision.result === "NO_CONFLICT" &&
+    !hasCurrentReservation(currentSnapshot, reservationStatuses)
+  ) {
     return rejected(
+      phase,
       decision,
       currentSnapshot,
       comparison,
@@ -358,6 +431,7 @@ export async function evaluateConflictDecisionApplication(
   if (comparison.changed) {
     const kinds = changedKinds(comparison);
     return rejected(
+      phase,
       decision,
       currentSnapshot,
       comparison,
@@ -370,8 +444,28 @@ export async function evaluateConflictDecisionApplication(
       }),
     );
   }
+  if (
+    phase === INITIAL_QUEUE_OR_RECEIPT &&
+    decision.result === "NO_CONFLICT" &&
+    !hasRecheckedReservations(currentSnapshot, reservationStatuses)
+  ) {
+    return rejected(
+      phase,
+      decision,
+      currentSnapshot,
+      comparison,
+      CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE,
+      true,
+      Object.freeze({
+        requested: true,
+        reason: "RESERVATION_NOT_AVAILABLE",
+        changedReferenceKinds: Object.freeze(["RESERVATION"] as const),
+      }),
+    );
+  }
   if (decision.result === CONFIRMED_CONFLICT) {
     return rejected(
+      phase,
       decision,
       currentSnapshot,
       comparison,
@@ -381,6 +475,7 @@ export async function evaluateConflictDecisionApplication(
   }
   if (decision.result !== "NO_CONFLICT") {
     return rejected(
+      phase,
       decision,
       currentSnapshot,
       comparison,
@@ -391,6 +486,7 @@ export async function evaluateConflictDecisionApplication(
   return Object.freeze({
     status: "allowed" as const,
     eligible: true as const,
+    phase,
     decision,
     currentSnapshot,
     comparison,
@@ -398,37 +494,23 @@ export async function evaluateConflictDecisionApplication(
   });
 }
 
-/** Re-read all C1 inputs from the database immediately before the caller's mutation. */
-export async function recheckConflictDecisionApplication(
-  database: PrismaClient,
-  input: ConflictDecisionSnapshotReadInput,
-): Promise<ConflictDecisionApplicationResult> {
-  const { projectId, taskId } = parseIds({ projectId: input.projectId, taskId: input.taskId });
-  return database.$transaction(async (transaction) => {
-    await lockConflictDecisionApplicationInputs(transaction, projectId);
-    const currentSnapshot = await readConflictSnapshotInTransaction(transaction, { projectId, taskId });
-    const reservationStatuses = await readReservationStatuses(transaction, projectId);
-    return evaluateConflictDecisionApplication({ ...input, currentSnapshot, reservationStatuses });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-}
-
 /**
- * Transaction-bound variant for optimistic apply flows. The caller should
- * perform its state mutation in this same Serializable transaction so a
- * concurrent revision update aborts the transaction instead of applying a
- * stale Decision.
+ * Re-read the application inputs inside the caller-owned Serializable
+ * transaction. The caller must keep its Queue, Claim, Reservation, or Task
+ * mutation in this same transaction; this function never starts or commits a
+ * transaction and never performs that mutation itself.
  */
 export async function recheckConflictDecisionApplicationInTransaction(
   transaction: Prisma.TransactionClient,
   input: ConflictDecisionSnapshotReadInput,
 ): Promise<ConflictDecisionApplicationResult> {
+  const phase = parseApplicationPhase(input.phase);
+  if (phase === undefined) throw new ConflictDecisionApplicationValidationError();
   const { projectId, taskId } = parseIds({ projectId: input.projectId, taskId: input.taskId });
   await lockConflictDecisionApplicationInputs(transaction, projectId);
   const currentSnapshot = await readConflictSnapshotInTransaction(transaction, { projectId, taskId });
   const reservationStatuses = await readReservationStatuses(transaction, projectId);
-  return evaluateConflictDecisionApplication({ ...input, currentSnapshot, reservationStatuses });
+  return evaluateConflictDecisionApplication({ ...input, phase, currentSnapshot, reservationStatuses });
 }
 
-export const applyConflictDecision = evaluateConflictDecisionApplication;
-export const checkConflictDecisionApplication = evaluateConflictDecisionApplication;
 export { ConflictDecisionApplicationValidationError as ConflictDecisionApplicationError };

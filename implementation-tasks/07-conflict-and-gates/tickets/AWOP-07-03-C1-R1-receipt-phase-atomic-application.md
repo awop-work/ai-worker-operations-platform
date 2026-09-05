@@ -1,6 +1,6 @@
 # AWOP-07-03-C1-R1: 受領Phase別Atomic Conflict適用
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[06 Task受領](../../../requirements/06-task-assignment.md) 節9.1、[07 Conflict Review](../../../requirements/07-conflict-and-gates.md) 節10.5、10.7
@@ -24,22 +24,29 @@ Queue登録／初回受領とWAITING再開を区別し、初回は自Task Reserv
 
 ## 対象
 
-- [ ] `INITIAL_QUEUE_OR_RECEIPT`と`WAITING_RESUME`の適用Phaseを明示する
-- [ ] 初回Phaseは最新Conflict Snapshotと既存Reservation群を再確認し、自Task ReservationなしでもNO_CONFLICTを許可する
-- [ ] 再開Phaseは当該Task／Executionが維持するReservationのrevisionと`HELD`を必須にする
-- [ ] 実適用APIをcaller mutationと同一Serializable Transactionで使う境界へ限定する
-- [ ] pure evaluatorとTransactionをcommitして結果だけ返すAPIを実適用名で公開しない
+- [x] `INITIAL_QUEUE_OR_RECEIPT`と`WAITING_RESUME`の適用Phaseを明示する
+- [x] 初回Phaseは最新Conflict Snapshotと既存Reservation群を再確認し、自Task ReservationなしでもNO_CONFLICTを許可する
+- [x] 再開Phaseは当該Task／Executionが維持するReservationのrevisionと`HELD`を必須にする
+- [x] 実適用APIをcaller mutationと同一Serializable Transactionで使う境界へ限定する
+- [x] pure evaluatorとTransactionをcommitして結果だけ返すAPIを実適用名で公開しない
 
 ## 受け入れ条件
 
-- [ ] ReservationなしREADY TaskのNO_CONFLICTが受領predicateを通過し、同一Transaction内のReservation取得へ渡せる
-- [ ] 他Taskの既存HELD Reservationとの競合、Snapshot stale、Queue／Claim更新は従来どおり拒否する
-- [ ] WAITING再開で自Task Reservationがmissing／released／revision不一致なら拒否する
-- [ ] 後続IP-06が非Atomic evaluatorを受領mutationへ誤用できない公開契約になる
+- [x] ReservationなしREADY TaskのNO_CONFLICTが受領predicateを通過し、同一Transaction内のReservation取得へ渡せる
+- [x] 他Taskの既存HELD Reservationとの競合、Snapshot stale、Queue／Claim更新は従来どおり拒否する
+- [x] WAITING再開で自Task Reservationがmissing／released／revision不一致なら拒否する
+- [x] 後続IP-06が非Atomic evaluatorを受領mutationへ誤用できない公開契約になる
 
 ## 検証
 
-- [ ] Phase別NO_CONFLICT Unit Test
-- [ ] 初回受領／再開とReservation race DB Integration Test
-- [ ] 対象Typecheck／ESLint
-- [ ] `git diff --check`
+- [x] Phase別NO_CONFLICT Unit Test
+- [x] 初回受領／再開とReservation race DB Integration Test
+- [x] 対象Typecheck／ESLint
+- [x] `git diff --check`
+
+## Coordinator Review
+
+- 実差分、Worker Summary、完了Reportを照合し、Write Scope外の変更がないことを確認した。
+- 対象Unit Test 13件、`npm run typecheck:web`、`npm run typecheck:spikes`、対象ESLint、`git diff --check`が成功した。
+- Coordinator専用`awop_test` DB Gateで初回受領／再開とReservation raceの4件が成功し、Fixture cleanupは`0/0/0/0/0`だった。
+- Repository全体の回帰確認はValidation Ownershipに従いIntegration Gate／PR CIへ委譲する。
