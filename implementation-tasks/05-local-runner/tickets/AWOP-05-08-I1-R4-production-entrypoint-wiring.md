@@ -1,6 +1,6 @@
 # AWOP-05-08-I1-R4: Production Runner Entry Point配線
 
-- 状態：BLOCKED
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日（PRレビュー追補。I1標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.2、8.6、8.7
@@ -53,4 +53,4 @@ R1〜R3の既存Source／Test、Transport／Session本体、Operation Journal、
 
 - attempt-03 の Report、Summary、Write Scope 内の実差分を確認し、fail-closed の起動結果、no-spawn 否定テスト、対象 Typecheck／ESLint／Unit／Integration、`git diff --check` の成功を確認した。
 - 直接起動から authenticated ingress へ到達させる concrete host bootstrap（HTTPS／WSS transport、Owner／OS policy、Worktree resolver）は Repository 内および依存 Ticket に存在しない。これはStaging／Production環境や実機の未実施を意味しない。現TicketのWrite ScopeにはTransport／Session本体、OS隔離、外部Service／privileged構成を追加する権限がなく、未定義のRepository-level契約を推測実装できないため、Production wiringの残りACは先行コード契約待ちとする。
-- `npm run agents -- _collect AWOP-05-08-I1-R4` 後、上記を先行コード契約のBlockerと判定して `_block` を実行した。partial成果は保持し、契約供給後に同じTicketを再開する。
+- 先行コード契約の未提供を理由に `_block` とした以前の判定は、必須Scopeの未実装を前提条件待ちと誤分類したものである。外部／先行環境Blockerではなく、R4のWrite Scope分解不備として判定を訂正し、Ticketを `IN_PROGRESS` に戻す。partial成果は保持し、親ACを引き継いだScopeを確定したうえで同じTicketを継続する。

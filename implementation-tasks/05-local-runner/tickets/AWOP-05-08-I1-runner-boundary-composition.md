@@ -99,4 +99,4 @@ Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Hea
 
 ## Coordinator追補状況（2026-09-05）
 
-- R5 は Report、実差分、局所Validationを確認して `DONE`。R4 は fail-closed 部分成果を確認したが、直接起動から既存境界へ依存を束ねる concrete host bootstrap 契約がRepository内に未提供のため `BLOCKED`。これはStaging／Production環境待ちではなく、現TicketのWrite Scope外にある先行コード契約待ちである。`AWOP-05-09-C1` は利用者指示で `CANCELED` とし、I1 は `IN_PROGRESS` を維持する。
+- R5 は Report、実差分、局所Validationを確認して `DONE`。R4 は fail-closed 部分成果を確認したが、直接起動から既存境界へ依存を束ねる concrete host bootstrap が未実装である。これをWrite Scope外の先行コード契約待ちとして `BLOCKED` とした以前の判定は、必須Scopeの分解不備を誤分類したものであり、R4を `IN_PROGRESS` に戻す。`AWOP-05-09-C1` は利用者指示で `CANCELED` とし、I1 は `IN_PROGRESS` を維持する。
