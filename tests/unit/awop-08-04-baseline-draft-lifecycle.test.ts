@@ -37,7 +37,7 @@ function baselineContent(displayName = "Initial"): Prisma.JsonObject {
     analyzerVersion: "1.0.0",
     analysisMode: "INITIAL",
     baseCommitSha: "commit-a",
-    targetCommitSha: "commit-b",
+    targetCommitSha: "commit-a",
     gitTreeSha: "tree-a",
     analysisScope: { mode: "INITIAL", kind: "REPOSITORY", paths: ["src", "src/index.ts"] },
     nodes: [
@@ -87,7 +87,7 @@ function baselineContent(displayName = "Initial"): Prisma.JsonObject {
           analyzerVersion: "1.0.0",
           analysisMode: "INITIAL",
           baseCommitSha: "commit-a",
-          targetCommitSha: "commit-b",
+          targetCommitSha: "commit-a",
           gitTreeSha: "tree-a",
           analyzedPathCount: 2,
           changeCount: 2,

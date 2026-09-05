@@ -739,12 +739,9 @@ function parentPath(path: string): string | undefined {
 
 function createNodes(
   changes: readonly ParsedAnalyzerChange[],
-  unconfirmedItems: readonly MapChangeSetDraftUnconfirmedItem[],
 ): readonly MapChangeSetDraftNode[] {
-  const unconfirmedPaths = new Set(unconfirmedItems.map((item) => item.path));
   return Object.freeze(
     changes
-      .filter((change) => !unconfirmedPaths.has(change.path))
       .map((change) =>
         Object.freeze({
           mapKind: "REPOSITORY_CODE_GRAPH" as const,
@@ -815,7 +812,7 @@ export function createAnalyzerDraftTransportPayload(
 ): MapChangeSetDraft {
   const input = parseInput(first, second);
   const result = parseAnalyzerResult(input.analyzerResult, input.repositoryRoot);
-  const nodes = createNodes(result.changeProposals, result.unconfirmedItems);
+  const nodes = createNodes(result.changeProposals);
   return Object.freeze({
     schemaVersion: ANALYZER_DRAFT_TRANSPORT_SCHEMA_VERSION,
     projectId: parseProjectId(input.context.projectId),

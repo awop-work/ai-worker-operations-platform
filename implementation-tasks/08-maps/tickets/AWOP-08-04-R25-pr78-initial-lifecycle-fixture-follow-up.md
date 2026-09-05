@@ -1,6 +1,6 @@
 # AWOP-08-04-R25: PR #78 INITIAL lifecycle Fixture追随
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P1
 - 見積もり：0.5人日
 - 種別：PRレビュー追補
@@ -27,9 +27,9 @@ Production code、R22のcommit同一性実装、R23／R24、他のFixture、画�
 
 ## 対象
 
-- [ ] lifecycleの正常系／期限経過系／trusted ProjectContext系Fixtureで、top-levelとEvidence summaryのbase／targetを同一値へ更新する
-- [ ] R22の入力拒否契約を迂回するためにProduction validatorを緩めない
-- [ ] legacy display-only／unknown content、権限境界、Audit／Version期待値を維持する
+- [x] lifecycleの正常系／期限経過系／trusted ProjectContext系Fixtureで、top-levelとEvidence summaryのbase／targetを同一値へ更新する
+- [x] R22の入力拒否契約を迂回するためにProduction validatorを緩めない
+- [x] legacy display-only／unknown content、権限境界、Audit／Version期待値を維持する
 
 ## 対象外
 
@@ -39,19 +39,23 @@ Production code、R22のcommit同一性実装、R23／R24、他のFixture、画�
 
 ## 受け入れ条件
 
-- [ ] `awop-08-04-baseline-draft-lifecycle.test.ts`の既存3失敗が解消し、正常系・否定系全件が成功する
-- [ ] R22のbase／target同一性をテストFixture側で表現し、Production codeは変更しない
-- [ ] 実差分がWrite Scope内に限定され、既存lifecycle権限／Audit／Version契約を回帰させない
-- [ ] Ticket固有Test、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] `awop-08-04-baseline-draft-lifecycle.test.ts`の既存3失敗が解消し、正常系・否定系全件が成功する
+- [x] R22のbase／target同一性をテストFixture側で表現し、Production codeは変更しない
+- [x] 実差分がWrite Scope内に限定され、既存lifecycle権限／Audit／Version契約を回帰させない
+- [x] Ticket固有Test、対象Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run build:spikes`
-- [ ] `node --test dist/spikes/tests/unit/awop-08-04-baseline-draft-lifecycle.test.js`
-- [ ] 既存Baseline contractのFocused Unit Test
-- [ ] 対象ESLint
-- [ ] `git diff --check`
+- [x] `npm run build:spikes`
+- [x] `node --test dist/spikes/tests/unit/awop-08-04-baseline-draft-lifecycle.test.js`
+- [x] 既存Baseline contractのFocused Unit Test
+- [x] 対象ESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
 失敗原因はR22の仕様変更ではなく、旧Fixtureが意図的でないbase／target不一致を残していたことにある。Fixtureのmetadataだけを更新し、commit不一致を受理する後方互換処理は追加しない。
+
+## Coordinator受入記録（2026-09-05）
+
+Workerの実差分、Summary、Write Scopeを確認した。lifecycle Fixtureのtop-level／Evidence summaryだけをR22のINITIAL commit同一性へ追随させ、Production code、権限、Audit、Version契約は変更されていないことを確認した。Coordinator側でLifecycle 6件、INITIAL contract 15件、spikes build／typecheck、対象Lint、`git diff --check`が成功したため、R25を`DONE`として受け入れた。
