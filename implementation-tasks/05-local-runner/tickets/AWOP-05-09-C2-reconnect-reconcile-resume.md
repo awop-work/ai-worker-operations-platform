@@ -1,6 +1,6 @@
 # AWOP-05-09-C2: 再接続照合と新Execution再開
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6、[13 Decisions](../../../requirements/13-decisions.md) B-03
