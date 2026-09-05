@@ -1,12 +1,21 @@
 # AWOP-10-10: Staging基盤とHTTPS入口
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1
 - 対応AC：Release Readiness
 - 親チケット：AWOP-10-01
 - 依存：AWOP-01-01、B-07
+
+## Write Scope
+
+- `deployment/staging/Caddyfile`（新規。外部Resourceへ接続せず、StagingのHTTPS入口とReverse Proxyを再現するためのCredentialなし設定テンプレート）
+- `docs/dev/staging-https.md`（新規。Caddy構成、HTTP拒否またはRedirect、TLS更新手順、外部操作前の承認確認項目を記録する）
+- `tests/unit/awop-10-10-staging-https-config.test.ts`（新規。設定テンプレートと手順の静的・ローカル検査）
+- `implementation-tasks/summaries/AWOP-10-10/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+この実行単位は外部作業前のローカル準備に限定する。外部VPS／Domain／DNS／TLSへの接続、Resource作成、契約、支払い、Credential発行、Data送信、外部設定変更、既存Application／DB／Artifactの配置は行わない。`W25`のローカルStaging開始Gateと個別明示承認が未成立の間は、外部環境の受入完了を記録しない。
 
 ## 目的
 

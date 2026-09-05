@@ -25,10 +25,10 @@
 
 子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。AWOP-10-01はB-07承認値の構成・価格・Data配置・Domain条件を確認し、外部Resource作成の個別承認が揃うまで実環境へ着手しない。
 
-| 親 | 子 | 人日 | 子の依存 |
-| --- | --- | ---: | --- |
-| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 |
-| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 |
+| 親 | 子 | 人日 | 子の依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | READY |
+| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | BACKLOG |
 
 ## 継続的Repository衛生
 
