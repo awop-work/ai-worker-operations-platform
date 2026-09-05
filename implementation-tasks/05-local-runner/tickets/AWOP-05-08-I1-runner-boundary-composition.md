@@ -61,8 +61,8 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 最新Headの再レビューで、Production entrypointの実wire不足、authenticated ingressとdurable Operation Journalの未接続、Lease更新失敗時の60秒猶予・Checkpoint／正常停止窓の不足が判明した。既存R1〜R3の受入記録は保持するが、I1の最終DONE判定を取り消し、次の追補を完了してから再受入する。
 
 - [ ] [AWOP-05-08-I1-R4](./AWOP-05-08-I1-R4-production-entrypoint-wiring.md) Production Runner entrypoint配線
-- [ ] [AWOP-05-08-I1-R5](./AWOP-05-08-I1-R5-durable-operation-journal-ingress.md) Durable Operation Journal Ingress接続
-- [ ] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（既存05-09子Ticketのレビュー修正）
+- [x] [AWOP-05-08-I1-R5](./AWOP-05-08-I1-R5-durable-operation-journal-ingress.md) Durable Operation Journal Ingress接続
+- [ ] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（CANCELED：利用者指示）
 
 ## 検証
 
@@ -96,3 +96,7 @@ Coordinatorが修正後SnapshotでUnit 3件、macOS Integration 3件を再実行
 R1〜R3のReport、Summary、実差分と要件8.6〜8.7を再照合し、Owner-owned policy、OS-owned process start、authenticated lifetime ingressを同一Composite Boundaryへ接続した。`runRunnerMain(adapter)`は単一ingressを一度だけ構築し、Task、Cancel、Lease失効を同じinstanceへ流す。未認証、stale Session、不一致identity、Owner／OS境界未成立ではprocessを開始しない。concrete HTTPS／WSS wire、外部Service、署名／配布は当Ticket対象外のRelease Gateに維持し、adapter未指定時はTask modeを起動しない。
 
 Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Heartbeat単独4件、Runner／spikes Typecheck、対象ESLint、Runner compiled build、`git diff --check`が成功した。ただし最新ReviewのHigh 1〜3により、この記録はR1〜R3の範囲に限った受入であり、I1／親AWOP-05-08の最終DONE判定には使わない。R4、R5、`AWOP-05-09-C1`の完了後に最新Headで再確認する。
+
+## Coordinator追補状況（2026-09-05）
+
+- R5 は Report、実差分、局所Validationを確認して `DONE`。R4 は fail-closed 部分成果を確認したが concrete Production host wire の前提未提供により `BLOCKED`。`AWOP-05-09-C1` は利用者指示で `CANCELED` とし、I1 は `IN_PROGRESS` を維持する。

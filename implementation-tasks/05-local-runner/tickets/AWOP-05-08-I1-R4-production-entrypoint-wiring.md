@@ -1,6 +1,6 @@
 # AWOP-05-08-I1-R4: Production Runner Entry Point配線
 
-- 状態：READY
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：4人日（PRレビュー追補。I1標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.2、8.6、8.7
@@ -26,7 +26,7 @@ R1〜R3の既存Source／Test、Transport／Session本体、Operation Journal、
 
 - [ ] 実際に直接起動されるRunner entrypointから、authenticated Task ingressを開始するLifecycle adapterを構成する
 - [ ] Transport／Session、Owner policy、OS capability、Worktree resolverを同一Runner lifetimeへ束ね、Task／Cancel／Lease callbackの入口を分岐させない
-- [ ] adapter未構成、wire不成立、必要Capability不足ではTaskを開始せず`DISABLED`／`RELEASE_BLOCKER`を返す
+- [x] adapter未構成、wire不成立、必要Capability不足ではTaskを開始せず`DISABLED`／`RELEASE_BLOCKER`を返す
 - [ ] Production entrypoint起動からauthenticated Command受信、child開始または安全停止までをTestする
 
 ## 受け入れ条件
@@ -38,13 +38,19 @@ R1〜R3の既存Source／Test、Transport／Session本体、Operation Journal、
 
 ## 検証
 
-- [ ] Production entrypoint起動のUnit／Integration Test
-- [ ] adapter未構成／Transport未接続／Capability未成立のno-spawn否定Test
-- [ ] 対象Typecheck、ESLint
-- [ ] `git diff --check`
+- [x] Production entrypoint起動のUnit／Integration Test
+- [x] adapter未構成／Transport未接続／Capability未成立のno-spawn否定Test
+- [x] 対象Typecheck、ESLint
+- [x] `git diff --check`
 
 ## 対象外
 
 - 新しいOS隔離方式、Network Extension、privileged helper、外部Service接続
 - Operation Journal、Lease watchdog、Checkpoint、既存Policyの再実装
 - 実macOS配布、署名、notarization、Release Evidence
+
+## Coordinator Review（2026-09-05）
+
+- attempt-03 の Report、Summary、Write Scope 内の実差分を確認し、fail-closed の起動結果、no-spawn 否定テスト、対象 Typecheck／ESLint／Unit／Integration、`git diff --check` の成功を確認した。
+- 直接起動から authenticated ingress へ到達させる concrete Production host wire（HTTPS／WSS transport、Owner／OS policy、Worktree resolver）は Repository 内および依存 Ticket に存在しない。Ticket の対象外である外部 Service／privileged 構成を推測実装できないため、Production wiring の残り AC は前提提供待ちとする。
+- `npm run agents -- _collect AWOP-05-08-I1-R4` 後、上記を外部／先行条件 Blocker と判定して `_block` を実行した。partial 成果は保持し、wire 供給後に同じ Ticket を再開する。

@@ -1,6 +1,6 @@
 # AWOP-05-09-C1: Lease watchdogとprocess停止
 
-- 状態：BACKLOG
+- 状態：CANCELED
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6、[13 Decisions](../../../requirements/13-decisions.md) B-03
