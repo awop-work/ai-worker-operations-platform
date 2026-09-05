@@ -49,6 +49,7 @@ export const TASK_EXECUTION_STATUSES = [
   "FAILED",
   "TIMED_OUT",
   "CANCELED",
+  "INTERRUPTED",
   "DISABLED",
   "RELEASE_BLOCKER",
 ] as const;
@@ -210,7 +211,7 @@ type Preparation =
   | Readonly<{ ready: true; task: PreparedTask }>
   | Readonly<{ ready: false; result: TaskExecutionResult }>;
 
-type StopCause = "CANCELED" | "TIMED_OUT";
+type StopCause = "CANCELED" | "TIMED_OUT" | "INTERRUPTED";
 type StopRequest = Readonly<{
   cause: StopCause;
   graceMs?: number;
@@ -469,7 +470,7 @@ function makeDisabledResult(
 
 function makeStartedResult(
   active: ActiveTask,
-  status: Extract<TaskExecutionStatus, "COMPLETED" | "FAILED" | "TIMED_OUT" | "CANCELED" | "RELEASE_BLOCKER">,
+  status: Extract<TaskExecutionStatus, "COMPLETED" | "FAILED" | "TIMED_OUT" | "CANCELED" | "INTERRUPTED" | "RELEASE_BLOCKER">,
   timedOut: boolean,
   stop: ProcessGroupStopResult | null,
   reason?: "process-group-not-contained" | "process-group-stop-failed",
@@ -860,10 +861,10 @@ export class TaskExecutionBoundary {
 
     const active = this.activeTasks.get(taskId);
     if (active !== undefined) {
-      active.requestStop(Object.freeze({ cause: "CANCELED", graceMs }));
+      active.requestStop(Object.freeze({ cause: "INTERRUPTED", graceMs }));
       return active.completion;
     }
-    return this.cancelTask(taskId);
+    return makeDisabledResult(taskId, undefined, "task-not-running");
   }
 
   /** Return only opaque active Task identities for host diagnostics. */

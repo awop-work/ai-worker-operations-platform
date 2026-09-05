@@ -1433,13 +1433,23 @@ test("checkpoints and stops the same process group after 60 seconds of Lease ren
   const fixture = createFixture();
   const lifecycle = new TaskWorktreeLifecycle();
   const taskId = "task-i1-lease-loss";
+  const operationId = "operation-i1-lease-loss";
   let executor: RunnerTaskHarness | undefined;
   try {
     const gate = await defaultGate();
     if (gate.status !== "ENABLED") return;
     const boundary = prepareWorktree(fixture, lifecycle, taskId);
     const clock = new IngressClock();
-    executor = await createExecutor(gate, lifecycle, {}, new Map(), undefined, clock);
+    const journal = createMemoryOperationJournal();
+    executor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      undefined,
+      clock,
+      journal,
+    );
     const marker = "lease-loss-process-tree.json";
     const execution = executeLocalRunnerTask(executor.ingress, await authenticatedTaskCommand(
       executor.session,
@@ -1447,6 +1457,7 @@ test("checkpoints and stops the same process group after 60 seconds of Lease ren
       "execution-task-i1-lease-loss",
       "REPOSITORY_COMMAND",
       ["-e", processTreeScript(marker)],
+      { operationId },
     ));
     const processes = await waitForProcessTreeMarker(boundary.worktreePath, marker);
     assert.equal(isProcessAlive(processes.childPid), true);
@@ -1465,7 +1476,7 @@ test("checkpoints and stops the same process group after 60 seconds of Lease ren
     await flushAsyncWork();
 
     const result = await execution;
-    assert.equal(result.status, "CANCELED");
+    assert.equal(result.status, "INTERRUPTED");
     assert.equal(result.timedOut, false);
     assert.equal(result.stop?.status, "SAFE_STOP");
     assert.equal(result.stop?.signal, "SIGTERM");
@@ -1478,6 +1489,15 @@ test("checkpoints and stops the same process group after 60 seconds of Lease ren
       reason: "LEASE_RENEWAL_FAILED",
       deadlineAt: 90_000,
     }]);
+    const journalRecord = await journal.get(operationId);
+    assert.ok(journalRecord);
+    assert.equal(journalRecord.status, "UNKNOWN");
+    assert.equal(
+      typeof journalRecord.result === "object" && journalRecord.result !== null
+        ? Reflect.get(journalRecord.result, "status")
+        : undefined,
+      "INTERRUPTED",
+    );
     await assertProcessTreeGone(processes);
 
     executor.projectScope.allowed = true;
@@ -1558,7 +1578,7 @@ test("forces a TERM-ignoring process only after the Checkpoint shutdown deadline
     clock.advance(1);
     await flushAsyncWork();
     const result = await execution;
-    assert.equal(result.status, "CANCELED");
+    assert.equal(result.status, "INTERRUPTED");
     assert.equal(result.stop?.status, "SAFE_STOP");
     assert.equal(result.stop?.signal, "SIGKILL");
     await assertProcessTreeGone(processes);

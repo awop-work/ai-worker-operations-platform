@@ -776,7 +776,7 @@ function durableResultInput(
 ): OperationJournalResultInput {
   const status: DurableResultStatus = result.status === "COMPLETED"
     ? "SUCCEEDED"
-    : result.status === "RELEASE_BLOCKER"
+    : result.status === "RELEASE_BLOCKER" || result.status === "INTERRUPTED"
       ? "UNKNOWN"
       : "FAILED";
   return Object.freeze({
@@ -796,9 +796,13 @@ function isDurableResultStatusConsistent(
   resultStatus: TaskExecutionStatus,
 ): boolean {
   if (journalStatus === "SUCCEEDED") return resultStatus === "COMPLETED";
-  if (journalStatus === "UNKNOWN") return resultStatus === "RELEASE_BLOCKER";
+  if (journalStatus === "UNKNOWN") {
+    return resultStatus === "RELEASE_BLOCKER" || resultStatus === "INTERRUPTED";
+  }
   if (journalStatus === "FAILED") {
-    return resultStatus !== "COMPLETED" && resultStatus !== "RELEASE_BLOCKER";
+    return resultStatus !== "COMPLETED" &&
+      resultStatus !== "RELEASE_BLOCKER" &&
+      resultStatus !== "INTERRUPTED";
   }
   return false;
 }
