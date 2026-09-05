@@ -1,6 +1,6 @@
 # AWOP-05-09-C2: 再接続照合と新Execution再開
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6、[13 Decisions](../../../requirements/13-decisions.md) B-03
@@ -32,13 +32,13 @@
 
 ## 対象
 
-- [ ] 同じRunner IDと新しいSession ID／Execution IDを発行する
-- [ ] Checkpoint、Worktree、Local Git、Journal、Remote操作の観測結果を照合する
-- [ ] 旧Executionの停止確認を注入Port経由で行う
-- [ ] Command／Testの未完了を再実行候補にし、Git外部操作は未確認の観測結果へ分ける
-- [ ] 不一致・破損・旧世代を安全側へ分類し、安全な場合だけ新Executionを作成して再開する
-- [ ] Cancel済みTaskは再開せず、旧Executionのstale Resultを拒否し、Worktreeを破棄対象として記録する
-- [ ] Cancel後整理の状態を既存B-03契約へ委譲し、整理中と上限後を`PAUSED`にする
+- [x] 同じRunner IDと新しいSession ID／Execution IDを発行する
+- [x] Checkpoint、Worktree、Local Git、Journal、Remote操作の観測結果を照合する
+- [x] 旧Executionの停止確認を注入Port経由で行う
+- [x] Command／Testの未完了を再実行候補にし、Git外部操作は未確認の観測結果へ分ける
+- [x] 不一致・破損・旧世代を安全側へ分類し、安全な場合だけ新Executionを作成して再開する
+- [x] Cancel済みTaskは再開せず、旧Executionのstale Resultを拒否し、Worktreeを破棄対象として記録する
+- [x] Cancel後整理の状態を既存B-03契約へ委譲し、整理中と上限後を`PAUSED`にする
 
 ## 対象外
 
@@ -47,13 +47,21 @@
 
 ## 受け入れ条件
 
-- [ ] 再接続後は同じRunner ID、新しいSession IDとExecution IDを使う
-- [ ] Cancel済み、旧復元世代、照合不一致Taskを再開しない
-- [ ] Git外部操作を未確認のまま再実行しない
-- [ ] 上限到達後は`CANCEL_CLEANUP_FAILED`を記録し、新しいTask受領と`AVAILABLE`遷移を拒否する。手動再試行と全段階完了後の`AVAILABLE`だけを許可する
+- [x] 再接続後は同じRunner ID、新しいSession IDとExecution IDを使う
+- [x] Cancel済み、旧復元世代、照合不一致Taskを再開しない
+- [x] Git外部操作を未確認のまま再実行しない
+- [x] 上限到達後は`CANCEL_CLEANUP_FAILED`を記録し、新しいTask受領と`AVAILABLE`遷移を拒否する。手動再試行と全段階完了後の`AVAILABLE`だけを許可する
 
 ## 検証
 
-- [ ] Network切断から同じRunner／新Session／新Executionの再開までのIntegration Test
-- [ ] Checkpoint／Worktree／Git／Journal／Remote観測の不一致と、stale Session／Execution／restore generationの否定Test
-- [ ] Cancel済みTaskの再開・stale Result拒否とB-03委譲結果のUnit／Integration Test
+- [x] Network切断から同じRunner／新Session／新Executionの再開までのIntegration Test
+- [x] Checkpoint／Worktree／Git／Journal／Remote観測の不一致と、stale Session／Execution／restore generationの否定Test
+- [x] Cancel済みTaskの再開・stale Result拒否とB-03委譲結果のUnit／Integration Test
+
+## Coordinator Review
+
+- Worker-1 attempt-04の`completed` Reportを収集し、attempt-03から継続したSource、Unit／Integration Test、各Summaryを実差分で確認した。
+- 同じRunnerと新Session／Executionの再開、Checkpoint／Worktree／Git／Journal／Remote／旧Execution停止の照合、Command／Test候補とGit外部操作の分離、stale identity／restore generationの拒否を確認した。
+- Cancel後整理は直後1回と5秒固定間隔3回、上限後`PAUSED`／`CANCEL_CLEANUP_FAILED`、再接続時の自動再試行禁止、明示的な手動再試行、全段階確認後かつ外部`AVAILABLE`成功後だけのTask受付解禁を確認した。
+- Coordinator再検証: 対象Unit 10件、対象Integration 3件、`npm run typecheck:runner`、対象ESLint、未追跡ファイルを含むwhitespace checkが成功した。Repository全体回帰はGroup統合Snapshot／PR CIへ委譲する。
+- 未解決の外部Blockerはなく、Acceptance Criteriaを満たすためCoordinatorが`_accept`する。
