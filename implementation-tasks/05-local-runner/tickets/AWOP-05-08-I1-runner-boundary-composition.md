@@ -93,10 +93,10 @@ Coordinatorが修正後SnapshotでUnit 3件、macOS Integration 3件を再実行
 
 ## PR #81 Review受入記録（2026-09-05、追補により保留）
 
-R1〜R3のReport、Summary、実差分と要件8.6〜8.7を再照合し、Owner-owned policy、OS-owned process start、authenticated lifetime ingressを同一Composite Boundaryへ接続した。`runRunnerMain(adapter)`は単一ingressを一度だけ構築し、Task、Cancel、Lease失効を同じinstanceへ流す。未認証、stale Session、不一致identity、Owner／OS境界未成立ではprocessを開始しない。concrete HTTPS／WSS wire、外部Service、署名／配布は当Ticket対象外のRelease Gateに維持し、adapter未指定時はTask modeを起動しない。
+R1〜R3のReport、Summary、実差分と要件8.6〜8.7を再照合し、Owner-owned policy、OS-owned process start、authenticated lifetime ingressを同一Composite Boundaryへ接続した。`runRunnerMain(adapter)`は単一ingressを一度だけ構築し、Task、Cancel、Lease失効を同じinstanceへ流す。未認証、stale Session、不一致identity、Owner／OS境界未成立ではprocessを開始しない。外部Service、署名／配布は当Ticket対象外のRelease Gateに維持する。一方、concrete HTTPS／WSS host bootstrapはRelease／Staging環境の前提ではなく、R4に必要なRepository-level code contractであり、adapter未指定時はその契約が無いものとしてTask modeを起動しない。
 
 Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Heartbeat単独4件、Runner／spikes Typecheck、対象ESLint、Runner compiled build、`git diff --check`が成功した。ただし最新ReviewのHigh 1〜3により、この記録はR1〜R3の範囲に限った受入であり、I1／親AWOP-05-08の最終DONE判定には使わない。R4、R5、`AWOP-05-09-C1`の完了後に最新Headで再確認する。
 
 ## Coordinator追補状況（2026-09-05）
 
-- R5 は Report、実差分、局所Validationを確認して `DONE`。R4 は fail-closed 部分成果を確認したが concrete Production host wire の前提未提供により `BLOCKED`。`AWOP-05-09-C1` は利用者指示で `CANCELED` とし、I1 は `IN_PROGRESS` を維持する。
+- R5 は Report、実差分、局所Validationを確認して `DONE`。R4 は fail-closed 部分成果を確認したが、直接起動から既存境界へ依存を束ねる concrete host bootstrap 契約がRepository内に未提供のため `BLOCKED`。これはStaging／Production環境待ちではなく、現TicketのWrite Scope外にある先行コード契約待ちである。`AWOP-05-09-C1` は利用者指示で `CANCELED` とし、I1 は `IN_PROGRESS` を維持する。

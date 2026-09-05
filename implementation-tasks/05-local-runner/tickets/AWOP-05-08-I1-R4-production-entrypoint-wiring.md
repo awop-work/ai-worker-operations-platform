@@ -52,5 +52,5 @@ R1〜R3の既存Source／Test、Transport／Session本体、Operation Journal、
 ## Coordinator Review（2026-09-05）
 
 - attempt-03 の Report、Summary、Write Scope 内の実差分を確認し、fail-closed の起動結果、no-spawn 否定テスト、対象 Typecheck／ESLint／Unit／Integration、`git diff --check` の成功を確認した。
-- 直接起動から authenticated ingress へ到達させる concrete Production host wire（HTTPS／WSS transport、Owner／OS policy、Worktree resolver）は Repository 内および依存 Ticket に存在しない。Ticket の対象外である外部 Service／privileged 構成を推測実装できないため、Production wiring の残り AC は前提提供待ちとする。
-- `npm run agents -- _collect AWOP-05-08-I1-R4` 後、上記を外部／先行条件 Blocker と判定して `_block` を実行した。partial 成果は保持し、wire 供給後に同じ Ticket を再開する。
+- 直接起動から authenticated ingress へ到達させる concrete host bootstrap（HTTPS／WSS transport、Owner／OS policy、Worktree resolver）は Repository 内および依存 Ticket に存在しない。これはStaging／Production環境や実機の未実施を意味しない。現TicketのWrite ScopeにはTransport／Session本体、OS隔離、外部Service／privileged構成を追加する権限がなく、未定義のRepository-level契約を推測実装できないため、Production wiringの残りACは先行コード契約待ちとする。
+- `npm run agents -- _collect AWOP-05-08-I1-R4` 後、上記を先行コード契約のBlockerと判定して `_block` を実行した。partial成果は保持し、契約供給後に同じTicketを再開する。
