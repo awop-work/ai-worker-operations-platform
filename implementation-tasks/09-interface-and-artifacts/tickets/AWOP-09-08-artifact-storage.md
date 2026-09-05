@@ -1,11 +1,11 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-10
-- 依存：AWOP-01-03、AWOP-02-07、B-04 Revision 1
+- 依存：AWOP-01-03、AWOP-02-07-D0、B-04 Revision 1
 
 ## 目的
 
@@ -51,7 +51,16 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-08-C0](./AWOP-09-08-C0-artifact-storage-contract.md) | 5 | AWOP-01-03、AWOP-02-07、B-04 | TODO |
+| [AWOP-09-08-C0](./AWOP-09-08-C0-artifact-storage-contract.md) | 5 | AWOP-01-03、AWOP-02-07-D0、B-04 | READY |
 | [AWOP-09-08-C1](./AWOP-09-08-C1-manual-preview-share.md) | 5 | C0、B-04 | TODO |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
+
+## Group実行Context（2026-09-06）
+
+- Canonical Group：`AWOP-09-08`
+- Integration target：`main`
+- Group Branch：`awop-09-08-artifact-storage`
+- Base Snapshot：`a5d68d6d7bd0595ee5bb24c30c2baa75f4206b85`
+- Project Scope依存は、D3が本TicketのArtifact契約を待つ循環を避け、C0が利用する共有判定契約の所有Ticket `AWOP-02-07-D0`へ正規化する。
+- 旧`awop-02-07-contract-gates`の09-08差分は参考Evidenceとして保持するが、複合Commitを取り込まず、現在のmain契約に対してC0／C1を個別に再検証する。

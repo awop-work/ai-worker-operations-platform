@@ -1,16 +1,37 @@
 # AWOP-09-08-C0: Artifact Metadata・Storage・Project境界
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-10
 - 親チケット：AWOP-09-08
-- 依存：AWOP-01-03、AWOP-02-07、B-04 Revision 1
+- 依存：AWOP-01-03、AWOP-02-07-D0、B-04 Revision 1
 
 ## 目的
 
 Artifact Metadataと添付内容を分離して保存し、Task／Project Scopeと承認済みB-04の保持・削除・暗号化条件を適用できる基盤を作る。
+
+## Write Scope
+
+- `src/control-server/persistence/artifact-repository.ts`
+- `src/control-server/persistence/artifact-repository-input.ts`
+- `src/control-server/persistence/artifact-repository-mapping.ts`
+- `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- `tests/integration/awop-09-08-artifact-storage.test.ts`
+- `implementation-tasks/summaries/AWOP-09-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+既存のPrisma Model／Migration、Audit Store、Project Scope本体、Preview／共有UI、Object Storage Provider抽象化、外部Backup操作、`package.json`、共有`tsconfig`は変更しない。初期リリースの一つのArtifact VolumeとMetadata／本体境界をこのScope内で実装し、将来の複数Backendを追加しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由をReportでCoordinatorへ返す。
+
+## Start Gate（2026-09-06）
+
+- Group：`AWOP-09-08`
+- Integration target：`main`
+- Group Branch：`awop-09-08-artifact-storage`
+- Base Snapshot：`a5d68d6d7bd0595ee5bb24c30c2baa75f4206b85`
+- `AWOP-01-03`、`AWOP-02-07-D0`は`DONE`、B-04 Revision 1は承認済みであることを確認した。D3が本Ticketを待つため、未完了の`AWOP-02-07`親をC0の開始依存にはしない。
+- 旧候補は`awop-02-07-contract-gates`の`cd54341`にある。参考として比較してよいが、同Branchの複合CommitやTicket状態を取り込まず、現在のmain契約と本Write Scopeに対して実装・検証する。
+- Worker局所ValidationはContract Unit、専用DB Storage Integration、対象Typecheck／ESLint、`git diff --check`とする。Repository-wide `npm run check`はC1受入後のGroup統合Snapshotへdeferする。
 
 ## 対象
 

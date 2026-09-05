@@ -12,6 +12,16 @@
 
 利用者が選択したCode Snippet、Diff抜粋、Log抜粋、ScreenshotをローカルPreviewし、明示確認後だけC0のArtifact Storageへ共有する。
 
+## Write Scope
+
+- `src/local-runner/artifact-preview-share.ts`
+- `src/control-server/artifact/artifact-share-ingress.ts`
+- `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- `tests/integration/awop-09-08-artifact-preview-share.test.ts`
+- `implementation-tasks/summaries/AWOP-09-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+
+C0 Repository実装、Audit Store／Schema、Runner Transport、Secret Scanner、Preview／共有UI、Object Storage、Production Composition Root、`package.json`、共有`tsconfig`、外部Serviceは変更しない。新しいDownload／Export、自動収集、未選択ArtifactのUploadも追加しない。C0受入後に現在の契約と監査Portを再確認してから`READY`へ昇格する。
+
 ## 対象
 
 - [ ] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
