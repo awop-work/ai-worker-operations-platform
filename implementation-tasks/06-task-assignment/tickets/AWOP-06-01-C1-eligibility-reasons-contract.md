@@ -22,17 +22,19 @@ Eligibility不成立を理由・解除者・解除手順付きで返し、IP-07A
 
 ## 対象
 
-- [ ] 不足条件ごとの理由、次の操作者、解除条件を構造化する
-- [ ] 判定入力Versionを結果へ記録する
-- [ ] Assignee未設定、Role／Permission失効、枠不足、Binding不一致、stale Versionを試験する
+- [x] 不足条件ごとの理由、次の操作者、解除条件を構造化する
+- [x] 判定入力Versionを結果へ記録する
+- [x] Assignee未設定、Role／Permission失効、枠不足、Binding不一致、stale Versionを試験する
 
 ## 受け入れ条件
 
-- [ ] 不足条件ごとに理由、解除者、解除手順を返す
-- [ ] IP-07AとIP-08Aの型を再定義せず利用する
-- [ ] 同じ入力Versionの理由判定が決定的である
+- [x] 不足条件ごとに理由、解除者、解除手順を返す
+- [x] IP-07AとIP-08Aの型を再定義せず利用する
+- [x] 同じ入力Versionの理由判定が決定的である
 
 ## 検証
 
 - [ ] Project、Task、Runner Integration Test
-- [ ] 否定系契約Test
+- [x] 否定系契約Test
+
+Project／Task／Runner Integration TestはGroup統合Gateへdeferする。
