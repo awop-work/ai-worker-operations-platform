@@ -1588,6 +1588,86 @@ test("forces a TERM-ignoring process only after the Checkpoint shutdown deadline
   }
 });
 
+test("interrupts an old Session Execution and rejects receipt until reconciliation", {
+  skip: macOnly,
+}, async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-session-change";
+  const executionId = "execution-i1-session-change";
+  const operationId = "operation-i1-session-change";
+  let executor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    if (gate.status !== "ENABLED") return;
+    const boundary = prepareWorktree(fixture, lifecycle, taskId);
+    const clock = new IngressClock();
+    const journal = createMemoryOperationJournal();
+    executor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      undefined,
+      clock,
+      journal,
+    );
+    const marker = "session-change-process-tree.json";
+    const execution = executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        executionId,
+        "REPOSITORY_COMMAND",
+        ["-e", processTreeScript(marker)],
+        { operationId },
+      ),
+    );
+    const processes = await waitForProcessTreeMarker(boundary.worktreePath, marker);
+
+    await executor.ingress.connect();
+    await flushAsyncWork();
+
+    const rejected = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        "task-i1-before-reconciliation",
+        "execution-i1-before-reconciliation",
+        "REPOSITORY_COMMAND",
+      ),
+    );
+    assert.equal(rejected.status, "DISABLED");
+    assert.equal(rejected.reason, "runner-receipt-disabled");
+
+    const result = await execution;
+    assert.equal(result.status, "INTERRUPTED");
+    assert.equal(result.stop?.status, "SAFE_STOP");
+    assert.deepEqual(executor.checkpointWrites, [{
+      projectId: "project-i1",
+      repositoryId: "repository-i1",
+      taskId,
+      executionId,
+      reason: "SESSION_CHANGED",
+      deadlineAt: 30_000,
+    }]);
+    const journalRecord = await journal.get(operationId);
+    assert.ok(journalRecord);
+    assert.equal(journalRecord.status, "UNKNOWN");
+    assert.equal(
+      typeof journalRecord.result === "object" && journalRecord.result !== null
+        ? Reflect.get(journalRecord.result, "status")
+        : undefined,
+      "INTERRUPTED",
+    );
+    await assertProcessTreeGone(processes);
+  } finally {
+    if (executor !== undefined) await executor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
+  }
+});
+
 test("does not stop a new Execution for an old Lease-loss notification", {
   skip: macOnly,
 }, async () => {

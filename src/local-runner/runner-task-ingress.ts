@@ -92,7 +92,7 @@ export type RunnerLeaseLossCheckpointInput = Readonly<{
   repositoryId: string;
   taskId: TaskId;
   executionId: ExecutionId;
-  reason: "LEASE_RENEWAL_FAILED";
+  reason: "LEASE_RENEWAL_FAILED" | "SESSION_CHANGED";
   deadlineAt: number;
 }>;
 
@@ -1205,29 +1205,18 @@ export class RunnerTaskIngress {
     ) {
       return;
     }
-    if (reason === "RENEWAL_FAILED") {
-      this.#acceptingExecutions = false;
-      try {
-        void this.stopAfterLeaseRenewalFailure(lease).catch(() => undefined);
-      } catch {
-        void this.cancelTask(lease.taskId, lease.executionId).catch(() => undefined);
-      }
-      return;
-    }
-    try {
-      void this.cancelTask(lease.taskId, lease.executionId).catch(() => undefined);
-    } catch {
-      // The lease controller remains fail-closed if cancellation rejects.
-    }
+    this.#acceptingExecutions = false;
+    void this.stopAfterLeaseLoss(lease, reason).catch(() => undefined);
   }
 
-  private async stopAfterLeaseRenewalFailure(
+  private async stopAfterLeaseLoss(
     lease: RunnerTransportLease,
+    reason: RunnerHeartbeatLeaseLossReason,
   ): Promise<void> {
     const clock = this.#leaseLossClock;
     const checkpointWriter = this.#checkpointWriter;
     if (clock === undefined || checkpointWriter === undefined) {
-      await this.cancelTask(lease.taskId, lease.executionId);
+      await this.#taskExecutionBoundary.stopTaskForLeaseLoss(lease.taskId, 0);
       return;
     }
 
@@ -1240,7 +1229,12 @@ export class RunnerTaskIngress {
       return;
     }
     const deadlineAt = startedAt + LEASE_LOSS_SHUTDOWN_MS;
-    await this.saveCheckpointUntilDeadline(checkpointWriter, lease, deadlineAt);
+    await this.saveCheckpointUntilDeadline(
+      checkpointWriter,
+      lease,
+      reason,
+      deadlineAt,
+    );
 
     let remainingGraceMs = 0;
     try {
@@ -1257,6 +1251,7 @@ export class RunnerTaskIngress {
   private async saveCheckpointUntilDeadline(
     checkpointWriter: RunnerLeaseLossCheckpointWriter,
     lease: RunnerTransportLease,
+    reason: RunnerHeartbeatLeaseLossReason,
     deadlineAt: number,
   ): Promise<void> {
     const clock = this.#leaseLossClock;
@@ -1274,7 +1269,7 @@ export class RunnerTaskIngress {
         repositoryId: lease.repositoryId,
         taskId: lease.taskId,
         executionId: lease.executionId,
-        reason: "LEASE_RENEWAL_FAILED" as const,
+        reason: reason === "RENEWAL_FAILED" ? "LEASE_RENEWAL_FAILED" : reason,
         deadlineAt,
       }))).then(
         () => undefined,
