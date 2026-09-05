@@ -29,6 +29,7 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 
 const PROJECT_ID = "project-awop-07-03-c1";
 const TASK_ID = "task-awop-07-03-c1";
+const CONFLICTING_TASK_ID = "task-awop-07-03-c1-conflicting";
 
 function input(withReservation = true): ConflictInput {
   return validateConflictInput({
@@ -55,8 +56,19 @@ function input(withReservation = true): ConflictInput {
     mapVersions: [{ projectId: PROJECT_ID, mapVersionId: "map-version-1", repositoryId: "repository-1", versionNumber: 1 }],
     analysisScopes: [{ projectId: PROJECT_ID, repositoryId: "repository-1", mode: "INITIAL", kind: "REPOSITORY", paths: ["*"] }],
     evidenceRefs: [],
-    relatedTasks: [],
-    dependencies: [],
+    relatedTasks: [{
+      projectId: PROJECT_ID,
+      taskId: CONFLICTING_TASK_ID,
+      contractVersionId: "contract-version-1",
+      versionNumber: 1,
+      revision: 1,
+    }],
+    dependencies: [{
+      projectId: PROJECT_ID,
+      taskId: TASK_ID,
+      dependencyTaskId: CONFLICTING_TASK_ID,
+      revision: 1,
+    }],
     queue: { projectId: PROJECT_ID, revision: 1 },
     claims: [{ projectId: PROJECT_ID, claimId: "claim-1", taskId: TASK_ID, revision: 1 }],
     reservations: withReservation
@@ -95,7 +107,7 @@ async function decision(result: "NO_CONFLICT" | typeof CONFIRMED_CONFLICT, input
     reason: "Conflict review recorded the current state.",
     releaseCondition: "The current inputs remain unchanged.",
     evidence: { source: "unit-test" },
-    conflictingTaskIds: result === "NO_CONFLICT" ? [] : [TASK_ID],
+    conflictingTaskIds: result === "NO_CONFLICT" ? [] : [CONFLICTING_TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "reviewer-1",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
@@ -147,7 +159,10 @@ function applicationTransaction(
     },
     task: {
       findUnique: async () => ({ taskId, projectId, taskPlanId, version: 1 }),
-      findMany: async () => [{ projectId, taskId, taskPlanId, version: 1 }],
+      findMany: async () => [
+        { projectId, taskId, taskPlanId, version: 1 },
+        { projectId, taskId: CONFLICTING_TASK_ID, taskPlanId, version: 1 },
+      ],
     },
     taskPlan: {
       findUnique: async () => ({ projectId, approvedContractVersionId: contractVersionId }),
@@ -176,7 +191,12 @@ function applicationTransaction(
       }],
     },
     taskDependency: {
-      findMany: async () => [],
+      findMany: async () => [{
+        projectId,
+        taskId,
+        dependsOnTaskId: CONFLICTING_TASK_ID,
+        createdAt: updatedAt,
+      }],
     },
     taskQueueEntry: {
       findMany: async () => [{ projectId, queueEntryId: "queue-1", taskId, version: 1 }],
