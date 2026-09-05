@@ -1,6 +1,6 @@
 # AWOP-05-08-I1: Runner Task境界の実経路統合
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日（AWOP-05-08の未実施親Gateからの統合Follow-up。C0〜C3の標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -56,6 +56,14 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 - [x] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
 - [x] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
 
+## 2026-09-05 PR #81 再レビュー追補
+
+最新Headの再レビューで、Production entrypointの実wire不足、authenticated ingressとdurable Operation Journalの未接続、Lease更新失敗時の60秒猶予・Checkpoint／正常停止窓の不足が判明した。既存R1〜R3の受入記録は保持するが、I1の最終DONE判定を取り消し、次の追補を完了してから再受入する。
+
+- [ ] [AWOP-05-08-I1-R4](./AWOP-05-08-I1-R4-production-entrypoint-wiring.md) Production Runner entrypoint配線
+- [ ] [AWOP-05-08-I1-R5](./AWOP-05-08-I1-R5-durable-operation-journal-ingress.md) Durable Operation Journal Ingress接続
+- [ ] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（既存05-09子Ticketのレビュー修正）
+
 ## 検証
 
 - [x] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
@@ -83,8 +91,8 @@ Coordinatorが修正後SnapshotでUnit 3件、macOS Integration 3件を再実行
 | [AWOP-05-08-I1-R2](./AWOP-05-08-I1-R2-os-owned-process-start.md) | OS境界所有Process Start | R1 | DONE |
 | [AWOP-05-08-I1-R3](./AWOP-05-08-I1-R3-authenticated-task-ingress.md) | Authenticated Task Ingress統合 | R2、05-05、05-06 | DONE |
 
-## PR #81 Review最終受入（2026-09-05）
+## PR #81 Review受入記録（2026-09-05、追補により保留）
 
 R1〜R3のReport、Summary、実差分と要件8.6〜8.7を再照合し、Owner-owned policy、OS-owned process start、authenticated lifetime ingressを同一Composite Boundaryへ接続した。`runRunnerMain(adapter)`は単一ingressを一度だけ構築し、Task、Cancel、Lease失効を同じinstanceへ流す。未認証、stale Session、不一致identity、Owner／OS境界未成立ではprocessを開始しない。concrete HTTPS／WSS wire、外部Service、署名／配布は当Ticket対象外のRelease Gateに維持し、adapter未指定時はTask modeを起動しない。
 
-Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Heartbeat単独4件、Runner／spikes Typecheck、対象ESLint、Runner compiled build、`git diff --check`が成功した。Repository全体回帰は変更後HeadのPR CIへ委譲する。
+Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Heartbeat単独4件、Runner／spikes Typecheck、対象ESLint、Runner compiled build、`git diff --check`が成功した。ただし最新ReviewのHigh 1〜3により、この記録はR1〜R3の範囲に限った受入であり、I1／親AWOP-05-08の最終DONE判定には使わない。R4、R5、`AWOP-05-09-C1`の完了後に最新Headで再確認する。
