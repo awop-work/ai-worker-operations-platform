@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -239,7 +239,62 @@ test("a persisted Checkpoint with unknown Git state remains WAITING after reconn
     });
     const result = await reconciler.reconnect({ taskId: TASK_ID });
     assert.equal(result.outcome, "WAITING");
-    if (result.outcome === "WAITING") assert.equal(result.reason, "CHECKPOINT_GIT_STATE_UNKNOWN");
+    if (result.outcome === "WAITING") {
+      assert.equal(result.reason, "CHECKPOINT_GIT_STATE_UNKNOWN");
+      assert.deepEqual(result.recoverySteps?.map(({ code }) => code), [
+        "KEEP_RUNNER_PAUSED",
+        "VERIFY_LOCAL_GIT_AND_WORKTREE",
+        "RETRY_RECONNECT_AFTER_VERIFICATION",
+      ]);
+      assert.ok(result.recoverySteps !== undefined);
+      assert.equal(result.recoverySteps.length, 3);
+      assert.ok(Object.isFrozen(result.recoverySteps));
+    }
+    assert.equal(executionCreated, false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a corrupt persisted Checkpoint exposes finite safe recovery steps", async () => {
+  const root = await mkdtemp(join(tmpdir(), "awop-reconnect-corrupt-checkpoint-"));
+  try {
+    const checkpointPath = join(root, "checkpoint.json");
+    const checkpointStore = new CheckpointStore({
+      filePath: checkpointPath,
+      now: () => 2_000,
+    });
+    await checkpointStore.save(createCheckpointInput());
+    const persisted = JSON.parse(await readFile(checkpointPath, "utf8")) as Record<string, unknown>;
+    persisted.summary = "tampered";
+    await writeFile(checkpointPath, JSON.stringify(persisted), "utf8");
+
+    const network = createTransport();
+    network.restoreNetwork();
+    let executionCreated = false;
+    const reconciler = createRunnerReconnectReconciler({
+      transport: network.transport,
+      checkpointStore,
+      createExecutionId: () => {
+        executionCreated = true;
+        return NEW_EXECUTION_ID;
+      },
+    });
+    const result = await reconciler.reconnect({ taskId: TASK_ID });
+    assert.equal(result.outcome, "WAITING");
+    if (result.outcome === "WAITING") {
+      assert.equal(result.reason, "CHECKPOINT_CHECKSUM_MISMATCH");
+      assert.deepEqual(result.recoverySteps?.map(({ code }) => code), [
+        "KEEP_RUNNER_PAUSED",
+        "RESTORE_LAST_KNOWN_GOOD_CHECKPOINT",
+        "VERIFY_CHECKPOINT_INTEGRITY",
+        "RETRY_RECONNECT_AFTER_VERIFICATION",
+      ]);
+      assert.ok(result.recoverySteps !== undefined);
+      assert.equal(result.recoverySteps.length, 4);
+      assert.ok(Object.isFrozen(result.recoverySteps));
+      assert.equal(result.taskReceiptAllowed, false);
+    }
     assert.equal(executionCreated, false);
   } finally {
     await rm(root, { recursive: true, force: true });

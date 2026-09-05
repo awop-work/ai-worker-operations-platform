@@ -8,16 +8,25 @@ import {
   RunnerReconnectReconcileError,
   createRunnerReconnectReconciler,
 } from "@/src/local-runner/reconnect-reconcile.js";
-import { createCheckpoint } from "@/src/local-runner/checkpoint.js";
+import {
+  CheckpointError,
+  createCheckpoint,
+} from "@/src/local-runner/checkpoint.js";
+import {
+  parseRestoreGeneration,
+  parseRunnerId,
+  parseSchemaVersion,
+} from "@/src/shared/contracts.js";
 
-const RUNNER_ID = "runner-reconnect-unit";
+const RUNNER_ID = parseRunnerId("runner-reconnect-unit");
 const TASK_ID = "task-reconnect-unit";
 const OLD_SESSION_ID = "session-reconnect-old";
 const NEW_SESSION_ID = "session-reconnect-new";
 const SECOND_NEW_SESSION_ID = "session-reconnect-new-2";
 const OLD_EXECUTION_ID = "execution-reconnect-old";
 const NEW_EXECUTION_ID = "execution-reconnect-new";
-const RESTORE_GENERATION = 3;
+const RESTORE_GENERATION = parseRestoreGeneration(3);
+const NEXT_RESTORE_GENERATION = parseRestoreGeneration(RESTORE_GENERATION + 1);
 
 const CHECKPOINT_INPUT = {
   taskId: TASK_ID,
@@ -62,7 +71,7 @@ function session(sessionId: string, restoreGeneration = RESTORE_GENERATION) {
     runnerId: RUNNER_ID,
     sessionId,
     protocol: "https" as const,
-    schemaVersion: 1,
+    schemaVersion: parseSchemaVersion(1),
     restoreGeneration,
   });
 }
@@ -74,7 +83,7 @@ function connected(sessionValue: ReturnType<typeof session>) {
     runnerId: RUNNER_ID,
     sessionId: sessionValue.sessionId,
     protocol: "https" as const,
-    schemaVersion: 1,
+    schemaVersion: parseSchemaVersion(1),
     restoreGeneration: sessionValue.restoreGeneration,
   });
 }
@@ -118,7 +127,9 @@ function worktreeRecord(status: "ACTIVE" | "CANCELED" = "ACTIVE") {
     worktreePath: "/runner/worktrees/reconnect-unit",
     baseCommit: "base-reconnect-unit",
     status,
-    discardStatus: status === "CANCELED" ? "DISCARD_PENDING" : "NOT_TARGETED",
+    discardStatus: status === "CANCELED"
+      ? ("DISCARD_PENDING" as const)
+      : ("NOT_TARGETED" as const),
     discardTarget: status === "CANCELED"
       ? {
           taskId: TASK_ID,
@@ -236,7 +247,7 @@ test("reconnect rotates Session and Execution only after complete observations m
       taskId: TASK_ID,
       executionId: NEW_EXECUTION_ID,
       sessionId: NEW_SESSION_ID,
-      restoreGeneration: RESTORE_GENERATION + 1,
+      restoreGeneration: NEXT_RESTORE_GENERATION,
     }),
     assertReconnectCode("RECONNECT_RECONCILE_STALE_RESULT"),
   );
@@ -283,7 +294,7 @@ test("reconnect is fail-closed for stale identity, old generation, and Git misma
         return current;
       },
       async connect() {
-        current = session(NEW_SESSION_ID, RESTORE_GENERATION + 1);
+        current = session(NEW_SESSION_ID, NEXT_RESTORE_GENERATION);
         return connected(current);
       },
       };
@@ -300,7 +311,7 @@ test("reconnect is fail-closed for stale identity, old generation, and Git misma
 test("stale Execution and restore-generation requests wait before creating an Execution", async () => {
   for (const [overrides, reason] of [
     [{ previousExecutionId: "execution-other" }, "STALE_EXECUTION"],
-    [{ restoreGeneration: RESTORE_GENERATION + 1 }, "RESTORE_GENERATION_MISMATCH"],
+    [{ restoreGeneration: NEXT_RESTORE_GENERATION }, "RESTORE_GENERATION_MISMATCH"],
   ] as const) {
     let executionFactoryCalls = 0;
     const reconciler = createReconciler({
@@ -572,7 +583,7 @@ test("sleep failure stops before the next attempt instead of skipping the fixed 
       setAvailability: () => undefined,
     },
     clock: {
-      sleep: (delayMs) => {
+      sleep: (delayMs: number) => {
         delays.push(delayMs);
         throw new Error("clock unavailable");
       },
@@ -608,6 +619,61 @@ test("unknown Checkpoint Git state never creates an Execution", async () => {
   });
   const result = await reconciler.reconnect(reconnectRequest());
   assert.equal(result.outcome, "WAITING");
-  if (result.outcome === "WAITING") assert.equal(result.reason, "CHECKPOINT_GIT_STATE_UNKNOWN");
+  if (result.outcome === "WAITING") {
+    assert.equal(result.reason, "CHECKPOINT_GIT_STATE_UNKNOWN");
+    assert.deepEqual(result.recoverySteps?.map(({ code }) => code), [
+      "KEEP_RUNNER_PAUSED",
+      "VERIFY_LOCAL_GIT_AND_WORKTREE",
+      "RETRY_RECONNECT_AFTER_VERIFICATION",
+    ]);
+    assert.ok(result.recoverySteps !== undefined);
+    assert.equal(result.recoverySteps.length, 3);
+    assert.ok(Object.isFrozen(result.recoverySteps));
+    assert.ok(result.recoverySteps.every(({ label }) => label.length > 0));
+  }
   assert.equal(executionFactoryCalls, 0);
+});
+
+test("corrupt Checkpoint results expose finite safe recovery steps", async () => {
+  for (const [checkpointStore, reason] of [
+    [
+      {
+        read: async () => ({ ...checkpoint(), summary: "tampered" }),
+      },
+      "CHECKPOINT_CHECKSUM_MISMATCH",
+    ],
+    [
+      {
+        read: async () => {
+          throw new CheckpointError("CHECKPOINT_STORAGE_INVALID");
+        },
+      },
+      "CHECKPOINT_INVALID",
+    ],
+  ] as const) {
+    let executionFactoryCalls = 0;
+    const reconciler = createReconciler({
+      checkpointStore,
+      createExecutionId: () => {
+        executionFactoryCalls += 1;
+        return NEW_EXECUTION_ID;
+      },
+    });
+    const result = await reconciler.reconnect(reconnectRequest());
+    assert.equal(result.outcome, "WAITING");
+    if (result.outcome !== "WAITING") continue;
+    assert.equal(result.reason, reason);
+    assert.deepEqual(result.recoverySteps?.map(({ code }) => code), [
+      "KEEP_RUNNER_PAUSED",
+      "RESTORE_LAST_KNOWN_GOOD_CHECKPOINT",
+      "VERIFY_CHECKPOINT_INTEGRITY",
+      "RETRY_RECONNECT_AFTER_VERIFICATION",
+    ]);
+    assert.ok(result.recoverySteps !== undefined);
+    assert.equal(result.recoverySteps.length, 4);
+    assert.ok(Object.isFrozen(result.recoverySteps));
+    assert.ok(result.recoverySteps.every(({ label }) => label.length > 0));
+    assert.equal(result.taskReceiptAllowed, false);
+    assert.equal(executionFactoryCalls, 0);
+  }
 });

@@ -20,9 +20,9 @@
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
 | **合計** |  | **130** |  |
 
-### AWOP-05-09 再開状態（2026-09-06）
+### AWOP-05-09 完了状態（2026-09-06）
 
-利用者指示により、停止していたAWOP-05-09を再開する。C0／C1は専用Branch上の実差分・Acceptance Criteria・局所Validationを確認して`DONE`、C2は`IN_PROGRESS`、C3は依存順の`BACKLOG`とする。C2受入後にC3を`READY`へ昇格する。
+C0〜C3の実差分、Acceptance Criteria、局所Validationを確認して`DONE`とした。専用Group Branchの最終SnapshotでRepository-wide `npm run check`も成功し、親AWOP-05-09を`DONE`とした。
 
 ### AWOP-05-01 分割済み子チケット
 

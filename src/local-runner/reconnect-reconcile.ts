@@ -66,6 +66,22 @@ export const RUNNER_RECONNECT_RECONCILE_WAITING_REASONS = [
 export type RunnerReconnectReconcileWaitingReason =
   (typeof RUNNER_RECONNECT_RECONCILE_WAITING_REASONS)[number];
 
+export const RUNNER_RECONNECT_RECOVERY_STEP_CODES = [
+  "KEEP_RUNNER_PAUSED",
+  "RESTORE_LAST_KNOWN_GOOD_CHECKPOINT",
+  "VERIFY_CHECKPOINT_INTEGRITY",
+  "VERIFY_LOCAL_GIT_AND_WORKTREE",
+  "RETRY_RECONNECT_AFTER_VERIFICATION",
+] as const;
+export type RunnerReconnectRecoveryStepCode =
+  (typeof RUNNER_RECONNECT_RECOVERY_STEP_CODES)[number];
+
+/** Recovery guidance is static and safe to display outside the Runner. */
+export type RunnerReconnectRecoveryStep = Readonly<{
+  code: RunnerReconnectRecoveryStepCode;
+  label: string;
+}>;
+
 export const RUNNER_RECONNECT_RECONCILE_ERROR_CODES = [
   "RECONNECT_RECONCILE_INPUT_INVALID",
   "RECONNECT_RECONCILE_NOT_RESUMED",
@@ -282,6 +298,7 @@ export type RunnerReconnectWaitingResult = Readonly<{
   state: "WAITING";
   reason: RunnerReconnectReconcileWaitingReason;
   reasonCode: RunnerReconnectReconcileWaitingReason;
+  recoverySteps?: readonly RunnerReconnectRecoveryStep[];
   runnerId?: RunnerId;
   sessionId?: string;
   previousSessionId?: string;
@@ -655,6 +672,54 @@ function parseSession(value: unknown): RunnerReconnectSession | undefined {
   }
 }
 
+const CHECKPOINT_RECOVERY_STEPS: readonly RunnerReconnectRecoveryStep[] = Object.freeze([
+  Object.freeze({
+    code: "KEEP_RUNNER_PAUSED" as const,
+    label: "Keep the Runner PAUSED and do not resume the Task.",
+  }),
+  Object.freeze({
+    code: "RESTORE_LAST_KNOWN_GOOD_CHECKPOINT" as const,
+    label: "Restore the last known-good Checkpoint through the approved local recovery path.",
+  }),
+  Object.freeze({
+    code: "VERIFY_CHECKPOINT_INTEGRITY" as const,
+    label: "Verify the Checkpoint integrity before retrying reconnect.",
+  }),
+  Object.freeze({
+    code: "RETRY_RECONNECT_AFTER_VERIFICATION" as const,
+    label: "Retry reconnect only after the Checkpoint is verified.",
+  }),
+]);
+
+const UNKNOWN_GIT_RECOVERY_STEPS: readonly RunnerReconnectRecoveryStep[] = Object.freeze([
+  Object.freeze({
+    code: "KEEP_RUNNER_PAUSED" as const,
+    label: "Keep the Runner PAUSED and do not resume the Task.",
+  }),
+  Object.freeze({
+    code: "VERIFY_LOCAL_GIT_AND_WORKTREE" as const,
+    label: "Verify the local Git state and Task Worktree with the Owner.",
+  }),
+  Object.freeze({
+    code: "RETRY_RECONNECT_AFTER_VERIFICATION" as const,
+    label: "Retry reconnect only after the local state is confirmed.",
+  }),
+]);
+
+function recoveryStepsForReason(
+  reason: RunnerReconnectReconcileWaitingReason,
+): readonly RunnerReconnectRecoveryStep[] | undefined {
+  switch (reason) {
+    case "CHECKPOINT_INVALID":
+    case "CHECKPOINT_CHECKSUM_MISMATCH":
+      return CHECKPOINT_RECOVERY_STEPS;
+    case "CHECKPOINT_GIT_STATE_UNKNOWN":
+      return UNKNOWN_GIT_RECOVERY_STEPS;
+    default:
+      return undefined;
+  }
+}
+
 function waitingResult(
   reason: RunnerReconnectReconcileWaitingReason,
   context: Readonly<{
@@ -664,11 +729,13 @@ function waitingResult(
     taskId?: TaskId;
   }>,
 ): RunnerReconnectWaitingResult {
+  const recoverySteps = recoveryStepsForReason(reason);
   return Object.freeze({
     outcome: "WAITING" as const,
     state: "WAITING" as const,
     reason,
     reasonCode: reason,
+    ...(recoverySteps === undefined ? {} : { recoverySteps }),
     ...(context.runnerId === undefined ? {} : { runnerId: context.runnerId }),
     ...(context.session === undefined
       ? {}
