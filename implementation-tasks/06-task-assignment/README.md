@@ -23,7 +23,7 @@
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-06-01-C0 | [Eligibility入力と純粋Predicate](./tickets/AWOP-06-01-C0-eligibility-input-predicate.md) | 3 | 親の先行依存 | DONE |
-| AWOP-06-01-C1 | [Eligibility理由と契約試験](./tickets/AWOP-06-01-C1-eligibility-reasons-contract.md) | 3 | C0 | READY |
+| AWOP-06-01-C1 | [Eligibility理由と契約試験](./tickets/AWOP-06-01-C1-eligibility-reasons-contract.md) | 3 | C0 | DONE |
 
 ## 推奨順
 
