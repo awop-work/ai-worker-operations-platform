@@ -1,6 +1,6 @@
 # AWOP-06-01-I1: Project／Task／Runner Eligibility統合試験
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日（親C0／C1の工数へ二重計上しないIntegration Follow-up）
 - 対応要件：[06 Task受領とTask Group](../../../requirements/06-task-assignment.md) 節9.1、9.3
