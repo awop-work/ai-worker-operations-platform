@@ -50,7 +50,7 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 受け入れ条件
 
-- [x] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
+- [x] 構成済みLifecycle adapterを受け取る実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
 - [x] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
 - [x] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
 - [x] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
