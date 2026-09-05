@@ -6,6 +6,7 @@ import {
   CONFLICT_DECISION_APPLICATION_STALE_CODE,
   INITIAL_QUEUE_OR_RECEIPT,
   WAITING_RESUME,
+  type ConflictDecisionSnapshotReadInput,
   recheckConflictDecisionApplicationInTransaction,
 } from "@/src/control-server/conflict/conflict-decision-application.js";
 import { createConflictDecision } from "@/src/control-server/conflict/conflict-decision.js";
@@ -190,8 +191,8 @@ test("allows initial receipt without a Reservation and acquires it in the same t
     const applied = await database().$transaction(async (transaction) => {
       const result = await recheckConflictDecisionApplicationInTransaction(transaction, {
         phase: INITIAL_QUEUE_OR_RECEIPT,
-        decision: record,
-        projectId: values.projectId,
+        projectContext: createProjectContext(values.projectId),
+        conflictDecisionId: record.conflictDecisionId,
         taskId: values.taskId,
       });
       assert.equal(result.status, "allowed");
@@ -236,6 +237,49 @@ test("allows initial receipt without a Reservation and acquires it in the same t
       });
     }
   }
+});
+
+test("uses the persisted Decision result instead of caller-supplied Decision data", async (context) => {
+  if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
+  const values = fixture;
+  assert.ok(values);
+  const original = await readConflictSnapshot(database(), { projectId: values.projectId, taskId: values.taskId });
+  const decision = await createConflictDecision({
+    projectId: values.projectId,
+    result: "CONFIRMED_CONFLICT",
+    reason: "The same target is modified by two Tasks.",
+    releaseCondition: "The conflicting change is resolved and reviewed.",
+    evidence: { source: "C1 persisted result integration" },
+    conflictingTaskIds: [values.taskId],
+    targetNodeIds: [values.mapNodeId],
+    decidedBy: values.userId,
+    decidedAt: new Date("2026-09-05T00:00:00.000Z"),
+    inputSnapshot: original,
+  });
+  const repository = createConflictDecisionRepository(database());
+  const record = await repository.create({
+    projectContext: createProjectContext(values.projectId),
+    actorId: values.userId,
+    decision,
+    inputSnapshot: original,
+    restoreGeneration: values.restoreGeneration,
+  });
+
+  const forgedInput = {
+    phase: INITIAL_QUEUE_OR_RECEIPT,
+    projectContext: createProjectContext(values.projectId),
+    conflictDecisionId: record.conflictDecisionId,
+    taskId: values.taskId,
+    decision: { ...record, result: "NO_CONFLICT" },
+    restoreGeneration: values.restoreGeneration,
+  } as unknown as ConflictDecisionSnapshotReadInput;
+  const result = await database().$transaction((transaction) =>
+    recheckConflictDecisionApplicationInTransaction(transaction, forgedInput),
+    { isolationLevel: "Serializable" },
+  );
+  assert.equal(result.status, "rejected");
+  assert.equal(result.code, "CONFIRMED_CONFLICT");
+  assert.equal(result.decision.result, "CONFIRMED_CONFLICT");
 });
 
 test("rejects a saved Decision from before restore even when its Snapshot still matches", async (context) => {
@@ -285,10 +329,12 @@ test("rejects a saved Decision from before restore even when its Snapshot still 
       const rejected = await database().$transaction((transaction) =>
         recheckConflictDecisionApplicationInTransaction(transaction, {
           phase,
-          decision: record,
-          projectId: values.projectId,
+          projectContext: createProjectContext(values.projectId),
+          conflictDecisionId: record.conflictDecisionId,
           taskId: values.taskId,
-        }), { isolationLevel: "Serializable" });
+          decision: { ...record, restoreGeneration: restoredGeneration },
+          restoreGeneration: restoredGeneration,
+        } as unknown as ConflictDecisionSnapshotReadInput), { isolationLevel: "Serializable" });
       assert.equal(rejected.status, "rejected");
       assert.equal(rejected.code, CONFLICT_DECISION_APPLICATION_STALE_CODE);
       assert.equal(rejected.requiresReevaluation, true);
@@ -322,16 +368,16 @@ test("re-reads the DB Snapshot and rejects a Reservation optimistic race", async
   const record = await repository.create({ projectContext: createProjectContext(values.projectId), actorId: values.userId, decision, inputSnapshot: original, restoreGeneration: values.restoreGeneration });
   const allowed = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, {
     phase: WAITING_RESUME,
-    decision: record,
-    projectId: values.projectId,
+    projectContext: createProjectContext(values.projectId),
+    conflictDecisionId: record.conflictDecisionId,
     taskId: values.taskId,
   }), { isolationLevel: "Serializable" });
   assert.equal(allowed.status, "allowed");
   await database().changeReservation.update({ where: { changeReservationId: values.reservationId as string }, data: { version: { increment: 1 } } });
   const rejected = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, {
     phase: WAITING_RESUME,
-    decision: record,
-    projectId: values.projectId,
+    projectContext: createProjectContext(values.projectId),
+    conflictDecisionId: record.conflictDecisionId,
     taskId: values.taskId,
   }), { isolationLevel: "Serializable" });
   assert.equal(rejected.status, "rejected");
@@ -370,8 +416,8 @@ test("rejects a released Reservation by status, not only by Snapshot revision", 
   });
   const rejected = await database().$transaction((transaction) => recheckConflictDecisionApplicationInTransaction(transaction, {
     phase: WAITING_RESUME,
-    decision: record,
-    projectId: values.projectId,
+    projectContext: createProjectContext(values.projectId),
+    conflictDecisionId: record.conflictDecisionId,
     taskId: values.taskId,
   }), { isolationLevel: "Serializable" });
   assert.equal(rejected.status, "rejected");
@@ -418,8 +464,8 @@ test("keeps a Reservation release from racing between recheck and apply", async 
   const applyPromise = database().$transaction(async (transaction) => {
     const result = await recheckConflictDecisionApplicationInTransaction(transaction, {
       phase: WAITING_RESUME,
-      decision: record,
-      projectId: values.projectId,
+      projectContext: createProjectContext(values.projectId),
+      conflictDecisionId: record.conflictDecisionId,
       taskId: values.taskId,
     });
     assert.equal(result.status, "allowed");

@@ -39,13 +39,16 @@ export const CONFLICT_DECISION_SNAPSHOT_MISMATCH_CODE =
   "SNAPSHOT_MISMATCH" as const;
 export const CONFLICT_DECISION_INCOMPLETE_REASON_CODE =
   "INCOMPLETE_REASON" as const;
+export const CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE =
+  "INCOMPLETE_REFERENCE" as const;
 
 export type ConflictDecisionErrorCode =
   | typeof CONFLICT_DECISION_MISSING_FIELD_CODE
   | typeof CONFLICT_DECISION_INVALID_FIELD_CODE
   | typeof CONFLICT_DECISION_PROJECT_SCOPE_CODE
   | typeof CONFLICT_DECISION_SNAPSHOT_MISMATCH_CODE
-  | typeof CONFLICT_DECISION_INCOMPLETE_REASON_CODE;
+  | typeof CONFLICT_DECISION_INCOMPLETE_REASON_CODE
+  | typeof CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE;
 
 export type ConflictDecisionField =
   | "schemaVersion"
@@ -71,6 +74,7 @@ const ERROR_MESSAGES: Readonly<Record<ConflictDecisionErrorCode, string>> = {
   [CONFLICT_DECISION_PROJECT_SCOPE_CODE]: "Conflict decision project scope is invalid.",
   [CONFLICT_DECISION_SNAPSHOT_MISMATCH_CODE]: "Conflict decision snapshot is inconsistent.",
   [CONFLICT_DECISION_INCOMPLETE_REASON_CODE]: "Conflict decision reason is incomplete.",
+  [CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE]: "Conflict decision references are incomplete or inconsistent.",
 };
 
 export class ConflictDecisionValidationError extends Error {
@@ -322,6 +326,18 @@ function normalize(value: unknown): RecordValue {
     return fail(CONFLICT_DECISION_INCOMPLETE_REASON_CODE, "evidence");
   }
   const taskIds = record.conflictingTaskIds ?? record.conflictTaskIds ?? [];
+  const conflictingTaskIds = stringList(taskIds, "conflictingTaskIds", true);
+  const targetNodeIds = stringList(record.targetNodeIds ?? [], "targetNodeIds");
+  if (targetNodeIds.length === 0) {
+    return fail(CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE, "targetNodeIds");
+  }
+  if (result === NO_CONFLICT) {
+    if (conflictingTaskIds.length > 0) {
+      return fail(CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE, "conflictingTaskIds");
+    }
+  } else if (conflictingTaskIds.length === 0) {
+    return fail(CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE, "conflictingTaskIds");
+  }
   return {
     schemaVersion: record.schemaVersion ?? CONFLICT_DECISION_SCHEMA_VERSION,
     conflictDecisionId: record.conflictDecisionId,
@@ -330,8 +346,8 @@ function normalize(value: unknown): RecordValue {
     reason,
     releaseCondition,
     evidence: jsonValue(evidence, "evidence"),
-    conflictingTaskIds: stringList(taskIds, "conflictingTaskIds", true),
-    targetNodeIds: stringList(record.targetNodeIds ?? [], "targetNodeIds"),
+    conflictingTaskIds,
+    targetNodeIds,
     decidedBy: opaque(required(record, "decidedBy"), "decidedBy"),
     decidedAt: date(required(record, "decidedAt")),
     inputSnapshotId: opaque(required(record, "inputSnapshotId"), "inputSnapshotId"),

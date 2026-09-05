@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   CONFIRMED_CONFLICT,
   CONFLICT_DECISION_RESULTS,
+  CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE,
   ConflictDecisionValidationError,
   NEEDS_HUMAN_DECISION,
   createConflictDecision,
@@ -233,6 +234,62 @@ test("rejects empty evidence objects and arrays", async () => {
   }
 });
 
+test("requires result-specific counterpart and target references", async () => {
+  const inputSnapshot = await snapshot();
+  const identity = await createConflictDecisionIdentity(inputSnapshot.input);
+  const base = {
+    conflictDecisionId: identity.conflictDecisionId,
+    projectId: PROJECT_ID,
+    reason: "The Conflict Engine recorded a result.",
+    releaseCondition: "The recorded condition is satisfied.",
+    evidence: { source: "review" },
+    targetNodeIds: ["map-node-1"],
+    decidedBy: "user-reviewer",
+    decidedAt: new Date("2026-09-05T00:00:00.000Z"),
+    inputSnapshotId: identity.conflictDecisionId,
+    inputSnapshotHash: identity.inputHash,
+  };
+
+  for (const result of ["DEPENDENCY", "WAITING_FOR_TURN", "CONFIRMED_CONFLICT"] as const) {
+    assert.throws(
+      () => validateConflictDecisionWithSnapshot({
+        ...base,
+        result,
+        conflictingTaskIds: [],
+      }, inputSnapshot),
+      (error: unknown) =>
+        error instanceof ConflictDecisionValidationError &&
+        error.code === CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE &&
+        error.field === "conflictingTaskIds",
+    );
+  }
+
+  assert.throws(
+    () => validateConflictDecisionWithSnapshot({
+      ...base,
+      result: "NO_CONFLICT",
+      conflictingTaskIds: [TASK_ID],
+    }, inputSnapshot),
+    (error: unknown) =>
+      error instanceof ConflictDecisionValidationError &&
+      error.code === CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE &&
+      error.field === "conflictingTaskIds",
+  );
+
+  assert.throws(
+    () => validateConflictDecisionWithSnapshot({
+      ...base,
+      result: "CONFIRMED_CONFLICT",
+      conflictingTaskIds: [TASK_ID],
+      targetNodeIds: [],
+    }, inputSnapshot),
+    (error: unknown) =>
+      error instanceof ConflictDecisionValidationError &&
+      error.code === CONFLICT_DECISION_INCOMPLETE_REFERENCE_CODE &&
+      error.field === "targetNodeIds",
+  );
+});
+
 test("rejects a Snapshot crossing the Project boundary", async () => {
   const inputSnapshot = await snapshot();
   const identity = await createConflictDecisionIdentity(inputSnapshot.input);
@@ -243,6 +300,8 @@ test("rejects a Snapshot crossing the Project boundary", async () => {
     reason: "Independent targets.",
     releaseCondition: "No release condition is required.",
     evidence: { source: "review" },
+    conflictingTaskIds: [],
+    targetNodeIds: ["map-node-1"],
     decidedBy: "user-reviewer",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
     inputSnapshotId: identity.conflictDecisionId,
@@ -314,7 +373,7 @@ test("returns the same null result for cross-Project and missing reads", async (
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [],
+    conflictingTaskIds: [TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "user-reviewer",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
@@ -396,7 +455,7 @@ test("rejects a changed Snapshot before the transaction or database write", asyn
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [],
+    conflictingTaskIds: [TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "trusted-actor",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
@@ -453,7 +512,7 @@ test("rejects a changed durable Snapshot on read", async () => {
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [],
+    conflictingTaskIds: [TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "trusted-actor",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
@@ -537,7 +596,7 @@ test("binds references and the server-owned actor before persistence", async () 
 
   const unrelatedNodeDecision = await createConflictDecision({
     ...base,
-    conflictingTaskIds: [],
+    conflictingTaskIds: [TASK_ID],
     targetNodeIds: ["unrelated-node"],
     decidedBy: "trusted-actor",
   });
@@ -554,7 +613,7 @@ test("binds references and the server-owned actor before persistence", async () 
 
   const replacementActorDecision = await createConflictDecision({
     ...base,
-    conflictingTaskIds: [],
+    conflictingTaskIds: [TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "decision-actor",
   });
@@ -579,7 +638,7 @@ test("rejects a stale Restore Generation before the decision write", async () =>
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [],
+    conflictingTaskIds: [TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "trusted-actor",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),

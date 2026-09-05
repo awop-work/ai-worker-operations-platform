@@ -1,6 +1,7 @@
 import {
   CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE,
   CONFLICT_DECISION_APPLICATION_STALE_CODE,
+  isConflictDecisionApplicationResult,
   type ConflictDecisionApplicationResult,
 } from "./conflict-decision-application.js";
 import type { ConflictDecision, ConflictDecisionResult } from "./conflict-decision.js";
@@ -140,6 +141,9 @@ function recheck(
 export function evaluateConflictEligibility(
   application: ConflictDecisionApplicationResult,
 ): ConflictEligibilityResult {
+  if (!isConflictDecisionApplicationResult(application)) {
+    throw new TypeError("Conflict Eligibility requires a transaction-bound application result.");
+  }
   const decision = application.decision;
   if (application.status === "allowed") {
     return Object.freeze({

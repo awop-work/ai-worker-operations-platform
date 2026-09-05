@@ -95,7 +95,7 @@ async function makeDecision(projectId: string, taskId: string, userId: string): 
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [],
+    conflictingTaskIds: [taskId],
     targetNodeIds: [targetNodeId],
     decidedBy: userId,
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),

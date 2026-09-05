@@ -21,6 +21,13 @@ import {
   assertCurrentGeneration,
   GenerationFenceError,
 } from "@/src/control-server/persistence/generation-fence.js";
+import {
+  createTransactionBoundConflictDecisionRepository,
+} from "@/src/control-server/persistence/conflict-decision-repository.js";
+import {
+  requireProjectContext,
+  type ProjectContext,
+} from "@/src/control-server/persistence/project-context.js";
 import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/shared/contracts.js";
 
 export const CONFLICT_DECISION_APPLICATION_STALE_CODE =
@@ -62,7 +69,7 @@ export type ConflictDecisionApplicationRecheck = Readonly<{
   changedReferenceKinds: readonly ConflictSnapshotReferenceKind[];
 }>;
 
-export type ConflictDecisionApplicationResult =
+type ConflictDecisionApplicationEvaluationResult =
   | Readonly<{
       status: "allowed";
       eligible: true;
@@ -84,6 +91,38 @@ export type ConflictDecisionApplicationResult =
       recheck?: ConflictDecisionApplicationRecheck;
     }>;
 
+const conflictDecisionApplicationBrand: unique symbol = Symbol("ConflictDecisionApplicationResult");
+type ConflictDecisionApplicationBrand = Readonly<{
+  readonly [conflictDecisionApplicationBrand]: true;
+}>;
+
+/** Only the transaction-bound gate can produce a result accepted by Eligibility. */
+export type ConflictDecisionApplicationResult =
+  ConflictDecisionApplicationEvaluationResult & ConflictDecisionApplicationBrand;
+
+/** @internal Test-only result from the pure evaluator; it is not Eligibility input. */
+export type ConflictDecisionApplicationTestResult =
+  ConflictDecisionApplicationEvaluationResult;
+
+const trustedApplicationResults = new WeakSet<object>();
+
+function trustApplicationResult(
+  result: ConflictDecisionApplicationEvaluationResult,
+): ConflictDecisionApplicationResult {
+  const trusted = Object.freeze({
+    ...result,
+    [conflictDecisionApplicationBrand]: true as const,
+  });
+  trustedApplicationResults.add(trusted);
+  return trusted;
+}
+
+export function isConflictDecisionApplicationResult(
+  value: unknown,
+): value is ConflictDecisionApplicationResult {
+  return typeof value === "object" && value !== null && trustedApplicationResults.has(value);
+}
+
 export type ConflictDecisionApplicationInput = Readonly<{
   /** Pure evaluation may infer the legacy phase; transaction-bound callers must provide it. */
   phase?: unknown;
@@ -102,9 +141,8 @@ export type ConflictDecisionApplicationInput = Readonly<{
 export type ConflictDecisionSnapshotReadInput = Readonly<{
   /** Required at the transaction-bound application boundary. */
   phase: unknown;
-  decision: unknown;
-  inputSnapshot?: unknown;
-  projectId: unknown;
+  projectContext: unknown;
+  conflictDecisionId: unknown;
   taskId: unknown;
 }>;
 
@@ -136,11 +174,33 @@ function parseIds(value: unknown): { projectId: ProjectId; taskId: TaskId } {
   }
 }
 
-function readPersistedRestoreGeneration(value: unknown): unknown {
-  if (!isRecord(value) || !Object.prototype.hasOwnProperty.call(value, "restoreGeneration")) {
+function parseProjectContext(value: unknown): ProjectContext {
+  try {
+    return requireProjectContext(value);
+  } catch {
     throw new ConflictDecisionApplicationValidationError();
   }
-  return value.restoreGeneration;
+}
+
+function parseTaskIdInput(value: unknown): TaskId {
+  try {
+    return parseTaskId(value);
+  } catch {
+    throw new ConflictDecisionApplicationValidationError();
+  }
+}
+
+function parseConflictDecisionId(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    /\s|[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    throw new ConflictDecisionApplicationValidationError();
+  }
+  return value;
 }
 
 function parseApplicationPhase(
@@ -320,6 +380,7 @@ async function lockConflictDecisionApplicationInputs(
 ): Promise<void> {
   const statements = [
     Prisma.sql`SELECT "project_id" FROM "projects" WHERE "project_id" = ${projectId} FOR UPDATE`,
+    Prisma.sql`SELECT "conflict_decision_id" FROM "conflict_decisions" WHERE "project_id" = ${projectId} FOR UPDATE`,
     Prisma.sql`SELECT "task_id" FROM "tasks" WHERE "project_id" = ${projectId} FOR UPDATE`,
     Prisma.sql`SELECT "task_plan_id" FROM "task_plans" WHERE "project_id" = ${projectId} FOR UPDATE`,
     Prisma.sql`SELECT "contract_version_id" FROM "contract_versions" WHERE "project_id" = ${projectId} FOR UPDATE`,
@@ -362,7 +423,7 @@ function rejected(
   code: ConflictDecisionApplicationCode,
   requiresReevaluation: boolean,
   recheck?: ConflictDecisionApplicationRecheck,
-): ConflictDecisionApplicationResult {
+): ConflictDecisionApplicationEvaluationResult {
   return Object.freeze({
     status: "rejected" as const,
     eligible: false as const,
@@ -377,8 +438,8 @@ function rejected(
 }
 
 function rejectRestoreGeneration(
-  result: ConflictDecisionApplicationResult,
-): ConflictDecisionApplicationResult {
+  result: ConflictDecisionApplicationEvaluationResult,
+): ConflictDecisionApplicationEvaluationResult {
   return rejected(
     result.phase,
     result.decision,
@@ -399,9 +460,9 @@ function rejectRestoreGeneration(
  * Reservation, or Task state; callers own that mutation after receiving the
  * `allowed` result in their own optimistic transaction.
  */
-export async function evaluateConflictDecisionApplication(
+async function evaluateConflictDecisionApplication(
   application: ConflictDecisionApplicationInput,
-): Promise<ConflictDecisionApplicationResult> {
+): Promise<ConflictDecisionApplicationEvaluationResult> {
   if (!isRecord(application)) throw new ConflictDecisionApplicationValidationError();
   const requestedPhase = parseApplicationPhase(application.phase);
   const decisionValue = application.decision;
@@ -525,6 +586,17 @@ export async function evaluateConflictDecisionApplication(
 }
 
 /**
+ * @internal
+ * Test-only access to the pure evaluator. Its result is deliberately not
+ * branded and cannot be passed to the real Eligibility contract.
+ */
+export async function evaluateConflictDecisionApplicationForTesting(
+  application: ConflictDecisionApplicationInput,
+): Promise<ConflictDecisionApplicationTestResult> {
+  return evaluateConflictDecisionApplication(application);
+}
+
+/**
  * Re-read the application inputs inside the caller-owned Serializable
  * transaction. The caller must keep its Queue, Claim, Reservation, or Task
  * mutation in this same transaction; this function never starts or commits a
@@ -536,26 +608,41 @@ export async function recheckConflictDecisionApplicationInTransaction(
 ): Promise<ConflictDecisionApplicationResult> {
   const phase = parseApplicationPhase(input.phase);
   if (phase === undefined) throw new ConflictDecisionApplicationValidationError();
-  const { projectId, taskId } = parseIds({ projectId: input.projectId, taskId: input.taskId });
+  const projectContext = parseProjectContext(input.projectContext);
+  const projectId = projectContext.projectId;
+  const taskId = parseTaskIdInput(input.taskId);
+  const conflictDecisionId = parseConflictDecisionId(input.conflictDecisionId);
   await lockConflictDecisionApplicationInputs(transaction, projectId);
+  const persistedDecision = await createTransactionBoundConflictDecisionRepository(transaction).read({
+    projectContext,
+    conflictDecisionId,
+  });
+  if (
+    persistedDecision === null ||
+    persistedDecision.projectId !== projectId ||
+    persistedDecision.taskId !== taskId
+  ) {
+    throw new ConflictDecisionApplicationValidationError();
+  }
   const currentSnapshot = await readConflictSnapshotInTransaction(transaction, { projectId, taskId });
   const reservationStatuses = await readReservationStatuses(transaction, projectId);
   const result = await evaluateConflictDecisionApplication({
-    ...input,
     phase,
+    decision: persistedDecision,
+    inputSnapshot: persistedDecision.inputSnapshot,
     currentSnapshot,
     reservationStatuses,
   });
   try {
     await assertCurrentGeneration(
       transaction,
-      readPersistedRestoreGeneration(input.decision),
+      persistedDecision.restoreGeneration,
     );
   } catch (error: unknown) {
     if (!(error instanceof GenerationFenceError)) throw error;
-    return rejectRestoreGeneration(result);
+    return trustApplicationResult(rejectRestoreGeneration(result));
   }
-  return result;
+  return trustApplicationResult(result);
 }
 
 export { ConflictDecisionApplicationValidationError as ConflictDecisionApplicationError };

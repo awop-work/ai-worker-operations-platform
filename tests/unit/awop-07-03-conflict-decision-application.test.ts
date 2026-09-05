@@ -5,9 +5,10 @@ import type { Prisma } from "@prisma/client";
 import {
   CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE,
   CONFLICT_DECISION_APPLICATION_STALE_CODE,
+  type ConflictDecisionSnapshotReadInput,
   INITIAL_QUEUE_OR_RECEIPT,
   WAITING_RESUME,
-  evaluateConflictDecisionApplication,
+  evaluateConflictDecisionApplicationForTesting,
   recheckConflictDecisionApplicationInTransaction,
 } from "@/src/control-server/conflict/conflict-decision-application.js";
 import {
@@ -24,6 +25,7 @@ import type {
   ConflictSnapshotReference,
 } from "@/src/control-server/conflict/conflict-snapshot.js";
 import { readConflictSnapshotInTransaction } from "@/src/control-server/conflict/conflict-snapshot.js";
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const PROJECT_ID = "project-awop-07-03-c1";
 const TASK_ID = "task-awop-07-03-c1";
@@ -93,7 +95,7 @@ async function decision(result: "NO_CONFLICT" | typeof CONFIRMED_CONFLICT, input
     reason: "Conflict review recorded the current state.",
     releaseCondition: "The current inputs remain unchanged.",
     evidence: { source: "unit-test" },
-    conflictingTaskIds: result === "NO_CONFLICT" ? [] : ["task-other"],
+    conflictingTaskIds: result === "NO_CONFLICT" ? [] : [TASK_ID],
     targetNodeIds: ["map-node-1"],
     decidedBy: "reviewer-1",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
@@ -115,7 +117,10 @@ function heldReservationStatuses(inputSnapshot: ConflictSnapshot): readonly {
   }));
 }
 
-function applicationTransaction(currentGeneration: bigint | null): Prisma.TransactionClient {
+function applicationTransaction(
+  currentGeneration: bigint | null,
+  decisionRecord: unknown = null,
+): Prisma.TransactionClient {
   const projectId = PROJECT_ID;
   const taskId = TASK_ID;
   const taskPlanId = "task-plan-1";
@@ -133,6 +138,9 @@ function applicationTransaction(currentGeneration: bigint | null): Prisma.Transa
       findFirst: async () => currentGeneration === null
         ? null
         : { generation: currentGeneration },
+    },
+    conflictDecision: {
+      findUnique: async () => decisionRecord,
     },
     project: {
       findUnique: async () => ({ projectId, version: 1 }),
@@ -225,7 +233,7 @@ function applicationTransaction(currentGeneration: bigint | null): Prisma.Transa
 test("allows WAITING_RESUME only with a current held Reservation", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
@@ -241,7 +249,7 @@ test("allows WAITING_RESUME only with a current held Reservation", async () => {
 test("allows INITIAL_QUEUE_OR_RECEIPT without a Task Reservation", async () => {
   const inputSnapshot = await snapshot(false);
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: INITIAL_QUEUE_OR_RECEIPT,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
@@ -274,15 +282,18 @@ test("allows only the current Restore Generation in the transaction-bound phase 
     ...conflictDecision,
     inputSnapshot,
     restoreGeneration: persistedGeneration,
+    taskId: TASK_ID,
+    createdAt: new Date("2026-09-05T00:00:00.000Z"),
+    updatedAt: new Date("2026-09-05T00:00:00.000Z"),
   };
 
   for (const phase of [INITIAL_QUEUE_OR_RECEIPT, WAITING_RESUME] as const) {
     const currentResult = await recheckConflictDecisionApplicationInTransaction(
-      applicationTransaction(persistedGeneration),
+      applicationTransaction(persistedGeneration, decisionRecord),
       {
         phase,
-        decision: decisionRecord,
-        projectId: PROJECT_ID,
+        projectContext: createProjectContext(PROJECT_ID),
+        conflictDecisionId: decisionRecord.conflictDecisionId,
         taskId: TASK_ID,
       },
     );
@@ -290,11 +301,11 @@ test("allows only the current Restore Generation in the transaction-bound phase 
     assert.equal(currentResult.phase, phase);
 
     const staleResult = await recheckConflictDecisionApplicationInTransaction(
-      applicationTransaction(persistedGeneration + 1n),
+      applicationTransaction(persistedGeneration + 1n, decisionRecord),
       {
         phase,
-        decision: decisionRecord,
-        projectId: PROJECT_ID,
+        projectContext: createProjectContext(PROJECT_ID),
+        conflictDecisionId: decisionRecord.conflictDecisionId,
         taskId: TASK_ID,
       },
     );
@@ -306,10 +317,69 @@ test("allows only the current Restore Generation in the transaction-bound phase 
   }
 });
 
+test("uses the persisted Decision result and Restore Generation, not caller payload", async () => {
+  const persistedGeneration = 7n;
+  const baselineTransaction = applicationTransaction(persistedGeneration);
+  const inputSnapshot = await readConflictSnapshotInTransaction(baselineTransaction, {
+    projectId: PROJECT_ID,
+    taskId: TASK_ID,
+  });
+  const persistedDecision = await decision(CONFIRMED_CONFLICT, inputSnapshot);
+  const persistedRecord = {
+    ...persistedDecision,
+    inputSnapshot,
+    restoreGeneration: persistedGeneration,
+    taskId: TASK_ID,
+    createdAt: new Date("2026-09-05T00:00:00.000Z"),
+    updatedAt: new Date("2026-09-05T00:00:00.000Z"),
+  };
+
+  const forgedResultInput = {
+    phase: INITIAL_QUEUE_OR_RECEIPT,
+    projectContext: createProjectContext(PROJECT_ID),
+    conflictDecisionId: persistedRecord.conflictDecisionId,
+    taskId: TASK_ID,
+    decision: { ...persistedRecord, result: "NO_CONFLICT" },
+    restoreGeneration: persistedGeneration,
+  } as unknown as ConflictDecisionSnapshotReadInput;
+  const conflictResult = await recheckConflictDecisionApplicationInTransaction(
+    applicationTransaction(persistedGeneration, persistedRecord),
+    forgedResultInput,
+  );
+  assert.equal(conflictResult.status, "rejected");
+  assert.equal(conflictResult.code, "CONFIRMED_CONFLICT");
+  assert.equal(conflictResult.decision.result, CONFIRMED_CONFLICT);
+
+  const oldDecision = await decision("NO_CONFLICT", inputSnapshot);
+  const oldRecord = {
+    ...oldDecision,
+    inputSnapshot,
+    restoreGeneration: persistedGeneration,
+    taskId: TASK_ID,
+    createdAt: new Date("2026-09-05T00:00:00.000Z"),
+    updatedAt: new Date("2026-09-05T00:00:00.000Z"),
+  };
+  const forgedGenerationInput = {
+    phase: INITIAL_QUEUE_OR_RECEIPT,
+    projectContext: createProjectContext(PROJECT_ID),
+    conflictDecisionId: oldRecord.conflictDecisionId,
+    taskId: TASK_ID,
+    decision: { ...oldRecord, restoreGeneration: persistedGeneration + 1n },
+    restoreGeneration: persistedGeneration + 1n,
+  } as unknown as ConflictDecisionSnapshotReadInput;
+  const generationResult = await recheckConflictDecisionApplicationInTransaction(
+    applicationTransaction(persistedGeneration + 1n, oldRecord),
+    forgedGenerationInput,
+  );
+  assert.equal(generationResult.status, "rejected");
+  assert.equal(generationResult.code, CONFLICT_DECISION_APPLICATION_STALE_CODE);
+  assert.equal(generationResult.recheck?.reason, "RESTORE_GENERATION_CHANGED");
+});
+
 test("rechecks existing Reservations during INITIAL_QUEUE_OR_RECEIPT", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: INITIAL_QUEUE_OR_RECEIPT,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
@@ -324,7 +394,7 @@ test("rejects WAITING_RESUME when the Task Reservation is missing", async () => 
   const inputSnapshot = await snapshot();
   const currentSnapshot = await snapshot(false);
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot,
@@ -340,7 +410,7 @@ test("rejects WAITING_RESUME when the Task Reservation is missing", async () => 
 test("rejects WAITING_RESUME when the Task Reservation revision does not match", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
@@ -368,7 +438,7 @@ test("turns a post-decision Task, Map, Queue, Claim, or Reservation update into 
       ),
     };
     if (!currentSnapshot.references.some((reference) => reference.kind === kind)) continue;
-    const result = await evaluateConflictDecisionApplication({
+    const result = await evaluateConflictDecisionApplicationForTesting({
       phase: INITIAL_QUEUE_OR_RECEIPT,
       decision: { ...conflictDecision, inputSnapshot },
       currentSnapshot,
@@ -385,7 +455,7 @@ test("turns a post-decision Task, Map, Queue, Claim, or Reservation update into 
 test("rejects a released Reservation even when its Snapshot reference matches", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: WAITING_RESUME,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
@@ -405,7 +475,7 @@ test("rejects a released Reservation even when its Snapshot reference matches", 
 test("returns CONFIRMED_CONFLICT as an explicit unavailable reason", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision(CONFIRMED_CONFLICT, inputSnapshot);
-  const result = await evaluateConflictDecisionApplication({
+  const result = await evaluateConflictDecisionApplicationForTesting({
     phase: INITIAL_QUEUE_OR_RECEIPT,
     decision: { ...conflictDecision, inputSnapshot },
     currentSnapshot: inputSnapshot,
