@@ -14,6 +14,7 @@ import {
 
 export const RUNNER_HEARTBEAT_INTERVAL_MS = 10_000 as const;
 export const RUNNER_LEASE_INTERVAL_MS = 10_000 as const;
+export const RUNNER_LEASE_RENEWAL_FAILURE_MS = 60_000 as const;
 
 export type RunnerHeartbeatLeaseTimer = unknown;
 
@@ -39,9 +40,22 @@ export interface RunnerHeartbeatLeaseTransport {
   ) => () => void;
 }
 
+export const RUNNER_HEARTBEAT_LEASE_LOSS_REASONS = [
+  "SESSION_CHANGED",
+  "RENEWAL_FAILED",
+] as const;
+export type RunnerHeartbeatLeaseLossReason =
+  (typeof RUNNER_HEARTBEAT_LEASE_LOSS_REASONS)[number];
+
+export type RunnerHeartbeatLeaseLossListener = (
+  lease: RunnerTransportLease,
+  reason: RunnerHeartbeatLeaseLossReason,
+) => void | PromiseLike<void>;
+
 export type RunnerHeartbeatLeaseOptions = Readonly<{
   transport: unknown;
   clock?: unknown;
+  onLeaseLost?: unknown;
 }>;
 
 export type RunnerHeartbeatLeaseState = Readonly<{
@@ -52,9 +66,10 @@ export type RunnerHeartbeatLeaseState = Readonly<{
 type InputRecord = Record<string, unknown>;
 
 type ActiveLease = Readonly<{
-  input: RunnerTransportLeaseInput;
+  input: RunnerTransportLease;
   executionId: ExecutionId;
   sessionId: string | undefined;
+  lastRenewedAt: number;
 }>;
 
 const LEASE_INPUT_FIELDS = [
@@ -156,6 +171,12 @@ function isClock(value: unknown): value is RunnerHeartbeatLeaseClock {
   } catch {
     return false;
   }
+}
+
+function isLeaseLossListener(
+  value: unknown,
+): value is RunnerHeartbeatLeaseLossListener {
+  return typeof value === "function";
 }
 
 function isTransport(value: unknown): value is RunnerHeartbeatLeaseTransport {
@@ -263,6 +284,7 @@ function readOption(value: InputRecord, field: string): unknown {
 export class RunnerHeartbeatLease {
   readonly #transport: RunnerHeartbeatLeaseTransport;
   readonly #clock: RunnerHeartbeatLeaseClock;
+  readonly #onLeaseLost: RunnerHeartbeatLeaseLossListener | undefined;
 
   #started = false;
   #heartbeatTimer: RunnerHeartbeatLeaseTimer | undefined;
@@ -293,9 +315,16 @@ export class RunnerHeartbeatLease {
     if (!isClock(clock)) {
       throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
     }
+    const onLeaseLost = readOption(options, "onLeaseLost");
+    if (onLeaseLost !== undefined && !isLeaseLossListener(onLeaseLost)) {
+      throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
+    }
 
     this.#transport = transport;
     this.#clock = clock;
+    this.#onLeaseLost = isLeaseLossListener(onLeaseLost)
+      ? onLeaseLost
+      : undefined;
 
     if (typeof transport.onSessionChange === "function") {
       try {
@@ -351,7 +380,7 @@ export class RunnerHeartbeatLease {
     this.#leaseDueAt = undefined;
     this.clearHeartbeatTimer();
     this.clearLeaseTimer();
-    this.#lease = undefined;
+    this.clearLease();
   }
 
   dispose(): void {
@@ -389,14 +418,14 @@ export class RunnerHeartbeatLease {
 
     this.clearLeaseTimer();
     this.#leaseEpoch += 1;
-    this.#lease = Object.freeze({ input, executionId, sessionId });
-    if (!this.#started) return;
-
     const now = parseClockNow(this.#clock);
     if (now === undefined) {
-      this.clearLease();
+      this.clearLease("RENEWAL_FAILED");
       throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
     }
+    this.#lease = Object.freeze({ input, executionId, sessionId, lastRenewedAt: now });
+    if (!this.#started) return;
+
     this.#leaseDueAt = now + RUNNER_LEASE_INTERVAL_MS;
     this.scheduleLease(this.#leaseEpoch, this.#leaseDueAt);
   }
@@ -450,7 +479,7 @@ export class RunnerHeartbeatLease {
       return;
     }
     if (lease.sessionId !== nextSessionId) {
-      this.clearLease();
+      this.clearLease("SESSION_CHANGED");
     }
   }
 
@@ -463,15 +492,32 @@ export class RunnerHeartbeatLease {
       return;
     }
     if (lease.sessionId !== currentSessionId) {
-      this.clearLease();
+      this.clearLease("SESSION_CHANGED");
     }
   }
 
-  private clearLease(): void {
+  private clearLease(reason?: RunnerHeartbeatLeaseLossReason): void {
+    const lease = this.#lease;
     this.#lease = undefined;
     this.#leaseEpoch += 1;
     this.#leaseDueAt = undefined;
     this.clearLeaseTimer();
+    if (lease !== undefined && reason !== undefined) {
+      this.notifyLeaseLost(lease.input, reason);
+    }
+  }
+
+  private notifyLeaseLost(
+    lease: RunnerTransportLease,
+    reason: RunnerHeartbeatLeaseLossReason,
+  ): void {
+    const listener = this.#onLeaseLost;
+    if (listener === undefined) return;
+    try {
+      void Promise.resolve(listener(lease, reason)).catch(() => undefined);
+    } catch {
+      // Lease loss remains fail-closed if the stop callback fails.
+    }
   }
 
   private clearHeartbeatTimer(): void {
@@ -605,12 +651,16 @@ export class RunnerHeartbeatLease {
     const lease = this.#lease;
     const sessionId = this.currentSessionId();
     if (sessionId === undefined || lease.sessionId !== sessionId) {
-      this.clearLease();
+      this.clearLease("SESSION_CHANGED");
       return;
     }
 
     this.#leaseDueAt = now + RUNNER_LEASE_INTERVAL_MS;
     if (this.#leaseInFlight) {
+      if (now - lease.lastRenewedAt >= RUNNER_LEASE_RENEWAL_FAILURE_MS) {
+        this.clearLease("RENEWAL_FAILED");
+        return;
+      }
       this.scheduleLease(epoch, this.#leaseDueAt);
       return;
     }
@@ -638,12 +688,23 @@ export class RunnerHeartbeatLease {
     if (!this.#started || epoch !== this.#leaseEpoch) return;
     const lease = this.#lease;
     if (
-      !succeeded &&
-      lease !== undefined &&
-      lease.executionId === executionId &&
-      lease.sessionId === sessionId
+      lease === undefined ||
+      lease.executionId !== executionId ||
+      lease.sessionId !== sessionId
     ) {
-      this.clearLease();
+      return;
+    }
+    const now = parseClockNow(this.#clock);
+    if (now === undefined) {
+      this.clearLease("RENEWAL_FAILED");
+      return;
+    }
+    if (succeeded) {
+      this.#lease = Object.freeze({ ...lease, lastRenewedAt: now });
+      return;
+    }
+    if (now - lease.lastRenewedAt >= RUNNER_LEASE_RENEWAL_FAILURE_MS) {
+      this.clearLease("RENEWAL_FAILED");
     }
   }
 }

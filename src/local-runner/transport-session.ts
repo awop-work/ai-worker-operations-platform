@@ -40,6 +40,7 @@ import type {
   RunnerSessionId,
   RunnerTransportAcceptedMessage,
   RunnerTransportChannel,
+  RunnerTransportCommandDispatcher,
   RunnerTransportConnectRequest,
   RunnerTransportConnectResponse,
   RunnerTransportConnectionResult,
@@ -81,6 +82,7 @@ export type {
   RunnerTransportAuthorityOperation,
   RunnerTransportAuthorityRequest,
   RunnerTransportChannel,
+  RunnerTransportCommandDispatcher,
   RunnerTransportConnectRequest,
   RunnerTransportConnectResponse,
   RunnerTransportConnectionResult,
@@ -759,6 +761,31 @@ export class RunnerTransportSession {
 
   async receiveCommand(value: unknown): Promise<RunnerTransportAcceptedMessage> {
     return await this.acceptCommand(value);
+  }
+
+  /**
+   * Authenticate an inbound Command before invoking the production
+   * dispatcher. The dispatcher runs after the Session's serialization gate
+   * releases so long-running Task execution cannot block Heartbeat or Lease
+   * updates on the same Session.
+   */
+  async receiveCommandAndDispatch<Result>(
+    value: unknown,
+    dispatcher: RunnerTransportCommandDispatcher<Result>,
+  ): Promise<Result> {
+    if (typeof dispatcher !== "function") {
+      throw new RunnerTransportError("INVALID_TRANSPORT_INPUT", "message");
+    }
+    const accepted = await this.receiveCommand(value);
+    return await dispatcher(accepted);
+  }
+
+  /** Explicit naming alias for callers that emphasize the auth boundary. */
+  async dispatchAuthenticatedCommand<Result>(
+    value: unknown,
+    dispatcher: RunnerTransportCommandDispatcher<Result>,
+  ): Promise<Result> {
+    return await this.receiveCommandAndDispatch(value, dispatcher);
   }
 
   async acceptResult(value: unknown): Promise<RunnerTransportAcceptedMessage> {

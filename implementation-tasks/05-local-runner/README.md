@@ -103,7 +103,12 @@ AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3、AWOP-05-08-C0-R2、AWOP-05-08-C3-R1 | BACKLOG |
+| AWOP-05-08-I1 | [Runner Task境界の実経路統合](./tickets/AWOP-05-08-I1-runner-boundary-composition.md) | 4 | AWOP-05-04、AWOP-05-05、AWOP-05-06、AWOP-05-08-C0〜C3、AWOP-05-08-C0-R2、AWOP-05-08-C3-R1 | DONE |
+| AWOP-05-08-I1-R1 | [Runner Owner Policy境界](./tickets/AWOP-05-08-I1-R1-owner-policy-boundary.md) | 4 | C1、C2 | DONE |
+| AWOP-05-08-I1-R2 | [OS境界所有Process Start](./tickets/AWOP-05-08-I1-R2-os-owned-process-start.md) | 4 | I1-R1 | DONE |
+| AWOP-05-08-I1-R3 | [Authenticated Task Ingress統合](./tickets/AWOP-05-08-I1-R3-authenticated-task-ingress.md) | 5 | I1-R2、AWOP-05-05、AWOP-05-06 | DONE |
+| AWOP-05-08-I1-R4 | [Production Runner Entry Point配線](./tickets/AWOP-05-08-I1-R4-production-entrypoint-wiring.md) | 4 | I1-R3、AWOP-05-04、AWOP-05-05、AWOP-05-07 | CANCELED（現行W10 Scope外） |
+| AWOP-05-08-I1-R5 | [Durable Operation Journal Ingress接続](./tickets/AWOP-05-08-I1-R5-durable-operation-journal-ingress.md) | 4 | I1-R3、AWOP-05-06-C0〜C3 | DONE |
 
 ### AWOP-05-08 PR #64レビュー追補
 

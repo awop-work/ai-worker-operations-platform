@@ -226,5 +226,6 @@ npm run agents -- _collect <ticket-id>
 - 子Ticket実行が始まったら`IN_PROGRESS`
 - 全子Ticketが`DONE`かつ親AC/Gate確認済みで初めて`DONE`
 - 子Ticketの`DONE`だけで親をDONEにしない
+- 子または親Ticketの状態を変更したら、同じ作業内で領域READMEの分割表、`EXECUTION_ORDER.md`の停止一覧・Wave表示・進捗集計を正式Ticketと同期する。正式Ticketのみ更新して派生表示を古いまま残さない
 
 親TicketをWorkerへ直接Dispatchする必要がある場合は、実行単位として十分小さく、`Write Scope`が明示されている場合に限る。

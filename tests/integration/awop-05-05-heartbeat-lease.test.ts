@@ -6,6 +6,7 @@ import {
   RUNNER_LEASE_INTERVAL_MS,
   RunnerHeartbeatLease,
   type RunnerHeartbeatLeaseClock,
+  type RunnerHeartbeatLeaseLossReason,
   type RunnerHeartbeatLeaseTimer,
 } from "@/src/local-runner/heartbeat-lease.js";
 import {
@@ -16,6 +17,7 @@ import {
   type RunnerTransportConnectResponse,
   type RunnerTransportConnector,
   type RunnerTransportCredentialGate,
+  type RunnerTransportLease,
   type RunnerTransportLeaseInput,
   type RunnerTransportMessage,
   type RunnerTransportProjectScopeAuthorizationPort,
@@ -161,7 +163,12 @@ const LEASE_INPUT: RunnerTransportLeaseInput = Object.freeze({
   executionId: parseExecutionId("execution-heartbeat-integration"),
 });
 
-function createFixture() {
+function createFixture(
+  onLeaseLost?: (
+    lease: RunnerTransportLease,
+    reason: RunnerHeartbeatLeaseLossReason,
+  ) => void,
+) {
   const credential = new IntegrationCredentialGate(RUNNER_ID);
   const projectScope = new IntegrationProjectScope();
   const connector = new IntegrationConnector();
@@ -180,7 +187,11 @@ function createFixture() {
     },
   });
   const clock = new FakeClock();
-  const heartbeatLease = new RunnerHeartbeatLease({ transport: session, clock });
+  const heartbeatLease = new RunnerHeartbeatLease({
+    transport: session,
+    clock,
+    ...(onLeaseLost === undefined ? {} : { onLeaseLost }),
+  });
   return { clock, connector, credential, heartbeatLease, projectScope, session };
 }
 
@@ -267,9 +278,15 @@ test("stops Lease after Project permission loss and stops the Session after Cred
   fixture.heartbeatLease.startLease(LEASE_INPUT);
 
   fixture.projectScope.allowed = false;
+  for (let elapsed = RUNNER_LEASE_INTERVAL_MS; elapsed < 60_000; elapsed += RUNNER_LEASE_INTERVAL_MS) {
+    fixture.clock.advance(RUNNER_LEASE_INTERVAL_MS);
+    await flushAsyncWork();
+    assert.ok(fixture.heartbeatLease.activeLease);
+  }
   fixture.clock.advance(RUNNER_LEASE_INTERVAL_MS);
   await flushAsyncWork();
-  assert.deepEqual(channel.sent.map(messageKind), ["heartbeat"]);
+  assert.equal(channel.sent.every((message) => messageKind(message) === "heartbeat"), true);
+  assert.equal(channel.sent.length, 6);
   assert.equal(fixture.heartbeatLease.activeLease, undefined);
   assert.equal(fixture.session.connected, true);
 
@@ -280,7 +297,42 @@ test("stops Lease after Project permission loss and stops the Session after Cred
   await flushAsyncWork();
   assert.equal(fixture.session.connected, false);
   assert.equal(fixture.heartbeatLease.activeLease, undefined);
-  assert.deepEqual(channel.sent.map(messageKind), ["heartbeat"]);
+  assert.equal(channel.sent.every((message) => messageKind(message) === "heartbeat"), true);
+  assert.equal(channel.sent.length, 6);
 
+  fixture.heartbeatLease.dispose();
+});
+
+test("notifies the Runner composition when Lease renewal is lost", async () => {
+  const leaseLosses: Array<{
+    taskId: string;
+    executionId: string;
+    reason: RunnerHeartbeatLeaseLossReason;
+  }> = [];
+  const fixture = createFixture((lease, reason) => {
+    leaseLosses.push({
+      taskId: lease.taskId,
+      executionId: lease.executionId,
+      reason,
+    });
+  });
+  await fixture.session.connect();
+  fixture.heartbeatLease.start();
+  fixture.heartbeatLease.startLease(LEASE_INPUT);
+
+  fixture.projectScope.allowed = false;
+  for (let elapsed = RUNNER_LEASE_INTERVAL_MS; elapsed <= 60_000; elapsed += RUNNER_LEASE_INTERVAL_MS) {
+    fixture.clock.advance(RUNNER_LEASE_INTERVAL_MS);
+    await flushAsyncWork();
+  }
+
+  assert.deepEqual(leaseLosses, [
+    {
+      taskId: LEASE_INPUT.taskId,
+      executionId: LEASE_INPUT.executionId,
+      reason: "RENEWAL_FAILED",
+    },
+  ]);
+  assert.equal(fixture.heartbeatLease.activeLease, undefined);
   fixture.heartbeatLease.dispose();
 });
