@@ -47,6 +47,7 @@ let fixture: Readonly<{
   contractVersionId: string;
   taskPlanId: string;
   taskId: string;
+  conflictingTaskId: string;
   restoreGeneration: bigint;
   staleRestoreGeneration: bigint;
   projectContext: ProjectContext;
@@ -62,7 +63,7 @@ function id(kind: string): string {
   return `awop-07-03-c0-${process.pid}-${Date.now()}-${sequence}-${kind}`;
 }
 
-async function snapshot(projectId: string, taskId: string): Promise<ConflictSnapshot> {
+async function snapshot(projectId: string, taskId: string, conflictingTaskId: string): Promise<ConflictSnapshot> {
   const repositoryId = id("repository");
   const value = validateConflictInput({
     schemaVersion: 1,
@@ -72,7 +73,12 @@ async function snapshot(projectId: string, taskId: string): Promise<ConflictSnap
     taskImpacts: [{ projectId, taskImpactId: id("task-impact"), taskId, repositoryId, mapNodeId: id("map-node"), accessMode: "WRITE", operation: "MODIFY", beforeState: {}, afterState: {} }],
     mapVersions: [{ projectId, mapVersionId: id("map-version"), repositoryId, versionNumber: 1 }],
     analysisScopes: [{ projectId, repositoryId, mode: "INITIAL", kind: "REPOSITORY", paths: ["*"] }],
-    evidenceRefs: [], relatedTasks: [], dependencies: [], queue: { projectId, revision: 1 }, claims: [], reservations: [],
+    evidenceRefs: [],
+    relatedTasks: [{ projectId, taskId: conflictingTaskId, contractVersionId: id("contract-version-related"), versionNumber: 1, revision: 1 }],
+    dependencies: [{ projectId, taskId, dependencyTaskId: conflictingTaskId, revision: 1 }],
+    queue: { projectId, revision: 1 },
+    claims: [],
+    reservations: [],
   });
   const identity = await createConflictDecisionIdentity(value);
   return {
@@ -85,8 +91,8 @@ async function snapshot(projectId: string, taskId: string): Promise<ConflictSnap
   };
 }
 
-async function makeDecision(projectId: string, taskId: string, userId: string): Promise<{ decision: ConflictDecision; inputSnapshot: ConflictSnapshot }> {
-  const inputSnapshot = await snapshot(projectId, taskId);
+async function makeDecision(projectId: string, taskId: string, conflictingTaskId: string, userId: string): Promise<{ decision: ConflictDecision; inputSnapshot: ConflictSnapshot }> {
+  const inputSnapshot = await snapshot(projectId, taskId, conflictingTaskId);
   const targetNodeId = inputSnapshot.input.taskImpacts[0]?.mapNodeId;
   assert.ok(targetNodeId);
   const decision = await createConflictDecision({
@@ -95,7 +101,7 @@ async function makeDecision(projectId: string, taskId: string, userId: string): 
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [taskId],
+    conflictingTaskIds: [conflictingTaskId],
     targetNodeIds: [targetNodeId],
     decidedBy: userId,
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
@@ -116,6 +122,7 @@ before(async () => {
   const contractVersionId = id("contract-version");
   const taskPlanId = id("task-plan");
   const taskId = id("task");
+  const conflictingTaskId = id("conflicting-task");
   const now = new Date("2026-09-05T00:00:00.000Z");
   let restoreGeneration: bigint;
   let staleRestoreGeneration: bigint;
@@ -146,14 +153,16 @@ before(async () => {
     } });
     await transaction.taskPlan.create({ data: { taskPlanId, projectId, requestId, approvedContractVersionId: contractVersionId, revisionNumber: 1, status: "READY", scope: [{ repositoryId: "repository", path: "src" }], createdByUserId: userId } });
     await transaction.task.create({ data: { taskId, projectId, taskPlanId, title: "Conflict Decision fixture", taskKind: "IMPLEMENT", displayState: "READY", scope: [{ repositoryId: "repository", path: "src" }], createdByUserId: userId } });
+    await transaction.task.create({ data: { taskId: conflictingTaskId, projectId, taskPlanId, title: "Conflicting Task fixture", taskKind: "IMPLEMENT", displayState: "READY", scope: [{ repositoryId: "repository", path: "src" }], createdByUserId: userId } });
     await transaction.restoreGeneration.create({ data: { generation: staleRestoreGeneration, isCurrent: false, activatedAt: now, reasonCode: "AWOP_07_03_C0_TEST_STALE" } });
   });
-  fixture = { userId, projectId, requestId, contractRootId, contractVersionId, taskPlanId, taskId, restoreGeneration: restoreGeneration!, staleRestoreGeneration: staleRestoreGeneration!, projectContext: createProjectContext(projectId) };
+  fixture = { userId, projectId, requestId, contractRootId, contractVersionId, taskPlanId, taskId, conflictingTaskId, restoreGeneration: restoreGeneration!, staleRestoreGeneration: staleRestoreGeneration!, projectContext: createProjectContext(projectId) };
 });
 
 after(async () => {
   if (prisma === undefined || fixture === undefined) return;
   await prisma.$executeRaw`DELETE FROM "conflict_decisions" WHERE "project_id" = ${fixture.projectId}`;
+  await prisma.task.delete({ where: { taskId: fixture.conflictingTaskId } });
   await prisma.task.delete({ where: { taskId: fixture.taskId } });
   await prisma.taskPlan.delete({ where: { taskPlanId: fixture.taskPlanId } });
   await prisma.contractVersion.delete({ where: { contractVersionId: fixture.contractVersionId } });
@@ -168,7 +177,7 @@ after(async () => {
 test("persists and reads a Project-scoped Decision linked to its Snapshot", async (context) => {
   if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
   assert.ok(fixture);
-  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.userId);
+  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.conflictingTaskId, fixture.userId);
   const repository = createConflictDecisionRepository(database());
   const record = await repository.create({ projectContext: fixture.projectContext, actorId: fixture.userId, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration });
   assert.equal(record.conflictDecisionId, decision.conflictDecisionId);
@@ -182,7 +191,7 @@ test("persists and reads a Project-scoped Decision linked to its Snapshot", asyn
 test("rejects duplicate Snapshot persistence and cross-Project reads", async (context) => {
   if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
   assert.ok(fixture);
-  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.userId);
+  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.conflictingTaskId, fixture.userId);
   const repository = createConflictDecisionRepository(database());
   await repository.create({ projectContext: fixture.projectContext, actorId: fixture.userId, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration });
   await assert.rejects(
@@ -199,7 +208,7 @@ test("rejects duplicate Snapshot persistence and cross-Project reads", async (co
 test("rejects a stale Restore Generation without persisting the Decision", async (context) => {
   if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
   assert.ok(fixture);
-  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.userId);
+  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.conflictingTaskId, fixture.userId);
   const repository = createConflictDecisionRepository(database());
 
   await assert.rejects(

@@ -594,6 +594,23 @@ test("binds references and the server-owned actor before persistence", async () 
     (error: unknown) => error instanceof ConflictDecisionRepositoryError,
   );
 
+  const selfConflictDecision = await createConflictDecision({
+    ...base,
+    conflictingTaskIds: [inputSnapshot.taskId],
+    targetNodeIds: ["map-node-1"],
+    decidedBy: "trusted-actor",
+  });
+  await assert.rejects(
+    repository.create({
+      projectContext: createProjectContext(PROJECT_ID),
+      actorId: "trusted-actor",
+      decision: selfConflictDecision,
+      inputSnapshot,
+      restoreGeneration: 1n,
+    }),
+    (error: unknown) => error instanceof ConflictDecisionRepositoryError,
+  );
+
   const unrelatedNodeDecision = await createConflictDecision({
     ...base,
     conflictingTaskIds: [TASK_ID],
@@ -631,14 +648,14 @@ test("binds references and the server-owned actor before persistence", async () 
 });
 
 test("rejects a stale Restore Generation before the decision write", async () => {
-  const inputSnapshot = await snapshot();
+  const inputSnapshot = await snapshotWithDecisionReferences();
   const decision = await createConflictDecision({
     projectId: PROJECT_ID,
     result: "CONFIRMED_CONFLICT",
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [TASK_ID],
+    conflictingTaskIds: ["task-related"],
     targetNodeIds: ["map-node-1"],
     decidedBy: "trusted-actor",
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),

@@ -221,9 +221,11 @@ function assertDecisionReferenceBinding(
   onFailure: () => never,
 ): void {
   const input = snapshot.input;
-  const taskIds = new Set<string>([
+  const currentTaskIds = new Set<string>([
     snapshot.taskId,
     input.taskContractVersion.taskId,
+  ]);
+  const taskIds = new Set<string>([
     ...input.taskImpacts.map((impact) => impact.taskId),
     ...input.relatedTasks.map((task) => task.taskId),
     ...input.dependencies.flatMap((dependency) => [
@@ -233,7 +235,12 @@ function assertDecisionReferenceBinding(
     ...input.claims.map((claim) => claim.taskId),
     ...input.reservations.map((reservation) => reservation.taskId),
   ]);
-  if (decision.conflictingTaskIds.some((taskId) => !taskIds.has(taskId))) {
+  for (const taskId of currentTaskIds) taskIds.delete(taskId);
+  if (
+    decision.conflictingTaskIds.some(
+      (taskId) => currentTaskIds.has(taskId) || !taskIds.has(taskId),
+    )
+  ) {
     return onFailure();
   }
 
