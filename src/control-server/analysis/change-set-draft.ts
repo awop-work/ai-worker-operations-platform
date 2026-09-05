@@ -603,13 +603,6 @@ function identityKey(nodeKind: "DIRECTORY" | "FILE", path: string): string {
   return `${nodeKind.toLowerCase()}:${path}`;
 }
 
-function isUnconfirmedPath(
-  path: string,
-  items: readonly MapChangeSetDraftUnconfirmedItem[],
-): boolean {
-  return items.some((item) => item.path === path);
-}
-
 function parentPath(path: string): string | undefined {
   const separator = path.lastIndexOf("/");
   return separator <= 0 ? undefined : path.slice(0, separator);
@@ -617,10 +610,8 @@ function parentPath(path: string): string | undefined {
 
 function createNodes(
   changes: readonly GenericAnalyzerChange[],
-  unconfirmedItems: readonly MapChangeSetDraftUnconfirmedItem[],
 ): readonly MapChangeSetDraftNode[] {
   const nodes = changes
-    .filter((change) => !isUnconfirmedPath(change.path, unconfirmedItems))
     .map((change) =>
       Object.freeze({
         mapKind: MAP_CHANGE_SET_DRAFT_MAP_KIND,
@@ -693,7 +684,7 @@ export function createMapChangeSetDraft(
   const unconfirmedItems = result.unconfirmedItems.map((item) =>
     Object.freeze({ path: item.path, reason: item.reason }),
   );
-  const nodes = createNodes(result.changeProposals, unconfirmedItems);
+  const nodes = createNodes(result.changeProposals);
   return Object.freeze({
     schemaVersion: MAP_CHANGE_SET_DRAFT_SCHEMA_VERSION,
     projectId: input.context.projectId,

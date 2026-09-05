@@ -220,6 +220,7 @@ before(async () => {
       data: {
         mapNodeId,
         projectId,
+        repositoryId,
         mapKind: "REPOSITORY_CODE_GRAPH",
         nodeKind: "FILE",
         identityKey: "src/example.ts",
