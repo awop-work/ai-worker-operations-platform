@@ -1,6 +1,6 @@
 # AWOP-07-03-C1-R1: 受領Phase別Atomic Conflict適用
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[06 Task受領](../../../requirements/06-task-assignment.md) 節9.1、[07 Conflict Review](../../../requirements/07-conflict-and-gates.md) 節10.5、10.7

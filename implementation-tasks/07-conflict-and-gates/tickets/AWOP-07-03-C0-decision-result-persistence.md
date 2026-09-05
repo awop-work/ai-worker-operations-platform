@@ -8,7 +8,7 @@
 - 親チケット：AWOP-07-03
 - 依存：AWOP-07-02
 
-## Write Scope
+## Original Write Scope（既存成果、Review Follow-upでは予約しない）
 
 - `src/control-server/conflict/conflict-decision.ts`（新規）
 - `src/control-server/persistence/conflict-decision-repository.ts`（新規）

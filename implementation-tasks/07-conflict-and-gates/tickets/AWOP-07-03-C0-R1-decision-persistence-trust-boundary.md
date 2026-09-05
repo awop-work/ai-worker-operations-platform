@@ -1,6 +1,6 @@
 # AWOP-07-03-C0-R1: Conflict Decision永続化Trust Boundary
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[02 Project Scope](../../../requirements/02-project-access.md) 節4.5、[07 Conflict Engine](../../../requirements/07-conflict-and-gates.md) 節10.7、[10 復旧性](../../../requirements/10-deployment-and-quality.md) 節18.3
