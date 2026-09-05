@@ -150,8 +150,8 @@ class FakeRepository implements BaselineDraftRepositoryPort {
   async edit(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("edit", input.expectedVersion); }
   async submit(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("submit", input.expectedVersion); }
   async confirm(input: { expectedVersion: unknown; analysisBindingId: unknown }): Promise<BaselineDraftMutationResult> { this.bindingIds.push(input.analysisBindingId); return this.mutation("confirm", input.expectedVersion); }
-  async read(): Promise<BaselineDraftRecord> { return this.current; }
-  async history(): Promise<readonly never[]> { return []; }
+  async read(): Promise<BaselineDraftRecord> { this.calls.push("read"); return this.current; }
+  async history(): Promise<readonly BaselineDraftHistoryRecord[]> { this.calls.push("history"); return [this.historyRecord("CREATED", 0)]; }
 }
 
 class FakeAuthorization {
@@ -211,7 +211,26 @@ test("Draft lifecycle forwards a claimed Draft after its review window has elaps
   assert.deepEqual(repository.bindingIds, ["binding-a", "binding-a", "binding-a", "binding-a"]);
 });
 
-test("Member and Viewer confirmation are rejected before persistence", async () => {
+test("Viewer can read Draft and history through PROJECT_VIEW", async () => {
+  const repository = new FakeRepository();
+  const authorization = new FakeAuthorization();
+  authorization.roleKey = "VIEWER";
+  const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
+  const input = { session: { sessionId: "session-a" }, projectId: "project-a", baselineDraftId: "draft-a" };
+
+  const result = await lifecycle.read(input);
+  const history = await lifecycle.history(input);
+
+  assert.equal(result?.baselineDraftId, "draft-a");
+  assert.equal(history.length, 1);
+  assert.deepEqual(repository.calls, ["read", "history"]);
+  assert.deepEqual(authorization.calls.map((call) => (call as { operationKey: string }).operationKey), [
+    "PROJECT_VIEW",
+    "PROJECT_VIEW",
+  ]);
+});
+
+test("Member confirmation and Viewer mutations are rejected before persistence", async () => {
   const repository = new FakeRepository();
   const authorization = new FakeAuthorization();
   const lifecycle = createBaselineDraftLifecycle({ repository, projectAuthorization: authorization });
@@ -222,10 +241,23 @@ test("Member and Viewer confirmation are rejected before persistence", async () 
   );
   authorization.roleKey = "VIEWER";
   await assert.rejects(
+    lifecycle.save({ ...baseInput(), content: baselineContent(), auditEvent: auditEvent("event-viewer-save", "member-a") }),
+    (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
+  );
+  await assert.rejects(
     lifecycle.edit({ ...baseInput(), expectedVersion: 0, content: baselineContent("Nope"), auditEvent: auditEvent("event-viewer-edit", "member-a") }),
     (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
   );
+  await assert.rejects(
+    lifecycle.submit({ ...baseInput(), expectedVersion: 0, auditEvent: auditEvent("event-viewer-submit", "member-a") }),
+    (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
+  );
+  await assert.rejects(
+    lifecycle.confirm({ ...baseInput(), expectedVersion: 0, auditEvent: auditEvent("event-viewer-confirm", "member-a") }),
+    (error: unknown) => error instanceof BaselineDraftLifecycleError && error.code === BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE,
+  );
   assert.deepEqual(repository.calls, []);
+  assert.deepEqual(repository.bindingIds, []);
 });
 
 test("Draft persistence receives a trusted ProjectContext and the expected version", async () => {

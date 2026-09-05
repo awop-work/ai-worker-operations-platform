@@ -1,6 +1,6 @@
 # AWOP-08-04-R27: ViewerのBaseline Draft読取権限修正
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P1
 - 見積もり：0.5人日
 - 種別：PRレビュー追補
@@ -28,9 +28,9 @@ Project permission matrix、Map／Draft persistence、API Route、画面、他Ti
 
 ## 対象
 
-- [ ] `read()`と`history()`は有効なProject Membershipと`PROJECT_VIEW`認可結果を正本とし、ViewerというRoleだけを理由に拒否しない
-- [ ] Viewerの`save()`／`edit()`／`submit()`／`confirm()`拒否を維持する
-- [ ] Viewerのread／history許可とMutation拒否をUnit Testで固定する
+- [x] `read()`と`history()`は有効なProject Membershipと`PROJECT_VIEW`認可結果を正本とし、ViewerというRoleだけを理由に拒否しない
+- [x] Viewerの`save()`／`edit()`／`submit()`／`confirm()`拒否を維持する
+- [x] Viewerのread／history許可とMutation拒否をUnit Testで固定する
 
 ## 対象外
 
@@ -41,20 +41,26 @@ Project permission matrix、Map／Draft persistence、API Route、画面、他Ti
 
 ## 受け入れ条件
 
-- [ ] Viewerが`PROJECT_VIEW`認可済みの場合、Baseline Draftの`read()`と`history()`がRepositoryへ到達し、結果を取得できる
-- [ ] ViewerがBaseline Draftの`save()`／`edit()`／`submit()`／`confirm()`を実行できず、拒否前にPersistence副作用がない
-- [ ] Member／Project Adminの既存Lifecycle、Audit、Version、Role境界を回帰させない
-- [ ] 実差分がWrite Scope内に限定され、Ticket固有Test、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] Viewerが`PROJECT_VIEW`認可済みの場合、Baseline Draftの`read()`と`history()`がRepositoryへ到達し、結果を取得できる
+- [x] ViewerがBaseline Draftの`save()`／`edit()`／`submit()`／`confirm()`を実行できず、拒否前にPersistence副作用がない
+- [x] Member／Project Adminの既存Lifecycle、Audit、Version、Role境界を回帰させない
+- [x] 実差分がWrite Scope内に限定され、Ticket固有Test、対象Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run build:spikes`
-- [ ] `node --test dist/spikes/tests/unit/awop-08-04-baseline-draft-lifecycle.test.js`
-- [ ] R22〜R26の関連Baseline／Runner focused regression
-- [ ] `npm run typecheck:spikes`
-- [ ] 対象ESLint
-- [ ] `git diff --check`
+- [x] `npm run build:spikes`
+- [x] `node --test dist/spikes/tests/unit/awop-08-04-baseline-draft-lifecycle.test.js`
+- [x] R22〜R26の関連Baseline／Runner focused regression
+- [x] `npm run typecheck:spikes`
+- [x] 対象ESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
 `PROJECT_VIEW`の認可結果をread境界の正本とし、Mutation側のRole制限は変更しない。Viewerの閲覧を許可するためにPermission MatrixやDraft persistenceへ後方互換層を追加しない。
+
+## Coordinator受入記録（2026-09-05）
+
+WorkerのSummary、実差分、Write Scope、Acceptance Criteriaを突合した。`BaselineDraftLifecycle.read()`／`history()`では`PROJECT_VIEW`認可後のViewer追加拒否を除去し、`save()`／`edit()`／`submit()`／`confirm()`の拒否とPersistence／binding副作用なしを維持している。Viewerのread／history成功、Mutation拒否、既存Lifecycle境界をUnit Testで確認した。
+
+Coordinator側で`npm run build:spikes`、R27 Lifecycle Unit 7件、R22〜R26関連Focused Test 39件、`npm run typecheck:spikes`、`npm run typecheck:web`、対象ESLint、`git diff --check`が成功したため、R27を`DONE`として受け入れた。変更後HeadのPR CI、main統合後の親AC-09再確認は継続Gateとする。

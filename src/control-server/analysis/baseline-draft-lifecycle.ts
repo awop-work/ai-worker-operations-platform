@@ -203,14 +203,12 @@ export class BaselineDraftLifecycle {
   async read(input: BaselineDraftReadInput): Promise<BaselineDraftRecord | null> {
     const value = readInput(input, READ_FIELDS);
     const allowed = await this.authorize(value, BASELINE_DRAFT_READ_OPERATION);
-    if (allowed.roleKey === "VIEWER") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
     try { return await this.dependencies.repository.read({ projectContext: allowed.projectContext, baselineDraftId: identifier(readField(value, "baselineDraftId")) }); } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
   async history(input: BaselineDraftReadInput): Promise<readonly BaselineDraftHistoryRecord[]> {
     const value = readInput(input, READ_FIELDS);
     const allowed = await this.authorize(value, BASELINE_DRAFT_READ_OPERATION);
-    if (allowed.roleKey === "VIEWER") return fail(BASELINE_DRAFT_LIFECYCLE_ROLE_FORBIDDEN_CODE);
     try { return await this.dependencies.repository.history({ projectContext: allowed.projectContext, baselineDraftId: identifier(readField(value, "baselineDraftId")) }); } catch (error: unknown) { return mapRepositoryError(error); }
   }
 
