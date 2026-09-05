@@ -1,6 +1,6 @@
 # AWOP-05-09-C0: Checkpoint Schemaとatomic保存
 
-- 状態：DONE
+- 状態：BACKLOG
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.6
@@ -22,9 +22,9 @@ Task再開に必要なCheckpointをversion・checksum付きでatomicに保存し
 
 ## 対象
 
-- [x] Task、Execution、内部工程、Contract、Evidence、Git状態、Command、次作業を保存する
-- [x] Checkpoint versionとchecksumを定義する
-- [x] atomic更新と破損検出を実装する
+- [ ] Task、Execution、内部工程、Contract、Evidence、Git状態、Command、次作業を保存する
+- [ ] Checkpoint versionとchecksumを定義する
+- [ ] atomic更新と破損検出を実装する
 
 ## 対象外
 
@@ -33,14 +33,14 @@ Task再開に必要なCheckpointをversion・checksum付きでatomicに保存し
 
 ## 受け入れ条件
 
-- [x] 部分書込みCheckpointを有効として読まない
-- [x] 再開に必要なIdentityとGit状態を一つのCheckpointから取得できる
-- [x] checksum不一致をWAITING候補として識別できる
+- [ ] 部分書込みCheckpointを有効として読まない
+- [ ] 再開に必要なIdentityとGit状態を一つのCheckpointから取得できる
+- [ ] checksum不一致をWAITING候補として識別できる
 
 ## 検証
 
-- [x] Checkpoint Schema、checksum、atomic更新のUnit Test
+- [ ] Checkpoint Schema、checksum、atomic更新のUnit Test
 
-## Coordinator Review
+## Coordinator再確認記録（2026-09-06）
 
-Report、Summary、実差分を突合し、CheckpointのIdentity／Git状態／Command／次作業保存、version／checksum、atomic temporary fileとrename、partial storage／checksum不一致のWAITING候補分類が本TicketのWrite Scope内で実装されていることを確認した。専用Unit Test 9/9、`npm run typecheck:runner`、対象ESLint、`git diff --check`が成功している。Repository全体回帰と後続C1〜C3とのcompositionはIntegration Gate／PR CIへ委譲する。
+C0のcompleted Summaryは保持するが、Result Commitが未Commitであり、再開前main（`4059a13`）に本TicketのWrite Scopeである`src/local-runner/checkpoint.ts`と`tests/unit/awop-05-09-checkpoint-state.test.ts`が存在しないことを確認した。したがって、過去のDONE記録だけでは現SnapshotのACと実差分を証明できず、C0をBACKLOGへ戻して再実装・再検証する。旧Summaryは履歴として参照し、今回の受入は新しい実差分と局所Validationで行う。

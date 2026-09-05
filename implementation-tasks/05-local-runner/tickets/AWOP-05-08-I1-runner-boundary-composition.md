@@ -62,7 +62,7 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 - [x] [AWOP-05-08-I1-R4](./AWOP-05-08-I1-R4-production-entrypoint-wiring.md) Production Runner entrypoint配線（CANCELED：現行W10のLocal contract Scope外。実Host bootstrapは後続の正式Ticketへ分離）
 - [x] [AWOP-05-08-I1-R5](./AWOP-05-08-I1-R5-durable-operation-journal-ingress.md) Durable Operation Journal Ingress接続
-- [x] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（CANCELED：AWOP-05-09の別Scope。利用者指示）
+- [x] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（2026-09-05時点の停止記録。2026-09-06にAWOP-05-09を再開し、別Groupで再検証）
 
 ## 検証
 
