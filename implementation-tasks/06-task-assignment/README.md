@@ -29,7 +29,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-06-01-I1 | [Project／Task／Runner Eligibility統合試験](./tickets/AWOP-06-01-I1-eligibility-integration.md) | 1 | C0、C1、07-03、08-03、02-03、05-05 | READY |
+| AWOP-06-01-I1 | [Project／Task／Runner Eligibility統合試験](./tickets/AWOP-06-01-I1-eligibility-integration.md) | 1 | C0、C1、07-03、08-03、02-03、05-05 | DONE |
 
 ## 推奨順
 
