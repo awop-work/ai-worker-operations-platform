@@ -1,0 +1,653 @@
+import { Prisma, type PrismaClient } from "@prisma/client";
+
+import {
+  evaluateTaskReceiptEligibility,
+  type EligibilityInput,
+} from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
+import { requireProjectContext, type ProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  parseCommandId,
+  parseOperationId,
+  parsePayloadDigest,
+  parseProjectId,
+  parseSchemaVersion,
+  parseTaskId,
+  type ProjectId,
+  type TaskId,
+} from "@/src/shared/contracts.js";
+
+export const CLAIM_RESERVATION_INVALID_INPUT_CODE = "CLAIM_RESERVATION_INVALID_INPUT" as const;
+export const CLAIM_RESERVATION_INELIGIBLE_CODE = "CLAIM_RESERVATION_INELIGIBLE" as const;
+export const CLAIM_RESERVATION_VERSION_CONFLICT_CODE = "CLAIM_RESERVATION_VERSION_CONFLICT" as const;
+export const CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE = "CLAIM_RESERVATION_RESERVATION_CONFLICT" as const;
+export const CLAIM_RESERVATION_PERSISTENCE_CODE = "CLAIM_RESERVATION_PERSISTENCE_ERROR" as const;
+
+const MAX_TRANSACTION_ATTEMPTS = 3;
+const SERIALIZABLE_TRANSACTION_OPTIONS = {
+  isolationLevel: "Serializable" as Prisma.TransactionIsolationLevel,
+};
+
+export type ClaimReservationErrorCode =
+  | typeof CLAIM_RESERVATION_INVALID_INPUT_CODE
+  | typeof CLAIM_RESERVATION_INELIGIBLE_CODE
+  | typeof CLAIM_RESERVATION_VERSION_CONFLICT_CODE
+  | typeof CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE
+  | typeof CLAIM_RESERVATION_PERSISTENCE_CODE;
+
+export class ClaimReservationError extends Error {
+  constructor(
+    readonly code: ClaimReservationErrorCode,
+    readonly field?: string,
+  ) {
+    super(
+      code === CLAIM_RESERVATION_INVALID_INPUT_CODE && field !== undefined
+        ? `Claim reservation input is invalid: ${field}.`
+        : code === CLAIM_RESERVATION_INELIGIBLE_CODE
+          ? "Task receipt eligibility was rejected."
+          : code === CLAIM_RESERVATION_VERSION_CONFLICT_CODE
+            ? "Task receipt observed a stale version."
+            : code === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE
+              ? "The requested change range is already reserved."
+              : "Claim reservation persistence failed.",
+    );
+    this.name = "ClaimReservationError";
+  }
+}
+
+export type ClaimReservationInput = Readonly<{
+  projectContext: unknown;
+  actorUserId: unknown;
+  taskId: unknown;
+  runnerId: unknown;
+  runnerSessionId: unknown;
+  repositoryId: unknown;
+  claimId: unknown;
+  leaseId: unknown;
+  changeReservationId: unknown;
+  executionId: unknown;
+  contractVersionId: unknown;
+  restoreGeneration: unknown;
+  expectedTaskVersion: unknown;
+  expectedQueueVersion: unknown;
+  attemptNumber: unknown;
+  reservationKind: unknown;
+  range: unknown;
+  baseCommitSha: unknown;
+  command?: ClaimReservationCommandInput;
+}>;
+
+export type ClaimReservationCommandInput = Readonly<{
+  commandId: unknown;
+  operationId: unknown;
+  commandKind: unknown;
+  schemaVersion: unknown;
+  payloadDigest: unknown;
+  safeParameters?: unknown;
+  sequence: unknown;
+}>;
+
+export type ClaimReservationEligibilityReader = (
+  transaction: Prisma.TransactionClient,
+  context: Readonly<{
+    projectId: ProjectId;
+    taskId: TaskId;
+    actorUserId: string;
+  }>,
+) => Promise<unknown>;
+
+export type ClaimReservationOptions = Readonly<{
+  readEligibility: ClaimReservationEligibilityReader;
+  now?: () => Date;
+  leaseDurationMs?: number;
+}>;
+
+export type ClaimReservationResult = Readonly<{
+  projectId: ProjectId;
+  taskId: TaskId;
+  claimId: string;
+  leaseId: string;
+  changeReservationId: string;
+  executionId: string;
+  taskVersion: number;
+  queueVersion: number;
+  expiresAt: Date;
+  commandId?: string;
+  operationId?: string;
+}>;
+
+type PreparedInput = Readonly<{
+  projectId: ProjectId;
+  taskId: TaskId;
+  actorUserId: string;
+  runnerId: string;
+  runnerSessionId: string;
+  repositoryId: string;
+  claimId: string;
+  leaseId: string;
+  changeReservationId: string;
+  executionId: string;
+  contractVersionId: string;
+  restoreGeneration: bigint;
+  expectedTaskVersion: number;
+  expectedQueueVersion: number;
+  attemptNumber: number;
+  reservationKind: "READ" | "WRITE";
+  range: Prisma.InputJsonValue;
+  baseCommitSha: string;
+  command?: PreparedCommand;
+}>;
+
+type PreparedCommand = Readonly<{
+  commandId: string;
+  operationId: string;
+  commandKind: "START" | "STOP" | "CHECKPOINT" | "VALIDATE" | "FINALIZE" | "RECONCILE" | "OTHER";
+  schemaVersion: number;
+  payloadDigest: string;
+  safeParameters?: Prisma.InputJsonValue;
+  sequence: bigint;
+}>;
+
+type ReservationRow = Readonly<{ range: unknown }>;
+
+function invalid(field: string): never {
+  throw new ClaimReservationError(CLAIM_RESERVATION_INVALID_INPUT_CODE, field);
+}
+
+function prismaErrorCode(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+  try {
+    return Reflect.get(value, "code");
+  } catch {
+    return undefined;
+  }
+}
+
+function isTransactionConflict(value: unknown): boolean {
+  return prismaErrorCode(value) === "P2034";
+}
+
+function opaque(value: unknown, field: string): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    /\s|[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    return invalid(field);
+  }
+  return value;
+}
+
+function nonNegativeInteger(value: unknown, field: string): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 0) return invalid(field);
+  return value as number;
+}
+
+function positiveInteger(value: unknown, field: string): number {
+  const parsed = nonNegativeInteger(value, field);
+  if (parsed < 1) return invalid(field);
+  return parsed;
+}
+
+function restoreGeneration(value: unknown): bigint {
+  if (typeof value === "bigint" && value >= 0n) return value;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return BigInt(value);
+  }
+  if (typeof value === "string" && /^[0-9]+$/u.test(value)) return BigInt(value);
+  return invalid("restoreGeneration");
+}
+
+function jsonValue(value: unknown, field: string): Prisma.InputJsonValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return value as Prisma.InputJsonValue;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map((item) => jsonValue(item, field));
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, jsonValue(item, field)]),
+    ) as Prisma.InputJsonObject;
+  }
+  return invalid(field);
+}
+
+function nonNegativeBigInt(value: unknown, field: string): bigint {
+  if (typeof value === "bigint" && value >= 0n) return value;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return BigInt(value);
+  }
+  if (typeof value === "string" && /^[0-9]+$/u.test(value)) return BigInt(value);
+  return invalid(field);
+}
+
+function prepareCommand(value: unknown): PreparedCommand | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return invalid("command");
+  }
+  const command = value as Record<string, unknown>;
+  const commandKind = command.commandKind;
+  if (
+    commandKind !== "START" && commandKind !== "STOP" && commandKind !== "CHECKPOINT" &&
+    commandKind !== "VALIDATE" && commandKind !== "FINALIZE" && commandKind !== "RECONCILE" &&
+    commandKind !== "OTHER"
+  ) {
+    return invalid("commandKind");
+  }
+  let commandId: string;
+  let operationId: string;
+  let payloadDigest: string;
+  let schemaVersion: number;
+  try {
+    commandId = parseCommandId(command.commandId);
+    operationId = parseOperationId(command.operationId);
+    payloadDigest = parsePayloadDigest(command.payloadDigest);
+    schemaVersion = parseSchemaVersion(command.schemaVersion);
+  } catch {
+    return invalid("command");
+  }
+  let safeParameters: Prisma.InputJsonValue | undefined;
+  if (command.safeParameters !== undefined) {
+    if (
+      typeof command.safeParameters !== "object" ||
+      command.safeParameters === null ||
+      (!Array.isArray(command.safeParameters) && !isRecord(command.safeParameters))
+    ) {
+      return invalid("safeParameters");
+    }
+    safeParameters = jsonValue(command.safeParameters, "safeParameters");
+  }
+  return {
+    commandId,
+    operationId,
+    commandKind,
+    schemaVersion,
+    payloadDigest,
+    ...(safeParameters === undefined ? {} : { safeParameters }),
+    sequence: nonNegativeBigInt(command.sequence, "sequence"),
+  };
+}
+
+function prepareInput(input: ClaimReservationInput): PreparedInput {
+  let context: ProjectContext;
+  try {
+    context = requireProjectContext(input.projectContext);
+  } catch {
+    return invalid("projectContext");
+  }
+
+  let taskId: TaskId;
+  try {
+    taskId = parseTaskId(input.taskId);
+  } catch {
+    return invalid("taskId");
+  }
+  let projectId: ProjectId;
+  try {
+    projectId = parseProjectId(context.projectId);
+  } catch {
+    return invalid("projectContext");
+  }
+
+  const reservationKind = input.reservationKind === "READ" || input.reservationKind === "WRITE"
+    ? input.reservationKind
+    : invalid("reservationKind");
+  return {
+    projectId,
+    taskId,
+    actorUserId: opaque(input.actorUserId, "actorUserId"),
+    runnerId: opaque(input.runnerId, "runnerId"),
+    runnerSessionId: opaque(input.runnerSessionId, "runnerSessionId"),
+    repositoryId: opaque(input.repositoryId, "repositoryId"),
+    claimId: opaque(input.claimId, "claimId"),
+    leaseId: opaque(input.leaseId, "leaseId"),
+    changeReservationId: opaque(input.changeReservationId, "changeReservationId"),
+    executionId: opaque(input.executionId, "executionId"),
+    contractVersionId: opaque(input.contractVersionId, "contractVersionId"),
+    restoreGeneration: restoreGeneration(input.restoreGeneration),
+    expectedTaskVersion: nonNegativeInteger(input.expectedTaskVersion, "expectedTaskVersion"),
+    expectedQueueVersion: nonNegativeInteger(input.expectedQueueVersion, "expectedQueueVersion"),
+    attemptNumber: positiveInteger(input.attemptNumber, "attemptNumber"),
+    reservationKind,
+    range: jsonValue(input.range, "range"),
+    baseCommitSha: opaque(input.baseCommitSha, "baseCommitSha"),
+    command: prepareCommand(input.command),
+  };
+}
+
+function normalizedPath(value: string): string | undefined {
+  const segments: string[] = [];
+  for (const segment of value.replaceAll("\\", "/").split("/")) {
+    if (segment.length === 0 || segment === ".") continue;
+    if (segment === "..") {
+      if (segments.length === 0) return undefined;
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  return segments.length === 0 ? undefined : segments.join("/");
+}
+
+function pathsFromRange(value: unknown): readonly string[] | undefined {
+  if (typeof value === "string") {
+    const path = normalizedPath(value);
+    return path === undefined ? undefined : [path];
+  }
+  if (Array.isArray(value)) {
+    const paths: string[] = [];
+    for (const entry of value) {
+      const nestedPaths = pathsFromRange(entry);
+      if (nestedPaths === undefined) return undefined;
+      paths.push(...nestedPaths);
+    }
+    return paths.length === 0 ? undefined : paths;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  for (const key of ["path", "targetId", "identityKey"]) {
+    if (key in record) {
+      return typeof record[key] === "string" ? pathsFromRange(record[key]) : undefined;
+    }
+  }
+  const paths: string[] = [];
+  for (const key of ["paths", "targets", "files", "nodes"]) {
+    if (key in record) {
+      const nestedPaths = pathsFromRange(record[key]);
+      if (nestedPaths === undefined) return undefined;
+      paths.push(...nestedPaths);
+    }
+  }
+  return paths.length === 0 ? undefined : paths;
+}
+
+function stableJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`);
+  return `{${entries.join(",")}}`;
+}
+
+function pathsOverlap(left: string, right: string): boolean {
+  return left === "*" || right === "*" || left === right ||
+    left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
+}
+
+function restoreGenerationMatches(value: unknown, expected: bigint): boolean {
+  return typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    BigInt(value) === expected;
+}
+
+/** Fail closed when a range cannot be reduced to canonical physical targets. */
+export function reservationRangesOverlap(left: unknown, right: unknown): boolean {
+  const leftPaths = pathsFromRange(left);
+  const rightPaths = pathsFromRange(right);
+  if (leftPaths === undefined || rightPaths === undefined) return true;
+  return leftPaths.some((leftPath) => rightPaths.some((rightPath) => pathsOverlap(leftPath, rightPath))) ||
+    (leftPaths.length === 0 && rightPaths.length === 0 && stableJson(left) === stableJson(right));
+}
+
+async function lockReceiptBoundary(
+  transaction: Prisma.TransactionClient,
+  input: PreparedInput,
+): Promise<void> {
+  await transaction.$queryRaw(Prisma.sql`SELECT "project_id" FROM "projects" WHERE "project_id" = ${input.projectId} FOR UPDATE`);
+  await transaction.$queryRaw(Prisma.sql`SELECT "task_id" FROM "tasks" WHERE "project_id" = ${input.projectId} AND "task_id" = ${input.taskId} FOR UPDATE`);
+  await transaction.$queryRaw(Prisma.sql`SELECT "queue_entry_id" FROM "task_queue_entries" WHERE "project_id" = ${input.projectId} AND "task_id" = ${input.taskId} FOR UPDATE`);
+  await transaction.$queryRaw(Prisma.sql`SELECT "repository_id" FROM "repositories" WHERE "project_id" = ${input.projectId} AND "repository_id" = ${input.repositoryId} FOR UPDATE`);
+  await transaction.$queryRaw(Prisma.sql`SELECT "runner_id" FROM "runners" WHERE "runner_id" = ${input.runnerId} FOR UPDATE`);
+  await transaction.$queryRaw(Prisma.sql`SELECT "runner_session_id" FROM "runner_sessions" WHERE "runner_session_id" = ${input.runnerSessionId} FOR UPDATE`);
+}
+
+async function assertNoReservationOverlap(
+  transaction: Prisma.TransactionClient,
+  input: PreparedInput,
+): Promise<void> {
+  const rows = await transaction.changeReservation.findMany({
+    where: {
+      projectId: input.projectId,
+      repositoryId: input.repositoryId,
+      status: { in: ["HELD", "REVIEW"] },
+    },
+    select: { range: true },
+  });
+  if (rows.some((row: ReservationRow) => reservationRangesOverlap(input.range, row.range))) {
+    throw new ClaimReservationError(CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE);
+  }
+}
+
+function assertEligibility(value: unknown, input: PreparedInput): void {
+  if (!isEligibilityInput(value)) {
+    throw new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
+  }
+  try {
+    const result = evaluateTaskReceiptEligibility(value);
+    if (!result.eligible ||
+        result.userId !== input.actorUserId ||
+        result.runnerId !== input.runnerId ||
+        result.inputVersion.task !== input.expectedTaskVersion ||
+        result.inputVersion.queue !== input.expectedQueueVersion ||
+        value.projectId !== input.projectId ||
+        value.task.taskId !== input.taskId ||
+        value.runner.session.runnerId !== input.runnerId ||
+        value.runner.session.sessionId !== input.runnerSessionId ||
+        value.runner.binding.repositoryId !== input.repositoryId ||
+        value.runner.adapter.repositoryId !== input.repositoryId ||
+        !restoreGenerationMatches(value.runner.session.restoreGeneration, input.restoreGeneration)) {
+      throw new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
+    }
+  } catch (error: unknown) {
+    if (error instanceof ClaimReservationError) throw error;
+    throw new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isEligibilityInput(value: unknown): value is EligibilityInput {
+  if (!isRecord(value) || !isRecord(value.inputVersion) ||
+      !isRecord(value.task) || !isRecord(value.runner) ||
+      !isRecord(value.runner.session) || !isRecord(value.runner.binding) ||
+      !isRecord(value.runner.adapter)) {
+    return false;
+  }
+  return typeof value.projectId === "string" &&
+    typeof value.actorUserId === "string" &&
+    typeof value.task.projectId === "string" &&
+    typeof value.task.taskId === "string" &&
+    typeof value.runner.session.runnerId === "string" &&
+    typeof value.runner.session.sessionId === "string" &&
+    typeof value.runner.binding.repositoryId === "string" &&
+    typeof value.runner.adapter.repositoryId === "string";
+}
+
+export async function claimTaskInTransaction(
+  client: PrismaClient,
+  input: ClaimReservationInput,
+  options: ClaimReservationOptions,
+): Promise<ClaimReservationResult> {
+  if (typeof options.readEligibility !== "function") invalid("readEligibility");
+  const prepared = prepareInput(input);
+  const now = options.now ?? (() => new Date());
+  const leaseDurationMs = options.leaseDurationMs ?? 60_000;
+  if (typeof now !== "function" ||
+      !Number.isSafeInteger(leaseDurationMs) ||
+      leaseDurationMs <= 0) invalid("leaseDurationMs");
+  const claimedAt = now();
+  if (!(claimedAt instanceof Date) || Number.isNaN(claimedAt.getTime())) invalid("now");
+  const expiresAt = new Date(claimedAt.getTime() + leaseDurationMs);
+
+  const runTransaction = async (): Promise<ClaimReservationResult> => {
+    return client.$transaction(async (transaction) => {
+      await lockReceiptBoundary(transaction, prepared);
+      const eligibility = await options.readEligibility(transaction, {
+        projectId: prepared.projectId,
+        taskId: prepared.taskId,
+        actorUserId: prepared.actorUserId,
+      });
+      assertEligibility(eligibility, prepared);
+      await assertNoReservationOverlap(transaction, prepared);
+
+      const taskUpdate = await transaction.task.updateMany({
+        where: {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          displayState: "READY",
+          version: prepared.expectedTaskVersion,
+        },
+        data: { displayState: "IN_PROGRESS", version: { increment: 1 } },
+      });
+      if (taskUpdate.count !== 1) {
+        throw new ClaimReservationError(CLAIM_RESERVATION_VERSION_CONFLICT_CODE);
+      }
+
+      const queueUpdate = await transaction.taskQueueEntry.updateMany({
+        where: {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          status: "QUEUED",
+          version: prepared.expectedQueueVersion,
+        },
+        data: { status: "DEQUEUED", dequeuedAt: claimedAt, version: { increment: 1 } },
+      });
+      if (queueUpdate.count !== 1) {
+        throw new ClaimReservationError(CLAIM_RESERVATION_VERSION_CONFLICT_CODE);
+      }
+
+      await transaction.claim.create({
+        data: {
+          claimId: prepared.claimId,
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          assigneeUserId: prepared.actorUserId,
+          runnerId: prepared.runnerId,
+          status: "ACTIVE",
+          restoreGeneration: prepared.restoreGeneration,
+          version: 0,
+          claimedAt,
+          releasedAt: null,
+        },
+      });
+      await transaction.lease.create({
+        data: {
+          leaseId: prepared.leaseId,
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          claimId: prepared.claimId,
+          runnerId: prepared.runnerId,
+          runnerSessionId: prepared.runnerSessionId,
+          restoreGeneration: prepared.restoreGeneration,
+          status: "HELD",
+          acquiredAt: claimedAt,
+          renewedAt: claimedAt,
+          expiresAt,
+          releasedAt: null,
+          version: 0,
+        },
+      });
+      await transaction.changeReservation.create({
+        data: {
+          changeReservationId: prepared.changeReservationId,
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          claimId: prepared.claimId,
+          repositoryId: prepared.repositoryId,
+          reservationKind: prepared.reservationKind,
+          range: prepared.range,
+          baseCommitSha: prepared.baseCommitSha,
+          status: "HELD",
+          version: 0,
+          reservedAt: claimedAt,
+          releasedAt: null,
+        },
+      });
+      await transaction.execution.create({
+        data: {
+          executionId: prepared.executionId,
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          claimId: prepared.claimId,
+          contractVersionId: prepared.contractVersionId,
+          runnerId: prepared.runnerId,
+          runnerSessionId: prepared.runnerSessionId,
+          restoreGeneration: prepared.restoreGeneration,
+          attemptNumber: prepared.attemptNumber,
+          status: "STARTING",
+          internalStage: null,
+          version: 0,
+          startedAt: claimedAt,
+          finishedAt: null,
+        },
+      });
+
+      if (prepared.command !== undefined) {
+        await transaction.commandOutbox.create({
+          data: {
+            commandId: prepared.command.commandId,
+            operationId: prepared.command.operationId,
+            projectId: prepared.projectId,
+            taskId: prepared.taskId,
+            executionId: prepared.executionId,
+            runnerSessionId: prepared.runnerSessionId,
+            restoreGeneration: prepared.restoreGeneration,
+            commandKind: prepared.command.commandKind,
+            schemaVersion: prepared.command.schemaVersion,
+            payloadDigest: prepared.command.payloadDigest,
+            ...(prepared.command.safeParameters === undefined
+              ? {}
+              : { safeParameters: prepared.command.safeParameters }),
+            sequence: prepared.command.sequence,
+            status: "PENDING",
+            createdAt: claimedAt,
+            sentAt: null,
+            acknowledgedAt: null,
+            version: 0,
+          },
+        });
+      }
+
+      return Object.freeze({
+        projectId: prepared.projectId,
+        taskId: prepared.taskId,
+        claimId: prepared.claimId,
+        leaseId: prepared.leaseId,
+        changeReservationId: prepared.changeReservationId,
+        executionId: prepared.executionId,
+        taskVersion: prepared.expectedTaskVersion + 1,
+        queueVersion: prepared.expectedQueueVersion + 1,
+        expiresAt,
+        ...(prepared.command === undefined
+          ? {}
+          : {
+              commandId: prepared.command.commandId,
+              operationId: prepared.command.operationId,
+            }),
+      });
+    }, SERIALIZABLE_TRANSACTION_OPTIONS);
+  };
+
+  for (let attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
+    try {
+      return await runTransaction();
+    } catch (error: unknown) {
+      if (isTransactionConflict(error) && attempt < MAX_TRANSACTION_ATTEMPTS) {
+        continue;
+      }
+      if (error instanceof ClaimReservationError) throw error;
+      if (prismaErrorCode(error) === "P2002") {
+        throw new ClaimReservationError(CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE);
+      }
+      throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+    }
+  }
+
+  throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+}
