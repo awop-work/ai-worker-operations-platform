@@ -389,13 +389,54 @@ export function validateConflictDecisionWithSnapshot(
   return decision;
 }
 
+/**
+ * Recompute the immutable Snapshot identity before a persistence boundary.
+ *
+ * The synchronous validator remains available to the in-memory application
+ * gate. Persistence callers must use this asynchronous variant because the
+ * canonical input hash is produced by Web Crypto and must never be accepted
+ * from the caller or from a durable row without recomputation.
+ */
+export async function validateConflictDecisionWithSnapshotIntegrity(
+  value: unknown,
+  snapshot: unknown,
+): Promise<ConflictDecision> {
+  const decision = validateConflictDecision(value);
+  assertSnapshotShape(
+    snapshot,
+    decision.projectId,
+    decision.inputSnapshotId,
+    decision.inputSnapshotHash,
+  );
+
+  let identity: Awaited<ReturnType<typeof createConflictDecisionIdentity>>;
+  try {
+    identity = await createConflictDecisionIdentity(snapshot.input);
+  } catch {
+    return fail(CONFLICT_DECISION_SNAPSHOT_MISMATCH_CODE, "inputSnapshotHash");
+  }
+
+  if (
+    identity.inputHash !== snapshot.inputHash ||
+    identity.inputHash !== snapshot.decisionIdentity.inputHash ||
+    identity.inputHash !== decision.inputSnapshotHash ||
+    identity.conflictDecisionId !== snapshot.decisionIdentity.conflictDecisionId ||
+    identity.conflictDecisionId !== decision.conflictDecisionId ||
+    identity.conflictDecisionId !== decision.inputSnapshotId
+  ) {
+    return fail(CONFLICT_DECISION_SNAPSHOT_MISMATCH_CODE, "inputSnapshotHash");
+  }
+
+  return decision;
+}
+
 /** Create a deterministic decision identity from a validated ConflictSnapshot. */
 export async function createConflictDecision(value: unknown): Promise<ConflictDecision> {
   if (!isRecord(value) || !isRecord(value.inputSnapshot)) {
     return fail(CONFLICT_DECISION_MISSING_FIELD_CODE, "inputSnapshot");
   }
   const identity = await createConflictDecisionIdentity(value.inputSnapshot.input);
-  return validateConflictDecisionWithSnapshot(
+  return validateConflictDecisionWithSnapshotIntegrity(
     {
       ...value,
       conflictDecisionId: value.conflictDecisionId ?? identity.conflictDecisionId,

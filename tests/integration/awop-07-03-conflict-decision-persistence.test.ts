@@ -12,10 +12,10 @@ import {
 } from "@/src/control-server/conflict/conflict-input.js";
 import type { ConflictSnapshot } from "@/src/control-server/conflict/conflict-snapshot.js";
 import {
-  CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   ConflictDecisionRepositoryError,
   createConflictDecisionRepository,
 } from "@/src/control-server/persistence/conflict-decision-repository.js";
+import { GenerationFenceError } from "@/src/control-server/persistence/generation-fence.js";
 import { createProjectContext, type ProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
@@ -38,6 +38,7 @@ function isDedicatedTestDatabaseUrl(value: string | undefined): value is string 
 
 const databaseEnabled = integrationOptIn && isDedicatedTestDatabaseUrl(testDatabaseUrl);
 let prisma: PrismaClient | undefined;
+let sequence = 0;
 let fixture: Readonly<{
   userId: string;
   projectId: string;
@@ -47,6 +48,7 @@ let fixture: Readonly<{
   taskPlanId: string;
   taskId: string;
   restoreGeneration: bigint;
+  staleRestoreGeneration: bigint;
   projectContext: ProjectContext;
 }> | undefined;
 
@@ -56,7 +58,8 @@ function database(): PrismaClient {
 }
 
 function id(kind: string): string {
-  return `awop-07-03-c0-${process.pid}-${Date.now()}-${kind}`;
+  sequence += 1;
+  return `awop-07-03-c0-${process.pid}-${Date.now()}-${sequence}-${kind}`;
 }
 
 async function snapshot(projectId: string, taskId: string): Promise<ConflictSnapshot> {
@@ -84,14 +87,16 @@ async function snapshot(projectId: string, taskId: string): Promise<ConflictSnap
 
 async function makeDecision(projectId: string, taskId: string, userId: string): Promise<{ decision: ConflictDecision; inputSnapshot: ConflictSnapshot }> {
   const inputSnapshot = await snapshot(projectId, taskId);
+  const targetNodeId = inputSnapshot.input.taskImpacts[0]?.mapNodeId;
+  assert.ok(targetNodeId);
   const decision = await createConflictDecision({
     projectId,
     result: "CONFIRMED_CONFLICT",
     reason: "The same target is modified by two Tasks.",
     releaseCondition: "The conflicting change is resolved and reviewed.",
     evidence: { target: "map-node" },
-    conflictingTaskIds: [id("conflicting-task")],
-    targetNodeIds: [id("target-node")],
+    conflictingTaskIds: [],
+    targetNodeIds: [targetNodeId],
     decidedBy: userId,
     decidedAt: new Date("2026-09-05T00:00:00.000Z"),
     inputSnapshot,
@@ -111,10 +116,27 @@ before(async () => {
   const contractVersionId = id("contract-version");
   const taskPlanId = id("task-plan");
   const taskId = id("task");
-  const restoreGeneration = BigInt(Date.now()) * 1_000_000n + BigInt(process.pid);
   const now = new Date("2026-09-05T00:00:00.000Z");
+  let restoreGeneration: bigint;
+  let staleRestoreGeneration: bigint;
   await prisma.$transaction(async (transaction) => {
-    await transaction.user.create({ data: { userId, githubNumericId: restoreGeneration, githubAccountName: userId } });
+    const current = await transaction.restoreGeneration.findFirst({
+      where: { isCurrent: true },
+      select: { generation: true },
+    });
+    assert.ok(current, "dedicated database must have a current restore generation");
+    restoreGeneration = current.generation;
+    staleRestoreGeneration = restoreGeneration + 1n;
+    while (
+      (await transaction.restoreGeneration.findUnique({
+        where: { generation: staleRestoreGeneration },
+        select: { generation: true },
+      })) !== null
+    ) {
+      staleRestoreGeneration += 1n;
+    }
+
+    await transaction.user.create({ data: { userId, githubNumericId: BigInt(Date.now()) * 1_000n + BigInt(process.pid) * 100n + BigInt(sequence), githubAccountName: userId } });
     await transaction.project.create({ data: { projectId, name: "Conflict Decision persistence", createdByUserId: userId } });
     await transaction.request.create({ data: { requestId, projectId, requesterUserId: userId, status: "APPROVED" } });
     await transaction.contractRoot.create({ data: { contractRootId, projectId, requestId, requesterUserId: userId } });
@@ -124,9 +146,9 @@ before(async () => {
     } });
     await transaction.taskPlan.create({ data: { taskPlanId, projectId, requestId, approvedContractVersionId: contractVersionId, revisionNumber: 1, status: "READY", scope: [{ repositoryId: "repository", path: "src" }], createdByUserId: userId } });
     await transaction.task.create({ data: { taskId, projectId, taskPlanId, title: "Conflict Decision fixture", taskKind: "IMPLEMENT", displayState: "READY", scope: [{ repositoryId: "repository", path: "src" }], createdByUserId: userId } });
-    await transaction.restoreGeneration.create({ data: { generation: restoreGeneration, isCurrent: false, activatedAt: now, reasonCode: "AWOP_07_03_C0_TEST" } });
+    await transaction.restoreGeneration.create({ data: { generation: staleRestoreGeneration, isCurrent: false, activatedAt: now, reasonCode: "AWOP_07_03_C0_TEST_STALE" } });
   });
-  fixture = { userId, projectId, requestId, contractRootId, contractVersionId, taskPlanId, taskId, restoreGeneration, projectContext: createProjectContext(projectId) };
+  fixture = { userId, projectId, requestId, contractRootId, contractVersionId, taskPlanId, taskId, restoreGeneration: restoreGeneration!, staleRestoreGeneration: staleRestoreGeneration!, projectContext: createProjectContext(projectId) };
 });
 
 after(async () => {
@@ -137,7 +159,7 @@ after(async () => {
   await prisma.contractVersion.delete({ where: { contractVersionId: fixture.contractVersionId } });
   await prisma.contractRoot.delete({ where: { contractRootId: fixture.contractRootId } });
   await prisma.request.delete({ where: { requestId: fixture.requestId } });
-  await prisma.restoreGeneration.delete({ where: { generation: fixture.restoreGeneration } });
+  await prisma.restoreGeneration.delete({ where: { generation: fixture.staleRestoreGeneration } });
   await prisma.project.delete({ where: { projectId: fixture.projectId } });
   await prisma.user.delete({ where: { userId: fixture.userId } });
   await prisma.$disconnect();
@@ -148,7 +170,7 @@ test("persists and reads a Project-scoped Decision linked to its Snapshot", asyn
   assert.ok(fixture);
   const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.userId);
   const repository = createConflictDecisionRepository(database());
-  const record = await repository.create({ projectContext: fixture.projectContext, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration });
+  const record = await repository.create({ projectContext: fixture.projectContext, actorId: fixture.userId, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration });
   assert.equal(record.conflictDecisionId, decision.conflictDecisionId);
   assert.equal(record.taskId, fixture.taskId);
   assert.equal(record.inputSnapshot.inputHash, inputSnapshot.inputHash);
@@ -162,14 +184,39 @@ test("rejects duplicate Snapshot persistence and cross-Project reads", async (co
   assert.ok(fixture);
   const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.userId);
   const repository = createConflictDecisionRepository(database());
-  await repository.create({ projectContext: fixture.projectContext, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration });
+  await repository.create({ projectContext: fixture.projectContext, actorId: fixture.userId, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration });
   await assert.rejects(
-    repository.create({ projectContext: fixture.projectContext, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration }),
+    repository.create({ projectContext: fixture.projectContext, actorId: fixture.userId, decision, inputSnapshot, restoreGeneration: fixture.restoreGeneration }),
     (error: unknown) => error instanceof ConflictDecisionRepositoryError || error instanceof Error,
   );
   const otherContext = createProjectContext("different-project");
+  const crossProject = await repository.read({ projectContext: otherContext, conflictDecisionId: decision.conflictDecisionId });
+  const missing = await repository.read({ projectContext: otherContext, conflictDecisionId: id("missing") });
+  assert.equal(crossProject, null);
+  assert.equal(missing, null);
+});
+
+test("rejects a stale Restore Generation without persisting the Decision", async (context) => {
+  if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
+  assert.ok(fixture);
+  const { decision, inputSnapshot } = await makeDecision(fixture.projectId, fixture.taskId, fixture.userId);
+  const repository = createConflictDecisionRepository(database());
+
   await assert.rejects(
-    repository.read({ projectContext: otherContext, conflictDecisionId: decision.conflictDecisionId }),
-    (error: unknown) => error instanceof ConflictDecisionRepositoryError && error.code === CONFLICT_DECISION_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
+    repository.create({
+      projectContext: fixture.projectContext,
+      actorId: fixture.userId,
+      decision,
+      inputSnapshot,
+      restoreGeneration: fixture.staleRestoreGeneration,
+    }),
+    (error: unknown) => error instanceof GenerationFenceError,
+  );
+  assert.equal(
+    await repository.read({
+      projectContext: fixture.projectContext,
+      conflictDecisionId: decision.conflictDecisionId,
+    }),
+    null,
   );
 });

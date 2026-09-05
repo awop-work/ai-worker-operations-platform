@@ -1,11 +1,15 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 import {
-  validateConflictDecisionWithSnapshot,
+  validateConflictDecisionWithSnapshotIntegrity,
   type ConflictDecision,
   type ConflictDecisionResult,
 } from "@/src/control-server/conflict/conflict-decision.js";
 import type { ConflictSnapshot } from "@/src/control-server/conflict/conflict-snapshot.js";
+import {
+  assertCurrentGeneration,
+  GenerationFenceError,
+} from "./generation-fence.js";
 import {
   assertProjectContext,
   requireProjectContext,
@@ -35,7 +39,8 @@ export type ConflictDecisionRepositoryField =
   | "restoreGeneration"
   | "conflictDecisionId"
   | "taskId"
-  | "result";
+  | "result"
+  | "actorId";
 
 const ERROR_MESSAGES: Readonly<Record<ConflictDecisionRepositoryErrorCode, string>> = {
   [CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE]: "Invalid Conflict Decision repository input.",
@@ -60,6 +65,8 @@ export class ConflictDecisionRepositoryError extends Error {
 
 export type ConflictDecisionCreateInput = Readonly<{
   projectContext: unknown;
+  /** Server-owned actor identity; never read from the nested Decision. */
+  actorId?: unknown;
   decision?: unknown;
   conflictDecision?: unknown;
   inputSnapshot?: unknown;
@@ -208,6 +215,36 @@ function jsonForPrisma(value: unknown): Prisma.InputJsonValue {
   return failInput("decision");
 }
 
+function assertDecisionReferenceBinding(
+  decision: ConflictDecision,
+  snapshot: ConflictSnapshot,
+  onFailure: () => never,
+): void {
+  const input = snapshot.input;
+  const taskIds = new Set<string>([
+    snapshot.taskId,
+    input.taskContractVersion.taskId,
+    ...input.taskImpacts.map((impact) => impact.taskId),
+    ...input.relatedTasks.map((task) => task.taskId),
+    ...input.dependencies.flatMap((dependency) => [
+      dependency.taskId,
+      dependency.dependencyTaskId,
+    ]),
+    ...input.claims.map((claim) => claim.taskId),
+    ...input.reservations.map((reservation) => reservation.taskId),
+  ]);
+  if (decision.conflictingTaskIds.some((taskId) => !taskIds.has(taskId))) {
+    return onFailure();
+  }
+
+  const mapNodeIds = new Set(
+    input.taskImpacts.map((impact) => impact.mapNodeId),
+  );
+  if (decision.targetNodeIds.some((nodeId) => !mapNodeIds.has(nodeId))) {
+    return onFailure();
+  }
+}
+
 function decisionCandidate(input: ConflictDecisionCreateInput): Record<string, unknown> {
   const nested = input.decision ?? input.conflictDecision;
   if (isRecord(nested)) return { ...nested };
@@ -225,12 +262,13 @@ function snapshotCandidate(input: ConflictDecisionCreateInput, decision: Record<
   return input.inputSnapshot ?? input.snapshot ?? decision.inputSnapshot;
 }
 
-function normalizeCreateInput(input: ConflictDecisionCreateInput): {
+async function normalizeCreateInput(input: ConflictDecisionCreateInput): Promise<{
   context: ProjectContext;
   decision: ConflictDecision;
   snapshot: ConflictSnapshot;
   restoreGeneration: bigint;
-} {
+  actorId: string;
+}> {
   if (!isRecord(input)) return failInput();
   const snapshot = snapshotCandidate(input, decisionCandidate(input));
   if (snapshot === undefined) return failInput("inputSnapshot");
@@ -238,23 +276,35 @@ function normalizeCreateInput(input: ConflictDecisionCreateInput): {
   const candidate = decisionCandidate(input);
   let decision: ConflictDecision;
   try {
-    decision = validateConflictDecisionWithSnapshot(candidate, snapshot);
-    assertProjectContext(context, decision.projectId);
+    decision = await validateConflictDecisionWithSnapshotIntegrity(candidate, snapshot);
   } catch (error: unknown) {
     if (error instanceof ConflictDecisionRepositoryError) throw error;
     return failInput("decision");
   }
-  if (decision.projectId !== context.projectId) return failScope();
+  try {
+    assertProjectContext(context, decision.projectId);
+  } catch {
+    return failScope();
+  }
+  const actorId = opaque(input.actorId, "actorId");
+  if (decision.decidedBy !== actorId) return failInput("decision");
+  assertDecisionReferenceBinding(decision, snapshot as ConflictSnapshot, () =>
+    failInput("decision"),
+  );
   const generation = input.restoreGeneration ?? candidate.restoreGeneration;
   return {
     context,
     decision,
     snapshot: snapshot as ConflictSnapshot,
     restoreGeneration: restoreGeneration(generation),
+    actorId,
   };
 }
 
-function toRecord(row: DecisionRow, expectedProjectId: ProjectId): ConflictDecisionRecord {
+async function toRecord(
+  row: DecisionRow,
+  expectedProjectId: ProjectId,
+): Promise<ConflictDecisionRecord> {
   if (row.projectId !== expectedProjectId) return failScope();
   let projectId: ProjectId;
   let taskId;
@@ -264,10 +314,10 @@ function toRecord(row: DecisionRow, expectedProjectId: ProjectId): ConflictDecis
   } catch {
     return failInvariant();
   }
-  const snapshot = row.inputSnapshot as unknown;
+  const snapshotValue = row.inputSnapshot as unknown;
   let decision: ConflictDecision;
   try {
-    decision = validateConflictDecisionWithSnapshot(
+    decision = await validateConflictDecisionWithSnapshotIntegrity(
       {
         schemaVersion: row.schemaVersion,
         conflictDecisionId: row.conflictDecisionId,
@@ -284,12 +334,25 @@ function toRecord(row: DecisionRow, expectedProjectId: ProjectId): ConflictDecis
         inputSnapshotHash: row.inputSnapshotHash,
         version: row.version,
       },
-      snapshot,
+      snapshotValue,
     );
   } catch {
     return failInvariant();
   }
-  if (decision.projectId !== projectId || !decision.conflictingTaskIds.every((id) => typeof id === "string")) {
+  // The integrity validator above establishes the complete Snapshot shape.
+  const snapshot = snapshotValue as ConflictSnapshot;
+  if (
+    decision.projectId !== projectId ||
+    taskId !== snapshot.taskId ||
+    !decision.conflictingTaskIds.every((id) => typeof id === "string")
+  ) {
+    return failInvariant();
+  }
+  assertDecisionReferenceBinding(decision, snapshot, () => failInvariant());
+  let durableGeneration: bigint;
+  try {
+    durableGeneration = restoreGeneration(row.restoreGeneration);
+  } catch {
     return failInvariant();
   }
   return Object.freeze({
@@ -297,7 +360,7 @@ function toRecord(row: DecisionRow, expectedProjectId: ProjectId): ConflictDecis
     projectId,
     taskId,
     inputSnapshot: snapshot as ConflictSnapshot,
-    restoreGeneration: BigInt(row.restoreGeneration),
+    restoreGeneration: durableGeneration,
     createdAt: new Date(row.createdAt.getTime()),
     updatedAt: new Date(row.updatedAt.getTime()),
   });
@@ -305,6 +368,7 @@ function toRecord(row: DecisionRow, expectedProjectId: ProjectId): ConflictDecis
 
 function rethrow(error: unknown): never {
   if (error instanceof ConflictDecisionRepositoryError) throw error;
+  if (error instanceof GenerationFenceError) throw error;
   return failStore();
 }
 
@@ -322,10 +386,14 @@ export class ConflictDecisionRepository implements ConflictDecisionRepositoryPor
   }
 
   async create(input: ConflictDecisionCreateInput): Promise<ConflictDecisionRecord> {
-    const prepared = normalizeCreateInput(input);
+    const prepared = await normalizeCreateInput(input);
     try {
-      const row = await this.runInTransaction((transaction) =>
-        decisionClient(transaction).conflictDecision.create({
+      const row = await this.runInTransaction(async (transaction) => {
+        const fence = await assertCurrentGeneration(
+          transaction,
+          prepared.restoreGeneration,
+        );
+        return decisionClient(transaction).conflictDecision.create({
           data: {
             conflictDecisionId: prepared.decision.conflictDecisionId,
             projectId: prepared.context.projectId,
@@ -337,17 +405,17 @@ export class ConflictDecisionRepository implements ConflictDecisionRepositoryPor
             evidence: jsonForPrisma(prepared.decision.evidence),
             conflictingTaskIds: jsonForPrisma(prepared.decision.conflictingTaskIds),
             targetNodeIds: jsonForPrisma(prepared.decision.targetNodeIds),
-            decidedBy: prepared.decision.decidedBy,
+            decidedBy: prepared.actorId,
             decidedAt: prepared.decision.decidedAt,
             inputSnapshotId: prepared.decision.inputSnapshotId,
             inputSnapshotHash: prepared.decision.inputSnapshotHash,
             inputSnapshot: jsonForPrisma(prepared.snapshot),
-            restoreGeneration: prepared.restoreGeneration,
+            restoreGeneration: BigInt(fence.generation),
             version: prepared.decision.version,
           },
-        }),
-      );
-      return toRecord(row, prepared.context.projectId);
+        });
+      });
+      return await toRecord(row, prepared.context.projectId);
     } catch (error: unknown) {
       return rethrow(error);
     }
@@ -359,15 +427,15 @@ export class ConflictDecisionRepository implements ConflictDecisionRepositoryPor
     try {
       const row = await this.runInTransaction((transaction) =>
         decisionClient(transaction).conflictDecision.findUnique({
-          // Resolve by the durable identifier first so an existing record from
-          // another Project is distinguishable from an absent record. The
-          // Project boundary is enforced immediately after this lookup.
-          where: { conflictDecisionId },
+          // The composite lookup intentionally makes a missing Decision and a
+          // Decision owned by another Project the same external result.
+          where: {
+            projectId_conflictDecisionId: { projectId, conflictDecisionId },
+          },
         }),
       );
       if (row === null) return null;
-      if (row.projectId !== projectId) return failScope();
-      return toRecord(row, projectId);
+      return await toRecord(row, projectId);
     } catch (error: unknown) {
       return rethrow(error);
     }
@@ -382,7 +450,7 @@ export class ConflictDecisionRepository implements ConflictDecisionRepositoryPor
           where: { projectId_inputSnapshotId: { projectId, inputSnapshotId } },
         }),
       );
-      return row === null ? null : toRecord(row, projectId);
+      return row === null ? null : await toRecord(row, projectId);
     } catch (error: unknown) {
       return rethrow(error);
     }
@@ -411,7 +479,7 @@ export class ConflictDecisionRepository implements ConflictDecisionRepositoryPor
           orderBy: [{ decidedAt: "asc" }, { conflictDecisionId: "asc" }],
         }),
       );
-      return Object.freeze(rows.map((row) => toRecord(row, projectId)));
+      return Object.freeze(await Promise.all(rows.map((row) => toRecord(row, projectId))));
     } catch (error: unknown) {
       return rethrow(error);
     }
