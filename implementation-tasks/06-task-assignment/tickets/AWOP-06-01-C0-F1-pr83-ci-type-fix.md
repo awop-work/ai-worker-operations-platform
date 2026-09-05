@@ -1,6 +1,6 @@
 # AWOP-06-01-C0-F1: PR #83 C0 Eligibility Test型整合追補
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：0.5人日（CI失敗追補。C0の標準工数へ二重計上しない）
 - 種別：CI失敗追補
@@ -39,26 +39,28 @@ AWOP-06-01-C0のProduct Source、C0／C1／I1の既存Test期待値、公開Cont
 
 ## 対象
 
-- [ ] 既存の`parseRestoreGeneration`または同等の共有Contract生成関数を使い、Test fixtureの`RestoreGeneration`ブランド型を正しく生成する
-- [ ] Conflictの`RECHECK_REQUIRED`否定系fixtureを`ConflictEligibilityResult`の既存unionに適合させ、`requiresReevaluation: true`と既存のstale／reservation reason codeを含む型安全な入力にする
-- [ ] Contract不整合を隠す`as never`などの型抑制を追加せず、Testの検査対象と期待値を変更しない
+- [x] 既存の`parseRestoreGeneration`または同等の共有Contract生成関数を使い、Test fixtureの`RestoreGeneration`ブランド型を正しく生成する
+- [x] Conflictの`RECHECK_REQUIRED`否定系fixtureを`ConflictEligibilityResult`の既存unionに適合させ、`requiresReevaluation: true`と既存のstale／reservation reason codeを含む型安全な入力にする
+- [x] Contract不整合を隠す`as never`などの型抑制を追加せず、Testの検査対象と期待値を変更しない
 
 ## 受け入れ条件
 
-- [ ] `npm run typecheck:spikes`が成功し、PR #83で報告されたC0 Test fixtureのTSエラー2件が解消する
-- [ ] `npm run build:spikes:compiled`が成功する
-- [ ] C0の表駆動Unit Test 3件が成功し、正常系・全否定系・決定性／非変更性の検査を維持する
-- [ ] 変更がTest fixtureの型整合に限定され、Product Source、公開Contract、実行時挙動、C0のAcceptance Criteriaを変更していない
-- [ ] 変更がWrite Scope内で、`git diff --check`が成功する
+- [x] `npm run typecheck:spikes`が成功し、PR #83で報告されたC0 Test fixtureのTSエラー2件が解消する
+- [x] `npm run build:spikes:compiled`が成功する
+- [x] C0の表駆動Unit Test 3件が成功し、正常系・全否定系・決定性／非変更性の検査を維持する
+- [x] 変更がTest fixtureの型整合に限定され、Product Source、公開Contract、実行時挙動、C0のAcceptance Criteriaを変更していない
+- [x] 変更がWrite Scope内で、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run typecheck:spikes`
-- [ ] `npm run build:spikes:compiled`
-- [ ] `JITI_TSCONFIG_PATHS=true node --import ./node_modules/jiti/lib/jiti-register.mjs --test tests/unit/awop-06-01-eligibility-input-predicate.test.ts`
-- [ ] `npx eslint tests/unit/awop-06-01-eligibility-input-predicate.test.ts`
-- [ ] `git diff --check`
+- [x] `npm run typecheck:spikes`
+- [x] `npm run build:spikes:compiled`
+- [x] `JITI_TSCONFIG_PATHS=true node --import ./node_modules/jiti/lib/jiti-register.mjs --test tests/unit/awop-06-01-eligibility-input-predicate.test.ts`
+- [x] `npx eslint tests/unit/awop-06-01-eligibility-input-predicate.test.ts`
+- [x] `git diff --check`
 
 ## Coordinator Review
 
-未実施。Worker Report、実差分、Acceptance Criteria、上記局所Validationを突合し、受入後にPR #83の修正後HeadでGitHub CIを確認する。
+2026-09-06、attempt-01のReport、Summary、実差分、Acceptance Criteriaを突合した。変更は対象Test fixtureと本Ticket用Summaryだけで、`parseRestoreGeneration(1)`によるブランド型生成、既存unionに適合するstale Conflict fixture、不要なsession fieldsの除去を確認した。Product Source、公開Contract、既存Test期待値、C0／C1／I1、`main`は変更していない。
+
+Coordinator独立確認で`npm run typecheck:spikes`、`npm run build:spikes:compiled`、C0 Unit Test 3件、対象ESLint、`git diff --check`がすべて成功した。F1の局所Acceptance Criteriaを満たすため、Ticketを`DONE`へ受入する。PR #83修正後HeadのGitHub CIは親AWOP-06-01の最終Integration Gateとして別途確認する。

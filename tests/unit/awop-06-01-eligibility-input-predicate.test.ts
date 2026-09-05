@@ -8,6 +8,7 @@ import {
 import {
   parseProjectId,
   parseRunnerId,
+  parseRestoreGeneration,
   parseTaskId,
 } from "@/src/shared/contracts.js";
 
@@ -139,9 +140,7 @@ function validInput(overrides: Partial<EligibilityInput> = {}): EligibilityInput
       session: {
         runnerId: RUNNER_ID,
         sessionId: "session-eligibility",
-        protocol: "https",
-        schemaVersion: 1,
-        restoreGeneration: 1,
+        restoreGeneration: parseRestoreGeneration(1),
         active: true,
         version: VERSION.runnerSession,
       },
@@ -185,7 +184,16 @@ const cases: readonly [string, (input: EligibilityInput) => EligibilityInput][] 
   ["task state", (input) => ({ ...input, task: { ...input.task, displayState: "WAITING" } })],
   ["dependency", (input) => ({ ...input, dependencies: input.dependencies.map((dependency) => ({ ...dependency, displayState: "IN_PROGRESS" })) })],
   ["task group", (input) => ({ ...input, taskGroup: { ...input.taskGroup!, status: "PLANNED" } })],
-  ["conflict decision", (input) => ({ ...input, conflict: { ...input.conflict, eligible: false, state: "RECHECK_REQUIRED", reasonCode: "CONFLICT_DECISION_STALE" as never } })],
+  ["conflict decision", (input) => ({
+    ...input,
+    conflict: {
+      ...input.conflict,
+      eligible: false,
+      state: "RECHECK_REQUIRED",
+      reasonCode: "STALE_CONFLICT_DECISION",
+      requiresReevaluation: true,
+    },
+  })],
   ["map version", (input) => ({ ...input, map: { ...input.map, status: "STALE" } })],
   ["queue head", (input) => ({ ...input, queue: { ...input.queue, isNext: false } })],
   ["runner owner", (input) => ({ ...input, runner: { ...input.runner, ownerUserId: "other-user" } })],
