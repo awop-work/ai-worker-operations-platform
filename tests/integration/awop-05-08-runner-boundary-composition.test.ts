@@ -15,6 +15,10 @@ import { test } from "node:test";
 
 import { createEgressPolicy } from "@/src/local-runner/egress-policy.js";
 import { createRunnerExecutionSlotsQueue } from "@/src/local-runner/execution-slots-queue.js";
+import {
+  CheckpointStore,
+  type CheckpointFileSystem,
+} from "@/src/local-runner/checkpoint.js";
 import type {
   RunnerHeartbeatLeaseClock,
   RunnerHeartbeatLeaseTimer,
@@ -35,6 +39,10 @@ import {
   type TaskExecutionResult,
   type TaskExecutionOsBoundary,
 } from "@/src/local-runner/main.js";
+import type {
+  RunnerLeaseLossCheckpointContext,
+  RunnerLeaseLossCheckpointInputFactory,
+} from "@/src/local-runner/runner-task-ingress.js";
 import {
   createResourceLimitGate,
   createResourcePolicy,
@@ -80,6 +88,103 @@ function createMemoryOperationJournal(): OperationJournal {
       async unlink(): Promise<void> {},
     },
     now: () => 1_000,
+  });
+}
+
+class MemoryCheckpointFileSystem implements CheckpointFileSystem {
+  readonly files = new Map<string, string>();
+
+  async readFile(path: string): Promise<string> {
+    const data = this.files.get(path);
+    if (data === undefined) {
+      throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    }
+    return data;
+  }
+
+  async writeFile(
+    path: string,
+    data: string,
+    options: Readonly<{ encoding: "utf8"; flag: "wx"; mode: number }>,
+  ): Promise<void> {
+    void options;
+    this.files.set(path, data);
+  }
+
+  async mkdir(
+    path: string,
+    options: Readonly<{ recursive: true }>,
+  ): Promise<void> {
+    void path;
+    void options;
+  }
+
+  async rename(oldPath: string, newPath: string): Promise<void> {
+    const data = this.files.get(oldPath);
+    if (data === undefined) throw new Error("temporary checkpoint is missing");
+    this.files.set(newPath, data);
+    this.files.delete(oldPath);
+  }
+
+  async unlink(path: string): Promise<void> {
+    this.files.delete(path);
+  }
+}
+
+function createMemoryCheckpointStore(): CheckpointStore {
+  const fileSystem = new MemoryCheckpointFileSystem();
+  return new CheckpointStore({
+    filePath: "runner-boundary-checkpoint.json",
+    fileSystem,
+    now: () => 0,
+  });
+}
+
+function createLeaseLossCheckpointInput(
+  context: RunnerLeaseLossCheckpointContext,
+): RunnerLeaseLossCheckpointInput {
+  return Object.freeze({
+    taskId: context.taskId,
+    executionId: context.executionId,
+    runnerId: context.runnerId,
+    sessionId: context.sessionId,
+    restoreGeneration: context.restoreGeneration,
+    internalPhase: "STOPPING",
+    taskContract: Object.freeze({
+      kind: context.kind,
+      command: context.command,
+      args: Object.freeze([...context.args]),
+    }),
+    evidence: Object.freeze([
+      Object.freeze({
+        kind: "LEASE_LOSS",
+        reason: context.reason,
+        deadlineAt: context.deadlineAt,
+      }),
+    ]),
+    gitState: Object.freeze({
+      baseCommit: "UNKNOWN",
+      branch: "UNKNOWN",
+      worktree: "UNKNOWN",
+      status: "UNKNOWN" as const,
+    }),
+    commands: Object.freeze({
+      completed: Object.freeze([]),
+      pending: Object.freeze([
+        Object.freeze({
+          kind: context.kind,
+          command: context.command,
+          args: Object.freeze([...context.args]),
+        }),
+      ]),
+      unconfirmedExternal: Object.freeze([]),
+    }),
+    summary: "Lease was lost while the task was running.",
+    decisions: Object.freeze({
+      stopReason: context.reason,
+      shutdownDeadlineAt: context.deadlineAt,
+    }),
+    nextAction: "Reconcile the checkpoint before resuming.",
   });
 }
 
@@ -585,6 +690,7 @@ type RunnerTaskHarness = Readonly<{
   credential: IngressCredentialGate;
   projectScope: IngressProjectScope;
   checkpointWrites: readonly RunnerLeaseLossCheckpointInput[];
+  checkpointStore: CheckpointStore;
 }>;
 
 async function authenticatedTaskCommand(
@@ -653,11 +759,16 @@ async function createExecutor(
   operationJournal: OperationJournal = createMemoryOperationJournal(),
   sessionId?: string,
   leaseLossCheckpointWriter?: RunnerLeaseLossCheckpointWriter,
+  leaseLossCheckpointInputFactory?: RunnerLeaseLossCheckpointInputFactory,
 ): Promise<RunnerTaskHarness> {
   const credential = new IngressCredentialGate();
   const projectScope = new IngressProjectScope();
   const connector = new IngressConnector();
   const checkpointWrites: RunnerLeaseLossCheckpointInput[] = [];
+  const checkpointStore = createMemoryCheckpointStore();
+  const checkpointInputFactory = leaseLossCheckpointInputFactory ?? {
+    create: createLeaseLossCheckpointInput,
+  };
   const session = new RunnerTransportSession({
     controlServerOrigin: "https://control.runner.integration.test",
     protocol: "wss",
@@ -688,8 +799,10 @@ async function createExecutor(
           checkpointWriter: leaseLossCheckpointWriter ?? {
             save: (input: RunnerLeaseLossCheckpointInput) => {
               checkpointWrites.push(input);
+              return checkpointStore.save(input);
             },
           },
+          checkpointInputFactory,
         },
       }),
   });
@@ -700,6 +813,7 @@ async function createExecutor(
     credential,
     projectScope,
     checkpointWrites,
+    checkpointStore,
   });
 }
 
@@ -1481,14 +1595,32 @@ test("checkpoints and stops the same process group after 60 seconds of Lease ren
     assert.equal(result.stop?.status, "SAFE_STOP");
     assert.equal(result.stop?.signal, "SIGTERM");
     assertSafeTaskResult(result, fixture);
-    assert.deepEqual(executor.checkpointWrites, [{
-      projectId: "project-i1",
-      repositoryId: "repository-i1",
-      taskId,
-      executionId: "execution-task-i1-lease-loss",
-      reason: "LEASE_RENEWAL_FAILED",
-      deadlineAt: 90_000,
-    }]);
+    assert.equal(executor.checkpointWrites.length, 1);
+    const checkpointInput = executor.checkpointWrites[0];
+    assert.ok(checkpointInput);
+    assert.equal(checkpointInput.taskId, taskId);
+    assert.equal(checkpointInput.executionId, "execution-task-i1-lease-loss");
+    assert.equal(checkpointInput.runnerId, "runner-i1");
+    assert.equal(checkpointInput.sessionId, executor.session.currentSession?.sessionId);
+    assert.equal(checkpointInput.restoreGeneration, 1);
+    assert.equal(checkpointInput.internalPhase, "STOPPING");
+    assert.deepEqual(checkpointInput.gitState, {
+      baseCommit: "UNKNOWN",
+      branch: "UNKNOWN",
+      worktree: "UNKNOWN",
+      status: "UNKNOWN",
+    });
+    assert.deepEqual(checkpointInput.decisions, {
+      stopReason: "LEASE_RENEWAL_FAILED",
+      shutdownDeadlineAt: 90_000,
+    });
+    const checkpoint = await executor.checkpointStore.read();
+    assert.ok(checkpoint);
+    assert.equal(checkpoint.schemaVersion, 1);
+    assert.equal(checkpoint.checksum.startsWith("sha256:"), true);
+    assert.equal(checkpoint.taskId, taskId);
+    assert.equal(checkpoint.executionId, "execution-task-i1-lease-loss");
+    assert.deepEqual(checkpoint.decisions, checkpointInput.decisions);
     const journalRecord = await journal.get(operationId);
     assert.ok(journalRecord);
     assert.equal(journalRecord.status, "UNKNOWN");
@@ -1612,6 +1744,8 @@ test("interrupts an old Session Execution and rejects receipt until reconciliati
       clock,
       journal,
     );
+    const initialSessionId = executor.session.currentSession?.sessionId;
+    assert.ok(initialSessionId);
     const marker = "session-change-process-tree.json";
     const execution = executeLocalRunnerTask(
       executor.ingress,
@@ -1644,14 +1778,26 @@ test("interrupts an old Session Execution and rejects receipt until reconciliati
     const result = await execution;
     assert.equal(result.status, "INTERRUPTED");
     assert.equal(result.stop?.status, "SAFE_STOP");
-    assert.deepEqual(executor.checkpointWrites, [{
-      projectId: "project-i1",
-      repositoryId: "repository-i1",
-      taskId,
-      executionId,
-      reason: "SESSION_CHANGED",
-      deadlineAt: 30_000,
-    }]);
+    assert.equal(executor.checkpointWrites.length, 1);
+    const checkpointInput = executor.checkpointWrites[0];
+    assert.ok(checkpointInput);
+    assert.equal(checkpointInput.taskId, taskId);
+    assert.equal(checkpointInput.executionId, executionId);
+    assert.equal(checkpointInput.runnerId, "runner-i1");
+    assert.equal(checkpointInput.sessionId, initialSessionId);
+    assert.equal(checkpointInput.restoreGeneration, 1);
+    assert.equal(checkpointInput.internalPhase, "STOPPING");
+    assert.deepEqual(checkpointInput.decisions, {
+      stopReason: "SESSION_CHANGED",
+      shutdownDeadlineAt: 30_000,
+    });
+    const checkpoint = await executor.checkpointStore.read();
+    assert.ok(checkpoint);
+    assert.equal(checkpoint.schemaVersion, 1);
+    assert.equal(checkpoint.taskId, taskId);
+    assert.equal(checkpoint.executionId, executionId);
+    assert.equal(checkpoint.sessionId, initialSessionId);
+    assert.deepEqual(checkpoint.decisions, checkpointInput.decisions);
     const journalRecord = await journal.get(operationId);
     assert.ok(journalRecord);
     assert.equal(journalRecord.status, "UNKNOWN");

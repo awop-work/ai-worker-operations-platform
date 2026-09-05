@@ -8,9 +8,11 @@ import {
   type ExecutionId,
   type ProjectId,
   type RestoreGeneration,
+  type RunnerId,
   type TaskId,
 } from "@/src/shared/contracts.js";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import type { CheckpointInput } from "./checkpoint.js";
 import {
   RunnerHeartbeatLease,
   createRunnerHeartbeatLease,
@@ -85,13 +87,23 @@ export type RunnerTaskInputResolver = Readonly<{
 export type RunnerTaskIngressHeartbeatOptions = Readonly<{
   clock?: RunnerHeartbeatLeaseClock;
   checkpointWriter: RunnerLeaseLossCheckpointWriter;
+  checkpointInputFactory: RunnerLeaseLossCheckpointInputFactory;
 }>;
 
-export type RunnerLeaseLossCheckpointInput = Readonly<{
+/** The lease-loss writer consumes the existing C0 Checkpoint input contract. */
+export type RunnerLeaseLossCheckpointInput = CheckpointInput;
+
+export type RunnerLeaseLossCheckpointContext = Readonly<{
   projectId: ProjectId;
   repositoryId: string;
   taskId: TaskId;
   executionId: ExecutionId;
+  runnerId: RunnerId;
+  sessionId: string;
+  restoreGeneration: RestoreGeneration;
+  kind: TaskExecutionKind;
+  command: string;
+  args: readonly string[];
   reason: "LEASE_RENEWAL_FAILED" | "SESSION_CHANGED";
   deadlineAt: number;
 }>;
@@ -100,6 +112,12 @@ export type RunnerLeaseLossCheckpointWriter = Readonly<{
   save: (
     input: RunnerLeaseLossCheckpointInput,
   ) => unknown | PromiseLike<unknown>;
+}>;
+
+export type RunnerLeaseLossCheckpointInputFactory = Readonly<{
+  create: (
+    context: RunnerLeaseLossCheckpointContext,
+  ) => RunnerLeaseLossCheckpointInput | PromiseLike<RunnerLeaseLossCheckpointInput>;
 }>;
 
 export type RunnerTaskIngressOptions = Readonly<{
@@ -156,6 +174,9 @@ type ExecutionIdentity = Readonly<{
   repositoryId: string;
   taskId: TaskId;
   executionId: ExecutionId;
+  runnerId: RunnerId;
+  sessionId: string;
+  restoreGeneration: RestoreGeneration;
   kind: TaskExecutionKind;
   command: string;
   args: readonly string[];
@@ -204,7 +225,11 @@ const BOUNDARY_OPTION_FIELDS = [
   "runnerAvailability",
   "executionSlotsQueue",
 ] as const;
-const HEARTBEAT_OPTION_FIELDS = ["clock", "checkpointWriter"] as const;
+const HEARTBEAT_OPTION_FIELDS = [
+  "clock",
+  "checkpointWriter",
+  "checkpointInputFactory",
+] as const;
 const LEASE_LOSS_SHUTDOWN_MS = 30_000;
 const LEASE_LOSS_SYSTEM_CLOCK: RunnerHeartbeatLeaseClock = Object.freeze({
   now: () => Date.now(),
@@ -385,6 +410,19 @@ function isCheckpointWriter(
   }
 }
 
+function isCheckpointInputFactory(
+  value: unknown,
+): value is RunnerLeaseLossCheckpointInputFactory {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    return typeof Reflect.get(value, "create") === "function";
+  } catch {
+    return false;
+  }
+}
+
 function parseSafeTaskId(value: unknown): TaskId {
   try {
     const taskId = parseTaskId(value);
@@ -500,6 +538,10 @@ function parseHeartbeatOptions(
     ? readOwnValue(value, "checkpointWriter")
     : undefined;
   if (!isCheckpointWriter(checkpointWriter)) invalidIngressOptions();
+  const checkpointInputFactory = hasOwnDataProperty(value, "checkpointInputFactory")
+    ? readOwnValue(value, "checkpointInputFactory")
+    : undefined;
+  if (!isCheckpointInputFactory(checkpointInputFactory)) invalidIngressOptions();
   const clock = hasOwnDataProperty(value, "clock")
     ? readOwnValue(value, "clock")
     : undefined;
@@ -507,6 +549,7 @@ function parseHeartbeatOptions(
   return Object.freeze({
     ...(clock === undefined ? {} : { clock }),
     checkpointWriter,
+    checkpointInputFactory,
   });
 }
 
@@ -953,12 +996,18 @@ function arraysMatch(
   );
 }
 
-function executionIdentity(command: ParsedTaskCommand): ExecutionIdentity {
+function executionIdentity(
+  command: ParsedTaskCommand,
+  runnerId: RunnerId,
+): ExecutionIdentity {
   return Object.freeze({
     projectId: command.projectId,
     repositoryId: command.repositoryId,
     taskId: command.taskId,
     executionId: command.executionId,
+    runnerId,
+    sessionId: command.sessionId,
+    restoreGeneration: command.restoreGeneration,
     kind: command.kind,
     command: command.command,
     args: command.args,
@@ -1040,6 +1089,9 @@ export class RunnerTaskIngress {
   readonly #heartbeatLease: RunnerHeartbeatLease | undefined;
   readonly #leaseLossClock: RunnerHeartbeatLeaseClock | undefined;
   readonly #checkpointWriter: RunnerLeaseLossCheckpointWriter | undefined;
+  readonly #checkpointInputFactory:
+    | RunnerLeaseLossCheckpointInputFactory
+    | undefined;
   readonly #operations = new Map<string, TrackedOperation>();
   readonly #executions = new Map<string, TrackedExecution>();
   readonly #completedExecutions = new Map<string, CompletedExecution>();
@@ -1058,9 +1110,11 @@ export class RunnerTaskIngress {
       this.#heartbeatLease = undefined;
       this.#leaseLossClock = undefined;
       this.#checkpointWriter = undefined;
+      this.#checkpointInputFactory = undefined;
     } else {
       this.#leaseLossClock = parsed.heartbeatLease.clock ?? LEASE_LOSS_SYSTEM_CLOCK;
       this.#checkpointWriter = parsed.heartbeatLease.checkpointWriter;
+      this.#checkpointInputFactory = parsed.heartbeatLease.checkpointInputFactory;
       this.#heartbeatLease = createRunnerHeartbeatLease({
         transport: parsed.transport,
         ...(parsed.heartbeatLease.clock === undefined
@@ -1206,16 +1260,24 @@ export class RunnerTaskIngress {
       return;
     }
     this.#acceptingExecutions = false;
-    void this.stopAfterLeaseLoss(lease, reason).catch(() => undefined);
+    void this.stopAfterLeaseLoss(lease, reason, currentExecution.identity).catch(
+      () => undefined,
+    );
   }
 
   private async stopAfterLeaseLoss(
     lease: RunnerTransportLease,
     reason: RunnerHeartbeatLeaseLossReason,
+    identity: ExecutionIdentity,
   ): Promise<void> {
     const clock = this.#leaseLossClock;
     const checkpointWriter = this.#checkpointWriter;
-    if (clock === undefined || checkpointWriter === undefined) {
+    const checkpointInputFactory = this.#checkpointInputFactory;
+    if (
+      clock === undefined ||
+      checkpointWriter === undefined ||
+      checkpointInputFactory === undefined
+    ) {
       await this.#taskExecutionBoundary.stopTaskForLeaseLoss(lease.taskId, 0);
       return;
     }
@@ -1233,6 +1295,8 @@ export class RunnerTaskIngress {
       checkpointWriter,
       lease,
       reason,
+      identity,
+      checkpointInputFactory,
       deadlineAt,
     );
 
@@ -1252,6 +1316,8 @@ export class RunnerTaskIngress {
     checkpointWriter: RunnerLeaseLossCheckpointWriter,
     lease: RunnerTransportLease,
     reason: RunnerHeartbeatLeaseLossReason,
+    identity: ExecutionIdentity,
+    checkpointInputFactory: RunnerLeaseLossCheckpointInputFactory,
     deadlineAt: number,
   ): Promise<void> {
     const clock = this.#leaseLossClock;
@@ -1264,14 +1330,23 @@ export class RunnerTaskIngress {
           Math.max(0, deadlineAt - clock.now()),
         );
       });
-      const save = Promise.resolve().then(() => checkpointWriter.save(Object.freeze({
-        projectId: lease.projectId,
-        repositoryId: lease.repositoryId,
-        taskId: lease.taskId,
-        executionId: lease.executionId,
-        reason: reason === "RENEWAL_FAILED" ? "LEASE_RENEWAL_FAILED" : reason,
-        deadlineAt,
-      }))).then(
+      const save = Promise.resolve().then(async () => {
+        const input = await checkpointInputFactory.create(Object.freeze({
+          projectId: lease.projectId,
+          repositoryId: lease.repositoryId,
+          taskId: lease.taskId,
+          executionId: lease.executionId,
+          runnerId: identity.runnerId,
+          sessionId: identity.sessionId,
+          restoreGeneration: identity.restoreGeneration,
+          kind: identity.kind,
+          command: identity.command,
+          args: identity.args,
+          reason: reason === "RENEWAL_FAILED" ? "LEASE_RENEWAL_FAILED" : reason,
+          deadlineAt,
+        }));
+        await checkpointWriter.save(input);
+      }).then(
         () => undefined,
         () => undefined,
       );
@@ -1293,7 +1368,10 @@ export class RunnerTaskIngress {
     value: RunnerTransportAcceptedMessage,
   ): Promise<TaskExecutionResult> {
     const command = await parseAcceptedCommand(value);
-    this.assertCurrentSession(command.sessionId, command.restoreGeneration);
+    const session = this.assertCurrentSession(
+      command.sessionId,
+      command.restoreGeneration,
+    );
     const identity = operationIdentity(command);
     const existing = this.#operations.get(command.operationId);
     if (existing !== undefined) {
@@ -1301,7 +1379,7 @@ export class RunnerTaskIngress {
       return existing.promise;
     }
 
-    const resultPromise = this.executeDurableCommand(command);
+    const resultPromise = this.executeDurableCommand(command, session.runnerId);
     const trackedPromise = resultPromise.then(
       (result) => result,
       (error: unknown) => {
@@ -1321,6 +1399,7 @@ export class RunnerTaskIngress {
 
   private executeDurableCommand(
     command: ParsedIngressCommand,
+    runnerId: RunnerId,
   ): Promise<TaskExecutionResult> {
     return this.#operationJournal.receiveAndRun(
       durableIntentInput(command),
@@ -1330,7 +1409,7 @@ export class RunnerTaskIngress {
         restoreGeneration: command.restoreGeneration,
       },
       async () => {
-        const result = await this.executeParsedCommand(command);
+        const result = await this.executeParsedCommand(command, runnerId);
         return durableResultInput(result);
       },
     ).then((received) => {
@@ -1374,15 +1453,17 @@ export class RunnerTaskIngress {
 
   private executeParsedCommand(
     command: ParsedIngressCommand,
+    runnerId: RunnerId,
   ): Promise<TaskExecutionResult> {
     if (command.action === "CANCEL") {
       return this.cancelTask(command.taskId, command.executionId);
     }
-    return this.executeTaskCommand(command);
+    return this.executeTaskCommand(command, runnerId);
   }
 
   private executeTaskCommand(
     command: ParsedTaskCommand,
+    runnerId: RunnerId,
   ): Promise<TaskExecutionResult> {
     if (!this.#acceptingExecutions) {
       return Promise.resolve(
@@ -1424,7 +1505,7 @@ export class RunnerTaskIngress {
 
     const promise = this.runTaskCommand(command);
     const tracked: TrackedExecution = Object.freeze({
-      identity: executionIdentity(command),
+      identity: executionIdentity(command, runnerId),
       promise,
     });
     this.#executions.set(command.executionId, tracked);
