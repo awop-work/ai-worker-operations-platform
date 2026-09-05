@@ -100,7 +100,7 @@ PR #78のSource Branchへ`main`のAnalyzer責務分割を取り込んだ後、�
 
 ## PR CI追補
 
-PR #83でAWOP-06-01-C0のTest fixture型エラーが検出されたため、C0を再編集せず、同じGroup Branch上の正式Follow-up [AWOP-06-01-C0-F1](./06-task-assignment/tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md)を起票した。F1の局所Validationは成功し`DONE`へ受入済みである。修正後Head `8ea889e`のPR CI run 592でLint／Typecheck／Build／Unit Testがすべて成功し、親AWOP-06-01の最終Integration Gateも完了した。
+PR #83でAWOP-06-01-C0のTest fixture型エラーが検出されたため、C0を再編集せず、同じGroup Branch上の正式Follow-up [AWOP-06-01-C0-F1](./06-task-assignment/tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md)を起票した。F1の局所Validationは成功し`DONE`へ受入済みである。修正後Head `8ea889e`のPR CI run 592でLint／Typecheck／Build／Unit Testがすべて成功したが、PR #83レビューで追加のEligibility境界修正が必要と判明したため、[AWOP-06-01-R1](./06-task-assignment/tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md)を同じGroup Branch上に起票し、親AWOP-06-01を`IN_PROGRESS`へ戻した。
 
 ## 継続的Repository衛生
 
