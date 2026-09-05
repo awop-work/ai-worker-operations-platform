@@ -53,6 +53,7 @@ model MapNode {
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   project         Project          @relation("ProjectMapNodes", fields: [projectId], references: [projectId], onDelete: Restrict)
+  repository      Repository?       @relation("RepositoryMapNodes", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
   versionSnapshots MapVersionNode[] @relation("MapNodeVersionSnapshots")
   taskImpacts     TaskImpact[]     @relation("TaskImpactCanonicalNode")
 

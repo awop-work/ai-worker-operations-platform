@@ -190,6 +190,7 @@ model Repository {
   changeReservations       ChangeReservation[]       @relation("RepositoryChangeReservations")
   checkpointMetadata       CheckpointMetadata[]      @relation("RepositoryCheckpointMetadata")
   mapVersions              MapVersion[]              @relation("RepositoryMapVersions")
+  mapNodes                 MapNode[]                 @relation("RepositoryMapNodes")
   analysisBindings         AnalysisBinding[]         @relation("RepositoryAnalysisBindings")
 
   @@unique([projectId, repositoryId])

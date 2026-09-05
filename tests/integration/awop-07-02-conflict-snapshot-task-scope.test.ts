@@ -226,6 +226,7 @@ before(async () => {
         {
           mapNodeId: mapNodeIds[0]!,
           projectId,
+          repositoryId,
           mapKind: "REPOSITORY_CODE_GRAPH",
           nodeKind: "FILE",
           identityKey: "file:src/a.ts",
@@ -233,6 +234,7 @@ before(async () => {
         {
           mapNodeId: mapNodeIds[1]!,
           projectId,
+          repositoryId,
           mapKind: "REPOSITORY_CODE_GRAPH",
           nodeKind: "FILE",
           identityKey: "file:src/b.ts",

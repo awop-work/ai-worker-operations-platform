@@ -902,6 +902,7 @@ function baselineContent(
     taskId?: string;
   }> = {},
 ): Record<string, unknown> {
+  const baseCommitSha = options.baseCommitSha ?? "commit-a";
   return {
     schemaVersion: 1,
     projectId: options.projectId ?? "project-a",
@@ -916,8 +917,8 @@ function baselineContent(
     analyzerInterfaceVersion: 1,
     analyzerVersion: "1.0.0",
     analysisMode: "INITIAL",
-    baseCommitSha: options.baseCommitSha ?? "commit-a",
-    targetCommitSha: "commit-b",
+    baseCommitSha,
+    targetCommitSha: baseCommitSha,
     gitTreeSha: "tree-a",
     analysisScope: {
       mode: "INITIAL",
@@ -990,8 +991,8 @@ function baselineContent(
           analyzerInterfaceVersion: 1,
           analyzerVersion: "1.0.0",
           analysisMode: "INITIAL",
-          baseCommitSha: options.baseCommitSha ?? "commit-a",
-          targetCommitSha: "commit-b",
+          baseCommitSha,
+          targetCommitSha: baseCommitSha,
           gitTreeSha: "tree-a",
           analyzedPathCount: 3,
           changeCount: 3,
@@ -1003,6 +1004,56 @@ function baselineContent(
     unsupportedFormats: [],
     unconfirmedItems: [],
   };
+}
+
+function unreadableBaselineContent(): Record<string, unknown> {
+  const content = baselineContent();
+  content.analysisScope = {
+    mode: "INITIAL",
+    kind: "REPOSITORY",
+    paths: ["src", "src/index.ts", "src/helper.ts", "src/unreadable.ts"],
+  };
+  content.nodes = [
+    ...(content.nodes as readonly Record<string, unknown>[]),
+    {
+      mapKind: "REPOSITORY_CODE_GRAPH",
+      nodeKind: "FILE",
+      status: "PROPOSED",
+      identityKey: "file:src/unreadable.ts",
+      path: "src/unreadable.ts",
+      operation: "ADD",
+      entryKind: "FILE",
+      mode: "100644",
+      objectId: "unreadable-object",
+      displayName: "unreadable.ts",
+      responsibility: "Unreadable source file",
+    },
+  ];
+  content.edges = [
+    ...(content.edges as readonly Record<string, unknown>[]),
+    {
+      sourceIdentityKey: "directory:src",
+      targetIdentityKey: "file:src/unreadable.ts",
+      relationKind: "CONTAINS",
+      operation: "ADD",
+      status: "PROPOSED",
+    },
+  ];
+  content.evidence = (content.evidence as readonly Record<string, unknown>[]).map(
+    (item) => ({
+      ...item,
+      summary: {
+        ...(item.summary as Record<string, unknown>),
+        analyzedPathCount: 4,
+        changeCount: 4,
+        unconfirmedItemCount: 1,
+      },
+    }),
+  );
+  content.unconfirmedItems = [
+    { path: "src/unreadable.ts", reason: "UNREADABLE_FILE" },
+  ];
+  return content;
 }
 
 function assertNodeStatuses(content: unknown, expectedStatus: "PROPOSED" | "ACTIVE"): void {
@@ -1713,6 +1764,146 @@ test("Draft binding, lifecycle Audit, and confirm atomically publish the Baselin
     (database.state.auditEvents.at(-1)?.safeMetadata as Record<string, unknown>)?.mapAction,
     "BASELINE_VERSION_UPDATE",
   );
+});
+
+test("confirm preserves an unreadable File Node, its Edge, and uncertainty provenance", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  const created = await draftRepository.create(
+    input({
+      content: unreadableBaselineContent(),
+      reason: "Analyzer result includes an unreadable file.",
+    }),
+  );
+  await draftRepository.submit(
+    input({
+      expectedVersion: created.draft.version,
+      auditEvent: auditEvent("audit-submit-unreadable", "analyst-a"),
+    }),
+  );
+  const confirmed = await draftRepository.confirm(
+    input({
+      actorUserId: "admin-a",
+      expectedVersion: 1,
+      auditEvent: auditEvent("audit-confirm-unreadable", "admin-a"),
+    }),
+  );
+
+  const confirmedContent = confirmed.draft.content as Record<string, unknown>;
+  const confirmedNodes = confirmedContent.nodes as readonly Record<string, unknown>[];
+  assert.ok(
+    confirmedNodes.some(
+      (node) =>
+        node.path === "src/unreadable.ts" &&
+        node.nodeKind === "FILE" &&
+        node.mode === "100644" &&
+        node.objectId === "unreadable-object",
+    ),
+  );
+  assert.deepEqual(confirmedContent.unconfirmedItems, [
+    { path: "src/unreadable.ts", reason: "UNREADABLE_FILE" },
+  ]);
+
+  const mapVersion = [...database.state.mapVersions.values()][0];
+  assert.ok(mapVersion);
+  assert.equal(database.state.mapNodes.size, 4);
+  assert.equal(database.state.mapVersionNodes.size, 4);
+  assert.equal(database.state.mapEdges.size, 3);
+  const unreadableNode = [...database.state.mapNodes.values()].find(
+    (row) => row.identityKey === "file:src/unreadable.ts",
+  );
+  const directoryNode = [...database.state.mapNodes.values()].find(
+    (row) => row.identityKey === "directory:src",
+  );
+  assert.ok(unreadableNode);
+  assert.ok(directoryNode);
+  const unreadableSnapshot = [...database.state.mapVersionNodes.values()].find(
+    (row) =>
+      row.mapVersionId === mapVersion.mapVersionId &&
+      row.mapNodeId === unreadableNode.mapNodeId,
+  );
+  assert.equal(unreadableSnapshot?.status, "ACTIVE");
+  assert.equal(unreadableSnapshot?.parentNodeId, directoryNode.mapNodeId);
+  assert.ok(
+    [...database.state.mapEdges.values()].some(
+      (row) =>
+        row.mapVersionId === mapVersion.mapVersionId &&
+        row.sourceNodeId === directoryNode.mapNodeId &&
+        row.targetNodeId === unreadableNode.mapNodeId &&
+        row.relationKind === "CONTAINS",
+    ),
+  );
+
+  const evidence = [...database.state.evidence.values()][0];
+  assert.equal(evidence?.mapVersionId, mapVersion.mapVersionId);
+  assert.deepEqual(evidence?.safeSummary, {
+    runnerId: "runner-a",
+    analyzerId: "generic",
+    analyzerInterfaceVersion: 1,
+    analyzerVersion: "1.0.0",
+    analysisMode: "INITIAL",
+    baseCommitSha: "commit-a",
+    targetCommitSha: "commit-a",
+    gitTreeSha: "tree-a",
+    analyzedPathCount: 4,
+    changeCount: 4,
+    unsupportedFormatCount: 0,
+    unconfirmedItemCount: 1,
+  });
+  const histories = database.state.histories.filter(
+    (row) => row.projectId === "project-a" && row.baselineDraftId === "draft-a",
+  );
+  assert.equal(histories.length, 3);
+  assert.deepEqual(
+    (histories.at(-1)?.afterContent as Record<string, unknown>).unconfirmedItems,
+    [{ path: "src/unreadable.ts", reason: "UNREADABLE_FILE" }],
+  );
+});
+
+test("unreadable File Node projection rolls back without losing the Draft uncertainty", async () => {
+  const database = new TransactionalDraftDatabase();
+  const audit = new RecordingAuditPort();
+  const draftRepository = repository(database, audit);
+
+  await draftRepository.create(input({ content: unreadableBaselineContent() }));
+  await draftRepository.submit(
+    input({
+      expectedVersion: 0,
+      auditEvent: auditEvent("audit-submit-unreadable-rollback", "analyst-a"),
+    }),
+  );
+  database.state.failMapEdgeCreate = true;
+
+  await assert.rejects(() =>
+    draftRepository.confirm(
+      input({
+        actorUserId: "admin-a",
+        expectedVersion: 1,
+        auditEvent: auditEvent("audit-confirm-unreadable-rollback", "admin-a"),
+      }),
+    ),
+  );
+
+  const stored = database.state.drafts.get(draftKey("project-a", "draft-a"));
+  assert.equal(stored?.status, "SUBMITTED");
+  assert.equal(stored?.version, 1);
+  const storedContent = stored?.content as Record<string, unknown>;
+  assert.ok(
+    (storedContent.nodes as readonly Record<string, unknown>[]).some(
+      (node) => node.path === "src/unreadable.ts" && node.nodeKind === "FILE",
+    ),
+  );
+  assert.deepEqual(storedContent.unconfirmedItems, [
+    { path: "src/unreadable.ts", reason: "UNREADABLE_FILE" },
+  ]);
+  assert.equal(database.state.mapRoots.get("project-a")?.versionNumber, 0);
+  assert.equal(database.state.mapVersions.size, 0);
+  assert.equal(database.state.mapNodes.size, 0);
+  assert.equal(database.state.mapVersionNodes.size, 0);
+  assert.equal(database.state.mapEdges.size, 0);
+  assert.equal(database.state.evidence.size, 0);
 });
 
 test("confirm reuses canonical MapNodes while appending a new version snapshot", async () => {
@@ -2815,7 +3006,7 @@ test(
       analyzerVersion: "1.0.0",
       analysisMode: "INITIAL",
       baseCommitSha: "commit-a",
-      targetCommitSha: "commit-b",
+      targetCommitSha: "commit-a",
       gitTreeSha: "tree-a",
       analyzedPathCount: 3,
       changeCount: 3,

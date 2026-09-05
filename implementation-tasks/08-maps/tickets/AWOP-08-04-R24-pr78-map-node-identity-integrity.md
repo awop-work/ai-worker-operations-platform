@@ -1,6 +1,6 @@
 # AWOP-08-04-R24: PR #78 MapNode Repository境界とNULL一意性の修正
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2.5人日
 - 種別：PRレビュー追補
@@ -36,11 +36,11 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 
 ## 対象
 
-- [ ] `REPOSITORY_CODE_GRAPH`のMapNodeは非NULL `repository_id`を持ち、`(project_id, repository_id)`のRepository複合Foreign KeyとMapKind整合CHECKで保護する
-- [ ] `IMPACT`のRepository-independent MapNodeはNULL `repository_id`を許容し、Project／MapKind／identityKeyの一意性をNULLでも適用する
-- [ ] Repository-scoped一意性とRepository-independent一意性を別のDB Indexとして成立させ、同じProjectの同じIdentityでNULL行を複数作れないようにする
-- [ ] Migration 18適用済みの既存行を調査し、MapVersionからRepositoryを一意に復元できるCode Graph Nodeはbackfillする。未参照または複数Repositoryにまたがる行は、部分適用せず明示的にfail/rebuild手順を示して停止する
-- [ ] 既存のMapNode Schema／Map関連Integration Fixtureを新しい境界へ追随させ、実DB回帰を追加する
+- [x] `REPOSITORY_CODE_GRAPH`のMapNodeは非NULL `repository_id`を持ち、`(project_id, repository_id)`のRepository複合Foreign KeyとMapKind整合CHECKで保護する
+- [x] `IMPACT`のRepository-independent MapNodeはNULL `repository_id`を許容し、Project／MapKind／identityKeyの一意性をNULLでも適用する
+- [x] Repository-scoped一意性とRepository-independent一意性を別のDB Indexとして成立させ、同じProjectの同じIdentityでNULL行を複数作れないようにする
+- [x] Migration 18適用済みの既存行を調査し、MapVersionからRepositoryを一意に復元できるCode Graph Nodeはbackfillする。未参照または複数Repositoryにまたがる行は、部分適用せず明示的にfail/rebuild手順を示して停止する
+- [x] 既存のMapNode Schema／Map関連Integration Fixtureを新しい境界へ追随させ、実DB回帰を追加する
 
 ## 対象外
 
@@ -52,24 +52,28 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 
 ## 受け入れ条件
 
-- [ ] RCG Nodeの存在しないRepository ID、NULL Repository ID、Impact Nodeの不正なRepository ID、未知MapKindをDBが拒否する
-- [ ] 同一Project／Repositoryの同一RCG identityは重複せず、異なるRepositoryの同一Pathは共存する
-- [ ] 同一ProjectのRepository-independent identityはNULL `repository_id`でも一意で、複数NULL行を作成できない
-- [ ] Migration 18後の既存Code Graph行について、復元可能な行のbackfillと、曖昧／未復元行のtransactional fail/rebuildを実DBで確認する
-- [ ] Prisma Schema、Forward Migration、generated client、既存Map／Conflict Integration Fixtureが同一のRepository／MapKind境界を表す
-- [ ] 実差分がWrite Scope内に限定され、R17の同一Repository再利用・別Repository分離・carry-forwardを回帰させない
-- [ ] Ticket固有のSchema／Migration／DB Integration、対象Unit、`npm run db:validate`、`npm run db:generate`、対象Typecheck／Lint、`git diff --check`が成功する
+- [x] RCG Nodeの存在しないRepository ID、NULL Repository ID、Impact Nodeの不正なRepository ID、未知MapKindをDBが拒否する
+- [x] 同一Project／Repositoryの同一RCG identityは重複せず、異なるRepositoryの同一Pathは共存する
+- [x] 同一ProjectのRepository-independent identityはNULL `repository_id`でも一意で、複数NULL行を作成できない
+- [x] Migration 18後の既存Code Graph行について、復元可能な行のbackfillと、曖昧／未復元行のtransactional fail/rebuildを実DBで確認する
+- [x] Prisma Schema、Forward Migration、generated client、既存Map／Conflict Integration Fixtureが同一のRepository／MapKind境界を表す
+- [x] 実差分がWrite Scope内に限定され、R17の同一Repository再利用・別Repository分離・carry-forwardを回帰させない
+- [x] Ticket固有のSchema／Migration／DB Integration、対象Unit、`npm run db:validate`、`npm run db:generate`、対象Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run db:validate`
-- [ ] `npm run db:generate`
-- [ ] 専用`awop_test` PostgreSQLでForward Migration、backfill、曖昧データのfail/rebuild、RCG／IMPACTの制約、NULL一意性を確認
-- [ ] `tests/integration/awop-08-01-map-migration.test.ts`と新規MapNode Migration回帰
-- [ ] 既存Map／ConflictのDB Fixture回帰
-- [ ] 対象Typecheck／ESLint
-- [ ] `git diff --check`
+- [x] `npm run db:validate`
+- [x] `npm run db:generate`
+- [x] 専用`awop_test` PostgreSQLでForward Migration、backfill、曖昧データのfail/rebuild、RCG／IMPACTの制約、NULL一意性を確認
+- [x] `tests/integration/awop-08-01-map-migration.test.ts`と新規MapNode Migration回帰
+- [x] 既存Map／ConflictのDB Fixture回帰
+- [x] 対象Typecheck／ESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
 Migration 18は変更せず、Forward Migrationで修正する。Prismaの通常のnullable複合uniqueだけに依存せず、非NULLのRepository-scoped indexとNULL用のpartial unique（またはPostgreSQLの`NULLS NOT DISTINCT`相当）を明示する。Code GraphとImpactのMapKind／Repository関係は既存の二値MapKindを維持し、既存データの復元不能状態を黙って採用しない。
+
+## Coordinator受入記録（2026-09-05）
+
+Workerの実差分、Summary、Write Scopeを確認した。専用`awop_test` PostgreSQLで新規Migration回帰を実行し、4件すべて成功（正常backfill、曖昧／未参照行のMigration failとpartial backfillなし、FK／MapKind／NULL一意性、Migration 18非変更）を確認した。R24のDB Gate未実行というWorker未確認事項は解消済みである。

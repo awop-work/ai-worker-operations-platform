@@ -474,7 +474,12 @@ function validateEvidenceAndCoverage(
 
   const unconfirmedPaths = new Set<string>();
   for (const item of unconfirmedItems) {
-    if (unconfirmedPaths.has(item.path) || nodePaths.has(item.path)) {
+    const node = nodesByPath.get(item.path);
+    if (
+      unconfirmedPaths.has(item.path) ||
+      (node !== undefined &&
+        (node.nodeKind !== "FILE" || node.entryKind !== "FILE"))
+    ) {
       return fail("unconfirmedItems.path");
     }
     unconfirmedPaths.add(item.path);
@@ -511,7 +516,7 @@ function validateEvidenceAndCoverage(
 
   const expectedCounts = {
     analyzedPathCount: analysisScope.paths.length,
-    changeCount: nodes.length + unconfirmedItems.length,
+    changeCount: representedPaths.size,
     unsupportedFormatCount: unsupportedFormats.length,
     unconfirmedItemCount: unconfirmedItems.length,
   };
