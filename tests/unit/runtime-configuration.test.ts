@@ -13,6 +13,14 @@ const runnerEntry = fileURLToPath(
   new URL("../../src/local-runner/main.js", import.meta.url),
 );
 
+const disabledRunnerStartupReport = {
+  service: "local-runner",
+  status: "DISABLED",
+  taskReceipt: "DISABLED",
+  releaseStatus: "RELEASE_BLOCKER",
+  reason: "production-wire-unavailable",
+} as const;
+
 test("HTTP originを正規化する", () => {
   assert.equal(
     readHttpOrigin(
@@ -67,7 +75,7 @@ test("想定外のErrorに含まれる値を安全なMessageへ変換する", ()
   );
 });
 
-test("Runnerは設定不足時に値を出さず終了する", () => {
+test("RunnerはProduction wire未構成時に安全停止する", () => {
   const result = spawnSync(process.execPath, [runnerEntry], {
     encoding: "utf8",
     env: {},
@@ -75,10 +83,13 @@ test("Runnerは設定不足時に値を出さず終了する", () => {
 
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
-  assert.match(result.stderr, /CONTROL_SERVER_URL/);
+  assert.deepEqual(
+    JSON.parse(result.stderr.trim()),
+    disabledRunnerStartupReport,
+  );
 });
 
-test("Runnerは不正設定の値を標準出力と標準Errorへ出さない", () => {
+test("Runnerは未構成wireの安全停止結果へ設定値を出さない", () => {
   const secret = "runner-synthetic-secret";
   const result = spawnSync(process.execPath, [runnerEntry], {
     encoding: "utf8",
@@ -89,25 +100,24 @@ test("Runnerは不正設定の値を標準出力と標準Errorへ出さない", 
 
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
-  assert.equal(
-    result.stderr,
-    "Invalid URL configuration: CONTROL_SERVER_URL\n",
+  assert.deepEqual(
+    JSON.parse(result.stderr.trim()),
+    disabledRunnerStartupReport,
   );
   assert.doesNotMatch(result.stdout, new RegExp(secret));
   assert.doesNotMatch(result.stderr, new RegExp(secret));
 });
 
-test("Runnerは共有Health型のJSONを出力する", () => {
+test("Runnerはwire未構成時に通常Healthではなく安全停止JSONを出力する", () => {
   const result = spawnSync(process.execPath, [runnerEntry], {
     encoding: "utf8",
     env: { CONTROL_SERVER_URL: "http://127.0.0.1:3000" },
   });
 
-  assert.equal(result.status, 0);
-  assert.equal(result.stderr, "");
-  assert.deepEqual(JSON.parse(result.stdout), {
-    schemaVersion: 1,
-    service: "local-runner",
-    status: "ok",
-  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.deepEqual(
+    JSON.parse(result.stderr.trim()),
+    disabledRunnerStartupReport,
+  );
 });
