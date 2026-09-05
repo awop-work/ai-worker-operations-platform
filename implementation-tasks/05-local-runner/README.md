@@ -22,7 +22,7 @@
 
 ### AWOP-05-09 再開状態（2026-09-06）
 
-利用者指示により、停止していたAWOP-05-09を再開する。C0の旧Summaryはあるが現mainにWrite Scopeの実装がないため、C0を再確認対象としてC0→C1→C2→C3の順で進める。現在は親とC0を`IN_PROGRESS`、C1〜C3を`BACKLOG`とし、各子Ticketの受入後に次の依存子を`READY`へ昇格する。
+利用者指示により、停止していたAWOP-05-09を再開する。C0／C1は専用Branch上の実差分・Acceptance Criteria・局所Validationを確認して`DONE`、C2／C3は依存順の`BACKLOG`とする。C2の依存を確認後、親を`IN_PROGRESS`のままC2を`READY`へ昇格し、受入後にC3を`READY`へ昇格する。
 
 ### AWOP-05-01 分割済み子チケット
 
