@@ -7,6 +7,7 @@ import {
   RUNNER_LEASE_RENEWAL_FAILURE_MS,
   RunnerHeartbeatLease,
   type RunnerHeartbeatLeaseClock,
+  type RunnerHeartbeatLeaseLossReason,
   type RunnerHeartbeatLeaseTimer,
   type RunnerHeartbeatLeaseTransport,
 } from "@/src/local-runner/heartbeat-lease.js";
@@ -18,6 +19,7 @@ import {
 } from "@/src/shared/contracts.js";
 import type {
   RunnerSession,
+  RunnerTransportLease,
   RunnerTransportLeaseInput,
 } from "@/src/local-runner/transport-session.js";
 
@@ -250,7 +252,10 @@ test("keeps the Lease through 10-50 seconds of renewal failures and loses it at 
   const controller = new RunnerHeartbeatLease({
     transport,
     clock,
-    onLeaseLost: (_lease, reason) => losses.push(reason),
+    onLeaseLost: (
+      _lease: RunnerTransportLease,
+      reason: RunnerHeartbeatLeaseLossReason,
+    ) => losses.push(reason),
   });
 
   controller.start();
@@ -277,7 +282,10 @@ test("a successful renewal resets the continuous failure window", async () => {
   const controller = new RunnerHeartbeatLease({
     transport,
     clock,
-    onLeaseLost: (_lease, reason) => losses.push(reason),
+    onLeaseLost: (
+      _lease: RunnerTransportLease,
+      reason: RunnerHeartbeatLeaseLossReason,
+    ) => losses.push(reason),
   });
 
   controller.start();
