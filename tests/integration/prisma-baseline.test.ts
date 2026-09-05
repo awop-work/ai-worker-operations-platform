@@ -127,6 +127,12 @@ type TableMigrationOperation =
       definition: string;
     }
   | {
+      kind: "setNotNull";
+      offset: number;
+      tableName: string;
+      columnName: string;
+    }
+  | {
       kind: "drop";
       offset: number;
       tableName: string;
@@ -168,6 +174,22 @@ function extractTableMigrationOperations(sql: string): TableMigrationOperation[]
     });
   }
 
+  for (const match of sql.matchAll(
+    /ALTER TABLE\s+"([^"]+)"\s+ALTER COLUMN\s+"([^"]+)"\s+SET NOT NULL\b/gi,
+  )) {
+    const [, tableName, columnName] = match;
+    assert.ok(
+      tableName !== undefined && columnName !== undefined,
+    );
+    assert.ok(match.index !== undefined);
+    operations.push({
+      kind: "setNotNull",
+      offset: match.index,
+      tableName,
+      columnName,
+    });
+  }
+
   for (const match of sql.matchAll(/DROP TABLE\s+"([^"]+)"\s*;/gi)) {
     const [, tableName] = match;
     assert.ok(tableName !== undefined);
@@ -194,6 +216,26 @@ function applyTableMigration(
         `duplicate forward CREATE TABLE: ${operation.tableName}`,
       );
       tables.set(operation.tableName, operation.table);
+      continue;
+    }
+
+    if (operation.kind === "setNotNull") {
+      const table = tables.get(operation.tableName);
+      assert.ok(
+        table,
+        `ALTER COLUMN targets an unknown table: ${operation.tableName}`,
+      );
+      const definition = table.columns.get(operation.columnName);
+      assert.ok(
+        definition,
+        `ALTER COLUMN targets an unknown column: ${operation.tableName}.${operation.columnName}`,
+      );
+      assert.doesNotMatch(
+        definition,
+        /\bNOT NULL\b/i,
+        `forward ALTER COLUMN SET NOT NULL duplicates a NOT NULL column: ${operation.tableName}.${operation.columnName}`,
+      );
+      table.columns.set(operation.columnName, `${definition} NOT NULL`);
       continue;
     }
 
@@ -247,11 +289,26 @@ function extractCreateIndexNames(sql: string): Set<string> {
 }
 
 function extractForeignKeyStatements(sql: string): Set<string> {
-  return new Set(
-    [...sql.matchAll(/^ALTER TABLE "[^"]+"\s+ADD CONSTRAINT[^;]+FOREIGN KEY[^;]+;/gm)].map(
-      ([statement]) => normalizeSql(statement),
-    ),
-  );
+  const statements = new Set<string>();
+
+  for (const match of sql.matchAll(
+    /ALTER TABLE\s+"([^"]+)"\s+([\s\S]*?);/gi,
+  )) {
+    const [, tableName, body] = match;
+    assert.ok(tableName !== undefined && body !== undefined);
+
+    for (const constraintMatch of body.matchAll(
+      /(?:^|,\s*)ADD CONSTRAINT\s+([\s\S]*?\bFOREIGN KEY\b[\s\S]*?)(?=,\s*ADD CONSTRAINT\b|$)/gi,
+    )) {
+      const [, constraint] = constraintMatch;
+      assert.ok(constraint !== undefined);
+      statements.add(
+        normalizeSql(`ALTER TABLE "${tableName}" ADD CONSTRAINT ${constraint};`),
+      );
+    }
+  }
+
+  return statements;
 }
 
 function findForwardMigrationPaths(): string[] {

@@ -248,6 +248,7 @@ before(async () => {
         data: {
           mapNodeId: task.mapNodeId,
           projectId,
+          repositoryId: task.repositoryId,
           mapKind: "REPOSITORY_CODE_GRAPH",
           nodeKind: "FILE",
           identityKey: `file:${task.path}`,

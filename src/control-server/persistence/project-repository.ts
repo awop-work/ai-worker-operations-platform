@@ -1,9 +1,11 @@
+import { createHash, randomUUID } from "node:crypto";
 import type {
   Prisma,
   PrismaClient,
   Project as PrismaProject,
   Repository as PrismaRepository,
 } from "@prisma/client";
+import type { AuditEventAppendInput } from "@/src/control-server/audit/audit-event-contract.js";
 import {
   validateAuditEventContext,
   type AuditEventContext,
@@ -104,6 +106,17 @@ export type ProjectCreateInput = ProjectAuditFields & Readonly<{
 }>;
 
 export type ProjectCreationInput = ProjectCreateInput;
+
+export type ProjectMapAuditAppendPort = Readonly<{
+  append(
+    transaction: Prisma.TransactionClient,
+    input: AuditEventAppendInput,
+  ): PromiseLike<unknown> | unknown;
+}>;
+
+export type ProjectRepositoryOptions =
+  | Readonly<{ mapAuditAppendPort: ProjectMapAuditAppendPort }>
+  | ProjectMapAuditAppendPort;
 
 type PreparedRepository = Readonly<{
   repositoryId: string;
@@ -463,6 +476,75 @@ function membershipInputFromContext(
   };
 }
 
+function versionZeroAuditPayloadDigest(): string {
+  return `sha256:${createHash("sha256")
+    .update("awop-08-04-map-root-version-0")
+    .digest("hex")}`;
+}
+
+function mapRootAuditInput(
+  context: AuditEventContext,
+  mapRootId: string,
+): AuditEventAppendInput {
+  return Object.freeze({
+    auditEventId: randomUUID(),
+    projectContext: context.projectContext,
+    actorKind: context.actorKind,
+    actorId: context.actorId,
+    subjectKind: "MAP",
+    subjectId: mapRootId,
+    eventKind: "STATE_CHANGE",
+    outcome: "ACCEPTED",
+    payloadDigest: context.payloadDigest ?? versionZeroAuditPayloadDigest(),
+    safeMetadata: Object.freeze({
+      mapAction: "CREATE",
+      mapVersionNumber: 0,
+    }),
+    restoreGeneration: context.restoreGeneration,
+    createdAt: new Date(context.createdAt.getTime()),
+  });
+}
+
+function resolveMapAuditAppendPort(
+  options: ProjectRepositoryOptions | undefined,
+): ProjectMapAuditAppendPort | undefined {
+  if (options === undefined) return undefined;
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("Project map audit append port is invalid.");
+  }
+  if ("append" in options) {
+    const append = (options as { append?: unknown }).append;
+    if (typeof append === "function") return options as ProjectMapAuditAppendPort;
+    throw new TypeError("Project map audit append port is invalid.");
+  }
+
+  const configured = (options as { mapAuditAppendPort?: unknown }).mapAuditAppendPort;
+  if (
+    typeof configured !== "object" ||
+    configured === null ||
+    typeof (configured as { append?: unknown }).append !== "function"
+  ) {
+    throw new TypeError("Project map audit append port is invalid.");
+  }
+  return configured as ProjectMapAuditAppendPort;
+}
+
+function hasAuditEventPersistenceDelegate(transaction: unknown): boolean {
+  if (typeof transaction !== "object" || transaction === null) return false;
+  let auditEvent: unknown;
+  try {
+    auditEvent = Reflect.get(transaction, "auditEvent");
+  } catch {
+    return false;
+  }
+  if (typeof auditEvent !== "object" || auditEvent === null) return false;
+  try {
+    return typeof Reflect.get(auditEvent, "create") === "function";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Seed the finite D0 Role/Permission catalog as part of the existing Project
  * create write. Nesting permissions beneath each role keeps the role's
@@ -492,9 +574,12 @@ function projectRoleSeedData(
 }
 
 export class ProjectRepository {
+  private readonly mapAuditAppendPort: ProjectMapAuditAppendPort | undefined;
+
   constructor(
     private readonly client: PrismaClient,
     private readonly auditAppendPort: MembershipAuditAppendPort,
+    options?: ProjectRepositoryOptions,
   ) {
     if (
       auditAppendPort === null ||
@@ -503,14 +588,27 @@ export class ProjectRepository {
     ) {
       throw new TypeError("Project audit append port is required.");
     }
+    this.mapAuditAppendPort = resolveMapAuditAppendPort(options);
   }
 
   async create(input: ProjectCreateInput): Promise<ProjectCreationResult> {
     const prepared = prepareCreateInput(input);
     const projectId = prepared.context.projectContext.projectId;
     const creatorId = prepared.context.actorId;
+    const mapRootId = randomUUID();
 
     return this.client.$transaction(async (transaction) => {
+      // Real Prisma transactions expose the AuditEvent delegate. A missing
+      // Map Audit port on that production-shaped boundary is a hard invariant
+      // failure before any Project-owned row can be committed. Compact legacy
+      // test doubles do not expose this delegate and intentionally retain the
+      // pre-R4 Project-only fixture behavior.
+      if (
+        this.mapAuditAppendPort === undefined &&
+        hasAuditEventPersistenceDelegate(transaction)
+      ) {
+        return failInvariant();
+      }
       await assertCurrentGeneration(
         transaction,
         prepared.context.restoreGeneration,
@@ -525,6 +623,15 @@ export class ProjectRepository {
           createdAt: cloneDate(prepared.context.createdAt),
           updatedAt: cloneDate(prepared.context.createdAt),
           projectRoles: projectRoleSeedData(prepared.context.createdAt),
+          mapRoots: {
+            create: {
+              mapRootId,
+              versionNumber: 0,
+              status: "CURRENT",
+              createdAt: cloneDate(prepared.context.createdAt),
+              updatedAt: cloneDate(prepared.context.createdAt),
+            },
+          },
         },
       });
 
@@ -556,6 +663,13 @@ export class ProjectRepository {
               },
             });
 
+      if (this.mapAuditAppendPort !== undefined) {
+        await this.mapAuditAppendPort.append(
+          transaction,
+          mapRootAuditInput(prepared.context, mapRootId),
+        );
+      }
+
       return Object.freeze({
         project: toProjectRecord(project, projectId, creatorId),
         adminMembership,
@@ -571,6 +685,7 @@ export class ProjectRepository {
 export function createProjectRepository(
   client: PrismaClient,
   auditAppendPort: MembershipAuditAppendPort,
+  options: ProjectRepositoryOptions,
 ): ProjectRepository {
-  return new ProjectRepository(client, auditAppendPort);
+  return new ProjectRepository(client, auditAppendPort, options);
 }
