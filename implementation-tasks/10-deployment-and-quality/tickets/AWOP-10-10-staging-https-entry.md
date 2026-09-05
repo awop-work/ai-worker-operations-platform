@@ -1,6 +1,6 @@
 # AWOP-10-10: Staging基盤とHTTPS入口
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1

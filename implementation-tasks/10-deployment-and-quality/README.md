@@ -27,7 +27,7 @@
 
 | 親 | 子 | 人日 | 子の依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | READY |
+| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | DONE |
 | AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | BACKLOG |
 
 ## 継続的Repository衛生
