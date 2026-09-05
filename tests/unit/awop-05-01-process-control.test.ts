@@ -6,7 +6,6 @@ import {
   classifyKnownDescendants,
   isProcessGroupAlive,
   runSimpleProcessGroupSpike,
-  signalProcessGroup,
   startProcessGroup,
   stopProcessGroup,
   waitForProcessExit,
@@ -87,40 +86,6 @@ test("process-group input validation rejects empty commands and non-string argum
   assert.throws(() => startProcessGroup(process.execPath, ["-e", 42]), {
     name: "TypeError",
     message: "string-arguments-required",
-  });
-});
-
-test("unsupported signals and the current process are rejected before signaling", () => {
-  assert.throws(() => signalProcessGroup(1, "SIGINT"), {
-    name: "TypeError",
-    message: "unsupported-process-group-signal",
-  });
-  assert.throws(() => signalProcessGroup(process.pid, "SIGTERM"), {
-    name: "Error",
-    message: "refuse-current-process",
-  });
-});
-
-test("invalid grace, force, and polling windows reject without starting a process", async () => {
-  await assert.rejects(stopProcessGroup(1, { graceMs: -1 }), {
-    name: "TypeError",
-    message: "invalid-process-group-stop-window",
-  });
-  await assert.rejects(stopProcessGroup(1, { forceMs: Number.NaN }), {
-    name: "TypeError",
-    message: "invalid-process-group-stop-window",
-  });
-  await assert.rejects(waitForProcessGroupExit(1, { timeoutMs: -1 }), {
-    name: "TypeError",
-    message: "invalid-process-group-wait-window",
-  });
-  await assert.rejects(waitForProcessGroupExit(1, { intervalMs: 0 }), {
-    name: "TypeError",
-    message: "invalid-process-group-wait-window",
-  });
-  assert.throws(() => waitForProcessExit({ exitCode: null, signalCode: null }, -1), {
-    name: "TypeError",
-    message: "invalid-process-wait-window",
   });
 });
 

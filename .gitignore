@@ -17,5 +17,10 @@ next-env.d.ts
 # Local development agent coordination state
 implementation-tasks/runtime
 
+# Legacy root coordination artifacts (current state lives under implementation-tasks/runtime)
+/runtime/state.json
+/state.json
+/session.json
+
 # Operating system files
 .DS_Store

@@ -31,11 +31,13 @@
     "scripts/agents/coordination.ts",
     "scripts/agents/launcher.ts",
     "scripts/agents/worker-host.ts",
+    "scripts/agents/macos-d3-host-runner.ts",
     "scripts/agents/agent-entry.ts",
     "scripts/agents/agent-cli.ts",
     "tests/unit/agent-launcher.test.ts",
     "tests/unit/agent-coordination-status.test.ts",
-    "tests/unit/agent-report-handoff.test.ts"
+    "tests/unit/agent-report-handoff.test.ts",
+    "tests/unit/agent-macos-d3-host-runner/**/*.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
