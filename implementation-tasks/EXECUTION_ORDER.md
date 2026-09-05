@@ -46,7 +46,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### W10-F PR #78再レビュー追補の着手順
 
-`AWOP-08-04-R17`（Repository別Canonical Node境界）→`AWOP-08-04-R18`（Runner Evidence／INITIAL coverage不変性）→`AWOP-08-04-R19`（CLAIMED後のDraft review lifecycle）→`AWOP-08-04-R20`（MapNode Schema契約Fixture追随）→`AWOP-08-04-R21`（INITIAL coverage validator分割回帰）→`[AWOP-08-04-R22（INITIAL commit同一性／空Repository）→AWOP-08-04-R23（unreadable File Node）→AWOP-08-04-R26（Local Runner transport）]` ∥ `AWOP-08-04-R24（MapNode identity integrity）` ∥ `AWOP-08-04-R25（lifecycle Fixture追随）`を、同じPR #78専用Group Branch上で進める。R22／R24は依存、Gate、Write Scopeを確認して並行開始し、R23はR22受入後、R25はR22受入後、R26はR23受入後に開始する。各TicketのCoordinator受入、実差分、局所Validation確認後に次TicketをREADYへ昇格する。R22〜R26の受入、PR Head更新後CI、main統合後の親AC-09再確認まで、AWOP-08-04親Ticketは`IN_PROGRESS`とする。
+`AWOP-08-04-R17`（Repository別Canonical Node境界）→`AWOP-08-04-R18`（Runner Evidence／INITIAL coverage不変性）→`AWOP-08-04-R19`（CLAIMED後のDraft review lifecycle）→`AWOP-08-04-R20`（MapNode Schema契約Fixture追随）→`AWOP-08-04-R21`（INITIAL coverage validator分割回帰）→`[AWOP-08-04-R22（INITIAL commit同一性／空Repository）→AWOP-08-04-R23（unreadable File Node）→AWOP-08-04-R26（Local Runner transport）]` ∥ `AWOP-08-04-R24（MapNode identity integrity）` ∥ `AWOP-08-04-R25（lifecycle Fixture追随）`を、同じPR #78専用Group Branch上で進める。R22／R24は依存、Gate、Write Scopeを確認して並行開始し、R23はR22受入後、R25はR22受入後、R26はR23受入後に開始する。各TicketのCoordinator受入、実差分、局所Validation確認後に次TicketをREADYへ昇格する。R22〜R26の受入とPR Head更新後CIは完了しており、main統合後の親AC-09再確認まで、AWOP-08-04親Ticketは`IN_PROGRESS`とする。
 
 R17は専用PostgreSQL DB Gate、Migration replay、対象Validationを確認して`DONE`とした。R18はINITIAL Evidence／coverage不変性、Draft構造不変性、専用PostgreSQL DB Gate、回帰Validationを確認して`DONE`とした。R19はR18の受入とWrite Scope非重複を確認してDispatchし、controlled-clock／専用PostgreSQL TTL lifecycle Gateと対象Validationを確認して`DONE`とした。
 
