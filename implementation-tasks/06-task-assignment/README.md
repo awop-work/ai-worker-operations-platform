@@ -31,6 +31,12 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-06-01-I1 | [Project／Task／Runner Eligibility統合試験](./tickets/AWOP-06-01-I1-eligibility-integration.md) | 1 | C0、C1、07-03、08-03、02-03、05-05 | DONE |
 
+### AWOP-06-01 PR #83 CI修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-01-C0-F1 | [PR #83 C0 Eligibility Test型整合追補](./tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md) | 0.5 | AWOP-06-01-C0 | BACKLOG |
+
 ## 推奨順
 
 1. IP-08AのAWOP-08-01からAWOP-08-03でFile Map入力を作る。
