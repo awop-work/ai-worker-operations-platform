@@ -28,7 +28,6 @@ import type {
 } from "./process-group.js";
 import {
   assertResourceLimitGate,
-  startResourceLimitedProcessGroup,
   stopResourceLimitedProcessGroup,
   type ResourceLimitGate,
 } from "./resource-limits.js";
@@ -61,6 +60,7 @@ export type TaskExecutionDisableReason =
   | "task-not-running"
   | "task-canceled-before-start"
   | "worktree-boundary-unavailable"
+  | "owner-policy-unavailable"
   | "process-isolation-unavailable"
   | "credential-environment-unavailable"
   | "egress-policy-unavailable"
@@ -87,6 +87,7 @@ export type TaskExecutionOsBoundary = Readonly<{
   descendantBoundary: "INHERIT";
   assertValid: () => void;
   assertTaskStartAllowed: (context: TaskExecutionOsBoundaryContext) => void;
+  start: (request: TaskExecutionOsBoundaryStartRequest) => ProcessGroupChild;
   inheritForDescendant: (
     context: TaskExecutionOsBoundaryContext,
   ) => TaskExecutionOsBoundary;
@@ -100,6 +101,18 @@ export type TaskExecutionOsBoundaryContext = Readonly<{
   stopCapability: ProcessGroupStopCapability;
 }>;
 
+/** The host-owned operation that creates the Task process. */
+export type TaskExecutionOsBoundaryStartRequest = Readonly<{
+  context: TaskExecutionOsBoundaryContext;
+  command: string;
+  args: readonly string[];
+  resourceGate: ResourceLimitGate;
+  options: Readonly<{
+    isolation: TaskProcessIsolationPolicy;
+    stdio: "ignore";
+  }>;
+}>;
+
 /**
  * The task message accepted by the common execution boundary. All fields are
  * unknown at this edge so callers cannot skip the existing policy validators.
@@ -111,9 +124,29 @@ export type TaskExecutionInput = Readonly<{
   args?: readonly unknown[];
   executionScope: unknown;
   worktree: unknown;
+}>;
+
+/**
+ * The only data a trusted host may use to resolve Runner Owner policy. No raw
+ * Task fields, environment values, or egress rules cross this port.
+ */
+export type TaskExecutionOwnerPolicyRequest = Readonly<{
+  taskId: TaskId;
+  kind: TaskExecutionKind;
+  repositoryId: string;
+}>;
+
+/** Policy material is supplied by the trusted Runner Owner composition. */
+export type TaskExecutionOwnerPolicy = Readonly<{
   sourceEnvironment: unknown;
-  allowedEnvironmentKeys?: readonly unknown[];
+  allowedEnvironmentKeys: readonly unknown[];
   egressPolicy: unknown;
+}>;
+
+export type TaskExecutionOwnerPolicyResolver = Readonly<{
+  resolve: (
+    request: TaskExecutionOwnerPolicyRequest,
+  ) => unknown;
 }>;
 
 /** Runner-wide capabilities supplied by the trusted host composition. */
@@ -121,6 +154,7 @@ export type TaskExecutionBoundaryOptions = Readonly<{
   resourceGate?: unknown;
   osBoundary?: unknown;
   stopCapability?: unknown;
+  ownerPolicyResolver?: unknown;
   runnerAvailability?: unknown;
   executionSlotsQueue?: unknown;
 }>;
@@ -153,10 +187,8 @@ type ParsedTaskInput = Readonly<{
   command: string;
   args: readonly string[];
   executionScope: unknown;
+  repositoryId: string;
   worktree: unknown;
-  sourceEnvironment: unknown;
-  allowedEnvironmentKeys?: unknown;
-  egressPolicy: unknown;
 }>;
 
 type PreparedTask = Readonly<{
@@ -169,6 +201,8 @@ type PreparedTask = Readonly<{
   egressPolicy: EgressPolicy;
   resourceGate: ResourceLimitGate;
   stopCapability: ProcessGroupStopCapability;
+  osBoundary: TaskExecutionOsBoundary;
+  osContext: TaskExecutionOsBoundaryContext;
   executionSlotsQueue: TaskExecutionSlotsQueue;
 }>;
 
@@ -207,9 +241,6 @@ const TASK_INPUT_FIELDS = new Set([
   "args",
   "executionScope",
   "worktree",
-  "sourceEnvironment",
-  "allowedEnvironmentKeys",
-  "egressPolicy",
 ]);
 
 // Task IDs are opaque shared identifiers, but a result must never echo a
@@ -239,6 +270,7 @@ const SAFE_TASK_RESULT_REASONS = new Set([
   "worktree-boundary-unavailable",
   "process-isolation-unavailable",
   "credential-environment-unavailable",
+  "owner-policy-unavailable",
   "egress-policy-unavailable",
   "resource-gate-unavailable",
   "resource-gate-disabled",
@@ -251,6 +283,11 @@ const SAFE_TASK_RESULT_REASONS = new Set([
   "process-start-rejected",
   "process-group-not-contained",
   "process-group-stop-failed",
+]);
+
+const PROVIDER_CREDENTIAL_KEYS = new Set([
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
 ]);
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -330,6 +367,20 @@ function parseTaskIdentity(value: unknown): TaskId {
   return taskId;
 }
 
+function parseRepositoryIdentity(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    /\s|[\u0000-\u001f\u007f]/u.test(value) ||
+    !SAFE_RESULT_TASK_ID.test(value)
+  ) {
+    throw new TypeError("task-input-invalid");
+  }
+  return value;
+}
+
 function parseCommand(value: unknown): string {
   if (typeof value !== "string" || value.length === 0 || value.includes("\u0000")) {
     throw new TypeError("task-input-invalid");
@@ -356,6 +407,7 @@ function assertExecutionScopeIdentity(
 
   const scopeTaskId = parseTaskIdentity(readRequired(value, "taskId"));
   if (scopeTaskId !== taskId) throw new TypeError("task-input-invalid");
+  parseRepositoryIdentity(readRequired(value, "repositoryId"));
 
   const record = readOptional(value, "record");
   if (record === undefined) return;
@@ -364,6 +416,14 @@ function assertExecutionScopeIdentity(
     const recordTaskId = parseTaskIdentity(readRequired(record, "taskId"));
     if (recordTaskId !== taskId) throw new TypeError("task-input-invalid");
   }
+  if (Object.prototype.hasOwnProperty.call(record, "repositoryId")) {
+    const recordRepositoryId = parseRepositoryIdentity(
+      readRequired(record, "repositoryId"),
+    );
+    if (recordRepositoryId !== parseRepositoryIdentity(readRequired(value, "repositoryId"))) {
+      throw new TypeError("task-input-invalid");
+    }
+  }
 }
 
 function parseTaskInput(value: unknown): ParsedTaskInput {
@@ -371,16 +431,17 @@ function parseTaskInput(value: unknown): ParsedTaskInput {
   const taskId = parseTaskIdentity(readRequired(record, "taskId"));
   const executionScope = readRequired(record, "executionScope");
   assertExecutionScopeIdentity(taskId, executionScope);
+  const repositoryId = parseRepositoryIdentity(
+    readRequired(executionScope, "repositoryId"),
+  );
   return Object.freeze({
     taskId,
     kind: parseTaskKind(readRequired(record, "kind")),
     command: parseCommand(readRequired(record, "command")),
     args: parseArguments(readOptional(record, "args")),
     executionScope,
+    repositoryId,
     worktree: readRequired(record, "worktree"),
-    sourceEnvironment: readRequired(record, "sourceEnvironment"),
-    allowedEnvironmentKeys: readOptional(record, "allowedEnvironmentKeys"),
-    egressPolicy: readRequired(record, "egressPolicy"),
   });
 }
 
@@ -513,6 +574,17 @@ function waitForChildCompletion(child: ProcessGroupChild): Promise<void> {
   });
 }
 
+function isStartedProcessGroupChild(value: unknown): value is ProcessGroupChild {
+  return (
+    isRecord(value) &&
+    typeof value.pid === "number" &&
+    Number.isSafeInteger(value.pid) &&
+    value.pid > 0 &&
+    typeof value.once === "function" &&
+    typeof value.removeListener === "function"
+  );
+}
+
 function isTaskExecutionOsBoundary(
   value: unknown,
 ): value is TaskExecutionOsBoundary {
@@ -526,6 +598,7 @@ function isTaskExecutionOsBoundary(
     value.descendantBoundary !== "INHERIT" ||
     typeof value.assertValid !== "function" ||
     typeof value.assertTaskStartAllowed !== "function" ||
+    typeof value.start !== "function" ||
     typeof value.inheritForDescendant !== "function"
   ) {
     return false;
@@ -593,6 +666,59 @@ function expectedEgressChannel(kind: TaskExecutionKind): EgressChannel {
   return kind === "AI_CLI" ? "provider" : "repository";
 }
 
+function isOwnerPolicyResolver(
+  value: unknown,
+): value is TaskExecutionOwnerPolicyResolver {
+  return isRecord(value) && typeof value.resolve === "function";
+}
+
+function readOwnerPolicy(value: unknown): TaskExecutionOwnerPolicy {
+  if (!isPlainRecord(value)) throw new TypeError("owner-policy-unavailable");
+  const fields = Reflect.ownKeys(value);
+  const allowedFields = new Set([
+    "sourceEnvironment",
+    "allowedEnvironmentKeys",
+    "egressPolicy",
+  ]);
+  for (const field of fields) {
+    if (typeof field !== "string" || !allowedFields.has(field)) {
+      throw new TypeError("owner-policy-unavailable");
+    }
+  }
+  const sourceEnvironment = readRequired(value, "sourceEnvironment");
+  const allowedEnvironmentKeys = readRequired(value, "allowedEnvironmentKeys");
+  if (!Array.isArray(allowedEnvironmentKeys)) {
+    throw new TypeError("owner-policy-unavailable");
+  }
+  const egressPolicy = readRequired(value, "egressPolicy");
+  return Object.freeze({
+    sourceEnvironment,
+    allowedEnvironmentKeys: Object.freeze([...allowedEnvironmentKeys]),
+    egressPolicy,
+  });
+}
+
+function resolveOwnerPolicy(
+  resolver: unknown,
+  request: TaskExecutionOwnerPolicyRequest,
+): TaskExecutionOwnerPolicy {
+  if (!isOwnerPolicyResolver(resolver)) {
+    throw new TypeError("owner-policy-unavailable");
+  }
+  const resolved = resolver.resolve(Object.freeze(request));
+  return readOwnerPolicy(resolved);
+}
+
+function isProviderCredentialKey(value: string): boolean {
+  return PROVIDER_CREDENTIAL_KEYS.has(value.toUpperCase());
+}
+
+function hasProviderCredentialInEnvironment(
+  environment: TaskProcessIsolationPolicy["environment"],
+): boolean {
+  return Object.keys(environment).some(isProviderCredentialKey);
+}
+
 function processIsolationFailureReason(
   error: unknown,
 ): "worktree-boundary-unavailable" | "credential-environment-unavailable" | "process-isolation-unavailable" {
@@ -618,6 +744,7 @@ export class TaskExecutionBoundary {
   private readonly resourceGate: unknown;
   private readonly osBoundary: unknown;
   private readonly stopCapability: unknown;
+  private readonly ownerPolicyResolver: unknown;
   private readonly runnerAvailability: unknown;
   private readonly executionSlotsQueue: unknown;
   private readonly activeTasks = new Map<string, ActiveTask>();
@@ -628,12 +755,14 @@ export class TaskExecutionBoundary {
       this.resourceGate = options.resourceGate;
       this.osBoundary = options.osBoundary;
       this.stopCapability = options.stopCapability;
+      this.ownerPolicyResolver = options.ownerPolicyResolver;
       this.runnerAvailability = options.runnerAvailability;
       this.executionSlotsQueue = options.executionSlotsQueue;
     } else {
       this.resourceGate = undefined;
       this.osBoundary = undefined;
       this.stopCapability = undefined;
+      this.ownerPolicyResolver = undefined;
       this.runnerAvailability = undefined;
       this.executionSlotsQueue = undefined;
     }
@@ -797,6 +926,24 @@ export class TaskExecutionBoundary {
       };
     }
 
+    let ownerPolicy: TaskExecutionOwnerPolicy;
+    try {
+      ownerPolicy = resolveOwnerPolicy(this.ownerPolicyResolver, {
+        taskId: parsed.taskId,
+        kind: parsed.kind,
+        repositoryId: parsed.repositoryId,
+      });
+    } catch {
+      return {
+        ready: false,
+        result: makeDisabledResult(
+          parsed.taskId,
+          parsed.kind,
+          "owner-policy-unavailable",
+        ),
+      };
+    }
+
     let isolation: TaskProcessIsolationPolicy;
     try {
       assertTaskWorktreeExecutionBoundary(parsed.worktree);
@@ -812,10 +959,8 @@ export class TaskExecutionBoundary {
       }
       isolation = createTaskProcessIsolationPolicy({
         worktree: parsed.worktree,
-        sourceEnvironment: parsed.sourceEnvironment,
-        ...(parsed.allowedEnvironmentKeys === undefined
-          ? {}
-          : { allowedEnvironmentKeys: parsed.allowedEnvironmentKeys }),
+        sourceEnvironment: ownerPolicy.sourceEnvironment,
+        allowedEnvironmentKeys: ownerPolicy.allowedEnvironmentKeys,
       });
       assertTaskProcessIsolationPolicy(isolation);
       isolation.assertValid();
@@ -829,11 +974,24 @@ export class TaskExecutionBoundary {
         ),
       };
     }
+    if (
+      parsed.kind === "REPOSITORY_COMMAND" &&
+      hasProviderCredentialInEnvironment(isolation.environment)
+    ) {
+      return {
+        ready: false,
+        result: makeDisabledResult(
+          parsed.taskId,
+          parsed.kind,
+          "credential-environment-unavailable",
+        ),
+      };
+    }
 
     try {
-      assertEgressPolicy(parsed.egressPolicy);
-      parsed.egressPolicy.assertValid();
-      if (parsed.egressPolicy.channel !== expectedEgressChannel(parsed.kind)) {
+      assertEgressPolicy(ownerPolicy.egressPolicy);
+      ownerPolicy.egressPolicy.assertValid();
+      if (ownerPolicy.egressPolicy.channel !== expectedEgressChannel(parsed.kind)) {
         return {
           ready: false,
           result: makeDisabledResult(
@@ -843,8 +1001,8 @@ export class TaskExecutionBoundary {
           ),
         };
       }
-      const inheritedPolicy = inheritEgressPolicy(parsed.egressPolicy);
-      if (inheritedPolicy !== parsed.egressPolicy) {
+      const inheritedPolicy = inheritEgressPolicy(ownerPolicy.egressPolicy);
+      if (inheritedPolicy !== ownerPolicy.egressPolicy) {
         return {
           ready: false,
           result: makeDisabledResult(
@@ -865,16 +1023,18 @@ export class TaskExecutionBoundary {
       };
     }
 
+    let osContext: TaskExecutionOsBoundaryContext | undefined;
+    let inheritedOsBoundary: TaskExecutionOsBoundary | undefined;
     try {
-      const osContext: TaskExecutionOsBoundaryContext = Object.freeze({
+      osContext = Object.freeze({
         kind: parsed.kind,
         isolation,
-        egressPolicy: parsed.egressPolicy,
+        egressPolicy: ownerPolicy.egressPolicy,
         stopCapability: this.stopCapability,
       });
       const osBoundary = this.osBoundary as TaskExecutionOsBoundary;
       osBoundary.assertTaskStartAllowed(osContext);
-      const inheritedOsBoundary = osBoundary.inheritForDescendant(osContext);
+      inheritedOsBoundary = osBoundary.inheritForDescendant(osContext);
       if (!isTaskExecutionOsBoundary(inheritedOsBoundary)) {
         return {
           ready: false,
@@ -896,6 +1056,16 @@ export class TaskExecutionBoundary {
         ),
       };
     }
+    if (osContext === undefined || inheritedOsBoundary === undefined) {
+      return {
+        ready: false,
+        result: makeDisabledResult(
+          parsed.taskId,
+          parsed.kind,
+          "os-boundary-unavailable",
+        ),
+      };
+    }
 
     return {
       ready: true,
@@ -905,9 +1075,11 @@ export class TaskExecutionBoundary {
         command: parsed.command,
         args: parsed.args,
         isolation,
-        egressPolicy: parsed.egressPolicy,
+        egressPolicy: ownerPolicy.egressPolicy,
         resourceGate: gate.gate,
         stopCapability: this.stopCapability,
+        osBoundary: inheritedOsBoundary,
+        osContext,
         executionScope: parsed.executionScope,
         executionSlotsQueue: this.executionSlotsQueue,
       },
@@ -933,15 +1105,19 @@ export class TaskExecutionBoundary {
 
     let child: ProcessGroupChild;
     try {
-      child = startResourceLimitedProcessGroup(
-        task.command,
-        task.args,
-        task.resourceGate,
-        {
+      child = task.osBoundary.start(Object.freeze({
+        context: task.osContext,
+        command: task.command,
+        args: task.args,
+        resourceGate: task.resourceGate,
+        options: Object.freeze({
           isolation: task.isolation,
-          stdio: "ignore",
-        },
-      );
+          stdio: "ignore" as const,
+        }),
+      }));
+      if (!isStartedProcessGroupChild(child)) {
+        return makeDisabledResult(task.taskId, task.kind, "process-start-rejected");
+      }
     } catch {
       return makeDisabledResult(task.taskId, task.kind, "process-start-rejected");
     }

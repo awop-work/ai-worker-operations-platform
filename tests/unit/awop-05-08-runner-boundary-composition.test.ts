@@ -16,6 +16,9 @@ function availableOsBoundary(): TaskExecutionOsBoundary {
     descendantBoundary: "INHERIT",
     assertValid: () => undefined,
     assertTaskStartAllowed: () => undefined,
+    start: () => {
+      throw new Error("test-start-not-configured");
+    },
     inheritForDescendant: () => boundary,
   };
   return Object.freeze(boundary);
@@ -38,6 +41,24 @@ test("rejects a mutable or incomplete OS boundary capability", () => {
   assert.doesNotThrow(() => assertTaskExecutionOsBoundary(availableOsBoundary()));
 });
 
+test("rejects an ENFORCED declaration without an OS-owned process start", () => {
+  const capability = {
+    status: "AVAILABLE" as const,
+    fileBoundary: "ENFORCED" as const,
+    credentialBoundary: "ENFORCED" as const,
+    egressBoundary: "ENFORCED" as const,
+    descendantBoundary: "INHERIT" as const,
+    assertValid: () => undefined,
+    assertTaskStartAllowed: () => undefined,
+    inheritForDescendant: () => capability,
+  };
+
+  assert.throws(
+    () => assertTaskExecutionOsBoundary(Object.freeze(capability)),
+    { name: "TypeError", message: "os-boundary-unavailable" },
+  );
+});
+
 test("returns a disabled result before child start when OS containment is unavailable", async () => {
   const executor = createTaskExecutionBoundary({
     resourceGate: undefined,
@@ -55,11 +76,6 @@ test("returns a disabled result before child start when OS containment is unavai
       taskId: "task-composition-preflight",
     },
     worktree: Object.freeze({}),
-    sourceEnvironment: {
-      HOME: "/runner-owner-home",
-      AWOP_SECRET: "secret-value",
-    },
-    egressPolicy: "unissued-policy",
   });
 
   assert.deepEqual(result, {
@@ -91,12 +107,44 @@ test("does not echo a path-shaped task identity from malformed input", async () 
       taskId: "/outside/task-id",
     },
     worktree: Object.freeze({}),
-    sourceEnvironment: {},
-    egressPolicy: {},
   });
 
   assert.equal(result.status, "DISABLED");
   assert.equal(result.reason, "task-input-invalid");
   assert.equal("taskId" in result, false);
   assert.equal(JSON.stringify(result).includes("/outside"), false);
+});
+
+test("does not accept Runner Owner environment or egress policy from Task input", async () => {
+  let resolverCalls = 0;
+  const executor = createTaskExecutionBoundary({
+    ownerPolicyResolver: {
+      resolve: () => {
+        resolverCalls += 1;
+        return {
+          sourceEnvironment: {},
+          allowedEnvironmentKeys: [],
+          egressPolicy: {},
+        };
+      },
+    },
+  });
+  const result = await executor.execute({
+    taskId: "task-untrusted-policy",
+    kind: "REPOSITORY_COMMAND",
+    command: "/outside/command",
+    executionScope: {
+      projectId: "project-composition",
+      repositoryId: "repository-composition",
+      taskId: "task-untrusted-policy",
+    },
+    worktree: Object.freeze({}),
+    sourceEnvironment: { OPENAI_API_KEY: "provider-secret" },
+    allowedEnvironmentKeys: ["OPENAI_API_KEY"],
+    egressPolicy: {},
+  });
+
+  assert.equal(result.status, "DISABLED");
+  assert.equal(result.reason, "task-input-invalid");
+  assert.equal(resolverCalls, 0);
 });

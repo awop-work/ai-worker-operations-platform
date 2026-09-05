@@ -1,6 +1,6 @@
 # AWOP-05-08-I1: Runner Task境界の実経路統合
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日（AWOP-05-08の未実施親Gateからの統合Follow-up。C0〜C3の標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -22,7 +22,7 @@
 
 AWOP-05-08-C0〜C3の境界Policyを、実際にAI CLIまたはRepository由来Commandを起動するRunnerのTask実行経路へ一度だけ接続し、必要な制限を適用できない場合は子processを開始せず安全停止する。
 
-## Write Scope
+## Original Write Scope（attempt-01／02完了済み、Review Follow-upでは予約しない）
 
 - `src/local-runner/main.ts`
 - `src/local-runner/task-execution.ts`（必要な場合の実行境界Composition Module）
@@ -34,11 +34,11 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 対象
 
-- [x] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
-- [x] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
-- [x] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
-- [x] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
-- [x] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
+- [ ] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
+- [ ] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
+- [ ] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
+- [ ] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
+- [ ] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
 
 ## 対象外
 
@@ -50,18 +50,18 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 受け入れ条件
 
-- [x] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
-- [x] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
-- [x] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
-- [x] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
-- [x] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
+- [ ] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
+- [ ] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
+- [ ] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
+- [ ] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
+- [ ] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
 
 ## 検証
 
-- [x] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
-- [x] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
-- [x] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
-- [x] 対象Typecheck、Lint、`git diff --check`
+- [ ] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
+- [ ] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
+- [ ] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
+- [ ] 対象Typecheck、Lint、`git diff --check`
 
 ## 実装メモ
 
@@ -72,3 +72,13 @@ AWOP-05-08-I1は、C0〜C3が提供するPolicyと、AWOP-05-04〜05-06が提供
 attempt-01／02のReport、Summary、実差分を突合し、AI CLIとRepository Commandが`src/local-runner/main.ts`の共通Task実行入口から単一のComposite Boundaryを通ることを確認した。起動前にWorktree、Environment／Credential、Process Group、egress、Resource／Probe、Runner Availability、Execution Queue、OS境界を検証し、未成立時は子processを開始せず`DISABLED`へ倒す。既存C0〜C3、Transport、Journal、Credential Storeの責務は再実装していない。
 
 Coordinatorが修正後SnapshotでUnit 3件、macOS Integration 3件を再実行し、child／grandchildのWorktree・Environment継承、OS境界Capability呼出し、Timeout／Cancel時の両process消滅、Worktree／Credential／egress／Resource／OS否定系、結果へのCredential値・PID・ローカル絶対Path非混入を確認した。`npm run typecheck:runner`、spikes対象Typecheck、対象ESLint、`git diff --check`も成功した。Repository全体回帰はGroup統合Snapshot／PR CIへ委譲する。
+
+## PR #81 Review再開（2026-09-05）
+
+最新HeadのReviewで、OS boundary objectが実process startを所有せず通常spawnへ破棄されること、export helperがauthenticated Runner ingressへ接続されていないこと、Environment／egress許可をuntrusted Task入力が選べること、credential否定Testが不正kindで早期rejectされることを確認した。要件8.6〜8.7とADR 0003に反するため、上記受入を撤回し、本Ticketを`IN_PROGRESS`へ戻す。
+
+| Review Follow-up | 対象 | 依存 | 状態 |
+| --- | --- | --- | --- |
+| [AWOP-05-08-I1-R1](./AWOP-05-08-I1-R1-owner-policy-boundary.md) | Runner Owner Policy境界 | C1、C2 | DONE |
+| [AWOP-05-08-I1-R2](./AWOP-05-08-I1-R2-os-owned-process-start.md) | OS境界所有Process Start | R1 | IN_PROGRESS |
+| [AWOP-05-08-I1-R3](./AWOP-05-08-I1-R3-authenticated-task-ingress.md) | Authenticated Task Ingress統合 | R2、05-05、05-06 | BACKLOG |

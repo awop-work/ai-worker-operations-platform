@@ -26,6 +26,7 @@ import {
 import {
   createResourceLimitGate,
   createResourcePolicy,
+  startResourceLimitedProcessGroup,
   type ResourceLimitGate,
 } from "@/src/local-runner/resource-limits.js";
 import { RunnerAvailability } from "@/src/local-runner/runner-availability.js";
@@ -51,6 +52,7 @@ type Fixture = Readonly<{
 
 type OsBoundaryCalls = {
   start: number;
+  ownedStart: number;
   inheritance: number;
 };
 
@@ -166,6 +168,15 @@ function availableOsBoundary(calls?: OsBoundaryCalls): TaskExecutionOsBoundary {
     assertTaskStartAllowed: () => {
       if (calls !== undefined) calls.start += 1;
     },
+    start: (request) => {
+      if (calls !== undefined) calls.ownedStart += 1;
+      return startResourceLimitedProcessGroup(
+        request.command,
+        request.args,
+        request.resourceGate,
+        request.options,
+      );
+    },
     inheritForDescendant: () => {
       if (calls !== undefined) calls.inheritance += 1;
       return boundary;
@@ -223,7 +234,6 @@ function taskInput(
   taskId: string,
   kind: "AI_CLI" | "REPOSITORY_COMMAND",
   worktree: unknown,
-  egressPolicy: unknown,
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
@@ -238,16 +248,34 @@ function taskInput(
       record: { projectId: "project-i1", taskId },
     },
     worktree,
-    sourceEnvironment: {
-      AWOP_ALLOWED: "allowed-value",
-      AWOP_SECRET: "secret-value",
-      HOME: "runner-owner-home",
-      GIT_ASKPASS: "credential-helper",
-      SSH_AUTH_SOCK: "runner-owner-agent",
-    },
-    allowedEnvironmentKeys: ["AWOP_ALLOWED"],
-    egressPolicy,
     ...overrides,
+  };
+}
+
+function ownerPolicyResolver(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    resolve: (request: { kind: "AI_CLI" | "REPOSITORY_COMMAND" }) => ({
+      sourceEnvironment: {
+        AWOP_ALLOWED: "allowed-value",
+        AWOP_SECRET: "secret-value",
+        OPENAI_API_KEY: "provider-secret",
+        HOME: "runner-owner-home",
+        GIT_ASKPASS: "credential-helper",
+        SSH_AUTH_SOCK: "runner-owner-agent",
+      },
+      allowedEnvironmentKeys: request.kind === "AI_CLI"
+        ? ["AWOP_ALLOWED", "OPENAI_API_KEY"]
+        : ["AWOP_ALLOWED"],
+      egressPolicy: request.kind === "AI_CLI"
+        ? createEgressPolicy({
+          channel: "provider",
+          allowedOrigins: ["https://provider.invalid"],
+        })
+        : createEgressPolicy({ channel: "repository" }),
+      ...overrides,
+    }),
   };
 }
 
@@ -276,13 +304,13 @@ function cleanupFixture(
 function inheritanceScript(): string {
   const grandchildScript = [
     "const fs = require('node:fs');",
-    "fs.writeFileSync('grandchild.json', JSON.stringify({ cwd: process.cwd(), allowed: process.env.AWOP_ALLOWED ?? null, secretPresent: Object.hasOwn(process.env, 'AWOP_SECRET'), homePresent: Object.hasOwn(process.env, 'HOME') }));",
+    "fs.writeFileSync('grandchild.json', JSON.stringify({ cwd: process.cwd(), allowed: process.env.AWOP_ALLOWED ?? null, secretPresent: Object.hasOwn(process.env, 'AWOP_SECRET'), providerCredentialPresent: Object.hasOwn(process.env, 'OPENAI_API_KEY'), homePresent: Object.hasOwn(process.env, 'HOME') }));",
   ].join(" ");
   return [
     "const { spawnSync } = require('node:child_process');",
     "const fs = require('node:fs');",
     `const grandchild = spawnSync(process.execPath, ['-e', ${JSON.stringify(grandchildScript)}], { stdio: 'ignore' });`,
-    "fs.writeFileSync('child.json', JSON.stringify({ cwd: process.cwd(), allowed: process.env.AWOP_ALLOWED ?? null, secretPresent: Object.hasOwn(process.env, 'AWOP_SECRET'), homePresent: Object.hasOwn(process.env, 'HOME'), grandchildStatus: grandchild.status }));",
+    "fs.writeFileSync('child.json', JSON.stringify({ cwd: process.cwd(), allowed: process.env.AWOP_ALLOWED ?? null, secretPresent: Object.hasOwn(process.env, 'AWOP_SECRET'), providerCredentialPresent: Object.hasOwn(process.env, 'OPENAI_API_KEY'), homePresent: Object.hasOwn(process.env, 'HOME'), grandchildStatus: grandchild.status }));",
     "process.exit(grandchild.status === 0 ? 0 : 1);",
   ].join(" ");
 }
@@ -374,6 +402,7 @@ function createExecutor(
     stopCapability: completeStopCapability(),
     runnerAvailability: availableRunner(),
     executionSlotsQueue: executionQueue(),
+    ownerPolicyResolver: ownerPolicyResolver(),
     ...overrides,
   });
 }
@@ -386,21 +415,16 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
   const taskIds = ["task-i1-ai-cli", "task-i1-repository-command"];
   try {
     const gate = await defaultGate();
-    const osBoundaryCalls: OsBoundaryCalls = { start: 0, inheritance: 0 };
+    const osBoundaryCalls: OsBoundaryCalls = { start: 0, ownedStart: 0, inheritance: 0 };
     const executor = createExecutor(gate, {
       osBoundary: availableOsBoundary(osBoundaryCalls),
     });
     const policies = [
       {
         kind: "AI_CLI" as const,
-        egress: createEgressPolicy({
-          channel: "provider",
-          allowedOrigins: ["https://provider.invalid"],
-        }),
       },
       {
         kind: "REPOSITORY_COMMAND" as const,
-        egress: createEgressPolicy({ channel: "repository" }),
       },
     ];
 
@@ -411,7 +435,6 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
         taskId,
         policy.kind,
         boundary,
-        policy.egress,
         { args: ["-e", inheritanceScript()] },
       ));
 
@@ -428,6 +451,7 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
         cwd: boundary.worktreePath,
         allowed: "allowed-value",
         secretPresent: false,
+        providerCredentialPresent: policy.kind === "AI_CLI",
         homePresent: false,
         grandchildStatus: 0,
       });
@@ -435,6 +459,7 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
         cwd: boundary.worktreePath,
         allowed: "allowed-value",
         secretPresent: false,
+        providerCredentialPresent: policy.kind === "AI_CLI",
         homePresent: false,
       });
       assert.equal(JSON.stringify(result).includes(fixture.sandbox), false);
@@ -442,6 +467,7 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
     }
     if (gate.status === "ENABLED") {
       assert.equal(osBoundaryCalls.start, policies.length);
+      assert.equal(osBoundaryCalls.ownedStart, policies.length);
       assert.equal(osBoundaryCalls.inheritance, policies.length);
     }
   } finally {
@@ -464,7 +490,6 @@ test("stops the complete process group on timeout and cancel", {
         taskIds[0] ?? "task-i1-timeout",
         "REPOSITORY_COMMAND",
         boundary,
-        createEgressPolicy({ channel: "repository" }),
         { args: ["-e", "setInterval(() => {}, 10_000)"] },
       ));
       assert.equal(result.status, "DISABLED");
@@ -480,7 +505,6 @@ test("stops the complete process group on timeout and cancel", {
       timeoutTaskId,
       "REPOSITORY_COMMAND",
       timeoutBoundary,
-      createEgressPolicy({ channel: "repository" }),
       { args: ["-e", processTreeScript(timeoutMarker)] },
     ));
     const timeoutProcesses = await waitForProcessTreeMarker(
@@ -504,7 +528,6 @@ test("stops the complete process group on timeout and cancel", {
       cancelTaskId,
       "AI_CLI",
       cancelBoundary,
-      createEgressPolicy({ channel: "provider" }),
       { args: ["-e", processTreeScript(cancelMarker)] },
     ));
     const cancelProcesses = await waitForProcessTreeMarker(
@@ -541,6 +564,8 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
     "task-i1-egress",
     "task-i1-resource",
     "task-i1-os",
+    "task-i1-provider-credential",
+    "task-i1-owner-policy",
   ];
   try {
     const gate = await defaultGate();
@@ -549,6 +574,7 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
       resourceGate: gate,
       osBoundary: availableOsBoundary(),
       stopCapability: completeStopCapability(),
+      ownerPolicyResolver: ownerPolicyResolver(),
       runnerAvailability: availableRunner(),
       executionSlotsQueue: executionQueue(),
     };
@@ -560,19 +586,39 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
         taskInput(taskIds[0] ?? "task-i1-forged-worktree", "REPOSITORY_COMMAND", Object.freeze({
           ...boundary,
           worktreePath: fixture.sandbox,
-        }), repositoryPolicy, { args: ["-e", "require('node:fs').writeFileSync('started', 'yes')"] }),
+        }), { args: ["-e", "require('node:fs').writeFileSync('started', 'yes')"] }),
       ],
       [
         "credential-environment",
-        createTaskExecutionBoundary(baseOptions),
-        taskInput(taskIds[1] ?? "task-i1-credential", boundary, "bad-policy", {
-          allowedEnvironmentKeys: ["HOME"],
+        createTaskExecutionBoundary({
+          ...baseOptions,
+          ownerPolicyResolver: {
+            resolve: () => ({
+              sourceEnvironment: { HOME: "runner-owner-home" },
+              allowedEnvironmentKeys: ["HOME"],
+              egressPolicy: repositoryPolicy,
+            }),
+          },
         }),
+        taskInput(
+          taskIds[1] ?? "task-i1-credential",
+          "REPOSITORY_COMMAND",
+          prepareWorktree(fixture, lifecycle, taskIds[1] ?? "task-i1-credential"),
+        ),
       ],
       [
         "egress-channel",
-        createTaskExecutionBoundary(baseOptions),
-        taskInput(taskIds[2] ?? "task-i1-egress", "REPOSITORY_COMMAND", boundary, createEgressPolicy({ channel: "provider" })),
+        createTaskExecutionBoundary({
+          ...baseOptions,
+          ownerPolicyResolver: ownerPolicyResolver({
+            egressPolicy: createEgressPolicy({ channel: "provider" }),
+          }),
+        }),
+        taskInput(
+          taskIds[2] ?? "task-i1-egress",
+          "REPOSITORY_COMMAND",
+          prepareWorktree(fixture, lifecycle, taskIds[2] ?? "task-i1-egress"),
+        ),
       ],
       [
         "resource-gate",
@@ -580,7 +626,11 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
           ...baseOptions,
           resourceGate: undefined,
         }),
-        taskInput(taskIds[3] ?? "task-i1-resource", "REPOSITORY_COMMAND", boundary, repositoryPolicy),
+        taskInput(
+          taskIds[3] ?? "task-i1-resource",
+          "REPOSITORY_COMMAND",
+          prepareWorktree(fixture, lifecycle, taskIds[3] ?? "task-i1-resource"),
+        ),
       ],
       [
         "os-boundary",
@@ -588,15 +638,58 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
           ...baseOptions,
           osBoundary: undefined,
         }),
-        taskInput(taskIds[4] ?? "task-i1-os", "AI_CLI", boundary, createEgressPolicy({ channel: "provider" })),
+        taskInput(
+          taskIds[4] ?? "task-i1-os",
+          "AI_CLI",
+          prepareWorktree(fixture, lifecycle, taskIds[4] ?? "task-i1-os"),
+        ),
+      ],
+      [
+        "repository-provider-credential",
+        createTaskExecutionBoundary({
+          ...baseOptions,
+          ownerPolicyResolver: {
+            resolve: () => ({
+              sourceEnvironment: { OPENAI_API_KEY: "provider-secret" },
+              allowedEnvironmentKeys: ["OPENAI_API_KEY"],
+              egressPolicy: repositoryPolicy,
+            }),
+          },
+        }),
+        taskInput(
+          taskIds[5] ?? "task-i1-provider-credential",
+          "REPOSITORY_COMMAND",
+          prepareWorktree(fixture, lifecycle, taskIds[5] ?? "task-i1-provider-credential"),
+        ),
+      ],
+      [
+        "owner-policy-unavailable",
+        createTaskExecutionBoundary({
+          ...baseOptions,
+          ownerPolicyResolver: { resolve: () => undefined },
+        }),
+        taskInput(
+          taskIds[6] ?? "task-i1-owner-policy",
+          "REPOSITORY_COMMAND",
+          prepareWorktree(fixture, lifecycle, taskIds[6] ?? "task-i1-owner-policy"),
+        ),
       ],
     ];
 
-    for (const [, executor, input] of cases) {
+    for (const [label, executor, input] of cases) {
       const result = await executeLocalRunnerTask(executor, input);
       assert.equal(result.status, "DISABLED");
       assert.equal(result.started, false);
       assert.equal(result.stop, null);
+      if (label === "credential-environment" || label === "repository-provider-credential") {
+        assert.equal(result.reason, "credential-environment-unavailable");
+      }
+      if (label === "egress-channel") {
+        assert.equal(result.reason, "egress-policy-unavailable");
+      }
+      if (label === "owner-policy-unavailable") {
+        assert.equal(result.reason, "owner-policy-unavailable");
+      }
       assert.equal(JSON.stringify(result).includes(fixture.sandbox), false);
       assert.equal(JSON.stringify(result).includes("secret-value"), false);
     }
