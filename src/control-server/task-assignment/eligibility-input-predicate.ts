@@ -249,6 +249,7 @@ function userIsAuthorized(input: EligibilityInput): boolean {
     membership.userId === actorUserId &&
     membership.status === "ACTIVE" &&
     membership.leftAt === null &&
+    membership.roleKey !== "VIEWER" &&
     permission.roleKey === membership.roleKey &&
     permission.operationKey === "TASK_RECEIVE" &&
     permission.enabled
@@ -283,12 +284,24 @@ function conflictAndMapAreCurrent(input: EligibilityInput): boolean {
   );
 }
 
+function runnerExecutionCapacityIsAvailable(input: EligibilityInput): boolean {
+  const { maxConcurrentExecutions } = input.runner.executionLimits;
+  const { capacity, inUse } = input.runner.executionSlots;
+  return (
+    Number.isSafeInteger(maxConcurrentExecutions) &&
+    maxConcurrentExecutions > 0 &&
+    Number.isSafeInteger(capacity) &&
+    capacity > 0 &&
+    capacity <= maxConcurrentExecutions &&
+    Number.isSafeInteger(inUse) &&
+    inUse >= 0 &&
+    inUse < capacity &&
+    inUse < maxConcurrentExecutions
+  );
+}
+
 function runnerIsReady(input: EligibilityInput): boolean {
   const { runner, repositoryId, actorUserId, projectId } = input;
-  const slotsAvailable =
-    runner.executionSlots.capacity > 0 &&
-    runner.executionSlots.inUse >= 0 &&
-    runner.executionSlots.inUse < runner.executionSlots.capacity;
   return (
     runner.runnerId === runner.availability.runnerId &&
     runner.runnerId === runner.session.runnerId &&
@@ -310,8 +323,7 @@ function runnerIsReady(input: EligibilityInput): boolean {
     runner.adapter.repositoryId === repositoryId &&
     runner.adapter.available &&
     runner.executionLimits.allowed &&
-    runner.executionLimits.maxConcurrentExecutions > 0 &&
-    slotsAvailable
+    runnerExecutionCapacityIsAvailable(input)
   );
 }
 

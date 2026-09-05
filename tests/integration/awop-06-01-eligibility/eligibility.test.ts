@@ -272,7 +272,7 @@ const negativeCases: readonly NegativeCase[] = [
   {
     name: "expired Membership",
     code: "MEMBERSHIP_INVALID",
-    nextOperator: "PROJECT_ADMIN_OR_MEMBER",
+    nextOperator: "PROJECT_ADMIN",
     mutate: (input) => ({
       ...input,
       membership: { ...input.membership, status: "LEFT" },
@@ -281,10 +281,20 @@ const negativeCases: readonly NegativeCase[] = [
   {
     name: "disabled Permission",
     code: "PERMISSION_DISABLED",
-    nextOperator: "PROJECT_ADMIN_OR_MEMBER",
+    nextOperator: "PROJECT_ADMIN",
     mutate: (input) => ({
       ...input,
       permission: { ...input.permission, enabled: false },
+    }),
+  },
+  {
+    name: "Viewer with enabled TASK_RECEIVE projection",
+    code: "PERMISSION_DISABLED",
+    nextOperator: "PROJECT_ADMIN",
+    mutate: (input) => ({
+      ...input,
+      membership: { ...input.membership, roleKey: "VIEWER" },
+      permission: { ...input.permission, roleKey: "VIEWER", enabled: true },
     }),
   },
   {
@@ -296,6 +306,42 @@ const negativeCases: readonly NegativeCase[] = [
       runner: {
         ...input.runner,
         executionSlots: { ...input.runner.executionSlots, inUse: 1 },
+      },
+    }),
+  },
+  {
+    name: "Runner Owner execution limit reached",
+    code: "EXECUTION_SLOT_UNAVAILABLE",
+    nextOperator: "SYSTEM",
+    mutate: (input) => ({
+      ...input,
+      runner: {
+        ...input.runner,
+        executionSlots: { ...input.runner.executionSlots, capacity: 2, inUse: 1 },
+      },
+    }),
+  },
+  {
+    name: "physical capacity exceeds Runner Owner limit",
+    code: "EXECUTION_SLOT_UNAVAILABLE",
+    nextOperator: "SYSTEM",
+    mutate: (input) => ({
+      ...input,
+      runner: {
+        ...input.runner,
+        executionSlots: { ...input.runner.executionSlots, capacity: 2 },
+      },
+    }),
+  },
+  {
+    name: "execution limit denied",
+    code: "EXECUTION_LIMIT_DENIED",
+    nextOperator: "RUNNER_OWNER",
+    mutate: (input) => ({
+      ...input,
+      runner: {
+        ...input.runner,
+        executionLimits: { ...input.runner.executionLimits, allowed: false },
       },
     }),
   },

@@ -36,7 +36,7 @@
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-06-01-C0-F1 | [PR #83 C0 Eligibility Test型整合追補](./tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md) | 0.5 | AWOP-06-01-C0 | DONE |
-| AWOP-06-01-R1 | [PR #83 Review Eligibility境界追補](./tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md) | 1 | AWOP-06-01-C0-F1 | BACKLOG |
+| AWOP-06-01-R1 | [PR #83 Review Eligibility境界追補](./tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md) | 1 | AWOP-06-01-C0-F1 | DONE |
 
 ## 推奨順
 

@@ -179,6 +179,11 @@ function validInput(overrides: Partial<EligibilityInput> = {}): EligibilityInput
 
 const cases: readonly [string, (input: EligibilityInput) => EligibilityInput][] = [
   ["explicit assignee", (input) => ({ ...input, task: { ...input.task, assigneeUserId: "other-user" } })],
+  ["Viewer role despite enabled permission", (input) => ({
+    ...input,
+    membership: { ...input.membership, roleKey: "VIEWER" },
+    permission: { ...input.permission, roleKey: "VIEWER", enabled: true },
+  })],
   ["membership", (input) => ({ ...input, membership: { ...input.membership, status: "LEFT" } })],
   ["permission", (input) => ({ ...input, permission: { ...input.permission, enabled: false } })],
   ["task state", (input) => ({ ...input, task: { ...input.task, displayState: "WAITING" } })],
@@ -202,6 +207,27 @@ const cases: readonly [string, (input: EligibilityInput) => EligibilityInput][] 
   ["adapter", (input) => ({ ...input, runner: { ...input.runner, adapter: { ...input.runner.adapter, available: false } } })],
   ["execution limit", (input) => ({ ...input, runner: { ...input.runner, executionLimits: { ...input.runner.executionLimits, allowed: false } } })],
   ["execution slot", (input) => ({ ...input, runner: { ...input.runner, executionSlots: { ...input.runner.executionSlots, inUse: 1 } } })],
+  ["execution limit is full before physical capacity", (input) => ({
+    ...input,
+    runner: {
+      ...input.runner,
+      executionSlots: { ...input.runner.executionSlots, capacity: 2, inUse: 1 },
+    },
+  })],
+  ["physical capacity exceeds execution limit", (input) => ({
+    ...input,
+    runner: {
+      ...input.runner,
+      executionSlots: { ...input.runner.executionSlots, capacity: 2 },
+    },
+  })],
+  ["invalid execution slot count", (input) => ({
+    ...input,
+    runner: {
+      ...input.runner,
+      executionSlots: { ...input.runner.executionSlots, capacity: Number.NaN },
+    },
+  })],
   ["runner session", (input) => ({ ...input, runner: { ...input.runner, session: { ...input.runner.session, active: false } } })],
   ["stale input version", (input) => ({ ...input, inputVersion: { ...input.inputVersion, map: VERSION.map + 1 } })],
 ];
@@ -229,6 +255,28 @@ test("rejects every missing or stale eligibility predicate", () => {
       inputVersion: input.inputVersion,
     }, name);
   }
+});
+
+test("rejects a Viewer even when TASK_RECEIVE is enabled in the projection", () => {
+  const base = validInput();
+  const input = validInput({
+    membership: { ...base.membership, roleKey: "VIEWER" },
+    permission: { ...base.permission, roleKey: "VIEWER", enabled: true },
+  });
+
+  assert.equal(evaluateTaskReceiptEligibility(input).eligible, false);
+});
+
+test("requires both the physical slot and the Runner Owner limit", () => {
+  const base = validInput();
+  const input = validInput({
+    runner: {
+      ...base.runner,
+      executionSlots: { ...base.runner.executionSlots, capacity: 2, inUse: 1 },
+    },
+  });
+
+  assert.equal(evaluateTaskReceiptEligibility(input).eligible, false);
 });
 
 test("is deterministic and does not mutate its fixed input", () => {

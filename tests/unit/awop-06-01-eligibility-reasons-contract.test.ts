@@ -194,6 +194,11 @@ const cases: readonly [
     ...input,
     membership: { ...input.membership, status: "LEFT", leftAt: new Date() },
   })],
+  ["Viewer with enabled Permission", "PERMISSION_DISABLED", (input) => ({
+    ...input,
+    membership: { ...input.membership, roleKey: "VIEWER" },
+    permission: { ...input.permission, roleKey: "VIEWER", enabled: true },
+  })],
   ["disabled Permission", "PERMISSION_DISABLED", (input) => ({
     ...input,
     permission: { ...input.permission, enabled: false },
@@ -203,6 +208,20 @@ const cases: readonly [
     runner: {
       ...input.runner,
       executionSlots: { ...input.runner.executionSlots, inUse: 1 },
+    },
+  })],
+  ["Runner Owner limit reached", "EXECUTION_SLOT_UNAVAILABLE", (input) => ({
+    ...input,
+    runner: {
+      ...input.runner,
+      executionSlots: { ...input.runner.executionSlots, capacity: 2, inUse: 1 },
+    },
+  })],
+  ["capacity exceeds Runner Owner limit", "EXECUTION_SLOT_UNAVAILABLE", (input) => ({
+    ...input,
+    runner: {
+      ...input.runner,
+      executionSlots: { ...input.runner.executionSlots, capacity: 2 },
     },
   })],
   ["Binding mismatch", "RUNNER_BINDING_MISMATCH", (input) => ({
@@ -242,6 +261,38 @@ test("returns an actionable reason for every table-driven missing condition", ()
       assert.equal(Object.isFrozen(item.resolutionSteps), true, name);
     }
   }
+});
+
+test("assigns membership and permission changes to Project Admin", () => {
+  const base = validInput();
+  const membership = evaluateTaskReceiptEligibilityReasons(validInput({
+    membership: { ...base.membership, status: "LEFT", leftAt: new Date() },
+  })).reasons.find((item) => item.code === "MEMBERSHIP_INVALID");
+  const permission = evaluateTaskReceiptEligibilityReasons(validInput({
+    permission: { ...base.permission, enabled: false },
+  })).reasons.find((item) => item.code === "PERMISSION_DISABLED");
+  const viewer = evaluateTaskReceiptEligibilityReasons(validInput({
+    membership: { ...base.membership, roleKey: "VIEWER" },
+    permission: { ...base.permission, roleKey: "VIEWER", enabled: true },
+  })).reasons.find((item) => item.code === "PERMISSION_DISABLED");
+
+  assert.equal(membership?.nextOperator, "PROJECT_ADMIN");
+  assert.equal(permission?.nextOperator, "PROJECT_ADMIN");
+  assert.equal(viewer?.nextOperator, "PROJECT_ADMIN");
+});
+
+test("assigns execution limit changes to the Runner Owner", () => {
+  const base = validInput();
+  const result = evaluateTaskReceiptEligibilityReasons(validInput({
+    runner: {
+      ...base.runner,
+      executionLimits: { ...base.runner.executionLimits, allowed: false },
+    },
+  }));
+  const limit = result.reasons.find((item) => item.code === "EXECUTION_LIMIT_DENIED");
+
+  assert.equal(result.eligible, false);
+  assert.equal(limit?.nextOperator, "RUNNER_OWNER");
 });
 
 test("preserves IP-07A conflict reason metadata without mutation", () => {

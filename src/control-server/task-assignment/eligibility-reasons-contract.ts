@@ -38,6 +38,7 @@ export type EligibilityReasonCode =
 
 /** A role is intentionally a responsibility, not an account identifier. */
 export const ELIGIBILITY_NEXT_OPERATORS = Object.freeze([
+  "PROJECT_ADMIN",
   "PROJECT_ADMIN_OR_MEMBER",
   "SUPERVISOR",
   "CONFLICT_REVIEWER",
@@ -263,11 +264,11 @@ function addPredicateReasons(
       reason({
         code: "MEMBERSHIP_INVALID",
         reason: "The actor does not have an active Project Membership.",
-        nextOperator: "PROJECT_ADMIN_OR_MEMBER",
+        nextOperator: "PROJECT_ADMIN",
         releaseCondition: "The actor has an active Membership in the requested Project.",
         resolutionSteps: [
           "Review the actor's Project Membership.",
-          "Restore or grant an active Membership when authorized.",
+          "Restore or grant an active Membership through the Project Admin boundary.",
           "Run eligibility again.",
         ],
       }),
@@ -278,17 +279,19 @@ function addPredicateReasons(
     permission.projectId !== projectId ||
     permission.roleKey !== membership.roleKey ||
     permission.operationKey !== "TASK_RECEIVE" ||
+    membership.roleKey === "VIEWER" ||
     !permission.enabled
   ) {
     reasons.push(
       reason({
         code: "PERMISSION_DISABLED",
         reason: "The actor's current Role does not allow Task receipt.",
-        nextOperator: "PROJECT_ADMIN_OR_MEMBER",
-        releaseCondition: "The actor's active Role has enabled TASK_RECEIVE permission.",
+        nextOperator: "PROJECT_ADMIN",
+        releaseCondition:
+          "The actor has an active Member or Project Admin Role with enabled TASK_RECEIVE permission.",
         resolutionSteps: [
-          "Review the actor's Role and TASK_RECEIVE permission.",
-          "Enable the permission through the Project authorization boundary.",
+          "Review the actor's Project Role and TASK_RECEIVE permission.",
+          "Grant an eligible Role or enable the permission through the Project Admin authorization boundary.",
           "Run eligibility again.",
         ],
       }),
@@ -521,27 +524,36 @@ function addPredicateReasons(
 
   if (
     !runner.executionLimits.allowed ||
+    !Number.isSafeInteger(runner.executionLimits.maxConcurrentExecutions) ||
     runner.executionLimits.maxConcurrentExecutions <= 0
   ) {
     reasons.push(
       reason({
         code: "EXECUTION_LIMIT_DENIED",
         reason: "The Runner execution limit does not allow receipt.",
-        nextOperator: "PROJECT_ADMIN_OR_MEMBER",
+        nextOperator: "RUNNER_OWNER",
         releaseCondition: "The Runner has a positive allowed concurrent execution limit.",
         resolutionSteps: [
           "Review the Runner execution limit policy.",
-          "Enable a valid limit through its owning configuration boundary.",
+          "Enable a valid limit through the Runner Owner configuration boundary.",
           "Run eligibility again.",
         ],
       }),
     );
   }
 
+  const { capacity, inUse } = runner.executionSlots;
+  const { maxConcurrentExecutions } = runner.executionLimits;
   if (
-    runner.executionSlots.capacity <= 0 ||
-    runner.executionSlots.inUse < 0 ||
-    runner.executionSlots.inUse >= runner.executionSlots.capacity
+    Number.isSafeInteger(maxConcurrentExecutions) &&
+    maxConcurrentExecutions > 0 &&
+    (!Number.isSafeInteger(capacity) ||
+      capacity <= 0 ||
+      !Number.isSafeInteger(inUse) ||
+      inUse < 0 ||
+      capacity > maxConcurrentExecutions ||
+      inUse >= capacity ||
+      inUse >= maxConcurrentExecutions)
   ) {
     reasons.push(
       reason({
