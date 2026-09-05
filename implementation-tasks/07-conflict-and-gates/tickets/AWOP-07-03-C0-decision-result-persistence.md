@@ -1,6 +1,6 @@
 # AWOP-07-03-C0: Conflict Decision結果と永続化
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.5、10.7
@@ -48,19 +48,23 @@ Conflict Engineの五種類の結果、根拠、解除条件、入力Snapshotを
 - [x] NO_CONFLICT、DEPENDENCYを定義する
 - [x] WAITING_FOR_TURN、CONFIRMED_CONFLICT、NEEDS_HUMAN_DECISIONを定義する
 - [x] Task Groupの単一AssigneeをConflict Decisionの結果種別や入力必須条件として導入しない
-- [x] 競合相手、対象Node、根拠、解除条件を保存する
-- [x] 判定者、日時、入力Snapshot IDを保存する
+- [ ] 競合相手、対象Node、根拠、解除条件を保存する
+- [ ] 判定者、日時、入力Snapshot IDを保存する
 
 ## 受け入れ条件
 
-- [x] 五種類の結果を理由とVersion付きで保存できる
-- [x] Decisionから入力Snapshotを追跡できる
+- [ ] 五種類の結果を理由とVersion付きで保存できる
+- [ ] Decisionから入力Snapshotを追跡できる
 - [x] 根拠・解除条件欠落を有効Decisionとして扱わない
 
 ## 検証
 
-- [x] 結果Schema Unit Test
-- [x] DB Integration Test
+- [ ] 結果Schema Unit Test
+- [ ] DB Integration Test
+
+## PR #82 Review訂正（2026-09-05）
+
+別Project Decisionの存在oracle、stale Restore Generation保存、Snapshot hash未再計算、Task／Node／actorのSnapshot非bindingを要件差分として確認した。既存成果は保持し、Follow-up `AWOP-07-03-C0-R1`の受入後に本Ticketの再受入を行う。
 
 ## Coordinator Scope訂正（2026-09-05）
 

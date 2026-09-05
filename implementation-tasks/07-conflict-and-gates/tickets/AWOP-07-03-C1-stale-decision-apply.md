@@ -1,6 +1,6 @@
 # AWOP-07-03-C1: Conflict Decision条件付き適用
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.5、10.7
@@ -37,18 +37,22 @@ Decision適用直前にTask、Map、Queue、Claim、Reservationを再確認し�
 
 - [x] 適用直前の各Revisionを再確認する
 - [x] stale Decisionを拒否して再判定要求へ変換する
-- [x] NO_CONFLICTでも有効Reservationを再確認する
+- [ ] NO_CONFLICTでも適用Phaseに応じたReservation条件を再確認する
 - [x] CONFIRMED_CONFLICTを受領不可理由として返す
 
 ## 受け入れ条件
 
-- [x] 古いDecisionをQueue投入、受領、再開へ適用しない
-- [x] NO_CONFLICTでReservation確認を省略しない
+- [ ] 古いDecisionをQueue投入、受領、再開へ適用しない
+- [ ] NO_CONFLICTで適用Phaseに応じたReservation確認を省略しない
 - [x] 判定後更新を再判定へ戻せる
 
 ## 検証
 
-- [x] stale Decisionと楽観排他のIntegration Test
+- [ ] stale Decisionと楽観排他のIntegration Test
+
+## PR #82 Review訂正（2026-09-05）
+
+初回Queue／受領前に自Task Reservationを必須とする循環と、Transaction外で結果だけ返す適用API／`applyConflictDecision` aliasの誤用可能性、適用時Restore Generation未確認を要件差分として確認した。Follow-up `AWOP-07-03-C1-R1`、`AWOP-07-03-C1-R2`の受入後に本Ticketの再受入を行う。
 
 ## Coordinator Review
 
