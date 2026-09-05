@@ -64,3 +64,5 @@ AWOP-06-01-C0のProduct Source、C0／C1／I1の既存Test期待値、公開Cont
 2026-09-06、attempt-01のReport、Summary、実差分、Acceptance Criteriaを突合した。変更は対象Test fixtureと本Ticket用Summaryだけで、`parseRestoreGeneration(1)`によるブランド型生成、既存unionに適合するstale Conflict fixture、不要なsession fieldsの除去を確認した。Product Source、公開Contract、既存Test期待値、C0／C1／I1、`main`は変更していない。
 
 Coordinator独立確認で`npm run typecheck:spikes`、`npm run build:spikes:compiled`、C0 Unit Test 3件、対象ESLint、`git diff --check`がすべて成功した。F1の局所Acceptance Criteriaを満たすため、Ticketを`DONE`へ受入する。PR #83修正後HeadのGitHub CIは親AWOP-06-01の最終Integration Gateとして別途確認する。
+
+修正後Head `8ea889ed4c138daf65e8789d7a52b9f64eb74865`のGitHub Actions run 592で、Lint／Typecheck／Build／Unit Testがすべて成功した。F1が対象としたPR CI失敗は解消済みである。
