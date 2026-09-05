@@ -25,7 +25,7 @@ function analyzerResult(
     analysisScope: {
       mode: "INITIAL",
       kind: "REPOSITORY",
-      paths: ["src", "src/index.ts", "unreadable.ts"],
+      paths: ["src", "src/index.ts", "src/unreadable.ts"],
     },
     baseCommitSha,
     targetCommitSha,
@@ -38,7 +38,7 @@ function analyzerResult(
     directories: [],
     files: [],
     unsupportedFormats: [{ path: "binary.dat", format: "BINARY" }],
-    unconfirmedItems: [{ path: "unreadable.ts", reason: "UNREADABLE_FILE" }],
+    unconfirmedItems: [{ path: "src/unreadable.ts", reason: "UNREADABLE_FILE" }],
     changeProposals: [
       {
         path: "src",
@@ -57,7 +57,7 @@ function analyzerResult(
         objectId: "e".repeat(40),
       },
       {
-        path: "unreadable.ts",
+        path: "src/unreadable.ts",
         changeKind: "FILE",
         operation: "MODIFY",
         entryKind: "FILE",
@@ -89,6 +89,11 @@ test("converts analyzer metadata into a Map Change Set Draft", () => {
     [
       { identityKey: "directory:src", operation: "ADD", path: "src" },
       { identityKey: "file:src/index.ts", operation: "ADD", path: "src/index.ts" },
+      {
+        identityKey: "file:src/unreadable.ts",
+        operation: "MODIFY",
+        path: "src/unreadable.ts",
+      },
     ],
   );
   assert.deepEqual(draft.edges, [
@@ -99,11 +104,18 @@ test("converts analyzer metadata into a Map Change Set Draft", () => {
       operation: "ADD",
       status: "PROPOSED",
     },
+    {
+      sourceIdentityKey: "directory:src",
+      targetIdentityKey: "file:src/unreadable.ts",
+      relationKind: "CONTAINS",
+      operation: "MODIFY",
+      status: "PROPOSED",
+    },
   ]);
   assert.equal(draft.evidence.length, 1);
   assert.equal(draft.evidence[0]?.evidenceKind, "ANALYZER_RESULT");
   assert.deepEqual(draft.unconfirmedItems, [
-    { path: "unreadable.ts", reason: "UNREADABLE_FILE" },
+    { path: "src/unreadable.ts", reason: "UNREADABLE_FILE" },
   ]);
   assert.deepEqual(draft.unsupportedFormats, [
     { path: "binary.dat", format: "BINARY" },
@@ -113,19 +125,40 @@ test("converts analyzer metadata into a Map Change Set Draft", () => {
   assert.equal("rawLog" in draft, false);
 });
 
-test("does not promote unconfirmed paths to nodes or edges", () => {
+test("retains an unreadable File Node and its parent Edge beside uncertainty", () => {
   const draft = createMapChangeSetDraft(analyzerResult(), {
     projectId: "project-a",
     repositoryId: "repository-a",
   });
 
-  assert.equal(draft.nodes.some((node) => node.path === "unreadable.ts"), false);
-  assert.equal(
-    draft.edges.some((edge) => edge.targetIdentityKey === "file:unreadable.ts"),
-    false,
+  assert.deepEqual(
+    draft.nodes.find((node) => node.path === "src/unreadable.ts"),
+    {
+      mapKind: MAP_CHANGE_SET_DRAFT_MAP_KIND,
+      nodeKind: "FILE",
+      status: "PROPOSED",
+      identityKey: "file:src/unreadable.ts",
+      path: "src/unreadable.ts",
+      operation: "MODIFY",
+      entryKind: "FILE",
+      mode: "100644",
+      objectId: "f".repeat(40),
+    },
+  );
+  assert.deepEqual(
+    draft.edges.find(
+      (edge) => edge.targetIdentityKey === "file:src/unreadable.ts",
+    ),
+    {
+      sourceIdentityKey: "directory:src",
+      targetIdentityKey: "file:src/unreadable.ts",
+      relationKind: "CONTAINS",
+      operation: "MODIFY",
+      status: "PROPOSED",
+    },
   );
   assert.deepEqual(draft.unconfirmedItems, [
-    { path: "unreadable.ts", reason: "UNREADABLE_FILE" },
+    { path: "src/unreadable.ts", reason: "UNREADABLE_FILE" },
   ]);
 });
 

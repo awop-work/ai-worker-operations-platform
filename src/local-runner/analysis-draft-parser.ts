@@ -45,6 +45,19 @@ type ParsedAnalyzerChange = Readonly<{
   previousPath?: string;
 }>;
 
+type ParsedAnalyzerTreeEntry = Readonly<{
+  path: string;
+  mode: string;
+  objectId: string;
+  entryKind: ParsedAnalyzerChange["entryKind"];
+}>;
+
+type ParsedAnalyzerGitTree = Readonly<{
+  commitSha: string;
+  treeSha: string;
+  entries: readonly ParsedAnalyzerTreeEntry[];
+}>;
+
 type ParsedAnalyzerResult = Readonly<{
   analyzerId: string;
   interfaceVersion: number;
@@ -61,6 +74,9 @@ type ParsedAnalyzerResult = Readonly<{
   unsupportedFormats: readonly MapChangeSetDraftUnsupportedFormat[];
   unconfirmedItems: readonly MapChangeSetDraftUnconfirmedItem[];
   changeProposals: readonly ParsedAnalyzerChange[];
+  gitTree?: ParsedAnalyzerGitTree;
+  directories?: readonly ParsedAnalyzerTreeEntry[];
+  files?: readonly ParsedAnalyzerTreeEntry[];
 }>;
 
 type ParsedInput = Readonly<{
@@ -318,6 +334,209 @@ function parseChanges(
   return Object.freeze(parsed);
 }
 
+function parseTreeEntry(
+  value: unknown,
+  repositoryRoot: unknown,
+): ParsedAnalyzerTreeEntry {
+  if (!isPlainRecord(value)) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+  assertKnownFields(
+    value,
+    ["path", "mode", "objectId", "entryKind"],
+    ANALYZER_DRAFT_TRANSPORT_ALLOWLIST_VIOLATION_CODE,
+  );
+  const mode = parseOpaqueText(
+    requireField(value, "mode", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    "analyzerResult",
+  );
+  if (!/^[0-7]{6}$/u.test(mode)) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+  return Object.freeze({
+    path: parsePath(
+      requireField(value, "path", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+      repositoryRoot,
+    ),
+    mode,
+    objectId: parseSha(
+      requireField(value, "objectId", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    ),
+    entryKind: parseEntryKind(
+      requireField(value, "entryKind", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    ),
+  });
+}
+
+function parseTreeEntries(
+  value: unknown,
+  repositoryRoot: unknown,
+): readonly ParsedAnalyzerTreeEntry[] {
+  return Object.freeze(
+    parseList(value, "analyzerResult").map((entry) =>
+      parseTreeEntry(entry, repositoryRoot),
+    ),
+  );
+}
+
+function parseGitTree(
+  value: unknown,
+  repositoryRoot: unknown,
+): ParsedAnalyzerGitTree {
+  if (!isPlainRecord(value)) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+  assertKnownFields(
+    value,
+    ["commitSha", "treeSha", "entries"],
+    ANALYZER_DRAFT_TRANSPORT_ALLOWLIST_VIOLATION_CODE,
+  );
+  return Object.freeze({
+    commitSha: parseSha(
+      requireField(value, "commitSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    ),
+    treeSha: parseSha(
+      requireField(value, "treeSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    ),
+    entries: parseTreeEntries(
+      requireField(value, "entries", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+      repositoryRoot,
+    ),
+  });
+}
+
+function treeEntryKey(entry: ParsedAnalyzerTreeEntry): string {
+  return `${entry.path}\u0000${entry.mode}\u0000${entry.objectId}\u0000${entry.entryKind}`;
+}
+
+function uniqueTreeEntries(
+  entries: readonly ParsedAnalyzerTreeEntry[],
+): ReadonlyMap<string, ParsedAnalyzerTreeEntry> {
+  const byPath = new Map<string, ParsedAnalyzerTreeEntry>();
+  for (const entry of entries) {
+    if (byPath.has(entry.path)) {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+    byPath.set(entry.path, entry);
+  }
+  return byPath;
+}
+
+function assertSameTreeEntrySet(
+  expected: readonly ParsedAnalyzerTreeEntry[],
+  actual: readonly ParsedAnalyzerTreeEntry[],
+): void {
+  const expectedKeys = new Set(expected.map(treeEntryKey));
+  const actualKeys = new Set(actual.map(treeEntryKey));
+  if (
+    expectedKeys.size !== expected.length ||
+    actualKeys.size !== actual.length ||
+    expectedKeys.size !== actualKeys.size ||
+    [...expectedKeys].some((key) => !actualKeys.has(key))
+  ) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+}
+
+function assertInitialAnalyzerCoverage(result: ParsedAnalyzerResult): void {
+  if (
+    result.analysisScope.kind !== "REPOSITORY" ||
+    result.gitTree === undefined ||
+    result.directories === undefined ||
+    result.files === undefined
+  ) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+  const { gitTree, directories, files } = result;
+  if (
+    result.baseCommitSha !== result.targetCommitSha ||
+    gitTree.commitSha !== result.targetCommitSha ||
+    gitTree.treeSha !== result.gitTreeSha
+  ) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+
+  const treeByPath = uniqueTreeEntries(gitTree.entries);
+  const scopePaths = new Set(result.analysisScope.paths);
+  if (
+    scopePaths.size !== result.analysisScope.paths.length ||
+    scopePaths.size !== treeByPath.size ||
+    [...scopePaths].some((path) => !treeByPath.has(path)) ||
+    [...treeByPath.keys()].some((path) => !scopePaths.has(path))
+  ) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+
+  for (const entry of directories) {
+    if (entry.entryKind !== "DIRECTORY") {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+  }
+  for (const entry of files) {
+    if (entry.entryKind === "DIRECTORY") {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+  }
+  uniqueTreeEntries(directories);
+  uniqueTreeEntries(files);
+  uniqueTreeEntries([...directories, ...files]);
+  assertSameTreeEntrySet(gitTree.entries, [...directories, ...files]);
+
+  const changesByPath = new Map<string, ParsedAnalyzerChange>();
+  for (const change of result.changeProposals) {
+    if (changesByPath.has(change.path)) {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+    const treeEntry = treeByPath.get(change.path);
+    if (
+      treeEntry === undefined ||
+      change.operation !== "ADD" ||
+      change.previousPath !== undefined ||
+      change.mode !== treeEntry.mode ||
+      change.objectId !== treeEntry.objectId ||
+      change.entryKind !== treeEntry.entryKind ||
+      (change.changeKind === "DIRECTORY") !== (treeEntry.entryKind === "DIRECTORY")
+    ) {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+    changesByPath.set(change.path, change);
+  }
+  if (
+    changesByPath.size !== treeByPath.size ||
+    [...treeByPath.keys()].some((path) => !changesByPath.has(path))
+  ) {
+    return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+  }
+
+  const unsupportedPaths = new Set<string>();
+  for (const item of result.unsupportedFormats) {
+    if (unsupportedPaths.has(item.path)) {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+    const treeEntry = treeByPath.get(item.path);
+    if (
+      treeEntry === undefined ||
+      (item.format === "SYMLINK" && treeEntry.entryKind !== "SYMLINK") ||
+      (item.format === "SUBMODULE" && treeEntry.entryKind !== "SUBMODULE") ||
+      (item.format === "BINARY" && treeEntry.entryKind !== "FILE")
+    ) {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+    unsupportedPaths.add(item.path);
+  }
+
+  const unconfirmedPaths = new Set<string>();
+  for (const item of result.unconfirmedItems) {
+    if (
+      unconfirmedPaths.has(item.path) ||
+      treeByPath.get(item.path)?.entryKind !== "FILE"
+    ) {
+      return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
+    }
+    unconfirmedPaths.add(item.path);
+  }
+}
+
 function parseAnalyzerResult(
   value: unknown,
   repositoryRoot: unknown,
@@ -366,41 +585,60 @@ function parseAnalyzerResult(
     return fail(ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE, "analyzerResult");
   }
 
+  const baseCommitSha = parseSha(
+    requireField(value, "baseCommitSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+  );
+  const targetCommitSha = parseSha(
+    requireField(value, "targetCommitSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+  );
+  const gitTreeSha = parseSha(
+    requireField(value, "gitTreeSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+  );
+
   // These fields are required by the existing Analyzer contract but are
   // intentionally not copied into the wire Draft. They may contain local
   // tree entries; the explicit projection below drops them.
-  requireField(value, "gitTree", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
-  requireField(value, "directories", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
-  requireField(value, "files", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
+  const gitTreeValue = requireField(value, "gitTree", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
+  const directoriesValue = requireField(value, "directories", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
+  const filesValue = requireField(value, "files", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
 
-  return Object.freeze({
+  const unsupportedFormats = parseUnsupportedFormats(
+    requireField(value, "unsupportedFormats", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    repositoryRoot,
+  );
+  const unconfirmedItems = parseUnconfirmedItems(
+    requireField(value, "unconfirmedItems", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    repositoryRoot,
+  );
+  const changeProposals = parseChanges(
+    requireField(value, "changeProposals", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
+    repositoryRoot,
+  );
+  const parsed = Object.freeze({
     analyzerId,
     interfaceVersion,
     analyzerVersion,
     analysisMode,
     analysisScope,
-    baseCommitSha: parseSha(
-      requireField(value, "baseCommitSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
-    ),
-    targetCommitSha: parseSha(
-      requireField(value, "targetCommitSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
-    ),
-    gitTreeSha: parseSha(
-      requireField(value, "gitTreeSha", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
-    ),
-    unsupportedFormats: parseUnsupportedFormats(
-      requireField(value, "unsupportedFormats", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
-      repositoryRoot,
-    ),
-    unconfirmedItems: parseUnconfirmedItems(
-      requireField(value, "unconfirmedItems", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
-      repositoryRoot,
-    ),
-    changeProposals: parseChanges(
-      requireField(value, "changeProposals", ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE),
-      repositoryRoot,
-    ),
+    baseCommitSha,
+    targetCommitSha,
+    gitTreeSha,
+    unsupportedFormats,
+    unconfirmedItems,
+    changeProposals,
+    ...(analysisMode === "INITIAL"
+      ? {
+          gitTree: parseGitTree(gitTreeValue, repositoryRoot),
+          directories: parseTreeEntries(directoriesValue, repositoryRoot),
+          files: parseTreeEntries(filesValue, repositoryRoot),
+        }
+      : {}),
   });
+  if (analysisMode === "INITIAL") {
+    assertInitialAnalyzerCoverage(parsed);
+  }
+
+  return parsed;
 }
 
 function parseContext(value: unknown): ParsedInput["context"] & { repositoryRoot?: unknown } {
@@ -501,12 +739,9 @@ function parentPath(path: string): string | undefined {
 
 function createNodes(
   changes: readonly ParsedAnalyzerChange[],
-  unconfirmedItems: readonly MapChangeSetDraftUnconfirmedItem[],
 ): readonly MapChangeSetDraftNode[] {
-  const unconfirmedPaths = new Set(unconfirmedItems.map((item) => item.path));
   return Object.freeze(
     changes
-      .filter((change) => !unconfirmedPaths.has(change.path))
       .map((change) =>
         Object.freeze({
           mapKind: "REPOSITORY_CODE_GRAPH" as const,
@@ -577,7 +812,7 @@ export function createAnalyzerDraftTransportPayload(
 ): MapChangeSetDraft {
   const input = parseInput(first, second);
   const result = parseAnalyzerResult(input.analyzerResult, input.repositoryRoot);
-  const nodes = createNodes(result.changeProposals, result.unconfirmedItems);
+  const nodes = createNodes(result.changeProposals);
   return Object.freeze({
     schemaVersion: ANALYZER_DRAFT_TRANSPORT_SCHEMA_VERSION,
     projectId: parseProjectId(input.context.projectId),
