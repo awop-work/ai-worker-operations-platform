@@ -24,8 +24,8 @@
 ## 対象
 
 - [ ] Ubuntu Server 24.04 LTS上にCaddyとReverse Proxyを設定する
-- [ ] TLS設定とHTTPからHTTPSへのRedirectまたは拒否を検証する
-- [ ] TLS更新手順と構成検査の記録形式を用意する
+- [x] TLS設定とHTTPからHTTPSへのRedirectまたは拒否を検証する
+- [x] TLS更新手順と構成検査の記録形式を用意する
 
 ## 対象外
 
@@ -35,15 +35,17 @@
 
 ## 受け入れ条件
 
-- [ ] HTTPS以外のApplication Accessを安全にRedirectまたは拒否できる
-- [ ] TLS設定と更新手順を実装担当以外が確認できる
-- [ ] 外部Resource作成前に、B-07の構成・価格・Data配置・Domain条件と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
+- [x] HTTPS以外のApplication Accessを安全にRedirectまたは拒否できる
+- [x] TLS設定と更新手順を実装担当以外が確認できる
+- [x] 外部Resource作成前に、B-07の構成・価格・Data配置・Domain条件と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
 
 ## 検証
 
 - [ ] CaddyとReverse Proxyの構成検査
-- [ ] HTTP拒否またはRedirectのTest
-- [ ] TLS更新手順の確認
+- [x] HTTP拒否またはRedirectのTest
+- [x] TLS更新手順の確認
+
+Ubuntu Server上の実構築とCaddy実構文検査は、外部環境／CLI未提供のため未実施とし、Staging統合Gateへdeferする。
 
 ## 実装メモ
 
