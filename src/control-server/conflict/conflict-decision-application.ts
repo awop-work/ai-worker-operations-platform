@@ -17,6 +17,10 @@ import {
   type ConflictSnapshotComparison,
   type ConflictSnapshotReferenceKind,
 } from "./conflict-snapshot.js";
+import {
+  assertCurrentGeneration,
+  GenerationFenceError,
+} from "@/src/control-server/persistence/generation-fence.js";
 import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/shared/contracts.js";
 
 export const CONFLICT_DECISION_APPLICATION_STALE_CODE =
@@ -49,7 +53,8 @@ export type ConflictDecisionApplicationCode =
 
 export type ConflictDecisionApplicationRecheckReason =
   | "CONFLICT_INPUT_CHANGED"
-  | "RESERVATION_NOT_AVAILABLE";
+  | "RESERVATION_NOT_AVAILABLE"
+  | "RESTORE_GENERATION_CHANGED";
 
 export type ConflictDecisionApplicationRecheck = Readonly<{
   requested: true;
@@ -129,6 +134,13 @@ function parseIds(value: unknown): { projectId: ProjectId; taskId: TaskId } {
   } catch {
     throw new ConflictDecisionApplicationValidationError();
   }
+}
+
+function readPersistedRestoreGeneration(value: unknown): unknown {
+  if (!isRecord(value) || !Object.prototype.hasOwnProperty.call(value, "restoreGeneration")) {
+    throw new ConflictDecisionApplicationValidationError();
+  }
+  return value.restoreGeneration;
 }
 
 function parseApplicationPhase(
@@ -364,6 +376,24 @@ function rejected(
   });
 }
 
+function rejectRestoreGeneration(
+  result: ConflictDecisionApplicationResult,
+): ConflictDecisionApplicationResult {
+  return rejected(
+    result.phase,
+    result.decision,
+    result.currentSnapshot,
+    result.comparison,
+    CONFLICT_DECISION_APPLICATION_STALE_CODE,
+    true,
+    Object.freeze({
+      requested: true,
+      reason: "RESTORE_GENERATION_CHANGED",
+      changedReferenceKinds: Object.freeze([] as const),
+    }),
+  );
+}
+
 /**
  * Apply only the C1 gate. This function never changes Queue, Claim,
  * Reservation, or Task state; callers own that mutation after receiving the
@@ -510,7 +540,22 @@ export async function recheckConflictDecisionApplicationInTransaction(
   await lockConflictDecisionApplicationInputs(transaction, projectId);
   const currentSnapshot = await readConflictSnapshotInTransaction(transaction, { projectId, taskId });
   const reservationStatuses = await readReservationStatuses(transaction, projectId);
-  return evaluateConflictDecisionApplication({ ...input, phase, currentSnapshot, reservationStatuses });
+  const result = await evaluateConflictDecisionApplication({
+    ...input,
+    phase,
+    currentSnapshot,
+    reservationStatuses,
+  });
+  try {
+    await assertCurrentGeneration(
+      transaction,
+      readPersistedRestoreGeneration(input.decision),
+    );
+  } catch (error: unknown) {
+    if (!(error instanceof GenerationFenceError)) throw error;
+    return rejectRestoreGeneration(result);
+  }
+  return result;
 }
 
 export { ConflictDecisionApplicationValidationError as ConflictDecisionApplicationError };

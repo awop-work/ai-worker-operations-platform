@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import { PrismaClient } from "@prisma/client";
 
 import {
@@ -66,6 +66,16 @@ function githubNumericId(): bigint {
   return BigInt(Date.now()) * 1_000n + BigInt(process.pid % 1_000) + BigInt(sequence);
 }
 
+async function unusedRestoreGeneration(): Promise<bigint> {
+  let candidate = BigInt(Date.now()) * 1_000n +
+    BigInt(process.pid % 1_000) * 1_000n +
+    BigInt(sequence + 1);
+  while (await database().restoreGeneration.findUnique({ where: { generation: candidate } }) !== null) {
+    candidate += 1n;
+  }
+  return candidate;
+}
+
 function database(): PrismaClient {
   assert.ok(prisma, "Database integration is disabled.");
   return prisma;
@@ -111,6 +121,12 @@ before(async () => {
     await transaction.claim.create({ data: { claimId: values.claimId, projectId: values.projectId, taskId: values.taskId, assigneeUserId: values.userId, runnerId: values.runnerId, status: "ACTIVE", restoreGeneration: values.restoreGeneration, version: 1, claimedAt: now } });
     await transaction.changeReservation.create({ data: { changeReservationId: values.reservationId, projectId: values.projectId, taskId: values.taskId, claimId: values.claimId, repositoryId: values.repositoryId, reservationKind: "WRITE", range: [{ path: "src/app.ts" }], baseCommitSha: "base-commit", status: "HELD", version: 1 } });
   });
+});
+
+afterEach(async () => {
+  const values = fixture;
+  if (prisma === undefined || values === undefined) return;
+  await prisma.$executeRaw`DELETE FROM "conflict_decisions" WHERE "project_id" = ${values.projectId}`;
 });
 
 after(async () => {
@@ -219,6 +235,78 @@ test("allows initial receipt without a Reservation and acquires it in the same t
         },
       });
     }
+  }
+});
+
+test("rejects a saved Decision from before restore even when its Snapshot still matches", async (context) => {
+  if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 for the dedicated local database.");
+  const values = fixture;
+  assert.ok(values);
+  const original = await readConflictSnapshot(database(), { projectId: values.projectId, taskId: values.taskId });
+  const decision = await createConflictDecision({
+    projectId: values.projectId,
+    result: "NO_CONFLICT",
+    reason: "No overlapping target was found.",
+    releaseCondition: "The current inputs remain unchanged.",
+    evidence: { source: "C1 restore generation integration" },
+    targetNodeIds: [values.mapNodeId],
+    decidedBy: values.userId,
+    decidedAt: new Date("2026-09-05T00:00:00.000Z"),
+    inputSnapshot: original,
+  });
+  const repository = createConflictDecisionRepository(database());
+  const record = await repository.create({
+    projectContext: createProjectContext(values.projectId),
+    actorId: values.userId,
+    decision,
+    inputSnapshot: original,
+    restoreGeneration: values.restoreGeneration,
+  });
+  const restoredGeneration = await unusedRestoreGeneration();
+
+  await database().$transaction(async (transaction) => {
+    await transaction.restoreGeneration.update({
+      where: { generation: values.restoreGeneration },
+      data: { isCurrent: false },
+    });
+    await transaction.restoreGeneration.create({
+      data: {
+        generation: restoredGeneration,
+        isCurrent: true,
+        activatedAt: new Date("2026-09-05T00:01:00.000Z"),
+        activatedByUserId: null,
+        reasonCode: "AWOP_07_03_C1_RESTORE_TEST",
+      },
+    });
+  });
+
+  try {
+    for (const phase of [INITIAL_QUEUE_OR_RECEIPT, WAITING_RESUME] as const) {
+      const rejected = await database().$transaction((transaction) =>
+        recheckConflictDecisionApplicationInTransaction(transaction, {
+          phase,
+          decision: record,
+          projectId: values.projectId,
+          taskId: values.taskId,
+        }), { isolationLevel: "Serializable" });
+      assert.equal(rejected.status, "rejected");
+      assert.equal(rejected.code, CONFLICT_DECISION_APPLICATION_STALE_CODE);
+      assert.equal(rejected.requiresReevaluation, true);
+      assert.equal(rejected.recheck?.reason, "RESTORE_GENERATION_CHANGED");
+      assert.deepEqual(rejected.recheck?.changedReferenceKinds, []);
+    }
+  } finally {
+    await database().$transaction(async (transaction) => {
+      await transaction.restoreGeneration.update({
+        where: { generation: restoredGeneration },
+        data: { isCurrent: false },
+      });
+      await transaction.restoreGeneration.update({
+        where: { generation: values.restoreGeneration },
+        data: { isCurrent: true },
+      });
+      await transaction.restoreGeneration.delete({ where: { generation: restoredGeneration } });
+    });
   }
 });
 

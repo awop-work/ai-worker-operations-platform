@@ -1,6 +1,6 @@
 # AWOP-07-03-C0: Conflict Decision結果と永続化
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節10.5、10.7
@@ -48,19 +48,19 @@ Conflict Engineの五種類の結果、根拠、解除条件、入力Snapshotを
 - [x] NO_CONFLICT、DEPENDENCYを定義する
 - [x] WAITING_FOR_TURN、CONFIRMED_CONFLICT、NEEDS_HUMAN_DECISIONを定義する
 - [x] Task Groupの単一AssigneeをConflict Decisionの結果種別や入力必須条件として導入しない
-- [ ] 競合相手、対象Node、根拠、解除条件を保存する
-- [ ] 判定者、日時、入力Snapshot IDを保存する
+- [x] 競合相手、対象Node、根拠、解除条件を保存する
+- [x] 判定者、日時、入力Snapshot IDを保存する
 
 ## 受け入れ条件
 
-- [ ] 五種類の結果を理由とVersion付きで保存できる
-- [ ] Decisionから入力Snapshotを追跡できる
+- [x] 五種類の結果を理由とVersion付きで保存できる
+- [x] Decisionから入力Snapshotを追跡できる
 - [x] 根拠・解除条件欠落を有効Decisionとして扱わない
 
 ## 検証
 
-- [ ] 結果Schema Unit Test
-- [ ] DB Integration Test
+- [x] 結果Schema Unit Test
+- [x] DB Integration Test
 
 ## PR #82 Review訂正（2026-09-05）
 
@@ -77,3 +77,7 @@ Conflict Engineの五種類の結果、根拠、解除条件、入力Snapshotを
 Report、Summary、実差分を突合し、五種類のDecision結果、理由・解除条件・非空の根拠、競合Task／対象Node、判定者、入力Snapshot ID／Hash、Project／Restore Generation境界が本TicketのWrite Scope内で定義・検証されていることを確認した。Task Groupの単一AssigneeはDecision結果種別・入力必須条件に導入していない。対象Unit 6件、`npm run db:validate`、`npx tsc -p tsconfig.json --noEmit --pretty false`、対象ESLint、`git diff --check`が成功した。
 
 指定の`awop-local-postgres`へContainer設定をプロセ内だけで注入し、専用`awop_test`を安全Guard付きでresetした。空Evidence拒否制約追加後のMigrationをBaselineから`00000000000013_awop_07_03_conflict_decision`までForward適用し、DB Integration 2/2成功、skipなし、生成Client／Schema整合性を確認した。Repository全体回帰とPR CIはIntegration Gate／PR CIへ委譲する。
+
+### Review Follow-up受入（2026-09-05）
+
+`AWOP-07-03-C0-R1`のcompleted Report、Summary、実差分を再確認した。Project-scoped Decision read、current Restore Generation fence、Snapshot hash／identity再計算、Task／Node／actor bindingの否定系が本Ticketの保存契約を満たしている。結果Schema Unit 10件、対象Typecheck／ESLint、`npm run db:validate`、`git diff --check`、Coordinator専用`awop_test` DB Integration 3/3（skip 0）をEvidenceとして突合したため、本Ticketを`DONE`とする。

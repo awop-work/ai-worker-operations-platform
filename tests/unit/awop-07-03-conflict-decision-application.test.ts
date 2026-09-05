@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Prisma } from "@prisma/client";
 
 import {
   CONFLICT_DECISION_APPLICATION_RESERVATION_REQUIRED_CODE,
@@ -7,6 +8,7 @@ import {
   INITIAL_QUEUE_OR_RECEIPT,
   WAITING_RESUME,
   evaluateConflictDecisionApplication,
+  recheckConflictDecisionApplicationInTransaction,
 } from "@/src/control-server/conflict/conflict-decision-application.js";
 import {
   CONFIRMED_CONFLICT,
@@ -21,6 +23,7 @@ import type {
   ConflictSnapshot,
   ConflictSnapshotReference,
 } from "@/src/control-server/conflict/conflict-snapshot.js";
+import { readConflictSnapshotInTransaction } from "@/src/control-server/conflict/conflict-snapshot.js";
 
 const PROJECT_ID = "project-awop-07-03-c1";
 const TASK_ID = "task-awop-07-03-c1";
@@ -112,6 +115,113 @@ function heldReservationStatuses(inputSnapshot: ConflictSnapshot): readonly {
   }));
 }
 
+function applicationTransaction(currentGeneration: bigint | null): Prisma.TransactionClient {
+  const projectId = PROJECT_ID;
+  const taskId = TASK_ID;
+  const taskPlanId = "task-plan-1";
+  const repositoryId = "repository-1";
+  const contractVersionId = "contract-version-1";
+  const mapVersionId = "map-version-1";
+  const mapNodeId = "map-node-1";
+  const taskImpactId = "task-impact-1";
+  const claimId = "claim-1";
+  const reservationId = "reservation-1";
+  const updatedAt = new Date("2026-09-05T00:00:00.000Z");
+
+  return {
+    restoreGeneration: {
+      findFirst: async () => currentGeneration === null
+        ? null
+        : { generation: currentGeneration },
+    },
+    project: {
+      findUnique: async () => ({ projectId, version: 1 }),
+    },
+    task: {
+      findUnique: async () => ({ taskId, projectId, taskPlanId, version: 1 }),
+      findMany: async () => [{ projectId, taskId, taskPlanId, version: 1 }],
+    },
+    taskPlan: {
+      findUnique: async () => ({ projectId, approvedContractVersionId: contractVersionId }),
+    },
+    taskRepository: {
+      findMany: async () => [{
+        projectId,
+        repositoryId,
+        baseCommitSha: "commit-1",
+        scope: [{ repositoryId, path: "*" }],
+      }],
+    },
+    taskImpact: {
+      findMany: async () => [{
+        projectId,
+        taskImpactId,
+        taskId,
+        mapVersionId,
+        mapNodeId,
+        accessMode: "WRITE",
+        operation: "MODIFY",
+        beforeState: { state: "old" },
+        afterState: { state: "new" },
+        evidenceId: null,
+        updatedAt,
+      }],
+    },
+    taskDependency: {
+      findMany: async () => [],
+    },
+    taskQueueEntry: {
+      findMany: async () => [{ projectId, queueEntryId: "queue-1", taskId, version: 1 }],
+    },
+    claim: {
+      findMany: async () => [{ projectId, claimId, taskId, version: 1 }],
+    },
+    changeReservation: {
+      findMany: async () => [{
+        projectId,
+        changeReservationId: reservationId,
+        taskId,
+        claimId,
+        repositoryId,
+        version: 1,
+        status: "HELD",
+      }],
+    },
+    contractVersion: {
+      findUnique: async () => ({ projectId, contractVersionId, versionNumber: 1 }),
+    },
+    mapVersion: {
+      findMany: async () => [{
+        projectId,
+        mapVersionId,
+        repositoryId,
+        versionNumber: 1,
+        sourceDigest: "sha256:map",
+        version: 1,
+      }],
+    },
+    repository: {
+      findMany: async () => [{ projectId, repositoryId, currentCommitSha: "commit-1", version: 1 }],
+    },
+    mapNode: {
+      findMany: async () => [{
+        projectId,
+        mapNodeId,
+        mapKind: "REPOSITORY_CODE_GRAPH",
+        nodeKind: "FILE",
+        identityKey: "file:src/app.ts",
+      }],
+    },
+    mapVersionNode: {
+      findMany: async () => [{ projectId, mapVersionId, mapNodeId, status: "ACTIVE" }],
+    },
+    evidence: {
+      findMany: async () => [],
+    },
+    $queryRaw: async () => [],
+  } as unknown as Prisma.TransactionClient;
+}
+
 test("allows WAITING_RESUME only with a current held Reservation", async () => {
   const inputSnapshot = await snapshot();
   const conflictDecision = await decision("NO_CONFLICT", inputSnapshot);
@@ -140,6 +250,60 @@ test("allows INITIAL_QUEUE_OR_RECEIPT without a Task Reservation", async () => {
   assert.equal(result.status, "allowed");
   assert.equal(result.eligible, true);
   assert.equal(result.phase, INITIAL_QUEUE_OR_RECEIPT);
+});
+
+test("allows only the current Restore Generation in the transaction-bound phase gates", async () => {
+  const persistedGeneration = 7n;
+  const baselineTransaction = applicationTransaction(persistedGeneration);
+  const inputSnapshot = await readConflictSnapshotInTransaction(baselineTransaction, {
+    projectId: PROJECT_ID,
+    taskId: TASK_ID,
+  });
+  const conflictDecision = await createConflictDecision({
+    projectId: PROJECT_ID,
+    result: "NO_CONFLICT",
+    reason: "Conflict review recorded the current state.",
+    releaseCondition: "The current inputs remain unchanged.",
+    evidence: { source: "generation-unit-test" },
+    targetNodeIds: ["map-node-1"],
+    decidedBy: "reviewer-1",
+    decidedAt: new Date("2026-09-05T00:00:00.000Z"),
+    inputSnapshot,
+  });
+  const decisionRecord = {
+    ...conflictDecision,
+    inputSnapshot,
+    restoreGeneration: persistedGeneration,
+  };
+
+  for (const phase of [INITIAL_QUEUE_OR_RECEIPT, WAITING_RESUME] as const) {
+    const currentResult = await recheckConflictDecisionApplicationInTransaction(
+      applicationTransaction(persistedGeneration),
+      {
+        phase,
+        decision: decisionRecord,
+        projectId: PROJECT_ID,
+        taskId: TASK_ID,
+      },
+    );
+    assert.equal(currentResult.status, "allowed");
+    assert.equal(currentResult.phase, phase);
+
+    const staleResult = await recheckConflictDecisionApplicationInTransaction(
+      applicationTransaction(persistedGeneration + 1n),
+      {
+        phase,
+        decision: decisionRecord,
+        projectId: PROJECT_ID,
+        taskId: TASK_ID,
+      },
+    );
+    assert.equal(staleResult.status, "rejected");
+    assert.equal(staleResult.code, CONFLICT_DECISION_APPLICATION_STALE_CODE);
+    assert.equal(staleResult.requiresReevaluation, true);
+    assert.equal(staleResult.recheck?.reason, "RESTORE_GENERATION_CHANGED");
+    assert.deepEqual(staleResult.recheck?.changedReferenceKinds, []);
+  }
 });
 
 test("rechecks existing Reservations during INITIAL_QUEUE_OR_RECEIPT", async () => {
