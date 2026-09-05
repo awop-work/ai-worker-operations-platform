@@ -18,6 +18,26 @@
 | AWOP-06-08 | [再開優先と新Execution](./tickets/AWOP-06-08.md) | 3 | AWOP-06-06、AWOP-06-07 |
 | **合計** |  | **45** |  |
 
+### AWOP-06-01 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-01-C0 | [Eligibility入力と純粋Predicate](./tickets/AWOP-06-01-C0-eligibility-input-predicate.md) | 3 | 親の先行依存 | DONE |
+| AWOP-06-01-C1 | [Eligibility理由と契約試験](./tickets/AWOP-06-01-C1-eligibility-reasons-contract.md) | 3 | C0 | DONE |
+
+### AWOP-06-01 親Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-01-I1 | [Project／Task／Runner Eligibility統合試験](./tickets/AWOP-06-01-I1-eligibility-integration.md) | 1 | C0、C1、07-03、08-03、02-03、05-05 | DONE |
+
+### AWOP-06-01 PR #83 CI修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-01-C0-F1 | [PR #83 C0 Eligibility Test型整合追補](./tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md) | 0.5 | AWOP-06-01-C0 | DONE |
+| AWOP-06-01-R1 | [PR #83 Review Eligibility境界追補](./tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md) | 1 | AWOP-06-01-C0-F1 | DONE |
+
 ## 推奨順
 
 1. IP-08AのAWOP-08-01からAWOP-08-03でFile Map入力を作る。
