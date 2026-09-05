@@ -15,12 +15,18 @@ import { test } from "node:test";
 
 import { createEgressPolicy } from "@/src/local-runner/egress-policy.js";
 import { createRunnerExecutionSlotsQueue } from "@/src/local-runner/execution-slots-queue.js";
+import type {
+  RunnerHeartbeatLeaseClock,
+  RunnerHeartbeatLeaseTimer,
+} from "@/src/local-runner/heartbeat-lease.js";
 import { isProcessAlive } from "@/src/local-runner/process-group.js";
 import {
-  cancelLocalRunnerTask,
-  createTaskExecutionBoundary,
+  createLocalRunnerComposition,
   executeLocalRunnerTask,
-  type TaskExecutionBoundary,
+  runRunnerMain,
+  type RunnerMainLifecycleAdapter,
+  type RunnerTaskIngress,
+  type TaskExecutionResult,
   type TaskExecutionOsBoundary,
 } from "@/src/local-runner/main.js";
 import {
@@ -31,6 +37,22 @@ import {
 } from "@/src/local-runner/resource-limits.js";
 import { RunnerAvailability } from "@/src/local-runner/runner-availability.js";
 import { TaskWorktreeLifecycle } from "@/src/local-runner/task-worktree-lifecycle.js";
+import {
+  RunnerTransportError,
+  RunnerTransportSession,
+  type RunnerTransportChannel,
+  type RunnerTransportConnectRequest,
+  type RunnerTransportConnectResponse,
+  type RunnerTransportConnector,
+  type RunnerTransportCredentialGate,
+  type RunnerTransportMessage,
+  type RunnerTransportProjectScopeAuthorizationPort,
+} from "@/src/local-runner/transport-session.js";
+import {
+  createEnvelope,
+  parseRunnerId,
+} from "@/src/shared/contracts.js";
+import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 const macOnly = process.platform !== "darwin"
   ? "requires macOS resource and OS boundaries"
@@ -230,28 +252,6 @@ function executionQueue() {
   });
 }
 
-function taskInput(
-  taskId: string,
-  kind: "AI_CLI" | "REPOSITORY_COMMAND",
-  worktree: unknown,
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    taskId,
-    kind,
-    command: process.execPath,
-    args: ["-e", "process.exit(0)"],
-    executionScope: {
-      projectId: "project-i1",
-      repositoryId: "repository-i1",
-      taskId,
-      record: { projectId: "project-i1", taskId },
-    },
-    worktree,
-    ...overrides,
-  };
-}
-
 function ownerPolicyResolver(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -376,6 +376,12 @@ async function assertProcessTreeGone(
   assert.equal(isProcessAlive(processes.grandchildPid), false);
 }
 
+async function flushAsyncWork(): Promise<void> {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    await new Promise<void>((resolveResult) => setImmediate(resolveResult));
+  }
+}
+
 function assertSafeTaskResult(result: unknown, fixture: Fixture): void {
   const serialized = JSON.stringify(result) ?? "";
   assert.equal(serialized.includes(fixture.sandbox), false);
@@ -392,20 +398,349 @@ function defaultGate(): Promise<ResourceLimitGate> {
   return defaultGatePromise;
 }
 
-function createExecutor(
-  gate: unknown,
-  overrides: Record<string, unknown> = {},
-): TaskExecutionBoundary {
-  return createTaskExecutionBoundary({
-    resourceGate: gate,
-    osBoundary: availableOsBoundary(),
-    stopCapability: completeStopCapability(),
-    runnerAvailability: availableRunner(),
-    executionSlotsQueue: executionQueue(),
-    ownerPolicyResolver: ownerPolicyResolver(),
-    ...overrides,
+class IngressCredentialGate implements RunnerTransportCredentialGate {
+  readonly runnerId = parseRunnerId("runner-i1");
+  available = true;
+
+  async inspect(restoreGeneration: unknown): Promise<unknown> {
+    assert.equal(restoreGeneration, 1);
+    return Object.freeze({
+      status: this.available ? "AVAILABLE" : "PAUSED",
+      runnerId: this.runnerId,
+      reauthenticationRequired: !this.available,
+    });
+  }
+
+  async authorizeOperation(
+    operation: unknown,
+    restoreGeneration: unknown,
+  ): Promise<unknown> {
+    assert.equal(operation, "TASK");
+    assert.equal(restoreGeneration, 1);
+    return Object.freeze({
+      status: this.available ? "AVAILABLE" : "PAUSED",
+      runnerId: this.runnerId,
+      accepted: this.available,
+      reauthenticationRequired: !this.available,
+    });
+  }
+}
+
+class IngressChannel implements RunnerTransportChannel {
+  readonly sent: RunnerTransportMessage[] = [];
+  closed = false;
+
+  send(message: RunnerTransportMessage): void {
+    if (this.closed) throw new Error("closed-channel");
+    this.sent.push(message);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
+class IngressConnector implements RunnerTransportConnector {
+  readonly channels: IngressChannel[] = [];
+
+  async connect(
+    input: RunnerTransportConnectRequest,
+  ): Promise<RunnerTransportConnectResponse> {
+    assert.equal(input.runnerId, "runner-i1");
+    const channel = new IngressChannel();
+    this.channels.push(channel);
+    return Object.freeze({
+      channel,
+      schemaVersion: 1,
+      principal: Symbol("ingress-server-principal"),
+    });
+  }
+}
+
+class IngressProjectScope
+  implements RunnerTransportProjectScopeAuthorizationPort
+{
+  allowed = true;
+  readonly requests: unknown[] = [];
+
+  async authorize(value: unknown): Promise<unknown> {
+    this.requests.push(value);
+    if (!this.allowed || typeof value !== "object" || value === null) {
+      return Object.freeze({ outcome: "DENIED" });
+    }
+    const projectId = Reflect.get(value, "projectId");
+    const operationKey = Reflect.get(value, "operationKey");
+    return Object.freeze({
+      outcome: "ALLOWED",
+      recordProjectId: projectId,
+      operationKey,
+      restoreGeneration: 1,
+    });
+  }
+}
+
+type IngressScheduledTimer = Readonly<{
+  dueAt: number;
+  callback: () => void;
+}>;
+
+class IngressClock implements RunnerHeartbeatLeaseClock {
+  nowValue = 0;
+  #nextTimerId = 1;
+  readonly #timers = new Map<number, IngressScheduledTimer>();
+
+  now(): number {
+    return this.nowValue;
+  }
+
+  setTimeout(
+    callback: () => void,
+    delayMs: number,
+  ): RunnerHeartbeatLeaseTimer {
+    const timerId = this.#nextTimerId++;
+    this.#timers.set(timerId, {
+      dueAt: this.nowValue + delayMs,
+      callback,
+    });
+    return timerId;
+  }
+
+  clearTimeout(timer: RunnerHeartbeatLeaseTimer): void {
+    if (typeof timer === "number") this.#timers.delete(timer);
+  }
+
+  advance(milliseconds: number): void {
+    this.nowValue += milliseconds;
+    while (true) {
+      const next = [...this.#timers.entries()]
+        .filter(([, timer]) => timer.dueAt <= this.nowValue)
+        .sort((left, right) => left[1].dueAt - right[1].dueAt)[0];
+      if (next === undefined) return;
+      this.#timers.delete(next[0]);
+      next[1].callback();
+    }
+  }
+}
+
+let ingressCommandSequence = 0;
+
+type IngressCommandKind = "AI_CLI" | "REPOSITORY_COMMAND";
+
+type AuthenticatedTaskCommandOptions = Readonly<{
+  projectId?: string;
+  repositoryId?: string;
+  command?: string;
+}>;
+
+type RunnerTaskHarness = Readonly<{
+  ingress: RunnerTaskIngress;
+  session: RunnerTransportSession;
+  credential: IngressCredentialGate;
+  projectScope: IngressProjectScope;
+}>;
+
+async function authenticatedTaskCommand(
+  session: RunnerTransportSession,
+  taskId: string,
+  executionId: string,
+  kind: IngressCommandKind | "CANCEL",
+  args: readonly string[] = ["-e", "process.exit(0)"],
+  options: AuthenticatedTaskCommandOptions = {},
+): Promise<Record<string, unknown>> {
+  const projectId = options.projectId ?? "project-i1";
+  const repositoryId = options.repositoryId ?? "repository-i1";
+  const command = options.command ?? process.execPath;
+  const payload = kind === "CANCEL"
+    ? Object.freeze({ kind })
+    : Object.freeze({
+      kind,
+      command,
+      args: Object.freeze([...args]),
+    });
+  ingressCommandSequence += 1;
+  const operationId = `operation-i1-${ingressCommandSequence}`;
+  const commandId = `command-i1-${ingressCommandSequence}`;
+  const envelope = createEnvelope({
+    operationId,
+    payloadDigest: await computePayloadDigest(payload),
+    restoreGeneration: 1,
+    runnerId: "runner-i1",
+    commandId,
+    projectId,
+    taskId,
+    executionId,
+    payload,
+  });
+  const currentSession = session.currentSession;
+  assert.ok(currentSession);
+  return Object.freeze({
+    sessionId: currentSession.sessionId,
+    kind: "command",
+    envelope,
+    scope: Object.freeze({
+      projectId,
+      repositoryId,
+      operationKey: "TASK_EXECUTE",
+      record: Object.freeze({
+        projectId,
+        repositoryId,
+        taskId,
+        executionId,
+      }),
+    }),
   });
 }
+
+async function createExecutor(
+  gate: unknown,
+  lifecycle: TaskWorktreeLifecycle,
+  overrides: Record<string, unknown> = {},
+  worktreeOverrides: ReadonlyMap<string, unknown> = new Map(),
+  taskInputResolver: unknown = {
+    resolve: ({ taskId }: { taskId: string }) => worktreeOverrides.has(taskId)
+      ? worktreeOverrides.get(taskId)
+      : lifecycle.getExecutionBoundary(taskId),
+  },
+  heartbeatClock?: RunnerHeartbeatLeaseClock,
+): Promise<RunnerTaskHarness> {
+  const credential = new IngressCredentialGate();
+  const projectScope = new IngressProjectScope();
+  const connector = new IngressConnector();
+  const session = new RunnerTransportSession({
+    controlServerOrigin: "https://control.runner.integration.test",
+    protocol: "wss",
+    restoreGeneration: 1,
+    credentialLifecycle: credential,
+    projectScopeAuthorization: projectScope,
+    connector,
+    createSessionId: () => `ingress-session-${++ingressCommandSequence}`,
+  });
+  const ingress = createLocalRunnerComposition({
+    transport: session,
+    boundaryOptions: {
+      resourceGate: gate,
+      osBoundary: availableOsBoundary(),
+      stopCapability: completeStopCapability(),
+      runnerAvailability: availableRunner(),
+      executionSlotsQueue: executionQueue(),
+      ownerPolicyResolver: ownerPolicyResolver(),
+      ...overrides,
+    },
+    taskInputResolver,
+    ...(heartbeatClock === undefined
+      ? {}
+      : { heartbeatLease: { clock: heartbeatClock } }),
+  });
+  await ingress.connect();
+  return Object.freeze({ ingress, session, credential, projectScope });
+}
+
+test("runs authenticated Task ingress from the lifetime entrypoint", {
+  skip: macOnly,
+}, async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-main-lifetime";
+  const executionId = "execution-i1-main-lifetime";
+  try {
+    const gate = await createResourceLimitGate(createResourcePolicy({
+      executionTimeoutMs: 1_000,
+    }));
+    const boundary = prepareWorktree(fixture, lifecycle, taskId);
+    const credential = new IngressCredentialGate();
+    const projectScope = new IngressProjectScope();
+    const connector = new IngressConnector();
+    const session = new RunnerTransportSession({
+      controlServerOrigin: "https://control.runner.integration.test",
+      protocol: "wss",
+      restoreGeneration: 1,
+      credentialLifecycle: credential,
+      projectScopeAuthorization: projectScope,
+      connector,
+      createSessionId: () => `main-lifetime-session-${++ingressCommandSequence}`,
+    });
+    let compositionOptionsCalls = 0;
+    let lifecycleRuns = 0;
+    let observedResult: TaskExecutionResult | undefined;
+    let observedCancellation: TaskExecutionResult | undefined;
+    let observedProcesses: ProcessTreePids | undefined;
+    const adapter: RunnerMainLifecycleAdapter = {
+      createIngressOptions: () => {
+        compositionOptionsCalls += 1;
+        return Object.freeze({
+          transport: session,
+          boundaryOptions: Object.freeze({
+            resourceGate: gate,
+            osBoundary: availableOsBoundary(),
+            stopCapability: completeStopCapability(),
+            runnerAvailability: availableRunner(),
+            executionSlotsQueue: executionQueue(),
+            ownerPolicyResolver: ownerPolicyResolver(),
+          }),
+          taskInputResolver: Object.freeze({
+            resolve: ({ taskId: resolvedTaskId }: { taskId: string }) =>
+              lifecycle.getExecutionBoundary(resolvedTaskId),
+          }),
+        });
+      },
+      run: async (handlers) => {
+        lifecycleRuns += 1;
+        const execution = handlers.receiveCommand(
+          await authenticatedTaskCommand(
+            session,
+            taskId,
+            executionId,
+            "REPOSITORY_COMMAND",
+            ["-e", processTreeScript("main-lifetime-process-tree.json")],
+          ),
+        );
+        if (gate.status !== "ENABLED") {
+          observedResult = await execution;
+          return;
+        }
+        observedProcesses = await waitForProcessTreeMarker(
+          boundary.worktreePath,
+          "main-lifetime-process-tree.json",
+        );
+        assert.equal(isProcessAlive(observedProcesses.childPid), true);
+        assert.equal(isProcessAlive(observedProcesses.grandchildPid), true);
+        observedCancellation = await handlers.receiveCommand(
+          await authenticatedTaskCommand(
+            session,
+            taskId,
+            executionId,
+            "CANCEL",
+          ),
+        );
+        observedResult = await execution;
+      },
+    };
+
+    await runRunnerMain(adapter);
+
+    assert.equal(compositionOptionsCalls, 1);
+    assert.equal(lifecycleRuns, 1);
+    assert.ok(observedResult);
+    assertSafeTaskResult(observedResult, fixture);
+    if (gate.status !== "ENABLED") {
+      assert.equal(observedResult.status, "DISABLED");
+      assert.equal(observedResult.started, false);
+      assert.equal(existsSync(join(boundary.worktreePath, "child.json")), false);
+      return;
+    }
+
+    assert.ok(observedCancellation);
+    assert.ok(observedProcesses);
+    assert.equal(observedResult.status, "CANCELED");
+    assert.equal(observedResult.started, true);
+    assert.equal(observedResult.stop?.status, "SAFE_STOP");
+    assert.equal(observedCancellation.status, "CANCELED");
+    assert.equal(observedCancellation.stop?.status, "SAFE_STOP");
+    await assertProcessTreeGone(observedProcesses);
+  } finally {
+    cleanupFixture(fixture, lifecycle, [taskId]);
+  }
+});
 
 test("routes AI CLI and Repository commands through one inherited boundary", {
   skip: macOnly,
@@ -416,7 +751,7 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
   try {
     const gate = await defaultGate();
     const osBoundaryCalls: OsBoundaryCalls = { start: 0, ownedStart: 0, inheritance: 0 };
-    const executor = createExecutor(gate, {
+    const executor = await createExecutor(gate, lifecycle, {
       osBoundary: availableOsBoundary(osBoundaryCalls),
     });
     const policies = [
@@ -431,12 +766,16 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
     for (const [index, policy] of policies.entries()) {
       const taskId = taskIds[index] ?? "task-i1-unknown";
       const boundary = prepareWorktree(fixture, lifecycle, taskId);
-      const result = await executeLocalRunnerTask(executor, taskInput(
+      const message = await authenticatedTaskCommand(
+        executor.session,
         taskId,
+        `execution-${taskId}`,
         policy.kind,
-        boundary,
-        { args: ["-e", inheritanceScript()] },
-      ));
+        ["-e", inheritanceScript()],
+      );
+      const result = await executeLocalRunnerTask(executor.ingress, message);
+      const replay = await executeLocalRunnerTask(executor.ingress, message);
+      assert.deepEqual(replay, result);
 
       if (gate.status !== "ENABLED") {
         assert.equal(result.status, "DISABLED");
@@ -475,6 +814,237 @@ test("routes AI CLI and Repository commands through one inherited boundary", {
   }
 });
 
+test("rejects unauthenticated, stale, revoked, unauthorized, and crossed Task Commands before resolution", async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskIds = [
+    "task-i1-unauthenticated",
+    "task-i1-stale",
+    "task-i1-revoked",
+    "task-i1-unauthorized",
+    "task-i1-crossed",
+  ];
+  try {
+    const gate = await defaultGate();
+    for (const taskId of taskIds) prepareWorktree(fixture, lifecycle, taskId);
+
+    const unauthenticated = await createExecutor(gate, lifecycle);
+    const unauthenticatedMessage = await authenticatedTaskCommand(
+      unauthenticated.session,
+      taskIds[0] ?? "task-i1-unauthenticated",
+      "execution-i1-unauthenticated",
+      "REPOSITORY_COMMAND",
+    );
+    await unauthenticated.session.disconnect();
+    await assert.rejects(
+      () => executeLocalRunnerTask(unauthenticated.ingress, unauthenticatedMessage),
+      (error: unknown) => {
+        assert.ok(error instanceof RunnerTransportError);
+        assert.equal(error.code, "SESSION_NOT_CONNECTED");
+        return true;
+      },
+    );
+
+    const stale = await createExecutor(gate, lifecycle);
+    const staleMessage = await authenticatedTaskCommand(
+      stale.session,
+      taskIds[1] ?? "task-i1-stale",
+      "execution-i1-stale",
+      "REPOSITORY_COMMAND",
+    );
+    await stale.ingress.connect();
+    await assert.rejects(
+      () => executeLocalRunnerTask(stale.ingress, staleMessage),
+      (error: unknown) => {
+        assert.ok(error instanceof RunnerTransportError);
+        assert.equal(error.code, "STALE_SESSION");
+        return true;
+      },
+    );
+
+    const revoked = await createExecutor(gate, lifecycle);
+    const revokedMessage = await authenticatedTaskCommand(
+      revoked.session,
+      taskIds[2] ?? "task-i1-revoked",
+      "execution-i1-revoked",
+      "REPOSITORY_COMMAND",
+    );
+    revoked.credential.available = false;
+    await assert.rejects(
+      () => executeLocalRunnerTask(revoked.ingress, revokedMessage),
+      (error: unknown) => {
+        assert.ok(error instanceof RunnerTransportError);
+        assert.equal(error.code, "CREDENTIAL_UNAVAILABLE");
+        return true;
+      },
+    );
+
+    const unauthorized = await createExecutor(gate, lifecycle);
+    const unauthorizedMessage = await authenticatedTaskCommand(
+      unauthorized.session,
+      taskIds[3] ?? "task-i1-unauthorized",
+      "execution-i1-unauthorized",
+      "REPOSITORY_COMMAND",
+    );
+    unauthorized.projectScope.allowed = false;
+    await assert.rejects(
+      () => executeLocalRunnerTask(unauthorized.ingress, unauthorizedMessage),
+      (error: unknown) => {
+        assert.ok(error instanceof RunnerTransportError);
+        assert.equal(error.code, "PROJECT_SCOPE_DENIED");
+        return true;
+      },
+    );
+
+    let resolverCalls = 0;
+    const crossed = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      {
+        resolve: ({ taskId }: { taskId: string }) => {
+          resolverCalls += 1;
+          return lifecycle.getExecutionBoundary(taskId);
+        },
+      },
+    );
+    const crossedMessage = await authenticatedTaskCommand(
+      crossed.session,
+      taskIds[4] ?? "task-i1-crossed",
+      "execution-i1-crossed",
+      "REPOSITORY_COMMAND",
+    );
+    const crossedScope = crossedMessage.scope;
+    assert.ok(typeof crossedScope === "object" && crossedScope !== null);
+    const crossedRecord = Reflect.get(crossedScope, "record");
+    assert.ok(typeof crossedRecord === "object" && crossedRecord !== null);
+    const crossedMessageWithOtherExecution = Object.freeze({
+      ...crossedMessage,
+      scope: Object.freeze({
+        ...crossedScope,
+        record: Object.freeze({
+          ...crossedRecord,
+          executionId: "execution-i1-other",
+        }),
+      }),
+    });
+    await assert.rejects(
+      () => executeLocalRunnerTask(crossed.ingress, crossedMessageWithOtherExecution),
+      (error: unknown) => {
+        assert.ok(error instanceof RunnerTransportError);
+        assert.equal(error.code, "INVALID_MESSAGE");
+        return true;
+      },
+    );
+    assert.equal(resolverCalls, 0);
+    assert.deepEqual(crossed.ingress.activeTaskIds(), []);
+  } finally {
+    cleanupFixture(fixture, lifecycle, taskIds);
+  }
+});
+
+test("reuses an Execution only when its complete authenticated identity matches", async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-execution-identity";
+  const executionId = "execution-i1-execution-identity";
+  let executor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    prepareWorktree(fixture, lifecycle, taskId);
+    let releaseResolver: () => void = () => undefined;
+    const resolverReleased = new Promise<void>((resolve) => {
+      releaseResolver = resolve;
+    });
+    let resolverCalls = 0;
+    executor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      {
+        resolve: async ({ taskId: resolvedTaskId }: { taskId: string }) => {
+          resolverCalls += 1;
+          await resolverReleased;
+          return lifecycle.getExecutionBoundary(resolvedTaskId);
+        },
+      },
+    );
+
+    const originalArgs = ["-e", "process.exit(0)"];
+    const originalMessage = await authenticatedTaskCommand(
+      executor.session,
+      taskId,
+      executionId,
+      "REPOSITORY_COMMAND",
+      originalArgs,
+    );
+    const originalExecution = executeLocalRunnerTask(
+      executor.ingress,
+      originalMessage,
+    );
+    for (let attempt = 0; attempt < 20 && resolverCalls === 0; attempt += 1) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    assert.equal(resolverCalls, 1);
+
+    const inFlightMismatch = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        executionId,
+        "REPOSITORY_COMMAND",
+        ["-e", "process.exit(1)"],
+      ),
+    );
+    assert.equal(inFlightMismatch.status, "DISABLED");
+    assert.equal(inFlightMismatch.reason, "execution-authorization-denied");
+    assert.equal(resolverCalls, 1);
+
+    releaseResolver();
+    const originalResult = await originalExecution;
+    assert.equal(originalResult.taskId, taskId);
+    assert.equal(resolverCalls, 1);
+
+    const mismatches: readonly Readonly<{
+      taskId?: string;
+      kind?: IngressCommandKind;
+      args?: readonly string[];
+      options?: AuthenticatedTaskCommandOptions;
+    }>[] = [
+      { options: { projectId: "project-i1-other" } },
+      { options: { repositoryId: "repository-i1-other" } },
+      { taskId: "task-i1-execution-identity-other" },
+      { kind: "AI_CLI" },
+      { options: { command: "/usr/bin/true" } },
+      { args: ["-e", "process.exit(1)"] },
+    ];
+    for (const mismatch of mismatches) {
+      const result = await executeLocalRunnerTask(
+        executor.ingress,
+        await authenticatedTaskCommand(
+          executor.session,
+          mismatch.taskId ?? taskId,
+          executionId,
+          mismatch.kind ?? "REPOSITORY_COMMAND",
+          mismatch.args ?? originalArgs,
+          mismatch.options,
+        ),
+      );
+      assert.equal(result.status, "DISABLED");
+      assert.equal(result.reason, "execution-authorization-denied");
+      assert.equal(result.started, false);
+      assertSafeTaskResult(result, fixture);
+    }
+    assert.equal(resolverCalls, 1);
+  } finally {
+    if (executor !== undefined) await executor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
+  }
+});
+
 test("stops the complete process group on timeout and cancel", {
   skip: macOnly,
 }, async () => {
@@ -484,13 +1054,14 @@ test("stops the complete process group on timeout and cancel", {
   try {
     const gate = await defaultGate();
     if (gate.status !== "ENABLED") {
-      const boundary = prepareWorktree(fixture, lifecycle, taskIds[0] ?? "task-i1-timeout");
-      const executor = createExecutor(gate);
-      const result = await executeLocalRunnerTask(executor, taskInput(
+      prepareWorktree(fixture, lifecycle, taskIds[0] ?? "task-i1-timeout");
+      const executor = await createExecutor(gate, lifecycle);
+      const result = await executeLocalRunnerTask(executor.ingress, await authenticatedTaskCommand(
+        executor.session,
         taskIds[0] ?? "task-i1-timeout",
+        "execution-task-i1-timeout",
         "REPOSITORY_COMMAND",
-        boundary,
-        { args: ["-e", "setInterval(() => {}, 10_000)"] },
+        ["-e", "setInterval(() => {}, 10_000)"],
       ));
       assert.equal(result.status, "DISABLED");
       assert.equal(result.started, false);
@@ -499,13 +1070,14 @@ test("stops the complete process group on timeout and cancel", {
 
     const timeoutTaskId = taskIds[0] ?? "task-i1-timeout";
     const timeoutBoundary = prepareWorktree(fixture, lifecycle, timeoutTaskId);
-    const timeoutExecutor = createExecutor(gate);
+    const timeoutExecutor = await createExecutor(gate, lifecycle);
     const timeoutMarker = "timeout-process-tree.json";
-    const timeoutExecution = executeLocalRunnerTask(timeoutExecutor, taskInput(
+    const timeoutExecution = executeLocalRunnerTask(timeoutExecutor.ingress, await authenticatedTaskCommand(
+      timeoutExecutor.session,
       timeoutTaskId,
+      "execution-task-i1-timeout",
       "REPOSITORY_COMMAND",
-      timeoutBoundary,
-      { args: ["-e", processTreeScript(timeoutMarker)] },
+      ["-e", processTreeScript(timeoutMarker)],
     ));
     const timeoutProcesses = await waitForProcessTreeMarker(
       timeoutBoundary.worktreePath,
@@ -522,13 +1094,14 @@ test("stops the complete process group on timeout and cancel", {
 
     const cancelTaskId = taskIds[1] ?? "task-i1-cancel";
     const cancelBoundary = prepareWorktree(fixture, lifecycle, cancelTaskId);
-    const cancelExecutor = createExecutor(gate);
+    const cancelExecutor = await createExecutor(gate, lifecycle);
     const cancelMarker = "cancel-process-tree.json";
-    const execution = executeLocalRunnerTask(cancelExecutor, taskInput(
+    const execution = executeLocalRunnerTask(cancelExecutor.ingress, await authenticatedTaskCommand(
+      cancelExecutor.session,
       cancelTaskId,
+      "execution-task-i1-cancel",
       "AI_CLI",
-      cancelBoundary,
-      { args: ["-e", processTreeScript(cancelMarker)] },
+      ["-e", processTreeScript(cancelMarker)],
     ));
     const cancelProcesses = await waitForProcessTreeMarker(
       cancelBoundary.worktreePath,
@@ -536,11 +1109,29 @@ test("stops the complete process group on timeout and cancel", {
     );
     assert.equal(isProcessAlive(cancelProcesses.childPid), true);
     assert.equal(isProcessAlive(cancelProcesses.grandchildPid), true);
-    for (let attempt = 0; attempt < 20 && cancelExecutor.activeTaskIds().length === 0; attempt += 1) {
+    for (let attempt = 0; attempt < 20 && cancelExecutor.ingress.activeTaskIds().length === 0; attempt += 1) {
       await new Promise<void>((resolveResult) => setImmediate(resolveResult));
     }
-    assert.deepEqual(cancelExecutor.activeTaskIds(), [cancelTaskId]);
-    const cancellation = await cancelLocalRunnerTask(cancelExecutor, cancelTaskId);
+    assert.deepEqual(cancelExecutor.ingress.activeTaskIds(), [cancelTaskId]);
+    const mismatchedCancellation = await executeLocalRunnerTask(
+      cancelExecutor.ingress,
+      await authenticatedTaskCommand(
+        cancelExecutor.session,
+        cancelTaskId,
+        "execution-task-i1-cancel-stale",
+        "CANCEL",
+      ),
+    );
+    assert.equal(mismatchedCancellation.status, "DISABLED");
+    assert.equal(mismatchedCancellation.reason, "execution-authorization-denied");
+    assert.equal(isProcessAlive(cancelProcesses.childPid), true);
+    assert.equal(isProcessAlive(cancelProcesses.grandchildPid), true);
+    const cancellation = await executeLocalRunnerTask(cancelExecutor.ingress, await authenticatedTaskCommand(
+      cancelExecutor.session,
+      cancelTaskId,
+      "execution-task-i1-cancel",
+      "CANCEL",
+    ));
     const cancelResult = await execution;
     assert.equal(cancelResult.status, "CANCELED");
     assert.equal(cancelResult.timedOut, false);
@@ -550,6 +1141,114 @@ test("stops the complete process group on timeout and cancel", {
     assert.deepEqual(cancellation, cancelResult);
   } finally {
     cleanupFixture(fixture, lifecycle, taskIds);
+  }
+});
+
+test("stops the same process group when authenticated Lease renewal is lost", {
+  skip: macOnly,
+}, async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-lease-loss";
+  let executor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    if (gate.status !== "ENABLED") return;
+    const boundary = prepareWorktree(fixture, lifecycle, taskId);
+    const clock = new IngressClock();
+    executor = await createExecutor(gate, lifecycle, {}, new Map(), undefined, clock);
+    const marker = "lease-loss-process-tree.json";
+    const execution = executeLocalRunnerTask(executor.ingress, await authenticatedTaskCommand(
+      executor.session,
+      taskId,
+      "execution-task-i1-lease-loss",
+      "REPOSITORY_COMMAND",
+      ["-e", processTreeScript(marker)],
+    ));
+    const processes = await waitForProcessTreeMarker(boundary.worktreePath, marker);
+    assert.equal(isProcessAlive(processes.childPid), true);
+    assert.equal(isProcessAlive(processes.grandchildPid), true);
+
+    executor.projectScope.allowed = false;
+    clock.advance(10_000);
+    await flushAsyncWork();
+
+    const result = await execution;
+    assert.equal(result.status, "CANCELED");
+    assert.equal(result.timedOut, false);
+    assert.equal(result.stop?.status, "SAFE_STOP");
+    assertSafeTaskResult(result, fixture);
+    await assertProcessTreeGone(processes);
+  } finally {
+    if (executor !== undefined) await executor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
+  }
+});
+
+test("does not stop a new Execution for an old Lease-loss notification", {
+  skip: macOnly,
+}, async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-old-lease-notification";
+  const executionId = "execution-i1-new-lease-notification";
+  let executor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    if (gate.status !== "ENABLED") return;
+    const boundary = prepareWorktree(fixture, lifecycle, taskId);
+    const clock = new IngressClock();
+    executor = await createExecutor(gate, lifecycle, {}, new Map(), undefined, clock);
+    const marker = "old-lease-notification-process-tree.json";
+    const execution = executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        executionId,
+        "REPOSITORY_COMMAND",
+        ["-e", processTreeScript(marker)],
+      ),
+    );
+    const processes = await waitForProcessTreeMarker(boundary.worktreePath, marker);
+    assert.equal(isProcessAlive(processes.childPid), true);
+    assert.equal(isProcessAlive(processes.grandchildPid), true);
+    assert.deepEqual(executor.ingress.activeTaskIds(), [taskId]);
+
+    const heartbeatLease = executor.ingress.heartbeatLease;
+    assert.ok(heartbeatLease);
+    heartbeatLease.startLease({
+      projectId: "project-i1",
+      repositoryId: "repository-i1",
+      taskId,
+      executionId: "execution-i1-old-lease-notification",
+    });
+    executor.projectScope.allowed = false;
+    clock.advance(10_000);
+    await flushAsyncWork();
+
+    assert.equal(isProcessAlive(processes.childPid), true);
+    assert.equal(isProcessAlive(processes.grandchildPid), true);
+    assert.deepEqual(executor.ingress.activeTaskIds(), [taskId]);
+
+    executor.projectScope.allowed = true;
+    const cancellation = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        executionId,
+        "CANCEL",
+      ),
+    );
+    const result = await execution;
+    assert.equal(cancellation.status, "CANCELED");
+    assert.equal(result.status, "CANCELED");
+    assert.equal(result.stop?.status, "SAFE_STOP");
+    await assertProcessTreeGone(processes);
+  } finally {
+    if (executor !== undefined) await executor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
   }
 });
 
@@ -570,28 +1269,31 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
   try {
     const gate = await defaultGate();
     const boundary = prepareWorktree(fixture, lifecycle, taskIds[0] ?? "task-i1-forged-worktree");
-    const baseOptions = {
-      resourceGate: gate,
-      osBoundary: availableOsBoundary(),
-      stopCapability: completeStopCapability(),
-      ownerPolicyResolver: ownerPolicyResolver(),
-      runnerAvailability: availableRunner(),
-      executionSlotsQueue: executionQueue(),
-    };
     const repositoryPolicy = createEgressPolicy({ channel: "repository" });
-    const cases: readonly [string, TaskExecutionBoundary, Record<string, unknown>][] = [
-      [
-        "forged-worktree",
-        createTaskExecutionBoundary(baseOptions),
-        taskInput(taskIds[0] ?? "task-i1-forged-worktree", "REPOSITORY_COMMAND", Object.freeze({
-          ...boundary,
-          worktreePath: fixture.sandbox,
-        }), { args: ["-e", "require('node:fs').writeFileSync('started', 'yes')"] }),
-      ],
-      [
-        "credential-environment",
-        createTaskExecutionBoundary({
-          ...baseOptions,
+    const forgedWorktree = Object.freeze({
+      ...boundary,
+      worktreePath: fixture.sandbox,
+    });
+    const cases: readonly Readonly<{
+      label: string;
+      taskId: string;
+      kind: IngressCommandKind;
+      args?: readonly string[];
+      overrides?: Record<string, unknown>;
+      worktreeOverride?: unknown;
+    }>[] = [
+      {
+        label: "forged-worktree",
+        taskId: taskIds[0] ?? "task-i1-forged-worktree",
+        kind: "REPOSITORY_COMMAND",
+        args: ["-e", "require('node:fs').writeFileSync('started', 'yes')"],
+        worktreeOverride: forgedWorktree,
+      },
+      {
+        label: "credential-environment",
+        taskId: taskIds[1] ?? "task-i1-credential",
+        kind: "REPOSITORY_COMMAND",
+        overrides: {
           ownerPolicyResolver: {
             resolve: () => ({
               sourceEnvironment: { HOME: "runner-owner-home" },
@@ -599,55 +1301,35 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
               egressPolicy: repositoryPolicy,
             }),
           },
-        }),
-        taskInput(
-          taskIds[1] ?? "task-i1-credential",
-          "REPOSITORY_COMMAND",
-          prepareWorktree(fixture, lifecycle, taskIds[1] ?? "task-i1-credential"),
-        ),
-      ],
-      [
-        "egress-channel",
-        createTaskExecutionBoundary({
-          ...baseOptions,
+        },
+      },
+      {
+        label: "egress-channel",
+        taskId: taskIds[2] ?? "task-i1-egress",
+        kind: "REPOSITORY_COMMAND",
+        overrides: {
           ownerPolicyResolver: ownerPolicyResolver({
             egressPolicy: createEgressPolicy({ channel: "provider" }),
           }),
-        }),
-        taskInput(
-          taskIds[2] ?? "task-i1-egress",
-          "REPOSITORY_COMMAND",
-          prepareWorktree(fixture, lifecycle, taskIds[2] ?? "task-i1-egress"),
-        ),
-      ],
-      [
-        "resource-gate",
-        createTaskExecutionBoundary({
-          ...baseOptions,
-          resourceGate: undefined,
-        }),
-        taskInput(
-          taskIds[3] ?? "task-i1-resource",
-          "REPOSITORY_COMMAND",
-          prepareWorktree(fixture, lifecycle, taskIds[3] ?? "task-i1-resource"),
-        ),
-      ],
-      [
-        "os-boundary",
-        createTaskExecutionBoundary({
-          ...baseOptions,
-          osBoundary: undefined,
-        }),
-        taskInput(
-          taskIds[4] ?? "task-i1-os",
-          "AI_CLI",
-          prepareWorktree(fixture, lifecycle, taskIds[4] ?? "task-i1-os"),
-        ),
-      ],
-      [
-        "repository-provider-credential",
-        createTaskExecutionBoundary({
-          ...baseOptions,
+        },
+      },
+      {
+        label: "resource-gate",
+        taskId: taskIds[3] ?? "task-i1-resource",
+        kind: "REPOSITORY_COMMAND",
+        overrides: { resourceGate: undefined },
+      },
+      {
+        label: "os-boundary",
+        taskId: taskIds[4] ?? "task-i1-os",
+        kind: "AI_CLI",
+        overrides: { osBoundary: undefined },
+      },
+      {
+        label: "repository-provider-credential",
+        taskId: taskIds[5] ?? "task-i1-provider-credential",
+        kind: "REPOSITORY_COMMAND",
+        overrides: {
           ownerPolicyResolver: {
             resolve: () => ({
               sourceEnvironment: { OPENAI_API_KEY: "provider-secret" },
@@ -655,39 +1337,46 @@ test("does not start a task when Worktree, credential, egress, Resource, or OS g
               egressPolicy: repositoryPolicy,
             }),
           },
-        }),
-        taskInput(
-          taskIds[5] ?? "task-i1-provider-credential",
-          "REPOSITORY_COMMAND",
-          prepareWorktree(fixture, lifecycle, taskIds[5] ?? "task-i1-provider-credential"),
-        ),
-      ],
-      [
-        "owner-policy-unavailable",
-        createTaskExecutionBoundary({
-          ...baseOptions,
-          ownerPolicyResolver: { resolve: () => undefined },
-        }),
-        taskInput(
-          taskIds[6] ?? "task-i1-owner-policy",
-          "REPOSITORY_COMMAND",
-          prepareWorktree(fixture, lifecycle, taskIds[6] ?? "task-i1-owner-policy"),
-        ),
-      ],
+        },
+      },
+      {
+        label: "owner-policy-unavailable",
+        taskId: taskIds[6] ?? "task-i1-owner-policy",
+        kind: "REPOSITORY_COMMAND",
+        overrides: { ownerPolicyResolver: { resolve: () => undefined } },
+      },
     ];
 
-    for (const [label, executor, input] of cases) {
-      const result = await executeLocalRunnerTask(executor, input);
+    for (const testCase of cases) {
+      prepareWorktree(fixture, lifecycle, testCase.taskId);
+      const worktreeOverrides = testCase.worktreeOverride === undefined
+        ? new Map<string, unknown>()
+        : new Map([[testCase.taskId, testCase.worktreeOverride]]);
+      const executor = await createExecutor(
+        gate,
+        lifecycle,
+        testCase.overrides,
+        worktreeOverrides,
+      );
+      const result = await executeLocalRunnerTask(executor.ingress,
+        await authenticatedTaskCommand(
+          executor.session,
+          testCase.taskId,
+          `execution-${testCase.taskId}`,
+          testCase.kind,
+          testCase.args,
+        ),
+      );
       assert.equal(result.status, "DISABLED");
       assert.equal(result.started, false);
       assert.equal(result.stop, null);
-      if (label === "credential-environment" || label === "repository-provider-credential") {
+      if (testCase.label === "credential-environment" || testCase.label === "repository-provider-credential") {
         assert.equal(result.reason, "credential-environment-unavailable");
       }
-      if (label === "egress-channel") {
+      if (testCase.label === "egress-channel") {
         assert.equal(result.reason, "egress-policy-unavailable");
       }
-      if (label === "owner-policy-unavailable") {
+      if (testCase.label === "owner-policy-unavailable") {
         assert.equal(result.reason, "owner-policy-unavailable");
       }
       assert.equal(JSON.stringify(result).includes(fixture.sandbox), false);

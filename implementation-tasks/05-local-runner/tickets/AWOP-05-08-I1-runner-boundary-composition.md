@@ -1,6 +1,6 @@
 # AWOP-05-08-I1: Runner Task境界の実経路統合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（AWOP-05-08の未実施親Gateからの統合Follow-up。C0〜C3の標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -34,11 +34,11 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 対象
 
-- [ ] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
-- [ ] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
-- [ ] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
-- [ ] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
-- [ ] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
+- [x] AI CLIとRepository由来CommandのTask起動を一つの実行境界Compositionへ集約する
+- [x] Worktree、Environment、Process Group、egress、Resource／起動前Probeの各Policyを起動前に適用する
+- [x] 必須PolicyまたはOS境界Capabilityが利用できない場合、子processを開始せず`DISABLED`相当の安全停止結果を返す
+- [x] child／grandchild processへ同じWorktree、Environment、停止境界を継承する
+- [x] 実Task経路の否定系と、Credential値・ローカル絶対Pathを含まない結果を検証する
 
 ## 対象外
 
@@ -50,18 +50,18 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 ## 受け入れ条件
 
-- [ ] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
-- [ ] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
-- [ ] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
-- [ ] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
-- [ ] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
+- [x] 実RunnerのTask起動が、許可済みの一つのComposite Boundaryを経由し、未隔離の直接spawn経路を持たない
+- [x] Worktree外Path、未許可Environment、Runner／Git／SSH Credential境界を含むTask起動を拒否できる
+- [x] Process Group、egress、Resource／Probe、OS境界のいずれかが未成立の場合、Taskを開始せず安全停止する
+- [x] child／grandchildを含む実Task経路で、TimeoutまたはCancel時に全Process Groupを停止できる
+- [x] 既存のC0〜C3、Transport、Journal、Credential Storeの責務を重複実装しない
 
 ## 検証
 
-- [ ] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
-- [ ] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
-- [ ] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
-- [ ] 対象Typecheck、Lint、`git diff --check`
+- [x] Unit Test：Composite Boundaryの起動前判定と未成立時の子process未起動
+- [x] Integration Test：実Task起動、child／grandchild継承、Timeout／Cancel
+- [x] Worktree外Path、Credential関連Environment、egress／Resource／OS境界未成立の否定Test
+- [x] 対象Typecheck、Lint、`git diff --check`
 
 ## 実装メモ
 
@@ -80,5 +80,11 @@ Coordinatorが修正後SnapshotでUnit 3件、macOS Integration 3件を再実行
 | Review Follow-up | 対象 | 依存 | 状態 |
 | --- | --- | --- | --- |
 | [AWOP-05-08-I1-R1](./AWOP-05-08-I1-R1-owner-policy-boundary.md) | Runner Owner Policy境界 | C1、C2 | DONE |
-| [AWOP-05-08-I1-R2](./AWOP-05-08-I1-R2-os-owned-process-start.md) | OS境界所有Process Start | R1 | IN_PROGRESS |
-| [AWOP-05-08-I1-R3](./AWOP-05-08-I1-R3-authenticated-task-ingress.md) | Authenticated Task Ingress統合 | R2、05-05、05-06 | BACKLOG |
+| [AWOP-05-08-I1-R2](./AWOP-05-08-I1-R2-os-owned-process-start.md) | OS境界所有Process Start | R1 | DONE |
+| [AWOP-05-08-I1-R3](./AWOP-05-08-I1-R3-authenticated-task-ingress.md) | Authenticated Task Ingress統合 | R2、05-05、05-06 | DONE |
+
+## PR #81 Review最終受入（2026-09-05）
+
+R1〜R3のReport、Summary、実差分と要件8.6〜8.7を再照合し、Owner-owned policy、OS-owned process start、authenticated lifetime ingressを同一Composite Boundaryへ接続した。`runRunnerMain(adapter)`は単一ingressを一度だけ構築し、Task、Cancel、Lease失効を同じinstanceへ流す。未認証、stale Session、不一致identity、Owner／OS境界未成立ではprocessを開始しない。concrete HTTPS／WSS wire、外部Service、署名／配布は当Ticket対象外のRelease Gateに維持し、adapter未指定時はTask modeを起動しない。
+
+Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Heartbeat単独4件、Runner／spikes Typecheck、対象ESLint、Runner compiled build、`git diff --check`が成功した。Repository全体回帰は変更後HeadのPR CIへ委譲する。

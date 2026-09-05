@@ -39,9 +39,22 @@ export interface RunnerHeartbeatLeaseTransport {
   ) => () => void;
 }
 
+export const RUNNER_HEARTBEAT_LEASE_LOSS_REASONS = [
+  "SESSION_CHANGED",
+  "RENEWAL_FAILED",
+] as const;
+export type RunnerHeartbeatLeaseLossReason =
+  (typeof RUNNER_HEARTBEAT_LEASE_LOSS_REASONS)[number];
+
+export type RunnerHeartbeatLeaseLossListener = (
+  lease: RunnerTransportLease,
+  reason: RunnerHeartbeatLeaseLossReason,
+) => void | PromiseLike<void>;
+
 export type RunnerHeartbeatLeaseOptions = Readonly<{
   transport: unknown;
   clock?: unknown;
+  onLeaseLost?: unknown;
 }>;
 
 export type RunnerHeartbeatLeaseState = Readonly<{
@@ -52,7 +65,7 @@ export type RunnerHeartbeatLeaseState = Readonly<{
 type InputRecord = Record<string, unknown>;
 
 type ActiveLease = Readonly<{
-  input: RunnerTransportLeaseInput;
+  input: RunnerTransportLease;
   executionId: ExecutionId;
   sessionId: string | undefined;
 }>;
@@ -156,6 +169,12 @@ function isClock(value: unknown): value is RunnerHeartbeatLeaseClock {
   } catch {
     return false;
   }
+}
+
+function isLeaseLossListener(
+  value: unknown,
+): value is RunnerHeartbeatLeaseLossListener {
+  return typeof value === "function";
 }
 
 function isTransport(value: unknown): value is RunnerHeartbeatLeaseTransport {
@@ -263,6 +282,7 @@ function readOption(value: InputRecord, field: string): unknown {
 export class RunnerHeartbeatLease {
   readonly #transport: RunnerHeartbeatLeaseTransport;
   readonly #clock: RunnerHeartbeatLeaseClock;
+  readonly #onLeaseLost: RunnerHeartbeatLeaseLossListener | undefined;
 
   #started = false;
   #heartbeatTimer: RunnerHeartbeatLeaseTimer | undefined;
@@ -293,9 +313,16 @@ export class RunnerHeartbeatLease {
     if (!isClock(clock)) {
       throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
     }
+    const onLeaseLost = readOption(options, "onLeaseLost");
+    if (onLeaseLost !== undefined && !isLeaseLossListener(onLeaseLost)) {
+      throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
+    }
 
     this.#transport = transport;
     this.#clock = clock;
+    this.#onLeaseLost = isLeaseLossListener(onLeaseLost)
+      ? onLeaseLost
+      : undefined;
 
     if (typeof transport.onSessionChange === "function") {
       try {
@@ -351,7 +378,7 @@ export class RunnerHeartbeatLease {
     this.#leaseDueAt = undefined;
     this.clearHeartbeatTimer();
     this.clearLeaseTimer();
-    this.#lease = undefined;
+    this.clearLease();
   }
 
   dispose(): void {
@@ -394,7 +421,7 @@ export class RunnerHeartbeatLease {
 
     const now = parseClockNow(this.#clock);
     if (now === undefined) {
-      this.clearLease();
+      this.clearLease("RENEWAL_FAILED");
       throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
     }
     this.#leaseDueAt = now + RUNNER_LEASE_INTERVAL_MS;
@@ -450,7 +477,7 @@ export class RunnerHeartbeatLease {
       return;
     }
     if (lease.sessionId !== nextSessionId) {
-      this.clearLease();
+      this.clearLease("SESSION_CHANGED");
     }
   }
 
@@ -463,15 +490,32 @@ export class RunnerHeartbeatLease {
       return;
     }
     if (lease.sessionId !== currentSessionId) {
-      this.clearLease();
+      this.clearLease("SESSION_CHANGED");
     }
   }
 
-  private clearLease(): void {
+  private clearLease(reason?: RunnerHeartbeatLeaseLossReason): void {
+    const lease = this.#lease;
     this.#lease = undefined;
     this.#leaseEpoch += 1;
     this.#leaseDueAt = undefined;
     this.clearLeaseTimer();
+    if (lease !== undefined && reason !== undefined) {
+      this.notifyLeaseLost(lease.input, reason);
+    }
+  }
+
+  private notifyLeaseLost(
+    lease: RunnerTransportLease,
+    reason: RunnerHeartbeatLeaseLossReason,
+  ): void {
+    const listener = this.#onLeaseLost;
+    if (listener === undefined) return;
+    try {
+      void Promise.resolve(listener(lease, reason)).catch(() => undefined);
+    } catch {
+      // Lease loss remains fail-closed if the stop callback fails.
+    }
   }
 
   private clearHeartbeatTimer(): void {
@@ -605,7 +649,7 @@ export class RunnerHeartbeatLease {
     const lease = this.#lease;
     const sessionId = this.currentSessionId();
     if (sessionId === undefined || lease.sessionId !== sessionId) {
-      this.clearLease();
+      this.clearLease("SESSION_CHANGED");
       return;
     }
 
@@ -643,7 +687,7 @@ export class RunnerHeartbeatLease {
       lease.executionId === executionId &&
       lease.sessionId === sessionId
     ) {
-      this.clearLease();
+      this.clearLease("RENEWAL_FAILED");
     }
   }
 }

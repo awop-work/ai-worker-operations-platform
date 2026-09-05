@@ -238,6 +238,44 @@ function resultMessage(sessionId: string, envelope: unknown): unknown {
   };
 }
 
+async function commandEnvelope() {
+  const payload = {
+    kind: "REPOSITORY_COMMAND",
+    command: "/usr/bin/printf",
+    args: ["authenticated"],
+  };
+  return createEnvelope({
+    operationId: "operation-command-dispatch-integration",
+    payloadDigest: await computePayloadDigest(payload),
+    restoreGeneration: 7,
+    runnerId: RUNNER_ID,
+    commandId: "command-command-dispatch-integration",
+    projectId: PROJECT_ID,
+    taskId: "task-command-dispatch-integration",
+    executionId: "execution-command-dispatch-integration",
+    payload,
+  });
+}
+
+function commandMessage(sessionId: string, envelope: unknown): unknown {
+  return {
+    sessionId,
+    kind: "command",
+    envelope,
+    scope: {
+      projectId: PROJECT_ID,
+      repositoryId: REPOSITORY_ID,
+      operationKey: "TASK_EXECUTE",
+      record: {
+        projectId: PROJECT_ID,
+        repositoryId: REPOSITORY_ID,
+        taskId: "task-command-dispatch-integration",
+        executionId: "execution-command-dispatch-integration",
+      },
+    },
+  };
+}
+
 test("integrates authenticated connect, reconnect, stale-session rejection, and revocation stop", async () => {
   const credential = new IntegrationCredentialGate();
   const projectScope = new IntegrationProjectScope();
@@ -289,6 +327,58 @@ test("integrates authenticated connect, reconnect, stale-session rejection, and 
   assert.equal(server.channels[1]?.closed, true);
   assert.equal(server.channels[1]?.sent.length, 0);
   assert.equal(projectScope.requests.length, 1);
+});
+
+test("dispatches a Command only after current Session and Project authorization", async () => {
+  const credential = new IntegrationCredentialGate();
+  const projectScope = new IntegrationProjectScope();
+  const server = new IntegrationServer();
+  const runner = new RunnerTransportSession({
+    controlServerOrigin: AUTHORITY_ORIGIN,
+    protocol: "wss",
+    restoreGeneration: 7,
+    credentialLifecycle: credential,
+    projectScopeAuthorization: projectScope,
+    connector: server,
+    createSessionId: () => "command-dispatch-session-1",
+  });
+  const connected = await runner.connect();
+  const message = commandMessage(connected.sessionId, await commandEnvelope());
+  let dispatchCalls = 0;
+  const dispatched = await runner.receiveCommandAndDispatch(
+    message,
+    async (accepted) => {
+      dispatchCalls += 1;
+      assert.equal(accepted.outcome, "ACCEPTED");
+      assert.equal(accepted.kind, "command");
+      return "dispatched";
+    },
+  );
+  assert.equal(dispatched, "dispatched");
+  assert.equal(dispatchCalls, 1);
+
+  projectScope.allowed = false;
+  await assert.rejects(
+    () => runner.receiveCommandAndDispatch(message, () => "must-not-dispatch"),
+    (error: unknown) => {
+      assert.ok(error instanceof RunnerTransportError);
+      assert.equal(error.code, "PROJECT_SCOPE_DENIED");
+      return true;
+    },
+  );
+  assert.equal(dispatchCalls, 1);
+
+  projectScope.allowed = true;
+  credential.available = false;
+  await assert.rejects(
+    () => runner.receiveCommandAndDispatch(message, () => "must-not-dispatch"),
+    (error: unknown) => {
+      assert.ok(error instanceof RunnerTransportError);
+      assert.equal(error.code, "CREDENTIAL_UNAVAILABLE");
+      return true;
+    },
+  );
+  assert.equal(dispatchCalls, 1);
 });
 
 test("integrates recovered PREPARED rotation, delayed Finalize ACK, and Session gating", async () => {

@@ -149,6 +149,15 @@ export type RunnerTransportAcceptedMessage = Readonly<{
   scope?: RunnerTransportScope;
 }>;
 
+/**
+ * A dispatcher receives only a message that has already crossed the
+ * authenticated Session boundary. The raw wire value is never passed to the
+ * dispatcher.
+ */
+export type RunnerTransportCommandDispatcher<Result> = (
+  message: RunnerTransportAcceptedMessage,
+) => Result | PromiseLike<Result>;
+
 export type RunnerTransportConnectRequest = Readonly<{
   protocol: RunnerTransportProtocol;
   controlServerOrigin: string;

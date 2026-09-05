@@ -6,6 +6,19 @@ import {
   createTaskExecutionBoundary,
   type TaskExecutionOsBoundary,
 } from "@/src/local-runner/task-execution.js";
+import {
+  createLocalRunnerComposition,
+  executeLocalRunnerTask,
+} from "@/src/local-runner/main.js";
+import type {
+  RunnerTransportAcceptedMessage,
+  RunnerTransportCommandDispatcher,
+} from "@/src/local-runner/transport-session.js";
+import {
+  createEnvelope,
+  parseProjectId,
+} from "@/src/shared/contracts.js";
+import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 function availableOsBoundary(): TaskExecutionOsBoundary {
   const boundary: TaskExecutionOsBoundary = {
@@ -147,4 +160,95 @@ test("does not accept Runner Owner environment or egress policy from Task input"
   assert.equal(result.status, "DISABLED");
   assert.equal(result.reason, "task-input-invalid");
   assert.equal(resolverCalls, 0);
+});
+
+class AuthenticatedCommandTransport {
+  readonly #accepted: RunnerTransportAcceptedMessage;
+  readonly currentSession = Object.freeze({
+    runnerId: "runner-ingress-unit",
+    sessionId: "session-ingress-unit",
+    protocol: "wss" as const,
+    schemaVersion: 1,
+    restoreGeneration: 1,
+  });
+  calls = 0;
+
+  constructor(accepted: RunnerTransportAcceptedMessage) {
+    this.#accepted = accepted;
+  }
+
+  async receiveCommandAndDispatch<Result>(
+    value: unknown,
+    dispatcher: RunnerTransportCommandDispatcher<Result>,
+  ): Promise<Result> {
+    assert.equal(value, "authenticated-command");
+    this.calls += 1;
+    return await dispatcher(this.#accepted);
+  }
+}
+
+test("dispatches an authenticated Task through the composed ingress and returns a safe disabled result", async () => {
+  const payload = Object.freeze({
+    kind: "REPOSITORY_COMMAND",
+    command: "/outside/command",
+    args: Object.freeze(["--untrusted"]),
+  });
+  const envelope = createEnvelope({
+    operationId: "operation-ingress-unit",
+    payloadDigest: await computePayloadDigest(payload),
+    restoreGeneration: 1,
+    runnerId: "runner-ingress-unit",
+    commandId: "command-ingress-unit",
+    projectId: "project-ingress-unit",
+    taskId: "task-ingress-unit",
+    executionId: "execution-ingress-unit",
+    payload,
+  });
+  const projectId = parseProjectId("project-ingress-unit");
+  const accepted: RunnerTransportAcceptedMessage = Object.freeze({
+    outcome: "ACCEPTED",
+    direction: "INBOUND",
+    sessionId: "session-ingress-unit",
+    kind: "command",
+    envelope,
+    scope: Object.freeze({
+      projectId,
+      repositoryId: "repository-ingress-unit",
+      operationKey: "TASK_EXECUTE",
+      record: Object.freeze({
+        projectId,
+        repositoryId: "repository-ingress-unit",
+        taskId: "task-ingress-unit",
+        executionId: "execution-ingress-unit",
+      }),
+    }),
+  });
+  const transport = new AuthenticatedCommandTransport(accepted);
+  let resolverCalls = 0;
+  const ingress = createLocalRunnerComposition({
+    transport,
+    boundaryOptions: {},
+    taskInputResolver: {
+      resolve: () => {
+        resolverCalls += 1;
+        return Object.freeze({});
+      },
+    },
+  });
+
+  const result = await executeLocalRunnerTask(ingress, "authenticated-command");
+  assert.equal(transport.calls, 1);
+  assert.equal(resolverCalls, 1);
+  assert.deepEqual(result, {
+    taskId: "task-ingress-unit",
+    kind: "REPOSITORY_COMMAND",
+    status: "DISABLED",
+    started: false,
+    exitCode: null,
+    signal: null,
+    timedOut: false,
+    stop: null,
+    reason: "os-boundary-unavailable",
+  });
+  assert.deepEqual(ingress.activeTaskIds(), []);
 });
