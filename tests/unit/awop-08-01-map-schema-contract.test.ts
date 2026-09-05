@@ -57,6 +57,16 @@ const migration = readFileSync(
   ),
   "utf8",
 );
+const identityMigration = readFileSync(
+  join(
+    projectRoot,
+    "prisma",
+    "migrations",
+    "00000000000019_awop_08_04_map_node_identity_integrity",
+    "migration.sql",
+  ),
+  "utf8",
+);
 
 test("Map Version 0 is a Project-owned root and MapVersion stays Repository-bound", () => {
   const root = modelBlock(schema, "MapRoot");
@@ -83,6 +93,7 @@ test("Map Version 0 is a Project-owned root and MapVersion stays Repository-boun
 
 test("Map records preserve canonical Node identity, version membership, and Task many-to-many links", () => {
   const project = modelBlock(schema, "Project");
+  const repository = modelBlock(schema, "Repository");
   const task = modelBlock(schema, "Task");
   const node = modelBlock(schema, "MapNode");
   const versionNode = modelBlock(schema, "MapVersionNode");
@@ -94,10 +105,15 @@ test("Map records preserve canonical Node identity, version membership, and Task
   assert.match(task, /mapChangeSets\s+MapChangeSet\[\]/);
   assert.match(task, /taskImpacts\s+TaskImpact\[\]/);
 
-  for (const field of ["projectId", "mapKind", "nodeKind", "identityKey"]) {
+  for (const field of ["projectId", "repositoryId", "mapKind", "nodeKind", "identityKey"]) {
     assert.match(node, new RegExp(`${field}\\s+`), `MapNode must retain ${field}`);
   }
-  assert.match(node, /@@unique\(\[projectId, mapKind, identityKey\]\)/);
+  assert.match(
+    node,
+    /repository\s+Repository\?\s+@relation\("RepositoryMapNodes",\s+fields:\s+\[projectId, repositoryId\],\s+references:\s+\[projectId, repositoryId\]/s,
+  );
+  assert.match(repository, /mapNodes\s+MapNode\[\]\s+@relation\("RepositoryMapNodes"\)/);
+  assert.match(node, /@@unique\(\[projectId, repositoryId, mapKind, identityKey\]\)/);
   assert.match(node, /versionSnapshots\s+MapVersionNode\[\]/);
 
   for (const field of ["mapVersionId", "mapNodeId", "status", "parentNodeId", "mergeTargetNodeId"]) {
@@ -124,6 +140,29 @@ test("Map records preserve canonical Node identity, version membership, and Task
   assert.match(impact, /accessMode\s+String/);
   assert.match(impact, /phase\s+String/);
   assert.match(impact, /versionNode\s+MapVersionNode\s+@relation\("TaskImpactVersionNode",\s+fields:\s+\[projectId, mapVersionId, mapNodeId\]/s);
+});
+
+test("MapNode identity migration backfills safely and enforces Repository/Impact boundaries", () => {
+  assert.match(
+    identityMigration,
+    /map_nodes_project_id_repository_id_map_kind_identity_key_key[\s\S]*?WHERE "repository_id" IS NOT NULL/,
+  );
+  assert.match(
+    identityMigration,
+    /CREATE UNIQUE INDEX "map_nodes_project_id_map_kind_identity_key_null_repository_key"[\s\S]*?WHERE "repository_id" IS NULL/,
+  );
+  assert.match(
+    identityMigration,
+    /ADD CONSTRAINT "map_nodes_project_id_repository_id_fkey"[\s\S]*?FOREIGN KEY \("project_id", "repository_id"\)[\s\S]*?REFERENCES "repositories"\("project_id", "repository_id"\)/,
+  );
+  assert.match(
+    identityMigration,
+    /ADD CONSTRAINT "map_nodes_repository_scope_check"[\s\S]*?REPOSITORY_CODE_GRAPH[\s\S]*?IMPACT/,
+  );
+  assert.match(identityMigration, /unreferenced_code_graph/);
+  assert.match(identityMigration, /ambiguous_code_graph/);
+  assert.match(identityMigration, /No legacy rows were backfilled/);
+  assert.match(identityMigration, /resolved_code_graph/);
 });
 
 test("Map references are relational, Project-scoped, and non-cascading", () => {

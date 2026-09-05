@@ -69,6 +69,7 @@ model Task {
   checkpoints   CheckpointMetadata[] @relation("TaskCheckpoints")
   mapChangeSets MapChangeSet[]       @relation("TaskMapChangeSets")
   taskImpacts   TaskImpact[]         @relation("TaskImpacts")
+  analysisBindings AnalysisBinding[]  @relation("TaskAnalysisBindings")
   artifacts     ArtifactMetadata[]   @relation("TaskArtifacts")
   evidence      Evidence[]           @relation("TaskEvidence")
   auditEvents   AuditEvent[]         @relation("TaskAuditEvents")

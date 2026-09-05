@@ -295,15 +295,24 @@ async function insertMapNode(
   client: DatabaseClient,
   mapNodeId: string,
   projectId: string,
+  repositoryId: string,
 ): Promise<void> {
   await execute(
     client,
     `
-      INSERT INTO map_nodes (map_node_id, project_id, map_kind, node_kind, identity_key)
-      VALUES ($1, $2, 'REPOSITORY_CODE_GRAPH', 'FILE', $3)
+      INSERT INTO map_nodes (
+        map_node_id,
+        project_id,
+        repository_id,
+        map_kind,
+        node_kind,
+        identity_key
+      )
+      VALUES ($1, $2, $3, 'REPOSITORY_CODE_GRAPH', 'FILE', $4)
     `,
     mapNodeId,
     projectId,
+    repositoryId,
     `src/${mapNodeId}.ts`,
   );
 }
@@ -544,6 +553,7 @@ test(
     const projectA = nextId("project-a");
     const projectB = nextId("project-b");
     const repositoryA = nextId("repository-a");
+    const repositoryB = nextId("repository-b");
     const mapVersionA = nextId("map-version-a");
     const mapNodeA = nextId("map-node-a");
     const mapNodeB = nextId("map-node-b");
@@ -557,9 +567,10 @@ test(
         await insertProject(transaction, projectA, userA);
         await insertProject(transaction, projectB, userB);
         await insertRepository(transaction, repositoryA, projectA, userA);
+        await insertRepository(transaction, repositoryB, projectB, userB);
         await insertMapVersion(transaction, mapVersionA, projectA, repositoryA);
-        await insertMapNode(transaction, mapNodeA, projectA);
-        await insertMapNode(transaction, mapNodeB, projectB);
+        await insertMapNode(transaction, mapNodeA, projectA, repositoryA);
+        await insertMapNode(transaction, mapNodeB, projectB, repositoryB);
         await insertVersionNode(
           transaction,
           mapVersionNodeA,
@@ -611,8 +622,8 @@ test(
       await insertProject(transaction, projectId, userId);
       await insertRepository(transaction, repositoryId, projectId, userId);
       await insertMapVersion(transaction, mapVersionId, projectId, repositoryId);
-      await insertMapNode(transaction, sourceNodeId, projectId);
-      await insertMapNode(transaction, targetNodeId, projectId);
+      await insertMapNode(transaction, sourceNodeId, projectId, repositoryId);
+      await insertMapNode(transaction, targetNodeId, projectId, repositoryId);
       await insertVersionNode(
         transaction,
         sourceVersionNodeId,
@@ -680,7 +691,7 @@ test(
         await insertProject(transaction, projectId, userId);
         await insertRepository(transaction, repositoryId, projectId, userId);
         await insertMapVersion(transaction, mapVersionId, projectId, repositoryId);
-        await insertMapNode(transaction, mapNodeId, projectId);
+        await insertMapNode(transaction, mapNodeId, projectId, repositoryId);
       },
       (transaction) =>
         execute(

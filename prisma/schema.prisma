@@ -42,6 +42,12 @@ model User {
   pairingCodesIssued                 PairingCode[]             @relation("PairingCodeOwner")
   invitesIssued                      Invite[]                  @relation("InviteIssuer")
   confirmationCodes                  ConfirmationCode[]        @relation("ConfirmationCodeUser")
+  baselineDraftsCreated              BaselineDraft[]           @relation("BaselineDraftCreator")
+  baselineDraftsUpdated              BaselineDraft[]           @relation("BaselineDraftUpdater")
+  baselineDraftsSubmitted             BaselineDraft[]           @relation("BaselineDraftSubmitter")
+  baselineDraftsConfirmed             BaselineDraft[]           @relation("BaselineDraftConfirmer")
+  baselineDraftHistory                BaselineDraftHistory[]    @relation("BaselineDraftHistoryActor")
+  analysisBindingsForAnalyst          AnalysisBinding[]         @relation("AnalysisBindingAnalyst")
 
   @@map("users")
 }
@@ -99,6 +105,9 @@ model Project {
   invites                  Invite[]                  @relation("ProjectInvites")
   confirmationCodes        ConfirmationCode[]        @relation("ProjectConfirmationCodes")
   conflictDecisions        ConflictDecision[]        @relation("ProjectConflictDecisions")
+  baselineDrafts           BaselineDraft[]           @relation("ProjectBaselineDrafts")
+  baselineDraftHistory     BaselineDraftHistory[]    @relation("ProjectBaselineDraftHistory")
+  analysisBindings         AnalysisBinding[]         @relation("ProjectAnalysisBindings")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -182,6 +191,8 @@ model Repository {
   changeReservations       ChangeReservation[]       @relation("RepositoryChangeReservations")
   checkpointMetadata       CheckpointMetadata[]      @relation("RepositoryCheckpointMetadata")
   mapVersions              MapVersion[]              @relation("RepositoryMapVersions")
+  mapNodes                 MapNode[]                 @relation("RepositoryMapNodes")
+  analysisBindings         AnalysisBinding[]         @relation("RepositoryAnalysisBindings")
 
   @@unique([projectId, repositoryId])
   @@unique([projectId, normalizedIdentifier])
@@ -365,4 +376,96 @@ model ConfirmationCode {
   @@index([userId, status])
   @@index([restoreGeneration, status])
   @@map("confirmation_codes")
+}
+
+model BaselineDraft {
+  baselineDraftId   String    @id @map("baseline_draft_id")
+  projectId         String    @map("project_id")
+  analysisBindingId String    @map("analysis_binding_id")
+  repositoryId      String    @map("repository_id")
+  baseCommitSha     String    @map("base_commit_sha")
+  baseMapVersionId  String?   @map("base_map_version_id")
+  baseMapRootVersion Int      @map("base_map_root_version")
+  baseSourceDigest  String?   @map("base_source_digest")
+  content           Json
+  status            String
+  version           Int       @default(0)
+  createdByUserId   String    @map("created_by_user_id")
+  updatedByUserId   String    @map("updated_by_user_id")
+  submittedByUserId String?   @map("submitted_by_user_id")
+  confirmedByUserId String?   @map("confirmed_by_user_id")
+  submittedAt       DateTime? @map("submitted_at") @db.Timestamptz(3)
+  confirmedAt       DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project     Project                @relation("ProjectBaselineDrafts", fields: [projectId], references: [projectId], onDelete: Restrict)
+  analysisBinding AnalysisBinding     @relation("AnalysisBindingDrafts", fields: [projectId, analysisBindingId], references: [projectId, analysisBindingId], onDelete: Restrict)
+  createdBy   User                   @relation("BaselineDraftCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+  updatedBy   User                   @relation("BaselineDraftUpdater", fields: [updatedByUserId], references: [userId], onDelete: Restrict)
+  submittedBy User?                  @relation("BaselineDraftSubmitter", fields: [submittedByUserId], references: [userId], onDelete: Restrict)
+  confirmedBy User?                  @relation("BaselineDraftConfirmer", fields: [confirmedByUserId], references: [userId], onDelete: Restrict)
+  history     BaselineDraftHistory[] @relation("BaselineDraftHistoryDraft")
+
+  @@unique([projectId, baselineDraftId])
+  @@index([projectId, status, updatedAt])
+  @@map("baseline_drafts")
+}
+
+model AnalysisBinding {
+  analysisBindingId  String   @id @map("analysis_binding_id")
+  projectId          String   @map("project_id")
+  repositoryId       String   @map("repository_id")
+  taskId            String   @map("task_id")
+  runnerId           String   @map("runner_id")
+  analystUserId      String   @map("analyst_user_id")
+  analysisMode       String   @map("analysis_mode")
+  capabilities       Json
+  baseCommitSha      String   @map("base_commit_sha")
+  baseMapVersionId   String?  @map("base_map_version_id")
+  baseMapRootVersion Int      @map("base_map_root_version")
+  baseSourceDigest   String?  @map("base_source_digest")
+  status             String
+  issuedAt           DateTime @map("issued_at") @db.Timestamptz(3)
+  expiresAt          DateTime @map("expires_at") @db.Timestamptz(3)
+  claimedAt          DateTime? @map("claimed_at") @db.Timestamptz(3)
+  version            Int      @default(0)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project        Project        @relation("ProjectAnalysisBindings", fields: [projectId], references: [projectId], onDelete: Restrict)
+  repository     Repository     @relation("RepositoryAnalysisBindings", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
+  task           Task           @relation("TaskAnalysisBindings", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
+  analyst        User           @relation("AnalysisBindingAnalyst", fields: [analystUserId], references: [userId], onDelete: Restrict)
+  drafts         BaselineDraft[] @relation("AnalysisBindingDrafts")
+
+  @@unique([projectId, analysisBindingId])
+  @@index([projectId, status, expiresAt])
+  @@index([projectId, repositoryId, status])
+  @@index([projectId, taskId, status])
+  @@index([analystUserId, status])
+  @@map("analysis_bindings")
+}
+
+model BaselineDraftHistory {
+  baselineDraftHistoryId String   @id @map("baseline_draft_history_id")
+  projectId              String   @map("project_id")
+  baselineDraftId        String   @map("baseline_draft_id")
+  actorUserId            String   @map("actor_user_id")
+  action                 String
+  beforeStatus           String?  @map("before_status")
+  afterStatus            String   @map("after_status")
+  beforeContent          Json?    @map("before_content")
+  afterContent           Json     @map("after_content")
+  reason                 String?
+  draftVersion           Int      @map("draft_version")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project       @relation("ProjectBaselineDraftHistory", fields: [projectId], references: [projectId], onDelete: Restrict)
+  draft   BaselineDraft @relation("BaselineDraftHistoryDraft", fields: [projectId, baselineDraftId], references: [projectId, baselineDraftId], onDelete: Restrict)
+  actor   User          @relation("BaselineDraftHistoryActor", fields: [actorUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, baselineDraftHistoryId])
+  @@index([projectId, baselineDraftId, draftVersion])
+  @@map("baseline_draft_history")
 }
