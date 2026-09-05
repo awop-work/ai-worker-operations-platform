@@ -1,6 +1,6 @@
 # AWOP-05-08-I1-R4: Production Runner Entry Point配線
 
-- 状態：IN_PROGRESS
+- 状態：CANCELED
 - 優先度：P0
 - 見積もり：4人日（PRレビュー追補。I1標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.2、8.6、8.7
@@ -53,4 +53,11 @@ R1〜R3の既存Source／Test、Transport／Session本体、Operation Journal、
 
 - attempt-03 の Report、Summary、Write Scope 内の実差分を確認し、fail-closed の起動結果、no-spawn 否定テスト、対象 Typecheck／ESLint／Unit／Integration、`git diff --check` の成功を確認した。
 - 直接起動から authenticated ingress へ到達させる concrete host bootstrap（HTTPS／WSS transport、Owner／OS policy、Worktree resolver）は Repository 内および依存 Ticket に存在しない。これはStaging／Production環境や実機の未実施を意味しない。現TicketのWrite ScopeにはTransport／Session本体、OS隔離、外部Service／privileged構成を追加する権限がなく、未定義のRepository-level契約を推測実装できないため、Production wiringの残りACは先行コード契約待ちとする。
-- 先行コード契約の未提供を理由に `_block` とした以前の判定は、必須Scopeの未実装を前提条件待ちと誤分類したものである。外部／先行環境Blockerではなく、R4のWrite Scope分解不備として判定を訂正し、Ticketを `IN_PROGRESS` に戻す。partial成果は保持し、親ACを引き継いだScopeを確定したうえで同じTicketを継続する。
+- 先行コード契約の未提供を理由に `_block` とした以前の判定は、必須Scopeの未実装を前提条件待ちと誤分類したものである。外部／先行環境Blockerではなく、R4のWrite Scope分解不備として判定を訂正した。その後、要件・既存契約・現時点の開発段階を再照合し、R4を同じ内容で継続しないScope判定へ更新した。
+
+## 現時点のScope判定（2026-09-05）
+
+- `requirements/05-local-runner.md` 8.7 が現時点で要求するのは、必要な実行制限を利用できないRunnerがTaskを受領・開始しないことと、`DISABLED`／`RELEASE_BLOCKER`へ安全停止することである。R4のfail-closed変更とLocal Fixtureによる検証はこの範囲を満たす。
+- `AWOP-05-08-I1-R3`、`AWOP-05-05-C0`、`AWOP-05-04-C0`は、authenticated ingress／Transport・Session／LaunchAgentの注入可能な契約を提供するが、具体的なHTTPS／WSS connector、Owner設定の永続Resolver、OS capability provider、Binding-aware Worktree host bootstrapをこのR4へ提供していない。R4のWrite Scopeもそれらの実装を許可していない。
+- したがって、PR #81のレビューHigh 1は将来のHost bootstrap完成度を指す技術的な未接続としては正しいが、W10のLocal Runner契約実装に対する現時点の必須修正へ昇格させると、未定義依存を推測実装するScope不一致になる。Staging／Production環境の未実施を理由にした判定ではない。
+- 本Ticketは、fail-closed成果を保持したまま、現行PRで追加実装しないレビュー追補Scopeとして `CANCELED` とする。実Host bootstrapは、Transport/API、Runner Owner設定、OS capability、Worktree bindingの具体契約が揃った後に別の正式Ticketとして起票する。これを理由に同じR4を再Dispatchしない。

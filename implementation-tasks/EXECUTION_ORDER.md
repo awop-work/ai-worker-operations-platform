@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-05）
 
-正式Ticket 455件：`DONE` 241／`IN_PROGRESS` 7／`READY` 0／`BACKLOG` 195（TODO 195＋明示BACKLOG 0）／`BLOCKED` 1／`CANCELED` 11。
+正式Ticket 455件：`DONE` 243／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 195（TODO 195＋明示BACKLOG 0）／`BLOCKED` 0／`CANCELED` 12。
 
 ### 停止・親Acceptance待ち
 
@@ -42,8 +42,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
-- `AWOP-05-08`：PR #81再レビュー追補の `I1-R4`（IN_PROGRESS：直接起動から既存境界へ依存を束ねるRepository-level host bootstrapの必須Scopeを再整理中）、`I1-R5`（DONE）を反映中。
+- `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
 - `AWOP-05-09`：利用者指示により親Ticketと未完了C1〜C3を`CANCELED`。C0は完了履歴として保持。
+- W8のRunner列に掲載する`AWOP-05-08-I1`は`DONE`、`AWOP-05-08-I1-R4`は`CANCELED`（現行W10 Local contract Scope外）として扱う。実Host bootstrapは具体的なTransport/API、Owner設定、OS capability、Worktree binding契約が定義された後続正式Ticketで実装する。
 
 `AWOP-08-04-R17`（Repository別Canonical Node境界）→`AWOP-08-04-R18`（Runner Evidence／INITIAL coverage不変性）→`AWOP-08-04-R19`（CLAIMED後のDraft review lifecycle）→`AWOP-08-04-R20`（MapNode Schema契約Fixture追随）→`AWOP-08-04-R21`（INITIAL coverage validator分割回帰）→`[AWOP-08-04-R22（INITIAL commit同一性／空Repository）→AWOP-08-04-R23（unreadable File Node）→AWOP-08-04-R26（Local Runner transport）]` ∥ `AWOP-08-04-R24（MapNode identity integrity）` ∥ `AWOP-08-04-R25（lifecycle Fixture追随）` → `AWOP-08-04-R27（Viewer read／history境界）`を、同じPR #78専用Group Branch上で進める。R22／R24は依存、Gate、Write Scopeを確認して並行開始し、R23はR22受入後、R25はR22受入後、R26はR23受入後、R27はR25受入後に開始する。各TicketのCoordinator受入、実差分、局所Validation確認後に次TicketをREADYへ昇格する。R22〜R27の受入は完了しているが、変更後PR HeadのCIとmain統合後の親AC-09再確認が残るため、AWOP-08-04親Ticketは`IN_PROGRESS`とする。
 

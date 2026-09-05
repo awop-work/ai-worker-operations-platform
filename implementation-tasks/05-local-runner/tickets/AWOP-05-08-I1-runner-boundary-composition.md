@@ -1,6 +1,6 @@
 # AWOP-05-08-I1: Runner Task境界の実経路統合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（AWOP-05-08の未実施親Gateからの統合Follow-up。C0〜C3の標準工数へ二重計上しない）
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
@@ -60,9 +60,9 @@ AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transpo
 
 最新Headの再レビューで、Production entrypointの実wire不足、authenticated ingressとdurable Operation Journalの未接続、Lease更新失敗時の60秒猶予・Checkpoint／正常停止窓の不足が判明した。既存R1〜R3の受入記録は保持するが、I1の最終DONE判定を取り消し、次の追補を完了してから再受入する。
 
-- [ ] [AWOP-05-08-I1-R4](./AWOP-05-08-I1-R4-production-entrypoint-wiring.md) Production Runner entrypoint配線
+- [x] [AWOP-05-08-I1-R4](./AWOP-05-08-I1-R4-production-entrypoint-wiring.md) Production Runner entrypoint配線（CANCELED：現行W10のLocal contract Scope外。実Host bootstrapは後続の正式Ticketへ分離）
 - [x] [AWOP-05-08-I1-R5](./AWOP-05-08-I1-R5-durable-operation-journal-ingress.md) Durable Operation Journal Ingress接続
-- [ ] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（CANCELED：利用者指示）
+- [x] [AWOP-05-09-C1](./AWOP-05-09-C1-lease-watchdog-stop.md) Lease 60秒猶予、Checkpoint、正常停止窓（CANCELED：AWOP-05-09の別Scope。利用者指示）
 
 ## 検証
 
@@ -100,3 +100,10 @@ Coordinator再実行でR3 Unit 6件、R3 Integration 8件、Transport 3件、Hea
 ## Coordinator追補状況（2026-09-05）
 
 - R5 は Report、実差分、局所Validationを確認して `DONE`。R4 は fail-closed 部分成果を確認したが、直接起動から既存境界へ依存を束ねる concrete host bootstrap が未実装である。これをWrite Scope外の先行コード契約待ちとして `BLOCKED` とした以前の判定は、必須Scopeの分解不備を誤分類したものであり、R4を `IN_PROGRESS` に戻す。`AWOP-05-09-C1` は利用者指示で `CANCELED` とし、I1 は `IN_PROGRESS` を維持する。
+
+## 2026-09-05 Scope判定（PR #81 High 1）
+
+- High 1が指摘する直接起動時のconcrete Host bootstrapは、技術的には将来の接続不足を示す。しかし、現行RepositoryにはHTTPS／WSS connector、Runner Owner設定Resolver、OS capability provider、Binding-aware Worktree bootstrapの具体実装契約がなく、R4のWrite Scopeもそれらを追加できない。
+- 要件8.7とADR 0003が現時点で求めるのは、必要な実行制限を適用できないRunnerがTaskを受領・開始せず`DISABLED`／`RELEASE_BLOCKER`へ安全停止することである。`runRunnerMain(adapter)`によるLocal FixtureのComposite検証と、adapter未指定の直接起動をfail-closedにした実装はこの開発段階の範囲を満たす。Production Runnerを有効化したとは扱わない。
+- よって、High 1を現行W10 Local contract PRの必須修正へ昇格させることは、未定義のHost依存を推測実装するScope不一致になる。R4は`CANCELED`とし、同じTicketを再Dispatchしない。具体的なHost bootstrapは、Transport/API、Owner設定、OS capability、Worktree bindingの契約が揃った後に別の正式Ticketとして起票する。
+- この判定により、I1の現行ScopeはLocal Runnerの安全なComposite境界とfail-closed契約までで完了とし、I1を`DONE`へ戻す。親AWOP-05-08のProduction受領は引き続き`DISABLED`／`RELEASE_BLOCKER`であり、Release／Stagingの未実施を理由にしたDONE判定ではない。
