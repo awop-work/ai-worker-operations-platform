@@ -7,6 +7,7 @@ import {
   validateEnvelope,
   type ExecutionId,
   type ProjectId,
+  type RestoreGeneration,
   type TaskId,
 } from "@/src/shared/contracts.js";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
@@ -15,13 +16,23 @@ import {
   createRunnerHeartbeatLease,
 } from "./heartbeat-lease.js";
 import {
+  OperationJournalError,
+  type OperationJournal,
+  type OperationJournalIntentInput,
+  type OperationJournalJsonValue,
+  type OperationJournalResultInput,
+} from "./operation-journal.js";
+import {
   createTaskExecutionBoundary,
+  TASK_EXECUTION_STATUSES,
   type TaskExecutionBoundary,
   type TaskExecutionBoundaryOptions,
   type TaskExecutionDisableReason,
   type TaskExecutionInput,
   type TaskExecutionKind,
   type TaskExecutionResult,
+  type TaskExecutionStatus,
+  type TaskExecutionStopSummary,
 } from "./task-execution.js";
 import {
   RunnerTransportError,
@@ -40,6 +51,10 @@ import {
 } from "./transport-session-protocol.js";
 
 type InputRecord = Record<string, unknown>;
+type RunnerTaskIngressOperationJournal = Pick<
+  OperationJournal,
+  "receiveAndRun"
+>;
 
 /**
  * Only this local resolver may supply the Worktree capability. Command
@@ -72,6 +87,7 @@ export type RunnerTaskIngressOptions = Readonly<{
   transport: unknown;
   boundaryOptions: TaskExecutionBoundaryOptions;
   taskInputResolver: unknown;
+  operationJournal: unknown;
   heartbeatLease?: unknown;
 }>;
 
@@ -90,6 +106,7 @@ type ParsedTaskCommand = Readonly<{
   operationId: string;
   payloadDigest: string;
   sessionId: string;
+  restoreGeneration: RestoreGeneration;
   taskId: TaskId;
   executionId: ExecutionId;
   projectId: ProjectId;
@@ -105,6 +122,7 @@ type ParsedCancelCommand = Readonly<{
   operationId: string;
   payloadDigest: string;
   sessionId: string;
+  restoreGeneration: RestoreGeneration;
   taskId: TaskId;
   executionId: ExecutionId;
   projectId: ProjectId;
@@ -156,6 +174,7 @@ const INGRESS_OPTION_FIELDS = [
   "transport",
   "boundaryOptions",
   "taskInputResolver",
+  "operationJournal",
   "heartbeatLease",
 ] as const;
 const BOUNDARY_OPTION_FIELDS = [
@@ -192,8 +211,64 @@ const ACCEPTED_MESSAGE_FIELDS = [
   "envelope",
   "scope",
 ] as const;
+const DURABLE_TASK_RESULT_FIELDS = [
+  "taskId",
+  "kind",
+  "status",
+  "started",
+  "exitCode",
+  "signal",
+  "timedOut",
+  "stop",
+  "reason",
+] as const;
+const DURABLE_STOP_FIELDS = ["status", "signal", "reason"] as const;
 const SAFE_RESULT_IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
+const SAFE_SIGNAL = /^SIG[A-Z0-9]+$/u;
+const SAFE_STOP_REASONS = new Set([
+  "group-not-running",
+  "stopped-within-grace",
+  "stopped-after-grace",
+  "process-group-unsupported",
+  "signal-permission-denied",
+  "signal-failed",
+  "descendant-observation-unavailable",
+  "descendant-observation-incomplete",
+  "descendant-observation-failed",
+  "group-observation-failed",
+  "known-descendant-observation-failed",
+  "known-descendant-survived",
+  "group-survived-force",
+]);
+const SAFE_TASK_RESULT_REASONS = new Set([
+  "task-input-invalid",
+  "task-already-running",
+  "task-not-running",
+  "task-canceled-before-start",
+  "worktree-boundary-unavailable",
+  "process-isolation-unavailable",
+  "credential-environment-unavailable",
+  "owner-policy-unavailable",
+  "egress-policy-unavailable",
+  "resource-gate-unavailable",
+  "resource-gate-disabled",
+  "process-group-stop-boundary-unavailable",
+  "os-boundary-unavailable",
+  "runner-availability-unavailable",
+  "runner-receipt-disabled",
+  "execution-queue-unavailable",
+  "execution-authorization-denied",
+  "process-start-rejected",
+  "process-group-not-contained",
+  "process-group-stop-failed",
+]);
 const TASK_OPERATION_KEY = "TASK_EXECUTE";
+
+type DurableTaskResultReason = Exclude<
+  TaskExecutionResult["reason"],
+  undefined
+>;
+type DurableResultStatus = "SUCCEEDED" | "FAILED" | "UNKNOWN";
 
 function invalidMessage(): never {
   throw new RunnerTransportError("INVALID_MESSAGE", "message");
@@ -237,6 +312,19 @@ function isTaskInputResolver(value: unknown): value is RunnerTaskInputResolver {
   }
   try {
     return typeof Reflect.get(value, "resolve") === "function";
+  } catch {
+    return false;
+  }
+}
+
+function isOperationJournal(
+  value: unknown,
+): value is RunnerTaskIngressOperationJournal {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    return typeof Reflect.get(value, "receiveAndRun") === "function";
   } catch {
     return false;
   }
@@ -364,6 +452,7 @@ function parseIngressOptions(value: unknown): Readonly<{
   transport: RunnerTaskIngressTransport;
   boundaryOptions: TaskExecutionBoundaryOptions;
   taskInputResolver: RunnerTaskInputResolver;
+  operationJournal: RunnerTaskIngressOperationJournal;
   heartbeatLease?: RunnerTaskIngressHeartbeatOptions;
 }> {
   if (!isPlainRecord(value) || !hasOnlyKeys(value, INGRESS_OPTION_FIELDS)) {
@@ -371,7 +460,12 @@ function parseIngressOptions(value: unknown): Readonly<{
   }
   const transport = readRequired(value, "transport");
   const taskInputResolver = readRequired(value, "taskInputResolver");
-  if (!isIngressTransport(transport) || !isTaskInputResolver(taskInputResolver)) {
+  const operationJournal = readRequired(value, "operationJournal");
+  if (
+    !isIngressTransport(transport) ||
+    !isTaskInputResolver(taskInputResolver) ||
+    !isOperationJournal(operationJournal)
+  ) {
     invalidIngressOptions();
   }
   const heartbeatLease = parseHeartbeatOptions(
@@ -381,6 +475,7 @@ function parseIngressOptions(value: unknown): Readonly<{
     transport,
     boundaryOptions: parseBoundaryOptions(readOptional(value, "boundaryOptions")),
     taskInputResolver,
+    operationJournal,
     ...(heartbeatLease === undefined ? {} : { heartbeatLease }),
   });
 }
@@ -468,6 +563,7 @@ async function parseAcceptedCommand(
     taskId,
     executionId,
   });
+  const restoreGeneration = envelope.restoreGeneration;
 
   const payload = readEnvelopePayload(envelope.payload);
   const payloadKind = readOptional(payload, "kind");
@@ -483,6 +579,7 @@ async function parseAcceptedCommand(
       operationId,
       payloadDigest,
       sessionId,
+      restoreGeneration,
       taskId,
       executionId,
       projectId,
@@ -504,6 +601,7 @@ async function parseAcceptedCommand(
     operationId,
     payloadDigest,
     sessionId,
+    restoreGeneration,
     taskId,
     executionId,
     projectId,
@@ -536,6 +634,227 @@ function makeDisabledResult(
     stop: null,
     reason,
   });
+}
+
+function isTaskExecutionStatus(value: unknown): value is TaskExecutionStatus {
+  return (
+    typeof value === "string" &&
+    TASK_EXECUTION_STATUSES.some((status) => status === value)
+  );
+}
+
+function isSafeSignal(value: unknown): value is NodeJS.Signals {
+  return typeof value === "string" && SAFE_SIGNAL.test(value);
+}
+
+function isSafeStopReason(value: unknown): value is string {
+  return typeof value === "string" && SAFE_STOP_REASONS.has(value);
+}
+
+function isSafeTaskResultReason(
+  value: unknown,
+): value is DurableTaskResultReason {
+  return typeof value === "string" && SAFE_TASK_RESULT_REASONS.has(value);
+}
+
+function taskExecutionResultToJson(
+  result: TaskExecutionResult,
+): OperationJournalJsonValue {
+  const serialized: Record<string, OperationJournalJsonValue> = {
+    status: result.status,
+    started: result.started,
+    exitCode: result.exitCode,
+    signal: result.signal,
+    timedOut: result.timedOut,
+    stop: result.stop === null
+      ? null
+      : Object.freeze({
+        status: result.stop.status,
+        signal: result.stop.signal,
+        reason: result.stop.reason,
+      }),
+  };
+  if (result.taskId !== undefined) serialized.taskId = result.taskId;
+  if (result.kind !== undefined) serialized.kind = result.kind;
+  if (result.reason !== undefined) serialized.reason = result.reason;
+  return Object.freeze(serialized);
+}
+
+function durableIntentInput(
+  command: ParsedIngressCommand,
+): OperationJournalIntentInput {
+  const intent: OperationJournalJsonValue = command.action === "CANCEL"
+    ? Object.freeze({
+      action: "CANCEL",
+      taskId: command.taskId,
+      executionId: command.executionId,
+    })
+    : Object.freeze({
+      action: "EXECUTE",
+      kind: command.kind,
+      command: command.command,
+      args: command.args,
+    });
+  return Object.freeze({
+    operationId: command.operationId,
+    payloadDigest: command.payloadDigest,
+    taskId: command.taskId,
+    executionId: command.executionId,
+    sessionId: command.sessionId,
+    restoreGeneration: command.restoreGeneration,
+    status: "RECEIVED",
+    operationKind: "COMMAND",
+    intent,
+    preState: Object.freeze({ phase: "BEFORE_SIDE_EFFECT" }),
+  });
+}
+
+function durableResultInput(
+  result: TaskExecutionResult,
+): OperationJournalResultInput {
+  const status: DurableResultStatus = result.status === "COMPLETED"
+    ? "SUCCEEDED"
+    : result.status === "RELEASE_BLOCKER"
+      ? "UNKNOWN"
+      : "FAILED";
+  return Object.freeze({
+    status,
+    result: taskExecutionResultToJson(result),
+    postState: Object.freeze({
+      phase: "AFTER_SIDE_EFFECT",
+      status: result.status,
+      started: result.started,
+    }),
+    notificationStatus: "NOT_NOTIFIED",
+  });
+}
+
+function isDurableResultStatusConsistent(
+  journalStatus: string,
+  resultStatus: TaskExecutionStatus,
+): boolean {
+  if (journalStatus === "SUCCEEDED") return resultStatus === "COMPLETED";
+  if (journalStatus === "UNKNOWN") return resultStatus === "RELEASE_BLOCKER";
+  if (journalStatus === "FAILED") {
+    return resultStatus !== "COMPLETED" && resultStatus !== "RELEASE_BLOCKER";
+  }
+  return false;
+}
+
+function parseDurableTaskExecutionResult(
+  value: unknown,
+  command: ParsedIngressCommand,
+): TaskExecutionResult | undefined {
+  if (
+    !isPlainRecord(value) ||
+    !hasOnlyKeys(value, DURABLE_TASK_RESULT_FIELDS) ||
+    !hasOwnDataProperty(value, "taskId") ||
+    !hasOwnDataProperty(value, "status") ||
+    !hasOwnDataProperty(value, "started") ||
+    !hasOwnDataProperty(value, "exitCode") ||
+    !hasOwnDataProperty(value, "signal") ||
+    !hasOwnDataProperty(value, "timedOut") ||
+    !hasOwnDataProperty(value, "stop")
+  ) {
+    return undefined;
+  }
+
+  try {
+    const taskId = parseSafeTaskId(readOwnValue(value, "taskId"));
+    if (taskId !== command.taskId) return undefined;
+
+    const statusValue = readOwnValue(value, "status");
+    if (!isTaskExecutionStatus(statusValue)) return undefined;
+
+    const started = readOwnValue(value, "started");
+    if (typeof started !== "boolean") return undefined;
+
+    const exitCode = readOwnValue(value, "exitCode");
+    if (
+      exitCode !== null &&
+      (typeof exitCode !== "number" || !Number.isSafeInteger(exitCode))
+    ) {
+      return undefined;
+    }
+
+    const signalValue = readOwnValue(value, "signal");
+    if (signalValue !== null && !isSafeSignal(signalValue)) {
+      return undefined;
+    }
+    const signal: NodeJS.Signals | null = signalValue === null
+      ? null
+      : signalValue;
+
+    const timedOut = readOwnValue(value, "timedOut");
+    if (typeof timedOut !== "boolean") return undefined;
+
+    const stopValue = readOwnValue(value, "stop");
+    let stop: TaskExecutionStopSummary | null = null;
+    if (stopValue !== null) {
+      if (
+        !isPlainRecord(stopValue) ||
+        !hasOnlyKeys(stopValue, DURABLE_STOP_FIELDS) ||
+        !hasOwnDataProperty(stopValue, "status") ||
+        !hasOwnDataProperty(stopValue, "signal") ||
+        !hasOwnDataProperty(stopValue, "reason")
+      ) {
+        return undefined;
+      }
+      const stopStatus = readOwnValue(stopValue, "status");
+      if (stopStatus !== "SAFE_STOP" && stopStatus !== "RELEASE_BLOCKER") {
+        return undefined;
+      }
+      const stopSignalValue = readOwnValue(stopValue, "signal");
+      if (
+        stopSignalValue !== null &&
+        stopSignalValue !== "SIGTERM" &&
+        stopSignalValue !== "SIGKILL"
+      ) {
+        return undefined;
+      }
+      const stopReason = readOwnValue(stopValue, "reason");
+      if (!isSafeStopReason(stopReason)) return undefined;
+      stop = Object.freeze({
+        status: stopStatus,
+        signal: stopSignalValue,
+        reason: stopReason,
+      });
+    }
+
+    let kind: TaskExecutionKind | undefined;
+    if (hasOwnDataProperty(value, "kind")) {
+      kind = parseTaskKind(readOwnValue(value, "kind"));
+      if (command.action === "EXECUTE" && kind !== command.kind) {
+        return undefined;
+      }
+    } else if (command.action === "EXECUTE") {
+      return undefined;
+    }
+
+    const reasonValue = hasOwnDataProperty(value, "reason")
+      ? readOwnValue(value, "reason")
+      : undefined;
+    if (
+      reasonValue !== undefined &&
+      !isSafeTaskResultReason(reasonValue)
+    ) {
+      return undefined;
+    }
+
+    return Object.freeze({
+      taskId,
+      ...(kind === undefined ? {} : { kind }),
+      status: statusValue,
+      started,
+      exitCode,
+      signal,
+      timedOut,
+      stop,
+      ...(reasonValue === undefined ? {} : { reason: reasonValue }),
+    });
+  } catch {
+    return undefined;
+  }
 }
 
 function buildTaskExecutionInput(
@@ -650,6 +969,7 @@ function executionMatches(
 export class RunnerTaskIngress {
   readonly #transport: RunnerTaskIngressTransport;
   readonly #taskInputResolver: RunnerTaskInputResolver;
+  readonly #operationJournal: RunnerTaskIngressOperationJournal;
   readonly #taskExecutionBoundary: TaskExecutionBoundary;
   readonly #heartbeatLease: RunnerHeartbeatLease | undefined;
   readonly #operations = new Map<string, TrackedOperation>();
@@ -661,6 +981,7 @@ export class RunnerTaskIngress {
     const parsed = parseIngressOptions(options);
     this.#transport = parsed.transport;
     this.#taskInputResolver = parsed.taskInputResolver;
+    this.#operationJournal = parsed.operationJournal;
     this.#taskExecutionBoundary = createTaskExecutionBoundary(
       parsed.boundaryOptions,
     );
@@ -816,7 +1137,7 @@ export class RunnerTaskIngress {
     value: RunnerTransportAcceptedMessage,
   ): Promise<TaskExecutionResult> {
     const command = await parseAcceptedCommand(value);
-    this.assertCurrentSession(command.sessionId);
+    this.assertCurrentSession(command.sessionId, command.restoreGeneration);
     const identity = operationIdentity(command);
     const existing = this.#operations.get(command.operationId);
     if (existing !== undefined) {
@@ -824,7 +1145,7 @@ export class RunnerTaskIngress {
       return existing.promise;
     }
 
-    const resultPromise = this.executeParsedCommand(command);
+    const resultPromise = this.executeDurableCommand(command);
     const trackedPromise = resultPromise.then(
       (result) => result,
       (error: unknown) => {
@@ -840,6 +1161,59 @@ export class RunnerTaskIngress {
       Object.freeze({ identity, promise: trackedPromise }),
     );
     return trackedPromise;
+  }
+
+  private executeDurableCommand(
+    command: ParsedIngressCommand,
+  ): Promise<TaskExecutionResult> {
+    return this.#operationJournal.receiveAndRun(
+      durableIntentInput(command),
+      {
+        executionId: command.executionId,
+        sessionId: command.sessionId,
+        restoreGeneration: command.restoreGeneration,
+      },
+      async () => {
+        const result = await this.executeParsedCommand(command);
+        return durableResultInput(result);
+      },
+    ).then((received) => {
+      if (received.outcome === "DUPLICATE") {
+        return makeDisabledResult(
+          command.taskId,
+          command.action === "EXECUTE" ? command.kind : undefined,
+          "process-start-rejected",
+        );
+      }
+
+      const storedResult = received.outcome === "NEW"
+        ? received.record.result
+        : received.result.result;
+      const journalStatus = received.outcome === "NEW"
+        ? received.record.status
+        : received.result.status;
+      const parsedResult = parseDurableTaskExecutionResult(storedResult, command);
+      return parsedResult !== undefined &&
+        isDurableResultStatusConsistent(journalStatus, parsedResult.status)
+        ? parsedResult
+        : makeDisabledResult(
+          command.taskId,
+          command.action === "EXECUTE" ? command.kind : undefined,
+          "process-start-rejected",
+        );
+    }).catch((error: unknown) => {
+      if (
+        error instanceof OperationJournalError ||
+        error instanceof RunnerTransportError
+      ) {
+        throw error;
+      }
+      return makeDisabledResult(
+        command.taskId,
+        command.action === "EXECUTE" ? command.kind : undefined,
+        "process-start-rejected",
+      );
+    });
   }
 
   private executeParsedCommand(
@@ -972,7 +1346,7 @@ export class RunnerTaskIngress {
         );
       }
 
-      this.assertCurrentSession(command.sessionId);
+      this.assertCurrentSession(command.sessionId, command.restoreGeneration);
 
       return await this.#taskExecutionBoundary.execute(
         buildTaskExecutionInput(command, worktree),
@@ -984,7 +1358,10 @@ export class RunnerTaskIngress {
     }
   }
 
-  private assertCurrentSession(sessionId: string): void {
+  private assertCurrentSession(
+    sessionId: string,
+    restoreGeneration?: RestoreGeneration,
+  ): RunnerSession {
     let currentSession: RunnerSession | undefined;
     try {
       currentSession = this.#transport.currentSession;
@@ -994,6 +1371,16 @@ export class RunnerTaskIngress {
     if (currentSession === undefined || currentSession.sessionId !== sessionId) {
       throw new RunnerTransportError("STALE_SESSION", "sessionId");
     }
+    if (
+      restoreGeneration !== undefined &&
+      currentSession.restoreGeneration !== restoreGeneration
+    ) {
+      throw new RunnerTransportError(
+        "RESTORE_GENERATION_MISMATCH",
+        "restoreGeneration",
+      );
+    }
+    return currentSession;
   }
 }
 

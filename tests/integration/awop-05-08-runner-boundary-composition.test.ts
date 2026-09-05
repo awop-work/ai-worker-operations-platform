@@ -19,6 +19,10 @@ import type {
   RunnerHeartbeatLeaseClock,
   RunnerHeartbeatLeaseTimer,
 } from "@/src/local-runner/heartbeat-lease.js";
+import {
+  OperationJournal,
+  OperationJournalError,
+} from "@/src/local-runner/operation-journal.js";
 import { isProcessAlive } from "@/src/local-runner/process-group.js";
 import {
   createLocalRunnerComposition,
@@ -53,6 +57,29 @@ import {
   parseRunnerId,
 } from "@/src/shared/contracts.js";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+
+function createMemoryOperationJournal(): OperationJournal {
+  let persisted: string | undefined;
+  return new OperationJournal({
+    filePath: "runner-boundary-operation-journal.json",
+    fileSystem: {
+      async readFile(path: string): Promise<string> {
+        void path;
+        if (persisted === undefined) {
+          throw Object.assign(new Error("missing"), { code: "ENOENT" });
+        }
+        return persisted;
+      },
+      async writeFile(_path: string, data: string): Promise<void> {
+        persisted = data;
+      },
+      async mkdir(): Promise<void> {},
+      async rename(): Promise<void> {},
+      async unlink(): Promise<void> {},
+    },
+    now: () => 1_000,
+  });
+}
 
 const macOnly = process.platform !== "darwin"
   ? "requires macOS resource and OS boundaries"
@@ -530,6 +557,7 @@ type AuthenticatedTaskCommandOptions = Readonly<{
   projectId?: string;
   repositoryId?: string;
   command?: string;
+  operationId?: string;
 }>;
 
 type RunnerTaskHarness = Readonly<{
@@ -556,9 +584,9 @@ async function authenticatedTaskCommand(
       kind,
       command,
       args: Object.freeze([...args]),
-    });
+  });
   ingressCommandSequence += 1;
-  const operationId = `operation-i1-${ingressCommandSequence}`;
+  const operationId = options.operationId ?? `operation-i1-${ingressCommandSequence}`;
   const commandId = `command-i1-${ingressCommandSequence}`;
   const envelope = createEnvelope({
     operationId,
@@ -602,6 +630,8 @@ async function createExecutor(
       : lifecycle.getExecutionBoundary(taskId),
   },
   heartbeatClock?: RunnerHeartbeatLeaseClock,
+  operationJournal: OperationJournal = createMemoryOperationJournal(),
+  sessionId?: string,
 ): Promise<RunnerTaskHarness> {
   const credential = new IngressCredentialGate();
   const projectScope = new IngressProjectScope();
@@ -613,7 +643,7 @@ async function createExecutor(
     credentialLifecycle: credential,
     projectScopeAuthorization: projectScope,
     connector,
-    createSessionId: () => `ingress-session-${++ingressCommandSequence}`,
+    createSessionId: () => sessionId ?? `ingress-session-${++ingressCommandSequence}`,
   });
   const ingress = createLocalRunnerComposition({
     transport: session,
@@ -627,6 +657,7 @@ async function createExecutor(
       ...overrides,
     },
     taskInputResolver,
+    operationJournal,
     ...(heartbeatClock === undefined
       ? {}
       : { heartbeatLease: { clock: heartbeatClock } }),
@@ -634,6 +665,219 @@ async function createExecutor(
   await ingress.connect();
   return Object.freeze({ ingress, session, credential, projectScope });
 }
+
+test("replays a durable Result after rebuilding the Runner ingress and rejects a durable payload mismatch", async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-durable-replay";
+  const executionId = "execution-i1-durable-replay";
+  const operationId = "operation-i1-durable-replay";
+  const journalRoot = mkdtempSync(join(fixtureTempRoot(), "awop-05-08-r5-replay-"));
+  const journalPath = join(journalRoot, "state", "operation-journal.json");
+  const sessionId = "ingress-r5-durable-replay-session";
+  let firstExecutor: RunnerTaskHarness | undefined;
+  let secondExecutor: RunnerTaskHarness | undefined;
+  let mismatchExecutor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    prepareWorktree(fixture, lifecycle, taskId);
+    let firstResolverCalls = 0;
+    firstExecutor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      {
+        resolve: ({ taskId: resolvedTaskId }: { taskId: string }) => {
+          firstResolverCalls += 1;
+          return lifecycle.getExecutionBoundary(resolvedTaskId);
+        },
+      },
+      undefined,
+      new OperationJournal({ filePath: journalPath }),
+      sessionId,
+    );
+    const message = await authenticatedTaskCommand(
+      firstExecutor.session,
+      taskId,
+      executionId,
+      "REPOSITORY_COMMAND",
+      ["-e", "process.exit(0)"],
+      { operationId },
+    );
+    const firstResult = await executeLocalRunnerTask(firstExecutor.ingress, message);
+    assert.equal(firstResolverCalls, 1);
+    assertSafeTaskResult(firstResult, fixture);
+    const persistedBeforeReplay = readFileSync(journalPath, "utf8");
+
+    let secondResolverCalls = 0;
+    secondExecutor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      {
+        resolve: ({ taskId: resolvedTaskId }: { taskId: string }) => {
+          secondResolverCalls += 1;
+          return lifecycle.getExecutionBoundary(resolvedTaskId);
+        },
+      },
+      undefined,
+      new OperationJournal({ filePath: journalPath }),
+      sessionId,
+    );
+    const replay = await executeLocalRunnerTask(secondExecutor.ingress, message);
+    assert.deepEqual(replay, firstResult);
+    assert.equal(secondResolverCalls, 0);
+    assert.equal(readFileSync(journalPath, "utf8"), persistedBeforeReplay);
+
+    let mismatchResolverCalls = 0;
+    mismatchExecutor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      {
+        resolve: ({ taskId: resolvedTaskId }: { taskId: string }) => {
+          mismatchResolverCalls += 1;
+          return lifecycle.getExecutionBoundary(resolvedTaskId);
+        },
+      },
+      undefined,
+      new OperationJournal({ filePath: journalPath }),
+      sessionId,
+    );
+    const mismatchedMessage = await authenticatedTaskCommand(
+      mismatchExecutor.session,
+      taskId,
+      executionId,
+      "REPOSITORY_COMMAND",
+      ["-e", "process.exit(1)"],
+      { operationId },
+    );
+    await assert.rejects(
+      () => executeLocalRunnerTask(mismatchExecutor!.ingress, mismatchedMessage),
+      (error: unknown) => {
+        assert.ok(error instanceof OperationJournalError);
+        assert.equal(error.code, "OPERATION_JOURNAL_PAYLOAD_MISMATCH");
+        return true;
+      },
+    );
+    assert.equal(mismatchResolverCalls, 0);
+    assert.equal(readFileSync(journalPath, "utf8"), persistedBeforeReplay);
+  } finally {
+    if (mismatchExecutor !== undefined) await mismatchExecutor.ingress.dispose();
+    if (secondExecutor !== undefined) await secondExecutor.ingress.dispose();
+    if (firstExecutor !== undefined) await firstExecutor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
+    rmSync(journalRoot, { force: true, recursive: true });
+  }
+});
+
+test("does not rerun an existing STARTED or UNKNOWN Journal operation", async () => {
+  const lifecycle = new TaskWorktreeLifecycle();
+  const journalRoot = mkdtempSync(join(fixtureTempRoot(), "awop-05-08-r5-recovery-"));
+  try {
+    const gate = await defaultGate();
+    for (const scenario of ["STARTED", "UNKNOWN"] as const) {
+      const taskId = `task-i1-${scenario.toLowerCase()}-recovery`;
+      const executionId = `execution-i1-${scenario.toLowerCase()}-recovery`;
+      const operationId = `operation-i1-${scenario.toLowerCase()}-recovery`;
+      const journal = new OperationJournal({
+        filePath: join(journalRoot, `${scenario.toLowerCase()}.json`),
+      });
+      const args = ["-e", "process.exit(0)"];
+      let resolverCalls = 0;
+      let executor: RunnerTaskHarness | undefined;
+      try {
+        executor = await createExecutor(
+          gate,
+          lifecycle,
+          {},
+          new Map(),
+          {
+            resolve: ({ taskId: resolvedTaskId }: { taskId: string }) => {
+              resolverCalls += 1;
+              return lifecycle.getExecutionBoundary(resolvedTaskId);
+            },
+          },
+          undefined,
+          journal,
+          `ingress-r5-${scenario.toLowerCase()}-session`,
+        );
+        const currentSession = executor.session.currentSession;
+        assert.ok(currentSession);
+        const payload = Object.freeze({
+          kind: "REPOSITORY_COMMAND" as const,
+          command: process.execPath,
+          args: Object.freeze([...args]),
+        });
+        await journal.recordIntent({
+          operationId,
+          payloadDigest: await computePayloadDigest(payload),
+          taskId,
+          executionId,
+          sessionId: currentSession.sessionId,
+          restoreGeneration: currentSession.restoreGeneration,
+          status: "RECEIVED",
+          operationKind: "COMMAND",
+          intent: Object.freeze({ action: "EXECUTE" }),
+          preState: Object.freeze({ phase: "BEFORE_SIDE_EFFECT" }),
+        });
+        if (scenario === "UNKNOWN") {
+          await journal.recordResult(operationId, {
+            status: "UNKNOWN",
+            result: Object.freeze({
+              taskId,
+              kind: "REPOSITORY_COMMAND",
+              status: "COMPLETED",
+              started: true,
+              exitCode: 0,
+              signal: null,
+              timedOut: false,
+              stop: null,
+            }),
+            postState: Object.freeze({ phase: "UNKNOWN" }),
+            notificationStatus: "NOT_NOTIFIED",
+          });
+        }
+
+        const result = await executeLocalRunnerTask(
+          executor.ingress,
+          await authenticatedTaskCommand(
+            executor.session,
+            taskId,
+            executionId,
+            "REPOSITORY_COMMAND",
+            args,
+            { operationId },
+          ),
+        );
+        assert.equal(result.status, "DISABLED");
+        assert.equal(result.reason, "process-start-rejected");
+        assert.equal(result.started, false);
+        assert.equal(resolverCalls, 0);
+        const record = await journal.get(operationId);
+        assert.ok(record);
+        assert.equal(record.status, scenario);
+        if (scenario === "STARTED") {
+          assert.equal(record.result, undefined);
+        } else {
+          assert.equal(
+            typeof record.result === "object" && record.result !== null
+              ? Reflect.get(record.result, "status")
+              : undefined,
+            "COMPLETED",
+          );
+        }
+      } finally {
+        if (executor !== undefined) await executor.ingress.dispose();
+      }
+    }
+  } finally {
+    rmSync(journalRoot, { force: true, recursive: true });
+  }
+});
 
 test("runs authenticated Task ingress from the lifetime entrypoint", {
   skip: macOnly,
@@ -650,6 +894,7 @@ test("runs authenticated Task ingress from the lifetime entrypoint", {
     const credential = new IngressCredentialGate();
     const projectScope = new IngressProjectScope();
     const connector = new IngressConnector();
+    const operationJournal = createMemoryOperationJournal();
     const session = new RunnerTransportSession({
       controlServerOrigin: "https://control.runner.integration.test",
       protocol: "wss",
@@ -681,6 +926,7 @@ test("runs authenticated Task ingress from the lifetime entrypoint", {
             resolve: ({ taskId: resolvedTaskId }: { taskId: string }) =>
               lifecycle.getExecutionBoundary(resolvedTaskId),
           }),
+          operationJournal,
         });
       },
       run: async (handlers) => {

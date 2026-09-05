@@ -7,6 +7,10 @@ import {
   type TaskExecutionOsBoundary,
 } from "@/src/local-runner/task-execution.js";
 import {
+  OperationJournal,
+  OperationJournalError,
+} from "@/src/local-runner/operation-journal.js";
+import {
   createLocalRunnerComposition,
   executeLocalRunnerTask,
 } from "@/src/local-runner/main.js";
@@ -19,6 +23,41 @@ import {
   parseProjectId,
 } from "@/src/shared/contracts.js";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+
+function createMemoryOperationJournal(failWriteAt?: number): {
+  journal: OperationJournal;
+  readPersisted: () => string | undefined;
+  writes: () => number;
+} {
+  let persisted: string | undefined;
+  let writes = 0;
+  const journal = new OperationJournal({
+    filePath: "runner-boundary-operation-journal.json",
+    fileSystem: {
+      async readFile(path: string): Promise<string> {
+        void path;
+        if (persisted === undefined) {
+          throw Object.assign(new Error("missing"), { code: "ENOENT" });
+        }
+        return persisted;
+      },
+      async writeFile(_path: string, data: string): Promise<void> {
+        writes += 1;
+        if (failWriteAt === writes) throw new Error("write-failed");
+        persisted = data;
+      },
+      async mkdir(): Promise<void> {},
+      async rename(): Promise<void> {},
+      async unlink(): Promise<void> {},
+    },
+    now: () => 500,
+  });
+  return {
+    journal,
+    readPersisted: () => persisted,
+    writes: () => writes,
+  };
+}
 
 function availableOsBoundary(): TaskExecutionOsBoundary {
   const boundary: TaskExecutionOsBoundary = {
@@ -187,6 +226,57 @@ class AuthenticatedCommandTransport {
   }
 }
 
+type AcceptedTaskCommandOptions = Readonly<{
+  operationId?: string;
+  taskId?: string;
+  executionId?: string;
+  kind?: "AI_CLI" | "REPOSITORY_COMMAND";
+  command?: string;
+  args?: readonly string[];
+}>;
+
+async function createAcceptedTaskCommand(
+  options: AcceptedTaskCommandOptions = {},
+): Promise<RunnerTransportAcceptedMessage> {
+  const operationId = options.operationId ?? "operation-journal-ingress-unit";
+  const taskId = options.taskId ?? "task-journal-ingress-unit";
+  const executionId = options.executionId ?? "execution-journal-ingress-unit";
+  const kind = options.kind ?? "REPOSITORY_COMMAND";
+  const command = options.command ?? "/outside/command";
+  const args = Object.freeze([...(options.args ?? ["--fixture"])]);
+  const payload = Object.freeze({ kind, command, args });
+  const projectId = parseProjectId("project-journal-ingress-unit");
+  const envelope = createEnvelope({
+    operationId,
+    payloadDigest: await computePayloadDigest(payload),
+    restoreGeneration: 1,
+    runnerId: "runner-ingress-unit",
+    commandId: `${operationId}-command`,
+    projectId,
+    taskId,
+    executionId,
+    payload,
+  });
+  return Object.freeze({
+    outcome: "ACCEPTED" as const,
+    direction: "INBOUND" as const,
+    sessionId: "session-ingress-unit",
+    kind: "command" as const,
+    envelope,
+    scope: Object.freeze({
+      projectId,
+      repositoryId: "repository-journal-ingress-unit",
+      operationKey: "TASK_EXECUTE",
+      record: Object.freeze({
+        projectId,
+        repositoryId: "repository-journal-ingress-unit",
+        taskId,
+        executionId,
+      }),
+    }),
+  });
+}
+
 test("dispatches an authenticated Task through the composed ingress and returns a safe disabled result", async () => {
   const payload = Object.freeze({
     kind: "REPOSITORY_COMMAND",
@@ -225,9 +315,11 @@ test("dispatches an authenticated Task through the composed ingress and returns 
   });
   const transport = new AuthenticatedCommandTransport(accepted);
   let resolverCalls = 0;
+  const operationJournal = createMemoryOperationJournal();
   const ingress = createLocalRunnerComposition({
     transport,
     boundaryOptions: {},
+    operationJournal: operationJournal.journal,
     taskInputResolver: {
       resolve: () => {
         resolverCalls += 1;
@@ -251,4 +343,107 @@ test("dispatches an authenticated Task through the composed ingress and returns 
     reason: "os-boundary-unavailable",
   });
   assert.deepEqual(ingress.activeTaskIds(), []);
+});
+
+test("persists the durable Intent before resolving the Task and stores its terminal Result", async () => {
+  const accepted = await createAcceptedTaskCommand();
+  const transport = new AuthenticatedCommandTransport(accepted);
+  const storage = createMemoryOperationJournal();
+  let resolverCalls = 0;
+  let statusAtResolver: unknown;
+  const ingress = createLocalRunnerComposition({
+    transport,
+    boundaryOptions: {},
+    operationJournal: storage.journal,
+    taskInputResolver: {
+      resolve: () => {
+        resolverCalls += 1;
+        const persisted = storage.readPersisted();
+        assert.ok(persisted);
+        const document = JSON.parse(persisted) as {
+          records: Record<string, { status: unknown }>;
+        };
+        statusAtResolver = document.records["operation-journal-ingress-unit"]?.status;
+        return Object.freeze({});
+      },
+    },
+  });
+
+  const result = await executeLocalRunnerTask(ingress, "authenticated-command");
+  assert.equal(result.status, "DISABLED");
+  assert.equal(resolverCalls, 1);
+  assert.equal(statusAtResolver, "STARTED");
+
+  const record = await storage.journal.get("operation-journal-ingress-unit");
+  assert.ok(record);
+  assert.equal(record.status, "FAILED");
+  assert.equal(record.operationKind, "COMMAND");
+  assert.equal(record.notificationStatus, "NOT_NOTIFIED");
+  assert.equal(record.result !== undefined, true);
+  assert.equal(storage.writes(), 2);
+});
+
+test("does not resolve or start a Task when durable Intent persistence fails", async () => {
+  const accepted = await createAcceptedTaskCommand({
+    operationId: "operation-journal-intent-write-failure",
+  });
+  const storage = createMemoryOperationJournal(1);
+  const transport = new AuthenticatedCommandTransport(accepted);
+  let resolverCalls = 0;
+  const ingress = createLocalRunnerComposition({
+    transport,
+    boundaryOptions: {},
+    operationJournal: storage.journal,
+    taskInputResolver: {
+      resolve: () => {
+        resolverCalls += 1;
+        return Object.freeze({});
+      },
+    },
+  });
+
+  await assert.rejects(
+    () => executeLocalRunnerTask(ingress, "authenticated-command"),
+    (error: unknown) => {
+      assert.ok(error instanceof OperationJournalError);
+      assert.equal(error.code, "OPERATION_JOURNAL_WRITE_FAILED");
+      return true;
+    },
+  );
+  assert.equal(resolverCalls, 0);
+  assert.equal(await storage.journal.get("operation-journal-intent-write-failure"), null);
+});
+
+test("does not report success when durable terminal Result persistence fails", async () => {
+  const accepted = await createAcceptedTaskCommand({
+    operationId: "operation-journal-result-write-failure",
+  });
+  const storage = createMemoryOperationJournal(2);
+  const transport = new AuthenticatedCommandTransport(accepted);
+  let resolverCalls = 0;
+  const ingress = createLocalRunnerComposition({
+    transport,
+    boundaryOptions: {},
+    operationJournal: storage.journal,
+    taskInputResolver: {
+      resolve: () => {
+        resolverCalls += 1;
+        return Object.freeze({});
+      },
+    },
+  });
+
+  await assert.rejects(
+    () => executeLocalRunnerTask(ingress, "authenticated-command"),
+    (error: unknown) => {
+      assert.ok(error instanceof OperationJournalError);
+      assert.equal(error.code, "OPERATION_JOURNAL_WRITE_FAILED");
+      return true;
+    },
+  );
+  assert.equal(resolverCalls, 1);
+  const record = await storage.journal.get("operation-journal-result-write-failure");
+  assert.ok(record);
+  assert.equal(record.status, "STARTED");
+  assert.equal(record.result, undefined);
 });
