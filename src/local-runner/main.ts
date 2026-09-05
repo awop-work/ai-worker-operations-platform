@@ -68,6 +68,8 @@ export {
 } from "./task-execution.js";
 export {
   RunnerTaskIngress,
+  type RunnerLeaseLossCheckpointInput,
+  type RunnerLeaseLossCheckpointWriter,
   type RunnerTaskIngressHeartbeatOptions,
   type RunnerTaskIngressOptions,
   type RunnerTaskInputRequest,

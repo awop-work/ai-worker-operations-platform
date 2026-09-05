@@ -14,6 +14,9 @@ import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 import {
   RunnerHeartbeatLease,
   createRunnerHeartbeatLease,
+  type RunnerHeartbeatLeaseClock,
+  type RunnerHeartbeatLeaseLossReason,
+  type RunnerHeartbeatLeaseTimer,
 } from "./heartbeat-lease.js";
 import {
   OperationJournalError,
@@ -80,7 +83,23 @@ export type RunnerTaskInputResolver = Readonly<{
 }>;
 
 export type RunnerTaskIngressHeartbeatOptions = Readonly<{
-  clock?: unknown;
+  clock?: RunnerHeartbeatLeaseClock;
+  checkpointWriter: RunnerLeaseLossCheckpointWriter;
+}>;
+
+export type RunnerLeaseLossCheckpointInput = Readonly<{
+  projectId: ProjectId;
+  repositoryId: string;
+  taskId: TaskId;
+  executionId: ExecutionId;
+  reason: "LEASE_RENEWAL_FAILED";
+  deadlineAt: number;
+}>;
+
+export type RunnerLeaseLossCheckpointWriter = Readonly<{
+  save: (
+    input: RunnerLeaseLossCheckpointInput,
+  ) => unknown | PromiseLike<unknown>;
 }>;
 
 export type RunnerTaskIngressOptions = Readonly<{
@@ -185,7 +204,15 @@ const BOUNDARY_OPTION_FIELDS = [
   "runnerAvailability",
   "executionSlotsQueue",
 ] as const;
-const HEARTBEAT_OPTION_FIELDS = ["clock"] as const;
+const HEARTBEAT_OPTION_FIELDS = ["clock", "checkpointWriter"] as const;
+const LEASE_LOSS_SHUTDOWN_MS = 30_000;
+const LEASE_LOSS_SYSTEM_CLOCK: RunnerHeartbeatLeaseClock = Object.freeze({
+  now: () => Date.now(),
+  setTimeout: (callback: () => void, delayMs: number) => setTimeout(callback, delayMs),
+  clearTimeout: (timer: RunnerHeartbeatLeaseTimer) => {
+    clearTimeout(timer as ReturnType<typeof setTimeout>);
+  },
+});
 const TASK_PAYLOAD_FIELDS = [
   "kind",
   "command",
@@ -330,6 +357,34 @@ function isOperationJournal(
   }
 }
 
+function isHeartbeatClock(value: unknown): value is RunnerHeartbeatLeaseClock {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    return (
+      typeof Reflect.get(value, "now") === "function" &&
+      typeof Reflect.get(value, "setTimeout") === "function" &&
+      typeof Reflect.get(value, "clearTimeout") === "function"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isCheckpointWriter(
+  value: unknown,
+): value is RunnerLeaseLossCheckpointWriter {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    return typeof Reflect.get(value, "save") === "function";
+  } catch {
+    return false;
+  }
+}
+
 function parseSafeTaskId(value: unknown): TaskId {
   try {
     const taskId = parseTaskId(value);
@@ -441,10 +496,17 @@ function parseHeartbeatOptions(
   if (!isPlainRecord(value) || !hasOnlyKeys(value, HEARTBEAT_OPTION_FIELDS)) {
     invalidIngressOptions();
   }
+  const checkpointWriter = hasOwnDataProperty(value, "checkpointWriter")
+    ? readOwnValue(value, "checkpointWriter")
+    : undefined;
+  if (!isCheckpointWriter(checkpointWriter)) invalidIngressOptions();
+  const clock = hasOwnDataProperty(value, "clock")
+    ? readOwnValue(value, "clock")
+    : undefined;
+  if (clock !== undefined && !isHeartbeatClock(clock)) invalidIngressOptions();
   return Object.freeze({
-    ...(hasOwnDataProperty(value, "clock")
-      ? { clock: readOwnValue(value, "clock") }
-      : {}),
+    ...(clock === undefined ? {} : { clock }),
+    checkpointWriter,
   });
 }
 
@@ -972,10 +1034,13 @@ export class RunnerTaskIngress {
   readonly #operationJournal: RunnerTaskIngressOperationJournal;
   readonly #taskExecutionBoundary: TaskExecutionBoundary;
   readonly #heartbeatLease: RunnerHeartbeatLease | undefined;
+  readonly #leaseLossClock: RunnerHeartbeatLeaseClock | undefined;
+  readonly #checkpointWriter: RunnerLeaseLossCheckpointWriter | undefined;
   readonly #operations = new Map<string, TrackedOperation>();
   readonly #executions = new Map<string, TrackedExecution>();
   readonly #completedExecutions = new Map<string, CompletedExecution>();
   readonly #taskExecutionIds = new Map<string, ExecutionId>();
+  #acceptingExecutions = true;
 
   constructor(options: RunnerTaskIngressOptions) {
     const parsed = parseIngressOptions(options);
@@ -987,14 +1052,21 @@ export class RunnerTaskIngress {
     );
     if (parsed.heartbeatLease === undefined) {
       this.#heartbeatLease = undefined;
+      this.#leaseLossClock = undefined;
+      this.#checkpointWriter = undefined;
     } else {
+      this.#leaseLossClock = parsed.heartbeatLease.clock ?? LEASE_LOSS_SYSTEM_CLOCK;
+      this.#checkpointWriter = parsed.heartbeatLease.checkpointWriter;
       this.#heartbeatLease = createRunnerHeartbeatLease({
         transport: parsed.transport,
         ...(parsed.heartbeatLease.clock === undefined
           ? {}
           : { clock: parsed.heartbeatLease.clock }),
-        onLeaseLost: (lease: RunnerTransportLease) => {
-          this.handleLeaseLost(lease);
+        onLeaseLost: (
+          lease: RunnerTransportLease,
+          reason: RunnerHeartbeatLeaseLossReason,
+        ) => {
+          this.handleLeaseLost(lease, reason);
         },
       });
     }
@@ -1112,7 +1184,10 @@ export class RunnerTaskIngress {
     return result;
   }
 
-  private handleLeaseLost(lease: RunnerTransportLease): void {
+  private handleLeaseLost(
+    lease: RunnerTransportLease,
+    reason: RunnerHeartbeatLeaseLossReason,
+  ): void {
     const currentExecutionId = this.#taskExecutionIds.get(lease.taskId);
     const currentExecution = currentExecutionId === undefined
       ? undefined
@@ -1126,10 +1201,92 @@ export class RunnerTaskIngress {
     ) {
       return;
     }
+    if (reason === "RENEWAL_FAILED") {
+      this.#acceptingExecutions = false;
+      try {
+        void this.stopAfterLeaseRenewalFailure(lease).catch(() => undefined);
+      } catch {
+        void this.cancelTask(lease.taskId, lease.executionId).catch(() => undefined);
+      }
+      return;
+    }
     try {
       void this.cancelTask(lease.taskId, lease.executionId).catch(() => undefined);
     } catch {
       // The lease controller remains fail-closed if cancellation rejects.
+    }
+  }
+
+  private async stopAfterLeaseRenewalFailure(
+    lease: RunnerTransportLease,
+  ): Promise<void> {
+    const clock = this.#leaseLossClock;
+    const checkpointWriter = this.#checkpointWriter;
+    if (clock === undefined || checkpointWriter === undefined) {
+      await this.cancelTask(lease.taskId, lease.executionId);
+      return;
+    }
+
+    let startedAt: number;
+    try {
+      startedAt = clock.now();
+      if (!Number.isFinite(startedAt)) throw new TypeError("invalid clock");
+    } catch {
+      await this.#taskExecutionBoundary.stopTaskForLeaseLoss(lease.taskId, 0);
+      return;
+    }
+    const deadlineAt = startedAt + LEASE_LOSS_SHUTDOWN_MS;
+    await this.saveCheckpointUntilDeadline(checkpointWriter, lease, deadlineAt);
+
+    let remainingGraceMs = 0;
+    try {
+      remainingGraceMs = Math.max(0, deadlineAt - clock.now());
+    } catch {
+      remainingGraceMs = 0;
+    }
+    await this.#taskExecutionBoundary.stopTaskForLeaseLoss(
+      lease.taskId,
+      remainingGraceMs,
+    );
+  }
+
+  private async saveCheckpointUntilDeadline(
+    checkpointWriter: RunnerLeaseLossCheckpointWriter,
+    lease: RunnerTransportLease,
+    deadlineAt: number,
+  ): Promise<void> {
+    const clock = this.#leaseLossClock;
+    if (clock === undefined) return;
+    let timer: RunnerHeartbeatLeaseTimer | undefined;
+    try {
+      const timeout = new Promise<void>((resolveResult) => {
+        timer = clock.setTimeout(
+          resolveResult,
+          Math.max(0, deadlineAt - clock.now()),
+        );
+      });
+      const save = Promise.resolve().then(() => checkpointWriter.save(Object.freeze({
+        projectId: lease.projectId,
+        repositoryId: lease.repositoryId,
+        taskId: lease.taskId,
+        executionId: lease.executionId,
+        reason: "LEASE_RENEWAL_FAILED" as const,
+        deadlineAt,
+      }))).then(
+        () => undefined,
+        () => undefined,
+      );
+      await Promise.race([save, timeout]);
+    } catch {
+      // Failure to save never extends the bounded shutdown deadline.
+    } finally {
+      if (timer !== undefined) {
+        try {
+          clock.clearTimeout(timer);
+        } catch {
+          // A failed timer clear cannot re-enable Task receipt.
+        }
+      }
     }
   }
 
@@ -1228,6 +1385,11 @@ export class RunnerTaskIngress {
   private executeTaskCommand(
     command: ParsedTaskCommand,
   ): Promise<TaskExecutionResult> {
+    if (!this.#acceptingExecutions) {
+      return Promise.resolve(
+        makeDisabledResult(command.taskId, command.kind, "runner-receipt-disabled"),
+      );
+    }
     const completed = this.#completedExecutions.get(command.executionId);
     if (completed !== undefined) {
       return executionMatches(completed, command)

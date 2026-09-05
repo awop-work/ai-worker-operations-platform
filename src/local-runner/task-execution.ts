@@ -211,6 +211,10 @@ type Preparation =
   | Readonly<{ ready: false; result: TaskExecutionResult }>;
 
 type StopCause = "CANCELED" | "TIMED_OUT";
+type StopRequest = Readonly<{
+  cause: StopCause;
+  graceMs?: number;
+}>;
 
 type ActiveTask = {
   readonly taskId: TaskId;
@@ -218,7 +222,7 @@ type ActiveTask = {
   readonly child: ProcessGroupChild;
   readonly resourceGate: ResourceLimitGate;
   readonly stopOptions: ProcessGroupStopOptions;
-  readonly requestStop: (cause: StopCause) => void;
+  readonly requestStop: (request: StopRequest) => void;
   completion: Promise<TaskExecutionResult>;
   stopPromise?: Promise<ProcessGroupStopResult>;
 };
@@ -822,7 +826,7 @@ export class TaskExecutionBoundary {
 
     const active = this.activeTasks.get(taskId);
     if (active !== undefined) {
-      active.requestStop("CANCELED");
+      active.requestStop(Object.freeze({ cause: "CANCELED" }));
       return active.completion;
     }
 
@@ -837,6 +841,29 @@ export class TaskExecutionBoundary {
   /** Alias used by lifecycle callers that call the operation `cancel`. */
   cancel(taskIdInput: unknown): Promise<TaskExecutionResult> {
     return this.cancelTask(taskIdInput);
+  }
+
+  /** Stop an active Task after Lease loss, preserving the caller's grace deadline. */
+  async stopTaskForLeaseLoss(
+    taskIdInput: unknown,
+    graceMs: number,
+  ): Promise<TaskExecutionResult> {
+    let taskId: TaskId;
+    try {
+      taskId = parseTaskIdentity(taskIdInput);
+    } catch {
+      return makeDisabledResult(undefined, undefined, "task-input-invalid");
+    }
+    if (!Number.isFinite(graceMs) || graceMs < 0) {
+      return makeDisabledResult(taskId, undefined, "task-input-invalid");
+    }
+
+    const active = this.activeTasks.get(taskId);
+    if (active !== undefined) {
+      active.requestStop(Object.freeze({ cause: "CANCELED", graceMs }));
+      return active.completion;
+    }
+    return this.cancelTask(taskId);
   }
 
   /** Return only opaque active Task identities for host diagnostics. */
@@ -1122,8 +1149,8 @@ export class TaskExecutionBoundary {
       return makeDisabledResult(task.taskId, task.kind, "process-start-rejected");
     }
 
-    let requestStop: (cause: StopCause) => void = () => undefined;
-    const stopRequest = new Promise<StopCause>((resolveResult) => {
+    let requestStop: (request: StopRequest) => void = () => undefined;
+    const stopRequest = new Promise<StopRequest>((resolveResult) => {
       requestStop = resolveResult;
     });
     const active: ActiveTask = {
@@ -1147,7 +1174,7 @@ export class TaskExecutionBoundary {
 
   private async finishActiveTask(
     active: ActiveTask,
-    stopRequest: Promise<StopCause>,
+    stopRequest: Promise<StopRequest>,
   ): Promise<TaskExecutionResult> {
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1157,13 +1184,15 @@ export class TaskExecutionBoundary {
       const timeout = new Promise<Readonly<{ type: "stop"; cause: "TIMED_OUT" }>>((resolveResult) => {
         timeoutTimer = setTimeout(() => resolveResult({ type: "stop", cause: "TIMED_OUT" }), active.resourceGate.policy.executionTimeoutMs);
       });
-      const cancel = stopRequest.then((cause) => ({ type: "stop" as const, cause }));
+      const cancel = stopRequest.then((request) => ({ type: "stop" as const, request }));
       const event = await Promise.race([completion, timeout, cancel]);
       if (event.type === "completed") {
         return await this.finishNaturalTask(active);
       }
 
-      const stop = await this.stopActiveTask(active);
+      const cause = "request" in event ? event.request.cause : event.cause;
+      const graceMs = "request" in event ? event.request.graceMs : undefined;
+      const stop = await this.stopActiveTask(active, graceMs);
       let childExited = false;
       let groupExited = false;
       try {
@@ -1173,7 +1202,7 @@ export class TaskExecutionBoundary {
         return makeStartedResult(
           active,
           "RELEASE_BLOCKER",
-          event.cause === "TIMED_OUT",
+          cause === "TIMED_OUT",
           stop,
           "process-group-stop-failed",
         );
@@ -1183,15 +1212,15 @@ export class TaskExecutionBoundary {
         return makeStartedResult(
           active,
           "RELEASE_BLOCKER",
-          event.cause === "TIMED_OUT",
+          cause === "TIMED_OUT",
           stop,
           "process-group-stop-failed",
         );
       }
       return makeStartedResult(
         active,
-        event.cause,
-        event.cause === "TIMED_OUT",
+        cause,
+        cause === "TIMED_OUT",
         stop,
       );
     } catch {
@@ -1239,12 +1268,17 @@ export class TaskExecutionBoundary {
     return makeStartedResult(active, "RELEASE_BLOCKER", false, stop, "process-group-not-contained");
   }
 
-  private async stopActiveTask(active: ActiveTask): Promise<ProcessGroupStopResult> {
+  private async stopActiveTask(
+    active: ActiveTask,
+    graceMs?: number,
+  ): Promise<ProcessGroupStopResult> {
     if (active.stopPromise !== undefined) return active.stopPromise;
     active.stopPromise = stopResourceLimitedProcessGroup(
       active.child,
       active.resourceGate,
-      active.stopOptions,
+      graceMs === undefined
+        ? active.stopOptions
+        : Object.freeze({ ...active.stopOptions, graceMs }),
     ).catch(() => ({
       status: "RELEASE_BLOCKER" as const,
       reason: "group-observation-failed" as const,

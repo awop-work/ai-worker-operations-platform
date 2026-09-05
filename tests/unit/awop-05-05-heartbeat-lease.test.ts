@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   RUNNER_HEARTBEAT_INTERVAL_MS,
   RUNNER_LEASE_INTERVAL_MS,
+  RUNNER_LEASE_RENEWAL_FAILURE_MS,
   RunnerHeartbeatLease,
   type RunnerHeartbeatLeaseClock,
   type RunnerHeartbeatLeaseTimer,
@@ -103,6 +104,7 @@ class FakeTransport implements RunnerHeartbeatLeaseTransport {
     (session: RunnerSession | undefined) => void
   >();
   heartbeatGate: Promise<void> | undefined;
+  leaseAvailable = true;
 
   sendHeartbeat(expectedSessionId?: unknown): Promise<unknown> {
     assert.equal(expectedSessionId, this.currentSession?.sessionId);
@@ -116,7 +118,9 @@ class FakeTransport implements RunnerHeartbeatLeaseTransport {
   ): Promise<unknown> {
     assert.equal(expectedSessionId, this.currentSession?.sessionId);
     this.leaseCalls.push({ input, sessionId: expectedSessionId });
-    return Promise.resolve();
+    return this.leaseAvailable
+      ? Promise.resolve()
+      : Promise.reject(new Error("lease unavailable"));
   }
 
   onSessionChange(
@@ -235,6 +239,67 @@ test("Session promotion clears the old Lease timer and requires an explicit Leas
   assert.equal(transport.leaseCalls.length, 2);
   assert.equal(transport.leaseCalls[1]?.sessionId, SECOND_SESSION.sessionId);
 
+  controller.dispose();
+});
+
+test("keeps the Lease through 10-50 seconds of renewal failures and loses it at 60 seconds", async () => {
+  const clock = new FakeClock();
+  const transport = new FakeTransport();
+  transport.leaseAvailable = false;
+  const losses: string[] = [];
+  const controller = new RunnerHeartbeatLease({
+    transport,
+    clock,
+    onLeaseLost: (_lease, reason) => losses.push(reason),
+  });
+
+  controller.start();
+  controller.startLease(LEASE_INPUT);
+  for (let elapsed = RUNNER_LEASE_INTERVAL_MS; elapsed < RUNNER_LEASE_RENEWAL_FAILURE_MS; elapsed += RUNNER_LEASE_INTERVAL_MS) {
+    clock.advance(RUNNER_LEASE_INTERVAL_MS);
+    await Promise.resolve();
+    assert.ok(controller.activeLease, `Lease was lost at ${elapsed}ms`);
+    assert.deepEqual(losses, []);
+  }
+
+  clock.advance(RUNNER_LEASE_INTERVAL_MS);
+  await Promise.resolve();
+  assert.equal(controller.activeLease, undefined);
+  assert.deepEqual(losses, ["RENEWAL_FAILED"]);
+  controller.dispose();
+});
+
+test("a successful renewal resets the continuous failure window", async () => {
+  const clock = new FakeClock();
+  const transport = new FakeTransport();
+  transport.leaseAvailable = false;
+  const losses: string[] = [];
+  const controller = new RunnerHeartbeatLease({
+    transport,
+    clock,
+    onLeaseLost: (_lease, reason) => losses.push(reason),
+  });
+
+  controller.start();
+  controller.startLease(LEASE_INPUT);
+  for (let elapsed = RUNNER_LEASE_INTERVAL_MS; elapsed <= 50_000; elapsed += RUNNER_LEASE_INTERVAL_MS) {
+    clock.advance(RUNNER_LEASE_INTERVAL_MS);
+    await Promise.resolve();
+  }
+  transport.leaseAvailable = true;
+  clock.advance(RUNNER_LEASE_INTERVAL_MS);
+  await Promise.resolve();
+  transport.leaseAvailable = false;
+  for (let elapsed = RUNNER_LEASE_INTERVAL_MS; elapsed < RUNNER_LEASE_RENEWAL_FAILURE_MS; elapsed += RUNNER_LEASE_INTERVAL_MS) {
+    clock.advance(RUNNER_LEASE_INTERVAL_MS);
+    await Promise.resolve();
+    assert.ok(controller.activeLease, `reset Lease was lost at ${elapsed}ms`);
+  }
+
+  clock.advance(RUNNER_LEASE_INTERVAL_MS);
+  await Promise.resolve();
+  assert.equal(controller.activeLease, undefined);
+  assert.deepEqual(losses, ["RENEWAL_FAILED"]);
   controller.dispose();
 });
 

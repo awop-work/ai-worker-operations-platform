@@ -28,6 +28,8 @@ import {
   createLocalRunnerComposition,
   executeLocalRunnerTask,
   runRunnerMain,
+  type RunnerLeaseLossCheckpointInput,
+  type RunnerLeaseLossCheckpointWriter,
   type RunnerMainLifecycleAdapter,
   type RunnerTaskIngress,
   type TaskExecutionResult,
@@ -355,6 +357,23 @@ function processTreeScript(markerName: string): string {
   ].join(" ");
 }
 
+function termIgnoringProcessTreeScript(markerName: string): string {
+  const grandchildScript = [
+    "process.on('SIGTERM', () => undefined);",
+    "setInterval(() => {}, 10_000);",
+  ].join(" ");
+  return [
+    "const { spawn } = require('node:child_process');",
+    "const fs = require('node:fs');",
+    "process.on('SIGTERM', () => undefined);",
+    `const markerName = ${JSON.stringify(markerName)};`,
+    `const grandchild = spawn(process.execPath, ['-e', ${JSON.stringify(grandchildScript)}], { stdio: 'ignore' });`,
+    "if (typeof grandchild.pid !== 'number') process.exit(2);",
+    "fs.writeFileSync(markerName, JSON.stringify({ childPid: process.pid, grandchildPid: grandchild.pid }));",
+    "setInterval(() => {}, 10_000);",
+  ].join(" ");
+}
+
 function isProcessTreePids(value: unknown): value is ProcessTreePids {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
@@ -565,6 +584,7 @@ type RunnerTaskHarness = Readonly<{
   session: RunnerTransportSession;
   credential: IngressCredentialGate;
   projectScope: IngressProjectScope;
+  checkpointWrites: readonly RunnerLeaseLossCheckpointInput[];
 }>;
 
 async function authenticatedTaskCommand(
@@ -632,10 +652,12 @@ async function createExecutor(
   heartbeatClock?: RunnerHeartbeatLeaseClock,
   operationJournal: OperationJournal = createMemoryOperationJournal(),
   sessionId?: string,
+  leaseLossCheckpointWriter?: RunnerLeaseLossCheckpointWriter,
 ): Promise<RunnerTaskHarness> {
   const credential = new IngressCredentialGate();
   const projectScope = new IngressProjectScope();
   const connector = new IngressConnector();
+  const checkpointWrites: RunnerLeaseLossCheckpointInput[] = [];
   const session = new RunnerTransportSession({
     controlServerOrigin: "https://control.runner.integration.test",
     protocol: "wss",
@@ -660,10 +682,25 @@ async function createExecutor(
     operationJournal,
     ...(heartbeatClock === undefined
       ? {}
-      : { heartbeatLease: { clock: heartbeatClock } }),
+      : {
+        heartbeatLease: {
+          clock: heartbeatClock,
+          checkpointWriter: leaseLossCheckpointWriter ?? {
+            save: (input: RunnerLeaseLossCheckpointInput) => {
+              checkpointWrites.push(input);
+            },
+          },
+        },
+      }),
   });
   await ingress.connect();
-  return Object.freeze({ ingress, session, credential, projectScope });
+  return Object.freeze({
+    ingress,
+    session,
+    credential,
+    projectScope,
+    checkpointWrites,
+  });
 }
 
 test("replays a durable Result after rebuilding the Runner ingress and rejects a durable payload mismatch", async () => {
@@ -1390,7 +1427,7 @@ test("stops the complete process group on timeout and cancel", {
   }
 });
 
-test("stops the same process group when authenticated Lease renewal is lost", {
+test("checkpoints and stops the same process group after 60 seconds of Lease renewal loss", {
   skip: macOnly,
 }, async () => {
   const fixture = createFixture();
@@ -1416,6 +1453,14 @@ test("stops the same process group when authenticated Lease renewal is lost", {
     assert.equal(isProcessAlive(processes.grandchildPid), true);
 
     executor.projectScope.allowed = false;
+    for (let elapsed = 10_000; elapsed <= 50_000; elapsed += 10_000) {
+      clock.advance(10_000);
+      await flushAsyncWork();
+      assert.equal(isProcessAlive(processes.childPid), true);
+      assert.equal(isProcessAlive(processes.grandchildPid), true);
+      assert.deepEqual(executor.checkpointWrites, []);
+    }
+
     clock.advance(10_000);
     await flushAsyncWork();
 
@@ -1423,7 +1468,99 @@ test("stops the same process group when authenticated Lease renewal is lost", {
     assert.equal(result.status, "CANCELED");
     assert.equal(result.timedOut, false);
     assert.equal(result.stop?.status, "SAFE_STOP");
+    assert.equal(result.stop?.signal, "SIGTERM");
     assertSafeTaskResult(result, fixture);
+    assert.deepEqual(executor.checkpointWrites, [{
+      projectId: "project-i1",
+      repositoryId: "repository-i1",
+      taskId,
+      executionId: "execution-task-i1-lease-loss",
+      reason: "LEASE_RENEWAL_FAILED",
+      deadlineAt: 90_000,
+    }]);
+    await assertProcessTreeGone(processes);
+
+    executor.projectScope.allowed = true;
+    const rejected = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        "task-i1-after-lease-loss",
+        "execution-task-i1-after-lease-loss",
+        "REPOSITORY_COMMAND",
+      ),
+    );
+    assert.equal(rejected.status, "DISABLED");
+    assert.equal(rejected.reason, "runner-receipt-disabled");
+  } finally {
+    if (executor !== undefined) await executor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
+  }
+});
+
+test("forces a TERM-ignoring process only after the Checkpoint shutdown deadline", {
+  skip: macOnly,
+}, async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-lease-loss-force";
+  let executor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    if (gate.status !== "ENABLED") return;
+    const boundary = prepareWorktree(fixture, lifecycle, taskId);
+    const clock = new IngressClock();
+    let checkpointCalls = 0;
+    const pendingCheckpoint = new Promise<void>(() => undefined);
+    executor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      undefined,
+      clock,
+      undefined,
+      undefined,
+      {
+        save: () => {
+          checkpointCalls += 1;
+          return pendingCheckpoint;
+        },
+      },
+    );
+    const marker = "lease-loss-force-process-tree.json";
+    const execution = executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        "execution-task-i1-lease-loss-force",
+        "REPOSITORY_COMMAND",
+        ["-e", termIgnoringProcessTreeScript(marker)],
+      ),
+    );
+    const processes = await waitForProcessTreeMarker(boundary.worktreePath, marker);
+
+    executor.projectScope.allowed = false;
+    for (let elapsed = 10_000; elapsed <= 60_000; elapsed += 10_000) {
+      clock.advance(10_000);
+      await flushAsyncWork();
+    }
+    assert.equal(checkpointCalls, 1);
+    assert.equal(isProcessAlive(processes.childPid), true);
+    assert.equal(isProcessAlive(processes.grandchildPid), true);
+
+    clock.advance(29_999);
+    await flushAsyncWork();
+    assert.equal(isProcessAlive(processes.childPid), true);
+    assert.equal(isProcessAlive(processes.grandchildPid), true);
+
+    clock.advance(1);
+    await flushAsyncWork();
+    const result = await execution;
+    assert.equal(result.status, "CANCELED");
+    assert.equal(result.stop?.status, "SAFE_STOP");
+    assert.equal(result.stop?.signal, "SIGKILL");
     await assertProcessTreeGone(processes);
   } finally {
     if (executor !== undefined) await executor.ingress.dispose();

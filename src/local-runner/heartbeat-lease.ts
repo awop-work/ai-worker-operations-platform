@@ -14,6 +14,7 @@ import {
 
 export const RUNNER_HEARTBEAT_INTERVAL_MS = 10_000 as const;
 export const RUNNER_LEASE_INTERVAL_MS = 10_000 as const;
+export const RUNNER_LEASE_RENEWAL_FAILURE_MS = 60_000 as const;
 
 export type RunnerHeartbeatLeaseTimer = unknown;
 
@@ -68,6 +69,7 @@ type ActiveLease = Readonly<{
   input: RunnerTransportLease;
   executionId: ExecutionId;
   sessionId: string | undefined;
+  lastRenewedAt: number;
 }>;
 
 const LEASE_INPUT_FIELDS = [
@@ -416,14 +418,14 @@ export class RunnerHeartbeatLease {
 
     this.clearLeaseTimer();
     this.#leaseEpoch += 1;
-    this.#lease = Object.freeze({ input, executionId, sessionId });
-    if (!this.#started) return;
-
     const now = parseClockNow(this.#clock);
     if (now === undefined) {
       this.clearLease("RENEWAL_FAILED");
       throw new RunnerTransportError("TRANSPORT_DEPENDENCY_UNAVAILABLE");
     }
+    this.#lease = Object.freeze({ input, executionId, sessionId, lastRenewedAt: now });
+    if (!this.#started) return;
+
     this.#leaseDueAt = now + RUNNER_LEASE_INTERVAL_MS;
     this.scheduleLease(this.#leaseEpoch, this.#leaseDueAt);
   }
@@ -655,6 +657,10 @@ export class RunnerHeartbeatLease {
 
     this.#leaseDueAt = now + RUNNER_LEASE_INTERVAL_MS;
     if (this.#leaseInFlight) {
+      if (now - lease.lastRenewedAt >= RUNNER_LEASE_RENEWAL_FAILURE_MS) {
+        this.clearLease("RENEWAL_FAILED");
+        return;
+      }
       this.scheduleLease(epoch, this.#leaseDueAt);
       return;
     }
@@ -682,11 +688,22 @@ export class RunnerHeartbeatLease {
     if (!this.#started || epoch !== this.#leaseEpoch) return;
     const lease = this.#lease;
     if (
-      !succeeded &&
-      lease !== undefined &&
-      lease.executionId === executionId &&
-      lease.sessionId === sessionId
+      lease === undefined ||
+      lease.executionId !== executionId ||
+      lease.sessionId !== sessionId
     ) {
+      return;
+    }
+    const now = parseClockNow(this.#clock);
+    if (now === undefined) {
+      this.clearLease("RENEWAL_FAILED");
+      return;
+    }
+    if (succeeded) {
+      this.#lease = Object.freeze({ ...lease, lastRenewedAt: now });
+      return;
+    }
+    if (now - lease.lastRenewedAt >= RUNNER_LEASE_RENEWAL_FAILURE_MS) {
       this.clearLease("RENEWAL_FAILED");
     }
   }
