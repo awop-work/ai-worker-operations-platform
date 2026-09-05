@@ -12,6 +12,19 @@
 | AWOP-07-02 | [READとWRITEの機械判定](./tickets/AWOP-07-02.md) | 12 | AWOP-07-01、AWOP-08-03 |
 | AWOP-07-03 | [判定結果、理由、適用](./tickets/AWOP-07-03.md) | 10 | AWOP-07-02 |
 
+### AWOP-07-03 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-07-03-C0 | [Conflict Decision結果と永続化](./tickets/AWOP-07-03-C0-decision-result-persistence.md) | 4 | AWOP-07-02 | DONE |
+| AWOP-07-03-C1 | [Conflict Decision条件付き適用](./tickets/AWOP-07-03-C1-stale-decision-apply.md) | 3 | C0 | DONE |
+| AWOP-07-03-C2 | [Eligibility向けConflict契約試験](./tickets/AWOP-07-03-C2-eligibility-contract-tests.md) | 3 | C0、C1 | DONE |
+| AWOP-07-03-I1 | [PR CI Test型絞り込み修正](./tickets/AWOP-07-03-I1-pr-ci-type-narrowing.md) | 1 | C0〜C2、PR #82 Typecheck | DONE |
+| AWOP-07-03-I2 | [PR CI Migration外部キー整合](./tickets/AWOP-07-03-I2-pr-ci-migration-foreign-keys.md) | 1 | C0〜C2、I1、PR #82 Unit Test | DONE |
+| AWOP-07-03-C0-R1 | [Conflict Decision永続化Trust Boundary](./tickets/AWOP-07-03-C0-R1-decision-persistence-trust-boundary.md) | 5 | C0、AWOP-01-04 | DONE |
+| AWOP-07-03-C1-R1 | [受領Phase別Atomic Conflict適用](./tickets/AWOP-07-03-C1-R1-receipt-phase-atomic-application.md) | 4 | C1 | DONE |
+| AWOP-07-03-C1-R2 | [Conflict Decision適用Restore Generation Fence](./tickets/AWOP-07-03-C1-R2-restore-generation-application-fence.md) | 3 | C0-R1、C1-R1 | DONE |
+
 ## PR #77再レビュー追補（2026-09-04）
 
 | Ticket | 内容 | 依存 | 状態 |
