@@ -1,6 +1,6 @@
 # AWOP-06-01-R1: PR #83 Review修正（Viewer／Runner上限／解除主体）
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日（レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
