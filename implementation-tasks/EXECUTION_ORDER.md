@@ -119,6 +119,10 @@ W1の共通基盤完了だけでは外部Stagingを開始しない。W25まで�
 
 このGateは外部VPS、Domain、Mail、Backupへ接続する許可ではない。W26の`AWOP-10-10`開始前にB-07承認と、対象・設定・送信データの個別承認を別途確認する。
 
+## PR #84 Review Follow-up
+
+PR #84のレビューで、正式なW25ローカルStaging Gateと実Caddy／実HTTP・HTTPS検証が未確認のままAWOP-10-10を`DONE`としていたことを確認した。ローカル準備成果物は保持するが、AWOP-10-10は`IN_PROGRESS`へ戻し、Caddy実構文検査、実StagingのRedirect／TLS Evidence、W25 Gate、対象・設定・送信Dataの個別承認が揃うまで完了扱いにしない。依存先AWOP-10-11は`BACKLOG`のまま開始しない。外部VPS／Domain／DNS／TLS操作、Resource作成、Data送信はこの修正では実施しない。
+
 ## 親チケット完了Gate
 
 開始Waveに子チケットを掲載した分割済み親は、掲載した子チケットをすべて完了し、親の受け入れ条件を確認した後に完了とする。親チケットを依存先に指定する後続チケットは、この確認が完了するまで開始しない。
