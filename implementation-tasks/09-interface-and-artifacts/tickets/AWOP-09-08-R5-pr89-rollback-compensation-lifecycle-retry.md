@@ -1,6 +1,6 @@
 # AWOP-09-08-R5: PR #89 rollback補償とlifecycle再試行整合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
@@ -41,33 +41,33 @@ Prisma Schema／Migration、Secret Scanner、Audit Store schema、Quota／暗号
 
 ## 対象
 
-- [ ] Artifact共有Transactionのcommit／rollback結果を共有境界で確定し、rollbackまたはcommit failure時に書込み済みVolume本体を補償削除する
-- [ ] Audit、Artifact Metadata、Volume本体のいずれかだけが残る共有失敗経路をなくす
-- [ ] `DELETE_FAILED`から再試行した本体存在中の`PENDING_DELETION`を参照復活時に解除可能にする
-- [ ] Volume削除済みでDB finalization待ちの`PENDING_DELETION`は解除せず、再照合で`DELETED`へ収束させる
-- [ ] 予定解除時に古い`referenceReleasedAt`を消去し、次回参照消失時の新しい保持起点から60日／90日を再計算する
+- [x] Artifact共有Transactionのcommit／rollback結果を共有境界で確定し、rollbackまたはcommit failure時に書込み済みVolume本体を補償削除する
+- [x] Audit、Artifact Metadata、Volume本体のいずれかだけが残る共有失敗経路をなくす
+- [x] `DELETE_FAILED`から再試行した本体存在中の`PENDING_DELETION`を参照復活時に解除可能にする
+- [x] Volume削除済みでDB finalization待ちの`PENDING_DELETION`は解除せず、再照合で`DELETED`へ収束させる
+- [x] 予定解除時に古い`referenceReleasedAt`を消去し、次回参照消失時の新しい保持起点から60日／90日を再計算する
 
 ## 受け入れ条件
 
-- [ ] 外側Transactionを意図的にrollbackした実DB IntegrationでAudit、Metadata、Volume本体がすべて残らない
-- [ ] commit failureまたはrollback補償のVolume削除失敗を成功扱いせず、安全に再照合できるか明示的な失敗として返す
-- [ ] `DELETE_FAILED -> retry -> reference restored -> cancel -> reference removed again`で旧`referenceReleasedAt`を再利用しない
-- [ ] Volume削除後のDB finalization失敗状態では`cancelDeletion()`を拒否し、再実行で削除済みMetadataへ収束する
-- [ ] caller suppliedのlifecycle state、時刻、削除理由を信頼せず、現在のdurable Metadataから判定する既存境界を維持する
-- [ ] 対象Unit／Integration、専用PostgreSQL Transaction／Storage Integration、Web／Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] 外側Transactionを意図的にrollbackした実DB IntegrationでAudit、Metadata、Volume本体がすべて残らない
+- [x] commit failureまたはrollback補償のVolume削除失敗を成功扱いせず、安全に再照合できるか明示的な失敗として返す
+- [x] `DELETE_FAILED -> retry -> reference restored -> cancel -> reference removed again`で旧`referenceReleasedAt`を再利用しない
+- [x] Volume削除後のDB finalization失敗状態では`cancelDeletion()`を拒否し、再実行で削除済みMetadataへ収束する
+- [x] caller suppliedのlifecycle state、時刻、削除理由を信頼せず、現在のdurable Metadataから判定する既存境界を維持する
+- [x] 対象Unit／Integration、専用PostgreSQL Transaction／Storage Integration、Web／Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
-- [ ] outer rollback後のAudit／Metadata／Volume全消去と、補償失敗の否定Test
-- [ ] 削除失敗後retryの参照復活、予定解除、再release、保持期間再計算のRegression
-- [ ] Volume削除済みfinalization待ちのcancel拒否と再照合Test
-- [ ] `npm run typecheck:web`
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
+- [x] outer rollback後のAudit／Metadata／Volume全消去と、補償失敗の否定Test
+- [x] 削除失敗後retryの参照復活、予定解除、再release、保持期間再計算のRegression
+- [x] Volume削除済みfinalization待ちのcancel拒否と再照合Test
+- [x] `npm run typecheck:web`
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 

@@ -15,6 +15,7 @@ import {
 } from "@/src/control-server/audit/audit-event-contract.js";
 import {
   ArtifactRepositoryError,
+  type ArtifactCreateCompensationInput,
   type ArtifactRecord,
   type ArtifactRepositoryPort,
 } from "@/src/control-server/persistence/artifact-repository.js";
@@ -140,9 +141,13 @@ function artifactFromInput(
   };
 }
 
-class RecordingRepository implements Pick<ArtifactRepositoryPort, "create"> {
+class RecordingRepository
+  implements Pick<ArtifactRepositoryPort, "create" | "compensateCreate">
+{
   readonly inputs: Parameters<ArtifactRepositoryPort["create"]>[0][] = [];
+  readonly compensationInputs: ArtifactCreateCompensationInput[] = [];
   error: unknown;
+  compensationError: unknown;
 
   async create(
     input: Parameters<ArtifactRepositoryPort["create"]>[0],
@@ -150,6 +155,13 @@ class RecordingRepository implements Pick<ArtifactRepositoryPort, "create"> {
     this.inputs.push(input);
     if (this.error !== undefined) throw this.error;
     return artifactFromInput(input);
+  }
+
+  async compensateCreate(
+    input: ArtifactCreateCompensationInput,
+  ): Promise<void> {
+    this.compensationInputs.push(input);
+    if (this.compensationError !== undefined) throw this.compensationError;
   }
 }
 
@@ -171,11 +183,12 @@ class RecordingAuditPort {
 }
 
 function makeIngress(
-  repository: Pick<ArtifactRepositoryPort, "create">,
+  repository: Pick<ArtifactRepositoryPort, "create" | "compensateCreate">,
   audit: RecordingAuditPort,
 ): ArtifactShareIngress {
   return new ArtifactShareIngress({
     auditAppendPort: audit,
+    transactionRunner: async (operation) => operation(transaction),
     transactionRepositoryFactory: (boundTransaction) => {
       assert.equal(boundTransaction, transaction);
       return repository;
@@ -419,7 +432,7 @@ test("Server ingress requires confirmation, C0 create, and ARTIFACT_SHARED Audit
   const ingress = makeIngress(repository, audit);
 
   await assert.rejects(
-    () => ingress.shareInTransaction(transaction, shareInput({ confirmed: false })),
+    () => ingress.share(shareInput({ confirmed: false })),
     (error: unknown) =>
       error instanceof ArtifactShareIngressError &&
       error.code === "ARTIFACT_SHARE_INGRESS_CONFIRMATION_REQUIRED",
@@ -427,7 +440,7 @@ test("Server ingress requires confirmation, C0 create, and ARTIFACT_SHARED Audit
   assert.equal(repository.inputs.length, 0);
   assert.equal(audit.inputs.length, 0);
 
-  const result = await ingress.shareInTransaction(transaction, shareInput());
+  const result = await ingress.share(shareInput());
   assert.equal(repository.inputs.length, 1);
   assert.equal(audit.inputs.length, 1);
   assert.equal(audit.transactions[0], transaction);
@@ -455,7 +468,7 @@ test("Server ingress rejects crossing, unsupported, raw, and unscanned input bef
   ];
   for (const value of rejected) {
     await assert.rejects(
-      () => ingress.shareInTransaction(transaction, value),
+      () => ingress.share(value),
       (error: unknown) => error instanceof ArtifactShareIngressError,
     );
   }
@@ -480,6 +493,47 @@ test("One-argument ingress binds repository and Audit to the same transaction", 
   assert.equal(audit.transactions[0], transaction);
 });
 
+test("One-argument ingress compensates a created body when the transaction fails", async () => {
+  const repository = new RecordingRepository();
+  const audit = new RecordingAuditPort();
+  const ingress = new ArtifactShareIngress({
+    auditAppendPort: audit,
+    transactionRunner: async (operation) => {
+      await operation(transaction);
+      throw new Error("transaction commit failed");
+    },
+    transactionRepositoryFactory: () => repository,
+  });
+
+  await assert.rejects(
+    () => ingress.share(shareInput()),
+    /transaction commit failed/u,
+  );
+  assert.equal(repository.compensationInputs.length, 1);
+  assert.equal(repository.compensationInputs[0]?.artifactId, "artifact-a");
+});
+
+test("A failed share compensation is an explicit ingress failure", async () => {
+  const repository = new RecordingRepository();
+  repository.compensationError = new Error("compensation failed");
+  const audit = new RecordingAuditPort();
+  const ingress = new ArtifactShareIngress({
+    auditAppendPort: audit,
+    transactionRunner: async (operation) => {
+      await operation(transaction);
+      throw new Error("transaction rollback");
+    },
+    transactionRepositoryFactory: () => repository,
+  });
+
+  await assert.rejects(
+    () => ingress.share(shareInput()),
+    (error: unknown) =>
+      error instanceof ArtifactShareIngressError &&
+      error.code === "ARTIFACT_SHARE_INGRESS_COMPENSATION_FAILED",
+  );
+});
+
 test("C0 quota errors are preserved after the Audit append", async () => {
   const repository = new RecordingRepository();
   repository.error = new ArtifactRepositoryError(
@@ -488,7 +542,7 @@ test("C0 quota errors are preserved after the Audit append", async () => {
   const audit = new RecordingAuditPort();
   const ingress = makeIngress(repository, audit);
   await assert.rejects(
-    () => ingress.shareInTransaction(transaction, shareInput()),
+    () => ingress.share(shareInput()),
     (error: unknown) =>
       error instanceof ArtifactRepositoryError &&
       error.code === "ARTIFACT_REPOSITORY_QUOTA_EXCEEDED",
@@ -526,6 +580,16 @@ test("Ingress rejects direct repository configuration and requires a factory", (
       new ArtifactShareIngress({
         repositoryFactory: () => repository,
         auditAppendPort: audit,
+      } as unknown as never),
+    (error: unknown) =>
+      error instanceof ArtifactShareIngressError &&
+      error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+  );
+  assert.throws(
+    () =>
+      new ArtifactShareIngress({
+        auditAppendPort: audit,
+        transactionRepositoryFactory: () => repository,
       } as unknown as never),
     (error: unknown) =>
       error instanceof ArtifactShareIngressError &&

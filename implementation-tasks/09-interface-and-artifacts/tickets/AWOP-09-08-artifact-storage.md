@@ -60,7 +60,7 @@
 | [AWOP-09-08-R2](./AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5（レビュー追補） | C0、AWOP-09-10-C0、B-04 | DONE |
 | [AWOP-09-08-R3](./AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2（レビュー追補） | R2、AWOP-09-10-C0 | DONE |
 | [AWOP-09-08-R4](./AWOP-09-08-R4-pr89-migration-baseline-shape.md) | 1（CI追補） | R2、R3 | DONE |
-| [AWOP-09-08-R5](./AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5（再レビュー追補） | R2、R3、R4、AWOP-09-10-C0 | READY |
+| [AWOP-09-08-R5](./AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5（再レビュー追補） | R2、R3、R4、AWOP-09-10-C0 | DONE |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -96,3 +96,5 @@ R4はbaseline Test 2件、Fresh専用PostgreSQLへの全22 Migration適用、R2 
 PR #89 Head `3d09c71`のGitHub CIはBuild／Lint／Typecheck／Unit Testの4ジョブすべて成功した。High 4件へのR1〜R3修正、CI追補R4、親Acceptance Criteriaと最終Gateが揃ったため、親AWOP-09-08を`DONE`へ受入した。
 
 PR #89 Head `0d02ddf1`への再レビューHigh 2件を16.1／16.3とB-04へ再照合した。outer Transaction rollback後に暗号化済みVolume本体だけが残る経路と、`DELETE_FAILED`再試行後に参照復活による予定解除を拒否して古い保持起点を再利用する経路はいずれも要件不適合である。R5でrollback補償、Volume削除済み再照合待ちとの区別、参照復活時の予定解除と保持起点リセットを修正し、局所Validation、専用DB Gate、変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
+
+R5はWorker-local Unit 29件、Preview／share Integration 6件、Web／Spikes typecheck、Spikes build、対象ESLint、差分検査と、Coordinator専用PostgreSQL Transaction Integration 5件、Storage Integration 7件の成功を確認して`DONE`へ受入した。変更後PR HeadのGitHub CI確認が残るため、親Ticketは`IN_PROGRESS`を維持する。

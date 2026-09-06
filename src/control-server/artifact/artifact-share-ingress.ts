@@ -18,6 +18,7 @@ import {
   ARTIFACT_SCAN_STATUSES,
   ArtifactRepositoryError,
   type ArtifactKind,
+  type ArtifactCreateCompensationInput,
   type ArtifactLifecycleAuditIntent,
   type ArtifactPublicationScope,
   type ArtifactRepositoryPort,
@@ -56,6 +57,7 @@ export const ARTIFACT_SHARE_INGRESS_ERROR_CODES = [
   "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
   "ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION",
   "ARTIFACT_SHARE_INGRESS_LIFECYCLE_INVALID",
+  "ARTIFACT_SHARE_INGRESS_COMPENSATION_FAILED",
 ] as const;
 
 export type ArtifactShareIngressErrorCode =
@@ -105,6 +107,8 @@ const ERROR_MESSAGES: Readonly<
     "Artifact share persistence invariant violated.",
   ARTIFACT_SHARE_INGRESS_LIFECYCLE_INVALID:
     "Artifact lifecycle Audit input is invalid.",
+  ARTIFACT_SHARE_INGRESS_COMPENSATION_FAILED:
+    "Artifact share transaction compensation failed.",
 };
 
 /** Boundary errors expose stable codes and never echo body or metadata values. */
@@ -156,19 +160,19 @@ export type ArtifactShareTransactionRunner = <T>(
 
 export type ArtifactShareTransactionRepositoryFactory = (
   transaction: Prisma.TransactionClient,
-) => Pick<ArtifactRepositoryPort, "create">;
+) => ArtifactShareRepositoryPort;
 
 export type ArtifactShareRepositoryPort = Pick<
   ArtifactRepositoryPort,
-  "create"
+  "create" | "compensateCreate"
 >;
 
 export type ArtifactShareIngressOptions = Readonly<{
   auditAppendPort: AuditEventAppendPort;
   /** The C0 repository must be constructed from the caller-owned transaction. */
   transactionRepositoryFactory: ArtifactShareTransactionRepositoryFactory;
-  /** Enables the one-argument API. */
-  transactionRunner?: ArtifactShareTransactionRunner;
+  /** Owns the transaction callback and observes rollback/commit failure. */
+  transactionRunner: ArtifactShareTransactionRunner;
 }>;
 
 export type ArtifactShareIngressResult = Readonly<{
@@ -813,7 +817,12 @@ function isTransactionRunner(
 type ArtifactShareIngressDependencies = Readonly<{
   auditAppendPort: AuditEventAppendPort;
   transactionRepositoryFactory: ArtifactShareTransactionRepositoryFactory;
-  transactionRunner: ArtifactShareTransactionRunner | undefined;
+  transactionRunner: ArtifactShareTransactionRunner;
+}>;
+
+type ArtifactShareCompensation = Readonly<{
+  repository: ArtifactShareRepositoryPort;
+  input: ArtifactCreateCompensationInput;
 }>;
 
 function normalizeDependencies(
@@ -861,10 +870,7 @@ function normalizeDependencies(
         "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
       )
     : undefined;
-  if (
-    transactionRunner !== undefined &&
-    !isTransactionRunner(transactionRunner)
-  ) {
+  if (!isTransactionRunner(transactionRunner)) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
   return Object.freeze({
@@ -888,6 +894,17 @@ function resolveArtifactRepository(
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
   return repository;
+}
+
+async function compensateShare(
+  compensation: ArtifactShareCompensation,
+): Promise<void> {
+  try {
+    await compensation.repository.compensateCreate(compensation.input);
+  } catch (error: unknown) {
+    if (error instanceof ArtifactRepositoryError) throw error;
+    return fail("ARTIFACT_SHARE_INGRESS_COMPENSATION_FAILED");
+  }
 }
 
 function parseLifecycleMetadata(
@@ -1184,9 +1201,10 @@ export class ArtifactShareIngress {
     this.dependencies = normalizeDependencies(options);
   }
 
-  async shareInTransaction(
+  private async shareInTransactionWithCompensation(
     transaction: Prisma.TransactionClient,
     value: unknown,
+    onArtifactCreated?: (compensation: ArtifactShareCompensation) => void,
   ): Promise<ArtifactShareIngressResult> {
     if (typeof transaction !== "object" || transaction === null) {
       return fail("ARTIFACT_SHARE_INGRESS_TRANSACTION_REQUIRED");
@@ -1211,48 +1229,52 @@ export class ArtifactShareIngress {
       if (error instanceof ArtifactRepositoryError) throw error;
       return fail("ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION");
     }
-    assertStoredArtifact(artifact, prepared);
+
+    const compensation = Object.freeze({
+      repository,
+      input: Object.freeze({
+        projectContext: prepared.projectContext,
+        artifactId: prepared.artifactId,
+      }),
+    });
+    try {
+      assertStoredArtifact(artifact, prepared);
+    } catch (error: unknown) {
+      await compensateShare(compensation);
+      throw error;
+    }
+    onArtifactCreated?.(compensation);
     return Object.freeze({ artifact, audit });
   }
 
-  async share(
-    transaction: Prisma.TransactionClient,
-    value: unknown,
-  ): Promise<ArtifactShareIngressResult>;
   async share(value: unknown): Promise<ArtifactShareIngressResult>;
-  async share(
-    transactionOrValue: Prisma.TransactionClient | unknown,
-    value?: unknown,
-  ): Promise<ArtifactShareIngressResult> {
-    if (arguments.length > 1) {
-      return this.shareInTransaction(
-        transactionOrValue as Prisma.TransactionClient,
-        value,
+  async share(value: unknown): Promise<ArtifactShareIngressResult> {
+    let compensation: ArtifactShareCompensation | undefined;
+    try {
+      const result = await this.dependencies.transactionRunner((transaction) =>
+        this.shareInTransactionWithCompensation(
+          transaction,
+          value,
+          (created) => {
+            compensation = created;
+          },
+        ),
       );
+      compensation = undefined;
+      return result;
+    } catch (error: unknown) {
+      const pendingCompensation = compensation;
+      compensation = undefined;
+      if (pendingCompensation !== undefined) {
+        await compensateShare(pendingCompensation);
+      }
+      throw error;
     }
-    if (this.dependencies.transactionRunner === undefined) {
-      return fail("ARTIFACT_SHARE_INGRESS_TRANSACTION_REQUIRED");
-    }
-    return this.dependencies.transactionRunner((transaction) =>
-      this.shareInTransaction(transaction, transactionOrValue),
-    );
   }
 
-  async ingest(
-    transaction: Prisma.TransactionClient,
-    value: unknown,
-  ): Promise<ArtifactShareIngressResult>;
   async ingest(value: unknown): Promise<ArtifactShareIngressResult>;
-  async ingest(
-    transactionOrValue: Prisma.TransactionClient | unknown,
-    value?: unknown,
-  ): Promise<ArtifactShareIngressResult> {
-    return arguments.length > 1
-      ? this.shareInTransaction(
-          transactionOrValue as Prisma.TransactionClient,
-          value,
-        )
-      : this.share(transactionOrValue);
+  async ingest(value: unknown): Promise<ArtifactShareIngressResult> {
+    return this.share(value);
   }
 
   async appendLifecycleAuditInTransaction(

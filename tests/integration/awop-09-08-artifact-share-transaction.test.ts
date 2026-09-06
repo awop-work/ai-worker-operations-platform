@@ -6,6 +6,7 @@ import {
   ArtifactShareIngress,
   ArtifactShareIngressError,
   type ArtifactShareIngressInput,
+  type ArtifactShareTransactionRunner,
 } from "@/src/control-server/artifact/artifact-share-ingress.js";
 import {
   createAuditEventAppendPort,
@@ -101,7 +102,9 @@ function createFixtures(): Fixtures {
 class IntegrationVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
   putCalls = 0;
+  deleteCalls = 0;
   failPut = false;
+  failDelete = false;
 
   async put(artifactId: string, body: ArtifactEncryptedBody): Promise<void> {
     this.putCalls += 1;
@@ -114,6 +117,8 @@ class IntegrationVolume implements ArtifactVolume {
   }
 
   async delete(artifactId: string): Promise<void> {
+    this.deleteCalls += 1;
+    if (this.failDelete) throw new Error("artifact body compensation failed");
     this.bodies.delete(artifactId);
   }
 }
@@ -265,14 +270,18 @@ function createIngress(
   volume: IntegrationVolume,
   auditAppendPort: AuditEventAppendPort,
   factoryTransactions: Prisma.TransactionClient[],
+  transactionRunner?: ArtifactShareTransactionRunner,
 ): ArtifactShareIngress {
   const options = { volume, artifactKey, backupKey } as const;
+  const runner: ArtifactShareTransactionRunner =
+    transactionRunner ?? ((operation) => database().$transaction(operation));
   return new ArtifactShareIngress({
     auditAppendPort,
     transactionRepositoryFactory: (transaction) => {
       factoryTransactions.push(transaction);
       return createTransactionBoundArtifactRepository(transaction, options);
     },
+    transactionRunner: runner,
   });
 }
 
@@ -307,21 +316,20 @@ test(
     const auditEventId = nextId("outer-rollback-event");
     const artifactId = nextId("outer-rollback-artifact");
     const auditStore = new AuditEventStore(database());
+    const rollbackRunner: ArtifactShareTransactionRunner = async (operation) =>
+      database().$transaction(async (transaction) => {
+        await operation(transaction);
+        throw new Error("intentional outer transaction rollback");
+      });
     const ingress = createIngress(
       volume,
       createAuditEventAppendPort(auditStore),
       factoryTransactions,
+      rollbackRunner,
     );
 
     await assert.rejects(
-      () =>
-        database().$transaction(async (transaction) => {
-          await ingress.shareInTransaction(
-            transaction,
-            shareInput(value, artifactId, auditEventId),
-          );
-          throw new Error("intentional outer transaction rollback");
-        }),
+      () => ingress.share(shareInput(value, artifactId, auditEventId)),
       /intentional outer transaction rollback/u,
     );
 
@@ -339,7 +347,57 @@ test(
       null,
     );
     assert.equal(volume.putCalls, 1);
-    await volume.delete(artifactId);
+    assert.equal(volume.deleteCalls, 1);
+    assert.equal(volume.bodies.size, 0);
+  },
+);
+
+test(
+  "a rollback compensation failure is reported and does not look committed",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    assert.ok(fixtures);
+    const value = fixtures;
+    const volume = new IntegrationVolume();
+    volume.failDelete = true;
+    const factoryTransactions: Prisma.TransactionClient[] = [];
+    const auditEventId = nextId("compensation-failure-event");
+    const artifactId = nextId("compensation-failure-artifact");
+    const auditStore = new AuditEventStore(database());
+    const rollbackRunner: ArtifactShareTransactionRunner = async (operation) =>
+      database().$transaction(async (transaction) => {
+        await operation(transaction);
+        throw new Error("intentional compensation rollback");
+      });
+    const ingress = createIngress(
+      volume,
+      createAuditEventAppendPort(auditStore),
+      factoryTransactions,
+      rollbackRunner,
+    );
+
+    await assert.rejects(
+      () => ingress.share(shareInput(value, artifactId, auditEventId)),
+      (error: unknown) =>
+        error instanceof ArtifactRepositoryError &&
+        error.code === "ARTIFACT_REPOSITORY_STORE_UNAVAILABLE",
+    );
+    assert.equal(factoryTransactions.length, 1);
+    assert.equal(volume.putCalls, 1);
+    assert.equal(volume.deleteCalls, 1);
+    assert.equal(volume.bodies.size, 1);
+    assert.equal(
+      await database().artifactMetadata.findUnique({
+        where: { artifactId },
+      }),
+      null,
+    );
+    assert.equal(
+      await database().auditEvent.findUnique({
+        where: { auditEventId },
+      }),
+      null,
+    );
   },
 );
 
@@ -360,13 +418,7 @@ test(
     );
 
     await assert.rejects(
-      () =>
-        database().$transaction((transaction) =>
-          ingress.shareInTransaction(
-            transaction,
-            shareInput(value, artifactId, auditEventId),
-          ),
-        ),
+      () => ingress.share(shareInput(value, artifactId, auditEventId)),
       (error: unknown) =>
         error instanceof ArtifactShareIngressError &&
         error.code === "ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION",
@@ -403,13 +455,7 @@ test(
     );
 
     await assert.rejects(
-      () =>
-        database().$transaction((transaction) =>
-          ingress.shareInTransaction(
-            transaction,
-            shareInput(value, artifactId, auditEventId),
-          ),
-        ),
+      () => ingress.share(shareInput(value, artifactId, auditEventId)),
       (error: unknown) =>
         error instanceof ArtifactRepositoryError &&
         error.code === "ARTIFACT_REPOSITORY_STORE_UNAVAILABLE",

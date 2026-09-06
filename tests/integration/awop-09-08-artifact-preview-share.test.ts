@@ -14,6 +14,7 @@ import {
 } from "@/src/control-server/audit/audit-event-contract.js";
 import {
   ArtifactRepositoryError,
+  type ArtifactCreateCompensationInput,
   type ArtifactRecord,
   type ArtifactRepositoryPort,
 } from "@/src/control-server/persistence/artifact-repository.js";
@@ -70,8 +71,11 @@ function serverInput(
   } as ArtifactShareIngressInput;
 }
 
-class FakeArtifactRepository implements Pick<ArtifactRepositoryPort, "create"> {
+class FakeArtifactRepository
+  implements Pick<ArtifactRepositoryPort, "create" | "compensateCreate">
+{
   readonly inputs: Parameters<ArtifactRepositoryPort["create"]>[0][] = [];
+  readonly compensationInputs: ArtifactCreateCompensationInput[] = [];
   error: unknown;
 
   async create(
@@ -112,6 +116,12 @@ class FakeArtifactRepository implements Pick<ArtifactRepositoryPort, "create"> {
       body,
     };
   }
+
+  async compensateCreate(
+    input: ArtifactCreateCompensationInput,
+  ): Promise<void> {
+    this.compensationInputs.push(input);
+  }
 }
 
 class FakeAuditPort {
@@ -134,11 +144,12 @@ class FakeAuditPort {
 }
 
 function makeIngress(
-  repository: Pick<ArtifactRepositoryPort, "create">,
+  repository: Pick<ArtifactRepositoryPort, "create" | "compensateCreate">,
   audit: FakeAuditPort,
 ): ArtifactShareIngress {
   return new ArtifactShareIngress({
     auditAppendPort: audit,
+    transactionRunner: async (operation) => operation(transaction),
     transactionRepositoryFactory: (boundTransaction) => {
       assert.equal(boundTransaction, transaction);
       return repository;
@@ -176,7 +187,7 @@ function makeE2e(
     requests,
     send: async (input: ArtifactPreviewShareTransportInput): Promise<unknown> => {
       requests.push(input);
-      return ingress.share(transaction, { ...input, projectContext });
+      return ingress.share({ ...input, projectContext });
     },
   };
   return {
@@ -217,7 +228,7 @@ test("Project crossing is rejected before C0 receives the transport payload", as
   const audit = new FakeAuditPort();
   const ingress = makeIngress(repository, audit);
   await assert.rejects(
-    () => ingress.shareInTransaction(transaction, serverInput({ projectId: "project-b" })),
+    () => ingress.share(serverInput({ projectId: "project-b" })),
     (error: unknown) =>
       error instanceof ArtifactShareIngressError &&
       error.code === "ARTIFACT_SHARE_INGRESS_PROJECT_SCOPE_DENIED",
@@ -252,7 +263,7 @@ test("Audit failure does not call C0 repository.create", async () => {
   const ingress = makeIngress(repository, audit);
 
   await assert.rejects(
-    () => ingress.shareInTransaction(transaction, serverInput()),
+    () => ingress.share(serverInput()),
     (error: unknown) =>
       error instanceof ArtifactShareIngressError &&
       error.code === "ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION",
@@ -272,7 +283,7 @@ test("Ingress rejects unprocessed attachment forms and mismatched body digest", 
     serverInput({ contentDigest: digest }),
   ]) {
     await assert.rejects(
-      () => ingress.shareInTransaction(transaction, input),
+      () => ingress.share(input),
       (error: unknown) => error instanceof ArtifactShareIngressError,
     );
   }

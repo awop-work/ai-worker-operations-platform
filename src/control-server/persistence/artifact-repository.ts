@@ -218,6 +218,17 @@ export type ArtifactReadInput = Readonly<{
   artifactId: unknown;
 }>;
 
+/**
+ * Identifies a body written before the caller-owned transaction outcome was
+ * known.  The compensation boundary deliberately accepts the same scoped
+ * input shape as a read so an untrusted artifact identifier is not sent to
+ * the Volume without validation.
+ */
+export type ArtifactCreateCompensationInput = Readonly<{
+  projectContext: unknown;
+  artifactId: unknown;
+}>;
+
 export type ArtifactRetentionInput = Readonly<{
   projectContext: unknown;
   artifactId: unknown;
@@ -311,6 +322,7 @@ export type ArtifactLifecycleResult = Readonly<{
 
 export interface ArtifactRepositoryPort {
   create(input: ArtifactCreateInput): Promise<ArtifactRecord>;
+  compensateCreate(input: ArtifactCreateCompensationInput): Promise<void>;
   read(input: ArtifactReadInput): Promise<ArtifactRecord | null>;
   readMetadata(input: ArtifactReadInput): Promise<ArtifactMetadataRecord | null>;
   readBody(input: ArtifactReadInput): Promise<Uint8Array | null>;
@@ -929,6 +941,24 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     }
   }
 
+  /**
+   * Remove a body whose surrounding caller-owned transaction did not commit.
+   * This operation intentionally does not touch Metadata: the transaction
+   * owner has already rolled the row back (or rejected its commit), and the
+   * Volume is outside that database transaction.
+   */
+  async compensateCreate(
+    input: ArtifactCreateCompensationInput,
+  ): Promise<void> {
+    const prepared = inputParser.prepareReadInput(input);
+    try {
+      await this.options.volume.delete(prepared.artifactId);
+    } catch (error: unknown) {
+      if (error instanceof ArtifactRepositoryError) throw error;
+      return failStore();
+    }
+  }
+
   async readMetadata(
     input: ArtifactReadInput,
   ): Promise<ArtifactMetadataRecord | null> {
@@ -1222,6 +1252,42 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   ): Promise<ArtifactLifecycleResult | null> {
     const prepared = inputParser.prepareRetryDeletionInput(input);
     const now = readRepositoryClock(this.now);
+
+    let retryCandidate: ArtifactMetadataRecord | null;
+    try {
+      retryCandidate = await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId: prepared.projectId,
+          artifactId: prepared.artifactId,
+        });
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
+        if (metadata.bodyState !== "DELETE_FAILED") {
+          return failLifecycle("lifecycleState");
+        }
+        const retryAt = metadata.retryAt;
+        if (retryAt === null) return failInvariant();
+        if (now.getTime() < retryAt.getTime()) return failRetry();
+        return metadata;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+
+    if (retryCandidate === null) return null;
+
+    let bodyExists: boolean;
+    try {
+      bodyExists = (await this.options.volume.read(retryCandidate.artifactId)) !== null;
+    } catch {
+      return failStore();
+    }
+
     try {
       return await this.runInTransaction(async (transaction) => {
         await lockArtifactRow(
@@ -1247,6 +1313,11 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
           prepared.artifactId,
           {
             bodyState: "PENDING_DELETION",
+            // A body that is still present is cancelable while it is in the
+            // retry window.  A missing body means only DB finalization is
+            // pending; retain the durable attempt marker so cancellation
+            // cannot resurrect Metadata for a body that was already deleted.
+            lastAttemptAt: bodyExists ? null : metadata.lastAttemptAt,
             retryAt: null,
             updatedAt: new Date(now.getTime()),
             version: { increment: 1 },
