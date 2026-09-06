@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -17,7 +17,7 @@
 - [x] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
 - [x] 共有者、Task、種別、日時をAuditへ記録する
 - [x] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの上限を適用し、上限到達時は新規保存を拒否する
-- [x] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
+- [ ] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
 - [x] DB／Artifact Volumeの暗号化、添付のArtifact単位AES-256-GCM、Version付き鍵の保存禁止範囲を適用する
 - [x] 送信直前のexact ArtifactをLocal RunnerのSecret Scanner境界へ接続し、callerの検査成功自己申告を許可しない
 
@@ -32,12 +32,12 @@
 
 - [x] 利用者の明示確認前に添付をServerへ送らない
 - [x] Artifactと参照先TaskのProject不一致を拒否する
-- [x] 保持、削除、暗号化を承認済みB-04どおりに適用する
+- [ ] 保持、削除、暗号化を承認済みB-04どおりに適用する
 - [x] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBを超える新規保存を拒否し、自動削除と必須Artifactの強制完了を行わない
-- [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
+- [ ] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
 - [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
 - [x] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
-- [x] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
+- [ ] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
 
 ## 検証
 
@@ -63,6 +63,9 @@
 | [AWOP-09-08-R5](./AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5（再レビュー追補） | R2、R3、R4、AWOP-09-10-C0 | DONE |
 | [AWOP-09-08-R6](./AWOP-09-08-R6-pr89-durable-rollback-cleanup.md) | 5（再レビュー追補） | R5、AWOP-09-10-C0、B-04 | DONE |
 | [AWOP-09-08-R7](./AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2（再レビュー追補） | R6、B-04 | DONE |
+| [AWOP-09-08-R8](./AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3（再レビュー追補） | R7、B-04 | READY |
+| [AWOP-09-08-R9](./AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3（再レビュー追補） | R8、B-04 | BACKLOG |
+| [AWOP-09-08-R10](./AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5（再レビュー追補） | R8、R9、B-04 | BACKLOG |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -106,3 +109,5 @@ PR #89 Head `efc7c1c2d43faff4934bc861b046e4e04aecdc28`のGitHub CIはBuild／Lin
 PR #89 Head `3466dbbb`への再レビューHigh 2件を16.1／16.3とB-04へ照合した。補償delete失敗後の追跡不能Volume bodyと、body削除済み`DELETE_FAILED`のcancelによる`ATTACHED`誤復帰はいずれも要件不適合である。durable cleanupをR6、cancel前のVolume再照合をR7へ分割し、両Ticketの局所／専用DB Validationと変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
 
 R6はrollback補償失敗を永続cleanup recoveryへ記録し、再起動後も回収できることを専用PostgreSQL Integration 20件とUnit 33件で確認した。R7は`DELETE_FAILED`のcancel前にVolume本体を再照合し、本体欠落時の復帰拒否と削除完了への再照合、Volume読取失敗時のMetadata不変を専用DB 10件とUnit 16件で確認した。PR #89 Head `5f30f8270ce7c4695d0e555205be7d305789ad23`のBuild／Lint／Typecheck／Unit Testはすべて成功し、親Acceptance Criteriaと最終Gateが揃ったため、親AWOP-09-08を`DONE`へ受入した。
+
+PR #89 Head `642987054ce0382cb2051ab15016c03e2d61acf4`への再レビューHigh 3件を16.1／16.3とB-04へ照合した。cleanup中の同一Artifact ID再共有による新body削除、削除中のVolume確認不能時に`DELETE_FAILED`／翌日retry／Auditを迂回する経路、cleanup ownership作成Transaction自体の失敗による追跡不能bodyはいずれも要件不適合である。R8でcleanup ID再利用Fence、R9で削除確認不能のdurable failure、R10でbody write前のdurable staging ownershipを逐次修正し、各局所／専用DB Validationと変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
