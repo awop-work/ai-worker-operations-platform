@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
 
 import {
   ARTIFACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   ARTIFACT_REPOSITORY_QUOTA_EXCEEDED_CODE,
+  ARTIFACT_REPOSITORY_RETRY_NOT_READY_CODE,
+  ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  ArtifactRepository,
   ArtifactRepositoryError,
   createArtifactRepository,
   type ArtifactEncryptedBody,
@@ -93,6 +96,8 @@ function createFixtures(): Fixtures {
 
 class IntegrationVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
+  deleteCalls = 0;
+  failDelete = false;
 
   async put(artifactId: string, body: ArtifactEncryptedBody): Promise<void> {
     if (this.bodies.has(artifactId)) throw new Error("duplicate artifact body");
@@ -104,6 +109,8 @@ class IntegrationVolume implements ArtifactVolume {
   }
 
   async delete(artifactId: string): Promise<void> {
+    this.deleteCalls += 1;
+    if (this.failDelete) throw new Error("artifact body delete failed");
     this.bodies.delete(artifactId);
   }
 }
@@ -374,6 +381,266 @@ test(
         }),
         0,
       );
+    });
+  },
+);
+
+test(
+  "persists retention state, retains failed bodies, and retries from durable timestamps",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      let now = new Date("2026-08-30T00:00:00.000Z");
+      const repository = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+      });
+      const artifact = await repository.create(input(fixtures));
+
+      const planned = await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+        deletionReason: "RETENTION_EXPIRED",
+      });
+      assert.equal(planned?.lifecycleState, "PENDING_DELETION");
+
+      const restarted = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+      });
+      const recovered = await restarted.readMetadata({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+      });
+      assert.equal(recovered?.bodyState, "PENDING_DELETION");
+      assert.equal(
+        recovered?.referenceReleasedAt?.toISOString(),
+        "2026-07-01T00:00:00.000Z",
+      );
+      assert.equal(
+        recovered?.deletionPlannedAt?.toISOString(),
+        "2026-08-30T00:00:00.000Z",
+      );
+      assert.equal(recovered?.deletionReason, "RETENTION_EXPIRED");
+
+      now = new Date("2026-10-01T00:00:00.000Z");
+      volume.failDelete = true;
+      const failed = await restarted.deleteBody({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+        deletionReason: "FORGED_REASON",
+      });
+      assert.equal(failed?.lifecycleState, "DELETE_FAILED");
+      assert.equal(failed?.retryAt?.toISOString(), "2026-10-02T00:00:00.000Z");
+      assert.equal(volume.bodies.size, 1);
+
+      const failedRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(failedRow?.bodyState, "DELETE_FAILED");
+      assert.equal(failedRow?.deletionReason, "RETENTION_EXPIRED");
+      assert.equal(
+        failedRow?.retryAt?.toISOString(),
+        "2026-10-02T00:00:00.000Z",
+      );
+
+      await assert.rejects(
+        restarted.retryDeletion({
+          projectContext: createProjectContext(fixtures.projectA),
+          artifactId: artifact.metadata.artifactId,
+          lifecycleState: "ATTACHED",
+          lastAttemptAt: new Date("2025-01-01T00:00:00.000Z"),
+          deletionReason: "FORGED_REASON",
+        }),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_RETRY_NOT_READY_CODE,
+      );
+
+      now = new Date("2026-10-02T00:00:00.000Z");
+      const retried = await restarted.retryDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        lastAttemptAt: new Date("2025-01-01T00:00:00.000Z"),
+        deletionReason: "FORGED_REASON",
+      });
+      assert.equal(retried?.lifecycleState, "PENDING_DELETION");
+      assert.equal(retried?.metadata.deletionReason, "RETENTION_EXPIRED");
+    });
+  },
+);
+
+test(
+  "resets an ATTACHED retention start when a reference is restored",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      let now = new Date("2026-08-01T00:00:00.000Z");
+      const repository = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+      });
+      const artifact = await repository.create(input(fixtures));
+
+      const initial = await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+      assert.equal(initial?.lifecycleState, "ATTACHED");
+      const initialRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(
+        initialRow?.referenceReleasedAt?.toISOString(),
+        "2026-07-01T00:00:00.000Z",
+      );
+
+      const restored = await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: true,
+        deletionReason: "FORGED_REASON",
+      });
+      assert.equal(restored?.lifecycleState, "ATTACHED");
+      assert.equal(restored?.changed, true);
+      assert.equal(restored?.metadata.referenceReleasedAt, null);
+      const restoredRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(restoredRow?.referenceReleasedAt, null);
+
+      now = new Date("2026-08-15T00:00:00.000Z");
+      const releasedAgain = await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-08-15T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+      assert.equal(releasedAgain?.lifecycleState, "ATTACHED");
+      assert.equal(
+        releasedAgain?.metadata.referenceReleasedAt?.toISOString(),
+        "2026-08-15T00:00:00.000Z",
+      );
+    });
+  },
+);
+
+test(
+  "reconciles an absent body after the finalization transaction fails",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      let now = new Date("2026-08-30T00:00:00.000Z");
+      let transactionCalls = 0;
+      let failOnTransaction: number | null = null;
+      const runInTransaction = async <T>(
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> => {
+        const call = transactionCalls + 1;
+        transactionCalls = call;
+        return database().$transaction(async (transaction) => {
+          const result = await operation(transaction);
+          if (call === failOnTransaction) {
+            failOnTransaction = null;
+            throw new Error("database finalization failed");
+          }
+          return result;
+        });
+      };
+      const options = {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+      } as const;
+      const makeRepository = () =>
+        new ArtifactRepository(database(), options, runInTransaction);
+      const repository = makeRepository();
+      const artifact = await repository.create(input(fixtures));
+      await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+        deletionReason: "RETENTION_EXPIRED",
+      });
+
+      now = new Date("2026-10-01T00:00:00.000Z");
+      failOnTransaction = transactionCalls + 2;
+      await assert.rejects(
+        repository.deleteBody({
+          projectContext: createProjectContext(fixtures.projectA),
+          artifactId: artifact.metadata.artifactId,
+          lifecycleState: "ATTACHED",
+          referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+          taskTerminal: true,
+          hasActiveReference: false,
+          deletionReason: "FORGED_REASON",
+        }),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+      assert.equal(volume.bodies.size, 0);
+      assert.equal(volume.deleteCalls, 1);
+      const pendingRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(pendingRow?.bodyState, "PENDING_DELETION");
+      assert.equal(pendingRow?.deletedAt, null);
+
+      const reconciler = makeRepository();
+      const deleted = await reconciler.deleteBody({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+        deletionReason: "FORGED_REASON",
+      });
+      assert.equal(deleted?.lifecycleState, "DELETED");
+      assert.equal(deleted?.deletionReason, "RETENTION_EXPIRED");
+      assert.equal(volume.deleteCalls, 1);
+      const finalRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(finalRow?.bodyState, "DELETED");
+      assert.equal(finalRow?.artifactKind, "VALIDATION");
+      assert.equal(finalRow?.byteSize, 3n);
+      assert.equal(finalRow?.createdByUserId, fixtures.userId);
+      assert.equal(finalRow?.contentDigest, artifact.metadata.contentDigest);
+      assert.ok(finalRow?.deletedAt instanceof Date);
+      assert.equal(finalRow?.deletionReason, "RETENTION_EXPIRED");
     });
   },
 );

@@ -65,10 +65,12 @@ export const ARTIFACT_PUBLICATION_SCOPES = [
 export type ArtifactPublicationScope =
   (typeof ARTIFACT_PUBLICATION_SCOPES)[number];
 
-/** Values accepted by the existing ArtifactMetadata body_state column. */
+/** Values accepted by the ArtifactMetadata body_state column after R2. */
 export const ARTIFACT_PERSISTED_BODY_STATES = [
   "NOT_STORED",
   "ATTACHED",
+  "PENDING_DELETION",
+  "DELETE_FAILED",
   "DELETED",
 ] as const;
 
@@ -126,26 +128,29 @@ export type PreparedArtifactRead = Readonly<{
 export type PreparedArtifactRetentionCheck = Readonly<{
   projectId: ProjectId;
   artifactId: ArtifactId;
-  lifecycleState: Exclude<ArtifactLifecycleBodyState, "NOT_STORED">;
-  referenceReleasedAt: Date;
+  /** The caller may omit or report a stale state; Repository never trusts it. */
+  lifecycleState: ArtifactLifecycleBodyState | null;
+  /** Used only to establish the first durable retention reference. */
+  referenceReleasedAt: Date | null;
   taskTerminal: boolean;
   hasActiveReference: boolean;
-  deletionReason: string;
+  /** Used only when a durable deletion plan has no reason yet. */
+  deletionReason: string | null;
 }>;
 
 export type PreparedArtifactCancelDeletion = Readonly<{
   projectId: ProjectId;
   artifactId: ArtifactId;
-  lifecycleState: "PENDING_DELETION" | "DELETE_FAILED";
+  lifecycleState: ArtifactLifecycleBodyState | null;
   referenceRestored: boolean;
 }>;
 
 export type PreparedArtifactRetryDeletion = Readonly<{
   projectId: ProjectId;
   artifactId: ArtifactId;
-  lifecycleState: "DELETE_FAILED";
-  lastAttemptAt: Date;
-  deletionReason: string;
+  lifecycleState: ArtifactLifecycleBodyState | null;
+  lastAttemptAt: Date | null;
+  deletionReason: string | null;
 }>;
 
 export type ArtifactRepositoryInputFailures = Readonly<{
@@ -209,6 +214,12 @@ const RETENTION_FIELDS = [
   "deletionReason",
 ] as const;
 
+const RETENTION_OPTIONAL_FIELDS = new Set<string>([
+  "lifecycleState",
+  "referenceReleasedAt",
+  "deletionReason",
+]);
+
 const DELETE_FIELDS = RETENTION_FIELDS;
 
 const CANCEL_FIELDS = [
@@ -218,6 +229,8 @@ const CANCEL_FIELDS = [
   "referenceRestored",
 ] as const;
 
+const CANCEL_OPTIONAL_FIELDS = new Set<string>(["lifecycleState"]);
+
 const RETRY_FIELDS = [
   "projectContext",
   "artifactId",
@@ -225,6 +238,12 @@ const RETRY_FIELDS = [
   "lastAttemptAt",
   "deletionReason",
 ] as const;
+
+const RETRY_OPTIONAL_FIELDS = new Set<string>([
+  "lifecycleState",
+  "lastAttemptAt",
+  "deletionReason",
+]);
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -510,16 +529,25 @@ function parseBoolean(
 
 function parseLifecycleState(
   value: unknown,
-  allowed: readonly Exclude<ArtifactLifecycleBodyState, "NOT_STORED">[],
+  allowed: readonly ArtifactLifecycleBodyState[],
   failInput: (field?: ArtifactRepositoryField) => never,
-): Exclude<ArtifactLifecycleBodyState, "NOT_STORED"> {
+): ArtifactLifecycleBodyState {
   if (
     typeof value !== "string" ||
     !allowed.some((lifecycleState) => lifecycleState === value)
   ) {
     return failInput("lifecycleState");
   }
-  return value as Exclude<ArtifactLifecycleBodyState, "NOT_STORED">;
+  return value as ArtifactLifecycleBodyState;
+}
+
+function parseOptionalLifecycleState(
+  value: unknown,
+  allowed: readonly ArtifactLifecycleBodyState[],
+  failInput: (field?: ArtifactRepositoryField) => never,
+): ArtifactLifecycleBodyState | null {
+  if (value === undefined || value === null) return null;
+  return parseLifecycleState(value, allowed, failInput);
 }
 
 function parseRetentionInput(
@@ -527,16 +555,26 @@ function parseRetentionInput(
   failInput: (field?: ArtifactRepositoryField) => never,
   failProjectScope: (field?: ArtifactRepositoryField) => never,
 ): PreparedArtifactRetentionCheck {
-  const lifecycleState = parseLifecycleState(
-    readRequired(input, "lifecycleState", failInput),
-    ["ATTACHED", "PENDING_DELETION", "DELETE_FAILED", "DELETED"],
+  const lifecycleState = parseOptionalLifecycleState(
+    readOptional(input, "lifecycleState", failInput),
+    [
+      "NOT_STORED",
+      "ATTACHED",
+      "PENDING_DELETION",
+      "DELETE_FAILED",
+      "DELETED",
+    ],
     failInput,
   );
-  const referenceReleasedAt = parseDate(
-    readRequired(input, "referenceReleasedAt", failInput),
+  const rawReferenceReleasedAt = readOptional(
+    input,
     "referenceReleasedAt",
     failInput,
   );
+  const referenceReleasedAt =
+    rawReferenceReleasedAt === undefined || rawReferenceReleasedAt === null
+      ? null
+      : parseDate(rawReferenceReleasedAt, "referenceReleasedAt", failInput);
   return Object.freeze({
     projectId: parseProjectIdFromContext(
       readRequired(input, "projectContext", failInput),
@@ -561,11 +599,12 @@ function parseRetentionInput(
       "hasActiveReference",
       failInput,
     ),
-    deletionReason: parseText(
-      readOptional(input, "deletionReason", failInput) ?? "RETENTION_EXPIRED",
-      "deletionReason",
-      failInput,
-    ),
+    deletionReason: (() => {
+      const rawDeletionReason = readOptional(input, "deletionReason", failInput);
+      return rawDeletionReason === undefined || rawDeletionReason === null
+        ? null
+        : parseText(rawDeletionReason, "deletionReason", failInput);
+    })(),
   });
 }
 
@@ -727,7 +766,7 @@ export function createArtifactRepositoryInputParser(
     value: ArtifactPlanDeletionInput,
   ): PreparedArtifactRetentionCheck {
     return parseRetentionInput(
-      readInput(value, RETENTION_FIELDS, new Set(["deletionReason"]), failInput),
+      readInput(value, RETENTION_FIELDS, RETENTION_OPTIONAL_FIELDS, failInput),
       failInput,
       failProjectScope,
     );
@@ -737,7 +776,7 @@ export function createArtifactRepositoryInputParser(
     value: ArtifactDeleteBodyInput,
   ): PreparedArtifactRetentionCheck {
     return parseRetentionInput(
-      readInput(value, DELETE_FIELDS, new Set(["deletionReason"]), failInput),
+      readInput(value, DELETE_FIELDS, RETENTION_OPTIONAL_FIELDS, failInput),
       failInput,
       failProjectScope,
     );
@@ -746,15 +785,18 @@ export function createArtifactRepositoryInputParser(
   function prepareCancelDeletionInput(
     value: ArtifactCancelDeletionInput,
   ): PreparedArtifactCancelDeletion {
-    const input = readInput(value, CANCEL_FIELDS, new Set(), failInput);
-    const lifecycleState = parseLifecycleState(
-      readRequired(input, "lifecycleState", failInput),
-      ["PENDING_DELETION", "DELETE_FAILED"],
+    const input = readInput(value, CANCEL_FIELDS, CANCEL_OPTIONAL_FIELDS, failInput);
+    const lifecycleState = parseOptionalLifecycleState(
+      readOptional(input, "lifecycleState", failInput),
+      [
+        "NOT_STORED",
+        "ATTACHED",
+        "PENDING_DELETION",
+        "DELETE_FAILED",
+        "DELETED",
+      ],
       failInput,
     );
-    if (lifecycleState !== "PENDING_DELETION" && lifecycleState !== "DELETE_FAILED") {
-      return failInput("lifecycleState");
-    }
     let artifactId: ArtifactId;
     try {
       artifactId = parseArtifactId(readRequired(input, "artifactId", failInput));
@@ -779,24 +821,29 @@ export function createArtifactRepositoryInputParser(
   function prepareRetryDeletionInput(
     value: ArtifactRetryDeletionInput,
   ): PreparedArtifactRetryDeletion {
-    const input = readInput(value, RETRY_FIELDS, new Set(), failInput);
-    const lifecycleState = parseLifecycleState(
-      readRequired(input, "lifecycleState", failInput),
-      ["DELETE_FAILED"],
+    const input = readInput(value, RETRY_FIELDS, RETRY_OPTIONAL_FIELDS, failInput);
+    const lifecycleState = parseOptionalLifecycleState(
+      readOptional(input, "lifecycleState", failInput),
+      [
+        "NOT_STORED",
+        "ATTACHED",
+        "PENDING_DELETION",
+        "DELETE_FAILED",
+        "DELETED",
+      ],
       failInput,
     );
-    if (lifecycleState !== "DELETE_FAILED") return failInput("lifecycleState");
     let artifactId: ArtifactId;
     try {
       artifactId = parseArtifactId(readRequired(input, "artifactId", failInput));
     } catch {
       return failInput("artifactId");
     }
-    const lastAttemptAt = parseDate(
-      readRequired(input, "lastAttemptAt", failInput),
-      "lastAttemptAt",
-      failInput,
-    );
+    const rawLastAttemptAt = readOptional(input, "lastAttemptAt", failInput);
+    const lastAttemptAt =
+      rawLastAttemptAt === undefined || rawLastAttemptAt === null
+        ? null
+        : parseDate(rawLastAttemptAt, "lastAttemptAt", failInput);
     return Object.freeze({
       projectId: parseProjectIdFromContext(
         readRequired(input, "projectContext", failInput),
@@ -805,11 +852,12 @@ export function createArtifactRepositoryInputParser(
       artifactId,
       lifecycleState,
       lastAttemptAt,
-      deletionReason: parseText(
-        readRequired(input, "deletionReason", failInput),
-        "deletionReason",
-        failInput,
-      ),
+      deletionReason: (() => {
+        const rawDeletionReason = readOptional(input, "deletionReason", failInput);
+        return rawDeletionReason === undefined || rawDeletionReason === null
+          ? null
+          : parseText(rawDeletionReason, "deletionReason", failInput);
+      })(),
     });
   }
 

@@ -51,6 +51,12 @@ export type ArtifactMetadataRow = Pick<
   | "createdAt"
   | "updatedAt"
   | "publishedAt"
+  | "referenceReleasedAt"
+  | "deletionPlannedAt"
+  | "lastAttemptAt"
+  | "retryAt"
+  | "deletedAt"
+  | "deletionReason"
 >;
 
 export const ARTIFACT_METADATA_SELECT = {
@@ -71,6 +77,12 @@ export const ARTIFACT_METADATA_SELECT = {
   createdAt: true,
   updatedAt: true,
   publishedAt: true,
+  referenceReleasedAt: true,
+  deletionPlannedAt: true,
+  lastAttemptAt: true,
+  retryAt: true,
+  deletedAt: true,
+  deletionReason: true,
 } as const satisfies Prisma.ArtifactMetadataSelect;
 
 export type ArtifactRepositoryMappingFailures = Readonly<{
@@ -360,6 +372,32 @@ function parseMediaType(
   return value;
 }
 
+function parseOptionalDate(
+  value: unknown,
+  failures: ArtifactRepositoryMappingFailures,
+): Date | null {
+  if (value === null) return null;
+  const date = parseDate(value, failures);
+  return new Date(date.getTime());
+}
+
+function parseOptionalDeletionReason(
+  value: unknown,
+  failures: ArtifactRepositoryMappingFailures,
+): string | null {
+  if (value === null) return null;
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 8192 ||
+    value !== value.trim() ||
+    /[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    return failures.invariant();
+  }
+  return value;
+}
+
 export function createArtifactRepositoryMapping(
   failures: ArtifactRepositoryMappingFailures,
 ): ArtifactRepositoryMapping {
@@ -436,6 +474,12 @@ export function createArtifactRepositoryMapping(
         row.publishedAt === null
           ? null
           : cloneDate(parseDate(row.publishedAt, failures)),
+      referenceReleasedAt: parseOptionalDate(row.referenceReleasedAt, failures),
+      deletionPlannedAt: parseOptionalDate(row.deletionPlannedAt, failures),
+      lastAttemptAt: parseOptionalDate(row.lastAttemptAt, failures),
+      retryAt: parseOptionalDate(row.retryAt, failures),
+      deletedAt: parseOptionalDate(row.deletedAt, failures),
+      deletionReason: parseOptionalDeletionReason(row.deletionReason, failures),
     });
   }
 
@@ -461,6 +505,12 @@ export function createArtifactRepositoryMapping(
         prepared.publishedAt === null
           ? null
           : cloneDate(prepared.publishedAt),
+      referenceReleasedAt: null,
+      deletionPlannedAt: null,
+      lastAttemptAt: null,
+      retryAt: null,
+      deletedAt: null,
+      deletionReason: null,
     };
   }
 

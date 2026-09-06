@@ -221,8 +221,8 @@ export type ArtifactReadInput = Readonly<{
 export type ArtifactRetentionInput = Readonly<{
   projectContext: unknown;
   artifactId: unknown;
-  lifecycleState: unknown;
-  referenceReleasedAt: unknown;
+  lifecycleState?: unknown;
+  referenceReleasedAt?: unknown;
   taskTerminal: unknown;
   hasActiveReference: unknown;
   deletionReason?: unknown;
@@ -234,16 +234,16 @@ export type ArtifactDeleteBodyInput = ArtifactRetentionInput;
 export type ArtifactCancelDeletionInput = Readonly<{
   projectContext: unknown;
   artifactId: unknown;
-  lifecycleState: unknown;
+  lifecycleState?: unknown;
   referenceRestored: unknown;
 }>;
 
 export type ArtifactRetryDeletionInput = Readonly<{
   projectContext: unknown;
   artifactId: unknown;
-  lifecycleState: unknown;
-  lastAttemptAt: unknown;
-  deletionReason: unknown;
+  lifecycleState?: unknown;
+  lastAttemptAt?: unknown;
+  deletionReason?: unknown;
 }>;
 
 export type ArtifactMetadataRecord = Readonly<{
@@ -264,6 +264,12 @@ export type ArtifactMetadataRecord = Readonly<{
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
+  referenceReleasedAt: Date | null;
+  deletionPlannedAt: Date | null;
+  lastAttemptAt: Date | null;
+  retryAt: Date | null;
+  deletedAt: Date | null;
+  deletionReason: string | null;
 }>;
 
 export type ArtifactRecord = Readonly<{
@@ -481,6 +487,59 @@ async function lockProjectRow(
   if (project === null) return failProjectScope();
 }
 
+/** Serialize lifecycle transitions without holding a DB transaction over Volume I/O. */
+async function lockArtifactRow(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+): Promise<void> {
+  const rawTransaction = transaction as unknown as {
+    $queryRaw?: <T>(query: unknown) => Promise<T>;
+    artifactMetadata?: {
+      findUnique?: (args: {
+        where: {
+          projectId_artifactId: { projectId: string; artifactId: string };
+        };
+        select: { artifactId: true };
+      }) => Promise<unknown>;
+    };
+  };
+  if (typeof rawTransaction.$queryRaw === "function") {
+    let rows: unknown;
+    try {
+      rows = await rawTransaction.$queryRaw<unknown[]>(
+        Prisma.sql`
+          SELECT "artifact_id"
+          FROM "artifact_metadata"
+          WHERE "project_id" = ${projectId}
+            AND "artifact_id" = ${artifactId}
+          FOR UPDATE
+        `,
+      );
+    } catch {
+      return failStore();
+    }
+    if (!Array.isArray(rows) || rows.length > 1) return failStore();
+    return;
+  }
+
+  const artifactMetadataDelegate = rawTransaction.artifactMetadata;
+  if (
+    artifactMetadataDelegate === undefined ||
+    typeof artifactMetadataDelegate.findUnique !== "function"
+  ) {
+    return failStore();
+  }
+  try {
+    await artifactMetadataDelegate.findUnique({
+      where: { projectId_artifactId: { projectId, artifactId } },
+      select: { artifactId: true },
+    });
+  } catch {
+    return failStore();
+  }
+}
+
 async function assertTaskInProject(
   transaction: Prisma.TransactionClient,
   projectId: ProjectId,
@@ -579,6 +638,25 @@ async function readMetadataInTransaction(
   return mapping.toArtifactMetadataRecord(row, prepared.projectId);
 }
 
+async function updateMetadataInTransaction(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+  data: Prisma.ArtifactMetadataUncheckedUpdateInput,
+): Promise<ArtifactMetadataRecord> {
+  let row: ArtifactMetadataRow;
+  try {
+    row = await transaction.artifactMetadata.update({
+      where: { projectId_artifactId: { projectId, artifactId } },
+      data,
+      select: ARTIFACT_METADATA_SELECT,
+    });
+  } catch {
+    return failStore();
+  }
+  return mapping.toArtifactMetadataRecord(row, projectId);
+}
+
 async function persistCreate(
   transaction: Prisma.TransactionClient,
   prepared: PreparedArtifactCreate,
@@ -622,22 +700,67 @@ async function persistCreate(
   return mapping.toArtifactMetadataRecord(row, prepared.projectId);
 }
 
-function logicalStateFromMetadata(
+function requireDurableLifecycleMetadata(
   metadata: ArtifactMetadataRecord,
-): ArtifactLifecycleBodyState {
-  return metadata.bodyState;
-}
-
-function requireLifecycleMetadata(
-  metadata: ArtifactMetadataRecord,
-  requestedState: ArtifactLifecycleBodyState,
 ): void {
-  if (metadata.bodyState === "NOT_STORED") return failLifecycle("lifecycleState");
-  if (requestedState === "DELETED") {
-    if (metadata.bodyState !== "DELETED") return failLifecycle("lifecycleState");
-    return;
+  const hasPlan =
+    metadata.referenceReleasedAt !== null &&
+    metadata.deletionPlannedAt !== null &&
+    metadata.deletionReason !== null;
+
+  switch (metadata.bodyState) {
+    case "NOT_STORED":
+      if (
+        metadata.referenceReleasedAt !== null ||
+        metadata.deletionPlannedAt !== null ||
+        metadata.lastAttemptAt !== null ||
+        metadata.retryAt !== null ||
+        metadata.deletedAt !== null ||
+        metadata.deletionReason !== null
+      ) {
+        return failInvariant();
+      }
+      return;
+    case "ATTACHED":
+      if (
+        metadata.deletionPlannedAt !== null ||
+        metadata.lastAttemptAt !== null ||
+        metadata.retryAt !== null ||
+        metadata.deletedAt !== null ||
+        metadata.deletionReason !== null
+      ) {
+        return failInvariant();
+      }
+      return;
+    case "PENDING_DELETION":
+      if (
+        !hasPlan ||
+        metadata.retryAt !== null ||
+        metadata.deletedAt !== null
+      ) {
+        return failInvariant();
+      }
+      return;
+    case "DELETE_FAILED":
+      if (
+        !hasPlan ||
+        metadata.lastAttemptAt === null ||
+        metadata.retryAt === null ||
+        metadata.deletedAt !== null
+      ) {
+        return failInvariant();
+      }
+      return;
+    case "DELETED":
+      if (metadata.deletedAt === null || metadata.deletionReason === null) {
+        return failInvariant();
+      }
+      return;
+    default: {
+      const exhaustive: never = metadata.bodyState;
+      return exhaustive;
+    }
   }
-  if (metadata.bodyState === "DELETED") return failLifecycle("lifecycleState");
 }
 
 function makeAuditIntent(
@@ -657,12 +780,18 @@ function makeAuditIntent(
           contentDigest: metadata.contentDigest,
           createdByUserId: metadata.createdByUserId ?? undefined,
           createdAt: metadata.createdAt.toISOString(),
-          deletedAt: deletedAt?.toISOString(),
-          deletionReason: deletionReason ?? undefined,
+          deletedAt: deletedAt?.toISOString() ?? metadata.deletedAt?.toISOString(),
+          deletionReason: deletionReason ?? metadata.deletionReason ?? undefined,
         }
       : {
           artifactId: metadata.artifactId,
           bodyState,
+          ...(deletionReason === null && metadata.deletionReason === null
+            ? {}
+            : {
+                deletionReason:
+                  deletionReason ?? metadata.deletionReason ?? undefined,
+              }),
         };
   return Object.freeze({
     projectId: metadata.projectId,
@@ -869,47 +998,157 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     input: ArtifactPlanDeletionInput,
   ): Promise<ArtifactLifecycleResult | null> {
     const prepared = inputParser.preparePlanDeletionInput(input);
-    const metadata = await this.readMetadata({
-      projectContext: input.projectContext,
-      artifactId: input.artifactId,
-    });
-    if (metadata === null) return null;
-    requireLifecycleMetadata(metadata, prepared.lifecycleState);
-    if (metadata.bodyState === "DELETED") {
-      return lifecycleResult(metadata, "DELETED", {
-        changed: false,
-        eligibleForDeletion: false,
-      });
-    }
-    if (!prepared.taskTerminal || prepared.hasActiveReference) {
-      return lifecycleResult(metadata, logicalStateFromMetadata(metadata), {
-        changed: false,
-        eligibleForDeletion: false,
-      });
-    }
-
     const now = readRepositoryClock(this.now);
-    const age = ageInDays(prepared.referenceReleasedAt, now);
-    if (age < ARTIFACT_RETENTION_START_DAYS) {
-      return lifecycleResult(metadata, logicalStateFromMetadata(metadata), {
-        changed: false,
-        eligibleForDeletion: false,
-      });
-    }
+    try {
+      return await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId: prepared.projectId,
+          artifactId: prepared.artifactId,
+        });
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
 
-    const audit = makeAuditIntent(
-      metadata,
-      "ARTIFACT_DELETION_PLANNED",
-      "PENDING_DELETION",
-      null,
-      prepared.deletionReason,
-    );
-    return lifecycleResult(metadata, "PENDING_DELETION", {
-      changed: true,
-      eligibleForDeletion: age >= ARTIFACT_RETENTION_DELETE_DAYS,
-      deletionReason: prepared.deletionReason,
-      audit,
-    });
+        if (metadata.bodyState === "NOT_STORED") {
+          return failLifecycle("lifecycleState");
+        }
+        if (metadata.bodyState === "DELETED") {
+          return lifecycleResult(metadata, "DELETED", {
+            changed: false,
+            eligibleForDeletion: false,
+            deletedAt: metadata.deletedAt,
+            deletionReason: metadata.deletionReason,
+          });
+        }
+        if (metadata.bodyState === "PENDING_DELETION") {
+          const age =
+            metadata.referenceReleasedAt === null
+              ? -1
+              : ageInDays(metadata.referenceReleasedAt, now);
+          return lifecycleResult(metadata, "PENDING_DELETION", {
+            changed: false,
+            eligibleForDeletion:
+              prepared.taskTerminal &&
+              !prepared.hasActiveReference &&
+              age >= ARTIFACT_RETENTION_DELETE_DAYS,
+            retryAt: metadata.retryAt,
+            deletionReason: metadata.deletionReason,
+          });
+        }
+        if (metadata.bodyState === "DELETE_FAILED") {
+          return lifecycleResult(metadata, "DELETE_FAILED", {
+            changed: false,
+            eligibleForDeletion: false,
+            retryAt: metadata.retryAt,
+            deletionReason: metadata.deletionReason,
+          });
+        }
+
+        if (!prepared.taskTerminal || prepared.hasActiveReference) {
+          if (metadata.referenceReleasedAt !== null) {
+            const reset = await updateMetadataInTransaction(
+              transaction,
+              prepared.projectId,
+              prepared.artifactId,
+              {
+                referenceReleasedAt: null,
+                updatedAt: new Date(now.getTime()),
+                version: { increment: 1 },
+              },
+            );
+            requireDurableLifecycleMetadata(reset);
+            return lifecycleResult(reset, "ATTACHED", {
+              changed: true,
+              eligibleForDeletion: false,
+            });
+          }
+          return lifecycleResult(metadata, "ATTACHED", {
+            changed: false,
+            eligibleForDeletion: false,
+          });
+        }
+
+        let durableMetadata = metadata;
+        if (durableMetadata.referenceReleasedAt === null) {
+          if (prepared.referenceReleasedAt === null) {
+            return failLifecycle("referenceReleasedAt");
+          }
+          if (
+            prepared.referenceReleasedAt.getTime() <
+            durableMetadata.createdAt.getTime()
+          ) {
+            return failRetention("referenceReleasedAt");
+          }
+          if (prepared.referenceReleasedAt.getTime() > now.getTime()) {
+            return failRetention("referenceReleasedAt");
+          }
+          durableMetadata = await updateMetadataInTransaction(
+            transaction,
+            prepared.projectId,
+            prepared.artifactId,
+            {
+              referenceReleasedAt: new Date(
+                prepared.referenceReleasedAt.getTime(),
+              ),
+              updatedAt: new Date(now.getTime()),
+              version: { increment: 1 },
+            },
+          );
+          requireDurableLifecycleMetadata(durableMetadata);
+        }
+
+        const referenceReleasedAt = durableMetadata.referenceReleasedAt;
+        if (referenceReleasedAt === null) return failInvariant();
+        const age = ageInDays(referenceReleasedAt, now);
+        if (age < ARTIFACT_RETENTION_START_DAYS) {
+          return lifecycleResult(durableMetadata, "ATTACHED", {
+            changed: durableMetadata.version !== metadata.version,
+            eligibleForDeletion: false,
+          });
+        }
+
+        const deletionReason =
+          durableMetadata.deletionReason ??
+          prepared.deletionReason ??
+          "RETENTION_EXPIRED";
+        const plannedAt =
+          durableMetadata.deletionPlannedAt ?? new Date(now.getTime());
+        const planned = await updateMetadataInTransaction(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+          {
+            bodyState: "PENDING_DELETION",
+            deletionPlannedAt: plannedAt,
+            deletionReason,
+            deletedAt: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableLifecycleMetadata(planned);
+        const audit = makeAuditIntent(
+          planned,
+          "ARTIFACT_DELETION_PLANNED",
+          "PENDING_DELETION",
+          null,
+          planned.deletionReason,
+        );
+        return lifecycleResult(planned, "PENDING_DELETION", {
+          changed: true,
+          eligibleForDeletion: age >= ARTIFACT_RETENTION_DELETE_DAYS,
+          retryAt: planned.retryAt,
+          deletionReason: planned.deletionReason,
+          audit,
+        });
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
   }
 
   async cancelDeletion(
@@ -917,156 +1156,348 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   ): Promise<ArtifactLifecycleResult | null> {
     const prepared = inputParser.prepareCancelDeletionInput(input);
     if (!prepared.referenceRestored) return failLifecycle("referenceRestored");
-    const metadata = await this.readMetadata({
-      projectContext: input.projectContext,
-      artifactId: input.artifactId,
-    });
-    if (metadata === null) return null;
-    requireLifecycleMetadata(metadata, prepared.lifecycleState);
-    const audit = makeAuditIntent(
-      metadata,
-      "ARTIFACT_DELETION_CANCELED",
-      "ATTACHED",
-      null,
-      null,
-    );
-    return lifecycleResult(metadata, "ATTACHED", {
-      changed: true,
-      eligibleForDeletion: false,
-      audit,
-    });
+    const now = readRepositoryClock(this.now);
+    try {
+      return await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId: prepared.projectId,
+          artifactId: prepared.artifactId,
+        });
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
+        if (
+          metadata.bodyState !== "PENDING_DELETION" &&
+          metadata.bodyState !== "DELETE_FAILED"
+        ) {
+          return failLifecycle("lifecycleState");
+        }
+        if (
+          metadata.bodyState === "PENDING_DELETION" &&
+          metadata.lastAttemptAt !== null
+        ) {
+          return failLifecycle("lifecycleState");
+        }
+        const canceled = await updateMetadataInTransaction(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+          {
+            bodyState: "ATTACHED",
+            referenceReleasedAt: null,
+            deletionPlannedAt: null,
+            lastAttemptAt: null,
+            retryAt: null,
+            deletedAt: null,
+            deletionReason: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableLifecycleMetadata(canceled);
+        const audit = makeAuditIntent(
+          canceled,
+          "ARTIFACT_DELETION_CANCELED",
+          "ATTACHED",
+          null,
+          null,
+        );
+        return lifecycleResult(canceled, "ATTACHED", {
+          changed: true,
+          eligibleForDeletion: false,
+          audit,
+        });
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
   }
 
   async retryDeletion(
     input: ArtifactRetryDeletionInput,
   ): Promise<ArtifactLifecycleResult | null> {
     const prepared = inputParser.prepareRetryDeletionInput(input);
-    const metadata = await this.readMetadata({
-      projectContext: input.projectContext,
-      artifactId: input.artifactId,
-    });
-    if (metadata === null) return null;
-    requireLifecycleMetadata(metadata, prepared.lifecycleState);
     const now = readRepositoryClock(this.now);
-    const retryAt = new Date(
-      prepared.lastAttemptAt.getTime() +
-        retentionDaysToMilliseconds(ARTIFACT_RETRY_INTERVAL_DAYS),
-    );
-    if (now.getTime() < retryAt.getTime()) return failRetry();
-    const audit = makeAuditIntent(
-      metadata,
-      "ARTIFACT_DELETION_RETRIED",
-      "PENDING_DELETION",
-      null,
-      prepared.deletionReason,
-    );
-    return lifecycleResult(metadata, "PENDING_DELETION", {
-      changed: true,
-      eligibleForDeletion: false,
-      retryAt,
-      deletionReason: prepared.deletionReason,
-      audit,
-    });
+    try {
+      return await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId: prepared.projectId,
+          artifactId: prepared.artifactId,
+        });
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
+        if (metadata.bodyState !== "DELETE_FAILED") {
+          return failLifecycle("lifecycleState");
+        }
+        const retryAt = metadata.retryAt;
+        if (retryAt === null) return failInvariant();
+        if (now.getTime() < retryAt.getTime()) return failRetry();
+        const retried = await updateMetadataInTransaction(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+          {
+            bodyState: "PENDING_DELETION",
+            retryAt: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableLifecycleMetadata(retried);
+        const audit = makeAuditIntent(
+          retried,
+          "ARTIFACT_DELETION_RETRIED",
+          "PENDING_DELETION",
+          null,
+          retried.deletionReason,
+        );
+        return lifecycleResult(retried, "PENDING_DELETION", {
+          changed: true,
+          eligibleForDeletion: false,
+          retryAt: retried.retryAt,
+          deletionReason: retried.deletionReason,
+          audit,
+        });
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
   }
 
   async deleteBody(
     input: ArtifactDeleteBodyInput,
   ): Promise<ArtifactLifecycleResult | null> {
     const prepared = inputParser.prepareDeleteBodyInput(input);
-    const metadata = await this.readMetadata({
-      projectContext: input.projectContext,
-      artifactId: input.artifactId,
-    });
-    if (metadata === null) return null;
-    requireLifecycleMetadata(metadata, prepared.lifecycleState);
-    if (
-      prepared.lifecycleState !== "PENDING_DELETION" &&
-      prepared.lifecycleState !== "DELETE_FAILED"
-    ) {
-      return failLifecycle("lifecycleState");
-    }
-    if (!prepared.taskTerminal || prepared.hasActiveReference) {
-      return failRetention("hasActiveReference");
-    }
     const now = readRepositoryClock(this.now);
-    if (
-      ageInDays(prepared.referenceReleasedAt, now) <
-      ARTIFACT_RETENTION_DELETE_DAYS
-    ) {
-      return failRetention("now");
-    }
-
+    let attemptMetadata: ArtifactMetadataRecord | null;
     try {
-      await this.options.volume.delete(metadata.artifactId);
-    } catch {
-      const audit = makeAuditIntent(
-        metadata,
-        "ARTIFACT_DELETION_FAILED",
-        "DELETE_FAILED",
-        null,
-        prepared.deletionReason,
-      );
-      return lifecycleResult(metadata, "DELETE_FAILED", {
-        changed: true,
-        eligibleForDeletion: false,
-        retryAt: new Date(
-          now.getTime() +
-            retentionDaysToMilliseconds(ARTIFACT_RETRY_INTERVAL_DAYS),
-        ),
-        deletionReason: prepared.deletionReason,
-        audit,
-      });
-    }
-
-    let deletedMetadata: ArtifactMetadataRecord;
-    try {
-      deletedMetadata = await this.runInTransaction(async (transaction) => {
-        const persisted = await readMetadataInTransaction(transaction, {
+      attemptMetadata = await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
           projectId: prepared.projectId,
           artifactId: prepared.artifactId,
         });
-        if (persisted === null) return failInvariant();
-        if (persisted.bodyState === "DELETED") return persisted;
-        if (persisted.bodyState !== "ATTACHED") return failInvariant();
-        let row: ArtifactMetadataRow;
-        try {
-          row = await transaction.artifactMetadata.update({
-            where: {
-              projectId_artifactId: {
-                projectId: prepared.projectId,
-                artifactId: prepared.artifactId,
-              },
-            },
-            data: {
-              bodyState: "DELETED",
-              version: { increment: 1 },
-              updatedAt: new Date(now.getTime()),
-            },
-            select: ARTIFACT_METADATA_SELECT,
-          });
-        } catch {
-          return failStore();
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
+        if (metadata.bodyState !== "PENDING_DELETION") {
+          return failLifecycle("lifecycleState");
         }
-        return mapping.toArtifactMetadataRecord(row, prepared.projectId);
+        if (metadata.referenceReleasedAt === null) return failInvariant();
+        if (!prepared.taskTerminal || prepared.hasActiveReference) {
+          return failRetention("hasActiveReference");
+        }
+        if (
+          ageInDays(metadata.referenceReleasedAt, now) <
+          ARTIFACT_RETENTION_DELETE_DAYS
+        ) {
+          return failRetention("now");
+        }
+        const started = await updateMetadataInTransaction(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+          {
+            bodyState: "PENDING_DELETION",
+            lastAttemptAt: new Date(now.getTime()),
+            retryAt: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableLifecycleMetadata(started);
+        return started;
       });
     } catch (error: unknown) {
       return rethrowKnown(error);
     }
 
-    const deletedAt = new Date(now.getTime());
+    if (attemptMetadata === null) return null;
+
+    const markFailed = async (): Promise<ArtifactMetadataRecord> => {
+      try {
+        return await this.runInTransaction(async (transaction) => {
+          await lockArtifactRow(
+            transaction,
+            prepared.projectId,
+            prepared.artifactId,
+          );
+          const metadata = await readMetadataInTransaction(transaction, {
+            projectId: prepared.projectId,
+            artifactId: prepared.artifactId,
+          });
+          if (metadata === null) return failInvariant();
+          requireDurableLifecycleMetadata(metadata);
+          if (metadata.bodyState === "DELETED") return metadata;
+          if (metadata.bodyState !== "PENDING_DELETION") {
+            return failInvariant();
+          }
+          if (metadata.deletionReason === null) return failInvariant();
+          const retryAt = new Date(
+            now.getTime() +
+              retentionDaysToMilliseconds(ARTIFACT_RETRY_INTERVAL_DAYS),
+          );
+          const failed = await updateMetadataInTransaction(
+            transaction,
+            prepared.projectId,
+            prepared.artifactId,
+            {
+              bodyState: "DELETE_FAILED",
+              lastAttemptAt: new Date(now.getTime()),
+              retryAt,
+              deletedAt: null,
+              deletionReason: metadata.deletionReason,
+              updatedAt: new Date(now.getTime()),
+              version: { increment: 1 },
+            },
+          );
+          requireDurableLifecycleMetadata(failed);
+          return failed;
+        });
+      } catch (error: unknown) {
+        return rethrowKnown(error);
+      }
+    };
+
+    let encrypted: ArtifactEncryptedBody | null;
+    try {
+      encrypted = await this.options.volume.read(attemptMetadata.artifactId);
+    } catch {
+      return failStore();
+    }
+
+    if (encrypted !== null) {
+      try {
+        await this.options.volume.delete(attemptMetadata.artifactId);
+      } catch {
+        const failed = await markFailed();
+        if (failed.bodyState === "DELETED") {
+          return lifecycleResult(failed, "DELETED", {
+            changed: false,
+            eligibleForDeletion: false,
+            deletedAt: failed.deletedAt,
+            deletionReason: failed.deletionReason,
+          });
+        }
+        const audit = makeAuditIntent(
+          failed,
+          "ARTIFACT_DELETION_FAILED",
+          "DELETE_FAILED",
+          null,
+          failed.deletionReason,
+        );
+        return lifecycleResult(failed, "DELETE_FAILED", {
+          changed: true,
+          eligibleForDeletion: false,
+          retryAt: failed.retryAt,
+          deletionReason: failed.deletionReason,
+          audit,
+        });
+      }
+
+      try {
+        if (await this.options.volume.read(attemptMetadata.artifactId) !== null) {
+          const failed = await markFailed();
+          if (failed.bodyState === "DELETED") {
+            return lifecycleResult(failed, "DELETED", {
+              changed: false,
+              eligibleForDeletion: false,
+              deletedAt: failed.deletedAt,
+              deletionReason: failed.deletionReason,
+            });
+          }
+          const audit = makeAuditIntent(
+            failed,
+            "ARTIFACT_DELETION_FAILED",
+            "DELETE_FAILED",
+            null,
+            failed.deletionReason,
+          );
+          return lifecycleResult(failed, "DELETE_FAILED", {
+            changed: true,
+            eligibleForDeletion: false,
+            retryAt: failed.retryAt,
+            deletionReason: failed.deletionReason,
+            audit,
+          });
+        }
+      } catch {
+        return failStore();
+      }
+    }
+
+    let deletedMetadata: ArtifactMetadataRecord;
+    let finalizedNow = true;
+    try {
+      deletedMetadata = await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId: prepared.projectId,
+          artifactId: prepared.artifactId,
+        });
+        if (metadata === null) return failInvariant();
+        requireDurableLifecycleMetadata(metadata);
+        if (metadata.bodyState === "DELETED") {
+          finalizedNow = false;
+          return metadata;
+        }
+        if (metadata.bodyState !== "PENDING_DELETION") return failInvariant();
+        if (metadata.deletionReason === null) return failInvariant();
+        const finalized = await updateMetadataInTransaction(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+          {
+            bodyState: "DELETED",
+            deletedAt: new Date(now.getTime()),
+            retryAt: null,
+            deletionReason: metadata.deletionReason,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableLifecycleMetadata(finalized);
+        return finalized;
+      });
+    } catch (error: unknown) {
+      // The durable PENDING_DELETION marker remains in the database.  A later
+      // invocation will inspect the Volume and reconcile the absent body.
+      return rethrowKnown(error);
+    }
+
+    const deletedAt = deletedMetadata.deletedAt;
+    if (deletedAt === null || deletedMetadata.deletionReason === null) {
+      return failInvariant();
+    }
     const audit = makeAuditIntent(
       deletedMetadata,
       "ARTIFACT_DELETION_SUCCEEDED",
       "DELETED",
       deletedAt,
-      prepared.deletionReason,
+      deletedMetadata.deletionReason,
     );
     return lifecycleResult(deletedMetadata, "DELETED", {
-      changed: deletedMetadata.bodyState !== metadata.bodyState,
+      changed: finalizedNow,
       eligibleForDeletion: false,
       deletedAt,
-      deletionReason: prepared.deletionReason,
-      audit,
+      deletionReason: deletedMetadata.deletionReason,
+      audit: finalizedNow ? audit : null,
     });
   }
 }

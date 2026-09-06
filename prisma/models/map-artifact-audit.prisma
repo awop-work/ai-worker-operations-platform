@@ -185,6 +185,12 @@ model ArtifactMetadata {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   publishedAt       DateTime? @map("published_at") @db.Timestamptz(3)
+  referenceReleasedAt DateTime? @map("reference_released_at") @db.Timestamptz(3)
+  deletionPlannedAt   DateTime? @map("deletion_planned_at") @db.Timestamptz(3)
+  lastAttemptAt       DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  retryAt             DateTime? @map("retry_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletionReason      String?   @map("deletion_reason")
 
   project   Project           @relation("ProjectArtifactMetadata", fields: [projectId], references: [projectId], onDelete: Restrict)
   task      Task              @relation("TaskArtifacts", fields: [projectId, taskId], references: [projectId, taskId], onDelete: Restrict)
@@ -196,6 +202,7 @@ model ArtifactMetadata {
   @@unique([projectId, artifactId])
   @@index([projectId, taskId, createdAt])
   @@index([projectId, scanStatus, createdAt])
+  @@index([projectId, bodyState, retryAt])
   @@map("artifact_metadata")
 }
 

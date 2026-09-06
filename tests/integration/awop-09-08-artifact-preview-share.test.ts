@@ -21,6 +21,7 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import {
   ArtifactPreviewShareBoundary,
   ArtifactPreviewShareError,
+  type ArtifactPreviewShareScanInput,
   type ArtifactPreviewSelectionInput,
   type ArtifactPreviewShareTransportInput,
 } from "@/src/local-runner/artifact-preview-share.js";
@@ -42,7 +43,6 @@ function localSelection(
     createdByUserId: "user-a",
     restoreGeneration: 0,
     createdAt,
-    scanStatus: "PASSED",
     publicationScope: "PROJECT_READERS",
     ...overrides,
   } as ArtifactPreviewSelectionInput;
@@ -102,6 +102,12 @@ class FakeArtifactRepository implements Pick<ArtifactRepositoryPort, "create"> {
         createdAt: value.createdAt as Date,
         updatedAt: value.createdAt as Date,
         publishedAt: (value.publishedAt as Date | undefined) ?? null,
+        referenceReleasedAt: null,
+        deletionPlannedAt: null,
+        lastAttemptAt: null,
+        retryAt: null,
+        deletedAt: null,
+        deletionReason: null,
       },
       body,
     };
@@ -127,6 +133,16 @@ class FakeAuditPort {
   }
 }
 
+class AcceptingScanner {
+  async scan(input: ArtifactPreviewShareScanInput): Promise<unknown> {
+    return {
+      status: "PASSED",
+      contentDigest: input.contentDigest,
+      metadataDigest: input.metadataDigest,
+    };
+  }
+}
+
 function makeE2e(
   repository: FakeArtifactRepository,
   audit: FakeAuditPort,
@@ -148,7 +164,10 @@ function makeE2e(
     },
   };
   return {
-    local: new ArtifactPreviewShareBoundary({ transport }),
+    local: new ArtifactPreviewShareBoundary({
+      transport,
+      scanner: new AcceptingScanner(),
+    }),
     transport,
   };
 }

@@ -1,6 +1,6 @@
 # AWOP-09-08-R3: PR #89 Artifact共有のTransaction binding強制
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：2人日（PR #89レビュー追補）
 - 種別：受け入れレビュー追補
@@ -31,7 +31,7 @@ Artifact Repository実装、Prisma Schema／Migration、Local Runner Preview／S
 - Integration target：`main`
 - Group Branch／PR Head Branch：`awop-09-08-artifact-storage`
 - Base Snapshot：R2受入後のGroup Headで確定する。
-- 依存Gate：R2が同じIngressを変更するため、R2の差分・AC・局所ValidationをCoordinatorが受入するまで`TODO`を維持する。
+- 依存Gate：R2の差分、Migration、専用DB Integration、AC、局所ValidationはCoordinator受入済み。R3は同じIngressへ後続で変更できる。
 - 外部操作：GitHub PR #89のレビュー確認と修正Headのpushは利用者が明示的に依頼済み。Workerは外部操作せず、Coordinatorが最終Snapshot確認後にpushする。
 
 ## 対象

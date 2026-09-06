@@ -8,6 +8,7 @@ import {
   ARTIFACT_REPOSITORY_QUOTA_EXCEEDED_CODE,
   ARTIFACT_REPOSITORY_RETENTION_NOT_ELIGIBLE_CODE,
   ARTIFACT_REPOSITORY_RETRY_NOT_READY_CODE,
+  ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
   ArtifactRepository,
   ArtifactRepositoryError,
   createTransactionBoundArtifactRepository,
@@ -36,10 +37,17 @@ type MetadataRow = {
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
+  referenceReleasedAt: Date | null;
+  deletionPlannedAt: Date | null;
+  lastAttemptAt: Date | null;
+  retryAt: Date | null;
+  deletedAt: Date | null;
+  deletionReason: string | null;
 };
 
 class MemoryVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
+  deleteCalls = 0;
   failDelete = false;
 
   async put(artifactId: string, body: ArtifactEncryptedBody): Promise<void> {
@@ -52,6 +60,7 @@ class MemoryVolume implements ArtifactVolume {
   }
 
   async delete(artifactId: string): Promise<void> {
+    this.deleteCalls += 1;
     if (this.failDelete) throw new Error("volume delete failed");
     this.bodies.delete(artifactId);
   }
@@ -64,6 +73,7 @@ class FakeArtifactDatabase {
     ["project-b/task-b", { projectId: "project-b", taskId: "task-b" }],
   ]);
   readonly rows = new Map<string, MetadataRow>();
+  failFinalization = false;
 
   readonly transaction = {
     project: {
@@ -111,6 +121,15 @@ class FakeArtifactDatabase {
           createdAt: new Date(now.getTime()),
           updatedAt: new Date(now.getTime()),
           publishedAt: (data.publishedAt as Date | null | undefined) ?? null,
+          referenceReleasedAt:
+            (data.referenceReleasedAt as Date | null | undefined) ?? null,
+          deletionPlannedAt:
+            (data.deletionPlannedAt as Date | null | undefined) ?? null,
+          lastAttemptAt: (data.lastAttemptAt as Date | null | undefined) ?? null,
+          retryAt: (data.retryAt as Date | null | undefined) ?? null,
+          deletedAt: (data.deletedAt as Date | null | undefined) ?? null,
+          deletionReason:
+            (data.deletionReason as string | null | undefined) ?? null,
         };
         this.rows.set(`${row.projectId}/${row.artifactId}`, row);
         return row;
@@ -123,9 +142,37 @@ class FakeArtifactDatabase {
         const key = `${where.projectId_artifactId.projectId}/${where.projectId_artifactId.artifactId}`;
         const row = this.rows.get(key);
         if (row === undefined) throw new Error("missing metadata");
-        row.bodyState = data.bodyState as string;
-        row.version += 1;
-        row.updatedAt = data.updatedAt as Date;
+        if (this.failFinalization && data.bodyState === "DELETED") {
+          this.failFinalization = false;
+          throw new Error("database finalization failed");
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "bodyState")) {
+          row.bodyState = data.bodyState as string;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "referenceReleasedAt")) {
+          row.referenceReleasedAt = data.referenceReleasedAt as Date | null;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "deletionPlannedAt")) {
+          row.deletionPlannedAt = data.deletionPlannedAt as Date | null;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "lastAttemptAt")) {
+          row.lastAttemptAt = data.lastAttemptAt as Date | null;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "retryAt")) {
+          row.retryAt = data.retryAt as Date | null;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "deletedAt")) {
+          row.deletedAt = data.deletedAt as Date | null;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "deletionReason")) {
+          row.deletionReason = data.deletionReason as string | null;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "version")) {
+          row.version += 1;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "updatedAt")) {
+          row.updatedAt = data.updatedAt as Date;
+        }
         return row;
       },
     },
@@ -265,7 +312,15 @@ test("C0 exposes B-04 retention and retry boundaries without auto-deleting", asy
   assert.equal(plan?.lifecycleState, "PENDING_DELETION");
   assert.equal(plan?.audit?.eventKind, "ARTIFACT_DELETION_PLANNED");
   assert.equal(volume.bodies.size, 1);
-  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "ATTACHED");
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "PENDING_DELETION");
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.referenceReleasedAt?.toISOString(),
+    "2026-07-01T00:00:00.000Z",
+  );
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.deletionPlannedAt?.toISOString(),
+    "2026-08-30T00:00:00.000Z",
+  );
 
   await assert.rejects(
     repository.deleteBody({
@@ -294,8 +349,60 @@ test("C0 exposes B-04 retention and retry boundaries without auto-deleting", asy
   assert.equal(deleted?.lifecycleState, "DELETED");
   assert.equal(deleted?.audit?.eventKind, "ARTIFACT_DELETION_SUCCEEDED");
   assert.equal(deleted?.audit?.safeMetadata.bodyState, "DELETED");
+  assert.equal(deleted?.audit?.safeMetadata.deletionReason, "RETENTION_EXPIRED");
+  assert.equal(deleted?.audit?.safeMetadata.deletedAt, "2026-10-01T00:00:00.000Z");
   assert.equal(volume.bodies.size, 0);
   assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "DELETED");
+});
+
+test("R2 clears an ATTACHED retention start when a reference is restored", async () => {
+  const database = new FakeArtifactDatabase();
+  const { repository, setNow } = makeRepository(database);
+  await repository.create(createInput());
+
+  setNow(new Date("2026-08-01T00:00:00.000Z"));
+  const initial = await repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+  });
+  assert.equal(initial?.lifecycleState, "ATTACHED");
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.referenceReleasedAt?.toISOString(),
+    "2026-07-01T00:00:00.000Z",
+  );
+
+  const restored = await repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: true,
+    deletionReason: "FORGED_REASON",
+  });
+  assert.equal(restored?.lifecycleState, "ATTACHED");
+  assert.equal(restored?.changed, true);
+  assert.equal(restored?.metadata.referenceReleasedAt, null);
+  assert.equal(database.rows.get("project-a/artifact-a")?.referenceReleasedAt, null);
+
+  setNow(new Date("2026-08-15T00:00:00.000Z"));
+  const releasedAgain = await repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-08-15T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+  });
+  assert.equal(releasedAgain?.lifecycleState, "ATTACHED");
+  assert.equal(
+    releasedAgain?.metadata.referenceReleasedAt?.toISOString(),
+    "2026-08-15T00:00:00.000Z",
+  );
 });
 
 test("C0 refuses to construct a repository with one key for Artifact and Backup", () => {
@@ -334,14 +441,23 @@ test("C0 retains failed bodies, cancels restored plans, and retries the next day
   const canceled = await repository.cancelDeletion({
     projectContext: createProjectContext("project-a"),
     artifactId: "artifact-a",
-    lifecycleState: "PENDING_DELETION",
+    lifecycleState: "ATTACHED",
     referenceRestored: true,
   });
   assert.equal(canceled?.lifecycleState, "ATTACHED");
   assert.equal(canceled?.audit?.eventKind, "ARTIFACT_DELETION_CANCELED");
   assert.equal(volume.bodies.size, 1);
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "ATTACHED");
 
   setNow(new Date("2026-10-01T00:00:00.000Z"));
+  await repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+  });
   volume.failDelete = true;
   const failed = await repository.deleteBody({
     projectContext: createProjectContext("project-a"),
@@ -354,17 +470,26 @@ test("C0 retains failed bodies, cancels restored plans, and retries the next day
   });
   assert.equal(failed?.lifecycleState, "DELETE_FAILED");
   assert.equal(failed?.audit?.eventKind, "ARTIFACT_DELETION_FAILED");
+  assert.equal(failed?.audit?.safeMetadata.deletionReason, "RETENTION_EXPIRED");
   assert.equal(failed?.retryAt?.toISOString(), "2026-10-02T00:00:00.000Z");
   assert.equal(volume.bodies.size, 1);
-  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "ATTACHED");
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "DELETE_FAILED");
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.lastAttemptAt?.toISOString(),
+    "2026-10-01T00:00:00.000Z",
+  );
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.deletionReason,
+    "RETENTION_EXPIRED",
+  );
 
   await assert.rejects(
     repository.retryDeletion({
       projectContext: createProjectContext("project-a"),
       artifactId: "artifact-a",
-      lifecycleState: "DELETE_FAILED",
-      lastAttemptAt: new Date("2026-10-01T00:00:00.000Z"),
-      deletionReason: "RETRY_AFTER_FAILURE",
+      lifecycleState: "ATTACHED",
+      lastAttemptAt: new Date("2026-01-01T00:00:00.000Z"),
+      deletionReason: "FORGED_REASON",
     }),
     (error: unknown) =>
       error instanceof ArtifactRepositoryError &&
@@ -375,12 +500,14 @@ test("C0 retains failed bodies, cancels restored plans, and retries the next day
   const retried = await repository.retryDeletion({
     projectContext: createProjectContext("project-a"),
     artifactId: "artifact-a",
-    lifecycleState: "DELETE_FAILED",
-    lastAttemptAt: new Date("2026-10-01T00:00:00.000Z"),
-    deletionReason: "RETRY_AFTER_FAILURE",
+    lifecycleState: "ATTACHED",
+    lastAttemptAt: new Date("2026-01-01T00:00:00.000Z"),
+    deletionReason: "FORGED_REASON",
   });
   assert.equal(retried?.lifecycleState, "PENDING_DELETION");
   assert.equal(retried?.audit?.eventKind, "ARTIFACT_DELETION_RETRIED");
+  assert.equal(retried?.metadata.bodyState, "PENDING_DELETION");
+  assert.equal(retried?.metadata.retryAt, null);
 
   volume.failDelete = false;
   const deleted = await repository.deleteBody({
@@ -395,4 +522,93 @@ test("C0 retains failed bodies, cancels restored plans, and retries the next day
   assert.equal(deleted?.lifecycleState, "DELETED");
   assert.equal(volume.bodies.size, 0);
   assert.ok(database.rows.has("project-a/artifact-a"));
+});
+
+test("R2 preserves a durable deletion marker across finalization failure and restart", async () => {
+  const database = new FakeArtifactDatabase();
+  const volume = new MemoryVolume();
+  const first = makeRepository(database, volume);
+  await first.repository.create(createInput());
+
+  first.setNow(new Date("2026-08-30T00:00:00.000Z"));
+  await first.repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+    deletionReason: "RETENTION_EXPIRED",
+  });
+
+  const restarted = makeRepository(database, volume);
+  const recovered = await restarted.repository.readMetadata({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+  });
+  assert.equal(recovered?.bodyState, "PENDING_DELETION");
+  assert.equal(
+    recovered?.referenceReleasedAt?.toISOString(),
+    "2026-07-01T00:00:00.000Z",
+  );
+  assert.equal(
+    recovered?.deletionPlannedAt?.toISOString(),
+    "2026-08-30T00:00:00.000Z",
+  );
+  assert.equal(recovered?.deletionReason, "RETENTION_EXPIRED");
+
+  restarted.setNow(new Date("2026-10-01T00:00:00.000Z"));
+  database.failFinalization = true;
+  await assert.rejects(
+    restarted.repository.deleteBody({
+      projectContext: createProjectContext("project-a"),
+      artifactId: "artifact-a",
+      lifecycleState: "ATTACHED",
+      referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+      taskTerminal: true,
+      hasActiveReference: false,
+      deletionReason: "FORGED_REASON",
+    }),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  );
+  assert.equal(volume.bodies.size, 0);
+  assert.equal(volume.deleteCalls, 1);
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "PENDING_DELETION");
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.lastAttemptAt?.toISOString(),
+    "2026-10-01T00:00:00.000Z",
+  );
+  await assert.rejects(
+    restarted.repository.cancelDeletion({
+      projectContext: createProjectContext("project-a"),
+      artifactId: "artifact-a",
+      lifecycleState: "PENDING_DELETION",
+      referenceRestored: true,
+    }),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === "ARTIFACT_REPOSITORY_LIFECYCLE_INVALID",
+  );
+
+  const reconciler = makeRepository(database, volume);
+  reconciler.setNow(new Date("2026-10-01T00:00:00.000Z"));
+  const deleted = await reconciler.repository.deleteBody({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+    deletionReason: "FORGED_REASON",
+  });
+  assert.equal(deleted?.lifecycleState, "DELETED");
+  assert.equal(deleted?.deletionReason, "RETENTION_EXPIRED");
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "DELETED");
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.deletionReason,
+    "RETENTION_EXPIRED",
+  );
+  assert.equal(volume.deleteCalls, 1);
 });

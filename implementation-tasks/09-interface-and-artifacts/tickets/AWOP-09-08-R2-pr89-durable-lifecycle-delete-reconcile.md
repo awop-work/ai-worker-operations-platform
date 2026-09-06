@@ -1,6 +1,6 @@
 # AWOP-09-08-R2: PR #89 Artifact lifecycle永続化と削除再照合
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（PR #89レビュー追補）
 - 種別：受け入れレビュー追補
@@ -27,7 +27,7 @@
 - `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
 - `tests/integration/awop-09-08-artifact-storage.test.ts`
 - `tests/unit/awop-09-08-artifact-preview-share.test.ts`（lifecycle契約追随だけ）
-- `tests/integration/awop-09-08-artifact-preview-share.test.ts`（lifecycle契約追随だけ）
+- `tests/integration/awop-09-08-artifact-preview-share.test.ts`（lifecycle契約とR1 Scanner fixtureの追随だけ）
 - `implementation-tasks/summaries/AWOP-09-08-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Local Runner Preview、Secret Scanner、Artifact encryption／Quota、Audit Store schema、Transaction-bound共有構成、外部Provider、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。R3が所有する共有Repository注入方式は変更しない。Migrationは既存Dataを安全な初期状態へ移し、破壊的な削除や履歴書換えを行わない。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
@@ -45,33 +45,34 @@ Local Runner Preview、Secret Scanner、Artifact encryption／Quota、Audit Stor
 
 ## 対象
 
-- [ ] lifecycle中間state、保持基準時刻、予定日時、last attempt／retry日時、削除日時／理由をArtifact Metadataへ永続化する
-- [ ] plan、cancel、retry、deleteがcaller申告state／時刻ではなく現在の永続状態を読み、許可された遷移だけを行う
-- [ ] 削除開始をVolume操作前にdurable stateへ遷移させ、Volume削除失敗を`DELETE_FAILED`として本体保持と翌日retryへ記録する
-- [ ] Volume削除成功後のDB最終更新失敗を`ATTACHED`に戻さず、本体有無の再照合で`DELETED`へ収束できるようにする
-- [ ] 予定化、解除、成功、失敗、再試行のAudit intentを永続状態と一致させる
+- [x] lifecycle中間state、保持基準時刻、予定日時、last attempt／retry日時、削除日時／理由をArtifact Metadataへ永続化する
+- [x] plan、cancel、retry、deleteがcaller申告state／時刻ではなく現在の永続状態を読み、許可された遷移だけを行う
+- [x] 削除開始をVolume操作前にdurable stateへ遷移させ、Volume削除失敗を`DELETE_FAILED`として本体保持と翌日retryへ記録する
+- [x] Volume削除成功後のDB最終更新失敗を`ATTACHED`に戻さず、本体有無の再照合で`DELETED`へ収束できるようにする
+- [x] 予定化、解除、成功、失敗、再試行のAudit intentを永続状態と一致させる
 
 ## 受け入れ条件
 
-- [ ] Repositoryを再生成しても`PENDING_DELETION`、`DELETE_FAILED`、基準時刻、retry、削除日時／理由をDBから復元できる
-- [ ] 猶予中の参照復活は予定をdurably解除し、90日目の再確認前に本体を削除しない
-- [ ] callerのstale／偽造state、lastAttemptAt、deletionReasonで遷移や翌日Gateを迂回できない
-- [ ] Volume削除失敗ではDBが`DELETE_FAILED`、本体が保持、retry日時が翌日以降となる
-- [ ] Volume削除成功後にDB finalizationが失敗してもMetadataは`ATTACHED`ではなく再照合可能なstateで、次回処理が本体不在を確認して`DELETED`、deletedAt、reasonへ収束する
-- [ ] 削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit用Metadataを保持する
-- [ ] forward Migration、DB Integration、Contract Unit、Web／Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] Repositoryを再生成しても`PENDING_DELETION`、`DELETE_FAILED`、基準時刻、retry、削除日時／理由をDBから復元できる
+- [x] 猶予中の参照復活は予定をdurably解除し、90日目の再確認前に本体を削除しない
+- [x] `ATTACHED`で保持起点を保存した後に有効参照が戻った場合も起点をdurably解除し、後の再解放で古い時刻を再利用しない
+- [x] callerのstale／偽造state、lastAttemptAt、deletionReasonで遷移や翌日Gateを迂回できない
+- [x] Volume削除失敗ではDBが`DELETE_FAILED`、本体が保持、retry日時が翌日以降となる
+- [x] Volume削除成功後にDB finalizationが失敗してもMetadataは`ATTACHED`ではなく再照合可能なstateで、次回処理が本体不在を確認して`DELETED`、deletedAt、reasonへ収束する
+- [x] 削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit用Metadataを保持する
+- [x] forward Migration、DB Integration、Contract Unit、Web／Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run db:validate`
-- [ ] 本TicketMigrationのforward適用と既存Artifact rowの初期値確認
-- [ ] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-storage.test.ts`
-- [ ] 再起動相当、参照復活、翌日retry、Volume失敗、Volume成功＋DB finalization失敗のfault Test
-- [ ] lifecycle追随のC1 Unit／Integration
-- [ ] `npm run typecheck:web`
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `npm run db:validate`
+- [x] 本TicketMigrationのforward適用と既存Artifact rowの初期値確認
+- [x] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-storage.test.ts`
+- [x] 再起動相当、参照復活、翌日retry、Volume失敗、Volume成功＋DB finalization失敗のfault Test
+- [x] lifecycle追随とR1 Scanner fixture追随後のC1 Unit／Integration全件
+- [x] `npm run typecheck:web`
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 

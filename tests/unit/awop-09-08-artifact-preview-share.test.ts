@@ -129,6 +129,12 @@ function artifactFromInput(
       createdAt: value.createdAt as Date,
       updatedAt: value.createdAt as Date,
       publishedAt: (value.publishedAt as Date | undefined) ?? null,
+      referenceReleasedAt: null,
+      deletionPlannedAt: null,
+      lastAttemptAt: null,
+      retryAt: null,
+      deletedAt: null,
+      deletionReason: null,
     },
     body,
   };
