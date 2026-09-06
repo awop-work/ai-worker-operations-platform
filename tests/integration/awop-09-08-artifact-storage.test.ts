@@ -10,6 +10,7 @@ import {
   AuditEventStore,
 } from "@/src/control-server/persistence/audit-event-store.js";
 import {
+  ARTIFACT_CLEANUP_FAILURE_REASONS,
   ARTIFACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   ARTIFACT_REPOSITORY_QUOTA_EXCEEDED_CODE,
   ARTIFACT_REPOSITORY_RETRY_NOT_READY_CODE,
@@ -1021,7 +1022,10 @@ test(
       // Retry 2: this retry first transitions DELETE_FAILED -> PENDING,
       // records a second RETRIED audit event, deletes the Volume body, and
       // only then runs the PENDING -> COMPLETED transaction.
-      failOnCleanupTransaction = cleanupTransactionCalls + 2;
+      // Retry 2 opens one transaction for the state transition, one for the
+      // R8 committed-Metadata fence, and one for finalization. Inject the
+      // fault into the intended finalization transaction.
+      failOnCleanupTransaction = cleanupTransactionCalls + 3;
       await assert.rejects(
         () =>
           repository.recoverPendingCleanup({
@@ -1069,6 +1073,169 @@ test(
           "ARTIFACT_DELETION_RETRIED",
           "ARTIFACT_DELETION_SUCCEEDED",
         ],
+      );
+    });
+  },
+);
+
+test(
+  "R8 rejects re-share while cleanup ownership is active",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      volume.failDelete = true;
+      const now = new Date("2026-09-01T00:00:00.000Z");
+      const auditStore = new AuditEventStore(database());
+      const options = {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+        cleanupClient: database(),
+        cleanupAuditAppendPort: createAuditEventAppendPort(auditStore),
+      } as const;
+      const rollbackRunner = async <T>(
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> =>
+        database().$transaction(async (transaction) => {
+          await operation(transaction);
+          throw new Error("intentional cleanup source rollback");
+        });
+      const repository = new ArtifactRepository(
+        database(),
+        options,
+        rollbackRunner,
+      );
+      const artifactId = `${fixtures.prefix}-r8-fence-artifact`;
+
+      await assert.rejects(
+        () => repository.create(input(fixtures, fixtures.projectA, artifactId)),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        await database().artifactMetadata.count({ where: { artifactId } }),
+        0,
+      );
+
+      const active = await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId },
+      });
+      assert.equal(active?.projectId, fixtures.projectA);
+      assert.equal(active?.cleanupState, "DELETE_FAILED");
+
+      await assert.rejects(
+        () => repository.create(input(fixtures, fixtures.projectA, artifactId)),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === "ARTIFACT_REPOSITORY_LIFECYCLE_INVALID",
+      );
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        await database().artifactMetadata.count({ where: { artifactId } }),
+        0,
+      );
+
+      assert.equal(
+        await repository.retryCleanup({
+          projectContext: createProjectContext(fixtures.projectB),
+          artifactId,
+        }),
+        null,
+      );
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(
+        (await database().artifactCleanupRecovery.findUnique({
+          where: { artifactId },
+        }))?.cleanupState,
+        "DELETE_FAILED",
+      );
+    });
+  },
+);
+
+test(
+  "R8 does not delete a body when cleanup finds committed Metadata",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      const now = new Date("2026-09-02T00:00:00.000Z");
+      const auditStore = new AuditEventStore(database());
+      const repository = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+        cleanupClient: database(),
+        cleanupAuditAppendPort: createAuditEventAppendPort(auditStore),
+      });
+      const artifact = await repository.create(
+        input(fixtures, fixtures.projectA, `${fixtures.prefix}-r8-committed`),
+      );
+      const scheduledAt = new Date("2026-09-01T00:00:00.000Z");
+      await database().artifactCleanupRecovery.create({
+        data: {
+          artifactId: artifact.metadata.artifactId,
+          projectId: fixtures.projectA,
+          artifactKind: artifact.metadata.artifactKind,
+          contentDigest: artifact.metadata.contentDigest,
+          byteSize: BigInt(artifact.metadata.byteSize),
+          createdByUserId: artifact.metadata.createdByUserId ?? fixtures.userId,
+          restoreGeneration: BigInt(artifact.metadata.restoreGeneration),
+          artifactCreatedAt: artifact.metadata.createdAt,
+          cleanupState: "DELETE_FAILED",
+          scheduledAt,
+          lastAttemptAt: scheduledAt,
+          retryAt: scheduledAt,
+          failureReason: "COMPENSATION_DELETE_FAILED",
+          auditRecorded: true,
+          createdAt: scheduledAt,
+          updatedAt: scheduledAt,
+        },
+      });
+
+      const result = await repository.retryCleanup({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+      });
+      assert.equal(result?.cleanupState, "DELETE_FAILED");
+      assert.equal(
+        result?.record.failureReason,
+        ARTIFACT_CLEANUP_FAILURE_REASONS.COMMITTED_ARTIFACT_METADATA_PRESENT,
+      );
+      assert.equal(volume.deleteCalls, 0);
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        (await database().artifactMetadata.findUnique({
+          where: { artifactId: artifact.metadata.artifactId },
+        }))?.bodyState,
+        "ATTACHED",
+      );
+      assert.equal(
+        (
+          await database().artifactCleanupRecovery.findUnique({
+            where: { artifactId: artifact.metadata.artifactId },
+          })
+        )?.retryAt?.toISOString(),
+        "2026-09-03T00:00:00.000Z",
+      );
+      const events = await database().auditEvent.findMany({
+        where: {
+          projectId: fixtures.projectA,
+          subjectId: artifact.metadata.artifactId,
+        },
+        orderBy: { sequence: "asc" },
+        select: { eventKind: true },
+      });
+      assert.deepEqual(
+        events.map((event) => event.eventKind),
+        ["ARTIFACT_DELETION_RETRIED", "ARTIFACT_DELETION_FAILED"],
       );
     });
   },

@@ -256,7 +256,13 @@ export type ArtifactCleanupRecoveryState =
 export const ARTIFACT_CLEANUP_FAILURE_REASONS = {
   COMPENSATION_DELETE_FAILED: "COMPENSATION_DELETE_FAILED",
   VOLUME_DELETE_FAILED: "VOLUME_DELETE_FAILED",
+  COMMITTED_ARTIFACT_METADATA_PRESENT: "COMMITTED_ARTIFACT_METADATA_PRESENT",
 } as const;
+
+const ACTIVE_ARTIFACT_CLEANUP_STATES = [
+  "DELETE_FAILED",
+  "PENDING",
+] as const satisfies readonly ArtifactCleanupRecoveryState[];
 
 export type ArtifactCleanupListInput = Readonly<{
   projectContext: unknown;
@@ -852,6 +858,35 @@ async function readCleanupInTransaction(
   return mapping.toArtifactCleanupRecoveryRecord(row, projectId);
 }
 
+/**
+ * A cleanup record is an exclusive ownership fence for its Artifact ID until
+ * the external body has been deleted and the recovery row is completed.
+ *
+ * The caller must already hold the Project row lock.  Cleanup transitions use
+ * the same lock order so create and retry cannot pass this check concurrently.
+ */
+async function assertNoActiveCleanupRecovery(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+): Promise<void> {
+  await lockCleanupRow(transaction, projectId, artifactId);
+  const record = await readCleanupInTransaction(
+    transaction,
+    projectId,
+    artifactId,
+  );
+  if (record === null) return;
+  requireDurableCleanupRecord(record);
+  if (
+    ACTIVE_ARTIFACT_CLEANUP_STATES.some(
+      (state) => state === record.cleanupState,
+    )
+  ) {
+    return failLifecycle("artifactId");
+  }
+}
+
 async function updateCleanupInTransaction(
   transaction: Prisma.TransactionClient,
   projectId: ProjectId,
@@ -1140,6 +1175,11 @@ async function persistCreate(
     );
   }
   await assertQuotaAvailable(transaction, prepared.projectId, prepared.byteSize);
+  await assertNoActiveCleanupRecovery(
+    transaction,
+    prepared.projectId,
+    prepared.artifactId,
+  );
 
   if (prepared.body !== null) {
     try {
@@ -1433,6 +1473,30 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     );
   }
 
+  /**
+   * Verify the cleanup owner still has no committed Artifact Metadata.  This
+   * check deliberately runs through the root cleanup client so it is also
+   * durable for repositories bound to a caller-owned transaction.
+   */
+  private async hasCommittedArtifactMetadata(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+  ): Promise<boolean> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId,
+          artifactId,
+        });
+        return metadata !== null;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
   private async persistCleanupDraft(
     draft: ArtifactCleanupRecoveryDraft,
   ): Promise<ArtifactCleanupRecoveryRecord> {
@@ -1494,6 +1558,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     if (auditPort === undefined) return;
     try {
       await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
         await lockCleanupRow(transaction, projectId, artifactId);
         const record = await readCleanupInTransaction(
           transaction,
@@ -1556,9 +1621,12 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     projectId: ProjectId,
     artifactId: ArtifactId,
     now: Date,
+    failureReason: string =
+      ARTIFACT_CLEANUP_FAILURE_REASONS.VOLUME_DELETE_FAILED,
   ): Promise<ArtifactCleanupRecoveryRecord> {
     try {
       return await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
         await lockCleanupRow(transaction, projectId, artifactId);
         const record = await readCleanupInTransaction(
           transaction,
@@ -1581,7 +1649,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
                 retentionDaysToMilliseconds(ARTIFACT_RETRY_INTERVAL_DAYS),
             ),
             completedAt: null,
-            failureReason: ARTIFACT_CLEANUP_FAILURE_REASONS.VOLUME_DELETE_FAILED,
+            failureReason,
             updatedAt: new Date(now.getTime()),
             version: { increment: 1 },
           },
@@ -1618,6 +1686,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     let changed = true;
     try {
       const record = await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
         await lockCleanupRow(transaction, projectId, artifactId);
         const current = await readCleanupInTransaction(
           transaction,
@@ -1678,6 +1747,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   } | null> {
     try {
       return await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
         await lockCleanupRow(transaction, projectId, artifactId);
         const current = await readCleanupInTransaction(
           transaction,
@@ -2547,6 +2617,39 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
         prepared.projectId,
         prepared.artifactId,
         now,
+      );
+      if (failed.cleanupState === "COMPLETED") {
+        return Object.freeze({
+          record: failed,
+          cleanupState: failed.cleanupState,
+          changed: false,
+          audit: null,
+        });
+      }
+      return Object.freeze({
+        record: failed,
+        cleanupState: failed.cleanupState,
+        changed: true,
+        audit: makeCleanupAuditIntent(
+          failed,
+          "ARTIFACT_DELETION_FAILED",
+          "DELETE_FAILED",
+          failed.failureReason ?? undefined,
+        ),
+      });
+    }
+
+    const committedMetadataPresent =
+      await this.hasCommittedArtifactMetadata(
+        prepared.projectId,
+        prepared.artifactId,
+      );
+    if (committedMetadataPresent) {
+      const failed = await this.markCleanupFailed(
+        prepared.projectId,
+        prepared.artifactId,
+        now,
+        ARTIFACT_CLEANUP_FAILURE_REASONS.COMMITTED_ARTIFACT_METADATA_PRESENT,
       );
       if (failed.cleanupState === "COMPLETED") {
         return Object.freeze({

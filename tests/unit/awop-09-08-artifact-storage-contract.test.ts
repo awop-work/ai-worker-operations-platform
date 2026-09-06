@@ -11,6 +11,7 @@ import { validateAuditEventAppendInput } from "@/src/control-server/audit/audit-
 
 import {
   ARTIFACT_BODY_ENCRYPTION_ALGORITHM,
+  ARTIFACT_CLEANUP_FAILURE_REASONS,
   ARTIFACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   ARTIFACT_REPOSITORY_QUOTA_EXCEEDED_CODE,
   ARTIFACT_REPOSITORY_RETENTION_NOT_ELIGIBLE_CODE,
@@ -227,8 +228,11 @@ class FakeCleanupDatabase {
   readonly transaction: Prisma.TransactionClient;
   readonly client: PrismaClient;
 
-  constructor() {
+  constructor(artifactDatabase?: FakeArtifactDatabase) {
     const projects = new Set(["project-a", "project-b"]);
+    const artifactMetadata =
+      artifactDatabase?.transaction.artifactMetadata ??
+      ({ findUnique: async () => null } as unknown as Prisma.TransactionClient["artifactMetadata"]);
     const delegate = {
       findUnique: async ({
         where,
@@ -317,12 +321,14 @@ class FakeCleanupDatabase {
         findUnique: async ({ where }: { where: { projectId: string } }) =>
           projects.has(where.projectId) ? { projectId: where.projectId } : null,
       },
+      artifactMetadata,
       artifactCleanupRecovery: delegate,
     } as unknown as Prisma.TransactionClient;
     this.client = {
       $transaction: async <T>(
         operation: (transaction: Prisma.TransactionClient) => Promise<T>,
       ) => operation(this.transaction),
+      artifactMetadata,
       artifactCleanupRecovery: delegate,
     } as unknown as PrismaClient;
   }
@@ -354,9 +360,14 @@ function makeRepository(
   database: FakeArtifactDatabase,
   volume = new MemoryVolume(),
   now = () => new Date("2026-09-01T00:00:00.000Z"),
-): { repository: ArtifactRepository; volume: MemoryVolume; setNow: (value: Date) => void } {
+  cleanupDatabase = new FakeCleanupDatabase(database),
+): {
+  repository: ArtifactRepository;
+  volume: MemoryVolume;
+  cleanupDatabase: FakeCleanupDatabase;
+  setNow: (value: Date) => void;
+} {
   let currentNow = now();
-  const cleanupDatabase = new FakeCleanupDatabase();
   const cleanupAudit = new RecordingCleanupAuditPort();
   const options: ArtifactTransactionBoundRepositoryOptions = {
     volume,
@@ -366,12 +377,17 @@ function makeRepository(
     cleanupClient: cleanupDatabase.client,
     cleanupAuditAppendPort: cleanupAudit,
   };
+  const transaction = {
+    ...database.transaction,
+    artifactCleanupRecovery: cleanupDatabase.transaction.artifactCleanupRecovery,
+  } as unknown as Prisma.TransactionClient;
   return {
     repository: createTransactionBoundArtifactRepository(
-      database.transaction,
+      transaction,
       options,
     ),
     volume,
+    cleanupDatabase,
     setNow: (value) => {
       currentNow = new Date(value.getTime());
     },
@@ -398,7 +414,11 @@ function makeRecoveryRepository(
     operation: (transaction: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> => {
     const before = new Set(database.rows.keys());
-    const result = await operation(database.transaction);
+    const transaction = {
+      ...database.transaction,
+      artifactCleanupRecovery: cleanupDatabase.transaction.artifactCleanupRecovery,
+    } as unknown as Prisma.TransactionClient;
+    const result = await operation(transaction);
     if (rollbackAfterOperation) {
       for (const key of database.rows.keys()) {
         if (!before.has(key)) database.rows.delete(key);
@@ -408,7 +428,14 @@ function makeRecoveryRepository(
     return result;
   };
   return {
-    repository: new ArtifactRepository(database.transaction, options, runner),
+    repository: new ArtifactRepository(
+      {
+        ...database.transaction,
+        artifactCleanupRecovery: cleanupDatabase.transaction.artifactCleanupRecovery,
+      } as unknown as Prisma.TransactionClient,
+      options,
+      runner,
+    ),
     audit,
   };
 }
@@ -426,6 +453,32 @@ function createInput(projectId = "project-a", artifactId = "artifact-a") {
     createdByUserId: "user-a",
     restoreGeneration: 0,
     createdAt: new Date("2026-07-01T00:00:00.000Z"),
+  };
+}
+
+function cleanupRowForMetadata(
+  metadata: MetadataRow,
+  now: Date,
+): CleanupRow {
+  return {
+    artifactId: metadata.artifactId,
+    projectId: metadata.projectId,
+    artifactKind: metadata.artifactKind,
+    contentDigest: metadata.contentDigest,
+    byteSize: metadata.byteSize,
+    createdByUserId: metadata.createdByUserId ?? "user-a",
+    restoreGeneration: metadata.restoreGeneration,
+    artifactCreatedAt: new Date(metadata.createdAt.getTime()),
+    cleanupState: "DELETE_FAILED",
+    scheduledAt: new Date(now.getTime()),
+    lastAttemptAt: new Date(now.getTime()),
+    retryAt: new Date(now.getTime()),
+    completedAt: null,
+    failureReason: "COMPENSATION_DELETE_FAILED",
+    auditRecorded: true,
+    version: 0,
+    createdAt: new Date(now.getTime()),
+    updatedAt: new Date(now.getTime()),
   };
 }
 
@@ -1292,4 +1345,103 @@ test("R6 keeps retry failures durable and retries DB finalization after restart"
   });
   assert.equal(finalized?.cleanupState, "COMPLETED");
   assert.equal(volume.deleteCalls, 3);
+});
+
+test("R8 fences create while cleanup ownership is active", async () => {
+  const database = new FakeArtifactDatabase();
+  const cleanupDatabase = new FakeCleanupDatabase(database);
+  const volume = new MemoryVolume();
+  volume.failDelete = true;
+  const now = new Date("2026-09-01T00:00:00.000Z");
+  const first = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+    true,
+  );
+
+  await assert.rejects(
+    first.repository.create(createInput("project-a", "artifact-r8-fence")),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === "ARTIFACT_REPOSITORY_STORE_UNAVAILABLE",
+  );
+  assert.equal(volume.deleteCalls, 1);
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(database.rows.has("project-a/artifact-r8-fence"), false);
+  assert.equal(
+    cleanupDatabase.rows.get("project-a/artifact-r8-fence")?.cleanupState,
+    "DELETE_FAILED",
+  );
+
+  const reShare = makeRepository(
+    database,
+    volume,
+    () => new Date("2026-09-01T00:00:00.000Z"),
+    cleanupDatabase,
+  );
+  await assert.rejects(
+    reShare.repository.create(createInput("project-a", "artifact-r8-fence")),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === "ARTIFACT_REPOSITORY_LIFECYCLE_INVALID",
+  );
+  assert.equal(volume.deleteCalls, 1);
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(database.rows.has("project-a/artifact-r8-fence"), false);
+
+  assert.equal(
+    await reShare.repository.retryCleanup({
+      projectContext: createProjectContext("project-b"),
+      artifactId: "artifact-r8-fence",
+    }),
+    null,
+  );
+  assert.equal(
+    cleanupDatabase.rows.get("project-a/artifact-r8-fence")?.cleanupState,
+    "DELETE_FAILED",
+  );
+});
+
+test("R8 keeps a committed Artifact body when cleanup sees its Metadata", async () => {
+  const database = new FakeArtifactDatabase();
+  const volume = new MemoryVolume();
+  const { repository, cleanupDatabase } = makeRepository(
+    database,
+    volume,
+    () => new Date("2026-09-02T00:00:00.000Z"),
+  );
+  const created = await repository.create(
+    createInput("project-a", "artifact-r8-committed"),
+  );
+  const metadata = database.rows.get("project-a/artifact-r8-committed");
+  assert.ok(metadata);
+  cleanupDatabase.rows.set(
+    "project-a/artifact-r8-committed",
+    cleanupRowForMetadata(
+      metadata,
+      new Date("2026-09-01T00:00:00.000Z"),
+    ),
+  );
+
+  const retried = await repository.retryCleanup({
+    projectContext: createProjectContext("project-a"),
+    artifactId: created.metadata.artifactId,
+  });
+  assert.equal(retried?.cleanupState, "DELETE_FAILED");
+  assert.equal(
+    retried?.record.failureReason,
+    ARTIFACT_CLEANUP_FAILURE_REASONS.COMMITTED_ARTIFACT_METADATA_PRESENT,
+  );
+  assert.equal(volume.deleteCalls, 0);
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(
+    database.rows.get("project-a/artifact-r8-committed")?.bodyState,
+    "ATTACHED",
+  );
+  assert.equal(
+    cleanupDatabase.rows.get("project-a/artifact-r8-committed")?.retryAt?.toISOString(),
+    "2026-09-03T00:00:00.000Z",
+  );
 });

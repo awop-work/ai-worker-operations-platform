@@ -63,8 +63,8 @@
 | [AWOP-09-08-R5](./AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5（再レビュー追補） | R2、R3、R4、AWOP-09-10-C0 | DONE |
 | [AWOP-09-08-R6](./AWOP-09-08-R6-pr89-durable-rollback-cleanup.md) | 5（再レビュー追補） | R5、AWOP-09-10-C0、B-04 | DONE |
 | [AWOP-09-08-R7](./AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2（再レビュー追補） | R6、B-04 | DONE |
-| [AWOP-09-08-R8](./AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3（再レビュー追補） | R7、B-04 | READY |
-| [AWOP-09-08-R9](./AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3（再レビュー追補） | R8、B-04 | BACKLOG |
+| [AWOP-09-08-R8](./AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3（再レビュー追補） | R7、B-04 | DONE |
+| [AWOP-09-08-R9](./AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3（再レビュー追補） | R8、B-04 | READY |
 | [AWOP-09-08-R10](./AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5（再レビュー追補） | R8、R9、B-04 | BACKLOG |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
