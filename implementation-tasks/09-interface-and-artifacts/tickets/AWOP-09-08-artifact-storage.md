@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -91,3 +91,5 @@ R3はUnit 17件、境界Integration 6件、専用PostgreSQL Transaction Integrat
 最新main統合後のPR Head `fbca3f7`はBuild／Lint／Typecheckが成功し、Unit TestだけがArtifact lifecycle Migrationの複数`ADD COLUMN`をbaseline検証器が誤解釈して失敗した。R4でMigration SQL shapeだけを追補し、変更後HeadのCI成功まで親Ticketを`IN_PROGRESS`とする。
 
 R4はbaseline Test 2件、Fresh専用PostgreSQLへの全22 Migration適用、R2 Storage Integration 7件、R3 Transaction Integration 4件、Repository maintenance typecheck、Schema検証、差分検査の成功を確認して`DONE`へ受入した。変更後PR CI待ちのため親Ticketは`IN_PROGRESS`を維持する。
+
+PR #89 Head `3d09c71`のGitHub CIはBuild／Lint／Typecheck／Unit Testの4ジョブすべて成功した。High 4件へのR1〜R3修正、CI追補R4、親Acceptance Criteriaと最終Gateが揃ったため、親AWOP-09-08を`DONE`へ受入した。
