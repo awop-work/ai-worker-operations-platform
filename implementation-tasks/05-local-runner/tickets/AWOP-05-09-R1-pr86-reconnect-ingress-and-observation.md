@@ -1,6 +1,6 @@
 # AWOP-05-09-R1: PR #86 再接続受信Gate・Remote観測・Journal履歴修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PR #86レビュー追補）
 - 種別：受け入れレビュー追補
@@ -40,11 +40,11 @@ Checkpoint schema、Lease watchdogの閾値、process停止、Cancel後整理、
 
 ## 対象
 
-- [ ] Lease喪失から照合中、`WAITING`、失敗まで、実際にTask Commandを受ける同一`RunnerTaskIngress`を閉じたままにする
-- [ ] Checkpoint、Worktree、Journal、Remoteの安全な照合がすべて成功し、新Session／新Executionを確定した場合だけ同一Ingressを再開する
-- [ ] Remote観測の`UNCONFIRMED`を成功に変換せず、`REMOTE_OPERATION_UNCONFIRMED`の`WAITING`へ倒す
-- [ ] 現在のCheckpoint identityと異なる有効な終端Journal履歴を無視し、現在identityの`STARTED`／`UNKNOWN`だけを再実行候補または不一致判定に使う
-- [ ] 旧Executionのstale Result拒否と、既存のCancel／復旧fail-closed契約を維持する
+- [x] Lease喪失から照合中、`WAITING`、失敗まで、実際にTask Commandを受ける同一`RunnerTaskIngress`を閉じたままにする
+- [x] Checkpoint、Worktree、Journal、Remoteの安全な照合がすべて成功し、新Session／新Executionを確定した場合だけ同一Ingressを再開する
+- [x] Remote観測の`UNCONFIRMED`を成功に変換せず、`REMOTE_OPERATION_UNCONFIRMED`の`WAITING`へ倒す
+- [x] 現在のCheckpoint identityと異なる有効な終端Journal履歴を無視し、現在identityの`STARTED`／`UNKNOWN`だけを再実行候補または不一致判定に使う
+- [x] 旧Executionのstale Result拒否と、既存のCancel／復旧fail-closed契約を維持する
 
 ## Coordinator変更要求（attempt-01）
 
@@ -61,23 +61,30 @@ Checkpoint schema、Lease watchdogの閾値、process停止、Cancel後整理、
 
 ## 受け入れ条件
 
-- [ ] Lease喪失で閉じた実`RunnerTaskIngress`は、照合開始前、照合中、各`WAITING`／例外経路で新しいExecution Commandを拒否する
-- [ ] 同じIngress instanceを使うIntegration Testで、Lease喪失、Checkpoint／停止、新Session、照合成功後にだけ新しいExecution Commandが実行経路へ到達する
-- [ ] Remote observerが`OBSERVED`を返した場合だけ照合成功とし、`UNCONFIRMED`では`REMOTE_OPERATION_UNCONFIRMED`、Execution未作成、Ingress閉鎖を返す
-- [ ] E1の有効な終端Journal履歴が残った状態でE2のCheckpointを照合しても`JOURNAL_MISMATCH`にならず、新しいExecutionとして再開できる
-- [ ] 現在Checkpoint identityの`STARTED`／`UNKNOWN`は従来どおり再実行候補となり、不正identity、破損履歴、stale Resultはfail-closedを維持する
-- [ ] 対象Unit／Integration、Runner／Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] Lease喪失で閉じた実`RunnerTaskIngress`は、照合開始前、照合中、各`WAITING`／例外経路で新しいExecution Commandを拒否する
+- [x] 同じIngress instanceを使うIntegration Testで、Lease喪失、Checkpoint／停止、新Session、照合成功後にだけ新しいExecution Commandが実行経路へ到達する
+- [x] Remote observerが`OBSERVED`を返した場合だけ照合成功とし、`UNCONFIRMED`では`REMOTE_OPERATION_UNCONFIRMED`、Execution未作成、Ingress閉鎖を返す
+- [x] E1の有効な終端Journal履歴が残った状態でE2のCheckpointを照合しても`JOURNAL_MISMATCH`にならず、新しいExecutionとして再開できる
+- [x] 現在Checkpoint identityの`STARTED`／`UNKNOWN`は従来どおり再実行候補となり、不正identity、破損履歴、stale Resultはfail-closedを維持する
+- [x] 対象Unit／Integration、Runner／Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-05-09-reconnect-reconcile.test.ts`
-- [ ] `tests/integration/awop-05-09-reconnect-reconcile.test.ts`
-- [ ] 同一`RunnerTaskIngress`のLease喪失→停止→新Session→照合→新Execution CommandのIntegration回帰
-- [ ] `UNCONFIRMED`否定系、E1終端履歴＋E2再接続、stale Result fenceの回帰
-- [ ] `npm run typecheck:runner`
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-05-09-reconnect-reconcile.test.ts`
+- [x] `tests/integration/awop-05-09-reconnect-reconcile.test.ts`
+- [x] 同一`RunnerTaskIngress`のLease喪失→停止→新Session→照合→新Execution CommandのIntegration回帰
+- [x] `UNCONFIRMED`否定系、E1終端履歴＋E2再接続、stale Result fenceの回帰
+- [x] `npm run typecheck:runner`
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 
 Reconciler内部だけの受信可否flagを安全境界の正本にしない。既存`RunnerTaskIngress`へ、照合側が閉鎖状態を維持し、安全な成功時だけ再開できる最小Portを接続する。Remoteの未確認は観測済みと表示せず、安定した理由Codeで`WAITING`へ倒す。Journalは現在Checkpointのidentityを先に選別し、別Executionの有効な終端履歴を履歴として無視する一方、現在identityの非終端状態と破損は隠さない。
+
+## Coordinator受入判定（2026-09-06）
+
+- attempt-01／02のReport、Summary、実差分を確認し、変更が正式Write Scope内であることを確認した。attempt-01で残った任意Ingress Portと独立getterの不足はattempt-02で修正された。
+- Reconcilerは実`RunnerTaskIngress`照合Portを必須で受け取り、Lease喪失後、照合開始、Transport失敗、各`WAITING`、Cancel整理で同じIngressを閉じ、安全な`RESUMED`または成功した`AVAILABLE`遷移だけで再開する。
+- Remote `UNCONFIRMED`は`REMOTE_OPERATION_UNCONFIRMED`でExecution未作成となり、旧Executionの`SUCCEEDED`／`FAILED`／durable terminal `UNKNOWN`履歴は現在Checkpointの不一致にしない。現在identityの`STARTED`／`UNKNOWN`候補、破損／非終端identity不一致、stale Result拒否は維持される。
+- Coordinator再検証でUnit 14件、Reconnect Integration 5件、Recovery fault 4件、同一Ingress Boundary Integration 13件、Runner／Spikes typecheck、対象ESLint、`git diff --check`がすべて成功した。Repository全体Full Checkと変更後PR CIは親Groupの最終Gateで確認する。

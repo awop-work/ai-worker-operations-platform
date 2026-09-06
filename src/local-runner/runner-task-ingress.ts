@@ -84,6 +84,17 @@ export type RunnerTaskInputResolver = Readonly<{
   ) => unknown | PromiseLike<unknown>;
 }>;
 
+/**
+ * The reconnect reconciler controls this existing ingress instance at the
+ * trust boundary. It may close receipt while observations are incomplete and
+ * reopen receipt only after a successful reconciliation.
+ */
+export type RunnerTaskIngressReconciliationPort = Readonly<{
+  blockTaskReceipt: () => void;
+  allowTaskReceipt: () => void;
+  isTaskReceiptAllowed: () => boolean;
+}>;
+
 export type RunnerTaskIngressHeartbeatOptions = Readonly<{
   clock?: RunnerHeartbeatLeaseClock;
   checkpointWriter: RunnerLeaseLossCheckpointWriter;
@@ -1138,6 +1149,18 @@ export class RunnerTaskIngress {
     return this.#taskExecutionBoundary.activeTaskIds();
   }
 
+  blockTaskReceipt(): void {
+    this.#acceptingExecutions = false;
+  }
+
+  allowTaskReceipt(): void {
+    this.#acceptingExecutions = true;
+  }
+
+  isTaskReceiptAllowed(): boolean {
+    return this.#acceptingExecutions;
+  }
+
   start(): void {
     this.#heartbeatLease?.start();
   }
@@ -1259,7 +1282,7 @@ export class RunnerTaskIngress {
     ) {
       return;
     }
-    this.#acceptingExecutions = false;
+    this.blockTaskReceipt();
     void this.stopAfterLeaseLoss(lease, reason, currentExecution.identity).catch(
       () => undefined,
     );
@@ -1372,6 +1395,9 @@ export class RunnerTaskIngress {
       command.sessionId,
       command.restoreGeneration,
     );
+    if (command.action === "EXECUTE" && !this.#acceptingExecutions) {
+      return makeDisabledResult(command.taskId, command.kind, "runner-receipt-disabled");
+    }
     const identity = operationIdentity(command);
     const existing = this.#operations.get(command.operationId);
     if (existing !== undefined) {

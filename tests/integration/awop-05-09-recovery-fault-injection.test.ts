@@ -67,6 +67,19 @@ function checkpointInput(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function createTaskIngressPort() {
+  let allowed = true;
+  return {
+    blockTaskReceipt: () => {
+      allowed = false;
+    },
+    allowTaskReceipt: () => {
+      allowed = true;
+    },
+    isTaskReceiptAllowed: () => allowed,
+  };
+}
+
 function session(sessionId: string, restoreGeneration = RESTORE_GENERATION) {
   return Object.freeze({
     runnerId: RUNNER_ID,
@@ -325,8 +338,10 @@ test("corrupt Checkpoint, unknown Git, and lost notification remain WAITING or c
     await writeFile(checkpointPath, JSON.stringify(persisted), "utf8");
 
     const corruptTransport = new RecoveryTransport();
+    const corruptTaskIngress = createTaskIngressPort();
     const corruptReconciler = createRunnerReconnectReconciler({
       transport: corruptTransport,
+      taskIngress: corruptTaskIngress,
       checkpointStore,
       createExecutionId: () => {
         throw new Error("must not create an Execution from corrupt state");
@@ -347,6 +362,9 @@ test("corrupt Checkpoint, unknown Git, and lost notification remain WAITING or c
       assert.ok(Object.isFrozen(corrupt.recoverySteps));
       assert.equal(corrupt.taskReceiptAllowed, false);
     }
+    assert.equal(corruptTaskIngress.isTaskReceiptAllowed(), false);
+    assert.equal(corruptReconciler.receiptBlocked, true);
+    assert.equal(corruptReconciler.taskReceiptAllowed, false);
 
     const unknownGitStore = new CheckpointStore({
       filePath: join(root, "unknown-git-checkpoint.json"),
@@ -362,8 +380,10 @@ test("corrupt Checkpoint, unknown Git, and lost notification remain WAITING or c
     }));
     let executionCreated = false;
     const unknownGitTransport = new RecoveryTransport();
+    const unknownGitTaskIngress = createTaskIngressPort();
     const unknownGitReconciler = createRunnerReconnectReconciler({
       transport: unknownGitTransport,
+      taskIngress: unknownGitTaskIngress,
       checkpointStore: unknownGitStore,
       createExecutionId: () => {
         executionCreated = true;
@@ -398,6 +418,9 @@ test("corrupt Checkpoint, unknown Git, and lost notification remain WAITING or c
       taskReceiptAllowed: false,
     });
     assert.equal(executionCreated, false);
+    assert.equal(unknownGitTaskIngress.isTaskReceiptAllowed(), false);
+    assert.equal(unknownGitReconciler.receiptBlocked, true);
+    assert.equal(unknownGitReconciler.taskReceiptAllowed, false);
 
     const journal = new OperationJournal({
       filePath: join(root, "operation-journal.json"),
@@ -425,8 +448,10 @@ test("corrupt Checkpoint, unknown Git, and lost notification remain WAITING or c
     });
     await notificationLossStore.save(checkpointInput());
     const notificationTransport = new RecoveryTransport();
+    const notificationTaskIngress = createTaskIngressPort();
     const resumed = await createRunnerReconnectReconciler({
       transport: notificationTransport,
+      taskIngress: notificationTaskIngress,
       checkpointStore: notificationLossStore,
       operationJournal: journal,
       executionStopper: { stopAndConfirm: () => ({ stopped: true }) },
@@ -446,6 +471,7 @@ test("corrupt Checkpoint, unknown Git, and lost notification remain WAITING or c
       ]);
       assert.equal(resumed.taskReceiptAllowed, true);
     }
+    assert.equal(notificationTaskIngress.isTaskReceiptAllowed(), true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -483,8 +509,10 @@ test("a TERM-ignoring Runner process group is force-killed and reconnect stays f
     let stopObservationCalls = 0;
     let executionCreated = false;
     const reconnectTransport = new RecoveryTransport();
+    const taskIngress = createTaskIngressPort();
     const reconciler = createRunnerReconnectReconciler({
       transport: reconnectTransport,
+      taskIngress,
       checkpointStore: {
         read: async () => createCheckpoint(checkpointInput(), () => 1_000),
       },
@@ -515,6 +543,9 @@ test("a TERM-ignoring Runner process group is force-killed and reconnect stays f
       assert.equal(reconnectResult.reason, "GIT_STATE_MISMATCH");
       assert.equal(reconnectResult.taskReceiptAllowed, false);
     }
+    assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+    assert.equal(reconciler.receiptBlocked, true);
+    assert.equal(reconciler.taskReceiptAllowed, false);
     assert.equal(executionCreated, false);
   } finally {
     if (isProcessGroupAlive(child.pid)) {
@@ -539,12 +570,14 @@ test("offline Cancel reaches the cleanup cap while Heartbeat continues and AVAIL
     await checkpointStore.save(checkpointInput());
     const transport = new RecoveryTransport();
     const clock = new RecoveryClock();
+    const taskIngress = createTaskIngressPort();
     const availability: string[] = [];
     let stopFailures = true;
     let currentWorktree = worktreeRecord();
     let worktreeCancelCalls = 0;
     const reconciler = createRunnerReconnectReconciler({
       transport,
+      taskIngress,
       checkpointStore,
       worktree: {
         get: () => currentWorktree,
@@ -594,6 +627,8 @@ test("offline Cancel reaches the cleanup cap while Heartbeat continues and AVAIL
     ]);
     assert.equal(worktreeCancelCalls, 0);
     assert.equal(reconciler.taskReceiptAllowed, false);
+    assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+    assert.equal(reconciler.receiptBlocked, true);
     assert.equal(heartbeat.activeLease, undefined);
     assert.throws(
       () => reconciler.assertTaskReceiptAllowed(),
@@ -627,6 +662,8 @@ test("offline Cancel reaches the cleanup cap while Heartbeat continues and AVAIL
     const available = await reconciler.setAvailability("AVAILABLE");
     assert.deepEqual(available, { status: "AVAILABLE", taskReceiptAllowed: true });
     assert.equal(availability.at(-1), "AVAILABLE");
+    assert.equal(taskIngress.isTaskReceiptAllowed(), true);
+    assert.equal(reconciler.receiptBlocked, false);
     assert.throws(
       () => reconciler.acceptResult({
         taskId: TASK_ID,

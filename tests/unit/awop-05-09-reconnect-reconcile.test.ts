@@ -25,6 +25,7 @@ const NEW_SESSION_ID = "session-reconnect-new";
 const SECOND_NEW_SESSION_ID = "session-reconnect-new-2";
 const OLD_EXECUTION_ID = "execution-reconnect-old";
 const NEW_EXECUTION_ID = "execution-reconnect-new";
+const NEXT_EXECUTION_ID = "execution-reconnect-new-2";
 const RESTORE_GENERATION = parseRestoreGeneration(3);
 const NEXT_RESTORE_GENERATION = parseRestoreGeneration(RESTORE_GENERATION + 1);
 
@@ -154,6 +155,19 @@ function createWorktreePort() {
   };
 }
 
+function createTaskIngressPort(initialAllowed = true) {
+  let allowed = initialAllowed;
+  return {
+    blockTaskReceipt: () => {
+      allowed = false;
+    },
+    allowTaskReceipt: () => {
+      allowed = true;
+    },
+    isTaskReceiptAllowed: () => allowed,
+  };
+}
+
 function journalRecord(overrides: Record<string, unknown> = {}) {
   return {
     operationId: "operation-reconnect-unit",
@@ -176,6 +190,7 @@ function createReconciler(
   const transport = createTransport();
   return createRunnerReconnectReconciler({
     transport,
+    taskIngress: createTaskIngressPort(),
     checkpointStore: { read: async () => checkpoint() },
     executionStopper: {
       stopAndConfirm: () => ({ stopped: true }),
@@ -191,7 +206,7 @@ function createReconciler(
     },
     operationJournal: { list: async () => [] },
     remoteOperations: {
-      observe: async () => ({ status: "UNCONFIRMED" as const }),
+      observe: async () => ({ status: "OBSERVED" as const }),
     },
     createExecutionId: () => NEW_EXECUTION_ID,
     ...overrides,
@@ -215,6 +230,70 @@ function reconnectRequest(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+test("requires the existing Task ingress reconciliation port", () => {
+  assert.throws(
+    () => createRunnerReconnectReconciler({
+      transport: createTransport(),
+    } as Parameters<typeof createRunnerReconnectReconciler>[0]),
+    assertReconnectCode("RECONNECT_RECONCILE_INPUT_INVALID"),
+  );
+});
+
+test("keeps the required ingress blocked through transport failure and WAITING", async () => {
+  let transportFailure = true;
+  let current = session(OLD_SESSION_ID);
+  let nextSessionIndex = 0;
+  const sessionIds = [NEW_SESSION_ID, SECOND_NEW_SESSION_ID, "session-reconnect-new-3"] as const;
+  const taskIngress = createTaskIngressPort();
+  let remoteStatus: "OBSERVED" | "UNCONFIRMED" = "UNCONFIRMED";
+  const reconciler = createReconciler({
+    taskIngress,
+    transport: {
+      runnerId: RUNNER_ID,
+      get currentSession() {
+        return current;
+      },
+      async connect() {
+        if (transportFailure) throw new Error("transport unavailable");
+        current = session(sessionIds[nextSessionIndex++] ?? NEW_SESSION_ID);
+        return connected(current);
+      },
+    },
+    remoteOperations: {
+      observe: () => ({ status: remoteStatus }),
+    },
+  });
+  const request = reconnectRequest();
+
+  await assert.rejects(
+    () => reconciler.reconnect(request),
+    assertReconnectCode("RECONNECT_RECONCILE_TRANSPORT_FAILED"),
+  );
+  assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+  assert.equal(reconciler.receiptBlocked, true);
+  assert.equal(reconciler.taskReceiptAllowed, false);
+
+  transportFailure = false;
+  const waiting = await reconciler.reconnect(request);
+  assert.equal(waiting.outcome, "WAITING");
+  if (waiting.outcome === "WAITING") {
+    assert.equal(waiting.reason, "REMOTE_OPERATION_UNCONFIRMED");
+    assert.equal(waiting.taskReceiptAllowed, false);
+  }
+  assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+  assert.equal(reconciler.receiptBlocked, true);
+  assert.equal(reconciler.taskReceiptAllowed, false);
+
+  remoteStatus = "OBSERVED";
+  const resumed = await reconciler.reconnect(request);
+  assert.equal(resumed.outcome, "RESUMED");
+  if (resumed.outcome !== "RESUMED") return;
+  assert.equal(resumed.taskReceiptAllowed, true);
+  assert.equal(taskIngress.isTaskReceiptAllowed(), true);
+  assert.equal(reconciler.receiptBlocked, false);
+  assert.equal(reconciler.taskReceiptAllowed, true);
+});
 
 test("reconnect rotates Session and Execution only after complete observations match", async () => {
   const stopInputs: unknown[] = [];
@@ -299,6 +378,7 @@ test("reconnect is fail-closed for stale identity, old generation, and Git misma
       },
       };
     })(),
+    taskIngress: createTaskIngressPort(),
     checkpointStore: { read: async () => checkpoint() },
   });
   const oldGenerationResult = await oldGeneration.reconnect(reconnectRequest());
@@ -388,6 +468,41 @@ test("malformed and partial Journal identity is never treated as an empty match"
   if (throwingResult.outcome === "WAITING") assert.equal(throwingResult.reason, "JOURNAL_INVALID");
 });
 
+test("ignores a valid terminal Journal record from an older Execution", async () => {
+  const e2Checkpoint = createCheckpoint({
+    ...CHECKPOINT_INPUT,
+    executionId: NEW_EXECUTION_ID,
+    sessionId: "session-reconnect-e2",
+  }, () => 1_000);
+  const reconciler = createReconciler({
+    checkpointStore: { read: async () => e2Checkpoint },
+    operationJournal: {
+      list: async () => [journalRecord({
+        executionId: OLD_EXECUTION_ID,
+        sessionId: OLD_SESSION_ID,
+        status: "SUCCEEDED",
+      })],
+    },
+    createExecutionId: () => NEXT_EXECUTION_ID,
+  });
+
+  const result = await reconciler.reconnect(reconnectRequest({
+    previousExecutionId: NEW_EXECUTION_ID,
+    previousSessionId: "session-reconnect-e2",
+  }));
+
+  assert.equal(result.outcome, "RESUMED");
+  if (result.outcome !== "RESUMED") return;
+  assert.equal(result.previousExecutionId, NEW_EXECUTION_ID);
+  assert.equal(result.executionId, NEXT_EXECUTION_ID);
+  assert.equal(result.observations.journal, "EMPTY");
+  assert.deepEqual(result.rerunCandidates.map(({ source }) => source), [
+    "CHECKPOINT_PENDING",
+    "CHECKPOINT_PENDING",
+  ]);
+  assert.equal(result.unconfirmedExternalOperations.length, 1);
+});
+
 test("unavailable, throwing, and malformed Remote observations wait before creating an Execution", async () => {
   const cases: ReadonlyArray<Readonly<{
     overrides: Record<string, unknown>;
@@ -411,6 +526,14 @@ test("unavailable, throwing, and malformed Remote observations wait before creat
       overrides: {
         remoteOperations: {
           observe: () => ({ status: "MALFORMED" }),
+        },
+      },
+      reason: "REMOTE_OPERATION_UNCONFIRMED",
+    },
+    {
+      overrides: {
+        remoteOperations: {
+          observe: () => ({ status: "UNCONFIRMED" as const }),
         },
       },
       reason: "REMOTE_OPERATION_UNCONFIRMED",
@@ -444,6 +567,7 @@ test("canceled cleanup fences repeated reconnects and permits only explicit retr
   const availability: string[] = [];
   const reconciler = createRunnerReconnectReconciler({
     transport: createTransport([NEW_SESSION_ID, SECOND_NEW_SESSION_ID, "session-reconnect-new-3"]),
+    taskIngress: createTaskIngressPort(),
     checkpointStore: { read: async () => checkpoint() },
     cancelCleanup: {
       stopAndConfirm: () => {
@@ -611,6 +735,7 @@ test("unknown Checkpoint Git state never creates an Execution", async () => {
   }, () => 1_000);
   const reconciler = createRunnerReconnectReconciler({
     transport: createTransport(),
+    taskIngress: createTaskIngressPort(),
     checkpointStore: { read: async () => unknownCheckpoint },
     createExecutionId: () => {
       executionFactoryCalls += 1;

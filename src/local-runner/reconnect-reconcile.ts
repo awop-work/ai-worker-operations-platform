@@ -31,6 +31,7 @@ import {
   type OperationJournalStatus,
 } from "./operation-journal.js";
 import type { RunnerTransportSession } from "./transport-session.js";
+import type { RunnerTaskIngressReconciliationPort } from "./runner-task-ingress.js";
 import type {
   TaskWorktreeLifecycle,
   TaskWorktreeRecord,
@@ -242,6 +243,7 @@ export type RunnerReconnectRequest = Readonly<{
 
 export type RunnerReconnectReconcileOptions = Readonly<{
   transport: RunnerReconnectTransportPort;
+  taskIngress: RunnerTaskIngressReconciliationPort;
   checkpointStore?: RunnerReconnectCheckpointPort;
   worktree?: RunnerReconnectWorktreePort;
   localGit?: RunnerReconnectLocalGitPort;
@@ -562,6 +564,18 @@ function isTransportPort(value: unknown): value is RunnerReconnectTransportPort 
   if (!isObject(value)) return false;
   try {
     return typeof (value as { connect?: unknown }).connect === "function";
+  } catch {
+    return false;
+  }
+}
+
+function isTaskIngressPort(value: unknown): value is RunnerTaskIngressReconciliationPort {
+  if (!isObject(value)) return false;
+  try {
+    const candidate = value as Partial<RunnerTaskIngressReconciliationPort>;
+    return typeof candidate.blockTaskReceipt === "function" &&
+      typeof candidate.allowTaskReceipt === "function" &&
+      typeof candidate.isTaskReceiptAllowed === "function";
   } catch {
     return false;
   }
@@ -1125,6 +1139,10 @@ function isJournalOperationKind(
   );
 }
 
+function isTerminalJournalStatus(status: OperationJournalStatus): boolean {
+  return status === "SUCCEEDED" || status === "FAILED" || status === "UNKNOWN";
+}
+
 function parseJournalTimestamp(value: unknown): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
     ? value
@@ -1294,6 +1312,7 @@ function isRemoteObservation(value: unknown): value is RunnerReconnectRemoteObse
  */
 export class RunnerReconnectReconciler {
   readonly #transport!: RunnerReconnectTransportPort;
+  readonly #taskIngress!: RunnerTaskIngressReconciliationPort;
   readonly #runnerId!: RunnerId;
   readonly #checkpointStore: RunnerReconnectCheckpointPort | undefined;
   readonly #worktree: RunnerReconnectWorktreePort | undefined;
@@ -1316,6 +1335,10 @@ export class RunnerReconnectReconciler {
     if (!isPlainRecord(options) || !isTransportPort(options.transport)) {
       return fail();
     }
+    const taskIngress = options.taskIngress;
+    if (!isTaskIngressPort(taskIngress)) {
+      return fail();
+    }
     let runnerId: RunnerId;
     try {
       runnerId = parseRunnerId(options.transport.runnerId);
@@ -1323,6 +1346,7 @@ export class RunnerReconnectReconciler {
       return fail("RECONNECT_RECONCILE_INPUT_INVALID", "runnerId");
     }
     this.#transport = options.transport;
+    this.#taskIngress = taskIngress;
     this.#runnerId = runnerId;
     this.#checkpointStore = options.checkpointStore;
     this.#worktree = options.worktree;
@@ -1341,25 +1365,34 @@ export class RunnerReconnectReconciler {
   }
 
   get receiptBlocked(): boolean {
-    return this.#receiptBlocked;
+    return this.#receiptBlocked || !this.#taskIngress.isTaskReceiptAllowed();
   }
 
   get taskReceiptAllowed(): boolean {
-    return !this.#receiptBlocked;
+    return !this.#receiptBlocked && this.#taskIngress.isTaskReceiptAllowed();
   }
 
   isTaskReceiptAllowed(): boolean {
-    return !this.#receiptBlocked;
+    return this.taskReceiptAllowed;
   }
 
   assertTaskReceiptAllowed(): void {
-    if (this.#receiptBlocked) {
+    if (!this.taskReceiptAllowed) {
       return fail("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED");
     }
   }
 
+  private blockTaskReceipt(): void {
+    this.#taskIngress.blockTaskReceipt();
+  }
+
+  private allowTaskReceipt(): void {
+    this.#taskIngress.allowTaskReceipt();
+  }
+
   /** Connects once, rotates Session identity, then reconciles local state. */
   async reconnect(input?: unknown): Promise<RunnerReconnectResult> {
+    this.blockTaskReceipt();
     const request = parseReconnectRequest(input);
     const previousSession = this.currentSession();
     try {
@@ -1410,6 +1443,7 @@ export class RunnerReconnectReconciler {
 
   /** Reconcile an already-promoted Session without opening another connection. */
   async reconcile(input?: unknown): Promise<RunnerReconnectResult> {
+    this.blockTaskReceipt();
     const request = parseReconnectRequest(input);
     const session = this.currentSession();
     if (session === undefined) {
@@ -1438,6 +1472,7 @@ export class RunnerReconnectReconciler {
     state.failure = undefined;
     state.failureRecordStatus = "NOT_CONFIGURED";
     this.#receiptBlocked = true;
+    this.blockTaskReceipt();
     if (!await this.applyAvailability("PAUSED")) {
       state.state = "FAILED";
       state.manualRetryAllowed = true;
@@ -1465,6 +1500,7 @@ export class RunnerReconnectReconciler {
     // external Runner is still PAUSED until that transition succeeds, so
     // keep task receipt fenced through the confirmation boundary.
     this.#receiptBlocked = true;
+    this.blockTaskReceipt();
     return Object.freeze({
       taskId,
       confirmed: true as const,
@@ -1488,6 +1524,8 @@ export class RunnerReconnectReconciler {
       return fail("RECONNECT_RECONCILE_INPUT_INVALID", "availability");
     }
     if (statusInput === "AVAILABLE") {
+      this.#receiptBlocked = true;
+      this.blockTaskReceipt();
       const blocked = [...this.#cleanupStates.values()].some(hasCleanupBlock);
       if (blocked) {
         return fail("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED", "availability");
@@ -1500,10 +1538,15 @@ export class RunnerReconnectReconciler {
         return fail("RECONNECT_RECONCILE_AVAILABILITY_FAILED", "availability");
       }
       this.#receiptBlocked = false;
-      return Object.freeze({ status: "AVAILABLE" as const, taskReceiptAllowed: true });
+      this.allowTaskReceipt();
+      return Object.freeze({
+        status: "AVAILABLE" as const,
+        taskReceiptAllowed: this.taskReceiptAllowed,
+      });
     }
 
     this.#receiptBlocked = true;
+    this.blockTaskReceipt();
     if (!await this.applyAvailability("PAUSED")) {
       return fail("RECONNECT_RECONCILE_AVAILABILITY_FAILED", "availability");
     }
@@ -1736,6 +1779,7 @@ export class RunnerReconnectReconciler {
     if (executionId === undefined) return waitingResult("EXECUTION_ID_UNAVAILABLE", context);
 
     const externalCandidates = external.value as readonly RunnerReconnectUnconfirmedExternalOperation[];
+    this.allowTaskReceipt();
     const result: RunnerReconnectResumedResult = Object.freeze({
       outcome: "RESUMED" as const,
       state: "RESUMED" as const,
@@ -1758,7 +1802,7 @@ export class RunnerReconnectReconciler {
       commandCandidates: Object.freeze(rerunCandidates.filter((candidate) => candidate.kind === "COMMAND")),
       testCandidates: Object.freeze(rerunCandidates.filter((candidate) => candidate.kind === "TEST")),
       unconfirmedExternalOperations: Object.freeze(externalCandidates),
-      taskReceiptAllowed: true,
+      taskReceiptAllowed: this.taskReceiptAllowed,
     });
     this.#activeResumes.set(taskId, result);
     return result;
@@ -1841,19 +1885,22 @@ export class RunnerReconnectReconciler {
 
     const rerunCandidates: RunnerReconnectRerunCandidate[] = [];
     const externalCandidates: RunnerReconnectUnconfirmedExternalOperation[] = [];
+    let matchingRecordCount = 0;
     for (const value of values) {
       const record = parseJournalRecord(value);
       if (record === undefined) {
         return Object.freeze({ ok: false, reason: "JOURNAL_INVALID" as const });
       }
       if (record.taskId !== taskId) continue;
-      if (
-        record.executionId !== checkpoint.executionId ||
-        record.sessionId !== checkpoint.sessionId ||
-        record.restoreGeneration !== checkpoint.restoreGeneration
-      ) {
+      const matchesCheckpointIdentity =
+        record.executionId === checkpoint.executionId &&
+        record.sessionId === checkpoint.sessionId &&
+        record.restoreGeneration === checkpoint.restoreGeneration;
+      if (!matchesCheckpointIdentity) {
+        if (isTerminalJournalStatus(record.status)) continue;
         return Object.freeze({ ok: false, reason: "JOURNAL_MISMATCH" as const });
       }
+      matchingRecordCount += 1;
       if (record.status !== "STARTED" && record.status !== "UNKNOWN") continue;
       const candidate = journalCandidate(
         record,
@@ -1872,7 +1919,7 @@ export class RunnerReconnectReconciler {
       }
     }
     const value: JournalObservation = Object.freeze({
-      state: values.length === 0 ? "EMPTY" : "MATCH",
+      state: matchingRecordCount === 0 ? "EMPTY" : "MATCH",
       rerunCandidates: Object.freeze(rerunCandidates),
       externalCandidates: Object.freeze(externalCandidates),
     });
@@ -1901,6 +1948,9 @@ export class RunnerReconnectReconciler {
       return Object.freeze({ ok: false, reason: "REMOTE_OBSERVATION_UNAVAILABLE" as const });
     }
     if (!isRemoteObservation(response)) {
+      return Object.freeze({ ok: false, reason: "REMOTE_OPERATION_UNCONFIRMED" as const });
+    }
+    if (response.status !== "OBSERVED") {
       return Object.freeze({ ok: false, reason: "REMOTE_OPERATION_UNCONFIRMED" as const });
     }
     return Object.freeze({ ok: true, value: expected });
@@ -1946,6 +1996,7 @@ export class RunnerReconnectReconciler {
     this.#canceledTasks.add(taskId);
     this.#activeResumes.delete(taskId);
     this.#receiptBlocked = true;
+    this.blockTaskReceipt();
     if (existing !== undefined) {
       if (existing.state === "FAILED") return this.cleanupFailedResult(existing);
       if (existing.state === "COMPLETED") return this.cleanupCompletedResult(existing);

@@ -28,6 +28,7 @@ import {
   OperationJournalError,
 } from "@/src/local-runner/operation-journal.js";
 import { isProcessAlive } from "@/src/local-runner/process-group.js";
+import { createRunnerReconnectReconciler } from "@/src/local-runner/reconnect-reconcile.js";
 import {
   createLocalRunnerComposition,
   executeLocalRunnerTask,
@@ -1808,6 +1809,168 @@ test("interrupts an old Session Execution and rejects receipt until reconciliati
       "INTERRUPTED",
     );
     await assertProcessTreeGone(processes);
+  } finally {
+    if (executor !== undefined) await executor.ingress.dispose();
+    cleanupFixture(fixture, lifecycle, [taskId]);
+  }
+});
+
+test("reopens the same Task ingress only after reconnect observation succeeds", {
+  skip: macOnly,
+}, async () => {
+  const fixture = createFixture();
+  const lifecycle = new TaskWorktreeLifecycle();
+  const taskId = "task-i1-reconnect-ingress";
+  const executionId = "execution-i1-reconnect-old";
+  const operationId = "operation-i1-reconnect-old";
+  const newExecutionId = "execution-i1-reconnect-new";
+  let executor: RunnerTaskHarness | undefined;
+  try {
+    const gate = await defaultGate();
+    if (gate.status !== "ENABLED") return;
+    const boundary = prepareWorktree(fixture, lifecycle, taskId);
+    const clock = new IngressClock();
+    const journal = createMemoryOperationJournal();
+    let remoteStatus: "OBSERVED" | "UNCONFIRMED" = "UNCONFIRMED";
+    const checkpointInputFactory: RunnerLeaseLossCheckpointInputFactory = {
+      create: (context) => {
+        const record = lifecycle.get(taskId);
+        assert.ok(record);
+        const base = createLeaseLossCheckpointInput(context);
+        return {
+          ...base,
+          gitState: {
+            baseCommit: record.baseCommit,
+            branch: record.branchName,
+            worktree: record.worktreePath,
+            status: "DIRTY" as const,
+          },
+          commands: {
+            completed: [],
+            pending: [],
+            unconfirmedExternal: [
+              { operationId: "operation-i1-reconnect-remote", kind: "GIT_EXTERNAL" },
+            ],
+          },
+        };
+      },
+    };
+    executor = await createExecutor(
+      gate,
+      lifecycle,
+      {},
+      new Map(),
+      undefined,
+      clock,
+      journal,
+      undefined,
+      undefined,
+      checkpointInputFactory,
+    );
+
+    const marker = "reconnect-ingress-process-tree.json";
+    const execution = executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        executionId,
+        "REPOSITORY_COMMAND",
+        ["-e", processTreeScript(marker)],
+        { operationId },
+      ),
+    );
+    const processes = await waitForProcessTreeMarker(boundary.worktreePath, marker);
+    const oldSessionId = executor.session.currentSession?.sessionId;
+    assert.ok(oldSessionId);
+
+    executor.projectScope.allowed = false;
+    clock.advance(60_000);
+    await flushAsyncWork();
+    const interrupted = await execution;
+    assert.equal(interrupted.status, "INTERRUPTED");
+    assert.equal(interrupted.stop?.status, "SAFE_STOP");
+    await assertProcessTreeGone(processes);
+
+    executor.projectScope.allowed = true;
+    const beforeReconnect = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        "task-i1-reconnect-before",
+        "execution-i1-reconnect-before",
+        "REPOSITORY_COMMAND",
+      ),
+    );
+    assert.equal(beforeReconnect.status, "DISABLED");
+    assert.equal(beforeReconnect.reason, "runner-receipt-disabled");
+
+    const reconciler = createRunnerReconnectReconciler({
+      transport: executor.session,
+      taskIngress: executor.ingress,
+      checkpointStore: executor.checkpointStore,
+      operationJournal: journal,
+      worktree: lifecycle,
+      localGit: {
+        observe: ({ checkpoint }) => checkpoint,
+      },
+      executionStopper: {
+        stopAndConfirm: () => ({ stopped: true }),
+      },
+      remoteOperations: {
+        observe: ({ operations }) => {
+          assert.equal(operations.length, 1);
+          return { status: remoteStatus };
+        },
+      },
+      createExecutionId: () => newExecutionId,
+    });
+
+    const reconnectRequest = {
+      taskId,
+      previousSessionId: oldSessionId,
+      previousExecutionId: executionId,
+      restoreGeneration: 1,
+    };
+    const unconfirmed = await reconciler.reconnect(reconnectRequest);
+    assert.equal(unconfirmed.outcome, "WAITING");
+    if (unconfirmed.outcome === "WAITING") {
+      assert.equal(unconfirmed.reason, "REMOTE_OPERATION_UNCONFIRMED");
+      assert.equal(unconfirmed.taskReceiptAllowed, false);
+    }
+    assert.equal(reconciler.taskReceiptAllowed, false);
+
+    const whileWaiting = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        "task-i1-reconnect-waiting",
+        "execution-i1-reconnect-waiting",
+        "REPOSITORY_COMMAND",
+      ),
+    );
+    assert.equal(whileWaiting.status, "DISABLED");
+    assert.equal(whileWaiting.reason, "runner-receipt-disabled");
+
+    remoteStatus = "OBSERVED";
+    const resumed = await reconciler.reconnect(reconnectRequest);
+    assert.equal(resumed.outcome, "RESUMED");
+    if (resumed.outcome !== "RESUMED") return;
+    assert.equal(resumed.executionId, newExecutionId);
+    assert.equal(resumed.taskReceiptAllowed, true);
+    assert.equal(reconciler.taskReceiptAllowed, true);
+    assert.equal(executor.ingress.isTaskReceiptAllowed(), true);
+
+    const resumedExecution = await executeLocalRunnerTask(
+      executor.ingress,
+      await authenticatedTaskCommand(
+        executor.session,
+        taskId,
+        newExecutionId,
+        "REPOSITORY_COMMAND",
+      ),
+    );
+    assert.equal(resumedExecution.status, "COMPLETED");
   } finally {
     if (executor !== undefined) await executor.ingress.dispose();
     cleanupFixture(fixture, lifecycle, [taskId]);

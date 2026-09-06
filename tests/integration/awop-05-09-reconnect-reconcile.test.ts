@@ -17,6 +17,8 @@ const OLD_SESSION_ID = "session-reconnect-integration-old";
 const NEW_SESSION_ID = "session-reconnect-integration-new";
 const OLD_EXECUTION_ID = "execution-reconnect-integration-old";
 const NEW_EXECUTION_ID = "execution-reconnect-integration-new";
+const E2_SESSION_ID = "session-reconnect-integration-e2";
+const E2_EXECUTION_ID = "execution-reconnect-integration-e2";
 
 function createCheckpointInput(gitState = {
   baseCommit: "base-reconnect-integration",
@@ -118,6 +120,19 @@ function worktreeRecord() {
   };
 }
 
+function createTaskIngressPort() {
+  let allowed = true;
+  return {
+    blockTaskReceipt: () => {
+      allowed = false;
+    },
+    allowTaskReceipt: () => {
+      allowed = true;
+    },
+    isTaskReceiptAllowed: () => allowed,
+  };
+}
+
 function assertReconnectError(code: string) {
   return (error: unknown): boolean => {
     assert.ok(error instanceof RunnerReconnectReconcileError);
@@ -139,8 +154,10 @@ test("network cut recovers the persisted Checkpoint into the same Runner and new
       now: () => 2_000,
     });
     const network = createTransport();
+    const taskIngress = createTaskIngressPort();
     const reconciler = createRunnerReconnectReconciler({
       transport: network.transport,
+      taskIngress,
       checkpointStore,
       operationJournal: journal,
       executionStopper: {
@@ -165,6 +182,9 @@ test("network cut recovers the persisted Checkpoint into the same Runner and new
       }),
       assertReconnectError("RECONNECT_RECONCILE_TRANSPORT_FAILED"),
     );
+    assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+    assert.equal(reconciler.receiptBlocked, true);
+    assert.equal(reconciler.taskReceiptAllowed, false);
 
     network.restoreNetwork();
     const resumed = await reconciler.reconnect({
@@ -185,6 +205,9 @@ test("network cut recovers the persisted Checkpoint into the same Runner and new
     assert.equal(resumed.observations.journal, "EMPTY");
     assert.equal(resumed.observations.oldExecution, "STOPPED");
     assert.deepEqual(resumed.unconfirmedExternalOperations, []);
+    assert.equal(taskIngress.isTaskReceiptAllowed(), true);
+    assert.equal(reconciler.receiptBlocked, false);
+    assert.equal(reconciler.taskReceiptAllowed, true);
 
     assert.throws(
       () => reconciler.acceptResult({
@@ -209,6 +232,119 @@ test("network cut recovers the persisted Checkpoint into the same Runner and new
   }
 });
 
+test("ignores terminal E1 Journal history for E2 and keeps an unconfirmed Remote WAITING", async () => {
+  const root = await mkdtemp(join(tmpdir(), "awop-reconnect-journal-history-"));
+  try {
+    const checkpointStore = new CheckpointStore({
+      filePath: join(root, "checkpoint.json"),
+      now: () => 2_000,
+    });
+    await checkpointStore.save({
+      ...createCheckpointInput(),
+      executionId: E2_EXECUTION_ID,
+      sessionId: E2_SESSION_ID,
+      commands: {
+        completed: [],
+        pending: [],
+        unconfirmedExternal: [
+          { operationId: "operation-reconnect-integration-remote", kind: "GIT_EXTERNAL" },
+        ],
+      },
+    });
+    const journal = new OperationJournal({
+      filePath: join(root, "operation-journal.json"),
+      now: () => 2_000,
+    });
+    await journal.receiveOperation({
+      operationId: "operation-reconnect-integration-e1",
+      payloadDigest: `sha256:${"a".repeat(64)}`,
+      taskId: TASK_ID,
+      executionId: OLD_EXECUTION_ID,
+      sessionId: OLD_SESSION_ID,
+      restoreGeneration: 8,
+      status: "RECEIVED",
+      operationKind: "COMMAND",
+      intent: { command: "git", args: ["status"] },
+      preState: { phase: "RUNNING" },
+    }, {
+      executionId: OLD_EXECUTION_ID,
+      sessionId: OLD_SESSION_ID,
+      restoreGeneration: 8,
+    });
+    await journal.recordResult("operation-reconnect-integration-e1", {
+      status: "SUCCEEDED",
+      result: { status: "COMPLETED" },
+      postState: { phase: "COMPLETED" },
+      notificationStatus: "NOTIFIED",
+    });
+
+    const network = createTransport();
+    network.restoreNetwork();
+    const taskIngress = createTaskIngressPort();
+    let remoteStatus: "OBSERVED" | "UNCONFIRMED" = "UNCONFIRMED";
+    let remoteCalls = 0;
+    let executionFactoryCalls = 0;
+    const reconciler = createRunnerReconnectReconciler({
+      transport: network.transport,
+      taskIngress,
+      checkpointStore,
+      operationJournal: journal,
+      executionStopper: {
+        stopAndConfirm: () => ({ stopped: true }),
+      },
+      worktree: {
+        get: () => worktreeRecord(),
+        cancel: () => worktreeRecord(),
+      },
+      localGit: {
+        observe: () => createCheckpointInput().gitState,
+      },
+      remoteOperations: {
+        observe: ({ operations }) => {
+          remoteCalls += 1;
+          assert.equal(operations.length, 1);
+          return { status: remoteStatus };
+        },
+      },
+      createExecutionId: () => {
+        executionFactoryCalls += 1;
+        return NEW_EXECUTION_ID;
+      },
+    });
+    const request = {
+      taskId: TASK_ID,
+      previousSessionId: E2_SESSION_ID,
+      previousExecutionId: E2_EXECUTION_ID,
+      restoreGeneration: 8,
+    };
+
+    const unconfirmed = await reconciler.reconnect(request);
+    assert.equal(unconfirmed.outcome, "WAITING");
+    if (unconfirmed.outcome === "WAITING") {
+      assert.equal(unconfirmed.reason, "REMOTE_OPERATION_UNCONFIRMED");
+      assert.equal(unconfirmed.taskReceiptAllowed, false);
+    }
+    assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+    assert.equal(reconciler.receiptBlocked, true);
+    assert.equal(reconciler.taskReceiptAllowed, false);
+    assert.equal(remoteCalls, 1);
+    assert.equal(executionFactoryCalls, 0);
+
+    remoteStatus = "OBSERVED";
+    const resumed = await reconciler.reconcile(request);
+    assert.equal(resumed.outcome, "RESUMED");
+    if (resumed.outcome !== "RESUMED") return;
+    assert.equal(resumed.observations.journal, "EMPTY");
+    assert.equal(resumed.executionId, NEW_EXECUTION_ID);
+    assert.equal(executionFactoryCalls, 1);
+    assert.equal(taskIngress.isTaskReceiptAllowed(), true);
+    assert.equal(reconciler.receiptBlocked, false);
+    assert.equal(reconciler.taskReceiptAllowed, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("a persisted Checkpoint with unknown Git state remains WAITING after reconnect", async () => {
   const root = await mkdtemp(join(tmpdir(), "awop-reconnect-unknown-git-"));
   try {
@@ -224,9 +360,11 @@ test("a persisted Checkpoint with unknown Git state remains WAITING after reconn
     }));
     const network = createTransport();
     network.restoreNetwork();
+    const taskIngress = createTaskIngressPort();
     let executionCreated = false;
     const reconciler = createRunnerReconnectReconciler({
       transport: network.transport,
+      taskIngress,
       checkpointStore,
       worktree: {
         get: () => worktreeRecord(),
@@ -271,9 +409,11 @@ test("a corrupt persisted Checkpoint exposes finite safe recovery steps", async 
 
     const network = createTransport();
     network.restoreNetwork();
+    const taskIngress = createTaskIngressPort();
     let executionCreated = false;
     const reconciler = createRunnerReconnectReconciler({
       transport: network.transport,
+      taskIngress,
       checkpointStore,
       createExecutionId: () => {
         executionCreated = true;
@@ -311,11 +451,13 @@ test("a persisted canceled Task remains paused and fences repeated reconciliatio
     await checkpointStore.save(createCheckpointInput());
     const network = createTransport();
     network.restoreNetwork();
+    const taskIngress = createTaskIngressPort();
     let worktree = worktreeRecord();
     let stopCalls = 0;
     let sleepCalls = 0;
     const reconciler = createRunnerReconnectReconciler({
       transport: network.transport,
+      taskIngress,
       checkpointStore,
       worktree: {
         get: () => worktree,
