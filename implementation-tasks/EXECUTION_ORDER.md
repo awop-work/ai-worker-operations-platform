@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-06）
 
-正式Ticket 474件：`DONE` 277／`IN_PROGRESS` 7／`READY` 1／`BACKLOG` 181（TODO 180＋明示BACKLOG 1）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 474件：`DONE` 277／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 181（TODO 180＋明示BACKLOG 1）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 停止・親Acceptance待ち
 
