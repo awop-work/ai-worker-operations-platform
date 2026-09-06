@@ -11,6 +11,11 @@ import {
   CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
+import {
+  selectRunnerForTaskReceipt,
+  type RunnerSelectionBinding,
+} from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
+import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 
 const PROJECT_ID = "project-c2-unit";
 const TASK_ID = "task-c2-unit";
@@ -151,18 +156,12 @@ function claimInput(): ClaimReservationInput {
   return {
     projectContext: createProjectContext(PROJECT_ID),
     actorUserId: USER_ID,
-    taskId: TASK_ID,
-    runnerId: RUNNER_ID,
-    runnerSessionId: SESSION_ID,
-    repositoryId: REPOSITORY_ID,
+    runnerSelectionBinding: selectionBinding(),
     claimId: "claim-c2-unit",
     leaseId: "lease-c2-unit",
     changeReservationId: "reservation-c2-unit",
     executionId: "execution-c2-unit",
     contractVersionId: "contract-c2-unit",
-    restoreGeneration: 4,
-    expectedTaskVersion: 0,
-    expectedQueueVersion: 0,
     attemptNumber: 1,
     reservationKind: "WRITE",
     range: [{ path: "src/c2.ts" }],
@@ -177,6 +176,16 @@ function claimInput(): ClaimReservationInput {
       sequence: 0,
     },
   };
+}
+
+function selectionBinding(): RunnerSelectionBinding {
+  const selection = selectRunnerForTaskReceipt([
+    eligibility() as unknown as EligibilityInput,
+  ]);
+  if (selection.outcome !== "SELECTED") {
+    throw new Error("The unit fixture must select a Runner.");
+  }
+  return selection.binding;
 }
 
 type EligibilityChanges = Readonly<{

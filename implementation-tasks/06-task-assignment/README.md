@@ -56,7 +56,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-06-07-R1 | [受領接続／Execution Result Binding](./tickets/AWOP-06-07-R1-pr88-review-receipt-execution-binding.md) | 2 | AWOP-06-02-R1 | READY |
+| AWOP-06-07-R1 | [受領接続／Execution Result Binding](./tickets/AWOP-06-07-R1-pr88-review-receipt-execution-binding.md) | 2 | AWOP-06-02-R1 | DONE |
 
 ## 推奨順
 

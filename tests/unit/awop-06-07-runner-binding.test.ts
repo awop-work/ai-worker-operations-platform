@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createRunnerExecutionBinding,
   isRunnerResultBoundToSelection,
   selectRunnerForTaskReceipt,
-  type RunnerSelectionBinding,
+  type RunnerExecutionIdentity,
 } from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
 import type {
   EligibilityInput,
   EligibilityInputVersion,
 } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 import {
+  parseExecutionId,
   parseProjectId,
   parseRestoreGeneration,
   parseRunnerId,
@@ -190,9 +192,10 @@ function replaceRunner(
   };
 }
 
-function runnerBindingFrom(
-  binding: RunnerSelectionBinding,
-  runnerId: ReturnType<typeof parseRunnerId>,
+function runnerResultFrom(
+  binding: RunnerExecutionIdentity,
+  runnerId: ReturnType<typeof parseRunnerId> = binding.runnerId,
+  executionId: ReturnType<typeof parseExecutionId> = binding.executionId,
 ) {
   return {
     projectId: binding.projectId,
@@ -201,6 +204,7 @@ function runnerBindingFrom(
     runnerId,
     runnerSessionId: binding.runnerSessionId,
     restoreGeneration: binding.restoreGeneration,
+    executionId,
   };
 }
 
@@ -291,32 +295,50 @@ test("selection is stable regardless of candidate order and rejects another Runn
   assert.ok(first.binding !== null);
 
   const selected = first.binding;
+  const executionBinding = createRunnerExecutionBinding(
+    selected,
+    parseExecutionId("execution-runner-selection-unit"),
+  );
   const selectedRunnerId = parseRunnerId("runner-a");
   const otherRunnerId = parseRunnerId("runner-z");
   assert.equal(
     isRunnerResultBoundToSelection(
-      selected,
-      runnerBindingFrom(selected, selectedRunnerId),
+      executionBinding,
+      runnerResultFrom(executionBinding, selectedRunnerId),
     ),
     true,
   );
   assert.equal(
     isRunnerResultBoundToSelection(
-      selected,
-      runnerBindingFrom(selected, otherRunnerId),
+      executionBinding,
+      runnerResultFrom(executionBinding, otherRunnerId),
     ),
     false,
   );
   assert.equal(
-    isRunnerResultBoundToSelection(selected, {
-      projectId: selected.projectId,
-      repositoryId: selected.repositoryId,
-      taskId: selected.taskId,
-      runnerId: selected.runnerId,
-      sessionId: selected.runnerSessionId,
-      restoreGeneration: selected.restoreGeneration,
+    isRunnerResultBoundToSelection(
+      executionBinding,
+      runnerResultFrom(
+        executionBinding,
+        selectedRunnerId,
+        parseExecutionId("execution-runner-selection-stale"),
+      ),
+    ),
+    false,
+  );
+  assert.equal(
+    isRunnerResultBoundToSelection(executionBinding, {
+      ...runnerResultFrom(executionBinding),
+      runnerSessionId: "session-runner-a-old",
     }),
-    true,
+    false,
+  );
+  assert.equal(
+    isRunnerResultBoundToSelection(executionBinding, {
+      ...runnerResultFrom(executionBinding),
+      restoreGeneration: parseRestoreGeneration(3),
+    }),
+    false,
   );
 });
 
