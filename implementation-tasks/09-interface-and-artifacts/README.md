@@ -37,10 +37,10 @@
 | AWOP-09-08-R6 | [PR #89 rollback補償失敗のdurable cleanup](./tickets/AWOP-09-08-R6-pr89-durable-rollback-cleanup.md) | 5 | R5、AWOP-09-10-C0、B-04 | DONE |
 | AWOP-09-08-R7 | [PR #89 DELETE_FAILED cancel再照合](./tickets/AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2 | R6、B-04 | DONE |
 | AWOP-09-08-R8 | [PR #89 cleanup中Artifact ID再利用Fence](./tickets/AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3 | R7、B-04 | DONE |
-| AWOP-09-08-R9 | [PR #89 削除確認不能のdurable failure再照合](./tickets/AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3 | R8、B-04 | READY |
+| AWOP-09-08-R9 | [PR #89 削除確認不能のdurable failure再照合](./tickets/AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3 | R8、B-04 | DONE |
 | AWOP-09-08-R10 | [PR #89 body write前のdurable staging ownership](./tickets/AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5 | R8、R9、B-04 | BACKLOG |
 
-専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R8を受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。R8をDONEへ受入し、依存成立を確認したR9をREADY、R10を依存順のBACKLOGとして親AWOP-09-08を`IN_PROGRESS`で維持する。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
+専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R9を受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。R8／R9をDONEへ受入し、R10をR8／R9依存順のBACKLOGとして親AWOP-09-08を`IN_PROGRESS`で維持する。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
 ## 推奨順
 

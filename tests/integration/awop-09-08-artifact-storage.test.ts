@@ -185,6 +185,8 @@ class IntegrationVolume implements ArtifactVolume {
   deleteCalls = 0;
   failDelete = false;
   failRead = false;
+  readCalls = 0;
+  failReadOnCall: number | null = null;
   deleteFailuresRemaining = 0;
   failDeleteAfterRemovingBody = false;
 
@@ -194,7 +196,12 @@ class IntegrationVolume implements ArtifactVolume {
   }
 
   async read(artifactId: string): Promise<ArtifactEncryptedBody | null> {
-    if (this.failRead) throw new Error("artifact body read failed");
+    this.readCalls += 1;
+    const failOnThisCall = this.failReadOnCall === this.readCalls;
+    if (failOnThisCall) this.failReadOnCall = null;
+    if (this.failRead || failOnThisCall) {
+      throw new Error("artifact body read failed");
+    }
     return this.bodies.get(artifactId) ?? null;
   }
 
@@ -683,6 +690,206 @@ test(
       });
       assert.equal(deleted?.bodyState, "DELETED");
       assert.ok(deleted?.deletedAt instanceof Date);
+    });
+  },
+);
+
+test(
+  "R9 durably records Volume read and verification uncertainty",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      let now = new Date("2026-08-30T00:00:00.000Z");
+      const repository = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+      });
+      const artifact = await repository.create(input(fixtures));
+
+      await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+        deletionReason: "RETENTION_EXPIRED",
+      });
+
+      now = new Date("2026-10-01T00:00:00.000Z");
+      volume.failRead = true;
+      const initialReadFailure = await repository.deleteBody({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "PENDING_DELETION",
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+      assert.equal(initialReadFailure?.lifecycleState, "DELETE_FAILED");
+      assert.equal(
+        initialReadFailure?.audit?.eventKind,
+        "ARTIFACT_DELETION_FAILED",
+      );
+      assert.equal(
+        initialReadFailure?.retryAt?.toISOString(),
+        "2026-10-02T00:00:00.000Z",
+      );
+      assert.equal(volume.deleteCalls, 0);
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        (
+          await database().artifactMetadata.findUnique({
+            where: { artifactId: artifact.metadata.artifactId },
+          })
+        )?.bodyState,
+        "DELETE_FAILED",
+      );
+
+      volume.failRead = false;
+      now = new Date("2026-10-02T00:00:00.000Z");
+      const retried = await repository.retryDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "DELETE_FAILED",
+      });
+      assert.equal(retried?.lifecycleState, "PENDING_DELETION");
+
+      volume.failReadOnCall = volume.readCalls + 2;
+      const verificationFailure = await repository.deleteBody({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "PENDING_DELETION",
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+      assert.equal(verificationFailure?.lifecycleState, "DELETE_FAILED");
+      assert.equal(
+        verificationFailure?.audit?.eventKind,
+        "ARTIFACT_DELETION_FAILED",
+      );
+      assert.equal(
+        verificationFailure?.retryAt?.toISOString(),
+        "2026-10-03T00:00:00.000Z",
+      );
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 0);
+      const failedRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(failedRow?.bodyState, "DELETE_FAILED");
+      assert.equal(
+        failedRow?.retryAt?.toISOString(),
+        "2026-10-03T00:00:00.000Z",
+      );
+    });
+  },
+);
+
+test(
+  "R9 keeps DELETE_FAILED durable across retry read and delete faults",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      let now = new Date("2026-08-30T00:00:00.000Z");
+      const repository = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+      });
+      const artifact = await repository.create(input(fixtures));
+
+      await repository.planDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "ATTACHED",
+        referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+
+      now = new Date("2026-10-01T00:00:00.000Z");
+      volume.failDelete = true;
+      const initialDeleteFailure = await repository.deleteBody({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "PENDING_DELETION",
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+      assert.equal(initialDeleteFailure?.lifecycleState, "DELETE_FAILED");
+
+      now = new Date("2026-10-02T00:00:00.000Z");
+      volume.failRead = true;
+      const retryReadFailure = await repository.retryDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "DELETE_FAILED",
+      });
+      assert.equal(retryReadFailure?.lifecycleState, "DELETE_FAILED");
+      assert.equal(
+        retryReadFailure?.audit?.eventKind,
+        "ARTIFACT_DELETION_FAILED",
+      );
+      assert.equal(
+        retryReadFailure?.retryAt?.toISOString(),
+        "2026-10-03T00:00:00.000Z",
+      );
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 1);
+
+      await assert.rejects(
+        repository.deleteBody({
+          projectContext: createProjectContext(fixtures.projectA),
+          artifactId: artifact.metadata.artifactId,
+          lifecycleState: "DELETE_FAILED",
+          taskTerminal: true,
+          hasActiveReference: false,
+        }),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === "ARTIFACT_REPOSITORY_LIFECYCLE_INVALID",
+      );
+
+      volume.failRead = false;
+      now = new Date("2026-10-03T00:00:00.000Z");
+      const retried = await repository.retryDeletion({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "DELETE_FAILED",
+      });
+      assert.equal(retried?.lifecycleState, "PENDING_DELETION");
+
+      const retryDeleteFailure = await repository.deleteBody({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId: artifact.metadata.artifactId,
+        lifecycleState: "PENDING_DELETION",
+        taskTerminal: true,
+        hasActiveReference: false,
+      });
+      assert.equal(retryDeleteFailure?.lifecycleState, "DELETE_FAILED");
+      assert.equal(
+        retryDeleteFailure?.audit?.eventKind,
+        "ARTIFACT_DELETION_FAILED",
+      );
+      assert.equal(
+        retryDeleteFailure?.retryAt?.toISOString(),
+        "2026-10-04T00:00:00.000Z",
+      );
+      assert.equal(volume.deleteCalls, 2);
+      assert.equal(volume.bodies.size, 1);
+      const failedRow = await database().artifactMetadata.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(failedRow?.bodyState, "DELETE_FAILED");
+      assert.equal(
+        failedRow?.retryAt?.toISOString(),
+        "2026-10-04T00:00:00.000Z",
+      );
     });
   },
 );

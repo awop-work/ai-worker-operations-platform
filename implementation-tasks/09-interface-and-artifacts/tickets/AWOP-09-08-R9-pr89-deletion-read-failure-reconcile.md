@@ -1,6 +1,6 @@
 # AWOP-09-08-R9: PR #89 削除確認不能のdurable failure再照合
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
@@ -38,10 +38,10 @@ Prisma Schema／Migration、Artifact共有Ingress、Secret Scanner、Audit Store
 
 ## 対象
 
-- [ ] delete attempt開始後のVolume read失敗を`DELETE_FAILED`へdurableに遷移させる
-- [ ] Volume delete失敗とdelete後の存在確認不能を`DELETE_FAILED`、retryAt、失敗Auditへ収束させる
-- [ ] body不在を正に確認できた場合だけ`DELETED`へfinalizeし、確認不能を削除済み扱いにしない
-- [ ] `DELETE_FAILED`の翌日retryが同じ安全なstate machineへ入り、即時再実行を許可しない
+- [x] delete attempt開始後のVolume read失敗を`DELETE_FAILED`へdurableに遷移させる
+- [x] Volume delete失敗とdelete後の存在確認不能を`DELETE_FAILED`、retryAt、失敗Auditへ収束させる
+- [x] body不在を正に確認できた場合だけ`DELETED`へfinalizeし、確認不能を削除済み扱いにしない
+- [x] `DELETE_FAILED`の翌日retryが同じ安全なstate machineへ入り、即時再実行を許可しない
 
 ## 対象外
 
@@ -51,21 +51,27 @@ Prisma Schema／Migration、Artifact共有Ingress、Secret Scanner、Audit Store
 
 ## 受け入れ条件
 
-- [ ] 初回read、delete後verification read、retry中のread／delete／verificationの確認不能は、`DELETE_FAILED`と翌日`retryAt`を残す
-- [ ] 各失敗経路で`ARTIFACT_DELETION_FAILED` Audit intentが返り、削除成功Auditや`DELETED`を偽装しない
-- [ ] body不在を確認できる再照合だけが`DELETED`へ進み、Metadata／Auditを保持する
-- [ ] `DELETE_FAILED`からretry前に同じdeleteを直接再実行できない回帰を確認する
-- [ ] 対象Unit／専用PostgreSQL Integration、Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] 初回read、delete後verification read、retry中のread／delete／verificationの確認不能は、`DELETE_FAILED`と翌日`retryAt`を残す
+- [x] 各失敗経路で`ARTIFACT_DELETION_FAILED` Audit intentが返り、削除成功Auditや`DELETED`を偽装しない
+- [x] body不在を確認できる再照合だけが`DELETED`へ進み、Metadata／Auditを保持する
+- [x] `DELETE_FAILED`からretry前に同じdeleteを直接再実行できない回帰を確認する
+- [x] 対象Unit／専用PostgreSQL Integration、Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
-- [ ] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-storage.test.ts`
-- [ ] read／delete／verification fault、翌日retry、Audit sequenceの否定系
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- [x] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-storage.test.ts`
+- [x] read／delete／verification fault、翌日retry、Audit sequenceの否定系
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 
 attempt markerを保存した後のすべての外部Volume不確実性を、既存のdurable lifecycle stateへ落とす。bodyがないことを正に確認できない限り成功扱いにせず、内部Errorやbody値を外部へ返さない。
+
+## Coordinator受入確認
+
+- 2026-09-07: attempt-02 Report、実差分、ACを突合した。変更は本TicketのWrite Scope内で、追加実装はない。
+- Unit 20/20、preview/share Unit 19/19、`npm run typecheck:spikes`、対象ESLint、`git diff --check`は成功。
+- Coordinatorが同一Snapshotで専用PostgreSQL Integration 14/14（R9追加2件、R8／R6回帰を含む）を成功確認した。
