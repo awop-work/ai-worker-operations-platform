@@ -1,6 +1,6 @@
 # AWOP-09-08-C1: 手動Preview・明示共有・Audit結合
 
-- 状態：TODO
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -21,6 +21,17 @@
 - `implementation-tasks/summaries/AWOP-09-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 C0 Repository実装、Audit Store／Schema、Runner Transport、Secret Scanner、Preview／共有UI、Object Storage、Production Composition Root、`package.json`、共有`tsconfig`、外部Serviceは変更しない。新しいDownload／Export、自動収集、未選択ArtifactのUploadも追加しない。C0受入後に現在の契約と監査Portを再確認してから`READY`へ昇格する。
+
+## Start Gate（2026-09-06）
+
+- Group：`AWOP-09-08`
+- Integration target：`main`
+- Group Branch：`awop-09-08-artifact-storage`
+- Base Snapshot：`c4456386aa88c9d067b5169b4a18d76e5e1ce98b`
+- `AWOP-09-08-C0`は差分、AC、Contract Unit 6件、専用DB Storage Integration 4件、対象TypeScript／ESLint、Build、差分検査を確認して`DONE`へ受入済み。B-04 Revision 1は承認済みである。
+- `AWOP-09-10-C0`の`AuditEventAppendPort`とArtifact lifecycle event契約を再利用する。Audit Store／Schemaは変更せず、C0のtransaction-bound Repositoryと同じ呼出し側TransactionへAudit appendを接続する。
+- 旧候補`awop-02-07-contract-gates`のC1差分は参考として比較してよいが、複合Commitや旧Ticket状態を取り込まず、現在のC0／Audit契約と本Write Scopeに対して実装・検証する。
+- Worker局所ValidationはPreview／Share Unit、境界Integration、対象Typecheck／ESLint、`git diff --check`とする。Repository-wide `npm run check`はC1受入後のGroup統合Snapshotで一度だけ実行する。
 
 ## 対象
 
