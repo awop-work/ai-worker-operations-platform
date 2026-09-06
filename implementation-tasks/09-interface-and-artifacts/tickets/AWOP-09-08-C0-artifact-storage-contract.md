@@ -1,6 +1,6 @@
 # AWOP-09-08-C0: Artifact Metadata・Storage・Project境界
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -47,15 +47,15 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 
 ## 対象
 
-- [ ] Artifact Metadataと添付内容の保存先を分ける
-- [ ] Artifact、Task、Project、共有者、種別、日時の関連を保存する
-- [ ] Artifactと参照先TaskのProject一致を検査する
-- [ ] Project権限に基づく保存・取得境界を実装する
-- [ ] 承認済みB-04の保持、削除、暗号化条件を適用する
-- [ ] 一つのArtifact Volumeを使うStorage Integrationを実装する
-- [ ] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBのQuota超過を拒否し、自動削除しない
-- [ ] 添付の参照起点、PENDING_DELETION、DELETE_FAILED、翌日再試行、削除後Metadata保持を契約化する
-- [ ] Artifact単位AES-256-GCM、別鍵のBackup暗号化、Version付き鍵の保存禁止範囲を契約化する
+- [x] Artifact Metadataと添付内容の保存先を分ける
+- [x] Artifact、Task、Project、共有者、種別、日時の関連を保存する
+- [x] Artifactと参照先TaskのProject一致を検査する
+- [x] Project権限に基づく保存・取得境界を実装する
+- [x] 承認済みB-04の保持、削除、暗号化条件を適用する
+- [x] 一つのArtifact Volumeを使うStorage Integrationを実装する
+- [x] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBのQuota超過を拒否し、自動削除しない
+- [x] 添付の参照起点、PENDING_DELETION、DELETE_FAILED、翌日再試行、削除後Metadata保持を契約化する
+- [x] Artifact単位AES-256-GCM、別鍵のBackup暗号化、Version付き鍵の保存禁止範囲を契約化する
 
 ## 対象外
 
@@ -67,19 +67,25 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 
 ## 受け入れ条件
 
-- [ ] Artifact Metadataと添付内容が分離して保存される
-- [ ] ArtifactとTaskのProject不一致を拒否する
-- [ ] 他ProjectからArtifactを取得できない
-- [ ] 保持、削除、暗号化が承認済みB-04に従う
-- [ ] Quota超過で保存を拒否し、自動削除せず、完了必須Artifactを保存できないTaskを完了させない
-- [ ] 削除予定の解除、DELETE_FAILED、本体保持、翌日再試行、削除後Metadata／Audit保持を表現できる
+- [x] Artifact Metadataと添付内容が分離して保存される
+- [x] ArtifactとTaskのProject不一致を拒否する
+- [x] 他ProjectからArtifactを取得できない
+- [x] 保持、削除、暗号化が承認済みB-04に従う
+- [x] Quota超過で保存を拒否し、自動削除せず、完了必須Artifactを保存できないTaskを完了させない
+- [x] 削除予定の解除、DELETE_FAILED、本体保持、翌日再試行、削除後Metadata／Audit保持を表現できる
 
 ## 検証
 
-- [ ] Storage Integration Test
-- [ ] Project越境と権限の否定Test
-- [ ] B-04適用条件のTest
-- [ ] Quota、lifecycle、暗号化、鍵境界のContract Test
+- [x] Storage Integration Test
+- [x] Project越境と権限の否定Test
+- [x] B-04適用条件のTest
+- [x] Quota、lifecycle、暗号化、鍵境界のContract Test
+
+## Coordinator Acceptance（attempt-06）
+
+- attempt-06の`completed` Reportと新規Summaryを`_collect`し、製品Source／Testに追加変更がないことを確認した。
+- 現在の5対象Path、Acceptance Criteria、Contract Unit 6件、対象TypeScript／ESLint、`npm run build:spikes`、専用DB Storage Integration 4件、`git diff --check`を突合し、未解決Blockerがないため`_accept AWOP-09-08-C0`を実行した。
+- Repository全体回帰はC1受入後のGroup統合Snapshot／PR CIへdeferする。C1ではlifecycle Audit intentのappendと状態整合、手動Preview、明示共有を確認する。
 
 ## 実装メモ
 
