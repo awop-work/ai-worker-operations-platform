@@ -33,7 +33,7 @@
 | AWOP-09-08-R2 | [PR #89 durable lifecycle・削除再照合](./tickets/AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5 | C0、AWOP-09-10-C0、B-04 | DONE |
 | AWOP-09-08-R3 | [PR #89 Transaction-bound共有](./tickets/AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2 | R2、AWOP-09-10-C0 | DONE |
 | AWOP-09-08-R4 | [PR #89 Migration baseline shape追随](./tickets/AWOP-09-08-R4-pr89-migration-baseline-shape.md) | 1 | R2、R3 | DONE |
-| AWOP-09-08-R5 | [PR #89 rollback補償とlifecycle再試行整合](./tickets/AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5 | R2、R3、R4、AWOP-09-10-C0 | READY |
+| AWOP-09-08-R5 | [PR #89 rollback補償とlifecycle再試行整合](./tickets/AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5 | R2、R3、R4、AWOP-09-10-C0 | IN_PROGRESS |
 
 専用Group Branch `awop-09-08-artifact-storage`でC0／C1を受入し、コミット`0b32baa`のRepository-wide Gate（全1420 Test中1187 passed／0 failed／233 skipped、Lint／Typecheck／Build成功）を確認した。PR #89のHigh 4件を要件へ照合して修正が必要と判定し、Secret scan信頼境界のR1、durable lifecycle／削除再照合のR2、Transaction-bound共有のR3は局所Validationと必要な専用DB Gate確認後に`DONE`へ受入した。最新main統合後HeadのUnit Testで検出されたMigration baseline shape不一致もR4のFresh Migration／DB Gate確認後に`DONE`へ受入した。Head `0d02ddf1`への再レビューHigh 2件はR5でrollback補償とlifecycle再試行整合を修正中であり、親AWOP-09-08を`IN_PROGRESS`へ戻した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
