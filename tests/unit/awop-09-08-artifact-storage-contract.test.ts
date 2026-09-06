@@ -77,6 +77,7 @@ class MemoryVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
   deleteCalls = 0;
   failDelete = false;
+  failRead = false;
   failDeleteWithRepositoryError = false;
   failDeleteAfterRemovingBody = false;
 
@@ -86,6 +87,7 @@ class MemoryVolume implements ArtifactVolume {
   }
 
   async read(artifactId: string): Promise<ArtifactEncryptedBody | null> {
+    if (this.failRead) throw new Error("volume read failed");
     return this.bodies.get(artifactId) ?? null;
   }
 
@@ -830,6 +832,143 @@ test("R5 cancels a retry only while the body remains and resets its next retenti
     "2026-10-03T00:00:00.000Z",
   );
   assert.equal(releasedAgain?.metadata.deletionReason, null);
+});
+
+test("R7 refuses to cancel DELETE_FAILED after the Volume body is gone", async () => {
+  const database = new FakeArtifactDatabase();
+  const volume = new MemoryVolume();
+  const { repository, setNow } = makeRepository(database, volume);
+  await repository.create(createInput());
+
+  setNow(new Date("2026-08-30T00:00:00.000Z"));
+  await repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+  });
+
+  setNow(new Date("2026-10-01T00:00:00.000Z"));
+  volume.failDeleteAfterRemovingBody = true;
+  const failed = await repository.deleteBody({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+    deletionReason: "FORGED_REASON",
+  });
+  assert.equal(failed?.lifecycleState, "DELETE_FAILED");
+  assert.equal(volume.bodies.size, 0);
+
+  await assert.rejects(
+    repository.cancelDeletion({
+      projectContext: createProjectContext("project-a"),
+      artifactId: "artifact-a",
+      lifecycleState: "ATTACHED",
+      referenceRestored: true,
+    }),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === "ARTIFACT_REPOSITORY_LIFECYCLE_INVALID",
+  );
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "DELETE_FAILED");
+  assert.equal(
+    database.rows.get("project-a/artifact-a")?.deletionReason,
+    "RETENTION_EXPIRED",
+  );
+
+  setNow(new Date("2026-10-02T00:00:00.000Z"));
+  const retried = await repository.retryDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    lastAttemptAt: new Date("2025-01-01T00:00:00.000Z"),
+    deletionReason: "FORGED_REASON",
+  });
+  assert.equal(retried?.lifecycleState, "PENDING_DELETION");
+  assert.equal(
+    retried?.metadata.lastAttemptAt?.toISOString(),
+    "2026-10-01T00:00:00.000Z",
+  );
+
+  const reconciled = await repository.deleteBody({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    taskTerminal: true,
+    hasActiveReference: false,
+    deletionReason: "FORGED_REASON",
+  });
+  assert.equal(reconciled?.lifecycleState, "DELETED");
+  assert.equal(database.rows.get("project-a/artifact-a")?.bodyState, "DELETED");
+  assert.equal(volume.deleteCalls, 1);
+});
+
+test("R7 keeps DELETE_FAILED durable when Volume read fails during cancel", async () => {
+  const database = new FakeArtifactDatabase();
+  const volume = new MemoryVolume();
+  const { repository, setNow } = makeRepository(database, volume);
+  await repository.create(createInput());
+
+  setNow(new Date("2026-08-30T00:00:00.000Z"));
+  await repository.planDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "ATTACHED",
+    referenceReleasedAt: new Date("2026-07-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+  });
+
+  setNow(new Date("2026-10-01T00:00:00.000Z"));
+  volume.failDelete = true;
+  const failed = await repository.deleteBody({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "PENDING_DELETION",
+    referenceReleasedAt: new Date("2025-01-01T00:00:00.000Z"),
+    taskTerminal: true,
+    hasActiveReference: false,
+    deletionReason: "FORGED_REASON",
+  });
+  assert.equal(failed?.lifecycleState, "DELETE_FAILED");
+  const failedRow = database.rows.get("project-a/artifact-a");
+  assert.ok(failedRow);
+  const failedVersion = failedRow.version;
+  const failedUpdatedAt = failedRow.updatedAt.toISOString();
+  const failedRetryAt = failedRow.retryAt?.toISOString();
+
+  volume.failRead = true;
+  await assert.rejects(
+    repository.cancelDeletion({
+      projectContext: createProjectContext("project-a"),
+      artifactId: "artifact-a",
+      lifecycleState: "ATTACHED",
+      referenceRestored: true,
+    }),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  );
+  assert.equal(failedRow.bodyState, "DELETE_FAILED");
+  assert.equal(failedRow.version, failedVersion);
+  assert.equal(failedRow.updatedAt.toISOString(), failedUpdatedAt);
+  assert.equal(failedRow.retryAt?.toISOString(), failedRetryAt);
+
+  volume.failRead = false;
+  const restored = await repository.cancelDeletion({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-a",
+    lifecycleState: "DELETE_FAILED",
+    referenceRestored: true,
+  });
+  assert.equal(restored?.lifecycleState, "ATTACHED");
+  assert.equal(restored?.metadata.referenceReleasedAt, null);
+  assert.equal(volume.bodies.size, 1);
 });
 
 test("R5 retains the finalization marker when retry finds that the body is already gone", async () => {

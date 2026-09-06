@@ -1,6 +1,6 @@
 # AWOP-09-08-R7: PR #89 DELETE_FAILED cancel再照合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
@@ -37,28 +37,30 @@ Prisma Schema／Migration、Artifact共有Ingress、Secret Scanner、Audit Store
 
 ## 対象
 
-- [ ] `DELETE_FAILED`の`cancelDeletion()`前に対象Volume bodyの実在を確認する
-- [ ] bodyが存在する場合だけ`ATTACHED`へ戻し、保持起点と削除予定Metadataをresetする
-- [ ] bodyが存在しない場合は`ATTACHED`へ戻さず、削除済みfinalization待ちとして再照合可能に保つ
-- [ ] Volume確認不能時はfail-closedにしてdurable stateを変更しない
+- [x] `DELETE_FAILED`の`cancelDeletion()`前に対象Volume bodyの実在を確認する
+- [x] bodyが存在する場合だけ`ATTACHED`へ戻し、保持起点と削除予定Metadataをresetする
+- [x] bodyが存在しない場合は`ATTACHED`へ戻さず、削除済みfinalization待ちとして再照合可能に保つ
+- [x] Volume確認不能時はfail-closedにしてdurable stateを変更しない
 
 ## 受け入れ条件
 
-- [ ] `delete removes body but reports failure -> DELETE_FAILED -> reference restored before retry -> cancel`で`ATTACHED`にならない
-- [ ] 同経路を再実行するとVolume不在を再照合して`DELETED`へ収束する
-- [ ] bodyが残る通常の`DELETE_FAILED`では参照復活によるcancelと保持起点resetが成功する
-- [ ] Volume read失敗ではcancelを拒否し、Metadataは`DELETE_FAILED`のまま変化しない
-- [ ] caller suppliedのstate／時刻／理由を信頼しない既存境界を維持する
-- [ ] 対象Unit／専用PostgreSQL Integration、Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] `delete removes body but reports failure -> DELETE_FAILED -> reference restored before retry -> cancel`で`ATTACHED`にならない
+- [x] 同経路を再実行するとVolume不在を再照合して`DELETED`へ収束する
+- [x] bodyが残る通常の`DELETE_FAILED`では参照復活によるcancelと保持起点resetが成功する
+- [x] Volume read失敗ではcancelを拒否し、Metadataは`DELETE_FAILED`のまま変化しない
+- [x] caller suppliedのstate／時刻／理由を信頼しない既存境界を維持する
+- [x] 対象Unit／専用PostgreSQL Integration、Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-storage.test.ts`
-- [ ] bodyありcancel、bodyなしcancel拒否／再照合、Volume read失敗の否定Test
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-storage.test.ts`
+- [x] bodyありcancel、bodyなしcancel拒否／再照合、Volume read失敗の否定Test
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 
 `DELETE_FAILED`というDB stateだけでは、deleteが本体削除前に失敗したか、削除後のacknowledgementで失敗したかを断定しない。cancel直前のVolume実在確認と、更新Transaction内のdurable state再確認を組み合わせ、body不在のMetadataを`ATTACHED`へ戻さない。
+
+2026-09-07、Worker attempt 1のReport／Summaryと実差分を確認した。`cancelDeletion()`は候補stateをロック確認した後にVolumeを再照合し、更新Transaction内でstateを再確認する。body不在時は`ATTACHED`へ戻さず後続retryで`DELETED`へ収束し、Volume read失敗時はversion、時刻、retry情報を含むMetadataを変更しない。Unit 16件、専用PostgreSQL Integration 10件、対象Typecheck／Lint、`git diff --check`を確認し、差分とACを満たすためCoordinatorが受入した。

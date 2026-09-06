@@ -2052,6 +2052,49 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     const prepared = inputParser.prepareCancelDeletionInput(input);
     if (!prepared.referenceRestored) return failLifecycle("referenceRestored");
     const now = readRepositoryClock(this.now);
+
+    let cancelCandidate: ArtifactMetadataRecord | null;
+    try {
+      cancelCandidate = await this.runInTransaction(async (transaction) => {
+        await lockArtifactRow(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId: prepared.projectId,
+          artifactId: prepared.artifactId,
+        });
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
+        if (
+          metadata.bodyState !== "PENDING_DELETION" &&
+          metadata.bodyState !== "DELETE_FAILED"
+        ) {
+          return failLifecycle("lifecycleState");
+        }
+        if (
+          metadata.bodyState === "PENDING_DELETION" &&
+          metadata.lastAttemptAt !== null
+        ) {
+          return failLifecycle("lifecycleState");
+        }
+        return metadata;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+
+    if (cancelCandidate === null) return null;
+
+    let bodyExists: boolean;
+    try {
+      bodyExists = (await this.options.volume.read(cancelCandidate.artifactId)) !== null;
+    } catch {
+      return failStore();
+    }
+    if (!bodyExists) return failLifecycle("lifecycleState");
+
     try {
       return await this.runInTransaction(async (transaction) => {
         await lockArtifactRow(
