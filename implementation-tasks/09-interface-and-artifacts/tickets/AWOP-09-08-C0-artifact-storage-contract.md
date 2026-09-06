@@ -38,6 +38,13 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 - attempt-04は、永続Worker Hostの環境に安全な`TEST_DATABASE_URL`がexportされておらず、`local-test-db` Profile preflightでCodex起動前に終了した。製品または外部前提のBlockerではないためTicketは`IN_PROGRESS`を維持する。
 - attempt-05はProfile `none`で実装、Contract Unit、対象Typecheck／ESLint、`git diff --check`を行う。環境変数ファイルの値を読み取り・表示せず、専用DB IntegrationはCoordinatorが受入Gateで安全なローカル実行方法を使って補完する。
 
+## Coordinator Review（attempt-05）
+
+- Worker Report、Summary、Write Scope内の実差分を確認した。Contract Unit 6件、対象TypeScript／ESLint、`npm run build:spikes`、`git diff --check`は成功している。
+- Coordinatorが安全なloopback専用DB `awop_test`をresetし、`RUN_DATABASE_INTEGRATION=1`かつalias解決を有効にして専用Storage Integrationを実行した。4件すべて非Skipで成功し、Metadata／暗号化本体の分離、Project越境拒否、Quota超過拒否と自動削除なしを確認した。接続値、Credential、環境変数値は記録していない。
+- Production Composition Root、Object Storage Provider、Audit Store接続は本Ticketの対象外である。C0では注入される単一`ArtifactVolume`境界、Prisma Metadata永続化、暗号化Envelope、lifecycle result／Audit intentを受入対象とする。
+- attempt-05はDB Integration未実行を理由に`partial`で終了したため、Runtimeの`_accept`条件を満たさなかった。attempt-06では製品差分を不用意に変更せず、上記Coordinator Evidenceと現在の差分、AC、非DB局所Validationを再確認し、新しいSummaryと`completed` Reportを返す。新たな不整合を検出した場合だけ、その内容をReportへ記録する。
+
 ## 対象
 
 - [ ] Artifact Metadataと添付内容の保存先を分ける
