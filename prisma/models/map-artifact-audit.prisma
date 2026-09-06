@@ -207,10 +207,11 @@ model ArtifactMetadata {
 }
 
 /**
- * Recovery-only ownership for a body whose transaction-bound Artifact
- * Metadata was rolled back before the external Volume compensation completed.
- * This table is intentionally separate from ArtifactMetadata so an orphaned
- * body cannot appear as a committed Artifact or consume the normal quota.
+ * Durable ownership for an external Artifact body while its Metadata
+ * transaction is still in flight or has rolled back before compensation.
+ * This table is intentionally separate from ArtifactMetadata so a staged or
+ * orphaned body cannot appear as a committed Artifact or consume the normal
+ * quota.
  */
 model ArtifactCleanupRecovery {
   artifactId        String   @id @map("artifact_id")

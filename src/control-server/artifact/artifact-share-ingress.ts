@@ -1258,13 +1258,9 @@ export class ArtifactShareIngress {
       return fail("ARTIFACT_SHARE_INGRESS_TRANSACTION_REQUIRED");
     }
     const prepared = prepareShare(value);
-    let audit: AuditEventRecord;
+    let auditInput: AuditEventAppendInput;
     try {
-      const auditInput = buildShareAuditInput(prepared);
-      audit = await this.dependencies.auditAppendPort.append(
-        transaction,
-        auditInput,
-      );
+      auditInput = buildShareAuditInput(prepared);
     } catch {
       return fail("ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION");
     }
@@ -1282,13 +1278,24 @@ export class ArtifactShareIngress {
       repository,
       input: buildArtifactCompensationInput(prepared),
     });
+    onArtifactCreated?.(compensation);
     try {
       assertStoredArtifact(artifact, prepared);
     } catch (error: unknown) {
-      await compensateShare(compensation);
+      // The transaction runner owns rollback.  Compensation is intentionally
+      // deferred to share() so a root cleanup transaction never waits on the
+      // still-active caller transaction's Project or cleanup locks.
       throw error;
     }
-    onArtifactCreated?.(compensation);
+    let audit: AuditEventRecord;
+    try {
+      audit = await this.dependencies.auditAppendPort.append(
+        transaction,
+        auditInput,
+      );
+    } catch {
+      return fail("ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION");
+    }
     return Object.freeze({ artifact, audit });
   }
 

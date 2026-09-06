@@ -338,12 +338,13 @@ function createIngress(
   factoryTransactions: Prisma.TransactionClient[],
   transactionRunner?: ArtifactShareTransactionRunner,
   now?: () => Date,
+  cleanupClient: PrismaClient = database(),
 ): ArtifactShareIngress {
   const options = {
     volume,
     artifactKey,
     backupKey,
-    cleanupClient: database(),
+    cleanupClient,
     cleanupAuditAppendPort: auditAppendPort,
     ...(now === undefined ? {} : { now }),
   } as const;
@@ -413,6 +414,114 @@ test(
   "dedicated integration requires the loopback awop_test database",
   { skip: !integrationOptIn },
   () => assert.equal(databaseIntegrationAvailable, true),
+);
+
+test(
+  "a committed share retires staging ownership without an active cleanup fence",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    assert.ok(fixtures);
+    const value = fixtures;
+    const volume = new IntegrationVolume();
+    const factoryTransactions: Prisma.TransactionClient[] = [];
+    const artifactId = nextId("normal-share-artifact");
+    const auditEventId = nextId("normal-share-event");
+    const auditStore = new AuditEventStore(database());
+    const ingress = createIngress(
+      volume,
+      createAuditEventAppendPort(auditStore),
+      factoryTransactions,
+    );
+
+    const result = await ingress.share(
+      shareInput(value, artifactId, auditEventId),
+    );
+    assert.equal(factoryTransactions.length, 1);
+    assert.equal(result.artifact.metadata.bodyState, "ATTACHED");
+    assert.equal(result.audit.eventKind, "ARTIFACT_SHARED");
+    assert.equal(volume.putCalls, 1);
+    assert.equal(volume.bodies.size, 1);
+    const owner = await database().artifactCleanupRecovery.findUnique({
+      where: { artifactId },
+    });
+    assert.equal(owner?.cleanupState, "COMMITTED");
+    assert.equal(owner?.retryAt, null);
+    assert.ok(owner?.completedAt instanceof Date);
+    const cleanup = createArtifactRepository(database(), {
+      volume,
+      artifactKey,
+      backupKey,
+      cleanupClient: database(),
+    });
+    assert.deepEqual(
+      await cleanup.listCleanup({
+        projectContext: createProjectContext(value.projectId),
+      }),
+      [],
+    );
+    assert.equal(
+      (await database().auditEvent.findUnique({
+        where: { auditEventId },
+      }))?.eventKind,
+      "ARTIFACT_SHARED",
+    );
+  },
+);
+
+test(
+  "a staging ownership transaction fault prevents a transaction-bound share Volume write",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    assert.ok(fixtures);
+    const value = fixtures;
+    const volume = new IntegrationVolume();
+    const factoryTransactions: Prisma.TransactionClient[] = [];
+    const artifactId = nextId("staging-fault-share-artifact");
+    const auditEventId = nextId("staging-fault-share-event");
+    const auditStore = new AuditEventStore(database());
+    const cleanupClient = new Proxy(database(), {
+      get(target, property, receiver) {
+        if (property === "$transaction") {
+          return async () => {
+            throw new Error("staging ownership transaction failed");
+          };
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    }) as PrismaClient;
+    const ingress = createIngress(
+      volume,
+      createAuditEventAppendPort(auditStore),
+      factoryTransactions,
+      undefined,
+      undefined,
+      cleanupClient,
+    );
+
+    await assert.rejects(
+      () => ingress.share(shareInput(value, artifactId, auditEventId)),
+      (error: unknown) =>
+        error instanceof ArtifactRepositoryError &&
+        error.code === "ARTIFACT_REPOSITORY_STORE_UNAVAILABLE",
+    );
+    assert.equal(factoryTransactions.length, 1);
+    assert.equal(volume.putCalls, 0);
+    assert.equal(volume.bodies.size, 0);
+    assert.equal(
+      await database().artifactMetadata.findUnique({ where: { artifactId } }),
+      null,
+    );
+    assert.equal(
+      await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId },
+      }),
+      null,
+    );
+    assert.equal(
+      await database().auditEvent.findUnique({ where: { auditEventId } }),
+      null,
+    );
+  },
 );
 
 test(
@@ -611,7 +720,7 @@ test(
 );
 
 test(
-  "Audit failure performs no Repository create or Volume write",
+  "Audit failure rolls back Repository create and compensates the Volume write",
   { skip: !databaseIntegrationAvailable },
   async () => {
     assert.ok(fixtures);
@@ -633,8 +742,9 @@ test(
         error.code === "ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION",
     );
 
-    assert.equal(factoryTransactions.length, 0);
-    assert.equal(volume.putCalls, 0);
+    assert.equal(factoryTransactions.length, 1);
+    assert.equal(volume.putCalls, 1);
+    assert.equal(volume.deleteCalls, 1);
     assert.equal(volume.bodies.size, 0);
     assert.equal(
       await database().artifactMetadata.findUnique({
@@ -642,11 +752,19 @@ test(
       }),
       null,
     );
+    assert.equal(
+      (
+        await database().artifactCleanupRecovery.findUnique({
+          where: { artifactId },
+        })
+      )?.cleanupState,
+      "COMPLETED",
+    );
   },
 );
 
 test(
-  "Repository failure rolls back the preceding Audit append",
+  "Repository failure prevents the later Audit append",
   { skip: !databaseIntegrationAvailable },
   async () => {
     assert.ok(fixtures);

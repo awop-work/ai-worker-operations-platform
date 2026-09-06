@@ -1,6 +1,6 @@
 # AWOP-09-08-R10: PR #89 body write前のdurable staging ownership
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
@@ -44,11 +44,11 @@ Secret Scanner、Quota値、暗号化方式、Audit Store schema、Package、共
 
 ## 対象
 
-- [ ] body write前にroot側のstaging／cleanup ownershipをdurableに作成し、作成失敗時はVolumeへ書き込まない
-- [ ] share commit成功時にownershipをcommitted Artifactと安全に区別し、active cleanup Fenceを残さない
-- [ ] outer rollback／callback failure時はdurable ownershipからcleanupへ収束し、Audit／Metadataなしのbodyを残さない
-- [ ] process再起動後にstaging／cleanup ownershipを列挙し、committed Metadataの有無を再照合してcleanup完了へ収束する
-- [ ] Project境界、Quota、AES-256-GCM、Audit安全Metadataの既存契約を維持する
+- [x] body write前にroot側のstaging／cleanup ownershipをdurableに作成し、作成失敗時はVolumeへ書き込まない
+- [x] share commit成功時にownershipをcommitted Artifactと安全に区別し、active cleanup Fenceを残さない
+- [x] outer rollback／callback failure時はdurable ownershipからcleanupへ収束し、Audit／Metadataなしのbodyを残さない
+- [x] process再起動後にstaging／cleanup ownershipを列挙し、committed Metadataの有無を再照合してcleanup完了へ収束する
+- [x] Project境界、Quota、AES-256-GCM、Audit安全Metadataの既存契約を維持する
 
 ## 対象外
 
@@ -58,24 +58,30 @@ Secret Scanner、Quota値、暗号化方式、Audit Store schema、Package、共
 
 ## 受け入れ条件
 
-- [ ] 初回staging／cleanup ownership Transactionをfaultさせても、Volume bodyが書かれず、追跡不能なbodyが存在しない
-- [ ] staging ownership作成後のVolume put、Metadata commit、outer rollback、process再起動の各faultを再実行可能なdurable stateへ収束させる
-- [ ] 正常shareではAudit／Metadata／Volume bodyがcommit結果へ接続し、active staging／cleanup recordが再共有を誤って削除しない
-- [ ] rollback後のownership recoveryはProject scopeを越境せず、body／鍵／暗号化内部値をAuditやLogへ記録しない
-- [ ] Fresh専用PostgreSQLへのMigration適用、baseline、専用fault／restart Integration、対象Unit／Typecheck／Lint、`git diff --check`が成功する
+- [x] 初回staging／cleanup ownership Transactionをfaultさせても、Volume bodyが書かれず、追跡不能なbodyが存在しない
+- [x] staging ownership作成後のVolume put、Metadata commit、outer rollback、process再起動の各faultを再実行可能なdurable stateへ収束させる
+- [x] 正常shareではAudit／Metadata／Volume bodyがcommit結果へ接続し、active staging／cleanup recordが再共有を誤って削除しない
+- [x] rollback後のownership recoveryはProject scopeを越境せず、body／鍵／暗号化内部値をAuditやLogへ記録しない
+- [x] Fresh専用PostgreSQLへのMigration適用、baseline、専用fault／restart Integration、対象Unit／Typecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
-- [ ] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-storage.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
-- [ ] `tests/integration/prisma-baseline.test.ts`
-- [ ] staging／ownership作成fault、正常commit、outer rollback、restart／reconcileの否定系
-- [ ] `npm run db:validate`
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- [x] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-storage.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
+- [x] `tests/integration/prisma-baseline.test.ts`
+- [x] staging／ownership作成fault、正常commit、outer rollback、restart／reconcileの否定系
+- [x] `npm run db:validate`
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 
 Schema／stateの追加は、body write前のdurable ownershipと既存cleanup recoveryの責務境界を明確にする最小構成に限る。通常Artifact Metadataへstaging行を偽装せず、commit成功後にだけactive cleanup対象から外す。Migrationは既存baseline形状とappend-only Audit制約へ追随させる。
+
+## Coordinator受入確認
+
+- 2026-09-07: attempt-03 Report、全実差分、Acceptance Criteriaを突合した。変更は本TicketのWrite Scope内で、attempt-03の追加実装はない。
+- Storage contract Unit 27/27、Preview/Share Unit 19/19、`db:generate`、`db:validate`、Spikes typecheck、対象ESLint、baseline（2 passed／2 skipped）、`git diff --check`が成功。
+- CoordinatorがFresh専用PostgreSQLへ全Migrationを適用し、Storage 19/19＋Share 8/8＝27/27（failure 0、skip 0、fixture cleanup成功）を確認した。

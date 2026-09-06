@@ -182,6 +182,8 @@ function createFixtures(): Fixtures {
 
 class IntegrationVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
+  putCalls = 0;
+  failPut = false;
   deleteCalls = 0;
   failDelete = false;
   failRead = false;
@@ -191,8 +193,10 @@ class IntegrationVolume implements ArtifactVolume {
   failDeleteAfterRemovingBody = false;
 
   async put(artifactId: string, body: ArtifactEncryptedBody): Promise<void> {
+    this.putCalls += 1;
     if (this.bodies.has(artifactId)) throw new Error("duplicate artifact body");
     this.bodies.set(artifactId, body);
+    if (this.failPut) throw new Error("artifact body write acknowledgement failed");
   }
 
   async read(artifactId: string): Promise<ArtifactEncryptedBody | null> {
@@ -423,6 +427,246 @@ test(
           artifactId: artifact.metadata.artifactId,
         }),
         Uint8Array.from([1, 2, 3]),
+      );
+    });
+  },
+);
+
+test(
+  "R10 does not write a Volume body when the staging transaction faults",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      const cleanupClient = new Proxy(database(), {
+        get(target, property, receiver) {
+          if (property === "$transaction") {
+            return async () => {
+              throw new Error("staging transaction failed");
+            };
+          }
+          return Reflect.get(target, property, receiver);
+        },
+      }) as PrismaClient;
+      const repository = createArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        cleanupClient,
+      });
+      const artifactId = `${fixtures.prefix}-r10-staging-fault`;
+
+      await assert.rejects(
+        () => repository.create(input(fixtures, fixtures.projectA, artifactId)),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+      assert.equal(volume.putCalls, 0);
+      assert.equal(volume.bodies.size, 0);
+      assert.equal(
+        await database().artifactMetadata.findUnique({ where: { artifactId } }),
+        null,
+      );
+      assert.equal(
+        await database().artifactCleanupRecovery.findUnique({
+          where: { artifactId },
+        }),
+        null,
+      );
+    });
+  },
+);
+
+test(
+  "R10 commits a normal owner outside the active cleanup fence",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      const repository = createArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        cleanupClient: database(),
+      });
+      const artifact = await repository.create(
+        input(fixtures, fixtures.projectA, `${fixtures.prefix}-r10-commit`),
+      );
+      const owner = await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId: artifact.metadata.artifactId },
+      });
+      assert.equal(owner?.cleanupState, "COMMITTED");
+      assert.equal(owner?.retryAt, null);
+      assert.ok(owner?.completedAt instanceof Date);
+      assert.deepEqual(
+        await repository.listCleanup({
+          projectContext: createProjectContext(fixtures.projectA),
+        }),
+        [],
+      );
+      assert.equal(volume.putCalls, 1);
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        (await database().artifactMetadata.findUnique({
+          where: { artifactId: artifact.metadata.artifactId },
+        }))?.bodyState,
+        "ATTACHED",
+      );
+    });
+  },
+);
+
+test(
+  "R10 rolls back Metadata after the body put and completes durable compensation",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      const auditStore = new AuditEventStore(database());
+      const rollbackRunner = async <T>(
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> =>
+        database().$transaction(async (transaction) => {
+          const result = await operation(transaction);
+          void result;
+          throw new Error("metadata transaction rolled back");
+        });
+      const repository = new ArtifactRepository(
+        database(),
+        {
+          volume,
+          artifactKey,
+          backupKey,
+          cleanupClient: database(),
+          cleanupAuditAppendPort: createAuditEventAppendPort(auditStore),
+        },
+        rollbackRunner,
+      );
+      const artifactId = `${fixtures.prefix}-r10-rollback`;
+
+      await assert.rejects(
+        () => repository.create(input(fixtures, fixtures.projectA, artifactId)),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+      assert.equal(volume.putCalls, 1);
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 0);
+      assert.equal(
+        await database().artifactMetadata.findUnique({ where: { artifactId } }),
+        null,
+      );
+      assert.equal(
+        (await database().artifactCleanupRecovery.findUnique({
+          where: { artifactId },
+        }))?.cleanupState,
+        "COMPLETED",
+      );
+    });
+  },
+);
+
+test(
+  "R10 restart reconciles STAGING according to committed Metadata presence",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      const repository = createArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        cleanupClient: database(),
+      });
+      const artifact = await repository.create(
+        input(fixtures, fixtures.projectA, `${fixtures.prefix}-r10-restart`),
+      );
+      const artifactId = artifact.metadata.artifactId;
+      await database().artifactMetadata.delete({ where: { artifactId } });
+      await database().artifactCleanupRecovery.update({
+        where: { artifactId },
+        data: {
+          cleanupState: "STAGING",
+          lastAttemptAt: null,
+          retryAt: null,
+          completedAt: null,
+          failureReason: null,
+          auditRecorded: false,
+          version: { increment: 1 },
+        },
+      });
+
+      const restarted = createArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        cleanupClient: database(),
+      });
+      const listed = await restarted.listCleanup({
+        projectContext: createProjectContext(fixtures.projectA),
+      });
+      assert.equal(listed.length, 1);
+      assert.equal(listed[0]?.cleanupState, "STAGING");
+      const recovered = await restarted.recoverPendingCleanup({
+        projectContext: createProjectContext(fixtures.projectA),
+      });
+      assert.equal(recovered[0]?.cleanupState, "COMPLETED");
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 0);
+      assert.equal(
+        (await database().artifactCleanupRecovery.findUnique({
+          where: { artifactId },
+        }))?.cleanupState,
+        "COMPLETED",
+      );
+    });
+  },
+);
+
+test(
+  "R10 restart preserves a staged body when committed Metadata is present",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      const repository = createArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+        cleanupClient: database(),
+      });
+      const artifact = await repository.create(
+        input(fixtures, fixtures.projectA, `${fixtures.prefix}-r10-commit-reconcile`),
+      );
+      const artifactId = artifact.metadata.artifactId;
+      await database().artifactCleanupRecovery.update({
+        where: { artifactId },
+        data: {
+          cleanupState: "STAGING",
+          lastAttemptAt: null,
+          retryAt: null,
+          completedAt: null,
+          failureReason: null,
+          auditRecorded: false,
+          version: { increment: 1 },
+        },
+      });
+
+      const recovered = await repository.retryCleanup({
+        projectContext: createProjectContext(fixtures.projectA),
+        artifactId,
+      });
+      assert.equal(recovered?.cleanupState, "COMMITTED");
+      assert.equal(recovered?.changed, true);
+      assert.equal(volume.deleteCalls, 0);
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        (await database().artifactCleanupRecovery.findUnique({
+          where: { artifactId },
+        }))?.cleanupState,
+        "COMMITTED",
       );
     });
   },
@@ -1386,24 +1630,18 @@ test(
         input(fixtures, fixtures.projectA, `${fixtures.prefix}-r8-committed`),
       );
       const scheduledAt = new Date("2026-09-01T00:00:00.000Z");
-      await database().artifactCleanupRecovery.create({
+      await database().artifactCleanupRecovery.update({
+        where: { artifactId: artifact.metadata.artifactId },
         data: {
-          artifactId: artifact.metadata.artifactId,
-          projectId: fixtures.projectA,
-          artifactKind: artifact.metadata.artifactKind,
-          contentDigest: artifact.metadata.contentDigest,
-          byteSize: BigInt(artifact.metadata.byteSize),
-          createdByUserId: artifact.metadata.createdByUserId ?? fixtures.userId,
-          restoreGeneration: BigInt(artifact.metadata.restoreGeneration),
-          artifactCreatedAt: artifact.metadata.createdAt,
           cleanupState: "DELETE_FAILED",
           scheduledAt,
           lastAttemptAt: scheduledAt,
           retryAt: scheduledAt,
+          completedAt: null,
           failureReason: "COMPENSATION_DELETE_FAILED",
           auditRecorded: true,
-          createdAt: scheduledAt,
           updatedAt: scheduledAt,
+          version: { increment: 1 },
         },
       });
 

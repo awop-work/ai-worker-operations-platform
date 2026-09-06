@@ -65,7 +65,7 @@
 | [AWOP-09-08-R7](./AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2（再レビュー追補） | R6、B-04 | DONE |
 | [AWOP-09-08-R8](./AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3（再レビュー追補） | R7、B-04 | DONE |
 | [AWOP-09-08-R9](./AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3（再レビュー追補） | R8、B-04 | DONE |
-| [AWOP-09-08-R10](./AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5（再レビュー追補） | R8、R9、B-04 | READY |
+| [AWOP-09-08-R10](./AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5（再レビュー追補） | R8、R9、B-04 | DONE |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -113,3 +113,5 @@ R6はrollback補償失敗を永続cleanup recoveryへ記録し、再起動後も
 PR #89 Head `642987054ce0382cb2051ab15016c03e2d61acf4`への再レビューHigh 3件を16.1／16.3とB-04へ照合した。cleanup中の同一Artifact ID再共有による新body削除、削除中のVolume確認不能時に`DELETE_FAILED`／翌日retry／Auditを迂回する経路、cleanup ownership作成Transaction自体の失敗による追跡不能bodyはいずれも要件不適合である。R8でcleanup ID再利用Fence、R9で削除確認不能のdurable failure、R10でbody write前のdurable staging ownershipを逐次修正し、各局所／専用DB Validationと変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
 
 R9は初回／再照合のVolume read・delete・verification不確実性を`DELETE_FAILED`、翌日retry、失敗Auditへdurableに収束させ、Unit 20件、preview／share Unit 19件、専用PostgreSQL Integration 14件、Spikes typecheck、対象Lint、差分検査を確認して`DONE`へ受入した。R8／R9の依存成立を確認したため、R10をREADYへ進め、同TicketのFresh Migration／専用DB Gate完了まで親を`IN_PROGRESS`で維持する。
+
+R10はbody write前の`STAGING` ownership、正常`COMMITTED` handoff、outer rollback／補償、再起動再照合を実装し、Fresh専用PostgreSQLへ全Migrationを適用したStorage 19/19＋Share 8/8、Unit 27/27、Preview／Share Unit 19/19、baseline、Schema／Typecheck／Lint、差分検査を確認して`DONE`へ受入した。子Ticketは全て完了したが、最終PR CIと親Acceptance Criteriaの確認が残るため親を`IN_PROGRESS`で維持する。

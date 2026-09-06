@@ -400,6 +400,8 @@ function parseLifecycleStateValue(
 }
 
 const ARTIFACT_CLEANUP_STATES = [
+  "STAGING",
+  "COMMITTED",
   "DELETE_FAILED",
   "PENDING",
   "COMPLETED",

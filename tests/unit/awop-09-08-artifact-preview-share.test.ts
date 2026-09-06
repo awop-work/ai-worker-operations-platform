@@ -541,7 +541,7 @@ test("A failed share compensation is an explicit ingress failure", async () => {
   );
 });
 
-test("C0 quota errors are preserved after the Audit append", async () => {
+test("C0 quota errors prevent a later Audit append", async () => {
   const repository = new RecordingRepository();
   repository.error = new ArtifactRepositoryError(
     "ARTIFACT_REPOSITORY_QUOTA_EXCEEDED",
@@ -555,8 +555,8 @@ test("C0 quota errors are preserved after the Audit append", async () => {
       error.code === "ARTIFACT_REPOSITORY_QUOTA_EXCEEDED",
   );
   assert.equal(repository.inputs.length, 1);
-  assert.equal(audit.inputs.length, 1);
-  assert.equal(audit.transactions[0], transaction);
+  assert.equal(audit.inputs.length, 0);
+  assert.equal(audit.transactions.length, 0);
 });
 
 test("Ingress rejects direct repository configuration and requires a factory", () => {

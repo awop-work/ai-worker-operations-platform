@@ -245,6 +245,8 @@ export type ArtifactCreateCompensationInput = Readonly<{
 }>;
 
 export const ARTIFACT_CLEANUP_RECOVERY_STATES = [
+  "STAGING",
+  "COMMITTED",
   "DELETE_FAILED",
   "PENDING",
   "COMPLETED",
@@ -260,9 +262,15 @@ export const ARTIFACT_CLEANUP_FAILURE_REASONS = {
 } as const;
 
 const ACTIVE_ARTIFACT_CLEANUP_STATES = [
+  "STAGING",
   "DELETE_FAILED",
   "PENDING",
 ] as const satisfies readonly ArtifactCleanupRecoveryState[];
+
+type ArtifactCleanupAuditState = Extract<
+  ArtifactCleanupRecoveryState,
+  "DELETE_FAILED" | "PENDING" | "COMPLETED"
+>;
 
 export type ArtifactCleanupListInput = Readonly<{
   projectContext: unknown;
@@ -617,6 +625,59 @@ async function lockProjectRow(
   if (project === null) return failProjectScope();
 }
 
+/**
+ * Try to acquire a Project lock without waiting on a caller-owned
+ * transaction.  This is used only by compensation paths that may run while
+ * the failed outer transaction still owns the Project row.
+ */
+async function tryLockProjectRow(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+): Promise<boolean> {
+  const rawTransaction = transaction as unknown as {
+    $queryRaw?: <T>(query: unknown) => Promise<T>;
+    project?: {
+      findUnique?: (args: {
+        where: { projectId: string };
+        select: { projectId: true };
+      }) => Promise<unknown>;
+    };
+  };
+  if (typeof rawTransaction.$queryRaw === "function") {
+    let rows: unknown;
+    try {
+      rows = await rawTransaction.$queryRaw<unknown[]>(
+        Prisma.sql`
+          SELECT "project_id"
+          FROM "projects"
+          WHERE "project_id" = ${projectId}
+          FOR UPDATE SKIP LOCKED
+        `,
+      );
+    } catch {
+      return failStore();
+    }
+    if (!Array.isArray(rows)) return failInvariant();
+    return rows.length === 1;
+  }
+
+  const projectDelegate = rawTransaction.project;
+  if (projectDelegate === undefined || typeof projectDelegate.findUnique !== "function") {
+    return failStore();
+  }
+  let project: unknown;
+  try {
+    project = await projectDelegate.findUnique({
+      where: { projectId },
+      select: { projectId: true },
+    });
+  } catch {
+    return failStore();
+  }
+  if (project === null) return failProjectScope();
+  return true;
+}
+
 /** Serialize lifecycle transitions without holding a DB transaction over Volume I/O. */
 async function lockArtifactRow(
   transaction: Prisma.TransactionClient,
@@ -721,6 +782,61 @@ async function lockCleanupRow(
   } catch {
     return failStore();
   }
+}
+
+/** Try to acquire a cleanup-row lock without waiting on an outer transaction. */
+async function tryLockCleanupRow(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+): Promise<boolean> {
+  const rawTransaction = transaction as unknown as {
+    $queryRaw?: <T>(query: unknown) => Promise<T>;
+    artifactCleanupRecovery?: {
+      findUnique?: (args: {
+        where: {
+          projectId_artifactId: { projectId: string; artifactId: string };
+        };
+        select: { artifactId: true };
+      }) => Promise<unknown>;
+    };
+  };
+  if (typeof rawTransaction.$queryRaw === "function") {
+    let rows: unknown;
+    try {
+      rows = await rawTransaction.$queryRaw<unknown[]>(
+        Prisma.sql`
+          SELECT "artifact_id"
+          FROM "artifact_cleanup_recovery"
+          WHERE "project_id" = ${projectId}
+            AND "artifact_id" = ${artifactId}
+          FOR UPDATE SKIP LOCKED
+        `,
+      );
+    } catch {
+      return failStore();
+    }
+    if (!Array.isArray(rows)) return failInvariant();
+    return rows.length === 1;
+  }
+
+  const cleanupDelegate = rawTransaction.artifactCleanupRecovery;
+  if (
+    cleanupDelegate === undefined ||
+    typeof cleanupDelegate.findUnique !== "function"
+  ) {
+    return failStore();
+  }
+  let row: unknown;
+  try {
+    row = await cleanupDelegate.findUnique({
+      where: { projectId_artifactId: { projectId, artifactId } },
+      select: { artifactId: true },
+    });
+  } catch {
+    return failStore();
+  }
+  return row !== null;
 }
 
 async function assertTaskInProject(
@@ -862,8 +978,12 @@ async function readCleanupInTransaction(
  * A cleanup record is an exclusive ownership fence for its Artifact ID until
  * the external body has been deleted and the recovery row is completed.
  *
- * The caller must already hold the Project row lock.  Cleanup transitions use
- * the same lock order so create and retry cannot pass this check concurrently.
+ * Cleanup transitions use the Project-then-cleanup lock order when the caller
+ * already owns the Project row.  The transaction-bound share path may call
+ * this helper from a root staging transaction while its outer Audit append
+ * owns that Project row; the cleanup-row lock still serializes same-ID
+ * ownership, while the caller transaction performs the authoritative quota
+ * check before the body write.
  */
 async function assertNoActiveCleanupRecovery(
   transaction: Prisma.TransactionClient,
@@ -885,6 +1005,78 @@ async function assertNoActiveCleanupRecovery(
   ) {
     return failLifecycle("artifactId");
   }
+}
+
+/**
+ * A body-bearing create may only reach the Volume after its root-owned
+ * staging row has been durably created for the exact input being persisted.
+ * The row is deliberately checked again inside the caller transaction so a
+ * recovery worker cannot race the body write out from underneath it.
+ */
+async function assertStagingOwnership(
+  transaction: Prisma.TransactionClient,
+  prepared: PreparedArtifactCreate,
+): Promise<void> {
+  await lockCleanupRow(transaction, prepared.projectId, prepared.artifactId);
+  const record = await readCleanupInTransaction(
+    transaction,
+    prepared.projectId,
+    prepared.artifactId,
+  );
+  if (record === null) return failInvariant();
+  requireDurableCleanupRecord(record);
+  if (record.cleanupState !== "STAGING") return failLifecycle("artifactId");
+  if (
+    record.artifactKind !== prepared.artifactKind ||
+    record.contentDigest !== prepared.contentDigest ||
+    record.byteSize !== prepared.byteSize ||
+    record.createdByUserId !== prepared.createdByUserId ||
+    record.restoreGeneration !== prepared.restoreGeneration ||
+    record.artifactCreatedAt.getTime() !== prepared.createdAt.getTime()
+  ) {
+    return failInvariant();
+  }
+}
+
+async function commitStagingOwnershipInTransaction(
+  transaction: Prisma.TransactionClient,
+  prepared: PreparedArtifactCreate,
+  committedAt: Date,
+): Promise<void> {
+  await lockCleanupRow(transaction, prepared.projectId, prepared.artifactId);
+  const record = await readCleanupInTransaction(
+    transaction,
+    prepared.projectId,
+    prepared.artifactId,
+  );
+  if (record === null) return failInvariant();
+  requireDurableCleanupRecord(record);
+  if (record.cleanupState !== "STAGING") return failInvariant();
+  if (
+    record.artifactKind !== prepared.artifactKind ||
+    record.contentDigest !== prepared.contentDigest ||
+    record.byteSize !== prepared.byteSize ||
+    record.createdByUserId !== prepared.createdByUserId ||
+    record.restoreGeneration !== prepared.restoreGeneration ||
+    record.artifactCreatedAt.getTime() !== prepared.createdAt.getTime()
+  ) {
+    return failInvariant();
+  }
+  const committed = await updateCleanupInTransaction(
+    transaction,
+    prepared.projectId,
+    prepared.artifactId,
+    {
+      cleanupState: "COMMITTED",
+      lastAttemptAt: null,
+      retryAt: null,
+      completedAt: new Date(committedAt.getTime()),
+      failureReason: null,
+      updatedAt: new Date(committedAt.getTime()),
+      version: { increment: 1 },
+    },
+  );
+  requireDurableCleanupRecord(committed);
 }
 
 async function updateCleanupInTransaction(
@@ -911,6 +1103,30 @@ function requireDurableCleanupRecord(
 ): void {
   if (record.byteSize < 0 || record.createdByUserId.length === 0) {
     return failInvariant();
+  }
+  if (record.cleanupState === "STAGING") {
+    if (
+      record.lastAttemptAt !== null ||
+      record.retryAt !== null ||
+      record.completedAt !== null ||
+      record.failureReason !== null ||
+      record.auditRecorded
+    ) {
+      return failInvariant();
+    }
+    return;
+  }
+  if (record.cleanupState === "COMMITTED") {
+    if (
+      record.lastAttemptAt !== null ||
+      record.retryAt !== null ||
+      record.completedAt === null ||
+      record.failureReason !== null ||
+      record.auditRecorded
+    ) {
+      return failInvariant();
+    }
+    return;
   }
   if (record.cleanupState === "COMPLETED") {
     if (record.completedAt === null || record.retryAt !== null) {
@@ -1049,6 +1265,32 @@ function prepareCleanupDraft(
   });
 }
 
+function prepareStagingDraft(
+  prepared: PreparedArtifactCreate,
+  stagedAt: Date,
+): ArtifactCleanupRecoveryDraft {
+  return Object.freeze({
+    projectId: prepared.projectId,
+    artifactId: prepared.artifactId,
+    artifactKind: prepared.artifactKind,
+    contentDigest: prepared.contentDigest,
+    byteSize: prepared.byteSize,
+    createdByUserId: prepared.createdByUserId ?? UNKNOWN_ARTIFACT_CREATOR,
+    restoreGeneration: prepared.restoreGeneration,
+    artifactCreatedAt: new Date(prepared.createdAt.getTime()),
+    cleanupState: "STAGING",
+    scheduledAt: new Date(stagedAt.getTime()),
+    lastAttemptAt: null,
+    retryAt: null,
+    completedAt: null,
+    failureReason: null,
+    auditRecorded: false,
+    version: 0,
+    createdAt: new Date(stagedAt.getTime()),
+    updatedAt: new Date(stagedAt.getTime()),
+  });
+}
+
 function prepareCleanupProject(value: ArtifactCleanupListInput): ProjectId {
   try {
     return requireProjectContext(value.projectContext).projectId;
@@ -1081,7 +1323,9 @@ function cleanupAuditMetadata(
   record: ArtifactCleanupRecoveryRecord,
   bodyState: ArtifactLifecycleBodyState,
   deletionReason: string | undefined,
-  cleanupState: ArtifactCleanupRecoveryState = record.cleanupState,
+  cleanupState: ArtifactCleanupAuditState = requireCleanupAuditState(
+    record.cleanupState,
+  ),
 ): ArtifactCleanupAuditMetadata {
   const metadata: Record<string, string | number> = {
     source: CLEANUP_AUDIT_SOURCE,
@@ -1133,7 +1377,7 @@ function makeCleanupAuditAppendInput(
   bodyState: ArtifactLifecycleBodyState,
   createdAt: Date,
   deletionReason?: string,
-  cleanupState?: ArtifactCleanupRecoveryState,
+  cleanupState?: ArtifactCleanupAuditState,
 ): AuditEventAppendInput {
   const input: AuditEventAppendInput = {
     auditEventId: randomUUID(),
@@ -1158,12 +1402,19 @@ function makeCleanupAuditAppendInput(
   return input;
 }
 
+function requireCleanupAuditState(
+  state: ArtifactCleanupRecoveryState,
+): ArtifactCleanupAuditState {
+  if (state === "STAGING" || state === "COMMITTED") return failInvariant();
+  return state;
+}
+
 async function persistCreate(
   transaction: Prisma.TransactionClient,
   prepared: PreparedArtifactCreate,
   volume: ArtifactVolume,
   artifactKey: ArtifactEncryptionKey,
-  onBodyStored: () => void,
+  committedAt: Date,
 ): Promise<ArtifactMetadataRecord> {
   await assertTaskInProject(transaction, prepared.projectId, prepared.taskId);
   if (prepared.executionId !== null) {
@@ -1175,11 +1426,15 @@ async function persistCreate(
     );
   }
   await assertQuotaAvailable(transaction, prepared.projectId, prepared.byteSize);
-  await assertNoActiveCleanupRecovery(
-    transaction,
-    prepared.projectId,
-    prepared.artifactId,
-  );
+  if (prepared.body === null) {
+    await assertNoActiveCleanupRecovery(
+      transaction,
+      prepared.projectId,
+      prepared.artifactId,
+    );
+  } else {
+    await assertStagingOwnership(transaction, prepared);
+  }
 
   if (prepared.body !== null) {
     try {
@@ -1187,7 +1442,6 @@ async function persistCreate(
         prepared.artifactId,
         encryptArtifactBody(prepared.body, artifactKey),
       );
-      onBodyStored();
     } catch (error: unknown) {
       if (error instanceof ArtifactRepositoryError) throw error;
       return failStore();
@@ -1203,7 +1457,15 @@ async function persistCreate(
   } catch {
     return failStore();
   }
-  return mapping.toArtifactMetadataRecord(row, prepared.projectId);
+  const metadata = mapping.toArtifactMetadataRecord(row, prepared.projectId);
+  if (prepared.body !== null) {
+    await commitStagingOwnershipInTransaction(
+      transaction,
+      prepared,
+      committedAt,
+    );
+  }
+  return metadata;
 }
 
 function requireDurableLifecycleMetadata(
@@ -1424,6 +1686,7 @@ function requireCleanupRecoveryCapability(
 export class ArtifactRepository implements ArtifactRepositoryPort {
   private readonly runInTransaction!: ArtifactTransactionRunner;
   private readonly now!: () => Date;
+  private readonly transactionBound!: boolean;
   private readonly cleanupClient: PrismaClient | undefined;
   private readonly cleanupAuditAppendPort: AuditEventAppendPort | undefined;
 
@@ -1473,6 +1736,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
       (typeof candidateClient.$transaction === "function"
         ? (client as PrismaClient)
         : undefined);
+    this.transactionBound = transactionRunner !== undefined;
     this.cleanupAuditAppendPort = options.cleanupAuditAppendPort;
     const clock = options.now ?? (() => new Date());
     if (typeof clock !== "function") return failInvariant();
@@ -1502,6 +1766,111 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   }
 
   /**
+   * Establish the external body owner in a root transaction before the
+   * caller-owned Metadata transaction can write the Volume.  A pre-existing
+   * completed owner may be reused only after the committed Metadata row is
+   * confirmed absent; active owners remain an Artifact ID fence.
+   */
+  private async persistStagingOwnership(
+    prepared: PreparedArtifactCreate,
+    stagedAt: Date,
+  ): Promise<ArtifactCleanupRecoveryRecord> {
+    const draft = prepareStagingDraft(prepared, stagedAt);
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await assertTaskInProject(transaction, prepared.projectId, prepared.taskId);
+        if (prepared.executionId !== null) {
+          await assertExecutionInProject(
+            transaction,
+            prepared.projectId,
+            prepared.executionId,
+            prepared.taskId,
+          );
+        }
+        // A transaction-bound share appends its Audit event after create, but
+        // the caller transaction may still own the Project row by the time a
+        // root retry or compensation path runs.  The caller transaction
+        // repeats this quota check before Volume.put; taking the root Project
+        // lock here would deadlock against that outer transaction.
+        if (!this.transactionBound) {
+          await assertQuotaAvailable(
+            transaction,
+            prepared.projectId,
+            prepared.byteSize,
+          );
+        }
+        await assertNoActiveCleanupRecovery(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+
+        const existing = await readCleanupInTransaction(
+          transaction,
+          prepared.projectId,
+          prepared.artifactId,
+        );
+        if (existing !== null) {
+          requireDurableCleanupRecord(existing);
+          const metadata = await readMetadataInTransaction(transaction, {
+            projectId: prepared.projectId,
+            artifactId: prepared.artifactId,
+          });
+          if (metadata !== null) return failLifecycle("artifactId");
+          if (
+            existing.cleanupState !== "COMMITTED" &&
+            existing.cleanupState !== "COMPLETED"
+          ) {
+            return failInvariant();
+          }
+          const staged = await updateCleanupInTransaction(
+            transaction,
+            prepared.projectId,
+            prepared.artifactId,
+            {
+              artifactKind: draft.artifactKind,
+              contentDigest: draft.contentDigest,
+              byteSize: BigInt(draft.byteSize),
+              createdByUserId: draft.createdByUserId,
+              restoreGeneration: BigInt(draft.restoreGeneration),
+              artifactCreatedAt: new Date(draft.artifactCreatedAt.getTime()),
+              cleanupState: "STAGING",
+              scheduledAt: new Date(draft.scheduledAt.getTime()),
+              lastAttemptAt: null,
+              retryAt: null,
+              completedAt: null,
+              failureReason: null,
+              auditRecorded: false,
+              updatedAt: new Date(draft.updatedAt.getTime()),
+              version: { increment: 1 },
+            },
+          );
+          requireDurableCleanupRecord(staged);
+          return staged;
+        }
+
+        let row: ArtifactCleanupRecoveryRow;
+        try {
+          row = await transaction.artifactCleanupRecovery.create({
+            data: mapping.toCleanupRecoveryCreateData(draft),
+            select: ARTIFACT_CLEANUP_RECOVERY_SELECT,
+          });
+        } catch {
+          return failStore();
+        }
+        const staged = mapping.toArtifactCleanupRecoveryRecord(
+          row,
+          prepared.projectId,
+        );
+        requireDurableCleanupRecord(staged);
+        return staged;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  /**
    * Verify the cleanup owner still has no committed Artifact Metadata.  This
    * check deliberately runs through the root cleanup client so it is also
    * durable for repositories bound to a caller-owned transaction.
@@ -1519,6 +1888,178 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
           artifactId,
         });
         return metadata !== null;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  /** Mark a staged owner as committed when recovery finds its Metadata. */
+  private async markStagingCommitted(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    now: Date,
+  ): Promise<ArtifactCleanupRecoveryRecord | null> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const current = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (current === null) return null;
+        requireDurableCleanupRecord(current);
+        if (current.cleanupState === "COMMITTED") return current;
+        if (current.cleanupState !== "STAGING") return failInvariant();
+
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId,
+          artifactId,
+        });
+        if (metadata === null) return null;
+        requireDurableLifecycleMetadata(metadata);
+        const committed = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            cleanupState: "COMMITTED",
+            lastAttemptAt: null,
+            retryAt: null,
+            completedAt: new Date(now.getTime()),
+            failureReason: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(committed);
+        return committed;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  /**
+   * Turn an abandoned staged owner into a normal cleanup attempt only after
+   * the same locked transaction confirms that committed Metadata is absent.
+   */
+  private async transitionStagingToPending(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    now: Date,
+  ): Promise<ArtifactCleanupRecoveryRecord | null> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, projectId);
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const current = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (current === null) return null;
+        requireDurableCleanupRecord(current);
+        if (current.cleanupState !== "STAGING") return current;
+
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId,
+          artifactId,
+        });
+        if (metadata !== null) {
+          requireDurableLifecycleMetadata(metadata);
+          const committed = await updateCleanupInTransaction(
+            transaction,
+            projectId,
+            artifactId,
+            {
+              cleanupState: "COMMITTED",
+              lastAttemptAt: null,
+              retryAt: null,
+              completedAt: new Date(now.getTime()),
+              failureReason: null,
+              updatedAt: new Date(now.getTime()),
+              version: { increment: 1 },
+            },
+          );
+          requireDurableCleanupRecord(committed);
+          return committed;
+        }
+
+        const pending = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            cleanupState: "PENDING",
+            lastAttemptAt: new Date(now.getTime()),
+            retryAt: new Date(now.getTime()),
+            completedAt: null,
+            failureReason: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(pending);
+        return pending;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  /** Retire a staged owner after compensation positively confirms no body. */
+  private async completeStagingOwnership(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    completedAt: Date,
+  ): Promise<void> {
+    try {
+      await this.runInCleanupTransaction(async (transaction) => {
+        if (this.transactionBound) {
+          // create() can catch a Volume/Metadata failure before the caller
+          // transaction has unwound.  Do not wait on its Project or cleanup
+          // locks; the durable STAGING row remains for restart recovery.
+          if (!(await tryLockProjectRow(transaction, projectId))) return;
+          if (!(await tryLockCleanupRow(transaction, projectId, artifactId))) {
+            return;
+          }
+        } else {
+          await lockProjectRow(transaction, projectId);
+          await lockCleanupRow(transaction, projectId, artifactId);
+        }
+        const current = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (current === null) return;
+        requireDurableCleanupRecord(current);
+        if (
+          current.cleanupState === "COMMITTED" ||
+          current.cleanupState === "COMPLETED" ||
+          current.cleanupState === "DELETE_FAILED" ||
+          current.cleanupState === "PENDING"
+        ) {
+          return;
+        }
+        const completed = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            cleanupState: "COMPLETED",
+            lastAttemptAt: null,
+            retryAt: null,
+            completedAt: new Date(completedAt.getTime()),
+            failureReason: null,
+            updatedAt: new Date(completedAt.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(completed);
       });
     } catch (error: unknown) {
       return rethrowKnown(error);
@@ -1574,10 +2115,22 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
 
   private async persistCleanupDraft(
     draft: ArtifactCleanupRecoveryDraft,
-  ): Promise<ArtifactCleanupRecoveryRecord> {
+  ): Promise<ArtifactCleanupRecoveryRecord | null> {
     try {
       return await this.runInCleanupTransaction(async (transaction) => {
-        await lockProjectRow(transaction, draft.projectId);
+        if (this.transactionBound) {
+          // A transaction-bound create may still be holding both locks while
+          // its Volume compensation is being attempted.  Leaving STAGING in
+          // place is safe and lets restart recovery retry the cleanup.
+          if (!(await tryLockProjectRow(transaction, draft.projectId))) {
+            return null;
+          }
+          if (!(await tryLockCleanupRow(transaction, draft.projectId, draft.artifactId))) {
+            return null;
+          }
+        } else {
+          await lockProjectRow(transaction, draft.projectId);
+        }
         const existing = await readCleanupInTransaction(
           transaction,
           draft.projectId,
@@ -1633,8 +2186,18 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     if (auditPort === undefined) return;
     try {
       await this.runInCleanupTransaction(async (transaction) => {
-        await lockProjectRow(transaction, projectId);
-        await lockCleanupRow(transaction, projectId, artifactId);
+        if (this.transactionBound) {
+          // The failed outer transaction may still own these rows.  Audit is
+          // retriable from the durable cleanup record, so skip this attempt
+          // instead of waiting or creating a partial append.
+          if (!(await tryLockProjectRow(transaction, projectId))) return;
+          if (!(await tryLockCleanupRow(transaction, projectId, artifactId))) {
+            return;
+          }
+        } else {
+          await lockProjectRow(transaction, projectId);
+          await lockCleanupRow(transaction, projectId, artifactId);
+        }
         const record = await readCleanupInTransaction(
           transaction,
           projectId,
@@ -1687,7 +2250,8 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     scheduledAt: Date,
   ): Promise<never> {
     const draft = prepareCleanupDraft(input, scheduledAt);
-    await this.persistCleanupDraft(draft);
+    const persisted = await this.persistCleanupDraft(draft);
+    if (persisted === null) return failStore();
     await this.recordInitialCleanupAudit(draft.projectId, draft.artifactId);
     return failStore();
   }
@@ -1730,8 +2294,22 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
           },
         );
         requireDurableCleanupRecord(failed);
+        let durableFailed = failed;
         if (this.cleanupAuditAppendPort !== undefined) {
           try {
+            if (!failed.auditRecorded) {
+              await this.cleanupAuditAppendPort.append(
+                transaction,
+                makeCleanupAuditAppendInput(
+                  failed,
+                  "ARTIFACT_DELETION_PLANNED",
+                  "PENDING_DELETION",
+                  now,
+                  failed.failureReason ?? undefined,
+                  "PENDING",
+                ),
+              );
+            }
             await this.cleanupAuditAppendPort.append(
               transaction,
               makeCleanupAuditAppendInput(
@@ -1742,11 +2320,24 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
                 failed.failureReason ?? undefined,
               ),
             );
+            if (!failed.auditRecorded) {
+              durableFailed = await updateCleanupInTransaction(
+                transaction,
+                projectId,
+                artifactId,
+                {
+                  auditRecorded: true,
+                  updatedAt: new Date(now.getTime()),
+                  version: { increment: 1 },
+                },
+              );
+              requireDurableCleanupRecord(durableFailed);
+            }
           } catch {
             return failStore();
           }
         }
-        return failed;
+        return durableFailed;
       });
     } catch (error: unknown) {
       return rethrowKnown(error);
@@ -1831,7 +2422,11 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
         );
         if (current === null) return null;
         requireDurableCleanupRecord(current);
-        if (current.cleanupState === "COMPLETED") {
+        if (
+          current.cleanupState === "STAGING" ||
+          current.cleanupState === "COMMITTED" ||
+          current.cleanupState === "COMPLETED"
+        ) {
           return { record: current, audit: null };
         }
         if (current.retryAt === null || now.getTime() < current.retryAt.getTime()) {
@@ -1920,22 +2515,25 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   async create(input: ArtifactCreateInput): Promise<ArtifactRecord> {
     const prepared = inputParser.prepareCreateInput(input);
     assertPreparedSize(prepared);
-    let bodyStored = false;
+    const now = readRepositoryClock(this.now);
+    let stagingCreated = false;
     try {
+      if (prepared.body !== null) {
+        await this.persistStagingOwnership(prepared, now);
+        stagingCreated = true;
+      }
       const metadata = await this.runInTransaction((transaction) =>
         persistCreate(
           transaction,
           prepared,
           this.options.volume,
           this.options.artifactKey,
-          () => {
-            bodyStored = true;
-          },
+          now,
         ),
       );
       return Object.freeze({ metadata, body: cloneBody(prepared.body) });
     } catch (error: unknown) {
-      if (bodyStored) {
+      if (stagingCreated) {
         try {
           await this.compensateCreate(
             compensationInputFromPrepared(prepared),
@@ -1961,7 +2559,14 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     const draft = prepareCleanupDraft(input, now);
     try {
       await this.options.volume.delete(draft.artifactId);
-      if (await this.options.volume.read(draft.artifactId) === null) return;
+      if (await this.options.volume.read(draft.artifactId) === null) {
+        await this.completeStagingOwnership(
+          draft.projectId,
+          draft.artifactId,
+          now,
+        );
+        return;
+      }
     } catch {
       // The draft is already validated; every failure here is a Volume
       // boundary failure and must retain durable cleanup ownership.
@@ -2573,7 +3178,7 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
       rows = await client.artifactCleanupRecovery.findMany({
         where: {
           projectId,
-          cleanupState: { in: ["DELETE_FAILED", "PENDING"] },
+          cleanupState: { in: ["STAGING", "DELETE_FAILED", "PENDING"] },
         },
         orderBy: [{ retryAt: "asc" }, { artifactId: "asc" }],
         select: ARTIFACT_CLEANUP_RECOVERY_SELECT,
@@ -2589,7 +3194,12 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
           projectId,
         );
         requireDurableCleanupRecord(record);
-        if (record.cleanupState === "COMPLETED") return failInvariant();
+        if (
+          record.cleanupState === "COMMITTED" ||
+          record.cleanupState === "COMPLETED"
+        ) {
+          return failInvariant();
+        }
         return record;
       }),
     );
@@ -2603,19 +3213,54 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
       artifactId: input.artifactId,
     });
     const now = readRepositoryClock(this.now);
-    const transitioned = await this.transitionCleanupToPending(
+    let transitioned = await this.transitionCleanupToPending(
       prepared.projectId,
       prepared.artifactId,
       now,
     );
     if (transitioned === null) return null;
-    if (transitioned.record.cleanupState === "COMPLETED") {
+    if (
+      transitioned.record.cleanupState === "COMMITTED" ||
+      transitioned.record.cleanupState === "COMPLETED"
+    ) {
       return Object.freeze({
         record: transitioned.record,
         cleanupState: transitioned.record.cleanupState,
         changed: false,
         audit: null,
       });
+    }
+
+    if (transitioned.record.cleanupState === "STAGING") {
+      const committed = await this.markStagingCommitted(
+        prepared.projectId,
+        prepared.artifactId,
+        now,
+      );
+      if (committed !== null) {
+        return Object.freeze({
+          record: committed,
+          cleanupState: committed.cleanupState,
+          changed: true,
+          audit: null,
+        });
+      }
+      const pending = await this.transitionStagingToPending(
+        prepared.projectId,
+        prepared.artifactId,
+        now,
+      );
+      if (pending === null) return null;
+      if (pending.cleanupState === "COMMITTED") {
+        return Object.freeze({
+          record: pending,
+          cleanupState: pending.cleanupState,
+          changed: true,
+          audit: null,
+        });
+      }
+      if (pending.cleanupState !== "PENDING") return failInvariant();
+      transitioned = { record: pending, audit: null };
     }
 
     let bodyExists: boolean;
@@ -2749,7 +3394,10 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     const records = await this.listCleanup(input);
     const results: ArtifactCleanupResult[] = [];
     for (const record of records) {
-      if (record.retryAt === null || record.retryAt.getTime() > now.getTime()) {
+      if (
+        record.cleanupState !== "STAGING" &&
+        (record.retryAt === null || record.retryAt.getTime() > now.getTime())
+      ) {
         continue;
       }
       const result = await this.retryCleanup({
