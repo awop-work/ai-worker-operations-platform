@@ -1,6 +1,6 @@
 # AWOP-09-08-R10: PR #89 body write前のdurable staging ownership
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：5人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
