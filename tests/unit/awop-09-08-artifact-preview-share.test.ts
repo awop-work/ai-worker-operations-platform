@@ -23,6 +23,7 @@ import {
   ARTIFACT_PREVIEW_SHARE_ARTIFACT_KINDS,
   ArtifactPreviewShareBoundary,
   ArtifactPreviewShareError,
+  type ArtifactPreviewShareScanInput,
   type ArtifactPreviewSelectionInput,
   type ArtifactPreviewShareTransportInput,
 } from "@/src/local-runner/artifact-preview-share.js";
@@ -45,7 +46,6 @@ function selection(
     createdByUserId: "user-a",
     restoreGeneration: 0,
     createdAt,
-    scanStatus: "PASSED",
     publicationScope: "PROJECT_READERS",
     ...overrides,
   };
@@ -86,6 +86,20 @@ class RecordingTransport {
   async send(input: ArtifactPreviewShareTransportInput): Promise<unknown> {
     this.requests.push(input);
     return Object.freeze({ accepted: true });
+  }
+}
+
+class RecordingScanner {
+  readonly requests: ArtifactPreviewShareScanInput[] = [];
+  response?: (input: ArtifactPreviewShareScanInput) => unknown;
+
+  async scan(input: ArtifactPreviewShareScanInput): Promise<unknown> {
+    this.requests.push(input);
+    return this.response?.(input) ?? {
+      status: "PASSED",
+      contentDigest: input.contentDigest,
+      metadataDigest: input.metadataDigest,
+    };
   }
 }
 
@@ -206,9 +220,22 @@ test("Preview rejects raw and automatic collection fields", () => {
   }
 });
 
+test("Preview rejects caller-supplied scan status as an unknown field", () => {
+  const boundary = new ArtifactPreviewShareBoundary({
+    transport: new RecordingTransport(),
+  });
+  assert.throws(
+    () => boundary.preview(selection({ scanStatus: "PASSED" })),
+    (error: unknown) =>
+      error instanceof ArtifactPreviewShareError &&
+      error.code === "ARTIFACT_PREVIEW_SHARE_INPUT_INVALID",
+  );
+});
+
 test("Preview does not send before literal confirmation", async () => {
   const transport = new RecordingTransport();
-  const boundary = new ArtifactPreviewShareBoundary({ transport });
+  const scanner = new RecordingScanner();
+  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
   const preview = boundary.preview(selection());
 
   await assert.rejects(
@@ -217,8 +244,10 @@ test("Preview does not send before literal confirmation", async () => {
       error instanceof ArtifactPreviewShareError &&
       error.code === "ARTIFACT_PREVIEW_SHARE_CONFIRMATION_REQUIRED",
   );
+  assert.equal(scanner.requests.length, 0);
   assert.equal(transport.requests.length, 0);
   await boundary.confirm(preview.previewId);
+  assert.equal(scanner.requests.length, 1);
   assert.equal(transport.requests.length, 1);
   assert.equal(transport.requests[0]?.confirmed, true);
   assert.notEqual(transport.requests[0]?.body, preview.body);
@@ -231,6 +260,7 @@ test("Preview does not send before literal confirmation", async () => {
 });
 
 test("Concurrent confirmations share at most once", async () => {
+  const scanner = new RecordingScanner();
   let release: (() => void) | undefined;
   const transport = {
     requests: [] as ArtifactPreviewShareTransportInput[],
@@ -241,7 +271,7 @@ test("Concurrent confirmations share at most once", async () => {
       });
     },
   };
-  const boundary = new ArtifactPreviewShareBoundary({ transport });
+  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
   const preview = boundary.preview(selection());
   const first = boundary.confirm(preview.previewId);
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -256,16 +286,111 @@ test("Concurrent confirmations share at most once", async () => {
   await first;
 });
 
-test("Preview is fail-closed at confirmation until local scan passes", async () => {
+test("Preview is fail-closed at confirmation when the Scanner Port is unavailable", async () => {
   const transport = new RecordingTransport();
   const boundary = new ArtifactPreviewShareBoundary({ transport });
-  const preview = boundary.preview(selection({ scanStatus: "UNSCANNED" }));
+  const preview = boundary.preview(selection());
   await assert.rejects(
     () => boundary.confirm(preview.previewId),
     (error: unknown) =>
       error instanceof ArtifactPreviewShareError &&
       error.code === "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
   );
+  assert.equal(transport.requests.length, 0);
+});
+
+test("Scanner receipt is bound to the exact body and send metadata", async () => {
+  const transport = new RecordingTransport();
+  const scanner = new RecordingScanner();
+  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
+  const preview = boundary.preview(selection({ content: "selected excerpt" }));
+
+  await boundary.confirm(preview.previewId);
+
+  const scanRequest = scanner.requests[0];
+  const transportRequest = transport.requests[0];
+  assert.ok(scanRequest);
+  assert.ok(transportRequest);
+  assert.deepEqual(scanRequest.body, transportRequest.body);
+  assert.equal(scanRequest.contentDigest, transportRequest.contentDigest);
+  assert.equal(scanRequest.projectId, transportRequest.projectId);
+  assert.equal(scanRequest.taskId, transportRequest.taskId);
+  assert.equal(scanRequest.artifactKind, transportRequest.artifactKind);
+  assert.equal(scanRequest.mediaType, transportRequest.mediaType);
+  assert.equal(scanRequest.confirmed, true);
+  assert.equal(transportRequest.scanStatus, "PASSED");
+  assert.equal("scanStatus" in preview, false);
+});
+
+test("A stale Scanner receipt cannot authorize a changed body or metadata", async () => {
+  const transport = new RecordingTransport();
+  const scanner = new RecordingScanner();
+  let firstReceipt: unknown;
+  scanner.response = (input) => {
+    if (firstReceipt === undefined) {
+      firstReceipt = {
+        status: "PASSED",
+        contentDigest: input.contentDigest,
+        metadataDigest: input.metadataDigest,
+      };
+    }
+    return firstReceipt;
+  };
+  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
+
+  const first = boundary.preview(selection({ content: "first body" }));
+  await boundary.confirm(first.previewId);
+  const second = boundary.preview(
+    selection({ content: "second body", mediaType: "text/markdown" }),
+  );
+  await assert.rejects(
+    () => boundary.confirm(second.previewId),
+    (error: unknown) =>
+      error instanceof ArtifactPreviewShareError &&
+      error.code === "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
+  );
+  assert.equal(scanner.requests.length, 2);
+  assert.equal(transport.requests.length, 1);
+});
+
+test("Scanner detection, failure, invalid response, and exception never reach transport", async () => {
+  const transport = new RecordingTransport();
+  const scanner = new RecordingScanner();
+  const outcomes: readonly unknown[] = [
+    (input: ArtifactPreviewShareScanInput) => ({
+      status: "DETECTED",
+      contentDigest: input.contentDigest,
+      metadataDigest: input.metadataDigest,
+    }),
+    (input: ArtifactPreviewShareScanInput) => ({
+      status: "FAILED",
+      contentDigest: input.contentDigest,
+      metadataDigest: input.metadataDigest,
+    }),
+    () => ({ status: "PASSED" }),
+    () => {
+      throw new Error("scanner fixture failure");
+    },
+  ];
+  let outcomeIndex = 0;
+  scanner.response = (input) => {
+    const outcome = outcomes[outcomeIndex++];
+    if (typeof outcome === "function") {
+      return outcome(input);
+    }
+    return outcome;
+  };
+  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
+
+  for (const body of ["detected", "failed", "invalid", "exception"]) {
+    const preview = boundary.preview(selection({ content: body }));
+    await assert.rejects(
+      () => boundary.confirm(preview.previewId),
+      (error: unknown) =>
+        error instanceof ArtifactPreviewShareError &&
+        error.code === "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
+    );
+  }
   assert.equal(transport.requests.length, 0);
 });
 

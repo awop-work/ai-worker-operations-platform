@@ -1,6 +1,6 @@
 # AWOP-09-08-R1: PR #89 Artifact共有のSecret scan信頼境界
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PR #89レビュー追補）
 - 種別：受け入れレビュー追補
@@ -37,29 +37,29 @@ Control Server、Artifact Repository、Prisma Schema／Migration、Scanner実装
 
 ## 対象
 
-- [ ] `ArtifactPreviewSelectionInput`からcaller指定の`scanStatus`を除去する
-- [ ] 共有確定時のexact bodyと送信Metadataを必須Scanner Portへ渡す
-- [ ] Scanner成功をbody／metadata digestへ結合し、対象変更後の旧結果を再利用しない
-- [ ] 未検査、検出、検査失敗、digest不一致、Port未接続ではTransportを呼ばない
-- [ ] 検査器本体と隔離／伏字／QueueはAWOP-09-09へ残し、未実装を`PASSED`で代用しない
+- [x] `ArtifactPreviewSelectionInput`からcaller指定の`scanStatus`を除去する
+- [x] 共有確定時のexact bodyと送信Metadataを必須Scanner Portへ渡す
+- [x] Scanner成功をbody／metadata digestへ結合し、対象変更後の旧結果を再利用しない
+- [x] 未検査、検出、検査失敗、digest不一致、Port未接続ではTransportを呼ばない
+- [x] 検査器本体と隔離／伏字／QueueはAWOP-09-09へ残し、未実装を`PASSED`で代用しない
 
 ## 受け入れ条件
 
-- [ ] callerが入力へ`scanStatus`を追加しても未知fieldとして拒否され、共有成功を自己申告できない
-- [ ] Local Runner境界が送信直前にexact body／metadataをScanner Portへ渡し、同じ内容の成功だけをTransportへ送る
-- [ ] bodyまたは送信Metadata変更後の旧scan結果は拒否される
-- [ ] Scannerの検出／失敗／例外／不正応答／未接続ではControl Server送信が0回である
-- [ ] 明示confirmation前の未送信と、確認後の正常共有を維持する
-- [ ] 対象Unit／Integration、Runner／Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] callerが入力へ`scanStatus`を追加しても未知fieldとして拒否され、共有成功を自己申告できない
+- [x] Local Runner境界が送信直前にexact body／metadataをScanner Portへ渡し、同じ内容の成功だけをTransportへ送る
+- [x] bodyまたは送信Metadata変更後の旧scan結果は拒否される
+- [x] Scannerの検出／失敗／例外／不正応答／未接続ではControl Server送信が0回である
+- [x] 明示confirmation前の未送信と、確認後の正常共有を維持する
+- [x] 対象Unit／Integration、Runner／Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-secret-scan-boundary.test.ts`
-- [ ] 自己申告、本文変更後receipt再利用、Scanner異常の否定Test
-- [ ] `npm run typecheck:runner`
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-secret-scan-boundary.test.ts`
+- [x] 自己申告、本文変更後receipt再利用、Scanner異常の否定Test
+- [x] `npm run typecheck:runner`
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 

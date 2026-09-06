@@ -41,7 +41,6 @@ export type ArtifactPreviewShareField =
   | "createdByUserId"
   | "restoreGeneration"
   | "createdAt"
-  | "scanStatus"
   | "publicationScope"
   | "previewId";
 
@@ -113,8 +112,6 @@ export type ArtifactPreviewSelectionInput = Readonly<{
   createdByUserId: unknown;
   restoreGeneration?: unknown;
   createdAt?: unknown;
-  /** Missing status is previewable but cannot pass the share gate. */
-  scanStatus?: unknown;
   publicationScope?: unknown;
 }>;
 
@@ -123,7 +120,7 @@ export type ArtifactPreview = Readonly<{
   projectId: ProjectId;
   artifactId: ArtifactId;
   taskId: TaskId;
-  executionId: ExecutionId | undefined;
+  executionId?: ExecutionId;
   artifactKind: ArtifactPreviewShareArtifactKind;
   mediaType: string;
   body: Uint8Array;
@@ -133,7 +130,6 @@ export type ArtifactPreview = Readonly<{
   createdByUserId: string;
   restoreGeneration: RestoreGeneration;
   createdAt: Date;
-  scanStatus: ArtifactPreviewShareScanStatus;
   publicationScope: ArtifactPreviewSharePublicationScope;
   confirmed: false;
 }>;
@@ -158,6 +154,48 @@ export type ArtifactPreviewShareTransportInput = Readonly<{
   confirmed: true;
 }>;
 
+/** Exact body and send metadata handed to the required Local Runner scanner. */
+export type ArtifactPreviewShareScanInput = Readonly<{
+  previewId: string;
+  projectId: ProjectId;
+  artifactId: ArtifactId;
+  taskId: TaskId;
+  executionId?: ExecutionId;
+  artifactKind: ArtifactPreviewShareArtifactKind;
+  mediaType: string;
+  body: Uint8Array;
+  byteSize: number;
+  contentDigest: PayloadDigest;
+  createdByUserId: string;
+  restoreGeneration: RestoreGeneration;
+  createdAt: Date;
+  publicationScope: ArtifactPreviewSharePublicationScope;
+  confirmed: true;
+  metadataDigest: PayloadDigest;
+}>;
+
+/** Scanner success is a proof of the exact body and metadata, not a free-standing status. */
+export type ArtifactPreviewShareScanReceipt = Readonly<{
+  status: ArtifactPreviewShareScanStatus;
+  contentDigest: PayloadDigest;
+  metadataDigest: PayloadDigest;
+}> | Readonly<{
+  scanStatus: ArtifactPreviewShareScanStatus;
+  contentDigest: PayloadDigest;
+  metadataDigest: PayloadDigest;
+}>;
+
+export interface ArtifactPreviewShareScannerPort {
+  scan(input: ArtifactPreviewShareScanInput): Promise<unknown>;
+}
+
+/** Narrow structural adapter for the future AWOP-09-09 scanner implementation. */
+export type ArtifactPreviewShareScannerAdapter = Readonly<{
+  scan?: (
+    input: ArtifactPreviewShareScanInput,
+  ) => unknown | PromiseLike<unknown>;
+}>;
+
 export interface ArtifactPreviewShareTransport {
   send(input: ArtifactPreviewShareTransportInput): Promise<unknown>;
 }
@@ -174,6 +212,8 @@ export type ArtifactPreviewShareTransportAdapter = Readonly<{
 
 export type ArtifactPreviewShareOptions = Readonly<{
   transport: unknown;
+  /** Missing or invalid scanner configuration remains fail-closed at confirmation. */
+  scanner?: unknown;
   now?: () => Date;
 }>;
 
@@ -186,7 +226,7 @@ type PreparedSelection = Readonly<{
   projectId: ProjectId;
   artifactId: ArtifactId;
   taskId: TaskId;
-  executionId: ExecutionId | undefined;
+  executionId?: ExecutionId;
   artifactKind: ArtifactPreviewShareArtifactKind;
   mediaType: string;
   body: Uint8Array;
@@ -195,7 +235,6 @@ type PreparedSelection = Readonly<{
   createdByUserId: string;
   restoreGeneration: RestoreGeneration;
   createdAt: Date;
-  scanStatus: ArtifactPreviewShareScanStatus;
   publicationScope: ArtifactPreviewSharePublicationScope;
 }>;
 
@@ -217,7 +256,6 @@ const SELECTION_FIELDS = new Set([
   "createdByUserId",
   "restoreGeneration",
   "createdAt",
-  "scanStatus",
   "publicationScope",
 ]);
 
@@ -369,19 +407,6 @@ function parseKind(value: unknown): ArtifactPreviewShareArtifactKind {
   return value as ArtifactPreviewShareArtifactKind;
 }
 
-function parseScanStatus(value: unknown): ArtifactPreviewShareScanStatus {
-  if (
-    value === "UNSCANNED" ||
-    value === "PASSED" ||
-    value === "DETECTED" ||
-    value === "FAILED" ||
-    value === "QUARANTINED"
-  ) {
-    return value;
-  }
-  return fail("ARTIFACT_PREVIEW_SHARE_INPUT_INVALID", "scanStatus");
-}
-
 function parsePublicationScope(
   value: unknown,
 ): ArtifactPreviewSharePublicationScope {
@@ -424,6 +449,179 @@ function digestBody(body: Uint8Array): PayloadDigest {
     );
   } catch {
     return fail("ARTIFACT_PREVIEW_SHARE_INPUT_INVALID", "body");
+  }
+}
+
+type ArtifactPreviewShareScanMetadata = Readonly<{
+  previewId: string;
+  projectId: ProjectId;
+  artifactId: ArtifactId;
+  taskId: TaskId;
+  executionId?: ExecutionId;
+  artifactKind: ArtifactPreviewShareArtifactKind;
+  mediaType: string;
+  byteSize: number;
+  contentDigest: PayloadDigest;
+  createdByUserId: string;
+  restoreGeneration: RestoreGeneration;
+  createdAt: Date;
+  publicationScope: ArtifactPreviewSharePublicationScope;
+  confirmed: true;
+}>;
+
+function scanMetadataFrom(
+  preview: ArtifactPreview,
+  contentDigest: PayloadDigest,
+): ArtifactPreviewShareScanMetadata {
+  return Object.freeze({
+    previewId: preview.previewId,
+    projectId: preview.projectId,
+    artifactId: preview.artifactId,
+    taskId: preview.taskId,
+    ...(preview.executionId === undefined
+      ? {}
+      : { executionId: preview.executionId }),
+    artifactKind: preview.artifactKind,
+    mediaType: preview.mediaType,
+    byteSize: preview.body.byteLength,
+    contentDigest,
+    createdByUserId: preview.createdByUserId,
+    restoreGeneration: preview.restoreGeneration,
+    createdAt: cloneDate(preview.createdAt),
+    publicationScope: preview.publicationScope,
+    confirmed: true,
+  });
+}
+
+function serializeScanMetadata(
+  metadata: ArtifactPreviewShareScanMetadata,
+): string {
+  return JSON.stringify([
+    "artifact-preview-share-scan-metadata-v1",
+    metadata.previewId,
+    metadata.projectId,
+    metadata.artifactId,
+    metadata.taskId,
+    metadata.executionId ?? null,
+    metadata.artifactKind,
+    metadata.mediaType,
+    metadata.byteSize,
+    metadata.contentDigest,
+    metadata.createdByUserId,
+    metadata.restoreGeneration,
+    metadata.createdAt.toISOString(),
+    metadata.publicationScope,
+    metadata.confirmed,
+  ]);
+}
+
+function digestScanMetadata(
+  metadata: ArtifactPreviewShareScanMetadata,
+): PayloadDigest {
+  try {
+    return parsePayloadDigest(
+      `sha256:${createHash("sha256")
+        .update(serializeScanMetadata(metadata))
+        .digest("hex")}`,
+    );
+  } catch {
+    return fail("ARTIFACT_PREVIEW_SHARE_INPUT_INVALID");
+  }
+}
+
+function toScanInput(
+  preview: ArtifactPreview,
+): ArtifactPreviewShareScanInput {
+  const body = new Uint8Array(preview.body);
+  if (preview.byteSize !== body.byteLength) {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+  const contentDigest = digestBody(body);
+  if (contentDigest !== preview.contentDigest) {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+  const metadata = scanMetadataFrom(preview, contentDigest);
+  return Object.freeze({
+    ...metadata,
+    body,
+    metadataDigest: digestScanMetadata(metadata),
+  });
+}
+
+function parseScannerStatus(value: unknown): ArtifactPreviewShareScanStatus {
+  if (
+    value === "UNSCANNED" ||
+    value === "PASSED" ||
+    value === "DETECTED" ||
+    value === "FAILED" ||
+    value === "QUARANTINED"
+  ) {
+    return value;
+  }
+  return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+}
+
+function parseScannerDigest(value: unknown): PayloadDigest {
+  try {
+    return parsePayloadDigest(value);
+  } catch {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+}
+
+function assertScanReceipt(
+  value: unknown,
+  expected: ArtifactPreviewShareScanInput,
+): void {
+  if (!isPlainRecord(value)) {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+
+  let status: ArtifactPreviewShareScanStatus;
+  try {
+    const hasStatus = hasOwn(value, "status");
+    const hasScanStatus = hasOwn(value, "scanStatus");
+    if (!hasStatus && !hasScanStatus) {
+      return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+    }
+    status = parseScannerStatus(
+      hasStatus ? readOwn(value, "status") : readOwn(value, "scanStatus"),
+    );
+    if (
+      hasStatus &&
+      hasScanStatus &&
+      parseScannerStatus(readOwn(value, "scanStatus")) !== status
+    ) {
+      return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+    }
+  } catch {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+  if (status !== "PASSED") {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+
+  let contentDigest: PayloadDigest;
+  let metadataDigest: PayloadDigest;
+  try {
+    contentDigest = parseScannerDigest(
+      hasOwn(value, "contentDigest")
+        ? readOwn(value, "contentDigest")
+        : undefined,
+    );
+    metadataDigest = parseScannerDigest(
+      hasOwn(value, "metadataDigest")
+        ? readOwn(value, "metadataDigest")
+        : undefined,
+    );
+  } catch {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+  }
+  if (
+    contentDigest !== expected.contentDigest ||
+    metadataDigest !== expected.metadataDigest
+  ) {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
   }
 }
 
@@ -528,10 +726,6 @@ function prepareSelection(
     createdAt = parseDate(rawCreatedAt, "createdAt");
   }
 
-  const rawScanStatus = optional(value, "scanStatus");
-  const scanStatus = parseScanStatus(
-    rawScanStatus === undefined ? "UNSCANNED" : rawScanStatus,
-  );
   const rawPublicationScope = optional(value, "publicationScope");
   const publicationScope = parsePublicationScope(
     rawPublicationScope === undefined
@@ -552,7 +746,6 @@ function prepareSelection(
     createdByUserId,
     restoreGeneration,
     createdAt,
-    scanStatus,
     publicationScope,
   });
 }
@@ -571,6 +764,21 @@ function assertTransport(value: unknown): ArtifactPreviewShareTransportAdapter {
     return fail("ARTIFACT_PREVIEW_SHARE_CONFIGURATION_INVALID");
   }
   return value as ArtifactPreviewShareTransportAdapter;
+}
+
+function readScannerAdapter(
+  value: unknown,
+): ArtifactPreviewShareScannerAdapter | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  try {
+    return typeof Reflect.get(value, "scan") === "function"
+      ? value as ArtifactPreviewShareScannerAdapter
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isClock(value: unknown): value is () => Date {
@@ -610,6 +818,37 @@ function readTransport(
   }
 }
 
+function readScanner(
+  scanner: ArtifactPreviewShareScannerAdapter | undefined,
+  input: ArtifactPreviewShareScanInput,
+): Promise<unknown> {
+  if (scanner === undefined) {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+  let operation: ArtifactPreviewShareScannerAdapter["scan"] | undefined;
+  try {
+    operation = scanner.scan;
+  } catch {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+  if (typeof operation !== "function") {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+  try {
+    return Promise.resolve(operation.call(scanner, input));
+  } catch {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+}
+
 function previewIdFrom(value: unknown): string {
   const candidate =
     typeof value === "string"
@@ -625,28 +864,33 @@ function previewIdFrom(value: unknown): string {
 
 function toTransportInput(
   preview: ArtifactPreview,
+  scanned: ArtifactPreviewShareScanInput,
 ): ArtifactPreviewShareTransportInput {
-  if (preview.scanStatus !== "PASSED") {
-    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED", "scanStatus");
+  const current = toScanInput(preview);
+  if (
+    current.contentDigest !== scanned.contentDigest ||
+    current.metadataDigest !== scanned.metadataDigest
+  ) {
+    return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
   }
   return Object.freeze({
-    previewId: preview.previewId,
-    projectId: preview.projectId,
-    artifactId: preview.artifactId,
-    taskId: preview.taskId,
-    ...(preview.executionId === undefined
+    previewId: current.previewId,
+    projectId: current.projectId,
+    artifactId: current.artifactId,
+    taskId: current.taskId,
+    ...(current.executionId === undefined
       ? {}
-      : { executionId: preview.executionId }),
-    artifactKind: preview.artifactKind,
-    mediaType: preview.mediaType,
-    body: new Uint8Array(preview.body),
-    byteSize: preview.byteSize,
-    contentDigest: preview.contentDigest,
-    createdByUserId: preview.createdByUserId,
-    restoreGeneration: preview.restoreGeneration,
-    createdAt: cloneDate(preview.createdAt),
+      : { executionId: current.executionId }),
+    artifactKind: current.artifactKind,
+    mediaType: current.mediaType,
+    body: new Uint8Array(current.body),
+    byteSize: current.byteSize,
+    contentDigest: current.contentDigest,
+    createdByUserId: current.createdByUserId,
+    restoreGeneration: current.restoreGeneration,
+    createdAt: cloneDate(current.createdAt),
     scanStatus: "PASSED",
-    publicationScope: preview.publicationScope,
+    publicationScope: current.publicationScope,
     confirmed: true,
   });
 }
@@ -655,6 +899,7 @@ function toTransportInput(
 export class ArtifactPreviewShareBoundary {
   // The constructor fails closed before either field can be observed.
   private readonly transport!: ArtifactPreviewShareTransportAdapter;
+  private readonly scanner: ArtifactPreviewShareScannerAdapter | undefined;
   private readonly now!: () => Date;
   private readonly previews = new Map<string, StoredPreview>();
 
@@ -663,14 +908,17 @@ export class ArtifactPreviewShareBoundary {
       return fail("ARTIFACT_PREVIEW_SHARE_CONFIGURATION_INVALID");
     }
     let rawTransport: unknown;
+    let rawScanner: unknown;
     let rawClock: unknown;
     try {
       rawTransport = Reflect.get(options, "transport");
+      rawScanner = Reflect.get(options, "scanner");
       rawClock = Reflect.get(options, "now");
     } catch {
       return fail("ARTIFACT_PREVIEW_SHARE_CONFIGURATION_INVALID");
     }
     this.transport = assertTransport(rawTransport);
+    this.scanner = readScannerAdapter(rawScanner);
     const clock = rawClock ?? (() => new Date());
     if (!isClock(clock)) {
       return fail("ARTIFACT_PREVIEW_SHARE_CONFIGURATION_INVALID");
@@ -698,7 +946,6 @@ export class ArtifactPreviewShareBoundary {
       createdByUserId: prepared.createdByUserId,
       restoreGeneration: prepared.restoreGeneration,
       createdAt: cloneDate(prepared.createdAt),
-      scanStatus: prepared.scanStatus,
       publicationScope: prepared.publicationScope,
       confirmed: false,
     });
@@ -728,26 +975,38 @@ export class ArtifactPreviewShareBoundary {
     if (stored.sent || stored.sending) {
       return fail("ARTIFACT_PREVIEW_SHARE_ALREADY_SENT", "previewId");
     }
-    if (stored.preview.scanStatus !== "PASSED") {
-      return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED", "scanStatus");
-    }
 
     this.previews.set(previewId, Object.freeze({ ...stored, sending: true }));
+    let scanInput: ArtifactPreviewShareScanInput;
+    try {
+      scanInput = toScanInput(stored.preview);
+      const scanResult = await readScanner(this.scanner, scanInput);
+      assertScanReceipt(scanResult, scanInput);
+    } catch (error: unknown) {
+      this.previews.set(
+        previewId,
+        Object.freeze({ ...stored, sending: false }),
+      );
+      if (error instanceof ArtifactPreviewShareError) {
+        throw error;
+      }
+      throw new ArtifactPreviewShareError(
+        "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
+      );
+    }
+
     let response: unknown;
     try {
       response = await readTransport(
         this.transport,
-        toTransportInput(stored.preview),
+        toTransportInput(stored.preview, scanInput),
       );
     } catch (error: unknown) {
       this.previews.set(
         previewId,
         Object.freeze({ ...stored, sending: false }),
       );
-      if (
-        error instanceof ArtifactPreviewShareError &&
-        error.code === "ARTIFACT_PREVIEW_SHARE_CONFIGURATION_INVALID"
-      ) {
+      if (error instanceof ArtifactPreviewShareError) {
         throw error;
       }
       throw new ArtifactPreviewShareError(

@@ -56,7 +56,7 @@
 | --- | ---: | --- | --- |
 | [AWOP-09-08-C0](./AWOP-09-08-C0-artifact-storage-contract.md) | 5 | AWOP-01-03、AWOP-02-07-D0、B-04 | DONE |
 | [AWOP-09-08-C1](./AWOP-09-08-C1-manual-preview-share.md) | 5 | C0、B-04 | DONE |
-| [AWOP-09-08-R1](./AWOP-09-08-R1-pr89-secret-scan-boundary.md) | 3（レビュー追補） | C1、AWOP-05-05 | READY |
+| [AWOP-09-08-R1](./AWOP-09-08-R1-pr89-secret-scan-boundary.md) | 3（レビュー追補） | C1、AWOP-05-05 | DONE |
 | [AWOP-09-08-R2](./AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5（レビュー追補） | C0、AWOP-09-10-C0、B-04 | READY |
 | [AWOP-09-08-R3](./AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2（レビュー追補） | R2、AWOP-09-10-C0 | TODO |
 
