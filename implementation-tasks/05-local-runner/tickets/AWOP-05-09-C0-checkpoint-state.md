@@ -43,4 +43,11 @@ Task再開に必要なCheckpointをversion・checksum付きでatomicに保存し
 
 ## Coordinator Review
 
-Report、Summary、実差分を突合し、CheckpointのIdentity／Git状態／Command／次作業保存、version／checksum、atomic temporary fileとrename、partial storage／checksum不一致のWAITING候補分類が本TicketのWrite Scope内で実装されていることを確認した。専用Unit Test 9/9、`npm run typecheck:runner`、対象ESLint、`git diff --check`が成功している。Repository全体回帰と後続C1〜C3とのcompositionはIntegration Gate／PR CIへ委譲する。
+- Worker-2のattempt-3 `completed` Reportを`_collect`し、実差分が`src/local-runner/checkpoint.ts`と専用Unit TestだけでWrite Scope内にあること、SummaryとValidation結果を確認した。
+- 専用Unit Test 9件、`npm run typecheck:runner`、対象2ファイルのESLint、`git diff --check`が成功していることを確認した。
+- Checkpointは必須のTask／Execution／Runner／Session Identity、Contract／Evidence／Git／Command状態、要約・判断・次作業をversion付きで保持し、SHA-256 checksum不一致と不正StorageをWAITING候補へ分類する。temporary fileからrenameするatomic保存で既存Checkpointを保持する。
+- 未解決Blockerなし。fsync相当の電断耐久性、後続C1〜C3とのComposition、実filesystem障害注入は後続Integration／障害試験へdeferし、本TicketのACを阻害しない。
+
+## Coordinator再確認記録（2026-09-06）
+
+C0のcompleted Summaryは保持するが、Result Commitが未Commitであり、再開前main（`4059a13`）に本TicketのWrite Scopeである`src/local-runner/checkpoint.ts`と`tests/unit/awop-05-09-checkpoint-state.test.ts`が存在しないことを確認した。したがって、過去のDONE記録だけでは現SnapshotのACと実差分を証明できず、C0をBACKLOGへ戻して再実装・再検証する。旧Summaryは履歴として参照し、今回の受入は新しい実差分と局所Validationで行う。
