@@ -37,10 +37,10 @@ Local Runner Preview、Secret Scanner、Artifact encryption／Quota、Audit Stor
 - Group：AWOP-09-08
 - Integration target：`main`
 - Group Branch／PR Head Branch：`awop-09-08-artifact-storage`
-- Base Snapshot：PR #89 Head `47579b9f023a91236138c1e6009ad2e1ab25cae3`
+- Base Snapshot：R1受入後のPR #89 Head `5e22283cf7aac84b1e1c2104dcc7073e05e7c994`
 - 要件確認：節16.1／16.3とB-04はbody state、削除日時、削除理由、60日予定化、90日再確認削除、参照復活解除、失敗時本体保持、翌日再試行、削除後Metadata保持を要求する。
 - 実差分確認：現行中間stateは返却値だけでDB rowが`ATTACHED`のまま、retry時刻／理由はcaller入力である。Volume削除後のDB失敗では本体が消えてMetadataが`ATTACHED`に残る。
-- 競合確認：R1の製品Write ScopeはLocal Runner、R2はControl Server／Prismaで重複しない。R3は本Ticket受入後に同じIngressへ追随する。
+- 競合確認：R1は`5e22283`で受入済み。R1が変更したUnit Testへの追随を含め、現在ActiveなTicketとのWrite Scope重複はない。R3は本Ticket受入後に同じIngressへ追随する。
 - 外部操作：GitHub PR #89のレビュー確認と修正Headのpushは利用者が明示的に依頼済み。Workerは外部操作せず、Coordinatorが最終Snapshot確認後にpushする。
 
 ## 対象
