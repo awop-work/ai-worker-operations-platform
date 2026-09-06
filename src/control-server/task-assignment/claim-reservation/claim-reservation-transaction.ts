@@ -164,8 +164,24 @@ function prismaErrorCode(value: unknown): unknown {
   }
 }
 
+function prismaErrorMetaCode(value: unknown): unknown {
+  if (prismaErrorCode(value) !== "P2010") return undefined;
+  if (typeof value !== "object" || value === null) return undefined;
+  try {
+    const meta = Reflect.get(value, "meta");
+    if (typeof meta !== "object" || meta === null) return undefined;
+    return Reflect.get(meta, "code");
+  } catch {
+    return undefined;
+  }
+}
+
 function isTransactionConflict(value: unknown): boolean {
-  return prismaErrorCode(value) === "P2034";
+  const code = prismaErrorCode(value);
+  if (code === "P2034") return true;
+  if (code !== "P2010") return false;
+  const databaseCode = prismaErrorMetaCode(value);
+  return databaseCode === "40001" || databaseCode === "40P01";
 }
 
 function opaque(value: unknown, field: string): string {
@@ -418,7 +434,10 @@ async function lockReceiptBoundary(
   transaction: Prisma.TransactionClient,
   input: PreparedInput,
 ): Promise<void> {
-  await transaction.$queryRaw(Prisma.sql`SELECT "project_id" FROM "projects" WHERE "project_id" = ${input.projectId} FOR UPDATE`);
+  // The Task row is the receipt serialization boundary. Locking its Project
+  // parent as well would block a concurrent assignment or permission update
+  // through the foreign-key check, preventing the eligibility recheck from
+  // observing a post-start change.
   await transaction.$queryRaw(Prisma.sql`SELECT "task_id" FROM "tasks" WHERE "project_id" = ${input.projectId} AND "task_id" = ${input.taskId} FOR UPDATE`);
   await transaction.$queryRaw(Prisma.sql`SELECT "queue_entry_id" FROM "task_queue_entries" WHERE "project_id" = ${input.projectId} AND "task_id" = ${input.taskId} FOR UPDATE`);
   await transaction.$queryRaw(Prisma.sql`SELECT "repository_id" FROM "repositories" WHERE "project_id" = ${input.projectId} AND "repository_id" = ${input.repositoryId} FOR UPDATE`);
@@ -692,6 +711,9 @@ export async function claimTaskInTransaction(
     } catch (error: unknown) {
       if (isTransactionConflict(error) && attempt < MAX_TRANSACTION_ATTEMPTS) {
         continue;
+      }
+      if (isTransactionConflict(error)) {
+        throw new ClaimReservationError(CLAIM_RESERVATION_VERSION_CONFLICT_CODE);
       }
       if (error instanceof ClaimReservationError) throw error;
       if (prismaErrorCode(error) === "P2002") {

@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { PrismaClient } from "@prisma/client";
+
+import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  claimTaskInTransaction,
+  CLAIM_RESERVATION_PERSISTENCE_CODE,
+  CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
+  type ClaimReservationInput,
+} from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
+import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
+import {
+  selectRunnerForTaskReceipt,
+  type RunnerSelectionBinding,
+} from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
+
+const projectId = "c1-fault-project";
+const taskId = "c1-fault-task";
+const repositoryId = "c1-fault-repository";
+const runnerId = "c1-fault-runner";
+const runnerSessionId = "c1-fault-session";
+const actorUserId = "c1-fault-user";
+const restoreGeneration = 1;
+
+function eligibility(): unknown {
+  const inputVersion = {
+    membership: 0,
+    permission: 0,
+    task: 0,
+    taskGroup: null,
+    dependencies: 0,
+    conflictDecision: 0,
+    map: 0,
+    queue: 0,
+    runner: 0,
+    runnerSession: 0,
+    restoreGeneration,
+    binding: 0,
+    adapter: 0,
+    executionLimits: 0,
+    executionSlots: 0,
+  };
+  const decision = {
+    schemaVersion: 1,
+    conflictDecisionId: "c1-fault-decision",
+    projectId,
+    result: "NO_CONFLICT" as const,
+    reason: "No conflict",
+    releaseCondition: "none",
+    evidence: {},
+    conflictingTaskIds: [],
+    targetNodeIds: [],
+    decidedBy: actorUserId,
+    decidedAt: new Date("2026-09-07T00:00:00.000Z"),
+    inputSnapshotId: "c1-fault-snapshot",
+    inputSnapshotHash: "c1-fault-snapshot-hash",
+    version: 0,
+  };
+  return {
+    projectId,
+    actorUserId,
+    inputVersion,
+    task: { projectId, taskId, displayState: "READY", assigneeUserId: actorUserId, taskGroupId: null, version: 0 },
+    membership: { projectId, userId: actorUserId, roleKey: "MEMBER", status: "ACTIVE", leftAt: null, version: 0 },
+    permission: { projectId, roleKey: "MEMBER", operationKey: "TASK_RECEIVE", enabled: true, version: 0 },
+    dependencies: [],
+    taskGroup: null,
+    conflict: {
+      eligible: true,
+      state: "ELIGIBLE",
+      reasonCode: "NO_CONFLICT",
+      requiresReevaluation: false,
+      decision,
+      decisionResult: "NO_CONFLICT",
+      conflictDecisionId: decision.conflictDecisionId,
+      decisionVersion: 0,
+      inputSnapshotId: decision.inputSnapshotId,
+      inputSnapshotHash: decision.inputSnapshotHash,
+      targetNodeIds: [],
+      reason: decision.reason,
+      releaseCondition: decision.releaseCondition,
+    },
+    map: { mapVersionId: "c1-fault-map", projectId, repositoryId, versionNumber: 1, mapKind: "IMPACT", status: "CURRENT", version: 0 },
+    queue: { projectId, taskId, status: "QUEUED", queueSequence: 1, queuePosition: 0, eligibleAtReached: true, isNext: true, version: 0 },
+    repositoryId,
+    runner: {
+      runnerId,
+      ownerUserId: actorUserId,
+      availability: { runnerId, status: "AVAILABLE", version: 0, taskReceiptAllowed: true },
+      session: { runnerId, sessionId: runnerSessionId, restoreGeneration, active: true, version: 0 },
+      binding: { projectId, repositoryId, runnerId, ownerUserId: actorUserId, status: "ALLOWED", repositoryStatus: "ACTIVE", runnerStatus: "AVAILABLE", runnerBindingStatus: "ACTIVE", version: 0 },
+      adapter: { projectId, repositoryId, runnerId, available: true, version: 0 },
+      executionLimits: { allowed: true, maxConcurrentExecutions: 1, version: 0 },
+      executionSlots: { capacity: 1, inUse: 0, version: 0 },
+    },
+  };
+}
+
+function input(): ClaimReservationInput {
+  const selection = selectRunnerForTaskReceipt([eligibility() as EligibilityInput]);
+  if (selection.outcome !== "SELECTED") throw new Error("the fixture must select a Runner");
+  const binding: RunnerSelectionBinding = selection.binding;
+  return {
+    projectContext: createProjectContext(projectId),
+    actorUserId,
+    runnerSelectionBinding: binding,
+    claimId: "c1-fault-claim",
+    leaseId: "c1-fault-lease",
+    changeReservationId: "c1-fault-reservation",
+    executionId: "c1-fault-execution",
+    contractVersionId: "c1-fault-contract",
+    attemptNumber: 1,
+    reservationKind: "WRITE",
+    range: [{ path: "src/c1-fault.ts" }],
+    baseCommitSha: "c1-fault-base",
+    command: {
+      commandId: "c1-fault-command",
+      operationId: "c1-fault-operation",
+      commandKind: "START",
+      schemaVersion: 1,
+      payloadDigest: `sha256:${"f".repeat(64)}`,
+      safeParameters: { taskId },
+      sequence: 0,
+    },
+  };
+}
+
+function errorCode(error: unknown): unknown {
+  return error instanceof Error ? Reflect.get(error, "code") : undefined;
+}
+
+function clientThatFailsBeforeCommit(failure: unknown): { client: PrismaClient; calls: () => number } {
+  let calls = 0;
+  const client = {
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) => {
+      calls += 1;
+      return callback({ $queryRaw: async () => { throw failure; } });
+    },
+  } as unknown as PrismaClient;
+  return { client, calls: () => calls };
+}
+
+test("retries only serialization and deadlock failures, then reports a version conflict", async () => {
+  for (const failure of [
+    { code: "P2034" },
+    { code: "P2010", meta: { code: "40001" } },
+    { code: "P2010", meta: { code: "40P01" } },
+  ]) {
+    const { client, calls } = clientThatFailsBeforeCommit(failure);
+    await assert.rejects(
+      claimTaskInTransaction(client, input(), { readEligibility: async () => eligibility() }),
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
+    );
+    assert.equal(calls(), 3);
+  }
+});
+
+test("does not retry unrelated database errors or expose their details", async () => {
+  for (const failure of [
+    { code: "P2010", meta: { code: "23505", message: "private" } },
+    { code: "P2028", meta: { error: "connection closed" } },
+    new Error("commit response was lost"),
+  ]) {
+    const { client, calls } = clientThatFailsBeforeCommit(failure);
+    await assert.rejects(
+      claimTaskInTransaction(client, input(), { readEligibility: async () => eligibility() }),
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_PERSISTENCE_CODE &&
+        error instanceof Error &&
+        !error.message.includes("private") &&
+        !error.message.includes("connection closed") &&
+        !error.message.includes("response was lost"),
+    );
+    assert.equal(calls(), 1);
+  }
+});
