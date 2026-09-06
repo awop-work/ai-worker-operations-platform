@@ -30,7 +30,7 @@ Artifact Repository実装、Prisma Schema／Migration、Local Runner Preview／S
 - Group：AWOP-09-08
 - Integration target：`main`
 - Group Branch／PR Head Branch：`awop-09-08-artifact-storage`
-- Base Snapshot：R2受入後のGroup Headで確定する。
+- Base Snapshot：R2受入後のGroup Head `de6f0563b9cd0439ebef1fa0e5eecda7188f3ad5`
 - 依存Gate：R2の差分、Migration、専用DB Integration、AC、局所ValidationはCoordinator受入済み。R3は同じIngressへ後続で変更できる。
 - 外部操作：GitHub PR #89のレビュー確認と修正Headのpushは利用者が明示的に依頼済み。Workerは外部操作せず、Coordinatorが最終Snapshot確認後にpushする。
 
