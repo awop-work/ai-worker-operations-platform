@@ -52,6 +52,13 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-06-02-R1 | [Command必須／Reservation種別排他](./tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md) | 2 | C0、C1、C2 | DONE |
 
+### AWOP-06-03 PR #91 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-03-R1 | [Eligibility snapshot鮮度修正](./tickets/AWOP-06-03-R1-pr91-eligibility-snapshot-freshness.md) | 3 | C0、C1、AWOP-06-04-R1 | BACKLOG |
+| AWOP-06-03-R2 | [commit後応答喪失とoperation replay修正](./tickets/AWOP-06-03-R2-pr91-operation-replay.md) | 3 | C0、C1 | READY |
+
 ### AWOP-06-07 PR #88 Review修正 Follow-up
 
 | ID | チケット | 工数 | 依存 | 状態 |
