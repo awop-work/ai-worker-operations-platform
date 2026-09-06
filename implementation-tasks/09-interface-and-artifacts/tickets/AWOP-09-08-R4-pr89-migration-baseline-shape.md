@@ -1,6 +1,6 @@
 # AWOP-09-08-R4: PR #89 Migration baseline shape追随
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（PR #89 CI追補）
 - 種別：Integration Follow-up
@@ -35,25 +35,25 @@ Prisma model、Migration baseline検証器、Artifact Repository、Ingress、Tes
 
 ## 対象
 
-- [ ] lifecycle 6列を既存baseline検証器が個別列として解釈できるMigration SQLへ変更する
-- [ ] 列名、型、NULL許可、Data移行、制約、Indexの意味を変更しない
-- [ ] baseline検証器やPrisma modelへ回避用分岐を追加しない
+- [x] lifecycle 6列を既存baseline検証器が個別列として解釈できるMigration SQLへ変更する
+- [x] 列名、型、NULL許可、Data移行、制約、Indexの意味を変更しない
+- [x] baseline検証器やPrisma modelへ回避用分岐を追加しない
 
 ## 受け入れ条件
 
-- [ ] `artifact_metadata`のforward migration列が現行Prisma Schemaと一致する
-- [ ] Freshな専用PostgreSQL DBへ全Migrationを適用できる
-- [ ] legacy `DELETED` Data初期化とR2 lifecycle制約が維持される
-- [ ] 対象baseline Test、Repository maintenance typecheck、`db:validate`、対象Lint、`git diff --check`が成功する
+- [x] `artifact_metadata`のforward migration列が現行Prisma Schemaと一致する
+- [x] Freshな専用PostgreSQL DBへ全Migrationを適用できる
+- [x] legacy `DELETED` Data初期化とR2 lifecycle制約が維持される
+- [x] 対象baseline Test、Repository maintenance typecheck、`db:validate`、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run build:repository-maintenance`
-- [ ] `node --test dist/repository-maintenance/tests/integration/prisma-baseline.test.js`
-- [ ] `npm run typecheck:repository-maintenance`
-- [ ] `npm run db:validate`
-- [ ] 変更PathのESLintと`git diff --check`
-- [ ] Coordinator専用DB Gate：Fresh `awop_test`へのMigration replayとR2／R3対象DB Integration
+- [x] `npm run build:repository-maintenance`
+- [x] `node --test dist/repository-maintenance/tests/integration/prisma-baseline.test.js`
+- [x] `npm run typecheck:repository-maintenance`
+- [x] `npm run db:validate`
+- [x] 変更PathのESLintと`git diff --check`
+- [x] Coordinator専用DB Gate：Fresh `awop_test`へのMigration replayとR2／R3対象DB Integration
 
 ## 実装メモ
 

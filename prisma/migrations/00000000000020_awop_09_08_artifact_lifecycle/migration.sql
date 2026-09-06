@@ -3,11 +3,21 @@
 -- rows receive a safe, explicit migration marker because their historical
 -- deletion timestamp/reason was not stored by the previous schema.
 ALTER TABLE "artifact_metadata"
-  ADD COLUMN "reference_released_at" TIMESTAMPTZ(3),
-  ADD COLUMN "deletion_planned_at" TIMESTAMPTZ(3),
-  ADD COLUMN "last_attempt_at" TIMESTAMPTZ(3),
-  ADD COLUMN "retry_at" TIMESTAMPTZ(3),
-  ADD COLUMN "deleted_at" TIMESTAMPTZ(3),
+  ADD COLUMN "reference_released_at" TIMESTAMPTZ(3);
+
+ALTER TABLE "artifact_metadata"
+  ADD COLUMN "deletion_planned_at" TIMESTAMPTZ(3);
+
+ALTER TABLE "artifact_metadata"
+  ADD COLUMN "last_attempt_at" TIMESTAMPTZ(3);
+
+ALTER TABLE "artifact_metadata"
+  ADD COLUMN "retry_at" TIMESTAMPTZ(3);
+
+ALTER TABLE "artifact_metadata"
+  ADD COLUMN "deleted_at" TIMESTAMPTZ(3);
+
+ALTER TABLE "artifact_metadata"
   ADD COLUMN "deletion_reason" TEXT;
 
 UPDATE "artifact_metadata"
