@@ -1,6 +1,6 @@
 # AWOP-06-02-R1: PR #87 Review修正（Command必須／Reservation種別排他）
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -45,28 +45,32 @@ Runner選択、Result認可、AWOP-06-07、Command送信／再送本体、Runner
 
 ## 対象
 
-- [ ] 完成版の受領入力でSTART Commandを必須とし、欠落またはSTART以外をTransaction開始前に拒否する
-- [ ] Command outboxを占有Recordと常に同じTransactionで作成する
-- [ ] Reservation overlapを既存・新規のいずれかがWRITEの場合だけ拒否する
-- [ ] DBの同一範囲制約をREAD×READを阻害せずWRITE×WRITEを防ぐ形へ合わせる
-- [ ] Command欠落、READ×READ、READ×WRITE、WRITE×WRITEの回帰Testを追加する
+- [x] 完成版の受領入力でSTART Commandを必須とし、欠落またはSTART以外をTransaction開始前に拒否する
+- [x] Command outboxを占有Recordと常に同じTransactionで作成する
+- [x] Reservation overlapを既存・新規のいずれかがWRITEの場合だけ拒否する
+- [x] DBの同一範囲制約をREAD×READを阻害せずWRITE×WRITEを防ぐ形へ合わせる
+- [x] Command欠落、READ×READ、READ×WRITE、WRITE×WRITEの回帰Testを追加する
 
 ## 受け入れ条件
 
-- [ ] Command欠落またはSTART以外の入力でTransactionが開始されず、占有Recordとoutboxが作成されない
-- [ ] 成功した受領ではClaim、Lease、Reservation、Execution、Task／Queue遷移、START Command outboxが全て揃う
-- [ ] 同一Repository・重複範囲のREAD×READは成功する
-- [ ] 同一Repository・重複範囲のREAD×WRITEとWRITE×WRITEは安定した競合理由で拒否される
-- [ ] Migration replayとPrisma current schemaの整合を維持し、変更がWrite Scope内である
+- [x] Command欠落またはSTART以外の入力でTransactionが開始されず、占有Recordとoutboxが作成されない
+- [x] 成功した受領ではClaim、Lease、Reservation、Execution、Task／Queue遷移、START Command outboxが全て揃う
+- [x] 同一Repository・重複範囲のREAD×READは成功する
+- [x] 同一Repository・重複範囲のREAD×WRITEとWRITE×WRITEは安定した競合理由で拒否される
+- [x] Migration replayとPrisma current schemaの整合を維持し、変更がWrite Scope内である
 
 ## 検証
 
-- [ ] C0／C1対象Unit Test
-- [ ] C0／C1 DB Integration Test（Command原子性とReservation種別組合せ）
-- [ ] Prisma baseline forward整合Testと`npm run db:validate`
-- [ ] 変更対象Source／TestのTypecheckとESLint
-- [ ] `git diff --check`
+- [x] C0／C1対象Unit Test
+- [x] C0／C1 DB Integration Test（Command原子性とReservation種別組合せ）
+- [x] Prisma baseline forward整合Testと`npm run db:validate`
+- [x] 変更対象Source／TestのTypecheckとESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
 Reservationの同一範囲DB制約はactiveなWRITE行だけを対象とし、READ×WRITEのpath-prefix排他は既存Repository lock下のTransaction確認で扱う。完成版受領APIではCommandをoptionalに戻さない。
+
+## Coordinator Review
+
+2026-09-06、attempt-03／04のReport、Summary、実差分を要件06 §9.1、要件07 §10.3および本TicketのAcceptance Criteriaへ照合した。START Command必須化、Command outboxの同一Transaction化、READ×READ許可、WRITEを含む重複拒否、active WRITE専用indexを確認した。対象Unit Test 22件、変更対象Typecheck／ESLint、`npm run db:validate`、baseline-forward整合Test、`git diff --check`が成功した。専用local `awop_test`の一意な一時Schemaへ21 Migrationをreplayした同一SnapshotでC0／C1 DB Integration 8件が成功し、一時Schemaのcleanupも成功した。

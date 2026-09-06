@@ -100,7 +100,7 @@ async function createFixture(): Promise<ReceiptFixture> {
 
 async function deleteFixture(fixture: ReceiptFixture): Promise<void> {
   await database().$transaction(async (transaction) => {
-    for (const table of ["change_reservations", "executions", "leases", "claims"]) {
+    for (const table of ["command_outbox", "change_reservations", "executions", "leases", "claims"]) {
       await execute(transaction, `DELETE FROM ${table} WHERE project_id = $1`, fixture.projectId);
     }
     for (const table of ["task_queue_entries", "tasks", "task_plans", "contract_versions", "contract_roots", "requests", "repositories", "projects"]) {
@@ -152,14 +152,48 @@ function eligibility(fixture: ReceiptFixture, versions: Readonly<{ task?: number
   };
 }
 
-function input(fixture: ReceiptFixture, suffix: string, versions: Readonly<{ task?: number; queue?: number }> = {}, range: unknown = [{ path: "src/c0-fixture.ts" }]): ClaimReservationInput {
-  return { projectContext: fixture.projectContext, actorUserId: fixture.userId, taskId: fixture.taskId, runnerId: fixture.runnerId, runnerSessionId: fixture.runnerSessionId, repositoryId: fixture.repositoryId, claimId: nextId(`${suffix}-claim`), leaseId: nextId(`${suffix}-lease`), changeReservationId: nextId(`${suffix}-reservation`), executionId: nextId(`${suffix}-execution`), contractVersionId: fixture.contractVersionId, restoreGeneration: fixture.restoreGeneration, expectedTaskVersion: versions.task ?? 0, expectedQueueVersion: versions.queue ?? 0, attemptNumber: 1, reservationKind: "WRITE", range, baseCommitSha: "c0-base-commit" };
+function input(
+  fixture: ReceiptFixture,
+  suffix: string,
+  versions: Readonly<{ task?: number; queue?: number }> = {},
+  range: unknown = [{ path: "src/c0-fixture.ts" }],
+  reservationKind: "READ" | "WRITE" = "WRITE",
+): ClaimReservationInput {
+  return {
+    projectContext: fixture.projectContext,
+    actorUserId: fixture.userId,
+    taskId: fixture.taskId,
+    runnerId: fixture.runnerId,
+    runnerSessionId: fixture.runnerSessionId,
+    repositoryId: fixture.repositoryId,
+    claimId: nextId(`${suffix}-claim`),
+    leaseId: nextId(`${suffix}-lease`),
+    changeReservationId: nextId(`${suffix}-reservation`),
+    executionId: nextId(`${suffix}-execution`),
+    contractVersionId: fixture.contractVersionId,
+    restoreGeneration: fixture.restoreGeneration,
+    expectedTaskVersion: versions.task ?? 0,
+    expectedQueueVersion: versions.queue ?? 0,
+    attemptNumber: 1,
+    reservationKind,
+    range,
+    baseCommitSha: "c0-base-commit",
+    command: {
+      commandId: nextId(`${suffix}-command`),
+      operationId: nextId(`${suffix}-operation`),
+      commandKind: "START",
+      schemaVersion: 1,
+      payloadDigest: `sha256:${"c".repeat(64)}`,
+      safeParameters: { taskId: fixture.taskId },
+      sequence: 0,
+    },
+  };
 }
 
 async function receiptCounts(fixture: ReceiptFixture): Promise<Record<string, number>> {
-  const [row] = await query<{ claims: bigint; leases: bigint; reservations: bigint; executions: bigint }>(database(), `SELECT (SELECT count(*) FROM claims WHERE project_id = $1) AS claims, (SELECT count(*) FROM leases WHERE project_id = $1) AS leases, (SELECT count(*) FROM change_reservations WHERE project_id = $1) AS reservations, (SELECT count(*) FROM executions WHERE project_id = $1) AS executions`, fixture.projectId);
+  const [row] = await query<{ claims: bigint; leases: bigint; reservations: bigint; executions: bigint; outboxes: bigint }>(database(), `SELECT (SELECT count(*) FROM claims WHERE project_id = $1) AS claims, (SELECT count(*) FROM leases WHERE project_id = $1) AS leases, (SELECT count(*) FROM change_reservations WHERE project_id = $1) AS reservations, (SELECT count(*) FROM executions WHERE project_id = $1) AS executions, (SELECT count(*) FROM command_outbox WHERE project_id = $1) AS outboxes`, fixture.projectId);
   assert.ok(row);
-  return { claims: Number(row.claims), leases: Number(row.leases), reservations: Number(row.reservations), executions: Number(row.executions) };
+  return { claims: Number(row.claims), leases: Number(row.leases), reservations: Number(row.reservations), executions: Number(row.executions), outboxes: Number(row.outboxes) };
 }
 
 async function assertTaskAndQueueUnchanged(fixture: ReceiptFixture): Promise<void> {
@@ -172,6 +206,17 @@ async function assertTaskAndQueueUnchanged(fixture: ReceiptFixture): Promise<voi
   assert.equal(queue[0]?.status, "QUEUED");
   assert.equal(queue[0]?.version, 0);
   assert.equal(queue[0]?.dequeued_at, null);
+}
+
+async function insertExistingReservation(
+  fixture: ReceiptFixture,
+  reservationKind: "READ" | "WRITE",
+  claimStatus: "ACTIVE" | "RELEASED",
+): Promise<void> {
+  const claimId = nextId(`${reservationKind.toLowerCase()}-reservation-claim`);
+  const releasedAt = claimStatus === "RELEASED" ? new Date("2026-09-05T00:01:00.000Z") : null;
+  await execute(database(), `INSERT INTO claims (claim_id, project_id, task_id, assignee_user_id, runner_id, status, restore_generation, claimed_at, released_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, claimId, fixture.projectId, fixture.taskId, fixture.userId, fixture.runnerId, claimStatus, fixture.restoreGeneration, new Date("2026-09-05T00:00:00.000Z"), releasedAt);
+  await execute(database(), `INSERT INTO change_reservations (change_reservation_id, project_id, task_id, claim_id, repository_id, reservation_kind, range, base_commit_sha, status) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'c0-existing-base', 'HELD')`, nextId(`${reservationKind.toLowerCase()}-existing-reservation`), fixture.projectId, fixture.taskId, claimId, fixture.repositoryId, reservationKind, JSON.stringify([{ path: "src" }]));
 }
 
 before(async () => {
@@ -194,8 +239,12 @@ test("C0 migration exposes active claim, lease, runner binding, and range constr
     t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
     return;
   }
-  const rows = await prisma.$queryRaw<Array<{ indexname: string }>>`SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('claims_active_task_key', 'leases_active_task_key', 'change_reservations_active_range_key')`;
+  const rows = await prisma.$queryRaw<Array<{ indexname: string; indexdef: string }>>`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname IN ('claims_active_task_key', 'leases_active_task_key', 'change_reservations_active_range_key')`;
   assert.deepEqual(rows.map((row) => row.indexname).sort(), ["change_reservations_active_range_key", "claims_active_task_key", "leases_active_task_key"]);
+  const rangeIndex = rows.find((row) => row.indexname === "change_reservations_active_range_key");
+  assert.ok(rangeIndex);
+  assert.match(rangeIndex.indexdef, /reservation_kind/iu);
+  assert.match(rangeIndex.indexdef, /WRITE/u);
 });
 
 test("claimTaskInTransaction commits every receipt and workflow transition", async (t) => {
@@ -210,7 +259,7 @@ test("claimTaskInTransaction commits every receipt and workflow transition", asy
     assert.equal(result.executionId, claimInput.executionId);
     assert.equal(result.taskVersion, 1);
     assert.equal(result.queueVersion, 1);
-    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1 });
+    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
     const [task, queue, claim, lease, reservation, execution] = await Promise.all([
       query<{ display_state: string; version: number }>(database(), "SELECT display_state, version FROM tasks WHERE task_id = $1", fixture.taskId),
       query<{ status: string; version: number }>(database(), "SELECT status, version FROM task_queue_entries WHERE queue_entry_id = $1", fixture.queueEntryId),
@@ -233,7 +282,7 @@ test("expected-version conflict rolls back task, queue, and every receipt row", 
   const fixture = await createFixture();
   try {
     await assert.rejects(claimTaskInTransaction(database(), input(fixture, "stale", { task: 1 }), { readEligibility: async () => eligibility(fixture, { task: 1 }) }), (error: unknown) => error instanceof Error && "code" in error && error.code === CLAIM_RESERVATION_VERSION_CONFLICT_CODE);
-    assert.deepEqual(await receiptCounts(fixture), { claims: 0, leases: 0, reservations: 0, executions: 0 });
+    assert.deepEqual(await receiptCounts(fixture), { claims: 0, leases: 0, reservations: 0, executions: 0, outboxes: 0 });
     await assertTaskAndQueueUnchanged(fixture);
   } finally { await deleteFixture(fixture); }
 });
@@ -244,22 +293,37 @@ test("a duplicate active Claim is rejected by the database and rolled back", asy
   try {
     await execute(database(), `INSERT INTO claims (claim_id, project_id, task_id, assignee_user_id, runner_id, status, restore_generation, claimed_at) VALUES ($1, $2, $3, $4, $5, 'ACTIVE', $6, $7)`, nextId("existing-claim"), fixture.projectId, fixture.taskId, fixture.userId, fixture.runnerId, fixture.restoreGeneration, new Date("2026-09-05T00:00:00.000Z"));
     await assert.rejects(claimTaskInTransaction(database(), input(fixture, "duplicate"), { readEligibility: async () => eligibility(fixture) }), (error: unknown) => error instanceof Error && "code" in error && error.code === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE);
-    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 0, reservations: 0, executions: 0 });
+    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 0, reservations: 0, executions: 0, outboxes: 0 });
     await assertTaskAndQueueUnchanged(fixture);
   } finally { await deleteFixture(fixture); }
 });
 
-test("an overlapping active Reservation is rejected before receipt creation", async (t) => {
+test("overlapping READ reservations are both accepted", async (t) => {
   if (prisma === undefined) { t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test."); return; }
   const fixture = await createFixture();
   try {
-    const existingClaimId = nextId("reservation-claim");
-    await execute(database(), `INSERT INTO claims (claim_id, project_id, task_id, assignee_user_id, runner_id, status, restore_generation, claimed_at) VALUES ($1, $2, $3, $4, $5, 'ACTIVE', $6, $7)`, existingClaimId, fixture.projectId, fixture.taskId, fixture.userId, fixture.runnerId, fixture.restoreGeneration, new Date("2026-09-05T00:00:00.000Z"));
-    await execute(database(), `INSERT INTO change_reservations (change_reservation_id, project_id, task_id, claim_id, repository_id, reservation_kind, range, base_commit_sha, status) VALUES ($1, $2, $3, $4, $5, 'WRITE', $6::jsonb, 'c0-existing-base', 'HELD')`, nextId("existing-reservation"), fixture.projectId, fixture.taskId, existingClaimId, fixture.repositoryId, JSON.stringify([{ path: "src" }]));
-    await assert.rejects(claimTaskInTransaction(database(), input(fixture, "overlap", {}, [{ path: "src/c0-fixture.ts" }]), { readEligibility: async () => eligibility(fixture) }), (error: unknown) => error instanceof Error && "code" in error && error.code === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE);
-    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 0, reservations: 1, executions: 0 });
-    await assertTaskAndQueueUnchanged(fixture);
+    await insertExistingReservation(fixture, "READ", "RELEASED");
+    const claimInput = input(fixture, "read-read", {}, [{ path: "src/c0-fixture.ts" }], "READ");
+    const result = await claimTaskInTransaction(database(), claimInput, { readEligibility: async () => eligibility(fixture) });
+    assert.equal(result.commandId, claimInput.command.commandId);
+    assert.deepEqual(await receiptCounts(fixture), { claims: 2, leases: 1, reservations: 2, executions: 1, outboxes: 1 });
   } finally { await deleteFixture(fixture); }
+});
+
+test("an overlapping reservation is rejected when either side is WRITE", async (t) => {
+  if (prisma === undefined) { t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test."); return; }
+  for (const [existingKind, requestedKind] of [["READ", "WRITE"], ["WRITE", "READ"], ["WRITE", "WRITE"]] as const) {
+    const fixture = await createFixture();
+    try {
+      await insertExistingReservation(fixture, existingKind, "ACTIVE");
+      await assert.rejects(
+        claimTaskInTransaction(database(), input(fixture, `${existingKind.toLowerCase()}-${requestedKind.toLowerCase()}`, {}, [{ path: "src/c0-fixture.ts" }], requestedKind), { readEligibility: async () => eligibility(fixture) }),
+        (error: unknown) => error instanceof Error && "code" in error && error.code === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
+      );
+      assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 0, reservations: 1, executions: 0, outboxes: 0 });
+      await assertTaskAndQueueUnchanged(fixture);
+    } finally { await deleteFixture(fixture); }
+  }
 });
 
 test("a failed transaction leaves no receipt records", async (t) => {

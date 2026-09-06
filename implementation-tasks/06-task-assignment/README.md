@@ -50,7 +50,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-06-02-R1 | [Command必須／Reservation種別排他](./tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md) | 2 | C0、C1、C2 | IN_PROGRESS |
+| AWOP-06-02-R1 | [Command必須／Reservation種別排他](./tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md) | 2 | C0、C1、C2 | DONE |
 
 ## 推奨順
 

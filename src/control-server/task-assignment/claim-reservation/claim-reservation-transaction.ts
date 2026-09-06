@@ -73,7 +73,7 @@ export type ClaimReservationInput = Readonly<{
   reservationKind: unknown;
   range: unknown;
   baseCommitSha: unknown;
-  command?: ClaimReservationCommandInput;
+  command: ClaimReservationCommandInput;
 }>;
 
 export type ClaimReservationCommandInput = Readonly<{
@@ -111,8 +111,8 @@ export type ClaimReservationResult = Readonly<{
   taskVersion: number;
   queueVersion: number;
   expiresAt: Date;
-  commandId?: string;
-  operationId?: string;
+  commandId: string;
+  operationId: string;
 }>;
 
 type PreparedInput = Readonly<{
@@ -134,20 +134,20 @@ type PreparedInput = Readonly<{
   reservationKind: "READ" | "WRITE";
   range: Prisma.InputJsonValue;
   baseCommitSha: string;
-  command?: PreparedCommand;
+  command: PreparedCommand;
 }>;
 
 type PreparedCommand = Readonly<{
   commandId: string;
   operationId: string;
-  commandKind: "START" | "STOP" | "CHECKPOINT" | "VALIDATE" | "FINALIZE" | "RECONCILE" | "OTHER";
+  commandKind: "START";
   schemaVersion: number;
   payloadDigest: string;
   safeParameters?: Prisma.InputJsonValue;
   sequence: bigint;
 }>;
 
-type ReservationRow = Readonly<{ range: unknown }>;
+type ReservationRow = Readonly<{ range: unknown; reservationKind: string }>;
 
 function invalid(field: string): never {
   throw new ClaimReservationError(CLAIM_RESERVATION_INVALID_INPUT_CODE, field);
@@ -222,18 +222,14 @@ function nonNegativeBigInt(value: unknown, field: string): bigint {
   return invalid(field);
 }
 
-function prepareCommand(value: unknown): PreparedCommand | undefined {
-  if (value === undefined) return undefined;
+function prepareCommand(value: unknown): PreparedCommand {
+  if (value === undefined) return invalid("command");
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return invalid("command");
   }
   const command = value as Record<string, unknown>;
   const commandKind = command.commandKind;
-  if (
-    commandKind !== "START" && commandKind !== "STOP" && commandKind !== "CHECKPOINT" &&
-    commandKind !== "VALIDATE" && commandKind !== "FINALIZE" && commandKind !== "RECONCILE" &&
-    commandKind !== "OTHER"
-  ) {
+  if (commandKind !== "START") {
     return invalid("commandKind");
   }
   let commandId: string;
@@ -415,9 +411,11 @@ async function assertNoReservationOverlap(
       repositoryId: input.repositoryId,
       status: { in: ["HELD", "REVIEW"] },
     },
-    select: { range: true },
+    select: { range: true, reservationKind: true },
   });
-  if (rows.some((row: ReservationRow) => reservationRangesOverlap(input.range, row.range))) {
+  if (rows.some((row: ReservationRow) =>
+    (input.reservationKind === "WRITE" || row.reservationKind !== "READ") &&
+    reservationRangesOverlap(input.range, row.range))) {
     throw new ClaimReservationError(CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE);
   }
 }
@@ -588,31 +586,29 @@ export async function claimTaskInTransaction(
         },
       });
 
-      if (prepared.command !== undefined) {
-        await transaction.commandOutbox.create({
-          data: {
-            commandId: prepared.command.commandId,
-            operationId: prepared.command.operationId,
-            projectId: prepared.projectId,
-            taskId: prepared.taskId,
-            executionId: prepared.executionId,
-            runnerSessionId: prepared.runnerSessionId,
-            restoreGeneration: prepared.restoreGeneration,
-            commandKind: prepared.command.commandKind,
-            schemaVersion: prepared.command.schemaVersion,
-            payloadDigest: prepared.command.payloadDigest,
-            ...(prepared.command.safeParameters === undefined
-              ? {}
-              : { safeParameters: prepared.command.safeParameters }),
-            sequence: prepared.command.sequence,
-            status: "PENDING",
-            createdAt: claimedAt,
-            sentAt: null,
-            acknowledgedAt: null,
-            version: 0,
-          },
-        });
-      }
+      await transaction.commandOutbox.create({
+        data: {
+          commandId: prepared.command.commandId,
+          operationId: prepared.command.operationId,
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          executionId: prepared.executionId,
+          runnerSessionId: prepared.runnerSessionId,
+          restoreGeneration: prepared.restoreGeneration,
+          commandKind: prepared.command.commandKind,
+          schemaVersion: prepared.command.schemaVersion,
+          payloadDigest: prepared.command.payloadDigest,
+          ...(prepared.command.safeParameters === undefined
+            ? {}
+            : { safeParameters: prepared.command.safeParameters }),
+          sequence: prepared.command.sequence,
+          status: "PENDING",
+          createdAt: claimedAt,
+          sentAt: null,
+          acknowledgedAt: null,
+          version: 0,
+        },
+      });
 
       return Object.freeze({
         projectId: prepared.projectId,
@@ -624,12 +620,8 @@ export async function claimTaskInTransaction(
         taskVersion: prepared.expectedTaskVersion + 1,
         queueVersion: prepared.expectedQueueVersion + 1,
         expiresAt,
-        ...(prepared.command === undefined
-          ? {}
-          : {
-              commandId: prepared.command.commandId,
-              operationId: prepared.command.operationId,
-            }),
+        commandId: prepared.command.commandId,
+        operationId: prepared.command.operationId,
       });
     }, SERIALIZABLE_TRANSACTION_OPTIONS);
   };

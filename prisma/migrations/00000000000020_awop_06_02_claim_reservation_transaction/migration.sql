@@ -41,12 +41,16 @@ ALTER TABLE "executions"
   ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- PostgreSQL has no exclusion operator for arbitrary JSONB ranges.  Keep an
--- immutable digest expression in the unique index for exact duplicate ranges
--- at the DB boundary; the transaction implementation locks the Repository and
--- performs the canonical path-prefix overlap check before inserting a new
--- HELD row.  The expression remains database-only because Prisma cannot model
--- a generated column without adding a schema column that the application does
--- not own.
+-- immutable digest expression in the unique index for exact duplicate WRITE
+-- ranges at the DB boundary; READ reservations are compatible with each other.
+-- The transaction implementation locks the Repository and performs the
+-- canonical path-prefix overlap check for every pair containing a WRITE before
+-- inserting a new HELD row.  The expression remains database-only because
+-- Prisma cannot model a generated column without adding a schema column that
+-- the application does not own.
+DROP INDEX IF EXISTS "change_reservations_active_range_key";
+
 CREATE UNIQUE INDEX "change_reservations_active_range_key"
   ON "change_reservations" ("project_id", "repository_id", (md5("range"::text)))
-  WHERE "status" IN ('HELD', 'REVIEW');
+  WHERE "status" IN ('HELD', 'REVIEW')
+    AND "reservation_kind" = 'WRITE';

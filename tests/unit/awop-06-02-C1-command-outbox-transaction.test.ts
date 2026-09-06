@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 
 import {
   claimTaskInTransaction,
+  CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
   type ClaimReservationCommandInput,
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
@@ -29,7 +30,7 @@ function command(): ClaimReservationCommandInput {
   };
 }
 
-function input(): ClaimReservationInput {
+function input(reservationKind: "READ" | "WRITE" = "WRITE"): ClaimReservationInput {
   return {
     projectContext: createProjectContext(PROJECT_ID),
     actorUserId: USER_ID,
@@ -46,7 +47,7 @@ function input(): ClaimReservationInput {
     expectedTaskVersion: 0,
     expectedQueueVersion: 0,
     attemptNumber: 1,
-    reservationKind: "WRITE",
+    reservationKind,
     range: [{ path: "src/c1.ts" }],
     baseCommitSha: "c1-base-commit",
     command: command(),
@@ -157,6 +158,39 @@ test("receipt transaction writes a pending START command with the same execution
   });
 });
 
+test("reservation overlap rejects only pairs containing WRITE", async () => {
+  async function run(existingKind: "READ" | "WRITE", requestedKind: "READ" | "WRITE") {
+    const transaction = {
+      $queryRaw: async () => [],
+      changeReservation: {
+        findMany: async () => [{ range: [{ path: "src/c1.ts" }], reservationKind: existingKind }],
+        create: async () => ({}),
+      },
+      task: { updateMany: async () => ({ count: 1 }) },
+      taskQueueEntry: { updateMany: async () => ({ count: 1 }) },
+      claim: { create: async () => ({}) },
+      lease: { create: async () => ({}) },
+      execution: { create: async () => ({}) },
+      commandOutbox: { create: async () => ({}) },
+    };
+    const client = {
+      $transaction: async (callback: (value: unknown) => Promise<unknown>) => callback(transaction),
+    } as unknown as PrismaClient;
+    return claimTaskInTransaction(client, input(requestedKind), {
+      readEligibility: async () => eligibility(),
+    });
+  }
+
+  const readRead = await run("READ", "READ");
+  assert.equal(readRead.commandId, "command-c1-unit");
+  for (const [existingKind, requestedKind] of [["READ", "WRITE"], ["WRITE", "READ"], ["WRITE", "WRITE"]] as const) {
+    await assert.rejects(
+      () => run(existingKind, requestedKind),
+      (error: unknown) => error instanceof Error && "code" in error && error.code === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
+    );
+  }
+});
+
 test("command outbox rejects an invalid digest before opening the transaction", async () => {
   let transactionStarted = false;
   const client = {
@@ -165,6 +199,34 @@ test("command outbox rejects an invalid digest before opening the transaction", 
 
   await assert.rejects(
     () => claimTaskInTransaction(client, { ...input(), command: { ...command(), payloadDigest: "not-a-digest" } }, { readEligibility: async () => eligibility() }),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "CLAIM_RESERVATION_INVALID_INPUT",
+  );
+  assert.equal(transactionStarted, false);
+});
+
+test("receipt rejects a missing command before opening the transaction", async () => {
+  let transactionStarted = false;
+  const client = {
+    $transaction: async () => { transactionStarted = true; return undefined; },
+  } as unknown as PrismaClient;
+  const missingCommand = { ...input() };
+  delete (missingCommand as { command?: ClaimReservationCommandInput }).command;
+
+  await assert.rejects(
+    () => claimTaskInTransaction(client, missingCommand as unknown as ClaimReservationInput, { readEligibility: async () => eligibility() }),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "CLAIM_RESERVATION_INVALID_INPUT",
+  );
+  assert.equal(transactionStarted, false);
+});
+
+test("receipt rejects a non-START command before opening the transaction", async () => {
+  let transactionStarted = false;
+  const client = {
+    $transaction: async () => { transactionStarted = true; return undefined; },
+  } as unknown as PrismaClient;
+
+  await assert.rejects(
+    () => claimTaskInTransaction(client, { ...input(), command: { ...command(), commandKind: "STOP" } }, { readEligibility: async () => eligibility() }),
     (error: unknown) => error instanceof Error && "code" in error && error.code === "CLAIM_RESERVATION_INVALID_INPUT",
   );
   assert.equal(transactionStarted, false);
