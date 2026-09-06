@@ -1,6 +1,6 @@
 # AWOP-06-02-R1: PR #87 Review修正（Command必須／Reservation種別排他）
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日（レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
