@@ -1,6 +1,6 @@
 # AWOP-05-09-R1: PR #86 再接続受信Gate・Remote観測・Journal履歴修正
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日（PR #86レビュー追補）
 - 種別：受け入れレビュー追補
