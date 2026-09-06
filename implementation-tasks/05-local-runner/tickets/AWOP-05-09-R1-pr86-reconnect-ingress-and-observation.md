@@ -46,6 +46,12 @@ Checkpoint schema、Lease watchdogの閾値、process停止、Cancel後整理、
 - [ ] 現在のCheckpoint identityと異なる有効な終端Journal履歴を無視し、現在identityの`STARTED`／`UNKNOWN`だけを再実行候補または不一致判定に使う
 - [ ] 旧Executionのstale Result拒否と、既存のCancel／復旧fail-closed契約を維持する
 
+## Coordinator変更要求（attempt-01）
+
+- `taskIngress`を任意Optionにせず、すべての`RunnerReconnectReconciler`が既存の実Ingress照合Portを必須で受け取る。Port未接続のまま安全照合を開始できる契約を残さない。
+- 公開する`receiptBlocked`／`taskReceiptAllowed`は独立した内部flagだけでなく、同じ実Ingressの閉鎖状態を返す。通常`WAITING`、Transport失敗、例外経路で受領可を示さない。
+- Scope内の全fixtureを必須Portへ追随させ、`WAITING`／Transport失敗では閉鎖維持、安全な`RESUMED`だけが再開する回帰を追加する。attempt-01のRemote `UNCONFIRMED`拒否と旧Execution終端履歴選別は維持する。
+
 ## 対象外
 
 - AI CLI Session内部状態の復元、Server側WAITING状態機械、Production Host bootstrap
