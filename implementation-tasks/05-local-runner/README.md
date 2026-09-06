@@ -20,6 +20,10 @@
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
 | **合計** |  | **130** |  |
 
+### AWOP-05-09 PR #86レビュー追補（2026-09-06）
+
+C0〜C3の実差分、Acceptance Criteria、局所Validation、専用Group BranchのRepository-wide `npm run check`成功は受入履歴として維持する。PR #86レビューで見つかった実Ingressの再接続Gate、Remote未確認のfail-closed、旧Execution終端Journal履歴の選別は、[AWOP-05-09-R1](./tickets/AWOP-05-09-R1-pr86-reconnect-ingress-and-observation.md)で受入済みである。追加レビューの通常再接続`WAITING`／照合開始前の`setAvailability("AVAILABLE")`迂回は、[AWOP-05-09-R2](./tickets/AWOP-05-09-R2-pr86-availability-waiting-fence.md)の差分・AC・局所Validationを確認して`DONE`とした。R2後Head `18418ce`のPR CI 4ジョブもすべて成功したため、親AWOP-05-09を`DONE`へ戻した。
+
 ### AWOP-05-01 分割済み子チケット
 
 AWOP-05-01の16人日は、着手前に次の5子チケットへ分割する。P1〜P4はAWOP-13-04の引継ぎを使って並行検証でき、P5は4領域の結果を受けて最後に実施する。子チケットの合計は親の16人日を超えない。
