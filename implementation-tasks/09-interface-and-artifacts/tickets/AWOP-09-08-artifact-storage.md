@@ -59,6 +59,7 @@
 | [AWOP-09-08-R1](./AWOP-09-08-R1-pr89-secret-scan-boundary.md) | 3（レビュー追補） | C1、AWOP-05-05 | DONE |
 | [AWOP-09-08-R2](./AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5（レビュー追補） | C0、AWOP-09-10-C0、B-04 | DONE |
 | [AWOP-09-08-R3](./AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2（レビュー追補） | R2、AWOP-09-10-C0 | DONE |
+| [AWOP-09-08-R4](./AWOP-09-08-R4-pr89-migration-baseline-shape.md) | 1（CI追補） | R2、R3 | READY |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -86,3 +87,5 @@ PR #89 Head `47579b9`のHigh 4件を節16.1〜16.3、B-04、C0／C1の実差分�
 Secret Scanner実装、隔離、伏字、Queue、再送はAWOP-09-09へ残し、R1ではC1の自己申告入力を廃止してexact dataを必須Scanner Portへ接続する。lifecycleと削除crash整合は同じSchema／Repository状態機械を所有するR2へ統合する。Transaction bindingはR2とIngressのWrite Scopeが重なるためR3としてR2受入後に実施する。R1／R2／R3の受入と変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
 
 R3はUnit 17件、境界Integration 6件、専用PostgreSQL Transaction Integration 4件、Web／Spikes typecheck、対象Lint、`git diff --check`の成功を確認して`DONE`へ受入した。PR #89の変更後Headに対するCI確認が残るため、親Ticketは`IN_PROGRESS`を維持する。
+
+最新main統合後のPR Head `fbca3f7`はBuild／Lint／Typecheckが成功し、Unit TestだけがArtifact lifecycle Migrationの複数`ADD COLUMN`をbaseline検証器が誤解釈して失敗した。R4でMigration SQL shapeだけを追補し、変更後HeadのCI成功まで親Ticketを`IN_PROGRESS`とする。
