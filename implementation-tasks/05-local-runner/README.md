@@ -22,7 +22,7 @@
 
 ### AWOP-05-09 PR #86レビュー追補（2026-09-06）
 
-C0〜C3の実差分、Acceptance Criteria、局所Validation、専用Group BranchのRepository-wide `npm run check`成功は受入履歴として維持する。PR #86レビューで見つかった実Ingressの再接続Gate、Remote未確認のfail-closed、旧Execution終端Journal履歴の選別は、[AWOP-05-09-R1](./tickets/AWOP-05-09-R1-pr86-reconnect-ingress-and-observation.md)で受入済みである。追加レビューの通常再接続`WAITING`／照合開始前の`setAvailability("AVAILABLE")`迂回は、[AWOP-05-09-R2](./tickets/AWOP-05-09-R2-pr86-availability-waiting-fence.md)の差分・AC・局所Validationを確認して`DONE`とした。親AWOP-05-09は変更後PR CI成功確認まで`IN_PROGRESS`を維持する。
+C0〜C3の実差分、Acceptance Criteria、局所Validation、専用Group BranchのRepository-wide `npm run check`成功は受入履歴として維持する。PR #86レビューで見つかった実Ingressの再接続Gate、Remote未確認のfail-closed、旧Execution終端Journal履歴の選別は、[AWOP-05-09-R1](./tickets/AWOP-05-09-R1-pr86-reconnect-ingress-and-observation.md)で受入済みである。追加レビューの通常再接続`WAITING`／照合開始前の`setAvailability("AVAILABLE")`迂回は、[AWOP-05-09-R2](./tickets/AWOP-05-09-R2-pr86-availability-waiting-fence.md)の差分・AC・局所Validationを確認して`DONE`とした。R2後Head `18418ce`のPR CI 4ジョブもすべて成功したため、親AWOP-05-09を`DONE`へ戻した。
 
 ### AWOP-05-01 分割済み子チケット
 
