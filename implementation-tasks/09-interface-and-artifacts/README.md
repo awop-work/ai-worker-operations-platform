@@ -30,7 +30,7 @@
 | AWOP-09-08-C0 | [Artifact Metadata・Storage・Project境界](./tickets/AWOP-09-08-C0-artifact-storage-contract.md) | 5 | AWOP-01-03、AWOP-02-07-D0、B-04 | DONE |
 | AWOP-09-08-C1 | [手動Preview・明示共有・Audit結合](./tickets/AWOP-09-08-C1-manual-preview-share.md) | 5 | C0、B-04 | DONE |
 
-専用Group Branch `awop-09-08-artifact-storage`でC0／C1を受入済み。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定し、現在のmain契約へ個別に再検証した。Group統合SnapshotのRepository-wide Gate後に親Acceptanceを判定する。
+専用Group Branch `awop-09-08-artifact-storage`でC0／C1を受入し、コミット`0b32baa`のRepository-wide Gate（全1420 Test中1187 passed／0 failed／233 skipped、Lint／Typecheck／Build成功）を確認して親Ticketも`DONE`とした。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定し、現在のmain契約へ個別に再検証した。
 
 ## 推奨順
 

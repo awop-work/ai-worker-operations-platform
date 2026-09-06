@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -13,12 +13,12 @@
 
 ## 対象
 
-- [ ] Artifact Metadataと添付内容の保存先を分ける
-- [ ] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
-- [ ] 共有者、Task、種別、日時をAuditへ記録する
-- [ ] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの上限を適用し、上限到達時は新規保存を拒否する
-- [ ] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
-- [ ] DB／Artifact Volumeの暗号化、添付のArtifact単位AES-256-GCM、Version付き鍵の保存禁止範囲を適用する
+- [x] Artifact Metadataと添付内容の保存先を分ける
+- [x] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
+- [x] 共有者、Task、種別、日時をAuditへ記録する
+- [x] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの上限を適用し、上限到達時は新規保存を拒否する
+- [x] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
+- [x] DB／Artifact Volumeの暗号化、添付のArtifact単位AES-256-GCM、Version付き鍵の保存禁止範囲を適用する
 
 ## 対象外
 
@@ -29,19 +29,19 @@
 
 ## 受け入れ条件
 
-- [ ] 利用者の明示確認前に添付をServerへ送らない
-- [ ] Artifactと参照先TaskのProject不一致を拒否する
-- [ ] 保持、削除、暗号化を承認済みB-04どおりに適用する
-- [ ] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBを超える新規保存を拒否し、自動削除と必須Artifactの強制完了を行わない
-- [ ] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
-- [ ] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
+- [x] 利用者の明示確認前に添付をServerへ送らない
+- [x] Artifactと参照先TaskのProject不一致を拒否する
+- [x] 保持、削除、暗号化を承認済みB-04どおりに適用する
+- [x] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBを超える新規保存を拒否し、自動削除と必須Artifactの強制完了を行わない
+- [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
+- [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
 
 ## 検証
 
-- [ ] Storage Integration Test
-- [ ] Project越境と権限の否定Test
-- [ ] Preview前送信がないことのTest
-- [ ] B-04のQuota、lifecycle、削除失敗、AES-256-GCM、鍵保存境界のContract／Integration Test
+- [x] Storage Integration Test
+- [x] Project越境と権限の否定Test
+- [x] Preview前送信がないことのTest
+- [x] B-04のQuota、lifecycle、削除失敗、AES-256-GCM、鍵保存境界のContract／Integration Test
 
 ## 実装メモ
 
@@ -64,3 +64,11 @@
 - Base Snapshot：`a5d68d6d7bd0595ee5bb24c30c2baa75f4206b85`
 - Project Scope依存は、D3が本TicketのArtifact契約を待つ循環を避け、C0が利用する共有判定契約の所有Ticket `AWOP-02-07-D0`へ正規化する。
 - 旧`awop-02-07-contract-gates`の09-08差分は参考Evidenceとして保持するが、複合Commitを取り込まず、現在のmain契約に対してC0／C1を個別に再検証する。
+
+## Coordinator統合受入（2026-09-06）
+
+- C0はContract Unit 6件と専用PostgreSQL Storage Integration 4件、C1はUnit 12件と境界Integration 6件が成功し、両子Ticketを`DONE`へ受入した。
+- C1の初回レビューでAudit失敗時に暗号化済みVolume本体だけが残る順序不整合を検出し、Audit成功後にC0 Repositoryへ保存するよう修正した。Audit失敗時に`repository.create`を呼ばない否定Testも確認した。
+- Group Branchのコミット`0b32baa`に対して`NODENV_VERSION=24.14.0 nodenv exec npm run check`が成功した。全1420 Test中1187 passed／0 failed／233 skippedで、Lint、Typecheck、Spike Build、Web Build、File Size Gateも成功した。
+- File Size警告2件と既存TestのESLint警告1件、Edge Runtimeの`node:crypto`警告は既存の対象外事象であり、AWOP-09-08の受入を妨げる失敗はない。
+- Production compositionと外部Backup Providerに対する契約、Resource作成、Credential発行、Data Upload、外部設定変更は本Ticketの対象外として維持する。
