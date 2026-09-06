@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -17,7 +17,7 @@
 - [x] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
 - [x] 共有者、Task、種別、日時をAuditへ記録する
 - [x] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの上限を適用し、上限到達時は新規保存を拒否する
-- [ ] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
+- [x] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
 - [x] DB／Artifact Volumeの暗号化、添付のArtifact単位AES-256-GCM、Version付き鍵の保存禁止範囲を適用する
 - [x] 送信直前のexact ArtifactをLocal RunnerのSecret Scanner境界へ接続し、callerの検査成功自己申告を許可しない
 
@@ -32,12 +32,12 @@
 
 - [x] 利用者の明示確認前に添付をServerへ送らない
 - [x] Artifactと参照先TaskのProject不一致を拒否する
-- [ ] 保持、削除、暗号化を承認済みB-04どおりに適用する
+- [x] 保持、削除、暗号化を承認済みB-04どおりに適用する
 - [x] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBを超える新規保存を拒否し、自動削除と必須Artifactの強制完了を行わない
-- [ ] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
+- [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
 - [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
 - [x] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
-- [ ] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
+- [x] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
 
 ## 検証
 
@@ -115,3 +115,11 @@ PR #89 Head `642987054ce0382cb2051ab15016c03e2d61acf4`への再レビューHigh 
 R9は初回／再照合のVolume read・delete・verification不確実性を`DELETE_FAILED`、翌日retry、失敗Auditへdurableに収束させ、Unit 20件、preview／share Unit 19件、専用PostgreSQL Integration 14件、Spikes typecheck、対象Lint、差分検査を確認して`DONE`へ受入した。R8／R9の依存成立を確認したため、R10をREADYへ進め、同TicketのFresh Migration／専用DB Gate完了まで親を`IN_PROGRESS`で維持する。
 
 R10はbody write前の`STAGING` ownership、正常`COMMITTED` handoff、outer rollback／補償、再起動再照合を実装し、Fresh専用PostgreSQLへ全Migrationを適用したStorage 19/19＋Share 8/8、Unit 27/27、Preview／Share Unit 19/19、baseline、Schema／Typecheck／Lint、差分検査を確認して`DONE`へ受入した。子Ticketは全て完了したが、最終PR CIと親Acceptance Criteriaの確認が残るため親を`IN_PROGRESS`で維持する。
+
+## Coordinator最終受入確認（2026-09-07）
+
+- C0／C1およびPR #89追補R1〜R10の全子Ticketを、実差分、Acceptance Criteria、局所Validation、必要なMigration／Integration／fault Evidenceと突合して`DONE`へ受入した。
+- B-04のQuota、保持・削除Lifecycle、AES-256-GCM暗号化、鍵保存境界、Secret Scanner境界、共有Audit、rollback／補償整合を、各子TicketのUnit／Integration EvidenceおよびFresh専用PostgreSQL Gateで確認した。
+- 最終Group SnapshotのCoordinator Fresh専用PostgreSQLは全Migration適用後のStorage 19/19＋Share 8/8＝27/27（failure 0、skip 0、fixture cleanup成功）。
+- PR #89 Head `d880540606279217aedfc2c8aa59a2779c90246e`のGitHub CI（Build／Lint／Typecheck／Unit Test）は4件すべて`SUCCESS`。
+- 上記により親Acceptance Criteria、検証Gate、子Ticket依存が成立し、親AWOP-09-08を最終受入する。
