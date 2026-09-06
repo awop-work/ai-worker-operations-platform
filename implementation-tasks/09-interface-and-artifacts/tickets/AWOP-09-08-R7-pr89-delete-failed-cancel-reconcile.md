@@ -1,6 +1,6 @@
 # AWOP-09-08-R7: PR #89 DELETE_FAILED cancel再照合
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
