@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -17,7 +17,7 @@
 - [x] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
 - [x] 共有者、Task、種別、日時をAuditへ記録する
 - [x] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの上限を適用し、上限到達時は新規保存を拒否する
-- [x] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
+- [ ] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
 - [x] DB／Artifact Volumeの暗号化、添付のArtifact単位AES-256-GCM、Version付き鍵の保存禁止範囲を適用する
 - [x] 送信直前のexact ArtifactをLocal RunnerのSecret Scanner境界へ接続し、callerの検査成功自己申告を許可しない
 
@@ -32,12 +32,12 @@
 
 - [x] 利用者の明示確認前に添付をServerへ送らない
 - [x] Artifactと参照先TaskのProject不一致を拒否する
-- [x] 保持、削除、暗号化を承認済みB-04どおりに適用する
+- [ ] 保持、削除、暗号化を承認済みB-04どおりに適用する
 - [x] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBを超える新規保存を拒否し、自動削除と必須Artifactの強制完了を行わない
-- [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
+- [ ] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
 - [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
 - [x] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
-- [x] Artifact共有AuditとMetadataを同じcaller-owned Transactionへ接続し、rollback時に片方だけを残さない
+- [ ] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollback時に一部だけを残さない
 
 ## 検証
 
@@ -60,6 +60,7 @@
 | [AWOP-09-08-R2](./AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5（レビュー追補） | C0、AWOP-09-10-C0、B-04 | DONE |
 | [AWOP-09-08-R3](./AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2（レビュー追補） | R2、AWOP-09-10-C0 | DONE |
 | [AWOP-09-08-R4](./AWOP-09-08-R4-pr89-migration-baseline-shape.md) | 1（CI追補） | R2、R3 | DONE |
+| [AWOP-09-08-R5](./AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5（再レビュー追補） | R2、R3、R4、AWOP-09-10-C0 | READY |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -93,3 +94,5 @@ R3はUnit 17件、境界Integration 6件、専用PostgreSQL Transaction Integrat
 R4はbaseline Test 2件、Fresh専用PostgreSQLへの全22 Migration適用、R2 Storage Integration 7件、R3 Transaction Integration 4件、Repository maintenance typecheck、Schema検証、差分検査の成功を確認して`DONE`へ受入した。変更後PR CI待ちのため親Ticketは`IN_PROGRESS`を維持する。
 
 PR #89 Head `3d09c71`のGitHub CIはBuild／Lint／Typecheck／Unit Testの4ジョブすべて成功した。High 4件へのR1〜R3修正、CI追補R4、親Acceptance Criteriaと最終Gateが揃ったため、親AWOP-09-08を`DONE`へ受入した。
+
+PR #89 Head `0d02ddf1`への再レビューHigh 2件を16.1／16.3とB-04へ再照合した。outer Transaction rollback後に暗号化済みVolume本体だけが残る経路と、`DELETE_FAILED`再試行後に参照復活による予定解除を拒否して古い保持起点を再利用する経路はいずれも要件不適合である。R5でrollback補償、Volume削除済み再照合待ちとの区別、参照復活時の予定解除と保持起点リセットを修正し、局所Validation、専用DB Gate、変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
