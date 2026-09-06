@@ -1,6 +1,6 @@
 # AWOP-09-08-C0: Artifact Metadata・Storage・Project境界
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -32,6 +32,11 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 - `AWOP-01-03`、`AWOP-02-07-D0`は`DONE`、B-04 Revision 1は承認済みであることを確認した。D3が本Ticketを待つため、未完了の`AWOP-02-07`親をC0の開始依存にはしない。
 - 旧候補は`awop-02-07-contract-gates`の`cd54341`にある。参考として比較してよいが、同Branchの複合CommitやTicket状態を取り込まず、現在のmain契約と本Write Scopeに対して実装・検証する。
 - Worker局所ValidationはContract Unit、専用DB Storage Integration、対象Typecheck／ESLint、`git diff --check`とする。Repository-wide `npm run check`はC1受入後のGroup統合Snapshotへdeferする。
+
+## Coordinator retry条件（attempt-05）
+
+- attempt-04は、永続Worker Hostの環境に安全な`TEST_DATABASE_URL`がexportされておらず、`local-test-db` Profile preflightでCodex起動前に終了した。製品または外部前提のBlockerではないためTicketは`IN_PROGRESS`を維持する。
+- attempt-05はProfile `none`で実装、Contract Unit、対象Typecheck／ESLint、`git diff --check`を行う。環境変数ファイルの値を読み取り・表示せず、専用DB IntegrationはCoordinatorが受入Gateで安全なローカル実行方法を使って補完する。
 
 ## 対象
 
