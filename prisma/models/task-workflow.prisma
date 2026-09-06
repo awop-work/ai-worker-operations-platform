@@ -160,6 +160,8 @@ model Claim {
   reservations ChangeReservation[] @relation("ClaimChangeReservations")
 
   @@unique([projectId, claimId])
+  // The partial active-row uniqueness is installed in the C0 migration.
+  @@index([projectId, taskId, status, releasedAt])
   @@map("claims")
 }
 
@@ -186,6 +188,8 @@ model Lease {
   restore       RestoreGeneration @relation("RestoreGenerationLeases", fields: [restoreGeneration], references: [generation], onDelete: Restrict)
 
   @@unique([projectId, leaseId])
+  // The partial active-row uniqueness is installed in the C0 migration.
+  @@index([projectId, taskId, status, releasedAt])
   @@map("leases")
 }
 
@@ -225,6 +229,7 @@ model Execution {
 
   @@unique([projectId, executionId])
   @@unique([projectId, claimId, attemptNumber])
+  @@index([projectId, taskId, status])
   @@map("executions")
 }
 
@@ -248,6 +253,9 @@ model ChangeReservation {
   repository Repository @relation("RepositoryChangeReservations", fields: [projectId, repositoryId], references: [projectId, repositoryId], onDelete: Restrict)
 
   @@unique([projectId, changeReservationId])
+  // The C0 migration adds the active range digest constraint because Prisma
+  // schema indexes cannot express a partial uniqueness predicate.
+  @@index([projectId, repositoryId, status, releasedAt])
   @@map("change_reservations")
 }
 

@@ -1,6 +1,6 @@
 # AWOP-06-02-C2: 受領Transaction失敗回復試験
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[06 Task受領とTask Group](../../../requirements/06-task-assignment.md) 節9.1
@@ -14,17 +14,26 @@ stale Version、deadlock、途中例外、重複RequestでTransactionが部分�
 
 ## 対象
 
-- [ ] deadlock retryを試験する
-- [ ] stale Assignee／Role／Permission、Queue、Conflict Versionを試験する
-- [ ] 途中例外と重複Requestを試験する
-- [ ] rollback後の最新拒否理由を検証する
+- [x] deadlock retryを試験する
+- [x] stale Assignee／Role／Permission、Queue、Conflict Versionを試験する
+- [x] 途中例外と重複Requestを試験する
+- [x] rollback後の最新拒否理由を検証する
+
+## Write Scope
+
+- `src/control-server/task-assignment/claim-reservation/`（C2の失敗回復、deadlock retry、拒否理由に必要な最小変更だけ。Outbox送信・再送は含めない）
+- `tests/unit/awop-06-02-C2-claim-failure-recovery.test.ts`
+- `tests/integration/awop-06-02-C2-claim-failure-recovery.test.ts`
+- `implementation-tasks/summaries/AWOP-06-02-C2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
+次は変更しない：`prisma/models/`、`prisma/migrations/`、API／UI、shared settings、package／tsconfig、Ticket status、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、AWOP-09-02のsource／test。SchemaまたはMigrationの変更が必要になった場合は、実装せずCoordinatorへ返す。
 
 ## 受け入れ条件
 
-- [ ] 失敗した受領にLease、Reservation、outboxが残らない
-- [ ] Application事前確認だけで排他を済ませない
-- [ ] retryで副作用を重複作成しない
+- [x] 失敗した受領にLease、Reservation、outboxが残らない
+- [x] Application事前確認だけで排他を済ませない
+- [x] retryで副作用を重複作成しない
 
 ## 検証
 
-- [ ] DB障害・競合Integration Test
+- [x] DB障害・競合Integration Test
