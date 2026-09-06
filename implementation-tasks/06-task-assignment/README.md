@@ -46,6 +46,12 @@
 | AWOP-06-02-C1 | [Runner Command transactional outbox接続](./tickets/AWOP-06-02-C1-command-outbox-transaction.md) | 3 | C0、耐久Command契約 | DONE |
 | AWOP-06-02-C2 | [受領Transaction失敗回復試験](./tickets/AWOP-06-02-C2-claim-failure-recovery-tests.md) | 3 | C0、C1 | DONE |
 
+### AWOP-06-02 PR #87 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-02-R1 | [Command必須／Reservation種別排他](./tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md) | 2 | C0、C1、C2 | READY |
+
 ## 推奨順
 
 1. IP-08AのAWOP-08-01からAWOP-08-03でFile Map入力を作る。
