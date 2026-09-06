@@ -164,12 +164,9 @@ export type ArtifactShareRepositoryPort = Pick<
 >;
 
 export type ArtifactShareIngressOptions = Readonly<{
-  /** Direct repository injection is useful for unit tests and simple adapters. */
-  artifactRepository?: ArtifactShareRepositoryPort;
   auditAppendPort: AuditEventAppendPort;
-  /** Preferred when the C0 repository must use the supplied transaction. */
-  transactionRepositoryFactory?: ArtifactShareTransactionRepositoryFactory;
-  repositoryFactory?: ArtifactShareTransactionRepositoryFactory;
+  /** The C0 repository must be constructed from the caller-owned transaction. */
+  transactionRepositoryFactory: ArtifactShareTransactionRepositoryFactory;
   /** Enables the one-argument API. */
   transactionRunner?: ArtifactShareTransactionRunner;
 }>;
@@ -801,62 +798,79 @@ function isAuditAppendPort(value: unknown): value is AuditEventAppendPort {
   }
 }
 
+function isTransactionRepositoryFactory(
+  value: unknown,
+): value is ArtifactShareTransactionRepositoryFactory {
+  return typeof value === "function";
+}
+
+function isTransactionRunner(
+  value: unknown,
+): value is ArtifactShareTransactionRunner {
+  return typeof value === "function";
+}
+
 type ArtifactShareIngressDependencies = Readonly<{
-  artifactRepository: ArtifactShareRepositoryPort | undefined;
   auditAppendPort: AuditEventAppendPort;
-  transactionRepositoryFactory:
-    | ArtifactShareTransactionRepositoryFactory
-    | undefined;
+  transactionRepositoryFactory: ArtifactShareTransactionRepositoryFactory;
   transactionRunner: ArtifactShareTransactionRunner | undefined;
 }>;
 
 function normalizeDependencies(
-  optionsOrRepository: ArtifactShareIngressOptions | ArtifactShareRepositoryPort,
-  auditAppendPort?: AuditEventAppendPort,
+  optionsOrRepository: unknown,
 ): ArtifactShareIngressDependencies {
-  const options: ArtifactShareIngressOptions =
-    auditAppendPort === undefined &&
-    isPlainRecord(optionsOrRepository) &&
-    hasOwn(optionsOrRepository, "auditAppendPort")
-      ? (optionsOrRepository as ArtifactShareIngressOptions)
-      : {
-          artifactRepository: optionsOrRepository as ArtifactShareRepositoryPort,
-          auditAppendPort: auditAppendPort as AuditEventAppendPort,
-        };
-  if (!isAuditAppendPort(options.auditAppendPort)) {
+  if (!isPlainRecord(optionsOrRepository)) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
-  const transactionRepositoryFactory =
-    options.transactionRepositoryFactory ?? options.repositoryFactory;
   if (
-    options.artifactRepository !== undefined &&
-    !isArtifactRepository(options.artifactRepository)
+    hasOwn(optionsOrRepository, "artifactRepository") ||
+    hasOwn(optionsOrRepository, "repositoryFactory")
   ) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
-  if (
-    transactionRepositoryFactory !== undefined &&
-    typeof transactionRepositoryFactory !== "function"
-  ) {
+
+  const auditAppendPort = hasOwn(optionsOrRepository, "auditAppendPort")
+    ? readOwn(
+        optionsOrRepository,
+        "auditAppendPort",
+        "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+      )
+    : undefined;
+  if (!isAuditAppendPort(auditAppendPort)) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
-  if (
-    options.artifactRepository === undefined &&
-    transactionRepositoryFactory === undefined
-  ) {
+
+  const transactionRepositoryFactory = hasOwn(
+    optionsOrRepository,
+    "transactionRepositoryFactory",
+  )
+    ? readOwn(
+        optionsOrRepository,
+        "transactionRepositoryFactory",
+        "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+      )
+    : undefined;
+  if (!isTransactionRepositoryFactory(transactionRepositoryFactory)) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
+
+  const transactionRunner = hasOwn(optionsOrRepository, "transactionRunner")
+    ? readOwn(
+        optionsOrRepository,
+        "transactionRunner",
+        "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+      )
+    : undefined;
   if (
-    options.transactionRunner !== undefined &&
-    typeof options.transactionRunner !== "function"
+    transactionRunner !== undefined &&
+    !isTransactionRunner(transactionRunner)
   ) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
   return Object.freeze({
-    artifactRepository: options.artifactRepository,
-    auditAppendPort: options.auditAppendPort,
+    auditAppendPort,
     transactionRepositoryFactory,
-    transactionRunner: options.transactionRunner,
+    transactionRunner,
   });
 }
 
@@ -864,22 +878,16 @@ function resolveArtifactRepository(
   dependencies: ArtifactShareIngressDependencies,
   transaction: Prisma.TransactionClient,
 ): ArtifactShareRepositoryPort {
-  if (dependencies.transactionRepositoryFactory !== undefined) {
-    let repository: ArtifactShareRepositoryPort;
-    try {
-      repository = dependencies.transactionRepositoryFactory(transaction);
-    } catch {
-      return fail("ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION");
-    }
-    if (!isArtifactRepository(repository)) {
-      return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
-    }
-    return repository;
+  let repository: ArtifactShareRepositoryPort;
+  try {
+    repository = dependencies.transactionRepositoryFactory(transaction);
+  } catch {
+    return fail("ARTIFACT_SHARE_INGRESS_INVARIANT_VIOLATION");
   }
-  if (dependencies.artifactRepository === undefined) {
+  if (!isArtifactRepository(repository)) {
     return fail("ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID");
   }
-  return dependencies.artifactRepository;
+  return repository;
 }
 
 function parseLifecycleMetadata(
@@ -1172,11 +1180,8 @@ export function normalizeArtifactLifecycleAuditInput(
 export class ArtifactShareIngress {
   private readonly dependencies: ArtifactShareIngressDependencies;
 
-  constructor(
-    optionsOrRepository: ArtifactShareIngressOptions | ArtifactShareRepositoryPort,
-    auditAppendPort?: AuditEventAppendPort,
-  ) {
-    this.dependencies = normalizeDependencies(optionsOrRepository, auditAppendPort);
+  constructor(options: ArtifactShareIngressOptions) {
+    this.dependencies = normalizeDependencies(options);
   }
 
   async shareInTransaction(
@@ -1307,10 +1312,9 @@ export class ArtifactShareIngress {
 }
 
 export function createArtifactShareIngress(
-  optionsOrRepository: ArtifactShareIngressOptions | ArtifactShareRepositoryPort,
-  auditAppendPort?: AuditEventAppendPort,
+  options: ArtifactShareIngressOptions,
 ): ArtifactShareIngress {
-  return new ArtifactShareIngress(optionsOrRepository, auditAppendPort);
+  return new ArtifactShareIngress(options);
 }
 
 export const createArtifactShareIngestor = createArtifactShareIngress;

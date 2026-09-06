@@ -170,6 +170,19 @@ class RecordingAuditPort {
   }
 }
 
+function makeIngress(
+  repository: Pick<ArtifactRepositoryPort, "create">,
+  audit: RecordingAuditPort,
+): ArtifactShareIngress {
+  return new ArtifactShareIngress({
+    auditAppendPort: audit,
+    transactionRepositoryFactory: (boundTransaction) => {
+      assert.equal(boundTransaction, transaction);
+      return repository;
+    },
+  });
+}
+
 test("Preview supports only the four manually selected attachment kinds", () => {
   const transport = new RecordingTransport();
   const boundary = new ArtifactPreviewShareBoundary({
@@ -403,10 +416,7 @@ test("Scanner detection, failure, invalid response, and exception never reach tr
 test("Server ingress requires confirmation, C0 create, and ARTIFACT_SHARED Audit", async () => {
   const repository = new RecordingRepository();
   const audit = new RecordingAuditPort();
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
 
   await assert.rejects(
     () => ingress.shareInTransaction(transaction, shareInput({ confirmed: false })),
@@ -435,10 +445,7 @@ test("Server ingress requires confirmation, C0 create, and ARTIFACT_SHARED Audit
 test("Server ingress rejects crossing, unsupported, raw, and unscanned input before C0", async () => {
   const repository = new RecordingRepository();
   const audit = new RecordingAuditPort();
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
 
   const rejected: unknown[] = [
     shareInput({ projectId: "project-b" }),
@@ -479,10 +486,7 @@ test("C0 quota errors are preserved after the Audit append", async () => {
     "ARTIFACT_REPOSITORY_QUOTA_EXCEEDED",
   );
   const audit = new RecordingAuditPort();
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
   await assert.rejects(
     () => ingress.shareInTransaction(transaction, shareInput()),
     (error: unknown) =>
@@ -492,6 +496,41 @@ test("C0 quota errors are preserved after the Audit append", async () => {
   assert.equal(repository.inputs.length, 1);
   assert.equal(audit.inputs.length, 1);
   assert.equal(audit.transactions[0], transaction);
+});
+
+test("Ingress rejects direct repository configuration and requires a factory", () => {
+  const repository = new RecordingRepository();
+  const audit = new RecordingAuditPort();
+
+  assert.throws(
+    () =>
+      new ArtifactShareIngress({
+        artifactRepository: repository,
+        auditAppendPort: audit,
+      } as unknown as never),
+    (error: unknown) =>
+      error instanceof ArtifactShareIngressError &&
+      error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+  );
+  assert.throws(
+    () =>
+      new ArtifactShareIngress({
+        auditAppendPort: audit,
+      } as unknown as never),
+    (error: unknown) =>
+      error instanceof ArtifactShareIngressError &&
+      error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+  );
+  assert.throws(
+    () =>
+      new ArtifactShareIngress({
+        repositoryFactory: () => repository,
+        auditAppendPort: audit,
+      } as unknown as never),
+    (error: unknown) =>
+      error instanceof ArtifactShareIngressError &&
+      error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
+  );
 });
 
 function lifecycleIntent(

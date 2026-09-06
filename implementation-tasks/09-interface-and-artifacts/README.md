@@ -31,9 +31,9 @@
 | AWOP-09-08-C1 | [手動Preview・明示共有・Audit結合](./tickets/AWOP-09-08-C1-manual-preview-share.md) | 5 | C0、B-04 | DONE |
 | AWOP-09-08-R1 | [PR #89 Secret scan信頼境界](./tickets/AWOP-09-08-R1-pr89-secret-scan-boundary.md) | 3 | C1、AWOP-05-05 | DONE |
 | AWOP-09-08-R2 | [PR #89 durable lifecycle・削除再照合](./tickets/AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5 | C0、AWOP-09-10-C0、B-04 | DONE |
-| AWOP-09-08-R3 | [PR #89 Transaction-bound共有](./tickets/AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2 | R2、AWOP-09-10-C0 | READY |
+| AWOP-09-08-R3 | [PR #89 Transaction-bound共有](./tickets/AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2 | R2、AWOP-09-10-C0 | DONE |
 
-専用Group Branch `awop-09-08-artifact-storage`でC0／C1を受入し、コミット`0b32baa`のRepository-wide Gate（全1420 Test中1187 passed／0 failed／233 skipped、Lint／Typecheck／Build成功）を確認した。PR #89のHigh 4件を要件へ照合して修正が必要と判定し、Secret scan信頼境界のR1とdurable lifecycle／削除再照合のR2は局所Validationおよび専用DB Gate確認後に`DONE`、Transaction-bound共有のR3は`READY`として親を`IN_PROGRESS`で継続する。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
+専用Group Branch `awop-09-08-artifact-storage`でC0／C1を受入し、コミット`0b32baa`のRepository-wide Gate（全1420 Test中1187 passed／0 failed／233 skipped、Lint／Typecheck／Build成功）を確認した。PR #89のHigh 4件を要件へ照合して修正が必要と判定し、Secret scan信頼境界のR1、durable lifecycle／削除再照合のR2、Transaction-bound共有のR3は局所Validationと必要な専用DB Gate確認後に`DONE`へ受入した。変更後PR CI待ちのため親は`IN_PROGRESS`で継続する。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
 ## 推奨順
 

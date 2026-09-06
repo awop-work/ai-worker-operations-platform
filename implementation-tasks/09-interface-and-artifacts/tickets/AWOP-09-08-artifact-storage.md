@@ -17,9 +17,9 @@
 - [x] Code Snippet、Diff抜粋、Log抜粋、ScreenshotのPreviewを実装する
 - [x] 共有者、Task、種別、日時をAuditへ記録する
 - [x] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの上限を適用し、上限到達時は新規保存を拒否する
-- [ ] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
+- [x] Metadata／lifecycle Auditの保持、添付本体の0〜60日保持・60〜90日猶予・90日目再確認削除、削除失敗再試行を適用する
 - [x] DB／Artifact Volumeの暗号化、添付のArtifact単位AES-256-GCM、Version付き鍵の保存禁止範囲を適用する
-- [ ] 送信直前のexact ArtifactをLocal RunnerのSecret Scanner境界へ接続し、callerの検査成功自己申告を許可しない
+- [x] 送信直前のexact ArtifactをLocal RunnerのSecret Scanner境界へ接続し、callerの検査成功自己申告を許可しない
 
 ## 対象外
 
@@ -32,12 +32,12 @@
 
 - [x] 利用者の明示確認前に添付をServerへ送らない
 - [x] Artifactと参照先TaskのProject不一致を拒否する
-- [ ] 保持、削除、暗号化を承認済みB-04どおりに適用する
+- [x] 保持、削除、暗号化を承認済みB-04どおりに適用する
 - [x] Project合計1 GiB、添付25 MiB、構造化Artifact1 MiBを超える新規保存を拒否し、自動削除と必須Artifactの強制完了を行わない
 - [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
 - [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
-- [ ] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
-- [ ] Artifact共有AuditとMetadataを同じcaller-owned Transactionへ接続し、rollback時に片方だけを残さない
+- [x] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
+- [x] Artifact共有AuditとMetadataを同じcaller-owned Transactionへ接続し、rollback時に片方だけを残さない
 
 ## 検証
 
@@ -58,7 +58,7 @@
 | [AWOP-09-08-C1](./AWOP-09-08-C1-manual-preview-share.md) | 5 | C0、B-04 | DONE |
 | [AWOP-09-08-R1](./AWOP-09-08-R1-pr89-secret-scan-boundary.md) | 3（レビュー追補） | C1、AWOP-05-05 | DONE |
 | [AWOP-09-08-R2](./AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5（レビュー追補） | C0、AWOP-09-10-C0、B-04 | DONE |
-| [AWOP-09-08-R3](./AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2（レビュー追補） | R2、AWOP-09-10-C0 | READY |
+| [AWOP-09-08-R3](./AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2（レビュー追補） | R2、AWOP-09-10-C0 | DONE |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -84,3 +84,5 @@
 PR #89 Head `47579b9`のHigh 4件を節16.1〜16.3、B-04、C0／C1の実差分へ照合した。caller指定`scanStatus`によるSecret検査迂回、中間lifecycle state／時刻／理由の非永続化、Volume削除後DB失敗による`ATTACHED`不整合、通常Repository直接注入によるAudit／Metadata Transaction分離はいずれも修正が必要である。
 
 Secret Scanner実装、隔離、伏字、Queue、再送はAWOP-09-09へ残し、R1ではC1の自己申告入力を廃止してexact dataを必須Scanner Portへ接続する。lifecycleと削除crash整合は同じSchema／Repository状態機械を所有するR2へ統合する。Transaction bindingはR2とIngressのWrite Scopeが重なるためR3としてR2受入後に実施する。R1／R2／R3の受入と変更後PR CIを確認するまで親Ticketを`IN_PROGRESS`とする。
+
+R3はUnit 17件、境界Integration 6件、専用PostgreSQL Transaction Integration 4件、Web／Spikes typecheck、対象Lint、`git diff --check`の成功を確認して`DONE`へ受入した。PR #89の変更後Headに対するCI確認が残るため、親Ticketは`IN_PROGRESS`を維持する。

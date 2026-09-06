@@ -133,6 +133,19 @@ class FakeAuditPort {
   }
 }
 
+function makeIngress(
+  repository: Pick<ArtifactRepositoryPort, "create">,
+  audit: FakeAuditPort,
+): ArtifactShareIngress {
+  return new ArtifactShareIngress({
+    auditAppendPort: audit,
+    transactionRepositoryFactory: (boundTransaction) => {
+      assert.equal(boundTransaction, transaction);
+      return repository;
+    },
+  });
+}
+
 class AcceptingScanner {
   async scan(input: ArtifactPreviewShareScanInput): Promise<unknown> {
     return {
@@ -153,7 +166,10 @@ function makeE2e(
   const ingress = new ArtifactShareIngress({
     auditAppendPort: audit,
     transactionRunner: async (operation) => operation(transaction),
-    transactionRepositoryFactory: () => repository,
+    transactionRepositoryFactory: (boundTransaction) => {
+      assert.equal(boundTransaction, transaction);
+      return repository;
+    },
   });
   const requests: ArtifactPreviewShareTransportInput[] = [];
   const transport = {
@@ -199,10 +215,7 @@ test("Preview-to-ingress stores only after confirmation and audits one transacti
 test("Project crossing is rejected before C0 receives the transport payload", async () => {
   const repository = new FakeArtifactRepository();
   const audit = new FakeAuditPort();
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
   await assert.rejects(
     () => ingress.shareInTransaction(transaction, serverInput({ projectId: "project-b" })),
     (error: unknown) =>
@@ -236,10 +249,7 @@ test("Audit failure does not call C0 repository.create", async () => {
   const repository = new FakeArtifactRepository();
   const audit = new FakeAuditPort();
   audit.fail = true;
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
 
   await assert.rejects(
     () => ingress.shareInTransaction(transaction, serverInput()),
@@ -253,10 +263,7 @@ test("Audit failure does not call C0 repository.create", async () => {
 test("Ingress rejects unprocessed attachment forms and mismatched body digest", async () => {
   const repository = new FakeArtifactRepository();
   const audit = new FakeAuditPort();
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
   const digest = `sha256:${"b".repeat(64)}`;
   for (const input of [
     serverInput({ scanStatus: "UNSCANNED" }),
@@ -276,10 +283,7 @@ test("Ingress rejects unprocessed attachment forms and mismatched body digest", 
 test("A caller can append every C0 lifecycle intent through the same Audit port", async () => {
   const repository = new FakeArtifactRepository();
   const audit = new FakeAuditPort();
-  const ingress = new ArtifactShareIngress({
-    artifactRepository: repository,
-    auditAppendPort: audit,
-  });
+  const ingress = makeIngress(repository, audit);
   const payloadDigest = `sha256:${"c".repeat(64)}`;
   const values = [
     ["ARTIFACT_DELETION_PLANNED", "PENDING_DELETION"],

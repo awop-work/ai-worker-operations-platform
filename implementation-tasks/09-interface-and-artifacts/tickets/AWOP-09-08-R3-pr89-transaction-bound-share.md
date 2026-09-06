@@ -1,6 +1,6 @@
 # AWOP-09-08-R3: PR #89 Artifact共有のTransaction binding強制
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（PR #89レビュー追補）
 - 種別：受け入れレビュー追補
@@ -36,29 +36,29 @@ Artifact Repository実装、Prisma Schema／Migration、Local Runner Preview／S
 
 ## 対象
 
-- [ ] `artifactRepository`直接注入と旧constructor overloadをproduction-facing構成から除去する
-- [ ] caller TransactionからRepositoryを生成するfactoryを必須にする
-- [ ] Audit appendとArtifact Metadata createが同じTransaction clientへboundされる契約を型とruntime validationで強制する
-- [ ] Audit失敗前のVolume未書込みと、Repository失敗時のAudit rollbackを維持する
+- [x] `artifactRepository`直接注入と旧constructor overloadをproduction-facing構成から除去する
+- [x] caller TransactionからRepositoryを生成するfactoryを必須にする
+- [x] Audit appendとArtifact Metadata createが同じTransaction clientへboundされる契約を型とruntime validationで強制する
+- [x] Audit失敗前のVolume未書込みと、Repository失敗時のAudit rollbackを維持する
 
 ## 受け入れ条件
 
-- [ ] 直接Repositoryだけの構成はconfiguration errorとなり共有できない
-- [ ] `shareInTransaction(T1)`はT1から生成したRepository以外を利用できない
-- [ ] 外側Transactionを意図的にrollbackした実DB IntegrationでAuditとArtifact Metadataがともに残らない
-- [ ] Audit失敗ではRepository create／Volume writeが0回である
-- [ ] Repository失敗では同じTransactionの先行Auditがrollbackされる
-- [ ] 対象Unit／Integration、Web／Spikes typecheck、対象Lint、`git diff --check`が成功する
+- [x] 直接Repositoryだけの構成はconfiguration errorとなり共有できない
+- [x] `shareInTransaction(T1)`はT1から生成したRepository以外を利用できない
+- [x] 外側Transactionを意図的にrollbackした実DB IntegrationでAuditとArtifact Metadataがともに残らない
+- [x] Audit失敗ではRepository create／Volume writeが0回である
+- [x] Repository失敗では同じTransactionの先行Auditがrollbackされる
+- [x] 対象Unit／Integration、Web／Spikes typecheck、対象Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
-- [ ] 直接注入拒否、外側rollback、Audit失敗、Repository失敗の否定Test
-- [ ] `npm run typecheck:web`
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
+- [x] 直接注入拒否、外側rollback、Audit失敗、Repository失敗の否定Test
+- [x] `npm run typecheck:web`
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
 
 ## 実装メモ
 
