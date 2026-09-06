@@ -1329,6 +1329,7 @@ export class RunnerReconnectReconciler {
   readonly #activeResumes = new Map<string, RunnerReconnectResumedResult>();
   readonly #canceledTasks = new Set<string>();
   #receiptBlocked = false;
+  #normalReconnectFence = true;
   #lastConnection: ConnectionContext | undefined;
 
   constructor(options: RunnerReconnectReconcileOptions) {
@@ -1392,6 +1393,7 @@ export class RunnerReconnectReconciler {
 
   /** Connects once, rotates Session identity, then reconciles local state. */
   async reconnect(input?: unknown): Promise<RunnerReconnectResult> {
+    this.#normalReconnectFence = true;
     this.blockTaskReceipt();
     const request = parseReconnectRequest(input);
     const previousSession = this.currentSession();
@@ -1443,6 +1445,7 @@ export class RunnerReconnectReconciler {
 
   /** Reconcile an already-promoted Session without opening another connection. */
   async reconcile(input?: unknown): Promise<RunnerReconnectResult> {
+    this.#normalReconnectFence = true;
     this.blockTaskReceipt();
     const request = parseReconnectRequest(input);
     const session = this.currentSession();
@@ -1524,6 +1527,10 @@ export class RunnerReconnectReconciler {
       return fail("RECONNECT_RECONCILE_INPUT_INVALID", "availability");
     }
     if (statusInput === "AVAILABLE") {
+      if (this.#normalReconnectFence) {
+        this.blockTaskReceipt();
+        return fail("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED", "availability");
+      }
       this.#receiptBlocked = true;
       this.blockTaskReceipt();
       const blocked = [...this.#cleanupStates.values()].some(hasCleanupBlock);
@@ -1780,6 +1787,7 @@ export class RunnerReconnectReconciler {
 
     const externalCandidates = external.value as readonly RunnerReconnectUnconfirmedExternalOperation[];
     this.allowTaskReceipt();
+    this.#normalReconnectFence = false;
     const result: RunnerReconnectResumedResult = Object.freeze({
       outcome: "RESUMED" as const,
       state: "RESUMED" as const,
@@ -1996,6 +2004,7 @@ export class RunnerReconnectReconciler {
     this.#canceledTasks.add(taskId);
     this.#activeResumes.delete(taskId);
     this.#receiptBlocked = true;
+    this.#normalReconnectFence = false;
     this.blockTaskReceipt();
     if (existing !== undefined) {
       if (existing.state === "FAILED") return this.cleanupFailedResult(existing);

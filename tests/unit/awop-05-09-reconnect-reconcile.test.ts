@@ -240,6 +240,30 @@ test("requires the existing Task ingress reconciliation port", () => {
   );
 });
 
+test("keeps a closed ingress fenced before reconciliation starts", async () => {
+  const taskIngress = createTaskIngressPort(false);
+  const availability: string[] = [];
+  const reconciler = createRunnerReconnectReconciler({
+    transport: createTransport(),
+    taskIngress,
+    availability: {
+      setAvailability: (status: "PAUSED" | "AVAILABLE") => {
+        availability.push(status);
+      },
+    },
+  });
+
+  assert.equal(reconciler.receiptBlocked, true);
+  assert.equal(reconciler.taskReceiptAllowed, false);
+  assert.equal(reconciler.isTaskReceiptAllowed(), false);
+  await assert.rejects(
+    () => reconciler.setAvailability("AVAILABLE"),
+    assertReconnectCode("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED"),
+  );
+  assert.deepEqual(availability, []);
+  assert.equal(taskIngress.isTaskReceiptAllowed(), false);
+});
+
 test("keeps the required ingress blocked through transport failure and WAITING", async () => {
   let transportFailure = true;
   let current = session(OLD_SESSION_ID);
@@ -247,8 +271,14 @@ test("keeps the required ingress blocked through transport failure and WAITING",
   const sessionIds = [NEW_SESSION_ID, SECOND_NEW_SESSION_ID, "session-reconnect-new-3"] as const;
   const taskIngress = createTaskIngressPort();
   let remoteStatus: "OBSERVED" | "UNCONFIRMED" = "UNCONFIRMED";
+  const availability: string[] = [];
   const reconciler = createReconciler({
     taskIngress,
+    availability: {
+      setAvailability: (status: "PAUSED" | "AVAILABLE") => {
+        availability.push(status);
+      },
+    },
     transport: {
       runnerId: RUNNER_ID,
       get currentSession() {
@@ -273,6 +303,11 @@ test("keeps the required ingress blocked through transport failure and WAITING",
   assert.equal(taskIngress.isTaskReceiptAllowed(), false);
   assert.equal(reconciler.receiptBlocked, true);
   assert.equal(reconciler.taskReceiptAllowed, false);
+  await assert.rejects(
+    () => reconciler.setAvailability("AVAILABLE"),
+    assertReconnectCode("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED"),
+  );
+  assert.deepEqual(availability, []);
 
   transportFailure = false;
   const waiting = await reconciler.reconnect(request);
@@ -284,6 +319,11 @@ test("keeps the required ingress blocked through transport failure and WAITING",
   assert.equal(taskIngress.isTaskReceiptAllowed(), false);
   assert.equal(reconciler.receiptBlocked, true);
   assert.equal(reconciler.taskReceiptAllowed, false);
+  await assert.rejects(
+    () => reconciler.setAvailability("AVAILABLE"),
+    assertReconnectCode("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED"),
+  );
+  assert.deepEqual(availability, []);
 
   remoteStatus = "OBSERVED";
   const resumed = await reconciler.reconnect(request);

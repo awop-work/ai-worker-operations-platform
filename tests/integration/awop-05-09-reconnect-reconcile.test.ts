@@ -281,6 +281,7 @@ test("ignores terminal E1 Journal history for E2 and keeps an unconfirmed Remote
     const network = createTransport();
     network.restoreNetwork();
     const taskIngress = createTaskIngressPort();
+    const availability: string[] = [];
     let remoteStatus: "OBSERVED" | "UNCONFIRMED" = "UNCONFIRMED";
     let remoteCalls = 0;
     let executionFactoryCalls = 0;
@@ -289,6 +290,11 @@ test("ignores terminal E1 Journal history for E2 and keeps an unconfirmed Remote
       taskIngress,
       checkpointStore,
       operationJournal: journal,
+      availability: {
+        setAvailability: (status) => {
+          availability.push(status);
+        },
+      },
       executionStopper: {
         stopAndConfirm: () => ({ stopped: true }),
       },
@@ -329,6 +335,12 @@ test("ignores terminal E1 Journal history for E2 and keeps an unconfirmed Remote
     assert.equal(reconciler.taskReceiptAllowed, false);
     assert.equal(remoteCalls, 1);
     assert.equal(executionFactoryCalls, 0);
+    await assert.rejects(
+      () => reconciler.setAvailability("AVAILABLE"),
+      assertReconnectError("RECONNECT_RECONCILE_AVAILABILITY_BLOCKED"),
+    );
+    assert.deepEqual(availability, []);
+    assert.equal(taskIngress.isTaskReceiptAllowed(), false);
 
     remoteStatus = "OBSERVED";
     const resumed = await reconciler.reconcile(request);
