@@ -10,6 +10,11 @@ import {
   CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
+import {
+  selectRunnerForTaskReceipt,
+  type RunnerSelectionBinding,
+} from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
+import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 
 const enabled = process.env.RUN_DATABASE_INTEGRATION === "1";
 const databaseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -143,18 +148,12 @@ function claimInput(fixture: Fixture, suffix: string): ClaimReservationInput {
   return {
     projectContext: fixture.projectContext,
     actorUserId: fixture.userId,
-    taskId: fixture.taskId,
-    runnerId: fixture.runnerId,
-    runnerSessionId: fixture.runnerSessionId,
-    repositoryId: fixture.repositoryId,
+    runnerSelectionBinding: selectionBinding(fixture),
     claimId: nextId(`${suffix}-claim`),
     leaseId: nextId(`${suffix}-lease`),
     changeReservationId: nextId(`${suffix}-reservation`),
     executionId: nextId(`${suffix}-execution`),
     contractVersionId: fixture.contractVersionId,
-    restoreGeneration: fixture.restoreGeneration,
-    expectedTaskVersion: 0,
-    expectedQueueVersion: 0,
     attemptNumber: 1,
     reservationKind: "WRITE",
     range: [{ path: "src/c2-integration.ts" }],
@@ -169,6 +168,16 @@ function claimInput(fixture: Fixture, suffix: string): ClaimReservationInput {
       sequence: 0,
     },
   };
+}
+
+function selectionBinding(fixture: Fixture): RunnerSelectionBinding {
+  const selection = selectRunnerForTaskReceipt([
+    eligibility(fixture) as unknown as EligibilityInput,
+  ]);
+  if (selection.outcome !== "SELECTED") {
+    throw new Error("The integration fixture must select a Runner.");
+  }
+  return selection.binding;
 }
 
 async function receiptCounts(fixture: Fixture): Promise<Record<string, number>> {

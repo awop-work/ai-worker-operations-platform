@@ -7,6 +7,11 @@ import {
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  selectRunnerForTaskReceipt,
+  type RunnerSelectionBinding,
+} from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
+import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 
 const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION === "1";
 const databaseUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
@@ -120,18 +125,12 @@ function claimInput(fixture: Fixture): ClaimReservationInput {
   return {
     projectContext: createProjectContext(fixture.projectId),
     actorUserId: fixture.userId,
-    taskId: fixture.taskId,
-    runnerId: fixture.runnerId,
-    runnerSessionId: fixture.runnerSessionId,
-    repositoryId: fixture.repositoryId,
+    runnerSelectionBinding: selectionBinding(fixture),
     claimId: id("claim"),
     leaseId: id("lease"),
     changeReservationId: id("reservation"),
     executionId: id("execution"),
     contractVersionId: fixture.contractVersionId,
-    restoreGeneration: fixture.restoreGeneration,
-    expectedTaskVersion: 0,
-    expectedQueueVersion: 0,
     attemptNumber: 1,
     reservationKind: "WRITE",
     range: [{ path: "src/c1.ts" }],
@@ -146,6 +145,16 @@ function claimInput(fixture: Fixture): ClaimReservationInput {
       sequence: 0,
     },
   };
+}
+
+function selectionBinding(fixture: Fixture): RunnerSelectionBinding {
+  const selection = selectRunnerForTaskReceipt([
+    eligibility(fixture) as unknown as EligibilityInput,
+  ]);
+  if (selection.outcome !== "SELECTED") {
+    throw new Error("The integration fixture must select a Runner.");
+  }
+  return selection.binding;
 }
 
 before(async () => { await prisma?.$connect(); });

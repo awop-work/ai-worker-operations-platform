@@ -9,6 +9,11 @@ import {
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  selectRunnerForTaskReceipt,
+  type RunnerSelectionBinding,
+} from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
+import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 
 const PROJECT_ID = "project-c1-unit";
 const TASK_ID = "task-c1-unit";
@@ -34,24 +39,28 @@ function input(reservationKind: "READ" | "WRITE" = "WRITE"): ClaimReservationInp
   return {
     projectContext: createProjectContext(PROJECT_ID),
     actorUserId: USER_ID,
-    taskId: TASK_ID,
-    runnerId: RUNNER_ID,
-    runnerSessionId: SESSION_ID,
-    repositoryId: REPOSITORY_ID,
+    runnerSelectionBinding: selectionBinding(),
     claimId: "claim-c1-unit",
     leaseId: "lease-c1-unit",
     changeReservationId: "reservation-c1-unit",
     executionId: "execution-c1-unit",
     contractVersionId: "contract-c1-unit",
-    restoreGeneration: 4,
-    expectedTaskVersion: 0,
-    expectedQueueVersion: 0,
     attemptNumber: 1,
     reservationKind,
     range: [{ path: "src/c1.ts" }],
     baseCommitSha: "c1-base-commit",
     command: command(),
   };
+}
+
+function selectionBinding(): RunnerSelectionBinding {
+  const selection = selectRunnerForTaskReceipt([
+    eligibility() as unknown as EligibilityInput,
+  ]);
+  if (selection.outcome !== "SELECTED") {
+    throw new Error("The unit fixture must select a Runner.");
+  }
+  return selection.binding;
 }
 
 function eligibility(): Record<string, unknown> {
@@ -115,6 +124,8 @@ function eligibility(): Record<string, unknown> {
 }
 
 test("receipt transaction writes a pending START command with the same execution identity", async () => {
+  let leaseData: Record<string, unknown> | undefined;
+  let executionData: Record<string, unknown> | undefined;
   let outboxData: Record<string, unknown> | undefined;
   const transaction = {
     $queryRaw: async () => [],
@@ -122,8 +133,8 @@ test("receipt transaction writes a pending START command with the same execution
     task: { updateMany: async () => ({ count: 1 }) },
     taskQueueEntry: { updateMany: async () => ({ count: 1 }) },
     claim: { create: async () => ({}) },
-    lease: { create: async () => ({}) },
-    execution: { create: async () => ({}) },
+    lease: { create: async ({ data }: { data: Record<string, unknown> }) => { leaseData = data; return data; } },
+    execution: { create: async ({ data }: { data: Record<string, unknown> }) => { executionData = data; return data; } },
     commandOutbox: { create: async ({ data }: { data: Record<string, unknown> }) => { outboxData = data; return data; } },
   };
   const client = {
@@ -137,6 +148,20 @@ test("receipt transaction writes a pending START command with the same execution
 
   assert.equal(result.commandId, "command-c1-unit");
   assert.equal(result.operationId, "operation-c1-unit");
+  assert.equal(result.binding.projectId, PROJECT_ID);
+  assert.equal(result.binding.repositoryId, REPOSITORY_ID);
+  assert.equal(result.binding.taskId, TASK_ID);
+  assert.equal(result.binding.runnerId, RUNNER_ID);
+  assert.equal(result.binding.runnerSessionId, SESSION_ID);
+  assert.equal(result.binding.restoreGeneration, 4);
+  assert.equal(result.binding.executionId, "execution-c1-unit");
+  assert.equal(leaseData?.runnerId, RUNNER_ID);
+  assert.equal(leaseData?.runnerSessionId, SESSION_ID);
+  assert.equal(leaseData?.restoreGeneration, 4n);
+  assert.equal(executionData?.runnerId, RUNNER_ID);
+  assert.equal(executionData?.runnerSessionId, SESSION_ID);
+  assert.equal(executionData?.restoreGeneration, 4n);
+  assert.equal(executionData?.executionId, "execution-c1-unit");
   assert.deepEqual(outboxData, {
     commandId: "command-c1-unit",
     operationId: "operation-c1-unit",
@@ -156,6 +181,30 @@ test("receipt transaction writes a pending START command with the same execution
     acknowledgedAt: null,
     version: 0,
   });
+});
+
+test("receipt rejects independently supplied Runner and Session identities", async () => {
+  let transactionStarted = false;
+  const client = {
+    $transaction: async () => {
+      transactionStarted = true;
+      return undefined;
+    },
+  } as unknown as PrismaClient;
+  for (const [field, value] of [
+    ["runnerId", "runner-not-selected"],
+    ["runnerSessionId", "session-not-selected"],
+  ] as const) {
+    const invalidInput = {
+      ...input(),
+      [field]: value,
+    } as unknown as ClaimReservationInput;
+    await assert.rejects(
+      () => claimTaskInTransaction(client, invalidInput, { readEligibility: async () => eligibility() }),
+      (error: unknown) => error instanceof Error && "code" in error && error.code === "CLAIM_RESERVATION_INVALID_INPUT",
+    );
+  }
+  assert.equal(transactionStarted, false);
 });
 
 test("reservation overlap rejects only pairs containing WRITE", async () => {
