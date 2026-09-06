@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
+
+import type {
+  AuditEventAppendInput,
+  AuditEventAppendPort,
+  AuditEventRecord,
+} from "@/src/control-server/audit/audit-event-contract.js";
+import { validateAuditEventAppendInput } from "@/src/control-server/audit/audit-event-contract.js";
 
 import {
   ARTIFACT_BODY_ENCRYPTION_ALGORITHM,
@@ -14,7 +21,7 @@ import {
   createTransactionBoundArtifactRepository,
   type ArtifactEncryptedBody,
   type ArtifactEncryptionKey,
-  type ArtifactRepositoryOptions,
+  type ArtifactTransactionBoundRepositoryOptions,
   type ArtifactVolume,
 } from "@/src/control-server/persistence/artifact-repository.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
@@ -45,10 +52,32 @@ type MetadataRow = {
   deletionReason: string | null;
 };
 
+type CleanupRow = {
+  artifactId: string;
+  projectId: string;
+  artifactKind: string;
+  contentDigest: string;
+  byteSize: bigint;
+  createdByUserId: string;
+  restoreGeneration: bigint;
+  artifactCreatedAt: Date;
+  cleanupState: string;
+  scheduledAt: Date;
+  lastAttemptAt: Date | null;
+  retryAt: Date | null;
+  completedAt: Date | null;
+  failureReason: string | null;
+  auditRecorded: boolean;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 class MemoryVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
   deleteCalls = 0;
   failDelete = false;
+  failDeleteWithRepositoryError = false;
   failDeleteAfterRemovingBody = false;
 
   async put(artifactId: string, body: ArtifactEncryptedBody): Promise<void> {
@@ -62,6 +91,11 @@ class MemoryVolume implements ArtifactVolume {
 
   async delete(artifactId: string): Promise<void> {
     this.deleteCalls += 1;
+    if (this.failDeleteWithRepositoryError) {
+      throw new ArtifactRepositoryError(
+        ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+    }
     if (this.failDelete) throw new Error("volume delete failed");
     this.bodies.delete(artifactId);
     if (this.failDeleteAfterRemovingBody) {
@@ -184,6 +218,127 @@ class FakeArtifactDatabase {
   } as unknown as Prisma.TransactionClient;
 }
 
+class FakeCleanupDatabase {
+  readonly rows = new Map<string, CleanupRow>();
+  failFinalization = false;
+
+  readonly transaction: Prisma.TransactionClient;
+  readonly client: PrismaClient;
+
+  constructor() {
+    const projects = new Set(["project-a", "project-b"]);
+    const delegate = {
+      findUnique: async ({
+        where,
+      }: {
+        where: {
+          projectId_artifactId: { projectId: string; artifactId: string };
+        };
+      }) =>
+        this.rows.get(
+          `${where.projectId_artifactId.projectId}/${where.projectId_artifactId.artifactId}`,
+        ) ?? null,
+      findMany: async ({
+        where,
+      }: {
+        where: { projectId: string; cleanupState: { in: string[] } };
+      }) =>
+        [...this.rows.values()].filter(
+          (row) =>
+            row.projectId === where.projectId &&
+            where.cleanupState.in.includes(row.cleanupState),
+        ),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row: CleanupRow = {
+          artifactId: data.artifactId as string,
+          projectId: data.projectId as string,
+          artifactKind: data.artifactKind as string,
+          contentDigest: data.contentDigest as string,
+          byteSize: data.byteSize as bigint,
+          createdByUserId: data.createdByUserId as string,
+          restoreGeneration: data.restoreGeneration as bigint,
+          artifactCreatedAt: data.artifactCreatedAt as Date,
+          cleanupState: data.cleanupState as string,
+          scheduledAt: data.scheduledAt as Date,
+          lastAttemptAt: (data.lastAttemptAt as Date | null | undefined) ?? null,
+          retryAt: (data.retryAt as Date | null | undefined) ?? null,
+          completedAt: (data.completedAt as Date | null | undefined) ?? null,
+          failureReason: (data.failureReason as string | null | undefined) ?? null,
+          auditRecorded: (data.auditRecorded as boolean | undefined) ?? false,
+          version: (data.version as number | undefined) ?? 0,
+          createdAt: data.createdAt as Date,
+          updatedAt: data.updatedAt as Date,
+        };
+        this.rows.set(`${row.projectId}/${row.artifactId}`, row);
+        return row;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: {
+          projectId_artifactId: { projectId: string; artifactId: string };
+        };
+        data: Record<string, unknown>;
+      }) => {
+        const key = `${where.projectId_artifactId.projectId}/${where.projectId_artifactId.artifactId}`;
+        const row = this.rows.get(key);
+        if (row === undefined) throw new Error("missing cleanup record");
+        if (this.failFinalization && data.cleanupState === "COMPLETED") {
+          this.failFinalization = false;
+          throw new Error("cleanup finalization failed");
+        }
+        for (const field of [
+          "cleanupState",
+          "lastAttemptAt",
+          "retryAt",
+          "completedAt",
+          "failureReason",
+          "updatedAt",
+        ] as const) {
+          if (Object.prototype.hasOwnProperty.call(data, field)) {
+            row[field] = data[field] as never;
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "auditRecorded")) {
+          row.auditRecorded = data.auditRecorded as boolean;
+        }
+        if (Object.prototype.hasOwnProperty.call(data, "version")) {
+          row.version += 1;
+        }
+        return row;
+      },
+    };
+
+    this.transaction = {
+      project: {
+        findUnique: async ({ where }: { where: { projectId: string } }) =>
+          projects.has(where.projectId) ? { projectId: where.projectId } : null,
+      },
+      artifactCleanupRecovery: delegate,
+    } as unknown as Prisma.TransactionClient;
+    this.client = {
+      $transaction: async <T>(
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+      ) => operation(this.transaction),
+      artifactCleanupRecovery: delegate,
+    } as unknown as PrismaClient;
+  }
+}
+
+class RecordingCleanupAuditPort implements AuditEventAppendPort {
+  readonly inputs: AuditEventAppendInput[] = [];
+
+  async append(
+    _transaction: Prisma.TransactionClient,
+    input: AuditEventAppendInput,
+  ): Promise<AuditEventRecord> {
+    const validated = validateAuditEventAppendInput(input);
+    this.inputs.push(input);
+    return { ...validated, sequence: 0n };
+  }
+}
+
 const artifactKey: ArtifactEncryptionKey = {
   key: new Uint8Array(32).fill(7),
   version: "artifact-v1",
@@ -199,11 +354,15 @@ function makeRepository(
   now = () => new Date("2026-09-01T00:00:00.000Z"),
 ): { repository: ArtifactRepository; volume: MemoryVolume; setNow: (value: Date) => void } {
   let currentNow = now();
-  const options: ArtifactRepositoryOptions = {
+  const cleanupDatabase = new FakeCleanupDatabase();
+  const cleanupAudit = new RecordingCleanupAuditPort();
+  const options: ArtifactTransactionBoundRepositoryOptions = {
     volume,
     artifactKey,
     backupKey,
     now: () => new Date(currentNow.getTime()),
+    cleanupClient: cleanupDatabase.client,
+    cleanupAuditAppendPort: cleanupAudit,
   };
   return {
     repository: createTransactionBoundArtifactRepository(
@@ -214,6 +373,41 @@ function makeRepository(
     setNow: (value) => {
       currentNow = new Date(value.getTime());
     },
+  };
+}
+
+function makeRecoveryRepository(
+  database: FakeArtifactDatabase,
+  cleanupDatabase: FakeCleanupDatabase,
+  volume: MemoryVolume,
+  now: () => Date,
+  rollbackAfterOperation = false,
+): { repository: ArtifactRepository; audit: RecordingCleanupAuditPort } {
+  const audit = new RecordingCleanupAuditPort();
+  const options: ArtifactTransactionBoundRepositoryOptions = {
+    volume,
+    artifactKey,
+    backupKey,
+    now: () => new Date(now().getTime()),
+    cleanupClient: cleanupDatabase.client,
+    cleanupAuditAppendPort: audit,
+  };
+  const runner = async <T>(
+    operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> => {
+    const before = new Set(database.rows.keys());
+    const result = await operation(database.transaction);
+    if (rollbackAfterOperation) {
+      for (const key of database.rows.keys()) {
+        if (!before.has(key)) database.rows.delete(key);
+      }
+      throw new Error("outer transaction rollback");
+    }
+    return result;
+  };
+  return {
+    repository: new ArtifactRepository(database.transaction, options, runner),
+    audit,
   };
 }
 
@@ -412,6 +606,7 @@ test("R2 clears an ATTACHED retention start when a reference is restored", async
 
 test("C0 refuses to construct a repository with one key for Artifact and Backup", () => {
   const database = new FakeArtifactDatabase();
+  const cleanupDatabase = new FakeCleanupDatabase();
   const volume = new MemoryVolume();
   assert.throws(
     () =>
@@ -419,11 +614,43 @@ test("C0 refuses to construct a repository with one key for Artifact and Backup"
         volume,
         artifactKey,
         backupKey: artifactKey,
+        cleanupClient: cleanupDatabase.client,
+        cleanupAuditAppendPort: new RecordingCleanupAuditPort(),
       }, async (operation) => operation(database.transaction)),
     (error: unknown) =>
       error instanceof ArtifactRepositoryError &&
       error.code === "ARTIFACT_REPOSITORY_INVARIANT_VIOLATION",
   );
+});
+
+test("R6 requires root cleanup recovery capability for transaction-bound repositories", () => {
+  const database = new FakeArtifactDatabase();
+  const volume = new MemoryVolume();
+  const cleanupDatabase = new FakeCleanupDatabase();
+  const cleanupAudit = new RecordingCleanupAuditPort();
+  const incompleteOptions = [
+    { volume, artifactKey, backupKey },
+    { volume, artifactKey, backupKey, cleanupClient: cleanupDatabase.client },
+    {
+      volume,
+      artifactKey,
+      backupKey,
+      cleanupAuditAppendPort: cleanupAudit,
+    },
+  ];
+
+  for (const options of incompleteOptions) {
+    assert.throws(
+      () =>
+        createTransactionBoundArtifactRepository(
+          database.transaction,
+          options as unknown as ArtifactTransactionBoundRepositoryOptions,
+        ),
+      (error: unknown) =>
+        error instanceof ArtifactRepositoryError &&
+        error.code === "ARTIFACT_REPOSITORY_INVARIANT_VIOLATION",
+    );
+  }
 });
 
 test("C0 retains failed bodies, cancels restored plans, and retries the next day", async () => {
@@ -752,4 +979,178 @@ test("R2 preserves a durable deletion marker across finalization failure and res
     "RETENTION_EXPIRED",
   );
   assert.equal(volume.deleteCalls, 1);
+});
+
+test("R6 persists failed rollback compensation and converges after restart", async () => {
+  const database = new FakeArtifactDatabase();
+  const cleanupDatabase = new FakeCleanupDatabase();
+  const volume = new MemoryVolume();
+  volume.failDelete = true;
+  let now = new Date("2026-09-01T00:00:00.000Z");
+  const first = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+    true,
+  );
+
+  await assert.rejects(
+    first.repository.create(createInput("project-a", "artifact-r6")),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  );
+  assert.equal(database.rows.has("project-a/artifact-r6"), false);
+  assert.equal(volume.bodies.size, 1);
+  const failed = cleanupDatabase.rows.get("project-a/artifact-r6");
+  assert.equal(failed?.cleanupState, "DELETE_FAILED");
+  assert.equal(failed?.projectId, "project-a");
+  assert.equal(failed?.retryAt?.toISOString(), "2026-09-02T00:00:00.000Z");
+  assert.deepEqual(
+    first.audit.inputs.map((input) => input.eventKind),
+    ["ARTIFACT_DELETION_PLANNED", "ARTIFACT_DELETION_FAILED"],
+  );
+
+  assert.equal(
+    await first.repository.retryCleanup({
+      projectContext: createProjectContext("project-b"),
+      artifactId: "artifact-r6",
+    }),
+    null,
+  );
+
+  volume.failDelete = false;
+  now = new Date("2026-09-02T00:00:00.000Z");
+  const restarted = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+  );
+  const listed = await restarted.repository.listCleanup({
+    projectContext: createProjectContext("project-a"),
+  });
+  assert.equal(listed.length, 1);
+  const completed = await restarted.repository.retryCleanup({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-r6",
+  });
+  assert.equal(completed?.cleanupState, "COMPLETED");
+  assert.equal(completed?.record.completedAt?.toISOString(), "2026-09-02T00:00:00.000Z");
+  assert.equal(volume.bodies.size, 0);
+  assert.equal(cleanupDatabase.rows.get("project-a/artifact-r6")?.retryAt, null);
+  assert.equal(cleanupDatabase.rows.get("project-a/artifact-r6")?.completedAt instanceof Date, true);
+  assert.deepEqual(
+    restarted.audit.inputs.map((input) => input.eventKind),
+    ["ARTIFACT_DELETION_RETRIED", "ARTIFACT_DELETION_SUCCEEDED"],
+  );
+  for (const input of [...first.audit.inputs, ...restarted.audit.inputs]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(input, "body"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(input, "key"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(input, "iv"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(input, "authTag"), false);
+  }
+});
+
+test("R6 schedules typed Volume compensation failures for durable restart cleanup", async () => {
+  const database = new FakeArtifactDatabase();
+  const cleanupDatabase = new FakeCleanupDatabase();
+  const volume = new MemoryVolume();
+  volume.failDeleteWithRepositoryError = true;
+  let now = new Date("2026-09-01T00:00:00.000Z");
+  const first = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+    true,
+  );
+
+  await assert.rejects(
+    first.repository.create(createInput("project-a", "artifact-r6-typed")),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  );
+  assert.equal(database.rows.has("project-a/artifact-r6-typed"), false);
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(
+    cleanupDatabase.rows.get("project-a/artifact-r6-typed")?.cleanupState,
+    "DELETE_FAILED",
+  );
+
+  volume.failDeleteWithRepositoryError = false;
+  now = new Date("2026-09-02T00:00:00.000Z");
+  const restarted = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+  );
+  const recovered = await restarted.repository.recoverPendingCleanup({
+    projectContext: createProjectContext("project-a"),
+  });
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0]?.cleanupState, "COMPLETED");
+  assert.equal(volume.bodies.size, 0);
+  assert.equal(
+    cleanupDatabase.rows.get("project-a/artifact-r6-typed")?.completedAt instanceof Date,
+    true,
+  );
+});
+
+test("R6 keeps retry failures durable and retries DB finalization after restart", async () => {
+  const database = new FakeArtifactDatabase();
+  const cleanupDatabase = new FakeCleanupDatabase();
+  const volume = new MemoryVolume();
+  volume.failDelete = true;
+  let now = new Date("2026-09-01T00:00:00.000Z");
+  const first = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+    true,
+  );
+  await assert.rejects(first.repository.create(createInput("project-a", "artifact-r6-faults")));
+
+  now = new Date("2026-09-02T00:00:00.000Z");
+  const retrying = makeRecoveryRepository(
+    database,
+    cleanupDatabase,
+    volume,
+    () => now,
+  );
+  const failedRetry = await retrying.repository.retryCleanup({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-r6-faults",
+  });
+  assert.equal(failedRetry?.cleanupState, "DELETE_FAILED");
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(failedRetry?.record.retryAt?.toISOString(), "2026-09-03T00:00:00.000Z");
+
+  volume.failDelete = false;
+  now = new Date("2026-09-03T00:00:00.000Z");
+  cleanupDatabase.failFinalization = true;
+  await assert.rejects(
+    retrying.repository.retryCleanup({
+      projectContext: createProjectContext("project-a"),
+      artifactId: "artifact-r6-faults",
+    }),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  );
+  assert.equal(volume.bodies.size, 0);
+  const pending = cleanupDatabase.rows.get("project-a/artifact-r6-faults");
+  assert.equal(pending?.cleanupState, "PENDING");
+  assert.equal(pending?.retryAt?.toISOString(), "2026-09-03T00:00:00.000Z");
+
+  const finalized = await retrying.repository.retryCleanup({
+    projectContext: createProjectContext("project-a"),
+    artifactId: "artifact-r6-faults",
+  });
+  assert.equal(finalized?.cleanupState, "COMPLETED");
+  assert.equal(volume.deleteCalls, 3);
 });

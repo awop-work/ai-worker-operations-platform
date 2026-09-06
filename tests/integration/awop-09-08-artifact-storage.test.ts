@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
+import { join } from "node:path";
 import { PrismaClient, type Prisma } from "@prisma/client";
 
+import {
+  createAuditEventAppendPort,
+  AuditEventStore,
+} from "@/src/control-server/persistence/audit-event-store.js";
 import {
   ARTIFACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   ARTIFACT_REPOSITORY_QUOTA_EXCEEDED_CODE,
@@ -39,11 +46,89 @@ function isDedicatedTestDatabaseUrl(
   }
 }
 
+function createFixtureSchemaName(): string {
+  return `awop_09_08_r6_storage_${process.pid}_${randomUUID().replaceAll("-", "")}`;
+}
+
+function quoteFixtureSchema(schema: string): string {
+  assert.match(schema, /^[a-z][a-z0-9_]{0,62}$/u);
+  return `"${schema}"`;
+}
+
+function fixtureDatabaseUrl(schema: string): string {
+  assert.ok(testDatabaseUrl);
+  const url = new URL(testDatabaseUrl);
+  url.searchParams.set("schema", schema);
+  return url.toString();
+}
+
+function maintenanceDatabaseUrl(): string {
+  assert.ok(testDatabaseUrl);
+  const url = new URL(testDatabaseUrl);
+  url.searchParams.set("schema", "public");
+  return url.toString();
+}
+
+function createMaintenanceClient(): PrismaClient {
+  return new PrismaClient({
+    datasources: { db: { url: maintenanceDatabaseUrl() } },
+  });
+}
+
+function prismaCommand(): string {
+  return join(
+    process.cwd(),
+    "node_modules",
+    ".bin",
+    process.platform === "win32" ? "prisma.cmd" : "prisma",
+  );
+}
+
+async function dropFixtureSchema(): Promise<void> {
+  const schema = fixtureSchema;
+  if (schema === undefined || testDatabaseUrl === undefined) return;
+
+  const client = createMaintenanceClient();
+  try {
+    await client.$connect();
+    const guardRows = await client.$queryRawUnsafe<
+      Array<{ triggerName: string; enabled: string }>
+    >(
+      `
+        SELECT pg_trigger.tgname AS "triggerName", pg_trigger.tgenabled::text AS "enabled"
+        FROM pg_trigger
+        JOIN pg_class ON pg_class.oid = pg_trigger.tgrelid
+        JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+        WHERE pg_namespace.nspname = $1
+          AND pg_class.relname = 'audit_events'
+          AND pg_trigger.tgname IN (
+            'audit_events_append_only_row_guard',
+            'audit_events_append_only_truncate_guard'
+          )
+          AND NOT pg_trigger.tgisinternal
+        ORDER BY pg_trigger.tgname
+      `,
+      schema,
+    );
+    assert.deepEqual(guardRows, [
+      { triggerName: "audit_events_append_only_row_guard", enabled: "O" },
+      { triggerName: "audit_events_append_only_truncate_guard", enabled: "O" },
+    ]);
+    await client.$executeRawUnsafe(
+      `DROP SCHEMA ${quoteFixtureSchema(schema)} CASCADE`,
+    );
+  } finally {
+    fixtureSchema = undefined;
+    await client.$disconnect();
+  }
+}
+
 const databaseIntegrationAvailable =
   integrationOptIn && isDedicatedTestDatabaseUrl(testDatabaseUrl);
 
 let prisma: PrismaClient | undefined;
 let fixtureSequence = 0;
+let fixtureSchema: string | undefined;
 
 type Fixtures = Readonly<{
   prefix: string;
@@ -98,6 +183,7 @@ class IntegrationVolume implements ArtifactVolume {
   readonly bodies = new Map<string, ArtifactEncryptedBody>();
   deleteCalls = 0;
   failDelete = false;
+  deleteFailuresRemaining = 0;
 
   async put(artifactId: string, body: ArtifactEncryptedBody): Promise<void> {
     if (this.bodies.has(artifactId)) throw new Error("duplicate artifact body");
@@ -110,7 +196,10 @@ class IntegrationVolume implements ArtifactVolume {
 
   async delete(artifactId: string): Promise<void> {
     this.deleteCalls += 1;
-    if (this.failDelete) throw new Error("artifact body delete failed");
+    if (this.failDelete || this.deleteFailuresRemaining > 0) {
+      if (this.deleteFailuresRemaining > 0) this.deleteFailuresRemaining -= 1;
+      throw new Error("artifact body delete failed");
+    }
     this.bodies.delete(artifactId);
   }
 }
@@ -209,32 +298,12 @@ async function insertFixtures(fixtures: Fixtures): Promise<void> {
   }
 }
 
-async function cleanupFixtures(fixtures: Fixtures): Promise<void> {
-  const pattern = `${fixtures.prefix}-%`;
-  for (const [table, column] of [
-    ["artifact_metadata", "artifact_id"],
-    ["tasks", "task_id"],
-    ["task_plans", "task_plan_id"],
-    ["contract_versions", "contract_version_id"],
-    ["contract_roots", "contract_root_id"],
-    ["requests", "request_id"],
-    ["projects", "project_id"],
-    ["users", "user_id"],
-  ] as const) {
-    await execute(`DELETE FROM "${table}" WHERE "${column}" LIKE $1`, pattern);
-  }
-}
-
 async function withFixtures(
   operation: (fixtures: Fixtures) => Promise<void>,
 ): Promise<void> {
   const fixtures = createFixtures();
   await insertFixtures(fixtures);
-  try {
-    await operation(fixtures);
-  } finally {
-    await cleanupFixtures(fixtures);
-  }
+  await operation(fixtures);
 }
 
 function input(
@@ -261,12 +330,50 @@ function input(
 
 before(async () => {
   if (!databaseIntegrationAvailable || testDatabaseUrl === undefined) return;
-  prisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } });
-  await prisma.$connect();
+  const schema = createFixtureSchemaName();
+  const adminClient = createMaintenanceClient();
+  try {
+    await adminClient.$connect();
+    await adminClient.$executeRawUnsafe(
+      `CREATE SCHEMA ${quoteFixtureSchema(schema)}`,
+    );
+    fixtureSchema = schema;
+    execFileSync(
+      prismaCommand(),
+      ["migrate", "deploy", "--schema=prisma"],
+      {
+        cwd: process.cwd(),
+        env: { ...process.env, DATABASE_URL: fixtureDatabaseUrl(schema) },
+        stdio: "ignore",
+      },
+    );
+    prisma = new PrismaClient({
+      datasources: { db: { url: fixtureDatabaseUrl(schema) } },
+    });
+    await prisma.$connect();
+  } catch (error: unknown) {
+    try {
+      await prisma?.$disconnect();
+      prisma = undefined;
+      await adminClient.$executeRawUnsafe(
+        `DROP SCHEMA ${quoteFixtureSchema(schema)} CASCADE`,
+      );
+      fixtureSchema = undefined;
+    } catch {
+      // Preserve the setup failure; a later dedicated gate can clean the
+      // uniquely named fixture schema if setup cleanup is interrupted.
+    }
+    throw error;
+  } finally {
+    await adminClient.$disconnect();
+  }
 });
 
 after(async () => {
-  await prisma?.$disconnect();
+  const connectedClient = prisma;
+  prisma = undefined;
+  if (connectedClient !== undefined) await connectedClient.$disconnect();
+  await dropFixtureSchema();
 });
 
 test(
@@ -579,6 +686,10 @@ test(
         artifactKey,
         backupKey,
         now: () => new Date(now.getTime()),
+        cleanupClient: database(),
+        cleanupAuditAppendPort: createAuditEventAppendPort(
+          new AuditEventStore(database()),
+        ),
       } as const;
       const makeRepository = () =>
         new ArtifactRepository(database(), options, runInTransaction);
@@ -641,6 +752,152 @@ test(
       assert.equal(finalRow?.contentDigest, artifact.metadata.contentDigest);
       assert.ok(finalRow?.deletedAt instanceof Date);
       assert.equal(finalRow?.deletionReason, "RETENTION_EXPIRED");
+    });
+  },
+);
+
+test(
+  "R6 retries durable rollback cleanup across Volume and database faults",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    await withFixtures(async (fixtures) => {
+      const volume = new IntegrationVolume();
+      volume.failDelete = true;
+      let now = new Date("2026-09-01T00:00:00.000Z");
+      let cleanupTransactionCalls = 0;
+      let failOnCleanupTransaction: number | null = null;
+      const cleanupClient = new Proxy(database(), {
+        get(target, property, receiver) {
+          if (property === "$transaction") {
+            return (
+              operation: (
+                transaction: Prisma.TransactionClient,
+              ) => Promise<unknown>,
+            ) =>
+              target.$transaction(async (transaction) => {
+                const call = cleanupTransactionCalls + 1;
+                cleanupTransactionCalls = call;
+                const result = await operation(transaction);
+                if (call === failOnCleanupTransaction) {
+                  failOnCleanupTransaction = null;
+                  throw new Error("cleanup database finalization failed");
+                }
+                return result;
+              });
+          }
+          return Reflect.get(target, property, receiver);
+        },
+      }) as PrismaClient;
+      const auditStore = new AuditEventStore(database());
+      const options = {
+        volume,
+        artifactKey,
+        backupKey,
+        now: () => new Date(now.getTime()),
+        cleanupClient,
+        cleanupAuditAppendPort: createAuditEventAppendPort(auditStore),
+      } as const;
+      const rollbackRunner = async <T>(
+        operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> =>
+        database().$transaction(async (transaction) => {
+          await operation(transaction);
+          throw new Error("intentional cleanup source rollback");
+        });
+      const repository = new ArtifactRepository(
+        database(),
+        options,
+        rollbackRunner,
+      );
+      const artifactId = `${fixtures.prefix}-r6-fault-artifact`;
+
+      await assert.rejects(
+        () => repository.create(input(fixtures, fixtures.projectA, artifactId)),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+      // Initial compensation: outer rollback attempts to delete the body and
+      // fails, leaving the durable cleanup record behind.
+      assert.equal(volume.deleteCalls, 1);
+      assert.equal(volume.bodies.size, 1);
+      const scheduled = await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId },
+      });
+      assert.equal(scheduled?.cleanupState, "DELETE_FAILED");
+      assert.equal(
+        scheduled?.retryAt?.toISOString(),
+        "2026-09-02T00:00:00.000Z",
+      );
+
+      now = new Date("2026-09-02T00:00:00.000Z");
+      const failedVolumeRetry = await repository.recoverPendingCleanup({
+        projectContext: createProjectContext(fixtures.projectA),
+      });
+      // Retry 1: the first durable cleanup retry attempts the Volume delete
+      // and fails again, recording the first RETRIED audit event.
+      assert.equal(volume.deleteCalls, 2);
+      assert.equal(failedVolumeRetry[0]?.cleanupState, "DELETE_FAILED");
+      assert.equal(volume.bodies.size, 1);
+      assert.equal(
+        failedVolumeRetry[0]?.record.retryAt?.toISOString(),
+        "2026-09-03T00:00:00.000Z",
+      );
+
+      volume.failDelete = false;
+      now = new Date("2026-09-03T00:00:00.000Z");
+      // Retry 2: this retry first transitions DELETE_FAILED -> PENDING,
+      // records a second RETRIED audit event, deletes the Volume body, and
+      // only then runs the PENDING -> COMPLETED transaction.
+      failOnCleanupTransaction = cleanupTransactionCalls + 2;
+      await assert.rejects(
+        () =>
+          repository.recoverPendingCleanup({
+            projectContext: createProjectContext(fixtures.projectA),
+          }),
+        (error: unknown) =>
+          error instanceof ArtifactRepositoryError &&
+          error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+      );
+      // The body delete succeeds, but database finalization fails. The
+      // durable PENDING record keeps this retry eligible for recovery.
+      assert.equal(volume.deleteCalls, 3);
+      assert.equal(volume.bodies.size, 0);
+      const pending = await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId },
+      });
+      assert.equal(pending?.cleanupState, "PENDING");
+      assert.equal(pending?.retryAt?.toISOString(), "2026-09-03T00:00:00.000Z");
+
+      // Retry 3: the final retry records a third RETRIED audit event, observes
+      // the absent body, and commits cleanup completion without another delete.
+      const recovered = await repository.recoverPendingCleanup({
+        projectContext: createProjectContext(fixtures.projectA),
+      });
+      assert.equal(recovered[0]?.cleanupState, "COMPLETED");
+      assert.equal(volume.deleteCalls, 3);
+      const completed = await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId },
+      });
+      assert.equal(completed?.cleanupState, "COMPLETED");
+      assert.equal(completed?.retryAt, null);
+      const events = await database().auditEvent.findMany({
+        where: { projectId: fixtures.projectA, subjectId: artifactId },
+        orderBy: { sequence: "asc" },
+        select: { eventKind: true },
+      });
+      assert.deepEqual(
+        events.map((event) => event.eventKind),
+        [
+          "ARTIFACT_DELETION_PLANNED",
+          "ARTIFACT_DELETION_FAILED",
+          "ARTIFACT_DELETION_RETRIED",
+          "ARTIFACT_DELETION_FAILED",
+          "ARTIFACT_DELETION_RETRIED",
+          "ARTIFACT_DELETION_RETRIED",
+          "ARTIFACT_DELETION_SUCCEEDED",
+        ],
+      );
     });
   },
 );

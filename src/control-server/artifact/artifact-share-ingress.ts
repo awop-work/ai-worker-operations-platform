@@ -278,6 +278,12 @@ const LIFECYCLE_METADATA_FIELDS = new Set([
   "createdAt",
   "deletedAt",
   "deletionReason",
+  "source",
+  "cleanupState",
+  "scheduledAt",
+  "lastAttemptAt",
+  "retryAt",
+  "failureReason",
 ]);
 
 const LIFECYCLE_BODY_STATES = new Set([
@@ -286,6 +292,12 @@ const LIFECYCLE_BODY_STATES = new Set([
   "PENDING_DELETION",
   "DELETE_FAILED",
   "DELETED",
+]);
+
+const LIFECYCLE_CLEANUP_STATES = new Set([
+  "DELETE_FAILED",
+  "PENDING",
+  "COMPLETED",
 ]);
 
 const EXPECTED_LIFECYCLE_STATES: Readonly<
@@ -682,6 +694,21 @@ function buildArtifactCreateInput(
   };
 }
 
+function buildArtifactCompensationInput(
+  prepared: PreparedShare,
+): ArtifactCreateCompensationInput {
+  return Object.freeze({
+    projectContext: prepared.projectContext,
+    artifactId: prepared.artifactId,
+    artifactKind: prepared.artifactKind,
+    contentDigest: prepared.contentDigest,
+    byteSize: prepared.body.byteLength,
+    createdByUserId: prepared.createdByUserId,
+    restoreGeneration: prepared.restoreGeneration,
+    createdAt: new Date(prepared.createdAt.getTime()),
+  });
+}
+
 function toAuditEventAppendInput(
   validated: ValidatedAuditEventAppendInput,
 ): AuditEventAppendInput {
@@ -785,7 +812,10 @@ function isArtifactRepository(
     return false;
   }
   try {
-    return typeof Reflect.get(value, "create") === "function";
+    return (
+      typeof Reflect.get(value, "create") === "function" &&
+      typeof Reflect.get(value, "compensateCreate") === "function"
+    );
   } catch {
     return false;
   }
@@ -952,6 +982,12 @@ function parseLifecycleMetadata(
     "createdAt",
     "deletedAt",
     "deletionReason",
+    "source",
+    "cleanupState",
+    "scheduledAt",
+    "lastAttemptAt",
+    "retryAt",
+    "failureReason",
   ] as const) {
     if (!hasOwn(value, field)) continue;
     const fieldValue = readOwn(
@@ -965,10 +1001,22 @@ function parseLifecycleMetadata(
         "intent",
         "ARTIFACT_SHARE_INGRESS_LIFECYCLE_INVALID",
       );
+    } else if (field === "cleanupState") {
+      if (
+        typeof fieldValue !== "string" ||
+        !LIFECYCLE_CLEANUP_STATES.has(fieldValue)
+      ) {
+        return fail("ARTIFACT_SHARE_INGRESS_LIFECYCLE_INVALID", "intent");
+      }
+      metadata[field] = fieldValue;
     } else {
       const text = parseLifecycleText(fieldValue);
       if (
-        (field === "createdAt" || field === "deletedAt") &&
+        (field === "createdAt" ||
+          field === "deletedAt" ||
+          field === "scheduledAt" ||
+          field === "lastAttemptAt" ||
+          field === "retryAt") &&
         !Number.isFinite(Date.parse(text))
       ) {
         return fail("ARTIFACT_SHARE_INGRESS_LIFECYCLE_INVALID", "intent");
@@ -1232,10 +1280,7 @@ export class ArtifactShareIngress {
 
     const compensation = Object.freeze({
       repository,
-      input: Object.freeze({
-        projectContext: prepared.projectContext,
-        artifactId: prepared.artifactId,
-      }),
+      input: buildArtifactCompensationInput(prepared),
     });
     try {
       assertStoredArtifact(artifact, prepared);

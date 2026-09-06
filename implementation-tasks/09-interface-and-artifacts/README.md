@@ -34,10 +34,10 @@
 | AWOP-09-08-R3 | [PR #89 Transaction-bound共有](./tickets/AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2 | R2、AWOP-09-10-C0 | DONE |
 | AWOP-09-08-R4 | [PR #89 Migration baseline shape追随](./tickets/AWOP-09-08-R4-pr89-migration-baseline-shape.md) | 1 | R2、R3 | DONE |
 | AWOP-09-08-R5 | [PR #89 rollback補償とlifecycle再試行整合](./tickets/AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5 | R2、R3、R4、AWOP-09-10-C0 | DONE |
-| AWOP-09-08-R6 | [PR #89 rollback補償失敗のdurable cleanup](./tickets/AWOP-09-08-R6-pr89-durable-rollback-cleanup.md) | 5 | R5、AWOP-09-10-C0、B-04 | IN_PROGRESS |
-| AWOP-09-08-R7 | [PR #89 DELETE_FAILED cancel再照合](./tickets/AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2 | R6、B-04 | BACKLOG |
+| AWOP-09-08-R6 | [PR #89 rollback補償失敗のdurable cleanup](./tickets/AWOP-09-08-R6-pr89-durable-rollback-cleanup.md) | 5 | R5、AWOP-09-10-C0、B-04 | DONE |
+| AWOP-09-08-R7 | [PR #89 DELETE_FAILED cancel再照合](./tickets/AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2 | R6、B-04 | READY |
 
-専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R5を受入した。Head `3466dbbb`への再レビューHigh 2件は要件不適合と確認し、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7として逐次修正するため、親AWOP-09-08を`IN_PROGRESS`へ戻した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
+専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R6を受入した。Head `3466dbbb`への再レビューHigh 2件のうち、補償失敗のdurable recoveryはR6で完了した。残る`DELETE_FAILED` cancel前のVolume再照合をR7として進めるため、親AWOP-09-08は`IN_PROGRESS`を維持する。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
 ## 推奨順
 

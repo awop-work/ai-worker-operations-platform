@@ -511,6 +511,13 @@ test("One-argument ingress compensates a created body when the transaction fails
   );
   assert.equal(repository.compensationInputs.length, 1);
   assert.equal(repository.compensationInputs[0]?.artifactId, "artifact-a");
+  assert.equal(repository.compensationInputs[0]?.artifactKind, "CODE_SNIPPET");
+  assert.equal(repository.compensationInputs[0]?.byteSize, 16);
+  assert.match(
+    repository.compensationInputs[0]?.contentDigest as string,
+    /^sha256:[a-f0-9]{64}$/u,
+  );
+  assert.equal(repository.compensationInputs[0]?.createdByUserId, "user-a");
 });
 
 test("A failed share compensation is an explicit ingress failure", async () => {

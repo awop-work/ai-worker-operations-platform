@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 import type {
   ArtifactMetadata as PrismaArtifactMetadata,
+  ArtifactCleanupRecovery as PrismaArtifactCleanupRecovery,
   Prisma,
 } from "@prisma/client";
 
@@ -18,7 +19,11 @@ import {
   type RestoreGeneration,
   type TaskId,
 } from "@/src/shared/contracts.js";
-import type { ArtifactMetadataRecord } from "./artifact-repository.js";
+import type {
+  ArtifactCleanupRecoveryDraft,
+  ArtifactCleanupRecoveryRecord,
+  ArtifactMetadataRecord,
+} from "./artifact-repository.js";
 import {
   ARTIFACT_KINDS,
   ARTIFACT_LIFECYCLE_BODY_STATES,
@@ -59,6 +64,28 @@ export type ArtifactMetadataRow = Pick<
   | "deletionReason"
 >;
 
+export type ArtifactCleanupRecoveryRow = Pick<
+  PrismaArtifactCleanupRecovery,
+  | "artifactId"
+  | "projectId"
+  | "artifactKind"
+  | "contentDigest"
+  | "byteSize"
+  | "createdByUserId"
+  | "restoreGeneration"
+  | "artifactCreatedAt"
+  | "cleanupState"
+  | "scheduledAt"
+  | "lastAttemptAt"
+  | "retryAt"
+  | "completedAt"
+  | "failureReason"
+  | "auditRecorded"
+  | "version"
+  | "createdAt"
+  | "updatedAt"
+>;
+
 export const ARTIFACT_METADATA_SELECT = {
   artifactId: true,
   projectId: true,
@@ -85,6 +112,27 @@ export const ARTIFACT_METADATA_SELECT = {
   deletionReason: true,
 } as const satisfies Prisma.ArtifactMetadataSelect;
 
+export const ARTIFACT_CLEANUP_RECOVERY_SELECT = {
+  artifactId: true,
+  projectId: true,
+  artifactKind: true,
+  contentDigest: true,
+  byteSize: true,
+  createdByUserId: true,
+  restoreGeneration: true,
+  artifactCreatedAt: true,
+  cleanupState: true,
+  scheduledAt: true,
+  lastAttemptAt: true,
+  retryAt: true,
+  completedAt: true,
+  failureReason: true,
+  auditRecorded: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+} as const satisfies Prisma.ArtifactCleanupRecoverySelect;
+
 export type ArtifactRepositoryMappingFailures = Readonly<{
   input(field?: ArtifactRepositoryField): never;
   invariant(): never;
@@ -96,9 +144,16 @@ export type ArtifactRepositoryMapping = Readonly<{
     row: ArtifactMetadataRow,
     expectedProjectId: ProjectId,
   ): ArtifactMetadataRecord;
+  toArtifactCleanupRecoveryRecord(
+    row: ArtifactCleanupRecoveryRow,
+    expectedProjectId: ProjectId,
+  ): ArtifactCleanupRecoveryRecord;
   toCreateData(
     prepared: PreparedArtifactCreate,
   ): Prisma.ArtifactMetadataUncheckedCreateInput;
+  toCleanupRecoveryCreateData(
+    draft: ArtifactCleanupRecoveryDraft,
+  ): Prisma.ArtifactCleanupRecoveryUncheckedCreateInput;
 }>;
 
 export const ARTIFACT_BODY_ENCRYPTION_ALGORITHM = "AES-256-GCM" as const;
@@ -344,6 +399,25 @@ function parseLifecycleStateValue(
   return value as ArtifactLifecycleBodyState;
 }
 
+const ARTIFACT_CLEANUP_STATES = [
+  "DELETE_FAILED",
+  "PENDING",
+  "COMPLETED",
+] as const;
+
+function parseCleanupStateValue(
+  value: unknown,
+  failures: ArtifactRepositoryMappingFailures,
+): ArtifactCleanupRecoveryRecord["cleanupState"] {
+  if (
+    typeof value !== "string" ||
+    !ARTIFACT_CLEANUP_STATES.some((cleanupState) => cleanupState === value)
+  ) {
+    return failures.invariant();
+  }
+  return value as ArtifactCleanupRecoveryRecord["cleanupState"];
+}
+
 function parseIdentifier(
   value: unknown,
   parser: (value: unknown) => string,
@@ -390,6 +464,23 @@ function parseOptionalDeletionReason(
     typeof value !== "string" ||
     value.length === 0 ||
     value.length > 8192 ||
+    value !== value.trim() ||
+    /[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    return failures.invariant();
+  }
+  return value;
+}
+
+function parseOptionalFailureReason(
+  value: unknown,
+  failures: ArtifactRepositoryMappingFailures,
+): string | null {
+  if (value === null) return null;
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 256 ||
     value !== value.trim() ||
     /[\u0000-\u001f\u007f]/u.test(value)
   ) {
@@ -483,6 +574,73 @@ export function createArtifactRepositoryMapping(
     });
   }
 
+  function toArtifactCleanupRecoveryRecord(
+    row: ArtifactCleanupRecoveryRow,
+    expectedProjectId: ProjectId,
+  ): ArtifactCleanupRecoveryRecord {
+    let projectId: ProjectId;
+    let artifactId: ArtifactId;
+    try {
+      projectId = parseProjectId(row.projectId);
+      artifactId = parseArtifactId(row.artifactId);
+    } catch {
+      return failures.invariant();
+    }
+    if (projectId !== expectedProjectId) return failures.invariant();
+
+    let contentDigest: ArtifactCleanupRecoveryRecord["contentDigest"];
+    try {
+      contentDigest = parsePayloadDigest(row.contentDigest);
+    } catch {
+      return failures.invariant();
+    }
+
+    const createdByUserId = parseIdentifier(
+      row.createdByUserId,
+      (value) => {
+        if (
+          typeof value !== "string" ||
+          value.length === 0 ||
+          value.length > 512 ||
+          value !== value.trim() ||
+          /\s/u.test(value) ||
+          /[\u0000-\u001f\u007f\\/]/u.test(value)
+        ) {
+          throw new Error("Invalid artifact creator.");
+        }
+        return value;
+      },
+      failures,
+    );
+
+    return Object.freeze({
+      projectId,
+      artifactId,
+      artifactKind: parseArtifactKindValue(row.artifactKind, failures),
+      contentDigest,
+      byteSize: parseByteSize(row.byteSize, failures),
+      createdByUserId,
+      restoreGeneration: parseRestoreGenerationValue(
+        row.restoreGeneration,
+        failures,
+      ),
+      artifactCreatedAt: cloneDate(parseDate(row.artifactCreatedAt, failures)),
+      cleanupState: parseCleanupStateValue(row.cleanupState, failures),
+      scheduledAt: cloneDate(parseDate(row.scheduledAt, failures)),
+      lastAttemptAt: parseOptionalDate(row.lastAttemptAt, failures),
+      retryAt: parseOptionalDate(row.retryAt, failures),
+      completedAt: parseOptionalDate(row.completedAt, failures),
+      failureReason: parseOptionalFailureReason(row.failureReason, failures),
+      auditRecorded:
+        typeof row.auditRecorded === "boolean"
+          ? row.auditRecorded
+          : failures.invariant(),
+      version: parseNumber(row.version, failures),
+      createdAt: cloneDate(parseDate(row.createdAt, failures)),
+      updatedAt: cloneDate(parseDate(row.updatedAt, failures)),
+    });
+  }
+
   function toCreateData(
     prepared: PreparedArtifactCreate,
   ): Prisma.ArtifactMetadataUncheckedCreateInput {
@@ -514,5 +672,40 @@ export function createArtifactRepositoryMapping(
     };
   }
 
-  return Object.freeze({ cloneDate, toArtifactMetadataRecord, toCreateData });
+  function toCleanupRecoveryCreateData(
+    draft: ArtifactCleanupRecoveryDraft,
+  ): Prisma.ArtifactCleanupRecoveryUncheckedCreateInput {
+    return {
+      artifactId: draft.artifactId,
+      projectId: draft.projectId,
+      artifactKind: draft.artifactKind,
+      contentDigest: draft.contentDigest,
+      byteSize: BigInt(draft.byteSize),
+      createdByUserId: draft.createdByUserId,
+      restoreGeneration: BigInt(draft.restoreGeneration),
+      artifactCreatedAt: cloneDate(draft.artifactCreatedAt),
+      cleanupState: draft.cleanupState,
+      scheduledAt: cloneDate(draft.scheduledAt),
+      lastAttemptAt:
+        draft.lastAttemptAt === null
+          ? null
+          : cloneDate(draft.lastAttemptAt),
+      retryAt: draft.retryAt === null ? null : cloneDate(draft.retryAt),
+      completedAt:
+        draft.completedAt === null ? null : cloneDate(draft.completedAt),
+      failureReason: draft.failureReason,
+      auditRecorded: draft.auditRecorded,
+      version: draft.version,
+      createdAt: cloneDate(draft.createdAt),
+      updatedAt: cloneDate(draft.updatedAt),
+    };
+  }
+
+  return Object.freeze({
+    cloneDate,
+    toArtifactMetadataRecord,
+    toArtifactCleanupRecoveryRecord,
+    toCreateData,
+    toCleanupRecoveryCreateData,
+  });
 }

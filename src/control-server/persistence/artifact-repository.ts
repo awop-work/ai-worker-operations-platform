@@ -1,12 +1,18 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import type {
+  ArtifactCleanupAuditMetadata,
   ArtifactLifecycleAuditEventKind,
   ArtifactLifecycleAuditMetadata,
+  AuditEventAppendInput,
+  AuditEventAppendPort,
 } from "@/src/control-server/audit/audit-event-contract.js";
+import { createProjectContext, requireProjectContext } from "./project-context.js";
 import {
+  parsePayloadDigest,
+  parseRestoreGeneration,
   type ArtifactId,
   type ExecutionId,
   type PayloadDigest,
@@ -17,6 +23,7 @@ import {
 import {
   ARTIFACT_ATTACHMENT_KINDS,
   ARTIFACT_ATTACHMENT_QUOTA_BYTES,
+  ARTIFACT_KINDS,
   ARTIFACT_PROJECT_QUOTA_BYTES,
   ARTIFACT_RETRY_INTERVAL_DAYS,
   ARTIFACT_RETENTION_DELETE_DAYS,
@@ -34,6 +41,7 @@ import {
 } from "./artifact-repository-input.js";
 import {
   ARTIFACT_METADATA_SELECT,
+  ARTIFACT_CLEANUP_RECOVERY_SELECT,
   assertArtifactEncryptionKey,
   assertBackupEncryptionKeyIsSeparate,
   createArtifactRepositoryMapping,
@@ -41,6 +49,7 @@ import {
   encryptArtifactBody,
   type ArtifactEncryptedBody,
   type ArtifactEncryptionKey,
+  type ArtifactCleanupRecoveryRow,
   type ArtifactMetadataRow,
 } from "./artifact-repository-mapping.js";
 
@@ -227,6 +236,35 @@ export type ArtifactReadInput = Readonly<{
 export type ArtifactCreateCompensationInput = Readonly<{
   projectContext: unknown;
   artifactId: unknown;
+  artifactKind: unknown;
+  contentDigest: unknown;
+  byteSize: unknown;
+  createdByUserId: unknown;
+  restoreGeneration: unknown;
+  createdAt: unknown;
+}>;
+
+export const ARTIFACT_CLEANUP_RECOVERY_STATES = [
+  "DELETE_FAILED",
+  "PENDING",
+  "COMPLETED",
+] as const;
+
+export type ArtifactCleanupRecoveryState =
+  (typeof ARTIFACT_CLEANUP_RECOVERY_STATES)[number];
+
+export const ARTIFACT_CLEANUP_FAILURE_REASONS = {
+  COMPENSATION_DELETE_FAILED: "COMPENSATION_DELETE_FAILED",
+  VOLUME_DELETE_FAILED: "VOLUME_DELETE_FAILED",
+} as const;
+
+export type ArtifactCleanupListInput = Readonly<{
+  projectContext: unknown;
+}>;
+
+export type ArtifactCleanupRetryInput = Readonly<{
+  projectContext: unknown;
+  artifactId: unknown;
 }>;
 
 export type ArtifactRetentionInput = Readonly<{
@@ -283,6 +321,48 @@ export type ArtifactMetadataRecord = Readonly<{
   deletionReason: string | null;
 }>;
 
+export type ArtifactCleanupRecoveryRecord = Readonly<{
+  projectId: ProjectId;
+  artifactId: ArtifactId;
+  artifactKind: ArtifactKind;
+  contentDigest: PayloadDigest;
+  byteSize: number;
+  createdByUserId: string;
+  restoreGeneration: RestoreGeneration;
+  artifactCreatedAt: Date;
+  cleanupState: ArtifactCleanupRecoveryState;
+  scheduledAt: Date;
+  lastAttemptAt: Date | null;
+  retryAt: Date | null;
+  completedAt: Date | null;
+  failureReason: string | null;
+  auditRecorded: boolean;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}>;
+
+export type ArtifactCleanupRecoveryDraft = Readonly<{
+  projectId: ProjectId;
+  artifactId: ArtifactId;
+  artifactKind: ArtifactKind;
+  contentDigest: PayloadDigest;
+  byteSize: number;
+  createdByUserId: string;
+  restoreGeneration: RestoreGeneration;
+  artifactCreatedAt: Date;
+  cleanupState: ArtifactCleanupRecoveryState;
+  scheduledAt: Date;
+  lastAttemptAt: Date | null;
+  retryAt: Date | null;
+  completedAt: Date | null;
+  failureReason: string | null;
+  auditRecorded: boolean;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}>;
+
 export type ArtifactRecord = Readonly<{
   metadata: ArtifactMetadataRecord;
   body: Uint8Array | null;
@@ -300,7 +380,25 @@ export type ArtifactRepositoryOptions = Readonly<{
   artifactKey: ArtifactEncryptionKey;
   backupKey: ArtifactEncryptionKey;
   now?: () => Date;
+  /** Root client used after a caller-owned transaction has rolled back. */
+  cleanupClient?: PrismaClient;
+  /** Optional append port for recovery lifecycle events. */
+  cleanupAuditAppendPort?: AuditEventAppendPort;
 }>;
+
+/**
+ * Recovery capability required by a repository that runs inside a caller-owned
+ * transaction.  The transaction client cannot outlive a rollback, so the
+ * cleanup client and append port must be supplied from the root composition.
+ */
+export type ArtifactTransactionBoundRepositoryOptions = Omit<
+  ArtifactRepositoryOptions,
+  "cleanupClient" | "cleanupAuditAppendPort"
+> &
+  Readonly<{
+    cleanupClient: PrismaClient;
+    cleanupAuditAppendPort: AuditEventAppendPort;
+  }>;
 
 export type ArtifactLifecycleAuditIntent = Readonly<{
   projectId: ProjectId;
@@ -320,6 +418,13 @@ export type ArtifactLifecycleResult = Readonly<{
   audit: ArtifactLifecycleAuditIntent | null;
 }>;
 
+export type ArtifactCleanupResult = Readonly<{
+  record: ArtifactCleanupRecoveryRecord;
+  cleanupState: ArtifactCleanupRecoveryState;
+  changed: boolean;
+  audit: ArtifactLifecycleAuditIntent | null;
+}>;
+
 export interface ArtifactRepositoryPort {
   create(input: ArtifactCreateInput): Promise<ArtifactRecord>;
   compensateCreate(input: ArtifactCreateCompensationInput): Promise<void>;
@@ -330,6 +435,13 @@ export interface ArtifactRepositoryPort {
   cancelDeletion(input: ArtifactCancelDeletionInput): Promise<ArtifactLifecycleResult | null>;
   retryDeletion(input: ArtifactRetryDeletionInput): Promise<ArtifactLifecycleResult | null>;
   deleteBody(input: ArtifactDeleteBodyInput): Promise<ArtifactLifecycleResult | null>;
+  listCleanup(
+    input: ArtifactCleanupListInput,
+  ): Promise<readonly ArtifactCleanupRecoveryRecord[]>;
+  retryCleanup(input: ArtifactCleanupRetryInput): Promise<ArtifactCleanupResult | null>;
+  recoverPendingCleanup(
+    input: ArtifactCleanupListInput,
+  ): Promise<readonly ArtifactCleanupResult[]>;
 }
 
 type ArtifactTransactionOperation<T> = (
@@ -552,6 +664,59 @@ async function lockArtifactRow(
   }
 }
 
+/** Serialize cleanup recovery transitions without holding a transaction over Volume I/O. */
+async function lockCleanupRow(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+): Promise<void> {
+  const rawTransaction = transaction as unknown as {
+    $queryRaw?: <T>(query: unknown) => Promise<T>;
+    artifactCleanupRecovery?: {
+      findUnique?: (args: {
+        where: {
+          projectId_artifactId: { projectId: string; artifactId: string };
+        };
+        select: { artifactId: true };
+      }) => Promise<unknown>;
+    };
+  };
+  if (typeof rawTransaction.$queryRaw === "function") {
+    let rows: unknown;
+    try {
+      rows = await rawTransaction.$queryRaw<unknown[]>(
+        Prisma.sql`
+          SELECT "artifact_id"
+          FROM "artifact_cleanup_recovery"
+          WHERE "project_id" = ${projectId}
+            AND "artifact_id" = ${artifactId}
+          FOR UPDATE
+        `,
+      );
+    } catch {
+      return failStore();
+    }
+    if (!Array.isArray(rows) || rows.length > 1) return failStore();
+    return;
+  }
+
+  const cleanupDelegate = rawTransaction.artifactCleanupRecovery;
+  if (
+    cleanupDelegate === undefined ||
+    typeof cleanupDelegate.findUnique !== "function"
+  ) {
+    return failStore();
+  }
+  try {
+    await cleanupDelegate.findUnique({
+      where: { projectId_artifactId: { projectId, artifactId } },
+      select: { artifactId: true },
+    });
+  } catch {
+    return failStore();
+  }
+}
+
 async function assertTaskInProject(
   transaction: Prisma.TransactionClient,
   projectId: ProjectId,
@@ -667,6 +832,295 @@ async function updateMetadataInTransaction(
     return failStore();
   }
   return mapping.toArtifactMetadataRecord(row, projectId);
+}
+
+async function readCleanupInTransaction(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+): Promise<ArtifactCleanupRecoveryRecord | null> {
+  let row: ArtifactCleanupRecoveryRow | null;
+  try {
+    row = await transaction.artifactCleanupRecovery.findUnique({
+      where: { projectId_artifactId: { projectId, artifactId } },
+      select: ARTIFACT_CLEANUP_RECOVERY_SELECT,
+    });
+  } catch {
+    return failStore();
+  }
+  if (row === null) return null;
+  return mapping.toArtifactCleanupRecoveryRecord(row, projectId);
+}
+
+async function updateCleanupInTransaction(
+  transaction: Prisma.TransactionClient,
+  projectId: ProjectId,
+  artifactId: ArtifactId,
+  data: Prisma.ArtifactCleanupRecoveryUncheckedUpdateInput,
+): Promise<ArtifactCleanupRecoveryRecord> {
+  let row: ArtifactCleanupRecoveryRow;
+  try {
+    row = await transaction.artifactCleanupRecovery.update({
+      where: { projectId_artifactId: { projectId, artifactId } },
+      data,
+      select: ARTIFACT_CLEANUP_RECOVERY_SELECT,
+    });
+  } catch {
+    return failStore();
+  }
+  return mapping.toArtifactCleanupRecoveryRecord(row, projectId);
+}
+
+function requireDurableCleanupRecord(
+  record: ArtifactCleanupRecoveryRecord,
+): void {
+  if (record.byteSize < 0 || record.createdByUserId.length === 0) {
+    return failInvariant();
+  }
+  if (record.cleanupState === "COMPLETED") {
+    if (record.completedAt === null || record.retryAt !== null) {
+      return failInvariant();
+    }
+    return;
+  }
+  if (
+    record.completedAt !== null ||
+    record.retryAt === null ||
+    record.lastAttemptAt === null
+  ) {
+    return failInvariant();
+  }
+}
+
+function parseCleanupCreator(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    /\s/u.test(value) ||
+    /[\u0000-\u001f\u007f\\/]/u.test(value)
+  ) {
+    return failInput("createdByUserId");
+  }
+  return value;
+}
+
+function readCompensationField(
+  input: ArtifactCreateCompensationInput,
+  field: keyof ArtifactCreateCompensationInput,
+  errorField: ArtifactRepositoryField,
+): unknown {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(input, field);
+    if (descriptor === undefined || !("value" in descriptor)) {
+      return failInput(errorField);
+    }
+    if (descriptor.value === undefined) return failInput(errorField);
+    return descriptor.value;
+  } catch (error: unknown) {
+    if (error instanceof ArtifactRepositoryError) throw error;
+    return failInput(errorField);
+  }
+}
+
+function prepareCleanupDraft(
+  input: ArtifactCreateCompensationInput,
+  scheduledAt: Date,
+): ArtifactCleanupRecoveryDraft {
+  const projectContext = readCompensationField(
+    input,
+    "projectContext",
+    "projectContext",
+  );
+  const artifactId = readCompensationField(input, "artifactId", "artifactId");
+  const preparedRead = inputParser.prepareReadInput({
+    projectContext,
+    artifactId,
+  });
+  const artifactKind = readCompensationField(
+    input,
+    "artifactKind",
+    "artifactKind",
+  );
+  if (
+    typeof artifactKind !== "string" ||
+    !ARTIFACT_KINDS.some((candidate) => candidate === artifactKind)
+  ) {
+    return failInput("artifactKind");
+  }
+
+  let contentDigest: PayloadDigest;
+  try {
+    contentDigest = parsePayloadDigest(
+      readCompensationField(input, "contentDigest", "contentDigest"),
+    );
+  } catch {
+    return failInput("contentDigest");
+  }
+
+  const byteSize = readCompensationField(input, "byteSize", "byteSize");
+  if (
+    typeof byteSize !== "number" ||
+    !Number.isSafeInteger(byteSize) ||
+    byteSize < 0
+  ) {
+    return failInput("byteSize");
+  }
+
+  let restoreGeneration: RestoreGeneration;
+  try {
+    restoreGeneration = parseRestoreGeneration(
+      readCompensationField(input, "restoreGeneration", "restoreGeneration"),
+    );
+  } catch {
+    return failInput("restoreGeneration");
+  }
+
+  const createdAt = readCompensationField(input, "createdAt", "createdAt");
+  if (!(createdAt instanceof Date)) return failInput("createdAt");
+  let createdAtTime: number;
+  try {
+    createdAtTime = Date.prototype.getTime.call(createdAt);
+  } catch {
+    return failInput("createdAt");
+  }
+  if (!Number.isFinite(createdAtTime)) return failInput("createdAt");
+
+  return Object.freeze({
+    projectId: preparedRead.projectId,
+    artifactId: preparedRead.artifactId,
+    artifactKind: artifactKind as ArtifactKind,
+    contentDigest,
+    byteSize,
+    createdByUserId: parseCleanupCreator(
+      readCompensationField(input, "createdByUserId", "createdByUserId"),
+    ),
+    restoreGeneration,
+    artifactCreatedAt: new Date(createdAtTime),
+    cleanupState: "DELETE_FAILED",
+    scheduledAt: new Date(scheduledAt.getTime()),
+    lastAttemptAt: new Date(scheduledAt.getTime()),
+    retryAt: new Date(
+      scheduledAt.getTime() +
+        retentionDaysToMilliseconds(ARTIFACT_RETRY_INTERVAL_DAYS),
+    ),
+    completedAt: null,
+    failureReason: ARTIFACT_CLEANUP_FAILURE_REASONS.COMPENSATION_DELETE_FAILED,
+    auditRecorded: false,
+    version: 0,
+    createdAt: new Date(scheduledAt.getTime()),
+    updatedAt: new Date(scheduledAt.getTime()),
+  });
+}
+
+function prepareCleanupProject(value: ArtifactCleanupListInput): ProjectId {
+  try {
+    return requireProjectContext(value.projectContext).projectId;
+  } catch {
+    return failProjectScope("projectContext");
+  }
+}
+
+function compensationInputFromPrepared(
+  prepared: PreparedArtifactCreate,
+): ArtifactCreateCompensationInput {
+  return Object.freeze({
+    projectContext: createProjectContext(prepared.projectId),
+    artifactId: prepared.artifactId,
+    artifactKind: prepared.artifactKind,
+    contentDigest: prepared.contentDigest,
+    byteSize: prepared.byteSize,
+    createdByUserId: prepared.createdByUserId ?? UNKNOWN_ARTIFACT_CREATOR,
+    restoreGeneration: prepared.restoreGeneration,
+    createdAt: new Date(prepared.createdAt.getTime()),
+  });
+}
+
+const CLEANUP_AUDIT_SOURCE = "rollback-compensation" as const;
+const CLEANUP_AUDIT_ACTOR_ID = "artifact-cleanup-recovery" as const;
+const CLEANUP_DELETION_REASON = "ROLLBACK_COMPENSATION" as const;
+const UNKNOWN_ARTIFACT_CREATOR = "UNATTRIBUTED" as const;
+
+function cleanupAuditMetadata(
+  record: ArtifactCleanupRecoveryRecord,
+  bodyState: ArtifactLifecycleBodyState,
+  deletionReason: string | undefined,
+  cleanupState: ArtifactCleanupRecoveryState = record.cleanupState,
+): ArtifactCleanupAuditMetadata {
+  const metadata: Record<string, string | number> = {
+    source: CLEANUP_AUDIT_SOURCE,
+    cleanupState,
+    artifactId: record.artifactId,
+    bodyState,
+    scheduledAt: record.scheduledAt.toISOString(),
+    ...(record.lastAttemptAt === null
+      ? {}
+      : { lastAttemptAt: record.lastAttemptAt.toISOString() }),
+    ...(record.retryAt === null
+      ? {}
+      : { retryAt: record.retryAt.toISOString() }),
+    ...(record.failureReason === null
+      ? {}
+      : { failureReason: record.failureReason }),
+    ...(deletionReason === undefined ? {} : { deletionReason }),
+  };
+  if (bodyState === "DELETED") {
+    metadata.artifactKind = record.artifactKind;
+    metadata.byteSize = record.byteSize;
+    metadata.contentDigest = record.contentDigest;
+    metadata.createdByUserId = record.createdByUserId;
+    metadata.createdAt = record.artifactCreatedAt.toISOString();
+    if (record.completedAt !== null) {
+      metadata.deletedAt = record.completedAt.toISOString();
+    }
+  }
+  return Object.freeze(metadata) as ArtifactCleanupAuditMetadata;
+}
+
+function makeCleanupAuditIntent(
+  record: ArtifactCleanupRecoveryRecord,
+  eventKind: ArtifactLifecycleAuditEventKind,
+  bodyState: ArtifactLifecycleBodyState,
+  deletionReason?: string,
+): ArtifactLifecycleAuditIntent {
+  return Object.freeze({
+    projectId: record.projectId,
+    artifactId: record.artifactId,
+    eventKind,
+    safeMetadata: cleanupAuditMetadata(record, bodyState, deletionReason),
+  });
+}
+
+function makeCleanupAuditAppendInput(
+  record: ArtifactCleanupRecoveryRecord,
+  eventKind: ArtifactLifecycleAuditEventKind,
+  bodyState: ArtifactLifecycleBodyState,
+  createdAt: Date,
+  deletionReason?: string,
+  cleanupState?: ArtifactCleanupRecoveryState,
+): AuditEventAppendInput {
+  const input: AuditEventAppendInput = {
+    auditEventId: randomUUID(),
+    projectContext: createProjectContext(record.projectId),
+    actorKind: "SYSTEM",
+    actorId: CLEANUP_AUDIT_ACTOR_ID,
+    subjectKind: "ARTIFACT",
+    subjectId: record.artifactId,
+    eventKind,
+    outcome:
+      eventKind === "ARTIFACT_DELETION_FAILED" ? "FAILED" : "ACCEPTED",
+    payloadDigest: record.contentDigest,
+    safeMetadata: cleanupAuditMetadata(
+      record,
+      bodyState,
+      deletionReason,
+      cleanupState,
+    ),
+    restoreGeneration: record.restoreGeneration,
+    createdAt: new Date(createdAt.getTime()),
+  };
+  return input;
 }
 
 async function persistCreate(
@@ -868,15 +1322,51 @@ function cloneBody(value: Uint8Array | null): Uint8Array | null {
   return value === null ? null : new Uint8Array(value);
 }
 
+function hasCleanupRecoveryCapability(
+  value: unknown,
+): value is ArtifactTransactionBoundRepositoryOptions {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  try {
+    const cleanupClient = Reflect.get(value, "cleanupClient");
+    const cleanupAuditAppendPort = Reflect.get(
+      value,
+      "cleanupAuditAppendPort",
+    );
+    return (
+      typeof cleanupClient === "object" &&
+      cleanupClient !== null &&
+      typeof Reflect.get(cleanupClient, "$transaction") === "function" &&
+      typeof cleanupAuditAppendPort === "object" &&
+      cleanupAuditAppendPort !== null &&
+      typeof Reflect.get(cleanupAuditAppendPort, "append") === "function"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function requireCleanupRecoveryCapability(
+  value: unknown,
+): asserts value is ArtifactTransactionBoundRepositoryOptions {
+  if (!hasCleanupRecoveryCapability(value)) return failInvariant();
+}
+
 export class ArtifactRepository implements ArtifactRepositoryPort {
   private readonly runInTransaction!: ArtifactTransactionRunner;
   private readonly now!: () => Date;
+  private readonly cleanupClient: PrismaClient | undefined;
+  private readonly cleanupAuditAppendPort: AuditEventAppendPort | undefined;
 
   constructor(
     client: PrismaClient | Prisma.TransactionClient,
     private readonly options: ArtifactRepositoryOptions,
     transactionRunner?: ArtifactTransactionRunner,
   ) {
+    if (transactionRunner !== undefined) {
+      requireCleanupRecoveryCapability(options);
+    }
     try {
       if (
         typeof options !== "object" ||
@@ -892,9 +1382,30 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
         options.artifactKey,
         options.backupKey,
       );
+      if (
+        options.cleanupClient !== undefined &&
+        typeof options.cleanupClient.$transaction !== "function"
+      ) {
+        return failInvariant();
+      }
+      if (
+        options.cleanupAuditAppendPort !== undefined &&
+        typeof options.cleanupAuditAppendPort.append !== "function"
+      ) {
+        return failInvariant();
+      }
     } catch {
       return failInvariant();
     }
+    const candidateClient = client as unknown as {
+      $transaction?: unknown;
+    };
+    this.cleanupClient =
+      options.cleanupClient ??
+      (typeof candidateClient.$transaction === "function"
+        ? (client as PrismaClient)
+        : undefined);
+    this.cleanupAuditAppendPort = options.cleanupAuditAppendPort;
     const clock = options.now ?? (() => new Date());
     if (typeof clock !== "function") return failInvariant();
     this.now = clock;
@@ -910,6 +1421,355 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
       client.$transaction((transaction: Prisma.TransactionClient) =>
         operation(transaction),
       );
+  }
+
+  private async runInCleanupTransaction<T>(
+    operation: ArtifactTransactionOperation<T>,
+  ): Promise<T> {
+    const client = this.cleanupClient;
+    if (client === undefined) return failStore();
+    return client.$transaction((transaction: Prisma.TransactionClient) =>
+      operation(transaction),
+    );
+  }
+
+  private async persistCleanupDraft(
+    draft: ArtifactCleanupRecoveryDraft,
+  ): Promise<ArtifactCleanupRecoveryRecord> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await lockProjectRow(transaction, draft.projectId);
+        const existing = await readCleanupInTransaction(
+          transaction,
+          draft.projectId,
+          draft.artifactId,
+        );
+        if (existing !== null) {
+          requireDurableCleanupRecord(existing);
+          if (existing.cleanupState === "COMPLETED") return existing;
+          const refreshed = await updateCleanupInTransaction(
+            transaction,
+            draft.projectId,
+            draft.artifactId,
+            {
+              cleanupState: "DELETE_FAILED",
+              lastAttemptAt: new Date(draft.lastAttemptAt?.getTime() ?? draft.scheduledAt.getTime()),
+              retryAt: new Date(draft.retryAt?.getTime() ?? draft.scheduledAt.getTime()),
+              completedAt: null,
+              failureReason: draft.failureReason,
+              updatedAt: new Date(draft.updatedAt.getTime()),
+              version: { increment: 1 },
+            },
+          );
+          requireDurableCleanupRecord(refreshed);
+          return refreshed;
+        }
+
+        let row: ArtifactCleanupRecoveryRow;
+        try {
+          row = await transaction.artifactCleanupRecovery.create({
+            data: mapping.toCleanupRecoveryCreateData(draft),
+            select: ARTIFACT_CLEANUP_RECOVERY_SELECT,
+          });
+        } catch {
+          return failStore();
+        }
+        const created = mapping.toArtifactCleanupRecoveryRecord(
+          row,
+          draft.projectId,
+        );
+        requireDurableCleanupRecord(created);
+        return created;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  private async recordInitialCleanupAudit(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+  ): Promise<void> {
+    const auditPort = this.cleanupAuditAppendPort;
+    if (auditPort === undefined) return;
+    try {
+      await this.runInCleanupTransaction(async (transaction) => {
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const record = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (record === null) return failInvariant();
+        requireDurableCleanupRecord(record);
+        if (record.auditRecorded) return;
+
+        const plannedInput = makeCleanupAuditAppendInput(
+          record,
+          "ARTIFACT_DELETION_PLANNED",
+          "PENDING_DELETION",
+          record.scheduledAt,
+          record.failureReason ?? undefined,
+          "PENDING",
+        );
+        const failedInput = makeCleanupAuditAppendInput(
+          record,
+          "ARTIFACT_DELETION_FAILED",
+          "DELETE_FAILED",
+          record.scheduledAt,
+          record.failureReason ?? undefined,
+        );
+        try {
+          await auditPort.append(transaction, plannedInput);
+          await auditPort.append(transaction, failedInput);
+        } catch {
+          return failStore();
+        }
+        const recorded = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            auditRecorded: true,
+            updatedAt: new Date(record.scheduledAt.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(recorded);
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  private async scheduleCleanup(
+    input: ArtifactCreateCompensationInput,
+    scheduledAt: Date,
+  ): Promise<never> {
+    const draft = prepareCleanupDraft(input, scheduledAt);
+    await this.persistCleanupDraft(draft);
+    await this.recordInitialCleanupAudit(draft.projectId, draft.artifactId);
+    return failStore();
+  }
+
+  private async markCleanupFailed(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    now: Date,
+  ): Promise<ArtifactCleanupRecoveryRecord> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const record = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (record === null) return failInvariant();
+        requireDurableCleanupRecord(record);
+        if (record.cleanupState === "COMPLETED") return record;
+        if (record.cleanupState !== "PENDING") return failInvariant();
+        const failed = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            cleanupState: "DELETE_FAILED",
+            lastAttemptAt: new Date(now.getTime()),
+            retryAt: new Date(
+              now.getTime() +
+                retentionDaysToMilliseconds(ARTIFACT_RETRY_INTERVAL_DAYS),
+            ),
+            completedAt: null,
+            failureReason: ARTIFACT_CLEANUP_FAILURE_REASONS.VOLUME_DELETE_FAILED,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(failed);
+        if (this.cleanupAuditAppendPort !== undefined) {
+          try {
+            await this.cleanupAuditAppendPort.append(
+              transaction,
+              makeCleanupAuditAppendInput(
+                failed,
+                "ARTIFACT_DELETION_FAILED",
+                "DELETE_FAILED",
+                now,
+                failed.failureReason ?? undefined,
+              ),
+            );
+          } catch {
+            return failStore();
+          }
+        }
+        return failed;
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  private async finalizeCleanup(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    now: Date,
+  ): Promise<{ record: ArtifactCleanupRecoveryRecord; changed: boolean }> {
+    let changed = true;
+    try {
+      const record = await this.runInCleanupTransaction(async (transaction) => {
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const current = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (current === null) return failInvariant();
+        requireDurableCleanupRecord(current);
+        if (current.cleanupState === "COMPLETED") {
+          changed = false;
+          return current;
+        }
+        if (current.cleanupState !== "PENDING") return failInvariant();
+        const completed = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            cleanupState: "COMPLETED",
+            retryAt: null,
+            completedAt: new Date(now.getTime()),
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(completed);
+        if (this.cleanupAuditAppendPort !== undefined) {
+          try {
+            await this.cleanupAuditAppendPort.append(
+              transaction,
+              makeCleanupAuditAppendInput(
+                completed,
+                "ARTIFACT_DELETION_SUCCEEDED",
+                "DELETED",
+                now,
+                CLEANUP_DELETION_REASON,
+              ),
+            );
+          } catch {
+            return failStore();
+          }
+        }
+        return completed;
+      });
+      return { record, changed };
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
+  }
+
+  private async transitionCleanupToPending(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    now: Date,
+  ): Promise<{
+    record: ArtifactCleanupRecoveryRecord;
+    audit: ArtifactLifecycleAuditIntent | null;
+  } | null> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        await lockCleanupRow(transaction, projectId, artifactId);
+        const current = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (current === null) return null;
+        requireDurableCleanupRecord(current);
+        if (current.cleanupState === "COMPLETED") {
+          return { record: current, audit: null };
+        }
+        if (current.retryAt === null || now.getTime() < current.retryAt.getTime()) {
+          return failRetry();
+        }
+        const pending = await updateCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+          {
+            cleanupState: "PENDING",
+            lastAttemptAt: new Date(now.getTime()),
+            retryAt: new Date(now.getTime()),
+            completedAt: null,
+            updatedAt: new Date(now.getTime()),
+            version: { increment: 1 },
+          },
+        );
+        requireDurableCleanupRecord(pending);
+        let audit: ArtifactLifecycleAuditIntent | null = null;
+        if (this.cleanupAuditAppendPort !== undefined) {
+          if (!pending.auditRecorded) {
+            try {
+              await this.cleanupAuditAppendPort.append(
+                transaction,
+                makeCleanupAuditAppendInput(
+                  pending,
+                  "ARTIFACT_DELETION_PLANNED",
+                  "PENDING_DELETION",
+                  now,
+                  pending.failureReason ?? undefined,
+                ),
+              );
+              await this.cleanupAuditAppendPort.append(
+                transaction,
+                makeCleanupAuditAppendInput(
+                  pending,
+                  "ARTIFACT_DELETION_FAILED",
+                  "DELETE_FAILED",
+                  now,
+                  pending.failureReason ?? undefined,
+                ),
+              );
+              await updateCleanupInTransaction(
+                transaction,
+                projectId,
+                artifactId,
+                {
+                  auditRecorded: true,
+                  updatedAt: new Date(now.getTime()),
+                  version: { increment: 1 },
+                },
+              );
+            } catch {
+              return failStore();
+            }
+          }
+          try {
+            await this.cleanupAuditAppendPort.append(
+              transaction,
+              makeCleanupAuditAppendInput(
+                pending,
+                "ARTIFACT_DELETION_RETRIED",
+                "PENDING_DELETION",
+                now,
+                pending.failureReason ?? undefined,
+              ),
+            );
+          } catch {
+            return failStore();
+          }
+          audit = makeCleanupAuditIntent(
+            pending,
+            "ARTIFACT_DELETION_RETRIED",
+            "PENDING_DELETION",
+            pending.failureReason ?? undefined,
+          );
+        }
+        return { record: pending, audit };
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
   }
 
   async create(input: ArtifactCreateInput): Promise<ArtifactRecord> {
@@ -932,9 +1792,11 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     } catch (error: unknown) {
       if (bodyStored) {
         try {
-          await this.options.volume.delete(prepared.artifactId);
-        } catch {
-          return failStore();
+          await this.compensateCreate(
+            compensationInputFromPrepared(prepared),
+          );
+        } catch (compensationError: unknown) {
+          return rethrowKnown(compensationError);
         }
       }
       return rethrowKnown(error);
@@ -943,20 +1805,23 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
 
   /**
    * Remove a body whose surrounding caller-owned transaction did not commit.
-   * This operation intentionally does not touch Metadata: the transaction
-   * owner has already rolled the row back (or rejected its commit), and the
-   * Volume is outside that database transaction.
+   * Committed ArtifactMetadata is never recreated here.  If the external
+   * delete is not confirmed, the root cleanup transaction records recovery
+   * ownership separately from normal ArtifactMetadata.
    */
   async compensateCreate(
     input: ArtifactCreateCompensationInput,
   ): Promise<void> {
-    const prepared = inputParser.prepareReadInput(input);
+    const now = readRepositoryClock(this.now);
+    const draft = prepareCleanupDraft(input, now);
     try {
-      await this.options.volume.delete(prepared.artifactId);
-    } catch (error: unknown) {
-      if (error instanceof ArtifactRepositoryError) throw error;
-      return failStore();
+      await this.options.volume.delete(draft.artifactId);
+      if (await this.options.volume.read(draft.artifactId) === null) return;
+    } catch {
+      // The draft is already validated; every failure here is a Volume
+      // boundary failure and must retain durable cleanup ownership.
     }
+    return this.scheduleCleanup(input, now);
   }
 
   async readMetadata(
@@ -1571,6 +2436,173 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
       audit: finalizedNow ? audit : null,
     });
   }
+
+  async listCleanup(
+    input: ArtifactCleanupListInput,
+  ): Promise<readonly ArtifactCleanupRecoveryRecord[]> {
+    const projectId = prepareCleanupProject(input);
+    const client = this.cleanupClient;
+    if (client === undefined) return failStore();
+
+    let rows: ArtifactCleanupRecoveryRow[];
+    try {
+      rows = await client.artifactCleanupRecovery.findMany({
+        where: {
+          projectId,
+          cleanupState: { in: ["DELETE_FAILED", "PENDING"] },
+        },
+        orderBy: [{ retryAt: "asc" }, { artifactId: "asc" }],
+        select: ARTIFACT_CLEANUP_RECOVERY_SELECT,
+      });
+    } catch {
+      return failStore();
+    }
+
+    return Object.freeze(
+      rows.map((row) => {
+        const record = mapping.toArtifactCleanupRecoveryRecord(
+          row,
+          projectId,
+        );
+        requireDurableCleanupRecord(record);
+        if (record.cleanupState === "COMPLETED") return failInvariant();
+        return record;
+      }),
+    );
+  }
+
+  async retryCleanup(
+    input: ArtifactCleanupRetryInput,
+  ): Promise<ArtifactCleanupResult | null> {
+    const prepared = inputParser.prepareReadInput({
+      projectContext: input.projectContext,
+      artifactId: input.artifactId,
+    });
+    const now = readRepositoryClock(this.now);
+    const transitioned = await this.transitionCleanupToPending(
+      prepared.projectId,
+      prepared.artifactId,
+      now,
+    );
+    if (transitioned === null) return null;
+    if (transitioned.record.cleanupState === "COMPLETED") {
+      return Object.freeze({
+        record: transitioned.record,
+        cleanupState: transitioned.record.cleanupState,
+        changed: false,
+        audit: null,
+      });
+    }
+
+    let bodyExists: boolean;
+    try {
+      bodyExists =
+        (await this.options.volume.read(transitioned.record.artifactId)) !==
+        null;
+    } catch {
+      const failed = await this.markCleanupFailed(
+        prepared.projectId,
+        prepared.artifactId,
+        now,
+      );
+      if (failed.cleanupState === "COMPLETED") {
+        return Object.freeze({
+          record: failed,
+          cleanupState: failed.cleanupState,
+          changed: false,
+          audit: null,
+        });
+      }
+      return Object.freeze({
+        record: failed,
+        cleanupState: failed.cleanupState,
+        changed: true,
+        audit: makeCleanupAuditIntent(
+          failed,
+          "ARTIFACT_DELETION_FAILED",
+          "DELETE_FAILED",
+          failed.failureReason ?? undefined,
+        ),
+      });
+    }
+
+    if (bodyExists) {
+      try {
+        await this.options.volume.delete(transitioned.record.artifactId);
+        if (
+          (await this.options.volume.read(transitioned.record.artifactId)) !==
+          null
+        ) {
+          throw new Error("artifact body remains after cleanup");
+        }
+      } catch {
+        const failed = await this.markCleanupFailed(
+          prepared.projectId,
+          prepared.artifactId,
+          now,
+        );
+        if (failed.cleanupState === "COMPLETED") {
+          return Object.freeze({
+            record: failed,
+            cleanupState: failed.cleanupState,
+            changed: false,
+            audit: null,
+          });
+        }
+        return Object.freeze({
+          record: failed,
+          cleanupState: failed.cleanupState,
+          changed: true,
+          audit: makeCleanupAuditIntent(
+            failed,
+            "ARTIFACT_DELETION_FAILED",
+            "DELETE_FAILED",
+            failed.failureReason ?? undefined,
+          ),
+        });
+      }
+    }
+
+    const finalized = await this.finalizeCleanup(
+      prepared.projectId,
+      prepared.artifactId,
+      now,
+    );
+    return Object.freeze({
+      record: finalized.record,
+      cleanupState: finalized.record.cleanupState,
+      changed: finalized.changed,
+      audit:
+        finalized.changed && this.cleanupAuditAppendPort !== undefined
+          ? makeCleanupAuditIntent(
+              finalized.record,
+              "ARTIFACT_DELETION_SUCCEEDED",
+              "DELETED",
+              CLEANUP_DELETION_REASON,
+            )
+          : null,
+    });
+  }
+
+  async recoverPendingCleanup(
+    input: ArtifactCleanupListInput,
+  ): Promise<readonly ArtifactCleanupResult[]> {
+    prepareCleanupProject(input);
+    const now = readRepositoryClock(this.now);
+    const records = await this.listCleanup(input);
+    const results: ArtifactCleanupResult[] = [];
+    for (const record of records) {
+      if (record.retryAt === null || record.retryAt.getTime() > now.getTime()) {
+        continue;
+      }
+      const result = await this.retryCleanup({
+        projectContext: input.projectContext,
+        artifactId: record.artifactId,
+      });
+      if (result !== null) results.push(result);
+    }
+    return Object.freeze(results);
+  }
 }
 
 export { ArtifactRepository as PrismaArtifactRepository };
@@ -1584,8 +2616,9 @@ export function createArtifactRepository(
 
 export function createTransactionBoundArtifactRepository(
   transaction: Prisma.TransactionClient,
-  options: ArtifactRepositoryOptions,
+  options: ArtifactTransactionBoundRepositoryOptions,
 ): ArtifactRepository {
+  requireCleanupRecoveryCapability(options);
   const runInTransaction: ArtifactTransactionRunner = async <T>(
     operation: ArtifactTransactionOperation<T>,
   ): Promise<T> => operation(transaction);

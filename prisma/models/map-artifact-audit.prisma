@@ -206,6 +206,37 @@ model ArtifactMetadata {
   @@map("artifact_metadata")
 }
 
+/**
+ * Recovery-only ownership for a body whose transaction-bound Artifact
+ * Metadata was rolled back before the external Volume compensation completed.
+ * This table is intentionally separate from ArtifactMetadata so an orphaned
+ * body cannot appear as a committed Artifact or consume the normal quota.
+ */
+model ArtifactCleanupRecovery {
+  artifactId        String   @id @map("artifact_id")
+  projectId         String   @map("project_id")
+  artifactKind      String   @map("artifact_kind")
+  contentDigest     String   @map("content_digest")
+  byteSize          BigInt   @map("byte_size")
+  createdByUserId   String   @map("created_by_user_id")
+  restoreGeneration BigInt   @map("restore_generation")
+  artifactCreatedAt DateTime @map("artifact_created_at") @db.Timestamptz(3)
+  cleanupState      String   @map("cleanup_state")
+  scheduledAt       DateTime @map("scheduled_at") @db.Timestamptz(3)
+  lastAttemptAt     DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  retryAt           DateTime? @map("retry_at") @db.Timestamptz(3)
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz(3)
+  failureReason     String?  @map("failure_reason")
+  auditRecorded     Boolean  @default(false) @map("audit_recorded")
+  version           Int      @default(0)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([projectId, artifactId])
+  @@index([projectId, cleanupState, retryAt])
+  @@map("artifact_cleanup_recovery")
+}
+
 model Evidence {
   evidenceId        String   @id @map("evidence_id")
   projectId         String   @map("project_id")

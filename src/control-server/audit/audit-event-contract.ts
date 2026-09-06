@@ -105,6 +105,16 @@ export const ARTIFACT_LIFECYCLE_BODY_STATES = [
 export type ArtifactLifecycleBodyState =
   (typeof ARTIFACT_LIFECYCLE_BODY_STATES)[number];
 
+/** Recovery states carried as safe scalar metadata on cleanup Audit events. */
+export const ARTIFACT_CLEANUP_RECOVERY_STATES = [
+  "DELETE_FAILED",
+  "PENDING",
+  "COMPLETED",
+] as const;
+
+export type ArtifactCleanupRecoveryState =
+  (typeof ARTIFACT_CLEANUP_RECOVERY_STATES)[number];
+
 export const AUDIT_EVENT_CONTRACT_INVALID_CODE =
   "AUDIT_EVENT_CONTRACT_INVALID" as const;
 export const AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE =
@@ -241,7 +251,22 @@ export type ArtifactLifecycleAuditMetadata = Readonly<{
   createdAt?: string;
   deletedAt?: string;
   deletionReason?: string;
+  /** Present only on R6 rollback-compensation lifecycle events. */
+  source?: string;
+  cleanupState?: ArtifactCleanupRecoveryState;
+  scheduledAt?: string;
+  lastAttemptAt?: string;
+  retryAt?: string;
+  failureReason?: string;
 }>;
+
+export type ArtifactCleanupAuditMetadata = ArtifactLifecycleAuditMetadata &
+  Readonly<{
+    source: "rollback-compensation";
+    cleanupState: ArtifactCleanupRecoveryState;
+    scheduledAt: string;
+    failureReason?: string;
+  }>;
 
 export type ArtifactLifecycleAuditAppendInput = AuditEventAppendInput &
   Readonly<{
@@ -670,6 +695,42 @@ function requiredMetadataByteSize(
   return value;
 }
 
+function validateOptionalCleanupMetadata(
+  metadata: SafeLogAttributes,
+): void {
+  if (Object.prototype.hasOwnProperty.call(metadata, "source")) {
+    const source = requiredMetadataString(metadata, "source");
+    if (source !== "rollback-compensation") {
+      fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(metadata, "cleanupState")) {
+    const cleanupState = requiredMetadataString(metadata, "cleanupState");
+    if (
+      !ARTIFACT_CLEANUP_RECOVERY_STATES.some(
+        (candidate) => candidate === cleanupState,
+      )
+    ) {
+      fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+    }
+  }
+
+  for (const field of [
+    "scheduledAt",
+    "lastAttemptAt",
+    "retryAt",
+  ] as const) {
+    if (Object.prototype.hasOwnProperty.call(metadata, field)) {
+      requiredMetadataTimestamp(metadata, field);
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(metadata, "failureReason")) {
+    requiredMetadataString(metadata, "failureReason");
+  }
+}
+
 function validateArtifactLifecycleMetadata(
   eventKind: ArtifactLifecycleAuditEventKind,
   subjectId: string,
@@ -694,6 +755,8 @@ function validateArtifactLifecycleMetadata(
     ARTIFACT_LIFECYCLE_BODY_STATES,
     "safeMetadata",
   );
+
+  validateOptionalCleanupMetadata(metadata);
 
   if (eventKind === "ARTIFACT_DELETION_SUCCEEDED") {
     if (bodyState !== "DELETED") {
