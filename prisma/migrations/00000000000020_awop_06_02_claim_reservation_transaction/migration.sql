@@ -5,9 +5,21 @@ CREATE UNIQUE INDEX "claims_active_task_key"
   ON "claims" ("project_id", "task_id")
   WHERE "released_at" IS NULL;
 
+CREATE INDEX "claims_project_id_task_id_status_released_at_idx"
+  ON "claims" ("project_id", "task_id", "status", "released_at");
+
 CREATE UNIQUE INDEX "leases_active_task_key"
   ON "leases" ("project_id", "task_id")
   WHERE "released_at" IS NULL;
+
+CREATE INDEX "leases_project_id_task_id_status_released_at_idx"
+  ON "leases" ("project_id", "task_id", "status", "released_at");
+
+CREATE INDEX "executions_project_id_task_id_status_idx"
+  ON "executions" ("project_id", "task_id", "status");
+
+CREATE INDEX "change_reservations_project_id_repository_id_status_release_idx"
+  ON "change_reservations" ("project_id", "repository_id", "status", "released_at");
 
 -- A session may only be bound to the Runner that owns it.  The scalar
 -- foreign keys remain in place for Prisma compatibility; this composite key
@@ -29,13 +41,12 @@ ALTER TABLE "executions"
   ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- PostgreSQL has no exclusion operator for arbitrary JSONB ranges.  Keep an
--- immutable digest constraint for exact duplicate ranges at the DB boundary;
--- the transaction implementation locks the Repository and performs the
--- canonical path-prefix overlap check before inserting a new HELD row.
-ALTER TABLE "change_reservations"
-  ADD COLUMN "reservation_range_digest" TEXT
-  GENERATED ALWAYS AS (md5("range"::text)) STORED;
-
+-- immutable digest expression in the unique index for exact duplicate ranges
+-- at the DB boundary; the transaction implementation locks the Repository and
+-- performs the canonical path-prefix overlap check before inserting a new
+-- HELD row.  The expression remains database-only because Prisma cannot model
+-- a generated column without adding a schema column that the application does
+-- not own.
 CREATE UNIQUE INDEX "change_reservations_active_range_key"
-  ON "change_reservations" ("project_id", "repository_id", "reservation_range_digest")
+  ON "change_reservations" ("project_id", "repository_id", (md5("range"::text)))
   WHERE "status" IN ('HELD', 'REVIEW');
