@@ -38,6 +38,12 @@
 | AWOP-06-01-C0-F1 | [PR #83 C0 Eligibility Test型整合追補](./tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md) | 0.5 | AWOP-06-01-C0 | DONE |
 | AWOP-06-01-R1 | [PR #83 Review Eligibility境界追補](./tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md) | 1 | AWOP-06-01-C0-F1 | DONE |
 
+### AWOP-06-07 PR #88 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-07-R1 | [受領接続／Execution Result Binding](./tickets/AWOP-06-07-R1-pr88-review-receipt-execution-binding.md) | 2 | AWOP-06-02-R1 | READY |
+
 ## 推奨順
 
 1. IP-08AのAWOP-08-01からAWOP-08-03でFile Map入力を作る。
