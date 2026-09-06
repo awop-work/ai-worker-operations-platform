@@ -4,6 +4,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
+  CLAIM_RESERVATION_INELIGIBLE_CODE,
   CLAIM_RESERVATION_PERSISTENCE_CODE,
   CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
   CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
@@ -139,6 +140,21 @@ async function createFixture(): Promise<GroupFixture> {
     );
     await execute(
       transaction,
+      "INSERT INTO project_roles (project_id, role_key, updated_at) VALUES ($1, 'MEMBER', $2)",
+      projectId,
+      timestamp,
+    );
+    for (const userId of userIds) {
+      await execute(
+        transaction,
+        "INSERT INTO memberships (project_id, user_id, role_key, status, joined_at, updated_at) VALUES ($1, $2, 'MEMBER', 'ACTIVE', $3, $3)",
+        projectId,
+        userId,
+        timestamp,
+      );
+    }
+    await execute(
+      transaction,
       "INSERT INTO repositories (repository_id, project_id, normalized_identifier, base_branch, status, created_by_user_id, updated_at) VALUES ($1, $2, $3, 'main', 'ACTIVE', $4, $5)",
       repositoryId,
       projectId,
@@ -199,7 +215,7 @@ async function createFixture(): Promise<GroupFixture> {
     for (const [index, taskId] of taskIds.entries()) {
       await execute(
         transaction,
-        "INSERT INTO tasks (task_id, project_id, task_plan_id, task_group_id, title, task_kind, display_state, scope, created_by_user_id, updated_at) VALUES ($1, $2, $3, $4, $5, 'IMPLEMENT', 'READY', $6::jsonb, $7, $8)",
+        "INSERT INTO tasks (task_id, project_id, task_plan_id, task_group_id, title, task_kind, display_state, scope, created_by_user_id, assignee_user_id, updated_at) VALUES ($1, $2, $3, $4, $5, 'IMPLEMENT', 'READY', $6::jsonb, $7, $8, $9)",
         taskId,
         projectId,
         taskPlanId,
@@ -207,6 +223,7 @@ async function createFixture(): Promise<GroupFixture> {
         `C0 child ${index + 1}`,
         emptyObject,
         userIds[0],
+        userIds[index],
         timestamp,
       );
       await execute(
@@ -261,9 +278,19 @@ async function deleteFixture(fixture: GroupFixture): Promise<void> {
     ]) {
       await execute(transaction, `DELETE FROM ${table} WHERE project_id = $1`, fixture.projectId);
     }
-    for (const table of ["task_queue_entries", "tasks", "task_group_assignments"]) {
+    for (const table of ["task_queue_entries", "tasks"]) {
       await execute(transaction, `DELETE FROM ${table} WHERE project_id = $1`, fixture.projectId);
     }
+    await execute(
+      transaction,
+      "DELETE FROM memberships WHERE project_id = $1",
+      fixture.projectId,
+    );
+    await execute(
+      transaction,
+      "DELETE FROM project_roles WHERE project_id = $1",
+      fixture.projectId,
+    );
     await execute(
       transaction,
       "DELETE FROM task_groups WHERE project_id = $1",
@@ -516,6 +543,20 @@ function optionsFor(
   };
 }
 
+async function setTaskAssignee(
+  fixture: GroupFixture,
+  child: ChildFixture,
+  assigneeUserId: string | null,
+): Promise<void> {
+  await execute(
+    database(),
+    "UPDATE tasks SET assignee_user_id = $1 WHERE project_id = $2 AND task_id = $3",
+    assigneeUserId,
+    fixture.projectId,
+    child.taskId,
+  );
+}
+
 async function receiptCounts(fixture: GroupFixture): Promise<Record<string, number>> {
   const [row] = await query<{
     claims: bigint;
@@ -553,7 +594,7 @@ after(async () => {
   await prisma?.$disconnect();
 });
 
-test("reserves every explicit child and creates no group-level assignment", async (t) => {
+test("reserves every explicit child with its durable Task Assignee", async (t) => {
   if (prisma === undefined) {
     t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
     return;
@@ -582,29 +623,174 @@ test("reserves every explicit child and creates no group-level assignment", asyn
       executions: 2,
       outboxes: 2,
     });
-    const [assignmentCount] = await query<{ count: bigint }>(
+    const bindings = await query<{
+      task_id: string;
+      assignee_user_id: string;
+      runner_id: string;
+      lease_task_id: string;
+      lease_claim_id: string;
+      reservation_task_id: string;
+      reservation_claim_id: string;
+      execution_task_id: string;
+      execution_claim_id: string;
+    }>(
       database(),
-      "SELECT count(*) AS count FROM task_group_assignments WHERE project_id = $1 AND task_group_id = $2",
+      `
+        SELECT
+          claim.task_id,
+          claim.assignee_user_id,
+          claim.runner_id,
+          lease.task_id AS lease_task_id,
+          lease.claim_id AS lease_claim_id,
+          reservation.task_id AS reservation_task_id,
+          reservation.claim_id AS reservation_claim_id,
+          execution.task_id AS execution_task_id,
+          execution.claim_id AS execution_claim_id
+        FROM claims AS claim
+        JOIN leases AS lease
+          ON lease.project_id = claim.project_id AND lease.claim_id = claim.claim_id
+        JOIN change_reservations AS reservation
+          ON reservation.project_id = claim.project_id AND reservation.claim_id = claim.claim_id
+        JOIN executions AS execution
+          ON execution.project_id = claim.project_id AND execution.claim_id = claim.claim_id
+        WHERE claim.project_id = $1
+        ORDER BY claim.task_id
+      `,
       fixture.projectId,
-      fixture.taskGroupId,
     );
-    assert.equal(assignmentCount?.count, 0n);
-    const tasks = await query<{ task_id: string; display_state: string; version: number }>(
+    assert.equal(bindings.length, fixture.children.length);
+    for (const binding of bindings) {
+      const child = fixture.children.find(
+        (candidate) => candidate.taskId === binding.task_id,
+      );
+      assert.ok(child);
+      assert.equal(binding.assignee_user_id, child.userId);
+      assert.equal(binding.runner_id, child.runnerId);
+      assert.equal(binding.lease_task_id, child.taskId);
+      assert.equal(binding.reservation_task_id, child.taskId);
+      assert.equal(binding.execution_task_id, child.taskId);
+      assert.equal(binding.lease_claim_id, binding.reservation_claim_id);
+      assert.equal(binding.lease_claim_id, binding.execution_claim_id);
+    }
+    const tasks = await query<{
+      task_id: string;
+      display_state: string;
+      version: number;
+      assignee_user_id: string;
+    }>(
       database(),
-      "SELECT task_id, display_state, version FROM tasks WHERE project_id = $1 AND task_group_id = $2 ORDER BY task_id",
+      "SELECT task_id, display_state, version, assignee_user_id FROM tasks WHERE project_id = $1 AND task_group_id = $2 ORDER BY task_id",
       fixture.projectId,
       fixture.taskGroupId,
     );
     assert.deepEqual(
-      tasks.map(({ task_id: taskId, display_state: displayState, version }) => ({
+      tasks.map(({ task_id: taskId, display_state: displayState, version, assignee_user_id: assigneeUserId }) => ({
         taskId,
         displayState,
         version,
+        assigneeUserId,
       })),
       fixture.children
-        .map((child) => ({ taskId: child.taskId, displayState: "IN_PROGRESS", version: 1 }))
+        .map((child) => ({
+          taskId: child.taskId,
+          displayState: "IN_PROGRESS",
+          version: 1,
+          assigneeUserId: child.userId,
+        }))
         .sort((left, right) => left.taskId.localeCompare(right.taskId)),
     );
+  } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("rejects a database-unassigned child despite the callback projection", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  const child = fixture.children[0]!;
+  try {
+    await setTaskAssignee(fixture, child, null);
+    const result = await receiveTaskGroupChildrenInTransaction(
+      database(),
+      {
+        projectContext: fixture.projectContext,
+        taskGroupId: fixture.taskGroupId,
+        children: [childInput(fixture, child, "unassigned")],
+      },
+      optionsFor(fixture),
+    );
+
+    const rejected = result.children[0];
+    assert.equal(rejected?.outcome, "REJECTED");
+    if (rejected?.outcome === "REJECTED") {
+      assert.equal(rejected.code, CLAIM_RESERVATION_INELIGIBLE_CODE);
+      assert.equal(rejected.assigneeUserId, null);
+      assert.ok(rejected.reasons.some((reason) => reason.code === "ASSIGNEE_REQUIRED"));
+    }
+    assert.deepEqual(await receiptCounts(fixture), {
+      claims: 0,
+      leases: 0,
+      reservations: 0,
+      executions: 0,
+      outboxes: 0,
+    });
+    const [task] = await query<{
+      assignee_user_id: string | null;
+      display_state: string;
+      version: number;
+    }>(
+      database(),
+      "SELECT assignee_user_id, display_state, version FROM tasks WHERE project_id = $1 AND task_id = $2",
+      fixture.projectId,
+      child.taskId,
+    );
+    assert.deepEqual(task, {
+      assignee_user_id: null,
+      display_state: "READY",
+      version: 0,
+    });
+  } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("reports the current database Assignee when the requester mismatches", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  const child = fixture.children[0]!;
+  const currentAssignee = fixture.children[1]!.userId;
+  try {
+    await setTaskAssignee(fixture, child, currentAssignee);
+    const result = await receiveTaskGroupChildrenInTransaction(
+      database(),
+      {
+        projectContext: fixture.projectContext,
+        taskGroupId: fixture.taskGroupId,
+        children: [childInput(fixture, child, "mismatch")],
+      },
+      optionsFor(fixture),
+    );
+
+    const rejected = result.children[0];
+    assert.equal(rejected?.outcome, "REJECTED");
+    if (rejected?.outcome === "REJECTED") {
+      assert.equal(rejected.code, CLAIM_RESERVATION_INELIGIBLE_CODE);
+      assert.equal(rejected.assigneeUserId, currentAssignee);
+      assert.ok(rejected.reasons.some((reason) => reason.code === "ASSIGNEE_MISMATCH"));
+    }
+    assert.deepEqual(await receiptCounts(fixture), {
+      claims: 0,
+      leases: 0,
+      reservations: 0,
+      executions: 0,
+      outboxes: 0,
+    });
   } finally {
     await deleteFixture(fixture);
   }

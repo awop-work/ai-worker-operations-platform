@@ -64,7 +64,10 @@ export class ChildTaskReceiptTransactionError extends Error {
 }
 
 class ChildTaskReceiptEligibilityError extends ClaimReservationError {
-  constructor(readonly reasons: readonly EligibilityReason[]) {
+  constructor(
+    readonly reasons: readonly EligibilityReason[],
+    readonly currentAssigneeUserId: string | null,
+  ) {
     super(CLAIM_RESERVATION_INELIGIBLE_CODE);
     this.name = "ChildTaskReceiptEligibilityError";
   }
@@ -333,17 +336,38 @@ function eligibilityReasons(value: unknown): readonly EligibilityReason[] {
   }
 }
 
+function withCurrentTaskAssignee(
+  value: unknown,
+  assigneeUserId: string | null,
+): unknown {
+  if (!isRecord(value) || !isRecord(value.task)) return value;
+  return {
+    ...value,
+    task: {
+      ...value.task,
+      assigneeUserId,
+    },
+  };
+}
+
+function reportedTaskAssignee(value: unknown): unknown {
+  return isRecord(value) && isRecord(value.task)
+    ? value.task.assigneeUserId
+    : undefined;
+}
+
 function rejected(
   child: InvalidChild | PreparedChild,
   code: ChildTaskReceiptErrorCode,
   reason: string,
   reasons: readonly EligibilityReason[] = [],
+  assigneeUserId: string | null = child.assigneeUserId,
 ): ChildTaskReceiptRejected {
   return Object.freeze({
     outcome: "REJECTED" as const,
     childIndex: child.childIndex,
     taskId: child.taskId,
-    assigneeUserId: child.assigneeUserId,
+    assigneeUserId,
     code,
     reason,
     reasons: Object.freeze([...reasons]),
@@ -370,6 +394,12 @@ function errorReasons(value: unknown): readonly EligibilityReason[] {
   return value instanceof ChildTaskReceiptEligibilityError ? value.reasons : [];
 }
 
+function currentAssigneeUserId(value: unknown): string | null | undefined {
+  return value instanceof ChildTaskReceiptEligibilityError
+    ? value.currentAssigneeUserId
+    : undefined;
+}
+
 function childOptions(
   group: PreparedGroup,
   options: TaskGroupReceiptOptions,
@@ -382,13 +412,43 @@ function childOptions(
     transaction,
     context,
   ) => {
+    const currentTask = await transaction.task.findUnique({
+      where: {
+        projectId_taskId: {
+          projectId: group.projectId,
+          taskId: context.taskId,
+        },
+      },
+      select: {
+        projectId: true,
+        taskId: true,
+        taskGroupId: true,
+        assigneeUserId: true,
+      },
+    });
+    const currentAssignee = currentTask?.assigneeUserId ?? null;
     const value = await options.readEligibility(transaction, context);
-    const reasons = eligibilityReasons(value);
+    const reasons = eligibilityReasons(
+      withCurrentTaskAssignee(value, currentAssignee),
+    );
+    const reportedReasons = eligibilityReasons(value);
+    const effectiveReasons = reasons.length > 0 ? reasons : reportedReasons;
+    const taskBelongsToGroup =
+      currentTask !== null &&
+      currentTask.projectId === group.projectId &&
+      currentTask.taskId === context.taskId &&
+      currentTask.taskGroupId === group.taskGroupId;
     if (
       !groupBoundEligibility(value, group.projectId, group.taskGroupId) ||
-      reasons.length > 0
+      !taskBelongsToGroup ||
+      reportedTaskAssignee(value) !== currentAssignee ||
+      currentAssignee !== context.actorUserId ||
+      effectiveReasons.length > 0
     ) {
-      throw new ChildTaskReceiptEligibilityError(reasons);
+      throw new ChildTaskReceiptEligibilityError(
+        effectiveReasons,
+        currentAssignee,
+      );
     }
     return value;
   };
@@ -440,8 +500,17 @@ export async function receiveTaskGroupChildrenInTransaction(
       );
     } catch (error: unknown) {
       const code = errorCode(error);
+      const currentAssignee = currentAssigneeUserId(error);
       results.push(
-        rejected(child, code, errorReason(error, code), errorReasons(error)),
+        rejected(
+          child,
+          code,
+          errorReason(error, code),
+          errorReasons(error),
+          currentAssignee === undefined
+            ? child.assigneeUserId
+            : currentAssignee,
+        ),
       );
     }
   }

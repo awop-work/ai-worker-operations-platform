@@ -33,6 +33,7 @@ type TaskState = {
 
 type ReceiptState = {
   tasks: Map<string, TaskState>;
+  assigneeUserIds: Map<string, string | null>;
   claims: Array<Record<string, unknown>>;
   leases: Array<Record<string, unknown>>;
   reservations: Array<Record<string, unknown>>;
@@ -42,6 +43,7 @@ type ReceiptState = {
 
 type HarnessOptions = Readonly<{
   failExecutionForTaskId?: string;
+  assigneeUserIds?: ReadonlyMap<string, string | null>;
 }>;
 
 type Harness = Readonly<{
@@ -66,6 +68,12 @@ function createHarness(
         },
       ]),
     ),
+    assigneeUserIds: new Map(
+      taskIds.map((taskId) => [
+        taskId,
+        options.assigneeUserIds?.get(taskId) ?? null,
+      ]),
+    ),
     claims: [],
     leases: [],
     reservations: [],
@@ -78,6 +86,7 @@ function createHarness(
     tasks: new Map(
       [...state.tasks].map(([taskId, task]) => [taskId, { ...task }]),
     ),
+    assigneeUserIds: new Map(state.assigneeUserIds),
     claims: state.claims.map((row) => ({ ...row })),
     leases: state.leases.map((row) => ({ ...row })),
     reservations: state.reservations.map((row) => ({ ...row })),
@@ -89,6 +98,7 @@ function createHarness(
     state.tasks = new Map(
       [...saved.tasks].map(([taskId, task]) => [taskId, { ...task }]),
     );
+    state.assigneeUserIds = new Map(saved.assigneeUserIds);
     state.claims = saved.claims.map((row) => ({ ...row }));
     state.leases = saved.leases.map((row) => ({ ...row }));
     state.reservations = saved.reservations.map((row) => ({ ...row }));
@@ -110,6 +120,20 @@ function createHarness(
       },
     },
     task: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { projectId_taskId: { taskId: string } };
+      }) => {
+        const taskId = where.projectId_taskId.taskId;
+        if (!state.tasks.has(taskId)) return null;
+        return {
+          projectId: PROJECT_ID,
+          taskId,
+          taskGroupId: GROUP_ID,
+          assigneeUserId: state.assigneeUserIds.get(taskId) ?? null,
+        };
+      },
       updateMany: async ({
         where,
       }: {
@@ -427,7 +451,12 @@ test("receives children with different explicit assignees and records each resul
   const taskB = "task-06-04-b";
   const projectionA = eligibility(taskA, "user-06-04-a", "runner-06-04-a", "session-06-04-a");
   const projectionB = eligibility(taskB, "user-06-04-b", "runner-06-04-b", "session-06-04-b");
-  const harness = createHarness([taskA, taskB]);
+  const harness = createHarness([taskA, taskB], {
+    assigneeUserIds: new Map([
+      [taskA, "user-06-04-a"],
+      [taskB, "user-06-04-b"],
+    ]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -462,7 +491,7 @@ test("receives children with different explicit assignees and records each resul
   assert.equal(harness.state.outboxes.length, 2);
 });
 
-test("returns the Group-scoped Assignee reason when another user requests a child", async () => {
+test("returns the current Task Assignee when another user requests a child", async () => {
   const taskId = "task-06-04-other-user";
   const requestedUserId = "user-06-04-requester";
   const assignedUserId = "user-06-04-assignee";
@@ -472,17 +501,9 @@ test("returns the Group-scoped Assignee reason when another user requests a chil
     "runner-06-04-other-user",
     "session-06-04-other-user",
   );
-  const projection = {
-    ...(bindingProjection as Record<string, unknown>),
-    task: {
-      ...((bindingProjection as Record<string, unknown>).task as Record<
-        string,
-        unknown
-      >),
-      assigneeUserId: assignedUserId,
-    },
-  };
-  const harness = createHarness([taskId]);
+  const harness = createHarness([taskId], {
+    assigneeUserIds: new Map([[taskId, assignedUserId]]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -499,7 +520,7 @@ test("returns the Group-scoped Assignee reason when another user requests a chil
         ),
       ],
     },
-    optionsFor(new Map([[taskId, projection]])),
+    optionsFor(new Map([[taskId, bindingProjection]])),
   );
 
   assert.equal(result.taskGroupId, GROUP_ID);
@@ -507,7 +528,7 @@ test("returns the Group-scoped Assignee reason when another user requests a chil
   const rejected = result.children[0];
   assert.equal(rejected?.outcome, "REJECTED");
   if (rejected?.outcome === "REJECTED") {
-    assert.equal(rejected.assigneeUserId, requestedUserId);
+    assert.equal(rejected.assigneeUserId, assignedUserId);
     const reason = rejected.reasons.find(
       (item) => item.code === "ASSIGNEE_MISMATCH",
     );
@@ -540,7 +561,9 @@ test("returns the conflict reason without creating a child receipt", async () =>
       requiresReevaluation: false,
     },
   };
-  const harness = createHarness([taskId]);
+  const harness = createHarness([taskId], {
+    assigneeUserIds: new Map([[taskId, userId]]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -579,7 +602,12 @@ test("allows the same explicit assignee on multiple children without a group ass
   const userId = "user-06-04-same";
   const projectionA = eligibility(taskA, userId, "runner-06-04-same-a", "session-06-04-same-a");
   const projectionB = eligibility(taskB, userId, "runner-06-04-same-b", "session-06-04-same-b");
-  const harness = createHarness([taskA, taskB]);
+  const harness = createHarness([taskA, taskB], {
+    assigneeUserIds: new Map([
+      [taskA, userId],
+      [taskB, userId],
+    ]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -606,7 +634,9 @@ test("does not split one same-Repository child into synthetic children", async (
     "runner-06-04-unsplit",
     "session-06-04-unsplit",
   );
-  const harness = createHarness([taskId]);
+  const harness = createHarness([taskId], {
+    assigneeUserIds: new Map([[taskId, userId]]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -636,13 +666,6 @@ test("does not split one same-Repository child into synthetic children", async (
 test("keeps a rejected unassigned child independent from a received sibling", async () => {
   const taskA = "task-06-04-unassigned";
   const taskB = "task-06-04-valid";
-  const projectionA = eligibility(
-    taskA,
-    "user-06-04-unassigned",
-    "runner-06-04-unassigned",
-    "session-06-04-unassigned",
-    { assigneeUserId: null },
-  );
   const bindingProjectionA = eligibility(
     taskA,
     "user-06-04-unassigned",
@@ -650,7 +673,12 @@ test("keeps a rejected unassigned child independent from a received sibling", as
     "session-06-04-unassigned",
   );
   const projectionB = eligibility(taskB, "user-06-04-valid", "runner-06-04-valid", "session-06-04-valid");
-  const harness = createHarness([taskA, taskB]);
+  const harness = createHarness([taskA, taskB], {
+    assigneeUserIds: new Map([
+      [taskA, null],
+      [taskB, "user-06-04-valid"],
+    ]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -661,7 +689,7 @@ test("keeps a rejected unassigned child independent from a received sibling", as
         childInput(taskB, "user-06-04-valid", "runner-06-04-valid", "session-06-04-valid", "valid", projectionB),
       ],
     },
-    optionsFor(new Map([[taskA, projectionA], [taskB, projectionB]])),
+    optionsFor(new Map([[taskA, bindingProjectionA], [taskB, projectionB]])),
   );
 
   assert.deepEqual(
@@ -672,6 +700,8 @@ test("keeps a rejected unassigned child independent from a received sibling", as
   assert.equal(rejected?.outcome, "REJECTED");
   if (rejected?.outcome === "REJECTED") {
     assert.equal(rejected.code, CLAIM_RESERVATION_INELIGIBLE_CODE);
+    assert.equal(rejected.assigneeUserId, null);
+    assert.ok(rejected.reasons.some((item) => item.code === "ASSIGNEE_REQUIRED"));
     assert.equal(rejected.rolledBack, true);
   }
   assert.equal(harness.state.claims.length, 1);
@@ -694,7 +724,9 @@ test("rejects a Viewer child with an independent reason and no receipt writes", 
     roleKey: "VIEWER",
     permissionEnabled: false,
   });
-  const harness = createHarness([taskA]);
+  const harness = createHarness([taskA], {
+    assigneeUserIds: new Map([[taskA, userId]]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -727,7 +759,13 @@ test("rolls back only a failing child's partial writes and preserves prior child
   const taskB = "task-06-04-rollback-b";
   const projectionA = eligibility(taskA, "user-06-04-rollback-a", "runner-06-04-rollback-a", "session-06-04-rollback-a");
   const projectionB = eligibility(taskB, "user-06-04-rollback-b", "runner-06-04-rollback-b", "session-06-04-rollback-b");
-  const harness = createHarness([taskA, taskB], { failExecutionForTaskId: taskB });
+  const harness = createHarness([taskA, taskB], {
+    failExecutionForTaskId: taskB,
+    assigneeUserIds: new Map([
+      [taskA, "user-06-04-rollback-a"],
+      [taskB, "user-06-04-rollback-b"],
+    ]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {
@@ -765,7 +803,12 @@ test("rejects a child with a different project context without touching its sibl
   const taskB = "task-06-04-scope-b";
   const projectionA = eligibility(taskA, "user-06-04-scope-a", "runner-06-04-scope-a", "session-06-04-scope-a");
   const projectionB = eligibility(taskB, "user-06-04-scope-b", "runner-06-04-scope-b", "session-06-04-scope-b");
-  const harness = createHarness([taskA, taskB]);
+  const harness = createHarness([taskA, taskB], {
+    assigneeUserIds: new Map([
+      [taskA, "user-06-04-scope-a"],
+      [taskB, "user-06-04-scope-b"],
+    ]),
+  });
   const result = await receiveTaskGroupChildrenInTransaction(
     harness.client,
     {

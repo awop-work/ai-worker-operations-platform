@@ -1,6 +1,6 @@
 # AWOP-06-04-R1: PR #90 Task Assignee永続化と拒否契約修正
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -49,26 +49,34 @@
 
 ## 対象
 
-- [ ] `Task`へnullableな明示Assigneeを永続化し、UserとのProject境界を含む参照整合性を持たせる
-- [ ] Group-level Assignee model／tableを受領の正本から除外し、Task Group自体へAssigneeを設定できる現行Schemaを廃止する
-- [ ] 子Task受領時はcallbackが申告する値だけでなく、同じTransaction内で読んだTaskの最新明示Assigneeとrequesterの一致を必須にする
-- [ ] 異なる二つの子Taskへ別Assigneeを実際に永続化し、それぞれの受領可否をTransaction内projectionから導出する
-- [ ] 拒否結果はrequesterとcurrent explicit Assigneeを区別し、`assigneeUserId`を返す場合は最新Assigneeまたは未割当の`null`を返す
+- [x] `Task`へnullableな明示Assigneeを永続化し、UserとのProject境界を含む参照整合性を持たせる
+- [x] Group-level Assignee model／tableを受領の正本から除外し、Task Group自体へAssigneeを設定できる現行Schemaを廃止する
+- [x] 子Task受領時はcallbackが申告する値だけでなく、同じTransaction内で読んだTaskの最新明示Assigneeとrequesterの一致を必須にする
+- [x] 異なる二つの子Taskへ別Assigneeを実際に永続化し、それぞれの受領可否をTransaction内projectionから導出する
+- [x] 拒否結果はrequesterとcurrent explicit Assigneeを区別し、`assigneeUserId`を返す場合は最新Assigneeまたは未割当の`null`を返す
 
 ## 受け入れ条件
 
-- [ ] Task Group自身にはAssigneeを保持せず、各Taskに別々または同じ明示Assigneeを永続化できる
-- [ ] DBに明示Assigneeがない子Task、またはrequesterと異なるAssigneeの子Taskは、fixture申告にかかわらず受領できない
-- [ ] DBに異なるAssigneeを持つ二子Taskを各Assigneeが受領でき、Claim／Lease／Reservation／Executionは各Taskの正しいUserへ結び付く
-- [ ] 拒否結果のactor/requesterとcurrent Assigneeが意味どおりに区別され、未割当は`null`である
-- [ ] 既存Group-level assignment dataを黙って失わず、Forward Migration、Prisma schema、baseline replayが一致する
-- [ ] 変更がWrite Scope内で、局所Validationと`git diff --check`が成功する
+- [x] Task Group自身にはAssigneeを保持せず、各Taskに別々または同じ明示Assigneeを永続化できる
+- [x] DBに明示Assigneeがない子Task、またはrequesterと異なるAssigneeの子Taskは、fixture申告にかかわらず受領できない
+- [x] DBに異なるAssigneeを持つ二子Taskを各Assigneeが受領でき、Claim／Lease／Reservation／Executionは各Taskの正しいUserへ結び付く
+- [x] 拒否結果のactor/requesterとcurrent Assigneeが意味どおりに区別され、未割当は`null`である
+- [x] 既存Group-level assignment dataを黙って失わず、Forward Migration、Prisma schema、baseline replayが一致する
+- [x] 変更がWrite Scope内で、局所Validationと`git diff --check`が成功する
 
 ## 検証
 
-- [ ] C0／C1対象Unit Test
-- [ ] 子Task別Assignee、未割当、mismatch、rollbackのDB Integration Test
-- [ ] `npm run db:validate`
-- [ ] Prisma baseline／table definitionの対象Integration Test
-- [ ] 変更対象Source／TestのTypecheckとESLint
-- [ ] `git diff --check`
+- [x] C0／C1対象Unit Test
+- [x] 子Task別Assignee、未割当、mismatch、rollbackのDB Integration Test
+- [x] `npm run db:validate`
+- [x] Prisma baseline／table definitionの対象Integration Test
+- [x] 変更対象Source／TestのTypecheckとESLint
+- [x] `git diff --check`
+
+## Coordinator受入Evidence
+
+- 専用local `awop_test`へ全22 Migrationをreset適用し、`00000000000021_awop_06_04_task_assignee`まで成功した。
+- 子Task AssigneeのDB Integration Testは6件成功し、別Assignee、未割当、requester mismatch、rollback、同時受領を確認した。
+- `prisma-table-definitions`の対象Testは1件成功し、Group-level table不在、Task Assignee column、User／Membership Foreign Key、現行partial index数を確認した。
+- 一時DBの非空legacy `task_group_assignments`へForward Migrationを適用し、Migration拒否後もtableと1行が保持されることを確認した。
+- Workerの局所Unit、Typecheck、ESLint、`npm run db:validate`、baseline static Test、`git diff --check`成功を差分と突合した。
