@@ -3,15 +3,21 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   evaluateTaskReceiptEligibility,
   type EligibilityInput,
+  type EligibilityInputVersion,
 } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 import { requireProjectContext, type ProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  canonicalizeRunnerSelectionBinding,
+  createRunnerExecutionBinding,
+  type RunnerExecutionIdentity,
+  type RunnerSelectionBinding,
+} from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
 import {
   parseCommandId,
   parseOperationId,
   parsePayloadDigest,
   parseProjectId,
   parseSchemaVersion,
-  parseTaskId,
   type ProjectId,
   type TaskId,
 } from "@/src/shared/contracts.js";
@@ -57,18 +63,12 @@ export class ClaimReservationError extends Error {
 export type ClaimReservationInput = Readonly<{
   projectContext: unknown;
   actorUserId: unknown;
-  taskId: unknown;
-  runnerId: unknown;
-  runnerSessionId: unknown;
-  repositoryId: unknown;
+  runnerSelectionBinding: unknown;
   claimId: unknown;
   leaseId: unknown;
   changeReservationId: unknown;
   executionId: unknown;
   contractVersionId: unknown;
-  restoreGeneration: unknown;
-  expectedTaskVersion: unknown;
-  expectedQueueVersion: unknown;
   attemptNumber: unknown;
   reservationKind: unknown;
   range: unknown;
@@ -113,6 +113,7 @@ export type ClaimReservationResult = Readonly<{
   expiresAt: Date;
   commandId: string;
   operationId: string;
+  binding: RunnerExecutionIdentity;
 }>;
 
 type PreparedInput = Readonly<{
@@ -135,6 +136,7 @@ type PreparedInput = Readonly<{
   range: Prisma.InputJsonValue;
   baseCommitSha: string;
   command: PreparedCommand;
+  runnerSelectionBinding: RunnerSelectionBinding;
 }>;
 
 type PreparedCommand = Readonly<{
@@ -266,20 +268,32 @@ function prepareCommand(value: unknown): PreparedCommand {
   };
 }
 
+const INDEPENDENT_IDENTITY_FIELDS = [
+  "taskId",
+  "runnerId",
+  "runnerSessionId",
+  "repositoryId",
+  "restoreGeneration",
+  "expectedTaskVersion",
+  "expectedQueueVersion",
+] as const;
+
+function hasOwn(value: object, field: string): boolean {
+  return Object.prototype.hasOwnProperty.call(value, field);
+}
+
 function prepareInput(input: ClaimReservationInput): PreparedInput {
   let context: ProjectContext;
   try {
+    if (!isRecord(input)) return invalid("runnerSelectionBinding");
+    if (INDEPENDENT_IDENTITY_FIELDS.some((field) => hasOwn(input, field))) {
+      return invalid("runnerSelectionBinding");
+    }
     context = requireProjectContext(input.projectContext);
   } catch {
     return invalid("projectContext");
   }
 
-  let taskId: TaskId;
-  try {
-    taskId = parseTaskId(input.taskId);
-  } catch {
-    return invalid("taskId");
-  }
   let projectId: ProjectId;
   try {
     projectId = parseProjectId(context.projectId);
@@ -287,29 +301,40 @@ function prepareInput(input: ClaimReservationInput): PreparedInput {
     return invalid("projectContext");
   }
 
+  const runnerSelectionBinding = canonicalizeRunnerSelectionBinding(
+    input.runnerSelectionBinding,
+  );
+  if (runnerSelectionBinding === undefined) {
+    return invalid("runnerSelectionBinding");
+  }
+  if (runnerSelectionBinding.projectId !== projectId) {
+    return invalid("runnerSelectionBinding");
+  }
+
   const reservationKind = input.reservationKind === "READ" || input.reservationKind === "WRITE"
     ? input.reservationKind
     : invalid("reservationKind");
   return {
     projectId,
-    taskId,
+    taskId: runnerSelectionBinding.taskId,
     actorUserId: opaque(input.actorUserId, "actorUserId"),
-    runnerId: opaque(input.runnerId, "runnerId"),
-    runnerSessionId: opaque(input.runnerSessionId, "runnerSessionId"),
-    repositoryId: opaque(input.repositoryId, "repositoryId"),
+    runnerId: runnerSelectionBinding.runnerId,
+    runnerSessionId: runnerSelectionBinding.runnerSessionId,
+    repositoryId: runnerSelectionBinding.repositoryId,
     claimId: opaque(input.claimId, "claimId"),
     leaseId: opaque(input.leaseId, "leaseId"),
     changeReservationId: opaque(input.changeReservationId, "changeReservationId"),
     executionId: opaque(input.executionId, "executionId"),
     contractVersionId: opaque(input.contractVersionId, "contractVersionId"),
-    restoreGeneration: restoreGeneration(input.restoreGeneration),
-    expectedTaskVersion: nonNegativeInteger(input.expectedTaskVersion, "expectedTaskVersion"),
-    expectedQueueVersion: nonNegativeInteger(input.expectedQueueVersion, "expectedQueueVersion"),
+    restoreGeneration: restoreGeneration(runnerSelectionBinding.restoreGeneration),
+    expectedTaskVersion: runnerSelectionBinding.inputVersion.task,
+    expectedQueueVersion: runnerSelectionBinding.inputVersion.queue,
     attemptNumber: positiveInteger(input.attemptNumber, "attemptNumber"),
     reservationKind,
     range: jsonValue(input.range, "range"),
     baseCommitSha: opaque(input.baseCommitSha, "baseCommitSha"),
     command: prepareCommand(input.command),
+    runnerSelectionBinding,
   };
 }
 
@@ -420,23 +445,53 @@ async function assertNoReservationOverlap(
   }
 }
 
+function sameInputVersion(
+  left: EligibilityInputVersion,
+  right: EligibilityInputVersion,
+): boolean {
+  return (
+    left.membership === right.membership &&
+    left.permission === right.permission &&
+    left.task === right.task &&
+    left.taskGroup === right.taskGroup &&
+    left.dependencies === right.dependencies &&
+    left.conflictDecision === right.conflictDecision &&
+    left.map === right.map &&
+    left.queue === right.queue &&
+    left.runner === right.runner &&
+    left.runnerSession === right.runnerSession &&
+    left.restoreGeneration === right.restoreGeneration &&
+    left.binding === right.binding &&
+    left.adapter === right.adapter &&
+    left.executionLimits === right.executionLimits &&
+    left.executionSlots === right.executionSlots
+  );
+}
+
 function assertEligibility(value: unknown, input: PreparedInput): void {
   if (!isEligibilityInput(value)) {
     throw new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
   }
   try {
     const result = evaluateTaskReceiptEligibility(value);
+    const binding = input.runnerSelectionBinding;
     if (!result.eligible ||
         result.userId !== input.actorUserId ||
-        result.runnerId !== input.runnerId ||
-        result.inputVersion.task !== input.expectedTaskVersion ||
-        result.inputVersion.queue !== input.expectedQueueVersion ||
-        value.projectId !== input.projectId ||
-        value.task.taskId !== input.taskId ||
-        value.runner.session.runnerId !== input.runnerId ||
-        value.runner.session.sessionId !== input.runnerSessionId ||
-        value.runner.binding.repositoryId !== input.repositoryId ||
-        value.runner.adapter.repositoryId !== input.repositoryId ||
+        result.runnerId !== binding.runnerId ||
+        !sameInputVersion(result.inputVersion, binding.inputVersion) ||
+        binding.inputVersion.restoreGeneration !== binding.restoreGeneration ||
+        value.projectId !== binding.projectId ||
+        value.repositoryId !== binding.repositoryId ||
+        value.task.taskId !== binding.taskId ||
+        value.runner.runnerId !== binding.runnerId ||
+        value.runner.session.runnerId !== binding.runnerId ||
+        value.runner.session.sessionId !== binding.runnerSessionId ||
+        value.runner.binding.projectId !== binding.projectId ||
+        value.runner.binding.repositoryId !== binding.repositoryId ||
+        value.runner.binding.runnerId !== binding.runnerId ||
+        value.runner.adapter.projectId !== binding.projectId ||
+        value.runner.adapter.repositoryId !== binding.repositoryId ||
+        value.runner.adapter.runnerId !== binding.runnerId ||
         !restoreGenerationMatches(value.runner.session.restoreGeneration, input.restoreGeneration)) {
       throw new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
     }
@@ -585,6 +640,10 @@ export async function claimTaskInTransaction(
           finishedAt: null,
         },
       });
+      const binding = createRunnerExecutionBinding(
+        prepared.runnerSelectionBinding,
+        prepared.executionId,
+      );
 
       await transaction.commandOutbox.create({
         data: {
@@ -622,6 +681,7 @@ export async function claimTaskInTransaction(
         expiresAt,
         commandId: prepared.command.commandId,
         operationId: prepared.command.operationId,
+        binding,
       });
     }, SERIALIZABLE_TRANSACTION_OPTIONS);
   };
