@@ -9,11 +9,7 @@ import {
   createRunnerProjectScopeAuthorization,
   type RunnerProjectScopePrincipalVerifier,
 } from "@/src/control-server/authorization/project-scope-runner.js";
-import {
-  authorizeProjectScope,
-  createProjectScopePrincipal,
-  type ProjectScopeDecision,
-} from "@/src/control-server/authorization/project-scope.js";
+import type { ProjectScopeDecision } from "@/src/control-server/authorization/project-scope.js";
 import {
   ARTIFACT_REPOSITORY_PROJECT_SCOPE_VIOLATION_CODE,
   ArtifactRepository,
@@ -35,6 +31,7 @@ import {
 } from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
 import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 import type { AuthenticatedApplicationSession } from "@/src/auth/application-session.js";
+import { parseRunnerId } from "@/src/shared/contracts.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -250,14 +247,17 @@ async function insertFixture(fixture: Fixture): Promise<Fixture> {
       storedFixture.projectA,
       timestamp,
     );
-    await execute(
-      transaction,
-      `INSERT INTO project_role_permissions (
-         project_id, role_key, operation_key, enabled, updated_at
-       ) VALUES ($1, 'MEMBER', 'TASK_EXECUTE', TRUE, $2)`,
-      storedFixture.projectA,
-      timestamp,
-    );
+    for (const operationKey of ["TASK_EXECUTE", "TASK_RECEIVE"] as const) {
+      await execute(
+        transaction,
+        `INSERT INTO project_role_permissions (
+           project_id, role_key, operation_key, enabled, updated_at
+         ) VALUES ($1, 'MEMBER', $2, TRUE, $3)`,
+        storedFixture.projectA,
+        operationKey,
+        timestamp,
+      );
+    }
     await execute(
       transaction,
       `INSERT INTO memberships (
@@ -654,11 +654,12 @@ function browserSession(fixture: Fixture): AuthenticatedApplicationSession {
 function browserInput(
   fixture: Fixture,
   projectId: string,
+  operationKey: "TASK_RECEIVE" | "TASK_EXECUTE" = "TASK_EXECUTE",
 ): Readonly<Record<string, unknown>> {
   return {
     session: browserSession(fixture),
     projectId,
-    operationKey: "TASK_EXECUTE",
+    operationKey,
     record: { projectId, taskId: projectId === fixture.projectA ? fixture.taskQueueA : fixture.taskQueueB },
   };
 }
@@ -666,12 +667,13 @@ function browserInput(
 function runnerInput(
   fixture: Fixture,
   projectId: string,
+  operationKey: "TASK_RECEIVE" | "TASK_EXECUTE" = "TASK_EXECUTE",
 ): Readonly<Record<string, unknown>> {
   return {
     principal: "fixture-runner-principal",
     projectId,
     repositoryId: projectId === fixture.projectA ? fixture.repositoryA : fixture.repositoryB,
-    operationKey: "TASK_EXECUTE",
+    operationKey,
     record: { projectId, taskId: projectId === fixture.projectA ? fixture.taskQueueA : fixture.taskQueueB },
   };
 }
@@ -686,6 +688,16 @@ function decisionSummary(value: ProjectScopeDecision): unknown {
     principal: value.principal,
     restoreGeneration: value.restoreGeneration,
   };
+}
+
+function allowedProjectContext(
+  value: ProjectScopeDecision,
+): Extract<ProjectScopeDecision, { outcome: "ALLOWED" }>["projectContext"] {
+  assert.equal(value.outcome, "ALLOWED");
+  if (value.outcome !== "ALLOWED") {
+    throw new Error("The D3 integration fixture must pass the real authorization entrypoint.");
+  }
+  return value.projectContext;
 }
 
 function queueEligibility(
@@ -894,29 +906,6 @@ function claimInput(
   };
 }
 
-function d0AllowedScope(
-  fixture: Fixture,
-  operationKey: "TASK_RECEIVE" | "TASK_EXECUTE",
-  recordProjectId: string,
-): Extract<ProjectScopeDecision, { outcome: "ALLOWED" }> {
-  const decision = authorizeProjectScope({
-    principal: createProjectScopePrincipal({
-      actorKind: "USER",
-      actorId: fixture.userId,
-    }),
-    projectContext: createProjectContext(fixture.projectA),
-    operationKey,
-    record: { projectId: recordProjectId },
-    restoreGeneration: Number(fixture.restoreGeneration),
-    currentRestoreGeneration: Number(fixture.restoreGeneration),
-  });
-  assert.equal(decision.outcome, "ALLOWED");
-  if (decision.outcome !== "ALLOWED") {
-    throw new Error("The D3 integration fixture must pass D0.");
-  }
-  return decision;
-}
-
 function artifactInput(
   fixture: Fixture,
   projectContext: unknown,
@@ -999,7 +988,7 @@ test(
           return {
             outcome: "VERIFIED",
             principal: Object.freeze({
-              runnerId: fixture.runnerA,
+              runnerId: parseRunnerId(fixture.runnerA),
               ownerUserId: runnerOwnerUserId,
               runnerSessionId: fixture.runnerSessionA,
               restoreGeneration: fixture.restoreGeneration,
@@ -1011,6 +1000,39 @@ test(
         client: database(),
         principalVerifier: verifier,
       });
+      const artifactRepository = new ArtifactRepository(database(), {
+        volume,
+        artifactKey,
+        backupKey,
+      });
+      let queueRepositoryCalls = 0;
+      let artifactRepositoryCalls = 0;
+      const claimAfterAuthorization = async (
+        decision: ProjectScopeDecision,
+        projectId: string,
+        suffix: string,
+      ) => {
+        if (decision.outcome !== "ALLOWED") return null;
+        queueRepositoryCalls += 1;
+        return claimTaskInTransaction(
+          database(),
+          claimInput(fixture, decision.projectContext, projectId, suffix),
+          {
+            readEligibility: async () => queueEligibility(fixture, projectId),
+            now: () => new Date("2026-09-07T00:03:00.000Z"),
+          },
+        );
+      };
+      const createArtifactAfterAuthorization = async (
+        decision: ProjectScopeDecision,
+        overrides: Record<string, unknown> = {},
+      ) => {
+        if (decision.outcome !== "ALLOWED") return null;
+        artifactRepositoryCalls += 1;
+        return artifactRepository.create(
+          artifactInput(fixture, decision.projectContext, overrides),
+        );
+      };
 
       const browserAllowed = await browser.authorize(
         browserInput(fixture, fixture.projectA),
@@ -1032,7 +1054,7 @@ test(
       });
 
       const browserProjectB = await browser.authorize(
-        browserInput(fixture, fixture.projectB),
+        browserInput(fixture, fixture.projectB, "TASK_RECEIVE"),
       );
       const runnerProjectB = await runner.authorize(
         runnerInput(fixture, fixture.projectB),
@@ -1081,35 +1103,33 @@ test(
       );
       assert.deepEqual(runnerRevokedByVerifier, { outcome: "DENIED" });
       runnerVerificationDenied = false;
-
-      const rawContextDenied = authorizeProjectScope({
-        principal: createProjectScopePrincipal({
-          actorKind: "USER",
-          actorId: fixture.userId,
-        }),
-        projectContext: { projectId: fixture.projectA },
-        operationKey: "TASK_EXECUTE",
-        record: { projectId: fixture.projectA },
-        restoreGeneration: Number(fixture.restoreGeneration),
-        currentRestoreGeneration: Number(fixture.restoreGeneration),
-      });
-      assert.deepEqual(rawContextDenied, { outcome: "DENIED" });
-
-      const queueScope = d0AllowedScope(
-        fixture,
-        "TASK_RECEIVE",
-        fixture.projectA,
+      const deniedQueueCalls = queueRepositoryCalls;
+      const deniedArtifactCalls = artifactRepositoryCalls;
+      assert.equal(
+        await claimAfterAuthorization(browserRevoked, fixture.projectA, "revoked-membership"),
+        null,
       );
+      assert.equal(await createArtifactAfterAuthorization(runnerRevoked), null);
+      assert.equal(await createArtifactAfterAuthorization(runnerSpoofed), null);
+      assert.equal(await createArtifactAfterAuthorization(runnerRevokedByVerifier), null);
+      assert.equal(queueRepositoryCalls, deniedQueueCalls);
+      assert.equal(artifactRepositoryCalls, deniedArtifactCalls);
+      const browserQueueAllowed = await browser.authorize(
+        browserInput(fixture, fixture.projectA, "TASK_RECEIVE"),
+      );
+      const runnerArtifactAllowed = await runner.authorize(
+        runnerInput(fixture, fixture.projectA),
+      );
+      const browserQueueContext = allowedProjectContext(browserQueueAllowed);
+      const runnerArtifactContext = allowedProjectContext(runnerArtifactAllowed);
+      assert.deepEqual(browserQueueContext, runnerArtifactContext);
       const queueCountsBefore = await projectCounts(fixture.projectA);
-      const queueResult = await claimTaskInTransaction(
-        database(),
-        claimInput(fixture, queueScope.projectContext, fixture.projectA, "success"),
-        {
-          readEligibility: async () =>
-            queueEligibility(fixture, fixture.projectA),
-          now: () => new Date("2026-09-07T00:03:00.000Z"),
-        },
+      const queueResult = await claimAfterAuthorization(
+        browserQueueAllowed,
+        fixture.projectA,
+        "success",
       );
+      assert.ok(queueResult);
       assert.equal(queueResult.projectId, fixture.projectA);
       assert.equal(queueResult.taskId, fixture.taskQueueA);
       const queueRow = await query<{ status: string; version: number }>(
@@ -1122,25 +1142,23 @@ test(
       assert.deepEqual(queueRow, [{ status: "DEQUEUED", version: 1 }]);
       assert.equal((await projectCounts(fixture.projectA)).claims, queueCountsBefore.claims + 1);
 
-      const artifactScope = d0AllowedScope(
-        fixture,
-        "TASK_EXECUTE",
-        fixture.projectA,
+      const artifact = await createArtifactAfterAuthorization(
+        runnerArtifactAllowed,
       );
-      const artifactRepository = new ArtifactRepository(database(), {
-        volume,
-        artifactKey,
-        backupKey,
-      });
-      const artifact = await artifactRepository.create(
-        artifactInput(fixture, artifactScope.projectContext),
-      );
+      assert.ok(artifact);
       assert.equal(artifact.metadata.projectId, fixture.projectA);
       assert.equal(artifact.metadata.taskId, fixture.taskArtifactA);
       assert.equal(artifact.metadata.executionId, fixture.artifactExecutionA);
+      const artifactRead = await artifactRepository.read({
+        projectContext: runnerArtifactContext,
+        artifactId: artifact.metadata.artifactId,
+      });
+      assert.ok(artifactRead);
+      assert.equal(artifactRead.metadata.artifactId, artifact.metadata.artifactId);
+      assert.deepEqual(artifactRead.body, Uint8Array.from([1, 2, 3]));
       assert.deepEqual(
         await artifactRepository.readBody({
-          projectContext: artifactScope.projectContext,
+          projectContext: runnerArtifactContext,
           artifactId: artifact.metadata.artifactId,
         }),
         Uint8Array.from([1, 2, 3]),
@@ -1163,8 +1181,20 @@ test(
       );
 
       const afterValidWrites = await projectCounts(fixture.projectA);
-      const projectBCountsAfterValidWrites = await projectCounts(fixture.projectB);
+      const projectBCountsBeforeDenied = await projectCounts(fixture.projectB);
       const bodyCountAfterValidWrite = volume.bodies.size;
+
+      const queueCallsBeforeDenied = queueRepositoryCalls;
+      const artifactCallsBeforeDenied = artifactRepositoryCalls;
+      assert.equal(
+        await claimAfterAuthorization(browserProjectB, fixture.projectB, "project-b-denied"),
+        null,
+      );
+      assert.equal(await createArtifactAfterAuthorization(runnerProjectB), null);
+      assert.equal(queueRepositoryCalls, queueCallsBeforeDenied);
+      assert.equal(artifactRepositoryCalls, artifactCallsBeforeDenied);
+      assert.deepEqual(await projectCounts(fixture.projectB), projectBCountsBeforeDenied);
+      assert.equal(volume.bodies.size, bodyCountAfterValidWrite);
 
       await assert.rejects(
         () =>
@@ -1181,7 +1211,7 @@ test(
       await assert.rejects(
         () =>
           artifactRepository.create(
-            artifactInput(fixture, artifactScope.projectContext, {
+            artifactInput(fixture, runnerArtifactContext, {
               artifactId: nextId("cross-task"),
               taskId: fixture.taskArtifactB,
             }),
@@ -1194,7 +1224,7 @@ test(
       await assert.rejects(
         () =>
           artifactRepository.create(
-            artifactInput(fixture, artifactScope.projectContext, {
+            artifactInput(fixture, runnerArtifactContext, {
               artifactId: nextId("cross-execution"),
               executionId: fixture.artifactExecutionB,
             }),
@@ -1231,7 +1261,7 @@ test(
             database(),
             claimInput(
               fixture,
-              artifactScope.projectContext,
+              browserQueueContext,
               fixture.projectA,
               "cross-project-binding",
               selectionBinding(fixture, fixture.projectB),
@@ -1247,22 +1277,10 @@ test(
           error.code === CLAIM_RESERVATION_INVALID_INPUT_CODE,
       );
 
-      const d0CrossProjectDenied = authorizeProjectScope({
-        principal: createProjectScopePrincipal({
-          actorKind: "USER",
-          actorId: fixture.userId,
-        }),
-        projectContext: createProjectContext(fixture.projectA),
-        operationKey: "TASK_EXECUTE",
-        record: { projectId: fixture.projectB },
-        restoreGeneration: Number(fixture.restoreGeneration),
-        currentRestoreGeneration: Number(fixture.restoreGeneration),
-      });
-      assert.deepEqual(d0CrossProjectDenied, { outcome: "DENIED" });
       assert.deepEqual(await projectCounts(fixture.projectA), afterValidWrites);
       assert.deepEqual(
         await projectCounts(fixture.projectB),
-        projectBCountsAfterValidWrites,
+        projectBCountsBeforeDenied,
       );
       assert.equal(volume.bodies.size, bodyCountAfterValidWrite);
       assert.equal((await projectCounts(fixture.projectA)).auditEvents, afterValidWrites.auditEvents);
@@ -1278,11 +1296,11 @@ test(
   async () => {
     const fixture = await insertFixture(makeFixture());
     try {
-      const queueScope = d0AllowedScope(
-        fixture,
-        "TASK_RECEIVE",
-        fixture.projectA,
+      const browser = createBrowserProjectScopeAuthorization(database());
+      const queueDecision = await browser.authorize(
+        browserInput(fixture, fixture.projectA, "TASK_RECEIVE"),
       );
+      const queueContext = allowedProjectContext(queueDecision);
       const existingClaimId = nextId("existing-active-claim");
       await execute(
         database(),
@@ -1304,7 +1322,7 @@ test(
         () =>
           claimTaskInTransaction(
             database(),
-            claimInput(fixture, queueScope.projectContext, fixture.projectA, "rollback"),
+            claimInput(fixture, queueContext, fixture.projectA, "rollback"),
             {
               readEligibility: async () =>
                 queueEligibility(fixture, fixture.projectA),

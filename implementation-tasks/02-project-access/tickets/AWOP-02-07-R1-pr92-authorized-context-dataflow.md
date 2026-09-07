@@ -1,6 +1,6 @@
 # AWOP-02-07-R1: PR #92 認可済みProject Contextの下流接続
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
