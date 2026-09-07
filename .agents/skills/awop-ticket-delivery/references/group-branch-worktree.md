@@ -23,7 +23,8 @@ Base commitは開始時に記録し、統合前に再取得してRemote更新、
 - Group BranchはTicket Groupの専用統合先であり、子Ticketが一件、同一担当、または逐次実装でも作成・確認する。実装者はIntegration targetへ直接変更を載せない。
 - 開始前と統合前に、Group BranchのBranch名およびrefがIntegration targetのBranch名およびrefと異なることを確認する。同一ならDispatch、実装、統合を停止してCoordinatorへ返す。
 - 仕様抽出、Ticket分解、単独のReview／VerifyはGroup Branch必須条件の対象外である。
-- 対応付け、Group Branch、Base commit、Scopeのいずれかを確認できない場合、またはDirty worktree、Branch名衝突、Base不一致がある場合は実装を開始せずCoordinatorへ返す。
+- 対応付け、Group Branch、Base commit、Scopeのいずれかを確認できない場合、または既存差分の変更所有者／Scope競合、Branch名衝突、Base不一致がある場合は実装を開始せずCoordinatorへ返す。未コミット差分だけでは停止せず、Dispatch時点の差分を基準として記録する。
+- 固定Worker Hostとlinked WorktreeのPathが異なる場合も、Git common directoryが一致し、対象WorktreeのBranch／HEAD／Scopeを検証できれば同一Repositoryの実行対象として扱う。Path差だけを理由にAgent Session再起動やmain Worktree上での代替実装を要求しない。
 - Group Branchの作成、Checkout、統合、PR準備は、このSkillやReferenceだけでは許可されない。Commit、Push、PR、Branch／Worktree削除、外部接続の権限は別途明示された範囲に限る。
 
 ## 分離の判断
@@ -33,7 +34,7 @@ Base commitは開始時に記録し、統合前に再取得してRemote更新、
 - 逐次実装では子Branch／Worktreeを作らず、確認済みの専用Group Branch上で順に実装する。
 - 共有Schema、API Contract、Migration、設定を複数Worktreeが変更する場合は、先行Contract Taskへ集約するか、Coordinatorが明示した順序で実行する。
 - Group Branchを統合先として使う場合も、子Branchの変更を自動的に親へ反映したとみなさない。各Commit、対象Path、検証結果を照合する。
-- 既存のDirty worktreeを分離元として扱うときは、利用者の変更を含めないBaseと対象Pathを確認する。`reset --hard`、広い`clean`、無断stash、無断checkoutで状態を整えない。
+- 既存のDirty worktreeを分離元として扱うときは、利用者の変更を含めないBaseと対象Pathを確認する。既存差分はDispatch時点の基準として扱い、Scope外の新規差分だけを拒否する。`reset --hard`、広い`clean`、無断stash、無断checkoutで状態を整えない。
 
 ## 開始・実装・返却
 
