@@ -248,6 +248,172 @@ test("rejects a forged PASSED payload at the Scanner send boundary", async () =>
   assert.equal(sent, false);
 });
 
+test("serializes same-Artifact workflows and deduplicates successful sends", async () => {
+  const queue = new ImmediateQueue();
+  let releaseScan!: () => void;
+  let releaseSend!: () => void;
+  let scanStarted!: () => void;
+  let sendStarted!: () => void;
+  const scanGate = new Promise<void>((resolve) => {
+    releaseScan = resolve;
+  });
+  const sendGate = new Promise<void>((resolve) => {
+    releaseSend = resolve;
+  });
+  const firstScanStarted = new Promise<void>((resolve) => {
+    scanStarted = resolve;
+  });
+  const firstSendStarted = new Promise<void>((resolve) => {
+    sendStarted = resolve;
+  });
+  let activeStages = 0;
+  let maxActiveStages = 0;
+  let scanCalls = 0;
+  let sendCalls = 0;
+  const scanner = new ArtifactSecretScannerBoundary({
+    queue,
+    detector: async () => {
+      scanCalls += 1;
+      activeStages += 1;
+      maxActiveStages = Math.max(maxActiveStages, activeStages);
+      if (scanCalls === 1) {
+        scanStarted();
+        await scanGate;
+      }
+      activeStages -= 1;
+      return [];
+    },
+  });
+  const boundary = new ArtifactSecretSendRetryBoundary({ scanner });
+  const send = async () => {
+    sendCalls += 1;
+    activeStages += 1;
+    maxActiveStages = Math.max(maxActiveStages, activeStages);
+    sendStarted();
+    await sendGate;
+    activeStages -= 1;
+    return { accepted: true };
+  };
+
+  const first = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-serial", content: "safe body" },
+    send,
+  );
+  await firstScanStarted;
+  const second = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-serial", content: "safe body" },
+    send,
+  );
+
+  assert.equal(scanCalls, 1);
+  assert.equal(sendCalls, 0);
+  releaseScan();
+  await firstSendStarted;
+  assert.equal(scanCalls, 1);
+  assert.equal(sendCalls, 1);
+  assert.equal(maxActiveStages, 1);
+
+  releaseSend();
+  const results = await Promise.all([first, second]);
+  assert.equal(results.every((result) => result.sent), true);
+  assert.equal(results.every((result) => result.completionAllowed), true);
+  assert.equal(boundary.isArtifactComplete("artifact-secret-retry-serial"), true);
+  assert.equal(sendCalls, 1);
+  assert.equal(queue.calls, 1);
+});
+
+test("a later failed duplicate cannot roll back successful completion", async () => {
+  const scanner = new ArtifactSecretScannerBoundary({
+    queue: new ImmediateQueue(),
+  });
+  const boundary = new ArtifactSecretSendRetryBoundary({
+    scanner,
+    maxSendAttempts: 1,
+  });
+  let releaseSuccess!: () => void;
+  let successStarted!: () => void;
+  const successGate = new Promise<void>((resolve) => {
+    releaseSuccess = resolve;
+  });
+  const firstSuccessStarted = new Promise<void>((resolve) => {
+    successStarted = resolve;
+  });
+  const first = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-completion-fence", content: "safe body" },
+    async () => {
+      successStarted();
+      await successGate;
+      return { accepted: true };
+    },
+  );
+  await firstSuccessStarted;
+  let failedDuplicateCalls = 0;
+
+  const duplicate = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-completion-fence", content: "safe body" },
+    () => {
+      failedDuplicateCalls += 1;
+      throw new Error("duplicate transport failure");
+    },
+  );
+  releaseSuccess();
+  const firstResult = await first;
+  const duplicateResult = await duplicate;
+
+  assert.equal(firstResult.sent, true);
+  assert.equal(duplicateResult.sent, true);
+  assert.equal(failedDuplicateCalls, 0);
+  assert.equal(boundary.isArtifactComplete("artifact-secret-retry-completion-fence"), true);
+});
+
+test("candidate resends for one Artifact share the same ownership", async () => {
+  const queue = new ImmediateQueue();
+  let releaseScan!: () => void;
+  let scanStarted!: () => void;
+  const scanGate = new Promise<void>((resolve) => {
+    releaseScan = resolve;
+  });
+  const firstScanStarted = new Promise<void>((resolve) => {
+    scanStarted = resolve;
+  });
+  let scanCalls = 0;
+  let sendCalls = 0;
+  const scanner = new ArtifactSecretScannerBoundary({
+    queue,
+    detector: async () => {
+      scanCalls += 1;
+      if (scanCalls === 1) {
+        scanStarted();
+        await scanGate;
+      }
+      return [];
+    },
+  });
+  const redaction = new ArtifactSecretRedactionBoundary({ scanner });
+  const boundary = new ArtifactSecretSendRetryBoundary({ scanner, redaction });
+  const preview = redaction.createPreview(detectedSource());
+  const send = () => {
+    sendCalls += 1;
+    return { accepted: true };
+  };
+
+  const first = boundary.rescanAndSend(SCOPE, preview, send);
+  await firstScanStarted;
+  const second = boundary.rescanAndSend(SCOPE, preview, send);
+  assert.equal(scanCalls, 1);
+  releaseScan();
+
+  const results = await Promise.all([first, second]);
+  assert.equal(results.every((result) => result.sent), true);
+  assert.equal(scanCalls, 1);
+  assert.equal(sendCalls, 1);
+  assert.equal(boundary.isArtifactComplete(preview.artifactId), true);
+});
+
 test("caps configured retry attempts and exposes a stable configuration error", () => {
   const scanner = new ArtifactSecretScannerBoundary({
     queue: new ImmediateQueue(),

@@ -158,6 +158,150 @@ test("queue saturation waits and preserves scan-before-send order", async () => 
   queue.close();
 });
 
+test("serializes the same Artifact even when two Scanner slots are available", async () => {
+  const { queue } = createQueue(2);
+  let releaseScan!: () => void;
+  let releaseSend!: () => void;
+  let scanStarted!: () => void;
+  let sendStarted!: () => void;
+  const scanGate = new Promise<void>((resolve) => {
+    releaseScan = resolve;
+  });
+  const sendGate = new Promise<void>((resolve) => {
+    releaseSend = resolve;
+  });
+  const firstScanStarted = new Promise<void>((resolve) => {
+    scanStarted = resolve;
+  });
+  const firstSendStarted = new Promise<void>((resolve) => {
+    sendStarted = resolve;
+  });
+  let activeStages = 0;
+  let maxActiveStages = 0;
+  let scanCalls = 0;
+  let sendCalls = 0;
+  const scanner = new ArtifactSecretScannerBoundary({
+    queue,
+    detector: async () => {
+      scanCalls += 1;
+      activeStages += 1;
+      maxActiveStages = Math.max(maxActiveStages, activeStages);
+      if (scanCalls === 1) {
+        scanStarted();
+        await scanGate;
+      }
+      activeStages -= 1;
+      return [];
+    },
+  });
+  const boundary = new ArtifactSecretSendRetryBoundary({ scanner });
+  const send = async () => {
+    sendCalls += 1;
+    activeStages += 1;
+    maxActiveStages = Math.max(maxActiveStages, activeStages);
+    sendStarted();
+    await sendGate;
+    activeStages -= 1;
+    return { accepted: true };
+  };
+
+  const first = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-integration-serial", content: "safe" },
+    send,
+  );
+  await firstScanStarted;
+  const second = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-integration-serial", content: "safe" },
+    send,
+  );
+  await flushAsyncWork();
+
+  assert.equal(scanCalls, 1);
+  assert.equal(sendCalls, 0);
+  assert.equal(queue.activeSecretScannerCount, 1);
+  releaseScan();
+  await firstSendStarted;
+  assert.equal(scanCalls, 1);
+  assert.equal(sendCalls, 1);
+  assert.equal(maxActiveStages, 1);
+
+  releaseSend();
+  const results = await Promise.all([first, second]);
+  assert.equal(results.every((result) => result.sent), true);
+  assert.equal(results.every((result) => result.completionAllowed), true);
+  assert.equal(sendCalls, 1);
+  assert.equal(
+    boundary.isArtifactComplete("artifact-secret-retry-integration-serial"),
+    true,
+  );
+  assert.equal(queue.activeSecretScannerCount, 0);
+  queue.close();
+});
+
+test("different Artifacts continue in parallel up to the configured Scanner concurrency", async () => {
+  const { queue } = createQueue(2);
+  let releaseA!: () => void;
+  let releaseB!: () => void;
+  let startedA!: () => void;
+  let startedB!: () => void;
+  const gateA = new Promise<void>((resolve) => {
+    releaseA = resolve;
+  });
+  const gateB = new Promise<void>((resolve) => {
+    releaseB = resolve;
+  });
+  const firstStarted = new Promise<void>((resolve) => {
+    startedA = resolve;
+  });
+  const secondStarted = new Promise<void>((resolve) => {
+    startedB = resolve;
+  });
+  let activeScans = 0;
+  let maxActiveScans = 0;
+  const scanner = new ArtifactSecretScannerBoundary({
+    queue,
+    detector: async ({ body }) => {
+      const artifact = new TextDecoder().decode(body);
+      activeScans += 1;
+      maxActiveScans = Math.max(maxActiveScans, activeScans);
+      if (artifact === "artifact-a") {
+        startedA();
+        await gateA;
+      } else {
+        startedB();
+        await gateB;
+      }
+      activeScans -= 1;
+      return [];
+    },
+  });
+  const boundary = new ArtifactSecretSendRetryBoundary({ scanner });
+
+  const first = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-integration-a", content: "artifact-a" },
+    () => ({ accepted: true }),
+  );
+  await firstStarted;
+  const second = boundary.sendArtifact(
+    SCOPE,
+    { artifactId: "artifact-secret-retry-integration-b", content: "artifact-b" },
+    () => ({ accepted: true }),
+  );
+  await secondStarted;
+
+  assert.equal(maxActiveScans, 2);
+  assert.equal(queue.activeSecretScannerCount, 2);
+  releaseA();
+  releaseB();
+  const results = await Promise.all([first, second]);
+  assert.equal(results.every((result) => result.sent), true);
+  assert.equal(queue.activeSecretScannerCount, 0);
+  queue.close();
+});
+
 test("scanner failure is retried locally and still blocks completion until send succeeds", async () => {
   const { queue } = createQueue(1);
   let detectorCalls = 0;

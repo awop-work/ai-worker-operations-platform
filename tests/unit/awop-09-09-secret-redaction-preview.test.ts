@@ -19,6 +19,16 @@ const SCOPE: RunnerExecutionScopeInput = {
   executionId: "execution-secret-redaction-unit",
 };
 
+const PEM_PAYLOAD = [
+  "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=",
+  "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=",
+].join("\n");
+const PEM_BLOCK = [
+  "-----BEGIN RSA PRIVATE KEY-----",
+  PEM_PAYLOAD,
+  "-----END RSA PRIVATE KEY-----",
+].join("\n");
+
 class ImmediateQueue implements ArtifactSecretScannerQueue {
   calls = 0;
 
@@ -57,6 +67,26 @@ function createBoundary(queue = new ImmediateQueue()) {
   };
 }
 
+function pemSource(
+  body: string,
+  metadata: string | undefined,
+  locations: readonly ("body" | "metadata")[],
+) {
+  return {
+    quarantineId: "quarantine-secret-redaction-unit-pem",
+    artifactId: parseArtifactId("artifact-secret-redaction-unit-pem"),
+    status: "DETECTED" as const,
+    reason: "SECRET_DETECTED" as const,
+    body: new TextEncoder().encode(body),
+    metadata,
+    findings: locations.map((location) => ({
+      format: "PEM_PRIVATE_KEY" as const,
+      location,
+    })),
+    failureCode: undefined,
+  };
+}
+
 test("creates a displayable redacted Preview without exposing the quarantined Secret", () => {
   const { boundary } = createBoundary();
   const source = detectedSource();
@@ -70,6 +100,68 @@ test("creates a displayable redacted Preview without exposing the quarantined Se
   assert.doesNotMatch(preview.metadata ?? "", /g{30}/u);
   assert.equal("quarantineBody" in preview, false);
   assert.equal("originalBody" in preview, false);
+});
+
+test("redacts a complete multiline PEM block from body, content, and metadata", () => {
+  const { boundary } = createBoundary();
+  const sourceBody = `before\n${PEM_BLOCK}\nseparator\n${PEM_BLOCK}\nafter`;
+  const metadata = JSON.stringify({
+    kind: "LOG_EXCERPT",
+    excerpt: sourceBody,
+  });
+  const preview = boundary.createPreview(
+    pemSource(sourceBody, metadata, ["body", "metadata"]),
+  );
+  const redactedBody = new TextDecoder().decode(preview.body);
+  const content =
+    typeof preview.content === "string"
+      ? preview.content
+      : new TextDecoder().decode(preview.content);
+
+  for (const value of [redactedBody, content, preview.metadata ?? ""]) {
+    assert.doesNotMatch(value, /-----BEGIN|-----END|QUJDREVGR0hJSktM/gu);
+  }
+  assert.equal(redactedBody.match(/\[REDACTED:PEM_PRIVATE_KEY\]/gu)?.length, 2);
+  assert.equal(content.match(/\[REDACTED:PEM_PRIVATE_KEY\]/gu)?.length, 2);
+  assert.equal(
+    preview.metadata?.match(/\[REDACTED:PEM_PRIVATE_KEY\]/gu)?.length,
+    2,
+  );
+  assert.match(redactedBody, /\[REDACTED:PEM_PRIVATE_KEY\]/u);
+  assert.match(content, /\[REDACTED:PEM_PRIVATE_KEY\]/u);
+  assert.match(preview.metadata ?? "", /\[REDACTED:PEM_PRIVATE_KEY\]/u);
+});
+
+test("rejects incomplete, mismatched, and inconsistently repeated PEM blocks", () => {
+  const malformedBodies = [
+    `before\n-----BEGIN RSA PRIVATE KEY-----\n${PEM_PAYLOAD}\nafter`,
+    [
+      "before",
+      "-----BEGIN RSA PRIVATE KEY-----",
+      PEM_PAYLOAD,
+      "-----END EC PRIVATE KEY-----",
+      "after",
+    ].join("\n"),
+    [
+      PEM_BLOCK,
+      "-----BEGIN EC PRIVATE KEY-----",
+      PEM_PAYLOAD,
+      "after",
+    ].join("\n"),
+  ];
+
+  for (const body of malformedBodies) {
+    const { boundary } = createBoundary();
+    assert.throws(
+      () => boundary.createPreview(pemSource(body, undefined, ["body"])),
+      (error: unknown) =>
+        error instanceof ArtifactSecretRedactionError &&
+        error.code === "ARTIFACT_SECRET_REDACTION_SOURCE_NOT_REDACTABLE" &&
+        !error.message.includes("QUJDREVGR0hJSktM") &&
+        !error.message.includes("-----BEGIN") &&
+        !error.message.includes("-----END"),
+    );
+  }
 });
 
 test("rescans only the new redacted candidate and makes it sendable after PASSED", async () => {

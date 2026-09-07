@@ -1,6 +1,6 @@
 # AWOP-09-09-R1: PR #94 PEM Private Key伏字のFail-Closed修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 16.3、`requirements/05-local-runner.md` 8.3
@@ -28,9 +28,9 @@ C0 Scanner、Preview Share、送信Transport、Queue、Ticket状態、共有設�
 
 ## 対象
 
-- [ ] 対応するPEM Private KeyのBEGIN〜END全体を1候補として除去する
-- [ ] END欠落、種類不一致、複数ブロック不整合を`SOURCE_NOT_REDACTABLE`等でFail-Closedにする
-- [ ] 実際の複数行Private Key本文を使うRegressionを追加し、Preview body／content／metadataにkey bytesとterminatorが残らないことを確認する
+- [x] 対応するPEM Private KeyのBEGIN〜END全体を1候補として除去する
+- [x] END欠落、種類不一致、複数ブロック不整合を`SOURCE_NOT_REDACTABLE`等でFail-Closedにする
+- [x] 実際の複数行Private Key本文を使うRegressionを追加し、Preview body／content／metadataにkey bytesとterminatorが残らないことを確認する
 
 ## 対象外
 
@@ -40,15 +40,15 @@ C0 Scanner、Preview Share、送信Transport、Queue、Ticket状態、共有設�
 
 ## 受け入れ条件
 
-- [ ] 完全なPEM blockだけが安全な伏字候補になり、秘密本文とEND markerを一切露出しない
-- [ ] PEMを安全に完全除去できない入力は送信可能候補にならず、Preview生成を拒否する
-- [ ] 既存Bearer／Generic credentialの挙動とRaw Secret非開示を壊さない
+- [x] 完全なPEM blockだけが安全な伏字候補になり、秘密本文とEND markerを一切露出しない
+- [x] PEMを安全に完全除去できない入力は送信可能候補にならず、Preview生成を拒否する
+- [x] 既存Bearer／Generic credentialの挙動とRaw Secret非開示を壊さない
 
 ## 検証
 
-- [ ] 対象Redaction Unit／Integration Test（複数行full PEM、欠落／不一致終端、body／metadata）
-- [ ] Runner typecheck、対象Lint
-- [ ] `git diff --check`
+- [x] 対象Redaction Unit／Integration Test（複数行full PEM、欠落／不一致終端、body／metadata）
+- [x] Runner typecheck、対象Lint
+- [x] `git diff --check`
 
 ## 実装メモ
 

@@ -40,6 +40,7 @@ export const RUNNER_TRANSPORT_ERROR_CODES = [
   "RESTORE_GENERATION_MISMATCH",
   "INVALID_MESSAGE",
   "INVALID_ENVELOPE",
+  "ARTIFACT_SECRET_SCAN_REQUIRED",
   "TRANSPORT_SEND_FAILED",
 ] as const;
 export type RunnerTransportErrorCode =
@@ -76,6 +77,8 @@ const RUNNER_TRANSPORT_ERROR_MESSAGES: Readonly<
     "Runner transport restore generation does not match.",
   INVALID_MESSAGE: "Runner transport message is invalid.",
   INVALID_ENVELOPE: "Runner transport envelope is invalid.",
+  ARTIFACT_SECRET_SCAN_REQUIRED:
+    "Artifact Secret scanning is required before transport.",
   TRANSPORT_SEND_FAILED: "Runner transport send failed.",
 };
 
@@ -107,6 +110,23 @@ export type RunnerTransportScope = Readonly<{
   repositoryId: string;
   operationKey: string;
   record: unknown;
+}>;
+
+/** The narrow C2 composition Port used by the automatic Artifact entry. */
+export type RunnerTransportArtifactSecretComposition = Readonly<{
+  sendArtifact(
+    scope: Readonly<{
+      projectId: ProjectId;
+      repositoryId: string;
+      taskId?: TaskId;
+      executionId?: ExecutionId;
+      record: unknown;
+    }>,
+    input: unknown,
+    send: (
+      value: unknown,
+    ) => unknown | PromiseLike<unknown>,
+  ): unknown | PromiseLike<unknown>;
 }>;
 
 export type RunnerTransportMessage = Readonly<{
@@ -264,6 +284,8 @@ export type RunnerTransportSessionOptions = Readonly<{
   credentialLifecycle: unknown;
   projectScopeAuthorization: unknown;
   connector: unknown;
+  /** Optional only for construction; sendArtifact remains fail-closed when absent. */
+  artifactSecretComposition?: unknown;
   createSessionId?: () => string;
 }>;
 

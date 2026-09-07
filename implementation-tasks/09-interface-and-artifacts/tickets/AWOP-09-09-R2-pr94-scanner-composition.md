@@ -1,6 +1,6 @@
 # AWOP-09-09-R2: PR #94 Scanner Compositionと送信入口接続
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 16.3、`requirements/05-local-runner.md` 8.3
@@ -32,10 +32,10 @@
 
 ## 対象
 
-- [ ] 手動Previewの`confirm`／`share`から、exact body＋metadataのScanner Queue、判定、digest-bound receipt、Transportまでを一つの実経路で通す
-- [ ] 自動Artifactの実送信入口も同じScanner Queueを通し、未検査・DETECTED・FAILED・Queue failureではTransportを呼ばない
-- [ ] 成功時だけC2の送信証明とPreview側のcontent／metadata digestを一致させ、body改変・metadata改変・receipt偽造を拒否する
-- [ ] 異なるArtifactは設定Concurrency内で並行可能なまま、同一Artifactの直列化はR3へ委譲する
+- [x] 手動Previewの`confirm`／`share`から、exact body＋metadataのScanner Queue、判定、digest-bound receipt、Transportまでを一つの実経路で通す
+- [x] 自動Artifactの実送信入口も同じScanner Queueを通し、未検査・DETECTED・FAILED・Queue failureではTransportを呼ばない
+- [x] 成功時だけC2の送信証明とPreview側のcontent／metadata digestを一致させ、body改変・metadata改変・receipt偽造を拒否する
+- [x] 異なるArtifactは設定Concurrency内で並行可能なまま、同一Artifactの直列化はR3へ委譲する
 
 ## 対象外
 
@@ -45,16 +45,16 @@
 
 ## 受け入れ条件
 
-- [ ] 手動Preview／confirm／shareと自動Artifact送信の両実入口がC0／C2 Scanner Queueを経由する
-- [ ] DETECTED、FAILED、Queue failure、receipt digest不一致ではTransport callが0回である
-- [ ] 成功TransportにはScanner成功済みのexact body／metadataだけが渡り、Raw SecretをUI／Log／Errorへ出さない
+- [x] 手動Preview／confirm／shareと自動Artifact送信の両実入口がC0／C2 Scanner Queueを経由する
+- [x] DETECTED、FAILED、Queue failure、receipt digest不一致ではTransport callが0回である
+- [x] 成功TransportにはScanner成功済みのexact body／metadataだけが渡り、Raw SecretをUI／Log／Errorへ出さない
 
 ## 検証
 
-- [ ] 手動confirm／share→Scanner Queue→TransportのIntegration Test
-- [ ] 自動Artifact実送信入口→Scanner Queue→TransportのIntegration Test
-- [ ] DETECTED／FAILED／Queue failure／digest mismatchの否定系
-- [ ] 対象Typecheck／Lint、`git diff --check`
+- [x] 手動confirm／share→Scanner Queue→TransportのIntegration Test
+- [x] 自動Artifact実送信入口→Scanner Queue→TransportのIntegration Test
+- [x] DETECTED／FAILED／Queue failure／digest mismatchの否定系
+- [x] 対象Typecheck／Lint、`git diff --check`
 
 ## 実装メモ
 

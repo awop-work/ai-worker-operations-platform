@@ -1,6 +1,6 @@
 # AWOP-09-09-R3: PR #94 同一Artifact送信の直列化
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.3、`requirements/09-interface-and-artifacts.md` 16.3
@@ -28,10 +28,10 @@ C0 Scanner Queue、C1 Redaction、Preview Share、Transport Session、Ticket状�
 
 ## 対象
 
-- [ ] 同一`artifactId`を同時投入してもscan→redaction/rescan→sendが重ならない
-- [ ] 同一IDで重複sendを発生させず、片方の失敗がもう片方の成功済みcompletion stateを巻き戻さない
-- [ ] 異なるArtifactはdefault concurrency=2で並行可能である
-- [ ] candidate identityが同じArtifactに紐づく再送も同じserial ownershipへ入る
+- [x] 同一`artifactId`を同時投入してもscan→redaction/rescan→sendが重ならない
+- [x] 同一IDで重複sendを発生させず、片方の失敗がもう片方の成功済みcompletion stateを巻き戻さない
+- [x] 異なるArtifactはdefault concurrency=2で並行可能である
+- [x] candidate identityが同じArtifactに紐づく再送も同じserial ownershipへ入る
 
 ## 対象外
 
@@ -41,15 +41,15 @@ C0 Scanner Queue、C1 Redaction、Preview Share、Transport Session、Ticket状�
 
 ## 受け入れ条件
 
-- [ ] default concurrency=2で同一Artifactの同時2 workflowが非重複かつ一貫したcompletion stateになる
-- [ ] send callbackは同一Artifactにつき最大1回の成功送信だけを観測する
-- [ ] 異なるArtifactの同時処理は設定Concurrencyを上限に継続する
+- [x] default concurrency=2で同一Artifactの同時2 workflowが非重複かつ一貫したcompletion stateになる
+- [x] send callbackは同一Artifactにつき最大1回の成功送信だけを観測する
+- [x] 異なるArtifactの同時処理は設定Concurrencyを上限に継続する
 
 ## 検証
 
-- [ ] 同一Artifact同時投入のUnit／Integration Regression（scan／send overlap検出）
-- [ ] 送信失敗＋並行成功時のcompletion rollback否定系
-- [ ] 異なるArtifactの並列性確認、対象Typecheck／Lint、`git diff --check`
+- [x] 同一Artifact同時投入のUnit／Integration Regression（scan／send overlap検出）
+- [x] 送信失敗＋並行成功時のcompletion rollback否定系
+- [x] 異なるArtifactの並列性確認、対象Typecheck／Lint、`git diff --check`
 
 ## 実装メモ
 

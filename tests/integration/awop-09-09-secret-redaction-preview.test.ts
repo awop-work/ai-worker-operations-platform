@@ -29,6 +29,16 @@ const SCOPE: RunnerExecutionScopeInput = {
   record: { projectId: "project-secret-redaction-integration" },
 };
 
+const PEM_PAYLOAD = [
+  "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=",
+  "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=",
+].join("\n");
+const PEM_BLOCK = [
+  "-----BEGIN EC PRIVATE KEY-----",
+  PEM_PAYLOAD,
+  "-----END EC PRIVATE KEY-----",
+].join("\n");
+
 class CredentialLifecycle implements RunnerTransportCredentialGate {
   readonly runnerId: RunnerId = RUNNER_ID;
 
@@ -110,6 +120,98 @@ test("Preview path redacts the isolated body, then rescans the edited candidate 
   assert.equal(rescanned.sendable, true);
   assert.equal(rescanned.sendableArtifact?.scanStatus, "PASSED");
   assert.equal(queue.heavyExecutionActive, false);
+});
+
+test("redacts a complete multiline PEM block in body and metadata before Queue rescan", async () => {
+  const queue = createQueue();
+  const c0 = new ArtifactSecretScannerBoundary({
+    queue: queue satisfies ArtifactSecretScannerQueue,
+  });
+  const boundary = new ArtifactSecretRedactionBoundary({ scanner: c0 });
+  const body = `before\n${PEM_BLOCK}\nafter`;
+  const metadata = JSON.stringify({ kind: "LOG_EXCERPT", excerpt: body });
+  const preview = boundary.createPreview({
+    quarantineId: "quarantine-secret-redaction-integration-pem",
+    artifactId: parseArtifactId("artifact-secret-redaction-integration-pem"),
+    status: "DETECTED",
+    reason: "SECRET_DETECTED",
+    body: new TextEncoder().encode(body),
+    metadata,
+    findings: [
+      { format: "PEM_PRIVATE_KEY", location: "body" },
+      { format: "PEM_PRIVATE_KEY", location: "metadata" },
+    ],
+    failureCode: undefined,
+  });
+  const previewBody = new TextDecoder().decode(preview.body);
+  const previewContent =
+    typeof preview.content === "string"
+      ? preview.content
+      : new TextDecoder().decode(preview.content);
+
+  for (const value of [previewBody, previewContent, preview.metadata ?? ""]) {
+    assert.doesNotMatch(value, /-----BEGIN|-----END|QUJDREVGR0hJSktM/u);
+  }
+
+  const rescanned = await boundary.rescan(SCOPE, preview);
+  assert.equal(rescanned.scanStatus, "PASSED");
+  assert.equal(rescanned.sendable, true);
+  assert.ok(rescanned.sendableArtifact);
+  const sentBody = new TextDecoder().decode(rescanned.sendableArtifact.body);
+  for (const value of [
+    sentBody,
+    rescanned.sendableArtifact.metadata ?? "",
+  ]) {
+    assert.doesNotMatch(value, /-----BEGIN|-----END|QUJDREVGR0hJSktM/u);
+  }
+  queue.close();
+});
+
+test("rejects malformed PEM blocks before they can enter the Scanner Queue", () => {
+  const malformedBodies = [
+    `-----BEGIN EC PRIVATE KEY-----\n${PEM_PAYLOAD}`,
+    [
+      "-----BEGIN EC PRIVATE KEY-----",
+      PEM_PAYLOAD,
+      "-----END RSA PRIVATE KEY-----",
+    ].join("\n"),
+    [
+      PEM_BLOCK,
+      "-----BEGIN RSA PRIVATE KEY-----",
+      PEM_PAYLOAD,
+    ].join("\n"),
+  ];
+
+  for (const body of malformedBodies) {
+    const queue = createQueue();
+    const c0 = new ArtifactSecretScannerBoundary({
+      queue: queue satisfies ArtifactSecretScannerQueue,
+    });
+    const boundary = new ArtifactSecretRedactionBoundary({ scanner: c0 });
+    assert.throws(
+      () =>
+        boundary.createPreview({
+          quarantineId: "quarantine-secret-redaction-integration-invalid-pem",
+          artifactId: parseArtifactId(
+            "artifact-secret-redaction-integration-invalid-pem",
+          ),
+          status: "DETECTED",
+          reason: "SECRET_DETECTED",
+          body: new TextEncoder().encode(body),
+          metadata: undefined,
+          findings: [{ format: "PEM_PRIVATE_KEY", location: "body" }],
+          failureCode: undefined,
+        }),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.message === "The quarantined Artifact cannot be safely redacted." &&
+        !error.message.includes("QUJDREVGR0hJSktM") &&
+        !error.message.includes("-----BEGIN") &&
+        !error.message.includes("-----END"),
+    );
+    assert.equal(queue.activeSecretScannerCount, 0);
+    queue.close();
+  }
 });
 
 test("an edited candidate containing a Secret stays blocked and never becomes sendable", async () => {

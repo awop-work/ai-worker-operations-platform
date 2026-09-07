@@ -146,6 +146,14 @@ type ParsedScan = Readonly<{
   passed: ArtifactSecretScanPassed | undefined;
 }>;
 
+type CompletedArtifact = Readonly<{
+  artifactId: ArtifactId;
+  scan: ArtifactSecretScanOutcome;
+  response: unknown;
+  scanAttempts: number;
+  sendAttempts: number;
+}>;
+
 const OPTION_FIELDS = new Set([
   "scanner",
   "redaction",
@@ -312,6 +320,34 @@ function parseArtifact(value: unknown): ArtifactId | undefined {
   } catch {
     return undefined;
   }
+}
+
+function artifactIdFromInput(value: unknown): ArtifactId | undefined {
+  if (!isPlainRecord(value) || !hasOwn(value, "artifactId")) return undefined;
+  try {
+    return parseArtifact(readOwn(value, "artifactId"));
+  } catch {
+    return undefined;
+  }
+}
+
+function candidateIdFromInput(value: unknown): string | undefined {
+  try {
+    if (isPlainRecord(value) && hasOwn(value, "candidateId")) {
+      return safeIdentifier(readOwn(value, "candidateId"));
+    }
+    return safeIdentifier(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function artifactOwnershipKey(artifactId: ArtifactId): string {
+  return `artifact:${artifactId}`;
+}
+
+function candidateOwnershipKey(candidateId: string): string {
+  return `candidate:${candidateId}`;
 }
 
 function parseSendable(value: unknown): ArtifactSecretSendable | undefined {
@@ -601,6 +637,20 @@ function sentResult(input: {
   });
 }
 
+function completedResult(
+  completion: CompletedArtifact,
+  candidateId?: string,
+): ArtifactSecretSendRetryResult {
+  return sentResult({
+    artifactId: completion.artifactId,
+    ...(candidateId === undefined ? {} : { candidateId }),
+    scan: completion.scan,
+    response: completion.response,
+    scanAttempts: completion.scanAttempts,
+    sendAttempts: completion.sendAttempts,
+  });
+}
+
 function isScannerInputError(error: unknown): boolean {
   return (
     error instanceof ArtifactSecretScannerError &&
@@ -627,7 +677,8 @@ export class ArtifactSecretSendRetryBoundary {
   readonly #redaction: RedactionPort | undefined;
   readonly #maxScanAttempts!: number;
   readonly #maxSendAttempts!: number;
-  readonly #completedArtifacts = new Set<ArtifactId>();
+  readonly #completedArtifacts = new Map<ArtifactId, CompletedArtifact>();
+  readonly #artifactOwnership = new Map<string, Promise<void>>();
 
   constructor(options: ArtifactSecretSendRetryOptions) {
     if (!isPlainRecord(options)) {
@@ -671,6 +722,58 @@ export class ArtifactSecretSendRetryBoundary {
     return this.isArtifactComplete(value);
   }
 
+  private completedResultFor(
+    artifactId: ArtifactId,
+    candidateId?: string,
+  ): ArtifactSecretSendRetryResult | undefined {
+    const completion = this.#completedArtifacts.get(artifactId);
+    return completion === undefined
+      ? undefined
+      : completedResult(completion, candidateId);
+  }
+
+  private rememberCompletion(result: ArtifactSecretSendRetryResult): void {
+    if (
+      result.status !== "SENT" ||
+      result.artifactId === undefined ||
+      result.scan === undefined
+    ) {
+      return;
+    }
+    this.#completedArtifacts.set(
+      result.artifactId,
+      Object.freeze({
+        artifactId: result.artifactId,
+        scan: result.scan,
+        response: result.response,
+        scanAttempts: result.scanAttempts,
+        sendAttempts: result.sendAttempts,
+      }),
+    );
+  }
+
+  private async withArtifactOwnership<Result>(
+    key: string,
+    operation: () => Promise<Result>,
+  ): Promise<Result> {
+    const predecessor = this.#artifactOwnership.get(key);
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.#artifactOwnership.set(key, current);
+
+    try {
+      if (predecessor !== undefined) await predecessor;
+      return await operation();
+    } finally {
+      release();
+      if (this.#artifactOwnership.get(key) === current) {
+        this.#artifactOwnership.delete(key);
+      }
+    }
+  }
+
   async sendArtifact(
     scope: RunnerExecutionScopeInput,
     input: unknown,
@@ -680,6 +783,25 @@ export class ArtifactSecretSendRetryBoundary {
       return fail("ARTIFACT_SECRET_SEND_RETRY_INPUT_INVALID", "send");
     }
 
+    const artifactId = artifactIdFromInput(input);
+    if (artifactId === undefined) {
+      return this.sendArtifactOwned(scope, input, send);
+    }
+    return await this.withArtifactOwnership(
+      artifactOwnershipKey(artifactId),
+      async () => {
+        const completed = this.completedResultFor(artifactId);
+        if (completed !== undefined) return completed;
+        return await this.sendArtifactOwned(scope, input, send);
+      },
+    );
+  }
+
+  private async sendArtifactOwned(
+    scope: RunnerExecutionScopeInput,
+    input: unknown,
+    send: ArtifactSecretSendRetrySender,
+  ): Promise<ArtifactSecretSendRetryResult> {
     let lastScan: ArtifactSecretScanOutcome | undefined;
     let scanAttempts = 0;
     for (let attempt = 1; attempt <= this.#maxScanAttempts; attempt += 1) {
@@ -717,7 +839,6 @@ export class ArtifactSecretSendRetryBoundary {
       } catch (error: unknown) {
         if (isScannerInputError(error)) throw error;
         if (lastSendable !== undefined) {
-          this.#completedArtifacts.delete(lastSendable.artifactId);
           return blockedResult({
             artifactId: lastSendable.artifactId,
             scan: passedScanFromSendable(lastSendable),
@@ -744,7 +865,6 @@ export class ArtifactSecretSendRetryBoundary {
         });
       }
       lastScan = parsed.outcome;
-      this.#completedArtifacts.delete(parsed.outcome.artifactId);
 
       if (parsed.passed === undefined) {
         if (parsed.outcome.status === "DETECTED") {
@@ -779,14 +899,15 @@ export class ArtifactSecretSendRetryBoundary {
             failureCode: "SEND_FAILED",
           });
         }
-        this.#completedArtifacts.add(parsed.outcome.artifactId);
-        return sentResult({
+        const result = sentResult({
           artifactId: parsed.outcome.artifactId,
           scan: parsed.outcome,
           response: responseFromSendResult(rawScan),
           scanAttempts,
           sendAttempts,
         });
+        this.rememberCompletion(result);
+        return result;
       }
 
       return await this.sendPassedScan(
@@ -834,7 +955,24 @@ export class ArtifactSecretSendRetryBoundary {
     if (candidate === undefined) {
       return fail("ARTIFACT_SECRET_SEND_RETRY_RESCAN_REQUIRED", "candidate");
     }
-    this.#completedArtifacts.delete(candidate.artifactId);
+    return await this.withArtifactOwnership(
+      artifactOwnershipKey(candidate.artifactId),
+      async () => {
+        const completed = this.completedResultFor(
+          candidate.artifactId,
+          candidate.candidateId,
+        );
+        if (completed !== undefined) return completed;
+        return await this.sendParsedCandidate(scope, candidate, send);
+      },
+    );
+  }
+
+  private async sendParsedCandidate(
+    scope: RunnerExecutionScopeInput,
+    candidate: ParsedCandidate,
+    send: ArtifactSecretSendRetrySender,
+  ): Promise<ArtifactSecretSendRetryResult> {
     if (candidate.status !== "PASSED") {
       return blockedResult({
         artifactId: candidate.artifactId,
@@ -862,10 +1000,43 @@ export class ArtifactSecretSendRetryBoundary {
     if (typeof send !== "function") {
       return fail("ARTIFACT_SECRET_SEND_RETRY_INPUT_INVALID", "send");
     }
-    const candidateId =
-      isPlainRecord(candidateInput) && hasOwn(candidateInput, "candidateId")
-        ? safeIdentifier(readOwn(candidateInput, "candidateId"))
-        : safeIdentifier(candidateInput);
+    const artifactId = artifactIdFromInput(candidateInput);
+    const candidateId = candidateIdFromInput(candidateInput);
+    const ownershipKey =
+      artifactId === undefined
+        ? candidateId === undefined
+          ? undefined
+          : candidateOwnershipKey(candidateId)
+        : artifactOwnershipKey(artifactId);
+    if (ownershipKey !== undefined) {
+      return await this.withArtifactOwnership(ownershipKey, async () => {
+        if (artifactId !== undefined) {
+          const completed = this.completedResultFor(artifactId, candidateId);
+          if (completed !== undefined) return completed;
+        }
+        return await this.rescanAndSendOwned(
+          scope,
+          candidateInput,
+          send,
+          artifactId,
+        );
+      });
+    }
+    return await this.rescanAndSendOwned(
+      scope,
+      candidateInput,
+      send,
+      artifactId,
+    );
+  }
+
+  private async rescanAndSendOwned(
+    scope: RunnerExecutionScopeInput,
+    candidateInput: unknown,
+    send: ArtifactSecretSendRetrySender,
+    artifactIdHint: ArtifactId | undefined,
+  ): Promise<ArtifactSecretSendRetryResult> {
+    const candidateId = candidateIdFromInput(candidateInput);
     if (this.#redaction === undefined) {
       return blockedResult({
         ...(candidateId === undefined ? {} : { candidateId }),
@@ -900,7 +1071,23 @@ export class ArtifactSecretSendRetryBoundary {
           failureCode: "REDACTION_REQUIRED",
         });
       }
-      this.#completedArtifacts.delete(candidate.artifactId);
+      if (
+        artifactIdHint !== undefined &&
+        candidate.artifactId !== artifactIdHint
+      ) {
+        return blockedResult({
+          artifactId: candidate.artifactId,
+          candidateId: candidate.candidateId,
+          scanAttempts,
+          sendAttempts: 0,
+          failureCode: "REDACTION_REQUIRED",
+        });
+      }
+      const completed = this.completedResultFor(
+        candidate.artifactId,
+        candidate.candidateId,
+      );
+      if (completed !== undefined) return completed;
       if (candidate.status === "DETECTED") {
         return blockedResult({
           artifactId: candidate.artifactId,
@@ -920,12 +1107,25 @@ export class ArtifactSecretSendRetryBoundary {
           failureCode: candidate.failureCode ?? "REDACTION_REQUIRED",
         });
       }
-      return await this.sendPassedScan(
-        scope,
-        passedScanFromCandidate(candidate),
-        send,
-        scanAttempts,
-        candidate.candidateId,
+      const sendPassed = async (): Promise<ArtifactSecretSendRetryResult> =>
+        await this.sendPassedScan(
+          scope,
+          passedScanFromCandidate(candidate),
+          send,
+          scanAttempts,
+          candidate.candidateId,
+        );
+      if (artifactIdHint !== undefined) return await sendPassed();
+      return await this.withArtifactOwnership(
+        artifactOwnershipKey(candidate.artifactId),
+        async () => {
+          const artifactCompletion = this.completedResultFor(
+            candidate.artifactId,
+            candidate.candidateId,
+          );
+          if (artifactCompletion !== undefined) return artifactCompletion;
+          return await sendPassed();
+        },
       );
     }
 
@@ -969,7 +1169,6 @@ export class ArtifactSecretSendRetryBoundary {
       } catch (error: unknown) {
         if (isScannerInputError(error)) throw error;
         if (attempt < this.#maxSendAttempts) continue;
-        this.#completedArtifacts.delete(scan.artifactId);
         return blockedResult({
           artifactId: scan.artifactId,
           ...(candidateId === undefined ? {} : { candidateId }),
@@ -982,7 +1181,6 @@ export class ArtifactSecretSendRetryBoundary {
 
       if (!isSuccessfulSendResult(result)) {
         if (attempt < this.#maxSendAttempts) continue;
-        this.#completedArtifacts.delete(scan.artifactId);
         return blockedResult({
           artifactId: scan.artifactId,
           ...(candidateId === undefined ? {} : { candidateId }),
@@ -992,8 +1190,7 @@ export class ArtifactSecretSendRetryBoundary {
           failureCode: "SEND_FAILED",
         });
       }
-      this.#completedArtifacts.add(scan.artifactId);
-      return sentResult({
+      const sent = sentResult({
         artifactId: scan.artifactId,
         ...(candidateId === undefined ? {} : { candidateId }),
         scan,
@@ -1001,9 +1198,10 @@ export class ArtifactSecretSendRetryBoundary {
         scanAttempts,
         sendAttempts,
       });
+      this.rememberCompletion(sent);
+      return sent;
     }
 
-    this.#completedArtifacts.delete(scan.artifactId);
     return blockedResult({
       artifactId: scan.artifactId,
       ...(candidateId === undefined ? {} : { candidateId }),

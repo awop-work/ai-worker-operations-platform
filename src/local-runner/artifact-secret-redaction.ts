@@ -139,6 +139,7 @@ const LOCATION_SET = new Set<ArtifactSecretFindingLocation>([
   "body",
   "metadata",
 ]);
+const PEM_KEY_TYPES = new Set(["RSA", "EC", "DSA", "OPENSSH", "PGP"]);
 
 /*
  * These expressions are deliberately local to the redaction boundary. C0
@@ -149,7 +150,7 @@ const REDACTION_PATTERNS: Readonly<
   Record<(typeof ARTIFACT_SECRET_FORMATS)[number], RegExp>
 > = {
   PEM_PRIVATE_KEY:
-    /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----)?/gu,
+    /-----BEGIN (?<type>RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----[\s\S]*?-----END \k<type>PRIVATE KEY-----/gu,
   AWS_ACCESS_KEY_ID: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/gu,
   AWS_SECRET_ACCESS_KEY:
     /\b(?:aws[_-]?)?(?:secret[_-]?)?(?:access[_-]?)?key\b\s*[:=]\s*["'` ]?[A-Za-z0-9/+=]{40}\b/giu,
@@ -167,6 +168,101 @@ const REDACTION_PATTERNS: Readonly<
   SLACK_TOKEN: /\bxox[baprs]-[0-9A-Za-z-]{10,255}\b/gu,
   STRIPE_SECRET_KEY: /\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,255}\b/gu,
 };
+
+const PEM_MARKER_PATTERN =
+  /-----(?<boundary>BEGIN|END) (?:(?<type>[A-Z0-9][A-Z0-9 _-]*) )?PRIVATE KEY-----/gu;
+
+type PemBlockRange = Readonly<{
+  start: number;
+  end: number;
+}>;
+
+function parsePemBlockRanges(text: string): readonly PemBlockRange[] | undefined {
+  const ranges: PemBlockRange[] = [];
+  let openStart: number | undefined;
+  let openType: string | undefined;
+
+  PEM_MARKER_PATTERN.lastIndex = 0;
+  let marker: RegExpExecArray | null;
+  while ((marker = PEM_MARKER_PATTERN.exec(text)) !== null) {
+    const boundary = marker.groups?.boundary;
+    const type = marker.groups?.type;
+    if (
+      boundary === undefined ||
+      (type !== undefined && !PEM_KEY_TYPES.has(type))
+    ) {
+      PEM_MARKER_PATTERN.lastIndex = 0;
+      return undefined;
+    }
+
+    if (boundary === "BEGIN") {
+      if (openStart !== undefined) {
+        PEM_MARKER_PATTERN.lastIndex = 0;
+        return undefined;
+      }
+      openStart = marker.index;
+      openType = type;
+      continue;
+    }
+
+    if (
+      openStart === undefined ||
+      openType !== type
+    ) {
+      PEM_MARKER_PATTERN.lastIndex = 0;
+      return undefined;
+    }
+    ranges.push({ start: openStart, end: PEM_MARKER_PATTERN.lastIndex });
+    openStart = undefined;
+    openType = undefined;
+  }
+  PEM_MARKER_PATTERN.lastIndex = 0;
+
+  if (openStart !== undefined || ranges.length === 0) return undefined;
+  return ranges;
+}
+
+function matchPemBlockRanges(text: string): readonly PemBlockRange[] {
+  const ranges: PemBlockRange[] = [];
+  const pattern = REDACTION_PATTERNS.PEM_PRIVATE_KEY;
+  pattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    ranges.push({ start: match.index, end: pattern.lastIndex });
+  }
+  pattern.lastIndex = 0;
+  return ranges;
+}
+
+function redactPemText(
+  text: string,
+): { text: string; changed: boolean } | undefined {
+  const markerRanges = parsePemBlockRanges(text);
+  if (markerRanges === undefined) return undefined;
+
+  const matchedRanges = matchPemBlockRanges(text);
+  if (
+    matchedRanges.length !== markerRanges.length ||
+    matchedRanges.some(
+      (range, index) =>
+        range.start !== markerRanges[index]?.start ||
+        range.end !== markerRanges[index]?.end,
+    )
+  ) {
+    return undefined;
+  }
+
+  const replacement = "[REDACTED:PEM_PRIVATE_KEY]";
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const range of markerRanges) {
+    parts.push(text.slice(cursor, range.start), replacement);
+    cursor = range.end;
+  }
+  parts.push(text.slice(cursor));
+  const redacted = parts.join("");
+  return { text: redacted, changed: redacted !== text };
+}
 
 function fail(
   code: ArtifactSecretRedactionErrorCode,
@@ -304,11 +400,28 @@ function presentableBody(body: Uint8Array): string | Uint8Array {
 function applyRedactions(
   text: string,
   findings: readonly ArtifactSecretFinding[],
-): { text: string; changed: boolean; matchedFormats: ReadonlySet<string> } {
+): {
+  text: string;
+  changed: boolean;
+  matchedFormats: ReadonlySet<string>;
+  invalidFormats: ReadonlySet<string>;
+} {
   let output = text;
   let changed = false;
   const matchedFormats = new Set<string>();
+  const invalidFormats = new Set<string>();
   for (const finding of findings) {
+    if (finding.format === "PEM_PRIVATE_KEY") {
+      const redacted = redactPemText(output);
+      if (redacted === undefined) {
+        invalidFormats.add(finding.format);
+        continue;
+      }
+      output = redacted.text;
+      changed ||= redacted.changed;
+      matchedFormats.add(finding.format);
+      continue;
+    }
     const pattern = REDACTION_PATTERNS[finding.format];
     pattern.lastIndex = 0;
     if (pattern.test(text)) matchedFormats.add(finding.format);
@@ -317,7 +430,7 @@ function applyRedactions(
     output = output.replace(pattern, `[REDACTED:${finding.format}]`);
     changed ||= output !== before;
   }
-  return { text: output, changed, matchedFormats };
+  return { text: output, changed, matchedFormats, invalidFormats };
 }
 
 function redactSource(
@@ -339,6 +452,7 @@ function redactSource(
     const redacted = applyRedactions(bodyText, bodyFindings);
     if (
       !redacted.changed ||
+      bodyFindings.some((finding) => redacted.invalidFormats.has(finding.format)) ||
       bodyFindings.some((finding) => !redacted.matchedFormats.has(finding.format))
     ) {
       return fail("ARTIFACT_SECRET_REDACTION_SOURCE_NOT_REDACTABLE", "body");
@@ -353,6 +467,9 @@ function redactSource(
     const redacted = applyRedactions(metadata, metadataFindings);
     if (
       !redacted.changed ||
+      metadataFindings.some((finding) =>
+        redacted.invalidFormats.has(finding.format),
+      ) ||
       metadataFindings.some(
         (finding) => !redacted.matchedFormats.has(finding.format),
       )
