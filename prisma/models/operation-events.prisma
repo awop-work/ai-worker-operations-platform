@@ -10,6 +10,11 @@ model CommandOutbox {
   schemaVersion     Int       @map("schema_version")
   payloadDigest     String    @map("payload_digest")
   safeParameters    Json?     @map("safe_parameters")
+  expectedTaskVersion   Int?      @map("expected_task_version")
+  expectedQueueVersion  Int?      @map("expected_queue_version")
+  resultTaskVersion     Int?      @map("result_task_version")
+  resultQueueVersion    Int?      @map("result_queue_version")
+  resultLeaseExpiresAt  DateTime? @map("result_lease_expires_at") @db.Timestamptz(3)
   sequence          BigInt
   status            String
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

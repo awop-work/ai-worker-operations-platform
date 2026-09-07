@@ -1,0 +1,6 @@
+interface:
+  display_name: "AWOP PR Review Correction"
+  short_description: "AWOPのPRレビューコメントを仕様照合し必要な修正だけを受入まで調整"
+  default_prompt: "Use $awop-pr-review-correction to assess PR review comments against AWOP requirements and coordinate only the necessary fixes."
+policy:
+  allow_implicit_invocation: true

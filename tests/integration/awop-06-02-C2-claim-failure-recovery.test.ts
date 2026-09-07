@@ -252,23 +252,29 @@ test("an intermediate Claim constraint failure rolls back Task, Queue, Lease, Re
   }
 });
 
-test("a duplicate request keeps one complete receipt set and one command outbox row", async (t) => {
+test("a duplicate request replays the persisted receipt and keeps one complete receipt set", async (t) => {
   if (prisma === undefined) {
     t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
     return;
   }
   const fixture = await createFixture();
   const input = claimInput(fixture, "duplicate");
-  const options = { readEligibility: async () => eligibility(fixture), now: () => new Date("2026-09-06T00:01:00.000Z") };
+  let eligibilityCalls = 0;
+  const options = {
+    readEligibility: async () => {
+      eligibilityCalls += 1;
+      return eligibility(fixture);
+    },
+    now: () => new Date("2026-09-06T00:01:00.000Z"),
+  };
   try {
     const first = await claimTaskInTransaction(database(), input, options);
     assert.equal(first.operationId, input.command?.operationId);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
 
-    await assert.rejects(
-      claimTaskInTransaction(database(), input, options),
-      hasCode(CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE),
-    );
+    const replay = await claimTaskInTransaction(database(), input, options);
+    assert.deepEqual(replay, first);
+    assert.equal(eligibilityCalls, 1);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
   } finally {
     await deleteFixture(fixture);
