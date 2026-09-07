@@ -305,6 +305,7 @@ test(
       "checkpoint_metadata",
       "map_versions",
       "artifact_metadata",
+      "artifact_cleanup_recovery",
       "evidence",
       "audit_events",
       "oauth_states",

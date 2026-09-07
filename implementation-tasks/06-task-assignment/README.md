@@ -62,6 +62,7 @@
 | AWOP-06-03-R4 | [現main統合後Migration／Fresh DB Gate](./tickets/AWOP-06-03-R4-pr91-main-migration-integration.md) | 2 | R2、AWOP-06-04-R4 | DONE |
 | AWOP-06-03-R5 | [Replay再照合とEligibility snapshot境界](./tickets/AWOP-06-03-R5-pr91-replay-eligibility-freshness.md) | 3（再レビュー追補） | R3、R4 | DONE |
 | AWOP-06-03-R6 | [Task Group不正ProjectContextのAssignee provenance](./tickets/AWOP-06-03-R6-pr91-task-group-provenance.md) | 1（再レビュー追補） | AWOP-06-04-R3 | DONE |
+| AWOP-06-03-R7 | [最新main統合コンフリクト解消](./tickets/AWOP-06-03-R7-pr91-main-conflict-resolution.md) | 1（PR統合追補） | R5、R6、main 40b8533 | READY |
 
 ### AWOP-06-04 PR #90 Review修正 Follow-up
 
@@ -69,6 +70,8 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-06-04-R1 | [Task Assignee永続化と拒否契約修正](./tickets/AWOP-06-04-R1-pr90-task-assignee-durability.md) | 4 | C0、C1 | DONE |
 | AWOP-06-04-R2 | [Reject Assignee provenance修正](./tickets/AWOP-06-04-R2-pr90-rejected-assignee-provenance.md) | 2 | R1 | DONE |
+| AWOP-06-04-R3 | [不正ProjectContextのAssignee provenance修正](./tickets/AWOP-06-04-R3-pr90-invalid-project-context-provenance.md) | 1 | R2 | DONE |
+| AWOP-06-04-R4 | [現main統合後Migration／Fresh DB Gate](./tickets/AWOP-06-04-R4-pr90-main-migration-integration.md) | 2 | R1、R2 | DONE |
 
 ### AWOP-06-07 PR #88 Review修正 Follow-up
 
