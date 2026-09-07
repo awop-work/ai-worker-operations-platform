@@ -38,12 +38,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-02-07`：`IN_PROGRESS`。D0〜D3は受入済みだが、PR #92レビューでD3 Integration Testの認可済みContext下流接続が不足していることを確認した。R1を`READY`として専用 `awop_test` Integrationで修正し、変更後PR CIを確認するまで親Acceptanceを保留する。
+- `AWOP-02-07`：`IN_PROGRESS`。D0〜D3／R1は受入済みだが、PR #92再レビューで#91統合後current mainに対するD3専用DB Integration Evidenceが不足していることを確認した。R2を`READY`として現行`origin/main`統合後に再検証し、変更後PR CIを確認するまで親Acceptanceを保留する。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
-- W6追補：`AWOP-02-07-R1`（PR #92認可済みContext下流接続）を`READY`で追加した。D3の専用Integration Testを修正し、Queue／Artifactへ認可入口の返却Contextを直接渡す。
+- W6追補：`AWOP-02-07-R1`（PR #92認可済みContext下流接続）を`DONE`へ受入した。再レビューのcurrent main統合Evidence不足に対して`AWOP-02-07-R2`を`READY`で追加し、現行`origin/main`統合後のD3専用Integrationを再実行する。
 
 
 
@@ -159,3 +159,5 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 ## 再実行
 
 AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。
+
+W6のAWOP-02-07追補は、D0〜D3／R1を`DONE`、R2（current main統合後のD3専用DB Integration再検証）を`READY`として扱う。R2の変更後PR CIと親Acceptance確認まで、AWOP-02-07は`IN_PROGRESS`を維持する。
