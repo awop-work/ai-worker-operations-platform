@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`の専用 `awop_test` Integration 2/2、Project越境／Rollback／CleanupをCoordinatorが確認した。Worker attempt-02が`partial`のためcompleted Reportと`_accept`を待ち、D3は`IN_PROGRESS`で継続する。親Acceptance Criteriaは未確認のため親を`IN_PROGRESS`で維持する。
+- `AWOP-02-07`：`IN_PROGRESS`。D0〜D3を受入済み。D3の専用 `awop_test` Integration 2/2、Project越境／Rollback／Cleanup、Worker attempt-03 completed Report、対象Validationを確認し、親Acceptance Criteriaを突合済み。親の`_accept`を反映する。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
