@@ -1,6 +1,6 @@
 # AWOP-06-03-R4: PR #91 現main統合後Migration/Fresh DB Gate
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日（再レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PR再レビュー統合Follow-up
