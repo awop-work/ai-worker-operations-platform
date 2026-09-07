@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-06`：`DONE`。C0／C1を専用Group Branchへ集約し、二重許可、Policy Version、途中失効、Audit、Credential非記録を確認した。C0専用DB Integration 3/3、C1 Migration 24適用済み専用 `awop_test` Integration 4/4（非Skip）、Generated Client、局所Validation、親Acceptance Criteriaを確認して受入した。
+- `AWOP-09-06`：`IN_PROGRESS`。C0／C1は受入済みだが、PR #93 Unit TestのMigration baseline検証が失敗したため、C1のCI追補[AWOP-09-06-R1](./09-interface-and-artifacts/tickets/AWOP-09-06-R1-pr93-migration-baseline.md)を実施中。R1受入とHead更新後のPR CI成功まで親Acceptanceを保留する。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
