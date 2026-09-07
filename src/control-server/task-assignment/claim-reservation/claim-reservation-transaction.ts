@@ -26,6 +26,7 @@ export const CLAIM_RESERVATION_INVALID_INPUT_CODE = "CLAIM_RESERVATION_INVALID_I
 export const CLAIM_RESERVATION_INELIGIBLE_CODE = "CLAIM_RESERVATION_INELIGIBLE" as const;
 export const CLAIM_RESERVATION_VERSION_CONFLICT_CODE = "CLAIM_RESERVATION_VERSION_CONFLICT" as const;
 export const CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE = "CLAIM_RESERVATION_RESERVATION_CONFLICT" as const;
+export const CLAIM_RESERVATION_REPLAY_CONFLICT_CODE = "CLAIM_RESERVATION_REPLAY_CONFLICT" as const;
 export const CLAIM_RESERVATION_PERSISTENCE_CODE = "CLAIM_RESERVATION_PERSISTENCE_ERROR" as const;
 
 const MAX_TRANSACTION_ATTEMPTS = 3;
@@ -38,6 +39,7 @@ export type ClaimReservationErrorCode =
   | typeof CLAIM_RESERVATION_INELIGIBLE_CODE
   | typeof CLAIM_RESERVATION_VERSION_CONFLICT_CODE
   | typeof CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE
+  | typeof CLAIM_RESERVATION_REPLAY_CONFLICT_CODE
   | typeof CLAIM_RESERVATION_PERSISTENCE_CODE;
 
 export class ClaimReservationError extends Error {
@@ -54,7 +56,9 @@ export class ClaimReservationError extends Error {
             ? "Task receipt observed a stale version."
             : code === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE
               ? "The requested change range is already reserved."
-              : "Claim reservation persistence failed.",
+              : code === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE
+                ? "The operation replay conflicts with the persisted receipt."
+                : "Claim reservation persistence failed.",
     );
     this.name = "ClaimReservationError";
   }
@@ -151,6 +155,85 @@ type PreparedCommand = Readonly<{
 
 type ReservationRow = Readonly<{ range: unknown; reservationKind: string }>;
 
+type PersistedReplayRow = Readonly<{
+  command_id: string;
+  operation_id: string;
+  project_id: string;
+  task_id: string;
+  execution_id: string;
+  runner_session_id: string;
+  restore_generation: bigint;
+  command_kind: string;
+  schema_version: number;
+  payload_digest: string;
+  safe_parameters: unknown;
+  expected_task_version: number | null;
+  expected_queue_version: number | null;
+  result_task_version: number | null;
+  result_queue_version: number | null;
+  result_lease_expires_at: Date | null;
+  sequence: bigint;
+  execution_row_id: string | null;
+  execution_task_id: string | null;
+  execution_claim_id: string | null;
+  execution_contract_version_id: string | null;
+  execution_runner_id: string | null;
+  execution_runner_session_id: string | null;
+  execution_restore_generation: bigint | null;
+  execution_attempt_number: number | null;
+  claim_id: string | null;
+  claim_task_id: string | null;
+  claim_assignee_user_id: string | null;
+  claim_runner_id: string | null;
+  claim_restore_generation: bigint | null;
+  lease_id: string | null;
+  lease_task_id: string | null;
+  lease_claim_id: string | null;
+  lease_runner_id: string | null;
+  lease_runner_session_id: string | null;
+  lease_restore_generation: bigint | null;
+  reservation_id: string | null;
+  reservation_task_id: string | null;
+  reservation_claim_id: string | null;
+  reservation_repository_id: string | null;
+  reservation_kind: string | null;
+  reservation_range: unknown;
+  reservation_base_commit_sha: string | null;
+}>;
+
+type CompletePersistedReplayRow = PersistedReplayRow & Readonly<{
+  execution_row_id: string;
+  execution_task_id: string;
+  execution_claim_id: string;
+  execution_contract_version_id: string;
+  execution_runner_id: string;
+  execution_runner_session_id: string;
+  execution_restore_generation: bigint;
+  execution_attempt_number: number;
+  expected_task_version: number;
+  expected_queue_version: number;
+  result_task_version: number;
+  result_queue_version: number;
+  result_lease_expires_at: Date;
+  claim_id: string;
+  claim_task_id: string;
+  claim_assignee_user_id: string;
+  claim_runner_id: string;
+  claim_restore_generation: bigint;
+  lease_id: string;
+  lease_task_id: string;
+  lease_claim_id: string;
+  lease_runner_id: string;
+  lease_runner_session_id: string;
+  lease_restore_generation: bigint;
+  reservation_id: string;
+  reservation_task_id: string;
+  reservation_claim_id: string;
+  reservation_repository_id: string;
+  reservation_kind: string;
+  reservation_base_commit_sha: string;
+}>;
+
 function invalid(field: string): never {
   throw new ClaimReservationError(CLAIM_RESERVATION_INVALID_INPUT_CODE, field);
 }
@@ -164,8 +247,24 @@ function prismaErrorCode(value: unknown): unknown {
   }
 }
 
+function prismaErrorMetaCode(value: unknown): unknown {
+  if (prismaErrorCode(value) !== "P2010") return undefined;
+  if (typeof value !== "object" || value === null) return undefined;
+  try {
+    const meta = Reflect.get(value, "meta");
+    if (typeof meta !== "object" || meta === null) return undefined;
+    return Reflect.get(meta, "code");
+  } catch {
+    return undefined;
+  }
+}
+
 function isTransactionConflict(value: unknown): boolean {
-  return prismaErrorCode(value) === "P2034";
+  const code = prismaErrorCode(value);
+  if (code === "P2034") return true;
+  if (code !== "P2010") return false;
+  const databaseCode = prismaErrorMetaCode(value);
+  return databaseCode === "40001" || databaseCode === "40P01";
 }
 
 function opaque(value: unknown, field: string): string {
@@ -385,12 +484,17 @@ function pathsFromRange(value: unknown): readonly string[] | undefined {
 }
 
 function stableJson(value: unknown): string {
+  if (value === undefined) return "undefined";
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
   const entries = Object.entries(value as Record<string, unknown>)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`);
   return `{${entries.join(",")}}`;
+}
+
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  return stableJson(left) === stableJson(right);
 }
 
 function pathsOverlap(left: string, right: string): boolean {
@@ -418,12 +522,254 @@ async function lockReceiptBoundary(
   transaction: Prisma.TransactionClient,
   input: PreparedInput,
 ): Promise<void> {
-  await transaction.$queryRaw(Prisma.sql`SELECT "project_id" FROM "projects" WHERE "project_id" = ${input.projectId} FOR UPDATE`);
+  // The Task row is the receipt serialization boundary. Locking its Project
+  // parent as well would block a concurrent assignment or permission update
+  // through the foreign-key check, preventing the eligibility recheck from
+  // observing a post-start change.
   await transaction.$queryRaw(Prisma.sql`SELECT "task_id" FROM "tasks" WHERE "project_id" = ${input.projectId} AND "task_id" = ${input.taskId} FOR UPDATE`);
   await transaction.$queryRaw(Prisma.sql`SELECT "queue_entry_id" FROM "task_queue_entries" WHERE "project_id" = ${input.projectId} AND "task_id" = ${input.taskId} FOR UPDATE`);
   await transaction.$queryRaw(Prisma.sql`SELECT "repository_id" FROM "repositories" WHERE "project_id" = ${input.projectId} AND "repository_id" = ${input.repositoryId} FOR UPDATE`);
   await transaction.$queryRaw(Prisma.sql`SELECT "runner_id" FROM "runners" WHERE "runner_id" = ${input.runnerId} FOR UPDATE`);
   await transaction.$queryRaw(Prisma.sql`SELECT "runner_session_id" FROM "runner_sessions" WHERE "runner_session_id" = ${input.runnerSessionId} FOR UPDATE`);
+}
+
+type ReplayPreflight = "UNKNOWN" | "ABSENT" | "PRESENT";
+
+async function readReplayPreflight(
+  client: PrismaClient,
+  input: PreparedInput,
+): Promise<ReplayPreflight> {
+  // A committed replay can bypass the fresh eligibility read. For a new
+  // receipt, the root preflight is only a hint: the Serializable transaction
+  // must establish its snapshot with Eligibility before it probes replay.
+  if (typeof client.$queryRaw !== "function") return "UNKNOWN";
+  const rows = await client.$queryRaw<Array<{ command_id: string }>>(Prisma.sql`
+    SELECT "command_id"
+    FROM "command_outbox"
+    WHERE "project_id" = ${input.projectId}
+      AND "operation_id" = ${input.command.operationId}
+    LIMIT 1
+  `);
+  return Array.isArray(rows) && rows.length > 0 ? "PRESENT" : "ABSENT";
+}
+
+async function readPersistedReplay(
+  transaction: Prisma.TransactionClient,
+  input: PreparedInput,
+): Promise<PersistedReplayRow | undefined> {
+  const rows = await transaction.$queryRaw<PersistedReplayRow[]>(Prisma.sql`
+    SELECT
+      co."command_id",
+      co."operation_id",
+      co."project_id",
+      co."task_id",
+      co."execution_id",
+      co."runner_session_id",
+      co."restore_generation",
+      co."command_kind",
+      co."schema_version",
+      co."payload_digest",
+      co."safe_parameters",
+      co."expected_task_version",
+      co."expected_queue_version",
+      co."result_task_version",
+      co."result_queue_version",
+      co."result_lease_expires_at",
+      co."sequence",
+      e."execution_id" AS "execution_row_id",
+      e."task_id" AS "execution_task_id",
+      e."claim_id" AS "execution_claim_id",
+      e."contract_version_id" AS "execution_contract_version_id",
+      e."runner_id" AS "execution_runner_id",
+      e."runner_session_id" AS "execution_runner_session_id",
+      e."restore_generation" AS "execution_restore_generation",
+      e."attempt_number" AS "execution_attempt_number",
+      c."claim_id",
+      c."task_id" AS "claim_task_id",
+      c."assignee_user_id" AS "claim_assignee_user_id",
+      c."runner_id" AS "claim_runner_id",
+      c."restore_generation" AS "claim_restore_generation",
+      l."lease_id",
+      l."task_id" AS "lease_task_id",
+      l."claim_id" AS "lease_claim_id",
+      l."runner_id" AS "lease_runner_id",
+      l."runner_session_id" AS "lease_runner_session_id",
+      l."restore_generation" AS "lease_restore_generation",
+      cr."change_reservation_id" AS "reservation_id",
+      cr."task_id" AS "reservation_task_id",
+      cr."claim_id" AS "reservation_claim_id",
+      cr."repository_id" AS "reservation_repository_id",
+      cr."reservation_kind" AS "reservation_kind",
+      cr."range" AS "reservation_range",
+      cr."base_commit_sha" AS "reservation_base_commit_sha"
+    FROM "command_outbox" AS co
+    LEFT JOIN "executions" AS e
+      ON e."project_id" = co."project_id" AND e."execution_id" = co."execution_id"
+    LEFT JOIN "claims" AS c
+      ON c."project_id" = e."project_id" AND c."claim_id" = e."claim_id"
+    LEFT JOIN "leases" AS l
+      ON l."project_id" = e."project_id"
+      AND l."claim_id" = e."claim_id"
+      AND l."task_id" = e."task_id"
+      AND l."runner_session_id" = e."runner_session_id"
+      AND l."restore_generation" = e."restore_generation"
+    LEFT JOIN "change_reservations" AS cr
+      ON cr."project_id" = e."project_id"
+      AND cr."claim_id" = e."claim_id"
+      AND cr."task_id" = e."task_id"
+    WHERE co."project_id" = ${input.projectId} AND co."operation_id" = ${input.command.operationId}
+    LIMIT 1
+  `);
+  return Array.isArray(rows) ? rows[0] : undefined;
+}
+
+function assertReplayRowComplete(
+  row: PersistedReplayRow,
+): asserts row is CompletePersistedReplayRow {
+  if (
+    row.execution_row_id === null ||
+    row.execution_task_id === null ||
+    row.execution_claim_id === null ||
+    row.execution_contract_version_id === null ||
+    row.execution_runner_id === null ||
+    row.execution_runner_session_id === null ||
+    row.execution_restore_generation === null ||
+    row.execution_attempt_number === null ||
+    row.expected_task_version === null ||
+    row.expected_queue_version === null ||
+    row.result_task_version === null ||
+    row.result_queue_version === null ||
+    row.result_lease_expires_at === null ||
+    row.claim_id === null ||
+    row.claim_task_id === null ||
+    row.claim_assignee_user_id === null ||
+    row.claim_runner_id === null ||
+    row.claim_restore_generation === null ||
+    row.lease_id === null ||
+    row.lease_task_id === null ||
+    row.lease_claim_id === null ||
+    row.lease_runner_id === null ||
+    row.lease_runner_session_id === null ||
+    row.lease_restore_generation === null ||
+    row.reservation_id === null ||
+    row.reservation_task_id === null ||
+    row.reservation_claim_id === null ||
+    row.reservation_repository_id === null ||
+    row.reservation_kind === null ||
+    row.reservation_base_commit_sha === null
+  ) {
+    throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+  }
+  if (
+    !Number.isSafeInteger(row.expected_task_version) ||
+    row.expected_task_version < 0 ||
+    !Number.isSafeInteger(row.expected_queue_version) ||
+    row.expected_queue_version < 0 ||
+    !Number.isSafeInteger(row.result_task_version) ||
+    row.result_task_version !== row.expected_task_version + 1 ||
+    !Number.isSafeInteger(row.result_queue_version) ||
+    row.result_queue_version !== row.expected_queue_version + 1 ||
+    !(row.result_lease_expires_at instanceof Date) ||
+    Number.isNaN(row.result_lease_expires_at.getTime())
+  ) {
+    throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+  }
+}
+
+function replayMatchesInput(row: PersistedReplayRow, input: PreparedInput): boolean {
+  return (
+    row.project_id === input.projectId &&
+    row.operation_id === input.command.operationId &&
+    row.command_id === input.command.commandId &&
+    row.task_id === input.taskId &&
+    row.execution_id === input.executionId &&
+    row.runner_session_id === input.runnerSessionId &&
+    row.restore_generation === input.restoreGeneration &&
+    row.command_kind === input.command.commandKind &&
+    row.schema_version === input.command.schemaVersion &&
+    row.payload_digest === input.command.payloadDigest &&
+    sameJsonValue(row.safe_parameters, input.command.safeParameters ?? null) &&
+    row.expected_task_version === input.expectedTaskVersion &&
+    row.expected_queue_version === input.expectedQueueVersion &&
+    row.sequence === input.command.sequence &&
+    row.execution_row_id === input.executionId &&
+    row.execution_task_id === input.taskId &&
+    row.execution_claim_id === input.claimId &&
+    row.execution_contract_version_id === input.contractVersionId &&
+    row.execution_runner_id === input.runnerId &&
+    row.execution_runner_session_id === input.runnerSessionId &&
+    row.execution_restore_generation === input.restoreGeneration &&
+    row.execution_attempt_number === input.attemptNumber &&
+    row.claim_id === input.claimId &&
+    row.claim_task_id === input.taskId &&
+    row.claim_assignee_user_id === input.actorUserId &&
+    row.claim_runner_id === input.runnerId &&
+    row.claim_restore_generation === input.restoreGeneration &&
+    row.lease_id === input.leaseId &&
+    row.lease_task_id === input.taskId &&
+    row.lease_claim_id === input.claimId &&
+    row.lease_runner_id === input.runnerId &&
+    row.lease_runner_session_id === input.runnerSessionId &&
+    row.lease_restore_generation === input.restoreGeneration &&
+    row.reservation_id === input.changeReservationId &&
+    row.reservation_task_id === input.taskId &&
+    row.reservation_claim_id === input.claimId &&
+    row.reservation_repository_id === input.repositoryId &&
+    row.reservation_kind === input.reservationKind &&
+    sameJsonValue(row.reservation_range, input.range) &&
+    row.reservation_base_commit_sha === input.baseCommitSha
+  );
+}
+
+function replayResult(
+  row: PersistedReplayRow,
+  input: PreparedInput,
+): ClaimReservationResult {
+  assertReplayRowComplete(row);
+  if (!replayMatchesInput(row, input)) {
+    throw new ClaimReservationError(CLAIM_RESERVATION_REPLAY_CONFLICT_CODE);
+  }
+  return Object.freeze({
+    projectId: input.projectId,
+    taskId: input.taskId,
+    claimId: row.claim_id,
+    leaseId: row.lease_id,
+    changeReservationId: row.reservation_id,
+    executionId: row.execution_row_id,
+    taskVersion: row.result_task_version,
+    queueVersion: row.result_queue_version,
+    expiresAt: row.result_lease_expires_at,
+    commandId: row.command_id,
+    operationId: row.operation_id,
+    binding: createRunnerExecutionBinding(input.runnerSelectionBinding, row.execution_row_id),
+  });
+}
+
+async function persistReplaySnapshot(
+  transaction: Prisma.TransactionClient,
+  input: PreparedInput,
+  taskVersion: number,
+  queueVersion: number,
+  expiresAt: Date,
+): Promise<void> {
+  // Keep replay metadata separate from the Runner command payload while
+  // committing it on the same existing CommandOutbox row and transaction.
+  const update = Prisma.sql`
+    UPDATE "command_outbox"
+    SET
+      "expected_task_version" = ${input.expectedTaskVersion},
+      "expected_queue_version" = ${input.expectedQueueVersion},
+      "result_task_version" = ${taskVersion},
+      "result_queue_version" = ${queueVersion},
+      "result_lease_expires_at" = ${expiresAt}
+    WHERE "project_id" = ${input.projectId}
+      AND "command_id" = ${input.command.commandId}
+  `;
+  if (typeof transaction.$executeRaw === "function") {
+    await transaction.$executeRaw(update);
+    return;
+  }
+  await transaction.$queryRaw(Prisma.sql`${update} RETURNING "command_id"`);
 }
 
 async function assertNoReservationOverlap(
@@ -537,16 +883,61 @@ export async function claimTaskInTransaction(
   const claimedAt = now();
   if (!(claimedAt instanceof Date) || Number.isNaN(claimedAt.getTime())) invalid("now");
   const expiresAt = new Date(claimedAt.getTime() + leaseDurationMs);
+  const resultTaskVersion = prepared.expectedTaskVersion + 1;
+  const resultQueueVersion = prepared.expectedQueueVersion + 1;
+  let replayPreflight: ReplayPreflight;
+  try {
+    replayPreflight = await readReplayPreflight(client, prepared);
+  } catch {
+    throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+  }
 
   const runTransaction = async (): Promise<ClaimReservationResult> => {
     return client.$transaction(async (transaction) => {
+      // A known PRESENT preflight can safely take the durable replay fast path.
+      // An ABSENT preflight must not read replay here: for a new receipt,
+      // Eligibility is the first snapshot-relevant read in this attempt.
+      if (replayPreflight === "PRESENT") {
+        const initialPersistedReplay = await readPersistedReplay(transaction, prepared);
+        if (initialPersistedReplay !== undefined) {
+          return replayResult(initialPersistedReplay, prepared);
+        }
+      }
+      if (replayPreflight === "ABSENT") {
+        try {
+          const eligibility = await options.readEligibility(transaction, {
+            projectId: prepared.projectId,
+            taskId: prepared.taskId,
+            actorUserId: prepared.actorUserId,
+          });
+          assertEligibility(eligibility, prepared);
+        } catch (error: unknown) {
+          if (!(error instanceof ClaimReservationError) || error.code !== CLAIM_RESERVATION_INELIGIBLE_CODE) {
+            throw error;
+          }
+          const replayAfterEligibility = await readPersistedReplay(transaction, prepared);
+          if (replayAfterEligibility !== undefined) {
+            return replayResult(replayAfterEligibility, prepared);
+          }
+          throw error;
+        }
+      }
       await lockReceiptBoundary(transaction, prepared);
-      const eligibility = await options.readEligibility(transaction, {
-        projectId: prepared.projectId,
-        taskId: prepared.taskId,
-        actorUserId: prepared.actorUserId,
-      });
-      assertEligibility(eligibility, prepared);
+      const persistedReplay = await readPersistedReplay(transaction, prepared);
+      if (persistedReplay !== undefined) {
+        return replayResult(persistedReplay, prepared);
+      }
+      if (replayPreflight === "PRESENT") {
+        throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+      }
+      if (replayPreflight === "UNKNOWN") {
+        const eligibility = await options.readEligibility(transaction, {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          actorUserId: prepared.actorUserId,
+        });
+        assertEligibility(eligibility, prepared);
+      }
       await assertNoReservationOverlap(transaction, prepared);
 
       const taskUpdate = await transaction.task.updateMany({
@@ -668,6 +1059,13 @@ export async function claimTaskInTransaction(
           version: 0,
         },
       });
+      await persistReplaySnapshot(
+        transaction,
+        prepared,
+        resultTaskVersion,
+        resultQueueVersion,
+        expiresAt,
+      );
 
       return Object.freeze({
         projectId: prepared.projectId,
@@ -676,8 +1074,8 @@ export async function claimTaskInTransaction(
         leaseId: prepared.leaseId,
         changeReservationId: prepared.changeReservationId,
         executionId: prepared.executionId,
-        taskVersion: prepared.expectedTaskVersion + 1,
-        queueVersion: prepared.expectedQueueVersion + 1,
+        taskVersion: resultTaskVersion,
+        queueVersion: resultQueueVersion,
         expiresAt,
         commandId: prepared.command.commandId,
         operationId: prepared.command.operationId,
@@ -692,6 +1090,9 @@ export async function claimTaskInTransaction(
     } catch (error: unknown) {
       if (isTransactionConflict(error) && attempt < MAX_TRANSACTION_ATTEMPTS) {
         continue;
+      }
+      if (isTransactionConflict(error)) {
+        throw new ClaimReservationError(CLAIM_RESERVATION_VERSION_CONFLICT_CODE);
       }
       if (error instanceof ClaimReservationError) throw error;
       if (prismaErrorCode(error) === "P2002") {

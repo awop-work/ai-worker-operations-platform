@@ -7,7 +7,6 @@ import {
   claimTaskInTransaction,
   CLAIM_RESERVATION_INELIGIBLE_CODE,
   CLAIM_RESERVATION_PERSISTENCE_CODE,
-  CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
   CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
@@ -42,6 +41,8 @@ type HarnessOptions = Readonly<{
   transactionConflicts?: number;
   failure?: FailureMode;
   taskUpdateCount?: number;
+  replayInput?: ClaimReservationInput;
+  replayExpiresAt?: Date;
 }>;
 
 type Harness = Readonly<{
@@ -75,9 +76,14 @@ function createHarness(options: HarnessOptions = {}): Harness {
   const state = initialState();
   const transactionConflicts = options.transactionConflicts ?? 0;
   let transactionCalls = 0;
+  let queryCallsInTransaction = 0;
+  let persistedReplay: Record<string, unknown> | undefined;
 
   const transaction = {
-    $queryRaw: async () => [],
+    $queryRaw: async () => {
+      queryCallsInTransaction += 1;
+      return queryCallsInTransaction === 6 && persistedReplay !== undefined ? [persistedReplay] : [];
+    },
     changeReservation: {
       findMany: async () => state.reservationRanges.map((range) => ({ range })),
       create: async ({ data }: { data: { range: unknown } }) => {
@@ -122,6 +128,12 @@ function createHarness(options: HarnessOptions = {}): Harness {
       create: async () => {
         if (options.failure === "outbox") throw new Error("synthetic outbox write failure");
         state.outboxes += 1;
+        if (options.replayInput !== undefined) {
+          persistedReplay = persistedReplayRow(
+            options.replayInput,
+            options.replayExpiresAt ?? new Date("2026-09-06T00:01:00.000Z"),
+          );
+        }
         return {};
       },
     },
@@ -134,6 +146,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
     ) => {
       void _options;
       transactionCalls += 1;
+      queryCallsInTransaction = 0;
       const saved = snapshot(state);
       try {
         const result = await callback(transaction);
@@ -175,6 +188,57 @@ function claimInput(): ClaimReservationInput {
       safeParameters: { taskId: TASK_ID },
       sequence: 0,
     },
+  };
+}
+
+function persistedReplayRow(request: ClaimReservationInput, expiresAt: Date): Record<string, unknown> {
+  const command = request.command as Record<string, unknown>;
+  const binding = request.runnerSelectionBinding as RunnerSelectionBinding;
+  const generation = BigInt(binding.restoreGeneration);
+  return {
+    command_id: command.commandId,
+    operation_id: command.operationId,
+    project_id: PROJECT_ID,
+    task_id: binding.taskId,
+    execution_id: request.executionId,
+    runner_session_id: binding.runnerSessionId,
+    restore_generation: generation,
+    command_kind: command.commandKind,
+    schema_version: command.schemaVersion,
+    payload_digest: command.payloadDigest,
+    safe_parameters: command.safeParameters ?? null,
+    expected_task_version: binding.inputVersion.task,
+    expected_queue_version: binding.inputVersion.queue,
+    result_task_version: binding.inputVersion.task + 1,
+    result_queue_version: binding.inputVersion.queue + 1,
+    result_lease_expires_at: expiresAt,
+    sequence: BigInt(command.sequence as number),
+    execution_row_id: request.executionId,
+    execution_task_id: binding.taskId,
+    execution_claim_id: request.claimId,
+    execution_contract_version_id: request.contractVersionId,
+    execution_runner_id: binding.runnerId,
+    execution_runner_session_id: binding.runnerSessionId,
+    execution_restore_generation: generation,
+    execution_attempt_number: request.attemptNumber,
+    claim_id: request.claimId,
+    claim_task_id: binding.taskId,
+    claim_assignee_user_id: USER_ID,
+    claim_runner_id: binding.runnerId,
+    claim_restore_generation: generation,
+    lease_id: request.leaseId,
+    lease_task_id: binding.taskId,
+    lease_claim_id: request.claimId,
+    lease_runner_id: binding.runnerId,
+    lease_runner_session_id: binding.runnerSessionId,
+    lease_restore_generation: generation,
+    reservation_id: request.changeReservationId,
+    reservation_task_id: binding.taskId,
+    reservation_claim_id: request.claimId,
+    reservation_repository_id: REPOSITORY_ID,
+    reservation_kind: request.reservationKind,
+    reservation_range: request.range,
+    reservation_base_commit_sha: request.baseCommitSha,
   };
 }
 
@@ -420,16 +484,25 @@ test("a retry observes the latest ineligible reason after the first transaction 
   assertNoSideEffects(harness.state);
 });
 
-test("a duplicate request is rejected by the reservation boundary without duplicating side effects", async () => {
-  const harness = createHarness();
+test("a duplicate request replays the persisted receipt without duplicating side effects", async () => {
   const input = claimInput();
-  const options = { readEligibility: async () => eligibility() };
+  const harness = createHarness({
+    replayInput: input,
+    replayExpiresAt: new Date("2026-09-06T00:01:00.000Z"),
+  });
+  let eligibilityCalls = 0;
+  const options = {
+    readEligibility: async () => {
+      eligibilityCalls += 1;
+      return eligibility();
+    },
+    now: () => new Date("2026-09-06T00:00:00.000Z"),
+  };
 
-  await claimTaskInTransaction(harness.client, input, options);
-  await assert.rejects(
-    () => claimTaskInTransaction(harness.client, input, options),
-    hasCode(CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE),
-  );
+  const first = await claimTaskInTransaction(harness.client, input, options);
+  const replay = await claimTaskInTransaction(harness.client, input, options);
+  assert.deepEqual(replay, first);
+  assert.equal(eligibilityCalls, 1);
   assert.deepEqual(harness.state, {
     taskVersion: 1,
     queueVersion: 1,
