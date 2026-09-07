@@ -206,7 +206,7 @@ function clientWithPersistedReplay(row: Record<string, unknown>): PrismaClient {
   } as unknown as PrismaClient;
 }
 
-test("reads Eligibility before the Serializable transaction establishes its snapshot", async () => {
+test("rechecks persisted replay before Eligibility can establish a new receipt", async () => {
   const events: string[] = [];
   const transaction = {
     $queryRaw: async () => {
@@ -244,7 +244,93 @@ test("reads Eligibility before the Serializable transaction establishes its snap
     },
   });
 
-  assert.deepEqual(events.slice(0, 3), ["replay-preflight", "eligibility", "transaction-read"]);
+  assert.deepEqual(events.slice(0, 4), ["replay-preflight", "transaction-read", "eligibility", "transaction-read"]);
+});
+
+test("replays a receipt found after an ABSENT root preflight before evaluating Eligibility", async () => {
+  const request = input();
+  let eligibilityCalls = 0;
+  const client = {
+    $queryRaw: async () => [],
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) => callback({
+      $queryRaw: async () => [persistedReplayRow(request)],
+    }),
+  } as unknown as PrismaClient;
+
+  const result = await claimTaskInTransaction(client, request, {
+    readEligibility: async () => {
+      eligibilityCalls += 1;
+      return eligibility();
+    },
+  });
+
+  assert.equal(eligibilityCalls, 0);
+  assert.equal(result.operationId, request.command.operationId);
+  assert.equal(result.executionId, request.executionId);
+});
+
+test("rechecks replay before returning an Eligibility rejection", async () => {
+  const request = input();
+  const currentEligibility = eligibility() as EligibilityInput;
+  let transactionReads = 0;
+  let eligibilityCalls = 0;
+  const client = {
+    $queryRaw: async () => [],
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) => callback({
+      $queryRaw: async () => {
+        transactionReads += 1;
+        return transactionReads === 1 ? [] : [persistedReplayRow(request)];
+      },
+    }),
+  } as unknown as PrismaClient;
+
+  const result = await claimTaskInTransaction(client, request, {
+    readEligibility: async () => {
+      eligibilityCalls += 1;
+      return {
+        ...currentEligibility,
+        task: { ...currentEligibility.task, displayState: "IN_PROGRESS" },
+      };
+    },
+  });
+
+  assert.equal(eligibilityCalls, 1);
+  assert.equal(result.operationId, request.command.operationId);
+  assert.equal(result.executionId, request.executionId);
+});
+
+test("rechecks replay on a serialization retry after the initial receipt snapshot is absent", async () => {
+  const request = input();
+  let transactionCalls = 0;
+  let eligibilityCalls = 0;
+  const client = {
+    $queryRaw: async () => [],
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) => {
+      transactionCalls += 1;
+      if (transactionCalls === 1) {
+        return callback({
+          $queryRaw: async () => {
+            throw { code: "P2034" };
+          },
+        });
+      }
+      return callback({
+        $queryRaw: async () => [persistedReplayRow(request)],
+      });
+    },
+  } as unknown as PrismaClient;
+
+  const result = await claimTaskInTransaction(client, request, {
+    readEligibility: async () => {
+      eligibilityCalls += 1;
+      return eligibility();
+    },
+  });
+
+  assert.equal(transactionCalls, 2);
+  assert.equal(eligibilityCalls, 0);
+  assert.equal(result.operationId, request.command.operationId);
+  assert.equal(result.executionId, request.executionId);
 });
 
 test("replays a durable receipt before eligibility is evaluated", async () => {

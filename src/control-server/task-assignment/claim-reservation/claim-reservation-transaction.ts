@@ -539,9 +539,9 @@ async function readReplayPreflight(
   client: PrismaClient,
   input: PreparedInput,
 ): Promise<ReplayPreflight> {
-  // A committed replay can bypass the fresh eligibility read. For a new
-  // receipt, the actual Serializable transaction must start with eligibility
-  // so its snapshot includes changes committed after transaction start.
+  // A committed replay can bypass the fresh eligibility read. This root
+  // preflight is only a hint: each transaction attempt rechecks the complete
+  // persisted receipt before it can evaluate eligibility.
   if (typeof client.$queryRaw !== "function") return "UNKNOWN";
   const rows = await client.$queryRaw<Array<{ command_id: string }>>(Prisma.sql`
     SELECT "command_id"
@@ -894,13 +894,35 @@ export async function claimTaskInTransaction(
 
   const runTransaction = async (): Promise<ClaimReservationResult> => {
     return client.$transaction(async (transaction) => {
+      // A known root preflight may have observed ABSENT before a concurrent
+      // receipt committed. Recheck the durable receipt inside every
+      // Serializable attempt before any Eligibility rejection can escape.
+      // Keep the boundary read below as well: if the receipt commits after
+      // this snapshot, the serialization retry gets a fresh replay check.
+      if (replayPreflight !== "UNKNOWN") {
+        const initialPersistedReplay = await readPersistedReplay(transaction, prepared);
+        if (initialPersistedReplay !== undefined) {
+          return replayResult(initialPersistedReplay, prepared);
+        }
+      }
       if (replayPreflight === "ABSENT") {
         const eligibility = await options.readEligibility(transaction, {
           projectId: prepared.projectId,
           taskId: prepared.taskId,
           actorUserId: prepared.actorUserId,
         });
-        assertEligibility(eligibility, prepared);
+        try {
+          assertEligibility(eligibility, prepared);
+        } catch (error: unknown) {
+          if (!(error instanceof ClaimReservationError) || error.code !== CLAIM_RESERVATION_INELIGIBLE_CODE) {
+            throw error;
+          }
+          const replayAfterEligibility = await readPersistedReplay(transaction, prepared);
+          if (replayAfterEligibility !== undefined) {
+            return replayResult(replayAfterEligibility, prepared);
+          }
+          throw error;
+        }
       }
       await lockReceiptBoundary(transaction, prepared);
       const persistedReplay = await readPersistedReplay(transaction, prepared);

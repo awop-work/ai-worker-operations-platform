@@ -430,20 +430,28 @@ function errorCode(error: unknown): unknown {
 
 type CurrentAssignmentState = Readonly<{
   assigneeUserId: string;
+  taskDisplayState: EligibilityInput["task"]["displayState"];
+  taskVersion: number;
   membershipRoleKey: string;
   membershipVersion: number;
   permissionEnabled: boolean;
   permissionVersion: number;
+  queueStatus: EligibilityInput["queue"]["status"];
+  queueVersion: number;
 }>;
 
 async function readCurrentAssignment(
   client: DatabaseClient,
   fixture: Fixture,
 ): Promise<CurrentAssignmentState> {
-  const [[task], [membership], [permission]] = await Promise.all([
-    query<{ assignee_user_id: string | null }>(
+  const [[task], [membership], [permission], [queue]] = await Promise.all([
+    query<{
+      assignee_user_id: string | null;
+      display_state: EligibilityInput["task"]["displayState"];
+      version: number;
+    }>(
       client,
-      "SELECT assignee_user_id FROM tasks WHERE project_id = $1 AND task_id = $2",
+      "SELECT assignee_user_id, display_state, version FROM tasks WHERE project_id = $1 AND task_id = $2",
       fixture.projectId,
       fixture.taskId,
     ),
@@ -458,17 +466,31 @@ async function readCurrentAssignment(
       "SELECT enabled, version FROM project_role_permissions WHERE project_id = $1 AND role_key = 'VIEWER' AND operation_key = 'TASK_RECEIVE'",
       fixture.projectId,
     ),
+    query<{
+      status: EligibilityInput["queue"]["status"];
+      version: number;
+    }>(
+      client,
+      "SELECT status, version FROM task_queue_entries WHERE project_id = $1 AND task_id = $2",
+      fixture.projectId,
+      fixture.taskId,
+    ),
   ]);
   assert.ok(task);
   assert.ok(task.assignee_user_id);
   assert.ok(membership);
   assert.ok(permission);
+  assert.ok(queue);
   return {
     assigneeUserId: task.assignee_user_id,
+    taskDisplayState: task.display_state,
+    taskVersion: task.version,
     membershipRoleKey: membership.role_key,
     membershipVersion: membership.version,
     permissionEnabled: permission.enabled,
     permissionVersion: permission.version,
+    queueStatus: queue.status,
+    queueVersion: queue.version,
   };
 }
 
@@ -485,12 +507,16 @@ async function readEligibilityFromCurrentAssignment(
       ...base.inputVersion,
       membership: current.membershipVersion,
       permission: current.permissionVersion,
+      task: current.taskVersion,
+      queue: current.queueVersion,
       taskGroup: 0,
     },
     task: {
       ...base.task,
+      displayState: current.taskDisplayState,
       assigneeUserId: current.assigneeUserId,
       taskGroupId: fixture.taskGroupId,
+      version: current.taskVersion,
     },
     taskGroup: {
       projectId: base.projectId,
@@ -508,6 +534,11 @@ async function readEligibilityFromCurrentAssignment(
       roleKey: current.membershipRoleKey as "MEMBER" | "PROJECT_ADMIN" | "VIEWER",
       enabled: current.permissionEnabled,
       version: current.permissionVersion,
+    },
+    queue: {
+      ...base.queue,
+      status: current.queueStatus,
+      version: current.queueVersion,
     },
   };
 }
@@ -666,6 +697,117 @@ test("replaying one operation ID keeps one receipt set and one outbox row", asyn
     );
     assert.equal(eligibilityCalls, 1);
   } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("a same-operation retry that preflights ABSENT replays after the first receipt commits", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  let barrier: string | undefined;
+  let releaseRetryEligibility: (() => void) | undefined;
+  try {
+    barrier = await createBarrier();
+    const input = claimInput(fixture, fixture.actors[0], "same-operation-race");
+    const retryEligibilityReleased = new Promise<void>((resolve) => {
+      releaseRetryEligibility = resolve;
+    });
+    let retryEligibilityCalls = 0;
+    const retry = claimTaskInTransaction(database(), input, {
+      readEligibility: async (transaction: Prisma.TransactionClient) => {
+        retryEligibilityCalls += 1;
+        const current = await readEligibilityFromCurrentAssignment(transaction, fixture, fixture.actors[0]);
+        if (retryEligibilityCalls === 1) {
+          await arriveAtBarrier(barrier as string, "same-operation-retry");
+          await retryEligibilityReleased;
+        }
+        return current;
+      },
+      now: () => new Date("2026-09-07T00:04:00.000Z"),
+    });
+
+    await arriveAtBarrier(barrier, "same-operation-harness");
+    const first = claimTaskInTransaction(database(), input, {
+      readEligibility: (transaction: Prisma.TransactionClient) =>
+        readEligibilityFromCurrentAssignment(transaction, fixture, fixture.actors[0]),
+      now: () => new Date("2026-09-07T00:04:00.000Z"),
+    });
+    const firstResult = await first;
+    releaseRetryEligibility?.();
+    const retryResult = await retry;
+
+    assert.deepEqual(retryResult, firstResult);
+    assert.equal(retryEligibilityCalls, 1);
+    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
+    const [task, queue] = await Promise.all([
+      query<{ display_state: string; version: number }>(database(), "SELECT display_state, version FROM tasks WHERE project_id = $1 AND task_id = $2", fixture.projectId, fixture.taskId),
+      query<{ status: string; version: number }>(database(), "SELECT status, version FROM task_queue_entries WHERE project_id = $1 AND task_id = $2", fixture.projectId, fixture.taskId),
+    ]);
+    assert.deepEqual(task, [{ display_state: "IN_PROGRESS", version: 1 }]);
+    assert.deepEqual(queue, [{ status: "DEQUEUED", version: 1 }]);
+  } finally {
+    releaseRetryEligibility?.();
+    if (barrier !== undefined) await dropBarrier(barrier);
+    await deleteFixture(fixture);
+  }
+});
+
+test("a concurrent same-operation payload change returns replay conflict after the first receipt commits", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  let barrier: string | undefined;
+  let releaseRetryEligibility: (() => void) | undefined;
+  try {
+    barrier = await createBarrier();
+    const firstInput = claimInput(fixture, fixture.actors[0], "same-operation-conflict");
+    const retryInput: ClaimReservationInput = {
+      ...firstInput,
+      command: {
+        ...firstInput.command,
+        payloadDigest: `sha256:${"a".repeat(64)}`,
+      },
+    };
+    const retryEligibilityReleased = new Promise<void>((resolve) => {
+      releaseRetryEligibility = resolve;
+    });
+    let retryEligibilityCalls = 0;
+    const retry = claimTaskInTransaction(database(), retryInput, {
+      readEligibility: async (transaction: Prisma.TransactionClient) => {
+        retryEligibilityCalls += 1;
+        const current = await readEligibilityFromCurrentAssignment(transaction, fixture, fixture.actors[0]);
+        if (retryEligibilityCalls === 1) {
+          await arriveAtBarrier(barrier as string, "same-operation-conflict-retry");
+          await retryEligibilityReleased;
+        }
+        return current;
+      },
+      now: () => new Date("2026-09-07T00:05:00.000Z"),
+    });
+
+    await arriveAtBarrier(barrier, "same-operation-conflict-harness");
+    const first = claimTaskInTransaction(database(), firstInput, {
+      readEligibility: (transaction: Prisma.TransactionClient) =>
+        readEligibilityFromCurrentAssignment(transaction, fixture, fixture.actors[0]),
+      now: () => new Date("2026-09-07T00:05:00.000Z"),
+    });
+    await first;
+    releaseRetryEligibility?.();
+
+    await assert.rejects(
+      retry,
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+    );
+    assert.equal(retryEligibilityCalls, 1);
+    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
+  } finally {
+    releaseRetryEligibility?.();
+    if (barrier !== undefined) await dropBarrier(barrier);
     await deleteFixture(fixture);
   }
 });
@@ -845,7 +987,7 @@ test("a receipt transaction rechecks a post-start assignment and role change and
       ) => database().$transaction(async (transaction) => {
         // Open the receipt transaction before the mutation starts. Wait for the
         // Task assignee update to commit before invoking the callback, whose
-        // first database read is the Eligibility reconstruction.
+        // durable replay recheck precedes the Eligibility reconstruction.
         await arriveAtBarrier(barrier as string, "receipt-transaction");
         await mutation;
         return callback(transaction);
