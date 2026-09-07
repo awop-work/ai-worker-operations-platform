@@ -213,9 +213,9 @@ function prepareChild(
   const assigneeUserId = isRecord(value)
     ? safeAssigneeUserId(value.actorUserId)
     : null;
-  if (!isRecord(value)) return invalidChild(childIndex, taskId, assigneeUserId);
+  if (!isRecord(value)) return invalidChild(childIndex, taskId, null);
   if (assigneeUserId === null) {
-    return invalidChild(childIndex, taskId, assigneeUserId);
+    return invalidChild(childIndex, taskId, null);
   }
 
   let childContext: ProjectContext;
@@ -228,7 +228,7 @@ function prepareChild(
     return Object.freeze({
       childIndex,
       taskId,
-      assigneeUserId,
+      assigneeUserId: null,
       code: CHILD_TASK_RECEIPT_PROJECT_SCOPE_CODE,
       reason: ERROR_MESSAGES[CHILD_TASK_RECEIPT_PROJECT_SCOPE_CODE],
     });
@@ -403,6 +403,7 @@ function currentAssigneeUserId(value: unknown): string | null | undefined {
 function childOptions(
   group: PreparedGroup,
   options: TaskGroupReceiptOptions,
+  currentAssignees: Map<string, string | null | undefined>,
 ): ClaimReservationOptions {
   if (!isRecord(options) || typeof options.readEligibility !== "function") {
     return invalid("readEligibility");
@@ -412,6 +413,7 @@ function childOptions(
     transaction,
     context,
   ) => {
+    currentAssignees.set(context.taskId, undefined);
     const currentTask = await transaction.task.findUnique({
       where: {
         projectId_taskId: {
@@ -427,6 +429,7 @@ function childOptions(
       },
     });
     const currentAssignee = currentTask?.assigneeUserId ?? null;
+    currentAssignees.set(context.taskId, currentAssignee);
     const value = await options.readEligibility(transaction, context);
     const reasons = eligibilityReasons(
       withCurrentTaskAssignee(value, currentAssignee),
@@ -474,7 +477,8 @@ export async function receiveTaskGroupChildrenInTransaction(
   options: TaskGroupReceiptOptions,
 ): Promise<TaskGroupReceiptResult> {
   const group = prepareGroup(input);
-  const transactionOptions = childOptions(group, options);
+  const currentAssignees = new Map<string, string | null | undefined>();
+  const transactionOptions = childOptions(group, options, currentAssignees);
   const results: ChildTaskReceiptResult[] = [];
 
   for (const child of group.children) {
@@ -484,6 +488,9 @@ export async function receiveTaskGroupChildrenInTransaction(
     }
 
     try {
+      if (child.taskId !== null) {
+        currentAssignees.set(child.taskId, undefined);
+      }
       const receipt = await claimTaskInTransaction(
         client,
         child.input,
@@ -500,16 +507,18 @@ export async function receiveTaskGroupChildrenInTransaction(
       );
     } catch (error: unknown) {
       const code = errorCode(error);
-      const currentAssignee = currentAssigneeUserId(error);
+      const eligibilityAssignee = currentAssigneeUserId(error);
+      const trackedAssignee =
+        child.taskId === null ? undefined : currentAssignees.get(child.taskId);
       results.push(
         rejected(
           child,
           code,
           errorReason(error, code),
           errorReasons(error),
-          currentAssignee === undefined
-            ? child.assigneeUserId
-            : currentAssignee,
+          eligibilityAssignee === undefined
+            ? trackedAssignee ?? null
+            : eligibilityAssignee,
         ),
       );
     }

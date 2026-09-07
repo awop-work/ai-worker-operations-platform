@@ -9,6 +9,7 @@ import {
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
 import {
+  CHILD_TASK_RECEIPT_INVALID_INPUT_CODE,
   receiveTaskGroupChildrenInTransaction,
   CHILD_TASK_RECEIPT_PROJECT_SCOPE_CODE,
 } from "@/src/control-server/task-assignment/task-group/child-task-receipt-transaction.js";
@@ -43,6 +44,7 @@ type ReceiptState = {
 
 type HarnessOptions = Readonly<{
   failExecutionForTaskId?: string;
+  failTaskReadForTaskId?: string;
   assigneeUserIds?: ReadonlyMap<string, string | null>;
 }>;
 
@@ -126,6 +128,9 @@ function createHarness(
         where: { projectId_taskId: { taskId: string } };
       }) => {
         const taskId = where.projectId_taskId.taskId;
+        if (taskId === options.failTaskReadForTaskId) {
+          throw new Error("synthetic task read failure");
+        }
         if (!state.tasks.has(taskId)) return null;
         return {
           projectId: PROJECT_ID,
@@ -446,6 +451,27 @@ function optionsFor(
   };
 }
 
+test("returns no assignee for an invalid child", async () => {
+  const harness = createHarness([]);
+  const result = await receiveTaskGroupChildrenInTransaction(
+    harness.client,
+    {
+      projectContext: createProjectContext(PROJECT_ID),
+      taskGroupId: GROUP_ID,
+      children: [null as unknown as ClaimReservationInput],
+    },
+    optionsFor(new Map()),
+  );
+
+  const rejected = result.children[0];
+  assert.equal(rejected?.outcome, "REJECTED");
+  if (rejected?.outcome === "REJECTED") {
+    assert.equal(rejected.code, CHILD_TASK_RECEIPT_INVALID_INPUT_CODE);
+    assert.equal(rejected.assigneeUserId, null);
+  }
+  assert.equal(harness.transactionCalls(), 0);
+});
+
 test("receives children with different explicit assignees and records each result", async () => {
   const taskA = "task-06-04-a";
   const taskB = "task-06-04-b";
@@ -594,6 +620,48 @@ test("returns the conflict reason without creating a child receipt", async () =>
   }
   assert.equal(harness.state.claims.length, 0);
   assert.equal(harness.state.reservations.length, 0);
+});
+
+test("returns no assignee when reading the Task fails", async () => {
+  const taskId = "task-06-04-read-failure";
+  const requestedUserId = "user-06-04-read-requester";
+  const assignedUserId = "user-06-04-read-assignee";
+  const projection = eligibility(
+    taskId,
+    requestedUserId,
+    "runner-06-04-read-failure",
+    "session-06-04-read-failure",
+  );
+  const harness = createHarness([taskId], {
+    assigneeUserIds: new Map([[taskId, assignedUserId]]),
+    failTaskReadForTaskId: taskId,
+  });
+  const result = await receiveTaskGroupChildrenInTransaction(
+    harness.client,
+    {
+      projectContext: createProjectContext(PROJECT_ID),
+      taskGroupId: GROUP_ID,
+      children: [
+        childInput(
+          taskId,
+          requestedUserId,
+          "runner-06-04-read-failure",
+          "session-06-04-read-failure",
+          "read-failure",
+          projection,
+        ),
+      ],
+    },
+    optionsFor(new Map([[taskId, projection]])),
+  );
+
+  const rejected = result.children[0];
+  assert.equal(rejected?.outcome, "REJECTED");
+  if (rejected?.outcome === "REJECTED") {
+    assert.equal(rejected.code, CLAIM_RESERVATION_PERSISTENCE_CODE);
+    assert.equal(rejected.assigneeUserId, null);
+  }
+  assert.equal(harness.state.claims.length, 0);
 });
 
 test("allows the same explicit assignee on multiple children without a group assignment", async () => {
@@ -784,6 +852,7 @@ test("rolls back only a failing child's partial writes and preserves prior child
   assert.equal(rejected?.outcome, "REJECTED");
   if (rejected?.outcome === "REJECTED") {
     assert.equal(rejected.code, CLAIM_RESERVATION_PERSISTENCE_CODE);
+    assert.equal(rejected.assigneeUserId, "user-06-04-rollback-b");
   }
   assert.equal(harness.state.claims.length, 1);
   assert.equal(harness.state.leases.length, 1);
@@ -829,6 +898,7 @@ test("rejects a child with a different project context without touching its sibl
   assert.equal(rejected?.outcome, "REJECTED");
   if (rejected?.outcome === "REJECTED") {
     assert.equal(rejected.code, CHILD_TASK_RECEIPT_PROJECT_SCOPE_CODE);
+    assert.equal(rejected.assigneeUserId, null);
   }
   assert.equal(harness.state.claims.length, 1);
   assert.equal(harness.state.claims[0]?.taskId, taskB);
