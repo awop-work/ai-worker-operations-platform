@@ -1,4 +1,4 @@
-import { isAbsolute, posix, resolve } from "node:path";
+import { dirname, isAbsolute, posix, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 
@@ -40,6 +40,7 @@ export interface TaskExecutionTarget {
   branch: string;
   expected_head: string;
   allowed_dirty_paths: string[];
+  preexisting_dirty_paths?: string[];
 }
 
 export interface CoordinationReport {
@@ -158,6 +159,7 @@ export function validateExecutionTarget(value: unknown): TaskExecutionTarget {
     branch: value.branch.trim(),
     expected_head: value.expected_head,
     allowed_dirty_paths: normalizeScopeList(value.allowed_dirty_paths ?? []),
+    preexisting_dirty_paths: normalizeScopeList(value.preexisting_dirty_paths ?? []),
   };
 }
 
@@ -284,19 +286,20 @@ export function preflightTaskExecutionTarget(taskInput: unknown, repositoryRoot:
   const task = validateTaskDefinition(taskInput);
   if (!task.execution_target) return Object.freeze({ declared: false, worktree: canonicalPath(repositoryRoot) });
   const target = validateExecutionTarget(task.execution_target);
-  const hostRoot = canonicalPath(repositoryRoot);
+  const hostWorktree = canonicalPath(repositoryRoot);
+  const commonGitDir = (gitRoot: string): string => {
+    const common = gitPreflight(gitRoot, ["rev-parse", "--git-common-dir"]);
+    return canonicalPath(isAbsolute(common) ? common : resolve(gitRoot, common));
+  };
+  const hostRoot = dirname(commonGitDir(hostWorktree));
   const declaredRoot = resolveTargetPath(target.repository_root, hostRoot);
   if (declaredRoot !== hostRoot) throw new Error("execution target repository root mismatch");
   const worktree = resolveTargetPath(target.worktree, hostRoot);
   const actualWorktree = canonicalPath(gitPreflight(worktree, ["rev-parse", "--show-toplevel"]));
   if (actualWorktree !== worktree) throw new Error("execution target worktree mismatch");
-  const actualHostRoot = canonicalPath(gitPreflight(hostRoot, ["rev-parse", "--show-toplevel"]));
-  if (actualHostRoot !== hostRoot) throw new Error("execution target repository root mismatch");
-  const commonGitDir = (gitRoot: string): string => {
-    const common = gitPreflight(gitRoot, ["rev-parse", "--git-common-dir"]);
-    return canonicalPath(isAbsolute(common) ? common : resolve(gitRoot, common));
-  };
-  if (commonGitDir(worktree) !== commonGitDir(hostRoot)) throw new Error("execution target repository mismatch");
+  const actualHostWorktree = canonicalPath(gitPreflight(hostWorktree, ["rev-parse", "--show-toplevel"]));
+  if (actualHostWorktree !== hostWorktree) throw new Error("execution target repository root mismatch");
+  if (commonGitDir(worktree) !== commonGitDir(hostWorktree)) throw new Error("execution target repository mismatch");
   const actualBranch = gitPreflight(worktree, ["branch", "--show-current"]);
   const branchMatches =
     target.branch === "(detached)" ? actualBranch === "" : actualBranch === target.branch;
@@ -311,10 +314,17 @@ export function preflightTaskExecutionTarget(taskInput: unknown, repositoryRoot:
     gitPreflight(worktree, ["status", "--porcelain=v1", "--untracked-files=all"], false),
   );
   if (task.mode === "implement") {
+    const preexistingDirtyPaths = new Set(target.preexisting_dirty_paths ?? []);
     const unapproved = dirtyPaths.filter(
-      (path) => !target.allowed_dirty_paths.some((allowed) => scopeContains(allowed, path)),
+      (path) =>
+        !preexistingDirtyPaths.has(path) &&
+        !target.allowed_dirty_paths.some((allowed) => scopeContains(allowed, path)),
     );
-    if (unapproved.length > 0) throw new Error("execution target has unapproved dirty paths");
+    if (unapproved.length > 0) {
+      throw new Error(
+        `execution target has unapproved dirty paths: ${unapproved.join(", ")}; preexisting: ${[...preexistingDirtyPaths].join(", ")}; dirty: ${dirtyPaths.join(", ")}`,
+      );
+    }
   }
   return Object.freeze({ declared: true, worktree });
 }

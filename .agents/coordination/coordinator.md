@@ -132,6 +132,10 @@ npm run agents -- _dispatch <ticket.md> [none|local-test-db]
 
 `_dispatch`はIDLE Workerを選択し、正式Ticketから実行契約をその場で組み立て、単一のReasoning classifierで最終effortを決める。
 
+未コミット差分があることだけではDispatchを停止しない。Dispatch時点の既存dirty pathを実行対象の基準として記録し、追加で発生した差分だけを正式TicketのWrite ScopeとReportで確認する。競合、未解決の変更所有者、unmerged path、Branch／Base不一致は従来どおり停止条件とする。
+
+共有Runtimeの固定Worker Hostから同一Repositoryのlinked WorktreeへDispatchするときは、Repository identityをGit common directoryで照合し、HostのRepository Rootと実行WorktreeのPathを別々に固定する。Pathが異なることだけを`repository root mismatch`やAgent Session再起動の理由にしない。異なるGit common directory、Branch／HEAD不一致、Worktree外Pathは従来どおり拒否する。
+
 Task JSONを作らない。Runtimeに保存するrouting metadataは次だけとする。
 
 - `model`
