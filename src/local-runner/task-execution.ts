@@ -161,6 +161,8 @@ export type TaskExecutionBoundaryOptions = Readonly<{
   executionSlotsQueue?: unknown;
   /** Optional server-decision gate for AI CLI starts. */
   providerPermissionGate?: unknown;
+  /** Optional host signal that resolves when a fixed provider policy is no longer valid. */
+  providerPermissionRevocationMonitor?: unknown;
 }>;
 
 export type TaskExecutionStopSummary = Readonly<{
@@ -182,7 +184,10 @@ export type TaskExecutionResult = Readonly<{
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   stop: TaskExecutionStopSummary | null;
-  reason?: TaskExecutionDisableReason | "process-group-not-contained" | "process-group-stop-failed";
+  reason?:
+    | TaskExecutionDisableReason
+    | "process-group-not-contained"
+    | "process-group-stop-failed";
 }>;
 
 type ParsedTaskInput = Readonly<{
@@ -208,6 +213,7 @@ type PreparedTask = Readonly<{
   osBoundary: TaskExecutionOsBoundary;
   osContext: TaskExecutionOsBoundaryContext;
   executionSlotsQueue: TaskExecutionSlotsQueue;
+  providerPermissionSnapshot?: unknown;
 }>;
 
 type Preparation =
@@ -218,6 +224,11 @@ type StopCause = "CANCELED" | "TIMED_OUT" | "INTERRUPTED";
 type StopRequest = Readonly<{
   cause: StopCause;
   graceMs?: number;
+  reason?: "execution-authorization-denied";
+}>;
+
+type ProviderPermissionRevocationMonitor = Readonly<{
+  waitForRevocation: (snapshot: unknown) => unknown;
 }>;
 
 type ActiveTask = {
@@ -374,6 +385,19 @@ function readProviderPermissionGate(
   return value as RunnerProviderPermissionGate;
 }
 
+function readProviderPermissionRevocationMonitor(
+  value: unknown,
+): ProviderPermissionRevocationMonitor | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !isRecord(value) ||
+    typeof value.waitForRevocation !== "function"
+  ) {
+    throw new TypeError("provider-permission-monitor-unavailable");
+  }
+  return value as ProviderPermissionRevocationMonitor;
+}
+
 function parseTaskKind(value: unknown): TaskExecutionKind {
   if (value === "AI_CLI" || value === "ai-cli") return "AI_CLI";
   if (value === "REPOSITORY_COMMAND" || value === "repository-command") {
@@ -489,7 +513,10 @@ function makeStartedResult(
   status: Extract<TaskExecutionStatus, "COMPLETED" | "FAILED" | "TIMED_OUT" | "CANCELED" | "INTERRUPTED" | "RELEASE_BLOCKER">,
   timedOut: boolean,
   stop: ProcessGroupStopResult | null,
-  reason?: "process-group-not-contained" | "process-group-stop-failed",
+  reason?:
+    | "execution-authorization-denied"
+    | "process-group-not-contained"
+    | "process-group-stop-failed",
 ): TaskExecutionResult {
   return Object.freeze({
     taskId: active.taskId,
@@ -769,6 +796,7 @@ export class TaskExecutionBoundary {
   private readonly runnerAvailability: unknown;
   private readonly executionSlotsQueue: unknown;
   private readonly providerPermissionGate: unknown;
+  private readonly providerPermissionRevocationMonitor: unknown;
   private readonly activeTasks = new Map<string, ActiveTask>();
   private readonly pendingTasks = new Map<string, PendingTask>();
 
@@ -781,6 +809,8 @@ export class TaskExecutionBoundary {
       this.runnerAvailability = options.runnerAvailability;
       this.executionSlotsQueue = options.executionSlotsQueue;
       this.providerPermissionGate = options.providerPermissionGate;
+      this.providerPermissionRevocationMonitor =
+        options.providerPermissionRevocationMonitor;
     } else {
       this.resourceGate = undefined;
       this.osBoundary = undefined;
@@ -789,6 +819,7 @@ export class TaskExecutionBoundary {
       this.runnerAvailability = undefined;
       this.executionSlotsQueue = undefined;
       this.providerPermissionGate = undefined;
+      this.providerPermissionRevocationMonitor = undefined;
     }
   }
 
@@ -886,6 +917,51 @@ export class TaskExecutionBoundary {
     return makeDisabledResult(taskId, undefined, "task-not-running");
   }
 
+  /**
+   * Stop an active AI CLI when the fixed provider permission snapshot is
+   * revoked or no longer matches the current record. The caller owns the
+   * Execution invalidation and Lease release; this boundary only stops the
+   * process group and reports the fail-closed authorization reason.
+   */
+  async stopTaskForProviderPermissionRevocation(
+    taskIdInput: unknown,
+    graceMs?: number,
+  ): Promise<TaskExecutionResult> {
+    let taskId: TaskId;
+    try {
+      taskId = parseTaskIdentity(taskIdInput);
+    } catch {
+      return makeDisabledResult(undefined, undefined, "task-input-invalid");
+    }
+    if (
+      graceMs !== undefined &&
+      (!Number.isFinite(graceMs) || graceMs < 0)
+    ) {
+      return makeDisabledResult(taskId, undefined, "task-input-invalid");
+    }
+
+    const active = this.activeTasks.get(taskId);
+    if (active !== undefined && active.kind === "AI_CLI") {
+      active.requestStop(
+        Object.freeze({
+          cause: "INTERRUPTED" as const,
+          ...(graceMs === undefined ? {} : { graceMs }),
+          reason: "execution-authorization-denied" as const,
+        }),
+      );
+      return active.completion;
+    }
+    return makeDisabledResult(taskId, undefined, "task-not-running");
+  }
+
+  /** Naming alias for callers that receive a provider permission signal. */
+  handleProviderPermissionRevocation(
+    taskIdInput: unknown,
+    graceMs?: number,
+  ): Promise<TaskExecutionResult> {
+    return this.stopTaskForProviderPermissionRevocation(taskIdInput, graceMs);
+  }
+
   /** Return only opaque active Task identities for host diagnostics. */
   activeTaskIds(): readonly string[] {
     return Object.freeze([...this.activeTasks.keys()]);
@@ -899,25 +975,48 @@ export class TaskExecutionBoundary {
       return { ready: false, result: makeDisabledResult(undefined, undefined, "task-input-invalid") };
     }
 
-    if (parsed.kind === "AI_CLI" && this.providerPermissionGate !== undefined) {
+    let providerPermissionSnapshot: unknown;
+    if (parsed.kind === "AI_CLI") {
       try {
-        const gate: RunnerProviderPermissionGate = readProviderPermissionGate(
-          this.providerPermissionGate,
-        );
         if (!isPlainRecord(parsed.executionScope)) {
           throw new TypeError("provider-permission-input-invalid");
         }
-        gate.assertAllowed({
-          decision: readRequired(parsed.executionScope, "providerPermission"),
-          projectId: readRequired(parsed.executionScope, "projectId"),
-          runnerOwnerUserId: readRequired(
-            parsed.executionScope,
-            "runnerOwnerUserId",
-          ),
-          providerId: readRequired(parsed.executionScope, "providerId"),
-          adapterId: readRequired(parsed.executionScope, "adapterId"),
-          accountId: readRequired(parsed.executionScope, "accountId"),
-        });
+        providerPermissionSnapshot = readOptional(
+          parsed.executionScope,
+          "providerPermissionSnapshot",
+        );
+        if (
+          providerPermissionSnapshot === undefined &&
+          this.providerPermissionGate === undefined
+        ) {
+          // Preserve the C0 optional gate for existing callers. A C1
+          // snapshot, however, is never accepted without its gate.
+        } else {
+          const gate: RunnerProviderPermissionGate = readProviderPermissionGate(
+            this.providerPermissionGate,
+          );
+          const request = {
+            projectId: readRequired(parsed.executionScope, "projectId"),
+            runnerOwnerUserId: readRequired(
+              parsed.executionScope,
+              "runnerOwnerUserId",
+            ),
+            providerId: readRequired(parsed.executionScope, "providerId"),
+            adapterId: readRequired(parsed.executionScope, "adapterId"),
+            accountId: readRequired(parsed.executionScope, "accountId"),
+          };
+          if (providerPermissionSnapshot !== undefined) {
+            gate.assertPolicySnapshotAllowed({
+              snapshot: providerPermissionSnapshot,
+              ...request,
+            });
+          } else {
+            gate.assertAllowed({
+              decision: readRequired(parsed.executionScope, "providerPermission"),
+              ...request,
+            });
+          }
+        }
       } catch {
         return {
           ready: false,
@@ -1160,6 +1259,9 @@ export class TaskExecutionBoundary {
         osContext,
         executionScope: parsed.executionScope,
         executionSlotsQueue: this.executionSlotsQueue,
+        ...(providerPermissionSnapshot === undefined
+          ? {}
+          : { providerPermissionSnapshot }),
       },
     };
   }
@@ -1217,7 +1319,45 @@ export class TaskExecutionBoundary {
         "process-start-rejected",
       )),
     };
-    const completion = this.finishActiveTask(active, stopRequest);
+    let providerPermissionRevocation: Promise<StopRequest> | undefined;
+    if (
+      task.providerPermissionSnapshot !== undefined &&
+      this.providerPermissionRevocationMonitor !== undefined
+    ) {
+      try {
+        const monitor = readProviderPermissionRevocationMonitor(
+          this.providerPermissionRevocationMonitor,
+        );
+        if (monitor !== undefined) {
+          providerPermissionRevocation = Promise.resolve(
+            monitor.waitForRevocation(task.providerPermissionSnapshot),
+          ).then(
+            () =>
+              Object.freeze({
+                cause: "INTERRUPTED" as const,
+                reason: "execution-authorization-denied" as const,
+              }),
+            () =>
+              Object.freeze({
+                cause: "INTERRUPTED" as const,
+                reason: "execution-authorization-denied" as const,
+              }),
+          );
+        }
+      } catch {
+        providerPermissionRevocation = Promise.resolve(
+          Object.freeze({
+            cause: "INTERRUPTED" as const,
+            reason: "execution-authorization-denied" as const,
+          }),
+        );
+      }
+    }
+    const completion = this.finishActiveTask(
+      active,
+      stopRequest,
+      providerPermissionRevocation,
+    );
     active.completion = completion;
     this.activeTasks.set(task.taskId, active);
     return completion;
@@ -1226,6 +1366,7 @@ export class TaskExecutionBoundary {
   private async finishActiveTask(
     active: ActiveTask,
     stopRequest: Promise<StopRequest>,
+    providerPermissionRevocation?: Promise<StopRequest>,
   ): Promise<TaskExecutionResult> {
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1236,7 +1377,15 @@ export class TaskExecutionBoundary {
         timeoutTimer = setTimeout(() => resolveResult({ type: "stop", cause: "TIMED_OUT" }), active.resourceGate.policy.executionTimeoutMs);
       });
       const cancel = stopRequest.then((request) => ({ type: "stop" as const, request }));
-      const event = await Promise.race([completion, timeout, cancel]);
+      const providerRevocation = providerPermissionRevocation?.then((request) => ({
+        type: "stop" as const,
+        request,
+      }));
+      const event = await Promise.race(
+        providerRevocation === undefined
+          ? [completion, timeout, cancel]
+          : [completion, timeout, cancel, providerRevocation],
+      );
       if (event.type === "completed") {
         return await this.finishNaturalTask(active);
       }
@@ -1273,6 +1422,7 @@ export class TaskExecutionBoundary {
         cause,
         cause === "TIMED_OUT",
         stop,
+        "request" in event ? event.request.reason : undefined,
       );
     } catch {
       return makeStartedResult(

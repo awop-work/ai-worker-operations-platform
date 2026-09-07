@@ -111,6 +111,7 @@ model Project {
   baselineDraftHistory     BaselineDraftHistory[]    @relation("ProjectBaselineDraftHistory")
   analysisBindings         AnalysisBinding[]         @relation("ProjectAnalysisBindings")
   providerPermissions      ProjectProviderPermission[] @relation("ProjectProviderPermissions")
+  executionPolicySnapshots ExecutionPolicySnapshot[] @relation("ProjectExecutionPolicySnapshots")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -509,4 +510,32 @@ model RunnerProviderAccountPermission {
   @@unique([ownerUserId, providerId, accountId])
   @@index([ownerUserId, status])
   @@map("runner_provider_account_permissions")
+}
+
+/**
+ * Immutable, token-free policy material fixed for one Execution. The
+ * execution row itself lives in the task-workflow schema fragment; the
+ * composite project/execution key is enforced by the C1 migration so this
+ * model can remain in the ticket's schema write scope.
+ */
+model ExecutionPolicySnapshot {
+  executionPolicySnapshotId        String   @id @map("execution_policy_snapshot_id")
+  projectId                        String   @map("project_id")
+  executionId                      String   @map("execution_id")
+  runnerOwnerUserId                String   @map("runner_owner_user_id")
+  providerId                       String   @map("provider_id")
+  adapterId                        String   @map("adapter_id")
+  accountId                        String   @map("account_id")
+  projectProviderPermissionId      String   @map("project_provider_permission_id")
+  runnerProviderAccountPermissionId String   @map("runner_provider_account_permission_id")
+  policyVersion                    String   @map("policy_version")
+  projectPermissionVersion         Int      @map("project_permission_version")
+  runnerOwnerPermissionVersion     Int      @map("runner_owner_permission_version")
+  createdAt                        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation("ProjectExecutionPolicySnapshots", fields: [projectId], references: [projectId], onDelete: Restrict)
+
+  @@unique([projectId, executionId])
+  @@index([projectId, policyVersion])
+  @@map("execution_policy_snapshots")
 }

@@ -38,6 +38,7 @@ export const PROVIDER_PERMISSION_INPUT_INVALID_CODE =
   "PROVIDER_PERMISSION_INPUT_INVALID" as const;
 
 export type ProviderPermissionContractField =
+  | "outcome"
   | "projectId"
   | "runnerOwnerUserId"
   | "providerId"
@@ -52,7 +53,13 @@ export type ProviderPermissionContractField =
   | "authorizedAt"
   | "version"
   | "createdAt"
-  | "updatedAt";
+  | "updatedAt"
+  | "policyVersion"
+  | "policyVersionKey"
+  | "projectPermissionVersion"
+  | "runnerOwnerPermissionVersion"
+  | "snapshot"
+  | "reason";
 
 export class ProviderPermissionContractError extends Error {
   constructor(readonly field?: ProviderPermissionContractField) {
@@ -119,6 +126,108 @@ export type ProviderPermissionDenied = Readonly<{
 export type ProviderPermissionDecision =
   | ProviderPermissionAllowed
   | ProviderPermissionDenied;
+
+/**
+ * These outcomes are the finite Action Matrix results used after the C0
+ * permission pair has been evaluated. The server-side policy contract does
+ * not invent a new lifecycle: callers map these outcomes to the existing
+ * Execution, Lease, Claim, and Reservation boundaries.
+ */
+export const PROVIDER_PERMISSION_POLICY_OUTCOMES = [
+  "CONTINUE",
+  "STOP_WAITING",
+  "REAUTH_REQUIRED",
+  "CANCEL",
+  "REJECT_NO_SIDE_EFFECT",
+] as const;
+export type ProviderPermissionPolicyOutcome =
+  (typeof PROVIDER_PERMISSION_POLICY_OUTCOMES)[number];
+
+export const PROVIDER_PERMISSION_POLICY_INVALID_REASON =
+  "PROVIDER_PERMISSION_POLICY_INVALID" as const;
+export const PROVIDER_PERMISSION_POLICY_PROJECT_REVOKED_REASON =
+  "PROJECT_PROVIDER_PERMISSION_REVOKED" as const;
+export const PROVIDER_PERMISSION_POLICY_OWNER_REVOKED_REASON =
+  "RUNNER_OWNER_PROVIDER_PERMISSION_REVOKED" as const;
+export const PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH_REASON =
+  "PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH" as const;
+export const PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH_REASON =
+  "PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH" as const;
+
+export type ProviderPermissionPolicyStopReason =
+  | typeof PROVIDER_PERMISSION_POLICY_INVALID_REASON
+  | typeof PROVIDER_PERMISSION_POLICY_PROJECT_REVOKED_REASON
+  | typeof PROVIDER_PERMISSION_POLICY_OWNER_REVOKED_REASON
+  | typeof PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH_REASON
+  | typeof PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH_REASON;
+
+export type ProviderPermissionPolicyVersion = Readonly<{
+  projectPermissionVersion: number;
+  runnerOwnerPermissionVersion: number;
+}>;
+
+/**
+ * Immutable, token-free permission material fixed on an Execution before an
+ * AI CLI starts. `policyVersionKey` is a safe scalar for Audit metadata; the
+ * component versions remain separately queryable for deterministic checks.
+ */
+export type ProviderPermissionPolicySnapshot = Readonly<{
+  outcome: typeof PROVIDER_PERMISSION_ALLOWED_OUTCOME;
+  projectId: ProjectId;
+  runnerOwnerUserId: string;
+  providerId: string;
+  adapterId: string;
+  accountId: string;
+  projectProviderPermissionId: string;
+  runnerProviderAccountPermissionId: string;
+  policyVersion: ProviderPermissionPolicyVersion;
+  policyVersionKey: string;
+}>;
+
+export type ProviderPermissionPolicyStopEffects = Readonly<{
+  stopAiCli: true;
+  stopProviderSend: true;
+  invalidateExecution: true;
+  releaseLease: true;
+  retainClaim: true;
+  retainReservation: true;
+  autoResume: false;
+}>;
+
+export const PROVIDER_PERMISSION_POLICY_STOP_EFFECTS: ProviderPermissionPolicyStopEffects =
+  Object.freeze({
+    stopAiCli: true,
+    stopProviderSend: true,
+    invalidateExecution: true,
+    releaseLease: true,
+    retainClaim: true,
+    retainReservation: true,
+    autoResume: false,
+  });
+
+export type ProviderPermissionPolicyDecision =
+  | Readonly<{
+      outcome: "CONTINUE";
+      snapshot: ProviderPermissionPolicySnapshot;
+    }>
+  | Readonly<{
+      outcome: "STOP_WAITING";
+      reason: ProviderPermissionPolicyStopReason;
+      snapshot: ProviderPermissionPolicySnapshot;
+      effects: ProviderPermissionPolicyStopEffects;
+    }>
+  | Readonly<{
+      outcome: "REJECT_NO_SIDE_EFFECT";
+      reason:
+        | ProviderPermissionDeniedReason
+        | typeof PROVIDER_PERMISSION_POLICY_INVALID_REASON;
+    }>;
+
+export type ProviderPermissionPolicyRevalidationInput = Readonly<{
+  snapshot: unknown;
+  projectPermission: unknown;
+  runnerOwnerPermission: unknown;
+}>;
 
 const PROJECT_PERMISSION_RECORD_FIELDS = [
   "projectProviderPermissionId",
@@ -453,3 +562,300 @@ export const createProjectProviderAdapterPermissionRecord =
   parseProjectProviderPermissionRecord;
 export const createRunnerOwnerProviderAccountPermissionRecord =
   parseRunnerProviderAccountPermissionRecord;
+
+const POLICY_VERSION_FIELDS = [
+  "projectPermissionVersion",
+  "runnerOwnerPermissionVersion",
+] as const;
+
+const POLICY_SNAPSHOT_FIELDS = [
+  "outcome",
+  "projectId",
+  "runnerOwnerUserId",
+  "providerId",
+  "adapterId",
+  "accountId",
+  "projectProviderPermissionId",
+  "runnerProviderAccountPermissionId",
+  "policyVersion",
+  "policyVersionKey",
+] as const;
+
+const POLICY_REVALIDATION_FIELDS = [
+  "snapshot",
+  "projectPermission",
+  "runnerOwnerPermission",
+] as const;
+
+function parsePolicyVersion(value: unknown): ProviderPermissionPolicyVersion {
+  const record = parseRecordKeys(value, POLICY_VERSION_FIELDS);
+  return Object.freeze({
+    projectPermissionVersion: parseVersion(
+      readOwnValue(record, "projectPermissionVersion"),
+    ),
+    runnerOwnerPermissionVersion: parseVersion(
+      readOwnValue(record, "runnerOwnerPermissionVersion"),
+    ),
+  });
+}
+
+function makePolicyVersionKey(version: ProviderPermissionPolicyVersion): string {
+  return `project:${version.projectPermissionVersion};owner:${version.runnerOwnerPermissionVersion}`;
+}
+
+function parsePolicyVersionKey(value: unknown): string {
+  return parseIdentifier(value, "policyVersionKey");
+}
+
+export function parseProviderPermissionPolicySnapshot(
+  value: unknown,
+): ProviderPermissionPolicySnapshot {
+  const record = parseRecordKeys(value, POLICY_SNAPSHOT_FIELDS);
+  if (
+    readOwnValue(record, "outcome") !== PROVIDER_PERMISSION_ALLOWED_OUTCOME
+  ) {
+    return fail("outcome");
+  }
+
+  const policyVersion = parsePolicyVersion(
+    readOwnValue(record, "policyVersion"),
+  );
+  const policyVersionKey = parsePolicyVersionKey(
+    readOwnValue(record, "policyVersionKey"),
+  );
+  if (policyVersionKey !== makePolicyVersionKey(policyVersion)) {
+    return fail("policyVersionKey");
+  }
+
+  return Object.freeze({
+    outcome: PROVIDER_PERMISSION_ALLOWED_OUTCOME,
+    projectId: parseProjectId(readOwnValue(record, "projectId")),
+    runnerOwnerUserId: parseIdentifier(
+      readOwnValue(record, "runnerOwnerUserId"),
+      "runnerOwnerUserId",
+    ),
+    providerId: parseIdentifier(readOwnValue(record, "providerId"), "providerId"),
+    adapterId: parseIdentifier(readOwnValue(record, "adapterId"), "adapterId"),
+    accountId: parseIdentifier(readOwnValue(record, "accountId"), "accountId"),
+    projectProviderPermissionId: parseIdentifier(
+      readOwnValue(record, "projectProviderPermissionId"),
+      "projectProviderPermissionId",
+    ),
+    runnerProviderAccountPermissionId: parseIdentifier(
+      readOwnValue(record, "runnerProviderAccountPermissionId"),
+      "runnerProviderAccountPermissionId",
+    ),
+    policyVersion,
+    policyVersionKey,
+  });
+}
+
+function parsePermissionPairForPolicy(
+  value: unknown,
+): {
+  request: ReturnType<typeof parseEvaluationRequest>;
+  projectPermission: ProjectProviderPermissionRecord;
+  runnerOwnerPermission: RunnerProviderAccountPermissionRecord;
+} {
+  const request = parseEvaluationRequest(value);
+  let projectPermission: ProjectProviderPermissionRecord;
+  let runnerOwnerPermission: RunnerProviderAccountPermissionRecord;
+  try {
+    projectPermission = parseProjectProviderPermissionRecord(
+      request.projectPermission,
+    );
+    runnerOwnerPermission = parseRunnerProviderAccountPermissionRecord(
+      request.runnerOwnerPermission,
+    );
+  } catch {
+    return fail("projectPermission");
+  }
+  return { request, projectPermission, runnerOwnerPermission };
+}
+
+function buildPolicySnapshot(
+  request: ReturnType<typeof parseEvaluationRequest>,
+  projectPermission: ProjectProviderPermissionRecord,
+  runnerOwnerPermission: RunnerProviderAccountPermissionRecord,
+): ProviderPermissionPolicySnapshot {
+  const policyVersion = Object.freeze({
+    projectPermissionVersion: projectPermission.version,
+    runnerOwnerPermissionVersion: runnerOwnerPermission.version,
+  });
+  return Object.freeze({
+    outcome: PROVIDER_PERMISSION_ALLOWED_OUTCOME,
+    projectId: request.projectId,
+    runnerOwnerUserId: request.runnerOwnerUserId,
+    providerId: request.providerId,
+    adapterId: request.adapterId,
+    accountId: request.accountId,
+    projectProviderPermissionId:
+      projectPermission.projectProviderPermissionId,
+    runnerProviderAccountPermissionId:
+      runnerOwnerPermission.runnerProviderAccountPermissionId,
+    policyVersion,
+    policyVersionKey: makePolicyVersionKey(policyVersion),
+  });
+}
+
+function stopWaiting(
+  snapshot: ProviderPermissionPolicySnapshot,
+  reason: ProviderPermissionPolicyStopReason,
+): ProviderPermissionPolicyDecision {
+  return Object.freeze({
+    outcome: "STOP_WAITING" as const,
+    reason,
+    snapshot,
+    effects: PROVIDER_PERMISSION_POLICY_STOP_EFFECTS,
+  });
+}
+
+function rejectNoSideEffect(
+  reason:
+    | ProviderPermissionDeniedReason
+    | typeof PROVIDER_PERMISSION_POLICY_INVALID_REASON,
+): ProviderPermissionPolicyDecision {
+  return Object.freeze({
+    outcome: "REJECT_NO_SIDE_EFFECT" as const,
+    reason,
+  });
+}
+
+/**
+ * Convert the C0 two-record ALLOWED result into the immutable material that
+ * must be fixed on an Execution before any AI CLI side effect.
+ */
+export function createProviderPermissionPolicySnapshot(
+  value: ProviderPermissionEvaluationRequest,
+): ProviderPermissionPolicySnapshot {
+  const decision = evaluateProviderPermission(value);
+  if (decision.outcome !== PROVIDER_PERMISSION_ALLOWED_OUTCOME) {
+    return fail("outcome");
+  }
+  const pair = parsePermissionPairForPolicy(value);
+  return buildPolicySnapshot(
+    pair.request,
+    pair.projectPermission,
+    pair.runnerOwnerPermission,
+  );
+}
+
+/** Evaluate pre-start permission without changing the C0 ALLOWED/DENIED API. */
+export function evaluateProviderPermissionPolicy(
+  value: ProviderPermissionEvaluationRequest,
+): ProviderPermissionPolicyDecision {
+  try {
+    const decision = evaluateProviderPermission(value);
+    if (decision.outcome !== PROVIDER_PERMISSION_ALLOWED_OUTCOME) {
+      return rejectNoSideEffect(decision.reason);
+    }
+    const pair = parsePermissionPairForPolicy(value);
+    return Object.freeze({
+      outcome: "CONTINUE" as const,
+      snapshot: buildPolicySnapshot(
+        pair.request,
+        pair.projectPermission,
+        pair.runnerOwnerPermission,
+      ),
+    });
+  } catch {
+    return rejectNoSideEffect(PROVIDER_PERMISSION_POLICY_INVALID_REASON);
+  }
+}
+
+function compareSnapshotIdentity(
+  snapshot: ProviderPermissionPolicySnapshot,
+  projectPermission: ProjectProviderPermissionRecord,
+  runnerOwnerPermission: RunnerProviderAccountPermissionRecord,
+): ProviderPermissionPolicyStopReason | undefined {
+  if (
+    projectPermission.projectId !== snapshot.projectId ||
+    projectPermission.providerId !== snapshot.providerId ||
+    projectPermission.adapterId !== snapshot.adapterId ||
+    runnerOwnerPermission.ownerUserId !== snapshot.runnerOwnerUserId ||
+    runnerOwnerPermission.providerId !== snapshot.providerId ||
+    runnerOwnerPermission.accountId !== snapshot.accountId ||
+    projectPermission.projectProviderPermissionId !==
+      snapshot.projectProviderPermissionId ||
+    runnerOwnerPermission.runnerProviderAccountPermissionId !==
+      snapshot.runnerProviderAccountPermissionId
+  ) {
+    return PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH_REASON;
+  }
+  return undefined;
+}
+
+/**
+ * Revalidate the fixed snapshot against a freshly read pair. Revocation,
+ * missing/invalid state, identity drift, and version drift all fail closed to
+ * STOP_WAITING; an invalid snapshot itself is never converted to CONTINUE.
+ */
+export function revalidateProviderPermissionPolicy(
+  value: ProviderPermissionPolicyRevalidationInput,
+): ProviderPermissionPolicyDecision {
+  let snapshot: ProviderPermissionPolicySnapshot;
+  try {
+    const input = parseRecordKeys(value, POLICY_REVALIDATION_FIELDS);
+    snapshot = parseProviderPermissionPolicySnapshot(
+      readOwnValue(input, "snapshot"),
+    );
+  } catch {
+    return rejectNoSideEffect(PROVIDER_PERMISSION_POLICY_INVALID_REASON);
+  }
+
+  let projectPermission: ProjectProviderPermissionRecord;
+  let runnerOwnerPermission: RunnerProviderAccountPermissionRecord;
+  try {
+    const input = parseRecordKeys(value, POLICY_REVALIDATION_FIELDS);
+    projectPermission = parseProjectProviderPermissionRecord(
+      readOwnValue(input, "projectPermission"),
+    );
+    runnerOwnerPermission = parseRunnerProviderAccountPermissionRecord(
+      readOwnValue(input, "runnerOwnerPermission"),
+    );
+  } catch {
+    // An undefined or malformed current record is an ambiguous permission
+    // state. The Action Matrix requires STOP_WAITING and no new side effect.
+    return stopWaiting(snapshot, PROVIDER_PERMISSION_POLICY_INVALID_REASON);
+  }
+
+  const identityReason = compareSnapshotIdentity(
+    snapshot,
+    projectPermission,
+    runnerOwnerPermission,
+  );
+  if (identityReason !== undefined) return stopWaiting(snapshot, identityReason);
+  if (projectPermission.status !== PROVIDER_PERMISSION_ALLOWED_OUTCOME) {
+    return stopWaiting(
+      snapshot,
+      PROVIDER_PERMISSION_POLICY_PROJECT_REVOKED_REASON,
+    );
+  }
+  if (runnerOwnerPermission.status !== PROVIDER_PERMISSION_ALLOWED_OUTCOME) {
+    return stopWaiting(
+      snapshot,
+      PROVIDER_PERMISSION_POLICY_OWNER_REVOKED_REASON,
+    );
+  }
+
+  if (
+    projectPermission.version !==
+      snapshot.policyVersion.projectPermissionVersion ||
+    runnerOwnerPermission.version !==
+      snapshot.policyVersion.runnerOwnerPermissionVersion
+  ) {
+    return stopWaiting(
+      snapshot,
+      PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH_REASON,
+    );
+  }
+
+  return Object.freeze({ outcome: "CONTINUE" as const, snapshot });
+}
+
+export const createProviderPermissionSnapshot =
+  createProviderPermissionPolicySnapshot;
+export const evaluateProviderPermissionWithPolicy =
+  evaluateProviderPermissionPolicy;
+export const evaluateProviderPermissionRevocation =
+  revalidateProviderPermissionPolicy;

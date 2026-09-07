@@ -52,7 +52,8 @@ export type ProviderPermissionRepositoryField =
   | "adapterId"
   | "accountId"
   | "expectedVersion"
-  | "permissionVersion";
+  | "permissionVersion"
+  | "status";
 
 const ERROR_MESSAGES: Readonly<
   Record<ProviderPermissionRepositoryErrorCode, string>
@@ -123,6 +124,21 @@ export type ProviderPermissionPairReadInput = Readonly<{
   accountId: unknown;
 }>;
 
+export type ProjectProviderPermissionRevokeInput = Readonly<{
+  authorization: unknown;
+  providerId: unknown;
+  adapterId: unknown;
+  expectedVersion: unknown;
+}>;
+
+export type RunnerProviderAccountPermissionRevokeInput = Readonly<{
+  ownerUserId: unknown;
+  actorUserId: unknown;
+  providerId: unknown;
+  accountId: unknown;
+  expectedVersion: unknown;
+}>;
+
 export type ProviderPermissionPair = Readonly<{
   projectPermission: ProjectProviderPermissionRecord | null;
   runnerOwnerPermission: RunnerProviderAccountPermissionRecord | null;
@@ -154,6 +170,12 @@ export interface ProviderPermissionRepositoryPort
   ): Promise<ProjectProviderPermissionRecord>;
   authorizeRunnerOwner(
     input: RunnerProviderAccountPermissionAuthorizeInput,
+  ): Promise<RunnerProviderAccountPermissionRecord>;
+  revokeProject(
+    input: ProjectProviderPermissionRevokeInput,
+  ): Promise<ProjectProviderPermissionRecord>;
+  revokeRunnerOwner(
+    input: RunnerProviderAccountPermissionRevokeInput,
   ): Promise<RunnerProviderAccountPermissionRecord>;
 }
 
@@ -495,6 +517,19 @@ function prepareProjectAuthorizeInput(
   });
 }
 
+function prepareProjectRevokeInput(
+  value: unknown,
+): PreparedProjectAuthorize {
+  const input = readExactInput(value, PROJECT_AUTHORIZE_FIELDS, [
+    "expectedVersion",
+  ]);
+  const prepared = prepareProjectAuthorizeInput(input);
+  if (prepared.expectedVersion === undefined) {
+    return failInput("expectedVersion");
+  }
+  return prepared;
+}
+
 function prepareProjectReadInput(value: unknown): PreparedProjectRead {
   const input = readExactInput(value, PROJECT_READ_FIELDS);
   const projectContext = requireProjectContext(
@@ -544,6 +579,19 @@ function prepareRunnerOwnerInput(
     accountId: parseIdentifier(requiredField(input, "accountId"), "accountId"),
     expectedVersion: authorize ? parseOptionalVersion(input) : undefined,
   });
+}
+
+function prepareRunnerOwnerRevokeInput(
+  value: unknown,
+): PreparedRunnerOwner {
+  const input = readExactInput(value, OWNER_AUTHORIZE_FIELDS, [
+    "expectedVersion",
+  ]);
+  const prepared = prepareRunnerOwnerInput(input, true);
+  if (prepared.expectedVersion === undefined) {
+    return failInput("expectedVersion");
+  }
+  return prepared;
 }
 
 function preparePairReadInput(value: unknown): {
@@ -1046,6 +1094,153 @@ export class ProviderPermissionRepository
           if (
             updated === null ||
             updated.status !== "ALLOWED" ||
+            updated.version !== expectedVersion + 1
+          ) {
+            return failInvariant();
+          }
+          return updated;
+        },
+        SERIALIZABLE_TRANSACTION_OPTIONS,
+      );
+    } catch (error: unknown) {
+      return rethrowPersistenceError(error);
+    }
+  }
+
+  async revokeProject(
+    input: ProjectProviderPermissionRevokeInput,
+  ): Promise<ProjectProviderPermissionRecord> {
+    const prepared = prepareProjectRevokeInput(input);
+    const projectRead = toProjectReadInput(prepared);
+    const expectedVersion = prepared.expectedVersion;
+    if (expectedVersion === undefined) return failInput("expectedVersion");
+
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const current = await readProjectInTransaction(transaction, projectRead);
+          if (
+            current === null ||
+            current.status !== "ALLOWED" ||
+            current.version !== expectedVersion
+          ) {
+            return failConflict();
+          }
+
+          const updatedAt = validNow(this.now);
+          const guardResult = await updateWithExpectedVersion(
+            async (mutation) => {
+              const version = mutation.where.version;
+              const mutationUpdatedAt = mutation.data.updatedAt;
+              if (
+                typeof version !== "number" ||
+                !(mutationUpdatedAt instanceof Date)
+              ) {
+                return failInvariant();
+              }
+              return parseAffectedRows(
+                await transaction.projectProviderPermission.updateMany({
+                  where: {
+                    ...updateProjectInput(prepared, "ALLOWED"),
+                    version,
+                  },
+                  data: {
+                    status: "REVOKED",
+                    version: { increment: 1 },
+                    updatedAt: mutationUpdatedAt,
+                  },
+                }),
+              );
+            },
+            {
+              where: updateProjectInput(prepared, "ALLOWED"),
+              expectedVersion,
+              data: { status: "REVOKED" },
+              updatedAt,
+            },
+          );
+          if (guardResult.status === "rejected") return failConflict();
+
+          const updated = await readProjectInTransaction(transaction, projectRead);
+          if (
+            updated === null ||
+            updated.status !== "REVOKED" ||
+            updated.version !== expectedVersion + 1
+          ) {
+            return failInvariant();
+          }
+          return updated;
+        },
+        SERIALIZABLE_TRANSACTION_OPTIONS,
+      );
+    } catch (error: unknown) {
+      return rethrowPersistenceError(error);
+    }
+  }
+
+  async revokeRunnerOwner(
+    input: RunnerProviderAccountPermissionRevokeInput,
+  ): Promise<RunnerProviderAccountPermissionRecord> {
+    const prepared = prepareRunnerOwnerRevokeInput(input);
+    const expectedVersion = prepared.expectedVersion;
+    if (expectedVersion === undefined) return failInput("expectedVersion");
+
+    try {
+      return await this.client.$transaction(
+        async (transaction) => {
+          const current = await readRunnerOwnerInTransaction(
+            transaction,
+            prepared,
+          );
+          if (
+            current === null ||
+            current.status !== "ALLOWED" ||
+            current.version !== expectedVersion
+          ) {
+            return failConflict();
+          }
+
+          const updatedAt = validNow(this.now);
+          const guardResult = await updateWithExpectedVersion(
+            async (mutation) => {
+              const version = mutation.where.version;
+              const mutationUpdatedAt = mutation.data.updatedAt;
+              if (
+                typeof version !== "number" ||
+                !(mutationUpdatedAt instanceof Date)
+              ) {
+                return failInvariant();
+              }
+              return parseAffectedRows(
+                await transaction.runnerProviderAccountPermission.updateMany({
+                  where: {
+                    ...updateOwnerInput(prepared, "ALLOWED"),
+                    version,
+                  },
+                  data: {
+                    status: "REVOKED",
+                    version: { increment: 1 },
+                    updatedAt: mutationUpdatedAt,
+                  },
+                }),
+              );
+            },
+            {
+              where: updateOwnerInput(prepared, "ALLOWED"),
+              expectedVersion,
+              data: { status: "REVOKED" },
+              updatedAt,
+            },
+          );
+          if (guardResult.status === "rejected") return failConflict();
+
+          const updated = await readRunnerOwnerInTransaction(
+            transaction,
+            prepared,
+          );
+          if (
+            updated === null ||
+            updated.status !== "REVOKED" ||
             updated.version !== expectedVersion + 1
           ) {
             return failInvariant();
