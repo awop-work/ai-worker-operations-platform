@@ -155,7 +155,7 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 - AWOP-04-11のIntegration Evidence入力契約をW20より前に固定し、AWOP-08-07とAWOP-08-09を完了してからAWOP-04-11を閉じる
 - AWOP-04-11とAWOP-09-05のIntegration Confirmation契約を先に固定し、画面結合はW24で行う
 
-PR #91の2026-09-08再レビューで、R3のEligibility-first回帰をAWOP-06-03-R5、#90 R3 provenance未統合をAWOP-06-03-R6として起票した。両Ticketは依存、Gate、Write Scopeを確認して実装し、R5はsame-task／overlap DB Integration 10/10、R6は子Task Group DB Integration 7/7等を確認してDONE。さらにmain `40b8533`統合で発生したREADME／Prisma期待値等の競合解消をAWOP-06-03-R7として起票し、READY化した。親AWOP-06-03はR7とPR #91変更後HeadのRepository-wide CI確認までIN_PROGRESS。
+PR #91の2026-09-08再レビューで、R3のEligibility-first回帰をAWOP-06-03-R5、#90 R3 provenance未統合をAWOP-06-03-R6として起票した。両Ticketは依存、Gate、Write Scopeを確認して実装し、R5はsame-task／overlap DB Integration 10/10、R6は子Task Group DB Integration 7/7等を確認してDONE。さらにmain `40b8533`統合で発生したREADME／Prisma期待値等の競合解消を[AWOP-06-03-R7](./06-task-assignment/tickets/AWOP-06-03-R7-pr91-main-conflict-resolution.md)として起票し、`42c2130`（`b6c8321`と`40b8533`の2親）を作成してforceなしでPush済み、completed Reportを収集してDONEへ受入した。親AWOP-06-03はPR #91変更後HeadのRepository-wide CI確認までIN_PROGRESS。
 
 ## 再実行
 

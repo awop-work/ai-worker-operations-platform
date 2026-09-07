@@ -1,6 +1,6 @@
 # AWOP-06-03-R7: PR #91 最新main統合コンフリクト解消
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（PR統合追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PR統合Conflict Follow-up
@@ -48,24 +48,32 @@ PR #90統合後の最新`main`をPR #91のGroup Branchへ通常のmergeで取り
 
 ## 対象
 
-- [ ] 最新`main`をGroup Branchへmergeし、unmerged pathとconflict markerを残さない
-- [ ] Area READMEと`EXECUTION_ORDER.md`に#90のR3／R4と#91のR5／R6を併記し、正式Ticket状態と矛盾させない
-- [ ] `AWOP-06-04.md`は#90の子Ticket／Summaryを保持し、親状態は変更後PR CI待ちの正本判断を壊さない
-- [ ] Prisma baseline／table-definitionはArtifact 20〜22、Task Assignee 23、Replay 24のcombined履歴とfixture／table shapeを同時に保持する
-- [ ] R5／R6のSource・Test・Acceptance Evidenceがmergeで欠落しない
+- [x] 最新`main`をGroup Branchへmergeし、unmerged pathとconflict markerを残さない
+- [x] Area READMEと`EXECUTION_ORDER.md`に#90のR3／R4と#91のR5／R6を併記し、正式Ticket状態と矛盾させない
+- [x] `AWOP-06-04.md`は#90の子Ticket／Summaryを保持し、親状態は変更後PR CI待ちの正本判断を壊さない
+- [x] Prisma baseline／table-definitionはArtifact 20〜22、Task Assignee 23、Replay 24のcombined履歴とfixture／table shapeを同時に保持する
+- [x] R5／R6のSource・Test・Acceptance Evidenceがmergeで欠落しない
 
 ## 受け入れ条件
 
-- [ ] `git status`にunmerged pathがなく、conflict marker検索が0件である
-- [ ] #90のR3／R4追加Ticket、Summary、README／親Ticket行、Prisma期待値を保持する
-- [ ] #91のR5／R6 Ticket、Summary、README／親Ticket行、Eligibility／provenance修正を保持する
-- [ ] 対象Prisma Integration、既存R5／R6の局所Unit、Typecheck、ESLint、`git diff --check`が成功する
-- [ ] merge commitをGroup BranchへPushし、PR #91 headがそのmerge commitになる（Force pushなし）
+- [x] `git status`にunmerged pathがなく、conflict marker検索が0件である
+- [x] #90のR3／R4追加Ticket、Summary、README／親Ticket行、Prisma期待値を保持する
+- [x] #91のR5／R6 Ticket、Summary、README／親Ticket行、Eligibility／provenance修正を保持する
+- [x] 対象Prisma Integration、既存R5／R6の局所Unit、Typecheck、ESLint、`git diff --check`が成功する
+- [x] merge commitをGroup BranchへPushし、PR #91 headがそのmerge commitになる（Force pushなし）
 
 ## 検証
 
-- [ ] `git diff --check`、conflict marker／unmerged path確認
-- [ ] `tests/integration/prisma-baseline.test.ts`、`tests/integration/prisma-table-definitions.test.ts`（Fresh DBまたはDB-disabled境界）
-- [ ] R5 same-task／overlap局所Integration、R6 child-task Group局所Integration
-- [ ] 変更対象Typecheck、ESLint
+- [x] `git diff --check`、conflict marker／unmerged path確認
+- [x] `tests/integration/prisma-baseline.test.ts`、`tests/integration/prisma-table-definitions.test.ts`（Fresh DBまたはDB-disabled境界）
+- [x] R5 same-task／overlap局所Integration、R6 child-task Group局所Integration
+- [x] 変更対象Typecheck、ESLint
 - [ ] 変更後PR #91 CI（Lint／Typecheck／Unit Test／Build）
+
+## Coordinator受入Evidence（2026-09-08）
+
+- Worker `worker-1 / attempt-01`（partial）と`attempt-02`（completed）のReportを収集し、実差分がWrite Scope内であること、unmerged pathとconflict markerがないことを確認した。
+- `42c2130`を通常の2親マージコミットとして作成し、親 `b6c8321`（PR #91変更前Head）と `40b8533`（最新main）を保持した。対象ブランチへforceなしでPushし、PR #91 headを`42c2130`へ更新した。
+- #90 R3／R4のTicket・SummaryとREADME／親Ticket行、#91 R5／R6のTicket・Summary、Eligibility／provenance修正を保持した。Prisma table-definitionはArtifact 20〜22、Task Assignee 23、Replay 24、`artifact_cleanup_recovery`を併記し、baselineのReplay snapshot検証を保持した。
+- Fresh `awop_test`でPrisma baseline／table-definition 9/9、R5 same-task 8/8、R5 overlap 2/2、R6 child-task Group 7/7が成功した。repository-maintenance build、Worker報告のspikes Typecheck／対象ESLint、`git diff --check`も成功した。
+- 変更後PR #91のRepository-wide CIは親TicketのPR Gateへ委譲し、R7固有の未解決事項はない。
