@@ -48,6 +48,8 @@ model User {
   baselineDraftsConfirmed             BaselineDraft[]           @relation("BaselineDraftConfirmer")
   baselineDraftHistory                BaselineDraftHistory[]    @relation("BaselineDraftHistoryActor")
   analysisBindingsForAnalyst          AnalysisBinding[]         @relation("AnalysisBindingAnalyst")
+  projectProviderPermissionsAuthorized ProjectProviderPermission[] @relation("ProjectProviderPermissionAuthorizer")
+  runnerProviderAccountPermissions     RunnerProviderAccountPermission[] @relation("RunnerProviderAccountPermissionOwner")
 
   @@map("users")
 }
@@ -108,6 +110,7 @@ model Project {
   baselineDrafts           BaselineDraft[]           @relation("ProjectBaselineDrafts")
   baselineDraftHistory     BaselineDraftHistory[]    @relation("ProjectBaselineDraftHistory")
   analysisBindings         AnalysisBinding[]         @relation("ProjectAnalysisBindings")
+  providerPermissions      ProjectProviderPermission[] @relation("ProjectProviderPermissions")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -468,4 +471,42 @@ model BaselineDraftHistory {
   @@unique([projectId, baselineDraftHistoryId])
   @@index([projectId, baselineDraftId, draftVersion])
   @@map("baseline_draft_history")
+}
+
+model ProjectProviderPermission {
+  projectProviderPermissionId String   @id @map("project_provider_permission_id")
+  projectId                  String   @map("project_id")
+  providerId                 String   @map("provider_id")
+  adapterId                  String   @map("adapter_id")
+  status                     String
+  authorizedByUserId         String   @map("authorized_by_user_id")
+  authorizedAt               DateTime @map("authorized_at") @db.Timestamptz(3)
+  version                    Int      @default(0)
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project       Project @relation("ProjectProviderPermissions", fields: [projectId], references: [projectId], onDelete: Cascade)
+  authorizedBy  User    @relation("ProjectProviderPermissionAuthorizer", fields: [authorizedByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, providerId, adapterId])
+  @@index([projectId, status])
+  @@map("project_provider_permissions")
+}
+
+model RunnerProviderAccountPermission {
+  runnerProviderAccountPermissionId String   @id @map("runner_provider_account_permission_id")
+  ownerUserId                        String   @map("owner_user_id")
+  providerId                         String   @map("provider_id")
+  accountId                          String   @map("account_id")
+  status                             String
+  authorizedAt                       DateTime @map("authorized_at") @db.Timestamptz(3)
+  version                            Int      @default(0)
+  createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner User @relation("RunnerProviderAccountPermissionOwner", fields: [ownerUserId], references: [userId], onDelete: Cascade)
+
+  @@unique([ownerUserId, providerId, accountId])
+  @@index([ownerUserId, status])
+  @@map("runner_provider_account_permissions")
 }

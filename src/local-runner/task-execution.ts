@@ -35,6 +35,7 @@ import {
   assertTaskWorktreeExecutionBoundary,
   TaskWorktreeLifecycleError,
 } from "./task-worktree-lifecycle.js";
+import type { RunnerProviderPermissionGate } from "./provider-permission.js";
 
 /** The only two kinds of task that may cross the Runner execution boundary. */
 export const TASK_EXECUTION_KINDS = [
@@ -158,6 +159,8 @@ export type TaskExecutionBoundaryOptions = Readonly<{
   ownerPolicyResolver?: unknown;
   runnerAvailability?: unknown;
   executionSlotsQueue?: unknown;
+  /** Optional server-decision gate for AI CLI starts. */
+  providerPermissionGate?: unknown;
 }>;
 
 export type TaskExecutionStopSummary = Readonly<{
@@ -356,6 +359,19 @@ function readOptional(
     throw new TypeError("task-input-invalid");
   }
   return descriptor.value;
+}
+
+function readProviderPermissionGate(
+  value: unknown,
+): RunnerProviderPermissionGate {
+  if (
+    !isRecord(value) ||
+    typeof value.assertAllowed !== "function" ||
+    typeof value.check !== "function"
+  ) {
+    throw new TypeError("provider-permission-gate-unavailable");
+  }
+  return value as RunnerProviderPermissionGate;
 }
 
 function parseTaskKind(value: unknown): TaskExecutionKind {
@@ -752,6 +768,7 @@ export class TaskExecutionBoundary {
   private readonly ownerPolicyResolver: unknown;
   private readonly runnerAvailability: unknown;
   private readonly executionSlotsQueue: unknown;
+  private readonly providerPermissionGate: unknown;
   private readonly activeTasks = new Map<string, ActiveTask>();
   private readonly pendingTasks = new Map<string, PendingTask>();
 
@@ -763,6 +780,7 @@ export class TaskExecutionBoundary {
       this.ownerPolicyResolver = options.ownerPolicyResolver;
       this.runnerAvailability = options.runnerAvailability;
       this.executionSlotsQueue = options.executionSlotsQueue;
+      this.providerPermissionGate = options.providerPermissionGate;
     } else {
       this.resourceGate = undefined;
       this.osBoundary = undefined;
@@ -770,6 +788,7 @@ export class TaskExecutionBoundary {
       this.ownerPolicyResolver = undefined;
       this.runnerAvailability = undefined;
       this.executionSlotsQueue = undefined;
+      this.providerPermissionGate = undefined;
     }
   }
 
@@ -878,6 +897,37 @@ export class TaskExecutionBoundary {
       parsed = parseTaskInput(input);
     } catch {
       return { ready: false, result: makeDisabledResult(undefined, undefined, "task-input-invalid") };
+    }
+
+    if (parsed.kind === "AI_CLI" && this.providerPermissionGate !== undefined) {
+      try {
+        const gate: RunnerProviderPermissionGate = readProviderPermissionGate(
+          this.providerPermissionGate,
+        );
+        if (!isPlainRecord(parsed.executionScope)) {
+          throw new TypeError("provider-permission-input-invalid");
+        }
+        gate.assertAllowed({
+          decision: readRequired(parsed.executionScope, "providerPermission"),
+          projectId: readRequired(parsed.executionScope, "projectId"),
+          runnerOwnerUserId: readRequired(
+            parsed.executionScope,
+            "runnerOwnerUserId",
+          ),
+          providerId: readRequired(parsed.executionScope, "providerId"),
+          adapterId: readRequired(parsed.executionScope, "adapterId"),
+          accountId: readRequired(parsed.executionScope, "accountId"),
+        });
+      } catch {
+        return {
+          ready: false,
+          result: makeDisabledResult(
+            parsed.taskId,
+            parsed.kind,
+            "execution-authorization-denied",
+          ),
+        };
+      }
     }
 
     try {
