@@ -264,6 +264,7 @@ test(
         "00000000000021_awop_09_08_artifact_cleanup_recovery",
         "00000000000022_awop_09_08_artifact_staging_ownership",
         "00000000000023_awop_06_04_task_assignee",
+        "00000000000024_awop_06_03_operation_replay_snapshot",
       ],
     );
 
@@ -358,6 +359,35 @@ test(
       taskForeignKeyNames.has("tasks_project_id_assignee_user_id_fkey"),
       true,
     );
+
+    const replaySnapshotColumns = await query<{
+      column_name: string;
+      is_nullable: string;
+      data_type: string;
+    }>(
+      prisma,
+      `
+        SELECT column_name, is_nullable, data_type
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'command_outbox'
+          AND column_name IN (
+            'expected_task_version',
+            'expected_queue_version',
+            'result_task_version',
+            'result_queue_version',
+            'result_lease_expires_at'
+          )
+        ORDER BY column_name
+      `,
+    );
+    assert.deepEqual(replaySnapshotColumns, [
+      { column_name: "expected_queue_version", is_nullable: "YES", data_type: "integer" },
+      { column_name: "expected_task_version", is_nullable: "YES", data_type: "integer" },
+      { column_name: "result_lease_expires_at", is_nullable: "YES", data_type: "timestamp with time zone" },
+      { column_name: "result_queue_version", is_nullable: "YES", data_type: "integer" },
+      { column_name: "result_task_version", is_nullable: "YES", data_type: "integer" },
+    ]);
 
     const [partialIndexCount] = await query<{ count: number }>(
       prisma,
