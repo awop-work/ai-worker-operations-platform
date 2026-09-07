@@ -1,6 +1,6 @@
 # AWOP-09-06-R4: PR #93 current main Typecheck／Unit Test整合
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 15.4、`requirements/10-deployment-and-quality.md` 18.1

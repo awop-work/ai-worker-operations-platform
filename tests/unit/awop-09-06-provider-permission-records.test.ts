@@ -3,6 +3,11 @@ import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
 
 import { parseProjectId } from "@/src/shared/contracts.js";
+import {
+  validateProviderPermissionAuditAppendInput,
+  type ProviderPermissionAuditAppendInput,
+  type ProviderPermissionAuditAppendPort,
+} from "@/src/control-server/audit/audit-event-contract.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
   evaluateProviderPermission,
@@ -45,6 +50,19 @@ const ACCOUNT_ID = "account-runner-owner";
 const OTHER_ACCOUNT_ID = "account-other";
 const FIXED_TIME = new Date("2026-09-07T00:00:00.000Z");
 
+class RecordingAuditPort implements ProviderPermissionAuditAppendPort {
+  readonly events: ProviderPermissionAuditAppendInput[] = [];
+
+  async appendProviderPermission(
+    _transaction: never,
+    input: ProviderPermissionAuditAppendInput,
+  ) {
+    validateProviderPermissionAuditAppendInput(input);
+    this.events.push(input);
+    return {} as never;
+  }
+}
+
 function projectPermission(
   overrides: Partial<ProjectProviderPermissionRecord> = {},
 ): ProjectProviderPermissionRecord {
@@ -68,6 +86,7 @@ function ownerPermission(
 ): RunnerProviderAccountPermissionRecord {
   return Object.freeze({
     runnerProviderAccountPermissionId: "owner-permission-1",
+    projectId: parseProjectId(PROJECT_ID),
     ownerUserId: OWNER_ID,
     providerId: PROVIDER_ID,
     accountId: ACCOUNT_ID,
@@ -285,11 +304,12 @@ function projectRowKey(
 }
 
 function ownerRowKey(
+  projectId: string,
   ownerUserId: string,
   providerId: string,
   accountId: string,
 ): string {
-  return `${ownerUserId}\u0000${providerId}\u0000${accountId}`;
+  return `${projectId}\u0000${ownerUserId}\u0000${providerId}\u0000${accountId}`;
 }
 
 function copyRow(row: PermissionMemoryRow): PermissionMemoryRow {
@@ -373,16 +393,22 @@ class MemoryProviderPermissionClient {
     findUnique: async (input: unknown): Promise<unknown> => {
       const args = input as {
         where: {
-          ownerUserId_providerId_accountId: {
+          projectId_ownerUserId_providerId_accountId: {
+            projectId: string;
             ownerUserId: string;
             providerId: string;
             accountId: string;
           };
         };
       };
-      const key = args.where.ownerUserId_providerId_accountId;
+      const key = args.where.projectId_ownerUserId_providerId_accountId;
       const row = this.ownerRows.get(
-        ownerRowKey(key.ownerUserId, key.providerId, key.accountId),
+        ownerRowKey(
+          key.projectId,
+          key.ownerUserId,
+          key.providerId,
+          key.accountId,
+        ),
       );
       return row === undefined ? null : copyRow(row);
     },
@@ -390,6 +416,7 @@ class MemoryProviderPermissionClient {
       const args = input as { data: PermissionMemoryRow };
       const row = copyRow(args.data);
       const key = ownerRowKey(
+        String(row.projectId),
         String(row.ownerUserId),
         String(row.providerId),
         String(row.accountId),
@@ -406,6 +433,7 @@ class MemoryProviderPermissionClient {
         data: PermissionMemoryRow;
       };
       const key = ownerRowKey(
+        String(args.where.projectId),
         String(args.where.ownerUserId),
         String(args.where.providerId),
         String(args.where.accountId),
@@ -451,10 +479,12 @@ function projectAuthorization(projectContext: unknown): Record<string, unknown> 
 
 test("repository persists Project and Runner Owner permissions with scoped reads and version guards", async () => {
   const database = new MemoryProviderPermissionClient();
+  const audit = new RecordingAuditPort();
   let id = 0;
   const repository = new ProviderPermissionRepository({
     client: database.client,
     permissionIdFactory: () => `permission-${++id}`,
+    auditAppendPort: audit,
     now: () => new Date(FIXED_TIME),
   });
   const projectContext = createProjectContext(PROJECT_ID);
@@ -469,6 +499,7 @@ test("repository persists Project and Runner Owner permissions with scoped reads
   assert.equal("token" in project, false);
 
   const owner = await repository.authorizeRunnerOwner({
+    projectContext,
     ownerUserId: OWNER_ID,
     actorUserId: OWNER_ID,
     providerId: PROVIDER_ID,
@@ -490,6 +521,7 @@ test("repository persists Project and Runner Owner permissions with scoped reads
   assert.equal(pair.runnerOwnerPermission?.ownerUserId, OWNER_ID);
 
   const updated = await repository.authorizeRunnerOwner({
+    projectContext,
     ownerUserId: OWNER_ID,
     actorUserId: OWNER_ID,
     providerId: PROVIDER_ID,
@@ -500,6 +532,7 @@ test("repository persists Project and Runner Owner permissions with scoped reads
 
   await assert.rejects(
     repository.authorizeRunnerOwner({
+      projectContext,
       ownerUserId: OWNER_ID,
       actorUserId: OWNER_ID,
       providerId: PROVIDER_ID,
@@ -514,6 +547,7 @@ test("repository persists Project and Runner Owner permissions with scoped reads
 
   await assert.rejects(
     repository.authorizeRunnerOwner({
+      projectContext,
       ownerUserId: OWNER_ID,
       actorUserId: OTHER_OWNER_ID,
       providerId: PROVIDER_ID,

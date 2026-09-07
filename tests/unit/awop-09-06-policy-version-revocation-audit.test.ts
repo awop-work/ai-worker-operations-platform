@@ -21,6 +21,8 @@ import {
   AuditEventContractError,
   AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE,
   validateProviderPermissionAuditAppendInput,
+  type ProviderPermissionAuditAppendInput,
+  type ProviderPermissionAuditAppendPort,
 } from "@/src/control-server/audit/audit-event-contract.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
@@ -34,6 +36,19 @@ const PROVIDER_ID = "provider-codex";
 const ADAPTER_ID = "adapter-codex-cli";
 const ACCOUNT_ID = "account-local-runner";
 const FIXED_TIME = "2026-09-07T00:00:00.000Z";
+
+class RecordingAuditPort implements ProviderPermissionAuditAppendPort {
+  readonly events: ProviderPermissionAuditAppendInput[] = [];
+
+  async appendProviderPermission(
+    _transaction: never,
+    input: ProviderPermissionAuditAppendInput,
+  ) {
+    validateProviderPermissionAuditAppendInput(input);
+    this.events.push(input);
+    return {} as never;
+  }
+}
 
 function permissionRequest(
   overrides: Partial<ProviderPermissionEvaluationRequest> = {},
@@ -52,6 +67,7 @@ function permissionRequest(
   };
   const runnerOwnerPermission = {
     runnerProviderAccountPermissionId: "owner-permission-c1",
+    projectId: PROJECT_ID,
     ownerUserId: OWNER_ID,
     providerId: PROVIDER_ID,
     accountId: ACCOUNT_ID,
@@ -293,16 +309,23 @@ class MemoryPermissionClient {
 
   private readonly ownerDelegate = {
     findUnique: async (input: unknown): Promise<unknown> => {
-      const key = (input as { where: { ownerUserId_providerId_accountId: PermissionRow } })
-        .where.ownerUserId_providerId_accountId;
+      const key = (input as {
+        where: { projectId_ownerUserId_providerId_accountId: PermissionRow };
+      }).where.projectId_ownerUserId_providerId_accountId;
       const row = this.ownerRows.get(
-        rowKey(String(key.ownerUserId), String(key.providerId), String(key.accountId)),
+        rowKey(
+          String(key.projectId),
+          String(key.ownerUserId),
+          String(key.providerId),
+          String(key.accountId),
+        ),
       );
       return row === undefined ? null : cloneRow(row);
     },
     create: async (input: unknown): Promise<unknown> => {
       const row = cloneRow((input as { data: PermissionRow }).data);
       const key = rowKey(
+        String(row.projectId),
         String(row.ownerUserId),
         String(row.providerId),
         String(row.accountId),
@@ -313,6 +336,7 @@ class MemoryPermissionClient {
     updateMany: async (input: unknown): Promise<unknown> => {
       const args = input as { where: PermissionRow; data: PermissionRow };
       const key = rowKey(
+        String(args.where.projectId),
         String(args.where.ownerUserId),
         String(args.where.providerId),
         String(args.where.accountId),
@@ -335,12 +359,14 @@ class MemoryPermissionClient {
 
 test("Project and Runner Owner revocation use expected Version and re-read REVOKED state", async () => {
   const database = new MemoryPermissionClient();
+  const audit = new RecordingAuditPort();
   const repository = new ProviderPermissionRepository({
     client: database.client,
     permissionIdFactory: (() => {
       let counter = 0;
       return () => `permission-c1-${++counter}`;
     })(),
+    auditAppendPort: audit,
     now: () => new Date(FIXED_TIME),
   });
   const projectContext = createProjectContext(PROJECT_ID);
@@ -359,6 +385,7 @@ test("Project and Runner Owner revocation use expected Version and re-read REVOK
     adapterId: ADAPTER_ID,
   });
   await repository.authorizeRunnerOwner({
+    projectContext,
     ownerUserId: OWNER_ID,
     actorUserId: OWNER_ID,
     providerId: PROVIDER_ID,
@@ -372,6 +399,7 @@ test("Project and Runner Owner revocation use expected Version and re-read REVOK
     expectedVersion: 0,
   });
   const owner = await repository.revokeRunnerOwner({
+    projectContext,
     ownerUserId: OWNER_ID,
     actorUserId: OWNER_ID,
     providerId: PROVIDER_ID,
@@ -417,9 +445,11 @@ class MemorySnapshotClient {
 
 test("Execution policy snapshot persistence is immutable and traceable", async () => {
   const memory = new MemorySnapshotClient();
+  const audit = new RecordingAuditPort();
   const repository = new ExecutionPolicySnapshotRepository({
     client: memory.client,
     snapshotIdFactory: () => "execution-policy-snapshot-c1",
+    auditAppendPort: audit,
     now: () => new Date(FIXED_TIME),
   });
   const projectContext = createProjectContext(PROJECT_ID);
