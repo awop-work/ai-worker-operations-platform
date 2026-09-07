@@ -1,6 +1,6 @@
 # AWOP-06-03-R1: PR #91 Eligibility snapshot鮮度修正
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：3人日（レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
