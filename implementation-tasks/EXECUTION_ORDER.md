@@ -34,16 +34,17 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-07）
 
-正式Ticket 478件：`DONE` 284／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 180（TODO 180）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 481件：`DONE` 288／`IN_PROGRESS` 6／`READY` 3／`BACKLOG` 176（TODO 176）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-09`：`DONE`。C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。3子TicketのUnit／Integration、Runner／Spikes typecheck、対象Lint、差分検査と親Acceptance Criteriaを突合して受入した。
+- `AWOP-09-09`：`IN_PROGRESS`。C0／C1／C2は受入済みだが、PR #94レビューでPEM伏字、手動／自動Artifact送信へのScanner Composition、同一Artifact直列化の不足を確認した。Write Scopeが重ならないR1〜R3を`READY`で追補し、全追補と変更後PR CIを確認するまで親Acceptanceを保留する。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
+- W9追補：`AWOP-09-09-R1`（PEM伏字）、`R2`（手動／自動送信入口Composition）、`R3`（同一Artifact直列化）を、非重複Write Scopeと成立済み依存を確認して`READY`で追加した。
 
 
 
