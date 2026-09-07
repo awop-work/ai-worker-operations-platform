@@ -1,6 +1,6 @@
 # AWOP-06-04-R3: PR #90 不正ProjectContextのAssignee provenance修正
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（再レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PR再レビュー修正Follow-up
@@ -43,19 +43,26 @@ Schema／Migration、単一Task Claim Transaction、Eligibility条件、公開AP
 
 ## 対象
 
-- [ ] actorUserIdが妥当でも`projectContext`が壊れた子Taskは`CHILD_TASK_RECEIPT_INVALID_INPUT`かつ`assigneeUserId: null`で拒否する
-- [ ] 不正ProjectContext経路のUnit／DB Integration回帰を追加し、requesterをcurrent Assigneeとして返さないことを固定する
-- [ ] 既存のvalid cross-project、未割当、mismatch、後続失敗のAssignee provenanceを維持する
+- [x] actorUserIdが妥当でも`projectContext`が壊れた子Taskは`CHILD_TASK_RECEIPT_INVALID_INPUT`かつ`assigneeUserId: null`で拒否する
+- [x] 不正ProjectContext経路のUnit／DB Integration回帰を追加し、requesterをcurrent Assigneeとして返さないことを固定する
+- [x] 既存のvalid cross-project、未割当、mismatch、後続失敗のAssignee provenanceを維持する
 
 ## 受け入れ条件
 
-- [ ] `requireProjectContext`失敗時にrequesterが`ChildTaskReceiptRejected.assigneeUserId`へ残らない
-- [ ] 不正ProjectContextを含む子Taskが他の有効な兄弟Taskの成功と独立してrollbackされる
-- [ ] 変更がWrite Scope内で、対象Unit／Integration、Typecheck、ESLint、`git diff --check`が成功する
+- [x] `requireProjectContext`失敗時にrequesterが`ChildTaskReceiptRejected.assigneeUserId`へ残らない
+- [x] 不正ProjectContextを含む子Taskが他の有効な兄弟Taskの成功と独立してrollbackされる
+- [x] 変更がWrite Scope内で、対象Unit／Integration、Typecheck、ESLint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] 不正ProjectContextのUnit Test
-- [ ] 子Task受領Integration Test（DB有効時）
-- [ ] 変更対象Typecheck、ESLint
-- [ ] `git diff --check`
+- [x] 不正ProjectContextのUnit Test（12 passed、0 failed）
+- [x] 子Task受領Integration Test（DB有効時、7 passed、0 failed）
+- [x] 変更対象Typecheck、ESLint
+- [x] `git diff --check`
+
+## Coordinator Acceptance Evidence（2026-09-07）
+
+- `JITI_TSCONFIG_PATHS=true node --import ./node_modules/jiti/lib/jiti-register.mjs --test tests/unit/awop-06-04-child-task-receipt-transaction.test.ts`: 12 passed、0 failed。
+- `RUN_DATABASE_INTEGRATION=1 JITI_TSCONFIG_PATHS=true ... --test tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`: 7 passed、0 failed。
+- Worker Summaryのisolated typecheck、対象ESLint、`git diff --check`成功を確認。`npm run typecheck:spikes`の失敗は変更外Artifact／生成Client不整合であり本Ticket Scope外。
+- 実差分はSource 1、Unit 1、Integration 1、Summary 1のWrite Scope内。

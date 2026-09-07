@@ -903,3 +903,81 @@ test("rejects a child with a different project context without touching its sibl
   assert.equal(harness.state.claims.length, 1);
   assert.equal(harness.state.claims[0]?.taskId, taskB);
 });
+
+test("returns no assignee for a malformed project context without touching its sibling", async () => {
+  const taskA = "task-06-04-invalid-context-a";
+  const taskB = "task-06-04-invalid-context-b";
+  const userA = "user-06-04-invalid-context-a";
+  const userB = "user-06-04-invalid-context-b";
+  const projectionA = eligibility(
+    taskA,
+    userA,
+    "runner-06-04-invalid-context-a",
+    "session-06-04-invalid-context-a",
+  );
+  const projectionB = eligibility(
+    taskB,
+    userB,
+    "runner-06-04-invalid-context-b",
+    "session-06-04-invalid-context-b",
+  );
+  const harness = createHarness([taskA, taskB], {
+    assigneeUserIds: new Map([
+      [taskA, userA],
+      [taskB, userB],
+    ]),
+  });
+  const result = await receiveTaskGroupChildrenInTransaction(
+    harness.client,
+    {
+      projectContext: createProjectContext(PROJECT_ID),
+      taskGroupId: GROUP_ID,
+      children: [
+        childInput(
+          taskA,
+          userA,
+          "invalid-context-a",
+          "session-06-04-invalid-context-a",
+          "invalid-context-a",
+          projectionA,
+          { projectContext: { projectId: PROJECT_ID } },
+        ),
+        childInput(
+          taskB,
+          userB,
+          "invalid-context-b",
+          "session-06-04-invalid-context-b",
+          "invalid-context-b",
+          projectionB,
+        ),
+      ],
+    },
+    optionsFor(
+      new Map([
+        [taskA, projectionA],
+        [taskB, projectionB],
+      ]),
+    ),
+  );
+
+  assert.deepEqual(result.children.map((child) => child.outcome), [
+    "REJECTED",
+    "RECEIVED",
+  ]);
+  const rejected = result.children[0];
+  assert.equal(rejected?.outcome, "REJECTED");
+  if (rejected?.outcome === "REJECTED") {
+    assert.equal(rejected.code, CHILD_TASK_RECEIPT_INVALID_INPUT_CODE);
+    assert.equal(rejected.assigneeUserId, null);
+    assert.equal(rejected.rolledBack, true);
+  }
+  assert.equal(harness.transactionCalls(), 1);
+  assert.equal(harness.state.claims.length, 1);
+  assert.equal(harness.state.claims[0]?.taskId, taskB);
+  assert.deepEqual(harness.state.tasks.get(taskA), {
+    displayState: "READY",
+    taskVersion: 0,
+    queueStatus: "QUEUED",
+    queueVersion: 0,
+  });
+});

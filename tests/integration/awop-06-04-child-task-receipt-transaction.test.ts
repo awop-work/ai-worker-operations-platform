@@ -11,6 +11,7 @@ import {
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
 import {
+  CHILD_TASK_RECEIPT_INVALID_INPUT_CODE,
   receiveTaskGroupChildrenInTransaction,
   type TaskGroupReceiptOptions,
 } from "@/src/control-server/task-assignment/task-group/child-task-receipt-transaction.js";
@@ -791,6 +792,82 @@ test("reports the current database Assignee when the requester mismatches", asyn
       executions: 0,
       outboxes: 0,
     });
+  } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("rejects malformed project context without leaking the requester or sibling state", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  const invalidChild = fixture.children[0]!;
+  const validChild = fixture.children[1]!;
+  try {
+    const result = await receiveTaskGroupChildrenInTransaction(
+      database(),
+      {
+        projectContext: fixture.projectContext,
+        taskGroupId: fixture.taskGroupId,
+        children: [
+          {
+            ...childInput(fixture, invalidChild, "invalid-project-context"),
+            projectContext: { projectId: fixture.projectId },
+          },
+          childInput(fixture, validChild, "valid-after-invalid-context"),
+        ],
+      },
+      optionsFor(fixture),
+    );
+
+    assert.deepEqual(result.children.map((child) => child.outcome), [
+      "REJECTED",
+      "RECEIVED",
+    ]);
+    const rejected = result.children[0];
+    assert.equal(rejected?.outcome, "REJECTED");
+    if (rejected?.outcome === "REJECTED") {
+      assert.equal(rejected.code, CHILD_TASK_RECEIPT_INVALID_INPUT_CODE);
+      assert.equal(rejected.assigneeUserId, null);
+      assert.equal(rejected.rolledBack, true);
+    }
+    assert.deepEqual(await receiptCounts(fixture), {
+      claims: 1,
+      leases: 1,
+      reservations: 1,
+      executions: 1,
+      outboxes: 1,
+    });
+    const tasks = await query<{
+      task_id: string;
+      display_state: string;
+      version: number;
+    }>(
+      database(),
+      "SELECT task_id, display_state, version FROM tasks WHERE project_id = $1 ORDER BY task_id",
+      fixture.projectId,
+    );
+    assert.deepEqual(
+      tasks.map(({ task_id: taskId, display_state: displayState, version }) => ({
+        taskId,
+        displayState,
+        version,
+      })),
+      [
+        {
+          taskId: invalidChild.taskId,
+          displayState: "READY",
+          version: 0,
+        },
+        {
+          taskId: validChild.taskId,
+          displayState: "IN_PROGRESS",
+          version: 1,
+        },
+      ].sort((left, right) => left.taskId.localeCompare(right.taskId)),
+    );
   } finally {
     await deleteFixture(fixture);
   }

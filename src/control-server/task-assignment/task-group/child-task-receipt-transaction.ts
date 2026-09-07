@@ -222,7 +222,7 @@ function prepareChild(
   try {
     childContext = requireProjectContext(value.projectContext);
   } catch {
-    return invalidChild(childIndex, taskId, assigneeUserId);
+    return invalidChild(childIndex, taskId, null);
   }
   if (childContext.projectId !== context.projectId) {
     return Object.freeze({
