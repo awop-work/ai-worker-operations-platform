@@ -160,3 +160,4 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 ## 再実行
 
 AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。
+PR #94の再レビューで、自動ArtifactのScanner検査対象と実Transport対象が同じmutable Envelope payloadを共有していないことが判明したため、[AWOP-09-09-R4](./09-interface-and-artifacts/tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md)を起票した。R1〜R3の完了後にR4を開始し、snapshot mutation回帰とpayloadDigest整合性を確認してからPR #94の親Acceptanceを判定する。
