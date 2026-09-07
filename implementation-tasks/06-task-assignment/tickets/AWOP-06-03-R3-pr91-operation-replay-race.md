@@ -1,6 +1,6 @@
 # AWOP-06-03-R3: PR #91 同一operation同時retryのReplay収束
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（再レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PR再レビュー修正Follow-up
@@ -44,21 +44,27 @@ Schema／Migration、Task Group受領境界、Eligibility predicate、公開API�
 
 ## 対象
 
-- [ ] preflightが`ABSENT`でも、Eligibility拒否前またはserialization retryごとに同じoperationのpersisted replayを再評価する
-- [ ] 同一operation＋同一payload／bindingの同時retryが最初と同じreceiptを返し、副作用を一組に保つ
-- [ ] 同一operation＋異なるpayload／bindingが安定した`REPLAY_CONFLICT`で拒否される
-- [ ] 既存の二User同時受領、failed concurrent rollback、commit後response lossの契約を維持する
+- [x] preflightが`ABSENT`でも、Eligibility拒否前またはserialization retryごとに同じoperationのpersisted replayを再評価する
+- [x] 同一operation＋同一payload／bindingの同時retryが最初と同じreceiptを返し、副作用を一組に保つ
+- [x] 同一operation＋異なるpayload／bindingが安定した`REPLAY_CONFLICT`で拒否される
+- [x] 既存の二User同時受領、failed concurrent rollback、commit後response lossの契約を維持する
 
 ## 受け入れ条件
 
-- [ ] DB Barrierで「retry preflightはABSENT → 初回がcommit → retry継続」を再現し、retryが保存済みreceiptへ収束する
-- [ ] 同一operationの占有Recordとoutboxが一件のままで、Task／Queue versionを再更新しない
-- [ ] 異なるpayload／bindingの同時retryが保存済み結果を返さず、Replay conflictとなる
-- [ ] 変更がWrite Scope内で、対象Unit／Integration、Typecheck、ESLint、`git diff --check`が成功する
+- [x] DB Barrierで「retry preflightはABSENT → 初回がcommit → retry継続」を再現し、retryが保存済みreceiptへ収束する
+- [x] 同一operationの占有Recordとoutboxが一件のままで、Task／Queue versionを再更新しない
+- [x] 異なるpayload／bindingの同時retryが保存済み結果を返さず、Replay conflictとなる
+- [x] 変更がWrite Scope内で、対象Unit／Integration、Typecheck、ESLint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] 同一operation同時retryのDB Barrier Integration Test
-- [ ] 異なるpayload／bindingの否定系
-- [ ] 対象Unit Test、Typecheck、ESLint
-- [ ] `git diff --check`
+- [x] 同一operation同時retryのDB Barrier Integration Test
+- [x] 異なるpayload／bindingの否定系
+- [x] 対象Unit Test、Typecheck、ESLint
+- [x] `git diff --check`
+
+## Coordinator Acceptance Evidence (2026-09-07)
+
+- Worker Summary `implementation-tasks/summaries/AWOP-06-03-R3/20260907T083746Z-worker-1.md` と実差分を確認。変更はintegration fixture/helperとR3 SummaryのWrite Scope内、Product code／Schema／Migrationは未変更。
+- 専用 `awop_test` の同一operation DB Barrier 8/8成功（同一payload replay、異なるpayloadの`REPLAY_CONFLICT`、既存二User／rollback／response-loss契約）。
+- `npm run build:spikes`、関連Unit 20/20、spikes Typecheck、対象ESLint、DB-disabled smoke 8 skip/0 fail、`git diff --check`成功。

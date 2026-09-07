@@ -269,7 +269,7 @@ function eligibility(fixture: Fixture, actor: Actor): unknown {
     membership: 0,
     permission: 0,
     task: 0,
-    taskGroup: null,
+    taskGroup: 0,
     dependencies: 0,
     conflictDecision: 0,
     map: 0,
@@ -307,13 +307,18 @@ function eligibility(fixture: Fixture, actor: Actor): unknown {
       taskId: fixture.taskId,
       displayState: "READY",
       assigneeUserId: actor.userId,
-      taskGroupId: null,
+      taskGroupId: fixture.taskGroupId,
       version: 0,
     },
     membership: { projectId: fixture.projectId, userId: actor.userId, roleKey: "MEMBER", status: "ACTIVE", leftAt: null, version: 0 },
     permission: { projectId: fixture.projectId, roleKey: "MEMBER", operationKey: "TASK_RECEIVE", enabled: true, version: 0 },
     dependencies: [],
-    taskGroup: null,
+    taskGroup: {
+      projectId: fixture.projectId,
+      taskGroupId: fixture.taskGroupId,
+      status: "READY",
+      version: 0,
+    },
     conflict: {
       eligible: true,
       state: "ELIGIBLE",
@@ -463,8 +468,9 @@ async function readCurrentAssignment(
     ),
     query<{ enabled: boolean; version: number }>(
       client,
-      "SELECT enabled, version FROM project_role_permissions WHERE project_id = $1 AND role_key = 'VIEWER' AND operation_key = 'TASK_RECEIVE'",
+      "SELECT permissions.enabled, permissions.version FROM project_role_permissions AS permissions INNER JOIN memberships AS membership ON membership.project_id = permissions.project_id AND membership.role_key = permissions.role_key WHERE permissions.project_id = $1 AND membership.user_id = $2 AND permissions.operation_key = 'TASK_RECEIVE'",
       fixture.projectId,
+      fixture.actors[0].userId,
     ),
     query<{
       status: EligibilityInput["queue"]["status"];

@@ -70,6 +70,18 @@ async function insertProject(
     projectId,
     createdByUserId,
   );
+
+  await execute(
+    client,
+    `
+      INSERT INTO project_roles (project_id, role_key, created_at, updated_at)
+      VALUES
+        ($1, 'PROJECT_ADMIN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ($1, 'MEMBER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ($1, 'VIEWER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `,
+    projectId,
+  );
 }
 
 async function insertRepository(
@@ -248,8 +260,11 @@ test(
         "00000000000018_awop_08_04_repository_scoped_map_nodes",
         "00000000000019_awop_08_04_map_node_identity_integrity",
         "00000000000020_awop_06_02_claim_reservation_transaction",
-        "00000000000021_awop_06_04_task_assignee",
-        "00000000000022_awop_06_03_operation_replay_snapshot",
+        "00000000000020_awop_09_08_artifact_lifecycle",
+        "00000000000021_awop_09_08_artifact_cleanup_recovery",
+        "00000000000022_awop_09_08_artifact_staging_ownership",
+        "00000000000023_awop_06_04_task_assignee",
+        "00000000000024_awop_06_03_operation_replay_snapshot",
       ],
     );
 

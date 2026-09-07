@@ -58,8 +58,8 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-06-03-R1 | [Eligibility snapshot鮮度修正](./tickets/AWOP-06-03-R1-pr91-eligibility-snapshot-freshness.md) | 3 | C0、C1、AWOP-06-04-R1 | DONE |
 | AWOP-06-03-R2 | [commit後応答喪失とoperation replay修正](./tickets/AWOP-06-03-R2-pr91-operation-replay.md) | 3 | C0、C1 | DONE |
-| AWOP-06-03-R3 | [同一operation同時retryのReplay収束](./tickets/AWOP-06-03-R3-pr91-operation-replay-race.md) | 2 | R2 | BACKLOG |
-| AWOP-06-03-R4 | [現main統合後Migration／Fresh DB Gate](./tickets/AWOP-06-03-R4-pr91-main-migration-integration.md) | 2 | R2、AWOP-06-04-R4 | BACKLOG |
+| AWOP-06-03-R3 | [同一operation同時retryのReplay収束](./tickets/AWOP-06-03-R3-pr91-operation-replay-race.md) | 2 | R2 | DONE |
+| AWOP-06-03-R4 | [現main統合後Migration／Fresh DB Gate](./tickets/AWOP-06-03-R4-pr91-main-migration-integration.md) | 2 | R2、AWOP-06-04-R4 | DONE |
 
 ### AWOP-06-04 PR #90 Review修正 Follow-up
 
