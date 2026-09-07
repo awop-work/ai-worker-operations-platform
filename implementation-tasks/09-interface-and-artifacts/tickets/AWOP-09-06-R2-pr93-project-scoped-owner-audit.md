@@ -1,6 +1,6 @@
 # AWOP-09-06-R2: PR #93 Project-scoped Runner Owner許可とAudit接続
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 15.4、16.4、`requirements/10-deployment-and-quality.md` 18.1
