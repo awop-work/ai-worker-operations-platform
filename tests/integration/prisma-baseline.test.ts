@@ -346,6 +346,15 @@ test(
     assert.match(baselineMigration, /This is an empty migration/);
     assert.doesNotMatch(baselineMigration, /CREATE TABLE|CREATE INDEX|ALTER TABLE/i);
     assert.match(forwardMigration, /CREATE TABLE/);
+    assert.match(
+      forwardMigration,
+      /IF EXISTS \(SELECT 1 FROM "task_group_assignments" LIMIT 1\)/,
+    );
+    assert.match(
+      forwardMigration,
+      /RAISE EXCEPTION '[^']*task_group_assignments[^']*'/,
+    );
+    assert.match(forwardMigration, /DROP TABLE "task_group_assignments";/);
     assert.match(readFileSync(migrationLockPath, "utf8"), /provider = "postgresql"/);
 
     const currentSchemaDiff = runPrisma([
