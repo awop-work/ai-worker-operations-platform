@@ -1,6 +1,6 @@
 # AWOP-02-07-D3: Queue／Artifact Scope統合
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
@@ -44,8 +44,8 @@
 
 AWOP-06／09の実Repository、Transaction、API非開示Error、Audit Append契約と共有Test登録が受入済みになるまで開始しない。
 
-## Coordinator受入記録（2026-09-08）
+## Coordinator DBゲート記録（2026-09-08）
 
 - Worker-1 attempt-01／02のReport、Summary、実差分を突合し、変更がD3のWrite Scope内（専用Integration TestとSummary）に限定されていることを確認した。
 - 専用 `awop_test` をMigration 24適用済み状態で明示opt-in実行し、D3 Integration 2/2（Browser／Runner同一判定、Project越境拒否、Queue／Artifact副作用、Rollback、Fixture Cleanup）を非Skip・失敗0で確認した。
-- 対象TestのLint／Typecheck、Skip-safe起動、差分検査の成功をWorker Reportと突合した。以上によりD3の受け入れ条件と局所Evidenceが成立したため、Ticketを`DONE`へ受け入れた。Repository全体回帰はIntegration Gate／PR CIへ委譲する。
+- 対象TestのLint／Typecheck、Skip-safe起動、差分検査の成功をWorker Reportと突合した。実DBゲートは成立したが、attempt-02のWorker outcomeが`partial`のため、正式な`_accept`前の再Reportを要求し、Ticketは`IN_PROGRESS`のまま継続する。Repository全体回帰はIntegration Gate／PR CIへ委譲する。
