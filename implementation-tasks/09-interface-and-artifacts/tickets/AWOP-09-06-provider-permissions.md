@@ -1,6 +1,6 @@
 # AWOP-09-06: ProviderとAdapterの二重許可
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.4
@@ -14,8 +14,8 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 ## 対象
 
 - [x] Project単位のProviderとAdapter許可を保存する
-- [x] Runner Owner単位のProvider Account利用許可を保存する
-- [x] Policy VersionをExecutionとAuditへ記録する
+- [ ] Runner Owner単位のProvider Account利用許可をProject単位で保存する
+- [ ] Policy VersionをExecutionとAuditへ記録する
 
 ## 対象外
 
@@ -24,15 +24,15 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 
 ## 受け入れ条件
 
-- [x] どちらか一方の許可がない場合はAI CLIを起動しない
-- [x] 実行途中の許可失効をAWOP-13-06のAction Matrixどおりに扱う
-- [x] Provider AccountのTokenをAPI、DB、Logへ送信しない
+- [ ] どちらか一方の許可がない場合はAI CLIを起動しない
+- [ ] 実行途中の許可失効をAWOP-13-06のAction Matrixどおりに扱う
+- [ ] Provider AccountのTokenをAPI、DB、Logへ送信しない
 
 ## 検証
 
-- [x] 許可組み合わせの表駆動Test
-- [x] 途中失効のIntegration Test
-- [x] Credential非記録Test
+- [ ] 許可組み合わせの表駆動Test
+- [ ] 途中失効のIntegration Test
+- [ ] Credential非記録Test
 
 ## 実装メモ
 
@@ -45,6 +45,8 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 | [AWOP-09-06-C0](./AWOP-09-06-C0-provider-permission-records.md) | 4 | AWOP-02-03、AWOP-05-03、AWOP-09-01 | DONE |
 | [AWOP-09-06-C1](./AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | DONE |
 | [AWOP-09-06-R1](./AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
+| [AWOP-09-06-R2](./AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | READY |
+| [AWOP-09-06-R3](./AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | READY |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため、R1のCI追補完了まで親Ticketを`IN_PROGRESS`へ戻した。
 
@@ -62,3 +64,11 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 - 原因はC1 Migration Scope内のSQL形状であり、外部Blockerではないため、R1を起票して親Ticketを`IN_PROGRESS`へ戻す。R1受入とHead更新後CI成功まで親Acceptanceを保留する。
 - R1のMigration修正、Coordinator環境Build、compiled baseline test、`db:validate`、`git diff --check`を確認してR1を`DONE`へ受入した。修正後Headをpushし、PR #93のUnit Testを含む全CI成功を確認するまで親は`IN_PROGRESS`を維持する。
 - 修正後Head `fdef6376` のPR #93でBuild／Lint／Typecheck／Unit Testがすべて成功したことを確認した。R1とPR統合Gateが成立したため、親Acceptanceを完了し親Ticketを`DONE`へ戻した。
+
+## PR #93 再レビュー追補（2026-09-08）
+
+PR #93の再レビューで、既存実装に次の要件不成立を確認したため、親Ticketを`IN_PROGRESS`へ戻した。Project AのRunner Owner許可がProject Bへ漏れないProjectスコープ、AI CLIの二重許可を欠く場合の起動前拒否、Runner実行Queueのスコープ分離、実行中失効時のProcess停止とExecution／Lease／Claim／Reservationの永続状態遷移、許可変更・Snapshot・失効停止の同一Transaction内Audit追記が必要である。
+
+- R2はControl Server側のProject-scoped Owner Permission、Policy Snapshot、Audit Port／実Append、Migration、DB Integrationを担当する。
+- R3はLocal Runner側の必須Gate、Provider envelopeとExecution Queue scopeの分離、実Runner経路の許可／拒否、失効Monitorと永続状態遷移呼出しを担当する。
+- R2とR3はWrite Scopeを分離し、R2受入後にR3を開始する。両追補と更新後PR CIが成功するまで、親Acceptanceは完了しない。
