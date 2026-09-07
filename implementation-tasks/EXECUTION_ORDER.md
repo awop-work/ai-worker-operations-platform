@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-06`：`IN_PROGRESS`。C0／C1とCI追補[AWOP-09-06-R1](./09-interface-and-artifacts/tickets/AWOP-09-06-R1-pr93-migration-baseline.md)は受入済みだが、修正後HeadのPR #93 Unit Testを含む全CI成功を確認するまで親Acceptanceを保留する。
+- `AWOP-09-06`：`DONE`。C0／C1とCI追補[AWOP-09-06-R1](./09-interface-and-artifacts/tickets/AWOP-09-06-R1-pr93-migration-baseline.md)を受入し、修正後Head `fdef6376` のPR #93 Build／Lint／Typecheck／Unit Test全成功を確認して親Acceptanceを完了した。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。

@@ -1,6 +1,6 @@
 # AWOP-09-06: ProviderとAdapterの二重許可
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.4
@@ -61,3 +61,4 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 - PR #93のBuild／Lint／Typecheckは成功したが、Unit Testの`prisma-baseline`でMigration 24の複数行PRIMARY KEY制約が解析不能となった。
 - 原因はC1 Migration Scope内のSQL形状であり、外部Blockerではないため、R1を起票して親Ticketを`IN_PROGRESS`へ戻す。R1受入とHead更新後CI成功まで親Acceptanceを保留する。
 - R1のMigration修正、Coordinator環境Build、compiled baseline test、`db:validate`、`git diff --check`を確認してR1を`DONE`へ受入した。修正後Headをpushし、PR #93のUnit Testを含む全CI成功を確認するまで親は`IN_PROGRESS`を維持する。
+- 修正後Head `fdef6376` のPR #93でBuild／Lint／Typecheck／Unit Testがすべて成功したことを確認した。R1とPR統合Gateが成立したため、親Acceptanceを完了し親Ticketを`DONE`へ戻した。
