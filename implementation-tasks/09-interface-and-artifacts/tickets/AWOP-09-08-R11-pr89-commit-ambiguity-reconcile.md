@@ -1,6 +1,6 @@
 # AWOP-09-08-R11: PR #89 transaction結果不確実性の再照合
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PR #89再レビュー追補）
 - 種別：受け入れレビュー追補
@@ -40,10 +40,10 @@ Schema／Migration、Quota値、保持日数、暗号化方式、Secret Scanner�
 
 ## 対象
 
-- [ ] transaction runnerがcommit後にrejectした不確定結果を、Audit／Metadata／`COMMITTED` ownership／Volume bodyの再照合でcommit済みとして保持する
-- [ ] compensation前に永続ownership／Metadataを確認し、`COMMITTED`またはcommitted Metadataがある場合はVolume bodyを削除しない
-- [ ] `STAGING`かつMetadata不存在を確認できる通常rollbackだけを補償削除し、確認不能な状態はdurable reconcileへ残す
-- [ ] R10の通常rollback、補償失敗、restart/reconcile、Project境界、Audit安全Metadata契約を維持する
+- [x] transaction runnerがcommit後にrejectした不確定結果を、Audit／Metadata／`COMMITTED` ownership／Volume bodyの再照合でcommit済みとして保持する
+- [x] compensation前に永続ownership／Metadataを確認し、`COMMITTED`またはcommitted Metadataがある場合はVolume bodyを削除しない
+- [x] `STAGING`かつMetadata不存在を確認できる通常rollbackだけを補償削除し、確認不能な状態はdurable reconcileへ残す
+- [x] R10の通常rollback、補償失敗、restart/reconcile、Project境界、Audit安全Metadata契約を維持する
 
 ## 対象外
 
@@ -53,22 +53,29 @@ Schema／Migration、Quota値、保持日数、暗号化方式、Secret Scanner�
 
 ## 受け入れ条件
 
-- [ ] `transactionRunner`がDB commit成功後に応答だけrejectしても、Audit／Metadata／`COMMITTED` ownership／Volume bodyが残り、正常Artifactを補償削除しない
-- [ ] compensationはVolume deleteより先に永続状態を再照合し、commit済みまたは不確定なbodyを削除せず、再起動後に追跡可能なstateへ残す
-- [ ] 実DBでcommit後reject、通常rollback、補償失敗、restart/reconcileの各経路を確認し、既存のR10 Storage／Share契約を壊さない
-- [ ] Project scopeを越境せず、body／鍵／IV／認証Tagその他の暗号化内部値をAuditやLogへ記録しない
-- [ ] 対象Unit／Integration、必要なTypecheck／Lint、`git diff --check`が成功する
+- [x] `transactionRunner`がDB commit成功後に応答だけrejectしても、Audit／Metadata／`COMMITTED` ownership／Volume bodyが残り、正常Artifactを補償削除しない
+- [x] compensationはVolume deleteより先に永続状態を再照合し、commit済みまたは不確定なbodyを削除せず、再起動後に追跡可能なstateへ残す
+- [x] 実DBでcommit後reject、通常rollback、補償失敗、restart/reconcileの各経路を確認し、既存のR10 Storage／Share契約を壊さない
+- [x] Project scopeを越境せず、body／鍵／IV／認証Tagその他の暗号化内部値をAuditやLogへ記録しない
+- [x] 対象Unit／Integration、必要なTypecheck／Lint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
-- [ ] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-storage.test.ts`
-- [ ] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
-- [ ] commit成功後runner reject、Metadata／Audit／COMMITTED ownership／Volume保持の否定系
-- [ ] 通常rollback、補償失敗、restart/reconcileの回帰
-- [ ] `npm run typecheck:spikes`
-- [ ] 変更PathのESLintと`git diff --check`
+- [x] `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
+- [x] `tests/unit/awop-09-08-artifact-preview-share.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-storage.test.ts`
+- [x] `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
+- [x] commit成功後runner reject、Metadata／Audit／COMMITTED ownership／Volume保持の否定系
+- [x] 通常rollback、補償失敗、restart/reconcileの回帰
+- [x] `npm run typecheck:spikes`
+- [x] 変更PathのESLintと`git diff --check`
+
+## Coordinator受入記録（2026-09-07）
+
+- Worker attempt-02のSummary、実差分、Write Scope、ACを突合し、R11の補償前再照合が要件09 §16.1／§16.3およびB-04に適合することを確認した。
+- UnitはStorage 29/29、Preview／Share 19/19 passed。`npm run typecheck:spikes`、変更5 PathのESLint、`git diff --check`も成功した。
+- 専用PostgreSQL（`RUN_DATABASE_INTEGRATION=1`）でStorage／Share Integration 28/28 passed（commit後runner reject、通常rollback、補償失敗、restart／reconcileを含む）。
+- 専用DB Gateと既存R10契約の成功を確認したため、Ticketは`_accept`でDONEへ遷移できる。変更後PR CIはCoordinatorがHead更新後に再確認する。
 
 ## 実装メモ
 

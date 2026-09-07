@@ -469,6 +469,58 @@ test(
 );
 
 test(
+  "a post-commit runner rejection preserves the committed Artifact body",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    assert.ok(fixtures);
+    const value = fixtures;
+    const volume = new IntegrationVolume();
+    const factoryTransactions: Prisma.TransactionClient[] = [];
+    const artifactId = nextId("commit-reject-artifact");
+    const auditEventId = nextId("commit-reject-event");
+    const auditStore = new AuditEventStore(database());
+    const commitThenReject: ArtifactShareTransactionRunner = async (operation) => {
+      await database().$transaction(operation);
+      throw new Error("transaction response unavailable after commit");
+    };
+    const ingress = createIngress(
+      volume,
+      createAuditEventAppendPort(auditStore),
+      factoryTransactions,
+      commitThenReject,
+    );
+
+    await assert.rejects(
+      () => ingress.share(shareInput(value, artifactId, auditEventId)),
+      /transaction response unavailable after commit/u,
+    );
+
+    assert.equal(factoryTransactions.length, 1);
+    assert.equal(volume.putCalls, 1);
+    assert.equal(volume.deleteCalls, 0);
+    assert.equal(volume.bodies.size, 1);
+    assert.equal(
+      (await database().artifactMetadata.findUnique({
+        where: { artifactId },
+      }))?.bodyState,
+      "ATTACHED",
+    );
+    assert.equal(
+      (await database().artifactCleanupRecovery.findUnique({
+        where: { artifactId },
+      }))?.cleanupState,
+      "COMMITTED",
+    );
+    assert.equal(
+      (await database().auditEvent.findUnique({
+        where: { auditEventId },
+      }))?.eventKind,
+      "ARTIFACT_SHARED",
+    );
+  },
+);
+
+test(
   "a staging ownership transaction fault prevents a transaction-bound share Volume write",
   { skip: !databaseIntegrationAvailable },
   async () => {

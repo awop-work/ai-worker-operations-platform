@@ -1737,6 +1737,69 @@ test("R10 commits staging ownership with a normal Artifact and removes the activ
   );
 });
 
+test("R11 preserves a committed body when compensation sees COMMITTED ownership", async () => {
+  const database = new FakeArtifactDatabase();
+  const { repository, cleanupDatabase, volume } = makeRepository(database);
+  const created = await repository.create(
+    createInput("project-a", "artifact-r11-committed-reject"),
+  );
+
+  await repository.compensateCreate({
+    projectContext: createProjectContext("project-a"),
+    artifactId: created.metadata.artifactId,
+    artifactKind: created.metadata.artifactKind,
+    contentDigest: created.metadata.contentDigest,
+    byteSize: created.metadata.byteSize,
+    createdByUserId: created.metadata.createdByUserId ?? "user-a",
+    restoreGeneration: created.metadata.restoreGeneration,
+    createdAt: created.metadata.createdAt,
+  });
+
+  assert.equal(volume.deleteCalls, 0);
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(
+    database.rows.get("project-a/artifact-r11-committed-reject")?.bodyState,
+    "ATTACHED",
+  );
+  assert.equal(
+    cleanupDatabase.rows.get("project-a/artifact-r11-committed-reject")
+      ?.cleanupState,
+    "COMMITTED",
+  );
+});
+
+test("R11 schedules an untracked body instead of deleting on an unknown commit result", async () => {
+  const database = new FakeArtifactDatabase();
+  const { repository, cleanupDatabase, volume } = makeRepository(database);
+  const created = await repository.create(
+    createInput("project-a", "artifact-r11-unknown-result"),
+  );
+  const key = "project-a/artifact-r11-unknown-result";
+  database.rows.delete(key);
+  cleanupDatabase.rows.delete(key);
+
+  await assert.rejects(
+    repository.compensateCreate({
+      projectContext: createProjectContext("project-a"),
+      artifactId: created.metadata.artifactId,
+      artifactKind: created.metadata.artifactKind,
+      contentDigest: created.metadata.contentDigest,
+      byteSize: created.metadata.byteSize,
+      createdByUserId: created.metadata.createdByUserId ?? "user-a",
+      restoreGeneration: created.metadata.restoreGeneration,
+      createdAt: created.metadata.createdAt,
+    }),
+    (error: unknown) =>
+      error instanceof ArtifactRepositoryError &&
+      error.code === ARTIFACT_REPOSITORY_STORE_UNAVAILABLE_CODE,
+  );
+
+  assert.equal(volume.deleteCalls, 0);
+  assert.equal(volume.bodies.size, 1);
+  assert.equal(database.rows.has(key), false);
+  assert.equal(cleanupDatabase.rows.get(key)?.cleanupState, "DELETE_FAILED");
+});
+
 test("R10 converges a Volume put fault to a completed owner without Metadata", async () => {
   const database = new FakeArtifactDatabase();
   const cleanupDatabase = new FakeCleanupDatabase(database);

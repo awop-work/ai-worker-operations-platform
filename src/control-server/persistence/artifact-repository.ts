@@ -466,6 +466,11 @@ type ArtifactTransactionRunner = <T>(
   operation: ArtifactTransactionOperation<T>,
 ) => Promise<T>;
 
+type ArtifactCompensationReconciliation =
+  | Readonly<{ kind: "DELETE" }>
+  | Readonly<{ kind: "PRESERVE" }>
+  | Readonly<{ kind: "SCHEDULE" }>;
+
 type TaskScopeRow = Readonly<{
   projectId: string;
   taskId: string;
@@ -2119,18 +2124,18 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     try {
       return await this.runInCleanupTransaction(async (transaction) => {
         if (this.transactionBound) {
-          // A transaction-bound create may still be holding both locks while
-          // its Volume compensation is being attempted.  Leaving STAGING in
-          // place is safe and lets restart recovery retry the cleanup.
+          // A transaction-bound create may still be holding the Project lock
+          // while its Volume compensation is being attempted.  Leaving
+          // STAGING in place is safe and lets restart recovery retry the
+          // cleanup.  Once the Project is available, the cleanup row can be
+          // absent (an uncertain body must be given a new durable owner).
           if (!(await tryLockProjectRow(transaction, draft.projectId))) {
-            return null;
-          }
-          if (!(await tryLockCleanupRow(transaction, draft.projectId, draft.artifactId))) {
             return null;
           }
         } else {
           await lockProjectRow(transaction, draft.projectId);
         }
+        await lockCleanupRow(transaction, draft.projectId, draft.artifactId);
         const existing = await readCleanupInTransaction(
           transaction,
           draft.projectId,
@@ -2254,6 +2259,76 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
     if (persisted === null) return failStore();
     await this.recordInitialCleanupAudit(draft.projectId, draft.artifactId);
     return failStore();
+  }
+
+  /**
+   * Recheck durable ownership before a caller-transaction compensation can
+   * touch the external Volume.  Only an owner that is still STAGING, with no
+   * committed Metadata, proves the ordinary rollback case.  Every other
+   * result preserves the body; an absent owner is recorded as a new durable
+   * cleanup record instead of being deleted on an uncertain result.
+   */
+  private async reconcileCompensation(
+    projectId: ProjectId,
+    artifactId: ArtifactId,
+    now: Date,
+  ): Promise<ArtifactCompensationReconciliation> {
+    try {
+      return await this.runInCleanupTransaction(async (transaction) => {
+        if (this.transactionBound) {
+          // Internal create failures can reach compensation while the caller
+          // transaction still owns Project.  Do not wait on that lock or
+          // infer rollback from a promise rejection alone.
+          if (!(await tryLockProjectRow(transaction, projectId))) {
+            return { kind: "PRESERVE" };
+          }
+        } else {
+          await lockProjectRow(transaction, projectId);
+        }
+        await lockCleanupRow(transaction, projectId, artifactId);
+
+        const ownership = await readCleanupInTransaction(
+          transaction,
+          projectId,
+          artifactId,
+        );
+        if (ownership !== null) requireDurableCleanupRecord(ownership);
+
+        const metadata = await readMetadataInTransaction(transaction, {
+          projectId,
+          artifactId,
+        });
+        if (metadata !== null) {
+          requireDurableLifecycleMetadata(metadata);
+          if (ownership?.cleanupState === "STAGING") {
+            const committed = await updateCleanupInTransaction(
+              transaction,
+              projectId,
+              artifactId,
+              {
+                cleanupState: "COMMITTED",
+                lastAttemptAt: null,
+                retryAt: null,
+                completedAt: new Date(now.getTime()),
+                failureReason: null,
+                updatedAt: new Date(now.getTime()),
+                version: { increment: 1 },
+              },
+            );
+            requireDurableCleanupRecord(committed);
+          }
+          return { kind: "PRESERVE" };
+        }
+
+        if (ownership === null) return { kind: "SCHEDULE" };
+        if (ownership.cleanupState === "STAGING") {
+          return { kind: "DELETE" };
+        }
+        return { kind: "PRESERVE" };
+      });
+    } catch (error: unknown) {
+      return rethrowKnown(error);
+    }
   }
 
   private async markCleanupFailed(
@@ -2557,6 +2632,17 @@ export class ArtifactRepository implements ArtifactRepositoryPort {
   ): Promise<void> {
     const now = readRepositoryClock(this.now);
     const draft = prepareCleanupDraft(input, now);
+
+    const reconciliation = await this.reconcileCompensation(
+      draft.projectId,
+      draft.artifactId,
+      now,
+    );
+    if (reconciliation.kind === "PRESERVE") return;
+    if (reconciliation.kind === "SCHEDULE") {
+      return this.scheduleCleanup(input, now);
+    }
+
     try {
       await this.options.volume.delete(draft.artifactId);
       if (await this.options.volume.read(draft.artifactId) === null) {

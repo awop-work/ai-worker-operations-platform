@@ -37,7 +37,7 @@
 - [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
 - [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
 - [x] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
-- [ ] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
+- [x] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
 
 ## 検証
 
@@ -66,7 +66,7 @@
 | [AWOP-09-08-R8](./AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3（再レビュー追補） | R7、B-04 | DONE |
 | [AWOP-09-08-R9](./AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3（再レビュー追補） | R8、B-04 | DONE |
 | [AWOP-09-08-R10](./AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5（再レビュー追補） | R8、R9、B-04 | DONE |
-| [AWOP-09-08-R11](./AWOP-09-08-R11-pr89-commit-ambiguity-reconcile.md) | 3（再レビュー追補） | R10、B-04 | READY |
+| [AWOP-09-08-R11](./AWOP-09-08-R11-pr89-commit-ambiguity-reconcile.md) | 3（再レビュー追補） | R10、B-04 | DONE |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -128,3 +128,9 @@ R10はbody write前の`STAGING` ownership、正常`COMMITTED` handoff、outer ro
 ## PR #89 再レビュー追補（2026-09-07）
 
 PR #89 Head `0490a87d417f1f92d06e9bb4c5d086a8183ed82f`への再レビューで、`transactionRunner`がDB commit後に応答だけrejectした場合、`share()`の無条件補償deleteが正常にcommit済みのVolume bodyを削除し得るHigh指摘を確認した。これは16.1／16.3、B-04のMetadata／Audit／Volume整合に対する要件不適合であるため、親Ticketを`IN_PROGRESS`へ戻し、R10依存のR11を起票した。R11受入と変更後PR CI確認まで親Acceptanceを保留する。
+
+## R11 Coordinator受入（2026-09-07）
+
+- R11は、補償前にProject／cleanup ownership／Artifact Metadataをroot側で再照合し、`COMMITTED`または確認不能なbodyをVolumeから削除せず、未追跡bodyをdurable cleanupへ委譲する実装と回帰を追加した。
+- Worker Summary、実差分、ACを突合し、Storage Unit 29/29、Preview／Share Unit 19/19、専用PostgreSQL Storage／Share Integration 28/28、`npm run typecheck:spikes`、対象ESLint、`git diff --check`の成功を確認してR11を`DONE`へ受入した。
+- R11により親Acceptance Criteriaは再び成立したが、PR #89の変更後Headに対するGitHub CI確認が残るため、親Ticketは`IN_PROGRESS`を維持する。
