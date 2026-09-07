@@ -1,6 +1,6 @@
 # AWOP-09-09-R1: PR #94 PEM Private Key伏字のFail-Closed修正
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 16.3、`requirements/05-local-runner.md` 8.3

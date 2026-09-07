@@ -1,6 +1,6 @@
 # AWOP-09-09-R2: PR #94 Scanner Compositionと送信入口接続
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 16.3、`requirements/05-local-runner.md` 8.3

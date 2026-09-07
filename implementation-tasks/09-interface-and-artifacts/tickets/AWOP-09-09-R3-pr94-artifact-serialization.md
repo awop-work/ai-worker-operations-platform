@@ -1,6 +1,6 @@
 # AWOP-09-09-R3: PR #94 同一Artifact送信の直列化
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/05-local-runner.md` 8.3、`requirements/09-interface-and-artifacts.md` 16.3
