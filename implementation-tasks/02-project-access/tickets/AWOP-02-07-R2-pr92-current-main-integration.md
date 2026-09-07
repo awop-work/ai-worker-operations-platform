@@ -1,6 +1,6 @@
 # AWOP-02-07-R2: PR #92 current main統合・D3専用DB再検証
 
-- 状態：IN_PROGRESS
+- 状態：READY
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
