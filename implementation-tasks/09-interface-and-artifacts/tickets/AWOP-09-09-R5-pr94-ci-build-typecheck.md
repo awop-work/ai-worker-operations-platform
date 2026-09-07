@@ -1,6 +1,6 @@
 # AWOP-09-09-R5: PR #94 current main Build Typecheck修正
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：0.5人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 16.3、`requirements/10-deployment-and-quality.md` 18.1

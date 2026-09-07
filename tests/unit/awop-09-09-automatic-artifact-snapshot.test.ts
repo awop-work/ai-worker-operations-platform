@@ -24,6 +24,43 @@ const REPOSITORY_ID = "repository-automatic-snapshot-unit";
 const TASK_ID = "task-automatic-snapshot-unit";
 const ARTIFACT_ID = "artifact-automatic-snapshot-unit";
 
+type UnitCredentialInspection = Readonly<{
+  status: "AVAILABLE";
+  runnerId: RunnerId;
+  reauthenticationRequired: false;
+}>;
+
+type UnitCredentialAuthorization = UnitCredentialInspection &
+  Readonly<{
+    accepted: true;
+  }>;
+
+type UnitProjectScopeRequest = Readonly<{
+  projectId: string;
+  operationKey: string;
+}>;
+
+type UnitProjectScopeAuthorization = Readonly<{
+  outcome: "ALLOWED";
+  recordProjectId: string;
+  operationKey: string;
+  restoreGeneration: number;
+}>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUnitProjectScopeRequest(
+  value: unknown,
+): value is UnitProjectScopeRequest {
+  return (
+    isRecord(value) &&
+    typeof value.projectId === "string" &&
+    typeof value.operationKey === "string"
+  );
+}
+
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
   const promise = new Promise<T>((promiseResolve) => {
@@ -35,16 +72,18 @@ function deferred<T>() {
 class UnitCredentialGate implements RunnerTransportCredentialGate {
   constructor(readonly runnerId: RunnerId) {}
 
-  async inspect(): Promise<unknown> {
+  async inspect(): Promise<UnitCredentialInspection> {
     return this.decision();
   }
 
-  async authorizeOperation(operation: unknown): Promise<unknown> {
+  async authorizeOperation(
+    operation: unknown,
+  ): Promise<UnitCredentialAuthorization> {
     assert.equal(operation, "ARTIFACT");
     return { ...this.decision(), accepted: true };
   }
 
-  private decision(): unknown {
+  private decision(): UnitCredentialInspection {
     return {
       status: "AVAILABLE",
       runnerId: this.runnerId,
@@ -56,21 +95,22 @@ class UnitCredentialGate implements RunnerTransportCredentialGate {
 class UnitProjectScope
   implements RunnerTransportProjectScopeAuthorizationPort
 {
-  async authorize(value: unknown): Promise<unknown> {
-    const request = value as { projectId: string; operationKey: string };
+  async authorize(value: unknown): Promise<UnitProjectScopeAuthorization> {
+    assert.ok(isUnitProjectScopeRequest(value));
     return {
       outcome: "ALLOWED",
-      recordProjectId: request.projectId,
-      operationKey: request.operationKey,
+      recordProjectId: value.projectId,
+      operationKey: value.operationKey,
       restoreGeneration: 0,
     };
   }
 }
 
 class UnitChannel implements RunnerTransportChannel {
-  readonly sent: unknown[] = [];
+  readonly sent: ArtifactWireFrame[] = [];
 
   send(message: unknown): void {
+    assert.ok(isArtifactWireFrame(message));
     this.sent.push(message);
   }
 
@@ -98,9 +138,40 @@ type ArtifactCompositionInput = {
   metadata?: unknown;
 };
 
+function isArtifactCompositionInput(
+  value: unknown,
+): value is ArtifactCompositionInput {
+  return (
+    isRecord(value) &&
+    typeof value.artifactId === "string" &&
+    value.body instanceof Uint8Array
+  );
+}
+
+type ArtifactWireFrame = {
+  envelope: {
+    payloadDigest: string;
+    payload: {
+      body: Uint8Array;
+      metadata: unknown;
+    };
+  };
+};
+
+function isArtifactWireFrame(value: unknown): value is ArtifactWireFrame {
+  if (!isRecord(value) || !isRecord(value.envelope)) return false;
+  const envelope = value.envelope;
+  if (typeof envelope.payloadDigest !== "string") return false;
+  if (!isRecord(envelope.payload)) return false;
+  return (
+    envelope.payload.body instanceof Uint8Array &&
+    Object.hasOwn(envelope.payload, "metadata")
+  );
+}
+
 class BarrierComposition {
   readonly started = deferred<void>();
-  readonly inputs: unknown[] = [];
+  readonly inputs: ArtifactCompositionInput[] = [];
   calls = 0;
 
   constructor(
@@ -114,6 +185,7 @@ class BarrierComposition {
     send: (value: unknown) => unknown | PromiseLike<unknown>,
   ): Promise<unknown> {
     this.calls += 1;
+    assert.ok(isArtifactCompositionInput(input));
     this.inputs.push(input);
     this.started.resolve();
     if (this.blocked) {
@@ -126,14 +198,13 @@ class BarrierComposition {
     }
 
     await this.barrier;
-    const artifact = input as ArtifactCompositionInput;
     await send({
-      artifactId: artifact.artifactId,
-      body: new Uint8Array(artifact.body),
+      artifactId: input.artifactId,
+      body: new Uint8Array(input.body),
       metadata:
-        typeof artifact.metadata === "string"
-          ? artifact.metadata
-          : JSON.stringify(artifact.metadata),
+        typeof input.metadata === "string"
+          ? input.metadata
+          : JSON.stringify(input.metadata),
       scanStatus: "PASSED",
     });
     return {
@@ -166,7 +237,20 @@ async function artifactMessage(
   body: Uint8Array,
   metadata: unknown,
   payloadDigest?: string,
-): Promise<unknown> {
+): Promise<{
+  sessionId: string;
+  kind: "artifact";
+  envelope: ReturnType<typeof createEnvelope<{
+    body: Uint8Array;
+    metadata: unknown;
+  }>>;
+  scope: {
+    projectId: string;
+    repositoryId: string;
+    operationKey: string;
+    record: { projectId: string; taskId: string };
+  };
+}> {
   const payload = { body, metadata };
   const digest = payloadDigest ?? (await computePayloadDigest(payload));
   const envelope = createEnvelope({
@@ -192,16 +276,6 @@ async function artifactMessage(
   };
 }
 
-type ArtifactWireFrame = {
-  envelope: {
-    payloadDigest: string;
-    payload: {
-      body: Uint8Array;
-      metadata: unknown;
-    };
-  };
-};
-
 test("automatic send uses one deep snapshot for scan input, wire payload, and digest", async () => {
   const scanBarrier = deferred<void>();
   const composition = new BarrierComposition(scanBarrier.promise);
@@ -221,7 +295,8 @@ test("automatic send uses one deep snapshot for scan input, wire payload, and di
   await send;
 
   assert.equal(composition.calls, 1);
-  const scanned = composition.inputs[0] as ArtifactCompositionInput;
+  const scanned = composition.inputs[0];
+  assert.ok(scanned);
   assert.equal(new TextDecoder().decode(scanned.body), "body before mutation");
   assert.deepEqual(scanned.metadata, {
     artifactKind: "LOG_EXCERPT",
@@ -229,7 +304,8 @@ test("automatic send uses one deep snapshot for scan input, wire payload, and di
   });
 
   assert.equal(environment.channel.sent.length, 1);
-  const frame = environment.channel.sent[0] as ArtifactWireFrame;
+  const frame = environment.channel.sent[0];
+  assert.ok(frame);
   assert.equal(
     new TextDecoder().decode(frame.envelope.payload.body),
     "body before mutation",
