@@ -7,8 +7,9 @@ import {
   claimTaskInTransaction,
   CLAIM_RESERVATION_INELIGIBLE_CODE,
   CLAIM_RESERVATION_PERSISTENCE_CODE,
-  CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
+  CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
   CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
+  type ClaimReservationResult,
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
 import { evaluateTaskReceiptEligibilityReasons } from "@/src/control-server/task-assignment/eligibility-reasons-contract.js";
@@ -38,7 +39,6 @@ type Fixture = Readonly<{
   restoreGeneration: bigint;
   contractVersionId: string;
   taskGroupId: string;
-  taskGroupAssignmentId: string;
   taskId: string;
   queueEntryId: string;
   actors: readonly [Actor, Actor];
@@ -83,7 +83,6 @@ async function createFixture(): Promise<Fixture> {
   const contractRootId = nextId("contract-root");
   const taskPlanId = nextId("task-plan");
   const taskGroupId = nextId("task-group");
-  const taskGroupAssignmentId = nextId("task-group-assignment");
   const timestamp = new Date("2026-09-07T00:00:00.000Z");
 
   const restoreGeneration = await database().$transaction(async (transaction) => {
@@ -213,21 +212,13 @@ async function createFixture(): Promise<Fixture> {
     );
     await execute(
       transaction,
-      "INSERT INTO task_group_assignments (task_group_assignment_id, project_id, task_group_id, assignee_user_id, status, reserved_at) VALUES ($1, $2, $3, $4, 'RESERVED', $5)",
-      taskGroupAssignmentId,
-      projectId,
-      taskGroupId,
-      actors[0].userId,
-      timestamp,
-    );
-    await execute(
-      transaction,
-      "INSERT INTO tasks (task_id, project_id, task_plan_id, task_group_id, title, task_kind, display_state, scope, created_by_user_id, updated_at) VALUES ($1, $2, $3, $4, 'C0 same-task concurrency task', 'IMPLEMENT', 'READY', $5::jsonb, $6, $7)",
+      "INSERT INTO tasks (task_id, project_id, task_plan_id, task_group_id, title, task_kind, display_state, scope, created_by_user_id, assignee_user_id, updated_at) VALUES ($1, $2, $3, $4, 'C0 same-task concurrency task', 'IMPLEMENT', 'READY', $5::jsonb, $6, $7, $8)",
       taskId,
       projectId,
       taskPlanId,
       taskGroupId,
       emptyObject,
+      actors[0].userId,
       actors[0].userId,
       timestamp,
     );
@@ -254,7 +245,6 @@ async function createFixture(): Promise<Fixture> {
     actors,
     projectContext: createProjectContext(projectId),
     taskGroupId,
-    taskGroupAssignmentId,
   };
 }
 
@@ -263,7 +253,6 @@ async function deleteFixture(fixture: Fixture): Promise<void> {
     for (const table of ["command_outbox", "change_reservations", "executions", "leases", "claims"]) {
       await execute(transaction, `DELETE FROM ${table} WHERE project_id = $1`, fixture.projectId);
     }
-    await execute(transaction, "DELETE FROM task_group_assignments WHERE project_id = $1", fixture.projectId);
     for (const table of ["task_queue_entries", "tasks", "task_groups", "task_plans", "contract_versions", "contract_roots", "requests", "repositories", "memberships", "project_role_permissions", "project_roles", "projects"]) {
       await execute(transaction, `DELETE FROM ${table} WHERE project_id = $1`, fixture.projectId);
     }
@@ -448,12 +437,12 @@ type CurrentAssignmentState = Readonly<{
 }>;
 
 async function readCurrentAssignment(fixture: Fixture): Promise<CurrentAssignmentState> {
-  const [[assignment], [membership], [permission]] = await Promise.all([
-    query<{ assignee_user_id: string }>(
+  const [[task], [membership], [permission]] = await Promise.all([
+    query<{ assignee_user_id: string | null }>(
       database(),
-      "SELECT assignee_user_id FROM task_group_assignments WHERE project_id = $1 AND task_group_id = $2 AND status = 'RESERVED' ORDER BY reserved_at DESC LIMIT 1",
+      "SELECT assignee_user_id FROM tasks WHERE project_id = $1 AND task_id = $2",
       fixture.projectId,
-      fixture.taskGroupId,
+      fixture.taskId,
     ),
     query<{ role_key: string; version: number }>(
       database(),
@@ -467,11 +456,12 @@ async function readCurrentAssignment(fixture: Fixture): Promise<CurrentAssignmen
       fixture.projectId,
     ),
   ]);
-  assert.ok(assignment);
+  assert.ok(task);
+  assert.ok(task.assignee_user_id);
   assert.ok(membership);
   assert.ok(permission);
   return {
-    assigneeUserId: assignment.assignee_user_id,
+    assigneeUserId: task.assignee_user_id,
     membershipRoleKey: membership.role_key,
     membershipVersion: membership.version,
     permissionEnabled: permission.enabled,
@@ -499,7 +489,7 @@ async function readEligibilityFromCurrentAssignment(
       taskGroupId: fixture.taskGroupId,
     },
     taskGroup: {
-      projectId: fixture.projectId,
+      projectId: base.projectId,
       taskGroupId: fixture.taskGroupId,
       status: "READY",
       version: 0,
@@ -526,10 +516,10 @@ async function changeAssignmentAndRoleAfterTransactionStarts(
   await database().$transaction(async (transaction) => {
     await execute(
       transaction,
-      "UPDATE task_group_assignments SET assignee_user_id = $1 WHERE project_id = $2 AND task_group_assignment_id = $3",
+      "UPDATE tasks SET assignee_user_id = $1 WHERE project_id = $2 AND task_id = $3",
       fixture.actors[1].userId,
       fixture.projectId,
-      fixture.taskGroupAssignmentId,
+      fixture.taskId,
     );
     await execute(
       transaction,
@@ -576,7 +566,7 @@ test("a DB barrier lets two users receive one task concurrently, leaving one com
         return claimTaskInTransaction(database(), inputs[index], { readEligibility: async () => eligibility(fixture, actor), now: () => new Date("2026-09-07T00:01:00.000Z") });
       }),
     );
-    const successes = outcomes.filter((outcome): outcome is PromiseFulfilledResult<unknown> => outcome.status === "fulfilled");
+    const successes = outcomes.filter((outcome): outcome is PromiseFulfilledResult<ClaimReservationResult> => outcome.status === "fulfilled");
     const failures = outcomes.filter((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
     assert.equal(successes.length, 1);
     assert.equal(failures.length, 1);
@@ -605,18 +595,154 @@ test("replaying one operation ID keeps one receipt set and one outbox row", asyn
   const fixture = await createFixture();
   try {
     const input = claimInput(fixture, fixture.actors[0], "replay");
-    const options = { readEligibility: async () => eligibility(fixture, fixture.actors[0]), now: () => new Date("2026-09-07T00:02:00.000Z") };
+    let eligibilityCalls = 0;
+    const options = {
+      readEligibility: async () => {
+        eligibilityCalls += 1;
+        return eligibility(fixture, fixture.actors[0]);
+      },
+      now: () => new Date("2026-09-07T00:02:00.000Z"),
+    };
     const result = await claimTaskInTransaction(database(), input, options);
     assert.equal(result.operationId, input.command.operationId);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
-
-    await assert.rejects(
-      claimTaskInTransaction(database(), input, options),
-      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
+    const snapshots = await query<{
+      expected_task_version: number;
+      expected_queue_version: number;
+      result_task_version: number;
+      result_queue_version: number;
+      result_lease_expires_at: Date;
+      safe_parameters: unknown;
+    }>(
+      database(),
+      "SELECT expected_task_version, expected_queue_version, result_task_version, result_queue_version, result_lease_expires_at, safe_parameters FROM command_outbox WHERE project_id = $1",
+      fixture.projectId,
     );
+    assert.deepEqual(snapshots, [{
+      expected_task_version: 0,
+      expected_queue_version: 0,
+      result_task_version: 1,
+      result_queue_version: 1,
+      result_lease_expires_at: new Date("2026-09-07T00:03:00.000Z"),
+      safe_parameters: { taskId: fixture.taskId },
+    }]);
+
+    const replay = await claimTaskInTransaction(database(), input, options);
+    assert.deepEqual(replay, result);
+    assert.equal(eligibilityCalls, 1);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
     const rows = await query<{ operation_id: string; execution_id: string }>(database(), "SELECT operation_id, execution_id FROM command_outbox WHERE project_id = $1", fixture.projectId);
     assert.deepEqual(rows, [{ operation_id: result.operationId, execution_id: result.executionId }]);
+
+    await assert.rejects(
+      claimTaskInTransaction(database(), {
+        ...input,
+        command: { ...input.command, payloadDigest: `sha256:${"a".repeat(64)}` },
+      }, options),
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+    );
+    await assert.rejects(
+      claimTaskInTransaction(database(), { ...input, executionId: `${input.executionId}-different` }, options),
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+    );
+    const binding = input.runnerSelectionBinding as RunnerSelectionBinding;
+    const changedExpectedVersion: ClaimReservationInput = {
+      ...input,
+      runnerSelectionBinding: {
+        ...binding,
+        inputVersion: {
+          ...binding.inputVersion,
+          task: binding.inputVersion.task + 1,
+        },
+      },
+    };
+    await assert.rejects(
+      claimTaskInTransaction(database(), changedExpectedVersion, options),
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+    );
+    assert.equal(eligibilityCalls, 1);
+  } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("a committed receipt is replayed after the response is lost", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  try {
+    const input = claimInput(fixture, fixture.actors[0], "commit-response-loss");
+    let loseResponse = true;
+    let committedResult: ClaimReservationResult | undefined;
+    const responseLossClient = {
+      $transaction: async (callback: (transaction: Prisma.TransactionClient) => Promise<unknown>) => {
+        const result = await database().$transaction(callback, { isolationLevel: "Serializable" });
+        if (loseResponse) {
+          loseResponse = false;
+          committedResult = result as ClaimReservationResult;
+          throw new Error("synthetic committed response loss");
+        }
+        return result;
+      },
+    } as unknown as PrismaClient;
+    let eligibilityCalls = 0;
+    const options = {
+      readEligibility: async () => {
+        eligibilityCalls += 1;
+        return eligibility(fixture, fixture.actors[0]);
+      },
+      now: () => new Date("2026-09-07T00:03:00.000Z"),
+    };
+
+    await assert.rejects(
+      claimTaskInTransaction(responseLossClient, input, options),
+      (error: unknown) => errorCode(error) === CLAIM_RESERVATION_PERSISTENCE_CODE,
+    );
+    assert.ok(committedResult);
+    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
+    const laterLeaseExpiry = new Date("2026-09-07T01:03:00.000Z");
+    await execute(
+      database(),
+      "UPDATE tasks SET version = version + 1 WHERE project_id = $1 AND task_id = $2",
+      fixture.projectId,
+      fixture.taskId,
+    );
+    await execute(
+      database(),
+      "UPDATE task_queue_entries SET version = version + 1 WHERE project_id = $1 AND task_id = $2",
+      fixture.projectId,
+      fixture.taskId,
+    );
+    await execute(
+      database(),
+      "UPDATE leases SET expires_at = $3, renewed_at = $3, version = version + 1 WHERE project_id = $1 AND lease_id = $2",
+      fixture.projectId,
+      input.leaseId,
+      laterLeaseExpiry,
+    );
+
+    const replay = await claimTaskInTransaction(responseLossClient, input, options);
+    assert.deepEqual(replay, committedResult);
+    assert.equal(eligibilityCalls, 1);
+    assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
+    const [versions, lease] = await Promise.all([
+      query<{ task_version: number; queue_version: number }>(
+        database(),
+        "SELECT (SELECT version FROM tasks WHERE project_id = $1 AND task_id = $2) AS task_version, (SELECT version FROM task_queue_entries WHERE project_id = $1 AND task_id = $2) AS queue_version",
+        fixture.projectId,
+        fixture.taskId,
+      ),
+      query<{ expires_at: Date }>(
+        database(),
+        "SELECT expires_at FROM leases WHERE project_id = $1 AND lease_id = $2",
+        fixture.projectId,
+        input.leaseId,
+      ),
+    ]);
+    assert.deepEqual(versions[0], { task_version: 2, queue_version: 2 });
+    assert.deepEqual(lease, [{ expires_at: laterLeaseExpiry }]);
   } finally {
     await deleteFixture(fixture);
   }
@@ -683,7 +809,8 @@ test("a failed concurrent receipt does not leave lease, reservation, execution, 
     assert.equal(outcomes.filter((outcome) => outcome.status === "rejected").length, 1);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
     const loserIndex = outcomes.findIndex((outcome) => outcome.status === "rejected");
-    const loser = outcomes[loserIndex];
+    const loser = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
+    assert.ok(loser);
     assert.equal(errorCode(loser?.reason), CLAIM_RESERVATION_VERSION_CONFLICT_CODE);
     await assertNoReceiptRows(loserIndex === 0 ? winnerInput : loserInput);
   } finally {
@@ -702,19 +829,33 @@ test("a receipt transaction rechecks a post-start assignment and role change and
   try {
     barrier = await createBarrier();
     const mutation = changeAssignmentAndRoleAfterTransactionStarts(fixture, barrier);
+    const receiptClient = {
+      $transaction: async (
+        callback: (transaction: Prisma.TransactionClient) => Promise<unknown>,
+        options?: {
+          maxWait?: number;
+          timeout?: number;
+          isolationLevel?: Prisma.TransactionIsolationLevel;
+        },
+      ) => database().$transaction(async (transaction) => {
+        // Open the receipt transaction before the mutation starts. Wait for the
+        // Task assignee update to commit before the claim boundary lock is
+        // acquired, so the callback observes the post-start state.
+        await arriveAtBarrier(barrier as string, "receipt-transaction");
+        await mutation;
+        return callback(transaction);
+      }, options),
+    } as unknown as PrismaClient;
     let observedEligibility: EligibilityInput | undefined;
     const receipt = claimTaskInTransaction(
-      database(),
+      receiptClient,
       claimInput(fixture, fixture.actors[0], "post-start-change"),
       {
         readEligibility: async () => {
-          // The receipt transaction has already acquired its Task boundary
-          // lock when this callback runs. Release the mutation only after
-          // that point, then read the committed state from outside the
-          // Serializable snapshot so this test observes a real post-start
-          // eligibility recheck.
-          await arriveAtBarrier(barrier as string, "receipt-transaction");
-          await mutation;
+          // The receipt transaction was opened before the mutation started,
+          // and the claim boundary lock has now been acquired after the
+          // mutation committed. Read from outside the Serializable snapshot
+          // so this test observes a real post-start eligibility recheck.
           observedEligibility = await readEligibilityFromCurrentAssignment(fixture, fixture.actors[0]);
           return observedEligibility;
         },

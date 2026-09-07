@@ -6,6 +6,7 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import {
   claimTaskInTransaction,
   CLAIM_RESERVATION_PERSISTENCE_CODE,
+  CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
   CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
   type ClaimReservationInput,
 } from "@/src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.js";
@@ -140,6 +141,140 @@ function clientThatFailsBeforeCommit(failure: unknown): { client: PrismaClient; 
   } as unknown as PrismaClient;
   return { client, calls: () => calls };
 }
+
+function persistedReplayRow(request: ClaimReservationInput): Record<string, unknown> {
+  const command = request.command as Record<string, unknown>;
+  const binding = request.runnerSelectionBinding as RunnerSelectionBinding;
+  const restoreGeneration = BigInt(binding.restoreGeneration);
+  return {
+    command_id: command.commandId,
+    operation_id: command.operationId,
+    project_id: projectId,
+    task_id: binding.taskId,
+    execution_id: request.executionId,
+    runner_session_id: binding.runnerSessionId,
+    restore_generation: restoreGeneration,
+    command_kind: command.commandKind,
+    schema_version: command.schemaVersion,
+    payload_digest: command.payloadDigest,
+    safe_parameters: command.safeParameters ?? null,
+    expected_task_version: binding.inputVersion.task,
+    expected_queue_version: binding.inputVersion.queue,
+    result_task_version: binding.inputVersion.task + 1,
+    result_queue_version: binding.inputVersion.queue + 1,
+    result_lease_expires_at: new Date("2026-09-07T00:01:00.000Z"),
+    sequence: BigInt(command.sequence as number),
+    execution_row_id: request.executionId,
+    execution_task_id: binding.taskId,
+    execution_claim_id: request.claimId,
+    execution_contract_version_id: request.contractVersionId,
+    execution_runner_id: binding.runnerId,
+    execution_runner_session_id: binding.runnerSessionId,
+    execution_restore_generation: restoreGeneration,
+    execution_attempt_number: request.attemptNumber,
+    claim_id: request.claimId,
+    claim_task_id: binding.taskId,
+    claim_assignee_user_id: actorUserId,
+    claim_runner_id: binding.runnerId,
+    claim_restore_generation: restoreGeneration,
+    lease_id: request.leaseId,
+    lease_task_id: binding.taskId,
+    lease_claim_id: request.claimId,
+    lease_runner_id: binding.runnerId,
+    lease_runner_session_id: binding.runnerSessionId,
+    lease_restore_generation: restoreGeneration,
+    reservation_id: request.changeReservationId,
+    reservation_task_id: binding.taskId,
+    reservation_claim_id: request.claimId,
+    reservation_repository_id: repositoryId,
+    reservation_kind: request.reservationKind,
+    reservation_range: request.range,
+    reservation_base_commit_sha: request.baseCommitSha,
+  };
+}
+
+function clientWithPersistedReplay(row: Record<string, unknown>): PrismaClient {
+  let queryCount = 0;
+  const transaction = {
+    $queryRaw: async () => {
+      queryCount += 1;
+      return queryCount === 6 ? [row] : [];
+    },
+  };
+  return {
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) => callback(transaction),
+  } as unknown as PrismaClient;
+}
+
+test("replays a durable receipt before eligibility is evaluated", async () => {
+  const request = input();
+  let eligibilityCalls = 0;
+  const result = await claimTaskInTransaction(
+    clientWithPersistedReplay(persistedReplayRow(request)),
+    request,
+    {
+      readEligibility: async () => {
+        eligibilityCalls += 1;
+        return eligibility();
+      },
+    },
+  );
+
+  assert.equal(eligibilityCalls, 0);
+  assert.equal(result.claimId, request.claimId);
+  assert.equal(result.leaseId, request.leaseId);
+  assert.equal(result.changeReservationId, request.changeReservationId);
+  assert.equal(result.executionId, request.executionId);
+  assert.equal(result.commandId, request.command.commandId);
+  assert.equal(result.operationId, request.command.operationId);
+  assert.equal(result.taskVersion, 1);
+  assert.equal(result.queueVersion, 1);
+  assert.equal(result.expiresAt.getTime(), new Date("2026-09-07T00:01:00.000Z").getTime());
+});
+
+test("rejects a durable replay when the operation payload changes", async () => {
+  const request = input();
+  const changedRequest = {
+    ...request,
+    command: {
+      ...request.command,
+      payloadDigest: `sha256:${"a".repeat(64)}`,
+    },
+  };
+
+  await assert.rejects(
+    () => claimTaskInTransaction(
+      clientWithPersistedReplay(persistedReplayRow(request)),
+      changedRequest,
+      { readEligibility: async () => eligibility() },
+    ),
+    (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+  );
+});
+
+test("rejects a durable replay when the expected Task version changes", async () => {
+  const request = input();
+  const binding = request.runnerSelectionBinding as RunnerSelectionBinding;
+  const changedRequest: ClaimReservationInput = {
+    ...request,
+    runnerSelectionBinding: {
+      ...binding,
+      inputVersion: {
+        ...binding.inputVersion,
+        task: binding.inputVersion.task + 1,
+      },
+    },
+  };
+
+  await assert.rejects(
+    () => claimTaskInTransaction(
+      clientWithPersistedReplay(persistedReplayRow(request)),
+      changedRequest,
+      { readEligibility: async () => eligibility() },
+    ),
+    (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+  );
+});
 
 test("retries only serialization and deadlock failures, then reports a version conflict", async () => {
   for (const failure of [
