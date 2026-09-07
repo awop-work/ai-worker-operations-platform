@@ -34,15 +34,16 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-07）
 
-正式Ticket 478件：`DONE` 284／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 180（TODO 180）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 479件：`DONE` 286／`IN_PROGRESS` 5／`READY` 1／`BACKLOG` 179（TODO 179）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-02-07`：`DONE`。D0〜D3を受入済み。D3の専用 `awop_test` Integration 2/2、Project越境／Rollback／Cleanup、Worker attempt-03 completed Report、対象Validationと親Acceptance Criteriaを確認して受入した。
+- `AWOP-02-07`：`IN_PROGRESS`。D0〜D3は受入済みだが、PR #92レビューでD3 Integration Testの認可済みContext下流接続が不足していることを確認した。R1を`READY`として専用 `awop_test` Integrationで修正し、変更後PR CIを確認するまで親Acceptanceを保留する。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
+- W6追補：`AWOP-02-07-R1`（PR #92認可済みContext下流接続）を`READY`で追加した。D3の専用Integration Testを修正し、Queue／Artifactへ認可入口の返却Contextを直接渡す。
 
 
 
