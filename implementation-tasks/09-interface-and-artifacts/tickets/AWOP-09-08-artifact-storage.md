@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -37,7 +37,7 @@
 - [x] 削除予定解除、DELETE_FAILEDと翌日再試行、削除後Metadata／Audit保持を記録する
 - [x] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backupへ入れず、未定義のDownload／Exportを追加しない
 - [x] 未検査、Secret検出、検査失敗、検査対象不一致のArtifactをControl Serverへ送らない
-- [x] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
+- [ ] Artifact共有Audit、Metadata、Volume本体を一つのcommit結果へ接続し、rollbackまたは補償失敗時に追跡不能なbodyを残さない
 
 ## 検証
 
@@ -66,6 +66,7 @@
 | [AWOP-09-08-R8](./AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3（再レビュー追補） | R7、B-04 | DONE |
 | [AWOP-09-08-R9](./AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3（再レビュー追補） | R8、B-04 | DONE |
 | [AWOP-09-08-R10](./AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5（再レビュー追補） | R8、R9、B-04 | DONE |
+| [AWOP-09-08-R11](./AWOP-09-08-R11-pr89-commit-ambiguity-reconcile.md) | 3（再レビュー追補） | R10、B-04 | READY |
 
 合計10人日。C0でArtifact Metadata、Storage、Project境界、B-04適用を固定し、C1で手動Preview、明示共有、Auditを接続する。
 
@@ -123,3 +124,7 @@ R10はbody write前の`STAGING` ownership、正常`COMMITTED` handoff、outer ro
 - 最終Group SnapshotのCoordinator Fresh専用PostgreSQLは全Migration適用後のStorage 19/19＋Share 8/8＝27/27（failure 0、skip 0、fixture cleanup成功）。
 - PR #89 Head `d880540606279217aedfc2c8aa59a2779c90246e`のGitHub CI（Build／Lint／Typecheck／Unit Test）は4件すべて`SUCCESS`。
 - 上記により親Acceptance Criteria、検証Gate、子Ticket依存が成立し、親AWOP-09-08を最終受入する。
+
+## PR #89 再レビュー追補（2026-09-07）
+
+PR #89 Head `0490a87d417f1f92d06e9bb4c5d086a8183ed82f`への再レビューで、`transactionRunner`がDB commit後に応答だけrejectした場合、`share()`の無条件補償deleteが正常にcommit済みのVolume bodyを削除し得るHigh指摘を確認した。これは16.1／16.3、B-04のMetadata／Audit／Volume整合に対する要件不適合であるため、親Ticketを`IN_PROGRESS`へ戻し、R10依存のR11を起票した。R11受入と変更後PR CI確認まで親Acceptanceを保留する。

@@ -39,8 +39,9 @@
 | AWOP-09-08-R8 | [PR #89 cleanup中Artifact ID再利用Fence](./tickets/AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3 | R7、B-04 | DONE |
 | AWOP-09-08-R9 | [PR #89 削除確認不能のdurable failure再照合](./tickets/AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3 | R8、B-04 | DONE |
 | AWOP-09-08-R10 | [PR #89 body write前のdurable staging ownership](./tickets/AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5 | R8、R9、B-04 | DONE |
+| AWOP-09-08-R11 | [PR #89 transaction結果不確実性の再照合](./tickets/AWOP-09-08-R11-pr89-commit-ambiguity-reconcile.md) | 3 | R10、B-04 | READY |
 
-専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R10を受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。R8〜R10をDONEへ受入し、最終PR CI（Head `d880540606279217aedfc2c8aa59a2779c90246e`）のBuild／Lint／Typecheck／Unit Test 4件成功と親ACを確認したため、親AWOP-09-08も`DONE`へ受入した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
+専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R10を受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。最終Head `0490a87d`への再レビューで、commit後reject時の補償deleteが正常bodyを消すHigh 1件を確認したため、親を`IN_PROGRESS`へ戻し、R11を起票した。R11受入と変更後PR CI確認まで親Acceptanceを保留する。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
 ## 推奨順
 
