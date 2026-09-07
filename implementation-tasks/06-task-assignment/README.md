@@ -56,7 +56,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-06-03-R1 | [Eligibility snapshot鮮度修正](./tickets/AWOP-06-03-R1-pr91-eligibility-snapshot-freshness.md) | 3 | C0、C1、AWOP-06-04-R1 | READY |
+| AWOP-06-03-R1 | [Eligibility snapshot鮮度修正](./tickets/AWOP-06-03-R1-pr91-eligibility-snapshot-freshness.md) | 3 | C0、C1、AWOP-06-04-R1 | DONE |
 | AWOP-06-03-R2 | [commit後応答喪失とoperation replay修正](./tickets/AWOP-06-03-R2-pr91-operation-replay.md) | 3 | C0、C1 | DONE |
 
 ### AWOP-06-04 PR #90 Review修正 Follow-up
