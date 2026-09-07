@@ -70,6 +70,18 @@ async function insertProject(
     projectId,
     createdByUserId,
   );
+
+  await execute(
+    client,
+    `
+      INSERT INTO project_roles (project_id, role_key, created_at, updated_at)
+      VALUES
+        ($1, 'PROJECT_ADMIN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ($1, 'MEMBER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+        ($1, 'VIEWER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `,
+    projectId,
+  );
 }
 
 async function insertRepository(
@@ -230,6 +242,28 @@ test(
         "00000000000000_baseline",
         "00000000000001_awop_table_definitions",
         "00000000000002_auth_session_boundaries",
+        "00000000000003_awop_08_01_map_schema",
+        "00000000000004_awop_02_03_role_permissions",
+        "00000000000005_awop_05_02_pairing",
+        "00000000000006_awop_05_02_atomic_registration",
+        "00000000000007_awop_02_05_invite_persistence",
+        "00000000000008_awop_02_04_work_area_capability_contract",
+        "00000000000009_remove_work_area_capability",
+        "00000000000010_awop_09_10_audit_append_only",
+        "00000000000011_awop_02_06_confirmation_code",
+        "00000000000012_awop_08_04_baseline_draft",
+        "00000000000013_awop_07_03_conflict_decision",
+        "00000000000013_awop_08_04_review_corrections",
+        "00000000000014_awop_08_04_analysis_binding",
+        "00000000000016_awop_08_04_multi_repository_version",
+        "00000000000017_awop_08_04_analysis_task_evidence",
+        "00000000000018_awop_08_04_repository_scoped_map_nodes",
+        "00000000000019_awop_08_04_map_node_identity_integrity",
+        "00000000000020_awop_06_02_claim_reservation_transaction",
+        "00000000000020_awop_09_08_artifact_lifecycle",
+        "00000000000021_awop_09_08_artifact_cleanup_recovery",
+        "00000000000022_awop_09_08_artifact_staging_ownership",
+        "00000000000023_awop_06_04_task_assignee",
       ],
     );
 
@@ -252,7 +286,6 @@ test(
       "approvals",
       "task_plans",
       "task_groups",
-      "task_group_assignments",
       "tasks",
       "task_repositories",
       "task_dependencies",
@@ -271,6 +304,7 @@ test(
       "checkpoint_metadata",
       "map_versions",
       "artifact_metadata",
+      "artifact_cleanup_recovery",
       "evidence",
       "audit_events",
       "oauth_states",
@@ -285,9 +319,44 @@ test(
       `,
     );
     const actualTables = new Set(tableRows.map(({ table_name: tableName }) => tableName));
+    assert.equal(actualTables.has("task_group_assignments"), false);
     assert.deepEqual(
       expectedTables.filter((tableName) => !actualTables.has(tableName)),
       [],
+    );
+
+    const [assigneeColumn] = await query<{
+      is_nullable: string;
+      data_type: string;
+    }>(
+      prisma,
+      `
+        SELECT is_nullable, data_type
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tasks'
+          AND column_name = 'assignee_user_id'
+      `,
+    );
+    assert.deepEqual(assigneeColumn, { is_nullable: "YES", data_type: "text" });
+
+    const taskForeignKeys = await query<{ constraint_name: string }>(
+      prisma,
+      `
+        SELECT constraint_name
+        FROM information_schema.table_constraints
+        WHERE table_schema = 'public'
+          AND table_name = 'tasks'
+          AND constraint_type = 'FOREIGN KEY'
+      `,
+    );
+    const taskForeignKeyNames = new Set(
+      taskForeignKeys.map(({ constraint_name: constraintName }) => constraintName),
+    );
+    assert.equal(taskForeignKeyNames.has("tasks_assignee_user_id_fkey"), true);
+    assert.equal(
+      taskForeignKeyNames.has("tasks_project_id_assignee_user_id_fkey"),
+      true,
     );
 
     const [partialIndexCount] = await query<{ count: number }>(
@@ -298,7 +367,7 @@ test(
         WHERE schemaname = 'public' AND indexdef LIKE '% WHERE %'
       `,
     );
-    assert.equal(Number(partialIndexCount.count), 13);
+    assert.equal(Number(partialIndexCount.count), 17);
 
     const currentGenerations = await query<{ generation: string }>(
       prisma,

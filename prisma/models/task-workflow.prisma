@@ -11,29 +11,11 @@ model TaskGroup {
   project     Project               @relation("ProjectTaskGroups", fields: [projectId], references: [projectId], onDelete: Restrict)
   plan        TaskPlan              @relation("TaskPlanGroups", fields: [projectId, taskPlanId], references: [projectId, taskPlanId], onDelete: Restrict)
   contract    ContractVersion       @relation("TaskGroupContractVersion", fields: [projectId, contractVersionId], references: [projectId, contractVersionId], onDelete: Restrict)
-  assignments TaskGroupAssignment[] @relation("TaskGroupAssignments")
   tasks       Task[]                @relation("TaskGroupTasks")
 
   @@unique([projectId, taskGroupId])
   @@map("task_groups")
 }
-model TaskGroupAssignment {
-  taskGroupAssignmentId String    @id @map("task_group_assignment_id")
-  projectId             String    @map("project_id")
-  taskGroupId           String    @map("task_group_id")
-  assigneeUserId        String    @map("assignee_user_id")
-  status                String
-  reservedAt            DateTime  @map("reserved_at") @db.Timestamptz(3)
-  releasedAt            DateTime? @map("released_at") @db.Timestamptz(3)
-
-  project   Project   @relation("ProjectTaskGroupAssignments", fields: [projectId], references: [projectId], onDelete: Restrict)
-  taskGroup TaskGroup @relation("TaskGroupAssignments", fields: [projectId, taskGroupId], references: [projectId, taskGroupId], onDelete: Restrict)
-  assignee  User      @relation("TaskGroupAssignee", fields: [assigneeUserId], references: [userId], onDelete: Restrict)
-
-  @@unique([projectId, taskGroupAssignmentId])
-  @@map("task_group_assignments")
-}
-
 model Task {
   taskId          String    @id @map("task_id")
   projectId       String    @map("project_id")
@@ -46,6 +28,7 @@ model Task {
   scope           Json
   version         Int       @default(0)
   createdByUserId String    @map("created_by_user_id")
+  assigneeUserId  String?   @map("assignee_user_id")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   completedAt     DateTime? @map("completed_at") @db.Timestamptz(3)
@@ -54,6 +37,8 @@ model Task {
   plan          TaskPlan             @relation("TaskPlanTasks", fields: [projectId, taskPlanId], references: [projectId, taskPlanId], onDelete: Restrict)
   taskGroup     TaskGroup?           @relation("TaskGroupTasks", fields: [projectId, taskGroupId], references: [projectId, taskGroupId], onDelete: Restrict)
   createdBy     User                 @relation("TaskCreator", fields: [createdByUserId], references: [userId], onDelete: Restrict)
+  assignee      User?                @relation("TaskAssignee", fields: [assigneeUserId], references: [userId], onDelete: Restrict)
+  assigneeMembership Membership?     @relation("TaskAssigneeMembership", fields: [projectId, assigneeUserId], references: [projectId, userId], onDelete: Restrict)
   repositories  TaskRepository[]     @relation("TaskRepositories")
   dependencies  TaskDependency[]     @relation("TaskDependencies")
   dependents    TaskDependency[]     @relation("TaskDependents")

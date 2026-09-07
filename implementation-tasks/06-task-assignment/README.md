@@ -52,6 +52,15 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-06-02-R1 | [Command必須／Reservation種別排他](./tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md) | 2 | C0、C1、C2 | DONE |
 
+### AWOP-06-04 PR #90 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-04-R1 | [Task Assignee永続化と拒否契約修正](./tickets/AWOP-06-04-R1-pr90-task-assignee-durability.md) | 4 | C0、C1 | DONE |
+| AWOP-06-04-R2 | [Reject Assignee provenance修正](./tickets/AWOP-06-04-R2-pr90-rejected-assignee-provenance.md) | 2 | R1 | DONE |
+| AWOP-06-04-R3 | [不正ProjectContextのAssignee provenance修正](./tickets/AWOP-06-04-R3-pr90-invalid-project-context-provenance.md) | 1 | R2 | DONE |
+| AWOP-06-04-R4 | [現main統合後Migration／Fresh DB Gate](./tickets/AWOP-06-04-R4-pr90-main-migration-integration.md) | 2 | R1、R2 | DONE |
+
 ### AWOP-06-07 PR #88 Review修正 Follow-up
 
 | ID | チケット | 工数 | 依存 | 状態 |
