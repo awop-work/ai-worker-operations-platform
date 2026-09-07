@@ -1,6 +1,6 @@
 # AWOP-09-06-R1: PR #93 Migration baseline CI修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：0.5人日（Migration replay整合の最小修正）
 - 種別：PR CI追補
@@ -30,9 +30,9 @@ PR #93 Unit Test CIで失敗した `tests/integration/prisma-baseline.test.ts` �
 
 ## 対象
 
-- [ ] Migration 24のPRIMARY KEY制約を既存baseline検証器が解析できるSQL形へ整える
-- [ ] Table／Column／型／NULL許可／Constraint／Index／Foreign Keyの意味を維持する
-- [ ] Credential／Tokenを追加・保存せず、既存のC1境界を維持する
+- [x] Migration 24のPRIMARY KEY制約を既存baseline検証器が解析できるSQL形へ整える
+- [x] Table／Column／型／NULL許可／Constraint／Index／Foreign Keyの意味を維持する
+- [x] Credential／Tokenを追加・保存せず、既存のC1境界を維持する
 
 ## 対象外
 
@@ -42,17 +42,23 @@ PR #93 Unit Test CIで失敗した `tests/integration/prisma-baseline.test.ts` �
 
 ## 受け入れ条件
 
-- [ ] `npm run build:repository-maintenance`とcompiled `prisma-baseline` testが成功する
-- [ ] `npm run db:validate`と対象Migration検証が成功する
-- [ ] 既存C1 Unit／Integration契約が維持される
-- [ ] 変更がWrite Scope内だけで`git diff --check`が成功する
+- [x] `npm run build:repository-maintenance`とcompiled `prisma-baseline` testが成功する
+- [x] `npm run db:validate`と対象Migration検証が成功する
+- [x] 既存C1 Unit／Integration契約が維持される
+- [x] 変更がWrite Scope内だけで`git diff --check`が成功する
 
 ## 検証
 
-- [ ] `npm run build:repository-maintenance`
-- [ ] `node dist/repository-maintenance/tests/integration/prisma-baseline.test.js`
-- [ ] `npm run db:validate`
-- [ ] `git diff --check`
+- [x] `npm run build:repository-maintenance`
+- [x] `node dist/repository-maintenance/tests/integration/prisma-baseline.test.js`
+- [x] `npm run db:validate`
+- [x] `git diff --check`
+
+## Coordinator受入記録（2026-09-08）
+
+- Report（attempt-03）、Summary、実差分を突合し、変更がMigration 24の`PRIMARY KEY`制約を1行化するWrite Scope内の最小差分だけであることを確認した。
+- Coordinator環境で`npm run build:repository-maintenance`、compiled baseline test（必須2件pass、明示opt-in 2件skip）、`npm run db:validate`、`git diff --check`が成功した。
+- Table／Column／型／NULL許可／Constraint／Index／Foreign Key、Credential非記録境界のSQL意味は変更されていない。C1受入時の専用DB Integration 4/4（非Skip）Evidenceも維持されるため、R1のACを満たしたものとして`_accept`する。
 
 ## 実装メモ
 

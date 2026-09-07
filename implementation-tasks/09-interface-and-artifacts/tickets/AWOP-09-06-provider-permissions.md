@@ -44,7 +44,7 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 | --- | ---: | --- | --- |
 | [AWOP-09-06-C0](./AWOP-09-06-C0-provider-permission-records.md) | 4 | AWOP-02-03、AWOP-05-03、AWOP-09-01 | DONE |
 | [AWOP-09-06-C1](./AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | DONE |
-| [AWOP-09-06-R1](./AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | TODO |
+| [AWOP-09-06-R1](./AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため、R1のCI追補完了まで親Ticketを`IN_PROGRESS`へ戻した。
 
@@ -60,3 +60,4 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 
 - PR #93のBuild／Lint／Typecheckは成功したが、Unit Testの`prisma-baseline`でMigration 24の複数行PRIMARY KEY制約が解析不能となった。
 - 原因はC1 Migration Scope内のSQL形状であり、外部Blockerではないため、R1を起票して親Ticketを`IN_PROGRESS`へ戻す。R1受入とHead更新後CI成功まで親Acceptanceを保留する。
+- R1のMigration修正、Coordinator環境Build、compiled baseline test、`db:validate`、`git diff --check`を確認してR1を`DONE`へ受入した。修正後Headをpushし、PR #93のUnit Testを含む全CI成功を確認するまで親は`IN_PROGRESS`を維持する。

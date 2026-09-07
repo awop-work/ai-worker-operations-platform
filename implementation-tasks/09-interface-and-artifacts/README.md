@@ -49,9 +49,9 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-09-06-C0 | [Project／Runner Owner Provider許可Record](./tickets/AWOP-09-06-C0-provider-permission-records.md) | 4 | AWOP-02-03、AWOP-05-03、AWOP-09-01 | DONE |
 | AWOP-09-06-C1 | [Policy Version・失効・Audit](./tickets/AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | DONE |
-| AWOP-09-06-R1 | [PR #93 Migration baseline CI修正](./tickets/AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | TODO |
+| AWOP-09-06-R1 | [PR #93 Migration baseline CI修正](./tickets/AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
 
-2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため、R1のCI追補完了まで親を`IN_PROGRESS`へ戻した。
+2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため親を`IN_PROGRESS`へ戻した。R1のMigration修正と局所Validationは完了し`DONE`へ受入済みで、修正後HeadのPR CI成功を待っている。
 
 ## 推奨順
 

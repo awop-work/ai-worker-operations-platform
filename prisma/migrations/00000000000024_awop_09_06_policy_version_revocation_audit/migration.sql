@@ -16,8 +16,7 @@ CREATE TABLE "execution_policy_snapshots" (
     "runner_owner_permission_version" INTEGER NOT NULL,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "execution_policy_snapshots_pkey"
-      PRIMARY KEY ("execution_policy_snapshot_id")
+    CONSTRAINT "execution_policy_snapshots_pkey" PRIMARY KEY ("execution_policy_snapshot_id")
 );
 
 CREATE UNIQUE INDEX "execution_policy_snapshots_project_id_execution_id_key"
