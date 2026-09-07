@@ -38,13 +38,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-09`：`IN_PROGRESS`。C0／C1／C2に加え、R1（PEM伏字）／R2（手動・自動送信入口Composition）／R3（同一Artifact直列化）／R4（自動Artifact snapshot固定）を`DONE`へ受入した。変更後HeadのPR #94 CIと親Acceptanceの最終確認を保留している。
+- `AWOP-09-09`：`IN_PROGRESS`。C0／C1／C2に加え、R1（PEM伏字）／R2（手動・自動送信入口Composition）／R3（同一Artifact直列化）／R4（自動Artifact snapshot固定）を`DONE`へ受入した。current main統合後Buildのsnapshot Unit Fixture型エラーはR5で修正し、変更後HeadのPR #94 CIと親Acceptanceの最終確認を保留している。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
-- W9追補：`AWOP-09-09-R1`（PEM伏字）、`R2`（手動／自動送信入口Composition）、`R3`（同一Artifact直列化）、`R4`（自動Artifact snapshot固定）を、非重複Write Scopeと成立済み依存を確認して`DONE`へ受入した。PR #94の変更後CIを統合Gateで確認する。
+- W9追補：`AWOP-09-09-R1`（PEM伏字）、`R2`（手動／自動送信入口Composition）、`R3`（同一Artifact直列化）、`R4`（自動Artifact snapshot固定）を、非重複Write Scopeと成立済み依存を確認して`DONE`へ受入した。current main統合後BuildのTypecheck失敗に対して`AWOP-09-09-R5`を`READY`で追加し、修正後PR #94のCIを統合Gateで確認する。
 
 
 
