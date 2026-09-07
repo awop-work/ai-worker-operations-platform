@@ -1,6 +1,6 @@
 # AWOP-02-07-D3: Queue／Artifact Scope統合
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
@@ -19,6 +19,12 @@
 - `tsconfig.awop-02-07.json`と`package.json`の専用登録部分は、Coordinatorが共有登録Scopeを明示した場合だけ予約する
 
 存在しないRepositoryやAPIを02-07が先行作成せず、Queue業務状態、Artifact本文、Audit Writerを所有しない。
+
+## Coordinator開始ゲート（2026-09-07）
+
+- Group：`AWOP-02-07-D3`、Integration target：`main`、専用Group Branch：`coordination/awop-02-07-d3`、所有者：Coordinator、Base commit：`52bcad3`。
+- D0〜D2、AWOP-06-01、AWOP-09-08、AWOP-09-01、AWOP-09-10の受入済み契約と共有Test登録を確認した。Queue／Artifactの業務状態や本文、Audit Writerを先行作成しない。
+- AWOP-09-06-C0およびAWOP-09-09-C0とはWrite Scopeを共有しない。D3はProject Context接続と専用Integration Testに限定し、Provider許可とSecret Scannerの実装を変更しない。
 
 ## 受け入れ条件
 
