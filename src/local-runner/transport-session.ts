@@ -12,6 +12,7 @@ import {
 } from "@/src/shared/contracts.js";
 import {
   OperationValidationError,
+  computePayloadDigest,
   validateOperationIdentity,
 } from "@/src/shared/operation-identity.js";
 import {
@@ -247,6 +248,164 @@ function isAllowedProjectDecision(value: unknown, scope: RunnerTransportScope, s
   } catch {
     return false;
   }
+}
+
+class ArtifactSnapshotError extends Error {
+  constructor() {
+    super();
+    this.name = "ArtifactSnapshotError";
+  }
+}
+
+function failArtifactSnapshot(): never {
+  throw new ArtifactSnapshotError();
+}
+
+function cloneArtifactSnapshotValue(
+  value: unknown,
+  active: Set<object> = new Set(),
+): unknown {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return failArtifactSnapshot();
+    return value;
+  }
+  if (value === undefined) return undefined;
+  if (value instanceof Uint8Array) return new Uint8Array(value);
+  if (typeof value !== "object") return failArtifactSnapshot();
+  if (active.has(value)) return failArtifactSnapshot();
+
+  active.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+      if (
+        lengthDescriptor === undefined ||
+        !("value" in lengthDescriptor) ||
+        !Number.isSafeInteger(lengthDescriptor.value) ||
+        lengthDescriptor.value < 0
+      ) {
+        return failArtifactSnapshot();
+      }
+
+      const clone = new Array(lengthDescriptor.value);
+      for (const key of Reflect.ownKeys(value)) {
+        if (typeof key !== "string") return failArtifactSnapshot();
+        if (key === "length") continue;
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (descriptor === undefined || !("value" in descriptor)) {
+          return failArtifactSnapshot();
+        }
+        Object.defineProperty(clone, key, {
+          configurable: false,
+          enumerable: descriptor.enumerable,
+          value: cloneArtifactSnapshotValue(descriptor.value, active),
+          writable: false,
+        });
+      }
+      return Object.freeze(clone);
+    }
+
+    if (!isPlainRecord(value)) return failArtifactSnapshot();
+    const clone: Record<string, unknown> = Object.create(
+      Object.getPrototypeOf(value),
+    );
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") return failArtifactSnapshot();
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (descriptor === undefined || !("value" in descriptor)) {
+        return failArtifactSnapshot();
+      }
+      Object.defineProperty(clone, key, {
+        configurable: false,
+        enumerable: descriptor.enumerable,
+        value: cloneArtifactSnapshotValue(descriptor.value, active),
+        writable: false,
+      });
+    }
+    return Object.freeze(clone);
+  } catch (error: unknown) {
+    if (error instanceof ArtifactSnapshotError) throw error;
+    return failArtifactSnapshot();
+  } finally {
+    active.delete(value);
+  }
+}
+
+function snapshotArtifactPayload(value: unknown): unknown {
+  if (typeof value === "string" || value instanceof Uint8Array) {
+    return cloneArtifactSnapshotValue(value);
+  }
+  if (!isPlainRecord(value)) return failArtifactSnapshot();
+
+  const hasBody = hasOwnDataProperty(value, "body");
+  const hasContent = hasOwnDataProperty(value, "content");
+  if (hasBody === hasContent) return failArtifactSnapshot();
+  const body = readOwnValue(value, hasBody ? "body" : "content");
+  if (typeof body !== "string" && !(body instanceof Uint8Array)) {
+    return failArtifactSnapshot();
+  }
+  return cloneArtifactSnapshotValue(value);
+}
+
+function snapshotArtifactMessage(value: unknown): RunnerTransportMessage {
+  const message = parseMessage(value);
+  if (message.kind !== "artifact") return message;
+
+  try {
+    const envelope = Object.freeze({
+      ...message.envelope,
+      payload: snapshotArtifactPayload(message.envelope.payload),
+    });
+    const scope =
+      message.scope === undefined
+        ? undefined
+        : Object.freeze({
+            projectId: message.scope.projectId,
+            repositoryId: message.scope.repositoryId,
+            operationKey: message.scope.operationKey,
+            record: cloneArtifactSnapshotValue(message.scope.record),
+          });
+    return Object.freeze({
+      sessionId: message.sessionId,
+      kind: message.kind,
+      envelope,
+      ...(scope === undefined ? {} : { scope }),
+    });
+  } catch (error: unknown) {
+    if (error instanceof RunnerTransportError) throw error;
+    throw new RunnerTransportError("ARTIFACT_SECRET_SCAN_REQUIRED", "message");
+  }
+}
+
+async function assertArtifactSnapshotDigest(
+  envelope: RunnerTransportMessage["envelope"],
+): Promise<void> {
+  try {
+    const digest = await computePayloadDigest(envelope.payload);
+    if (digest !== envelope.payloadDigest) {
+      throw new ArtifactSnapshotError();
+    }
+  } catch {
+    throw new RunnerTransportError("ARTIFACT_SECRET_SCAN_REQUIRED", "message");
+  }
+}
+
+function frameFromArtifactSnapshot(
+  message: RunnerTransportAcceptedMessage,
+): RunnerTransportMessage {
+  const envelope = Object.freeze({
+    ...message.envelope,
+    payload: snapshotArtifactPayload(message.envelope.payload),
+  });
+  return Object.freeze({
+    sessionId: message.sessionId,
+    kind: message.kind,
+    envelope,
+    ...(message.scope === undefined ? {} : { scope: message.scope }),
+  });
 }
 
 function artifactInputFromEnvelope(
@@ -1046,8 +1205,13 @@ export class RunnerTransportSession {
   }
 
   async sendArtifact(value: unknown): Promise<RunnerTransportAcceptedMessage> {
+    const snapshot = snapshotArtifactMessage(value);
     return await this.runExclusive(async () => {
-      const accepted = await this.authorizeMessage(value, "OUTBOUND", "artifact");
+      const accepted = await this.authorizeMessage(
+        snapshot,
+        "OUTBOUND",
+        "artifact",
+      );
       const active = this.requireActiveSession();
       if (this.#artifactSecretComposition === undefined) {
         throw new RunnerTransportError(
@@ -1055,6 +1219,7 @@ export class RunnerTransportSession {
           "message",
         );
       }
+      await assertArtifactSnapshotDigest(accepted.envelope);
       const input = artifactInputFromEnvelope(accepted.envelope);
       const scope = artifactScopeFromAccepted(accepted);
       let channelSendFailed = false;
@@ -1064,8 +1229,9 @@ export class RunnerTransportSession {
           scope,
           input,
           async () => {
+            const frame = frameFromArtifactSnapshot(accepted);
             try {
-              await active.channel.send(this.frameFromAccepted(accepted));
+              await active.channel.send(frame);
               return accepted;
             } catch {
               channelSendFailed = true;

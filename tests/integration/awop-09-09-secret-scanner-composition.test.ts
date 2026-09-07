@@ -33,6 +33,14 @@ const REPOSITORY_ID = "repository-composition-integration";
 const TASK_ID = "task-composition-integration";
 const EXECUTION_ID = "execution-composition-integration";
 
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve;
+  });
+  return { promise, resolve };
+}
+
 class IntegrationCredentialGate implements RunnerTransportCredentialGate {
   constructor(readonly runnerId: RunnerId) {}
 
@@ -136,6 +144,63 @@ async function artifactMessage(
     },
   };
 }
+
+async function mutableArtifactMessage(
+  sessionId: string,
+  runnerId: RunnerId,
+): Promise<{
+  message: unknown;
+  body: Uint8Array;
+  metadata: { artifactKind: string; details: { selected: boolean } };
+}> {
+  const body = new TextEncoder().encode("body before mutation");
+  const metadata = {
+    artifactKind: "LOG_EXCERPT",
+    details: { selected: true },
+  };
+  const payload = { body, metadata };
+  const envelope = createEnvelope({
+    operationId: "operation-composition-snapshot",
+    payloadDigest: await computePayloadDigest(payload),
+    restoreGeneration: 0,
+    runnerId,
+    projectId: PROJECT_ID,
+    taskId: TASK_ID,
+    executionId: EXECUTION_ID,
+    artifactId: "artifact-composition-snapshot",
+    payload,
+  });
+  return {
+    message: {
+      sessionId,
+      kind: "artifact",
+      envelope,
+      scope: {
+        projectId: PROJECT_ID,
+        repositoryId: REPOSITORY_ID,
+        operationKey: "TASK_EXECUTE",
+        record: {
+          projectId: PROJECT_ID,
+          repositoryId: REPOSITORY_ID,
+          taskId: TASK_ID,
+          executionId: EXECUTION_ID,
+        },
+      },
+    },
+    body,
+    metadata,
+  };
+}
+
+type SentArtifactFrame = {
+  envelope: {
+    payloadDigest: string;
+    payload: {
+      body: Uint8Array;
+      metadata: unknown;
+    };
+  };
+};
 
 async function createEnvironment(
   suffix: string,
@@ -247,4 +312,86 @@ test("automatic Queue failure is fail-closed at the real send entry", async () =
       error.code === "ARTIFACT_SECRET_SCAN_REQUIRED",
   );
   assert.equal(environment.channel.sent.length, 0);
+});
+
+test("automatic body mutation during the Scanner barrier cannot change the wire payload", async () => {
+  const scannerStarted = deferred<void>();
+  const scannerBarrier = deferred<void>();
+  const scannedBodies: string[] = [];
+  const environment = await createEnvironment(
+    "snapshot-body",
+    async (input) => {
+      scannedBodies.push(new TextDecoder().decode(input.body));
+      scannerStarted.resolve();
+      await scannerBarrier.promise;
+      return [];
+    },
+  );
+  const fixture = await mutableArtifactMessage(
+    "session-composition-snapshot-body",
+    environment.runnerId,
+  );
+
+  const send = environment.session.sendArtifact(fixture.message);
+  await scannerStarted.promise;
+  fixture.body[0] = new TextEncoder().encode("X")[0] ?? 0;
+  scannerBarrier.resolve();
+  await send;
+
+  assert.deepEqual(scannedBodies, ["body before mutation"]);
+  assert.equal(environment.channel.sent.length, 1);
+  const frame = environment.channel.sent[0] as SentArtifactFrame;
+  assert.equal(
+    new TextDecoder().decode(frame.envelope.payload.body),
+    "body before mutation",
+  );
+  assert.deepEqual(frame.envelope.payload.metadata, {
+    artifactKind: "LOG_EXCERPT",
+    details: { selected: true },
+  });
+  assert.equal(
+    await computePayloadDigest(frame.envelope.payload),
+    frame.envelope.payloadDigest,
+  );
+  environment.queue.close();
+});
+
+test("automatic metadata mutation during the Scanner barrier cannot change inspected or wire metadata", async () => {
+  const scannerStarted = deferred<void>();
+  const scannerBarrier = deferred<void>();
+  const scannedMetadata: string[] = [];
+  const environment = await createEnvironment(
+    "snapshot-metadata",
+    async (input) => {
+      scannedMetadata.push(input.metadata ?? "");
+      scannerStarted.resolve();
+      await scannerBarrier.promise;
+      return [];
+    },
+  );
+  const fixture = await mutableArtifactMessage(
+    "session-composition-snapshot-metadata",
+    environment.runnerId,
+  );
+
+  const send = environment.session.sendArtifact(fixture.message);
+  await scannerStarted.promise;
+  fixture.metadata.details.selected = false;
+  scannerBarrier.resolve();
+  await send;
+
+  assert.deepEqual(scannedMetadata, [
+    '{"artifactKind":"LOG_EXCERPT","details":{"selected":true}}',
+  ]);
+  assert.equal(environment.channel.sent.length, 1);
+  const frame = environment.channel.sent[0] as SentArtifactFrame;
+  assert.deepEqual(frame.envelope.payload.metadata, {
+    artifactKind: "LOG_EXCERPT",
+    details: { selected: true },
+  });
+  assert.equal(
+    await computePayloadDigest(frame.envelope.payload),
+    frame.envelope.payloadDigest,
+  );
+  environment.queue.close();
 });

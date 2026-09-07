@@ -53,7 +53,7 @@
 | AWOP-09-09-R1 | [PR #94 PEM Private Key伏字](./tickets/AWOP-09-09-R1-pr94-pem-redaction.md) | 2 | C1、PR #94レビュー指摘 | DONE |
 | AWOP-09-09-R2 | [PR #94 Scanner Compositionと送信入口接続](./tickets/AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1 | DONE |
 | AWOP-09-09-R3 | [PR #94 同一Artifact送信の直列化](./tickets/AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2 | DONE |
-| AWOP-09-09-R4 | [PR #94 自動Artifactの検査・送信snapshot固定](./tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md) | 3 | R1、R2、R3、PR #94再レビュー指摘 | READY |
+| AWOP-09-09-R4 | [PR #94 自動Artifactの検査・送信snapshot固定](./tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md) | 3 | R1、R2、R3、PR #94再レビュー指摘 | DONE |
 
 2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補した。R1〜R3のReport、実差分、局所Validationを確認して各Ticketを`DONE`へ受入済みだが、再レビューで自動Artifactのmutable payload差し替えによる未検査送信経路が判明したためR4を起票した。R4と変更後HeadのPR #94 CI、親Acceptanceの最終確認が残るため親Ticketは`IN_PROGRESS`である。
 

@@ -1,6 +1,6 @@
 # AWOP-09-09-R4: PR #94 自動Artifactの検査・送信snapshot固定
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 16.3、`requirements/05-local-runner.md` 8.3
@@ -29,10 +29,10 @@
 
 ## 対象
 
-- [ ] 自動Artifactのbodyとmetadataを、非同期Scanner開始前に安全にsnapshot化する
-- [ ] Scannerへ渡す入力とTransportへ渡すwire frameが同一snapshotのbody／metadataを使用する
-- [ ] snapshot作成またはdigest整合性を確認できない場合はfail-closedでTransportを呼ばない
-- [ ] callerが送信開始後に元のUint8Arrayまたはmetadataを変更しても、channelは変更後bytes／metadataを観測しない
+- [x] 自動Artifactのbodyとmetadataを、非同期Scanner開始前に安全にsnapshot化する
+- [x] Scannerへ渡す入力とTransportへ渡すwire frameが同一snapshotのbody／metadataを使用する
+- [x] snapshot作成またはdigest整合性を確認できない場合はfail-closedでTransportを呼ばない
+- [x] callerが送信開始後に元のUint8Arrayまたはmetadataを変更しても、channelは変更後bytes／metadataを観測しない
 
 ## 対象外
 
@@ -42,16 +42,16 @@
 
 ## 受け入れ条件
 
-- [ ] ScannerがBarrierで停止している間に元入力のbodyを変更しても、成功送信は変更前snapshotだけを送るか、変更を検出して送信を拒否する
-- [ ] 同じ回帰をmetadata変更でも確認し、検査済みmetadataとwire metadataが一致する
-- [ ] Transport wire payloadのpayloadDigestが送信body／metadata snapshotに対応し、検査されていない差し替えを許さない
-- [ ] DETECTED、FAILED、Queue failure、snapshot／digest不整合ではchannel callが0回で、Error／結果にRaw Secretを含めない
+- [x] ScannerがBarrierで停止している間に元入力のbodyを変更しても、成功送信は変更前snapshotだけを送るか、変更を検出して送信を拒否する
+- [x] 同じ回帰をmetadata変更でも確認し、検査済みmetadataとwire metadataが一致する
+- [x] Transport wire payloadのpayloadDigestが送信body／metadata snapshotに対応し、検査されていない差し替えを許さない
+- [x] DETECTED、FAILED、Queue failure、snapshot／digest不整合ではchannel callが0回で、Error／結果にRaw Secretを含めない
 
 ## 検証
 
-- [ ] 自動Artifact実送信入口のScanner barrier mutation Integration Test（body／metadata）
-- [ ] snapshot／digest整合性とfail-closedのUnit Test
-- [ ] 対象Runner Typecheck、対象Lint、`git diff --check`
+- [x] 自動Artifact実送信入口のScanner barrier mutation Integration Test（body／metadata）
+- [x] snapshot／digest整合性とfail-closedのUnit Test
+- [x] 対象Runner Typecheck、対象Lint、`git diff --check`
 
 ## 実装メモ
 
