@@ -1,6 +1,6 @@
 # AWOP-06-03-R1: PR #91 Eligibility snapshot鮮度修正
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -45,24 +45,30 @@ Schema／Migration、Task Assignee保存、Eligibility predicate／reason contra
 
 ## 対象
 
-- [ ] Eligibility readerが同じTransactionの最初のsnapshot-relevant readとして現在条件を構成できる順序へ修正する
-- [ ] Eligibility読取後の競合変更はSerializable conflict、version fence、または同等の同一境界でfail-closedにする
-- [ ] Assignee、Membership／Permission、Conflict／Map、Queue、Runner条件のうち変更可能な各sourceが、staleな成功を許さないことを代表ケースで固定する
-- [ ] Integration Testはcallback引数のTransactionだけを使い、root clientから最新projectionを注入しない
-- [ ] 二User同時受領と重複WRITE Reservationの既存排他を維持する
+- [x] Eligibility readerが同じTransactionの最初のsnapshot-relevant readとして現在条件を構成できる順序へ修正する
+- [x] Eligibility読取後の競合変更はSerializable conflict、version fence、または同等の同一境界でfail-closedにする
+- [x] Assignee、Membership／Permission、Conflict／Map、Queue、Runner条件のうち変更可能な各sourceが、staleな成功を許さないことを代表ケースで固定する
+- [x] Integration Testはcallback引数のTransactionだけを使い、root clientから最新projectionを注入しない
+- [x] 二User同時受領と重複WRITE Reservationの既存排他を維持する
 
 ## 受け入れ条件
 
-- [ ] Transaction開始後かつEligibility再読前にcommitしたTask Assignee変更を、同じTransaction readerが観測して旧Assigneeの受領を拒否する
-- [ ] PermissionまたはMap Versionの代表変更も、staleなEligibilityで成功せず安定した拒否またはserialization/version conflictになる
-- [ ] root clientで読んだ値をEligibility objectへ注入するTest helperがなく、callback引数のTransactionから実DB状態を再構成する
-- [ ] 変更後も同一Taskと重複WRITE範囲の成功数は最大一件で、失敗側に副作用を残さない
-- [ ] 変更がWrite Scope内で、局所Validationと`git diff --check`が成功する
+- [x] Transaction開始後かつEligibility再読前にcommitしたTask Assignee変更を、同じTransaction readerが観測して旧Assigneeの受領を拒否する
+- [x] PermissionまたはMap Versionの代表変更も、staleなEligibilityで成功せず安定した拒否またはserialization/version conflictになる
+- [x] root clientで読んだ値をEligibility objectへ注入するTest helperがなく、callback引数のTransactionから実DB状態を再構成する
+- [x] 変更後も同一Taskと重複WRITE範囲の成功数は最大一件で、失敗側に副作用を残さない
+- [x] 変更がWrite Scope内で、局所Validationと`git diff --check`が成功する
 
 ## 検証
 
-- [ ] same-Task DB Barrier Integration Test
-- [ ] Assignee／Permission／Map Versionのpost-start変更DB Integration Test
-- [ ] overlap Reservation DB Integration Test
-- [ ] 変更対象Unit Test、Typecheck、ESLint
-- [ ] `git diff --check`
+- [x] same-Task DB Barrier Integration Test
+- [x] Assignee／Permission／Map Versionのpost-start変更DB Integration Test
+- [x] overlap Reservation DB Integration Test
+- [x] 変更対象Unit Test、Typecheck、ESLint
+- [x] `git diff --check`
+
+## Coordinator受入Evidence（2026-09-07）
+
+- attempt-01〜02のSummary、実差分、要件06 §9.1、Acceptance Criteriaを照合した。attempt-02でoverlap Integration Testのbrand/literal型エラー14件が解消され、Write Scope外の変更はない。
+- 最新Snapshotを対象に、overlap strict TypeScript compile、`tsconfig.spikes.json`、対象ESLint、`npm run db:validate`、`git diff --check`、関連Unit 17件の成功を確認した。
+- 専用`awop_test`でsame-task concurrency 6件、overlap／Map Version 2件、既存C2 4件を実行し、すべて成功した。Task Assignee／Membership／Permission／Map Versionのpost-start再読、二User排他、重複WRITE排他、拒否時の副作用なしを確認した。

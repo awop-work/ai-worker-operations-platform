@@ -15,6 +15,19 @@ import {
   selectRunnerForTaskReceipt,
   type RunnerSelectionBinding,
 } from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
+import {
+  parseProjectId,
+  parseRestoreGeneration,
+  parseRunnerId,
+  parseTaskId,
+  type ProjectId,
+  type RunnerId,
+  type TaskId,
+} from "@/src/shared/contracts.js";
+import type {
+  ConflictDecisionId,
+  ConflictInputHash,
+} from "@/src/control-server/conflict/conflict-input.js";
 
 const enabled = process.env.RUN_DATABASE_INTEGRATION === "1";
 const databaseUrl = process.env.TEST_DATABASE_URL?.trim();
@@ -123,28 +136,32 @@ async function deleteFixture(fixture: Fixture): Promise<void> {
 
 function eligibility(fixture: Fixture, taskIndex: 0 | 1, mapVersion = 0): EligibilityInput {
   const task = fixture.tasks[taskIndex];
+  const projectId: ProjectId = parseProjectId(fixture.projectId);
+  const taskId: TaskId = parseTaskId(task.taskId);
+  const runnerId: RunnerId = parseRunnerId(task.actor.runnerId);
+  const restoreGeneration = parseRestoreGeneration(Number(fixture.restoreGeneration));
   const inputVersion = { membership: 0, permission: 0, task: 0, taskGroup: null, dependencies: 0, conflictDecision: 0, map: mapVersion, queue: 0, runner: 0, runnerSession: 0, restoreGeneration: Number(fixture.restoreGeneration), binding: 0, adapter: 0, executionLimits: 0, executionSlots: 0 };
-  const decision = { schemaVersion: 1, conflictDecisionId: "c1-overlap-decision", projectId: fixture.projectId, result: "NO_CONFLICT" as const, reason: "No conflict", releaseCondition: "none", evidence: {}, conflictingTaskIds: [], targetNodeIds: [], decidedBy: task.actor.userId, decidedAt: new Date("2026-09-07T00:00:00.000Z"), inputSnapshotId: "c1-overlap-snapshot", inputSnapshotHash: "c1-overlap-snapshot-hash", version: 0 };
+  const decision = { schemaVersion: 1 as const, conflictDecisionId: "c1-overlap-decision" as ConflictDecisionId, projectId, result: "NO_CONFLICT" as const, reason: "No conflict", releaseCondition: "none", evidence: {}, conflictingTaskIds: [], targetNodeIds: [], decidedBy: task.actor.userId, decidedAt: new Date("2026-09-07T00:00:00.000Z"), inputSnapshotId: "c1-overlap-snapshot", inputSnapshotHash: "c1-overlap-snapshot-hash" as ConflictInputHash, version: 0 };
   return {
-    projectId: fixture.projectId,
+    projectId,
     actorUserId: task.actor.userId,
     inputVersion,
-    task: { projectId: fixture.projectId, taskId: task.taskId, displayState: "READY", assigneeUserId: task.actor.userId, taskGroupId: null, version: 0 },
-    membership: { projectId: fixture.projectId, userId: task.actor.userId, roleKey: "MEMBER", status: "ACTIVE", leftAt: null, version: 0 },
-    permission: { projectId: fixture.projectId, roleKey: "MEMBER", operationKey: "TASK_RECEIVE", enabled: true, version: 0 },
+    task: { projectId, taskId, displayState: "READY", assigneeUserId: task.actor.userId, taskGroupId: null, version: 0 },
+    membership: { projectId, userId: task.actor.userId, roleKey: "MEMBER", status: "ACTIVE", leftAt: null, version: 0 },
+    permission: { projectId, roleKey: "MEMBER", operationKey: "TASK_RECEIVE", enabled: true, version: 0 },
     dependencies: [],
     taskGroup: null,
     conflict: { eligible: true, state: "ELIGIBLE", reasonCode: "NO_CONFLICT", requiresReevaluation: false, decision, decisionResult: "NO_CONFLICT", conflictDecisionId: decision.conflictDecisionId, decisionVersion: 0, inputSnapshotId: decision.inputSnapshotId, inputSnapshotHash: decision.inputSnapshotHash, targetNodeIds: [], reason: decision.reason, releaseCondition: decision.releaseCondition },
-    map: { mapVersionId: fixture.mapVersionId, projectId: fixture.projectId, repositoryId: fixture.repositoryId, versionNumber: 1, mapKind: "IMPACT", status: "CURRENT", version: mapVersion },
-    queue: { projectId: fixture.projectId, taskId: task.taskId, status: "QUEUED", queueSequence: taskIndex + 1, queuePosition: 0, eligibleAtReached: true, isNext: true, version: 0 },
+    map: { mapVersionId: fixture.mapVersionId, projectId, repositoryId: fixture.repositoryId, versionNumber: 1, mapKind: "IMPACT", status: "CURRENT", version: mapVersion },
+    queue: { projectId, taskId, status: "QUEUED", queueSequence: taskIndex + 1, queuePosition: 0, eligibleAtReached: true, isNext: true, version: 0 },
     repositoryId: fixture.repositoryId,
     runner: {
-      runnerId: task.actor.runnerId,
+      runnerId,
       ownerUserId: task.actor.userId,
-      availability: { runnerId: task.actor.runnerId, status: "AVAILABLE", version: 0, taskReceiptAllowed: true },
-      session: { runnerId: task.actor.runnerId, sessionId: task.actor.runnerSessionId, restoreGeneration: Number(fixture.restoreGeneration), active: true, version: 0 },
-      binding: { projectId: fixture.projectId, repositoryId: fixture.repositoryId, runnerId: task.actor.runnerId, ownerUserId: task.actor.userId, status: "ALLOWED", repositoryStatus: "ACTIVE", runnerStatus: "AVAILABLE", runnerBindingStatus: "ACTIVE", version: 0 },
-      adapter: { projectId: fixture.projectId, repositoryId: fixture.repositoryId, runnerId: task.actor.runnerId, available: true, version: 0 },
+      availability: { runnerId, status: "AVAILABLE", version: 0, taskReceiptAllowed: true },
+      session: { runnerId, sessionId: task.actor.runnerSessionId, restoreGeneration, active: true, version: 0 },
+      binding: { projectId, repositoryId: fixture.repositoryId, runnerId, ownerUserId: task.actor.userId, status: "ALLOWED", repositoryStatus: "ACTIVE", runnerStatus: "AVAILABLE", runnerBindingStatus: "ACTIVE", version: 0 },
+      adapter: { projectId, repositoryId: fixture.repositoryId, runnerId, available: true, version: 0 },
       executionLimits: { allowed: true, maxConcurrentExecutions: 1, version: 0 },
       executionSlots: { capacity: 1, inUse: 0, version: 0 },
     },
@@ -171,6 +188,36 @@ function claimInput(fixture: Fixture, taskIndex: 0 | 1, suffix: string): ClaimRe
     baseCommitSha: "c1-overlap-base",
     command: { commandId: nextId(`${suffix}-command`), operationId: nextId(`${suffix}-operation`), commandKind: "START", schemaVersion: 1, payloadDigest: `sha256:${"e".repeat(64)}`, safeParameters: { taskId: task.taskId }, sequence: 0 },
   };
+}
+
+async function readEligibilityFromCurrentMap(
+  client: DatabaseClient,
+  fixture: Fixture,
+  taskIndex: 0 | 1,
+): Promise<EligibilityInput> {
+  const [mapVersion] = await query<{ version: number }>(
+    client,
+    "SELECT version FROM map_versions WHERE project_id = $1 AND map_version_id = $2",
+    fixture.projectId,
+    fixture.mapVersionId,
+  );
+  assert.ok(mapVersion);
+  return eligibility(fixture, taskIndex, mapVersion.version);
+}
+
+async function changeMapVersionAfterTransactionStarts(
+  fixture: Fixture,
+  barrier: { arrive(): Promise<void> },
+): Promise<void> {
+  await barrier.arrive();
+  await database().$transaction(async (transaction) => {
+    await execute(
+      transaction,
+      "UPDATE map_versions SET version = version + 1 WHERE project_id = $1 AND map_version_id = $2",
+      fixture.projectId,
+      fixture.mapVersionId,
+    );
+  });
 }
 
 function errorCode(error: unknown): unknown {
@@ -230,16 +277,33 @@ test("a Map Version change observed at the transaction read boundary rejects the
   try {
     const barrier = createBarrier(2);
     const input = claimInput(fixture, 0, "stale-map");
-    const receipt = claimTaskInTransaction(database(), input, {
-      readEligibility: async () => {
+    const mutation = changeMapVersionAfterTransactionStarts(fixture, barrier);
+    const receiptClient = {
+      $queryRaw: (queryText: Prisma.Sql) => database().$queryRaw(queryText),
+      $transaction: async (
+        callback: (transaction: Prisma.TransactionClient) => Promise<unknown>,
+        options?: {
+          maxWait?: number;
+          timeout?: number;
+          isolationLevel?: Prisma.TransactionIsolationLevel;
+        },
+      ) => database().$transaction(async (transaction) => {
         await barrier.arrive();
-        const [updated] = await query<{ version: number }>(database(), "UPDATE map_versions SET version = version + 1 WHERE project_id = $1 AND map_version_id = $2 RETURNING version", fixture.projectId, fixture.mapVersionId);
-        assert.equal(updated?.version, 1);
-        return eligibility(fixture, 0, updated.version);
+        await mutation;
+        return callback(transaction);
+      }, options),
+    } as unknown as PrismaClient;
+    let observedEligibility: EligibilityInput | undefined;
+    const receipt = claimTaskInTransaction(receiptClient, input, {
+      readEligibility: async (transaction) => {
+        observedEligibility = await readEligibilityFromCurrentMap(transaction, fixture, 0);
+        return observedEligibility;
       },
     });
-    await barrier.arrive();
-    await assert.rejects(receipt, (error: unknown) => errorCode(error) === CLAIM_RESERVATION_INELIGIBLE_CODE);
+    const [receiptOutcome] = await Promise.allSettled([receipt, mutation]);
+    assert.equal(receiptOutcome?.status, "rejected");
+    assert.equal(errorCode(receiptOutcome?.reason), CLAIM_RESERVATION_INELIGIBLE_CODE);
+    assert.equal(observedEligibility?.map.version, 1);
     const [row] = await query<{ count: bigint }>(database(), "SELECT count(*) AS count FROM change_reservations WHERE project_id = $1", fixture.projectId);
     assert.equal(Number(row?.count), 0);
   } finally { await deleteFixture(fixture); }

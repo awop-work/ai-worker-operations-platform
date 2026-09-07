@@ -533,6 +533,26 @@ async function lockReceiptBoundary(
   await transaction.$queryRaw(Prisma.sql`SELECT "runner_session_id" FROM "runner_sessions" WHERE "runner_session_id" = ${input.runnerSessionId} FOR UPDATE`);
 }
 
+type ReplayPreflight = "UNKNOWN" | "ABSENT" | "PRESENT";
+
+async function readReplayPreflight(
+  client: PrismaClient,
+  input: PreparedInput,
+): Promise<ReplayPreflight> {
+  // A committed replay can bypass the fresh eligibility read. For a new
+  // receipt, the actual Serializable transaction must start with eligibility
+  // so its snapshot includes changes committed after transaction start.
+  if (typeof client.$queryRaw !== "function") return "UNKNOWN";
+  const rows = await client.$queryRaw<Array<{ command_id: string }>>(Prisma.sql`
+    SELECT "command_id"
+    FROM "command_outbox"
+    WHERE "project_id" = ${input.projectId}
+      AND "operation_id" = ${input.command.operationId}
+    LIMIT 1
+  `);
+  return Array.isArray(rows) && rows.length > 0 ? "PRESENT" : "ABSENT";
+}
+
 async function readPersistedReplay(
   transaction: Prisma.TransactionClient,
   input: PreparedInput,
@@ -865,20 +885,39 @@ export async function claimTaskInTransaction(
   const expiresAt = new Date(claimedAt.getTime() + leaseDurationMs);
   const resultTaskVersion = prepared.expectedTaskVersion + 1;
   const resultQueueVersion = prepared.expectedQueueVersion + 1;
+  let replayPreflight: ReplayPreflight;
+  try {
+    replayPreflight = await readReplayPreflight(client, prepared);
+  } catch {
+    throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+  }
 
   const runTransaction = async (): Promise<ClaimReservationResult> => {
     return client.$transaction(async (transaction) => {
+      if (replayPreflight === "ABSENT") {
+        const eligibility = await options.readEligibility(transaction, {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          actorUserId: prepared.actorUserId,
+        });
+        assertEligibility(eligibility, prepared);
+      }
       await lockReceiptBoundary(transaction, prepared);
       const persistedReplay = await readPersistedReplay(transaction, prepared);
       if (persistedReplay !== undefined) {
         return replayResult(persistedReplay, prepared);
       }
-      const eligibility = await options.readEligibility(transaction, {
-        projectId: prepared.projectId,
-        taskId: prepared.taskId,
-        actorUserId: prepared.actorUserId,
-      });
-      assertEligibility(eligibility, prepared);
+      if (replayPreflight === "PRESENT") {
+        throw new ClaimReservationError(CLAIM_RESERVATION_PERSISTENCE_CODE);
+      }
+      if (replayPreflight === "UNKNOWN") {
+        const eligibility = await options.readEligibility(transaction, {
+          projectId: prepared.projectId,
+          taskId: prepared.taskId,
+          actorUserId: prepared.actorUserId,
+        });
+        assertEligibility(eligibility, prepared);
+      }
       await assertNoReservationOverlap(transaction, prepared);
 
       const taskUpdate = await transaction.task.updateMany({

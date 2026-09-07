@@ -206,6 +206,47 @@ function clientWithPersistedReplay(row: Record<string, unknown>): PrismaClient {
   } as unknown as PrismaClient;
 }
 
+test("reads Eligibility before the Serializable transaction establishes its snapshot", async () => {
+  const events: string[] = [];
+  const transaction = {
+    $queryRaw: async () => {
+      events.push("transaction-read");
+      return [];
+    },
+    $executeRaw: async () => {
+      events.push("transaction-write");
+      return 1;
+    },
+    changeReservation: {
+      findMany: async () => [],
+      create: async () => ({}),
+    },
+    task: { updateMany: async () => ({ count: 1 }) },
+    taskQueueEntry: { updateMany: async () => ({ count: 1 }) },
+    claim: { create: async () => ({}) },
+    lease: { create: async () => ({}) },
+    execution: { create: async () => ({}) },
+    commandOutbox: { create: async () => ({}) },
+  };
+  const client = {
+    $queryRaw: async () => {
+      events.push("replay-preflight");
+      return [];
+    },
+    $transaction: async (callback: (value: unknown) => Promise<unknown>) => callback(transaction),
+  } as unknown as PrismaClient;
+
+  await claimTaskInTransaction(client, input(), {
+    readEligibility: async (transactionClient) => {
+      assert.equal(transactionClient, transaction);
+      events.push("eligibility");
+      return eligibility();
+    },
+  });
+
+  assert.deepEqual(events.slice(0, 3), ["replay-preflight", "eligibility", "transaction-read"]);
+});
+
 test("replays a durable receipt before eligibility is evaluated", async () => {
   const request = input();
   let eligibilityCalls = 0;

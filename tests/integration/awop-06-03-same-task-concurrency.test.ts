@@ -436,22 +436,25 @@ type CurrentAssignmentState = Readonly<{
   permissionVersion: number;
 }>;
 
-async function readCurrentAssignment(fixture: Fixture): Promise<CurrentAssignmentState> {
+async function readCurrentAssignment(
+  client: DatabaseClient,
+  fixture: Fixture,
+): Promise<CurrentAssignmentState> {
   const [[task], [membership], [permission]] = await Promise.all([
     query<{ assignee_user_id: string | null }>(
-      database(),
+      client,
       "SELECT assignee_user_id FROM tasks WHERE project_id = $1 AND task_id = $2",
       fixture.projectId,
       fixture.taskId,
     ),
     query<{ role_key: string; version: number }>(
-      database(),
+      client,
       "SELECT role_key, version FROM memberships WHERE project_id = $1 AND user_id = $2",
       fixture.projectId,
       fixture.actors[0].userId,
     ),
     query<{ enabled: boolean; version: number }>(
-      database(),
+      client,
       "SELECT enabled, version FROM project_role_permissions WHERE project_id = $1 AND role_key = 'VIEWER' AND operation_key = 'TASK_RECEIVE'",
       fixture.projectId,
     ),
@@ -470,10 +473,11 @@ async function readCurrentAssignment(fixture: Fixture): Promise<CurrentAssignmen
 }
 
 async function readEligibilityFromCurrentAssignment(
+  client: DatabaseClient,
   fixture: Fixture,
   actor: Actor,
 ): Promise<EligibilityInput> {
-  const current = await readCurrentAssignment(fixture);
+  const current = await readCurrentAssignment(client, fixture);
   const base = eligibility(fixture, actor) as EligibilityInput;
   return {
     ...base,
@@ -830,6 +834,7 @@ test("a receipt transaction rechecks a post-start assignment and role change and
     barrier = await createBarrier();
     const mutation = changeAssignmentAndRoleAfterTransactionStarts(fixture, barrier);
     const receiptClient = {
+      $queryRaw: (queryText: Prisma.Sql) => database().$queryRaw(queryText),
       $transaction: async (
         callback: (transaction: Prisma.TransactionClient) => Promise<unknown>,
         options?: {
@@ -839,8 +844,8 @@ test("a receipt transaction rechecks a post-start assignment and role change and
         },
       ) => database().$transaction(async (transaction) => {
         // Open the receipt transaction before the mutation starts. Wait for the
-        // Task assignee update to commit before the claim boundary lock is
-        // acquired, so the callback observes the post-start state.
+        // Task assignee update to commit before invoking the callback, whose
+        // first database read is the Eligibility reconstruction.
         await arriveAtBarrier(barrier as string, "receipt-transaction");
         await mutation;
         return callback(transaction);
@@ -851,12 +856,12 @@ test("a receipt transaction rechecks a post-start assignment and role change and
       receiptClient,
       claimInput(fixture, fixture.actors[0], "post-start-change"),
       {
-        readEligibility: async () => {
-          // The receipt transaction was opened before the mutation started,
-          // and the claim boundary lock has now been acquired after the
-          // mutation committed. Read from outside the Serializable snapshot
-          // so this test observes a real post-start eligibility recheck.
-          observedEligibility = await readEligibilityFromCurrentAssignment(fixture, fixture.actors[0]);
+        readEligibility: async (transaction) => {
+          observedEligibility = await readEligibilityFromCurrentAssignment(
+            transaction,
+            fixture,
+            fixture.actors[0],
+          );
           return observedEligibility;
         },
       },
@@ -866,7 +871,7 @@ test("a receipt transaction rechecks a post-start assignment and role change and
     assert.equal(errorCode(receiptOutcome?.reason), CLAIM_RESERVATION_INELIGIBLE_CODE);
     assert.ok(observedEligibility);
 
-    const latestAssignment = await readCurrentAssignment(fixture);
+    const latestAssignment = await readCurrentAssignment(database(), fixture);
     const eligibilityResponse = evaluateTaskReceiptEligibilityReasons(observedEligibility);
     const apiResponse = {
       status: "REJECTED" as const,
