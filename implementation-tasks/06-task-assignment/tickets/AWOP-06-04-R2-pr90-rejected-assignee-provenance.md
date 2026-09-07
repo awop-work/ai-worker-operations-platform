@@ -1,6 +1,6 @@
 # AWOP-06-04-R2: PR #90 Reject Assignee provenance修正
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（再レビュー追補。親Ticketの標準工数へ二重計上しない）
 - 種別：PR再レビュー修正Follow-up
@@ -43,24 +43,30 @@ Schema／Migration、単一Task Claim Transaction、Eligibility条件、公開AP
 
 ## 対象
 
-- [ ] invalid childとProject scope拒否では、current Assignee未確認のため`assigneeUserId: null`を返す
-- [ ] Task read自体が失敗したpersistence errorでは`assigneeUserId: null`を返す
-- [ ] Task read後にcurrent Assigneeが確認できた状態で後続処理が失敗した場合は、そのcurrent Assigneeを拒否結果へ保持する
-- [ ] Eligibility拒否のcurrent Assignee／未割当`null`契約を維持する
-- [ ] requester／actorをcurrent Assigneeとしてfallbackしない
+- [x] invalid childとProject scope拒否では、current Assignee未確認のため`assigneeUserId: null`を返す
+- [x] Task read自体が失敗したpersistence errorでは`assigneeUserId: null`を返す
+- [x] Task read後にcurrent Assigneeが確認できた状態で後続処理が失敗した場合は、そのcurrent Assigneeを拒否結果へ保持する
+- [x] Eligibility拒否のcurrent Assignee／未割当`null`契約を維持する
+- [x] requester／actorをcurrent Assigneeとしてfallbackしない
 
 ## 受け入れ条件
 
-- [ ] invalid／Project scope／Task read failureの全経路で、requesterが`assigneeUserId`として返らない
-- [ ] current AssigneeをTransaction内で確認済みの後続失敗では、拒否結果が確認済みAssigneeを返す
-- [ ] ASSIGNEE_MISMATCHと未割当の既存結果が、それぞれcurrent Assigneeと`null`を返す
-- [ ] 成功した兄弟Taskと失敗した子Taskの独立rollback契約を維持する
-- [ ] 変更がWrite Scope内で、局所Validationと`git diff --check`が成功する
+- [x] invalid／Project scope／Task read failureの全経路で、requesterが`assigneeUserId`として返らない
+- [x] current AssigneeをTransaction内で確認済みの後続失敗では、拒否結果が確認済みAssigneeを返す
+- [x] ASSIGNEE_MISMATCHと未割当の既存結果が、それぞれcurrent Assigneeと`null`を返す
+- [x] 成功した兄弟Taskと失敗した子Taskの独立rollback契約を維持する
+- [x] 変更がWrite Scope内で、局所Validationと`git diff --check`が成功する
 
 ## 検証
 
-- [ ] invalid／Project scope拒否Unit Test
-- [ ] Task read failureとread後persistence failure Unit Test
-- [ ] 既存Group Eligibility／rollback局所回帰
-- [ ] 変更対象Typecheck、ESLint
-- [ ] `git diff --check`
+- [x] invalid／Project scope拒否Unit Test
+- [x] Task read failureとread後persistence failure Unit Test
+- [x] 既存Group Eligibility／rollback局所回帰
+- [x] 変更対象Typecheck、ESLint
+- [x] `git diff --check`
+
+## Coordinator受入Evidence
+
+- Source差分でinvalid／Project scope／Task read failureの未確認経路が`assigneeUserId: null`となり、Task read後の後続failureだけが確認済みcurrent Assigneeを保持することを確認した。
+- requester／actorを`assigneeUserId`へfallbackする既存経路が除去され、結果shapeとEligibility条件は変更されていない。
+- 対象Unit Test 11件、変更対象Typecheck／ESLint／build、`git diff --check`が成功した。Repository全体回帰は変更後PR CIで確認する。
