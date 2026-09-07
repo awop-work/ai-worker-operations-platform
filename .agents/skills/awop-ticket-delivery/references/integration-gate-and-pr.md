@@ -61,6 +61,8 @@ git ls-files --others --exclude-standard -- SCOPE_PATH
 
 明示許可がある場合でも、直前に対象Repository、Branch、Commit対象Path、Base／Head、送信データを再確認する。許可がない場合は、ローカル検証とPR準備情報の作成までに留める。
 
+PR作成に使う手段は、Repositoryと実行環境で既に確立された認証済みの連携、CLI、またはScriptを先に確認して選ぶ。特定のCLIが利用できないことだけを理由に、Browser操作、Credential抽出、独自API呼び出しへ推測で切り替えない。確立済みの手段が利用不能なら、未作成のまま事実と必要な復旧条件を利用者へ返す。
+
 PR準備情報には次を含める。
 
 - 目的、親／子Ticket、Group Branch、統合先、Base／Head

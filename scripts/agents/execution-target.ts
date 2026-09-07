@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 
 import {
   type TaskDefinition,
@@ -11,7 +11,11 @@ import {
 
 export const DETACHED_EXECUTION_BRANCH = "(detached)" as const;
 
-function git(worktree: string, args: readonly string[]): string {
+function git(
+  worktree: string,
+  args: readonly string[],
+  trimOutput = true,
+): string {
   const result = spawnSync("git", ["-C", worktree, ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
@@ -19,7 +23,20 @@ function git(worktree: string, args: readonly string[]): string {
   if (result.error || result.status !== 0) {
     throw new Error("execution target Git state could not be resolved");
   }
-  return String(result.stdout ?? "").trim();
+  const output = String(result.stdout ?? "");
+  return trimOutput ? output.trim() : output.trimEnd();
+}
+
+function parseGitStatusPaths(status: string): string[] {
+  const paths: string[] = [];
+  for (const line of status.split("\n").filter(Boolean)) {
+    if (line.length < 4) continue;
+    const pathText = line.slice(3);
+    const renameParts = pathText.split(" -> ");
+    paths.push(renameParts[renameParts.length - 1]);
+    if (renameParts.length > 1) paths.push(renameParts[0]);
+  }
+  return paths.map((path) => path.replaceAll("\\", "/"));
 }
 
 function canonicalPath(value: string): string {
@@ -28,6 +45,14 @@ function canonicalPath(value: string): string {
   } catch {
     return resolve(value);
   }
+}
+
+function repositoryIdentityRoot(worktree: string): string {
+  const commonGitDir = git(worktree, ["rev-parse", "--git-common-dir"]);
+  const absoluteCommonGitDir = canonicalPath(
+    isAbsolute(commonGitDir) ? commonGitDir : resolve(worktree, commonGitDir),
+  );
+  return dirname(absoluteCommonGitDir);
 }
 
 export function deriveExecutionTarget(
@@ -47,8 +72,11 @@ export function deriveExecutionTarget(
   if (!/^[0-9a-f]{40}$/u.test(expectedHead)) {
     throw new Error("execution target HEAD could not be resolved");
   }
+  const preexistingDirtyPaths = parseGitStatusPaths(
+    git(worktree, ["status", "--porcelain=v1", "--untracked-files=all"], false),
+  ).map((path) => normalizeScopeList([path])[0]);
   return Object.freeze({
-    repository_root: worktree,
+    repository_root: repositoryIdentityRoot(worktree),
     worktree,
     branch,
     expected_head: expectedHead,
@@ -56,5 +84,6 @@ export function deriveExecutionTarget(
       ...task.write_scope,
       ...additionalAllowedDirtyPaths,
     ]),
+    preexisting_dirty_paths: preexistingDirtyPaths,
   });
 }

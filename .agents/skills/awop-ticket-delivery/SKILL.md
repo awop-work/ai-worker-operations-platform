@@ -28,7 +28,7 @@ description: Use when a request must move from AWOP requirements or a specificat
 - 開始前と統合Gateで、Group BranchのBranch名およびrefがIntegration targetのBranch名およびrefと異なることを確認する。同一ならDispatch、実装、統合を停止してCoordinatorへ返す。
 - Coordinator 1体と最大3 Workerの既存Protocolを使う。Worker同士で依頼、再割当、完了判定をしない。未完了Taskの`write_scope`を重複させない。
 - implement Taskの`parent_ticket`には正式TicketのCanonical AWOP ID（`AWOP-...`）を要求する。正式IDが確認できない場合はTaskを作成・DispatchせずCoordinatorへ返し、Summary保存先にも擬似AWOP IDを発明しない。
-- Dirty worktree、他Agentの変更、既存Summaryを削除・上書き・強制リセットで整えない。Scope、Base commit、Branch、Worktreeを確認できないときは停止してCoordinatorへ返す。
+- Dirty worktree、他Agentの変更、既存Summaryを削除・上書き・強制リセットで整えない。未コミット差分だけでは停止せず、既存差分をDispatch時点の基準として記録する。変更所有者やScopeの競合、Base commit、Branch、Worktreeを確認できないときは停止してCoordinatorへ返す。
 - Group BranchをTicket Groupの統合先として使う。子Branch／Worktreeは並行実装が必要な子だけに分離し、逐次実装では不要に増やさない。子成果はGroup Branchへ統合してからGateを通し、PRが許可された場合のsourceはGroup Branch、targetは記録済みIntegration targetとする。
 - WorkerはTicket固有の局所Validationを所有し、Repository全体のLint／Typecheck／Test／Build一式を子Ticketごとに繰り返さない。Repository全体回帰はGroup統合Snapshot／PR CIへ集約する。詳細は[Validation Ownership](references/validation-ownership.md)に従う。
 - Commit、Push、PR作成、Branch／Worktree削除は、依頼またはTaskで対象と範囲が明示的に許可された場合だけ行う。Force Pushと自動Mergeは使わない。
@@ -57,7 +57,7 @@ description: Use when a request must move from AWOP requirements or a specificat
 次の場合は変更や外部書込みを続けず、事実、未確認事項、必要なScopeをReportまたはCoordinatorへ返す。
 
 - 正本間でAcceptance Criteria、依存、採用仕様が一致しない
-- 他Agentの予約範囲、共有Schema／Contract、Dirty worktreeと衝突する
+- 他Agentの予約範囲、共有Schema／Contract、または既存差分の変更所有者と衝突する
 - Base commit、Remote、統合先、検証対象の対応を確認できない
 - Canonical Group ID、Integration target、Group Branch、所有者、Base commit、Scopeの対応付けがない、Branch名が衝突する、Group BranchのBranch名／refとIntegration targetのBranch名／refが同一、またはGroup Branchの実体を確認できない
 - 変更、Commit対象、検証Snapshot、Remoteの内容が一致しない
