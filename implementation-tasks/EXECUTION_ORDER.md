@@ -157,6 +157,8 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 
 PR #91の2026-09-08再レビューで、R3のEligibility-first回帰をAWOP-06-03-R5、#90 R3 provenance未統合をAWOP-06-03-R6として起票した。両Ticketは依存、Gate、Write Scopeを確認して実装し、R5はsame-task／overlap DB Integration 10/10、R6は子Task Group DB Integration 7/7等を確認してDONE。さらにmain `40b8533`統合で発生したREADME／Prisma期待値等の競合解消を[AWOP-06-03-R7](./06-task-assignment/tickets/AWOP-06-03-R7-pr91-main-conflict-resolution.md)として起票し、`42c2130`（`b6c8321`と`40b8533`の2親）を作成してforceなしでPush済み、completed Reportを収集してDONEへ受入した。親AWOP-06-03はPR #91変更後HeadのRepository-wide CI確認までIN_PROGRESS。
 
+PR #91最新再レビューで、Task Group childの`readEligibility()`自身が`INELIGIBLE`を送出した際に同一operation Replayへ収束しない競合を確認した。仕様9.1／15.1と既存rejection provenanceを満たす修正を[AWOP-06-03-R8](./06-task-assignment/tickets/AWOP-06-03-R8-pr91-child-replay-eligibility-error.md)へ分離し、R5〜R7を依存として実装した。attempt-01はlocal-test-dbのWorker Host環境エラーで実行前停止したためnone profileで再試行し、専用`awop_test` Task Group Integration 9/9、Unit 12/12、Typecheck、ESLint、`git diff --check`を確認してR8をDONEへ受入した。変更後PR CI確認まで親AWOP-06-03はIN_PROGRESS。
+
 ## 再実行
 
 AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。

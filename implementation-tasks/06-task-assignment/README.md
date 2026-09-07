@@ -63,6 +63,7 @@
 | AWOP-06-03-R5 | [Replay再照合とEligibility snapshot境界](./tickets/AWOP-06-03-R5-pr91-replay-eligibility-freshness.md) | 3（再レビュー追補） | R3、R4 | DONE |
 | AWOP-06-03-R6 | [Task Group不正ProjectContextのAssignee provenance](./tickets/AWOP-06-03-R6-pr91-task-group-provenance.md) | 1（再レビュー追補） | AWOP-06-04-R3 | DONE |
 | AWOP-06-03-R7 | [最新main統合コンフリクト解消](./tickets/AWOP-06-03-R7-pr91-main-conflict-resolution.md) | 1（PR統合追補） | R5、R6、main 40b8533 | DONE |
+| AWOP-06-03-R8 | [Task Group child Replay／Eligibility error race](./tickets/AWOP-06-03-R8-pr91-child-replay-eligibility-error.md) | 2（レビュー追補） | R5、R6、R7 | DONE |
 
 ### AWOP-06-04 PR #90 Review修正 Follow-up
 

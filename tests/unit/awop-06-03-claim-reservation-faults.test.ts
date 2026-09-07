@@ -4,6 +4,8 @@ import type { PrismaClient } from "@prisma/client";
 
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
+  ClaimReservationError,
+  CLAIM_RESERVATION_INELIGIBLE_CODE,
   claimTaskInTransaction,
   CLAIM_RESERVATION_PERSISTENCE_CODE,
   CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
@@ -206,6 +208,23 @@ function clientWithPersistedReplay(row: Record<string, unknown>): PrismaClient {
   } as unknown as PrismaClient;
 }
 
+function clientWithReplayOnFirstTransactionRead(
+  row: Record<string, unknown>,
+): { client: PrismaClient; transactionReads: () => number } {
+  let transactionReads = 0;
+  const client = {
+    $queryRaw: async () => [],
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) =>
+      callback({
+        $queryRaw: async () => {
+          transactionReads += 1;
+          return [row];
+        },
+      }),
+  } as unknown as PrismaClient;
+  return { client, transactionReads: () => transactionReads };
+}
+
 test("reads Eligibility before an ABSENT preflight can establish the transaction snapshot", async () => {
   const events: string[] = [];
   const transaction = {
@@ -298,6 +317,68 @@ test("rechecks replay before returning an Eligibility rejection", async () => {
   assert.equal(transactionReads, 1);
   assert.equal(result.operationId, request.command.operationId);
   assert.equal(result.executionId, request.executionId);
+});
+
+test("rechecks replay when the Eligibility reader rejects after an ABSENT preflight", async () => {
+  const request = input();
+  const readerError = new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
+  const { client, transactionReads } = clientWithReplayOnFirstTransactionRead(
+    persistedReplayRow(request),
+  );
+
+  const result = await claimTaskInTransaction(client, request, {
+    readEligibility: async () => {
+      throw readerError;
+    },
+  });
+
+  assert.equal(transactionReads(), 1);
+  assert.equal(result.operationId, request.command.operationId);
+  assert.equal(result.executionId, request.executionId);
+});
+
+test("returns a replay conflict when the Eligibility reader rejects for a changed operation payload", async () => {
+  const request = input();
+  const changedRequest: ClaimReservationInput = {
+    ...request,
+    command: {
+      ...request.command,
+      payloadDigest: `sha256:${"a".repeat(64)}`,
+    },
+  };
+  const readerError = new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
+  const { client, transactionReads } = clientWithReplayOnFirstTransactionRead(
+    persistedReplayRow(request),
+  );
+
+  await assert.rejects(
+    () => claimTaskInTransaction(client, changedRequest, {
+      readEligibility: async () => {
+        throw readerError;
+      },
+    }),
+    (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
+  );
+  assert.equal(transactionReads(), 1);
+});
+
+test("preserves the original Eligibility reader error when replay is absent", async () => {
+  const request = input();
+  const readerError = new ClaimReservationError(CLAIM_RESERVATION_INELIGIBLE_CODE);
+  const client = {
+    $queryRaw: async () => [],
+    $transaction: async (callback: (transaction: unknown) => Promise<unknown>) =>
+      callback({ $queryRaw: async () => [] }),
+  } as unknown as PrismaClient;
+
+  await assert.rejects(
+    () => claimTaskInTransaction(client, request, {
+      readEligibility: async () => {
+        throw readerError;
+      },
+    }),
+    (error: unknown) => error === readerError,
+  );
 });
 
 test("rechecks replay on a serialization retry after the initial receipt snapshot is absent", async () => {

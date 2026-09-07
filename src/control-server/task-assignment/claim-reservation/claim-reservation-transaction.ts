@@ -904,12 +904,12 @@ export async function claimTaskInTransaction(
         }
       }
       if (replayPreflight === "ABSENT") {
-        const eligibility = await options.readEligibility(transaction, {
-          projectId: prepared.projectId,
-          taskId: prepared.taskId,
-          actorUserId: prepared.actorUserId,
-        });
         try {
+          const eligibility = await options.readEligibility(transaction, {
+            projectId: prepared.projectId,
+            taskId: prepared.taskId,
+            actorUserId: prepared.actorUserId,
+          });
           assertEligibility(eligibility, prepared);
         } catch (error: unknown) {
           if (!(error instanceof ClaimReservationError) || error.code !== CLAIM_RESERVATION_INELIGIBLE_CODE) {
