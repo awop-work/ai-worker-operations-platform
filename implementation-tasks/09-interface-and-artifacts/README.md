@@ -23,6 +23,26 @@
 | AWOP-09-11 | [UI状態、基本Accessibility、Error試験](./tickets/AWOP-09-11-ui-quality.md) | 10 | AWOP-09-03〜AWOP-09-05 |
 | **合計** |  | **115** |  |
 
+### AWOP-09-08 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-08-C0 | [Artifact Metadata・Storage・Project境界](./tickets/AWOP-09-08-C0-artifact-storage-contract.md) | 5 | AWOP-01-03、AWOP-02-07-D0、B-04 | DONE |
+| AWOP-09-08-C1 | [手動Preview・明示共有・Audit結合](./tickets/AWOP-09-08-C1-manual-preview-share.md) | 5 | C0、B-04 | DONE |
+| AWOP-09-08-R1 | [PR #89 Secret scan信頼境界](./tickets/AWOP-09-08-R1-pr89-secret-scan-boundary.md) | 3 | C1、AWOP-05-05 | DONE |
+| AWOP-09-08-R2 | [PR #89 durable lifecycle・削除再照合](./tickets/AWOP-09-08-R2-pr89-durable-lifecycle-delete-reconcile.md) | 5 | C0、AWOP-09-10-C0、B-04 | DONE |
+| AWOP-09-08-R3 | [PR #89 Transaction-bound共有](./tickets/AWOP-09-08-R3-pr89-transaction-bound-share.md) | 2 | R2、AWOP-09-10-C0 | DONE |
+| AWOP-09-08-R4 | [PR #89 Migration baseline shape追随](./tickets/AWOP-09-08-R4-pr89-migration-baseline-shape.md) | 1 | R2、R3 | DONE |
+| AWOP-09-08-R5 | [PR #89 rollback補償とlifecycle再試行整合](./tickets/AWOP-09-08-R5-pr89-rollback-compensation-lifecycle-retry.md) | 5 | R2、R3、R4、AWOP-09-10-C0 | DONE |
+| AWOP-09-08-R6 | [PR #89 rollback補償失敗のdurable cleanup](./tickets/AWOP-09-08-R6-pr89-durable-rollback-cleanup.md) | 5 | R5、AWOP-09-10-C0、B-04 | DONE |
+| AWOP-09-08-R7 | [PR #89 DELETE_FAILED cancel再照合](./tickets/AWOP-09-08-R7-pr89-delete-failed-cancel-reconcile.md) | 2 | R6、B-04 | DONE |
+| AWOP-09-08-R8 | [PR #89 cleanup中Artifact ID再利用Fence](./tickets/AWOP-09-08-R8-pr89-cleanup-reuse-fence.md) | 3 | R7、B-04 | DONE |
+| AWOP-09-08-R9 | [PR #89 削除確認不能のdurable failure再照合](./tickets/AWOP-09-08-R9-pr89-deletion-read-failure-reconcile.md) | 3 | R8、B-04 | DONE |
+| AWOP-09-08-R10 | [PR #89 body write前のdurable staging ownership](./tickets/AWOP-09-08-R10-pr89-durable-staging-ownership.md) | 5 | R8、R9、B-04 | DONE |
+| AWOP-09-08-R11 | [PR #89 transaction結果不確実性の再照合](./tickets/AWOP-09-08-R11-pr89-commit-ambiguity-reconcile.md) | 3 | R10、B-04 | DONE |
+
+専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R11、親Acceptance Criteriaを受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。最終Head `0490a87d`への再レビューで、commit後reject時の補償deleteが正常bodyを消すHigh 1件を確認し、R11で補償前再照合とcommit-after-reject回帰を追加した。R11の専用DB Gate 28/28と変更後PR Head `81decf2`のBuild／Lint／Typecheck／Unit Test成功を確認し、親を`DONE`へ最終受入した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
+
 ## 推奨順
 
 1. AWOP-09-01とAWOP-09-02で通信境界を固定する。
