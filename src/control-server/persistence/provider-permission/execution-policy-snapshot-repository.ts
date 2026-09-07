@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 
 import {
   parseExecutionId,
@@ -6,8 +7,15 @@ import {
   type ExecutionId,
   type ProjectId,
 } from "@/src/shared/contracts.js";
+import type {
+  ProviderPermissionAuditAppendInput,
+  ProviderPermissionAuditAppendPort,
+} from "@/src/control-server/audit/audit-event-contract.js";
 import {
+  PROVIDER_PERMISSION_POLICY_OWNER_REVOKED_REASON,
+  PROVIDER_PERMISSION_POLICY_STOP_REASONS,
   parseProviderPermissionPolicySnapshot,
+  type ProviderPermissionPolicyStopReason,
   type ProviderPermissionPolicySnapshot,
 } from "@/src/control-server/provider-permission.js";
 import {
@@ -66,6 +74,10 @@ export type ExecutionPolicySnapshotCaptureInput = Readonly<{
   projectContext: unknown;
   executionId: unknown;
   snapshot: unknown;
+  actorKind?: unknown;
+  actorId?: unknown;
+  restoreGeneration?: unknown;
+  payloadDigest?: unknown;
 }>;
 
 export type ExecutionPolicySnapshotReadInput = Readonly<{
@@ -73,9 +85,22 @@ export type ExecutionPolicySnapshotReadInput = Readonly<{
   executionId: unknown;
 }>;
 
+export type ExecutionPolicySnapshotStopWaitingAuditInput = Readonly<{
+  projectContext: unknown;
+  executionId: unknown;
+  snapshot: unknown;
+  reason: unknown;
+  actorKind?: unknown;
+  actorId?: unknown;
+  restoreGeneration?: unknown;
+  payloadDigest?: unknown;
+}>;
+
 export type ExecutionPolicySnapshotRepositoryOptions = Readonly<{
   client: unknown;
   snapshotIdFactory?: () => string;
+  auditEventIdFactory?: () => string;
+  auditAppendPort?: ProviderPermissionAuditAppendPort;
   now?: () => Date;
 }>;
 
@@ -110,12 +135,29 @@ type PreparedCapture = Readonly<{
   projectId: ProjectId;
   executionId: ExecutionId;
   snapshot: ProviderPermissionPolicySnapshot;
+  audit: PreparedAuditContext;
 }>;
 
 type PreparedRead = Readonly<{
   projectContext: ProjectContext;
   projectId: ProjectId;
   executionId: ExecutionId;
+}>;
+
+type PreparedStopWaitingAudit = Readonly<{
+  projectContext: ProjectContext;
+  projectId: ProjectId;
+  executionId: ExecutionId;
+  snapshot: ProviderPermissionPolicySnapshot;
+  reason: ProviderPermissionPolicyStopReason;
+  audit: PreparedAuditContext;
+}>;
+
+type PreparedAuditContext = Readonly<{
+  actorKind: unknown;
+  actorId: unknown;
+  restoreGeneration: unknown;
+  payloadDigest: unknown;
 }>;
 
 const SNAPSHOT_SELECT = {
@@ -135,7 +177,26 @@ const SNAPSHOT_SELECT = {
 } as const;
 
 const CAPTURE_FIELDS = ["projectContext", "executionId", "snapshot"] as const;
+const CAPTURE_OPTIONAL_FIELDS = [
+  "actorKind",
+  "actorId",
+  "restoreGeneration",
+  "payloadDigest",
+] as const;
 const READ_FIELDS = ["projectContext", "executionId"] as const;
+const STOP_WAITING_AUDIT_FIELDS = [
+  "projectContext",
+  "executionId",
+  "snapshot",
+  "reason",
+] as const;
+const STOP_WAITING_AUDIT_OPTIONAL_FIELDS = [
+  "actorKind",
+  "actorId",
+  "restoreGeneration",
+  "payloadDigest",
+] as const;
+const SAFE_PAYLOAD_DIGEST = `sha256:${"0".repeat(64)}`;
 
 function fail(code: ExecutionPolicySnapshotRepositoryErrorCode): never {
   throw new ExecutionPolicySnapshotRepositoryError(code);
@@ -153,8 +214,13 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   }
 }
 
-function readExactInput(value: unknown, fields: readonly string[]): Record<string, unknown> {
+function readExactInput(
+  value: unknown,
+  fields: readonly string[],
+  optionalFields: readonly string[] = [],
+): Record<string, unknown> {
   if (!isPlainRecord(value)) return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
+  const allowedFields = new Set([...fields, ...optionalFields]);
   let keys: readonly PropertyKey[];
   try {
     keys = Reflect.ownKeys(value);
@@ -162,12 +228,16 @@ function readExactInput(value: unknown, fields: readonly string[]): Record<strin
     return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
   }
   if (
-    keys.length !== fields.length ||
-    keys.some((key) => typeof key !== "string" || !fields.includes(key))
+    keys.some(
+      (key) => typeof key !== "string" || !allowedFields.has(key),
+    )
   ) {
     return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
   }
-  for (const field of fields) {
+  for (const field of [...fields, ...optionalFields]) {
+    if (optionalFields.includes(field) && !Object.prototype.hasOwnProperty.call(value, field)) {
+      continue;
+    }
     const descriptor = Object.getOwnPropertyDescriptor(value, field);
     if (
       descriptor === undefined ||
@@ -191,6 +261,39 @@ function readField(
   return descriptor.value;
 }
 
+function optionalField(
+  record: Record<string, unknown>,
+  field: string,
+  fallback: unknown,
+): unknown {
+  return Object.prototype.hasOwnProperty.call(record, field)
+    ? readField(record, field)
+    : fallback;
+}
+
+function prepareAuditContext(
+  input: Record<string, unknown>,
+): PreparedAuditContext {
+  return Object.freeze({
+    actorKind: optionalField(input, "actorKind", "SYSTEM"),
+    actorId: optionalField(input, "actorId", "provider-permission-policy"),
+    restoreGeneration: optionalField(input, "restoreGeneration", 0),
+    payloadDigest: optionalField(input, "payloadDigest", SAFE_PAYLOAD_DIGEST),
+  });
+}
+
+function parseStopReason(value: unknown): ProviderPermissionPolicyStopReason {
+  if (
+    typeof value !== "string" ||
+    !PROVIDER_PERMISSION_POLICY_STOP_REASONS.some(
+      (reason) => reason === value,
+    )
+  ) {
+    return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
+  }
+  return value as ProviderPermissionPolicyStopReason;
+}
+
 function parseDate(value: unknown): Date {
   if (!(value instanceof Date)) return fail(EXECUTION_POLICY_SNAPSHOT_INVARIANT_CODE);
   let timestamp: number;
@@ -203,6 +306,16 @@ function parseDate(value: unknown): Date {
     return fail(EXECUTION_POLICY_SNAPSHOT_INVARIANT_CODE);
   }
   return new Date(timestamp);
+}
+
+function validNow(now: () => Date): Date {
+  let value: Date;
+  try {
+    value = now();
+  } catch {
+    return fail(EXECUTION_POLICY_SNAPSHOT_UNAVAILABLE_CODE);
+  }
+  return parseDate(value);
 }
 
 function parseGeneratedId(value: unknown): string {
@@ -219,7 +332,7 @@ function parseGeneratedId(value: unknown): string {
 }
 
 function prepareCapture(value: unknown): PreparedCapture {
-  const input = readExactInput(value, CAPTURE_FIELDS);
+  const input = readExactInput(value, CAPTURE_FIELDS, CAPTURE_OPTIONAL_FIELDS);
   const projectContext = requireProjectContext(readField(input, "projectContext"));
   const projectId = projectScopeWhere(projectContext).projectId as ProjectId;
   let executionId: ExecutionId;
@@ -233,7 +346,13 @@ function prepareCapture(value: unknown): PreparedCapture {
   if (snapshot.projectId !== projectId) {
     return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
   }
-  return Object.freeze({ projectContext, projectId, executionId, snapshot });
+  return Object.freeze({
+    projectContext,
+    projectId,
+    executionId,
+    snapshot,
+    audit: prepareAuditContext(input),
+  });
 }
 
 function prepareRead(value: unknown): PreparedRead {
@@ -247,6 +366,37 @@ function prepareRead(value: unknown): PreparedRead {
     return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
   }
   return Object.freeze({ projectContext, projectId, executionId });
+}
+
+function prepareStopWaitingAudit(
+  value: unknown,
+): PreparedStopWaitingAudit {
+  const input = readExactInput(
+    value,
+    STOP_WAITING_AUDIT_FIELDS,
+    STOP_WAITING_AUDIT_OPTIONAL_FIELDS,
+  );
+  const projectContext = requireProjectContext(readField(input, "projectContext"));
+  const projectId = parseProjectId(projectScopeWhere(projectContext).projectId);
+  let executionId: ExecutionId;
+  let snapshot: ProviderPermissionPolicySnapshot;
+  try {
+    executionId = parseExecutionId(readField(input, "executionId"));
+    snapshot = parseProviderPermissionPolicySnapshot(readField(input, "snapshot"));
+  } catch {
+    return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
+  }
+  if (snapshot.projectId !== projectId) {
+    return fail(EXECUTION_POLICY_SNAPSHOT_INPUT_INVALID_CODE);
+  }
+  return Object.freeze({
+    projectContext,
+    projectId,
+    executionId,
+    snapshot,
+    reason: parseStopReason(readField(input, "reason")),
+    audit: prepareAuditContext(input),
+  });
 }
 
 function parsePersistedRecord(value: unknown): ExecutionPolicySnapshotRecord {
@@ -303,22 +453,36 @@ function equivalent(
   persisted: ExecutionPolicySnapshotRecord,
   input: PreparedCapture,
 ): boolean {
+  return equivalentSnapshot(
+    persisted,
+    input.projectId,
+    input.executionId,
+    input.snapshot,
+  );
+}
+
+function equivalentSnapshot(
+  persisted: ExecutionPolicySnapshotRecord,
+  projectId: ProjectId,
+  executionId: ExecutionId,
+  snapshot: ProviderPermissionPolicySnapshot,
+): boolean {
   return (
-    persisted.projectId === input.projectId &&
-    persisted.executionId === input.executionId &&
-    persisted.runnerOwnerUserId === input.snapshot.runnerOwnerUserId &&
-    persisted.providerId === input.snapshot.providerId &&
-    persisted.adapterId === input.snapshot.adapterId &&
-    persisted.accountId === input.snapshot.accountId &&
+    persisted.projectId === projectId &&
+    persisted.executionId === executionId &&
+    persisted.runnerOwnerUserId === snapshot.runnerOwnerUserId &&
+    persisted.providerId === snapshot.providerId &&
+    persisted.adapterId === snapshot.adapterId &&
+    persisted.accountId === snapshot.accountId &&
     persisted.projectProviderPermissionId ===
-      input.snapshot.projectProviderPermissionId &&
+      snapshot.projectProviderPermissionId &&
     persisted.runnerProviderAccountPermissionId ===
-      input.snapshot.runnerProviderAccountPermissionId &&
-    persisted.policyVersion === input.snapshot.policyVersionKey &&
+      snapshot.runnerProviderAccountPermissionId &&
+    persisted.policyVersion === snapshot.policyVersionKey &&
     persisted.projectPermissionVersion ===
-      input.snapshot.policyVersion.projectPermissionVersion &&
+      snapshot.policyVersion.projectPermissionVersion &&
     persisted.runnerOwnerPermissionVersion ===
-      input.snapshot.policyVersion.runnerOwnerPermissionVersion
+      snapshot.policyVersion.runnerOwnerPermissionVersion
   );
 }
 
@@ -368,6 +532,8 @@ export class ExecutionPolicySnapshotRepository
 {
   private readonly client: SnapshotClient;
   private readonly snapshotIdFactory: () => string;
+  private readonly auditEventIdFactory: () => string;
+  private readonly auditAppendPort: ProviderPermissionAuditAppendPort | undefined;
   private readonly now: () => Date;
 
   constructor(options: ExecutionPolicySnapshotRepositoryOptions) {
@@ -380,6 +546,13 @@ export class ExecutionPolicySnapshotRepository
         "function" ||
       (options.snapshotIdFactory !== undefined &&
         typeof options.snapshotIdFactory !== "function") ||
+      (options.auditEventIdFactory !== undefined &&
+        typeof options.auditEventIdFactory !== "function") ||
+      (options.auditAppendPort !== undefined &&
+        (typeof options.auditAppendPort !== "object" ||
+          options.auditAppendPort === null ||
+          typeof options.auditAppendPort.appendProviderPermission !==
+            "function")) ||
       (options.now !== undefined && typeof options.now !== "function")
     ) {
       throw new ExecutionPolicySnapshotRepositoryError(
@@ -388,6 +561,8 @@ export class ExecutionPolicySnapshotRepository
     }
     this.client = options.client as unknown as SnapshotClient;
     this.snapshotIdFactory = options.snapshotIdFactory ?? randomUUID;
+    this.auditEventIdFactory = options.auditEventIdFactory ?? randomUUID;
+    this.auditAppendPort = options.auditAppendPort;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -408,45 +583,211 @@ export class ExecutionPolicySnapshotRepository
     }
   }
 
+  async readInTransaction(
+    transaction: Prisma.TransactionClient,
+    input: ExecutionPolicySnapshotReadInput,
+  ): Promise<ExecutionPolicySnapshotRecord | null> {
+    const prepared = prepareRead(input);
+    try {
+      const row = await (
+        transaction as unknown as SnapshotTransaction
+      ).executionPolicySnapshot.findUnique({
+        where: readWhere(prepared),
+        select: SNAPSHOT_SELECT,
+      });
+      return row === null ? null : parsePersistedRecord(row);
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+
   async capture(
     input: ExecutionPolicySnapshotCaptureInput,
   ): Promise<ExecutionPolicySnapshotRecord> {
     const prepared = prepareCapture(input);
     try {
-      return await this.client.$transaction(async (transaction) => {
-        const existing = await transaction.executionPolicySnapshot.findUnique({
-          where: readWhere(prepared),
-          select: SNAPSHOT_SELECT,
-        });
-        if (existing !== null) {
-          const persisted = parsePersistedRecord(existing);
-          if (!equivalent(persisted, prepared)) {
-            return fail(EXECUTION_POLICY_SNAPSHOT_CONFLICT_CODE);
-          }
-          return persisted;
-        }
-
-        let snapshotId: string;
-        try {
-          snapshotId = parseGeneratedId(this.snapshotIdFactory());
-        } catch {
-          return fail(EXECUTION_POLICY_SNAPSHOT_UNAVAILABLE_CODE);
-        }
-        const createdAtValue = this.now();
-        const createdAt = parseDate(createdAtValue);
-        const created = await transaction.executionPolicySnapshot.create({
-          data: snapshotData(prepared, snapshotId, createdAt),
-          select: SNAPSHOT_SELECT,
-        });
-        const persisted = parsePersistedRecord(created);
-        if (!equivalent(persisted, prepared)) {
-          return fail(EXECUTION_POLICY_SNAPSHOT_INVARIANT_CODE);
-        }
-        return persisted;
-      });
+      return await this.client.$transaction((transaction) =>
+        this.capturePreparedInTransaction(transaction, prepared),
+      );
     } catch (error: unknown) {
       return rethrow(error);
     }
+  }
+
+  /** Capture and Audit using the transaction supplied by the caller. */
+  async captureInTransaction(
+    transaction: Prisma.TransactionClient,
+    input: ExecutionPolicySnapshotCaptureInput,
+  ): Promise<ExecutionPolicySnapshotRecord> {
+    const prepared = prepareCapture(input);
+    try {
+      return await this.capturePreparedInTransaction(
+        transaction as unknown as SnapshotTransaction,
+        prepared,
+      );
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+
+  private async capturePreparedInTransaction(
+    transaction: SnapshotTransaction,
+    prepared: PreparedCapture,
+  ): Promise<ExecutionPolicySnapshotRecord> {
+    const existing = await transaction.executionPolicySnapshot.findUnique({
+      where: readWhere(prepared),
+      select: SNAPSHOT_SELECT,
+    });
+    if (existing !== null) {
+      const persisted = parsePersistedRecord(existing);
+      if (!equivalent(persisted, prepared)) {
+        return fail(EXECUTION_POLICY_SNAPSHOT_CONFLICT_CODE);
+      }
+      return persisted;
+    }
+
+    let snapshotId: string;
+    try {
+      snapshotId = parseGeneratedId(this.snapshotIdFactory());
+    } catch {
+      return fail(EXECUTION_POLICY_SNAPSHOT_UNAVAILABLE_CODE);
+    }
+    const createdAt = validNow(this.now);
+    const created = await transaction.executionPolicySnapshot.create({
+      data: snapshotData(prepared, snapshotId, createdAt),
+      select: SNAPSHOT_SELECT,
+    });
+    const persisted = parsePersistedRecord(created);
+    if (!equivalent(persisted, prepared)) {
+      return fail(EXECUTION_POLICY_SNAPSHOT_INVARIANT_CODE);
+    }
+    await this.appendSnapshotAudit(transaction, prepared, persisted.createdAt);
+    return persisted;
+  }
+
+  /** Append the STOP_WAITING transition to the caller-owned transaction. */
+  async appendStopWaitingAudit(
+    transaction: Prisma.TransactionClient,
+    input: ExecutionPolicySnapshotStopWaitingAuditInput,
+  ): Promise<void> {
+    if (this.auditAppendPort === undefined) {
+      return fail(EXECUTION_POLICY_SNAPSHOT_UNAVAILABLE_CODE);
+    }
+    const prepared = prepareStopWaitingAudit(input);
+    try {
+      const persisted = await (
+        transaction as unknown as SnapshotTransaction
+      ).executionPolicySnapshot.findUnique({
+        where: readWhere({
+          projectContext: prepared.projectContext,
+          projectId: prepared.projectId,
+          executionId: prepared.executionId,
+        }),
+        select: SNAPSHOT_SELECT,
+      });
+      if (persisted === null) {
+        return fail(EXECUTION_POLICY_SNAPSHOT_INVARIANT_CODE);
+      }
+      const persistedRecord = parsePersistedRecord(persisted);
+      if (
+        !equivalentSnapshot(
+          persistedRecord,
+          prepared.projectId,
+          prepared.executionId,
+          prepared.snapshot,
+        )
+      ) {
+        return fail(EXECUTION_POLICY_SNAPSHOT_CONFLICT_CODE);
+      }
+
+      const createdAt = validNow(this.now);
+      const auditEventId = parseGeneratedId(this.auditEventIdFactory());
+      const ownerPermissionRevoked =
+        prepared.reason === PROVIDER_PERMISSION_POLICY_OWNER_REVOKED_REASON;
+      const auditInput: ProviderPermissionAuditAppendInput = {
+        auditEventId,
+        projectContext: prepared.projectContext,
+        actorKind: prepared.audit.actorKind,
+        actorId: prepared.audit.actorId,
+        subjectKind: "EXECUTION",
+        subjectId: prepared.executionId,
+        executionId: prepared.executionId,
+        eventKind: "CREDENTIAL_REVOKED",
+        outcome: "ACCEPTED",
+        payloadDigest: prepared.audit.payloadDigest,
+        safeMetadata: {
+          permissionKind: ownerPermissionRevoked
+            ? "RUNNER_OWNER_PROVIDER_ACCOUNT"
+            : "PROJECT_PROVIDER_ADAPTER",
+          providerId: prepared.snapshot.providerId,
+          adapterId: prepared.snapshot.adapterId,
+          accountId: prepared.snapshot.accountId,
+          policyVersion: prepared.snapshot.policyVersionKey,
+          projectPermissionVersion:
+            prepared.snapshot.policyVersion.projectPermissionVersion,
+          runnerOwnerPermissionVersion:
+            prepared.snapshot.policyVersion.runnerOwnerPermissionVersion,
+          action: "STOP_WAITING",
+          reason: prepared.reason,
+        },
+        restoreGeneration: prepared.audit.restoreGeneration,
+        createdAt,
+      };
+      await this.auditAppendPort.appendProviderPermission(
+        transaction,
+        auditInput,
+      );
+    } catch (error: unknown) {
+      return rethrow(error);
+    }
+  }
+
+  async appendStopWaitingAuditInTransaction(
+    transaction: Prisma.TransactionClient,
+    input: ExecutionPolicySnapshotStopWaitingAuditInput,
+  ): Promise<void> {
+    return this.appendStopWaitingAudit(transaction, input);
+  }
+
+  private async appendSnapshotAudit(
+    transaction: SnapshotTransaction,
+    prepared: PreparedCapture,
+    createdAt: Date,
+  ): Promise<void> {
+    if (this.auditAppendPort === undefined) {
+      return fail(EXECUTION_POLICY_SNAPSHOT_UNAVAILABLE_CODE);
+    }
+    const auditEventId = parseGeneratedId(this.auditEventIdFactory());
+    const auditInput: ProviderPermissionAuditAppendInput = {
+      auditEventId,
+      projectContext: prepared.projectContext,
+      actorKind: prepared.audit.actorKind,
+      actorId: prepared.audit.actorId,
+      subjectKind: "EXECUTION",
+      subjectId: prepared.executionId,
+      executionId: prepared.executionId,
+      eventKind: "STATE_CHANGE",
+      outcome: "ACCEPTED",
+      payloadDigest: prepared.audit.payloadDigest,
+      safeMetadata: {
+        permissionKind: "PROJECT_PROVIDER_ADAPTER",
+        providerId: prepared.snapshot.providerId,
+        adapterId: prepared.snapshot.adapterId,
+        accountId: prepared.snapshot.accountId,
+        policyVersion: prepared.snapshot.policyVersionKey,
+        projectPermissionVersion:
+          prepared.snapshot.policyVersion.projectPermissionVersion,
+        runnerOwnerPermissionVersion:
+          prepared.snapshot.policyVersion.runnerOwnerPermissionVersion,
+        action: "SNAPSHOT_CAPTURE",
+      },
+      restoreGeneration: prepared.audit.restoreGeneration,
+      createdAt,
+    };
+    await this.auditAppendPort.appendProviderPermission(
+      transaction as unknown as Prisma.TransactionClient,
+      auditInput,
+    );
   }
 }
 

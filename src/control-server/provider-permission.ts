@@ -15,6 +15,8 @@ export const PROVIDER_PERMISSION_OWNER_NOT_ALLOWED_REASON =
   "RUNNER_OWNER_PERMISSION_NOT_ALLOWED" as const;
 export const PROVIDER_PERMISSION_PROJECT_MISMATCH_REASON =
   "PROJECT_PERMISSION_MISMATCH" as const;
+export const PROVIDER_PERMISSION_OWNER_PROJECT_MISMATCH_REASON =
+  "RUNNER_OWNER_PROJECT_MISMATCH" as const;
 export const PROVIDER_PERMISSION_OWNER_MISMATCH_REASON =
   "RUNNER_OWNER_PERMISSION_MISMATCH" as const;
 export const PROVIDER_PERMISSION_PROVIDER_MISMATCH_REASON =
@@ -29,6 +31,7 @@ export type ProviderPermissionDeniedReason =
   | typeof PROVIDER_PERMISSION_PROJECT_NOT_ALLOWED_REASON
   | typeof PROVIDER_PERMISSION_OWNER_NOT_ALLOWED_REASON
   | typeof PROVIDER_PERMISSION_PROJECT_MISMATCH_REASON
+  | typeof PROVIDER_PERMISSION_OWNER_PROJECT_MISMATCH_REASON
   | typeof PROVIDER_PERMISSION_OWNER_MISMATCH_REASON
   | typeof PROVIDER_PERMISSION_PROVIDER_MISMATCH_REASON
   | typeof PROVIDER_PERMISSION_ADAPTER_MISMATCH_REASON
@@ -84,6 +87,8 @@ export type ProjectProviderPermissionRecord = Readonly<{
 
 export type RunnerProviderAccountPermissionRecord = Readonly<{
   runnerProviderAccountPermissionId: string;
+  /** The owner consent is scoped to one Project and is never global. */
+  projectId: ProjectId;
   ownerUserId: string;
   providerId: string;
   accountId: string;
@@ -153,6 +158,14 @@ export const PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH_REASON =
   "PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH" as const;
 export const PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH_REASON =
   "PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH" as const;
+
+export const PROVIDER_PERMISSION_POLICY_STOP_REASONS = [
+  PROVIDER_PERMISSION_POLICY_INVALID_REASON,
+  PROVIDER_PERMISSION_POLICY_PROJECT_REVOKED_REASON,
+  PROVIDER_PERMISSION_POLICY_OWNER_REVOKED_REASON,
+  PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH_REASON,
+  PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH_REASON,
+] as const;
 
 export type ProviderPermissionPolicyStopReason =
   | typeof PROVIDER_PERMISSION_POLICY_INVALID_REASON
@@ -244,6 +257,7 @@ const PROJECT_PERMISSION_RECORD_FIELDS = [
 
 const RUNNER_OWNER_PERMISSION_RECORD_FIELDS = [
   "runnerProviderAccountPermissionId",
+  "projectId",
   "ownerUserId",
   "providerId",
   "accountId",
@@ -416,6 +430,7 @@ export function parseRunnerProviderAccountPermissionRecord(
       readOwnValue(record, "runnerProviderAccountPermissionId"),
       "runnerProviderAccountPermissionId",
     ),
+    projectId: parseProjectId(readOwnValue(record, "projectId")),
     ownerUserId: parseIdentifier(readOwnValue(record, "ownerUserId"), "runnerOwnerUserId"),
     providerId: parseIdentifier(readOwnValue(record, "providerId"), "providerId"),
     accountId: parseIdentifier(readOwnValue(record, "accountId"), "accountId"),
@@ -490,6 +505,9 @@ export function evaluateProviderPermission(
   }
   if (projectPermission.projectId !== request.projectId) {
     return denied(PROVIDER_PERMISSION_PROJECT_MISMATCH_REASON);
+  }
+  if (runnerOwnerPermission.projectId !== request.projectId) {
+    return denied(PROVIDER_PERMISSION_OWNER_PROJECT_MISMATCH_REASON);
   }
   if (runnerOwnerPermission.ownerUserId !== request.runnerOwnerUserId) {
     return denied(PROVIDER_PERMISSION_OWNER_MISMATCH_REASON);
@@ -772,6 +790,7 @@ function compareSnapshotIdentity(
     projectPermission.projectId !== snapshot.projectId ||
     projectPermission.providerId !== snapshot.providerId ||
     projectPermission.adapterId !== snapshot.adapterId ||
+    runnerOwnerPermission.projectId !== snapshot.projectId ||
     runnerOwnerPermission.ownerUserId !== snapshot.runnerOwnerUserId ||
     runnerOwnerPermission.providerId !== snapshot.providerId ||
     runnerOwnerPermission.accountId !== snapshot.accountId ||

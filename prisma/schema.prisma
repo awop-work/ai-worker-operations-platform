@@ -111,6 +111,7 @@ model Project {
   baselineDraftHistory     BaselineDraftHistory[]    @relation("ProjectBaselineDraftHistory")
   analysisBindings         AnalysisBinding[]         @relation("ProjectAnalysisBindings")
   providerPermissions      ProjectProviderPermission[] @relation("ProjectProviderPermissions")
+  runnerProviderAccountPermissions RunnerProviderAccountPermission[] @relation("ProjectRunnerProviderAccountPermissions")
   executionPolicySnapshots ExecutionPolicySnapshot[] @relation("ProjectExecutionPolicySnapshots")
 
   @@index([createdByUserId, createdAt])
@@ -490,12 +491,14 @@ model ProjectProviderPermission {
   authorizedBy  User    @relation("ProjectProviderPermissionAuthorizer", fields: [authorizedByUserId], references: [userId], onDelete: Restrict)
 
   @@unique([projectId, providerId, adapterId])
+  @@unique([projectId, projectProviderPermissionId])
   @@index([projectId, status])
   @@map("project_provider_permissions")
 }
 
 model RunnerProviderAccountPermission {
   runnerProviderAccountPermissionId String   @id @map("runner_provider_account_permission_id")
+  projectId                          String   @map("project_id")
   ownerUserId                        String   @map("owner_user_id")
   providerId                         String   @map("provider_id")
   accountId                          String   @map("account_id")
@@ -505,10 +508,12 @@ model RunnerProviderAccountPermission {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner User @relation("RunnerProviderAccountPermissionOwner", fields: [ownerUserId], references: [userId], onDelete: Cascade)
+  project Project @relation("ProjectRunnerProviderAccountPermissions", fields: [projectId], references: [projectId], onDelete: Cascade)
+  owner User    @relation("RunnerProviderAccountPermissionOwner", fields: [ownerUserId], references: [userId], onDelete: Cascade)
 
-  @@unique([ownerUserId, providerId, accountId])
-  @@index([ownerUserId, status])
+  @@unique([projectId, ownerUserId, providerId, accountId])
+  @@unique([projectId, runnerProviderAccountPermissionId])
+  @@index([projectId, ownerUserId, status])
   @@map("runner_provider_account_permissions")
 }
 
