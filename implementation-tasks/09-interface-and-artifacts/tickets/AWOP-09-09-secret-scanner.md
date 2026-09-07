@@ -1,6 +1,6 @@
 # AWOP-09-09: Secret検査、隔離、伏字、再送
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.3
@@ -13,9 +13,9 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 
 ## 対象
 
-- [ ] 自動Artifactと手動添付を送信直前に検査する
-- [ ] 検出または検査失敗したデータをRunner内へ隔離する
-- [ ] 伏字後のPreview、再検査、再送を実装する
+- [x] 自動Artifactと手動添付を送信直前に検査する
+- [x] 検出または検査失敗したデータをRunner内へ隔離する
+- [x] 伏字後のPreview、再検査、再送を実装する
 
 ## 対象外
 
@@ -24,15 +24,15 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 
 ## 受け入れ条件
 
-- [ ] 未検査、検出あり、検査失敗のデータをServerへ送らない
-- [ ] AI Workerは継続できるが、必須Artifact待ちの工程は完了しない
-- [ ] 同じ送信データの検査、伏字、送信を順番に処理する
+- [x] 未検査、検出あり、検査失敗のデータをServerへ送らない
+- [x] AI Workerは継続できるが、必須Artifact待ちの工程は完了しない
+- [x] 同じ送信データの検査、伏字、送信を順番に処理する
 
 ## 検証
 
-- [ ] 既知形式Secretの検出Test
-- [ ] Scanner異常、Queue上限、再送のIntegration Test
-- [ ] 伏字後PreviewのUI Test
+- [x] 既知形式Secretの検出Test
+- [x] Scanner異常、Queue上限、再送のIntegration Test
+- [x] 伏字後PreviewのUI Test
 
 ## 実装メモ
 
@@ -42,8 +42,16 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-09-C0](./AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | TODO |
-| [AWOP-09-09-C1](./AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | TODO |
-| [AWOP-09-09-C2](./AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | TODO |
+| [AWOP-09-09-C0](./AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | DONE |
+| [AWOP-09-09-C1](./AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | DONE |
+| [AWOP-09-09-C2](./AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | DONE |
+
+2026-09-07〜08、AWOP-09-09-C0は依存と開始Gateを確認し、専用Group Branch `coordination/awop-09-09-c0`から受入した。Unit 6件、Integration 3件、Runner typecheck／build、対象Lint、差分検査を確認した。C1はC0受入済み、Write Scopeと専用Group Branch `coordination/awop-09-09-c1`を確認して受入し、伏字Preview／再検査のUnit 4件、Integration 2件、Runner typecheck／build、対象Lint、差分検査を確認した。C2はC0／C1／AWOP-05-05の依存とWrite Scopeを確認して専用Group Branch `coordination/awop-09-09`へ集約し、Unit 7件、Integration 4件、C0／C1依存15件、Runner／Spikes typecheck、対象ESLint、差分検査を確認した。3子Ticketの実差分と親Acceptance Criteriaを突合し、親Ticketを`DONE`へ更新した。
 
 合計12人日。C0→C1→C2の順で進め、AWOP-05-05の軽量Queueを再利用する。
+
+## Coordinator受入記録（2026-09-08）
+
+- C0／C1／C2のReport、Summary、実差分、依存関係を突合し、各子Ticketが本親の責務境界とWrite Scopeを満たすことを確認した。
+- C0の既知形式Secret検出・隔離、C1の伏字Preview／再検査、C2のQueue直列化・fail-closed再試行・必須Artifact完了条件を対象Unit／Integration Evidenceで確認した。
+- 親Acceptance Criteriaと検証項目が成立したため、親Ticketを`DONE`へ受け入れた。Repository全体回帰はIntegration Gate／PR CIへ委譲する。

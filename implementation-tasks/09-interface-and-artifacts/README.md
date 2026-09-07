@@ -43,6 +43,16 @@
 
 専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R11、親Acceptance Criteriaを受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。最終Head `0490a87d`への再レビューで、commit後reject時の補償deleteが正常bodyを消すHigh 1件を確認し、R11で補償前再照合とcommit-after-reject回帰を追加した。R11の専用DB Gate 28/28と変更後PR Head `81decf2`のBuild／Lint／Typecheck／Unit Test成功を確認し、親を`DONE`へ最終受入した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
+### AWOP-09-09 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-09-C0 | [Artifact Secret検査と隔離](./tickets/AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | DONE |
+| AWOP-09-09-C1 | [伏字Preview・再検査](./tickets/AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | DONE |
+| AWOP-09-09-C2 | [検査Queue・送信再試行](./tickets/AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | DONE |
+
+2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。3子TicketのUnit／Integration、Runner／Spikes typecheck、対象Lint、差分検査と親Acceptance Criteriaを突合して親Ticketを`DONE`へ受入した。
+
 ## 推奨順
 
 1. AWOP-09-01とAWOP-09-02で通信境界を固定する。

@@ -38,6 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
+- `AWOP-09-09`：`DONE`。C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。3子TicketのUnit／Integration、Runner／Spikes typecheck、対象Lint、差分検査と親Acceptance Criteriaを突合して受入した。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
