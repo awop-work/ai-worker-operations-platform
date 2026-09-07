@@ -32,19 +32,19 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-07）
+## 進捗スナップショット（2026-09-08）
 
-正式Ticket 481件：`DONE` 288／`IN_PROGRESS` 6／`READY` 3／`BACKLOG` 176（TODO 176）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 481件：`DONE` 291／`IN_PROGRESS` 6／`READY` 0／`BACKLOG` 176（TODO 176）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-09`：`IN_PROGRESS`。C0／C1／C2は受入済みだが、PR #94レビューでPEM伏字、手動／自動Artifact送信へのScanner Composition、同一Artifact直列化の不足を確認した。Write Scopeが重ならないR1〜R3を`READY`で追補し、全追補と変更後PR CIを確認するまで親Acceptanceを保留する。
+- `AWOP-09-09`：`IN_PROGRESS`。C0／C1／C2に加え、R1（PEM伏字）／R2（手動・自動送信入口Composition）／R3（同一Artifact直列化）を`DONE`へ受入した。変更後HeadのPR #94 CIと親Acceptanceの最終確認を保留している。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
-- W9追補：`AWOP-09-09-R1`（PEM伏字）、`R2`（手動／自動送信入口Composition）、`R3`（同一Artifact直列化）を、非重複Write Scopeと成立済み依存を確認して`READY`で追加した。
+- W9追補：`AWOP-09-09-R1`（PEM伏字）、`R2`（手動／自動送信入口Composition）、`R3`（同一Artifact直列化）を、非重複Write Scopeと成立済み依存を確認して`DONE`へ受入した。PR #94の変更後CIを統合Gateで確認する。
 
 
 

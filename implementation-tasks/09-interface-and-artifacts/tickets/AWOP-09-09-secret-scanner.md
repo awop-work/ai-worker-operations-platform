@@ -45,13 +45,15 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 | [AWOP-09-09-C0](./AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | DONE |
 | [AWOP-09-09-C1](./AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | DONE |
 | [AWOP-09-09-C2](./AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | DONE |
-| [AWOP-09-09-R1](./AWOP-09-09-R1-pr94-pem-redaction.md) | 2 | C1、PR #94レビュー指摘 | READY |
-| [AWOP-09-09-R2](./AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1、PR #94レビュー指摘 | READY |
-| [AWOP-09-09-R3](./AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2、PR #94レビュー指摘 | READY |
+| [AWOP-09-09-R1](./AWOP-09-09-R1-pr94-pem-redaction.md) | 2 | C1、PR #94レビュー指摘 | DONE |
+| [AWOP-09-09-R2](./AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1、PR #94レビュー指摘 | DONE |
+| [AWOP-09-09-R3](./AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2、PR #94レビュー指摘 | DONE |
 
 2026-09-07〜08、AWOP-09-09-C0は依存と開始Gateを確認し、専用Group Branch `coordination/awop-09-09-c0`から受入した。Unit 6件、Integration 3件、Runner typecheck／build、対象Lint、差分検査を確認した。C1はC0受入済み、Write Scopeと専用Group Branch `coordination/awop-09-09-c1`を確認して受入し、伏字Preview／再検査のUnit 4件、Integration 2件、Runner typecheck／build、対象Lint、差分検査を確認した。C2はC0／C1／AWOP-05-05の依存とWrite Scopeを確認して専用Group Branch `coordination/awop-09-09`へ集約し、Unit 7件、Integration 4件、C0／C1依存15件、Runner／Spikes typecheck、対象ESLint、差分検査を確認した。3子Ticketの実差分と親Acceptance Criteriaを突合し、親Ticketを`DONE`へ更新した。
 
 PR #94レビューで、PEM Private Keyの伏字が本文を残す不備、既存の手動Preview／自動Artifact送信へのScanner未接続、同一Artifactの送信直列化不足を確認した。R1〜R3を追補し、全追補と変更後PR CIの確認まで親Ticketを`IN_PROGRESS`に保つ。
+
+R1〜R3のReport、Summary、実差分、局所Validationを確認し、各子Ticketを`DONE`へ受入した。R1はPEM blockのFail-Closed伏字、R2は手動／自動送信入口のScanner Composition、R3は同一Artifactの直列化を実装済みである。変更後HeadのPR #94 CIと親Acceptanceの最終確認は未完了のため、親Ticketは`IN_PROGRESS`を維持する。
 
 合計12人日。C0→C1→C2の順で進め、AWOP-05-05の軽量Queueを再利用する。
 

@@ -50,11 +50,11 @@
 | AWOP-09-09-C0 | [Artifact Secret検査と隔離](./tickets/AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | DONE |
 | AWOP-09-09-C1 | [伏字Preview・再検査](./tickets/AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | DONE |
 | AWOP-09-09-C2 | [検査Queue・送信再試行](./tickets/AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | DONE |
-| AWOP-09-09-R1 | [PR #94 PEM Private Key伏字](./tickets/AWOP-09-09-R1-pr94-pem-redaction.md) | 2 | C1、PR #94レビュー指摘 | READY |
-| AWOP-09-09-R2 | [PR #94 Scanner Compositionと送信入口接続](./tickets/AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1 | READY |
-| AWOP-09-09-R3 | [PR #94 同一Artifact送信の直列化](./tickets/AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2 | READY |
+| AWOP-09-09-R1 | [PR #94 PEM Private Key伏字](./tickets/AWOP-09-09-R1-pr94-pem-redaction.md) | 2 | C1、PR #94レビュー指摘 | DONE |
+| AWOP-09-09-R2 | [PR #94 Scanner Compositionと送信入口接続](./tickets/AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1 | DONE |
+| AWOP-09-09-R3 | [PR #94 同一Artifact送信の直列化](./tickets/AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2 | DONE |
 
-2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補し、親Ticketを`IN_PROGRESS`へ戻した。
+2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補した。R1〜R3のReport、実差分、局所Validationを確認して各Ticketを`DONE`へ受入済みだが、変更後HeadのPR #94 CIと親Acceptanceの最終確認が残るため親Ticketは`IN_PROGRESS`である。
 
 ## 推奨順
 
