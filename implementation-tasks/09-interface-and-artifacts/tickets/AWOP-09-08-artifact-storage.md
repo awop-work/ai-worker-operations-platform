@@ -1,6 +1,6 @@
 # AWOP-09-08: Artifact Storageと手動Preview
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.1〜16.3、[13](../../../requirements/13-decisions.md) B-04
@@ -134,3 +134,8 @@ PR #89 Head `0490a87d417f1f92d06e9bb4c5d086a8183ed82f`への再レビューで�
 - R11は、補償前にProject／cleanup ownership／Artifact Metadataをroot側で再照合し、`COMMITTED`または確認不能なbodyをVolumeから削除せず、未追跡bodyをdurable cleanupへ委譲する実装と回帰を追加した。
 - Worker Summary、実差分、ACを突合し、Storage Unit 29/29、Preview／Share Unit 19/19、専用PostgreSQL Storage／Share Integration 28/28、`npm run typecheck:spikes`、対象ESLint、`git diff --check`の成功を確認してR11を`DONE`へ受入した。
 - R11により親Acceptance Criteriaは再び成立したが、PR #89の変更後Headに対するGitHub CI確認が残るため、親Ticketは`IN_PROGRESS`を維持する。
+
+## Coordinator最終受入（2026-09-07）
+
+- R11受入後のPR #89 Head `81decf28ae9685dd9c7a07d4e99c68e7e0ad4fa9`について、GitHub CIのBuild／Lint／Typecheck／Unit Test 4ジョブがすべて`SUCCESS`となったことを確認した。
+- C0／C1およびR1〜R11の全子Ticketが`DONE`で、親Acceptance Criteria、専用PostgreSQL Integration、局所Validation、変更後PR CIが揃ったため、親AWOP-09-08を`_accept`で`DONE`へ遷移する。
