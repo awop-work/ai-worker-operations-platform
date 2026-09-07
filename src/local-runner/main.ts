@@ -64,6 +64,13 @@ export {
   type TaskExecutionBoundaryOptions,
   type TaskExecutionOsBoundary,
   type TaskExecutionOsBoundaryContext,
+  type TaskExecutionProviderPermissionEnvelope,
+  type TaskExecutionProviderPermissionCurrentReadRequest,
+  type TaskExecutionProviderPermissionRevocationMonitor,
+  type TaskExecutionProviderPermissionRevocationWatch,
+  type TaskExecutionProviderPermissionStateInput,
+  type TaskExecutionProviderPermissionStatePort,
+  type TaskExecutionProviderPermissionStatePortResult,
   type TaskExecutionResult,
 } from "./task-execution.js";
 export {

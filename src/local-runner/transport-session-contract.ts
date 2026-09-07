@@ -116,6 +116,11 @@ export type RunnerTransportMessage = Readonly<{
   scope?: RunnerTransportScope;
 }>;
 
+/** Parsed-only metadata extracted from an authenticated command payload. */
+export type RunnerTransportParsedMessage = RunnerTransportMessage & Readonly<{
+  providerPermissionEnvelope?: unknown;
+}>;
+
 export type RunnerTransportMessageInput = Readonly<{
   sessionId: unknown;
   kind: unknown;
@@ -147,6 +152,8 @@ export type RunnerTransportAcceptedMessage = Readonly<{
   kind: RunnerTransportMessageKind;
   envelope: VersionedEnvelope<unknown>;
   scope?: RunnerTransportScope;
+  /** Extracted command payload metadata; never an additional Queue scope key. */
+  providerPermissionEnvelope?: unknown;
 }>;
 
 /**

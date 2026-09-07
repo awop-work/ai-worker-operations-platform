@@ -48,6 +48,7 @@ import type {
   RunnerTransportCredentialGate,
   RunnerTransportMessage,
   RunnerTransportMessageKind,
+  RunnerTransportParsedMessage,
   RunnerTransportProjectScopeAuthorizationPort,
   RunnerTransportProtocol,
   RunnerTransportRestoreGenerationSource,
@@ -95,6 +96,7 @@ export type {
   RunnerTransportMessage,
   RunnerTransportMessageInput,
   RunnerTransportMessageKind,
+  RunnerTransportParsedMessage,
   RunnerTransportProjectScopeAuthorizationPort,
   RunnerTransportProtocol,
   RunnerTransportRestoreGenerationSource,
@@ -115,7 +117,7 @@ type ActiveSession = Readonly<{
   principal: unknown;
 }>;
 
-type ParsedMessage = RunnerTransportMessage;
+type ParsedMessage = RunnerTransportParsedMessage;
 
 function isCredentialGate(value: unknown): value is RunnerTransportCredentialGate {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -624,6 +626,9 @@ export class RunnerTransportSession {
       kind: message.kind,
       envelope: message.envelope,
       ...(message.scope === undefined ? {} : { scope: message.scope }),
+      ...(message.providerPermissionEnvelope === undefined
+        ? {}
+        : { providerPermissionEnvelope: message.providerPermissionEnvelope }),
     });
   }
 

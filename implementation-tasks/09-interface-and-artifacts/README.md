@@ -51,7 +51,7 @@
 | AWOP-09-06-C1 | [Policy Version・失効・Audit](./tickets/AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | DONE |
 | AWOP-09-06-R1 | [PR #93 Migration baseline CI修正](./tickets/AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
 | AWOP-09-06-R2 | [PR #93 Project-scoped Runner Owner許可とAudit接続](./tickets/AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
-| AWOP-09-06-R3 | [PR #93 Runner必須Gate・Queue scope分離・失効停止](./tickets/AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | IN_PROGRESS |
+| AWOP-09-06-R3 | [PR #93 Runner必須Gate・Queue scope分離・失効停止](./tickets/AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため親を一時`IN_PROGRESS`へ戻した。R1のMigration修正と局所Validationを`DONE`へ受入し、修正後Head `fdef6376` のPR #93 Build／Lint／Typecheck／Unit Test全成功を確認したため親を`DONE`へ戻した。その後のPR #93再レビューでProject-scoped Owner許可、AI CLI必須Gate、Queue scope分離、失効時の永続状態遷移、Audit実Appendの不足を確認し、R2／R3を起票して親を`IN_PROGRESS`へ戻した。R2は専用 `awop_test` 4/4（非Skip）、Migration 25、Audit rollback、Generated Client、局所Validationを確認して`DONE`へ受入し、R3を再検証のため`IN_PROGRESS`で継続する。
 

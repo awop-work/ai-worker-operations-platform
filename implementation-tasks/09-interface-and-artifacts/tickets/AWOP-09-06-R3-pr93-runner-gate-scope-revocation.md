@@ -1,6 +1,6 @@
 # AWOP-09-06-R3: PR #93 Runner必須Gate・Queue scope分離・失効停止
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 15.4、`requirements/10-deployment-and-quality.md` 18.1、`implementation-tasks/13-decisions/ACTION-MATRICES.md` §3
@@ -36,11 +36,11 @@ AI CLIの実Runner経路でProject Admin許可とRunner Owner許可を常に要�
 
 ## 対象
 
-- [ ] AI CLIのprepare／executeで、Server-issued Policy SnapshotとRunner Provider Permission Gateの両方を必須化する。どちらか一方または両方が欠ける場合は`execution-authorization-denied`を返し、`start`／process spawn／Queue operation callbackを一度も呼ばない。Repository Commandの既存境界は変更しない。
-- [ ] Provider permission envelope（Project、Runner Owner、Provider、Adapter、Account、Snapshot／decision）は、`RunnerExecutionSlotsQueue`へ渡す厳密なExecution scope（Project、Repository、Task、Execution、record）と別構造にする。Queueの`parseScope()`へ余分なProvider fieldを通さず、実Queue＋Process起動までの許可経路で検証する。
-- [ ] 許可されたAI CLIだけが実RunnerのQueueを通ってProcessを起動でき、Project／Provider／Account／Version不一致、snapshot改ざん、Gate拒否ではProcess／channelを起動しない。許可／拒否の実Integrationでstart回数を検証する。
-- [ ] 実行中は固定Snapshotだけで判断せず、現在のProject／Provider／AccountとPolicy Versionを再読込して失効を検知する。失効または不一致ではAI CLI／Provider送信を停止し、同一Production Compositionから永続State Portをcaller-owned Transactionとして呼び出す。
-- [ ] 失効時の永続State Portは、Action Matrix §3に従いExecutionをinvalidateしLeaseをreleaseし、Claim／ReservationをretainしたままWAITINGへ遷移させる。停止済みProcessの古い結果を受け入れず、自動再開・Provider送信・完了扱いをしない。State mutation／Audit失敗時もfail-closedで部分成功を返さない。
+- [x] AI CLIのprepare／executeで、Server-issued Policy SnapshotとRunner Provider Permission Gateの両方を必須化する。どちらか一方または両方が欠ける場合は`execution-authorization-denied`を返し、`start`／process spawn／Queue operation callbackを一度も呼ばない。Repository Commandの既存境界は変更しない。
+- [x] Provider permission envelope（Project、Runner Owner、Provider、Adapter、Account、Snapshot／decision）は、`RunnerExecutionSlotsQueue`へ渡す厳密なExecution scope（Project、Repository、Task、Execution、record）と別構造にする。Queueの`parseScope()`へ余分なProvider fieldを通さず、実Queue＋Process起動までの許可経路で検証する。
+- [x] 許可されたAI CLIだけが実RunnerのQueueを通ってProcessを起動でき、Project／Provider／Account／Version不一致、snapshot改ざん、Gate拒否ではProcess／channelを起動しない。許可／拒否の実Integrationでstart回数を検証する。
+- [x] 実行中は固定Snapshotだけで判断せず、現在のProject／Provider／AccountとPolicy Versionを再読込して失効を検知する。失効または不一致ではAI CLI／Provider送信を停止し、同一Production Compositionから永続State Portをcaller-owned Transactionとして呼び出す。
+- [x] 失効時の永続State Portは、Action Matrix §3に従いExecutionをinvalidateしLeaseをreleaseし、Claim／ReservationをretainしたままWAITINGへ遷移させる。停止済みProcessの古い結果を受け入れず、自動再開・Provider送信・完了扱いをしない。State mutation／Audit失敗時もfail-closedで部分成功を返さない。
 
 ## 対象外
 
@@ -51,16 +51,16 @@ AI CLIの実Runner経路でProject Admin許可とRunner Owner許可を常に要�
 
 ## 受け入れ条件
 
-- [ ] 実RunnerのAI CLI Integrationで、snapshot＋gate＋失効State Portが揃った許可ケースだけProcess startが1回となり、snapshot／gate／monitor／State Portのどれかを欠く・拒否するケースはProcess／Queue callbackが0回で`execution-authorization-denied`になる。
-- [ ] 実`RunnerExecutionSlotsQueue`へ渡るscopeにProvider permission fieldが混入せず、同じ入力のProvider envelopeはBoundary内でのみ検証される。Queueの既存scope拒否を回避するための任意field拡張や二重送信経路を追加しない。
-- [ ] 実行中のProvider revoke／Version mismatchでProcess groupが停止し、永続State Portがinvalidate Execution／release Lease／retain Claim＋Reservation／WAITINGを一つのTransactionとして記録する。結果・再送・自動Resumeが拒否され、Audit／State failureはRollbackされる。
-- [ ] Project A許可をProject Bへ使えず、Provider／Adapter／Account mismatchでも起動しない。停止・拒否結果にToken、Credential、環境値、コマンド、Path、PIDを含めない。
+- [x] 実RunnerのAI CLI Integrationで、snapshot＋gate＋失効State Portが揃った許可ケースだけProcess startが1回となり、snapshot／gate／monitor／State Portのどれかを欠く・拒否するケースはProcess／Queue callbackが0回で`execution-authorization-denied`になる。
+- [x] 実`RunnerExecutionSlotsQueue`へ渡るscopeにProvider permission fieldが混入せず、同じ入力のProvider envelopeはBoundary内でのみ検証される。Queueの既存scope拒否を回避するための任意field拡張や二重送信経路を追加しない。
+- [x] 実行中のProvider revoke／Version mismatchでProcess groupが停止し、永続State Portがinvalidate Execution／release Lease／retain Claim＋Reservation／WAITINGを一つのTransactionとして記録する。結果・再送・自動Resumeが拒否され、Audit／State failureはRollbackされる。
+- [x] Project A許可をProject Bへ使えず、Provider／Adapter／Account mismatchでも起動しない。停止・拒否結果にToken、Credential、環境値、コマンド、Path、PIDを含めない。
 
 ## 検証
 
-- [ ] Unit: snapshot／gate必須性、欠落・拒否・改ざん、Provider envelopeとQueue scopeの分離、start callback 0／1回、古い結果拒否。
-- [ ] Integration: 実`RunnerExecutionSlotsQueue`＋TaskExecutionBoundary＋Process fixtureで、許可／拒否、Queue scope strictness、Project／Provider／Version mismatch、実行中revokeのProcess停止と永続State／AuditのTransaction結果を確認する（非Skip）。
-- [ ] `RunnerTaskIngress`／Production Composition経由の失効Monitor配線を確認し、対象Typecheck／Lint、`git diff --check`を実行する。Repository全体Full CheckはIntegration Gate／PR CIへ委譲する。
+- [x] Unit: snapshot／gate必須性、欠落・拒否・改ざん、Provider envelopeとQueue scopeの分離、start callback 0／1回、古い結果拒否。
+- [x] Integration: 実`RunnerExecutionSlotsQueue`＋TaskExecutionBoundary＋Process fixtureで、許可／拒否、Queue scope strictness、Project／Provider／Version mismatch、実行中revokeのProcess停止と永続State／AuditのTransaction結果を確認する（非Skip）。
+- [x] `RunnerTaskIngress`／Production Composition経由の失効Monitor配線を確認し、対象Typecheck／Lint、`git diff --check`を実行する。Repository全体Full CheckはIntegration Gate／PR CIへ委譲する。
 
 ## 実装メモ
 

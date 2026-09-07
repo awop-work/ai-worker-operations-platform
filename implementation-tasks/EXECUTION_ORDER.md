@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-06`：`IN_PROGRESS`。C0／C1／R1／R2は受入済みで、PR #93再レビュー追補のR3（AI CLI必須Gate、Queue scope分離、失効時永続状態遷移）はIN_PROGRESS。R3完了と更新後CIまで親Acceptanceを保留する。
+- `AWOP-09-06`：`IN_PROGRESS`。C0／C1／R1／R2／R3（AI CLI必須Gate、Queue scope分離、失効時永続状態遷移）は受入済みだが、PR #93のcurrent main統合後Typecheck／Unit Test失敗の追補と更新後CIまで親Acceptanceを保留する。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。

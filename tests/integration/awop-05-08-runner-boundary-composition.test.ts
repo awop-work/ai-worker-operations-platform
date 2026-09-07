@@ -15,6 +15,7 @@ import { test } from "node:test";
 
 import { createEgressPolicy } from "@/src/local-runner/egress-policy.js";
 import { createRunnerExecutionSlotsQueue } from "@/src/local-runner/execution-slots-queue.js";
+import { createRunnerProviderPermissionGate } from "@/src/local-runner/provider-permission.js";
 import {
   CheckpointStore,
   type CheckpointFileSystem,
@@ -683,6 +684,7 @@ type AuthenticatedTaskCommandOptions = Readonly<{
   repositoryId?: string;
   command?: string;
   operationId?: string;
+  providerPermissionEnvelope?: unknown;
 }>;
 
 type RunnerTaskHarness = Readonly<{
@@ -705,12 +707,41 @@ async function authenticatedTaskCommand(
   const projectId = options.projectId ?? "project-i1";
   const repositoryId = options.repositoryId ?? "repository-i1";
   const command = options.command ?? process.execPath;
+  const providerPermissionEnvelope = options.providerPermissionEnvelope ?? (
+    kind === "AI_CLI"
+      ? Object.freeze({
+        projectId,
+        runnerOwnerUserId: "owner-i1",
+        providerId: "provider-i1",
+        adapterId: "adapter-i1",
+        accountId: "account-i1",
+        snapshot: Object.freeze({
+          outcome: "ALLOWED",
+          projectId,
+          runnerOwnerUserId: "owner-i1",
+          providerId: "provider-i1",
+          adapterId: "adapter-i1",
+          accountId: "account-i1",
+          projectProviderPermissionId: "project-permission-i1",
+          runnerProviderAccountPermissionId: "account-permission-i1",
+          policyVersion: Object.freeze({
+            projectPermissionVersion: 1,
+            runnerOwnerPermissionVersion: 1,
+          }),
+          policyVersionKey: "project:1;owner:1",
+        }),
+      })
+      : undefined
+  );
   const payload = kind === "CANCEL"
     ? Object.freeze({ kind })
     : Object.freeze({
       kind,
       command,
       args: Object.freeze([...args]),
+      ...(providerPermissionEnvelope === undefined
+        ? {}
+        : { providerPermissionEnvelope }),
   });
   ingressCommandSequence += 1;
   const operationId = options.operationId ?? `operation-i1-${ingressCommandSequence}`;
@@ -788,6 +819,31 @@ async function createExecutor(
       runnerAvailability: availableRunner(),
       executionSlotsQueue: executionQueue(),
       ownerPolicyResolver: ownerPolicyResolver(),
+      providerPermissionGate: createRunnerProviderPermissionGate(),
+      providerPermissionRevocationMonitor: {
+        readCurrent: () => Object.freeze({
+          outcome: "ALLOWED",
+          projectId: "project-i1",
+          runnerOwnerUserId: "owner-i1",
+          providerId: "provider-i1",
+          adapterId: "adapter-i1",
+          accountId: "account-i1",
+          projectProviderPermissionId: "project-permission-i1",
+          runnerProviderAccountPermissionId: "account-permission-i1",
+          policyVersion: Object.freeze({
+            projectPermissionVersion: 1,
+            runnerOwnerPermissionVersion: 1,
+          }),
+          policyVersionKey: "project:1;owner:1",
+        }),
+        waitForRevocation: () => new Promise<never>(() => undefined),
+      },
+      providerPermissionStatePort: {
+        applyProviderPermissionRevocation: () => Object.freeze({
+          outcome: "STOP_WAITING",
+          transaction: "COMMITTED",
+        }),
+      },
       ...overrides,
     },
     taskInputResolver,
