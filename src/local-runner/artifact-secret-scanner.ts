@@ -6,6 +6,7 @@ import { parseArtifactId, type ArtifactId } from "@/src/shared/contracts.js";
 export const ARTIFACT_SECRET_SCANNER_ERROR_CODES = [
   "ARTIFACT_SECRET_SCANNER_INPUT_INVALID",
   "ARTIFACT_SECRET_SCANNER_CONFIGURATION_INVALID",
+  "ARTIFACT_SECRET_SCANNER_QUEUE_FAILED",
   "ARTIFACT_SECRET_SCANNER_SEND_FAILED",
 ] as const;
 
@@ -29,6 +30,8 @@ const ERROR_MESSAGES: Readonly<
     "Artifact Secret Scanner input is invalid.",
   ARTIFACT_SECRET_SCANNER_CONFIGURATION_INVALID:
     "Artifact Secret Scanner is not configured.",
+  ARTIFACT_SECRET_SCANNER_QUEUE_FAILED:
+    "Artifact Secret Scanner Queue failed.",
   ARTIFACT_SECRET_SCANNER_SEND_FAILED:
     "Artifact Secret Scanner send failed.",
 };
@@ -141,6 +144,18 @@ export type ArtifactSecretScanPassed = Readonly<{
   sendableArtifact: ArtifactSecretSendable;
 }>;
 
+/** A passed scan or its sendable proof, both produced inside this boundary. */
+export type ArtifactSecretPassedScanInput =
+  | ArtifactSecretScanPassed
+  | ArtifactSecretSendable;
+
+type IssuedSendableProof = Readonly<{
+  scanner: object;
+  artifactId: ArtifactId;
+  body: Uint8Array;
+  metadata: string | undefined;
+}>;
+
 export type ArtifactSecretScanBlocked = Readonly<{
   artifactId: ArtifactId;
   status: "DETECTED" | "FAILED";
@@ -243,6 +258,8 @@ const SECRET_PATTERNS: readonly SecretPattern[] = [
 ];
 
 const FORMAT_SET = new Set<string>(ARTIFACT_SECRET_FORMATS);
+const SENDABLE_PROOF = Symbol("ArtifactSecretSendableProof");
+const ISSUED_SENDABLE_PROOFS = new WeakMap<object, IssuedSendableProof>();
 
 function fail(
   code: ArtifactSecretScannerErrorCode,
@@ -581,6 +598,178 @@ function isOutcome(value: unknown, artifactId: ArtifactId): value is ArtifactSec
   );
 }
 
+function cloneSendable(
+  sendable: ArtifactSecretSendable,
+): ArtifactSecretSendable {
+  return Object.freeze({
+    ...sendable,
+    body: new Uint8Array(sendable.body),
+  });
+}
+
+function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
+}
+
+function issueSendable(
+  scanner: object,
+  value: Omit<ArtifactSecretSendable, "scanStatus">,
+): ArtifactSecretSendable {
+  const token = Object.freeze({});
+  ISSUED_SENDABLE_PROOFS.set(token, {
+    scanner,
+    artifactId: value.artifactId,
+    body: new Uint8Array(value.body),
+    metadata: value.metadata,
+  });
+  const issued = {
+    artifactId: value.artifactId,
+    body: new Uint8Array(value.body),
+    metadata: value.metadata,
+    scanStatus: "PASSED" as const,
+  };
+  Object.defineProperty(issued, SENDABLE_PROOF, {
+    configurable: false,
+    enumerable: true,
+    value: token,
+    writable: false,
+  });
+  return Object.freeze(issued);
+}
+
+function parseSendable(
+  value: unknown,
+  scanner: object,
+): ArtifactSecretSendable {
+  if (!isPlainRecord(value)) {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+  if (
+    !hasOwn(value, "artifactId") ||
+    !hasOwn(value, "body") ||
+    !hasOwn(value, "scanStatus")
+  ) {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+
+  let artifactId: ArtifactId;
+  try {
+    artifactId = parseArtifactId(readOwn(value, "artifactId"));
+  } catch {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "artifactId");
+  }
+
+  const body = readOwn(value, "body");
+  if (!(body instanceof Uint8Array)) {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "body");
+  }
+  const metadata = hasOwn(value, "metadata")
+    ? readOwn(value, "metadata")
+    : undefined;
+  if (metadata !== undefined && typeof metadata !== "string") {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "metadata");
+  }
+  if (readOwn(value, "scanStatus") !== "PASSED") {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+
+  let token: unknown;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, SENDABLE_PROOF);
+    if (descriptor === undefined || !("value" in descriptor)) {
+      return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+    }
+    token = descriptor.value;
+  } catch {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+  if (typeof token !== "object" || token === null) {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+  const proof = ISSUED_SENDABLE_PROOFS.get(token);
+  if (
+    proof === undefined ||
+    proof.scanner !== scanner ||
+    proof.artifactId !== artifactId ||
+    proof.metadata !== metadata ||
+    !equalBytes(proof.body, body)
+  ) {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+
+  const parsed = {
+    artifactId,
+    body: new Uint8Array(body),
+    metadata,
+    scanStatus: "PASSED" as const,
+  };
+  Object.defineProperty(parsed, SENDABLE_PROOF, {
+    configurable: false,
+    enumerable: true,
+    value: token,
+    writable: false,
+  });
+  return Object.freeze(parsed);
+}
+
+function parsePassedScan(
+  value: ArtifactSecretPassedScanInput,
+  scanner: object,
+): ArtifactSecretScanPassed {
+  if (!isPlainRecord(value)) {
+    return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+  }
+
+  if (hasOwn(value, "sendableArtifact")) {
+    if (
+      readOwn(value, "status") !== "PASSED" ||
+      readOwn(value, "sendable") !== true ||
+      readOwn(value, "quarantined") !== false
+    ) {
+      return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+    }
+    const findings = readOwn(value, "findings");
+    if (!Array.isArray(findings) || findings.length !== 0) {
+      return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+    }
+    const sendable = parseSendable(
+      readOwn(value, "sendableArtifact"),
+      scanner,
+    );
+    let artifactId: ArtifactId;
+    try {
+      artifactId = parseArtifactId(readOwn(value, "artifactId"));
+    } catch {
+      return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "artifactId");
+    }
+    if (artifactId !== sendable.artifactId) {
+      return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "artifactId");
+    }
+    return Object.freeze({
+      artifactId,
+      status: "PASSED" as const,
+      sendable: true as const,
+      quarantined: false as const,
+      findings: Object.freeze([]) as readonly [],
+      sendableArtifact: cloneSendable(sendable),
+    });
+  }
+
+  const sendable = parseSendable(value, scanner);
+  return Object.freeze({
+    artifactId: sendable.artifactId,
+    status: "PASSED" as const,
+    sendable: true as const,
+    quarantined: false as const,
+    findings: Object.freeze([]) as readonly [],
+    sendableArtifact: cloneSendable(sendable),
+  });
+}
+
 /**
  * Local Runner boundary for the final Secret check before an Artifact send.
  * All scan work is submitted to the existing AWOP-05-05 dedicated queue.
@@ -692,32 +881,82 @@ export class ArtifactSecretScannerBoundary {
     input: ArtifactSecretScanInput,
     send: (value: ArtifactSecretSendable) => unknown | PromiseLike<unknown>,
   ): Promise<ArtifactSecretSendResult> {
+    const artifact = prepareArtifact(input);
     if (typeof send !== "function") {
       return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
     }
-    const scan = await this.scan(scope, input);
-    if (scan.status !== "PASSED") {
-      return Object.freeze({ sent: false, scan, response: undefined });
-    }
 
-    let response: unknown;
     try {
-      response = await send({
-        ...scan.sendableArtifact,
-        body: new Uint8Array(scan.sendableArtifact.body),
+      return await this.#enqueueSecretScan(scope, async () => {
+        const scan = await this.scanInsideQueue(artifact);
+        if (scan.status !== "PASSED") {
+          return Object.freeze({ sent: false, scan, response: undefined });
+        }
+        return await this.sendInsideQueue(scan, send);
       });
-    } catch {
-      return fail("ARTIFACT_SECRET_SCANNER_SEND_FAILED");
+    } catch (error: unknown) {
+      if (
+        error instanceof ArtifactSecretScannerError &&
+        error.code === "ARTIFACT_SECRET_SCANNER_SEND_FAILED"
+      ) {
+        throw error;
+      }
+      return Object.freeze({
+        sent: false,
+        scan: await this.quarantineFailure(artifact, "QUEUE_FAILED"),
+        response: undefined,
+      });
     }
-    return Object.freeze({ sent: true, scan, response });
+  }
+
+  /**
+   * Send a C0/C1 passed proof through the same Scanner Queue without
+   * re-running the detector. The proof is validated at this boundary and the
+   * send callback is still executed only from the dedicated queue.
+   */
+  async sendScanned(
+    scope: RunnerExecutionScopeInput,
+    scanned: ArtifactSecretPassedScanInput,
+    send: (value: ArtifactSecretSendable) => unknown | PromiseLike<unknown>,
+  ): Promise<ArtifactSecretSendResult> {
+    if (typeof send !== "function") {
+      return fail("ARTIFACT_SECRET_SCANNER_INPUT_INVALID", "send");
+    }
+    const scan = parsePassedScan(scanned, this);
+    try {
+      return await this.#enqueueSecretScan(scope, () =>
+        this.sendInsideQueue(scan, send),
+      );
+    } catch (error: unknown) {
+      if (error instanceof ArtifactSecretScannerError) throw error;
+      return fail("ARTIFACT_SECRET_SCANNER_QUEUE_FAILED", "queue");
+    }
   }
 
   sendAfterScan(
     scope: RunnerExecutionScopeInput,
-    input: ArtifactSecretScanInput,
+    input: ArtifactSecretScanInput | ArtifactSecretPassedScanInput,
     send: (value: ArtifactSecretSendable) => unknown | PromiseLike<unknown>,
   ): Promise<ArtifactSecretSendResult> {
+    if (
+      isPlainRecord(input) &&
+      (hasOwn(input, "sendableArtifact") || hasOwn(input, "scanStatus"))
+    ) {
+      return this.sendScanned(
+        scope,
+        input as ArtifactSecretPassedScanInput,
+        send,
+      );
+    }
     return this.scanAndSend(scope, input, send);
+  }
+
+  sendPassed(
+    scope: RunnerExecutionScopeInput,
+    scanned: ArtifactSecretPassedScanInput,
+    send: (value: ArtifactSecretSendable) => unknown | PromiseLike<unknown>,
+  ): Promise<ArtifactSecretSendResult> {
+    return this.sendScanned(scope, scanned, send);
   }
 
   private async scanInsideQueue(
@@ -738,18 +977,35 @@ export class ArtifactSecretScannerBoundary {
       return await this.quarantineDetected(artifact, findings);
     }
 
+    const sendableArtifact = issueSendable(this, {
+      artifactId: artifact.artifactId,
+      body: artifact.body,
+      metadata: artifact.metadata,
+    });
     return Object.freeze({
       artifactId: artifact.artifactId,
       status: "PASSED" as const,
       sendable: true as const,
       quarantined: false as const,
       findings: Object.freeze([]) as readonly [],
-      sendableArtifact: Object.freeze({
-        artifactId: artifact.artifactId,
-        body: new Uint8Array(artifact.body),
-        metadata: artifact.metadata,
-        scanStatus: "PASSED" as const,
-      }),
+      sendableArtifact,
+    });
+  }
+
+  private async sendInsideQueue(
+    scan: ArtifactSecretScanPassed,
+    send: (value: ArtifactSecretSendable) => unknown | PromiseLike<unknown>,
+  ): Promise<ArtifactSecretSendResult> {
+    let response: unknown;
+    try {
+      response = await send(cloneSendable(scan.sendableArtifact));
+    } catch {
+      return fail("ARTIFACT_SECRET_SCANNER_SEND_FAILED");
+    }
+    return Object.freeze({
+      sent: true,
+      scan,
+      response,
     });
   }
 
