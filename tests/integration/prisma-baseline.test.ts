@@ -21,6 +21,12 @@ function findRepositoryRoot(startDirectory: string): string {
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const projectRoot = findRepositoryRoot(testDirectory);
 const schemaPath = join(projectRoot, "prisma");
+const operationEventsSchemaPath = join(
+  projectRoot,
+  "prisma",
+  "models",
+  "operation-events.prisma",
+);
 const migrationsRoot = join(projectRoot, "prisma", "migrations");
 const baselineMigrationName = "00000000000000_baseline";
 const baselineMigrationPath = join(
@@ -37,6 +43,20 @@ const removedWorkAreaTables = [
   "user_capabilities",
   "capability_sets",
   "work_areas",
+] as const;
+const operationReplaySnapshotColumns = new Set([
+  "expected_task_version",
+  "expected_queue_version",
+  "result_task_version",
+  "result_queue_version",
+  "result_lease_expires_at",
+]);
+const operationReplaySnapshotFieldPatterns = [
+  /\bexpectedTaskVersion\s+Int\?\s+@map\("expected_task_version"\)/u,
+  /\bexpectedQueueVersion\s+Int\?\s+@map\("expected_queue_version"\)/u,
+  /\bresultTaskVersion\s+Int\?\s+@map\("result_task_version"\)/u,
+  /\bresultQueueVersion\s+Int\?\s+@map\("result_queue_version"\)/u,
+  /\bresultLeaseExpiresAt\s+DateTime\?\s+@map\("result_lease_expires_at"\)\s+@db\.Timestamptz\(3\)/u,
 ] as const;
 const resetScriptPath = join(
   testDirectory,
@@ -327,6 +347,12 @@ function assertSetIncludes(
   assert.deepEqual(missing, [], `${label} missing: ${missing.join(", ")}`);
 }
 
+function assertReplaySnapshotFields(source: string, label: string): void {
+  for (const pattern of operationReplaySnapshotFieldPatterns) {
+    assert.match(source, pattern, `${label} is missing ${pattern}`);
+  }
+}
+
 test("Prisma schema validates without a database connection", () => {
   assert.doesNotThrow(() => {
     runPrisma(["validate", `--schema=${schemaPath}`]);
@@ -371,6 +397,17 @@ test(
     const forwardIndexes = extractCreateIndexNames(forwardMigration);
     const currentForeignKeys = extractForeignKeyStatements(currentSchemaDiff);
     const forwardForeignKeys = extractForeignKeyStatements(forwardMigration);
+    const currentCommandOutbox = currentTables.get("command_outbox");
+    assert.ok(currentCommandOutbox, "the current schema must include command_outbox");
+    assertReplaySnapshotFields(
+      readFileSync(operationEventsSchemaPath, "utf8"),
+      "prisma/models/operation-events.prisma CommandOutbox replay snapshot declarations",
+    );
+    assertSetIncludes(
+      new Set(currentCommandOutbox.columns.keys()),
+      operationReplaySnapshotColumns,
+      "command_outbox operation replay snapshot columns",
+    );
 
     assert.ok(currentTables.size > 0, "the current schema must not be empty");
     for (const tableName of removedWorkAreaTables) {

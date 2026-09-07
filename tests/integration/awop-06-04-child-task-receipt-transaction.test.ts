@@ -6,6 +6,7 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import {
   CLAIM_RESERVATION_INELIGIBLE_CODE,
   CLAIM_RESERVATION_PERSISTENCE_CODE,
+  CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
   CLAIM_RESERVATION_RESERVATION_CONFLICT_CODE,
   CLAIM_RESERVATION_VERSION_CONFLICT_CODE,
   type ClaimReservationInput,
@@ -544,6 +545,51 @@ function optionsFor(
   };
 }
 
+function latch(): { wait: Promise<void>; release: () => void } {
+  let resolveWait: (() => void) | undefined;
+  let released = false;
+  const wait = new Promise<void>((resolve) => {
+    resolveWait = resolve;
+  });
+  return {
+    wait,
+    release: () => {
+      if (released) return;
+      released = true;
+      resolveWait?.();
+    },
+  };
+}
+
+function clientWithAbsentPreflightBarrier(
+  client: PrismaClient,
+  afterAbsent: () => Promise<void>,
+): PrismaClient {
+  let firstRootRead = true;
+  // The Proxy adapts Prisma's overloaded root query method for this test-only barrier.
+  const queryRaw = client.$queryRaw.bind(client) as unknown as (
+    ...args: unknown[]
+  ) => Promise<unknown>;
+  return new Proxy(client, {
+    get(target, property, receiver) {
+      if (property === "$queryRaw") {
+        return async (...args: unknown[]) => {
+          const rows = await queryRaw(...args);
+          if (firstRootRead) {
+            firstRootRead = false;
+            assert.ok(Array.isArray(rows));
+            assert.equal(rows.length, 0);
+            await afterAbsent();
+          }
+          return rows;
+        };
+      }
+      if (property === "$transaction") return target.$transaction.bind(target);
+      return Reflect.get(target, property, receiver);
+    },
+  }) as PrismaClient;
+}
+
 async function setTaskAssignee(
   fixture: GroupFixture,
   child: ChildFixture,
@@ -1061,6 +1107,155 @@ test("concurrent Group receipt produces one winner without duplicate child recei
       reservations: 2,
       executions: 2,
       outboxes: 2,
+    });
+  } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("converges a child retry when its reader becomes ineligible after an ABSENT preflight", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  const child = fixture.children[0]!;
+  const retryInput = childInput(
+    fixture,
+    child,
+    "replay-reader-race",
+    undefined,
+    "src/replay-reader-race.ts",
+  );
+  const preflightRead = latch();
+  const firstCommitted = latch();
+  const retryClient = clientWithAbsentPreflightBarrier(database(), async () => {
+    preflightRead.release();
+    await firstCommitted.wait;
+  });
+  let readerCalls = 0;
+  const ineligibleReaderOptions: TaskGroupReceiptOptions = {
+    readEligibility: async () => {
+      readerCalls += 1;
+      const value = eligibility(fixture, child) as Record<string, unknown>;
+      return {
+        ...value,
+        task: {
+          ...(value.task as Record<string, unknown>),
+          displayState: "IN_PROGRESS",
+        },
+      };
+    },
+  };
+
+  try {
+    const retryPromise = receiveTaskGroupChildrenInTransaction(
+      retryClient,
+      {
+        projectContext: fixture.projectContext,
+        taskGroupId: fixture.taskGroupId,
+        children: [retryInput],
+      },
+      ineligibleReaderOptions,
+    );
+    await preflightRead.wait;
+
+    let firstResult:
+      | Awaited<ReturnType<typeof receiveTaskGroupChildrenInTransaction>>
+      | undefined;
+    try {
+      firstResult = await receiveTaskGroupChildrenInTransaction(
+        database(),
+        {
+          projectContext: fixture.projectContext,
+          taskGroupId: fixture.taskGroupId,
+          children: [retryInput],
+        },
+        optionsFor(fixture),
+      );
+    } finally {
+      firstCommitted.release();
+    }
+    assert.ok(firstResult);
+    const firstChild = firstResult.children[0];
+    assert.equal(firstChild?.outcome, "RECEIVED");
+
+    const retryResult = await retryPromise;
+    const retryChild = retryResult.children[0];
+    assert.equal(retryChild?.outcome, "RECEIVED");
+    assert.equal(readerCalls, 1);
+    if (firstChild?.outcome === "RECEIVED" && retryChild?.outcome === "RECEIVED") {
+      assert.deepEqual(retryChild.receipt, firstChild.receipt);
+    }
+    assert.deepEqual(await receiptCounts(fixture), {
+      claims: 1,
+      leases: 1,
+      reservations: 1,
+      executions: 1,
+      outboxes: 1,
+    });
+  } finally {
+    await deleteFixture(fixture);
+  }
+});
+
+test("rejects a changed-payload child retry as a replay conflict without changing its receipt", async (t) => {
+  if (prisma === undefined) {
+    t.skip("Database integration requires RUN_DATABASE_INTEGRATION=1 and local awop_test.");
+    return;
+  }
+  const fixture = await createFixture();
+  const child = fixture.children[0]!;
+  const originalInput = childInput(fixture, child, "replay-conflict");
+  try {
+    const firstResult = await receiveTaskGroupChildrenInTransaction(
+      database(),
+      {
+        projectContext: fixture.projectContext,
+        taskGroupId: fixture.taskGroupId,
+        children: [originalInput],
+      },
+      optionsFor(fixture),
+    );
+    assert.equal(firstResult.children[0]?.outcome, "RECEIVED");
+
+    const changedInput: ClaimReservationInput = {
+      ...originalInput,
+      command: {
+        ...originalInput.command,
+        payloadDigest: `sha256:${"5".repeat(64)}`,
+      },
+    };
+    const retryResult = await receiveTaskGroupChildrenInTransaction(
+      database(),
+      {
+        projectContext: fixture.projectContext,
+        taskGroupId: fixture.taskGroupId,
+        children: [changedInput],
+      },
+      optionsFor(fixture),
+    );
+    const rejected = retryResult.children[0];
+    assert.equal(rejected?.outcome, "REJECTED");
+    if (rejected?.outcome === "REJECTED") {
+      assert.equal(rejected.code, CLAIM_RESERVATION_REPLAY_CONFLICT_CODE);
+      assert.equal(rejected.rolledBack, true);
+    }
+    assert.deepEqual(await receiptCounts(fixture), {
+      claims: 1,
+      leases: 1,
+      reservations: 1,
+      executions: 1,
+      outboxes: 1,
+    });
+    const [outbox] = await query<{ payload_digest: string }>(
+      database(),
+      "SELECT payload_digest FROM command_outbox WHERE project_id = $1 AND operation_id = $2",
+      fixture.projectId,
+      (originalInput.command.operationId as string),
+    );
+    assert.deepEqual(outbox, {
+      payload_digest: originalInput.command.payloadDigest,
     });
   } finally {
     await deleteFixture(fixture);
