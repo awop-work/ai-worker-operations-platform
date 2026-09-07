@@ -155,6 +155,8 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 - AWOP-04-11のIntegration Evidence入力契約をW20より前に固定し、AWOP-08-07とAWOP-08-09を完了してからAWOP-04-11を閉じる
 - AWOP-04-11とAWOP-09-05のIntegration Confirmation契約を先に固定し、画面結合はW24で行う
 
+PR #91の2026-09-08再レビューで、R3のEligibility-first回帰をAWOP-06-03-R5、#90 R3 provenance未統合をAWOP-06-03-R6として起票した。両Ticketは依存、Gate、Write Scopeを確認して実装し、R5はsame-task／overlap DB Integration 10/10、R6は子Task Group DB Integration 7/7等を確認してDONE。親AWOP-06-03はPR #91変更後HeadのRepository-wide CI確認までIN_PROGRESS。
+
 ## 再実行
 
 AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。

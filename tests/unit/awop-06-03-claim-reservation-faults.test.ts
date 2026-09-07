@@ -206,7 +206,7 @@ function clientWithPersistedReplay(row: Record<string, unknown>): PrismaClient {
   } as unknown as PrismaClient;
 }
 
-test("rechecks persisted replay before Eligibility can establish a new receipt", async () => {
+test("reads Eligibility before an ABSENT preflight can establish the transaction snapshot", async () => {
   const events: string[] = [];
   const transaction = {
     $queryRaw: async () => {
@@ -244,10 +244,10 @@ test("rechecks persisted replay before Eligibility can establish a new receipt",
     },
   });
 
-  assert.deepEqual(events.slice(0, 4), ["replay-preflight", "transaction-read", "eligibility", "transaction-read"]);
+  assert.deepEqual(events.slice(0, 3), ["replay-preflight", "eligibility", "transaction-read"]);
 });
 
-test("replays a receipt found after an ABSENT root preflight before evaluating Eligibility", async () => {
+test("evaluates Eligibility before replaying a receipt found after an ABSENT root preflight", async () => {
   const request = input();
   let eligibilityCalls = 0;
   const client = {
@@ -264,7 +264,7 @@ test("replays a receipt found after an ABSENT root preflight before evaluating E
     },
   });
 
-  assert.equal(eligibilityCalls, 0);
+  assert.equal(eligibilityCalls, 1);
   assert.equal(result.operationId, request.command.operationId);
   assert.equal(result.executionId, request.executionId);
 });
@@ -279,7 +279,7 @@ test("rechecks replay before returning an Eligibility rejection", async () => {
     $transaction: async (callback: (transaction: unknown) => Promise<unknown>) => callback({
       $queryRaw: async () => {
         transactionReads += 1;
-        return transactionReads === 1 ? [] : [persistedReplayRow(request)];
+        return [persistedReplayRow(request)];
       },
     }),
   } as unknown as PrismaClient;
@@ -295,6 +295,7 @@ test("rechecks replay before returning an Eligibility rejection", async () => {
   });
 
   assert.equal(eligibilityCalls, 1);
+  assert.equal(transactionReads, 1);
   assert.equal(result.operationId, request.command.operationId);
   assert.equal(result.executionId, request.executionId);
 });
@@ -328,7 +329,7 @@ test("rechecks replay on a serialization retry after the initial receipt snapsho
   });
 
   assert.equal(transactionCalls, 2);
-  assert.equal(eligibilityCalls, 0);
+  assert.equal(eligibilityCalls, 2);
   assert.equal(result.operationId, request.command.operationId);
   assert.equal(result.executionId, request.executionId);
 });

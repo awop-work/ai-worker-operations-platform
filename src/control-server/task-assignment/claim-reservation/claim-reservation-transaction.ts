@@ -539,9 +539,9 @@ async function readReplayPreflight(
   client: PrismaClient,
   input: PreparedInput,
 ): Promise<ReplayPreflight> {
-  // A committed replay can bypass the fresh eligibility read. This root
-  // preflight is only a hint: each transaction attempt rechecks the complete
-  // persisted receipt before it can evaluate eligibility.
+  // A committed replay can bypass the fresh eligibility read. For a new
+  // receipt, the root preflight is only a hint: the Serializable transaction
+  // must establish its snapshot with Eligibility before it probes replay.
   if (typeof client.$queryRaw !== "function") return "UNKNOWN";
   const rows = await client.$queryRaw<Array<{ command_id: string }>>(Prisma.sql`
     SELECT "command_id"
@@ -894,12 +894,10 @@ export async function claimTaskInTransaction(
 
   const runTransaction = async (): Promise<ClaimReservationResult> => {
     return client.$transaction(async (transaction) => {
-      // A known root preflight may have observed ABSENT before a concurrent
-      // receipt committed. Recheck the durable receipt inside every
-      // Serializable attempt before any Eligibility rejection can escape.
-      // Keep the boundary read below as well: if the receipt commits after
-      // this snapshot, the serialization retry gets a fresh replay check.
-      if (replayPreflight !== "UNKNOWN") {
+      // A known PRESENT preflight can safely take the durable replay fast path.
+      // An ABSENT preflight must not read replay here: for a new receipt,
+      // Eligibility is the first snapshot-relevant read in this attempt.
+      if (replayPreflight === "PRESENT") {
         const initialPersistedReplay = await readPersistedReplay(transaction, prepared);
         if (initialPersistedReplay !== undefined) {
           return replayResult(initialPersistedReplay, prepared);

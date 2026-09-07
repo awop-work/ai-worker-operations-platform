@@ -746,7 +746,7 @@ test("a same-operation retry that preflights ABSENT replays after the first rece
     const retryResult = await retry;
 
     assert.deepEqual(retryResult, firstResult);
-    assert.equal(retryEligibilityCalls, 1);
+    assert.equal(retryEligibilityCalls, 2);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
     const [task, queue] = await Promise.all([
       query<{ display_state: string; version: number }>(database(), "SELECT display_state, version FROM tasks WHERE project_id = $1 AND task_id = $2", fixture.projectId, fixture.taskId),
@@ -809,7 +809,7 @@ test("a concurrent same-operation payload change returns replay conflict after t
       retry,
       (error: unknown) => errorCode(error) === CLAIM_RESERVATION_REPLAY_CONFLICT_CODE,
     );
-    assert.equal(retryEligibilityCalls, 1);
+    assert.equal(retryEligibilityCalls, 2);
     assert.deepEqual(await receiptCounts(fixture), { claims: 1, leases: 1, reservations: 1, executions: 1, outboxes: 1 });
   } finally {
     releaseRetryEligibility?.();
@@ -993,7 +993,7 @@ test("a receipt transaction rechecks a post-start assignment and role change and
       ) => database().$transaction(async (transaction) => {
         // Open the receipt transaction before the mutation starts. Wait for the
         // Task assignee update to commit before invoking the callback, whose
-        // durable replay recheck precedes the Eligibility reconstruction.
+        // first snapshot-relevant read is the Eligibility reconstruction.
         await arriveAtBarrier(barrier as string, "receipt-transaction");
         await mutation;
         return callback(transaction);
