@@ -19,9 +19,28 @@
 | AWOP-09-07 | [招待メールAdapterと送信境界](./tickets/AWOP-09-07-invite-mail-adapter.md) | 5 | AWOP-02-05、AWOP-02-06 |
 | AWOP-09-08 | [Artifact Storageと手動Preview](./tickets/AWOP-09-08-artifact-storage.md) | 10 | AWOP-01-03、B-04 |
 | AWOP-09-09 | [Secret検査、隔離、伏字、再送](./tickets/AWOP-09-09-secret-scanner.md) | 12 | AWOP-05-05、AWOP-09-08 |
-| AWOP-09-10 | [Audit Event、検索、認可](./tickets/AWOP-09-10-audit-events.md) | 10 | AWOP-13-07 |
+| AWOP-09-10 | [Audit Event、検索、認可](./tickets/AWOP-09-10-audit-events.md) | 10 | AWOP-13-07、AWOP-02-07、B-04 Revision 1 |
 | AWOP-09-11 | [UI状態、基本Accessibility、Error試験](./tickets/AWOP-09-11-ui-quality.md) | 10 | AWOP-09-03〜AWOP-09-05 |
 | **合計** |  | **115** |  |
+
+### AWOP-09-01 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-01-C0 | [内部API Schema・Version・Error契約](./tickets/AWOP-09-01-C0-api-schema-version-error-contract.md) | 5 | AWOP-01-02 | DONE |
+| AWOP-09-01-C1 | [Browser／Runner認証境界・Project Scope結合](./tickets/AWOP-09-01-C1-auth-scope-contract-integration.md) | 5 | C0、受入済みAWOP-02-07-D0／D1契約 | DONE |
+| AWOP-09-01-I1 | [Request／AuditのComposition Root接続](./tickets/AWOP-09-01-I1-production-composition-bridge.md) | 2 | C1、AWOP-03-01-D1、AWOP-09-10-C1 | DONE |
+| AWOP-09-01-I1-R1 | [Production Compositionレビュー修正](./tickets/AWOP-09-01-I1-R1-production-review-corrections.md) | 1.5（レビュー追補） | I1、#69、#71 | DONE |
+
+### AWOP-09-10 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-10-C0 | [Audit Event Schema・Append-only Store](./tickets/AWOP-09-10-C0-audit-event-append-only-store.md) | 5 | AWOP-13-07、AWOP-13-15、AWOP-02-07-D0 | DONE |
+| AWOP-09-10-C1 | [必須Audit Event受領・Project検索認可](./tickets/AWOP-09-10-C1-audit-ingress-search-auth.md) | 5 | C0、受入済みAWOP-02-07-D0／D1契約、B-04 Revision 1 | DONE |
+| AWOP-09-10-R1 | [Audit／Project Scope依存循環レビュー](./tickets/AWOP-09-10-R1-dependency-cycle-review.md) | 1（レビュー） | AWOP-02-07-D0、AWOP-02-07-D1、AWOP-13-15 | DONE |
+
+2026-09-08時点でAWOP-09-01とAWOP-09-10の子・追補、親Acceptance Criteria、局所ValidationをCoordinatorが受入し、両親を`DONE`とした。AWOP-02-07親の集約Acceptanceは両Ticketの完了条件ではなく、受入済みのD0／D1契約を依存Evidenceとして確認した。
 
 ### AWOP-09-08 分割済み子チケット
 
