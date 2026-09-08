@@ -85,10 +85,11 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 ```text
 src/
 ├── app/             # Web / Next.js entrypoints
-├── auth/            # Control Plane authentication / composition root
+├── auth/            # Control Plane authentication / composition support
 ├── control-server/  # Control Plane domain / application / persistence
 ├── local-runner/    # Local Runner + 未抽出のRunner Protocol seam
-└── shared/          # 分離可能な共有契約・副作用のない共通処理
+├── shared/          # 分離可能な共有契約・副作用のない共通処理
+└── instrumentation.ts # Next.js process composition bridge
 ```
 
 依存方向は`config/architecture-boundaries.json`を正本とし、`npm run check:architecture`で検査する。
@@ -102,7 +103,7 @@ runner             -> runner, runner-protocol, shared
 shared             -> shared
 ```
 
-`src/auth/server-bootstrap.ts`だけはComposition Rootとして`server-composition`境界に分類する。Web EntryとControl Planeの実装を組み立てる責務をこの一箇所へ限定し、Control Plane全体へWeb Entry依存を広げない。
+`src/auth/server-bootstrap.ts`と`src/instrumentation.ts`はProcess Compositionを担うため`server-composition`境界に分類する。Web EntryとControl Planeの実装を組み立てる責務をこの少数の入口へ限定し、Control Plane全体へWeb Entry依存を広げない。
 
 現在の`src/local-runner/pairing-client.ts`と`src/local-runner/transport-session-contract.ts`はPath上はRunner配下にあるが、ServerとRunnerの双方が利用する副作用のない通信契約であるため、移行中は`runner-protocol`境界として扱う。Phase 2で`awop-protocol`へ物理抽出する。
 
