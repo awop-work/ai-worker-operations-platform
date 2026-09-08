@@ -239,6 +239,9 @@ function checkBoundaries() {
     const sourceBoundary = classifyPath(sourceRelativePath, boundaries);
 
     if (!sourceBoundary) {
+      violations.push(
+        `${sourceRelativePath}: source file is not assigned to an architecture boundary`,
+      );
       continue;
     }
 
