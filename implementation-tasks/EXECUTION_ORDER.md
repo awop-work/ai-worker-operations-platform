@@ -38,14 +38,14 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-09-06`：`IN_PROGRESS`。C0／C1／R1／R2／R3（AI CLI必須Gate、Queue scope分離、失効時永続状態遷移）は受入済みだが、PR #93のcurrent main統合後Typecheck／Unit Test失敗に対するR4追補と更新後CIまで親Acceptanceを保留する。
+- `AWOP-09-06`：`IN_PROGRESS`。C0／C1／R1／R2／R3／R4（current main統合後のProject Context Fixture整合）は受入済みで、PR #93のBuild／Lint／Typecheck／Unit Test全成功も確認した。親の未完了Acceptance Criteriaがあるため親Acceptanceは継続する。
 - `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
 
-PR #93のR3は実Runnerの必須Gate、Queue scope分離、失効時永続Rollbackを受入済み。current main統合後のUnit Typecheck／Test不整合は正式Follow-up `AWOP-09-06-R4`（IN_PROGRESS）で修正し、変更後PR CI成功までAWOP-09-06親を`IN_PROGRESS`に保つ。
+PR #93のR3は実Runnerの必須Gate、Queue scope分離、失効時永続Rollbackを受入済み。current main統合後のUnit Typecheck／Test不整合は正式Follow-up `AWOP-09-06-R4`で修正し、変更後PR CI全成功を確認してR4を`DONE`へ受入した。AWOP-09-06親は未完了Acceptance Criteriaのため`IN_PROGRESS`を保つ。
 
 
 

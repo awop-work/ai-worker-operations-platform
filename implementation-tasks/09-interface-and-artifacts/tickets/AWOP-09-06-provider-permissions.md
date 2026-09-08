@@ -47,7 +47,7 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 | [AWOP-09-06-R1](./AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
 | [AWOP-09-06-R2](./AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
 | [AWOP-09-06-R3](./AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
-| [AWOP-09-06-R4](./AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | IN_PROGRESS |
+| [AWOP-09-06-R4](./AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | DONE |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため、R1のCI追補完了まで親Ticketを`IN_PROGRESS`へ戻した。
 
@@ -73,3 +73,7 @@ PR #93の再レビューで、既存実装に次の要件不成立を確認し�
 - R2はControl Server側のProject-scoped Owner Permission、Policy Snapshot、Audit Port／実Append、Migration、DB Integrationを担当する。
 - R3はLocal Runner側の必須Gate、Provider envelopeとExecution Queue scopeの分離、実Runner経路の許可／拒否、失効Monitorと永続状態遷移呼出しを担当する。
 - R2とR3はWrite Scopeを分離し、R2受入後にR3を開始する。R4はcurrent main統合後のTest契約追随だけを担当し、R2〜R4と更新後PR CIが成功するまで、親Acceptanceは完了しない。
+
+## PR #93 R4受入追補（2026-09-08）
+
+R4のcurrent main統合、Project Context Fixture修正、局所Validation、変更後PR #93のBuild／Lint／Typecheck／Unit Test全成功を確認し、R4を`DONE`へ受入した。親AWOP-09-06は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
