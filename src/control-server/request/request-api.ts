@@ -37,6 +37,24 @@ import {
   type PayloadDigest,
   type RestoreGeneration,
 } from "@/src/shared/contracts.js";
+import {
+  createTransactionBoundTaskContractApprovalStore,
+  TaskContractApprovalError,
+  TASK_CONTRACT_APPROVAL_CONFLICT_CODE,
+  TASK_CONTRACT_APPROVAL_INVARIANT_VIOLATION_CODE,
+  TASK_CONTRACT_APPROVAL_INPUT_INVALID_CODE,
+  TASK_CONTRACT_APPROVAL_NOT_FOUND_CODE,
+  TASK_CONTRACT_APPROVAL_PROJECT_SCOPE_VIOLATION_CODE,
+  TASK_CONTRACT_APPROVAL_REQUESTER_NOT_AUTHORIZED_CODE,
+  TASK_CONTRACT_APPROVAL_STATE_CONFLICT_CODE,
+  TASK_CONTRACT_APPROVAL_STALE_VERSION_CODE,
+  TASK_CONTRACT_APPROVAL_STORE_UNAVAILABLE_CODE,
+  type RequesterApprovalResult,
+  type TaskContractApprovalStoreOptions,
+  type TaskContractApprovalStorePort,
+} from "@/src/control-server/persistence/task-contract-approval/store.js";
+import { TaskContractVersionStoreError } from
+  "@/src/control-server/persistence/task-contract-version/store.js";
 
 export const REQUEST_API_INPUT_INVALID_CODE =
   "REQUEST_API_INPUT_INVALID" as const;
@@ -63,6 +81,7 @@ type RequestApiErrorField =
   | "userId"
   | "expectedVersion"
   | "toStatus"
+  | "contractVersionId"
   | "sequence"
   | "body"
   | "messageKind"
@@ -126,6 +145,15 @@ export type RequestApiWithdrawInput = Readonly<{
   expectedVersion: unknown;
 }>;
 
+export type RequestApiApprovalInput = Readonly<{
+  projectContext: unknown;
+  requestId: unknown;
+  requesterUserId: unknown;
+  restoreGeneration: unknown;
+  contractVersionId: unknown;
+  expectedVersion: unknown;
+}>;
+
 export type RequestApiConversationAppendInput = Readonly<{
   projectContext: unknown;
   requestId: unknown;
@@ -154,6 +182,8 @@ export interface RequestApiPort {
   listConversationMessages(
     input: RequestApiConversationReadInput,
   ): Promise<readonly ConversationMessageRecord[] | null>;
+  /** Optional for pre-D1 route bridges; production RequestApi implements it. */
+  approve?(input: RequestApiApprovalInput): Promise<RequesterApprovalResult>;
 }
 
 export type RequestApiOptions = Readonly<{
@@ -166,6 +196,10 @@ export type RequestApiOptions = Readonly<{
     transaction: Prisma.TransactionClient,
     options: RequestRepositoryOptions,
   ) => RequestRepositoryPort;
+  approvalStoreFactory?: (
+    transaction: Prisma.TransactionClient,
+    options: TaskContractApprovalStoreOptions,
+  ) => TaskContractApprovalStorePort;
 }>;
 
 const MAX_DATABASE_INT = 2_147_483_647;
@@ -199,7 +233,7 @@ function parseProjectContext(value: unknown): ProjectContext {
 
 function parseIdentifier(
   value: unknown,
-  field: "requestId" | "userId" | "conversationMessageId",
+  field: "requestId" | "userId" | "contractVersionId" | "conversationMessageId",
 ): string {
   if (
     typeof value !== "string" ||
@@ -363,6 +397,30 @@ function mapRepositoryError(error: unknown): RequestApiError | null {
   return null;
 }
 
+function mapApprovalError(error: unknown): RequestApiError | null {
+  if (!(error instanceof TaskContractApprovalError)) return null;
+
+  switch (error.code) {
+    case TASK_CONTRACT_APPROVAL_INPUT_INVALID_CODE:
+      return new RequestApiError(REQUEST_API_INPUT_INVALID_CODE);
+    case TASK_CONTRACT_APPROVAL_PROJECT_SCOPE_VIOLATION_CODE:
+    case TASK_CONTRACT_APPROVAL_REQUESTER_NOT_AUTHORIZED_CODE:
+    case TASK_CONTRACT_APPROVAL_NOT_FOUND_CODE:
+      return new RequestApiError(REQUEST_API_NOT_FOUND_CODE);
+    case TASK_CONTRACT_APPROVAL_STALE_VERSION_CODE:
+      return new RequestApiError(REQUEST_API_VERSION_CONFLICT_CODE);
+    case TASK_CONTRACT_APPROVAL_STATE_CONFLICT_CODE:
+      return new RequestApiError(REQUEST_API_STATE_TRANSITION_INVALID_CODE);
+    case TASK_CONTRACT_APPROVAL_CONFLICT_CODE:
+      return new RequestApiError(REQUEST_API_CONFLICT_CODE);
+    case TASK_CONTRACT_APPROVAL_STORE_UNAVAILABLE_CODE:
+    case TASK_CONTRACT_APPROVAL_INVARIANT_VIOLATION_CODE:
+      return new RequestApiError(REQUEST_API_INVARIANT_VIOLATION_CODE);
+  }
+
+  return null;
+}
+
 function prismaErrorCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   try {
@@ -377,6 +435,11 @@ function mapMutationError(error: unknown): never {
   if (error instanceof RequestApiError) throw error;
   const mapped = mapRepositoryError(error);
   if (mapped !== null) throw mapped;
+  const approvalMapped = mapApprovalError(error);
+  if (approvalMapped !== null) throw approvalMapped;
+  if (error instanceof TaskContractVersionStoreError) {
+    throw new RequestApiError(REQUEST_API_INVARIANT_VIOLATION_CODE);
+  }
   if (prismaErrorCode(error) === "P2002") {
     throw new RequestApiError(REQUEST_API_CONFLICT_CODE);
   }
@@ -425,6 +488,9 @@ export class RequestApi implements RequestApiPort {
   private readonly transactionRepositoryFactory: NonNullable<
     RequestApiOptions["transactionRepositoryFactory"]
   >;
+  private readonly approvalStoreFactory: NonNullable<
+    RequestApiOptions["approvalStoreFactory"]
+  >;
 
   constructor(
     private readonly client: PrismaClient,
@@ -453,6 +519,12 @@ export class RequestApi implements RequestApiPort {
     ) {
       throw new TypeError("Request API Audit append port is invalid.");
     }
+    if (
+      options.approvalStoreFactory !== undefined &&
+      typeof options.approvalStoreFactory !== "function"
+    ) {
+      throw new TypeError("Request API Approval store factory is invalid.");
+    }
 
     this.now = options.now ?? (() => new Date());
     this.requestIdFactory = options.requestIdFactory ?? randomUUID;
@@ -468,6 +540,16 @@ export class RequestApi implements RequestApiPort {
       options.transactionRepositoryFactory ??
       ((transaction, repositoryOptions) =>
         createTransactionBoundRequestRepository(transaction, repositoryOptions));
+    this.approvalStoreFactory =
+      options.approvalStoreFactory ??
+      ((transaction, approvalOptions) =>
+        createTransactionBoundTaskContractApprovalStore(transaction, {
+          ...approvalOptions,
+          auditAppendPort: this.auditAppendPort,
+          requestRepository: this.transactionRepositoryFactory(transaction, {
+            now: this.now,
+          }),
+        }));
   }
 
   async create(input: RequestApiCreateInput): Promise<RequestRecord> {
@@ -557,8 +639,8 @@ export class RequestApi implements RequestApiPort {
     );
     const expectedVersion = parseExpectedVersion(input.expectedVersion);
 
-    // D1 exposes only the Requester's return-to-clarifying action. Approval
-    // is deliberately owned by the later Approval transaction ticket.
+    // Return-to-clarifying remains the only non-approval transition exposed
+    // by this method; APPROVED is owned by the transaction below.
     if (input.toStatus !== "CLARIFYING") return failStateTransition();
 
     const createdAt = parseNow(this.now);
@@ -589,6 +671,46 @@ export class RequestApi implements RequestApiPort {
           createdAt,
         });
         return updated;
+      });
+    } catch (error: unknown) {
+      return mapMutationError(error);
+    }
+  }
+
+  async approve(input: RequestApiApprovalInput): Promise<RequesterApprovalResult> {
+    const projectContext = parseProjectContext(input.projectContext);
+    const requesterUserId = parseIdentifier(
+      input.requesterUserId,
+      "userId",
+    );
+    const requestId = parseIdentifier(input.requestId, "requestId");
+    const contractVersionId = parseIdentifier(
+      input.contractVersionId,
+      "contractVersionId",
+    );
+    const restoreGeneration = parseRestoreGenerationValue(
+      input.restoreGeneration,
+    );
+    const expectedVersion = parseExpectedVersion(input.expectedVersion);
+
+    try {
+      return await this.client.$transaction(async (transaction) => {
+        const requestRepository = this.transactionRepositoryFactory(transaction, {
+          now: this.now,
+        });
+        const approvalStore = this.approvalStoreFactory(transaction, {
+          now: this.now,
+          auditAppendPort: this.auditAppendPort,
+          requestRepository,
+        });
+        return approvalStore.approve({
+          projectContext,
+          requestId,
+          requesterUserId,
+          restoreGeneration,
+          contractVersionId,
+          expectedVersion,
+        });
       });
     } catch (error: unknown) {
       return mapMutationError(error);
