@@ -4,6 +4,9 @@ import {
   type CommandId,
   type RunnerId,
 } from "@/src/shared/contracts.js";
+import type { RunnerAvailabilitySnapshot } from "@/src/shared/runner-protocol-contract.js";
+
+export type { RunnerAvailabilitySnapshot } from "@/src/shared/runner-protocol-contract.js";
 
 /** Availability is independent from the LaunchAgent process lifecycle. */
 export const RUNNER_AVAILABILITY_STATES = ["PAUSED", "AVAILABLE"] as const;
@@ -345,13 +348,6 @@ export function createRunnerDisplayMetadata(
 ): RunnerDisplayMetadata {
   return parseRunnerDisplayMetadata(value);
 }
-
-export type RunnerAvailabilitySnapshot = Readonly<{
-  runnerId: RunnerId;
-  status: RunnerAvailabilityState;
-  version: number;
-  taskReceiptAllowed: boolean;
-}>;
 
 export type RunnerAvailabilityCommandResult = Readonly<{
   outcome: "APPLIED";

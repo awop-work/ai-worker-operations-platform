@@ -10,7 +10,7 @@ import {
   PairingExchangeError,
 } from "@/src/control-server/pairing-exchange.js";
 import type { PairingCodeRecord } from "@/src/control-server/persistence/pairing-code-store.js";
-import type { RunnerRegistration } from "@/src/local-runner/cli.js";
+import type { RunnerRegistration } from "@/src/shared/runner-protocol-contract.js";
 import {
   parseCanonicalControlServerOrigin,
   type PairingClientRequest,
