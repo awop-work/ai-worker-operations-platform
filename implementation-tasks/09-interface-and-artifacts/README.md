@@ -43,6 +43,25 @@
 
 専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R11、親Acceptance Criteriaを受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。最終Head `0490a87d`への再レビューで、commit後reject時の補償deleteが正常bodyを消すHigh 1件を確認し、R11で補償前再照合とcommit-after-reject回帰を追加した。R11の専用DB Gate 28/28と変更後PR Head `81decf2`のBuild／Lint／Typecheck／Unit Test成功を確認し、親を`DONE`へ最終受入した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
 
+### AWOP-09-06 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-06-C0 | [Project／Runner Owner Provider許可Record](./tickets/AWOP-09-06-C0-provider-permission-records.md) | 4 | AWOP-02-03、AWOP-05-03、AWOP-09-01 | DONE |
+| AWOP-09-06-C1 | [Policy Version・失効・Audit](./tickets/AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | DONE |
+| AWOP-09-06-R1 | [PR #93 Migration baseline CI修正](./tickets/AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
+| AWOP-09-06-R2 | [PR #93 Project-scoped Runner Owner許可とAudit接続](./tickets/AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
+| AWOP-09-06-R3 | [PR #93 Runner必須Gate・Queue scope分離・失効停止](./tickets/AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
+| AWOP-09-06-R4 | [PR #93 current main Typecheck／Unit Test整合](./tickets/AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | DONE |
+| AWOP-09-06-R5 | [PR #93 Migration履歴・Schema Gate追随](./tickets/AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | IN_PROGRESS |
+
+2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため親を一時`IN_PROGRESS`へ戻した。R1のMigration修正と局所Validationを`DONE`へ受入し、修正後Head `fdef6376` のPR #93 Build／Lint／Typecheck／Unit Test全成功を確認したため親を`DONE`へ戻した。その後のPR #93再レビューでProject-scoped Owner許可、AI CLI必須Gate、Queue scope分離、失効時の永続状態遷移、Audit実Appendの不足を確認し、R2／R3を起票して親を`IN_PROGRESS`へ戻した。R2は専用 `awop_test` 4/4（非Skip）、Migration 25、Audit rollback、Generated Client、局所Validationを確認して`DONE`へ受入し、R3も実Runner経路と失効RollbackのEvidenceを確認して`DONE`へ受入した。current main統合後にUnit Test Typecheckの不整合が検出されたためR4を起票し、更新後PR CIまで親Acceptanceを保留する。
+
+R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Testだけで修正し、対象Unit 13/13、Spikes Typecheck、対象Lint、差分検査、変更後PR #93のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。親AWOP-09-06は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
+
+PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
+
+R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93 CI待ちのため`IN_PROGRESS`を維持する。
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |

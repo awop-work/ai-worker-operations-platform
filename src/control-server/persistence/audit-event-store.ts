@@ -3,11 +3,14 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   validateAuditEventAppendInput,
   validateInviteAuditAppendInput,
+  validateProviderPermissionAuditAppendInput,
   type AuditEventAppendInput,
   type AuditEventAppendPort,
   type AuditEventRecord,
   type InviteAuditAppendInput,
   type InviteAuditAppendPort,
+  type ProviderPermissionAuditAppendInput,
+  type ProviderPermissionAuditAppendPort,
   type ValidatedAuditEventAppendInput,
 } from "@/src/control-server/audit/audit-event-contract";
 import {
@@ -289,7 +292,11 @@ async function persistValidatedAuditEvent(
  * Domain mutation atomically.
  */
 export class AuditEventStore
-  implements AuditEventAppendPort, InviteAuditAppendPort, AuditEventQueryPort
+  implements
+    AuditEventAppendPort,
+    InviteAuditAppendPort,
+    ProviderPermissionAuditAppendPort,
+    AuditEventQueryPort
 {
   private readonly client: PrismaClient | undefined;
 
@@ -314,6 +321,14 @@ export class AuditEventStore
     input: InviteAuditAppendInput,
   ): Promise<AuditEventRecord> {
     const validated = validateInviteAuditAppendInput(input);
+    return persistValidatedAuditEvent(transaction, validated);
+  }
+
+  async appendProviderPermission(
+    transaction: Prisma.TransactionClient,
+    input: ProviderPermissionAuditAppendInput,
+  ): Promise<AuditEventRecord> {
+    const validated = validateProviderPermissionAuditAppendInput(input);
     return persistValidatedAuditEvent(transaction, validated);
   }
 
