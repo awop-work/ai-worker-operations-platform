@@ -3,7 +3,10 @@
   "boundaries": [
     {
       "name": "server-composition",
-      "roots": ["src/auth/server-bootstrap.ts"],
+      "roots": [
+        "src/instrumentation.ts",
+        "src/auth/server-bootstrap.ts"
+      ],
       "mayImport": ["server-composition", "web-entry", "control-plane", "runner-protocol", "shared"]
     },
     {
