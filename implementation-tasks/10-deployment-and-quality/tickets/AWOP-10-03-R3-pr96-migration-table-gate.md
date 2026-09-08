@@ -1,6 +1,6 @@
 # AWOP-10-03-R3: PR #96 Fresh DB Migration／Table Definition Gate
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正統合Follow-up
