@@ -84,32 +84,36 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 
 ```text
 src/
-├── app/             # Web / Next.js entrypoints
-├── auth/            # Control Plane authentication / composition support
-├── control-server/  # Control Plane domain / application / persistence
-├── local-runner/    # Local Runner + 未抽出のRunner Protocol seam
-├── shared/          # 分離可能な共有契約・副作用のない共通処理
-└── instrumentation.ts # Next.js process composition bridge
+├── app/               # Web / Next.js entrypoints
+├── auth/              # Control Plane authentication / server composition
+├── control-server/    # Control Plane domain / application / persistence
+├── local-runner/      # Local Runner + 未抽出のRunner Protocol seam
+├── shared/            # 分離可能な共有契約・副作用のない共通処理
+└── instrumentation.ts # Next.js process runtime bridge
 ```
 
 依存方向は`config/architecture-boundaries.json`を正本とし、`npm run check:architecture`で検査する。
 
 ```text
-server-composition -> web-entry, control-plane, runner-protocol, shared
-runner-protocol    -> runner-protocol, shared
-web-entry          -> web-entry, control-plane, shared
-control-plane      -> control-plane, runner-protocol, shared
-runner             -> runner, runner-protocol, shared
-shared             -> shared
+server-composition    -> server-composition, control-plane, shared
+server-runtime-bridge -> server-runtime-bridge, server-composition, control-plane, shared
+runner-protocol       -> runner-protocol, shared
+web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
+control-plane         -> control-plane, runner-protocol, shared
+runner                -> runner, runner-protocol, shared
+shared                -> shared
 ```
 
-`src/auth/server-bootstrap.ts`と`src/instrumentation.ts`はProcess Compositionを担うため`server-composition`境界に分類する。Web EntryとControl Planeの実装を組み立てる責務をこの少数の入口へ限定し、Control Plane全体へWeb Entry依存を広げない。
+`src/auth/server-bootstrap.ts`はProcessのConcrete Dependencyを組み立てる`server-composition`境界にする。`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得する`server-runtime-bridge`境界にする。Web EntryはBridgeを利用できるが、Composition Rootを直接参照しない。
+
+`server-bootstrap.ts`が現在Web Routeから参照しているのはRoute Dependencyの型だけであり、Runtime実装ではない。この型依存はファイル単位の一時Seamとして列挙し、将来`awop-web`を分離する前にRoute implementationから契約を抽出する。
 
 現在の`src/local-runner/pairing-client.ts`と`src/local-runner/transport-session-contract.ts`はPath上はRunner配下にあるが、ServerとRunnerの双方が利用する副作用のない通信契約であるため、移行中は`runner-protocol`境界として扱う。Phase 2で`awop-protocol`へ物理抽出する。
 
 禁止する代表例は次の通り。
 
 ```text
+web-entry     -X-> server-composition
 runner        -X-> control-plane runtime code
 runner        -X-> web-entry
 control-plane -X-> runner runtime code
@@ -118,18 +122,22 @@ shared        -X-> web-entry / control-plane / runner
 
 ### 3.1 一時的な型抽出Seam
 
-既存Analyzer経路では、次の3ファイルが`MapChangeSetDraft`のデータ型だけを`src/control-server/analysis/change-set-draft.ts`から参照している。
+Architecture Checkは越境型依存も通常は拒否する。移行中に残す型依存は`config/architecture-boundaries.json`の`typeOnlyExtractionSeams`へ送信元、送信先、解消理由をファイル単位で列挙する。
 
-- `src/local-runner/analysis-draft-message.ts`
-- `src/local-runner/analysis-draft-parser.ts`
-- `src/local-runner/analysis-draft-transport.ts`
+現在は2種類だけを認める。
 
-これはPhase 2で`awop-protocol`へ移す未完了の型抽出Seamであり、Runtime依存として許可しない。`config/architecture-boundaries.json`に送信元と送信先をファイル単位で列挙し、Architecture Checkは次を強制する。
+1. `src/auth/server-bootstrap.ts`から8つのNext.js API RouteへのRoute Dependency型参照。Web / Control Plane分離前にRoute契約をimplementationから抽出して解消する。
+2. 次のRunner側3ファイルから`src/control-server/analysis/change-set-draft.ts`への`MapChangeSetDraft`型参照。Phase 2で`awop-protocol`へ移して解消する。
+   - `src/local-runner/analysis-draft-message.ts`
+   - `src/local-runner/analysis-draft-parser.ts`
+   - `src/local-runner/analysis-draft-transport.ts`
 
-- 指定した3ファイル以外から同じ越境Importを追加できない
+Guardは次を強制する。
+
+- 列挙した送信元以外から同じ越境Importを追加できない
 - `import type`以外へ変えると失敗する
 - 対象Importを削除した後に古いSeam設定を残すと失敗する
-- 新しいSeamを暗黙に増やさない
+- `src`配下へ境界未分類のSource Fileを追加できない
 
 `shared`は恒久的な雑多共有Directoryとして拡張しない。RunnerとControl Plane間の通信契約に属する型は`awop-protocol`へ抽出し、各Application固有のUtilityはそれぞれのComponentへ戻す。
 
@@ -245,7 +253,7 @@ Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名�
 
 ### Phase 4: Web / Control Plane分離
 
-Frontendの独立Releaseに価値が出た時点で`awop-web`を分離する。`src/app/api`相当のServer入口はControl Planeへ移す。Control Plane内部は同じDB所有権を維持し、APIとWorkflow Controllerを過度にMicroservice化しない。Process分割が必要な場合は別ADRで判断する。
+Frontendの独立Releaseに価値が出た時点で`awop-web`を分離する。`src/app/api`相当のServer入口はControl Planeへ移し、Route dependency型の一時Seamを解消する。Control Plane内部は同じDB所有権を維持し、APIとWorkflow Controllerを過度にMicroservice化しない。Process分割が必要な場合は別ADRで判断する。
 
 ## 8. Architecture変更時の規則
 
