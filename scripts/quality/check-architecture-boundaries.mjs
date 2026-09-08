@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import * as ts from "typescript";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "../..");
@@ -14,6 +15,10 @@ function toPosix(value) {
   return value.split(path.sep).join("/");
 }
 
+function normalizeRepositoryPath(value) {
+  return toPosix(value).replace(/^\.\//u, "").replace(/\/$/u, "");
+}
+
 function readBoundaryConfig() {
   const parsed = JSON.parse(fs.readFileSync(configPath, "utf8"));
 
@@ -22,7 +27,7 @@ function readBoundaryConfig() {
   }
 
   const names = new Set();
-  for (const boundary of parsed.boundaries) {
+  const boundaries = parsed.boundaries.map((boundary) => {
     if (
       typeof boundary.name !== "string" ||
       !Array.isArray(boundary.roots) ||
@@ -36,17 +41,53 @@ function readBoundaryConfig() {
       throw new Error(`Duplicate architecture boundary: ${boundary.name}`);
     }
     names.add(boundary.name);
+
+    return {
+      name: boundary.name,
+      roots: boundary.roots.map(normalizeRepositoryPath),
+      mayImport: new Set(boundary.mayImport),
+    };
+  });
+
+  for (const boundary of boundaries) {
+    for (const importedBoundary of boundary.mayImport) {
+      if (!names.has(importedBoundary)) {
+        throw new Error(
+          `Unknown architecture boundary in mayImport: ${importedBoundary}`,
+        );
+      }
+    }
   }
 
-  return parsed.boundaries.map((boundary) => ({
-    name: boundary.name,
-    roots: boundary.roots.map((root) => root.replace(/\/$/u, "")),
-    mayImport: new Set(boundary.mayImport),
-  }));
+  const seams = parsed.typeOnlyExtractionSeams ?? [];
+  if (!Array.isArray(seams)) {
+    throw new Error("Architecture type-only extraction seams are invalid.");
+  }
+
+  const typeOnlyExtractionSeams = seams.map((seam) => {
+    if (
+      typeof seam !== "object" ||
+      seam === null ||
+      typeof seam.from !== "string" ||
+      typeof seam.to !== "string" ||
+      typeof seam.reason !== "string" ||
+      seam.reason.trim().length === 0
+    ) {
+      throw new Error("Architecture type-only extraction seam is invalid.");
+    }
+
+    return {
+      from: normalizeRepositoryPath(seam.from),
+      to: normalizeRepositoryPath(seam.to),
+      reason: seam.reason,
+    };
+  });
+
+  return { boundaries, typeOnlyExtractionSeams };
 }
 
 function classifyPath(relativePath, boundaries) {
-  const normalized = toPosix(relativePath).replace(/^\.\//u, "");
+  const normalized = normalizeRepositoryPath(relativePath);
 
   for (const boundary of boundaries) {
     if (
@@ -80,47 +121,119 @@ function collectSourceFiles(directory) {
   return files;
 }
 
-function collectImportSpecifiers(source) {
-  const specifiers = new Set();
-  const patterns = [
-    /\bfrom\s+["']([^"']+)["']/gu,
-    /(?:^|\n)\s*import\s*["']([^"']+)["']/gu,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/gu,
-    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/gu,
-  ];
+function importDeclarationIsTypeOnly(node) {
+  const importClause = node.importClause;
+  if (importClause === undefined) return false;
+  if (importClause.isTypeOnly) return true;
+  if (importClause.name !== undefined) return false;
 
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      specifiers.add(match[1]);
-    }
+  const namedBindings = importClause.namedBindings;
+  return (
+    namedBindings !== undefined &&
+    ts.isNamedImports(namedBindings) &&
+    namedBindings.elements.length > 0 &&
+    namedBindings.elements.every((element) => element.isTypeOnly)
+  );
+}
+
+function collectModuleReferences(source, sourceRelativePath) {
+  const sourceFile = ts.createSourceFile(
+    sourceRelativePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const references = [];
+
+  function addReference(specifier, typeOnly) {
+    references.push({ specifier, typeOnly });
   }
 
-  return [...specifiers];
+  function visit(node) {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      addReference(node.moduleSpecifier.text, importDeclarationIsTypeOnly(node));
+    } else if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      addReference(node.moduleSpecifier.text, node.isTypeOnly === true);
+    } else if (ts.isCallExpression(node) && node.arguments.length > 0) {
+      const [firstArgument] = node.arguments;
+      if (firstArgument !== undefined && ts.isStringLiteralLike(firstArgument)) {
+        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+          addReference(firstArgument.text, false);
+        } else if (
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === "require"
+        ) {
+          addReference(firstArgument.text, false);
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
+  return references;
 }
 
 function resolveRepositoryImport(sourceRelativePath, specifier) {
+  let candidate;
   if (specifier.startsWith("@/")) {
-    return specifier.slice(2);
-  }
-
-  if (!specifier.startsWith(".")) {
+    candidate = specifier.slice(2);
+  } else if (specifier.startsWith(".")) {
+    candidate = path.posix.normalize(
+      path.posix.join(path.posix.dirname(sourceRelativePath), specifier),
+    );
+  } else {
     return undefined;
   }
 
-  return toPosix(
-    path.posix.normalize(
-      path.posix.join(path.posix.dirname(sourceRelativePath), specifier),
-    ),
+  const normalized = normalizeRepositoryPath(candidate);
+  const alternatives = [normalized];
+  if (normalized.endsWith(".js")) {
+    alternatives.push(`${normalized.slice(0, -3)}.ts`);
+    alternatives.push(`${normalized.slice(0, -3)}.tsx`);
+  } else if (normalized.endsWith(".jsx")) {
+    alternatives.push(`${normalized.slice(0, -4)}.tsx`);
+  }
+
+  for (const alternative of alternatives) {
+    if (fs.existsSync(path.join(repositoryRoot, alternative))) {
+      return alternative;
+    }
+  }
+
+  return normalized;
+}
+
+function hasTypeOnlyExtractionSeam(
+  sourceRelativePath,
+  targetPath,
+  typeOnly,
+  seams,
+) {
+  if (!typeOnly) return false;
+  return seams.some(
+    (seam) =>
+      seam.from === sourceRelativePath &&
+      seam.to === targetPath,
   );
 }
 
 function checkBoundaries() {
-  const boundaries = readBoundaryConfig();
+  const { boundaries, typeOnlyExtractionSeams } = readBoundaryConfig();
   const sourceRoot = path.join(repositoryRoot, "src");
   const violations = [];
+  const usedSeams = new Set();
 
   for (const absolutePath of collectSourceFiles(sourceRoot)) {
-    const sourceRelativePath = toPosix(
+    const sourceRelativePath = normalizeRepositoryPath(
       path.relative(repositoryRoot, absolutePath),
     );
     const sourceBoundary = classifyPath(sourceRelativePath, boundaries);
@@ -130,22 +243,50 @@ function checkBoundaries() {
     }
 
     const source = fs.readFileSync(absolutePath, "utf8");
-    for (const specifier of collectImportSpecifiers(source)) {
-      const targetPath = resolveRepositoryImport(sourceRelativePath, specifier);
+    for (const reference of collectModuleReferences(source, sourceRelativePath)) {
+      const targetPath = resolveRepositoryImport(
+        sourceRelativePath,
+        reference.specifier,
+      );
       if (!targetPath) {
         continue;
       }
 
       const targetBoundary = classifyPath(targetPath, boundaries);
       if (
-        targetBoundary &&
-        !sourceBoundary.mayImport.has(targetBoundary.name)
+        targetBoundary === undefined ||
+        sourceBoundary.mayImport.has(targetBoundary.name)
       ) {
-        violations.push(
-          `${sourceRelativePath}: ${sourceBoundary.name} must not import ` +
-            `${targetBoundary.name} (${specifier})`,
-        );
+        continue;
       }
+
+      if (
+        hasTypeOnlyExtractionSeam(
+          sourceRelativePath,
+          targetPath,
+          reference.typeOnly,
+          typeOnlyExtractionSeams,
+        )
+      ) {
+        usedSeams.add(`${sourceRelativePath}\u0000${targetPath}`);
+        continue;
+      }
+
+      const kind = reference.typeOnly ? "type-only import" : "runtime import";
+      violations.push(
+        `${sourceRelativePath}: ${sourceBoundary.name} must not ${kind} ` +
+          `${targetBoundary.name} (${reference.specifier})`,
+      );
+    }
+  }
+
+  for (const seam of typeOnlyExtractionSeams) {
+    const key = `${seam.from}\u0000${seam.to}`;
+    if (!usedSeams.has(key)) {
+      violations.push(
+        `${seam.from}: configured type-only extraction seam is unused ` +
+          `(${seam.to}); remove or update the seam instead of leaving stale exceptions`,
+      );
     }
   }
 
@@ -159,6 +300,11 @@ function checkBoundaries() {
   }
 
   console.log("Architecture boundaries are valid.");
+  if (typeOnlyExtractionSeams.length > 0) {
+    console.log(
+      `Validated ${typeOnlyExtractionSeams.length} exact type-only extraction seam(s).`,
+    );
+  }
 }
 
 try {
