@@ -234,3 +234,7 @@ npm run agents -- _collect <ticket-id>
 - 親Ticketの完了判定では、依存先の親Ticketが`DONE`かどうかを自動的な待機条件にしない。明示依存を実装開始条件、受入／Evidence依存、親子集約Gateに分け、受入済みの個別契約と当該親のAC／Evidenceを確認する。依存先親の集約Acceptanceは、当該親のACが明示的に要求しない限り完了条件ではない。
 
 親TicketをWorkerへ直接Dispatchする必要がある場合は、実行単位として十分小さく、`Write Scope`が明示されている場合に限る。
+
+## PR統合とTicket受入
+
+PRが`MERGED`であることは変更が対象Branchへ統合された証跡であり、追補Ticketや親Ticketの受入完了を自動的には意味しない。CoordinatorはマージHeadを正式TicketのWrite Scope、Acceptance Criteria、局所Validation、必要なPR CIと突合し、マージ後に追加された追補Ticketを含めて各Ticketの状態を決める。マージ済みで未確認の受入Evidenceが残る場合は、Evidenceを確認するまでTicketを`IN_PROGRESS`のまま保持する。

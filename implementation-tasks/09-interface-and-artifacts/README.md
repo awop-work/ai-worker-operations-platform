@@ -72,15 +72,15 @@
 | AWOP-09-06-R2 | [PR #93 Project-scoped Runner Owner許可とAudit接続](./tickets/AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
 | AWOP-09-06-R3 | [PR #93 Runner必須Gate・Queue scope分離・失効停止](./tickets/AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
 | AWOP-09-06-R4 | [PR #93 current main Typecheck／Unit Test整合](./tickets/AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | DONE |
-| AWOP-09-06-R5 | [PR #93 Migration履歴・Schema Gate追随](./tickets/AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | IN_PROGRESS |
+| AWOP-09-06-R5 | [PR #93 Migration履歴・Schema Gate追随](./tickets/AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | DONE |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため親を一時`IN_PROGRESS`へ戻した。R1のMigration修正と局所Validationを`DONE`へ受入し、修正後Head `fdef6376` のPR #93 Build／Lint／Typecheck／Unit Test全成功を確認したため親を`DONE`へ戻した。その後のPR #93再レビューでProject-scoped Owner許可、AI CLI必須Gate、Queue scope分離、失効時の永続状態遷移、Audit実Appendの不足を確認し、R2／R3を起票して親を`IN_PROGRESS`へ戻した。R2は専用 `awop_test` 4/4（非Skip）、Migration 25、Audit rollback、Generated Client、局所Validationを確認して`DONE`へ受入し、R3も実Runner経路と失効RollbackのEvidenceを確認して`DONE`へ受入した。current main統合後にUnit Test Typecheckの不整合が検出されたためR4を起票し、更新後PR CIまで親Acceptanceを保留する。
 
-R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Testだけで修正し、対象Unit 13/13、Spikes Typecheck、対象Lint、差分検査、変更後PR #93のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。親AWOP-09-06は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
+R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Testだけで修正し、対象Unit 13/13、Spikes Typecheck、対象Lint、差分検査、変更後PR #93のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。続くR5のMigration／Schema Gate追随と変更後PR #93 CIを確認したうえで、親AWOP-09-06を`DONE`へ最終受入した。
 
 PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
 
-R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93 CI待ちのため`IN_PROGRESS`を維持する。
+R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`とmerge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認して`DONE`へ受入した。親AWOP-09-06の対象、受け入れ条件、検証項目も最終確認し、親を`DONE`へ更新した。
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
@@ -94,9 +94,9 @@ R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／
 | AWOP-09-09-R4 | [PR #94 自動Artifactの検査・送信snapshot固定](./tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md) | 3 | R1、R2、R3、PR #94再レビュー指摘 | DONE |
 | AWOP-09-09-R5 | [PR #94 current main Build Typecheck修正](./tickets/AWOP-09-09-R5-pr94-ci-build-typecheck.md) | 0.5 | C0、C1、C2、R1、R2、R3、R4、現行`origin/main`、PR #94 Build失敗 | DONE |
 
-2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補した。R1〜R3のReport、実差分、局所Validationを確認して各Ticketを`DONE`へ受入済みだが、再レビューで自動Artifactのmutable payload差し替えによる未検査送信経路が判明したためR4を起票した。R4はimmutable snapshotのEvidenceで`DONE`へ受入した。current main統合後Buildでsnapshot Unit Fixtureの型エラーが検出されたためR5を起票し、R5と変更後HeadのPR #94 CI、親Acceptanceの最終確認が残るため親Ticketは`IN_PROGRESS`である。
+2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補した。R1〜R3のReport、実差分、局所Validationを確認して各Ticketを`DONE`へ受入済みだが、再レビューで自動Artifactのmutable payload差し替えによる未検査送信経路が判明したためR4を起票した。R4はimmutable snapshotのEvidenceで`DONE`へ受入した。current main統合後Buildでsnapshot Unit Fixtureの型エラーが検出されたためR5を起票し、R5と変更後HeadのPR #94 CIを確認し、親Acceptanceの最終確認まで実施した。
 
-R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し、対象Unit 4/4、Spikes／Runner Typecheck、対象Lint、差分検査、変更後PR #94のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。親AWOP-09-09は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
+R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し、対象Unit 4/4、Spikes／Runner Typecheck、対象Lint、差分検査、変更後PR #94のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。親AWOP-09-09の対象、受け入れ条件、検証項目を確認し、`DONE`へ最終受入した。
 
 ## 推奨順
 
