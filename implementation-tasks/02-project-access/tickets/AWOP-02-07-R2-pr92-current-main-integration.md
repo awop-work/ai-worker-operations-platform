@@ -1,6 +1,6 @@
 # AWOP-02-07-R2: PR #92 current main統合・D3専用DB再検証
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
@@ -44,16 +44,22 @@ PR #92の発生元Branchへ、Coordinator確認時点の`origin/main`（#91／#9
 - [x] PR #92発生元Branchに対象`origin/main`を親とする実Merge結果があり、unmerged pathとconflict markerがない
 - [x] 統合後Snapshotで専用`awop_test`のD3 Integration 2/2（Browser／Runner認可→Queue／Artifact、DENIED no-call、副作用不変、Queue rollback／cleanup）が非Skip・失敗0で成功する
 - [x] Testの正常系が独立した`createProjectContext`／`createProjectScopePrincipal`を認可根拠にせず、実認可入口の返却ContextだけでQueue／Artifactへ到達する
-- [ ] 変更後PR #92のBuild／Lint／Typecheck／Unit Testが成功し、current main統合後SnapshotのCI Evidenceを確認できる
-- [ ] Test／Error／AuditへToken、Credential、環境値、body、Path、PIDなどを記録しない
+- [x] 変更後PR #92のBuild／Lint／Typecheck／Unit Testが成功し、current main統合後SnapshotのCI Evidenceを確認できる
+- [x] Test／Error／AuditへToken、Credential、環境値、body、Path、PIDなどを記録しない
 
 ## 検証
 
 - [x] `git merge-tree`または実Mergeによる競合／unmerged path確認（対象`origin/main`のrefを記録）
 - [x] 専用loopback `awop_test`を明示opt-inしたD3 Integration 2/2（非Skip、Rollback／Cleanup含む）
 - [x] 対象TestのLint／Typecheck、`git diff --check`
-- [ ] 変更後PR #92 CI（Build／Lint／Typecheck／Unit Test）
+- [x] 変更後PR #92 CI（Build／Lint／Typecheck／Unit Test）
 
 ## 実装メモ
 
 レビュー指摘はcurrent main統合後のEvidence不足であり、R1の認可済みContext接続実装を再変更しない。Merge後の専用DB Testは、#91で更新されたQueueのEligibility／operation replay境界を実際に通る同一Snapshotで実行する。PR CIが全体回帰を担うため、子TicketではRepository全体Commandを重複実行しない。
+
+## Coordinator受入記録（2026-09-08）
+
+- attempt-04のReport、Summary、実差分を突合し、Merge commit `4159a2b`、対象Integration Test、専用DB Evidenceを確認した。Workerによる製品コード・Schema／Migration変更はない。
+- `awop_test` のD3 Integration 2/2（非Skip、失敗0、Rollback／Cleanup含む）、対象Lint／Typecheck、競合・conflict markerなし、`git diff --check`の成功を確認した。
+- PR #92 head `f2f50ab` のBuild／Lint／Typecheck／Unit Testが全て成功し、merge stateが`CLEAN`であることを確認したため、R2の受入条件を満たした。
