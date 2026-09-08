@@ -34,15 +34,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-07）
 
-正式Ticket 478件：`DONE` 284／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 180（TODO 180）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 479件：`DONE` 286／`IN_PROGRESS` 5／`READY` 1／`BACKLOG` 179（TODO 179）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 停止・親Acceptance待ち
 
-- `AWOP-02-07`：`IN_PROGRESS`。`AWOP-02-07-D3`（TODO）の06／09契約待ち、親AC未完了。
-- `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
-- `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
-- `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
+- `AWOP-02-07`：`DONE`。D0〜D3／R1／R2を受入し、current `origin/main`統合後の専用 `awop_test` D3 Integration 2/2（非Skip・失敗0、Rollback／Cleanup含む）、親Acceptance、PR #92のBuild／Lint／Typecheck／Unit Test全成功を確認した。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
+- W6追補：`AWOP-02-07-R1`（PR #92認可済みContext下流接続）と`AWOP-02-07-R2`（current main統合後のD3専用DB Integration再検証）を`DONE`へ受入した。R2の専用 `awop_test` 2/2とPR #92 CI全成功を確認し、親AWOP-02-07を`DONE`へ更新した。
 
 
 
@@ -162,3 +160,5 @@ PR #91最新再レビューで、Task Group childの`readEligibility()`自身が
 ## 再実行
 
 AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。
+
+W6のAWOP-02-07追補は、D0〜D3／R1／R2を`DONE`として扱う。R2のcurrent main統合後D3専用DB Integration 2/2とPR #92変更後CI全成功、親Acceptanceを確認済みである。
