@@ -59,9 +59,9 @@ const operationReplaySnapshotFieldPatterns = [
   /\bresultLeaseExpiresAt\s+DateTime\?\s+@map\("result_lease_expires_at"\)\s+@db\.Timestamptz\(3\)/u,
 ] as const;
 const resetScriptPath = join(
-  testDirectory,
-  "..",
-  "..",
+  projectRoot,
+  "dist",
+  "repository-maintenance",
   "scripts",
   "database",
   "reset-test-database.js",
@@ -90,6 +90,20 @@ function runPrisma(args: readonly string[]): string {
 
 function normalizeSql(sql: string): string {
   return sql.replace(/\s+/g, " ").trim();
+}
+
+function normalizeForwardColumnDefinition(
+  tableName: string,
+  columnName: string,
+  definition: string,
+): string {
+  const normalized = normalizeSql(definition);
+  if (tableName === "backup_generations" && columnName === "artifact_payloads") {
+    // Migration 26 needs this default to backfill existing rows, but the current
+    // Prisma model does not declare it; compare the model shape separately.
+    return normalized.replace(/\s+DEFAULT\s+'\[\]'::jsonb$/iu, "");
+  }
+  return normalized;
 }
 
 type TableShape = {
@@ -175,23 +189,29 @@ function extractTableMigrationOperations(sql: string): TableMigrationOperation[]
     });
   }
 
-  for (const match of sql.matchAll(
-    /ALTER TABLE\s+"([^"]+)"\s+ADD COLUMN(?:\s+IF NOT EXISTS)?\s+"([^"]+)"\s+([^;]+);/gi,
+  for (const statement of sql.matchAll(
+    /ALTER TABLE\s+"([^"]+)"\s+([\s\S]*?);/gi,
   )) {
-    const [, tableName, columnName, definition] = match;
-    assert.ok(
-      tableName !== undefined &&
-        columnName !== undefined &&
-        definition !== undefined,
-    );
-    assert.ok(match.index !== undefined);
-    operations.push({
-      kind: "addColumn",
-      offset: match.index,
-      tableName,
-      columnName,
-      definition: normalizeSql(definition),
-    });
+    const [, tableName, body] = statement;
+    assert.ok(tableName !== undefined && body !== undefined);
+    assert.ok(statement.index !== undefined);
+    const bodyOffset = statement[0].indexOf(body);
+    assert.notEqual(bodyOffset, -1);
+
+    for (const columnMatch of body.matchAll(
+      /(?:^|,\s*)\s*ADD COLUMN(?:\s+IF NOT EXISTS)?\s+"([^"]+)"\s+([\s\S]*?)(?=,\s*(?:ADD COLUMN|ADD CONSTRAINT|DROP CONSTRAINT|ALTER COLUMN)\b|$)/gi,
+    )) {
+      const [, columnName, definition] = columnMatch;
+      assert.ok(columnName !== undefined && definition !== undefined);
+      assert.ok(columnMatch.index !== undefined);
+      operations.push({
+        kind: "addColumn",
+        offset: statement.index + bodyOffset + columnMatch.index,
+        tableName,
+        columnName,
+        definition: normalizeForwardColumnDefinition(tableName, columnName, definition),
+      });
+    }
   }
 
   for (const match of sql.matchAll(
