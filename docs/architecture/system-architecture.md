@@ -69,9 +69,9 @@ flowchart LR
     Control["awop-control-plane"]
     Runner["awop-runner"]
 
-    Protocol -. "package dependency" .-> Web
-    Protocol -. "package dependency" .-> Control
-    Protocol -. "package dependency" .-> Runner
+    Web -. "package dependency" .-> Protocol
+    Control -. "package dependency" .-> Protocol
+    Runner -. "package dependency" .-> Protocol
     Web -->|HTTPS| Control
     Runner <-->|HTTPS / WSS| Control
 ```
@@ -198,9 +198,9 @@ flowchart TB
         ControlRepo["awop-control-plane"]
         RunnerRepo["awop-runner"]
 
-        Protocol -.-> WebRepo
-        Protocol -.-> ControlRepo
-        Protocol -.-> RunnerRepo
+        WebRepo -. "package dependency" .-> Protocol
+        ControlRepo -. "package dependency" .-> Protocol
+        RunnerRepo -. "package dependency" .-> Protocol
     end
 
     subgraph Runtime["Target Runtime"]
