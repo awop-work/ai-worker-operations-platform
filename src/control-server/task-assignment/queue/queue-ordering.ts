@@ -235,40 +235,122 @@ function priorTaskCanBlock(task: NormalizedTask): boolean {
   );
 }
 
-function candidateUsesFifo(task: NormalizedTask): boolean {
-  return (
-    task.accessMode === "WRITE" &&
-    task.conflict !== null &&
-    task.conflict.state === "WAITING" &&
-    task.conflict.reasonCode === "WAITING_FOR_TURN" &&
-    task.conflict.decisionResult === "WAITING_FOR_TURN" &&
-    task.targetIds.length > 0
+function fifoPredecessor(
+  candidate: NormalizedTask,
+  contentionSet: readonly NormalizedTask[],
+): NormalizedTask | null {
+  const candidateIndex = contentionSet.indexOf(candidate);
+  if (candidateIndex <= 0) return null;
+  return contentionSet[candidateIndex - 1] ?? null;
+}
+
+function explicitlyContends(left: NormalizedTask, right: NormalizedTask): boolean {
+  if (left.conflict?.conflictingTaskIds.includes(right.taskId) === true) return true;
+  return right.conflict?.conflictingTaskIds.includes(left.taskId) === true;
+}
+
+function tasksContend(left: NormalizedTask, right: NormalizedTask): boolean {
+  if (left.accessMode === "READ" && right.accessMode === "READ") return false;
+  if (intersect(left.targetIds, right.targetIds)) return true;
+  return explicitlyContends(left, right);
+}
+
+function contentionSets(
+  orderedTasks: readonly NormalizedTask[],
+): ReadonlyMap<TaskId, readonly NormalizedTask[]> {
+  const participants = orderedTasks.filter(priorTaskCanBlock);
+  const parent = new Map<TaskId, TaskId>(participants.map((task) => [task.taskId, task.taskId]));
+
+  function find(taskId: TaskId): TaskId {
+    const current = parent.get(taskId);
+    if (current === undefined) return taskId;
+    if (current === taskId) return current;
+    const root = find(current);
+    parent.set(taskId, root);
+    return root;
+  }
+
+  function union(left: TaskId, right: TaskId): void {
+    const leftRoot = find(left);
+    const rightRoot = find(right);
+    if (leftRoot !== rightRoot) parent.set(rightRoot, leftRoot);
+  }
+
+  for (let leftIndex = 0; leftIndex < participants.length; leftIndex += 1) {
+    for (let rightIndex = leftIndex + 1; rightIndex < participants.length; rightIndex += 1) {
+      const left = participants[leftIndex];
+      const right = participants[rightIndex];
+      if (left !== undefined && right !== undefined && tasksContend(left, right)) {
+        union(left.taskId, right.taskId);
+      }
+    }
+  }
+
+  const setsByRoot = new Map<TaskId, NormalizedTask[]>();
+  for (const task of participants) {
+    const root = find(task.taskId);
+    const set = setsByRoot.get(root);
+    if (set === undefined) {
+      setsByRoot.set(root, [task]);
+    } else {
+      set.push(task);
+    }
+  }
+
+  const byTaskId = new Map<TaskId, readonly NormalizedTask[]>();
+  for (const set of setsByRoot.values()) {
+    const frozenSet = Object.freeze(set.slice());
+    for (const task of frozenSet) byTaskId.set(task.taskId, frozenSet);
+  }
+  return byTaskId;
+}
+
+function contentionPosition(
+  task: NormalizedTask,
+  contentionSetByTaskId: ReadonlyMap<TaskId, readonly NormalizedTask[]>,
+): number | null {
+  const contentionSet = contentionSetByTaskId.get(task.taskId);
+  if (contentionSet === undefined) return null;
+  const position = contentionSet.indexOf(task);
+  if (position < 0) return null;
+  return position;
+}
+
+function contentionSetFor(
+  task: NormalizedTask,
+  contentionSetByTaskId: ReadonlyMap<TaskId, readonly NormalizedTask[]>,
+): readonly NormalizedTask[] {
+  return contentionSetByTaskId.get(task.taskId) ?? Object.freeze([task]);
+}
+
+function waitingForTurnReason(task: NormalizedTask): QueueWaitingReason {
+  const conflict = task.conflict;
+  return waitingReason(
+    "WAITING_FOR_TURN",
+    conflict?.reason ?? "An earlier Task in the same contention set has the turn.",
+    conflict?.releaseCondition ??
+      "The predecessor must finish or be reevaluated; then reread Queue and Conflict Decision state before receipt.",
+    "SYSTEM",
+    {
+      predecessorTaskId: conflict?.conflictingTaskIds[0] ?? null,
+      conflictReasonCode: "WAITING_FOR_TURN",
+    },
   );
 }
 
-function fifoPredecessor(
-  candidate: NormalizedTask,
-  orderedTasks: readonly NormalizedTask[],
-): NormalizedTask | null {
-  if (!candidateUsesFifo(candidate)) return null;
-  const candidateConflictIds = new Set(candidate.conflict?.conflictingTaskIds ?? []);
-  const candidateIndex = orderedTasks.indexOf(candidate);
-  for (let index = 0; index < candidateIndex; index += 1) {
-    const prior = orderedTasks[index];
-    if (
-      prior.accessMode !== "WRITE" ||
-      prior.queueEntry.status !== ACTIVE_QUEUE_STATUS ||
-      !priorTaskCanBlock(prior) ||
-      !intersect(candidate.targetIds, prior.targetIds)
-    ) {
-      continue;
-    }
-    if (candidateConflictIds.size > 0 && !candidateConflictIds.has(prior.taskId)) {
-      continue;
-    }
-    return prior;
-  }
-  return null;
+function ensureQueueHead(
+  task: NormalizedTask,
+  contentionSetByTaskId: ReadonlyMap<TaskId, readonly NormalizedTask[]>,
+): QueueWaitingReason | null {
+  const predecessor = fifoPredecessor(task, contentionSetFor(task, contentionSetByTaskId));
+  if (predecessor === null) return null;
+  return waitingReason(
+    "WAITING_FOR_TURN",
+    "An earlier Task in the same contention set has the turn.",
+    "The predecessor must finish or be reevaluated; then reread Queue and Conflict Decision state before receipt.",
+    "SYSTEM",
+    { predecessorTaskId: predecessor.taskId },
+  );
 }
 
 function waitingReason(
@@ -367,6 +449,14 @@ function conflictReason(task: NormalizedTask): {
   }
 
   if (
+    conflict.state === "WAITING" &&
+    conflict.reasonCode === "WAITING_FOR_TURN" &&
+    conflict.decisionResult === "WAITING_FOR_TURN"
+  ) {
+    return { state: "WAITING", reason: waitingForTurnReason(task) };
+  }
+
+  if (
     conflict.state === "BLOCKED" ||
     conflict.reasonCode === "CONFIRMED_CONFLICT" ||
     conflict.reasonCode === "NEEDS_HUMAN_DECISION" ||
@@ -406,7 +496,7 @@ function conflictReason(task: NormalizedTask): {
 
 function evaluateTask(
   task: NormalizedTask,
-  orderedTasks: readonly NormalizedTask[],
+  contentionSetByTaskId: ReadonlyMap<TaskId, readonly NormalizedTask[]>,
   now: Date,
 ): { state: QueueInternalState; reason: QueueWaitingReason | null } {
   if (task.manuallyHeld) {
@@ -463,19 +553,8 @@ function evaluateTask(
   const conflict = conflictReason(task);
   if (conflict.reason !== null) return conflict;
 
-  const predecessor = fifoPredecessor(task, orderedTasks);
-  if (predecessor !== null) {
-    return {
-      state: "WAITING",
-      reason: waitingReason(
-        "WAITING_FOR_TURN",
-        "An earlier compatible WRITE Task targets the same Node.",
-        "The predecessor must finish or be reevaluated; then reread Queue and Conflict Decision state before receipt.",
-        "SYSTEM",
-        { predecessorTaskId: predecessor.taskId },
-      ),
-    };
-  }
+  const queueHeadReason = ensureQueueHead(task, contentionSetByTaskId);
+  if (queueHeadReason !== null) return { state: "WAITING", reason: queueHeadReason };
 
   return { state: "ELIGIBLE", reason: null };
 }
@@ -542,16 +621,14 @@ function validateInput(input: QueueEvaluationInput): {
 export function evaluateQueue(input: QueueEvaluationInput): QueueEvaluationResult {
   const { tasks, now } = validateInput(input);
   const orderedTasks = sortTasks(tasks);
+  const contentionSetByTaskId = contentionSets(orderedTasks);
   const evaluated = orderedTasks.map((task) => ({
     task,
-    ...evaluateTask(task, orderedTasks, now),
+    ...evaluateTask(task, contentionSetByTaskId, now),
   }));
-  const eligible = evaluated.filter((entry) => entry.state === "ELIGIBLE");
-  const positionByTaskId = new Map<TaskId, number>();
-  eligible.forEach((entry, position) => positionByTaskId.set(entry.task.taskId, position));
   return Object.freeze(
     evaluated.map((entry) => {
-      const position = positionByTaskId.get(entry.task.taskId) ?? null;
+      const position = contentionPosition(entry.task, contentionSetByTaskId);
       return readModel(entry.task, entry.state, entry.reason, position, position === 0, now);
     }),
   );

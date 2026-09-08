@@ -49,12 +49,22 @@ export type QueueEntryRecord = Readonly<
   }
 >;
 
+export type QueueRepositoryClock = () => Date;
+
+export type QueueRepositoryOptions = Readonly<{
+  /** Test-only clock injection; production uses the Control Server clock. */
+  clock?: QueueRepositoryClock;
+}>;
+
+const systemClock: QueueRepositoryClock = () => new Date();
+
 export type EnqueueApprovedTaskInput = Readonly<{
   projectContext: unknown;
   taskId: unknown;
   restoreGeneration: unknown;
   queueEntryId?: unknown;
   eligibleAt?: unknown;
+  /** Ignored: Queue insertion time is fixed by the repository clock in the transaction. */
   enqueuedAt?: unknown;
 }>;
 
@@ -64,6 +74,7 @@ export type RequeueAtTailInput = Readonly<{
   restoreGeneration: unknown;
   reason: "BLOCKED_BEFORE_QUEUE" | "MANUAL_HOLD";
   queueEntryId?: unknown;
+  /** Ignored: Queue insertion time is fixed by the repository clock in the transaction. */
   requeuedAt?: unknown;
 }>;
 
@@ -104,6 +115,20 @@ function validDate(value: unknown, fallback: Date = new Date()): Date {
   const candidate = value === undefined ? fallback : value;
   if (!(candidate instanceof Date) || Number.isNaN(candidate.getTime())) return invalid();
   return new Date(candidate.getTime());
+}
+
+function currentQueueTime(clock: QueueRepositoryClock): Date {
+  let value: Date;
+  try {
+    value = clock();
+  } catch {
+    return invalid();
+  }
+  return validDate(value);
+}
+
+function notBefore(value: Date, lowerBound: Date): Date {
+  return value.getTime() < lowerBound.getTime() ? new Date(lowerBound.getTime()) : value;
 }
 
 function projectScope(value: unknown): ProjectContext {
@@ -183,8 +208,7 @@ function prepareEnqueue(input: EnqueueApprovedTaskInput): {
   taskId: TaskId;
   queueEntryId: string;
   restoreGeneration: unknown;
-  eligibleAt: Date;
-  enqueuedAt: Date;
+  eligibleAt: unknown;
 } {
   const context = projectScope(input.projectContext);
   let taskId: TaskId;
@@ -199,14 +223,14 @@ function prepareEnqueue(input: EnqueueApprovedTaskInput): {
     taskId,
     queueEntryId: input.queueEntryId === undefined ? randomUUID() : opaqueString(input.queueEntryId),
     restoreGeneration: input.restoreGeneration,
-    eligibleAt: validDate(input.eligibleAt),
-    enqueuedAt: validDate(input.enqueuedAt),
+    eligibleAt: input.eligibleAt,
   };
 }
 
 async function persistEnqueue(
   transaction: Prisma.TransactionClient,
   prepared: ReturnType<typeof prepareEnqueue>,
+  clock: QueueRepositoryClock,
 ): Promise<QueueEntryRecord> {
   const fence = await assertCurrentGeneration(transaction, prepared.restoreGeneration);
   assertProjectContext(prepared.context, prepared.projectId);
@@ -233,6 +257,15 @@ async function persistEnqueue(
   });
   if (approval === null) return invariant();
   const queueSequence = await nextSequence(transaction, prepared.projectId);
+  const active = await transaction.taskQueueEntry.findFirst({
+    where: { projectId: prepared.projectId, taskId: prepared.taskId, status: "QUEUED" },
+    select: { queueEntryId: true },
+  });
+  if (active !== null) return invariant();
+  const queueTime = currentQueueTime(clock);
+  const requestedEligibleAt = prepared.eligibleAt === undefined
+    ? queueTime
+    : validDate(prepared.eligibleAt);
   const row = await transaction.taskQueueEntry.create({
     data: {
       queueEntryId: prepared.queueEntryId,
@@ -240,8 +273,8 @@ async function persistEnqueue(
       taskId: prepared.taskId,
       queueSequence,
       status: "QUEUED",
-      eligibleAt: prepared.eligibleAt,
-      enqueuedAt: prepared.enqueuedAt,
+      eligibleAt: notBefore(requestedEligibleAt, queueTime),
+      enqueuedAt: queueTime,
       dequeuedAt: null,
       restoreGeneration: fence.generation,
     },
@@ -256,7 +289,6 @@ function prepareRequeue(input: RequeueAtTailInput): {
   restoreGeneration: unknown;
   reason: RequeueAtTailInput["reason"];
   queueEntryId: string | null;
-  requeuedAt: Date;
 } {
   const context = projectScope(input.projectContext);
   let taskId: TaskId;
@@ -273,13 +305,13 @@ function prepareRequeue(input: RequeueAtTailInput): {
     restoreGeneration: input.restoreGeneration,
     reason: input.reason,
     queueEntryId: input.queueEntryId === undefined ? null : opaqueString(input.queueEntryId),
-    requeuedAt: validDate(input.requeuedAt),
   };
 }
 
 async function persistRequeue(
   transaction: Prisma.TransactionClient,
   prepared: ReturnType<typeof prepareRequeue>,
+  clock: QueueRepositoryClock,
 ): Promise<QueueEntryRecord> {
   const fence = await assertCurrentGeneration(transaction, prepared.restoreGeneration);
   assertProjectContext(prepared.context, prepared.projectId);
@@ -289,17 +321,43 @@ async function persistRequeue(
   });
   if (task === null) return invariant();
   await lockProject(transaction, prepared.projectId);
+  const active = await transaction.taskQueueEntry.findFirst({
+    where: { projectId: prepared.projectId, taskId: prepared.taskId, status: "QUEUED" },
+    select: { queueEntryId: true },
+  });
+  if (prepared.queueEntryId === null && active !== null) return invariant();
   if (prepared.queueEntryId !== null) {
     const current = await transaction.taskQueueEntry.findUnique({
       where: { projectId_queueEntryId: { projectId: prepared.projectId, queueEntryId: prepared.queueEntryId } },
       select: { queueEntryId: true, taskId: true, status: true, version: true },
     });
     if (current === null || current.taskId !== prepared.taskId || current.status !== "QUEUED") return invariant();
+    const queueTime = currentQueueTime(clock);
     await transaction.taskQueueEntry.update({
       where: { projectId_queueEntryId: { projectId: prepared.projectId, queueEntryId: prepared.queueEntryId } },
-      data: { status: "REMOVED", dequeuedAt: prepared.requeuedAt, version: current.version + 1 },
+      data: { status: "REMOVED", dequeuedAt: queueTime, version: current.version + 1 },
     });
+    const latest = await transaction.taskQueueEntry.findFirst({
+      where: { projectId: prepared.projectId },
+      orderBy: { queueSequence: "desc" },
+      select: { queueSequence: true },
+    });
+    const row = await transaction.taskQueueEntry.create({
+      data: {
+        queueEntryId: randomUUID(),
+        projectId: prepared.projectId,
+        taskId: prepared.taskId,
+        queueSequence: (latest?.queueSequence ?? -1n) + 1n,
+        status: "QUEUED",
+        eligibleAt: queueTime,
+        enqueuedAt: queueTime,
+        dequeuedAt: null,
+        restoreGeneration: fence.generation,
+      },
+    });
+    return mapRow(row);
   }
+  const queueTime = currentQueueTime(clock);
   const latest = await transaction.taskQueueEntry.findFirst({
     where: { projectId: prepared.projectId },
     orderBy: { queueSequence: "desc" },
@@ -312,8 +370,8 @@ async function persistRequeue(
       taskId: prepared.taskId,
       queueSequence: (latest?.queueSequence ?? -1n) + 1n,
       status: "QUEUED",
-      eligibleAt: prepared.requeuedAt,
-      enqueuedAt: prepared.requeuedAt,
+      eligibleAt: queueTime,
+      enqueuedAt: queueTime,
       dequeuedAt: null,
       restoreGeneration: fence.generation,
     },
@@ -323,11 +381,14 @@ async function persistRequeue(
 
 export class QueueRepository {
   private readonly runInTransaction: QueueTransactionRunner;
+  private readonly clock: QueueRepositoryClock;
 
   constructor(
     client: PrismaClient | Prisma.TransactionClient,
     transactionRunner?: QueueTransactionRunner,
+    options: QueueRepositoryOptions = {},
   ) {
+    this.clock = options.clock ?? systemClock;
     if (transactionRunner !== undefined) {
       this.runInTransaction = transactionRunner;
       return;
@@ -341,7 +402,7 @@ export class QueueRepository {
   async enqueueApprovedTask(input: EnqueueApprovedTaskInput): Promise<QueueEntryRecord> {
     const prepared = prepareEnqueue(input);
     try {
-      return await this.runInTransaction((transaction) => persistEnqueue(transaction, prepared));
+      return await this.runInTransaction((transaction) => persistEnqueue(transaction, prepared, this.clock));
     } catch (error: unknown) {
       if (error instanceof QueueRepositoryError || error instanceof QueueValidationError || error instanceof GenerationFenceError) throw error;
       throw new QueueRepositoryError(QUEUE_REPOSITORY_INVARIANT_CODE);
@@ -351,7 +412,7 @@ export class QueueRepository {
   async requeueAtTail(input: RequeueAtTailInput): Promise<QueueEntryRecord> {
     const prepared = prepareRequeue(input);
     try {
-      return await this.runInTransaction((transaction) => persistRequeue(transaction, prepared));
+      return await this.runInTransaction((transaction) => persistRequeue(transaction, prepared, this.clock));
     } catch (error: unknown) {
       if (error instanceof QueueRepositoryError || error instanceof QueueValidationError || error instanceof GenerationFenceError) throw error;
       throw new QueueRepositoryError(QUEUE_REPOSITORY_INVARIANT_CODE);
@@ -375,14 +436,18 @@ export class QueueRepository {
   }
 }
 
-export function createQueueRepository(client: PrismaClient): QueueRepository {
-  return new QueueRepository(client);
+export function createQueueRepository(
+  client: PrismaClient,
+  options: QueueRepositoryOptions = {},
+): QueueRepository {
+  return new QueueRepository(client, undefined, options);
 }
 
 export function createTransactionBoundQueueRepository(
   transaction: Prisma.TransactionClient,
+  options: QueueRepositoryOptions = {},
 ): QueueRepository {
-  return new QueueRepository(transaction, async (operation) => operation(transaction));
+  return new QueueRepository(transaction, async (operation) => operation(transaction), options);
 }
 
 export { QueueRepository as PrismaQueueRepository };

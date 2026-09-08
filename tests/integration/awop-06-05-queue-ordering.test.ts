@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { PrismaClient, type Prisma } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 import {
   createQueueRepository,
+  QueueRepositoryError,
 } from "@/src/control-server/task-assignment/queue/queue-repository.js";
 import { evaluateQueue } from "@/src/control-server/task-assignment/queue/queue-ordering.js";
 import {
@@ -284,37 +285,42 @@ after(async () => {
 test("serializes simultaneous approved Queue inserts with unique FIFO sequence values", async (context) => {
   if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 with a dedicated local awop_test database.");
   assert.ok(fixture);
-  const repository = createQueueRepository(database());
   const timestamp = new Date("2026-09-08T01:00:00.000Z");
+  const backdated = new Date("2020-01-01T00:00:00.000Z");
+  const clockedRepository = createQueueRepository(database(), { clock: () => timestamp });
   const [first, second] = await Promise.all([
-    repository.enqueueApprovedTask({
+    clockedRepository.enqueueApprovedTask({
       projectContext: fixture.projectContext,
       taskId: fixture.taskId,
       queueEntryId: id("queue-first"),
       restoreGeneration: fixture.restoreGeneration,
-      eligibleAt: timestamp,
-      enqueuedAt: timestamp,
+      eligibleAt: backdated,
+      enqueuedAt: backdated,
     }),
-    repository.enqueueApprovedTask({
+    clockedRepository.enqueueApprovedTask({
       projectContext: fixture.projectContext,
       taskId: fixture.dependentTaskId,
       queueEntryId: id("queue-dependent"),
       restoreGeneration: fixture.restoreGeneration,
-      eligibleAt: timestamp,
-      enqueuedAt: timestamp,
+      eligibleAt: backdated,
+      enqueuedAt: backdated,
     }),
   ]);
   assert.notEqual(first.queueSequence, second.queueSequence);
   assert.equal(first.enqueuedAt.toISOString(), timestamp.toISOString());
   assert.equal(second.enqueuedAt.toISOString(), timestamp.toISOString());
-  const rows = await repository.listQueuedEntries({ projectContext: fixture.projectContext });
+  assert.equal(first.eligibleAt.toISOString(), timestamp.toISOString());
+  assert.equal(second.eligibleAt.toISOString(), timestamp.toISOString());
+  const rows = await clockedRepository.listQueuedEntries({ projectContext: fixture.projectContext });
   assert.deepEqual(rows.map((row) => row.queueSequence), [...rows].sort((left, right) => Number(left.queueSequence - right.queueSequence)).map((row) => row.queueSequence));
 });
 
 test("rereads dependency state after completion, preserves FIFO timestamp, and requeues a manual hold at the tail", async (context) => {
   if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 with a dedicated local awop_test database.");
   assert.ok(fixture);
-  const repository = createQueueRepository(database());
+  const repository = createQueueRepository(database(), {
+    clock: () => new Date("2026-09-08T03:00:00.000Z"),
+  });
   const initial = await currentProjections(fixture, repository);
   const waiting = evaluateQueue({
     projectId: parseProjectId(fixture.projectId),
@@ -347,9 +353,10 @@ test("rereads dependency state after completion, preserves FIFO timestamp, and r
     queueEntryId: dependentEntry.queueEntryId,
     restoreGeneration: fixture.restoreGeneration,
     reason: "MANUAL_HOLD",
-    requeuedAt: new Date("2026-09-08T03:00:00.000Z"),
+    requeuedAt: new Date("2020-01-01T00:00:00.000Z"),
   });
   assert.equal(requeued.enqueuedAt.toISOString(), "2026-09-08T03:00:00.000Z");
+  assert.equal(requeued.eligibleAt.toISOString(), "2026-09-08T03:00:00.000Z");
   assert.ok(requeued.queueSequence > dependentEntry.queueSequence);
   const queued = await repository.listQueuedEntries({ projectContext: fixture.projectContext });
   assert.equal(queued.some((entry) => entry.queueEntryId === dependentEntry.queueEntryId), false);
@@ -366,4 +373,56 @@ test("rereads dependency state after completion, preserves FIFO timestamp, and r
   }).find((entry) => entry.taskId === fixture.dependentTaskId);
   assert.ok(canceled);
   assert.equal(canceled.waitingReason?.code, "DEPENDENCY_CANCELED");
+});
+
+test("rejects concurrent duplicate active Queue rows without leaving an orphan or sequence gap", async (context) => {
+  if (!databaseEnabled) return context.skip("Set RUN_DATABASE_INTEGRATION=1 with a dedicated local awop_test database.");
+  assert.ok(fixture);
+  const repository = createQueueRepository(database(), {
+    clock: () => new Date("2026-09-08T04:00:00.000Z"),
+  });
+  const backdated = new Date("2020-01-01T00:00:00.000Z");
+  const results = await Promise.allSettled([
+    repository.enqueueApprovedTask({
+      projectContext: fixture.projectContext,
+      taskId: fixture.taskId,
+      queueEntryId: id("duplicate-a"),
+      restoreGeneration: fixture.restoreGeneration,
+      eligibleAt: backdated,
+      enqueuedAt: backdated,
+    }),
+    repository.enqueueApprovedTask({
+      projectContext: fixture.projectContext,
+      taskId: fixture.taskId,
+      queueEntryId: id("duplicate-b"),
+      restoreGeneration: fixture.restoreGeneration,
+      eligibleAt: backdated,
+      enqueuedAt: backdated,
+    }),
+  ]);
+
+  assert.equal(results.every((result) => result.status === "rejected"), true);
+  for (const result of results) {
+    if (result.status === "rejected") {
+      assert.ok(result.reason instanceof QueueRepositoryError);
+      assert.equal(result.reason.code, "QUEUE_REPOSITORY_INVARIANT_VIOLATION");
+    }
+  }
+
+  const rows = await database().taskQueueEntry.findMany({
+    where: { projectId: fixture.projectId, taskId: fixture.taskId },
+    select: { queueEntryId: true, queueSequence: true, status: true },
+  });
+  assert.equal(rows.filter((row) => row.status === "QUEUED").length, 1);
+  assert.equal(new Set(rows.map((row) => row.queueSequence.toString())).size, rows.length);
+
+  const indexes = await database().$queryRaw<Array<{ index_name: string; index_definition: string }>>(Prisma.sql`
+    SELECT indexname AS index_name, indexdef AS index_definition
+    FROM pg_indexes
+    WHERE schemaname = current_schema()
+      AND tablename = 'task_queue_entries'
+      AND indexname = 'task_queue_entries_queued_task_key'
+  `);
+  assert.equal(indexes.length, 1);
+  assert.match(indexes[0]?.index_definition ?? "", /status.*QUEUED/u);
 });

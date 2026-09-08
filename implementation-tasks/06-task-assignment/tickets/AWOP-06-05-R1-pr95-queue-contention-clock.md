@@ -1,6 +1,6 @@
 # AWOP-06-05-R1: PR #95 Queue競合集合と信頼Clockの修正
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up

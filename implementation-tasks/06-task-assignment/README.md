@@ -28,7 +28,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-06-05-R1 | [PR #95 Queue競合集合と信頼Clockの修正](./tickets/AWOP-06-05-R1-pr95-queue-contention-clock.md) | 4 | AWOP-06-02、AWOP-07-03 | READY |
+| AWOP-06-05-R1 | [PR #95 Queue競合集合と信頼Clockの修正](./tickets/AWOP-06-05-R1-pr95-queue-contention-clock.md) | 4 | AWOP-06-02、AWOP-07-03 | DONE |
 
 ### AWOP-06-01 分割済み子チケット
 

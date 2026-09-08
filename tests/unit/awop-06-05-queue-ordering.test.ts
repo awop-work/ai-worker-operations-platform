@@ -70,9 +70,15 @@ function byTask(result: ReturnType<typeof evaluateQueue>, taskId: string) {
   return found;
 }
 
-test("orders same-time entries by queue sequence and exposes one receivable head", () => {
-  const first = task("task-queue-second", 20);
-  const second = task("task-queue-first", 19);
+test("orders same-time entries by queue sequence within one contention set", () => {
+  const first = task("task-queue-second", 20, {
+    accessMode: "WRITE",
+    targetIds: ["node-shared"],
+  });
+  const second = task("task-queue-first", 19, {
+    accessMode: "WRITE",
+    targetIds: ["node-shared"],
+  });
   const result = evaluateQueue({
     projectId: PROJECT_ID,
     now: NOW,
@@ -84,6 +90,110 @@ test("orders same-time entries by queue sequence and exposes one receivable head
   assert.equal(byTask(result, "task-queue-first").receivable, true);
   assert.equal(byTask(result, "task-queue-second").queuePosition, 1);
   assert.equal(byTask(result, "task-queue-second").receivable, false);
+});
+
+test("keeps READ tasks on the same target concurrently receivable", () => {
+  const first = task("task-read-first", 1, { targetIds: ["node-shared"] });
+  const second = task("task-read-second", 2, { targetIds: ["node-shared"] });
+  const result = evaluateQueue({ projectId: PROJECT_ID, now: NOW, tasks: [second, first] });
+
+  for (const taskId of ["task-read-first", "task-read-second"]) {
+    const model = byTask(result, taskId);
+    assert.equal(model.queuePosition, 0);
+    assert.equal(model.isNext, true);
+    assert.equal(model.receivable, true);
+  }
+});
+
+test("keeps targetless and physically independent WRITE tasks concurrently receivable", () => {
+  const targetless = task("task-targetless", 1, { accessMode: "WRITE" });
+  const writeA = task("task-write-a", 2, {
+    accessMode: "WRITE",
+    targetIds: ["node-a"],
+  });
+  const writeB = task("task-write-b", 3, {
+    accessMode: "WRITE",
+    targetIds: ["node-b"],
+  });
+  const result = evaluateQueue({
+    projectId: PROJECT_ID,
+    now: NOW,
+    tasks: [writeB, targetless, writeA],
+  });
+
+  for (const taskId of ["task-targetless", "task-write-a", "task-write-b"]) {
+    const model = byTask(result, taskId);
+    assert.equal(model.queuePosition, 0);
+    assert.equal(model.isNext, true);
+    assert.equal(model.receivable, true);
+  }
+});
+
+test("does not serialize semantically independent WRITE tasks but honors an explicit conflict link", () => {
+  const independentA = task("task-semantic-a", 1, {
+    accessMode: "WRITE",
+    targetIds: ["node-a"],
+  });
+  const independentB = task("task-semantic-b", 2, {
+    accessMode: "WRITE",
+    targetIds: ["node-b"],
+  });
+  const resultWithoutSemanticConflict = evaluateQueue({
+    projectId: PROJECT_ID,
+    now: NOW,
+    tasks: [independentB, independentA],
+  });
+  assert.equal(byTask(resultWithoutSemanticConflict, "task-semantic-a").receivable, true);
+  assert.equal(byTask(resultWithoutSemanticConflict, "task-semantic-b").receivable, true);
+
+  const semanticallyBlockedB = {
+    ...independentB,
+    conflict: conflict({
+      eligible: false,
+      state: "WAITING",
+      reasonCode: "WAITING_FOR_TURN",
+      decisionResult: "WAITING_FOR_TURN",
+      conflictingTaskIds: [independentA.taskId],
+      targetNodeIds: ["semantic-node"],
+      releaseCondition: "The earlier semantic change completes.",
+    }),
+  };
+  const resultWithSemanticConflict = evaluateQueue({
+    projectId: PROJECT_ID,
+    now: NOW,
+    tasks: [semanticallyBlockedB, independentA],
+  });
+  assert.equal(byTask(resultWithSemanticConflict, "task-semantic-a").receivable, true);
+  assert.equal(byTask(resultWithSemanticConflict, "task-semantic-b").queuePosition, 1);
+  assert.equal(byTask(resultWithSemanticConflict, "task-semantic-b").waitingReason?.code, "WAITING_FOR_TURN");
+  assert.equal(byTask(resultWithSemanticConflict, "task-semantic-b").waitingReason?.predecessorTaskId, "task-semantic-a");
+});
+
+test("treats overlapping target chains as one contention set", () => {
+  const first = task("task-overlap-a", 1, {
+    accessMode: "WRITE",
+    targetIds: ["node-a"],
+  });
+  const second = task("task-overlap-ab", 2, {
+    accessMode: "WRITE",
+    targetIds: ["node-a", "node-b"],
+  });
+  const third = task("task-overlap-b", 3, {
+    accessMode: "WRITE",
+    targetIds: ["node-b"],
+  });
+  const result = evaluateQueue({
+    projectId: PROJECT_ID,
+    now: NOW,
+    tasks: [third, first, second],
+  });
+
+  assert.equal(byTask(result, "task-overlap-a").queuePosition, 0);
+  assert.equal(byTask(result, "task-overlap-a").receivable, true);
+  assert.equal(byTask(result, "task-overlap-ab").queuePosition, 1);
+  assert.equal(byTask(result, "task-overlap-ab").waitingReason?.predecessorTaskId, "task-overlap-a");
+  assert.equal(byTask(result, "task-overlap-b").queuePosition, 2);
+  assert.equal(byTask(result, "task-overlap-b").waitingReason?.predecessorTaskId, "task-overlap-ab");
 });
 
 test("waits for an earlier compatible WRITE Task without changing its original Queue timestamp", () => {
