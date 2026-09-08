@@ -2,9 +2,9 @@
   "version": 1,
   "boundaries": [
     {
-      "name": "browser",
+      "name": "web-entry",
       "roots": ["src/app"],
-      "mayImport": ["browser", "control-plane", "shared"]
+      "mayImport": ["web-entry", "control-plane", "shared"]
     },
     {
       "name": "control-plane",
