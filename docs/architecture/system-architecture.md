@@ -121,20 +121,19 @@ Phase 2では既存の多数のImportを一度に書き換えず、次の旧Path
 - `src/shared/runner-protocol-contract.ts`
 - `src/local-runner/pairing-client.ts`
 
-新しい通信契約の定義は`src/awop-protocol`へ置き、互換shim側に新しい型やBusiness Logicを追加しない。
+新しい通信契約の定義は`src/awop-protocol`へ置き、互換shim側に新しい型やBusiness Logicを追加しない。Phase 3でRunnerを物理分離するときは、Runner側の旧importを公開Protocol Package参照へ置換し、Runner Repositoryへ不要なshimを持ち込まない。
 
 `src/local-runner/transport-session-contract.ts`はConnector / Channel / AuthorityなどRunner RuntimeのPortも所有するため、ファイル全体をProtocolへ移さない。`RunnerSession`などの純粋Wire DTOだけを`src/awop-protocol/runner-transport-contract.ts`へ抽出し、Runner側定義とはcompile-time互換性検査を行う。
 
-`MapChangeSetDraft`のWire DTOは`src/awop-protocol/map-change-set-draft-contract.ts`へ抽出した。Control PlaneのBuilder / ParserはApplication実装として残し、Protocol DTOとの構造互換性をcompile-timeで検査する。
+`MapChangeSetDraft`のWire DTOは`src/awop-protocol/map-change-set-draft-contract.ts`へ抽出した。Control PlaneのBuilder / ParserはApplication実装として残し、Protocol DTOとの構造互換性をcompile-timeで検査する。Runner側のParser / Message / TransportはProtocol DTOを直接参照し、Control PlaneのSourceへ依存しない。
 
 ### 3.2 一時的な型抽出Seam
 
 Architecture Checkは越境型依存も通常は拒否する。移行中に残す型依存は`config/architecture-boundaries.json`の`typeOnlyExtractionSeams`へ送信元、送信先、解消理由をファイル単位で列挙する。
 
-現在は次の2種類だけを認める。
+現在認めるSeamは、`src/auth/server-bootstrap.ts`から8つのNext.js API RouteへのRoute Dependency型参照だけである。Web / Control Plane分離前にRoute契約をimplementationから抽出して解消する。
 
-1. `src/auth/server-bootstrap.ts`から8つのNext.js API RouteへのRoute Dependency型参照。Web / Control Plane分離前にRoute契約をimplementationから抽出して解消する。
-2. `src/local-runner/analysis-draft-parser.ts`から`src/control-server/analysis/change-set-draft.ts`への`MapChangeSetDraft`型参照。Map Draft契約の定義元はすでにProtocolへ移しており、Parserのimport migration完了時にこの最後のSeamを削除する。
+Runner / Control Plane間のtype-only extraction seamはPhase 2で解消済みであり、Control PlaneからRunner実装へのImportとRunnerからControl Plane実装へのImportは許可しない。
 
 Guardは次を強制する。
 
@@ -249,15 +248,15 @@ RunnerはユーザーPCに残るため、次を必須とする。
 
 現在のDirectory境界をCIで強制し、RunnerとControl PlaneのRuntime実装依存を増やさない。Pairingの登録結果やRunner Availabilityのように明確なCross-boundary projectionを共有契約へ先行して寄せた。
 
-### Phase 2: Protocol抽出 — 進行中
+### Phase 2: Protocol抽出 — 完了
 
-通信契約の定義元をRepository内`src/awop-protocol` Packageへ移し、Protocol単体Build / TypecheckとArchitecture Guardを追加する。共通Envelope、Internal API、Runner登録 / Availability、Pairing、Runner Session DTO、Map Change Set Draft DTOはProtocol側へ抽出済みである。
+通信契約の定義元をRepository内`src/awop-protocol` Packageへ移し、Protocol単体Build / TypecheckとArchitecture Guardを追加した。共通Envelope、Internal API、Runner登録 / Availability、Pairing、Runner Session DTO、Map Change Set Draft DTOをProtocol側へ抽出した。
 
-Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。既存Importを壊さない互換shimを段階的に削除し、`analysis-draft-parser.ts`の最後のMap Draft型Seamを解消した時点でPhase 2のSource import migrationを完了とする。
+Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。既存Pathの互換shimは定義元を持たず、Phase 3の物理分割時にRunner側importを公開Protocol Packageへ切り替えながら削除する。
 
 ### Phase 3: Runner分離
 
-Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名、notarization、Release Pipelineを持たせる。Control Planeとは公開済みProtocolだけで接続する。
+Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名、notarization、Release Pipelineを持たせる。Control Planeとは公開済みProtocolだけで接続する。物理分割前にRunner側の互換shim importをProtocol Package参照へ置換する。
 
 ### Phase 4: Web / Control Plane分離
 
