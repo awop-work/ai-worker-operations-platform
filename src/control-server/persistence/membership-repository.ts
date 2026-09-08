@@ -15,10 +15,16 @@ import {
   type VersionGuardMutation,
 } from "./version-guard.js";
 import {
+  parseEventId,
   type PayloadDigest,
   type RestoreGeneration,
 } from "@/src/shared/contracts.js";
+import type { EventId } from "@/src/shared/contracts.js";
 import type { SafeLogAttributes } from "@/src/shared/structured-logging.js";
+import type {
+  ProjectAccessMutationDecision,
+  ProjectAccessMutationPort,
+} from "@/src/control-server/project-access/project-access-mutation.js";
 
 export const MEMBERSHIP_ROLES = [
   "PROJECT_ADMIN",
@@ -62,13 +68,16 @@ export const MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE =
   "MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED" as const;
 export const MEMBERSHIP_INPUT_INVALID_CODE = "MEMBERSHIP_INPUT_INVALID" as const;
 export const MEMBERSHIP_INVARIANT_VIOLATION_CODE = "MEMBERSHIP_INVARIANT_VIOLATION" as const;
+export const MEMBERSHIP_PROJECT_ACCESS_REJECTION_CODE =
+  "MEMBERSHIP_PROJECT_ACCESS_REJECTION" as const;
 
 export type MembershipRepositoryErrorCode =
   | typeof MEMBERSHIP_VERSION_CONFLICT_CODE
   | typeof MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE
   | typeof MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE
   | typeof MEMBERSHIP_INPUT_INVALID_CODE
-  | typeof MEMBERSHIP_INVARIANT_VIOLATION_CODE;
+  | typeof MEMBERSHIP_INVARIANT_VIOLATION_CODE
+  | typeof MEMBERSHIP_PROJECT_ACCESS_REJECTION_CODE;
 
 export class MembershipRepositoryError extends Error {
   constructor(
@@ -79,14 +88,16 @@ export class MembershipRepositoryError extends Error {
       code === MEMBERSHIP_VERSION_CONFLICT_CODE
         ? "Membership version conflict."
         : code === MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE
-          ? "Project Admin safety rule rejected."
-          : code === MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE
-            ? "Project Admin authorization required."
-        : code === MEMBERSHIP_INPUT_INVALID_CODE && field !== undefined
-          ? `Invalid membership input field: ${field}`
-          : code === MEMBERSHIP_INVARIANT_VIOLATION_CODE
-            ? "Membership persistence invariant violated."
-            : "Invalid membership input.";
+            ? "Project Admin safety rule rejected."
+            : code === MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE
+              ? "Project Admin authorization required."
+              : code === MEMBERSHIP_PROJECT_ACCESS_REJECTION_CODE
+                ? "Project access mutation rejected."
+                : code === MEMBERSHIP_INPUT_INVALID_CODE && field !== undefined
+                  ? `Invalid membership input field: ${field}`
+                  : code === MEMBERSHIP_INVARIANT_VIOLATION_CODE
+                    ? "Membership persistence invariant violated."
+                    : "Invalid membership input.";
 
     super(message);
     this.name = "MembershipRepositoryError";
@@ -157,6 +168,7 @@ export type MembershipRoleChangeInput = MembershipAuditFields & Readonly<{
   userId: unknown;
   roleKey: unknown;
   expectedVersion: unknown;
+  eventId?: unknown;
   /** D2 enables the in-transaction Project Admin safety check. */
   enforceAdminSafety?: unknown;
   /** Canonical actor ID returned by ProjectAuthorization; never client role input. */
@@ -166,11 +178,13 @@ export type MembershipRoleChangeInput = MembershipAuditFields & Readonly<{
 export type MembershipLeaveInput = MembershipAuditFields & Readonly<{
   userId: unknown;
   expectedVersion: unknown;
+  eventId?: unknown;
 }>;
 
 type PreparedAudit = Readonly<{
   context: AuditEventContext;
   userId: string;
+  eventId?: EventId;
 }>;
 
 type PreparedRoleChange = PreparedAudit & Readonly<{
@@ -199,6 +213,7 @@ const CREATE_INPUT_FIELDS = new Set([
 const ROLE_CHANGE_INPUT_FIELDS = new Set([
   ...CREATE_INPUT_FIELDS,
   "expectedVersion",
+  "eventId",
   "enforceAdminSafety",
   "authorizedActorId",
 ]);
@@ -213,6 +228,7 @@ const LEAVE_INPUT_FIELDS = new Set([
   "createdAt",
   "userId",
   "expectedVersion",
+  "eventId",
 ]);
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -332,6 +348,19 @@ function parseOptionalBoolean(
   return input[field];
 }
 
+function parseOptionalEventId(
+  input: Record<string, unknown>,
+): EventId | undefined {
+  if (!hasOwn(input, "eventId") || input.eventId === undefined) {
+    return undefined;
+  }
+  try {
+    return parseEventId(input.eventId);
+  } catch {
+    return failInput("eventId");
+  }
+}
+
 function auditFieldsFromInput(input: Record<string, unknown>): AuditEventContext {
   const value = {
     actorKind: requireInputField(input, "actorKind"),
@@ -367,6 +396,9 @@ function prepareRoleChangeInput(input: unknown): PreparedRoleChange {
     context: auditFieldsFromInput(value),
     userId: parseUserId(requireInputField(value, "userId")),
     roleKey: parseRole(requireInputField(value, "roleKey")),
+    ...(parseOptionalEventId(value) === undefined
+      ? {}
+      : { eventId: parseOptionalEventId(value) }),
     expectedVersion: parseExpectedVersion(
       requireInputField(value, "expectedVersion"),
     ),
@@ -386,6 +418,9 @@ function prepareLeaveInput(input: unknown): PreparedLeave {
   return Object.freeze({
     context: auditFieldsFromInput(value),
     userId: parseUserId(requireInputField(value, "userId")),
+    ...(parseOptionalEventId(value) === undefined
+      ? {}
+      : { eventId: parseOptionalEventId(value) }),
     expectedVersion: parseExpectedVersion(
       requireInputField(value, "expectedVersion"),
     ),
@@ -608,7 +643,7 @@ async function assertRoleChangeSafetyBeforeUpdate(
   projectId: string,
   userId: string,
   nextRole: MembershipRole,
-): Promise<void> {
+): Promise<MembershipRole | null> {
   const current = await transaction.membership.findUnique({
     where: {
       projectId_userId: {
@@ -617,7 +652,7 @@ async function assertRoleChangeSafetyBeforeUpdate(
       },
     },
   });
-  if (current === null) return;
+  if (current === null) return null;
   if (
     current.projectId !== projectId ||
     current.userId !== userId ||
@@ -639,12 +674,35 @@ async function assertRoleChangeSafetyBeforeUpdate(
     // demoting one of them. The post-update check still requires only one.
     await assertActiveProjectAdminRemains(transaction, projectId, 2);
   }
+  return current.roleKey as MembershipRole;
+}
+
+function assertProjectAccessCallbackResult(
+  value: ProjectAccessMutationDecision | void,
+): void {
+  if (value === undefined) return;
+  if (value === null || typeof value !== "object") return failInvariant();
+  if (
+    value.outcome !== "CONTINUE" &&
+    value.outcome !== "STOP_WAITING" &&
+    value.outcome !== "REAUTH_REQUIRED" &&
+    value.outcome !== "CANCEL" &&
+    value.outcome !== "REJECT_NO_SIDE_EFFECT"
+  ) {
+    return failInvariant();
+  }
+  if (value.outcome === "REJECT_NO_SIDE_EFFECT") {
+    throw new MembershipRepositoryError(
+      MEMBERSHIP_PROJECT_ACCESS_REJECTION_CODE,
+    );
+  }
 }
 
 export class MembershipRepository {
   constructor(
     private readonly client: PrismaClient,
     private readonly auditAppendPort: MembershipAuditAppendPort,
+    private readonly projectAccessMutationPort?: ProjectAccessMutationPort,
   ) {
     if (
       auditAppendPort === null ||
@@ -652,6 +710,16 @@ export class MembershipRepository {
       typeof auditAppendPort.append !== "function"
     ) {
       throw new TypeError("Membership audit append port is required.");
+    }
+    if (
+      projectAccessMutationPort !== undefined &&
+      (projectAccessMutationPort === null ||
+        typeof projectAccessMutationPort !== "object" ||
+        (typeof projectAccessMutationPort.onMembershipLeave !== "function" &&
+          typeof projectAccessMutationPort.onRoleChange !== "function" &&
+          typeof projectAccessMutationPort.onPermissionChange !== "function"))
+    ) {
+      throw new TypeError("Project access mutation port is invalid.");
     }
   }
 
@@ -697,6 +765,7 @@ export class MembershipRepository {
         transaction,
         prepared.context.restoreGeneration,
       );
+      let previousRole: MembershipRole | null = null;
       if (prepared.enforceAdminSafety) {
         if (
           prepared.context.actorKind !== "USER" ||
@@ -711,7 +780,14 @@ export class MembershipRepository {
           prepared.context.projectContext.projectId,
           prepared.authorizedActorId,
         );
-        await assertRoleChangeSafetyBeforeUpdate(
+        previousRole = await assertRoleChangeSafetyBeforeUpdate(
+          transaction,
+          prepared.context.projectContext.projectId,
+          prepared.userId,
+          prepared.roleKey,
+        );
+      } else if (this.projectAccessMutationPort?.onRoleChange !== undefined) {
+        previousRole = await assertRoleChangeSafetyBeforeUpdate(
           transaction,
           prepared.context.projectContext.projectId,
           prepared.userId,
@@ -775,6 +851,32 @@ export class MembershipRepository {
         return failInvariant();
       }
 
+      if (this.projectAccessMutationPort?.onRoleChange !== undefined) {
+        if (previousRole === null) return failInvariant();
+        const callbackResult =
+          await this.projectAccessMutationPort.onRoleChange(transaction, {
+            projectContext: prepared.context.projectContext,
+            actorKind: prepared.context.actorKind,
+            actorId: prepared.context.actorId,
+            restoreGeneration: fence.generation,
+            createdAt: prepared.context.createdAt,
+            userId: prepared.userId,
+            previousRole,
+            nextRole: prepared.roleKey,
+            expectedVersion: prepared.expectedVersion,
+            ...(prepared.eventId === undefined
+              ? {}
+              : { eventId: prepared.eventId }),
+            ...(prepared.context.payloadDigest === undefined
+              ? {}
+              : { payloadDigest: prepared.context.payloadDigest }),
+            ...(prepared.context.safeMetadata === undefined
+              ? {}
+              : { safeMetadata: prepared.context.safeMetadata }),
+          });
+        assertProjectAccessCallbackResult(callbackResult);
+      }
+
       const auditInput = buildAuditInput(
         prepared.context,
         prepared.userId,
@@ -798,6 +900,57 @@ export class MembershipRepository {
         transaction,
         prepared.context.restoreGeneration,
       );
+      let previousRole: MembershipRole | undefined;
+      let activeAdminCountBefore: number | undefined;
+      if (this.projectAccessMutationPort?.onMembershipLeave !== undefined) {
+        const current = await transaction.membership.findUnique({
+          where: {
+            projectId_userId: {
+              projectId: prepared.context.projectContext.projectId,
+              userId: prepared.userId,
+            },
+          },
+        });
+        if (current !== null) {
+          if (
+            current.projectId !== prepared.context.projectContext.projectId ||
+            current.userId !== prepared.userId ||
+            !MEMBERSHIP_ROLES.some((role) => role === current.roleKey) ||
+            !MEMBERSHIP_STATUSES.some((status) => status === current.status)
+          ) {
+            return failInvariant();
+          }
+          previousRole = current.roleKey as MembershipRole;
+          if (
+            previousRole === MEMBERSHIP_ADMIN_ROLE &&
+            prepared.context.actorKind === "USER" &&
+            prepared.context.actorId === prepared.userId
+          ) {
+            const membershipDelegate = transaction.membership as unknown as {
+              count?: (args: {
+                where: Prisma.MembershipWhereInput;
+              }) => Promise<number>;
+            };
+            if (typeof membershipDelegate.count === "function") {
+              const count = await membershipDelegate.count({
+                where: {
+                  projectId: prepared.context.projectContext.projectId,
+                  roleKey: MEMBERSHIP_ADMIN_ROLE,
+                  status: "ACTIVE",
+                  leftAt: null,
+                },
+              });
+              if (
+                !Number.isSafeInteger(count) ||
+                count < 0
+              ) {
+                return failInvariant();
+              }
+              activeAdminCountBefore = count;
+            }
+          }
+        }
+      }
       const leftAt = cloneDate(prepared.context.createdAt);
       const guardResult = await updateWithExpectedVersion(
         async (mutation) => {
@@ -844,6 +997,33 @@ export class MembershipRepository {
         return failInvariant();
       }
 
+      if (this.projectAccessMutationPort?.onMembershipLeave !== undefined) {
+        const callbackResult =
+          await this.projectAccessMutationPort.onMembershipLeave(transaction, {
+            projectContext: prepared.context.projectContext,
+            actorKind: prepared.context.actorKind,
+            actorId: prepared.context.actorId,
+            restoreGeneration: fence.generation,
+            createdAt: prepared.context.createdAt,
+            userId: prepared.userId,
+            ...(previousRole === undefined ? {} : { previousRole }),
+            ...(activeAdminCountBefore === undefined
+              ? {}
+              : { activeAdminCountBefore }),
+            expectedVersion: prepared.expectedVersion,
+            ...(prepared.eventId === undefined
+              ? {}
+              : { eventId: prepared.eventId }),
+            ...(prepared.context.payloadDigest === undefined
+              ? {}
+              : { payloadDigest: prepared.context.payloadDigest }),
+            ...(prepared.context.safeMetadata === undefined
+              ? {}
+              : { safeMetadata: prepared.context.safeMetadata }),
+          });
+        assertProjectAccessCallbackResult(callbackResult);
+      }
+
       const auditInput = buildAuditInput(
         prepared.context,
         prepared.userId,
@@ -859,6 +1039,11 @@ export class MembershipRepository {
 export function createMembershipRepository(
   client: PrismaClient,
   auditAppendPort: MembershipAuditAppendPort,
+  projectAccessMutationPort?: ProjectAccessMutationPort,
 ): MembershipRepository {
-  return new MembershipRepository(client, auditAppendPort);
+  return new MembershipRepository(
+    client,
+    auditAppendPort,
+    projectAccessMutationPort,
+  );
 }

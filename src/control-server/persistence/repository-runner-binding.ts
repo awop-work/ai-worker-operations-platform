@@ -14,6 +14,10 @@ import {
   createRepositoryRunnerBindingMapping,
   type BindingSnapshot,
 } from "./repository-runner-binding-mapping.js";
+import {
+  requireProjectContext,
+  type ProjectContext,
+} from "./project-context.js";
 
 export const REPOSITORY_RUNNER_BINDING_STATUSES = [
   "ALLOWED",
@@ -107,6 +111,26 @@ export type RepositoryRunnerBindingRevokeInput = Readonly<{
   repositoryId: unknown;
   runnerId: unknown;
   expectedVersion: unknown;
+}>;
+
+/**
+ * Project-exit invalidation is deliberately separate from the single
+ * repository revoke command. It is called with a trusted ProjectContext and
+ * only revokes bindings owned by the leaving user in that Project.
+ */
+export type ProjectRunnerBindingRevocationInput = Readonly<{
+  projectContext: unknown;
+  ownerUserId: unknown;
+  changedByUserId?: unknown;
+  revokedAt: unknown;
+}>;
+
+export type ProjectRunnerBindingRevocationResult = Readonly<{
+  projectId: string;
+  ownerUserId: string;
+  runnerIds: readonly string[];
+  runnerBindingCount: number;
+  repositoryRunnerBindingCount: number;
 }>;
 
 export type RepositoryRunnerBindingReadInput = Readonly<{
@@ -307,6 +331,311 @@ function rethrowPersistenceError(error: unknown): never {
   }
   return failUnavailable();
 }
+
+type PreparedProjectRunnerBindingRevocation = Readonly<{
+  projectContext: ProjectContext;
+  projectId: string;
+  ownerUserId: string;
+  changedByUserId: string | null;
+  revokedAt: Date;
+}>;
+
+function readProjectRevocationInput(
+  value: unknown,
+): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return failInput();
+  }
+  let keys: readonly PropertyKey[];
+  try {
+    keys = Reflect.ownKeys(value);
+  } catch {
+    return failInput();
+  }
+  const allowed = new Set([
+    "projectContext",
+    "ownerUserId",
+    "changedByUserId",
+    "revokedAt",
+  ]);
+  for (const key of keys) {
+    if (typeof key !== "string" || !allowed.has(key)) return failInput();
+    let descriptor: PropertyDescriptor | undefined;
+    try {
+      descriptor = Object.getOwnPropertyDescriptor(value, key);
+    } catch {
+      return failInput();
+    }
+    if (descriptor === undefined || !("value" in descriptor)) {
+      return failInput(key);
+    }
+  }
+  return value as Record<string, unknown>;
+}
+
+function requiredProjectRevocationInput(
+  value: Record<string, unknown>,
+  field: string,
+): unknown {
+  if (!Object.prototype.hasOwnProperty.call(value, field) || value[field] === undefined) {
+    return failInput(field);
+  }
+  return value[field];
+}
+
+function prepareProjectRunnerBindingRevocation(
+  value: unknown,
+): PreparedProjectRunnerBindingRevocation {
+  const input = readProjectRevocationInput(value);
+  let projectContext: ProjectContext;
+  try {
+    projectContext = requireProjectContext(
+      requiredProjectRevocationInput(input, "projectContext"),
+    );
+  } catch {
+    return failInput("projectContext");
+  }
+
+  const ownerUserId = requiredProjectRevocationInput(input, "ownerUserId");
+  if (!isSafeOpaqueIdentifier(ownerUserId)) return failInput("ownerUserId");
+
+  const changedByValue = Object.prototype.hasOwnProperty.call(
+    input,
+    "changedByUserId",
+  )
+    ? input.changedByUserId
+    : null;
+  const changedByUserId =
+    changedByValue === null || changedByValue === undefined
+      ? null
+      : isSafeOpaqueIdentifier(changedByValue)
+        ? changedByValue
+        : failInput("changedByUserId");
+
+  const revokedAtValue = requiredProjectRevocationInput(input, "revokedAt");
+  if (!(revokedAtValue instanceof Date)) return failInput("revokedAt");
+  let revokedAtTimestamp: number;
+  try {
+    revokedAtTimestamp = revokedAtValue.getTime();
+  } catch {
+    return failInput("revokedAt");
+  }
+  if (!Number.isFinite(revokedAtTimestamp)) return failInput("revokedAt");
+
+  return Object.freeze({
+    projectContext,
+    projectId: projectContext.projectId,
+    ownerUserId,
+    changedByUserId,
+    revokedAt: new Date(revokedAtTimestamp),
+  });
+}
+
+const PROJECT_EXIT_RUNNER_SELECT = {
+  runnerId: true,
+  ownerUserId: true,
+  status: true,
+  version: true,
+} as const;
+
+const PROJECT_EXIT_RUNNER_BINDING_SELECT = {
+  runnerBindingId: true,
+  projectId: true,
+  runnerId: true,
+  status: true,
+  version: true,
+} as const;
+
+const PROJECT_EXIT_REPOSITORY_RUNNER_BINDING_SELECT = {
+  repositoryRunnerBindingId: true,
+  projectId: true,
+  repositoryId: true,
+  runnerId: true,
+  status: true,
+  version: true,
+} as const;
+
+function persistedProjectExitIdentifier(value: unknown): string {
+  if (!isSafeOpaqueIdentifier(value)) return failInvariant();
+  return value;
+}
+
+function persistedProjectExitVersion(value: unknown): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < 0
+  ) {
+    return failInvariant();
+  }
+  return value;
+}
+
+function persistedProjectExitStatus<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): T {
+  if (typeof value !== "string" || !allowed.includes(value as T)) {
+    return failInvariant();
+  }
+  return value as T;
+}
+
+/**
+ * Revoke all RunnerBinding and RepositoryRunnerBinding rows owned by one
+ * user in one trusted Project. Already-revoked rows are left untouched so
+ * retries are idempotent and preserve their original version/timestamp.
+ */
+export async function revokeProjectRunnerBindingsInTransaction(
+  transaction: Prisma.TransactionClient,
+  value: ProjectRunnerBindingRevocationInput,
+): Promise<ProjectRunnerBindingRevocationResult> {
+  const prepared = prepareProjectRunnerBindingRevocation(value);
+  const runners = await transaction.runner.findMany({
+    where: { ownerUserId: prepared.ownerUserId },
+    select: PROJECT_EXIT_RUNNER_SELECT,
+  });
+  if (!Array.isArray(runners)) return failInvariant();
+
+  const runnerIds: string[] = [];
+  const seenRunnerIds = new Set<string>();
+  for (const runner of runners) {
+    const runnerId = persistedProjectExitIdentifier(runner.runnerId);
+    const ownerUserId = persistedProjectExitIdentifier(runner.ownerUserId);
+    persistedProjectExitStatus(runner.status, RUNNER_STATUSES);
+    persistedProjectExitVersion(runner.version);
+    if (ownerUserId !== prepared.ownerUserId) return failInvariant();
+    if (seenRunnerIds.has(runnerId)) return failInvariant();
+    seenRunnerIds.add(runnerId);
+    runnerIds.push(runnerId);
+  }
+
+  if (runnerIds.length === 0) {
+    return Object.freeze({
+      projectId: prepared.projectId,
+      ownerUserId: prepared.ownerUserId,
+      runnerIds: Object.freeze([]),
+      runnerBindingCount: 0,
+      repositoryRunnerBindingCount: 0,
+    });
+  }
+
+  const runnerBindings = await transaction.runnerBinding.findMany({
+    where: {
+      projectId: prepared.projectId,
+      runnerId: { in: runnerIds },
+    },
+    select: PROJECT_EXIT_RUNNER_BINDING_SELECT,
+  });
+  const repositoryRunnerBindings =
+    await transaction.repositoryRunnerBinding.findMany({
+      where: {
+        projectId: prepared.projectId,
+        runnerId: { in: runnerIds },
+      },
+      select: PROJECT_EXIT_REPOSITORY_RUNNER_BINDING_SELECT,
+    });
+  if (!Array.isArray(runnerBindings) || !Array.isArray(repositoryRunnerBindings)) {
+    return failInvariant();
+  }
+
+  const seenRunnerBindings = new Set<string>();
+  let runnerBindingCount = 0;
+  for (const binding of runnerBindings) {
+    const runnerBindingId = persistedProjectExitIdentifier(binding.runnerBindingId);
+    const projectId = persistedProjectExitIdentifier(binding.projectId);
+    const runnerId = persistedProjectExitIdentifier(binding.runnerId);
+    const status = persistedProjectExitStatus(
+      binding.status,
+      RUNNER_BINDING_STATUSES,
+    );
+    const version = persistedProjectExitVersion(binding.version);
+    if (
+      projectId !== prepared.projectId ||
+      !seenRunnerIds.has(runnerId) ||
+      seenRunnerBindings.has(runnerBindingId)
+    ) {
+      return failInvariant();
+    }
+    seenRunnerBindings.add(runnerBindingId);
+    if (status === "REVOKED") continue;
+    if (version === Number.MAX_SAFE_INTEGER) return failInvariant();
+    const updated = await transaction.runnerBinding.updateMany({
+      where: {
+        projectId: prepared.projectId,
+        runnerId,
+        status: "ACTIVE",
+        version,
+      },
+      data: {
+        status: "REVOKED",
+        version: { increment: 1 },
+        updatedAt: new Date(prepared.revokedAt.getTime()),
+        changedByUserId: prepared.changedByUserId,
+      },
+    });
+    if (updated.count !== 1) {
+      return fail(REPOSITORY_RUNNER_BINDING_VERSION_CONFLICT_CODE);
+    }
+    runnerBindingCount += 1;
+  }
+
+  const seenRepositoryBindings = new Set<string>();
+  let repositoryRunnerBindingCount = 0;
+  for (const binding of repositoryRunnerBindings) {
+    const repositoryRunnerBindingId = persistedProjectExitIdentifier(
+      binding.repositoryRunnerBindingId,
+    );
+    const projectId = persistedProjectExitIdentifier(binding.projectId);
+    const repositoryId = persistedProjectExitIdentifier(binding.repositoryId);
+    const runnerId = persistedProjectExitIdentifier(binding.runnerId);
+    const status = persistedProjectExitStatus(
+      binding.status,
+      REPOSITORY_RUNNER_BINDING_STATUSES,
+    );
+    const version = persistedProjectExitVersion(binding.version);
+    if (
+      projectId !== prepared.projectId ||
+      !seenRunnerIds.has(runnerId) ||
+      seenRepositoryBindings.has(repositoryRunnerBindingId)
+    ) {
+      return failInvariant();
+    }
+    seenRepositoryBindings.add(repositoryRunnerBindingId);
+    if (status === "REVOKED") continue;
+    if (version === Number.MAX_SAFE_INTEGER) return failInvariant();
+    const updated = await transaction.repositoryRunnerBinding.updateMany({
+      where: {
+        projectId: prepared.projectId,
+        repositoryId,
+        runnerId,
+        status: "ALLOWED",
+        version,
+      },
+      data: {
+        status: "REVOKED",
+        version: { increment: 1 },
+        updatedAt: new Date(prepared.revokedAt.getTime()),
+      },
+    });
+    if (updated.count !== 1) {
+      return fail(REPOSITORY_RUNNER_BINDING_VERSION_CONFLICT_CODE);
+    }
+    repositoryRunnerBindingCount += 1;
+  }
+
+  return Object.freeze({
+    projectId: prepared.projectId,
+    ownerUserId: prepared.ownerUserId,
+    runnerIds: Object.freeze([...runnerIds]),
+    runnerBindingCount,
+    repositoryRunnerBindingCount,
+  });
+}
+
+/** Singular compatibility alias for callers naming one project revocation operation. */
+export const revokeProjectRunnerBindingInTransaction =
+  revokeProjectRunnerBindingsInTransaction;
 
 async function readInTransaction(
   transaction: Prisma.TransactionClient,
@@ -576,6 +905,38 @@ export class RepositoryRunnerBindingRepository
     input: RepositoryRunnerBindingAuthorizeInput,
   ): Promise<RepositoryRunnerBindingRecord> {
     return this.authorize(input);
+  }
+
+  /**
+   * Invalidate this owner's Project bindings without opening a nested
+   * transaction. The Project Access coordinator normally calls the exported
+   * transaction helper directly; this method is the standalone repository
+   * entrypoint for callers that own the full exit operation.
+   */
+  async revokeProject(
+    input: ProjectRunnerBindingRevocationInput,
+  ): Promise<ProjectRunnerBindingRevocationResult> {
+    try {
+      return await this.client.$transaction(
+        (transaction) =>
+          revokeProjectRunnerBindingsInTransaction(transaction, input),
+        SERIALIZABLE_TRANSACTION_OPTIONS,
+      );
+    } catch (error: unknown) {
+      return rethrowPersistenceError(error);
+    }
+  }
+
+  async revokeProjectBindings(
+    input: ProjectRunnerBindingRevocationInput,
+  ): Promise<ProjectRunnerBindingRevocationResult> {
+    return this.revokeProject(input);
+  }
+
+  async revokeForProject(
+    input: ProjectRunnerBindingRevocationInput,
+  ): Promise<ProjectRunnerBindingRevocationResult> {
+    return this.revokeProject(input);
   }
 
   async revoke(

@@ -29,6 +29,7 @@ import { assertCurrentGeneration } from "@/src/control-server/persistence/genera
 import {
   MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE,
   MEMBERSHIP_ADMIN_SAFETY_REJECTION_CODE,
+  MEMBERSHIP_PROJECT_ACCESS_REJECTION_CODE,
   MEMBERSHIP_VERSION_CONFLICT_CODE,
   MembershipRepository,
   MembershipRepositoryError,
@@ -36,13 +37,17 @@ import {
   type MembershipRecord,
   type MembershipRoleChangeInput,
 } from "@/src/control-server/persistence/membership-repository";
+import type { ProjectAccessMutationPort } from
+  "@/src/control-server/project-access/project-access-mutation";
 import {
   projectScopeWhere,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context";
 import {
+  parseEventId,
   parseProjectId,
   parseRestoreGeneration,
+  type EventId,
   type PayloadDigest,
   type ProjectId,
   type RestoreGeneration,
@@ -92,7 +97,8 @@ export const ROLE_PERMISSION_MUTATION_VERSION_CONFLICT_REASON =
 export type RolePermissionMutationRejectionReason =
   | typeof ROLE_PERMISSION_MUTATION_VERSION_CONFLICT_REASON
   | "NO_ACTIVE_PROJECT_ADMIN"
-  | "ADMIN_SAFETY_FLOOR";
+  | "ADMIN_SAFETY_FLOOR"
+  | "PROJECT_ACCESS_REJECTED";
 
 export type RolePermissionMutationDecision<T> =
   | Readonly<{
@@ -111,10 +117,13 @@ export const ROLE_PERMISSION_MUTATION_INPUT_INVALID_CODE =
   "ROLE_PERMISSION_MUTATION_INPUT_INVALID" as const;
 export const ROLE_PERMISSION_MUTATION_INVARIANT_VIOLATION_CODE =
   "ROLE_PERMISSION_MUTATION_INVARIANT_VIOLATION" as const;
+export const ROLE_PERMISSION_MUTATION_PROJECT_ACCESS_REJECTION_CODE =
+  "ROLE_PERMISSION_MUTATION_PROJECT_ACCESS_REJECTION" as const;
 
 export type RolePermissionMutationErrorCode =
   | typeof ROLE_PERMISSION_MUTATION_INPUT_INVALID_CODE
-  | typeof ROLE_PERMISSION_MUTATION_INVARIANT_VIOLATION_CODE;
+  | typeof ROLE_PERMISSION_MUTATION_INVARIANT_VIOLATION_CODE
+  | typeof ROLE_PERMISSION_MUTATION_PROJECT_ACCESS_REJECTION_CODE;
 
 export class RolePermissionMutationError extends Error {
   constructor(
@@ -125,6 +134,8 @@ export class RolePermissionMutationError extends Error {
       code === ROLE_PERMISSION_MUTATION_INPUT_INVALID_CODE &&
       field !== undefined
         ? `Invalid role permission mutation input field: ${field}`
+        : code === ROLE_PERMISSION_MUTATION_PROJECT_ACCESS_REJECTION_CODE
+          ? "Project access mutation rejected."
         : code === ROLE_PERMISSION_MUTATION_INVARIANT_VIOLATION_CODE
           ? "Role permission mutation invariant violated."
           : "Invalid role permission mutation input.";
@@ -141,6 +152,7 @@ type MutationInputField =
   | "operationKey"
   | "enabled"
   | "expectedVersion"
+  | "eventId"
   | "createdAt"
   | "payloadDigest"
   | "safeMetadata";
@@ -149,6 +161,7 @@ type MutationAuditInput = Readonly<{
   session: ProjectAuthorizationSession;
   projectId: unknown;
   createdAt: unknown;
+  eventId?: unknown;
   payloadDigest?: unknown;
   safeMetadata?: unknown;
 }>;
@@ -158,6 +171,7 @@ export type MembershipRoleMutationInput = MutationAuditInput &
     userId: unknown;
     roleKey: unknown;
     expectedVersion: unknown;
+    eventId?: unknown;
   }>;
 
 export type ProjectPermissionMutationInput = MutationAuditInput &
@@ -166,6 +180,7 @@ export type ProjectPermissionMutationInput = MutationAuditInput &
     operationKey: unknown;
     enabled: unknown;
     expectedVersion: unknown;
+    eventId?: unknown;
   }>;
 
 export type RolePermissionMutationOptions = Readonly<{
@@ -173,12 +188,14 @@ export type RolePermissionMutationOptions = Readonly<{
   projectPermissionAuditAppendPort?: ProjectPermissionAuditAppendPort;
   permissionAuditAppendPort?: ProjectPermissionAuditAppendPort;
   authorization?: ProjectAuthorizationPort;
+  projectAccessMutationPort?: ProjectAccessMutationPort;
 }>;
 
 type PreparedMutationAudit = Readonly<{
   session: ProjectAuthorizationSession;
   projectId: ProjectId;
   createdAt: unknown;
+  eventId?: EventId;
   payloadDigest?: unknown;
   safeMetadata?: unknown;
 }>;
@@ -217,6 +234,7 @@ const ROLE_MUTATION_FIELDS: ReadonlySet<string> = new Set([
   "userId",
   "roleKey",
   "expectedVersion",
+  "eventId",
   "createdAt",
   "payloadDigest",
   "safeMetadata",
@@ -229,6 +247,7 @@ const PERMISSION_MUTATION_FIELDS: ReadonlySet<string> = new Set([
   "operationKey",
   "enabled",
   "expectedVersion",
+  "eventId",
   "createdAt",
   "payloadDigest",
   "safeMetadata",
@@ -325,7 +344,7 @@ function requiredInput(
 
 function optionalInput(
   input: Record<string, unknown>,
-  field: "payloadDigest" | "safeMetadata",
+  field: "eventId" | "payloadDigest" | "safeMetadata",
 ): unknown | undefined {
   if (!hasOwn(input, field)) return undefined;
   return input[field] === undefined ? undefined : input[field];
@@ -375,6 +394,14 @@ function parseMutationVersion(value: unknown): number {
   }
 }
 
+function parseMutationEventId(value: unknown): EventId {
+  try {
+    return parseEventId(value);
+  } catch {
+    return failInput("eventId");
+  }
+}
+
 function prepareMutationAudit(
   input: Record<string, unknown>,
 ): PreparedMutationAudit {
@@ -389,6 +416,9 @@ function prepareMutationAudit(
     session: requiredInput(input, "session") as ProjectAuthorizationSession,
     projectId,
     createdAt: requiredInput(input, "createdAt"),
+    ...(optionalInput(input, "eventId") === undefined
+      ? {}
+      : { eventId: parseMutationEventId(optionalInput(input, "eventId")) }),
     ...(optionalInput(input, "payloadDigest") === undefined
       ? {}
       : { payloadDigest: optionalInput(input, "payloadDigest") }),
@@ -553,6 +583,9 @@ function rejectedFromMembershipError(
   if (error.code === MEMBERSHIP_ADMIN_AUTHORIZATION_REQUIRED_CODE) {
     return DENIED_DECISION;
   }
+  if (error.code === MEMBERSHIP_PROJECT_ACCESS_REJECTION_CODE) {
+    return rejected("PROJECT_ACCESS_REJECTED");
+  }
   return null;
 }
 
@@ -715,6 +748,7 @@ export class RolePermissionMutation {
   private readonly authorization: ProjectAuthorizationPort;
   private readonly membershipRepository: MembershipRepository;
   private readonly permissionAuditAppendPort: ProjectPermissionAuditAppendPort;
+  private readonly projectAccessMutationPort?: ProjectAccessMutationPort;
 
   constructor(
     private readonly client: PrismaClient,
@@ -739,9 +773,11 @@ export class RolePermissionMutation {
 
     this.authorization =
       options.authorization ?? new ProjectAuthorization(client);
+    this.projectAccessMutationPort = options.projectAccessMutationPort;
     this.membershipRepository = new MembershipRepository(
       client,
       options.membershipAuditAppendPort,
+      options.projectAccessMutationPort,
     );
     this.permissionAuditAppendPort = permissionAuditAppendPort;
   }
@@ -769,6 +805,9 @@ export class RolePermissionMutation {
       enforceAdminSafety: true,
       authorizedActorId: authorization.userId,
       createdAt: context.createdAt,
+      ...(prepared.eventId === undefined
+        ? {}
+        : { eventId: prepared.eventId }),
       ...(context.payloadDigest === undefined
         ? {}
         : { payloadDigest: context.payloadDigest }),
@@ -889,6 +928,54 @@ export class RolePermissionMutation {
           prepared.enabled,
           updatedRow,
         );
+        if (this.projectAccessMutationPort?.onPermissionChange !== undefined) {
+          const callbackResult =
+            await this.projectAccessMutationPort.onPermissionChange(
+              transaction,
+              {
+                projectContext: context.projectContext,
+                actorKind: context.actorKind,
+                actorId: context.actorId,
+                restoreGeneration: context.restoreGeneration,
+                createdAt: context.createdAt,
+                roleKey: prepared.roleKey,
+                operationKey: prepared.operationKey,
+                previousEnabled: currentMatrix[prepared.roleKey][
+                  prepared.operationKey
+                ],
+                enabled: prepared.enabled,
+                expectedVersion: prepared.expectedVersion,
+                ...(prepared.eventId === undefined
+                  ? {}
+                  : { eventId: prepared.eventId }),
+                currentMatrix,
+                nextMatrix: parseProjectPermissionMatrix(nextMatrix),
+                ...(context.payloadDigest === undefined
+                  ? {}
+                  : { payloadDigest: context.payloadDigest }),
+                ...(context.safeMetadata === undefined
+                  ? {}
+                  : { safeMetadata: context.safeMetadata }),
+              },
+            );
+          if (callbackResult !== undefined) {
+            if (callbackResult === null || typeof callbackResult !== "object") {
+              return failInvariant();
+            }
+            const callbackOutcome = callbackResult.outcome;
+            if (callbackOutcome === "REJECT_NO_SIDE_EFFECT") {
+              throw new RolePermissionMutationError(
+                ROLE_PERMISSION_MUTATION_PROJECT_ACCESS_REJECTION_CODE,
+              );
+            }
+            if (
+              callbackOutcome !== "CONTINUE" &&
+              callbackOutcome !== "STOP_WAITING" &&
+              callbackOutcome !== "REAUTH_REQUIRED" &&
+              callbackOutcome !== "CANCEL"
+            ) return failInvariant();
+          }
+        }
         await this.permissionAuditAppendPort.append(
           transaction,
           permissionAuditInput(
@@ -901,7 +988,15 @@ export class RolePermissionMutation {
         return accepted(record);
       }, SERIALIZABLE_TRANSACTION_OPTIONS);
     } catch (error: unknown) {
-      if (error instanceof RolePermissionMutationError) throw error;
+      if (error instanceof RolePermissionMutationError) {
+        if (
+          error.code ===
+          ROLE_PERMISSION_MUTATION_PROJECT_ACCESS_REJECTION_CODE
+        ) {
+          return rejected("PROJECT_ACCESS_REJECTED");
+        }
+        throw error;
+      }
       if (isTransactionConflict(error)) {
         return rejected(ROLE_PERMISSION_MUTATION_VERSION_CONFLICT_REASON);
       }
