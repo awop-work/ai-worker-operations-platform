@@ -231,5 +231,6 @@ npm run agents -- _collect <ticket-id>
 - 全子Ticketが`DONE`かつ親AC/Gate確認済みで初めて`DONE`
 - 子Ticketの`DONE`だけで親をDONEにしない
 - 子または親Ticketの状態を変更したら、同じ作業内で領域READMEの分割表、`EXECUTION_ORDER.md`の停止一覧・Wave表示・進捗集計を正式Ticketと同期する。正式Ticketのみ更新して派生表示を古いまま残さない
+- 親Ticketの完了判定では、依存先の親Ticketが`DONE`かどうかを自動的な待機条件にしない。明示依存を実装開始条件、受入／Evidence依存、親子集約Gateに分け、受入済みの個別契約と当該親のAC／Evidenceを確認する。依存先親の集約Acceptanceは、当該親のACが明示的に要求しない限り完了条件ではない。
 
 親TicketをWorkerへ直接Dispatchする必要がある場合は、実行単位として十分小さく、`Write Scope`が明示されている場合に限る。
