@@ -2,14 +2,9 @@
   "version": 1,
   "boundaries": [
     {
-      "name": "server-composition",
-      "roots": ["src/auth/server-bootstrap.ts"],
-      "mayImport": ["server-composition", "control-plane", "shared"]
-    },
-    {
       "name": "server-runtime-bridge",
       "roots": ["src/instrumentation.ts"],
-      "mayImport": ["server-runtime-bridge", "server-composition", "control-plane", "shared"]
+      "mayImport": ["server-runtime-bridge", "control-plane", "shared"]
     },
     {
       "name": "runner-protocol",
