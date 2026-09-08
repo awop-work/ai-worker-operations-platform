@@ -1,7 +1,7 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 import * as ts from "typescript";
 
 interface BoundaryConfigEntry {
@@ -38,8 +38,20 @@ interface ModuleReference {
   typeOnly: boolean;
 }
 
-const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = path.resolve(scriptDirectory, "../../..");
+function getRepositoryRoot(): string {
+  try {
+    const output = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return path.resolve(output.trim());
+  } catch {
+    throw new Error("unable to determine the Git repository root");
+  }
+}
+
+const repositoryRoot = getRepositoryRoot();
 const configPath = path.join(
   repositoryRoot,
   "config/architecture-boundaries.json",
