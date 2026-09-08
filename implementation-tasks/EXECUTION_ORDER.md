@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 着手中（2026-09-08）
 
-- `AWOP-10-03`：親`IN_PROGRESS`、C0／C1は受入済み。PR #96レビュー追補`AWOP-10-03-R1`を`READY`、R2／R3はR1依存の`BACKLOG`（`coordination/awop-10-03`）
+- `AWOP-10-03`：親`IN_PROGRESS`、C0／C1／PR #96レビュー追補R1〜R3は受入済み。PR #96 CIと親Acceptanceを待機中（`coordination/awop-10-03`）
 
 ### 停止・親Acceptance待ち
 
