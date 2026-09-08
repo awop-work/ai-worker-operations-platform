@@ -1,6 +1,6 @@
 # AWOP-02-07-R2: PR #92 current main統合・D3専用DB再検証
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/02-project-access.md` 4.5、`requirements/10-deployment-and-quality.md` 18.1
@@ -28,10 +28,10 @@ PR #92の発生元Branchへ、Coordinator確認時点の`origin/main`（#91／#9
 
 ## 対象
 
-- [ ] `origin/main`をPR #92発生元Branchへ実Mergeし、両方の意図を保持した競合なしSnapshotを作る
-- [ ] 統合後の実`claimTaskInTransaction()`／Artifact経路で、Browser／Runner認可が返す`ALLOWED.projectContext`をそのままQueue／Artifactへ渡すD3 Testを専用DBで再実行する
-- [ ] Browser／Runnerが`DENIED`のとき下流Repository呼出しが0回で、Queue／Artifact／AuditのDB／Volume副作用が不変であることを確認する
-- [ ] Queue claim collisionのRollbackとFixture Cleanupを含め、TestがSkipせず完走することを確認する
+- [x] `origin/main`をPR #92発生元Branchへ実Mergeし、両方の意図を保持した競合なしSnapshotを作る
+- [x] 統合後の実`claimTaskInTransaction()`／Artifact経路で、Browser／Runner認可が返す`ALLOWED.projectContext`をそのままQueue／Artifactへ渡すD3 Testを専用DBで再実行する
+- [x] Browser／Runnerが`DENIED`のとき下流Repository呼出しが0回で、Queue／Artifact／AuditのDB／Volume副作用が不変であることを確認する
+- [x] Queue claim collisionのRollbackとFixture Cleanupを含め、TestがSkipせず完走することを確認する
 
 ## 対象外
 
@@ -41,17 +41,17 @@ PR #92の発生元Branchへ、Coordinator確認時点の`origin/main`（#91／#9
 
 ## 受け入れ条件
 
-- [ ] PR #92発生元Branchに対象`origin/main`を親とする実Merge結果があり、unmerged pathとconflict markerがない
-- [ ] 統合後Snapshotで専用`awop_test`のD3 Integration 2/2（Browser／Runner認可→Queue／Artifact、DENIED no-call、副作用不変、Queue rollback／cleanup）が非Skip・失敗0で成功する
-- [ ] Testの正常系が独立した`createProjectContext`／`createProjectScopePrincipal`を認可根拠にせず、実認可入口の返却ContextだけでQueue／Artifactへ到達する
+- [x] PR #92発生元Branchに対象`origin/main`を親とする実Merge結果があり、unmerged pathとconflict markerがない
+- [x] 統合後Snapshotで専用`awop_test`のD3 Integration 2/2（Browser／Runner認可→Queue／Artifact、DENIED no-call、副作用不変、Queue rollback／cleanup）が非Skip・失敗0で成功する
+- [x] Testの正常系が独立した`createProjectContext`／`createProjectScopePrincipal`を認可根拠にせず、実認可入口の返却ContextだけでQueue／Artifactへ到達する
 - [ ] 変更後PR #92のBuild／Lint／Typecheck／Unit Testが成功し、current main統合後SnapshotのCI Evidenceを確認できる
 - [ ] Test／Error／AuditへToken、Credential、環境値、body、Path、PIDなどを記録しない
 
 ## 検証
 
-- [ ] `git merge-tree`または実Mergeによる競合／unmerged path確認（対象`origin/main`のrefを記録）
-- [ ] 専用loopback `awop_test`を明示opt-inしたD3 Integration 2/2（非Skip、Rollback／Cleanup含む）
-- [ ] 対象TestのLint／Typecheck、`git diff --check`
+- [x] `git merge-tree`または実Mergeによる競合／unmerged path確認（対象`origin/main`のrefを記録）
+- [x] 専用loopback `awop_test`を明示opt-inしたD3 Integration 2/2（非Skip、Rollback／Cleanup含む）
+- [x] 対象TestのLint／Typecheck、`git diff --check`
 - [ ] 変更後PR #92 CI（Build／Lint／Typecheck／Unit Test）
 
 ## 実装メモ
