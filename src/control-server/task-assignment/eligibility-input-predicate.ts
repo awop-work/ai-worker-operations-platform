@@ -1,5 +1,4 @@
 import type { RunnerAvailabilitySnapshot } from "@/src/shared/runner-protocol-contract.js";
-// @ts-expect-error TS5097 -- Web build resolves the source .ts module directly.
 import type { RunnerSession } from "@/src/awop-protocol/runner-transport-contract.ts";
 import type {
   ConflictEligibilityResult,
