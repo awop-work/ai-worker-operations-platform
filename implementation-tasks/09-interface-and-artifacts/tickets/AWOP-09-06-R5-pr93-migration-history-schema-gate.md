@@ -1,6 +1,6 @@
 # AWOP-09-06-R5: PR #93 Migration履歴・Schema Gate追随
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 15.4、`requirements/10-deployment-and-quality.md` 18.1
@@ -35,13 +35,13 @@ PR #93で追加されたProvider Permission／Execution Policy SnapshotのMigrat
 - [x] `prisma-table-definitions` のexact migration historyがcurrent main統合後の全forward Migrationと一致し、重複番号を含む実順序を検証する
 - [x] Fresh `awop_test`で全forward Migration適用後、Provider Permission 2 TableとExecution Policy Snapshot Table、Project／Owner／Permission／ExecutionのFK・複合Scope・Unique制約を非Skipで検証できる
 - [x] Provider AccountのCredential／Token、環境値、Raw Log、ローカル絶対PathをTest／Error／Auditへ記録しない
-- [ ] 変更後PR #93のBuild／Lint／Typecheck／Unit Testがすべて成功する（Coordinatorが確認）
+- [x] 変更後PR #93のBuild／Lint／Typecheck／Unit Testがすべて成功する（Coordinatorが確認）
 
 ## 検証
 
 - [x] 専用 `awop_test` をresetして全forward Migrationを適用し、`prisma-table-definitions`、`prisma-baseline`、`migration-recovery`の関連Gateを非Skipで確認する
 - [x] 対象TestのESLint／Typecheck、`git diff --check`
-- [ ] 変更後PR #93 CI（Build／Lint／Typecheck／Unit Test）
+- [x] 変更後PR #93 CI（Build／Lint／Typecheck／Unit Test）
 
 ## 実装メモ
 
@@ -51,4 +51,10 @@ PR #93再レビューで、既存のexact migration-history期待値がcurrent m
 
 - WorkerのReport、Summary、実差分を確認し、変更が対象Integration TestとSummaryだけであること、`src/**`／`prisma/**`／Migration／Schemaを変更していないことを確認した。
 - 専用`awop_test`をresetして全forward Migrationを適用し、`prisma-table-definitions` 6/6、`prisma-baseline` 4/4（Client生成を含む）、`migration-recovery` 2/2を非Skip・失敗0で確認した。
-- 対象ESLint、Repository maintenance Typecheck、`git diff --check`はWorker Reportで成功している。PR #93のHead更新後CIは未確認のため、R5は`IN_PROGRESS`を維持する。
+- 対象ESLint、Repository maintenance Typecheck、`git diff --check`はWorker Reportで成功している。この時点ではPR #93のHead更新後CIが未確認だったため、R5は`IN_PROGRESS`として保持した。
+
+## Coordinator最終受入記録（2026-09-09）
+
+- PR #93のマージ済みHeadを確認し、`gh pr view 93`の読み取り結果で状態`MERGED`、merge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`、Build／Lint／Typecheck／Unit Testの各Checkが`SUCCESS`であることを確認した。
+- Worker Report、Summary、実差分、専用`awop_test`の`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2（すべて非Skip・失敗0）、対象ESLint／Typecheck／`git diff --check`を突合した。
+- R5の対象、受け入れ条件、検証項目がすべて成立したため、`AWOP-09-06-R5`を`DONE`へ受け入れる。

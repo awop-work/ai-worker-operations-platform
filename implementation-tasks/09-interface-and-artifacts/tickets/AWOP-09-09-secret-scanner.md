@@ -1,6 +1,6 @@
 # AWOP-09-09: Secret検査、隔離、伏字、再送
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 16.3
@@ -13,9 +13,9 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 
 ## 対象
 
-- [ ] 自動Artifactと手動添付を送信直前に検査する
+- [x] 自動Artifactと手動添付を送信直前に検査する
 - [x] 検出または検査失敗したデータをRunner内へ隔離する
-- [ ] 伏字後のPreview、再検査、再送を実装する
+- [x] 伏字後のPreview、再検査、再送を実装する
 
 ## 対象外
 
@@ -24,15 +24,15 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 
 ## 受け入れ条件
 
-- [ ] 未検査、検出あり、検査失敗のデータをServerへ送らない
+- [x] 未検査、検出あり、検査失敗のデータをServerへ送らない
 - [x] AI Workerは継続できるが、必須Artifact待ちの工程は完了しない
-- [ ] 同じ送信データの検査、伏字、送信を順番に処理する
+- [x] 同じ送信データの検査、伏字、送信を順番に処理する
 
 ## 検証
 
-- [ ] 既知形式Secretの検出Test（full PEM回帰を含む）
-- [ ] Scanner異常、Queue上限、再送のIntegration Test（手動／自動入口と同一Artifact直列化を含む）
-- [ ] 伏字後PreviewのUI Test
+- [x] 既知形式Secretの検出Test（full PEM回帰を含む）
+- [x] Scanner異常、Queue上限、再送のIntegration Test（手動／自動入口と同一Artifact直列化を含む）
+- [x] 伏字後PreviewのUI Test
 
 ## 実装メモ
 
@@ -68,3 +68,9 @@ R5のcurrent main統合、automatic artifact snapshot Fixtureの型修正、局�
 - C0／C1／C2のReport、Summary、実差分、依存関係を突合し、各子Ticketが本親の責務境界とWrite Scopeを満たすことを確認した。
 - C0の既知形式Secret検出・隔離、C1の伏字Preview／再検査、C2のQueue直列化・fail-closed再試行・必須Artifact完了条件を対象Unit／Integration Evidenceで確認した。
 - 親Acceptance Criteriaと検証項目が成立したため、親Ticketを`DONE`へ受け入れた。Repository全体回帰はIntegration Gate／PR CIへ委譲する。
+
+## Coordinator最終受入記録（2026-09-09）
+
+C0／C1／C2およびR1〜R5の実差分、Acceptance Criteria、局所Validationを再突合した。C0の既知形式Secret検出・隔離、C1の伏字Preview・再検査・UI経路、C2のQueue異常・再送、R1〜R4のレビュー修正、R5のcurrent main統合後Fixture修正を確認し、変更後PR #94のBuild／Lint／Typecheck／Unit Test全成功も確認した。
+
+親の対象、受け入れ条件、検証項目をすべて確認でき、未解決Blockerもないため、親Ticketを`DONE`へ最終受け入れする。

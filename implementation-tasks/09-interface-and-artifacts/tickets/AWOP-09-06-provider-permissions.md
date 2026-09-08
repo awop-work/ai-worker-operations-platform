@@ -1,6 +1,6 @@
 # AWOP-09-06: ProviderとAdapterの二重許可
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.4
@@ -14,8 +14,8 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 ## 対象
 
 - [x] Project単位のProviderとAdapter許可を保存する
-- [ ] Runner Owner単位のProvider Account利用許可をProject単位で保存する
-- [ ] Policy VersionをExecutionとAuditへ記録する
+- [x] Runner Owner単位のProvider Account利用許可をProject単位で保存する
+- [x] Policy VersionをExecutionとAuditへ記録する
 
 ## 対象外
 
@@ -24,15 +24,15 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 
 ## 受け入れ条件
 
-- [ ] どちらか一方の許可がない場合はAI CLIを起動しない
-- [ ] 実行途中の許可失効をAWOP-13-06のAction Matrixどおりに扱う
-- [ ] Provider AccountのTokenをAPI、DB、Logへ送信しない
+- [x] どちらか一方の許可がない場合はAI CLIを起動しない
+- [x] 実行途中の許可失効をAWOP-13-06のAction Matrixどおりに扱う
+- [x] Provider AccountのTokenをAPI、DB、Logへ送信しない
 
 ## 検証
 
-- [ ] 許可組み合わせの表駆動Test
-- [ ] 途中失効のIntegration Test
-- [ ] Credential非記録Test
+- [x] 許可組み合わせの表駆動Test
+- [x] 途中失効のIntegration Test
+- [x] Credential非記録Test
 
 ## 実装メモ
 
@@ -48,7 +48,7 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 | [AWOP-09-06-R2](./AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
 | [AWOP-09-06-R3](./AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
 | [AWOP-09-06-R4](./AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | DONE |
-| [AWOP-09-06-R5](./AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | IN_PROGRESS |
+| [AWOP-09-06-R5](./AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | DONE |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため、R1のCI追補完了まで親Ticketを`IN_PROGRESS`へ戻した。
 
@@ -84,3 +84,10 @@ PR #93再レビューで、既存のexact migration-history／table-definition G
 ## PR #93 R5進捗（2026-09-08）
 
 R5のIntegration Gate更新をWorker Reportと実差分で確認した。専用`awop_test`の全forward Migration後に`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、対象ESLint／Typecheck／`git diff --check`も成功している。変更後PR #93 CI確認まではR5と親を`IN_PROGRESS`で保持する。
+
+## Coordinator最終受入記録（2026-09-09）
+
+- C0／C1／R1〜R5のReport、Summary、実差分、依存関係を突合し、全子Ticketが親のWrite Scopeと責務境界を満たして`DONE`であることを確認した。
+- 二重許可、Project／Runner Ownerスコープ、起動前拒否、実行中失効と永続状態遷移、Policy Version／Audit、Credential非記録の親Acceptance Evidenceを確認した。
+- 専用`awop_test`のMigration／Schema Gate（`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2、すべて非Skip・失敗0）と、PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`、merge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認した。
+- 親の対象、受け入れ条件、検証項目がすべて成立したため、`AWOP-09-06`を`DONE`へ最終受け入れする。
