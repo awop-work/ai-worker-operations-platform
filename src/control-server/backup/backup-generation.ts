@@ -25,6 +25,9 @@ import {
 import { requireProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
   captureBackupData,
+  consumeBackupCaptureProvenance,
+  isIssuedBackupCapture,
+  isTrustedBackupCapture,
   normalizeBackupCapture,
   type BackupCaptureResult,
 } from "./backup-capture.js";
@@ -59,7 +62,7 @@ export type BackupExternalWriteStatus =
   (typeof BACKUP_EXTERNAL_WRITE_STATUSES)[number];
 
 export const BACKUP_EXTERNAL_DATA_SCOPE =
-  "DB_SNAPSHOT_ARTIFACT_MANIFEST_CHECKSUM_AND_DELETION_RECORDS" as const;
+  "DB_SNAPSHOT_PAYLOAD_ARTIFACT_BODY_PAYLOAD_MANIFEST_CHECKSUM_AND_DELETION_RECORDS" as const;
 
 /** B-07's approved destination is metadata only; no client or bucket is kept. */
 export const BACKUP_DESTINATION = Object.freeze({
@@ -218,7 +221,7 @@ export type BackupGenerationInput = Readonly<{
   consistencyPoint: unknown;
   targetVersion: unknown;
   capturedAt: unknown;
-  /** New R1 path. The value must come from BackupCapturePort. */
+  /** Production persistence path. The value must come from captureBackupData. */
   capture?: unknown;
   dbSnapshot?: unknown;
   artifacts?: unknown;
@@ -314,6 +317,7 @@ export type PreparedBackupGeneration = Readonly<
     backupEncryptionAlgorithm: typeof BACKUP_ENCRYPTION_ALGORITHM;
     backupEncryptionRequired: true;
     externalWriteStatus: BackupExternalWriteStatus;
+    dataScope: typeof BACKUP_EXTERNAL_DATA_SCOPE;
     /** CAPTURED is the only value accepted by BackupGenerationRepository.create. */
     captureBoundary: "CAPTURED" | "LEGACY_SYNTHETIC";
     dbSnapshotPayload: BackupDatabasePayload | null;
@@ -933,6 +937,7 @@ function calculateBackupChecksum(
       artifactManifestPresent: core.artifactManifestPresent,
       artifactManifest: core.artifactManifest,
       deletionRecords: core.deletionRecords,
+      dataScope: BACKUP_EXTERNAL_DATA_SCOPE,
       destination: BACKUP_DESTINATION,
       backupEncryption: {
         algorithm: BACKUP_ENCRYPTION_ALGORITHM,
@@ -1160,7 +1165,7 @@ function failIncompletePayload(): never {
   );
 }
 
-export function prepareCapturedBackupGeneration(
+function prepareCapturedBackupGenerationWithBoundary(
   input: Readonly<{
     projectContext: unknown;
     backupGenerationId: unknown;
@@ -1170,8 +1175,15 @@ export function prepareCapturedBackupGeneration(
     capturedAt: unknown;
     capture: unknown;
   }>,
+  captureBoundary: "CAPTURED" | "LEGACY_SYNTHETIC",
 ): PreparedBackupGeneration {
   const identity = parseCapturedGenerationIdentity(input);
+  if (
+    captureBoundary === "CAPTURED" &&
+    !isTrustedBackupCapture(identity.record.capture)
+  ) {
+    return failInput("capture");
+  }
   const capture = normalizeBackupCapture(identity.record.capture, {
     projectId: identity.projectId,
     restoreGeneration: identity.restoreGeneration,
@@ -1194,7 +1206,7 @@ export function prepareCapturedBackupGeneration(
   const status = expectedStatusForCore(core);
   const verificationResult: BackupVerificationResult =
     status === "SUCCEEDED" ? "PASSED" : "FAILED";
-  return Object.freeze({
+  const prepared = Object.freeze({
     backupGenerationId: identity.backupGenerationId,
     ...core,
     dbSnapshotId: payload.dbSnapshot.snapshotId,
@@ -1209,10 +1221,49 @@ export function prepareCapturedBackupGeneration(
     backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
     backupEncryptionRequired: true,
     externalWriteStatus: "NOT_APPROVED" as const,
-    captureBoundary: "CAPTURED" as const,
+    dataScope: BACKUP_EXTERNAL_DATA_SCOPE,
+    captureBoundary,
     dbSnapshotPayload: payload.dbSnapshotPayload,
     artifactPayloads: Object.freeze(payload.artifactPayloads),
   });
+  if (
+    captureBoundary === "CAPTURED" &&
+    !consumeBackupCaptureProvenance(identity.record.capture)
+  ) {
+    return failInput("capture");
+  }
+  return prepared;
+}
+
+export function prepareCapturedBackupGeneration(
+  input: Readonly<{
+    projectContext: unknown;
+    backupGenerationId: unknown;
+    restoreGeneration: unknown;
+    consistencyPoint: unknown;
+    targetVersion: unknown;
+    capturedAt: unknown;
+    capture: unknown;
+  }>,
+): PreparedBackupGeneration {
+  return prepareCapturedBackupGenerationWithBoundary(input, "CAPTURED");
+}
+
+function prepareSyntheticCaptureBackupGeneration(
+  input: BackupGenerationInput,
+): PreparedBackupGeneration {
+  return prepareCapturedBackupGenerationWithBoundary(
+    input as Readonly<{
+      projectContext: unknown;
+      backupGenerationId: unknown;
+      restoreGeneration: unknown;
+      consistencyPoint: unknown;
+      targetVersion: unknown;
+      capturedAt: unknown;
+      capture: unknown;
+    }>,
+    "LEGACY_SYNTHETIC",
+  );
 }
 
 export const prepareBackupGenerationFromCapture =
@@ -1367,6 +1418,7 @@ function prepareLegacyBackupGeneration(
     backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
     backupEncryptionRequired: true,
     externalWriteStatus: "NOT_APPROVED" as const,
+    dataScope: BACKUP_EXTERNAL_DATA_SCOPE,
     captureBoundary: "LEGACY_SYNTHETIC" as const,
     dbSnapshotPayload: null,
     artifactPayloads: Object.freeze([]),
@@ -1381,13 +1433,26 @@ export function prepareBackupGeneration(
   input: BackupGenerationInput,
 ): PreparedBackupGeneration {
   if (isPlainRecord(input) && hasOwn(input, "capture")) {
-    return prepareCapturedBackupGeneration(input as never);
+    return isIssuedBackupCapture(input.capture)
+      ? prepareCapturedBackupGeneration(input as never)
+      : prepareSyntheticCaptureBackupGeneration(input);
   }
   return prepareLegacyBackupGeneration(input);
 }
 
-/** Production creation entry point; a capture result is mandatory. */
-export const createBackupGeneration = prepareCapturedBackupGeneration;
+/** Production creation entry point; a capture result is mandatory and trusted. */
+export function createBackupGeneration(
+  input: BackupGenerationInput,
+): PreparedBackupGeneration {
+  if (
+    !isPlainRecord(input) ||
+    !hasOwn(input, "capture") ||
+    !isTrustedBackupCapture(input.capture)
+  ) {
+    return failInput("capture");
+  }
+  return prepareCapturedBackupGeneration(input as never);
+}
 
 function isConsistentPreparedGeneration(
   generation: PreparedBackupGeneration,
@@ -1400,6 +1465,7 @@ function isConsistentPreparedGeneration(
       ) ||
       generation.backupEncryptionAlgorithm !== BACKUP_ENCRYPTION_ALGORITHM ||
       generation.backupEncryptionRequired !== true ||
+      generation.dataScope !== BACKUP_EXTERNAL_DATA_SCOPE ||
       stableJson(generation.destination) !== stableJson(BACKUP_DESTINATION)
     ) {
       return false;
@@ -2131,6 +2197,7 @@ function toRecord(
     backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
     backupEncryptionRequired: true,
     externalWriteStatus: parseStoredExternalWriteStatus(row.externalWriteStatus),
+    dataScope: BACKUP_EXTERNAL_DATA_SCOPE,
     captureBoundary: "CAPTURED" as const,
     dbSnapshotPayload: mapped.dbSnapshotPayload,
     artifactPayloads: mapped.artifactPayloads,
@@ -2144,7 +2211,11 @@ export class BackupGenerationRepository {
   constructor(private readonly client: BackupGenerationDatabaseClient) {}
 
   async create(input: BackupGenerationInput): Promise<BackupGenerationRecord> {
-    if (!isPlainRecord(input) || !hasOwn(input, "capture")) {
+    if (
+      !isPlainRecord(input) ||
+      !hasOwn(input, "capture") ||
+      !isTrustedBackupCapture(input.capture)
+    ) {
       return failInput("capture");
     }
     const prepared = prepareCapturedBackupGeneration(input as never);
@@ -2406,6 +2477,7 @@ export function serializeBackupGeneration(
     destination: generation.destination,
     backupEncryptionAlgorithm: generation.backupEncryptionAlgorithm,
     backupEncryptionRequired: generation.backupEncryptionRequired,
+    dataScope: generation.dataScope,
   });
   return new Uint8Array(Buffer.from(json, "utf8"));
 }
@@ -2497,6 +2569,7 @@ export function deserializeBackupGeneration(
     "destination",
     "backupEncryptionAlgorithm",
     "backupEncryptionRequired",
+    "dataScope",
   ]);
   if (record.payloadFormatVersion !== BACKUP_PAYLOAD_FORMAT_VERSION) {
     return failInvariant();
@@ -2521,6 +2594,7 @@ export function deserializeBackupGeneration(
     stableJson(record.destination) !== stableJson(BACKUP_DESTINATION) ||
     record.backupEncryptionAlgorithm !== BACKUP_ENCRYPTION_ALGORITHM ||
     record.backupEncryptionRequired !== true ||
+    record.dataScope !== BACKUP_EXTERNAL_DATA_SCOPE ||
     record.dbSnapshotId === null ||
     record.dbSnapshotChecksum === null ||
     record.dbSnapshotVersion === null ||
@@ -2599,6 +2673,7 @@ export function deserializeBackupGeneration(
     backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
     backupEncryptionRequired: true as const,
     externalWriteStatus: "NOT_APPROVED" as const,
+    dataScope: BACKUP_EXTERNAL_DATA_SCOPE,
     captureBoundary: "CAPTURED" as const,
     dbSnapshotPayload,
     artifactPayloads,

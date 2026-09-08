@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  createBackupCapturePort,
+} from "@/src/control-server/backup/backup-capture.js";
+import {
   BACKUP_DESTINATION,
   BACKUP_EXTERNAL_DATA_SCOPE,
   BACKUP_GENERATION_EXTERNAL_WRITE_NOT_APPROVED_CODE,
@@ -9,8 +12,7 @@ import {
   BackupGenerationError,
   decryptBackupPayload,
   deserializeBackupGeneration,
-  prepareBackupGeneration,
-  type BackupGenerationInput,
+  captureAndPrepareBackupGeneration,
   type PreparedBackupGeneration,
 } from "@/src/control-server/backup/backup-generation.js";
 import {
@@ -35,73 +37,81 @@ function digest(letter: string): string {
   return `sha256:${letter.repeat(64)}`;
 }
 
-function createGeneration(
+async function createGeneration(
   id: string,
   capturedAt: string,
-): PreparedBackupGeneration {
-  const input: BackupGenerationInput = {
-    projectContext,
-    backupGenerationId: id,
-    restoreGeneration: 1,
-    consistencyPoint: `cp-${id}`,
-    targetVersion: `version-${id}`,
-    capturedAt: new Date(capturedAt),
-    capture: {
-      projectId: "project-a",
-      restoreGeneration: 1,
-      consistencyPoint: `cp-${id}`,
-      targetVersion: `version-${id}`,
-      dbSnapshot: {
-        projectId: "project-a",
-        snapshotId: `${id}-db`,
-        checksum: digest("a"),
-        byteSize: 999,
-        version: `version-${id}`,
-        consistencyPoint: `cp-${id}`,
-        complete: true,
-        bytes: new Uint8Array([1, 2, 3]),
-      },
-      artifacts: [
-        {
-          artifactId: `${id}-artifact`,
-          projectId: "project-a",
-          artifactKind: "STRUCTURED",
-          contentDigest: digest("b"),
-          byteSize: 999,
-          bodyState: "ATTACHED",
-          version: 1,
-          createdAt: new Date(capturedAt),
-          body: new Uint8Array([4, 5, 6, 7]),
-          restoreGeneration: 1,
-          consistencyPoint: `cp-${id}`,
-          targetVersion: `version-${id}`,
-        },
-        {
-          artifactId: `${id}-deleted`,
-          projectId: "project-a",
-          artifactKind: "STRUCTURED",
-          contentDigest: digest("c"),
-          byteSize: 4,
-          bodyState: "DELETED",
-          version: 1,
-          createdAt: new Date(capturedAt),
-          deletedAt: new Date(capturedAt),
-          deletionReason: "RETENTION_EXPIRED",
-          body: null,
-          restoreGeneration: 1,
-          consistencyPoint: `cp-${id}`,
-          targetVersion: `version-${id}`,
-        },
-      ],
-    },
-  };
-  return prepareBackupGeneration(input);
+): Promise<PreparedBackupGeneration> {
+  return capturedGeneration(id, capturedAt);
 }
 
 function generationWithRecordDates(
   generation: PreparedBackupGeneration,
 ): BackupRetentionGeneration {
   return generation;
+}
+
+async function capturedGeneration(
+  id: string,
+  capturedAt: string,
+): Promise<PreparedBackupGeneration> {
+  const consistencyPoint = `cp-${id}`;
+  const targetVersion = `version-${id}`;
+  return captureAndPrepareBackupGeneration({
+    projectContext,
+    backupGenerationId: id,
+    restoreGeneration: 1,
+    consistencyPoint,
+    targetVersion,
+    capturedAt: new Date(capturedAt),
+    capturePort: createBackupCapturePort({
+      database: {
+        capture: async () => ({
+          projectId: "project-a",
+          snapshotId: `${id}-db`,
+          checksum: digest("a"),
+          byteSize: 999,
+          version: targetVersion,
+          consistencyPoint,
+          complete: true,
+          bytes: new Uint8Array([1, 2, 3]),
+        }),
+      },
+      artifacts: {
+        capture: async () => [
+          {
+            artifactId: `${id}-artifact`,
+            projectId: "project-a",
+            artifactKind: "STRUCTURED",
+            contentDigest: digest("b"),
+            byteSize: 999,
+            bodyState: "ATTACHED",
+            version: 1,
+            createdAt: new Date(capturedAt),
+            body: new Uint8Array([4, 5, 6, 7]),
+            restoreGeneration: 1,
+            consistencyPoint,
+            targetVersion,
+          },
+          {
+            artifactId: `${id}-deleted`,
+            projectId: "project-a",
+            artifactKind: "STRUCTURED",
+            contentDigest: digest("c"),
+            byteSize: 4,
+            bodyState: "DELETED",
+            version: 1,
+            createdAt: new Date(capturedAt),
+            deletedAt: new Date(capturedAt),
+            deletionReason: "RETENTION_EXPIRED",
+            body: null,
+            restoreGeneration: 1,
+            consistencyPoint,
+            targetVersion,
+          },
+        ],
+      },
+    }),
+  });
 }
 
 function observedArtifacts(generation: PreparedBackupGeneration) {
@@ -113,12 +123,12 @@ function observedArtifacts(generation: PreparedBackupGeneration) {
   }));
 }
 
-test("retains the latest three successes and deletes only older successes", () => {
+test("retains the latest three successes and deletes only older successes", async () => {
   const generations = [
-    createGeneration("g1", "2026-09-01T00:00:00.000Z"),
-    createGeneration("g2", "2026-09-02T00:00:00.000Z"),
-    createGeneration("g3", "2026-09-03T00:00:00.000Z"),
-    createGeneration("g4", "2026-09-04T00:00:00.000Z"),
+    await createGeneration("g1", "2026-09-01T00:00:00.000Z"),
+    await createGeneration("g2", "2026-09-02T00:00:00.000Z"),
+    await createGeneration("g3", "2026-09-03T00:00:00.000Z"),
+    await createGeneration("g4", "2026-09-04T00:00:00.000Z"),
   ];
 
   const plan = planBackupRetention({
@@ -137,7 +147,7 @@ test("retains the latest three successes and deletes only older successes", () =
 });
 
 test("a failed daily generation preserves the last success and performs no deletion", async () => {
-  const existing = [createGeneration("g1", "2026-09-07T00:00:00.000Z")];
+  const existing = [await createGeneration("g1", "2026-09-07T00:00:00.000Z")];
   let deleteCalls = 0;
   const result = await runDailyBackupRetention({
     now: new Date("2026-09-08T00:00:00.000Z"),
@@ -157,8 +167,8 @@ test("a failed daily generation preserves the last success and performs no delet
   assert.equal(deleteCalls, 0);
 });
 
-test("integrity verification detects a missing artifact and a changed DB dump checksum", () => {
-  const generation = createGeneration("g1", "2026-09-07T00:00:00.000Z");
+test("integrity verification detects a missing artifact and a changed DB dump checksum", async () => {
+  const generation = await createGeneration("g1", "2026-09-07T00:00:00.000Z");
   const result = verifyBackupIntegrity({
     generation,
     dbSnapshot: {
@@ -180,7 +190,7 @@ test("integrity verification detects a missing artifact and a changed DB dump ch
 });
 
 test("periodic integrity inspection reports a corrupt retained generation", async () => {
-  const generation = createGeneration("g1", "2026-09-07T00:00:00.000Z");
+  const generation = await createGeneration("g1", "2026-09-07T00:00:00.000Z");
   const result = await inspectBackupGenerations({
     generations: [generation],
     loadObservation: async () => ({
@@ -202,7 +212,7 @@ test("periodic integrity inspection reports a corrupt retained generation", asyn
 });
 
 test("deletion records are replayed before any artifact is provided", async () => {
-  const generation = createGeneration("g1", "2026-09-07T00:00:00.000Z");
+  const generation = await createGeneration("g1", "2026-09-07T00:00:00.000Z");
   const events: string[] = [];
   const result = await reapplyBackupDeletionRecords({
     generation,
@@ -231,7 +241,7 @@ test("deletion records are replayed before any artifact is provided", async () =
 });
 
 test("restore failures stop before Artifact provision and reject a wrong project", async () => {
-  const generation = createGeneration("g1", "2026-09-07T00:00:00.000Z");
+  const generation = await createGeneration("g1", "2026-09-07T00:00:00.000Z");
   let databaseCalls = 0;
   let databaseFailureDeletionCalls = 0;
   let databaseFailureProvideCalls = 0;
@@ -310,7 +320,7 @@ test("restore failures stop before Artifact provision and reject a wrong project
 });
 
 test("automatic restore is rejected and external preparation requires exact approval", async () => {
-  const generation = createGeneration("g1", "2026-09-07T00:00:00.000Z");
+  const generation = await capturedGeneration("external", "2026-09-07T00:00:00.000Z");
   await assert.rejects(
     () =>
       reapplyBackupDeletionRecords({
@@ -355,6 +365,27 @@ test("automatic restore is rejected and external preparation requires exact appr
       error.code === BACKUP_GENERATION_EXTERNAL_WRITE_NOT_APPROVED_CODE,
   );
 
+  assert.throws(
+    () =>
+      prepareBackupExternalTransfer({
+        generation,
+        artifactKey,
+        backupKey: key,
+        approval: {
+          approved: true,
+          destinationProvider: BACKUP_DESTINATION.provider,
+          destinationRegion: BACKUP_DESTINATION.region,
+          destinationStorageClass: BACKUP_DESTINATION.storageClass,
+          dataScope: "DB_SNAPSHOT_ARTIFACT_MANIFEST_CHECKSUM_AND_DELETION_RECORDS",
+          feeAcknowledged: true,
+          sideEffectsAcknowledged: true,
+        },
+      }),
+    (error: unknown) =>
+      error instanceof BackupGenerationError &&
+      error.code === BACKUP_GENERATION_EXTERNAL_WRITE_NOT_APPROVED_CODE,
+  );
+
   const transfer = prepareBackupExternalTransfer({
     generation,
     artifactKey,
@@ -370,6 +401,7 @@ test("automatic restore is rejected and external preparation requires exact appr
     },
   });
   assert.equal(transfer.destination.region, "ap-northeast-1");
+  assert.equal(transfer.dataScope, BACKUP_EXTERNAL_DATA_SCOPE);
   assert.equal(transfer.encryptedPayload.algorithm, "AES-256-GCM");
 
   const serialized = decryptBackupPayload(transfer.encryptedPayload, key);
@@ -417,10 +449,10 @@ test("daily cadence and payload checksum are explicit", () => {
 
 test("retention deletion failure never rewrites the retained generations", async () => {
   const generations = [
-    createGeneration("g1", "2026-09-01T00:00:00.000Z"),
-    createGeneration("g2", "2026-09-02T00:00:00.000Z"),
-    createGeneration("g3", "2026-09-03T00:00:00.000Z"),
-    createGeneration("g4", "2026-09-04T00:00:00.000Z"),
+    await createGeneration("g1", "2026-09-01T00:00:00.000Z"),
+    await createGeneration("g2", "2026-09-02T00:00:00.000Z"),
+    await createGeneration("g3", "2026-09-03T00:00:00.000Z"),
+    await createGeneration("g4", "2026-09-04T00:00:00.000Z"),
   ];
   const result = await executeBackupRetention({
     generations,

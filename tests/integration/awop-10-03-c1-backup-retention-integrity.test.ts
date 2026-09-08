@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  prepareBackupGeneration,
-  type BackupGenerationInput,
+  captureAndPrepareBackupGeneration,
   type PreparedBackupGeneration,
 } from "@/src/control-server/backup/backup-generation.js";
+import { createBackupCapturePort } from "@/src/control-server/backup/backup-capture.js";
 import {
   reapplyBackupDeletionRecords,
   runDailyBackupRetention,
@@ -19,64 +19,68 @@ function digest(letter: string): string {
   return `sha256:${letter.repeat(64)}`;
 }
 
-function generation(id: string, capturedAt: string): PreparedBackupGeneration {
-  const input: BackupGenerationInput = {
+async function generation(
+  id: string,
+  capturedAt: string,
+): Promise<PreparedBackupGeneration> {
+  const consistencyPoint = `cp-${id}`;
+  const targetVersion = `version-${id}`;
+  return captureAndPrepareBackupGeneration({
     projectContext,
     backupGenerationId: id,
     restoreGeneration: 1,
-    consistencyPoint: `cp-${id}`,
-    targetVersion: `version-${id}`,
+    consistencyPoint,
+    targetVersion,
     capturedAt: new Date(capturedAt),
-    capture: {
-      projectId: "project-integration",
-      restoreGeneration: 1,
-      consistencyPoint: `cp-${id}`,
-      targetVersion: `version-${id}`,
-      dbSnapshot: {
-        projectId: "project-integration",
-        snapshotId: `${id}-db`,
-        checksum: digest("a"),
-        byteSize: 999,
-        version: `version-${id}`,
-        consistencyPoint: `cp-${id}`,
-        complete: true,
-        bytes: new Uint8Array([9, 8, 7]),
+    capturePort: createBackupCapturePort({
+      database: {
+        capture: async () => ({
+          projectId: "project-integration",
+          snapshotId: `${id}-db`,
+          checksum: digest("a"),
+          byteSize: 999,
+          version: targetVersion,
+          consistencyPoint,
+          complete: true,
+          bytes: new Uint8Array([9, 8, 7]),
+        }),
       },
-      artifacts: [
-        {
-          artifactId: `${id}-artifact`,
-          projectId: "project-integration",
-          artifactKind: "STRUCTURED",
-          contentDigest: digest("b"),
-          byteSize: 1,
-          bodyState: "ATTACHED",
-          version: 1,
-          createdAt: new Date(capturedAt),
-          body: new Uint8Array([4, 5, 6]),
-          restoreGeneration: 1,
-          consistencyPoint: `cp-${id}`,
-          targetVersion: `version-${id}`,
-        },
-        {
-          artifactId: `${id}-deleted`,
-          projectId: "project-integration",
-          artifactKind: "STRUCTURED",
-          contentDigest: digest("c"),
-          byteSize: 1,
-          bodyState: "DELETED",
-          version: 1,
-          createdAt: new Date(capturedAt),
-          deletedAt: new Date(capturedAt),
-          deletionReason: "RETENTION_EXPIRED",
-          body: null,
-          restoreGeneration: 1,
-          consistencyPoint: `cp-${id}`,
-          targetVersion: `version-${id}`,
-        },
-      ],
-    },
-  };
-  return prepareBackupGeneration(input);
+      artifacts: {
+        capture: async () => [
+          {
+            artifactId: `${id}-artifact`,
+            projectId: "project-integration",
+            artifactKind: "STRUCTURED",
+            contentDigest: digest("b"),
+            byteSize: 1,
+            bodyState: "ATTACHED",
+            version: 1,
+            createdAt: new Date(capturedAt),
+            body: new Uint8Array([4, 5, 6]),
+            restoreGeneration: 1,
+            consistencyPoint,
+            targetVersion,
+          },
+          {
+            artifactId: `${id}-deleted`,
+            projectId: "project-integration",
+            artifactKind: "STRUCTURED",
+            contentDigest: digest("c"),
+            byteSize: 1,
+            bodyState: "DELETED",
+            version: 1,
+            createdAt: new Date(capturedAt),
+            deletedAt: new Date(capturedAt),
+            deletionReason: "RETENTION_EXPIRED",
+            body: null,
+            restoreGeneration: 1,
+            consistencyPoint,
+            targetVersion,
+          },
+        ],
+      },
+    }),
+  });
 }
 
 class MemoryRetentionStore {
@@ -100,16 +104,16 @@ class MemoryRetentionStore {
 
 test("integration fixture deletes the oldest generation only after the fourth success", async () => {
   const store = new MemoryRetentionStore([
-    generation("g1", "2026-09-01T00:00:00.000Z"),
-    generation("g2", "2026-09-02T00:00:00.000Z"),
-    generation("g3", "2026-09-03T00:00:00.000Z"),
+    await generation("g1", "2026-09-01T00:00:00.000Z"),
+    await generation("g2", "2026-09-02T00:00:00.000Z"),
+    await generation("g3", "2026-09-03T00:00:00.000Z"),
   ]);
   const result = await runDailyBackupRetention({
     now: new Date("2026-09-04T00:00:00.000Z"),
     lastAttemptAt: new Date("2026-09-03T00:00:00.000Z"),
     existingGenerations: store.generations,
     createGeneration: async () => {
-      const created = generation("g4", "2026-09-04T00:00:00.000Z");
+      const created = await generation("g4", "2026-09-04T00:00:00.000Z");
       store.generations.push(created);
       return created;
     },
@@ -132,9 +136,9 @@ test("integration fixture deletes the oldest generation only after the fourth su
 
 test("integration fixture keeps all prior generations when generation creation fails", async () => {
   const store = new MemoryRetentionStore([
-    generation("g1", "2026-09-01T00:00:00.000Z"),
-    generation("g2", "2026-09-02T00:00:00.000Z"),
-    generation("g3", "2026-09-03T00:00:00.000Z"),
+    await generation("g1", "2026-09-01T00:00:00.000Z"),
+    await generation("g2", "2026-09-02T00:00:00.000Z"),
+    await generation("g3", "2026-09-03T00:00:00.000Z"),
   ]);
   const result = await runDailyBackupRetention({
     now: new Date("2026-09-04T00:00:00.000Z"),
@@ -156,7 +160,7 @@ test("integration fixture keeps all prior generations when generation creation f
 });
 
 test("manual restore applies DB, deletion records, and real Artifact bytes in order", async () => {
-  const source = generation("restore", "2026-09-08T00:00:00.000Z");
+  const source = await generation("restore", "2026-09-08T00:00:00.000Z");
   const events: string[] = [];
   const restoredDatabase: Uint8Array[] = [];
   const providedBodies: Uint8Array[] = [];

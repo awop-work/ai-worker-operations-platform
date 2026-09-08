@@ -136,6 +136,32 @@ function sourceArtifacts(consistencyPoint = "cp-7") {
   ];
 }
 
+async function capturedGenerationInput(
+  backupGenerationId = "backup-generation-7",
+): Promise<BackupGenerationInput> {
+  const capturePort = createBackupCapturePort({
+    database: {
+      capture: async (request: { consistencyPoint?: string }) =>
+        sourceDatabaseSnapshot(request.consistencyPoint),
+    },
+    artifacts: {
+      capture: async (request: { consistencyPoint: string }) =>
+        sourceArtifacts(request.consistencyPoint),
+    },
+  });
+  const capture = await captureBackupData({
+    projectContext,
+    restoreGeneration: 7,
+    targetVersion: "commit-7",
+    capturePort,
+  });
+  return {
+    ...generationInput(),
+    backupGenerationId,
+    capture,
+  };
+}
+
 function assertBackupError(
   callback: () => unknown,
   code: BackupGenerationError["code"],
@@ -283,6 +309,23 @@ test("captures DB and Artifact bytes through one consistency-boundary port", asy
   assert.equal(prepared.captureBoundary, "CAPTURED");
 });
 
+test("requires a Capture-module port before issuing provenance", async () => {
+  await assert.rejects(
+    () =>
+      captureBackupData({
+        projectContext,
+        restoreGeneration: 7,
+        targetVersion: "commit-7",
+        capturePort: {
+          capture: async () => generationInput().capture,
+        } as never,
+      }),
+    (error: unknown) =>
+      error instanceof BackupCaptureError &&
+      error.code === BACKUP_CAPTURE_INPUT_INVALID_CODE,
+  );
+});
+
 test("rejects a DB update after the Artifact capture", async () => {
   let databaseCalls = 0;
   const capturePort = createBackupCapturePort({
@@ -362,7 +405,7 @@ test("rejects an Artifact update after the DB capture", async () => {
 test("repository round-trips checksums and deletion records without widening project scope", async () => {
   const database = new MemoryBackupGenerationDatabase();
   const repository = createBackupGenerationRepository(database.asClient());
-  const generation = await repository.create(generationInput());
+  const generation = await repository.create(await capturedGenerationInput());
   const readBack = await repository.findById({
     projectContext,
     backupGenerationId: generation.backupGenerationId,
@@ -443,6 +486,78 @@ test("does not make incomplete or metadata-only generations restorable", async (
     (error: unknown) =>
       error instanceof BackupGenerationError &&
       error.code === "BACKUP_GENERATION_INPUT_INVALID",
+  );
+
+  await assert.rejects(
+    () => repository.create(generationInput()),
+    (error: unknown) =>
+      error instanceof BackupGenerationError &&
+      error.code === "BACKUP_GENERATION_INPUT_INVALID",
+  );
+
+  const tampered = await capturedGenerationInput("tampered-generation");
+  const tamperedCapture = tampered.capture as {
+    dbSnapshot: { bytes: Uint8Array };
+  };
+  tamperedCapture.dbSnapshot.bytes[0] = 0;
+  await assert.rejects(
+    () => repository.create(tampered),
+    (error: unknown) =>
+      error instanceof BackupGenerationError &&
+      error.code === "BACKUP_GENERATION_INPUT_INVALID",
+  );
+
+  const reusable = await capturedGenerationInput("reusable-generation");
+  await repository.create(reusable);
+  await assert.rejects(
+    () =>
+      repository.create({
+        ...reusable,
+        backupGenerationId: "reused-generation",
+      }),
+    (error: unknown) =>
+      error instanceof BackupGenerationError &&
+      error.code === "BACKUP_GENERATION_INPUT_INVALID",
+  );
+
+  const projectMismatch = await capturedGenerationInput("project-mismatch");
+  await assert.rejects(
+    () =>
+      repository.create({
+        ...projectMismatch,
+        projectContext: createProjectContext("project-b"),
+      }),
+    (error: unknown) =>
+      error instanceof BackupCaptureError &&
+      error.code === BACKUP_CAPTURE_PROJECT_SCOPE_VIOLATION_CODE,
+  );
+
+  const restoreGenerationMismatch = await capturedGenerationInput(
+    "restore-generation-mismatch",
+  );
+  await assert.rejects(
+    () =>
+      repository.create({
+        ...restoreGenerationMismatch,
+        restoreGeneration: 8,
+      }),
+    (error: unknown) =>
+      error instanceof BackupCaptureError &&
+      error.code === BACKUP_CAPTURE_INCONSISTENT_CODE,
+  );
+
+  const targetVersionMismatch = await capturedGenerationInput(
+    "target-version-mismatch",
+  );
+  await assert.rejects(
+    () =>
+      repository.create({
+        ...targetVersionMismatch,
+        targetVersion: "commit-other",
+      }),
+    (error: unknown) =>
+      error instanceof BackupCaptureError &&
+      error.code === BACKUP_CAPTURE_INCONSISTENT_CODE,
   );
 
   const missingBody = {
@@ -544,8 +659,8 @@ test("rejects untrusted project references and unknown fields", () => {
   );
 });
 
-test("encrypts only after separate-key and external approval checks", () => {
-  const generation = prepareBackupGeneration(generationInput());
+test("encrypts only after separate-key and external approval checks", async () => {
+  const generation = prepareBackupGeneration(await capturedGenerationInput());
   const artifactKey = {
     key: new Uint8Array(32).fill(11),
     version: "artifact-key-v1",
@@ -571,6 +686,19 @@ test("encrypts only after separate-key and external approval checks", () => {
         artifactKey,
         backupKey,
         approval: { ...approval, approved: false },
+      }),
+    BACKUP_GENERATION_EXTERNAL_WRITE_NOT_APPROVED_CODE,
+  );
+  assertBackupError(
+    () =>
+      encryptBackupGenerationForExternalTransfer({
+        generation,
+        artifactKey,
+        backupKey,
+        approval: {
+          ...approval,
+          dataScope: "DB_SNAPSHOT_ARTIFACT_MANIFEST_CHECKSUM_AND_DELETION_RECORDS",
+        },
       }),
     BACKUP_GENERATION_EXTERNAL_WRITE_NOT_APPROVED_CODE,
   );
@@ -605,6 +733,12 @@ test("encrypts only after separate-key and external approval checks", () => {
   assert.deepEqual(
     decryptBackupPayload(externalPayload, backupKey),
     serializeBackupGeneration(generation),
+  );
+  assert.equal(generation.dataScope, BACKUP_EXTERNAL_DATA_SCOPE);
+  assert.equal(
+    JSON.parse(Buffer.from(serializeBackupGeneration(generation)).toString("utf8"))
+      .dataScope,
+    BACKUP_EXTERNAL_DATA_SCOPE,
   );
   assert.equal("key" in externalPayload, false);
   assert.equal("version" in externalPayload, false);

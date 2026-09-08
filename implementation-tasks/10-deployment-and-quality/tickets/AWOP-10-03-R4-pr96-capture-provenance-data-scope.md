@@ -1,6 +1,6 @@
 # AWOP-10-03-R4: PR #96 Capture provenanceと外部Data Scopeの修正
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -82,3 +82,7 @@ Backup成功世代がControl ServerのCapture境界を通った実データだ�
 ## 実装メモ
 
 Capture provenanceは暗号鍵、Credential、秘密値、外部Resource情報を含めない。`BACKUP_EXTERNAL_DATA_SCOPE`は有限enumまたは構造化Scopeとして、実際に暗号化して送信する内容と明示承認の対象Dataが一対一になるようにする。B-07承認だけで外部送信を実行せず、既存の個別承認境界を保つ。
+
+## Coordinator補足検証（2026-09-09）
+
+Worker実行環境で未接続だった専用loopback `awop_test` を、既存の承認済み `awop-local-postgres` に限定してCoordinatorが確認した。R4変更後SnapshotでC0／C1 Integration 9件（Migration／同一整合点世代、plain capture拒否、Retention、手動Restore、外部Scope承認）を非Skipで実行し、9 passed／0 failed／0 skippedを確認した。Credential値、接続文字列、実データは記録していない。Reset、外部S3／IAM／Upload、Repository-wide Full Checkは実行していない。

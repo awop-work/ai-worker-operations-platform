@@ -5,12 +5,17 @@ import { PrismaClient } from "@prisma/client";
 import {
   BACKUP_DESTINATION,
   BACKUP_EXTERNAL_DATA_SCOPE,
+  BACKUP_GENERATION_INPUT_INVALID_CODE,
   BACKUP_GENERATION_PROJECT_SCOPE_VIOLATION_CODE,
   BackupGenerationError,
   createBackupGenerationRepository,
   type BackupGenerationDatabaseClient,
   type BackupGenerationInput,
 } from "@/src/control-server/backup/backup-generation.js";
+import {
+  captureBackupData,
+  createBackupCapturePort,
+} from "@/src/control-server/backup/backup-capture.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
@@ -70,40 +75,35 @@ function digest(letter: string): string {
   return `sha256:${letter.repeat(64)}`;
 }
 
-function baseInput(backupGenerationId: string): BackupGenerationInput {
+async function baseInput(
+  backupGenerationId: string,
+  complete = true,
+): Promise<BackupGenerationInput> {
   assert.ok(fixtureProjectId);
   assert.ok(fixtureRestoreGeneration !== undefined);
   const projectContext = createProjectContext(fixtureProjectId);
   const capturedAt = new Date("2026-09-08T00:00:00.000Z");
-  return {
-    projectContext,
-    backupGenerationId,
-    restoreGeneration: Number(fixtureRestoreGeneration),
-    consistencyPoint: "integration-consistency-point",
-    targetVersion: "integration-version-1",
-    capturedAt,
-    capture: {
-      projectId: fixtureProjectId,
-      restoreGeneration: Number(fixtureRestoreGeneration),
-      consistencyPoint: "integration-consistency-point",
-      targetVersion: "integration-version-1",
-      dbSnapshot: {
+  const capturePort = createBackupCapturePort({
+    database: {
+      capture: async () => ({
         projectId: fixtureProjectId,
         snapshotId: `${backupGenerationId}-db`,
         checksum: digest("a"),
         byteSize: 999,
         version: "integration-version-1",
         consistencyPoint: "integration-consistency-point",
-        complete: true,
+        complete,
         bytes: new Uint8Array([10, 20, 30]),
-      },
-      artifacts: [
+      }),
+    },
+    artifacts: {
+      capture: async () => [
         {
           artifactId: `${backupGenerationId}-deleted-artifact`,
           projectId: fixtureProjectId,
           artifactKind: "STRUCTURED",
           contentDigest: digest("b"),
-          byteSize: 3,
+          byteSize: 999,
           bodyState: "DELETED",
           version: 1,
           createdAt: capturedAt,
@@ -130,6 +130,21 @@ function baseInput(backupGenerationId: string): BackupGenerationInput {
         },
       ],
     },
+  });
+  const capture = await captureBackupData({
+    projectContext,
+    restoreGeneration: Number(fixtureRestoreGeneration),
+    targetVersion: "integration-version-1",
+    capturePort,
+  });
+  return {
+    projectContext,
+    backupGenerationId,
+    restoreGeneration: Number(fixtureRestoreGeneration),
+    consistencyPoint: "integration-consistency-point",
+    targetVersion: "integration-version-1",
+    capturedAt,
+    capture,
   };
 }
 
@@ -244,19 +259,10 @@ test(
     const projectContext = createProjectContext(fixtureProjectId);
     const completeId = nextId("complete-generation");
     const incompleteId = nextId("incomplete-generation");
-    const complete = await repository().create(baseInput(completeId));
-    const incompleteInput = {
-      ...baseInput(incompleteId),
-      capture: {
-        ...(baseInput(incompleteId).capture as Record<string, unknown>),
-        dbSnapshot: {
-          ...((baseInput(incompleteId).capture as Record<string, unknown>)
-            .dbSnapshot as Record<string, unknown>),
-          complete: false,
-        },
-      },
-    };
-    const incomplete = await repository().create(incompleteInput);
+    const complete = await repository().create(await baseInput(completeId));
+    const incomplete = await repository().create(
+      await baseInput(incompleteId, false),
+    );
 
     assert.equal(complete.status, "SUCCEEDED");
     assert.equal(complete.verificationResult, "PASSED");
@@ -352,7 +358,7 @@ test(
   async () => {
     assert.ok(fixtureProjectId);
     const completeId = nextId("scope-generation");
-    await repository().create(baseInput(completeId));
+    await repository().create(await baseInput(completeId));
 
     await assert.rejects(
       () =>
@@ -368,15 +374,45 @@ test(
 );
 
 test(
+  "rejects a plain capture object before creating a database row",
+  { skip: !databaseIntegrationAvailable },
+  async () => {
+    const backupGenerationId = nextId("plain-capture");
+    const trustedInput = await baseInput(backupGenerationId);
+    const plainInput: BackupGenerationInput = {
+      ...trustedInput,
+      capture: {
+        ...(trustedInput.capture as Record<string, unknown>),
+      },
+    };
+
+    await assert.rejects(
+      () => repository().create(plainInput),
+      (error: unknown) =>
+        error instanceof BackupGenerationError &&
+        error.code === BACKUP_GENERATION_INPUT_INVALID_CODE,
+    );
+    const rows = await database().$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*)::bigint AS count
+      FROM "backup_generations"
+      WHERE "backup_generation_id" = ${backupGenerationId}
+    `;
+    assert.equal(rows[0]?.count, 0n);
+  },
+);
+
+test(
   "external destination metadata remains approval-only",
   { skip: !databaseIntegrationAvailable },
   async () => {
     assert.ok(fixtureProjectId);
-    const row = await repository().create(baseInput(nextId("metadata-generation")));
+    const row = await repository().create(
+      await baseInput(nextId("metadata-generation")),
+    );
     assert.equal(row.externalWriteStatus, "NOT_APPROVED");
     assert.equal(
       BACKUP_EXTERNAL_DATA_SCOPE,
-      "DB_SNAPSHOT_ARTIFACT_MANIFEST_CHECKSUM_AND_DELETION_RECORDS",
+      "DB_SNAPSHOT_PAYLOAD_ARTIFACT_BODY_PAYLOAD_MANIFEST_CHECKSUM_AND_DELETION_RECORDS",
     );
     assert.equal(row.destination.provider, "AMAZON_S3");
     assert.equal(row.destination.region, "ap-northeast-1");

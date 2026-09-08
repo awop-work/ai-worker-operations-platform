@@ -158,6 +158,13 @@ export type BackupCaptureResult = Readonly<{
   artifacts: readonly CapturedArtifact[];
 }>;
 
+// Capture provenance is intentionally kept outside the returned data shape.
+// A structural copy of a capture result must not be able to cross the
+// persistence boundary as if it came from the Capture module.
+const TRUSTED_CAPTURE_PORTS = new WeakSet<object>();
+const ISSUED_CAPTURE_SNAPSHOTS = new WeakMap<object, BackupCaptureResult>();
+const CONSUMED_CAPTURES = new WeakSet<object>();
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
@@ -737,6 +744,71 @@ function sameCapture(left: BackupCaptureResult, right: BackupCaptureResult): boo
   });
 }
 
+function cloneCaptureResult(value: BackupCaptureResult): BackupCaptureResult {
+  return Object.freeze({
+    projectId: value.projectId,
+    restoreGeneration: value.restoreGeneration,
+    consistencyPoint: value.consistencyPoint,
+    targetVersion: value.targetVersion,
+    dbSnapshot: Object.freeze({
+      projectId: value.dbSnapshot.projectId,
+      snapshotId: value.dbSnapshot.snapshotId,
+      version: value.dbSnapshot.version,
+      consistencyPoint: value.dbSnapshot.consistencyPoint,
+      complete: value.dbSnapshot.complete,
+      bytes: new Uint8Array(value.dbSnapshot.bytes),
+      checksum: value.dbSnapshot.checksum,
+      byteSize: value.dbSnapshot.byteSize,
+    }),
+    artifacts: Object.freeze(
+      value.artifacts.map((artifact) =>
+        Object.freeze({
+          ...artifact,
+          createdAt: new Date(artifact.createdAt.getTime()),
+          ...(artifact.deletedAt === undefined
+            ? {}
+            : { deletedAt: new Date(artifact.deletedAt.getTime()) }),
+          body: artifact.body === null ? null : new Uint8Array(artifact.body),
+        }),
+      ),
+    ),
+  });
+}
+
+function issueCaptureProvenance(value: BackupCaptureResult): BackupCaptureResult {
+  ISSUED_CAPTURE_SNAPSHOTS.set(value, cloneCaptureResult(value));
+  return value;
+}
+
+/** True only for an object issued by this Capture module, including consumed objects. */
+export function isIssuedBackupCapture(value: unknown): boolean {
+  return typeof value === "object" && value !== null
+    ? ISSUED_CAPTURE_SNAPSHOTS.has(value)
+    : false;
+}
+
+/** True only while an issued capture remains untampered and available for persistence. */
+export function isTrustedBackupCapture(
+  value: unknown,
+): value is BackupCaptureResult {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    CONSUMED_CAPTURES.has(value)
+  ) {
+    return false;
+  }
+  const snapshot = ISSUED_CAPTURE_SNAPSHOTS.get(value);
+  return snapshot !== undefined && sameCapture(value as BackupCaptureResult, snapshot);
+}
+
+/** Consume a capture provenance exactly once after the generation is prepared. */
+export function consumeBackupCaptureProvenance(value: unknown): boolean {
+  if (!isTrustedBackupCapture(value)) return false;
+  CONSUMED_CAPTURES.add(value as object);
+  return true;
+}
+
 async function captureFromSource<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
@@ -762,7 +834,7 @@ export function createBackupCapturePort(input: Readonly<{
 
   const database = record.database as unknown as BackupDatabaseCapturePort;
   const artifacts = record.artifacts as unknown as BackupArtifactCapturePort;
-  return Object.freeze({
+  const capturePort = Object.freeze({
     async capture(rawRequest: BackupCaptureRequest): Promise<unknown> {
       const request = normalizeCaptureRequest(rawRequest);
       const firstDb = await captureFromSource(() =>
@@ -816,6 +888,8 @@ export function createBackupCapturePort(input: Readonly<{
       return first;
     },
   });
+  TRUSTED_CAPTURE_PORTS.add(capturePort);
+  return capturePort;
 }
 
 export async function captureBackupData(input: Readonly<{
@@ -833,7 +907,8 @@ export async function captureBackupData(input: Readonly<{
   const projectContext = requireProjectContext(record.projectContext);
   if (
     !isObjectRecord(record.capturePort) ||
-    typeof record.capturePort.capture !== "function"
+    typeof record.capturePort.capture !== "function" ||
+    !TRUSTED_CAPTURE_PORTS.has(record.capturePort)
   ) {
     return failInput("capturePort");
   }
@@ -852,5 +927,5 @@ export async function captureBackupData(input: Readonly<{
     if (error instanceof BackupCaptureError) throw error;
     return failUnavailable();
   }
-  return normalizeCaptureResult(captured, request);
+  return issueCaptureProvenance(normalizeCaptureResult(captured, request));
 }
