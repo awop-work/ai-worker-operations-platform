@@ -268,6 +268,8 @@ test(
         "00000000000024_awop_06_03_operation_replay_snapshot",
         "00000000000024_awop_09_06_policy_version_revocation_audit",
         "00000000000025_awop_09_06_project_scoped_owner_permission_audit",
+        "00000000000025_awop_10_03_backup_generation",
+        "00000000000026_awop_10_03_backup_payloads",
       ],
     );
 
@@ -309,6 +311,7 @@ test(
       "map_versions",
       "artifact_metadata",
       "artifact_cleanup_recovery",
+      "backup_generations",
       "evidence",
       "audit_events",
       "oauth_states",
@@ -331,6 +334,128 @@ test(
       expectedTables.filter((tableName) => !actualTables.has(tableName)),
       [],
     );
+
+    const backupPayloadColumns = await query<{
+      column_name: string;
+      is_nullable: string;
+      data_type: string;
+      column_default: string | null;
+    }>(
+      prisma,
+      `
+        SELECT column_name, is_nullable, data_type, column_default
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'backup_generations'
+          AND column_name IN ('db_snapshot_payload', 'artifact_payloads')
+        ORDER BY column_name
+      `,
+    );
+    assert.deepEqual(backupPayloadColumns, [
+      {
+        column_name: "artifact_payloads",
+        is_nullable: "NO",
+        data_type: "jsonb",
+        column_default: "'[]'::jsonb",
+      },
+      {
+        column_name: "db_snapshot_payload",
+        is_nullable: "YES",
+        data_type: "bytea",
+        column_default: null,
+      },
+    ]);
+
+    const backupPayloadConstraints = await query<{
+      constraint_name: string;
+      definition: string;
+    }>(
+      prisma,
+      `
+        SELECT conname AS constraint_name, pg_get_constraintdef(oid) AS definition
+        FROM pg_constraint
+        WHERE contype = 'c'
+          AND conrelid = 'backup_generations'::regclass
+          AND conname IN (
+            'backup_generations_payload_shape_check',
+            'backup_generations_payload_checksum_binding_check'
+          )
+        ORDER BY conname
+      `,
+    );
+    assert.deepEqual(
+      backupPayloadConstraints.map(({ constraint_name: constraintName }) => constraintName),
+      [
+        "backup_generations_payload_checksum_binding_check",
+        "backup_generations_payload_shape_check",
+      ],
+    );
+    const backupPayloadConstraintsByName = new Map(
+      backupPayloadConstraints.map(({ constraint_name: constraintName, definition }) => [
+        constraintName,
+        definition,
+      ]),
+    );
+    const payloadShapeConstraint = backupPayloadConstraintsByName.get(
+      "backup_generations_payload_shape_check",
+    );
+    assert.ok(payloadShapeConstraint);
+    assert.match(
+      payloadShapeConstraint,
+      /jsonb_typeof\("?artifact_payloads"?\)\s*=\s*'array'/iu,
+    );
+    const payloadBindingConstraint = backupPayloadConstraintsByName.get(
+      "backup_generations_payload_checksum_binding_check",
+    );
+    assert.ok(payloadBindingConstraint);
+    assert.match(payloadBindingConstraint, /db_snapshot_payload/iu);
+    assert.match(
+      payloadBindingConstraint,
+      /jsonb_array_length\("?artifact_payloads"?\)\s*=\s*jsonb_array_length\("?artifact_manifest"?\)/iu,
+    );
+
+    const backupIndexes = await query<{
+      index_name: string;
+      index_definition: string;
+    }>(
+      prisma,
+      `
+        SELECT indexname AS index_name, indexdef AS index_definition
+        FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND tablename = 'backup_generations'
+      `,
+    );
+    const backupIndexesByName = new Map(
+      backupIndexes.map(({ index_name: indexName, index_definition: indexDefinition }) => [
+        indexName,
+        indexDefinition,
+      ]),
+    );
+    const expectedBackupIndexes = [
+      [
+        "backup_generations_project_id_status_captured_at_idx",
+        /backup_generations.*\(project_id, status, captured_at\)/iu,
+      ],
+      [
+        "backup_generations_project_id_consistency_point_idx",
+        /backup_generations.*\(project_id, consistency_point\)/iu,
+      ],
+      [
+        "backup_generations_restore_generation_status_idx",
+        /backup_generations.*\(restore_generation, status\)/iu,
+      ],
+      [
+        "backup_generations_project_id_backup_generation_id_key",
+        /backup_generations.*\(project_id, backup_generation_id\)/iu,
+      ],
+    ] as const;
+    for (const [indexName, definitionPattern] of expectedBackupIndexes) {
+      const indexDefinition = backupIndexesByName.get(indexName);
+      assert.ok(indexDefinition, `missing backup generation index: ${indexName}`);
+      assert.match(indexDefinition, /CREATE (?:UNIQUE )?INDEX/iu);
+      assert.match(indexDefinition, definitionPattern);
+    }
 
     const [assigneeColumn] = await query<{
       is_nullable: string;

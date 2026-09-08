@@ -34,11 +34,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-09）
 
-正式Ticket 504件：`DONE` 329／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 165（TODO 165）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 509件：`DONE` 336／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 162（TODO 162）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 着手中（2026-09-09）
 
 - `AWOP-06-05`：親`IN_PROGRESS`、既存実装とPR #95レビュー追補R1／R2（直接競合frontier）は受入済み。更新後PR #95 CIと親Acceptanceを待機中（`coordination/awop-06-05`）
+- `AWOP-10-03`：親`IN_PROGRESS`、C0／C1とPR #96レビュー追補R1〜R5（Capture provenance／外部Data Scope／RetentionのCAPTURED境界）は受入済み。更新後PR #96 CIと親Acceptanceを待機中（`coordination/awop-10-03`）
 
 ### 停止・親Acceptance待ち
 
