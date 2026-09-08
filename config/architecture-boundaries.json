@@ -91,24 +91,9 @@
       "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
     },
     {
-      "from": "src/control-server/task-assignment/eligibility-input-predicate.ts",
-      "to": "src/local-runner/transport-session-contract.ts",
-      "reason": "RunnerSession wire DTO is now owned by awop-protocol; this exact type-only consumer will migrate off the Runner compatibility definition"
-    },
-    {
-      "from": "src/local-runner/analysis-draft-message.ts",
-      "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft wire DTO is now owned by awop-protocol; this exact type-only consumer remains until import migration"
-    },
-    {
       "from": "src/local-runner/analysis-draft-parser.ts",
       "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft wire DTO is now owned by awop-protocol; this exact type-only consumer remains until import migration"
-    },
-    {
-      "from": "src/local-runner/analysis-draft-transport.ts",
-      "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft wire DTO is now owned by awop-protocol; this exact type-only consumer remains until import migration"
+      "reason": "MapChangeSetDraft wire DTO is owned by awop-protocol; this final parser-only type import remains until the parser contract migration"
     }
   ]
 }
