@@ -21,7 +21,7 @@
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
 
-## 着手状況（2026-09-08）
+## 着手状況（2026-09-09）
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@
 | AWOP-10-03-R1 | [PR #96 実データBackup Capture境界](./tickets/AWOP-10-03-R1-pr96-capture-boundary.md) | 5 | C0、C1、AWOP-09-08、B-04、B-07 | DONE |
 | AWOP-10-03-R2 | [PR #96 Backup Payload整合検査と手動Restore](./tickets/AWOP-10-03-R2-pr96-recovery-payload.md) | 5 | R1 | DONE |
 | AWOP-10-03-R3 | [PR #96 Fresh DB Migration／Table Definition Gate](./tickets/AWOP-10-03-R3-pr96-migration-table-gate.md) | 2 | R1 | DONE |
-| AWOP-10-03-R4 | [PR #96 Capture provenanceと外部Data Scopeの修正](./tickets/AWOP-10-03-R4-pr96-capture-provenance-data-scope.md) | 4 | R1、R2、R3、AWOP-09-08、AWOP-13-07、B-04、B-07 | READY |
+| AWOP-10-03-R4 | [PR #96 Capture provenanceと外部Data Scopeの修正](./tickets/AWOP-10-03-R4-pr96-capture-provenance-data-scope.md) | 4 | R1、R2、R3、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
 
 ## 分割済み子チケット
 

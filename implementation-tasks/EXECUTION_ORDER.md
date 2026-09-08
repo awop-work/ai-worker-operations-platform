@@ -32,13 +32,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-08）
+## 進捗スナップショット（2026-09-09）
 
-正式Ticket 502件：`DONE` 322／`IN_PROGRESS` 6／`READY` 0／`BACKLOG` 166（TODO 166）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 506件：`DONE` 328／`IN_PROGRESS` 7／`READY` 0／`BACKLOG` 163（TODO 163）／`BLOCKED` 0／`CANCELED` 8。
 
-### 着手中（2026-09-08）
+### 着手中（2026-09-09）
 
-- `AWOP-10-03`：親`IN_PROGRESS`、C0／C1とPR #96レビュー追補R1〜R3は受入済み。再レビュー追補R4（Capture provenance／外部Data Scope）を`READY`化し、Dispatch・受入と更新後PR #96 CIを待機中（`coordination/awop-10-03`）
+- `AWOP-10-03`：親`IN_PROGRESS`、C0／C1とPR #96レビュー追補R1〜R4（Capture provenance／外部Data Scope）は受入済み。更新後PR #96 CIと親Acceptanceを待機中（`coordination/awop-10-03`）
 
 ### 停止・親Acceptance待ち
 

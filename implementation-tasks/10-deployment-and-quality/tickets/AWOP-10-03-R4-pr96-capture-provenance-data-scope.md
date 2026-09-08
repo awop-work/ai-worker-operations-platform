@@ -1,6 +1,6 @@
 # AWOP-10-03-R4: PR #96 Capture provenanceと外部Data Scopeの修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -46,12 +46,12 @@ Backup成功世代がControl ServerのCapture境界を通った実データだ�
 
 ## 対象
 
-- [ ] Production persistence入口が`captureBackupData()`を所有する、またはCapture moduleだけが発行できる非偽造provenanceを必須化し、plain objectの`capture`を直接Repositoryへ渡しても`SUCCEEDED`／restore candidateを作れないようにする
-- [ ] Synthetic／Mock captureは純粋UnitのTest doubleに限定し、DB Integrationは実`BackupCapturePort`経由でRepositoryへ永続化する
-- [ ] Capture provenance欠落、改ざん、Project／restore generation／target version不一致を安全に拒否し、実体Captureを通った成功世代だけを保存する回帰を追加する
-- [ ] 外部Data ScopeをDB snapshot payload、Artifact body payload、Manifest、Checksum、削除記録を含むbody-inclusive contractへ変更する
-- [ ] 旧metadata-only Scopeではbodyを含むPayloadの外部転送準備を拒否し、新Scopeだけが明示承認時に成功する回帰を追加する
-- [ ] 外部S3／IAM／Credential／UploadやB-07のResource操作は実行しない
+- [x] Production persistence入口が`captureBackupData()`を所有する、またはCapture moduleだけが発行できる非偽造provenanceを必須化し、plain objectの`capture`を直接Repositoryへ渡しても`SUCCEEDED`／restore candidateを作れないようにする
+- [x] Synthetic／Mock captureは純粋UnitのTest doubleに限定し、DB Integrationは実`BackupCapturePort`経由でRepositoryへ永続化する
+- [x] Capture provenance欠落、改ざん、Project／restore generation／target version不一致を安全に拒否し、実体Captureを通った成功世代だけを保存する回帰を追加する
+- [x] 外部Data ScopeをDB snapshot payload、Artifact body payload、Manifest、Checksum、削除記録を含むbody-inclusive contractへ変更する
+- [x] 旧metadata-only Scopeではbodyを含むPayloadの外部転送準備を拒否し、新Scopeだけが明示承認時に成功する回帰を追加する
+- [x] 外部S3／IAM／Credential／UploadやB-07のResource操作は実行しない
 
 ## 対象外
 
@@ -62,22 +62,22 @@ Backup成功世代がControl ServerのCapture境界を通った実データだ�
 
 ## 受け入れ条件
 
-- [ ] plain object `capture`を直接渡すRepository createが拒否され、restore candidate／`SUCCEEDED`行を作らない
-- [ ] 実`BackupCapturePort`経由の成功だけが永続化され、DB dump／Artifact bodyのChecksumとPayload読出しが維持される
-- [ ] provenanceの再利用・改ざん・scope不一致・未Captureを拒否する否定Testがある
-- [ ] body-inclusive Data Scopeが承認contract、外部転送準備、表示／記録、Testの全境界で一致し、旧metadata-only値を拒否する
-- [ ] B-04の別鍵暗号化、B-07の宛先／費用／副作用承認、Raw Log／完全Diff／Build Artifact／未加工Session除外を維持する
-- [ ] Write Scope内で対象Unit／DB Integration、Typecheck、ESLint、`git diff --check`が成功する
+- [x] plain object `capture`を直接渡すRepository createが拒否され、restore candidate／`SUCCEEDED`行を作らない
+- [x] 実`BackupCapturePort`経由の成功だけが永続化され、DB dump／Artifact bodyのChecksumとPayload読出しが維持される
+- [x] provenanceの再利用・改ざん・scope不一致・未Captureを拒否する否定Testがある
+- [x] body-inclusive Data Scopeが承認contract、外部転送準備、表示／記録、Testの全境界で一致し、旧metadata-only値を拒否する
+- [x] B-04の別鍵暗号化、B-07の宛先／費用／副作用承認、Raw Log／完全Diff／Build Artifact／未加工Session除外を維持する
+- [x] Write Scope内で対象Unit／DB Integration、Typecheck、ESLint、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] Repository入口のplain capture拒否Unit／DB Integration
-- [ ] 実CapturePort経由の成功世代永続化とPayload読出し
-- [ ] provenance改ざん／再利用／Project scope不一致の否定Test
-- [ ] body-inclusive Scopeの承認成功と旧Scope拒否Test
-- [ ] `npm run db:validate`
-- [ ] 変更対象Typecheck、ESLint
-- [ ] `git diff --check`
+- [x] Repository入口のplain capture拒否Unit／DB Integration
+- [x] 実CapturePort経由の成功世代永続化とPayload読出し
+- [x] provenance改ざん／再利用／Project scope不一致の否定Test
+- [x] body-inclusive Scopeの承認成功と旧Scope拒否Test
+- [x] `npm run db:validate`
+- [x] 変更対象Typecheck、ESLint
+- [x] `git diff --check`
 
 ## 実装メモ
 
@@ -86,3 +86,7 @@ Capture provenanceは暗号鍵、Credential、秘密値、外部Resource情報�
 ## Coordinator補足検証（2026-09-09）
 
 Worker実行環境で未接続だった専用loopback `awop_test` を、既存の承認済み `awop-local-postgres` に限定してCoordinatorが確認した。R4変更後SnapshotでC0／C1 Integration 9件（Migration／同一整合点世代、plain capture拒否、Retention、手動Restore、外部Scope承認）を非Skipで実行し、9 passed／0 failed／0 skippedを確認した。Credential値、接続文字列、実データは記録していない。Reset、外部S3／IAM／Upload、Repository-wide Full Checkは実行していない。
+
+## Coordinator受入判定（2026-09-09）
+
+attempt-03のReport／Summary、Group差分、受け入れ条件および検証結果を突合した。`39d71cb`のCapture module provenance境界、plain capture拒否、改ざん／再利用／scope不一致の否定Test、body-inclusive Data Scopeと旧Scope拒否を確認し、C0／C1 Integration 9/9、Unit 21、TypeScript、対象Lint、`npm run db:validate`、`git diff --check`が成功している。Write Scope外のProduct変更、外部S3／IAM／Upload実行、未解決Blockerはなく、R4を受入可能と判定する。Repository-wide Full Checkは本Ticketの対象外としてIntegration Gate／PR CIへ委譲する。
