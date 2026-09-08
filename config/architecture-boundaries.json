@@ -2,6 +2,19 @@
   "version": 1,
   "boundaries": [
     {
+      "name": "server-composition",
+      "roots": ["src/auth/server-bootstrap.ts"],
+      "mayImport": ["server-composition", "web-entry", "control-plane", "runner-protocol", "shared"]
+    },
+    {
+      "name": "runner-protocol",
+      "roots": [
+        "src/local-runner/pairing-client.ts",
+        "src/local-runner/transport-session-contract.ts"
+      ],
+      "mayImport": ["runner-protocol", "shared"]
+    },
+    {
       "name": "web-entry",
       "roots": ["src/app"],
       "mayImport": ["web-entry", "control-plane", "shared"]
@@ -9,12 +22,12 @@
     {
       "name": "control-plane",
       "roots": ["src/control-server", "src/auth"],
-      "mayImport": ["control-plane", "shared"]
+      "mayImport": ["control-plane", "runner-protocol", "shared"]
     },
     {
       "name": "runner",
       "roots": ["src/local-runner"],
-      "mayImport": ["runner", "shared"]
+      "mayImport": ["runner", "runner-protocol", "shared"]
     },
     {
       "name": "shared",
