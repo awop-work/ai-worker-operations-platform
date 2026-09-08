@@ -1,6 +1,6 @@
 # AWOP-10-03-R4: PR #96 Capture provenanceと外部Data Scopeの修正
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：4人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
