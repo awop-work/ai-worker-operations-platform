@@ -48,7 +48,7 @@ Local Runnerは設定を検査してHealth情報を出力した後に終了し�
 
 現在の物理配置は次の通りです。
 
-- `src/app`: Next.jsによるWeb入口
+- `src/app`: Next.jsによるWeb Entry（UI / HTTP API Route）
 - `src/auth`: Control Planeの認証境界
 - `src/control-server`: Control PlaneのServer側処理
 - `src/local-runner`: macOS Local Runnerの独立したBuild対象
@@ -56,7 +56,7 @@ Local Runnerは設定を検査してHealth情報を出力した後に終了し�
 - `tests/unit`: Node.js標準Test RunnerによるUnit Test
 - `tests/fixtures`: 後続試験で使う合成Fixtureの配置先
 
-Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。RunnerはControl Plane / Browserへ直接依存せず、Control PlaneはRunner実装へ直接依存しません。
+Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。RunnerはControl Plane / Web Entryへ直接依存せず、Control PlaneはRunner実装へ直接依存しません。
 
 Runtime構成、`awop-protocol`の位置付け、推奨Repository構成、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
 
