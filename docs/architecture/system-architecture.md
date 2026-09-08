@@ -85,7 +85,7 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 ```text
 src/
 ├── app/               # Web / Next.js entrypoints
-├── auth/              # Control Plane authentication / server composition
+├── auth/              # Control Plane authentication / process composition
 ├── control-server/    # Control Plane domain / application / persistence
 ├── local-runner/      # Local Runner + 未抽出のRunner Protocol seam
 ├── shared/            # 分離可能な共有契約・副作用のない共通処理
@@ -95,8 +95,7 @@ src/
 依存方向は`config/architecture-boundaries.json`を正本とし、`npm run check:architecture`で検査する。
 
 ```text
-server-composition    -> server-composition, control-plane, shared
-server-runtime-bridge -> server-runtime-bridge, server-composition, control-plane, shared
+server-runtime-bridge -> server-runtime-bridge, control-plane, shared
 runner-protocol       -> runner-protocol, shared
 web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
 control-plane         -> control-plane, runner-protocol, shared
@@ -104,16 +103,16 @@ runner                -> runner, runner-protocol, shared
 shared                -> shared
 ```
 
-`src/auth/server-bootstrap.ts`はProcessのConcrete Dependencyを組み立てる`server-composition`境界にする。`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得する`server-runtime-bridge`境界にする。Web EntryはBridgeを利用できるが、Composition Rootを直接参照しない。
+`src/auth/server-bootstrap.ts`はControl Plane内部のProcess Composition Moduleとして扱う。`src/auth/server-runtime-owner.ts`などのControl Plane実装から実行時に利用されるため、独立Componentにはしない。一方、`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得するFramework Bridgeであり、`server-runtime-bridge`境界として分離する。
 
-`server-bootstrap.ts`が現在Web Routeから参照しているのはRoute Dependencyの型だけであり、Runtime実装ではない。この型依存はファイル単位の一時Seamとして列挙し、将来`awop-web`を分離する前にRoute implementationから契約を抽出する。
+Control PlaneからWeb EntryへのRuntime Importは許可しない。`server-bootstrap.ts`が現在Web Routeから参照しているのはRoute Dependencyの型だけであり、この型依存だけをファイル単位の一時Seamとして列挙する。将来`awop-web`を分離する前にRoute implementationから契約を抽出する。
 
 現在の`src/local-runner/pairing-client.ts`と`src/local-runner/transport-session-contract.ts`はPath上はRunner配下にあるが、ServerとRunnerの双方が利用する副作用のない通信契約であるため、移行中は`runner-protocol`境界として扱う。Phase 2で`awop-protocol`へ物理抽出する。
 
 禁止する代表例は次の通り。
 
 ```text
-web-entry     -X-> server-composition
+control-plane -X-> web-entry runtime code
 runner        -X-> control-plane runtime code
 runner        -X-> web-entry
 control-plane -X-> runner runtime code
