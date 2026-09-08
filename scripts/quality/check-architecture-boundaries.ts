@@ -158,18 +158,35 @@ function classifyPath(
   boundaries: readonly ArchitectureBoundary[],
 ): ArchitectureBoundary | undefined {
   const normalized = normalizeRepositoryPath(relativePath);
+  let matchedBoundary: ArchitectureBoundary | undefined;
+  let matchedRootLength = -1;
 
   for (const boundary of boundaries) {
-    if (
-      boundary.roots.some(
-        (root) => normalized === root || normalized.startsWith(`${root}/`),
-      )
-    ) {
-      return boundary;
+    for (const root of boundary.roots) {
+      const matches =
+        normalized === root || normalized.startsWith(`${root}/`);
+      if (!matches) continue;
+
+      if (root.length > matchedRootLength) {
+        matchedBoundary = boundary;
+        matchedRootLength = root.length;
+        continue;
+      }
+
+      if (
+        root.length === matchedRootLength &&
+        matchedBoundary !== undefined &&
+        matchedBoundary.name !== boundary.name
+      ) {
+        throw new Error(
+          `Ambiguous architecture boundary for ${normalized}: ` +
+            `${matchedBoundary.name}, ${boundary.name}`,
+        );
+      }
     }
   }
 
-  return undefined;
+  return matchedBoundary;
 }
 
 function collectSourceFiles(directory: string): string[] {
