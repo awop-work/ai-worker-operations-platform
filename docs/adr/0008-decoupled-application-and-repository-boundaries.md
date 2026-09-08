@@ -1,0 +1,109 @@
+# ADR 0008: ApplicationとRepositoryの疎結合境界
+
+- 状態: 採用
+- 日付: 2026-09-09
+- 置換対象: ADR 0001のRepository / Package境界に関する決定
+
+## 背景
+
+ADR 0001では初期実装速度を優先し、Web、Control Server、Local Runner、共有Codeを単一npm Packageへ配置した。同ADRは、WebとRunnerで依存関係の競合が発生した場合にProcessまたはPackage境界を見直すことも定めていた。
+
+実装が進み、Local RunnerはmacOS配布、署名、notarization、Keychain、Git / Worktree、AI CLI、Process制御を所有する一方、Control ServerはNext.js、PostgreSQL、Prisma、Workflow状態を所有する構成になった。両者はBuild、Release、Security、障害範囲が異なるにもかかわらず、現在は単一`package.json`と`src/shared`の直接Importを共有している。
+
+要件上も、Control Serverは管理、Local Runnerはローカル実行を担当する独立したSystem Boundaryであり、Repository構成とProcess分割は要件を満たす範囲で設計時に決定できる。
+
+## 決定
+
+長期的なRepository境界を次の4つとする。
+
+1. `awop-control-plane`: API、Workflow Controller、Domain、Persistence、Prismaを所有する
+2. `awop-web`: Next.js UIとBrowser API Clientを所有する
+3. `awop-runner`: macOS Local Runner、Native Bridge、Packagingを所有する
+4. `awop-protocol`: Browser API / Runner APIのSchema、Envelope、Error、Version規則を所有する
+
+`awop-protocol`はRuntime Serviceではない。Serverの入口は`awop-control-plane`が所有するHTTP / WSS endpointであり、Protocolは各ComponentがBuild時に参照するVersion付き契約である。
+
+物理Repositoryを直ちに4分割せず、次の順で移行する。
+
+1. 現在のSource root間の依存方向をCIで固定する
+2. `src/shared`を棚卸しし、通信契約をVersion付きProtocol Packageへ抽出する
+3. Local Runnerを独立Repository / Dependency / Release Pipelineへ分離する
+4. Frontendの独立Releaseが必要になった時点でWebをControl Planeから分離する
+
+最初にRunnerを分離する。RunnerはユーザーPCへ配布され、Serverと同時Deploymentできず、Server側Dependencyを必要としないためである。
+
+## 現在の依存規則
+
+物理分割までのRepository内部境界は次とする。
+
+```text
+browser       -> browser, control-plane, shared
+control-plane -> control-plane, shared
+runner        -> runner, shared
+shared        -> shared
+```
+
+`config/architecture-boundaries.json`を機械可読な正本とし、`npm run check:architecture`で違反を拒否する。
+
+`shared`はApplication間の任意共有場所として使わない。Protocolへ移せないApplication固有処理は、所有するComponentへ配置する。
+
+## Runtime上維持する決定
+
+このADRはADR 0001で定めた次のRuntime責務を変更しない。
+
+- Control Serverが正式なWorkflow状態を管理する
+- Local RunnerはControl Serverの永続状態を直接変更しない
+- Browserは内部APIを通じて操作する
+- Local RunnerはSupervisor、AI CLI、Git、Worktree、Testを実行する
+- 初期リリースでは状態を変更するWorkflow Controllerを一台だけActiveにする
+- Production originは`https://awop.app`とし、別Process / 別RepositoryになってもReverse Proxyで同一Originを維持できる
+
+Process分割はRepository分割と別の判断とする。特にControl Planeを細かなMicroserviceへ分解することはこのADRの目的ではない。
+
+## 理由
+
+### Runnerの独立Releaseを可能にする
+
+RunnerはServerと異なるVersionで利用される。Protocolを明示的にVersion管理することで、Server内部Typeの変更がRunner更新を暗黙に要求する状態を避ける。
+
+### Dependencyを最小化する
+
+RunnerからNext.js、React、Prismaへの不要なDependencyを切り離し、WebからmacOS Native / Process制御へのDependencyを切り離せる。
+
+### Security境界をSource構成にも反映する
+
+Runner Credential、Keychain、Repository Path、AI Provider Credentialを扱うCodeと、Server側DB / Session / Persistenceを扱うCodeの越境Importを禁止する。
+
+### Repository分割を目的化しない
+
+APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同じControl Plane境界へ残す。変更頻度やDeployment都合だけでDomainを分断しない。
+
+## 結果
+
+### 利点
+
+- Local Runnerを独立Build / Releaseできる
+- Protocol互換性を明示的に検証できる
+- Component固有Dependencyの漏出を防げる
+- 将来のRepository分割時にBusiness Logicの大規模書換えを避けられる
+- Security Reviewと障害範囲をComponent単位で行いやすくなる
+
+### コスト
+
+- Protocol変更にVersion / Compatibility判断が必要になる
+- Repository分割後は複数CI / Release Pipelineの管理が必要になる
+- Web、Control Plane、Runnerをまたぐ変更は複数Repositoryの調整が必要になる
+
+## 移行Gate
+
+物理分割を行う前に以下を満たす。
+
+- Boundary Checkが既存SourceでPassする
+- Protocolへ移す型とApplication内部型を分類できている
+- RunnerがControl Plane / Auth / Browser Sourceを直接Importしていない
+- Control PlaneがRunner Sourceを直接Importしていない
+- Protocol PackageがDB、File System、Keychain、Process起動へ依存していない
+- Runnerの独立BuildでNext.js、React、Prismaが不要である
+- ServerとRunnerのProtocol Version互換Testを用意する
+
+詳細な構成図と移行順は`docs/architecture/system-architecture.md`を参照する。
