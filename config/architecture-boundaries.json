@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "boundaries": [
+    {
+      "name": "browser",
+      "roots": ["src/app"],
+      "mayImport": ["browser", "control-plane", "shared"]
+    },
+    {
+      "name": "control-plane",
+      "roots": ["src/control-server", "src/auth"],
+      "mayImport": ["control-plane", "shared"]
+    },
+    {
+      "name": "runner",
+      "roots": ["src/local-runner"],
+      "mayImport": ["runner", "shared"]
+    },
+    {
+      "name": "shared",
+      "roots": ["src/shared"],
+      "mayImport": ["shared"]
+    }
+  ]
+}
