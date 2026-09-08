@@ -13,6 +13,7 @@ import {
   decryptBackupPayload,
   deserializeBackupGeneration,
   captureAndPrepareBackupGeneration,
+  prepareBackupGeneration,
   type PreparedBackupGeneration,
 } from "@/src/control-server/backup/backup-generation.js";
 import {
@@ -114,6 +115,54 @@ async function capturedGeneration(
   });
 }
 
+function syntheticGeneration(
+  id: string,
+  capturedAt: string,
+): PreparedBackupGeneration {
+  const consistencyPoint = `cp-${id}`;
+  const targetVersion = `version-${id}`;
+  return prepareBackupGeneration({
+    projectContext,
+    backupGenerationId: id,
+    restoreGeneration: 1,
+    consistencyPoint,
+    targetVersion,
+    capturedAt: new Date(capturedAt),
+    capture: {
+      projectId: "project-a",
+      restoreGeneration: 1,
+      consistencyPoint,
+      targetVersion,
+      dbSnapshot: {
+        projectId: "project-a",
+        snapshotId: `${id}-db`,
+        checksum: digest("a"),
+        byteSize: 999,
+        version: targetVersion,
+        consistencyPoint,
+        complete: true,
+        bytes: new Uint8Array([1, 2, 3]),
+      },
+      artifacts: [
+        {
+          artifactId: `${id}-artifact`,
+          projectId: "project-a",
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("b"),
+          byteSize: 999,
+          bodyState: "ATTACHED",
+          version: 1,
+          createdAt: new Date(capturedAt),
+          body: new Uint8Array([4, 5, 6, 7]),
+          restoreGeneration: 1,
+          consistencyPoint,
+          targetVersion,
+        },
+      ],
+    },
+  });
+}
+
 function observedArtifacts(generation: PreparedBackupGeneration) {
   return generation.artifactPayloads.map((artifact) => ({
     artifactId: artifact.artifactId,
@@ -165,6 +214,40 @@ test("a failed daily generation preserves the last success and performs no delet
   assert.equal(result.reason, "BACKUP_GENERATION_FAILED");
   assert.equal(result.preservedLastSuccessfulGenerationId, "g1");
   assert.equal(deleteCalls, 0);
+});
+
+test("a synthetic fourth generation does not trigger deletion of the oldest capture", async () => {
+  const existing = [
+    await createGeneration("g1", "2026-09-01T00:00:00.000Z"),
+    await createGeneration("g2", "2026-09-02T00:00:00.000Z"),
+    await createGeneration("g3", "2026-09-03T00:00:00.000Z"),
+  ];
+  const synthetic = syntheticGeneration("g4", "2026-09-04T00:00:00.000Z");
+  assert.equal(synthetic.status, "SUCCEEDED");
+  assert.equal(synthetic.verificationResult, "PASSED");
+  assert.equal(synthetic.captureBoundary, "LEGACY_SYNTHETIC");
+
+  let deleteCalls = 0;
+  const result = await runDailyBackupRetention({
+    now: new Date("2026-09-04T00:00:00.000Z"),
+    lastAttemptAt: new Date("2026-09-03T00:00:00.000Z"),
+    existingGenerations: existing,
+    createGeneration: async () => synthetic,
+    deleteGeneration: async () => {
+      deleteCalls += 1;
+    },
+  });
+
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.reason, "BACKUP_GENERATION_FAILED");
+  assert.equal(deleteCalls, 0);
+  assert.deepEqual(
+    result.plan?.successfulGenerations.map(
+      (generation) => generation.backupGenerationId,
+    ),
+    ["g3", "g2", "g1"],
+  );
+  assert.deepEqual(result.plan?.deletionCandidates, []);
 });
 
 test("integrity verification detects a missing artifact and a changed DB dump checksum", async () => {

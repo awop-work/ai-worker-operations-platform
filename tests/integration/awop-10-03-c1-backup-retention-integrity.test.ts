@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   captureAndPrepareBackupGeneration,
+  prepareBackupGeneration,
   type PreparedBackupGeneration,
 } from "@/src/control-server/backup/backup-generation.js";
 import { createBackupCapturePort } from "@/src/control-server/backup/backup-capture.js";
@@ -83,6 +84,54 @@ async function generation(
   });
 }
 
+function syntheticGeneration(
+  id: string,
+  capturedAt: string,
+): PreparedBackupGeneration {
+  const consistencyPoint = `cp-${id}`;
+  const targetVersion = `version-${id}`;
+  return prepareBackupGeneration({
+    projectContext,
+    backupGenerationId: id,
+    restoreGeneration: 1,
+    consistencyPoint,
+    targetVersion,
+    capturedAt: new Date(capturedAt),
+    capture: {
+      projectId: "project-integration",
+      restoreGeneration: 1,
+      consistencyPoint,
+      targetVersion,
+      dbSnapshot: {
+        projectId: "project-integration",
+        snapshotId: `${id}-db`,
+        checksum: digest("a"),
+        byteSize: 999,
+        version: targetVersion,
+        consistencyPoint,
+        complete: true,
+        bytes: new Uint8Array([9, 8, 7]),
+      },
+      artifacts: [
+        {
+          artifactId: `${id}-artifact`,
+          projectId: "project-integration",
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("b"),
+          byteSize: 1,
+          bodyState: "ATTACHED",
+          version: 1,
+          createdAt: new Date(capturedAt),
+          body: new Uint8Array([4, 5, 6]),
+          restoreGeneration: 1,
+          consistencyPoint,
+          targetVersion,
+        },
+      ],
+    },
+  });
+}
+
 class MemoryRetentionStore {
   readonly generations: BackupRetentionGeneration[];
   readonly deletedIds: string[] = [];
@@ -156,6 +205,40 @@ test("integration fixture keeps all prior generations when generation creation f
   assert.deepEqual(
     store.generations.map((candidate) => candidate.backupGenerationId),
     ["g1", "g2", "g3"],
+  );
+});
+
+test("integration fixture excludes a synthetic fourth generation from retention deletion", async () => {
+  const store = new MemoryRetentionStore([
+    await generation("g1", "2026-09-01T00:00:00.000Z"),
+    await generation("g2", "2026-09-02T00:00:00.000Z"),
+    await generation("g3", "2026-09-03T00:00:00.000Z"),
+  ]);
+  const synthetic = syntheticGeneration("g4", "2026-09-04T00:00:00.000Z");
+  assert.equal(synthetic.status, "SUCCEEDED");
+  assert.equal(synthetic.verificationResult, "PASSED");
+  assert.equal(synthetic.captureBoundary, "LEGACY_SYNTHETIC");
+
+  const result = await runDailyBackupRetention({
+    now: new Date("2026-09-04T00:00:00.000Z"),
+    lastAttemptAt: new Date("2026-09-03T00:00:00.000Z"),
+    existingGenerations: store.generations,
+    createGeneration: async () => synthetic,
+    deleteGeneration: (candidate) => store.deleteGeneration(candidate),
+  });
+
+  assert.equal(result.status, "FAILED");
+  assert.equal(result.reason, "BACKUP_GENERATION_FAILED");
+  assert.deepEqual(store.deletedIds, []);
+  assert.deepEqual(
+    store.generations.map((candidate) => candidate.backupGenerationId),
+    ["g1", "g2", "g3"],
+  );
+  assert.deepEqual(
+    result.plan?.deletionCandidates.map(
+      (candidate) => candidate.backupGenerationId,
+    ),
+    [],
   );
 });
 

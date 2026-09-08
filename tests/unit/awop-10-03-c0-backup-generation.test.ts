@@ -250,7 +250,8 @@ test("creates one same-point generation and carries deleted metadata separately"
   assert.equal(generation.destination.readRequestPriceUsdPerTenThousand, 0.0037);
   assert.equal(generation.backupEncryptionAlgorithm, BACKUP_ENCRYPTION_ALGORITHM);
   assert.equal(generation.backupEncryptionRequired, true);
-  assert.equal(isBackupRestoreCandidate(generation), true);
+  assert.equal(generation.captureBoundary, "LEGACY_SYNTHETIC");
+  assert.equal(isBackupRestoreCandidate(generation), false);
 
   const reordered = prepareBackupGeneration({
     ...generationInput(),
@@ -307,6 +308,7 @@ test("captures DB and Artifact bytes through one consistency-boundary port", asy
   });
   assert.equal(prepared.status, "SUCCEEDED");
   assert.equal(prepared.captureBoundary, "CAPTURED");
+  assert.equal(isBackupRestoreCandidate(prepared), true);
 });
 
 test("requires a Capture-module port before issuing provenance", async () => {

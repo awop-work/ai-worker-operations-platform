@@ -37,6 +37,7 @@
 | AWOP-10-03-R2 | [PR #96 Backup Payload整合検査と手動Restore](./tickets/AWOP-10-03-R2-pr96-recovery-payload.md) | 5 | R1 | DONE |
 | AWOP-10-03-R3 | [PR #96 Fresh DB Migration／Table Definition Gate](./tickets/AWOP-10-03-R3-pr96-migration-table-gate.md) | 2 | R1 | DONE |
 | AWOP-10-03-R4 | [PR #96 Capture provenanceと外部Data Scopeの修正](./tickets/AWOP-10-03-R4-pr96-capture-provenance-data-scope.md) | 4 | R1、R2、R3、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
+| AWOP-10-03-R5 | [PR #96 RetentionのCAPTURED境界修正](./tickets/AWOP-10-03-R5-pr96-retention-captured-boundary.md) | 2 | C0、C1、R1〜R4、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
 
 ## 分割済み子チケット
 

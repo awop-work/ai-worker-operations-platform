@@ -1616,7 +1616,11 @@ function isCapturedPayloadConsistent(
 export function isBackupRestoreCandidate(
   generation: PreparedBackupGeneration,
 ): boolean {
-  return isConsistentPreparedGeneration(generation);
+  return (
+    isPlainRecord(generation) &&
+    generation.captureBoundary === "CAPTURED" &&
+    isConsistentPreparedGeneration(generation)
+  );
 }
 
 function jsonInput(value: unknown): Prisma.InputJsonValue {
