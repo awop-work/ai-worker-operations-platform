@@ -34,7 +34,7 @@ ADR 0001では初期実装速度を優先し、Web、Control Server、Local Runn
 
 ## 現在の依存規則
 
-現在の`src/app`はUIとHTTP API Routeの両方を含むため、物理分割までは`web-entry`境界として扱う。`src/auth/server-bootstrap.ts`はWeb EntryとControl Planeを組み立てるComposition Rootとして専用の`server-composition`境界にする。
+現在の`src/app`はUIとHTTP API Routeの両方を含むため、物理分割までは`web-entry`境界として扱う。`src/auth/server-bootstrap.ts`と`src/instrumentation.ts`はWeb EntryとControl Planeを組み立てるProcess Compositionとして専用の`server-composition`境界にする。
 
 `src/local-runner/pairing-client.ts`と`src/local-runner/transport-session-contract.ts`はPath上はRunner配下にあるが、副作用を持たない通信契約であり、Phase 2で`awop-protocol`へ移すまで`runner-protocol`境界として扱う。
 
