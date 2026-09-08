@@ -34,10 +34,10 @@ ADR 0001では初期実装速度を優先し、Web、Control Server、Local Runn
 
 ## 現在の依存規則
 
-物理分割までのRepository内部境界は次とする。
+現在の`src/app`はUIとHTTP API Routeの両方を含むため、物理分割までは`web-entry`境界として扱う。
 
 ```text
-browser       -> browser, control-plane, shared
+web-entry     -> web-entry, control-plane, shared
 control-plane -> control-plane, shared
 runner        -> runner, shared
 shared        -> shared
@@ -51,6 +51,7 @@ shared        -> shared
 
 このADRはADR 0001で定めた次のRuntime責務を変更しない。
 
+- 初期リリースではNext.js Web / Internal APIとWorkflow Controllerを一つのControl Server processで動かす
 - Control Serverが正式なWorkflow状態を管理する
 - Local RunnerはControl Serverの永続状態を直接変更しない
 - Browserは内部APIを通じて操作する
@@ -100,7 +101,7 @@ APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同�
 
 - Boundary Checkが既存SourceでPassする
 - Protocolへ移す型とApplication内部型を分類できている
-- RunnerがControl Plane / Auth / Browser Sourceを直接Importしていない
+- RunnerがControl Plane / Auth / Web Entry Sourceを直接Importしていない
 - Control PlaneがRunner Sourceを直接Importしていない
 - Protocol PackageがDB、File System、Keychain、Process起動へ依存していない
 - Runnerの独立BuildでNext.js、React、Prismaが不要である
