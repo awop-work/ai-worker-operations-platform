@@ -185,15 +185,33 @@ export type ArtifactPreviewShareScanReceipt = Readonly<{
   metadataDigest: PayloadDigest;
 }>;
 
+export type ArtifactPreviewShareTransportSender = (
+  input: ArtifactPreviewShareTransportInput,
+) => unknown | PromiseLike<unknown>;
+
+export type ArtifactPreviewShareScanAndSendResult = Readonly<{
+  receipt: unknown;
+  response: unknown;
+}>;
+
 export interface ArtifactPreviewShareScannerPort {
   scan(input: ArtifactPreviewShareScanInput): Promise<unknown>;
 }
 
-/** Narrow structural adapter for the future AWOP-09-09 scanner implementation. */
+/** Narrow structural adapter for the Local Runner scanner composition. */
 export type ArtifactPreviewShareScannerAdapter = Readonly<{
   scan?: (
     input: ArtifactPreviewShareScanInput,
   ) => unknown | PromiseLike<unknown>;
+  /**
+   * Optional combined boundary. It keeps the C0/C2 scan and the transport
+   * callback in one queue operation so the callback cannot observe a blocked
+   * or unscanned body.
+   */
+  scanAndSend?: (
+    input: ArtifactPreviewShareScanInput,
+    send: ArtifactPreviewShareTransportSender,
+  ) => ArtifactPreviewShareScanAndSendResult | PromiseLike<ArtifactPreviewShareScanAndSendResult>;
 }>;
 
 export interface ArtifactPreviewShareTransport {
@@ -515,6 +533,33 @@ function serializeScanMetadata(
   ]);
 }
 
+/**
+ * Canonical metadata serialization shared with the Scanner Composition
+ * Adapter. Keep this representation aligned with `metadataDigest` above.
+ */
+export function serializeArtifactPreviewShareScanMetadata(
+  input: ArtifactPreviewShareScanInput,
+): string {
+  return serializeScanMetadata({
+    previewId: input.previewId,
+    projectId: input.projectId,
+    artifactId: input.artifactId,
+    taskId: input.taskId,
+    ...(input.executionId === undefined
+      ? {}
+      : { executionId: input.executionId }),
+    artifactKind: input.artifactKind,
+    mediaType: input.mediaType,
+    byteSize: input.byteSize,
+    contentDigest: input.contentDigest,
+    createdByUserId: input.createdByUserId,
+    restoreGeneration: input.restoreGeneration,
+    createdAt: cloneDate(input.createdAt),
+    publicationScope: input.publicationScope,
+    confirmed: true,
+  });
+}
+
 function digestScanMetadata(
   metadata: ArtifactPreviewShareScanMetadata,
 ): PayloadDigest {
@@ -773,11 +818,27 @@ function readScannerAdapter(
     return undefined;
   }
   try {
-    return typeof Reflect.get(value, "scan") === "function"
+    return (
+      typeof Reflect.get(value, "scan") === "function" ||
+      typeof Reflect.get(value, "scanAndSend") === "function"
+    )
       ? value as ArtifactPreviewShareScannerAdapter
       : undefined;
   } catch {
     return undefined;
+  }
+}
+
+function hasScannerSendComposition(
+  scanner: ArtifactPreviewShareScannerAdapter | undefined,
+): scanner is ArtifactPreviewShareScannerAdapter & {
+  scanAndSend: NonNullable<ArtifactPreviewShareScannerAdapter["scanAndSend"]>;
+} {
+  if (scanner === undefined) return false;
+  try {
+    return typeof scanner.scanAndSend === "function";
+  } catch {
+    return false;
   }
 }
 
@@ -842,6 +903,33 @@ function readScanner(
   }
   try {
     return Promise.resolve(operation.call(scanner, input));
+  } catch {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+}
+
+function readScannerAndSend(
+  scanner: ArtifactPreviewShareScannerAdapter,
+  input: ArtifactPreviewShareScanInput,
+  send: ArtifactPreviewShareTransportSender,
+): Promise<ArtifactPreviewShareScanAndSendResult> {
+  let operation: ArtifactPreviewShareScannerAdapter["scanAndSend"] | undefined;
+  try {
+    operation = scanner.scanAndSend;
+  } catch {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+  if (typeof operation !== "function") {
+    return Promise.reject(
+      new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
+    );
+  }
+  try {
+    return Promise.resolve(operation.call(scanner, input, send));
   } catch {
     return Promise.reject(
       new ArtifactPreviewShareError("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED"),
@@ -978,10 +1066,30 @@ export class ArtifactPreviewShareBoundary {
 
     this.previews.set(previewId, Object.freeze({ ...stored, sending: true }));
     let scanInput: ArtifactPreviewShareScanInput;
+    let response: unknown;
+    let combinedTransport = false;
+    let combinedTransportInvoked = false;
     try {
       scanInput = toScanInput(stored.preview);
-      const scanResult = await readScanner(this.scanner, scanInput);
-      assertScanReceipt(scanResult, scanInput);
+      if (hasScannerSendComposition(this.scanner)) {
+        combinedTransport = true;
+        const combined = await readScannerAndSend(
+          this.scanner,
+          scanInput,
+          (transportInput) => {
+            combinedTransportInvoked = true;
+            return readTransport(this.transport, transportInput);
+          },
+        );
+        assertScanReceipt(combined.receipt, scanInput);
+        if (!combinedTransportInvoked) {
+          return fail("ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED");
+        }
+        response = combined.response;
+      } else {
+        const scanResult = await readScanner(this.scanner, scanInput);
+        assertScanReceipt(scanResult, scanInput);
+      }
     } catch (error: unknown) {
       this.previews.set(
         previewId,
@@ -994,24 +1102,24 @@ export class ArtifactPreviewShareBoundary {
         "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
       );
     }
-
-    let response: unknown;
-    try {
-      response = await readTransport(
-        this.transport,
-        toTransportInput(stored.preview, scanInput),
-      );
-    } catch (error: unknown) {
-      this.previews.set(
-        previewId,
-        Object.freeze({ ...stored, sending: false }),
-      );
-      if (error instanceof ArtifactPreviewShareError) {
-        throw error;
+    if (!combinedTransport) {
+      try {
+        response = await readTransport(
+          this.transport,
+          toTransportInput(stored.preview, scanInput),
+        );
+      } catch (error: unknown) {
+        this.previews.set(
+          previewId,
+          Object.freeze({ ...stored, sending: false }),
+        );
+        if (error instanceof ArtifactPreviewShareError) {
+          throw error;
+        }
+        throw new ArtifactPreviewShareError(
+          "ARTIFACT_PREVIEW_SHARE_TRANSPORT_FAILED",
+        );
       }
-      throw new ArtifactPreviewShareError(
-        "ARTIFACT_PREVIEW_SHARE_TRANSPORT_FAILED",
-      );
     }
     this.previews.set(
       previewId,
