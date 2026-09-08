@@ -85,31 +85,52 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 ```text
 src/
 ├── app/             # Web / Next.js entrypoints
-├── auth/            # Control Plane authentication
+├── auth/            # Control Plane authentication / composition root
 ├── control-server/  # Control Plane domain / application / persistence
-├── local-runner/    # Local Runner
+├── local-runner/    # Local Runner + 未抽出のRunner Protocol seam
 └── shared/          # 分離可能な共有契約・副作用のない共通処理
 ```
 
 依存方向は`config/architecture-boundaries.json`を正本とし、`npm run check:architecture`で検査する。
 
 ```text
-web-entry     -> web-entry, control-plane, shared
-control-plane -> control-plane, shared
-runner        -> runner, shared
-shared        -> shared
+server-composition -> web-entry, control-plane, runner-protocol, shared
+runner-protocol    -> runner-protocol, shared
+web-entry          -> web-entry, control-plane, shared
+control-plane      -> control-plane, runner-protocol, shared
+runner             -> runner, runner-protocol, shared
+shared             -> shared
 ```
+
+`src/auth/server-bootstrap.ts`だけはComposition Rootとして`server-composition`境界に分類する。Web EntryとControl Planeの実装を組み立てる責務をこの一箇所へ限定し、Control Plane全体へWeb Entry依存を広げない。
+
+現在の`src/local-runner/pairing-client.ts`と`src/local-runner/transport-session-contract.ts`はPath上はRunner配下にあるが、ServerとRunnerの双方が利用する副作用のない通信契約であるため、移行中は`runner-protocol`境界として扱う。Phase 2で`awop-protocol`へ物理抽出する。
 
 禁止する代表例は次の通り。
 
 ```text
-runner        -X-> control-plane
+runner        -X-> control-plane runtime code
 runner        -X-> web-entry
-control-plane -X-> runner
+control-plane -X-> runner runtime code
 shared        -X-> web-entry / control-plane / runner
 ```
 
-`shared`は恒久的な雑多共有Directoryとして拡張しない。RunnerとControl Plane間の通信契約に属する型は将来`awop-protocol`へ抽出し、各Application固有のUtilityはそれぞれのComponentへ戻す。
+### 3.1 一時的な型抽出Seam
+
+既存Analyzer経路では、次の3ファイルが`MapChangeSetDraft`のデータ型だけを`src/control-server/analysis/change-set-draft.ts`から参照している。
+
+- `src/local-runner/analysis-draft-message.ts`
+- `src/local-runner/analysis-draft-parser.ts`
+- `src/local-runner/analysis-draft-transport.ts`
+
+これはPhase 2で`awop-protocol`へ移す未完了の型抽出Seamであり、Runtime依存として許可しない。`config/architecture-boundaries.json`に送信元と送信先をファイル単位で列挙し、Architecture Checkは次を強制する。
+
+- 指定した3ファイル以外から同じ越境Importを追加できない
+- `import type`以外へ変えると失敗する
+- 対象Importを削除した後に古いSeam設定を残すと失敗する
+- 新しいSeamを暗黙に増やさない
+
+`shared`は恒久的な雑多共有Directoryとして拡張しない。RunnerとControl Plane間の通信契約に属する型は`awop-protocol`へ抽出し、各Application固有のUtilityはそれぞれのComponentへ戻す。
 
 ## 4. Repositoryの推奨構成
 
@@ -211,11 +232,11 @@ RunnerはユーザーPCに残るため、次を必須とする。
 
 ### Phase 1: 依存方向の固定
 
-この段階ではRuntimeを変更しない。現在のDirectory境界をCIで強制し、RunnerとControl Planeの直接依存を増やさない。
+この段階ではRuntimeを変更しない。現在のDirectory境界をCIで強制し、RunnerとControl PlaneのRuntime実装依存を増やさない。Pairingの登録結果やRunner Availabilityのように明確なCross-boundary projectionは`src/shared`へ先行して寄せる。
 
 ### Phase 2: Protocol抽出
 
-`src/shared`を棚卸しし、通信契約だけをVersion付き`awop-protocol` Packageへ移す。Application固有UtilityはProtocolへ入れない。
+`src/shared`と`runner-protocol`境界を棚卸しし、通信契約だけをVersion付き`awop-protocol` Packageへ移す。`MapChangeSetDraft`の一時的な型抽出Seamもここで解消する。Application固有UtilityはProtocolへ入れない。
 
 ### Phase 3: Runner分離
 
@@ -228,6 +249,7 @@ Frontendの独立Releaseに価値が出た時点で`awop-web`を分離する。`
 ## 8. Architecture変更時の規則
 
 - 新しい越境依存が必要になった場合、Import Guardを迂回せずADRでData所有権と責務を確認する
+- 一時的な型抽出Seamを増やす場合も、対象Fileと解消Phaseを明記する
 - ProtocolへBusiness Logic、DB Client、File System、Keychain、Process起動処理を入れない
 - RunnerからControl PlaneのDBへ直接接続しない
 - WebからRunnerへ直接接続しない
