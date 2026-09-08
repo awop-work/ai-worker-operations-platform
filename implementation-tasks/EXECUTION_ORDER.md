@@ -45,7 +45,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
 
-PR #93のR3は実Runnerの必須Gate、Queue scope分離、失効時永続Rollbackを受入済み。current main統合後のUnit Typecheck／Test不整合は正式Follow-up `AWOP-09-06-R4`（READY）で修正し、変更後PR CI成功までAWOP-09-06親を`IN_PROGRESS`に保つ。
+PR #93のR3は実Runnerの必須Gate、Queue scope分離、失効時永続Rollbackを受入済み。current main統合後のUnit Typecheck／Test不整合は正式Follow-up `AWOP-09-06-R4`（IN_PROGRESS）で修正し、変更後PR CI成功までAWOP-09-06親を`IN_PROGRESS`に保つ。
 
 
 

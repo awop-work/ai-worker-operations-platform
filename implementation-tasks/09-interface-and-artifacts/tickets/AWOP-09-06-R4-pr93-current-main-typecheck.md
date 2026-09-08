@@ -21,21 +21,21 @@ PR #93のcurrent main統合CIで検出された09-06 Unit Testの型不整合を
 
 ## 対象
 
-- [ ] 現行`origin/main`をPR #93のBranchへ統合し、統合後の失敗箇所を再現する。
-- [ ] current mainで必須化されたProject ContextをPolicy／Audit Unit Fixtureの正本入力へ反映し、Project-scoped Provider Permissionの型と期待結果を維持する。
-- [ ] 変更後のUnit TestとTypecheckが、Project A／B境界およびContext欠落時の拒否契約を弱めずに通ることを確認する。
+- [x] 現行`origin/main`をPR #93のBranchへ統合し、統合後の失敗箇所を再現する。
+- [x] current mainで必須化されたProject ContextをPolicy／Audit Unit Fixtureの正本入力へ反映し、Project-scoped Provider Permissionの型と期待結果を維持する。
+- [x] 変更後のUnit TestとTypecheckが、Project A／B境界およびContext欠落時の拒否契約を弱めずに通ることを確認する。
 
 ## 受け入れ条件
 
-- [ ] 現行`origin/main`統合がConflictなしで完了し、PR Branchの既存R1〜R3差分を失わない。
-- [ ] `tests/unit/awop-09-06-policy-version-revocation-audit.test.ts` と `tests/unit/awop-09-06-provider-permission-records.test.ts` のFixture／呼出しが、必須`projectContext`と`projectId`をProject-scoped契約どおり渡す。
-- [ ] Project Contextを省略可能にする変更、Provider／Account境界を外す変更、独立Principal発行で下流を迂回する変更がない。
-- [ ] 対象Unit Testが非Skipで成功し、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false` が成功する。
+- [x] 現行`origin/main`統合がConflictなしで完了し、PR Branchの既存R1〜R3差分を失わない。
+- [x] `tests/unit/awop-09-06-policy-version-revocation-audit.test.ts` と `tests/unit/awop-09-06-provider-permission-records.test.ts` のFixture／呼出しが、必須`projectContext`と`projectId`をProject-scoped契約どおり渡す。
+- [x] Project Contextを省略可能にする変更、Provider／Account境界を外す変更、独立Principal発行で下流を迂回する変更がない。
+- [x] 対象Unit Testが非Skipで成功し、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false` が成功する。
 - [ ] `git diff --check`と対象Lintが成功し、変更後PR #93のBuild／Lint／Typecheck／Unit Testがすべて成功する（Coordinatorが確認）。
 
 ## 検証
 
-- [ ] `git merge-tree`または同等のConflict確認、対象Unit Test、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false`、対象ESLint、`git diff --check`。
+- [x] `git merge-tree`または同等のConflict確認、対象Unit Test、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false`、対象ESLint、`git diff --check`。
 - [ ] Repository全体Full Checkは変更後PR CIを正本とし、同一SnapshotでWorkerが重複実行しない。
 
 ## 実装メモ
