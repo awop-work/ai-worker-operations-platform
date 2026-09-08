@@ -82,43 +82,54 @@ function baseInput(backupGenerationId: string): BackupGenerationInput {
     consistencyPoint: "integration-consistency-point",
     targetVersion: "integration-version-1",
     capturedAt,
-    dbSnapshot: {
+    capture: {
       projectId: fixtureProjectId,
-      snapshotId: `${backupGenerationId}-db`,
-      checksum: digest("a"),
-      version: "integration-version-1",
+      restoreGeneration: Number(fixtureRestoreGeneration),
       consistencyPoint: "integration-consistency-point",
+      targetVersion: "integration-version-1",
+      dbSnapshot: {
+        projectId: fixtureProjectId,
+        snapshotId: `${backupGenerationId}-db`,
+        checksum: digest("a"),
+        byteSize: 999,
+        version: "integration-version-1",
+        consistencyPoint: "integration-consistency-point",
+        complete: true,
+        bytes: new Uint8Array([10, 20, 30]),
+      },
+      artifacts: [
+        {
+          artifactId: `${backupGenerationId}-deleted-artifact`,
+          projectId: fixtureProjectId,
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("b"),
+          byteSize: 3,
+          bodyState: "DELETED",
+          version: 1,
+          createdAt: capturedAt,
+          deletedAt: capturedAt,
+          deletionReason: "RETENTION_EXPIRED",
+          body: null,
+          restoreGeneration: Number(fixtureRestoreGeneration),
+          consistencyPoint: "integration-consistency-point",
+          targetVersion: "integration-version-1",
+        },
+        {
+          artifactId: `${backupGenerationId}-active-artifact`,
+          projectId: fixtureProjectId,
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("c"),
+          byteSize: 999,
+          bodyState: "ATTACHED",
+          version: 1,
+          createdAt: capturedAt,
+          body: new Uint8Array([1, 2, 3, 4, 5]),
+          restoreGeneration: Number(fixtureRestoreGeneration),
+          consistencyPoint: "integration-consistency-point",
+          targetVersion: "integration-version-1",
+        },
+      ],
     },
-    artifacts: [
-      {
-        artifactId: `${backupGenerationId}-deleted-artifact`,
-        projectId: fixtureProjectId,
-        artifactKind: "STRUCTURED",
-        contentDigest: digest("b"),
-        byteSize: 3,
-        bodyState: "DELETED",
-        version: 1,
-        createdAt: capturedAt,
-        deletedAt: capturedAt,
-        deletionReason: "RETENTION_EXPIRED",
-        restoreGeneration: Number(fixtureRestoreGeneration),
-        consistencyPoint: "integration-consistency-point",
-        targetVersion: "integration-version-1",
-      },
-      {
-        artifactId: `${backupGenerationId}-active-artifact`,
-        projectId: fixtureProjectId,
-        artifactKind: "STRUCTURED",
-        contentDigest: digest("c"),
-        byteSize: 5,
-        bodyState: "ATTACHED",
-        version: 1,
-        createdAt: capturedAt,
-        restoreGeneration: Number(fixtureRestoreGeneration),
-        consistencyPoint: "integration-consistency-point",
-        targetVersion: "integration-version-1",
-      },
-    ],
   };
 }
 
@@ -199,7 +210,7 @@ test(
 );
 
 test(
-  "the forward migration installs backup generation metadata",
+  "the forward migrations install backup generation metadata and payloads",
   { skip: !databaseIntegrationAvailable },
   async () => {
     const migrations = await database().$queryRaw<
@@ -207,13 +218,20 @@ test(
     >`
       SELECT migration_name
       FROM "_prisma_migrations"
-      WHERE migration_name = '00000000000025_awop_10_03_backup_generation'
+      WHERE migration_name IN (
+        '00000000000025_awop_10_03_backup_generation',
+        '00000000000026_awop_10_03_backup_payloads'
+      )
         AND finished_at IS NOT NULL
         AND rolled_back_at IS NULL
+      ORDER BY migration_name
     `;
     assert.deepEqual(
       migrations.map(({ migration_name: migrationName }) => migrationName),
-      ["00000000000025_awop_10_03_backup_generation"],
+      [
+        "00000000000025_awop_10_03_backup_generation",
+        "00000000000026_awop_10_03_backup_payloads",
+      ],
     );
   },
 );
@@ -229,7 +247,14 @@ test(
     const complete = await repository().create(baseInput(completeId));
     const incompleteInput = {
       ...baseInput(incompleteId),
-      dbSnapshot: undefined,
+      capture: {
+        ...(baseInput(incompleteId).capture as Record<string, unknown>),
+        dbSnapshot: {
+          ...((baseInput(incompleteId).capture as Record<string, unknown>)
+            .dbSnapshot as Record<string, unknown>),
+          complete: false,
+        },
+      },
     };
     const incomplete = await repository().create(incompleteInput);
 
@@ -237,7 +262,7 @@ test(
     assert.equal(complete.verificationResult, "PASSED");
     assert.equal(complete.artifactManifest.length, 1);
     assert.equal(complete.deletionRecords.length, 1);
-    assert.equal(incomplete.status, "INCOMPLETE");
+    assert.equal(incomplete.status, "FAILED");
     assert.equal(incomplete.verificationResult, "FAILED");
 
     const candidates = await repository().listRestoreCandidates(projectContext);
@@ -256,8 +281,10 @@ test(
         destination_public: boolean;
         backup_encryption_algorithm: string;
         backup_encryption_required: boolean;
+        db_snapshot_payload: Buffer | null;
         artifact_manifest: unknown;
         deletion_records: unknown;
+        artifact_payloads: unknown;
       }>
     >`
       SELECT
@@ -269,8 +296,10 @@ test(
         "destination_public",
         "backup_encryption_algorithm",
         "backup_encryption_required",
+        "db_snapshot_payload",
         "artifact_manifest",
-        "deletion_records"
+        "deletion_records",
+        "artifact_payloads"
       FROM "backup_generations"
       WHERE "backup_generation_id" = ${completeId}
     `;
@@ -286,6 +315,10 @@ test(
     );
     assert.equal(stored[0]?.backup_encryption_required, true);
     assert.deepEqual(
+      stored[0]?.db_snapshot_payload,
+      new Uint8Array([10, 20, 30]),
+    );
+    assert.deepEqual(
       (stored[0]?.artifact_manifest as Array<{ artifactId: string }>).map(
         (artifact) => artifact.artifactId,
       ),
@@ -297,6 +330,19 @@ test(
       ),
       [`${completeId}-deleted-artifact`],
     );
+    assert.deepEqual(
+      (stored[0]?.artifact_payloads as Array<{ artifactId: string }>).map(
+        (payload) => payload.artifactId,
+      ),
+      [`${completeId}-active-artifact`],
+    );
+    const payload = await repository().readPayload({
+      projectContext,
+      backupGenerationId: completeId,
+    });
+    assert.ok(payload);
+    assert.deepEqual(payload.dbSnapshot.bytes, new Uint8Array([10, 20, 30]));
+    assert.deepEqual(payload.artifacts[0]?.body, new Uint8Array([1, 2, 3, 4, 5]));
   },
 );
 

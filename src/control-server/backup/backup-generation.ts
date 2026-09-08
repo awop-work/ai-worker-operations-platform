@@ -23,6 +23,11 @@ import {
   type TaskId,
 } from "@/src/shared/contracts.js";
 import { requireProjectContext } from "@/src/control-server/persistence/project-context.js";
+import {
+  captureBackupData,
+  normalizeBackupCapture,
+  type BackupCaptureResult,
+} from "./backup-capture.js";
 
 export const BACKUP_GENERATION_STATUSES = [
   "INCOMPLETE",
@@ -107,6 +112,7 @@ export type BackupGenerationField =
   | "consistencyPoint"
   | "targetVersion"
   | "capturedAt"
+  | "capture"
   | "dbSnapshot"
   | "artifacts"
   | "snapshotId"
@@ -211,6 +217,8 @@ export type BackupGenerationInput = Readonly<{
   consistencyPoint: unknown;
   targetVersion: unknown;
   capturedAt: unknown;
+  /** New R1 path. The value must come from BackupCapturePort. */
+  capture?: unknown;
   dbSnapshot?: unknown;
   artifacts?: unknown;
 }>;
@@ -255,6 +263,28 @@ type ParsedDbSnapshot = Readonly<{
   complete: boolean;
 }>;
 
+export type BackupDatabasePayload = Readonly<{
+  snapshotId: string;
+  version: string;
+  consistencyPoint: string;
+  checksum: PayloadDigest;
+  byteSize: number;
+  bytes: Uint8Array;
+}>;
+
+export type BackupArtifactPayload = Readonly<{
+  artifactId: ArtifactId;
+  version: number;
+  checksum: PayloadDigest;
+  byteSize: number;
+  body: Uint8Array;
+}>;
+
+export type BackupGenerationPayload = Readonly<{
+  dbSnapshot: BackupDatabasePayload;
+  artifacts: readonly BackupArtifactPayload[];
+}>;
+
 type BackupGenerationCore = Readonly<{
   projectId: ProjectId;
   restoreGeneration: RestoreGeneration;
@@ -283,6 +313,10 @@ export type PreparedBackupGeneration = Readonly<
     backupEncryptionAlgorithm: typeof BACKUP_ENCRYPTION_ALGORITHM;
     backupEncryptionRequired: true;
     externalWriteStatus: BackupExternalWriteStatus;
+    /** CAPTURED is the only value accepted by BackupGenerationRepository.create. */
+    captureBoundary: "CAPTURED" | "LEGACY_SYNTHETIC";
+    dbSnapshotPayload: BackupDatabasePayload | null;
+    artifactPayloads: readonly BackupArtifactPayload[];
   }
 >;
 
@@ -307,11 +341,13 @@ export type BackupGenerationRow = Readonly<{
   dbSnapshotVersion: string | null;
   dbSnapshotConsistencyPoint: string | null;
   dbSnapshotComplete: boolean | null;
+  dbSnapshotPayload: Uint8Array | null;
   artifactManifestPresent: boolean;
   artifactManifestChecksum: string | null;
   artifactManifestVersion: string | null;
   artifactManifest: Prisma.JsonValue;
   deletionRecords: Prisma.JsonValue;
+  artifactPayloads: Prisma.JsonValue;
   backupChecksum: string;
   verificationResult: string;
   status: string;
@@ -385,11 +421,13 @@ const BACKUP_GENERATION_SELECT = {
   dbSnapshotVersion: true,
   dbSnapshotConsistencyPoint: true,
   dbSnapshotComplete: true,
+  dbSnapshotPayload: true,
   artifactManifestPresent: true,
   artifactManifestChecksum: true,
   artifactManifestVersion: true,
   artifactManifest: true,
   deletionRecords: true,
+  artifactPayloads: true,
   backupChecksum: true,
   verificationResult: true,
   status: true,
@@ -626,6 +664,12 @@ function parseDigest(value: unknown, field: BackupGenerationField): PayloadDiges
 function digestText(value: string): PayloadDigest {
   return parsePayloadDigest(
     `sha256:${createHash("sha256").update(value, "utf8").digest("hex")}`,
+  );
+}
+
+function digestBytes(value: Uint8Array): PayloadDigest {
+  return parsePayloadDigest(
+    `sha256:${createHash("sha256").update(value).digest("hex")}`,
   );
 }
 
@@ -946,7 +990,260 @@ function expectedStatusForCore(core: BackupGenerationCore): BackupGenerationStat
     : "FAILED";
 }
 
-export function prepareBackupGeneration(
+function parseRestoreGenerationInput(value: unknown): RestoreGeneration {
+  try {
+    if (typeof value === "bigint") {
+      if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) {
+        return failInput("restoreGeneration");
+      }
+      return parseRestoreGeneration(Number(value));
+    }
+    return parseRestoreGeneration(value);
+  } catch {
+    return failInput("restoreGeneration");
+  }
+}
+
+function parseCapturedGenerationIdentity(
+  input: unknown,
+): {
+  record: Record<string, unknown>;
+  projectId: ProjectId;
+  backupGenerationId: string;
+  restoreGeneration: RestoreGeneration;
+  consistencyPoint: string;
+  targetVersion: string;
+  capturedAt: Date;
+} {
+  const record = readRecord(
+    input,
+    [
+      "projectContext",
+      "backupGenerationId",
+      "restoreGeneration",
+      "consistencyPoint",
+      "targetVersion",
+      "capturedAt",
+      "capture",
+    ],
+  );
+  const projectContext = requireProjectContext(record.projectContext);
+  return {
+    record,
+    projectId: projectContext.projectId,
+    backupGenerationId: parseSafeString(
+      record.backupGenerationId,
+      "backupGenerationId",
+      128,
+    ),
+    restoreGeneration: parseRestoreGenerationInput(record.restoreGeneration),
+    consistencyPoint: parseSafeString(
+      record.consistencyPoint,
+      "consistencyPoint",
+      128,
+    ),
+    targetVersion: parseVersion(record.targetVersion, "targetVersion"),
+    capturedAt: parseDate(record.capturedAt, "capturedAt"),
+  };
+}
+
+function capturedArtifactToInput(
+  artifact: BackupCaptureResult["artifacts"][number],
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    artifactId: artifact.artifactId,
+    projectId: artifact.projectId,
+    artifactKind: artifact.artifactKind,
+    bodyState: artifact.bodyState,
+    version: artifact.version,
+    createdAt: artifact.createdAt,
+    restoreGeneration: artifact.restoreGeneration,
+    consistencyPoint: artifact.consistencyPoint,
+    targetVersion: artifact.targetVersion,
+  };
+  if (artifact.taskId !== undefined) base.taskId = artifact.taskId;
+  if (artifact.executionId !== undefined) base.executionId = artifact.executionId;
+  if (artifact.bodyState === "DELETED") {
+    if (artifact.checksum !== null) base.contentDigest = artifact.checksum;
+    if (artifact.byteSize !== null) base.byteSize = artifact.byteSize;
+    if (artifact.deletedAt !== undefined) base.deletedAt = artifact.deletedAt;
+    if (artifact.deletionReason !== undefined) {
+      base.deletionReason = artifact.deletionReason;
+    }
+  } else {
+    base.contentDigest = artifact.checksum;
+    base.byteSize = artifact.byteSize;
+  }
+  return base;
+}
+
+function capturedPayloadFromResult(
+  capture: BackupCaptureResult,
+  capturedAt: Date,
+): {
+  dbSnapshot: ParsedDbSnapshot;
+  dbSnapshotPayload: BackupDatabasePayload;
+  artifactManifest: BackupArtifactManifestEntry[];
+  deletionRecords: BackupArtifactDeletionRecord[];
+  artifactPayloads: BackupArtifactPayload[];
+} {
+  const dbBytes = new Uint8Array(capture.dbSnapshot.bytes);
+  const dbSnapshot: ParsedDbSnapshot = Object.freeze({
+    snapshotId: capture.dbSnapshot.snapshotId,
+    checksum: digestBytes(dbBytes),
+    version: capture.dbSnapshot.version,
+    consistencyPoint: capture.dbSnapshot.consistencyPoint,
+    complete: capture.dbSnapshot.complete,
+  });
+  const dbSnapshotPayload: BackupDatabasePayload = Object.freeze({
+    snapshotId: dbSnapshot.snapshotId,
+    version: dbSnapshot.version,
+    consistencyPoint: dbSnapshot.consistencyPoint ?? capture.consistencyPoint,
+    checksum: dbSnapshot.checksum,
+    byteSize: dbBytes.byteLength,
+    bytes: dbBytes,
+  });
+
+  const artifactManifest: BackupArtifactManifestEntry[] = [];
+  const deletionRecords: BackupArtifactDeletionRecord[] = [];
+  const artifactPayloads: BackupArtifactPayload[] = [];
+  const seenArtifactIds = new Set<string>();
+  for (const artifact of capture.artifacts) {
+    if (seenArtifactIds.has(artifact.artifactId)) return failInvariant();
+    seenArtifactIds.add(artifact.artifactId);
+    const parsed = parseArtifact(
+      capturedArtifactToInput(artifact),
+      capture.projectId,
+      capture.restoreGeneration,
+      capturedAt,
+    );
+    if (parsed.kind === "manifest") {
+      artifactManifest.push(parsed.value);
+      if (artifact.body === null) return failIncompletePayload();
+      const body = new Uint8Array(artifact.body);
+      artifactPayloads.push(
+        Object.freeze({
+          artifactId: artifact.artifactId,
+          version: artifact.version,
+          checksum: digestBytes(body),
+          byteSize: body.byteLength,
+          body,
+        }),
+      );
+    } else {
+      if (artifact.body !== null) return failInvariant();
+      deletionRecords.push(parsed.value);
+    }
+  }
+  artifactManifest.sort((left, right) =>
+    left.artifactId.localeCompare(right.artifactId),
+  );
+  deletionRecords.sort((left, right) =>
+    left.artifactId.localeCompare(right.artifactId),
+  );
+  artifactPayloads.sort((left, right) =>
+    left.artifactId.localeCompare(right.artifactId),
+  );
+  return {
+    dbSnapshot,
+    dbSnapshotPayload,
+    artifactManifest,
+    deletionRecords,
+    artifactPayloads,
+  };
+}
+
+function failIncompletePayload(): never {
+  throw new BackupGenerationError(
+    BACKUP_GENERATION_INVARIANT_VIOLATION_CODE,
+  );
+}
+
+export function prepareCapturedBackupGeneration(
+  input: Readonly<{
+    projectContext: unknown;
+    backupGenerationId: unknown;
+    restoreGeneration: unknown;
+    consistencyPoint: unknown;
+    targetVersion: unknown;
+    capturedAt: unknown;
+    capture: unknown;
+  }>,
+): PreparedBackupGeneration {
+  const identity = parseCapturedGenerationIdentity(input);
+  const capture = normalizeBackupCapture(identity.record.capture, {
+    projectId: identity.projectId,
+    restoreGeneration: identity.restoreGeneration,
+    targetVersion: identity.targetVersion,
+    consistencyPoint: identity.consistencyPoint,
+  });
+  const payload = capturedPayloadFromResult(capture, identity.capturedAt);
+  const core: BackupGenerationCore = Object.freeze({
+    projectId: identity.projectId,
+    restoreGeneration: identity.restoreGeneration,
+    consistencyPoint: identity.consistencyPoint,
+    targetVersion: identity.targetVersion,
+    capturedAt: identity.capturedAt,
+    dbSnapshotPresent: true,
+    dbSnapshot: payload.dbSnapshot,
+    artifactManifestPresent: true,
+    artifactManifest: Object.freeze(payload.artifactManifest),
+    deletionRecords: Object.freeze(payload.deletionRecords),
+  });
+  const status = expectedStatusForCore(core);
+  const verificationResult: BackupVerificationResult =
+    status === "SUCCEEDED" ? "PASSED" : "FAILED";
+  return Object.freeze({
+    backupGenerationId: identity.backupGenerationId,
+    ...core,
+    dbSnapshotId: payload.dbSnapshot.snapshotId,
+    dbSnapshotChecksum: payload.dbSnapshot.checksum,
+    dbSnapshotVersion: payload.dbSnapshot.version,
+    artifactManifestChecksum: digestText(stableJson(core.artifactManifest)),
+    artifactManifestVersion: identity.targetVersion,
+    backupChecksum: calculateBackupChecksum(core, identity.backupGenerationId),
+    verificationResult,
+    status,
+    destination: BACKUP_DESTINATION,
+    backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
+    backupEncryptionRequired: true,
+    externalWriteStatus: "NOT_APPROVED" as const,
+    captureBoundary: "CAPTURED" as const,
+    dbSnapshotPayload: payload.dbSnapshotPayload,
+    artifactPayloads: Object.freeze(payload.artifactPayloads),
+  });
+}
+
+export const prepareBackupGenerationFromCapture =
+  prepareCapturedBackupGeneration;
+
+export async function captureAndPrepareBackupGeneration(input: Readonly<{
+  projectContext: unknown;
+  backupGenerationId: unknown;
+  restoreGeneration: unknown;
+  consistencyPoint: unknown;
+  targetVersion: unknown;
+  capturedAt: unknown;
+  capturePort: Parameters<typeof captureBackupData>[0]["capturePort"];
+}>): Promise<PreparedBackupGeneration> {
+  const capture = await captureBackupData({
+    projectContext: input.projectContext,
+    restoreGeneration: input.restoreGeneration,
+    targetVersion: input.targetVersion,
+    capturePort: input.capturePort,
+  });
+  return prepareCapturedBackupGeneration({
+    projectContext: input.projectContext,
+    backupGenerationId: input.backupGenerationId,
+    restoreGeneration: input.restoreGeneration,
+    consistencyPoint: input.consistencyPoint,
+    targetVersion: input.targetVersion,
+    capturedAt: input.capturedAt,
+    capture,
+  });
+}
+
+function prepareLegacyBackupGeneration(
   input: BackupGenerationInput,
 ): PreparedBackupGeneration {
   if (!isPlainRecord(input)) return failInput();
@@ -1069,10 +1366,27 @@ export function prepareBackupGeneration(
     backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
     backupEncryptionRequired: true,
     externalWriteStatus: "NOT_APPROVED" as const,
+    captureBoundary: "LEGACY_SYNTHETIC" as const,
+    dbSnapshotPayload: null,
+    artifactPayloads: Object.freeze([]),
   });
 }
 
-export const createBackupGeneration = prepareBackupGeneration;
+/**
+ * The no-capture form remains available only for existing C1 in-memory
+ * retention fixtures. Repository persistence never accepts this form.
+ */
+export function prepareBackupGeneration(
+  input: BackupGenerationInput,
+): PreparedBackupGeneration {
+  if (isPlainRecord(input) && hasOwn(input, "capture")) {
+    return prepareCapturedBackupGeneration(input as never);
+  }
+  return prepareLegacyBackupGeneration(input);
+}
+
+/** Production creation entry point; a capture result is mandatory. */
+export const createBackupGeneration = prepareCapturedBackupGeneration;
 
 function isConsistentPreparedGeneration(
   generation: PreparedBackupGeneration,
@@ -1173,14 +1487,63 @@ function isConsistentPreparedGeneration(
       return false;
     }
     const expectedStatus = expectedStatusForCore(core);
+    if (
+      generation.captureBoundary !== "CAPTURED" &&
+      generation.captureBoundary !== "LEGACY_SYNTHETIC"
+    ) {
+      return false;
+    }
     return (
       expectedStatus === "SUCCEEDED" &&
       generation.status === expectedStatus &&
-      generation.verificationResult === "PASSED"
+      generation.verificationResult === "PASSED" &&
+      isCapturedPayloadConsistent(generation)
     );
   } catch {
     return false;
   }
+}
+
+function isCapturedPayloadConsistent(
+  generation: PreparedBackupGeneration,
+): boolean {
+  if (generation.captureBoundary === "LEGACY_SYNTHETIC") return true;
+  const dbPayload = generation.dbSnapshotPayload;
+  if (
+    dbPayload === null ||
+    generation.dbSnapshot === null ||
+    !(dbPayload.bytes instanceof Uint8Array) ||
+    dbPayload.snapshotId !== generation.dbSnapshot.snapshotId ||
+    dbPayload.version !== generation.dbSnapshot.version ||
+    dbPayload.consistencyPoint !== generation.consistencyPoint ||
+    dbPayload.byteSize !== dbPayload.bytes.byteLength ||
+    dbPayload.checksum !== digestBytes(dbPayload.bytes) ||
+    dbPayload.checksum !== generation.dbSnapshot.checksum
+  ) {
+    return false;
+  }
+
+  if (generation.artifactPayloads.length !== generation.artifactManifest.length) {
+    return false;
+  }
+  const payloads = new Map(
+    generation.artifactPayloads.map((payload) => [payload.artifactId, payload]),
+  );
+  for (const artifact of generation.artifactManifest) {
+    const payload = payloads.get(artifact.artifactId);
+    if (
+      payload === undefined ||
+      !(payload.body instanceof Uint8Array) ||
+      payload.version !== artifact.version ||
+      payload.byteSize !== payload.body.byteLength ||
+      payload.checksum !== digestBytes(payload.body) ||
+      payload.checksum !== artifact.contentDigest ||
+      payload.byteSize !== artifact.byteSize
+    ) {
+      return false;
+    }
+  }
+  return payloads.size === generation.artifactManifest.length;
 }
 
 export function isBackupRestoreCandidate(
@@ -1198,6 +1561,12 @@ function jsonInput(value: unknown): Prisma.InputJsonValue {
 function toCreateData(
   prepared: PreparedBackupGeneration,
 ): Readonly<Record<string, unknown>> {
+  if (
+    prepared.captureBoundary !== "CAPTURED" ||
+    !isCapturedPayloadConsistent(prepared)
+  ) {
+    return failInvariant();
+  }
   return {
     backupGenerationId: prepared.backupGenerationId,
     projectId: prepared.projectId,
@@ -1211,11 +1580,21 @@ function toCreateData(
     dbSnapshotVersion: prepared.dbSnapshotVersion,
     dbSnapshotConsistencyPoint: prepared.dbSnapshot?.consistencyPoint ?? null,
     dbSnapshotComplete: prepared.dbSnapshot?.complete ?? null,
+    dbSnapshotPayload: prepared.dbSnapshotPayload?.bytes ?? null,
     artifactManifestPresent: prepared.artifactManifestPresent,
     artifactManifestChecksum: prepared.artifactManifestChecksum,
     artifactManifestVersion: prepared.artifactManifestVersion,
     artifactManifest: jsonInput(prepared.artifactManifest),
     deletionRecords: jsonInput(prepared.deletionRecords),
+    artifactPayloads: jsonInput(
+      prepared.artifactPayloads.map((payload) => ({
+        artifactId: payload.artifactId,
+        version: payload.version,
+        checksum: payload.checksum,
+        byteSize: payload.byteSize,
+        bodyBase64: Buffer.from(payload.body).toString("base64"),
+      })),
+    ),
     backupChecksum: prepared.backupChecksum,
     verificationResult: prepared.verificationResult,
     status: prepared.status,
@@ -1459,11 +1838,112 @@ function parseStoredDate(value: unknown): Date {
   return new Date(value.getTime());
 }
 
+function parseStoredBytes(value: unknown): Uint8Array {
+  if (!(value instanceof Uint8Array)) return failInvariant();
+  return cloneBytes(value);
+}
+
+function parseStoredBase64(value: unknown): Uint8Array {
+  if (
+    typeof value !== "string" ||
+    value.length > 64 * 1024 * 1024 ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(
+      value,
+    )
+  ) {
+    return failInvariant();
+  }
+  const bytes = Buffer.from(value, "base64");
+  if (bytes.toString("base64") !== value) return failInvariant();
+  return new Uint8Array(bytes);
+}
+
+function parseStoredArtifactPayloadArray(
+  value: unknown,
+): readonly BackupArtifactPayload[] {
+  if (!Array.isArray(value)) return failInvariant();
+  const payloads = value.map((entry) => {
+    const record = readRecord(
+      entry,
+      ["artifactId", "version", "checksum", "byteSize", "bodyBase64"],
+      new Set(),
+    );
+    let artifactId: ArtifactId;
+    try {
+      artifactId = parseArtifactId(record.artifactId);
+    } catch {
+      return failInvariant();
+    }
+    const body = parseStoredBase64(record.bodyBase64);
+    const checksum = parseDigest(record.checksum, "checksum");
+    const byteSize = parseByteSize(record.byteSize, "byteSize");
+    if (byteSize !== body.byteLength || checksum !== digestBytes(body)) {
+      return failInvariant();
+    }
+    return Object.freeze({
+      artifactId,
+      version: parseNonNegativeInteger(record.version, "version"),
+      checksum,
+      byteSize,
+      body,
+    });
+  });
+  payloads.sort((left, right) =>
+    left.artifactId.localeCompare(right.artifactId),
+  );
+  return Object.freeze(payloads);
+}
+
+function parseStoredDatabasePayload(
+  value: unknown,
+  dbSnapshot: ParsedDbSnapshot | null,
+  dbSnapshotPresent: boolean,
+  consistencyPoint: string,
+): BackupDatabasePayload | null {
+  if (value === null) {
+    if (dbSnapshotPresent || dbSnapshot !== null) return failInvariant();
+    return null;
+  }
+  if (!dbSnapshotPresent || dbSnapshot === null) return failInvariant();
+  const bytes = parseStoredBytes(value);
+  const checksum = digestBytes(bytes);
+  if (checksum !== dbSnapshot.checksum) return failInvariant();
+  return Object.freeze({
+    snapshotId: dbSnapshot.snapshotId,
+    version: dbSnapshot.version,
+    consistencyPoint: dbSnapshot.consistencyPoint ?? consistencyPoint,
+    checksum,
+    byteSize: bytes.byteLength,
+    bytes,
+  });
+}
+
+function assertStoredPayloadsMatchManifest(
+  payloads: readonly BackupArtifactPayload[],
+  manifest: readonly BackupArtifactManifestEntry[],
+): void {
+  if (payloads.length !== manifest.length) return failInvariant();
+  const byId = new Map(payloads.map((payload) => [payload.artifactId, payload]));
+  for (const artifact of manifest) {
+    const payload = byId.get(artifact.artifactId);
+    if (
+      payload === undefined ||
+      payload.version !== artifact.version ||
+      payload.checksum !== artifact.contentDigest ||
+      payload.byteSize !== artifact.byteSize
+    ) {
+      return failInvariant();
+    }
+  }
+}
+
 function toPreparedCoreFromRow(
   row: BackupGenerationRow,
   expectedProjectId: ProjectId,
 ): {
   core: BackupGenerationCore;
+  dbSnapshotPayload: BackupDatabasePayload | null;
+  artifactPayloads: readonly BackupArtifactPayload[];
   artifactManifestChecksum: PayloadDigest | null;
   backupChecksum: PayloadDigest;
   status: BackupGenerationStatus;
@@ -1587,6 +2067,17 @@ function toPreparedCoreFromRow(
     return failInvariant();
   }
 
+  const dbSnapshotPayload = parseStoredDatabasePayload(
+    row.dbSnapshotPayload,
+    dbSnapshot,
+    dbSnapshotPresent,
+    core.consistencyPoint,
+  );
+  const artifactPayloads = parseStoredArtifactPayloadArray(
+    row.artifactPayloads,
+  );
+  assertStoredPayloadsMatchManifest(artifactPayloads, artifactManifest);
+
   const status = parseStoredStatus(row.status);
   const verificationResult = parseStoredVerificationResult(
     row.verificationResult,
@@ -1594,6 +2085,8 @@ function toPreparedCoreFromRow(
 
   return {
     core,
+    dbSnapshotPayload,
+    artifactPayloads,
     artifactManifestChecksum,
     backupChecksum,
     status,
@@ -1637,6 +2130,9 @@ function toRecord(
     backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
     backupEncryptionRequired: true,
     externalWriteStatus: parseStoredExternalWriteStatus(row.externalWriteStatus),
+    captureBoundary: "CAPTURED" as const,
+    dbSnapshotPayload: mapped.dbSnapshotPayload,
+    artifactPayloads: mapped.artifactPayloads,
     version: parseNonNegativeInteger(row.version, "version"),
     createdAt: parseStoredDate(row.createdAt),
     updatedAt: parseStoredDate(row.updatedAt),
@@ -1647,7 +2143,10 @@ export class BackupGenerationRepository {
   constructor(private readonly client: BackupGenerationDatabaseClient) {}
 
   async create(input: BackupGenerationInput): Promise<BackupGenerationRecord> {
-    const prepared = prepareBackupGeneration(input);
+    if (!isPlainRecord(input) || !hasOwn(input, "capture")) {
+      return failInput("capture");
+    }
+    const prepared = prepareCapturedBackupGeneration(input as never);
     let row: BackupGenerationRow;
     try {
       row = (await this.client.backupGeneration.create({
@@ -1658,6 +2157,27 @@ export class BackupGenerationRepository {
       return failInvariant();
     }
     return toRecord(row, prepared.projectId);
+  }
+
+  async readPayload(input: Readonly<{
+    projectContext: unknown;
+    backupGenerationId: unknown;
+  }>): Promise<BackupGenerationPayload | null> {
+    const record = await this.findById(input);
+    if (record === null || !isBackupRestoreCandidate(record)) return null;
+    const dbSnapshot = record.dbSnapshotPayload;
+    if (dbSnapshot === null) return failInvariant();
+    return Object.freeze({
+      dbSnapshot: Object.freeze({
+        ...dbSnapshot,
+        bytes: cloneBytes(dbSnapshot.bytes),
+      }),
+      artifacts: Object.freeze(
+        record.artifactPayloads.map((artifact) =>
+          Object.freeze({ ...artifact, body: cloneBytes(artifact.body) }),
+        ),
+      ),
+    });
   }
 
   async findById(input: Readonly<{
@@ -1699,6 +2219,7 @@ export class BackupGenerationRepository {
           artifactManifestPresent: true,
           dbSnapshotChecksum: { not: null },
           artifactManifestChecksum: { not: null },
+          dbSnapshotPayload: { not: null },
         },
         orderBy: { capturedAt: "desc" },
         select: BACKUP_GENERATION_SELECT,

@@ -11,11 +11,13 @@ model BackupGeneration {
   dbSnapshotVersion         String?  @map("db_snapshot_version")
   dbSnapshotConsistencyPoint String? @map("db_snapshot_consistency_point")
   dbSnapshotComplete         Boolean? @map("db_snapshot_complete")
+  dbSnapshotPayload          Bytes?   @map("db_snapshot_payload")
   artifactManifestPresent   Boolean  @map("artifact_manifest_present")
   artifactManifestChecksum  String?  @map("artifact_manifest_checksum")
   artifactManifestVersion   String?  @map("artifact_manifest_version")
   artifactManifest          Json     @map("artifact_manifest")
   deletionRecords           Json     @map("deletion_records")
+  artifactPayloads           Json     @map("artifact_payloads")
   backupChecksum            String   @map("backup_checksum")
   verificationResult        String   @map("verification_result")
   status                    String

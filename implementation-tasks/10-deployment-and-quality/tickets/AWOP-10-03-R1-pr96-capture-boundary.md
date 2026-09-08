@@ -1,6 +1,6 @@
 # AWOP-10-03-R1: PR #96 実データBackup Capture境界
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
