@@ -50,6 +50,8 @@ AWOP-10-03-C0／C1のReport・Summaryと実差分を確認し、親の対象・A
 
 PR #96のレビュー指摘を要件10 §17.1／18.3、Decision B-04 Revision 1および実差分へ再照合した。Metadataだけで`SUCCEEDED`世代を成立させ、DB dump／Artifact bodyの復元可能なPayloadを持たない点は必須修正として、Capture境界 [AWOP-10-03-R1](./AWOP-10-03-R1-pr96-capture-boundary.md) とPayload／手動Restore [AWOP-10-03-R2](./AWOP-10-03-R2-pr96-recovery-payload.md) へ分離した。現main統合後のFresh DB契約不足は [AWOP-10-03-R3](./AWOP-10-03-R3-pr96-migration-table-gate.md) で補う。R1〜R3の受入と更新後PR CIが完了するまで親Ticketは`IN_PROGRESS`とする。外部S3／IAM／Credential／UploadはB-07の個別承認なしに実行しない。
 
+再レビューコメント`5139578480`を要件本文とB-04／B-07へ再照合した結果、Repository入口でCapture provenanceを証明せずplain objectを成功世代として永続化できる点、および実PayloadにArtifact bodyを含めた後もmetadata-onlyの外部Data Scopeを承認している点は必須修正である。正式Follow-up [AWOP-10-03-R4](./AWOP-10-03-R4-pr96-capture-provenance-data-scope.md)へ分離し、R4の受入と更新後PR CIが完了するまで親Ticketは`IN_PROGRESS`とする。外部S3／IAM／Credential／Uploadは引き続きB-07の個別承認なしに実行しない。
+
 ## 実装メモ
 
 公開ベータで必要な一つのBackup方式に限定し、複数Backendの共通層を作らない。B-07 Revision 1で、外部Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`と承認した。保存料金は最初の50 TBまで0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとし、税、為替換算、Data transfer、復元時のRequestは月次確認する。
