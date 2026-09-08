@@ -4,7 +4,8 @@ import {
   type EligibilityInputVersion,
   type TaskReceiptEligibility,
 } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
-import type { RunnerSessionId } from "@/src/local-runner/transport-session-contract.js";
+// @ts-expect-error TS5097 -- Web build resolves the source .ts module directly.
+import type { RunnerSessionId } from "@/src/awop-protocol/runner-transport-contract.ts";
 import {
   parseExecutionId,
   parseProjectId,
