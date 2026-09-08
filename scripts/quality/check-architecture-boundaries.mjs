@@ -182,6 +182,29 @@ function collectModuleReferences(source, sourceRelativePath) {
   return references;
 }
 
+function candidateRepositoryModules(normalized) {
+  const alternatives = [normalized];
+  const extension = path.posix.extname(normalized);
+
+  if (normalized.endsWith(".js")) {
+    alternatives.push(`${normalized.slice(0, -3)}.ts`);
+    alternatives.push(`${normalized.slice(0, -3)}.tsx`);
+  } else if (normalized.endsWith(".jsx")) {
+    alternatives.push(`${normalized.slice(0, -4)}.tsx`);
+  } else if (extension === "") {
+    alternatives.push(`${normalized}.ts`);
+    alternatives.push(`${normalized}.tsx`);
+    alternatives.push(`${normalized}.js`);
+    alternatives.push(`${normalized}.jsx`);
+    alternatives.push(`${normalized}/index.ts`);
+    alternatives.push(`${normalized}/index.tsx`);
+    alternatives.push(`${normalized}/index.js`);
+    alternatives.push(`${normalized}/index.jsx`);
+  }
+
+  return alternatives;
+}
+
 function resolveRepositoryImport(sourceRelativePath, specifier) {
   let candidate;
   if (specifier.startsWith("@/")) {
@@ -195,15 +218,7 @@ function resolveRepositoryImport(sourceRelativePath, specifier) {
   }
 
   const normalized = normalizeRepositoryPath(candidate);
-  const alternatives = [normalized];
-  if (normalized.endsWith(".js")) {
-    alternatives.push(`${normalized.slice(0, -3)}.ts`);
-    alternatives.push(`${normalized.slice(0, -3)}.tsx`);
-  } else if (normalized.endsWith(".jsx")) {
-    alternatives.push(`${normalized.slice(0, -4)}.tsx`);
-  }
-
-  for (const alternative of alternatives) {
+  for (const alternative of candidateRepositoryModules(normalized)) {
     if (fs.existsSync(path.join(repositoryRoot, alternative))) {
       return alternative;
     }
