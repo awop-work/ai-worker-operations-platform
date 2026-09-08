@@ -38,7 +38,7 @@
     "typecheck:web": "npm run db:generate && tsc -p tsconfig.json --noEmit",
     "typecheck:runner": "tsc -p tsconfig.runner.json --noEmit",
     "typecheck:repository-agents": "tsc -p tsconfig.repository-agents.json --noEmit",
-    "typecheck:repository-maintenance": "tsc -p tsconfig.repository-maintenance.json --noEmit",
+    "typecheck:repository-maintenance": "npm run db:generate && tsc -p tsconfig.repository-maintenance.json --noEmit",
     "typecheck:repository-remaining": "tsc -p tsconfig.repository-remaining.json --noEmit",
     "typecheck:spikes": "tsc -p tsconfig.spikes.json --noEmit",
     "typecheck:import-alias-tool": "tsc -p tsconfig.import-alias-tool.json --noEmit",
