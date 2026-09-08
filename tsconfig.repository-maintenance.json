@@ -24,6 +24,7 @@
     "implementation-tasks/13-decisions/check-open-decisions.ts",
     "implementation-tasks/13-decisions/decision-check-utils.ts",
     "scripts/database/reset-test-database.ts",
+    "scripts/quality/check-architecture-boundaries.ts",
     "scripts/quality/check-file-sizes.ts",
     "scripts/quality/run-compiled-tests.ts",
     "tests/integration/migration-recovery.test.ts",
