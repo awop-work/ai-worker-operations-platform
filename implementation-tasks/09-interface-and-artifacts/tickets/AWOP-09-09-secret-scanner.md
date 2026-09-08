@@ -49,7 +49,7 @@ Control Serverへ送る全ArtifactをLocal Runnerで検査し、Secret候補や�
 | [AWOP-09-09-R2](./AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1、PR #94レビュー指摘 | DONE |
 | [AWOP-09-09-R3](./AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2、PR #94レビュー指摘 | DONE |
 | [AWOP-09-09-R4](./AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md) | 3 | R1、R2、R3、PR #94再レビュー指摘 | DONE |
-| [AWOP-09-09-R5](./AWOP-09-09-R5-pr94-ci-build-typecheck.md) | 0.5 | C0、C1、C2、R1、R2、R3、R4、現行`origin/main`、PR #94 Build失敗 | IN_PROGRESS |
+| [AWOP-09-09-R5](./AWOP-09-09-R5-pr94-ci-build-typecheck.md) | 0.5 | C0、C1、C2、R1、R2、R3、R4、現行`origin/main`、PR #94 Build失敗 | DONE |
 
 2026-09-07〜08、AWOP-09-09-C0は依存と開始Gateを確認し、専用Group Branch `coordination/awop-09-09-c0`から受入した。Unit 6件、Integration 3件、Runner typecheck／build、対象Lint、差分検査を確認した。C1はC0受入済み、Write Scopeと専用Group Branch `coordination/awop-09-09-c1`を確認して受入し、伏字Preview／再検査のUnit 4件、Integration 2件、Runner typecheck／build、対象Lint、差分検査を確認した。C2はC0／C1／AWOP-05-05の依存とWrite Scopeを確認して専用Group Branch `coordination/awop-09-09`へ集約し、Unit 7件、Integration 4件、C0／C1依存15件、Runner／Spikes typecheck、対象ESLint、差分検査を確認した。3子Ticketの実差分と親Acceptance Criteriaを突合し、親Ticketを`DONE`へ更新した。
 
@@ -58,6 +58,10 @@ PR #94レビューで、PEM Private Keyの伏字が本文を残す不備、既�
 R1〜R4のReport、Summary、実差分、局所Validationを確認し、各子Ticketを`DONE`へ受入した。R1はPEM blockのFail-Closed伏字、R2は手動／自動送信入口のScanner Composition、R3は同一Artifactの直列化、R4は自動Artifactのimmutable snapshotを実装済みである。current main統合後Buildでsnapshot Unit Fixtureの型エラーが検出されたためR5を起票し、変更後HeadのPR #94 CIと親Acceptanceの最終確認まで親Ticketは`IN_PROGRESS`を維持する。
 
 合計12人日。C0→C1→C2の順で進め、AWOP-05-05の軽量Queueを再利用する。
+
+## PR #94 R5受入追補（2026-09-08）
+
+R5のcurrent main統合、automatic artifact snapshot Fixtureの型修正、局所Validation、変更後PR #94のBuild／Lint／Typecheck／Unit Test全成功を確認し、R5を`DONE`へ受入した。親AWOP-09-09は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
 
 ## Coordinator受入記録（2026-09-08）
 

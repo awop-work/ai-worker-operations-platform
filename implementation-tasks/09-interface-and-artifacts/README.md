@@ -54,9 +54,11 @@
 | AWOP-09-09-R2 | [PR #94 Scanner Compositionと送信入口接続](./tickets/AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1 | DONE |
 | AWOP-09-09-R3 | [PR #94 同一Artifact送信の直列化](./tickets/AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2 | DONE |
 | AWOP-09-09-R4 | [PR #94 自動Artifactの検査・送信snapshot固定](./tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md) | 3 | R1、R2、R3、PR #94再レビュー指摘 | DONE |
-| AWOP-09-09-R5 | [PR #94 current main Build Typecheck修正](./tickets/AWOP-09-09-R5-pr94-ci-build-typecheck.md) | 0.5 | C0、C1、C2、R1、R2、R3、R4、現行`origin/main`、PR #94 Build失敗 | IN_PROGRESS |
+| AWOP-09-09-R5 | [PR #94 current main Build Typecheck修正](./tickets/AWOP-09-09-R5-pr94-ci-build-typecheck.md) | 0.5 | C0、C1、C2、R1、R2、R3、R4、現行`origin/main`、PR #94 Build失敗 | DONE |
 
 2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補した。R1〜R3のReport、実差分、局所Validationを確認して各Ticketを`DONE`へ受入済みだが、再レビューで自動Artifactのmutable payload差し替えによる未検査送信経路が判明したためR4を起票した。R4はimmutable snapshotのEvidenceで`DONE`へ受入した。current main統合後Buildでsnapshot Unit Fixtureの型エラーが検出されたためR5を起票し、R5と変更後HeadのPR #94 CI、親Acceptanceの最終確認が残るため親Ticketは`IN_PROGRESS`である。
+
+R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し、対象Unit 4/4、Spikes／Runner Typecheck、対象Lint、差分検査、変更後PR #94のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。親AWOP-09-09は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
 
 ## 推奨順
 
