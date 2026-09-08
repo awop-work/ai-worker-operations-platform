@@ -48,6 +48,7 @@ ProjectとRunner Ownerの双方が許可したProvider AccountだけをAI CLIで
 | [AWOP-09-06-R2](./AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
 | [AWOP-09-06-R3](./AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
 | [AWOP-09-06-R4](./AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | DONE |
+| [AWOP-09-06-R5](./AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | READY |
 
 2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため、R1のCI追補完了まで親Ticketを`IN_PROGRESS`へ戻した。
 
@@ -77,3 +78,5 @@ PR #93の再レビューで、既存実装に次の要件不成立を確認し�
 ## PR #93 R4受入追補（2026-09-08）
 
 R4のcurrent main統合、Project Context Fixture修正、局所Validation、変更後PR #93のBuild／Lint／Typecheck／Unit Test全成功を確認し、R4を`DONE`へ受入した。親AWOP-09-06は未完了の親Acceptance Criteriaがあるため`IN_PROGRESS`を維持する。
+
+PR #93再レビューで、既存のexact migration-history／table-definition GateがProvider Permission／Execution Policy SnapshotのMigration 23〜25とProject-scoped制約を検証していないことが判明したため、`AWOP-09-06-R5`を`READY`で追加した。Migration／Schema／製品実装は変更せず、Fresh `awop_test` Gateの期待値と制約Evidenceだけを追随させる。
