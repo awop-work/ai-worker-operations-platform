@@ -1,0 +1,4 @@
+interface:
+  display_name: "保守性・可読性の高いコード"
+  short_description: "理解容易性の7観点で、フロントエンドとバックエンドの実装・改修・レビューを支援"
+  default_prompt: "$readable-maintainable-code を使い、対象コードの読み手と変更目的に合わせて7つの観点から判断し、保守性・可読性の高い実装にしてください。"

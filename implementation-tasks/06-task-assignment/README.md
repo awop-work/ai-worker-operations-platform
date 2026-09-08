@@ -18,6 +18,19 @@
 | AWOP-06-08 | [再開優先と新Execution](./tickets/AWOP-06-08.md) | 3 | AWOP-06-06、AWOP-06-07 |
 | **合計** |  | **45** |  |
 
+## 着手状況（2026-09-09）
+
+| Ticket | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- |
+| AWOP-06-05 | IN_PROGRESS | `coordination/awop-06-05` | — |
+
+### AWOP-06-05 PR #95 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-05-R1 | [PR #95 Queue競合集合と信頼Clockの修正](./tickets/AWOP-06-05-R1-pr95-queue-contention-clock.md) | 4 | AWOP-06-02、AWOP-07-03 | DONE |
+| AWOP-06-05-R2 | [PR #95 直接競合frontierの修正](./tickets/AWOP-06-05-R2-pr95-direct-contention-frontier.md) | 3 | R1、AWOP-06-02、AWOP-07-03 | DONE |
+
 ### AWOP-06-01 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
