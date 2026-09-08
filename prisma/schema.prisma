@@ -48,6 +48,8 @@ model User {
   baselineDraftsConfirmed             BaselineDraft[]           @relation("BaselineDraftConfirmer")
   baselineDraftHistory                BaselineDraftHistory[]    @relation("BaselineDraftHistoryActor")
   analysisBindingsForAnalyst          AnalysisBinding[]         @relation("AnalysisBindingAnalyst")
+  projectProviderPermissionsAuthorized ProjectProviderPermission[] @relation("ProjectProviderPermissionAuthorizer")
+  runnerProviderAccountPermissions     RunnerProviderAccountPermission[] @relation("RunnerProviderAccountPermissionOwner")
 
   @@map("users")
 }
@@ -107,6 +109,9 @@ model Project {
   baselineDrafts           BaselineDraft[]           @relation("ProjectBaselineDrafts")
   baselineDraftHistory     BaselineDraftHistory[]    @relation("ProjectBaselineDraftHistory")
   analysisBindings         AnalysisBinding[]         @relation("ProjectAnalysisBindings")
+  providerPermissions      ProjectProviderPermission[] @relation("ProjectProviderPermissions")
+  runnerProviderAccountPermissions RunnerProviderAccountPermission[] @relation("ProjectRunnerProviderAccountPermissions")
+  executionPolicySnapshots ExecutionPolicySnapshot[] @relation("ProjectExecutionPolicySnapshots")
 
   @@index([createdByUserId, createdAt])
   @@map("projects")
@@ -468,4 +473,74 @@ model BaselineDraftHistory {
   @@unique([projectId, baselineDraftHistoryId])
   @@index([projectId, baselineDraftId, draftVersion])
   @@map("baseline_draft_history")
+}
+
+model ProjectProviderPermission {
+  projectProviderPermissionId String   @id @map("project_provider_permission_id")
+  projectId                  String   @map("project_id")
+  providerId                 String   @map("provider_id")
+  adapterId                  String   @map("adapter_id")
+  status                     String
+  authorizedByUserId         String   @map("authorized_by_user_id")
+  authorizedAt               DateTime @map("authorized_at") @db.Timestamptz(3)
+  version                    Int      @default(0)
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project       Project @relation("ProjectProviderPermissions", fields: [projectId], references: [projectId], onDelete: Cascade)
+  authorizedBy  User    @relation("ProjectProviderPermissionAuthorizer", fields: [authorizedByUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([projectId, providerId, adapterId])
+  @@unique([projectId, projectProviderPermissionId])
+  @@index([projectId, status])
+  @@map("project_provider_permissions")
+}
+
+model RunnerProviderAccountPermission {
+  runnerProviderAccountPermissionId String   @id @map("runner_provider_account_permission_id")
+  projectId                          String   @map("project_id")
+  ownerUserId                        String   @map("owner_user_id")
+  providerId                         String   @map("provider_id")
+  accountId                          String   @map("account_id")
+  status                             String
+  authorizedAt                       DateTime @map("authorized_at") @db.Timestamptz(3)
+  version                            Int      @default(0)
+  createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation("ProjectRunnerProviderAccountPermissions", fields: [projectId], references: [projectId], onDelete: Cascade)
+  owner User    @relation("RunnerProviderAccountPermissionOwner", fields: [ownerUserId], references: [userId], onDelete: Cascade)
+
+  @@unique([projectId, ownerUserId, providerId, accountId])
+  @@unique([projectId, runnerProviderAccountPermissionId])
+  @@index([projectId, ownerUserId, status])
+  @@map("runner_provider_account_permissions")
+}
+
+/**
+ * Immutable, token-free policy material fixed for one Execution. The
+ * execution row itself lives in the task-workflow schema fragment; the
+ * composite project/execution key is enforced by the C1 migration so this
+ * model can remain in the ticket's schema write scope.
+ */
+model ExecutionPolicySnapshot {
+  executionPolicySnapshotId        String   @id @map("execution_policy_snapshot_id")
+  projectId                        String   @map("project_id")
+  executionId                      String   @map("execution_id")
+  runnerOwnerUserId                String   @map("runner_owner_user_id")
+  providerId                       String   @map("provider_id")
+  adapterId                        String   @map("adapter_id")
+  accountId                        String   @map("account_id")
+  projectProviderPermissionId      String   @map("project_provider_permission_id")
+  runnerProviderAccountPermissionId String   @map("runner_provider_account_permission_id")
+  policyVersion                    String   @map("policy_version")
+  projectPermissionVersion         Int      @map("project_permission_version")
+  runnerOwnerPermissionVersion     Int      @map("runner_owner_permission_version")
+  createdAt                        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation("ProjectExecutionPolicySnapshots", fields: [projectId], references: [projectId], onDelete: Restrict)
+
+  @@unique([projectId, executionId])
+  @@index([projectId, policyVersion])
+  @@map("execution_policy_snapshots")
 }

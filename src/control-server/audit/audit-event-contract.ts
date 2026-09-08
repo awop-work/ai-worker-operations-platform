@@ -85,6 +85,54 @@ export const AUDIT_EVENT_KINDS = [
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 
+/** Existing finite events are sufficient for Provider permission audit. */
+export const PROVIDER_PERMISSION_AUDIT_EVENT_KINDS = [
+  "AUTHORIZATION_DENIED",
+  "CREDENTIAL_REVOKED",
+  "STATE_CHANGE",
+] as const satisfies readonly AuditEventKind[];
+export type ProviderPermissionAuditEventKind =
+  (typeof PROVIDER_PERMISSION_AUDIT_EVENT_KINDS)[number];
+
+export const PROVIDER_PERMISSION_AUDIT_ACTIONS = [
+  "AUTHORIZE",
+  "REVOKE",
+  "SNAPSHOT_CAPTURE",
+  "CONTINUE",
+  "STOP_WAITING",
+  "REAUTH_REQUIRED",
+  "CANCEL",
+  "REJECT_NO_SIDE_EFFECT",
+] as const;
+export type ProviderPermissionAuditAction =
+  (typeof PROVIDER_PERMISSION_AUDIT_ACTIONS)[number];
+
+export const PROVIDER_PERMISSION_AUDIT_REASONS = [
+  "PERMISSION_RECORD_INVALID",
+  "PROJECT_PERMISSION_NOT_ALLOWED",
+  "RUNNER_OWNER_PERMISSION_NOT_ALLOWED",
+  "PROJECT_PERMISSION_MISMATCH",
+  "RUNNER_OWNER_PROJECT_MISMATCH",
+  "RUNNER_OWNER_PERMISSION_MISMATCH",
+  "PROVIDER_PERMISSION_MISMATCH",
+  "ADAPTER_PERMISSION_MISMATCH",
+  "ACCOUNT_PERMISSION_MISMATCH",
+  "PROVIDER_PERMISSION_POLICY_INVALID",
+  "PROJECT_PROVIDER_PERMISSION_REVOKED",
+  "RUNNER_OWNER_PROVIDER_PERMISSION_REVOKED",
+  "PROVIDER_PERMISSION_POLICY_VERSION_MISMATCH",
+  "PROVIDER_PERMISSION_POLICY_IDENTITY_MISMATCH",
+] as const;
+export type ProviderPermissionAuditReason =
+  (typeof PROVIDER_PERMISSION_AUDIT_REASONS)[number];
+
+export const PROVIDER_PERMISSION_AUDIT_PERMISSION_KINDS = [
+  "PROJECT_PROVIDER_ADAPTER",
+  "RUNNER_OWNER_PROVIDER_ACCOUNT",
+] as const;
+export type ProviderPermissionAuditPermissionKind =
+  (typeof PROVIDER_PERMISSION_AUDIT_PERMISSION_KINDS)[number];
+
 export const AUDIT_OUTCOMES = [
   "ACCEPTED",
   "REJECTED",
@@ -274,6 +322,34 @@ export type ArtifactLifecycleAuditAppendInput = AuditEventAppendInput &
     eventKind: ArtifactLifecycleAuditEventKind;
     safeMetadata: unknown;
   }>;
+
+/** Safe scalar metadata used to trace the policy fixed on an Execution. */
+export type ProviderPermissionAuditMetadata = Readonly<{
+  permissionKind: ProviderPermissionAuditPermissionKind;
+  providerId: string;
+  adapterId?: string;
+  accountId?: string;
+  policyVersion: string;
+  projectPermissionVersion: number;
+  runnerOwnerPermissionVersion: number;
+  action: ProviderPermissionAuditAction;
+  reason?: ProviderPermissionAuditReason;
+}>;
+
+export type ProviderPermissionAuditAppendInput = AuditEventAppendInput &
+  Readonly<{
+    subjectKind: "PROJECT" | "RUNNER" | "EXECUTION";
+    eventKind: ProviderPermissionAuditEventKind;
+    executionId?: unknown;
+    safeMetadata: unknown;
+  }>;
+
+export interface ProviderPermissionAuditAppendPort {
+  appendProviderPermission(
+    transaction: Prisma.TransactionClient,
+    input: ProviderPermissionAuditAppendInput,
+  ): Promise<AuditEventRecord>;
+}
 
 /**
  * A Domain-facing append port. The caller owns the transaction; this port
@@ -778,6 +854,164 @@ function validateArtifactLifecycleMetadata(
   }
 
   return metadata;
+}
+
+function isProviderPermissionAuditEventKind(
+  value: AuditEventKind,
+): value is ProviderPermissionAuditEventKind {
+  return PROVIDER_PERMISSION_AUDIT_EVENT_KINDS.some(
+    (eventKind) => eventKind === value,
+  );
+}
+
+function validateProviderAuditIdentifier(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    value !== value.trim() ||
+    /\s/u.test(value) ||
+    /[\u0000-\u001f\u007f]/u.test(value) ||
+    /[\\/]/u.test(value)
+  ) {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+  return value;
+}
+
+function validateProviderPermissionAuditMetadata(
+  metadata: SafeLogAttributes | undefined,
+): ProviderPermissionAuditPermissionKind {
+  if (metadata === undefined) {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+
+  const allowedFields = new Set([
+    "permissionKind",
+    "providerId",
+    "adapterId",
+    "accountId",
+    "policyVersion",
+    "projectPermissionVersion",
+    "runnerOwnerPermissionVersion",
+    "action",
+    "reason",
+  ]);
+  if (Object.keys(metadata).some((field) => !allowedFields.has(field))) {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+
+  const permissionKind = safeMetadataValue(metadata, "permissionKind");
+  if (
+    typeof permissionKind !== "string" ||
+    !PROVIDER_PERMISSION_AUDIT_PERMISSION_KINDS.some(
+      (candidate) => candidate === permissionKind,
+    )
+  ) {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+  validateProviderAuditIdentifier(safeMetadataValue(metadata, "providerId"));
+  if (Object.prototype.hasOwnProperty.call(metadata, "adapterId")) {
+    validateProviderAuditIdentifier(safeMetadataValue(metadata, "adapterId"));
+  } else if (permissionKind === "PROJECT_PROVIDER_ADAPTER") {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+  if (Object.prototype.hasOwnProperty.call(metadata, "accountId")) {
+    validateProviderAuditIdentifier(safeMetadataValue(metadata, "accountId"));
+  } else if (permissionKind === "RUNNER_OWNER_PROVIDER_ACCOUNT") {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+
+  const policyVersion = validateProviderAuditIdentifier(
+    safeMetadataValue(metadata, "policyVersion"),
+  );
+  const projectPermissionVersion = safeMetadataValue(
+    metadata,
+    "projectPermissionVersion",
+  );
+  const runnerOwnerPermissionVersion = safeMetadataValue(
+    metadata,
+    "runnerOwnerPermissionVersion",
+  );
+  if (
+    typeof projectPermissionVersion !== "number" ||
+    !Number.isSafeInteger(projectPermissionVersion) ||
+    projectPermissionVersion < 0 ||
+    typeof runnerOwnerPermissionVersion !== "number" ||
+    !Number.isSafeInteger(runnerOwnerPermissionVersion) ||
+    runnerOwnerPermissionVersion < 0 ||
+    policyVersion !==
+      `project:${projectPermissionVersion};owner:${runnerOwnerPermissionVersion}`
+  ) {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+
+  const action = safeMetadataValue(metadata, "action");
+  if (
+    typeof action !== "string" ||
+    !PROVIDER_PERMISSION_AUDIT_ACTIONS.some((candidate) => candidate === action)
+  ) {
+    fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+  }
+  if (Object.prototype.hasOwnProperty.call(metadata, "reason")) {
+    const reason = validateProviderAuditIdentifier(
+      safeMetadataValue(metadata, "reason"),
+    );
+    if (!PROVIDER_PERMISSION_AUDIT_REASONS.some((candidate) => candidate === reason)) {
+      fail(AUDIT_EVENT_CONTRACT_UNSAFE_METADATA_CODE, "safeMetadata");
+    }
+  }
+  return permissionKind as ProviderPermissionAuditPermissionKind;
+}
+
+/**
+ * Validate provider permission mutations and policy transitions. The finite
+ * event kinds are shared with the existing Audit table; no alternate route or
+ * free-form event classification is introduced here.
+ */
+export function validateProviderPermissionAuditAppendInput(
+  value: unknown,
+): ValidatedAuditEventAppendInput {
+  const validated = validateAuditEventAppendInput(value);
+  if (!isProviderPermissionAuditEventKind(validated.eventKind)) {
+    fail(AUDIT_EVENT_CONTRACT_INVALID_CLASSIFICATION_CODE, "eventKind");
+  }
+  const permissionKind = validateProviderPermissionAuditMetadata(
+    validated.safeMetadata,
+  );
+  const metadata = validated.safeMetadata as Record<string, unknown>;
+  const action = metadata.action;
+  const isMutation = action === "AUTHORIZE" || action === "REVOKE";
+  const isSnapshotCapture = action === "SNAPSHOT_CAPTURE";
+
+  if (validated.eventKind === "STATE_CHANGE") {
+    if (isMutation) {
+      const expectedSubjectKind =
+        permissionKind === "PROJECT_PROVIDER_ADAPTER" ? "PROJECT" : "RUNNER";
+      if (
+        validated.subjectKind !== expectedSubjectKind ||
+        validated.executionId !== undefined
+      ) {
+        fail(AUDIT_EVENT_CONTRACT_INVALID_CLASSIFICATION_CODE, "subjectKind");
+      }
+    } else if (
+      !isSnapshotCapture ||
+      validated.subjectKind !== "EXECUTION" ||
+      validated.executionId === undefined ||
+      validated.subjectId !== validated.executionId
+    ) {
+      fail(AUDIT_EVENT_CONTRACT_INVALID_CLASSIFICATION_CODE, "subjectKind");
+    }
+  } else if (
+    validated.subjectKind !== "EXECUTION" ||
+    validated.executionId === undefined ||
+    validated.subjectId !== validated.executionId ||
+    isMutation ||
+    isSnapshotCapture
+  ) {
+    fail(AUDIT_EVENT_CONTRACT_INVALID_CLASSIFICATION_CODE, "subjectKind");
+  }
+  return validated;
 }
 
 /** Validate the common append shape and its finite subject/event classes. */
