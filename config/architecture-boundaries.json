@@ -89,11 +89,6 @@
       "from": "src/auth/server-bootstrap.ts",
       "to": "src/app/api/projects/[projectId]/requests/route.ts",
       "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/local-runner/analysis-draft-parser.ts",
-      "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft wire DTO is owned by awop-protocol; this final parser-only type import remains until the parser contract migration"
     }
   ]
 }
