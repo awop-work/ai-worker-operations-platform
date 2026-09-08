@@ -30,7 +30,7 @@ flowchart TB
     Runner -->|許可済みContextのみ| Provider
 ```
 
-このADR変更ではRuntime Processを分割しない。将来WebとControl Planeを別Processまたは別Repositoryへ分離する場合も、Production originは`https://awop.app`のままとし、Caddyで同一Originへ集約する。
+Protocol抽出はRuntime Processを分割しない。将来WebとControl Planeを別Processまたは別Repositoryへ分離する場合も、Production originは`https://awop.app`のままとし、Caddyで同一Originへ集約する。
 
 ## 2. 論理Componentの責務
 
@@ -84,52 +84,57 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 
 ```text
 src/
+├── awop-protocol/     # Repository内Protocol Package / Wire契約の定義元
 ├── app/               # Web / Next.js entrypoints
 ├── auth/              # Control Plane authentication / process composition
 ├── control-server/    # Control Plane domain / application / persistence
-├── local-runner/      # Local Runner + 未抽出のRunner Protocol seam
-├── shared/            # 分離可能な共有契約・副作用のない共通処理
+├── local-runner/      # Local Runner implementation / transport adapter ports
+├── shared/            # Protocol互換shim + 副作用のない共通処理
 └── instrumentation.ts # Next.js process runtime bridge
 ```
+
+`src/awop-protocol/package.json`は現在のRepository内Package Versionを持ち、`tsconfig.awop-protocol.json`によりApplicationとは独立して`npm run typecheck:protocol`と`npm run build:protocol`を実行できる。
 
 依存方向は`config/architecture-boundaries.json`を正本とし、`npm run check:architecture`で検査する。
 
 ```text
-server-runtime-bridge -> server-runtime-bridge, control-plane, shared
-runner-protocol       -> runner-protocol, shared
-web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
-control-plane         -> control-plane, runner-protocol, shared
-runner                -> runner, runner-protocol, shared
-shared                -> shared
+awop-protocol         -> awop-protocol
+server-runtime-bridge -> server-runtime-bridge, control-plane, shared, awop-protocol
+web-entry             -> web-entry, server-runtime-bridge, control-plane, shared, awop-protocol
+control-plane         -> control-plane, shared, awop-protocol
+runner                -> runner, shared, awop-protocol
+shared                -> shared, awop-protocol
 ```
+
+`awop-protocol`からWeb Entry、Control Plane、Runner、`shared`へのImportは禁止する。ProtocolにDB Client、Prisma、File System、Keychain、Process起動、AI CLI実行などのApplication / Runtime責務を入れない。
 
 `src/auth/server-bootstrap.ts`はControl Plane内部のProcess Composition Moduleとして扱う。`src/auth/server-runtime-owner.ts`などのControl Plane実装から実行時に利用されるため、独立Componentにはしない。一方、`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得するFramework Bridgeであり、`server-runtime-bridge`境界として分離する。
 
 Control PlaneからWeb EntryへのRuntime Importは許可しない。`server-bootstrap.ts`が現在Web Routeから参照しているのはRoute Dependencyの型だけであり、この型依存だけをファイル単位の一時Seamとして列挙する。将来`awop-web`を分離する前にRoute implementationから契約を抽出する。
 
-現在の`src/local-runner/pairing-client.ts`と`src/local-runner/transport-session-contract.ts`はPath上はRunner配下にあるが、ServerとRunnerの双方が利用する副作用のない通信契約であるため、移行中は`runner-protocol`境界として扱う。Phase 2で`awop-protocol`へ物理抽出する。
+### 3.1 Protocol互換shim
 
-禁止する代表例は次の通り。
+Phase 2では既存の多数のImportを一度に書き換えず、次の旧Pathを`awop-protocol`境界の互換re-exportとして残す。
 
-```text
-control-plane -X-> web-entry runtime code
-runner        -X-> control-plane runtime code
-runner        -X-> web-entry
-control-plane -X-> runner runtime code
-shared        -X-> web-entry / control-plane / runner
-```
+- `src/shared/contracts.ts`
+- `src/shared/internal-api-contract.ts`
+- `src/shared/runner-protocol-contract.ts`
+- `src/local-runner/pairing-client.ts`
 
-### 3.1 一時的な型抽出Seam
+新しい通信契約の定義は`src/awop-protocol`へ置き、互換shim側に新しい型やBusiness Logicを追加しない。
+
+`src/local-runner/transport-session-contract.ts`はConnector / Channel / AuthorityなどRunner RuntimeのPortも所有するため、ファイル全体をProtocolへ移さない。`RunnerSession`などの純粋Wire DTOだけを`src/awop-protocol/runner-transport-contract.ts`へ抽出し、Runner側定義とはcompile-time互換性検査を行う。
+
+`MapChangeSetDraft`のWire DTOは`src/awop-protocol/map-change-set-draft-contract.ts`へ抽出した。Control PlaneのBuilder / ParserはApplication実装として残し、Protocol DTOとの構造互換性をcompile-timeで検査する。
+
+### 3.2 一時的な型抽出Seam
 
 Architecture Checkは越境型依存も通常は拒否する。移行中に残す型依存は`config/architecture-boundaries.json`の`typeOnlyExtractionSeams`へ送信元、送信先、解消理由をファイル単位で列挙する。
 
-現在は2種類だけを認める。
+現在は次の2種類だけを認める。
 
 1. `src/auth/server-bootstrap.ts`から8つのNext.js API RouteへのRoute Dependency型参照。Web / Control Plane分離前にRoute契約をimplementationから抽出して解消する。
-2. 次のRunner側3ファイルから`src/control-server/analysis/change-set-draft.ts`への`MapChangeSetDraft`型参照。Phase 2で`awop-protocol`へ移して解消する。
-   - `src/local-runner/analysis-draft-message.ts`
-   - `src/local-runner/analysis-draft-parser.ts`
-   - `src/local-runner/analysis-draft-transport.ts`
+2. `src/local-runner/analysis-draft-parser.ts`から`src/control-server/analysis/change-set-draft.ts`への`MapChangeSetDraft`型参照。Map Draft契約の定義元はすでにProtocolへ移しており、Parserのimport migration完了時にこの最後のSeamを削除する。
 
 Guardは次を強制する。
 
@@ -138,7 +143,7 @@ Guardは次を強制する。
 - 対象Importを削除した後に古いSeam設定を残すと失敗する
 - `src`配下へ境界未分類のSource Fileを追加できない
 
-`shared`は恒久的な雑多共有Directoryとして拡張しない。RunnerとControl Plane間の通信契約に属する型は`awop-protocol`へ抽出し、各Application固有のUtilityはそれぞれのComponentへ戻す。
+`shared`は恒久的な雑多共有Directoryとして拡張しない。RunnerとControl Plane間の通信契約に属する型は`awop-protocol`を定義元とし、各Application固有のUtilityはそれぞれのComponentへ戻す。
 
 ## 4. Repositoryの推奨構成
 
@@ -236,15 +241,19 @@ RunnerはユーザーPCに残るため、次を必須とする。
 - 非対応Versionは曖昧に処理せず、Task受領を停止して更新手順を示す
 - Protocol変更はServer内部のTypeScript型変更だけで完了扱いにしない
 
+`src/awop-protocol/package.json`のPackage VersionとWire Schema Versionは別概念として扱う。Packageを更新してもWire互換性が変わらない場合があり、逆にWire Version変更時は互換PolicyとTestを必須にする。
+
 ## 7. 移行順
 
-### Phase 1: 依存方向の固定
+### Phase 1: 依存方向の固定 — 完了
 
-この段階ではRuntimeを変更しない。現在のDirectory境界をCIで強制し、RunnerとControl PlaneのRuntime実装依存を増やさない。Pairingの登録結果やRunner Availabilityのように明確なCross-boundary projectionは`src/shared`へ先行して寄せる。
+現在のDirectory境界をCIで強制し、RunnerとControl PlaneのRuntime実装依存を増やさない。Pairingの登録結果やRunner Availabilityのように明確なCross-boundary projectionを共有契約へ先行して寄せた。
 
-### Phase 2: Protocol抽出
+### Phase 2: Protocol抽出 — 進行中
 
-`src/shared`と`runner-protocol`境界を棚卸しし、通信契約だけをVersion付き`awop-protocol` Packageへ移す。`MapChangeSetDraft`の一時的な型抽出Seamもここで解消する。Application固有UtilityはProtocolへ入れない。
+通信契約の定義元をRepository内`src/awop-protocol` Packageへ移し、Protocol単体Build / TypecheckとArchitecture Guardを追加する。共通Envelope、Internal API、Runner登録 / Availability、Pairing、Runner Session DTO、Map Change Set Draft DTOはProtocol側へ抽出済みである。
+
+Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。既存Importを壊さない互換shimを段階的に削除し、`analysis-draft-parser.ts`の最後のMap Draft型Seamを解消した時点でPhase 2のSource import migrationを完了とする。
 
 ### Phase 3: Runner分離
 
