@@ -4,15 +4,16 @@
 
 ## 1. Runtimeのシステム境界
 
-AWOPは管理をControl Plane、実行をLocal Runnerへ分離する。BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl Planeの永続化層へ直接アクセスしない。
+AWOPは管理をControl Server、実行をLocal Runnerへ分離する。BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl Serverの永続化層へ直接アクセスしない。
+
+初期リリースの現行決定では、Next.js Web / Internal APIとWorkflow Controllerは一つのControl Server processで動かす。次の図は現在のRuntime境界を示す。
 
 ```mermaid
 flowchart TB
     User["User"]
     Browser["Browser"]
     Proxy["Caddy / awop.app"]
-    Web["Web UI"]
-    Control["Control Plane\nAPI / Workflow Controller"]
+    Control["Control Server process\nNext.js Web / Internal API\nWorkflow Controller"]
     DB[(PostgreSQL)]
     Artifact[(Artifact Storage)]
     Runner["Local Runner\nSupervisor / Worker / Git / Test"]
@@ -21,9 +22,7 @@ flowchart TB
 
     User --> Browser
     Browser -->|HTTPS| Proxy
-    Proxy -->|UI routes| Web
-    Proxy -->|API routes| Control
-    Web -->|HTTPS API| Control
+    Proxy --> Control
     Control --> DB
     Control --> Artifact
     Control <-->|HTTPS / WSS\nTask / Result / Heartbeat| Runner
@@ -31,15 +30,17 @@ flowchart TB
     Runner -->|許可済みContextのみ| Provider
 ```
 
-初期リリースでは、Web、Control Plane、PostgreSQL、Artifact Storageを同一VPSへ配置してよい。RepositoryやProcessを分離しても、Production originは`https://awop.app`のままとし、Caddyで同一Originへ集約する。
+このADR変更ではRuntime Processを分割しない。将来WebとControl Planeを別Processまたは別Repositoryへ分離する場合も、Production originは`https://awop.app`のままとし、Caddyで同一Originへ集約する。
 
-## 2. 責務
+## 2. 論理Componentの責務
 
-### Web
+### Web Entry
 
-- Dashboard、Chat、Approval、MapなどのUIを提供する
-- Control Planeの公開されたBrowser APIだけを利用する
-- Control PlaneのPersistenceやWorkflow実装へ直接依存しない
+現在の`src/app`はNext.js UIに加えてHTTP API Routeの入口も持つため、物理分割まで`web-entry`と呼ぶ。
+
+- Dashboard、Chat、Approval、MapなどのUI入口を提供する
+- Browser向けHTTP API RouteをControl Planeへ接続する
+- Control PlaneのPersistenceやWorkflow実装をBrowser Clientへ露出しない
 - Local Runnerへ直接命令しない
 
 ### Control Plane
@@ -47,7 +48,7 @@ flowchart TB
 - Project、Membership、Role / Permissionを管理する
 - Request、Task、Execution、Queue、Claim、Lease、Conflict、Human Gateを管理する
 - Artifact、Audit、Repository Mapを保持する
-- Browser APIとRunner API / WSS endpointを提供する
+- Browser APIとRunner API / WSS endpointの実処理を所有する
 - Local RunnerのローカルPath、Git Credential、AI CLI Credentialを保持しない
 
 ### Local Runner
@@ -83,7 +84,7 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 
 ```text
 src/
-├── app/             # Browser / Next.js entrypoints
+├── app/             # Web / Next.js entrypoints
 ├── auth/            # Control Plane authentication
 ├── control-server/  # Control Plane domain / application / persistence
 ├── local-runner/    # Local Runner
@@ -93,7 +94,7 @@ src/
 依存方向は`config/architecture-boundaries.json`を正本とし、`npm run check:architecture`で検査する。
 
 ```text
-browser       -> browser, control-plane, shared
+web-entry     -> web-entry, control-plane, shared
 control-plane -> control-plane, shared
 runner        -> runner, shared
 shared        -> shared
@@ -103,9 +104,9 @@ shared        -> shared
 
 ```text
 runner        -X-> control-plane
-runner        -X-> browser
+runner        -X-> web-entry
 control-plane -X-> runner
-shared        -X-> browser / control-plane / runner
+shared        -X-> web-entry / control-plane / runner
 ```
 
 `shared`は恒久的な雑多共有Directoryとして拡張しない。RunnerとControl Plane間の通信契約に属する型は将来`awop-protocol`へ抽出し、各Application固有のUtilityはそれぞれのComponentへ戻す。
@@ -146,7 +147,7 @@ APIとWorkflow Controllerは同じ業務状態とDBを所有するため、一�
 
 ### awop-web
 
-UIとBrowser API Clientだけを所有する。Prisma、Runner実装、Control Planeの内部Domain Moduleを持たない。
+UIとBrowser API Clientだけを所有する。現在`src/app/api`にあるServer入口はWeb分離時にControl Plane側へ移し、`awop-web`からはHTTP契約だけを利用する。Prisma、Runner実装、Control Planeの内部Domain Moduleを持たない。
 
 ### awop-runner
 
@@ -157,6 +158,8 @@ macOS配布物として独立Version、独立Release Pipeline、独立package-lo
 Browser APIとRunner APIの契約を分ける。特にRunnerはServerと同時更新できないため、Runner Protocolは複数Versionの互換期間を管理できる形にする。
 
 ## 5. 最終的に目指す構成
+
+次の図は物理Repository分割後の目標であり、初期リリースの現行Process構成そのものではない。
 
 ```mermaid
 flowchart TB
@@ -171,7 +174,7 @@ flowchart TB
         Protocol -.-> RunnerRepo
     end
 
-    subgraph Runtime["Runtime"]
+    subgraph Runtime["Target Runtime"]
         Browser["Browser"]
         Caddy["Caddy\nhttps://awop.app"]
         WebRuntime["Web UI"]
@@ -190,7 +193,7 @@ flowchart TB
     end
 ```
 
-Repositoryが分かれても、RuntimeのSecurity境界とData所有権は変えない。
+Repositoryが分かれても、RuntimeのSecurity境界とData所有権は変えない。Web / Control PlaneのProcess分離は別途ADRで決定するまで実施しない。
 
 ## 6. Version方針
 
@@ -220,7 +223,7 @@ Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名�
 
 ### Phase 4: Web / Control Plane分離
 
-Frontendの独立Releaseに価値が出た時点で`awop-web`を分離する。Control Plane内部は同じDB所有権を維持し、APIとWorkflow Controllerを過度にMicroservice化しない。
+Frontendの独立Releaseに価値が出た時点で`awop-web`を分離する。`src/app/api`相当のServer入口はControl Planeへ移す。Control Plane内部は同じDB所有権を維持し、APIとWorkflow Controllerを過度にMicroservice化しない。Process分割が必要な場合は別ADRで判断する。
 
 ## 8. Architecture変更時の規則
 
