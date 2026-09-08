@@ -32,14 +32,16 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-07）
+## 進捗スナップショット（2026-09-08）
 
-正式Ticket 479件：`DONE` 286／`IN_PROGRESS` 5／`READY` 1／`BACKLOG` 179（TODO 179）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 481件：`DONE` 291／`IN_PROGRESS` 6／`READY` 0／`BACKLOG` 176（TODO 176）／`BLOCKED` 0／`CANCELED` 8。
 
 ### 停止・親Acceptance待ち
 
+- `AWOP-09-09`：`IN_PROGRESS`。C0／C1／C2／R1／R2／R3／R4／R5（current main統合後のsnapshot Fixture型整合）は受入済みで、PR #94のBuild／Lint／Typecheck／Unit Test全成功も確認した。親の未完了Acceptance Criteriaがあるため親Acceptanceは継続する。
 - `AWOP-02-07`：`DONE`。D0〜D3／R1／R2を受入し、current `origin/main`統合後の専用 `awop_test` D3 Integration 2/2（非Skip・失敗0、Rollback／Cleanup含む）、親Acceptance、PR #92のBuild／Lint／Typecheck／Unit Test全成功を確認した。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
+- W9追補：`AWOP-09-09-R1`（PEM伏字）、`R2`（手動／自動送信入口Composition）、`R3`（同一Artifact直列化）、`R4`（自動Artifact snapshot固定）を、非重複Write Scopeと成立済み依存を確認して`DONE`へ受入した。current main統合後BuildのTypecheck失敗に対する`AWOP-09-09-R5`もFixture型修正、局所Validation、変更後PR #94 CI全成功を確認して`DONE`へ受入した。親AWOP-09-09は未完了Acceptance Criteriaのため`IN_PROGRESS`を維持する。
 - W6追補：`AWOP-02-07-R1`（PR #92認可済みContext下流接続）と`AWOP-02-07-R2`（current main統合後のD3専用DB Integration再検証）を`DONE`へ受入した。R2の専用 `awop_test` 2/2とPR #92 CI全成功を確認し、親AWOP-02-07を`DONE`へ更新した。
 
 
@@ -160,5 +162,6 @@ PR #91最新再レビューで、Task Group childの`readEligibility()`自身が
 ## 再実行
 
 AWOP-12-08が不合格の場合は、原因となった機能チケットへ戻る。修正後に新しいRelease Candidateを作り、AWOP-12-04〜AWOP-12-08とAWOP-11-05を再実行する。過去のEvidenceを新しいRelease Candidateへ流用しない。
+PR #94の再レビューで、自動ArtifactのScanner検査対象と実Transport対象が同じmutable Envelope payloadを共有していないことが判明したため、[AWOP-09-09-R4](./09-interface-and-artifacts/tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md)を起票した。R1〜R3の完了後にR4を開始し、snapshot mutation回帰とpayloadDigest整合性を確認してからPR #94の親Acceptanceを判定する。
 
 W6のAWOP-02-07追補は、D0〜D3／R1／R2を`DONE`として扱う。R2のcurrent main統合後D3専用DB Integration 2/2とPR #92変更後CI全成功、親Acceptanceを確認済みである。
