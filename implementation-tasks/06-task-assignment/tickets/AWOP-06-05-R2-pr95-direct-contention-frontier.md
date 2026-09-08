@@ -1,6 +1,6 @@
 # AWOP-06-05-R2: PR #95 直接競合frontierの修正
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P0
 - 見積もり：3人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
