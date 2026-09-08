@@ -264,7 +264,10 @@ test(
         "00000000000021_awop_09_08_artifact_cleanup_recovery",
         "00000000000022_awop_09_08_artifact_staging_ownership",
         "00000000000023_awop_06_04_task_assignee",
+        "00000000000023_awop_09_06_provider_permissions",
         "00000000000024_awop_06_03_operation_replay_snapshot",
+        "00000000000024_awop_09_06_policy_version_revocation_audit",
+        "00000000000025_awop_09_06_project_scoped_owner_permission_audit",
       ],
     );
 
@@ -309,6 +312,9 @@ test(
       "evidence",
       "audit_events",
       "oauth_states",
+      "project_provider_permissions",
+      "runner_provider_account_permissions",
+      "execution_policy_snapshots",
     ];
     const tableRows = await query<{ table_name: string }>(
       prisma,
@@ -409,6 +415,218 @@ test(
       `,
     );
     assert.deepEqual(currentGenerations.map(({ generation }) => generation), ["0"]);
+
+    const providerPermissionColumns = await query<{
+      table_name: string;
+      column_name: string;
+    }>(
+      prisma,
+      `
+        SELECT table_name, column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name IN (
+            'project_provider_permissions',
+            'runner_provider_account_permissions',
+            'execution_policy_snapshots'
+          )
+        ORDER BY table_name, column_name
+      `,
+    );
+    const expectedProviderPermissionColumns = [
+      { table_name: "execution_policy_snapshots", column_name: "execution_policy_snapshot_id" },
+      { table_name: "execution_policy_snapshots", column_name: "project_id" },
+      { table_name: "execution_policy_snapshots", column_name: "execution_id" },
+      { table_name: "execution_policy_snapshots", column_name: "runner_owner_user_id" },
+      { table_name: "execution_policy_snapshots", column_name: "provider_id" },
+      { table_name: "execution_policy_snapshots", column_name: "adapter_id" },
+      { table_name: "execution_policy_snapshots", column_name: "account_id" },
+      { table_name: "execution_policy_snapshots", column_name: "project_provider_permission_id" },
+      { table_name: "execution_policy_snapshots", column_name: "runner_provider_account_permission_id" },
+      { table_name: "execution_policy_snapshots", column_name: "policy_version" },
+      { table_name: "execution_policy_snapshots", column_name: "project_permission_version" },
+      { table_name: "execution_policy_snapshots", column_name: "runner_owner_permission_version" },
+      { table_name: "execution_policy_snapshots", column_name: "created_at" },
+      { table_name: "project_provider_permissions", column_name: "project_provider_permission_id" },
+      { table_name: "project_provider_permissions", column_name: "project_id" },
+      { table_name: "project_provider_permissions", column_name: "provider_id" },
+      { table_name: "project_provider_permissions", column_name: "adapter_id" },
+      { table_name: "project_provider_permissions", column_name: "status" },
+      { table_name: "project_provider_permissions", column_name: "authorized_by_user_id" },
+      { table_name: "project_provider_permissions", column_name: "authorized_at" },
+      { table_name: "project_provider_permissions", column_name: "version" },
+      { table_name: "project_provider_permissions", column_name: "created_at" },
+      { table_name: "project_provider_permissions", column_name: "updated_at" },
+      { table_name: "runner_provider_account_permissions", column_name: "runner_provider_account_permission_id" },
+      { table_name: "runner_provider_account_permissions", column_name: "project_id" },
+      { table_name: "runner_provider_account_permissions", column_name: "owner_user_id" },
+      { table_name: "runner_provider_account_permissions", column_name: "provider_id" },
+      { table_name: "runner_provider_account_permissions", column_name: "account_id" },
+      { table_name: "runner_provider_account_permissions", column_name: "status" },
+      { table_name: "runner_provider_account_permissions", column_name: "authorized_at" },
+      { table_name: "runner_provider_account_permissions", column_name: "version" },
+      { table_name: "runner_provider_account_permissions", column_name: "created_at" },
+      { table_name: "runner_provider_account_permissions", column_name: "updated_at" },
+    ];
+    const sortColumns = (
+      columns: Array<{ table_name: string; column_name: string }>,
+    ): Array<{ table_name: string; column_name: string }> =>
+      columns.sort((left, right) =>
+        `${left.table_name}.${left.column_name}`.localeCompare(
+          `${right.table_name}.${right.column_name}`,
+        ),
+      );
+    assert.deepEqual(sortColumns(providerPermissionColumns), sortColumns(expectedProviderPermissionColumns));
+    assert.equal(
+      providerPermissionColumns.some(({ column_name: columnName }) =>
+        /token|secret|credential|api[_-]?key/iu.test(columnName),
+      ),
+      false,
+    );
+
+    const providerPermissionIndexes = await query<{
+      index_name: string;
+      index_definition: string;
+    }>(
+      prisma,
+      `
+        SELECT indexname AS index_name, indexdef AS index_definition
+        FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND tablename IN (
+            'project_provider_permissions',
+            'runner_provider_account_permissions',
+            'execution_policy_snapshots'
+          )
+      `,
+    );
+    const indexesByName = new Map(
+      providerPermissionIndexes.map(({ index_name: indexName, index_definition: indexDefinition }) => [
+        indexName,
+        indexDefinition,
+      ]),
+    );
+    const expectedProviderPermissionIndexes = [
+      [
+        "project_provider_permissions_project_id_provider_id_adapter_key",
+        /project_provider_permissions.*\(project_id, provider_id, adapter_id\)/iu,
+      ],
+      [
+        "runner_provider_account_permissions_project_id_owner_user_i_key",
+        /runner_provider_account_permissions.*\(project_id, owner_user_id, provider_id, account_id\)/iu,
+      ],
+      [
+        "execution_policy_snapshots_project_id_execution_id_key",
+        /execution_policy_snapshots.*\(project_id, execution_id\)/iu,
+      ],
+      [
+        "project_provider_permissions_project_id_project_provider_pe_key",
+        /project_provider_permissions.*\(project_id, project_provider_permission_id\)/iu,
+      ],
+      [
+        "runner_provider_account_permissions_project_id_runner_provi_key",
+        /runner_provider_account_permissions.*\(project_id, runner_provider_account_permission_id\)/iu,
+      ],
+    ] as const;
+    for (const [indexName, definitionPattern] of expectedProviderPermissionIndexes) {
+      const indexDefinition = indexesByName.get(indexName);
+      assert.ok(indexDefinition, `missing provider permission index: ${indexName}`);
+      assert.match(indexDefinition, /CREATE UNIQUE INDEX/iu);
+      assert.match(indexDefinition, definitionPattern);
+    }
+
+    const providerPermissionForeignKeys = await query<{
+      constraint_name: string;
+      definition: string;
+    }>(
+      prisma,
+      `
+        SELECT conname AS constraint_name, pg_get_constraintdef(oid) AS definition
+        FROM pg_constraint
+        WHERE contype = 'f'
+          AND conrelid IN (
+            'project_provider_permissions'::regclass,
+            'runner_provider_account_permissions'::regclass,
+            'execution_policy_snapshots'::regclass
+          )
+      `,
+    );
+    const foreignKeysByName = new Map(
+      providerPermissionForeignKeys.map(({ constraint_name: constraintName, definition }) => [
+        constraintName,
+        definition,
+      ]),
+    );
+    const expectedProviderPermissionForeignKeys = [
+      [
+        "project_provider_permissions_project_id_fkey",
+        /FOREIGN KEY \(project_id\) REFERENCES projects\s*\(project_id\)/iu,
+      ],
+      [
+        "project_provider_permissions_authorized_by_user_id_fkey",
+        /FOREIGN KEY \(authorized_by_user_id\) REFERENCES users\s*\(user_id\)/iu,
+      ],
+      [
+        "runner_provider_account_permissions_owner_user_id_fkey",
+        /FOREIGN KEY \(owner_user_id\) REFERENCES users\s*\(user_id\)/iu,
+      ],
+      [
+        "runner_provider_account_permissions_project_id_fkey",
+        /FOREIGN KEY \(project_id\) REFERENCES projects\s*\(project_id\)/iu,
+      ],
+      [
+        "execution_policy_snapshots_project_id_fkey",
+        /FOREIGN KEY \(project_id\) REFERENCES projects\s*\(project_id\)/iu,
+      ],
+      [
+        "execution_policy_snapshots_execution_fkey",
+        /FOREIGN KEY \(project_id, execution_id\) REFERENCES executions\s*\(project_id, execution_id\)/iu,
+      ],
+      [
+        "execution_policy_snapshots_owner_fkey",
+        /FOREIGN KEY \(runner_owner_user_id\) REFERENCES users\s*\(user_id\)/iu,
+      ],
+      [
+        "execution_policy_snapshots_project_permission_scope_fkey",
+        /FOREIGN KEY \(project_id, project_provider_permission_id\) REFERENCES project_provider_permissions\s*\(project_id, project_provider_permission_id\)/iu,
+      ],
+      [
+        "execution_policy_snapshots_owner_permission_scope_fkey",
+        /FOREIGN KEY \(project_id, runner_provider_account_permission_id\) REFERENCES runner_provider_account_permissions\s*\(project_id, runner_provider_account_permission_id\)/iu,
+      ],
+    ] as const;
+    for (const [constraintName, definitionPattern] of expectedProviderPermissionForeignKeys) {
+      const definition = foreignKeysByName.get(constraintName);
+      assert.ok(definition, `missing provider permission foreign key: ${constraintName}`);
+      assert.match(definition, definitionPattern);
+    }
+
+    const providerPermissionChecks = await query<{ constraint_name: string }>(
+      prisma,
+      `
+        SELECT conname AS constraint_name
+        FROM pg_constraint
+        WHERE contype = 'c'
+          AND conrelid IN (
+            'project_provider_permissions'::regclass,
+            'runner_provider_account_permissions'::regclass,
+            'execution_policy_snapshots'::regclass
+          )
+      `,
+    );
+    assert.deepEqual(
+      providerPermissionChecks
+        .map(({ constraint_name: constraintName }) => constraintName)
+        .sort(),
+      [
+        "project_provider_permissions_status_check",
+        "project_provider_permissions_version_check",
+        "runner_provider_account_permissions_status_check",
+        "runner_provider_account_permissions_version_check",
+        "execution_policy_snapshots_project_version_check",
+        "execution_policy_snapshots_owner_version_check",
+      ].sort(),
+    );
   },
 );
 

@@ -162,6 +162,7 @@ type ParsedTaskCommand = Readonly<{
   kind: TaskExecutionKind;
   command: string;
   args: readonly string[];
+  providerPermissionEnvelope?: unknown;
   record: InputRecord;
 }>;
 
@@ -235,6 +236,9 @@ const BOUNDARY_OPTION_FIELDS = [
   "ownerPolicyResolver",
   "runnerAvailability",
   "executionSlotsQueue",
+  "providerPermissionGate",
+  "providerPermissionRevocationMonitor",
+  "providerPermissionStatePort",
 ] as const;
 const HEARTBEAT_OPTION_FIELDS = [
   "clock",
@@ -257,6 +261,7 @@ const TASK_PAYLOAD_FIELDS = [
   "executionId",
   "projectId",
   "repositoryId",
+  "providerPermissionEnvelope",
 ] as const;
 const CANCEL_PAYLOAD_FIELDS = [
   "kind",
@@ -273,6 +278,7 @@ const ACCEPTED_MESSAGE_FIELDS = [
   "kind",
   "envelope",
   "scope",
+  "providerPermissionEnvelope",
 ] as const;
 const DURABLE_TASK_RESULT_FIELDS = [
   "taskId",
@@ -535,6 +541,25 @@ function parseBoundaryOptions(value: unknown): TaskExecutionBoundaryOptions {
     ...(hasOwnDataProperty(value, "executionSlotsQueue")
       ? { executionSlotsQueue: readOwnValue(value, "executionSlotsQueue") }
       : {}),
+    ...(hasOwnDataProperty(value, "providerPermissionGate")
+      ? { providerPermissionGate: readOwnValue(value, "providerPermissionGate") }
+      : {}),
+    ...(hasOwnDataProperty(value, "providerPermissionRevocationMonitor")
+      ? {
+        providerPermissionRevocationMonitor: readOwnValue(
+          value,
+          "providerPermissionRevocationMonitor",
+        ),
+      }
+      : {}),
+    ...(hasOwnDataProperty(value, "providerPermissionStatePort")
+      ? {
+        providerPermissionStatePort: readOwnValue(
+          value,
+          "providerPermissionStatePort",
+        ),
+      }
+      : {}),
   });
 }
 
@@ -682,9 +707,24 @@ async function parseAcceptedCommand(
   const restoreGeneration = envelope.restoreGeneration;
 
   const payload = readEnvelopePayload(envelope.payload);
+  const acceptedProviderPermissionEnvelope = readOptional(
+    value,
+    "providerPermissionEnvelope",
+  );
+  const payloadProviderPermissionEnvelope = readOptional(
+    payload,
+    "providerPermissionEnvelope",
+  );
+  if (
+    acceptedProviderPermissionEnvelope !== undefined &&
+    acceptedProviderPermissionEnvelope !== payloadProviderPermissionEnvelope
+  ) {
+    invalidMessage();
+  }
   const payloadKind = readOptional(payload, "kind");
   const action = readOptional(payload, "action");
   if (payloadKind === "CANCEL" || payloadKind === "cancel" || action === "CANCEL" || action === "cancel") {
+    if (acceptedProviderPermissionEnvelope !== undefined) invalidMessage();
     if (!hasOnlyKeys(payload, CANCEL_PAYLOAD_FIELDS)) invalidMessage();
     assertMatchingId(payload, "taskId", taskId, parseSafeTaskId);
     assertMatchingId(payload, "executionId", executionId, parseSafeExecutionId);
@@ -706,8 +746,12 @@ async function parseAcceptedCommand(
 
   if (!hasOnlyKeys(payload, TASK_PAYLOAD_FIELDS)) invalidMessage();
   const kind = parseTaskKind(readRequired(payload, "kind"));
+  if (kind === "REPOSITORY_COMMAND" && payloadProviderPermissionEnvelope !== undefined) {
+    invalidMessage();
+  }
   const command = parseCommand(readRequired(payload, "command"));
   const args = parseArguments(readOptional(payload, "args"));
+  const providerPermissionEnvelope = payloadProviderPermissionEnvelope;
   assertMatchingId(payload, "taskId", taskId, parseSafeTaskId);
   assertMatchingId(payload, "executionId", executionId, parseSafeExecutionId);
   assertMatchingId(payload, "projectId", projectId, parseSafeProjectId);
@@ -725,6 +769,9 @@ async function parseAcceptedCommand(
     kind,
     command,
     args,
+    ...(providerPermissionEnvelope === undefined
+      ? {}
+      : { providerPermissionEnvelope }),
     record,
   });
 }
@@ -750,6 +797,26 @@ function makeDisabledResult(
     stop: null,
     reason,
   });
+}
+
+function isProviderPermissionRevocationResult(
+  result: TaskExecutionResult,
+): boolean {
+  return (
+    result.started &&
+    result.reason === "execution-authorization-denied" &&
+    (result.status === "INTERRUPTED" || result.status === "RELEASE_BLOCKER")
+  );
+}
+
+function rejectProviderPermissionReplay(
+  command: ParsedIngressCommand,
+): TaskExecutionResult {
+  return makeDisabledResult(
+    command.taskId,
+    command.action === "EXECUTE" ? command.kind : undefined,
+    "execution-authorization-denied",
+  );
 }
 
 function isTaskExecutionStatus(value: unknown): value is TaskExecutionStatus {
@@ -993,6 +1060,9 @@ function buildTaskExecutionInput(
       executionId: command.executionId,
       record: command.record,
     }),
+    ...(command.providerPermissionEnvelope === undefined
+      ? {}
+      : { providerPermissionEnvelope: command.providerPermissionEnvelope }),
     worktree,
   });
 }
@@ -1402,7 +1472,11 @@ export class RunnerTaskIngress {
     const existing = this.#operations.get(command.operationId);
     if (existing !== undefined) {
       if (!operationIdentitiesMatch(existing.identity, identity)) invalidMessage();
-      return existing.promise;
+      return existing.promise.then((result) =>
+        isProviderPermissionRevocationResult(result)
+          ? rejectProviderPermissionReplay(command)
+          : result,
+      );
     }
 
     const resultPromise = this.executeDurableCommand(command, session.runnerId);
@@ -1454,6 +1528,13 @@ export class RunnerTaskIngress {
         ? received.record.status
         : received.result.status;
       const parsedResult = parseDurableTaskExecutionResult(storedResult, command);
+      if (
+        received.outcome === "REPLAY" &&
+        parsedResult !== undefined &&
+        isProviderPermissionRevocationResult(parsedResult)
+      ) {
+        return rejectProviderPermissionReplay(command);
+      }
       return parsedResult !== undefined &&
         isDurableResultStatusConsistent(journalStatus, parsedResult.status)
         ? parsedResult
@@ -1499,7 +1580,11 @@ export class RunnerTaskIngress {
     const completed = this.#completedExecutions.get(command.executionId);
     if (completed !== undefined) {
       return executionMatches(completed, command)
-        ? Promise.resolve(completed.result)
+        ? Promise.resolve(
+          isProviderPermissionRevocationResult(completed.result)
+            ? rejectProviderPermissionReplay(command)
+            : completed.result,
+        )
         : Promise.resolve(
           makeDisabledResult(
             command.taskId,
@@ -1512,7 +1597,11 @@ export class RunnerTaskIngress {
     const inFlight = this.#executions.get(command.executionId);
     if (inFlight !== undefined) {
       return executionMatches(inFlight, command)
-        ? inFlight.promise
+        ? inFlight.promise.then((result) =>
+          isProviderPermissionRevocationResult(result)
+            ? rejectProviderPermissionReplay(command)
+            : result,
+        )
         : Promise.resolve(
           makeDisabledResult(
             command.taskId,
