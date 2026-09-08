@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { MapChangeSetDraft } from "@/src/control-server/analysis/change-set-draft.js";
+import type { MapChangeSetDraft } from "@/src/awop-protocol/map-change-set-draft-contract.js";
 import {
   createEnvelope,
   parseRestoreGeneration,
