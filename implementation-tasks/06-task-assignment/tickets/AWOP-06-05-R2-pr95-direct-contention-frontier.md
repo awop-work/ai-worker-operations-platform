@@ -1,6 +1,6 @@
 # AWOP-06-05-R2: PR #95 直接競合frontierの修正
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：3人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -76,3 +76,7 @@
 ## 実装メモ
 
 `queuePosition`はProject全体の順位ではなく、各Taskの直接競合frontier内の位置として定義する。複数の直接先行TaskをRead Modelへ表現する必要がある場合も、既存契約を不必要に広げず、少なくとも直接先行Taskを待つ判定と安全な待機理由を維持する。後続Taskが先行Taskの対象を橋渡ししていても、直接競合がないTaskのHeadを奪わない。
+
+## Coordinator補足検証（2026-09-09）
+
+Worker実行環境で未接続だった専用loopback `awop_test` を、既存の承認済み `awop-local-postgres` に限定してCoordinatorが確認した。R2変更後SnapshotでQueue Integration 3件（同時Queue投入、依存再判定、重複active Queue拒否）を非Skipで実行し、3 passed／0 failed／0 skippedを確認した。Credential値、接続文字列、実データは記録していない。Reset、外部Resource操作、Repository-wide Full Checkは実行していない。

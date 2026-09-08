@@ -70,7 +70,7 @@ function byTask(result: ReturnType<typeof evaluateQueue>, taskId: string) {
   return found;
 }
 
-test("orders same-time entries by queue sequence within one contention set", () => {
+test("orders same-time directly contending entries by queue sequence", () => {
   const first = task("task-queue-second", 20, {
     accessMode: "WRITE",
     targetIds: ["node-shared"],
@@ -169,31 +169,57 @@ test("does not serialize semantically independent WRITE tasks but honors an expl
   assert.equal(byTask(resultWithSemanticConflict, "task-semantic-b").waitingReason?.predecessorTaskId, "task-semantic-a");
 });
 
-test("treats overlapping target chains as one contention set", () => {
-  const first = task("task-overlap-a", 1, {
+test("uses direct contention frontiers instead of serializing a connected component", () => {
+  const first = task("task-frontier-a", 1, {
     accessMode: "WRITE",
     targetIds: ["node-a"],
   });
-  const second = task("task-overlap-ab", 2, {
-    accessMode: "WRITE",
-    targetIds: ["node-a", "node-b"],
-  });
-  const third = task("task-overlap-b", 3, {
+  const independent = task("task-frontier-c", 2, {
     accessMode: "WRITE",
     targetIds: ["node-b"],
   });
+  const bridge = task("task-frontier-b", 3, {
+    accessMode: "WRITE",
+    targetIds: ["node-a", "node-b"],
+  });
+
   const result = evaluateQueue({
     projectId: PROJECT_ID,
     now: NOW,
-    tasks: [third, first, second],
+    tasks: [bridge, independent, first],
   });
 
-  assert.equal(byTask(result, "task-overlap-a").queuePosition, 0);
-  assert.equal(byTask(result, "task-overlap-a").receivable, true);
-  assert.equal(byTask(result, "task-overlap-ab").queuePosition, 1);
-  assert.equal(byTask(result, "task-overlap-ab").waitingReason?.predecessorTaskId, "task-overlap-a");
-  assert.equal(byTask(result, "task-overlap-b").queuePosition, 2);
-  assert.equal(byTask(result, "task-overlap-b").waitingReason?.predecessorTaskId, "task-overlap-ab");
+  for (const taskId of ["task-frontier-a", "task-frontier-c"]) {
+    const model = byTask(result, taskId);
+    assert.equal(model.queuePosition, 0);
+    assert.equal(model.isNext, true);
+    assert.equal(model.receivable, true);
+  }
+  const waitingBridge = byTask(result, "task-frontier-b");
+  assert.equal(waitingBridge.queuePosition, 2);
+  assert.equal(waitingBridge.isNext, false);
+  assert.equal(waitingBridge.receivable, false);
+  assert.equal(waitingBridge.waitingReason?.code, "WAITING_FOR_TURN");
+  assert.equal(waitingBridge.waitingReason?.predecessorTaskId, "task-frontier-a");
+
+  const afterFirst = evaluateQueue({
+    projectId: PROJECT_ID,
+    now: NOW,
+    tasks: [{ ...first, displayState: "DONE" }, independent, bridge],
+  });
+  const stillWaiting = byTask(afterFirst, "task-frontier-b");
+  assert.equal(stillWaiting.queuePosition, 1);
+  assert.equal(stillWaiting.waitingReason?.predecessorTaskId, "task-frontier-c");
+
+  const afterBoth = evaluateQueue({
+    projectId: PROJECT_ID,
+    now: NOW,
+    tasks: [{ ...first, displayState: "DONE" }, { ...independent, displayState: "DONE" }, bridge],
+  });
+  const releasedBridge = byTask(afterBoth, "task-frontier-b");
+  assert.equal(releasedBridge.queuePosition, 0);
+  assert.equal(releasedBridge.isNext, true);
+  assert.equal(releasedBridge.receivable, true);
 });
 
 test("waits for an earlier compatible WRITE Task without changing its original Queue timestamp", () => {
