@@ -22,7 +22,7 @@
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
-| AWOP-06-05 | IN_PROGRESS | `coordination/awop-06-05` | worker-1 |
+| AWOP-06-05 | IN_PROGRESS | `coordination/awop-06-05` | — |
 
 ### AWOP-06-05 PR #95 Review修正 Follow-up
 
