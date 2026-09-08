@@ -1,6 +1,6 @@
 # AWOP-09-06-R5: PR #93 Migration履歴・Schema Gate追随
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：`requirements/09-interface-and-artifacts.md` 15.4、`requirements/10-deployment-and-quality.md` 18.1
@@ -20,9 +20,9 @@ PR #93で追加されたProvider Permission／Execution Policy SnapshotのMigrat
 
 ## 対象
 
-- [ ] `_prisma_migrations` のexact expected historyへ、current main統合後の`00000000000023_awop_09_06_provider_permissions`、`00000000000024_awop_09_06_policy_version_revocation_audit`、`00000000000025_awop_09_06_project_scoped_owner_permission_audit`を既存履歴順どおり反映する
-- [ ] `project_provider_permissions`、`runner_provider_account_permissions`、`execution_policy_snapshots`のTable存在と、Project-scoped unique key／Foreign Key／Snapshot複合Scope制約をFresh DB Gateで検証する
-- [ ] 既存のProvider Permission／Execution Policy Snapshot MigrationのSecurity境界（Project分離、Version、Credential非保持）を期待値で固定し、Migration自体は変更しない
+- [x] `_prisma_migrations` のexact expected historyへ、current main統合後の`00000000000023_awop_09_06_provider_permissions`、`00000000000024_awop_09_06_policy_version_revocation_audit`、`00000000000025_awop_09_06_project_scoped_owner_permission_audit`を既存履歴順どおり反映する
+- [x] `project_provider_permissions`、`runner_provider_account_permissions`、`execution_policy_snapshots`のTable存在と、Project-scoped unique key／Foreign Key／Snapshot複合Scope制約をFresh DB Gateで検証する
+- [x] 既存のProvider Permission／Execution Policy Snapshot MigrationのSecurity境界（Project分離、Version、Credential非保持）を期待値で固定し、Migration自体は変更しない
 
 ## 対象外
 
@@ -32,17 +32,23 @@ PR #93で追加されたProvider Permission／Execution Policy SnapshotのMigrat
 
 ## 受け入れ条件
 
-- [ ] `prisma-table-definitions` のexact migration historyがcurrent main統合後の全forward Migrationと一致し、重複番号を含む実順序を検証する
-- [ ] Fresh `awop_test`で全forward Migration適用後、Provider Permission 2 TableとExecution Policy Snapshot Table、Project／Owner／Permission／ExecutionのFK・複合Scope・Unique制約を非Skipで検証できる
-- [ ] Provider AccountのCredential／Token、環境値、Raw Log、ローカル絶対PathをTest／Error／Auditへ記録しない
+- [x] `prisma-table-definitions` のexact migration historyがcurrent main統合後の全forward Migrationと一致し、重複番号を含む実順序を検証する
+- [x] Fresh `awop_test`で全forward Migration適用後、Provider Permission 2 TableとExecution Policy Snapshot Table、Project／Owner／Permission／ExecutionのFK・複合Scope・Unique制約を非Skipで検証できる
+- [x] Provider AccountのCredential／Token、環境値、Raw Log、ローカル絶対PathをTest／Error／Auditへ記録しない
 - [ ] 変更後PR #93のBuild／Lint／Typecheck／Unit Testがすべて成功する（Coordinatorが確認）
 
 ## 検証
 
-- [ ] 専用 `awop_test` をresetして全forward Migrationを適用し、`prisma-table-definitions`、`prisma-baseline`、`migration-recovery`の関連Gateを非Skipで確認する
-- [ ] 対象TestのESLint／Typecheck、`git diff --check`
+- [x] 専用 `awop_test` をresetして全forward Migrationを適用し、`prisma-table-definitions`、`prisma-baseline`、`migration-recovery`の関連Gateを非Skipで確認する
+- [x] 対象TestのESLint／Typecheck、`git diff --check`
 - [ ] 変更後PR #93 CI（Build／Lint／Typecheck／Unit Test）
 
 ## 実装メモ
 
 PR #93再レビューで、既存のexact migration-history期待値がcurrent main統合後の09-06 Migration 23〜25を含まず、Fresh DB GateがProvider Permission／Execution Policy SnapshotのSchemaを検証できないことが判明した。要件に適合するMigrationと実装を変更せず、検証の正本だけをcurrent Migration treeへ追随させる。
+
+## Coordinator確認（2026-09-08）
+
+- WorkerのReport、Summary、実差分を確認し、変更が対象Integration TestとSummaryだけであること、`src/**`／`prisma/**`／Migration／Schemaを変更していないことを確認した。
+- 専用`awop_test`をresetして全forward Migrationを適用し、`prisma-table-definitions` 6/6、`prisma-baseline` 4/4（Client生成を含む）、`migration-recovery` 2/2を非Skip・失敗0で確認した。
+- 対象ESLint、Repository maintenance Typecheck、`git diff --check`はWorker Reportで成功している。PR #93のHead更新後CIは未確認のため、R5は`IN_PROGRESS`を維持する。
