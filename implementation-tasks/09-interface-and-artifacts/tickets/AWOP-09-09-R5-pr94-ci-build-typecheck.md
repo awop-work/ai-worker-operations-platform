@@ -20,21 +20,21 @@ PR #94の変更後Buildで検出された自動Artifact snapshot Unit TestのTyp
 
 ## 対象
 
-- [ ] 現行`origin/main`とのPR #94統合後Buildを再現し、spread型エラーの原因を特定する。
-- [ ] 自動Artifact snapshot Unit Fixtureの戻り値と入力型を明示し、body／metadataのsnapshotおよびdigest契約を維持する。
-- [ ] 変更後のUnit Test、Runner／Spikes Typecheck、対象Lintが通ることを確認する。
+- [x] 現行`origin/main`とのPR #94統合後Buildを再現し、spread型エラーの原因を特定する。
+- [x] 自動Artifact snapshot Unit Fixtureの戻り値と入力型を明示し、body／metadataのsnapshotおよびdigest契約を維持する。
+- [x] 変更後のUnit Test、Runner／Spikes Typecheck、対象Lintが通ることを確認する。
 
 ## 受け入れ条件
 
-- [ ] 現行`origin/main`統合がConflictなしで完了し、PR #94のR1〜R4差分を失わない。
-- [ ] `tests/unit/awop-09-09-automatic-artifact-snapshot.test.ts` の型エラーが解消され、unsafe cast／`any`／optional化で検証を迂回していない。
-- [ ] snapshotのbody／metadata／payloadDigestがScanner検査前に固定され、テストが同じsnapshotを送信対象として確認する。
-- [ ] 対象Unit Testが非Skipで成功し、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false`、対象ESLint、`git diff --check`が成功する。
+- [x] 現行`origin/main`統合がConflictなしで完了し、PR #94のR1〜R4差分を失わない。
+- [x] `tests/unit/awop-09-09-automatic-artifact-snapshot.test.ts` の型エラーが解消され、unsafe cast／`any`／optional化で検証を迂回していない。
+- [x] snapshotのbody／metadata／payloadDigestがScanner検査前に固定され、テストが同じsnapshotを送信対象として確認する。
+- [x] 対象Unit Testが非Skipで成功し、`npx tsc -p tsconfig.spikes.json --noEmit --pretty false`、対象ESLint、`git diff --check`が成功する。
 - [ ] 変更後PR #94のBuild／Lint／Typecheck／Unit Testがすべて成功する（Coordinatorが確認）。
 
 ## 検証
 
-- [ ] `git merge-tree`または同等のConflict確認、対象snapshot Unit Test、Spikes Typecheck、対象ESLint、`git diff --check`。
+- [x] `git merge-tree`または同等のConflict確認、対象snapshot Unit Test、Spikes Typecheck、対象ESLint、`git diff --check`。
 - [ ] Repository全体Full Checkは変更後PR CIを正本とし、同一SnapshotでWorkerが重複実行しない。
 
 ## 実装メモ
