@@ -34,5 +34,22 @@
       "roots": ["src/shared"],
       "mayImport": ["shared"]
     }
+  ],
+  "typeOnlyExtractionSeams": [
+    {
+      "from": "src/local-runner/analysis-draft-message.ts",
+      "to": "src/control-server/analysis/change-set-draft.ts",
+      "reason": "MapChangeSetDraft contract will move to awop-protocol in Phase 2"
+    },
+    {
+      "from": "src/local-runner/analysis-draft-parser.ts",
+      "to": "src/control-server/analysis/change-set-draft.ts",
+      "reason": "MapChangeSetDraft contract will move to awop-protocol in Phase 2"
+    },
+    {
+      "from": "src/local-runner/analysis-draft-transport.ts",
+      "to": "src/control-server/analysis/change-set-draft.ts",
+      "reason": "MapChangeSetDraft contract will move to awop-protocol in Phase 2"
+    }
   ]
 }
