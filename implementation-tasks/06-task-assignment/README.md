@@ -18,6 +18,12 @@
 | AWOP-06-08 | [再開優先と新Execution](./tickets/AWOP-06-08.md) | 3 | AWOP-06-06、AWOP-06-07 |
 | **合計** |  | **45** |  |
 
+## 着手状況（2026-09-08）
+
+| Ticket | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- |
+| AWOP-06-05 | DONE | `coordination/awop-06-05` | worker-1 |
+
 ### AWOP-06-01 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
