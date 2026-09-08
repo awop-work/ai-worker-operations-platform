@@ -25,9 +25,17 @@
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
-| AWOP-10-03 | DONE | `coordination/awop-10-03` | — |
+| AWOP-10-03 | IN_PROGRESS | `coordination/awop-10-03` | — |
 | AWOP-10-03-C0 | DONE | `coordination/awop-10-03` | worker-3 |
 | AWOP-10-03-C1 | DONE | `coordination/awop-10-03` | — |
+
+### AWOP-10-03 PR #96 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-10-03-R1 | [PR #96 実データBackup Capture境界](./tickets/AWOP-10-03-R1-pr96-capture-boundary.md) | 5 | C0、C1、AWOP-09-08、B-04、B-07 | READY |
+| AWOP-10-03-R2 | [PR #96 Backup Payload整合検査と手動Restore](./tickets/AWOP-10-03-R2-pr96-recovery-payload.md) | 5 | R1 | BACKLOG |
+| AWOP-10-03-R3 | [PR #96 Fresh DB Migration／Table Definition Gate](./tickets/AWOP-10-03-R3-pr96-migration-table-gate.md) | 2 | R1 | BACKLOG |
 
 ## 分割済み子チケット
 

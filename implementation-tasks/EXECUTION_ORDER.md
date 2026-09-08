@@ -34,7 +34,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-08）
 
-正式Ticket 481件：`DONE` 291／`IN_PROGRESS` 6／`READY` 0／`BACKLOG` 176（TODO 176）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 484件：`DONE` 290／`IN_PROGRESS` 7／`READY` 1／`BACKLOG` 178（TODO 178）／`BLOCKED` 0／`CANCELED` 8。
+
+### 着手中（2026-09-08）
+
+- `AWOP-10-03`：親`IN_PROGRESS`、C0／C1は受入済み。PR #96レビュー追補`AWOP-10-03-R1`を`READY`、R2／R3はR1依存の`BACKLOG`（`coordination/awop-10-03`）
 
 ### 停止・親Acceptance待ち
 

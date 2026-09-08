@@ -1,6 +1,6 @@
 # AWOP-10-03: DBとArtifactの整合Backup
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.3、[13](../../../requirements/13-decisions.md) B-04
@@ -45,6 +45,10 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 ## Coordinator受入記録（2026-09-08）
 
 AWOP-10-03-C0／C1のReport・Summaryと実差分を確認し、親の対象・Acceptance Criteria・検証項目が子TicketのEvidenceで網羅されていることを照合した。C0の専用DB Migration適用とIntegration 5件、C0 Unit／Checksum／型検証に加え、C1のRetention／Integrity Unit 8件、Mock Integration 2件、Source／Spikes typecheck、ESLint、`git diff --check`成功を確認した。同一整合点のDB／Artifact世代、Checksum、直近3成功世代保持、4世代目後の最古削除、失敗時保持、破損検査、削除記録の復元前再適用、B-07承認付き別鍵暗号化を確認した。外部S3／IAM／Credential／Uploadは明示承認境界に従い実行していない。全子TicketがDONEで親Gateを満たしたため、親TicketをDONEとして受入する。
+
+## PR #96レビュー追補（2026-09-08）
+
+PR #96のレビュー指摘を要件10 §17.1／18.3、Decision B-04 Revision 1および実差分へ再照合した。Metadataだけで`SUCCEEDED`世代を成立させ、DB dump／Artifact bodyの復元可能なPayloadを持たない点は必須修正として、Capture境界 [AWOP-10-03-R1](./AWOP-10-03-R1-pr96-capture-boundary.md) とPayload／手動Restore [AWOP-10-03-R2](./AWOP-10-03-R2-pr96-recovery-payload.md) へ分離した。現main統合後のFresh DB契約不足は [AWOP-10-03-R3](./AWOP-10-03-R3-pr96-migration-table-gate.md) で補う。R1〜R3の受入と更新後PR CIが完了するまで親Ticketは`IN_PROGRESS`とする。外部S3／IAM／Credential／UploadはB-07の個別承認なしに実行しない。
 
 ## 実装メモ
 
