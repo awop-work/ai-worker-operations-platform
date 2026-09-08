@@ -80,6 +80,7 @@ export const BACKUP_ENCRYPTION_ALGORITHM = "AES-256-GCM" as const;
 export const BACKUP_ENCRYPTION_KEY_BYTES = 32;
 export const BACKUP_ENCRYPTION_IV_BYTES = 12;
 export const BACKUP_ENCRYPTION_TAG_BYTES = 16;
+export const BACKUP_PAYLOAD_FORMAT_VERSION = 1 as const;
 
 export const BACKUP_GENERATION_INPUT_INVALID_CODE =
   "BACKUP_GENERATION_INPUT_INVALID" as const;
@@ -255,7 +256,7 @@ export type BackupArtifactDeletionRecord = Readonly<{
   targetVersion?: string;
 }>;
 
-type ParsedDbSnapshot = Readonly<{
+export type ParsedDbSnapshot = Readonly<{
   snapshotId: string;
   checksum: PayloadDigest;
   version: string;
@@ -2351,32 +2352,22 @@ export function decryptBackupPayload(
 }
 
 export function serializeBackupGeneration(
-  generation: Pick<
-    PreparedBackupGeneration,
-    | "backupGenerationId"
-    | "restoreGeneration"
-    | "consistencyPoint"
-    | "targetVersion"
-    | "capturedAt"
-    | "dbSnapshotPresent"
-    | "dbSnapshotId"
-    | "dbSnapshotChecksum"
-    | "dbSnapshotVersion"
-    | "artifactManifestPresent"
-    | "artifactManifestChecksum"
-    | "artifactManifestVersion"
-    | "artifactManifest"
-    | "deletionRecords"
-    | "backupChecksum"
-    | "verificationResult"
-    | "status"
-    | "destination"
-    | "backupEncryptionAlgorithm"
-    | "backupEncryptionRequired"
-  >,
+  generation: PreparedBackupGeneration,
 ): Uint8Array {
+  if (!isBackupRestoreCandidate(generation)) {
+    throw new BackupGenerationError(BACKUP_GENERATION_NOT_RESTORABLE_CODE);
+  }
+  if (
+    generation.dbSnapshotPayload === null ||
+    generation.dbSnapshot === null ||
+    generation.captureBoundary !== "CAPTURED"
+  ) {
+    return failInvariant();
+  }
   const json = stableJson({
+    payloadFormatVersion: BACKUP_PAYLOAD_FORMAT_VERSION,
     backupGenerationId: generation.backupGenerationId,
+    projectId: generation.projectId,
     restoreGeneration: generation.restoreGeneration,
     consistencyPoint: generation.consistencyPoint,
     targetVersion: generation.targetVersion,
@@ -2385,11 +2376,30 @@ export function serializeBackupGeneration(
     dbSnapshotId: generation.dbSnapshotId,
     dbSnapshotChecksum: generation.dbSnapshotChecksum,
     dbSnapshotVersion: generation.dbSnapshotVersion,
+    dbSnapshotConsistencyPoint: generation.dbSnapshot.consistencyPoint ?? null,
+    dbSnapshotComplete: generation.dbSnapshot.complete,
+    dbSnapshotPayload: {
+      snapshotId: generation.dbSnapshotPayload.snapshotId,
+      version: generation.dbSnapshotPayload.version,
+      consistencyPoint: generation.dbSnapshotPayload.consistencyPoint,
+      checksum: generation.dbSnapshotPayload.checksum,
+      byteSize: generation.dbSnapshotPayload.byteSize,
+      bytesBase64: Buffer.from(generation.dbSnapshotPayload.bytes).toString(
+        "base64",
+      ),
+    },
     artifactManifestPresent: generation.artifactManifestPresent,
     artifactManifestChecksum: generation.artifactManifestChecksum,
     artifactManifestVersion: generation.artifactManifestVersion,
     artifactManifest: generation.artifactManifest,
     deletionRecords: generation.deletionRecords,
+    artifactPayloads: generation.artifactPayloads.map((payload) => ({
+      artifactId: payload.artifactId,
+      version: payload.version,
+      checksum: payload.checksum,
+      byteSize: payload.byteSize,
+      bodyBase64: Buffer.from(payload.body).toString("base64"),
+    })),
     backupChecksum: generation.backupChecksum,
     verificationResult: generation.verificationResult,
     status: generation.status,
@@ -2399,6 +2409,212 @@ export function serializeBackupGeneration(
   });
   return new Uint8Array(Buffer.from(json, "utf8"));
 }
+
+function parseSerializedDatabasePayload(
+  value: unknown,
+  dbSnapshot: ParsedDbSnapshot,
+  consistencyPoint: string,
+): BackupDatabasePayload {
+  const record = readRecord(value, [
+    "snapshotId",
+    "version",
+    "consistencyPoint",
+    "checksum",
+    "byteSize",
+    "bytesBase64",
+  ]);
+  const bytes = parseStoredBase64(record.bytesBase64);
+  const checksum = parseDigest(record.checksum, "checksum");
+  const byteSize = parseByteSize(record.byteSize, "byteSize");
+  const snapshotId = parseSafeString(record.snapshotId, "snapshotId");
+  const version = parseVersion(record.version, "version");
+  const payloadConsistencyPoint = parseSafeString(
+    record.consistencyPoint,
+    "consistencyPoint",
+    128,
+  );
+  if (
+    snapshotId !== dbSnapshot.snapshotId ||
+    version !== dbSnapshot.version ||
+    payloadConsistencyPoint !== (dbSnapshot.consistencyPoint ?? consistencyPoint) ||
+    byteSize !== bytes.byteLength ||
+    checksum !== digestBytes(bytes) ||
+    checksum !== dbSnapshot.checksum
+  ) {
+    return failInvariant();
+  }
+  return Object.freeze({
+    snapshotId,
+    version,
+    consistencyPoint: payloadConsistencyPoint,
+    checksum,
+    byteSize,
+    bytes,
+  });
+}
+
+/**
+ * Decode the unencrypted bytes after the external backup key boundary. The
+ * decoder re-hashes every body before exposing it to a restore caller.
+ */
+export function deserializeBackupGeneration(
+  serialized: unknown,
+): PreparedBackupGeneration {
+  if (!(serialized instanceof Uint8Array)) {
+    return failInvariant();
+  }
+
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(Buffer.from(serialized).toString("utf8")) as unknown;
+  } catch {
+    return failInvariant();
+  }
+  const record = readRecord(decoded, [
+    "payloadFormatVersion",
+    "backupGenerationId",
+    "projectId",
+    "restoreGeneration",
+    "consistencyPoint",
+    "targetVersion",
+    "capturedAt",
+    "dbSnapshotPresent",
+    "dbSnapshotId",
+    "dbSnapshotChecksum",
+    "dbSnapshotVersion",
+    "dbSnapshotConsistencyPoint",
+    "dbSnapshotComplete",
+    "dbSnapshotPayload",
+    "artifactManifestPresent",
+    "artifactManifestChecksum",
+    "artifactManifestVersion",
+    "artifactManifest",
+    "deletionRecords",
+    "artifactPayloads",
+    "backupChecksum",
+    "verificationResult",
+    "status",
+    "destination",
+    "backupEncryptionAlgorithm",
+    "backupEncryptionRequired",
+  ]);
+  if (record.payloadFormatVersion !== BACKUP_PAYLOAD_FORMAT_VERSION) {
+    return failInvariant();
+  }
+  const projectId = parseProjectReference(record.projectId);
+  const backupGenerationId = parseSafeString(
+    record.backupGenerationId,
+    "backupGenerationId",
+    128,
+  );
+  const restoreGeneration = parseRestoreGenerationInput(record.restoreGeneration);
+  const consistencyPoint = parseSafeString(
+    record.consistencyPoint,
+    "consistencyPoint",
+    128,
+  );
+  const targetVersion = parseVersion(record.targetVersion, "targetVersion");
+  const capturedAt = parseDate(record.capturedAt, "capturedAt");
+  if (
+    record.dbSnapshotPresent !== true ||
+    record.artifactManifestPresent !== true ||
+    stableJson(record.destination) !== stableJson(BACKUP_DESTINATION) ||
+    record.backupEncryptionAlgorithm !== BACKUP_ENCRYPTION_ALGORITHM ||
+    record.backupEncryptionRequired !== true ||
+    record.dbSnapshotId === null ||
+    record.dbSnapshotChecksum === null ||
+    record.dbSnapshotVersion === null ||
+    record.dbSnapshotComplete !== true
+  ) {
+    return failInvariant();
+  }
+  const dbSnapshot: ParsedDbSnapshot = Object.freeze({
+    snapshotId: parseSafeString(record.dbSnapshotId, "snapshotId"),
+    checksum: parseDigest(record.dbSnapshotChecksum, "checksum"),
+    version: parseVersion(record.dbSnapshotVersion, "version"),
+    ...(record.dbSnapshotConsistencyPoint === null
+      ? {}
+      : {
+          consistencyPoint: parseSafeString(
+            record.dbSnapshotConsistencyPoint,
+            "consistencyPoint",
+            128,
+          ),
+        }),
+    complete: true,
+  });
+  const artifactManifest = parseStoredManifestArray(record.artifactManifest);
+  const deletionRecords = parseStoredDeletionArray(record.deletionRecords);
+  const dbSnapshotPayload = parseSerializedDatabasePayload(
+    record.dbSnapshotPayload,
+    dbSnapshot,
+    consistencyPoint,
+  );
+  const artifactPayloads = parseStoredArtifactPayloadArray(
+    record.artifactPayloads,
+  );
+  assertStoredPayloadsMatchManifest(artifactPayloads, artifactManifest);
+  const artifactManifestChecksum = parseDigest(
+    record.artifactManifestChecksum,
+    "checksum",
+  );
+  if (
+    artifactManifestChecksum !== digestText(stableJson(artifactManifest)) ||
+    record.artifactManifestVersion !== targetVersion
+  ) {
+    return failInvariant();
+  }
+  const core: BackupGenerationCore = Object.freeze({
+    projectId,
+    restoreGeneration,
+    consistencyPoint,
+    targetVersion,
+    capturedAt,
+    dbSnapshotPresent: true,
+    dbSnapshot,
+    artifactManifestPresent: true,
+    artifactManifest,
+    deletionRecords,
+  });
+  const backupChecksum = parseDigest(record.backupChecksum, "checksum");
+  if (backupChecksum !== calculateBackupChecksum(core, backupGenerationId)) {
+    return failInvariant();
+  }
+  const status = parseStoredStatus(record.status);
+  const verificationResult = parseStoredVerificationResult(
+    record.verificationResult,
+  );
+  const generation = Object.freeze({
+    backupGenerationId,
+    ...core,
+    dbSnapshotId: dbSnapshot.snapshotId,
+    dbSnapshotChecksum: dbSnapshot.checksum,
+    dbSnapshotVersion: dbSnapshot.version,
+    artifactManifestChecksum,
+    artifactManifestVersion: targetVersion,
+    backupChecksum,
+    verificationResult,
+    status,
+    destination: BACKUP_DESTINATION,
+    backupEncryptionAlgorithm: BACKUP_ENCRYPTION_ALGORITHM,
+    backupEncryptionRequired: true as const,
+    externalWriteStatus: "NOT_APPROVED" as const,
+    captureBoundary: "CAPTURED" as const,
+    dbSnapshotPayload,
+    artifactPayloads,
+  });
+  if (
+    status !== "SUCCEEDED" ||
+    verificationResult !== "PASSED" ||
+    !isBackupRestoreCandidate(generation)
+  ) {
+    return failInvariant();
+  }
+  return generation;
+}
+
+export const deserializeBackupGenerationPayload = deserializeBackupGeneration;
+export const deserializeBackupPayload = deserializeBackupGeneration;
 
 function parseExternalApproval(value: unknown): BackupExternalWriteApproval {
   const record = readRecord(

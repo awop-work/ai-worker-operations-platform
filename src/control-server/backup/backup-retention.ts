@@ -6,12 +6,15 @@ import {
   BACKUP_EXTERNAL_DATA_SCOPE,
   encryptBackupGenerationForExternalTransfer,
   isBackupRestoreCandidate,
-  type BackupArtifactDeletionRecord,
-  type BackupArtifactManifestEntry,
   type BackupGenerationRecord,
   type EncryptedBackupPayload,
   type PreparedBackupGeneration,
 } from "./backup-generation.js";
+import {
+  BackupRestoreError,
+  restoreBackupGenerationManually as restoreBackupGenerationWithPort,
+  type BackupRestorePort,
+} from "./backup-restore.js";
 import {
   parseArtifactId,
   parsePayloadDigest,
@@ -160,22 +163,18 @@ export type BackupIntegritySweepResult = Readonly<{
   results: readonly BackupIntegrityCheckResult[];
 }>;
 
-export type BackupDeletionReplayPort = Readonly<{
-  deleteArtifact: (
-    record: BackupArtifactDeletionRecord,
-  ) => Promise<void> | void;
-  provideArtifact: (
-    entry: BackupArtifactManifestEntry,
-  ) => Promise<void> | void;
-}>;
+export type BackupDeletionReplayPort = BackupRestorePort;
 
 export type BackupDeletionReplayInput = Readonly<{
   generation: BackupRetentionGeneration;
+  projectContext: unknown;
   manual: unknown;
+  restoreGeneration?: unknown;
   port: BackupDeletionReplayPort;
 }>;
 
 export type BackupDeletionReplayResult = Readonly<{
+  status: "SUCCEEDED";
   backupGenerationId: string;
   reappliedDeletionRecordIds: readonly ArtifactId[];
   providedArtifactIds: readonly ArtifactId[];
@@ -444,30 +443,44 @@ export function calculateBackupPayloadChecksum(
 type ObservedDbSnapshot = Readonly<{
   snapshotId: string;
   checksum: PayloadDigest;
+  bytes: Uint8Array;
   complete: boolean;
 }>;
 
 type ObservedArtifact = Readonly<{
   artifactId: ArtifactId;
   contentDigest: PayloadDigest;
+  body: Uint8Array;
+  byteSize: number;
 }>;
 
 function parseObservedDbSnapshot(value: unknown): ObservedDbSnapshot | null {
   if (!isRecord(value)) return null;
   if (
     !hasOwn(value, "snapshotId") ||
-    !hasOwn(value, "checksum") ||
-    !hasOwn(value, "complete") ||
     typeof value.snapshotId !== "string" ||
-    typeof value.complete !== "boolean"
+    !hasOwn(value, "bytes") ||
+    !(value.bytes instanceof Uint8Array)
   ) {
     return null;
   }
   try {
+    const bytes = new Uint8Array(value.bytes);
+    const checksum = calculateBackupPayloadChecksum(bytes);
+    if (
+      hasOwn(value, "checksum") &&
+      parsePayloadDigest(value.checksum) !== checksum
+    ) {
+      return null;
+    }
+    if (hasOwn(value, "complete") && typeof value.complete !== "boolean") {
+      return null;
+    }
     return Object.freeze({
       snapshotId: value.snapshotId,
-      checksum: parsePayloadDigest(value.checksum),
-      complete: value.complete,
+      checksum,
+      bytes,
+      complete: hasOwn(value, "complete") ? value.complete === true : true,
     });
   } catch {
     return null;
@@ -478,14 +491,36 @@ function parseObservedArtifacts(value: unknown): readonly ObservedArtifact[] | n
   if (!Array.isArray(value)) return null;
   const artifacts: ObservedArtifact[] = [];
   for (const entry of value) {
-    if (!isRecord(entry) || !hasOwn(entry, "artifactId") || !hasOwn(entry, "contentDigest")) {
+    if (
+      !isRecord(entry) ||
+      !hasOwn(entry, "artifactId") ||
+      !hasOwn(entry, "body") ||
+      !(entry.body instanceof Uint8Array)
+    ) {
       return null;
     }
     try {
+      const body = new Uint8Array(entry.body);
+      const contentDigest = calculateBackupPayloadChecksum(body);
+      if (
+        hasOwn(entry, "contentDigest") &&
+        parsePayloadDigest(entry.contentDigest) !== contentDigest
+      ) {
+        return null;
+      }
+      const byteSize = body.byteLength;
+      if (
+        hasOwn(entry, "byteSize") &&
+        (typeof entry.byteSize !== "number" || entry.byteSize !== byteSize)
+      ) {
+        return null;
+      }
       artifacts.push(
         Object.freeze({
           artifactId: parseArtifactId(entry.artifactId),
-          contentDigest: parsePayloadDigest(entry.contentDigest),
+          contentDigest,
+          body,
+          byteSize,
         }),
       );
     } catch {
@@ -545,6 +580,12 @@ export function verifyBackupIntegrity(
       if (observedDb.checksum !== expectedDb.checksum) {
         issues.push(integrityIssue("DB_SNAPSHOT_CHECKSUM_MISMATCH"));
       }
+      if (
+        input.generation.dbSnapshotPayload !== null &&
+        observedDb.bytes.byteLength !== input.generation.dbSnapshotPayload.byteSize
+      ) {
+        issues.push(integrityIssue("DB_SNAPSHOT_CHECKSUM_MISMATCH"));
+      }
       if (!observedDb.complete) {
         issues.push(integrityIssue("DB_SNAPSHOT_INCOMPLETE"));
       }
@@ -594,6 +635,14 @@ export function verifyBackupIntegrity(
             "ARTIFACT_CHECKSUM_MISMATCH",
             artifact.artifactId,
           ),
+        );
+      }
+      if (
+        input.generation.artifactPayloads.length > 0 &&
+        artifact.byteSize !== expected.byteSize
+      ) {
+        issues.push(
+          integrityIssue("ARTIFACT_CHECKSUM_MISMATCH", artifact.artifactId),
         );
       }
     }
@@ -664,27 +713,37 @@ export async function reapplyBackupDeletionRecords(
       BACKUP_RETENTION_MANUAL_RESTORE_REQUIRED_CODE,
     );
   }
-  if (!isBackupRestoreCandidate(input.generation)) {
-    throw new BackupRetentionError(BACKUP_RETENTION_INTEGRITY_FAILED_CODE);
-  }
-
-  const reappliedDeletionRecordIds: ArtifactId[] = [];
   try {
-    for (const record of input.generation.deletionRecords) {
-      await input.port.deleteArtifact(record);
-      reappliedDeletionRecordIds.push(record.artifactId);
-    }
-    const providedArtifactIds: ArtifactId[] = [];
-    for (const entry of input.generation.artifactManifest) {
-      await input.port.provideArtifact(entry);
-      providedArtifactIds.push(entry.artifactId);
-    }
-    return Object.freeze({
-      backupGenerationId: input.generation.backupGenerationId,
-      reappliedDeletionRecordIds: Object.freeze(reappliedDeletionRecordIds),
-      providedArtifactIds: Object.freeze(providedArtifactIds),
+    const result = await restoreBackupGenerationWithPort({
+      projectContext: input.projectContext,
+      generation: input.generation,
+      manual: true,
+      restoreGeneration: input.restoreGeneration,
+      port: input.port,
     });
-  } catch {
+    return Object.freeze({
+      status: result.status,
+      backupGenerationId: result.backupGenerationId,
+      reappliedDeletionRecordIds: result.reappliedDeletionRecordIds,
+      providedArtifactIds: result.providedArtifactIds,
+    });
+  } catch (error: unknown) {
+    if (
+      error instanceof BackupRestoreError &&
+      error.code === "BACKUP_RESTORE_MANUAL_RESTORE_REQUIRED"
+    ) {
+      throw new BackupRetentionError(
+        BACKUP_RETENTION_MANUAL_RESTORE_REQUIRED_CODE,
+      );
+    }
+    if (
+      error instanceof BackupRestoreError &&
+      (error.code === "BACKUP_RESTORE_INTEGRITY_FAILED" ||
+        error.code === "BACKUP_RESTORE_PROJECT_SCOPE_VIOLATION" ||
+        error.code === "BACKUP_RESTORE_GENERATION_MISMATCH")
+    ) {
+      throw new BackupRetentionError(BACKUP_RETENTION_INTEGRITY_FAILED_CODE);
+    }
     throw new BackupRetentionError(BACKUP_RETENTION_DELETION_REPLAY_FAILED_CODE);
   }
 }

@@ -7,6 +7,7 @@ import {
   type PreparedBackupGeneration,
 } from "@/src/control-server/backup/backup-generation.js";
 import {
+  reapplyBackupDeletionRecords,
   runDailyBackupRetention,
   type BackupRetentionGeneration,
 } from "@/src/control-server/backup/backup-retention.js";
@@ -26,26 +27,54 @@ function generation(id: string, capturedAt: string): PreparedBackupGeneration {
     consistencyPoint: `cp-${id}`,
     targetVersion: `version-${id}`,
     capturedAt: new Date(capturedAt),
-    dbSnapshot: {
+    capture: {
       projectId: "project-integration",
-      snapshotId: `${id}-db`,
-      checksum: digest("a"),
-      version: `version-${id}`,
+      restoreGeneration: 1,
       consistencyPoint: `cp-${id}`,
-    },
-    artifacts: [
-      {
-        artifactId: `${id}-artifact`,
-        artifactKind: "STRUCTURED",
-        contentDigest: digest("b"),
-        byteSize: 1,
-        bodyState: "ATTACHED",
-        version: 1,
-        createdAt: new Date(capturedAt),
+      targetVersion: `version-${id}`,
+      dbSnapshot: {
+        projectId: "project-integration",
+        snapshotId: `${id}-db`,
+        checksum: digest("a"),
+        byteSize: 999,
+        version: `version-${id}`,
         consistencyPoint: `cp-${id}`,
-        targetVersion: `version-${id}`,
+        complete: true,
+        bytes: new Uint8Array([9, 8, 7]),
       },
-    ],
+      artifacts: [
+        {
+          artifactId: `${id}-artifact`,
+          projectId: "project-integration",
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("b"),
+          byteSize: 1,
+          bodyState: "ATTACHED",
+          version: 1,
+          createdAt: new Date(capturedAt),
+          body: new Uint8Array([4, 5, 6]),
+          restoreGeneration: 1,
+          consistencyPoint: `cp-${id}`,
+          targetVersion: `version-${id}`,
+        },
+        {
+          artifactId: `${id}-deleted`,
+          projectId: "project-integration",
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("c"),
+          byteSize: 1,
+          bodyState: "DELETED",
+          version: 1,
+          createdAt: new Date(capturedAt),
+          deletedAt: new Date(capturedAt),
+          deletionReason: "RETENTION_EXPIRED",
+          body: null,
+          restoreGeneration: 1,
+          consistencyPoint: `cp-${id}`,
+          targetVersion: `version-${id}`,
+        },
+      ],
+    },
   };
   return prepareBackupGeneration(input);
 }
@@ -124,4 +153,40 @@ test("integration fixture keeps all prior generations when generation creation f
     store.generations.map((candidate) => candidate.backupGenerationId),
     ["g1", "g2", "g3"],
   );
+});
+
+test("manual restore applies DB, deletion records, and real Artifact bytes in order", async () => {
+  const source = generation("restore", "2026-09-08T00:00:00.000Z");
+  const events: string[] = [];
+  const restoredDatabase: Uint8Array[] = [];
+  const providedBodies: Uint8Array[] = [];
+
+  const result = await reapplyBackupDeletionRecords({
+    generation: source,
+    projectContext,
+    manual: true,
+    restoreGeneration: 1,
+    port: {
+      restoreDatabase: async (snapshot) => {
+        events.push("database");
+        restoredDatabase.push(new Uint8Array(snapshot.bytes));
+      },
+      deleteArtifact: async (record) => {
+        events.push(`delete:${record.artifactId}`);
+      },
+      provideArtifact: async (entry, body) => {
+        events.push(`provide:${entry.artifactId}`);
+        providedBodies.push(new Uint8Array(body));
+      },
+    },
+  });
+
+  assert.deepEqual(events, [
+    "database",
+    "delete:restore-deleted",
+    "provide:restore-artifact",
+  ]);
+  assert.deepEqual(restoredDatabase, [new Uint8Array([9, 8, 7])]);
+  assert.deepEqual(providedBodies, [new Uint8Array([4, 5, 6])]);
+  assert.equal(result.status, "SUCCEEDED");
 });

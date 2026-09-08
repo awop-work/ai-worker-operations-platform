@@ -5,7 +5,10 @@ import {
   BACKUP_DESTINATION,
   BACKUP_EXTERNAL_DATA_SCOPE,
   BACKUP_GENERATION_EXTERNAL_WRITE_NOT_APPROVED_CODE,
+  BACKUP_GENERATION_INVARIANT_VIOLATION_CODE,
   BackupGenerationError,
+  decryptBackupPayload,
+  deserializeBackupGeneration,
   prepareBackupGeneration,
   type BackupGenerationInput,
   type PreparedBackupGeneration,
@@ -43,43 +46,54 @@ function createGeneration(
     consistencyPoint: `cp-${id}`,
     targetVersion: `version-${id}`,
     capturedAt: new Date(capturedAt),
-    dbSnapshot: {
+    capture: {
       projectId: "project-a",
-      snapshotId: `${id}-db`,
-      checksum: digest("a"),
-      version: `version-${id}`,
+      restoreGeneration: 1,
       consistencyPoint: `cp-${id}`,
+      targetVersion: `version-${id}`,
+      dbSnapshot: {
+        projectId: "project-a",
+        snapshotId: `${id}-db`,
+        checksum: digest("a"),
+        byteSize: 999,
+        version: `version-${id}`,
+        consistencyPoint: `cp-${id}`,
+        complete: true,
+        bytes: new Uint8Array([1, 2, 3]),
+      },
+      artifacts: [
+        {
+          artifactId: `${id}-artifact`,
+          projectId: "project-a",
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("b"),
+          byteSize: 999,
+          bodyState: "ATTACHED",
+          version: 1,
+          createdAt: new Date(capturedAt),
+          body: new Uint8Array([4, 5, 6, 7]),
+          restoreGeneration: 1,
+          consistencyPoint: `cp-${id}`,
+          targetVersion: `version-${id}`,
+        },
+        {
+          artifactId: `${id}-deleted`,
+          projectId: "project-a",
+          artifactKind: "STRUCTURED",
+          contentDigest: digest("c"),
+          byteSize: 4,
+          bodyState: "DELETED",
+          version: 1,
+          createdAt: new Date(capturedAt),
+          deletedAt: new Date(capturedAt),
+          deletionReason: "RETENTION_EXPIRED",
+          body: null,
+          restoreGeneration: 1,
+          consistencyPoint: `cp-${id}`,
+          targetVersion: `version-${id}`,
+        },
+      ],
     },
-    artifacts: [
-      {
-        artifactId: `${id}-artifact`,
-        projectId: "project-a",
-        artifactKind: "STRUCTURED",
-        contentDigest: digest("b"),
-        byteSize: 4,
-        bodyState: "ATTACHED",
-        version: 1,
-        createdAt: new Date(capturedAt),
-        restoreGeneration: 1,
-        consistencyPoint: `cp-${id}`,
-        targetVersion: `version-${id}`,
-      },
-      {
-        artifactId: `${id}-deleted`,
-        projectId: "project-a",
-        artifactKind: "STRUCTURED",
-        contentDigest: digest("c"),
-        byteSize: 4,
-        bodyState: "DELETED",
-        version: 1,
-        createdAt: new Date(capturedAt),
-        deletedAt: new Date(capturedAt),
-        deletionReason: "RETENTION_EXPIRED",
-        restoreGeneration: 1,
-        consistencyPoint: `cp-${id}`,
-        targetVersion: `version-${id}`,
-      },
-    ],
   };
   return prepareBackupGeneration(input);
 }
@@ -91,9 +105,11 @@ function generationWithRecordDates(
 }
 
 function observedArtifacts(generation: PreparedBackupGeneration) {
-  return generation.artifactManifest.map((artifact) => ({
+  return generation.artifactPayloads.map((artifact) => ({
     artifactId: artifact.artifactId,
-    contentDigest: artifact.contentDigest,
+    contentDigest: artifact.checksum,
+    byteSize: artifact.byteSize,
+    body: new Uint8Array(artifact.body),
   }));
 }
 
@@ -147,7 +163,7 @@ test("integrity verification detects a missing artifact and a changed DB dump ch
     generation,
     dbSnapshot: {
       snapshotId: generation.dbSnapshotId,
-      checksum: digest("d"),
+      bytes: new Uint8Array([1, 2, 4]),
       complete: true,
     },
     artifacts: [],
@@ -170,12 +186,12 @@ test("periodic integrity inspection reports a corrupt retained generation", asyn
     loadObservation: async () => ({
       dbSnapshot: {
         snapshotId: generation.dbSnapshotId,
-        checksum: generation.dbSnapshotChecksum,
+        bytes: new Uint8Array([1, 2, 3]),
         complete: true,
       },
       artifacts: observedArtifacts(generation).map((artifact) => ({
-        ...artifact,
-        contentDigest: digest("d"),
+        artifactId: artifact.artifactId,
+        body: new Uint8Array([4, 5, 7]),
       })),
     }),
   });
@@ -191,19 +207,106 @@ test("deletion records are replayed before any artifact is provided", async () =
   const result = await reapplyBackupDeletionRecords({
     generation,
     manual: true,
+    projectContext,
     port: {
+      restoreDatabase: async (snapshot) => {
+        events.push(`restore:${snapshot.snapshotId}`);
+      },
       deleteArtifact: async (record) => {
         events.push(`delete:${record.artifactId}`);
       },
-      provideArtifact: async (entry) => {
-        events.push(`provide:${entry.artifactId}`);
+      provideArtifact: async (entry, body) => {
+        events.push(`provide:${entry.artifactId}:${body[0]}`);
       },
     },
   });
 
   assert.deepEqual(result.reappliedDeletionRecordIds, ["g1-deleted"]);
   assert.deepEqual(result.providedArtifactIds, ["g1-artifact"]);
-  assert.deepEqual(events, ["delete:g1-deleted", "provide:g1-artifact"]);
+  assert.deepEqual(events, [
+    "restore:g1-db",
+    "delete:g1-deleted",
+    "provide:g1-artifact:4",
+  ]);
+});
+
+test("restore failures stop before Artifact provision and reject a wrong project", async () => {
+  const generation = createGeneration("g1", "2026-09-07T00:00:00.000Z");
+  let databaseCalls = 0;
+  let databaseFailureDeletionCalls = 0;
+  let databaseFailureProvideCalls = 0;
+  await assert.rejects(
+    () =>
+      reapplyBackupDeletionRecords({
+        generation,
+        manual: true,
+        projectContext,
+        port: {
+          restoreDatabase: async () => {
+            databaseCalls += 1;
+            throw new Error("database restore failed");
+          },
+          deleteArtifact: () => {
+            databaseFailureDeletionCalls += 1;
+          },
+          provideArtifact: () => {
+            databaseFailureProvideCalls += 1;
+          },
+        },
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "BACKUP_RETENTION_DELETION_REPLAY_FAILED",
+  );
+  assert.equal(databaseCalls, 1);
+  assert.equal(databaseFailureDeletionCalls, 0);
+  assert.equal(databaseFailureProvideCalls, 0);
+
+  let deleteCalls = 0;
+  let provideCalls = 0;
+  await assert.rejects(
+    () =>
+      reapplyBackupDeletionRecords({
+        generation,
+        manual: true,
+        projectContext,
+        port: {
+          restoreDatabase: () => undefined,
+          deleteArtifact: async () => {
+            deleteCalls += 1;
+            throw new Error("delete failed");
+          },
+          provideArtifact: () => {
+            provideCalls += 1;
+          },
+        },
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "BACKUP_RETENTION_DELETION_REPLAY_FAILED",
+  );
+  assert.equal(deleteCalls, 1);
+  assert.equal(provideCalls, 0);
+
+  await assert.rejects(
+    () =>
+      reapplyBackupDeletionRecords({
+        generation,
+        manual: true,
+        projectContext: createProjectContext("project-b"),
+        port: {
+          restoreDatabase: () => undefined,
+          deleteArtifact: () => undefined,
+          provideArtifact: () => undefined,
+        },
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "BACKUP_RETENTION_INTEGRITY_FAILED",
+  );
 });
 
 test("automatic restore is rejected and external preparation requires exact approval", async () => {
@@ -213,7 +316,9 @@ test("automatic restore is rejected and external preparation requires exact appr
       reapplyBackupDeletionRecords({
         generation,
         manual: false,
+        projectContext,
         port: {
+          restoreDatabase: () => undefined,
           deleteArtifact: () => undefined,
           provideArtifact: () => undefined,
         },
@@ -266,6 +371,27 @@ test("automatic restore is rejected and external preparation requires exact appr
   });
   assert.equal(transfer.destination.region, "ap-northeast-1");
   assert.equal(transfer.encryptedPayload.algorithm, "AES-256-GCM");
+
+  const serialized = decryptBackupPayload(transfer.encryptedPayload, key);
+  const decoded = deserializeBackupGeneration(serialized);
+  assert.deepEqual(decoded.dbSnapshotPayload?.bytes, new Uint8Array([1, 2, 3]));
+  assert.deepEqual(decoded.artifactPayloads[0]?.body, new Uint8Array([4, 5, 6, 7]));
+
+  const tampered = JSON.parse(Buffer.from(serialized).toString("utf8")) as {
+    artifactPayloads: Array<Record<string, unknown>>;
+  };
+  const firstPayload = tampered.artifactPayloads[0];
+  assert.ok(firstPayload);
+  firstPayload.bodyBase64 = Buffer.from([4, 5, 9, 7]).toString("base64");
+  assert.throws(
+    () =>
+      deserializeBackupGeneration(
+        new Uint8Array(Buffer.from(JSON.stringify(tampered), "utf8")),
+      ),
+    (error: unknown) =>
+      error instanceof BackupGenerationError &&
+      error.code === BACKUP_GENERATION_INVARIANT_VIOLATION_CODE,
+  );
 });
 
 test("daily cadence and payload checksum are explicit", () => {
