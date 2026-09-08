@@ -1,6 +1,6 @@
 # AWOP-10-03: DBとArtifactの整合Backup
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.3、[13](../../../requirements/13-decisions.md) B-04
@@ -13,13 +13,13 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 
 ## 対象
 
-- [ ] DB SnapshotとArtifact一覧を一つのBackup世代へ対応付ける
-- [ ] Checksum、取得時刻、対象Version、検証結果を保存する
-- [ ] 承認済み保持期間とRPOに従い世代を管理する
-- [ ] DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持する
-- [ ] 4世代目の成功後に最古世代を削除し、失敗時は最終成功世代を保持して通知する
-- [ ] 削除済みArtifactを新世代へ含めず、削除記録をBackupへ含めて復元時に先に再適用する
-- [ ] BackupをVPS外へ送信する前に別鍵で暗号化する
+- [x] DB SnapshotとArtifact一覧を一つのBackup世代へ対応付ける
+- [x] Checksum、取得時刻、対象Version、検証結果を保存する
+- [x] 承認済み保持期間とRPOに従い世代を管理する
+- [x] DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持する
+- [x] 4世代目の成功後に最古世代を削除し、失敗時は最終成功世代を保持して通知する
+- [x] 削除済みArtifactを新世代へ含めず、削除記録をBackupへ含めて復元時に先に再適用する
+- [x] BackupをVPS外へ送信する前に別鍵で暗号化する
 
 ## 対象外
 
@@ -28,19 +28,23 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 
 ## 受け入れ条件
 
-- [ ] DBだけまたはArtifactだけの不完全世代を復元候補にしない
-- [ ] BackupをVPS外へ置く前に、B-07の宛先・Region・料金条件とデータ範囲、費用、副作用の個別承認を得る
-- [ ] 定期検査で破損を検出できる
-- [ ] 直近3回の成功世代を保持し、4世代目の成功後だけ最古を削除する
-- [ ] Backup失敗時に既存の最終成功世代を削除せず、古い世代を部分書換えしない
-- [ ] 削除記録を含む世代をArtifact提供前に再適用し、復元を運用者が手動実行できる
+- [x] DBだけまたはArtifactだけの不完全世代を復元候補にしない
+- [x] BackupをVPS外へ置く前に、B-07の宛先・Region・料金条件とデータ範囲、費用、副作用の個別承認を得る
+- [x] 定期検査で破損を検出できる
+- [x] 直近3回の成功世代を保持し、4世代目の成功後だけ最古を削除する
+- [x] Backup失敗時に既存の最終成功世代を削除せず、古い世代を部分書換えしない
+- [x] 削除記録を含む世代をArtifact提供前に再適用し、復元を運用者が手動実行できる
 
 ## 検証
 
-- [ ] Backup作成とChecksum Test
-- [ ] 欠落Artifactと壊れたDB Dumpの否定Test
-- [ ] 保持世代削除のTest
-- [ ] B-04の同一整合点、日次、3成功世代、4世代目削除、失敗保持、削除記録再適用、別鍵暗号化のTest
+- [x] Backup作成とChecksum Test
+- [x] 欠落Artifactと壊れたDB Dumpの否定Test
+- [x] 保持世代削除のTest
+- [x] B-04の同一整合点、日次、3成功世代、4世代目削除、失敗保持、削除記録再適用、別鍵暗号化のTest
+
+## Coordinator受入記録（2026-09-08）
+
+AWOP-10-03-C0／C1のReport・Summaryと実差分を確認し、親の対象・Acceptance Criteria・検証項目が子TicketのEvidenceで網羅されていることを照合した。C0の専用DB Migration適用とIntegration 5件、C0 Unit／Checksum／型検証に加え、C1のRetention／Integrity Unit 8件、Mock Integration 2件、Source／Spikes typecheck、ESLint、`git diff --check`成功を確認した。同一整合点のDB／Artifact世代、Checksum、直近3成功世代保持、4世代目後の最古削除、失敗時保持、破損検査、削除記録の復元前再適用、B-07承認付き別鍵暗号化を確認した。外部S3／IAM／Credential／Uploadは明示承認境界に従い実行していない。全子TicketがDONEで親Gateを満たしたため、親TicketをDONEとして受入する。
 
 ## 実装メモ
 
@@ -54,7 +58,7 @@ Backup先移行では暗号化済みの3成功世代を新規保存先へ移し�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-10-03-C0](./AWOP-10-03-C0-backup-generation-checksum.md) | 5 | 親の先行依存 | TODO |
-| [AWOP-10-03-C1](./AWOP-10-03-C1-backup-retention-integrity.md) | 5 | C0、B-07 | TODO |
+| [AWOP-10-03-C0](./AWOP-10-03-C0-backup-generation-checksum.md) | 5 | 親の先行依存 | DONE |
+| [AWOP-10-03-C1](./AWOP-10-03-C1-backup-retention-integrity.md) | 5 | C0、B-07 | DONE |
 
 合計10人日。C0→C1の順で進め、外部保存は明示承認を必要とする。

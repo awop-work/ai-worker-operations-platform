@@ -21,6 +21,14 @@
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
 
+## 着手状況（2026-09-08）
+
+| Ticket | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- |
+| AWOP-10-03 | DONE | `coordination/awop-10-03` | — |
+| AWOP-10-03-C0 | DONE | `coordination/awop-10-03` | worker-3 |
+| AWOP-10-03-C1 | DONE | `coordination/awop-10-03` | — |
+
 ## 分割済み子チケット
 
 子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。AWOP-10-01はB-07承認値の構成・価格・Data配置・Domain条件を確認し、外部Resource作成の個別承認が揃うまで実環境へ着手しない。
