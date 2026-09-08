@@ -22,7 +22,13 @@
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
-| AWOP-06-05 | DONE | `coordination/awop-06-05` | worker-1 |
+| AWOP-06-05 | IN_PROGRESS | `coordination/awop-06-05` | worker-1 |
+
+### AWOP-06-05 PR #95 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-05-R1 | [PR #95 Queue競合集合と信頼Clockの修正](./tickets/AWOP-06-05-R1-pr95-queue-contention-clock.md) | 4 | AWOP-06-02、AWOP-07-03 | READY |
 
 ### AWOP-06-01 分割済み子チケット
 
