@@ -11,6 +11,7 @@ import type {
   RunnerTransportLease,
   RunnerTransportMessage,
   RunnerTransportMessageKind,
+  RunnerTransportParsedMessage,
   RunnerTransportProtocol,
   RunnerTransportScope,
 } from "./transport-session-contract.js";
@@ -32,7 +33,7 @@ import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 export type InputRecord = Record<string, unknown>;
 
-export type ParsedMessage = RunnerTransportMessage;
+export type ParsedMessage = RunnerTransportParsedMessage;
 
 const MESSAGE_KIND_SET = new Set<string>(RUNNER_TRANSPORT_MESSAGE_KINDS);
 const PROTECTED_OPERATION_FOR_KIND: Readonly<
@@ -304,7 +305,22 @@ export function parseMessage(value: unknown): ParsedMessage {
     throw new RunnerTransportError("PROJECT_SCOPE_DENIED", "scope");
   }
 
-  return Object.freeze({ sessionId, kind, envelope, scope });
+  const payload = envelope.payload;
+  const providerPermissionEnvelope =
+    kind === "command" &&
+    isPlainRecord(payload) &&
+    hasOwnDataProperty(payload, "providerPermissionEnvelope")
+      ? readOwnValue(payload, "providerPermissionEnvelope")
+      : undefined;
+  return Object.freeze({
+    sessionId,
+    kind,
+    envelope,
+    scope,
+    ...(providerPermissionEnvelope === undefined
+      ? {}
+      : { providerPermissionEnvelope }),
+  });
 }
 
 type HeartbeatEnvelopeIdentifiers = Readonly<

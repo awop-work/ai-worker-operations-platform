@@ -1,4 +1,6 @@
 import {
+  parseExecutionId,
+  parseProjectId,
   parseTaskId,
   type TaskId,
 } from "@/src/shared/contracts.js";
@@ -35,6 +37,11 @@ import {
   assertTaskWorktreeExecutionBoundary,
   TaskWorktreeLifecycleError,
 } from "./task-worktree-lifecycle.js";
+import type {
+  RunnerProviderPermissionGate,
+  RunnerProviderPermissionPolicySnapshot,
+} from "./provider-permission.js";
+import type { RunnerExecutionScopeInput } from "./execution-slots-queue.js";
 
 /** The only two kinds of task that may cross the Runner execution boundary. */
 export const TASK_EXECUTION_KINDS = [
@@ -124,6 +131,8 @@ export type TaskExecutionInput = Readonly<{
   command: unknown;
   args?: readonly unknown[];
   executionScope: unknown;
+  /** Server-issued provider permission material, separate from Queue scope. */
+  providerPermissionEnvelope?: unknown;
   worktree: unknown;
 }>;
 
@@ -158,6 +167,102 @@ export type TaskExecutionBoundaryOptions = Readonly<{
   ownerPolicyResolver?: unknown;
   runnerAvailability?: unknown;
   executionSlotsQueue?: unknown;
+  /** Optional server-decision gate for AI CLI starts. */
+  providerPermissionGate?: unknown;
+  /** Optional host signal that resolves when a fixed provider policy is no longer valid. */
+  providerPermissionRevocationMonitor?: unknown;
+  /** Caller-owned persistence boundary for the provider-permission revoke transition. */
+  providerPermissionStatePort?: unknown;
+}>;
+
+export type TaskExecutionProviderPermissionEnvelope = Readonly<{
+  projectId: string;
+  runnerOwnerUserId: string;
+  providerId: string;
+  adapterId: string;
+  accountId: string;
+  snapshot: unknown;
+  decision?: unknown;
+}>;
+
+/**
+ * Inputs supplied to the Runner-owned current-policy read. The values are
+ * opaque identifiers and the expected policy Version; the implementation
+ * returns a fresh token-free policy Snapshot for the Gate to validate.
+ */
+export type TaskExecutionProviderPermissionCurrentReadRequest = Readonly<{
+  projectId: string;
+  runnerOwnerUserId: string;
+  providerId: string;
+  adapterId: string;
+  accountId: string;
+  policyVersion: Readonly<{
+    projectPermissionVersion: number;
+    runnerOwnerPermissionVersion: number;
+  }>;
+  policyVersionKey: string;
+}>;
+
+/**
+ * Monitor callback used for every current-record read while a Process is
+ * alive. A `false` result means the current Project/provider/account/Version
+ * no longer matches the fixed execution Snapshot.
+ */
+export type TaskExecutionProviderPermissionRevocationWatch = Readonly<{
+  snapshot: RunnerProviderPermissionPolicySnapshot;
+  readCurrent: () => boolean | PromiseLike<boolean>;
+}>;
+
+/**
+ * The production composition must provide both the current-record read and
+ * the revocation wait. Passing only the fixed Snapshot is not a valid Monitor.
+ */
+export type TaskExecutionProviderPermissionRevocationMonitor = Readonly<{
+  readCurrent: (
+    input: TaskExecutionProviderPermissionCurrentReadRequest,
+  ) => unknown | PromiseLike<unknown>;
+  waitForRevocation: (
+    input: TaskExecutionProviderPermissionRevocationWatch,
+  ) => unknown;
+}>;
+
+export type TaskExecutionProviderPermissionStateInput = Readonly<{
+  projectId: string;
+  repositoryId: string;
+  taskId: string;
+  executionId?: string;
+  providerPermissionEnvelope: TaskExecutionProviderPermissionEnvelope;
+  reason: "PROVIDER_PERMISSION_REVOKED";
+  transition: Readonly<{
+    execution: "INVALIDATED";
+    lease: "RELEASED";
+    claim: "RETAINED";
+    reservation: "RETAINED";
+    status: "WAITING";
+    autoResume: false;
+  }>;
+}>;
+
+/**
+ * The port is supplied by the production composition. The Runner only calls
+ * it; it does not create a transaction or persist partial state itself.
+ */
+export type TaskExecutionProviderPermissionStatePort = Readonly<{
+  applyProviderPermissionRevocation?: (
+    input: TaskExecutionProviderPermissionStateInput,
+  ) => unknown | PromiseLike<unknown>;
+  invalidateExecutionForProviderPermissionRevocation?: (
+    input: TaskExecutionProviderPermissionStateInput,
+  ) => unknown | PromiseLike<unknown>;
+  transitionToWaitingForProviderPermissionRevocation?: (
+    input: TaskExecutionProviderPermissionStateInput,
+  ) => unknown | PromiseLike<unknown>;
+}>;
+
+/** Only an atomic caller-owned transaction may promote a revoke to success. */
+export type TaskExecutionProviderPermissionStatePortResult = Readonly<{
+  outcome: "STOP_WAITING";
+  transaction: "COMMITTED";
 }>;
 
 export type TaskExecutionStopSummary = Readonly<{
@@ -179,7 +284,10 @@ export type TaskExecutionResult = Readonly<{
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   stop: TaskExecutionStopSummary | null;
-  reason?: TaskExecutionDisableReason | "process-group-not-contained" | "process-group-stop-failed";
+  reason?:
+    | TaskExecutionDisableReason
+    | "process-group-not-contained"
+    | "process-group-stop-failed";
 }>;
 
 type ParsedTaskInput = Readonly<{
@@ -187,9 +295,18 @@ type ParsedTaskInput = Readonly<{
   kind: TaskExecutionKind;
   command: string;
   args: readonly string[];
-  executionScope: unknown;
+  executionScope: RunnerExecutionScopeInput;
+  legacyExecutionScope: Record<string, unknown>;
+  providerPermissionEnvelope?: unknown;
   repositoryId: string;
   worktree: unknown;
+}>;
+
+type ParsedProviderPermissionEnvelope = Omit<
+  TaskExecutionProviderPermissionEnvelope,
+  "snapshot"
+> & Readonly<{
+  snapshot: RunnerProviderPermissionPolicySnapshot;
 }>;
 
 type PreparedTask = Readonly<{
@@ -197,7 +314,7 @@ type PreparedTask = Readonly<{
   kind: TaskExecutionKind;
   command: string;
   args: readonly string[];
-  executionScope: unknown;
+  executionScope: RunnerExecutionScopeInput;
   isolation: TaskProcessIsolationPolicy;
   egressPolicy: EgressPolicy;
   resourceGate: ResourceLimitGate;
@@ -205,6 +322,10 @@ type PreparedTask = Readonly<{
   osBoundary: TaskExecutionOsBoundary;
   osContext: TaskExecutionOsBoundaryContext;
   executionSlotsQueue: TaskExecutionSlotsQueue;
+  providerPermissionGate?: RunnerProviderPermissionGate;
+  providerPermissionEnvelope?: ParsedProviderPermissionEnvelope;
+  providerPermissionRevocationMonitor?: TaskExecutionProviderPermissionRevocationMonitor;
+  providerPermissionStatePort?: ProviderPermissionStatePort;
 }>;
 
 type Preparation =
@@ -215,11 +336,23 @@ type StopCause = "CANCELED" | "TIMED_OUT" | "INTERRUPTED";
 type StopRequest = Readonly<{
   cause: StopCause;
   graceMs?: number;
+  reason?: "execution-authorization-denied";
+  providerRevocation?: true;
+}>;
+
+type ProviderPermissionRevocationMonitor =
+  TaskExecutionProviderPermissionRevocationMonitor;
+
+type ProviderPermissionStatePort = Readonly<{
+  apply: (
+    input: TaskExecutionProviderPermissionStateInput,
+  ) => unknown | PromiseLike<unknown>;
 }>;
 
 type ActiveTask = {
   readonly taskId: TaskId;
   readonly kind: TaskExecutionKind;
+  readonly task: PreparedTask;
   readonly child: ProcessGroupChild;
   readonly resourceGate: ResourceLimitGate;
   readonly stopOptions: ProcessGroupStopOptions;
@@ -245,6 +378,7 @@ const TASK_INPUT_FIELDS = new Set([
   "command",
   "args",
   "executionScope",
+  "providerPermissionEnvelope",
   "worktree",
 ]);
 
@@ -358,6 +492,72 @@ function readOptional(
   return descriptor.value;
 }
 
+function readProviderPermissionGate(
+  value: unknown,
+): RunnerProviderPermissionGate {
+  if (
+    !isRecord(value) ||
+    typeof value.assertAllowed !== "function" ||
+    typeof value.check !== "function" ||
+    typeof value.assertPolicySnapshotAllowed !== "function" ||
+    typeof value.checkPolicySnapshot !== "function"
+  ) {
+    throw new TypeError("provider-permission-gate-unavailable");
+  }
+  return value as RunnerProviderPermissionGate;
+}
+
+function readProviderPermissionRevocationMonitor(
+  value: unknown,
+): ProviderPermissionRevocationMonitor | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !isRecord(value) ||
+    typeof value.readCurrent !== "function" ||
+    typeof value.waitForRevocation !== "function"
+  ) {
+    throw new TypeError("provider-permission-monitor-unavailable");
+  }
+  return value as ProviderPermissionRevocationMonitor;
+}
+
+function readProviderPermissionStatePort(
+  value: unknown,
+): ProviderPermissionStatePort | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    throw new TypeError("provider-permission-state-port-unavailable");
+  }
+  const methodNames = [
+    "applyProviderPermissionRevocation",
+    "invalidateExecutionForProviderPermissionRevocation",
+    "transitionToWaitingForProviderPermissionRevocation",
+  ] as const;
+  const methodName = methodNames.find(
+    (candidate) => typeof value[candidate] === "function",
+  );
+  if (methodName === undefined) {
+    throw new TypeError("provider-permission-state-port-unavailable");
+  }
+  const method = value[methodName];
+  if (typeof method !== "function") {
+    throw new TypeError("provider-permission-state-port-unavailable");
+  }
+  return {
+    apply: (input) => Reflect.apply(method, value, [input]),
+  };
+}
+
+function isCommittedProviderPermissionStatePortResult(
+  value: unknown,
+): value is TaskExecutionProviderPermissionStatePortResult {
+  return (
+    isRecord(value) &&
+    value.outcome === "STOP_WAITING" &&
+    value.transaction === "COMMITTED"
+  );
+}
+
 function parseTaskKind(value: unknown): TaskExecutionKind {
   if (value === "AI_CLI" || value === "ai-cli") return "AI_CLI";
   if (value === "REPOSITORY_COMMAND" || value === "repository-command") {
@@ -384,6 +584,185 @@ function parseRepositoryIdentity(value: unknown): string {
     throw new TypeError("task-input-invalid");
   }
   return value;
+}
+
+const PROVIDER_PERMISSION_ENVELOPE_FIELDS = new Set([
+  "projectId",
+  "runnerOwnerUserId",
+  "providerId",
+  "adapterId",
+  "accountId",
+  "snapshot",
+  "decision",
+]);
+const PROVIDER_PERMISSION_IDENTIFIER = /^[^\s\u0000-\u001f\u007f\\/]+$/u;
+
+function parseProviderPermissionIdentifier(
+  value: unknown,
+  field: string,
+): string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 512 ||
+    !PROVIDER_PERMISSION_IDENTIFIER.test(value)
+  ) {
+    throw new TypeError(`provider-permission-${field}-invalid`);
+  }
+  if (field === "projectId") return parseProjectId(value);
+  return value;
+}
+
+function readProviderPermissionEnvelopeRecord(
+  value: unknown,
+): Record<string, unknown> {
+  if (!isPlainRecord(value)) {
+    throw new TypeError("provider-permission-envelope-invalid");
+  }
+  let fields: readonly PropertyKey[];
+  try {
+    fields = Reflect.ownKeys(value);
+  } catch {
+    throw new TypeError("provider-permission-envelope-invalid");
+  }
+  for (const field of fields) {
+    if (
+      typeof field !== "string" ||
+      !PROVIDER_PERMISSION_ENVELOPE_FIELDS.has(field)
+    ) {
+      throw new TypeError("provider-permission-envelope-invalid");
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (descriptor === undefined || !("value" in descriptor)) {
+      throw new TypeError("provider-permission-envelope-invalid");
+    }
+  }
+  return value;
+}
+
+function parseProviderPermissionEnvelope(
+  value: unknown,
+): TaskExecutionProviderPermissionEnvelope {
+  const record = readProviderPermissionEnvelopeRecord(value);
+  const projectId = parseProviderPermissionIdentifier(
+    readRequired(record, "projectId"),
+    "projectId",
+  );
+  const runnerOwnerUserId = parseProviderPermissionIdentifier(
+    readRequired(record, "runnerOwnerUserId"),
+    "runnerOwnerUserId",
+  );
+  const providerId = parseProviderPermissionIdentifier(
+    readRequired(record, "providerId"),
+    "providerId",
+  );
+  const adapterId = parseProviderPermissionIdentifier(
+    readRequired(record, "adapterId"),
+    "adapterId",
+  );
+  const accountId = parseProviderPermissionIdentifier(
+    readRequired(record, "accountId"),
+    "accountId",
+  );
+  const snapshot = readRequired(record, "snapshot");
+  const decision = readOptional(record, "decision");
+  return Object.freeze({
+    projectId,
+    runnerOwnerUserId,
+    providerId,
+    adapterId,
+    accountId,
+    snapshot,
+    ...(decision === undefined ? {} : { decision }),
+  });
+}
+
+function hasOwnField(
+  value: Record<string, unknown>,
+  field: string,
+): boolean {
+  return Object.prototype.hasOwnProperty.call(value, field);
+}
+
+function readProviderPermissionMaterial(
+  parsed: ParsedTaskInput,
+): TaskExecutionProviderPermissionEnvelope | undefined {
+  if (parsed.providerPermissionEnvelope !== undefined) {
+    return parseProviderPermissionEnvelope(parsed.providerPermissionEnvelope);
+  }
+
+  const legacyScope = parsed.legacyExecutionScope;
+  // The pre-envelope decision shape is rejected explicitly. A snapshot or
+  // provider identifier left inside Queue scope is not promoted to authority;
+  // the canonical top-level envelope remains mandatory for a real AI start.
+  if (hasOwnField(legacyScope, "providerPermission")) {
+    throw new TypeError("provider-permission-envelope-required");
+  }
+  return undefined;
+}
+
+function assertProviderPermissionMatchesScope(
+  envelope: TaskExecutionProviderPermissionEnvelope,
+  scope: RunnerExecutionScopeInput,
+): void {
+  if (envelope.projectId !== scope.projectId) {
+    throw new TypeError("provider-permission-project-mismatch");
+  }
+}
+
+function providerPermissionGateInput(
+  envelope: TaskExecutionProviderPermissionEnvelope,
+): Readonly<{
+  snapshot: unknown;
+  projectId: string;
+  runnerOwnerUserId: string;
+  providerId: string;
+  adapterId: string;
+  accountId: string;
+}> {
+  return Object.freeze({
+    snapshot: envelope.snapshot,
+    projectId: envelope.projectId,
+    runnerOwnerUserId: envelope.runnerOwnerUserId,
+    providerId: envelope.providerId,
+    adapterId: envelope.adapterId,
+    accountId: envelope.accountId,
+  });
+}
+
+function providerPermissionCurrentReadRequest(
+  envelope: ParsedProviderPermissionEnvelope,
+): TaskExecutionProviderPermissionCurrentReadRequest {
+  return Object.freeze({
+    projectId: envelope.projectId,
+    runnerOwnerUserId: envelope.runnerOwnerUserId,
+    providerId: envelope.providerId,
+    adapterId: envelope.adapterId,
+    accountId: envelope.accountId,
+    policyVersion: envelope.snapshot.policyVersion,
+    policyVersionKey: envelope.snapshot.policyVersionKey,
+  });
+}
+
+function providerPermissionSnapshotsMatch(
+  expected: RunnerProviderPermissionPolicySnapshot,
+  current: RunnerProviderPermissionPolicySnapshot,
+): boolean {
+  return (
+    expected.projectId === current.projectId &&
+    expected.runnerOwnerUserId === current.runnerOwnerUserId &&
+    expected.providerId === current.providerId &&
+    expected.adapterId === current.adapterId &&
+    expected.accountId === current.accountId &&
+    expected.projectProviderPermissionId === current.projectProviderPermissionId &&
+    expected.runnerProviderAccountPermissionId ===
+      current.runnerProviderAccountPermissionId &&
+    expected.policyVersion.projectPermissionVersion ===
+      current.policyVersion.projectPermissionVersion &&
+    expected.policyVersion.runnerOwnerPermissionVersion ===
+      current.policyVersion.runnerOwnerPermissionVersion &&
+    expected.policyVersionKey === current.policyVersionKey
+  );
 }
 
 function parseCommand(value: unknown): string {
@@ -431,21 +810,124 @@ function assertExecutionScopeIdentity(
   }
 }
 
+const EXECUTION_SCOPE_RECORD_FIELDS = new Set([
+  "projectId",
+  "repositoryId",
+  "taskId",
+  "executionId",
+]);
+
+function normalizeExecutionScope(
+  taskId: TaskId,
+  value: Record<string, unknown>,
+): Readonly<{
+  scope: RunnerExecutionScopeInput;
+  repositoryId: string;
+}> {
+  const projectId = parseProjectId(readRequired(value, "projectId"));
+  const repositoryId = parseRepositoryIdentity(
+    readRequired(value, "repositoryId"),
+  );
+  const scopeTaskId = parseTaskIdentity(readRequired(value, "taskId"));
+  if (scopeTaskId !== taskId) throw new TypeError("task-input-invalid");
+
+  const executionIdValue = readOptional(value, "executionId");
+  const executionId =
+    executionIdValue === undefined
+      ? undefined
+      : parseExecutionId(executionIdValue);
+
+  const recordValue = readOptional(value, "record");
+  const normalizedRecord: Record<string, unknown> = {
+    projectId,
+    repositoryId,
+    taskId,
+    ...(executionId === undefined ? {} : { executionId }),
+  };
+  if (recordValue !== undefined) {
+    if (!isPlainRecord(recordValue)) {
+      throw new TypeError("task-input-invalid");
+    }
+    for (const field of Reflect.ownKeys(recordValue)) {
+      if (
+        typeof field !== "string" ||
+        !EXECUTION_SCOPE_RECORD_FIELDS.has(field)
+      ) {
+        throw new TypeError("task-input-invalid");
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(recordValue, field);
+      if (descriptor === undefined || !("value" in descriptor)) {
+        throw new TypeError("task-input-invalid");
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(recordValue, "projectId")) {
+      if (parseProjectId(readRequired(recordValue, "projectId")) !== projectId) {
+        throw new TypeError("task-input-invalid");
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(recordValue, "repositoryId")) {
+      if (
+        parseRepositoryIdentity(readRequired(recordValue, "repositoryId")) !==
+        repositoryId
+      ) {
+        throw new TypeError("task-input-invalid");
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(recordValue, "taskId")) {
+      if (parseTaskIdentity(readRequired(recordValue, "taskId")) !== taskId) {
+        throw new TypeError("task-input-invalid");
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(recordValue, "executionId")) {
+      const recordExecutionId = parseExecutionId(
+        readRequired(recordValue, "executionId"),
+      );
+      if (recordExecutionId !== executionId) {
+        throw new TypeError("task-input-invalid");
+      }
+    }
+  }
+
+  return {
+    scope: Object.freeze({
+      projectId,
+      repositoryId,
+      taskId,
+      ...(executionId === undefined ? {} : { executionId }),
+      record: Object.freeze(normalizedRecord),
+    }),
+    repositoryId,
+  };
+}
+
 function parseTaskInput(value: unknown): ParsedTaskInput {
   const record = readInputRecord(value);
   const taskId = parseTaskIdentity(readRequired(record, "taskId"));
-  const executionScope = readRequired(record, "executionScope");
-  assertExecutionScopeIdentity(taskId, executionScope);
-  const repositoryId = parseRepositoryIdentity(
-    readRequired(executionScope, "repositoryId"),
+  const rawExecutionScope = readRequired(record, "executionScope");
+  assertExecutionScopeIdentity(taskId, rawExecutionScope);
+  const normalizedExecutionScope = normalizeExecutionScope(
+    taskId,
+    rawExecutionScope,
   );
+  const kind = parseTaskKind(readRequired(record, "kind"));
+  const providerPermissionEnvelope = readOptional(
+    record,
+    "providerPermissionEnvelope",
+  );
+  if (kind === "REPOSITORY_COMMAND" && providerPermissionEnvelope !== undefined) {
+    throw new TypeError("task-input-invalid");
+  }
   return Object.freeze({
     taskId,
-    kind: parseTaskKind(readRequired(record, "kind")),
+    kind,
     command: parseCommand(readRequired(record, "command")),
     args: parseArguments(readOptional(record, "args")),
-    executionScope,
-    repositoryId,
+    executionScope: normalizedExecutionScope.scope,
+    legacyExecutionScope: rawExecutionScope,
+    ...(providerPermissionEnvelope === undefined
+      ? {}
+      : { providerPermissionEnvelope }),
+    repositoryId: normalizedExecutionScope.repositoryId,
     worktree: readRequired(record, "worktree"),
   });
 }
@@ -473,7 +955,10 @@ function makeStartedResult(
   status: Extract<TaskExecutionStatus, "COMPLETED" | "FAILED" | "TIMED_OUT" | "CANCELED" | "INTERRUPTED" | "RELEASE_BLOCKER">,
   timedOut: boolean,
   stop: ProcessGroupStopResult | null,
-  reason?: "process-group-not-contained" | "process-group-stop-failed",
+  reason?:
+    | "execution-authorization-denied"
+    | "process-group-not-contained"
+    | "process-group-stop-failed",
 ): TaskExecutionResult {
   return Object.freeze({
     taskId: active.taskId,
@@ -752,6 +1237,9 @@ export class TaskExecutionBoundary {
   private readonly ownerPolicyResolver: unknown;
   private readonly runnerAvailability: unknown;
   private readonly executionSlotsQueue: unknown;
+  private readonly providerPermissionGate: unknown;
+  private readonly providerPermissionRevocationMonitor: unknown;
+  private readonly providerPermissionStatePort: unknown;
   private readonly activeTasks = new Map<string, ActiveTask>();
   private readonly pendingTasks = new Map<string, PendingTask>();
 
@@ -763,6 +1251,10 @@ export class TaskExecutionBoundary {
       this.ownerPolicyResolver = options.ownerPolicyResolver;
       this.runnerAvailability = options.runnerAvailability;
       this.executionSlotsQueue = options.executionSlotsQueue;
+      this.providerPermissionGate = options.providerPermissionGate;
+      this.providerPermissionRevocationMonitor =
+        options.providerPermissionRevocationMonitor;
+      this.providerPermissionStatePort = options.providerPermissionStatePort;
     } else {
       this.resourceGate = undefined;
       this.osBoundary = undefined;
@@ -770,6 +1262,9 @@ export class TaskExecutionBoundary {
       this.ownerPolicyResolver = undefined;
       this.runnerAvailability = undefined;
       this.executionSlotsQueue = undefined;
+      this.providerPermissionGate = undefined;
+      this.providerPermissionRevocationMonitor = undefined;
+      this.providerPermissionStatePort = undefined;
     }
   }
 
@@ -781,6 +1276,17 @@ export class TaskExecutionBoundary {
     const { task } = preparation;
     if (this.activeTasks.has(task.taskId) || this.pendingTasks.has(task.taskId)) {
       return makeDisabledResult(task.taskId, task.kind, "task-already-running");
+    }
+
+    if (
+      task.providerPermissionEnvelope !== undefined &&
+      !(await this.isCurrentProviderPermissionAllowed(task))
+    ) {
+      return makeDisabledResult(
+        task.taskId,
+        task.kind,
+        "execution-authorization-denied",
+      );
     }
 
     const pending: PendingTask = { canceled: false };
@@ -867,9 +1373,86 @@ export class TaskExecutionBoundary {
     return makeDisabledResult(taskId, undefined, "task-not-running");
   }
 
+  /**
+   * Stop an active AI CLI when the fixed provider permission snapshot is
+   * revoked or no longer matches the current record. The caller-owned State
+   * Port records the invalidation and Lease release after the process group is
+   * safely stopped.
+   */
+  async stopTaskForProviderPermissionRevocation(
+    taskIdInput: unknown,
+    graceMs?: number,
+  ): Promise<TaskExecutionResult> {
+    let taskId: TaskId;
+    try {
+      taskId = parseTaskIdentity(taskIdInput);
+    } catch {
+      return makeDisabledResult(undefined, undefined, "task-input-invalid");
+    }
+    if (
+      graceMs !== undefined &&
+      (!Number.isFinite(graceMs) || graceMs < 0)
+    ) {
+      return makeDisabledResult(taskId, undefined, "task-input-invalid");
+    }
+
+    const active = this.activeTasks.get(taskId);
+    if (active !== undefined && active.kind === "AI_CLI") {
+      active.requestStop(
+        Object.freeze({
+          cause: "INTERRUPTED" as const,
+          ...(graceMs === undefined ? {} : { graceMs }),
+          reason: "execution-authorization-denied" as const,
+          providerRevocation: true as const,
+        }),
+      );
+      return active.completion;
+    }
+    return makeDisabledResult(taskId, undefined, "task-not-running");
+  }
+
+  /** Naming alias for callers that receive a provider permission signal. */
+  handleProviderPermissionRevocation(
+    taskIdInput: unknown,
+    graceMs?: number,
+  ): Promise<TaskExecutionResult> {
+    return this.stopTaskForProviderPermissionRevocation(taskIdInput, graceMs);
+  }
+
   /** Return only opaque active Task identities for host diagnostics. */
   activeTaskIds(): readonly string[] {
     return Object.freeze([...this.activeTasks.keys()]);
+  }
+
+  private async isCurrentProviderPermissionAllowed(
+    task: PreparedTask,
+  ): Promise<boolean> {
+    const envelope = task.providerPermissionEnvelope;
+    const monitor = task.providerPermissionRevocationMonitor;
+    const gate = task.providerPermissionGate;
+    if (envelope === undefined || monitor === undefined || gate === undefined) {
+      return false;
+    }
+
+    try {
+      const current = await monitor.readCurrent(
+        providerPermissionCurrentReadRequest(envelope),
+      );
+      const decision = gate.checkPolicySnapshot({
+        snapshot: current,
+        projectId: envelope.projectId,
+        runnerOwnerUserId: envelope.runnerOwnerUserId,
+        providerId: envelope.providerId,
+        adapterId: envelope.adapterId,
+        accountId: envelope.accountId,
+      });
+      return (
+        decision.outcome === "ALLOWED" &&
+        providerPermissionSnapshotsMatch(envelope.snapshot, decision.snapshot)
+      );
+    } catch {
+      return false;
+    }
   }
 
   private prepare(input: unknown): Preparation {
@@ -878,6 +1461,55 @@ export class TaskExecutionBoundary {
       parsed = parseTaskInput(input);
     } catch {
       return { ready: false, result: makeDisabledResult(undefined, undefined, "task-input-invalid") };
+    }
+
+    let providerPermissionEnvelope: ParsedProviderPermissionEnvelope | undefined;
+    let providerPermissionGate: RunnerProviderPermissionGate | undefined;
+    let providerPermissionRevocationMonitor: ProviderPermissionRevocationMonitor | undefined;
+    let providerPermissionStatePort: ProviderPermissionStatePort | undefined;
+    if (parsed.kind === "AI_CLI") {
+      try {
+        const envelope = readProviderPermissionMaterial(parsed);
+        if (envelope !== undefined) {
+          assertProviderPermissionMatchesScope(
+            envelope,
+            parsed.executionScope,
+          );
+          const gate: RunnerProviderPermissionGate = readProviderPermissionGate(
+            this.providerPermissionGate,
+          );
+          providerPermissionGate = gate;
+          const policyDecision = gate.checkPolicySnapshot(
+            providerPermissionGateInput(envelope),
+          );
+          if (policyDecision.outcome !== "ALLOWED") {
+            throw new TypeError("provider-permission-policy-denied");
+          }
+          providerPermissionEnvelope = Object.freeze({
+            ...envelope,
+            snapshot: policyDecision.snapshot,
+          });
+          if (providerPermissionEnvelope.decision !== undefined) {
+            gate.assertAllowed({
+              decision: providerPermissionEnvelope.decision,
+              projectId: providerPermissionEnvelope.projectId,
+              runnerOwnerUserId: providerPermissionEnvelope.runnerOwnerUserId,
+              providerId: providerPermissionEnvelope.providerId,
+              adapterId: providerPermissionEnvelope.adapterId,
+              accountId: providerPermissionEnvelope.accountId,
+            });
+          }
+        }
+      } catch {
+        return {
+          ready: false,
+          result: makeDisabledResult(
+            parsed.taskId,
+            parsed.kind,
+            "execution-authorization-denied",
+          ),
+        };
+      }
     }
 
     try {
@@ -905,6 +1537,39 @@ export class TaskExecutionBoundary {
           "process-group-stop-boundary-unavailable",
         ),
       };
+    }
+
+    if (parsed.kind === "AI_CLI") {
+      try {
+        if (providerPermissionEnvelope === undefined) {
+          throw new TypeError("provider-permission-snapshot-required");
+        }
+        providerPermissionGate ??= readProviderPermissionGate(
+          this.providerPermissionGate,
+        );
+        providerPermissionRevocationMonitor =
+          readProviderPermissionRevocationMonitor(
+            this.providerPermissionRevocationMonitor,
+          );
+        if (providerPermissionRevocationMonitor === undefined) {
+          throw new TypeError("provider-permission-monitor-unavailable");
+        }
+        providerPermissionStatePort = readProviderPermissionStatePort(
+          this.providerPermissionStatePort,
+        );
+        if (providerPermissionStatePort === undefined) {
+          throw new TypeError("provider-permission-state-port-unavailable");
+        }
+      } catch {
+        return {
+          ready: false,
+          result: makeDisabledResult(
+            parsed.taskId,
+            parsed.kind,
+            "execution-authorization-denied",
+          ),
+        };
+      }
     }
 
     const availability = readRunnerAvailability(this.runnerAvailability);
@@ -1110,6 +1775,18 @@ export class TaskExecutionBoundary {
         osContext,
         executionScope: parsed.executionScope,
         executionSlotsQueue: this.executionSlotsQueue,
+        ...(providerPermissionGate === undefined
+          ? {}
+          : { providerPermissionGate }),
+        ...(providerPermissionEnvelope === undefined
+          ? {}
+          : { providerPermissionEnvelope }),
+        ...(providerPermissionRevocationMonitor === undefined
+          ? {}
+          : { providerPermissionRevocationMonitor }),
+        ...(providerPermissionStatePort === undefined
+          ? {}
+          : { providerPermissionStatePort }),
       },
     };
   }
@@ -1129,6 +1806,42 @@ export class TaskExecutionBoundary {
         task.kind,
         "runner-receipt-disabled",
       );
+    }
+
+    let providerPermissionRevocation: Promise<StopRequest> | undefined;
+    if (
+      task.providerPermissionEnvelope !== undefined &&
+      task.providerPermissionRevocationMonitor !== undefined
+    ) {
+      try {
+        providerPermissionRevocation = Promise.resolve(
+          task.providerPermissionRevocationMonitor.waitForRevocation(
+            Object.freeze({
+              snapshot: task.providerPermissionEnvelope.snapshot,
+              readCurrent: () => this.isCurrentProviderPermissionAllowed(task),
+            }),
+          ),
+        ).then(
+          () =>
+            Object.freeze({
+              cause: "INTERRUPTED" as const,
+              reason: "execution-authorization-denied" as const,
+              providerRevocation: true as const,
+            }),
+          () =>
+            Object.freeze({
+              cause: "INTERRUPTED" as const,
+              reason: "execution-authorization-denied" as const,
+              providerRevocation: true as const,
+            }),
+        );
+      } catch {
+        return makeDisabledResult(
+          task.taskId,
+          task.kind,
+          "execution-authorization-denied",
+        );
+      }
     }
 
     let child: ProcessGroupChild;
@@ -1157,6 +1870,7 @@ export class TaskExecutionBoundary {
     const active: ActiveTask = {
       taskId: task.taskId,
       kind: task.kind,
+      task,
       child,
       resourceGate: task.resourceGate,
       stopOptions: Object.freeze({ stopCapability: task.stopCapability }),
@@ -1167,7 +1881,11 @@ export class TaskExecutionBoundary {
         "process-start-rejected",
       )),
     };
-    const completion = this.finishActiveTask(active, stopRequest);
+    const completion = this.finishActiveTask(
+      active,
+      stopRequest,
+      providerPermissionRevocation,
+    );
     active.completion = completion;
     this.activeTasks.set(task.taskId, active);
     return completion;
@@ -1176,6 +1894,7 @@ export class TaskExecutionBoundary {
   private async finishActiveTask(
     active: ActiveTask,
     stopRequest: Promise<StopRequest>,
+    providerPermissionRevocation?: Promise<StopRequest>,
   ): Promise<TaskExecutionResult> {
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1186,7 +1905,15 @@ export class TaskExecutionBoundary {
         timeoutTimer = setTimeout(() => resolveResult({ type: "stop", cause: "TIMED_OUT" }), active.resourceGate.policy.executionTimeoutMs);
       });
       const cancel = stopRequest.then((request) => ({ type: "stop" as const, request }));
-      const event = await Promise.race([completion, timeout, cancel]);
+      const providerRevocation = providerPermissionRevocation?.then((request) => ({
+        type: "stop" as const,
+        request,
+      }));
+      const event = await Promise.race(
+        providerRevocation === undefined
+          ? [completion, timeout, cancel]
+          : [completion, timeout, cancel, providerRevocation],
+      );
       if (event.type === "completed") {
         return await this.finishNaturalTask(active);
       }
@@ -1218,11 +1945,28 @@ export class TaskExecutionBoundary {
           "process-group-stop-failed",
         );
       }
+      if (
+        "request" in event &&
+        event.request.providerRevocation === true
+      ) {
+        const stateTransitioned =
+          await this.persistProviderPermissionRevocation(active);
+        if (!stateTransitioned) {
+          return makeStartedResult(
+            active,
+            "RELEASE_BLOCKER",
+            false,
+            stop,
+            "execution-authorization-denied",
+          );
+        }
+      }
       return makeStartedResult(
         active,
         cause,
         cause === "TIMED_OUT",
         stop,
+        "request" in event ? event.request.reason : undefined,
       );
     } catch {
       return makeStartedResult(
@@ -1237,6 +1981,38 @@ export class TaskExecutionBoundary {
       if (this.activeTasks.get(active.taskId) === active) {
         this.activeTasks.delete(active.taskId);
       }
+    }
+  }
+
+  private async persistProviderPermissionRevocation(
+    active: ActiveTask,
+  ): Promise<boolean> {
+    const statePort = active.task.providerPermissionStatePort;
+    const envelope = active.task.providerPermissionEnvelope;
+    if (statePort === undefined || envelope === undefined) return false;
+
+    const executionId = active.task.executionScope.executionId;
+    const input: TaskExecutionProviderPermissionStateInput = Object.freeze({
+      projectId: String(active.task.executionScope.projectId),
+      repositoryId: String(active.task.executionScope.repositoryId),
+      taskId: String(active.task.taskId),
+      ...(executionId === undefined ? {} : { executionId: String(executionId) }),
+      providerPermissionEnvelope: envelope,
+      reason: "PROVIDER_PERMISSION_REVOKED" as const,
+      transition: Object.freeze({
+        execution: "INVALIDATED" as const,
+        lease: "RELEASED" as const,
+        claim: "RETAINED" as const,
+        reservation: "RETAINED" as const,
+        status: "WAITING" as const,
+        autoResume: false as const,
+      }),
+    });
+    try {
+      const outcome = await statePort.apply(input);
+      return isCommittedProviderPermissionStatePortResult(outcome);
+    } catch {
+      return false;
     }
   }
 
