@@ -73,6 +73,10 @@ CIではsetup-nodeが用意した固定Versionのruntimeを使い、unsigned Bun
 
 Code Signing Private Keyやnotarization credential本体をRepository、workflow YAML、Artifactへ渡しません。署名はnested Node binary / Keychain bridge / Runner Hostを内側から行い、App BundleをDeveloper ID Applicationで署名した後、`notarytool --keychain-profile`でnotarization、`stapler`でticket添付・検証を行います。
 
+Hardened RuntimeではJIT実行が既定で制限されるため、Bundle内のNode executableだけに`com.apple.security.cs.allow-jit`を付与します。Runner HostとKeychain bridgeにはJITやUnsigned Executable MemoryなどのRuntime例外を付与しません。Distribution検証では固定Node Version確認に加えてHot loopのJavaScript Smoke Testも実行し、署名済みNodeがHardened Runtime下で実行できることを確認します。
+
+LaunchAgentが実行する`bin/awop-runner`は独立したshell wrapperではなく、`AWOP Runner.app/Contents/MacOS/awop-runner`へのsymlinkです。Distribution検証ではsymlinkのcanonical targetが署名対象のRunner Hostそのものと一致することを確認します。
+
 正式成果物は次の形です。
 
 ```text
