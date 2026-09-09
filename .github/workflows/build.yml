@@ -62,6 +62,13 @@ jobs:
 
           runner_version="$(node -p "require('./package.json').version")"
           distribution="$release_root/awop-runner-$runner_version"
+          unsigned_zip="$release_root/awop-runner-$runner_version-darwin-arm64-unsigned.zip"
           npm run release:verify -- --distribution "$distribution"
-          test -f "$release_root/awop-runner-$runner_version-darwin-arm64-unsigned.zip"
-          test -f "$release_root/awop-runner-$runner_version-darwin-arm64-unsigned.zip.sha256"
+          test -f "$unsigned_zip"
+          test -f "$unsigned_zip.sha256"
+
+          extracted="$sandbox/extracted"
+          mkdir -p "$extracted"
+          /usr/bin/ditto -x -k "$unsigned_zip" "$extracted"
+          npm run release:verify -- \
+            --distribution "$extracted/awop-runner-$runner_version"
