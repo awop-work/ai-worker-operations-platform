@@ -4,7 +4,7 @@ import {
   type EligibilityInputVersion,
   type TaskReceiptEligibility,
 } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
-import type { RunnerSessionId } from "@/src/awop-protocol/runner-transport-contract.ts";
+import type { RunnerSessionId } from "@/src/awop-protocol/runner-transport-contract";
 import {
   parseExecutionId,
   parseProjectId,
