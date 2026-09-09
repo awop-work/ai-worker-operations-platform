@@ -119,7 +119,8 @@ Phase 2では既存の多数のImportを一度に書き換えず、次の旧Path
 - `src/shared/contracts.ts`
 - `src/shared/internal-api-contract.ts`
 - `src/shared/runner-protocol-contract.ts`
-- `src/local-runner/pairing-client.ts`
+
+Pairing契約は互換shimを残さず、Runner CLIとControl Planeの双方が`src/awop-protocol/pairing-client.ts`を定義元として直接参照する。
 
 新しい通信契約の定義は`src/awop-protocol`へ置き、互換shim側に新しい型やBusiness Logicを追加しない。Phase 3でRunnerを物理分離するときは、Runner側の旧importを公開Protocol Package参照へ置換し、Runner Repositoryへ不要なshimを持ち込まない。
 
@@ -252,7 +253,7 @@ RunnerはユーザーPCに残るため、次を必須とする。
 
 通信契約の定義元をRepository内`src/awop-protocol` Packageへ移し、Protocol単体Build / TypecheckとArchitecture Guardを追加した。共通Envelope、Internal API、Runner登録 / Availability、Pairing、Runner Session DTO、Map Change Set Draft DTOをProtocol側へ抽出した。
 
-Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。既存Pathの互換shimは定義元を持たず、Phase 3の物理分割時にRunner側importを公開Protocol Packageへ切り替えながら削除する。
+Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。Pairing契約は旧Runner shimを削除してApplicationからProtocolを直接参照する。その他の既存Pathの互換shimは定義元を持たず、Phase 3の物理分割時にRunner側importを公開Protocol Packageへ切り替えながら削除する。
 
 ### Phase 3: Runner分離
 
