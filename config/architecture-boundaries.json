@@ -4,7 +4,9 @@
     {
       "name": "awop-protocol",
       "roots": ["src/awop-protocol"],
-      "mayImport": ["awop-protocol"]
+      "mayImport": ["awop-protocol"],
+      "packageRoot": "src/awop-protocol",
+      "packageManifest": "src/awop-protocol/package.json"
     },
     {
       "name": "server-runtime-bridge",
@@ -35,7 +37,9 @@
     {
       "name": "runner",
       "roots": ["src/local-runner"],
-      "mayImport": ["runner", "awop-protocol"]
+      "mayImport": ["runner", "awop-protocol"],
+      "packageRoot": "src/local-runner",
+      "packageManifest": "src/local-runner/package.json"
     },
     {
       "name": "shared",
