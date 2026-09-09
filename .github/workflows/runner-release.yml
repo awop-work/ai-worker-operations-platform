@@ -33,6 +33,13 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      - name: Verify release host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "arm64"
+          test "$(/usr/bin/sw_vers -productVersion | cut -d. -f1)" = "26"
+
       - name: Install dependencies
         run: npm ci
 
@@ -100,12 +107,25 @@ jobs:
             --distribution "$RUNNER_TEMP/awop-runner-release/output/awop-runner-${{ inputs.version }}" \
             --require-signed
 
-      - name: Verify release checksum
+      - name: Verify signed release archive
         shell: bash
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/awop-runner-release/final"
+
+          final="$RUNNER_TEMP/awop-runner-release/final"
+          zip="$final/awop-runner-${{ inputs.version }}-darwin-arm64.zip"
+          cd "$final"
           shasum -a 256 -c "awop-runner-${{ inputs.version }}-darwin-arm64.zip.sha256"
+
+          extracted="$RUNNER_TEMP/awop-runner-release/extracted-final"
+          rm -rf "$extracted"
+          mkdir -p "$extracted"
+          /usr/bin/ditto -x -k "$zip" "$extracted"
+
+          cd "$RUNNER_TEMP/awop-runner-release/awop-runner"
+          npm run release:verify -- \
+            --distribution "$extracted/awop-runner-${{ inputs.version }}" \
+            --require-signed
 
       - name: Upload release handoff artifact
         uses: actions/upload-artifact@v4
