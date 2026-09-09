@@ -108,6 +108,8 @@ shared                -> shared, awop-protocol
 
 `awop-protocol`からWeb Entry、Control Plane、Runner、`shared`へのImportは禁止する。Runnerから`shared`、Control Plane、Web EntryへのImportも禁止する。ProtocolにDB Client、Prisma、File System、Keychain、Process起動、AI CLI実行などのApplication / Runtime責務を入れない。
 
+Package境界として指定した`awop-protocol`と`runner`では、Repository root alias、Package root外への相対Import、Package Manifestに未宣言のbare DependencyもArchitecture Checkで拒否する。monorepoのhoistやroot設定に偶然依存するSourceを物理Repositoryへ持ち出さないための検査である。
+
 `src/auth/server-bootstrap.ts`はControl Plane内部のProcess Composition Moduleとして扱う。`src/auth/server-runtime-owner.ts`などのControl Plane実装から実行時に利用されるため、独立Componentにはしない。一方、`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得するFramework Bridgeであり、`server-runtime-bridge`境界として分離する。
 
 Control PlaneからWeb EntryへのRuntime Importは許可しない。`server-bootstrap.ts`が現在Web Routeから参照しているのはRoute Dependencyの型だけであり、この型依存だけをファイル単位の一時Seamとして列挙する。将来`awop-web`を分離する前にRoute implementationから契約を抽出する。
@@ -125,6 +127,8 @@ Phase 3ではWeb Entry、Control Plane、Local Runnerを含むconsumerのProtoco
 ### 3.2 Runner workspace境界
 
 `src/local-runner`は`@awop/runner`として独立した`package.json`と`tsconfig.json`を持つ。Runner内部のModule参照は相対`.js` specifier、Cross-boundary参照は`@awop/protocol/*`に限定する。Repository rootの`@/src/...` alias、`src/shared`、Next.js、React、PrismaをRunner Packageへ持ち込まない。
+
+Runner Package内の相対Importは`src/local-runner`から外へ出してはならず、bare packageをImportする場合は`src/local-runner/package.json`へDependencyを明示する。`@awop/runner`自身のBuild ScriptもPackage内のTypeScript Compileとnative buildだけで完結し、Repository rootのBuild Toolを呼び出さない。
 
 Runner固有のRuntime ConfigurationとLog RedactionはRunner Packageが所有する。Operation IdentityとHealth DTOは通信契約であるためProtocol Packageが所有する。この分類により、Runnerを物理移動してもControl Plane / shared Sourceをコピーする必要がない。
 
