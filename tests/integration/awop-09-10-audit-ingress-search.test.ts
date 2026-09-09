@@ -27,7 +27,7 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import {
   parseProjectId,
   type ProjectId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import { parseProjectOperation } from "@/src/control-server/authorization/role-permissions-contract.js";
 
 type PersistedRow = Record<string, unknown>;

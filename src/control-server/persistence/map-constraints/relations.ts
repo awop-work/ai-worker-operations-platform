@@ -1,7 +1,7 @@
 import {
   parseTaskId,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_EVIDENCE_NOT_AUTHORIZATION_CODE,

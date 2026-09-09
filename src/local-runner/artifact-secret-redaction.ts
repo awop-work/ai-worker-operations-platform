@@ -13,7 +13,7 @@ import {
 import {
   parseArtifactId,
   type ArtifactId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 export const ARTIFACT_SECRET_REDACTION_ERROR_CODES = [
   "ARTIFACT_SECRET_REDACTION_INPUT_INVALID",

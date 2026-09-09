@@ -10,7 +10,7 @@ import {
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
-import { parseTaskId, type ProjectId, type TaskId } from "@/src/awop-protocol/contracts";
+import { parseTaskId, type ProjectId, type TaskId } from "@awop/protocol/contracts";
 import {
   QUEUE_ENTRY_STATUSES,
   QueueValidationError,

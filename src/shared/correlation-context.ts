@@ -5,7 +5,7 @@ import {
   type ExecutionId,
   type OperationId,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 /**
  * Correlation is a scalar tracing context, not an authorization context.

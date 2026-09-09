@@ -31,7 +31,7 @@ import type {
   MembershipCreateInput,
   MembershipRecord,
 } from "@/src/control-server/persistence/membership-repository.js";
-import { parseProjectId } from "@/src/awop-protocol/contracts";
+import { parseProjectId } from "@awop/protocol/contracts";
 import {
   createInviteAcceptanceInputParser,
 } from "./invite-acceptance-input.js";

@@ -10,7 +10,7 @@ import {
   ArtifactSecretRedactionError,
 } from "@/src/local-runner/artifact-secret-redaction.js";
 import type { RunnerExecutionScopeInput } from "@/src/local-runner/execution-slots-queue.js";
-import { parseArtifactId } from "@/src/awop-protocol/contracts";
+import { parseArtifactId } from "@awop/protocol/contracts";
 
 const SCOPE: RunnerExecutionScopeInput = {
   projectId: "project-secret-redaction-unit",

@@ -3,7 +3,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   MAP_CHANGE_SET_DRAFT_APPLY_STATUS,
   MAP_CHANGE_SET_DRAFT_EVIDENCE_KIND,

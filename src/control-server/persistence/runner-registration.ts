@@ -10,11 +10,11 @@ import {
   PairingExchangeError,
 } from "@/src/control-server/pairing-exchange.js";
 import type { PairingCodeRecord } from "@/src/control-server/persistence/pairing-code-store.js";
-import type { RunnerRegistration } from "@/src/awop-protocol/runner-protocol-contract";
+import type { RunnerRegistration } from "@awop/protocol/runner-protocol-contract";
 import {
   parseCanonicalControlServerOrigin,
   type PairingClientRequest,
-} from "@/src/awop-protocol/pairing-client";
+} from "@awop/protocol/pairing-client";
 
 export const RUNNER_PLATFORM_MACOS = "MACOS" as const;
 export const RUNNER_REGISTRATION_STATUS = "PAUSED" as const;

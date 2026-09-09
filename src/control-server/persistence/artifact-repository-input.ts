@@ -12,7 +12,7 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import { projectScopeWhere } from "./project-context.js";
 import type {
   ArtifactCreateInput,

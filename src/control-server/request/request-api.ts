@@ -36,7 +36,7 @@ import {
   parseRestoreGeneration,
   type PayloadDigest,
   type RestoreGeneration,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 export const REQUEST_API_INPUT_INVALID_CODE =
   "REQUEST_API_INPUT_INVALID" as const;

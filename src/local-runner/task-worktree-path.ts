@@ -22,7 +22,7 @@ import {
   type TaskWorktreeLifecycleErrorCode,
 } from "./task-worktree-lifecycle.js";
 import type { GitCommandRunner } from "./repository-identity.js";
-import { parseTaskId } from "@/src/awop-protocol/contracts";
+import { parseTaskId } from "@awop/protocol/contracts";
 
 export const MAX_PATH_LENGTH = 16_384;
 

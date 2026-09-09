@@ -3,7 +3,7 @@ import type {
   ParsedRotation,
 } from "./credential-validation.js";
 import type { CredentialRotationPhase } from "./credential-lifecycle.js";
-import type { RestoreGeneration } from "@/src/awop-protocol/contracts";
+import type { RestoreGeneration } from "@awop/protocol/contracts";
 
 export type PendingCredentialRotationOperation =
   | "ABORT"

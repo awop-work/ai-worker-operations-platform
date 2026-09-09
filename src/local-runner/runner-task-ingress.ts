@@ -10,8 +10,8 @@ import {
   type RestoreGeneration,
   type RunnerId,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+} from "@awop/protocol/contracts";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 import type { CheckpointInput } from "./checkpoint.js";
 import {
   RunnerHeartbeatLease,

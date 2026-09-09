@@ -10,14 +10,12 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "npm run build:protocol && npm run build:web && npm run build:repository",
-    "build:protocol": "npm run build:import-alias-tool && tsc -p tsconfig.awop-protocol.json && npm run rewrite:imports -- --root-dir src/awop-protocol --out-dir dist/awop-protocol",
+    "build": "npm run build:web && npm run build:repository",
+    "build:protocol": "npm --workspace @awop/protocol run build",
     "build:web": "npm run db:generate && next build",
     "build:import-alias-tool": "tsc -p tsconfig.import-alias-tool.json && node dist/import-alias-tool/scripts/quality/rewrite-import-aliases.js --root-dir . --out-dir dist/import-alias-tool",
     "rewrite:imports": "node dist/import-alias-tool/scripts/quality/rewrite-import-aliases.js",
-    "build:runner:native": "if [ \"$(uname -s)\" = \"Darwin\" ]; then command -v swiftc >/dev/null 2>&1 || exit 1; mkdir -p dist/local-runner/native /private/tmp/awop-swift-module-cache; swiftc -module-cache-path /private/tmp/awop-swift-module-cache -O -framework Security -o dist/local-runner/native/keychain-bridge src/local-runner/native/keychain-bridge.swift; fi",
-    "build:runner:compiled": "tsc -p tsconfig.runner.json && npm run rewrite:imports -- --root-dir src --out-dir dist --include awop-protocol --include local-runner --include shared && npm run build:runner:native",
-    "build:runner": "npm run build:import-alias-tool && npm run build:runner:compiled",
+    "build:runner": "npm run build:protocol && npm --workspace @awop/runner run build",
     "build:repository-agents:compiled": "tsc -p tsconfig.repository-agents.json && npm run rewrite:imports -- --root-dir . --out-dir dist/repository-agents",
     "build:repository-agents": "npm run build:import-alias-tool && npm run build:repository-agents:compiled",
     "build:repository-maintenance:compiled": "npm run db:generate && tsc -p tsconfig.repository-maintenance.json && npm run rewrite:imports -- --root-dir . --out-dir dist/repository-maintenance",
@@ -26,9 +24,9 @@
     "build:repository-remaining": "npm run build:import-alias-tool && npm run build:repository-remaining:compiled",
     "build:spikes:compiled": "tsc -p tsconfig.spikes.json && npm run rewrite:imports -- --root-dir . --out-dir dist/spikes",
     "build:spikes": "npm run build:import-alias-tool && npm run build:spikes:compiled",
-    "build:repository": "npm run build:import-alias-tool && npm run build:runner:compiled && npm run build:repository-agents:compiled && npm run build:repository-maintenance:compiled && npm run build:repository-remaining:compiled && npm run build:spikes:compiled",
+    "build:repository": "npm run build:protocol && npm run build:import-alias-tool && npm --workspace @awop/runner run build && npm run build:repository-agents:compiled && npm run build:repository-maintenance:compiled && npm run build:repository-remaining:compiled && npm run build:spikes:compiled",
     "start": "NEXT_MANUAL_SIG_HANDLE=1 next start",
-    "start:runner": "node --env-file-if-exists=.env.runner.local dist/local-runner/main.js",
+    "start:runner": "node --env-file-if-exists=.env.runner.local src/local-runner/dist/main.js",
     "db:validate": "DATABASE_URL=\"${DATABASE_URL:-postgresql://localhost:5432/awop_validation?schema=public}\" prisma validate --schema=prisma",
     "db:generate": "prisma generate --schema=prisma",
     "db:migrate": "prisma migrate deploy --schema=prisma",
@@ -36,9 +34,9 @@
     "db:test:reset": "npm run build:repository-maintenance && node --env-file-if-exists=.env dist/repository-maintenance/scripts/database/reset-test-database.js",
     "lint": "eslint .",
     "typecheck": "npm run typecheck:protocol && npm run typecheck:web && npm run typecheck:runner && npm run typecheck:repository-agents && npm run typecheck:repository-maintenance && npm run typecheck:repository-remaining && npm run typecheck:spikes && npm run typecheck:import-alias-tool",
-    "typecheck:protocol": "tsc -p tsconfig.awop-protocol.json --noEmit",
+    "typecheck:protocol": "npm --workspace @awop/protocol run typecheck",
     "typecheck:web": "npm run db:generate && tsc -p tsconfig.json --noEmit",
-    "typecheck:runner": "tsc -p tsconfig.runner.json --noEmit",
+    "typecheck:runner": "npm run build:protocol && npm --workspace @awop/runner run typecheck",
     "typecheck:repository-agents": "tsc -p tsconfig.repository-agents.json --noEmit",
     "typecheck:repository-maintenance": "npm run db:generate && tsc -p tsconfig.repository-maintenance.json --noEmit",
     "typecheck:repository-remaining": "tsc -p tsconfig.repository-remaining.json --noEmit",
@@ -68,5 +66,9 @@
     "eslint-config-next": "^16.3.1",
     "prisma": "6.17.1",
     "typescript": "^6.0.3"
-  }
+  },
+  "workspaces": [
+    "src/awop-protocol",
+    "src/local-runner"
+  ]
 }

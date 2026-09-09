@@ -1,5 +1,5 @@
 import { runRunnerCli, type RunnerCliOperations } from "./cli.js";
-import { toSafeConfigurationMessage } from "@/src/shared/runtime-configuration.js";
+import { toSafeConfigurationMessage } from "./runtime-configuration.js";
 import { pathToFileURL } from "node:url";
 import type { TaskExecutionResult } from "./task-execution.js";
 import {

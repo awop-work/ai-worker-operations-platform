@@ -1,4 +1,4 @@
-import type { RunnerSession as ProtocolRunnerSession } from "@/src/awop-protocol/runner-transport-contract";
+import type { RunnerSession as ProtocolRunnerSession } from "@awop/protocol/runner-transport-contract";
 import type { RunnerSession as LocalRunnerSession } from "./transport-session-contract.js";
 
 type Assert<T extends true> = T;

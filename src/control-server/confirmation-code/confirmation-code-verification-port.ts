@@ -34,7 +34,7 @@ import {
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
-import { parseProjectId, type ProjectId } from "@/src/awop-protocol/contracts";
+import { parseProjectId, type ProjectId } from "@awop/protocol/contracts";
 
 /**
  * A server-side projection of InviteRecord. Extra Invite fields are ignored;

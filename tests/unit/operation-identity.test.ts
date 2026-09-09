@@ -11,8 +11,8 @@ import {
   recordResultEventDelivery,
   validateOperationIdentity,
   validateResultEvent,
-} from "@/src/shared/operation-identity.js";
-import type { OperationValidationOptions } from "@/src/shared/operation-identity.js";
+} from "@awop/protocol/operation-identity";
+import type { OperationValidationOptions } from "@awop/protocol/operation-identity";
 
 const PAYLOAD_DIGEST =
   "sha256:af062acbe3e64aa039672b0bc0197abeb443bf0cc9685e7d96ea67d18afdb7d7";

@@ -11,12 +11,12 @@ import {
   type RunnerTransportCredentialGate,
   type RunnerTransportProjectScopeAuthorizationPort,
 } from "@/src/local-runner/transport-session.js";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 import {
   createEnvelope,
   parseRunnerId,
   type RunnerId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-automatic-snapshot-unit");
 const PROJECT_ID = "project-automatic-snapshot-unit";

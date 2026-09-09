@@ -36,7 +36,7 @@ import {
 import {
   parseProjectId,
   parseRestoreGeneration,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   createInviteLifecycleInputParser,
   isPlainRecord,

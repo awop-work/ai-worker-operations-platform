@@ -34,6 +34,13 @@ npm run typecheck:protocol
 npm run build:protocol
 ```
 
+Local Runner Packageだけを検査・Buildする場合は次を実行します。
+
+```sh
+npm run typecheck:runner
+npm run build:runner
+```
+
 ## ローカル起動
 
 Control Serverを起動します。
@@ -53,20 +60,20 @@ Local Runnerは設定を検査してHealth情報を出力した後に終了し�
 
 ## 配置
 
-現在の物理配置は次の通りです。
+Repository rootはnpm workspacesとして`@awop/protocol`と`@awop/runner`を管理します。現在の物理配置は次の通りです。
 
-- `src/awop-protocol`: Browser / Control Plane / Local Runner間の通信契約を所有するRepository内Package境界
+- `src/awop-protocol`: `@awop/protocol` workspace。Browser / Control Plane / Local Runner間の通信契約を所有する
 - `src/app`: Next.jsによるWeb Entry（UI / HTTP API Route）
 - `src/auth`: Control Planeの認証境界
 - `src/control-server`: Control PlaneのServer側処理
-- `src/local-runner`: macOS Local Runnerの独立したBuild対象
-- `src/shared`: Applicationに依存しない副作用のない共通処理
+- `src/local-runner`: `@awop/runner` workspace。macOS Local RunnerのSource、Node build、native Keychain bridgeを所有する
+- `src/shared`: Applicationに依存しない副作用のない共通処理。RunnerからのImportは禁止する
 - `tests/unit`: Node.js標準Test RunnerによるUnit Test
 - `tests/fixtures`: 後続試験で使う合成Fixtureの配置先
 
-Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。`awop-protocol`はWeb / Control Plane / Runner実装へ依存できません。RunnerはControl Plane / Web Entryへ直接依存せず、Control PlaneはRunner実装へ直接依存しません。
+Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。`awop-protocol`はWeb / Control Plane / Runner実装へ依存できません。RunnerはControl Plane / Web Entry / `src/shared`へ直接依存せず、Cross-boundary依存は`@awop/protocol`だけです。Control PlaneはRunner実装へ直接依存しません。
 
-Protocolの現行Source Package境界は[`src/awop-protocol/README.md`](src/awop-protocol/README.md)を参照してください。Runtime構成、`awop-protocol`の位置付け、推奨Repository構成、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
+Protocolの現行Package境界は[`src/awop-protocol/README.md`](src/awop-protocol/README.md)、Runnerの現行Package境界と物理Repository移設条件は[`src/local-runner/README.md`](src/local-runner/README.md)を参照してください。Runtime構成、`awop-protocol`の位置付け、推奨Repository構成、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
 
 初期境界の履歴は[`docs/adr/0001-repository-and-process-boundaries.md`](docs/adr/0001-repository-and-process-boundaries.md)、疎結合化の後続決定は[`docs/adr/0008-decoupled-application-and-repository-boundaries.md`](docs/adr/0008-decoupled-application-and-repository-boundaries.md)に記録しています。
 

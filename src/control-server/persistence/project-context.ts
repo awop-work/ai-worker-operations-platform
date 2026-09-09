@@ -1,7 +1,7 @@
 import {
   parseProjectId,
   type ProjectId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 /**
  * All project-scope failures intentionally share one code and one message.

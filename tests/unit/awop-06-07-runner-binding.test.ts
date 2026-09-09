@@ -17,7 +17,7 @@ import {
   parseRestoreGeneration,
   parseRunnerId,
   parseTaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 const PROJECT_ID = parseProjectId("project-runner-selection-unit");
 const TASK_ID = parseTaskId("task-runner-selection-unit");

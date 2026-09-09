@@ -1,4 +1,4 @@
-import type { ProjectId } from "@/src/awop-protocol/contracts";
+import type { ProjectId } from "@awop/protocol/contracts";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_KINDS,

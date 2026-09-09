@@ -10,7 +10,7 @@
 
 BrowserとControl ServerはHTTPSで接続し、Control ServerとLocal RunnerはHTTPSまたはWSSでTask、Result、Event、Heartbeatを交換する。Control ServerはRequest、Task、Execution、Operationの正式な状態と権限を持つ。RunnerはローカルのProcess、Worktree、Git、AI CLIを実行するが、Control Serverの永続状態を直接変更しない。
 
-共有Structured Log Schemaと伏字・形式検証は既に存在する。一方、現在のRepositoryには実Operation API、ControllerのOperation処理、RunnerのHTTPS／WSS Transport、Structured Log Sinkがない。`src/shared/contracts.ts`のVersioned Envelopeは`schemaVersion`、`operationId`、`payloadDigest`、`restoreGeneration`、Payloadと任意のEntity IDを持つが、`requestId`やRunnerの`sessionId`を持たない。`src/shared/structured-logging.ts`の`CorrelationContext`は`requestId`、`taskId`、`executionId`、`operationId`を任意で記録できるが、現在の`createStructuredLog`は呼出し側がContextを渡さない場合に空Objectを生成する。
+共有Structured Log Schemaと伏字・形式検証は既に存在する。一方、現在のRepositoryには実Operation API、ControllerのOperation処理、RunnerのHTTPS／WSS Transport、Structured Log Sinkがない。`src/awop-protocol/contracts.ts`のVersioned Envelopeは`schemaVersion`、`operationId`、`payloadDigest`、`restoreGeneration`、Payloadと任意のEntity IDを持つが、`requestId`やRunnerの`sessionId`を持たない。`src/shared/structured-logging.ts`の`CorrelationContext`は`requestId`、`taskId`、`executionId`、`operationId`を任意で記録できるが、現在の`createStructuredLog`は呼出し側がContextを渡さない場合に空Objectを生成する。
 
 このADRは、後続のWeb、Controller、Runner実装が正本にないHeader名、Frame形式、認証方式、再接続値、TTLを推測しないためのD0契約である。Endpoint、Transport、Heartbeat、Database、認証、Structured Log Sink自体は実装しない。
 
@@ -118,7 +118,7 @@ AWOP-05-05、AWOP-05-06、AWOP-09-02はそれぞれRunner Transport／Journal／
 | Browser HTTPS、Control ServerとRunnerのTask／Result／Heartbeat | `requirements/01-overview.md`、`requirements/09-interface-and-artifacts.md` | 実APIとRunner Transportは未実装 |
 | Task／Executionの所有と旧更新の拒否 | `requirements/03-request-contract.md`、`requirements/04-workflow.md`、`requirements/06-task-assignment.md` | ControllerとWorkflowの実経路は未実装 |
 | Runner Heartbeat、OFFLINE、WAITING、再接続 | `requirements/05-local-runner.md`、`requirements/10-deployment-and-quality.md`、`requirements/12-acceptance-scenarios.md` | Session／Heartbeat／Server反映は後続Task。B-08の最終値は未承認 |
-| EnvelopeとOperation Replay | `src/shared/contracts.ts`、`src/shared/operation-identity.ts`、`implementation-tasks/01-system-boundary/tickets/AWOP-01-07-shared-envelope-types.md`、`implementation-tasks/01-system-boundary/tickets/AWOP-01-08-operation-identity-validation.md` | EnvelopeにRequest／Session Contextはなく、Transportとの接続は未実装 |
+| EnvelopeとOperation Replay | `src/awop-protocol/contracts.ts`、`src/awop-protocol/operation-identity.ts`、`implementation-tasks/01-system-boundary/tickets/AWOP-01-07-shared-envelope-types.md`、`implementation-tasks/01-system-boundary/tickets/AWOP-01-08-operation-identity-validation.md` | EnvelopeにRequest／Session Contextはなく、Transportとの接続は未実装 |
 | Structured LogのCorrelationと安全境界 | `src/shared/structured-logging.ts`、`implementation-tasks/summaries/AWOP-01-06/20260822T115234Z-worker-2.md`、`implementation-tasks/summaries/AWOP-01-06/20260822T150716Z-worker-3.md` | Request ID生成、実経路伝播、Sink、Mismatch検知、Propagation Testは未実装 |
 | Heartbeat所有者と後続依存 | `implementation-tasks/04-workflow/tickets/AWOP-04-02.md`、`implementation-tasks/05-local-runner/tickets/AWOP-05-05.md`、`implementation-tasks/05-local-runner/tickets/AWOP-05-06.md`、`implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-01-internal-api-contracts.md`、`implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-02-durable-runner-commands.md` | 後続Taskの実装順と専用Testが必要 |
 

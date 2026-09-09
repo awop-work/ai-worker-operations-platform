@@ -1,4 +1,4 @@
-import { parseProjectId, type ProjectId } from "@/src/awop-protocol/contracts";
+import { parseProjectId, type ProjectId } from "@awop/protocol/contracts";
 
 export const PROVIDER_PERMISSION_STATUSES = ["ALLOWED", "REVOKED"] as const;
 export type ProviderPermissionStatus =
