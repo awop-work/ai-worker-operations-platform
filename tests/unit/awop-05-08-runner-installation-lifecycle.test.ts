@@ -81,13 +81,17 @@ function createHostPort(failRegisterVersion?: string): Readonly<{
   const unregistered: string[] = [];
   const port: RunnerInstallHostPort = Object.freeze({
     assertSupportedPlatform() {},
-    async registerLaunchAgent(options) {
+    async registerLaunchAgent(
+      options: Parameters<RunnerInstallHostPort["registerLaunchAgent"]>[0],
+    ) {
       registered.push(options.version);
       if (options.version === failRegisterVersion) {
         throw new Error("registration failed");
       }
     },
-    async unregisterLaunchAgent(options) {
+    async unregisterLaunchAgent(
+      options: Parameters<RunnerInstallHostPort["unregisterLaunchAgent"]>[0],
+    ) {
       unregistered.push(options.version);
     },
   });
