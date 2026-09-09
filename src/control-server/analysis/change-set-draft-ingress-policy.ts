@@ -1,4 +1,4 @@
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_VERSION_CONFLICT_CODE,

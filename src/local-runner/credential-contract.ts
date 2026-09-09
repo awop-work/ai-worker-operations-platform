@@ -5,7 +5,7 @@ import {
 import {
   redactLogAttributes,
   type SafeLogAttributes,
-} from "@/src/shared/structured-logging.js";
+} from "./log-redaction.js";
 import { parseCanonicalControlServerOrigin } from "@/src/awop-protocol/pairing-client";
 
 /** The Keychain item identity is a contract, not a process or display name. */

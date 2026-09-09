@@ -8,7 +8,7 @@ import {
   type RestoreGeneration,
   type RunnerId,
 } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 import type { RunnerTransportMessage } from "./transport-session.js";
 import {
   ANALYZER_DRAFT_TRANSPORT_ALLOWLIST_VIOLATION_CODE,

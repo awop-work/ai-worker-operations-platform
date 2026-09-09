@@ -22,7 +22,7 @@ import {
   createEnvelope,
   parseProjectId,
 } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 
 function createMemoryOperationJournal(failWriteAt?: number): {
   journal: OperationJournal;

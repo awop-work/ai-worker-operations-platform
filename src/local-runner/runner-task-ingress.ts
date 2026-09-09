@@ -11,7 +11,7 @@ import {
   type RunnerId,
   type TaskId,
 } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 import type { CheckpointInput } from "./checkpoint.js";
 import {
   RunnerHeartbeatLease,

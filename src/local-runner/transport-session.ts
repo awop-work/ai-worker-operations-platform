@@ -14,7 +14,7 @@ import {
   OperationValidationError,
   computePayloadDigest,
   validateOperationIdentity,
-} from "@/src/shared/operation-identity.js";
+} from "@/src/awop-protocol/operation-identity";
 import {
   createHeartbeatMessage,
   hasOnlyKeys,

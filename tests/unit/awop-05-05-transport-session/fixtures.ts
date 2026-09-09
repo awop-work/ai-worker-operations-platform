@@ -19,7 +19,7 @@ import {
   type RunnerTransportAuthorityOperation,
   type RunnerTransportAuthorityRequest,
 } from "@/src/local-runner/transport-session.js";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 import {
   createEnvelope,
   parseRunnerId,

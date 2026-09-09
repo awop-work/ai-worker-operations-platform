@@ -68,7 +68,7 @@ import {
   createEnvelope,
   parseRunnerId,
 } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 
 function createMemoryOperationJournal(): OperationJournal {
   let persisted: string | undefined;

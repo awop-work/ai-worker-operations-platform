@@ -15,7 +15,7 @@ import {
   createEnvelope,
   type VersionedEnvelope,
 } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
 
 const SESSION_ID = "entrypoint-unit-session";
 const TASK_ID = "entrypoint-unit-task";
