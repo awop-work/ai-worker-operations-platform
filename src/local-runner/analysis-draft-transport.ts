@@ -1,7 +1,7 @@
 import type {
   MapChangeSetDraft,
   MapChangeSetDraftContext,
-} from '@/src/awop-protocol/map-change-set-draft-contract.js';
+} from '@/src/awop-protocol/map-change-set-draft-contract';
 import type { RunnerTransportMessage } from './transport-session.js';
 import {
   buildAnalyzerDraftTransportPayload,
