@@ -8,6 +8,8 @@ interface BoundaryConfigEntry {
   name: string;
   roots: string[];
   mayImport: string[];
+  packageRoot?: string;
+  packageManifest?: string;
 }
 
 interface TypeOnlyExtractionSeamConfigEntry {
@@ -21,10 +23,18 @@ interface ArchitectureBoundaryConfig {
   typeOnlyExtractionSeams?: unknown;
 }
 
+interface PackageManifest {
+  dependencies?: unknown;
+  optionalDependencies?: unknown;
+  peerDependencies?: unknown;
+}
+
 interface ArchitectureBoundary {
   name: string;
   roots: string[];
   mayImport: Set<string>;
+  packageRoot?: string;
+  packageDependencies?: Set<string>;
 }
 
 interface TypeOnlyExtractionSeam {
@@ -65,16 +75,37 @@ function normalizeRepositoryPath(value: string): string {
   return toPosix(value).replace(/^\.\//u, "").replace(/\/$/u, "");
 }
 
+function isPathWithinRoot(relativePath: string, root: string): boolean {
+  const normalizedPath = normalizeRepositoryPath(relativePath);
+  const normalizedRoot = normalizeRepositoryPath(root);
+  return (
+    normalizedPath === normalizedRoot ||
+    normalizedPath.startsWith(`${normalizedRoot}/`)
+  );
+}
+
 function isBoundaryConfigEntry(value: unknown): value is BoundaryConfigEntry {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Partial<BoundaryConfigEntry>;
+  const packageRootIsValid =
+    candidate.packageRoot === undefined || typeof candidate.packageRoot === "string";
+  const packageManifestIsValid =
+    candidate.packageManifest === undefined ||
+    typeof candidate.packageManifest === "string";
+  const packageFieldsArePaired =
+    (candidate.packageRoot === undefined) ===
+    (candidate.packageManifest === undefined);
+
   return (
     typeof candidate.name === "string" &&
     Array.isArray(candidate.roots) &&
     candidate.roots.length > 0 &&
     candidate.roots.every((root) => typeof root === "string") &&
     Array.isArray(candidate.mayImport) &&
-    candidate.mayImport.every((name) => typeof name === "string")
+    candidate.mayImport.every((name) => typeof name === "string") &&
+    packageRootIsValid &&
+    packageManifestIsValid &&
+    packageFieldsArePaired
   );
 }
 
@@ -89,6 +120,34 @@ function isTypeOnlyExtractionSeamConfigEntry(
     typeof candidate.reason === "string" &&
     candidate.reason.trim().length > 0
   );
+}
+
+function readDependencyNames(value: unknown, field: string): string[] {
+  if (value === undefined) return [];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`Package manifest ${field} must be an object.`);
+  }
+
+  return Object.keys(value);
+}
+
+function readPackageDependencies(manifestRelativePath: string): Set<string> {
+  const manifestPath = path.join(repositoryRoot, manifestRelativePath);
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Package manifest does not exist: ${manifestRelativePath}`);
+  }
+
+  const manifest = JSON.parse(
+    fs.readFileSync(manifestPath, "utf8"),
+  ) as PackageManifest;
+  return new Set([
+    ...readDependencyNames(manifest.dependencies, "dependencies"),
+    ...readDependencyNames(
+      manifest.optionalDependencies,
+      "optionalDependencies",
+    ),
+    ...readDependencyNames(manifest.peerDependencies, "peerDependencies"),
+  ]);
 }
 
 function readBoundaryConfig(): {
@@ -114,10 +173,43 @@ function readBoundaryConfig(): {
     }
     names.add(boundary.name);
 
+    const roots = boundary.roots.map(normalizeRepositoryPath);
+    const packageRoot =
+      boundary.packageRoot === undefined
+        ? undefined
+        : normalizeRepositoryPath(boundary.packageRoot);
+    const packageManifest =
+      boundary.packageManifest === undefined
+        ? undefined
+        : normalizeRepositoryPath(boundary.packageManifest);
+
+    if (
+      packageRoot !== undefined &&
+      !roots.some((root) => isPathWithinRoot(packageRoot, root))
+    ) {
+      throw new Error(
+        `Package root for ${boundary.name} is outside its architecture roots: ${packageRoot}`,
+      );
+    }
+    if (
+      packageRoot !== undefined &&
+      packageManifest !== undefined &&
+      !isPathWithinRoot(packageManifest, packageRoot)
+    ) {
+      throw new Error(
+        `Package manifest for ${boundary.name} is outside its package root: ${packageManifest}`,
+      );
+    }
+
     return {
       name: boundary.name,
-      roots: boundary.roots.map(normalizeRepositoryPath),
+      roots,
       mayImport: new Set(boundary.mayImport),
+      packageRoot,
+      packageDependencies:
+        packageManifest === undefined
+          ? undefined
+          : readPackageDependencies(packageManifest),
     };
   });
 
@@ -324,6 +416,69 @@ function resolveRepositoryImport(
   return normalized;
 }
 
+function getExternalPackageName(specifier: string): string | undefined {
+  if (
+    specifier.startsWith(".") ||
+    specifier.startsWith("@/") ||
+    specifier.startsWith("node:")
+  ) {
+    return undefined;
+  }
+
+  const segments = specifier.split("/");
+  if (specifier.startsWith("@")) {
+    return segments.length >= 2 ? `${segments[0]}/${segments[1]}` : specifier;
+  }
+  return segments[0];
+}
+
+function checkPackageIsolation(
+  sourceBoundary: ArchitectureBoundary,
+  sourceRelativePath: string,
+  reference: ModuleReference,
+  targetPath: string | undefined,
+): string | undefined {
+  const packageRoot = sourceBoundary.packageRoot;
+  const packageDependencies = sourceBoundary.packageDependencies;
+  if (packageRoot === undefined || packageDependencies === undefined) {
+    return undefined;
+  }
+
+  if (reference.specifier.startsWith("@/")) {
+    return (
+      `${sourceRelativePath}: ${sourceBoundary.name} package must not use ` +
+      `the repository-root alias (${reference.specifier})`
+    );
+  }
+
+  if (reference.specifier.startsWith(".")) {
+    if (targetPath === undefined || !isPathWithinRoot(targetPath, packageRoot)) {
+      return (
+        `${sourceRelativePath}: ${sourceBoundary.name} package must not ` +
+        `relative-import outside ${packageRoot} (${reference.specifier})`
+      );
+    }
+    return undefined;
+  }
+
+  if (reference.specifier.startsWith("node:")) {
+    return undefined;
+  }
+
+  const packageName = getExternalPackageName(reference.specifier);
+  if (
+    packageName !== undefined &&
+    !packageDependencies.has(packageName)
+  ) {
+    return (
+      `${sourceRelativePath}: ${sourceBoundary.name} package imports undeclared ` +
+      `runtime dependency ${packageName} (${reference.specifier})`
+    );
+  }
+
+  return undefined;
+}
+
 function hasTypeOnlyExtractionSeam(
   sourceRelativePath: string,
   targetPath: string,
@@ -361,6 +516,16 @@ function checkBoundaries(): void {
         sourceRelativePath,
         reference.specifier,
       );
+      const packageIsolationViolation = checkPackageIsolation(
+        sourceBoundary,
+        sourceRelativePath,
+        reference,
+        targetPath,
+      );
+      if (packageIsolationViolation !== undefined) {
+        violations.push(packageIsolationViolation);
+        continue;
+      }
       if (!targetPath) continue;
 
       const targetBoundary = classifyPath(targetPath, boundaries);
