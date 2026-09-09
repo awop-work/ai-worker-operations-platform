@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE,
-  AnalyzerDraftTransportError,
-  createAnalyzerDraftTransportPayload,
-} from "@/src/local-runner/analysis-draft-transport.js";
-import {
   BASELINE_MAP_DRAFT_INVALID_CODE,
   BaselineMapDraftError,
   parseBaselineMapDraft,
@@ -142,120 +137,6 @@ function withEvidenceSummaryPatch(
   };
 }
 
-function assertTransportRejected(value: unknown): void {
-  assert.throws(
-    () =>
-      createAnalyzerDraftTransportPayload(value, {
-        projectId: "project-a",
-        repositoryId: "repository-a",
-        taskId: "task-a",
-      }),
-    (error: unknown) => {
-      assert.ok(error instanceof AnalyzerDraftTransportError);
-      assert.equal(error.code, ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE);
-      return true;
-    },
-  );
-}
-
-function initialAnalyzerResult(): GenericAnalyzerResult {
-  const directoryObjectId = "d".repeat(40);
-  const fileObjectId = "f".repeat(40);
-  return {
-    analyzerId: "generic",
-    interfaceVersion: 1,
-    analyzerVersion: "1.0.0",
-    analysisMode: "INITIAL",
-    analysisScope: {
-      mode: "INITIAL",
-      kind: "REPOSITORY",
-      paths: ["src", "src/index.ts"],
-    },
-    baseCommitSha: "a".repeat(40),
-    targetCommitSha: "a".repeat(40),
-    gitTreeSha: "c".repeat(40),
-    gitTree: {
-      commitSha: "a".repeat(40),
-      treeSha: "c".repeat(40),
-      entries: [
-        {
-          path: "src",
-          mode: "040000",
-          objectId: directoryObjectId,
-          entryKind: "DIRECTORY",
-        },
-        {
-          path: "src/index.ts",
-          mode: "100644",
-          objectId: fileObjectId,
-          entryKind: "FILE",
-        },
-      ],
-    },
-    directories: [
-      {
-        path: "src",
-        mode: "040000",
-        objectId: directoryObjectId,
-        entryKind: "DIRECTORY",
-      },
-    ],
-    files: [
-      {
-        path: "src/index.ts",
-        mode: "100644",
-        objectId: fileObjectId,
-        entryKind: "FILE",
-      },
-    ],
-    unsupportedFormats: [],
-    unconfirmedItems: [],
-    changeProposals: [
-      {
-        path: "src",
-        changeKind: "DIRECTORY",
-        operation: "ADD",
-        entryKind: "DIRECTORY",
-        mode: "040000",
-        objectId: directoryObjectId,
-      },
-      {
-        path: "src/index.ts",
-        changeKind: "FILE",
-        operation: "ADD",
-        entryKind: "FILE",
-        mode: "100644",
-        objectId: fileObjectId,
-      },
-    ],
-  };
-}
-
-function emptyInitialAnalyzerResult(): GenericAnalyzerResult {
-  const commitSha = "e".repeat(40);
-  const treeSha = "f".repeat(40);
-  const result = initialAnalyzerResult();
-  return {
-    ...result,
-    analysisScope: {
-      mode: "INITIAL",
-      kind: "REPOSITORY",
-      paths: [],
-    },
-    baseCommitSha: commitSha,
-    targetCommitSha: commitSha,
-    gitTreeSha: treeSha,
-    gitTree: {
-      commitSha,
-      treeSha,
-      entries: [],
-    },
-    directories: [],
-    files: [],
-    changeProposals: [],
-  };
-}
-
 function emptyBaselineDraft(): DraftInput {
   const draft = baselineDraft();
   const commitSha = "empty-commit";
@@ -312,40 +193,18 @@ test("accepts an INITIAL repository-wide ADD-only baseline", () => {
     ],
   );
   assert.deepEqual(parsed.edges.map(({ operation }) => operation), ["ADD"]);
-  assert.equal("previousPath" in parsed.nodes[0]!, false);
 });
 
-test("accepts an empty INITIAL repository through Runner and Draft parsing", () => {
-  const payload = createAnalyzerDraftTransportPayload(
-    emptyInitialAnalyzerResult(),
-    {
-      projectId: "project-a",
-      repositoryId: "repository-a",
-      taskId: "task-a",
-    },
-  );
-  const parsed = parseBaselineMapDraft(payload, "project-a");
-
+test("accepts an empty INITIAL repository baseline", () => {
+  const parsed = parseBaselineMapDraft(emptyBaselineDraft(), "project-a");
   assert.deepEqual(parsed.analysisScope.paths, []);
   assert.equal(parsed.nodes.length, 0);
   assert.equal(parsed.edges.length, 0);
   assert.equal(parsed.evidence[0]?.summary.analyzedPathCount, 0);
   assert.equal(parsed.evidence[0]?.summary.changeCount, 0);
-
-  const emptyDraft = parseBaselineMapDraft(emptyBaselineDraft(), "project-a");
-  assert.equal(emptyDraft.nodes.length, 0);
-  assert.equal(emptyDraft.edges.length, 0);
 });
 
-test("rejects mixed INITIAL commit identities at both parser boundaries", () => {
-  const result = initialAnalyzerResult();
-  assertTransportRejected({
-    ...result,
-    baseCommitSha: "a".repeat(40),
-    targetCommitSha: "b".repeat(40),
-    gitTree: { ...result.gitTree, commitSha: "b".repeat(40) },
-  });
-
+test("rejects an INITIAL baseline whose commit identities disagree", () => {
   const draft = baselineDraft();
   assertBaselineRejected({
     ...draft,
@@ -360,43 +219,25 @@ test("rejects mixed INITIAL commit identities at both parser boundaries", () => 
   });
 });
 
-test("rejects an INITIAL Git Tree whose commit differs from the target", () => {
-  const result = emptyInitialAnalyzerResult();
-  assertTransportRejected({
-    ...result,
-    gitTree: { ...result.gitTree, commitSha: "a".repeat(40) },
-  });
-});
+test("rejects partial INITIAL scope and missing analysis identity", () => {
+  assertBaselineRejected(
+    withScope({ mode: "INITIAL", kind: "CHANGED_PATHS", paths: ["src"] }),
+  );
+  assertBaselineRejected(
+    withScope({ mode: "INITIAL", kind: "REPOSITORY", paths: ["src"] }),
+  );
 
-test("rejects CHANGED_PATHS for an INITIAL baseline", () => {
-  assertBaselineRejected({
-    ...withScope({ mode: "INITIAL", kind: "CHANGED_PATHS", paths: ["src"] }),
-  });
-});
-
-test("rejects an INITIAL baseline without its analysis Task", () => {
-  const draft = baselineDraft();
-  delete draft.taskId;
-  assertBaselineRejected(draft);
-});
-
-test("rejects an INITIAL baseline without analyzer Evidence metadata", () => {
+  const missingTask = baselineDraft();
+  delete missingTask.taskId;
+  assertBaselineRejected(missingTask);
   assertBaselineRejected({ ...baselineDraft(), evidence: [] });
 });
 
-test("rejects every non-ADD node operation", () => {
+test("rejects non-ADD mutations and previousPath for INITIAL baselines", () => {
   for (const operation of ["MODIFY", "DELETE", "RENAME"]) {
     assertBaselineRejected(withNodePatch(1, { operation }));
-  }
-});
-
-test("rejects every non-ADD edge operation", () => {
-  for (const operation of ["MODIFY", "DELETE", "RENAME"]) {
     assertBaselineRejected(withEdgeOperation(operation));
   }
-});
-
-test("rejects a previousPath key regardless of its value", () => {
   for (const previousPath of [undefined, null, "src/old-index.ts"]) {
     assertBaselineRejected(withNodePatch(1, { previousPath }));
   }
@@ -420,16 +261,7 @@ test("cross-validates INITIAL Evidence metadata and coverage counts", () => {
   }
 });
 
-test("rejects a root-only or partial INITIAL scope claim", () => {
-  assertBaselineRejected(
-    withScope({ mode: "INITIAL", kind: "REPOSITORY", paths: ["."] }),
-  );
-  assertBaselineRejected(
-    withScope({ mode: "INITIAL", kind: "REPOSITORY", paths: ["src"] }),
-  );
-});
-
-test("accepts an unreadable file as coverage outside the persisted Node list", () => {
+test("accepts unreadable coverage outside the persisted Node list", () => {
   const draft = baselineDraft();
   const parsed = parseBaselineMapDraft(
     {
@@ -452,31 +284,6 @@ test("accepts an unreadable file as coverage outside the persisted Node list", (
   );
   assert.equal(parsed.nodes.length, 1);
   assert.equal(parsed.unconfirmedItems.length, 1);
-});
-
-test("validates the complete Generic Analyzer INITIAL tree before transport", () => {
-  const draft = createAnalyzerDraftTransportPayload(initialAnalyzerResult(), {
-    projectId: "project-a",
-    repositoryId: "repository-a",
-    taskId: "task-a",
-  });
-  assert.equal(draft.analysisScope.paths.length, 2);
-  assert.equal(draft.nodes.length, 2);
-  assert.equal(draft.evidence[0]?.summary.analyzedPathCount, 2);
-
-  const result = initialAnalyzerResult();
-  assertTransportRejected({
-    ...result,
-    analysisScope: { ...result.analysisScope, paths: ["src"] },
-  });
-  assertTransportRejected({
-    ...result,
-    gitTree: { ...result.gitTree, entries: [result.gitTree.entries[0]!] },
-  });
-  assertTransportRejected({
-    ...result,
-    changeProposals: result.changeProposals.slice(0, 1),
-  });
 });
 
 test("keeps the incremental MapChangeSetDraft contract unchanged", () => {

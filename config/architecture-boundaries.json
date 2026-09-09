@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "boundaries": [
     {
       "name": "awop-protocol",
@@ -33,13 +33,6 @@
       "name": "control-plane",
       "roots": ["src/control-server", "src/auth"],
       "mayImport": ["control-plane", "shared", "awop-protocol"]
-    },
-    {
-      "name": "runner",
-      "roots": ["src/local-runner"],
-      "mayImport": ["runner", "awop-protocol"],
-      "packageRoot": "src/local-runner",
-      "packageManifest": "src/local-runner/package.json"
     },
     {
       "name": "shared",
