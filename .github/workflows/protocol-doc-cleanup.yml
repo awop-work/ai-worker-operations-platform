@@ -1,0 +1,77 @@
+name: Protocol doc cleanup
+
+on:
+  push:
+    branches:
+      - refactor/extract-awop-protocol
+
+permissions:
+  contents: write
+
+concurrency:
+  group: protocol-doc-cleanup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cleanup:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/extract-awop-protocol
+
+      - name: Update architecture documentation
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'docs/architecture/system-architecture.md';
+          let text = fs.readFileSync(path, 'utf8');
+
+          const replacements = [
+            [
+              '├── shared/            # 段階移行re-export + 副作用のない共通処理',
+              '├── shared/            # Applicationに依存しない副作用のない共通処理',
+            ],
+            [
+              `### 3.1 Protocol互換shim\n\nPhase 2では既存の多数のImportを一度に書き換えず、次の旧Pathだけを\`awop-protocol\`境界の段階移行re-exportとして残す。\n\n- \`src/shared/contracts.ts\`\n- \`src/shared/internal-api-contract.ts\`\n\nRunner登録・Availability契約とPairing契約は互換shimを残さず、RunnerとControl Planeの双方が\`src/awop-protocol\`の定義元を直接参照する。\n\n新しい通信契約の定義は\`src/awop-protocol\`へ置き、互換shim側に新しい型やBusiness Logicを追加しない。Phase 3でRunnerを物理分離するときは、Runner側の旧importを公開Protocol Package参照へ置換し、Runner Repositoryへ不要なshimを持ち込まない。`,
+              `### 3.1 Protocol直接参照\n\nPhase 2でProtocol契約の互換re-export shimは削除した。Web Entry、Control Plane、Local Runner、\`src/shared\`の利用側は、Cross-boundary通信契約を\`src/awop-protocol\`の定義元から直接参照する。\n\n新しい通信契約の定義も\`src/awop-protocol\`へ置き、旧Pathの中継Fileを再導入しない。Phase 3でRunnerを物理分離するときは、Repository内Protocol参照を公開Protocol Package参照へ切り替える。`,
+            ],
+            [
+              `Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。Runner登録・Availability契約とPairing契約は旧shimを削除してApplicationからProtocolを直接参照する。残る段階移行re-exportは\`src/shared/contracts.ts\`と\`src/shared/internal-api-contract.ts\`だけとし、Phase 3の物理分割時にRunner側importを公開Protocol Packageへ切り替えながら削除する。`,
+              `Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。既存のProtocol互換re-export shimは削除し、Applicationから\`src/awop-protocol\`の定義元を直接参照する。`,
+            ],
+            [
+              'Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名、notarization、Release Pipelineを持たせる。Control Planeとは公開済みProtocolだけで接続する。物理分割前にRunner側の互換shim importをProtocol Package参照へ置換する。',
+              'Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名、notarization、Release Pipelineを持たせる。Control Planeとは公開済みProtocolだけで接続する。物理分割時にRunner側のRepository内Protocol参照を公開Protocol Package参照へ切り替える。',
+            ],
+          ];
+
+          for (const [before, after] of replacements) {
+            if (!text.includes(before)) {
+              throw new Error(`expected text not found: ${before.slice(0, 80)}`);
+            }
+            text = text.replace(before, after);
+          }
+
+          fs.writeFileSync(path, text);
+          NODE
+
+      - name: Verify and commit documentation
+        shell: bash
+        run: |
+          if git grep -n -E 'src/shared/(contracts|internal-api-contract)\.ts|段階移行re-export|Protocol互換shim' -- README.md src/awop-protocol/README.md docs/architecture/system-architecture.md; then
+            echo 'obsolete protocol shim documentation remains' >&2
+            exit 1
+          fi
+
+          git rm -f .github/workflows/protocol-doc-cleanup.yml
+          git add -A
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: remove protocol shim migration state'
+          git push origin HEAD:refactor/extract-awop-protocol
