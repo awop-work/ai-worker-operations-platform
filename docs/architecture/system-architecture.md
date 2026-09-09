@@ -89,7 +89,7 @@ src/
 ├── auth/              # Control Plane authentication / process composition
 ├── control-server/    # Control Plane domain / application / persistence
 ├── local-runner/      # Local Runner implementation / transport adapter ports
-├── shared/            # 段階移行re-export + 副作用のない共通処理
+├── shared/            # Applicationに依存しない副作用のない共通処理
 └── instrumentation.ts # Next.js process runtime bridge
 ```
 
@@ -112,16 +112,11 @@ shared                -> shared, awop-protocol
 
 Control PlaneからWeb EntryへのRuntime Importは許可しない。`server-bootstrap.ts`が現在Web Routeから参照しているのはRoute Dependencyの型だけであり、この型依存だけをファイル単位の一時Seamとして列挙する。将来`awop-web`を分離する前にRoute implementationから契約を抽出する。
 
-### 3.1 Protocol互換shim
+### 3.1 Protocol直接参照
 
-Phase 2では既存の多数のImportを一度に書き換えず、次の旧Pathだけを`awop-protocol`境界の段階移行re-exportとして残す。
+Phase 2でProtocol契約の互換re-export shimは削除した。Web Entry、Control Plane、Local Runner、`src/shared`の利用側は、Cross-boundary通信契約を`src/awop-protocol`の定義元から直接参照する。
 
-- `src/shared/contracts.ts`
-- `src/shared/internal-api-contract.ts`
-
-Runner登録・Availability契約とPairing契約は互換shimを残さず、RunnerとControl Planeの双方が`src/awop-protocol`の定義元を直接参照する。
-
-新しい通信契約の定義は`src/awop-protocol`へ置き、互換shim側に新しい型やBusiness Logicを追加しない。Phase 3でRunnerを物理分離するときは、Runner側の旧importを公開Protocol Package参照へ置換し、Runner Repositoryへ不要なshimを持ち込まない。
+新しい通信契約の定義も`src/awop-protocol`へ置き、旧Pathの中継Fileを再導入しない。Phase 3でRunnerを物理分離するときは、Repository内Protocol参照を公開Protocol Package参照へ切り替える。
 
 `src/local-runner/transport-session-contract.ts`はConnector / Channel / AuthorityなどRunner RuntimeのPortも所有するため、ファイル全体をProtocolへ移さない。`RunnerSession`などの純粋Wire DTOだけを`src/awop-protocol/runner-transport-contract.ts`へ抽出し、Runner側定義とはcompile-time互換性検査を行う。
 
@@ -252,11 +247,11 @@ RunnerはユーザーPCに残るため、次を必須とする。
 
 通信契約の定義元をRepository内`src/awop-protocol` Packageへ移し、Protocol単体Build / TypecheckとArchitecture Guardを追加した。共通Envelope、Internal API、Runner登録 / Availability、Pairing、Runner Session DTO、Map Change Set Draft DTOをProtocol側へ抽出した。
 
-Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。Runner登録・Availability契約とPairing契約は旧shimを削除してApplicationからProtocolを直接参照する。残る段階移行re-exportは`src/shared/contracts.ts`と`src/shared/internal-api-contract.ts`だけとし、Phase 3の物理分割時にRunner側importを公開Protocol Packageへ切り替えながら削除する。
+Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。既存のProtocol互換re-export shimは削除し、Applicationから`src/awop-protocol`の定義元を直接参照する。
 
 ### Phase 3: Runner分離
 
-Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名、notarization、Release Pipelineを持たせる。Control Planeとは公開済みProtocolだけで接続する。物理分割前にRunner側の互換shim importをProtocol Package参照へ置換する。
+Local Runnerを別Repositoryへ移し、独立したDependency、Build、署名、notarization、Release Pipelineを持たせる。Control Planeとは公開済みProtocolだけで接続する。物理分割時にRunner側のRepository内Protocol参照を公開Protocol Package参照へ切り替える。
 
 ### Phase 4: Web / Control Plane分離
 
