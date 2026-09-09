@@ -23,14 +23,8 @@
       }
     ],
     "paths": {
-      "@awop/protocol/*": [
-        "./src/awop-protocol/*.ts"
-      ],
       "@/*": [
         "./*"
-      ],
-      "@awop/protocol": [
-        "./src/awop-protocol/index.ts"
       ]
     }
   },
