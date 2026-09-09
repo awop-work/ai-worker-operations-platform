@@ -29,6 +29,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const { execFileSync } = require('node:child_process');
+          const workflow = '.github/workflows/protocol-shim-cleanup.yml';
 
           const files = execFileSync('git', ['ls-files', '-z'])
             .toString('utf8')
@@ -36,6 +37,8 @@ jobs:
             .filter(Boolean);
 
           for (const file of files) {
+            if (file === workflow) continue;
+
             const buffer = fs.readFileSync(file);
             if (buffer.includes(0)) continue;
 
@@ -59,7 +62,7 @@ jobs:
       - name: Verify and commit cleanup
         shell: bash
         run: |
-          if git grep -n -E '@/src/shared/(contracts|internal-api-contract)(\.js)?' -- .; then
+          if git grep -n -E '@/src/shared/(contracts|internal-api-contract)(\.js)?' -- . ':!.github/workflows/protocol-shim-cleanup.yml'; then
             echo 'legacy protocol imports remain' >&2
             exit 1
           fi
@@ -68,7 +71,7 @@ jobs:
             exit 1
           fi
 
-          git rm .github/workflows/protocol-shim-cleanup.yml
+          git rm -f .github/workflows/protocol-shim-cleanup.yml
           git add -A
           git diff --cached --check
           git config user.name 'github-actions[bot]'
