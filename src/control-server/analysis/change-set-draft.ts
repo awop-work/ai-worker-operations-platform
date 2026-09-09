@@ -3,7 +3,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   normalizeRepositoryRelativePath,
   type GenericAnalyzerAnalysisScope,

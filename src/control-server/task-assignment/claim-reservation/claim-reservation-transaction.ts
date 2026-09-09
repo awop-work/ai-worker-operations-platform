@@ -20,7 +20,7 @@ import {
   parseSchemaVersion,
   type ProjectId,
   type TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 export const CLAIM_RESERVATION_INVALID_INPUT_CODE = "CLAIM_RESERVATION_INVALID_INPUT" as const;
 export const CLAIM_RESERVATION_INELIGIBLE_CODE = "CLAIM_RESERVATION_INELIGIBLE" as const;

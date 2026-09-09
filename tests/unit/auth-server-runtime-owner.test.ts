@@ -30,7 +30,7 @@ import type { RequestApiPort } from "@/src/control-server/request/request-api.js
 import type {
   InternalApiLimitProfile,
   InternalApiRequest,
-} from "@/src/awop-protocol/internal-api-contract";
+} from "@awop/protocol/internal-api-contract";
 
 type UserUpsertArguments = Readonly<{
   where: Readonly<{ githubNumericId: bigint }>;

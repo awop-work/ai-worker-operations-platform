@@ -31,7 +31,7 @@ import {
 } from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
 import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
 import type { AuthenticatedApplicationSession } from "@/src/auth/application-session.js";
-import { parseRunnerId } from "@/src/awop-protocol/contracts";
+import { parseRunnerId } from "@awop/protocol/contracts";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

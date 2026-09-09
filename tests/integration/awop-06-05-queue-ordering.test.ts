@@ -14,7 +14,7 @@ import {
   type QueueTaskState,
 } from "@/src/control-server/task-assignment/queue/queue-contract.js";
 import { createProjectContext, type ProjectContext } from "@/src/control-server/persistence/project-context.js";
-import { parseProjectId, parseTaskId } from "@/src/awop-protocol/contracts";
+import { parseProjectId, parseTaskId } from "@awop/protocol/contracts";
 
 const integrationOptIn = process.env.RUN_DATABASE_INTEGRATION === "1";
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();

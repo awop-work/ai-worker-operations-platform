@@ -19,7 +19,7 @@ env:
 jobs:
   build:
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Check out source
@@ -35,3 +35,40 @@ jobs:
 
       - name: Build Web and Local Runner
         run: npm run build
+
+      - name: Validate standalone Runner package and distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sandbox="$(mktemp -d)"
+          trap 'rm -rf "$sandbox"' EXIT
+
+          npm pack --workspace @awop/protocol --pack-destination "$sandbox" >/dev/null
+          protocol_tarball="$(find "$sandbox" -maxdepth 1 -name 'awop-protocol-*.tgz' -print -quit)"
+          test -n "$protocol_tarball"
+
+          cp -R src/local-runner "$sandbox/awop-runner"
+          rm -rf "$sandbox/awop-runner/dist" "$sandbox/awop-runner/node_modules"
+
+          cd "$sandbox/awop-runner"
+          npm install --ignore-scripts --no-save "$protocol_tarball"
+          npm run typecheck
+          npm run build
+
+          node_runtime_root="$(cd "$(dirname "$(command -v node)")/.." && pwd)"
+          release_root="$sandbox/release"
+          npm run release:bundle -- --node-runtime "$node_runtime_root" --output "$release_root"
+
+          runner_version="$(node -p "require('./package.json').version")"
+          distribution="$release_root/awop-runner-$runner_version"
+          unsigned_zip="$release_root/awop-runner-$runner_version-darwin-arm64-unsigned.zip"
+          npm run release:verify -- --distribution "$distribution"
+          test -f "$unsigned_zip"
+          test -f "$unsigned_zip.sha256"
+
+          extracted="$sandbox/extracted"
+          mkdir -p "$extracted"
+          /usr/bin/ditto -x -k "$unsigned_zip" "$extracted"
+          npm run release:verify -- \
+            --distribution "$extracted/awop-runner-$runner_version"

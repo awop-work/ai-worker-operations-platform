@@ -9,7 +9,7 @@ import {
   type CredentialReasonCode,
   type KeychainItemIdentity,
   type RunnerCredentialBinding,
-} from "@/src/local-runner/credential-contract.js";
+} from "./credential-contract.js";
 import {
   NativeKeychainBridgeProcess,
   type NativeKeychainBridgeResult,

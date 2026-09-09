@@ -14,8 +14,8 @@ import { RunnerTransportError } from "@/src/local-runner/transport-session.js";
 import {
   createEnvelope,
   type VersionedEnvelope,
-} from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+} from "@awop/protocol/contracts";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 
 const SESSION_ID = "entrypoint-unit-session";
 const TASK_ID = "entrypoint-unit-task";

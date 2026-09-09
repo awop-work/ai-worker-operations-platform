@@ -8,7 +8,7 @@ import {
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
-import { parseRestoreGeneration } from "@/src/awop-protocol/contracts";
+import { parseRestoreGeneration } from "@awop/protocol/contracts";
 import type {
   RepositoryRunnerBindingAuthorizeInput,
   RepositoryRunnerBindingReadInput,

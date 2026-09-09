@@ -36,7 +36,7 @@ import type {
   MembershipAuditAppendInput,
   MembershipAuditAppendPort,
 } from "@/src/control-server/persistence/membership-repository.js";
-import { parseTaskId } from "@/src/awop-protocol/contracts";
+import { parseTaskId } from "@awop/protocol/contracts";
 
 const CREATED_AT = new Date("2026-09-03T00:00:00.000Z");
 const TASK_ID = "task-a";

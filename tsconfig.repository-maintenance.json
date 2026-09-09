@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
@@ -14,9 +16,19 @@
     "sourceMap": false,
     "declaration": false,
     "incremental": false,
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": [
+        "./*"
+      ],
+      "@awop/protocol": [
+        "./src/awop-protocol/index.ts"
+      ],
+      "@awop/protocol/*": [
+        "./src/awop-protocol/*.ts"
+      ]
     }
   },
   "include": [
@@ -32,5 +44,8 @@
     "tests/integration/prisma-table-definitions.test.ts",
     "tests/integration/prisma-test-db-concurrency.test.ts"
   ],
-  "exclude": ["node_modules", "dist"]
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }

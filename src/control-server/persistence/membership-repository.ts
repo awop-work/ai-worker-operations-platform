@@ -17,7 +17,7 @@ import {
 import {
   type PayloadDigest,
   type RestoreGeneration,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import type { SafeLogAttributes } from "@/src/shared/structured-logging.js";
 
 export const MEMBERSHIP_ROLES = [

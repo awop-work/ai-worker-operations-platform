@@ -18,8 +18,8 @@ import {
   type RunnerTransportMessage,
   type RunnerTransportProjectScopeAuthorizationPort,
 } from "@/src/local-runner/transport-session.js";
-import { createEnvelope, parseRunnerId } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { createEnvelope, parseRunnerId } from "@awop/protocol/contracts";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 
 const RUNNER_ID = parseRunnerId("entrypoint-integration-runner");
 const SESSION_ID = "entrypoint-integration-session";

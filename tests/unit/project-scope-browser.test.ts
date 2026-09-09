@@ -13,7 +13,7 @@ import type {
   ProjectAuthorizationRequest,
 } from "@/src/control-server/authorization/project-authorization.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
-import { createProjectId } from "@/src/awop-protocol/contracts";
+import { createProjectId } from "@awop/protocol/contracts";
 import { parseProjectOperation } from "@/src/control-server/authorization/role-permissions-contract.js";
 
 const SESSION: AuthenticatedApplicationSession = Object.freeze({

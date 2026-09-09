@@ -1,5 +1,5 @@
-import type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
-import type { RunnerSession } from "@/src/awop-protocol/runner-transport-contract";
+import type { RunnerAvailabilitySnapshot } from "@awop/protocol/runner-protocol-contract";
+import type { RunnerSession } from "@awop/protocol/runner-transport-contract";
 import type {
   ConflictEligibilityResult,
 } from "@/src/control-server/conflict/conflict-eligibility-contract.js";
@@ -17,7 +17,7 @@ import type {
   ProjectId,
   RunnerId,
   TaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 /**
  * The version vector is assembled by the owning read boundaries before this

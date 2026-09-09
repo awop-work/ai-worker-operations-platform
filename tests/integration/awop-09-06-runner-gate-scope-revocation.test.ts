@@ -34,8 +34,8 @@ import {
   RunnerTaskIngress,
 } from "@/src/local-runner/runner-task-ingress.js";
 import type { RunnerTransportAcceptedMessage } from "@/src/local-runner/transport-session-contract.js";
-import { createEnvelope, parseProjectId } from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/shared/operation-identity.js";
+import { createEnvelope, parseProjectId } from "@awop/protocol/contracts";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 
 const macOnly = process.platform !== "darwin"
   ? "requires the macOS Runner process boundary"
