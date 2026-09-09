@@ -116,6 +116,11 @@ type ResolvedInstallation = Readonly<{
   stateDirectory: string;
 }>;
 
+type StateSnapshot = Readonly<{
+  backupDirectory: string;
+  stateExisted: boolean;
+}>;
+
 function fail(code: RunnerInstallErrorCode): never {
   throw new RunnerInstallError(code);
 }
@@ -166,6 +171,44 @@ function resolveInstallation(options: {
     currentDirectory: join(installRoot, "current"),
     stateDirectory: join(installRoot, "state"),
   });
+}
+
+async function assertDirectoryWithin(
+  child: string,
+  parent: string,
+): Promise<void> {
+  let childTarget: string;
+  let parentTarget: string;
+  try {
+    childTarget = await realpath(child);
+    parentTarget = await realpath(parent);
+  } catch {
+    return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
+  }
+  if (!isWithin(childTarget, parentTarget)) {
+    return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
+  }
+}
+
+async function prepareOwnedDirectories(
+  installation: ResolvedInstallation,
+): Promise<void> {
+  try {
+    const homeTarget = await realpath(installation.homeDirectory);
+    await mkdir(installation.installRoot, { recursive: true });
+    const installTarget = await realpath(installation.installRoot);
+    if (!isWithin(installTarget, homeTarget)) {
+      return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
+    }
+    await mkdir(installation.versionsDirectory, { recursive: true });
+    await assertDirectoryWithin(
+      installation.versionsDirectory,
+      installation.installRoot,
+    );
+  } catch (error: unknown) {
+    if (error instanceof RunnerInstallError) throw error;
+    return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
+  }
 }
 
 async function readManifest(
@@ -256,7 +299,7 @@ async function stageVersion(
   version: string,
   installation: ResolvedInstallation,
 ): Promise<string> {
-  await mkdir(installation.versionsDirectory, { recursive: true });
+  await prepareOwnedDirectories(installation);
   const destination = join(installation.versionsDirectory, version);
   if (await pathExists(destination)) {
     return fail("RUNNER_INSTALL_VERSION_EXISTS");
@@ -272,9 +315,11 @@ async function stageVersion(
       force: false,
     });
     await rename(temporary, destination);
+    await assertDirectoryWithin(destination, installation.versionsDirectory);
     return destination;
   } catch (error: unknown) {
     await rm(temporary, { recursive: true, force: true });
+    await rm(destination, { recursive: true, force: true });
     if (error instanceof RunnerInstallError) throw error;
     return fail("RUNNER_INSTALL_DISTRIBUTION_INVALID");
   }
@@ -284,6 +329,10 @@ async function atomicCurrentSwitch(
   installation: ResolvedInstallation,
   version: string,
 ): Promise<void> {
+  const targetDirectory = join(installation.versionsDirectory, version);
+  if (!(await pathExists(targetDirectory))) {
+    return fail("RUNNER_INSTALL_SWITCH_FAILED");
+  }
   const temporary = join(
     installation.installRoot,
     `.current-${process.pid}-${randomUUID()}`,
@@ -341,6 +390,75 @@ async function startLaunchAgentPaused(
   }
 }
 
+async function createStateSnapshot(
+  installation: ResolvedInstallation,
+): Promise<StateSnapshot> {
+  await prepareOwnedDirectories(installation);
+  const backupDirectory = join(
+    installation.installRoot,
+    `.state-backup-${process.pid}-${randomUUID()}`,
+  );
+  const stateExisted = await pathExists(installation.stateDirectory);
+  if (!stateExisted) {
+    await mkdir(installation.stateDirectory, { recursive: true });
+    await assertDirectoryWithin(
+      installation.stateDirectory,
+      installation.installRoot,
+    );
+    return Object.freeze({ backupDirectory, stateExisted: false });
+  }
+
+  const stateStat = await lstat(installation.stateDirectory);
+  if (stateStat.isSymbolicLink() || !stateStat.isDirectory()) {
+    return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
+  }
+  await assertDirectoryWithin(
+    installation.stateDirectory,
+    installation.installRoot,
+  );
+  try {
+    await rename(installation.stateDirectory, backupDirectory);
+    await cp(backupDirectory, installation.stateDirectory, {
+      recursive: true,
+      errorOnExist: true,
+      force: false,
+    });
+    return Object.freeze({ backupDirectory, stateExisted: true });
+  } catch {
+    if (await pathExists(backupDirectory)) {
+      await rm(installation.stateDirectory, { recursive: true, force: true });
+      await rename(backupDirectory, installation.stateDirectory).catch(
+        () => undefined,
+      );
+    }
+    return fail("RUNNER_INSTALL_STATE_MIGRATION_FAILED");
+  }
+}
+
+async function restoreStateSnapshot(
+  installation: ResolvedInstallation,
+  snapshot: StateSnapshot,
+): Promise<void> {
+  try {
+    await rm(installation.stateDirectory, { recursive: true, force: true });
+    if (snapshot.stateExisted) {
+      await rename(snapshot.backupDirectory, installation.stateDirectory);
+    } else {
+      await rm(snapshot.backupDirectory, { recursive: true, force: true });
+    }
+  } catch {
+    return fail("RUNNER_INSTALL_STATE_MIGRATION_FAILED");
+  }
+}
+
+async function commitStateSnapshot(snapshot: StateSnapshot): Promise<void> {
+  try {
+    await rm(snapshot.backupDirectory, { recursive: true, force: true });
+  } catch {
+    return fail("RUNNER_INSTALL_STATE_MIGRATION_FAILED");
+  }
+}
+
 async function migrateState(
   installation: ResolvedInstallation,
   migrator: RunnerStateMigrator | undefined,
@@ -351,7 +469,6 @@ async function migrateState(
   if (migrator === undefined) {
     return fail("RUNNER_INSTALL_STATE_MIGRATION_FAILED");
   }
-  await mkdir(installation.stateDirectory, { recursive: true });
   try {
     await migrator.migrate({
       fromVersion,
@@ -395,11 +512,11 @@ export async function installRunnerDistribution(
 ): Promise<RunnerInstallResult> {
   const prepared = await prepareDistribution(options);
   const { installation, manifest, source } = prepared;
+  await prepareOwnedDirectories(installation);
   if ((await currentVersion(installation)) !== null) {
     return fail("RUNNER_INSTALL_ALREADY_INSTALLED");
   }
 
-  await mkdir(installation.installRoot, { recursive: true });
   const versionDirectory = await stageVersion(
     source,
     manifest.version,
@@ -427,6 +544,7 @@ export async function updateRunnerDistribution(
 ): Promise<RunnerInstallResult> {
   const prepared = await prepareDistribution(options);
   const { installation, manifest, source } = prepared;
+  await prepareOwnedDirectories(installation);
   const previousVersion = await currentVersion(installation);
   if (previousVersion === null) {
     return fail("RUNNER_INSTALL_NOT_INSTALLED");
@@ -440,9 +558,11 @@ export async function updateRunnerDistribution(
     manifest.version,
     installation,
   );
+  let snapshot: StateSnapshot | undefined;
   let switched = false;
   try {
     await stopLaunchAgent(installation, previousVersion);
+    snapshot = await createStateSnapshot(installation);
     await migrateState(
       installation,
       options.stateMigrator,
@@ -452,11 +572,15 @@ export async function updateRunnerDistribution(
     await atomicCurrentSwitch(installation, manifest.version);
     switched = true;
     await startLaunchAgentPaused(installation, manifest.version);
+    await commitStateSnapshot(snapshot);
   } catch (error: unknown) {
     if (switched) {
       await atomicCurrentSwitch(installation, previousVersion).catch(
         () => undefined,
       );
+    }
+    if (snapshot !== undefined) {
+      await restoreStateSnapshot(installation, snapshot).catch(() => undefined);
     }
     await rm(versionDirectory, { recursive: true, force: true });
     throw error;
@@ -477,10 +601,7 @@ export async function uninstallRunnerDistribution(
   const previousVersion = await currentVersion(installation);
 
   try {
-    if (previousVersion !== null) {
-      await stopLaunchAgent(installation, previousVersion);
-    }
-    await options.credentialPort.removeDeviceCredential();
+    await stopLaunchAgent(installation, previousVersion ?? "0.0.0");
   } catch {
     return fail("RUNNER_INSTALL_UNINSTALL_FAILED");
   }
@@ -493,6 +614,7 @@ export async function uninstallRunnerDistribution(
   }
 
   try {
+    await options.credentialPort.removeDeviceCredential();
     await removeCurrent(installation);
     await rm(installation.versionsDirectory, { recursive: true, force: true });
     await rm(installation.stateDirectory, { recursive: true, force: true });
