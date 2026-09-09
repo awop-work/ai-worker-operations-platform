@@ -16,7 +16,7 @@ import {
   type RestoreGeneration,
   type RunnerId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 type RunnerIdentity = Readonly<{
   projectId: ProjectId;

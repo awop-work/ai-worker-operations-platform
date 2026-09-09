@@ -7,7 +7,7 @@ import {
   type TaskId,
 }
 // @ts-expect-error TS5097 -- the runner alias rewrite converts this source .ts target to emitted .js.
-from "@/src/shared/contracts.ts";
+from "@/src/awop-protocol/contracts.ts";
 
 /**
  * Correlation is a scalar tracing context, not an authorization context.

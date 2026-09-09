@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
 
-import { parseProjectId } from "@/src/shared/contracts.js";
+import { parseProjectId } from "@/src/awop-protocol/contracts";
 import {
   validateProviderPermissionAuditAppendInput,
   type ProviderPermissionAuditAppendInput,

@@ -1,7 +1,7 @@
 import {
   parseRunnerId,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   redactLogAttributes,
   type SafeLogAttributes,

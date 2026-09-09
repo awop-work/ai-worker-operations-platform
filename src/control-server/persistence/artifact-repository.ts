@@ -19,7 +19,7 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   ARTIFACT_ATTACHMENT_KINDS,
   ARTIFACT_ATTACHMENT_QUOTA_BYTES,

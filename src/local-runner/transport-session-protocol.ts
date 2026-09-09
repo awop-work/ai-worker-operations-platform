@@ -28,7 +28,7 @@ import {
   type SchemaVersion,
   type TaskId,
   type VersionedEnvelope,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 export type InputRecord = Record<string, unknown>;

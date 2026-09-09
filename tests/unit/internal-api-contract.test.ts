@@ -30,7 +30,7 @@ import {
   validateInternalApiResponse,
   validateInternalApiResponseForRequest,
   type InternalApiLimitProfile,
-} from "@/src/shared/internal-api-contract.js";
+} from "@/src/awop-protocol/internal-api-contract";
 
 const PAYLOAD_DIGEST =
   "sha256:0000000000000000000000000000000000000000000000000000000000000000";

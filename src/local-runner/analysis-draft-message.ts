@@ -7,7 +7,7 @@ import {
   parseRunnerId,
   type RestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 import type { RunnerTransportMessage } from "./transport-session.js";
 import {

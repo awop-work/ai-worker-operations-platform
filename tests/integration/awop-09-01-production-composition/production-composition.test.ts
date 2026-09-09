@@ -34,8 +34,8 @@ type ProductionRuntime = Readonly<{
   instrumentation: typeof import("@/src/instrumentation.js");
   csrf: typeof import("@/src/auth/csrf.js");
   sessionCookie: typeof import("@/src/auth/session-cookie.js");
-  contracts: typeof import("@/src/shared/contracts.js");
-  internalApi: typeof import("@/src/shared/internal-api-contract.js");
+  contracts: typeof import("@/src/awop-protocol/contracts");
+  internalApi: typeof import("@/src/awop-protocol/internal-api-contract");
   auditContract: typeof import("@/src/control-server/audit/audit-event-contract.js");
   auditQuery: typeof import("@/src/control-server/audit/audit-event-query.js");
   context: typeof import("@/src/control-server/persistence/project-context.js");

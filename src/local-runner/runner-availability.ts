@@ -3,7 +3,7 @@ import {
   parseRunnerId,
   type CommandId,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
 
 export type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";

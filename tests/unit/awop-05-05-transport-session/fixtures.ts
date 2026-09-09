@@ -25,7 +25,7 @@ import {
   parseRunnerId,
   parseRestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-transport-1");
 const PROJECT_ID = "project-transport-1";

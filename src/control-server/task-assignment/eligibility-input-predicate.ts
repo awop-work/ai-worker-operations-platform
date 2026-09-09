@@ -17,7 +17,7 @@ import type {
   ProjectId,
   RunnerId,
   TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 /**
  * The version vector is assembled by the owning read boundaries before this

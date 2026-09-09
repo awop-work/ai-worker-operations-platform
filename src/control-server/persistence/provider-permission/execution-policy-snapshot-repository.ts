@@ -6,7 +6,7 @@ import {
   parseProjectId,
   type ExecutionId,
   type ProjectId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type {
   ProviderPermissionAuditAppendInput,
   ProviderPermissionAuditAppendPort,

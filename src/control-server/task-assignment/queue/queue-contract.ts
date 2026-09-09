@@ -8,7 +8,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const QUEUE_ENTRY_STATUSES = Object.freeze([
   "QUEUED",

@@ -9,7 +9,7 @@ import type {
 } from "@prisma/client";
 
 import { validateTaskContract } from "@/src/control-server/task-contract/task-contract-schema.js";
-import type { ProjectId } from "@/src/shared/contracts.js";
+import type { ProjectId } from "@/src/awop-protocol/contracts";
 import type {
   TaskContractRecord,
   TaskContractRepositoryRecord,

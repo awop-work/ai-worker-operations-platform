@@ -18,7 +18,7 @@ import {
 import {
   parseProjectId,
   parseRestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type {
   InviteLifecycleField,
 } from "./invite-lifecycle.js";

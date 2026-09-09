@@ -6,7 +6,7 @@ import {
   parseTaskId,
   type ExecutionId,
   type RestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   OPERATION_JOURNAL_OPERATION_KINDS,
   OPERATION_JOURNAL_NOTIFICATION_STATUSES,
