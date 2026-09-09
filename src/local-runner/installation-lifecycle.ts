@@ -10,7 +10,15 @@ import {
   rm,
   symlink,
 } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { homedir } from "node:os";
 
 import {
@@ -122,7 +130,11 @@ function isSafeVersion(value: unknown): value is string {
 function isWithin(child: string, parent: string, allowEqual = false): boolean {
   const result = relative(resolve(parent), resolve(child));
   if (result === "") return allowEqual;
-  return result !== ".." && !result.startsWith(`..${sep}`) && !resolve(result).startsWith(`${sep}`);
+  return (
+    result !== ".." &&
+    !result.startsWith(`..${sep}`) &&
+    !isAbsolute(result)
+  );
 }
 
 function resolveHome(value: string | undefined): string {
@@ -156,7 +168,9 @@ function resolveInstallation(options: {
   });
 }
 
-async function readManifest(distributionDirectory: string): Promise<RunnerReleaseManifest> {
+async function readManifest(
+  distributionDirectory: string,
+): Promise<RunnerReleaseManifest> {
   let input: ReleaseManifestInput;
   try {
     input = JSON.parse(
@@ -199,7 +213,10 @@ async function currentVersion(
     }
     return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
   }
-  const resolvedTarget = resolve(dirname(installation.currentDirectory), target);
+  const resolvedTarget = resolve(
+    dirname(installation.currentDirectory),
+    target,
+  );
   if (!isWithin(resolvedTarget, installation.versionsDirectory)) {
     return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
   }
@@ -281,7 +298,9 @@ async function atomicCurrentSwitch(
   }
 }
 
-async function removeCurrent(installation: ResolvedInstallation): Promise<void> {
+async function removeCurrent(
+  installation: ResolvedInstallation,
+): Promise<void> {
   try {
     await rm(installation.currentDirectory, { force: true });
   } catch {
@@ -347,7 +366,13 @@ async function migrateState(
 
 async function prepareDistribution(
   options: RunnerInstallOptions,
-): Promise<Readonly<{ installation: ResolvedInstallation; manifest: RunnerReleaseManifest; source: string }>> {
+): Promise<
+  Readonly<{
+    installation: ResolvedInstallation;
+    manifest: RunnerReleaseManifest;
+    source: string;
+  }>
+> {
   const installation = resolveInstallation(options);
   let source: string;
   try {
