@@ -301,12 +301,16 @@ async function currentVersion(
     return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
   }
   let canonical: string;
+  let canonicalVersionsDirectory: string;
   try {
-    canonical = await realpath(resolvedTarget);
+    [canonical, canonicalVersionsDirectory] = await Promise.all([
+      realpath(resolvedTarget),
+      realpath(installation.versionsDirectory),
+    ]);
   } catch {
     return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
   }
-  if (!isWithin(canonical, installation.versionsDirectory)) {
+  if (!isWithin(canonical, canonicalVersionsDirectory)) {
     return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
   }
   const version = basename(canonical);

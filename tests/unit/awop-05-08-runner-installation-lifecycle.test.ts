@@ -129,7 +129,9 @@ test("install stages a signed distribution and atomically selects it", async () 
     assert.deepEqual(host.registered, ["0.1.0"]);
     assert.equal(
       await realpath(join(installRoot(homeDirectory), "current")),
-      join(installRoot(homeDirectory), "versions", "0.1.0"),
+      await realpath(
+        join(installRoot(homeDirectory), "versions", "0.1.0"),
+      ),
     );
   } finally {
     await rm(homeDirectory, { recursive: true, force: true });
@@ -179,7 +181,9 @@ test("update restores old current and state when new LaunchAgent startup fails",
     assert.equal(await readFile(stateFile, "utf8"), "old-state");
     assert.equal(
       await realpath(join(installRoot(homeDirectory), "current")),
-      join(installRoot(homeDirectory), "versions", "0.1.0"),
+      await realpath(
+        join(installRoot(homeDirectory), "versions", "0.1.0"),
+      ),
     );
     await assertMissing(
       join(installRoot(homeDirectory), "versions", "0.2.0"),
@@ -249,7 +253,6 @@ test("uninstall removes only AWOP-owned install state and stays disabled when re
     await rm(homeDirectory, { recursive: true, force: true });
   }
 });
-
 
 test("installation composition wires migration, target credential deletion, and server revocation", async () => {
   const homeDirectory = await mkdtemp(join(tmpdir(), "awop-composition-"));
