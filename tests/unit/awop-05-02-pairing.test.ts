@@ -27,7 +27,7 @@ import {
   PairingClientError,
   parsePairingClientRequest,
   serializePairingClientRequest,
-} from "@/src/awop-protocol/pairing-client";
+} from "@awop/protocol/pairing-client";
 
 type PairingCodeWhere = Readonly<{
   pairingCodeId?: string;

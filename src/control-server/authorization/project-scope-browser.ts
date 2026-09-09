@@ -20,7 +20,7 @@ import {
   parseRestoreGeneration,
   type ProjectId,
   type RestoreGeneration,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   parseProjectOperation,
   type ProjectOperation,

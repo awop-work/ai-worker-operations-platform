@@ -1,4 +1,4 @@
-import { createHealthReport, type HealthReport } from "@/src/awop-protocol/health";
+import { createHealthReport, type HealthReport } from "@awop/protocol/health";
 import {
   readHttpOrigin,
   type RuntimeEnvironment,

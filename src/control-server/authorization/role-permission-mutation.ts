@@ -46,7 +46,7 @@ import {
   type PayloadDigest,
   type ProjectId,
   type RestoreGeneration,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import type { SafeLogAttributes } from "@/src/shared/structured-logging";
 
 export const PROJECT_PERMISSION_AUDIT_EVENT_KIND = "STATE_CHANGE" as const;

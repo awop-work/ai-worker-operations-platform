@@ -1,5 +1,5 @@
 import { createControlServerHealth } from "@/src/control-server/health";
-import type { HealthReport } from "@/src/awop-protocol/health";
+import type { HealthReport } from "@awop/protocol/health";
 import { toSafeConfigurationMessage } from "@/src/shared/runtime-configuration";
 
 export const dynamic = "force-dynamic";

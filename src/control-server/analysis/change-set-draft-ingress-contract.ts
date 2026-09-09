@@ -13,7 +13,7 @@ import type {
 import type {
   ProjectId,
   VersionedEnvelope,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 export const CHANGE_SET_DRAFT_INGRESS_OPERATION_KEY = "TASK_EXECUTE" as const;
 export const CHANGE_SET_DRAFT_INGRESS_AUTHORIZATION_ALLOWED_OUTCOME =

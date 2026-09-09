@@ -8,7 +8,7 @@ import type {
 import {
   parseCanonicalControlServerOrigin,
   parsePairingCode,
-} from "@/src/awop-protocol/pairing-client";
+} from "@awop/protocol/pairing-client";
 
 export const PAIRING_CODE_DIGEST_PURPOSE = "pairing-code" as const;
 export const PAIRING_CODE_DIGEST_VERSION = 1 as const;

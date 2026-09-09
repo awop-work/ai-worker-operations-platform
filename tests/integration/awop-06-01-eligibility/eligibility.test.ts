@@ -16,7 +16,7 @@ import {
   parseRestoreGeneration,
   parseRunnerId,
   parseTaskId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 const PROJECT_ID = parseProjectId("project-eligibility-integration");
 const FOREIGN_PROJECT_ID = parseProjectId("project-eligibility-foreign");

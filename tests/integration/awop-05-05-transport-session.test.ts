@@ -23,13 +23,13 @@ import {
   type RunnerTransportAuthorityClient,
   type RunnerTransportAuthorityRequest,
 } from "@/src/local-runner/transport-session.js";
-import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 import {
   createEnvelope,
   parseRunnerId,
   parseRestoreGeneration,
   type RunnerId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-transport-integration");
 const PRINCIPAL = Symbol("integration-server-principal");

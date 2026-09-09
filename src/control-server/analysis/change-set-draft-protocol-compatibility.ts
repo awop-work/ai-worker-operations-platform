@@ -1,4 +1,4 @@
-import type { MapChangeSetDraft as ProtocolMapChangeSetDraft } from "@/src/awop-protocol/map-change-set-draft-contract";
+import type { MapChangeSetDraft as ProtocolMapChangeSetDraft } from "@awop/protocol/map-change-set-draft-contract";
 import type { MapChangeSetDraft as ControlPlaneMapChangeSetDraft } from "./change-set-draft.js";
 
 type Assert<T extends true> = T;

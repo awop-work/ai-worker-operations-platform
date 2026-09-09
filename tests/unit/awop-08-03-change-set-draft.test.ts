@@ -8,7 +8,7 @@ import {
   createMapChangeSetDraft,
 } from "@/src/control-server/analysis/change-set-draft.js";
 import type { GenericAnalyzerResult } from "@/src/control-server/analysis/generic-analyzer.js";
-import { createProjectId, createTaskId } from "@/src/awop-protocol/contracts";
+import { createProjectId, createTaskId } from "@awop/protocol/contracts";
 
 const baseCommitSha = "a".repeat(40);
 const targetCommitSha = "b".repeat(40);

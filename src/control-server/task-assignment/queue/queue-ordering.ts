@@ -16,7 +16,7 @@ import {
   type QueueWaitingReason,
   type QueueWaitingReasonCode,
 } from "./queue-contract.js";
-import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/awop-protocol/contracts";
+import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@awop/protocol/contracts";
 
 const ACTIVE_QUEUE_STATUS = "QUEUED" as const;
 

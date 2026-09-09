@@ -28,7 +28,7 @@ import {
   requireProjectContext,
   type ProjectContext,
 } from "@/src/control-server/persistence/project-context.js";
-import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/awop-protocol/contracts";
+import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@awop/protocol/contracts";
 
 export const CONFLICT_DECISION_APPLICATION_STALE_CODE =
   "STALE_CONFLICT_DECISION" as const;

@@ -1,5 +1,5 @@
 import type { InviteView } from "@/src/control-server/invite/invite-lifecycle";
-import { parseProjectId } from "@/src/awop-protocol/contracts";
+import { parseProjectId } from "@awop/protocol/contracts";
 import {
   hasExactDataKeys,
   isFiniteDate,

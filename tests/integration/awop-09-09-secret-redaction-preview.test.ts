@@ -18,7 +18,7 @@ import {
   parseArtifactId,
   parseRunnerId,
   type RunnerId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-secret-redaction-integration");
 const SCOPE: RunnerExecutionScopeInput = {

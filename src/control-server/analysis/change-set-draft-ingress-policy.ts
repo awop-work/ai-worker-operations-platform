@@ -1,4 +1,4 @@
-import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 import {
   MAP_CONSTRAINT_ERROR_CODE,
   MAP_VERSION_CONFLICT_CODE,
@@ -16,7 +16,7 @@ import {
   parseProjectId,
   parseRestoreGeneration,
   type ProjectId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE,
   MapChangeSetDraftRepositoryError,

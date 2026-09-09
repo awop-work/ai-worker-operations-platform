@@ -2,7 +2,7 @@ import {
   parseCanonicalControlServerOrigin,
   parsePairingClientRequest,
   type PairingClientRequest,
-} from "@/src/awop-protocol/pairing-client";
+} from "@awop/protocol/pairing-client";
 import {
   PairingCodeStoreError,
   type PairingCodeRegistrationHandler,

@@ -116,7 +116,7 @@ Control PlaneからWeb EntryへのRuntime Importは許可しない。`server-boo
 
 Phase 2でProtocol契約の互換re-export shimは削除した。通信契約の定義元は`src/awop-protocol`の`@awop/protocol` Packageである。旧Pathを維持するためだけの中継Fileを再導入しない。
 
-Phase 3でLocal RunnerはRepository内部の`@/src/awop-protocol/...`参照を廃止し、公開subpath `@awop/protocol/*`だけを利用する形へ移行した。Runnerを別Repositoryへ移すときにSource importを書き換える必要はない。Control Plane / Web Entryは現在同Repository内にあるため、各Componentの分離Phaseまでは既存のSource参照を許容する。
+Phase 3でLocal RunnerはRepository内部の`@awop/protocol/...`参照を廃止し、公開subpath `@awop/protocol/*`だけを利用する形へ移行した。Runnerを別Repositoryへ移すときにSource importを書き換える必要はない。Control Plane / Web Entryは現在同Repository内にあるため、各Componentの分離Phaseまでは既存のSource参照を許容する。
 
 `src/local-runner/transport-session-contract.ts`はConnector / Channel / AuthorityなどRunner RuntimeのPortも所有するため、ファイル全体をProtocolへ移さない。`RunnerSession`などの純粋Wire DTOだけを`src/awop-protocol/runner-transport-contract.ts`へ抽出し、Runner側定義とはcompile-time互換性検査を行う。
 

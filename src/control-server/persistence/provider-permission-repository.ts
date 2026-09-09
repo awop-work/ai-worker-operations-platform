@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 
 import {
   parseProjectId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import type {
   ProviderPermissionAuditAppendInput,
   ProviderPermissionAuditAppendPort,

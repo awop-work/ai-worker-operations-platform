@@ -14,7 +14,7 @@ import type {
 import type {
   InternalApiLimitProfile,
   InternalApiRequest,
-} from "@/src/awop-protocol/internal-api-contract";
+} from "@awop/protocol/internal-api-contract";
 
 import {
   createApplicationSessionRuntime,

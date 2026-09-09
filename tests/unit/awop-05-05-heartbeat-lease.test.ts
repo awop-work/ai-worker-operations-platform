@@ -16,7 +16,7 @@ import {
   parseRunnerId,
   parseRestoreGeneration,
   parseSchemaVersion,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import type {
   RunnerSession,
   RunnerTransportLease,

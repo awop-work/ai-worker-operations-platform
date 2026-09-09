@@ -21,12 +21,12 @@ import {
   type RunnerTransportCredentialGate,
   type RunnerTransportProjectScopeAuthorizationPort,
 } from "@/src/local-runner/transport-session.js";
-import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 import {
   createEnvelope,
   parseRunnerId,
   type RunnerId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 const PROJECT_ID = "project-composition-integration";
 const REPOSITORY_ID = "repository-composition-integration";

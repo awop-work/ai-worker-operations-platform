@@ -18,7 +18,7 @@ import type { ProjectContext } from
 import {
   type InternalApiLimitProfile,
   type InternalApiRequest,
-} from "@/src/awop-protocol/internal-api-contract";
+} from "@awop/protocol/internal-api-contract";
 import {
   hasExactDataKeys,
   hasProjectContextShape,
