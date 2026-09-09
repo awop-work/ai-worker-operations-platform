@@ -1,0 +1,45 @@
+name: Phase3 doc alignment
+
+on:
+  push:
+    branches:
+      - refactor/extract-awop-runner
+
+permissions:
+  contents: write
+
+jobs:
+  align:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 10
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/extract-awop-runner
+
+      - name: Align architecture text
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = 'docs/architecture/system-architecture.md';
+          const current = fs.readFileSync(file, 'utf8');
+          const oldText = 'Phase 3でLocal RunnerはRepository内部の`@awop/protocol/...`参照を廃止し、公開subpath `@awop/protocol/*`だけを利用する形へ移行した。Runnerを別Repositoryへ移すときにSource importを書き換える必要はない。Control Plane / Web Entryは現在同Repository内にあるため、各Componentの分離Phaseまでは既存のSource参照を許容する。';
+          const newText = 'Phase 3ではWeb Entry、Control Plane、Local Runnerを含むconsumerのProtocol参照を`@awop/protocol/*`へ統一した。monorepo内の型検査ではtsconfigのpathsで同じPackage名を`src/awop-protocol` Sourceへ解決し、Runner Package単体では`@awop/protocol`のBuild成果物へ解決する。これによりbranded型の定義を二重化せず、Runnerを別Repositoryへ移すときもSource importを書き換える必要がない。';
+          if (!current.includes(oldText)) throw new Error('architecture paragraph not found');
+          fs.writeFileSync(file, current.replace(oldText, newText));
+          NODE
+
+      - name: Commit alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rm -f .github/workflows/phase3-doc-alignment.yml
+          git add -A
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: align protocol package consumer boundary'
+          git push origin HEAD:refactor/extract-awop-runner
