@@ -7,8 +7,7 @@
         "src/awop-protocol",
         "src/shared/contracts.ts",
         "src/shared/internal-api-contract.ts",
-        "src/shared/runner-protocol-contract.ts",
-        "src/local-runner/pairing-client.ts"
+        "src/shared/runner-protocol-contract.ts"
       ],
       "mayImport": ["awop-protocol"]
     },
