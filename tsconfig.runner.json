@@ -12,6 +12,10 @@
     "plugins": [],
     "types": ["node"]
   },
-  "include": ["src/local-runner/**/*.ts", "src/shared/**/*.ts"],
+  "include": [
+    "src/awop-protocol/**/*.ts",
+    "src/local-runner/**/*.ts",
+    "src/shared/**/*.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

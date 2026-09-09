@@ -19,7 +19,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const CONFLICT_SNAPSHOT_INVALID_REQUEST_CODE =
   "CONFLICT_SNAPSHOT_INVALID_REQUEST" as const;

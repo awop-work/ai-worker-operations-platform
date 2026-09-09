@@ -3,7 +3,7 @@ import {
   parseRestoreGeneration,
   type PayloadDigest,
   type RestoreGeneration,
-} from "@/src/shared/contracts";
+} from "@/src/awop-protocol/contracts";
 import {
   redactLogAttributes,
   type SafeLogAttributes,

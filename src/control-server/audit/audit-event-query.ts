@@ -29,7 +29,7 @@ import {
   type OperationId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts";
+} from "@/src/awop-protocol/contracts";
 import type { SafeLogAttributes } from "@/src/shared/structured-logging";
 
 export const AUDIT_EVENT_QUERY_INVALID_CODE =

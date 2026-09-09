@@ -15,7 +15,7 @@ import {
   parseProjectId,
   parseRunnerId,
   parseTaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const PROJECT_ID = "project-a";
 const REPOSITORY_ID = "repository-a";

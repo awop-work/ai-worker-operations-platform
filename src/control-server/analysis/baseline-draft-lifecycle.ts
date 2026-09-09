@@ -1,7 +1,7 @@
 import {
   parseProjectId,
   type ProjectId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   validateAuditEventAppendInput,
   type AuditEventAppendInput,

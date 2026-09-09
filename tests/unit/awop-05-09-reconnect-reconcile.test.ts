@@ -16,7 +16,7 @@ import {
   parseRestoreGeneration,
   parseRunnerId,
   parseSchemaVersion,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-reconnect-unit");
 const TASK_ID = "task-reconnect-unit";

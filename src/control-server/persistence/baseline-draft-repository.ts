@@ -35,7 +35,7 @@ import {
   type ProjectId,
   type RunnerId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { updateWithExpectedVersion } from "@/src/control-server/persistence/version-guard.js";
 
 export const BASELINE_DRAFT_STATUSES = [

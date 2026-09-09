@@ -19,12 +19,19 @@ cp .env.runner.example .env.runner.local
 npm run check
 ```
 
-`npm run check`はArchitecture境界、File Size、Lint、WebとLocal Runnerの型検査、Unit Test、Web Buildを順に実行します。Unit TestのためにLocal RunnerもBuildします。
+`npm run check`はArchitecture境界、File Size、Lint、Protocol / Web / Local Runnerを含む型検査、Unit Test、Web Buildを順に実行します。Unit TestのためにLocal RunnerもBuildします。
 
 Architecture境界だけを確認する場合は次を実行します。
 
 ```sh
 npm run check:architecture
+```
+
+Protocol Packageだけを検査・Buildする場合は次を実行します。
+
+```sh
+npm run typecheck:protocol
+npm run build:protocol
 ```
 
 ## ローカル起動
@@ -48,17 +55,18 @@ Local Runnerは設定を検査してHealth情報を出力した後に終了し�
 
 現在の物理配置は次の通りです。
 
+- `src/awop-protocol`: Browser / Control Plane / Local Runner間の通信契約を所有するRepository内Package境界
 - `src/app`: Next.jsによるWeb Entry（UI / HTTP API Route）
 - `src/auth`: Control Planeの認証境界
 - `src/control-server`: Control PlaneのServer側処理
 - `src/local-runner`: macOS Local Runnerの独立したBuild対象
-- `src/shared`: 分離可能な共有契約と副作用のない共通処理
+- `src/shared`: Applicationに依存しない副作用のない共通処理
 - `tests/unit`: Node.js標準Test RunnerによるUnit Test
 - `tests/fixtures`: 後続試験で使う合成Fixtureの配置先
 
-Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。RunnerはControl Plane / Web Entryへ直接依存せず、Control PlaneはRunner実装へ直接依存しません。
+Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。`awop-protocol`はWeb / Control Plane / Runner実装へ依存できません。RunnerはControl Plane / Web Entryへ直接依存せず、Control PlaneはRunner実装へ直接依存しません。
 
-Runtime構成、`awop-protocol`の位置付け、推奨Repository構成、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
+Protocolの現行Source Package境界は[`src/awop-protocol/README.md`](src/awop-protocol/README.md)を参照してください。Runtime構成、`awop-protocol`の位置付け、推奨Repository構成、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
 
 初期境界の履歴は[`docs/adr/0001-repository-and-process-boundaries.md`](docs/adr/0001-repository-and-process-boundaries.md)、疎結合化の後続決定は[`docs/adr/0008-decoupled-application-and-repository-boundaries.md`](docs/adr/0008-decoupled-application-and-repository-boundaries.md)に記録しています。
 

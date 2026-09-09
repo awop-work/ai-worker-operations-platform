@@ -14,7 +14,7 @@ import { createProjectContext } from "@/src/control-server/persistence/project-c
 import {
   INTERNAL_API_PAYLOAD_TOO_LARGE_CODE,
   INTERNAL_API_UNSUPPORTED_SCHEMA_VERSION_CODE,
-} from "@/src/shared/internal-api-contract.js";
+} from "@/src/awop-protocol/internal-api-contract";
 import {
   InternalApiAuthMiddleware,
   type BrowserInternalApiAuthRequest,

@@ -14,7 +14,7 @@ import {
   type RestoreGeneration,
   type SchemaVersion,
   type VersionedEnvelope,
-} from "./contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const SUPPORTED_SCHEMA_VERSIONS = [
   SHARED_SCHEMA_VERSION,

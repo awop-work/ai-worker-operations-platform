@@ -11,7 +11,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const CONFLICT_DECISION_SCHEMA_VERSION = 1 as const;
 export const CONFLICT_DECISION_RESULTS = Object.freeze([

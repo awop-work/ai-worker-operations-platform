@@ -22,7 +22,7 @@ import {
   parseRunnerId,
   parseSchemaVersion,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-execution-slots-integration");
 const PROJECT_ID = "project-execution-slots-integration";

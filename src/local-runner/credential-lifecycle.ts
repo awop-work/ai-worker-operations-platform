@@ -14,7 +14,7 @@ import {
   parseRestoreGeneration,
   type RestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 import {
   isAuthority,

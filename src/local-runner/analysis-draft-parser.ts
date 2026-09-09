@@ -8,7 +8,7 @@ import type {
   MapChangeSetDraftNode,
   MapChangeSetDraftUnconfirmedItem,
   MapChangeSetDraftUnsupportedFormat,
-} from "@/src/control-server/analysis/change-set-draft.js";
+} from "@/src/awop-protocol/map-change-set-draft-contract";
 import {
   normalizeRepositoryRelativePath,
   toRepositoryRelativePath,
@@ -16,7 +16,7 @@ import {
 import {
   parseProjectId,
   parseTaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   ANALYZER_DRAFT_TRANSPORT_ALLOWLIST_VIOLATION_CODE,
   ANALYZER_DRAFT_TRANSPORT_INPUT_INVALID_CODE,

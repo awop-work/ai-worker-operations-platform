@@ -13,7 +13,7 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { requireProjectContext } from "@/src/control-server/persistence/project-context.js";
 
 export const BACKUP_CAPTURE_INPUT_INVALID_CODE =

@@ -14,7 +14,7 @@ import {
 import {
   OPERATION_JOURNAL_SCHEMA_VERSION,
 } from "./operation-journal.js";
-import type { OperationId } from "@/src/shared/contracts.js";
+import type { OperationId } from "@/src/awop-protocol/contracts";
 
 type JournalDocument = Readonly<{
   schemaVersion: typeof OPERATION_JOURNAL_SCHEMA_VERSION;

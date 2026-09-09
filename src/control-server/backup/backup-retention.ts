@@ -20,7 +20,7 @@ import {
   parsePayloadDigest,
   type ArtifactId,
   type PayloadDigest,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const BACKUP_RETENTION_SUCCESS_GENERATION_COUNT = 3 as const;
 export const BACKUP_DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000;

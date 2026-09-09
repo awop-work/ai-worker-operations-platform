@@ -10,7 +10,7 @@ import {
   type QueueConflictProjection,
   type QueueTaskProjection,
 } from "@/src/control-server/task-assignment/queue/queue-contract.js";
-import { parseProjectId, parseTaskId } from "@/src/shared/contracts.js";
+import { parseProjectId, parseTaskId } from "@/src/awop-protocol/contracts";
 
 const PROJECT_ID = parseProjectId("project-awop-06-05-unit");
 const NOW = new Date("2026-09-08T00:00:00.000Z");

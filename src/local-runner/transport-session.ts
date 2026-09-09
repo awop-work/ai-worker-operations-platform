@@ -9,7 +9,7 @@ import {
   type TaskId,
   type RunnerId,
   type SchemaVersion,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   OperationValidationError,
   computePayloadDigest,

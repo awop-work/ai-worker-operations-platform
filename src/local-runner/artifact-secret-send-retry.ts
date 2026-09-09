@@ -13,7 +13,7 @@ import {
 } from "./artifact-secret-scanner.js";
 import type { ArtifactSecretRedactionBoundary } from "./artifact-secret-redaction.js";
 import type { RunnerExecutionScopeInput } from "./execution-slots-queue.js";
-import { parseArtifactId, type ArtifactId } from "@/src/shared/contracts.js";
+import { parseArtifactId, type ArtifactId } from "@/src/awop-protocol/contracts";
 
 /** C2 retries are bounded so a failed local boundary can never loop forever. */
 export const ARTIFACT_SECRET_SEND_RETRY_MAX_ATTEMPTS = 3 as const;

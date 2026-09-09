@@ -1,7 +1,7 @@
 import {
   parseRestoreGeneration,
   type RestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const GENERATION_FENCE_REJECTED_CODE = "GENERATION_FENCE_REJECTED" as const;
 
