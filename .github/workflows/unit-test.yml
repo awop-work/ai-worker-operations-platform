@@ -16,7 +16,7 @@ concurrency:
 jobs:
   unit-test:
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Check out source

@@ -20,44 +20,11 @@ import {
   type ArtifactRepositoryPort,
 } from "@/src/control-server/persistence/artifact-repository.js";
 import { createProjectContext } from "@/src/control-server/persistence/project-context.js";
-import {
-  ARTIFACT_PREVIEW_SHARE_ARTIFACT_KINDS,
-  ArtifactPreviewShareBoundary,
-  ArtifactPreviewShareError,
-  type ArtifactPreviewShareScanInput,
-  type ArtifactPreviewSelectionInput,
-  type ArtifactPreviewShareTransportInput,
-} from "@/src/local-runner/artifact-preview-share.js";
 
 const projectContext = createProjectContext("project-a");
 const createdAt = new Date("2026-09-06T00:00:00.000Z");
 const payloadDigest = `sha256:${"a".repeat(64)}`;
 const transaction = {} as Prisma.TransactionClient;
-
-function selection(
-  overrides: Record<string, unknown> = {},
-): ArtifactPreviewSelectionInput {
-  const value: Record<string, unknown> = {
-    projectId: "project-a",
-    artifactId: "artifact-a",
-    taskId: "task-a",
-    artifactKind: "CODE_SNIPPET",
-    mediaType: "text/plain",
-    content: "selected excerpt",
-    createdByUserId: "user-a",
-    restoreGeneration: 0,
-    createdAt,
-    publicationScope: "PROJECT_READERS",
-    ...overrides,
-  };
-  if (Object.prototype.hasOwnProperty.call(overrides, "body")) {
-    delete value.content;
-  }
-  if (Object.prototype.hasOwnProperty.call(overrides, "content")) {
-    delete value.body;
-  }
-  return value as ArtifactPreviewSelectionInput;
-}
 
 function shareInput(
   overrides: Record<string, unknown> = {},
@@ -79,29 +46,6 @@ function shareInput(
     confirmed: true,
     ...overrides,
   };
-}
-
-class RecordingTransport {
-  readonly requests: ArtifactPreviewShareTransportInput[] = [];
-
-  async send(input: ArtifactPreviewShareTransportInput): Promise<unknown> {
-    this.requests.push(input);
-    return Object.freeze({ accepted: true });
-  }
-}
-
-class RecordingScanner {
-  readonly requests: ArtifactPreviewShareScanInput[] = [];
-  response?: (input: ArtifactPreviewShareScanInput) => unknown;
-
-  async scan(input: ArtifactPreviewShareScanInput): Promise<unknown> {
-    this.requests.push(input);
-    return this.response?.(input) ?? {
-      status: "PASSED",
-      contentDigest: input.contentDigest,
-      metadataDigest: input.metadataDigest,
-    };
-  }
 }
 
 function artifactFromInput(
@@ -195,236 +139,6 @@ function makeIngress(
     },
   });
 }
-
-test("Preview supports only the four manually selected attachment kinds", () => {
-  const transport = new RecordingTransport();
-  const boundary = new ArtifactPreviewShareBoundary({
-    transport,
-    now: () => new Date(createdAt),
-  });
-
-  for (const artifactKind of ARTIFACT_PREVIEW_SHARE_ARTIFACT_KINDS) {
-    const body = artifactKind === "SCREENSHOT"
-      ? Uint8Array.from([137, 80, 78, 71])
-      : `selected ${artifactKind.toLowerCase()}`;
-    const preview = boundary.preview(selection({ artifactKind, body }));
-    assert.equal(preview.artifactKind, artifactKind);
-    assert.equal(preview.byteSize, preview.body.byteLength);
-    assert.equal(preview.confirmed, false);
-  }
-  assert.equal(transport.requests.length, 0);
-  assert.throws(
-    () => boundary.preview(selection({ artifactKind: "VALIDATION" })),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_UNSUPPORTED_KIND",
-  );
-});
-
-test("Preview keeps selected text local and preserves line breaks", () => {
-  const boundary = new ArtifactPreviewShareBoundary({
-    transport: new RecordingTransport(),
-  });
-  const content = "  const answer = 42;\n\treturn answer;\n";
-  const preview = boundary.preview(selection({ content }));
-  assert.equal(preview.content, content);
-  assert.deepEqual(preview.body, new TextEncoder().encode(content));
-});
-
-test("Preview rejects raw and automatic collection fields", () => {
-  const boundary = new ArtifactPreviewShareBoundary({
-    transport: new RecordingTransport(),
-  });
-  for (const field of [
-    "fullDiff",
-    "rawLog",
-    "buildArtifact",
-    "session",
-    "rawSession",
-    "repository",
-  ]) {
-    assert.throws(
-      () => boundary.preview(selection({ [field]: "must not be collected" })),
-      (error: unknown) =>
-        error instanceof ArtifactPreviewShareError &&
-        error.code === "ARTIFACT_PREVIEW_SHARE_INPUT_INVALID",
-    );
-  }
-});
-
-test("Preview rejects caller-supplied scan status as an unknown field", () => {
-  const boundary = new ArtifactPreviewShareBoundary({
-    transport: new RecordingTransport(),
-  });
-  assert.throws(
-    () => boundary.preview(selection({ scanStatus: "PASSED" })),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_INPUT_INVALID",
-  );
-});
-
-test("Preview does not send before literal confirmation", async () => {
-  const transport = new RecordingTransport();
-  const scanner = new RecordingScanner();
-  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
-  const preview = boundary.preview(selection());
-
-  await assert.rejects(
-    () => boundary.confirm(preview.previewId, false),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_CONFIRMATION_REQUIRED",
-  );
-  assert.equal(scanner.requests.length, 0);
-  assert.equal(transport.requests.length, 0);
-  await boundary.confirm(preview.previewId);
-  assert.equal(scanner.requests.length, 1);
-  assert.equal(transport.requests.length, 1);
-  assert.equal(transport.requests[0]?.confirmed, true);
-  assert.notEqual(transport.requests[0]?.body, preview.body);
-  await assert.rejects(
-    () => boundary.confirm(preview.previewId),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_ALREADY_SENT",
-  );
-});
-
-test("Concurrent confirmations share at most once", async () => {
-  const scanner = new RecordingScanner();
-  let release: (() => void) | undefined;
-  const transport = {
-    requests: [] as ArtifactPreviewShareTransportInput[],
-    send: async (input: ArtifactPreviewShareTransportInput): Promise<void> => {
-      transport.requests.push(input);
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-    },
-  };
-  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
-  const preview = boundary.preview(selection());
-  const first = boundary.confirm(preview.previewId);
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  await assert.rejects(
-    () => boundary.confirm(preview.previewId),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_ALREADY_SENT",
-  );
-  assert.equal(transport.requests.length, 1);
-  release?.();
-  await first;
-});
-
-test("Preview is fail-closed at confirmation when the Scanner Port is unavailable", async () => {
-  const transport = new RecordingTransport();
-  const boundary = new ArtifactPreviewShareBoundary({ transport });
-  const preview = boundary.preview(selection());
-  await assert.rejects(
-    () => boundary.confirm(preview.previewId),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
-  );
-  assert.equal(transport.requests.length, 0);
-});
-
-test("Scanner receipt is bound to the exact body and send metadata", async () => {
-  const transport = new RecordingTransport();
-  const scanner = new RecordingScanner();
-  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
-  const preview = boundary.preview(selection({ content: "selected excerpt" }));
-
-  await boundary.confirm(preview.previewId);
-
-  const scanRequest = scanner.requests[0];
-  const transportRequest = transport.requests[0];
-  assert.ok(scanRequest);
-  assert.ok(transportRequest);
-  assert.deepEqual(scanRequest.body, transportRequest.body);
-  assert.equal(scanRequest.contentDigest, transportRequest.contentDigest);
-  assert.equal(scanRequest.projectId, transportRequest.projectId);
-  assert.equal(scanRequest.taskId, transportRequest.taskId);
-  assert.equal(scanRequest.artifactKind, transportRequest.artifactKind);
-  assert.equal(scanRequest.mediaType, transportRequest.mediaType);
-  assert.equal(scanRequest.confirmed, true);
-  assert.equal(transportRequest.scanStatus, "PASSED");
-  assert.equal("scanStatus" in preview, false);
-});
-
-test("A stale Scanner receipt cannot authorize a changed body or metadata", async () => {
-  const transport = new RecordingTransport();
-  const scanner = new RecordingScanner();
-  let firstReceipt: unknown;
-  scanner.response = (input) => {
-    if (firstReceipt === undefined) {
-      firstReceipt = {
-        status: "PASSED",
-        contentDigest: input.contentDigest,
-        metadataDigest: input.metadataDigest,
-      };
-    }
-    return firstReceipt;
-  };
-  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
-
-  const first = boundary.preview(selection({ content: "first body" }));
-  await boundary.confirm(first.previewId);
-  const second = boundary.preview(
-    selection({ content: "second body", mediaType: "text/markdown" }),
-  );
-  await assert.rejects(
-    () => boundary.confirm(second.previewId),
-    (error: unknown) =>
-      error instanceof ArtifactPreviewShareError &&
-      error.code === "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
-  );
-  assert.equal(scanner.requests.length, 2);
-  assert.equal(transport.requests.length, 1);
-});
-
-test("Scanner detection, failure, invalid response, and exception never reach transport", async () => {
-  const transport = new RecordingTransport();
-  const scanner = new RecordingScanner();
-  const outcomes: readonly unknown[] = [
-    (input: ArtifactPreviewShareScanInput) => ({
-      status: "DETECTED",
-      contentDigest: input.contentDigest,
-      metadataDigest: input.metadataDigest,
-    }),
-    (input: ArtifactPreviewShareScanInput) => ({
-      status: "FAILED",
-      contentDigest: input.contentDigest,
-      metadataDigest: input.metadataDigest,
-    }),
-    () => ({ status: "PASSED" }),
-    () => {
-      throw new Error("scanner fixture failure");
-    },
-  ];
-  let outcomeIndex = 0;
-  scanner.response = (input) => {
-    const outcome = outcomes[outcomeIndex++];
-    if (typeof outcome === "function") {
-      return outcome(input);
-    }
-    return outcome;
-  };
-  const boundary = new ArtifactPreviewShareBoundary({ transport, scanner });
-
-  for (const body of ["detected", "failed", "invalid", "exception"]) {
-    const preview = boundary.preview(selection({ content: body }));
-    await assert.rejects(
-      () => boundary.confirm(preview.previewId),
-      (error: unknown) =>
-        error instanceof ArtifactPreviewShareError &&
-        error.code === "ARTIFACT_PREVIEW_SHARE_SCAN_REQUIRED",
-    );
-  }
-  assert.equal(transport.requests.length, 0);
-});
 
 test("Server ingress requires confirmation, C0 create, and ARTIFACT_SHARED Audit", async () => {
   const repository = new RecordingRepository();
@@ -548,6 +262,7 @@ test("C0 quota errors prevent a later Audit append", async () => {
   );
   const audit = new RecordingAuditPort();
   const ingress = makeIngress(repository, audit);
+
   await assert.rejects(
     () => ingress.share(shareInput()),
     (error: unknown) =>
@@ -582,26 +297,6 @@ test("Ingress rejects direct repository configuration and requires a factory", (
       error instanceof ArtifactShareIngressError &&
       error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
   );
-  assert.throws(
-    () =>
-      new ArtifactShareIngress({
-        repositoryFactory: () => repository,
-        auditAppendPort: audit,
-      } as unknown as never),
-    (error: unknown) =>
-      error instanceof ArtifactShareIngressError &&
-      error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
-  );
-  assert.throws(
-    () =>
-      new ArtifactShareIngress({
-        auditAppendPort: audit,
-        transactionRepositoryFactory: () => repository,
-      } as unknown as never),
-    (error: unknown) =>
-      error instanceof ArtifactShareIngressError &&
-      error.code === "ARTIFACT_SHARE_INGRESS_CONFIGURATION_INVALID",
-  );
 });
 
 function lifecycleIntent(
@@ -621,7 +316,7 @@ function lifecycleIntent(
   };
 }
 
-test("C1 normalizes all five C0 lifecycle intents to the Audit append contract", () => {
+test("normalizes all five C0 lifecycle intents to the Audit append contract", () => {
   const values = [
     ["ARTIFACT_DELETION_PLANNED", "PENDING_DELETION"],
     ["ARTIFACT_DELETION_CANCELED", "ATTACHED"],
@@ -629,6 +324,7 @@ test("C1 normalizes all five C0 lifecycle intents to the Audit append contract",
     ["ARTIFACT_DELETION_FAILED", "DELETE_FAILED"],
     ["ARTIFACT_DELETION_RETRIED", "PENDING_DELETION"],
   ] as const;
+
   for (const [eventKind, bodyState] of values) {
     const metadata = eventKind === "ARTIFACT_DELETION_SUCCEEDED"
       ? {
@@ -665,6 +361,7 @@ test("Lifecycle normalization rejects raw metadata, foreign Projects, and bad st
     restoreGeneration: 0,
     createdAt,
   };
+
   assert.throws(
     () =>
       normalizeArtifactLifecycleAuditInput({

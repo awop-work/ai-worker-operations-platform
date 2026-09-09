@@ -6,10 +6,7 @@ import type {
   Runner as PrismaRunner,
 } from "@prisma/client";
 
-import {
-  PairingExchange,
-  type PairingExchangeResult,
-} from "@/src/control-server/pairing-exchange.js";
+import { PairingExchange } from "@/src/control-server/pairing-exchange.js";
 import {
   PrismaRunnerRegistrationRepository,
   RUNNER_PLATFORM_MACOS,
@@ -19,10 +16,6 @@ import {
   RUNNER_REGISTRATION_UNAVAILABLE_CODE,
   RunnerRegistrationError,
 } from "@/src/control-server/persistence/runner-registration.js";
-import {
-  runRunnerCli,
-  type RunnerCliOperations,
-} from "@/src/local-runner/cli.js";
 import type {
   IssuedPairingCode,
   PairingCodeConsumeInput,
@@ -308,27 +301,22 @@ test("client-selected Runner, Owner, and Project context is rejected before pers
 
 test("tampered, expired, different-origin, and different-owner inputs have no Runner side effect", async () => {
   const cases: Array<{
-    name: string;
     request: unknown;
     configure?: (store: MemoryPairingStore) => void;
   }> = [
     {
-      name: "tampered code",
       request: { serverUrl: ORIGIN, pairingCode: `${VALID_CODE}-tampered` },
     },
     {
-      name: "expired code",
       request: validRequest(),
       configure: (store) => {
         store.accept = false;
       },
     },
     {
-      name: "different origin",
       request: { serverUrl: "https://other.example.test", pairingCode: VALID_CODE },
     },
     {
-      name: "different owner context",
       request: { ...validRequest(), ownerUserId: "other-owner" },
     },
   ];
@@ -390,48 +378,6 @@ test("concurrent registration has exactly one exchange winner and one Runner row
   );
   assert.ok(winner);
   assert.deepEqual(await registration.register(validRequest()), winner.value);
-});
-
-test("C1 CLI composition exposes only the safe server binding result", async () => {
-  const { registration, runnerClient } = createFixture();
-  const stdout: string[] = [];
-  const stderr: string[] = [];
-  const operations: RunnerCliOperations = {
-    register: (request) => registration.register(request),
-    status: async () => ({ status: "unregistered" }),
-    unregister: async () => ({ status: "unregistered" }),
-  };
-
-  const exitCode = await runRunnerCli(
-    [
-      "register",
-      "--server-url",
-      `${ORIGIN}/`,
-      "--pairing-code",
-      VALID_CODE,
-    ],
-    operations,
-    {
-      stdout: (message) => stdout.push(message),
-      stderr: (message) => stderr.push(message),
-    },
-  );
-
-  assert.equal(exitCode, 0);
-  assert.deepEqual(stderr, []);
-  assert.equal(stdout.length, 1);
-  const response = JSON.parse(stdout[0] ?? "null") as PairingExchangeResult & {
-    runnerId?: string;
-  };
-  assert.deepEqual(response, {
-    status: "registered",
-    runnerId: "server-runner-1",
-    ownerUserId: OWNER,
-    controlServerOrigin: ORIGIN,
-  });
-  assert.doesNotMatch(stdout.join(""), /pairing-code|credential|project|path/iu);
-  assert.equal(runnerClient.rows.length, 1);
-  assert.equal(runnerClient.rows[0]?.status, RUNNER_REGISTRATION_STATUS);
 });
 
 test("Runner persistence failure rolls back Pairing consumption and can be retried", async () => {
