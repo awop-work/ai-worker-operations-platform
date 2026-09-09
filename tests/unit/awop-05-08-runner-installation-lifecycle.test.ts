@@ -1,0 +1,242 @@
+import assert from "node:assert/strict";
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import {
+  installRunnerDistribution,
+  RunnerInstallError,
+  uninstallRunnerDistribution,
+  updateRunnerDistribution,
+  type RunnerInstallHostPort,
+} from "@/src/local-runner/installation-lifecycle.js";
+
+const INSTALL_ROOT_COMPONENTS = [
+  "Library",
+  "Application Support",
+  "AWOP",
+  "Runner",
+] as const;
+
+function installRoot(homeDirectory: string): string {
+  return join(homeDirectory, ...INSTALL_ROOT_COMPONENTS);
+}
+
+async function createDistribution(
+  homeDirectory: string,
+  version: string,
+): Promise<string> {
+  const directory = join(homeDirectory, "downloads", `awop-runner-${version}`);
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    join(directory, "RELEASE-MANIFEST.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        product: "AWOP Local Runner",
+        version,
+        platform: "darwin",
+        architecture: "arm64",
+        protocolVersion: "0.1.0",
+        nodeRuntime: {
+          version: "24.14.0",
+          archive: "node-v24.14.0-darwin-arm64.tar.gz",
+          sha256:
+            "a1a54f46a750d2523d628d924aab61758a51c9dad3e0238beb14141be9615dd3",
+        },
+        appBundle: "AWOP Runner.app",
+        launchAgentExecutable: "bin/awop-runner",
+        signed: true,
+        notarized: true,
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  await writeFile(join(directory, "payload.txt"), version, "utf8");
+  return directory;
+}
+
+function createHostPort(failRegisterVersion?: string): Readonly<{
+  port: RunnerInstallHostPort;
+  registered: string[];
+  unregistered: string[];
+}> {
+  const registered: string[] = [];
+  const unregistered: string[] = [];
+  const port: RunnerInstallHostPort = Object.freeze({
+    assertSupportedPlatform() {},
+    async registerLaunchAgent(options) {
+      registered.push(options.version);
+      if (options.version === failRegisterVersion) {
+        throw new Error("registration failed");
+      }
+    },
+    async unregisterLaunchAgent(options) {
+      unregistered.push(options.version);
+    },
+  });
+  return { port, registered, unregistered };
+}
+
+const verifyDistribution = async (): Promise<void> => undefined;
+
+async function assertMissing(path: string): Promise<void> {
+  await assert.rejects(access(path));
+}
+
+test("install stages a signed distribution and atomically selects it", async () => {
+  const homeDirectory = await mkdtemp(join(tmpdir(), "awop-install-"));
+  try {
+    const distributionDirectory = await createDistribution(
+      homeDirectory,
+      "0.1.0",
+    );
+    const host = createHostPort();
+
+    const result = await installRunnerDistribution({
+      distributionDirectory,
+      homeDirectory,
+      verifyDistribution,
+      hostPort: host.port,
+    });
+
+    assert.deepEqual(result, {
+      status: "installed",
+      version: "0.1.0",
+      previousVersion: null,
+      availability: "PAUSED",
+    });
+    assert.deepEqual(host.registered, ["0.1.0"]);
+    assert.equal(
+      await realpath(join(installRoot(homeDirectory), "current")),
+      join(installRoot(homeDirectory), "versions", "0.1.0"),
+    );
+  } finally {
+    await rm(homeDirectory, { recursive: true, force: true });
+  }
+});
+
+test("update restores old current and state when new LaunchAgent startup fails", async () => {
+  const homeDirectory = await mkdtemp(join(tmpdir(), "awop-update-"));
+  try {
+    const oldDistribution = await createDistribution(homeDirectory, "0.1.0");
+    const newDistribution = await createDistribution(homeDirectory, "0.2.0");
+    const host = createHostPort("0.2.0");
+
+    await installRunnerDistribution({
+      distributionDirectory: oldDistribution,
+      homeDirectory,
+      verifyDistribution,
+      hostPort: host.port,
+    });
+
+    const stateDirectory = join(installRoot(homeDirectory), "state");
+    await mkdir(stateDirectory, { recursive: true });
+    const stateFile = join(stateDirectory, "state.txt");
+    await writeFile(stateFile, "old-state", "utf8");
+
+    await assert.rejects(
+      updateRunnerDistribution({
+        distributionDirectory: newDistribution,
+        homeDirectory,
+        verifyDistribution,
+        hostPort: host.port,
+        stateMigrator: {
+          async migrate({ stateDirectory: migrationStateDirectory }) {
+            await writeFile(
+              join(migrationStateDirectory, "state.txt"),
+              "new-state",
+              "utf8",
+            );
+          },
+        },
+      }),
+      (error: unknown) =>
+        error instanceof RunnerInstallError &&
+        error.code === "RUNNER_INSTALL_LAUNCH_AGENT_FAILED",
+    );
+
+    assert.equal(await readFile(stateFile, "utf8"), "old-state");
+    assert.equal(
+      await realpath(join(installRoot(homeDirectory), "current")),
+      join(installRoot(homeDirectory), "versions", "0.1.0"),
+    );
+    await assertMissing(
+      join(installRoot(homeDirectory), "versions", "0.2.0"),
+    );
+    assert.deepEqual(host.registered, ["0.1.0", "0.2.0"]);
+    assert.deepEqual(host.unregistered, ["0.1.0", "0.2.0"]);
+  } finally {
+    await rm(homeDirectory, { recursive: true, force: true });
+  }
+});
+
+test("uninstall removes only AWOP-owned install state and stays disabled when revocation is unconfirmed", async () => {
+  const homeDirectory = await mkdtemp(join(tmpdir(), "awop-uninstall-"));
+  try {
+    const distributionDirectory = await createDistribution(
+      homeDirectory,
+      "0.1.0",
+    );
+    const host = createHostPort();
+    await installRunnerDistribution({
+      distributionDirectory,
+      homeDirectory,
+      verifyDistribution,
+      hostPort: host.port,
+    });
+
+    const root = installRoot(homeDirectory);
+    await mkdir(join(root, "state"), { recursive: true });
+    await writeFile(join(root, "state", "local.json"), "{}", "utf8");
+    const userRepository = join(homeDirectory, "repository");
+    await mkdir(userRepository, { recursive: true });
+    await writeFile(join(userRepository, "keep.txt"), "keep", "utf8");
+
+    let credentialRemoved = false;
+    const result = await uninstallRunnerDistribution({
+      homeDirectory,
+      hostPort: host.port,
+      credentialPort: {
+        async removeDeviceCredential() {
+          credentialRemoved = true;
+        },
+      },
+      serverPort: {
+        async revokeRunner() {
+          return false;
+        },
+      },
+    });
+
+    assert.deepEqual(result, {
+      status: "uninstalled",
+      previousVersion: "0.1.0",
+      localCredentialRemoved: true,
+      serverRevocationConfirmed: false,
+      availability: "DISABLED",
+    });
+    assert.equal(credentialRemoved, true);
+    assert.deepEqual(host.unregistered, ["0.1.0"]);
+    await assertMissing(join(root, "current"));
+    await assertMissing(join(root, "versions"));
+    await assertMissing(join(root, "state"));
+    assert.equal(
+      await readFile(join(userRepository, "keep.txt"), "utf8"),
+      "keep",
+    );
+  } finally {
+    await rm(homeDirectory, { recursive: true, force: true });
+  }
+});

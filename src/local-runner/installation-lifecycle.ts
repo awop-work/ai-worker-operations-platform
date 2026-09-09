@@ -75,6 +75,12 @@ export interface RunnerUninstallServerPort {
   revokeRunner(): Promise<boolean>;
 }
 
+export interface RunnerInstallHostPort {
+  assertSupportedPlatform(): void;
+  registerLaunchAgent(options: LaunchAgentLifecycleOptions): Promise<void>;
+  unregisterLaunchAgent(options: LaunchAgentLifecycleOptions): Promise<void>;
+}
+
 export type RunnerInstallOptions = Readonly<{
   distributionDirectory: string;
   homeDirectory?: string;
@@ -84,6 +90,7 @@ export type RunnerInstallOptions = Readonly<{
     requireSigned: boolean,
   ) => Promise<void>;
   stateMigrator?: RunnerStateMigrator;
+  hostPort?: RunnerInstallHostPort;
 }>;
 
 export type RunnerInstallResult = Readonly<{
@@ -98,6 +105,7 @@ export type RunnerUninstallOptions = Readonly<{
   installRoot?: string;
   credentialPort: RunnerUninstallCredentialPort;
   serverPort: RunnerUninstallServerPort;
+  hostPort?: RunnerInstallHostPort;
 }>;
 
 export type RunnerUninstallResult = Readonly<{
@@ -160,6 +168,16 @@ function assertSupportedInstallPlatform(): void {
     return fail("RUNNER_INSTALL_PLATFORM_UNSUPPORTED");
   }
 }
+
+const systemInstallHostPort: RunnerInstallHostPort = Object.freeze({
+  assertSupportedPlatform: assertSupportedInstallPlatform,
+  async registerLaunchAgent(options) {
+    await registerLaunchAgent(options);
+  },
+  async unregisterLaunchAgent(options) {
+    await unregisterLaunchAgent(options);
+  },
+});
 
 function resolveHome(value: string | undefined): string {
   const requested = resolve(value ?? homedir());
@@ -390,9 +408,12 @@ function launchAgentOptions(
 async function stopLaunchAgent(
   installation: ResolvedInstallation,
   version: string,
+  hostPort: RunnerInstallHostPort,
 ): Promise<void> {
   try {
-    await unregisterLaunchAgent(launchAgentOptions(installation, version));
+    await hostPort.unregisterLaunchAgent(
+      launchAgentOptions(installation, version),
+    );
   } catch {
     return fail("RUNNER_INSTALL_LAUNCH_AGENT_FAILED");
   }
@@ -401,9 +422,12 @@ async function stopLaunchAgent(
 async function startLaunchAgentPaused(
   installation: ResolvedInstallation,
   version: string,
+  hostPort: RunnerInstallHostPort,
 ): Promise<void> {
   try {
-    await registerLaunchAgent(launchAgentOptions(installation, version));
+    await hostPort.registerLaunchAgent(
+      launchAgentOptions(installation, version),
+    );
   } catch {
     return fail("RUNNER_INSTALL_LAUNCH_AGENT_FAILED");
   }
@@ -502,6 +526,7 @@ async function migrateState(
 
 async function prepareDistribution(
   options: RunnerInstallOptions,
+  hostPort: RunnerInstallHostPort,
 ): Promise<
   Readonly<{
     installation: ResolvedInstallation;
@@ -509,7 +534,7 @@ async function prepareDistribution(
     source: string;
   }>
 > {
-  assertSupportedInstallPlatform();
+  hostPort.assertSupportedPlatform();
   const installation = resolveInstallation(options);
   let source: string;
   try {
@@ -536,7 +561,8 @@ async function prepareDistribution(
 export async function installRunnerDistribution(
   options: RunnerInstallOptions,
 ): Promise<RunnerInstallResult> {
-  const prepared = await prepareDistribution(options);
+  const hostPort = options.hostPort ?? systemInstallHostPort;
+  const prepared = await prepareDistribution(options, hostPort);
   const { installation, manifest, source } = prepared;
   await prepareOwnedDirectories(installation);
   if ((await currentVersion(installation)) !== null) {
@@ -552,10 +578,10 @@ export async function installRunnerDistribution(
   try {
     await atomicCurrentSwitch(installation, manifest.version);
     switched = true;
-    await startLaunchAgentPaused(installation, manifest.version);
+    await startLaunchAgentPaused(installation, manifest.version, hostPort);
   } catch (error: unknown) {
     if (switched) {
-      await stopLaunchAgent(installation, manifest.version).catch(
+      await stopLaunchAgent(installation, manifest.version, hostPort).catch(
         () => undefined,
       );
     }
@@ -575,7 +601,8 @@ export async function installRunnerDistribution(
 export async function updateRunnerDistribution(
   options: RunnerInstallOptions,
 ): Promise<RunnerInstallResult> {
-  const prepared = await prepareDistribution(options);
+  const hostPort = options.hostPort ?? systemInstallHostPort;
+  const prepared = await prepareDistribution(options, hostPort);
   const { installation, manifest, source } = prepared;
   await prepareOwnedDirectories(installation);
   const previousVersion = await currentVersion(installation);
@@ -594,7 +621,7 @@ export async function updateRunnerDistribution(
   let snapshot: StateSnapshot | undefined;
   let switched = false;
   try {
-    await stopLaunchAgent(installation, previousVersion);
+    await stopLaunchAgent(installation, previousVersion, hostPort);
     snapshot = await createStateSnapshot(installation);
     await migrateState(
       installation,
@@ -604,11 +631,11 @@ export async function updateRunnerDistribution(
     );
     await atomicCurrentSwitch(installation, manifest.version);
     switched = true;
-    await startLaunchAgentPaused(installation, manifest.version);
+    await startLaunchAgentPaused(installation, manifest.version, hostPort);
     await commitStateSnapshot(snapshot);
   } catch (error: unknown) {
     if (switched) {
-      await stopLaunchAgent(installation, manifest.version).catch(
+      await stopLaunchAgent(installation, manifest.version, hostPort).catch(
         () => undefined,
       );
       await atomicCurrentSwitch(installation, previousVersion).catch(
@@ -634,10 +661,15 @@ export async function uninstallRunnerDistribution(
   options: RunnerUninstallOptions,
 ): Promise<RunnerUninstallResult> {
   const installation = resolveInstallation(options);
+  const hostPort = options.hostPort ?? systemInstallHostPort;
   const previousVersion = await currentVersion(installation);
 
   try {
-    await stopLaunchAgent(installation, previousVersion ?? "0.0.0");
+    await stopLaunchAgent(
+      installation,
+      previousVersion ?? "0.0.0",
+      hostPort,
+    );
   } catch {
     return fail("RUNNER_INSTALL_UNINSTALL_FAILED");
   }

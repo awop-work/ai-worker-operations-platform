@@ -99,7 +99,7 @@ GitHub Releasesは初期配布入口にしません。workflowのArtifactは運�
 
 ## Install / manual update / uninstall lifecycle
 
-`installation-lifecycle.ts`は配布物検証と既存`LaunchAgent`境界を一つのuser-scope lifecycleへまとめます。
+`installation-lifecycle.ts`は配布物検証と既存`LaunchAgent`境界を一つのuser-scope lifecycleへまとめます。OS / LaunchAgent操作は`RunnerInstallHostPort`のProduction defaultへ閉じ込め、回帰Testでは同じtransaction境界へFake Hostを注入してfilesystemとrollbackを検証します。
 
 Initial installは署名・notarization済みDistributionだけを受理し、AWOP-owned `versions/<version>`へstagingしてから`current` symlinkをatomicに切り替えます。切替後にuser LaunchAgentを登録し、Runnerはstartup ruleどおり`PAUSED`から開始します。既存Installがある場合は上書きせず拒否します。
 
