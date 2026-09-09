@@ -4,9 +4,9 @@ import {
   type CommandId,
   type RunnerId,
 } from "@/src/shared/contracts.js";
-import type { RunnerAvailabilitySnapshot } from "@/src/shared/runner-protocol-contract.js";
+import type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
 
-export type { RunnerAvailabilitySnapshot } from "@/src/shared/runner-protocol-contract.js";
+export type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
 
 /** Availability is independent from the LaunchAgent process lifecycle. */
 export const RUNNER_AVAILABILITY_STATES = ["PAUSED", "AVAILABLE"] as const;
