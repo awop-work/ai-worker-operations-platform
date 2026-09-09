@@ -3,11 +3,7 @@
   "boundaries": [
     {
       "name": "awop-protocol",
-      "roots": [
-        "src/awop-protocol",
-        "src/shared/contracts.ts",
-        "src/shared/internal-api-contract.ts"
-      ],
+      "roots": ["src/awop-protocol"],
       "mayImport": ["awop-protocol"]
     },
     {
