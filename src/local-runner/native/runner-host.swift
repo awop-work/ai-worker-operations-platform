@@ -6,7 +6,9 @@ private func fail(_ message: String) -> Never {
     exit(78)
 }
 
-let executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+let executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+    .resolvingSymlinksInPath()
+    .standardizedFileURL
 let contentsURL = executableURL
     .deletingLastPathComponent()
     .deletingLastPathComponent()
