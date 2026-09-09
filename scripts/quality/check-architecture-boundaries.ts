@@ -25,6 +25,7 @@ interface ArchitectureBoundaryConfig {
 
 interface PackageManifest {
   dependencies?: unknown;
+  devDependencies?: unknown;
   optionalDependencies?: unknown;
   peerDependencies?: unknown;
 }
@@ -142,6 +143,7 @@ function readPackageDependencies(manifestRelativePath: string): Set<string> {
   ) as PackageManifest;
   return new Set([
     ...readDependencyNames(manifest.dependencies, "dependencies"),
+    ...readDependencyNames(manifest.devDependencies, "devDependencies"),
     ...readDependencyNames(
       manifest.optionalDependencies,
       "optionalDependencies",
@@ -472,7 +474,7 @@ function checkPackageIsolation(
   ) {
     return (
       `${sourceRelativePath}: ${sourceBoundary.name} package imports undeclared ` +
-      `runtime dependency ${packageName} (${reference.specifier})`
+      `package dependency ${packageName} (${reference.specifier})`
     );
   }
 
