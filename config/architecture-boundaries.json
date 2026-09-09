@@ -6,8 +6,7 @@
       "roots": [
         "src/awop-protocol",
         "src/shared/contracts.ts",
-        "src/shared/internal-api-contract.ts",
-        "src/shared/runner-protocol-contract.ts"
+        "src/shared/internal-api-contract.ts"
       ],
       "mayImport": ["awop-protocol"]
     },
