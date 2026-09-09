@@ -17,7 +17,7 @@ import {
   type ResultId,
   type RestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   OperationValidationError,
   computePayloadDigest,

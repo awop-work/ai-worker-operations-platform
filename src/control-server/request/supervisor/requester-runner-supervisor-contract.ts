@@ -16,7 +16,7 @@ import {
   type RunnerId,
   type SchemaVersion,
   type VersionedEnvelope,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const REQUESTER_RUNNER_SUPERVISOR_SCHEMA_VERSION =
   SHARED_SCHEMA_VERSION;
