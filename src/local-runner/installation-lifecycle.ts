@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import {
   cp,
   lstat,
@@ -34,6 +35,7 @@ import {
 
 export const RUNNER_INSTALL_ERROR_CODES = [
   "RUNNER_INSTALL_CONFIGURATION_INVALID",
+  "RUNNER_INSTALL_PLATFORM_UNSUPPORTED",
   "RUNNER_INSTALL_DISTRIBUTION_INVALID",
   "RUNNER_INSTALL_ALREADY_INSTALLED",
   "RUNNER_INSTALL_NOT_INSTALLED",
@@ -140,6 +142,23 @@ function isWithin(child: string, parent: string, allowEqual = false): boolean {
     !result.startsWith(`..${sep}`) &&
     !isAbsolute(result)
   );
+}
+
+function assertSupportedInstallPlatform(): void {
+  if (process.platform !== "darwin" || process.arch !== "arm64") {
+    return fail("RUNNER_INSTALL_PLATFORM_UNSUPPORTED");
+  }
+  const result = spawnSync("/usr/bin/sw_vers", ["-productVersion"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (
+    result.error !== undefined ||
+    result.status !== 0 ||
+    !/^26(?:\.|$)/u.test(result.stdout.trim())
+  ) {
+    return fail("RUNNER_INSTALL_PLATFORM_UNSUPPORTED");
+  }
 }
 
 function resolveHome(value: string | undefined): string {
@@ -490,12 +509,19 @@ async function prepareDistribution(
     source: string;
   }>
 > {
+  assertSupportedInstallPlatform();
   const installation = resolveInstallation(options);
   let source: string;
   try {
     source = await realpath(options.distributionDirectory);
   } catch {
     return fail("RUNNER_INSTALL_DISTRIBUTION_INVALID");
+  }
+  if (
+    isWithin(source, installation.installRoot, true) ||
+    isWithin(installation.installRoot, source, true)
+  ) {
+    return fail("RUNNER_INSTALL_CONFIGURATION_INVALID");
   }
   const verifier = options.verifyDistribution ?? verifyRunnerDistribution;
   try {
@@ -522,10 +548,17 @@ export async function installRunnerDistribution(
     manifest.version,
     installation,
   );
+  let switched = false;
   try {
     await atomicCurrentSwitch(installation, manifest.version);
+    switched = true;
     await startLaunchAgentPaused(installation, manifest.version);
   } catch (error: unknown) {
+    if (switched) {
+      await stopLaunchAgent(installation, manifest.version).catch(
+        () => undefined,
+      );
+    }
     await removeCurrent(installation).catch(() => undefined);
     await rm(versionDirectory, { recursive: true, force: true });
     throw error;
@@ -575,6 +608,9 @@ export async function updateRunnerDistribution(
     await commitStateSnapshot(snapshot);
   } catch (error: unknown) {
     if (switched) {
+      await stopLaunchAgent(installation, manifest.version).catch(
+        () => undefined,
+      );
       await atomicCurrentSwitch(installation, previousVersion).catch(
         () => undefined,
       );
