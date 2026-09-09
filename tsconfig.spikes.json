@@ -20,7 +20,7 @@
       "@/src/awop-protocol/*": ["./src/awop-protocol/*.ts"],
       "@/src/control-server/persistence/audit-context": ["./src/control-server/persistence/audit-context.ts"],
       "@/src/control-server/persistence/project-context": ["./src/control-server/persistence/project-context.ts"],
-      "@/src/awop-protocol/contracts": ["./src/shared/contracts.ts"],
+      "@/src/awop-protocol/contracts": ["./src/awop-protocol/contracts.ts"],
       "@/src/shared/structured-logging": ["./src/shared/structured-logging.ts"],
       "@/*": ["./*"]
     }
