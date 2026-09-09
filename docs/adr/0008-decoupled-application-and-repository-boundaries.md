@@ -37,26 +37,26 @@ Repository分割は次の順で行う。
 
 2026-09-10時点でLocal Runnerの物理Repository分離は完了した。
 
-- Runner Source / native bridge / packagingは[`ka-akehi/awop-runner`](https://github.com/ka-akehi/awop-runner)が所有する
+- Runner Source / native bridge / packagingは[`awop-work/awop-runner`](https://github.com/awop-work/awop-runner)が所有する
 - Runnerは独立`package.json` / `package-lock.json` / CI / Release Pipelineを持つ
 - RunnerのCross-boundary依存は`@awop/protocol`へ限定する
+- Protocol Sourceは[`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol)が所有し、このRepositoryは固定した外部Packageを利用する
 - Control Plane Repositoryから`src/local-runner`を削除する
 - Control Plane / WebのBuildとRunnerのBuild / Releaseを分離する
 - Control PlaneからRunner実装へのSource Importを許可しない
 - RunnerからControl Plane / Web / Prisma SourceへのImportを許可しない
 
-したがって、このRepositoryの`config/architecture-boundaries.json`にはRunner Source境界を残さない。Runner境界の検証は`awop-runner`側の独立CIが所有する。
+したがって、このRepositoryの`config/architecture-boundaries.json`にはRunnerまたはProtocol Source境界を残さない。Runner境界の検証は`awop-runner`、Protocol Package境界の検証は`awop-protocol`の独立CIが所有する。
 
 ## 現在の依存規則
 
 このRepositoryのSource依存規則は次の通りとする。
 
 ```text
-awop-protocol         -> awop-protocol
-server-runtime-bridge -> server-runtime-bridge, control-plane, shared, awop-protocol
-web-entry             -> web-entry, server-runtime-bridge, control-plane, shared, awop-protocol
-control-plane         -> control-plane, shared, awop-protocol
-shared                -> shared, awop-protocol
+server-runtime-bridge -> server-runtime-bridge, control-plane, shared
+web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
+control-plane         -> control-plane, shared
+shared                -> shared
 ```
 
 `src/app`はUIとHTTP API Routeの両方を含むため、物理分割までは`web-entry`境界として扱う。`src/auth/server-bootstrap.ts`はControl Plane内部のProcess Composition Moduleとして扱う。`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得するFramework Bridgeとして`server-runtime-bridge`境界に分ける。
