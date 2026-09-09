@@ -7,6 +7,7 @@ export default defineConfig([
   ...nextTypeScript,
   {
     files: ["**/*.{ts,tsx}"],
+    ignores: ["src/local-runner/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
