@@ -302,6 +302,10 @@ function resolveRepositoryImport(
   let candidate: string;
   if (specifier.startsWith("@/")) {
     candidate = specifier.slice(2);
+  } else if (specifier === "@awop/protocol") {
+    candidate = "src/awop-protocol/index";
+  } else if (specifier.startsWith("@awop/protocol/")) {
+    candidate = `src/awop-protocol/${specifier.slice("@awop/protocol/".length)}`;
   } else if (specifier.startsWith(".")) {
     candidate = path.posix.normalize(
       path.posix.join(path.posix.dirname(sourceRelativePath), specifier),

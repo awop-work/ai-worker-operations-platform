@@ -2,7 +2,7 @@ import type { CredentialRotationPhase } from "./credential-lifecycle.js";
 import type {
   RestoreGeneration,
   RunnerId,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 export type RunnerTransportRotationStatus =
   | "ACTIVE"

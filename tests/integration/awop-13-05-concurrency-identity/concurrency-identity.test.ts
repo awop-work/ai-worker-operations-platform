@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 
 const operationIdentity = await import(
   new URL("../../../../../dist/shared/operation-identity.js", import.meta.url).href,
-) as typeof import("../../../src/shared/operation-identity.js");
+) as typeof import("../../../src/awop-protocol/operation-identity.js");
 const { computePayloadDigest, validateOperationIdentity } = operationIdentity;
 import {
   acceptEvent,

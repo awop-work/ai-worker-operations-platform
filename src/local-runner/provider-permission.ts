@@ -1,4 +1,4 @@
-import { parseProjectId, type ProjectId } from "@/src/awop-protocol/contracts";
+import { parseProjectId, type ProjectId } from "@awop/protocol/contracts";
 
 export const RUNNER_PROVIDER_PERMISSION_ALLOWED_OUTCOME = "ALLOWED" as const;
 export const RUNNER_PROVIDER_PERMISSION_DENIED_OUTCOME = "DENIED" as const;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { parseCanonicalControlServerOrigin } from "@/src/awop-protocol/pairing-client";
+import { parseCanonicalControlServerOrigin } from "@awop/protocol/pairing-client";
 import {
   RUNNER_TRANSPORT_MESSAGE_KINDS,
   RunnerTransportError,
@@ -28,8 +28,8 @@ import {
   type SchemaVersion,
   type TaskId,
   type VersionedEnvelope,
-} from "@/src/awop-protocol/contracts";
-import { computePayloadDigest } from "@/src/awop-protocol/operation-identity";
+} from "@awop/protocol/contracts";
+import { computePayloadDigest } from "@awop/protocol/operation-identity";
 
 export type InputRecord = Record<string, unknown>;
 

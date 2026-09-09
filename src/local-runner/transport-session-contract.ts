@@ -6,7 +6,7 @@ import type {
   SchemaVersion,
   TaskId,
   VersionedEnvelope,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 
 /** C0 is an adapter boundary; the actual HTTPS/WSS implementation is injected. */
 export const RUNNER_TRANSPORT_PROTOCOLS = ["https", "wss"] as const;

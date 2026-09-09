@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   KEYCHAIN_ITEM_SERVICE,
   isDeviceCredential,
-} from "@/src/local-runner/credential-contract.js";
+} from "../credential-contract.js";
 
 export const NATIVE_KEYCHAIN_BRIDGE_PATH = fileURLToPath(
   new URL("./keychain-bridge", import.meta.url),

@@ -9,12 +9,12 @@ import {
   type TaskId,
   type RunnerId,
   type SchemaVersion,
-} from "@/src/awop-protocol/contracts";
+} from "@awop/protocol/contracts";
 import {
   OperationValidationError,
   computePayloadDigest,
   validateOperationIdentity,
-} from "@/src/awop-protocol/operation-identity";
+} from "@awop/protocol/operation-identity";
 import {
   createHeartbeatMessage,
   hasOnlyKeys,
