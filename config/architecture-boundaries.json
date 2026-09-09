@@ -1,38 +1,46 @@
 {
-  "version": 1,
+  "version": 2,
   "boundaries": [
+    {
+      "name": "awop-protocol",
+      "roots": ["src/awop-protocol"],
+      "mayImport": ["awop-protocol"]
+    },
     {
       "name": "server-runtime-bridge",
       "roots": ["src/instrumentation.ts"],
-      "mayImport": ["server-runtime-bridge", "control-plane", "shared"]
-    },
-    {
-      "name": "runner-protocol",
-      "roots": [
-        "src/local-runner/pairing-client.ts",
-        "src/local-runner/transport-session-contract.ts"
-      ],
-      "mayImport": ["runner-protocol", "shared"]
+      "mayImport": [
+        "server-runtime-bridge",
+        "control-plane",
+        "shared",
+        "awop-protocol"
+      ]
     },
     {
       "name": "web-entry",
       "roots": ["src/app"],
-      "mayImport": ["web-entry", "server-runtime-bridge", "control-plane", "shared"]
+      "mayImport": [
+        "web-entry",
+        "server-runtime-bridge",
+        "control-plane",
+        "shared",
+        "awop-protocol"
+      ]
     },
     {
       "name": "control-plane",
       "roots": ["src/control-server", "src/auth"],
-      "mayImport": ["control-plane", "runner-protocol", "shared"]
+      "mayImport": ["control-plane", "shared", "awop-protocol"]
     },
     {
       "name": "runner",
       "roots": ["src/local-runner"],
-      "mayImport": ["runner", "runner-protocol", "shared"]
+      "mayImport": ["runner", "shared", "awop-protocol"]
     },
     {
       "name": "shared",
       "roots": ["src/shared"],
-      "mayImport": ["shared"]
+      "mayImport": ["shared", "awop-protocol"]
     }
   ],
   "typeOnlyExtractionSeams": [
@@ -75,21 +83,6 @@
       "from": "src/auth/server-bootstrap.ts",
       "to": "src/app/api/projects/[projectId]/requests/route.ts",
       "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/local-runner/analysis-draft-message.ts",
-      "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft contract will move to awop-protocol in Phase 2"
-    },
-    {
-      "from": "src/local-runner/analysis-draft-parser.ts",
-      "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft contract will move to awop-protocol in Phase 2"
-    },
-    {
-      "from": "src/local-runner/analysis-draft-transport.ts",
-      "to": "src/control-server/analysis/change-set-draft.ts",
-      "reason": "MapChangeSetDraft contract will move to awop-protocol in Phase 2"
     }
   ]
 }

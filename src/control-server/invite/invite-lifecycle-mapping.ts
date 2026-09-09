@@ -24,7 +24,7 @@ import {
   parsePayloadDigest,
   parseRestoreGeneration,
   type PayloadDigest,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type {
   InviteLifecycleAccepted,
   InviteView,

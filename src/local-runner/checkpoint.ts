@@ -14,7 +14,7 @@ import {
   type RestoreGeneration,
   type RunnerId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const CHECKPOINT_SCHEMA_VERSION = 1 as const;
 

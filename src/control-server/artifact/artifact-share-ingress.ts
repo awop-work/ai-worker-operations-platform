@@ -45,7 +45,7 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 export const ARTIFACT_SHARE_INGRESS_ERROR_CODES = [
   "ARTIFACT_SHARE_INGRESS_INPUT_INVALID",

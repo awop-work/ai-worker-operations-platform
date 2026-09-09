@@ -34,7 +34,7 @@ import {
   parseRestoreGeneration,
   type PayloadDigest,
   type RestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type {
   InviteAcceptanceSession,
 } from "./invite-acceptance.js";

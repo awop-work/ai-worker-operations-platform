@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import type { MapChangeSetDraft } from "@/src/control-server/analysis/change-set-draft.js";
+import type { MapChangeSetDraft } from "@/src/awop-protocol/map-change-set-draft-contract";
 import {
   createEnvelope,
   parseRestoreGeneration,
   parseRunnerId,
   type RestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 import type { RunnerTransportMessage } from "./transport-session.js";
 import {

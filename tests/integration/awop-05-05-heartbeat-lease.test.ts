@@ -26,7 +26,7 @@ import {
   parseExecutionId,
   parseRunnerId,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 type ScheduledTimer = Readonly<{
   dueAt: number;

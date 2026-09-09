@@ -20,7 +20,7 @@ import {
   validateEnvelope,
   type ProjectId,
   type VersionedEnvelope,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const MESSAGE_FIELDS = ["sessionId", "kind", "envelope", "scope"] as const;
 const SCOPE_FIELDS = ["projectId", "repositoryId", "operationKey", "record"] as const;

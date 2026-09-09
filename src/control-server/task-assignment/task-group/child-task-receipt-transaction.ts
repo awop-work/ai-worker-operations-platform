@@ -22,7 +22,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type { PrismaClient } from "@prisma/client";
 
 export const CHILD_TASK_RECEIPT_INVALID_INPUT_CODE =

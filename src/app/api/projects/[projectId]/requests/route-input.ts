@@ -3,7 +3,7 @@ import type { ProjectContext } from "@/src/control-server/persistence/project-co
 import {
   parseProjectId,
   parseRestoreGeneration,
-} from "@/src/shared/contracts";
+} from "@/src/awop-protocol/contracts";
 
 export type RouteObject = Record<string, unknown>;
 

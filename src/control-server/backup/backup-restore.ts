@@ -4,7 +4,7 @@ import {
   parsePayloadDigest,
   parseRestoreGeneration,
   type PayloadDigest,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { requireProjectContext } from "@/src/control-server/persistence/project-context.js";
 import {
   isBackupRestoreCandidate,

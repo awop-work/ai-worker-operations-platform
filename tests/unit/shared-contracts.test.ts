@@ -17,7 +17,7 @@ import {
   parseEnvelope,
   serializeEnvelope,
   validateEnvelope,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 function buildEnvelope() {
   return createEnvelope({

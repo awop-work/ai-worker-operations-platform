@@ -16,7 +16,7 @@ import {
   parseProjectId,
   parseRestoreGeneration,
   type ProjectId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   MAP_CHANGE_SET_DRAFT_REPOSITORY_TASK_REPOSITORY_CONFLICT_CODE,
   MapChangeSetDraftRepositoryError,

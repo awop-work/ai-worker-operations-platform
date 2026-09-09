@@ -27,7 +27,7 @@ import type { RequestApiPort } from "@/src/control-server/request/request-api.js
 import type {
   InternalApiLimitProfile,
   InternalApiRequest,
-} from "@/src/shared/internal-api-contract.js";
+} from "@/src/awop-protocol/internal-api-contract";
 
 class ProviderPrismaClient {
   findCalls = 0;

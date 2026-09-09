@@ -11,7 +11,7 @@ import {
 } from "@/src/local-runner/task-execution.js";
 import type { RunnerTransportAcceptedMessage } from "@/src/local-runner/transport-session-contract.js";
 import { parseMessage } from "@/src/local-runner/transport-session-protocol.js";
-import { createEnvelope, parseProjectId } from "@/src/shared/contracts.js";
+import { createEnvelope, parseProjectId } from "@/src/awop-protocol/contracts";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 const macOnly = process.platform !== "darwin"

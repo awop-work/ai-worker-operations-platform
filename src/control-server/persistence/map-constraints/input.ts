@@ -3,7 +3,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   assertProjectContext,
   assertProjectRelation,

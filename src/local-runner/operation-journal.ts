@@ -9,7 +9,7 @@ import {
   type PayloadDigest,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 import {
   assertRecordIdentity,

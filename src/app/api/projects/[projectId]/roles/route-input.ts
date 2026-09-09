@@ -5,7 +5,7 @@ import {
   type ProjectOperation,
   type ProjectRole,
 } from "@/src/control-server/authorization/role-permissions-contract";
-import { parseProjectId } from "@/src/shared/contracts";
+import { parseProjectId } from "@/src/awop-protocol/contracts";
 import type {
   RolePermissionRouteContext,
   RolePermissionRouteDependencies,

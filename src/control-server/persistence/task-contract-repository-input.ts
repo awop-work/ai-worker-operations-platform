@@ -8,7 +8,7 @@ import type {
   TaskContractReadInput,
   TaskContractRepositoryField,
 } from "./task-contract-repository.js";
-import type { ProjectId } from "@/src/shared/contracts.js";
+import type { ProjectId } from "@/src/awop-protocol/contracts";
 
 export type PreparedCreate = Readonly<{
   projectId: ProjectId;

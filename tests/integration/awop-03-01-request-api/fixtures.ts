@@ -51,7 +51,7 @@ import {
   REQUEST_API_VERSION_CONFLICT_CODE,
   type RequestApiPort,
 } from "@/src/control-server/request/request-api.js";
-import { parseRestoreGeneration } from "@/src/shared/contracts.js";
+import { parseRestoreGeneration } from "@/src/awop-protocol/contracts";
 import {
   createRequestRoute,
   type RequestRouteDependencies,

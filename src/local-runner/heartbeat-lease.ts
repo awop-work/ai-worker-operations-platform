@@ -3,7 +3,7 @@ import {
   parseProjectId,
   parseTaskId,
   type ExecutionId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   RunnerTransportError,
   type RunnerSession,

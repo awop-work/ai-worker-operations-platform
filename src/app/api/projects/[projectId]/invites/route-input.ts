@@ -2,7 +2,7 @@ import { isProjectRole } from "@/src/control-server/authorization/role-permissio
 import type { ProjectAuthorizationSession } from "@/src/control-server/authorization/project-authorization";
 import type { InviteView } from "@/src/control-server/invite/invite-lifecycle";
 import type { ProjectContext } from "@/src/control-server/persistence/project-context";
-import { parseProjectId, parseRestoreGeneration } from "@/src/shared/contracts";
+import { parseProjectId, parseRestoreGeneration } from "@/src/awop-protocol/contracts";
 import type {
   InviteAcceptanceTarget,
   InviteCollectionRouteDependencies,

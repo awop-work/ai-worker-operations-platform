@@ -22,7 +22,7 @@ import {
   parseProjectId,
   type EventId,
   type ProjectId,
-} from "@/src/shared/contracts";
+} from "@/src/awop-protocol/contracts";
 
 export const dynamic = "force-dynamic";
 

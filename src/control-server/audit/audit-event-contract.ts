@@ -22,7 +22,7 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type TaskId,
-} from "@/src/shared/contracts";
+} from "@/src/awop-protocol/contracts";
 import type { ProjectContext } from "@/src/control-server/persistence/project-context";
 import type { SafeLogAttributes } from "@/src/shared/structured-logging";
 

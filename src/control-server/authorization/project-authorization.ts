@@ -4,7 +4,7 @@ import type { AuthenticatedApplicationSession } from "@/src/auth/application-ses
 import {
   parseProjectId,
   type ProjectId,
-} from "@/src/shared/contracts";
+} from "@/src/awop-protocol/contracts";
 import {
   assertProjectRolePermissionProjectScope,
   parseProjectOperation,
