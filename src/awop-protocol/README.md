@@ -17,6 +17,6 @@ AWOPのBrowser / Control Plane / Local Runner間で交換する通信契約を�
 
 `src/awop-protocol` からWeb、Control Plane、Local Runner、`src/shared`へ依存してはいけません。Protocol自身のSourceだけで独立して型検査・Buildできる状態を維持します。
 
-Cross-boundary通信契約の定義元は`src/awop-protocol`です。Web、Control Plane、Local Runner、`src/shared`の利用側は互換re-exportを挟まず、必要な契約を`src/awop-protocol`から直接参照します。
+Cross-boundary通信契約の定義元は`src/awop-protocol`です。Web、Control Plane、Local Runner、`src/shared`の利用側は互換re-exportを挟まず、必要な契約を`src/awop-protocol`から直接参照します。旧Pathを維持するためだけの中継Fileは作成しません。
 
 物理Repository分割時は、このDirectoryを `awop-protocol` Repositoryへ移し、Version付きPackageとして配布します。
