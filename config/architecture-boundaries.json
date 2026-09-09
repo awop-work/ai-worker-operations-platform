@@ -1,17 +1,6 @@
 {
-  "version": 4,
+  "version": 5,
   "boundaries": [
-    {
-      "name": "server-runtime-bridge",
-      "roots": [
-        "src/instrumentation.ts"
-      ],
-      "mayImport": [
-        "server-runtime-bridge",
-        "control-plane",
-        "shared"
-      ]
-    },
     {
       "name": "web-entry",
       "roots": [
@@ -19,14 +8,14 @@
       ],
       "mayImport": [
         "web-entry",
-        "server-runtime-bridge",
-        "control-plane",
         "shared"
       ]
     },
     {
       "name": "control-plane",
       "roots": [
+        "src/app/api",
+        "src/instrumentation.ts",
         "src/control-server",
         "src/auth"
       ],
@@ -45,46 +34,5 @@
       ]
     }
   ],
-  "typeOnlyExtractionSeams": [
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/projects/[projectId]/invites/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/projects/[projectId]/invites/[inviteId]/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/invites/[token]/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/invites/[token]/accept/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/invites/[token]/decline/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/projects/[projectId]/audit/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/projects/[projectId]/audit/[auditEventId]/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    },
-    {
-      "from": "src/auth/server-bootstrap.ts",
-      "to": "src/app/api/projects/[projectId]/requests/route.ts",
-      "reason": "Route dependency contract will move out of the Web Entry implementation before awop-web separation"
-    }
-  ]
+  "typeOnlyExtractionSeams": []
 }

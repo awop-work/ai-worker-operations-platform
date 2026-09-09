@@ -29,22 +29,28 @@ Repository分割は次の順で行う。
 1. Source root間の依存方向をCIで固定する
 2. `src/shared`とRunner Protocol seamを棚卸しし、通信契約をVersion付きProtocol Packageへ抽出する
 3. Local Runnerを独立Repository / Dependency / Release Pipelineへ分離する
-4. Frontendの独立Releaseが必要になった段階でWebをControl Planeから分離する
+4. FrontendのSourceをControl Planeから切り離し、Browser API Client / HTTP境界を固定する
+5. `awop-web` / `awop-control-plane`の物理Repository分離を行う
 
 最初にRunnerを分離する。RunnerはユーザーPCへ配布され、Serverと同時Deploymentできず、Server側Dependencyを必要としないためである。
 
 ## 現在の実装状況
 
-2026-09-10時点でLocal Runnerの物理Repository分離は完了した。
+2026-09-10時点でLocal RunnerとProtocolの物理Repository分離、およびFrontend / Control PlaneのSource依存境界固定まで完了した。
 
 - Runner Source / native bridge / packagingは[`awop-work/awop-runner`](https://github.com/awop-work/awop-runner)が所有する
 - Runnerは独立`package.json` / `package-lock.json` / CI / Release Pipelineを持つ
 - RunnerのCross-boundary依存は`@awop/protocol`へ限定する
 - Protocol Sourceは[`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol)が所有し、このRepositoryは固定した外部Packageを利用する
-- Control Plane Repositoryから`src/local-runner`を削除する
+- Control Plane Repositoryから`src/local-runner`とRepository-local Protocol Sourceを削除する
 - Control Plane / WebのBuildとRunnerのBuild / Releaseを分離する
 - Control PlaneからRunner実装へのSource Importを許可しない
 - RunnerからControl Plane / Web / Prisma SourceへのImportを許可しない
+- `src/app/api`と`src/instrumentation.ts`をControl PlaneのHTTP Server Adapter / Composition Rootとして分類する
+- `src/app`の`api`以外をWeb Entryとして分類し、Control Plane SourceへのSource Importを許可しない
+- 旧Route Dependency型の`typeOnlyExtractionSeams`を撤廃する
+
+このRepositoryには現時点で`src/app/api`以外のBrowser UI Sourceがない。そのため既存UIをAPI Clientへ書き換える対象はないが、今後追加するWeb SourceはHTTP API / Browser API Clientを経由しなければArchitecture Checkを通過できない。
 
 したがって、このRepositoryの`config/architecture-boundaries.json`にはRunnerまたはProtocol Source境界を残さない。Runner境界の検証は`awop-runner`、Protocol Package境界の検証は`awop-protocol`の独立CIが所有する。
 
@@ -53,17 +59,16 @@ Repository分割は次の順で行う。
 このRepositoryのSource依存規則は次の通りとする。
 
 ```text
-server-runtime-bridge -> server-runtime-bridge, control-plane, shared
-web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
-control-plane         -> control-plane, shared
-shared                -> shared
+web-entry     -> web-entry, shared
+control-plane -> control-plane, shared
+shared        -> shared
 ```
 
-`src/app`はUIとHTTP API Routeの両方を含むため、物理分割までは`web-entry`境界として扱う。`src/auth/server-bootstrap.ts`はControl Plane内部のProcess Composition Moduleとして扱う。`src/instrumentation.ts`はNext.js RouteからProcess-owned dependencyを取得するFramework Bridgeとして`server-runtime-bridge`境界に分ける。
+`src/app/api`はNext.js App Router上の配置であってもControl Plane HTTP Adapterであり、`control-plane` rootとして扱う。`src/app`のその他のSourceだけを`web-entry`とする。`src/instrumentation.ts`もNext.js API Routeへprocess-owned dependencyを供給するControl PlaneのComposition Rootとして同じ境界に置く。Architecture checkerは最も具体的なrootを優先するため、`src/app/api`は`src/app`より優先してControl Planeへ分類される。
+
+`src/auth/server-bootstrap.ts`からAPI RouteへのRoute dependency型参照と、API Routeから`src/instrumentation.ts`へのruntime参照は、いずれも同一Control Plane内部参照である。以前の`typeOnlyExtractionSeams`は不要になったため削除し、越境Importの例外許可を残さない。
 
 `config/architecture-boundaries.json`を機械可読な正本とし、`npm run check:architecture`で違反を拒否する。
-
-越境型依存も通常は拒否する。現在認める一時Seamは、Control Planeの`server-bootstrap.ts`から8つのNext.js API RouteへのRoute dependency型参照だけである。Web / Control Plane分離前にRoute契約をimplementationから抽出して解消する。
 
 `shared`はApplication間の任意共有場所として使わない。Protocolへ移せないApplication固有処理は所有Componentへ配置する。
 
@@ -95,6 +100,10 @@ RunnerからNext.js、React、Prismaへの不要なDependencyを切り離し、W
 
 Runner Credential、Keychain、Repository Path、AI Provider Credentialを扱うCodeと、Server側DB / Session / Persistenceを扱うCodeの越境Importを禁止する。
 
+### FrontendをHTTP境界に固定する
+
+Next.jsの物理Directoryだけで責務を判断せず、Browser UIとServer Routeを分けて扱う。`src/app/api`と`src/instrumentation.ts`はServer側Control Planeへ所属させ、Web EntryにはControl Plane SourceをImportさせない。これによりRepository分離前から、FrontendがServer内部実装へ再結合することをCIで防ぐ。
+
 ### Repository分割を目的化しない
 
 APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同じControl Plane境界へ残す。変更頻度やDeployment都合だけでDomainを分断しない。
@@ -105,6 +114,7 @@ APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同�
 
 - Local Runnerを独立Build / Releaseできる
 - Protocol互換性を明示的に検証できる
+- Web EntryからControl Plane Sourceへの再結合をCIで拒否できる
 - Component固有Dependencyの漏出を防げる
 - Security Reviewと障害範囲をComponent単位で行いやすくなる
 
@@ -116,11 +126,12 @@ APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同�
 
 ## 次の移行Gate
 
-Runner分離後の次のArchitecture移行はFrontend API Client境界である。
+残るArchitecture移行は`awop-web` / `awop-control-plane`の物理Repository分離である。
 
-- Web EntryがControl Plane内部Moduleを直接利用する箇所を棚卸しする
-- Browser向けAPI契約をProtocol / API Client境界として明確化する
-- Route Dependency型の一時Seamを解消する
-- Webの独立Releaseが必要になった段階で`awop-web` / `awop-control-plane`の物理Repository分離を判断する
+- `awop-control-plane`へ`src/app/api`、`src/auth`、`src/control-server`、`src/instrumentation.ts`、Prisma、Server側Build / Test / Migrationを移す
+- `awop-web`へBrowser UI、Browser API Client、Web固有Build / Test / Releaseだけを置く
+- Browser API契約は`awop-protocol`のBrowser向け契約を参照し、Repository間でSourceを共有しない
+- Production origin `https://awop.app`、Session Cookie、CSRF、Origin検証の要件を維持する
+- Repository分離をRuntime Process分割やMicroservice化と同一視しない
 
 詳細な構成図と移行順は`docs/architecture/system-architecture.md`を参照する。
