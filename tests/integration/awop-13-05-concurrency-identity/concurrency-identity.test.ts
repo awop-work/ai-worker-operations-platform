@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 const operationIdentity = await import(
-  new URL("../../../../../dist/shared/operation-identity.js", import.meta.url).href,
-) as typeof import("../../../src/awop-protocol/operation-identity.js");
+  "@awop/protocol/operation-identity"
+) as typeof import("@awop/protocol/operation-identity");
 const { computePayloadDigest, validateOperationIdentity } = operationIdentity;
 import {
   acceptEvent,
@@ -85,7 +85,6 @@ test(
           claimBarrier,
         ),
       ]);
-
       assert.deepEqual(
         claimAttempts.map(({ status }) => status).sort(),
         ["claimed", "rejected"],
