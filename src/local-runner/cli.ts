@@ -3,7 +3,7 @@ import {
   createPairingClientRequest,
   parseCanonicalControlServerOrigin,
   type PairingClientRequest,
-} from "./pairing-client.js";
+} from "../awop-protocol/pairing-client.js";
 import { readHttpOrigin } from "@/src/shared/runtime-configuration.js";
 import type { RunnerRegistration } from "@/src/shared/runner-protocol-contract.js";
 
