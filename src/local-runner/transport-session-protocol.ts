@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { parseCanonicalControlServerOrigin } from "../awop-protocol/pairing-client.js";
+import { parseCanonicalControlServerOrigin } from "@/src/awop-protocol/pairing-client";
 import {
   RUNNER_TRANSPORT_MESSAGE_KINDS,
   RunnerTransportError,
