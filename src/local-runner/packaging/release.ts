@@ -3,12 +3,14 @@ import { spawnSync } from "node:child_process";
 import {
   chmod,
   cp,
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
   realpath,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,6 +25,8 @@ export const RUNNER_RELEASE_PLATFORM = "darwin" as const;
 export const RUNNER_RELEASE_ARCHITECTURE = "arm64" as const;
 export const RUNNER_RELEASE_APP_BUNDLE = "AWOP Runner.app" as const;
 export const RUNNER_RELEASE_BUNDLE_IDENTIFIER = "app.awop.runner" as const;
+export const RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE =
+  "bin/awop-runner" as const;
 
 export type RunnerReleaseManifest = Readonly<{
   schemaVersion: 1;
@@ -37,7 +41,7 @@ export type RunnerReleaseManifest = Readonly<{
     sha256: typeof RUNNER_RELEASE_NODE_SHA256;
   }>;
   appBundle: typeof RUNNER_RELEASE_APP_BUNDLE;
-  launchAgentExecutable: "bin/awop-runner";
+  launchAgentExecutable: typeof RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE;
   signed: boolean;
   notarized: boolean;
 }>;
@@ -181,10 +185,6 @@ function infoPlist(version: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>CFBundleDevelopmentRegion</key><string>en</string>\n  <key>CFBundleExecutable</key><string>awop-runner</string>\n  <key>CFBundleIdentifier</key><string>${RUNNER_RELEASE_BUNDLE_IDENTIFIER}</string>\n  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n  <key>CFBundleName</key><string>AWOP Runner</string>\n  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleShortVersionString</key><string>${version}</string>\n  <key>CFBundleVersion</key><string>${version}</string>\n  <key>LSUIElement</key><true/>\n</dict>\n</plist>\n`;
 }
 
-function outerLauncher(): string {
-  return `#!/bin/sh\nset -eu\nroot="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"\nexec "$root/${RUNNER_RELEASE_APP_BUNDLE}/Contents/MacOS/awop-runner" "$@"\n`;
-}
-
 async function copyProtocolRuntime(
   packageRoot: string,
   appRoot: string,
@@ -237,6 +237,48 @@ async function writeChecksum(zipPath: string): Promise<string> {
     "utf8",
   );
   return checksum;
+}
+
+function launcherTarget(): string {
+  return join(
+    "..",
+    RUNNER_RELEASE_APP_BUNDLE,
+    "Contents",
+    "MacOS",
+    "awop-runner",
+  );
+}
+
+async function createSignedHostLauncher(
+  distributionDirectory: string,
+): Promise<void> {
+  const launcherPath = join(
+    distributionDirectory,
+    RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE,
+  );
+  await symlink(launcherTarget(), launcherPath, "file");
+}
+
+async function assertSignedHostLauncher(
+  distributionDirectory: string,
+  host: string,
+): Promise<void> {
+  const launcherPath = join(
+    distributionDirectory,
+    RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE,
+  );
+  const launcherStat = await lstat(launcherPath);
+  if (!launcherStat.isSymbolicLink()) {
+    return fail("Runner LaunchAgent executable is invalid.");
+  }
+  const [launcherCanonical, hostCanonical] = await Promise.all([
+    realpath(launcherPath),
+    realpath(host),
+  ]);
+  if (launcherCanonical !== hostCanonical) {
+    return fail("Runner LaunchAgent executable is invalid.");
+  }
+  await assertExecutable(launcherPath);
 }
 
 export async function buildUnsignedRunnerDistribution(
@@ -308,10 +350,7 @@ export async function buildUnsignedRunnerDistribution(
       join(contents, "Info.plist"),
       infoPlist(runnerPackage.version),
     );
-
-    const launcherPath = join(distributionDirectory, "bin", "awop-runner");
-    await writeFile(launcherPath, outerLauncher(), "utf8");
-    await chmod(launcherPath, 0o755);
+    await createSignedHostLauncher(distributionDirectory);
 
     await writeReleaseManifest(distributionDirectory, {
       schemaVersion: 1,
@@ -326,7 +365,7 @@ export async function buildUnsignedRunnerDistribution(
         sha256: RUNNER_RELEASE_NODE_SHA256,
       },
       appBundle: RUNNER_RELEASE_APP_BUNDLE,
-      launchAgentExecutable: "bin/awop-runner",
+      launchAgentExecutable: RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE,
       signed: false,
       notarized: false,
     });
@@ -359,7 +398,7 @@ async function readReleaseManifest(
     manifest.nodeRuntime.archive !== RUNNER_RELEASE_NODE_ARCHIVE ||
     manifest.nodeRuntime.sha256 !== RUNNER_RELEASE_NODE_SHA256 ||
     manifest.appBundle !== RUNNER_RELEASE_APP_BUNDLE ||
-    manifest.launchAgentExecutable !== "bin/awop-runner"
+    manifest.launchAgentExecutable !== RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE
   ) {
     return fail("Runner release manifest is invalid.");
   }
@@ -387,7 +426,7 @@ export async function verifyRunnerDistribution(
   await assertExecutable(host);
   await assertExecutable(node);
   await assertExecutable(keychain);
-  await assertExecutable(join(root, "bin", "awop-runner"));
+  await assertSignedHostLauncher(root, host);
   if (run(node, ["--version"]) !== `v${RUNNER_RELEASE_NODE_VERSION}`) {
     return fail("Runner bundled Node.js version is invalid.");
   }
@@ -428,6 +467,7 @@ export async function signAndNotarizeRunnerDistribution(
     "native",
     "keychain-bridge",
   );
+  await assertSignedHostLauncher(root, host);
   for (const target of [node, keychain, host]) {
     run("/usr/bin/codesign", [
       "--force",
