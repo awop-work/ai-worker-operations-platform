@@ -1,4 +1,4 @@
-import type { RunnerAvailabilitySnapshot } from "@/src/shared/runner-protocol-contract.js";
+import type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
 import type { RunnerSession } from "@/src/awop-protocol/runner-transport-contract";
 import type {
   ConflictEligibilityResult,
