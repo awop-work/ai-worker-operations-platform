@@ -49,7 +49,7 @@ flowchart TB
 
 ### Local Runner
 
-Local Runnerは独立Repository [`ka-akehi/awop-runner`](https://github.com/ka-akehi/awop-runner) が所有する。
+Local Runnerは独立Repository [`awop-work/awop-runner`](https://github.com/awop-work/awop-runner) が所有する。
 
 - AI CLI、Git、Worktree、Test、BuildをユーザーPC上で実行する
 - Keychain、Repository Path、Checkpointなどのローカル状態を保持する
@@ -79,11 +79,10 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 
 ## 3. 現在のRepository境界
 
-Local Runnerの物理Repository分離は完了している。このRepositoryにはRunner実装を置かない。
+Local RunnerとProtocolの物理Repository分離は完了している。このRepositoryにはRunner実装またはProtocol Sourceを置かない。
 
 ```text
 src/
-├── awop-protocol/     # @awop/protocol workspace / Wire契約
 ├── app/               # Web / Next.js entrypoints
 ├── auth/              # Control Plane authentication / process composition
 ├── control-server/    # Control Plane domain / application / persistence
@@ -94,22 +93,21 @@ src/
 `config/architecture-boundaries.json`をSource依存方向の機械可読な正本とし、`npm run check:architecture`で検査する。
 
 ```text
-awop-protocol         -> awop-protocol
-server-runtime-bridge -> server-runtime-bridge, control-plane, shared, awop-protocol
-web-entry             -> web-entry, server-runtime-bridge, control-plane, shared, awop-protocol
-control-plane         -> control-plane, shared, awop-protocol
-shared                -> shared, awop-protocol
+server-runtime-bridge -> server-runtime-bridge, control-plane, shared
+web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
+control-plane         -> control-plane, shared
+shared                -> shared
 ```
 
 Control Planeから`awop-runner` SourceへのImportは存在しない。Runner側もControl Plane SourceをImportせず、Repository間の結合点はVersion付きProtocolとHTTP / WSS APIである。
 
 ### 3.1 Protocol直接参照
 
-通信契約の定義元は`@awop/protocol` Packageである。旧Pathを維持するだけの互換re-export shimは再導入しない。
+通信契約の定義元は独立Repository [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol) の`@awop/protocol` Packageである。monorepo内のWeb / Control Plane consumerは、Repository内Sourceではなく固定した外部Package Versionを`@awop/protocol/*`として参照する。
 
-monorepo内のWeb / Control Plane consumerは`@awop/protocol/*`を参照する。独立した`awop-runner`も同じPackage境界を参照し、Control PlaneのSource Typeへ依存しない。
+このRepositoryからProtocol workspaceは削除し、ProtocolのBuild / Typecheck / Releaseは`awop-protocol` Repositoryが所有する。Architecture境界検査では`@awop/protocol`を外部Package dependencyとして扱い、Web / Control Plane内部Source境界と混同しない。
 
-`src/awop-protocol`は、このRepository内consumerの移行が完了するまでworkspaceとして残す。独立Repository [`ka-akehi/awop-protocol`](https://github.com/ka-akehi/awop-protocol) と契約の定義・Versionを同期し、最終的には各Repositoryが外部Versionを固定して利用できる状態へ移行する。
+Runnerも同じ独立Package境界を参照する。ServerとRunnerはそれぞれ互換Versionを固定し、Control PlaneまたはRunnerの内部Source Typeへ相互依存しない。
 
 ### 3.2 Standalone Runner Repository
 

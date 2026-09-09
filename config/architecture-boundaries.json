@@ -1,43 +1,48 @@
 {
-  "version": 3,
+  "version": 4,
   "boundaries": [
     {
-      "name": "awop-protocol",
-      "roots": ["src/awop-protocol"],
-      "mayImport": ["awop-protocol"],
-      "packageRoot": "src/awop-protocol",
-      "packageManifest": "src/awop-protocol/package.json"
-    },
-    {
       "name": "server-runtime-bridge",
-      "roots": ["src/instrumentation.ts"],
+      "roots": [
+        "src/instrumentation.ts"
+      ],
       "mayImport": [
         "server-runtime-bridge",
         "control-plane",
-        "shared",
-        "awop-protocol"
+        "shared"
       ]
     },
     {
       "name": "web-entry",
-      "roots": ["src/app"],
+      "roots": [
+        "src/app"
+      ],
       "mayImport": [
         "web-entry",
         "server-runtime-bridge",
         "control-plane",
-        "shared",
-        "awop-protocol"
+        "shared"
       ]
     },
     {
       "name": "control-plane",
-      "roots": ["src/control-server", "src/auth"],
-      "mayImport": ["control-plane", "shared", "awop-protocol"]
+      "roots": [
+        "src/control-server",
+        "src/auth"
+      ],
+      "mayImport": [
+        "control-plane",
+        "shared"
+      ]
     },
     {
       "name": "shared",
-      "roots": ["src/shared"],
-      "mayImport": ["shared", "awop-protocol"]
+      "roots": [
+        "src/shared"
+      ],
+      "mayImport": [
+        "shared"
+      ]
     }
   ],
   "typeOnlyExtractionSeams": [

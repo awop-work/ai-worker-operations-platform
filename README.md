@@ -1,6 +1,6 @@
 # AI Worker Operations Platform
 
-共有型AI開発オーケストレーション基盤のControl Plane / Web実装Repositoryです。Local Runnerは独立Repository [`ka-akehi/awop-runner`](https://github.com/ka-akehi/awop-runner) へ分離されています。
+共有型AI開発オーケストレーション基盤のControl Plane / Web実装Repositoryです。Local Runnerは独立Repository [`awop-work/awop-runner`](https://github.com/awop-work/awop-runner) へ分離されています。
 
 ## 必要な環境
 
@@ -18,7 +18,7 @@ cp .env.example .env
 npm run check
 ```
 
-`npm run check`はArchitecture境界、File Size、Lint、Protocol / Web / Control Planeの型検査、Unit Test、Web Buildを順に実行します。Local RunnerのBuild / Test / Releaseは`awop-runner` RepositoryのCIで実行します。
+`npm run check`はArchitecture境界、File Size、Lint、Web / Control Planeの型検査、Unit Test、Web Buildを順に実行します。Local RunnerのBuild / Test / Releaseは`awop-runner` RepositoryのCIで実行します。
 
 Architecture境界だけを確認する場合は次を実行します。
 
@@ -26,12 +26,6 @@ Architecture境界だけを確認する場合は次を実行します。
 npm run check:architecture
 ```
 
-Protocol Packageだけを検査・Buildする場合は次を実行します。
-
-```sh
-npm run typecheck:protocol
-npm run build:protocol
-```
 
 ## ローカル起動
 
@@ -41,13 +35,12 @@ Control Serverを起動します。
 npm run dev
 ```
 
-Local Runnerの開発・起動・配布確認は[`ka-akehi/awop-runner`](https://github.com/ka-akehi/awop-runner)で行います。このRepositoryからRunner Sourceを直接起動しません。
+Local Runnerの開発・起動・配布確認は[`awop-work/awop-runner`](https://github.com/awop-work/awop-runner)で行います。このRepositoryからRunner Sourceを直接起動しません。
 
 ## 配置
 
-Repository rootのnpm workspaceは、移行中のProtocol Package `@awop/protocol`だけを管理します。現在の物理配置は次の通りです。
+Protocol Sourceは独立Repository [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol) が所有します。このRepositoryは固定した外部`@awop/protocol` Packageを利用し、Protocol Sourceを同居させません。現在の物理配置は次の通りです。
 
-- `src/awop-protocol`: `@awop/protocol` workspace。Browser / Control Plane / Local Runner間の通信契約を所有する。独立Repository [`ka-akehi/awop-protocol`](https://github.com/ka-akehi/awop-protocol) と同じ契約境界を維持する
 - `src/app`: Next.jsによるWeb Entry（UI / HTTP API Route）
 - `src/auth`: Control Planeの認証境界
 - `src/control-server`: Control PlaneのServer側処理
@@ -60,7 +53,7 @@ Local RunnerのSource、native bridge、packaging、package-lock、CI / Release 
 
 Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。`awop-protocol`はWeb / Control Plane実装へ依存できません。Control Planeは外部のRunner実装へSource依存を持ちません。
 
-Protocolの現行Package境界は[`src/awop-protocol/README.md`](src/awop-protocol/README.md)を参照してください。Runtime構成、Repository境界、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
+`@awop/protocol`の正本は独立Repository [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol) を参照してください。Runtime構成、Repository境界、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
 
 初期境界の履歴は[`docs/adr/0001-repository-and-process-boundaries.md`](docs/adr/0001-repository-and-process-boundaries.md)、疎結合化の後続決定は[`docs/adr/0008-decoupled-application-and-repository-boundaries.md`](docs/adr/0008-decoupled-application-and-repository-boundaries.md)に記録しています。
 
