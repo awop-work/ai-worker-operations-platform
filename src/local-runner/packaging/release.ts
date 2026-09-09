@@ -28,6 +28,16 @@ export const RUNNER_RELEASE_BUNDLE_IDENTIFIER = "app.awop.runner" as const;
 export const RUNNER_RELEASE_LAUNCH_AGENT_EXECUTABLE =
   "bin/awop-runner" as const;
 
+const RUNNER_NODE_ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>
+`;
+
 export type RunnerReleaseManifest = Readonly<{
   schemaVersion: 1;
   product: "AWOP Local Runner";
@@ -430,6 +440,14 @@ export async function verifyRunnerDistribution(
   if (run(node, ["--version"]) !== `v${RUNNER_RELEASE_NODE_VERSION}`) {
     return fail("Runner bundled Node.js version is invalid.");
   }
+  const jitSmokeResult = run(node, [
+    "--input-type=module",
+    "--eval",
+    "let value = 0; const increment = (input) => input + 1; for (let index = 0; index < 1_000_000; index += 1) value = increment(value); process.stdout.write(String(value));",
+  ]);
+  if (jitSmokeResult !== "1000000") {
+    return fail("Runner bundled Node.js JIT smoke test failed.");
+  }
   if (requireSigned) {
     if (!manifest.signed || !manifest.notarized) {
       return fail("Runner release is not marked signed and notarized.");
@@ -468,7 +486,24 @@ export async function signAndNotarizeRunnerDistribution(
     "keychain-bridge",
   );
   await assertSignedHostLauncher(root, host);
-  for (const target of [node, keychain, host]) {
+  const nodeEntitlements = join(root, ".node-entitlements.plist");
+  await writeFile(nodeEntitlements, RUNNER_NODE_ENTITLEMENTS, "utf8");
+  try {
+    run("/usr/bin/codesign", [
+      "--force",
+      "--options",
+      "runtime",
+      "--timestamp",
+      "--entitlements",
+      nodeEntitlements,
+      "--sign",
+      signingIdentity,
+      node,
+    ]);
+  } finally {
+    await rm(nodeEntitlements, { force: true });
+  }
+  for (const target of [keychain, host]) {
     run("/usr/bin/codesign", [
       "--force",
       "--options",
