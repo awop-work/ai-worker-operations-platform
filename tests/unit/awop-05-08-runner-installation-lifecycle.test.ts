@@ -12,6 +12,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { parseRunnerId } from "@awop/protocol/contracts";
+import {
+  createRunnerInstallationComposition,
+  createRunnerUninstallCredentialPort,
+} from "@/src/local-runner/installation-composition.js";
 import {
   installRunnerDistribution,
   RunnerInstallError,
@@ -239,4 +244,126 @@ test("uninstall removes only AWOP-owned install state and stays disabled when re
   } finally {
     await rm(homeDirectory, { recursive: true, force: true });
   }
+});
+
+
+test("installation composition wires migration, target credential deletion, and server revocation", async () => {
+  const homeDirectory = await mkdtemp(join(tmpdir(), "awop-composition-"));
+  try {
+    const oldDistribution = await createDistribution(homeDirectory, "0.1.0");
+    const newDistribution = await createDistribution(homeDirectory, "0.2.0");
+    const host = createHostPort();
+    const binding = Object.freeze({
+      runnerId: parseRunnerId("runner-installation-composition"),
+      ownerUserId: "owner-installation-composition",
+      canonicalControlServerOrigin: "https://awop.app",
+    });
+    const migrations: Array<
+      Readonly<{ fromVersion: string; toVersion: string }>
+    > = [];
+    const deletedIdentities: unknown[] = [];
+    let revocationCount = 0;
+
+    const composition = createRunnerInstallationComposition({
+      binding,
+      homeDirectory,
+      verifyDistribution,
+      hostPort: host.port,
+      stateMigrator: {
+        async migrate({ fromVersion, toVersion, stateDirectory }) {
+          migrations.push({ fromVersion, toVersion });
+          await writeFile(
+            join(stateDirectory, "migration.txt"),
+            `${fromVersion}->${toVersion}`,
+            "utf8",
+          );
+        },
+      },
+      serverPort: {
+        async revokeRunner() {
+          revocationCount += 1;
+          return true;
+        },
+      },
+      credentialStore: {
+        delete(identity) {
+          deletedIdentities.push(identity);
+          return { ok: true as const, status: "OK" as const };
+        },
+      },
+    });
+
+    await composition.install(oldDistribution);
+    const updateResult = await composition.update(newDistribution);
+    assert.deepEqual(updateResult, {
+      status: "updated",
+      version: "0.2.0",
+      previousVersion: "0.1.0",
+      availability: "PAUSED",
+    });
+    assert.deepEqual(migrations, [
+      { fromVersion: "0.1.0", toVersion: "0.2.0" },
+    ]);
+    assert.equal(
+      await readFile(
+        join(installRoot(homeDirectory), "state", "migration.txt"),
+        "utf8",
+      ),
+      "0.1.0->0.2.0",
+    );
+
+    const uninstallResult = await composition.uninstall();
+    assert.deepEqual(uninstallResult, {
+      status: "uninstalled",
+      previousVersion: "0.2.0",
+      localCredentialRemoved: true,
+      serverRevocationConfirmed: true,
+      availability: "DISABLED",
+    });
+    assert.equal(revocationCount, 1);
+    assert.equal(deletedIdentities.length, 1);
+    assert.deepEqual(deletedIdentities[0], {
+      ...binding,
+      service: "awop.runner.device-credential.v1",
+      account:
+        "runner:runner-installation-composition:origin:https://awop.app",
+    });
+    assert.deepEqual(host.registered, ["0.1.0", "0.2.0"]);
+    assert.deepEqual(host.unregistered, ["0.1.0", "0.2.0"]);
+  } finally {
+    await rm(homeDirectory, { recursive: true, force: true });
+  }
+});
+
+test("credential removal accepts an already missing target but rejects Keychain access failure", async () => {
+  const binding = Object.freeze({
+    runnerId: parseRunnerId("runner-credential-removal"),
+    ownerUserId: "owner-credential-removal",
+    canonicalControlServerOrigin: "https://awop.app",
+  });
+
+  const missingPort = createRunnerUninstallCredentialPort(binding, {
+    delete() {
+      return {
+        ok: false as const,
+        status: "PAUSED" as const,
+        reasonCode: "CREDENTIAL_NOT_FOUND" as const,
+      };
+    },
+  });
+  await assert.doesNotReject(missingPort.removeDeviceCredential());
+
+  const deniedPort = createRunnerUninstallCredentialPort(binding, {
+    delete() {
+      return {
+        ok: false as const,
+        status: "PAUSED" as const,
+        reasonCode: "CREDENTIAL_ACCESS_DENIED" as const,
+      };
+    },
+  });
+  await assert.rejects(
+    deniedPort.removeDeviceCredential(),
+    /Runner Device Credential removal failed\./u,
+  );
 });

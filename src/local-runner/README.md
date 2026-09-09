@@ -118,6 +118,8 @@ migration、`current`切替、または新Version起動に失敗した場合は�
 
 UninstallはRunner停止後にServer側Runner失効を試行し、対象Device Credentialを削除してからAWOP-owned `current` / `versions` / `state`だけを削除します。Server失効を確認できなくてもLocal Runnerは`DISABLED`として扱い、利用可能扱いには戻しません。User Repository、Worktree、Git Credential、AI CLI Credentialを削除する処理は持ちません。
 
+`installation-composition.ts`はこのLifecycleをProduction host向けに束ねます。対象RunnerのBindingからKeychain identityを固定し、`KeychainCredentialStore.delete`をDevice Credential削除Portへ接続します。Versionごとのstate migratorとServer失効PortはProduction hostから明示的に注入し、未指定やKeychain access failureを成功扱いにするfallbackは持ちません。既に対象Credentialが存在しない場合だけ、削除済みとして安全に扱います。
+
 ## Phase 3で残るもの
 
 Source / Dependency / Build isolation、配布Bundle生成、署名・notarization手順、install/update/uninstallの安全なLifecycle境界まではこのPackageへ実装済みです。Phase 3全体の完了にはなお次が必要です。
@@ -125,5 +127,5 @@ Source / Dependency / Build isolation、配布Bundle生成、署名・notarizati
 - `ka-akehi/awop-runner`物理Repositoryの作成とSource移設
 - Runner Repository固有の`package-lock.json`とCI
 - 外部から取得可能な`@awop/protocol` Versionへの固定
-- 現在のProduction Runner compositionへstate migrator・対象Device Credential削除・Server失効Portを接続すること
+- Production hostで実際のServer失効adapterとVersionごとのstate migratorを供給する運用実装（composition境界とKeychain削除adapterは接続済み）
 - signed / notarized実Artifactを生成して`awop.app`から配布する運用確認

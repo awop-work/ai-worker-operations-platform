@@ -271,12 +271,14 @@ Build CIではProtocolをnpm tarball化し、Runnerをmonorepo外へコピーし
 
 Install / manual update / uninstall lifecycleもRunner Package内に持つ。signed / notarized Distributionだけを受理し、Version Directoryへのstaging、atomic `current`切替、LaunchAgent登録、state snapshot/migration/rollback、対象Device Credential削除、Server失効確認Portを一つのuser-scope境界にまとめる。更新失敗時は旧Versionと旧stateへ戻し、旧Runnerを自動再起動せず安全停止する。
 
+`installation-composition.ts`は対象Runner BindingからKeychain identityを固定してDevice Credential削除を実Adapterへ接続し、state migratorとServer失効Portを同じLifecycle compositionへ必須依存として束ねる。Keychainの対象Credentialが既に存在しない場合を除き、削除失敗を成功扱いにしない。Server APIやVersion固有migrationを推測せず、Production hostが承認済み実装を明示的に供給する。
+
 この状態ではRunner Sourceを別Repositoryへ移してもimport書換えは不要である。一方、Phase 3全体を完了するには次が残る。
 
 - `awop-runner` Repositoryの物理作成とSource移設
 - 独立`package-lock.json`と独立CI
 - `@awop/protocol`の外部取得可能な公開Versionへの固定
-- Production Runner compositionへのstate migrator / Device Credential削除 / Server失効Portの接続
+- Production hostで実Server失効adapterとVersionごとのstate migratorを供給する運用実装（composition境界とKeychain削除adapterは接続済み）
 - signed / notarized実Artifactを生成し、`awop.app`から配布・取得・検証する運用確認
 
 Repository作成と実配布運用を完了するまでは、Phase 3全体を完了扱いにしない。

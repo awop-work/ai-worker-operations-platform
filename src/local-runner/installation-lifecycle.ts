@@ -171,10 +171,10 @@ function assertSupportedInstallPlatform(): void {
 
 const systemInstallHostPort: RunnerInstallHostPort = Object.freeze({
   assertSupportedPlatform: assertSupportedInstallPlatform,
-  async registerLaunchAgent(options) {
+  async registerLaunchAgent(options: LaunchAgentLifecycleOptions) {
     await registerLaunchAgent(options);
   },
-  async unregisterLaunchAgent(options) {
+  async unregisterLaunchAgent(options: LaunchAgentLifecycleOptions) {
     await unregisterLaunchAgent(options);
   },
 });
