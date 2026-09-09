@@ -1,7 +1,51 @@
 {
   "name": "@awop/protocol",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "sideEffects": false
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "import": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./contracts.ts",
+      "import": "./dist/contracts.js"
+    },
+    "./health": {
+      "types": "./health.ts",
+      "import": "./dist/health.js"
+    },
+    "./internal-api-contract": {
+      "types": "./internal-api-contract.ts",
+      "import": "./dist/internal-api-contract.js"
+    },
+    "./map-change-set-draft-contract": {
+      "types": "./map-change-set-draft-contract.ts",
+      "import": "./dist/map-change-set-draft-contract.js"
+    },
+    "./operation-identity": {
+      "types": "./operation-identity.ts",
+      "import": "./dist/operation-identity.js"
+    },
+    "./pairing-client": {
+      "types": "./pairing-client.ts",
+      "import": "./dist/pairing-client.js"
+    },
+    "./runner-protocol-contract": {
+      "types": "./runner-protocol-contract.ts",
+      "import": "./dist/runner-protocol-contract.js"
+    },
+    "./runner-transport-contract": {
+      "types": "./runner-transport-contract.ts",
+      "import": "./dist/runner-transport-contract.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
 }
