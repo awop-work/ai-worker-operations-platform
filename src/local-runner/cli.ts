@@ -5,9 +5,9 @@ import {
   type PairingClientRequest,
 } from "@/src/awop-protocol/pairing-client";
 import { readHttpOrigin } from "@/src/shared/runtime-configuration.js";
-import type { RunnerRegistration } from "@/src/shared/runner-protocol-contract.js";
+import type { RunnerRegistration } from "@/src/awop-protocol/runner-protocol-contract";
 
-export type { RunnerRegistration } from "@/src/shared/runner-protocol-contract.js";
+export type { RunnerRegistration } from "@/src/awop-protocol/runner-protocol-contract";
 
 export const RUNNER_CLI_USAGE_EXIT_CODE = 2 as const;
 export const RUNNER_CLI_FAILURE_EXIT_CODE = 1 as const;
