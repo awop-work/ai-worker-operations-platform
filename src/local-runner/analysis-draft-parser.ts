@@ -8,7 +8,7 @@ import type {
   MapChangeSetDraftNode,
   MapChangeSetDraftUnconfirmedItem,
   MapChangeSetDraftUnsupportedFormat,
-} from "@/src/awop-protocol/map-change-set-draft-contract.js";
+} from "@/src/awop-protocol/map-change-set-draft-contract";
 import {
   normalizeRepositoryRelativePath,
   toRepositoryRelativePath,
