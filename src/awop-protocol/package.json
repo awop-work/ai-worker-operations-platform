@@ -3,41 +3,44 @@
   "version": "0.1.0",
   "type": "module",
   "sideEffects": false,
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
-      "types": "./index.ts",
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./contracts": {
-      "types": "./contracts.ts",
+      "types": "./dist/contracts.d.ts",
       "import": "./dist/contracts.js"
     },
     "./health": {
-      "types": "./health.ts",
+      "types": "./dist/health.d.ts",
       "import": "./dist/health.js"
     },
     "./internal-api-contract": {
-      "types": "./internal-api-contract.ts",
+      "types": "./dist/internal-api-contract.d.ts",
       "import": "./dist/internal-api-contract.js"
     },
     "./map-change-set-draft-contract": {
-      "types": "./map-change-set-draft-contract.ts",
+      "types": "./dist/map-change-set-draft-contract.d.ts",
       "import": "./dist/map-change-set-draft-contract.js"
     },
     "./operation-identity": {
-      "types": "./operation-identity.ts",
+      "types": "./dist/operation-identity.d.ts",
       "import": "./dist/operation-identity.js"
     },
     "./pairing-client": {
-      "types": "./pairing-client.ts",
+      "types": "./dist/pairing-client.d.ts",
       "import": "./dist/pairing-client.js"
     },
     "./runner-protocol-contract": {
-      "types": "./runner-protocol-contract.ts",
+      "types": "./dist/runner-protocol-contract.d.ts",
       "import": "./dist/runner-protocol-contract.js"
     },
     "./runner-transport-contract": {
-      "types": "./runner-transport-contract.ts",
+      "types": "./dist/runner-transport-contract.d.ts",
       "import": "./dist/runner-transport-contract.js"
     }
   },
