@@ -1,0 +1,114 @@
+name: Phase3 runner workspace migration
+
+on:
+  push:
+    branches:
+      - refactor/extract-awop-runner
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phase3-runner-workspace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrate:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/extract-awop-runner
+
+      - name: Convert Runner to workspace package dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          function walk(directory) {
+            const files = [];
+            for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+              const child = path.join(directory, entry.name);
+              if (entry.isDirectory()) files.push(...walk(child));
+              else if (entry.isFile() && /\.(?:c|m)?(?:j|t)sx?$/u.test(entry.name)) files.push(child);
+            }
+            return files;
+          }
+
+          for (const file of walk('src/local-runner')) {
+            const current = fs.readFileSync(file, 'utf8');
+            const next = current.replaceAll('@/src/awop-protocol/', '@awop/protocol/');
+            if (next !== current) fs.writeFileSync(file, next);
+          }
+
+          const operationIdentityPath = 'src/awop-protocol/operation-identity.ts';
+          const operationIdentity = fs.readFileSync(operationIdentityPath, 'utf8')
+            .replace('from "@/src/awop-protocol/contracts";', 'from "./contracts.js";');
+          fs.writeFileSync(operationIdentityPath, operationIdentity);
+
+          const architecturePath = 'scripts/quality/check-architecture-boundaries.ts';
+          const architecture = fs.readFileSync(architecturePath, 'utf8');
+          const oldResolver = `  if (specifier.startsWith("@/")) {\n    candidate = specifier.slice(2);\n  } else if (specifier.startsWith(".")) {`;
+          const newResolver = `  if (specifier.startsWith("@/")) {\n    candidate = specifier.slice(2);\n  } else if (specifier === "@awop/protocol") {\n    candidate = "src/awop-protocol/index";\n  } else if (specifier.startsWith("@awop/protocol/")) {\n    candidate = \`src/awop-protocol/\${specifier.slice("@awop/protocol/".length)}\`;\n  } else if (specifier.startsWith(".")) {`;
+          if (!architecture.includes(oldResolver)) {
+            throw new Error('architecture resolver anchor not found');
+          }
+          fs.writeFileSync(architecturePath, architecture.replace(oldResolver, newResolver));
+
+          const packagePath = 'package.json';
+          const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+          pkg.workspaces = ['src/awop-protocol', 'src/local-runner'];
+          pkg.scripts.build = 'npm run build:web && npm run build:repository';
+          pkg.scripts['build:protocol'] = 'npm --workspace @awop/protocol run build';
+          delete pkg.scripts['build:runner:native'];
+          delete pkg.scripts['build:runner:compiled'];
+          pkg.scripts['build:runner'] = 'npm run build:protocol && npm --workspace @awop/runner run build';
+          pkg.scripts['build:repository'] = 'npm run build:protocol && npm run build:import-alias-tool && npm --workspace @awop/runner run build && npm run build:repository-agents:compiled && npm run build:repository-maintenance:compiled && npm run build:repository-remaining:compiled && npm run build:spikes:compiled';
+          pkg.scripts['start:runner'] = 'node --env-file-if-exists=.env.runner.local src/local-runner/dist/main.js';
+          pkg.scripts['typecheck:protocol'] = 'npm --workspace @awop/protocol run typecheck';
+          pkg.scripts['typecheck:runner'] = 'npm --workspace @awop/runner run typecheck';
+          fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
+          NODE
+
+          git rm tsconfig.awop-protocol.json tsconfig.runner.json
+          npm install --package-lock-only --ignore-scripts
+
+      - name: Verify workspace isolation and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git rm -f .github/workflows/phase3-runner-workspace.yml
+
+          if git grep -n -F '@/src/' -- src/local-runner; then
+            echo 'Runner still knows repository source aliases.' >&2
+            exit 1
+          fi
+          if git grep -n -F '@/src/' -- src/awop-protocol; then
+            echo 'Protocol still knows repository source aliases.' >&2
+            exit 1
+          fi
+          if git grep -n -F 'src/shared' -- src/local-runner; then
+            echo 'Runner still references shared source.' >&2
+            exit 1
+          fi
+          test -f src/local-runner/package.json
+          test -f src/local-runner/tsconfig.json
+          test -f src/awop-protocol/package.json
+          test -f src/awop-protocol/tsconfig.json
+          test ! -e tsconfig.runner.json
+          test ! -e tsconfig.awop-protocol.json
+
+          git add -A
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'refactor: make runner an independent workspace package'
+          git push origin HEAD:refactor/extract-awop-runner
