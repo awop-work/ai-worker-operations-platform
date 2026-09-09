@@ -1,0 +1,24 @@
+{
+  "name": "@awop/runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.9.0",
+  "engines": {
+    "node": ">=24.14.0 <25",
+    "npm": ">=11.9.0 <12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build:native",
+    "build:native": "if [ \"$(uname -s)\" = \"Darwin\" ]; then command -v swiftc >/dev/null 2>&1 || exit 1; mkdir -p dist/native /private/tmp/awop-swift-module-cache; swiftc -module-cache-path /private/tmp/awop-swift-module-cache -O -framework Security -o dist/native/keychain-bridge native/keychain-bridge.swift; fi",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --env-file-if-exists=.env.runner.local dist/main.js"
+  },
+  "dependencies": {
+    "@awop/protocol": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "typescript": "^6.0.3"
+  }
+}
