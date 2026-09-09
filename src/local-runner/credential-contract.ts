@@ -6,7 +6,7 @@ import {
   redactLogAttributes,
   type SafeLogAttributes,
 } from "@/src/shared/structured-logging.js";
-import { parseCanonicalControlServerOrigin } from "../awop-protocol/pairing-client.js";
+import { parseCanonicalControlServerOrigin } from "@/src/awop-protocol/pairing-client";
 
 /** The Keychain item identity is a contract, not a process or display name. */
 export const KEYCHAIN_ITEM_SERVICE = "awop.runner.device-credential.v1" as const;
