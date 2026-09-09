@@ -18,7 +18,7 @@ import {
   type RunnerTransportMessage,
   type RunnerTransportProjectScopeAuthorizationPort,
 } from "@/src/local-runner/transport-session.js";
-import { createEnvelope, parseRunnerId } from "@/src/shared/contracts.js";
+import { createEnvelope, parseRunnerId } from "@/src/awop-protocol/contracts";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 const RUNNER_ID = parseRunnerId("entrypoint-integration-runner");

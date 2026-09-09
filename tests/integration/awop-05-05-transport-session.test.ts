@@ -29,7 +29,7 @@ import {
   parseRunnerId,
   parseRestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-transport-integration");
 const PRINCIPAL = Symbol("integration-server-principal");

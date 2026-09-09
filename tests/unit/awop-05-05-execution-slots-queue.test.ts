@@ -17,7 +17,7 @@ import type {
 import {
   parseRunnerId,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-execution-slots-unit");
 const PROJECT_ID = "project-execution-slots-unit";

@@ -23,7 +23,7 @@ import {
   type ProjectId,
   type RunnerId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import type {
   ConflictDecisionId,
   ConflictInputHash,

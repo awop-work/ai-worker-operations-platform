@@ -11,7 +11,7 @@ import {
   deserializeInternalApiRequest,
   serializeInternalApiRequest,
   toInternalApiErrorPayload,
-} from "@/src/shared/internal-api-contract.js";
+} from "@/src/awop-protocol/internal-api-contract";
 import {
   authorizeProjectScope,
   PROJECT_SCOPE_ALLOWED_OUTCOME,
@@ -27,7 +27,7 @@ import {
   parseRestoreGeneration,
   type ProjectId,
   type RestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   parseProjectOperation,
   type ProjectOperation,

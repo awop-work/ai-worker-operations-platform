@@ -3,8 +3,11 @@ import {
   createPairingClientRequest,
   parseCanonicalControlServerOrigin,
   type PairingClientRequest,
-} from "./pairing-client.js";
+} from "@/src/awop-protocol/pairing-client";
 import { readHttpOrigin } from "@/src/shared/runtime-configuration.js";
+import type { RunnerRegistration } from "@/src/awop-protocol/runner-protocol-contract";
+
+export type { RunnerRegistration } from "@/src/awop-protocol/runner-protocol-contract";
 
 export const RUNNER_CLI_USAGE_EXIT_CODE = 2 as const;
 export const RUNNER_CLI_FAILURE_EXIT_CODE = 1 as const;
@@ -28,13 +31,6 @@ export type RunnerCliCommand =
   | Readonly<{
       kind: "unregister";
     }>;
-
-export type RunnerRegistration = Readonly<{
-  status: "registered";
-  runnerId: string;
-  ownerUserId: string;
-  controlServerOrigin: string;
-}>;
 
 export type RunnerStatus = Readonly<{
   status: "registered" | "unregistered";

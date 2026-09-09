@@ -15,7 +15,7 @@ import type {
   RunnerTransportCredentialGate,
   RunnerTransportProjectScopeAuthorizationPort,
 } from "@/src/local-runner/transport-session.js";
-import { parseRunnerId, type RunnerId } from "@/src/shared/contracts.js";
+import { parseRunnerId, type RunnerId } from "@/src/awop-protocol/contracts";
 
 const RUNNER_ID = parseRunnerId("runner-secret-retry-integration");
 const SCOPE: RunnerExecutionScopeInput = {

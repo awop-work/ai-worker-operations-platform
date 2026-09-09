@@ -15,7 +15,7 @@ import {
   requireProjectContext,
   type ProjectContext,
 } from "./project-context.js";
-import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/shared/contracts.js";
+import { parseProjectId, parseTaskId, type ProjectId, type TaskId } from "@/src/awop-protocol/contracts";
 
 export const CONFLICT_DECISION_REPOSITORY_INPUT_INVALID_CODE =
   "CONFLICT_DECISION_REPOSITORY_INPUT_INVALID" as const;

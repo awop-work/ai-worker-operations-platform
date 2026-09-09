@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": false,
+    "noEmitOnError": true,
+    "incremental": false,
+    "rootDir": "src/awop-protocol",
+    "outDir": "dist/awop-protocol",
+    "declaration": true,
+    "declarationMap": false,
+    "plugins": []
+  },
+  "include": ["src/awop-protocol/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

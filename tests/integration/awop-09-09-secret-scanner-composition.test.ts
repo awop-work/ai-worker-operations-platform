@@ -26,7 +26,7 @@ import {
   createEnvelope,
   parseRunnerId,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const PROJECT_ID = "project-composition-integration";
 const REPOSITORY_ID = "repository-composition-integration";

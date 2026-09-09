@@ -29,7 +29,7 @@ import {
   type ProjectId,
   type RestoreGeneration,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import {
   createRolePermissionRepository,
   type RolePermissionReadPort,

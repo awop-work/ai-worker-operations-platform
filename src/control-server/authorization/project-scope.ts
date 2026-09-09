@@ -16,7 +16,7 @@ import {
   parseProjectId,
   type ProjectId,
   type RestoreGeneration,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 /**
  * D0 is the common, side-effect-free contract for every Project-scoped

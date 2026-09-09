@@ -23,6 +23,9 @@
       }
     ],
     "paths": {
+      "@/src/awop-protocol/*": [
+        "./src/awop-protocol/*.ts"
+      ],
       "@/*": [
         "./*"
       ]

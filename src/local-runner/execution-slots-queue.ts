@@ -13,7 +13,7 @@ import {
   type RestoreGeneration,
   type RunnerId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 /** The initial Local Runner limit for AI/Repository work. */
 export const RUNNER_HEAVY_EXECUTION_LIMIT = 1 as const;

@@ -1,4 +1,4 @@
-import type { ProjectId, TaskId } from "@/src/shared/contracts.js";
+import type { ProjectId, TaskId } from "@/src/awop-protocol/contracts";
 
 /**
  * Map domain validation deliberately exposes no input values.  In particular,

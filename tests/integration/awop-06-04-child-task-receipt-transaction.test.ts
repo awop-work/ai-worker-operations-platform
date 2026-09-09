@@ -21,7 +21,7 @@ import {
   type RunnerSelectionBinding,
 } from "@/src/control-server/task-assignment/runner-selection/runner-selection.js";
 import type { EligibilityInput } from "@/src/control-server/task-assignment/eligibility-input-predicate.js";
-import { parseTaskId } from "@/src/shared/contracts.js";
+import { parseTaskId } from "@/src/awop-protocol/contracts";
 
 const enabled = process.env.RUN_DATABASE_INTEGRATION === "1";
 const databaseUrl = process.env.TEST_DATABASE_URL?.trim();

@@ -1,7 +1,7 @@
 import {
   parseProjectId,
   type ProjectId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 /**
  * Task Contract is an intentionally closed D0 schema.  A new contract field

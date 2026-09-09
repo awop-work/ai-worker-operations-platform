@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { RunnerExecutionScopeInput } from "./execution-slots-queue.js";
-import { parseArtifactId, type ArtifactId } from "@/src/shared/contracts.js";
+import { parseArtifactId, type ArtifactId } from "@/src/awop-protocol/contracts";
 
 export const ARTIFACT_SECRET_SCANNER_ERROR_CODES = [
   "ARTIFACT_SECRET_SCANNER_INPUT_INVALID",

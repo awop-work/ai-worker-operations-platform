@@ -3,7 +3,10 @@ import {
   parseRunnerId,
   type CommandId,
   type RunnerId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
+import type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
+
+export type { RunnerAvailabilitySnapshot } from "@/src/awop-protocol/runner-protocol-contract";
 
 /** Availability is independent from the LaunchAgent process lifecycle. */
 export const RUNNER_AVAILABILITY_STATES = ["PAUSED", "AVAILABLE"] as const;
@@ -345,13 +348,6 @@ export function createRunnerDisplayMetadata(
 ): RunnerDisplayMetadata {
   return parseRunnerDisplayMetadata(value);
 }
-
-export type RunnerAvailabilitySnapshot = Readonly<{
-  runnerId: RunnerId;
-  status: RunnerAvailabilityState;
-  version: number;
-  taskReceiptAllowed: boolean;
-}>;
 
 export type RunnerAvailabilityCommandResult = Readonly<{
   outcome: "APPLIED";

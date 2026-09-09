@@ -21,7 +21,7 @@ import type {
 import {
   createEnvelope,
   parseProjectId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { computePayloadDigest } from "@/src/shared/operation-identity.js";
 
 function createMemoryOperationJournal(failWriteAt?: number): {

@@ -21,7 +21,7 @@ import {
   parseTaskId,
   type ProjectId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 import { normalizeRepositoryRelativePath } from "./generic-analyzer-input.js";
 
 const DRAFT_FIELDS = [

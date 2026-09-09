@@ -30,7 +30,7 @@ import {
   parseRunnerId,
   parseTaskId,
   type TaskId,
-} from "@/src/shared/contracts.js";
+} from "@/src/awop-protocol/contracts";
 
 const CREATED_AT = new Date("2026-09-03T00:00:00.000Z");
 const projectContext = createProjectContext("project-a");

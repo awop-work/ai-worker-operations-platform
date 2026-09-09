@@ -1,7 +1,8 @@
 # ADR 0001: RepositoryとProcessの初期境界
 
-- 状態: AWOP-01-01で採用する暫定決定
+- 状態: ADR 0008によりRepository / Package境界の決定を置換。Runtime責務境界は継続
 - 日付: 2026-08-20
+- 後続決定: [ADR 0008: ApplicationとRepositoryの疎結合境界](0008-decoupled-application-and-repository-boundaries.md)
 
 ## 背景
 
@@ -28,3 +29,5 @@ AWOP-01-01ではDocker Composeを使わない。PostgreSQLを導入するAWOP-01
 ## 見直し条件
 
 Workflow Controllerを独立してScaleまたは再起動する必要が確認された場合、もしくはWebとRunnerで依存関係の競合が発生した場合にProcessまたはPackage境界を見直す。共有契約のImport先を固定しているため、業務Codeを変更せずに分離できる構成を保つ。
+
+この見直し条件に基づくRepository / Package境界の後続決定はADR 0008で行う。Control ServerとLocal RunnerのRuntime責務分離は引き続き本ADRの決定を維持する。
