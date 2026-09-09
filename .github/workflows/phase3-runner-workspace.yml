@@ -35,6 +35,7 @@ jobs:
           function walk(directory) {
             const files = [];
             for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+              if (entry.name === 'dist' || entry.name === 'node_modules') continue;
               const child = path.join(directory, entry.name);
               if (entry.isDirectory()) files.push(...walk(child));
               else if (entry.isFile() && /\.(?:c|m)?(?:j|t)sx?$/u.test(entry.name)) files.push(child);
@@ -42,16 +43,59 @@ jobs:
             return files;
           }
 
+          function toRunnerRelative(file, suffix) {
+            const sourceDir = path.posix.dirname(file.split(path.sep).join('/'));
+            let target = `src/local-runner/${suffix}`;
+            if (path.posix.extname(target) === '') target += '.js';
+            let relative = path.posix.relative(sourceDir, target);
+            if (!relative.startsWith('.')) relative = `./${relative}`;
+            return relative;
+          }
+
           for (const file of walk('src/local-runner')) {
             const current = fs.readFileSync(file, 'utf8');
-            const next = current.replaceAll('@/src/awop-protocol/', '@awop/protocol/');
+            let next = current.replaceAll('@/src/awop-protocol/', '@awop/protocol/');
+            next = next.replace(
+              /@\/src\/local-runner\/([A-Za-z0-9_./-]+)/gu,
+              (_match, suffix) => toRunnerRelative(file, suffix),
+            );
             if (next !== current) fs.writeFileSync(file, next);
           }
 
-          const operationIdentityPath = 'src/awop-protocol/operation-identity.ts';
-          const operationIdentity = fs.readFileSync(operationIdentityPath, 'utf8')
-            .replace('from "@/src/awop-protocol/contracts";', 'from "./contracts.js";');
-          fs.writeFileSync(operationIdentityPath, operationIdentity);
+          for (const file of walk('src/awop-protocol')) {
+            const current = fs.readFileSync(file, 'utf8');
+            let next = current.replace(
+              /@\/src\/awop-protocol\/([A-Za-z0-9_./-]+)/gu,
+              (_match, suffix) => {
+                let target = suffix;
+                if (path.posix.extname(target) === '') target += '.js';
+                const sourceDir = path.posix.dirname(file.split(path.sep).join('/'));
+                let relative = path.posix.relative(sourceDir, `src/awop-protocol/${target}`);
+                if (!relative.startsWith('.')) relative = `./${relative}`;
+                return relative;
+              },
+            );
+            if (next !== current) fs.writeFileSync(file, next);
+          }
+
+          const tracked = require('node:child_process')
+            .execFileSync('git', ['ls-files', '-z'])
+            .toString('utf8')
+            .split('\0')
+            .filter(Boolean)
+            .filter((file) => file !== '.github/workflows/phase3-runner-workspace.yml');
+          for (const file of tracked) {
+            if (!fs.existsSync(file)) continue;
+            const buffer = fs.readFileSync(file);
+            if (buffer.includes(0)) continue;
+            const current = buffer.toString('utf8');
+            const next = current
+              .replaceAll('src/shared/operation-identity.js', 'src/awop-protocol/operation-identity.js')
+              .replaceAll('src/shared/operation-identity', 'src/awop-protocol/operation-identity')
+              .replaceAll('src/shared/health.js', 'src/awop-protocol/health.js')
+              .replaceAll('src/shared/health', 'src/awop-protocol/health');
+            if (next !== current) fs.writeFileSync(file, next);
+          }
 
           const architecturePath = 'scripts/quality/check-architecture-boundaries.ts';
           const architecture = fs.readFileSync(architecturePath, 'utf8');
@@ -73,7 +117,7 @@ jobs:
           pkg.scripts['build:repository'] = 'npm run build:protocol && npm run build:import-alias-tool && npm --workspace @awop/runner run build && npm run build:repository-agents:compiled && npm run build:repository-maintenance:compiled && npm run build:repository-remaining:compiled && npm run build:spikes:compiled';
           pkg.scripts['start:runner'] = 'node --env-file-if-exists=.env.runner.local src/local-runner/dist/main.js';
           pkg.scripts['typecheck:protocol'] = 'npm --workspace @awop/protocol run typecheck';
-          pkg.scripts['typecheck:runner'] = 'npm --workspace @awop/runner run typecheck';
+          pkg.scripts['typecheck:runner'] = 'npm run build:protocol && npm --workspace @awop/runner run typecheck';
           fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
           NODE
 
@@ -97,6 +141,10 @@ jobs:
           fi
           if git grep -n -F 'src/shared' -- src/local-runner; then
             echo 'Runner still references shared source.' >&2
+            exit 1
+          fi
+          if git grep -n -E 'src/shared/(operation-identity|health)' -- .; then
+            echo 'Moved protocol modules are still referenced by old paths.' >&2
             exit 1
           fi
           test -f src/local-runner/package.json
