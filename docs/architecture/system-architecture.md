@@ -261,21 +261,25 @@ RunnerはユーザーPCに残るため、次を必須とする。
 
 Application固有UtilityやTransport Connector / ChannelなどのRuntime PortはProtocolへ入れない。Runner / Control Plane間の直接Source依存とtype-only extraction seamを解消し、ProtocolからApplication実装への逆依存をGuardで禁止する。既存のProtocol互換re-export shimは削除し、ApplicationからProtocolの定義元を直接参照する。
 
-### Phase 3: Runner分離 — Source / Package境界完了、物理Repository / Release Pipeline未完了
+### Phase 3: Runner分離 — Source / Package / Distribution境界完了、物理Repository未完了
 
 `src/local-runner`を`@awop/runner` workspaceとして自己完結させ、RunnerからControl Plane / Web Entry / `src/shared`へのSource依存を削除した。Runner内部Importは相対参照、Cross-boundary依存は`@awop/protocol/*`だけとし、Package固有の`package.json` / `tsconfig.json` / Buildを持つ。Operation IdentityとHealth DTOはProtocolへ移し、Runtime ConfigurationとLog RedactionはRunnerが所有する。
+
+Build CIではProtocolをnpm tarball化し、Runnerをmonorepo外へコピーしてProtocol tarballだけをInstallした状態でTypecheck / Build / native Swift buildを実行する。さらにnative Runner Host、固定Node.js 24.14.0、Version付きZIP、SHA-256を含むstandalone Distributionを生成・検証する。
+
+正式Release用にはDeveloper ID Application署名、`notarytool` notarization、`stapler`検証を行う手動workflowを持つ。Code Signing Private KeyはGitHubへ渡さず、operator macOS Keychain上のidentity / notary profileを使用する。GitHub Releasesは初期配布入口にせず、最終Artifactは`awop.app`正式配布領域への内部handoffとする。
+
+Install / manual update / uninstall lifecycleもRunner Package内に持つ。signed / notarized Distributionだけを受理し、Version Directoryへのstaging、atomic `current`切替、LaunchAgent登録、state snapshot/migration/rollback、対象Device Credential削除、Server失効確認Portを一つのuser-scope境界にまとめる。更新失敗時は旧Versionと旧stateへ戻し、旧Runnerを自動再起動せず安全停止する。
 
 この状態ではRunner Sourceを別Repositoryへ移してもimport書換えは不要である。一方、Phase 3全体を完了するには次が残る。
 
 - `awop-runner` Repositoryの物理作成とSource移設
 - 独立`package-lock.json`と独立CI
-- `@awop/protocol`の公開Versionへの固定
-- signed / notarized Runner Host bundle
-- 固定Node.js 24 runtimeの同梱
-- Version付きZIP生成
-- LaunchAgent install / update / uninstallを含むRelease Pipeline
+- `@awop/protocol`の外部取得可能な公開Versionへの固定
+- Production Runner compositionへのstate migrator / Device Credential削除 / Server失効Portの接続
+- signed / notarized実Artifactを生成し、`awop.app`から配布・取得・検証する運用確認
 
-Repository作成と配布Pipelineを完了するまでは、Phase 3全体を完了扱いにしない。
+Repository作成と実配布運用を完了するまでは、Phase 3全体を完了扱いにしない。
 
 ### Phase 4: Web / Control Plane分離
 
