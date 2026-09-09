@@ -34,9 +34,9 @@ flowchart TB
 
 ### Web Entry
 
-- Dashboard、Chat、Approval、MapなどのUI入口を提供する
-- Browser向けHTTP API RouteをControl Planeへ接続する
-- Control PlaneのPersistenceやWorkflow実装をBrowser Clientへ露出しない
+- Dashboard、Chat、Approval、MapなどのBrowser UI入口を提供する
+- Browser向けHTTP APIをBrowser API Client経由で利用する
+- Control PlaneのSource、Persistence、Workflow実装を直接Importしない
 - Local Runnerへ直接命令しない
 
 ### Control Plane
@@ -45,6 +45,7 @@ flowchart TB
 - Request、Task、Execution、Queue、Claim、Lease、Conflict、Human Gateを管理する
 - Artifact、Audit、Repository Mapを保持する
 - Browser APIとRunner API / WSS endpointの実処理を所有する
+- 現在のNext.js HTTP API Route (`src/app/api`) とprocess composition (`src/instrumentation.ts`) をServer Adapterとして所有する
 - Local RunnerのローカルPath、Git Credential、AI CLI Credentialを保持しない
 
 ### Local Runner
@@ -79,25 +80,29 @@ Protocolを通信経路の途中に置かない。実際のServer入口はContro
 
 ## 3. 現在のRepository境界
 
-Local RunnerとProtocolの物理Repository分離は完了している。このRepositoryにはRunner実装またはProtocol Sourceを置かない。
+Local RunnerとProtocolの物理Repository分離は完了している。このRepositoryにはRunner実装またはProtocol Sourceを置かない。WebとControl Planeはまだ同じRepositoryにあるが、Source依存境界はRepository分離可能な向きへ固定する。
 
 ```text
 src/
-├── app/               # Web / Next.js entrypoints
-├── auth/              # Control Plane authentication / process composition
-├── control-server/    # Control Plane domain / application / persistence
-├── shared/            # Applicationに依存しない副作用のない共通処理
-└── instrumentation.ts # Next.js process runtime bridge
+├── app/
+│   └── api/            # Control Plane HTTP entry (Next.js Route)
+├── auth/               # Control Plane authentication / process composition
+├── control-server/     # Control Plane domain / application / persistence
+├── shared/             # Applicationに依存しない副作用のない共通処理
+└── instrumentation.ts  # Control Plane process composition / runtime bridge
 ```
 
-`config/architecture-boundaries.json`をSource依存方向の機械可読な正本とし、`npm run check:architecture`で検査する。
+`src/app`の`api`以外はWeb Entryの配置先である。現在はBrowser UI Sourceをまだ配置していない。
+
+`config/architecture-boundaries.json`をSource依存方向の機械可読な正本とし、`npm run check:architecture`で検査する。Boundary分類は最も具体的なrootを優先するため、`src/app/api`は`src/app`より優先してControl Planeとして分類される。`src/instrumentation.ts`もControl PlaneのComposition Rootとして同じ境界に置く。
 
 ```text
-server-runtime-bridge -> server-runtime-bridge, control-plane, shared
-web-entry             -> web-entry, server-runtime-bridge, control-plane, shared
-control-plane         -> control-plane, shared
-shared                -> shared
+web-entry     -> web-entry, shared
+control-plane -> control-plane, shared
+shared        -> shared
 ```
+
+Web EntryはControl Plane SourceをImportできない。Browser UIはHTTP API / Browser API Clientを境界とする。`src/app/api`はFramework上`src/app`配下にあるがServer AdapterなのでControl Planeに属する。`src/instrumentation.ts`、`src/auth/server-bootstrap.ts`、API Routeはすべて同じControl Plane境界にあるため、既存のprocess composition参照とRoute Dependency型参照を越境例外なしで表現できる。旧`typeOnlyExtractionSeams`は不要になり、例外許可は残さない。
 
 Control Planeから`awop-runner` SourceへのImportは存在しない。Runner側もControl Plane SourceをImportせず、Repository間の結合点はVersion付きProtocolとHTTP / WSS APIである。
 
@@ -115,9 +120,11 @@ Runnerも同じ独立Package境界を参照する。ServerとRunnerはそれぞ�
 
 Runner BuildにはNext.js、React、Prisma、Control Plane Sourceを含めない。Developer ID署名、notarization、Version付きZIP、User-scope install / update / uninstallなど、Runner固有のRelease lifecycleも`awop-runner`側で管理する。
 
-### 3.3 Web / Control Planeの一時Seam
+### 3.3 Frontend API Client境界
 
-`src/auth/server-bootstrap.ts`からNext.js API RouteへのRoute Dependency型参照だけを`config/architecture-boundaries.json`の`typeOnlyExtractionSeams`で明示する。FrontendをControl Planeから分離する前に、Route implementationから契約を抽出して解消する。
+FrontendのSource境界は`web-entry`として`src/app`へ定義する。ただしNext.js Server Routeである`src/app/api`は、より具体的なControl Plane rootとして分類する。
+
+このRepositoryには現時点で`src/app/api`以外のBrowser UI Sourceがないため、既存UIのSource Importを書き換える対象はない。代わりにArchitecture Gateで、今後追加するWeb EntryからControl Plane Sourceへの直接Importを拒否する。Browser UIからServer機能を利用するときはHTTP APIとBrowser API Clientを利用し、通信契約は`awop-protocol`のBrowser向け契約へ寄せる。
 
 `shared`はApplication間の雑多な共有場所として拡張しない。通信契約はProtocol、Application固有処理は所有Componentへ配置する。
 
@@ -126,7 +133,7 @@ Runner BuildにはNext.js、React、Prisma、Control Plane Sourceを含めない
 最終的なRepository境界は次の4つを基本とする。
 
 ```text
-ka-akehi/
+awop-work/
 ├── awop-control-plane/
 │   ├── apps/api/
 │   ├── apps/workflow-controller/
@@ -158,9 +165,31 @@ APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同�
 5. FrontendがControl Server Sourceを直接参照しないようAPI Client化する
 6. 必要になった段階で`awop-web` / `awop-control-plane`をRepository分離する
 
-現在は**手順4のRunner Repository分離まで完了**している。次のArchitecture移行対象は手順5のFrontend API Client境界である。
+手順1〜4は完了している。手順5についても、既存の`src/app/api`と`src/instrumentation.ts`をControl PlaneのServer Adapter / Composition Rootとして明示し、`web-entry`からControl Plane SourceへのImportをArchitecture Gateで拒否する境界まで完了した。現在Browser UI Sourceは存在しないため、個別UIのAPI Client置換作業は発生しない。UI追加時はHTTP API / Browser API Client境界を使用する。
 
-## 6. 変更時の判断基準
+残るArchitecture移行は手順6の物理Repository分離である。分離時の所有先は次の通りとする。
+
+- `awop-control-plane`: `src/app/api`、`src/auth`、`src/control-server`、`src/instrumentation.ts`、Prisma、Server側Build / Test / Migration
+- `awop-web`: Browser UI、Browser API Client、Web固有Build / Test / Release
+- `awop-protocol`: Browser / Runner通信契約
+- `awop-runner`: Local Runner実装とRelease
+
+Repositoryを分けても初期Runtimeを必ず別Processにするわけではなく、Production origin `https://awop.app`を維持する。
+
+## 6. Repository分離Gate
+
+`awop-web` / `awop-control-plane`へ物理分離する前に、次を満たす。
+
+1. Web EntryからControl Plane SourceへのImportがArchitecture Gateで0件である
+2. Control PlaneがWeb UI Sourceへ依存しない
+3. Browser API契約を`awop-protocol`またはWeb側API Client境界から参照できる
+4. Control Plane側へ`src/app/api`、認証、Domain、Persistence、Prisma、Workflow Controllerをまとめて移せる
+5. Web側へBrowser UIとAPI Clientだけを移し、Control PlaneのDB / Secret / Runtime依存を持ち込まない
+6. 分離後も同一Origin、認証Cookie、CSRF、CORS / Origin検証の要件を維持する
+
+現在1、2はSource境界として満たしている。3は既存`@awop/protocol`契約を利用しつつ、UI実装時にBrowser API Clientへ接続する。4〜6は物理Repository作成・移行時に検証する。
+
+## 7. 変更時の判断基準
 
 Repositoryを同じに置くこと自体を密結合とはみなさない。次を防ぐことを優先する。
 
