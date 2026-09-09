@@ -48,7 +48,7 @@ Command OutboxのOperation IDとPayload Digestを一つの入力識別子とす�
 - EventはExecution単位のSequenceをTask行ロック下で確認する。期待Sequence以外は拒否し、`DONE`更新を行わない。
 - 同じSequence・同じOperation・同じDigestの再送はReplayとし、EventまたはTaskを二重更新しない。
 
-既存の`command_outbox` Operation ID一意制約、`operation_results`のCommand／Result Sequence一意制約、`execution_events`のExecution／Event Sequence一意制約を利用する。共有Operation Identityのvalidatorは`src/awop-protocol/operation-identity.ts`を再利用し、Spike内で契約を再定義しない。
+既存の`command_outbox` Operation ID一意制約、`operation_results`のCommand／Result Sequence一意制約、`execution_events`のExecution／Event Sequence一意制約を利用する。共有Operation Identityのvalidatorは`src/shared/operation-identity.ts`を再利用し、Spike内で契約を再定義しない。
 
 ### 内容同一性
 
