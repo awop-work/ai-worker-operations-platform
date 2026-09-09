@@ -93,13 +93,33 @@ awop-runner-<version>-darwin-arm64.zip.sha256
 
 GitHub Releasesは初期配布入口にしません。workflowのArtifactは運用担当が`awop.app`の正式配布領域へ移すための内部handoffです。
 
+## Install / manual update / uninstall lifecycle
+
+`installation-lifecycle.ts`は配布物検証と既存`LaunchAgent`境界を一つのuser-scope lifecycleへまとめます。
+
+Initial installは署名・notarization済みDistributionだけを受理し、AWOP-owned `versions/<version>`へstagingしてから`current` symlinkをatomicに切り替えます。切替後にuser LaunchAgentを登録し、Runnerはstartup ruleどおり`PAUSED`から開始します。既存Installがある場合は上書きせず拒否します。
+
+Manual updateは次の順序を固定します。
+
+1. 新Distributionの署名・notarizationを検証する
+2. 新Versionを既存Versionとは別Directoryへstagingする
+3. 旧RunnerのLaunchAgentを停止する
+4. AWOP-owned local stateをsnapshotする
+5. 明示されたstate migratorを実行する
+6. `current`を新Versionへatomicに切り替える
+7. LaunchAgentを再登録し、新Runnerを`PAUSED`で起動する
+8. 全工程成功後にstate snapshotを破棄する
+
+migration、`current`切替、または新Version起動に失敗した場合は新Versionを削除し、`current`とstateを旧Versionへ戻します。旧Runnerは自動再起動しないため、安全停止状態のまま原因を確認できます。state migratorが未指定のVersion更新は成功扱いにしません。
+
+UninstallはRunner停止後にServer側Runner失効を試行し、対象Device Credentialを削除してからAWOP-owned `current` / `versions` / `state`だけを削除します。Server失効を確認できなくてもLocal Runnerは`DISABLED`として扱い、利用可能扱いには戻しません。User Repository、Worktree、Git Credential、AI CLI Credentialを削除する処理は持ちません。
+
 ## Phase 3で残るもの
 
-Source / Dependency / Build isolationと配布Bundle生成・署名・notarization手順はこのPackageへ実装済みです。Phase 3全体の完了にはなお次が必要です。
+Source / Dependency / Build isolation、配布Bundle生成、署名・notarization手順、install/update/uninstallの安全なLifecycle境界まではこのPackageへ実装済みです。Phase 3全体の完了にはなお次が必要です。
 
 - `ka-akehi/awop-runner`物理Repositoryの作成とSource移設
 - Runner Repository固有の`package-lock.json`とCI
 - 外部から取得可能な`@awop/protocol` Versionへの固定
-- Version Directory展開、atomic `current`切替、state migration、LaunchAgent登録を一体化したinstall / manual update lifecycle
-- uninstall時のLaunchAgent / AWOP-owned state /対象Device Credential削除とServer失効確認
+- 現在のProduction Runner compositionへstate migrator・対象Device Credential削除・Server失効Portを接続すること
 - signed / notarized実Artifactを生成して`awop.app`から配布する運用確認
