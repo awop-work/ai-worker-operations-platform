@@ -26,7 +26,6 @@ Architecture境界だけを確認する場合は次を実行します。
 npm run check:architecture
 ```
 
-
 ## ローカル起動
 
 Control Serverを起動します。
@@ -41,17 +40,21 @@ Local Runnerの開発・起動・配布確認は[`awop-work/awop-runner`](https:
 
 Protocol Sourceは独立Repository [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol) が所有します。このRepositoryは固定した外部`@awop/protocol` Packageを利用し、Protocol Sourceを同居させません。現在の物理配置は次の通りです。
 
-- `src/app`: Next.jsによるWeb Entry（UI / HTTP API Route）
+- `src/app/api`: Control Planeが所有するNext.js HTTP API Entry。Repository分離後は`awop-control-plane`側へ移す
+- `src/app`の`api`以外: Web Entry / Browser UIの配置先。現在はUI Sourceをまだ配置していない
 - `src/auth`: Control Planeの認証境界
 - `src/control-server`: Control PlaneのServer側処理
+- `src/instrumentation.ts`: Control PlaneのNext.js process composition / runtime bridge
 - `src/shared`: Applicationに依存しない副作用のない共通処理
 - `tests/unit`: Node.js標準Test RunnerによるUnit Test
 - `tests/integration`: Control Plane / Persistence / Contract境界のIntegration Test
 - `tests/fixtures`: 合成Fixtureの配置先
 
+`src/app/api`はFramework上Next.js App Router配下に置かれていますが、Architecture上はWeb FrontendではなくControl PlaneのHTTP Adapterです。`src/instrumentation.ts`もAPI Routeへprocess-owned dependencyを供給するControl PlaneのComposition Rootです。`config/architecture-boundaries.json`では、より具体的な`src/app/api`と`src/instrumentation.ts`を`control-plane`へ割り当て、`src/app`のその他のSourceを`web-entry`として分離します。これにより、今後追加するBrowser UIはControl Plane内部Sourceを直接Importできず、HTTP API / Browser API Client境界を利用する必要があります。
+
 Local RunnerのSource、native bridge、packaging、package-lock、CI / Release Pipelineは`awop-runner`が所有します。このRepositoryのControl Plane / Web SourceからRunner実装を直接Importしません。Runnerとの通信は`@awop/protocol`で定義したVersion付き契約とHTTP / WSS境界を使用します。
 
-Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。`awop-protocol`はWeb / Control Plane実装へ依存できません。Control Planeは外部のRunner実装へSource依存を持ちません。
+Component間の依存方向は`config/architecture-boundaries.json`で定義し、CIで越境Importを拒否します。`awop-protocol`はWeb / Control Plane実装へ依存できません。Control Planeは外部のRunner実装へSource依存を持ちません。Web EntryからControl Plane SourceへのSource Importも許可しません。
 
 `@awop/protocol`の正本は独立Repository [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol) を参照してください。Runtime構成、Repository境界、最終構成、移行順は[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)を参照してください。
 
