@@ -82,6 +82,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          git rm -f .github/workflows/phase3-runner-source-isolation.yml
+
           if git grep -n -F '@/src/shared/' -- src/local-runner; then
             echo 'Runner still imports src/shared.' >&2
             exit 1
@@ -99,7 +101,6 @@ jobs:
             exit 1
           fi
 
-          git rm -f .github/workflows/phase3-runner-source-isolation.yml
           git add -A
           git diff --cached --check
           git config user.name 'github-actions[bot]'
