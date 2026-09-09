@@ -912,17 +912,6 @@ export class RequesterRunnerSupervisor {
       return rejected(REQUESTER_RUNNER_SUPERVISOR_RESULT_INVALID_CODE);
     }
 
-    const duplicateResultId = this.acceptedResultIds.get(result.resultId);
-    if (duplicateResultId !== undefined) {
-      if (
-        duplicateResultId.operationId === result.operationId &&
-        duplicateResultId.payloadDigest === result.payloadDigest
-      ) {
-        return Object.freeze({ outcome: "REPLAY", result: duplicateResultId });
-      }
-      return rejected(REQUESTER_RUNNER_SUPERVISOR_RESULT_DUPLICATE_CODE);
-    }
-
     const command = this.commands.get(result.operationId);
     if (command === undefined) {
       return rejected(REQUESTER_RUNNER_SUPERVISOR_RESULT_OPERATION_UNKNOWN_CODE);
@@ -944,6 +933,28 @@ export class RequesterRunnerSupervisor {
       currentRestoreGeneration = parseRestoreGeneration(valueFromSource);
     } catch {
       return rejected(REQUESTER_RUNNER_SUPERVISOR_RESULT_STALE_CODE);
+    }
+
+    // Validate the current generation and payload digest before consulting the
+    // result-id replay index. A result accepted before restore must not replay
+    // merely because its result ID is already known.
+    try {
+      await validateOperationIdentity(result, {
+        currentRestoreGeneration,
+      });
+    } catch (error: unknown) {
+      return rejected(mapOperationValidationError(error));
+    }
+
+    const duplicateResultId = this.acceptedResultIds.get(result.resultId);
+    if (duplicateResultId !== undefined) {
+      if (
+        duplicateResultId.operationId === result.operationId &&
+        duplicateResultId.payloadDigest === result.payloadDigest
+      ) {
+        return Object.freeze({ outcome: "REPLAY", result: duplicateResultId });
+      }
+      return rejected(REQUESTER_RUNNER_SUPERVISOR_RESULT_DUPLICATE_CODE);
     }
 
     const previous = this.acceptedResults.get(result.operationId);
@@ -996,5 +1007,6 @@ export function createRequesterRunnerSupervisor(
 
 export const createSupervisor = createRequesterRunnerSupervisor;
 
+export type { RequesterRunnerSupervisorCommand };
 export type SupervisorCommand = RequesterRunnerSupervisorCommand;
 export type SupervisorResult = RequesterRunnerSupervisorResult;

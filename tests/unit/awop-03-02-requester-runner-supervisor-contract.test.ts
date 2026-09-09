@@ -303,6 +303,34 @@ test("rejects a Result from an old restore generation", async () => {
   });
 });
 
+test("does not replay an accepted Result after the restore generation advances", async () => {
+  const projectContext = createProjectContext(PROJECT_ID);
+  const sender = new MockRequesterRunnerSupervisor();
+  let currentRestoreGeneration = 0;
+  const supervisor = createSupervisor(
+    authorizationState(),
+    sender,
+    {
+      currentRestoreGeneration: () => currentRestoreGeneration,
+    },
+  );
+  const dispatched = await supervisor.dispatch(input(projectContext));
+  assert.equal(dispatched.outcome, "ISSUED");
+  if (dispatched.outcome !== "ISSUED") return;
+
+  const result = await resultFor(dispatched.command);
+  const accepted = await supervisor.acceptResult(result);
+  assert.equal(accepted.outcome, "ACCEPTED");
+
+  currentRestoreGeneration = 1;
+  const replay = await supervisor.acceptResult(result);
+
+  assert.deepEqual(replay, {
+    outcome: "REJECTED",
+    code: REQUESTER_RUNNER_SUPERVISOR_RESULT_STALE_CODE,
+  });
+});
+
 test("uses the closed payload contract and rejects an unexpected forwarding field", async () => {
   const projectContext = createProjectContext(PROJECT_ID);
   const sender = new MockRequesterRunnerSupervisor();
