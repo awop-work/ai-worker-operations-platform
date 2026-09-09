@@ -14,7 +14,7 @@ import type { RunnerRegistration } from "@/src/shared/runner-protocol-contract.j
 import {
   parseCanonicalControlServerOrigin,
   type PairingClientRequest,
-} from "@/src/awop-protocol/pairing-client.ts";
+} from "@/src/awop-protocol/pairing-client";
 
 export const RUNNER_PLATFORM_MACOS = "MACOS" as const;
 export const RUNNER_REGISTRATION_STATUS = "PAUSED" as const;
