@@ -60,7 +60,7 @@ Local Runnerは設定を検査してHealth情報を出力した後に終了し�
 - `src/auth`: Control Planeの認証境界
 - `src/control-server`: Control PlaneのServer側処理
 - `src/local-runner`: macOS Local Runnerの独立したBuild対象
-- `src/shared`: Protocol互換shimと、Applicationに依存しない副作用のない共通処理
+- `src/shared`: Applicationに依存しない副作用のない共通処理
 - `tests/unit`: Node.js標準Test RunnerによるUnit Test
 - `tests/fixtures`: 後続試験で使う合成Fixtureの配置先
 
