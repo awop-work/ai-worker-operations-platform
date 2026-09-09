@@ -1,0 +1,108 @@
+name: Phase3 runner source isolation
+
+on:
+  push:
+    branches:
+      - refactor/extract-awop-runner
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phase3-runner-source-isolation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrate:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: refactor/extract-awop-runner
+
+      - name: Isolate Runner source dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git mv src/shared/operation-identity.ts src/awop-protocol/operation-identity.ts
+          git mv src/shared/health.ts src/awop-protocol/health.ts
+
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+
+          const workflow = '.github/workflows/phase3-runner-source-isolation.yml';
+          const files = execFileSync('git', ['ls-files', '-z'])
+            .toString('utf8')
+            .split('\0')
+            .filter(Boolean)
+            .filter((file) => file !== workflow);
+
+          for (const file of files) {
+            if (!fs.existsSync(file)) continue;
+            const buffer = fs.readFileSync(file);
+            if (buffer.includes(0)) continue;
+
+            const current = buffer.toString('utf8');
+            let next = current
+              .replaceAll('@/src/shared/operation-identity.js', '@/src/awop-protocol/operation-identity')
+              .replaceAll('@/src/shared/operation-identity', '@/src/awop-protocol/operation-identity')
+              .replaceAll('@/src/shared/health.js', '@/src/awop-protocol/health')
+              .replaceAll('@/src/shared/health', '@/src/awop-protocol/health');
+
+            if (file.startsWith('src/local-runner/')) {
+              next = next
+                .replaceAll('@/src/shared/runtime-configuration.js', './runtime-configuration.js')
+                .replaceAll('@/src/shared/structured-logging.js', './log-redaction.js');
+            }
+
+            if (next !== current) {
+              fs.writeFileSync(file, next);
+            }
+          }
+
+          const tsconfigPath = 'tsconfig.runner.json';
+          const tsconfig = JSON.parse(fs.readFileSync(tsconfigPath, 'utf8'));
+          tsconfig.include = tsconfig.include.filter((entry) => entry !== 'src/shared/**/*.ts');
+          fs.writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`);
+
+          const packagePath = 'package.json';
+          const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+          pkg.scripts['build:runner:compiled'] = pkg.scripts['build:runner:compiled']
+            .replace(' --include shared', '');
+          fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
+          NODE
+
+      - name: Verify and commit isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if git grep -n -F '@/src/shared/' -- src/local-runner; then
+            echo 'Runner still imports src/shared.' >&2
+            exit 1
+          fi
+          if git grep -n -E '@/src/shared/(operation-identity|health)(\.js)?' -- .; then
+            echo 'Moved protocol modules are still referenced through src/shared.' >&2
+            exit 1
+          fi
+          if grep -F 'src/shared/**/*.ts' tsconfig.runner.json; then
+            echo 'Runner tsconfig still includes src/shared.' >&2
+            exit 1
+          fi
+          if grep -F -- '--include shared' package.json; then
+            echo 'Runner build still rewrites src/shared output.' >&2
+            exit 1
+          fi
+
+          git rm -f .github/workflows/phase3-runner-source-isolation.yml
+          git add -A
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'refactor: isolate runner source dependencies'
+          git push origin HEAD:refactor/extract-awop-runner
