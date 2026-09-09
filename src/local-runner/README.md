@@ -1,6 +1,6 @@
 # @awop/runner
 
-AWOP Local RunnerのSource、Runner固有設定、Security処理、native Keychain bridgeを所有するnpm workspace Packageです。Phase 3では、別Repositoryへ移してもSource変更を必要としないPackage境界をこのDirectory内に作ります。
+AWOP Local RunnerのSource、Runner固有設定、Security処理、native executable、配布処理を所有するnpm workspace Packageです。Phase 3では、別Repositoryへ移してもSource変更を必要としないPackage境界をこのDirectory内に作ります。
 
 ## 依存境界
 
@@ -26,7 +26,12 @@ npm run build:runner
 npm run start:runner
 ```
 
-`build:runner`は先に`@awop/protocol`をBuildし、その公開成果物を参照してRunnerをCompileします。`@awop/runner`自身の`build` ScriptはPackage内のTypeScript Compileとnative buildだけで完結し、Repository rootのBuild Toolを呼び出しません。macOSではSwiftのKeychain bridgeも`src/local-runner/dist/native/keychain-bridge`へBuildします。
+`build:runner`は先に`@awop/protocol`をBuildし、その公開成果物を参照してRunnerをCompileします。`@awop/runner`自身の`build` ScriptはPackage内のTypeScript Compileとnative buildだけで完結し、Repository rootのBuild Toolを呼び出しません。
+
+macOSでは次のnative executableもPackage内でBuildします。
+
+- `dist/native/keychain-bridge`: macOS Keychainアクセス境界
+- `dist/native/runner-host`: signed App Bundleの`CFBundleExecutable`となり、Bundle内の固定Node.js runtimeへprocessを置き換えるHost
 
 ## awop-runner Repositoryへの移設条件
 
@@ -38,6 +43,7 @@ npm run start:runner
 awop-runner/
 ├── *.ts
 ├── native/
+├── packaging/
 ├── package.json
 ├── package-lock.json
 └── tsconfig.json
@@ -45,15 +51,55 @@ awop-runner/
 
 `@awop/protocol`はworkspace参照ではなく、Release Policyで承認した公開Versionへ固定します。別Repository側のCIでは`npm ci`、`npm run typecheck`、`npm run build`をRepository単独で実行し、Control Plane RepositoryのCheckoutを前提にしません。
 
+現在のBuild CIはProtocolをnpm tarball化し、Runnerをmonorepo外へコピーしてそのtarballだけをInstallした状態でTypecheck / Buildを実行します。さらに同じstandalone packageから配布Bundleまで生成し、Repository rootのworkspaceやroot `node_modules`なしで配布境界が成立することを検証します。
+
 ## 配布Pipeline
 
-`requirements/05-local-runner.md`で要求される本番配布物は、単なるTypeScript buildではありません。別Repository化とあわせて次を実装する必要があります。
+`packaging/release.ts`はApple Silicon上のmacOS 26.x向け配布物を生成します。Node.js runtimeは`24.14.0`へ固定し、正式ReleaseではNode.js公式`node-v24.14.0-darwin-arm64.tar.gz`のSHA-256を検証してからBundleへ組み込みます。利用者側のNode.js事前Installには依存しません。
 
-- signed / notarized Runner Host bundle
-- 固定Node.js 24 runtimeの同梱
-- Version付きZIP
-- LaunchAgentのinstall / update / uninstall lifecycle
-- macOS Keychainを使うDevice Credential管理
-- Release Artifactの生成・検証・公開
+Build後のPackage Directoryで次を実行できます。
 
-現在のworkspace化はSource / Dependency / Build境界を分離する段階です。署名、notarization、Node runtime同梱、Version付きZIP、独立Release Pipelineはまだ完了していません。
+```sh
+npm run release:bundle -- --node-runtime <node-runtime-root> --output <output-dir>
+npm run release:verify -- --distribution <output-dir>/awop-runner-0.1.0
+```
+
+CIではsetup-nodeが用意した固定Versionのruntimeを使い、unsigned Bundle / Version付きZIP / SHA-256を構造検証します。正式Releaseでは`.github/workflows/runner-release.yml`を手動実行し、Node.js公式ArchiveをDownloadして固定checksumを再検証します。
+
+正式Releaseの署名処理は次の環境値だけを受け取ります。
+
+- `AWOP_RUNNER_SIGNING_IDENTITY`: macOS Keychain上のDeveloper ID Application identity名
+- `AWOP_NOTARY_PROFILE`: `notarytool`のKeychain profile名
+
+Code Signing Private Keyやnotarization credential本体をRepository、workflow YAML、Artifactへ渡しません。署名はnested Node binary / Keychain bridge / Runner Hostを内側から行い、App BundleをDeveloper ID Applicationで署名した後、`notarytool --keychain-profile`でnotarization、`stapler`でticket添付・検証を行います。
+
+正式成果物は次の形です。
+
+```text
+awop-runner-<version>/
+├── AWOP Runner.app/
+│   └── Contents/
+│       ├── Info.plist
+│       ├── MacOS/awop-runner
+│       └── Resources/
+│           ├── app/
+│           └── node/
+├── bin/awop-runner
+└── RELEASE-MANIFEST.json
+
+awop-runner-<version>-darwin-arm64.zip
+awop-runner-<version>-darwin-arm64.zip.sha256
+```
+
+GitHub Releasesは初期配布入口にしません。workflowのArtifactは運用担当が`awop.app`の正式配布領域へ移すための内部handoffです。
+
+## Phase 3で残るもの
+
+Source / Dependency / Build isolationと配布Bundle生成・署名・notarization手順はこのPackageへ実装済みです。Phase 3全体の完了にはなお次が必要です。
+
+- `ka-akehi/awop-runner`物理Repositoryの作成とSource移設
+- Runner Repository固有の`package-lock.json`とCI
+- 外部から取得可能な`@awop/protocol` Versionへの固定
+- Version Directory展開、atomic `current`切替、state migration、LaunchAgent登録を一体化したinstall / manual update lifecycle
+- uninstall時のLaunchAgent / AWOP-owned state /対象Device Credential削除とServer失効確認
+- signed / notarized実Artifactを生成して`awop.app`から配布する運用確認
