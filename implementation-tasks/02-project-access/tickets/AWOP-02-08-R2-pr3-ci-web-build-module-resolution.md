@@ -1,6 +1,6 @@
 # AWOP-02-08-R2: PR #3 Next.js Web Build import解決
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日（PR CI修正Follow-up。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（CI）
@@ -53,28 +53,29 @@ R1で通常のAuth／InstrumentationからProject Access production composition�
 
 ## 対象
 
-- [ ] R1で到達可能になったimport graphがNext.js 16/Turbopackで解決される
-- [ ] Node向けRepository Compile／import rewriteの既存経路を壊さない
-- [ ] Project Accessの公開挙動とR1の安全不変条件に変更がない
+- [x] R1で到達可能になったimport graphがNext.js 16/Turbopackで解決される
+- [x] Node向けRepository Compile／import rewriteの既存経路を壊さない
+- [x] Project Accessの公開挙動とR1の安全不変条件に変更がない
 
 ## 受け入れ条件
 
-- [ ] `npm run build:web`が成功し、R1起因の`Module not found`がない
-- [ ] `npm run lint`、`npm run typecheck`、Repositoryの既存Compile／Testが成功する
-- [ ] 変更がWrite Scope内で、Project AccessのUnit／専用DB・API Gate既存Evidenceと矛盾しない
-- [ ] import解決以外の仕様・Schema・Migration・認可・Transaction挙動を変更していない
-- [ ] `git diff --check`に成功し、修正CommitをPR #3のsource branchへforceなしでPushできる
+- [x] `npm run build:web`が成功し、R1起因の`Module not found`がない
+- [x] `npm run lint`、`npm run typecheck`、Repositoryの既存Compile／Testが成功する
+- [x] 変更がWrite Scope内で、Project AccessのUnit／専用DB・API Gate既存Evidenceと矛盾しない
+- [x] import解決以外の仕様・Schema・Migration・認可・Transaction挙動を変更していない
+- [x] `git diff --check`に成功し、修正CommitをPR #3のsource branchへforceなしでPushできる
 
 ## 検証
 
-- [ ] `npm run build:web`
-- [ ] `npm run lint`
-- [ ] `npm run typecheck`
-- [ ] `npm run build:repository`および既存Repository Test
-- [ ] AWOP-02-08-R1のUnit／専用DB・API Gate既存Evidenceとの回帰確認
-- [ ] `git diff --check`
+- [x] `npm run build:web`
+- [x] `npm run lint`
+- [x] `npm run typecheck`
+- [x] `npm run build:repository`および既存Repository Test
+- [x] AWOP-02-08-R1のUnit／専用DB・API Gate既存Evidenceとの回帰確認
+- [x] `git diff --check`
 
 ## Evidence
 
 - Control Plane CI run `34502183652`：`check` jobはBuild Web段階のimport解決で失敗。R1の対象DB／API Gate、Unit、Typecheck、ESLintは成功済みで、今回の修正対象はBuild境界に限定する。
-
+- Worker-1 attempt-02：`next.config.ts`のみを変更し、Turbopack build、Repository Compile、Typecheck、Lint、Schema validation、`git diff --check`が成功。既存のProject Access／認証／Transaction／Audit／WAITING／Replayロジックは変更していない。
+- 修正Commit `bd5a143`をPR #3のsource branchへforceなしでPush済み。修正後Head `bd5a1432c8a162cbb08d0c266d706e973ab9e17f`のControl Plane CI run `34509002328`は依存インストールと`Run checks`を含めて成功し、R1起因のWeb Build import解決不備が解消されたことを確認した。
