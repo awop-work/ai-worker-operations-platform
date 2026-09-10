@@ -1,201 +1,124 @@
 # AWOP システム構成とRepository境界
 
-この文書は、AWOPのRuntime構成、Source Codeの責務境界、Repository分割方針をまとめるArchitecture文書である。要件の正本は`requirements/`であり、この文書は`requirements/01-overview.md`、`requirements/05-local-runner.md`、`requirements/10-deployment-and-quality.md`を満たすための設計を示す。
+この文書はAWOPのRuntime構成と、物理Repository分離後の責務境界を定義する。要件の正本は`requirements/`であり、特に`requirements/01-overview.md`、`requirements/05-local-runner.md`、`requirements/10-deployment-and-quality.md`を満たすことを前提とする。
 
-## 1. Runtimeのシステム境界
-
-AWOPは管理をControl Server、実行をLocal Runnerへ分離する。BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl Serverの永続化層へ直接アクセスしない。
+## 1. Runtime境界
 
 ```mermaid
 flowchart TB
-    User["User"]
-    Browser["Browser"]
-    Proxy["Caddy / awop.app"]
-    Control["Control Server process\nNext.js Web / Internal API\nWorkflow Controller"]
-    DB[(PostgreSQL)]
-    Artifact[(Artifact Storage)]
-    Runner["Local Runner\nSupervisor / Worker / Git / Test"]
-    GitHub["GitHub Repository"]
-    Provider["AI Provider"]
-
-    User --> Browser
-    Browser -->|HTTPS| Proxy
-    Proxy --> Control
-    Control --> DB
-    Control --> Artifact
-    Control <-->|HTTPS / WSS\nTask / Result / Heartbeat| Runner
-    Runner <-->|Git / GitHub CLI| GitHub
-    Runner -->|許可済みContextのみ| Provider
+    User["User"] --> Browser["Browser"]
+    Browser -->|HTTPS| Proxy["Caddy / awop.app"]
+    Proxy -->|UI / assets| Web["awop-web\nNext.js Browser UI"]
+    Proxy -->|same-origin /api/*| Control["awop-control-plane\nHTTP API / Workflow Controller"]
+    Control --> DB[(PostgreSQL)]
+    Control --> Artifact[(Artifact Storage)]
+    Control <-->|HTTPS / WSS\nVersioned Protocol| Runner["awop-runner"]
+    Runner --> GitHub["GitHub"]
+    Runner --> Provider["AI Provider"]
 ```
 
-初期リリースではNext.js Web / Internal APIとWorkflow Controllerを一つのControl Server processで動かす。Repository分割はRuntime Process分割を意味しない。将来WebとControl Planeを別Processまたは別Repositoryへ分離する場合も、Production originは`https://awop.app`のままとし、Caddyで同一Originへ集約できる。
+BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl PlaneのDBへ直接アクセスしない。Productionの公開Originは`https://awop.app`を維持する。物理Repository分離後のProductionでは、CaddyがUI / asset Routeを`awop-web`へ、`/api` / `/api/*`を`awop-control-plane`へ振り分け、Browserからは同一Originとして見える。Control Planeの内部Listen PortはBrowserへ直接公開しない。
 
-## 2. 論理Componentの責務
+## 2. 物理Repository境界
 
-### Web Entry
+### `awop-control-plane`
 
-- Dashboard、Chat、Approval、MapなどのBrowser UI入口を提供する
-- Browser向けHTTP APIをBrowser API Client経由で利用する
-- Control PlaneのSource、Persistence、Workflow実装を直接Importしない
-- Local Runnerへ直接命令しない
+所有するもの:
 
-### Control Plane
+- Browser / Runner向けHTTP / WSS Server Adapter
+- Authentication / Session
+- Project、Membership、Role / Permission
+- Request、Task、Execution、Queue、Claim、Lease、Conflict、Human Gate
+- Artifact、Audit、Repository Map
+- Workflow Controller
+- PostgreSQL / Prisma
+- Server側Build / Test / Migration / CI
+- Server公開入口のReverse Proxy / TLS設定
 
-- Project、Membership、Role / Permissionを管理する
-- Request、Task、Execution、Queue、Claim、Lease、Conflict、Human Gateを管理する
-- Artifact、Audit、Repository Mapを保持する
-- Browser APIとRunner API / WSS endpointの実処理を所有する
-- 現在のNext.js HTTP API Route (`src/app/api`) とprocess composition (`src/instrumentation.ts`) をServer Adapterとして所有する
-- Local RunnerのローカルPath、Git Credential、AI CLI Credentialを保持しない
+Browser UIやLocal Runner実装をSource Importしない。
 
-### Local Runner
+### `awop-web`
 
-Local Runnerは独立Repository [`awop-work/awop-runner`](https://github.com/awop-work/awop-runner) が所有する。
+所有するもの:
 
-- AI CLI、Git、Worktree、Test、BuildをユーザーPC上で実行する
-- Keychain、Repository Path、Checkpointなどのローカル状態を保持する
-- Control PlaneとはVersion付きRunner Protocolを介して通信する
-- Control PlaneのSource Code、DB Client、Prisma Schemaへ依存しない
-- Source、native bridge、packaging、package-lock、CI / Release PipelineをControl Plane Repositoryから独立して管理する
+- Next.js Browser UI
+- Browser API Client
+- Web固有Build / Test / Release
 
-### Protocol
+Control Plane内部Source、Prisma、DB Credential、Runner Sourceを持たない。Browser API Clientは公開Originの`/api/*`を利用し、CaddyがControl PlaneへRouteする。
 
-`awop-protocol`はRuntime Serviceではない。Web、Control Plane、Runnerの間で交換するMessageのSchema、Envelope、Error Code、Version互換規則を定義するBuild-time契約である。
+### `awop-runner`
 
-```mermaid
-flowchart LR
-    Protocol["awop-protocol\nSchema / Envelope / Error / Version"]
-    Web["Web Entry"]
-    Control["Control Plane"]
-    Runner["awop-runner"]
+所有するもの:
 
-    Web -. "package dependency" .-> Protocol
-    Control -. "package dependency" .-> Protocol
-    Runner -. "package dependency" .-> Protocol
-    Web -->|HTTPS| Control
-    Runner <-->|HTTPS / WSS| Control
-```
+- macOS Local Runner
+- Supervisor / Worker / AI CLI
+- Git / Worktree / Test / Build
+- Keychain / local path / checkpoint
+- Native Bridge / Packaging / Signing / Notarization / Release
 
-Protocolを通信経路の途中に置かない。実際のServer入口はControl Planeが所有するHTTP / WSS endpointである。
+Control Plane / Web / Prisma Sourceへ依存しない。
 
-## 3. 現在のRepository境界
+### `awop-protocol`
 
-Local RunnerとProtocolの物理Repository分離は完了している。このRepositoryにはRunner実装またはProtocol Sourceを置かない。WebとControl Planeはまだ同じRepositoryにあるが、Source依存境界はRepository分離可能な向きへ固定する。
+Runtime ServiceではなくBuild-time契約である。公開境界は次の3つとする。
 
 ```text
-src/
-├── app/
-│   └── api/            # Control Plane HTTP entry (Next.js Route)
-├── auth/               # Control Plane authentication / process composition
-├── control-server/     # Control Plane domain / application / persistence
-├── shared/             # Applicationに依存しない副作用のない共通処理
-└── instrumentation.ts  # Control Plane process composition / runtime bridge
+@awop/protocol/common
+@awop/protocol/browser-api
+@awop/protocol/runner-api
 ```
 
-`src/app`の`api`以外はWeb Entryの配置先である。現在はBrowser UI Sourceをまだ配置していない。
+Browser APIとRunner APIは更新ライフサイクルが異なるため、Contract Versionを独立して管理する。Consumerはimmutable release tagまたはcommit SHAへ固定する。
 
-`config/architecture-boundaries.json`をSource依存方向の機械可読な正本とし、`npm run check:architecture`で検査する。Boundary分類は最も具体的なrootを優先するため、`src/app/api`は`src/app`より優先してControl Planeとして分類される。`src/instrumentation.ts`もControl PlaneのComposition Rootとして同じ境界に置く。
+## 3. Dependency方向
 
 ```text
-web-entry     -> web-entry, shared
-control-plane -> control-plane, shared
-shared        -> shared
+awop-web           -> awop-protocol
+awop-control-plane -> awop-protocol
+awop-runner        -> awop-protocol
+awop-protocol      -> none of the runtime repositories
 ```
 
-Web EntryはControl Plane SourceをImportできない。Browser UIはHTTP API / Browser API Clientを境界とする。`src/app/api`はFramework上`src/app`配下にあるがServer AdapterなのでControl Planeに属する。`src/instrumentation.ts`、`src/auth/server-bootstrap.ts`、API Routeはすべて同じControl Plane境界にあるため、既存のprocess composition参照とRoute Dependency型参照を越境例外なしで表現できる。旧`typeOnlyExtractionSeams`は不要になり、例外許可は残さない。
-
-Control Planeから`awop-runner` SourceへのImportは存在しない。Runner側もControl Plane SourceをImportせず、Repository間の結合点はVersion付きProtocolとHTTP / WSS APIである。
-
-### 3.1 Protocol直接参照
-
-通信契約の定義元は独立Repository [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol) の`@awop/protocol` Packageである。monorepo内のWeb / Control Plane consumerは、Repository内Sourceではなく固定した外部Package Versionを`@awop/protocol/*`として参照する。
-
-このRepositoryからProtocol workspaceは削除し、ProtocolのBuild / Typecheck / Releaseは`awop-protocol` Repositoryが所有する。Architecture境界検査では`@awop/protocol`を外部Package dependencyとして扱い、Web / Control Plane内部Source境界と混同しない。
-
-Runnerも同じ独立Package境界を参照する。ServerとRunnerはそれぞれ互換Versionを固定し、Control PlaneまたはRunnerの内部Source Typeへ相互依存しない。
-
-### 3.2 Standalone Runner Repository
-
-`awop-runner`は独立した`package.json`、`package-lock.json`、native build、配布物生成、CI / Release Pipelineを持つ。Runner内部ModuleはRunner Repository内で閉じ、Cross-boundary参照は`@awop/protocol/*`に限定する。
-
-Runner BuildにはNext.js、React、Prisma、Control Plane Sourceを含めない。Developer ID署名、notarization、Version付きZIP、User-scope install / update / uninstallなど、Runner固有のRelease lifecycleも`awop-runner`側で管理する。
-
-### 3.3 Frontend API Client境界
-
-FrontendのSource境界は`web-entry`として`src/app`へ定義する。ただしNext.js Server Routeである`src/app/api`は、より具体的なControl Plane rootとして分類する。
-
-このRepositoryには現時点で`src/app/api`以外のBrowser UI Sourceがないため、既存UIのSource Importを書き換える対象はない。代わりにArchitecture Gateで、今後追加するWeb EntryからControl Plane Sourceへの直接Importを拒否する。Browser UIからServer機能を利用するときはHTTP APIとBrowser API Clientを利用し、通信契約は`awop-protocol`のBrowser向け契約へ寄せる。
-
-`shared`はApplication間の雑多な共有場所として拡張しない。通信契約はProtocol、Application固有処理は所有Componentへ配置する。
-
-## 4. 推奨Repository構成
-
-最終的なRepository境界は次の4つを基本とする。
+Runtime通信は次の通りであり、Protocol Repositoryを通信経路の中継Serviceにはしない。
 
 ```text
-awop-work/
-├── awop-control-plane/
-│   ├── apps/api/
-│   ├── apps/workflow-controller/
-│   ├── packages/domain/
-│   ├── packages/application/
-│   ├── packages/persistence/
-│   └── prisma/
-├── awop-web/
-│   └── Next.js/
-├── awop-runner/
-│   ├── Source / native / packaging
-│   └── independent CI / release
-└── awop-protocol/
-    ├── browser-api/
-    ├── runner-api/
-    └── common/
+Browser -> Caddy -> awop-web
+                 -> awop-control-plane <-HTTPS/WSS-> Local Runner
 ```
 
-APIとWorkflow Controllerは同じ業務状態とDBを所有するため、同じControl Plane境界へ置く。Processを分割するかはRuntime要件で判断し、Source Repository分割とは独立させる。
+Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。Repository間でruntime implementation Sourceを共有しない。
 
-## 5. 移行状況
+## 4. 移行状況
 
-疎結合化は次の順で進める。
+以下のArchitecture移行は完了した。
 
-1. `src/shared`をProtocol / Server内部 / Runner内部へ分類する
-2. Runner Protocolを独立させる
-3. RunnerからServer内部Sourceへの参照を禁止する
-4. `awop-runner`を別Repositoryへ移す
-5. FrontendがControl Server Sourceを直接参照しないようAPI Client化する
-6. 必要になった段階で`awop-web` / `awop-control-plane`をRepository分離する
+1. Source root間の依存方向をCIで固定
+2. Protocol seamをVersion付きPackageへ抽出
+3. Local Runnerを独立Repositoryへ分離
+4. Frontend / Control PlaneのSource依存をHTTP / Browser API Client境界へ固定
+5. `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`へ物理Repository分離
 
-手順1〜4は完了している。手順5についても、既存の`src/app/api`と`src/instrumentation.ts`をControl PlaneのServer Adapter / Composition Rootとして明示し、`web-entry`からControl Plane SourceへのImportをArchitecture Gateで拒否する境界まで完了した。現在Browser UI Sourceは存在しないため、個別UIのAPI Client置換作業は発生しない。UI追加時はHTTP API / Browser API Client境界を使用する。
+この仕様RepositoryからApplication Runtime Source、Prisma、Server側CIを削除し、今後のApplication変更は各所有RepositoryのPRで行う。
 
-残るArchitecture移行は手順6の物理Repository分離である。分離時の所有先は次の通りとする。
+## 5. Runtime上維持する決定
 
-- `awop-control-plane`: `src/app/api`、`src/auth`、`src/control-server`、`src/instrumentation.ts`、Prisma、Server側Build / Test / Migration
-- `awop-web`: Browser UI、Browser API Client、Web固有Build / Test / Release
-- `awop-protocol`: Browser / Runner通信契約
-- `awop-runner`: Local Runner実装とRelease
+- Control Serverが正式なWorkflow状態を管理する
+- Local RunnerはControl Server永続状態を直接変更しない
+- BrowserはLocal Runnerへ直接命令しない
+- Local RunnerはSupervisor、AI CLI、Git、Worktree、TestをユーザーPC上で実行する
+- 初期リリースでは状態変更を行うWorkflow Controllerを一台だけActiveにする
+- Production originは`https://awop.app`とする
+- Repository分割とRuntime Process分割は別の判断とする。ただし物理分離したProcessを別々に起動する構成では、公開OriginをCaddyで統合する
 
-Repositoryを分けても初期Runtimeを必ず別Processにするわけではなく、Production origin `https://awop.app`を維持する。
+## 6. 変更時の判断基準
 
-## 6. Repository分離Gate
+新しい実装では次を禁止する。
 
-`awop-web` / `awop-control-plane`へ物理分離する前に、次を満たす。
+- Component間のruntime Source直接参照
+- Server内部TypeをBrowser / RunnerのCross-boundary契約として利用すること
+- Control PlaneへRunner Credential / local path / native runtime責務を持ち込むこと
+- WebへDB / Prisma / Server Secretを持ち込むこと
+- RunnerへControl Plane / Web / Prisma Sourceを持ち込むこと
 
-1. Web EntryからControl Plane SourceへのImportがArchitecture Gateで0件である
-2. Control PlaneがWeb UI Sourceへ依存しない
-3. Browser API契約を`awop-protocol`またはWeb側API Client境界から参照できる
-4. Control Plane側へ`src/app/api`、認証、Domain、Persistence、Prisma、Workflow Controllerをまとめて移せる
-5. Web側へBrowser UIとAPI Clientだけを移し、Control PlaneのDB / Secret / Runtime依存を持ち込まない
-6. 分離後も同一Origin、認証Cookie、CSRF、CORS / Origin検証の要件を維持する
-
-現在1、2はSource境界として満たしている。3は既存`@awop/protocol`契約を利用しつつ、UI実装時にBrowser API Clientへ接続する。4〜6は物理Repository作成・移行時に検証する。
-
-## 7. 変更時の判断基準
-
-Repositoryを同じに置くこと自体を密結合とはみなさない。次を防ぐことを優先する。
-
-- Component間のSource直接参照
-- 一方の内部変更が他方のBuildを暗黙に壊すこと
-- 異なるRelease lifecycleを一つのArtifactへ結合すること
-- Credential / Persistence / native runtimeなど異なるSecurity境界を越えて実装を共有すること
-
-コードを分けること自体ではなく、Version付き契約を境界にする。
+境界を越えるデータは`awop-protocol`のVersion付き契約として定義する。
