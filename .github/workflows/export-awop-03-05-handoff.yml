@@ -1,0 +1,39 @@
+name: Export AWOP-03-05 Handoff
+on:
+  push:
+    branches: [codex/awop-03-05]
+permissions:
+  contents: write
+jobs:
+  export:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/awop-03-05
+      - name: Build payload
+        run: |
+          mkdir -p .handoff
+          tar -czf /tmp/awop-03-05.tar.gz \
+            'src/app/api/projects/[projectId]/requests/[requestId]/approval/route.ts' \
+            src/control-server/persistence/task-contract-approval/index.ts \
+            src/control-server/persistence/task-contract-approval/store.ts \
+            src/control-server/persistence/task-contract-version/index.ts \
+            src/control-server/persistence/task-contract-version/store.ts \
+            src/control-server/request/request-api.ts \
+            tests/integration/awop-03-05-d0-contract-version-store.test.ts \
+            tests/integration/awop-03-05-d1-requester-approval.test.ts \
+            tests/unit/awop-03-05-d0-contract-version-store.test.ts \
+            tests/unit/awop-03-05-d1-requester-approval.test.ts \
+            tsconfig.repository-remaining.json
+          base64 -w 0 /tmp/awop-03-05.tar.gz > .handoff/awop-03-05.tar.gz.b64
+          printf '\n' >> .handoff/awop-03-05.tar.gz.b64
+      - name: Commit payload
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add .handoff/awop-03-05.tar.gz.b64
+          git diff --cached --quiet && exit 0
+          git commit -m 'chore: export AWOP-03-05 handoff payload'
+          git push origin HEAD:codex/awop-03-05
