@@ -1,6 +1,6 @@
 # AWOP-03-05-R2: PR #4 必須DB／API Integration Gate
 
-- 状態：IN_PROGRESS
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：1人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（CI）
@@ -75,3 +75,5 @@ WorkflowにはTest専用の非本番接続値だけを設定し、Repository Sec
 
 - PR #4最新レビュー：D0／D1 Integration TestがCIで全件Skipされ、必須DB／API Gateが成立していない。
 - 既存R1：専用`awop_test`でD0／D1をCoordinator-owned Gateとして非Skip実行済み。今回の修正対象は、同じ安全なTestをPR CIへ接続するWorkflow境界に限定する。
+- Worker-2 attempt-02：Workflow YAML、fail-closed Preflight、Write Scope検証、`git diff --check`が成功し、変更は`.github/workflows/ci.yml`だけだった。Summaryは[20260910T172617Z-worker-2-attempt-02](../../summaries/AWOP-03-05-R2/20260910T172617Z-worker-2-attempt-02.md)に記録した。
+- Coordinator確認：PR #4のsource branch用修正Commit `696b15d`を作成し、差分と`git diff --check`を確認した。GitHub remoteはWorkflow変更のPushに必要な`workflow` scope不足で拒否したため、PR Headは`b0904d5`のままで、修正後PR CI／D0・D1非SkipEvidenceを取得できない。GitHub認証の再承認が外部権限前提となるため、Ticketを`BLOCKED`とした。
