@@ -1,0 +1,34 @@
+name: Export AWOP-02-08 Handoff
+on:
+  push:
+    branches: [codex/awop-02-08]
+permissions:
+  contents: write
+jobs:
+  export:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/awop-02-08
+      - name: Build payload
+        run: |
+          mkdir -p .handoff
+          tar -czf /tmp/awop-02-08.tar.gz \
+            src/control-server/authorization/role-permission-mutation.ts \
+            src/control-server/persistence/membership-repository.ts \
+            src/control-server/persistence/repository-runner-binding.ts \
+            src/control-server/project-access/project-access-mutation.ts \
+            tests/unit/awop-02-08-project-exit-role-change.test.ts \
+            tests/integration/awop-02-08-project-exit-role-change.test.ts
+          base64 -w 0 /tmp/awop-02-08.tar.gz > .handoff/awop-02-08.tar.gz.b64
+          printf '\n' >> .handoff/awop-02-08.tar.gz.b64
+      - name: Commit payload
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add .handoff/awop-02-08.tar.gz.b64
+          git diff --cached --quiet && exit 0
+          git commit -m 'chore: export AWOP-02-08 handoff payload'
+          git push origin HEAD:codex/awop-02-08
