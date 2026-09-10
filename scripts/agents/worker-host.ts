@@ -197,6 +197,7 @@ function definitionForAttempt(
   }
   return ticketToTaskDefinition(ticket, {
     environment_profile: attempt.environment_profile,
+    target_write_scope: attempt.target_write_scope,
     execution_target: attempt.execution_target,
     routing: attempt.routing,
   });
@@ -282,18 +283,23 @@ export function buildWorkerTicketPrompt(
   const d3Context = d3HostResult
     ? `Fixed D3 Host-side Broker result: ${formatD3HostResultForWorker(d3HostResult)}. Use only this safe result; do not access signing material, Keychain data, Bundle paths, or raw process output.`
     : undefined;
+  const formalTicket = join(repositoryRoot, attempt.ticket_path);
+  const workerRules = join(repositoryRoot, ".agents", "coordination", "worker.md");
+  const requirementsRoot = join(repositoryRoot, "requirements");
   return [
-    `You are ${workerId}, one of exactly three development Workers for this repository.`,
+    `You are ${workerId}, one of exactly three development Workers coordinated from the AWOP specification repository.`,
     `Execute formal Ticket ${attempt.ticket_id}, attempt ${attempt.attempt}, with ${WORKER_MODEL}/${effort}.`,
-    `The formal Ticket is ${attempt.ticket_path}. Read it directly; it is the source of goal, scope, acceptance criteria, validation, and project status.`,
-    "Read AGENTS.md and .agents/coordination/worker.md before making decisions or changes.",
+    `Execution repository is ${attempt.repository_key ?? "spec"}; the current working directory is its writable worktree.`,
+    `Read the formal Ticket at ${formalTicket} and applicable requirements under ${requirementsRoot}. Those control-repository files are read-only to you.`,
+    `Read the control Worker rules at ${workerRules}, and read AGENTS.md in the execution repository when it exists.`,
     previous,
     feedback,
-    "Recover from the current repository state and existing diff; do not restart completed work blindly.",
-    "Do not change the Ticket status. Repository changes are allowed only inside the Ticket Write Scope.",
+    "Recover from the current execution-repository state and existing diff; do not restart completed work blindly.",
+    "Do not change the formal Ticket status or any file in the specification repository. Runtime changes are allowed only inside the mapped target Write Scope in the execution repository.",
     "Use result=partial for unfinished but continuable work. Use result=blocked only when a concrete prerequisite outside this attempt prevents continuation.",
     "A Codex/host/structured-output failure is not a Ticket blocker; the host records that separately as exec_error.",
     "Do not run _begin, _report, or _collect. The fixed Worker host writes the report artifact and only notifies the Coordinator that it is ready.",
+    "Set summary_ref to an empty string. The Coordinator materializes the durable Task Summary in the specification repository when collecting the report.",
     "Never copy connection URLs, passwords, credentials, secret environment values, or local absolute paths into results.",
     ...(d3Context ? [d3Context] : []),
     "Return only the structured result required by the supplied output schema.",
@@ -354,7 +360,10 @@ export function buildCodexExecInvocation(
     "--output-schema", artifacts.outputSchemaPath,
     "--output-last-message", artifacts.outputPath,
   ];
-  if (!isWithinDirectory(executionWorktree, runtimeRoot)) args.push("--add-dir", runtimeRoot);
+  const artifactDirectory = dirname(artifacts.outputPath);
+  if (!isWithinDirectory(executionWorktree, artifactDirectory)) {
+    args.push("--add-dir", artifactDirectory);
+  }
   args.push(prompt);
   return Object.freeze({
     command: baseCodexCommand(env),
