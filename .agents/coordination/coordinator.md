@@ -169,6 +169,8 @@ Validationは子Ticketと統合Snapshotで責務を分ける。
 
 この責務分離は検証を減らすためではなく、同じRepository全体検証を子Ticket数だけ重複させないために行う。Security、Migration、Concurrency、DB IntegrationなどTicket固有の必須Validationは従来どおり実行する。
 
+固定Worker Hostの起動後にローカル環境が登録された場合でも、Sessionを再起動・置換しなければTicket固有のDB Gateを実行できないとは判断しない。CoordinatorはOwner Worktreeから、登録済みローカル環境ファイルをNodeの`--env-file-if-exists`でテストプロセスへ限定注入して実行してよい。URL、Password、Credential、Secretは出力・Evidenceへ残さない。この実行結果はCoordinatorの受入Evidenceであり、blocked／partial Worker Attemptを`completed`へ変換せず、実装は通常のWorker ReportとCoordinatorの差分／AC確認を経て受入する。
+
 詳細は`.agents/skills/awop-ticket-delivery/references/validation-ownership.md`を参照する。
 
 ## Agent transport recovery
