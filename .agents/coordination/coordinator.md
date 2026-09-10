@@ -238,3 +238,9 @@ npm run agents -- _collect <ticket-id>
 ## PR統合とTicket受入
 
 PRが`MERGED`であることは変更が対象Branchへ統合された証跡であり、追補Ticketや親Ticketの受入完了を自動的には意味しない。CoordinatorはマージHeadを正式TicketのWrite Scope、Acceptance Criteria、局所Validation、必要なPR CIと突合し、マージ後に追加された追補Ticketを含めて各Ticketの状態を決める。マージ済みで未確認の受入Evidenceが残る場合は、Evidenceを確認するまでTicketを`IN_PROGRESS`のまま保持する。
+
+## Multi-Repository Coordinator
+
+物理Repository分離後もCoordinatorは`ai-worker-operations-platform`だけで起動する。正式Ticket・要件・依存・状態はこのRepositoryを正本とし、Runtime実装は`control-plane` / `web` / `runner` / `protocol`の所有RepositoryへDispatchする。所有先がWrite Scopeから一意に決まらない場合は推測せず、TicketをRepository単位へ分割するか`_dispatch`の第3引数で所有先を明示する。
+
+Worker Reportの`changed_paths`は実行先Repository相対Pathで確認する。受入時は実行先Worktreeの実差分と所有Repositoryの局所Validationを確認する。Workerに仕様RepositoryのTicket状態を変更させない。Reportを`_collect`すると、Coordinator Toolingが仕様RepositoryにTask Summaryを生成する。
