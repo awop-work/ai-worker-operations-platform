@@ -1,6 +1,6 @@
 # AWOP-02-08-R3: PR #3の直接Task更新除去と未実装期間のFail-Closed
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（Controller／durable command境界）
@@ -17,7 +17,7 @@
 - Runtime Repository：`control-plane`
 - Integration target：`main`
 - Runtime base SHA：`dd4a3339b317c17567fd62015d300e7a489f6a18`
-- 対象PR Head：`d02eb60765496e46d77a690762c47c0b00195144`
+- 対象PR Head：`df7f0d10905c1332f5f1161470316e626eba8906`
 - PR Head Branch：`migrate/awop-02-08-project-access`
 - PR：[ #3](https://github.com/awop-work/awop-control-plane/pull/3)
 
@@ -59,11 +59,11 @@ Run Controller／Command Outboxの契約実装自体が必要になった場合�
 
 ## 対象
 
-- [ ] ProductionのWAITING連携PortからTask rowの直接`updateMany`による状態確定を除去する
-- [ ] D0／C0が未実装の期間に、active Taskを含むProject Access変更を明示的なUnavailable／RejectedでFail-Closedにする
-- [ ] Fail-Closed時にMembership／Role／Permission、Runner Binding、Browser Access、成功Audit、Task／Execution／Leaseのいずれも永続化しないことを同一Transactionで確認する
-- [ ] active Taskがない変更は既存のNo-Active-Task／Permission-Retained契約を維持し、不明な状態とPort未接続は成功扱いにしない
-- [ ] 将来のController／Outbox PortだけがSTOP_WAITINGの成功、Replay、Conflict、Version／Execution競合を所有できる境界を残す
+- [x] ProductionのWAITING連携PortからTask rowの直接`updateMany`による状態確定を除去する
+- [x] D0／C0が未実装の期間に、active Taskを含むProject Access変更を明示的なUnavailable／RejectedでFail-Closedにする
+- [x] Fail-Closed時にMembership／Role／Permission、Runner Binding、Browser Access、成功Audit、Task／Execution／Leaseのいずれも永続化しないことを同一Transactionで確認する
+- [x] active Taskがない変更は既存のNo-Active-Task／Permission-Retained契約を維持し、不明な状態とPort未接続は成功扱いにしない
+- [x] 将来のController／Outbox PortだけがSTOP_WAITINGの成功、Replay、Conflict、Version／Execution競合を所有できる境界を残す
 
 ## 対象外
 
@@ -74,27 +74,30 @@ Run Controller／Command Outboxの契約実装自体が必要になった場合�
 
 ## 受け入れ条件
 
-- [ ] ProductionのProject Access PortがTask表示状態を直接変更せず、未実装期間にdurable STOP_WAITINGを発行したと報告しない
-- [ ] active Taskが影響するLeave／Role／Permission変更は、Unavailable／RejectedとしてFail-Closedになり、Membership／RBAC／Runner Binding／Browser Access／成功Audit／Task／Execution／Leaseの変更を一つもcommitしない
-- [ ] Fail-Closedの応答は、active TaskをWAITINGへ変更した成功結果を返さず、既存のRouteでは一時Unavailable相当（HTTP 503）へ到達し、再試行可能な契約として記録される
-- [ ] active Taskが影響しない変更は既存のCONTINUE契約を維持し、不明なTask状態、Port未接続、Port実装不備は成功扱いにしない
-- [ ] Test double／将来Portに対する同一Event／Command IDのReplay、異なるPayloadのConflict、Version／Execution競合の境界を直接Task更新なしで確認できる
-- [ ] 対象Project以外のTask、Membership、Runner Binding、Executionを変更しない
-- [ ] D0／C0が提供する正常系のSTOP_WAITING実装をこのTicketへ取り込まず、後続のController／Outbox統合へ置き換え可能なPort境界を維持する
-- [ ] 変更がWrite Scope内で、対象Unit／DB・API Integration、Typecheck、ESLint、`git diff --check`に成功する
+- [x] ProductionのProject Access PortがTask表示状態を直接変更せず、未実装期間にdurable STOP_WAITINGを発行したと報告しない
+- [x] active Taskが影響するLeave／Role／Permission変更は、Unavailable／RejectedとしてFail-Closedになり、Membership／RBAC／Runner Binding／Browser Access／成功Audit／Task／Execution／Leaseの変更を一つもcommitしない
+- [x] Fail-Closedの応答は、active TaskをWAITINGへ変更した成功結果を返さず、既存のRouteでは一時Unavailable相当（HTTP 503）へ到達し、再試行可能な契約として記録される
+- [x] active Taskが影響しない変更は既存のCONTINUE契約を維持し、不明なTask状態、Port未接続、Port実装不備は成功扱いにしない
+- [x] Test double／将来Portに対する同一Event／Command IDのReplay、異なるPayloadのConflict、Version／Execution競合の境界を直接Task更新なしで確認できる
+- [x] 対象Project以外のTask、Membership、Runner Binding、Executionを変更しない
+- [x] D0／C0が提供する正常系のSTOP_WAITING実装をこのTicketへ取り込まず、後続のController／Outbox統合へ置き換え可能なPort境界を維持する
+- [x] 変更がWrite Scope内で、対象Unit／DB・API Integration、Typecheck、ESLint、`git diff --check`に成功する
 
 ## 検証
 
-- [ ] Project Access handoff Unitで、production Portが`task.updateMany`／`task.findUnique`によるWAITING確定を行わず、active Task時にFail-Closedとなることを確認する
-- [ ] 専用`awop_test`のproduction composition DB／API Integrationで、active Task時のLeave／Role／Permission変更がHTTP 503相当でrollbackし、Membership／RBAC／Binding／Browser／Audit／Taskが不変であることを確認する
-- [ ] active Taskなしの成功系、対象Project外の不変、未知状態／Port未接続のFail-Closedを回帰する
-- [ ] D0／C0の正常系実装は検証対象に含めず、後続TicketでPort契約を接続する前提をEvidenceへ記録する
-- [ ] 変更対象Typecheck、ESLint
-- [ ] `git diff --check`
-- [ ] 対象PR HeadのPR CIでRepository-wide Gateを確認する
+- [x] Project Access handoff Unitで、production Portが`task.updateMany`／`task.findUnique`によるWAITING確定を行わず、active Task時にFail-Closedとなることを確認する
+- [x] 専用`awop_test`のproduction composition DB／API Integrationで、active Task時のLeave／Role／Permission変更がHTTP 503相当でrollbackし、Membership／RBAC／Binding／Browser／Audit／Taskが不変であることを確認する
+- [x] active Taskなしの成功系、対象Project外の不変、未知状態／Port未接続のFail-Closedを回帰する
+- [x] D0／C0の正常系実装は検証対象に含めず、後続TicketでPort契約を接続する前提をEvidenceへ記録する
+- [x] 変更対象Typecheck、ESLint
+- [x] `git diff --check`
+- [x] 対象PR HeadのPR CIでRepository-wide Gateを確認する
 
 ## Evidence
 
 - 判定：High required-fix。PR #3 Head `d02eb607`のレビュー本文、`requirements/02-project-access.md` §4.5、`requirements/04-workflow.md` §7.2、ADR 0002／0004を照合した。
 - 着手判断：R1／R2／R4とAWOP-05-09は受入済み。`AWOP-04-02-D0`／`AWOP-09-02-C0`は正常系統合の将来依存だが、未実装期間を安全に閉じるFail-Closed実装には依存しないため、BLOCKEDを解除してREADY化する。
-- 受入Evidence：Worker Report、実差分、AC、局所Validation、元PR #3の修正後CIをCoordinatorが追加する。
+- 実装Evidence：Worker Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-02-08-R3/attempt-01/coordination-report.json` と収集Summaryを確認し、実差分はWrite Scope内の3ファイルに限定された。実装コミットは `6371a3df`、main取り込みによる統合コミットは `df7f0d109`。
+- 局所Validation Evidence：Typecheck（control-plane-tests／repository-remaining）、対象ESLint、Jiti Unit 12件、`git diff --check`が成功。Compiled JSの直接Node起動はローカルProtocol symlinkのworkspace alias解決で失敗したが、CI標準のJiti経路では問題なく検証された。
+- DB／API Integration Evidence：PR #3 CI run `34540565983`（Head `df7f0d109`）でmigration、通常Repository-wide check、AWOP-02-08 production DB gate、AWOP-03-05 D0/D1 DB gateが全て成功し、専用`awop_test`でactive Taskの503／rollbackとno-active-Task成功系を確認した。
+- 境界Evidence：production WAITING adapterはTask rowを読み書きせずInvariant ViolationでFail-Closedし、将来PortのReplay／ConflictはTest doubleで確認した。D0／C0本体は実装していない。
