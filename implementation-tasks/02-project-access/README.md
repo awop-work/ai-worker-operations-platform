@@ -51,6 +51,8 @@
 | AWOP-02-07 | [AWOP-02-07-D1](./tickets/AWOP-02-07-D1-browser-project-scope.md) | 2 | AWOP-02-07-D0、AWOP-02-01、AWOP-02-02、AWOP-02-03-D1 |
 | AWOP-02-07 | [AWOP-02-07-D2](./tickets/AWOP-02-07-D2-runner-project-scope.md) | 2 | AWOP-02-07-D0、D1、Runner Principal／Binding契約 |
 | AWOP-02-07 | [AWOP-02-07-D3](./tickets/AWOP-02-07-D3-queue-artifact-integration.md) | 2 | AWOP-02-07-D0〜D2、AWOP-06／09契約 |
+| AWOP-02-07 | [AWOP-02-07-R1](./tickets/AWOP-02-07-R1-pr92-authorized-context-dataflow.md) | 2 | D3、PR #92レビュー指摘 |
+| AWOP-02-07 | [AWOP-02-07-R2](./tickets/AWOP-02-07-R2-pr92-current-main-integration.md) | 2 | R1、AWOP-06-03、AWOP-06-04、PR #92再レビュー指摘 |
 
 ## 推奨順
 

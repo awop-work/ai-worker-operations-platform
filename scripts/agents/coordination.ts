@@ -22,6 +22,7 @@ import {
   type AttemptRecord,
   type CoordinationState,
   type EnvironmentProfile,
+  type ExecutionRepositoryKey,
   type WorkerId,
   createInitialState,
   normalizeEnvironmentProfile,
@@ -33,6 +34,12 @@ import {
   validateState,
 } from "./coordination-lib.js";
 import { deriveExecutionTarget } from "./execution-target.js";
+import {
+  ensureExecutionWorktree,
+  mapTicketWriteScope,
+  resolveExecutionRepositoryKey,
+  resolveExecutionRepositoryRoot,
+} from "./repository-routing.js";
 import {
   formatRiskRoute,
   materializeRoutedTask,
@@ -198,28 +205,13 @@ function currentBranch(): string {
   return String(result.stdout ?? "").trim();
 }
 
-function attemptBelongsToCurrentWorktree(
-  attempt: AttemptRecord,
-  worktree: string,
-  branch: string,
-): boolean {
-  const target = attempt.execution_target;
-  if (!target) return true;
-  if (canonicalPath(target.worktree) !== worktree) return false;
-  return target.branch === "(detached)" ? branch === "" : target.branch === branch;
-}
-
 function attemptsForCurrentWorktree(state: CoordinationState): AttemptRecord[] {
-  const worktree = canonicalPath(root);
-  const branch = currentBranch();
-  return Object.values(state.attempts).filter(
-    (attempt) => attemptBelongsToCurrentWorktree(attempt, worktree, branch),
-  );
+  // Runtime belongs to the control worktree. Runtime attempts may execute in
+  // any owner repository, so do not filter them by the application worktree.
+  return Object.values(state.attempts);
 }
 
 function attemptsRequiringTicketValidation(state: CoordinationState): AttemptRecord[] {
-  // Runtime is shared by the repository, while execution targets are worktree-specific.
-  // A terminal or foreign attempt must not make the current worktree unstartable.
   return attemptsForCurrentWorktree(state).filter((attempt) => attempt.phase !== "CLOSED");
 }
 
@@ -239,40 +231,58 @@ function notifyAgent(agentId: AgentId, message: string): boolean {
   return result.status === 0;
 }
 
-function assertNoWriteConflict(ticketPath: string, currentTicketId: string): void {
-  const candidate = loadTicket(ticketPath, root);
-  for (const other of listTicketReservations(root)) {
-    if (other.id === currentTicketId) continue;
-    if (!["IN_PROGRESS", "BLOCKED"].includes(other.status)) continue;
-    if (candidate.write_scope.length === 0 || other.write_scope.length === 0) continue;
-    if (scopesOverlap(candidate.write_scope, other.write_scope)) {
-      throw new Error(`write_scope conflicts with ${other.id}`);
+function attemptTicketStatus(attempt: AttemptRecord): string | null {
+  try {
+    return loadTicket(attempt.ticket_path, root).status;
+  } catch {
+    return null;
+  }
+}
+
+function assertNoWriteConflict(
+  state: CoordinationState,
+  repositoryKey: ExecutionRepositoryKey,
+  targetWriteScope: readonly string[],
+  currentTicketId: string,
+): void {
+  for (const attempt of Object.values(state.attempts)) {
+    if (attempt.ticket_id === currentTicketId) continue;
+    if (!["IN_PROGRESS", "BLOCKED"].includes(attemptTicketStatus(attempt) ?? "")) continue;
+    if ((attempt.repository_key ?? "spec") !== repositoryKey) continue;
+    const otherScope = attempt.target_write_scope ?? [];
+    if (targetWriteScope.length > 0 && otherScope.length > 0 && scopesOverlap(targetWriteScope, otherScope)) {
+      throw new Error(`write_scope conflicts with ${attempt.ticket_id} in ${repositoryKey}`);
     }
   }
 }
 
-function activeDirtyPaths(currentTicketId: string): string[] {
-  return listTicketReservations(root)
+function activeDirtyPaths(
+  state: CoordinationState,
+  repositoryKey: ExecutionRepositoryKey,
+  currentTicketId: string,
+): string[] {
+  return Object.values(state.attempts)
     .filter(
-      (ticket) =>
-        ticket.id !== currentTicketId &&
-        ["IN_PROGRESS", "BLOCKED"].includes(ticket.status),
+      (attempt) =>
+        attempt.ticket_id !== currentTicketId &&
+        ["IN_PROGRESS", "BLOCKED"].includes(attemptTicketStatus(attempt) ?? "") &&
+        (attempt.repository_key ?? "spec") === repositoryKey,
     )
-    .flatMap((ticket) => [ticket.path, ...ticket.write_scope]);
+    .flatMap((attempt) => attempt.target_write_scope ?? []);
 }
 
 function extendActiveAttemptPreflight(
   state: CoordinationState,
-  newTicketPath: string,
+  repositoryKey: ExecutionRepositoryKey,
   newWriteScope: readonly string[],
 ): void {
   for (const attempt of Object.values(state.attempts)) {
     if (!["ASSIGNED", "RUNNING"].includes(attempt.phase) || !attempt.execution_target) continue;
+    if ((attempt.repository_key ?? "spec") !== repositoryKey) continue;
     attempt.execution_target = {
       ...attempt.execution_target,
       allowed_dirty_paths: normalizeScopeList([
         ...attempt.execution_target.allowed_dirty_paths,
-        newTicketPath,
         ...newWriteScope,
       ]),
     };
@@ -294,13 +304,19 @@ function commandReady(ticketPathArg: string | undefined): void {
 function commandDispatch(
   ticketPathArg: string | undefined,
   environmentProfileArg: string | undefined,
+  repositoryKeyArg: string | undefined,
 ): void {
   requireActor(COORDINATOR_ID);
-  if (!ticketPathArg) throw new Error("usage: _dispatch <ticket.md> [none|local-test-db]");
+  if (!ticketPathArg) {
+    throw new Error(
+      "usage: _dispatch <ticket.md> [none|local-test-db] [spec|control-plane|web|runner|protocol]",
+    );
+  }
   const environmentProfile: EnvironmentProfile = normalizeEnvironmentProfile(environmentProfileArg);
   let ticketId = "";
   let workerId: WorkerId = "worker-1";
   let routingSummary = "";
+  let repositoryKey: ExecutionRepositoryKey = "spec";
 
   withLock(() => {
     const state = loadState();
@@ -312,10 +328,23 @@ function commandDispatch(
     if (existing && ["ASSIGNED", "RUNNING"].includes(existing.phase)) {
       throw new Error(`${ticket.id} already has an active attempt`);
     }
-    assertNoWriteConflict(ticket.path, ticket.id);
+
+    repositoryKey = resolveExecutionRepositoryKey(ticket, repositoryKeyArg);
+    const targetWriteScope = mapTicketWriteScope(ticket, repositoryKey);
+    assertNoWriteConflict(state, repositoryKey, targetWriteScope, ticket.id);
+    const sourceRepositoryRoot = resolveExecutionRepositoryRoot(repositoryKey, root);
+    const executionWorktree = ensureExecutionWorktree(
+      repositoryKey,
+      sourceRepositoryRoot,
+      root,
+      runtime,
+    );
     workerId = selectIdleWorker(state);
 
-    const baseDefinition = ticketToTaskDefinition(ticket, { environment_profile: environmentProfile });
+    const baseDefinition = ticketToTaskDefinition(ticket, {
+      environment_profile: environmentProfile,
+      target_write_scope: targetWriteScope,
+    });
     const routed = materializeRoutedTask(baseDefinition, workerId);
     const routing = readRiskRouting(routed);
     if (!routing) throw new Error("reasoning routing metadata is missing");
@@ -323,16 +352,17 @@ function commandDispatch(
 
     const executionTarget = deriveExecutionTarget(
       baseDefinition,
-      root,
-      activeDirtyPaths(ticket.id),
+      executionWorktree,
+      activeDirtyPaths(state, repositoryKey, ticket.id),
     );
     const targetedDefinition = ticketToTaskDefinition(ticket, {
       environment_profile: environmentProfile,
+      target_write_scope: targetWriteScope,
       execution_target: executionTarget,
     });
     preflightTaskExecutionTarget(targetedDefinition, root);
 
-    extendActiveAttemptPreflight(state, ticket.path, ticket.write_scope);
+    extendActiveAttemptPreflight(state, repositoryKey, targetWriteScope);
 
     const stamp = now();
     state.attempts[ticket.id] = {
@@ -345,6 +375,8 @@ function commandDispatch(
       last_report: existing?.last_report ?? null,
       feedback: existing?.feedback ?? null,
       environment_profile: environmentProfile,
+      repository_key: repositoryKey,
+      target_write_scope: targetWriteScope,
       execution_target: executionTarget,
       routing,
       created_at: existing?.created_at ?? stamp,
@@ -355,10 +387,14 @@ function commandDispatch(
     saveState(state);
     ticketId = ticket.id;
     console.log(`route: ${routingSummary}`);
+    console.log(`repository: ${repositoryKey}`);
     console.log(`assigned ${ticket.id} -> ${workerId} (attempt ${state.attempts[ticket.id].attempt})`);
   });
 
-  notifyAgent(workerId, `Coordinator assigned formal Ticket ${ticketId}. The fixed Worker host will execute it.`);
+  notifyAgent(
+    workerId,
+    `Coordinator assigned formal Ticket ${ticketId} to ${repositoryKey}. The fixed Worker host will execute it.`,
+  );
 }
 
 function commandBegin(workerIdArg: string | undefined): void {
@@ -390,6 +426,59 @@ function pendingWorkerReportPath(attempt: AttemptRecord): string {
   );
 }
 
+function oneLine(value: unknown): string {
+  return String(value ?? "").replace(/\s+/gu, " ").trim();
+}
+
+function materializeTaskSummary(
+  attempt: AttemptRecord,
+  report: ReturnType<typeof validateReport>,
+): string {
+  const stamp = now().replaceAll("-", "").replaceAll(":", "").replace(/\.\d{3}Z$/u, "Z");
+  const directory = join(root, "implementation-tasks", "summaries", attempt.ticket_id);
+  mkdirSync(directory, { recursive: true });
+  const path = join(
+    directory,
+    `${stamp}-${report.worker_id}-attempt-${String(attempt.attempt).padStart(2, "0")}.md`,
+  );
+  const validation = report.validation.map((entry) => `- ${oneLine(JSON.stringify(entry))}`);
+  const findings = report.findings.map((entry) => `- ${oneLine(entry)}`);
+  const followups = report.followup_requests.map((entry) => `- ${oneLine(entry)}`);
+  const changed = report.changed_paths.map((entry) => `- \`${oneLine(entry)}\``);
+  const body = [
+    `# ${attempt.ticket_id} 実行Summary`,
+    "",
+    `- Worker: \`${report.worker_id}\``,
+    `- Attempt: ${attempt.attempt}`,
+    `- Outcome: \`${report.result}\``,
+    `- Execution Repository: \`${attempt.repository_key ?? "spec"}\``,
+    `- Updated At: ${now()}`,
+    "",
+    "## 実行結果",
+    "",
+    oneLine(report.summary),
+    "",
+    "## 変更Path",
+    "",
+    ...(changed.length ? changed : ["- なし"]),
+    "",
+    "## 検証",
+    "",
+    ...(validation.length ? validation : ["- なし"]),
+    "",
+    "## Findings",
+    "",
+    ...(findings.length ? findings : ["- なし"]),
+    "",
+    "## Follow-up",
+    "",
+    ...(followups.length ? followups : ["- なし"]),
+    "",
+  ].join("\n");
+  writeFileSync(path, body, "utf8");
+  return relative(root, path).replaceAll("\\", "/");
+}
+
 function commandCollect(ticketIdArg: string | undefined): void {
   requireActor(COORDINATOR_ID);
   if (!ticketIdArg) throw new Error("usage: _collect <ticket-id>");
@@ -414,22 +503,26 @@ function commandCollect(ticketIdArg: string | undefined): void {
     if (report.ticket_id !== attempt.ticket_id) throw new Error("report.ticket_id does not match active attempt");
 
     const formalTicket = loadTicket(attempt.ticket_path, root);
+    const targetWriteScope = attempt.target_write_scope ?? formalTicket.write_scope;
     for (const path of report.changed_paths) {
-      if (
-        path === attempt.ticket_path ||
-        !formalTicket.write_scope.some((scope) => scopeContains(scope, path))
-      ) {
-        throw new Error(`changed path is outside formal Ticket Write Scope: ${path}`);
+      if (!targetWriteScope.some((scope) => scopeContains(scope, path))) {
+        throw new Error(
+          `changed path is outside ${attempt.repository_key ?? "spec"} Ticket Write Scope: ${path}`,
+        );
       }
     }
 
     const collectedAt = now();
+    const durableReport = {
+      ...report,
+      summary_ref: materializeTaskSummary(attempt, report),
+    };
     const reportFile = join(
       reportsDir,
       attempt.ticket_id,
       `attempt-${String(attempt.attempt).padStart(2, "0")}.json`,
     );
-    atomicWriteJson(reportFile, { ...report, attempt: attempt.attempt, submitted_at: collectedAt });
+    atomicWriteJson(reportFile, { ...durableReport, attempt: attempt.attempt, submitted_at: collectedAt });
     attempt.last_report = relative(runtime, reportFile).replaceAll("\\", "/");
     attempt.outcome = report.result;
     attempt.phase = "REVIEW";
@@ -556,7 +649,7 @@ function commandStatus(): void {
     }
     const ticket = loadTicket(attempt.ticket_path, root);
     console.log(
-      `  ${ticket.id}: ticket=${ticket.status} phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt}`,
+      `  ${ticket.id}: ticket=${ticket.status} phase=${attempt.phase} outcome=${attempt.outcome ?? "-"} worker=${attempt.assigned_worker ?? "-"} attempt=${attempt.attempt} repo=${attempt.repository_key ?? "spec"}`,
     );
   }
 }
@@ -582,7 +675,7 @@ function commandArchive(): void {
 function printUsage(): void {
   console.log(`Internal coordination commands:
   _ready <ticket.md>
-  _dispatch <ticket.md> [none|local-test-db]
+  _dispatch <ticket.md> [none|local-test-db] [spec|control-plane|web|runner|protocol]
   _begin <worker-id>
   _collect <ticket-id>
   _accept <ticket-id>
@@ -599,7 +692,7 @@ export function main(argv = process.argv.slice(2)): void {
   try {
     switch (command) {
       case "_ready": commandReady(args[0]); break;
-      case "_dispatch": commandDispatch(args[0], args[1]); break;
+      case "_dispatch": commandDispatch(args[0], args[1], args[2]); break;
       case "_begin": commandBegin(args[0]); break;
       case "_collect": commandCollect(args[0]); break;
       case "_accept": commandAccept(args[0]); break;

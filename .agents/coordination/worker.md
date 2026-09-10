@@ -132,3 +132,9 @@ Coordinator
 ## 継続的な改善
 
 判断や手順の訂正を受けた場合、再利用可能な教訓だけを一般化する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
+
+## Multi-Repository Worker
+
+Worker pane自体は仕様Repositoryから起動するが、各Ticketの`codex exec`はCoordinatorが選択した所有RepositoryのSession WorktreeをCWDとして実行する。Application Runtimeの変更はそのCWDだけに行い、`ai-worker-operations-platform`の正式Ticket、要件、ADR、Architectureは読み取り専用とする。実行先Repositoryに`AGENTS.md`がある場合はその規約も適用する。
+
+`changed_paths`は実行先Repository相対Pathで返す。ローカル絶対PathをReportへ含めない。`summary_ref`は空文字列で返し、永続Task SummaryはCoordinatorがReport回収時に仕様Repositoryへ作成する。

@@ -8,6 +8,14 @@ export const AGENT_IDS = Object.freeze([COORDINATOR_ID, ...WORKER_IDS] as const)
 export const TASK_MODES = Object.freeze(["explore", "implement", "review", "verify"] as const);
 export const ENVIRONMENT_PROFILES = Object.freeze(["none", "local-test-db"] as const);
 export const ATTEMPT_PHASES = Object.freeze(["ASSIGNED", "RUNNING", "REVIEW", "CLOSED"] as const);
+export const EXECUTION_REPOSITORY_KEYS = Object.freeze([
+  "spec",
+  "control-plane",
+  "web",
+  "runner",
+  "protocol",
+] as const);
+export type ExecutionRepositoryKey = (typeof EXECUTION_REPOSITORY_KEYS)[number];
 
 export type AgentId = (typeof AGENT_IDS)[number];
 export type WorkerId = (typeof WORKER_IDS)[number];
@@ -72,6 +80,8 @@ export interface AttemptRecord {
   last_report: string | null;
   feedback: string | null;
   environment_profile: EnvironmentProfile;
+  repository_key?: ExecutionRepositoryKey;
+  target_write_scope?: string[];
   execution_target?: TaskExecutionTarget;
   routing?: unknown;
   created_at: string;
@@ -286,20 +296,22 @@ export function preflightTaskExecutionTarget(taskInput: unknown, repositoryRoot:
   const task = validateTaskDefinition(taskInput);
   if (!task.execution_target) return Object.freeze({ declared: false, worktree: canonicalPath(repositoryRoot) });
   const target = validateExecutionTarget(task.execution_target);
-  const hostWorktree = canonicalPath(repositoryRoot);
   const commonGitDir = (gitRoot: string): string => {
     const common = gitPreflight(gitRoot, ["rev-parse", "--git-common-dir"]);
     return canonicalPath(isAbsolute(common) ? common : resolve(gitRoot, common));
   };
-  const hostRoot = dirname(commonGitDir(hostWorktree));
-  const declaredRoot = resolveTargetPath(target.repository_root, hostRoot);
-  if (declaredRoot !== hostRoot) throw new Error("execution target repository root mismatch");
-  const worktree = resolveTargetPath(target.worktree, hostRoot);
+  // repositoryRoot is the specification/control repository. The execution
+  // target may intentionally belong to another Git repository after the
+  // physical split; validate it against its own declared repository root.
+  canonicalPath(repositoryRoot);
+  const declaredRoot = canonicalPath(target.repository_root);
+  const worktree = resolveTargetPath(target.worktree, declaredRoot);
   const actualWorktree = canonicalPath(gitPreflight(worktree, ["rev-parse", "--show-toplevel"]));
   if (actualWorktree !== worktree) throw new Error("execution target worktree mismatch");
-  const actualHostWorktree = canonicalPath(gitPreflight(hostWorktree, ["rev-parse", "--show-toplevel"]));
-  if (actualHostWorktree !== hostWorktree) throw new Error("execution target repository root mismatch");
-  if (commonGitDir(worktree) !== commonGitDir(hostWorktree)) throw new Error("execution target repository mismatch");
+  const actualRepositoryRoot = dirname(commonGitDir(worktree));
+  if (declaredRoot !== actualRepositoryRoot) {
+    throw new Error("execution target repository root mismatch");
+  }
   const actualBranch = gitPreflight(worktree, ["branch", "--show-current"]);
   const branchMatches =
     target.branch === "(detached)" ? actualBranch === "" : actualBranch === target.branch;
@@ -400,6 +412,14 @@ export function validateState(state: unknown): CoordinationState {
       assert(typeof value.outcome === "string" && REPORT_RESULTS.has(value.outcome as ReportResult), `${ticketId} has invalid outcome`);
     }
     normalizeEnvironmentProfile(value.environment_profile);
+    if (value.repository_key !== undefined) {
+      assert(
+        typeof value.repository_key === "string" &&
+          (EXECUTION_REPOSITORY_KEYS as readonly string[]).includes(value.repository_key),
+        `${ticketId} has invalid repository_key`,
+      );
+    }
+    if (value.target_write_scope !== undefined) normalizeScopeList(value.target_write_scope);
     if (value.execution_target !== undefined) validateExecutionTarget(value.execution_target);
   }
   return state as unknown as CoordinationState;
@@ -444,11 +464,11 @@ export function buildRolePrompt(agentId: unknown, runtimeRoot: unknown = "$AWOP_
   const runtimeLabel = String(runtimeRoot ?? "").trim() || "$AWOP_RUNTIME_ROOT";
   if (agentId === COORDINATOR_ID) {
     return [
-      "You are the sole development Coordinator for this repository.",
+      "You are the sole development Coordinator for the AWOP specification/control repository and its four runtime repositories.",
       "Read AGENTS.md and .agents/coordination/coordinator.md now.",
       `This pane exports AWOP_RUNTIME_ROOT=${runtimeLabel}; use that Runtime Root only for worker assignment and attempt outcomes.`,
       "Formal implementation Ticket markdown is the progress source of truth. Do not create a duplicate implementation Task JSON.",
-      "Promote a Ticket to READY after checking dependencies and gates, then dispatch the Ticket path with npm run agents -- _dispatch <ticket.md>.",
+      "Promote a Ticket to READY after checking dependencies and gates, then dispatch it with npm run agents -- _dispatch <ticket.md> [none|local-test-db] [spec|control-plane|web|runner|protocol]. Omit the repository only when ownership is unambiguous.",
       "Use npm run agents -- _accept <ticket-id> only after verifying diff, acceptance criteria, and validation.",
       "Use _block only for a genuine external/prerequisite blocker; partial work and execution errors keep the Ticket IN_PROGRESS.",
       "Do not implement product changes yourself; coordinate the three Workers and perform final acceptance.",

@@ -52,6 +52,8 @@ PR #96のレビュー指摘を要件10 §17.1／18.3、Decision B-04 Revision 1�
 
 再レビューコメント`5139578480`を要件本文とB-04／B-07へ再照合した結果、Repository入口でCapture provenanceを証明せずplain objectを成功世代として永続化できる点、および実PayloadにArtifact bodyを含めた後もmetadata-onlyの外部Data Scopeを承認している点は必須修正である。正式Follow-up [AWOP-10-03-R4](./AWOP-10-03-R4-pr96-capture-provenance-data-scope.md)へ分離し、R4の受入と更新後PR CIが完了するまで親Ticketは`IN_PROGRESS`とする。外部S3／IAM／Credential／Uploadは引き続きB-07の個別承認なしに実行しない。
 
+再レビューコメント`5146231818`を要件§17.1／§18.3およびB-04 Revision 1へ再照合した結果、`LEGACY_SYNTHETIC`世代が`isBackupRestoreCandidate()`とRetentionの成功世代判定を通過し、実CAPTURED G1〜G3へ加えてG1を削除候補にできる点は必須修正である。正式Follow-up [AWOP-10-03-R5](./AWOP-10-03-R5-pr96-retention-captured-boundary.md)へ分離し、R5の受入と更新後PR CIが完了するまで親Ticketは`IN_PROGRESS`とする。R1〜R4で確定したCapture provenance、実bytes Payload、Fresh DB Gate、body-inclusive Data Scopeは変更しない。
+
 ## Coordinator追補受入（2026-09-09）
 
 AWOP-10-03-R4のCapture module provenance境界、plain capture拒否、改ざん／再利用／scope不一致の否定Test、body-inclusive Data Scope、C0／C1 Integration 9/9、Unit 21、TypeScript／Lint、`npm run db:validate`、`git diff --check`を確認し、子Ticketを`DONE`として受入した。親Ticketは更新後PR #96 CIと親Acceptanceの確認が残るため`IN_PROGRESS`を維持する。

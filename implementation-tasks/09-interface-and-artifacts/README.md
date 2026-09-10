@@ -19,9 +19,28 @@
 | AWOP-09-07 | [招待メールAdapterと送信境界](./tickets/AWOP-09-07-invite-mail-adapter.md) | 5 | AWOP-02-05、AWOP-02-06 |
 | AWOP-09-08 | [Artifact Storageと手動Preview](./tickets/AWOP-09-08-artifact-storage.md) | 10 | AWOP-01-03、B-04 |
 | AWOP-09-09 | [Secret検査、隔離、伏字、再送](./tickets/AWOP-09-09-secret-scanner.md) | 12 | AWOP-05-05、AWOP-09-08 |
-| AWOP-09-10 | [Audit Event、検索、認可](./tickets/AWOP-09-10-audit-events.md) | 10 | AWOP-13-07 |
+| AWOP-09-10 | [Audit Event、検索、認可](./tickets/AWOP-09-10-audit-events.md) | 10 | AWOP-13-07、AWOP-02-07、B-04 Revision 1 |
 | AWOP-09-11 | [UI状態、基本Accessibility、Error試験](./tickets/AWOP-09-11-ui-quality.md) | 10 | AWOP-09-03〜AWOP-09-05 |
 | **合計** |  | **115** |  |
+
+### AWOP-09-01 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-01-C0 | [内部API Schema・Version・Error契約](./tickets/AWOP-09-01-C0-api-schema-version-error-contract.md) | 5 | AWOP-01-02 | DONE |
+| AWOP-09-01-C1 | [Browser／Runner認証境界・Project Scope結合](./tickets/AWOP-09-01-C1-auth-scope-contract-integration.md) | 5 | C0、受入済みAWOP-02-07-D0／D1契約 | DONE |
+| AWOP-09-01-I1 | [Request／AuditのComposition Root接続](./tickets/AWOP-09-01-I1-production-composition-bridge.md) | 2 | C1、AWOP-03-01-D1、AWOP-09-10-C1 | DONE |
+| AWOP-09-01-I1-R1 | [Production Compositionレビュー修正](./tickets/AWOP-09-01-I1-R1-production-review-corrections.md) | 1.5（レビュー追補） | I1、#69、#71 | DONE |
+
+### AWOP-09-10 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-10-C0 | [Audit Event Schema・Append-only Store](./tickets/AWOP-09-10-C0-audit-event-append-only-store.md) | 5 | AWOP-13-07、AWOP-13-15、AWOP-02-07-D0 | DONE |
+| AWOP-09-10-C1 | [必須Audit Event受領・Project検索認可](./tickets/AWOP-09-10-C1-audit-ingress-search-auth.md) | 5 | C0、受入済みAWOP-02-07-D0／D1契約、B-04 Revision 1 | DONE |
+| AWOP-09-10-R1 | [Audit／Project Scope依存循環レビュー](./tickets/AWOP-09-10-R1-dependency-cycle-review.md) | 1（レビュー） | AWOP-02-07-D0、AWOP-02-07-D1、AWOP-13-15 | DONE |
+
+2026-09-08時点でAWOP-09-01とAWOP-09-10の子・追補、親Acceptance Criteria、局所ValidationをCoordinatorが受入し、両親を`DONE`とした。AWOP-02-07親の集約Acceptanceは両Ticketの完了条件ではなく、受入済みのD0／D1契約を依存Evidenceとして確認した。
 
 ### AWOP-09-08 分割済み子チケット
 
@@ -42,6 +61,42 @@
 | AWOP-09-08-R11 | [PR #89 transaction結果不確実性の再照合](./tickets/AWOP-09-08-R11-pr89-commit-ambiguity-reconcile.md) | 3 | R10、B-04 | DONE |
 
 専用Group Branch `awop-09-08-artifact-storage`でC0／C1とR1〜R11、親Acceptance Criteriaを受入した。Head `3466dbbb`への再レビューHigh 2件は、補償失敗のdurable recoveryをR6、`DELETE_FAILED` cancel前のVolume再照合をR7で修正した。その後のPR #89 Head `64298705`への再レビューHigh 3件は要件違反と確認し、R8〜R10へ分割した。最終Head `0490a87d`への再レビューで、commit後reject時の補償deleteが正常bodyを消すHigh 1件を確認し、R11で補償前再照合とcommit-after-reject回帰を追加した。R11の専用DB Gate 28/28と変更後PR Head `81decf2`のBuild／Lint／Typecheck／Unit Test成功を確認し、親を`DONE`へ最終受入した。旧`awop-02-07-contract-gates`の成果は参考Evidenceに限定する。
+
+### AWOP-09-06 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-06-C0 | [Project／Runner Owner Provider許可Record](./tickets/AWOP-09-06-C0-provider-permission-records.md) | 4 | AWOP-02-03、AWOP-05-03、AWOP-09-01 | DONE |
+| AWOP-09-06-C1 | [Policy Version・失効・Audit](./tickets/AWOP-09-06-C1-policy-version-revocation-audit.md) | 4 | C0、AWOP-13-06 Action Matrix | DONE |
+| AWOP-09-06-R1 | [PR #93 Migration baseline CI修正](./tickets/AWOP-09-06-R1-pr93-migration-baseline.md) | 0.5 | C1、PR #93 | DONE |
+| AWOP-09-06-R2 | [PR #93 Project-scoped Runner Owner許可とAudit接続](./tickets/AWOP-09-06-R2-pr93-project-scoped-owner-audit.md) | 5 | C0、C1、R1、PR #93レビュー指摘 | DONE |
+| AWOP-09-06-R3 | [PR #93 Runner必須Gate・Queue scope分離・失効停止](./tickets/AWOP-09-06-R3-pr93-runner-gate-scope-revocation.md) | 5 | C1、AWOP-05-08-I1、PR #93レビュー指摘 | DONE |
+| AWOP-09-06-R4 | [PR #93 current main Typecheck／Unit Test整合](./tickets/AWOP-09-06-R4-pr93-current-main-typecheck.md) | 1 | C0、C1、R1、R2、R3、現行`origin/main`、PR #93 CI失敗 | DONE |
+| AWOP-09-06-R5 | [PR #93 Migration履歴・Schema Gate追随](./tickets/AWOP-09-06-R5-pr93-migration-history-schema-gate.md) | 1 | C0、C1、R1、R2、R3、R4、現行`origin/main`、PR #93再レビュー指摘 | DONE |
+
+2026-09-07〜08、AWOP-09-06-C0／C1を専用Group Branchへ集約し、C0の実DB Integration 3/3、C1のMigration 24・専用 `awop_test` Integration 4/4（非Skip）・Generated Client・対象Validationを確認して両子Ticketを`DONE`へ受入した。親Acceptance Criteriaも二重許可、途中失効、Credential非記録のEvidenceで確認したが、PR #93のUnit Test CIでMigration baseline検証が失敗したため親を一時`IN_PROGRESS`へ戻した。R1のMigration修正と局所Validationを`DONE`へ受入し、修正後Head `fdef6376` のPR #93 Build／Lint／Typecheck／Unit Test全成功を確認したため親を`DONE`へ戻した。その後のPR #93再レビューでProject-scoped Owner許可、AI CLI必須Gate、Queue scope分離、失効時の永続状態遷移、Audit実Appendの不足を確認し、R2／R3を起票して親を`IN_PROGRESS`へ戻した。R2は専用 `awop_test` 4/4（非Skip）、Migration 25、Audit rollback、Generated Client、局所Validationを確認して`DONE`へ受入し、R3も実Runner経路と失効RollbackのEvidenceを確認して`DONE`へ受入した。current main統合後にUnit Test Typecheckの不整合が検出されたためR4を起票し、更新後PR CIまで親Acceptanceを保留する。
+
+R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Testだけで修正し、対象Unit 13/13、Spikes Typecheck、対象Lint、差分検査、変更後PR #93のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。続くR5のMigration／Schema Gate追随と変更後PR #93 CIを確認したうえで、親AWOP-09-06を`DONE`へ最終受入した。
+
+PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
+
+R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`とmerge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認して`DONE`へ受入した。親AWOP-09-06の対象、受け入れ条件、検証項目も最終確認し、親を`DONE`へ更新した。
+### AWOP-09-09 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-09-C0 | [Artifact Secret検査と隔離](./tickets/AWOP-09-09-C0-secret-scan-quarantine.md) | 4 | AWOP-05-05、AWOP-09-08 | DONE |
+| AWOP-09-09-C1 | [伏字Preview・再検査](./tickets/AWOP-09-09-C1-redaction-preview-rescan.md) | 4 | C0 | DONE |
+| AWOP-09-09-C2 | [検査Queue・送信再試行](./tickets/AWOP-09-09-C2-scan-queue-send-retry.md) | 4 | C0、C1、AWOP-05-05 | DONE |
+| AWOP-09-09-R1 | [PR #94 PEM Private Key伏字](./tickets/AWOP-09-09-R1-pr94-pem-redaction.md) | 2 | C1、PR #94レビュー指摘 | DONE |
+| AWOP-09-09-R2 | [PR #94 Scanner Compositionと送信入口接続](./tickets/AWOP-09-09-R2-pr94-scanner-composition.md) | 5 | C0、C2、AWOP-09-08-C1 | DONE |
+| AWOP-09-09-R3 | [PR #94 同一Artifact送信の直列化](./tickets/AWOP-09-09-R3-pr94-artifact-serialization.md) | 3 | C2 | DONE |
+| AWOP-09-09-R4 | [PR #94 自動Artifactの検査・送信snapshot固定](./tickets/AWOP-09-09-R4-pr94-automatic-artifact-snapshot.md) | 3 | R1、R2、R3、PR #94再レビュー指摘 | DONE |
+| AWOP-09-09-R5 | [PR #94 current main Build Typecheck修正](./tickets/AWOP-09-09-R5-pr94-ci-build-typecheck.md) | 0.5 | C0、C1、C2、R1、R2、R3、R4、現行`origin/main`、PR #94 Build失敗 | DONE |
+
+2026-09-07〜08、AWOP-09-09-C0／C1／C2を専用Group Branchへ集約し、既知形式Secretの検出・隔離、伏字Preview／再検査、Queue直列化・再送を確認した。PR #94レビューでPEM伏字、既存手動／自動送信入口へのComposition、同一Artifact直列化の不足を確認したため、R1〜R3を追補した。R1〜R3のReport、実差分、局所Validationを確認して各Ticketを`DONE`へ受入済みだが、再レビューで自動Artifactのmutable payload差し替えによる未検査送信経路が判明したためR4を起票した。R4はimmutable snapshotのEvidenceで`DONE`へ受入した。current main統合後Buildでsnapshot Unit Fixtureの型エラーが検出されたためR5を起票し、R5と変更後HeadのPR #94 CIを確認し、親Acceptanceの最終確認まで実施した。
+
+R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し、対象Unit 4/4、Spikes／Runner Typecheck、対象Lint、差分検査、変更後PR #94のBuild／Lint／Typecheck／Unit Test全成功を確認して`DONE`へ受入した。親AWOP-09-09の対象、受け入れ条件、検証項目を確認し、`DONE`へ最終受入した。
 
 ## 推奨順
 

@@ -1,70 +1,39 @@
 # AI Worker Operations Platform
 
-共有型AI開発オーケストレーション基盤の実装Repositoryです。現在はAWOP-01-01の開発基盤、PostgreSQL・Prisma基盤、初期業務Schemaを用意しています。
+AWOPのシステム要件、Architecture、ADR、実装計画を管理する仕様Repositoryです。Application Runtime Sourceは責務ごとの独立Repositoryへ分離されています。
 
-## 必要な環境
+## Repository構成
 
-- Node.js 24.14.0
-- npm 11.9.0
+- [`ka-akehi/awop-control-plane`](https://github.com/ka-akehi/awop-control-plane): Control Server、HTTP API、Workflow Controller、Domain、Persistence、Prisma、Server側CI
+- [`ka-akehi/awop-web`](https://github.com/ka-akehi/awop-web): Browser UI、Browser API Client、Web固有Build / Test / Release
+- [`ka-akehi/awop-runner`](https://github.com/ka-akehi/awop-runner): macOS Local Runner、AI CLI、Git / Worktree、Native Bridge、Packaging、Runner Release
+- [`ka-akehi/awop-protocol`](https://github.com/ka-akehi/awop-protocol): `common` / `browser-api` / `runner-api` のVersion付きCross-boundary契約
 
-Node.jsの版は`.nvmrc`、npmの版は`package.json`に固定しています。
+このRepositoryにはApplication Runtime Source、Prisma、Server / RunnerのBuild成果物やRelease Pipelineを置きません。
 
-## Setupと検証
+## 正本
 
-```sh
-npm ci
-cp .env.example .env.local
-cp .env.example .env
-cp .env.runner.example .env.runner.local
-npm run check
-```
+- システム要件: [`requirements/`](requirements/)
+- Architecture: [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)
+- Repository分離ADR: [`docs/adr/0008-decoupled-application-and-repository-boundaries.md`](docs/adr/0008-decoupled-application-and-repository-boundaries.md)
+- 実装計画: [`implementation-plan.md`](implementation-plan.md)
+- 実装Task: [`implementation-tasks/`](implementation-tasks/)
 
-`npm run check`はLint、WebとLocal Runnerの型検査、Unit Test、Web Buildを順に実行します。Unit TestのためにLocal RunnerもBuildします。
+## Runtime境界
 
-## ローカル起動
+Production公開Originは`https://awop.app`です。BrowserはReverse Proxy経由でWeb / Control Planeへ接続し、Local Runnerへ直接接続しません。Control PlaneとLocal RunnerはVersion付きProtocolを介してHTTPS / WSSで通信します。
 
-Control Serverを起動します。
+Repository分割はRuntime Process分割を強制しません。Runtime責務とSecurity境界は`requirements/`を正本として維持します。
 
-```sh
-npm run dev
-```
+## Development Agent Coordination
 
-別TerminalでLocal Runnerの起動確認を行います。
+仕様・Ticketの司令塔はこのRepositoryに維持し、Application実装だけを所有RepositoryへRouteする4-Agent Coordinationを利用できます。
 
 ```sh
-npm run build:runner
-npm run start:runner
+npm install
+npm run agents -- start
+npm run agents -- status
+npm run agents -- stop
 ```
 
-Local Runnerは設定を検査してHealth情報を出力した後に終了します。Runnerの常駐処理、通信、Operation Journalは後続チケットで実装します。
-
-## 配置
-
-- `src/app`: Next.jsによるWeb入口
-- `src/control-server`: Control ServerのServer側処理
-- `src/local-runner`: macOS Local Runnerの独立したBuild対象
-- `src/shared`: Control ServerとLocal Runnerが共有する型と副作用のない処理
-- `tests/unit`: Node.js標準Test RunnerによるUnit Test
-- `tests/fixtures`: 後続試験で使う合成Fixtureの配置先
-
-Process境界の前提は[`docs/adr/0001-repository-and-process-boundaries.md`](docs/adr/0001-repository-and-process-boundaries.md)に記録しています。
-
-## ローカル設定
-
-Web用の`.env.local`とLocal Runner用の`.env.runner.local`を分け、Commitしません。RunnerへControl Server側の設定をまとめて渡さないためです。例にはSecretを含めないでください。設定Errorは項目名だけを示し、入力値は出力しません。
-
-## PostgreSQLとPrisma
-
-PostgreSQLの接続先は`DATABASE_URL`で指定します。`.env.example`の値は形式を示すPlaceholderだけなので、接続前に自分のローカル環境の値へ置き換えてください。外部DBへ接続する設定はこの開発手順の対象外です。
-
-`prisma/schema.prisma`はPostgreSQL Datasource、Client生成設定、初期業務Table 38件を定義します。空のBaselineを維持し、業務Tableと13件のPartial boundary IndexをForward Migrationで追跡します。初期化は次の順で実行します。
-
-```sh
-npm run db:validate
-npm run db:generate
-npm run db:migrate
-```
-
-`db:migrate`は専用の開発用DatabaseへBaselineとForward Migrationを順番に適用するCommandです。Test DBを初期化するときは、開発DBと別のloopback上の`awop_test`へ`TEST_DATABASE_URL`を設定してから`npm run db:test:reset`を実行します。Reset GuardはProtocol、loopback Host、port、Database名を正規化して`DATABASE_URL`との同一性を確認し、専用の`awop_test`以外をDB接続前に拒否します。
-
-Test Fixtureは合成データだけを対象にし、DB接続値、Credential、Token、Private RepositoryのCodeやLogを保存しません。DBを使うIntegration Testは、明示的に`RUN_DATABASE_INTEGRATION=1`を指定した場合だけTest DBを初期化します。
+`awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`をこのRepositoryと同じ親Directoryへcloneするのが既定です。別の場所に置く場合は`.agents/coordination/README.md`の環境変数を指定します。Runtime Taskの実装Sourceはこの仕様Repositoryへ戻りません。
