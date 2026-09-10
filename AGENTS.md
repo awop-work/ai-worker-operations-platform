@@ -75,3 +75,9 @@ CoordinatorはWorkerのSummaryと実際の差分、検証結果を確認して�
 - reasoning effortはTicket内容から単一classifierで`low / medium / high / max`を選ぶ。Risk Level、Complexity Level、routing versionを別管理しない。
 - WorkerのReport後も、Coordinatorが差分、AC、局所Validationを確認してTicket状態を決める。Application Repository全体回帰は対象RepositoryのGroup統合Snapshot／PR CIで確認する。
 - `implementation-tasks/runtime`はWorker割当とattempt outcomeのローカル一時状態でありGitへ追加しない。恒久的な進捗は正式Ticket、引き継ぎは既存Task Summaryへ残す。
+
+## 物理Repository分離後のAgent Dispatch
+
+`npm run agents -- start`のCoordinatorはこの仕様Repositoryに残す。Application Runtime TicketのWorker実行CWDは所有Repositoryの専用Worktreeとし、`awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`のSourceをこのRepositoryへ複製して実装しない。所有先が一意に決まらないTicketはfail-closedで停止し、CoordinatorがRepository単位へ分割するか明示Routeする。
+
+Workerは実行先Repositoryの差分と局所Validationだけを返し、正式Ticketと要件は読み取り専用とする。Task SummaryとTicket状態はCoordinatorがこの仕様Repositoryで管理する。Runtime RepositoryのFull CheckとPRは各所有Repositoryを正本とする。

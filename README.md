@@ -24,3 +24,16 @@ AWOPのシステム要件、Architecture、ADR、実装計画を管理する仕�
 Production公開Originは`https://awop.app`です。BrowserはReverse Proxy経由でWeb / Control Planeへ接続し、Local Runnerへ直接接続しません。Control PlaneとLocal RunnerはVersion付きProtocolを介してHTTPS / WSSで通信します。
 
 Repository分割はRuntime Process分割を強制しません。Runtime責務とSecurity境界は`requirements/`を正本として維持します。
+
+## Development Agent Coordination
+
+仕様・Ticketの司令塔はこのRepositoryに維持し、Application実装だけを所有RepositoryへRouteする4-Agent Coordinationを利用できます。
+
+```sh
+npm install
+npm run agents -- start
+npm run agents -- status
+npm run agents -- stop
+```
+
+`awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`をこのRepositoryと同じ親Directoryへcloneするのが既定です。別の場所に置く場合は`.agents/coordination/README.md`の環境変数を指定します。Runtime Taskの実装Sourceはこの仕様Repositoryへ戻りません。
