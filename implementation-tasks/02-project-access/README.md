@@ -62,7 +62,7 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-02-08 | [AWOP-02-08-R1](./tickets/AWOP-02-08-R1-pr3-production-composition.md) | 5 | #3 | DONE |
 | AWOP-02-08 | [AWOP-02-08-R2](./tickets/AWOP-02-08-R2-pr3-ci-web-build-module-resolution.md) | 1 | #3 | DONE |
-| AWOP-02-08 | [AWOP-02-08-R3](./tickets/AWOP-02-08-R3-pr3-waiting-controller-boundary.md) | 5 | #3 | BLOCKED |
+| AWOP-02-08 | [AWOP-02-08-R3](./tickets/AWOP-02-08-R3-pr3-waiting-controller-boundary.md) | 5 | #3 | IN_PROGRESS |
 | AWOP-02-08 | [AWOP-02-08-R4](./tickets/AWOP-02-08-R4-pr3-ci-production-db-gate.md) | 2 | #3 | DONE |
 
 ## 推奨順
