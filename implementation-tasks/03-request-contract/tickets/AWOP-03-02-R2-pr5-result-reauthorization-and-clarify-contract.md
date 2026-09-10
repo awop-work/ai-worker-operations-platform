@@ -1,6 +1,6 @@
 # AWOP-03-02-R2: PR #5 Result再認可とCLARIFY契約分離
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -46,11 +46,11 @@ Result payloadのidentityを認可入力へ昇格させず、既存のServer-own
 
 ## 対象
 
-- [ ] `acceptResult()`が保存済みCommandからServer-owned authorization contextを組み立て、Result受信ごとにRequester ownership、Project Binding、Runner identity／owner／status／revocation、current permission、restore generationを再確認する
-- [ ] RunnerまたはProject Bindingが同じrestore generationのまま失効した場合、Resultを拒否し、`acceptedResults`／`acceptedResultIds`および後続Replay状態を変更しない
-- [ ] CLARIFYはRequest／Request revisionへ結び付き、`contractVersionId`を要求しないdiscriminated unionになる
-- [ ] DRAFTなどContract-backed commandは`contractVersionId`を要求し、CLARIFYでContract VersionのFake IDを受け入れない
-- [ ] R1のrestore generation、payload／identity、owner、offline、duplicate／different operationの安全境界を維持する
+- [x] `acceptResult()`が保存済みCommandからServer-owned authorization contextを組み立て、Result受信ごとにRequester ownership、Project Binding、Runner identity／owner／status／revocation、current permission、restore generationを再確認する
+- [x] RunnerまたはProject Bindingが同じrestore generationのまま失効した場合、Resultを拒否し、`acceptedResults`／`acceptedResultIds`および後続Replay状態を変更しない
+- [x] CLARIFYはRequest／Request revisionへ結び付き、`contractVersionId`を要求しないdiscriminated unionになる
+- [x] DRAFTなどContract-backed commandは`contractVersionId`を要求し、CLARIFYでContract VersionのFake IDを受け入れない
+- [x] R1のrestore generation、payload／identity、owner、offline、duplicate／different operationの安全境界を維持する
 
 ## 対象外
 
@@ -60,24 +60,27 @@ Result payloadのidentityを認可入力へ昇格させず、既存のServer-own
 
 ## 受け入れ条件
 
-- [ ] 保存済みCommandのServer-owned contextを使い、Result payloadのUser／Project／Runner／Request identityを認可根拠にしない
-- [ ] dispatch時にACTIVE／許可だったCommandについて、同一generationでRunnerまたはBindingをREVOKEDに変更してからotherwise-valid Resultを受け取ると、`REJECTED`になり、Accepted／Replay／後続副作用が残らない
-- [ ] Result受信ごとに最新のRequester ownership、Project Binding、Runner状態・所有者・identity、current permission、restore generationを再読する
-- [ ] 新規RequestにContract Versionがない状態で、Fake IDなしのCLARIFYを発行できる。DRAFTはVersionなしを拒否する
-- [ ] 既存のstale generation、payload／operation mismatch、duplicate／replay、Runner offline境界を壊さない
-- [ ] 変更がWrite Scope内で、対象Unit／Integration、関連Typecheck、ESLint、`git diff --check`に成功する
+- [x] 保存済みCommandのServer-owned contextを使い、Result payloadのUser／Project／Runner／Request identityを認可根拠にしない
+- [x] dispatch時にACTIVE／許可だったCommandについて、同一generationでRunnerまたはBindingをREVOKEDに変更してからotherwise-valid Resultを受け取ると、`REJECTED`になり、Accepted／Replay／後続副作用が残らない
+- [x] Result受信ごとに最新のRequester ownership、Project Binding、Runner状態・所有者・identity、current permission、restore generationを再読する
+- [x] 新規RequestにContract Versionがない状態で、Fake IDなしのCLARIFYを発行できる。DRAFTはVersionなしを拒否する
+- [x] 既存のstale generation、payload／operation mismatch、duplicate／replay、Runner offline境界を壊さない
+- [x] 変更がWrite Scope内で、対象Unit／Integration、関連Typecheck、ESLint、`git diff --check`に成功する
 
 ## 検証
 
-- [ ] Result受信時のRunner失効、Project Binding失効、必要なpermission／ownership失効の否定Unit／Integration Test
-- [ ] 失効後にAccepted／Replay mapと後続副作用が変化しないことの確認
-- [ ] Contract VersionなしのCLARIFY、およびVersion必須のDRAFTの契約Test
-- [ ] restore generation／payload／operation／duplicateのR1回帰Test
-- [ ] 変更対象Typecheck、ESLint
-- [ ] `git diff --check`
-- [ ] Repository全体のFull Checkは、修正後PR HeadのPR CIへ委譲する
+- [x] Result受信時のRunner失効、Project Binding失効、必要なpermission／ownership失効の否定Unit／Integration Test
+- [x] 失効後にAccepted／Replay mapと後続副作用が変化しないことの確認
+- [x] Contract VersionなしのCLARIFY、およびVersion必須のDRAFTの契約Test
+- [x] restore generation／payload／operation／duplicateのR1回帰Test
+- [x] 変更対象Typecheck、ESLint
+- [x] `git diff --check`
+- [x] Repository全体のFull Checkは、修正後PR HeadのPR CIへ委譲する
 
 ## Evidence
 
 - PR #5最新レビュー：Result受信時のRunner／Binding／permission再認可不足（High）と、CLARIFYへの存在しないContract Version要求（Medium）。
 - AWOP-03-02-R1：current restore generationのServer-owned再読とfail-closedは受入済み。R2はその境界に認可再確認とCommand種別ごとのContract Version条件を追加する。
+- Worker-3 attempt-01：保存済みCommand contextによる再認可、Runner／Binding／permission／ownership／restore-generationのfail-closed、CLARIFY／DRAFT分離を実装し、対象Unit 11件、Integration 4件、ESLint、`git diff --check`が成功した。
+- Worker-1 attempt-02：PR #5 CIのTS2322を特定し、ParserのCLARIFY／DRAFT返却Unionを分岐で型 narrowing。対象Unit／Integration 15件、Scoped TypeScript、ESLint、`git diff --check`が成功した。
+- PR #5へ修正Commit `990706a`および型修正Commit `2b7d869`をsource branchへforceなしでPush済み。最終Head `2b7d86919dc6e85ba672d6505e80cfcf0474d4ea`のControl Plane CI run `34513320371`は依存インストール、Typecheckを含む`npm run check`全体が成功した。
