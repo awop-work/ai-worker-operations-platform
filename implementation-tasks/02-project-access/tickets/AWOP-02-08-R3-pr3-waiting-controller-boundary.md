@@ -1,6 +1,6 @@
-# AWOP-02-08-R3: PR #3 WAITING連携のRun Controller境界復旧
+# AWOP-02-08-R3: PR #3の直接Task更新除去と未実装期間のFail-Closed
 
-- 状態：BLOCKED
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（Controller／durable command境界）
@@ -10,22 +10,22 @@
 - 親チケット：AWOP-02-08
 - 先行Follow-up：AWOP-02-08-R1、AWOP-02-08-R2（ともにDONE）
 - 対象PR：#3
-- 依存：AWOP-04-02-D0、AWOP-09-02-C0、AWOP-05-09（DONE）
+- 依存：AWOP-02-08-R1（DONE）、AWOP-02-08-R2（DONE）、AWOP-02-08-R4（DONE）、AWOP-05-09（DONE）
 
 ## PR実行Context
 
 - Runtime Repository：`control-plane`
 - Integration target：`main`
 - Runtime base SHA：`dd4a3339b317c17567fd62015d300e7a489f6a18`
-- 対象PR Head：`bd5a1432c8a162cbb08d0c266d706e973ab9e17f`
+- 対象PR Head：`d02eb60765496e46d77a690762c47c0b00195144`
 - PR Head Branch：`migrate/awop-02-08-project-access`
 - PR：[ #3](https://github.com/awop-work/awop-control-plane/pull/3)
 
-このFollow-upは、PR #3のproduction Project Access mutationからTask rowへの直接WAITING更新を除去し、Run Controllerとserver-side durable command／integration eventの境界へ戻す。#4／#5のFollow-upとは別Repository内の別Pathを対象にする。元PRのHeadへ反映する前に、Coordinatorが差分、受入条件、PR CIを再確認する。
+このFollow-upは、PR #3のproduction Project Access mutationからTask rowへの直接WAITING更新を除去し、Run Controllerとserver-side durable command／integration eventの境界を迂回しない未実装期間の安全な扱いを定義・実装する。#4／#5のFollow-upとは別Repository内の別Pathを対象にする。元PRのHeadへ反映する前に、Coordinatorが差分、受入条件、PR CIを再確認する。
 
 ## レビュー指摘の判定
 
-### High：required-fix（現時点は先行条件待ち）
+### High：required-fix（暫定安全策を先に受入）
 
 レビューでは、`PrismaProjectTaskWaitingEventPort.publish()`が`task.updateMany()`で`IN_PROGRESS`から`WAITING`へ直接変更し、STOP_WAITINGのdurableな連携Event／Commandを残さないため、Run Controller境界を迂回していると指摘された。
 
@@ -34,19 +34,19 @@
 - ADR 0002はTask表示状態をTaskの所有状態とし、期待Version・現在ExecutionをControllerが検証して遷移させ、Execution Eventの複製でTaskを更新しないと定める。Lease解放には安全停止確認が必要である。
 - ADR 0004はControl Server／Run ControllerをTask状態の所有者とし、RunnerやProject Access Portが直接Task状態を確定させない境界を定める。
 
-したがって、レビュー指摘は仕様に照らして有効なrequired-fixである。ただしR1は実Controller／Runner process停止を対象外としており、現行の`AWOP-04-02-D0`と`AWOP-09-02-C0`も未完了である。これらを実装済みと仮定した暫定Portや直接Task更新で閉じることはできないため、Ticketは先行条件が受入されるまで開始しない。
+したがって、レビュー指摘は仕様に照らして有効なrequired-fixである。`AWOP-04-02-D0`と`AWOP-09-02-C0`の本体をこのFollow-upで先取り実装はしないが、未実装期間に直接Task更新を残すことも許容しない。暫定期間は、active Taskの安全停止連携が必要なアクセス変更をFail-Closedで拒否し、同一Transaction内のMembership／RBAC／Binding／Browser／Audit変更をcommitさせない。Controller／Outboxが提供された後の正常なSTOP_WAITING連携は、両Ticketの契約を使う後続実装で置き換える。
 
-## Blocker判定
+## 未実装期間の扱い
 
-- `AWOP-04-02-D0`（Active ControllerとExecution管理）は`TODO`であり、Task／現在Executionの単一Controller所有と失効Execution拒否が未受入である。
-- `AWOP-09-02-C0`（Runner Command耐久送信記録）は`TODO`であり、送信前のTransaction-bound durable Command／Outboxが未受入である。
-- `AWOP-05-09`のRunner側停止・再接続契約はDONEだが、それだけではControl ServerのSTOP_WAITING発行とRun ControllerのTask遷移所有を代替できない。
-
-上記はWorkerの実行失敗ではなく、現行正式Ticketの未完了先行条件である。依存が受入された後に、Write ScopeとGateを再確認してREADYへ戻す。
+- `AWOP-04-02-D0`（Active ControllerとExecution管理）と`AWOP-09-02-C0`（durable Command Outbox）は、Controller所有の正常系を提供する将来の契約であり、このFollow-upの着手依存にはしない。
+- 両契約が未受入の間、productionのWAITING連携PortはTask rowを更新せず、durableなSTOP_WAITINGを発行したと偽装せず、active Taskが1件でも影響するProject Access変更を一時Unavailable／Rejectedとして失敗させる。
+- 失敗はMembership／Role／Permissionの変更、Runner Binding／Browser Accessの失効、成功Audit、Task／Execution／Leaseの状態変更より前に同一Transactionをrollbackさせる。結果として、対象Taskを誤ってWAITINGと表示せず、旧Executionを動かしたまま認可だけを失効させる部分状態を残さない。
+- active Taskが影響しない変更は既存のNo-Active-Task／Permission-Retained契約に従ってcommitできる。不明なTask状態、Port未接続、Port実装不備もFail-Closedとする。
+- D0／C0の受入後は、このFail-Closed adapterを成功するController／Outbox Portへ置き換える。D0／C0の本体、Schema／Migration、Runner processは本TicketのScopeに含めない。
 
 ## 目的
 
-Project Accessの失効Mutationは、対象Projectのactive Taskごとに現在Execution／Runner実行枠を識別できるtransaction-boundなSTOP_WAITING連携を耐久化し、Run Controllerが安全停止確認・Version検証・WAITING遷移を行う構成に戻す。表示だけがWAITINGで旧Executionが実行可能な状態を残さない。
+Project Accessの失効MutationからTask rowへの直接WAITING更新を除去する。Run Controller／durable Outboxが未実装の期間は、active Taskの安全停止が必要なアクセス変更をFail-Closedで拒否し、Membership／RBACだけが先に変わる状態、表示だけがWAITINGになる状態、旧Executionが実行可能な状態を残さない。Controller／Outboxの正常系接続は後続Ticketで実装できる境界を保つ。
 
 ## Write Scope
 
@@ -60,36 +60,41 @@ Run Controller／Command Outboxの契約実装自体が必要になった場合�
 ## 対象
 
 - [ ] ProductionのWAITING連携PortからTask rowの直接`updateMany`による状態確定を除去する
-- [ ] 対象Taskの現在Execution、Runner session／generation、Project contextを含むSTOP_WAITINGのdurableなCommand／Integration Eventを、Project Access Mutationと同一Transaction境界へ接続する
-- [ ] Run Controllerが安全停止確認、期待Version／現在Executionの検証、Task WAITING遷移、Lease／実行枠の解放を所有する契約へ接続する
-- [ ] 同じEvent／Command IDと同じDigestのReplayは副作用を増やさず、異なる内容のConflictは拒否して部分状態を残さない
-- [ ] 権限失効後に旧Executionが継続可能な状態へ残らないことを、active Executionを含む回帰Fixtureで確認する
+- [ ] D0／C0が未実装の期間に、active Taskを含むProject Access変更を明示的なUnavailable／RejectedでFail-Closedにする
+- [ ] Fail-Closed時にMembership／Role／Permission、Runner Binding、Browser Access、成功Audit、Task／Execution／Leaseのいずれも永続化しないことを同一Transactionで確認する
+- [ ] active Taskがない変更は既存のNo-Active-Task／Permission-Retained契約を維持し、不明な状態とPort未接続は成功扱いにしない
+- [ ] 将来のController／Outbox PortだけがSTOP_WAITINGの成功、Replay、Conflict、Version／Execution競合を所有できる境界を残す
 
 ## 対象外
 
-- `AWOP-04-02-D0`のRun Controller本体、`AWOP-09-02-C0`のdurable outbox本体の先行実装
+- `AWOP-04-02-D0`のRun Controller本体、`AWOP-09-02-C0`のdurable outbox本体の実装
+- Controller／Outbox未実装期間に、直接Task更新で正常系を代替すること
 - Runner processの実装、Transport／Session、Schema／Migrationの新規設計
 - Project Access以外の認可、UI、横断E2E、PRのMerge
 
 ## 受け入れ条件
 
-- [ ] ProductionのProject Access PortがTask表示状態を直接変更せず、Run Controllerが消費できるdurable STOP_WAITING境界を使う
-- [ ] STOP_WAITINGのCommand／EventがTask、現在Execution、Runner session／generation、Project context、Operation／Digestを失わず、関連するMembership／RBAC変更と同一Transactionでcommitまたはrollbackされる
-- [ ] 正常系で安全停止確認後だけ旧Executionを継続不可にし、TaskをWAITINGへ遷移し、Lease／実行枠を解放する
-- [ ] Replay、異なるPayloadのConflict、Version／Execution競合、callback失敗／rollbackを回帰し、重複副作用と部分的な権限状態を残さない
+- [ ] ProductionのProject Access PortがTask表示状態を直接変更せず、未実装期間にdurable STOP_WAITINGを発行したと報告しない
+- [ ] active Taskが影響するLeave／Role／Permission変更は、Unavailable／RejectedとしてFail-Closedになり、Membership／RBAC／Runner Binding／Browser Access／成功Audit／Task／Execution／Leaseの変更を一つもcommitしない
+- [ ] Fail-Closedの応答は、active TaskをWAITINGへ変更した成功結果を返さず、既存のRouteでは一時Unavailable相当（HTTP 503）へ到達し、再試行可能な契約として記録される
+- [ ] active Taskが影響しない変更は既存のCONTINUE契約を維持し、不明なTask状態、Port未接続、Port実装不備は成功扱いにしない
+- [ ] Test double／将来Portに対する同一Event／Command IDのReplay、異なるPayloadのConflict、Version／Execution競合の境界を直接Task更新なしで確認できる
 - [ ] 対象Project以外のTask、Membership、Runner Binding、Executionを変更しない
+- [ ] D0／C0が提供する正常系のSTOP_WAITING実装をこのTicketへ取り込まず、後続のController／Outbox統合へ置き換え可能なPort境界を維持する
 - [ ] 変更がWrite Scope内で、対象Unit／DB・API Integration、Typecheck、ESLint、`git diff --check`に成功する
 
 ## 検証
 
-- [ ] Project Access handoff Unitで、直接Task更新がないこと、Command／EventのReplay／Conflict／Version競合を確認する
-- [ ] 専用`awop_test`のproduction composition DB／API Integrationで、active Execution／Leaseを含む安全停止、旧Execution継続拒否、rollback、他Project不変を確認する
-- [ ] Run Controller／Command Outboxの所有Ticketが提供する局所Contract Testを受入Evidenceとして参照する
+- [ ] Project Access handoff Unitで、production Portが`task.updateMany`／`task.findUnique`によるWAITING確定を行わず、active Task時にFail-Closedとなることを確認する
+- [ ] 専用`awop_test`のproduction composition DB／API Integrationで、active Task時のLeave／Role／Permission変更がHTTP 503相当でrollbackし、Membership／RBAC／Binding／Browser／Audit／Taskが不変であることを確認する
+- [ ] active Taskなしの成功系、対象Project外の不変、未知状態／Port未接続のFail-Closedを回帰する
+- [ ] D0／C0の正常系実装は検証対象に含めず、後続TicketでPort契約を接続する前提をEvidenceへ記録する
 - [ ] 変更対象Typecheck、ESLint
 - [ ] `git diff --check`
 - [ ] 対象PR HeadのPR CIでRepository-wide Gateを確認する
 
 ## Evidence
 
-- 現時点の判定：High required-fix。PR #3 Head `bd5a1432`のレビュー本文、`requirements/02-project-access.md` §4.5、`requirements/04-workflow.md` §7.2、ADR 0002／0004を照合した。
-- Blocker：`AWOP-04-02-D0`と`AWOP-09-02-C0`が未受入。Blocker解消後にWorker Report、実差分、AC、局所Validation、PR CIを追加する。
+- 判定：High required-fix。PR #3 Head `d02eb607`のレビュー本文、`requirements/02-project-access.md` §4.5、`requirements/04-workflow.md` §7.2、ADR 0002／0004を照合した。
+- 着手判断：R1／R2／R4とAWOP-05-09は受入済み。`AWOP-04-02-D0`／`AWOP-09-02-C0`は正常系統合の将来依存だが、未実装期間を安全に閉じるFail-Closed実装には依存しないため、BLOCKEDを解除してREADY化する。
+- 受入Evidence：Worker Report、実差分、AC、局所Validation、元PR #3の修正後CIをCoordinatorが追加する。
