@@ -1,0 +1,41 @@
+name: Export AWOP-05-10 Handoff
+on:
+  push:
+    branches: [coordination/awop-05-10]
+permissions:
+  contents: write
+jobs:
+  export:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: coordination/awop-05-10
+      - name: Build payload
+        run: |
+          mkdir -p .handoff
+          tar -czf /tmp/awop-05-10.tar.gz \
+            docs/dev/runner-distribution-evidence.md \
+            docs/dev/runner-distribution.md \
+            docs/dev/runner-release-artifact.md \
+            src/local-runner/distribution/index.ts \
+            src/local-runner/distribution/lifecycle.ts \
+            src/local-runner/distribution/local-state.ts \
+            src/local-runner/distribution/manifest.ts \
+            src/local-runner/distribution/verifier.ts \
+            scripts/release/runner-artifact/index.ts \
+            tests/integration/awop-05-10-c0-distribution-signing.test.ts \
+            tests/integration/awop-05-10-c1-macos-evidence-runbook.test.ts \
+            tests/unit/awop-05-10-c0-distribution-signing.test.ts \
+            tests/unit/awop-05-10-r1-runner-artifact.test.ts
+          base64 -w 0 /tmp/awop-05-10.tar.gz > .handoff/awop-05-10.tar.gz.b64
+          printf '\n' >> .handoff/awop-05-10.tar.gz.b64
+      - name: Commit payload
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add .handoff/awop-05-10.tar.gz.b64
+          git diff --cached --quiet && exit 0
+          git commit -m 'chore: export AWOP-05-10 handoff payload'
+          git push origin HEAD:coordination/awop-05-10
