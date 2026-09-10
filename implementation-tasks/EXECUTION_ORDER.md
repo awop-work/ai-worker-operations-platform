@@ -32,11 +32,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-10）
+## 進捗スナップショット（2026-09-11）
 
-正式Ticket 509件：`DONE` 339／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 159（TODO 159）／`BLOCKED` 1／`CANCELED` 8。
+正式Ticket 518件：`DONE` 348／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 156（TODO 156）／`BLOCKED` 1／`CANCELED` 8。
 
-### 着手中（2026-09-10）
+### 着手中（2026-09-11）
 
 - `AWOP-05-10`：親`IN_PROGRESS`、`AWOP-05-10-C0`は`DONE`、`AWOP-05-10-C1`は`BLOCKED`（承認済み実機・署名／notarization済み配布物・Control Server Fixture未提供）
 
@@ -47,6 +47,10 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-05-10-C1`：`BLOCKED`。承認済み署名・notarization済み配布物、Apple Silicon／macOS 26.x実機、Control Server Fixture、実OS Credential境界の試験前提が未提供。
+- `AWOP-02-08-R3`：`DONE`。PR #3の直接Task更新を除去し、`AWOP-04-02-D0`／`AWOP-09-02-C0`未実装期間はactive Taskを伴うProject Access変更をFail-Closedでrollbackする正式Ticketとして受入した。実装Commit `6371a3d`、main統合Commit `df7f0d1`、修正後PR CI run `34540565983`の通常check・AWOP-02-08／03-05 DB gateが全て成功した。
+- `AWOP-03-05-R2`：`DONE`。専用PostgreSQL／fail-closed Preflightと通常check・D0／D1専用Gateを分離したWorkflow修正Commit `87f1aaa`をPR #4のsource branchへforceなしでPushし、修正後PR CI run `34522630777`でmigration、通常check、D0／D1 9件（9 pass／0 skipped）を確認した。
+- `AWOP-03-05-R3`：`DONE`。PR #4のVersion append／Approval共有Project row lock、Unitの取得順、Approval先行時のV1／V2競合回帰をworker-1へdispatchし、差分・AC・Workerのdb／Typecheck／ESLint／Unit検証・`git diff --check`を確認した。Commit `c316cef`をPR #4へforceなしでPushし、修正後PR CI run `34532029094`の通常checkとD0／D1専用PostgreSQL Gate success、zero-skip／zero-todo条件通過を確認して`DONE`へ受入した。
+- `AWOP-02-08-R4`：`DONE`。PR #3のproduction DB／API Integration必須CI Gateをworker-2へ再dispatchし、差分・AC・`git diff --check`・WorkerのCompile／Typecheck／静的検証を確認した。Commit `d02eb60`を元ブランチへforceなしでPushし、PR CI run `34531245072`でDB service、migration、通常check、production GateのsuccessとTAP zero-skip／zero-todo検証を確認した。初回local-test-db profile停止はattempt結果としてSummaryへ記録した。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
 
 
@@ -97,11 +101,19 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## PR CI追補
 
+Control Plane PR #3〜#5のレビュー指摘は、仕様と親Ticketの受入条件に照合した結果、いずれも修正が必要と判定した。#3のproduction Project Access composition／原子的失効を[AWOP-02-08-R1](./02-project-access/tickets/AWOP-02-08-R1-pr3-production-composition.md)、#4のContract Version／Approval DB・API Integration Gateを[AWOP-03-05-R1](./03-request-contract/tickets/AWOP-03-05-R1-pr4-db-api-integration.md)、#5のrestore generation fail-closedを[AWOP-03-02-R1](./03-request-contract/tickets/AWOP-03-02-R1-pr5-restore-generation.md)へ分離した。#5 R1は差分、AC、局所Validationを確認して`DONE`へ受入し、修正Commit `9c3a26c`をPR #5のHeadへforceなしでPushした。#4 R1も専用schemaによるD0／D1 Integration 9件、Unit 6件、Typecheck、ESLint、`git diff --check`を確認して`DONE`へ受入し、修正Commit `b0904d5`をPR #4のHeadへforceなしでPushした。#3 R1も差分、AC、局所Validation、専用DB/API Gateを確認して`DONE`へ受入し、修正Commit `2e612f0`をPR #3のHeadへforceなしでPushした。PR #3のBuild Webでimport解決失敗が判明したため、挙動を変更しないCI修正を[AWOP-02-08-R2](./02-project-access/tickets/AWOP-02-08-R2-pr3-ci-web-build-module-resolution.md)へ分離し、READY化してdispatchした。R2は`next.config.ts`のみに限定して実装し、修正後Head `bd5a143`のPR CI run `34509002328`成功を確認して`DONE`へ受入済みである。PR #4のDB／API Integration Testが必須CIで全件Skipされる追加指摘は[AWOP-03-05-R2](./03-request-contract/tickets/AWOP-03-05-R2-pr4-ci-db-integration-gate.md)、PR #5のResult再認可不足とCLARIFYのContract Version誤要求は[AWOP-03-02-R2](./03-request-contract/tickets/AWOP-03-02-R2-pr5-result-reauthorization-and-clarify-contract.md)へ分離した。R2は保存済みCommand contextの再認可、CLARIFY／DRAFTのVersion分離、Parser型修正を実装し、修正後Head `2b7d869`のPR CI run `34513320371`成功を確認して`DONE`へ受入済みである。PR #4 R2はWorkflowの専用PostgreSQL／fail-closed Preflight、通常checkとD0／D1専用Gateの分離を実装し、修正後Head `87f1aaa`をforceなしでPushした。PR CI run `34522630777`でmigration、通常check、D0／D1 9件（9 pass／0 skipped）を確認して`DONE`へ受入済みである。PR #3〜#5のMergeは別途行う。
+
+AWOP-02-08-R1は依存、専用Group BranchのHandoff Snapshot、DB環境、Write Scope重複を再確認して`READY`へ昇格後、`control-plane`へdispatchし、差分、AC、Validation、専用DB/API GateをCoordinatorが確認して`DONE`へ受入済みである。AWOP-02-08-R2はPR #3のBuild Web import解決失敗を受けて起票し、依存とWrite Scopeを確認後にREADY化してdispatchし、修正後HeadのPR CI成功を確認して`DONE`へ受入済みである。AWOP-03-05-R1／AWOP-03-02-R1もそれぞれ`DONE`へ受入済みで、元PRのHeadへ修正をPush済みである。AWOP-03-05-R2／AWOP-03-02-R2は追加レビュー指摘を仕様へ再照合して起票し、READY化・control-plane dispatch済みである。AWOP-03-02-R2は修正後HeadのPR CI成功を確認して`DONE`へ受入済みである。AWOP-03-05-R2もWorkflowの実差分、AC、局所Validation、修正後PR CIのmigration・通常check・D0／D1非Skipを確認して`DONE`へ受入済みである。Worker outcomeとTicket statusは分離して記録し、PR CIの失敗や追加レビュー指摘があれば新たなFollow-upとして扱う。
+
 PR #83でAWOP-06-01-C0のTest fixture型エラーが検出されたため、C0を再編集せず、同じGroup Branch上の正式Follow-up [AWOP-06-01-C0-F1](./06-task-assignment/tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md)を起票した。F1の局所Validationは成功し`DONE`へ受入済みである。修正後Head `8ea889e`のPR CI run 592でLint／Typecheck／Build／Unit Testがすべて成功したが、PR #83レビューで追加のEligibility境界修正が必要と判明したため、[AWOP-06-01-R1](./06-task-assignment/tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md)を同じGroup Branch上に起票した。R1は局所Validationを確認して`DONE`へ受入済みで、修正後Head `a0cbc77`のPR CI run 595もLint／Typecheck／Build／Unit Testがすべて成功したため、親AWOP-06-01の最終Integration Gateを完了し、親を`DONE`とした。
 
 PR #87のレビュー指摘は[AWOP-06-02-R1](./06-task-assignment/tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md)で修正・受入済みである。修正後Head `ff6a25c`のPR CIはLint／Typecheck／Build／Unit Testがすべて成功し、mainへ`4a436ce`として統合されたため、親AWOP-06-02を`DONE`とした。
 
 PR #88のレビュー指摘は[AWOP-06-07-R1](./06-task-assignment/tickets/AWOP-06-07-R1-pr88-review-receipt-execution-binding.md)で修正・受入済みである。Runner選定Bindingを受付TransactionとResult検証へ接続し、局所Test 27件と分離SchemaでのDB Integration Test 12件、修正後Head `8cf548b`のPR CI（Lint／Typecheck／Build／Unit Test）がすべて成功したため、親AWOP-06-07を`DONE`とした。
+
+PR #3の最新再レビューで、Task rowを直接WAITINGへ変更してRun Controller／durable Command境界を迂回するHigh指摘と、production DB／API IntegrationがCIでSkipされるMedium指摘が判明した。Highは要件・ADRに適合するrequired-fixとして[AWOP-02-08-R3](./02-project-access/tickets/AWOP-02-08-R3-pr3-waiting-controller-boundary.md)へ分離した。D0／C0の本体を先取りせず、未実装期間はactive Taskを伴うProject Access変更をFail-Closedでrollbackする正式Ticketへ改定し、依存を再確認してcontrol-planeへdispatchした。Mediumは[AWOP-02-08-R4](./02-project-access/tickets/AWOP-02-08-R4-pr3-ci-production-db-gate.md)へ分離し、R1／R2とWrite Scopeを分けてcontrol-planeへdispatchした。R4は差分・AC・Worker検証を確認してCommit `d02eb60`をPR #3へforceなしでPushし、修正後PR CI run `34531245072`でDB service、migration、通常check、production GateのsuccessとTAP zero-skip／zero-todoを確認して`DONE`へ受入した。R3は直接Task更新除去とFail-Closed rollbackを実装し、main統合Commit `df7f0d1`をPR #3へforceなしでPushした。修正後PR CI run `34540565983`で通常check、AWOP-02-08／03-05 DB gateを確認して`DONE`へ受入した。
+
+PR #4の最新再レビューで、Contract Version append側だけがProject rowをlockし、Approval側のlatest判定が同じ直列化境界に入っていないため、V2追加後にV1を承認できるHigh競合が判明した。要件§6.2／§6.5、AWOP-03-05／D0／D1、ADR 0002に反するrequired-fixとして[AWOP-03-05-R3](./03-request-contract/tickets/AWOP-03-05-R3-pr4-version-approval-serialization.md)へ分離した。Version append／Approvalの共有Project row lock、取得順Unit、V1／V2競合の実DB回帰を実装し、Commit `c316cef`をPR #4へforceなしでPushした。修正後PR CI run `34532029094`で通常checkとD0／D1専用PostgreSQL Gate success、zero-skip／zero-todo条件通過を確認してR3を`DONE`へ受入した。既存R1／R2のDB／API Gateは維持する。
 
 ## 継続的Repository衛生
 
