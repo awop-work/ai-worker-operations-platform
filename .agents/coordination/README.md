@@ -170,3 +170,25 @@ Modelは全Workerで`gpt-5.6-luna`固定。Ticketの内容から直接`low / med
 Worker hostはstructured resultをCoordination Report artifactへ変換して`worker-host/`配下へ保存する。Coordinatorが`_collect`した後だけ`reports/`配下へ正式なattempt outcomeとして取り込む。Reportはattemptの診断情報で、Ticket状態の正本ではない。
 
 長期的な引き継ぎが必要な場合は従来の`implementation-tasks/summaries/`を使う。Summaryだけを根拠にTicketを`DONE`へ変更しない。
+
+## 物理Repository分離後の実行先
+
+`ai-worker-operations-platform` は引き続きCoordinator、正式Ticket、状態、Summaryの正本を持つ。Application Runtimeの実装先は次の所有RepositoryへRouteする。
+
+| key | 所有Repository | 既定のローカル配置 | Override |
+| --- | --- | --- | --- |
+| `control-plane` | `awop-control-plane` | `../awop-control-plane` | `AWOP_CONTROL_PLANE_REPO` |
+| `web` | `awop-web` | `../awop-web` | `AWOP_WEB_REPO` |
+| `runner` | `awop-runner` | `../awop-runner` | `AWOP_RUNNER_REPO` |
+| `protocol` | `awop-protocol` | `../awop-protocol` | `AWOP_PROTOCOL_REPO` |
+| `spec` | この仕様Repository | 現在のWorktree | なし |
+
+`_dispatch` はWrite Scopeから所有Repositoryを一意に判定できる場合だけ自動Routeする。複数境界にまたがる、または判定不能なTicketはfail-closedとし、Coordinatorが実装単位を分割するか第3引数で所有Repositoryを明示する。Application Runtime Sourceを仕様Repositoryへ戻すことで曖昧さを解消してはならない。
+
+```sh
+npm run agents -- _dispatch <ticket.md> [none|local-test-db] [spec|control-plane|web|runner|protocol]
+```
+
+Runtime Repositoryは仕様Repositoryと同じ親Directoryにcloneしておくか、上記環境変数で場所を指定する。Runtime TaskをDispatchするとき、仕様Repositoryは`main`ではなく作業用Branchにいる必要がある。Agent Toolingは`implementation-tasks/runtime/repositories/<key>`へ同名BranchのGit Worktreeを作成または再利用し、ユーザーの通常Checkoutを直接切り替えない。同じRepositoryの並行TicketはこのSession Worktreeを共有し、Write Scope競合をCoordinatorが拒否する。
+
+WorkerのCodex実行CWDは所有RepositoryのSession Worktreeであり、仕様Repositoryの正式Ticketと`requirements/`は読み取り専用の判断根拠として扱う。Workerは仕様Repositoryを変更しない。Report回収時にCoordinatorが`implementation-tasks/summaries/<AWOP-ID>/`へ永続Summaryを作成し、Application側のLint / Typecheck / Test / Buildは所有Repositoryで実行する。

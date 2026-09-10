@@ -1,0 +1,21 @@
+{
+  "name": "ai-worker-operations-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.9.0",
+  "engines": {
+    "node": ">=24.14.0 <25",
+    "npm": ">=11.9.0 <12"
+  },
+  "scripts": {
+    "agents:build": "rm -rf dist/repository-agents && tsc -p tsconfig.agents.json",
+    "agents": "npm run agents:build --silent && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
+    "test:agents": "npm run agents:build --silent && node --test dist/repository-agents/tests/agents/*.test.js",
+    "check:agents": "npm run agents:build && node --test dist/repository-agents/tests/agents/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "typescript": "^6.0.3"
+  }
+}
