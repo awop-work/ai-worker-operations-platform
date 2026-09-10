@@ -97,6 +97,10 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## PR CI追補
 
+Control Plane PR #3〜#5のレビュー指摘は、仕様と親Ticketの受入条件に照合した結果、いずれも修正が必要と判定した。#3のproduction Project Access composition／原子的失効を[AWOP-02-08-R1](./02-project-access/tickets/AWOP-02-08-R1-pr3-production-composition.md)、#4のContract Version／Approval DB・API Integration Gateを[AWOP-03-05-R1](./03-request-contract/tickets/AWOP-03-05-R1-pr4-db-api-integration.md)、#5のrestore generation fail-closedを[AWOP-03-02-R1](./03-request-contract/tickets/AWOP-03-02-R1-pr5-restore-generation.md)へ分離した。#5 R1は差分、AC、局所Validationを確認して`DONE`へ受入し、修正Commit `9c3a26c`をPR #5のHeadへforceなしでPushした。#4 R1も専用schemaによるD0／D1 Integration 9件、Unit 6件、Typecheck、ESLint、`git diff --check`を確認して`DONE`へ受入し、修正Commit `b0904d5`をPR #4のHeadへforceなしでPushした。#3 R1はWorker-1が`IN_PROGRESS`で実装中であり、完了後に差分、AC、Validationを確認する。PR CIの結果確認とMergeは別途行う。
+
+AWOP-02-08-R1は依存、専用Group BranchのHandoff Snapshot、DB環境、Write Scope重複を再確認して`READY`へ昇格後、`control-plane`へdispatch済みである。AWOP-03-05-R1／AWOP-03-02-R1はそれぞれ`DONE`へ受入済みで、元PRのHeadへ修正をPush済みである。Worker outcomeとTicket statusは分離して記録し、PR CIの失敗や追加レビュー指摘があれば新たなFollow-upとして扱う。
+
 PR #83でAWOP-06-01-C0のTest fixture型エラーが検出されたため、C0を再編集せず、同じGroup Branch上の正式Follow-up [AWOP-06-01-C0-F1](./06-task-assignment/tickets/AWOP-06-01-C0-F1-pr83-ci-type-fix.md)を起票した。F1の局所Validationは成功し`DONE`へ受入済みである。修正後Head `8ea889e`のPR CI run 592でLint／Typecheck／Build／Unit Testがすべて成功したが、PR #83レビューで追加のEligibility境界修正が必要と判明したため、[AWOP-06-01-R1](./06-task-assignment/tickets/AWOP-06-01-R1-pr83-review-eligibility-boundary.md)を同じGroup Branch上に起票した。R1は局所Validationを確認して`DONE`へ受入済みで、修正後Head `a0cbc77`のPR CI run 595もLint／Typecheck／Build／Unit Testがすべて成功したため、親AWOP-06-01の最終Integration Gateを完了し、親を`DONE`とした。
 
 PR #87のレビュー指摘は[AWOP-06-02-R1](./06-task-assignment/tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md)で修正・受入済みである。修正後Head `ff6a25c`のPR CIはLint／Typecheck／Build／Unit Testがすべて成功し、mainへ`4a436ce`として統合されたため、親AWOP-06-02を`DONE`とした。
