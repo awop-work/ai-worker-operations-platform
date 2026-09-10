@@ -61,7 +61,7 @@
 | 親 | Follow-up | 人日 | 対象PR | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-02-08 | [AWOP-02-08-R1](./tickets/AWOP-02-08-R1-pr3-production-composition.md) | 5 | #3 | DONE |
-| AWOP-02-08 | [AWOP-02-08-R2](./tickets/AWOP-02-08-R2-pr3-ci-web-build-module-resolution.md) | 1 | #3 | BACKLOG |
+| AWOP-02-08 | [AWOP-02-08-R2](./tickets/AWOP-02-08-R2-pr3-ci-web-build-module-resolution.md) | 1 | #3 | IN_PROGRESS |
 
 ## 推奨順
 
