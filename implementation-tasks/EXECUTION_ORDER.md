@@ -32,9 +32,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-07）
+## 進捗スナップショット（2026-09-10）
 
-正式Ticket 478件：`DONE` 284／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 180（TODO 180）／`BLOCKED` 0／`CANCELED` 8。
+正式Ticket 509件：`DONE` 339／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 159（TODO 159）／`BLOCKED` 1／`CANCELED` 8。
+
+### 着手中（2026-09-10）
+
+- `AWOP-05-10`：親`IN_PROGRESS`、`AWOP-05-10-C0`は`DONE`、`AWOP-05-10-C1`は`BLOCKED`（承認済み実機・署名／notarization済み配布物・Control Server Fixture未提供）
 
 ### 停止・親Acceptance待ち
 
@@ -42,6 +46,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-03-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-01` → `AWOP-02-07` 親Acceptance待ち。
 - `AWOP-09-10` → `AWOP-02-07` 親Acceptance待ち。
+- `AWOP-05-10-C1`：`BLOCKED`。承認済み署名・notarization済み配布物、Apple Silicon／macOS 26.x実機、Control Server Fixture、実OS Credential境界の試験前提が未提供。
 - `AWOP-05-08`：C0〜C3、I1-R1〜R3、I1-R5のLocal contract統合を`DONE`。PR #81 High 1由来の`I1-R4`は現行W10のScope外として`CANCELED`（具体的なHost bootstrapは後続正式Ticket）とし、Production Runnerは`DISABLED`／`RELEASE_BLOCKER`を維持する。
 
 
