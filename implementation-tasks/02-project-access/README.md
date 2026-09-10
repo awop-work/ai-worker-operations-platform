@@ -56,12 +56,14 @@
 
 ## PRレビュー追補
 
-親Ticketの標準工数へ二重計上しないPRレビュー修正Follow-upを管理する。#3のHandoffに対するproduction composition／原子的失効の修正は、[AWOP-02-08-R1](./tickets/AWOP-02-08-R1-pr3-production-composition.md)で扱う。
+親Ticketの標準工数へ二重計上しないPRレビュー修正Follow-upを管理する。#3のproduction composition／CI／WAITING連携境界の修正は、Write Scopeを分けたFollow-upで管理する。
 
 | 親 | Follow-up | 人日 | 対象PR | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-02-08 | [AWOP-02-08-R1](./tickets/AWOP-02-08-R1-pr3-production-composition.md) | 5 | #3 | DONE |
 | AWOP-02-08 | [AWOP-02-08-R2](./tickets/AWOP-02-08-R2-pr3-ci-web-build-module-resolution.md) | 1 | #3 | DONE |
+| AWOP-02-08 | [AWOP-02-08-R3](./tickets/AWOP-02-08-R3-pr3-waiting-controller-boundary.md) | 5 | #3 | BLOCKED |
+| AWOP-02-08 | [AWOP-02-08-R4](./tickets/AWOP-02-08-R4-pr3-ci-production-db-gate.md) | 2 | #3 | DONE |
 
 ## 推奨順
 
