@@ -1,6 +1,6 @@
 # AWOP-09-02: Runner Commandの耐久送信と再送
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
@@ -13,9 +13,9 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 
 ## 対象
 
-- [ ] Operation ID、Payload Digest、対象Execution、復元世代を送信前に保存する
-- [ ] 未通知Commandを再送し、Runnerの保存済みResultを再取得する
-- [ ] Git操作の通知喪失時は実状態照合へ切り替える
+- [x] Operation ID、Payload Digest、対象Execution、復元世代を送信前に保存する
+- [x] 未通知Commandを再送し、Runnerの保存済みResultを再取得する
+- [x] Git操作の通知喪失時は実状態照合へ切り替える
 
 ## 対象外
 
@@ -24,15 +24,15 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 
 ## 受け入れ条件
 
-- [ ] 同じIDと同じ内容の再送で副作用が増えない
-- [ ] 同じIDと異なる内容を拒否してAuditへ残す
-- [ ] 古いExecution、Session、復元世代のResultを適用しない
+- [x] 同じIDと同じ内容の再送で副作用が増えない
+- [x] 同じIDと異なる内容を拒否してAuditへ残す
+- [x] 古いExecution、Session、復元世代のResultを適用しない
 
 ## 検証
 
-- [ ] Server再起動前後の再送Test
-- [ ] 重複、逆順、遅延ResultのIntegration Test
-- [ ] Git結果通知喪失のReconcile Test
+- [x] Server再起動前後の再送Test
+- [x] 重複、逆順、遅延ResultのIntegration Test
+- [x] Git結果通知喪失のReconcile Test
 
 ## 実装メモ
 
@@ -42,8 +42,14 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-02-C0](./AWOP-09-02-C0-durable-command-outbox.md) | 4 | AWOP-01-04、AWOP-05-06、AWOP-09-01 | TODO |
-| [AWOP-09-02-C1](./AWOP-09-02-C1-result-replay-stale-guard.md) | 4 | C0、AWOP-05-06 | TODO |
-| [AWOP-09-02-C2](./AWOP-09-02-C2-git-notification-reconcile.md) | 4 | C0、C1 | TODO |
+| [AWOP-09-02-C0](./AWOP-09-02-C0-durable-command-outbox.md) | 4 | AWOP-01-04、AWOP-05-06、AWOP-09-01 | DONE |
+| [AWOP-09-02-C1](./AWOP-09-02-C1-result-replay-stale-guard.md) | 4 | C0、AWOP-05-06 | DONE |
+| [AWOP-09-02-C2](./AWOP-09-02-C2-git-notification-reconcile.md) | 4 | C0、C1 | DONE |
 
 合計12人日。C0→C1→C2の順で進め、Git外部操作の通知喪失は一般Command再送と分離する。
+
+## Coordinator Acceptance（2026-09-11）
+
+C0、C1、C2の正式Ticketがすべて`DONE`であること、各Report／Summary／実差分、Ticket固有の受入条件とValidationを突合した。C0で送信前のOperation ID、Payload Digest、Execution、Session、復元世代を含むdurable Command Outboxと同一ID再送を実装し、C1で保存済みResultの再取得、同一内容のreplay、異なる内容・重複・逆順・古いExecution／Session／復元世代の拒否とAuditを実装した。C2でGit外部操作を一般Command再実行から分離し、実状態一致後だけ元Operation identityを保持した結果通知を現在Sessionから再送し、成功後だけRunner Journalの通知状態をdurable更新する経路を実装した。
+
+各子Ticketの専用Unit／Database Integrationと差分検査に加え、Coordinatorが同一control-plane Group SnapshotでArchitecture、file-size、lint、全TypeScript検査、Test 670件（573成功、Database opt-in等97件skip）を確認し、登録済み環境を値を表示せず取得してNext.js production buildも成功させた。Runner Group Snapshotではtypecheck、全Unit Test 265件、実Transport Session境界を通すC2 Integration Test 1件、`git diff --check`が成功した。既存のfile-size警告1件、lint警告1件、Next.js Edge Runtime警告はerrorではなく、本Group差分の受入を妨げない。
