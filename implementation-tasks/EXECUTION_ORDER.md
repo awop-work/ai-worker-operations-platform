@@ -34,13 +34,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-11）
 
-正式Ticket 518件：`DONE` 356／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 150（TODO 150）／`BLOCKED` 1／`CANCELED` 8。
+正式Ticket 518件：`DONE` 352／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 154（TODO 154）／`BLOCKED` 1／`CANCELED` 8。
 
 ### 着手中（2026-09-11）
 
 - `AWOP-02-08`：親`IN_PROGRESS`。PR #3のR1〜R4は受入済みだが、親の対象／受入条件は未完了。
-- `AWOP-04-01`：親、D0、D1、D2は`DONE`。
 - `AWOP-05-10`：親`IN_PROGRESS`、`AWOP-05-10-C0`は`DONE`、`AWOP-05-10-C1`は`BLOCKED`（承認済み実機・署名／notarization済み配布物・Control Server Fixture未提供）
+- `AWOP-04-01`：親、D0、D1、D2は`DONE`。
 - `AWOP-10-10`：親`IN_PROGRESS`。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 
 ### 停止・親Acceptance待ち
