@@ -20,13 +20,38 @@
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
 | **合計** |  | **130** |  |
 
-## 着手状況（2026-09-10）
+## 着手状況（2026-09-12）
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
-| AWOP-05-10 | IN_PROGRESS | `coordination/awop-05-10` | — |
+| AWOP-05-10 | DONE | `coordination/awop-05-10-fixture` | — |
 | AWOP-05-10-C0 | DONE | `coordination/awop-05-10` | — |
-| AWOP-05-10-C1 | BLOCKED | `coordination/awop-05-10` | — |
+| AWOP-05-10-C1 | DONE | `coordination/awop-05-10-fixture` | — |
+| AWOP-05-10-F6 | DONE | `coordination/awop-05-10-fixture` | — |
+| AWOP-05-10-F7 | DONE | `coordination/awop-05-10-fixture` | — |
+| AWOP-05-10-F8 | DONE | `coordination/awop-05-10-fixture` | — |
+| AWOP-05-10-F9 | DONE | `coordination/awop-05-10-fixture` | — |
+| AWOP-05-10-F10 | DONE | `coordination/awop-05-10-fixture` | — |
+| AWOP-05-10-F11 | DONE | `coordination/awop-05-10-fixture` | — |
+
+### AWOP-05-10-C1 前提整備
+
+| 子ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-05-10-F1 | [C1用ローカルControl Server Fixture](./tickets/AWOP-05-10-F1-control-server-fixture.md) | 1 | C0、05-03、05-04、05-09、B-06 | DONE |
+| AWOP-05-10-F2 | [C1用Credential／child境界Synthetic Fixture](./tickets/AWOP-05-10-F2-credential-boundary-fixture.md) | 1 | 05-03、05-08、C0、B-06 | DONE |
+| AWOP-05-10-F3 | [固定Node.js 24 Runner配布物のローカル生成](./tickets/AWOP-05-10-F3-runner-release-artifact.md) | 1 | C0、B-06 | DONE |
+| AWOP-05-10-F4 | [Runner正式配布物の署名・notarization（初回）](./tickets/AWOP-05-10-F4-runner-signing-notarization.md) | 標準工数外 | F3、F5、B-06、Release操作承認 | CANCELED |
+| AWOP-05-10-F5 | [nested runner-host署名対象の配布Script修正](./tickets/AWOP-05-10-F5-runner-host-signing-fix.md) | 0.5 | C0、F3、F4検出結果、B-06 | DONE |
+| AWOP-05-10-F4-R1 | [Runner正式配布物の署名・notarization再実行](./tickets/AWOP-05-10-F4-R1-runner-signing-notarization-retry.md) | 標準工数外 | F3、F5、B-06、Release操作承認 | DONE |
+| AWOP-05-10-F6 | [C1隔離ローカルRuntime Adapter](./tickets/AWOP-05-10-F6-c1-isolated-runtime-adapter.md) | 1 | C0、F1〜F3、F4-R1、F5、B-06 | DONE |
+| AWOP-05-10-F7 | [C1実時間Runner Lifecycle測定Harness](./tickets/AWOP-05-10-F7-c1-realtime-runner-lifecycle.md) | 2 | 05-05、05-08、05-09、F4-R1、F6 | DONE |
+| AWOP-05-10-F8 | [C1実時間Control Plane OFFLINE測定Harness](./tickets/AWOP-05-10-F8-c1-realtime-control-offline.md) | 1 | 05-05、F1 | DONE |
+| AWOP-05-10-F9 | [C1実macOS Credential境界Probe](./tickets/AWOP-05-10-F9-c1-macos-credential-boundary-probe.md) | 2 | 05-01-P2、05-08、C0、F2、F4-R1、B-06 | DONE |
+| AWOP-05-10-F10 | [C1実macOS Installation Lifecycle Harness](./tickets/AWOP-05-10-F10-c1-macos-installation-lifecycle.md) | 2 | 05-04、05-08、F3、F4-R1、F6、B-06 | DONE |
+| AWOP-05-10-F11 | [C0 Standalone Runner統合補完](./tickets/AWOP-05-10-F11-c0-standalone-runner-integration.md) | 1 | C0、F3、F5、F10 | DONE |
+
+F1／F2／F3／F5／F4-R1／F6〜F10は親の標準工数外の前提整備であり、C1の実macOS Evidenceを代替しない。F4の初回試行はApple検証結果を保持してF4-R1へ置換し、現行の再生成・永続保持済みRunner ZIP SHA-256は`574d8ce94d3590155aedc4557574c40cba5500fa80378573f84c6d79d8489bfe`とする。F6は署名済みRunner配布物の既存entrypointを外部接続なしで駆動し、Path非含有、cleanup、残存process／socket 0を確認してDONE。F7／F8は単一の承認済みmacOS環境でRunnerとControl Planeの実時間境界を分担して測定し、F9は無害sentinelだけを使う署名可能なApp Sandbox Probeで実OS Credential境界、F10は固定ラベルと専用一時領域だけでUser scope install／実LaunchAgent／rollback／uninstall境界を測った。C1はこれらのEvidenceを集約してDONE。Backup復元はAWOP-10-04へ戻し、複数ユーザーE2EはB-08決定期限であって測定自体の必須条件にしない。F11は物理Repository分離後に未統合となったC0配布契約と正式入口文書だけを現行Runnerへ補完する。F4-R1のApple notarization送信は今回の利用者承認範囲に限定し、F5〜F11は追加の外部送信を行わない。
 
 ### AWOP-05-09 PR #86レビュー追補（2026-09-06）
 
