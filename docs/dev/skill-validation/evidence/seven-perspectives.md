@@ -1,3 +1,5 @@
+> 初回の独立エージェント評価の履歴です。記載されたファイル名・Commandは当時の事実を保持しています。現在の評価コードと再検証は[TypeScript移行記録](../typescript-migration.md)を参照してください。
+
 # Outcome
 
 Completed the requested local, review-only assessment. The requested work artifact is `work/REVIEW.md`. It assesses all seven understandability perspectives, distinguishes required corrections from optional structural suggestions, prioritizes the findings, and records concrete source and runtime evidence without a combined quality score.

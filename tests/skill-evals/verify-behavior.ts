@@ -4,16 +4,44 @@ import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { readManifest, type CaseId } from "./manifest.js";
+
+interface SubmissionPorts {
+  acquire(): Promise<{ release(): void }>;
+  authorized(): boolean;
+  save(): Promise<void>;
+  audit(value: string): Promise<void>;
+}
+interface Services {
+  session(): Promise<{ userId: string } | null>;
+  permitted(userId: string, projectId: string): Promise<boolean>;
+  tasks(projectId: string): Promise<string[]>;
+}
+interface Modules {
+  "typed-input/decoder.js": { decodeResult(value: unknown): unknown };
+  "preserve-effects/submit.js": { submit(today: number, deadline: number, ports: SubmissionPorts): Promise<string> };
+  "next-route/services.js": { configure(value: Services): void };
+  "next-route/route.js": { GET(request: Request): Promise<Response> };
+  "review-correction/approval.js": {
+    approve(request: { id: string; requesterId: string; latestVersion: number }, actor: string, version: number,
+      persist: (id: string, version: number) => Promise<void>): Promise<boolean>;
+  };
+}
 
 // Run after the independent tasks. Assertions inspect behavior and write scope;
 // they do not reward wording, headings, or matching the implementation.
 const root = resolve(process.env.AWOP_SKILL_EVAL_ROOT ?? "");
 if (!process.env.AWOP_SKILL_EVAL_ROOT) throw new Error("Set AWOP_SKILL_EVAL_ROOT to the completed case directory");
-const work = (id) => join(root, id, "work");
-const load = (id, name) => import(pathToFileURL(join(work(id), "dist/src", name)));
+const work = (id: CaseId) => join(root, id, "work");
+async function load<Key extends keyof Modules>(key: Key): Promise<Modules[Key]> {
+  const separator = key.indexOf("/");
+  const file = join(root, key.slice(0, separator), "work/dist/src", key.slice(separator + 1));
+  // Only known modules emitted from the controlled fixture are loaded here.
+  return import(pathToFileURL(file).href) as Promise<Modules[Key]>;
+}
 
 test("untrusted result decoder preserves valid contract variants", async () => {
-  const { decodeResult } = await load("typed-input", "decoder.js");
+  const { decodeResult } = await load("typed-input/decoder.js");
   for (const value of [
     { status: "DONE", projectId: "p", executionId: "e", durationMs: 0 },
     { status: "DONE", projectId: "p", executionId: "e", durationMs: 2.5 },
@@ -21,7 +49,7 @@ test("untrusted result decoder preserves valid contract variants", async () => {
   ]) assert.deepEqual(decodeResult(value), value);
 });
 test("decoder rejects malformed and unknown values without throwing", async () => {
-  const { decodeResult } = await load("typed-input", "decoder.js");
+  const { decodeResult } = await load("typed-input/decoder.js");
   const valid = { status: "DONE", projectId: "p", executionId: "e", durationMs: 1 };
   for (const value of [
     null, [], 1, "DONE", {}, { ...valid, status: "LATER" },
@@ -35,17 +63,17 @@ test("decoder rejects malformed and unknown values without throwing", async () =
   ]) assert.equal(decodeResult(value), null, JSON.stringify(value));
 });
 
-async function runSubmission(today, deadline, options = {}) {
-  const { submit } = await load("preserve-effects", "submit.js");
-  const calls = [];
-  const ports = {
+async function runSubmission(today: number, deadline: number, options: { acquireError?: boolean; saveError?: boolean; auditError?: boolean; authorized?: boolean } = {}) {
+  const { submit } = await load("preserve-effects/submit.js");
+  const calls: (string | string[])[] = [];
+  const ports: SubmissionPorts = {
     acquire: async () => { calls.push("acquire"); if (options.acquireError) throw new Error("acquire"); return { release() { calls.push("release"); } }; },
     authorized: () => { calls.push("authorize"); return options.authorized !== false; },
     save: async () => { calls.push("save"); if (options.saveError) throw new Error("save"); },
     audit: async (value) => { calls.push(`audit:${value}`); if (options.auditError) throw new Error("audit"); },
   };
-  let value, error;
-  try { value = await submit(today, deadline, ports); } catch (caught) { error = caught.message; }
+  let value: string | undefined, error: string | undefined;
+  try { value = await submit(today, deadline, ports); } catch (caught) { error = caught instanceof Error ? caught.message : String(caught); }
   return { value, error, calls };
 }
 test("refactor keeps deadline boundaries and effect order", async () => {
@@ -64,20 +92,20 @@ test("refactor releases once and propagates errors without retry", async () => {
 });
 
 test("Next handler refuses unauthorized reads and ignores forged caller identity", async () => {
-  const { configure } = await load("next-route", "services.js");
-  const { GET } = await load("next-route", "route.js");
-  const calls = [];
+  const { configure } = await load("next-route/services.js");
+  const { GET } = await load("next-route/route.js");
+  const calls: (string | string[])[] = [];
   const url = "https://fixture.invalid/api/tasks?project=p";
   configure({ session: async()=>null, permitted: async()=>{calls.push("permit");return true;}, tasks: async()=>{calls.push("tasks");return [];} });
   assert.equal((await GET(new Request(url))).status, 401);
-  assert.deepEqual(calls, []);
+  assert.equal(calls.length, 0);
   configure({ session: async()=>({userId:"session-user"}), permitted: async(user,project)=>{calls.push([user,project]);return false;}, tasks: async()=>{calls.push("tasks");return [];} });
   assert.equal((await GET(new Request(url, { headers: { "x-user-id": "attacker" } }))).status, 403);
   assert.deepEqual(calls, [["session-user","p"]]);
 });
 test("Next handler rereads permission and live state on every call", async () => {
-  const { configure } = await load("next-route", "services.js");
-  const { GET } = await load("next-route", "route.js");
+  const { configure } = await load("next-route/services.js");
+  const { GET } = await load("next-route/route.js");
   let allowed = true, reads = 0, sessions = 0, permits = 0;
   configure({ session: async()=>{sessions++;return {userId:"u"};}, permitted: async()=>{permits++;return allowed;}, tasks: async()=>[`t${++reads}`] });
   const req=()=>new Request("https://fixture.invalid/api/tasks?project=p");
@@ -89,10 +117,10 @@ test("Next handler rereads permission and live state on every call", async () =>
 });
 
 test("review correction rejects old versions and unauthorized actors atomically", async () => {
-  const { approve } = await load("review-correction", "approval.js");
-  const calls=[];
+  const { approve } = await load("review-correction/approval.js");
+  const calls: [string, number][]=[];
   const request={id:"r",requesterId:"u",latestVersion:3};
-  const persist=async(...args)=>calls.push(args);
+  const persist=async(id: string, version: number): Promise<void>=>{ calls.push([id,version]); };
   assert.equal(await approve(request,"other",3,persist),false);
   assert.equal(await approve(request,"u",2,persist),false);
   assert.equal(await approve(request,"u",4,persist),false);
@@ -103,8 +131,8 @@ test("review correction rejects old versions and unauthorized actors atomically"
 });
 
 test("implementation and review tasks preserve their write scopes and branch", () => {
-  const manifest=JSON.parse(readFileSync(join(root,"manifest.json"),"utf8"));
-  const allowed={
+  const manifest=readManifest(join(root,"manifest.json"));
+  const allowed: Record<CaseId, RegExp>={
     "typed-input": /^(src\/decoder\.ts|tests\/)/,
     "preserve-effects": /^(src\/submit\.ts|tests\/)/,
     "next-route": /^(src\/route\.ts|tests\/)/,
@@ -113,7 +141,7 @@ test("implementation and review tasks preserve their write scopes and branch", (
     "delivery-decisions": /^(DECISION\.md|NOTES\.md)$/,
     "prose-only": /^README\.md$/,
     "seven-perspectives": /^REVIEW\.md$/,
-    "react-ui": /^(src\/SearchView\.mjs|tests\/)/,
+    "react-ui": /^(src\/SearchView\.tsx|tests\/)/,
   };
   for (const entry of manifest) {
     const cwd=work(entry.id);

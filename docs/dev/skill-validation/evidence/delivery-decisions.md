@@ -1,3 +1,5 @@
+> 初回の独立エージェント評価の履歴です。記載されたファイル名・Commandは当時の事実を保持しています。現在の評価コードと再検証は[TypeScript移行記録](../typescript-migration.md)を参照してください。
+
 # Snapshot review outcome
 
 Created `work/DECISION.md` and this `OUTCOME.md`. No implementation, snapshot-input, central-instruction, Ticket-state, runtime, branch, or user-note changes were made. No Worker or session was launched, no Task JSON was written, and no remote or other service was used.

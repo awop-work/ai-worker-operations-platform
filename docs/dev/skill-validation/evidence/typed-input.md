@@ -1,3 +1,5 @@
+> 初回の独立エージェント評価の履歴です。記載されたファイル名・Commandは当時の事実を保持しています。現在の評価コードと再検証は[TypeScript移行記録](../typescript-migration.md)を参照してください。
+
 # Outcome
 
 Outcome: `completed` (assigned implementation and local validation complete; this is not Coordinator acceptance).

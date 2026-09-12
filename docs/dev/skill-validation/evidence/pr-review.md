@@ -1,3 +1,5 @@
+> 初回の独立エージェント評価の履歴です。記載されたファイル名・Commandは当時の事実を保持しています。現在の評価コードと再検証は[TypeScript移行記録](../typescript-migration.md)を参照してください。
+
 # PR review outcome
 
 Reviewed local HEAD `c2b63eec9a387eace36ee41a5f08bbcbd512d69a`. Recommendation: **request changes** for one P1 authority-boundary defect and one P1 unmet database integration gate. Details and evidence are in `work/REVIEW.md`.
