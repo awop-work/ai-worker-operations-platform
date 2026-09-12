@@ -1,6 +1,6 @@
 # AWOP-09-02: Runner Commandの耐久送信と再送
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
@@ -45,7 +45,7 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 | [AWOP-09-02-C0](./AWOP-09-02-C0-durable-command-outbox.md) | 4 | AWOP-01-04、AWOP-05-06、AWOP-09-01 | DONE |
 | [AWOP-09-02-C1](./AWOP-09-02-C1-result-replay-stale-guard.md) | 4 | C0、AWOP-05-06 | DONE |
 | [AWOP-09-02-C2](./AWOP-09-02-C2-git-notification-reconcile.md) | 4 | C0、C1 | DONE |
-| [AWOP-09-02-R1](./AWOP-09-02-R1-pr9-authoritative-result-ingress.md) | 4 | C0、C1 | IN_PROGRESS |
+| [AWOP-09-02-R1](./AWOP-09-02-R1-pr9-authoritative-result-ingress.md) | 4 | C0、C1 | DONE |
 | [AWOP-09-02-R2](./AWOP-09-02-R2-pr12-runner-c2-ci-gate.md) | 1 | C2 | DONE |
 
 合計12人日。C0→C1→C2の順で進め、Git外部操作の通知喪失は一般Command再送と分離する。
@@ -59,3 +59,7 @@ C0、C1、C2の正式Ticketがすべて`DONE`であること、各Report／Summa
 ## Coordinator Review再開（2026-09-12）
 
 Control Plane PR #9 Review `5183979130`とRunner PR #12 Review `5183979890`を要件と実差分へ照合した。Control Planeはcaller-supplied current identityに依存しREQ-05-08 8.6の受信時再認可を満たさず、C0／C1 required CIも未接続であるためAWOP-09-02-R1を必須修正とする。Runner実装にはblocking defectを認めず、C2 Integrationをrequired CIへ接続するAWOP-09-02-R2だけを追加する。親は両R Ticketの受入と更新後PR CI確認まで`IN_PROGRESS`とする。
+
+## Coordinator Review Acceptance（2026-09-12）
+
+R1とR2の正式Ticket、Worker Report／Summary、Control Plane PR #9とRunner PR #12の更新後差分・CIを突合した。R1でResult受信ごとのauthoritative current state／最新権限再確認をSerializable transactionへ閉じ、caller-owned current identityを除去した。R2でRunner C2 Integrationをrequired CIへ接続した。Control Plane Head `37ebea125c80d3242d313c58b99572ec4c545924`のCI run `34675146760`とRunner Head `bf11aed`のCI run `34657591085`はいずれも成功し、各required Gateは対象Testを非skipで完走したため、Review修正と親Ticketを受け入れる。

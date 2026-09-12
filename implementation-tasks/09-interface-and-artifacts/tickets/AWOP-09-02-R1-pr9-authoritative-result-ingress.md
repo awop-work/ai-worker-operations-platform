@@ -1,6 +1,6 @@
 # AWOP-09-02-R1: PR #9 authoritative Result ingress修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/05-local-runner.md` 8.6、`requirements/09-interface-and-artifacts.md` 15.1
@@ -29,12 +29,12 @@ Runner Resultを適用するたびにControl Serverのauthoritative current stat
 
 ## 対象
 
-- [ ] Result ingress/application境界がcurrent Execution、Runner Session、Restore GenerationをDBから再取得する
-- [ ] User／Project／Repository／Task／Execution対応とMembership／Permissionを受信時に再確認する
-- [ ] current identityをResult payloadまたはcaller-supplied snapshotから選ばない
-- [ ] authorizationとapplicabilityを同一transaction／snapshotで判定する
-- [ ] session／execution切替、runner／membership／permission失効後のResultを監査可能な拒否結果にする
-- [ ] AWOP-09-02 C0/C1の専用Database Integrationをrequired CIで非skip実行する
+- [x] Result ingress/application境界がcurrent Execution、Runner Session、Restore GenerationをDBから再取得する
+- [x] User／Project／Repository／Task／Execution対応とMembership／Permissionを受信時に再確認する
+- [x] current identityをResult payloadまたはcaller-supplied snapshotから選ばない
+- [x] authorizationとapplicabilityを同一transaction／snapshotで判定する
+- [x] session／execution切替、runner／membership／permission失効後のResultを監査可能な拒否結果にする
+- [x] AWOP-09-02 C0/C1の専用Database Integrationをrequired CIで非skip実行する
 
 ## 対象外
 
@@ -44,11 +44,11 @@ Runner Resultを適用するたびにControl Serverのauthoritative current stat
 
 ## 受け入れ条件
 
-- [ ] Command発行後にDB上のExecutionが切り替わると、callerが旧identityを渡してもResultを適用しない
-- [ ] Runner Session、Restore Generation、Membership／Permissionの失効を受信時再読込で拒否する
-- [ ] Project／Repository／Task／Executionの不一致を拒否する
-- [ ] 同一Operationの正当な保存済みResult replayと異内容Operation拒否を壊さない
-- [ ] required CI Gateが対象Testを1件以上実行し、fail／cancel／skip／todoが0であることを検査する
+- [x] Command発行後にDB上のExecutionが切り替わると、callerが旧identityを渡してもResultを適用しない
+- [x] Runner Session、Restore Generation、Membership／Permissionの失効を受信時再読込で拒否する
+- [x] Project／Repository／Task／Executionの不一致を拒否する
+- [x] 同一Operationの正当な保存済みResult replayと異内容Operation拒否を壊さない
+- [x] required CI Gateが対象Testを1件以上実行し、fail／cancel／skip／todoが0であることを検査する
 
 ## Write Scope
 
@@ -73,3 +73,15 @@ Runner Resultを適用するたびにControl Serverのauthoritative current stat
 - 対象Typecheck／Lint／Build
 - `git diff --check`
 - Repository全体回帰は更新後のControl Plane PR #9 CIを正本とする
+
+## Coordinator Review Follow-up
+
+- Attempt 1の実装をControl Plane PR #9へcommit `2631f07`としてpushした。
+- CI run `34674668085`では通常checkは通過したが、C0/C1必須Database Gateが失敗した。C1のExecution切替fixtureが既存のactive Executionを`RUNNING`のまま新しい`RUNNING` Executionを追加し、DBのactive Execution一意制約`(project_id, task_id)`へ違反している。
+- 実運用上有効な状態遷移として旧Executionを非active状態へ更新してから新Executionを作成し、authoritative再読込が旧Resultを拒否することを維持する。修正後のPR CIでC0/C1 Gateが1件以上、fail／cancel／skip／todoが0であることを確認する。
+
+## Coordinator Acceptance（2026-09-12）
+
+Attempt 1とAttempt 2のReport、Summary、Control Plane PR #9の実差分を突合した。Result ingressと保存済みResult replayは、caller-supplied current identityを受け取らず、Serializable transaction内で最新Execution、Runner Session、Restore Generation、Task／Repository対応、Runner／Binding、Runner OwnerのMembership／PermissionをDBから再取得し、失効・不一致を安全な理由CodeとAuditで拒否する。既存の同一Operation replay、異内容Operation拒否、duplicate／out-of-order判定を維持している。
+
+更新後Head `37ebea125c80d3242d313c58b99572ec4c545924`のControl Plane CI run `34675146760`は成功した。required C0/C1 PostgreSQL Gateは2件を実行して2件成功し、fail／cancelled／skipped／todoはすべて0だった。対象Unit 4件、TypeScript、Lint、Architecture、file-size、`git diff --check`も成功したため、本Ticketを受け入れる。
