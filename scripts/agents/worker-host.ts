@@ -293,7 +293,7 @@ export function buildWorkerTicketPrompt(
     `Execution repository is ${attempt.repository_key ?? "spec"}; the current working directory is its writable worktree.`,
     `Read the formal Ticket at ${formalTicket} and applicable requirements under ${requirementsRoot}. Those control-repository files are read-only to you.`,
     `Read the control Worker rules at ${workerRules}, and read AGENTS.md in the execution repository when it exists.`,
-    `For shared delivery, PR review/correction, or requested maintainability work, use the workflow router at ${workflowRouter}. Resolve its links from that file and load only the applicable workflow; central skills are not discovered from the execution repository automatically.`,
+    `For implementation, code changes, PR review/correction, and delivery, use the workflow router at ${workflowRouter}. Ordinary implementation includes relevant maintainability, TypeScript, and framework guidance; a separate quality-review request is not required. Resolve links from the document containing them and load only applicable workflows; central skills are not discovered from the execution repository automatically.`,
     previous,
     feedback,
     "Recover from the current execution-repository state and existing diff; do not restart completed work blindly.",

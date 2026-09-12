@@ -8,13 +8,15 @@
 | --- | --- |
 | 仕様Repositoryの[AGENTS.md](../../AGENTS.md) | 正本、所有境界、依頼Scope、Task別の読込先 |
 | [.agents/coordination](../../.agents/coordination/README.md) | Coordinator／WorkerのRole、Hostとの受渡し |
-| [共通Workflow](../../.agents/coordination/workflows.md) | Ticket Delivery、PR Review、Correction、依頼された保守性改善 |
+| [共通Workflow](../../.agents/coordination/workflows.md) | Ticket Delivery、PR Review、Correction、通常実装の保守性・TypeScript・Next.js・React判断 |
 | 各Runtime RepositoryのAGENTS.md | そのRepositoryの契約・信頼境界・検証入口 |
 | awop-webのawop-web-ui Skill | Browser UIの状態・操作・API境界 |
 
 Hostは実行先WorktreeをCWDにしながら、仕様Repository内のTicket・適用要件・Workerルール・Workflow入口を明示する。各Workerの自動Skill探索が別Git rootの中央Skillまで届くとは仮定しない。参照Pathは読み取る文書の所在を基準に解決する。
 
 共通の全AGENTS・全Skills・全ReferencesをWorkerへ一括注入しない。個人環境へのSkill Installやリポジトリ間の手作業コピーを必須にしない。
+
+通常実装でも関連する保守性・型・Framework判断を使う。品質評価という明示依頼を条件にせず、全面的な7観点評価と今回の変更箇所の判断を区別する。旧Skillの機能対応と実行Evidenceは[Skill検証記録](skill-validation/2026-09-12.md)を参照する。
 
 ## 正本の分担
 

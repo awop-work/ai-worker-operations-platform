@@ -9,7 +9,7 @@ Hostに割り当てられた一つの正式Ticket attemptを、指定された�
 - Host指定のWorktreeを使い、他者の差分やBranchを上書きしない。Git書込みはこのattemptへ明示された範囲だけに限定し、共有Worktree全体をStage・Commitしない。
 - 調査・修正・安全な局所検証を依頼範囲で続ける。retryでは前回の有効な成果を引き継ぎ、完了済み作業を最初から繰り返さない。
 - 共通の検証方針は[Validation Ownership](../skills/awop-ticket-delivery/references/validation-ownership.md)。実行Commandは実行先の `package.json` に合わせる。必要な否定系・DB・競合確認は省略しない。
-- PRレビュー、指摘修正、保守性改善などを割り当てられた場合は[共通Workflow](workflows.md)から該当Skillを読む。リンクはこの文書の所在を基準に解決し、実行先CWDに中央Skillのコピーがあると仮定しない。
+- 実装・改修・PRレビュー・指摘修正では[共通Workflow](workflows.md)から変更内容に該当するSkillを読む。通常実装でも保守性・型・Framework境界を判断し、無関係な全面評価へ広げない。リンクはこの文書の所在を基準に解決し、実行先CWDに中央Skillのコピーがあると仮定しない。
 
 ## 結果を返す
 

@@ -1,4 +1,4 @@
 interface:
-  display_name: "保守性・可読性の評価と改善"
-  short_description: "依頼された品質評価・Refactorで、読解や変更を難しくする具体的要因を確認する"
-  default_prompt: "$readable-maintainable-code を使い、対象コードの保守性・可読性を評価し、依頼範囲に必要な改善と検証を行ってください。"
+  display_name: "保守性・可読性の高いコード"
+  short_description: "通常の実装・改修・レビューで、変更箇所の理解と保守に必要な判断を支援する"
+  default_prompt: "$readable-maintainable-code を使い、依頼範囲のコードを読みやすく変更しやすい構成で実装・検証してください。"
