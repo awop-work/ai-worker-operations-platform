@@ -12,10 +12,17 @@
     "agents:build": "rm -rf dist/repository-agents && tsc -p tsconfig.agents.json",
     "agents": "npm run agents:build --silent && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
     "test:agents": "npm run agents:build --silent && node --test dist/repository-agents/tests/agents/*.test.js",
-    "check:agents": "npm run agents:build && node --test dist/repository-agents/tests/agents/*.test.js"
+    "check:agents": "npm run agents:build && node --test dist/repository-agents/tests/agents/*.test.js && node dist/repository-agents/scripts/agents/check-instruction-links.js",
+    "skill-evals:build": "tsc -p tsconfig.skill-evals.json",
+    "skill-evals:prepare": "npm run skill-evals:build --silent && node dist/repository-skill-evals/tests/skill-evals/prepare.js",
+    "skill-evals:replay": "npm run skill-evals:build --silent && node dist/repository-skill-evals/tests/skill-evals/replay.js",
+    "test:skill-evals": "npm run skill-evals:build --silent && node --test dist/repository-skill-evals/tests/skill-evals/verify-behavior.js dist/repository-skill-evals/tests/skill-evals/verify-react.js"
   },
   "devDependencies": {
+    "@types/jsdom": "21.1.7",
     "@types/node": "^24.13.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
     "typescript": "^6.0.3"
   }
 }
