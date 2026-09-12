@@ -7,9 +7,17 @@ on:
       - 'package-lock.json'
       - '.nvmrc'
       - 'tsconfig.agents.json'
+      - 'tsconfig.skill-evals.json'
       - 'scripts/agents/**'
       - 'tests/agents/**'
+      - 'tests/skill-evals/**'
+      - 'docs/dev/skill-validation/**'
       - '.agents/coordination/**'
+      - '.agents/skills/**'
+      - 'docs/dev/agent-instructions.md'
+      - 'docs/dev/agent-runtime-isolation.md'
+      - 'implementation-tasks/summaries/README.md'
+      - 'implementation-tasks/summaries/_TEMPLATE.md'
       - 'AGENTS.md'
       - 'README.md'
       - '.github/workflows/agent-tooling.yml'
@@ -20,9 +28,17 @@ on:
       - 'package-lock.json'
       - '.nvmrc'
       - 'tsconfig.agents.json'
+      - 'tsconfig.skill-evals.json'
       - 'scripts/agents/**'
       - 'tests/agents/**'
+      - 'tests/skill-evals/**'
+      - 'docs/dev/skill-validation/**'
       - '.agents/coordination/**'
+      - '.agents/skills/**'
+      - 'docs/dev/agent-instructions.md'
+      - 'docs/dev/agent-runtime-isolation.md'
+      - 'implementation-tasks/summaries/README.md'
+      - 'implementation-tasks/summaries/_TEMPLATE.md'
       - 'AGENTS.md'
       - 'README.md'
       - '.github/workflows/agent-tooling.yml'
@@ -41,6 +57,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:agents
+      - name: Typecheck and build skill evaluation tooling
+        run: npm run skill-evals:build
       - name: Validate coordination state bootstrap
         run: node dist/repository-agents/scripts/agents/coordination.js _validate
       - name: Smoke test user entrypoint

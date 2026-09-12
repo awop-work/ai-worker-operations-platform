@@ -1,61 +1,31 @@
 # Task実行Summary
 
-複数Agentの実行結果と引き継ぎ事項をRepository内で共有する。Summaryは作業記録であり、要件、決定記録、チケットの内容を上書きしない。
+Summaryは実行結果と引継ぎの記録であり、要件・ADR・正式Ticketを上書きしない。Ticket完了はCoordinatorが実差分・AC・検証Evidenceから判断する。
 
-## 保存単位
+## Host経由の実行
 
-保存先は次の形式とする。
+WorkerはHostのstructured output schemaで結果を返し、`summary_ref` を空文字にする。Worker HostがReport artifactを保存し、Coordinatorの `_collect` が永続Summaryを生成して参照先をReportへ埋める。Workerは仕様RepositoryへSummaryを書かない。
+
+生成先は次の形式で、時刻はUTCとする。
 
 ```text
-implementation-tasks/summaries/<AWOP-ID>/<YYYYMMDDTHHMMSSZ>-<agent-id>.md
+implementation-tasks/summaries/<AWOP-ID>/<YYYYMMDDTHHMMSSZ>-<worker-id>-attempt-<NN>.md
 ```
 
-- 時刻はUTCを使う。
-- `agent-id`にはAgentのTask名など、同じ実行内で一意な識別子を使う。
-- 一つのAgent実行につき一つのファイルを作る。
-- 同じTaskを複数Agentが担当しても、同じSummaryを共同編集しない。
-- 引き渡し後のSummaryは原則変更しない。訂正や追加結果は新しい時刻のSummaryへ記録し、訂正対象を参照する。
+形式の正本は [coordination.ts](../../scripts/agents/coordination.ts) の `materializeTaskSummary()`。Worker、Attempt、Outcome、Execution Repository、更新時刻、実行結果、変更Path、検証、Findings、Follow-upを記録する。
 
-中央のSummary一覧は置かない。各Agentが別ファイルを作ることで、並行編集時の競合を避ける。
+Outcomeは[Coordinationの定義](../../.agents/coordination/README.md#reportとattempt)に従う。Workerのcompleted／partial／blockedに加え、Hostのexec_errorも引継ぎ対象となる。いずれも正式Ticketの状態と同一視しない。
 
-## 作成する時点
+## 手動の引継ぎ
 
-- 担当範囲を完了してCoordinatorへ渡すとき
-- 一部だけ完了し、別Agentへ引き継ぐとき
-- Blockerにより作業を止めるとき
-- 先に共有しないと他Taskの設計または実装へ影響するとき
+Hostを使わない調査・レビュー等で長期記録が必要な場合は、担当者が[_TEMPLATE.md](./_TEMPLATE.md)を使う。これは手動記録用であり、Hostの出力schemaではない。実際のAWOP IDがない局所作業に擬似Ticketを作らない。
 
-状態は次のいずれかを使う。
+一つの実行記録を複数人で共同編集しない。引渡し後の訂正は新しい時刻のSummaryから元記録を参照する。過去の形式のSummaryを一括書換えしない。
 
-| 状態 | 意味 |
-| --- | --- |
-| `completed` | 担当した範囲と検証を完了した |
-| `partial` | 有効な成果があるが、担当範囲に未完了が残る |
-| `blocked` | Agentだけでは解消できないBlockerがある |
+## 記載と確認
 
-`completed`はAgentの担当範囲に対する状態であり、親チケットの`DONE`を意味しない。
+変更PathはExecution Repository相対にする。別RepositoryのEvidenceはRepository名、Commit／PR、対象Pathを識別できる形にする。Findingsには事実・仮定・未確認・Riskを区別し、Follow-upには必要Scopeと次のActionを書く。
 
-## 記載規則
+検証は実行Command、pass／fail／skip／未実行と理由を要約する。Raw Log、完全Diff、Credential、Token、秘密環境値、接続URL、ローカル絶対Pathを転載しない。
 
-[`_TEMPLATE.md`](./_TEMPLATE.md)を使い、次を区別して記録する。
-
-- 実際に得られた結果
-- 変更したRepository相対Path
-- 実行した検証Commandと成否
-- 確定事項、作業上の仮定、未確認事項
-- BlockerとRisk
-- 次の担当が行う具体的なAction
-- Commit、Test、ADRなどのEvidence
-
-Command出力は結果を判断できる要約だけを記載する。Secret、Credential、Token、`.env*`の値、Raw Log、完全なDiff、ローカル絶対Pathは記載しない。
-
-## Coordinatorの確認
-
-CoordinatorはSummaryだけで完了判定を行わず、差分、受け入れ条件、検証結果を確認する。複数のSummaryがある場合はすべて確認し、採用しなかった案や未解消事項も完了判定へ反映する。
-
-確認には次のような検索を使える。
-
-```sh
-rg --files implementation-tasks/summaries/AWOP-01-01
-rg -n '状態: `(partial|blocked)`' implementation-tasks/summaries
-```
+Coordinatorは対象Ticketの最新記録と、その前提・未解決事項に関係する過去記録を確認する。無関係な全Summaryの読込を毎回要求しない。
