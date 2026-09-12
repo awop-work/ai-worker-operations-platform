@@ -32,7 +32,6 @@
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
 | AWOP-03-06 | DONE | `coordination/awop-03-06-03-07-04-02` | — |
-| AWOP-03-07 | IN_PROGRESS | `coordination/awop-03-06-03-07-04-02` | worker-2 |
 
 ## PRレビュー追補
 
