@@ -134,6 +134,8 @@ npm run agents -- _dispatch <ticket.md> [none|local-test-db]
 
 未コミット差分があることだけではDispatchを停止しない。Dispatch時点の既存dirty pathを実行対象の基準として記録し、追加で発生した差分だけを正式TicketのWrite ScopeとReportで確認する。競合、未解決の変更所有者、unmerged path、Branch／Base不一致は従来どおり停止条件とする。
 
+Agent Sessionは特定のGroup Branchへ固定されない。全Workerが`IDLE`で、仕様Repositoryと対象Runtime Worktreeに未解決の差分がなく、切替先Branch／Headを確認できる場合は、Sessionを停止せず両Worktreeを同名Branchへ切り替えて次のDispatchを続行する。Active attemptがある、dirty pathの所有者が不明、またはBranch／Headが一致しない場合は切り替えない。
+
 共有Runtimeの固定Worker Hostから同一Repositoryのlinked WorktreeへDispatchするときは、Repository identityをGit common directoryで照合し、HostのRepository Rootと実行WorktreeのPathを別々に固定する。Pathが異なることだけを`repository root mismatch`やAgent Session再起動の理由にしない。異なるGit common directory、Branch／HEAD不一致、Worktree外Pathは従来どおり拒否する。
 
 Task JSONを作らない。Runtimeに保存するrouting metadataは次だけとする。

@@ -1,6 +1,6 @@
 # AWOP-09-02: Runner Commandの耐久送信と再送
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
@@ -48,8 +48,9 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 | [AWOP-09-02-R1](./AWOP-09-02-R1-pr9-authoritative-result-ingress.md) | 4 | C0、C1 | DONE |
 | [AWOP-09-02-R2](./AWOP-09-02-R2-pr12-runner-c2-ci-gate.md) | 1 | C2 | DONE |
 | [AWOP-09-02-R3](./AWOP-09-02-R3-pr9-current-claim-execution.md) | 3 | C0、C1、R1 | DONE |
+| [AWOP-09-02-R4](./AWOP-09-02-R4-pr9-terminal-execution-fallback.md) | 3 | C0、C1、R1、R3 | IN_PROGRESS |
 
-合計12人日。C0→C1→C2の順で進め、Git外部操作の通知喪失は一般Command再送と分離する。
+原計画12人日、Review追補11人日の合計23人日。C0→C1→C2、R1／R2→R3→R4の順で進め、Git外部操作の通知喪失は一般Command再送と分離する。
 
 ## Coordinator Acceptance（2026-09-11）
 
@@ -72,3 +73,7 @@ Control Plane PR #9 Head `37ebea125c80d3242d313c58b99572ec4c545924`の再レビ�
 ## Coordinator Review再受入（2026-09-12、Review `5185508409`）
 
 R3のWorker Report／Summary、実差分、局所PostgreSQL Integrationと更新後PR CIを突合した。有効Claimを先に特定して同じClaimのactive Executionをcurrentとすることで、Claimをまたぐ`attemptNumber`比較を除去した。Control Plane Head `08db03b32ba475d5d3ccdd3b009ae3a310624a27`のCI run `34682357247`はAWOP-09-02 C0/C1必須Database Gateを含む全工程に成功したため、R3と親Ticketを再受入する。Runner PR #12の判定とR2受入に変更はない。
+
+## Coordinator Review再開（2026-09-12、Review `5185984428`）
+
+Control Plane PR #9 Head `08db03b32ba475d5d3ccdd3b009ae3a310624a27`の再レビューを要件、Execution Schema、R3実装へ照合した。現在Claimへの限定は適切だが、終端statusを検索前に除外するため、同一Claimの最新Executionが`FAILED`／`INVALIDATED`になると過去の`WAITING` Executionをcurrentとして再選択できる。REQ-03-05 5.1、REQ-05-08 8.4／8.6、親／C1のstale Result ACに反するため、AWOP-09-02-R4を必須修正とし、更新後PR CI確認まで親を`IN_PROGRESS`に戻す。
