@@ -8,8 +8,8 @@
 
 ## 管理成果物
 
-- [A-01〜A-24 実装対応表](./A-DECISION-MAPPING.md)
-- [B-01〜B-08 決定管理簿](./open-decisions.md)
+- [A-01〜A-25 実装対応表](./A-DECISION-MAPPING.md)
+- [B-01〜B-09 決定管理簿](./open-decisions.md)
 - [P0要件TraceabilityとAWOP-13-08再見積もり](./TRACEABILITY.md)
 
 次の検査はNode.js標準機能だけを使い、決定ID、必須欄、Ticket参照、安定要件ID、AC Coverage、依存循環、P0工数の正規化、正本との対応を確認する。
@@ -31,6 +31,14 @@ npm run check:decisions
 | AWOP-13-07 | [検証、監査、容量、復旧、保持条件の決定](./tickets/AWOP-13-07-quality-decisions.md) | 4 | AWOP-13-02 |
 | AWOP-13-08 | [安定要件ID、追跡表、再見積もり](./tickets/AWOP-13-08-traceability-reestimate.md) | 3 | AWOP-13-01〜AWOP-13-07 |
 | **合計** |  | **30** |  |
+
+## Decision追補
+
+次のTicketは標準工数へ二重計上しない後続Decision追補である。
+
+| ID | チケット | 人日 | 主な依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-13-20 | [Project単位のRepository排他所属とControl Server負荷境界](./tickets/AWOP-13-20-project-repository-load-boundaries.md) | 3 | A-11、A-12、A-15、AWOP-02-02、AWOP-02-07、AWOP-06-05、AWOP-13-07 | DONE |
 
 ## 推奨順
 

@@ -18,6 +18,14 @@
 | AWOP-06-08 | [再開優先と新Execution](./tickets/AWOP-06-08.md) | 3 | AWOP-06-06、AWOP-06-07 |
 | **合計** |  | **45** |  |
 
+## Decision追補
+
+AWOP-06-09はA-25／B-09のDecision追補であり、下表の4人日は領域の標準工数45人日に含めない。
+
+| ID | チケット | 人日 | 主な依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-09 | [Project公平なAdmissionと安全処理予約](./tickets/AWOP-06-09-project-fair-admission.md) | 4 | AWOP-13-20、AWOP-06-05、AWOP-02-07 | BACKLOG |
+
 ## 着手状況（2026-09-10）
 
 | Ticket | 状態 | Group Branch | Worker |

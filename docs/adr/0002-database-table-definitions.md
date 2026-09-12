@@ -18,6 +18,8 @@ Core（Identity／Project／Membership／Repository／Restore Generation）、Co
 3. **VersionはRecord単位、Restore GenerationはGlobal一世代表とする。** Mutable Recordは期待Version一致更新で原子的にVersionを進め、Map／Contractなどの不変Versionは各Ownerが追記する。Restore GenerationはCoreの一つのTableだけを正本とし、Recoveryはその世代に対する照合状態とEvidenceを記録する。
 4. **Operation／Outbox／Journalを分ける。** Serverの`command_outbox`は送信前の耐久Intent、`operation_results`と`execution_events`はServerが受理した結果・通知、Local Operation JournalはLocal Runnerだけの耐久履歴とする。三者を一つのTableへ統合せず、Operation ID、Payload Digest、Schema Version、Sequence、Restore Generationで再送安全性を作る。
 5. **初期MigrationはServer側の安全なMetadataに限定する。** Runnerの認証情報・Local Path・Worktree、Artifact本文、Raw Log、完全Diff、未加工Session、MapのNode／Edge／Analyzer実体、外部Backup／Release情報は初期業務Tableへ保存しない。B-01、B-05、B-07の承認値も、Schema default、保持期間、暗号化、外部Resource、Project設定として固定せず、対応する後続Policyの境界へ反映する。B-08の未承認のRunner timingはSchemaへ入れない。承認済みB-03〜B-07の値を反映しても、不要な秘密値・本文・Runner情報・外部接続情報をSchemaへ追加しない。
+6. **RepositoryのCanonical Identityをサービス全体で一意にする。** `normalized_identifier`はProject内の重複検査だけでなく、ACTIVE Repository間のGlobalな一意性を持つ。Branch、表示名、SSH／HTTPS aliasを別Identityとして扱わず、登録TransactionとDatabaseの一意制約を最終的な競合Fenceとする。競合拒否は他Projectの情報を返さず、無効化済みの履歴は監査のために保持する。
+7. **負荷境界をProject単位とサービス全体で持つ。** Runnable Queueと高負荷Job Queueの上限、予約安全容量、Project公平な候補選択をServer側のPolicyとして扱う。具体的なProduction値はB-09とAWOP-10-08の実測で決め、Schemaの推測値や固定DEFAULTにはしない。
 
 ## 型と共通制約の記法
 
@@ -101,7 +103,7 @@ PKは`(project_id, user_id)`。Indexは`(user_id, status, project_id)`と`(proje
 | --- | --- | --- |
 | `repository_id` | `text!` | PK。 |
 | `project_id` | `text!` | FK→`projects.project_id`。 |
-| `normalized_identifier` | `text!` | Project内で正規化したRepository識別子。 |
+| `normalized_identifier` | `text!` | Branch、表示名、SSH／HTTPS aliasを吸収したサービス全体のCanonical Repository Identity。 |
 | `base_branch` | `text!` | 基準Branch名。 |
 | `current_commit_sha` | `text?` | 登録・同期時点のCommit SHA。 |
 | `status` | `text!` | CHECK `ACTIVE | DISABLED`。削除ではなく状態で扱う。 |
@@ -110,7 +112,7 @@ PKは`(project_id, user_id)`。Indexは`(user_id, status, project_id)`と`(proje
 | `created_at` / `updated_at` | `timestamptz!` | 作成・更新時刻。 |
 | `disabled_at` | `timestamptz?` | 無効化時刻。 |
 
-UQは`(project_id, normalized_identifier)`と`(project_id, repository_id)`。Indexは`(project_id, status, updated_at)`。ServerはClone、Git Credential、Local Path、Worktreeを保存しない。Runner Ownerの実行許可は`repository_runner_bindings`へ分離する。
+`repository_id`はProject内の複合参照を維持し、`normalized_identifier`は`status = ACTIVE`のRepository間でPartial UQとする。無効化済み行は監査履歴として保持し、再登録は新しいActive行で行う。Indexは`(project_id, status, updated_at)`とする。ServerはClone、Git Credential、Local Path、Worktreeを保存しない。Runner Ownerの実行許可は`repository_runner_bindings`へ分離する。登録競争はCanonicalize、移動前安全条件、監査記録、Project Adminの認可を一つのServer Transactionで検査し、DBのGlobal Partial UQで最終的に直列化する。
 
 #### `restore_generations`
 
@@ -386,7 +388,7 @@ PKは`(project_id, task_id, depends_on_task_id)`、自己依存をCHECKで拒否
 | `version` | `integer!` | `DEFAULT 0`、`>= 0`。Queue行のFence。 |
 | `restore_generation` | `bigint!` | FK→`restore_generations.generation`。旧世代Queueを無効化する。 |
 
-UQは`(project_id, queue_sequence)`。`status = QUEUED`のTaskはPartial UQで一件にし、Indexは`(project_id, status, eligible_at, queue_sequence)`とする。Queue順、依存、Conflict、Runner枠の再確認とClaim成立を同じ受領Transactionで行う。
+UQは`(project_id, queue_sequence)`。`status = QUEUED`のTaskはPartial UQで一件にし、Indexは`(project_id, status, eligible_at, queue_sequence)`とする。Queue sequenceとFIFOはProject内の順序とし、サービス全体のSchedulerはProject公平に候補を選ぶ。Project単位とサービス全体のRunnable／高負荷Job上限、予約安全容量、安定した拒否理由Code、再試行可能時刻はRuntime Policyで管理し、具体値をSchemaへ固定しない。Queue順、依存、Conflict、Runner枠の再確認とClaim成立を同じ受領Transactionで行う。
 
 #### `claims`
 
@@ -727,6 +729,14 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 3. **Optimistic Version:** `version`を持つMutable Tableは`UPDATE ... WHERE id AND version = expected`相当で更新し、成功時だけ`version + 1`とAuditを同一Transactionで確定する。Stale Version、異なるProject、失効Membership、旧Executionからの更新は0件更新として拒否する。
 4. **Append-only Record:** Contract Version、Approval、Conversation、Decision、Execution Event、Evidence、Auditは既存行を上書きしない。修正・再提出・再開は新しいVersion／履歴／Executionを作り、現在のCanonical RecordをTransaction内で指し替える。
 
+### Repository ownershipとAdmission
+
+1. **Service-wide ownership:** Repository登録時はCanonical IdentityをBranch、表示名、SSH／HTTPS aliasから独立して正規化し、ACTIVEな`repositories.normalized_identifier`のGlobal Partial UQをTransactionの最終Fenceとする。同じIdentityの同時登録は一つだけを成功させ、競合した応答、Auditの公開範囲、検索結果から他ProjectのID、名前、Member、Task、登録者を推測できないようにする。
+2. **Safe move:** RepositoryのProject移動は直接再割当を行わない。対象Projectの実行中Task、Claim、Lease、Change Reservation、Runner Binding、未確認の外部Git操作を解消し、監査可能なunregisterをCommitしてから新Projectへのregisterを行う。途中失敗で旧所有と新所有の両方をActiveにしない。
+3. **Project-local workflow:** Conflict、依存、FIFO、Change Reservationの意味比較は同じProject内に限定する。異なるProjectのTask、Repository、Data Model、Queueは比較・探索せず、別Canonical IdentityのForkは同じProjectまたは別Projectへ独立したRepositoryとして所属でき、同じProjectに属する場合だけRepository横断の対象に含める。
+4. **Bounded admission:** Runnable Queueと高負荷Job Queueの投入、受領、Claim、Lease、ReservationはProject単位とサービス全体の上限を同じTransactionで検査し、超過時に部分状態をCommitしない。拒否は安定した理由Codeと再試行可能時刻を返す。Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は予約容量または分離Queueで高負荷処理より先に受理する。
+5. **Fair selection:** Service-wide SchedulerはProjectごとの候補を公平に選び、一つのProjectの高負荷が別Projectを飢餓状態にしない。Project内のFIFO、依存、Conflict、Change Reservationは既存のWorkflow Transactionで維持する。Productionの上限、同時実行数、予約容量、待機・再試行値はB-09を承認するまで固定しない。
+
 ### Contract、Plan、Task、Execution
 
 1. Contract RootとRequestは同一Projectの複合FKで結び、Contract VersionはRoot内の単調な`version_number`を持つ。RequesterのApprovalは特定の`contract_version_id`へだけ付与され、Approval InsertとRequestの`APPROVED`遷移を同じTransactionで行う。別VersionのApprovalを流用しない。
@@ -762,6 +772,7 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 4. **存在漏洩防止:** Cross-Project FK違反、認可拒否、旧Generation、未承認Artifact、存在しないOperationのエラーは、対象が別Projectに存在するかを区別して返さない。Serverの検索、UQ違反、Audit詳細、API statusを同じ規則で検査する。
 5. **Actorと公開範囲:** System／Runner／Provider起点のActorは安全な識別子と`actor_kind`へ限定する。UserのMembershipが失効した後のCommand、Artifact Share、Gate Decision、Cancel Reviewを受け付けない。公開状態を変更したActor、対象、Generation、Operation、DigestをAuditへ残す。
 6. **Runner配布のRelease metadata:** B-06の正式配布入口、対応環境、Version付きZIP、checksum、署名・notarization確認、install・更新・uninstallの手順は要件とRunbookで管理し、初期業務TableへPrivate Key、配布物本文、Download用Secret、Local Pathを保存しない。実署名、notarization、Upload、Keychain、LaunchAgent操作は後続Ticketの明示承認とEvidenceを必要とする。
+7. **Repository registration errors:** Canonical Identityの重複、別Projectへの直接再割当、移動前安全条件の未充足は同じ安全な拒否形式で扱い、既存所有ProjectのMetadata、Member、Task、登録者を返さない。登録成功、unregister、再登録のAuditはProject scopeを越える秘密やRaw Dataを含めず、監査に必要な安全な理由Codeだけを記録する。
 
 ## Negative test policy
 
@@ -771,10 +782,12 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 | --- | --- | --- |
 | Project scope | Project AのParentにProject BのChildを挿入、IDだけを指定、他ProjectのIDを検索 | Core、Contract、Task、Execution、Artifact、Map、Auditの複合FK／認可 |
 | Identity／Version | 同じGitHub numeric IDのUser二重作成、負のIdentity／Version／Generation、Stale Version更新、失効Membershipの更新 | `users`、各`version`、`restore_generations`、Membership認可 |
+| Repository ownership | 同じCanonical IdentityのProject横断登録、Branch／表示名／SSH／HTTPS aliasによる回避、登録競争の他Project情報漏洩、Task／Claim／Lease／Reservation／Binding／未確認Git操作を残した直接移動 | `repositories`のGlobal Partial UQ、登録Transaction、unregister／register安全Gate、Audit／Error境界 |
 | Restore fence | 旧GenerationのSession、Execution、Lease、Command、Result、Event、Checkpoint、Artifact、Evidence更新、旧Current Markerの二重化 | 全Envelope、Recovery境界 |
 | Request／Contract | Requester以外のApproval、Approval対象と異なるContract Version、Immutable Contract／Conversation／Approval／DecisionのUpdate／Delete | Request、Conversation、Contract、Approval、Gate |
 | Scope containment | Task rangeがPlan外、Plan rangeが承認Contract外、別Repository／別ProjectのTask Repository、Cycle Dependency | Plan、Task、`task_repositories`、`task_dependencies` |
 | Queue／Group | Queueの二重Active、Queue順を無視した受領、Group Assignmentの一部だけ作成、Groupの一部だけClaim／Lease／Reservation／Outbox | Queue、Group、Claim、Lease、Reservation、Outboxの受領Transaction |
+| Admission／fairness | Projectまたはサービス全体のQueue／Job上限超過、上限時の部分Commit、不安定な拒否理由、Heartbeat／Cancel／Result受領の高負荷処理による飢餓、Project公平性の欠落 | Queue Admission、予約容量、Scheduler、Reason／Retry metadata、Result／Report境界 |
 | Claim／Lease／Execution | 同一Taskの有効Claim／Execution二重化、Runnerの重いExecution二重化、Claimなし／Leaseなし／Runner BindingなしのCommand、WAITING中Lease再利用、旧ExecutionのResume | Claim、Lease、Execution、Runner Session、Task |
 | Reservation | 同一Project／Repositoryの重なるREAD／WRITE範囲、異なるProjectの同名範囲、Cancel Review中の早すぎる解放 | Change Reservationのロック付き重複判定 |
 | Gate／Cancel | Gate選択肢外、別UserのDecision、Open Gate二重化、Cancel Reviewの二重判断、Remote未確認のCANCELED確定 | Human Gate／Decision、Cancel Review、Task |
@@ -787,9 +800,9 @@ UQは`(project_id, sequence)`、Indexは`(project_id, subject_kind, subject_id, 
 
 Testは、同時実行（同一Task受領、Group受領、Reservation重複、Current Generation切替）と再起動・通信断（Outbox送信前後、Result重複／逆順、Runner再接続）を含める。Timing値はTestの設定で与えるだけで、SchemaのDEFAULT／CHECKへ固定しない。
 
-## B-01〜B-08の扱い
+## B-01〜B-09の扱い
 
-`requirements/13-decisions.md`および`implementation-tasks/13-decisions/open-decisions.md`で、B-01〜B-07はAPPROVED、B-08はOPENである。本ADRでは、承認済みB-03〜B-07の値を初期業務Tableの不要なColumnやSchema Defaultへ変換せず、対応する後続実装のPolicy境界へ反映する。B-08の未承認値や、B-07の外部Resource操作をDefault、CHECK、Retention、Encryption、外部接続、Runner timingへ変換しない。
+`requirements/13-decisions.md`および`implementation-tasks/13-decisions/open-decisions.md`で、B-01〜B-07はAPPROVED、B-08とB-09はOPENである。本ADRでは、承認済みB-03〜B-07の値を初期業務Tableの不要なColumnやSchema Defaultへ変換せず、対応する後続実装のPolicy境界へ反映する。B-08の未承認値、B-09の負荷上限・同時実行数・予約容量・待機／再試行値、またはB-07の外部Resource操作をDefault、CHECK、Retention、Encryption、外部接続、Runner timingへ変換しない。
 
 | Decision | 状態 | 本ADRでの扱い |
 | --- | --- | --- |
@@ -801,17 +814,18 @@ Testは、同時実行（同一Task受領、Group受領、Reservation重複、Cu
 | B-06 Runner distribution／Signing | APPROVED | Runner identity／Binding／Session Metadataだけを初期Schemaへ持つ。正式入口、Apple Silicon／macOS 26.x、Version付きZIP、固定VersionのNode.js 24 runtime、checksum、Developer ID署名、Apple notarization成功、User scope lifecycle、LaunchAgent、Pairing、安全停止は後続PolicyとRunbookへ反映する。Private Key、配布物本文、外部Upload情報は保存しない。 |
 | B-07 VPS／Domain／External Backup | APPROVED | KAGOYA CLOUD VPS Ubuntu Server 24.04 LTSの2 GB初期構成、Porkbunの`awop.app`登録条件、Amazon S3 Standard東京（`ap-northeast-1`）のBackup境界を後続Policyへ渡す。`restore_generations`で世代Fenceだけを持ち、VPS、Domain、S3 Bucket、IAM、Credential、契約・支払情報などの外部Resource実体は作らない。B-07承認とは別に、契約、Resource作成、Upload、外部設定変更へ対象・Data・費用・副作用の明示承認を要する。 |
 | B-08 Heartbeat／Offline／Lease／Stop timing | OPEN | Timestamp、Runtime検証済み`expires_at`、状態だけ。秒数、Retry、猶予、Lease期限のDEFAULTは持たない。 |
+| B-09 Project／Service admission、Reservation、Fairness、Production capacity | OPEN | Project単位とサービス全体のBounded Queue／Job、予約安全容量、Reason／Retry metadata、Project公平Schedulerの契約だけを持つ。具体的な上限、同時実行数、待機・再試行値、合否閾値はAWOP-10-08の2 GB／4 GB実測後に承認し、SchemaのDEFAULT／CHECKへ入れない。 |
 
-B-01〜B-08のDecisionが承認された後にSchemaへ影響する場合は、対応Ticket、Migration、Negative Test、ADR更新を同じ変更範囲で行う。Decision LedgerをSummaryだけで上書きしない。
+B-01〜B-09のDecisionが承認された後にSchemaへ影響する場合は、対応Ticket、Migration、Negative Test、ADR更新を同じ変更範囲で行う。Decision LedgerをSummaryだけで上書きしない。
 
 ## 初期Migrationの実装順と外部制約
 
 このTaskでは`prisma/schema.prisma`、Migration、Package、Test、Ticket、READMEを変更しない。次の順序を、後続の実装TaskとCoordinatorの統合順の基準とする。
 
 1. **Baseline／Generation:** PostgreSQL datasourceのBaselineを確認し、`users`、`projects`、`restore_generations`を作る。Generation 0 Seed、Current Marker、非負CHECKを同じMigrationで定義する。
-2. **Core Access:** `memberships`、`repositories`、`runners`、`runner_bindings`、`repository_runner_bindings`、`runner_sessions`を複合FK／Global FKの境界どおりに作る。Project作成・Creator Membership・Auditは一つのDomain Transactionで扱う。
+2. **Core Access:** `memberships`、`repositories`、`runners`、`runner_bindings`、`repository_runner_bindings`、`runner_sessions`を複合FK／Global FKの境界どおりに作る。RepositoryのCanonical IdentityはACTIVE行のGlobal Partial UQと登録／unregister安全Gateを含める。Project作成・Creator Membership・Auditは一つのDomain Transactionで扱う。
 3. **Request／Contract:** `requests`、Conversation、Contract Root／Version、Repository refs、Approvalを作る。Immutable／Approval対象の制約とRequester-only認可を先にTestする。
-4. **Plan／Workflow:** Plan、Group、Task、Dependency、Queue、Claim、Lease、Execution、Reservation、Gate、Blocker、Cancel Reviewを依存順に作る。受領TransactionとWAITING／ResumeのFenceを先にTestする。
+4. **Plan／Workflow:** Plan、Group、Task、Dependency、Queue、Claim、Lease、Execution、Reservation、Gate、Blocker、Cancel Reviewを依存順に作る。Queue／JobのProject・サービス全体Admissionと安全処理の予約容量、Project公平SchedulerはRuntime Policyとして接続し、具体的なProduction値をSchemaへ固定しない。受領TransactionとWAITING／ResumeのFenceを先にTestする。
 5. **Server boundary:** Command Outbox、Result、Execution Event、Checkpoint Metadata、Map Header、Artifact Metadata、Evidence、Auditを作る。Operation／Digest／Sequence／GenerationのIntegration Testを追加する。
 6. **Forward-only migration:** 初回導入後も、承認済み既存RecordをHard Delete／広いCascadeで破壊しない。Table追加、状態追加、Index変更はCoordinatorが依存Task、既存Data、Rolloutと照合してから行う。今回のADRはMigration実行を含まない。
 
@@ -828,7 +842,7 @@ DB TransactionはServerの耐久RecordのAtomicityだけを保証する。Runner
 
 ### Validationで確認するもの
 
-- `npm run check:decisions`でB-03〜B-07の承認値・Decision Hash・最新履歴の一致と、B-08がOPENのままであること。B-07の承認は契約、Resource作成、支払情報登録、Credential発行、Backup Data Upload、外部設定変更の実行許可を含まない。B-06の承認も実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を含まない。
+- `npm run check:decisions`でB-03〜B-07の承認値・Decision Hash・最新履歴の一致と、B-08・B-09がOPENのままであること。B-09はAWOP-10-08の2 GB／4 GB実測とProduction判定Gateを参照し、推測値を承認済み値として扱わない。B-07の承認は契約、Resource作成、支払情報登録、Credential発行、Backup Data Upload、外部設定変更の実行許可を含まない。B-06の承認も実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を含まない。
 - 本ADRと受入済みCore／Workflow／Execution・Evidence Summary、requirements 01〜10／13、関連Ticket、`src/shared/contracts.ts`のOperation／Envelope項目が相互に矛盾しないこと。
 - `git diff --check`相当でMarkdownの空白・構文上の異常がないこと。今回のTaskではSchema実装がないため、Prisma Generate／Migration／DB Integration Testは実行対象外とする。
 
@@ -861,7 +875,7 @@ DB TransactionはServerの耐久RecordのAtomicityだけを保証する。Runner
 - `requirements/08-maps.md`: Map Version Header、base Commit、Version 0、Node／Edge詳細の後続化。
 - `requirements/09-interface-and-artifacts.md`: Operation ID／Payload Digest、Command／Result／Event、Artifact／Evidence／Audit、Secret／Raw data境界。
 - `requirements/10-deployment-and-quality.md`: single Controller、Project isolation、Restore Generation、失効とReconcile。
-- `requirements/13-decisions.md`: A decision、B-01〜B-07の承認済み値、B-08のOPEN状態。
+- `requirements/13-decisions.md`: A decision、B-01〜B-07の承認済み値、B-08・B-09のOPEN状態、A-25のRepository ownership／Admission policy。
 - `implementation-tasks/summaries/AWOP-01-04/20260820T235526Z-worker-1.md`: CoreのProject／Repository／Membership／Restore Generation、Composite FK、Version、B項目境界。
 - `implementation-tasks/summaries/AWOP-03-01/20260820T235506Z-worker-2-schema-contract-workflow.md`: Contract／Workflow候補、Approval、Task状態、Claim／Lease／Reservation／Gate規則。
 - `implementation-tasks/summaries/AWOP-05-01/20260821T002353Z-worker-3.md`: Runner／Server metadata、Outbox／Journal、Result／Event／Generation、Artifact／Map／Auditの後続境界。
@@ -877,7 +891,8 @@ Coordinator Reviewでは、次を受入判定の観点として確認する。
 - Claim／Lease／Change Reservation／Execution／Command Outboxの受領TransactionとWAITING／Resumeの不変条件が、Group受領を含めてAtomicか。
 - Operation ID／Payload Digest／Schema Version／Sequence／Generationによる同一再送、異内容再送、旧世代、逆順／Gapの拒否が実装可能か。
 - Request／Conversation／Contract／Approval、Artifact／Evidence／Map／AuditのPublication／Security invariantとNegative Testが受入条件へつながっているか。
-- B-01〜B-07の承認値がSchema default、Retention、Encryption、外部Resource実体、Runner timingへ漏れ込んでいないか、B-08の未承認値が固定されていないか。
+- A-25のCanonical Repository ownership、Project-local workflow、bounded admission、reserved safety capacity、Project fairnessが各Table／Transactionへつながっているか。登録競争と移動拒否で他Project情報を開示しないか。
+- B-01〜B-07の承認値がSchema default、Retention、Encryption、外部Resource実体、Runner timingへ漏れ込んでいないか、B-08・B-09の未承認値が固定されていないか。B-09のProduction判定がAWOP-10-08の2 GB／4 GB実測Evidenceを待っているか。
 
 ## 参考
 

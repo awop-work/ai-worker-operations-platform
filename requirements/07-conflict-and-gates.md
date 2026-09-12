@@ -111,13 +111,15 @@ Supervisorは調査結果からPlanned Impactを作成し、Implementation Task�
 | 物理的な対象と意味上の影響が分離している | 実行可能 |
 | 対象領域が不明 | Exploreで確定するまでImplementation Taskを作成しない |
 
-Repositoryが異なることだけでは実行可能と判定しない。同じ機能、API契約、Data Model、Use Caseを変更するTaskは、Repositoryをまたいで競合または依存関係を判定する。同じ機能、API契約、Data Modelに対して、複数Taskの受け入れ条件を同時に満たせない場合は競合とする。
+同じProject内では、Repositoryが異なることだけで実行可能と判定しない。同じ機能、API契約、Data Model、Use Caseを変更するTaskは、Repositoryをまたいで競合または依存関係を判定する。同じ機能、API契約、Data Modelに対して、複数Taskの受け入れ条件を同時に満たせない場合は競合とする。Project IDは比較のハード境界であり、異なるProjectのTask、Repository、Data Model、QueueをConflict、依存、FIFOの比較対象にしない。別のCanonical Identityを持つForkは同じProjectまたは別Projectへ独立したRepositoryとして所属でき、同じProjectに属する場合だけRepository横断のConflict、依存、FIFO、Change Reservationの意味比較に含める。別Projectに属するForkはProject間の比較対象にしない。
 
 競合Taskは非表示にせず、受領操作をdisabledにする。画面には競合相手、理由、解除条件、必要な操作を表示する。
 
 ### 10.4 FIFOと担当方針
 
 実行順には、Task Contractが承認され、Taskが実行可能なQueueへ入った日時を使う。同じ対象を順番に変更すれば成立する場合は、先にQueueへ入ったTaskを実行可能にし、後続Taskを順番待ちにする。
+
+このFIFOはProject内の規則とする。サービス全体のSchedulerは、各Projectの実行可能候補から公平に選び、全Projectを一つのQueue順で並べない。一つのProjectの高負荷Taskが他Projectの候補や安全処理を長時間占有しないようにする。
 
 権限を持つユーザーは、長期間受領されない先行Taskを保留にして次のTaskへ順番を譲れる。
 
@@ -168,6 +170,12 @@ Conflict EngineはTask Contract、Map、Task Impact、依存関係、Queue、Cla
 通常のFIFO待ち、依存Taskの完了待ち、Runner再接続待ちにはHuman Gateを作成しない。Human Gateの承認後も競合判定をやり直し、Change Reservation、FIFO、未完了の依存関係を無視しない。
 
 判定結果には、競合相手、対象Node、根拠、解除条件、判定者、日時を記録する。同じ入力に対する機械判定は同じ結果を返すことを求める。
+
+### 10.8 Control Serverの負荷境界
+
+Runnable Queueと解析・Map・Artifactなどの高負荷Job Queueは、Project単位とサービス全体の両方に上限を持つ。上限到達時は投入、受領、Claim、Lease、Reservationを一つのTransactionで成立させず、部分状態を残さない。拒否には安定した理由Codeと再試行可能時刻を付ける。
+
+Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は、重いTask、解析、Map、Artifact処理より先に処理できる予約容量または分離Queueへ入れる。受理済みの安全操作を黙って破棄しない。サービス全体の候補選択はProject公平に行い、Project内のFIFO、依存、Conflict、Change Reservationは維持する。
 
 ## 11. 実行中の範囲変更とTask分割 <!-- awop-requirement-id: REQ-07-11 -->
 

@@ -3,9 +3,9 @@
 - 状態：TODO
 - 優先度：P0
 - 見積もり：8人日
-- 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5、[13](../../../requirements/13-decisions.md) B-04
-- 対応AC：AC-10、AC-17、20.1、Release Readiness
-- 依存：AWOP-10-01、AWOP-13-07、B-04 Revision 1
+- 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5、18.6、[12](../../../requirements/12-acceptance-scenarios.md) AC-23、[13](../../../requirements/13-decisions.md) B-04、B-09
+- 対応AC：AC-10、AC-17、AC-23、20.1、Release Readiness
+- 依存：AWOP-10-01、AWOP-13-07、AWOP-13-20、AWOP-02-09、AWOP-06-09、B-04 Revision 1
 
 ## 目的
 
@@ -15,6 +15,8 @@
 
 - [ ] User、Project、Runner、Task、Map、ArtifactのTest Dataを生成する
 - [ ] API、Heartbeat、Queue、DB、Disk、Memoryを計測する
+- [ ] Project単位・サービス全体のRunnable／高負荷Job Queue上限、同時実行、予約安全容量、拒否理由・再試行時刻、Project公平Schedulerを計測する
+- [ ] 高負荷Projectが他Projectを飢餓状態にしないこと、Heartbeat、Cancel、Lease失効、safe stop、Result／Report受領が高負荷処理より先に進むことを計測する
 - [ ] Soak TestとVPS再起動後の整合性確認を行う
 - [ ] Project合計1 GiB、確認済み添付1件25 MiB、構造化Artifact1件1 MiBの保存拒否と自動削除なしを計測する
 - [ ] 完全Diff、Raw Log、Build Artifact、未加工SessionをQuota／Backup対象外として計測範囲から除外する
@@ -31,12 +33,15 @@
 - [ ] 2 GBが不合格なら、B-04のQuotaを変えず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する
 - [ ] 4 GBでも不合格、または同一Instanceを安全に変更できない場合は、B-07を`OPEN`へ戻して再決定する
 - [ ] Runner起動だけで重い解析を始めない
+- [ ] B-09承認前にProductionの上限、同時実行数、予約容量、待機・再試行値を推測で確定しない
+- [ ] 2 GB／必要時4 GBの実測Evidenceから、B-09の合否閾値とProduction判定を記録する
 
 ## 検証
 
 - [ ] Load Test
 - [ ] Soak Test
 - [ ] 再起動とMemory圧迫のTest
+- [ ] Project公平性、Admission上限、予約安全処理、拒否／再試行、部分状態なしのLoad／Soak Test
 - [ ] B-04のQuota境界、拒否、自動削除なし、Backup対象外のLoad／Soak Test
 
 ## 実装メモ
@@ -44,6 +49,8 @@
 容量不足をApplicationの複雑化で隠さず、B-04の固定QuotaとB-07で承認したVPS構成を分けて記録する。2 GBの初期構成はUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円であり、Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。まず実測値をEvidence化する。
 
 Capacity試験ではS3 Standard東京（`ap-northeast-1`）のBackup世代、送信前暗号化、3成功世代保持も測定対象とするが、外部Resource、Account、Credential、Backup Dataの作成・Uploadは行わない。B-07の承認値と実際の契約・Resource操作は分離する。
+
+Project公平性、予約安全容量、サービス／Project上限、拒否理由・再試行時刻のProduction値は、AWOP-10-08-C0／C1の実測とB-09承認の後だけRelease Readinessへ反映する。容量不足を理由に分散化やProject境界を追加せず、2 GB不合格時はB-07に従って4 GBを再検証する。
 
 ## 分割済み子チケット
 
