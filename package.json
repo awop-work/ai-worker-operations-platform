@@ -12,7 +12,7 @@
     "agents:build": "rm -rf dist/repository-agents && tsc -p tsconfig.agents.json",
     "agents": "npm run agents:build --silent && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
     "test:agents": "npm run agents:build --silent && node --test dist/repository-agents/tests/agents/*.test.js",
-    "check:agents": "npm run agents:build && node --test dist/repository-agents/tests/agents/*.test.js"
+    "check:agents": "npm run agents:build && node --test dist/repository-agents/tests/agents/*.test.js && node dist/repository-agents/scripts/agents/check-instruction-links.js"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

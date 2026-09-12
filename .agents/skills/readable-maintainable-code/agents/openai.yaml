@@ -1,4 +1,4 @@
 interface:
-  display_name: "保守性・可読性の高いコード"
-  short_description: "理解容易性の7観点で、フロントエンドとバックエンドの実装・改修・レビューを支援"
-  default_prompt: "$readable-maintainable-code を使い、対象コードの読み手と変更目的に合わせて7つの観点から判断し、保守性・可読性の高い実装にしてください。"
+  display_name: "保守性・可読性の評価と改善"
+  short_description: "依頼された品質評価・Refactorで、読解や変更を難しくする具体的要因を確認する"
+  default_prompt: "$readable-maintainable-code を使い、対象コードの保守性・可読性を評価し、依頼範囲に必要な改善と検証を行ってください。"

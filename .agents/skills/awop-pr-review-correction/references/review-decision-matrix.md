@@ -4,7 +4,7 @@
 
 | 分類 | 必要な根拠 | Coordinatorの扱い |
 | --- | --- | --- |
-| 必須修正 | 要件節、ADR／Decision、正式TicketのAC、またはSecurity／Transaction／Concurrencyの不変条件に対する具体的な不一致 | Canonical AWOP IDのFollow-upへ分離し、元PRのbase／headと非重複Scopeを固定して実装する |
+| 必須修正 | 要件節、ADR／Decision、正式TicketのAC、またはSecurity／Transaction／Concurrencyの不変条件に対する具体的な不一致 | 既存の実行TicketのScope内ならそこで修正し、完了済みScopeや別責務なら正式Follow-upへ分離する。元PRのbase／headと非重複Scopeを固定する |
 | 正式Follow-up | 仕様上は必要だが、元Ticketの対象外、完了済みScope、別PRの責務、または別Gateに属する | 元Ticketを書き換えて黙って広げず、依存と受入Gateを持つ子／追補Ticketを作る |
 | 仕様外／対応不要 | 要件に根拠がない新機能、未要求のOS／Release Evidence、外部操作、または現行Decisionとの矛盾 | コードを変更せず、根拠と必要なら回答方針だけを記録する |
 | 未確定 | 正本同士の矛盾、契約未確定、再現条件不足、または人の判断が必要 | Explore／Human Gateへ返す。推測実装、勝手なDecision、`DONE`化をしない |

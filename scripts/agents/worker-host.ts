@@ -285,6 +285,7 @@ export function buildWorkerTicketPrompt(
     : undefined;
   const formalTicket = join(repositoryRoot, attempt.ticket_path);
   const workerRules = join(repositoryRoot, ".agents", "coordination", "worker.md");
+  const workflowRouter = join(repositoryRoot, ".agents", "coordination", "workflows.md");
   const requirementsRoot = join(repositoryRoot, "requirements");
   return [
     `You are ${workerId}, one of exactly three development Workers coordinated from the AWOP specification repository.`,
@@ -292,6 +293,7 @@ export function buildWorkerTicketPrompt(
     `Execution repository is ${attempt.repository_key ?? "spec"}; the current working directory is its writable worktree.`,
     `Read the formal Ticket at ${formalTicket} and applicable requirements under ${requirementsRoot}. Those control-repository files are read-only to you.`,
     `Read the control Worker rules at ${workerRules}, and read AGENTS.md in the execution repository when it exists.`,
+    `For shared delivery, PR review/correction, or requested maintainability work, use the workflow router at ${workflowRouter}. Resolve its links from that file and load only the applicable workflow; central skills are not discovered from the execution repository automatically.`,
     previous,
     feedback,
     "Recover from the current execution-repository state and existing diff; do not restart completed work blindly.",
