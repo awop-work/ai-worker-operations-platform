@@ -8,6 +8,12 @@
 - 親チケット：AWOP-04-02
 - 依存：AWOP-04-02-D0
 
+## Write Scope
+
+- `src/control-server/workflow/timeout-retry-policy.ts`（Timeout／Retry上限と失敗分類のServer-owned policy）
+- `tests/unit/awop-04-02-D1-timeout-retry-policy.test.ts`
+- `implementation-tasks/summaries/AWOP-04-02-D1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
 ## 目的
 
 TimeoutとRetry上限、Retry可能／再計画必要／安全停止の失敗分類を機械的なPolicyとして定義する。
