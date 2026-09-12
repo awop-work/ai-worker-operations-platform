@@ -36,6 +36,7 @@
 | [AWOP-05-10-R2](./tickets/AWOP-05-10-R2-pr14-launch-agent-ci-gates.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
 | [AWOP-05-10-R3](./tickets/AWOP-05-10-R3-pr11-stop-ci-gates.md) | DONE | `coordination/awop-05-10-fixture` | worker-2 |
 | [AWOP-05-10-R4](./tickets/AWOP-05-10-R4-pr14-current-main-ci-integration.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
+| [AWOP-05-10-R5](./tickets/AWOP-05-10-R5-pr14-bootstrap-outcome-reconciliation.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
 
 ### AWOP-05-10-C1 前提整備
 
