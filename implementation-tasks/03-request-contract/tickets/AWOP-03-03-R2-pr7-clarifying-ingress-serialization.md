@@ -1,6 +1,6 @@
 # AWOP-03-03-R2: PR #7 Clarifying Result ingress・直列化修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/03-request-contract.md` 6.1〜6.2、`requirements/07-conflict-and-gates.md` 10.2
@@ -30,12 +30,12 @@ SupervisorのClarifying Resultを現在Requestの状態とVersionへ結び付け
 
 ## 対象
 
-- [ ] validated `CLARIFYING_PROPOSAL`を`ClarifyingQuestionRepository`へ必ず保存する
-- [ ] Clarifying ingress portをResult受入境界で必須にし、未構成時はfail-closedにする
-- [ ] dispatch時Request versionと受信時current state/versionを照合して遅延Resultを拒否する
-- [ ] Question作成を`CLARIFYING`状態と期待Request versionに限定する
-- [ ] Question作成と`CLARIFYING -> CONTRACT_DRAFT`の未解決判定をCAS、Serializable transaction、または同等の直列化境界で競合安全にする
-- [ ] AWOP-03-03の専用Database／Supervisor Integrationをrequired CIで非skip実行する
+- [x] validated `CLARIFYING_PROPOSAL`を`ClarifyingQuestionRepository`へ必ず保存する
+- [x] Clarifying ingress portをResult受入境界で必須にし、未構成時はfail-closedにする
+- [x] dispatch時Request versionと受信時current state/versionを照合して遅延Resultを拒否する
+- [x] Question作成を`CLARIFYING`状態と期待Request versionに限定する
+- [x] Question作成と`CLARIFYING -> CONTRACT_DRAFT`の未解決判定をCAS、Serializable transaction、または同等の直列化境界で競合安全にする
+- [x] AWOP-03-03の専用Database／Supervisor Integrationをrequired CIで非skip実行する
 
 ## 対象外
 
@@ -45,12 +45,12 @@ SupervisorのClarifying Resultを現在Requestの状態とVersionへ結び付け
 
 ## 受け入れ条件
 
-- [ ] `CLARIFYING_PROPOSAL`受信後にOPEN Questionが保存され、そのRequestのDraft保存が拒否される
-- [ ] 非`CLARIFYING`状態または古いRequest versionからQuestionを作成できない
-- [ ] Question作成とDraft遷移が競合しても、`CONTRACT_DRAFT`とOPEN Questionが同時成立しない
-- [ ] 遅延Clarifying Resultが現在状態やVersionを巻き戻さない
-- [ ] ingress未構成時にClarifying Resultを成功扱いしない
-- [ ] required CI Gateが対象Testを1件以上実行し、fail／cancel／skip／todoが0であることを検査する
+- [x] `CLARIFYING_PROPOSAL`受信後にOPEN Questionが保存され、そのRequestのDraft保存が拒否される
+- [x] 非`CLARIFYING`状態または古いRequest versionからQuestionを作成できない
+- [x] Question作成とDraft遷移が競合しても、`CONTRACT_DRAFT`とOPEN Questionが同時成立しない
+- [x] 遅延Clarifying Resultが現在状態やVersionを巻き戻さない
+- [x] ingress未構成時にClarifying Resultを成功扱いしない
+- [x] required CI Gateが対象Testを1件以上実行し、fail／cancel／skip／todoが0であることを検査する
 
 ## Write Scope
 
@@ -78,3 +78,14 @@ SupervisorのClarifying Resultを現在Requestの状態とVersionへ結び付け
 - `git diff --check`
 - Repository全体回帰は更新後のControl Plane PR #7 CIを正本とする
 
+## 継続Attempt向けCoordinator検証証拠（2026-09-12）
+
+- Control Plane PR #7へcommit `3af94f4b5e78f1e12ff00123cf2cfd44ae5fb6a4`までpush済み。
+- 更新後CI run `34665990541`のrequired `check`は成功した。
+- `Run mandatory AWOP-03-03 D0/D1/R2 database integration gate`は5件を実行し、pass 5、fail 0、cancelled 0、skipped 0、todo 0を確認した。
+
+## Coordinator Acceptance（2026-09-12）
+
+attempt-02〜05のReport、PR #7の実差分、受け入れ条件、更新後CIを突合した。validated `CLARIFYING_PROPOSAL`をserver-owned ingressからOPEN Questionとして保存し、Project、requester、Request state/versionを再検査する。Question作成はRequest rowのCASでversionを進めるため、Contract Draft保存との競合では片側だけが成立する。未構成ingress、非`CLARIFYING`、古いversion、scope不一致はいずれも副作用なく拒否する。
+
+対象Unit 25/25、Prisma validate／generate、Typecheck、ESLint、compiled build、`git diff --check`が成功した。Control Plane PR #7のHead `3af94f4b5e78f1e12ff00123cf2cfd44ae5fb6a4`に対するCI run `34665990541`も成功し、専用PostgreSQL gateは5/5、fail／cancelled／skipped／todo 0だった。
