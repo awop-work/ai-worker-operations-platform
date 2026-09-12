@@ -1,6 +1,6 @@
 # AWOP-09-02: Runner Commandの耐久送信と再送
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 15.1
@@ -47,6 +47,7 @@ Control Server再起動や通信切断があっても、同じ論理操作を一
 | [AWOP-09-02-C2](./AWOP-09-02-C2-git-notification-reconcile.md) | 4 | C0、C1 | DONE |
 | [AWOP-09-02-R1](./AWOP-09-02-R1-pr9-authoritative-result-ingress.md) | 4 | C0、C1 | DONE |
 | [AWOP-09-02-R2](./AWOP-09-02-R2-pr12-runner-c2-ci-gate.md) | 1 | C2 | DONE |
+| [AWOP-09-02-R3](./AWOP-09-02-R3-pr9-current-claim-execution.md) | 3 | C0、C1、R1 | IN_PROGRESS |
 
 合計12人日。C0→C1→C2の順で進め、Git外部操作の通知喪失は一般Command再送と分離する。
 
@@ -63,3 +64,7 @@ Control Plane PR #9 Review `5183979130`とRunner PR #12 Review `5183979890`を�
 ## Coordinator Review Acceptance（2026-09-12）
 
 R1とR2の正式Ticket、Worker Report／Summary、Control Plane PR #9とRunner PR #12の更新後差分・CIを突合した。R1でResult受信ごとのauthoritative current state／最新権限再確認をSerializable transactionへ閉じ、caller-owned current identityを除去した。R2でRunner C2 Integrationをrequired CIへ接続した。Control Plane Head `37ebea125c80d3242d313c58b99572ec4c545924`のCI run `34675146760`とRunner Head `bf11aed`のCI run `34657591085`はいずれも成功し、各required Gateは対象Testを非skipで完走したため、Review修正と親Ticketを受け入れる。
+
+## Coordinator Review再開（2026-09-12、Review `5185508409`）
+
+Control Plane PR #9 Head `37ebea125c80d3242d313c58b99572ec4c545924`の再レビューを要件、Schema、実装へ照合した。Result認可がClaim内だけで一意な`attemptNumber`をTask全体で比較し、過去Claimの完了Executionをcurrentとして選べるため、REQ-03-05 5.1、REQ-05-08 8.6、親／C1のstale Result ACに反する必須修正と判定した。AWOP-09-02-R3で有効Claim／Executionからcurrent identityを選び直し、更新後PR CIを確認するまで親を`IN_PROGRESS`へ戻す。Runner PR #12には追加のblocking defectを認めず、R2の受入を維持する。
