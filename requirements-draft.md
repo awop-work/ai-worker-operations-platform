@@ -12,6 +12,7 @@
 | 文書 | 収録範囲 | 主な図 |
 | --- | --- | --- |
 | [01 サービス概要とシステム境界](./requirements/01-overview.md) | 1〜3章 | [システム構成](./requirements/diagrams/01-overview-01.svg) |
+| [Coordinator／Worker構成](./requirements/coordinator-worker-architecture.md) | AWOP製品の横断的な実行構成 | [Coordinator／Worker構成](./requirements/coordinator-worker-architecture.md) |
 | [02 Project、認証、権限](./requirements/02-project-access.md) | 4章 | [招待からProject参加まで](./requirements/diagrams/02-project-access-01.svg) |
 | [03 用語、Request、Task Contract](./requirements/03-request-contract.md) | 5〜6章 | [RequestからTask作成まで](./requirements/diagrams/03-request-contract-01.svg) |
 | [04 開発Workflow](./requirements/04-workflow.md) | 7章 | [開発フロー](./requirements/diagrams/04-workflow-01.svg) |

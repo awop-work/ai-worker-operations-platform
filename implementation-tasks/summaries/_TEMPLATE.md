@@ -1,55 +1,29 @@
 # AWOP-XX-YY 実行Summary
 
-- Task: `AWOP-XX-YY`
-- Agent / Run: `agent-id` / `run-id`
-- 状態: `completed | partial | blocked`
-- 更新時刻: `YYYY-MM-DDTHH:MM:SSZ`
-- Base Commit: `commit SHA`
-- Result Commit: `commit SHA | 未Commit`
+<!-- Hostを使わない手動記録用。自動実行ではWorkerがこのファイルを埋めず、_collectが生成する。 -->
 
-## 対象と前提
-
-- 担当した範囲:
-- 対象外:
-- 作業上の前提:
+- Worker: `agent-id`
+- Attempt: 手動記録／実行識別子
+- Outcome: `completed | partial | blocked`
+- Execution Repository: `spec | control-plane | web | runner | protocol`
+- Updated At: YYYY-MM-DDTHH:MM:SSZ
 
 ## 実行結果
 
-- 成立した結果を記載する。
+担当Scopeと実際に成立した結果。必要ならBase／Result CommitまたはPRを併記する。
 
-## 変更ファイル
+## 変更Path
 
-- `repository/relative/path`: 変更内容
-- 変更なしの場合は「変更なし」と記載する。
+- Repository相対Path。変更なしなら「なし」。
 
 ## 検証
 
-| Commandまたは確認 | 結果 | 補足 |
-| --- | --- | --- |
-| `command` | 成功、失敗、未実行 | 未実行または失敗の場合は理由を記載 |
+- Command／確認、結果、失敗・skip・未実行の理由。
 
-## 共有事項
+## Findings
 
-### 確定事項
+- 確認した事実、仮定、未確認事項、Riskを区別し、根拠のPath／Commit／PRを記載する。
 
-- 実装と検証で確認できた事実を記載する。
+## Follow-up
 
-### 仮定
-
-- 後から変更できる作業上の仮定を記載する。なければ「なし」。
-
-### 未確認事項
-
-- 検証していない事項を記載する。なければ「なし」。
-
-## BlockerとRisk
-
-- BlockerまたはRiskを記載する。なければ「なし」。
-
-## 次のAction
-
-- 次の担当が行う具体的な作業を記載する。なければ「なし」。
-
-## Evidence
-
-- `repository/relative/path`、Test名、ADR、Commit SHAなどを記載する。
+- 次のAction、必要Scope、前提条件。なければ「なし」。

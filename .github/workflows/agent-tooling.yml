@@ -1,0 +1,71 @@
+name: Agent Tooling
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - 'tsconfig.agents.json'
+      - 'tsconfig.skill-evals.json'
+      - 'scripts/agents/**'
+      - 'tests/agents/**'
+      - 'tests/skill-evals/**'
+      - 'docs/dev/skill-validation/**'
+      - '.agents/coordination/**'
+      - '.agents/skills/**'
+      - 'docs/dev/agent-instructions.md'
+      - 'docs/dev/agent-runtime-isolation.md'
+      - 'implementation-tasks/summaries/README.md'
+      - 'implementation-tasks/summaries/_TEMPLATE.md'
+      - 'AGENTS.md'
+      - 'README.md'
+      - '.github/workflows/agent-tooling.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - 'tsconfig.agents.json'
+      - 'tsconfig.skill-evals.json'
+      - 'scripts/agents/**'
+      - 'tests/agents/**'
+      - 'tests/skill-evals/**'
+      - 'docs/dev/skill-validation/**'
+      - '.agents/coordination/**'
+      - '.agents/skills/**'
+      - 'docs/dev/agent-instructions.md'
+      - 'docs/dev/agent-runtime-isolation.md'
+      - 'implementation-tasks/summaries/README.md'
+      - 'implementation-tasks/summaries/_TEMPLATE.md'
+      - 'AGENTS.md'
+      - 'README.md'
+      - '.github/workflows/agent-tooling.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - run: npm run check:agents
+      - name: Typecheck and build skill evaluation tooling
+        run: npm run skill-evals:build
+      - name: Validate coordination state bootstrap
+        run: node dist/repository-agents/scripts/agents/coordination.js _validate
+      - name: Smoke test user entrypoint
+        run: npm run agents -- --help
+      - name: Ensure specification repository has tooling only
+        run: |
+          node -e 'const p=require("./package.json"); if (p.dependencies && Object.keys(p.dependencies).length) process.exit(1)'
+          test ! -d src
+          test ! -d prisma
+          git diff --check

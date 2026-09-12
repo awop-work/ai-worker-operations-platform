@@ -1,99 +1,29 @@
 # Validation Ownership
 
-このReferenceは、複数の子Ticketを持つAWOP Ticket Groupで、同じRepository全体Validationを各Workerが繰り返さないための責務分離を定義する。
+変更に直接対応する検証はWorker、Repository全体の回帰確認は最終統合Snapshot／PR CIが所有する。このReferenceを共通方針の正本とし、実在するCommand・環境条件は各所有Repositoryの `package.json`、README、CIで確認する。
 
-目的はValidationを省略することではない。**変更に近い局所Validationは各Worker、Repository全体の回帰Validationは統合Snapshot／PR CI**という二段階に分け、同じ重いCommandをD0〜D3などの子Ticket数だけ繰り返さない。
+## Worker
 
-## 原則
+- ACと変更した境界に対応するTest、対象Typecheck／Lint、差分確認を実行する。DB・Migration・Transaction・認可・Concurrencyの必須検証を省略しない。
+- Test失敗はScope内で修正して影響する検証を再実行する。retryで関連内容が変わっていない成功済みの重い検証を無条件に繰り返さない。
+- 全体Lint／Typecheck／Test／Buildを各子Ticketで機械的に繰り返さない。D3という名前だけで全体確認を追加しない。
+- 一般回帰としてTicketに残る全体Commandは、局所確認を実行したうえで統合Gate／PR CIへの委譲をReportへ記録できる。全体Command自体がACであるCI改善・横断Refactor・受入Ticketでは委譲しない。
+- Ticket番号を含む専用npm scriptを増やさず、既存Commandまたは対象を指定する直接実行を使う。共通入口を追加する場合は安定した能力／領域名にする。
 
-- Workerは自分の変更とAcceptance Criteriaに直接対応する最小Validationを実行する。
-- 開発時の局所ValidationにRelease／Staging専用の前提を要求しない。Developer ID署名、notarization、配布物、承認済み実機、Staging環境、Production相当の外部環境は、それ自体が対象TicketのAcceptance CriteriaまたはRelease／Staging Gateである場合に限って要求する。通常のUnit／Integration Testは安全なLocal Fixture、Mock、またはAd-hoc実行物で実行し、Evidenceの適用範囲を開発時確認として明記する。
-- Repository全体のLint、Typecheck、Test、Build一式は通常の子Ticketごとには実行しない。
-- Group Branchへ子成果を統合した最終SnapshotでRepository全体回帰を確認する。
-- PR CIが同じSnapshotに対して全体回帰を網羅する場合は、通常はCIをFull Checkの正本とし、同じFull CheckをCoordinatorがローカルで重複実行しない。
-- Security、Migration、Concurrency、Transaction、DB Integrationなど、Ticket固有の安全性確認は局所Validationとして省略しない。
-- 全体Command自体の正しさが成果物であるCI／Test hardening Ticket、Repository-wide refactor、専用受入Ticketは例外とする。
+依存関係のInstallは初回・lockfile変更・環境不足時に行い、毎attemptの儀式にしない。未実行やskipは成功とは区別し、理由と検証できていない境界を記録する。
 
-## Worker Validation
+## 環境を要する検証
 
-Ticket IDに依存する`npm` script（`build:awop-xx-yy`、`test:awop-xx-yy`等）は追加しない。局所Validationは既存の共通script、または`tsc`、`node --test`、ESLint等の直接Commandで実行する。複数Ticketから継続利用する共通入口が必要な場合だけ、Ticket番号ではなく安定した能力／領域名を使い、独立したWrite ScopeとIntegration Gateで追加する。
+通常の局所検証にRelease／Staging専用条件を持ち込まない。署名・notarization・承認済み実機・外部環境は、それ自体がTicketのACまたは該当Gateである場合に要求する。安全なLocal Fixture／Mockの証拠を本番・Releaseの証拠とは扱わない。
 
-Workerは変更に応じて必要なものだけを選ぶ。
+実DBのACは実DBで確認する。専用の使い捨てTest DBだけを使い、開発・本番DataをResetしない。利用可能なUnit確認は続けられるが、Mock成功で必須DB Evidenceを代替しない。
 
-### TypeScript／通常実装
+## CoordinatorとPR CI
 
-- 変更Moduleに対応するUnit TestまたはIntegration Test
-- 変更Moduleを含む最小の`typecheck:*` target
-- 変更Pathまたは対象targetのLint
-- `git diff --check`
+通常の子Ticketは実差分・Scope・AC・局所Validation・Ticket固有の否定系Evidenceを確認して受け入れる。全体回帰の委譲だけではpartial／blockedにしない。
 
-### Schema／Migration
+PRへ出す最終Snapshotで全体回帰を確認する。同じHeadのCIが必要範囲を網羅すればそれを正本とし、同じ全体検証を重複実行しない。CIが不足するGate、またはPR前に必要な検証だけをローカルで補う。
 
-上記に加えて、Ticket Scopeに応じて次を実行する。
+CIがgreenでも、ACに対応するIntegration TestがskipならそのGateは未検証である。必須Testの実行対象・環境条件・pass／fail／skipを確認する。
 
-- `npm run db:validate`
-- 対象Migrationの構文・forward整合確認
-- Ticketで要求された専用DB Test
-
-Repository全体`npm test`や全Buildは、Schema変更であるという理由だけではWorkerへ要求しない。
-
-### Integration／D3系Ticket
-
-D3という名前だけでRepository全体Full Checkを実行する必要はない。D3 Workerは、そのTicketが所有するDB Integration、API Integration、rollback、実環境境界などを重点的に確認する。Repository全体回帰はGroup統合後に行う。
-
-## Repository-wide Commandの扱い
-
-通常の子Ticketでは次を繰り返さない。
-
-```text
-npm run check
-npm test
-npm run build
-npm run build:web
-全targetをまとめたTypecheck／Build／Test
-```
-
-正式Ticketの`検証`にこれらが古い一般回帰項目として残っている場合でも、全体CommandそのものがそのTicketのAcceptance Criteriaでなければ、Workerは局所的な同等確認を実行して次のようにReportする。
-
-```text
-Repository-wide regression validation deferred to Integration Gate / PR CI.
-Scoped validation for this Ticket passed: <commands>.
-```
-
-このdeferだけで`partial`や`blocked`にしない。
-
-## Coordinator Acceptance
-
-通常の子Ticketを受け入れるときは、次を確認する。
-
-1. 実差分がWrite Scope内
-2. Acceptance Criteriaに直接対応する局所Validationが成功
-3. Ticket固有の否定系、安全性、Migration／DB Evidenceがある
-4. Full Checkのdeferが、その子Ticketの本来の成果を隠していない
-
-Repository全体Full Checkが未実行であることだけを通常の子TicketのDONE Blockerにしない。
-
-## Integration Gate
-
-全子成果をGroup Branchへ統合し、PRへ出すSnapshotが固定されたら、Repository全体回帰を一度だけ確認する。
-
-優先順位は次のとおり。
-
-1. PR CIがLint、Typecheck、Test、Buildを十分に網羅するなら、そのCI結果をFull Checkの正本にする。
-2. PR前にローカルFull Checkが必須な特別な理由がある場合だけ、最終Group Snapshotで一度実行する。
-3. CIが不足するGateだけCoordinatorが追加で実行する。
-
-同じSnapshotで成功済みのFull Checkを、子Ticket受入、Group受入、PR準備の各段階で繰り返さない。Rebase、Conflict解消、追加CommitなどでSnapshotが変わった場合だけ再評価する。
-
-## Full Check失敗時
-
-Repository-wide回帰が失敗した場合、全Workerへ同じFull Checkを再実行させない。
-
-- 失敗Path／Testを所有する子Ticketが特定できる場合、そのTicketへ修正を戻す。
-- 複数子Ticketの統合でだけ発生する場合、明示的なIntegration Follow-upとして扱う。
-- 修正Workerは失敗した対象の局所Validationを実行する。
-- 最終Snapshotが変わった後、Integration Gate／PR CIで全体回帰を再確認する。
-
-## Retry
-
-同一Ticketのretryでは、前attempt以降に関連Pathが変わっていない成功済みValidationを無条件に再実行しない。Coordinator feedbackで修正した境界と、その影響範囲に必要なValidationだけを再実行する。
+失敗は原因を所有するTicketまたはIntegration Follow-upへ戻す。全Workerへ同じ全体Testを再Dispatchしない。修正・Conflict解消・統合でSnapshotが変わったら影響に応じて再評価し、最終HeadのCI結果を確認する。

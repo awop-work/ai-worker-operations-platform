@@ -54,6 +54,17 @@
 | AWOP-02-07 | [AWOP-02-07-R1](./tickets/AWOP-02-07-R1-pr92-authorized-context-dataflow.md) | 2 | D3、PR #92レビュー指摘 |
 | AWOP-02-07 | [AWOP-02-07-R2](./tickets/AWOP-02-07-R2-pr92-current-main-integration.md) | 2 | R1、AWOP-06-03、AWOP-06-04、PR #92再レビュー指摘 |
 
+## PRレビュー追補
+
+親Ticketの標準工数へ二重計上しないPRレビュー修正Follow-upを管理する。#3のproduction composition／CI／WAITING連携境界の修正は、Write Scopeを分けたFollow-upで管理する。
+
+| 親 | Follow-up | 人日 | 対象PR | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-02-08 | [AWOP-02-08-R1](./tickets/AWOP-02-08-R1-pr3-production-composition.md) | 5 | #3 | DONE |
+| AWOP-02-08 | [AWOP-02-08-R2](./tickets/AWOP-02-08-R2-pr3-ci-web-build-module-resolution.md) | 1 | #3 | DONE |
+| AWOP-02-08 | [AWOP-02-08-R3](./tickets/AWOP-02-08-R3-pr3-waiting-controller-boundary.md) | 5 | #3 | DONE |
+| AWOP-02-08 | [AWOP-02-08-R4](./tickets/AWOP-02-08-R4-pr3-ci-production-db-gate.md) | 2 | #3 | DONE |
+
 ## 推奨順
 
 1. AWOP-02-01-D0→D2→D3→D1の順で進め、AWOP-02-02とは並行できる。

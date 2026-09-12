@@ -20,13 +20,12 @@
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
 | **合計** |  | **130** |  |
 
-## 着手状況（2026-09-08）
+## 着手状況（2026-09-10）
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
 | AWOP-05-10 | IN_PROGRESS | `coordination/awop-05-10` | — |
 | AWOP-05-10-C0 | DONE | `coordination/awop-05-10` | — |
-| AWOP-05-10-R1 | DONE | `coordination/awop-05-10` | — |
 | AWOP-05-10-C1 | BLOCKED | `coordination/awop-05-10` | — |
 
 ### AWOP-05-09 PR #86レビュー追補（2026-09-06）
@@ -106,7 +105,7 @@ Repository BindingのServer永続化境界とLocal Git identity境界を分け�
 2. AWOP-05-02の登録経路を受入・統合後、AWOP-05-03をD0→D1→D2→D3で進め、AWOP-05-07とはScopeが重ならない範囲で並行する。
 3. AWOP-05-04とAWOP-05-05を実装し、Runnerの起動とControl Server通信を通す。
 4. AWOP-05-06とAWOP-05-08を閉じてから、AWOP-05-09の切断復旧へ進む。
-5. B-06を確定し、AWOP-05-10-R1で別PCへ渡せる配布Artifactを組み立て、承認済み配布物が揃ってからC1で配布物と実機試験を閉じる。
+5. B-06を確定し、AWOP-05-10で配布物と実機試験を閉じる。
 
 AWOP-05-01で必要な実行制限を確認できなかったmacOS環境では、Implementation TaskとRepository由来Commandを受領不可にする。制限を未検証のまま警告表示だけで通さない。
 

@@ -39,6 +39,7 @@ export interface TicketDefinition extends TicketReservation {
 type TicketExecutionOptions = Readonly<{
   environment_profile?: EnvironmentProfile;
   execution_target?: TaskExecutionTarget;
+  target_write_scope?: readonly string[];
   routing?: unknown;
 }>;
 
@@ -173,14 +174,14 @@ export function ticketToTaskDefinition(
   if (ticket.write_scope.length === 0) {
     throw new Error(`${ticket.id} requires a non-empty Write Scope before dispatch`);
   }
-  const readScope = normalizeScopeList([ticket.path, "requirements", ...ticket.write_scope]);
-  // This in-memory scope is broader than the formal Ticket Write Scope only so
-  // execution-target preflight can tolerate Coordinator status changes and dirty
-  // paths owned by other non-overlapping active Tickets. Report validation still
-  // checks Worker changes against the formal Ticket Write Scope only.
+  const targetWriteScope = normalizeScopeList(
+    options.target_write_scope ?? ticket.write_scope,
+  );
+  const readScope = normalizeScopeList(targetWriteScope);
+  // The formal Ticket remains in the specification repository. Runtime Worker
+  // write scope is translated to paths relative to the selected owner repository.
   const executionWriteScope = normalizeScopeList([
-    ticket.path,
-    ...ticket.write_scope,
+    ...targetWriteScope,
     ...(options.execution_target?.allowed_dirty_paths ?? []),
   ]);
   return validateTaskDefinition({

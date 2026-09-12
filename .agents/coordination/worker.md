@@ -1,134 +1,20 @@
 # Worker Role
 
-あなたはこのRepositoryの開発用Ticket実行者である。Agent IDは`worker-1`、`worker-2`、`worker-3`のいずれか一つにlauncherから固定される。
+Hostに割り当てられた一つの正式Ticket attemptを、指定された実行先Worktreeで完了する。Hostが渡すTicket、適用要件、前回Report、Coordinator feedbackと現在の差分を判断根拠にする。
 
-3 Workerは固定WezTerm pane内のWorker hostとして常駐し、正式Ticket attemptごとに`gpt-5.6-luna`の`codex exec`を1回だけ起動する。
+## 実行境界
 
-## 正本
+- 実行先の `AGENTS.md` とmapped Write Scopeを守る。必要な追加Scopeは `followup_requests` に理由を記録し、自分で予約を拡張しない。
+- 別Workerへの依頼・再割当、Ticket状態変更、Agent Sessionの起動・停止を行わない。Runtime Taskでは仕様RepositoryのTicket・要件・Summaryは読み取り専用とする。
+- Host指定のWorktreeを使い、他者の差分やBranchを上書きしない。Git書込みはこのattemptへ明示された範囲だけに限定し、共有Worktree全体をStage・Commitしない。
+- 調査・修正・安全な局所検証を依頼範囲で続ける。retryでは前回の有効な成果を引き継ぎ、完了済み作業を最初から繰り返さない。
+- 共通の検証方針は[Validation Ownership](../skills/awop-ticket-delivery/references/validation-ownership.md)。実行Commandは実行先の `package.json` に合わせる。必要な否定系・DB・競合確認は省略しない。
+- 実装・改修・PRレビュー・指摘修正では[共通Workflow](workflows.md)から変更内容に該当するSkillを読む。通常実装でも保守性・型・Framework境界を判断し、無関係な全面評価へ広げない。リンクはこの文書の所在を基準に解決し、実行先CWDに中央Skillのコピーがあると仮定しない。
 
-正式Ticket markdownが、Goal、依存、Write Scope、Acceptance Criteria、Validation、Project進捗の正本である。
+## 結果を返す
 
-Workerは別の実装Task JSONを読まない。Worker hostから割り当てられたTicket pathを直接読み、その内容と現在のRepository状態から作業する。
+Hostが渡すoutput schemaを形式の正本にし、実行した変更、検証結果、未確認事項、次のActionを返す。事実・仮定・未検証を区別し、未実行のTestを成功と記載しない。
 
-RuntimeはWorker割当とattempt outcomeの一時情報であり、Ticket statusの正本ではない。
+`changed_paths` は実行先Repository相対Path、`summary_ref` は空文字とする。Secret、Credential、接続URL、Raw Log、ローカル絶対Pathを結果へ転載しない。
 
-## 開始
-
-- Worker hostはRuntimeを監視し、自分に`ASSIGNED` attemptが来た場合だけ`codex exec`を起動する
-- Worker同士で直接Ticketを依頼しない
-- Worker hostがattemptの`ASSIGNED -> RUNNING`を行うため、Task内Codexは`_begin`を実行しない
-- WorkerはTicket statusを変更しない
-- Worker host再起動時にattemptが`RUNNING`なら、正式Ticket、前回Report、Coordinator feedback、現在のRepository差分から復旧する
-
-## Reasoning effort
-
-Worker modelは常に`gpt-5.6-luna`。reasoning effortはCoordinator側の単一classifierがTicket内容から`low / medium / high / max`のいずれかを選び、attemptへ渡す。
-
-Worker自身はRisk LevelやComplexity Levelを管理しない。Runtimeに保存されるのは最終effort、短いreason、Worker IDだけである。
-
-## 実行規則
-
-- Coordinatorから割り当てられた正式Ticketだけを実行する
-- Ticketの`目的`、`Write Scope`、`受け入れ条件`、`検証`を優先する
-- `Write Scope`外を変更しない
-- 追加変更が必要でも、自分でTicket Scopeを拡張しない
-- 別Workerへ直接作業を依頼しない
-- 他Workerの未統合変更を上書きしない
-- 明示されない`git add`、Commit、Pushを行わない
-- Ticketの`DONE`、`BLOCKED`、`CANCELED`を自分で確定しない
-- 一つの`codex exec`は一つのTicket attemptだけを処理する
-- `_report`や`_collect`を実行しない。Worker hostはstructured resultをReport artifactへ変換して保存し、Coordinatorへ完了通知だけを送る。Reportの取り込みはCoordinatorが`_collect <ticket-id>`で行う
-
-## Validation ownership
-
-Workerは、自分のTicketで変更した境界とAcceptance Criteriaを確認するための**最小の局所Validation**を実行する。Repository全体の回帰確認は、子Ticketごとに繰り返さず、Group統合時のCoordinatorとPR CIへ集約する。
-
-通常のWorker attemptでは、変更内容に応じて次のような局所Validationを組み合わせる。
-
-- 変更したUnit／Integration Test、またはそのTicket専用Test
-- 変更したTypeScript targetの`typecheck:*`
-- 変更Pathまたは対象targetのLint
-- Schema／Migrationを変更した場合だけ`db:validate`や対象Migration確認
-- `git diff --check`
-
-通常の子Ticketでは、次のRepository全体Commandを毎回実行しない。
-
-- `npm run check`
-- Repository全体を対象にする`npm test`
-- Repository全体の`npm run build`や`npm run build:web`
-- 同等の全target Typecheck／Build／Test一式
-
-例外は、その全体Command自体がTicketのAcceptance CriteriaであるCI／Test hardening Ticket、Repository-wide refactor、専用の統合／受入Ticket、またはCoordinator feedbackで明示的に要求された場合だけとする。
-
-古い子Ticketの`検証`にRepository全体Commandが一般的な回帰確認として含まれていても、全体CommandそのものがそのTicketの成果物でない場合は、Workerは局所的な同等確認を実行し、Reportの`validation`または`findings`へ「Repository全体確認はIntegration Gate／PR CIへdefer」と記録する。このdeferだけを理由に`partial`や`blocked`へしない。
-
-局所Validationが失敗した場合はそのTicket内で修正・再実行する。局所Validationが成功していても、Repository全体の最終整合性をWorker自身が保証したとは扱わない。
-
-詳細は`.agents/skills/awop-ticket-delivery/references/validation-ownership.md`を参照する。
-
-## structured outcome
-
-Workerが返す`result`は次の3つだけとする。
-
-- `completed`: 担当範囲と必要Validationを完了した
-- `partial`: 有効な成果があるが、同じTicketで継続作業が残る
-- `blocked`: 明示的な前提不足を検出し、このattemptだけでは継続できない
-
-`blocked`を返してもTicketが自動で`BLOCKED`になるわけではない。Coordinatorが外部/先行条件待ちかを確認する。
-
-Codex process、structured output、Host/report artifact生成の失敗はWorker resultではなくHostが`exec_error` outcomeとして記録する。この場合もTicketは`IN_PROGRESS`のままである。
-
-必須result項目:
-
-- `result`
-- `summary`
-- `changed_paths`
-- `validation`
-- `findings`
-- `followup_requests`
-- `summary_ref`
-
-`followup_requests`には、追加作業が必要な理由、必要Scope、現Ticketを真にBlockするかを記録する。
-
-## lifecycle
-
-```text
-formal Ticket READY
-  ↓ Coordinator dispatch
-formal Ticket IN_PROGRESS
-  ↓
-fixed Worker host
-  ↓ attempt ASSIGNED -> RUNNING
-codex exec --model gpt-5.6-luna -c model_reasoning_effort="..."
-  ↓
-structured result
-  ↓
-Worker host writes Report artifact
-  ↓ completion notification
-Coordinator inspects Report artifact
-  ↓ _collect <ticket-id>
-attempt REVIEW / Worker IDLE
-  ↓
-Coordinator
-  ├─ accept -> Ticket DONE
-  ├─ retry/changes -> Ticket IN_PROGRESS
-  ├─ genuine blocker -> Ticket BLOCKED
-  └─ cancel -> Ticket CANCELED
-```
-
-## 再試行
-
-再試行時は同じ正式Ticketを使う。新しい実装Taskを作らない。
-
-次を必ず確認する。
-
-- 現在のRepository差分
-- 正式Ticket本文
-- 前回attempt Report
-- Coordinator feedback
-
-既に完了した作業を最初から繰り返さない。前回attemptで成功済みの重いValidationも、関連する変更がない限り無条件に再実行しない。
-
-## 継続的な改善
-
-判断や手順の訂正を受けた場合、再利用可能な教訓だけを一般化する。一時的な環境要因や正常な外部Blockerは恒久ルール化しない。
+開始・Report保存・回収はHost／Coordinatorが所有する。Workerは `_begin`、`_report`、`_collect` を実行せず、永続Summaryも作成しない。Outcomeの意味は[運用手順](README.md#reportとattempt)に従う。`completed` は担当範囲の完了でありTicketの受入ではない。

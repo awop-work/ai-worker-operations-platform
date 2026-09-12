@@ -22,10 +22,22 @@
 
 ## 推奨順
 
-1. AWOP-03-01、AWOP-03-02、AWOP-03-04を並行して進める。
-2. AWOP-03-03とAWOP-03-05を進める。
-3. 承認済みVersionの固定後にAWOP-03-06とAWOP-03-07を進める。
+1. AWOP-03-01、AWOP-03-02、AWOP-03-04は完了済み。
+2. AWOP-03-03を進める。AWOP-03-05も完了済み。
+3. AWOP-03-05完了済みのため、AWOP-03-06とAWOP-03-07を進める。
 4. 領域04のTask状態契約が固定された後にAWOP-03-08を結合する。
+
+## PRレビュー追補
+
+親Ticketの標準工数へ二重計上しないPRレビュー修正Follow-upを管理する。#4のDB／API Integration Gate不足と、Contract Version追加／Approvalの競合は別Follow-upへ分離し、#5のrestore generation fallbackはSupervisor契約へ分離する。
+
+| 親 | Follow-up | 人日 | 対象PR | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-03-05 | [AWOP-03-05-R1](./tickets/AWOP-03-05-R1-pr4-db-api-integration.md) | 4 | #4 | DONE |
+| AWOP-03-02 | [AWOP-03-02-R1](./tickets/AWOP-03-02-R1-pr5-restore-generation.md) | 3 | #5 | DONE |
+| AWOP-03-05 | [AWOP-03-05-R2](./tickets/AWOP-03-05-R2-pr4-ci-db-integration-gate.md) | 1 | #4 | DONE |
+| AWOP-03-05 | [AWOP-03-05-R3](./tickets/AWOP-03-05-R3-pr4-version-approval-serialization.md) | 4 | #4 | DONE |
+| AWOP-03-02 | [AWOP-03-02-R2](./tickets/AWOP-03-02-R2-pr5-result-reauthorization-and-clarify-contract.md) | 3 | #5 | DONE |
 
 ## 領域外
 
