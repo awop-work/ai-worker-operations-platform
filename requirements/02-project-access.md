@@ -39,6 +39,12 @@ Projectは、メンバー、Role、設定、Repository、Taskを共有する最�
 
 Project数が増えてもProjectごとにVPSを増やさず、同じControl Serverで管理する。
 
+RepositoryのCanonical Identityはサービス全体で一意に管理する。基準Branch、表示名、SSH／HTTPSなどの接続方式が異なっても、同じ正規化IdentityのRepositoryを複数Projectへ同時に登録できない。登録競争はControl ServerのTransactionとDatabaseの一意制約で直列化し、同じIdentityの同時登録では一つだけを成功させる。拒否応答、画面、Auditの公開範囲には、先に登録したProjectのID、名前、Member、Task、登録者を含めない。
+
+Canonical Identityが異なるForkは、同じProjectまたは別Projectへ、別Repositoryとして独立して所属できる。同じProjectに属するForkだけを、Repository横断のConflict、依存、FIFO、Change Reservationの意味比較に含める。別Projectに属するForkはそのProjectの管理対象として扱い、Project間の比較対象にしない。
+
+Project間でRepositoryを移す場合は、実行中Task、Claim、Lease、Change Reservation、Runner Binding、未確認の外部Git操作を解消してから、監査可能なunregisterを行い、その後に新しいProjectへregisterする。Repositoryを直接別Projectへ再割当する操作は設けない。
+
 ### 4.2 認証と参加
 
 - ユーザー登録とログインにはGitHub OAuthを使う
@@ -107,3 +113,5 @@ Web、Runner、Queue、Artifactの各操作で同じ分離規則を適用し、�
 ユーザーをProjectから外した場合、そのProjectに対するBrowserとRunnerの権限を失効させる。実行中のTaskは安全に停止してWAITINGにし、別ユーザーへ自動移行しない。
 
 同じユーザーが参加している他Projectの権限とRunner Bindingは維持する。
+
+Repositoryの所有判定、登録競争、移動前の安全条件はサービス全体の境界で検査する。一方、TaskのQueue順、依存関係、Conflict、Change Reservationの意味比較は所属Projectを越えて行わない。別ProjectのRepository、Task、Memberの存在を確認するための探索や照会も行わない。

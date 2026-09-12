@@ -1,4 +1,4 @@
-# A-01〜A-24 実装対応表
+# A-01〜A-25 実装対応表
 
 正本は [`requirements/13-decisions.md`](../../requirements/13-decisions.md) 21.1 とする。この表は決定内容を変更せず、実装責務と検証先を一意に追跡するための索引である。
 
@@ -22,7 +22,7 @@
 | A-05 | Private Repositoryから共有するArtifact境界 | `AWOP-09-08` | `AWOP-03-04`（Contract内のEvidence参照境界）、`AWOP-03-04-D0`（Task Contract必須Schema）、`AWOP-03-04-D1`（Project Scope・Evidence・DB結合）、`AWOP-08-03`（解析送信境界）、`AWOP-09-09`（送信前Secret検査）、`AWOP-01-06`（Log伏字）、`AWOP-09-10`（共有Audit） | AC-10、AC-21、20.1、`AWOP-12-07` | 自動送信Payload、Contract内Evidence参照、手動Preview、Secret隔離、Raw出力非送信、共有AuditのTest結果 |
 | A-06 | Remote基準Branchを正とするDONE判定 | `AWOP-04-11` | `AWOP-08-07`（統合後Map更新）、`AWOP-09-05`（Integration Confirmation）、`AWOP-05-09`（Remote照合）、`AWOP-04-11-D0`（Integration EvidenceとRemote内容照合） | AC-02、AC-14、20.1、`AWOP-12-06`、`AWOP-12-08` | Integration Evidence、Remote照合、DONE否定条件、Baseline更新順序のTest結果 |
 | A-07 | 公開ベータ工程とRelease Readiness条件 | `AWOP-11-01` | `AWOP-13-08`（週次工程・期限と実行順の整合確認）、`AWOP-11-03`（Release Runbook）、`AWOP-11-05`（Demo三回連続）、`AWOP-11-06`（不合格時の再Release） | AC-02、Release Readiness、`AWOP-12-08` | 週次工程と実行順の照合結果、Feature Freeze対象一覧、Release Candidate識別子、Gate結果、三回連続DemoのEvidence参照 |
-| A-08 | 公開ベータP0と除外範囲 | `AWOP-11-01` | `AWOP-12-01`（要件追跡）、`AWOP-11-06`（Scope変更時の再Release）、`AWOP-12-08`（Evidence欠落集約） | AC-01〜AC-22、20.1、`AWOP-12-08` | Release CandidateのP0一覧、除外一覧、AC CoverageとEvidence欠落Report |
+| A-08 | 公開ベータP0と除外範囲 | `AWOP-11-01` | `AWOP-12-01`（要件追跡）、`AWOP-11-06`（Scope変更時の再Release）、`AWOP-12-08`（Evidence欠落集約） | AC-01〜AC-23、20.1、`AWOP-12-08` | Release CandidateのP0一覧、除外一覧、AC CoverageとEvidence欠落Report |
 | A-09 | 停止、切断、同一Runnerでの新Execution再開 | `AWOP-05-09` | `AWOP-04-02`（Server側停止とRetry）、`AWOP-06-06`（Lease解放と占有維持）、`AWOP-06-08`（再開優先） | AC-07、AC-08、20.1、`AWOP-12-05` | Checkpoint checksum、停止時間、同一Runner ID・新Session/Execution、再開照合の障害Test結果 |
 | A-10 | Runner通信の再送と再起動後照合 | `AWOP-05-06` | `AWOP-01-02`（Operation ID契約）、`AWOP-09-02`（耐久Command送信）、`AWOP-04-10`（Git操作冪等性）、`AWOP-05-09`（再起動後照合） | AC-08、AC-13、AC-17、20.1、`AWOP-12-05`、`AWOP-12-06`、`AWOP-12-07` | Operation Journal、同一ID再送・異内容拒否、通知喪失後のRemote観測、再起動Test結果 |
 | A-11 | Project間の分離 | `AWOP-02-07` | `AWOP-01-04`（Project Scope永続化）、`AWOP-02-02`（Membership）、`AWOP-02-05`（招待受諾前の非開示）、`AWOP-09-01`（Browser・Runner API境界）、`AWOP-09-08`（Artifact認可） | AC-10、AC-17、AC-20、20.1、`AWOP-12-07` | cross-project ID、招待受諾前・未参加・退出後Browser/Runner、Queue、Artifactの否定Test結果 |
@@ -39,6 +39,7 @@
 | A-22 | Control Server、Provider、Mail、Repository Commandの送信境界 | `AWOP-09-06` | `AWOP-09-09`（Control Server向けArtifact検査）、`AWOP-09-07`（Mail最小Payload）、`AWOP-05-08`（Repository Command egress）、`AWOP-05-07`（信頼済みRepository） | AC-10、AC-20、AC-21、20.1、`AWOP-12-07` | 二重Provider許可、未検査Artifact拒否、Mail Payload、未許可egress、未知Repositoryの否定Test結果 |
 | A-23 | Finalizer自動OFF時の同一手動経路 | `AWOP-04-09` | `AWOP-04-09-D0`（Finalizer Commit Command Contract）、`AWOP-04-09-D1`（Commit結果照合と通知喪失Reconcile）、`AWOP-04-10`（Push・Draft PR）、`AWOP-09-04`（手動操作画面）、`AWOP-09-10`（操作Audit） | AC-13、20.1、`AWOP-12-06` | 自動・手動の同一Command、Operation ID、Snapshot検査、再送、Auditの契約・障害Test結果 |
 | A-24 | Human Gateの条件付き承認を差し戻しへ統一 | `AWOP-07-07` | `AWOP-07-08`（WAITING Blocker）、`AWOP-07-10`（対応Task作成）、`AWOP-09-04`（差し戻し・再提出画面） | AC-22、`AWOP-12-03` | 条件付き承認拒否、不足情報・必要Task・Evidence記録、同一Gate・同一承認者への再提出Test結果 |
+| A-25 | Project単位のCanonical Repository ownershipとControl Server負荷境界 | `AWOP-13-20` | `AWOP-02-09`（登録競争、非開示、unregister／register、Forkの同一／別Project独立所属）、`AWOP-06-09`（bounded admission、予約安全容量、Project公平性、同一ProjectだけのFork横断判定）、`AWOP-10-08`／`AWOP-10-08-C0`／`AWOP-10-08-C1`（実測とDecision Gate） | AC-23、20.1、`AWOP-12-02`、`AWOP-12-04`、`AWOP-12-05`、`AWOP-12-07` | Canonical Identity競合、非開示、移動安全条件、Forkの同一／別Project独立所属と同一ProjectだけのRepository横断Conflict／FIFO、Queue上限、Safety operation予約、Project公平性、2 GB／4 GB容量判定のTest結果 |
 
 ## 重複を避ける境界
 

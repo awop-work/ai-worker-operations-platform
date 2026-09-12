@@ -32,6 +32,10 @@ Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明�
 
 Control Serverは受領時に、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認し、Claim、Lease、Change Reservationを確保して二重受領を防ぐ。
 
+Runnable Queueと高負荷Job Queueには、Project単位とサービス全体の両方で上限を設ける。上限到達時は新しい受領またはQueue投入をAtomicに拒否し、部分的なClaim、Lease、Change Reservation、Outboxを残さず、安定した理由Codeと再試行可能時刻を返す。
+
+Canonical Identityが異なるForkは、同じProjectまたは別Projectへ独立したRepositoryとして所属できる。Forkを含むRepository横断のConflict、依存、FIFO、Change Reservationは同じProject内だけで判定し、別Projectとは比較しない。
+
 ViewerはRequest／Taskの作成、割当、受領、実行を行えない。
 
 Taskを受領したユーザーがTask Assigneeになる。
@@ -86,3 +90,5 @@ Task Assignee自身の操作待ち、または待機理由が解消して再開�
 再開可能になったTaskはWAITINGのまま「再開可能」と表示する。
 
 Task AssigneeがWebアプリケーションから再開すると、新しいExecutionを作成してIN_PROGRESSへ移す。
+
+サービス全体の候補選択はProject間の公平性を持つSchedulerで行い、一つのProjectの高負荷が他Projectの候補を飢餓状態にしない。Project内では既存のFIFO、依存関係、Conflict、Change Reservationを維持する。Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は、新しいTaskや解析・Map・Artifact処理に先立つ予約容量または分離Queueで処理し、受理済み操作を黙って捨てない。

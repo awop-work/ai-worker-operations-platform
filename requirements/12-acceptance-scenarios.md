@@ -40,11 +40,11 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 ### AC-05 APIの協調変更 <!-- awop-requirement-id: REQ-12-20-05 -->
 
-FrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係またはTask Groupとして分類する。
+同じProjectでFrontendとBackendが別Repositoryにあり、同じAPI契約を目指す場合、Conflict Reviewは依存関係またはTask Groupとして分類する。
 
 異なるRequest／Responseを前提にする場合、CONFIRMED_CONFLICTまたはNEEDS_HUMAN_DECISIONとして扱う。
 
-Repositoryが異なることだけを理由にNO_CONFLICTと判定しない。
+同じProjectではRepositoryが異なることだけを理由にNO_CONFLICTと判定しない。異なるProjectのTask、Repository、API契約はConflict、依存、FIFOの比較対象にしない。
 
 ### AC-06 Taskの明示担当と受領権限 <!-- awop-requirement-id: REQ-12-20-06 -->
 
@@ -276,6 +276,18 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 
 差し戻し対応Taskの完了後、SupervisorはEvidenceを添えて同じHuman Gateを同じ承認者へ再提出する。Human Gateは自動承認されず、承認者が承認、却下、再度の差し戻し、再エスカレーションのいずれかを選ぶ。
 
+### AC-23 Project Repository所有と公平な負荷境界 <!-- awop-requirement-id: REQ-12-20-24 -->
+
+同じCanonical Repository Identityを、基準Branch、表示名、SSH／HTTPS aliasだけを変えて複数Projectへ同時登録しようとすると、Control ServerのTransactionとDatabase一意制約により一つだけが成功する。敗者には他ProjectのID、名前、Member、Task、登録者を示さない安定した拒否理由を返す。登録済みRepositoryを別Projectへ移す場合は、実行中Task、Claim、Lease、Change Reservation、Runner Binding、未確認の外部Git操作を解消して監査可能なunregisterを先に行い、直接再割当を許可しない。
+
+同じProject内では、Repositoryをまたぐ機能、API契約、Data Modelの依存・Conflict・FIFOを従来どおり判定する。別Canonical IdentityのForkは同じProjectまたは別Projectへ独立したRepositoryとして所属でき、同じProjectに属する場合だけRepository横断の依存・Conflict・FIFO・Change Reservationの判定対象に含める。異なるProjectのTask、Repository、Data Model、Queueは比較せず、別Projectに属するForkもProject間の比較対象にしない。
+
+Runnable Queueと高負荷Job Queueの投入、受領、Claim、Lease、Change ReservationはProject単位とサービス全体の両方の上限を超えない。上限到達時に部分状態を残さず、安定した理由Codeと再試行可能時刻を返す。Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は予約容量または分離Queueで処理され、受理済み操作を黙って捨てない。
+
+複数Projectに高負荷Taskを投入しても、一つのProjectだけがサービス全体の候補を占有せず、Project公平な選択で各Projectの実行可能候補が進む。Project内のFIFO、依存関係、Conflict、Change Reservationは維持する。
+
+AWOP-10-08の2 GB Load／Soakと必要な4 GB再検証で、サービス・Project上限、予約容量、遅延、拒否率、再試行時刻、Fairness、再起動後の回復を計測し、B-09の承認前はProductionの数値を確定しない。
+
 ### 20.1 共通の安全確認 <!-- awop-requirement-id: REQ-12-20-23 -->
 
 - 参加していないProjectのIDを指定しても、データやその存在を推測できる情報を取得できない
@@ -295,4 +307,7 @@ Supervisorは、判断材料を作るExplore TaskまたはTask Contractの承認
 - Runnerのinstall・更新・uninstallはUser scopeに限定し、管理者権限、System-wide install、自動Updateを要求しない。失敗時は旧Version・旧stateを保持して安全停止し、Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態を削除しない
 - Code SigningのPrivate Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
 - Artifact保存がProject合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiBを超える場合は新規保存を拒否し、自動削除やTaskの強制完了を行わない
+- 同じCanonical Repository Identityの登録競争、Aliasを使った越境登録、移動前の安全条件違反を拒否し、他Projectの情報を返さない
+- Project・サービス全体のQueue上限で部分状態を残さず、Heartbeat、Cancel、Lease失効、safe stop、Result／Report受領を高負荷処理より先に受け付ける
+- 高負荷Projectが他Projectを飢餓状態にせず、Project内のFIFO、依存、Conflict、Change Reservationを維持する
 - 添付本体の削除予定、解除、成功、失敗、翌日再試行をAuditへ記録し、Project存続中のArtifact Metadataとlifecycle Auditを自動削除しない

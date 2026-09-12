@@ -1,4 +1,4 @@
-# B-01〜B-08 決定管理簿
+# B-01〜B-09 決定管理簿
 
 この文書は、`requirements/13-decisions.md` 21.2の未決定事項を承認まで追跡するための管理簿である。要件、チケット、受け入れ条件を上書きせず、承認済みの値だけを正本へ反映する。
 
@@ -129,6 +129,21 @@
 - 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
 - Decision Hash: `-`
 - 反映先: `requirements/13-decisions.md`、`requirements/05-local-runner.md` 8.4、`requirements/07-conflict-and-gates.md` 12.5、`AWOP-05-09`、`AWOP-05-10`、`AWOP-12-05`、`AWOP-13-07`。
+
+## B-09
+
+- 状態: `OPEN`
+- Revision: `1`
+- 決定責任者: `Control Plane実装担当`
+- 必須Review: `運用担当`, `Product責任者`
+- 期限 / Gate: `AWOP-10-08-C0`でProject単位・サービス全体のAdmission、予約安全容量、Project公平性のLoad Dataを記録し、`AWOP-10-08-C1`で2 GB Soakと必要な4 GB再検証を完了してから、Production開始と`AC-23`の正式受入を判定する前。
+- 選択肢または決める項目: Runnable Queueと高負荷Job QueueのProject単位・サービス全体上限、同時実行数、Heartbeat・Cancel・Lease失効・safe stop・Execution Result／Report受領の予約容量、上限時の理由Code・再試行可能時刻、Project公平Scheduler、2 GB不合格時の4 GB再検証結果とProduction合否閾値を決める。推測値を先にProductionへ固定しない。
+- 影響チケット: `AWOP-02-09`, `AWOP-06-09`, `AWOP-10-08`, `AWOP-10-08-C0`, `AWOP-10-08-C1`, `AWOP-12-02`, `AWOP-12-04`, `AWOP-12-05`, `AWOP-12-07`, `AWOP-13-20`
+- 現行初期値: Project単位・サービス全体のBounded Queue／Job、Safety operationの予約容量または分離Queue、安定した拒否理由Code・再試行可能時刻、Project公平Schedulerを採用する方針は確定している。具体的な上限、同時実行数、予約量、待機・再試行値、遅延・拒否率・飢餓の合否閾値は未確定。
+- 最終決定値: 未承認
+- 承認記録: 未承認。承認時に末尾の承認履歴へ日時、役割、決定内容、Evidenceを追記する。
+- Decision Hash: `-`
+- 反映先: `requirements/02-project-access.md`、`requirements/06-task-assignment.md`、`requirements/07-conflict-and-gates.md`、`requirements/10-deployment-and-quality.md`、`requirements/12-acceptance-scenarios.md`、`requirements/13-decisions.md`、`docs/adr/0002-database-table-definitions.md`、`implementation-tasks/02-project-access/README.md`、`implementation-tasks/02-project-access/tickets/AWOP-02-09-service-wide-repository-ownership.md`、`implementation-tasks/06-task-assignment/README.md`、`implementation-tasks/06-task-assignment/tickets/AWOP-06-09-project-fair-admission.md`、`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-08-capacity-test.md`、`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-08-C0-load-data-metrics.md`、`implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-08-C1-soak-capacity-decision.md`、`implementation-tasks/13-decisions/A-DECISION-MAPPING.md`、`implementation-tasks/13-decisions/TRACEABILITY.md`
 
 ## 承認と反映の手順
 

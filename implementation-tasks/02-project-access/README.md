@@ -17,6 +17,14 @@
 | AWOP-02-08 | Project退出とRole／Permission途中変更連携 | 4 | AWOP-02-07、IP-13 Action Matrix | [AWOP-02-08](./tickets/AWOP-02-08.md) |
 | **合計** |  | **60** |  |  |
 
+## Decision追補
+
+AWOP-02-09はA-25のDecision追補であり、下表の4人日は領域の標準工数60人日に含めない。
+
+| ID | チケット | 人日 | 主な依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-02-09 | [Service-wide Repository Ownership](./tickets/AWOP-02-09-service-wide-repository-ownership.md) | 4 | AWOP-13-20、AWOP-02-02、AWOP-02-07 | BACKLOG |
+
 現行の6人日以上のTicketは親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。CANCELEDとなった旧親子Ticketは現行の作業対象に含めない。
 
 ## 分割済み子チケット
