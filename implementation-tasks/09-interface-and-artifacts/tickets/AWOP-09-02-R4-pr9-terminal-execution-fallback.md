@@ -1,6 +1,6 @@
 # AWOP-09-02-R4: PR #9終端Execution後の旧WAITING fallback修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/03-request-contract.md` 5.1、`requirements/05-local-runner.md` 8.4、8.6、`requirements/09-interface-and-artifacts.md` 15.1
@@ -29,11 +29,11 @@
 
 ## 対象
 
-- [ ] 現在の有効ClaimをR3と同じserver-owned関係から特定する
-- [ ] 同一Claim内でのみ一意な`attemptNumber`を使い、statusを絞る前に最新Execution identityを決める
-- [ ] 最新Executionが`STARTING`／`RUNNING`／`WAITING`のときだけそのidentityのResultを認可候補とする
-- [ ] 最新Executionが`FAILED`／`INVALIDATED`等の終端状態なら、そのClaimの旧`WAITING` Executionへfallbackしない
-- [ ] R3の別Claim分離、既存のSession／Restore Generation／Membership／Permission再認可、Audit理由Codeを維持する
+- [x] 現在の有効ClaimをR3と同じserver-owned関係から特定する
+- [x] 同一Claim内でのみ一意な`attemptNumber`を使い、statusを絞る前に最新Execution identityを決める
+- [x] 最新Executionが`STARTING`／`RUNNING`／`WAITING`のときだけそのidentityのResultを認可候補とする
+- [x] 最新Executionが`FAILED`／`INVALIDATED`等の終端状態なら、そのClaimの旧`WAITING` Executionへfallbackしない
+- [x] R3の別Claim分離、既存のSession／Restore Generation／Membership／Permission再認可、Audit理由Codeを維持する
 
 ## 対象外
 
@@ -45,12 +45,12 @@
 
 ## 受け入れ条件
 
-- [ ] 同一ClaimのE1=`WAITING`、E2=`RUNNING`ではE1 Resultを拒否し、E2 Resultを認可できる
-- [ ] E2を`FAILED`へ変更後、E1 Resultが再び認可されない
-- [ ] E2を`INVALIDATED`へ変更後も、E1 Resultへfallbackしない
-- [ ] 最新Executionの終端後は、callerやResult payloadが旧identityを指定しても現在状態へ適用しない
-- [ ] 別Claimのattempt番号を比較せず、既存R3回帰とC1の認可／replay回帰を壊さない
-- [ ] current identityと最新権限の判定を既存Serializable transaction内に保つ
+- [x] 同一ClaimのE1=`WAITING`、E2=`RUNNING`ではE1 Resultを拒否し、E2 Resultを認可できる
+- [x] E2を`FAILED`へ変更後、E1 Resultが再び認可されない
+- [x] E2を`INVALIDATED`へ変更後も、E1 Resultへfallbackしない
+- [x] 最新Executionの終端後は、callerやResult payloadが旧identityを指定しても現在状態へ適用しない
+- [x] 別Claimのattempt番号を比較せず、既存R3回帰とC1の認可／replay回帰を壊さない
+- [x] current identityと最新権限の判定を既存Serializable transaction内に保つ
 
 ## Write Scope
 
@@ -86,4 +86,9 @@ attempt-01〜02のReport、実差分、Execution Schema、R3のClaim分離を突
 - 専用PostgreSQL Integration：3件成功、fail／cancelled／skipped／todo 0
 - 対象TypeScript typecheck／ESLint／`git diff --check`：成功
 - 変更はWrite Scopeの3 Pathのみ。PR #9 branchのbaseに未統合のPR #8 current-execution index条件は、R4専用Test schemaだけに適用した
-- 更新後PR CIはpush後に確認する
+- PR #9の最新`main`統合時は`.github/workflows/ci.yml`のみが競合し、AWOP-03-03／04-01／09-02の必須DB Gateをすべて保持して解消した
+- 統合後Head `21ed932f6aa5acb8fb2f3a2f5b7bf95baf991654`でTypeScript typecheck、対象ESLint、Unit 10件、R4専用PostgreSQL Integration 3件、YAML parse、`git diff --check`に成功した
+
+## Coordinator Acceptance（2026-09-12）
+
+R4のattempt-01〜02 Report／Summary、実差分、局所ValidationとPR #9の最終Snapshotを突合した。有効Claim内の最新Execution identityをstatusに関係なく先に固定し、その最新Executionが適用可能statusのときだけResult認可を続行することで、終端後の旧`WAITING` Executionへのfallbackを除去した。最新`main`との競合もforceなしのmerge commit `21ed932f6aa5acb8fb2f3a2f5b7bf95baf991654`で解消し、PR #9は`MERGEABLE`に戻った。Control Plane CI run `34686889271`はAWOP-09-02 C0／C1必須Database Gateを含む全工程に成功したため、R4を受け入れる。
