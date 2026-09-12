@@ -1,6 +1,6 @@
 # AWOP-09-02-R3: PR #9 current Claim／Execution選択修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/03-request-contract.md` 5.1、`requirements/05-local-runner.md` 8.6、`requirements/09-interface-and-artifacts.md` 15.1
@@ -86,4 +86,4 @@ Attempt 2／3のReport、実差分、要件、Claim／Executionのpartial unique
 - PostgreSQL Integration：2件成功、fail／skip／todo 0。旧Claim attempt 99／新Claim attempt 1、旧Result拒否、新Result適用、INVALIDATED旧候補の非干渉を確認
 - Application Worktree `git diff --check`：成功。変更はWrite Scopeの3 Pathのみ
 
-更新後のControl Plane PR #9 CIは未確認である。Commit／Push／外部GitHub操作を行わず、PR Head CIの成功を確認するまでTicketと親を`IN_PROGRESS`に保つ。
+Control Plane branch `coordination/awop-09-02`へCommit `08db03b32ba475d5d3ccdd3b009ae3a310624a27`をPushした。更新後のPR #9 CI run `34682357247`は通常Check、AWOP-02-08、AWOP-03-05、AWOP-09-02 C0/C1の必須Database Gateを含む全工程に成功したため、本Ticketを受け入れる。
