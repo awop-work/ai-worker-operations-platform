@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.agents.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "outDir": "dist/repository-skill-evals"
+  },
+  "include": ["tests/skill-evals/*.ts"]
+}
