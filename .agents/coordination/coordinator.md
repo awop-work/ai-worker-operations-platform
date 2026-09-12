@@ -16,6 +16,8 @@
 
 [Group Branch](../skills/awop-ticket-delivery/references/group-branch-worktree.md)を正式Ticket Groupの実装時に使う。ReviewだけではBranchを作らず、PR指摘修正は元PRのHead Branchを確認する。
 
+Agent Sessionは特定のGroup Branchへ固定しない。全Workerが`IDLE`で、仕様Repositoryと対象Runtime Worktreeがcleanであり、切替先Branch／Headを確認できる場合は、Sessionを停止せず両Worktreeを対応Branchへ切り替える。Active attempt、所有者不明のdirty path、Branch／Head不一致がある場合は切り替えない。
+
 Workerの通知後はReport artifactと実行先の差分を調べて `_collect` する。永続Summaryはこの回収時にToolingが生成する。WorkerへTicket状態や仕様RepositoryのSummaryを書かせない。
 
 局所検証と統合時の回帰確認は[Validation Ownership](../skills/awop-ticket-delivery/references/validation-ownership.md)を正本とする。Workerの成功報告やPRのMergeだけでTicketを完了にしない。
