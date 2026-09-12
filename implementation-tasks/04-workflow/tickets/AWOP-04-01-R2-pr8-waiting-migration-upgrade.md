@@ -1,6 +1,6 @@
 # AWOP-04-01-R2: PR #8 WAITING migration upgrade修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/04-workflow.md` 7.1、`AWOP-01-10` existing VersionからのMigration
@@ -29,10 +29,10 @@ pre-31の既存DBにWAITING Taskがあっても、Taskと関連Recordを失わ�
 
 ## 対象
 
-- [ ] migration 31で既存WAITING Taskを明示的にbackfillした後、`tasks_waiting_info_state_consistency_check`を有効化する
-- [ ] 元のWAITING理由を復元できない旧行は、既存の閉じたWAITING metadata語彙を使い、Project Adminが確認するまで再開しない保守的な状態として扱う
-- [ ] pre-31 schemaのWAITING Taskとその関連Recordがmigration後も保持されることをPostgreSQLで検証する
-- [ ] upgrade TestをPR CIで必ず実行し、skipを許容しない
+- [x] migration 31で既存WAITING Taskを明示的にbackfillした後、`tasks_waiting_info_state_consistency_check`を有効化する
+- [x] 元のWAITING理由を復元できない旧行は、既存の閉じたWAITING metadata語彙を使い、Project Adminが確認するまで再開しない保守的な状態として扱う
+- [x] pre-31 schemaのWAITING Taskとその関連Recordがmigration後も保持されることをPostgreSQLで検証する
+- [x] upgrade TestをPR CIで必ず実行し、skipを許容しない
 
 ## 対象外
 
@@ -44,11 +44,11 @@ pre-31の既存DBにWAITING Taskがあっても、Taskと関連Recordを失わ�
 
 ## 受け入れ条件
 
-- [ ] pre-31 schemaにWAITING Taskがあるsnapshotへmigration 31を適用できる
-- [ ] migration後のWAITING Taskに閉じた契約に適合する`waiting_info`があり、非WAITING Taskの`waiting_info`はNULLである
-- [ ] Taskと検証用に作成した関連Recordのidentityと参照関係がmigration前後で保持される
-- [ ] 制約追加後、WAITINGのNULL metadataと非WAITINGの非NULL metadataをDBが拒否する
-- [ ] required CI Gateがupgrade Testを1件以上実行し、fail／cancel／skip／todoが0である
+- [x] pre-31 schemaにWAITING Taskがあるsnapshotへmigration 31を適用できる
+- [x] migration後のWAITING Taskに閉じた契約に適合する`waiting_info`があり、非WAITING Taskの`waiting_info`はNULLである
+- [x] Taskと検証用に作成した関連Recordのidentityと参照関係がmigration前後で保持される
+- [x] 制約追加後、WAITINGのNULL metadataと非WAITINGの非NULL metadataをDBが拒否する
+- [x] required CI Gateがupgrade Testを1件以上実行し、fail／cancel／skip／todoが0である
 
 ## Write Scope
 
@@ -66,3 +66,9 @@ pre-31の既存DBにWAITING Taskがあっても、Taskと関連Recordを失わ�
 - 対象Typecheck／Lint／Compiled Build
 - `git diff --check`
 - Repository全体回帰は更新後のControl Plane PR #8 CIを正本とする
+
+## Coordinator Acceptance（2026-09-12）
+
+attempt-01〜02のReport、Control Plane commit `eef351586b600de5e18c5a9214fba386101cda3c`の実差分、要件、受入条件を突合した。migration 31は制約追加前に旧WAITING行を`HUMAN_GATE / PROJECT_ADMIN / RESOLVE_HUMAN_GATE`の確認待ちmetadataへbackfillし、TaskをWAITINGのまま保持する。pre-31 schemaへTask、Execution、Task state historyを作成して31へupgradeする専用PostgreSQL Testで、関連Record保持、WAITING／非WAITINGのmetadata、両方向のCHECK制約を確認した。
+
+Coordinatorの専用Local PostgreSQLで2/2、fail／cancelled／skipped／todo 0を確認した。PR #8 Head `eef351586b600de5e18c5a9214fba386101cda3c`のCI run `34684509941`は成功し、required R2 upgrade gateもsuccessで完了した。
