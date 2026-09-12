@@ -1,6 +1,6 @@
 # AWOP-03-03-R3: PR #7 Draft ingress fail-closed修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 対応要件：`requirements/03-request-contract.md` 6.1〜6.2
@@ -85,4 +85,4 @@ Attempt 1のReport、実差分、REQ-03-06 6.1〜6.2、D1／R2の既存不変条
 - 対象TypeScript typecheck／ESLint：成功
 - Application Worktree `git diff --check`：成功。変更はWrite Scopeの3 Pathのみ
 
-更新後のControl Plane PR #7 CIは未確認である。PR Head CIの成功を確認するまでTicketと親を`IN_PROGRESS`に保つ。
+Control Plane branch `coordination/awop-03-03`へCommit `2525dfd8449def131a920793c3b3b13e39531ac1`をPushした。更新後のPR #7 CI run `34683599817`は通常CheckとAWOP-03-03 D0/D1/R2必須Database Gateを含む全工程に成功したため、本Ticketを受け入れる。
