@@ -1,12 +1,20 @@
 # AWOP-04-02-D2: Worker起動GateとController再起動照合
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/04-workflow.md` 7.2、7.8、`requirements/10-deployment-and-quality.md` 18.3
 - 対応AC：AC-02、AC-08、AC-17
 - 親チケット：AWOP-04-02
 - 依存：AWOP-04-02-D0、AWOP-04-02-D1
+
+## Write Scope
+
+- `src/control-server/workflow/worker-launch-gate.ts`（Worker起動前条件、追加Task提案、Lease呼出しのServer-owned gate）
+- `src/control-server/workflow/controller-restart-reconciliation.ts`（再起動後の照合Fenceと未完了Executionの照合対象化）
+- `tests/unit/awop-04-02-D2-worker-launch-restart-reconcile.test.ts`
+- `tests/integration/awop-04-02-D2-worker-launch-restart-reconcile.test.ts`
+- `implementation-tasks/summaries/AWOP-04-02-D2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 ## 目的
 
