@@ -73,6 +73,12 @@ AWOP-06-09はA-25／B-09のDecision追補であり、下表の4人日は領域�
 | --- | --- | ---: | --- | --- |
 | AWOP-06-02-R1 | [Command必須／Reservation種別排他](./tickets/AWOP-06-02-R1-pr87-review-receipt-invariants.md) | 2 | C0、C1、C2 | DONE |
 
+### AWOP-06-02 PR #20 Review修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-02-R2 | [PR #20 再承認と受領の直列化境界](./tickets/AWOP-06-02-R2-pr20-reapproval-claim-fence.md) | 3 | C0、C1、C2、AWOP-03-08 | DONE |
+
 ### AWOP-06-03 PR #91 Review修正 Follow-up
 
 | ID | チケット | 工数 | 依存 | 状態 |
