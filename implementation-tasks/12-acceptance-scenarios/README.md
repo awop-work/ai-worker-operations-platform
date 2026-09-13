@@ -20,6 +20,15 @@
 | AWOP-12-08 | [結果とEvidence Report](./tickets/AWOP-12-08-evidence-report.md) | 1 | AWOP-12-03〜07 |
 | **合計** |  | **25** |  |
 
+### AWOP-12-02 分割済み子チケットの着手状況
+
+親Ticketの4人日を、所有Repositoryごとの2人日×2へ分けて実装する。
+
+| Ticket | 所有Repository | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- | --- |
+| [AWOP-12-02-C0](./tickets/AWOP-12-02-C0-control-plane-fixture.md) | `awop-control-plane` | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
+| [AWOP-12-02-C1](./tickets/AWOP-12-02-C1-runner-fixture.md) | `awop-runner` | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
+
 ## 推奨順
 
 AWOP-12-01〜03はPhase 0から準備する。機能完成後に04〜07を並行実行し、08でRelease Candidate単位の結果を固定する。
