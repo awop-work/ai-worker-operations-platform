@@ -150,3 +150,8 @@ PR #94の再レビューで、自動ArtifactのScanner検査対象と実Transpor
 W6のAWOP-02-07追補は、D0〜D3／R1／R2を`DONE`として扱う。R2のcurrent main統合後D3専用DB Integration 2/2とPR #92変更後CI全成功、親Acceptanceを確認済みである。
 
 Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答喪失を未登録と誤認し得る不備を[AWOP-05-10-R5](./05-local-runner/tickets/AWOP-05-10-R5-pr14-bootstrap-outcome-reconciliation.md)として修正した。SystemLaunchctlでも結果不明を`OUTCOME_UNKNOWN`として保持し、所有確認不能時は既存Serviceを変更せず、Attempt領域を保持して`NOT_CONFIRMED`／`UNKNOWN`とすることを専用10 Testで確認した。Runner PR #14 Head `fe992ba`のCI全成功とMerge状態`CLEAN`、親attempt-04のC0／C1・F1〜F11・R2〜R5再確認をEvidenceとして、R5と親AWOP-05-10を`DONE`へ受入済みである。
+
+## Project分離・Control Server負荷境界追補
+
+- `AWOP-13-20`：`DONE`。Canonical RepositoryのService-wide排他所属、有界Admission、安全系通信の予約容量、Project間公平Scheduling、AWOP-10-08でのProduction閾値決定Gateを仕様へ反映し、差分、受け入れ条件、局所Validationを確認済み。
+- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`と`AWOP-06-09`は`awop-control-plane`所有の`BACKLOG`であり、標準工数には含めない。

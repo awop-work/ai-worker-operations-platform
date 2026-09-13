@@ -28,7 +28,7 @@
 | A-12 | 確定 | Local Runnerの実行制限と信頼済みRepositoryの境界 | Project AdminのRepository登録とRunner Ownerの実行許可を分け、第三者の未知のRepositoryを初期リリース対象外とする |
 | A-13 | 確定 | Cancelと恒久Runner喪失時の安全な終了 | Executionを無効化して中央側の占有を解放し、Runner再接続時にローカル処理を終了する |
 | A-14 | 確定 | 検証した変更からCommit、Remote統合、Map更新、DONEまでの一致 | 未検証の差分をDONEまたはBaseline Mapへ反映しないため |
-| A-15 | 確定 | Repositoryをまたぐ競合と解析範囲の扱い | 登録済みRepositoryをまたいで判定し、未登録Repositoryへの依存は判定を保留する。具体的な未確認事項がある場合だけExplore Taskを作成する |
+| A-15 | 確定 | Repositoryをまたぐ競合と解析範囲の扱い | 同じProjectに属する登録済みRepositoryをまたいで判定し、異なるProjectは比較しない。別Canonical IdentityのForkは同じProjectに属する場合だけRepository横断の対象とする。未登録Repositoryへの依存は判定を保留し、具体的な未確認事項がある場合だけExplore Taskを作成する |
 | A-16 | 確定 | ApprovalとHuman Gateの区別 | Task作成前のContract承認とTask作成後の判断待ちを分けるため |
 | A-17 | 確定 | Explore Taskの独立LifecycleとDONE条件 | 調査TaskをGit統合条件で滞留させず、Supervisorが調査結果を受理して次の処理を決定した時点で完了させる |
 | A-18 | 確定 | 通信断とBackup復元をまたぐExecutionの失効と再開 | Local Runnerが失効した処理を自律停止し、CheckpointとWorktreeから新しいExecutionとして再開する。Backup復元前のSession、Credential、Command、Resultを拒否する |
@@ -38,6 +38,7 @@
 | A-22 | 確定 | Control Server、AI Provider、メール配信サービス、Repository由来Commandの送信境界 | Secret検査をLocal Runner内の別枠で送信前に実行し、AI ProviderはProject AdminとRunner Ownerの両方が許可した場合だけ使う。未検査データと未許可通信を外部へ送らない |
 | A-23 | 確定 | Finalizerの自動実行をOFFにした場合の完了経路 | Task AssigneeがWebから同じFinalizerを手動実行し、自動実行と同じ検証、操作ID、再送規則、Auditを適用する |
 | A-24 | 確定 | Human Gateの条件付き承認を差し戻しへ統一する | 条件付き承認を設けず、必要なTaskとEvidenceを差し戻し時に指定する。対応後は同じHuman Gateを同じ承認者へ再提出する |
+| A-25 | 確定 | Project単位のRepository所有境界とControl Serverの負荷境界 | Canonical Repository Identityのサービス全体一意性、登録競争の非開示、移動前安全条件、別Canonical IdentityのForkの同一／別Project独立所属と同一ProjectだけのRepository横断Conflict／FIFO、Project・サービス全体のbounded admission、予約安全容量、Project公平Schedulerを実装開始前に固定するため |
 
 ### 21.2 実装中に決定する項目
 
@@ -51,6 +52,7 @@
 | B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
+| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、予約安全容量、拒否理由Code・再試行時刻、Project公平Schedulerの初期値とProduction合否閾値 | AWOP-10-08の2 GB Load／Soakと必要な4 GB再検証後、Production開始前 |
 
 #### B-02 廃止決定
 
@@ -138,6 +140,10 @@ B-07 Revision 1は、運用担当が2026-08-30T21:24:09Zに決定し、Security�
 
 Decision Hash: `sha256:af87c44bc14c6cc2eb4769dc1491542faa000aa6f64e149fd6263ed2bb107b35`
 
+#### B-09 未決定
+
+B-09は、Control Serverが複数Projectを一つのサービスで扱うための負荷上限とProduction判定条件を決める項目である。サービス全体とProject単位のRunnable Queue・高負荷Job Queue上限、同時実行数、Heartbeat・Cancel・Lease失効・safe stop・Execution Result／Report受領の予約容量、拒否時の理由Code・再試行可能時刻、Project公平Schedulerの合否を、AWOP-10-08の2 GB Load／Soakと必要な4 GB再検証で測定する。測定前にProduction値を推測で固定せず、B-09の承認前はProductionへ進めない。
+
 ### 21.3 ハッカソン後に決定する項目
 
 | ID | 決定項目 | 初期リリースの代替動作 |
@@ -153,6 +159,6 @@ Decision Hash: `sha256:af87c44bc14c6cc2eb4769dc1491542faa000aa6f64e149fd6263ed2b
 
 ## 22. レビュー後の実装前確認 <!-- awop-requirement-id: REQ-13-22 -->
 
-A-01からA-24は確定済みとする。Data ModelとSecurity境界は、この確定事項に基づいて設計する。
+A-01からA-25は確定済みとする。Data ModelとSecurity境界は、この確定事項に基づいて設計する。
 
 21.2の項目は、該当機能へ着手する前に決定する。

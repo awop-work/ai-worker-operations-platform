@@ -91,6 +91,7 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 ### 18.1 Security
 
 - Web、Runner、Queue、Artifactの全操作でProject間を分離し、参加していないProjectの存在も推測させない
+- RepositoryのCanonical Identityはサービス全体で一意にし、Branch、表示名、SSH／HTTPS aliasを使ったProject越境登録を許可しない。登録競争の拒否は他Projectの情報を開示しない
 - Runner CredentialはKeychainへ保存してLifecycleを管理し、GitとAI CLIの認証情報はControl Serverへ送らない
 - Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
 - AI CLIとTest CommandへTaskに不要な認証情報を渡さない
@@ -105,6 +106,8 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 - Task Contract、Task、Execution、Artifact、Map変更を追跡できるようにする
 - 検証対象、Commit、Remote統合内容、Baseline Map更新対象の一致を確認する
 - 再送による状態変更やGit操作の重複を防ぎ、同じ入力に対する機械判定は同じ結果にする
+- Runnable Queueと高負荷Job QueueをProject単位・サービス全体の両方でboundedにし、上限到達時の拒否をAtomicな状態変更、安定した理由Code、再試行可能時刻とともに返す
+- Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領に予約容量または分離Queueを確保し、受理済み操作を黙って破棄しない。サービス全体のSchedulerはProject公平に候補を選ぶ
 
 ### 18.3 復旧性
 
@@ -138,3 +141,9 @@ Browser利用者は再ログインする。Runner OwnerはWebから既存Runner�
 - Code Graphで対象範囲を絞ってからAI CLIを使う
 - 待機中Taskは実行枠を消費しない
 - AIを使う解析の開始前に、実行ユーザーへ用途を表示する
+
+### 18.6 Project公平な負荷境界とProduction判定
+
+Control ServerのRunnable Queue、高負荷Job Queue、同時実行数、予約する安全処理容量、拒否理由Code、再試行可能時刻、Project公平Schedulerの初期値は、Productionへ固定する前に実測で決定する。AWOP-10-08の2 GB構成Load／Soakと、必要な場合の4 GB再検証で、サービス全体とProject単位の上限、Heartbeat・Cancel・Lease失効・safe stop・Result／Report受領の遅延、拒否率、飢餓の有無、再起動後の回復を記録する。
+
+Production開始前にB-09を承認し、数値、計測条件、合否閾値、再試行方針、4 GBへの切替条件をDecision Evidenceへ反映する。未承認の推測値でProductionを開始しない。容量不足を理由に、Project分離、予約安全容量、Atomic拒否、Project公平性を省略しない。

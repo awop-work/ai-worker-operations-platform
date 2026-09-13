@@ -20,10 +20,14 @@ Agent Sessionは特定のGroup Branchへ固定しない。全Workerが`IDLE`で�
 
 Workerの通知後はReport artifactと実行先の差分を調べて `_collect` する。永続Summaryはこの回収時にToolingが生成する。WorkerへTicket状態や仕様RepositoryのSummaryを書かせない。
 
+後続Ticketの入力になる署名済み配布物、Database dump、生成Artifactなどを受け入れる場合は、checksumやSummaryだけでなくArtifact実体の引渡し先と保持期間を確認する。`/private/tmp`、`$TMPDIR`、attempt用作業Directoryなどの一時領域だけに置いた状態では受け入れず、正式TicketまたはCoordinator実行Contextで明示した永続ローカル引渡し先へ移してからcleanupする。全Consumer Ticketの受入が完了するまで、CoordinatorはそのArtifactを削除せず、各Consumer開始前に実体とchecksumを再確認する。
+
+同じ実行Contextで過去に成功した署名、外部検証、Artifact生成などを再実行するときは、現在の既定環境だけを見て不可能と判断しない。秘密値を出力しない範囲で、正式Ticket、Coordinator受入記録、使用Script、sanitizedな実行履歴から当時の手順、一時Keychain、環境注入、入力Artifactを再構成し、同じ手順を再利用できるか確認する。手順は再構成できてもPrivate Key、Credential、承認済み外部Resourceが失われている場合だけ、欠けている入力を具体化して外部Blockerとする。
+
 局所検証と統合時の回帰確認は[Validation Ownership](../skills/awop-ticket-delivery/references/validation-ownership.md)を正本とする。Workerの成功報告やPRのMergeだけでTicketを完了にしない。
 
 ## 復旧
 
-`status` の `UNAVAILABLE` はTransportを検査できない状態であり、Session停止の証拠にしない。新規Dispatchを待ち、RuntimeとSession metadataを保持して接続回復後に実状態を再確認する。Hostの稼働表示だけでCodexが実行中と断定しない。
+`status` の `UNAVAILABLE` はTransportを検査できない状態であり、Session停止の証拠にしない。表示だけを新しいTicketのDispatch拒否理由にせず、依存、Gate、Write Scope、Worker割当が成立している場合は`_dispatch`を試行する。Transportが実行を受け付けなかった結果だけをretry可能なHost／attempt結果として扱い、Ticketを業務Blockerへ変更せず、RuntimeとSession metadataを保持して接続回復後に実状態を再確認する。Hostの稼働表示だけでCodexが実行中と断定しない。
 
 Coordinator自身は `start`／`stop` や同等のSession再起動・停止を実行しない。Sessionの起動・停止は利用者が行う。部分成果・実行事故は[Lifecycle](references/ticket-lifecycle.md)に沿って同じTicketから復旧する。

@@ -85,6 +85,8 @@ Secret Scannerも軽量処理として同じLocal Runner内の専用Queueで動�
 
 Secret検査はRunnerごとに2件の並列実行を初期値とし、Runner Ownerが1件から4件まで変更できる。異なる送信データは並列に検査し、同じ送信データの検査、伏字、送信は順番に処理する。
 
+Control Serverは、Projectごとおよびサービス全体のRunnable Queueと高負荷Job Queueに上限を設ける。上限到達時は受領または投入をTransaction内で拒否し、部分的なQueue／Claim／Lease／Reservationを残さず、安定した理由Codeと再試行可能時刻を返す。Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は新しいTask、解析、Map、Artifact処理より先に処理できる予約容量または分離Queueを持ち、受理済み操作を暗黙に破棄しない。
+
 ### 8.4 オフラインと再開
 
 Local Runnerは10秒間隔でHeartbeatを送信し、実行中はLeaseを更新する。
