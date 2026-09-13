@@ -43,6 +43,13 @@
 | AWOP-07-12 | [Remote Close、Delete、Revertとstale障害試験](./tickets/AWOP-07-12.md) | 14 | AWOP-07-11、IP-04 Finalizer |
 | **合計** |  | **125** |  |
 
+### AWOP-07-05 分割済み子チケットの着手状況
+
+| Ticket | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- |
+| AWOP-07-05-C0 | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
+| AWOP-07-05-C1 | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
+
 ## 推奨順
 
 1. AWOP-08-01のMapとEvidence Schemaを受け、AWOP-07-01からAWOP-07-03をIP-07Aとして先行する。
