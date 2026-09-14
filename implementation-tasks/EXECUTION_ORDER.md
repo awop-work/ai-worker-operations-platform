@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-14）
 
-正式Ticket 550件：`DONE` 413／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 2（TODO 125）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 558件：`DONE` 421／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 2（TODO 125）／`BLOCKED` 0／`CANCELED` 9。
 
 ### 着手中（2026-09-14）
 
@@ -94,6 +94,14 @@ W37までの製品実装Waveとは独立した、現行SnapshotのTest Case整�
 | [10-19](./10-deployment-and-quality/tickets/AWOP-10-19-test-case-pruning.md) | [10-19-C1](./10-deployment-and-quality/tickets/AWOP-10-19-C1-core-unit-test-case-pruning.md) | 10-18 | Core Unit Testの重複・到達不能・廃止Caseの監査と最小削除 |
 | [10-19](./10-deployment-and-quality/tickets/AWOP-10-19-test-case-pruning.md) | [10-19-C2](./10-deployment-and-quality/tickets/AWOP-10-19-C2-runner-unit-test-case-pruning.md) | 10-18 | Runner／Agent／Map Unit Testの重複・到達不能・廃止Caseの監査と最小削除 |
 | [10-19](./10-deployment-and-quality/tickets/AWOP-10-19-test-case-pruning.md) | [10-19-C3](./10-deployment-and-quality/tickets/AWOP-10-19-C3-integration-test-case-pruning.md) | 10-18 | Integration Testの重複・到達不能・廃止Caseの監査と最小削除 |
+| [10-20](./10-deployment-and-quality/tickets/AWOP-10-20-baseline-repository-boundary.md) | — | 08-04-R4、10-18-C3-R4 | Baseline／Analysis Bindingの実装責務分離 |
+| [10-21](./10-deployment-and-quality/tickets/AWOP-10-21-artifact-repository-boundary.md) | — | 09-08-R11、10-18-C3-R4 | Artifact Lifecycle／Cleanupの実装責務分離 |
+| [10-22](./10-deployment-and-quality/tickets/AWOP-10-22-task-execution-input-boundary.md) | — | 05-08-I1-R5、10-18-C3-R4 | Runner入力検証／実行Lifecycleの実装責務分離 |
+| [10-23](./10-deployment-and-quality/tickets/AWOP-10-23-baseline-analysis-residual-boundary.md) | — | 10-20、10-18-C3-R4 | Baseline／Analysis実装の残存責務分離 |
+| [10-24](./10-deployment-and-quality/tickets/AWOP-10-24-artifact-residual-boundary.md) | — | 10-21、10-18-C3-R4 | Artifact実装の残存Lifecycle責務分離 |
+| [10-25](./10-deployment-and-quality/tickets/AWOP-10-25-task-execution-residual-boundary.md) | — | 10-22、10-18-C3-R4 | Task Execution実装の残存Lifecycle責務分離 |
+| [10-26](./10-deployment-and-quality/tickets/AWOP-10-26-artifact-input-mapping-residual-boundary.md) | — | 10-21、10-18-C3-R4 | Artifact入力／Mappingの残存責務分離 |
+| [10-27](./10-deployment-and-quality/tickets/AWOP-10-27-task-execution-input-gate-residual-boundary.md) | — | 10-25、10-18-C3-R4 | Runner Task Execution入力／Gateの残存責務分離 |
 
 ## Staging開始Gate
 
