@@ -46,7 +46,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-10-07-R1 | [PR #24 Retry／Stale累積カウンタ契約と閾値Test](./tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | 3 | C0、C1、AWOP-13-07、PR #24レビュー指摘 | BACKLOG |
+| AWOP-10-07-R1 | [PR #24 Retry／Stale累積カウンタ契約と閾値Test](./tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | 3 | C0、C1、AWOP-13-07、PR #24レビュー指摘 | IN_PROGRESS |
 
 ## 分割済み子チケット
 

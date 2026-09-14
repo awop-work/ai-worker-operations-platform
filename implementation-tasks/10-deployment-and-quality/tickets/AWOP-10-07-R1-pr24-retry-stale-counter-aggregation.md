@@ -1,6 +1,6 @@
 # AWOP-10-07-R1: PR #24 Retry／Stale累積カウンタ契約と閾値Test
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：3人日（親AWOP-10-07の標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -11,6 +11,13 @@
 - 対象PR：#24
 - 依存：AWOP-10-07-C0、AWOP-10-07-C1、AWOP-13-07、PR #24レビュー指摘
 - 所有Repository：`awop-control-plane`
+
+## Coordinator開始判定（2026-09-14）
+
+- AWOP-10-07-C0、AWOP-10-07-C1、AWOP-13-07は`DONE`で、PR #24は`main`へMerge済みである。
+- PR #24の変更Path、既存Worktree、他の実行Ticketとの競合がなく、Write Scopeと検証範囲を`awop-control-plane`内で分離できることを確認した。
+- 実監視Sink、業務Call Site、外部Alert接続、Productionの集計期間・閾値を対象外とするため、外部接続・Credential・本番Gateは不要である。
+- 上記の依存、Gate、Scopeを確認したため、`READY`として初回Dispatchする。
 
 ## 目的
 

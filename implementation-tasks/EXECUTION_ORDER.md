@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-14）
 
-正式Ticket 550件：`DONE` 412／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 3（TODO 125）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 550件：`DONE` 412／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 2（TODO 125）／`BLOCKED` 0／`CANCELED` 9。
 
 ### 着手中（2026-09-14）
 
@@ -57,7 +57,7 @@ Open PR提出済みのTicketは新規Dispatch対象から除外する。PRの存
 | PRなし候補 | [AWOP-10-04-C0](./10-deployment-and-quality/tickets/AWOP-10-04-C0-restore-generation-invalidation.md) | `TODO` | なし | 複数Runtimeの所有範囲と検証分担を確定後にREADY候補 |
 | 受入済み | [AWOP-10-07-C0](./10-deployment-and-quality/tickets/AWOP-10-07-C0-safe-metrics-labels.md) | `DONE` | なし | Worker-2 attempt 2とCoordinator側の専用Unit Test 4/4を確認し受入済み |
 | 受入済み | [AWOP-10-07-C1](./10-deployment-and-quality/tickets/AWOP-10-07-C1-alert-runbook-thresholds.md) | `DONE` | なし | Worker-1 attempt 2、Coordinator側の専用Unit Test 4/4、Scoped TypeScript検査を確認し受入済み |
-| PRなし候補 | [AWOP-10-07-R1](./10-deployment-and-quality/tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | `BACKLOG` | なし | C0／C1完了後の開発用累積カウンタ契約・閾値Test。PR #24の変更Pathとの分離確認後にREADY候補 |
+| 進行中 | [AWOP-10-07-R1](./10-deployment-and-quality/tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | `IN_PROGRESS` | なし | 依存・Gate・変更Pathの競合を確認し、worker-1 attempt 1へ`none`／`control-plane`でDispatch済み |
 | Gate待ち | [AWOP-07-04-C0](./07-conflict-and-gates/tickets/AWOP-07-04-C0-uncertainty-routing-rules.md) | `TODO` | なし | IP-04のSupervisor／Explore契約待ち |
 | Gate待ち | [AWOP-08-05-C1](./08-maps/tickets/AWOP-08-05-C1-supervisor-impact-draft.md) | `TODO` | なし | IP-04のSupervisor Adapter待ち |
 | Gate待ち | [AWOP-10-08-C0](./10-deployment-and-quality/tickets/AWOP-10-08-C0-load-data-metrics.md) | `TODO` | なし | AWOP-10-01／AWOP-10-10とAWOP-02-09／AWOP-06-09の完了待ち |
