@@ -51,6 +51,8 @@ VPS構成で扱える既存の監視手段を使い、独自Collectorを作ら�
 
 PR #24のレビューで、Retry／stale拒否の各`count=1`を単発Sampleのまま閾値へ比較すると、3回のイベントが承認済み閾値3へ到達しない点を確認した。これはC0／C1の本番接続を追加する修正ではなく、開発時に増分値と累積値を区別して検証する契約不足であるため、[AWOP-10-07-R1](./AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md)へ分離する。R1は親AWOP-10-07の標準7人日へ二重計上せず、実監視Sink、業務Call Site、外部Alert接続、Productionの集計期間・閾値は対象外とする。R1の実装開始前にPR #24の変更Pathとの競合がないことを確認する。
 
+R1の開発用累積カウンタ契約・閾値Testは、C0／C1／AWOP-13-07、PR #24のMerge後に実装し、変更Path、AC、局所ValidationをCoordinatorが確認して`DONE`へ受入れた。これによりPR #24レビューで分離した開発用Follow-upは完了した。Productionの業務Call Site、監視Sink、外部Alert接続、集計期間・保持・Resetの決定は別の後続Ticketとして残す。
+
 ## Coordinator受入記録（2026-09-14）
 
 C0／C1のReport、Summary、実差分、専用Unit Testを突合し、C0の5種類の安全な運用MetricsとC1の5種類のAlert分類・技術Runbook参照が、親TicketのMetrics、Alert、秘密非記録の対象とAcceptance Criteriaを網羅していることを確認した。C0専用Unit Test 4/4、C1専用Unit Test 4/4、各Scoped TypeScript検査、対象ESLint、in-memory sink／Alert sink smoke、`git diff --check`成功を確認した。承認済みVersionなし・不整合閾値をfail-closedとし、未承認のProduction数値、Secret・Token・確認Code・Artifact本文、独自Collector、外部監視接続を追加していない。Runbook本文はAWOP-10-09の責務として参照契約と分離されている。全子TicketがDONEで親ACを満たしたため、AWOP-10-07をDONEとして受入する。control-plane全体TypeScript検査に残る`@awop/protocol`型宣言不足は実行環境の未解決事項であり、C0／C1固有の失敗ではない。

@@ -1,6 +1,6 @@
 # AWOP-10-07-R1: PR #24 Retry／Stale累積カウンタ契約と閾値Test
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：3人日（親AWOP-10-07の標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -68,3 +68,9 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 ## 実装メモ
 
 既存の運用Metrics信号と有限Labelを再利用し、独自Collectorや永続状態を追加しない。集計系列の境界は呼出し側から明示的に受け取り、Productionの時間窓・Reset・保持・重複排除方式はこのTicketで決めない。既存C1の閾値評価は、累積値を入力として受け取る契約を維持する。本番の業務Call Site、Monitoring Sink、Counter保持へ接続する作業は別の正式Follow-upとする。
+
+## Coordinator受入記録（2026-09-14）
+
+- Worker-1 attempt-01の`completed` Report、Summary、実差分を確認し、変更PathがWrite Scope内の3Pathに限定されていることを確認した。
+- Retry／staleのincrementとcumulativeの型分離、系列別集計、閾値3の到達、異系列混算防止、空入力・不正増分・累積値再投入・未承認／不整合閾値・unsafe labelの否定条件を確認した。
+- 対象TypeScript、Targeted ESLint、Control Plane Test Build、C0／C1／R1専用Test 13/13、`git diff --check`が成功した。Repository全体checkとPR CIはPR側の確認へ委譲し、Production接続・外部Alert・業務Call Siteは対象外のままとしたため、R1を`DONE`として受入れた。
