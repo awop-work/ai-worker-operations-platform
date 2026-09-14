@@ -28,7 +28,7 @@
 | AWOP-10-03 | DONE | `coordination/awop-10-03` | — |
 | AWOP-10-03-C0 | DONE | `coordination/awop-10-03` | worker-3 |
 | AWOP-10-03-C1 | DONE | `coordination/awop-10-03` | — |
-| AWOP-10-07 | IN_PROGRESS | `coordination/awop-10-07-20260914` | — |
+| AWOP-10-07 | DONE | `coordination/awop-10-07-20260914` | — |
 | AWOP-10-07-C0 | DONE | `coordination/awop-10-07-20260914` | worker-2 |
 | AWOP-10-07-C1 | DONE | `coordination/awop-10-07-20260914` | worker-1 |
 
@@ -46,7 +46,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-10-07-R1 | [PR #24 Retry／Stale累積カウンタ契約と閾値Test](./tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | 3 | C0、C1、AWOP-13-07、PR #24レビュー指摘 | IN_PROGRESS |
+| AWOP-10-07-R1 | [PR #24 Retry／Stale累積カウンタ契約と閾値Test](./tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | 3 | C0、C1、AWOP-13-07、PR #24レビュー指摘 | DONE |
 
 ## 分割済み子チケット
 

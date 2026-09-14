@@ -1,6 +1,6 @@
 # AWOP-10-07: Metrics、Alert、秘密非記録
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：7人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 18
@@ -51,7 +51,7 @@ VPS構成で扱える既存の監視手段を使い、独自Collectorを作ら�
 
 PR #24のレビューで、Retry／stale拒否の各`count=1`を単発Sampleのまま閾値へ比較すると、3回のイベントが承認済み閾値3へ到達しない点を確認した。これはC0／C1の本番接続を追加する修正ではなく、開発時に増分値と累積値を区別して検証する契約不足であるため、[AWOP-10-07-R1](./AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md)へ分離する。R1は親AWOP-10-07の標準7人日へ二重計上せず、実監視Sink、業務Call Site、外部Alert接続、Productionの集計期間・閾値は対象外とする。R1の実装開始前にPR #24の変更Pathとの競合がないことを確認する。
 
-R1の開発用累積カウンタ契約・閾値Testは、C0／C1／AWOP-13-07、PR #24のMerge後に初回実装し、変更Path、AC、局所ValidationをCoordinatorが確認して受入れた。PR #25のレビューでAlert API境界にraw counterが累積集計を迂回できる不備が見つかったため、同じR1で修正中である。Productionの業務Call Site、監視Sink、外部Alert接続、集計期間・保持・Resetの決定は別の後続Ticketとして残す。
+R1の開発用累積カウンタ契約・閾値Testは、C0／C1／AWOP-13-07、PR #24のMerge後に初回実装し、変更Path、AC、局所ValidationをCoordinatorが確認して受入れた。PR #25のレビューでAlert API境界にraw counterが累積集計を迂回できる不備が見つかったため、同じR1で修正し、CIを含む再受入条件を確認した。Productionの業務Call Site、監視Sink、外部Alert接続、集計期間・保持・Resetの決定は別の後続Ticketとして残す。
 
 ## Coordinator受入記録（初回実装、2026-09-14）
 
@@ -60,3 +60,7 @@ C0／C1のReport、Summary、実差分、専用Unit Testを突合し、C0の5種
 ## PR #25レビュー修正の再開（2026-09-14）
 
 PR #25のレビュー指摘は、R1の累積カウンタ契約が既存C1のraw counter入口で迂回できるという、親のAlert整合性に関わる必須修正である。R1を再受入れするまで親AWOP-10-07も`IN_PROGRESS`とし、修正後のPR CIとAcceptance Evidenceを確認してから再度`DONE`へ更新する。Production接続・外部Alert・集計期間・保持・Resetは今回も対象外とする。
+
+## Coordinator受入記録（PR #25レビュー修正、2026-09-14）
+
+PR #25 Head `655839b`で、Retry／staleのraw counterを`evaluate()`から拒否し、累積値だけを`evaluateCumulative()`へ通す境界修正と、既存C1／R1回帰Testの更新を確認した。R1の再受入記録、対象TypeScript／ESLint／Build／専用Test 14/14、`git diff --check`、CI run `34817166558`の通常チェック・全必須DBゲート成功を突合した。R1のACと親のMetrics／Alert／秘密非記録の受入条件を満たしたため、AWOP-10-07を再度`DONE`へ更新する。

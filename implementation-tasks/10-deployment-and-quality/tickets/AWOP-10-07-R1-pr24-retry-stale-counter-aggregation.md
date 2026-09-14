@@ -1,6 +1,6 @@
 # AWOP-10-07-R1: PR #24 Retry／Stale累積カウンタ契約と閾値Test
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：3人日（親AWOP-10-07の標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -35,10 +35,10 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 
 ## 対象
 
-- [ ] Retryとstale拒否について、イベント増分値とAlert評価へ渡す累積値を別の契約として表現する
-- [ ] 明示された集計系列の境界を越えて値を混ぜず、暗黙のGlobal Counterを作らない
-- [ ] 累積値を既存の承認済み閾値評価へ渡す開発用境界を実装する
-- [ ] C0の安全なLabel制約とC1の承認済み閾値Version・fail-closed条件を維持する
+- [x] Retryとstale拒否について、イベント増分値とAlert評価へ渡す累積値を別の契約として表現する
+- [x] 明示された集計系列の境界を越えて値を混ぜず、暗黙のGlobal Counterを作らない
+- [x] 累積値を既存の承認済み閾値評価へ渡す開発用境界を実装する
+- [x] C0の安全なLabel制約とC1の承認済み閾値Version・fail-closed条件を維持する
 
 ## 対象外
 
@@ -50,21 +50,21 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 
 ## 受け入れ条件
 
-- [ ] 増分値と累積値の意味が型または明示的な契約で区別され、単発増分を累積値として誤ってAlert評価へ渡さない
-- [ ] 同じ集計系列でRetryの`1 + 1 + 1`を累積し、承認済み閾値3へ到達したときだけAlert評価が阻害Alertを返す
-- [ ] 同じ集計系列でstale拒否の`1 + 1 + 1`を累積し、承認済み閾値3へ到達したときだけAlert評価が阻害Alertを返す
-- [ ] `1 + 1`では閾値3に到達せず、異なる集計系列の値が相互に加算されない
-- [ ] 未設定・未承認・不整合な閾値Versionは既存C1と同じくfail-closedで拒否し、Production数値をDefaultへ埋め込まない
-- [ ] Secret、Token、確認Code、Artifact本文、高Cardinality値を集計Key、Label、Log、Errorへ含めない
-- [ ] 本番業務処理、監視Sink、外部Serviceへ接続せず、変更がWrite Scope内に限定される
+- [x] 増分値と累積値の意味が型または明示的な契約で区別され、単発増分を累積値として誤ってAlert評価へ渡さない
+- [x] 同じ集計系列でRetryの`1 + 1 + 1`を累積し、承認済み閾値3へ到達したときだけAlert評価が阻害Alertを返す
+- [x] 同じ集計系列でstale拒否の`1 + 1 + 1`を累積し、承認済み閾値3へ到達したときだけAlert評価が阻害Alertを返す
+- [x] `1 + 1`では閾値3に到達せず、異なる集計系列の値が相互に加算されない
+- [x] 未設定・未承認・不整合な閾値Versionは既存C1と同じくfail-closedで拒否し、Production数値をDefaultへ埋め込まない
+- [x] Secret、Token、確認Code、Artifact本文、高Cardinality値を集計Key、Label、Log、Errorへ含めない
+- [x] 本番業務処理、監視Sink、外部Serviceへ接続せず、変更がWrite Scope内に限定される
 
 ## 検証
 
-- [ ] Retryの複数増分と閾値3のUnit Test
-- [ ] stale拒否の複数増分と閾値3のUnit Test
-- [ ] 閾値未到達、異なる集計系列、空入力、不正な増分値の否定Test
-- [ ] 未承認Version、不整合Threshold、Secret非記録の回帰Test
-- [ ] 対象PathのTypeScript検査、対象Lint、`git diff --check`
+- [x] Retryの複数増分と閾値3のUnit Test
+- [x] stale拒否の複数増分と閾値3のUnit Test
+- [x] 閾値未到達、異なる集計系列、空入力、不正な増分値の否定Test
+- [x] 未承認Version、不整合Threshold、Secret非記録の回帰Test
+- [x] 対象PathのTypeScript検査、対象Lint、`git diff --check`
 
 ## 実装メモ
 
@@ -81,3 +81,9 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 - PR #25のレビューで、C0が出力するRetry／staleのraw counter `SafeMetricSample`を既存`evaluate(unknown)`が直接受理でき、累積集計を迂回して単発値を閾値評価できる不備を確認した。これは要件§18.2の再送・同一判定の整合性、および本Ticketの「増分値を累積値として誤ってAlert評価へ渡さない」に反するため、必須修正としてR1を`IN_PROGRESS`へ戻す。
 - Retry／staleのraw counterは専用の累積契約だけをAlert評価へ渡し、Queue／Heartbeat／Storageのgauge入口は維持する。`evaluateCumulative()`は累積parserを直接通し、同じ契約を既存C1 Testでも検証する。
 - 上記の回帰を既存C1 Testで確認する必要があるため、`tests/unit/awop-10-07-c1-alert-runbook-thresholds.test.ts`をWrite Scopeへ正式に追加した。ProductionのCall Site、監視Sink、外部Alert、集計期間・保持・Resetは引き続き対象外とする。
+
+## Coordinator受入記録（レビュー修正、2026-09-14）
+
+- Worker-1 attempt-02の`completed` Reportを確認して`_collect AWOP-10-07-R1`を実行した。変更はWrite Scopeを補正した3Path（Alert境界、既存C1 Test、R1回帰Test）に限定されている。
+- `evaluate()`がRetry／staleのraw counter `SafeMetricSample`を拒否し、`evaluateCumulative()`だけが累積parserを通して閾値評価すること、Queue／Heartbeat／Storageのgauge入口を維持することを実差分と回帰Testで確認した。
+- 対象TypeScript検査、対象ESLint、Control Plane Test Build、C0／C1／R1専用Test 14/14、`git diff --check`が成功した。PR #25 Head `655839b`のCI run `34817166558`も通常チェックと全必須DBゲートを含めて成功したため、R1を再度`DONE`へ受入れ可能と判定する。
