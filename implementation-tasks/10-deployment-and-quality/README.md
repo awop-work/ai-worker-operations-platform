@@ -21,13 +21,16 @@
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
 
-## 着手状況（2026-09-10）
+## 着手状況（2026-09-14）
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
 | AWOP-10-03 | DONE | `coordination/awop-10-03` | — |
 | AWOP-10-03-C0 | DONE | `coordination/awop-10-03` | worker-3 |
 | AWOP-10-03-C1 | DONE | `coordination/awop-10-03` | — |
+| AWOP-10-07 | DONE | `coordination/awop-10-07-20260914` | — |
+| AWOP-10-07-C0 | DONE | `coordination/awop-10-07-20260914` | worker-2 |
+| AWOP-10-07-C1 | DONE | `coordination/awop-10-07-20260914` | worker-1 |
 
 ### AWOP-10-03 PR #96 Review修正 Follow-up
 
@@ -39,6 +42,12 @@
 | AWOP-10-03-R4 | [PR #96 Capture provenanceと外部Data Scopeの修正](./tickets/AWOP-10-03-R4-pr96-capture-provenance-data-scope.md) | 4 | R1、R2、R3、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
 | AWOP-10-03-R5 | [PR #96 RetentionのCAPTURED境界修正](./tickets/AWOP-10-03-R5-pr96-retention-captured-boundary.md) | 2 | C0、C1、R1〜R4、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
 
+### AWOP-10-07 PR #24レビュー修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-10-07-R1 | [PR #24 Retry／Stale累積カウンタ契約と閾値Test](./tickets/AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md) | 3 | C0、C1、AWOP-13-07、PR #24レビュー指摘 | BACKLOG |
+
 ## 分割済み子チケット
 
 子チケットの人日は親チケットの内訳であり、領域合計へ二重計上しない。AWOP-10-01はB-07承認値の構成・価格・Data配置・Domain条件を確認し、外部Resource作成の個別承認が揃うまで実環境へ着手しない。
@@ -46,6 +55,8 @@
 | 親 | 子 | 人日 | 子の依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | IN_PROGRESS |
+| AWOP-10-07 | [AWOP-10-07-C0](./tickets/AWOP-10-07-C0-safe-metrics-labels.md) | 4 | 親の先行依存 | DONE |
+| AWOP-10-07 | [AWOP-10-07-C1](./tickets/AWOP-10-07-C1-alert-runbook-thresholds.md) | 3 | C0 | DONE |
 | AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | BACKLOG |
 
 ## 継続的Repository衛生
