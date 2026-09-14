@@ -8,7 +8,7 @@
 - 対応AC：AWOP-10-07のMetrics／Alert、秘密非記録、Release Readiness
 - 親チケット：AWOP-10-07
 - 対象Ticket：AWOP-10-07-C0、AWOP-10-07-C1
-- 対象PR：#24
+- 対象PR：#24のレビュー指摘を実装するPR #25
 - 依存：AWOP-10-07-C0、AWOP-10-07-C1、AWOP-13-07、PR #24レビュー指摘
 - 所有Repository：`awop-control-plane`
 
@@ -20,6 +20,7 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 
 - `src/control-server/observability/operational-counter-aggregation.ts`（既存の安全な運用Metrics信号を、明示された集計系列内で累積値へ畳み込む純粋な開発用境界）
 - `src/control-server/observability/operational-alerts.ts`（累積値を入力する閾値評価境界の型または最小契約変更だけを許可する。既存Sinkへの接続は行わない）
+- `tests/unit/awop-10-07-c1-alert-runbook-thresholds.test.ts`（累積カウンタ入力契約へ既存C1のcounter回帰Testを合わせる。C1の製品責務は変更しない）
 - `tests/unit/awop-10-07-r1-retry-stale-counter-aggregation.test.ts`
 - `implementation-tasks/summaries/AWOP-10-07-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
@@ -61,3 +62,7 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 ## 実装メモ
 
 既存の運用Metrics信号と有限Labelを再利用し、独自Collectorや永続状態を追加しない。集計系列の境界は呼出し側から明示的に受け取り、Productionの時間窓・Reset・保持・重複排除方式はこのTicketで決めない。既存C1の閾値評価は、累積値を入力として受け取る契約を維持する。本番の業務Call Site、Monitoring Sink、Counter保持へ接続する作業は別の正式Follow-upとする。
+
+## PR #25レビュー範囲補正
+
+PR #25では、Retry／staleのraw counterを`evaluate()`へ渡せず、累積値だけを`evaluateCumulative()`へ渡す境界を追加した。既存C1 Testは変更前のraw counter入力をAlert評価する期待値を持つため、同じ契約変更の回帰を維持する目的で`tests/unit/awop-10-07-c1-alert-runbook-thresholds.test.ts`をWrite Scopeへ追加する。これはTest契約の更新だけであり、C1の製品実装、業務Call Site、監視Sink、外部Service、Production値の決定をR1へ移管しない。
