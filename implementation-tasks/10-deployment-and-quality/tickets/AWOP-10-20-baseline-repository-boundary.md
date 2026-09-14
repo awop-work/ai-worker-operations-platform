@@ -21,9 +21,9 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 対象
 
-- [ ] Analysis Binding固有の型・検証・Repository実装とBaseline Draft固有の型・検証・Repository実装を責務に沿って分離する
-- [ ] 既存Callerが同じ公開PathからFactory・型・aliasを解決できるFacade／re-export境界を維持する
-- [ ] Binding取得、Baseline作成・編集・Submit・Confirm、MapVersion／Audit、Project scope、Serializable Transactionの順序と失敗契約を維持する
+- [x] Analysis Binding固有の型・検証・Repository実装とBaseline Draft固有の型・検証・Repository実装を責務に沿って分離する
+- [x] 既存Callerが同じ公開PathからFactory・型・aliasを解決できるFacade／re-export境界を維持する
+- [x] Binding取得、Baseline作成・編集・Submit・Confirm、MapVersion／Audit、Project scope、Serializable Transactionの順序と失敗契約を維持する
 
 ## 対象外
 
@@ -34,19 +34,19 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 受け入れ条件
 
-- [ ] 既存のBaseline Draft／Analysis Bindingの公開ImportとFactoryが破壊的変更なく解決する
-- [ ] Baseline DraftとAnalysis BindingのData owner、失敗処理、Transaction境界が新Module間で二重所有されない
-- [ ] `AWOP-08-04`の既存Unit／Integration Testが同じコード経路で通過する
-- [ ] 変更PathがWrite Scope内の実装ファイルだけである
+- [x] 既存のBaseline Draft／Analysis Bindingの公開ImportとFactoryが破壊的変更なく解決する
+- [x] Baseline DraftとAnalysis BindingのData owner、失敗処理、Transaction境界が新Module間で二重所有されない
+- [x] `AWOP-08-04`の既存Unit／Integration Testが同じコード経路で通過する
+- [x] 変更PathがWrite Scope内の実装ファイルだけである
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`または対象Sourceを含む所有RepositoryのTypeScript typecheck
-- [ ] `npm run build:repository-remaining:compiled`または対象Sourceを含む所有Repositoryの同等TypeScript build
-- [ ] `npm run typecheck:control-plane-tests`
-- [ ] Baseline Draft lifecycle Unit／Persistence Integration Test
-- [ ] 公開Facadeのimport smoke、Project scope／version／state conflictの否定経路
-- [ ] `git diff --check`
+- [x] `npm run typecheck:repository-remaining`または対象Sourceを含む所有RepositoryのTypeScript typecheck
+- [x] `npm run build:repository-remaining:compiled`または対象Sourceを含む所有Repositoryの同等TypeScript build
+- [x] `npm run typecheck:control-plane-tests`
+- [x] Baseline Draft lifecycle Unit／Persistence Integration Test
+- [x] 公開Facadeのimport smoke、Project scope／version／state conflictの否定経路
+- [x] `git diff --check`
 
 ## 実装メモ
 

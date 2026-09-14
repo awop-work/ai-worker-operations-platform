@@ -37,9 +37,9 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 対象
 
-- [ ] Analysis BindingとBaseline Draftの入力・Record変換・Snapshot検証・永続化処理を、責務の所有者が明確な内部Moduleへ整理する
-- [ ] 公開Facadeに残す責務を公開入口とcompositionへ限定し、型・Error・Factory・Data ownerを複製しない
-- [ ] 既存のProject scope、Version／State conflict、Serializable Transactionの順序と失敗契約を維持する
+- [x] Analysis BindingとBaseline Draftの入力・Record変換・Snapshot検証・永続化処理を、責務の所有者が明確な内部Moduleへ整理する
+- [x] 公開Facadeに残す責務を公開入口とcompositionへ限定し、型・Error・Factory・Data ownerを複製しない
+- [x] 既存のProject scope、Version／State conflict、Serializable Transactionの順序と失敗契約を維持する
 
 ## 対象外
 
@@ -50,19 +50,19 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 受け入れ条件
 
-- [ ] 既存のBaseline Draft／Analysis Bindingの公開ImportとFactoryが同じPathから解決する
-- [ ] Analysis BindingとBaseline DraftのData owner、失敗処理、Transaction境界が内部Module間で二重所有されない
-- [ ] Baseline Draft lifecycleのUnit／Persistence Integration Testと、Project scope／version／state conflictの否定経路が同じコード経路で通過する
-- [ ] 結果の各Moduleが単一の変更理由を持ち、実装ファイル以外に変更がない
+- [x] 既存のBaseline Draft／Analysis Bindingの公開ImportとFactoryが同じPathから解決する
+- [x] Analysis BindingとBaseline DraftのData owner、失敗処理、Transaction境界が内部Module間で二重所有されない
+- [x] Baseline Draft lifecycleのUnit／Persistence Integration Testと、Project scope／version／state conflictの否定経路が同じコード経路で通過する
+- [x] 結果の各Moduleが単一の変更理由を持ち、実装ファイル以外に変更がない
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] `npm run typecheck:control-plane-tests`
-- [ ] `npm run build:repository-remaining:compiled`
-- [ ] `npm run build:control-plane-tests:compiled`
-- [ ] AWOP-08-04 focused Unit／Persistence Integration（PostgreSQLを含む）
-- [ ] 公開Facade import smoke、Architecture／file-size check、Lint、`git diff --check`
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm run typecheck:control-plane-tests`
+- [x] `npm run build:repository-remaining:compiled`
+- [x] `npm run build:control-plane-tests:compiled`
+- [x] AWOP-08-04 focused Unit／Persistence Integration（PostgreSQLを含む）
+- [x] 公開Facade import smoke、Architecture／file-size check、Lint、`git diff --check`
 
 ## 実装メモ
 

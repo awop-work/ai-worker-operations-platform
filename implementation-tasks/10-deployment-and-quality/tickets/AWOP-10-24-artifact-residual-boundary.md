@@ -24,9 +24,9 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 対象
 
-- [ ] Artifact StorageとCleanupのData owner、Persistence helper、Lifecycle orchestrationを責務の所有者が明確な内部Moduleへ整理する
-- [ ] Compensation／Staging ownershipとRetention／Deletion／Recoveryの変更理由を混在させず、Facadeは公開入口とcompositionに限定する
-- [ ] Project／Task／Execution scope、Row lock、Transaction、Audit、Retry／Recoveryの順序と失敗契約を維持する
+- [x] Artifact StorageとCleanupのData owner、Persistence helper、Lifecycle orchestrationを責務の所有者が明確な内部Moduleへ整理する
+- [x] Compensation／Staging ownershipとRetention／Deletion／Recoveryの変更理由を混在させず、Facadeは公開入口とcompositionに限定する
+- [x] Project／Task／Execution scope、Row lock、Transaction、Audit、Retry／Recoveryの順序と失敗契約を維持する
 
 ## 対象外
 
@@ -37,19 +37,19 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 受け入れ条件
 
-- [ ] 既存のArtifact Repository公開ImportとFactoryが同じPathから解決する
-- [ ] Storage、Cleanup、Compensation、Retention／Deletion／RecoveryのData ownerとTransaction境界が二重所有されない
-- [ ] Artifact storage／share transactionの正常系、Quota／scope／state／retryの否定系、Cleanup recoveryが同じコード経路で通過する
-- [ ] 結果の各Moduleが単一の変更理由を持ち、実装ファイル以外に変更がない
+- [x] 既存のArtifact Repository公開ImportとFactoryが同じPathから解決する
+- [x] Storage、Cleanup、Compensation、Retention／Deletion／RecoveryのData ownerとTransaction境界が二重所有されない
+- [x] Artifact storage／share transactionの正常系、Quota／scope／state／retryの否定系、Cleanup recoveryが同じコード経路で通過する
+- [x] 結果の各Moduleが単一の変更理由を持ち、実装ファイル以外に変更がない
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] `npm run typecheck:control-plane-tests`
-- [ ] `npm run build:repository-remaining:compiled`
-- [ ] `npm run build:control-plane-tests:compiled`
-- [ ] AWOP-09-08 storage／share transaction Integration（PostgreSQLを含む）
-- [ ] Architecture／file-size check、Lint、`git diff --check`
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm run typecheck:control-plane-tests`
+- [x] `npm run build:repository-remaining:compiled`
+- [x] `npm run build:control-plane-tests:compiled`
+- [x] AWOP-09-08 storage／share transaction Integration（PostgreSQLを含む）
+- [x] Architecture／file-size check、Lint、`git diff --check`
 
 ## 実装メモ
 

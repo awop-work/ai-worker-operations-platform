@@ -26,9 +26,9 @@ WorkerはRunner Runtime Repositoryの実装ファイルだけを変更し、Tick
 
 ## 対象
 
-- [ ] Task inputのProvider Permission envelope、command／args、Execution Scope検証を変更理由ごとの内部Moduleへ整理する
-- [ ] Gate capability読込、Queue／Resource／Worktree準備、Provider Permission revocationをData ownerごとに分離する
-- [ ] 公開Facadeの再export、identity／scope検証、fail-closed結果、停止・revocation経路を維持する
+- [x] Task inputのProvider Permission envelope、command／args、Execution Scope検証を変更理由ごとの内部Moduleへ整理する
+- [x] Gate capability読込、Queue／Resource／Worktree準備、Provider Permission revocationをData ownerごとに分離する
+- [x] 公開Facadeの再export、identity／scope検証、fail-closed結果、停止・revocation経路を維持する
 
 ## 対象外
 
@@ -39,18 +39,18 @@ WorkerはRunner Runtime Repositoryの実装ファイルだけを変更し、Tick
 
 ## 受け入れ条件
 
-- [ ] 既存 `task-execution-input.ts`、`task-execution-gates.ts` の公開ImportとResultが同じPathから解決する
-- [ ] Provider Permission、Execution Scope、Capability／Queue／Resource GateのData ownerが二重所有されない
-- [ ] malformed input、availability／authorization denial、safe stop／revocationの既存Unit／Integration Testが同じ結果を返す
-- [ ] 結果の各Moduleが単一の変更理由を持ち、Runner以外のRepositoryに変更がない
+- [x] 既存 `task-execution-input.ts`、`task-execution-gates.ts` の公開ImportとResultが同じPathから解決する
+- [x] Provider Permission、Execution Scope、Capability／Queue／Resource GateのData ownerが二重所有されない
+- [x] malformed input、availability／authorization denial、safe stop／revocationの既存Unit／Integration Testが同じ結果を返す
+- [x] 結果の各Moduleが単一の変更理由を持ち、Runner以外のRepositoryに変更がない
 
 ## 検証
 
-- [ ] `npm run typecheck`
-- [ ] `npm test`
-- [ ] `npm run test:integration`
-- [ ] `npm run build`
-- [ ] Architecture／file-size check、Lint、`git diff --check`
+- [x] `npm run typecheck`
+- [x] `npm test`
+- [x] `npm run test:integration`
+- [x] `npm run build`
+- [x] Architecture／file-size check、Lint、`git diff --check`
 
 ## 実装メモ
 

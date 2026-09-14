@@ -26,9 +26,9 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 対象
 
-- [ ] Artifact入力のfield／kind／lifecycle／retention検証を変更理由ごとの内部Moduleへ整理する
-- [ ] Artifact Record／Cleanup Recordのselect・変換と暗号化／復号を別のData ownerへ整理する
-- [ ] 既存Facadeから解決される公開型・定数・Parser／Mapping Factoryを維持し、入力値・body bytes・keyを結果やErrorへ漏らさない
+- [x] Artifact入力のfield／kind／lifecycle／retention検証を変更理由ごとの内部Moduleへ整理する
+- [x] Artifact Record／Cleanup Recordのselect・変換と暗号化／復号を別のData ownerへ整理する
+- [x] 既存Facadeから解決される公開型・定数・Parser／Mapping Factoryを維持し、入力値・body bytes・keyを結果やErrorへ漏らさない
 
 ## 対象外
 
@@ -39,19 +39,19 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 受け入れ条件
 
-- [ ] 既存 `artifact-repository-input.ts` と `artifact-repository-mapping.ts` の公開Import／Factoryが同じPathから解決する
-- [ ] Parser、Record Mapping、暗号化／復号のData ownerと失敗境界が二重所有されない
-- [ ] body digest、size／scope／lifecycle／retentionの正常系・否定系と暗号化key分離の既存Testが同じ結果を返す
-- [ ] 結果の各Moduleが単一の変更理由を持ち、実装ファイル以外に変更がない
+- [x] 既存 `artifact-repository-input.ts` と `artifact-repository-mapping.ts` の公開Import／Factoryが同じPathから解決する
+- [x] Parser、Record Mapping、暗号化／復号のData ownerと失敗境界が二重所有されない
+- [x] body digest、size／scope／lifecycle／retentionの正常系・否定系と暗号化key分離の既存Testが同じ結果を返す
+- [x] 結果の各Moduleが単一の変更理由を持ち、実装ファイル以外に変更がない
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`
-- [ ] `npm run typecheck:control-plane-tests`
-- [ ] `npm run build:repository-remaining:compiled`
-- [ ] `npm run build:control-plane-tests:compiled`
-- [ ] Artifact入力／Mappingの既存Unit Testと公開Import smoke
-- [ ] Architecture／file-size check、Lint、`git diff --check`
+- [x] `npm run typecheck:repository-remaining`
+- [x] `npm run typecheck:control-plane-tests`
+- [x] `npm run build:repository-remaining:compiled`
+- [x] `npm run build:control-plane-tests:compiled`
+- [x] Artifact入力／Mappingの既存Unit Testと公開Import smoke
+- [x] Architecture／file-size check、Lint、`git diff --check`
 
 ## 実装メモ
 

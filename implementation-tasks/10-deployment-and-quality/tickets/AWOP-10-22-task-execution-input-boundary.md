@@ -21,9 +21,9 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 対象
 
-- [ ] Task input、scope identity、command／argument、Provider Permission envelopeの検証・準備を実行Lifecycleから分離する
-- [ ] `TaskExecutionBoundary`を既存の公開入口として維持し、CallerのImport、lease loss／permission revocation、cancel／stopの順序を保つ
-- [ ] OS process、process group、Credential／Provider Permission、durable result、cleanupの所有者と失敗経路を変えない
+- [x] Task input、scope identity、command／argument、Provider Permission envelopeの検証・準備を実行Lifecycleから分離する
+- [x] `TaskExecutionBoundary`を既存の公開入口として維持し、CallerのImport、lease loss／permission revocation、cancel／stopの順序を保つ
+- [x] OS process、process group、Credential／Provider Permission、durable result、cleanupの所有者と失敗経路を変えない
 
 ## 対象外
 
@@ -33,19 +33,19 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 受け入れ条件
 
-- [ ] 既存のTaskExecutionBoundary／Factory／型／Statusと全Runner Callerが破壊的変更なく解決する
-- [ ] 外部入力検証が実行開始前に行われ、Provider Permission／scope identityのfail-closed境界が維持される
-- [ ] execute／cancel／lease loss／permission revocation／natural finishの作用順と後処理が変わらない
-- [ ] 既存Runner boundary Unit／Integration Testが同じ結果になる
-- [ ] 変更PathがWrite Scope内の実装ファイルだけである
+- [x] 既存のTaskExecutionBoundary／Factory／型／Statusと全Runner Callerが破壊的変更なく解決する
+- [x] 外部入力検証が実行開始前に行われ、Provider Permission／scope identityのfail-closed境界が維持される
+- [x] execute／cancel／lease loss／permission revocation／natural finishの作用順と後処理が変わらない
+- [x] 既存Runner boundary Unit／Integration Testが同じ結果になる
+- [x] 変更PathがWrite Scope内の実装ファイルだけである
 
 ## 検証
 
-- [ ] `npm run typecheck`
-- [ ] `npm run build`または所有Repositoryの同等TypeScript build
-- [ ] Runner boundary／execution slots／permission revocation／cancelの既存Unit・Integration Test
-- [ ] invalid input、scope mismatch、lease loss、permission revoke、stop failureの否定経路
-- [ ] `git diff --check`
+- [x] `npm run typecheck`
+- [x] `npm run build`または所有Repositoryの同等TypeScript build
+- [x] Runner boundary／execution slots／permission revocation／cancelの既存Unit・Integration Test
+- [x] invalid input、scope mismatch、lease loss、permission revoke、stop failureの否定経路
+- [x] `git diff --check`
 
 ## 実装メモ
 

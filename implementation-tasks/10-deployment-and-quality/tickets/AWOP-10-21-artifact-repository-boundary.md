@@ -21,9 +21,9 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 対象
 
-- [ ] Artifact create／read／metadata／body経路とCleanup／plan deletion／retry／recovery経路を責務に沿って分離する
-- [ ] 既存Callerの公開ImportとArtifactRepository Facadeを維持し、CleanupのData ownerとLifecycle state ownerを一つに定める
-- [ ] Project scope、Quota／size validation、staging ownership、audit、serializable transaction、body storageの作用回数・順序・失敗契約を維持する
+- [x] Artifact create／read／metadata／body経路とCleanup／plan deletion／retry／recovery経路を責務に沿って分離する
+- [x] 既存Callerの公開ImportとArtifactRepository Facadeを維持し、CleanupのData ownerとLifecycle state ownerを一つに定める
+- [x] Project scope、Quota／size validation、staging ownership、audit、serializable transaction、body storageの作用回数・順序・失敗契約を維持する
 
 ## 対象外
 
@@ -34,20 +34,20 @@ WorkerはRuntime Repositoryの実装ファイルだけを変更し、Ticket、Su
 
 ## 受け入れ条件
 
-- [ ] 既存ArtifactRepository Port／Factory／Error／型と全Callerが破壊的変更なく解決する
-- [ ] Create／ReadとCleanup／Recoveryの責務が新Module間で二重所有されず、Facadeの公開入口が一意である
-- [ ] Artifact storage、share、project scope、cleanup transactionの既存Unit／Integration Testが同じ結果になる
-- [ ] body put／read／delete、audit append、retry／recoveryの実行順と回数が維持される
-- [ ] 変更PathがWrite Scope内の実装ファイルだけである
+- [x] 既存ArtifactRepository Port／Factory／Error／型と全Callerが破壊的変更なく解決する
+- [x] Create／ReadとCleanup／Recoveryの責務が新Module間で二重所有されず、Facadeの公開入口が一意である
+- [x] Artifact storage、share、project scope、cleanup transactionの既存Unit／Integration Testが同じ結果になる
+- [x] body put／read／delete、audit append、retry／recoveryの実行順と回数が維持される
+- [x] 変更PathがWrite Scope内の実装ファイルだけである
 
 ## 検証
 
-- [ ] `npm run typecheck:repository-remaining`または対象Sourceを含む所有RepositoryのTypeScript typecheck
-- [ ] `npm run build:repository-remaining:compiled`または対象Sourceを含む所有Repositoryの同等TypeScript build
-- [ ] `npm run typecheck:control-plane-tests`
-- [ ] Artifact storage／share／cleanup／project scope Unit・Integration Test
-- [ ] quota／size／scope／stale／retry／recoveryの否定経路
-- [ ] `git diff --check`
+- [x] `npm run typecheck:repository-remaining`または対象Sourceを含む所有RepositoryのTypeScript typecheck
+- [x] `npm run build:repository-remaining:compiled`または対象Sourceを含む所有Repositoryの同等TypeScript build
+- [x] `npm run typecheck:control-plane-tests`
+- [x] Artifact storage／share／cleanup／project scope Unit・Integration Test
+- [x] quota／size／scope／stale／retry／recoveryの否定経路
+- [x] `git diff --check`
 
 ## 実装メモ
 
