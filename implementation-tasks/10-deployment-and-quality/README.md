@@ -31,6 +31,14 @@
 | AWOP-10-07 | DONE | `coordination/awop-10-07-20260914` | — |
 | AWOP-10-07-C0 | DONE | `coordination/awop-10-07-20260914` | worker-2 |
 | AWOP-10-07-C1 | DONE | `coordination/awop-10-07-20260914` | worker-1 |
+| AWOP-10-20 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-21 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-22 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
+| AWOP-10-23 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-24 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-25 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-26 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-27 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
 
 ### AWOP-10-03 PR #96 Review修正 Follow-up
 
@@ -72,6 +80,14 @@
 | ~~AWOP-10-16~~ | ~~[Repository import alias統一](./tickets/AWOP-10-16-import-alias-standardization.md)~~ | 2 | なし |
 | AWOP-10-18 | [Repository構成と保守性の整理](./tickets/AWOP-10-18-repository-hygiene.md) | 5 | AWOP-10-12、AWOP-10-15-P4 |
 | AWOP-10-19 | [不要なTest Caseの重複整理](./tickets/AWOP-10-19-test-case-pruning.md) | 3 | AWOP-10-18 |
+| AWOP-10-20 | [Baseline／Analysis Binding Repository境界整理](./tickets/AWOP-10-20-baseline-repository-boundary.md) | 2 | AWOP-08-04-R4、AWOP-10-18-C3-R4 |
+| AWOP-10-21 | [Artifact RepositoryのLifecycle／Cleanup境界整理](./tickets/AWOP-10-21-artifact-repository-boundary.md) | 2.5 | AWOP-09-08-R11、AWOP-10-18-C3-R4 |
+| AWOP-10-22 | [Runner Task Execution入力境界整理](./tickets/AWOP-10-22-task-execution-input-boundary.md) | 2 | AWOP-05-08-I1-R5、AWOP-10-18-C3-R4 |
+| AWOP-10-23 | [Baseline／Analysis実装の残存責務分離](./tickets/AWOP-10-23-baseline-analysis-residual-boundary.md) | 3 | AWOP-10-20、AWOP-10-18-C3-R4 |
+| AWOP-10-24 | [Artifact実装の残存Lifecycle責務分離](./tickets/AWOP-10-24-artifact-residual-boundary.md) | 3 | AWOP-10-21、AWOP-10-18-C3-R4 |
+| AWOP-10-25 | [Task Execution実装の残存Lifecycle責務分離](./tickets/AWOP-10-25-task-execution-residual-boundary.md) | 2 | AWOP-10-22、AWOP-10-18-C3-R4 |
+| AWOP-10-26 | [Artifact入力／Mappingの残存責務分離](./tickets/AWOP-10-26-artifact-input-mapping-residual-boundary.md) | 2 | AWOP-10-21、AWOP-10-18-C3-R4 |
+| AWOP-10-27 | [Runner Task Execution入力／Gateの残存責務分離](./tickets/AWOP-10-27-task-execution-input-gate-residual-boundary.md) | 2 | AWOP-10-25、AWOP-10-18-C3-R4 |
 
 AWOP-10-18は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
