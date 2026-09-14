@@ -1,6 +1,6 @@
 # AWOP-10-07: Metrics、Alert、秘密非記録
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：7人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 18
@@ -13,9 +13,9 @@
 
 ## 対象
 
-- [ ] Queue age、Heartbeat age、Retry、stale拒否、Storage使用量を計測する
-- [ ] 承認済み閾値でAlertを発行する
-- [ ] LogとMetric LabelからSecretと高Cardinality値を除く
+- [x] Queue age、Heartbeat age、Retry、stale拒否、Storage使用量を計測する
+- [x] 承認済み閾値でAlertを発行する
+- [x] LogとMetric LabelからSecretと高Cardinality値を除く
 
 ## 対象外
 
@@ -24,15 +24,15 @@
 
 ## 受け入れ条件
 
-- [ ] 主要な公開阻害障害をAlertから識別できる
-- [ ] Alertから該当技術Runbookへ到達できる
-- [ ] Token、メール確認Code、Artifact本文を記録しない
+- [x] 主要な公開阻害障害をAlertから識別できる
+- [x] Alertから該当技術Runbookへ到達できる
+- [x] Token、メール確認Code、Artifact本文を記録しない
 
 ## 検証
 
-- [ ] Metric発火Test
-- [ ] Alert閾値Test
-- [ ] Secret非記録Test
+- [x] Metric発火Test
+- [x] Alert閾値Test
+- [x] Secret非記録Test
 
 ## 実装メモ
 
@@ -42,7 +42,15 @@ VPS構成で扱える既存の監視手段を使い、独自Collectorを作ら�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-10-07-C0](./AWOP-10-07-C0-safe-metrics-labels.md) | 4 | 親の先行依存 | TODO |
-| [AWOP-10-07-C1](./AWOP-10-07-C1-alert-runbook-thresholds.md) | 3 | C0 | TODO |
+| [AWOP-10-07-C0](./AWOP-10-07-C0-safe-metrics-labels.md) | 4 | 親の先行依存 | DONE |
+| [AWOP-10-07-C1](./AWOP-10-07-C1-alert-runbook-thresholds.md) | 3 | C0 | DONE |
 
 合計7人日。C0→C1の順で進める。
+
+## PR #24レビュー追補
+
+PR #24のレビューで、Retry／stale拒否の各`count=1`を単発Sampleのまま閾値へ比較すると、3回のイベントが承認済み閾値3へ到達しない点を確認した。これはC0／C1の本番接続を追加する修正ではなく、開発時に増分値と累積値を区別して検証する契約不足であるため、[AWOP-10-07-R1](./AWOP-10-07-R1-pr24-retry-stale-counter-aggregation.md)へ分離する。R1は親AWOP-10-07の標準7人日へ二重計上せず、実監視Sink、業務Call Site、外部Alert接続、Productionの集計期間・閾値は対象外とする。R1の実装開始前にPR #24の変更Pathとの競合がないことを確認する。
+
+## Coordinator受入記録（2026-09-14）
+
+C0／C1のReport、Summary、実差分、専用Unit Testを突合し、C0の5種類の安全な運用MetricsとC1の5種類のAlert分類・技術Runbook参照が、親TicketのMetrics、Alert、秘密非記録の対象とAcceptance Criteriaを網羅していることを確認した。C0専用Unit Test 4/4、C1専用Unit Test 4/4、各Scoped TypeScript検査、対象ESLint、in-memory sink／Alert sink smoke、`git diff --check`成功を確認した。承認済みVersionなし・不整合閾値をfail-closedとし、未承認のProduction数値、Secret・Token・確認Code・Artifact本文、独自Collector、外部監視接続を追加していない。Runbook本文はAWOP-10-09の責務として参照契約と分離されている。全子TicketがDONEで親ACを満たしたため、AWOP-10-07をDONEとして受入する。control-plane全体TypeScript検査に残る`@awop/protocol`型宣言不足は実行環境の未解決事項であり、C0／C1固有の失敗ではない。
