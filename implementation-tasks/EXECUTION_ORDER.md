@@ -102,6 +102,9 @@ W37までの製品実装Waveとは独立した、現行SnapshotのTest Case整�
 | [10-25](./10-deployment-and-quality/tickets/AWOP-10-25-task-execution-residual-boundary.md) | — | 10-22、10-18-C3-R4 | Task Execution実装の残存Lifecycle責務分離 |
 | [10-26](./10-deployment-and-quality/tickets/AWOP-10-26-artifact-input-mapping-residual-boundary.md) | — | 10-21、10-18-C3-R4 | Artifact入力／Mappingの残存責務分離 |
 | [10-27](./10-deployment-and-quality/tickets/AWOP-10-27-task-execution-input-gate-residual-boundary.md) | — | 10-25、10-18-C3-R4 | Runner Task Execution入力／Gateの残存責務分離 |
+| [10-28](./10-deployment-and-quality/tickets/AWOP-10-28-non-system-test-removal-followup.md) | [10-28-C0](./10-deployment-and-quality/tickets/AWOP-10-28-C0-repository-test-wiring-removal.md)<br>[10-28-C1](./10-deployment-and-quality/tickets/AWOP-10-28-C1-import-alias-test-removal.md) | 13-12、10-13、10-15-P1、10-16、10-19 | 製品システム要件外Testと専用実行配線の削除追補 |
+| [10-29](./10-deployment-and-quality/tickets/AWOP-10-29-minimum-product-test-set.md) | [10-29-C0](./10-deployment-and-quality/tickets/AWOP-10-29-C0-control-plane-minimum-tests.md)<br>[10-29-C1](./10-deployment-and-quality/tickets/AWOP-10-29-C1-runner-minimum-tests.md)<br>[10-29-C2](./10-deployment-and-quality/tickets/AWOP-10-29-C2-protocol-minimum-tests.md)<br>[10-29-C3](./10-deployment-and-quality/tickets/AWOP-10-29-C3-web-minimum-tests.md) | 10-19、10-20〜10-28-C1 | Product機能保証の最小Test集合への整理 |
+| [10-30](./10-deployment-and-quality/tickets/AWOP-10-30-minimum-test-second-pass.md) | [10-30-C0](./10-deployment-and-quality/tickets/AWOP-10-30-C0-control-plane-minimum-tests-followup.md)<br>[10-30-C1](./10-deployment-and-quality/tickets/AWOP-10-30-C1-runner-minimum-tests-followup.md)<br>[10-30-C2](./10-deployment-and-quality/tickets/AWOP-10-30-C2-protocol-minimum-tests-followup.md) | 10-29 | AWOP-10-29後の最小Test集合追加縮減（Test追加なし） |
 
 ## Staging開始Gate
 
