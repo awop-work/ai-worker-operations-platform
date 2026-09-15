@@ -24,7 +24,15 @@ AWOP-06-09はA-25／B-09のDecision追補であり、下表の4人日は領域�
 
 | ID | チケット | 人日 | 主な依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-06-09 | [Project公平なAdmissionと安全処理予約](./tickets/AWOP-06-09-project-fair-admission.md) | 4 | AWOP-13-20、AWOP-06-05、AWOP-02-07 | BACKLOG |
+| AWOP-06-09 | [Project公平なAdmissionと安全処理予約](./tickets/AWOP-06-09-project-fair-admission.md) | 4 | AWOP-13-20、AWOP-06-05、AWOP-02-07 | DONE |
+
+### AWOP-06-09 PR #17統合Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-06-09-R1 | [Admission受領Transaction・安全Queue修正](./tickets/AWOP-06-09-R1-pr17-admission-transaction.md) | 5 | AWOP-06-09 | DONE |
+| AWOP-06-09-R2 | [公平Scheduler接続・受領Eligibility原子性修正](./tickets/AWOP-06-09-R2-pr17-scheduler-atomic-eligibility.md) | 5 | R1 | DONE |
+| AWOP-06-09-R3 | [PR #17最新mainコンフリクト解消](./tickets/AWOP-06-09-R3-pr17-main-conflict-resolution.md) | 1 | R1、R2、最新main | DONE |
 
 ## 着手状況（2026-09-10）
 
