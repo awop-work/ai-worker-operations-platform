@@ -21,7 +21,7 @@
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
 
-## 着手状況（2026-09-14）
+## 着手状況（2026-09-15）
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
@@ -39,6 +39,18 @@
 | AWOP-10-25 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
 | AWOP-10-26 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
 | AWOP-10-27 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-28 | DONE | `coordination/awop-implementation-maintainability-20260914` | — |
+| AWOP-10-28-C0 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-28-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-29 | DONE | `coordination/awop-implementation-maintainability-20260914` | — |
+| AWOP-10-29-C0 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-29-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
+| AWOP-10-29-C2 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
+| AWOP-10-29-C3 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-30 | DONE | `coordination/awop-implementation-maintainability-20260914` | — |
+| AWOP-10-30-C0 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-30-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-30-C2 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
 
 ### AWOP-10-03 PR #96 Review修正 Follow-up
 
@@ -88,6 +100,9 @@
 | AWOP-10-25 | [Task Execution実装の残存Lifecycle責務分離](./tickets/AWOP-10-25-task-execution-residual-boundary.md) | 2 | AWOP-10-22、AWOP-10-18-C3-R4 |
 | AWOP-10-26 | [Artifact入力／Mappingの残存責務分離](./tickets/AWOP-10-26-artifact-input-mapping-residual-boundary.md) | 2 | AWOP-10-21、AWOP-10-18-C3-R4 |
 | AWOP-10-27 | [Runner Task Execution入力／Gateの残存責務分離](./tickets/AWOP-10-27-task-execution-input-gate-residual-boundary.md) | 2 | AWOP-10-25、AWOP-10-18-C3-R4 |
+| AWOP-10-28 | [製品システム要件外テストの削除追補](./tickets/AWOP-10-28-non-system-test-removal-followup.md) | 2 | AWOP-13-12、AWOP-10-13、AWOP-10-15-P1、AWOP-10-16、AWOP-10-19 |
+| AWOP-10-29 | [Product機能保証の最小Test集合への整理](./tickets/AWOP-10-29-minimum-product-test-set.md) | 8 | AWOP-10-19〜10-28-C1 |
+| AWOP-10-30 | [最小Test集合の追加縮減](./tickets/AWOP-10-30-minimum-test-second-pass.md) | 5 | AWOP-10-29 |
 
 AWOP-10-18は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
@@ -108,6 +123,30 @@ AWOP-10-19は、現行Testの個別Caseを要件・Contract・実行境界へ照
 | AWOP-10-19 | [AWOP-10-19-C1](./tickets/AWOP-10-19-C1-core-unit-test-case-pruning.md) | 1 | AWOP-10-18 |
 | AWOP-10-19 | [AWOP-10-19-C2](./tickets/AWOP-10-19-C2-runner-unit-test-case-pruning.md) | 1 | AWOP-10-18 |
 | AWOP-10-19 | [AWOP-10-19-C3](./tickets/AWOP-10-19-C3-integration-test-case-pruning.md) | 1 | AWOP-10-18 |
+
+AWOP-10-28は、前回の要件照合で製品システム要件外と判定した中央RepositoryのAgent／Skill評価Testと、Control Planeのimport alias専用Testを、Repository境界ごとに分けて削除する。製品要件・Security・Persistence・状態機械・DB／Migration・Protocol／Runner／WebのTestは対象外とする。
+
+| 親 | 子 | 人日 | 子の依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-10-28 | [AWOP-10-28-C0](./tickets/AWOP-10-28-C0-repository-test-wiring-removal.md) | 1 | AWOP-13-12、AWOP-10-13、AWOP-10-15-P1、AWOP-10-19 | DONE |
+| AWOP-10-28 | [AWOP-10-28-C1](./tickets/AWOP-10-28-C1-import-alias-test-removal.md) | 1 | AWOP-10-16、AWOP-10-19 | DONE |
+
+AWOP-10-29は、現行4 Runtime RepositoryのTestを全件分類し、製品機能を保証する最小集合を残す。要件・公開Contract・Security・否定系・競合／冪等性・復旧／Cleanup・Persistence／Migrationの固有保証は維持し、完全な重複・Fixture／harness専用・実装詳細だけのCaseを根拠付きで削除する。Testは追加しない。
+
+| 親 | 子 | Repository | 人日 | 子の依存 | 状態 |
+| --- | --- | --- | ---: | --- | --- |
+| AWOP-10-29 | [AWOP-10-29-C0](./tickets/AWOP-10-29-C0-control-plane-minimum-tests.md) | control-plane | 3 | AWOP-10-19、10-20、10-21、10-23、10-24、10-26、10-28-C1 | DONE |
+| AWOP-10-29 | [AWOP-10-29-C1](./tickets/AWOP-10-29-C1-runner-minimum-tests.md) | runner | 2 | AWOP-10-19-C2、10-22、10-25、10-27 | DONE |
+| AWOP-10-29 | [AWOP-10-29-C2](./tickets/AWOP-10-29-C2-protocol-minimum-tests.md) | protocol | 1 | AWOP-10-19-C2、10-22 | DONE |
+| AWOP-10-29 | [AWOP-10-29-C3](./tickets/AWOP-10-29-C3-web-minimum-tests.md) | web | 1 | AWOP-10-19、10-22 | DONE |
+
+AWOP-10-30は、AWOP-10-29完了後の利用者指示に基づき、Control Plane、Runner、Protocolの残存Testを再監査する。現行機能を保証する最低限のTestだけを残し、重複・harness専用・実装詳細Caseを追加削除する。Testは追加しない。WebはAWOP-10-29-C3で固有公開境界Testのみと確認済みのため変更しない。
+
+| 親 | 子 | Repository | 人日 | 子の依存 | 状態 |
+| --- | --- | --- | ---: | --- | --- |
+| AWOP-10-30 | [AWOP-10-30-C0](./tickets/AWOP-10-30-C0-control-plane-minimum-tests-followup.md) | control-plane | 2 | AWOP-10-29-C0 | DONE |
+| AWOP-10-30 | [AWOP-10-30-C1](./tickets/AWOP-10-30-C1-runner-minimum-tests-followup.md) | runner | 2 | AWOP-10-29-C1 | DONE |
+| AWOP-10-30 | [AWOP-10-30-C2](./tickets/AWOP-10-30-C2-protocol-minimum-tests-followup.md) | protocol | 1 | AWOP-10-29-C2 | DONE |
 
 AWOP-10-15は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
