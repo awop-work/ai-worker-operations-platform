@@ -34,11 +34,27 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-15）
 
-正式Ticket 589件：`DONE` 458／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 121）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 591件：`DONE` 483／`IN_PROGRESS` 7／`READY` 0／`BACKLOG` 1（移行中`TODO` 91）／`BLOCKED` 0／`CANCELED` 9。
 
 ### 着手中（2026-09-15）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
+- `AWOP-02-09`：PR #15のR1に最終Head `c4f6f36`の必須非Skip DB／Schema Gate確認が残るため、親とR1を`IN_PROGRESS`で保持。
+- `AWOP-07-08`：C0／C1と親の受入を完了し、`DONE`。
+- `AWOP-07-09-C0`：範囲追加Proposalと依存部分停止を受入済みで`DONE`。親`AWOP-07-09`もC1受入済みで`DONE`。
+- `AWOP-07-09`：C0／C1と親の受入を完了し、`DONE`。C0の範囲分類Unit 5/5、C1の停止・Gate・再判定・再開Integration 4/4を確認。
+- `AWOP-08-08`：C0／C1と親の受入を完了し、`DONE`。C0の専用`awop_test` DB Integration 1/1、C1の対象Unit 4件、対象Lint、差分検査を確認。
+- `AWOP-08-09-C0`：依存Ticketを確認して`READY`化した後、`none`／`control-plane`でWorker-1へDispatchし、attempt-01を`partial`として収集済み。専用DB Integration未実行と既存Scope外TypeScriptエラーが残るため、Ticketと親`AWOP-08-09`は`IN_PROGRESS`。
+- `AWOP-09-04-C0`：`AWOP-03`と`AWOP-09-01`の依存を確認して`READY`化した後、`none`／`web`でWorker-2へDispatchし、attempt-01を`partial`として収集済み。Web実装はレビュー中だが、Control PlaneのContract Version Read接続が未完了のためTicketと親`AWOP-09-04`は`IN_PROGRESS`。
+- `AWOP-09-04-C0-I1`：C0の未接続境界を正式Follow-up化。依存Ticketと既存Store／認可境界を確認してREADY化し、`none`／`control-plane`でWorker-1へDispatch済み。現在は`IN_PROGRESS`。
+
+### 直近受入（2026-09-15）
+
+- `AWOP-04-03`：親、D0〜D2、Follow-up R1〜R14を`DONE`として受入。PR #18の最終Head `c6f07e4`に対するCI Run `34923821176`が成功（PRはOPEN・未Merge）。
+- `AWOP-06-09`：親とR1〜R3を`DONE`として受入。PR #17 Head `17e7c82`のMerge状態`CLEAN`と、必須DB／concurrency Gateを含むCI成功を確認。
+- `AWOP-07-06`：C0／C1と親を`DONE`として受入。PR #30の最終Head `f99b817`に対するCI Run `34940815011`が成功し、Unit 23件・Supervisor routing Integration 4件、型検査、対象Lint、`git diff --check`を確認（PRはOPEN・未Merge）。実Workflow／DB接続はC1 Write Scope外の後続統合Gateとして保持。
+- `AWOP-07-07`：C0〜C2と親を`DONE`として受入。C2は専用`awop_test` race Integration 2/2、Unit 4件、認可・stale・optimistic lock・AuditのEvidenceを確認。
+- `AWOP-08-07`：C0／C1と親を`DONE`として受入。C0はlocal Git fixture、C1は専用`awop_test` Baseline Integration 2/2、Unit 5件、対象Lint、差分検査を確認。IP-04のEvidence保存／Remote内容照合は固定入力契約のScope外として後続Gateに保持。
 
 ## 実行計画
 
@@ -46,8 +62,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 先に処理する受入待ち
 
-1. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
-2. `AWOP-10-01`：`AWOP-10-10`と`AWOP-10-11`、Staging全体受入、外部Resourceの個別承認が揃った後に親を受入する。
+1. `AWOP-02-09-R1`：PR #15最終Head `c4f6f36`の専用DB／Schema・Migration CI Evidenceを確認する。Evidenceが揃えばR1を受入し、親`AWOP-02-09`を完了する。親の再実装や再Dispatchは行わない。
+2. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
+3. `AWOP-10-01`：`AWOP-10-10`と`AWOP-10-11`、Staging全体受入、外部Resourceの個別承認が揃った後に親を受入する。
 
 ### 2列の実装順
 
@@ -56,7 +73,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | 段階 | 列A：Workflow／Finalizer | 列B：Map／Conflict／UI |
 | --- | --- | --- |
 | W11〜W12 | `AWOP-04-04-D0 → D1 → AWOP-04-04` | `AWOP-08-05-C1 → AWOP-08-05` → `AWOP-01-06-PROP` |
-| W13〜W16 | `AWOP-04-06-D0 → D1 → D2 → AWOP-04-06` → `AWOP-04-07-D0 → D1 → AWOP-04-07` | `AWOP-06-06 → AWOP-06-08` → `AWOP-07-04-C0 → C1 → AWOP-07-04` → `AWOP-07-06-C0 → C1 → AWOP-07-06` → `AWOP-07-07-C0〜C2 → AWOP-07-07` → `AWOP-07-10-C0〜C1 → AWOP-07-10` → `AWOP-07-09-C0〜C1 → AWOP-07-09` → `AWOP-07-08-C0〜C1 → AWOP-07-08` → `AWOP-08-06-C0 → C1 → AWOP-08-06` → `AWOP-09-03-C0〜C2 → AWOP-09-03` → `AWOP-09-04-C0〜C2 → AWOP-09-04` |
+| W13〜W16 | `AWOP-04-06-D0 → D1 → D2 → AWOP-04-06` → `AWOP-04-07-D0 → D1 → AWOP-04-07` | `AWOP-06-06 → AWOP-06-08` → `AWOP-07-04-C0 → C1 → AWOP-07-04` → `AWOP-07-06-C0 → C1 → AWOP-07-06` → `AWOP-07-07-C0〜C2 → AWOP-07-07` → `AWOP-07-10-C0〜C1 → AWOP-07-10` → `AWOP-07-09-C0〜C1 → AWOP-07-09` → `AWOP-07-08-C0〜C1 → AWOP-07-08` → `AWOP-08-06-C0 → C1 → AWOP-08-06` → `AWOP-09-03-C0〜C2 → AWOP-09-03` → `AWOP-09-04-C0 → C0-I1 → C1〜C2 → AWOP-09-04` |
 | W17〜W19 | `AWOP-04-08-D0〜D3 → AWOP-04-08` → `AWOP-04-09-D0〜D1 → AWOP-04-09` → `AWOP-04-10-D0〜D2 → AWOP-04-10` | `AWOP-07-11-C0〜C2 → AWOP-07-11` |
 | W20〜W24 | `AWOP-04-11-D0〜D3 → AWOP-04-11` → `AWOP-04-12-D0〜D2 → AWOP-04-12` | `AWOP-07-12-C0〜C2 → AWOP-07-12` → `AWOP-08-07-C0〜C1 → AWOP-08-07` → `AWOP-08-08-C0〜C1 → AWOP-08-08` → `AWOP-08-09-C0〜C1 → AWOP-08-09` → `AWOP-12-05` |
 | W24〜W25 | なし | `AWOP-09-05-C0〜C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
@@ -203,4 +220,4 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## Project分離・Control Server負荷境界追補
 
 - `AWOP-13-20`：`DONE`。Canonical RepositoryのService-wide排他所属、有界Admission、安全系通信の予約容量、Project間公平Scheduling、AWOP-10-08でのProduction閾値決定Gateを仕様へ反映し、差分、受け入れ条件、局所Validationを確認済み。
-- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`と`AWOP-06-09`は`DONE`で、`awop-control-plane`所有のDecision追補として標準工数には含めない。
+- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`（`IN_PROGRESS`）と`AWOP-06-09`（`DONE`）は`awop-control-plane`所有で、標準工数には含めない。
