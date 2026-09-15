@@ -32,11 +32,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-16）
+## 進捗スナップショット（2026-09-15）
 
-正式Ticket 589件：`DONE` 500／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 79）／`BLOCKED` 0／`CANCELED` 9。AWOP-04-04／04-06／04-07の受入状態は親別Ticket PR #139〜#141に記録済みで、PR／main統合とは別に集計する。
+正式Ticket 589件：`DONE` 458／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 121）／`BLOCKED` 0／`CANCELED` 9。
 
-### 着手中（2026-09-16）
+### 着手中（2026-09-15）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 
@@ -51,20 +51,23 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 2列の実装順
 
+2列は固定担当ではなく、完了した列を次の依存解放Ticketへ移す。親Ticketは実装のために直接Dispatchせず、子Ticket完了後に親ACと親Gateを確認して受入する。
+
 | 段階 | 列A：Workflow／Finalizer | 列B：Map／Conflict／UI |
 | --- | --- | --- |
 | W11〜W12 | `AWOP-04-04-D0 → D1 → AWOP-04-04` | `AWOP-08-05-C1 → AWOP-08-05` → `AWOP-01-06-PROP` |
 | W13〜W16 | `AWOP-04-06-D0 → D1 → D2 → AWOP-04-06` → `AWOP-04-07-D0 → D1 → AWOP-04-07` | `AWOP-06-06 → AWOP-06-08` → `AWOP-07-04-C0 → C1 → AWOP-07-04` → `AWOP-07-06-C0 → C1 → AWOP-07-06` → `AWOP-07-07-C0〜C2 → AWOP-07-07` → `AWOP-07-10-C0〜C1 → AWOP-07-10` → `AWOP-07-09-C0〜C1 → AWOP-07-09` → `AWOP-07-08-C0〜C1 → AWOP-07-08` → `AWOP-08-06-C0 → C1 → AWOP-08-06` → `AWOP-09-03-C0〜C2 → AWOP-09-03` → `AWOP-09-04-C0〜C2 → AWOP-09-04` |
-| W17〜W19 | `AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08` → `AWOP-04-09-D0〜D1 → AWOP-04-09` → `AWOP-04-10-D0〜D2 → AWOP-04-10` | `AWOP-07-11-C0〜C2 → AWOP-07-11` |
+| W17〜W19 | `AWOP-04-08-D0〜D3 → AWOP-04-08` → `AWOP-04-09-D0〜D1 → AWOP-04-09` → `AWOP-04-10-D0〜D2 → AWOP-04-10` | `AWOP-07-11-C0〜C2 → AWOP-07-11` |
 | W20〜W24 | `AWOP-04-11-D0〜D3 → AWOP-04-11` → `AWOP-04-12-D0〜D2 → AWOP-04-12` | `AWOP-07-12-C0〜C2 → AWOP-07-12` → `AWOP-08-07-C0〜C1 → AWOP-08-07` → `AWOP-08-08-C0〜C1 → AWOP-08-08` → `AWOP-08-09-C0〜C1 → AWOP-08-09` → `AWOP-12-05` |
 | W24〜W25 | なし | `AWOP-09-05-C0〜C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
-| W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → `AWOP-10-02-C0〜C1 → AWOP-10-02` → `AWOP-10-04-C0〜C1 → AWOP-10-04` → `AWOP-10-06-C0〜C1 → AWOP-10-06` | `AWOP-10-05-C0〜C1 → AWOP-10-05` → `AWOP-10-08-C0〜C1 → AWOP-10-08` |
+| W26〜W32 | `AWOP-10-10`のGate成立後、`AWOP-10-11 → AWOP-10-01` → `AWOP-10-02-C0〜C1 → AWOP-10-02` → `AWOP-10-04-C0〜C1 → AWOP-10-04` → `AWOP-10-06-C0〜C1 → AWOP-10-06` | `AWOP-10-05-C0〜C1 → AWOP-10-05` → `AWOP-10-08-C0〜C1 → AWOP-10-08` |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
+
+`AWOP-10-10`の外部Gate待ちでW11〜W25の実装を停止しない。各Ticketは、依存、実装依存、受入Evidence依存、Write Scopeの重複をCoordinatorが確認してから`READY`へ変更する。
 
 ### Dispatchと検証の扱い
 
 - 最初のDispatch候補は`AWOP-04-04-D0`と`AWOP-08-05-C1`。両者のWrite Scopeが重なる場合は直列化する。
-- AWOP-04-08-D0はworker-1 attempt-01の実差分・AC・専用Snapshot Identity Contract Unit Testを確認して受入済み。
 - Workerの`completed`、PRの存在、親ACのチェックだけでは`DONE`にしない。回収後に実差分、AC、必要なDB／Migration／認可／Concurrency／Recovery Evidence、最終CIを確認する。
 - Testは機能、Security、Persistence、Concurrency、Recoveryの固有保証に必要な最小限だけを残す。Test整理TicketではTestを追加しない。全体回帰は最終統合SnapshotまたはPR CIへ委譲し、同じ全体Testを各子Ticketで繰り返さない。
 
