@@ -47,6 +47,10 @@
 | AWOP-10-29-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
 | AWOP-10-29-C2 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
 | AWOP-10-29-C3 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-30 | DONE | `coordination/awop-implementation-maintainability-20260914` | — |
+| AWOP-10-30-C0 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-30-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
+| AWOP-10-30-C2 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
 
 ### AWOP-10-03 PR #96 Review修正 Follow-up
 
@@ -98,6 +102,7 @@
 | AWOP-10-27 | [Runner Task Execution入力／Gateの残存責務分離](./tickets/AWOP-10-27-task-execution-input-gate-residual-boundary.md) | 2 | AWOP-10-25、AWOP-10-18-C3-R4 |
 | AWOP-10-28 | [製品システム要件外テストの削除追補](./tickets/AWOP-10-28-non-system-test-removal-followup.md) | 2 | AWOP-13-12、AWOP-10-13、AWOP-10-15-P1、AWOP-10-16、AWOP-10-19 |
 | AWOP-10-29 | [Product機能保証の最小Test集合への整理](./tickets/AWOP-10-29-minimum-product-test-set.md) | 8 | AWOP-10-19〜10-28-C1 |
+| AWOP-10-30 | [最小Test集合の追加縮減](./tickets/AWOP-10-30-minimum-test-second-pass.md) | 5 | AWOP-10-29 |
 
 AWOP-10-18は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
@@ -134,6 +139,14 @@ AWOP-10-29は、現行4 Runtime RepositoryのTestを全件分類し、製品機�
 | AWOP-10-29 | [AWOP-10-29-C1](./tickets/AWOP-10-29-C1-runner-minimum-tests.md) | runner | 2 | AWOP-10-19-C2、10-22、10-25、10-27 | DONE |
 | AWOP-10-29 | [AWOP-10-29-C2](./tickets/AWOP-10-29-C2-protocol-minimum-tests.md) | protocol | 1 | AWOP-10-19-C2、10-22 | DONE |
 | AWOP-10-29 | [AWOP-10-29-C3](./tickets/AWOP-10-29-C3-web-minimum-tests.md) | web | 1 | AWOP-10-19、10-22 | DONE |
+
+AWOP-10-30は、AWOP-10-29完了後の利用者指示に基づき、Control Plane、Runner、Protocolの残存Testを再監査する。現行機能を保証する最低限のTestだけを残し、重複・harness専用・実装詳細Caseを追加削除する。Testは追加しない。WebはAWOP-10-29-C3で固有公開境界Testのみと確認済みのため変更しない。
+
+| 親 | 子 | Repository | 人日 | 子の依存 | 状態 |
+| --- | --- | --- | ---: | --- | --- |
+| AWOP-10-30 | [AWOP-10-30-C0](./tickets/AWOP-10-30-C0-control-plane-minimum-tests-followup.md) | control-plane | 2 | AWOP-10-29-C0 | DONE |
+| AWOP-10-30 | [AWOP-10-30-C1](./tickets/AWOP-10-30-C1-runner-minimum-tests-followup.md) | runner | 2 | AWOP-10-29-C1 | DONE |
+| AWOP-10-30 | [AWOP-10-30-C2](./tickets/AWOP-10-30-C2-protocol-minimum-tests-followup.md) | protocol | 1 | AWOP-10-29-C2 | DONE |
 
 AWOP-10-15は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
