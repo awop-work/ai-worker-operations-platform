@@ -104,7 +104,6 @@
 | AWOP-10-28 | [製品システム要件外テストの削除追補](./tickets/AWOP-10-28-non-system-test-removal-followup.md) | 2 | AWOP-13-12、AWOP-10-13、AWOP-10-15-P1、AWOP-10-16、AWOP-10-19 |
 | AWOP-10-29 | [Product機能保証の最小Test集合への整理](./tickets/AWOP-10-29-minimum-product-test-set.md) | 8 | AWOP-10-19〜10-28-C1 |
 | AWOP-10-30 | [最小Test集合の追加縮減](./tickets/AWOP-10-30-minimum-test-second-pass.md) | 5 | AWOP-10-29 |
-
 ### AWOP-10-30 PR #27 CI修正 Follow-up
 
 | ID | チケット | 工数 | 依存 | 状態 |
