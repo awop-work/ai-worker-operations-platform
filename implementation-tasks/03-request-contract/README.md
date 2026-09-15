@@ -27,6 +27,13 @@
 3. AWOP-03-05完了済みのため、AWOP-03-06とAWOP-03-07を進める。
 4. 領域04のTask状態契約が固定された後にAWOP-03-08を結合する。
 
+## 着手状況（2026-09-13）
+
+| Ticket | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- |
+| AWOP-03-06 | DONE | `coordination/awop-03-06-03-07-04-02` | — |
+| AWOP-03-08 | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
+
 ## PRレビュー追補
 
 親Ticketの標準工数へ二重計上しないPRレビュー修正Follow-upを管理する。#4のDB／API Integration Gate不足と、Contract Version追加／Approvalの競合は別Follow-upへ分離し、#5のrestore generation fallbackはSupervisor契約へ分離する。
