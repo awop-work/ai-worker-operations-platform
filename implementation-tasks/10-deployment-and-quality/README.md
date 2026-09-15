@@ -51,6 +51,7 @@
 | AWOP-10-30-C0 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
 | AWOP-10-30-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
 | AWOP-10-30-C2 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
+| AWOP-10-30-R1 | IN_PROGRESS | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
 
 ### AWOP-10-03 PR #96 Review修正 Follow-up
 
@@ -103,6 +104,12 @@
 | AWOP-10-28 | [製品システム要件外テストの削除追補](./tickets/AWOP-10-28-non-system-test-removal-followup.md) | 2 | AWOP-13-12、AWOP-10-13、AWOP-10-15-P1、AWOP-10-16、AWOP-10-19 |
 | AWOP-10-29 | [Product機能保証の最小Test集合への整理](./tickets/AWOP-10-29-minimum-product-test-set.md) | 8 | AWOP-10-19〜10-28-C1 |
 | AWOP-10-30 | [最小Test集合の追加縮減](./tickets/AWOP-10-30-minimum-test-second-pass.md) | 5 | AWOP-10-29 |
+
+### AWOP-10-30 PR #27 CI修正 Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-10-30-R1 | [PR #27 Worker Result Fixture整合](./tickets/AWOP-10-30-R1-control-plane-pr27-ci-fixture-contract.md) | 1 | AWOP-10-30-C0、AWOP-04-05-D0〜D2、PR #27 CI失敗 | IN_PROGRESS |
 
 AWOP-10-18は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 
