@@ -78,4 +78,6 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 - C0のWeb実装を受入確認した結果、既存Control PlaneのRequest詳細GETに承認前Contract VersionのRequester向け投影がなく、C0のContract確認ACを完了できないことを確認した。
 - [AWOP-09-04-C0-I1](./AWOP-09-04-C0-I1-requester-contract-version-read-projection.md)をControl Plane所有の最小Integration Follow-upとして追加した。I1はC0の完了前提であり、C0のWeb差分を再実装しない。
+- I1 attempt-01はRequester-only投影のUnit／関連Unit／Lint／DB validateを確認済みだが、専用DB Integrationが未取得のため`partial`収集とした。I1を再受入するまでC0と親の完了判定を進めない。
+- I1 attempt-02は`local-test-db`のWorker Host環境プロファイル不足でCodex実行前に停止した。Host／Transportのretry可能な結果であり、I1、C0、親を`BLOCKED`へ変更しない。
 - C1はAWOP-07、C2はAWOP-02の未完了範囲に依存するため、I1の開始によってC1／C2を前倒ししない。全子Ticketと親AcceptanceのEvidenceが揃うまで親は`IN_PROGRESS`とする。

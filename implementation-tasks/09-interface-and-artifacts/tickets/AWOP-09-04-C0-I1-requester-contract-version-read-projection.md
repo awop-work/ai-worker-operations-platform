@@ -18,6 +18,7 @@
 ## Write Scope
 
 - `src/app/api/projects/[projectId]/requests/[requestId]/route.ts`（既存Request詳細GETへのContract Version接続だけ）
+- `src/app/api/projects/[projectId]/requests/route.ts`（既存Request Routeから安全なContract Version serializerを再公開する1行の接続だけ）
 - `src/app/api/projects/[projectId]/requests/route-serialization.ts`（Requester向けContract Versionの安全なResponse投影だけ）
 - `src/control-server/request/request-api.ts`（既存Request APIからVersion Readを公開するために必要な最小変更だけ）
 - `src/auth/server-bootstrap.ts`（既存Request Route依存関係への最小Composition接続だけ）
@@ -79,3 +80,10 @@
 ## 実装メモ
 
 承認前DraftをProject参加者向け公開Projectionへ流用しない。既存のRequester-only Request API、Project Scope、Contract Version Store、Contract validator／serializerを組み合わせ、画面側へ認可や状態機械を複製しない。新しい専用Endpointを増やす必要がある場合は、既存詳細GETを拡張できない理由をReportへ記録してCoordinatorのScope再確認を受ける。
+
+## Coordinator Review（2026-09-15）
+
+- Worker-1のattempt-01 Reportを確認し、Write Scopeへ`src/app/api/projects/[projectId]/requests/route.ts`の既存serializer再公開1行を追加したうえで`partial`として収集した。
+- Requester-only pending Contract Version投影のUnit 5/5、関連Unit 12/12、対象Lint、`npm run db:validate`、`git diff --check`は成功した。専用`awop_test` DB Integration 2件はDB unavailableでSkip、対象Typecheckは既存AWOP-08の`conflict-review-trigger.ts`エラーで未完了である。
+- SkipをAcceptance Evidenceへ繰り上げず、I1は`IN_PROGRESS`を維持する。`local-test-db`を明示したretryで専用DB Integrationを取得し、その後にTypecheckの既存エラーが本Ticketへ波及していないことを再確認する。
+- attempt-02はWorker Hostの`local-test-db`環境プロファイルが安全な接続元を取得できず、Codex実行前に`blocked`となった。変更PathとTicket固有Validationはなく、これは再試行可能なHost／Transport条件であり、I1の業務状態を`BLOCKED`へ変更する根拠にはしない。

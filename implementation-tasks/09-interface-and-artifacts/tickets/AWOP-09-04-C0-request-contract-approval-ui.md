@@ -49,4 +49,4 @@ Requester向けRequest Chat、Task Contract確認、Approval操作を非公開�
 
 - Worker-2の`AWOP-09-04-C0` attempt-01 Reportを確認し、`partial`として収集した。Web側のRequest Chat／Contract／Approval UI、対象Lint、Typecheck、6 Test、Build、`git diff --check`は確認済みである。
 - 現行Control PlaneのRequest詳細GETはRequest Recordだけを返し、承認後専用の`approved-public-projection`は承認前Draftを対象にしない。既存Contract Version Storeの`readLatestPending`をRequester詳細GETへ接続する受入条件は未確認のため、本Ticketは`IN_PROGRESS`を維持する。
-- 未接続のControl Plane境界は[AWOP-09-04-C0-I1](./AWOP-09-04-C0-I1-requester-contract-version-read-projection.md)へ分離し、`none`／`control-plane`でWorker-1へDispatchした。I1完了後にWebの既存`contractVersion` adapterとの接続を再確認し、C0の受入を行う。
+- 未接続のControl Plane境界は[AWOP-09-04-C0-I1](./AWOP-09-04-C0-I1-requester-contract-version-read-projection.md)へ分離し、`none`／`control-plane`でWorker-1へDispatchした。I1 attempt-01は`partial`、attempt-02はHost環境`blocked`として収集済みで、専用DB IntegrationのCoordinator Gateまたは環境回復後のretryを経て、Webの既存`contractVersion` adapterとの接続を再確認し、C0の受入を行う。
