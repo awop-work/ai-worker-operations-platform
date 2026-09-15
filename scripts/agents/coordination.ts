@@ -245,7 +245,7 @@ function assertNoWriteConflict(
   targetWriteScope: readonly string[],
   currentTicketId: string,
 ): void {
-  for (const attempt of Object.values(state.attempts)) {
+  for (const attempt of attemptsRequiringTicketValidation(state)) {
     if (attempt.ticket_id === currentTicketId) continue;
     if (!["IN_PROGRESS", "BLOCKED"].includes(attemptTicketStatus(attempt) ?? "")) continue;
     if ((attempt.repository_key ?? "spec") !== repositoryKey) continue;
@@ -261,11 +261,10 @@ function activeDirtyPaths(
   repositoryKey: ExecutionRepositoryKey,
   currentTicketId: string,
 ): string[] {
-  return Object.values(state.attempts)
+  return attemptsRequiringTicketValidation(state)
     .filter(
       (attempt) =>
         attempt.ticket_id !== currentTicketId &&
-        ["IN_PROGRESS", "BLOCKED"].includes(attemptTicketStatus(attempt) ?? "") &&
         (attempt.repository_key ?? "spec") === repositoryKey,
     )
     .flatMap((attempt) => attempt.target_write_scope ?? []);
@@ -503,7 +502,11 @@ function commandCollect(ticketIdArg: string | undefined): void {
     if (report.ticket_id !== attempt.ticket_id) throw new Error("report.ticket_id does not match active attempt");
 
     const formalTicket = loadTicket(attempt.ticket_path, root);
-    const targetWriteScope = attempt.target_write_scope ?? formalTicket.write_scope;
+    // The formal Ticket is the progress and scope source of truth. A Coordinator
+    // may narrow or extend the documented scope while an attempt is in flight;
+    // collect must validate the Worker report against that current Ticket rather
+    // than the dispatch-time snapshot kept for execution preflight.
+    const targetWriteScope = formalTicket.write_scope;
     for (const path of report.changed_paths) {
       if (!targetWriteScope.some((scope) => scopeContains(scope, path))) {
         throw new Error(
