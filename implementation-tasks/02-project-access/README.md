@@ -23,13 +23,13 @@ AWOP-02-09はA-25のDecision追補であり、下表の4人日は領域の標準
 
 | ID | チケット | 人日 | 主な依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-02-09 | [Service-wide Repository Ownership](./tickets/AWOP-02-09-service-wide-repository-ownership.md) | 4 | AWOP-13-20、AWOP-02-02、AWOP-02-07 | IN_PROGRESS |
+| AWOP-02-09 | [Service-wide Repository Ownership](./tickets/AWOP-02-09-service-wide-repository-ownership.md) | 4 | AWOP-13-20、AWOP-02-02、AWOP-02-07 | DONE |
 
 ### AWOP-02-09 PR #15 Review Follow-up
 
 | ID | チケット | 工数 | 依存 | 対象PR | 状態 |
 | --- | --- | ---: | --- | --- | --- |
-| AWOP-02-09-R1 | [Canonical Identity移行・登録Audit・CI修正](./tickets/AWOP-02-09-R1-pr15-identity-migration-audit-ci.md) | 4 | AWOP-02-09 | #15 | IN_PROGRESS |
+| AWOP-02-09-R1 | [Canonical Identity移行・登録Audit・CI修正](./tickets/AWOP-02-09-R1-pr15-identity-migration-audit-ci.md) | 4 | AWOP-02-09 | #15 | DONE |
 
 現行の6人日以上のTicketは親チケットである。担当者は着手前に、対象と受け入れ条件を変えず、1〜5人日の子チケットへ分割する。CANCELEDとなった旧親子Ticketは現行の作業対象に含めない。
 

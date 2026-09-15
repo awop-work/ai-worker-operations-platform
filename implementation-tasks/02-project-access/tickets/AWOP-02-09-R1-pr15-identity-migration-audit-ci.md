@@ -1,6 +1,6 @@
 # AWOP-02-09-R1: PR #15 Canonical Identity移行・登録Audit・CI修正
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（Migration／Audit／CI Gate）
@@ -47,34 +47,36 @@ PR #15のService-wide Repository Ownership機能は要件上必要であり、�
 
 ## 対象
 
-- [ ] 旧形式のACTIVE Repository IdentityをCanonicalizerと同じ規則で正規化してから一意制約を有効化し、正規化後の衝突をMigration内で安全に検出・停止する
-- [ ] upgrade後に旧SSH／HTTPS／`.git` aliasから別Projectへ登録できない回帰と、無効化履歴を保持した再登録を専用DBで確認する
-- [ ] Project作成と同時のRepository登録がOwnership Repositoryの登録Auditを同じTransactionへappendし、Audit失敗時にProject／Membership／Map／Repositoryをrollbackする
-- [ ] 新規Unit／DB Integrationを通常のcompiled test収集と、専用PostgreSQLのrequired CI Gateへ接続する
+- [x] 旧形式のACTIVE Repository IdentityをCanonicalizerと同じ規則で正規化してから一意制約を有効化し、正規化後の衝突をMigration内で安全に検出・停止する
+- [x] upgrade後に旧SSH／HTTPS／`.git` aliasから別Projectへ登録できない回帰と、無効化履歴を保持した再登録を専用DBで確認する
+- [x] Project作成と同時のRepository登録がOwnership Repositoryの登録Auditを同じTransactionへappendし、Audit失敗時にProject／Membership／Map／Repositoryをrollbackする
+- [x] 新規Unit／DB Integrationを通常のcompiled test収集と、専用PostgreSQLのrequired CI Gateへ接続する
 
 ## 受け入れ条件
 
-- [ ] 既存データを正規化したCanonical IdentityがService-wide ACTIVE Unique制約へ正しく収まり、衝突時に既存行を破壊せずMigrationをfail-closedに停止する
-- [ ] Prisma schemaがMigrationで削除したProject-scoped Identity uniqueを再宣言せず、Project／Repository複合識別子とService-wide ACTIVE partial uniqueの正本が一致する。Schema／Migration drift検査を必須CIで実行する
-- [ ] upgrade後のAlias登録が別Projectへ二重所有を作らず、拒否応答・Auditが他ProjectのID／名前／Member／Taskを開示しない
-- [ ] Project作成時のRepository登録・`REPOSITORY_REGISTERED` Audit・rollbackが同一Transaction境界で成立する
-- [ ] Unitがcompiled Testへ収集され、専用DB Integrationがskip／0件なら失敗するrequired CIで非Skip実行される
-- [ ] 変更後HeadでMigration／DB Integration、Typecheck、ESLint、`git diff --check`とPR CIが成功する
+- [x] 既存データを正規化したCanonical IdentityがService-wide ACTIVE Unique制約へ正しく収まり、衝突時に既存行を破壊せずMigrationをfail-closedに停止する
+- [x] Prisma schemaがMigrationで削除したProject-scoped Identity uniqueを再宣言せず、Project／Repository複合識別子とService-wide ACTIVE partial uniqueの正本が一致する。Schema／Migration drift検査を必須CIで実行する
+- [x] upgrade後のAlias登録が別Projectへ二重所有を作らず、拒否応答・Auditが他ProjectのID／名前／Member／Taskを開示しない
+- [x] Project作成時のRepository登録・`REPOSITORY_REGISTERED` Audit・rollbackが同一Transaction境界で成立する
+- [x] Unitがcompiled Testへ収集され、専用DB Integrationがskip／0件なら失敗するrequired CIで非Skip実行される
+- [x] 変更後HeadでMigration／DB Integration、Typecheck、ESLint、`git diff --check`とPR CIが成功する
 
 ## 検証
 
-- [ ] 旧形式IdentityのMigration upgrade／正規化後衝突／Alias登録 Database Integration Test
-- [ ] Project作成Repository登録Auditの成功・Audit失敗rollback Database Integration Test
-- [ ] Ownership Unit Test（compiled収集確認を含む）
-- [ ] 専用`awop_test`の非Skip required CI Gate（0件／skip失敗）
-- [ ] `npm run db:validate`、変更対象Typecheck、ESLint
-- [ ] `git diff --check`
-- [ ] PR #15の最新Head／CI（Coordinator確認）
+- [x] 旧形式IdentityのMigration upgrade／正規化後衝突／Alias登録 Database Integration Test
+- [x] Project作成Repository登録Auditの成功・Audit失敗rollback Database Integration Test
+- [x] Ownership Unit Test（compiled収集確認を含む）
+- [x] 専用`awop_test`の非Skip required CI Gate（0件／skip失敗）
+- [x] `npm run db:validate`、変更対象Typecheck、ESLint
+- [x] `git diff --check`
+- [x] PR #15の最新Head／CI（Coordinator確認）
 
 ## Coordinator統合操作
 
 Workerの変更を元の#15 Head Branchへ反映し、Migrationのupgrade／rollback安全性、base／差分／CIを確認する。MergeはこのFollow-upの受入範囲に含めない。
 
-## 現在の確認状態（2026-09-15）
+## Coordinator受入（2026-09-15）
 
-Attempt 12の局所検証は完了した。Worker Summaryでは最終Head `c4f6f36`のPR CI（非Skip PostgreSQL IntegrationとSchema／Migration Gateを含む）の確認をCoordinator Follow-upとしているため、必要Evidence確認まで本Ticketを`IN_PROGRESS`で保持する。
+Attempt 12の局所Validationに加え、PR #15がMerge済みで、最終Head `c4f6f36551596a95c0e69a69e0454f0ffabeb2a9`のControl Plane CI Run [34793971279](https://github.com/awop-work/awop-control-plane/actions/runs/34793971279)が成功したことを確認した。Migration適用、Schema／Migration ownership contract、必須AWOP-02-09-R1 PostgreSQL Integration gate、Typecheck、ESLintを含む全Jobが成功している。専用DB gateは`RUN_DATABASE_INTEGRATION=1`で実行され、Test 0件またはskipがあれば失敗するWorkflow条件も確認した。
+
+Worker Summary記録の`npm run db:validate`、`npm run db:generate`、compiled Unit／contract Testsと`git diff --check`も確認した。R1のWrite Scope、全対象項目、受け入れ条件および検証項目を確認済みとして本Ticketを受け入れた。
