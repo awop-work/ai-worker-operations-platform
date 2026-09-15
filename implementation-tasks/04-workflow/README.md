@@ -32,7 +32,7 @@
 4. AWOP-04-09、AWOP-04-10、AWOP-04-11を順に進める。
 5. 領域05、07、08、09との契約結合後にAWOP-04-12を実施する。
 
-## 着手状況（2026-09-15）
+## 着手状況（2026-09-16）
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
@@ -54,6 +54,11 @@
 | AWOP-04-07 | DONE | `coordination/awop-04-04-04-06-20260915` | — |
 | AWOP-04-07-D0 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-2 |
 | AWOP-04-07-D1 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
+| AWOP-04-08 | DONE | `coordination/awop-04-04-04-06-20260915` | — |
+| AWOP-04-08-D0 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
+| AWOP-04-08-D1 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
+| AWOP-04-08-D2 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
+| AWOP-04-08-D3 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
 
 ## 領域外
 
