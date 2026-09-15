@@ -19,8 +19,7 @@
     "types": ["node"]
   },
   "include": [
-    "scripts/agents/**/*.ts",
-    "tests/agents/**/*.ts"
+    "scripts/agents/**/*.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
