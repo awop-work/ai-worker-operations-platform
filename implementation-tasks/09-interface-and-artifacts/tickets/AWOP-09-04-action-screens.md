@@ -1,6 +1,6 @@
 # AWOP-09-04: Request、Approval、Gate、設定画面
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、`requirements/13-decisions.md` B-05、B-06
@@ -62,8 +62,20 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | TODO |
+| [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | IN_PROGRESS |
 | [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | TODO |
 | [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | TODO |
 
 合計12人日。C0／C1／C2は共有UI規則を再利用するが、Domain状態機械を画面へ複製しない。
+
+## Coordinator開始記録（2026-09-15）
+
+- `AWOP-03`の正式Ticket群と`AWOP-09-01`が`DONE`であることを確認した。
+- C0を`READY`化し、`none`／`web`でWorker-2へDispatchした。`AWOP-08-09-C0`のControl Plane作業とはRepositoryが分離されている。
+- C0はRequest／Contract／Approval画面と既存Browser API Clientの接続、ACを保証する最小Testだけを対象とし、Control Plane／Protocol、Domain状態遷移、不要なSnapshot／E2E／全体回帰Testは対象外とした。
+
+## C0 Integration Follow-up（2026-09-15）
+
+- C0のWeb実装を受入確認した結果、既存Control PlaneのRequest詳細GETに承認前Contract VersionのRequester向け投影がなく、C0のContract確認ACを完了できないことを確認した。
+- [AWOP-09-04-C0-I1](./AWOP-09-04-C0-I1-requester-contract-version-read-projection.md)をControl Plane所有の最小Integration Follow-upとして追加した。I1はC0の完了前提であり、C0のWeb差分を再実装しない。
+- C1はAWOP-07、C2はAWOP-02の未完了範囲に依存するため、I1の開始によってC1／C2を前倒ししない。全子Ticketと親AcceptanceのEvidenceが揃うまで親は`IN_PROGRESS`とする。

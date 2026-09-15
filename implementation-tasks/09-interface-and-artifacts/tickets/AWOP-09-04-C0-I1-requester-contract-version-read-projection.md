@@ -1,0 +1,81 @@
+# AWOP-09-04-C0-I1: Requester向け承認前Contract Version Read Projection
+
+- 状態：IN_PROGRESS
+- 優先度：P0
+- 見積もり：2人日（C0の既存UI実装と重複計上しない）
+- 種別：C0 Integration Follow-up
+- 対応要件：`requirements/03-request-contract.md` 6.3、6.5、`requirements/09-interface-and-artifacts.md` 14.1、15.2
+- 対応AC：AC-01、AC-19、AC-22
+- 親チケット：AWOP-09-04-C0
+- 関連親チケット：AWOP-09-04
+- 依存：AWOP-03-03-D1、AWOP-03-04-D1、AWOP-03-05-D0、AWOP-03-05-D1、AWOP-09-01（すべてDONE）
+- 所有Repository：`awop-control-plane`
+
+## 目的
+
+既存のRequester向けRequest詳細GETへ、承認前の最新Contract Versionを同じProject／Requester境界で安全に投影し、AWOP-09-04-C0のWeb画面がServerのContractを表示してApprovalへ進める状態にする。
+
+## Write Scope
+
+- `src/app/api/projects/[projectId]/requests/[requestId]/route.ts`（既存Request詳細GETへのContract Version接続だけ）
+- `src/app/api/projects/[projectId]/requests/route-serialization.ts`（Requester向けContract Versionの安全なResponse投影だけ）
+- `src/control-server/request/request-api.ts`（既存Request APIからVersion Readを公開するために必要な最小変更だけ）
+- `src/auth/server-bootstrap.ts`（既存Request Route依存関係への最小Composition接続だけ）
+- `src/auth/server-runtime-owner.ts`（上記Composition参照の最小転送だけ）
+- `tests/unit/awop-09-04-c0-i1-request-contract-read.test.ts`
+- `tests/integration/awop-09-04-c0-i1-request-contract-read.test.ts`
+- `implementation-tasks/summaries/AWOP-09-04-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
+上記以外の追加Pathが必要になった場合は実装を広げず、`partial` Reportで理由と必要な境界を返す。`src/control-server/analysis/**`はAWOP-08-09-C0が所有するため変更しない。
+
+## 対象
+
+- [ ] 既存のRequest詳細GETでRequesterの承認前Requestに限り、`requestId`とProject Scopeへ束縛した最新の未承認Contract Versionを返す
+- [ ] 既存の`TaskContractVersionStorePort.readLatestPending({ projectContext, requestId })`または同等の受入済みPortを再利用し、Contract Versionの新しいStore／Schema／Migrationを作らない
+- [ ] Contract Version、Contract本文、Repository Scopeを既存の安全な公開Projection規則でシリアライズし、ResponseにSecret、Credential、Raw Log、Local Pathを含めない
+- [ ] Contract Versionが存在しない場合、またはRequest／Project／Requesterの結合が不正な場合にFail-closedなResponseを返す
+- [ ] Request詳細GETのRequester-only認可と、Approval POSTの既存Server側Version／Expected Version検証を維持する
+- [ ] 最小のUnit Testと専用`awop_test` DBを使うIntegration Testで、正常系と必要な否定系を検証する
+
+## 対象外
+
+- AWOP-09-04-C0のWeb画面、Browser API Client、UI Testの変更
+- 新しいHTTP Endpoint、Approval／Request状態遷移、Approval Transaction、再承認、Conversationの変更
+- Project Scope、Session、Role／Permission、CSRF、認証方式の再設計
+- `TaskContractVersionStorePort`の永続化仕様、Schema、Migration、Contract本文の形式変更
+- 承認済みProject参加者向け`approved-public-projection`の変更
+- Protocol、Runner、Map、Human Gate、他Ticketの実装、Snapshot／画面E2E／全体回帰Test、新しいTest framework・依存Package・共有設定
+
+## 受け入れ条件
+
+- [ ] Requesterが`CONTRACT_DRAFT`または`AWAITING_REQUESTER_APPROVAL`の自Requestを取得したとき、最新の未承認Contract VersionがResponseの`contractVersion`として返る
+- [ ] Contract Versionの`projectId`、`requestId`、`requesterUserId`、Version情報、Contract本文、Repository Scopeが対象Requestと一致し、不一致または不正な値は公開されない
+- [ ] 非Requester、未参加User、別Project、存在しないRequestからはRequest／Contract Versionの存在を推測できず、既存のNot Found／Unavailable境界を維持する
+- [ ] Pending VersionがないRequestでは、承認可能と誤認させるContract Versionを返さず、既存の有効なRequest Responseを維持する
+- [ ] GETはApproval、Request状態、Audit、Contract Versionを変更せず、Approval POSTは既存のRequester-only、stale Version、Expected Version検証を通過しない入力を拒否する
+- [ ] AWOP-09-04-C0のWeb API Clientが追加Endpointなしで既存Request詳細GETの`contractVersion`を利用できるResponse契約になっている
+
+## 検証
+
+- [ ] Unit Test：Requester-only投影、Request／Project／Requester binding、pendingなし、不正Version／不正ContractのFail-closed
+- [ ] Integration Test：専用`awop_test` DBでContract Draft作成からRequester GETまでの正常系、非Requester／別Project／承認済みVersionの否定系
+- [ ] Approval POSTの既存stale／Expected Version境界が本変更で変わらないことを対象Testで確認する
+- [ ] `npm run db:validate`、対象Typecheck、対象Lint、`git diff --check`
+
+## Coordinator開始ゲート（2026-09-15）
+
+- AWOP-09-04-C0のWorker-2 Report（attempt-01）は`partial`で収集済み。Web実装、対象Lint／Typecheck／6 Test／Buildは成功しているが、Control Plane Request詳細GETがContract Versionを返さないため、C0のContract Version確認は未完了である。
+- 現行Control Planeを確認し、承認済みProject一覧の`approved-public-projection`は承認後だけを対象とする一方、既存のContract Version StoreにはRequest単位の`readLatestPending`があることを確認した。この不足は既存Ticketの未完了作業ではなく、C0を受入可能にする接続Follow-upとして扱う。
+- AWOP-08-09-C0のWorker-1は`src/control-server/analysis/**`だけを変更対象としており、本TicketのRequest／Route／Composition範囲とは競合しない。
+- C0のWeb差分を変更せず、既存Request詳細GETを拡張する。新しい業務状態、認可、永続化契約は追加しない。
+- 専用DB GateはSkipを成功Evidenceにせず、`RUN_DATABASE_INTEGRATION`を明示的に有効化した結果を受入Evidenceとする。
+
+## Coordinator Dispatch（2026-09-15）
+
+- 依存、Read／認可境界、Write Scope、最小Test範囲を確認して`BACKLOG`から`READY`へ更新した。
+- `none`／`control-plane`でWorker-1へDispatchし、現在は`IN_PROGRESS`。AWOP-08-09-C0の`src/control-server/analysis/**`とは変更範囲を分離している。
+- I1の受入後、Worker-2が保持するWeb C0差分の既存`contractVersion` adapterを追加Endpointなしで再確認し、C0の未確認ACを受入する。
+
+## 実装メモ
+
+承認前DraftをProject参加者向け公開Projectionへ流用しない。既存のRequester-only Request API、Project Scope、Contract Version Store、Contract validator／serializerを組み合わせ、画面側へ認可や状態機械を複製しない。新しい専用Endpointを増やす必要がある場合は、既存詳細GETを拡張できない理由をReportへ記録してCoordinatorのScope再確認を受ける。
