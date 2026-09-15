@@ -34,17 +34,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-15）
 
-正式Ticket 589件：`DONE` 456／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 2（TODO 119）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 589件：`DONE` 458／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 121）／`BLOCKED` 0／`CANCELED` 9。
 
 ### 着手中（2026-09-15）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
-- `AWOP-02-09`：PR #15のR1に最終Head `c4f6f36`の必須非Skip DB／Schema Gate確認が残るため、親とR1を`IN_PROGRESS`で保持。
-
-### 直近受入（2026-09-15）
-
-- `AWOP-04-03`：親、D0〜D2、Follow-up R1〜R14を`DONE`として受入。PR #18の最終Head `c6f07e4`に対するCI Run `34923821176`が成功（PRはOPEN・未Merge）。
-- `AWOP-06-09`：親とR1〜R3を`DONE`として受入。PR #17 Head `17e7c82`のMerge状態`CLEAN`と、必須DB／concurrency Gateを含むCI成功を確認。
 
 ## 実行計画
 
@@ -52,9 +46,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 先に処理する受入待ち
 
-1. `AWOP-02-09-R1`：PR #15最終Head `c4f6f36`の専用DB／Schema・Migration CI Evidenceを確認する。Evidenceが揃えばR1を受入し、親`AWOP-02-09`を完了する。親の再実装や再Dispatchは行わない。
-2. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
-3. `AWOP-10-01`：`AWOP-10-10`と`AWOP-10-11`、Staging全体受入、外部Resourceの個別承認が揃った後に親を受入する。
+1. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
+2. `AWOP-10-01`：`AWOP-10-10`と`AWOP-10-11`、Staging全体受入、外部Resourceの個別承認が揃った後に親を受入する。
 
 ### 2列の実装順
 
@@ -210,4 +203,4 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## Project分離・Control Server負荷境界追補
 
 - `AWOP-13-20`：`DONE`。Canonical RepositoryのService-wide排他所属、有界Admission、安全系通信の予約容量、Project間公平Scheduling、AWOP-10-08でのProduction閾値決定Gateを仕様へ反映し、差分、受け入れ条件、局所Validationを確認済み。
-- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`（`IN_PROGRESS`）と`AWOP-06-09`（`DONE`）は`awop-control-plane`所有で、標準工数には含めない。
+- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`と`AWOP-06-09`は`DONE`で、`awop-control-plane`所有のDecision追補として標準工数には含めない。

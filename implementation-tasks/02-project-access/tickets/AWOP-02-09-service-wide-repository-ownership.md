@@ -1,6 +1,6 @@
 # AWOP-02-09: Service-wide Repository Ownership
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：`requirements/02-project-access.md` 4.1、4.5、`requirements/10-deployment-and-quality.md` 18.1、18.2、`requirements/13-decisions.md` 21.1 A-25
@@ -62,4 +62,4 @@ Canonical IdentityのACTIVE行にPartial Unique制約を置き、無効化済み
 
 ## PR #15レビューFollow-up（AWOP-02-09-R1）
 
-PR #15の既存Identity移行、Project作成時の登録Audit、必須CI接続の修正を[AWOP-02-09-R1](./AWOP-02-09-R1-pr15-identity-migration-audit-ci.md)で追跡する。局所Validationは完了しているが、最終Head `c4f6f36`の非Skip DB IntegrationとSchema／Migration Gateを含むPR CI確認はSummary上で未完了のため、親Ticketを`IN_PROGRESS`で保持する。
+PR #15の既存Identity移行、Project作成時の登録Audit、必須CI接続の修正は[AWOP-02-09-R1](./AWOP-02-09-R1-pr15-identity-migration-audit-ci.md)で追跡し、受け入れた。依存するAWOP-13-20、AWOP-02-02、AWOP-02-07と親の全受け入れ条件を確認した。PR #15はMerge済みで、最終Head `c4f6f36551596a95c0e69a69e0454f0ffabeb2a9`のControl Plane CI Run [34793971279](https://github.com/awop-work/awop-control-plane/actions/runs/34793971279)ではMigration、Schema／Migration contract、必須の非Skip PostgreSQL Integration、Typecheck、ESLintを含む全Jobが成功したため、本Ticketを受け入れた。
