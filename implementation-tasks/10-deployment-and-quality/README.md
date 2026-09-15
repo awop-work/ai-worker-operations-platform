@@ -51,7 +51,7 @@
 | AWOP-10-30-C0 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
 | AWOP-10-30-C1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-2 |
 | AWOP-10-30-C2 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-3 |
-| AWOP-10-30-R1 | IN_PROGRESS | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
+| AWOP-10-30-R1 | DONE | `coordination/awop-implementation-maintainability-20260914` | worker-1 |
 
 ### AWOP-10-03 PR #96 Review修正 Follow-up
 
@@ -109,7 +109,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-10-30-R1 | [PR #27 Worker Result Fixture整合](./tickets/AWOP-10-30-R1-control-plane-pr27-ci-fixture-contract.md) | 1 | AWOP-10-30-C0、AWOP-04-05-D0〜D2、PR #27 CI失敗 | IN_PROGRESS |
+| AWOP-10-30-R1 | [PR #27 Worker Result Fixture整合](./tickets/AWOP-10-30-R1-control-plane-pr27-ci-fixture-contract.md) | 1 | AWOP-10-30-C0、AWOP-04-05-D0〜D2、PR #27 CI失敗 | DONE |
 
 AWOP-10-18は、次の子チケットへ分割して実行する。子チケットの人日は親の内訳であり、領域合計へ二重計上しない。
 

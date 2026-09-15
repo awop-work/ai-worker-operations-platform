@@ -1,6 +1,6 @@
 # AWOP-10-30-R1: Control Plane PR #27 CIのWorker Result Fixture整合
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 関連親チケット：AWOP-10-30
@@ -30,10 +30,10 @@ PR #27のCIで失敗しているAWOP-04-05 Worker Resultの既存Unit／Integrat
 
 ## 対象
 
-- [ ] PR #27 HeadでCI失敗を対象Testへ絞って再現し、Lease期限切れによる失敗経路を確認する
-- [ ] Command発行時刻とResult検証時刻の意味を保った、決定的な既存Fixtureへ最小修正する
-- [ ] 正常Result、Scope境界、Validation／Completion、Stop／Task Proposal、古いExecution拒否の既存保証を維持する
-- [ ] Lease期限切れを拒否する否定系の意味とエラー分類を弱めず、現在時刻に依存しない形へ整える
+- [x] PR #27 HeadでCI失敗を対象Testへ絞って再現し、Lease期限切れによる失敗経路を確認する
+- [x] Command発行時刻とResult検証時刻の意味を保った、決定的な既存Fixtureへ最小修正する
+- [x] 正常Result、Scope境界、Validation／Completion、Stop／Task Proposal、古いExecution拒否の既存保証を維持する
+- [x] Lease期限切れを拒否する否定系の意味とエラー分類を弱めず、現在時刻に依存しない形へ整える
 
 ## 対象外
 
@@ -44,12 +44,12 @@ PR #27のCIで失敗しているAWOP-04-05 Worker Resultの既存Unit／Integrat
 
 ## 受け入れ条件
 
-- [ ] CI run `34920871812`で失敗した既存AWOP-04-05 Testが、現在時刻に依存せず非Skipで成功する
-- [ ] 正常Resultの受入と、Scope／Validation／Completion／Proposal／Stale拒否の既存期待値が維持される
-- [ ] Lease期限切れの否定系を含む契約境界を緩める変更がない
-- [ ] Testの削除・追加・Skip／Todo追加・Assertion弱体化がない
-- [ ] `npm run check`相当のPR CIが成功する
-- [ ] Write Scope外の差分がなく、`git diff --check`が成功する
+- [x] CI run `34920871812`で失敗した既存AWOP-04-05 Testが、現在時刻に依存せず非Skipで成功する
+- [x] 正常Resultの受入と、Scope／Validation／Completion／Proposal／Stale拒否の既存期待値が維持される
+- [x] Lease期限切れの否定系を含む契約境界を緩める変更がない
+- [x] Testの削除・追加・Skip／Todo追加・Assertion弱体化がない
+- [x] `npm run check`相当のPR CIが成功する
+- [x] Write Scope外の差分がなく、`git diff --check`が成功する
 
 ## 検証
 
@@ -65,3 +65,9 @@ PR #27のCIで失敗しているAWOP-04-05 Worker Resultの既存Unit／Integrat
 - Group Branch：`coordination/awop-implementation-maintainability-20260914`
 - 所有者：Coordinator
 - 修正は既存control-plane PR #27のHeadへ追加し、CI成功後に同PRをマージする。AWOP-04-03のPR #18は対象外とする。
+
+## Coordinator受入記録（2026-09-15）
+
+- Worker-1のattempt-01 Report／Summaryと実差分を突合した。変更はWrite Scope内の2 Fixtureだけで、各テストに決定的なDate mockを追加した18行に限定される。契約実装、Assertion、Test削除・追加、Skip／Todo、Product Source、Schema、Migration、設定の変更はない。
+- 対象Testは10/10成功（skip 0、todo 0）、`npm run typecheck`、`npm run test`（859件、fail 0）、`git diff --check`が成功した。Workerローカルの`npm run check`はNext.js依存解決エラーでbuild:webまで完走しなかったが、これはCI環境で再確認する未確認事項として残した。
+- PR #27の修正後Head `d661fdcbfaee028bef76cc1fcf94205f8a5491a3`、Base `main`、競合なしを確認した。CI run `34921918770`で通常チェックと全必須Database integration gateが成功したため、最終CI Gateを満たした。
