@@ -48,6 +48,9 @@
 | AWOP-04-06-D0 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-2 |
 | AWOP-04-06-D1 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-2 |
 | AWOP-04-06-D2 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-2 |
+| AWOP-04-07 | DONE | `coordination/awop-04-04-04-06-20260915` | — |
+| AWOP-04-07-D0 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-2 |
+| AWOP-04-07-D1 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
 
 ## 領域外
 
