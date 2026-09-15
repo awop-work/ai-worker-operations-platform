@@ -46,7 +46,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-08-08`：C0／C1と親の受入を完了し、`DONE`。C0の専用`awop_test` DB Integration 1/1、C1の対象Unit 4件、対象Lint、差分検査を確認。
 - `AWOP-08-09-C0`：依存Ticketを確認して`READY`化した後、`none`／`control-plane`でWorker-1へDispatchし、attempt-01を`partial`として収集済み。専用DB Integration未実行と既存Scope外TypeScriptエラーが残るため、Ticketと親`AWOP-08-09`は`IN_PROGRESS`。
 - `AWOP-09-04-C0`：`AWOP-03`と`AWOP-09-01`の依存を確認して`READY`化した後、`none`／`web`でWorker-2へDispatchし、attempt-01を`partial`として収集済み。Web実装はレビュー中だが、Control PlaneのContract Version Read接続が未完了のためTicketと親`AWOP-09-04`は`IN_PROGRESS`。
-- `AWOP-09-04-C0-I1`：C0の未接続境界を正式Follow-up化。依存Ticketと既存Store／認可境界を確認してREADY化し、`none`／`control-plane`でWorker-1へDispatch済み。現在は`IN_PROGRESS`。
+- `AWOP-09-04-C0-I1`：C0の未接続境界を正式Follow-up化し、`none`／`control-plane`でWorker-1へDispatch。attempt-01は`partial`、attempt-02はHostの`local-test-db`環境プロファイル不足による実行前`blocked`として収集済み。専用DB Integration 2件が未取得のためTicketは`IN_PROGRESS`で、Coordinator DB Gateまたは環境回復後のretryを残す。
 
 ### 直近受入（2026-09-15）
 
