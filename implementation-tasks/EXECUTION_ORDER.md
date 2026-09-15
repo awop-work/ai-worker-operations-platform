@@ -32,9 +32,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-14）
+## 進捗スナップショット（2026-09-15）
 
-正式Ticket 558件：`DONE` 421／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 2（TODO 125）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 571件：`DONE` 434／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 2（TODO 125）／`BLOCKED` 0／`CANCELED` 9。
 
 ### 着手中（2026-09-14）
 
@@ -105,6 +105,7 @@ W37までの製品実装Waveとは独立した、現行SnapshotのTest Case整�
 | [10-28](./10-deployment-and-quality/tickets/AWOP-10-28-non-system-test-removal-followup.md) | [10-28-C0](./10-deployment-and-quality/tickets/AWOP-10-28-C0-repository-test-wiring-removal.md)<br>[10-28-C1](./10-deployment-and-quality/tickets/AWOP-10-28-C1-import-alias-test-removal.md) | 13-12、10-13、10-15-P1、10-16、10-19 | 製品システム要件外Testと専用実行配線の削除追補 |
 | [10-29](./10-deployment-and-quality/tickets/AWOP-10-29-minimum-product-test-set.md) | [10-29-C0](./10-deployment-and-quality/tickets/AWOP-10-29-C0-control-plane-minimum-tests.md)<br>[10-29-C1](./10-deployment-and-quality/tickets/AWOP-10-29-C1-runner-minimum-tests.md)<br>[10-29-C2](./10-deployment-and-quality/tickets/AWOP-10-29-C2-protocol-minimum-tests.md)<br>[10-29-C3](./10-deployment-and-quality/tickets/AWOP-10-29-C3-web-minimum-tests.md) | 10-19、10-20〜10-28-C1 | Product機能保証の最小Test集合への整理 |
 | [10-30](./10-deployment-and-quality/tickets/AWOP-10-30-minimum-test-second-pass.md) | [10-30-C0](./10-deployment-and-quality/tickets/AWOP-10-30-C0-control-plane-minimum-tests-followup.md)<br>[10-30-C1](./10-deployment-and-quality/tickets/AWOP-10-30-C1-runner-minimum-tests-followup.md)<br>[10-30-C2](./10-deployment-and-quality/tickets/AWOP-10-30-C2-protocol-minimum-tests-followup.md) | 10-29 | AWOP-10-29後の最小Test集合追加縮減（Test追加なし） |
+| [10-30-R1](./10-deployment-and-quality/tickets/AWOP-10-30-R1-control-plane-pr27-ci-fixture-contract.md) | — | 10-30-C0、04-05-D0〜D2、PR #27 CI失敗 | PR #27の既存Worker Result Fixture整合（Test追加なし） |
 
 ## Staging開始Gate
 
