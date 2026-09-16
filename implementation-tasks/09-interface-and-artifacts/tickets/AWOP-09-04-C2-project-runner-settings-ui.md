@@ -75,3 +75,9 @@ Runner、Role、Repository、Provider設定を既存Domain APIへ接続し、B-0
 - Worker-1のattempt-02 ReportをRuntime Rootから確認し、`_collect AWOP-09-04-C2`で`REVIEW / partial`として回収した。変更PathはProject／Runner設定UI、独立Read adapter、logic Testの10個で、TicketのWrite Scope内に限定されている。
 - Report上は`npm run lint`、`npm run typecheck`、`npm run test`（2/2）、Project／Runner focused Test（7/7）、`npm run build`、`git diff --check`が成功した。09-03 Dashboard Moduleへのcross-feature importは独立adapterへ置換された。
 - Project設定、Repository／Provider binding、Runner release metadata／Downloadの承認済みAPIが未提供で、実ブラウザ／認証API確認も未実施である。依存導入にはNode／npm engine・cache権限の制約があり、既存依存ツリーで検証された。未充足ACが残るためC2は`IN_PROGRESS`を維持し、`_accept`／`_block`は実行しない。
+
+## Coordinator親PR統合完了（2026-09-17）
+
+- attempt-02のadapter差分を既存のAWOP-09-04 Web親PR #5へCommit `f32d067`として統合し、同じ09-04 BranchへPushした。C2専用PRは作成せず、09-03 Dashboard Fileや生成物も混在させていない。
+- 親PR BranchでLint、Typecheck、全体Test 6/6、Project／Runner focused Test 7/7、Build（`/projects/[projectId]/settings`を含む）、`git diff --check`が成功し、[Web CI](https://github.com/awop-work/awop-web/pull/5)も成功した。
+- 承認済みAPI不足と実ブラウザ／認証API確認未実施は解消していないため、C2は`IN_PROGRESS`を維持する。

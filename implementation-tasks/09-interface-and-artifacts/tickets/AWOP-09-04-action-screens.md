@@ -124,3 +124,8 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 - C2 attempt-02を`partial`として回収した。Worker Report上の検証は成功しているが、Project／Repository／Provider／Runner配布APIが未提供で、実ブラウザ／認証API確認も未取得のため、C2と親`AWOP-09-04`は`IN_PROGRESS`を維持する。
 - C2の独立adapter整理結果は、09-04 Web親PRへ統合してからBranch差分、CI、Acceptance Criteriaを再確認する。親チケット単位のPR方針によりC2専用PRは作成せず、現行のWeb PR #5とControl Plane PR #45を維持する。
+
+## Coordinator親PR統合確認（2026-09-17）
+
+- C2 attempt-02のadapter差分をWeb親PR #5へ`f32d067`として統合し、親PR BranchのLint、Typecheck、全体Test 6/6、C2 focused Test 7/7、Build、`git diff --check`、Web CI成功を確認した。
+- C2は承認済みProject／Repository／Provider／Runner配布APIと実ブラウザ／認証API確認が未完了のため`IN_PROGRESS`、親`AWOP-09-04`もC1未着手を含め`IN_PROGRESS`を維持する。C2専用PRは作成しない。
