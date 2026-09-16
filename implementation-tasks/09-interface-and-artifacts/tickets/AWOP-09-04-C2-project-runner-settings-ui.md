@@ -1,12 +1,22 @@
 # AWOP-09-04-C2: Project・Runner設定画面
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、`requirements/13-decisions.md` B-05、B-06
 - 対応AC：AC-06、AC-13、AC-17、AC-19、AC-20、20.1共通安全確認
 - 親チケット：AWOP-09-04
 - 依存：AWOP-02、AWOP-09-01
+
+## Write Scope
+
+- `src/app/projects/[projectId]/settings/page.tsx`（Project／Runner設定画面のRouteだけ）
+- `src/app/project-settings/`（Project設定の表示、既存API adapter、状態変換、CSSの新規Fileだけ）
+- `src/app/runner-settings/`（Runner設定とB-06正式配布入口・導入手順表示の新規Fileだけ）
+- `tests/project-settings/`（Role／Permissionと設定表示の最小UI／logic Testだけ）
+- `tests/runner-settings/`（B-06の対応環境、配布物検証、User scope lifecycle表示の最小UI／logic Testだけ）
+
+Control Plane API／Domain／認証・認可、DB／Schema／Migration、Protocol、Runner、既存のRequest／Contract／Approval／Dashboard画面、`src/browser/api-client.ts`、`package.json`、共有設定、既存Test、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。既存Domain APIが未提供で接続できない場合は新しいEndpointや権限判定を追加せず、partial Reportで不足する境界を返す。B-06の実署名、notarization、配布物Upload、Keychain／LaunchAgent、外部Service接続は実行しない。
 
 ## 目的
 
@@ -42,3 +52,8 @@ Runner、Role、Repository、Provider設定を既存Domain APIへ接続し、B-0
 ## 検証
 
 - [ ] Role別設定UI Test
+
+## Coordinator回収記録（2026-09-16）
+
+- attempt-01のReportを確認し、Project／Runner設定画面、B-05／B-06表示、既存Dashboard／Role・Permission Read接続、fail-closed状態変換、focused Test 7/7、Typecheck、Lint、Build、`git diff --check`を回収した。変更Pathは本Ticketの10個のWrite Scope内に限定されている。
+- Project設定、Repository／Provider設定、Runner配布Metadata／Downloadの既存Control Plane APIが未提供のため、WorkerはScope外のEndpointを追加せず`partial`とした。C2は`IN_PROGRESS`を維持し、該当API境界が正式に提供された後に未取得部分の再確認を行う。現時点でC2のPR提出・`DONE`受入は行わない。

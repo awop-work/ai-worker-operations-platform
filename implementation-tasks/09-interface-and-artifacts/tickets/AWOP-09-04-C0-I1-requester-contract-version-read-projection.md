@@ -1,6 +1,6 @@
 # AWOP-09-04-C0-I1: Requester向け承認前Contract Version Read Projection
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日（C0の既存UI実装と重複計上しない）
 - 種別：C0 Integration Follow-up
@@ -31,12 +31,12 @@
 
 ## 対象
 
-- [ ] 既存のRequest詳細GETでRequesterの承認前Requestに限り、`requestId`とProject Scopeへ束縛した最新の未承認Contract Versionを返す
-- [ ] 既存の`TaskContractVersionStorePort.readLatestPending({ projectContext, requestId })`または同等の受入済みPortを再利用し、Contract Versionの新しいStore／Schema／Migrationを作らない
-- [ ] Contract Version、Contract本文、Repository Scopeを既存の安全な公開Projection規則でシリアライズし、ResponseにSecret、Credential、Raw Log、Local Pathを含めない
-- [ ] Contract Versionが存在しない場合、またはRequest／Project／Requesterの結合が不正な場合にFail-closedなResponseを返す
-- [ ] Request詳細GETのRequester-only認可と、Approval POSTの既存Server側Version／Expected Version検証を維持する
-- [ ] 最小のUnit Testと専用`awop_test` DBを使うIntegration Testで、正常系と必要な否定系を検証する
+- [x] 既存のRequest詳細GETでRequesterの承認前Requestに限り、`requestId`とProject Scopeへ束縛した最新の未承認Contract Versionを返す
+- [x] 既存の`TaskContractVersionStorePort.readLatestPending({ projectContext, requestId })`または同等の受入済みPortを再利用し、Contract Versionの新しいStore／Schema／Migrationを作らない
+- [x] Contract Version、Contract本文、Repository Scopeを既存の安全な公開Projection規則でシリアライズし、ResponseにSecret、Credential、Raw Log、Local Pathを含めない
+- [x] Contract Versionが存在しない場合、またはRequest／Project／Requesterの結合が不正な場合にFail-closedなResponseを返す
+- [x] Request詳細GETのRequester-only認可と、Approval POSTの既存Server側Version／Expected Version検証を維持する
+- [x] 最小のUnit Testと専用`awop_test` DBを使うIntegration Testで、正常系と必要な否定系を検証する
 
 ## 対象外
 
@@ -49,19 +49,19 @@
 
 ## 受け入れ条件
 
-- [ ] Requesterが`CONTRACT_DRAFT`または`AWAITING_REQUESTER_APPROVAL`の自Requestを取得したとき、最新の未承認Contract VersionがResponseの`contractVersion`として返る
-- [ ] Contract Versionの`projectId`、`requestId`、`requesterUserId`、Version情報、Contract本文、Repository Scopeが対象Requestと一致し、不一致または不正な値は公開されない
-- [ ] 非Requester、未参加User、別Project、存在しないRequestからはRequest／Contract Versionの存在を推測できず、既存のNot Found／Unavailable境界を維持する
-- [ ] Pending VersionがないRequestでは、承認可能と誤認させるContract Versionを返さず、既存の有効なRequest Responseを維持する
-- [ ] GETはApproval、Request状態、Audit、Contract Versionを変更せず、Approval POSTは既存のRequester-only、stale Version、Expected Version検証を通過しない入力を拒否する
-- [ ] AWOP-09-04-C0のWeb API Clientが追加Endpointなしで既存Request詳細GETの`contractVersion`を利用できるResponse契約になっている
+- [x] Requesterが`CONTRACT_DRAFT`または`AWAITING_REQUESTER_APPROVAL`の自Requestを取得したとき、最新の未承認Contract VersionがResponseの`contractVersion`として返る
+- [x] Contract Versionの`projectId`、`requestId`、`requesterUserId`、Version情報、Contract本文、Repository Scopeが対象Requestと一致し、不一致または不正な値は公開されない
+- [x] 非Requester、未参加User、別Project、存在しないRequestからはRequest／Contract Versionの存在を推測できず、既存のNot Found／Unavailable境界を維持する
+- [x] Pending VersionがないRequestでは、承認可能と誤認させるContract Versionを返さず、既存の有効なRequest Responseを維持する
+- [x] GETはApproval、Request状態、Audit、Contract Versionを変更せず、Approval POSTは既存のRequester-only、stale Version、Expected Version検証を通過しない入力を拒否する
+- [x] AWOP-09-04-C0のWeb API Clientが追加Endpointなしで既存Request詳細GETの`contractVersion`を利用できるResponse契約になっている
 
 ## 検証
 
-- [ ] Unit Test：Requester-only投影、Request／Project／Requester binding、pendingなし、不正Version／不正ContractのFail-closed
-- [ ] Integration Test：専用`awop_test` DBでContract Draft作成からRequester GETまでの正常系、非Requester／別Project／承認済みVersionの否定系
-- [ ] Approval POSTの既存stale／Expected Version境界が本変更で変わらないことを対象Testで確認する
-- [ ] `npm run db:validate`、対象Typecheck、対象Lint、`git diff --check`
+- [x] Unit Test：Requester-only投影、Request／Project／Requester binding、pendingなし、不正Version／不正ContractのFail-closed
+- [x] Integration Test：専用`awop_test` DBでContract Draft作成からRequester GETまでの正常系、非Requester／別Project／承認済みVersionの否定系
+- [x] Approval POSTの既存stale／Expected Version境界が本変更で変わらないことを対象Testで確認する
+- [x] `npm run db:validate`、対象Typecheck、対象Lint、`git diff --check`
 
 ## Coordinator開始ゲート（2026-09-15）
 
@@ -87,3 +87,15 @@
 - Requester-only pending Contract Version投影のUnit 5/5、関連Unit 12/12、対象Lint、`npm run db:validate`、`git diff --check`は成功した。専用`awop_test` DB Integration 2件はDB unavailableでSkip、対象Typecheckは既存AWOP-08の`conflict-review-trigger.ts`エラーで未完了である。
 - SkipをAcceptance Evidenceへ繰り上げず、I1は`IN_PROGRESS`を維持する。`local-test-db`を明示したretryで専用DB Integrationを取得し、その後にTypecheckの既存エラーが本Ticketへ波及していないことを再確認する。
 - attempt-02はWorker Hostの`local-test-db`環境プロファイルが安全な接続元を取得できず、Codex実行前に`blocked`となった。変更PathとTicket固有Validationはなく、これは再試行可能なHost／Transport条件であり、I1の業務状態を`BLOCKED`へ変更する根拠にはしない。
+
+## Coordinator受入記録（2026-09-15）
+
+- attempt-05のReportと既存Control Plane差分を確認した。Requester／Project／Request binding、Fail-closed serialization、pending Version境界、既存Approval／再承認境界を対象Unit／関連Unitで確認した。
+- 対象Unit 5/5、Contract Version Store Unit 6/6、Requester Approval Unit 6/6、再承認Unit 14/14、対象ESLint、`npm run db:validate`、`git diff --check`が成功している。
+- Coordinatorが専用`awop_test`を安全なローカルDB Gateで明示有効化し、Requester Contract Version Read Integrationを2 passed／0 failed／0 skippedで確認した。GETによる状態・Approval・Audit・Versionの不変性、非Requester／別Project／承認済み／pendingなしの否定系も含む。
+- attempt-05の追加変更はなく、既存の6つのWrite Scope Pathを受入対象として確認した。全体Typecheckを妨げる既存の`conflict-review-trigger.ts`エラーは本TicketのScope外である。
+
+## Coordinator PR記録（2026-09-16）
+
+- 受入済みのControl Plane差分をTicketのWrite Scope 6ファイルに限定して分離し、[Control Plane PR #45](https://github.com/awop-work/awop-control-plane/pull/45)を作成した。
+- PRの存在はTicket受入の代替ではなく、I1は既存のCoordinator受入Evidenceにより`DONE`、PRはCI／merge待ちとして管理する。

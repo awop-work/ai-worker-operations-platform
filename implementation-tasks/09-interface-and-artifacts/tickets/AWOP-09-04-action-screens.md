@@ -62,9 +62,9 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | IN_PROGRESS |
+| [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | DONE |
 | [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | TODO |
-| [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | TODO |
+| [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | IN_PROGRESS |
 
 合計12人日。C0／C1／C2は共有UI規則を再利用するが、Domain状態機械を画面へ複製しない。
 
@@ -81,3 +81,35 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 - I1 attempt-01はRequester-only投影のUnit／関連Unit／Lint／DB validateを確認済みだが、専用DB Integrationが未取得のため`partial`収集とした。I1を再受入するまでC0と親の完了判定を進めない。
 - I1 attempt-02は`local-test-db`のWorker Host環境プロファイル不足でCodex実行前に停止した。Host／Transportのretry可能な結果であり、I1、C0、親を`BLOCKED`へ変更しない。
 - C1はAWOP-07、C2はAWOP-02の未完了範囲に依存するため、I1の開始によってC1／C2を前倒ししない。全子Ticketと親AcceptanceのEvidenceが揃うまで親は`IN_PROGRESS`とする。
+
+## Coordinator受入進捗（2026-09-15）
+
+- `AWOP-09-04-C0-I1`のattempt-05 Report、Control Plane差分、対象Unit／関連Unit、専用`awop_test` Integration 2/2、対象Validationを確認し、I1を`DONE`へ受入した。
+- C0のWeb差分はI1の既存Request詳細GET投影との接続を再確認するため、Ticketを`IN_PROGRESS`のままWorker-2へ再レビューDispatchする。C1／C2はそれぞれAWOP-07／AWOP-02依存と正式Write Scopeを確認してから着手する。
+
+## Coordinator受入進捗（2026-09-15）
+
+- C0のattempt-02 Report、既存Web差分、I1 `DONE`後の`contractVersion` adapter smoke、6/6 UI Test、Lint／Typecheck／Build／差分検査を確認し、C0を`DONE`へ受入した。
+- C1／C2と親Acceptance Criteriaは未完了のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。C1はAWOP-07／AWOP-09-01、C2はAWOP-02／AWOP-09-01の依存と正式Write Scopeを確認してから着手する。
+
+## Coordinator再確認（2026-09-16、C2着手前）
+
+- C0／C0-I1とAWOP-09-01は`DONE`のままだが、当時はC1／C2が正式Ticket上`TODO`だった。C1はAWOP-07、C2はAWOP-02の未完了範囲に依存するため、依存を迂回したREADY化やdispatchは行わない判断とした。
+- 当時のC1側ではAWOP-07-10が`DONE`、AWOP-07-11／07-12が`TODO`、C2側ではAWOP-02-09とAWOP-02-09-R1が`IN_PROGRESS`だった。これは実行中Attemptの外部Blockerではないため、C1／C2を`BLOCKED`へ変更せず、親を`IN_PROGRESS`で保持した。
+- その後AWOP-02-09／R1の受入でC2依存が解放されたため、下記の進行記録に従ってC2を着手した。
+
+## Coordinator PR記録（2026-09-16、C2着手前）
+
+- C0は[Web PR #5](https://github.com/awop-work/awop-web/pull/5)、C0-I1は[Control Plane PR #45](https://github.com/awop-work/awop-control-plane/pull/45)として、受入済み差分をそれぞれのWrite Scopeだけで提出した。
+- 親はC0／C0-I1の受入だけでは完了しない。C1／C2の正式Ticket、Acceptance Criteria、検証Evidenceが未完了であるため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。当時はC1／C2をAWOP-07-11／07-12およびAWOP-02-09／R1の依存解放後にREADY化する方針だった。
+
+## Coordinator進行記録（2026-09-16）
+
+- AWOP-02-09／R1はPR #15最終Head `c4f6f36`の必須DB／Schema／Migration／Ownership GateとCI成功を確認して`DONE`へ受入済み。これによりC2のAWOP-02依存を解放した。
+- C2の正式Write Scopeを確認し、`READY`へ昇格後、`none`／`web`でWorker-1のattempt-01へDispatchした。現在C2は`IN_PROGRESS`で、既存APIが未提供の場合は新しいControl Plane／Domain／認証境界を追加せず`partial` Reportで不足境界を返す。
+- C1はAWOP-07-11／07-12待ちで`TODO`のまま。C2実装中のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-16）
+
+- C2 attempt-01のpartial Reportを回収した。UI、B-05／B-06表示、既存Read接続、focused Test 7/7、Typecheck、Lint、Build、`git diff --check`は確認済み。
+- 既存のProject／Repository／Provider／Runner配布APIが未提供で、C2のWrite Scopeは新Endpoint追加を禁止しているため、未取得部分を完了扱いにしない。C2は`IN_PROGRESS`、PR未提出、親`AWOP-09-04`も`IN_PROGRESS`とする。C1はAWOP-07-11／07-12待ちの`TODO`を維持する。
