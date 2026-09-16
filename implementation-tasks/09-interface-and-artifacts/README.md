@@ -81,6 +81,15 @@ R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Test�
 PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
 
 R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`とmerge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認して`DONE`へ受入した。親AWOP-09-06の対象、受け入れ条件、検証項目も最終確認し、親を`DONE`へ更新した。
+
+### AWOP-09-03 C0 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-03-C0-I1 | [Project Dashboard Read Projection API](./tickets/AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5 | AWOP-09-01、既存Read Model | IN_PROGRESS |
+
+既存Read ModelとWeb実装の接続に必要なControl Plane側の読み取りAPIを、C0本体から分離した追補Ticketとして進行中。C0のWeb実装はAPI接続確認後に再検証する。
+
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |

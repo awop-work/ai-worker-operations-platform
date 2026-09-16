@@ -8,6 +8,16 @@
 - 親チケット：AWOP-09-03
 - 依存：AWOP-09-03-C0、B-03
 
+## Write Scope
+
+- `src/app/project-dashboard/project-dashboard.tsx`（WAITING、Runner、Human Gate、操作状態、B-03失敗表示の追加だけ）
+- `src/app/project-dashboard/project-dashboard-logic.ts`（表示用の型・ラベル・安全な表示変換の追加だけ）
+- `src/app/project-dashboard/project-dashboard.module.css`（上記表示の最小Styleだけ）
+- `tests/project-dashboard/`（WAITING／操作状態／B-03表示を保証する最小Component／logic Testだけ）
+- `implementation-tasks/summaries/AWOP-09-03-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
+既存のProject／Dashboard API、Browser API Client、Server Route、Control PlaneのAPI／Domain／Read Model、Request／Contract／Approval画面、認証・認可、状態遷移、Schema／Migration、Protocol、Runner、`package.json`、共有設定、既存のTicket status、README、EXECUTION_ORDER、mainは変更しない。UIへWorkflow規則・Project Scope・Role判定・再開／Cancel判定を複製せず、Read Modelの値を表示するだけとする。上記以外のPathや新しいEndpointが必要になった場合は実装を広げず、`partial` Reportで返す。
+
 ## 目的
 
 WAITING理由、次の操作者、解除手順とRunner、Human Gate、再開、Cancelの操作状態をRead Modelどおり表示する。

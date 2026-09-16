@@ -1,0 +1,82 @@
+# AWOP-09-03-C0-I1: Project Dashboard Read Projection API
+
+- 状態：IN_PROGRESS
+- 優先度：P0
+- 見積もり：5人日（C0の既存Web実装と重複計上しない）
+- 種別：C0 Integration Follow-up
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.2、15.1、16.1
+- 対応AC：AC-03、AC-04、AC-07、AC-08、AC-14、AC-18
+- 親チケット：AWOP-09-03-C0
+- 関連親チケット：AWOP-09-03
+- 依存：AWOP-09-01
+- 所有Repository：`awop-control-plane`
+
+## Write Scope
+
+- `src/app/api/projects/route.ts`（参加Project一覧GETの新規Routeだけ）
+- `src/app/api/projects/[projectId]/dashboard/route.ts`（Project Dashboard／Task BoardのRead-only GET新規Routeだけ）
+- `src/app/api/projects/[projectId]/tasks/[taskId]/route.ts`（Task DetailのRead-only GET新規Routeだけ）
+- `src/app/api/projects/dashboard-read/`（上記Routeの入力検証、Read Model変換、Response serializerを新規Fileとして置く場合だけ）
+- `src/control-server/persistence/project-dashboard-read-model.ts`（既存Persistence／Domain Read Modelを組み合わせるRead-only projectionだけ）
+- `src/auth/server-bootstrap.ts`（Dashboard Read Routeをprocess-owned Compositionへ接続する最小変更だけ）
+- `tests/unit/awop-09-03-c0-i1-project-dashboard-read.test.ts`
+- `tests/integration/awop-09-03-c0-i1-project-dashboard-read.test.ts`
+- `implementation-tasks/summaries/AWOP-09-03-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
+既存のRequest／Contract／Approval／Role／Audit Route、既存Read Modelの業務規則、Task状態遷移、Queue／Claim／Lease／Reservationの状態変更、Schema／Migration、Protocol、Runner、Web、`package.json`、共有設定、既存Test、Ticket status、README、EXECUTION_ORDER、mainは変更しない。上記の既存Read Model／Domain Portだけでは必要な投影を構成できない場合は実装を拡張せず、`partial` Reportで不足する境界を返す。
+
+## 目的
+
+AWOP-09-03-C0のWeb画面が、Session CookieとProject Scopeを保ったまま、既存Control PlaneのRead ModelからProject一覧、Dashboard、Task Detailを取得できるようにする。
+
+## 対象
+
+- [ ] `/api/projects`で現在のApplication Sessionに紐づくActive MembershipのProject IDと表示名だけを返す
+- [ ] `/api/projects/:projectId/dashboard`でProject、Task Board、Runner、Human GateのRead-only Projectionを返す
+- [ ] `/api/projects/:projectId/tasks/:taskId`で対象Projectに束縛したTask Detail Projectionを返す
+- [ ] Taskの状態、内部工程、Assignee、Task Group、依存、Queue、競合、WAITING、Runner、Human Gate、Artifact、Validation、操作状態、Cancel後整理の安全な表示情報を既存Read Modelから投影する
+
+## 受け入れ条件
+
+- [ ] 未認証、未参加Project、Project越境Task、存在しないTaskは既存の存在秘匿／Unavailable境界で拒否し、他ProjectのEntityを推測できない
+- [ ] Responseの`projectId`、Taskの`projectId`、Task ID、Project一覧が認証SessionとProject Scopeへ一致し、Scope不一致または不正なRead ModelはFail-closedになる
+- [ ] ResponseはAWOP-09-03-C0 Web adapterの契約（`projects`、`project`、`tasks`、`runners`、`humanGates`、`updatedAt`およびTaskの表示項目）に一致し、画面側で再計算しない
+- [ ] GETはTask、Execution、Queue、Claim、Lease、Reservation、Human Gate、Artifact、Auditその他の状態を変更しない
+- [ ] 絶対Path、Raw Log、Command出力、Credential、Token、Secret候補などControl Serverから公開しない情報をResponseとErrorへ含めない
+- [ ] `/api/projects/:projectId/dashboard`とTask DetailのProject／Task Scope、Runner／Human Gate／Artifact／Validationの結合を専用Unitと専用`awop_test` DB Integrationで検証する
+
+## 検証
+
+- [ ] Unit Test：Session／Membership／Project Scope、Response serializer、Task状態別Projection、Fail-closed、不開示境界
+- [ ] Integration Test：専用`awop_test` DBでProject一覧、Dashboard、Task Detailの正常系と未参加／越境／不在の否定系をskipなしで検証する
+- [ ] `npm run db:validate`
+- [ ] 対象Typecheck、対象Lint、`git diff --check`
+
+## Coordinator開始ゲート（2026-09-16）
+
+- AWOP-09-01、AWOP-03-06〜AWOP-03-08、AWOP-04-01〜AWOP-04-03、AWOP-04-05、AWOP-05-09、AWOP-07-08、AWOP-08-05、AWOP-08-06のRead Model／Contract依存は受入済みである。未完了のAWOP-04-04／04-06／04-07は本Ticketの表示投影依存ではない。
+- AWOP-09-03-C0のWeb Worker Reportは、Web差分と局所Validationを完了した一方、現行Control Planeに3つのDashboard Read EndpointがなくLive API確認を完了できない`partial`である。C0のWeb Write Scopeを変更せず、このTicketで不足するControl Plane境界だけを補う。
+- AWOP-06-06は`src/control-server/task-assignment/**`を所有しているが、本TicketのRead-only persistence／API Scopeとは重複しない。既存のRequest／Contract／Role／Audit Route差分とも重複させない。
+- 新しい業務状態、状態変更、Schema／Migration、権限判定の再実装は行わず、既存のApplication Session、`PROJECT_VIEW`認可、Project List Read Model、Task／Runner／Human Gate／Artifact／Validationの受入済みRead境界を組み合わせる。
+- `local-test-db`で専用Integrationを実行できることを確認したうえで、`none`／`control-plane`でDispatchする。環境プロファイルの実行事故はTicketをBLOCKEDへ変更する根拠にしない。
+
+## 実装メモ
+
+Project一覧はMembershipを認証キーとして扱い、URLのProject IDだけで認可しない。DashboardとTask Detailは同じ`PROJECT_VIEW`／Project Context境界を使い、Taskの表示状態、Queue順、競合、再開可否、Cancel後処理の判定をUIや新Projectionで再計算しない。C0のWeb adapterが想定するPayloadを満たせない既存Read Modelがある場合は、推測値やダミー値で埋めずCoordinatorへ返す。
+
+## Coordinator継続記録（2026-09-16）
+
+- attempt-02の`partial` Reportを回収した。Project一覧／Dashboard／Task Detail、Session／`PROJECT_VIEW`／Project Scope、Fail-closed serializer、WAITING実行の投影と専用Unitは確認できた。
+- Coordinator側で専用loopback `awop_test`のIntegrationを実行し、1 passed／0 failed／0 skipped（Project一覧、Dashboard結合、Task Detail、越境・不在否定系、Read-only不変性）を確認した。接続値・Credentialは記録していない。
+- TaskGroup表示名およびoperation／cancel-cleanupの既存Read境界は依然として存在せず、I1の対象ACは未完了である。I1は`IN_PROGRESS`を維持し、C0のLive API再確認だけを並行して進める。`partial`を`DONE`へ繰り上げない。
+
+## Coordinator継続ゲート（2026-09-16）
+
+- 現行schemaのTaskGroupにはID、Project、Plan、Contract Version、status、versionしかなく、表示名を安全に投影する既存境界は確認できない。operation／cancel-cleanupについても、既存の受入済みRead Model／Domain Portに公開境界がない。
+- 本I1のWrite Scopeは新しい業務状態、Schema／Migration、Domain判定の追加を禁止しているため、推測値やnullのままの不足を完了扱いにせず、同一Ticketのretryもこの前提が解消するまで行わない。既存Read境界を提供する正式な上流成果が揃った時点で、I1の不足ACと専用Integrationを再確認する。
+- これはWorker環境や`local-test-db`の実行事故ではないため、I1を`BLOCKED`へ変更せず`IN_PROGRESS`で保持する。
+
+## Coordinator上流依存の進行（2026-09-16）
+
+- operation／cancel-cleanupのRead境界を将来確認できるようにする上流経路として、AWOP-04-08→AWOP-07-11の依存を確認した。最初の未完了依存AWOP-04-06-D0を`none`／`control-plane`でWorker-2のattempt-01へDispatch済み。
+- I1のWrite Scope外へ業務状態、Schema／Migration、Domain Portを追加するretryは行わず、I1は不足境界の提供後に再確認する。
