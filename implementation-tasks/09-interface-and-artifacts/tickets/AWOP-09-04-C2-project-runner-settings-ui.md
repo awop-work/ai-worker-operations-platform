@@ -57,3 +57,21 @@ Runner、Role、Repository、Provider設定を既存Domain APIへ接続し、B-0
 
 - attempt-01のReportを確認し、Project／Runner設定画面、B-05／B-06表示、既存Dashboard／Role・Permission Read接続、fail-closed状態変換、focused Test 7/7、Typecheck、Lint、Build、`git diff --check`を回収した。変更Pathは本Ticketの10個のWrite Scope内に限定されている。
 - Project設定、Repository／Provider設定、Runner配布Metadata／Downloadの既存Control Plane APIが未提供のため、WorkerはScope外のEndpointを追加せず`partial`とした。C2は`IN_PROGRESS`を維持し、該当API境界が正式に提供された後に未取得部分の再確認を行う。現時点でC2のPR提出・`DONE`受入は行わない。
+
+## Coordinator親PR記録（2026-09-17）
+
+- 親チケットごとに単一PRとする指示に従い、C2専用PRは作成しなかった。現行10ファイルのCommit `ca3f633`を09-04 Web Branchへfast-forward追加し、[PR #5](https://github.com/awop-work/awop-web/pull/5)をAWOP-09-04親のWeb側単一PRとして更新した。
+- C2専用focused Testは7/7、Lint、`git diff --check`が成功した。一方、09-04 Branchに09-03 Dashboard Fileを混在させないため、C2 adapterの`../project-dashboard/project-dashboard-api` importは未解決のままで、Branch単独のTypecheck／Buildは未成功である。
+- Project／Repository／Provider／Runner配布APIも未提供であり、C2は`partial`／`IN_PROGRESS`を維持する。PR作成は受入を意味せず、`_accept AWOP-09-04-C2`は実行しない。
+
+## Coordinator親PR統合フォローアップ（2026-09-17）
+
+- 親チケット単位のPRを09-04 Branchだけで成立させるため、現行C2 adapterが参照するAWOP-09-03所有の`project-dashboard` ModuleをC2成果へ持ち込まない。C2のWrite Scope内で、既存同一Origin Read APIのProject／Runner必要項目だけを読み取る独立adapterへ整理する。
+- Dashboard画面のParser／表示、`src/browser/api-client.ts`、Control Plane API／Domain／認証・認可、Endpoint、Schema／Migrationは変更しない。既存APIが不足するRepository／Provider／配布Metadataは引き続きUnavailable／partialとする。
+- この再整理は親PRのBranch整合と型検査／Buildの循環依存解消が目的であり、未提供APIを推測で補完するものではない。変更後もC2は`IN_PROGRESS`のまま、focused Test、Lint、Typecheck、Build、`git diff --check`を再確認する。
+
+## Coordinator回収記録（2026-09-17、attempt-02）
+
+- Worker-1のattempt-02 ReportをRuntime Rootから確認し、`_collect AWOP-09-04-C2`で`REVIEW / partial`として回収した。変更PathはProject／Runner設定UI、独立Read adapter、logic Testの10個で、TicketのWrite Scope内に限定されている。
+- Report上は`npm run lint`、`npm run typecheck`、`npm run test`（2/2）、Project／Runner focused Test（7/7）、`npm run build`、`git diff --check`が成功した。09-03 Dashboard Moduleへのcross-feature importは独立adapterへ置換された。
+- Project設定、Repository／Provider binding、Runner release metadata／Downloadの承認済みAPIが未提供で、実ブラウザ／認証API確認も未実施である。依存導入にはNode／npm engine・cache権限の制約があり、既存依存ツリーで検証された。未充足ACが残るためC2は`IN_PROGRESS`を維持し、`_accept`／`_block`は実行しない。

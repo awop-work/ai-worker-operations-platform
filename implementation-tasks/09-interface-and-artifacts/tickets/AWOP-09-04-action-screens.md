@@ -107,9 +107,20 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 - AWOP-02-09／R1はPR #15最終Head `c4f6f36`の必須DB／Schema／Migration／Ownership GateとCI成功を確認して`DONE`へ受入済み。これによりC2のAWOP-02依存を解放した。
 - C2の正式Write Scopeを確認し、`READY`へ昇格後、`none`／`web`でWorker-1のattempt-01へDispatchした。現在C2は`IN_PROGRESS`で、既存APIが未提供の場合は新しいControl Plane／Domain／認証境界を追加せず`partial` Reportで不足境界を返す。
-- C1はAWOP-07-11／07-12待ちで`TODO`のまま。C2実装中のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
+- C1はAWOP-07-11／07-12待ちで`TODO`のまま。AWOP-07-11-C0を上流へDispatch済みだが、C1のREADY化はC0受入後に再判定する。C2実装中のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
 
 ## Coordinator回収記録（2026-09-16）
 
 - C2 attempt-01のpartial Reportを回収した。UI、B-05／B-06表示、既存Read接続、focused Test 7/7、Typecheck、Lint、Build、`git diff --check`は確認済み。
 - 既存のProject／Repository／Provider／Runner配布APIが未提供で、C2のWrite Scopeは新Endpoint追加を禁止しているため、未取得部分を完了扱いにしない。C2は`IN_PROGRESS`、PR未提出、親`AWOP-09-04`も`IN_PROGRESS`とする。C1はAWOP-07-11／07-12待ちの`TODO`を維持する。
+
+## Coordinator親PR再編成（2026-09-17）
+
+- 親チケットごとに単一PRを出す方針へ合わせ、C2専用PRは作成せず、既存の09-04 Web系統である[PR #5](https://github.com/awop-work/awop-web/pull/5)へC2の現行10ファイルをfast-forward追加した。PR #5のHeadは`ca3f633`で、C0＋C2の現行Web成果を同じ09-04 Branchへ集約している。
+- 09-03のDashboard File、Control Plane API、生成物は09-04 PRへ混在させていない。C2の現行adapterが09-03 Dashboard APIを参照するため、09-04 Branch単独のTypecheck／Buildでは未解決importが残る。これはC2の未確認境界として扱い、`DONE`へ繰り上げない。
+- Control Plane側はRepository境界に従い、同じ親の現行成果を[PR #45](https://github.com/awop-work/awop-control-plane/pull/45)へ集約している。C1は`TODO`、C2は`IN_PROGRESS`のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-17、C2 attempt-02）
+
+- C2 attempt-02を`partial`として回収した。Worker Report上の検証は成功しているが、Project／Repository／Provider／Runner配布APIが未提供で、実ブラウザ／認証API確認も未取得のため、C2と親`AWOP-09-04`は`IN_PROGRESS`を維持する。
+- C2の独立adapter整理結果は、09-04 Web親PRへ統合してからBranch差分、CI、Acceptance Criteriaを再確認する。親チケット単位のPR方針によりC2専用PRは作成せず、現行のWeb PR #5とControl Plane PR #45を維持する。
