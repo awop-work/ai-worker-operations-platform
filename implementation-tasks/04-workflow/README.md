@@ -59,6 +59,9 @@
 | AWOP-04-08-D1 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
 | AWOP-04-08-D2 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
 | AWOP-04-08-D3 | DONE | `coordination/awop-04-04-04-06-20260915` | worker-1 |
+| AWOP-04-09 | DONE | `coordination/awop-04-09-20260916` | — |
+| AWOP-04-09-D0 | DONE | `coordination/awop-04-09-20260916` | — |
+| AWOP-04-09-D1 | DONE | `coordination/awop-04-09-20260916` | — |
 
 ## 領域外
 
