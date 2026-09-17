@@ -81,3 +81,9 @@ Runner、Role、Repository、Provider設定を既存Domain APIへ接続し、B-0
 - attempt-02のadapter差分を既存のAWOP-09-04 Web親PR #5へCommit `f32d067`として統合し、同じ09-04 BranchへPushした。C2専用PRは作成せず、09-03 Dashboard Fileや生成物も混在させていない。
 - 親PR BranchでLint、Typecheck、全体Test 6/6、Project／Runner focused Test 7/7、Build（`/projects/[projectId]/settings`を含む）、`git diff --check`が成功し、[Web CI](https://github.com/awop-work/awop-web/pull/5)も成功した。
 - 承認済みAPI不足と実ブラウザ／認証API確認未実施は解消していないため、C2は`IN_PROGRESS`を維持する。
+
+## Coordinator Follow-up起票記録（2026-09-17、C2-I1）
+
+- attempt-02の`partial` Reportと親PR差分を再確認し、C2のWrite Scope外にあるProject／Repository／Provider／Runner設定Read API不足を確認した。
+- 既存Ticketの重複を避け、[AWOP-09-04-C2-I1](./AWOP-09-04-C2-I1-project-runner-settings-read-api.md)をControl Plane所有の正式Follow-upとして作成した。AWOP-02、AWOP-09-01、C2の既存adapterとScopeを確認し、共有Compositionは09-03-C0-I1／C1-I2へ残すため`READY`へ昇格する。
+- C2-I1の受入までC2は`IN_PROGRESS`を維持し、既存APIを推測で補完しない。C2-I1の成果は親Control Plane PRへ統合し、C2-I1専用PRは作成しない。
