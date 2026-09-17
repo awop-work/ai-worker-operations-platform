@@ -78,3 +78,9 @@
 - `AWOP-09-04-C1` attempt-01の`partial` Reportで、UIから利用できる同一Origin Human Gate GET／POST APIと固定DTOが未提供であることを確認した。C1のWrite Scopeは新Endpoint／DTOを禁止しているため、欠落境界をこのIntegration Follow-upへ分離する。
 - C1-I1は`awop-control-plane`所有で、C1のWeb画面Scope、C2のProject／Runner設定Scope、AWOP-09-03-C0-I1の共有Composition Scopeと重複しない。Route／Read／DTO受入後にCoordinatorがI2へ引き渡し、I2受入後にC1を`none`／`web`で再Dispatchする。C1-I1／I2専用PRは作成しない。
 - 実行開始時の共有Worktreeにある他Ticketの既存差分は予約対象外として保持し、C1-I1のReport／Commit／受入差分へ混在させない。Transportの`UNAVAILABLE`表示は停止理由にしない。
+
+## Coordinator回収記録（2026-09-17、attempt-01）
+
+- Runtime RootのWorker-1 Reportを確認し、`_collect AWOP-09-04-C1-I1`で`REVIEW / partial`として回収した。Human Gate一覧／操作Route、厳格入力、固定安全DTO、Project-scoped Read AdapterとUnit／Integration Testの変更Pathが報告された。
+- Unit 6/6、対象Typecheck、Control Plane Test Typecheck、Lint（既存Warning 2件）、`npm run db:validate`、`git diff --check`は成功した。専用`awop_test` IntegrationはDB未有効のためLoad後Skipであり、full Web Typecheckの生成Client wrapperは共有Permission Errorとなったが、直接TypeScript検査は成功している。
+- 専用`awop_test`の非Skip Integration Evidenceが未取得のため、I1は`IN_PROGRESS`を維持する。推測で完了扱い／`_accept`／`_block`にはせず、専用DBを有効化して対象Integrationを再実行する。
