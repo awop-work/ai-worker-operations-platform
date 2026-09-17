@@ -58,3 +58,8 @@ Human Gateの現在承認者、判断材料、選択肢、履歴と差し戻し�
 ## Coordinator Follow-up起票記録（2026-09-17）
 
 - C1 attempt-01の不足を、既存C1のWrite Scope拡張ではなく[AWOP-09-04-C1-I1](./AWOP-09-04-C1-I1-human-gate-browser-api.md)と[AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md)へ分離した。C1はI1／I2受入まで`IN_PROGRESS`で保持し、両方を完了扱いにするまでUIの再Dispatchは行わない。
+
+## Coordinator回収記録（2026-09-17、C1-I1 attempt-03）
+
+- `AWOP-09-04-C1-I1`はReport回収、差分・受入条件・Validation確認後に`DONE`へ受入した。
+- `AWOP-09-04-C1-I2`は`AWOP-09-03-C0-I1`とのComposition Scope重複が残るため`BACKLOG`であり、I2受入までC1のUI再Dispatchは行わない。C1は`IN_PROGRESS`を維持する。

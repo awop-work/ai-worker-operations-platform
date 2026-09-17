@@ -1,6 +1,6 @@
 # AWOP-09-04-C1-I1: Human Gate Browser API・固定DTO
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 種別：C1 Integration Follow-up
@@ -38,10 +38,10 @@
 
 ## 対象
 
-- [ ] 既存Human Gate rowをProject／Gate IDへ束縛して読むRead Portと安全な一覧Projectionを追加する
-- [ ] 同一Originの一覧GETとGate操作POSTのRoute factory／依存関係境界を既存Auth／CSRF／Project authorization Contractで利用できる形にする
-- [ ] APPROVE、REJECT、RETURN、ESCALATE、RESUBMITを既存Repositoryへ正確に写像し、更新後DTOを返す
-- [ ] Browser APIの正常系、Project／Membership／Approver境界、CSRF、stale Version、同じGate IDの再提出をUnit／専用`awop_test` Integrationで検証する
+- [x] 既存Human Gate rowをProject／Gate IDへ束縛して読むRead Portと安全な一覧Projectionを追加する
+- [x] 同一Originの一覧GETとGate操作POSTのRoute factory／依存関係境界を既存Auth／CSRF／Project authorization Contractで利用できる形にする
+- [x] APPROVE、REJECT、RETURN、ESCALATE、RESUBMITを既存Repositoryへ正確に写像し、更新後DTOを返す
+- [x] Browser APIの正常系、Project／Membership／Approver境界、CSRF、stale Version、同じGate IDの再提出をUnit／専用`awop_test` Integrationで検証する
 
 ## 対象外
 
@@ -53,20 +53,20 @@
 
 ## 受け入れ条件
 
-- [ ] Project参加者の一覧GETが、現行Human Gateの現在承認者、判断材料、選択肢、履歴、差し戻し条件、Versionを固定DTOとして返し、Project外／未参加User／不正Reason／未提供Storeでは存在や内部値を推測できない
-- [ ] 一覧GETはGET対象とAudit、Task、Gate、Decisionの状態を変更せず、同じProject内のGateだけを返す
-- [ ] 承認者以外、`TASK_EXECUTE`権限を持たないUser、Inactive／退出Member、別ProjectのGate、非OPEN／stale Versionの操作をServer側で拒否する
-- [ ] APPROVE／REJECT／RETURN／ESCALATEが既存の同じHuman Gate状態遷移とAudit／Concurrency境界を通り、条件付き承認を受け付けない
-- [ ] RETURN後のRESUBMITが必要なEvidenceと再提出条件を検証し、同じGate IDをOPENへ戻す。Task完了やBrowser側の表示だけで承認・解除しない
-- [ ] Browser入力に含まれないSession User、Project Scope、認可、Membership、Restore GenerationをServer側で確定し、ResponseとErrorにSecret、Credential、Raw Log、Command出力、Local Pathを含めない
-- [ ] AWOP-09-04-C1のWeb adapterが追加Endpoint／DTO推測なしでこの契約を利用できるRoute境界になっており、Process-owned Composition接続をI2へ引き渡せる
+- [x] Project参加者の一覧GETが、現行Human Gateの現在承認者、判断材料、選択肢、履歴、差し戻し条件、Versionを固定DTOとして返し、Project外／未参加User／不正Reason／未提供Storeでは存在や内部値を推測できない
+- [x] 一覧GETはGET対象とAudit、Task、Gate、Decisionの状態を変更せず、同じProject内のGateだけを返す
+- [x] 承認者以外、`TASK_EXECUTE`権限を持たないUser、Inactive／退出Member、別ProjectのGate、非OPEN／stale Versionの操作をServer側で拒否する
+- [x] APPROVE／REJECT／RETURN／ESCALATEが既存の同じHuman Gate状態遷移とAudit／Concurrency境界を通り、条件付き承認を受け付けない
+- [x] RETURN後のRESUBMITが必要なEvidenceと再提出条件を検証し、同じGate IDをOPENへ戻す。Task完了やBrowser側の表示だけで承認・解除しない
+- [x] Browser入力に含まれないSession User、Project Scope、認可、Membership、Restore GenerationをServer側で確定し、ResponseとErrorにSecret、Credential、Raw Log、Command出力、Local Pathを含めない
+- [x] AWOP-09-04-C1のWeb adapterが追加Endpoint／DTO推測なしでこの契約を利用できるRoute境界になっており、Process-owned Composition接続をI2へ引き渡せる
 
 ## 検証
 
-- [ ] Unit Test：固定入力、unknown／extra field拒否、安全DTO投影、Project binding、状態／Version／Approver拒否、全5操作のRepository写像
-- [ ] 専用`awop_test` DB Integration：一覧GET、各操作、RETURN→同じGate IDのRESUBMIT、Audit／Version／Project Scopeの結果
-- [ ] CSRF、未認証、未参加／Inactive Member、権限なし、別Project、stale Version、Store unavailable、不正JSON／不正Reasonの否定系
-- [ ] 対象Typecheck、対象Lint、`npm run db:validate`、`git diff --check`
+- [x] Unit Test：固定入力、unknown／extra field拒否、安全DTO投影、Project binding、状態／Version／Approver拒否、全5操作のRepository写像
+- [x] 専用`awop_test` DB Integration：一覧GET、各操作、RETURN→同じGate IDのRESUBMIT、Audit／Version／Project Scopeの結果
+- [x] CSRF、未認証、未参加／Inactive Member、権限なし、別Project、stale Version、Store unavailable、不正JSON／不正Reasonの否定系
+- [x] 対象Typecheck、対象Lint、`npm run db:validate`、`git diff --check`
 
 ## 実装メモ
 
@@ -89,4 +89,18 @@
 
 - Runtime RootのWorker-1 Reportを確認し、`_collect AWOP-09-04-C1-I1`で`REVIEW / blocked`として回収した。Worker Hostの`local-test-db`環境プロファイルが利用不可または安全でない状態で、Codex実行前に停止しており、変更Pathと製品検証はない。
 - これはTicket固有の外部／前提条件Blockerではなく、再試行可能な実行環境エラーである。`_block`は実行せず、I1を`IN_PROGRESS`のまま保持する。
-- Worker Hostの`local-test-db`プロファイルが利用可能になった後、attempt-03で専用`awop_test` Integrationを非Skip実行し、attempt-01の実装差分と合わせて受入判定する。
+
+## Coordinator DB Gate（2026-09-17）
+
+- `local-test-db`自体が未使用だったわけではなく、今回のWorker Host attempt-02では、そのプロファイルへ渡す起動時の専用DB設定が成立しなかった。過去の利用実績と矛盾しないため、I1を`_block`にはしない。
+- Coordinatorは既存のローカル設定から開発DBとテストDBの識別子だけを確認し、認証情報を出力・保存せず、子プロセスの`DATABASE_URL`／`TEST_DATABASE_URL`を専用のloopback `awop_test`へ明示的に束縛した。開発DBへ向く値はこの検証へ渡していない。
+- 専用`awop_test`をFresh SchemaへResetしてMigration 00〜37を適用後、I1の専用Integrationを`RUN_DATABASE_INTEGRATION=1`で非Skip実行した。結果は4/4 passed、failed 0、skipped 0、todo 0で、一覧のProject Scope、RETURN→同じGate IDのRESUBMIT、stale Version拒否、別Project非漏洩を確認した。Test側のFixture cleanupも完了している。
+- `npm run db:test:reset`のwrapperはこのWorktreeの固定`node_modules/.bin/prisma`解決でDB操作前に失敗したため、同じ専用DBを明示した`npm exec --offline -- prisma migrate reset --force --skip-seed --schema=prisma`でGateを実施した。これは製品コードの失敗ではない。
+- I1はWorker attempt-01の実装差分、Coordinator DB Gate、次の静的再検証を同じSnapshotで突き合わせてから受入判定する。現時点の状態は`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-17、attempt-03）
+
+- Runtime RootのWorker-1 Reportを確認し、`_collect AWOP-09-04-C1-I1`で`REVIEW / completed`として回収した。変更PathはI1の7 Pathだけで、attempt-02の実行環境停止後に追加された製品外のScope変更はない。
+- Worker-1は追加のSession shape、空Evidence、Read時のGate ID再束縛、nullable commentの安全投影をI1 Scope内で確認・補正した。Compiled target Unit 9/9、TypeScript、対象Lint、`npm run db:validate`、`git diff --check`は成功した。LintのWarning 2件は本Ticket外の既存Warningである。
+- 専用`awop_test`の非Skip DB GateはCoordinatorが同じSnapshotで実行済みで、4/4 passed、failed 0、skipped 0、todo 0、Fixture cleanup完了を確認した。Unitで全5操作のRepository写像、DBで一覧／Project Scope／RETURN→同じGate IDのRESUBMIT／Audit／Version／stale／別Project境界を確認し、既存Decision／Resubmission Repositoryの状態遷移・Concurrency検証を引き継ぐ。
+- `npm run typecheck:web`相当のwrapperは共有generated-client permission errorが残るが、直接TypeScript検査は成功している。Process-owned CompositionはWrite Scopeどおり`AWOP-09-04-C1-I2`へ引き渡す。I1の受入条件と検証Evidenceを満たしたため、Coordinatorは`_accept AWOP-09-04-C1-I1`を実行する。

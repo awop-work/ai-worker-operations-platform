@@ -146,3 +146,9 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 - C1 attempt-01のReportを確認し、`_collect AWOP-09-04-C1`で`REVIEW / partial`として回収した。Human GateのBrowser API／固定DTOがControl Planeに未提供で、変更Pathはなく、C1の実装差分は発生していない。
 - C1はAPI／DTO不足により未充足ACが残るため`IN_PROGRESS`を維持する。新Endpoint／DTOを推測実装せず、C1専用PRも作成しない。親`AWOP-09-04`はC1／C2と親AcceptanceのEvidenceが揃うまで`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-17、C1-I1 attempt-03）
+
+- `AWOP-09-04-C1-I1`の`completed` Reportを確認し、`_collect AWOP-09-04-C1-I1`で`REVIEW / completed`として回収した。I1の7 Path、受入条件、Unit 9/9、直接TypeScript検査、Lint、`npm run db:validate`、`git diff --check`、専用`awop_test` Integration 4/4を確認して`DONE`へ受入した。
+- `AWOP-09-04-C1-I2`は、I1と`AWOP-09-03-C0-I1`の両方に依存し、`src/auth/server-bootstrap.ts`のScopeが09-03-I1と重複するため、09-03-I1受入まで`BACKLOG`で保持する。I1の成果は専用PRを作らず、親Control Plane PR #45への統合対象とする。
+- C1はI2受入後の再DispatchとUI側の受入Evidenceが残っており、C2も未完了のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
