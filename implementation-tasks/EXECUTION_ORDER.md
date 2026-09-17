@@ -34,20 +34,19 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-17）
 
-正式Ticket 589件：`DONE` 524／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 55）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 589件：`DONE` 528／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 50）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 着手中（2026-09-17）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
-- `AWOP-01-06-PROP`：親、C0（Web）、C1（Control Plane）は`IN_PROGRESS`。C2（Runner）はattempt 2を受入済みで`DONE`。C0は承認済みWeb Operation入口不足、C1は本番Controller→Runner Command合成不足の`partial`を回収済みで、推測実装は行わない。先行境界が提供された後にC0／C1とWeb→Controller→Runner代表経路を親Gateで再確認する。
-- `AWOP-09-03`：親、C0、C0-I1が`IN_PROGRESS`。C0／I1は局所Validationを回収済みだが、既存Operation／Cancel後処理Read境界が不足しているため、`DONE`へ繰り上げず保持する。C1／C2はC0受入後まで保留。
-- `AWOP-09-04`：親、C1、C2が`IN_PROGRESS`。C0／C0-I1は受入済み、C2は既存Project／Runner配布API不足の`partial`を回収済み。C1はAWOP-07、AWOP-09-01、C0／C0-I1の受入を確認し、C2と非重複のため`none`／`web`でWorker-1のattempt-01へ並行Dispatchしたが、Human GateのBrowser API／固定DTO不足で変更Pathなしの`partial`を回収した。この不足はC1の禁止Scopeを広げず、Control Plane追補`AWOP-09-04-C1-I1`へ分離した。I1のRoute／Read／DTOを先行Dispatchし、09-03-C0-I1と重なるCompositionは`AWOP-09-04-C1-I2`へ分離して09-03-I1受入後に接続する。I1／I2受入後にC1を再Dispatchし、C1／C2の成果は親Web PR #5へ、I1／I2の成果は親Control Plane PR #45へ統合する。C1／I1／I2専用PRは作成しない。
-- `AWOP-07-11`：親、C0〜C2を`DONE`として受入済み。Group BranchへCommit `64e8a0d`、`c0c0910`、`0424054`を統合し、C0／C1／C2 Unit 18/18、専用DB Integration 7/7（skipなし、cleanup完了）、依存Taskの`DEPENDENCY_CANCELED`再判定Unit 10/10、型検査、architecture、schema、Lint、差分検査を確認した。
-- `AWOP-07-12`：親、C0〜C2を`DONE`として受入済み。C0 `0e4933e`、C1 `ebfbf6c`、C2 `19310f8`、local Git fixture `9858fdc`、Unit `9b8aa25`を同じGroup Branchへ統合し、最新mainとAWOP-07-11依存Head `929ac4f`を反映した。専用Test 20/20、対象Test 52件（fail 0）、全体Test 1,230件（fail 0）、型検査、architecture、Lint、差分検査を成功確認し、Control Plane PR #56を親単位で提出済み。
+
+### ブロック中（2026-09-17）
+
+- `AWOP-01-06-PROP`：Control Plane／Runnerのテスト専用Local Loopback Fixtureと範囲内検証は完了。実HTTPS／WSS経路のCorrelation伝播は、承認済みProtocol入口またはProduction AdapterとMessage配置の決定待ちのため、本番ACを未完了として`BLOCKED`。
 
 ## 実行計画
 
-2026-09-16時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
+2026-09-17時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
 
 ### 先に処理する受入待ち
 
@@ -58,7 +57,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 | 段階 | 列A：Workflow／Finalizer | 列B：Map／Conflict／UI |
 | --- | --- | --- |
-| W11〜W12 | ~~`AWOP-04-04-D0 → D1 → AWOP-04-04`~~ | ~~`AWOP-08-05-C1 → AWOP-08-05`~~ → `AWOP-01-06-PROP` |
+| W11〜W12 | ~~`AWOP-04-04-D0 → D1 → AWOP-04-04`~~ | ~~`AWOP-08-05-C1 → AWOP-08-05`~~ → `AWOP-01-06-PROP（BLOCKED）` |
 | W13〜W16 | ~~`AWOP-04-06-D0 → D1 → D2 → AWOP-04-06`~~ → ~~`AWOP-04-07-D0 → D1 → AWOP-04-07`~~ | ~~`AWOP-06-06 → AWOP-06-08`~~ → ~~`AWOP-07-04-C0 → C1 → AWOP-07-04`~~ → ~~`AWOP-07-06-C0 → C1 → AWOP-07-06`~~ → ~~`AWOP-07-07-C0〜C2 → AWOP-07-07`~~ → ~~`AWOP-07-10-C0〜C1 → AWOP-07-10`~~ → ~~`AWOP-07-09-C0〜C1 → AWOP-07-09`~~ → ~~`AWOP-07-08-C0〜C1 → AWOP-07-08`~~ → ~~`AWOP-08-06-C0 → C1 → AWOP-08-06`~~ → `AWOP-09-03-C0〜C2 → AWOP-09-03` → `AWOP-09-04-C0〜C2 → AWOP-09-04` |
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | `AWOP-07-11-C0〜C2 → AWOP-07-11` |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | `AWOP-07-12-C0〜C2 → AWOP-07-12` → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
