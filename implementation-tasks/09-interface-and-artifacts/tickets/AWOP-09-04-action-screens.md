@@ -63,7 +63,7 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
 | [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | DONE |
-| [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | TODO |
+| [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | IN_PROGRESS |
 | [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | IN_PROGRESS |
 
 合計12人日。C0／C1／C2は共有UI規則を再利用するが、Domain状態機械を画面へ複製しない。
@@ -129,3 +129,13 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 - C2 attempt-02のadapter差分をWeb親PR #5へ`f32d067`として統合し、親PR BranchのLint、Typecheck、全体Test 6/6、C2 focused Test 7/7、Build、`git diff --check`、Web CI成功を確認した。
 - C2は承認済みProject／Repository／Provider／Runner配布APIと実ブラウザ／認証API確認が未完了のため`IN_PROGRESS`、親`AWOP-09-04`もC1未着手を含め`IN_PROGRESS`を維持する。C2専用PRは作成しない。
+
+## Coordinator並行開始記録（2026-09-17、C1）
+
+- `AWOP-07`の関連正式Ticket群、`AWOP-09-01`、`AWOP-09-04-C0`、`AWOP-09-04-C0-I1`が`DONE`であることを再確認した。C1の正式Write Scopeを確認し、C2のProject／Runner設定Scopeと競合しないため、C1を`READY`へ昇格した。
+- C1を`none`／`web`でWorker-1のattempt-01へDispatchした。C1の成果は親チケット単位のPR方針に従い、専用PRを作らず既存のWeb親PR #5へCoordinatorが統合する。親`AWOP-09-04`はC1／C2の受入と親Acceptance確認まで`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-17、C1 attempt-01）
+
+- C1 attempt-01のReportを確認し、`_collect AWOP-09-04-C1`で`REVIEW / partial`として回収した。Human GateのBrowser API／固定DTOがControl Planeに未提供で、変更Pathはなく、C1の実装差分は発生していない。
+- C1はAPI／DTO不足により未充足ACが残るため`IN_PROGRESS`を維持する。新Endpoint／DTOを推測実装せず、C1専用PRも作成しない。親`AWOP-09-04`はC1／C2と親AcceptanceのEvidenceが揃うまで`IN_PROGRESS`を維持する。

@@ -67,3 +67,7 @@ Requester向けRequest Chat、Task Contract確認、Approval操作を非公開�
 
 - 受入済みのWeb差分をTicketのWrite Scope 10ファイルに限定して分離し、[Web PR #5](https://github.com/awop-work/awop-web/pull/5)を作成した。
 - PRの存在はTicket受入の代替ではなく、C0は既存のCoordinator受入Evidenceにより`DONE`、PRはmerge待ちとして管理する。
+
+## Coordinator親PR再編成（2026-09-17）
+
+- 親チケットごとに単一PRとするため、既存の[Web PR #5](https://github.com/awop-work/awop-web/pull/5)をAWOP-09-04親のWeb側単一PRとして維持し、C2の現行部分成果を同じ09-04 Branchへ追加した。C0の受入状態`DONE`と既存Evidenceは変更しない。
