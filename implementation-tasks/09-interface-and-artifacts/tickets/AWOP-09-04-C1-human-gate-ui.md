@@ -6,7 +6,7 @@
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
 - 対応AC：AC-11、AC-22
 - 親チケット：AWOP-09-04
-- 依存：AWOP-07、AWOP-09-01
+- 依存：AWOP-07、AWOP-09-01、AWOP-09-04-C1-I1、AWOP-09-04-C1-I2
 
 ## Write Scope
 
@@ -20,6 +20,11 @@
 ## 目的
 
 Human Gateの現在承認者、判断材料、選択肢、履歴と差し戻し・再提出・再エスカレーション操作を表示する。
+
+## Control Plane Integration Follow-up
+
+- [AWOP-09-04-C1-I1](./AWOP-09-04-C1-I1-human-gate-browser-api.md) は、C1 attempt-01で不足が判明した同一Origin Human Gate GET／POST APIと固定DTOのRoute／Read境界を担当する。
+- [AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md) は、09-03-C0-I1と重なるProcess-owned CompositionをI1から分離して担当する。I1／I2受入後にC1を同じ正式Ticketから再Dispatchし、C1の成果は親Web PR #5、I1／I2の成果は親Control Plane PR #45へ統合する。
 
 ## 対象
 
@@ -49,3 +54,7 @@ Human Gateの現在承認者、判断材料、選択肢、履歴と差し戻し�
 - Worker-1のReportをRuntime Rootから確認し、`_collect AWOP-09-04-C1`で`REVIEW / partial`として回収した。変更Pathはなく、製品コードは変更されていない。
 - `git diff --check`は成功したが、依存未提供のためTest、Typecheck、Buildは実行されていない。Control PlaneにHuman Gate用の同一Origin Browser GET／POST APIと固定DTOがなく、Ticketの禁止範囲へ新Endpoint／DTOを追加しない判断は適切である。
 - C1の未充足ACは残るため、C1と親`AWOP-09-04`は`IN_PROGRESS`を維持する。API／DTO境界が正式提供されるまで`_accept`／`_block`とC1専用PR作成は行わない。
+
+## Coordinator Follow-up起票記録（2026-09-17）
+
+- C1 attempt-01の不足を、既存C1のWrite Scope拡張ではなく[AWOP-09-04-C1-I1](./AWOP-09-04-C1-I1-human-gate-browser-api.md)と[AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md)へ分離した。C1はI1／I2受入まで`IN_PROGRESS`で保持し、両方を完了扱いにするまでUIの再Dispatchは行わない。

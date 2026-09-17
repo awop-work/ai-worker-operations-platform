@@ -92,6 +92,13 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 - C0のattempt-02 Report、既存Web差分、I1 `DONE`後の`contractVersion` adapter smoke、6/6 UI Test、Lint／Typecheck／Build／差分検査を確認し、C0を`DONE`へ受入した。
 - C1／C2と親Acceptance Criteriaは未完了のため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。C1はAWOP-07／AWOP-09-01、C2はAWOP-02／AWOP-09-01の依存と正式Write Scopeを確認してから着手する。
 
+## C1 Integration Follow-up（2026-09-17）
+
+- C1 attempt-01で、既存Control PlaneにHuman GateのBrowser向け同一Origin GET／POST APIと固定DTOがないことを確認した。C1のWrite Scopeは新Endpoint／DTOを禁止しているため、[AWOP-09-04-C1-I1](./AWOP-09-04-C1-I1-human-gate-browser-api.md)をControl Plane所有の独立Follow-upとして起票する。
+- I1はAWOP-07-07の既存Human Gate Domain／認可／決定／再提出Repositoryを再利用するRoute／Read／DTO境界だけを担当し、共有Process-owned Compositionは[AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md)へ分離した。I2はAWOP-09-03-C0-I1の`server-bootstrap` Scopeと重複するため、09-03-I1受入後に開始する。
+- I1／I2の受入後にC1を再Dispatchし、I1／I2は専用PRを作らず既存の09-04 Control Plane親PR #45へ統合する。
+- C1-I1の完了とC1／C2の受入、親AcceptanceのEvidenceが揃うまで、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
+
 ## Coordinator再確認（2026-09-16、C2着手前）
 
 - C0／C0-I1とAWOP-09-01は`DONE`のままだが、当時はC1／C2が正式Ticket上`TODO`だった。C1はAWOP-07、C2はAWOP-02の未完了範囲に依存するため、依存を迂回したREADY化やdispatchは行わない判断とした。

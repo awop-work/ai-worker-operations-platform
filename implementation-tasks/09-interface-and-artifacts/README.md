@@ -81,6 +81,15 @@ R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Test�
 PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
 
 R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`とmerge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認して`DONE`へ受入した。親AWOP-09-06の対象、受け入れ条件、検証項目も最終確認し、親を`DONE`へ更新した。
+
+### AWOP-09-04 C1 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-04-C1-I1 | [Human Gate Browser API・固定DTO](./tickets/AWOP-09-04-C1-I1-human-gate-browser-api.md) | 5 | AWOP-07-07-C0〜C2、AWOP-09-01 | IN_PROGRESS |
+| AWOP-09-04-C1-I2 | [Human Gate Browser API Composition Root接続](./tickets/AWOP-09-04-C1-I2-human-gate-browser-composition.md) | 2 | C1-I1、AWOP-09-03-C0-I1 | BACKLOG |
+
+AWOP-09-04-C1のattempt-01で判明したBrowser API／DTO不足を、C1のWeb Scopeへ混ぜないControl Plane追補として管理する。I1のRoute／Read／DTOを先行し、09-03-C0-I1と共有するCompositionをI2で接続した後にC1を再Dispatchする。実装成果は09-04親Control Plane PRへ集約する。
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
