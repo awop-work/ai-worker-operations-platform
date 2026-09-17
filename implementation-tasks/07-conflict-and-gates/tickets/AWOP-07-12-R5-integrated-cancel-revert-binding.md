@@ -1,0 +1,63 @@
+# AWOP-07-12-R5: Integrated CancelのRevert bindingとpost-Revert Evidence
+
+- 状態：BACKLOG
+- 優先度：P1
+- 見積もり：5人日
+- 種別：親追補子Ticket（PR #56レビューP1）
+- 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節12.5、[04 開発Workflow](../../../requirements/04-workflow.md) 節7.8
+- 対応AC：AC-18、AC-02、AC-13、AC-14、20.1共通安全確認
+- 親チケット：[AWOP-07-12](./AWOP-07-12.md)
+- 対象PR：[awop-control-plane#56](https://github.com/awop-work/awop-control-plane/pull/56)（受入完了までMerge保留）
+- 依存：AWOP-07-12-R1、AWOP-07-12-R2、AWOP-07-12-C1、AWOP-04-08、AWOP-04-09、AWOP-04-10、AWOP-04-11、AWOP-09-02
+- 所有Repository：`awop-control-plane`
+
+## 目的
+
+基準Branchへ統合済みのCancel対象について、source Task／Verification Snapshot／integrated Remote evidenceをdurableに関連付けたRevert RequestをFinalizer／Transportへ渡し、Revert統合後のSnapshotとIntegration Evidenceを再確認した場合だけR4のterminal applyを許可する。
+
+## Write Scope
+
+- `prisma/models/cancel-revert-binding.prisma`（source Task／Snapshot、Revert Request、integrated target、post-Revert Evidence identityだけ）
+- `prisma/migrations/00000000000040_awop_07_12_r5_cancel_revert_binding/migration.sql`
+- `src/control-server/persistence/cancel-revert-binding-repository.ts`
+- `src/control-server/workflow/finalizer/cancel-revert-evidence.ts`
+- `src/control-server/workflow/finalizer/revert-request-terminal.ts`（C1契約をdurable binding／post-Revert Evidenceへ接続する最小変更だけ）
+- `tests/unit/awop-07-12-r5-integrated-cancel-revert-binding.test.ts`
+- `tests/integration/awop-07-12-r5-integrated-cancel-revert-binding.test.ts`
+- `implementation-tasks/summaries/AWOP-07-12-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
+R4のTask／Reservation terminal transaction、R1のCancel handoff、R2のtarget binding、R3のClose／Delete sequencerは変更しない。R4へ渡すのはpost-Revert条件を検証したserver-owned readiness／Evidenceだけであり、R5が単独でTaskをCANCELEDへ変更しない。
+
+## 対象
+
+- [ ] source Task、Project、Repository、Verification Snapshot、integrated commit／PR、Revert Requestをdurable bindingへ保存し、再起動後も同じ対象を再照合する
+- [ ] Revert Requestを既存Finalizer／Transportのdurable handoffへ渡し、Control ServerまたはCallerがbase Branchへ直接Revertできないようにする
+- [ ] Revert後のCommit／Remote base observation、Verification Snapshot、Integration Confirmation Evidence、done conditionsを全て一致確認する
+- [ ] Evidence確認前はR4へterminal apply許可を渡さず、CANCELINGとChange Reservationを保持する
+- [ ] Revert通知喪失、crash／retry、duplicate、out-of-order、cross-task mismatchをdurable bindingから再照合する
+
+## 対象外
+
+- 未統合PRのClose／Task専用Branch Deleteの順序（R3）
+- Close／Delete／Revert確認後のTask CANCELED、Reservation RELEASED、history／audit／notification transaction（R4）
+- Git／GitHub CLI、Providerの実Remote操作、直接base branch revert、Runner／Transport wire仕様の新規作成、UI、親／C0〜C2の既存契約削除
+
+## 受け入れ条件
+
+- [ ] Revert Requestにはsource Task、source Snapshot、Repository、base Branch、integrated commit、method、content identity、Request／operation identityがdurableにbindingされる
+- [ ] callerがRevert target、base Branch、commit、method、Task／Snapshotを差し替えた場合、または別Task／ProjectのEvidenceを渡した場合は拒否する
+- [ ] Direct base-branch revertを常に拒否し、Revertは既存Finalizer／Transportへのdurable Requestだけで実行する
+- [ ] post-Revert Snapshot／Integration Evidenceが欠落、未検証、古い、内容不一致、base Branch／method不一致、done conditions未再確認の場合、R4のterminal applyを許可しない
+- [ ] 同一Revert Requestのretry／duplicate／lost notification／crash後再開が一つのbindingへ収束し、未確認中はCANCELINGとReservationを保持する
+- [ ] 専用`awop_test` DB Integrationで正常系、cross-task mismatch、Evidence欠落／不一致、direct revert拒否、crash／retry／duplicateをskipなしで検証し、対象Typecheck、Lint、architecture、`git diff --check`、required CI gateが成功する
+
+## 検証
+
+- [ ] Unit Test：Revert Requestのserver-owned binding、direct base revert拒否、post-Revert readiness predicate
+- [ ] 専用`awop_test` DB Integration：source Task／Snapshot binding、Evidence欠落／不一致、内容照合、通知喪失、retry／duplicate、cross-task mismatch
+- [ ] IP-04のnested Integration Confirmation／validated Remote Base EvidenceとR2 bindingの照合
+- [ ] R4へ渡すreadinessだけでterminalを適用しないこと、対象Typecheck、Lint、architecture、`npm run db:validate`、`git diff --check`、required CI gate
+
+## 実装メモ
+
+統合済み変更をbase Branchへ直接書き戻す経路は作らない。IP-04の検証済みIntegration Confirmationとpost-Revert Remote evidenceをそのまま受け、Snapshot／commit content／remote content／method／base Branch／confirmedAt／done conditionsを再確認する。R5の成功はR4のatomic terminalが利用できる状態を示すだけで、単独のTask終端副作用を持たない。

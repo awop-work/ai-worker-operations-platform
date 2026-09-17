@@ -1,0 +1,65 @@
+# AWOP-07-12-R4: Remote確認後のatomic Cancel terminal
+
+- 状態：BACKLOG
+- 優先度：P1
+- 見積もり：5人日
+- 種別：親追補子Ticket（PR #56レビューP1）
+- 対応要件：[07 競合、範囲変更、Human Gate](../../../requirements/07-conflict-and-gates.md) 節12.5、[10 非機能要件](../../../requirements/10-deployment-and-quality.md) 節18.3
+- 対応AC：AC-18、AC-08、AC-14、20.1共通安全確認
+- 親チケット：[AWOP-07-12](./AWOP-07-12.md)
+- 対象PR：[awop-control-plane#56](https://github.com/awop-work/awop-control-plane/pull/56)（受入完了までMerge保留）
+- 依存：AWOP-07-12-R1、AWOP-07-12-R2、AWOP-07-12-R3、AWOP-07-12-R5、AWOP-07-11、AWOP-06-06、AWOP-09-02
+- 所有Repository：`awop-control-plane`
+
+## 目的
+
+未統合CancelではCloseとDeleteのRemote確認済みEvidence、統合済みCancelではR5のRevert確認済みEvidenceが揃った場合だけ、TaskをCANCELEDへ移し、Change ReservationをRELEASEDにし、history／audit／dependent notificationを同一serializable transactionで確定する。
+
+## Write Scope
+
+- `prisma/models/cancel-terminal-application.prisma`（terminal適用のidempotencyと確認済みEvidence identityだけ）
+- `prisma/migrations/00000000000041_awop_07_12_r4_atomic_cancel_terminal/migration.sql`
+- `src/control-server/persistence/cancel-terminal-application-repository.ts`
+- `src/control-server/task-assignment/cancel-terminal-transaction.ts`
+- `src/control-server/task-assignment/cancel-state-machine.ts`（CANCELINGからterminal transactionへ接続する最小変更だけ）
+- `tests/unit/awop-07-12-r4-atomic-cancel-terminal.test.ts`
+- `tests/integration/awop-07-12-r4-atomic-cancel-terminal.test.ts`
+- `implementation-tasks/summaries/AWOP-07-12-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+
+R1のCancel Review decision／handoff、R2のtarget binding、R3のClose／Delete sequencer、R5のRevert Evidence validatorの内部実装は変更しない。既存Task、Change Reservation、TaskStateHistory、AuditEvent、依存Task通知の関係定義を変更する必要がある場合は、R4のScope内で最小変更を行い、追加Schema／Migrationを隠さない。
+
+## 対象
+
+- [ ] `CANCELING`中はChange Reservationを保持し、Remote未確認、Evidence欠落、stale、cross-task mismatch、Runner／Transport offlineではterminalへ進めない
+- [ ] 未統合CancelはR3のClose／Delete双方のauthoritative confirmation、統合済みCancelはR5のpost-Revert confirmationを必須にする
+- [ ] 条件を満たした一回のserializable transactionでTask `CANCELED`、Reservation `RELEASED`、Task history、Audit、dependent notification、terminal applicationを確定する
+- [ ] crash／retry／duplicate／通知喪失後も同じterminal resultへ収束し、Partial apply、二重Release、二重history／audit／notificationを残さない
+- [ ] Task／Project／Snapshot／Reservation／Remote operation identityを同一Transaction内で再確認する
+
+## 対象外
+
+- Cancel ReviewのCANCEL decisionからdurable handoff（R1）
+- Remote targetの確定（R2）
+- Close／DeleteのRemote操作順序とobservation取得（R3）
+- Integrated CancelのRevert Request／post-Revert Evidenceの作成・検証（R5）
+- Git／GitHub／Providerへの直接接続、Runner process、Transport wire、UI、直接base branch revert、親／C0〜C2の履歴削除
+
+## 受け入れ条件
+
+- [ ] Close／DeleteまたはRevertのRemote確認前にTaskをCANCELEDへせず、ReservationをRELEASEDへ変更しない
+- [ ] 確認済みEvidenceのTask／Project／Snapshot／operation／targetが現在Recordと一致した場合だけserializable transactionを開始する
+- [ ] terminal transactionはTask状態、Reservation、history、audit、dependent notification、idempotency recordを一組でcommitし、途中失敗では全てrollbackする
+- [ ] 同一terminal operationのretry／duplicateは同じ成功結果を返し、異なるPayload、古いVersion、別Task／Projectは拒否する
+- [ ] Runner offline、Transport unavailable、lost notification、crash／restart、out-of-order Resultの各ケースでCANCELING／Reservation保持を専用DB Integrationで確認する
+- [ ] 対象Typecheck、Lint、architecture、専用`awop_test` Migration／Integration（skipなし）、`git diff --check`、required CI gateが成功する
+
+## 検証
+
+- [ ] Unit Test：terminal predicate、serializable transaction入力、idempotency、Version／Scope mismatch拒否
+- [ ] 専用`awop_test` DB Integration：atomic terminal、crash／retry／duplicate、out-of-order、cross-task mismatch、Runner offline、通知喪失
+- [ ] R3のClose-before-DeleteとR5のpost-Revert Evidenceを同じterminal transactionへ接続する否定／正常系
+- [ ] 対象Typecheck、Lint、architecture、`npm run db:validate`、`git diff --check`、required CI gate
+
+## 実装メモ
+
+Release判定やRemote Result受信の各Call Siteから個別にTask／Reservationを更新しない。R3／R5から渡されたserver-ownedの確認済みRecordをtransaction入口で再読し、serializable isolationとversion predicateで一組だけを適用する。未確認中はCANCELINGを保持し、Runner恒久喪失を理由にRemote確認を推測して終端しない。

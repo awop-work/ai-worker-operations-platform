@@ -34,15 +34,27 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-17）
 
-正式Ticket 589件：`DONE` 520／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 59）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 594件：`DONE` 519／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 4（TODO 59）／`BLOCKED` 0／`CANCELED` 9。
 
 ### 着手中（2026-09-17）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
+- `AWOP-07-12`：C0〜C2は純粋契約／Mock／Fixture範囲として`DONE`だが、親は`IN_PROGRESS`へ戻した。PR #56の未解決P1 5件をR1〜R5へ正式追補し、R2を`IN_PROGRESS`としてDispatch済み、R1／R3／R4／R5は依存解消待ちの`BACKLOG`で保持する。実行順は`R2 → R1 → (R3 ∥ R5) → R4`で、durable persistence／Schema／Migration、Runner／Transport handoff、Close-before-Delete、atomic terminal、Revert bindingの実差分と専用DB／CI Evidenceが揃うまでPR #56は受入・Merge保留とする。
+
+### AWOP-07-12 P1追補実行順（2026-09-17）
+
+既存C0〜C2の契約実装は削除せず、親AC-18および`requirements/07-conflict-and-gates.md` §12.5を満たすProduction Runtime統合の追補として、次の順序を正式化する。
+
+`[AWOP-07-12-R2](./07-conflict-and-gates/tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md)`（IN_PROGRESS）
+→ `[AWOP-07-12-R1](./07-conflict-and-gates/tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md)`（BACKLOG）
+→ `[AWOP-07-12-R3](./07-conflict-and-gates/tickets/AWOP-07-12-R3-close-delete-ordering.md)` ∥ `[AWOP-07-12-R5](./07-conflict-and-gates/tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md)`（BACKLOG）
+→ `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（BACKLOG）。
+
+R2は共有するserver-owned target binding Schema／Migrationを所有するため、R1〜R5の先頭で単独Dispatchする。R3とR5はR1受入後に非重複Write Scopeとして並行Dispatchでき、R4は両方のRemote確認／Revert Evidenceが受入済みになった後にのみ開始する。R1〜R5の未確認中は親を`IN_PROGRESS`に保持し、PR #56のGitHub `CLEAN`表示だけでは完了扱いにしない。
 
 ## 実行計画
 
-2026-09-16時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
+2026-09-17時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
 
 ### 先に処理する受入待ち
 
@@ -56,7 +68,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W11〜W12 | ~~`AWOP-04-04-D0 → D1 → AWOP-04-04`~~ | ~~`AWOP-08-05-C1 → AWOP-08-05`~~ → `AWOP-01-06-PROP` |
 | W13〜W16 | ~~`AWOP-04-06-D0 → D1 → D2 → AWOP-04-06`~~ → ~~`AWOP-04-07-D0 → D1 → AWOP-04-07`~~ | ~~`AWOP-06-06 → AWOP-06-08`~~ → ~~`AWOP-07-04-C0 → C1 → AWOP-07-04`~~ → ~~`AWOP-07-06-C0 → C1 → AWOP-07-06`~~ → ~~`AWOP-07-07-C0〜C2 → AWOP-07-07`~~ → ~~`AWOP-07-10-C0〜C1 → AWOP-07-10`~~ → ~~`AWOP-07-09-C0〜C1 → AWOP-07-09`~~ → ~~`AWOP-07-08-C0〜C1 → AWOP-07-08`~~ → ~~`AWOP-08-06-C0 → C1 → AWOP-08-06`~~ → `AWOP-09-03-C0〜C2 → AWOP-09-03` → `AWOP-09-04-C0〜C2 → AWOP-09-04` |
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | `AWOP-07-11-C0〜C2 → AWOP-07-11` |
-| W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → `AWOP-04-12-D0〜D2 → AWOP-04-12` | `AWOP-07-12-C0〜C2 → AWOP-07-12` → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
+| W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → `AWOP-04-12-D0〜D2 → AWOP-04-12` | `AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12` → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | `AWOP-09-05-C0〜C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
 | W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → `AWOP-10-02-C0〜C1 → AWOP-10-02` → `AWOP-10-04-C0〜C1 → AWOP-10-04` → `AWOP-10-06-C0〜C1 → AWOP-10-06` | `AWOP-10-05-C0〜C1 → AWOP-10-05` → `AWOP-10-08-C0〜C1 → AWOP-10-08` |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
