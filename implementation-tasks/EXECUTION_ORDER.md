@@ -39,7 +39,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 ### 着手中（2026-09-17）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
-- `AWOP-09-04`：親、C1、C2が`IN_PROGRESS`。C0／C0-I1は受入済み、C2は既存Project／Runner配布API不足の`partial`を回収済み。C1はAWOP-07、AWOP-09-01、C0／C0-I1の受入を確認し、C2と非重複のため`none`／`web`でWorker-1のattempt-01へ並行Dispatchしたが、Human GateのBrowser API／固定DTO不足で変更Pathなしの`partial`を回収した。この不足はC1の禁止Scopeを広げず、Control Plane追補`AWOP-09-04-C1-I1`へ分離した。I1のRoute／Read／DTOを先行Dispatchし、attempt-01で実装差分と対象Validationは確認できたが、専用`awop_test` Integrationが未実行のためpartialを回収した。09-03-C0-I1と重なるCompositionは`AWOP-09-04-C1-I2`へ分離して09-03-I1受入後に接続する。I1／I2受入後にC1を再Dispatchし、C1／C2の成果は親Web PR #5へ、I1／I2の成果は親Control Plane PR #45へ統合する。C1／I1／I2専用PRは作成しない。
+- `AWOP-09-04`：親、C1、C2が`IN_PROGRESS`。C0／C0-I1は受入済み、C2は既存Project／Runner配布API不足の`partial`を回収済み。C1はAWOP-07、AWOP-09-01、C0／C0-I1の受入を確認し、C2と非重複のため`none`／`web`でWorker-1のattempt-01へ並行Dispatchしたが、Human GateのBrowser API／固定DTO不足で変更Pathなしの`partial`を回収した。この不足はC1の禁止Scopeを広げず、Control Plane追補`AWOP-09-04-C1-I1`へ分離した。I1のRoute／Read／DTOを先行Dispatchし、attempt-01で実装差分と対象Validationは確認できたが、専用`awop_test` Integrationが未実行のためpartialを回収した。local-test-dbでのattempt-02はWorker Host環境プロファイルが利用不可または安全でないためCodex実行前に停止したblocked結果だが、Ticket固有Blockerではなく再試行可能な実行エラーとして回収し、I1を`IN_PROGRESS`で保持する。09-03-C0-I1と重なるCompositionは`AWOP-09-04-C1-I2`へ分離して09-03-I1受入後に接続する。I1／I2受入後にC1を再Dispatchし、C1／C2の成果は親Web PR #5へ、I1／I2の成果は親Control Plane PR #45へ統合する。C1／I1／I2専用PRは作成しない。
 
 ### ブロック中（2026-09-17）
 
