@@ -1,6 +1,6 @@
 # AWOP-09-04-C2-I1: Project／Runner設定Read API・固定DTO
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（C2の既存Web差分と重複計上しない）
 - 種別：C2 Integration Follow-up
@@ -80,3 +80,15 @@ Project参加者が、Session CookieとProject Scopeを保ったまま、既存�
 - TypeScript 3構成、対象Lint、compiled Unit 5/5、`npm run build:control-plane-tests:compiled`、`npm run db:validate`、`git diff --check`は成功した。一方、専用Integrationは環境未設定により1件skipで、`npm run typecheck:web`はPrisma Client生成時の環境EPERMで実行できなかった。Workerの直接TypeScript検査は成功している。
 - Process-owned Compositionへの接続が未実施で、本番GETは安全にUnavailableのままである。B-05／B-06の承認済みSourceも未提供のため、推測値は返さない。未充足ACが残るためTicketは`IN_PROGRESS`を維持し、`_accept`／`_block`は実行しない。
 - 次の接続は既存の`AWOP-09-04-C1-I2`が所有する共有Compositionへ固定Dependencyを登録し、専用`awop_test` Integrationをskipなしで再実行する。C1-I2は`AWOP-09-03-C0-I1`の`server-bootstrap` Scope解消後まで`BACKLOG`で保持する。
+
+## Coordinator補完検証（2026-09-17）
+
+- Worker Reportの専用Integration skipを、Coordinator環境の専用loopback `awop_test`で再実行した。Session／Project Scope、越境拒否、Repository／Runner／Provider境界、Read-only不変性を含む対象Integrationは`1 passed / 0 skipped`で完了し、テスト用一時Schemaの残留もない。
+- 実行環境では生成済みPrisma CLIの実行リンクが欠けていたため、既存依存物から検証中だけ復元し、検証後に撤去した。製品ソース、Package lock、開発用DBは変更していない。
+- これによりC2-I1固有の未充足Validationは解消した。Process-owned Composition未接続は本Ticketの対象外で、ACどおりI2へ固定Dependencyを引き渡す。Coordinatorは同じTicketを再Dispatchし、Workerの`completed` Reportを回収してから`_accept`する。
+
+## Coordinator最終受入記録（2026-09-17、attempt-02）
+
+- Runtime Rootの`worker-1` Report（`attempt-02`、`outcome=completed`）とSummaryを確認し、attempt-01と同じ6 Pathの既存差分を再利用して追加変更がないことを確認した。Control Plane側のCommit `008c484`はTicketのWrite Scope 6 Pathだけを含み、親AWOP-09-04の単体PRへ集約されている。
+- WorkerのTypeScript、対象Lint、Prisma schema validation、Unit 5/5、compiled Unit 5/5、`git diff --check`を確認した。Worker環境では専用DB未設定によりIntegrationがskipだったが、Coordinator補完検証で同一Snapshotの専用loopback `awop_test` Integrationを`1 passed / 0 skipped`として実行済みであり、一時Schema残留もない。
+- Process-owned Compositionへの接続はTicket対象外のI2境界であり、未接続を本番成功として扱わないFail-closed条件を維持している。以上により本TicketのAC／Validationを受入し、`_accept AWOP-09-04-C2-I1`を実行して`DONE`へ遷移した。I2のComposition接続は後続Ticketで扱う。
