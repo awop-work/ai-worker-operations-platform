@@ -73,3 +73,10 @@ Project参加者が、Session CookieとProject Scopeを保ったまま、既存�
 - AWOP-02、AWOP-09-01、およびC2が利用する既存Project／Runner／Providerの受入済みRead Portを確認した。AWOP-09-04-C2 attempt-02はUI／adapterの実装と局所Validationを完了しているが、承認済み設定Read APIが未提供であるため、C2を`DONE`へ繰り上げる根拠にはしない。
 - 本TicketはC2の禁止Scopeを拡張せず、Control PlaneのRead-only Route／DTO／adapterだけを所有する。Human Gate Browser APIはAWOP-09-04-C1-I1で`DONE`、共有CompositionはAWOP-09-04-C1-I2およびAWOP-09-03-C0-I1が所有するため、三者のPathを重複させない。
 - Worker-1〜3が`IDLE`であることを確認し、`none`／`control-plane`でDispatch可能と判定した。専用DBはCoordinatorが同一Snapshotで補完する。Transportの`UNAVAILABLE`表示は停止理由にしない。
+
+## Coordinator回収記録（2026-09-17、attempt-01）
+
+- Worker-1のReportをRuntime Rootから確認し、`_collect AWOP-09-04-C2-I1`で`REVIEW / partial`として回収した。変更PathはRoute入力、固定DTO／Error serializer、Project settings Read adapter、専用Unit／Integration Testの6個で、TicketのWrite Scope内に限定されている。
+- TypeScript 3構成、対象Lint、compiled Unit 5/5、`npm run build:control-plane-tests:compiled`、`npm run db:validate`、`git diff --check`は成功した。一方、専用Integrationは環境未設定により1件skipで、`npm run typecheck:web`はPrisma Client生成時の環境EPERMで実行できなかった。Workerの直接TypeScript検査は成功している。
+- Process-owned Compositionへの接続が未実施で、本番GETは安全にUnavailableのままである。B-05／B-06の承認済みSourceも未提供のため、推測値は返さない。未充足ACが残るためTicketは`IN_PROGRESS`を維持し、`_accept`／`_block`は実行しない。
+- 次の接続は既存の`AWOP-09-04-C1-I2`が所有する共有Compositionへ固定Dependencyを登録し、専用`awop_test` Integrationをskipなしで再実行する。C1-I2は`AWOP-09-03-C0-I1`の`server-bootstrap` Scope解消後まで`BACKLOG`で保持する。

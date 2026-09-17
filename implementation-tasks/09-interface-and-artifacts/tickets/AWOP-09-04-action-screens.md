@@ -158,3 +158,8 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 - C2 attempt-02の`partial`理由を再確認し、Project／Repository／Provider／Runner設定Read APIの不足はC2のWeb Write Scope外であるため、Control Plane追補[AWOP-09-04-C2-I1](./AWOP-09-04-C2-I1-project-runner-settings-read-api.md)へ分離した。
 - AWOP-02、AWOP-09-01、C2の既存adapter、共有Compositionの所有範囲を確認し、C2-I1を`READY`へ昇格して`none`／`control-plane`でDispatchする。C2-I1は親Control Plane PRへ集約し、専用PRは作成しない。
 - C1はI2受入後の再Dispatch、C2はC2-I1受入と未取得部分の再確認が残るため、親`AWOP-09-04`は`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-17、C2-I1 attempt-01）
+
+- C2-I1のWorker Reportを確認し、`_collect AWOP-09-04-C2-I1`で`REVIEW / partial`として回収した。Project／Runner設定Read API、固定DTO、Project Scope／Fail-closed検証は実装されたが、Process-owned Composition接続と専用`awop_test` Integrationが未完了である。
+- C2-I1は親Control Plane PRへ集約する成果として保持し、専用PRは作成しない。Compositionは既存C1-I2へ集約し、09-03-C0-I1との`server-bootstrap` Scope競合が解消するまでC1-I2を`BACKLOG`で維持する。C2および親`AWOP-09-04`は`IN_PROGRESS`のままとする。

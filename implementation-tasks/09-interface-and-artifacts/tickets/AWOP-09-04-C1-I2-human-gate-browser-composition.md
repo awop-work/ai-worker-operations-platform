@@ -8,16 +8,16 @@
 - 対応AC：AC-11、AC-22
 - 親チケット：AWOP-09-04-C1
 - 関連親チケット：AWOP-09-04
-- 依存：AWOP-09-04-C1-I1、AWOP-09-03-C0-I1（I1のRoute／Read／DTO成果と09-03のDashboard Compositionが利用可能になった後）
+- 依存：AWOP-09-04-C1-I1、AWOP-09-04-C2-I1、AWOP-09-03-C0-I1（Human Gate／Project settingsのRoute依存と09-03のDashboard Compositionが利用可能になった後）
 - 所有Repository：`awop-control-plane`
 
 ## 目的
 
-AWOP-09-04-C1-I1で固定したHuman Gate Browser APIの依存関係をProcess-owned Auth／Prisma Compositionへ接続し、Next.jsの実RouteがSession、Project authorization、CSRF、既存Transactional Repositoryを同じRuntime境界から利用できる状態にする。
+AWOP-09-04-C1-I1で固定したHuman Gate Browser APIと、AWOP-09-04-C2-I1で固定したProject settings Read APIの依存関係を同じProcess-owned Auth／Prisma Compositionへ接続し、Next.jsの実RouteがSession、Project authorization、CSRF、既存Transactional／Read Repositoryを同じRuntime境界から利用できる状態にする。
 
 ## Write Scope
 
-- `src/auth/server-bootstrap.ts`（Human Gate Browser Route依存関係の最小Composition追加だけ。既存Request／Dashboard／Role／Audit依存を変更しない）
+- `src/auth/server-bootstrap.ts`（Human Gate Browser RouteとProject settings Read Route依存関係の最小Composition追加だけ。既存Request／Dashboard／Role／Audit依存を変更しない）
 - `src/auth/server-runtime-owner.ts`（上記Composition入力の最小転送だけ）
 - `tests/unit/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`
 - `tests/integration/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`
@@ -29,6 +29,7 @@ AWOP-09-04-C1-I1で固定したHuman Gate Browser APIの依存関係をProcess-o
 
 - [ ] I1のRead Repository、Decision Repository、Resubmission Repository、既存Audit AppendをProcess-owned Compositionへ接続する
 - [ ] `getAuthServerRouteDependencies()`からHuman Gate Routeが固定依存関係を取得できるようにする
+- [ ] `getAuthServerRouteDependencies()`からC2-I1のProject settings Read Routeも同じ固定Dependencyを取得できるようにする
 - [ ] 09-03-C0-I1が追加するDashboard Read Compositionと同じRoot／Runtime Ownerを共有し、相互の依存や既存Route契約を壊さない
 - [ ] Compositionの正常系、未設定／起動失敗、既存Route保持をUnit／Integrationで検証する
 
@@ -43,6 +44,7 @@ AWOP-09-04-C1-I1で固定したHuman Gate Browser APIの依存関係をProcess-o
 ## 受け入れ条件
 
 - [ ] Process-owned CompositionがI1のHuman Gate Route依存関係を生成し、実RouteからSession／Project Scope／CSRF／既存Repositoryを利用できる
+- [ ] Process-owned CompositionがC2-I1のProject settings Read Route依存関係も生成し、Human Gateと同じSession／Project Scope境界を利用できる
 - [ ] Session User、Project authorization、Membership、Restore Generation、Audit Appendが既存のServer側境界から渡され、Browser入力を権限情報へ昇格しない
 - [ ] AWOP-09-03-C0-I1のDashboard Read Composition、既存Request／Role／Audit Route依存、Runtime Ownerのstart／stop／registrationを変更後も維持する
 - [ ] Composition不備、Runtime未起動、Store unavailableはFail-closedな固定エラーとなり、Secret、Credential、Raw Log、Local Pathを返さない
@@ -52,16 +54,17 @@ AWOP-09-04-C1-I1で固定したHuman Gate Browser APIの依存関係をProcess-o
 
 - [ ] Unit Test：Compositionの固定依存、既存依存保持、起動／未起動、設定不備、Fail-closed
 - [ ] 専用`awop_test` DB Integration：Composition経由のHuman Gate一覧／操作依存、Project／Session／Audit境界
+- [ ] 専用`awop_test` DB Integration：C2-I1のProject settings Read経路、Resource Project Scope、Read-only不変性をskipなしで確認する
 - [ ] AWOP-09-03-C0-I1の既存Dashboard Compositionと既存Request／Role／Audit Routeの回帰確認
 - [ ] 対象Typecheck、対象Lint、`npm run db:validate`、`git diff --check`
 
 ## 実装メモ
 
-09-03-C0-I1と同じProcess-owned Rootへ必要なHuman Gate依存だけを追加する。依存関係の型はRouteから利用する最小Portに限定し、Prisma Clientや環境値をRouteへ直接露出しない。I1未受入、09-03-C0-I1未受入、または共有Compositionの既存差分が未確認の場合は実装を開始せず、依存解消後に`READY`判定する。
+09-03-C0-I1と同じProcess-owned RootへHuman GateとC2-I1のProject settings Readに必要な固定Dependencyを追加する。依存関係の型はRouteから利用する最小Portに限定し、Prisma Clientや環境値をRouteへ直接露出しない。I1未受入、C2-I1の固定Route依存未確認、09-03-C0-I1未受入、または共有Compositionの既存差分が未確認の場合は実装を開始せず、依存解消後に`READY`判定する。
 
 ## Coordinator開始ゲート（2026-09-17）
 
-- AWOP-07-07-C0〜C2、AWOP-09-01は受入済みだが、I1のRoute／Read／DTO成果とAWOP-09-03-C0-I1のDashboard Compositionは未受入であるため、I2を直ちにDispatchしない。
+- AWOP-07-07-C0〜C2、AWOP-09-01は受入済みで、C1-I1のHuman Gate Route／Read／DTOとC2-I1のProject settings Route／Read／DTOは回収済みだが、AWOP-09-03-C0-I1のDashboard Compositionは未受入であるため、I2を直ちにDispatchしない。
 - `src/auth/server-bootstrap.ts`はAWOP-09-03-C0-I1のWrite Scopeと重複する。09-03-I1が`IN_PROGRESS`の間はScopeを迂回せず、I2は`BACKLOG`で保持する。
 - I1受入後、09-03-C0-I1の受入またはScope解放を確認し、I2を`READY`へ昇格して`none`／`control-plane`でDispatchする。I2は親Control Plane PR #45へ統合し、専用PRは作成しない。
 - Transportの`UNAVAILABLE`表示は停止理由にしない。共有Worktreeの既存差分は保持し、I2の変更へ混在させない。

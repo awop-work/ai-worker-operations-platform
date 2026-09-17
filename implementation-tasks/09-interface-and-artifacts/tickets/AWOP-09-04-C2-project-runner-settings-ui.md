@@ -87,3 +87,8 @@ Runner、Role、Repository、Provider設定を既存Domain APIへ接続し、B-0
 - attempt-02の`partial` Reportと親PR差分を再確認し、C2のWrite Scope外にあるProject／Repository／Provider／Runner設定Read API不足を確認した。
 - 既存Ticketの重複を避け、[AWOP-09-04-C2-I1](./AWOP-09-04-C2-I1-project-runner-settings-read-api.md)をControl Plane所有の正式Follow-upとして作成した。AWOP-02、AWOP-09-01、C2の既存adapterとScopeを確認し、共有Compositionは09-03-C0-I1／C1-I2へ残すため`READY`へ昇格する。
 - C2-I1の受入までC2は`IN_PROGRESS`を維持し、既存APIを推測で補完しない。C2-I1の成果は親Control Plane PRへ統合し、C2-I1専用PRは作成しない。
+
+## Coordinator回収記録（2026-09-17、C2-I1 attempt-01）
+
+- C2-I1のReportを確認し、`_collect AWOP-09-04-C2-I1`で`REVIEW / partial`として回収した。Read-only Route／固定DTO／既存Read Port adapterと専用Testは成果として確認できたが、Process-owned Compositionへの接続と専用Integrationのskip解消が残っている。
+- C2-I1のComposition接続は既存の`AWOP-09-04-C1-I2`へ集約する。C1-I2はAWOP-09-03-C0-I1の共有Composition Scopeと重なるため、09-03-I1が受入またはScope解放されるまで`BACKLOG`とする。C2と親は`IN_PROGRESS`を維持する。

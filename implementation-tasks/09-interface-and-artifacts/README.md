@@ -87,7 +87,7 @@ R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-09-04-C1-I1 | [Human Gate Browser API・固定DTO](./tickets/AWOP-09-04-C1-I1-human-gate-browser-api.md) | 5 | AWOP-07-07-C0〜C2、AWOP-09-01 | DONE |
-| AWOP-09-04-C1-I2 | [Human Gate Browser API Composition Root接続](./tickets/AWOP-09-04-C1-I2-human-gate-browser-composition.md) | 2 | C1-I1、AWOP-09-03-C0-I1 | BACKLOG |
+| AWOP-09-04-C1-I2 | [Human Gate／Project settings Composition Root接続](./tickets/AWOP-09-04-C1-I2-human-gate-browser-composition.md) | 2 | C1-I1、C2-I1、AWOP-09-03-C0-I1 | BACKLOG |
 
 AWOP-09-04-C1のattempt-01で判明したBrowser API／DTO不足を、C1のWeb Scopeへ混ぜないControl Plane追補として管理する。I1のRoute／Read／DTOを先行し、09-03-C0-I1と共有するCompositionをI2で接続した後にC1を再Dispatchする。実装成果は09-04親Control Plane PRへ集約する。
 
@@ -97,7 +97,8 @@ AWOP-09-04-C1のattempt-01で判明したBrowser API／DTO不足を、C1のWeb S
 | --- | --- | ---: | --- | --- |
 | AWOP-09-04-C2-I1 | [Project／Runner設定Read API・固定DTO](./tickets/AWOP-09-04-C2-I1-project-runner-settings-read-api.md) | 5 | C2、AWOP-02、AWOP-09-01 | IN_PROGRESS |
 
-AWOP-09-04-C2 attempt-02で確認されたProject／Repository／Provider／Runner設定Read API不足を、C2のWeb Scopeへ混ぜないControl Plane追補として管理する。C2-I1は共有Compositionを変更せず、既存Read Portから安全DTOを構成する。成果は09-04親Control Plane PRへ集約する。
+AWOP-09-04-C2 attempt-02で確認されたProject／Repository／Provider／Runner設定Read API不足を、C2のWeb Scopeへ混ぜないControl Plane追補として管理する。C2-I1は共有Compositionを変更せず、既存Read Portから安全DTOを構成したが、attempt-01はComposition未接続と専用Integration skipを残して`IN_PROGRESS`で回収した。Composition接続はC1-I2へ集約し、成果は09-04親Control Plane PRへ集約する。
+
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
