@@ -66,6 +66,11 @@
 | AWOP-04-10-D0 | DONE | `coordination/awop-04-10-20260917` | — |
 | AWOP-04-10-D1 | DONE | `coordination/awop-04-10-20260917` | — |
 | AWOP-04-10-D2 | DONE | `coordination/awop-04-10-20260917` | — |
+| AWOP-04-11 | DONE | `coordination/awop-04-11-20260917` | — |
+| AWOP-04-11-D0 | DONE | `coordination/awop-04-11-20260917` | — |
+| AWOP-04-11-D1 | DONE | `coordination/awop-04-11-20260917` | — |
+| AWOP-04-11-D2 | DONE | `coordination/awop-04-11-20260917` | — |
+| AWOP-04-11-D3 | DONE | `coordination/awop-04-11-20260917` | — |
 
 ## 領域外
 
