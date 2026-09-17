@@ -84,3 +84,9 @@
 - Runtime RootのWorker-1 Reportを確認し、`_collect AWOP-09-04-C1-I1`で`REVIEW / partial`として回収した。Human Gate一覧／操作Route、厳格入力、固定安全DTO、Project-scoped Read AdapterとUnit／Integration Testの変更Pathが報告された。
 - Unit 6/6、対象Typecheck、Control Plane Test Typecheck、Lint（既存Warning 2件）、`npm run db:validate`、`git diff --check`は成功した。専用`awop_test` IntegrationはDB未有効のためLoad後Skipであり、full Web Typecheckの生成Client wrapperは共有Permission Errorとなったが、直接TypeScript検査は成功している。
 - 専用`awop_test`の非Skip Integration Evidenceが未取得のため、I1は`IN_PROGRESS`を維持する。推測で完了扱い／`_accept`／`_block`にはせず、専用DBを有効化して対象Integrationを再実行する。
+
+## Coordinator回収記録（2026-09-17、attempt-02）
+
+- Runtime RootのWorker-1 Reportを確認し、`_collect AWOP-09-04-C1-I1`で`REVIEW / blocked`として回収した。Worker Hostの`local-test-db`環境プロファイルが利用不可または安全でない状態で、Codex実行前に停止しており、変更Pathと製品検証はない。
+- これはTicket固有の外部／前提条件Blockerではなく、再試行可能な実行環境エラーである。`_block`は実行せず、I1を`IN_PROGRESS`のまま保持する。
+- Worker Hostの`local-test-db`プロファイルが利用可能になった後、attempt-03で専用`awop_test` Integrationを非Skip実行し、attempt-01の実装差分と合わせて受入判定する。
