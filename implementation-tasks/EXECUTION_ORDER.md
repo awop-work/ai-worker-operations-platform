@@ -34,11 +34,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-17）
 
-正式Ticket 594件：`DONE` 519／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 4（TODO 59）／`BLOCKED` 0／`CANCELED` 9。
+正式Ticket 594件：`DONE` 527／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 4（TODO 50）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 着手中（2026-09-17）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
+- `AWOP-09-04`：親、C1、C2が`IN_PROGRESS`。C0／C0-I1は受入済み、C2は既存Project／Runner配布API不足の`partial`を回収済み。C1はAWOP-07、AWOP-09-01、C0／C0-I1の受入を確認し、C2と非重複のため`none`／`web`でWorker-1のattempt-01へ並行Dispatchしたが、Human GateのBrowser API／固定DTO不足で変更Pathなしの`partial`を回収した。この不足はC1の禁止Scopeを広げず、Control Plane追補`AWOP-09-04-C1-I1`へ分離した。I1のRoute／Read／DTOを先行Dispatchし、attempt-01で実装差分と対象Validationは確認できたが、専用`awop_test` Integrationが未実行のためpartialを回収した。local-test-dbでのattempt-02はWorker Host環境プロファイルが利用不可または安全でないためCodex実行前に停止したblocked結果だが、Ticket固有Blockerではなく再試行可能な実行エラーとして回収し、I1を`IN_PROGRESS`で保持する。09-03-C0-I1と重なるCompositionは`AWOP-09-04-C1-I2`へ分離して09-03-I1受入後に接続する。I1／I2受入後にC1を再Dispatchし、C1／C2の成果は親Web PR #5へ、I1／I2の成果は親Control Plane PR #45へ統合する。C1／I1／I2専用PRは作成しない。
 - `AWOP-07-12`：C0〜C2は純粋契約／Mock／Fixture範囲として`DONE`だが、親は`IN_PROGRESS`へ戻した。PR #56の未解決P1 5件をR1〜R5へ正式追補し、R2を`IN_PROGRESS`としてDispatch済み、R1／R3／R4／R5は依存解消待ちの`BACKLOG`で保持する。実行順は`R2 → R1 → (R3 ∥ R5) → R4`で、durable persistence／Schema／Migration、Runner／Transport handoff、Close-before-Delete、atomic terminal、Revert bindingの実差分と専用DB／CI Evidenceが揃うまでPR #56は受入・Merge保留とする。
 
 ### AWOP-07-12 P1追補実行順（2026-09-17）
@@ -51,6 +52,10 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 → `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（BACKLOG）。
 
 R2は共有するserver-owned target binding Schema／Migrationを所有するため、R1〜R5の先頭で単独Dispatchする。R3とR5はR1受入後に非重複Write Scopeとして並行Dispatchでき、R4は両方のRemote確認／Revert Evidenceが受入済みになった後にのみ開始する。R1〜R5の未確認中は親を`IN_PROGRESS`に保持し、PR #56のGitHub `CLEAN`表示だけでは完了扱いにしない。
+
+### ブロック中（2026-09-17）
+
+- `AWOP-01-06-PROP`：Control Plane／Runnerのテスト専用Local Loopback Fixtureと範囲内検証は完了。実HTTPS／WSS経路のCorrelation伝播は、承認済みProtocol入口またはProduction AdapterとMessage配置の決定待ちのため、本番ACを未完了として`BLOCKED`。
 
 ## 実行計画
 
@@ -65,10 +70,10 @@ R2は共有するserver-owned target binding Schema／Migrationを所有する�
 
 | 段階 | 列A：Workflow／Finalizer | 列B：Map／Conflict／UI |
 | --- | --- | --- |
-| W11〜W12 | ~~`AWOP-04-04-D0 → D1 → AWOP-04-04`~~ | ~~`AWOP-08-05-C1 → AWOP-08-05`~~ → `AWOP-01-06-PROP` |
+| W11〜W12 | ~~`AWOP-04-04-D0 → D1 → AWOP-04-04`~~ | ~~`AWOP-08-05-C1 → AWOP-08-05`~~ → `AWOP-01-06-PROP（BLOCKED）` |
 | W13〜W16 | ~~`AWOP-04-06-D0 → D1 → D2 → AWOP-04-06`~~ → ~~`AWOP-04-07-D0 → D1 → AWOP-04-07`~~ | ~~`AWOP-06-06 → AWOP-06-08`~~ → ~~`AWOP-07-04-C0 → C1 → AWOP-07-04`~~ → ~~`AWOP-07-06-C0 → C1 → AWOP-07-06`~~ → ~~`AWOP-07-07-C0〜C2 → AWOP-07-07`~~ → ~~`AWOP-07-10-C0〜C1 → AWOP-07-10`~~ → ~~`AWOP-07-09-C0〜C1 → AWOP-07-09`~~ → ~~`AWOP-07-08-C0〜C1 → AWOP-07-08`~~ → ~~`AWOP-08-06-C0 → C1 → AWOP-08-06`~~ → `AWOP-09-03-C0〜C2 → AWOP-09-03` → `AWOP-09-04-C0〜C2 → AWOP-09-04` |
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | `AWOP-07-11-C0〜C2 → AWOP-07-11` |
-| W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → `AWOP-04-12-D0〜D2 → AWOP-04-12` | `AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12` → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
+| W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | `AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12` → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | `AWOP-09-05-C0〜C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
 | W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → `AWOP-10-02-C0〜C1 → AWOP-10-02` → `AWOP-10-04-C0〜C1 → AWOP-10-04` → `AWOP-10-06-C0〜C1 → AWOP-10-06` | `AWOP-10-05-C0〜C1 → AWOP-10-05` → `AWOP-10-08-C0〜C1 → AWOP-10-08` |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
