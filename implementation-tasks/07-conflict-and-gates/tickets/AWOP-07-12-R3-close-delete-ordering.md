@@ -1,6 +1,6 @@
 # AWOP-07-12-R3: Close確認前のDelete禁止とRemote順序
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
