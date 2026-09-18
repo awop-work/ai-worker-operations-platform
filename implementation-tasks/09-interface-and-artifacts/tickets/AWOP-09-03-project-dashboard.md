@@ -130,6 +130,11 @@ I1はC0のWeb実装を再実装せず、現行Control Planeに不足している
 - I1の追加差分はControl Plane親PR #57へCommit `6ad4da8`、`7351bf9`として統合・Push済みで、PR Headは`7351bf9`である。required CIがgreenになるまでI1、C0、C1、C2、親を受入しない。
 - C0／C1／C2はI1のCI受入後に順次進める。親AWOP-09-03は`IN_PROGRESS`を維持し、親PR #57（Control Plane）とPR #7（Web）の実差分、AC、専用DB／UI Evidence、Typecheck／Lint／CI、Traceabilityを揃えてから完了判定する。
 
+## Coordinator CI保留（2026-09-18、PR #57 Head 7351bf9）
+
+- PR #57のrequired CIはArchitecture、file-size、Lint、Typecheck、全体Unit（fail 0）まで成功したが、`build:web`のNext.js/Turbopack内部エラーで失敗した。失敗Jobの再実行でも同じ`there must be a path to a root`が再現したため、I1の実差分・専用DB Evidenceが揃っていても受入条件のCI gateは未達である。
+- I1、C0、C1、C2、親AWOP-09-03、PR #57／#7をMerge可能・完了とは扱わない。CI原因に対するTicket内のWorker修正またはrequired CI greenを確認後、I1から順に実差分、AC、専用DB／UI Evidence、Traceabilityを再突合する。
+
 ## Coordinator追補Dispatch（2026-09-17）
 
 - 依存、固定Response契約、Runner／Transport境界、相互に非重複なWrite Scopeを再確認し、C0-I2とC0-I3を`READY`へ昇格した。

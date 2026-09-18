@@ -122,6 +122,12 @@ Project一覧はMembershipを認証キーとして扱い、URLのProject IDだ�
 - I1の追加差分をGroup BranchでCommit `6de64d5`、`8ce427b`へ集約し、親Control Plane PR #57のBranchへCherry-pickした。PR #57の現行Headは`7351bf9`で、required CIは実行待ちである。
 - I1は実差分、AC、専用DB Evidence、required CI green、Traceabilityを最終突合するまで`IN_PROGRESS`／未受入とする。C0 Webの再確認、C1／C2、親AWOP-09-03の完了判定も保留する。
 
+## Coordinator CI再確認（2026-09-18、PR #57 Head 7351bf9）
+
+- PR #57のrequired Control Plane CI run `35323498464`を確認した。Architecture、file-size、Lint（既存warning 2件・error 0）、Typecheck、全体Unit（fail 0）は完了したが、最後の`build:web`がNext.js 16.3.4／Turbopackの`there must be a path to a root`内部エラーで終了した。
+- 同じCI runを失敗Jobだけ再実行したが、同じTurbopack内部エラーで終了した。これはI1のAC／実差分の受入Evidenceではなく、PR #57 required gate未達であるため、I1を`DONE`へ変更せず、C0 Web／C1／C2／親AWOP-09-03も完了扱いにしない。
+- 既存実装差分と専用`awop_test` 1/1 passは保持する。次の受入は、PR #57の同一Headでrequired CIがgreenになるか、または原因に対するWorkerのTicket内修正とその再検証が完了した後に行う。
+
 ## Coordinator Report回収（2026-09-18、attempt-05）
 
 - Runtime Rootの`worker-host/worker-2/AWOP-09-03-C0-I1/attempt-05/coordination-report.json`を確認し、I1の9 Path、compiled Unit 6/6、TypeScript、integration TypeScript diagnostics、`db:validate`、対象Lint、architecture／file-size、`git diff --check`の成功を回収した。`_collect AWOP-09-03-C0-I1`の結果は`REVIEW / partial`で、Worker-2はIDLEへ戻った。
