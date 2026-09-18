@@ -74,3 +74,9 @@ R4のTask／Reservation terminal transaction、R1のCancel handoff、R2のtarget
 - attempt-01は`local-test-db`プロファイルがWorker実行前に利用不可／unsafeと判定され`blocked`になった。これは製品差分やTicket依存の外部Blockerではないため、Reportを回収したが`_block`は行わず、R5を`IN_PROGRESS`に保持した。
 - attempt-02はCodex execが構造化Reportを返す前に終了した`exec_error`である。Reportの変更Pathは空だが、Coordinatorは同じ07-12専用Runtime Group BranchにR5 Write Scopeの実差分が残っていることを確認した。AC・専用DB Evidence・required CIの受入は未成立である。
 - attempt-02を`_collect`した後、attempt-03を`none`／`control-plane`でWorker-1へ再Dispatchした。R5は実差分とEvidenceの受入まで`IN_PROGRESS`とし、R4の開始、親AC-18、PR #56のMerge判定を保留する。
+
+## Coordinator受入確認・再試行（2026-09-19）
+
+- attempt-03の`partial` Reportを確認して`_collect AWOP-07-12-R5`を実行した。R5のUnit 5/5、関連C1 Unit 8/8、C1 Integration 6/6、`db:validate`、repository TypeScript、対象Lint、`git diff --check`は成功したが、専用DB IntegrationはWorker環境で未実行、全体Control Plane Typecheckは既存R3 sequencer型エラー、`db:generate`は環境EPERMのため、受入条件は未達である。
+- Coordinatorが専用`awop_test`へMigration `00000000000040_awop_07_12_r5_cancel_revert_binding`を適用してIntegrationを実行した。初回はMigration未適用によるtable不存在、適用後の再実行は`postRevertEvidence.projectId`入力検証不備で1/1 failとなった。これは継続可能な実装不備であり、DB到達性の外部Blockerではない。
+- R5を`IN_PROGRESS`に保持し、同じWrite Scopeで`postRevertEvidence`の全identity検証と専用DB Integration再実行を行うattempt-04へ再Dispatchする。修正とrequired CIが揃うまで、R4、親AC-18、親Ticket、PR #56は完了／Merge可能と扱わない。

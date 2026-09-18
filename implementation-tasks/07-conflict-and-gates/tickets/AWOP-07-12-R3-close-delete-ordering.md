@@ -71,3 +71,8 @@ R1のdurable handoffとR2のserver-owned targetを使い、PR CloseのResultとa
 ## 実装メモ
 
 Remote操作はIP-04 Finalizer／既存Transportへ依頼し、Control ServerはResultとRemote observationを比較するだけにする。Resultを受信したことだけをRemote成功とみなさず、通知が失われた場合は同じoperationを無条件に再発行せず、既存のReconcile境界へ戻す。R3はterminal状態を変更しない。
+
+## Coordinator CI再確認（2026-09-18、親PR #56 Head `953487e`）
+
+- 親PR #56のrequired Control Plane CI run `35321277107`は、R3の専用Testではなく全体TypeScript検査で失敗した。`remote-cancel-close-delete-sequencer.ts`の既存Remote target型に`taskId`／`headBranch`／`baseBranch`が不足し、`FINALIZE_REMOTE_CANCEL` commandに`predecessorOperationId`が不足している。
+- これはR3実差分と既存R1／R2契約の接続不整合であり、環境Blockerではない。R3を`IN_PROGRESS`のまま保持し、同じWrite Scopeのretryで型と生成commandを既存契約へ整合させる。修正後の専用DB、実差分、required CI greenを確認するまで`_accept AWOP-07-12-R3`、R4開始、親AC-18完了、PR #56 Merge判定は行わない。
