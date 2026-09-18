@@ -1,6 +1,6 @@
 # AWOP-07-12-R3: Close確認前のDelete禁止とRemote順序
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
@@ -10,6 +10,17 @@
 - 対象PR：[awop-control-plane#56](https://github.com/awop-work/awop-control-plane/pull/56)（受入完了までMerge保留）
 - 依存：AWOP-07-12-R1、AWOP-07-12-R2、AWOP-07-12-C0、AWOP-07-12-C2、AWOP-05-05、AWOP-05-06、AWOP-05-09、AWOP-09-02、IP-04 Finalizer／Remote observation
 - 所有Repository：`awop-control-plane`
+
+## Coordinator開始ゲート（2026-09-18）
+
+- R1、R2、C0、C2、AWOP-05-05／05-06／05-09、AWOP-09-02を`DONE`として確認し、IP-04のFinalizer／Remote observation契約を再確認した。
+- R3のWrite ScopeはR1のhandoff persistence、R2のtarget binding、R4のterminal transaction、R5のRevert bindingと重複しない。専用`awop_test`のClose-before-Delete、crash／retry／out-of-order／duplicate、cross-task mismatch、Runner offline、typecheck／lint／architecture／required CIを受入Gateとする。
+- 以上によりR3を`READY`へ昇格する。R5はAWOP-04-11が未完了のため並行開始せず、R4と親AC-18は未完了のまま保持する。
+
+## Coordinator Dispatch（2026-09-18、attempt-01）
+
+- R3を`READY`から`IN_PROGRESS`へ遷移させ、`AWOP_AGENT_ID=coordinator npm run agents -- _dispatch implementation-tasks/07-conflict-and-gates/tickets/AWOP-07-12-R3-close-delete-ordering.md none control-plane`でWorker-1へDispatchした。
+- R3はClose Resultとauthoritative Remote observationを確認するまでDeleteを発行しないsequencerだけを所有し、R1／R2のdurable record、R4のterminal transaction、R5のRevert binding、実Remote接続を変更しない。専用`awop_test`とrequired CI gateの受入まで親を`IN_PROGRESS`／PR #56をMerge保留とする。
 
 ## 目的
 
