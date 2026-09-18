@@ -124,6 +124,12 @@ I1はC0のWeb実装を再実装せず、現行Control Planeに不足している
 - I2／I3／I4の受入済み差分と、I5の受入前実差分を、他Ticketの共有Worktree差分から分離して親単位のControl Plane Branchへ統合した。対象はI2／I3／I4／I5の22 Pathだけで、C0-I1のHTTP Route／serializer、Web、Runner／Transport、無関係な07-11／07-12／01-06差分は含めていない。
 - 親Control Plane PR [#57](https://github.com/awop-work/awop-control-plane/pull/57)（`8f0c4ac`）を作成した。PRは受入の代替ではなく、I5のrequired CI gate、C0-I1の再確認、C0→C1→C2、親ACの最終受入が完了するまで親Ticketを`IN_PROGRESS`のまま保持する。
 
+## Coordinator継続進捗（2026-09-18、C0-I1 attempt-08後）
+
+- C0-I1のattempt-08を回収した。I1の9 Path、compiled Unit 6/6、Typecheck、Lint、`db:validate`、差分検査を確認し、Coordinator専用`awop_test` Integration 1/1 pass、0 fail、0 skipを同じ最終Snapshotで補完した。
+- I1の追加差分はControl Plane親PR #57へCommit `6ad4da8`、`7351bf9`として統合・Push済みで、PR Headは`7351bf9`である。required CIがgreenになるまでI1、C0、C1、C2、親を受入しない。
+- C0／C1／C2はI1のCI受入後に順次進める。親AWOP-09-03は`IN_PROGRESS`を維持し、親PR #57（Control Plane）とPR #7（Web）の実差分、AC、専用DB／UI Evidence、Typecheck／Lint／CI、Traceabilityを揃えてから完了判定する。
+
 ## Coordinator追補Dispatch（2026-09-17）
 
 - 依存、固定Response契約、Runner／Transport境界、相互に非重複なWrite Scopeを再確認し、C0-I2とC0-I3を`READY`へ昇格した。

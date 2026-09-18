@@ -114,6 +114,14 @@ Project一覧はMembershipを認証キーとして扱い、URLのProject IDだ�
 - attempt-04で実差分と局所Validationが変わっていないことを確認し、同じ正式Ticketを`none`／`control-plane`でWorker-2へattempt-05として再Dispatchした。DB未提供を業務Blockerへ変更せず、I1の実差分、専用DB Evidence、親PR #57のCIを受入判定へ揃える。
 - attempt-05のReportとrequired CI gateを確認するまでC0 Web、C1／C2、親AWOP-09-03の完了判定を保留する。
 
+## Coordinator Report回収・最終Snapshot再確認（2026-09-18、attempt-06〜attempt-08）
+
+- attempt-06はTicket PathをSession Hostが現在の07-12 Worktreeから解決できず、attempt-07はHostのCodex初期化で実装前に`exec_error`となった。いずれも製品差分または外部Prerequisite不足ではないため、`_block`は行わず同じTicketを`IN_PROGRESS`のまま再Dispatchした。
+- attempt-08のReportを確認し、変更PathはI1 Write Scope内の9 Path（Project／Dashboard／Task Detail Route、Read input／serializer、Read Model、Composition、Unit／Integration Test）である。NodeNextのcompiled testで解決できない同一ディレクトリimportを`.js`指定へ修正し、Task `internalStage: null`の安全な投影とUnit検証を確認した。
+- Worker側の`db:validate`、compiled Unit 6/6、Typecheck、ticket-scoped Lint、`git diff --check`は成功した。Worker環境ではDB未接続だったが、Coordinatorが同じ最終Snapshotで専用loopback `awop_test` Integrationを1/1 pass、0 fail、0 skipとして実行した。接続値・Credentialは記録していない。
+- I1の追加差分をGroup BranchでCommit `6de64d5`、`8ce427b`へ集約し、親Control Plane PR #57のBranchへCherry-pickした。PR #57の現行Headは`7351bf9`で、required CIは実行待ちである。
+- I1は実差分、AC、専用DB Evidence、required CI green、Traceabilityを最終突合するまで`IN_PROGRESS`／未受入とする。C0 Webの再確認、C1／C2、親AWOP-09-03の完了判定も保留する。
+
 ## Coordinator Report回収（2026-09-18、attempt-05）
 
 - Runtime Rootの`worker-host/worker-2/AWOP-09-03-C0-I1/attempt-05/coordination-report.json`を確認し、I1の9 Path、compiled Unit 6/6、TypeScript、integration TypeScript diagnostics、`db:validate`、対象Lint、architecture／file-size、`git diff --check`の成功を回収した。`_collect AWOP-09-03-C0-I1`の結果は`REVIEW / partial`で、Worker-2はIDLEへ戻った。
