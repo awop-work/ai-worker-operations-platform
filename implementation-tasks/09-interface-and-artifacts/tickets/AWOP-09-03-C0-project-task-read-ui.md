@@ -61,3 +61,8 @@ Project一覧、Task Board、Task Detailを既存Read Modelから表示し、画
 
 - I1の専用DB Integrationは非Skipで確認済みだが、I1はTaskGroup表示名とoperation／cancel-cleanupの既存Read境界不足により未受入である。したがってC0のLive API再確認と受入は、I1の不足境界が正式に提供された後へ保留する。
 - Web C0の部分成果は保持し、Dashboard差分を再実装するretryや、I1未受入のままのC1／C2 Dispatchは行わない。
+
+## Coordinator親PR記録（2026-09-17）
+
+- 親チケット単位のPRへ整理するため、C0の8ファイルは09-03親の[Web PR #7](https://github.com/awop-work/awop-web/pull/7)へ移した。旧C0単独PR #6は重複整理としてClose済みである。
+- PR #7は受入の代替ではない。TaskGroup表示名およびoperation／cancel-cleanup Read境界が未提供のため、C0は`IN_PROGRESS`／`partial`を維持する。

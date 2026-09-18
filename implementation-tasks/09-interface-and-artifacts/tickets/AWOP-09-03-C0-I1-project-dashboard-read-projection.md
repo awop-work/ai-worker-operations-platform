@@ -80,3 +80,42 @@ Project一覧はMembershipを認証キーとして扱い、URLのProject IDだ�
 
 - operation／cancel-cleanupのRead境界を将来確認できるようにする上流経路として、AWOP-04-08→AWOP-07-11の依存を確認した。最初の未完了依存AWOP-04-06-D0を`none`／`control-plane`でWorker-2のattempt-01へDispatch済み。
 - I1のWrite Scope外へ業務状態、Schema／Migration、Domain Portを追加するretryは行わず、I1は不足境界の提供後に再確認する。
+
+## Coordinator開始ゲート（2026-09-18、I2／I3／I4／I5受入後）
+
+- I2（Task Group display binding）、I3（Operation／Cancel cleanup Read）、I4（Production display producer）、I5（Production Task Group creation）はすべて`DONE`として、専用DB／局所Validation／Control Plane CIを確認済みである。I1のRead-only Route／serializer／projection Write Scopeと、I2〜I5のPersistence／producer／creation Scopeは重複しない。
+- C0 Webの既存差分はWeb親PR #7に集約済みであり、I1はControl PlaneのProject一覧、Dashboard、Task Detail APIだけを所有する。Schema／Migration、既存Domain状態変更、Web、Runner／Transport／Protocol、認可の再実装は行わない。
+- I1のSession／Membership／Project Scope、Read Model結合、Fail-closed、不開示境界、専用`awop_test` Integration、対象Typecheck／Lint／`db:validate`／`git diff --check`と親PR #57 CIを受入条件として確認する。以上によりI1を`READY`へ昇格し、C0 Web再確認、C1／C2、親受入はI1完了まで保留する。
+
+## Coordinator Dispatch（2026-09-18、attempt-03）
+
+- I2／I3／I4／I5を`DONE`として、既存C0 Web adapterのRead contract、C0-I1のAPI／Read Model専用Write Scope、親PR #57のControl Plane基盤を再確認した。I1を`READY`から`IN_PROGRESS`へ遷移させ、`none`／`control-plane`でWorker-2へattempt-03をDispatchした。
+- I1はProject一覧、Dashboard、Task DetailのSession／Membership／Project Scope付きRead-only API、serializer、Fail-closed／不開示境界と専用DB Integrationだけを対象とする。I2〜I5のPersistence／producer／creation、Schema／Migration、Web、Runner／Transport、Protocol、既存業務状態変更は変更しない。
+- Report、実差分、専用`awop_test` Integration、対象Validation、親PR #57 CI、Traceabilityを突合するまでI1を受入せず、C0 Web再確認、C1／C2、親AWOP-09-03の完了判定を保留する。
+
+## Coordinator Report回収（2026-09-18、attempt-03）
+
+- Runtime Rootの`worker-host/worker-2/AWOP-09-03-C0-I1/attempt-03/coordination-report.json`を確認し、I1 Write Scope内のProject一覧、Dashboard、Task Detail Read API、Session／Project Scope、Fail-closed serializer、Task Group／operation／cleanup projectionとComposition接続を回収した。`_collect AWOP-09-03-C0-I1`の結果は`REVIEW / partial`で、Worker-2はIDLEへ戻った。
+- Source／test TypeScript、対象Lint、I1 Unit 6/6、`db:validate`、architecture／file-size、`git diff --check`は成功した。Worker側の専用`awop_test` IntegrationはDB未提供、`db:generate`はmanaged filesystemの既知EPERMで未完了だった。
+- Coordinatorが同一最終Snapshotで専用`awop_test`へ接続し、migrationの保留なしを確認したうえでI1 Integrationをskipなし1/1 passとして実行した。Project一覧、Dashboard／Task Detail結合、Project／Task Scope、不変性を確認した。したがって専用DB Evidenceは補完済みだが、Worker outcomeは`partial`であり、I1の受入判定は保留する。
+
+## Coordinator retry Dispatch（2026-09-18、attempt-04）
+
+- attempt-03のWorker側DB未実行を同一Ticketの再確認対象として、既存I1差分とWrite Scopeを保持したまま`none`／`control-plane`でWorker-2へattempt-04をDispatchした。Report、実差分、同一Snapshotの専用DB Evidence、親PR #57のrequired CI gate、Traceabilityを突合するまでI1を`DONE`へ変更しない。
+- I1受入前はC0 WebのLive API再確認、C1／C2、親AWOP-09-03の完了判定を保留する。
+
+## Coordinator Report回収（2026-09-18、attempt-04）
+
+- Runtime Rootの`worker-host/worker-2/AWOP-09-03-C0-I1/attempt-04/coordination-report.json`を確認し、既存I1の9 Path、Unit 6/6、TypeScript、対象Lint、`db:validate`、architecture、file-size、`git diff --check`の再確認結果を回収した。`_collect AWOP-09-03-C0-I1`の結果は`REVIEW / partial`で、Worker-2はIDLEへ戻った。
+- Worker側の専用`awop_test` Integrationはlocal PostgreSQL未提供で未実行だったが、Coordinatorはattempt-03と同じ最終Snapshotで1/1 pass（skipなし）を確認済みである。したがってDB Evidenceは補完済みだが、Worker outcomeが`partial`のためI1は受入せず、required CI gateも親PRへのI1統合後に確認する。
+
+## Coordinator retry Dispatch（2026-09-18、attempt-05）
+
+- attempt-04で実差分と局所Validationが変わっていないことを確認し、同じ正式Ticketを`none`／`control-plane`でWorker-2へattempt-05として再Dispatchした。DB未提供を業務Blockerへ変更せず、I1の実差分、専用DB Evidence、親PR #57のCIを受入判定へ揃える。
+- attempt-05のReportとrequired CI gateを確認するまでC0 Web、C1／C2、親AWOP-09-03の完了判定を保留する。
+
+## Coordinator Report回収（2026-09-18、attempt-05）
+
+- Runtime Rootの`worker-host/worker-2/AWOP-09-03-C0-I1/attempt-05/coordination-report.json`を確認し、I1の9 Path、compiled Unit 6/6、TypeScript、integration TypeScript diagnostics、`db:validate`、対象Lint、architecture／file-size、`git diff --check`の成功を回収した。`_collect AWOP-09-03-C0-I1`の結果は`REVIEW / partial`で、Worker-2はIDLEへ戻った。
+- 専用`awop_test` DB IntegrationはWorker環境で未実行だったが、Coordinatorは同じ最終Snapshotで1/1 pass（skipなし）を既に確認済みである。I1差分は親PR #57へCommit `6966d11`として統合・Pushし、変更後CI Run `35308971867`（head `6966d11`）を実行中である。
+- Worker outcomeは`partial`だが、実差分、AC、局所Validation、Coordinator DB Evidenceは確認済みであり、PR CI green確認とTraceability更新までI1を`IN_PROGRESS`／`NOT_ACCEPTED`に保持する。
