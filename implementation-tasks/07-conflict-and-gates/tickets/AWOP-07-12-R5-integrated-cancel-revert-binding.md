@@ -1,6 +1,6 @@
 # AWOP-07-12-R5: Integrated CancelのRevert bindingとpost-Revert Evidence
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
@@ -61,3 +61,16 @@ R4のTask／Reservation terminal transaction、R1のCancel handoff、R2のtarget
 ## 実装メモ
 
 統合済み変更をbase Branchへ直接書き戻す経路は作らない。IP-04の検証済みIntegration Confirmationとpost-Revert Remote evidenceをそのまま受け、Snapshot／commit content／remote content／method／base Branch／confirmedAt／done conditionsを再確認する。R5の成功はR4のatomic terminalが利用できる状態を示すだけで、単独のTask終端副作用を持たない。
+
+## Coordinator開始ゲート（2026-09-18）
+
+- R1、R2、C1、AWOP-04-08、AWOP-04-09、AWOP-04-10、AWOP-04-11、AWOP-09-02の依存Ticketはすべて`DONE`であり、R5のsource Task／Snapshot／Revert binding、post-Revert Evidence、durable handoffを開始できる。
+- R5はR3のClose／Delete sequencerを変更せず、R4のterminal transactionへpost-Revert readinessだけを渡す。R3、R4および既存C0〜C2のWrite Scopeと重複しないことを確認した。
+- Control ServerからGitHub／Providerへ直接接続せず、既存Finalizer／Local Runner／Transportのdurable handoff境界を再利用する。Direct base-branch revert、caller指定target、未確認Evidenceによるterminal applyは実装しない。
+- 以上によりR5は`READY`へ昇格可能とし、同じ07-12親PRのRuntime GroupでDispatchする。Report、専用`awop_test`、required CI、Traceabilityの受入まで親AWOP-07-12とR4を`IN_PROGRESS`／Merge保留に保持する。
+
+## Coordinator実行記録（2026-09-18）
+
+- attempt-01は`local-test-db`プロファイルがWorker実行前に利用不可／unsafeと判定され`blocked`になった。これは製品差分やTicket依存の外部Blockerではないため、Reportを回収したが`_block`は行わず、R5を`IN_PROGRESS`に保持した。
+- attempt-02はCodex execが構造化Reportを返す前に終了した`exec_error`である。Reportの変更Pathは空だが、Coordinatorは同じ07-12専用Runtime Group BranchにR5 Write Scopeの実差分が残っていることを確認した。AC・専用DB Evidence・required CIの受入は未成立である。
+- attempt-02を`_collect`した後、attempt-03を`none`／`control-plane`でWorker-1へ再Dispatchした。R5は実差分とEvidenceの受入まで`IN_PROGRESS`とし、R4の開始、親AC-18、PR #56のMerge判定を保留する。
