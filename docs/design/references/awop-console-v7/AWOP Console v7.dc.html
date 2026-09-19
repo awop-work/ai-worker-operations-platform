@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#dedede;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3{margin:0}
+.awop *{box-sizing:border-box}
+.awop{--font:"Instrument Sans","Noto Sans JP",sans-serif;--mono:"Red Hat Mono",ui-monospace,monospace;
+--bg:oklch(0.985 0.005 85);--surface:oklch(0.962 0.007 85);--surface-2:oklch(0.935 0.008 85);--nav-bg:oklch(0.945 0.006 240);--nav-active:oklch(0.905 0.008 240);--drawer-bg:oklch(0.975 0.006 275);
+--line:oklch(0.905 0.006 85);--line-strong:oklch(0.80 0.008 85);--text:oklch(0.22 0.01 85);--text-2:oklch(0.47 0.012 85);
+--accent:oklch(0.45 0.10 278);--accent-soft:oklch(0.945 0.022 278);
+--ok:oklch(0.50 0.10 152);--warn:oklch(0.56 0.11 72);--crit:oklch(0.50 0.15 25);--crit-soft:oklch(0.965 0.015 25);--exec:oklch(0.50 0.06 235);--dep:oklch(0.48 0.045 255);--repo:oklch(0.47 0.06 118);--conflict:oklch(0.40 0.09 18);--r:3px}
+.nw{white-space:nowrap}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+.sec{font-size:13px;color:var(--text-2)}
+.h2{font-size:13px;font-weight:600;color:var(--text-2);letter-spacing:0.02em}
+.btn{height:36px;padding:0 16px;border:1px solid var(--line-strong);background:transparent;border-radius:3px;white-space:nowrap}
+.btnp{height:36px;padding:0 18px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:3px;font-weight:600;white-space:nowrap}
+.skel{height:14px;border-radius:3px;background:var(--surface-2)}
+</style>
+</helmet>
+
+<div style="width:100%;max-width:1440px;min-width:1280px;font-family:'Instrument Sans','Noto Sans JP',sans-serif;color:#1a1a18;font-size:14px">
+
+  <!-- Prototype-only strip -->
+  <div style="background:#141414;color:#9a9a9a;padding:6px 20px;display:flex;align-items:center;gap:10px;font-size:12px;position:relative;z-index:5">
+    <span>Prototype · AWOP Console v7</span>
+    <div style="position:relative">
+      <button onClick="{{ toggleScenarioMenu }}" style="padding:3px 10px;border:1px solid #444;background:transparent;color:#c8c8c8;border-radius:2px;font-size:12px">Scenario: {{ scenarioLabel }} ▾</button>
+      <sc-if value="{{ scenarioMenuOpen }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;top:28px;left:0;background:#1e1e1e;border:1px solid #444;border-radius:3px;padding:4px;display:flex;flex-direction:column;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,0.4)">
+          <sc-for list="{{ scenarios }}" as="s" hint-placeholder-count="7"><button onClick="{{ s.go }}" style="padding:6px 10px;border:none;background:{{ s.bg }};color:{{ s.color }};border-radius:2px;font-size:12px;text-align:left">{{ s.label }}</button></sc-for>
+        </div>
+      </sc-if>
+    </div>
+    <span style="flex:1"></span>
+    <button onClick="{{ toggleGray }}" style="padding:3px 10px;border:1px solid #444;background:{{ grayBg }};color:#c8c8c8;border-radius:2px;font-size:12px">grayscale {{ grayLabel }}</button>
+  </div>
+
+  <div class="awop" data-screen-label="{{ screenLabel }}" style="filter:{{ grayFilter }};font-family:var(--font);color:var(--text);background:var(--bg);min-height:960px;display:flex;line-height:1.5;position:relative">
+
+    <nav style="width:216px;flex:none;background:var(--nav-bg);display:flex;flex-direction:column;padding:20px 12px 16px;gap:2px">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px 20px">
+        <div style="display:flex;flex-direction:column"><span style="font-size:12px;color:var(--text-2)">プロジェクト</span><span style="font-weight:600;font-size:15px">awop-demo</span></div><span style="color:var(--text-2)">▾</span>
+      </div>
+      <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="5">
+        <a href="#" onClick="{{ n.go }}" style="display:flex;align-items:center;justify-content:space-between;height:36px;padding:0 12px;border-radius:var(--r);color:{{ n.color }};background:{{ n.bg }};font-weight:{{ n.weight }};box-shadow:inset 2px 0 0 {{ n.edge }}">{{ n.label }}<sc-if value="{{ n.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--accent);font-weight:600"><span style="width:7px;height:7px;border-radius:50%;background:var(--accent)"></span>要対応 {{ n.badge }}</span></sc-if></a>
+      </sc-for>
+      <div style="padding:14px 12px 4px;font-size:12px;color:var(--text-2)">詳細ビュー</div>
+      <a href="#" onClick="{{ goRelations }}" title="競合・依存・実行環境との関係を見る" style="display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 12px;border-radius:var(--r);color:{{ relNav.color }};background:{{ relNav.bg }};font-weight:{{ relNav.weight }};box-shadow:inset 2px 0 0 {{ relNav.edge }}" class="nw">タスクの関係<span style="font-size:11px;padding:1px 6px;border:1px solid var(--line-strong);border-radius:2px;color:var(--text-2);font-weight:500;letter-spacing:0.04em">ADV</span></a>
+      <span style="flex:1"></span>
+      <a href="#" style="display:flex;align-items:center;height:34px;padding:0 12px;color:var(--text-2)">プロジェクト設定</a>
+      <div style="padding:12px;display:flex;flex-direction:column"><span style="font-weight:500">akehi</span><span style="font-size:12px;color:var(--text-2)">プロジェクト管理者</span></div>
+    </nav>
+
+    <!-- ============ 概要 ============ -->
+    <sc-if value="{{ isOverview }}" hint-placeholder-val="{{ true }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:40px;max-width:1040px">
+        <header style="display:flex;align-items:baseline;gap:16px"><h1 style="font-size:22px;font-weight:600">概要</h1><span class="sec">2026-09-17 10:44 更新</span></header>
+
+        <section style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:baseline;gap:10px"><h2 style="font-size:16px;font-weight:600">あなたの対応</h2><span class="sec">{{ actionCount }}件</span></div>
+          <sc-if value="{{ hasAction }}" hint-placeholder-val="{{ true }}">
+            <div style="background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);border-radius:var(--r);padding:20px 24px 20px 26px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px;align-items:start">
+              <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+                <div style="font-size:17px;font-weight:600;color:var(--accent)">仕様の競合について判断が必要です</div>
+                <div style="font-size:15px;line-height:1.6;text-wrap:pretty;max-width:640px">「旧クーポン欄を削除する変更」と「クーポン入力欄を再追加する変更」が両立しません。どちらの仕様を採用するか決めてください。</div>
+                <div class="sec" style="display:flex;gap:14px;flex-wrap:wrap;padding-top:2px"><span>sato からあなた（管理者）に委ねられました</span><span>·</span><span>影響するタスク: <a href="#" onClick="{{ openT0144 }}">旧クーポン欄を削除</a> / <a href="#" onClick="{{ openT0138 }}">Coupon入力欄の再追加</a></span></div>
+              </div>
+              <button onClick="{{ goDecision }}" class="btnp" style="height:38px;font-size:15px">判断する</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ noAction }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:16px 20px;border:1px solid var(--line);border-radius:var(--r);display:flex;align-items:center;gap:12px"><span style="flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok)"></span><span>現在、あなたの判断や操作が必要な項目はありません。</span></div>
+          </sc-if>
+        </section>
+
+        <section style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:48px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:baseline;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--line-strong)"><h2 style="font-size:16px;font-weight:600">現在の作業</h2><span class="sec">{{ totalTasks }}件のタスク</span><span style="flex:1"></span><a href="#" onClick="{{ goTasksAll }}" class="sec">すべてのタスク →</a></div>
+            <sc-if value="{{ hasTasks }}" hint-placeholder-val="{{ true }}">
+              <sc-for list="{{ workRows }}" as="w" hint-placeholder-count="4">
+                <a href="#" onClick="{{ w.go }}" style="display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:14px;align-items:start;padding:12px 12px;border-radius:var(--r);border-bottom:1px solid var(--line)" style-hover="background:var(--surface)">
+                  <span class="mono" style="font-size:22px;line-height:1.1;font-weight:500;color:{{ w.numColor }};text-align:right">{{ w.n }}</span>
+                  <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="display:flex;align-items:center;gap:8px;font-weight:600"><span style="flex:none;width:{{ w.m.w }};height:{{ w.m.h }};border-radius:{{ w.m.radius }};background:{{ w.m.fill }};box-shadow:{{ w.m.shadow }}"></span>{{ w.label }}</span><span class="sec ell">{{ w.items }}</span></div>
+                </a>
+              </sc-for>
+            </sc-if>
+            <sc-if value="{{ noTasks }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:20px 12px;display:flex;flex-direction:column;gap:4px"><span style="font-weight:600">まだタスクはありません。</span><span class="sec">依頼が作成されて作業内容が確定すると、ここに表示されます。<span style="font-size:12px"> （Request / Task Contract）</span></span></div>
+            </sc-if>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:baseline;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--line-strong)"><h2 style="font-size:16px;font-weight:600">システム</h2></div>
+            <sc-if value="{{ sysLoading }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:12px;display:flex;flex-direction:column;gap:10px"><span class="sec">実行環境とリポジトリの状態を読み込んでいます…</span><span class="skel" style="width:70%"></span><span class="skel" style="width:50%"></span></div>
+            </sc-if>
+            <sc-if value="{{ sysReady }}" hint-placeholder-val="{{ true }}">
+              <sc-for list="{{ sysRows }}" as="s" hint-placeholder-count="2">
+                <a href="#" onClick="{{ s.go }}" style="display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:12px;align-items:start;padding:12px 12px;border-radius:var(--r);border-bottom:1px solid var(--line)" style-hover="background:var(--surface)">
+                  <span style="display:flex;justify-content:center;padding-top:6px"><span style="flex:none;width:{{ s.m.w }};height:{{ s.m.h }};border-radius:{{ s.m.radius }};background:{{ s.m.fill }};box-shadow:{{ s.m.shadow }};transform:{{ s.m.tf }}"></span></span>
+                  <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:600">{{ s.label }}</span><span class="sec ell">{{ s.sub }}</span></div>
+                </a>
+              </sc-for>
+              <div class="sec" style="padding:10px 12px 0">{{ sysFooter }}</div>
+            </sc-if>
+          </div>
+        </section>
+      </main>
+    </sc-if>
+
+    <!-- ============ タスク ============ -->
+    <sc-if value="{{ isTasks }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:24px;max-width:1120px">
+        <header style="display:flex;align-items:baseline;gap:16px"><h1 style="font-size:22px;font-weight:600">タスク</h1><span class="sec">{{ totalTasks }}件</span><span style="flex:1"></span><a href="#" onClick="{{ goRelations }}" class="sec">競合・依存の関係を見る →</a></header>
+        <sc-if value="{{ hasTasks }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <sc-for list="{{ filters }}" as="f" hint-placeholder-count="7">
+              <button onClick="{{ f.go }}" title="{{ f.tip }}" style="height:30px;padding:0 12px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.color }};border-radius:15px;font-weight:{{ f.weight }};display:flex;align-items:center;gap:8px" class="nw">{{ f.label }}<span class="mono" style="font-size:12px;opacity:0.8">{{ f.n }}</span></button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ hasFiltered }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;flex-direction:column">
+              <sc-for list="{{ taskRows }}" as="t" hint-placeholder-count="8">
+                <a href="#" onClick="{{ t.open }}" style="display:grid;grid-template-columns:16px minmax(0,1.4fr) minmax(0,1fr);column-gap:16px;align-items:center;padding:12px 12px;border-bottom:1px solid var(--line);border-radius:var(--r)" style-hover="background:var(--surface)">
+                  <span style="display:flex;justify-content:center"><span style="flex:none;width:{{ t.m.w }};height:{{ t.m.h }};border-radius:{{ t.m.radius }};background:{{ t.m.fill }};box-shadow:{{ t.m.shadow }};transform:{{ t.m.tf }}"></span></span>
+                  <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:15px;font-weight:500" class="ell">{{ t.title }}</span><span class="sec ell">{{ t.assignee }}<span class="mono"> · {{ t.id }}</span></span></div>
+                  <div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:{{ t.hWeight }};color:{{ t.hColor }}" class="ell">{{ t.hState }}</span><span class="sec ell">{{ t.hSub }}</span></div>
+                </a>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ noFiltered }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:28px 12px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><span>この条件に一致するタスクはありません。</span><button onClick="{{ goTasksAll }}" class="btn">すべてのタスクを表示</button></div>
+          </sc-if>
+        </sc-if>
+        <sc-if value="{{ noTasks }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:28px 12px;display:flex;flex-direction:column;gap:6px"><span style="font-size:16px;font-weight:600">まだタスクはありません。</span><span class="sec">依頼が作成されて作業内容が確定すると、ここに表示されます。<span style="font-size:12px"> （Request / Task Contract）</span></span></div>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ 判断 ============ -->
+    <sc-if value="{{ isDecision }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:30px;max-width:1040px">
+        <div class="sec" style="display:flex;gap:8px"><a href="#" onClick="{{ goOverview }}">概要</a><span>/</span><span>あなたの対応</span><span>/</span><span>仕様の判断</span></div>
+
+        <sc-if value="{{ dPhaseChoose }}" hint-placeholder-val="{{ true }}">
+          <header style="display:flex;flex-direction:column;gap:10px">
+            <h1 style="font-size:24px;font-weight:600;text-wrap:pretty">どちらの仕様を採用しますか？</h1>
+            <p style="margin:0;font-size:15px;line-height:1.6;max-width:720px;text-wrap:pretty">同じクーポン入力欄について、削除案と再追加案が競合しています。片方を採用すると、もう片方は採用されません。</p>
+          </header>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);align-items:stretch">
+            <sc-for list="{{ options }}" as="o" hint-placeholder-count="2">
+              <div style="grid-column:{{ o.col }};grid-row:1;border:1px solid {{ o.border }};background:{{ o.bg }};border-radius:var(--r);padding:22px 24px;display:flex;flex-direction:column;gap:14px">
+                <div style="display:flex;align-items:baseline;gap:12px"><span class="mono" style="font-size:22px;font-weight:600;color:var(--accent)">{{ o.letter }}</span><span style="font-size:17px;font-weight:600">{{ o.title }}</span></div>
+                <div class="sec">{{ o.short }} · <span class="mono">{{ o.taskId }}</span> · 依頼者 {{ o.requester }}</div>
+                <div style="display:flex;flex-direction:column;gap:6px"><sc-for list="{{ o.effects }}" as="e" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:14px 1fr;gap:8px"><span style="color:var(--text-2)">•</span><span style="text-wrap:pretty">{{ e }}</span></div></sc-for></div>
+                <div style="display:flex;gap:8px;align-items:baseline;color:var(--warn)"><span style="font-weight:600">⚠</span><span style="font-size:13px;color:var(--text-2)">{{ o.warn }}</span></div>
+                <span style="flex:1"></span>
+                <button onClick="{{ o.choose }}" style="height:38px;padding:0 18px;border:1px solid var(--accent);background:{{ o.btnBg }};color:{{ o.btnColor }};border-radius:var(--r);font-weight:600;font-size:15px;align-self:flex-start" class="nw">{{ o.btnLabel }}</button>
+              </div>
+            </sc-for>
+            <div style="grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span style="flex:1;width:1.5px;background:var(--conflict)"></span><span style="font-size:26px;line-height:1;font-weight:600;color:var(--conflict)">×</span><span style="flex:1;width:1.5px;background:var(--conflict)"></span></div>
+          </div>
+
+          <sc-if value="{{ hasChoice }}" hint-placeholder-val="{{ false }}">
+            <div style="background:var(--surface);border-radius:var(--r);padding:18px 22px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+              <div style="font-weight:600;font-size:15px">{{ choiceTitle }}</div>
+              <div style="text-wrap:pretty;line-height:1.6">{{ choiceDesc }}</div>
+              <div class="sec">この判断は操作記録に残り、確定後は取り消せません。</div>
+              <sc-if value="{{ dError }}" hint-placeholder-val="{{ false }}">
+                <div style="border-left:3px solid var(--crit);background:var(--crit-soft);padding:10px 14px;display:flex;flex-direction:column;gap:2px"><span style="font-weight:600;color:var(--crit)">仕様を確定できませんでした。</span><span class="sec">サーバーに接続できません。選択内容は保持されています。</span></div>
+              </sc-if>
+              <div style="display:flex;gap:8px"><button onClick="{{ confirmDecision }}" class="btnp" disabled="{{ dBusy }}" style="opacity:{{ dBusyOpacity }}">{{ confirmLabel }}</button><button onClick="{{ clearChoice }}" class="btn">戻る</button></div>
+            </div>
+          </sc-if>
+
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span class="h2">その他の選択</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button onClick="{{ chooseReturn }}" class="btn" style="border-color:{{ retBorder }}">両方を再検討するため依頼者へ差し戻す</button><button onClick="{{ chooseDelegate }}" class="btn" style="border-color:{{ delBorder }}">別の管理者に判断を委ねる</button></div>
+          </div>
+
+          <section style="display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line-strong);padding-top:20px">
+            <sc-for list="{{ decisionDetails }}" as="d" hint-placeholder-count="2">
+              <div style="display:flex;flex-direction:column">
+                <button onClick="{{ d.toggle }}" style="display:flex;align-items:center;gap:10px;height:40px;padding:0 4px;border:none;background:transparent;text-align:left;font-weight:600"><span class="sec" style="width:12px">{{ d.chev }}</span>{{ d.title }}<span class="sec" style="font-weight:400">{{ d.sub }}</span></button>
+                <sc-if value="{{ d.open }}" hint-placeholder-val="{{ false }}">
+                  <div style="padding:4px 4px 16px 26px;display:flex;flex-direction:column;gap:2px">
+                    <sc-for list="{{ d.rows }}" as="r" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:170px minmax(0,1fr) auto;column-gap:16px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)"><span class="sec nw">{{ r.k }}</span><span class="ell" style="font-family:{{ r.font }}">{{ r.v }}</span><span class="nw" style="font-size:13px;color:{{ r.sColor }};font-weight:500">{{ r.s }}</span></div></sc-for>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{ dPhaseProcessing }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:14px;padding:24px 0">
+            <h1 style="font-size:22px;font-weight:600">{{ processingTitle }}</h1>
+            <div class="sec">競合を再判定しています。この画面を離れても処理は続きます。</div>
+            <div style="display:flex;flex-direction:column;gap:8px;max-width:520px"><span class="skel" style="width:60%"></span><span class="skel" style="width:40%"></span></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ dPhaseDone }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:18px;max-width:720px">
+            <div style="display:flex;align-items:center;gap:12px"><span style="width:12px;height:12px;border-radius:50%;background:var(--ok)"></span><h1 style="font-size:22px;font-weight:600">{{ doneTitle }}</h1></div>
+            <p style="margin:0;font-size:15px;line-height:1.6;text-wrap:pretty">{{ doneDesc }}</p>
+            <div style="display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line-strong)">
+              <sc-for list="{{ doneRows }}" as="r" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:baseline;padding:9px 4px;border-bottom:1px solid var(--line)"><span><span style="font-weight:500">{{ r.k }}</span><span class="sec mono"> {{ r.id }}</span></span><span style="color:{{ r.color }};font-weight:500" class="nw">{{ r.v }}</span></div></sc-for>
+            </div>
+            <div style="display:flex;gap:8px"><button onClick="{{ goOverview }}" class="btnp">概要へ戻る</button><button onClick="{{ openT0144 }}" class="btn">タスクの詳細を見る</button></div>
+          </div>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ タスク詳細 ============ -->
+    <sc-if value="{{ isDetail }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:28px;max-width:1040px">
+        <div class="sec" style="display:flex;gap:8px"><a href="#" onClick="{{ goTasksAll }}">タスク</a><span>/</span><span class="mono">{{ dt.id }}</span></div>
+        <sc-if value="{{ noTasks }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:28px 12px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><span style="font-size:16px;font-weight:600">表示できるタスクがありません。</span><span class="sec">タスクが作成されると、ここで詳細を確認できます。</span><button onClick="{{ goOverview }}" class="btn">概要へ戻る</button></div>
+        </sc-if>
+        <sc-if value="{{ hasTasks }}" hint-placeholder-val="{{ true }}">
+        <header style="display:flex;align-items:flex-start;gap:24px">
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"><h1 style="font-size:24px;font-weight:600;text-wrap:pretty;letter-spacing:-0.01em">{{ dt.title }}</h1><div class="sec">{{ dt.goal }}</div></div>
+          <sc-if value="{{ dt.hasCta }}" hint-placeholder-val="{{ true }}"><button onClick="{{ dt.ctaGo }}" class="btnp" style="height:38px;font-size:15px;flex:none">{{ dt.cta }}</button></sc-if>
+        </header>
+        <section style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px 20px;padding:20px 24px;background:var(--surface);border-radius:var(--r);font-size:15px;line-height:1.6">
+          <span class="h2" style="padding-top:3px">現在</span><span style="display:flex;align-items:center;gap:10px;font-weight:600;color:{{ dt.hColor }}"><span style="flex:none;width:{{ dt.m.w }};height:{{ dt.m.h }};border-radius:{{ dt.m.radius }};background:{{ dt.m.fill }};box-shadow:{{ dt.m.shadow }};transform:{{ dt.m.tf }}"></span>{{ dt.hState }}</span>
+          <span class="h2" style="padding-top:3px">なぜ</span><span style="text-wrap:pretty">{{ dt.why }}</span>
+          <span class="h2" style="padding-top:3px">次</span><span style="text-wrap:pretty">{{ dt.next }}</span>
+          <span class="h2" style="padding-top:3px">完了条件</span>
+          <div style="display:flex;flex-direction:column;gap:4px"><sc-for list="{{ dt.criteriaRows }}" as="c" hint-placeholder-count="2"><div style="display:grid;grid-template-columns:16px 1fr;gap:8px"><span style="color:var(--text-2)">•</span><span style="color:{{ c.color }};text-wrap:pretty">{{ c.text }}</span></div></sc-for></div>
+          <span class="h2" style="padding-top:3px">担当</span><span>{{ dt.assignee }}<span class="sec"> · 実行環境 {{ dt.runner }}</span></span>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:2px">
+          <h2 style="font-size:16px;font-weight:600;padding-bottom:8px;border-bottom:1px solid var(--line-strong)">詳細</h2>
+          <sc-for list="{{ dt.sections }}" as="s" hint-placeholder-count="6">
+            <div style="display:flex;flex-direction:column;border-bottom:1px solid var(--line)">
+              <button onClick="{{ s.toggle }}" style="display:flex;align-items:center;gap:10px;height:44px;padding:0 4px;border:none;background:transparent;text-align:left;font-weight:600;font-size:14px"><span class="sec" style="width:12px">{{ s.chev }}</span>{{ s.title }}<span class="sec" style="font-weight:400">{{ s.sub }}</span></button>
+              <sc-if value="{{ s.open }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:2px 4px 18px 26px;display:flex;flex-direction:column;gap:4px">
+                  <sc-if value="{{ s.isTimeline }}" hint-placeholder-val="{{ false }}">
+                    <div class="sec" style="padding-bottom:6px">現在: <span style="color:var(--text);font-weight:600">{{ dt.nowLabel }}</span> · 監督（Supervisor）が各工程の間で再評価するため、工程は一直線ではありません。</div>
+                    <sc-for list="{{ dt.timeline }}" as="a" hint-placeholder-count="4">
+                      <div style="display:grid;grid-template-columns:48px 16px minmax(0,1fr);column-gap:10px;align-items:start">
+                        <span class="mono sec" style="font-size:12px;padding-top:3px">{{ a.time }}</span>
+                        <div style="display:flex;flex-direction:column;align-items:center;height:100%"><span style="flex:none;margin-top:6px;width:{{ a.m.w }};height:{{ a.m.h }};border-radius:{{ a.m.radius }};background:{{ a.m.fill }};box-shadow:{{ a.m.shadow }};transform:{{ a.m.tf }}"></span><span style="flex:1;width:1px;background:{{ a.line }};margin-top:4px"></span></div>
+                        <div style="padding-bottom:10px"><span style="font-weight:{{ a.weight }};color:{{ a.color }}">{{ a.head }}</span><span class="sec"> · {{ a.body }}</span></div>
+                      </div>
+                    </sc-for>
+                  </sc-if>
+                  <sc-if value="{{ s.isRows }}" hint-placeholder-val="{{ true }}">
+                    <sc-for list="{{ s.rows }}" as="r" hint-placeholder-count="3">
+                      <div onClick="{{ r.go }}" style="display:grid;grid-template-columns:190px minmax(0,1fr) auto;column-gap:16px;align-items:baseline;padding:7px 6px;border-bottom:1px solid var(--line);border-radius:var(--r);cursor:{{ r.cursor }}" style-hover="background:var(--surface)"><span class="sec nw">{{ r.k }}</span><span style="font-family:{{ r.font }};color:{{ r.color }};text-decoration:{{ r.deco }};text-underline-offset:3px;text-decoration-color:var(--line-strong)" class="ell">{{ r.v }}</span><span class="nw" style="font-size:13px;color:{{ r.sColor }};font-weight:500">{{ r.s }}</span></div>
+                    </sc-for>
+                  </sc-if>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </section>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ タスクの関係 ============ -->
+    <sc-if value="{{ isRelations }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:32px">
+        <header style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:baseline;gap:12px"><h1 style="font-size:22px;font-weight:600">タスクの関係</h1><span class="sec">競合（×）・依存（↓）・実行環境との関係を表示します。項目をクリックすると詳細が開きます。</span></div></header>
+        <sc-if value="{{ noTasks }}" hint-placeholder-val="{{ false }}"><div class="sec" style="padding:20px 0">タスクがないため、表示する関係はありません。</div></sc-if>
+        <sc-if value="{{ hasTasks }}" hint-placeholder-val="{{ true }}">
+        <section style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:baseline;gap:10px;padding-left:16px" class="nw"><span style="font-size:15px;font-weight:600">クーポン入力欄</span><span class="sec">2件 · 依頼者 sato · <span class="mono">TG-0029</span></span></div>
+          <div style="border-left:1.5px solid var(--line-strong);padding:4px 0 4px 16px;display:grid;grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr);align-items:start">
+            <div onClick="{{ byId.T0144.select }}" style="padding:12px 14px;background:{{ byId.T0144.bg }};box-shadow:inset 2px 0 0 {{ byId.T0144.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r);min-width:0" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500">{{ byId.T0144.title }}</span><span style="color:{{ byId.T0144.hColor }};font-weight:600">{{ byId.T0144.hState }}</span><span class="sec">sato · <span class="mono">T-0144</span></span></div>
+            <div onClick="{{ conflict.select }}" style="display:flex;flex-direction:column;align-items:center;padding:14px 8px 10px;cursor:pointer;border-radius:var(--r);background:{{ conflict.bg }}" style-hover="background:var(--surface)">
+              <div style="display:flex;align-items:center;width:100%;gap:10px"><span style="flex:1;height:1.5px;background:var(--conflict)"></span><span style="font-size:26px;line-height:1;font-weight:600;color:var(--conflict)">×</span><span style="flex:1;height:1.5px;background:var(--conflict)"></span></div>
+              <span style="font-weight:600;color:var(--conflict);margin-top:4px" class="nw">{{ conflictLabel }}</span>
+              <span class="sec mono nw" style="font-size:12px">CR-0093</span>
+              <span style="width:1.5px;height:12px;background:var(--accent);margin-top:6px"></span>
+              <div onClick="{{ gate.select }}" style="display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:var(--r);background:{{ gate.bg }};box-shadow:inset 0 0 0 1px {{ gate.ring }}" class="nw" style-hover="background:var(--accent-soft)"><span style="flex:none;width:11px;height:11px;border:1.5px solid var(--accent);border-radius:50%;box-shadow:inset 0 0 0 2px var(--bg),inset 0 0 0 5px var(--accent)"></span><span style="font-weight:600;color:var(--accent)">{{ gateLabel }}</span></div>
+            </div>
+            <div onClick="{{ byId.T0138.select }}" style="padding:12px 14px;background:{{ byId.T0138.bg }};box-shadow:inset 2px 0 0 {{ byId.T0138.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r);min-width:0" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500">{{ byId.T0138.title }}</span><span style="font-weight:500;color:{{ byId.T0138.hColor }}">{{ byId.T0138.hState }}</span><span class="sec">sato · <span class="mono">T-0138</span></span></div>
+          </div>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:baseline;gap:10px;padding-left:16px" class="nw"><span style="font-size:15px;font-weight:600">配送先メモ</span><span class="sec">4件 · 依頼者 akehi · <span class="mono">TG-0031</span></span></div>
+          <div style="border-left:1.5px solid var(--line-strong);padding:4px 0 4px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px;align-items:start">
+            <div style="display:flex;flex-direction:column">
+              <div onClick="{{ byId.T0139.select }}" style="padding:12px 14px;background:{{ byId.T0139.bg }};box-shadow:inset 2px 0 0 {{ byId.T0139.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r)" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500">{{ byId.T0139.title }}</span><span style="font-weight:500">{{ byId.T0139.hState }}</span><span class="sec">lin · <span class="mono">T-0139</span></span></div>
+              <div onClick="{{ dep.select }}" style="display:grid;grid-template-columns:16px 1fr;column-gap:12px;align-items:center;height:40px;margin-left:14px;background:{{ dep.bg }};cursor:pointer;border-radius:var(--r)" style-hover="background:var(--surface)"><div style="display:flex;flex-direction:column;align-items:center;height:100%"><span style="width:1.5px;flex:1;background:var(--dep)"></span><span style="color:var(--dep);font-size:13px;line-height:1;font-weight:600">▼</span></div><span class="sec" style="color:var(--dep)">上が完了するまで下は待つ</span></div>
+              <div onClick="{{ byId.T0140.select }}" style="padding:12px 14px;background:{{ byId.T0140.bg }};box-shadow:inset 2px 0 0 {{ byId.T0140.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r)" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500">{{ byId.T0140.title }}</span><span style="font-weight:500">{{ byId.T0140.hState }}</span><span class="sec">lin · <span class="mono">T-0140</span></span></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div onClick="{{ byId.T0142.select }}" style="padding:12px 14px;background:{{ byId.T0142.bg }};box-shadow:inset 2px 0 0 {{ byId.T0142.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r)" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500">{{ byId.T0142.title }}</span><span style="font-weight:500;color:{{ byId.T0142.hColor }}">{{ byId.T0142.hState }}</span><span class="sec">akehi · <span class="mono">T-0142</span></span></div>
+              <div onClick="{{ byId.T0145.select }}" style="padding:12px 14px;background:{{ byId.T0145.bg }};box-shadow:inset 2px 0 0 {{ byId.T0145.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r)" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500;color:var(--text-2)">{{ byId.T0145.title }}</span><span style="font-weight:500">{{ byId.T0145.hState }}</span><span class="sec">lin · <span class="mono">T-0145</span></span></div>
+            </div>
+          </div>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:baseline;gap:10px;padding-left:16px" class="nw"><span style="font-size:15px;font-weight:600;color:var(--text-2)">グループなし</span><span class="sec">2件</span></div>
+          <div style="border-left:1.5px solid var(--line);padding:4px 0 4px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px">
+            <sc-for list="{{ standalone }}" as="t" hint-placeholder-count="2">
+              <div onClick="{{ t.select }}" style="padding:12px 14px;background:{{ t.bg }};box-shadow:inset 2px 0 0 {{ t.edge }};cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:var(--r)" style-hover="background:var(--surface)"><span style="font-size:15px;font-weight:500;color:{{ t.titleColor }}">{{ t.title }}</span><span style="font-weight:500;color:{{ t.hColor }}">{{ t.hState }}</span><span class="sec">{{ t.assignee }} · <span class="mono">{{ t.id }}</span></span></div>
+            </sc-for>
+          </div>
+        </section>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ 実行環境 ============ -->
+    <sc-if value="{{ isRunners }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:24px;max-width:1040px">
+        <header style="display:flex;flex-direction:column;gap:4px"><h1 style="font-size:22px;font-weight:600">実行環境</h1><span class="sec">各メンバーのPC上で動くRunnerの状態。Runnerはメンバー本人だけが操作できます。</span></header>
+        <sc-if value="{{ allOffline }}" hint-placeholder-val="{{ false }}">
+          <div style="border-left:3px solid var(--warn);background:var(--surface);padding:16px 20px;display:flex;flex-direction:column;gap:6px"><span style="font-weight:600;font-size:15px">現在、利用可能な実行環境がありません。</span><span style="text-wrap:pretty">実行中だったタスクは一時停止として保持され、受領済みの作業と変更の予約は失われません。新しいタスクは開始されません。各メンバーが自分のRunnerを再接続すると自動的に再開します。あなたが代わりに復旧することはできません。</span></div>
+        </sc-if>
+        <sc-if value="{{ runnersError }}" hint-placeholder-val="{{ false }}">
+          <div style="border-left:3px solid var(--crit);background:var(--crit-soft);padding:14px 18px;display:flex;align-items:center;gap:16px"><div style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:600;color:var(--crit)">実行環境の状態を取得できませんでした。</span><span class="sec">タスクや判断には影響しません。しばらくしてから再試行してください。</span></div><button onClick="{{ retryLoad }}" class="btn">再試行</button></div>
+        </sc-if>
+        <sc-if value="{{ runnersReady }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <sc-for list="{{ runnerCards }}" as="r" hint-placeholder-count="3">
+              <div style="display:flex;flex-direction:column;border:1px solid {{ r.border }};border-radius:var(--r)">
+                <div style="display:grid;grid-template-columns:200px minmax(0,1fr) auto;column-gap:24px;align-items:start;padding:18px 22px 14px">
+                  <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:600">{{ r.owner }}</span><span class="sec">{{ r.name }}</span></div>
+                  <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+                    <span style="display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:{{ r.hColor }}"><span style="flex:none;width:{{ r.m.w }};height:{{ r.m.h }};border-radius:{{ r.m.radius }};background:{{ r.m.fill }};box-shadow:{{ r.m.shadow }};transform:{{ r.m.tf }}"></span>{{ r.hState }}</span>
+                    <span style="text-wrap:pretty">{{ r.desc }}</span>
+                    <span class="sec">{{ r.tasks }}</span>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><sc-if value="{{ r.hasActions }}" hint-placeholder-val="{{ false }}"><button class="btn" style="color:var(--text-2);cursor:not-allowed" title="Runnerの所有者だけが実行できます">再試行（satoのみ）</button><button onClick="{{ r.showSteps }}" class="btn">復旧手順を見る</button></sc-if></div>
+                </div>
+                <sc-if value="{{ r.stepsOpen }}" hint-placeholder-val="{{ false }}">
+                  <div style="margin:0 22px;padding:12px 16px;background:var(--surface);border-radius:var(--r);display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">復旧手順（satoが自分のPCで実施）</span><sc-for list="{{ r.steps }}" as="st" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:20px 1fr;gap:8px"><span class="mono sec">{{ st.n }}</span><span>{{ st.text }}</span></div></sc-for><span class="sec">完了するとRunnerは自動で受領を再開します。</span></div>
+                </sc-if>
+                <button onClick="{{ r.toggleTech }}" style="display:flex;align-items:center;gap:8px;padding:8px 22px 12px;border:none;background:transparent;text-align:left" class="sec"><span style="width:12px">{{ r.techChev }}</span>技術情報を{{ r.techVerb }}</button>
+                <sc-if value="{{ r.techOpen }}" hint-placeholder-val="{{ false }}"><div class="mono sec" style="font-size:12px;padding:0 22px 16px 42px;line-height:1.7">{{ r.tech }}</div></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ リポジトリ ============ -->
+    <sc-if value="{{ isRepos }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:24px;max-width:1040px">
+        <header style="display:flex;flex-direction:column;gap:4px"><h1 style="font-size:22px;font-weight:600">リポジトリ</h1><span class="sec">タスク同士の競合判定は、各リポジトリの「基準となるコード地図」に基づいて行われます。</span></header>
+        <sc-if value="{{ reposError }}" hint-placeholder-val="{{ false }}">
+          <div style="border-left:3px solid var(--crit);background:var(--crit-soft);padding:14px 18px;display:flex;align-items:center;gap:16px"><div style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:600;color:var(--crit)">リポジトリの状態を取得できませんでした。</span><span class="sec">競合判定の基準は最後に取得した状態のまま使われます。</span></div><button onClick="{{ retryLoad }}" class="btn">再試行</button></div>
+        </sc-if>
+        <sc-if value="{{ reposReady }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <sc-for list="{{ repoCards }}" as="p" hint-placeholder-count="2">
+              <div style="display:flex;flex-direction:column;border:1px solid {{ p.border }};border-radius:var(--r)">
+                <div style="display:grid;grid-template-columns:200px minmax(0,1fr);column-gap:24px;align-items:start;padding:18px 22px 14px">
+                  <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:600">{{ p.name }}</span><span class="sec">main</span></div>
+                  <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+                    <span style="display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:{{ p.hColor }}"><span style="flex:none;width:{{ p.m.w }};height:{{ p.m.h }};border-radius:{{ p.m.radius }};background:{{ p.m.fill }};box-shadow:{{ p.m.shadow }};transform:{{ p.m.tf }}"></span>{{ p.hState }}</span>
+                    <span style="text-wrap:pretty">{{ p.desc }}</span>
+                    <span class="sec">関係するタスク: {{ p.tasks }}</span>
+                  </div>
+                </div>
+                <button onClick="{{ p.toggleTech }}" style="display:flex;align-items:center;gap:8px;padding:8px 22px 12px;border:none;background:transparent;text-align:left" class="sec"><span style="width:12px">{{ p.techChev }}</span>技術情報を{{ p.techVerb }}</button>
+                <sc-if value="{{ p.techOpen }}" hint-placeholder-val="{{ false }}"><div class="mono sec" style="font-size:12px;padding:0 22px 16px 42px;line-height:1.7">{{ p.tech }}</div></sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <sc-if value="{{ showImpact }}" hint-placeholder-val="{{ true }}">
+            <section style="display:flex;flex-direction:column;gap:6px;padding-top:8px">
+              <h2 class="h2">変更が予約されている箇所（詳細）</h2>
+              <sc-for list="{{ impactNodes }}" as="n" hint-placeholder-count="4">
+                <div style="display:grid;grid-template-columns:minmax(0,1.2fr) 120px minmax(0,1fr);column-gap:16px;align-items:baseline;padding:8px 6px;border-bottom:1px solid var(--line)"><span class="mono ell" style="color:var(--repo)">{{ n.node }}</span><span style="font-weight:600;color:{{ n.relColor }}" class="nw">{{ n.rel }}</span><span class="sec ell">{{ n.desc }}</span></div>
+              </sc-for>
+            </section>
+          </sc-if>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ 履歴 ============ -->
+    <sc-if value="{{ isHistory }}" hint-placeholder-val="{{ false }}">
+      <main style="flex:1;min-width:0;padding:28px 40px 48px;display:flex;flex-direction:column;gap:24px;max-width:1040px">
+        <header style="display:flex;align-items:baseline;gap:16px"><h1 style="font-size:22px;font-weight:600">履歴</h1><span style="flex:1"></span><div style="display:flex;gap:4px"><sc-for list="{{ histTabs }}" as="h" hint-placeholder-count="2"><button onClick="{{ h.go }}" style="height:32px;padding:0 14px;border:1px solid {{ h.border }};background:{{ h.bg }};border-radius:var(--r);font-weight:{{ h.weight }}">{{ h.label }}</button></sc-for></div></header>
+        <sc-if value="{{ histActivity }}" hint-placeholder-val="{{ true }}">
+          <div class="sec">何が起きたかを時系列で読むための一覧です。</div>
+          <sc-if value="{{ noTasks }}" hint-placeholder-val="{{ false }}"><div class="sec" style="padding:20px 0">まだ記録はありません。</div></sc-if>
+          <div style="display:flex;flex-direction:column">
+            <sc-for list="{{ activity }}" as="a" hint-placeholder-count="6">
+              <div style="display:grid;grid-template-columns:56px 16px minmax(0,1fr) auto;column-gap:12px;align-items:start">
+                <span class="mono sec" style="font-size:12px;padding-top:4px">{{ a.time }}</span>
+                <div style="display:flex;flex-direction:column;align-items:center;height:100%"><span style="flex:none;margin-top:7px;width:{{ a.m.w }};height:{{ a.m.h }};border-radius:{{ a.m.radius }};background:{{ a.m.fill }};box-shadow:{{ a.m.shadow }};transform:{{ a.m.tf }}"></span><span style="flex:1;width:1px;background:{{ a.line }};margin-top:4px"></span></div>
+                <div style="padding-bottom:16px;display:flex;flex-direction:column"><span style="font-weight:{{ a.weight }};color:{{ a.color }};font-size:15px">{{ a.head }}</span><span class="sec">{{ a.body }}</span></div>
+                <a href="#" onClick="{{ a.go }}" class="sec mono nw" style="padding-top:4px">{{ a.ref }}</a>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ histAudit }}" hint-placeholder-val="{{ false }}">
+          <div class="sec">誰が・いつ・何をしたかの厳密な記録です（変更不可）。</div>
+          <div style="display:grid;grid-template-columns:150px 90px minmax(0,1fr) 90px;column-gap:16px;padding:6px 8px;border-bottom:1px solid var(--line-strong)" class="h2"><span>時刻</span><span>実行者</span><span>操作</span><span>対象</span></div>
+          <sc-for list="{{ audit }}" as="a" hint-placeholder-count="8">
+            <div style="display:grid;grid-template-columns:150px 90px minmax(0,1fr) 90px;column-gap:16px;padding:9px 8px;border-bottom:1px solid var(--line);align-items:baseline"><span class="mono sec nw" style="font-size:12px">{{ a.time }}</span><span style="font-weight:500" class="nw">{{ a.who }}</span><span class="ell">{{ a.what }}</span><a href="#" onClick="{{ a.go }}" class="mono sec nw" style="font-size:12px">{{ a.ref }}</a></div>
+          </sc-for>
+        </sc-if>
+      </main>
+    </sc-if>
+
+    <!-- ============ Drawer ============ -->
+    <sc-if value="{{ drawerOpen }}" hint-placeholder-val="{{ false }}">
+      <aside style="width:360px;flex:none;background:var(--drawer-bg);border-left:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto;box-shadow:-8px 0 24px -16px rgba(0,0,0,0.25)">
+        <div style="padding:16px 20px 12px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)">
+          <div style="display:flex;align-items:center;gap:10px" class="sec"><span style="font-weight:600;color:{{ sel.domainColor }}">{{ sel.typeLabel }}</span><span class="mono">{{ sel.id }}</span><span style="flex:1"></span><button onClick="{{ closeDrawer }}" style="border:none;background:transparent;font-size:16px;line-height:1;color:var(--text-2);padding:2px 6px">×</button></div>
+          <div style="font-weight:600;font-size:16px;text-wrap:pretty;line-height:1.35">{{ sel.title }}</div>
+          <sc-if value="{{ sel.hasDetail }}" hint-placeholder-val="{{ true }}"><a href="#" onClick="{{ sel.goDetail }}" class="sec">タスクの詳細を開く →</a></sc-if>
+        </div>
+        <div style="padding:16px 20px;display:flex;flex-direction:column;gap:18px">
+          <div style="display:grid;grid-template-columns:44px 1fr;gap:8px 12px;line-height:1.55">
+            <span class="h2" style="padding-top:2px">現在</span><span style="display:flex;align-items:center;gap:10px;font-weight:600;color:{{ sel.hColor }}"><span style="flex:none;width:{{ sel.m.w }};height:{{ sel.m.h }};border-radius:{{ sel.m.radius }};background:{{ sel.m.fill }};box-shadow:{{ sel.m.shadow }};transform:{{ sel.m.tf }}"></span>{{ sel.hState }}</span>
+            <sc-if value="{{ sel.hasWhy }}" hint-placeholder-val="{{ true }}"><span class="h2" style="padding-top:2px">なぜ</span><span style="text-wrap:pretty">{{ sel.why }}</span></sc-if>
+            <span class="h2" style="padding-top:2px">次</span><span style="text-wrap:pretty">{{ sel.next }}</span>
+          </div>
+          <sc-if value="{{ sel.hasCta }}" hint-placeholder-val="{{ false }}"><button onClick="{{ sel.ctaGo }}" class="btnp" style="align-self:flex-start">{{ sel.cta }}</button></sc-if>
+          <sc-for list="{{ sel.relGroups }}" as="g" hint-placeholder-count="2">
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <span class="h2">{{ g.label }}</span>
+              <sc-for list="{{ g.nodes }}" as="n" hint-placeholder-count="2">
+                <div onClick="{{ n.go }}" style="display:flex;align-items:baseline;gap:10px;padding:6px 8px;border-radius:var(--r);cursor:{{ n.cursor }};min-width:0" style-hover="background:var(--surface)"><span style="width:14px;text-align:center;font-weight:600;color:{{ n.symColor }};flex:none">{{ n.sym }}</span><span class="ell" style="flex:1;text-decoration:{{ n.deco }};text-underline-offset:3px;text-decoration-color:var(--line-strong)">{{ n.label }}</span><span class="mono sec nw" style="font-size:12px">{{ n.id }}</span></div>
+              </sc-for>
+            </div>
+          </sc-for>
+          <div style="display:flex;flex-direction:column;gap:4px;padding-top:4px;border-top:1px solid var(--line)"><span class="h2" style="padding-top:10px">技術情報</span><span class="mono sec" style="font-size:12px;line-height:1.7;word-break:break-word">{{ sel.tech }}</span></div>
+        </div>
+      </aside>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;grayscale&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Design review&quot;}}">
+class Component extends DCLogic {
+  state = { screen: "overview", filter: "all", detailId: "T-0144", drawerId: null, open: {}, scenario: "normal", scenarioMenuOpen: false, decision: { mode: null, phase: "choose", error: false, outcome: null }, histTab: "activity", gray: null };
+  componentDidUpdate(prev) { if (prev.grayscale !== this.props.grayscale) this.setState({ gray: null }); }
+  componentWillUnmount() { clearTimeout(this._t); }
+
+  M(kind) {
+    const base = { w: "9px", h: "9px", radius: "50%", fill: "var(--text-2)", shadow: "none", tf: "none" };
+    const k = { done: { fill: "var(--ok)" }, running: { w: "10px", h: "10px", fill: "var(--exec)" }, waiting: { fill: "var(--bg)", shadow: "inset 0 0 0 1.5px var(--text-2)" }, action: { fill: "var(--accent)", shadow: "0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent)" }, review: { radius: "1px", fill: "var(--bg)", shadow: "inset 0 0 0 1.5px var(--text)" }, ready: { radius: "1px", fill: "var(--text-2)" }, critical: { radius: "1px", fill: "var(--crit)", tf: "rotate(45deg)" }, warn: { radius: "1px", fill: "var(--warn)", tf: "rotate(45deg)" }, offline: { fill: "var(--bg)", shadow: "inset 0 0 0 1.5px var(--line-strong)" }, neutral: { fill: "var(--text-2)" }, loading: { fill: "var(--line-strong)" } }[kind] || {};
+    return { ...base, ...k };
+  }
+
+  renderVals() {
+    const M = k => this.M(k);
+    const { screen, filter, detailId, drawerId, open, scenario, decision, histTab } = this.state;
+    const gray = this.state.gray ?? this.props.grayscale ?? false;
+    const SC = { noTasks: scenario === "noTasks", noActions: scenario === "noActions", allOffline: scenario === "allOffline", repoInit: scenario === "repoInit", decisionFail: scenario === "decisionFail", partial: scenario === "partial" };
+    const resolved = SC.noActions || decision.phase === "done";
+    const outcome = decision.phase === "done" ? decision.outcome : (SC.noActions ? "A" : null);
+
+    const go = s => () => this.setState({ screen: s, drawerId: null });
+    const openDetail = id => () => this.setState({ screen: "detail", detailId: id, drawerId: null });
+    const select = id => () => this.setState({ drawerId: id });
+    const toggle = key => () => this.setState(s => ({ open: { ...s.open, [key]: !s.open[key] } }));
+    const isSel = id => id === drawerId;
+    const selProps = id => ({ bg: isSel(id) ? "var(--accent-soft)" : "transparent", edge: isSel(id) ? "var(--accent)" : "transparent", ring: isSel(id) ? "var(--accent)" : "var(--line-strong)" });
+    const tl = (kind, time, head, body, color, weight) => ({ m: M(kind), time, head, body, color: color || "var(--text)", weight: weight || 400 });
+    const ev = (id, type, label, result, ok) => ({ id, type, label, result, ok: ok !== false });
+    const au = (time, who, what, ref) => ({ time, who, what, ref });
+    const N = (grp, type, target, label, id) => ({ grp, type, target, label, id: id || target || "" });
+    const HC = { action: "var(--accent)", running: "var(--exec)", critical: "var(--crit)", warn: "var(--warn)", waiting: "var(--text)", review: "var(--text)", ready: "var(--text-2)", done: "var(--text-2)", offline: "var(--text-2)", neutral: "var(--text)" };
+    // Exclusive primary categories
+    const CAT = { action: "あなたの判断で止まっている", running: "実行中", others: "他の人の対応待ち", auto: "自動再開待ち", ready: "開始待ち", done: "完了" };
+
+    const raw = [
+      { id: "T-0144", title: "Checkout formから旧クーポン欄を削除", goal: "旧クーポン入力欄とその参照を取り除き、合計計算に影響を与えない。", state: "WAITING", stage: "SUPERVISING", kind: "action", cat: "action", hState: "あなたの判断待ち", hSub: "別のタスクと仕様が競合", why: "別のタスク（Coupon入力欄の再追加）が同じ入力欄を再追加しようとしているため、2つの仕様が両立しません。担当のsatoが判断をあなた（管理者）に委ねました。", next: "どちらの仕様を採用するか判断してください。判断後に競合が再判定されます。", cta: "判断する", ctaTo: "decision", assignee: "sato", runner: "runner-01（satoのPC・現在対応が必要）", group: "TG-0029", contract: "TC-0088 v2 · 承認 sato 09:12", repo: "demo-shop-web @ main", impact: "checkout.coupon_field · WRITE予約中",
+        criteria: ["旧クーポン入力欄が表示されない", "既存のクーポン適用済みカートの合計が変わらない"], nowLabel: "あなたの判断で停止中",
+        timeline: [tl("action", "10:44", "判断があなたに委ねられました", "sato → akehi", "var(--accent)", 600), tl("review", "10:02", "競合を検出", "Coupon入力欄の再追加と仕様が両立しない"), tl("neutral", "09:41", "監督が再評価", "調査結果をもとに計画を見直し"), tl("neutral", "09:40", "調査完了", "クーポン欄の参照 6箇所を特定"), tl("neutral", "09:31", "satoが受領して開始", "runner-01")],
+        rels: [N("waits", "gate", "HG-0021", "あなたの仕様判断"), N("conflict", "conflict", "T-0138", "Coupon入力欄の再追加"), N("runner", "runner", "RN-sato", "satoのrunner-01（対応が必要な状態）"), N("node", "node", "IN-coupon", "checkout.coupon_field")],
+        evidence: [ev("CR-0093", "競合レビュー", "Coupon入力欄の再追加との比較", "判断が必要"), ev("EX-7a02be", "調査結果", "coupon_field の参照範囲", "確認済み"), ev("TC-0088", "契約の承認", "Task Contract v2", "承認済み")],
+        audit: [au("09-17 10:44:02", "sato", "判断を管理者に委ねた", "T-0144"), au("09-17 10:02:17", "system", "競合を検出し判断を要求", "T-0144"), au("09-17 09:12:40", "sato", "Task Contract v2 を承認", "T-0144")],
+        tech: "WAITING · SUPERVISING · Human Gate HG-0021 OPEN · Conflict Review CR-0093 CONFIRMED_CONFLICT · WRITE checkout.coupon_field" },
+      { id: "T-0142", title: "Checkout form: 配送先メモ欄を追加", goal: "任意入力の配送先メモ欄を追加し、注文APIへ送信する。", state: "IN_PROGRESS", stage: "IMPLEMENTING", kind: "running", cat: "running", hState: "実行中", hSub: "akehiの実行環境で実装中", why: "akehiの実行環境（mbp-studio）でAI Workerが実装を進めています。", next: "操作は不要です。実装が終わると自動で検証に進みます。", cta: "", ctaTo: "", assignee: "akehi", runner: "mbp-studio", group: "TG-0031", contract: "TC-0090 v1 · 承認 akehi 10:05", repo: "demo-shop-web @ main", impact: "checkout.shipping_note_field · WRITE予約中",
+        criteria: ["配送先メモ欄が任意入力として表示される", "注文APIへ shipping_note が送信される"], nowLabel: "実装中",
+        timeline: [tl("running", "10:20", "実装を開始", "mbp-studio", "var(--exec)", 600), tl("neutral", "10:20", "akehiが受領", ""), tl("neutral", "10:18", "監督が計画", "調査は不要と判断")],
+        rels: [N("runner", "runner", "RN-akehi", "akehiのmbp-studio（稼働中）"), N("node", "node", "IN-shipnote-web", "checkout.shipping_note_field")],
+        evidence: [ev("TC-0090", "契約の承認", "Task Contract v1", "承認済み"), ev("PI-0142", "影響範囲の計画", "3箇所を変更予定", "計画済み")],
+        audit: [au("09-17 10:20:05", "akehi", "受領して実行を開始", "T-0142"), au("09-17 10:05:50", "akehi", "Task Contract v1 を承認", "T-0142")],
+        tech: "IN_PROGRESS · IMPLEMENTING · Execution EX-9f3a21 · Lease 4s · Runner mbp-studio AVAILABLE" },
+      { id: "T-0139", title: "Order API: shipping_note fieldを追加", goal: "注文APIが shipping_note を受理・保存し、既存クライアントと互換性を保つ。", state: "WAITING", stage: "INTEGRATING", kind: "waiting", cat: "others", hState: "linの確認待ち", hSub: "統合結果の確認が必要", why: "検証は合格しましたが、リモートに取り込まれたCommitが変わったため、どのCommitを統合済みとするかをlinが確認する必要があります。linの実行環境は現在接続されていません。", next: "linが統合内容を確認します。あなたの操作は不要です。", cta: "", ctaTo: "", assignee: "lin", runner: "—（接続なし）", group: "TG-0031", contract: "TC-0087 v1 · 承認 akehi 09:02", repo: "demo-shop-api @ main", impact: "order.shipping_note · WRITE予約中",
+        criteria: ["POST /orders が shipping_note を受理し保存する", "既存クライアントの互換性を維持する"], nowLabel: "統合の確認待ち",
+        timeline: [tl("waiting", "10:38", "統合結果の確認をlinに依頼", "Commitが変化したため自動確定できない", "var(--text)", 600), tl("done", "10:36", "検証に合格", ""), tl("offline", "10:31", "linの実行環境が切断", "タスクは保持"), tl("neutral", "09:50", "linが受領して開始", "")],
+        rels: [N("waited", "dep", "T-0140", "Order confirmation email template"), N("runner", "runner", "RN-lin", "linの実行環境（接続なし）"), N("repo", "repo", "RP-api", "demo-shop-api"), N("node", "node", "IN-shipnote-api", "order.shipping_note")],
+        evidence: [ev("VR-0139", "検証", "Verifier / Evaluator", "合格"), ev("PR #214", "Pull Request", "Draft · demo-shop-api", "未マージ")],
+        audit: [au("09-17 10:38:11", "system", "統合確認を lin に要求", "T-0139"), au("09-17 10:31:00", "system", "Runner lin OFFLINE · タスクを保持", "T-0139"), au("09-17 09:02:30", "akehi", "Task Contract v1 を承認", "T-0139")],
+        tech: "WAITING · INTEGRATING · Integration Confirmation → lin · Runner OFFLINE (last seen 10:40:12) · Draft PR #214" },
+      { id: "T-0140", title: "Order confirmation email template", goal: "注文確認メールに配送先メモを表示する。", state: "WAITING", stage: "SUPERVISING", kind: "waiting", cat: "auto", hState: "Order APIの完了待ち", hSub: "前提となるタスクが終わると自動で再開", why: "注文確認メールへの反映は、shipping_note の追加（Order API）が終わってから作業できます。", next: "前提タスクが完了すると自動で再開します。操作は不要です。", cta: "", ctaTo: "", assignee: "lin", runner: "—", group: "TG-0031", contract: "TC-0087 v1 · 承認 akehi 09:02", repo: "demo-shop-web @ main", impact: "email.order_confirmation · 未予約",
+        criteria: ["注文確認メールに配送先メモが含まれる"], nowLabel: "前提タスクの完了待ち",
+        timeline: [tl("waiting", "10:31", "前提タスクの完了待ちで待機", "自動で再開", "var(--text)", 600), tl("neutral", "09:02", "計画に依存関係を登録", "")],
+        rels: [N("waits", "dep", "T-0139", "Order API: shipping_note fieldを追加"), N("runner", "runner", "RN-lin", "linの実行環境（接続なし）")],
+        evidence: [ev("TG-0031", "計画", "Task Group の依存関係", "登録済み")],
+        audit: [au("09-17 09:02:30", "akehi", "Task Contract v1 を承認 · 依存を登録", "T-0140")],
+        tech: "WAITING · SUPERVISING · Dependency on T-0139 · system-managed" },
+      { id: "T-0138", title: "Coupon入力欄の再追加", goal: "Checkout formにクーポン入力欄を再度追加する。", state: "READY", stage: "—", kind: "action", cat: "action", hState: "あなたの判断待ち（開始できない）", hSub: "旧クーポン欄の削除と仕様が競合", why: "「旧クーポン欄を削除」と同じ入力欄について仕様が競合しています。あなたの判断が済むまで開始できません。", next: "判断の結果により、このタスクは制限が解除されるか、依頼者が再計画します。", cta: "判断する", ctaTo: "decision", assignee: "sato", runner: "runner-01（satoのPC・現在対応が必要）", group: "TG-0029", contract: "TC-0086 v1 · 承認 sato 08:50", repo: "demo-shop-web @ main", impact: "checkout.coupon_field · 予約なし",
+        criteria: ["Checkout formにクーポン入力欄が表示される"], nowLabel: "開始待ち（競合の判断待ち）",
+        timeline: [tl("review", "10:02", "競合のため開始を保留", "旧クーポン欄の削除と仕様が両立しない", "var(--text)", 600), tl("ready", "08:50", "待ち行列に追加", "1番目")],
+        rels: [N("waits", "gate", "HG-0021", "あなたの仕様判断"), N("conflict", "conflict", "T-0144", "Checkout formから旧クーポン欄を削除"), N("node", "node", "IN-coupon", "checkout.coupon_field")],
+        evidence: [ev("CR-0093", "競合レビュー", "旧クーポン欄の削除との比較", "判断が必要")],
+        audit: [au("09-17 10:02:17", "system", "競合により受領を停止", "T-0138"), au("09-17 08:50:12", "sato", "Task Contract v1 を承認", "T-0138")],
+        tech: "READY · Queue #1 · claim disabled (CONFIRMED_CONFLICT with T-0144) · gate-dependent HG-0021" },
+      { id: "T-0145", title: "Explore: Prisma schemaのshipping関連依存", goal: "shipping関連のPrisma schema依存を調査し一覧化する（変更なし）。", state: "READY", stage: "—", kind: "ready", cat: "ready", hState: "開始待ち", hSub: "linが受領すると開始", why: "調査のみのタスクです。担当のlinが自分の実行環境から受領すると開始します。", next: "linの受領を待ちます。操作は不要です。", cta: "", ctaTo: "", assignee: "lin", runner: "—", group: "TG-0031", contract: "TC-0091 v1 · 承認 akehi 10:10", repo: "demo-shop-api @ main", impact: "prisma.schema · 読み取りのみ",
+        criteria: [], nowLabel: "開始待ち", timeline: [tl("ready", "10:12", "待ち行列に追加", "2番目")],
+        rels: [N("runner", "runner", "RN-lin", "linの実行環境（接続なし）"), N("repo", "repo", "RP-api", "demo-shop-api")],
+        evidence: [ev("TC-0091", "契約の承認", "Task Contract v1", "承認済み")], audit: [au("09-17 10:10:44", "akehi", "Task Contract v1 を承認", "T-0145")],
+        tech: "READY · Queue #2 · Explore (read-only) · explicit assignee lin" },
+      { id: "T-0131", title: "Cart合計の丸め誤差修正", goal: "Cart合計の丸め処理を小数第2位で統一する。", state: "CANCELING", stage: "Cancel Review", kind: "review", cat: "others", hState: "satoの確認待ち（キャンセル中）", hSub: "変更を残すか破棄するかの選択", why: "キャンセル時にpushの結果を確認できず、リモートとの差異が残っています。担当のsatoが変更を残すか破棄するかを選ぶ必要があります。", next: "satoが「変更を残す」または「破棄する」を選びます。あなたの操作は不要です。", cta: "", ctaTo: "", assignee: "sato", runner: "runner-01", group: "—", contract: "TC-0079 v1 · 承認 sato 08:20", repo: "demo-shop-web @ main", impact: "cart.total · 保持中",
+        criteria: ["Cart合計が小数第2位で四捨五入される"], nowLabel: "キャンセルの確認待ち",
+        timeline: [tl("critical", "10:42", "実行環境の後片付けに失敗", "runner-01 · 4回試行", "var(--crit)", 600), tl("review", "10:41", "キャンセルを要求 · 確認待ち", "pushの結果が未確認", "var(--text)", 600), tl("neutral", "09:05", "satoが受領して開始", "")],
+        rels: [N("waits", "review", "RN-sato", "satoの選択（変更を残す / 破棄する）"), N("runner", "runner", "RN-sato", "satoのrunner-01（後片付け失敗）"), N("node", "node", "IN-cart", "cart.total")],
+        evidence: [ev("VS-0131", "検証スナップショット", "リモートとの比較", "差異あり", false), ev("GO-3f81", "Git操作", "push", "結果未確認", false)],
+        audit: [au("09-17 10:42:07", "runner-01", "後片付けに失敗（4回目）", "T-0131"), au("09-17 10:41:30", "sato", "キャンセルを要求", "T-0131")],
+        tech: "CANCELING · Cancel Review → sato · Execution EX-6d20aa invalidated · push result unknown · Runner PAUSED CANCEL_CLEANUP_FAILED" },
+      { id: "T-0127", title: "Product list pagination", goal: "商品一覧を20件単位でページングする。", state: "DONE", stage: "DONE", kind: "done", cat: "done", hState: "完了", hSub: "main に統合済み", why: "main に統合され、コード地図にも反映されています。", next: "—", cta: "", ctaTo: "", assignee: "akehi", runner: "mbp-studio", group: "—", contract: "TC-0075 v1 · 承認 akehi 08:00", repo: "demo-shop-web @ main", impact: "products.list · 反映済み",
+        criteria: ["商品一覧が20件単位でページングされる"], nowLabel: "完了", timeline: [tl("done", "09:58", "完了", "main に統合", "var(--text)", 600), tl("neutral", "09:55", "統合", "PR merge")],
+        rels: [N("repo", "repo", "RP-web", "demo-shop-web")],
+        evidence: [ev("IE-0127", "統合の証跡", "main @ 8e1f0c2", "確認済み"), ev("MC-0042", "コード地図の更新", "→ Baseline v42", "反映済み")],
+        audit: [au("09-17 09:58:20", "system", "統合を確認し完了", "T-0127"), au("09-17 08:30:00", "akehi", "受領", "T-0127")],
+        tech: "DONE · Integration Evidence IE-0127 · main @ 8e1f0c2 · Map Change Set MC-0042 → Baseline v42" },
+    ];
+    // Post-decision state (prototype): the gate is resolved; T-0144 / T-0138 move out of "あなたの判断待ち".
+    if (resolved) {
+      const a = raw.find(t => t.id === "T-0144"), b = raw.find(t => t.id === "T-0138");
+      const win = outcome === "A" ? a : outcome === "B" ? b : null, lose = outcome === "A" ? b : outcome === "B" ? a : null;
+      [a, b].forEach(t => { t.kind = "waiting"; t.cta = ""; t.ctaTo = ""; t.rels = t.rels.filter(r => r.grp !== "waits"); });
+      if (win) { win.cat = "others"; win.hState = "satoのRunner復旧待ち"; win.hSub = "競合による制限は解除済み"; win.why = "仕様として採用され、競合による制限は解除されました。担当のsatoの実行環境が現在対応が必要な状態のため、再開は復旧後になります。"; win.next = "satoがrunner-01を復旧すると受領・再開できます。あなたの操作は不要です。"; win.nowLabel = "Runner復旧待ち"; win.rels.unshift(N("waits", "runner", "RN-sato", "satoのrunner-01の復旧")); }
+      if (lose) { lose.cat = "others"; lose.hState = "satoの再計画待ち"; lose.hSub = "採用されなかったため依頼者が再計画"; lose.why = "もう一方の仕様が採用されたため、このタスクは採用されませんでした。依頼者のsatoが取り下げるか、内容を変更して再計画します。"; lose.next = "satoが取り下げまたは再計画を選びます。あなたの操作は不要です。"; lose.nowLabel = "依頼者の再計画待ち"; lose.rels.unshift(N("waits", "review", "RN-sato", "satoの選択（取り下げ / 再計画）")); }
+      if (!win) { [a, b].forEach(t => { t.cat = "others"; t.hState = outcome === "return" ? "satoの再検討待ち" : "別の管理者の判断待ち"; t.hSub = outcome === "return" ? "両方の仕様を依頼者へ差し戻し" : "判断を委ねました"; t.why = outcome === "return" ? "両方の仕様を再検討するため依頼者へ差し戻しました。" : "判断を別の管理者に委ねました。"; t.next = "あなたの操作は不要です。"; }); }
+    }
+    if (SC.allOffline) { const t = raw.find(t => t.id === "T-0142"); t.kind = "waiting"; t.cat = "others"; t.hState = "akehiのRunner再接続待ち"; t.hSub = "実行中の作業は保持"; t.why = "akehiの実行環境が切断されたため一時停止しています。作業内容は保持されています。"; t.next = "akehiが再接続すると自動で再開します。"; }
+    const rawTasks = SC.noTasks ? [] : raw;
+
+    const objs = {};
+    const typeColor = { gate: "var(--accent)", conflict: "var(--conflict)", dep: "var(--dep)", runner: "var(--exec)", repo: "var(--repo)", node: "var(--repo)", task: "var(--text-2)", review: "var(--text)" };
+    const typeLabel = { gate: "判断", conflict: "競合", dep: "依存", runner: "実行環境", repo: "リポジトリ", node: "変更箇所", task: "タスク" };
+    const sym = { conflict: "×", dep: "↓", gate: "◎", review: "◻", runner: "▸", repo: "▪", node: "◇", task: "·" };
+    const GL = { waits: "このタスクが待っているもの", waited: "このタスクを待っているタスク", conflict: "競合しているタスク", runner: "実行環境", repo: "リポジトリ", node: "変更する箇所", tasks: "関係するタスク" };
+    const buildGroups = rels => Object.keys(GL).map(g => ({ label: GL[g], nodes: rels.filter(r => r.grp === g).map(r => ({ ...r, go: r.target ? select(r.target) : undefined, cursor: r.target ? "pointer" : "default", deco: r.target ? "underline" : "none", sym: sym[r.type] || "·", symColor: typeColor[r.type] || "var(--text-2)" })) })).filter(g => g.nodes.length);
+
+    const tasks = rawTasks.map(t => { const o = { ...t, type: "task", typeLabel: "タスク", domainColor: t.kind === "action" ? "var(--accent)" : "var(--text-2)", m: M(t.kind), hColor: HC[t.kind], hWeight: t.kind === "action" ? 600 : 500, select: select(t.id), open: openDetail(t.id), goDetail: openDetail(t.id), hasDetail: true, ...selProps(t.id), hasWhy: true, hasCta: !!t.cta, ctaGo: t.ctaTo ? go(t.ctaTo) : undefined, titleColor: t.kind === "done" || t.kind === "ready" ? "var(--text-2)" : "var(--text)", relGroups: buildGroups(t.rels), criteriaRows: t.criteria.length ? t.criteria.map(text => ({ text, color: "var(--text)" })) : [{ text: "完了条件は未登録です", color: "var(--text-2)" }], timeline: t.timeline.map((a, i, arr) => ({ ...a, line: i === arr.length - 1 ? "transparent" : "var(--line-strong)" })) }; objs[t.id] = o; return o; });
+    const byId = Object.fromEntries(raw.map(t => [t.id.replace("-", ""), objs[t.id] || { ...t, m: M(t.kind), hColor: HC[t.kind], select: () => {}, bg: "transparent", edge: "transparent", titleColor: "var(--text)" }]));
+
+    const obj = (id, o) => { objs[id] = { id, domainColor: typeColor[o.type], typeLabel: typeLabel[o.type], hasDetail: !!o.detailId, goDetail: o.detailId ? openDetail(o.detailId) : undefined, select: select(id), ...selProps(id), hasWhy: !!o.why, hasCta: !!o.cta, ctaGo: o.ctaTo ? go(o.ctaTo) : undefined, hColor: HC[o.kind] || "var(--text)", ...o, m: M(o.kind), relGroups: buildGroups(o.rels || []) }; return objs[id]; };
+    obj("HG-0021", { type: "gate", kind: resolved ? "done" : "action", title: "仕様の採用を判断する", hState: resolved ? "解決済み" : "あなたの判断待ち", why: resolved ? "判断が確定し、競合の再判定が行われました。" : "2つのタスクの完了条件が同じクーポン入力欄について両立しません。satoから管理者へ委ねられました（10:44）。", next: resolved ? "—" : "どちらの仕様を採用するか選びます。", cta: resolved ? "" : "判断する", ctaTo: "decision", detailId: "T-0144", rels: [N("tasks", "task", "T-0144", "Checkout formから旧クーポン欄を削除（候補 A）"), N("tasks", "task", "T-0138", "Coupon入力欄の再追加（候補 B）"), N("conflict", "conflict", "CR-0093", "競合の記録")], tech: "Human Gate HG-0021 · " + (resolved ? "RESOLVED" : "OPEN") + " · type: specification decision · escalated sato → akehi 10:44" });
+    obj("CR-0093", { type: "conflict", kind: resolved ? "done" : "review", title: "旧クーポン欄の削除 × Coupon入力欄の再追加", hState: resolved ? "再判定済み" : "判断待ち（自動では解決できない）", why: "同じ箇所（checkout.coupon_field）に対する2つの変更の完了条件が矛盾しています。", next: resolved ? "—" : "あなたの判断の結果で再判定されます。", cta: resolved ? "" : "判断する", ctaTo: "decision", detailId: "T-0144", rels: [N("tasks", "task", "T-0144", "Checkout formから旧クーポン欄を削除"), N("tasks", "task", "T-0138", "Coupon入力欄の再追加"), N("node", "node", "IN-coupon", "checkout.coupon_field")], tech: "Conflict Review CR-0093 · " + (resolved ? "RE-EVALUATED" : "CONFIRMED_CONFLICT · NEEDS_HUMAN_DECISION") + " · shared impact node checkout.coupon_field" });
+    obj("DP-0139", { type: "dep", kind: "waiting", title: "Order API が終わるまで email template は待つ", hState: "依存関係（自動で解消）", why: "注文確認メールは shipping_note の追加を前提としています。", next: "Order API が完了すると email template は自動で再開します。", detailId: "T-0140", rels: [N("tasks", "task", "T-0139", "Order API: shipping_note fieldを追加（先）"), N("tasks", "task", "T-0140", "Order confirmation email template（後）")], tech: "Dependency · TG-0031 · T-0139 → T-0140 · system-managed re-evaluation on DONE" });
+    obj("RN-akehi", { type: "runner", kind: SC.allOffline ? "offline" : "done", title: "akehi › mbp-studio", hState: SC.allOffline ? "接続なし" : "稼働中", why: "", next: "操作は不要です。", rels: [N("tasks", "task", "T-0142", "配送先メモ欄を追加")], tech: SC.allOffline ? "Runner OFFLINE · last seen 10:43" : "Runner AVAILABLE · heartbeat 4s · adapter Codex CLI · slots 1/1 · Execution EX-9f3a21" });
+    obj("RN-sato", { type: "runner", kind: SC.allOffline ? "offline" : "critical", title: "sato › runner-01", hState: SC.allOffline ? "接続なし" : "対応が必要（sato）", why: "タスクのキャンセル後、実行環境の後片付けに4回失敗しました。新しいタスクの受領は止まっています。", next: "satoが「再試行」するか、復旧手順に沿って手動で片付けます。あなたは閲覧のみです。", rels: [N("tasks", "task", "T-0131", "Cart合計の丸め誤差修正（キャンセル中）"), N("tasks", "task", "T-0144", "旧クーポン欄を削除（作業を保持中）")], tech: "Runner PAUSED · CANCEL_CLEANUP_FAILED · stage: process group termination check · attempt 4/4 · last 10:42:07" });
+    obj("RN-lin", { type: "runner", kind: "offline", title: "lin › （接続なし）", hState: "接続なし", why: "10:40以降、linの実行環境から応答がありません。担当タスクはそのまま保持されます。", next: "linが再接続すると保持中のタスクを再開できます。あなたの操作は不要です。", rels: [N("tasks", "task", "T-0139", "Order API（確認待ち・保持）"), N("tasks", "task", "T-0140", "email template（保持）"), N("tasks", "task", "T-0145", "Explore（受領可能）")], tech: "Runner OFFLINE · last seen 10:40:12 · claims and reservations kept" });
+    obj("RP-web", { type: "repo", kind: SC.repoInit ? "loading" : "done", title: "demo-shop-web", hState: SC.repoInit ? "コード地図を作成中" : "最新", why: "", next: "—", rels: [N("tasks", "task", "T-0127", "Product list pagination（統合済み）")], tech: SC.repoInit ? "Baseline Map INITIALIZING" : "main @ 8e1f0c2 · Baseline Map v42 CURRENT" });
+    obj("RP-api", { type: "repo", kind: SC.repoInit ? "loading" : "warn", title: "demo-shop-api", hState: SC.repoInit ? "コード地図を作成中" : "コード地図の更新が必要", why: "リモートのmainが進み、競合判定の基準（コード地図）が古くなっています。", next: "Order API の統合が終わると自動で更新されます。操作は不要です。", rels: [N("tasks", "task", "T-0139", "Order API: shipping_note fieldを追加"), N("tasks", "task", "T-0145", "Explore（調査）")], tech: SC.repoInit ? "Baseline Map INITIALIZING" : "main @ 2fc31a9 · remote 5b0e77d (+2) · Baseline Map v18 UPDATE REQUIRED → v19 pending" });
+    obj("IN-coupon", { type: "node", kind: "review", title: "checkout.coupon_field", hState: resolved ? "再判定済み" : "2つのタスクが競合", why: "旧クーポン欄の削除が変更を予約中。Coupon入力欄の再追加も同じ箇所を変更しようとしています。", next: resolved ? "—" : "あなたの判断で解消されます。", rels: [N("tasks", "task", "T-0144", "予約を保持"), N("tasks", "task", "T-0138", "開始できない"), N("conflict", "conflict", "CR-0093", "競合の記録")], tech: "Impact node · demo-shop-web · WRITE reserved by T-0144" });
+    obj("IN-shipnote-api", { type: "node", kind: "waiting", title: "order.shipping_note", hState: "Order API が変更を予約中", why: "", next: "統合で解放されます。", rels: [N("tasks", "task", "T-0139", "予約を保持"), N("waited", "dep", "DP-0139", "email template が完了を待っている")], tech: "Impact node · demo-shop-api · WRITE reserved by T-0139" });
+    obj("IN-shipnote-web", { type: "node", kind: "running", title: "checkout.shipping_note_field", hState: "変更中", why: "", next: "—", rels: [N("tasks", "task", "T-0142", "実行中")], tech: "Impact node · demo-shop-web · WRITE reserved by T-0142" });
+    obj("IN-cart", { type: "node", kind: "review", title: "cart.total", hState: "キャンセル確認中のため保持", why: "", next: "satoの選択で解放または再開されます。", rels: [N("tasks", "task", "T-0131", "キャンセル中")], tech: "Impact node · demo-shop-web · WRITE held by T-0131 during Cancel Review" });
+
+    const sel = drawerId ? objs[drawerId] : null;
+    const dtTask = (objs[detailId] && objs[detailId].type === "task") ? objs[detailId] : tasks[0];
+    const dt = dtTask || { id: "—", title: "タスクがありません", goal: "", hasCta: false, m: M("neutral"), hColor: "var(--text-2)", hState: "—", why: "—", next: "—", criteriaRows: [], assignee: "—", runner: "—", sections: [], timeline: [], nowLabel: "", type: "none" };
+
+    // Detail sections
+    const chev = k => open[k] ? "▾" : "▸";
+    const row = (k, v, s, opts = {}) => ({ k, v, s: s || "", sColor: opts.sColor || "var(--text-2)", font: opts.mono ? "var(--mono)" : "var(--font)", color: opts.color || "var(--text)", go: opts.target ? select(opts.target) : undefined, cursor: opts.target ? "pointer" : "default", deco: opts.target ? "underline" : "none" });
+    if (dt.type === "task") {
+      const relRows = dt.relGroups.flatMap(g => g.nodes.map(n => row(g.label, n.label, n.id, { target: n.target })));
+      dt.sections = [
+        { key: "timeline", title: "経過", sub: dt.timeline.length + "件の出来事", isTimeline: true, isRows: false },
+        { key: "rel", title: "関係するタスク・環境", sub: relRows.length + "件", isRows: true, rows: relRows },
+        { key: "evidence", title: "証跡（Evidence）", sub: dt.evidence.length + "件", isRows: true, rows: dt.evidence.map(e => row(e.type, e.label, "結果: " + e.result, { sColor: e.ok ? "var(--text-2)" : "var(--warn)" })) },
+        { key: "audit", title: "操作記録（Audit）", sub: dt.audit.length + "件", isRows: true, rows: dt.audit.map(a => row(a.time, a.who + " — " + a.what, "")) },
+        { key: "tech", title: "技術情報", sub: "状態・工程・契約・リポジトリ", isRows: true, rows: [row("状態 / 工程", dt.state + " · " + dt.stage, "", { mono: true }), row("Task ID", dt.id, "", { mono: true }), row("Task Contract", dt.contract, ""), row("Task Group", dt.group, "", { mono: true }), row("リポジトリ", dt.repo, "", { mono: true }), row("変更箇所", dt.impact, "", { mono: true }), row("内部状態", dt.tech, "", { mono: true })] },
+      ].map(s => ({ ...s, open: !!open[s.key], chev: chev(s.key), toggle: toggle(s.key) }));
+    }
+
+    // Counts (exclusive categories)
+    const byCat = c => tasks.filter(t => t.cat === c);
+    const catItems = c => byCat(c).map(t => t.title.replace(/^Checkout form: |^Order API: |^Explore: /, "") + "（" + t.assignee + "）").join(" · ");
+    const actionCount = resolved || SC.noTasks ? 0 : 1;
+    const workRows = [["running", "running", "var(--exec)"], ["others", "waiting", "var(--text)"], ["auto", "waiting", "var(--text-2)"], ["ready", "ready", "var(--text-2)"]].map(([c, mk, col]) => ({ c, n: String(byCat(c).length), label: CAT[c], m: M(mk), numColor: col, items: catItems(c) || "—" })).filter(w => w.n !== "0").map(w => ({ ...w, go: () => this.setState({ screen: "tasks", filter: w.c, drawerId: null }) }));
+    const sysRows = [];
+    if (SC.allOffline) sysRows.push({ m: M("warn"), label: "実行環境: 利用可能なものがありません", sub: "全メンバーのRunnerが切断 · 実行中の作業は保持", go: go("runners") });
+    else sysRows.push({ m: M("critical"), label: "実行環境: 1件、担当者の対応が必要", sub: "runner-01（sato）· キャンセル後の後片付けに失敗", go: go("runners") });
+    if (SC.repoInit) sysRows.push({ m: M("loading"), label: "リポジトリ: コード地図を作成中", sub: "競合判定は初期化が終わると有効になります", go: go("repos") });
+    else sysRows.push({ m: M("warn"), label: "リポジトリ: 1件、コード地図の自動更新待ち", sub: "demo-shop-api · Order API の統合後に自動更新", go: go("repos") });
+    const sysFooter = "その他に、あなたの対応が必要な問題はありません。";
+
+    // Tasks
+    const FILTERS = [["all", "すべて"], ["action", CAT.action], ["running", CAT.running], ["others", CAT.others], ["auto", CAT.auto], ["ready", CAT.ready], ["done", CAT.done]];
+    const filters = FILTERS.map(([id, label]) => ({ id, label, tip: id === "action" ? "1件の判断が2つのタスクに影響しています" : "", n: String(id === "all" ? tasks.length : byCat(id).length), go: () => this.setState({ filter: id }), border: id === filter ? "var(--text)" : "var(--line-strong)", bg: id === filter ? "var(--text)" : "transparent", color: id === filter ? "#fff" : "var(--text)", weight: id === filter ? 600 : 400 }));
+    const taskRows = filter === "all" ? tasks : byCat(filter);
+
+    // Decision
+    const optDefs = [
+      { letter: "A", col: "1", title: "旧クーポン欄を削除する", short: "削除案", otherShort: "再追加案", taskId: "T-0144", taskTitle: "Checkout formから旧クーポン欄を削除", requester: "sato", other: "T-0138", otherTitle: "Coupon入力欄の再追加",
+        effects: ["削除案を採用します", "再追加案は採用されず、satoが取り下げか再計画を選びます", "クーポン欄は削除の方向で進みます"], warn: "再開にはsatoの実行環境の復旧が必要です" },
+      { letter: "B", col: "3", title: "クーポン入力欄を再追加する", short: "再追加案", otherShort: "削除案", taskId: "T-0138", taskTitle: "Coupon入力欄の再追加", requester: "sato", other: "T-0144", otherTitle: "旧クーポン欄を削除",
+        effects: ["再追加案を採用します", "削除案は採用されず、satoが取り下げか再計画を選びます", "クーポン欄は維持・再追加の方向で進みます"], warn: "開始にはsatoの実行環境の復旧が必要です" },
+    ];
+    const mode = decision.mode;
+    const options = optDefs.map(o => ({ ...o, choose: () => this.setState(s => ({ decision: { ...s.decision, mode: o.letter, error: false } })), border: mode === o.letter ? "var(--accent)" : "var(--line-strong)", bg: mode === o.letter ? "var(--accent-soft)" : "transparent", btnBg: mode === o.letter ? "var(--accent)" : "transparent", btnColor: mode === o.letter ? "#fff" : "var(--accent)", btnLabel: mode === o.letter ? "選択中" : "この仕様を採用" }));
+    const chosenOpt = optDefs.find(o => o.letter === mode);
+    const choiceTitle = chosenOpt ? chosenOpt.letter + " · " + chosenOpt.title : mode === "return" ? "両方を再検討するため依頼者へ差し戻す" : mode === "delegate" ? "別の管理者に判断を委ねる" : "";
+    const choiceDesc = chosenOpt ? chosenOpt.short + "で確定します。" + chosenOpt.otherShort + "はsatoへ戻ります。" : mode === "return" ? "両方の案をsatoへ差し戻します。競合の制限はそのまま残ります。" : mode === "delegate" ? "判断を別の管理者へ委ねます。あなたの対応一覧からは外れます。" : "";
+    const busy = decision.phase === "processing";
+    const confirmDecision = () => {
+      if (busy || !mode) return;
+      this.setState(s => ({ decision: { ...s.decision, phase: "processing", error: false } }));
+      clearTimeout(this._t);
+      this._t = setTimeout(() => {
+        if (this.state.scenario === "decisionFail") this.setState(s => ({ decision: { ...s.decision, phase: "choose", error: true } }));
+        else this.setState(s => ({ decision: { ...s.decision, phase: "done", outcome: s.decision.mode } }));
+      }, 1100);
+    };
+    const doneTitle = chosenOpt ? "仕様を確定しました" : mode === "return" ? "依頼者へ差し戻しました" : "判断を委ねました";
+    const doneDesc = chosenOpt ? chosenOpt.short + "を採用しました。あなたの対応は残っていません。" : mode === "return" ? "両方の案をsatoへ差し戻しました。" : "判断を別の管理者に委ねました。";
+    const doneRows = chosenOpt ? [
+      { k: chosenOpt.short, id: chosenOpt.taskId, v: "競合による制限を解除", color: "var(--ok)" }, { k: chosenOpt.otherShort, id: chosenOpt.other, v: "satoの再計画待ち", color: "var(--text)" }, { k: "satoの実行環境", id: "runner-01", v: "復旧待ち", color: "var(--text)" }, { k: "判断 / 競合の記録", id: "HG-0021 · CR-0093", v: "解決済み", color: "var(--text-2)" },
+    ] : [{ k: "仕様の判断", id: "HG-0021", v: mode === "return" ? "差し戻し済み" : "委任済み", color: "var(--ok)" }, { k: "削除案 / 再追加案", id: "T-0144 · T-0138", v: "制限は継続", color: "var(--text)" }];
+    const decisionDetails = [
+      { key: "dEvidence", title: "根拠となる記録", sub: "競合レビュー · 調査結果 · 契約", rows: [row("競合レビュー · CR-0093", "旧クーポン欄の削除 × Coupon入力欄の再追加", "結果: 判断が必要"), row("調査結果 · EX-7a02be", "coupon_field の参照 6箇所", "結果: 確認済み"), row("契約 · TC-0088 v2", "旧クーポン欄を削除（承認 sato 09:12）", "結果: 承認済み"), row("契約 · TC-0086 v1", "Coupon入力欄の再追加（承認 sato 08:50）", "結果: 承認済み")] },
+      { key: "dTech", title: "技術情報", sub: "Human Gate · Conflict Review · Reservation", rows: [row("Human Gate", "HG-0021 · OPEN · escalated sato → akehi 10:44", "", { mono: true }), row("Conflict Review", "CR-0093 · CONFIRMED_CONFLICT · NEEDS_HUMAN_DECISION", "", { mono: true }), row("Impact node", "checkout.coupon_field · WRITE reserved by T-0144", "", { mono: true }), row("Baseline", "demo-shop-web main @ 8e1f0c2 · Map v42", "", { mono: true })] },
+    ].map(d => ({ ...d, open: !!open[d.key], chev: chev(d.key), toggle: toggle(d.key) }));
+
+    // Runners / Repos
+    const techToggle = key => ({ techOpen: !!open[key], techChev: chev(key), techVerb: open[key] ? "隠す" : "表示", toggleTech: toggle(key) });
+    const runnerCards = [
+      { key: "rn1", owner: "akehi", name: "mbp-studio", kind: SC.allOffline ? "offline" : "done", hState: SC.allOffline ? "接続なし — 操作は不要" : "稼働中", desc: SC.allOffline ? "10:43以降、応答がありません。実行中だった作業は保持されます。" : "タスクを実行できる状態です。", tasks: SC.allOffline ? "保持: 配送先メモ欄を追加（T-0142）" : "実行中: 配送先メモ欄を追加（T-0142）", tech: SC.allOffline ? "OFFLINE · last seen 10:43:10" : "AVAILABLE · heartbeat 4s · adapter Codex CLI · slots 1/1 · Execution EX-9f3a21", hasActions: false },
+      { key: "rn2", owner: "sato", name: "runner-01", kind: SC.allOffline ? "offline" : "critical", hState: SC.allOffline ? "接続なし — 操作は不要" : "対応が必要（satoのみ操作できます）", desc: SC.allOffline ? "応答がありません。後片付けの失敗は再接続後に再試行が必要です。" : "タスクのキャンセル後、実行環境の後片付けに4回失敗しました。新しいタスクの受領は止まっていますが、進行中の作業は保持されています。", tasks: "影響: Cart合計の修正（T-0131 キャンセル中） · 旧クーポン欄を削除（T-0144 保持）", tech: "PAUSED · CANCEL_CLEANUP_FAILED · stage: process group termination check · attempt 4/4 · 10:42:07", hasActions: !SC.allOffline, steps: [{ n: "1", text: "runner-01 を起動しているターミナルで、残っているWorkerプロセスが終了しているか確認する" }, { n: "2", text: "作業フォルダ（worktree）が残っていれば Runner の案内に従って削除する" }, { n: "3", text: "Runner 画面で「再試行」を押す。成功すると自動で受領を再開する" }] },
+      { key: "rn3", owner: "lin", name: "（接続なし）", kind: "offline", hState: "接続なし — 操作は不要", desc: "10:40以降、応答がありません。担当タスクはそのまま保持され、他の実行環境には移りません。", tasks: "保持: Order API（T-0139） · email template（T-0140） · 受領可能: Explore（T-0145）", tech: "OFFLINE · last seen 10:40:12", hasActions: false },
+    ].map(r => ({ ...r, m: M(r.kind), hColor: HC[r.kind], border: r.kind === "critical" ? "var(--crit)" : "var(--line)", steps: r.steps || [], stepsOpen: !!open[r.key + "steps"], showSteps: toggle(r.key + "steps"), ...techToggle(r.key + "tech") }));
+    const repoCards = [
+      { key: "rp1", name: "demo-shop-web", kind: SC.repoInit ? "loading" : "done", hState: SC.repoInit ? "コード地図を作成しています" : "最新", desc: SC.repoInit ? "初回の解析中です。競合判定は初期化が完了してから有効になります。" : "競合判定の基準は最新のmainと一致しています。", tasks: "T-0144 · T-0142 · T-0138 · T-0131 · T-0127", tech: SC.repoInit ? "Baseline Map INITIALIZING · analysis started 10:41" : "main @ 8e1f0c2 · Baseline Map v42 CURRENT" },
+      { key: "rp2", name: "demo-shop-api", kind: SC.repoInit ? "loading" : "warn", hState: SC.repoInit ? "コード地図を作成しています" : "コード地図の更新が必要", desc: SC.repoInit ? "初回の解析中です。競合判定は初期化が完了してから有効になります。" : "リモートのmainが進んでいます。競合判定はまだ古い地図に基づいています。Order API の統合が終わると自動で更新されます。あなたの操作は不要です。", tasks: "T-0139 · T-0145", tech: SC.repoInit ? "Baseline Map INITIALIZING" : "main @ 2fc31a9 · remote 5b0e77d (+2) · Baseline Map v18 UPDATE REQUIRED → v19 pending" },
+    ].map(p => ({ ...p, m: M(p.kind), hColor: HC[p.kind], border: p.kind === "warn" ? "var(--warn)" : "var(--line)", ...techToggle(p.key + "tech") }));
+    const impactNodes = [
+      { node: "checkout.coupon_field", rel: resolved ? "再判定済み" : "× 競合", relColor: resolved ? "var(--text-2)" : "var(--conflict)", desc: "旧クーポン欄の削除が予約中 · Coupon入力欄の再追加は開始不可" },
+      { node: "order.shipping_note", rel: "↓ 依存", relColor: "var(--dep)", desc: "Order API が予約中 · email template が完了を待つ" },
+      { node: "checkout.shipping_note_field", rel: "変更中", relColor: "var(--text-2)", desc: "配送先メモ欄を追加 が予約中" },
+      { node: "cart.total", rel: "保持", relColor: "var(--text-2)", desc: "Cart合計の修正 のキャンセル確認中" },
+    ];
+
+    // History
+    const activity = SC.noTasks ? [] : [
+      ...(resolved ? [{ k: "done", time: "10:52", head: chosenOpt ? "仕様を確定" : mode === "return" ? "依頼者へ差し戻し" : "判断を委任", body: "akehi · 競合を再判定", ref: "T-0144", target: "T-0144", color: "var(--text)", weight: 600 }] : []),
+      { k: "action", time: "10:44", head: "仕様の判断があなたに委ねられました", body: "sato → akehi · 旧クーポン欄の削除 × 再追加", ref: "T-0144", target: "T-0144", color: "var(--accent)", weight: 600 },
+      { k: "critical", time: "10:42", head: "実行環境の後片付けに失敗", body: "runner-01（sato）· 4回目", ref: "runner-01", target: null, color: "var(--crit)", weight: 600 },
+      { k: "review", time: "10:41", head: "Cart合計の修正がキャンセルされ、確認待ちに", body: "pushの結果が未確認", ref: "T-0131", target: "T-0131", color: "var(--text)", weight: 500 },
+      { k: "done", time: "10:38", head: "Order APIの検証に合格 → 統合の確認をlinに依頼", body: "Commitが変化したため自動確定できない", ref: "T-0139", target: "T-0139", color: "var(--text)", weight: 500 },
+      { k: "offline", time: "10:31", head: "linの実行環境が切断", body: "担当タスクは保持", ref: "lin", target: null, color: "var(--text)", weight: 400 },
+      { k: "running", time: "10:20", head: "配送先メモ欄の実装を開始", body: "akehi · mbp-studio", ref: "T-0142", target: "T-0142", color: "var(--text)", weight: 400 },
+      { k: "review", time: "10:02", head: "仕様の競合を検出", body: "旧クーポン欄の削除 × 再追加 · 自動では解決できない", ref: "T-0144", target: "T-0144", color: "var(--text)", weight: 500 },
+      { k: "done", time: "09:58", head: "Product list pagination が完了", body: "main に統合 · コード地図を更新", ref: "T-0127", target: "T-0127", color: "var(--text)", weight: 400 },
+    ].map((a, i, arr) => ({ ...a, m: M(a.k), line: i === arr.length - 1 ? "transparent" : "var(--line-strong)", go: a.target ? openDetail(a.target) : go("runners") }));
+    const audit = [...(resolved ? [au("09-17 10:52:10", "akehi", chosenOpt ? "仕様 " + chosenOpt.letter + " を採用（HG-0021）" : mode === "return" ? "依頼者へ差し戻し（HG-0021）" : "判断を委任（HG-0021）", "T-0144")] : []), ...tasks.flatMap(t => t.audit)].sort((a, b) => a.time < b.time ? 1 : -1).map(a => ({ ...a, go: objs[a.ref] ? openDetail(a.ref) : go("runners") }));
+    const histTabs = [["activity", "アクティビティ"], ["audit", "操作記録（Audit）"]].map(([id, label]) => ({ id, label, go: () => this.setState({ histTab: id }), border: id === histTab ? "var(--text)" : "var(--line-strong)", bg: id === histTab ? "var(--surface-2)" : "transparent", weight: id === histTab ? 600 : 400 }));
+
+    // Nav / chrome
+    const navRaw = [["overview", "概要"], ["tasks", "タスク"], ["runners", "実行環境"], ["repos", "リポジトリ"], ["history", "履歴"]];
+    const navActive = { overview: ["overview", "decision"], tasks: ["tasks", "detail"], runners: ["runners"], repos: ["repos"], history: ["history"] };
+    const navItems = navRaw.map(([id, label]) => { const active = navActive[id].includes(screen); return { label, go: go(id), weight: active ? 600 : 400, color: active ? "var(--text)" : "var(--text-2)", bg: active ? "var(--nav-active)" : "transparent", edge: active ? "var(--accent)" : "transparent", hasBadge: id === "overview" && actionCount > 0, badge: String(actionCount) }; });
+    const relActive = screen === "relations";
+    const relNav = { color: relActive ? "var(--text)" : "var(--text-2)", bg: relActive ? "var(--nav-active)" : "transparent", weight: relActive ? 600 : 400, edge: relActive ? "var(--accent)" : "transparent" };
+    const labels = { overview: "概要", tasks: "タスク", decision: "仕様の判断", detail: "タスク詳細 " + dt.id, relations: "タスクの関係", runners: "実行環境", repos: "リポジトリ", history: "履歴" };
+    const SCN = [["normal", "Normal"], ["noActions", "No actions"], ["noTasks", "No tasks"], ["allOffline", "All runners offline"], ["repoInit", "Repo initializing"], ["decisionFail", "Decision failure"], ["partial", "Partial load / error"]];
+    const scenarios = SCN.map(([id, label]) => ({ id, label, go: () => this.setState({ scenario: id, scenarioMenuOpen: false, drawerId: null, decision: { mode: null, phase: "choose", error: false, outcome: null } }), bg: id === scenario ? "#e8e8e8" : "transparent", color: id === scenario ? "#141414" : "#c8c8c8" }));
+    const scenarioLabel = (SCN.find(s => s[0] === scenario) || SCN[0])[1];
+
+    return {
+      scenarios, scenarioLabel, scenarioMenuOpen: this.state.scenarioMenuOpen, toggleScenarioMenu: () => this.setState(s => ({ scenarioMenuOpen: !s.scenarioMenuOpen })), screenLabel: labels[screen], navItems, relNav, goRelations: go("relations"), goOverview: go("overview"), goDecision: go("decision"), goTasksAll: () => this.setState({ screen: "tasks", filter: "all", drawerId: null }),
+      openT0144: openDetail("T-0144"), openT0138: openDetail("T-0138"), retryLoad: () => this.setState({ scenario: "normal" }),
+      isOverview: screen === "overview", isTasks: screen === "tasks", isDecision: screen === "decision", isDetail: screen === "detail", isRelations: screen === "relations", isRunners: screen === "runners", isRepos: screen === "repos", isHistory: screen === "history",
+      grayFilter: gray ? "grayscale(1)" : "none", grayBg: gray ? "#333" : "transparent", grayLabel: gray ? "on" : "off", toggleGray: () => this.setState({ gray: !gray }),
+      actionCount, hasAction: actionCount > 0, noAction: actionCount === 0, totalTasks: tasks.length, hasTasks: tasks.length > 0, noTasks: tasks.length === 0,
+      workRows, sysRows, sysFooter, sysLoading: SC.partial, sysReady: !SC.partial,
+      filters, taskRows, hasFiltered: taskRows.length > 0, noFiltered: taskRows.length === 0,
+      options, hasChoice: !!mode, choiceTitle, choiceDesc, clearChoice: () => this.setState(s => ({ decision: { ...s.decision, mode: null, error: false } })), confirmDecision, confirmLabel: busy ? "確定しています…" : (chosenOpt ? "この仕様で確定する" : "確定する"), dBusy: busy, dBusyOpacity: busy ? 0.6 : 1, dError: decision.error,
+      chooseReturn: () => this.setState(s => ({ decision: { ...s.decision, mode: "return", error: false } })), chooseDelegate: () => this.setState(s => ({ decision: { ...s.decision, mode: "delegate", error: false } })), retBorder: mode === "return" ? "var(--accent)" : "var(--line-strong)", delBorder: mode === "delegate" ? "var(--accent)" : "var(--line-strong)",
+      dPhaseChoose: decision.phase !== "processing" && decision.phase !== "done", dPhaseProcessing: busy, dPhaseDone: decision.phase === "done", processingTitle: chosenOpt ? "「" + chosenOpt.title + "」で確定しています…" : "処理しています…", doneTitle, doneDesc, doneRows, decisionDetails,
+      dt, byId, gate: objs["HG-0021"], conflict: objs["CR-0093"], dep: objs["DP-0139"], standalone: [byId.T0131, byId.T0127], conflictLabel: resolved ? "競合は再判定済み" : "仕様が競合", gateLabel: resolved ? "判断済み" : "あなたの判断",
+      runnerCards, repoCards, impactNodes, showImpact: !SC.repoInit, allOffline: SC.allOffline, runnersError: SC.partial, runnersReady: !SC.partial, reposError: SC.partial, reposReady: !SC.partial,
+      activity, audit, histTabs, histActivity: histTab === "activity", histAudit: histTab === "audit",
+      drawerOpen: !!sel, sel: sel || objs["HG-0021"], closeDrawer: () => this.setState({ drawerId: null }),
+    };
+  }
+}
+</script>
+</body>
+</html>
