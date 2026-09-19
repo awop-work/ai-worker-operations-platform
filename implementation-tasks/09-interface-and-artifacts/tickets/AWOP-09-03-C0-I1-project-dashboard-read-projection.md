@@ -1,6 +1,6 @@
 # AWOP-09-03-C0-I1: Project Dashboard Read Projection API
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日（C0の既存Web実装と重複計上しない）
 - 種別：C0 Integration Follow-up
@@ -9,6 +9,7 @@
 - 親チケット：AWOP-09-03-C0
 - 関連親チケット：AWOP-09-03
 - 依存：AWOP-09-01
+- 受入依存：AWOP-09-03-C0-I6、AWOP-09-03-C0-I7（Production Build import解決）
 - 所有Repository：`awop-control-plane`
 
 ## Write Scope
@@ -133,3 +134,23 @@ Project一覧はMembershipを認証キーとして扱い、URLのProject IDだ�
 - Runtime Rootの`worker-host/worker-2/AWOP-09-03-C0-I1/attempt-05/coordination-report.json`を確認し、I1の9 Path、compiled Unit 6/6、TypeScript、integration TypeScript diagnostics、`db:validate`、対象Lint、architecture／file-size、`git diff --check`の成功を回収した。`_collect AWOP-09-03-C0-I1`の結果は`REVIEW / partial`で、Worker-2はIDLEへ戻った。
 - 専用`awop_test` DB IntegrationはWorker環境で未実行だったが、Coordinatorは同じ最終Snapshotで1/1 pass（skipなし）を既に確認済みである。I1差分は親PR #57へCommit `6966d11`として統合・Pushし、変更後CI Run `35308971867`（head `6966d11`）を実行中である。
 - Worker outcomeは`partial`だが、実差分、AC、局所Validation、Coordinator DB Evidenceは確認済みであり、PR CI green確認とTraceability更新までI1を`IN_PROGRESS`／`NOT_ACCEPTED`に保持する。
+
+## Coordinator Report回収・Build境界分離（2026-09-19、attempt-09）
+
+- Runtime Rootの`worker-host/worker-1/AWOP-09-03-C0-I1/attempt-09/coordination-report.json`を確認し、`_collect AWOP-09-03-C0-I1`で`REVIEW / partial`として回収した。Worker-1はIDLEへ戻った。
+- I1のroute response／dependency validationを専用moduleへ分離し、既存の認可依存validationとRead Modelの静的Production Compositionを維持したまま、従来のTurbopack `there must be a path to a root`内部panicが解消したことを確認した。Scoped／Full Lint、Typecheck、I1 Unit 6/6、直接Prisma schema validation、`git diff --check`は成功した。
+- 同SnapshotのProduction Buildは、既存task-assignment／claim-reservation／conflict／queue sourceにある10件のNodeNext相対`.js` importを明示的な`Module not found`として報告した。これはI1 Write Scope外のため、正式Follow-up `AWOP-09-03-C0-I6`へ非重複Scopeで分離する。
+- I1にはCancel cleanupの`title`／`actions`を専用DB Integration fixtureでassertする作業が残る。I1を`IN_PROGRESS`のままretryし、I6のBuild修正と並行して進める。I1とI6の実差分、専用`awop_test`、Control Plane PR #57 required CIを確認するまで受け入れない。
+
+## Coordinator Report回収・DB最終確認（2026-09-19、attempt-11〜attempt-13）
+
+- attempt-11でCancel cleanupの`title: null`／`actions: []` assertionを追加し、attempt-12／13でTask Group表示binding fixtureを受入済みI2／I4のtransaction-bound producer／repository経由へ修正した。Fail-closed Read invariant、業務状態、Schema／Migrationは変更していない。
+- 対象Typecheck、Lint、compiled test build、`db:validate`、`git diff --check`は成功した。Coordinatorは生成済みPrisma Clientが対象binding modelを含むことを確認した同一Snapshot `19949bc`で、専用`awop_test` Integrationを1/1 pass、0 fail、0 skipとして実行した。接続値・Credentialは記録していない。
+- I6は最初の10 import解決を`DONE`として受入済みである。I7は後続14 importを解消し、local Next.js 16.3.4 Production Build、Typecheck、Lint、Repository compile、全体testを成功させた。I1とI7はControl Plane PR #57変更後Headのrequired CI greenを確認するまで`IN_PROGRESS`／未受入とする。
+
+## Coordinator Report回収・Composition回帰修正（2026-09-20、attempt-14〜attempt-15）
+
+- attempt-14の変更後に親Control Plane PR #57のmandatory AWOP-02-08 DB gateが、transaction Prisma facadeをprocess-owned root clientとして扱う回帰を検出した。attempt-15ではDashboard auto-compositionをgenuine root clientだけに限定し、transaction／test facadeでは明示的なDashboard依存がない限り省略する一方、Role／Permission compositionとProduction fail-closedを維持した。
+- attempt-15のReportを`REVIEW / partial`として回収した。対象Typecheck、Lint、`db:validate`、compiled Unit 7/7、`git diff --check`は成功し、変更PathはI1 Write Scope内のCompositionとUnit Testだけである。
+- Coordinatorが同一最終Snapshotで専用`awop_test`を使い、mandatory AWOP-02-08 production DB gateを1/1 pass、I1専用DB Integrationを1/1 pass、いずれもfail／skipなしとして確認した。接続値・Credentialは記録していない。
+- Worker成果をCommit `57f1cf1`へ固定し、先行Composition修正とともに親PR #57へ取り込んだ。PR #57の変更後Head `9b7704b`に対するrequired CI greenを確認するまでI1とI7を未受入、親C0を`IN_PROGRESS`に保持する。

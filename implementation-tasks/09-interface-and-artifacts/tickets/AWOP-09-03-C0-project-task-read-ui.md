@@ -1,6 +1,6 @@
 # AWOP-09-03-C0: Project一覧・Task Board・Detail表示
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.2

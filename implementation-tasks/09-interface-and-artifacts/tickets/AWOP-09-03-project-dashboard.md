@@ -1,6 +1,6 @@
 # AWOP-09-03: Project DashboardとTask画面
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：14人日（C0〜C2。追補は別計上）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.2、[13](../../../requirements/13-decisions.md) B-03
@@ -13,10 +13,10 @@
 
 ## 対象
 
-- [ ] Project一覧、Task Board、Task Detailを実装する
-- [ ] 表示状態、内部工程、Task Group、依存、Queue順、競合を表示する
-- [ ] Runner、Human Gate、再開可否、Cancelの操作状態を表示する
-- [ ] B-03のCancel後処理失敗では安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名と固定Titleを表示する
+- [x] Project一覧、Task Board、Task Detailを実装する
+- [x] 表示状態、内部工程、Task Group、依存、Queue順、競合を表示する
+- [x] Runner、Human Gate、再開可否、Cancelの操作状態を表示する
+- [x] B-03のCancel後処理失敗では安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名と固定Titleを表示する
 
 ## 対象外
 
@@ -25,17 +25,17 @@
 
 ## 受け入れ条件
 
-- [ ] WAITINGに理由、次の操作者、解除手順を表示する
-- [ ] disabled操作に競合相手または不足条件を表示する
-- [ ] 権限のない操作と他ProjectのTaskを表示しない
-- [ ] B-03の失敗画面は「再試行」「手順を表示」だけを提供し、全段階完了まで新しいTask受領とAVAILABLE遷移を表示しない
+- [x] WAITINGに理由、次の操作者、解除手順を表示する
+- [x] disabled操作に競合相手または不足条件を表示する
+- [x] 権限のない操作と他ProjectのTaskを表示しない
+- [x] B-03の失敗画面は「再試行」「手順を表示」だけを提供し、全段階完了まで新しいTask受領とAVAILABLE遷移を表示しない
 
 ## 検証
 
-- [ ] Role別Component Test
-- [ ] Task状態ごとの表示Test
-- [ ] 再接続、再開可能、Cancel Reviewの画面Test
-- [ ] B-03のCancel後処理失敗、再試行、PAUSED、AVAILABLE復帰条件の画面Test
+- [x] Role別Component Test
+- [x] Task状態ごとの表示Test
+- [x] 再接続、再開可能、Cancel Reviewの画面Test
+- [x] B-03のCancel後処理失敗、再試行、PAUSED、AVAILABLE復帰条件の画面Test
 
 ## 実装メモ
 
@@ -45,26 +45,36 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-03-C0](./AWOP-09-03-C0-project-task-read-ui.md) | 5 | AWOP-09-01、Read Model | IN_PROGRESS |
-| [AWOP-09-03-C1](./AWOP-09-03-C1-waiting-actions-ui.md) | 5 | C0 | TODO |
-| [AWOP-09-03-C2](./AWOP-09-03-C2-dashboard-role-state-tests.md) | 4 | C0、C1 | TODO |
+| [AWOP-09-03-C0](./AWOP-09-03-C0-project-task-read-ui.md) | 5 | AWOP-09-01、Read Model | DONE |
+| [AWOP-09-03-C1](./AWOP-09-03-C1-waiting-actions-ui.md) | 5 | C0 | DONE |
+| [AWOP-09-03-C2](./AWOP-09-03-C2-dashboard-role-state-tests.md) | 4 | C0、C1 | DONE |
 | [AWOP-09-03-C0-I2](./AWOP-09-03-C0-I2-task-group-display-read-binding.md) | 4（追補） | AWOP-06-04、AWOP-09-01 | DONE |
 | [AWOP-09-03-C0-I3](./AWOP-09-03-C0-I3-operation-cancel-cleanup-read.md) | 5（追補） | AWOP-05-09、AWOP-07-11、AWOP-09-01、AWOP-09-02 | DONE |
 | [AWOP-09-03-C0-I4](./AWOP-09-03-C0-I4-task-group-display-producer.md) | 4（追補） | AWOP-04-03、AWOP-04-04-D1、AWOP-06-04、AWOP-09-01、I2の固定binding契約 | DONE |
 | [AWOP-09-03-C0-I5](./AWOP-09-03-C0-I5-task-group-production-creation.md) | 4（追補） | AWOP-04-03、AWOP-04-04-D1、AWOP-06-04、AWOP-09-01、I2／I4の固定契約 | DONE |
 
-合計14人日はC0〜C2の基底計画である。C0-I1〜I5の追補22人日を別計上し、追補の順序は`C0-I2 ∥ C0-I3 ∥ C0-I4 → C0-I5 → C0-I1再確認 → C0 → C1 → C2 → 親`とする。Workflow規則はRead Model／Domainを正本とする。
+合計14人日はC0〜C2の基底計画である。C0-I1〜I7の追補24人日を別計上し、追補の順序は`C0-I2 ∥ C0-I3 ∥ C0-I4 → C0-I5 → C0-I6 → C0-I7 → C0-I1再確認 → C0 → C1 → C2 → 親`とする。Workflow規則はRead Model／Domainを正本とする。
 
 ### C0 Integration Follow-up
 
 | 追補 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-03-C0-I1](./AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5（C0と重複計上しない） | AWOP-09-01、既存Read Model | IN_PROGRESS |
+| [AWOP-09-03-C0-I1](./AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5（C0と重複計上しない） | AWOP-09-01、既存Read Model | DONE |
 | [AWOP-09-03-C0-I2](./AWOP-09-03-C0-I2-task-group-display-read-binding.md) | 4（C0と重複計上しない） | AWOP-06-04、AWOP-09-01 | DONE |
 | [AWOP-09-03-C0-I3](./AWOP-09-03-C0-I3-operation-cancel-cleanup-read.md) | 5（C0と重複計上しない） | AWOP-05-09、AWOP-07-11、AWOP-09-01、AWOP-09-02 | DONE |
 | [AWOP-09-03-C0-I4](./AWOP-09-03-C0-I4-task-group-display-producer.md) | 4（C0／I2と重複計上しない） | AWOP-04-03、AWOP-04-04-D1、AWOP-06-04、AWOP-09-01、I2の固定binding契約 | DONE |
+| [AWOP-09-03-C0-I5](./AWOP-09-03-C0-I5-task-group-production-creation.md) | 4（C0と重複計上しない） | AWOP-04-03、AWOP-04-04-D1、AWOP-06-04、AWOP-09-01、I2／I4 | DONE |
+| [AWOP-09-03-C0-I6](./AWOP-09-03-C0-I6-dashboard-build-module-resolution.md) | 1（C0と重複計上しない） | I2〜I5 | DONE |
+| [AWOP-09-03-C0-I7](./AWOP-09-03-C0-I7-dashboard-build-transitive-module-resolution.md) | 1（C0と重複計上しない） | I6 | DONE |
 
 I1はC0のWeb実装を再実装せず、現行Control Planeに不足しているProject一覧／Dashboard／Task DetailのRead-only API Projectionだけを補う。I2はTask Group表示binding、I3はOperation／Cancel後処理Read、I4はTask Group表示bindingのProduction producer接続を補う。I2／I3／I4受入後にI1をLive APIと既存Web adapterで再確認し、C0の受入後にC1→C2を開始する。
+
+## Coordinator最終受入（2026-09-20）
+
+- C0と追補I1〜I7を受入し、Project一覧／Dashboard／Task DetailのSession・Project Scope付きRead API、Task Group表示、operation／cancel-cleanup投影、Production Build import境界を確認した。専用`awop_test`のI1 Integrationとmandatory AWOP-02-08 DB gateはいずれも1/1 pass、fail／skipなしである。
+- C1でWAITING理由・次の操作者・解除条件・再開予定、Runner／Human Gate、server-owned操作状態とdisabled理由、B-03固定Title・PAUSED／AVAILABLE復帰条件・限定操作を表示した。
+- C2でRole／7状態／再接続／再開拒否／Cancel Review／B-03／Project越境をRead Model境界10件と実SSR UI 4件（skipなし）で検証した。Test harnessはTypeScript／TSX sourceだけをCommitし、生成JavaScriptはEvidence用出力に限定した。
+- Control Plane PR #57 Head `9b7704b`とWeb PR #7 Head `31c3947`はともにMERGEABLEでrequired CIが成功した。実差分、AC、DB／UI Evidence、Typecheck／Lint／Build／CIを突合し、C0／C1／C2と親AWOP-09-03を`DONE`として最終受入した。PRのmergeは行っていない。
 
 ## Coordinator追補進捗（2026-09-18）
 

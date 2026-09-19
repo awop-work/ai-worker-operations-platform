@@ -86,9 +86,11 @@ R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-03-C0-I1 | [Project Dashboard Read Projection API](./tickets/AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5 | AWOP-09-01、既存Read Model | IN_PROGRESS |
+| AWOP-09-03-C0-I1 | [Project Dashboard Read Projection API](./tickets/AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5 | AWOP-09-01、既存Read Model | DONE |
+| AWOP-09-03-C0-I6 | [Dashboard Production Build import解決](./tickets/AWOP-09-03-C0-I6-dashboard-build-module-resolution.md) | 1 | C0-I2〜I5 | DONE |
+| AWOP-09-03-C0-I7 | [Dashboard Production Build推移import解決](./tickets/AWOP-09-03-C0-I7-dashboard-build-transitive-module-resolution.md) | 1 | C0-I6 | DONE |
 
-既存Read ModelとWeb実装の接続に必要なControl Plane側の読み取りAPIを、C0本体から分離した追補Ticketとして進行中。C0のWeb実装はAPI接続確認後に再検証する。
+既存Read ModelとWeb実装の接続に必要なControl Plane側の読み取りAPIとProduction Build import解決をC0本体から分離し、I1〜I7をすべて受入済み。C0／C1／C2、専用DB／SSR UI Integration、Control Plane PR #57とWeb PR #7のrequired CIを確認し、親AWOP-09-03も`DONE`として最終受入した。
 
 ### AWOP-09-09 分割済み子チケット
 
