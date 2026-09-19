@@ -1,6 +1,6 @@
 # AWOP-09-04-C1-I2: Human Gate Browser API Composition Root接続
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：2人日
 - 種別：C1 Integration Follow-up
@@ -21,6 +21,7 @@ AWOP-09-04-C1-I1で固定したHuman Gate Browser APIと、AWOP-09-04-C2-I1で�
 - `src/auth/server-runtime-owner.ts`（上記Composition入力の最小転送だけ）
 - `tests/unit/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`
 - `tests/integration/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`
+- `tsconfig.control-plane-tests.json`（上記Integration Testを既存compiled Test入口へ含める最小Include追加だけ）
 - `implementation-tasks/summaries/AWOP-09-04-C1-I2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 上記以外のPath、Route、DTO、Domain、認可、Schema／Migration、Repository業務規則の変更が必要になった場合は実装を広げず、`partial` Reportで理由と必要な先行境界を返す。共有Worktreeに存在する他Ticketの既存差分は変更・削除・今回のCommitへの混入を行わない。

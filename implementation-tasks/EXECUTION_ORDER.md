@@ -40,6 +40,10 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 
+### 進捗追記（2026-09-20）
+
+- 列Bの`AWOP-09-04`は、全子・追補Ticket、親Acceptance Criteria、Web PR #5とControl Plane PR #45の最終Head CI、統合Snapshotの構造レビューを確認して`DONE`とした。
+
 ## 実行計画
 
 2026-09-15時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。

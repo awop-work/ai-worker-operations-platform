@@ -1,12 +1,12 @@
 # AWOP-09-04-C1: Human Gate Inbox・再提出画面
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
 - 対応AC：AC-11、AC-22
 - 親チケット：AWOP-09-04
-- 依存：AWOP-07、AWOP-09-01、AWOP-09-04-C1-I1、AWOP-09-04-C1-I2
+- 依存：AWOP-07、AWOP-09-01、AWOP-09-04-C1-I1、AWOP-09-04-C1-I2、AWOP-09-04-C1-I3、AWOP-09-04-C1-I4、AWOP-09-04-C1-I5
 
 ## Write Scope
 
@@ -25,6 +25,8 @@ Human Gateの現在承認者、判断材料、選択肢、履歴と差し戻し�
 
 - [AWOP-09-04-C1-I1](./AWOP-09-04-C1-I1-human-gate-browser-api.md) は、C1 attempt-01で不足が判明した同一Origin Human Gate GET／POST APIと固定DTOのRoute／Read境界を担当する。
 - [AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md) は、09-03-C0-I1と重なるProcess-owned CompositionをI1から分離して担当する。I1／I2受入後にC1を同じ正式Ticketから再Dispatchし、C1の成果は親Web PR #5、I1／I2の成果は親Control Plane PR #45へ統合する。
+- [AWOP-09-04-C1-I4](./AWOP-09-04-C1-I4-human-gate-browser-actor-context.md) は、本番画面で欠けていたSession由来Actor ContextをControl Planeの一覧Responseへ追加する。
+- [AWOP-09-04-C1-I5](./AWOP-09-04-C1-I5-human-gate-authenticated-action-wiring.md) は、I4のActor Contextと既存double-submit CSRF CookieをWebへ接続し、caller inputへ依存しない送信前制御を成立させる。
 
 ## 対象
 
@@ -63,3 +65,9 @@ Human Gateの現在承認者、判断材料、選択肢、履歴と差し戻し�
 
 - `AWOP-09-04-C1-I1`はReport回収、差分・受入条件・Validation確認後に`DONE`へ受入した。
 - `AWOP-09-04-C1-I2`は`AWOP-09-03-C0-I1`とのComposition Scope重複が残るため`BACKLOG`であり、I2受入までC1のUI再Dispatchは行わない。C1は`IN_PROGRESS`を維持する。
+
+## Coordinator回収記録（2026-09-20、attempt-05）
+
+- Worker-1の`completed` Reportを確認し、`_collect AWOP-09-04-C1`で`REVIEW / completed`として回収した。7つの変更PathはWrite Scope内で、Worker報告のTest、Typecheck、Lint、webpack Build、差分検査は成功している。
+- ただし本番Routeは`HumanGates`へ`currentUserId`と`csrfToken`を渡さず、現行Componentは全操作を無効にする。さらにRoot Layoutに`csrf-token` Metaはなく、操作を有効化してもPOST前に`CSRF_TOKEN_MISSING`となる。親ACの送信前拒否とServer側拒否、およびC1の操作接続を満たさないため受入しない。
+- Session由来Actor ContextをControl Planeで固定するC1-I4と、そのContextおよび既存double-submit CSRF CookieをWebへ接続するC1-I5へ不足境界を分離した。C1は`IN_PROGRESS`のまま保持し、I4／I5受入後に親Acceptanceを再確認する。

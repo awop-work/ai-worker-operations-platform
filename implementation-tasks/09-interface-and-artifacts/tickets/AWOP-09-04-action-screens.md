@@ -1,6 +1,6 @@
 # AWOP-09-04: Request、Approval、Gate、設定画面
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、`requirements/13-decisions.md` B-05、B-06
@@ -13,10 +13,10 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 ## 対象
 
-- [ ] Request Chat、Task Contract確認、Approvalを実装する
-- [ ] Human Gate Inbox、差し戻し、再提出、再エスカレーションを実装する
-- [ ] Runner、Role、Repository、Provider設定を接続する
-- [ ] B-06のRunner設定・CLI利用手順ページを正式配布入口として表示し、Version、対応環境、checksum、署名・notarization確認、install・更新・uninstall手順を一意に案内する
+- [x] Request Chat、Task Contract確認、Approvalを実装する
+- [x] Human Gate Inbox、差し戻し、再提出、再エスカレーションを実装する
+- [x] Runner、Role、Repository、Provider設定を接続する
+- [x] B-06のRunner設定・CLI利用手順ページを正式配布入口として表示し、Version、対応環境、checksum、署名・notarization確認、install・更新・uninstall手順を一意に案内する
 
 ## 対象外
 
@@ -25,16 +25,16 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 
 ## 受け入れ条件
 
-- [ ] 承認前RequestをRequester以外に表示しない
-- [ ] Gateの現在承認者、判断材料、選択肢、履歴を表示する
-- [ ] 権限と状態に合わない操作を送信前とServer側の両方で拒否する
-- [ ] Runner設定画面からB-06の正式配布入口、対応環境、検証方法、User scope lifecycleを一意にたどれる
+- [x] 承認前RequestをRequester以外に表示しない
+- [x] Gateの現在承認者、判断材料、選択肢、履歴を表示する
+- [x] 権限と状態に合わない操作を送信前とServer側の両方で拒否する
+- [x] Runner設定画面からB-06の正式配布入口、対応環境、検証方法、User scope lifecycleを一意にたどれる
 
 ## 検証
 
-- [ ] Role別UI Test
-- [ ] 承認、差し戻し、再提出の画面結合Test
-- [ ] 非公開Requestと招待前Projectの不可視性Test
+- [x] Role別UI Test
+- [x] 承認、差し戻し、再提出の画面結合Test
+- [x] 非公開Requestと招待前Projectの不可視性Test
 
 ## 実装メモ
 
@@ -63,10 +63,26 @@ Request作成、承認、Human Gate対応、RunnerとProject設定を権限に�
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
 | [AWOP-09-04-C0](./AWOP-09-04-C0-request-contract-approval-ui.md) | 4 | AWOP-03、AWOP-09-01 | DONE |
-| [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | IN_PROGRESS |
-| [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | IN_PROGRESS |
+| [AWOP-09-04-C0-I1](./AWOP-09-04-C0-I1-requester-contract-version-read-projection.md) | 2 | C0 | DONE |
+| [AWOP-09-04-C1](./AWOP-09-04-C1-human-gate-ui.md) | 4 | AWOP-07、AWOP-09-01 | DONE |
+| [AWOP-09-04-C1-I1](./AWOP-09-04-C1-I1-human-gate-browser-api.md) | 5 | C1、AWOP-07-07、AWOP-09-01 | DONE |
+| [AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md) | 2 | C1-I1、C2-I1、AWOP-09-03-C0-I1 | DONE |
+| [AWOP-09-04-C1-I3](./AWOP-09-04-C1-I3-human-gate-webpack-module-resolution.md) | 1 | C1-I1、C1-I2 | DONE |
+| [AWOP-09-04-C1-I4](./AWOP-09-04-C1-I4-human-gate-browser-actor-context.md) | 2 | C1-I1、C1-I2 | DONE |
+| [AWOP-09-04-C1-I5](./AWOP-09-04-C1-I5-human-gate-authenticated-action-wiring.md) | 2 | C1-I3、C1-I4 | DONE |
+| [AWOP-09-04-C1-I6](./AWOP-09-04-C1-I6-web-ci-webpack-build.md) | 1 | C1-I3、C1-I5、Web親Head | DONE |
+| [AWOP-09-04-C1-I7](./AWOP-09-04-C1-I7-control-plane-build-module-resolution.md) | 1 | C1-I4、C2-I1、Control Plane親Head | DONE |
+| [AWOP-09-04-C2](./AWOP-09-04-C2-project-runner-settings-ui.md) | 4 | AWOP-02、AWOP-09-01 | DONE |
+| [AWOP-09-04-C2-I1](./AWOP-09-04-C2-I1-project-runner-settings-read-api.md) | 5 | C2、AWOP-02、AWOP-09-01 | DONE |
 
 合計12人日。C0／C1／C2は共有UI規則を再利用するが、Domain状態機械を画面へ複製しない。
+
+## Coordinator最終受入（2026-09-20）
+
+- 全子TicketとIntegration Follow-upの実差分、Write Scope、Acceptance Criteria、局所Validationを確認し、すべて`DONE`へ受入した。
+- Web PR #5はAWOP-09-03のmerge差分をrevertして09-04単独Treeへ戻し、最終Head `9e789b2`でWeb CI、Lint、Typecheck、Test、webpack Buildを成功した。09-04固有のHuman Gate／Project settings／Runner settings Testは同一Treeで19/19成功した。
+- Control Plane PR #45は最終Head `f7ee123`でControl Plane CI、標準検査、必須DB Integration Gateを成功した。子Ticket固有の認可、Project Scope、fail-closed、DB Integration Evidenceにskipはない。
+- 統合Snapshotの構造レビューで、Request／Human Gate／Project settingsのRoute、Browser adapter、Read repository、Compositionの責務と信頼境界を確認した。親ACに不要な抽象化、Feature Flag、依存、別親Ticketの実差分は残っておらず、追加Follow-upは不要と判断した。
 
 ## Coordinator開始記録（2026-09-15）
 
