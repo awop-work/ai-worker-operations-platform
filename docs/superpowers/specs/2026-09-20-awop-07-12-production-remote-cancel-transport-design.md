@@ -40,14 +40,14 @@ AWOP-07-12で永続化したRemote Cancel handoffを、実際のLocal Runnerへ�
 現在の`awop-control-plane#56`には、Remote Cancel handoff、dispatcher、Result ingress、startup/reconnect recoveryの内部構成がある。一方、次が存在しない。
 
 1. Remote Cancel Command／Resultの公開Runner Protocol
-2. Control Planeの認証済みRunner向けHTTP/WSS Server Adapter
+2. Control Planeの認証済みRunner向けHTTPS Server Adapter
 3. handoffを対象Runnerへ割り当てるauthoritative route
 4. Runner側のRemote Cancel Finalizer
 5. Pairing登録結果へDevice Credentialを一度だけ発行し、RunnerのKeychain保存とServer側digest authorityへ接続するproduction実装
 6. Runner Device Credentialを検証するServer側authorityのproduction実装
 7. production dependencyを生成して`createAuthServerRuntimeOwner()`と`configureAuthServerRuntimeOwner()`を呼ぶDeploy composition caller
 
-`src/auth/server-runtime-owner.ts`は認証Server ProcessのComposition Rootであり、AWOP全体のRunner orchestration rootとして拡張しない。Remote Cancelのproduction経路はControl ServerのRunner transport compositionとして分離する。
+Remote Cancelのdomain処理は既存`remote-cancel-production-composition.ts`へ閉じ込め、`src/auth/server-runtime-owner.ts`へ状態遷移やtransport処理を追加しない。既存ownerはProcess単位のPrismaClientを共有し、Route向けの狭いRunner transport dependencyを公開するだけに留める。新しい上位runtime ownerは追加しない。
 
 ## 4. 採用方式
 
@@ -62,13 +62,14 @@ AWOP-07-12で永続化したRemote Cancel handoffを、実際のLocal Runnerへ�
 - Runner再接続、通知喪失、Control Plane再起動を、同じdurable claim処理へ収束できる。
 - 接続中channelのprocess-local registryを正本にせず、DBのhandoff状態を正本にできる。
 
-Runnerは軽量Queueでclaimを行う。新Taskの受領可否や重いExecution枠に依存せず、Cancel安全処理を優先できる。
+Runnerは既存の永続handoffを1件ずつclaimする。新しいQueueは作らず、新Taskの受領可否や重いExecution枠に依存せずにCancel安全処理を継続する。
 
 ### 4.2 データフロー
 
 ```text
 Cancel Review decision
   -> Control Plane transaction creates durable handoff
+  -> Runner establishes a new authenticated Runner Session with its Device Credential
   -> Runner POSTs authenticated claim request
   -> Control Plane re-reads credential, Runner, membership, repository binding,
      target binding, handoff dependency, and current task state
@@ -129,7 +130,13 @@ Commandには次を含めない。
 
 Execution IDはstale Result照合用の履歴identityとしてだけ保持し、Commandの認可主体や再開主体にはしない。
 
-### 5.3 Claim
+### 5.3 Session connect
+
+既存のRunner transport契約に、Device Credentialで認証した新しいRunner Sessionを確立するrequest／response validatorを追加する。requestはRunner ID、Client生成の新Session ID、Restore Generation、対応schema versionを持つ。responseは確立したSession ID、Restore Generation、選択済みschema versionだけを返し、CredentialやOwner identityを含めない。
+
+Control PlaneはCredentialからRunner／Ownerを決定し、Runner ID、現在のRestore Generation、Session IDの未使用、対応versionを検証してからSessionを有効化する。再接続では新Sessionを作成し、同一Runnerの旧Sessionを閉じる。無効化済みExecutionのSessionを再開しない。
+
+### 5.4 Claim
 
 Claim requestはVersioned Envelopeを使い、Runner ID、Runner Session ID、Restore Generationを持つ。対象Project IDはRunnerが任意選択しない。Control Planeは認証済みRunnerと、Cancel Review確定時にServerが記録したassigned Runner／RepositoryRunnerBindingから対象候補を決定する。無効化済みExecutionの旧Sessionは配送先の根拠にしない。
 
@@ -141,7 +148,7 @@ Claim responseは次のいずれかとする。
 
 `CLAIMED` responseにはServer発行のdispatch attempt IDと有限のclaim期限を含める。一度のclaimで返すCommandは1件とし、初期実装で汎用batch queueを作らない。claim期限と再試行間隔はproduction compositionから注入し、要件にない固定値をDomainへ埋め込まない。
 
-### 5.4 Result
+### 5.5 Result
 
 Resultは次を持つ。
 
@@ -155,14 +162,13 @@ Resultは次を持つ。
 - status `SUCCEEDED`、`FAILED`、`UNKNOWN`、`REJECTED`
 - Command payload digest
 - `SUCCEEDED`時に必須のsafe Remote observation (`CLOSED`または`ABSENT`)と観測時刻
-- provider operation metadataのsafe digest
 - 安定したreason code
 
 RunnerはEvidence IDを発行しない。Control Planeが受信した安全なobservationからEvidence IDとdigestを発行し、既存dispatcherへ渡す。raw stdout、stderr、provider response、Credential、URL、local pathは送信しない。
 
 `FAILED`、`UNKNOWN`、`REJECTED`では成功observationを受け付けず、reason codeを必須とする。
 
-### 5.5 Runtime validation
+### 5.6 Runtime validation
 
 Protocol packageはCommand、Claim、Resultを`unknown`から検証するvalidatorとserializerを公開する。ConsumerはTypeScript annotationやcastだけで受理しない。未知version、余分なfield、不正ID、digest不一致、actionとtargetの不一致を拒否する。
 
@@ -172,10 +178,15 @@ Protocol packageはCommand、Claim、Resultを`unknown`から検証するvalidat
 
 次のRunner専用Routeを追加する。
 
+- `POST /api/runner/v1/register`
+- `POST /api/runner/v1/credentials`
+- `POST /api/runner/v1/session/connect`
 - `POST /api/runner/v1/remote-cancel/claim`
 - `POST /api/runner/v1/remote-cancel/results`
 
 Routeはtransport parse、Credential抽出、application service呼出し、Versioned responseへの変換だけを行う。DB query、状態遷移、Remote判断はRouteへ置かない。
+
+`credentials` Routeは既存Credential lifecycleの5操作（inspect、replacement確認、旧Credential失効確定、abort、terminal resolution）をVersion付きdiscriminated unionで扱う。inspectがrenewalを準備したresponseだけをsecret-bearingとし、通常responseとErrorへCredentialを含めない。
 
 ### 6.2 認証と認可
 
@@ -221,7 +232,7 @@ handoffはdispatch attempt ID、claimed Runner ID、claimed Runner Session ID、
 
 ### 6.5 Result ingress
 
-Result ingressは既存の`RemoteCancelHandoffDispatcher.acceptResult()`とterminal transactionを再利用する。Resultを書き込む前に、Command identity、dispatch attempt、現在のCredential、Runner、Membership、Repository binding、generation、target bindingを再確認する。
+Result ingressは既存handoff repositoryのResult記録とterminal transactionを再利用する。Resultを書き込む前に、Command identity、dispatch attempt、現在のCredential、Runner、Membership、Repository binding、generation、target bindingを再確認する。
 
 Runnerのsafe Remote observationは、Control PlaneがServer-owned Evidenceとして永続化し、そのEvidence IDとdigestをdispatcher入力へ組み立てる。EvidenceとResult state transitionは同じTransactionで確定し、Evidenceだけ、またはterminal遷移だけが残らないようにする。Client指定のEvidence IDやdigestを信頼しない。
 
@@ -231,7 +242,7 @@ Closeの`SUCCEEDED`はconfirmed `CLOSED` Evidenceがある場合だけDeleteをc
 
 ### 6.6 Composition
 
-Remote Cancel compositionはAuth ownerから分離し、Control Server Runner transport compositionがProcess単位のPrismaClientを共有して所有する。Routeは同じcomposition instanceからclaim serviceとResult ingressを取得する。
+Remote Cancel compositionはAuth domainから分離した既存moduleに保つ。現在のProcess ownerが所有するPrismaClientを再利用し、同じRunner transport composition instanceからCredential、Session、claim、Result serviceをRouteへ公開する。新しいruntime ownerや汎用transport registryは作らない。
 
 `next start`全体のAuth production caller、systemd Credential ID、実Domainは既存のDeploy Gateに属する。この設計では未承認値を発明しない。Repository内では、注入済みproduction dependenciesからControl Server compositionを一度だけ生成するcallerと、実Routeを通すintegration testまで実装する。実VPSでの`next start`とsystemd Credential接続はDeploy Gateの受入項目として残す。
 
@@ -241,7 +252,7 @@ Remote Cancel compositionはAuth ownerから分離し、Control Server Runner tr
 
 初回登録では、既存Pairing clientが受け取った一度限りのDevice Credentialを既存macOS Keychain storeへ保存し、保存成功後だけ登録を利用可能として扱う。保存前に応答が失われた場合や保存が失敗した場合は、平文再取得や標準出力への表示を行わず、同じRunner IDを維持した再認証を要求する。
 
-Runner lifetimeはKeychainからDevice Credentialを読み、既存Credential lifecycleの検査後にclaim/result requestを送る。CredentialはAuthorization相当のtransient headerへだけ置き、argv、環境変数、file、log、checkpoint、Operation Journalへ保存しない。
+Runner lifetimeはKeychainからDevice Credentialを読み、既存Credential lifecycleの検査後に新しいRunner Sessionを確立してからclaim/result requestを送る。再接続ではSession IDを新しくし、旧Sessionを再利用しない。CredentialはAuthorization相当のtransient headerへだけ置き、argv、環境変数、file、log、checkpoint、Operation Journalへ保存しない。
 
 Network timeoutは有限値をproduction compositionから注入する。timeout値をdomain defaultとして推測しない。
 
@@ -263,7 +274,7 @@ Commandが持つPR number、branch、repository IDをそのままlocal pathやGi
 
 ### 7.4 実行優先度
 
-Remote Cancel claim、Result再送、Heartbeatは軽量安全Queueで処理し、重いExecution枠を消費しない。Runnerが新しいTask受領を`PAUSED`にしていても、CredentialとRepository bindingが有効であれば進行中Cancelの安全な収束処理は継続できる。
+Remote Cancel claimとResult再送は、既存Runner lifetime内の単一loopで処理し、重いExecution枠を消費しない。Runnerが新しいTask受領を`PAUSED`にしていても、CredentialとRepository bindingが有効であれば進行中Cancelの安全な収束処理は継続できる。この追補でQueueまたはHeartbeat実装は追加しない。
 
 ## 8. Errorと回復
 
@@ -306,6 +317,7 @@ Remote Cancel claim、Result再送、Heartbeatは軽量安全Queueで処理し�
 ### 9.3 Runner
 
 - Pairing responseのCredentialをKeychain保存後だけ利用可能にし、保存失敗時に表示・file保存しないこと
+- Credentialから新Sessionを確立し、再接続時の旧SessionとRestore Generation不一致を拒否すること
 - Operation Journalへintentを書いた後だけGitHub/Git adapterを呼ぶこと
 - already closed／already absentを二重操作せず成功Evidenceへ変換すること
 - Remote更新、branch identity不一致、provider error、timeoutを安全停止へ変換すること
@@ -317,30 +329,31 @@ Remote Cancel claim、Result再送、Heartbeatは軽量安全Queueで処理し�
 実GitHubへ接続しないfixtureで、次を一つの実entry経路として確認する。
 
 1. Control PlaneにCancel ReviewとRemote handoffを作成
-2. Runner production adapterがHTTPS claim
-3. Mock provider/local Git fixtureでCloseを実行・照合
-4. ResultをControl Plane Routeへ送信
-5. 次回claimでDeleteを取得
-6. Branch削除・照合Resultを送信
-7. Taskが`CANCELED`、Reservationが`RELEASED`、handoffがterminalになる
+2. Runner production adapterがDevice Credentialで新Sessionを確立
+3. Runner production adapterがHTTPS claim
+4. Mock provider/local Git fixtureでCloseを実行・照合
+5. ResultをControl Plane Routeへ送信
+6. 次回claimでDeleteを取得
+7. Branch削除・照合Resultを送信
+8. Taskが`CANCELED`、Reservationが`RELEASED`、handoffがterminalになる
 
 Test内でownerを直接生成して内部methodを呼ぶだけの構成は受入Evidenceにしない。HTTP RouteとRunner production adapterを経由する。
 
 ## 10. RepositoryとPRの順序
 
-実装前に、このレビュー追補を正式Follow-up `AWOP-07-12-R1`として登録する。既存C0のControl Plane orchestrationだけで完了扱いにせず、Protocol、Credential／Transport、Runner Finalizer、Control Plane production route、横断Integrationの受入条件とRepositoryごとのWrite Scopeを固定する。作業単位は各5人日以下に分け、既にDONEのPairing、Keychain、Credential lifecycle、Operation Journalを再実装しない。
+実装前に、このレビュー追補を正式Follow-up `AWOP-07-12-R6`として登録する。PR #56の既存追補R1〜R5と重複させず、Protocol、Credential／Transport、Runner Finalizer、Control Plane production route、横断IntegrationにScopeを限定する。既にDONEのPairing、Keychain、Credential lifecycle、Operation Journalを再実装しない。
 
 1. `awop-protocol`
    - Pairing／Credential bootstrapの不足契約と公開Remote Cancel transport contract／validator
    - release commitを作成
-2. `awop-runner`
-   - Protocol commitへ依存更新
-   - Pairing responseのKeychain接続、HTTPS adapter、Finalizer、Journal reconciliation
-   - 独立PRを作成
-3. `awop-control-plane`
+2. `awop-control-plane`
    - Protocol commitへ依存更新
    - Pairing登録に接続するCredential authority、claim/result Route、production composition
    - `awop-control-plane#56`のHeadへCommit／Push
+3. `awop-runner`
+   - Protocol commitを固定
+   - Pairing responseのKeychain接続、HTTPS adapter、Finalizer、Journal reconciliation
+   - 独立PRを作成
 4. 横断Integration
    - 3リポジトリの固定commitを使い、実entry経路を確認
 
@@ -360,7 +373,8 @@ Protocol契約を先に固定し、Control PlaneやRunnerで同じDTOを手書�
 ## 12. 完了条件
 
 - Remote Cancel Command／Resultが`@awop/protocol/runner-api`のVersion付き公開契約だけを使う。
-- Control Planeの実Runner HTTP Routeからdurable handoffをclaimし、Resultを既存dispatcherへ渡せる。
+- Control Planeの実Runner HTTP Routeからdurable handoffをclaimし、Resultを既存handoff repositoryとterminal transactionへ渡せる。
+- Device Credentialで現在のRunner Sessionを確立し、再接続後の旧Sessionをclaim／Result認可へ使わない。
 - Runner production adapterがCommandを受信し、Operation JournalとFinalizerを通してResultを返す。
 - Pairing登録で発行したDevice CredentialがRunner KeychainとServer側digest authorityへ接続され、平文を永続化・表示しない。
 - Close confirmed前にDeleteを実行せず、Delete confirmed前にTaskを`CANCELED`へしない。
