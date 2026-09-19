@@ -1,6 +1,6 @@
 # AWOP-07-12-R4: Remote確認後のatomic Cancel terminal
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
@@ -63,3 +63,9 @@ R1のCancel Review decision／handoff、R2のtarget binding、R3のClose／Delet
 ## 実装メモ
 
 Release判定やRemote Result受信の各Call Siteから個別にTask／Reservationを更新しない。R3／R5から渡されたserver-ownedの確認済みRecordをtransaction入口で再読し、serializable isolationとversion predicateで一組だけを適用する。未確認中はCANCELINGを保持し、Runner恒久喪失を理由にRemote確認を推測して終端しない。
+
+## Coordinator 実行記録（2026-09-19）
+
+- attempt-01はCodex execが構造化Reportを返す前に終了した`exec_error`だったため、実行差分を確認して破棄せず、同じWrite Scopeのattempt-02へ継続した。
+- attempt-02の`partial` Reportを回収した。R4のatomic terminal、idempotency、authoritative evidence照合、serialization retry、`db:validate`、対象Lint、Unit 3件、`git diff --check`は確認できた。一方、専用`awop_test` DB Integrationは未実行、protocol宣言を解決したTypeScript gateは未完了で、dependent notificationは`dependentTaskIds`のintent返却に留まりdurable persistence／dispatch boundaryが未確定である。Ticketを`IN_PROGRESS`に保持し、同じWrite Scopeの継続attemptでこの残作業と専用DB／型検査を確認する。
+- attempt-03は`local-test-db`プロファイルがWorker実行前に利用不可／unsafeと判定され、Codex exec未開始の`blocked`になった。これはTicketの外部依存停止ではないため`_block`は行わず、Reportを回収して`IN_PROGRESS`を維持し、`none`／`control-plane`で同じWrite Scopeを継続する。

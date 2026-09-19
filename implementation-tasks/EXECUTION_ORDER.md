@@ -49,7 +49,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 `[AWOP-07-12-R2](./07-conflict-and-gates/tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md)`（DONE）
 → `[AWOP-07-12-R1](./07-conflict-and-gates/tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md)`（DONE）
 → `[AWOP-07-12-R3](./07-conflict-and-gates/tickets/AWOP-07-12-R3-close-delete-ordering.md)`（DONE） ∥ `[AWOP-07-12-R5](./07-conflict-and-gates/tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md)`（DONE）
-→ `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（READY）。
+→ `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（IN_PROGRESS）。
 
 R2は共有するserver-owned target binding Schema／Migrationを所有するため、R1〜R5の先頭で単独Dispatchする。R3とR5はR1受入後に非重複Write Scopeとして並行Dispatchでき、R4は両方のRemote確認／Revert Evidenceが受入済みになった後にのみ開始する。R1〜R5の未確認中は親を`IN_PROGRESS`に保持し、PR #56のGitHub `CLEAN`表示だけでは完了扱いにしない。
 
