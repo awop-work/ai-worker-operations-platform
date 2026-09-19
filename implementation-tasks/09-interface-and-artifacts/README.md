@@ -115,6 +115,14 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 2. DomainのRead Modelができた順にAWOP-09-03〜05を接続する。
 3. AWOP-09-06〜10を並行し、最後にAWOP-09-11で画面横断の品質を確認する。
 
+## 領域09完了後のUI Follow-upメモ
+
+領域09の正式TicketとAWOP-09-11の受入完了後に、[AWOP Console v7 Design Reference](../../docs/design/references/awop-console-v7/README.md)を視覚基準としたDesign調整を行う。参照元の`support.js`は画面切替、Filter、Drawer、Accordion、Tab、判断処理のpending／success／errorといった状態遷移の参考に限定し、Design Component用Runtime自体は製品へ導入しない。
+
+Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧、monospaceの識別子、関係表示、Detail Drawerの視覚言語を対象とする。Prototypeの固定幅、inline style、疑似Data、外部Font読み込みはそのまま移植せず、実APIの状態、Semantic HTML、Keyboard／Focus、小画面、`prefers-reduced-motion`を維持する。
+
+このメモは現行TicketのScope、受け入れ条件、状態を変更せず、Follow-up開始時に必要な正式Ticketを別途判定する。
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則
