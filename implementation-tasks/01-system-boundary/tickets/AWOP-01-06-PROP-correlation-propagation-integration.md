@@ -1,6 +1,6 @@
 # AWOP-01-06-PROP: Operation Correlation実経路統合
 
-- 状態：TODO
+- 状態：BLOCKED
 - 優先度：P0
 - 見積もり：3人日（AWOP-01-06から未実施ACを移管。W2工数へ二重計上しない）
 - 移管元：AWOP-01-06
@@ -41,6 +41,36 @@
 - [ ] Web→Controller→Runner代表経路のCorrelation一致Test
 - [ ] 不正／欠落Contextが既存の境界規則に従って副作用前に拒否されることの確認
 - [ ] `git diff --check`
+
+## Write Scope
+
+- `src/app/api/projects/[projectId]/requests/route.ts`（既存Request入口からServer側Correlation ContextをControllerへ渡す最小接続だけ）
+- `src/control-server/request/request-api.ts`（既存Request／Operation入口のContext引継ぎだけ）
+- `src/control-server/request/supervisor/requester-runner-supervisor.ts`（既存Command／Result境界へのContext bindingだけ）
+- `src/control-server/request/supervisor/requester-runner-supervisor-contract.ts`（上記Context bindingの契約だけ）
+- `tests/unit/awop-01-06-prop-correlation.test.ts`
+- `tests/integration/awop-01-06-prop-correlation.test.ts`
+- `transport-session.ts`（既存の認証済みSession境界でCorrelationを検証・保持・下流へ引き継ぐ最小接続だけ。Session lifecycleやNetwork実装は変更しない）
+- `transport-session-contract.ts`（既存の受理済みMessageへCorrelationを結び付ける内部契約だけ）
+- `transport-session-protocol.ts`（既存のMessage検証境界へのCorrelation接続だけ。未承認のHeader／Frame／Wire形式は追加しない）
+- `runner-task-ingress.ts`（既存Command／Result処理へ検証済みCorrelationを渡す最小接続だけ）
+- `tests/unit/awop-01-06-prop-correlation-runner.test.ts`（RunnerのSession／Command境界におけるCorrelation検証だけ）
+- `tests/integration/awop-01-06-prop-correlation-runner.test.ts`（Runnerの受信CommandからResultまでのCorrelation一致だけ）
+- `tests/fixtures/awop-01-06-prop-local-loopback/`（test-only Loopback Adapterと固定Correlation入力だけ）
+- `tests/unit/awop-01-06-prop-local-loopback.test.ts`
+- `tests/integration/awop-01-06-prop-local-loopback.test.ts`
+
+`src/shared/correlation-context.ts` と `src/shared/structured-logging.ts` は再実装・拡張せず利用する。RunnerのSession lifecycle／Network接続／Journal本体、Protocolの共有Wire契約、未承認Wire仕様、Workflow／DB状態遷移は変更しない。承認済み契約をRunnerから利用できない場合は、重複Validatorや独自Wireを実装せず、必要な追加Pathと前提を `partial` Report でCoordinatorへ返す。
+
+## Local Verification Scope
+
+この再開フェーズは、本番HTTP／HTTPS／WSSの代替ではなく、ローカルで既存のControl Plane ValidatorとRunner公開注入境界を結ぶtest-only Loopback Fixtureを作る。Loopbackの成功Evidenceだけで本番のWeb→Controller→Runner実経路ACを完了扱いにせず、未承認のProtocol Schema、Header／Frame、Message配置、外部接続を追加しない。
+
+- `tests/fixtures/awop-01-06-prop-local-loopback/`（Control Plane／Runnerのtest-only Adapterと固定Correlation入力だけ）
+- `tests/unit/awop-01-06-prop-local-loopback.test.ts`
+- `tests/integration/awop-01-06-prop-local-loopback.test.ts`
+
+既存の共有Validatorは明示注入し、Runner側へValidator実装を複製しない。Raw Payload、Secret、Token、Cookie、Credential、ローカル絶対PathをFixture／Log／Evidenceへ含めず、既存の公開Composition境界以外のruntime Source、Protocol package、package設定、依存Version、Ticket／Summary以外のspec文書は変更しない。追加Pathが必要な場合は実装を広げず `partial` ReportでCoordinatorへ返す。
 
 ## 実装メモ
 
