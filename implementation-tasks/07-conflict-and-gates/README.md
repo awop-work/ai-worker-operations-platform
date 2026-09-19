@@ -57,6 +57,12 @@
 
 実行順`R2 → R1 → (R3 ∥ R5) → R4`は完了した。P1追補は23人日で、元の標準工数125人日に追加した計画工数148人日を維持する。各Ticketは最大5人日、非重複Write Scope、専用DB／CI／Traceability Gateで受入済みである。
 
+### AWOP-07-12 レビュー追補
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-07-12-R6 | [Production Remote Cancel Transportレビュー追補](./tickets/AWOP-07-12-R6-production-remote-cancel-transport.md) | 5 | AWOP-07-12-C0〜C2、AWOP-05-02、AWOP-05-03、AWOP-05-05 | IN_PROGRESS |
+
 ### AWOP-07-05 分割済み子チケットの着手状況
 
 | Ticket | 状態 | Group Branch | Worker |
