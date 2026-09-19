@@ -49,13 +49,13 @@
 
 | Ticket | 内容 | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| [AWOP-07-12-R2](./tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md) | server-owned Remote target bindingと永続識別子 | 4 | C0、C1、AWOP-07-11、IP-04、AWOP-09-02 | IN_PROGRESS |
-| [AWOP-07-12-R1](./tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md) | CANCEL決定のdurable Remote handoff | 4 | R2、AWOP-05-05、AWOP-05-06、AWOP-05-09、AWOP-09-02 | BACKLOG |
-| [AWOP-07-12-R3](./tickets/AWOP-07-12-R3-close-delete-ordering.md) | Close確認後だけDeleteを許可するsequencer | 5 | R1、R2、C0 | BACKLOG |
-| [AWOP-07-12-R5](./tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md) | 統合済みCancelのRevert bindingとpost-Revert Evidence | 5 | R1、R2、C1、IP-04、AWOP-09-02 | BACKLOG |
-| [AWOP-07-12-R4](./tickets/AWOP-07-12-R4-atomic-cancel-terminal.md) | Remote確認後のatomic Cancel terminal transaction | 5 | R3、R5、AWOP-07-11、AWOP-06-06、AWOP-09-02 | BACKLOG |
+| [AWOP-07-12-R2](./tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md) | server-owned Remote target bindingと永続識別子 | 4 | C0、C1、AWOP-07-11、IP-04、AWOP-09-02 | DONE |
+| [AWOP-07-12-R1](./tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md) | CANCEL決定のdurable Remote handoff | 4 | R2、AWOP-05-05、AWOP-05-06、AWOP-05-09、AWOP-09-02 | DONE |
+| [AWOP-07-12-R3](./tickets/AWOP-07-12-R3-close-delete-ordering.md) | Close確認後だけDeleteを許可するsequencer | 5 | R1、R2、C0 | DONE |
+| [AWOP-07-12-R5](./tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md) | 統合済みCancelのRevert bindingとpost-Revert Evidence | 5 | R1、R2、C1、IP-04、AWOP-09-02 | DONE |
+| [AWOP-07-12-R4](./tickets/AWOP-07-12-R4-atomic-cancel-terminal.md) | Remote確認後のatomic Cancel terminal transaction | 5 | R3、R5、AWOP-07-11、AWOP-06-06、AWOP-09-02 | DONE |
 
-実行順は`R2 → R1 → (R3 ∥ R5) → R4`。P1追補は23人日で、元の標準工数125人日に追加して現在の計画工数を148人日とする。各Ticketは最大5人日、非重複Write Scope、専用DB／CI／Traceability Gateを持つ。
+実行順`R2 → R1 → (R3 ∥ R5) → R4`は完了した。P1追補は23人日で、元の標準工数125人日に追加した計画工数148人日を維持する。各Ticketは最大5人日、非重複Write Scope、専用DB／CI／Traceability Gateで受入済みである。
 
 ### AWOP-07-05 分割済み子チケットの着手状況
 

@@ -1,6 +1,6 @@
 # AWOP-07-12-R4: Remote確認後のatomic Cancel terminal
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
@@ -30,11 +30,11 @@ R1のCancel Review decision／handoff、R2のtarget binding、R3のClose／Delet
 
 ## 対象
 
-- [ ] `CANCELING`中はChange Reservationを保持し、Remote未確認、Evidence欠落、stale、cross-task mismatch、Runner／Transport offlineではterminalへ進めない
-- [ ] 未統合CancelはR3のClose／Delete双方のauthoritative confirmation、統合済みCancelはR5のpost-Revert confirmationを必須にする
-- [ ] 条件を満たした一回のserializable transactionでTask `CANCELED`、Reservation `RELEASED`、Task history、Audit、dependent notification、terminal applicationを確定する
-- [ ] crash／retry／duplicate／通知喪失後も同じterminal resultへ収束し、Partial apply、二重Release、二重history／audit／notificationを残さない
-- [ ] Task／Project／Snapshot／Reservation／Remote operation identityを同一Transaction内で再確認する
+- [x] `CANCELING`中はChange Reservationを保持し、Remote未確認、Evidence欠落、stale、cross-task mismatch、Runner／Transport offlineではterminalへ進めない
+- [x] 未統合CancelはR3のClose／Delete双方のauthoritative confirmation、統合済みCancelはR5のpost-Revert confirmationを必須にする
+- [x] 条件を満たした一回のserializable transactionでTask `CANCELED`、Reservation `RELEASED`、Task history、Audit、dependent notification、terminal applicationを確定する
+- [x] crash／retry／duplicate／通知喪失後も同じterminal resultへ収束し、Partial apply、二重Release、二重history／audit／notificationを残さない
+- [x] Task／Project／Snapshot／Reservation／Remote operation identityを同一Transaction内で再確認する
 
 ## 対象外
 
@@ -46,19 +46,19 @@ R1のCancel Review decision／handoff、R2のtarget binding、R3のClose／Delet
 
 ## 受け入れ条件
 
-- [ ] Close／DeleteまたはRevertのRemote確認前にTaskをCANCELEDへせず、ReservationをRELEASEDへ変更しない
-- [ ] 確認済みEvidenceのTask／Project／Snapshot／operation／targetが現在Recordと一致した場合だけserializable transactionを開始する
-- [ ] terminal transactionはTask状態、Reservation、history、audit、dependent notification、idempotency recordを一組でcommitし、途中失敗では全てrollbackする
-- [ ] 同一terminal operationのretry／duplicateは同じ成功結果を返し、異なるPayload、古いVersion、別Task／Projectは拒否する
-- [ ] Runner offline、Transport unavailable、lost notification、crash／restart、out-of-order Resultの各ケースでCANCELING／Reservation保持を専用DB Integrationで確認する
-- [ ] 対象Typecheck、Lint、architecture、専用`awop_test` Migration／Integration（skipなし）、`git diff --check`、required CI gateが成功する
+- [x] Close／DeleteまたはRevertのRemote確認前にTaskをCANCELEDへせず、ReservationをRELEASEDへ変更しない
+- [x] 確認済みEvidenceのTask／Project／Snapshot／operation／targetが現在Recordと一致した場合だけserializable transactionを開始する
+- [x] terminal transactionはTask状態、Reservation、history、audit、dependent notification、idempotency recordを一組でcommitし、途中失敗では全てrollbackする
+- [x] 同一terminal operationのretry／duplicateは同じ成功結果を返し、異なるPayload、古いVersion、別Task／Projectは拒否する
+- [x] Runner offline、Transport unavailable、lost notification、crash／restart、out-of-order Resultの各ケースでCANCELING／Reservation保持を専用DB Integrationで確認する
+- [x] 対象Typecheck、Lint、architecture、専用`awop_test` Migration／Integration（skipなし）、`git diff --check`、required CI gateが成功する
 
 ## 検証
 
-- [ ] Unit Test：terminal predicate、serializable transaction入力、idempotency、Version／Scope mismatch拒否
-- [ ] 専用`awop_test` DB Integration：atomic terminal、crash／retry／duplicate、out-of-order、cross-task mismatch、Runner offline、通知喪失
-- [ ] R3のClose-before-DeleteとR5のpost-Revert Evidenceを同じterminal transactionへ接続する否定／正常系
-- [ ] 対象Typecheck、Lint、architecture、`npm run db:validate`、`git diff --check`、required CI gate
+- [x] Unit Test：terminal predicate、serializable transaction入力、idempotency、Version／Scope mismatch拒否
+- [x] 専用`awop_test` DB Integration：atomic terminal、crash／retry／duplicate、out-of-order、cross-task mismatch、Runner offline、通知喪失
+- [x] R3のClose-before-DeleteとR5のpost-Revert Evidenceを同じterminal transactionへ接続する否定／正常系
+- [x] 対象Typecheck、Lint、architecture、`npm run db:validate`、`git diff --check`、required CI gate
 
 ## 実装メモ
 
@@ -77,3 +77,7 @@ Release判定やRemote Result受信の各Call Siteから個別にTask／Reservat
 - Coordinatorは専用DBからR4 seed対象のCHECK制約を一覧化した。次attemptでは`command_outbox`の`created_at <= sent_at <= acknowledged_at`を満たす明示的`sent_at`を追加し、`PENDING`／`SENT`／`ACKNOWLEDGED` timestamp条件、Evidence kind、digest形式、Remote handoff state、target binding、verification snapshot、revert bindingの全条件を同じFixtureで静的照合してから返す。Schema／Migration側をFixtureへ合わせて緩和しない。
 - attempt-08の`partial` Reportを回収した。`ACKNOWLEDGED` command outbox Fixtureへ`sent_at`を追加し、`created_at = sent_at = acknowledged_at`として既存timestamp CHECKへ整合した。CoordinatorはReport生成前の修正済みSnapshotで専用`awop_test` Integration 1/1 pass・fail 0・skip 0を確認し、Report回収後にR4の7ファイルchecksumが完全一致することを確認した。
 - 7ファイルをstageした状態でArchitecture、file-size（既存`package-lock.json` warning 1件、R4 fail 0）、cached diff checkを再実行して成功した。R4差分はGroup Branch Commit `9c2aeb2`へ集約し、親PR #56 BranchへCommit `d4348c4`として統合・Pushした。PR #56のrequired CI run `35442512544`と最終Traceabilityを確認するまでR4は`IN_PROGRESS`／未受入とする。
+- required CI run `35442512544`は、architecture、file-size、Lint、全Typecheckを通過し、通常Test 1298件中1件だけ失敗した。失敗は`prisma-baseline.test`がMigration 41のtable-level `PRIMARY KEY ("terminal_application_id")`を解析できないことによる。R4のMigrationを既存forward-migration parserが扱う列定義へ整合させ、専用DB Integrationを回帰させたうえでrequired CIを再実行する。これはTicket内の実装修正であり外部Blockerではないため、R4を`IN_PROGRESS`で継続する。
+- attempt-09は`local-test-db`環境プロファイル判定でCodex exec開始前に`blocked`となり、製品差分はない。専用DB自体はCoordinatorが同一Snapshotで利用済みであり、これはTicketの外部Blockerではない。`_block`せず、Migration／baseline修正を`none`プロファイルで継続し、専用DB回帰はCoordinatorが修正Snapshotで実行する。
+- attempt-10の`completed` Reportを回収した。Migration 41の二つの主キー制約を既存forward-migration parserが扱う一行表現へ整合させ、DB semanticsを変更せず`prisma-baseline.test`、`db:validate`、repository-maintenance TypeScript、差分検査が成功した。修正はGroup Branch Commit `83bd87b`、親PR Branch Commit `ce63429`へ統合した。
+- Coordinatorが修正後Snapshotで専用`awop_test` Integration 1/1 pass・fail 0・skip 0を再確認した。親PR #56 Head `ce63429`のrequired CI run `35443812167`は通常check、AWOP-07-12 Remote Cancel Gateを含む全Gateが成功し、PRは`OPEN`／`CLEAN`である。実差分、受入条件、Validationを突合して`_accept AWOP-07-12-R4`を実行し、R4を`DONE`へ受入した。
