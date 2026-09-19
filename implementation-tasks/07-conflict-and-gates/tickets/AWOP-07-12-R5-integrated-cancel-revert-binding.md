@@ -1,6 +1,6 @@
 # AWOP-07-12-R5: Integrated CancelのRevert bindingとpost-Revert Evidence
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
@@ -100,3 +100,5 @@ R4のTask／Reservation terminal transaction、R1のCancel handoff、R2のtarget
 - Coordinator側では同一HEADの専用`awop_test` Integration 1/1 pass・skip 0、protocol宣言を解決したControl Plane typecheck、親PR #56 Head `99a9d41`のrequired CI successを既に確認済みである。`_accept`は直近Attemptの`outcome=completed`を要求するため、attempt-12の`partial`だけを根拠に受入せず、R5を`IN_PROGRESS`に保持する。今回の再確認で製品不備は追加発見されていないため、同じ実装修正の盲目的な再Dispatchは行わない。
 - attempt-13の`partial` Reportを確認して`_collect AWOP-07-12-R5`を実行した。現行HEADに新規実装差分はなく、R5 Unit 7/7、R2 Unit 9/9、関連Integration 6 pass、`db:validate`、Lint、architecture、file-size、`git diff --check`は成功した。専用DB 2ケースはWorker環境でskip、`db:generate`はEPERM、protocol宣言を使う全体TypeScript gateは未実行である。
 - Coordinatorが同一HEADで実行済みの専用`awop_test` 1/1 pass・skip 0、protocol宣言を解決したtypecheck、PR #56 Head `99a9d41`のrequired CI successを正式Evidenceとして採用する。Worker環境で同じGateを再現できないこと自体は、既知のローカル環境差分であり、製品未完了または外部Blockerではない。次回はこのEvidenceを前提に受入判定だけを行い、新たな実装修正・同一Gateの無限再実行は行わない。
+- attempt-14の`completed` Reportを確認して`_collect AWOP-07-12-R5`を実行した。変更Pathは空で、現行HEADのR5実装に追加差分はない。R5 Unit 7/7、関連R2／C1／R5 16件、`db:validate`、Lint、`git diff --check`、Coordinator同一HEAD Evidence（専用`awop_test` 1/1 pass・skip 0、protocol解決済みtypecheck、required CI success）を確認した。Worker環境で再現できない専用DB 1ケースとprotocol宣言は、既存のCoordinator Evidenceで補完されている。
+- R5 Write Scope、AC、Validation、親PR #56 Head `99a9d41`の差分とCIを最終突合し、`_accept AWOP-07-12-R5`を実行してR5を`DONE`へ受入した。R5はR4へ渡すpost-Revert readinessだけを所有し、Task／Reservation terminal副作用を持たないため、R4の開始ゲートを解消した。

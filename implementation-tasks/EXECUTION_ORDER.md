@@ -40,7 +40,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 - `AWOP-09-04`：親、C1、C2が`IN_PROGRESS`。C0／C0-I1は受入済み、C2は既存Project／Runner配布API不足の`partial`を回収済み。C1はAWOP-07、AWOP-09-01、C0／C0-I1の受入を確認し、C2と非重複のため`none`／`web`でWorker-1のattempt-01へ並行Dispatchしたが、Human GateのBrowser API／固定DTO不足で変更Pathなしの`partial`を回収した。この不足はC1の禁止Scopeを広げず、Control Plane追補`AWOP-09-04-C1-I1`へ分離した。I1のRoute／Read／DTOを先行Dispatchし、attempt-01で実装差分と対象Validationは確認できたが、専用`awop_test` Integrationが未実行のためpartialを回収した。local-test-dbでのattempt-02はWorker Host環境プロファイルが利用不可または安全でないためCodex実行前に停止したblocked結果だが、Ticket固有Blockerではなく再試行可能な実行エラーとして回収し、I1を`IN_PROGRESS`で保持する。09-03-C0-I1と重なるCompositionは`AWOP-09-04-C1-I2`へ分離して09-03-I1受入後に接続する。I1／I2受入後にC1を再Dispatchし、C1／C2の成果は親Web PR #5へ、I1／I2の成果は親Control Plane PR #45へ統合する。C1／I1／I2専用PRは作成しない。
-- `AWOP-07-12`：C0〜C2は純粋契約／Mock／Fixture範囲として`DONE`だが、親は`IN_PROGRESS`へ戻した。PR #56の未解決P1 5件をR1〜R5へ正式追補し、R2を`IN_PROGRESS`としてDispatch済み、R1／R3／R4／R5は依存解消待ちの`BACKLOG`で保持する。実行順は`R2 → R1 → (R3 ∥ R5) → R4`で、durable persistence／Schema／Migration、Runner／Transport handoff、Close-before-Delete、atomic terminal、Revert bindingの実差分と専用DB／CI Evidenceが揃うまでPR #56は受入・Merge保留とする。
+- `AWOP-07-12`：C0〜C2は純粋契約／Mock／Fixture範囲として`DONE`だが、親は`IN_PROGRESS`へ戻した。PR #56の未解決P1 5件をR1〜R5へ正式追補し、R2／R1／R3／R5を`DONE`として受入、依存が解消したR4を`READY`へ昇格した。実行順は`R2 → R1 → (R3 ∥ R5) → R4`で、R4のatomic terminal実差分と専用DB／CI Evidence、親AC-18のTraceabilityが揃うまでPR #56は受入・Merge保留とする。
 
 ### AWOP-07-12 P1追補実行順（2026-09-17）
 
@@ -48,8 +48,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 `[AWOP-07-12-R2](./07-conflict-and-gates/tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md)`（DONE）
 → `[AWOP-07-12-R1](./07-conflict-and-gates/tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md)`（DONE）
-→ `[AWOP-07-12-R3](./07-conflict-and-gates/tickets/AWOP-07-12-R3-close-delete-ordering.md)`（DONE） ∥ `[AWOP-07-12-R5](./07-conflict-and-gates/tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md)`（IN_PROGRESS）
-→ `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（BACKLOG）。
+→ `[AWOP-07-12-R3](./07-conflict-and-gates/tickets/AWOP-07-12-R3-close-delete-ordering.md)`（DONE） ∥ `[AWOP-07-12-R5](./07-conflict-and-gates/tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md)`（DONE）
+→ `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（READY）。
 
 R2は共有するserver-owned target binding Schema／Migrationを所有するため、R1〜R5の先頭で単独Dispatchする。R3とR5はR1受入後に非重複Write Scopeとして並行Dispatchでき、R4は両方のRemote確認／Revert Evidenceが受入済みになった後にのみ開始する。R1〜R5の未確認中は親を`IN_PROGRESS`に保持し、PR #56のGitHub `CLEAN`表示だけでは完了扱いにしない。
 

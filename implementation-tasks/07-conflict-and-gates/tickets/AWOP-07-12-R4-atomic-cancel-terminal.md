@@ -1,6 +1,6 @@
 # AWOP-07-12-R4: Remote確認後のatomic Cancel terminal
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：5人日
 - 種別：親追補子Ticket（PR #56レビューP1）
