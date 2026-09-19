@@ -81,6 +81,17 @@ R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Test�
 PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
 
 R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`とmerge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認して`DONE`へ受入した。親AWOP-09-06の対象、受け入れ条件、検証項目も最終確認し、親を`DONE`へ更新した。
+
+### AWOP-09-03 C0 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-03-C0-I1 | [Project Dashboard Read Projection API](./tickets/AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5 | AWOP-09-01、既存Read Model | DONE |
+| AWOP-09-03-C0-I6 | [Dashboard Production Build import解決](./tickets/AWOP-09-03-C0-I6-dashboard-build-module-resolution.md) | 1 | C0-I2〜I5 | DONE |
+| AWOP-09-03-C0-I7 | [Dashboard Production Build推移import解決](./tickets/AWOP-09-03-C0-I7-dashboard-build-transitive-module-resolution.md) | 1 | C0-I6 | DONE |
+
+既存Read ModelとWeb実装の接続に必要なControl Plane側の読み取りAPIとProduction Build import解決をC0本体から分離し、I1〜I7をすべて受入済み。C0／C1／C2、専用DB／SSR UI Integration、Control Plane PR #57とWeb PR #7のrequired CIを確認し、親AWOP-09-03も`DONE`として最終受入した。
+
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
