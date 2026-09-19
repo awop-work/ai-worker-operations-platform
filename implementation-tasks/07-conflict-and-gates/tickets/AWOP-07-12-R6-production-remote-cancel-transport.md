@@ -1,6 +1,6 @@
 # AWOP-07-12-R6: Production Remote Cancel Transportレビュー追補
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/07-conflict-and-gates.md` 節12.5、`requirements/05-local-runner.md` 節8.1、節8.6、節8.7
@@ -60,12 +60,12 @@
 
 ## 対象
 
-- [ ] Pairing成功時に32 bytes、43文字Base64URLのDevice Credentialを1度だけ返し、Serverには専用HMAC digestだけを保存する
-- [ ] 既存Credential lifecycleの5操作とRunner Session connectをHTTPS Routeへ接続する
-- [ ] 現在のCredential、Runner Session、Restore Generation、Membership、RepositoryRunnerBindingを照合してhandoffを1件ずつclaimする
-- [ ] RunnerのOperation JournalとRemote実状態照合を通してPR CloseとRemote Branch削除を実行する
-- [ ] Runner ResultからServer-owned Evidenceを作成し、既存terminal transactionへ渡す
-- [ ] Protocol、Control Plane Route、Runner adapterを通すIntegration Testを追加する
+- [x] Pairing成功時に32 bytes、43文字Base64URLのDevice Credentialを1度だけ返し、Serverには専用HMAC digestだけを保存する
+- [x] 既存Credential lifecycleの5操作とRunner Session connectをHTTPS Routeへ接続する
+- [x] 現在のCredential、Runner Session、Restore Generation、Membership、RepositoryRunnerBindingを照合してhandoffを1件ずつclaimする
+- [x] RunnerのOperation JournalとRemote実状態照合を通してPR CloseとRemote Branch削除を実行する
+- [x] Runner ResultからServer-owned Evidenceを作成し、既存terminal transactionへ渡す
+- [x] Protocol、Control Plane Route、Runner adapterを通すIntegration Testを追加する
 
 ## 対象外
 
@@ -78,23 +78,36 @@
 
 ## 受け入れ条件
 
-- [ ] Device Credential平文をDB、Log、Audit、Error、file、CLI出力へ残さず、Keychain保存失敗または応答消失時に再表示しない
-- [ ] 再接続後の旧Session、旧Restore Generation、旧dispatch attemptでhandoffまたはResultを進めない
-- [ ] 並行claimで同じoperationを二重配送せず、claim期限後の再送でもoperation IDとpayload digestを維持する
-- [ ] confirmed `CLOSED`より前にDeleteを渡さず、confirmed `ABSENT`より前にTaskを`CANCELED`へ進めない
-- [ ] CloseまたはDeleteのResult通知消失後はRemoteを再照合し、mutationを無条件に再実行しない
-- [ ] URL、local path、raw output、Client発行Evidence IDをResultとして受理しない
-- [ ] 実RouteとRunner production adapterを通し、registration、session、claim、Close、Result、Delete、terminalを実GitHub接続なしで確認できる
+- [x] Device Credential平文をDB、Log、Audit、Error、file、CLI出力へ残さず、Keychain保存失敗または応答消失時に再表示しない
+- [x] 再接続後の旧Session、旧Restore Generation、旧dispatch attemptでhandoffまたはResultを進めない
+- [x] 並行claimで同じoperationを二重配送せず、claim期限後の再送でもoperation IDとpayload digestを維持する
+- [x] confirmed `CLOSED`より前にDeleteを渡さず、confirmed `ABSENT`より前にTaskを`CANCELED`へ進めない
+- [x] CloseまたはDeleteのResult通知消失後はRemoteを再照合し、mutationを無条件に再実行しない
+- [x] URL、local path、raw output、Client発行Evidence IDをResultとして受理しない
+- [x] 実RouteとRunner production adapterを通し、registration、session、claim、Close、Result、Delete、terminalを実GitHub接続なしで確認できる
 
 ## 検証
 
-- [ ] `awop-protocol`: `npm run typecheck && npm test && npm pack --dry-run && git diff --check`
-- [ ] `awop-control-plane`: `npm run db:validate && npm run db:generate && npm run check && git diff --check`
-- [ ] `awop-runner`: `npm run typecheck && npm test && npm run test:integration && npm run build && git diff --check`
-- [ ] ProtocolとRunnerのPR CI、awop-control-plane#56の必須CI
+- [x] `awop-protocol`: `npm run typecheck && npm test && npm pack --dry-run && git diff --check`
+- [x] `awop-control-plane`: `npm run db:validate && npm run db:generate && npm run check && git diff --check`
+- [x] `awop-runner`: `npm run typecheck && npm test && npm run test:integration && npm run build && git diff --check`
+- [x] ProtocolとRunnerのPR CI、awop-control-plane#56の必須CI
 
 ## 実装メモ
 
 HTTPS pull型とし、既存の永続handoffを1件ずつclaimする。共有DTOは固定commitの`@awop/protocol/runner-api`だけを使う。Control PlaneにGitHub Credentialやlocal Repository Pathを渡さず、RunnerがGitHub CLIとGit操作を所有する。
 
 systemd Credential ID、Key material、実VPS、実DomainはDeploy Gateに残す。Repository Testの成功をDeploy Gate完了と扱わない。
+
+## Evidence
+
+- `awop-protocol` PR #5、commit `948b7f3`: 型検査、38 tests、package dry-run、diff check、PR CI成功
+- `awop-runner` PR #21、commits `55c21cc`、`1616300`: 型検査、273 unit tests、30 integration tests、native build、diff check、PR CI成功
+- `awop-control-plane` PR #56、commits `60c9ef0`〜`17dd5a1`: architecture、型検査、1376 tests（0 fail）、Web build、diff check、PR CI成功
+- AWOP-07-12 dedicated PostgreSQL gate: 28 tests、28 pass、0 fail、0 skip
+- 実GitHub RemoteのClose／Delete／Revert操作、実Credential、実VPS／Domainは使用していない
+
+## Coordinator Review
+
+- 2026-09-20: requirements節12.5とLocal Runner節8.1、8.6、8.7に照らし、Device Credential認証、HTTPS pull claim、Runner-owned Finalizer、Remote再確認、Server-owned Evidence、既存terminal transactionへの接続を確認した。
+- 判定: 受け入れ条件と3リポジトリの必須CIを満たすため、`AWOP-07-12-R6`をDONEとする。Deploy Gateは別途残る。
