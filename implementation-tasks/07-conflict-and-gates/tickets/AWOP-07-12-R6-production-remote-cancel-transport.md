@@ -1,13 +1,13 @@
 # AWOP-07-12-R6: Production Remote Cancel Transportレビュー追補
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/07-conflict-and-gates.md` 節12.5、`requirements/05-local-runner.md` 節8.1、節8.6、節8.7
 - 対応AC：AC-18
 - 親チケット：AWOP-07-12
 - 依存：AWOP-07-12-C0〜C2、AWOP-05-02、AWOP-05-03-D0、AWOP-05-03-D2、AWOP-05-05-C0
-- 対象PR：awop-control-plane#56
+- 対象PR：awop-control-plane#56、awop-runner#21、awop-protocol#5
 
 ## 目的
 
@@ -66,6 +66,9 @@
 - [x] RunnerのOperation JournalとRemote実状態照合を通してPR CloseとRemote Branch削除を実行する
 - [x] Runner ResultからServer-owned Evidenceを作成し、既存terminal transactionへ渡す
 - [x] Protocol、Control Plane Route、Runner adapterを通すIntegration Testを追加する
+- [x] 統合済みCancelをRevert Request commandへ変換し、RunnerがRevert統合を再確認して安全なResultを返す
+- [ ] Deploy Gateで確定した設定からControl Planeのprocess-owned Composition Rootを構成し、`AuthServerRuntimeOwner`をproduction startupへ接続する
+- [ ] Ownerが選択したRepository bindingの永続入力を確定し、Runnerのno-args production entrypointからRemote Cancel loopを起動する
 
 ## 対象外
 
@@ -85,6 +88,7 @@
 - [x] CloseまたはDeleteのResult通知消失後はRemoteを再照合し、mutationを無条件に再実行しない
 - [x] URL、local path、raw output、Client発行Evidence IDをResultとして受理しない
 - [x] 実RouteとRunner production adapterを通し、registration、session、claim、Close、Result、Delete、terminalを実GitHub接続なしで確認できる
+- [ ] production startupからControl Plane route dependenciesとRunner Remote Cancel loopへ到達できる
 
 ## 検証
 
@@ -104,6 +108,7 @@ systemd Credential ID、Key material、実VPS、実DomainはDeploy Gateに残す
 - `awop-protocol` PR #5、commit `948b7f3`: 型検査、38 tests、package dry-run、diff check、PR CI成功
 - `awop-runner` PR #21、commits `55c21cc`、`1616300`: 型検査、273 unit tests、30 integration tests、native build、diff check、PR CI成功
 - `awop-control-plane` PR #56、commits `60c9ef0`〜`17dd5a1`: architecture、型検査、1376 tests（0 fail）、Web build、diff check、PR CI成功
+- Review correction: `awop-protocol` commit `cf59fa0`、`awop-runner` commit `f41afb7`、`awop-control-plane` commit `74df93b`でRevert transportを追加した。Protocol 39 tests、Runner 274 unit／31 integration tests、Control Plane 1378 testsと対象DB integration 2 tests、各typecheck／build／diff checkを確認した
 - AWOP-07-12 dedicated PostgreSQL gate: 28 tests、28 pass、0 fail、0 skip
 - 実GitHub RemoteのClose／Delete／Revert操作、実Credential、実VPS／Domainは使用していない
 
@@ -111,3 +116,5 @@ systemd Credential ID、Key material、実VPS、実DomainはDeploy Gateに残す
 
 - 2026-09-20: requirements節12.5とLocal Runner節8.1、8.6、8.7に照らし、Device Credential認証、HTTPS pull claim、Runner-owned Finalizer、Remote再確認、Server-owned Evidence、既存terminal transactionへの接続を確認した。
 - 判定: 受け入れ条件と3リポジトリの必須CIを満たすため、`AWOP-07-12-R6`をDONEとする。Deploy Gateは別途残る。
+- 2026-09-20 Review correction: 統合済みCancelのwire contract、Control Plane handoff、Runner Revert finalizerは補完した。Revert Resultだけではpost-Revert Verification SnapshotとDONE条件再確認を代替しないため、元Taskは`CANCELING`を維持し、終端はAWOP-07-12-C1へ残す。
+- 判定訂正: production callerが`AuthServerRuntimeOwner`を構成しておらず、Runner no-args entrypointもOwner選択済みRepository bindingの永続入力を持たない。実値や新しい永続契約を推測せず、R6を`IN_PROGRESS`へ戻す。
