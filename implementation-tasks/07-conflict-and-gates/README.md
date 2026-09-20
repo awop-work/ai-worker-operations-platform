@@ -61,7 +61,7 @@
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-07-12-R6 | [Production Remote Cancel Transportレビュー追補](./tickets/AWOP-07-12-R6-production-remote-cancel-transport.md) | 5 | AWOP-07-12-C0〜C2、AWOP-05-02、AWOP-05-03、AWOP-05-05 | DONE |
+| AWOP-07-12-R6 | [Production Remote Cancel Transportレビュー追補](./tickets/AWOP-07-12-R6-production-remote-cancel-transport.md) | 5 | AWOP-07-12-C0〜C2、AWOP-05-02、AWOP-05-03、AWOP-05-05 | IN_PROGRESS |
 
 ### AWOP-07-05 分割済み子チケットの着手状況
 
