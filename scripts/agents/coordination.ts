@@ -319,11 +319,12 @@ async function commandDispatch(
   let workerId: WorkerId = "worker-1";
   let routingSummary = "";
   let repositoryKey: ExecutionRepositoryKey = "spec";
-  let shadowTask: TaskDefinition | null = null;
-  let shadowRouting: ReasoningRoutingMetadata | null = null;
-  let shadowAttempt = 0;
 
-  withLock(() => {
+  const shadowCapture: Readonly<{
+    task: TaskDefinition;
+    routing: ReasoningRoutingMetadata;
+    attempt: number;
+  }> = withLock(() => {
     const state = loadState();
     const ticket = loadTicket(ticketPathArg, root);
     if (!["READY", "IN_PROGRESS"].includes(ticket.status)) {
@@ -354,8 +355,6 @@ async function commandDispatch(
     const routing = readRiskRouting(routed);
     if (!routing) throw new Error("reasoning routing metadata is missing");
     routingSummary = formatRiskRoute(routed);
-    shadowTask = baseDefinition;
-    shadowRouting = routing;
 
     const executionTarget = deriveExecutionTarget(
       baseDefinition,
@@ -394,10 +393,14 @@ async function commandDispatch(
     if (ticket.status === "READY") updateTicketStatus(ticket.path, "IN_PROGRESS", root);
     saveState(state);
     ticketId = ticket.id;
-    shadowAttempt = nextAttempt;
     console.log(`route: ${routingSummary}`);
     console.log(`repository: ${repositoryKey}`);
     console.log(`assigned ${ticket.id} -> ${workerId} (attempt ${state.attempts[ticket.id].attempt})`);
+    return Object.freeze({
+      task: baseDefinition,
+      routing,
+      attempt: nextAttempt,
+    });
   });
 
   notifyAgent(
@@ -405,20 +408,18 @@ async function commandDispatch(
     `Coordinator assigned formal Ticket ${ticketId} to ${repositoryKey}. The fixed Worker host will execute it.`,
   );
 
-  if (shadowTask && shadowRouting && shadowAttempt > 0) {
-    await runJevReasoningShadow(
-      {
-        ticketId,
-        attempt: shadowAttempt,
-        task: shadowTask,
-        heuristic: {
-          reasoning_effort: shadowRouting.reasoning_effort,
-          reason: shadowRouting.reason,
-        },
+  await runJevReasoningShadow(
+    {
+      ticketId,
+      attempt: shadowCapture.attempt,
+      task: shadowCapture.task,
+      heuristic: {
+        reasoning_effort: shadowCapture.routing.reasoning_effort,
+        reason: shadowCapture.routing.reason,
       },
-      runtime,
-    );
-  }
+    },
+    runtime,
+  );
 }
 
 function commandBegin(workerIdArg: string | undefined): void {
