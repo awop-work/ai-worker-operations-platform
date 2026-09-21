@@ -38,6 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 着手中（2026-09-21）
 
+- `AWOP-09-05`（親）：C0-I1とC0を`DONE`へ受入済み。C1はUI部分成果とControl Plane追補I1、production composition追補I2、Fact-update Port追補I3をpartial回収した。I3 attempt-02はWorker Host環境でblockedとなったが、外部Blockerとは扱わず、Coordinator DBで判明したfixture cleanup不備を修正するattempt-03を`none`／`control-plane`でDispatch済み。I3受入→I2再Dispatch→I1再検証→C1→C2→親ACの順に進める。C1は`IN_PROGRESS`、C2は`READY`。
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 
 ### ブロック中（2026-09-21）
@@ -61,7 +62,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W13〜W16 | ~~`AWOP-04-06-D0 → D1 → D2 → AWOP-04-06`~~ → ~~`AWOP-04-07-D0 → D1 → AWOP-04-07`~~ | ~~`AWOP-06-06 → AWOP-06-08`~~ → ~~`AWOP-07-04-C0 → C1 → AWOP-07-04`~~ → ~~`AWOP-07-06-C0 → C1 → AWOP-07-06`~~ → ~~`AWOP-07-07-C0〜C2 → AWOP-07-07`~~ → ~~`AWOP-07-10-C0〜C1 → AWOP-07-10`~~ → ~~`AWOP-07-09-C0〜C1 → AWOP-07-09`~~ → ~~`AWOP-07-08-C0〜C1 → AWOP-07-08`~~ → ~~`AWOP-08-06-C0 → C1 → AWOP-08-06`~~ → ~~`AWOP-09-03-C0〜C2 → AWOP-09-03`~~ → ~~`AWOP-09-04-C0〜C2 → AWOP-09-04`~~ |
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
-| W24〜W25 | なし | `AWOP-09-05-C0〜C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
+| W24〜W25 | なし | `~~AWOP-09-05-C0-I1 → AWOP-09-05-C0~~` → `AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
 | W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | `AWOP-10-04-C0〜C1 → AWOP-10-04` → `AWOP-10-05-C0〜C1 → AWOP-10-05` |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
