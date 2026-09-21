@@ -87,7 +87,7 @@ export TYPESAFE_API_KEY="<local secret>"
 npm run agents -- start
 ```
 
-`TYPESAFE_API_KEY` はRepository、Ticket、Report、Artifactへ保存しない。Workerが起動する`codex exec`にはsafe environmentだけを渡すため、このKeyをWorker child environmentへ転送しない。
+`TYPESAFE_API_KEY` はRepository、Ticket、Report、Artifactへ保存しない。Session起動時にCoordinator paneではTypeSafe／Jev用環境値をunsetし、固定Worker HostだけがShadow request用に保持する。Worker Hostが起動する`codex exec`とCoordination／D3 subprocessにはsafe environmentだけを渡し、このKeyをLLM processや他の子processへ転送しない。
 
 任意設定は次のとおり。
 
