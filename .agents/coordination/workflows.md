@@ -10,6 +10,7 @@
 | テスト追加の要否、適切なテスト層・ケース、実行する検証範囲を変更リスクから判断する | [choose-effective-tests](../skills/choose-effective-tests/SKILL.md) |
 | コードを実装・改修・レビューし、変更箇所の構成や読みやすさを判断する | [readable-maintainable-code](../skills/readable-maintainable-code/SKILL.md) |
 | TypeScriptの型・外部入力・状態・Import／Compile境界、Frontend Coding Rules、module／layer Architectureを実装／レビューする | [awop-typescript](../skills/awop-typescript/SKILL.md) |
+| TypeSafe／Jevのtyped judgment、Choice／Noul／Score、confidence、routing、fallback、評価用telemetryを設計・実装・レビューする | [typesafe-ai](../skills/typesafe-ai/SKILL.md) |
 | Rust backendのHandler／Use Case／Domain／Repository、module／crate Architecture、validation、authorization、transaction、async境界を実装／レビューする | [awop-rust](../skills/awop-rust/SKILL.md) |
 | Next.jsのRouting・Server／Client・Action／Handler・Cache・設定を変更する | [awop-nextjs](../skills/awop-nextjs/SKILL.md) |
 | ReactのComponent・State・Effect・操作・Accessibilityを実装／レビューする | [awop-react-quality](../skills/awop-react-quality/SKILL.md) |
