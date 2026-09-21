@@ -79,3 +79,9 @@ I2 attempt-01はproduction Read／Auth compositionとfail-closed POSTまで実�
 - attempt-07のfixture修正後、Coordinatorの専用`awop_test` DBでIntegration 3件を再実行した。
 - PostgreSQL接続は成立したが、3件ともfixture生成時の`claims` INSERTで`INSERT has more expressions than target columns`となった。必須ケースはまだProduct logicへ到達していないため、I3は受入せず`IN_PROGRESS`を維持する。
 - `claims` fixtureの列／値対応を修正したretryを同じ正式TicketでDispatchし、3件をskipなしで再検証する。
+
+## Coordinator回収記録（2026-09-21、attempt-08）
+
+- `worker-host/worker-1/AWOP-09-05-C1-I3/attempt-08/coordination-report.json`を確認し、`_collect AWOP-09-05-C1-I3`で`REVIEW / partial`として回収した。
+- evidence_refs fixture修正、Unit 6/6、対象Typecheck／Lint、`db:validate`、architecture／file-size check、`git diff --check`は成功した。専用DB Integration 3件はWorker HostのPostgreSQL不通で未検証だった。
+- Coordinatorの専用DB再検証では、fixture生成時の`claims` INSERTが列数不一致で失敗し、3件ともProduct logicへ到達しなかった。I3は受入せず`IN_PROGRESS`を維持し、fixtureの全INSERTを実スキーマと照合するretryへ戻す。
