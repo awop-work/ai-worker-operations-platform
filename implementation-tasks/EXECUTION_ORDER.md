@@ -34,12 +34,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-21）
 
-正式Ticket 611件：`DONE` 561／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 0（TODO 38）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 611件：`DONE` 562／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 38）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 着手中（2026-09-21）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
-- `AWOP-07-12-R6`：親`AWOP-07-12`の受入済み成果は保持する。Protocol／Control Plane／RunnerのRemote Cancel Transport主要実装は各`main`へ統合済みで、受入済み部分を維持する。production startupからのRoute依存解決とRunner Remote Cancel loop到達の2条件が未完了のため`IN_PROGRESS`。実VPS／Domain／Credentialは個別承認なしに扱わない。
 
 ### ブロック中（2026-09-21）
 
