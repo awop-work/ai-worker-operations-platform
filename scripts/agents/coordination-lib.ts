@@ -458,8 +458,8 @@ export function buildPaneShellCommand(root: unknown, agentId: unknown, agentComm
   assert(typeof runtimeRoot === "string" && runtimeRoot.trim(), "runtime root is required");
   const jevEnvironmentIsolation =
     agentId === COORDINATOR_ID
-      ? ""
-      : " && unset TYPESAFE_API_KEY TYPESAFE_BASE_URL TYPESAFE_DEFAULT_MODEL AWOP_JEV_SHADOW AWOP_JEV_TIMEOUT_MS";
+      ? " && unset TYPESAFE_API_KEY TYPESAFE_BASE_URL TYPESAFE_DEFAULT_MODEL AWOP_JEV_SHADOW AWOP_JEV_TIMEOUT_MS"
+      : "";
   return `cd ${shellQuote(root)} && export AWOP_AGENT_ID=${shellQuote(agentId)} && export AWOP_RUNTIME_ROOT=${shellQuote(runtimeRoot)}${jevEnvironmentIsolation} && exec ${agentCommand}`;
 }
 
