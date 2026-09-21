@@ -2,7 +2,7 @@
 
 - 要件：[07 競合、範囲変更、Human Gate](../../requirements/07-conflict-and-gates.md)
 - 実装計画：[IP-07 競合、範囲変更、Human Gate](../../implementation-plan.md#ip-07-競合範囲変更human-gate)
-- 標準工数：125人日
+- 標準工数：148人日（P1追補23人日を含む。既存計画125人日）
 
 ## チケット
 
@@ -40,8 +40,22 @@
 | AWOP-07-09 | [実行中の範囲追加](./tickets/AWOP-07-09.md) | 9 | AWOP-07-07、AWOP-05-09、IP-04 |
 | AWOP-07-10 | [異なる責務の子Task分割](./tickets/AWOP-07-10.md) | 6 | AWOP-07-06、IP-03、IP-04 |
 | AWOP-07-11 | [Cancel状態機械とCancel Review](./tickets/AWOP-07-11.md) | 14 | AWOP-07-08、AWOP-05-09、AWOP-06-06、IP-04 |
-| AWOP-07-12 | [Remote Close、Delete、Revertとstale障害試験](./tickets/AWOP-07-12.md) | 14 | AWOP-07-11、IP-04 Finalizer |
-| **合計** |  | **125** |  |
+| AWOP-07-12 | [Remote Close、Delete、Revertとstale障害試験](./tickets/AWOP-07-12.md) | 37 | AWOP-07-11、IP-04 Finalizer |
+| **合計** |  | **148** |  |
+
+### AWOP-07-12 P1追補（2026-09-17）
+
+既存C0〜C2は純粋な契約・Mock・Fixture範囲の`DONE`を維持するが、親AC-18と`requirements/07-conflict-and-gates.md` §12.5の本番Runtime統合は未完了である。PR `awop-control-plane#56`はP1 Evidence受入までMerge保留とする。
+
+| Ticket | 内容 | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| [AWOP-07-12-R2](./tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md) | server-owned Remote target bindingと永続識別子 | 4 | C0、C1、AWOP-07-11、IP-04、AWOP-09-02 | DONE |
+| [AWOP-07-12-R1](./tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md) | CANCEL決定のdurable Remote handoff | 4 | R2、AWOP-05-05、AWOP-05-06、AWOP-05-09、AWOP-09-02 | DONE |
+| [AWOP-07-12-R3](./tickets/AWOP-07-12-R3-close-delete-ordering.md) | Close確認後だけDeleteを許可するsequencer | 5 | R1、R2、C0 | DONE |
+| [AWOP-07-12-R5](./tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md) | 統合済みCancelのRevert bindingとpost-Revert Evidence | 5 | R1、R2、C1、IP-04、AWOP-09-02 | DONE |
+| [AWOP-07-12-R4](./tickets/AWOP-07-12-R4-atomic-cancel-terminal.md) | Remote確認後のatomic Cancel terminal transaction | 5 | R3、R5、AWOP-07-11、AWOP-06-06、AWOP-09-02 | DONE |
+
+実行順`R2 → R1 → (R3 ∥ R5) → R4`は完了した。P1追補は23人日で、元の標準工数125人日に追加した計画工数148人日を維持する。各Ticketは最大5人日、非重複Write Scope、専用DB／CI／Traceability Gateで受入済みである。
 
 ### AWOP-07-05 分割済み子チケットの着手状況
 
