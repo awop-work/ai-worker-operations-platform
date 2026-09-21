@@ -75,6 +75,30 @@ npm run agents -- _cancel <ticket-id> <note>
 
 `_accept` は実差分・AC・必要Evidenceの確認後だけ行う。初回DispatchはREADY、retryは継続可能なIN_PROGRESSを使う。操作ごとの再承認は要求せず、依頼のScopeと未承認Gateを守る。
 
+## Jev reasoning shadow
+
+開発用reasoning routingは、TypeSafe Jevとの比較をShadow Modeで計測できる。Shadow Modeは既定で無効であり、Jevの結果はWorkerへ渡すreasoning effort、Ticket状態、Dispatch可否を変更しない。Jev APIの失敗、timeout、未設定も通常のDispatchを失敗させない。
+
+有効化する場合はAgent Sessionを起動する前に次を設定する。
+
+```sh
+export AWOP_JEV_SHADOW=1
+export TYPESAFE_API_KEY="<local secret>"
+npm run agents -- start
+```
+
+`TYPESAFE_API_KEY` はRepository、Ticket、Report、Artifactへ保存しない。Workerが起動する`codex exec`にはsafe environmentだけを渡すため、このKeyをWorker child environmentへ転送しない。
+
+任意設定は次のとおり。
+
+- `AWOP_JEV_TIMEOUT_MS`: 1 requestのtimeout。既定`2000`ms、100〜10000msへclampする。
+- `TYPESAFE_DEFAULT_MODEL`: Jev model。未指定時は`jev-latest`。
+- `TYPESAFE_BASE_URL`: TypeSafe API root。未指定時は`https://api.typesafe.ai`。
+
+Jevへ送るStateは、正式Ticketから作成したTask DefinitionのGoal、受け入れ条件、依存、Validation、Constraint、正規化済みRead／Write Scope、Environment Profileに限定する。Source code本文、Raw Log、Credential、ローカル絶対Pathは送信しない。
+
+結果は`implementation-tasks/runtime/jev-shadow/<ticket-id>/attempt-XX.json`へ保存する。記録するのは現行heuristicのreasoning effort、Jevのchoice／confidence／probabilities、実際のmodel、input／output token数、latency、入力hashであり、API KeyとRaw API responseは保存しない。比較結果を本routingへ昇格する前に、Worker outcome、実行時間、retry率と合わせて評価する。
+
 ## Runtimeと復旧
 
 既定の `implementation-tasks/runtime/` はGit対象外の一時情報であり、進捗の正本ではない。`state.json` は割当・attempt、`session.json` はpane、`worker-host/` は回収前artifact、`reports/` は回収済みReportを持つ。
