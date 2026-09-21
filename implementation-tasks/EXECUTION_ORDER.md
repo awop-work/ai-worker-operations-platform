@@ -38,6 +38,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 着手中（2026-09-21）
 
+- `AWOP-10-04-C0`：専用`awop_test` Integration 1/1と局所Validationを確認し、C0を`DONE`へ受入した。並行中のAWOP-09-05-C0-I1差分は受入対象外として分離した。
+- `AWOP-10-04-C1`：attempt-05のcompleted Reportを回収し、Unit 2/2、途中失敗Integration 1/1、専用`awop_test`永続化Integration 1/1、`db:validate`、`git diff --check`を確認して`DONE`へ受入した。
+- `AWOP-10-04`（親）：C0／C1を受入し、Restore世代発行・旧Session／Credential等の失効・Task WAITING化・再Login／再認証待機・途中失敗rollbackの親ACを統合確認して`DONE`へ更新した。
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 
 ### ブロック中（2026-09-21）
@@ -62,7 +65,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | `AWOP-09-05-C0〜C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
-| W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | `AWOP-10-04-C0〜C1 → AWOP-10-04` → `AWOP-10-05-C0〜C1 → AWOP-10-05` |
+| W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → `AWOP-10-05-C0〜C1 → AWOP-10-05` |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
 ### Dispatchと検証の扱い
