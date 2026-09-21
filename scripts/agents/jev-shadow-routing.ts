@@ -103,9 +103,9 @@ type JevShadowInput = Readonly<{
 }>;
 
 type FetchLike = (
-  input: string | URL | globalThis.Request,
-  init?: globalThis.RequestInit,
-) => Promise<globalThis.Response>;
+  input: string | URL,
+  init?: RequestInit,
+) => Promise<Response>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -317,6 +317,7 @@ export async function runJevReasoningShadow(
         Authorization: `Bearer ${apiKey}`,
         Accept: "application/json",
         "Content-Type": "application/json",
+        "User-Agent": "awop-agent-tooling/jev-shadow",
       },
       body: JSON.stringify({
         state,
