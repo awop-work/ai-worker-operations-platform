@@ -32,13 +32,14 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-20）
+## 進捗スナップショット（2026-09-21）
 
-正式Ticket 610件：`DONE` 561／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 0（TODO 38）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 611件：`DONE` 561／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 0（TODO 38）／`BLOCKED` 1／`CANCELED` 9。
 
-### 着手中（2026-09-20）
+### 着手中（2026-09-21）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
+- `AWOP-07-12-R6`：親`AWOP-07-12`の受入済み成果は保持する。Protocol／Control Plane／RunnerのRemote Cancel Transportは受入済み部分を維持し、production startupからのRoute依存解決とRunner Remote Cancel loop到達の2条件が未完了のため`IN_PROGRESS`。実VPS／Domain／Credentialは個別承認なしに扱わない。
 
 ### AWOP-07-12 P1追補実行順（2026-09-19）
 
@@ -56,13 +57,13 @@ R2は共有するserver-owned target binding Schema／Migrationを所有する�
 - 列Bの`AWOP-09-03`と`AWOP-09-04`は、全子・追補Ticket、親Acceptance Criteria、所有Repositoryの最終Head CI、統合Snapshotの構造レビューを確認して`DONE`とした。
 - `AWOP-07-12`は、C0〜C2とP1追補R1〜R5、R4のatomic terminal、専用`awop_test`、required CI、親AC-18のTraceabilityを確認し、親を`DONE`として受入した。
 
-### ブロック中（2026-09-20）
+### ブロック中（2026-09-21）
 
 - `AWOP-01-06-PROP`：Control Plane／Runnerのテスト専用Local Loopback Fixtureと範囲内検証は完了。実HTTPS／WSS経路のCorrelation伝播は、承認済みProtocol入口またはProduction AdapterとMessage配置の決定待ちのため、本番ACを未完了として`BLOCKED`。
 
 ## 実行計画
 
-2026-09-20時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
+2026-09-21時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
 
 ### 先に処理する受入待ち
 
@@ -71,11 +72,13 @@ R2は共有するserver-owned target binding Schema／Migrationを所有する�
 
 ### 次に準備可能な実行単位
 
-- `AWOP-09-05-C0`：`AWOP-04-11`、領域08、`AWOP-09-08`は`DONE`。`web`のWrite Scopeと、受入に使うArtifact／Evidence Read Model境界を確定してから`READY`へ進める。
-- `AWOP-10-04-C0`：`AWOP-01-04`と`AWOP-10-03`は`DONE`で、Staging系Ticketを待つ明示依存はない。Restore世代を所有するRepositoryと非重複Write Scopeを確定してから`READY`へ進める。
-- `AWOP-12-04`、`AWOP-12-05`、`AWOP-12-06`：本文の機能依存とDecision Gateは完了済み。各Acceptance Fixtureの実行先Repository、Write Scope、相互の非重複性を確定すれば、`AWOP-09-05`やStaging系とは独立に開始できる。
+- 並行トラックA：`AWOP-10-04-C0`。`AWOP-01-04`と`AWOP-10-03`は`DONE`で、Staging系Ticketを待つ明示依存はない。Control PlaneのRestore世代・旧Session／Command拒否のWrite Scopeと`local-test-db`検証範囲を確定してから`READY`へ進める。C1はC0受入後とする。
+- 並行トラックB：`AWOP-09-05-C0`。`AWOP-04-11`、領域08、`AWOP-09-08`は`DONE`。WebのRead Model境界、Artifact閲覧権限、画面Write Scopeを確定してから`READY`へ進める。C1／C2はC0受入後、同一Web WorktreeのScope非重複を確認して順次進める。
+- 準備候補：`AWOP-12-04`。`AWOP-04`、`AWOP-06`、`AWOP-07`の機能依存は`DONE`だが、`B-09`は未承認である。さらにTraceabilityは`AWOP-12-04`をAC-23にも関連付ける一方、正式Ticket本文はAC-03／AC-07／AC-15／AC-17だけを掲げるため、正式Scope・Acceptance Fixture実行先・Write Scopeを照合してから`READY`へ進める。
+- 準備候補：`AWOP-12-06`。`AWOP-04`と`AWOP-05`は`DONE`だが、Local Git／Remote／Reconcileを跨ぐため実行先RepositoryとWrite Scopeが未確定である。Control Plane／Runnerへの分割、または明示Owner、`AWOP-07-12-R6`を必要Gateとするかを確定してから`READY`へ進める。
+- 準備候補：`AWOP-12-05`。`AWOP-05`、`AWOP-07`、B-03 Revision 1は確認済みだが、B-08は未承認である。固定初期値によるFixture準備は可能だが、実macOSの正式受入と合否判定はB-08の実測・承認後とし、Runner／Control Planeの実行先とWrite Scopeを先に確定する。
 
-いずれも現時点では正式Ticket本文が`TODO`であり、Write Scopeと実行先確認前に`READY`またはDispatch済みとして扱わない。
+上記のうち`AWOP-10-04-C0`と`AWOP-09-05-C0`を最初の実装候補とする。現時点では正式Ticket本文が`TODO`であり、Write Scope、実行先、非重複Scope、必要Gateの確認前に`READY`またはDispatch済みとして扱わない。
 
 ### 2列の実装順
 
