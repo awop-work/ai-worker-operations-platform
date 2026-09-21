@@ -39,7 +39,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 ### 着手中（2026-09-21）
 
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
-- `AWOP-07-12-R6`：親`AWOP-07-12`の受入済み成果は保持する。Protocol／Control Plane／RunnerのRemote Cancel Transportは受入済み部分を維持し、production startupからのRoute依存解決とRunner Remote Cancel loop到達の2条件が未完了のため`IN_PROGRESS`。実VPS／Domain／Credentialは個別承認なしに扱わない。
+- `AWOP-07-12-R6`：親`AWOP-07-12`の受入済み成果は保持する。Protocol／Control Plane／RunnerのRemote Cancel Transport主要実装は各`main`へ統合済みで、受入済み部分を維持する。production startupからのRoute依存解決とRunner Remote Cancel loop到達の2条件が未完了のため`IN_PROGRESS`。実VPS／Domain／Credentialは個別承認なしに扱わない。
 
 ### ブロック中（2026-09-21）
 
@@ -53,16 +53,6 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 1. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
 2. `AWOP-10-01`：`AWOP-10-10`と`AWOP-10-11`、Staging全体受入、外部Resourceの個別承認が揃った後に親を受入する。
-
-### 次に準備可能な実行単位
-
-- 並行トラックA：`AWOP-10-04-C0`。`AWOP-01-04`と`AWOP-10-03`は`DONE`で、Staging系Ticketを待つ明示依存はない。Control PlaneのRestore世代・旧Session／Command拒否のWrite Scopeと`local-test-db`検証範囲を確定してから`READY`へ進める。C1はC0受入後とする。
-- 並行トラックB：`AWOP-09-05-C0`。`AWOP-04-11`、領域08、`AWOP-09-08`は`DONE`。WebのRead Model境界、Artifact閲覧権限、画面Write Scopeを確定してから`READY`へ進める。C1／C2はC0受入後、同一Web WorktreeのScope非重複を確認して順次進める。
-- 準備候補：`AWOP-12-04`。`AWOP-04`、`AWOP-06`、`AWOP-07`の機能依存は`DONE`だが、`B-09`は未承認である。さらにTraceabilityは`AWOP-12-04`をAC-23にも関連付ける一方、正式Ticket本文はAC-03／AC-07／AC-15／AC-17だけを掲げるため、正式Scope・Acceptance Fixture実行先・Write Scopeを照合してから`READY`へ進める。
-- 準備候補：`AWOP-12-06`。`AWOP-04`と`AWOP-05`は`DONE`だが、Local Git／Remote／Reconcileを跨ぐため実行先RepositoryとWrite Scopeが未確定である。Control Plane／Runnerへの分割、または明示Owner、`AWOP-07-12-R6`を必要Gateとするかを確定してから`READY`へ進める。
-- 準備候補：`AWOP-12-05`。`AWOP-05`、`AWOP-07`、B-03 Revision 1は確認済みだが、B-08は未承認である。固定初期値によるFixture準備は可能だが、実macOSの正式受入と合否判定はB-08の実測・承認後とし、Runner／Control Planeの実行先とWrite Scopeを先に確定する。
-
-上記のうち`AWOP-10-04-C0`と`AWOP-09-05-C0`を最初の実装候補とする。現時点では正式Ticket本文が`TODO`であり、Write Scope、実行先、非重複Scope、必要Gateの確認前に`READY`またはDispatch済みとして扱わない。
 
 ### 2列の実装順
 
