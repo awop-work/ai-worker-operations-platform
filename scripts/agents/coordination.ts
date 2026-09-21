@@ -23,6 +23,7 @@ import {
   type CoordinationState,
   type EnvironmentProfile,
   type ExecutionRepositoryKey,
+  type TaskDefinition,
   type WorkerId,
   createInitialState,
   normalizeEnvironmentProfile,
@@ -34,6 +35,7 @@ import {
   validateState,
 } from "./coordination-lib.js";
 import { deriveExecutionTarget } from "./execution-target.js";
+import { runJevReasoningShadow } from "./jev-shadow-routing.js";
 import {
   ensureExecutionWorktree,
   mapTicketWriteScope,
@@ -44,6 +46,7 @@ import {
   formatRiskRoute,
   materializeRoutedTask,
   readRiskRouting,
+  type ReasoningRoutingMetadata,
 } from "./risk-routing.js";
 import {
   findTicketPathById,
@@ -300,11 +303,11 @@ function commandReady(ticketPathArg: string | undefined): void {
   console.log(`${ticket.id} -> READY`);
 }
 
-function commandDispatch(
+async function commandDispatch(
   ticketPathArg: string | undefined,
   environmentProfileArg: string | undefined,
   repositoryKeyArg: string | undefined,
-): void {
+): Promise<void> {
   requireActor(COORDINATOR_ID);
   if (!ticketPathArg) {
     throw new Error(
@@ -316,6 +319,9 @@ function commandDispatch(
   let workerId: WorkerId = "worker-1";
   let routingSummary = "";
   let repositoryKey: ExecutionRepositoryKey = "spec";
+  let shadowTask: TaskDefinition | null = null;
+  let shadowRouting: ReasoningRoutingMetadata | null = null;
+  let shadowAttempt = 0;
 
   withLock(() => {
     const state = loadState();
@@ -348,6 +354,8 @@ function commandDispatch(
     const routing = readRiskRouting(routed);
     if (!routing) throw new Error("reasoning routing metadata is missing");
     routingSummary = formatRiskRoute(routed);
+    shadowTask = baseDefinition;
+    shadowRouting = routing;
 
     const executionTarget = deriveExecutionTarget(
       baseDefinition,
@@ -364,12 +372,13 @@ function commandDispatch(
     extendActiveAttemptPreflight(state, repositoryKey, targetWriteScope);
 
     const stamp = now();
+    const nextAttempt = (existing?.attempt ?? 0) + 1;
     state.attempts[ticket.id] = {
       ticket_id: ticket.id,
       ticket_path: ticket.path,
       phase: "ASSIGNED",
       assigned_worker: workerId,
-      attempt: (existing?.attempt ?? 0) + 1,
+      attempt: nextAttempt,
       outcome: null,
       last_report: existing?.last_report ?? null,
       feedback: existing?.feedback ?? null,
@@ -385,6 +394,7 @@ function commandDispatch(
     if (ticket.status === "READY") updateTicketStatus(ticket.path, "IN_PROGRESS", root);
     saveState(state);
     ticketId = ticket.id;
+    shadowAttempt = nextAttempt;
     console.log(`route: ${routingSummary}`);
     console.log(`repository: ${repositoryKey}`);
     console.log(`assigned ${ticket.id} -> ${workerId} (attempt ${state.attempts[ticket.id].attempt})`);
@@ -394,6 +404,21 @@ function commandDispatch(
     workerId,
     `Coordinator assigned formal Ticket ${ticketId} to ${repositoryKey}. The fixed Worker host will execute it.`,
   );
+
+  if (shadowTask && shadowRouting && shadowAttempt > 0) {
+    await runJevReasoningShadow(
+      {
+        ticketId,
+        attempt: shadowAttempt,
+        task: shadowTask,
+        heuristic: {
+          reasoning_effort: shadowRouting.reasoning_effort,
+          reason: shadowRouting.reason,
+        },
+      },
+      runtime,
+    );
+  }
 }
 
 function commandBegin(workerIdArg: string | undefined): void {
@@ -690,12 +715,12 @@ function printUsage(): void {
   _archive`);
 }
 
-export function main(argv = process.argv.slice(2)): void {
+export async function main(argv = process.argv.slice(2)): Promise<void> {
   const [command, ...args] = argv;
   try {
     switch (command) {
       case "_ready": commandReady(args[0]); break;
-      case "_dispatch": commandDispatch(args[0], args[1], args[2]); break;
+      case "_dispatch": await commandDispatch(args[0], args[1], args[2]); break;
       case "_begin": commandBegin(args[0]); break;
       case "_collect": commandCollect(args[0]); break;
       case "_accept": commandAccept(args[0]); break;
@@ -718,4 +743,6 @@ export function main(argv = process.argv.slice(2)): void {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main();
+}
