@@ -41,22 +41,6 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 - `AWOP-07-12-R6`：親`AWOP-07-12`の受入済み成果は保持する。Protocol／Control Plane／RunnerのRemote Cancel Transportは受入済み部分を維持し、production startupからのRoute依存解決とRunner Remote Cancel loop到達の2条件が未完了のため`IN_PROGRESS`。実VPS／Domain／Credentialは個別承認なしに扱わない。
 
-### AWOP-07-12 P1追補実行順（2026-09-19）
-
-既存C0〜C2の契約実装は削除せず、親AC-18および`requirements/07-conflict-and-gates.md` §12.5を満たすProduction Runtime統合の追補として、次の順序を正式化する。
-
-`[AWOP-07-12-R2](./07-conflict-and-gates/tickets/AWOP-07-12-R2-authoritative-remote-target-binding.md)`（DONE）
-→ `[AWOP-07-12-R1](./07-conflict-and-gates/tickets/AWOP-07-12-R1-cancel-review-durable-remote-handoff.md)`（DONE）
-→ `[AWOP-07-12-R3](./07-conflict-and-gates/tickets/AWOP-07-12-R3-close-delete-ordering.md)`（DONE） ∥ `[AWOP-07-12-R5](./07-conflict-and-gates/tickets/AWOP-07-12-R5-integrated-cancel-revert-binding.md)`（DONE）
-→ `[AWOP-07-12-R4](./07-conflict-and-gates/tickets/AWOP-07-12-R4-atomic-cancel-terminal.md)`（DONE）。
-
-R2は共有するserver-owned target binding Schema／Migrationを所有するため、R1〜R5の先頭で単独Dispatchする。R3とR5はR1受入後に非重複Write Scopeとして並行Dispatchでき、R4は両方のRemote確認／Revert Evidenceが受入済みになった後にのみ開始する。R1〜R5の未確認中は親を`IN_PROGRESS`に保持し、PR #56のGitHub `CLEAN`表示だけでは完了扱いにしない。
-
-### 完了更新（2026-09-20）
-
-- 列Bの`AWOP-09-03`と`AWOP-09-04`は、全子・追補Ticket、親Acceptance Criteria、所有Repositoryの最終Head CI、統合Snapshotの構造レビューを確認して`DONE`とした。
-- `AWOP-07-12`は、C0〜C2とP1追補R1〜R5、R4のatomic terminal、専用`awop_test`、required CI、親AC-18のTraceabilityを確認し、親を`DONE`として受入した。
-
 ### ブロック中（2026-09-21）
 
 - `AWOP-01-06-PROP`：Control Plane／Runnerのテスト専用Local Loopback Fixtureと範囲内検証は完了。実HTTPS／WSS経路のCorrelation伝播は、承認済みProtocol入口またはProduction AdapterとMessage配置の決定待ちのため、本番ACを未完了として`BLOCKED`。
