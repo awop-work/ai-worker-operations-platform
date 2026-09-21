@@ -81,6 +81,45 @@ R4はcurrent main統合後のProject Context Fixture不整合を対象Unit Test�
 PR #93再レビューのMigration／Schema Gate不足に対してR5を起票した。Provider Permission／Execution Policy SnapshotのMigration自体は変更せず、exact history、Table、Project-scoped Key／FKをFresh `awop_test`で検証する。
 
 R5はMigration 23〜25のexact history、3 Tableの列・Project-scoped Index／Foreign Key／Check制約、Credential非保持をIntegration Gateへ追随させた。専用`awop_test`で`prisma-table-definitions` 6/6、`prisma-baseline` 4/4、`migration-recovery` 2/2を非Skip・失敗0で確認し、変更後PR #93のBuild／Lint／Typecheck／Unit Test各`SUCCESS`とmerge commit `2f907c2737f3565bd0a0f4dd368a4c761a52e0c7`を確認して`DONE`へ受入した。親AWOP-09-06の対象、受け入れ条件、検証項目も最終確認し、親を`DONE`へ更新した。
+
+### AWOP-09-04 C0 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-04-C0-I1 | [Requester向けContract Version Read投影](./tickets/AWOP-09-04-C0-I1-requester-contract-version-read-projection.md) | 2 | C0、AWOP-03、AWOP-09-01 | DONE |
+
+### AWOP-09-04 C1 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-04-C1-I1 | [Human Gate Browser API・固定DTO](./tickets/AWOP-09-04-C1-I1-human-gate-browser-api.md) | 5 | AWOP-07-07-C0〜C2、AWOP-09-01 | DONE |
+| AWOP-09-04-C1-I2 | [Human Gate／Project settings Composition Root接続](./tickets/AWOP-09-04-C1-I2-human-gate-browser-composition.md) | 2 | C1-I1、C2-I1、AWOP-09-03-C0-I1 | DONE |
+| AWOP-09-04-C1-I3 | [Human Gate Webpack Module Resolution](./tickets/AWOP-09-04-C1-I3-human-gate-webpack-module-resolution.md) | 1 | C1-I1、C1-I2 | DONE |
+| AWOP-09-04-C1-I4 | [Human Gate Browser Actor Context](./tickets/AWOP-09-04-C1-I4-human-gate-browser-actor-context.md) | 2 | C1-I1、C1-I2 | DONE |
+| AWOP-09-04-C1-I5 | [Human Gate Authenticated Action Wiring](./tickets/AWOP-09-04-C1-I5-human-gate-authenticated-action-wiring.md) | 2 | C1-I3、C1-I4 | DONE |
+| AWOP-09-04-C1-I6 | [Web CI Webpack Build接続](./tickets/AWOP-09-04-C1-I6-web-ci-webpack-build.md) | 1 | C1-I3、C1-I5、Web親Head | DONE |
+| AWOP-09-04-C1-I7 | [Control Plane Build Module Resolution](./tickets/AWOP-09-04-C1-I7-control-plane-build-module-resolution.md) | 1 | C1-I4、C2-I1、Control Plane親Head | DONE |
+
+AWOP-09-04-C1のattempt-01で判明したBrowser API／DTO不足を、C1のWeb Scopeへ混ぜないControl Plane追補として管理する。I1のRoute／Read／DTOを先行し、09-03-C0-I1と共有するCompositionをI2で接続した後にC1を再Dispatchする。実装成果は09-04親Control Plane PRへ集約する。
+
+### AWOP-09-04 C2 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-04-C2-I1 | [Project／Runner設定Read API・固定DTO](./tickets/AWOP-09-04-C2-I1-project-runner-settings-read-api.md) | 5 | C2、AWOP-02、AWOP-09-01 | DONE |
+
+AWOP-09-04-C2 attempt-02で確認されたProject／Repository／Provider／Runner設定Read API不足を、C2のWeb Scopeへ混ぜないControl Plane追補として管理する。C2-I1は共有Compositionを変更せず、既存Read Portから安全DTOを構成したが、attempt-01はComposition未接続と専用Integration skipを残して`IN_PROGRESS`で回収した。Composition接続はC1-I2へ集約し、成果は09-04親Control Plane PRへ集約する。
+
+2026-09-20、C0〜C2とC0-I1／C1-I1〜I7／C2-I1を受入し、Web PR #5最終Head `9e789b2`とControl Plane PR #45最終Head `f7ee123`のCI成功、親Acceptance Criteria、統合Snapshotの構造を確認して親AWOP-09-04を`DONE`とした。Web PR #5からAWOP-09-03のmerge差分を除き、親Ticket単位の差分を維持している。
+### AWOP-09-03 C0 Integration Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-03-C0-I1 | [Project Dashboard Read Projection API](./tickets/AWOP-09-03-C0-I1-project-dashboard-read-projection.md) | 5 | AWOP-09-01、既存Read Model | DONE |
+| AWOP-09-03-C0-I6 | [Dashboard Production Build import解決](./tickets/AWOP-09-03-C0-I6-dashboard-build-module-resolution.md) | 1 | C0-I2〜I5 | DONE |
+| AWOP-09-03-C0-I7 | [Dashboard Production Build推移import解決](./tickets/AWOP-09-03-C0-I7-dashboard-build-transitive-module-resolution.md) | 1 | C0-I6 | DONE |
+
+既存Read ModelとWeb実装の接続に必要なControl Plane側の読み取りAPIとProduction Build import解決をC0本体から分離し、I1〜I7をすべて受入済み。C0／C1／C2、専用DB／SSR UI Integration、Control Plane PR #57とWeb PR #7のrequired CIを確認し、親AWOP-09-03も`DONE`として最終受入した。
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
@@ -103,6 +142,14 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 1. AWOP-09-01とAWOP-09-02で通信境界を固定する。
 2. DomainのRead Modelができた順にAWOP-09-03〜05を接続する。
 3. AWOP-09-06〜10を並行し、最後にAWOP-09-11で画面横断の品質を確認する。
+
+## 領域09完了後のUI Follow-upメモ
+
+領域09の正式TicketとAWOP-09-11の受入完了後に、[AWOP Console v7 Design Reference](../../docs/design/references/awop-console-v7/README.md)を視覚基準としたDesign調整を行う。参照元の`support.js`は画面切替、Filter、Drawer、Accordion、Tab、判断処理のpending／success／errorといった状態遷移の参考に限定し、Design Component用Runtime自体は製品へ導入しない。
+
+Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧、monospaceの識別子、関係表示、Detail Drawerの視覚言語を対象とする。Prototypeの固定幅、inline style、疑似Data、外部Font読み込みはそのまま移植せず、実APIの状態、Semantic HTML、Keyboard／Focus、小画面、`prefers-reduced-motion`を維持する。
+
+このメモは現行TicketのScope、受け入れ条件、状態を変更せず、Follow-up開始時に必要な正式Ticketを別途判定する。
 
 ## 領域外
 
