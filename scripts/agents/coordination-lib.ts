@@ -456,7 +456,11 @@ export function buildPaneShellCommand(root: unknown, agentId: unknown, agentComm
   assert(typeof root === "string" && root.trim(), "root is required");
   assert(typeof agentCommand === "string" && agentCommand.trim(), "agent command is required");
   assert(typeof runtimeRoot === "string" && runtimeRoot.trim(), "runtime root is required");
-  return `cd ${shellQuote(root)} && export AWOP_AGENT_ID=${shellQuote(agentId)} && export AWOP_RUNTIME_ROOT=${shellQuote(runtimeRoot)} && exec ${agentCommand}`;
+  const jevEnvironmentIsolation =
+    agentId === COORDINATOR_ID
+      ? ""
+      : " && unset TYPESAFE_API_KEY TYPESAFE_BASE_URL TYPESAFE_DEFAULT_MODEL AWOP_JEV_SHADOW AWOP_JEV_TIMEOUT_MS";
+  return `cd ${shellQuote(root)} && export AWOP_AGENT_ID=${shellQuote(agentId)} && export AWOP_RUNTIME_ROOT=${shellQuote(runtimeRoot)}${jevEnvironmentIsolation} && exec ${agentCommand}`;
 }
 
 export function buildRolePrompt(agentId: unknown, runtimeRoot: unknown = "$AWOP_RUNTIME_ROOT"): string {
