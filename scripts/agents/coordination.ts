@@ -23,7 +23,6 @@ import {
   type CoordinationState,
   type EnvironmentProfile,
   type ExecutionRepositoryKey,
-  type TaskDefinition,
   type WorkerId,
   createInitialState,
   normalizeEnvironmentProfile,
@@ -35,7 +34,6 @@ import {
   validateState,
 } from "./coordination-lib.js";
 import { deriveExecutionTarget } from "./execution-target.js";
-import { runJevReasoningShadow } from "./jev-shadow-routing.js";
 import {
   ensureExecutionWorktree,
   mapTicketWriteScope,
@@ -46,7 +44,6 @@ import {
   formatRiskRoute,
   materializeRoutedTask,
   readRiskRouting,
-  type ReasoningRoutingMetadata,
 } from "./risk-routing.js";
 import {
   findTicketPathById,
@@ -303,11 +300,11 @@ function commandReady(ticketPathArg: string | undefined): void {
   console.log(`${ticket.id} -> READY`);
 }
 
-async function commandDispatch(
+function commandDispatch(
   ticketPathArg: string | undefined,
   environmentProfileArg: string | undefined,
   repositoryKeyArg: string | undefined,
-): Promise<void> {
+): void {
   requireActor(COORDINATOR_ID);
   if (!ticketPathArg) {
     throw new Error(
@@ -320,11 +317,7 @@ async function commandDispatch(
   let routingSummary = "";
   let repositoryKey: ExecutionRepositoryKey = "spec";
 
-  const shadowCapture: Readonly<{
-    task: TaskDefinition;
-    routing: ReasoningRoutingMetadata;
-    attempt: number;
-  }> = withLock(() => {
+  withLock(() => {
     const state = loadState();
     const ticket = loadTicket(ticketPathArg, root);
     if (!["READY", "IN_PROGRESS"].includes(ticket.status)) {
@@ -371,13 +364,12 @@ async function commandDispatch(
     extendActiveAttemptPreflight(state, repositoryKey, targetWriteScope);
 
     const stamp = now();
-    const nextAttempt = (existing?.attempt ?? 0) + 1;
     state.attempts[ticket.id] = {
       ticket_id: ticket.id,
       ticket_path: ticket.path,
       phase: "ASSIGNED",
       assigned_worker: workerId,
-      attempt: nextAttempt,
+      attempt: (existing?.attempt ?? 0) + 1,
       outcome: null,
       last_report: existing?.last_report ?? null,
       feedback: existing?.feedback ?? null,
@@ -396,29 +388,11 @@ async function commandDispatch(
     console.log(`route: ${routingSummary}`);
     console.log(`repository: ${repositoryKey}`);
     console.log(`assigned ${ticket.id} -> ${workerId} (attempt ${state.attempts[ticket.id].attempt})`);
-    return Object.freeze({
-      task: baseDefinition,
-      routing,
-      attempt: nextAttempt,
-    });
   });
 
   notifyAgent(
     workerId,
     `Coordinator assigned formal Ticket ${ticketId} to ${repositoryKey}. The fixed Worker host will execute it.`,
-  );
-
-  await runJevReasoningShadow(
-    {
-      ticketId,
-      attempt: shadowCapture.attempt,
-      task: shadowCapture.task,
-      heuristic: {
-        reasoning_effort: shadowCapture.routing.reasoning_effort,
-        reason: shadowCapture.routing.reason,
-      },
-    },
-    runtime,
   );
 }
 
@@ -716,12 +690,12 @@ function printUsage(): void {
   _archive`);
 }
 
-export async function main(argv = process.argv.slice(2)): Promise<void> {
+export function main(argv = process.argv.slice(2)): void {
   const [command, ...args] = argv;
   try {
     switch (command) {
       case "_ready": commandReady(args[0]); break;
-      case "_dispatch": await commandDispatch(args[0], args[1], args[2]); break;
+      case "_dispatch": commandDispatch(args[0], args[1], args[2]); break;
       case "_begin": commandBegin(args[0]); break;
       case "_collect": commandCollect(args[0]); break;
       case "_accept": commandAccept(args[0]); break;
@@ -744,6 +718,4 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  void main();
-}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
