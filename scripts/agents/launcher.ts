@@ -734,6 +734,13 @@ Optional environment:
   AWOP_AGENT_SESSION='awop-agents'
   AWOP_AGENTS_NO_ATTACH=1
   AWOP_WORKER_POLL_MS=500
+  AWOP_JEV_SHADOW=1
+  AWOP_JEV_TIMEOUT_MS=2000
+  TYPESAFE_API_KEY='<local secret>'
+  TYPESAFE_DEFAULT_MODEL='jev-latest'
+  TYPESAFE_BASE_URL='https://api.typesafe.ai'
+
+Jev shadow mode never changes the authoritative reasoning route; it only records comparison telemetry under implementation-tasks/runtime/jev-shadow.
 
 Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
