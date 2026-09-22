@@ -111,7 +111,7 @@ npm run agents -- start
 
 Jevへ送るStateは、正式Ticketから作成したTask DefinitionのGoal、受け入れ条件、依存、Validation、Constraint、正規化済みRead／Write Scope、Environment Profileに限定する。Source code本文、Raw Log、Credential、ローカル絶対Pathは送信しない。
 
-結果は`implementation-tasks/runtime/jev-shadow/<ticket-id>/attempt-XX.json`へ保存する。記録するのは現行heuristicのreasoning effort、Jevのchoice／confidence／probabilities、実際のmodel、input／output token数、latency、入力hashであり、API KeyとRaw API responseは保存しない。比較結果を本routingへ昇格する前に、Worker outcome、実行時間、retry率と合わせて評価する。
+結果は`implementation-tasks/runtime/jev-shadow/<ticket-id>/attempt-XX.json`へ保存する。記録するのは現行heuristicのreasoning effort、Jevのchoice／confidence／probabilities、実際のmodel、input／output token数、latency、入力hashに加え、Worker ID、retry回数、Worker実行開始／終了時刻、実行時間、Worker result、Codexが実際に起動したか、実際のmodel／reasoning effort、Coordinatorの最終判断（accepted／changes_requested／blocked／canceled）と判断時刻である。API KeyとRaw API responseは保存しない。これにより同一attemptでheuristic、Jev判断、実行結果、Coordinator判断を比較できる。
 
 ## Runtimeと復旧
 
