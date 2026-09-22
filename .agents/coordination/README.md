@@ -77,6 +77,18 @@ npm run agents -- _cancel <ticket-id> <note>
 
 ## Jev reasoning shadow
 
+TypeSafe公式Skillは手動vendorせず、`skills` CLIのproject-local installとして管理する。Codexのproject pathは`.agents/skills/`なので、導入先は`.agents/skills/typesafe-ai/`とし、`skills-lock.json`をversion controlへ含める。
+
+```sh
+# 追加・復元
+npm run skills:install:typesafe
+
+# upstream更新
+npm run skills:update:typesafe
+```
+
+`skills-lock.json`のsource、skillPath、computedHashをproject-local installの追跡情報とする。TypeSafe Skill本体と同梱fileはCLI管理対象とし、AWOP独自の内容へ手動編集しない。更新時は`npm run skills:update:typesafe`でSkill実体とlockを同時に更新し、差分をreviewする。
+
 開発用reasoning routingは、TypeSafe Jevとの比較をShadow Modeで計測できる。Shadow Modeは既定で無効であり、Jevの結果はWorkerへ渡すreasoning effort、Ticket状態、Dispatch可否を変更しない。Jev APIの失敗、timeout、未設定も通常のDispatchを失敗させない。
 
 有効化する場合はAgent Sessionを起動する前に次を設定する。
