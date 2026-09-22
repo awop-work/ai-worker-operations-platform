@@ -45,6 +45,7 @@ import {
   materializeRoutedTask,
   readRiskRouting,
 } from "./risk-routing.js";
+import { recordJevShadowCoordinatorDecision } from "./jev-shadow-routing.js";
 import {
   findTicketPathById,
   listTicketReservations,
@@ -563,12 +564,23 @@ function commandAccept(ticketId: string | undefined): void {
     }
 
     updateTicketStatus(ticketPath, "DONE", root);
+    let decidedAt: string | null = null;
     if (attempt) {
       attempt.phase = "CLOSED";
       attempt.feedback = null;
-      attempt.updated_at = now();
+      decidedAt = now();
+      attempt.updated_at = decidedAt;
     }
     saveState(state);
+    if (attempt && decidedAt) {
+      recordJevShadowCoordinatorDecision(
+        runtime,
+        ticketId,
+        attempt.attempt,
+        "accepted",
+        decidedAt,
+      );
+    }
     console.log(`${ticketId} -> DONE${attempt ? "" : " (recovered without Runtime attempt)"}`);
   });
 }
@@ -582,8 +594,16 @@ function commandRequestChanges(ticketId: string | undefined, note: string): void
     if (attempt.phase !== "REVIEW") throw new Error(`${ticketId} cannot request changes from ${attempt.phase}`);
     attempt.phase = "CLOSED";
     attempt.feedback = note;
-    attempt.updated_at = now();
+    const decidedAt = now();
+    attempt.updated_at = decidedAt;
     saveState(state);
+    recordJevShadowCoordinatorDecision(
+      runtime,
+      ticketId,
+      attempt.attempt,
+      "changes_requested",
+      decidedAt,
+    );
     console.log(`changes requested for ${ticketId}; Ticket remains IN_PROGRESS`);
   });
 }
@@ -598,12 +618,23 @@ function commandBlock(ticketId: string | undefined, note: string): void {
       throw new Error(`${ticketId} cannot be blocked while an attempt is active`);
     }
     updateTicketStatus(resolveTicketPath(ticketId, state), "BLOCKED", root);
+    let decidedAt: string | null = null;
     if (attempt) {
       attempt.phase = "CLOSED";
       attempt.feedback = note;
-      attempt.updated_at = now();
+      decidedAt = now();
+      attempt.updated_at = decidedAt;
     }
     saveState(state);
+    if (attempt && decidedAt) {
+      recordJevShadowCoordinatorDecision(
+        runtime,
+        ticketId,
+        attempt.attempt,
+        "blocked",
+        decidedAt,
+      );
+    }
     console.log(`${ticketId} -> BLOCKED`);
   });
 }
@@ -618,12 +649,23 @@ function commandCancel(ticketId: string | undefined, note = ""): void {
       throw new Error(`${ticketId} cannot be canceled while an attempt is active`);
     }
     updateTicketStatus(resolveTicketPath(ticketId, state), "CANCELED", root);
+    let decidedAt: string | null = null;
     if (attempt) {
       attempt.phase = "CLOSED";
       attempt.feedback = note || attempt.feedback;
-      attempt.updated_at = now();
+      decidedAt = now();
+      attempt.updated_at = decidedAt;
     }
     saveState(state);
+    if (attempt && decidedAt) {
+      recordJevShadowCoordinatorDecision(
+        runtime,
+        ticketId,
+        attempt.attempt,
+        "canceled",
+        decidedAt,
+      );
+    }
     console.log(`${ticketId} -> CANCELED`);
   });
 }
