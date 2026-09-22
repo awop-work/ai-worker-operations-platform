@@ -101,7 +101,7 @@ export TYPESAFE_API_KEY="<local secret>"
 npm run agents -- start
 ```
 
-`TYPESAFE_API_KEY` はRepository、Ticket、Report、Artifactへ保存しない。Session起動時にCoordinator paneではTypeSafe／Jev用環境値をunsetし、固定Worker HostだけがShadow request用に保持する。Worker Hostが起動する`codex exec`とCoordination／D3 subprocessにはsafe environmentだけを渡し、このKeyをLLM processや他の子processへ転送しない。
+`TYPESAFE_API_KEY` はRepository、Ticket、Report、Artifactへ保存しない。Session起動時にCoordinator paneではTypeSafe／Jev用環境値をunsetする。SecretはPhase 1のShadow requestを行う固定Worker Hostと、Coordinator専用の非LLM Jev decision helperだけが保持する。Worker Hostが起動する`codex exec`とCoordination／D3 subprocessにはsafe environmentだけを渡し、このKeyをLLM processやその他の子processへ転送しない。
 
 任意設定は次のとおり。
 
@@ -112,6 +112,18 @@ npm run agents -- start
 Jevへ送るStateは、正式Ticketから作成したTask DefinitionのGoal、受け入れ条件、依存、Validation、Constraint、正規化済みRead／Write Scope、Environment Profileに限定する。Source code本文、Raw Log、Credential、ローカル絶対Pathは送信しない。
 
 結果は`implementation-tasks/runtime/jev-shadow/<ticket-id>/attempt-XX.json`へ保存する。記録するのは現行heuristicのreasoning effort、Jevのchoice／confidence／probabilities、実際のmodel、input／output token数、latency、入力hashに加え、Worker ID、retry回数、Worker実行開始／終了時刻、実行時間、Worker result、Codexが実際に起動したか、実際のmodel／reasoning effort、Coordinatorの最終判断（accepted／changes_requested／blocked／canceled）と判断時刻である。API KeyとRaw API responseは保存しない。これにより同一attemptでheuristic、Jev判断、実行結果、Coordinator判断を比較できる。
+
+### CoordinatorからのJev判断
+
+Agent Session起動時に`TYPESAFE_API_KEY`が設定されていれば、Workerとは別にloopback専用の非LLM Jev decision helperを起動する。Coordinatorは必要な時だけ次のCommandを同期実行できる。
+
+```sh
+npm run agents -- _jev-assess <ticket.md|ticket-id> <assessment>
+```
+
+`assessment` は `dispatch-readiness`、`repository-ownership`、`scope-clarity`、`validation-level`、`reasoning-effort` のいずれか。Commandはhelperの返答まで待機し、成功時はstdoutへchoice／confidence／latency／modelを返す。Worker割当、Worker queue、Ticket attemptは変更しない。
+
+結果は `implementation-tasks/runtime/jev-assess/<ticket-id>/` に保存する。ArtifactにはJevへ送った正規化済みTicket State、固定Choice question、choice／confidence／probabilities、usage、latencyを含め、API KeyとRaw API responseは含めない。helperやTypeSafeが利用できない場合は `status=unavailable` を返し、Coordinatorは自身の判断で続行する。
 
 ## Runtimeと復旧
 
