@@ -11,9 +11,7 @@
   "scripts": {
     "agents:build": "rm -rf dist/repository-agents && tsc -p tsconfig.agents.json",
     "agents": "npm run agents:build --silent && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
-    "check:agents": "npm run agents:build && node dist/repository-agents/scripts/agents/check-instruction-links.js",
-    "skills:install:typesafe": "npx skills add typesafe-ai/skills --skill typesafe-ai --agent codex -y",
-    "skills:update:typesafe": "npx skills update typesafe-ai -p -y"
+    "check:agents": "npm run agents:build && node dist/repository-agents/scripts/agents/check-instruction-links.js"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
