@@ -34,12 +34,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-22）
 
-正式Ticket 612件：`DONE` 565／`IN_PROGRESS` 4／`READY` 0／`BACKLOG` 0（TODO 31）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 617件：`DONE` 577／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 29（TODO 28）／`BLOCKED` 1／`CANCELED` 9。
 
-### 着手中（2026-09-21）
+### 着手中（2026-09-22）
 
-- `AWOP-09-05`（親）：C0／C0-I1／C1／C1-I1〜I3を`DONE`へ受入済み。C2 attempt-01はWeb側の局所成果を`partial`回収し、production Dashboard ReadのMap Change Approval projection不足を[AWOP-09-05-C2-I1](./09-interface-and-artifacts/tickets/AWOP-09-05-C2-I1-dashboard-map-change-approval-read-projection.md)へ分離した。C2-I1を`READY`で`none`／`control-plane`へDispatchし、I1受入→C2のproduction Web再検証→親ACの順に進める。C2と親は`IN_PROGRESS`。
-- AWOP-09-05の残りの実行順は、[AWOP-09-05-C2-I1](./09-interface-and-artifacts/tickets/AWOP-09-05-C2-I1-dashboard-map-change-approval-read-projection.md)（Control Plane Read projection）→[AWOP-09-05-C2](./09-interface-and-artifacts/tickets/AWOP-09-05-C2-map-change-approval-ui.md)（production Web再検証）→[AWOP-09-05](./09-interface-and-artifacts/tickets/AWOP-09-05-evidence-screens.md)（親AC結合・受入）とする。
+- `AWOP-09-05`（親）：C0／C0-I1／C1／C1-I1〜I3／C2-I1／C2と親ACを受入し、`DONE`へ更新した。Spec、Control Plane、Webの親単位PRを作成済みである。
+- 次の実行順は`AWOP-09-11-C0`（共通UI状態と基本Accessibility）→`AWOP-09-11-C1`（Error回復・Role・小画面試験）→`AWOP-09-11`（親AC）とする。
 - `AWOP-10-04-C0`：専用`awop_test` Integration 1/1と局所Validationを確認し、C0を`DONE`へ受入した。並行中のAWOP-09-05-C0-I1差分は受入対象外として分離した。
 - `AWOP-10-04-C1`：attempt-05のcompleted Reportを回収し、Unit 2/2、途中失敗Integration 1/1、専用`awop_test`永続化Integration 1/1、`db:validate`、`git diff --check`を確認して`DONE`へ受入した。
 - `AWOP-10-04`（親）：C0／C1を受入し、Restore世代発行・旧Session／Credential等の失効・Task WAITING化・再Login／再認証待機・途中失敗rollbackの親ACを統合確認して`DONE`へ更新した。
