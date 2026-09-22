@@ -24,3 +24,7 @@ implementation-tasks/runtime
 
 # Operating system files
 .DS_Store
+
+# Locally installed third-party agent skills
+.agents/skills/typesafe-ai/
+skills-lock.json
