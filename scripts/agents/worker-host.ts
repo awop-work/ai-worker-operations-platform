@@ -23,7 +23,10 @@ import {
   routeTaskByRisk,
   type ReasoningEffort,
 } from "./risk-routing.js";
-import { runJevReasoningShadow } from "./jev-shadow-routing.js";
+import {
+  recordJevShadowExecution,
+  runJevReasoningShadow,
+} from "./jev-shadow-routing.js";
 import {
   type D3HostSafeResult,
   formatD3HostResultForWorker,
@@ -630,6 +633,29 @@ export async function executeTicketAttempt(
   );
 
   const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
+  const workerStartedAt = new Date().toISOString();
+  const workerStartedMs = Date.now();
+  const recordExecution = (
+    workerResult: CoordinationReport["result"],
+    codexStarted: boolean,
+    actualModel: string | null,
+    actualReasoningEffort: ReasoningEffort | null,
+  ): void => {
+    recordJevShadowExecution(runtimeRoot, {
+      ticketId: latest.ticket_id,
+      attempt: latest.attempt,
+      workerId,
+      retryCount: latest.attempt - 1,
+      workerStartedAt,
+      workerFinishedAt: new Date().toISOString(),
+      durationMs: Date.now() - workerStartedMs,
+      workerResult,
+      codexStarted,
+      actualModel,
+      actualReasoningEffort,
+    });
+  };
+
   const d3HostResult = isD3Attempt(latest.ticket_id)
     ? runD3HostSideAttempt({ env }, runtimeRoot)
     : undefined;
@@ -643,6 +669,7 @@ export async function executeTicketAttempt(
       runtimeRoot,
       env,
     );
+    recordExecution(report.result, false, null, null);
     return 1;
   }
   const invocation = buildCodexExecInvocation(
@@ -662,9 +689,13 @@ export async function executeTicketAttempt(
     env: childEnvironment,
     stdio: "inherit",
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    recordExecution("exec_error", true, invocation.model, invocation.reasoningEffort);
+    throw result.error;
+  }
   const status = result.status ?? 1;
   const report = finalizeAttemptReport(latest, workerId, status, artifacts.outputPath, artifacts.reportPath);
+  recordExecution(report.result, true, invocation.model, invocation.reasoningEffort);
   notifyReportReady(latest, report, artifacts.reportPath, runtimeRoot, workerId, env);
   return status;
 }
