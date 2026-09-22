@@ -5,6 +5,7 @@ on:
     paths:
       - 'package.json'
       - 'package-lock.json'
+      - 'skills-lock.json'
       - '.nvmrc'
       - 'tsconfig.agents.json'
       - 'scripts/agents/**'
