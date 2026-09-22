@@ -10,10 +10,11 @@
 | テスト追加の要否、適切なテスト層・ケース、実行する検証範囲を変更リスクから判断する | [choose-effective-tests](../skills/choose-effective-tests/SKILL.md) |
 | コードを実装・改修・レビューし、変更箇所の構成や読みやすさを判断する | [readable-maintainable-code](../skills/readable-maintainable-code/SKILL.md) |
 | TypeScriptの型・外部入力・状態・Import／Compile境界、Frontend Coding Rules、module／layer Architectureを実装／レビューする | [awop-typescript](../skills/awop-typescript/SKILL.md) |
-| TypeSafe／Jevのtyped judgment、Choice／Noul／Score、confidence、routing、fallback、評価用telemetryを設計・実装・レビューする | [typesafe-ai](../skills/typesafe-ai/SKILL.md) |
 | Rust backendのHandler／Use Case／Domain／Repository、module／crate Architecture、validation、authorization、transaction、async境界を実装／レビューする | [awop-rust](../skills/awop-rust/SKILL.md) |
 | Next.jsのRouting・Server／Client・Action／Handler・Cache・設定を変更する | [awop-nextjs](../skills/awop-nextjs/SKILL.md) |
 | ReactのComponent・State・Effect・操作・Accessibilityを実装／レビューする | [awop-react-quality](../skills/awop-react-quality/SKILL.md) |
+
+TypeSafe／Jevのtyped judgment、Choice／Noul／Score、confidence、routing、fallback、評価用telemetryを扱う場合は、各開発環境へローカルインストールした公式`typesafe-ai` Skillを使う。この第三者SkillはRepositoryの`.agents/skills/`正本には含めない。
 
 通常の割当実装は[Worker Role](worker.md)と実行先 `AGENTS.md` に従い、上表から変更内容に該当するSkillを使う。品質評価の明示依頼は不要である。小さな修正をTicket分解や7観点全体の評価へ拡張しない。文章だけの修正にはCoding Skillを使わない。製品UI等の業務固有手順は所有Repository内のSkillを併用する。
 
