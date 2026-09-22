@@ -29,6 +29,60 @@ export type JevAssessmentQuestion = Readonly<{
   criteria: Readonly<Record<string, string>>;
 }>;
 
+export type JevAssessmentHelperEndpoint = Readonly<{
+  version: 1;
+  pid: number;
+  host: "127.0.0.1";
+  port: number;
+  token: string;
+  started_at: string;
+}>;
+
+export type JevAssessmentRequest = Readonly<{
+  version: 1;
+  request_id: string;
+  ticket_id: string;
+  assessment: JevAssessmentKind;
+  state: JevAssessmentState;
+}>;
+
+export type JevAssessmentSuccess = Readonly<{
+  status: "ok";
+  requested_model: string;
+  model: string;
+  choice: string;
+  confidence: number;
+  probabilities: Readonly<Record<string, number>>;
+  usage: Readonly<{
+    input_tokens: number;
+    output_tokens: number;
+  }>;
+  latency_ms: number;
+}>;
+
+export type JevAssessmentFailure = Readonly<{
+  status: "error";
+  reason:
+    | "timeout"
+    | "connection-error"
+    | "http-error"
+    | "invalid-response"
+    | "missing-api-key";
+  latency_ms: number;
+  http_status?: number;
+}>;
+
+export type JevAssessmentResult = JevAssessmentSuccess | JevAssessmentFailure;
+
+export type JevAssessmentResponse = Readonly<{
+  version: 1;
+  request_id: string;
+  ticket_id: string;
+  assessment: JevAssessmentKind;
+  result: JevAssessmentResult;
+  artifact: string;
+}>;
+
 export function isJevAssessmentKind(value: unknown): value is JevAssessmentKind {
   return (
     typeof value === "string" &&
