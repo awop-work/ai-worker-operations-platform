@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
   validateTaskDefinition,
+  type ReportResult,
   type TaskDefinition,
+  type WorkerId,
 } from "./coordination-lib.js";
 import {
   REASONING_EFFORTS,
@@ -84,6 +86,23 @@ type JevFailure = Readonly<{
   http_status?: number;
 }>;
 
+export type JevShadowExecution = Readonly<{
+  worker_id: WorkerId;
+  retry_count: number;
+  worker_started_at: string;
+  worker_finished_at: string;
+  duration_ms: number;
+  worker_result: ReportResult;
+  codex_started: boolean;
+  actual_model: string | null;
+  actual_reasoning_effort: ReasoningEffort | null;
+}>;
+
+export type JevShadowCoordinatorDecision = Readonly<{
+  decision: "accepted" | "changes_requested" | "blocked" | "canceled";
+  decided_at: string;
+}>;
+
 export type JevShadowArtifact = Readonly<{
   version: 1;
   question_version: typeof QUESTION_VERSION;
@@ -93,6 +112,8 @@ export type JevShadowArtifact = Readonly<{
   input_hash: string;
   heuristic: JevShadowHeuristic;
   jev: JevSuccess | JevSkipped | JevFailure;
+  execution?: JevShadowExecution;
+  coordinator_decision?: JevShadowCoordinatorDecision;
 }>;
 
 type JevShadowInput = Readonly<{
@@ -228,6 +249,88 @@ function writeArtifact(path: string, artifact: JevShadowArtifact): void {
   const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(artifact, null, 2)}\n`, "utf8");
   renameSync(temporary, path);
+}
+
+function readArtifact(path: string): JevShadowArtifact | null {
+  if (!existsSync(path)) return null;
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (
+      !isRecord(value) ||
+      value.version !== 1 ||
+      typeof value.ticket_id !== "string" ||
+      !isNonNegativeInteger(value.attempt)
+    ) {
+      return null;
+    }
+    return value as unknown as JevShadowArtifact;
+  } catch {
+    return null;
+  }
+}
+
+function updateArtifact(
+  runtimeRoot: string,
+  ticketId: string,
+  attempt: number,
+  patch: Partial<Pick<JevShadowArtifact, "execution" | "coordinator_decision">>,
+): void {
+  const path = artifactPath(runtimeRoot, ticketId, attempt);
+  const existing = readArtifact(path);
+  if (!existing) return;
+  try {
+    writeArtifact(path, Object.freeze({ ...existing, ...patch }));
+  } catch {
+    console.warn(
+      `jev-shadow: ${ticketId} telemetry update could not be written; workflow is unaffected`,
+    );
+  }
+}
+
+export function recordJevShadowExecution(
+  runtimeRoot: string,
+  input: Readonly<{
+    ticketId: string;
+    attempt: number;
+    workerId: WorkerId;
+    retryCount: number;
+    workerStartedAt: string;
+    workerFinishedAt: string;
+    durationMs: number;
+    workerResult: ReportResult;
+    codexStarted: boolean;
+    actualModel: string | null;
+    actualReasoningEffort: ReasoningEffort | null;
+  }>,
+): void {
+  updateArtifact(runtimeRoot, input.ticketId, input.attempt, {
+    execution: Object.freeze({
+      worker_id: input.workerId,
+      retry_count: Math.max(0, Math.trunc(input.retryCount)),
+      worker_started_at: input.workerStartedAt,
+      worker_finished_at: input.workerFinishedAt,
+      duration_ms: Math.max(0, Math.trunc(input.durationMs)),
+      worker_result: input.workerResult,
+      codex_started: input.codexStarted,
+      actual_model: input.actualModel,
+      actual_reasoning_effort: input.actualReasoningEffort,
+    }),
+  });
+}
+
+export function recordJevShadowCoordinatorDecision(
+  runtimeRoot: string,
+  ticketId: string,
+  attempt: number,
+  decision: JevShadowCoordinatorDecision["decision"],
+  decidedAt = new Date().toISOString(),
+): void {
+  updateArtifact(runtimeRoot, ticketId, attempt, {
+    coordinator_decision: Object.freeze({
+      decision,
+      decided_at: decidedAt,
+    }),
+  });
 }
 
 function baseArtifact(
