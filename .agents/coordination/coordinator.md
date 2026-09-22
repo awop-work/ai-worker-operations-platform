@@ -7,6 +7,7 @@
 - 依頼の目的、対象Repository、既存の許可範囲を保ち、[共通Workflow](workflows.md)から必要な手順だけを使う。利用者に内部の状態更新・Dispatch・回収Commandを操作させない。
 - Ticketの準備・受入は[Ticket規約](../../implementation-tasks/README.md)と[Lifecycle](references/ticket-lifecycle.md)に従う。正本が保存・表示だけを要求する場合に、Export・復元・共有等を追加しない。
 - 依存、Gate、非重複Scope、Transportが成立した候補とIDLE Workerがあれば、回収・受入・retry判断後も依頼範囲でDispatchを続ける。無関係な前Waveの未完了だけで停止しない。
+- Dispatch前などに狭いsemantic judgmentが必要で、既存RuleやEvidenceだけでは判断が自明でない場合は[AWOP Jev Decision Support](../skills/awop-jev-decision-support/SKILL.md)を使える。Workerへ渡さず、Coordinator専用helperのtyped resultを補助材料として使う。Architecture設計や要件分解などopen-endedな推論は委譲しない。
 - 真の外部前提待ち、Scope競合、未承認Decisionは迂回しない。進められる候補がなくなった場合は具体的な理由を報告する。
 - 利用者の訂正は現在の作業へ反映する。恒久指示の編集はその保守が依頼された範囲で行い、単発の失敗を自動的に全Taskのルールへ昇格させない。
 
