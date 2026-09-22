@@ -3,11 +3,12 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   AGENT_IDS,
   COORDINATOR_ID,
@@ -19,6 +20,7 @@ import {
   selectAgentCommand,
 } from "./coordination-lib.js";
 import { WORKER_MODEL } from "./risk-routing.js";
+import type { JevAssessmentHelperEndpoint } from "./jev-assessment.js";
 
 export interface SessionMetadata {
   version: number;
@@ -108,6 +110,13 @@ const sessionPath = join(runtime, "session.json");
 const coordinationScript = fileURLToPath(
   new URL("./coordination.js", import.meta.url),
 );
+const jevDecisionHelperScript = fileURLToPath(
+  new URL("./jev-decision-helper.js", import.meta.url),
+);
+const jevAssessClientScript = fileURLToPath(
+  new URL("./jev-assess-client.js", import.meta.url),
+);
+const jevHelperEndpointPath = join(runtime, "jev-assess", "helper.json");
 const defaultSessionName = "awop-agents";
 
 function now(): string {
@@ -161,6 +170,130 @@ function loadSessionMetadata(): SessionMetadata | null {
 function saveSessionMetadata(metadata: SessionMetadata): void {
   mkdirSync(runtime, { recursive: true });
   writeFileSync(sessionPath, `${JSON.stringify(metadata, null, 2)}\n`, "utf8");
+}
+
+function processAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readJevHelperEndpoint(): JevAssessmentHelperEndpoint | null {
+  if (!existsSync(jevHelperEndpointPath)) return null;
+  try {
+    const value: unknown = JSON.parse(readFileSync(jevHelperEndpointPath, "utf8"));
+    if (
+      !isRecord(value) ||
+      value.version !== 1 ||
+      !Number.isInteger(value.pid) ||
+      value.host !== "127.0.0.1" ||
+      !Number.isInteger(value.port) ||
+      typeof value.token !== "string" ||
+      !value.token
+    ) {
+      return null;
+    }
+    return value as unknown as JevAssessmentHelperEndpoint;
+  } catch {
+    return null;
+  }
+}
+
+function jevHelperEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return {
+    AWOP_RUNTIME_ROOT: runtime,
+    ...(env.TYPESAFE_API_KEY ? { TYPESAFE_API_KEY: env.TYPESAFE_API_KEY } : {}),
+    ...(env.TYPESAFE_BASE_URL ? { TYPESAFE_BASE_URL: env.TYPESAFE_BASE_URL } : {}),
+    ...(env.TYPESAFE_DEFAULT_MODEL
+      ? { TYPESAFE_DEFAULT_MODEL: env.TYPESAFE_DEFAULT_MODEL }
+      : {}),
+    ...(env.AWOP_JEV_TIMEOUT_MS
+      ? { AWOP_JEV_TIMEOUT_MS: env.AWOP_JEV_TIMEOUT_MS }
+      : {}),
+  };
+}
+
+function ensureJevDecisionHelper(): JevAssessmentHelperEndpoint | null {
+  const existing = readJevHelperEndpoint();
+  if (existing && processAlive(existing.pid)) return existing;
+  if (existsSync(jevHelperEndpointPath)) rmSync(jevHelperEndpointPath, { force: true });
+
+  if (!String(process.env.TYPESAFE_API_KEY ?? "").trim()) {
+    console.log(
+      "Jev decision helper: disabled (TYPESAFE_API_KEY is not set in the session-starting shell)",
+    );
+    return null;
+  }
+
+  mkdirSync(dirname(jevHelperEndpointPath), { recursive: true });
+  const child = spawn(process.execPath, [jevDecisionHelperScript], {
+    cwd: root,
+    env: jevHelperEnvironment(process.env),
+    detached: true,
+    stdio: "ignore",
+  });
+  child.unref();
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    sleepSync(50);
+    const endpoint = readJevHelperEndpoint();
+    if (endpoint && endpoint.pid === child.pid && processAlive(endpoint.pid)) {
+      console.log(`Jev decision helper: RUNNING pid=${endpoint.pid}`);
+      return endpoint;
+    }
+    if (!processAlive(child.pid ?? -1)) break;
+  }
+
+  if (child.pid && processAlive(child.pid)) {
+    try {
+      process.kill(child.pid, "SIGTERM");
+    } catch {
+      // Best effort cleanup.
+    }
+  }
+  console.warn(
+    "Jev decision helper could not start; Coordinator assessments will fail open.",
+  );
+  return null;
+}
+
+function stopJevDecisionHelper(): void {
+  const endpoint = readJevHelperEndpoint();
+  if (!endpoint) {
+    rmSync(jevHelperEndpointPath, { force: true });
+    return;
+  }
+  if (processAlive(endpoint.pid)) {
+    try {
+      process.kill(endpoint.pid, "SIGTERM");
+    } catch {
+      // Best effort cleanup.
+    }
+    for (let attempt = 0; attempt < 20 && processAlive(endpoint.pid); attempt += 1) {
+      sleepSync(50);
+    }
+  }
+  rmSync(jevHelperEndpointPath, { force: true });
+}
+
+function jevHelperStatus(): "RUNNING" | "STOPPED" | "STALE" {
+  const endpoint = readJevHelperEndpoint();
+  if (!endpoint) return "STOPPED";
+  return processAlive(endpoint.pid) ? "RUNNING" : "STALE";
+}
+
+function runJevAssessment(args: string[]): void {
+  const result = spawnSync(process.execPath, [jevAssessClientScript, ...args], {
+    cwd: root,
+    env: process.env,
+    stdio: "inherit",
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
 }
 
 function availableAgentCommands(): string[] {
@@ -482,6 +615,7 @@ function startAgents(): void {
   }
 
   initializeCoordinationRuntime();
+  ensureJevDecisionHelper();
 
   if (existing?.transport === "wezterm") {
     if (transportState === "running") {
@@ -607,6 +741,7 @@ function startAgents(): void {
 function stopAgents(): void {
   const metadata = loadSessionMetadata();
   if (!metadata) {
+    stopJevDecisionHelper();
     console.log(`agent session is not running: ${sessionName()}`);
     return;
   }
@@ -625,6 +760,7 @@ function stopAgents(): void {
     );
   }
   if (state === "stopped") {
+    stopJevDecisionHelper();
     saveSessionMetadata({ ...metadata, stopped_at: now() });
     console.log(
       `agent panes are already stopped; stale session metadata marked stopped: ${metadata.session_name ?? sessionName()}`,
@@ -641,6 +777,7 @@ function stopAgents(): void {
       "One or more WezTerm panes could not be stopped; session metadata was preserved for recovery.",
     );
   }
+  stopJevDecisionHelper();
   saveSessionMetadata({ ...metadata, stopped_at: now() });
   console.log(
     `stopped agent session: ${metadata.session_name ?? sessionName()} (WezTerm)`,
@@ -675,6 +812,7 @@ function statusAgents(): void {
   }
   console.log("Agents");
   console.log(`  coordinator: ${displayState}`);
+  console.log(`  jev-decision-helper: ${jevHelperStatus()}`);
   for (const workerId of WORKER_IDS) {
     console.log(
       `  ${workerId}: host=${displayState} model=${WORKER_MODEL} execution=codex-exec`,
@@ -741,6 +879,7 @@ Optional environment:
   TYPESAFE_BASE_URL='https://api.typesafe.ai'
 
 Jev shadow mode never changes the authoritative reasoning route; it only records comparison telemetry under implementation-tasks/runtime/jev-shadow.
+When TYPESAFE_API_KEY is available at session start, a non-LLM Jev decision helper is also started for Coordinator-only on-demand assessments.
 
 Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
 }
@@ -764,6 +903,10 @@ export function main(argv = process.argv.slice(2)): void {
       const [agentId, ...messageParts] = args;
       const ok = notifyAgent(agentId, messageParts.join(" "));
       process.exitCode = ok ? 0 : 1;
+      return;
+    }
+    if (command === "_jev-assess") {
+      runJevAssessment(args);
       return;
     }
     if (["help", "--help", "-h"].includes(command ?? "")) {
