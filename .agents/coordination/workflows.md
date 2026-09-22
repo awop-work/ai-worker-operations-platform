@@ -5,6 +5,7 @@
 | 依頼／作業 | 読むもの |
 | --- | --- |
 | 正式Ticketの分解、Group実装、統合・PR準備を調整する | [awop-ticket-delivery](../skills/awop-ticket-delivery/SKILL.md) |
+| CoordinatorがDispatch前などの狭いsemantic judgmentをJevへ委譲する | [awop-jev-decision-support](../skills/awop-jev-decision-support/SKILL.md) |
 | PRを要件・Ticket・実装・CIと照合してレビューする | [awop-pr-review](../skills/awop-pr-review/SKILL.md) |
 | PRレビュー指摘を検証し、必要な修正を進める | [awop-pr-review-correction](../skills/awop-pr-review-correction/SKILL.md) |
 | テスト追加の要否、適切なテスト層・ケース、実行する検証範囲を変更リスクから判断する | [choose-effective-tests](../skills/choose-effective-tests/SKILL.md) |
