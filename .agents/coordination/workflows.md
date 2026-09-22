@@ -14,8 +14,6 @@
 | Next.jsのRouting・Server／Client・Action／Handler・Cache・設定を変更する | [awop-nextjs](../skills/awop-nextjs/SKILL.md) |
 | ReactのComponent・State・Effect・操作・Accessibilityを実装／レビューする | [awop-react-quality](../skills/awop-react-quality/SKILL.md) |
 
-TypeSafe／Jevのtyped judgment、Choice／Noul／Score、confidence、routing、fallback、評価用telemetryを扱う場合は、各開発環境へローカルインストールした公式`typesafe-ai` Skillを使う。この第三者SkillはRepositoryの`.agents/skills/`正本には含めない。
-
 通常の割当実装は[Worker Role](worker.md)と実行先 `AGENTS.md` に従い、上表から変更内容に該当するSkillを使う。品質評価の明示依頼は不要である。小さな修正をTicket分解や7観点全体の評価へ拡張しない。文章だけの修正にはCoding Skillを使わない。製品UI等の業務固有手順は所有Repository内のSkillを併用する。
 
 RoleとScopeはSkillを読んでも変わらない。WorkerがDelivery／Correctionを参照しても、Coordinator専用のDispatch・Ticket更新・受入・Remote操作を引き取らない。
