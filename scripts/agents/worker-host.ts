@@ -23,6 +23,7 @@ import {
   routeTaskByRisk,
   type ReasoningEffort,
 } from "./risk-routing.js";
+import { runJevReasoningShadow } from "./jev-shadow-routing.js";
 import {
   type D3HostSafeResult,
   formatD3HostResultForWorker,
@@ -558,12 +559,12 @@ export function finalizeAttemptReport(
   return report;
 }
 
-export function executeTicketAttempt(
+export async function executeTicketAttempt(
   attempt: AttemptRecord,
   workerId: WorkerId,
   runtimeRoot = resolveRuntimeRoot(),
   env: NodeJS.ProcessEnv = process.env,
-): number {
+): Promise<number> {
   if (attempt.assigned_worker !== workerId) throw new Error(`${attempt.ticket_id} is not assigned to ${workerId}`);
   if (!(["ASSIGNED", "RUNNING"] as const).includes(attempt.phase as "ASSIGNED" | "RUNNING")) {
     throw new Error(`${attempt.ticket_id} cannot execute from ${attempt.phase}`);
@@ -606,6 +607,27 @@ export function executeTicketAttempt(
     );
     return 1;
   }
+
+  const routed = readRiskRouting(definition);
+  const fallbackRoute = routed ? null : routeTaskByRisk(definition);
+  await runJevReasoningShadow(
+    {
+      ticketId: latest.ticket_id,
+      attempt: latest.attempt,
+      task: definition,
+      heuristic: routed
+        ? {
+            reasoning_effort: routed.reasoning_effort,
+            reason: routed.reason,
+          }
+        : {
+            reasoning_effort: fallbackRoute!.reasoningEffort,
+            reason: fallbackRoute!.reason,
+          },
+    },
+    runtimeRoot,
+    env,
+  );
 
   const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
   const d3HostResult = isD3Attempt(latest.ticket_id)
@@ -657,7 +679,7 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-export function main(): void {
+export async function main(): Promise<void> {
   const workerId = requireWorkerId(process.env.AWOP_AGENT_ID);
   const runtimeRoot = resolveRuntimeRoot();
   const executedAttempts = new Set<string>();
@@ -677,7 +699,7 @@ export function main(): void {
       if (!executedAttempts.has(key)) {
         executedAttempts.add(key);
         try {
-          executeTicketAttempt(attempt, workerId, runtimeRoot);
+          await executeTicketAttempt(attempt, workerId, runtimeRoot);
         } catch (error: unknown) {
           const message = `${workerId} host failed ${attempt.ticket_id}: ${error instanceof Error ? error.message : String(error)}`;
           console.error(message);
@@ -689,4 +711,6 @@ export function main(): void {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main();
+}
