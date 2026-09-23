@@ -190,13 +190,13 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 | AWOP-09-12-C2 | [Human Gate](./tickets/AWOP-09-12-C2-human-gates.md) | 3 | C0 | DONE |
 | AWOP-09-12-C3 | [Project／Runner設定](./tickets/AWOP-09-12-C3-settings.md) | 3 | C0 | DONE |
 | AWOP-09-12-R1 | [既存画面NavigationとDashboard視覚是正](./tickets/AWOP-09-12-R1-console-navigation-dashboard.md) | 5 | C0〜C3 | DONE |
-| AWOP-09-12-R2 | [DashboardとProject Navigationの余白・柔らかさ調整](./tickets/AWOP-09-12-R2-dashboard-visual-softening.md) | 2 | R1 | IN_PROGRESS |
+| AWOP-09-12-R2 | [DashboardとProject Navigationの余白・柔らかさ調整](./tickets/AWOP-09-12-R2-dashboard-visual-softening.md) | 2 | R1 | DONE |
 
 Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧、monospaceの識別子、関係表示、Detail Drawerの視覚言語を対象とする。Prototypeの固定幅、inline style、疑似Data、外部Font読み込みはそのまま移植せず、実APIの状態、Semantic HTML、Keyboard／Focus、小画面、`prefers-reduced-motion`を維持する。
 
 2026-09-24の実画面再確認で左Navigationと一覧中心のDashboardが未充足と判明したためR1を追加した。R1の実Component描画と回帰確認を経て受入し、親AWOP-09-12も再受入した。元のC0〜C3の受入済み機能と回帰結果は維持した。
 
-利用者がR1のローカルプレビューで左右余白不足と硬い印象を確認したため、R2で視覚Refinementを進める。R2受入まで親AWOP-09-12は`IN_PROGRESS`とする。
+利用者がR1のローカルプレビューで左右余白不足と硬い印象を確認したため、R2で視覚Refinementを行った。実描画・回帰検証と更新後のプレビューを確認し、R2と親AWOP-09-12を受け入れた。
 
 このメモは現行TicketのScope、受け入れ条件、状態を変更せず、Follow-up開始時に必要な正式Ticketを別途判定する。
 

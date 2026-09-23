@@ -34,12 +34,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-24）
 
-正式Ticket 626件：`DONE` 587／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 626件：`DONE` 589／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 進捗記録（2026-09-23）
 
 - `AWOP-09-12`：C0〜C3受入後の視覚再確認で左Navigationと一覧中心のDashboardが欠けていたためR1で是正した。R1のcompleted Report、対象render Test 19件／状態・API Test 21件、Web `npm test` 9件、Typecheck、対象Lint、Build、1440px／正確な390pxの実Component＋実CSS描画、長文・Tab Focus・reduced-motionを確認し、R1と親を`DONE`へ再受入した。実認証Sessionの手操作は未実施。
-- `AWOP-09-12`追加Refinement（2026-09-24）：利用者がR1プレビューでブロックの左右余白不足と硬い印象を確認した。[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)をWebのWorker-1へDispatchして`IN_PROGRESS`。親も`IN_PROGRESS`に戻した。R1までの機能・回帰Evidenceは維持する。
+- `AWOP-09-12`追加Refinement（2026-09-24）：利用者がR1プレビューでブロックの左右余白不足と硬い印象を確認した。[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)をCSS 2ファイルで是正した。1440px／正確な390px描画、長文・Task詳細・Focus・reduced-motion、Web Test 9件と対象render Test 19件を確認し、R2と親を`DONE`へ受入した。読み取り専用プレビューも更新済み。
 - `AWOP-09-05-R1`：attempt-05のcompleted Report、`next.config.ts`の相対`.js` import alias、`git diff --check`を確認して`DONE`へ受入した。Control Plane PR #62は最終Head `757c820f`でmerge済み。同Headのself-hosted CI run `35844382969`は現行required `check`（Regular checks／Next Buildを含む）と`Critical database gates`が成功、Critical DB Testは22 passed／0 failed／0 skipped。旧Foundation／Workflow／Product matrixはskipだった。
 - `AWOP-09-05`（親）：C0／C0-I1／C1／C1-I1〜I3／C2-I1／C2およびR1をすべて受入し、既存の親ACと結合Validationを再確認して`DONE`へ再受入した。R1のTicket更新はSpec PR #171、Control Plane PR #62はmerge済みである。
 - `AWOP-09-11`：C0／C1を受入し、親を`DONE`へ更新した。状態表示、disabled理由、Error回復、権限外操作の非表示、ARIA／Focus静的確認、Role別render、targeted render 19件を確認した。実ブラウザ操作は未実施である。
@@ -56,7 +56,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 追加UI Follow-up（2026-09-23）
 
-- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3と視覚是正R1は受入済み。利用者Feedbackによる[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)を実施中。未実装のPrototype画面・疑似Dataは対象外。
+- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3、視覚是正R1、利用者Feedbackによる[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)を受入済み。未実装のPrototype画面・疑似Dataは対象外。
 
 ## 実行計画
 
