@@ -25,8 +25,8 @@ Project一覧・Landing・Task詳細・Request／Task Contract承認画面をDas
 
 ## 対象
 
-- [ ] 既存画面の一覧、詳細、承認操作と状態説明を共通部品・Tokenで整理する
-- [ ] 長い識別子／文面、狭幅、Loading／Empty／Error／disabled／成功の読みやすさを確認する
+- [x] 既存画面の一覧、詳細、承認操作と状態説明を共通部品・Tokenで整理する
+- [x] 長い識別子／文面、狭幅、Loading／Empty／Error／disabled／成功の読みやすさを確認する
 
 ## 対象外
 
@@ -35,12 +35,18 @@ Project一覧・Landing・Task詳細・Request／Task Contract承認画面をDas
 
 ## 受け入れ条件
 
-- [ ] 対象4画面の視覚と操作部品がC1のDashboardと一貫し、実Dataと既存操作を維持する
-- [ ] 権限外操作の非表示、承認disabled理由、Error復帰、same-origin通信を退行させない
-- [ ] 1440px／390px、長文、Focus／Keyboardで重要情報と操作が保たれる
+- [x] 対象4画面の視覚と操作部品がC1のDashboardと一貫し、実Dataと既存操作を維持する
+- [x] 権限外操作の非表示、承認disabled理由、Error復帰、same-origin通信を退行させない
+- [x] 1440px／390px、長文、Focus／Keyboardで重要情報と操作が保たれる
 
 ## 検証
 
 - [ ] 対象render／interaction／scope Test、Typecheck、対象Lint、Build
-- [ ] Desktop／小画面の実Component＋実CSS描画、長文・状態確認
-- [ ] `git diff --check`とAPI／認可差分確認
+- [x] Desktop／小画面の実Component＋実CSS描画、長文・状態確認
+- [x] `git diff --check`とAPI／認可差分確認
+
+## 受入Evidenceと残作業
+
+- WorkerのWeb Test 9件、対象render／scope Test 41件、Typecheck、対象Lint、Build、`git diff --check`成功を確認した。Coordinatorが実Componentを実Global CSS（TailwindをPostCSSで展開）とCSS Moduleで描画し、ChromeでLanding／Project一覧／Task詳細／Request承認の1440px／390px、長いProject／Task識別子、承認待ちのdisabled状態、reduced-motionを確認した。各画面でDocument横溢れなし。
+- 差分は表示・Layout Class・Project一覧render Testに限定。API、認可・承認条件、非同期状態遷移に変更はない。
+- 既存の`tests/project-dashboard/tsconfig.render.json`はC1からのBadge aliasを解決できず、対象の補助TypecheckがTS2307で失敗する。C2のWrite Scope内で解消し、再検証するまで検証チェックを閉じない。

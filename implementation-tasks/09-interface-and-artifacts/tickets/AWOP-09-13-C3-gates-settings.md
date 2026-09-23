@@ -26,8 +26,8 @@ Human Gateと設定画面をC1で定めたUI言語へ揃え、判断理由と安
 
 ## 対象
 
-- [ ] Gate一覧・詳細・判断操作、Project／Runner設定のSection、状態、警告、Buttonを共通基盤に合わせる
-- [ ] 役割別の表示、disabled理由、Error回復、狭幅・長文を維持する
+- [x] Gate一覧・詳細・判断操作、Project／Runner設定のSection、状態、警告、Buttonを共通基盤に合わせる
+- [x] 役割別の表示、disabled理由、Error回復、狭幅・長文を維持する
 
 ## 対象外
 
@@ -36,12 +36,18 @@ Human Gateと設定画面をC1で定めたUI言語へ揃え、判断理由と安
 
 ## 受け入れ条件
 
-- [ ] Gateと設定のSurface、余白、Typography、操作状態が他画面と一貫する
-- [ ] 権限外操作の非表示、Gateの区別、disabled理由、Error復帰、same-origin通信を退行させない
-- [ ] 1440px／390px、長文、Focus／Keyboard、reduced-motionで重要操作が保たれる
+- [x] Gateと設定のSurface、余白、Typography、操作状態が他画面と一貫する
+- [x] 権限外操作の非表示、Gateの区別、disabled理由、Error復帰、same-origin通信を退行させない
+- [x] 1440px／390px、長文、Focus／Keyboard、reduced-motionで重要操作が保たれる
 
 ## 検証
 
-- [ ] 対象render／interaction／Role Test、Typecheck、対象Lint、Build
-- [ ] Desktop／小画面の実Component＋実CSS描画、状態・Focus確認
-- [ ] `git diff --check`とAPI／認可差分確認
+- [x] 対象render／interaction／Role Test、Typecheck、対象Lint、Build
+- [x] Desktop／小画面の実Component＋実CSS描画、状態・Focus確認
+- [x] `git diff --check`とAPI／認可差分確認
+
+## 受入Evidence
+
+- Workerの対象Test 31件、Typecheck、対象Lint、Build、`git diff --check`成功を確認した。差分はHuman Gate／Project設定／Runner設定のCSS 3ファイルに限定される。
+- Coordinatorが実Componentを実Global CSS（TailwindをPostCSSで展開）と各CSS Moduleで描画し、Chromeで1440px／390px、長いProject／Gate／Task識別子、現在の承認者、Project Admin設定を確認した。両幅でDocument横溢れはなく、Navigationから本文へのKeyboard／Focusとreduced-motionを確認した。
+- API、認可判定、Gate状態、設定更新のロジックには変更がない。Workerのブラウザー権限不足は外部前提ではなく、Coordinatorによる描画確認で補完した。
