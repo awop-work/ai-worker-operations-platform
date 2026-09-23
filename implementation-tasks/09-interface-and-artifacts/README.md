@@ -138,6 +138,14 @@ AWOP-09-05-C0 attempt-01で確認された既存Control Plane Read ModelのMap�
 
 AWOP-09-11はC0→C1の順で受け入れた。既存Web画面の状態表示、基本Accessibility、Error回復、Role別不可視性、小画面の解除手順を静的確認とrender試験で確認した。実ブラウザでの手動確認は未実施。
 
+### AWOP-09-11 Web PR統合追補
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-11-R1 | [現行mainへのWeb PR統合](./tickets/AWOP-09-11-R1-web-pr-main-integration.md) | 2 | C0、C1、Web PR #8／#9 | IN_PROGRESS |
+
+既受入の09-11成果を現行Web `main`へ移す際に、先行PR #8／#9の変更を巻き戻さないためのPR統合作業として管理する。親とC0／C1の受入状態は維持し、R1の差分と最終PR CIは別途確認する。
+
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
