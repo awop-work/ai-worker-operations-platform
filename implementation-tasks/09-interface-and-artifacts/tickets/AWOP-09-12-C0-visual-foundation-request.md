@@ -24,9 +24,9 @@ v7の落ち着いた明色・線・文字・密度を既存Webの共通CSSへ適
 
 ## 対象
 
-- [ ] 既存ClassとComponentを優先し、背景・Surface・文字・Semantic state・Focus・Buttonの共有Tokenを整理する
-- [ ] 既存Request画面の情報階層と操作状態を新しいTokenに合わせる
-- [ ] 明色化に伴う通常文字・状態文字・Focus・disabledの可読性を確認する
+- [x] 既存ClassとComponentを優先し、背景・Surface・文字・Semantic state・Focus・Buttonの共有Tokenを整理する
+- [x] 既存Request画面の情報階層と操作状態を新しいTokenに合わせる
+- [x] 明色化に伴う通常文字・状態文字・Focus・disabledの可読性を確認する
 
 ## 対象外
 
@@ -36,15 +36,15 @@ v7の落ち着いた明色・線・文字・密度を既存Webの共通CSSへ適
 
 ## 受け入れ条件
 
-- [ ] LandingとRequest／承認画面がv7の視覚体系に馴染み、既存の承認・Error・disabled・Loading経路を維持する
-- [ ] 共有Tokenが後続画面に適用でき、文字／状態／Focusに十分なコントラストがある
-- [ ] 小画面と長い文面でも横溢れせず、Keyboard操作とskip linkが機能する
+- [x] LandingとRequest／承認画面がv7の視覚体系に馴染み、既存の承認・Error・disabled・Loading経路を維持する
+- [x] 共有Tokenが後続画面に適用でき、文字／状態／Focusに十分なコントラストがある
+- [x] 小画面と長い文面でも横溢れせず、Keyboard操作とskip linkが機能する
 
 ## 検証
 
-- [ ] Request承認の対象render／scope TestとTypecheck／対象Lint
-- [ ] Desktop／小画面の描画、Focus、長文・状態表示の確認
-- [ ] `git diff --check`
+- [x] Request承認の対象render／scope TestとTypecheck／対象Lint
+- [x] Desktop／小画面の描画、Focus、長文・状態表示の確認
+- [x] `git diff --check`
 
 ## 実装メモ
 

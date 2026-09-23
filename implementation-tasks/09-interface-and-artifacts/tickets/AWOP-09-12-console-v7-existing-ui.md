@@ -1,6 +1,6 @@
 # AWOP-09-12: Console v7を参考にした既存Web画面のDesign調整
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：16人日（追加Follow-up）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14
@@ -13,9 +13,9 @@
 
 ## 対象
 
-- [ ] 既存のProject一覧、Dashboard、Task詳細、Human Gate、Request／Task Contract承認、Project／Runner設定、Landingの画面を一貫した視覚体系へ調整する
-- [ ] 実DataのLoading、Empty、Error、WAITING、disabled、成功状態と解除手順を維持する
-- [ ] Desktopと小画面で重要情報・操作を確認でき、Keyboard／Focusとreduced-motionを維持する
+- [x] 既存のProject一覧、Dashboard、Task詳細、Human Gate、Request／Task Contract承認、Project／Runner設定、Landingの画面を一貫した視覚体系へ調整する
+- [x] 実DataのLoading、Empty、Error、WAITING、disabled、成功状態と解除手順を維持する
+- [x] Desktopと小画面で重要情報・操作を確認でき、Keyboard／Focusとreduced-motionを維持する
 
 ## 対象外
 
@@ -25,25 +25,25 @@
 
 ## 受け入れ条件
 
-- [ ] 既存画面の主要情報と操作がv7に沿った明確な優先順位で表示され、画面間の色・文字・余白・状態表現が一貫する
-- [ ] 長い実Dataと小画面で横溢れや重要操作の欠落がなく、Keyboardで操作できFocusが見える
-- [ ] 権限外操作の不可視性、disabled理由、Errorからの復帰、same-origin `/api/*`通信が変更前と同等である
-- [ ] Prototypeの固定幅・inline style・疑似Data・外部Runtimeを持ち込まない
+- [x] 既存画面の主要情報と操作がv7に沿った明確な優先順位で表示され、画面間の色・文字・余白・状態表現が一貫する
+- [x] 長い実Dataと小画面で横溢れや重要操作の欠落がなく、Keyboardで操作できFocusが見える
+- [x] 権限外操作の不可視性、disabled理由、Errorからの復帰、same-origin `/api/*`通信が変更前と同等である
+- [x] Prototypeの固定幅・inline style・疑似Data・外部Runtimeを持ち込まない
 
 ## 検証
 
-- [ ] 子Ticketの対象render／interaction Test、Typecheck、Lint
-- [ ] 統合SnapshotのBuild／全体回帰とDesktop／小画面の描画確認
-- [ ] `git diff --check`とAPI／認可／状態遷移の差分確認
+- [x] 子Ticketの対象render／interaction Test、Typecheck、Lint
+- [x] 統合SnapshotのBuild／全体回帰とDesktop／小画面の描画確認
+- [x] `git diff --check`とAPI／認可／状態遷移の差分確認
 
 ## 分割済み子チケット
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
 | [AWOP-09-12-C0](./AWOP-09-12-C0-visual-foundation-request.md) | 5 | 既存Web画面・09-11-R1成果 | DONE |
-| [AWOP-09-12-C1](./AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | IN_PROGRESS |
-| [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | IN_PROGRESS |
-| [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | IN_PROGRESS |
+| [AWOP-09-12-C1](./AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | DONE |
+| [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | DONE |
+| [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | DONE |
 
 C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施する。親の受入は全子と統合描画・回帰確認後に行う。
 
@@ -53,3 +53,6 @@ C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施す
 - 領域09、AWOP-09-11、AWOP-09-11-R1の受入を確認した。C0だけを先行して`none`／`web`でWorker-1へ割り当て、C1〜C3はC0受入後に進める。
 - C0のWorker-1 attempt-01を回収し、対象2ファイルの差分、型検査・Lint・Build、Web Test 9/9、LandingのDesktop／狭幅撮影、`git diff --check`を確認して受入した。Web Group Branch Commitは`c46d5ab`。390px指定のChrome撮影は最小Window幅で切り取られたため、親の小画面統合確認で再検証する。
 - C0受入後、非重複ScopeのC1／C2／C3をそれぞれWorker-1／2／3へ`none`／`web`で割り当てた。
+- C1 attempt-02の全Gate件数表記とOPEN／APPROVED混在Test、C2 attempt-02の不透明なdisabled TokenとGate表示Test、C3の設定画面CSSを差分・Scope・ACに照らして受入した。Web Group Branchは`f16beb7`（C0の`c46d5ab`を含む）。
+- Web統合Snapshotで`npm test` 9/9、画面別render／API／Role Test 68/68、Typecheck、Lint、Build、`git diff --check`が成功した。追加の一時FixtureをChromeで1440pxと390pxに描画し、Project一覧・Dashboard・Task・Human Gate・Request・Project／Runner設定の横溢れなし、長い識別子・名称でも390pxの`scrollWidth=390`、Tab初回Focusの3px枠を確認した。Fixture検証であり、実認証Sessionを使った手操作・実Data確認を実施した意味ではない。
+- Web差分は表示Component／CSS／render Fixture・Testに限定し、API／認可／業務判定／状態遷移の実装は変更していない。`support.js.txt`、外部Font、Prototypeの疑似Data・固定幅は製品へ移植していない。
