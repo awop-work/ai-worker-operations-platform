@@ -12,6 +12,7 @@ description: 実装・改修・コードレビューで、変更箇所の保守�
 - 実装・改修では完了前に[不要コード確認](references/implementation-workflow.md#不要コード確認必須)を必ず行う。今回の変更で不要になった旧経路は依頼範囲内として整理し、確認範囲と結果を報告する。
 - 名称・役割・状態・参照・面積・階層・秩序の判断が必要なときは[7観点](references/seven-perspectives.md)の該当節を読む。7観点全体の評価を依頼された場合だけ全節を使う。
 - 抽出・共通化・非同期処理等を変更するときは[変更とレビュー](references/change-and-review.md)の該当箇所で、維持すべき挙動と確認方法を選ぶ。
+- 条件分岐、状態遷移、boolean／nullable field、互換alias、同じDecision軸の散在が複雑化している場合は[Decision / State Maintainability](../decision-state-maintainability/SKILL.md)を併用し、構文整理だけでなくDecisionと状態所有者を確認する。
 - コードレビューでは[ファイル肥大化のレビュー](references/change-and-review.md#ファイル肥大化のレビュー)を必ず行う。行数だけで判定せず、変更後の管理負担と最小の分割範囲を確認する。
 - コードレビューでは[不要コードのレビュー](references/change-and-review.md#不要コードのレビュー)を必ず行う。レビューだけの依頼では削除せず、根拠と必要な確認を指摘する。
 - 責務・Data所有者・副作用・信頼境界を保つ。行数、名前の長さ、抽象化の数を合格点にしない。短くするために必要な失敗処理や契約を削らない。
