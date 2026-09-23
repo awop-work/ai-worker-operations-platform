@@ -1,6 +1,6 @@
 # AWOP-09-05: Map、Artifact、Evidence画面
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.3、16
@@ -46,6 +46,7 @@ Map、Artifact、Validation、Integration EvidenceをTaskから追跡し、必�
 | [AWOP-09-05-C1](./AWOP-09-05-C1-integration-confirmation-ui.md) | 4 | C0、AWOP-04-11 | DONE |
 | [AWOP-09-05-C2](./AWOP-09-05-C2-map-change-approval-ui.md) | 4 | C0、AWOP-08-09 | DONE |
 | [AWOP-09-05-C2-I1](./AWOP-09-05-C2-I1-dashboard-map-change-approval-read-projection.md) | 4 | C0-I1、C0、C1、C1-I1〜I3、AWOP-08-09、AWOP-04-11 | DONE |
+| [AWOP-09-05-R1](./AWOP-09-05-R1-pr62-control-plane-build-imports.md) | 1 | 親PR #62 CI失敗 | IN_PROGRESS |
 
 合計12人日。ConfirmationとMap Approvalを別操作として実装する。
 
@@ -97,5 +98,6 @@ Map、Artifact、Validation、Integration EvidenceをTaskから追跡し、必�
 - C0でBaseline Map／Artifact／Evidence／ValidationのRead表示と閲覧権限境界、C1でEvidence必須のIntegration Confirmationとstale／越境拒否、C2-I1でserver-owned Map Change Approval Read projection、C2でproduction Dashboard Response接続と既存Human Gate経路へのAPPROVE／REJECT／RETURN接続を確認した。ConfirmationとApprovalは別操作として維持され、汎用Graph Editor、Raw proposal／Log、秘密情報、任意Remote操作は追加されていない。
 - 現行Web Snapshotのrender-runtime TypeScript生成後、Dashboardの結合focused suite 27件が`27 passed / 0 failed / 0 skipped`で、Map表示、Artifact閲覧権限、Integration Confirmation、Map Change Approvalの表示／非表示／否定系／分離を確認した。C2のTypecheck、対象Lint、Build、`git diff --check`も成功し、C2-I1の専用`awop_test` Integrationは`1 passed / 0 skipped / 0 failed`でRead-only不変性とProject／Task束縛を確認済みである。全体`npm test`の既存NodeNext／protocol-resolution compile issueは子Ticketの受入記録どおり、今回の親固有focused／Build／DB Gateには影響しない。
 - 親のAC-09／AC-10／AC-12／AC-14、変更境界、必要Validation Evidenceが揃ったため、`_accept AWOP-09-05`を実行して親を`DONE`へ遷移する。
+- Control Plane PR #62のNext Buildで既存相対`.js` importの解決失敗を検出したため、親を`IN_PROGRESS`へ戻した。R1は4 attemptをpartial回収し、設定のalias追加をPR #62へ反映した。required CI全Jobの成功は未確認であり、R1受入後に親を再判定する。
 - I3 attempt-01は専用`awop_test` 3件がskipされたためpartial回収し、稼働中のlocal PostgreSQLへ`local-test-db`環境を注入してattempt-02へ再Dispatchした。DB Gateをskipなしで確認するまで後続を保留する。
 - I3 attempt-02はWorker Hostの環境ProfileでblockedとなったためTicketをBLOCKEDへ変更せず、Coordinatorが専用DBへ到達できる状態で発見したfixture cleanup不備を修正するattempt-03を`none`／`control-plane`でDispatchした。
