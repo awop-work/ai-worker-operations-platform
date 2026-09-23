@@ -128,6 +128,16 @@ AWOP-09-04-C2 attempt-02で確認されたProject／Repository／Provider／Runn
 | AWOP-09-05-C0-I1 | [Dashboard Map・Evidence Read Projection](./tickets/AWOP-09-05-C0-I1-dashboard-map-evidence-read-projection.md) | 4 | AWOP-04-11、AWOP-08-04、AWOP-09-03-C0-I1、AWOP-09-08 | DONE |
 
 AWOP-09-05-C0 attempt-01で確認された既存Control Plane Read ModelのMap初期解析／Draft／Version／一般Evidence不足を、Web Scopeへ混ぜずControl PlaneのRead-only projection追補として管理する。I1受入後にC0のWeb差分を再確認し、C1／C2を開始する。
+
+### AWOP-09-11 分割済み子チケット
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-11-C0 | [共通UI状態と基本Accessibility](./tickets/AWOP-09-11-C0-common-ui-states-accessibility.md) | 5 | AWOP-09-03、AWOP-09-04、AWOP-09-05 | DONE |
+| AWOP-09-11-C1 | [Error回復・Role・小画面試験](./tickets/AWOP-09-11-C1-error-role-responsive-tests.md) | 5 | C0 | DONE |
+
+AWOP-09-11はC0→C1の順で受け入れた。既存Web画面の状態表示、基本Accessibility、Error回復、Role別不可視性、小画面の解除手順を静的確認とrender試験で確認した。実ブラウザでの手動確認は未実施。
+
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |

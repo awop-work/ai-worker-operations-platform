@@ -34,12 +34,12 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-22）
 
-正式Ticket 617件：`DONE` 577／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 29（TODO 28）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 617件：`DONE` 580／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 着手中（2026-09-22）
 
 - `AWOP-09-05`（親）：C0／C0-I1／C1／C1-I1〜I3／C2-I1／C2と親ACを受入し、`DONE`へ更新した。Spec、Control Plane、Webの親単位PRを作成済みである。
-- 次の実行順は`AWOP-09-11-C0`（共通UI状態と基本Accessibility）→`AWOP-09-11-C1`（Error回復・Role・小画面試験）→`AWOP-09-11`（親AC）とする。
+- `AWOP-09-11`：C0／C1を受入し、親を`DONE`へ更新した。状態表示、disabled理由、Error回復、権限外操作の非表示、ARIA／Focus静的確認、Role別render、targeted render 19件を確認した。実ブラウザ操作は未実施である。
 - `AWOP-10-04-C0`：専用`awop_test` Integration 1/1と局所Validationを確認し、C0を`DONE`へ受入した。並行中のAWOP-09-05-C0-I1差分は受入対象外として分離した。
 - `AWOP-10-04-C1`：attempt-05のcompleted Reportを回収し、Unit 2/2、途中失敗Integration 1/1、専用`awop_test`永続化Integration 1/1、`db:validate`、`git diff --check`を確認して`DONE`へ受入した。
 - `AWOP-10-04`（親）：C0／C1を受入し、Restore世代発行・旧Session／Credential等の失効・Task WAITING化・再Login／再認証待機・途中失敗rollbackの親ACを統合確認して`DONE`へ更新した。
@@ -67,7 +67,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W13〜W16 | ~~`AWOP-04-06-D0 → D1 → D2 → AWOP-04-06`~~ → ~~`AWOP-04-07-D0 → D1 → AWOP-04-07`~~ | ~~`AWOP-06-06 → AWOP-06-08`~~ → ~~`AWOP-07-04-C0 → C1 → AWOP-07-04`~~ → ~~`AWOP-07-06-C0 → C1 → AWOP-07-06`~~ → ~~`AWOP-07-07-C0〜C2 → AWOP-07-07`~~ → ~~`AWOP-07-10-C0〜C1 → AWOP-07-10`~~ → ~~`AWOP-07-09-C0〜C1 → AWOP-07-09`~~ → ~~`AWOP-07-08-C0〜C1 → AWOP-07-08`~~ → ~~`AWOP-08-06-C0 → C1 → AWOP-08-06`~~ → ~~`AWOP-09-03-C0〜C2 → AWOP-09-03`~~ → ~~`AWOP-09-04-C0〜C2 → AWOP-09-04`~~ |
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
-| W24〜W25 | なし | `~~AWOP-09-05-C0-I1 → AWOP-09-05-C0~~` → `AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05` → `AWOP-09-11-C0〜C1 → AWOP-09-11` → `AWOP-12-04`、`AWOP-12-06` |
+| W24〜W25 | なし | `~~AWOP-09-05-C0-I1 → AWOP-09-05-C0~~` → `AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05` → `~~AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11~~` → `AWOP-12-04`、`AWOP-12-06` |
 | W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
