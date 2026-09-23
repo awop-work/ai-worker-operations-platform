@@ -185,7 +185,7 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 
 | ID | 実行単位 | 人日 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-12-C0 | [視覚基盤とRequest画面](./tickets/AWOP-09-12-C0-visual-foundation-request.md) | 5 | AWOP-09-11-R1成果 | BACKLOG |
+| AWOP-09-12-C0 | [視覚基盤とRequest画面](./tickets/AWOP-09-12-C0-visual-foundation-request.md) | 5 | AWOP-09-11-R1成果 | IN_PROGRESS |
 | AWOP-09-12-C1 | [Dashboard／Task](./tickets/AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | BACKLOG |
 | AWOP-09-12-C2 | [Human Gate](./tickets/AWOP-09-12-C2-human-gates.md) | 3 | C0 | BACKLOG |
 | AWOP-09-12-C3 | [Project／Runner設定](./tickets/AWOP-09-12-C3-settings.md) | 3 | C0 | BACKLOG |

@@ -1,6 +1,6 @@
 # AWOP-09-12: Console v7を参考にした既存Web画面のDesign調整
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：16人日（追加Follow-up）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14
@@ -40,9 +40,14 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-12-C0](./AWOP-09-12-C0-visual-foundation-request.md) | 5 | 既存Web画面・09-11-R1成果 | BACKLOG |
+| [AWOP-09-12-C0](./AWOP-09-12-C0-visual-foundation-request.md) | 5 | 既存Web画面・09-11-R1成果 | IN_PROGRESS |
 | [AWOP-09-12-C1](./AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | BACKLOG |
 | [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | BACKLOG |
 | [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | BACKLOG |
 
 C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施する。親の受入は全子と統合描画・回帰確認後に行う。
+
+## Coordinator開始記録（2026-09-23）
+
+- Group：AWOP-09-12。Spec／WebのGroup Branchは`coordination/awop-09-12-console-v7`、Integration targetは各Repositoryの`main`。Web Baseは`05c02de`（AWOP-09-11 Web PR #10を含む）。
+- 領域09、AWOP-09-11、AWOP-09-11-R1の受入を確認した。C0だけを先行して`none`／`web`でWorker-1へ割り当て、C1〜C3はC0受入後に進める。

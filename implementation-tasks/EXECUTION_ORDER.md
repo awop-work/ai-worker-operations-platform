@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-23）
 
-正式Ticket 624件：`DONE` 582／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 31（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 624件：`DONE` 582／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 29（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 進捗記録（2026-09-23）
 
@@ -54,7 +54,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 追加UI Follow-up（2026-09-23）
 
-- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：領域09とAWOP-09-11受入後、既存Web画面だけをConsole v7の視覚基準へ調整する追加16人日。C0の共通CSS／Request画面を先行し、C1 Dashboard／Task、C2 Human Gate、C3設定画面はC0の受入後に非重複Scopeで進める。未実装のPrototype画面・疑似Dataは対象外。
+- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：領域09とAWOP-09-11受入後、既存Web画面だけをConsole v7の視覚基準へ調整する追加16人日。C0の共通CSS／Request画面をWorker-1に割当済み。C1 Dashboard／Task、C2 Human Gate、C3設定画面はC0の受入後に非重複Scopeで進める。未実装のPrototype画面・疑似Dataは対象外。
 
 ## 実行計画
 
