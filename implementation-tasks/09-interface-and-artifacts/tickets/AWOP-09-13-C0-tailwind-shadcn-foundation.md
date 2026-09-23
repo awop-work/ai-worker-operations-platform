@@ -1,6 +1,6 @@
 # AWOP-09-13-C0: Tailwind CSS／shadcn/uiのWeb視覚基盤
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14

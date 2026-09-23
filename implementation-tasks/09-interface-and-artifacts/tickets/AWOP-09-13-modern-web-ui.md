@@ -42,7 +42,7 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-13-C0](./AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | READY |
+| [AWOP-09-13-C0](./AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | IN_PROGRESS |
 | [AWOP-09-13-C1](./AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | BACKLOG |
 | [AWOP-09-13-C2](./AWOP-09-13-C2-project-task-request.md) | 5 | C1 | BACKLOG |
 | [AWOP-09-13-C3](./AWOP-09-13-C3-gates-settings.md) | 5 | C1 | BACKLOG |
