@@ -1,6 +1,6 @@
 # AWOP-09-12-C1: Console v7 Dashboard／Task表示調整
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.3

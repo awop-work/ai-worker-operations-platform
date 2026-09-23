@@ -1,6 +1,6 @@
 # AWOP-09-12-C2: Console v7 Human Gate表示調整
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2

@@ -40,10 +40,10 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-12-C0](./AWOP-09-12-C0-visual-foundation-request.md) | 5 | 既存Web画面・09-11-R1成果 | IN_PROGRESS |
-| [AWOP-09-12-C1](./AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | BACKLOG |
-| [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | BACKLOG |
-| [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | BACKLOG |
+| [AWOP-09-12-C0](./AWOP-09-12-C0-visual-foundation-request.md) | 5 | 既存Web画面・09-11-R1成果 | DONE |
+| [AWOP-09-12-C1](./AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | IN_PROGRESS |
+| [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | IN_PROGRESS |
+| [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | IN_PROGRESS |
 
 C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施する。親の受入は全子と統合描画・回帰確認後に行う。
 
@@ -51,3 +51,5 @@ C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施す
 
 - Group：AWOP-09-12。Spec／WebのGroup Branchは`coordination/awop-09-12-console-v7`、Integration targetは各Repositoryの`main`。Web Baseは`05c02de`（AWOP-09-11 Web PR #10を含む）。
 - 領域09、AWOP-09-11、AWOP-09-11-R1の受入を確認した。C0だけを先行して`none`／`web`でWorker-1へ割り当て、C1〜C3はC0受入後に進める。
+- C0のWorker-1 attempt-01を回収し、対象2ファイルの差分、型検査・Lint・Build、Web Test 9/9、LandingのDesktop／狭幅撮影、`git diff --check`を確認して受入した。Web Group Branch Commitは`c46d5ab`。390px指定のChrome撮影は最小Window幅で切り取られたため、親の小画面統合確認で再検証する。
+- C0受入後、非重複ScopeのC1／C2／C3をそれぞれWorker-1／2／3へ`none`／`web`で割り当てた。
