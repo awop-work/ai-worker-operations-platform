@@ -128,6 +128,15 @@ AWOP-09-04-C2 attempt-02で確認されたProject／Repository／Provider／Runn
 | AWOP-09-05-C0-I1 | [Dashboard Map・Evidence Read Projection](./tickets/AWOP-09-05-C0-I1-dashboard-map-evidence-read-projection.md) | 4 | AWOP-04-11、AWOP-08-04、AWOP-09-03-C0-I1、AWOP-09-08 | DONE |
 
 AWOP-09-05-C0 attempt-01で確認された既存Control Plane Read ModelのMap初期解析／Draft／Version／一般Evidence不足を、Web Scopeへ混ぜずControl PlaneのRead-only projection追補として管理する。I1受入後にC0のWeb差分を再確認し、C1／C2を開始する。
+
+### AWOP-09-05 PR CI Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-05-R1 | [PR #62 Control Plane Build import解決](./tickets/AWOP-09-05-R1-pr62-control-plane-build-imports.md) | 1 | 親PR #62 CI失敗 | DONE |
+
+PR #62のNext Buildで検出された相対`.js` import解決失敗を既存のControl Plane設定で修正した。最終Headの現行required CI成功とR1の受入を確認し、AWOP-09-05親も`DONE`へ再受入した。旧Foundation／Workflow／Product matrixは最終runではskipだった。
+
 ### AWOP-09-09 分割済み子チケット
 
 | ID | チケット | 工数 | 依存 | 状態 |
