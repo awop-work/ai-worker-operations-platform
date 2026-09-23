@@ -1,6 +1,6 @@
 # AWOP-09-13-C2: Project一覧・Landing・Task・Request画面のModern UI化
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
@@ -41,7 +41,7 @@ Project一覧・Landing・Task詳細・Request／Task Contract承認画面をDas
 
 ## 検証
 
-- [ ] 対象render／interaction／scope Test、Typecheck、対象Lint、Build
+- [x] 対象render／interaction／scope Test、Typecheck、対象Lint、Build
 - [x] Desktop／小画面の実Component＋実CSS描画、長文・状態確認
 - [x] `git diff --check`とAPI／認可差分確認
 
@@ -49,4 +49,4 @@ Project一覧・Landing・Task詳細・Request／Task Contract承認画面をDas
 
 - WorkerのWeb Test 9件、対象render／scope Test 41件、Typecheck、対象Lint、Build、`git diff --check`成功を確認した。Coordinatorが実Componentを実Global CSS（TailwindをPostCSSで展開）とCSS Moduleで描画し、ChromeでLanding／Project一覧／Task詳細／Request承認の1440px／390px、長いProject／Task識別子、承認待ちのdisabled状態、reduced-motionを確認した。各画面でDocument横溢れなし。
 - 差分は表示・Layout Class・Project一覧render Testに限定。API、認可・承認条件、非同期状態遷移に変更はない。
-- 既存の`tests/project-dashboard/tsconfig.render.json`はC1からのBadge aliasを解決できず、対象の補助TypecheckがTS2307で失敗する。C2のWrite Scope内で解消し、再検証するまで検証チェックを閉じない。
+- 既存の`tests/project-dashboard/tsconfig.render.json`にBadgeと依存utilのaliasを追加し、補助TypecheckをNode 24でも再実行して成功した。

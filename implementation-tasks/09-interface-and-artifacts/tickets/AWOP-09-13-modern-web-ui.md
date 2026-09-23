@@ -2,7 +2,7 @@
 
 - 状態：IN_PROGRESS
 - 優先度：P1
-- 見積もり：18人日
+- 見積もり：19人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14
 - 依存：AWOP-09-11、AWOP-09-12（R2を含む受入済み成果）
 - 所有Repository：`awop-web`
@@ -43,9 +43,10 @@
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
 | [AWOP-09-13-C0](./AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | DONE |
-| [AWOP-09-13-C1](./AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | IN_PROGRESS |
-| [AWOP-09-13-C2](./AWOP-09-13-C2-project-task-request.md) | 5 | C1 | BACKLOG |
-| [AWOP-09-13-C3](./AWOP-09-13-C3-gates-settings.md) | 5 | C1 | BACKLOG |
+| [AWOP-09-13-C1](./AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | DONE |
+| [AWOP-09-13-C2](./AWOP-09-13-C2-project-task-request.md) | 5 | C1 | DONE |
+| [AWOP-09-13-C3](./AWOP-09-13-C3-gates-settings.md) | 5 | C1 | DONE |
+| [AWOP-09-13-R1](./AWOP-09-13-R1-responsive-css-dedup.md) | 1 | C2、C3 | IN_PROGRESS |
 
 同じWeb Worktreeの共有CSS／Componentを変更するC0→C1→C2の順に進める。C3はC1後に差分Scopeを再確認して開始する。親は子の受入と統合描画・回帰確認後にのみ受入する。
 
@@ -58,4 +59,5 @@
 ## Coordinator進捗（2026-09-24）
 
 - C0はattempt-03 partial後に依存環境を整え、通常のTypecheck／Lint／Test 9/9／Buildを確認した。attempt-04 completed Report、Write Scope内9ファイル、既存CSS・Focus・狭幅規則の維持を照合して`DONE`へ受入し、Web Group Branchへ`aa19d08`をCommitした。
-- C1の依存・非重複Scope・外部Gateを確認して`READY`へ上げ、Worker-1へ`none`／`web`で割り当てた。C2／C3および親の視覚・回帰Gateは未完了。
+- C1〜C3を受け入れた。C2／C3の実Component＋実CSSをChromeで1440px／390px、長い識別子、Focus、reduced-motionまで確認した。C2の補助render Typecheck aliasを修正し、Web統合SnapshotでNode 24の`npm run check`が成功した。
+- 親のCSS重複なし条件に対し、Dashboard系390px規則に重複宣言が残ったため、Write Scope 1ファイルのR1を追加した。R1受入後に親を最終判定する。
