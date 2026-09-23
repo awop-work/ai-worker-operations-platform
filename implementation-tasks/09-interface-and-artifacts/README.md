@@ -205,9 +205,9 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | ID | 実行単位 | 人日 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-09-13-C0 | [Tailwind／shadcn/ui基盤](./tickets/AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | DONE |
-| AWOP-09-13-C1 | [Dashboard／Navigation](./tickets/AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | IN_PROGRESS |
-| AWOP-09-13-C2 | [Project一覧・Landing・Task・Request](./tickets/AWOP-09-13-C2-project-task-request.md) | 5 | C1 | BACKLOG |
-| AWOP-09-13-C3 | [Human Gate・Project／Runner設定](./tickets/AWOP-09-13-C3-gates-settings.md) | 5 | C1 | BACKLOG |
+| AWOP-09-13-C1 | [Dashboard／Navigation](./tickets/AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | DONE |
+| AWOP-09-13-C2 | [Project一覧・Landing・Task・Request](./tickets/AWOP-09-13-C2-project-task-request.md) | 5 | C1 | IN_PROGRESS |
+| AWOP-09-13-C3 | [Human Gate・Project／Runner設定](./tickets/AWOP-09-13-C3-gates-settings.md) | 5 | C1 | IN_PROGRESS |
 
 09-12の未統合Headから専用Group Branchへ分岐する。C0→C1を先行し、C2／C3の共有Scopeと統合時差分を確認してから親を受け入れる。
 

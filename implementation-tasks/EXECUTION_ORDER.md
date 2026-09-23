@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-24）
 
-正式Ticket 631件：`DONE` 590／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 28（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 631件：`DONE` 591／`IN_PROGRESS` 4／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 進捗記録（2026-09-23）
 
@@ -58,7 +58,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3、視覚是正R1、利用者Feedbackによる[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)を受入済み。未実装のPrototype画面・疑似Dataは対象外。
 - [AWOP-09-13](./09-interface-and-artifacts/tickets/AWOP-09-13-modern-web-ui.md)：09-12成果を前提にした既存Web全画面のTailwind CSS／shadcn/ui段階的導入。C0基盤を先行し、C1 Dashboard／Navigation、C2 Project・Task・Request、C3 Human Gate・設定へ進む。新しい画面やAPIは追加しない。
-  C0は依存導入・通常のTypecheck／Lint／Test／Buildを確認して受入済み。C1を実装中で、C2／C3と親の統合Gateは未確認。
+  C0は依存導入・通常のTypecheck／Lint／Test／Buildを確認して受入済み。C1も対象render 19件、Typecheck／Lint／Build、1440px／390pxの実Component＋実CSS描画を確認して受入済み。C2／C3は依存と非重複Scopeを確認して並行実行中。親の統合Gateは未確認。
 
 ## 実行計画
 

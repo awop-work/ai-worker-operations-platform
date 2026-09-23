@@ -1,6 +1,6 @@
 # AWOP-09-13-C2: Project一覧・Landing・Task・Request画面のModern UI化
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
