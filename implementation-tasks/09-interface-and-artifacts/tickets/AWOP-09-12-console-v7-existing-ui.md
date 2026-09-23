@@ -1,0 +1,48 @@
+# AWOP-09-12: Console v7を参考にした既存Web画面のDesign調整
+
+- 状態：BACKLOG
+- 優先度：P1
+- 見積もり：16人日（追加Follow-up）
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14
+- 依存：AWOP-09-03、AWOP-09-04、AWOP-09-05、AWOP-09-11、AWOP-09-11-R1
+- 所有Repository：`awop-web`
+
+## 目的
+
+既存のWeb画面を[AWOP Console v7 Design Reference](../../../docs/design/references/awop-console-v7/README.md)の情報階層と視覚表現に合わせ、現在の機能・認可・状態遷移を保ったまま読み取りやすく操作しやすくする。
+
+## 対象
+
+- [ ] 既存のProject一覧、Dashboard、Task詳細、Human Gate、Request／Task Contract承認、Project／Runner設定、Landingの画面を一貫した視覚体系へ調整する
+- [ ] 実DataのLoading、Empty、Error、WAITING、disabled、成功状態と解除手順を維持する
+- [ ] Desktopと小画面で重要情報・操作を確認でき、Keyboard／Focusとreduced-motionを維持する
+
+## 対象外
+
+- v7にしかない「タスクの関係」「履歴」「実行環境」「リポジトリ」の新規画面・新規API・疑似Data
+- `support.js.txt`やDesign Component Runtime、外部Font、独自UI Frameworkの製品導入
+- Control Plane／Runner／Protocolの契約・認可・DB・Workflow変更
+
+## 受け入れ条件
+
+- [ ] 既存画面の主要情報と操作がv7に沿った明確な優先順位で表示され、画面間の色・文字・余白・状態表現が一貫する
+- [ ] 長い実Dataと小画面で横溢れや重要操作の欠落がなく、Keyboardで操作できFocusが見える
+- [ ] 権限外操作の不可視性、disabled理由、Errorからの復帰、same-origin `/api/*`通信が変更前と同等である
+- [ ] Prototypeの固定幅・inline style・疑似Data・外部Runtimeを持ち込まない
+
+## 検証
+
+- [ ] 子Ticketの対象render／interaction Test、Typecheck、Lint
+- [ ] 統合SnapshotのBuild／全体回帰とDesktop／小画面の描画確認
+- [ ] `git diff --check`とAPI／認可／状態遷移の差分確認
+
+## 分割済み子チケット
+
+| 子 | 人日 | 依存 | 状態 |
+| --- | ---: | --- | --- |
+| [AWOP-09-12-C0](./AWOP-09-12-C0-visual-foundation-request.md) | 5 | 既存Web画面・09-11-R1成果 | BACKLOG |
+| [AWOP-09-12-C1](./AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | BACKLOG |
+| [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | BACKLOG |
+| [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | BACKLOG |
+
+C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施する。親の受入は全子と統合描画・回帰確認後に行う。

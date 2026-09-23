@@ -181,6 +181,15 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 
 領域09の正式TicketとAWOP-09-11の受入完了後に、[AWOP Console v7 Design Reference](../../docs/design/references/awop-console-v7/README.md)を視覚基準としたDesign調整を行う。参照元の`support.js`は画面切替、Filter、Drawer、Accordion、Tab、判断処理のpending／success／errorといった状態遷移の参考に限定し、Design Component用Runtime自体は製品へ導入しない。
 
+この追加Follow-upは[AWOP-09-12](./tickets/AWOP-09-12-console-v7-existing-ui.md)で管理する。既存Web画面だけを対象にし、v7固有の未実装画面と疑似Dataは含めない。元の領域09標準工数115人日とは別の16人日である。
+
+| ID | 実行単位 | 人日 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-12-C0 | [視覚基盤とRequest画面](./tickets/AWOP-09-12-C0-visual-foundation-request.md) | 5 | AWOP-09-11-R1成果 | BACKLOG |
+| AWOP-09-12-C1 | [Dashboard／Task](./tickets/AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | BACKLOG |
+| AWOP-09-12-C2 | [Human Gate](./tickets/AWOP-09-12-C2-human-gates.md) | 3 | C0 | BACKLOG |
+| AWOP-09-12-C3 | [Project／Runner設定](./tickets/AWOP-09-12-C3-settings.md) | 3 | C0 | BACKLOG |
+
 Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧、monospaceの識別子、関係表示、Detail Drawerの視覚言語を対象とする。Prototypeの固定幅、inline style、疑似Data、外部Font読み込みはそのまま移植せず、実APIの状態、Semantic HTML、Keyboard／Focus、小画面、`prefers-reduced-motion`を維持する。
 
 このメモは現行TicketのScope、受け入れ条件、状態を変更せず、Follow-up開始時に必要な正式Ticketを別途判定する。
