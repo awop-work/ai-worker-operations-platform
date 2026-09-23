@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-24）
 
-正式Ticket 632件：`DONE` 593／`IN_PROGRESS` 3／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 632件：`DONE` 595／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 進捗記録（2026-09-23）
 
@@ -58,7 +58,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3、視覚是正R1、利用者Feedbackによる[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)を受入済み。未実装のPrototype画面・疑似Dataは対象外。
 - [AWOP-09-13](./09-interface-and-artifacts/tickets/AWOP-09-13-modern-web-ui.md)：09-12成果を前提にした既存Web全画面のTailwind CSS／shadcn/ui段階的導入。C0基盤を先行し、C1 Dashboard／Navigation、C2 Project・Task・Request、C3 Human Gate・設定へ進む。新しい画面やAPIは追加しない。
-  C0〜C3を受入済み。Web統合SnapshotのNode 24 `npm run check`、各画面の1440px／390px実Component＋実CSS描画、長文・Focus・reduced-motionを確認した。親のCSS重複なし条件を閉じるため、[R1](./09-interface-and-artifacts/tickets/AWOP-09-13-R1-responsive-css-dedup.md)を実行中。
+  C0〜C3と[R1](./09-interface-and-artifacts/tickets/AWOP-09-13-R1-responsive-css-dedup.md)を受入し、親も`DONE`。Web統合SnapshotのNode 24 `npm run check`、各画面の1440px／390px実Component＋実CSS描画、長文・Focus・reduced-motion、R1後の3画面再描画を確認した。09-12先行統合後のPR・main反映は別工程。
 
 ## 実行計画
 

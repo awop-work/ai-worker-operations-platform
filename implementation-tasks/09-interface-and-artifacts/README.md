@@ -208,9 +208,9 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-13-C1 | [Dashboard／Navigation](./tickets/AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | DONE |
 | AWOP-09-13-C2 | [Project一覧・Landing・Task・Request](./tickets/AWOP-09-13-C2-project-task-request.md) | 5 | C1 | DONE |
 | AWOP-09-13-C3 | [Human Gate・Project／Runner設定](./tickets/AWOP-09-13-C3-gates-settings.md) | 5 | C1 | DONE |
-| AWOP-09-13-R1 | [390px Responsive規則の重複整理](./tickets/AWOP-09-13-R1-responsive-css-dedup.md) | 1 | C2、C3 | IN_PROGRESS |
+| AWOP-09-13-R1 | [390px Responsive規則の重複整理](./tickets/AWOP-09-13-R1-responsive-css-dedup.md) | 1 | C2、C3 | DONE |
 
-09-12の未統合Headから専用Group Branchへ分岐する。C0→C1、C2／C3の受入後、R1のCSS整理と統合Snapshotの回帰確認を経て親を受け入れる。
+09-12の未統合Headから専用Group Branchへ分岐した。C0〜C3とR1を受入し、統合Snapshotの回帰確認を経て親も`DONE`にした。PR・main統合は09-12の先行統合後に扱う。
 
 ## 領域外
 
