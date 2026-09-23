@@ -42,8 +42,8 @@
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-09-13-C0](./AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | IN_PROGRESS |
-| [AWOP-09-13-C1](./AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | BACKLOG |
+| [AWOP-09-13-C0](./AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | DONE |
+| [AWOP-09-13-C1](./AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | IN_PROGRESS |
 | [AWOP-09-13-C2](./AWOP-09-13-C2-project-task-request.md) | 5 | C1 | BACKLOG |
 | [AWOP-09-13-C3](./AWOP-09-13-C3-gates-settings.md) | 5 | C1 | BACKLOG |
 
@@ -54,3 +54,8 @@
 - 利用者は既存Web全画面の段階的Modern UI化（Dashboard／Navigationから着手）を選択し、npm公開Registryからの必要Package取得、`package.json`／Lockfile／PostCSS設定／UI Source変更、固定`@awop/protocol` Git依存の解決時に限るGitHub接続を許可した。Credential・製品Dataは送信しない。
 - Group BranchはSpec／Webの`coordination/awop-09-13-modern-ui`、Integration targetは各Repositoryの`main`。09-12の受入済みだが未統合のHeadから派生し、09-12の先行統合を後続PRのGateとする。既存の09-12 Branchと無関係なSpec未コミット差分は保持する。
 - 対応要件は既存画面の視覚・操作品質であり、新しい業務画面やAPIの追加は含めない。
+
+## Coordinator進捗（2026-09-24）
+
+- C0はattempt-03 partial後に依存環境を整え、通常のTypecheck／Lint／Test 9/9／Buildを確認した。attempt-04 completed Report、Write Scope内9ファイル、既存CSS・Focus・狭幅規則の維持を照合して`DONE`へ受入し、Web Group Branchへ`aa19d08`をCommitした。
+- C1の依存・非重複Scope・外部Gateを確認して`READY`へ上げ、Worker-1へ`none`／`web`で割り当てた。C2／C3および親の視覚・回帰Gateは未完了。
