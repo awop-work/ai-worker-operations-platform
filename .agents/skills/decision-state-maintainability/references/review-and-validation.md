@@ -15,6 +15,19 @@
 
 既存Testがこれらを表していない場合は、変更Riskに応じてcharacterization testを先に追加する。
 
+## テスト追加の最小化
+
+既存Testを最初に検索し、同じ外部挙動・失敗条件・境界を既に保証している場合はTestを追加しない。RefactorによるFile分割やhelper抽出だけを理由に、private実装単位のTestを増やさない。
+
+新しいTestを追加するのは、原則として次のどれかに該当する場合だけとする。
+
+- 変更するDecisionの重要な分岐が既存Testで保護されていない。
+- stale／retry／idempotency／transaction／security等、壊すと重大な挙動を既存Testが観測していない。
+- 現在の不具合を再現し、修正後の再発を防ぐ必要がある。
+- 公開Contractまたは利用者に見える挙動が新しく変わる。
+
+既存Testの整理で十分なら、Test caseの追加より既存caseの入力・assertionを調整する。似たcaseを大量複製せず、要件上意味のある境界だけを残す。
+
 ## 分岐変更
 
 nested ternary、guard chain、boolean expressionを整理するときは、真理値の全組合せを無条件に列挙するのではなく、要件上意味のあるDecision行を確認する。

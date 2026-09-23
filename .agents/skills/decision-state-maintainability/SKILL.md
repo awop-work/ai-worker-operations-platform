@@ -40,6 +40,18 @@ description: 条件分岐・状態遷移・互換入力・巨大Workflowが複�
 
 これらは即座に別ClassやStrategyへ分割する命令ではない。根本のDecisionと状態所有者を特定し、現在より変更箇所と読解範囲が減る場合だけ構造を変える。
 
+## 過剰修正を避ける
+
+このSkillは全面的な再設計を要求しない。既存の単純な処理をPattern、Class、Layer、型へ機械的に置き換えない。
+
+- 現在の変更範囲で具体的な読解負担・変更漏れRiskが確認できる箇所だけを改善する。
+- 既存Functionの分割でFile数・移動・引数・薄いwrapperが増え、次の変更が楽にならない場合は分割しない。
+- 一度しか使わない小さな条件を、再利用目的だけで抽象化しない。
+- 将来の拡張だけを理由にStrategy、Factory、generic framework等を新設しない。
+- 既存Testが対象挙動を十分に保護している場合、新しいcharacterization testを追加しない。
+- Test数・Coverage・分岐数を品質目標にせず、変更Riskに対応する最小の検証を選ぶ。
+
+
 ## 改善の基本原則
 
 - 外部入力は境界で一度だけcanonical formへ正規化し、内部へaliasを持ち込まない。

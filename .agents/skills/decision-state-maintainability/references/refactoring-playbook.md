@@ -120,6 +120,17 @@ forwarding methodやexport aliasが未公開内部用途だけなら、利用側
 
 名前だけ違う薄いLayerを増やしたり、巨大Contextを各Layerへ横流しするなら分割しない。
 
+### 分割しない判断
+
+以下の場合は現状維持または局所的な説明変数・predicate抽出を優先する。
+
+- Decisionが局所的で、変更理由も一つにまとまっている。
+- 分割後も常に同時変更が必要で、別Fileを往復するだけになる。
+- 新しい抽象化が現在1件の利用しかなく、具体的な次の変更要求もない。
+- 移動に伴うpublic API、import、fixture、mock、test seamの増加が、減る読解負担を上回る。
+- 既存の明示的なState MachineやDecision Resultが十分機能しており、構文上の長さだけが気になる。
+
+
 ## 10. 避ける置換
 
 - nested ternary -> nested if に変えただけ。
