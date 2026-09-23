@@ -32,13 +32,14 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-23）
+## 進捗スナップショット（2026-09-24）
 
-正式Ticket 624件：`DONE` 587／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 625件：`DONE` 586／`IN_PROGRESS` 2／`READY` 1／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
 ### 進捗記録（2026-09-23）
 
 - `AWOP-09-12`：C0〜C3を受入し、親の既存画面・認可／状態維持・Responsive／Focus ACを統合確認して`DONE`へ更新した。Webの`npm test` 9件、画面別Test 68件、Typecheck、Lint、Buildが成功。1440px／390pxの一時Fixture描画と長文横溢れを確認した。実認証Sessionの手操作は未実施。
+- `AWOP-09-12`再確認（2026-09-24）：参照HTMLとの比較で左Navigationと一覧中心のDashboardが欠けていた。視覚ACの受入を取り消して親を`IN_PROGRESS`へ戻し、R1を`READY`とした。CSS配信自体は正常。Landingだけのプレビューは実装画面のEvidenceではない。
 - `AWOP-09-05-R1`：attempt-05のcompleted Report、`next.config.ts`の相対`.js` import alias、`git diff --check`を確認して`DONE`へ受入した。Control Plane PR #62は最終Head `757c820f`でmerge済み。同Headのself-hosted CI run `35844382969`は現行required `check`（Regular checks／Next Buildを含む）と`Critical database gates`が成功、Critical DB Testは22 passed／0 failed／0 skipped。旧Foundation／Workflow／Product matrixはskipだった。
 - `AWOP-09-05`（親）：C0／C0-I1／C1／C1-I1〜I3／C2-I1／C2およびR1をすべて受入し、既存の親ACと結合Validationを再確認して`DONE`へ再受入した。R1のTicket更新はSpec PR #171、Control Plane PR #62はmerge済みである。
 - `AWOP-09-11`：C0／C1を受入し、親を`DONE`へ更新した。状態表示、disabled理由、Error回復、権限外操作の非表示、ARIA／Focus静的確認、Role別render、targeted render 19件を確認した。実ブラウザ操作は未実施である。
@@ -55,7 +56,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 追加UI Follow-up（2026-09-23）
 
-- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：領域09とAWOP-09-11受入後、既存Web画面だけをConsole v7の視覚基準へ調整した追加16人日。C0〜C3と親の受入を完了。未実装のPrototype画面・疑似Dataは対象外。
+- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3は受入済み。視覚不足の是正[R1](./09-interface-and-artifacts/tickets/AWOP-09-12-R1-console-navigation-dashboard.md)を追加し、親は再確認中。未実装のPrototype画面・疑似Dataは対象外。
 
 ## 実行計画
 
