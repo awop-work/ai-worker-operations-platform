@@ -1,8 +1,8 @@
 # AWOP-09-12: Console v7を参考にした既存Web画面のDesign調整
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P1
-- 見積もり：16人日（追加Follow-up）
+- 見積もり：16人日＋追補R1 5人日＋R2 2人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14
 - 依存：AWOP-09-03、AWOP-09-04、AWOP-09-05、AWOP-09-11、AWOP-09-11-R1
 - 所有Repository：`awop-web`
@@ -26,6 +26,7 @@
 ## 受け入れ条件
 
 - [x] 既存画面の主要情報と操作がv7に沿った明確な優先順位で表示され、画面間の色・文字・余白・状態表現が一貫する
+- [ ] 利用者のプレビュー確認で指摘されたDashboardブロックの左右余白不足と硬い印象を、情報密度と操作性を保ちながら是正する
 - [x] 長い実Dataと小画面で横溢れや重要操作の欠落がなく、Keyboardで操作できFocusが見える
 - [x] 権限外操作の不可視性、disabled理由、Errorからの復帰、same-origin `/api/*`通信が変更前と同等である
 - [x] Prototypeの固定幅・inline style・疑似Data・外部Runtimeを持ち込まない
@@ -45,6 +46,7 @@
 | [AWOP-09-12-C2](./AWOP-09-12-C2-human-gates.md) | 3 | C0 | DONE |
 | [AWOP-09-12-C3](./AWOP-09-12-C3-settings.md) | 3 | C0 | DONE |
 | [AWOP-09-12-R1](./AWOP-09-12-R1-console-navigation-dashboard.md) | 5 | C0〜C3 | DONE |
+| [AWOP-09-12-R2](./AWOP-09-12-R2-dashboard-visual-softening.md) | 2 | R1 | IN_PROGRESS |
 
 C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施する。親の受入は全子と統合描画・回帰確認後に行う。
 
@@ -67,3 +69,7 @@ C1〜C3は共有CSSをC0から変更せず、非重複の画面Scopeで実施す
 - R1のattempt-04 completed Reportを回収し、対象9ファイルがWrite Scope内であること、Project Navigationの実在Route・現在地、Dashboardの判断待ち→作業→システムの順、既存Read Modelと状態・操作、same-origin API／認可境界の非変更を差分とTestで確認して受入した。
 - C0〜C3の既存画面は前回統合Snapshotで画面別Test 68件とDesktop／小画面描画を確認済み。R1差分に対応するrender Test 19件とDashboard状態・API Test 21件、Typecheck、対象Lint、Build、`git diff --check`は成功。R1最終差分を含むWeb worktreeで`npm test` 9件も成功した。
 - Dashboardの実Component＋実CSSをChromeで1440px／正確な390px viewportに描画し、v7参照HTMLと情報階層を照合した。長いProject ID／名称／Task名でも390pxの横溢れはなく、Tabで2本のskip linkとNavigationへ到達しFocus表示を確認した。reduced-motionも有効。実認証Sessionを使った手操作・実Data確認を行った意味ではない。
+
+## Coordinator追加Refinement（2026-09-24）
+
+- 利用者がDashboardプレビューで各ブロックのX軸余白不足と硬い印象を確認したため、[R2](./AWOP-09-12-R2-dashboard-visual-softening.md)を追加し、親を`IN_PROGRESS`に戻した。R1までの機能・回帰Evidenceは維持する。R2のDesktop／小画面描画とプレビュー更新後に親の視覚ACを再判定する。
