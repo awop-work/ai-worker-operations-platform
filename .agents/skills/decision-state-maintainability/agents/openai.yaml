@@ -1,0 +1,4 @@
+interface:
+  display_name: "条件分岐・状態設計"
+  short_description: "複雑な条件分岐、暗黙State Machine、Decision散在を検出し、変更容易な構造へ整理する"
+  default_prompt: "$decision-state-maintainability を使い、条件分岐・状態遷移・Decisionの散在を監査し、必要な範囲を挙動維持で改善してください。"

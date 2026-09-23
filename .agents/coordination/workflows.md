@@ -10,6 +10,7 @@
 | PRレビュー指摘を検証し、必要な修正を進める | [awop-pr-review-correction](../skills/awop-pr-review-correction/SKILL.md) |
 | テスト追加の要否、適切なテスト層・ケース、実行する検証範囲を変更リスクから判断する | [choose-effective-tests](../skills/choose-effective-tests/SKILL.md) |
 | コードを実装・改修・レビューし、変更箇所の構成や読みやすさを判断する | [readable-maintainable-code](../skills/readable-maintainable-code/SKILL.md) |
+| 条件分岐・状態遷移・Decision軸・互換入力が複雑で、暗黙State Machine、nested ternary、Boolean soup、Knowledge Duplication等を監査・改善する | [decision-state-maintainability](../skills/decision-state-maintainability/SKILL.md) |
 | TypeScriptの型・外部入力・状態・Import／Compile境界、Frontend Coding Rules、module／layer Architectureを実装／レビューする | [awop-typescript](../skills/awop-typescript/SKILL.md) |
 | Rust backendのHandler／Use Case／Domain／Repository、module／crate Architecture、validation、authorization、transaction、async境界を実装／レビューする | [awop-rust](../skills/awop-rust/SKILL.md) |
 | Next.jsのRouting・Server／Client・Action／Handler・Cache・設定を変更する | [awop-nextjs](../skills/awop-nextjs/SKILL.md) |
