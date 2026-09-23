@@ -198,7 +198,18 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 利用者がR1のローカルプレビューで左右余白不足と硬い印象を確認したため、R2で視覚Refinementを行った。実描画・回帰検証と更新後のプレビューを確認し、R2と親AWOP-09-12を受け入れた。
 
-このメモは現行TicketのScope、受け入れ条件、状態を変更せず、Follow-up開始時に必要な正式Ticketを別途判定する。
+## AWOP-09-13 全画面Modern UI Follow-up
+
+利用者の2026-09-24依頼により、09-12の受入済み視覚調整とは別に、[AWOP-09-13](./tickets/AWOP-09-13-modern-web-ui.md)で既存Web全画面を段階的にTailwind CSS／shadcn/uiへ整える。領域09標準工数とは別の18人日であり、新しい画面・API・業務規則は追加しない。
+
+| ID | 実行単位 | 人日 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-13-C0 | [Tailwind／shadcn/ui基盤](./tickets/AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | READY |
+| AWOP-09-13-C1 | [Dashboard／Navigation](./tickets/AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | BACKLOG |
+| AWOP-09-13-C2 | [Project一覧・Landing・Task・Request](./tickets/AWOP-09-13-C2-project-task-request.md) | 5 | C1 | BACKLOG |
+| AWOP-09-13-C3 | [Human Gate・Project／Runner設定](./tickets/AWOP-09-13-C3-gates-settings.md) | 5 | C1 | BACKLOG |
+
+09-12の未統合Headから専用Group Branchへ分岐する。C0→C1を先行し、C2／C3の共有Scopeと統合時差分を確認してから親を受け入れる。
 
 ## 領域外
 
