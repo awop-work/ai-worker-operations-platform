@@ -142,9 +142,9 @@ AWOP-09-11はC0→C1の順で受け入れた。既存Web画面の状態表示、
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-11-R1 | [現行mainへのWeb PR統合](./tickets/AWOP-09-11-R1-web-pr-main-integration.md) | 2 | C0、C1、Web PR #8／#9 | IN_PROGRESS |
+| AWOP-09-11-R1 | [現行mainへのWeb PR統合](./tickets/AWOP-09-11-R1-web-pr-main-integration.md) | 2 | C0、C1、Web PR #8／#9 | DONE |
 
-既受入の09-11成果を現行Web `main`へ移す際に、先行PR #8／#9の変更を巻き戻さないためのPR統合作業として管理する。親とC0／C1の受入状態は維持し、R1の差分と最終PR CIは別途確認する。
+既受入の09-11成果を現行Web `main`へ移し、先行PR #8／#9の変更を巻き戻さないPR #10の差分とself-hosted CIを確認した。親とC0／C1の受入状態も維持する。
 
 ### AWOP-09-09 分割済み子チケット
 
