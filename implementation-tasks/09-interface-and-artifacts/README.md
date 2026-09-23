@@ -133,9 +133,9 @@ AWOP-09-05-C0 attempt-01で確認された既存Control Plane Read ModelのMap�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-05-R1 | [PR #62 Control Plane Build import解決](./tickets/AWOP-09-05-R1-pr62-control-plane-build-imports.md) | 1 | 親PR #62 CI失敗 | IN_PROGRESS |
+| AWOP-09-05-R1 | [PR #62 Control Plane Build import解決](./tickets/AWOP-09-05-R1-pr62-control-plane-build-imports.md) | 1 | 親PR #62 CI失敗 | DONE |
 
-PR #62のrequired CIで検出されたNext Buildの相対`.js` import解決失敗を、既存のControl Plane設定で追補する。R1の受入と全required CI成功を確認するまで、AWOP-09-05親は`IN_PROGRESS`を維持する。
+PR #62のNext Buildで検出された相対`.js` import解決失敗を既存のControl Plane設定で修正した。最終Headの現行required CI成功とR1の受入を確認し、AWOP-09-05親も`DONE`へ再受入した。旧Foundation／Workflow／Product matrixは最終runではskipだった。
 
 ### AWOP-09-09 分割済み子チケット
 

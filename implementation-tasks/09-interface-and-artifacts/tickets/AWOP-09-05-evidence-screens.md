@@ -1,6 +1,6 @@
 # AWOP-09-05: Map、Artifact、Evidence画面
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：12人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、14.3、16
@@ -46,7 +46,7 @@ Map、Artifact、Validation、Integration EvidenceをTaskから追跡し、必�
 | [AWOP-09-05-C1](./AWOP-09-05-C1-integration-confirmation-ui.md) | 4 | C0、AWOP-04-11 | DONE |
 | [AWOP-09-05-C2](./AWOP-09-05-C2-map-change-approval-ui.md) | 4 | C0、AWOP-08-09 | DONE |
 | [AWOP-09-05-C2-I1](./AWOP-09-05-C2-I1-dashboard-map-change-approval-read-projection.md) | 4 | C0-I1、C0、C1、C1-I1〜I3、AWOP-08-09、AWOP-04-11 | DONE |
-| [AWOP-09-05-R1](./AWOP-09-05-R1-pr62-control-plane-build-imports.md) | 1 | 親PR #62 CI失敗 | IN_PROGRESS |
+| [AWOP-09-05-R1](./AWOP-09-05-R1-pr62-control-plane-build-imports.md) | 1 | 親PR #62 CI失敗 | DONE |
 
 合計12人日。ConfirmationとMap Approvalを別操作として実装する。
 
@@ -101,3 +101,8 @@ Map、Artifact、Validation、Integration EvidenceをTaskから追跡し、必�
 - Control Plane PR #62のNext Buildで既存相対`.js` importの解決失敗を検出したため、親を`IN_PROGRESS`へ戻した。R1は4 attemptをpartial回収し、設定のalias追加をPR #62へ反映した。required CI全Jobの成功は未確認であり、R1受入後に親を再判定する。
 - I3 attempt-01は専用`awop_test` 3件がskipされたためpartial回収し、稼働中のlocal PostgreSQLへ`local-test-db`環境を注入してattempt-02へ再Dispatchした。DB Gateをskipなしで確認するまで後続を保留する。
 - I3 attempt-02はWorker Hostの環境ProfileでblockedとなったためTicketをBLOCKEDへ変更せず、Coordinatorが専用DBへ到達できる状態で発見したfixture cleanup不備を修正するattempt-03を`none`／`control-plane`でDispatchした。
+
+## Coordinator再受入記録（2026-09-23）
+
+- PR #62は最終Head `757c820fb78a1b155ae05f53c89ac06b7967fa5d`でmerge済み。同HeadのSelf-hosted CI run `35844382969`では`check`（Regular checks／Next Buildを含む）と`Critical database gates`が成功し、Critical DB Testは22 passed／0 failed／0 skippedだった。旧Foundation／Workflow／Product matrixはskipとして区別した。
+- R1の`next.config.ts`相対`.js` import解決を最終差分で確認し、Worker attempt-05を回収して`DONE`へ受け入れた。既受入のC0／C1／C2と各Control Plane追補はすべて`DONE`、上記親ACと結合Validationは引き続き有効である。親を`_accept AWOP-09-05`で`DONE`へ再受入した。

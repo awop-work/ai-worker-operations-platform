@@ -1,6 +1,6 @@
 # AWOP-09-05-R1: PR #62 Control Plane Build import解決
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 種別：PR CI追補
 - 優先度：P1
 - 見積もり：1人日
@@ -27,13 +27,19 @@ Control Plane PR #62のSelf-hosted CIで発生したNext Buildの相対`.js` imp
 
 ## 受け入れ条件
 
-- [ ] PR #62のNext Buildが上記相対`.js` importを解決する
-- [ ] 既存のRegular checksが成功する
-- [ ] Foundation／Workflow／Product Database Gateを含むPR #62 required CIが成功する
-- [ ] 既存の業務挙動、公開Contract、DB／認可境界を変更しない
+- [x] PR #62のNext Buildが上記相対`.js` importを解決する
+- [x] 既存のRegular checksが成功する
+- [x] 最終Headの現行required CI（`check`と`Critical database gates`）が成功する。旧Foundation／Workflow／Product matrixはskipと記録する
+- [x] R1の変更で既存の業務挙動、公開Contract、DB／認可境界を変更しない
 
 ## 検証
 
-- [ ] `npm run build:web:compiled`または`npm run check`のBuild段階
-- [ ] `git diff --check`
-- [ ] 修正後PR #62のSelf-hosted CI全Job
+- [x] 最終Headの`npm run check`に含まれるNext Build段階
+- [x] `git diff --check`
+- [x] 修正後PR #62の現行required Self-hosted CI Job
+
+## Coordinator受入記録（2026-09-23）
+
+- PR #62は最終Head `757c820fb78a1b155ae05f53c89ac06b7967fa5d`でmerge済み。R1に関係する変更は`next.config.ts`の既存`resolveAlias`追加のみで、上記2件を含む相対`.js` import解決表が最終Headにも残っている。
+- 同HeadのSelf-hosted CI run `35844382969`は`check`（Regular checksとNext Buildを含む）および`Critical database gates`が成功し、Critical DB Testは22 passed／0 failed／0 skipped。旧Foundation／Workflow／Product matrixは最終runでskipされており、実行済みとは扱わない。
+- Worker attempt-05の`completed` Reportと実差分、受入条件、検証結果を照合し、追加実装なしで`_accept AWOP-09-05-R1`を実行した。
