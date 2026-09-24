@@ -125,6 +125,14 @@ VPSまたはBackup先を移行するときは、最終Backup、Checksum、隔離
 
 Browser利用者は再ログインする。Runner OwnerはWebから既存Runnerを再認証し、新しいRunner Device Credentialを発行する。Runner IDは維持する。
 
+#### 復旧RunbookとRTO測定境界
+
+Backup復旧は、全PayloadのIntegrity検証、書込み停止、DB復元、削除記録再適用、Artifact復元、Restore Generation更新と旧状態失効、Application／Migration確認、Browser再ログイン、Runner再認証、Checkpoint／Worktree／Local Git／Remote照合の順で行う。途中失敗では再開せず、安全境界を維持する。
+
+RTOの具体値は復旧演習前に推測で固定しない。RTO測定は、運用担当が障害復旧を開始して最初の安全化操作へ着手した時刻を開始点とし、Restore Generation更新、旧状態失効、Application／Migration確認、Browser／Runner再認証、ローカルとRemoteの照合をすべて終え、新しいExecutionを許可できると判定した時刻を終了点とする。Application Process起動やHealth Check成功だけをRTO終了点にしない。
+
+具体的な操作順、失敗時停止条件、Evidence項目は `docs/dev/control-plane-recovery.md` を正本Runbookとする。
+
 ### 18.4 拡張性
 
 - 一人のユーザーが複数Runnerを登録できる設計にする

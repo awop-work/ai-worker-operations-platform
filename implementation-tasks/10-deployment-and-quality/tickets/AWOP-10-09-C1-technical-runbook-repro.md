@@ -12,6 +12,19 @@
 
 Deploy、Restore、Rollback、Alert対応を技術Runbookへまとめ、実装担当以外が同じ結果を再現できることを確認する。
 
+## 文書先行作成（2026-09-25）
+
+Recovery部分のRunbookはC0実地試験より先に `docs/dev/control-plane-recovery.md` へ文章化する。これはC1の第三者再現確認を完了したことを意味しない。C0で得た実測値と不足手順を反映し、実装担当以外の再現確認が成功するまで本Ticketは`TODO`を維持する。
+
+Recovery Runbookでは次を固定する。
+
+- Integrity検証 → Safety marker → DB復元 → 削除記録再適用 → Artifact復元 → Restore Generation更新／旧状態失効 → Health／Migration確認 → Browser再ログイン → Runner再認証 → Checkpoint／Worktree／Local Git／Remote照合 → 再開Gateの順序
+- RTO開始点=`recovery_started_at`
+- RTO終了点=`resume_ready_at`
+- Process起動／Health成功だけではRTO終了にしない
+- 途中失敗ではSafety boundaryを解除して成功扱いにしない
+- Secret、Credential、Raw LogをEvidenceへ記録しない
+
 ## 対象
 
 - [ ] 技術Runbookを作る
@@ -26,4 +39,5 @@ Deploy、Restore、Rollback、Alert対応を技術Runbookへまとめ、実装�
 
 ## 検証
 
+- [ ] Recovery Runbookの手順・RTO測定点をC0実測へ照合する
 - [ ] Runbook再現確認
