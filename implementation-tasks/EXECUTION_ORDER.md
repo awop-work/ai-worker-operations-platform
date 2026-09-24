@@ -57,8 +57,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 ### 追加UI Follow-up（2026-09-23）
 
 - [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3、視覚是正R1、利用者Feedbackによる[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)を受入済み。未実装のPrototype画面・疑似Dataは対象外。
-- [AWOP-09-13](./09-interface-and-artifacts/tickets/AWOP-09-13-modern-web-ui.md)：09-12成果を前提にした既存Web全画面のTailwind CSS／shadcn/ui段階的導入。C0基盤を先行し、C1 Dashboard／Navigation、C2 Project・Task・Request、C3 Human Gate・設定へ進む。新しい画面やAPIは追加しない。
-  C0〜C3と[R1](./09-interface-and-artifacts/tickets/AWOP-09-13-R1-responsive-css-dedup.md)を受入し、親も`DONE`。Web統合SnapshotのNode 24 `npm run check`、各画面の1440px／390px実Component＋実CSS描画、長文・Focus・reduced-motion、R1後の3画面再描画を確認した。09-12先行統合後のPR・main反映は別工程。
+- [AWOP-09-13](./09-interface-and-artifacts/tickets/AWOP-09-13-modern-web-ui.md)：09-12成果を前提にした既存Web全画面のTailwind CSS／shadcn/ui段階的導入。C0基盤を先行し、C1 Dashboard／Navigation、C2 Project・Task・Request、C3 Human Gate・設定へ進む。新しいAPI・業務規則は追加しない。利用者が要求した既存Task一覧のRoute化のみ画面Routeの例外とする。
+  C0〜C3と[R1](./09-interface-and-artifacts/tickets/AWOP-09-13-R1-responsive-css-dedup.md)〜[R4](./09-interface-and-artifacts/tickets/AWOP-09-13-R4-unused-request-css.md)、親のローカル統合成果は受入済み。利用者の実画面確認で見つかったConsole v7原本との視覚乖離はR2で修正し、1440px原本照合と390px操作を確認した。R3も共有Shell上の実画面・差分を確認し、R4で旧Request用CSSの未使用規則を整理した。09-12先行統合後のPR・CI／main反映は別工程。
+- [AWOP-09-14](./09-interface-and-artifacts/tickets/AWOP-09-14-task-comments.md)：利用者指定のAWOP画面内Taskコメント。Project参加者全員が投稿できるTask／Project Scopeの永続化C0→認可付きAPI C1→Task Detail UI C2の順で進める。C2のWeb共有File依存は09-13-R2受入で満たした。専用Group Branch／Control Plane WorktreeへのSession切替は09-13の実行と未Commit差分の整理後に行うため、各子Ticketは`BACKLOG`を保つ。
 
 ## 実行計画
 

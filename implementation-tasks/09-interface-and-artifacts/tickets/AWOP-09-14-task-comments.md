@@ -1,0 +1,55 @@
+# AWOP-09-14: Taskへのコメント登録と表示
+
+- 状態：BACKLOG
+- 優先度：P1
+- 見積もり：11人日
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.2
+- 依存：AWOP-09-03、AWOP-09-01、Web画面はAWOP-09-13-R2の受入済み成果
+- 所有Repository：`awop-control-plane`、`awop-web`
+
+## 目的
+
+Project参加者がAWOP画面のTaskへテキストコメントを登録し、Task単位の履歴として読めるようにする。
+
+## 対象
+
+- [ ] TaskとProjectに紐付くCommentを永続化し、投稿者・投稿日時・本文を時系列で取得する
+- [ ] Project参加者全員（VIEWERを含むTask閲覧可能者）の閲覧・投稿を認可し、Project越境を拒否する
+- [ ] Task Detailで既存コメントの閲覧と新規投稿、送信中・失敗・再試行を扱う
+- [ ] 既存のTask状態、Workflow、Human Gate、Request Chat、Dashboard Read Modelを投稿で変更しない
+
+## 対象外
+
+- コメントの編集・削除、添付、メンション、通知、外部IssueやGitHubへの送信
+- Runtime WorkerのReport、正式実装Ticket Markdownへのコメント機能
+
+## 受け入れ条件
+
+- [ ] 認可済みProject参加者がTask Detailでコメントを登録し、再読込後も本文・投稿者・投稿日時を時系列で確認できる
+- [ ] Project外、認証なし、存在しないTaskへの閲覧・投稿が安全に拒否される。POSTはsame-origin／CSRFを守る
+- [ ] 空白だけ・制限超過・不正な本文をServerが拒否し、UIは内容を失わずに失敗と再試行方法を示す
+- [ ] VIEWERを含むTask閲覧可能なProject参加者が投稿でき、担当者だけに限定されない
+- [ ] コメント登録だけではTask Version・状態・Workflow・Human Gate・Request Chatに副作用がない
+- [ ] Desktop／390px、長文、Keyboard／Focus、reduced-motionで表示と投稿を操作できる
+
+## 検証
+
+- [ ] 子Ticketの局所Test・Migration・実DB・認可境界Evidenceと差分を確認する
+- [ ] Control PlaneとWebの統合Snapshotでsame-origin GET／POST、失敗復帰、再読込後の永続性を確認する
+- [ ] 所有RepositoryのTypecheck・Lint・対象Test・Build、`git diff --check`
+
+## 分割済み子チケット
+
+| 子 | 人日 | 所有Repository | 依存 | 状態 |
+| --- | ---: | --- | --- | --- |
+| [AWOP-09-14-C0](./AWOP-09-14-C0-task-comment-store.md) | 4 | `awop-control-plane` | AWOP-09-03、Task／Membership Schema | BACKLOG |
+| [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | BACKLOG |
+| [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | BACKLOG |
+
+## Coordinator起票（2026-09-24）
+
+利用者は「AWOP画面内のTask」へのコメント登録を指定し、投稿者はProject参加者全員とした。現行のTask Detail APIはGETのみで、Human Gate判断理由とRequest Chatは別の業務記録である。新しいTask Commentをそれらへ流用せず、Project／Task Scopeの永続記録として追加する。WebのR2共有FileとC2は同時編集せず、R2受入後に開始する。Group Branch／Runtime Worktree・未完了の実装依存を確認してから子Ticketを`READY`へ進める。
+
+## Group Branch準備（2026-09-24）
+
+Control PlaneのIntegration targetは`main`（開始時HEAD `234847ca7dc6109f3ad1959a4a7492c686f1ee15`）とし、`coordination/awop-09-14-task-comments` Branchを同Commitから作成した。所有者は本GroupのCoordinatorとする。RuntimeのControl Plane Session Worktreeはまだ作成していない。C0→C1は同Repositoryの逐次実装、C2はR2受入済みWeb Snapshotから開始する。仕様Repositoryの09-13作業BranchとWeb Worktreeは未完了差分があるため、この時点ではAgent Sessionを09-14へ切り替えず、子Ticketを`BACKLOG`に保つ。

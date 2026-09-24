@@ -200,7 +200,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 ## AWOP-09-13 全画面Modern UI Follow-up
 
-利用者の2026-09-24依頼により、09-12の受入済み視覚調整とは別に、[AWOP-09-13](./tickets/AWOP-09-13-modern-web-ui.md)で既存Web全画面を段階的にTailwind CSS／shadcn/uiへ整える。領域09標準工数とは別の19人日であり、新しい画面・API・業務規則は追加しない。
+利用者の2026-09-24依頼により、09-12の受入済み視覚調整とは別に、[AWOP-09-13](./tickets/AWOP-09-13-modern-web-ui.md)で既存Web全画面を段階的にTailwind CSS／shadcn/uiへ整える。領域09標準工数とは別の29人日であり、新しいAPI・業務規則は追加しない。利用者が要求した既存Task一覧のRoute化のみ画面Routeの例外とする。
 
 | ID | 実行単位 | 人日 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
@@ -209,8 +209,22 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-13-C2 | [Project一覧・Landing・Task・Request](./tickets/AWOP-09-13-C2-project-task-request.md) | 5 | C1 | DONE |
 | AWOP-09-13-C3 | [Human Gate・Project／Runner設定](./tickets/AWOP-09-13-C3-gates-settings.md) | 5 | C1 | DONE |
 | AWOP-09-13-R1 | [390px Responsive規則の重複整理](./tickets/AWOP-09-13-R1-responsive-css-dedup.md) | 1 | C2、C3 | DONE |
+| AWOP-09-13-R2 | [Console v7原本準拠のNavigation・概要・Task](./tickets/AWOP-09-13-R2-console-v7-shell-overview.md) | 5 | C0〜C3、R1 | DONE |
+| AWOP-09-13-R3 | [Console v7視覚言語の残存画面](./tickets/AWOP-09-13-R3-console-v7-remaining-screens.md) | 4 | R2共通Shell／Token、受入はR2後 | DONE |
+| AWOP-09-13-R4 | [旧Request表示CSSの未使用規則整理](./tickets/AWOP-09-13-R4-unused-request-css.md) | 1 | R2、R3 | DONE |
 
-09-12の未統合Headから専用Group Branchへ分岐した。C0〜C3とR1を受入し、統合Snapshotの回帰確認を経て親も`DONE`にした。PR・main統合は09-12の先行統合後に扱う。
+09-12の未統合Headから専用Group Branchへ分岐した。利用者の実画面確認で見つかったConsole v7原本との視覚乖離をR2／R3で修正し、R4で旧Request用CSSを整理した。C0〜C3とR1〜R4、親のローカル統合成果は受入済み。PR・main統合は09-12の先行統合後に扱う。
+
+### AWOP-09-14 Taskコメント追加Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-14 | [Taskへのコメント登録と表示](./tickets/AWOP-09-14-task-comments.md) | 11（追加要望） | AWOP-09-03、AWOP-09-01、WebはAWOP-09-13-R2 | BACKLOG |
+| AWOP-09-14-C0 | [Task Comment永続化](./tickets/AWOP-09-14-C0-task-comment-store.md) | 4 | Task／Project／User Schema | BACKLOG |
+| AWOP-09-14-C1 | [Project認可付きBrowser API](./tickets/AWOP-09-14-C1-task-comment-api.md) | 4 | C0、AWOP-09-01-C1 | BACKLOG |
+| AWOP-09-14-C2 | [Task DetailコメントUI](./tickets/AWOP-09-14-C2-task-comment-web.md) | 3 | C1、AWOP-09-13-R2 | BACKLOG |
+
+利用者の追加要望により、AWOP画面内のTaskへProject参加者全員がコメントできる機能を独立Groupとして起票した。R2のWeb共有FileとC2は同時編集しない。Control PlaneのC0／C1も専用Group Branch・実行先Worktreeを準備してからDispatchする。領域09の当初標準工数には含めない。
 
 ## 領域外
 
