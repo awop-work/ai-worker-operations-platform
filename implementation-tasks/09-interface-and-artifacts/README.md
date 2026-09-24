@@ -244,7 +244,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | --- | --- | ---: | --- | --- |
 | AWOP-09-16 | [ワークスペース型のProject切り替え](./tickets/AWOP-09-16-project-switcher.md) | 3（追加要望） | AWOP-09-13-R2、AWOP-09-15 | DONE |
 | AWOP-09-16-R1 | [独立したProject一覧画面の廃止](./tickets/AWOP-09-16-R1-remove-project-list.md) | 3（追加要望） | AWOP-09-16 | DONE |
-| AWOP-09-16-R2 | [利用者メニューからのProject切り替え](./tickets/AWOP-09-16-R2-user-menu-project-switcher.md) | 3（追加要望） | AWOP-09-16-R1、AWOP-09-15 | READY |
+| AWOP-09-16-R2 | [利用者メニューからのProject切り替え](./tickets/AWOP-09-16-R2-user-menu-project-switcher.md) | 3（追加要望） | AWOP-09-16-R1、AWOP-09-15 | DONE |
 
 現在のProjectを選択ボタンとして表示し、参加中Projectを選ぶ一覧から切り替える。R1で独立したProject一覧画面を廃止した。R2で利用者表示領域をメニュー入口にし、その中へProject切り替えを移す。
 

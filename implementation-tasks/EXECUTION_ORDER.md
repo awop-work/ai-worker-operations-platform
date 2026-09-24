@@ -48,7 +48,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 [AWOP-09-16](./09-interface-and-artifacts/tickets/AWOP-09-16-project-switcher.md)は、受入済みの共有Navigation・現在利用者表示・参加中Project一覧APIを使い、Project切り替えを左Navigationの選択メニューへ移して受入済み。
 [AWOP-09-16-R1](./09-interface-and-artifacts/tickets/AWOP-09-16-R1-remove-project-list.md)は、利用者の後続要望に従い独立したProject一覧画面とその導線を廃止して受入済み。入口は参加中Projectへ進め、参加先がない場合と取得失敗時の表示を残した。
-[AWOP-09-16-R2](./09-interface-and-artifacts/tickets/AWOP-09-16-R2-user-menu-project-switcher.md)は、利用者提供の画面例に合わせ、現在利用者表示から開くメニューへProject切り替えを移す。
+[AWOP-09-16-R2](./09-interface-and-artifacts/tickets/AWOP-09-16-R2-user-menu-project-switcher.md)は、利用者提供の画面例に合わせ、現在利用者表示から開くメニューへProject切り替えを移して受入済み。
 
 ### 先に処理する受入待ち
 
