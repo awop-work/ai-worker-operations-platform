@@ -45,7 +45,7 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 | [AWOP-09-14-C0](./AWOP-09-14-C0-task-comment-store.md) | 4 | `awop-control-plane` | AWOP-09-03、Task／Membership Schema | DONE |
 | [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | DONE |
 | [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | DONE |
-| [AWOP-09-14-I1](./AWOP-09-14-I1-control-plane-build-gate.md) | 2 | `awop-control-plane` | C1 | IN_PROGRESS |
+| [AWOP-09-14-I1](./AWOP-09-14-I1-control-plane-build-gate.md) | 2 | `awop-control-plane` | C1 | DONE |
 
 ## Coordinator起票（2026-09-24）
 
@@ -78,3 +78,7 @@ C2のAPI Client、Task Detail接続、コメント専用Component・Logic、対�
 ## Coordinator Build Gate切出し（2026-09-24）
 
 Control Planeの既定BuildはCompile／Typecheck後のPrerenderでNext.js `Expected workStore to be initialized`により失敗する。親Gateを満たすため、既存Auth／Instrumentationを維持した修復をAWOP-09-14-I1へ切り出す。実Server／DBとWebの統合操作はI1受入後にCoordinatorが確認する。
+
+## Coordinator I1受入（2026-09-24）
+
+Control PlaneのlockfileはNext.js 16.3.4だったが、実インストールのみ16.3.1だった。Workerが既存lockfileにオフラインで整合した後、Source／lockfile変更なしで既定BuildのPrerenderが完走した。Web／Test Typecheck、Lint、Task Comment 9件とAuth 19件の対象Testも成功した。I1を`DONE`とし、実Server／DBとWebの統合操作を親Gateとして確認する。
