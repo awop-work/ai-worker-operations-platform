@@ -228,6 +228,16 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 利用者の追加要望により、AWOP画面内のTaskへProject参加者全員がコメントできる機能を独立Groupとして起票した。09-13-R2のWeb共有File受入後、仕様・Control Plane・Webの専用Group Branchを準備した。C0の永続化、C1の認可付きAPI、C2のTask Detail UI、I1のControl Plane全体Build、I2の専用実DB・Web実画面統合を受け入れ、親TicketのGateを満たした。領域09の当初標準工数には含めない。
 
+### AWOP-09-15 ログインユーザー表示
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-15 | [利用画面のログインユーザー表示](./tickets/AWOP-09-15-current-user-area.md) | 5（追加要望） | AWOP-02-01、AWOP-09-13-R2 | IN_PROGRESS |
+| AWOP-09-15-C0 | [現在の利用者を返すBrowser API](./tickets/AWOP-09-15-C0-current-user-api.md) | 2 | AWOP-02-01 | READY |
+| AWOP-09-15-C1 | [共有Shellのログインユーザー表示](./tickets/AWOP-09-15-C1-current-user-shell.md) | 3 | C0固定DTO、AWOP-09-13-R2 | READY |
+
+認証省略プレビューでも認証後の利用画面にサンプル利用者名を表示する。Productionでは既存Sessionに結び付く最小DTOだけを使い、C0のAPIを固定してからC1の共有Shellへ接続する。
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則
