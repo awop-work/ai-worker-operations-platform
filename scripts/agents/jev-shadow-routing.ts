@@ -20,6 +20,9 @@ const DEFAULT_TIMEOUT_MS = 2_000;
 const MIN_TIMEOUT_MS = 100;
 const MAX_TIMEOUT_MS = 10_000;
 const QUESTION_VERSION = "reasoning-effort-v1";
+const DEFAULT_CANARY_MIN_CONFIDENCE = 0.8;
+const MIN_CANARY_CONFIDENCE = 0.5;
+const MAX_CANARY_CONFIDENCE = 1;
 
 const REASONING_EFFORT_CRITERIA = Object.freeze({
   low: "Mechanical or very small change with narrow scope, little ambiguity, and trivial validation.",
@@ -103,6 +106,25 @@ export type JevShadowCoordinatorDecision = Readonly<{
   decided_at: string;
 }>;
 
+export type JevShadowCanaryReason =
+  | "disabled"
+  | "shadow-disabled"
+  | "retry-attempt"
+  | "heuristic-not-max"
+  | "hard-max-floor"
+  | "jev-unavailable"
+  | "jev-not-high"
+  | "confidence-below-threshold"
+  | "applied";
+
+export type JevShadowCanaryDecision = Readonly<{
+  enabled: boolean;
+  applied: boolean;
+  reason: JevShadowCanaryReason;
+  minimum_confidence: number;
+  selected_reasoning_effort: ReasoningEffort | null;
+}>;
+
 export type JevShadowArtifact = Readonly<{
   version: 1;
   question_version: typeof QUESTION_VERSION;
@@ -112,6 +134,7 @@ export type JevShadowArtifact = Readonly<{
   input_hash: string;
   heuristic: JevShadowHeuristic;
   jev: JevSuccess | JevSkipped | JevFailure;
+  canary?: JevShadowCanaryDecision;
   execution?: JevShadowExecution;
   coordinator_decision?: JevShadowCoordinatorDecision;
 }>;
@@ -273,7 +296,7 @@ function updateArtifact(
   runtimeRoot: string,
   ticketId: string,
   attempt: number,
-  patch: Partial<Pick<JevShadowArtifact, "execution" | "coordinator_decision">>,
+  patch: Partial<Pick<JevShadowArtifact, "canary" | "execution" | "coordinator_decision">>,
 ): void {
   const path = artifactPath(runtimeRoot, ticketId, attempt);
   const existing = readArtifact(path);
@@ -283,6 +306,78 @@ function updateArtifact(
   } catch {
     console.warn(
       `jev-shadow: ${ticketId} telemetry update could not be written; workflow is unaffected`,
+    );
+  }
+}
+
+function canaryMinimumConfidence(env: NodeJS.ProcessEnv): number {
+  const configured = Number(env.AWOP_JEV_CANARY_MIN_CONFIDENCE ?? DEFAULT_CANARY_MIN_CONFIDENCE);
+  if (!Number.isFinite(configured)) return DEFAULT_CANARY_MIN_CONFIDENCE;
+  return Math.min(Math.max(configured, MIN_CANARY_CONFIDENCE), MAX_CANARY_CONFIDENCE);
+}
+
+function hasHardMaxCanaryFloor(taskInput: unknown): boolean {
+  const task = validateTaskDefinition(taskInput);
+  const text = [
+    task.goal,
+    ...task.acceptance_criteria,
+    ...task.constraints,
+    ...task.read_scope,
+    ...task.write_scope,
+    ...task.validation,
+  ]
+    .join("\n")
+    .toLowerCase();
+  return /(production|deploy|release|irreversible|destructive|external write|credential|secret|keychain|本番|デプロイ|リリース|不可逆|破壊|資格情報|秘密)/u.test(text);
+}
+
+export function selectJevReasoningCanary(
+  input: Readonly<{
+    attempt: number;
+    task: unknown;
+    heuristic: JevShadowHeuristic;
+    shadow: JevShadowArtifact | null;
+  }>,
+  env: NodeJS.ProcessEnv = process.env,
+): JevShadowCanaryDecision {
+  const minimumConfidence = canaryMinimumConfidence(env);
+  const result = (
+    reason: JevShadowCanaryReason,
+    selected: ReasoningEffort | null = null,
+  ): JevShadowCanaryDecision =>
+    Object.freeze({
+      enabled: String(env.AWOP_JEV_CANARY ?? "").trim() === "1",
+      applied: reason === "applied",
+      reason,
+      minimum_confidence: minimumConfidence,
+      selected_reasoning_effort: selected,
+    });
+
+  if (String(env.AWOP_JEV_CANARY ?? "").trim() !== "1") return result("disabled");
+  if (!isJevShadowEnabled(env)) return result("shadow-disabled");
+  if (input.attempt !== 1) return result("retry-attempt");
+  if (input.heuristic.reasoning_effort !== "max") return result("heuristic-not-max");
+  if (hasHardMaxCanaryFloor(input.task)) return result("hard-max-floor");
+  if (!input.shadow || input.shadow.jev.status !== "ok") return result("jev-unavailable");
+  if (input.shadow.jev.reasoning_effort !== "high") return result("jev-not-high");
+  if (input.shadow.jev.confidence < minimumConfidence) {
+    return result("confidence-below-threshold");
+  }
+  return result("applied", "high");
+}
+
+export function recordJevShadowCanaryDecision(
+  runtimeRoot: string,
+  ticketId: string,
+  attempt: number,
+  decision: JevShadowCanaryDecision,
+): void {
+  updateArtifact(runtimeRoot, ticketId, attempt, {
+    canary: Object.freeze({ ...decision }),
+  });
+  if (decision.enabled) {
+    console.log(
+      `jev-canary: ${ticketId} attempt=${attempt} applied=${decision.applied} reason=${decision.reason} selected=${decision.selected_reasoning_effort ?? "-"} min_confidence=${decision.minimum_confidence.toFixed(2)}`,
     );
   }
 }

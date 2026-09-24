@@ -106,12 +106,27 @@ npm run agents -- start
 任意設定は次のとおり。
 
 - `AWOP_JEV_TIMEOUT_MS`: 1 requestのtimeout。既定`2000`ms、100〜10000msへclampする。
+- `AWOP_JEV_CANARY`: `1`でreasoning effort canaryを有効化する。既定は無効。
+- `AWOP_JEV_CANARY_MIN_CONFIDENCE`: canary適用に必要なJev confidence。既定`0.80`、0.50〜1.00へclampする。
 - `TYPESAFE_DEFAULT_MODEL`: Jev model。未指定時は`jev-latest`。
 - `TYPESAFE_BASE_URL`: TypeSafe API root。未指定時は`https://api.typesafe.ai`。
 
 Jevへ送るStateは、正式Ticketから作成したTask DefinitionのGoal、受け入れ条件、依存、Validation、Constraint、正規化済みRead／Write Scope、Environment Profileに限定する。Source code本文、Raw Log、Credential、ローカル絶対Pathは送信しない。
 
 結果は`implementation-tasks/runtime/jev-shadow/<ticket-id>/attempt-XX.json`へ保存する。記録するのは現行heuristicのreasoning effort、Jevのchoice／confidence／probabilities、実際のmodel、input／output token数、latency、入力hashに加え、Worker ID、retry回数、Worker実行開始／終了時刻、実行時間、Worker result、Codexが実際に起動したか、実際のmodel／reasoning effort、Coordinatorの最終判断（accepted／changes_requested／blocked／canceled）と判断時刻である。API KeyとRaw API responseは保存しない。これにより同一attemptでheuristic、Jev判断、実行結果、Coordinator判断を比較できる。
+
+### Reasoning effort canary
+
+`AWOP_JEV_CANARY=1` の場合だけ、Phase 1で観測した `heuristic=max / Jev=high` を限定的に実行へ反映する。canaryは次をすべて満たす初回attemptだけに適用する。
+
+- Shadow Modeが有効でJev responseが成功している。
+- persisted heuristicが`max`。
+- Jev choiceが`high`。
+- Jev confidenceが`AWOP_JEV_CANARY_MIN_CONFIDENCE`以上。
+- production／deploy／release／irreversible／destructive／credential／secret／keychain等の明示的hard-max境界に該当しない。
+- attemptが1である。
+
+適用時はCodexだけを`high`で実行し、persisted heuristic metadataは`max`のまま保持する。attempt 2以降はcanaryを適用せず従来heuristicへ戻す。Artifactの`canary`に適用可否・理由・threshold・選択effortを記録し、`execution.actual_reasoning_effort`とWorker result／duration／Coordinator decisionを使って結果を比較する。
 
 ### CoordinatorからのJev判断
 

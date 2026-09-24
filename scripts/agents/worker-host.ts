@@ -24,8 +24,10 @@ import {
   type ReasoningEffort,
 } from "./risk-routing.js";
 import {
+  recordJevShadowCanaryDecision,
   recordJevShadowExecution,
   runJevReasoningShadow,
+  selectJevReasoningCanary,
 } from "./jev-shadow-routing.js";
 import {
   type D3HostSafeResult,
@@ -340,6 +342,7 @@ export function buildCodexExecInvocation(
   outputPath?: string,
   preflightedWorktree?: string,
   d3HostResult?: D3HostSafeResult,
+  reasoningEffortOverride?: ReasoningEffort,
 ): CodexExecInvocation {
   const definition = definitionForAttempt(attempt, repositoryRoot);
   const executionWorktree = preflightedWorktree ?? (
@@ -349,7 +352,9 @@ export function buildCodexExecInvocation(
         : resolve(repositoryRoot, definition.execution_target.worktree)
       : repositoryRoot
   );
-  const reasoningEffort = resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
+  const reasoningEffort =
+    reasoningEffortOverride ??
+    resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
   const prompt = buildWorkerTicketPrompt(
     attempt,
     workerId,
@@ -613,23 +618,39 @@ export async function executeTicketAttempt(
 
   const routed = readRiskRouting(definition);
   const fallbackRoute = routed ? null : routeTaskByRisk(definition);
-  await runJevReasoningShadow(
+  const heuristic = routed
+    ? {
+        reasoning_effort: routed.reasoning_effort,
+        reason: routed.reason,
+      }
+    : {
+        reasoning_effort: fallbackRoute!.reasoningEffort,
+        reason: fallbackRoute!.reason,
+      };
+  const shadow = await runJevReasoningShadow(
     {
       ticketId: latest.ticket_id,
       attempt: latest.attempt,
       task: definition,
-      heuristic: routed
-        ? {
-            reasoning_effort: routed.reasoning_effort,
-            reason: routed.reason,
-          }
-        : {
-            reasoning_effort: fallbackRoute!.reasoningEffort,
-            reason: fallbackRoute!.reason,
-          },
+      heuristic,
     },
     runtimeRoot,
     env,
+  );
+  const canary = selectJevReasoningCanary(
+    {
+      attempt: latest.attempt,
+      task: definition,
+      heuristic,
+      shadow,
+    },
+    env,
+  );
+  recordJevShadowCanaryDecision(
+    runtimeRoot,
+    latest.ticket_id,
+    latest.attempt,
+    canary,
   );
 
   const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, latest);
@@ -682,6 +703,7 @@ export async function executeTicketAttempt(
     artifacts.outputPath,
     executionWorktree,
     d3HostResult,
+    canary.applied ? canary.selected_reasoning_effort ?? undefined : undefined,
   );
   console.log(`executing ${latest.ticket_id} attempt ${latest.attempt} with ${invocation.model}/${invocation.reasoningEffort}`);
   const result = spawnSync(invocation.command, invocation.args, {
