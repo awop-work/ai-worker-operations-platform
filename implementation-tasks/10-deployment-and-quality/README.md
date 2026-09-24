@@ -4,7 +4,7 @@
 - 実装計画：[IP-10](../../implementation-plan.md)
 - 標準工数：75人日
 
-5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPO、RTO、容量、性能、Alertの数値はAWOP-13-07の承認前に固定しない。B-07 Revision 1は、KAGOYA CLOUD VPS、Porkbun `awop.app`、Amazon S3 Standard東京の契約・構成条件を承認済みとするが、契約、Resource作成、Credential発行、Backup Data送信、外部設定変更は別途明示承認が必要である。
+5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPOはB-04 Revision 2で最大12時間と確定済みで、RTO、容量、性能、Alertの未承認値は実測・Decision前に固定しない。B-07 Revision 2は、KAGOYA CLOUD VPS、Porkbun `awop.app`、Amazon S3 Standard東京（`ap-northeast-1`）のBackup条件（Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、料金確認）を承認済みとするが、契約、Resource作成、Credential発行、Backup Data送信、外部設定変更は別途明示承認が必要である。
 
 ## チケット
 
@@ -165,7 +165,7 @@ AWOP-10-15は、次の子チケットへ分割して実行する。子チケッ�
 
 ## B-07反映境界
 
-B-07で初期VPS、Production Domain、VPS外Backup先の選択条件を承認済みとする。AWOP-10-01、AWOP-10-03、AWOP-10-08とその子チケットは、KAGOYAの2 GB初期構成、2 GB不合格時の4 GB再検証、Porkbunの購入直前Gate、S3 Standard東京の非公開・送信前暗号化・料金確認を参照する。B-04のQuota・保持・暗号化方式とB-08のRunner timingは変更しない。実際の契約、購入、Account・VPS・Domain・S3・DNS・TLS Resource作成、Credential発行、Data Upload、削除は本領域READMEやB-07承認だけでは実行せず、対象、送信Data、費用、副作用を示した後続Ticketの明示承認を必要とする。
+B-07で初期VPS、Production Domain、VPS外Backup先の選択条件を承認済みとする。AWOP-10-01、AWOP-10-03、AWOP-10-08とその子チケットは、KAGOYAの2 GB初期構成、2 GB不合格時の4 GB再検証、Porkbunの購入直前Gate、Amazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access・SSE-S3・TLS・最小権限IAM・料金確認を参照する。B-04のQuota・保持・添付暗号化方式と既存Application側AES-256-GCM Backup送信前暗号化を維持する。実際の契約、購入、Account・VPS・Domain・Backup Storage・DNS・TLS Resource作成、Credential発行、Data Upload、削除は本領域READMEやB-07承認だけでは実行せず、対象、送信Data、費用、副作用を示した後続Ticketの明示承認を必要とする。
 
 ## 推奨順
 

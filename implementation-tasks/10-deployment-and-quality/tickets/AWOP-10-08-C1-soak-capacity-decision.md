@@ -6,7 +6,7 @@
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5、18.6、[12](../../../requirements/12-acceptance-scenarios.md) AC-23、[13](../../../requirements/13-decisions.md) B-04、B-09
 - 対応AC：AC-23、20.1、Release Readiness
 - 親チケット：AWOP-10-08
-- 依存：AWOP-10-08-C0、AWOP-02-09、AWOP-06-09、B-04 Revision 1
+- 依存：AWOP-10-08-C0、AWOP-02-09、AWOP-06-09、B-04 Revision 2
 
 ## 目的
 
@@ -21,7 +21,7 @@ Soak、VPS再起動、Memory圧迫を実施し、B-04の固定Quotaを変えず�
 - [ ] Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領の遅延・欠落・再起動後回復を確認する
 - [ ] B-04のQuotaを変更せず、KAGOYA CLOUD VPSの2 GB構成と、2 GB不合格時の4 GB構成を比較する
 - [ ] Project 1 GiB、添付25 MiB、構造化Artifact1 MiBのQuota超過拒否と自動削除なしを確認する
-- [ ] Backup世代の3成功保持、4世代目後の最古削除、失敗時の最終成功保持を容量影響として確認する
+- [ ] Backup世代の5成功保持、6世代目後の最古削除、失敗時の最終成功保持を容量影響として確認する
 
 ## 受け入れ条件
 
