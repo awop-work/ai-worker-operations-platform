@@ -1,6 +1,6 @@
 # AWOP-09-16-R1: 独立したProject一覧画面の廃止
 
-- 状態：READY
+- 状態：DONE
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、[02](../../../requirements/02-project-access.md) 4.5
@@ -13,20 +13,25 @@ Projectの選択を利用画面の切り替えボタンへ一本化し、独立�
 
 ## Write Scope
 
-- `src/app/page.tsx`と`src/app/projects/page.tsx`の入口
-- `src/app/project-entry/`の入口状態と遷移
-- `src/app/projects/[projectId]/layout.tsx`の共有NavigationとBrand導線
-- `src/app/project-switcher/`の選択Popup
-- `src/app/project-dashboard/project-dashboard.tsx`と`src/app/project-dashboard/project-dashboard.module.css`の旧一覧画面
-- `src/app/globals.css`の旧一覧・切り替え表示
-- `tests/console-navigation/`、`tests/project-switcher/`、`tests/project-dashboard/`、`tests/current-user/`の対象Test
+- `src/app/page.tsx`
+- `src/app/projects/page.tsx`
+- `src/app/project-entry/`
+- `src/app/projects/[projectId]/layout.tsx`
+- `src/app/project-switcher/`
+- `src/app/project-dashboard/project-dashboard.tsx`
+- `src/app/project-dashboard/project-dashboard.module.css`
+- `src/app/globals.css`
+- `tests/console-navigation/`
+- `tests/project-switcher/`
+- `tests/project-dashboard/`
+- `tests/current-user/`
 
 ## 対象
 
-- [ ] Sidebarの「プロジェクト一覧」と切り替えPopupの「プロジェクト一覧を開く」を除く
-- [ ] AWOP Brandは現在のProject概要へ戻る導線とし、独立一覧を開かない
-- [ ] `/`と既存の`/projects`から、参加中Projectの概要へ入れるようにする。入口で一覧画面を表示しない
-- [ ] 一覧画面専用の未使用UIとTestを整理する
+- [x] Sidebarの「プロジェクト一覧」と切り替えPopupの「プロジェクト一覧を開く」を除く
+- [x] AWOP Brandは現在のProject概要へ戻る導線とし、独立一覧を開かない
+- [x] `/`と既存の`/projects`から、参加中Projectの概要へ入れるようにする。入口で一覧画面を表示しない
+- [x] 一覧画面専用の未使用UIとTestを整理する
 
 ## 対象外
 
@@ -35,17 +40,17 @@ Projectの選択を利用画面の切り替えボタンへ一本化し、独立�
 
 ## 受け入れ条件
 
-- [ ] Project利用画面、切り替えPopup、トップ、`/projects`に独立した「プロジェクト一覧」画面・導線がなく、切り替えPopupには参加中Projectだけが並ぶ
-- [ ] 参加中Projectがあるとき、`/`と`/projects`からAPIが返した参加中Projectの概要へ遷移する。未取得や非参加Projectへ遷移しない
-- [ ] 参加中Projectがない場合と取得失敗時は理由を表示し、失敗時は再試行できる。無限遷移や架空Projectの表示をしない
-- [ ] 既存のProject画面の概要・Task・承認・設定導線、現在利用者表示、390pxの折りたたみNavigationと切り替え操作が維持される
-- [ ] 旧一覧画面を前提にしたTestを新しい入口・導線の振る舞いへ更新し、KeyboardとFocusを退行させない
+- [x] Project利用画面、切り替えPopup、トップ、`/projects`に独立した「プロジェクト一覧」画面・導線がなく、切り替えPopupには参加中Projectだけが並ぶ
+- [x] 参加中Projectがあるとき、`/`と`/projects`からAPIが返した参加中Projectの概要へ遷移する。未取得や非参加Projectへ遷移しない
+- [x] 参加中Projectがない場合と取得失敗時は理由を表示し、失敗時は再試行できる。無限遷移や架空Projectの表示をしない
+- [x] 既存のProject画面の概要・Task・承認・設定導線、現在利用者表示、390pxの折りたたみNavigationと切り替え操作が維持される
+- [x] 旧一覧画面を前提にしたTestを新しい入口・導線の振る舞いへ更新し、KeyboardとFocusを退行させない
 
 ## 検証
 
-- [ ] 入口の参加中・空・失敗／再試行、PopupとNavigationの対象Test
-- [ ] WebのTypecheck・Lint・対象Test・Build・`git diff --check`
-- [ ] CoordinatorがChromeで`/`、`/projects`、1440px／390pxの導線を確認
+- [x] 入口の参加中・空・失敗／再試行、PopupとNavigationの対象Test
+- [x] WebのTypecheck・Lint・対象Test・Build・`git diff --check`
+- [x] CoordinatorがChromeで`/`、`/projects`、1440px／390pxの導線を確認
 
 ## 開始条件
 

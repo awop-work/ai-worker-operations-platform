@@ -243,9 +243,9 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-09-16 | [ワークスペース型のProject切り替え](./tickets/AWOP-09-16-project-switcher.md) | 3（追加要望） | AWOP-09-13-R2、AWOP-09-15 | DONE |
-| AWOP-09-16-R1 | [独立したProject一覧画面の廃止](./tickets/AWOP-09-16-R1-remove-project-list.md) | 3（追加要望） | AWOP-09-16 | READY |
+| AWOP-09-16-R1 | [独立したProject一覧画面の廃止](./tickets/AWOP-09-16-R1-remove-project-list.md) | 3（追加要望） | AWOP-09-16 | DONE |
 
-現在のProjectを選択ボタンとして表示し、参加中Projectを選ぶ一覧から切り替える。R1で独立したProject一覧画面を廃止し、現在利用者の表示領域は維持する。
+現在のProjectを選択ボタンとして表示し、参加中Projectを選ぶ一覧から切り替える。R1で独立したProject一覧画面を廃止し、現在利用者の表示領域は維持した。
 
 ## 領域外
 
