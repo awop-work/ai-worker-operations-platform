@@ -6,7 +6,7 @@
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5、18.6、[12](../../../requirements/12-acceptance-scenarios.md) AC-23、[13](../../../requirements/13-decisions.md) B-04、B-09
 - 対応AC：AC-23、20.1、Release Readiness
 - 親チケット：AWOP-10-08
-- 依存：AWOP-10-01、AWOP-13-07、AWOP-13-20、AWOP-02-09、AWOP-06-09、B-04 Revision 1
+- 依存：AWOP-10-01、AWOP-13-07、AWOP-13-20、AWOP-02-09、AWOP-06-09、B-04 Revision 2
 
 ## 目的
 

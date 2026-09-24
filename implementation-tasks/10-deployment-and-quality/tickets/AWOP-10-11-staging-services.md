@@ -38,4 +38,4 @@ StagingのHTTPS入口の後段へ、B-07承認済みのKAGOYA CLOUD VPS Ubuntu S
 
 ## 実装メモ
 
-AWOP-10-10の入口と親チケットの一台VPS構成を再利用する。Application、PostgreSQL、Artifact VolumeのData配置国は日本とし、DBやArtifactを公開するための追加Proxy、Cluster、Object Storage Adapterは作らない。VPS外BackupはB-07承認済みのAmazon S3 Standard東京（`ap-northeast-1`）を使う方針だが、Bucket作成、IAM・Credential発行、Backup Data Uploadは本Ticketで実行しない。
+AWOP-10-10の入口と親チケットの一台VPS構成を再利用する。Application、PostgreSQL、Artifact VolumeのData配置国は日本とし、DBやArtifactを公開するための追加Proxy、Cluster、Object Storage Adapterは作らない。VPS外BackupはB-07 Revision 2で承認したAmazon S3 Standard東京（`ap-northeast-1`）を使う。Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を前提とするが、S3 Bucket作成、IAM Credential発行、Backup Data Uploadは本Ticketで実行しない。
