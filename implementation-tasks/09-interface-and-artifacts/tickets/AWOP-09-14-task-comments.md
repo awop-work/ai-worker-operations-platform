@@ -2,7 +2,7 @@
 
 - 状態：IN_PROGRESS
 - 優先度：P1
-- 見積もり：11人日
+- 見積もり：13人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.2
 - 依存：AWOP-09-03、AWOP-09-01、Web画面はAWOP-09-13-R2の受入済み成果
 - 所有Repository：`awop-control-plane`、`awop-web`
@@ -45,6 +45,7 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 | [AWOP-09-14-C0](./AWOP-09-14-C0-task-comment-store.md) | 4 | `awop-control-plane` | AWOP-09-03、Task／Membership Schema | DONE |
 | [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | DONE |
 | [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | DONE |
+| [AWOP-09-14-I1](./AWOP-09-14-I1-control-plane-build-gate.md) | 2 | `awop-control-plane` | C1 | IN_PROGRESS |
 
 ## Coordinator起票（2026-09-24）
 
@@ -73,3 +74,7 @@ C1とAWOP-09-13-R2の受入を確認した。Web Session Worktreeは09-13受入C
 ## Coordinator C2受入（2026-09-24）
 
 C2のAPI Client、Task Detail接続、コメント専用Component・Logic、対象Testの差分を確認した。Parser／Render／Interaction、Typecheck・Lint・Web Buildが成功した。CoordinatorがChromeで実Component・実CSSを1440px／390px、長文、空履歴、POST失敗・再試行成功、Keyboard／Focus、reduced-motionで確認した。C2を`DONE`とする。実Server／DBを通したWebとControl Planeの統合確認、およびControl Plane全体Build完走は親Gateに残す。
+
+## Coordinator Build Gate切出し（2026-09-24）
+
+Control Planeの既定BuildはCompile／Typecheck後のPrerenderでNext.js `Expected workStore to be initialized`により失敗する。親Gateを満たすため、既存Auth／Instrumentationを維持した修復をAWOP-09-14-I1へ切り出す。実Server／DBとWebの統合操作はI1受入後にCoordinatorが確認する。
