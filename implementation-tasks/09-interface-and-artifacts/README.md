@@ -249,6 +249,17 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 現在のProjectを選択ボタンとして表示し、参加中Projectを選ぶ一覧から切り替える。R1で独立したProject一覧画面を廃止した。R2で利用者表示領域をメニュー入口にし、その中へProject切り替えを移した。R3で利用者メニューの幅を調整する。
 
+### AWOP-09-17 利用画面の視覚的な整理
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-17 | [利用画面の視覚的な整理](./tickets/AWOP-09-17-ui-refinement.md) | 12（追加要望・親） | AWOP-09-13〜09-16 | BACKLOG |
+| AWOP-09-17-C0 | [共通Shellと視覚基盤](./tickets/AWOP-09-17-C0-visual-foundation.md) | 3 | AWOP-09-16-R3 | BACKLOG |
+| AWOP-09-17-C1 | [概要とTaskの視覚整理](./tickets/AWOP-09-17-C1-dashboard-task-refinement.md) | 5 | C0、AWOP-09-14-C2 | BACKLOG |
+| AWOP-09-17-C2 | [承認・設定・Request画面の視覚整理](./tickets/AWOP-09-17-C2-secondary-screens-refinement.md) | 4 | C0、AWOP-09-13-R3 | BACKLOG |
+
+利用者が実画面の機械的な印象を指摘したため、共通Shellを先に整え、画面別の改善を続ける。新しい業務機能は追加しない。
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則

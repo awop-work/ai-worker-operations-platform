@@ -50,6 +50,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 [AWOP-09-16-R1](./09-interface-and-artifacts/tickets/AWOP-09-16-R1-remove-project-list.md)は、利用者の後続要望に従い独立したProject一覧画面とその導線を廃止して受入済み。入口は参加中Projectへ進め、参加先がない場合と取得失敗時の表示を残した。
 [AWOP-09-16-R2](./09-interface-and-artifacts/tickets/AWOP-09-16-R2-user-menu-project-switcher.md)は、利用者提供の画面例に合わせ、現在利用者表示から開くメニューへProject切り替えを移して受入済み。
 [AWOP-09-16-R3](./09-interface-and-artifacts/tickets/AWOP-09-16-R3-project-menu-width.md)は、利用者の後続指示に従いProject切り替えメニューの幅を利用者表示領域から独立させて受入済み。
+[AWOP-09-17](./09-interface-and-artifacts/tickets/AWOP-09-17-ui-refinement.md)は受入済みの画面機能を前提に共通Shellの[C0](./09-interface-and-artifacts/tickets/AWOP-09-17-C0-visual-foundation.md)を先行し、受入後に非重複Scopeの[C1](./09-interface-and-artifacts/tickets/AWOP-09-17-C1-dashboard-task-refinement.md)と[C2](./09-interface-and-artifacts/tickets/AWOP-09-17-C2-secondary-screens-refinement.md)で各画面を整える。
 
 ### 先に処理する受入待ち
 
