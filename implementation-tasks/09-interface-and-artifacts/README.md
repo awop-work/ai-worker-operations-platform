@@ -219,13 +219,14 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-14 | [Taskへのコメント登録と表示](./tickets/AWOP-09-14-task-comments.md) | 13（追加要望） | AWOP-09-03、AWOP-09-01、WebはAWOP-09-13-R2 | IN_PROGRESS |
+| AWOP-09-14 | [Taskへのコメント登録と表示](./tickets/AWOP-09-14-task-comments.md) | 15（追加要望） | AWOP-09-03、AWOP-09-01、WebはAWOP-09-13-R2 | IN_PROGRESS |
 | AWOP-09-14-C0 | [Task Comment永続化](./tickets/AWOP-09-14-C0-task-comment-store.md) | 4 | Task／Project／User Schema | DONE |
 | AWOP-09-14-C1 | [Project認可付きBrowser API](./tickets/AWOP-09-14-C1-task-comment-api.md) | 4 | C0、AWOP-09-01-C1 | DONE |
 | AWOP-09-14-C2 | [Task DetailコメントUI](./tickets/AWOP-09-14-C2-task-comment-web.md) | 3 | C1、AWOP-09-13-R2 | DONE |
 | AWOP-09-14-I1 | [Control Plane全体BuildのPrerender修復](./tickets/AWOP-09-14-I1-control-plane-build-gate.md) | 2 | C1 | DONE |
+| AWOP-09-14-I2 | [Task CommentのWeb・実DB統合検証](./tickets/AWOP-09-14-I2-task-comment-browser-integration.md) | 2 | C0／C1／C2／I1 | IN_PROGRESS |
 
-利用者の追加要望により、AWOP画面内のTaskへProject参加者全員がコメントできる機能を独立Groupとして起票した。09-13-R2のWeb共有File受入後、仕様・Control Plane・Webの専用Group Branchを準備した。C0の永続化、C1の認可付きAPI、C2のTask Detail UI、I1のControl Plane全体Buildを受け入れた。親Ticketの実Server／DB・Web統合Gateは未完了。領域09の当初標準工数には含めない。
+利用者の追加要望により、AWOP画面内のTaskへProject参加者全員がコメントできる機能を独立Groupとして起票した。09-13-R2のWeb共有File受入後、仕様・Control Plane・Webの専用Group Branchを準備した。C0の永続化、C1の認可付きAPI、C2のTask Detail UI、I1のControl Plane全体Buildを受け入れた。親Ticketの実Server／DB・Web統合GateをI2で確認する。領域09の当初標準工数には含めない。
 
 ## 領域外
 
