@@ -238,6 +238,14 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 認証省略プレビューでサンプル利用者名を実画面に表示し、Productionでは既存Sessionに結び付く最小DTOを共有Shellへ接続した。C0の専用実DB検証とC1のDesktop／390px Chrome確認を受け入れた。
 
+### AWOP-09-16 Project切り替え
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-16 | [ワークスペース型のProject切り替え](./tickets/AWOP-09-16-project-switcher.md) | 3（追加要望） | AWOP-09-13-R2、AWOP-09-15 | READY |
+
+現在のProjectを選択ボタンとして表示し、参加中Projectを選ぶ一覧から切り替える。Project選択画面と現在利用者の表示領域は維持する。
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則

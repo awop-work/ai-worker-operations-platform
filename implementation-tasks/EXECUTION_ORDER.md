@@ -46,6 +46,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 [AWOP-09-15](./09-interface-and-artifacts/tickets/AWOP-09-15-current-user-area.md)は、受入済みAWOP-02-01のSession境界とAWOP-09-13-R2の共有Shellを前提に、[C0](./09-interface-and-artifacts/tickets/AWOP-09-15-C0-current-user-api.md)の現在利用者APIと[C1](./09-interface-and-artifacts/tickets/AWOP-09-15-C1-current-user-shell.md)の画面表示を受け入れた。
 
+[AWOP-09-16](./09-interface-and-artifacts/tickets/AWOP-09-16-project-switcher.md)は、受入済みの共有Navigation・現在利用者表示・参加中Project一覧APIを使い、Project切り替えを左Navigationの選択メニューへ移す。
+
 ### 先に処理する受入待ち
 
 1. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
