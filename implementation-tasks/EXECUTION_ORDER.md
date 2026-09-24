@@ -32,9 +32,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-23）
+## 進捗スナップショット（2026-09-25）
 
-正式Ticket 619件：`DONE` 582／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
+正式Ticket 619件：`DONE` 582／`IN_PROGRESS` 1／`READY` 1／`BACKLOG` 26（TODO 25）／`BLOCKED` 0／`CANCELED` 9。
+
+### 進捗記録（2026-09-25）
+
+- `AWOP-01-06-PROP`：現行Control Plane／Runner／Protocol実装を再確認し、Correlation用`requestId`をRunnerへ伝播しない、既存`taskId`／`executionId`／`operationId`／`sessionId`を利用する、Runnerは既存Transport検証済みIDを追跡用に記録するだけ、Control PlaneはResult受信時にserver-ownedな正式状態と照合後にCorrelationを再構成する、Result本体やProtocolへIDを重複追加しない方針を確定した。Correlation専用Wire／Production Adapter追加を要求しないため従来Blockerを解除し、`READY`へ更新する。
 
 ### 進捗記録（2026-09-23）
 
@@ -48,9 +52,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-10-05`（親）：C0／C1を受入し、Runner ID維持の再認証、Credential再発行、Checkpoint／Journal／Worktree／Local Git／Remote照合、WAITING収束、照合完了前のCommand／Finalizer遮断を確認して`DONE`へ更新した。
 - `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
 
-### ブロック中（2026-09-21）
+### ブロック解除（2026-09-25）
 
-- `AWOP-01-06-PROP`：Control Plane／Runnerのテスト専用Local Loopback Fixtureと範囲内検証は完了。実HTTPS／WSS経路のCorrelation伝播は、承認済みProtocol入口またはProduction AdapterとMessage配置の決定待ちのため、本番ACを未完了として`BLOCKED`。
+- `AWOP-01-06-PROP`：従来のBlockerだったCorrelationのMessage配置は、既存Transport Message／Envelope／Session情報を再利用し、Correlation専用のProtocol Field／Header／Frameを追加しない方針で解消した。Runnerは既存Transport検証済みIDを追跡用に記録し、Control PlaneはResult受信時のserver-ownedな正式状態照合後にCorrelationを再構成する。Production Task wireの完成は本Ticketの開始条件にせず、test-only LoopbackはCorrelation接続の検証に限定する。依存Ticketは完了済みのため`READY`。
 
 ## 実行計画
 
