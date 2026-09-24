@@ -253,12 +253,12 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-17 | [利用画面の視覚的な整理](./tickets/AWOP-09-17-ui-refinement.md) | 12（追加要望・親） | AWOP-09-13〜09-16 | IN_PROGRESS |
+| AWOP-09-17 | [利用画面の視覚的な整理](./tickets/AWOP-09-17-ui-refinement.md) | 12（追加要望・親） | AWOP-09-13〜09-16 | DONE |
 | AWOP-09-17-C0 | [共通Shellと視覚基盤](./tickets/AWOP-09-17-C0-visual-foundation.md) | 3 | AWOP-09-16-R3 | DONE |
-| AWOP-09-17-C1 | [概要とTaskの視覚整理](./tickets/AWOP-09-17-C1-dashboard-task-refinement.md) | 5 | C0、AWOP-09-14-C2 | IN_PROGRESS |
+| AWOP-09-17-C1 | [概要とTaskの視覚整理](./tickets/AWOP-09-17-C1-dashboard-task-refinement.md) | 5 | C0、AWOP-09-14-C2 | DONE |
 | AWOP-09-17-C2 | [承認・設定・Request画面の視覚整理](./tickets/AWOP-09-17-C2-secondary-screens-refinement.md) | 4 | C0、AWOP-09-13-R3 | DONE |
 
-利用者が実画面の機械的な印象を指摘したため、共通Shellを先に整え、画面別の改善を続ける。新しい業務機能は追加しない。
+利用者が実画面の機械的な印象を指摘したため、共通Shellを先に整え、画面別の改善を受け入れた。新しい業務機能は追加していない。
 
 ## 領域外
 
