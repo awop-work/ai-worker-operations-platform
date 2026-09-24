@@ -1,0 +1,47 @@
+# AWOP-09-18-C2: Task Detailとコメントの再構成
+
+- 状態：BACKLOG
+- 優先度：P1
+- 見積もり：5人日
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
+- 設計方向：[Workspace Redesign](../../../docs/design/awop-09-18-workspace-redesign.md)
+- 依存：AWOP-09-18-C1、AWOP-09-14-C2
+- 所有Repository：`awop-web`
+
+## 目的
+
+Taskの状態・待機理由・実行文脈・成果物・コメントを、判断と追跡に使いやすい順序へ再構成する。
+
+## Write Scope
+
+- `src/app/project-dashboard/`
+- `src/app/task-comments/`
+- `tests/project-dashboard/dashboard.integration.test.ts`
+- `tests/project-dashboard/render.integration.test.tsx`
+- `tests/project-dashboard/render-harness.ts`
+- `tests/project-dashboard/fixtures.ts`
+- `tests/task-comments/`
+
+## 対象
+
+- [ ] Task冒頭で状態、工程、次の操作者を示し、進行／待機、Runner／Gate、成果物／検証、コメントへ続ける
+- [ ] Desktopは本文とContextを分け、390pxは文脈を保つ一列にする
+- [ ] 空節は短くし、値がある節では依存・競合・Map・Artifact・Evidence・Validationを見失わない
+- [ ] コメント履歴・入力・エラー・再試行の見やすさを整える
+
+## 対象外
+
+- コメントAPI・権限、Task状態・操作規則・データ契約、Routeの変更
+- 必須の安全情報や解除手順の省略
+
+## 受け入れ条件
+
+- [ ] 内容あり／待機／空のTaskで状態と次の操作が分かり、必要な詳細に到達できる
+- [ ] コメント投稿者・時刻・本文・入力・成否がTask文脈に収まり、既存操作が機能する
+- [ ] 1440px／768px／390pxで長い文字と各節が読みやすく、横溢れがない
+- [ ] Keyboard、Focus、Reduced Motion、Loading／Error／Disabledを維持する
+
+## 検証
+
+- [ ] 対象Render／Interaction Test、Typecheck、Lint、Build、`git diff --check`
+- [ ] CoordinatorのChromeで代表Taskと390pxコメント確認

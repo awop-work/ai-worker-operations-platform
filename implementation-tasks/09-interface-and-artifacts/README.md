@@ -260,6 +260,19 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 利用者が実画面の機械的な印象を指摘したため、共通Shellを先に整え、画面別の改善を受け入れた。新しい業務機能は追加していない。
 
+### AWOP-09-18 利用画面の構成を含む再設計
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-18 | [利用画面の構成を含む再設計](./tickets/AWOP-09-18-workspace-redesign.md) | 23（追加要望・親） | AWOP-09-17ほか | BACKLOG |
+| AWOP-09-18-C0 | [共通ShellとDesign Token](./tickets/AWOP-09-18-C0-shell-system.md) | 4 | AWOP-09-17-C0、AWOP-09-16-R3 | BACKLOG |
+| AWOP-09-18-C1 | [概要とTask Board](./tickets/AWOP-09-18-C1-overview-task-board.md) | 5 | C0 | BACKLOG |
+| AWOP-09-18-C2 | [Task Detailとコメント](./tickets/AWOP-09-18-C2-task-detail-comments.md) | 5 | C1、AWOP-09-14-C2 | BACKLOG |
+| AWOP-09-18-C3 | [承認とRequest](./tickets/AWOP-09-18-C3-approval-request.md) | 5 | C0、AWOP-09-13-R3 | BACKLOG |
+| AWOP-09-18-C4 | [設定とProject入口](./tickets/AWOP-09-18-C4-settings-entry.md) | 4 | C0、AWOP-09-16-R1 | BACKLOG |
+
+利用者が画面構成を含む全面的な改善を依頼した。C0の共通基盤を受け入れた後、C1／C3／C4を非重複Scopeで進め、C1の共有ModuleをC2へ引き継ぐ。[設計方向](../../docs/design/awop-09-18-workspace-redesign.md)を各子Ticketの判断根拠とする。
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則

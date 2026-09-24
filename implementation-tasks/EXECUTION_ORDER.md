@@ -51,6 +51,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 [AWOP-09-16-R2](./09-interface-and-artifacts/tickets/AWOP-09-16-R2-user-menu-project-switcher.md)は、利用者提供の画面例に合わせ、現在利用者表示から開くメニューへProject切り替えを移して受入済み。
 [AWOP-09-16-R3](./09-interface-and-artifacts/tickets/AWOP-09-16-R3-project-menu-width.md)は、利用者の後続指示に従いProject切り替えメニューの幅を利用者表示領域から独立させて受入済み。
 [AWOP-09-17](./09-interface-and-artifacts/tickets/AWOP-09-17-ui-refinement.md)は受入済みの画面機能を前提に共通Shellの[C0](./09-interface-and-artifacts/tickets/AWOP-09-17-C0-visual-foundation.md)を先行し、非重複Scopeの[C1](./09-interface-and-artifacts/tickets/AWOP-09-17-C1-dashboard-task-refinement.md)と[C2](./09-interface-and-artifacts/tickets/AWOP-09-17-C2-secondary-screens-refinement.md)を受け入れた。
+[AWOP-09-18](./09-interface-and-artifacts/tickets/AWOP-09-18-workspace-redesign.md)は画面構成を含む再設計。共通Shellの[C0](./09-interface-and-artifacts/tickets/AWOP-09-18-C0-shell-system.md)を先行し、受入後に[C1](./09-interface-and-artifacts/tickets/AWOP-09-18-C1-overview-task-board.md)／[C3](./09-interface-and-artifacts/tickets/AWOP-09-18-C3-approval-request.md)／[C4](./09-interface-and-artifacts/tickets/AWOP-09-18-C4-settings-entry.md)を非重複Scopeで進める。[C2](./09-interface-and-artifacts/tickets/AWOP-09-18-C2-task-detail-comments.md)はC1の共有Module受入後に始める。
 
 ### 先に処理する受入待ち
 
