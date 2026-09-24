@@ -232,11 +232,11 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-15 | [利用画面のログインユーザー表示](./tickets/AWOP-09-15-current-user-area.md) | 5（追加要望） | AWOP-02-01、AWOP-09-13-R2 | IN_PROGRESS |
-| AWOP-09-15-C0 | [現在の利用者を返すBrowser API](./tickets/AWOP-09-15-C0-current-user-api.md) | 2 | AWOP-02-01 | READY |
-| AWOP-09-15-C1 | [共有Shellのログインユーザー表示](./tickets/AWOP-09-15-C1-current-user-shell.md) | 3 | C0固定DTO、AWOP-09-13-R2 | READY |
+| AWOP-09-15 | [利用画面のログインユーザー表示](./tickets/AWOP-09-15-current-user-area.md) | 5（追加要望） | AWOP-02-01、AWOP-09-13-R2 | DONE |
+| AWOP-09-15-C0 | [現在の利用者を返すBrowser API](./tickets/AWOP-09-15-C0-current-user-api.md) | 2 | AWOP-02-01 | DONE |
+| AWOP-09-15-C1 | [共有Shellのログインユーザー表示](./tickets/AWOP-09-15-C1-current-user-shell.md) | 3 | C0固定DTO、AWOP-09-13-R2 | DONE |
 
-認証省略プレビューでも認証後の利用画面にサンプル利用者名を表示する。Productionでは既存Sessionに結び付く最小DTOだけを使い、C0のAPIを固定してからC1の共有Shellへ接続する。
+認証省略プレビューでサンプル利用者名を実画面に表示し、Productionでは既存Sessionに結び付く最小DTOを共有Shellへ接続した。C0の専用実DB検証とC1のDesktop／390px Chrome確認を受け入れた。
 
 ## 領域外
 
