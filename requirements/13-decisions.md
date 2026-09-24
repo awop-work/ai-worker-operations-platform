@@ -75,7 +75,7 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 
 `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
-B-07 Revision 1で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先などの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
+B-07 Revision 2で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先などの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
 
 #### B-03 承認済み決定
 
@@ -90,13 +90,13 @@ B-03 Revision 1は、Product責任者が2026-08-30T19:23:00Zに決定し、Local
 
 #### B-04 承認済み決定
 
-B-04 Revision 1は、運用担当が2026-08-30T19:23:00Zに決定し、Security担当とProduct責任者が必須Reviewを完了した。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+B-04 Revision 2は、運用担当が2026-09-24T17:25:00ZにBackup cadence、成功世代保持数、外部Backup暗号化境界の改訂を決定し、Security担当とProduct責任者が必須Reviewを完了した。Revision 1の容量、Artifact lifecycle、添付暗号化、Backup用AES-256-GCM暗号化・復号、手動復元は維持し、Backupを12時間ごと、RPO最大12時間、直近5成功世代保持、6世代目成功後の最古削除へ改訂する。VPS外Backupは既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、保存先側の保存時暗号化も併用する。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
 
 - 保存対象：Control Serverへ保存するのは構造化ArtifactとUser確認済み添付だけとする。完全Diff、Raw Log、Build Artifact、未加工SessionはLocal Runnerに置き、QuotaとBackup対象から除外する
 - Quota：Project合計`1 GiB`、User確認済み添付1件`25 MiB`、構造化Artifact1件`1 MiB`。上限到達時は新規保存を拒否して自動削除せず、完了必須Artifactを保存できないTaskは完了させない
 - 保持と削除：構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持、60日目に`PENDING_DELETION`、60〜90日は30日の猶予、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、翌日に再試行する。予定化、解除、成功、失敗、再試行をAuditへ追記し、添付本体削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する
-- 暗号化と鍵：DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、BackupはVPS外送信前に別鍵で暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理する。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
-- Backupと復元：DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持し、4世代目の成功後に最古を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めず、削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う
+- 暗号化と鍵：DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化する。Artifact暗号化鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存せず、初期リリースでは運用担当のmacOS KeychainとOffline recovery copyで管理する。VPS外Backupは送信前に既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、Artifact暗号化鍵とは分離したBackup専用鍵で暗号化する。Backup専用鍵は初期リリースでは一つのactive keyだけを使用する。Control PlaneはVPS上のRepository外Secret file `/etc/awop/secrets/backup-encryption-key.json`から鍵を読み込み、fileは`version`と`keyBase64`だけを持ち、`keyBase64`はBase64 decode後32 bytesでなければならない。Secret directoryはControl Plane実行ユーザーだけがアクセスできる`0700`、fileは同じ実行ユーザー所有の`0600`とし、Repository、DB、Artifact、Backup、Log、Auditへ内容を保存・出力しない。VPS消失時の復旧用として同じkey/versionのOffline recovery copyを別保管し、初期リリースでは鍵ローテーションを行わない。Secret fileが欠落、読取不能、形式不正、32 bytes不一致の場合は未暗号化でS3へ送信せずBackupを失敗させる。外部Backup保存先側でも保存時暗号化を有効にし、TLSで送受信し、公開状態にしない。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
+- Backupと復元：DBとArtifactを同じ整合点で12時間ごとにBackupし、RPOは最大12時間とする。直近5回の成功世代を保持し、6世代目の成功後に最古を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めず、削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う
 - 対象外：Download／Export、個別Artifact復元、User向け復元、自動復元、強制削除、外部KMS。外部Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07に残す
 
 #### B-05 承認済み決定
@@ -128,17 +128,17 @@ Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399a
 
 #### B-07 承認済み決定
 
-B-07 Revision 1は、運用担当が2026-08-30T21:24:09Zに決定し、Security担当とProduct責任者が必須Reviewを完了した。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+B-07 Revision 2は、運用担当が2026-09-24T17:25:00ZにB-04 Revision 2のBackup頻度・保持世代・暗号化境界を外部Backup条件へ同期し、外部Backup先をAmazon S3 Standard東京へ固定した。S3 Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を採用し、Security担当とProduct責任者が必須Reviewを完了した。VPSとDomainのRevision 1条件は変更しない。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
 
 - VPS：KAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
 - VPSの再検証：`AWOP-10-08`のLoad・Soak・再起動・Backup容量試験で2 GBが不合格の場合、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GBでも不合格、または同一Instanceを安全に変更できない場合はB-07を`OPEN`へ戻して再決定する
 - Data配置：Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に国内配置、価格、構成を確認し、不一致なら契約しない
 - Domain：Production Domain `awop.app`はPorkbun LLCで1年登録する。購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認し、一つでも満たさなければ購入せずB-01とB-07を`OPEN`へ戻して再決定する。自動更新、Registrar Lock、2要素認証を有効にし、登録者Emailと支払方法を更新可能に保つ。更新価格と支払方法は更新日の60日前までに再確認し、RegistrarとAuthoritative DNSを固定結合せず、移管用Authorization Codeを取得できる契約を維持する
-- 外部Backup：Amazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`を使う。最初の50 TBまでの保存料金は0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとし、税、為替換算、Data transfer、復元時のRequestは付随費用として月次確認する。S3 Bucketは公開せず、BackupはVPS外送信前にB-04の別鍵で暗号化し、同じ整合点のDB、Artifact、Checksum、削除記録を一つの世代として保存する。直近3回の成功世代を保持し、4世代目成功後だけ最古を削除し、失敗時は既存の最終成功世代を削除しない。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない
-- 運用と移行：契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使う。VPS移行は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認後だけ旧VPSを削除する。Domain移管は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行は暗号化済みの3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する
+- 外部Backup：Amazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`を使う。Backup BucketはS3 Block Public Accessの4設定を有効にして公開せず、SSE-S3による保存時暗号化を使う。Backupの送受信はTLSを使い、Backup用IAMは対象Bucketへの必要最小限の権限だけを与える。VPS外送信前には既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、Artifact暗号化鍵とは分離したBackup専用鍵をVersion付きで管理する。DB、Artifact、Checksum、削除記録を同じ整合点の一世代として保存し、直近5回の成功世代を保持し、6世代目成功後だけ最古を削除する。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backend、SSE-KMSは初期構成へ追加しない。S3料金、Data transfer、復元時Request費用は契約直前と運用中にAWS公式Pricingで確認する。
+- 運用と移行：契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使う。VPS移行は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認後だけ旧VPSを削除する。Domain移管は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行は暗号化済み5成功世代を新規S3 Bucketへ移し、Checksumと復元成功を確認した後だけ旧Bucketと旧契約を削除する
 - 実行境界：契約、Account作成、Domain購入・移管、VPS・S3・DNS・TLS Resource作成、支払情報登録、Credential発行、Data Upload、削除、外部設定変更は本Decisionで実行しない。各操作は後続Ticketで対象Resource、送信Data、費用、副作用を示し、別途明示承認を得る。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Summary、Log、Auditへ保存しない
 
-Decision Hash: `sha256:af87c44bc14c6cc2eb4769dc1491542faa000aa6f64e149fd6263ed2bb107b35`
+Decision Hash: `sha256:b9271eafa9482bad640807f5a014ef646f3b5ff98a2fe40c1b64d7b3b003889d`
 
 #### B-09 未決定
 
