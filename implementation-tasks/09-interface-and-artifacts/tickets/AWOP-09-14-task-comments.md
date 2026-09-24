@@ -1,6 +1,6 @@
 # AWOP-09-14: Taskへのコメント登録と表示
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：15人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.2
@@ -15,8 +15,8 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 
 - [x] TaskとProjectに紐付くCommentを永続化し、投稿者・投稿日時・本文を時系列で取得する
 - [x] Project参加者全員（VIEWERを含むTask閲覧可能者）の閲覧・投稿を認可し、Project越境を拒否する
-- [ ] Task Detailで既存コメントの閲覧と新規投稿、送信中・失敗・再試行を扱う
-- [ ] 既存のTask状態、Workflow、Human Gate、Request Chat、Dashboard Read Modelを投稿で変更しない
+- [x] Task Detailで既存コメントの閲覧と新規投稿、送信中・失敗・再試行を扱う
+- [x] 既存のTask状態、Workflow、Human Gate、Request Chat、Dashboard Read Modelを投稿で変更しない
 
 ## 対象外
 
@@ -25,18 +25,18 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 
 ## 受け入れ条件
 
-- [ ] 認可済みProject参加者がTask Detailでコメントを登録し、再読込後も本文・投稿者・投稿日時を時系列で確認できる
-- [ ] Project外、認証なし、存在しないTaskへの閲覧・投稿が安全に拒否される。POSTはsame-origin／CSRFを守る
-- [ ] 空白だけ・制限超過・不正な本文をServerが拒否し、UIは内容を失わずに失敗と再試行方法を示す
-- [ ] VIEWERを含むTask閲覧可能なProject参加者が投稿でき、担当者だけに限定されない
-- [ ] コメント登録だけではTask Version・状態・Workflow・Human Gate・Request Chatに副作用がない
-- [ ] Desktop／390px、長文、Keyboard／Focus、reduced-motionで表示と投稿を操作できる
+- [x] 認可済みProject参加者がTask Detailでコメントを登録し、再読込後も本文・投稿者・投稿日時を時系列で確認できる
+- [x] Project外、認証なし、存在しないTaskへの閲覧・投稿が安全に拒否される。POSTはsame-origin／CSRFを守る
+- [x] 空白だけ・制限超過・不正な本文をServerが拒否し、UIは内容を失わずに失敗と再試行方法を示す
+- [x] VIEWERを含むTask閲覧可能なProject参加者が投稿でき、担当者だけに限定されない
+- [x] コメント登録だけではTask Version・状態・Workflow・Human Gate・Request Chatに副作用がない
+- [x] Desktop／390px、長文、Keyboard／Focus、reduced-motionで表示と投稿を操作できる
 
 ## 検証
 
-- [ ] 子Ticketの局所Test・Migration・実DB・認可境界Evidenceと差分を確認する
-- [ ] Control PlaneとWebの統合Snapshotでsame-origin GET／POST、失敗復帰、再読込後の永続性を確認する
-- [ ] 所有RepositoryのTypecheck・Lint・対象Test・Build、`git diff --check`
+- [x] 子Ticketの局所Test・Migration・実DB・認可境界Evidenceと差分を確認する
+- [x] Control PlaneとWebの統合Snapshotでsame-origin GET／POST、失敗復帰、再読込後の永続性を確認する
+- [x] 所有RepositoryのTypecheck・Lint・対象Test・Build、`git diff --check`
 
 ## 分割済み子チケット
 
@@ -46,7 +46,7 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 | [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | DONE |
 | [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | DONE |
 | [AWOP-09-14-I1](./AWOP-09-14-I1-control-plane-build-gate.md) | 2 | `awop-control-plane` | C1 | DONE |
-| [AWOP-09-14-I2](./AWOP-09-14-I2-task-comment-browser-integration.md) | 2 | `awop-control-plane` | C0／C1／C2／I1 | IN_PROGRESS |
+| [AWOP-09-14-I2](./AWOP-09-14-I2-task-comment-browser-integration.md) | 2 | `awop-control-plane` | C0／C1／C2／I1 | DONE |
 
 ## Coordinator起票（2026-09-24）
 
@@ -87,3 +87,7 @@ Control PlaneのlockfileはNext.js 16.3.4だったが、実インストールの
 ## Coordinator統合Gate準備（2026-09-24）
 
 既存C1実DB TestとC2実画面確認を一続きのWeb操作で接続するため、専用Test DB限定のローカル検証HarnessをI2へ切り出す。実DBを通したWeb画面のPOST・再読込・失敗復帰はI2のHarness受入後にCoordinatorが確認し、親のACと検証を閉じる。
+
+## Coordinator統合受入（2026-09-25）
+
+C0のMigration・永続化、C1の認可・CSRF・否定系、C2のUI・表示品質、I1のControl Plane既定Build、I2のWeb実画面・実DB統合をすべて受け入れた。I2のC1／I2実DB Testはpass 4・skip 0。Chromeの既存Web画面でVIEWER投稿、再読込後の履歴、503失敗時の本文保持と再試行、Task状態不変、390pxの横はみ出しなしを確認した。C2でDesktop／390pxの長文、Keyboard／Focus、reduced-motionも確認済み。同じ製品Snapshotで成功済みの全体Build・Typecheck・Lintは繰り返さず、I2の対象Typecheck・Lint・Compileと最終差分確認で補完した。
