@@ -36,30 +36,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 正式Ticket 632件：`DONE` 595／`IN_PROGRESS` 1／`READY` 0／`BACKLOG` 26（TODO 25）／`BLOCKED` 1／`CANCELED` 9。
 
-### 進捗記録（2026-09-23）
-
-- `AWOP-09-12`：C0〜C3受入後の視覚再確認で左Navigationと一覧中心のDashboardが欠けていたためR1で是正した。R1のcompleted Report、対象render Test 19件／状態・API Test 21件、Web `npm test` 9件、Typecheck、対象Lint、Build、1440px／正確な390pxの実Component＋実CSS描画、長文・Tab Focus・reduced-motionを確認し、R1と親を`DONE`へ再受入した。実認証Sessionの手操作は未実施。
-- `AWOP-09-12`追加Refinement（2026-09-24）：利用者がR1プレビューでブロックの左右余白不足と硬い印象を確認した。[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)をCSS 2ファイルで是正した。1440px／正確な390px描画、長文・Task詳細・Focus・reduced-motion、Web Test 9件と対象render Test 19件を確認し、R2と親を`DONE`へ受入した。読み取り専用プレビューも更新済み。
-- `AWOP-09-05-R1`：attempt-05のcompleted Report、`next.config.ts`の相対`.js` import alias、`git diff --check`を確認して`DONE`へ受入した。Control Plane PR #62は最終Head `757c820f`でmerge済み。同Headのself-hosted CI run `35844382969`は現行required `check`（Regular checks／Next Buildを含む）と`Critical database gates`が成功、Critical DB Testは22 passed／0 failed／0 skipped。旧Foundation／Workflow／Product matrixはskipだった。
-- `AWOP-09-05`（親）：C0／C0-I1／C1／C1-I1〜I3／C2-I1／C2およびR1をすべて受入し、既存の親ACと結合Validationを再確認して`DONE`へ再受入した。R1のTicket更新はSpec PR #171、Control Plane PR #62はmerge済みである。
-- `AWOP-09-11`：C0／C1を受入し、親を`DONE`へ更新した。状態表示、disabled理由、Error回復、権限外操作の非表示、ARIA／Focus静的確認、Role別render、targeted render 19件を確認した。実ブラウザ操作は未実施である。
-- `AWOP-09-11-R1`：worker-1のattempt-01を回収し、現行main基点のWeb PR #10の対象15ファイルとWorker成果の一致、先行PR #8／#9の非巻き戻し、self-hosted CI run `35853438909`の成功を確認して`DONE`へ受入した。Spec側の親単位PR #172も更新する。
-- `AWOP-10-04-C0`：専用`awop_test` Integration 1/1と局所Validationを確認し、C0を`DONE`へ受入した。並行中のAWOP-09-05-C0-I1差分は受入対象外として分離した。
-- `AWOP-10-04-C1`：attempt-05のcompleted Reportを回収し、Unit 2/2、途中失敗Integration 1/1、専用`awop_test`永続化Integration 1/1、`db:validate`、`git diff --check`を確認して`DONE`へ受入した。
-- `AWOP-10-04`（親）：C0／C1を受入し、Restore世代発行・旧Session／Credential等の失効・Task WAITING化・再Login／再認証待機・途中失敗rollbackの親ACを統合確認して`DONE`へ更新した。
-- `AWOP-10-05`（親）：C0／C1を受入し、Runner ID維持の再認証、Credential再発行、Checkpoint／Journal／Worktree／Local Git／Remote照合、WAITING収束、照合完了前のCommand／Finalizer遮断を確認して`DONE`へ更新した。
-- `AWOP-10-10`：子Ticket`IN_PROGRESS`（親`AWOP-10-01`は`BACKLOG`）。Credentialなしのローカル準備は完了したが、W25ローカルStaging Gateと実環境検証は未完了。
-
 ### ブロック中（2026-09-21）
 
 - `AWOP-01-06-PROP`：Control Plane／Runnerのテスト専用Local Loopback Fixtureと範囲内検証は完了。実HTTPS／WSS経路のCorrelation伝播は、承認済みProtocol入口またはProduction AdapterとMessage配置の決定待ちのため、本番ACを未完了として`BLOCKED`。
-
-### 追加UI Follow-up（2026-09-23）
-
-- [AWOP-09-12](./09-interface-and-artifacts/tickets/AWOP-09-12-console-v7-existing-ui.md)：既存Web画面のConsole v7調整。C0〜C3、視覚是正R1、利用者Feedbackによる[R2](./09-interface-and-artifacts/tickets/AWOP-09-12-R2-dashboard-visual-softening.md)を受入済み。未実装のPrototype画面・疑似Dataは対象外。
-- [AWOP-09-13](./09-interface-and-artifacts/tickets/AWOP-09-13-modern-web-ui.md)：09-12成果を前提にした既存Web全画面のTailwind CSS／shadcn/ui段階的導入。C0基盤を先行し、C1 Dashboard／Navigation、C2 Project・Task・Request、C3 Human Gate・設定へ進む。新しいAPI・業務規則は追加しない。利用者が要求した既存Task一覧のRoute化のみ画面Routeの例外とする。
-  C0〜C3と[R1](./09-interface-and-artifacts/tickets/AWOP-09-13-R1-responsive-css-dedup.md)〜[R4](./09-interface-and-artifacts/tickets/AWOP-09-13-R4-unused-request-css.md)、親のローカル統合成果は受入済み。利用者の実画面確認で見つかったConsole v7原本との視覚乖離はR2で修正し、1440px原本照合と390px操作を確認した。R3も共有Shell上の実画面・差分を確認し、R4で旧Request用CSSの未使用規則を整理した。09-12先行統合後のPR・CI／main反映は別工程。
-- [AWOP-09-14](./09-interface-and-artifacts/tickets/AWOP-09-14-task-comments.md)：利用者指定のAWOP画面内Taskコメント。Project参加者全員（VIEWERを含む）の投稿、Task／Project Scopeの永続化C0、認可付きAPI C1、Task Detail UI C2、Control Plane全体Build I1、専用Test DB・Web実画面統合 I2を受け入れた。親の受入条件と統合Gateを確認してDONE。
 
 ## 実行計画
 
