@@ -43,3 +43,7 @@ AWOP-09-14の親Gateに残るControl Plane全体Buildを、認証・Runtime初�
 ## Coordinator開始判断（2026-09-24）
 
 C0／C1の受入済みBranchで`APP_BASE_URL=http://localhost:3000 npm run build:web:compiled`を再現し、Compile／Typecheck後にTurbopackは`/_not-found`、Webpack指定時は`/_global-error`で同じNext.js `InvariantError`となることを確認した。C1専用Routeの問題とは断定しない。C2のWeb WorktreeとWrite Scopeは重複せず、Control Plane Worktreeは同Group Branchでcleanである。原因が上記Write Scope外なら変更を広げずReportへ必要範囲を返す。
+
+## Coordinator attempt 1再判断（2026-09-24）
+
+WorkerはNext.js内部のPrerender不具合を報告したが、Control PlaneのlockfileはNext.js 16.3.4を固定し、実際の`node_modules`だけが16.3.1だった。まず既存lockfileとローカル依存の整合をオフラインで回復し、既定Buildを再検証する。Source／Contractを変更せずに解消できる可能性があるため、外部Blockerとは扱わず同じTicketを継続する。依存取得が必要なら外部接続の要否を具体的に報告する。
