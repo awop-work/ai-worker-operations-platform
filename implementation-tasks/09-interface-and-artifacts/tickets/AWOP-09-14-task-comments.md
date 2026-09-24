@@ -44,7 +44,7 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 | --- | ---: | --- | --- | --- |
 | [AWOP-09-14-C0](./AWOP-09-14-C0-task-comment-store.md) | 4 | `awop-control-plane` | AWOP-09-03、Task／Membership Schema | DONE |
 | [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | DONE |
-| [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | BACKLOG |
+| [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | DONE |
 
 ## Coordinator起票（2026-09-24）
 
@@ -65,3 +65,11 @@ C0のTask Comment Schema・Migration・Repository・否定系Testを受け入れ
 ## Coordinator C1受入（2026-09-24）
 
 C1のsame-origin GET／POST、既存Task Detailと同じProject閲覧認可、CSRF／Origin、入力否定系、Production Compositionの差分を確認した。専用`awop_test`をFresh resetし、GET→POST→GETとProject／Task境界の実DB Integration Testは2件成功・skip 0件。VIEWER／MEMBER／PROJECT_ADMINのRoute Unit Testと既存`PROJECT_VIEW`権限契約も確認した。C1を`DONE`とする。Control Plane全体のNext.js `_global-error` Prerender失敗はC0時点から残り、C1 RouteのCompile／Typecheckは成功している。全体Build完走を親の統合Gateへ保持する。
+
+## Coordinator C2開始判断（2026-09-24）
+
+C1とAWOP-09-13-R2の受入を確認した。Web Session Worktreeは09-13受入Commitから分岐した本Group Branchへcleanな状態で切り替えた。C2のUI・API Client専用ScopeはControl PlaneのC0／C1成果と別Repositoryであり、同時編集競合はない。
+
+## Coordinator C2受入（2026-09-24）
+
+C2のAPI Client、Task Detail接続、コメント専用Component・Logic、対象Testの差分を確認した。Parser／Render／Interaction、Typecheck・Lint・Web Buildが成功した。CoordinatorがChromeで実Component・実CSSを1440px／390px、長文、空履歴、POST失敗・再試行成功、Keyboard／Focus、reduced-motionで確認した。C2を`DONE`とする。実Server／DBを通したWebとControl Planeの統合確認、およびControl Plane全体Build完走は親Gateに残す。
