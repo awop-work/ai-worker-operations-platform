@@ -1,6 +1,6 @@
 # AWOP-09-18-C3: 承認とRequestの再構成
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
