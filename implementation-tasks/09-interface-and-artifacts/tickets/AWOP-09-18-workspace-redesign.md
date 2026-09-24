@@ -1,6 +1,6 @@
 # AWOP-09-18: 利用画面の構成を含む再設計
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：23人日（追加要望・親Ticket）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2

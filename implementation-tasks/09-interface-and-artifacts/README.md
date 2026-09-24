@@ -264,8 +264,8 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-18 | [利用画面の構成を含む再設計](./tickets/AWOP-09-18-workspace-redesign.md) | 23（追加要望・親） | AWOP-09-17ほか | BACKLOG |
-| AWOP-09-18-C0 | [共通ShellとDesign Token](./tickets/AWOP-09-18-C0-shell-system.md) | 4 | AWOP-09-17-C0、AWOP-09-16-R3 | BACKLOG |
+| AWOP-09-18 | [利用画面の構成を含む再設計](./tickets/AWOP-09-18-workspace-redesign.md) | 23（追加要望・親） | AWOP-09-17ほか | IN_PROGRESS |
+| AWOP-09-18-C0 | [共通ShellとDesign Token](./tickets/AWOP-09-18-C0-shell-system.md) | 4 | AWOP-09-17-C0、AWOP-09-16-R3 | IN_PROGRESS |
 | AWOP-09-18-C1 | [概要とTask Board](./tickets/AWOP-09-18-C1-overview-task-board.md) | 5 | C0 | BACKLOG |
 | AWOP-09-18-C2 | [Task Detailとコメント](./tickets/AWOP-09-18-C2-task-detail-comments.md) | 5 | C1、AWOP-09-14-C2 | BACKLOG |
 | AWOP-09-18-C3 | [承認とRequest](./tickets/AWOP-09-18-C3-approval-request.md) | 5 | C0、AWOP-09-13-R3 | BACKLOG |
