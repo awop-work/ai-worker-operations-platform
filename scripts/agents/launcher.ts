@@ -874,11 +874,14 @@ Optional environment:
   AWOP_WORKER_POLL_MS=500
   AWOP_JEV_SHADOW=1
   AWOP_JEV_TIMEOUT_MS=2000
+  AWOP_JEV_CANARY=1
+  AWOP_JEV_CANARY_MIN_CONFIDENCE=0.80
   TYPESAFE_API_KEY='<local secret>'
   TYPESAFE_DEFAULT_MODEL='jev-latest'
   TYPESAFE_BASE_URL='https://api.typesafe.ai'
 
-Jev shadow mode never changes the authoritative reasoning route; it only records comparison telemetry under implementation-tasks/runtime/jev-shadow.
+Jev shadow mode records comparison telemetry under implementation-tasks/runtime/jev-shadow.
+AWOP_JEV_CANARY=1 enables a guarded first-attempt max→high canary when Jev also selects high with sufficient confidence; retries revert to the persisted heuristic route.
 When TYPESAFE_API_KEY is available at session start, a non-LLM Jev decision helper is also started for Coordinator-only on-demand assessments.
 
 Internal commands are used by the Coordinator/Workers automatically and are intentionally omitted from normal usage.`);
