@@ -14,7 +14,8 @@
 - `src/app/project-dashboard/project-dashboard.module.css`（Task Detailのコメント表示部分）
 - `src/app/project-dashboard/project-dashboard-api.ts`
 - `src/app/task-comments/`内の専用Component／Logic
-- `tests/project-dashboard/`、`tests/task-comments/`内の対象Test
+- `tests/project-dashboard/`内の対象Test
+- `tests/task-comments/`内の対象Test
 
 ## 目的
 

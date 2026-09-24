@@ -1,6 +1,6 @@
 # AWOP-09-14: Taskへのコメント登録と表示
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：11人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.2
@@ -13,8 +13,8 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 
 ## 対象
 
-- [ ] TaskとProjectに紐付くCommentを永続化し、投稿者・投稿日時・本文を時系列で取得する
-- [ ] Project参加者全員（VIEWERを含むTask閲覧可能者）の閲覧・投稿を認可し、Project越境を拒否する
+- [x] TaskとProjectに紐付くCommentを永続化し、投稿者・投稿日時・本文を時系列で取得する
+- [x] Project参加者全員（VIEWERを含むTask閲覧可能者）の閲覧・投稿を認可し、Project越境を拒否する
 - [ ] Task Detailで既存コメントの閲覧と新規投稿、送信中・失敗・再試行を扱う
 - [ ] 既存のTask状態、Workflow、Human Gate、Request Chat、Dashboard Read Modelを投稿で変更しない
 
@@ -42,8 +42,8 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 
 | 子 | 人日 | 所有Repository | 依存 | 状態 |
 | --- | ---: | --- | --- | --- |
-| [AWOP-09-14-C0](./AWOP-09-14-C0-task-comment-store.md) | 4 | `awop-control-plane` | AWOP-09-03、Task／Membership Schema | BACKLOG |
-| [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | BACKLOG |
+| [AWOP-09-14-C0](./AWOP-09-14-C0-task-comment-store.md) | 4 | `awop-control-plane` | AWOP-09-03、Task／Membership Schema | DONE |
+| [AWOP-09-14-C1](./AWOP-09-14-C1-task-comment-api.md) | 4 | `awop-control-plane` | C0、AWOP-09-01-C1 | DONE |
 | [AWOP-09-14-C2](./AWOP-09-14-C2-task-comment-web.md) | 3 | `awop-web` | C1、AWOP-09-13-R2 | BACKLOG |
 
 ## Coordinator起票（2026-09-24）
@@ -53,3 +53,15 @@ Project参加者がAWOP画面のTaskへテキストコメントを登録し、Ta
 ## Group Branch準備（2026-09-24）
 
 Control PlaneのIntegration targetは`main`（開始時HEAD `234847ca7dc6109f3ad1959a4a7492c686f1ee15`）とし、`coordination/awop-09-14-task-comments` Branchを同Commitから作成した。所有者は本GroupのCoordinatorとする。RuntimeのControl Plane Session Worktreeはまだ作成していない。C0→C1は同Repositoryの逐次実装、C2はR2受入済みWeb Snapshotから開始する。仕様Repositoryの09-13作業BranchとWeb Worktreeは未完了差分があるため、この時点ではAgent Sessionを09-14へ切り替えず、子Ticketを`BACKLOG`に保つ。
+
+## Coordinator C0開始判断（2026-09-24）
+
+AWOP-09-13の親・R2〜R4を受け入れ、Web Group Branchへ`9b65aaed8726ed3e686f25922065cc2910bc7690`をCommitした。仕様Repositoryも`7626101d789862fafb49adfb4d9fc4fa6a81ab68`で受入記録と本Group TicketをCommitした後、全Worker IDLEかつWeb Worktree cleanを確認して、仕様Repositoryを専用`coordination/awop-09-14-task-comments` Branchへ切り替えた。この仕様Branchは受入済み09-13仕様CommitをBaseとする。Webの同名Branchは受入済み09-13実装Commitから作成し、C2の入力として固定した。Control Planeの同名Branchは上記`main` Baseのままである。AWOP-09-03とAWOP-09-01はDONE、Task／Project／User Schemaは存在し、ローカルPostgresが稼働する。C0のMigration・永続化・Fresh Test DBとC1／C2のScopeは重ならないため、C0を`local-test-db`で先行する。
+
+## Coordinator C0受入（2026-09-24）
+
+C0のTask Comment Schema・Migration・Repository・否定系Testを受け入れた。専用`awop_test`をFresh resetして全Migrationを適用し、最終差分の実DB Integration Testは2件成功・skip 0件。Project／Task越境、Task不存在、空白・長文、同時Append、保存失敗時のRollbackとTask状態不変を確認した。C0を`DONE`とし、C1の認可付きAPIへ進む。
+
+## Coordinator C1受入（2026-09-24）
+
+C1のsame-origin GET／POST、既存Task Detailと同じProject閲覧認可、CSRF／Origin、入力否定系、Production Compositionの差分を確認した。専用`awop_test`をFresh resetし、GET→POST→GETとProject／Task境界の実DB Integration Testは2件成功・skip 0件。VIEWER／MEMBER／PROJECT_ADMINのRoute Unit Testと既存`PROJECT_VIEW`権限契約も確認した。C1を`DONE`とする。Control Plane全体のNext.js `_global-error` Prerender失敗はC0時点から残り、C1 RouteのCompile／Typecheckは成功している。全体Build完走を親の統合Gateへ保持する。
