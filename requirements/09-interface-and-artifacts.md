@@ -24,7 +24,7 @@ flowchart TB
 
 ### 14.1 主要画面
 
-- 参加中のProjectを選ぶ操作。独立したProject一覧画面は置かず、利用中Projectの画面内から切り替える
+- 参加中のProjectを選ぶ操作。独立したProject一覧画面は置かず、利用画面下部の現在利用者表示から開くメニュー内で切り替える
 - Project Dashboard
 - 自分の非公開Request
 - Projectへ公開されたTask Board
