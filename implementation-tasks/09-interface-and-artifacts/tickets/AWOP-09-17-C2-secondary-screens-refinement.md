@@ -1,6 +1,6 @@
 # AWOP-09-17-C2: 承認・設定・Request画面の視覚整理
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：4人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1

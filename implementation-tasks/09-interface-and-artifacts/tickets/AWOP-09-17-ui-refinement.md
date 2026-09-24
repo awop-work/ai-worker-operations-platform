@@ -1,6 +1,6 @@
 # AWOP-09-17: 利用画面の視覚的な整理
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：12人日（追加要望・親Ticket）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2

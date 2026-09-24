@@ -1,6 +1,6 @@
 # AWOP-09-17-C1: 概要とTaskの視覚整理
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
@@ -15,7 +15,10 @@
 
 - `src/app/project-dashboard/`
 - `src/app/task-comments/`
-- `tests/project-dashboard/`
+- `tests/project-dashboard/dashboard.integration.test.ts`
+- `tests/project-dashboard/render.integration.test.tsx`
+- `tests/project-dashboard/render-harness.ts`
+- `tests/project-dashboard/fixtures.ts`
 - `tests/task-comments/`
 
 ## 対象
