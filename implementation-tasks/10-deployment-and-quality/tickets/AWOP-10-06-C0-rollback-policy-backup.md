@@ -14,7 +14,7 @@ Application RollbackとDB復旧の判断条件を分離し、非互換Migration�
 
 ## 2026-09-25 契約確定
 
-現行のMigration復旧手順、AWOP-10-03のBackup世代／Checksum／Retention、`backup-restore.ts`の手動Restore／Restore Generation境界を確認し、Rollback判断を次で固定する。
+現行のMigration復旧手順、AWOP-10-03のBackup世代／Checksum／Retention、`backup-restore.ts`の手動Restore／Restore Generation境界を確認し、Rollback判断を次で固定する。運用時の入口判断は `docs/dev/rollback-recovery-decision.md` を正本とし、停止継続／Application Rollback／Forward修正／Backup Restoreの4分岐で扱う。
 
 ### Rollback判断
 
@@ -40,6 +40,19 @@ Application RollbackとDB復旧の判断条件を分離し、非互換Migration�
 
 外部S3への新規UploadやResource作成を本Ticketの前提にしない。既存AWOP-10-03の承認境界を利用し、外部操作が必要な場合はB-07とは別の個別明示承認を必要とする。
 
+### 入口判断の優先順
+
+障害時は原因分類より先に、新規Executionと外部書込みを停止する。その後、次の順序で判断する。
+
+1. DB／Migration状態を安全に確認できるか。不明なら停止継続する。
+2. 現Schemaと対象Application／直前の検証済みReleaseの互換性を確認する。不明なら停止継続する。
+3. Schema互換でApplicationだけの問題なら、直前の検証済みReleaseへApplication Rollbackする。DB／Schemaは戻さない。
+4. Schema非互換でもDB状態が既知で、Dataを保持したまま新しいforward変更だけで整合できるならForward修正する。
+5. Forward修正だけでは安全に戻せず、検証済みRestore CandidateへDataを戻す必要がある場合だけBackup Restoreを選ぶ。
+6. Restore Candidate不成立、Integrity失敗、復元影響不明では停止継続する。
+
+Application Rollbackは「旧Versionだから安全」という理由では選ばない。Forward修正では適用済みMigrationを編集・削除・Resetしない。Backup Restoreを選んだ場合は `docs/dev/control-plane-recovery.md` へ移る。
+
 ### DB Restore境界
 
 DB Restoreが必要な場合は、既存`backup-restore.ts`のoperator-initiatedな手動Restoreを利用する。Restore成功時は既存実装どおり新しいRestore Generationを発行し、復元前のApplication Session、Runner Session、Execution、Lease、Queue、未完了Command等を失効／WAITING化する。
@@ -53,6 +66,7 @@ DB Restoreが必要な場合は、既存`backup-restore.ts`のoperator-initiated
 ## 対象
 
 - [ ] Application／DB復旧判断を分ける
+- [ ] 停止継続／Application Rollback／Forward修正／Backup Restoreの入口判断を一意にする
 - [ ] 非互換Migration前Backupを要求する
 - [ ] 停止手順を定義する
 
@@ -61,6 +75,7 @@ DB Restoreが必要な場合は、既存`backup-restore.ts`のoperator-initiated
 - [ ] 直前Release Candidateへ戻る前提を明示する
 - [ ] 任意Version無停止Downgradeを保証しない
 - [ ] Migration障害時にData Model差異を隠さない
+- [ ] DB／Migration状態またはSchema互換性が不明な場合に自動Rollback／Restoreへ進まない
 
 ## 検証
 

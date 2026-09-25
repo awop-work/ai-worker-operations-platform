@@ -133,6 +133,8 @@ RTOの具体値は復旧演習前に推測で固定しない。RTO測定は、�
 
 具体的な操作順、失敗時停止条件、Evidence項目は `docs/dev/control-plane-recovery.md` を正本Runbookとする。
 
+障害時の入口判断は `docs/dev/rollback-recovery-decision.md` を正本とする。まず新規Executionと外部書込みを停止し、(1) DB／Migration状態を安全に確認できるか、(2) 現Schemaと対象Application／直前の検証済みReleaseが互換か、(3) Dataを保持したForward修正が可能か、(4) 検証済みRestore Candidateへ戻す必要があるか、の順に確認する。状態または互換性が不明な場合は停止継続し、推測によるRollback、Restore、Reset、Migration resolveを行わない。Application Rollback、Forward修正、Backup Restoreは別の復旧経路として扱う。
+
 ### 18.4 拡張性
 
 - 一人のユーザーが複数Runnerを登録できる設計にする
