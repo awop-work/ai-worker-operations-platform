@@ -2,7 +2,7 @@
 
 - 状態：IN_PROGRESS
 - 優先度：P1
-- 見積もり：41人日（親Ticket。子Ticketへ分割）
+- 見積もり：46人日（親Ticket。子Ticketへ分割）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2、[04](../../../requirements/04-workflow.md) 7.3
 - 依存：AWOP-09-18
 - 所有Repository：`awop-web`、必要な表示契約と操作は`awop-control-plane`
@@ -46,6 +46,7 @@
 - C8：本人Runnerの表示契約
 - C9：Project設定と本人メニュー
 - C10：Task個別の概要保存
+- C11：Project自動化設定とFinalizer実行経路の接続
 
 ## Group Branch
 

@@ -10,7 +10,7 @@
 
 ## 目的
 
-Project設定の自動Commit・自動Push・Draft PRを実際に切り替えられるようにする。
+Project設定の自動Commit・自動Push・Draft PRを保存・表示し、Finalizerが同じ正本から設定を読む境界を用意する。実行経路への接続はC11で行う。
 
 ## Write Scope
 
@@ -23,6 +23,7 @@ Project設定の自動Commit・自動Push・Draft PRを実際に切り替えら�
 - `prisma/schema.prisma`
 - `prisma/migrations/00000000000046_awop_09_19_c5_automation_settings/`
 - `tests/unit/awop-09-19-c5-automation-settings-api.test.ts`
+- `tests/unit/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`（本番設定RouteのDI期待値更新のみ）
 - `tests/unit/awop-04-09-d0-finalizer-commit-command.test.ts`（既定値から正本設定への期待値更新のみ）
 - `tests/unit/awop-04-10-d0-finalizer-push-pr-sequencing.test.ts`（既定値から正本設定への期待値更新のみ）
 - `tests/integration/awop-09-19-c5-automation-settings-api.test.ts`
@@ -34,17 +35,17 @@ Project設定の自動Commit・自動Push・Draft PRを実際に切り替えら�
 - [ ] Project単位の3つの独立したBoolean設定を永続化し、通常ProjectはOFF、Demo ProjectはONで作成時に初期化する
 - [ ] 読取APIは現在値とVersionを返し、Project Adminの更新APIで1項目ずつON/OFFを保存する
 - [ ] 認可、CSRF、Project境界、楽観的Version競合、Auditを守る
-- [ ] Finalizerが参照する実行設定と表示値が同じ正本になる。未設定・取得失敗時は自動操作を始めない
+- [ ] Finalizer向け読取境界が表示APIと同じ正本を参照し、未設定・取得失敗時は自動操作を許可しない
 
 ## 対象外
 
-- WebのToggle（C9）、Runnerの個人情報、Finalizerの実行順序変更
+- WebのToggle（C9）、Runnerの個人情報、Finalizer本番実行経路への接続（C11）、Finalizerの実行順序変更
 
 ## 受け入れ条件
 
 - [ ] AdminのON/OFFが再読込後も保持され、Member／Viewerは更新できない
 - [ ] 通常／Demoの初期値、3項目の独立性、競合、監査、安全側の失敗が確認できる
-- [ ] 既存Project・Finalizerの設定読取に矛盾を作らない
+- [ ] 既存Projectの設定読取とFinalizer向け読取境界に矛盾を作らない
 
 ## 検証
 
