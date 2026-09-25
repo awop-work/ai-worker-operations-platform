@@ -7,7 +7,7 @@ Resourceへ接続しないローカル準備物である。実Stagingの構築�
 
 - CaddyがHTTP入口を受け、`308`で同じHostのHTTPSへRedirectする。
 - CaddyがHTTPSを終端し、`127.0.0.1:3000`のNext.js ApplicationへReverse Proxyする。
-- `STAGING_DOMAIN`は実行時に設定する非秘密のHost名であり、Credentialを設定ファイルへ保存しない。
+- 実Stagingの公開Hostは`stg.awop.app`とし、実環境では`STAGING_DOMAIN=stg.awop.app`を使用する。`STAGING_DOMAIN`は非秘密のHost名であり、Credentialを設定ファイルへ保存しない。
 - テンプレートは `tls internal` を使う。これは外部ACMEへ接続しないローカル検査用のTLSである。
 - PostgreSQL、Artifact Volume、Controllerの公開設定はこのTicketの対象外であり、Caddyの公開先へ直接指定しない。
 
@@ -21,7 +21,7 @@ STAGING_DOMAIN=staging.invalid caddy validate \
   --adapter caddyfile
 ```
 
-検査は設定の構文確認であり、VPS、DNS、ACME、Application、Databaseへ接続しない。Caddyが利用できない環境では、専用Unit Testの静的検査を実行する。
+`staging.invalid`はローカル構文検査専用であり、実Staging Hostとして使用しない。検査は設定の構文確認であり、VPS、DNS、ACME、Application、Databaseへ接続しない。Caddyが利用できない環境では、専用Unit Testの静的検査を実行する。
 
 ## HTTP拒否またはRedirectの確認
 
@@ -37,7 +37,7 @@ curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
 ## TLS更新手順
 
 1. 対象VPS、Domain、DNS、設定変更、送信Data、費用、副作用、Rollback方法について個別明示承認を記録する。
-2. `STAGING_DOMAIN`が承認済みのStaging Hostであること、DNSが対象VPSを指すこと、80/443の到達条件、Caddyの永続Storageを確認する。
+2. `STAGING_DOMAIN=stg.awop.app`であること、`stg.awop.app`のDNSが対象VPSを指すこと、80/443の到達条件、Caddyの永続Storageを確認する。
 3. 実Stagingへ切り替えるときだけ `tls internal` を削除し、CaddyのAutomatic HTTPSに証明書の取得・更新を任せる。証明書や秘密鍵をRepositoryへ保存しない。
 4. 承認済み環境で `caddy validate --config deployment/staging/Caddyfile --adapter caddyfile` を実行し、成功後に `caddy reload --config deployment/staging/Caddyfile --adapter caddyfile` を実行する。
 5. HTTPS応答、HTTPからの `308` Redirect、証明書の有効期限、Caddyの更新ログを確認する。Caddyの自動更新を妨げるDNS・80/443到達性の異常は修正前に新しい外部設定変更承認を確認する。
@@ -53,4 +53,4 @@ curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
 - 費用、更新、外部設定変更、証明書更新失敗時の副作用とRollbackが確認されている。
 - 上記に対する個別明示承認があり、承認がない場合は接続、Credential発行、Data送信、Resource作成を開始しない。
 
-この確認を完了するまで、テンプレートの `staging.invalid` 検査以外を実Staging受入として扱わない。
+この確認を完了するまで、テンプレートの`staging.invalid`検査以外を実Staging受入として扱わない。実Staging受入では`stg.awop.app`以外のHostを代替採用せず、変更する場合は構成Decisionを更新する。

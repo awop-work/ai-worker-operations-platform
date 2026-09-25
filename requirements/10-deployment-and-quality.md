@@ -62,6 +62,8 @@ Production originは`https://awop.app`とする。
 Landing、Login、認証後の画面は同一Origin配下のRouteで提供し、初期リリースに別Application subdomainを設けない。
 招待URLは`https://awop.app`配下、TLSのDomainは`awop.app`とする。
 
+Stagingの公開Hostは`stg.awop.app`とする。これはProduction Applicationの別subdomainを設ける方針ではなく、Production切替前の検証環境を分離するためのStaging専用Hostである。実Stagingでは`https://stg.awop.app`を使用し、HTTPは同一HostのHTTPSへRedirectする。
+
 TLS証明書はCaddyを使って取得、更新する。
 
 DBとArtifactはVPS外へバックアップする。

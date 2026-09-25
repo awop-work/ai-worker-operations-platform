@@ -19,7 +19,16 @@
 
 ## 目的
 
-承認済みのStaging環境で、B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 24.04 LTS、Caddy、TLS、Reverse Proxyの安全な入口を成立させる。
+承認済みのStaging環境で、B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 24.04 LTS、Caddy、TLS、Reverse Proxyの安全な入口を`https://stg.awop.app`で成立させる。
+
+## Staging Host決定（2026-09-25）
+
+- Stagingの公開Hostは`stg.awop.app`とする。
+- 実Stagingでは`STAGING_DOMAIN=stg.awop.app`を使用する。
+- HTTPは拒否ではなく、同一HostのHTTPSへ`308` Redirectする方針を正式採用する。
+- CaddyのAutomatic HTTPSで`stg.awop.app`のTLSを取得・更新する。
+- `staging.invalid`は外部接続を行わないローカル構文検査専用に残す。
+- この決定自体はDNS Record作成、Domain購入、証明書取得、外部接続の許可を意味しない。
 
 ## 対象
 
