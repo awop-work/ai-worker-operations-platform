@@ -62,13 +62,13 @@ Runtime実装は `awop-control-plane` PR #95 に集約する。配置対象のWe
 - [x] DB/ArtifactをCaddyへ公開しないこと、3000/3001/5432のlocalhost境界、WebからSecret/Artifactへの直接アクセス拒否を静的構成Testへ追加した。
 - [x] PostgreSQL advisory lockが取得済みの場合に`ACTIVE_CONTROLLER_ALREADY_ACTIVE`で拒否するUnit Testを追加した。
 - 実VPSでの配置、実HTTP/HTTPS、実DB接続、実Artifact I/O、service restartは外部Resource個別承認前のため未実施である。元の受け入れ条件と検証項目は完了扱いにしない。
-- PR #95の最終CI成功を確認してからローカル準備を受入れ、実Staging Gateへ進む。
+- Control Plane PR #95の最終Headで通常チェックとCritical Database Gateの成功を確認し、ローカル準備を受入れた。実Staging Gateは外部Resource個別承認と実環境受入が未完了のため引き続き未成立とする。
 
 ## 検証
 
 - [ ] Staging構成検査
 - [ ] DBとArtifactの非公開確認
-- [ ] Active Controller重複の否定Test
+- [x] Active Controller重複の否定Test
 
 ## 実装メモ
 
