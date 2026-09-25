@@ -1,0 +1,42 @@
+# AWOP-09-19-C2: 本人識別とTask概要の表示契約
+
+- 状態：IN_PROGRESS
+- 優先度：P1
+- 見積もり：4人日
+- 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
+- 親：AWOP-09-19
+- 依存：AWOP-09-18-C1、AWOP-09-15-C0
+- 所有Repository：`awop-control-plane`
+
+## 目的
+
+概要の本人担当Task判定とTask詳細の概要表示に、Serverが持つ正確なデータを供給する。
+
+## Write Scope
+
+- `src/app/api/auth/me/`
+- `src/control-server/persistence/project-dashboard-read-model.ts`
+- `src/app/api/projects/dashboard-read/`
+- `tests/` の上記契約に対応するTest
+
+## 対象
+
+- [ ] `/api/auth/me` に認証済みSessionの `userId` を加え、既存の表示名と認証失敗挙動を維持する
+- [ ] Project内Taskの詳細と一覧へ、既存の確定済みTask Plan／Task Contract等からTaskごとの概要に適した文章を提供する。情報源がないTaskは `null` とし、タイトルの言い換えや架空の説明を生成しない
+- [ ] 概要とassignee IDの関係をProject境界・認可・既存の一覧契約を守って検証する
+
+## 対象外
+
+- 本人以外のTaskを一覧APIから除くこと。Project全体のTask画面は維持する
+- Task Plan／Contractの変更、DB Migration、本人設定画面、Runner表示変更
+- 概要のWeb描画（C3）
+
+## 受け入れ条件
+
+- [ ] 認証済み本人IDが取得でき、未認証時には出ない
+- [ ] Task概要はTaskに紐づく既存の確定情報に限られ、Project外のデータを混ぜない
+- [ ] 概要がないTaskも正常に表示契約を返し、既存Clientとの互換性を保つ
+
+## 検証
+
+- [ ] API／Repositoryの認可・Project境界・空値・複数Task Test、Typecheck、Lint、`git diff --check`

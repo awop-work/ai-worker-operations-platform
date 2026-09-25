@@ -24,7 +24,7 @@ flowchart TB
 
 ### 14.1 主要画面
 
-- 参加中のProjectを選ぶ操作。独立したProject一覧画面は置かず、利用画面下部の現在利用者表示から開くメニュー内で切り替える
+- 参加中のProjectを選ぶ操作。独立したProject一覧画面は置かず、利用画面下部の現在利用者表示から開くメニュー内で切り替える。メニューは画面端で切れず、本人向け操作とRunner接続状態も扱う
 - Project Dashboard
 - 自分の非公開Request
 - Projectへ公開されたTask Board
@@ -40,7 +40,7 @@ flowchart TB
 
 ### 14.2 Project Dashboard
 
-Dashboardは、Taskの一覧と次の実行判断に必要な情報を表示する。
+Dashboardの概要は認証済み本人が担当するTaskに絞り、次の実行判断に必要な情報を表示する。Projectへ公開されたTask BoardはProject参加者が全Taskを確認できる画面として維持する。本人識別情報を取得できない場合、他人のTaskを本人の担当として表示しない。Runner接続状態と導入は本人メニューで本人所有分だけを表示する。
 
 - READY、IN_PROGRESS、WAITING、REVIEW、CANCELING、DONE、CANCELEDのTask
 - Taskの現在の内部工程
@@ -60,6 +60,8 @@ Dashboardは、Taskの一覧と次の実行判断に必要な情報を表示す�
 - Mapの初期化状態と更新状態
 
 Task Detailでは、Project参加者がそのTaskにテキストコメントを投稿し、投稿者と投稿日時付きで時系列に閲覧できる。コメントはTaskとProjectに紐付けて永続化し、Project外の利用者には閲覧・投稿させない。VIEWERを含むTask閲覧可能なProject参加者は投稿できる。空白だけの本文と長すぎる本文はServerで拒否し、投稿の成否と再試行方法を画面に示す。コメントの投稿だけでTask状態、Workflow、Human Gate判断、Request Chatを変更しない。初期範囲ではコメントの編集・削除、添付、通知を扱わない。
+
+Task Detailには、既存の確定済みTask情報に基づく概要を表示する。概要の根拠がない場合は推測で生成しない。利用者向けの見出しと説明は内部用語や識別子の羅列を避け、必要な内部識別子は詳細情報として保持する。
 
 進捗率の算出方法は未決定とする。
 
