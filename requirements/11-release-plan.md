@@ -99,7 +99,7 @@ Feature Freezeでは次の条件を確認する。
 - 19.2の基準機能を実装している
 - Data Model変更、新しい外部連携、追加Adapterを停止している
 - 未完了の追加機能を無効化できる
-- Release Candidate用のMigrationとRollback手順を固定している
+- Release Candidate用のMigrationとRollback手順を固定し、障害時に停止継続／Application Rollback／Forward修正／Backup Restoreのどれへ進むかを、DB／Migration状態、Schema互換性、Data保持可否、Restore Candidateの検証結果から一意に判断できる
 
 Release Readiness Gateでは次の条件を確認する。
 
@@ -114,7 +114,7 @@ Release Readiness Gateでは次の条件を確認する。
 - VPS再起動後とBackup復元後に状態を照合し、安全に再開できる
 - DBとArtifactのBackupから復旧できる
 - データ消失、権限越境、二重実行、未検証内容の統合、Demo停止につながる既知障害が残っていない
-- 本番Deploy、Rollback、Demo初期化、障害時説明の手順を用意している
+- 本番Deploy、Rollback、Demo初期化、障害時説明の手順を用意し、Rollback / Recovery入口RunbookからBackup Restore Runbookへ一意に遷移できる
 
 Feature Freeze後は、Release Readinessの条件を満たすための修正と展示準備だけを行う。予備期間に修正した場合も、関連する回帰TestとEnd-to-End Demoを再実行し、Rollbackできることを確認する。
 
