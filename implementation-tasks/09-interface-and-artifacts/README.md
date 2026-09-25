@@ -269,7 +269,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-18-C1 | [概要とTask Board](./tickets/AWOP-09-18-C1-overview-task-board.md) | 5 | C0 | IN_PROGRESS |
 | AWOP-09-18-C2 | [Task Detailとコメント](./tickets/AWOP-09-18-C2-task-detail-comments.md) | 5 | C1、AWOP-09-14-C2 | BACKLOG |
 | AWOP-09-18-C3 | [承認とRequest](./tickets/AWOP-09-18-C3-approval-request.md) | 5 | C0、AWOP-09-13-R3 | IN_PROGRESS |
-| AWOP-09-18-C4 | [設定とProject入口](./tickets/AWOP-09-18-C4-settings-entry.md) | 4 | C0、AWOP-09-16-R1 | IN_PROGRESS |
+| AWOP-09-18-C4 | [設定とProject入口](./tickets/AWOP-09-18-C4-settings-entry.md) | 4 | C0、AWOP-09-16-R1 | DONE |
 
 利用者が画面構成を含む全面的な改善を依頼した。C0の共通基盤を受け入れた後、C1／C3／C4を非重複Scopeで進め、C1の共有ModuleをC2へ引き継ぐ。[設計方向](../../docs/design/awop-09-18-workspace-redesign.md)を各子Ticketの判断根拠とする。
 
