@@ -14,9 +14,9 @@ Deploy、Restore、Rollback、Alert対応を技術Runbookへまとめ、実装�
 
 ## 文書先行作成（2026-09-25）
 
-Recovery部分のRunbookはC0実地試験より先に `docs/dev/control-plane-recovery.md` へ文章化する。これはC1の第三者再現確認を完了したことを意味しない。C0で得た実測値と不足手順を反映し、実装担当以外の再現確認が成功するまで本Ticketは`TODO`を維持する。
+Rollback / Recoveryの入口判断を `docs/dev/rollback-recovery-decision.md`、Backup Restoreの具体手順を `docs/dev/control-plane-recovery.md` へC0実地試験より先に文章化する。これはC1の第三者再現確認を完了したことを意味しない。C0で得た実測値と不足手順を反映し、実装担当以外の再現確認が成功するまで本Ticketは`TODO`を維持する。
 
-Recovery Runbookでは次を固定する。
+Runbookでは、入口側に停止継続／Application Rollback／Forward修正／Backup Restoreの4分岐を固定し、Backup Restore選択後はRecovery Runbookへ一意に接続する。Recovery Runbookでは次を固定する。
 
 - Integrity検証 → Safety marker → DB復元 → 削除記録再適用 → Artifact復元 → Restore Generation更新／旧状態失効 → Health／Migration確認 → Browser再ログイン → Runner再認証 → Checkpoint／Worktree／Local Git／Remote照合 → 再開Gateの順序
 - RTO開始点=`recovery_started_at`
@@ -39,5 +39,6 @@ Recovery Runbookでは次を固定する。
 
 ## 検証
 
+- [ ] Rollback / Recovery入口判断とRecovery Runbookの接続をC0実測へ照合する
 - [ ] Recovery Runbookの手順・RTO測定点をC0実測へ照合する
 - [ ] Runbook再現確認

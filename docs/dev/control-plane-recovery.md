@@ -2,7 +2,7 @@
 
 このRunbookは、Control PlaneのDB／ArtifactをBackupから復旧し、安全に新しいExecutionを開始できる状態へ戻すまでの手順を定める。
 
-対象は障害復旧であり、Migration失敗だけを扱う場合は [Migration・制約・復旧手順](./migration-recovery.md)、Application RollbackとDB Restoreの判断は `AWOP-10-06-C0` を参照する。
+このRunbookは **Backup Restoreを実行すると判断した後** の手順である。障害発生後に停止継続／Application Rollback／Forward修正／Backup Restoreのどれへ進むかは [Rollback / Recovery 判断Runbook](./rollback-recovery-decision.md) を正本とする。Migration失敗の詳細確認は [Migration・制約・復旧手順](./migration-recovery.md) を参照する。
 
 実環境のS3、VPS、Credential、DNSその他の外部Resourceを操作する場合は、対象Resource、操作、送信Data、費用、副作用について個別明示承認を得てから実行する。
 
