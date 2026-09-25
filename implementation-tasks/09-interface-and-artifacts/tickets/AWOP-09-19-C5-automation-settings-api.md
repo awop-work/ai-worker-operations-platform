@@ -1,6 +1,6 @@
 # AWOP-09-19-C5: Project自動化設定の保存と操作API
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[04](../../../requirements/04-workflow.md) 7.7、[09](../../../requirements/09-interface-and-artifacts.md) 14.2
@@ -32,10 +32,10 @@ Project設定の自動Commit・自動Push・Draft PRを保存・表示し、Fina
 
 ## 対象
 
-- [ ] Project単位の3つの独立したBoolean設定を永続化し、通常ProjectはOFF、Demo ProjectはONで作成時に初期化する
-- [ ] 読取APIは現在値とVersionを返し、Project Adminの更新APIで1項目ずつON/OFFを保存する
-- [ ] 認可、CSRF、Project境界、楽観的Version競合、Auditを守る
-- [ ] Finalizer向け読取境界が表示APIと同じ正本を参照し、未設定・取得失敗時は自動操作を許可しない
+- [x] Project単位の3つの独立したBoolean設定を永続化し、通常ProjectはOFF、Demo ProjectはONで作成時に初期化する
+- [x] 読取APIは現在値とVersionを返し、Project Adminの更新APIで1項目ずつON/OFFを保存する
+- [x] 認可、CSRF、Project境界、楽観的Version競合、Auditを守る
+- [x] Finalizer向け読取境界が表示APIと同じ正本を参照し、未設定・取得失敗時は自動操作を許可しない
 
 ## 対象外
 
@@ -43,10 +43,10 @@ Project設定の自動Commit・自動Push・Draft PRを保存・表示し、Fina
 
 ## 受け入れ条件
 
-- [ ] AdminのON/OFFが再読込後も保持され、Member／Viewerは更新できない
-- [ ] 通常／Demoの初期値、3項目の独立性、競合、監査、安全側の失敗が確認できる
-- [ ] 既存Projectの設定読取とFinalizer向け読取境界に矛盾を作らない
+- [x] AdminのON/OFFが再読込後も保持され、Member／Viewerは更新できない
+- [x] 通常／Demoの初期値、3項目の独立性、競合、監査、安全側の失敗が確認できる
+- [x] 既存Projectの設定読取とFinalizer向け読取境界に矛盾を作らない
 
 ## 検証
 
-- [ ] DB・Route・権限・CSRF・競合Test、Typecheck、Lint、`git diff --check`
+- [x] DB・Route・権限・CSRF・競合Test、Typecheck、Lint、`git diff --check`

@@ -1,6 +1,6 @@
 # AWOP-09-19-C8: 本人Runnerの表示契約
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[05](../../../requirements/05-local-runner.md)、[09](../../../requirements/09-interface-and-artifacts.md) 14.2

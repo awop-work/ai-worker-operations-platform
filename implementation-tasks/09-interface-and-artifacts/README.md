@@ -282,12 +282,12 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-19-C2 | [本人識別とTask概要の表示契約](./tickets/AWOP-09-19-C2-identity-task-overview-contract.md) | 4 | AWOP-09-18-C1、AWOP-09-15-C0 | DONE |
 | AWOP-09-19-C3 | [概要とTask詳細の情報整理](./tickets/AWOP-09-19-C3-overview-task-copy.md) | 5 | C2、C10、AWOP-09-18-C1 | BACKLOG |
 | AWOP-09-19-C4 | [差し戻しと未割当への担当変更契約](./tickets/AWOP-09-19-C4-gate-decision-contract.md) | 5 | AWOP-09-18-C2 | DONE |
-| AWOP-09-19-C5 | [Project自動化設定の保存と操作API](./tickets/AWOP-09-19-C5-automation-settings-api.md) | 5 | AWOP-09-18-C4 | IN_PROGRESS |
+| AWOP-09-19-C5 | [Project自動化設定の保存と操作API](./tickets/AWOP-09-19-C5-automation-settings-api.md) | 5 | AWOP-09-18-C4 | DONE |
 | AWOP-09-19-C6 | [複数状態のローカルPreview Fixture](./tickets/AWOP-09-19-C6-preview-variants.md) | 3 | AWOP-09-18 | DONE |
 | AWOP-09-19-C7 | [承認画面の判断と担当変更UI](./tickets/AWOP-09-19-C7-gate-ui.md) | 4 | C4、C6 | IN_PROGRESS |
-| AWOP-09-19-C8 | [本人Runnerの表示契約](./tickets/AWOP-09-19-C8-personal-runner-contract.md) | 3 | C2、C5 | BACKLOG |
+| AWOP-09-19-C8 | [本人Runnerの表示契約](./tickets/AWOP-09-19-C8-personal-runner-contract.md) | 3 | C2、C5 | IN_PROGRESS |
 | AWOP-09-19-C9 | [Project設定と本人メニューの表示・操作](./tickets/AWOP-09-19-C9-settings-personal-menu.md) | 5 | C1、C5、C8 | BACKLOG |
-| AWOP-09-19-C10 | [Task個別の概要を保存・表示する](./tickets/AWOP-09-19-C10-task-overview-persistence.md) | 4 | C2 | READY |
+| AWOP-09-19-C10 | [Task個別の概要を保存・表示する](./tickets/AWOP-09-19-C10-task-overview-persistence.md) | 4 | C2 | IN_PROGRESS |
 | AWOP-09-19-C11 | [Project自動化設定とFinalizer実行経路の接続](./tickets/AWOP-09-19-C11-finalizer-settings-execution.md) | 5 | C5、AWOP-04-09／04-10 | BACKLOG |
 
 ## 領域外
