@@ -15,6 +15,7 @@
 ## Write Scope
 
 - `src/control-server/gate/human-gate-domain.ts`
+- `src/control-server/gate/human-gate-resubmission.ts`（RETURN条件の省略に伴う再提出入力契約のみ）
 - `src/control-server/gate/human-gate-authorization.ts`
 - `src/control-server/persistence/human-gate-decision-repository.ts` とHuman Gateの読取・再提出に直接必要なFile
 - `src/control-server/persistence/human-gate-resubmission-repository.ts`
