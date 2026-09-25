@@ -19,7 +19,12 @@ Project設定はProjectの操作だけに絞り、本人Runner・ログアウト
 - `src/app/current-user/`
 - `src/app/projects/[projectId]/layout.tsx`
 - `src/app/globals.css` の本人メニューに必要な範囲
-- 上記画面・API ClientのTest
+- `tests/current-user/`（本人メニューのTest）
+- `tests/project-settings/`（Project設定のTest）
+- `tests/runner-settings/`（Runner表示のTest）
+- `tests/preview/fixtures.ts`（C9のChrome受入に必要な設定・本人RunnerのFixture）
+- `tests/preview/fixtures.test.ts`（上記FixtureのTest）
+- `tests/preview/server.ts`（C9のChrome受入に必要な設定・本人Runner・Logoutのローカル応答）
 
 ## 対象
 
