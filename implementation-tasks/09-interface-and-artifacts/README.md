@@ -288,7 +288,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-19-C8 | [本人Runnerの表示契約](./tickets/AWOP-09-19-C8-personal-runner-contract.md) | 3 | C2、C5 | DONE |
 | AWOP-09-19-C9 | [Project設定と本人メニューの表示・操作](./tickets/AWOP-09-19-C9-settings-personal-menu.md) | 5 | C1、C5、C8 | IN_PROGRESS |
 | AWOP-09-19-C10 | [Task個別の概要を保存・表示する](./tickets/AWOP-09-19-C10-task-overview-persistence.md) | 4 | C2 | DONE |
-| AWOP-09-19-C11 | [Project自動化設定とFinalizer実行経路の接続](./tickets/AWOP-09-19-C11-finalizer-settings-execution.md) | 5 | C5、AWOP-04-09／04-10 | BACKLOG |
+| AWOP-09-19-C11 | [Project自動化設定とFinalizer実行経路の接続](./tickets/AWOP-09-19-C11-finalizer-settings-execution.md) | 5 | C5、AWOP-04-09／04-10 | IN_PROGRESS |
 
 ## 領域外
 

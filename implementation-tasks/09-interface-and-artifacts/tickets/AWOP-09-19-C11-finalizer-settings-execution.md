@@ -1,6 +1,6 @@
 # AWOP-09-19-C11: Project自動化設定とFinalizer実行経路の接続
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[04](../../../requirements/04-workflow.md) 7.7、[09](../../../requirements/09-interface-and-artifacts.md) 14.2
