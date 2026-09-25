@@ -1,6 +1,6 @@
 # AWOP-09-18-C1: 概要とTask Boardの再構成
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
@@ -22,9 +22,9 @@
 
 ## 対象
 
-- [ ] 概要の優先表示を、実データの「あなたの対応」からTask、Systemへ続く構成にする
-- [ ] Task一覧を状態別の走査ができるBoardとして再配置し、Desktopと390pxで情報順を最適化する
-- [ ] Task名、状態、担当、待機理由、次の操作者、必要な導線を保持する
+- [x] 概要の優先表示を、実データの「あなたの対応」からTask、Systemへ続く構成にする
+- [x] Task一覧を状態別の走査ができるBoardとして再配置し、Desktopと390pxで情報順を最適化する
+- [x] Task名、状態、担当、待機理由、次の操作者、必要な導線を保持する
 
 ## 対象外
 
@@ -33,15 +33,17 @@
 
 ## 受け入れ条件
 
-- [ ] 1440pxで次の判断とTask状態が最初の画面内で見つかり、同形カードの連続にならない
-- [ ] 状態別Taskの数と各Taskへの到達、長い名前・ID・待機情報が維持される
-- [ ] 390pxでBoardが一列の読める順へ変わり、横溢れと小さすぎる操作対象がない
-- [ ] 内容あり／空／Loading／Error、Keyboard／Focus／Reduced Motionを維持する
+- [x] 1440pxで次の判断とTask状態が最初の画面内で見つかり、同形カードの連続にならない
+- [x] 状態別Taskの数と各Taskへの到達、長い名前・ID・待機情報が維持される
+- [x] 390pxでBoardが一列の読める順へ変わり、横溢れと小さすぎる操作対象がない
+- [x] 内容あり／空／Loading／Error、Keyboard／Focus／Reduced Motionを維持する
 
 ## 検証
 
-- [ ] 対象Render／Interaction Test、Typecheck、Lint、Build、`git diff --check`
-- [ ] CoordinatorのChrome 1440px／768px／390px、内容あり／空状態確認
+- [x] 対象Render／Interaction Test、Typecheck、Lint、Build、`git diff --check`
+- [x] CoordinatorのChrome 1440px／768px／390pxで内容あり、空状態はRender Testで確認
+
+受入根拠: attempt-03のReportでRender 24件、API／Interaction 21件、全体Test 11件、Lint、Typecheck、Build、差分検査が成功。CoordinatorはChromeで実データの1440px／768px／390px表示を確認し、390pxのdocument幅375pxで横溢れがないことを確認。空／Loading／ErrorはRender／Interaction Testで確認した。
 
 ## 実装順
 
