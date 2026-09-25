@@ -26,6 +26,8 @@ Project設定の自動Commit・自動Push・Draft PRを実際に切り替えら�
 - `tests/unit/awop-04-09-d0-finalizer-commit-command.test.ts`（既定値から正本設定への期待値更新のみ）
 - `tests/unit/awop-04-10-d0-finalizer-push-pr-sequencing.test.ts`（既定値から正本設定への期待値更新のみ）
 - `tests/integration/awop-09-19-c5-automation-settings-api.test.ts`
+- `tsconfig.control-plane-tests.json`（当該Integration TestのCompile対象追加のみ）
+- `.github/actions/run-product-database-gates/action.yml`（当該Integration TestのDB Gate追加のみ）
 
 ## 対象
 

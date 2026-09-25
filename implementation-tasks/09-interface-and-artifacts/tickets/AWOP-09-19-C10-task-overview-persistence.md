@@ -1,6 +1,6 @@
 # AWOP-09-19-C10: Task個別の概要を保存・表示する
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：4人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.2、[03](../../../requirements/03-request-contract.md)

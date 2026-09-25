@@ -15,10 +15,21 @@
 ## Write Scope
 
 - `src/control-server/gate/human-gate-domain.ts`
+- `src/control-server/gate/human-gate-authorization.ts`
 - `src/control-server/persistence/human-gate-decision-repository.ts` とHuman Gateの読取・再提出に直接必要なFile
+- `src/control-server/persistence/human-gate-resubmission-repository.ts`
+- `src/control-server/persistence/project-dashboard-read-model.ts`（Human Gate Projectionのみ）
 - `src/app/api/projects/[projectId]/human-gates/` の判断APIに直接必要なFile
+- `src/app/api/projects/[projectId]/human-gates/[humanGateId]/route-implementation.ts`
+- `src/app/api/projects/[projectId]/human-gates/route-implementation.ts`
+- `src/app/api/projects/[projectId]/human-gates/route-input.ts`
+- `src/app/api/projects/[projectId]/human-gates/route-serialization.ts`
 - `prisma/models/task-workflow.prisma` と対応Migration（Schema変更が必要な場合のみ）
+- `prisma/migrations/00000000000047_awop_09_19_c4_human_gate_reassignment/migration.sql`
 - 上記契約に対応するTest
+- `tests/integration/awop-09-04-c1-i1-human-gate-browser-api.test.ts`
+- `tests/unit/awop-09-04-c1-i1-human-gate-browser-api.test.ts`
+- `tests/unit/awop-09-19-c4-gate-decision-contract.test.ts`
 
 ## 対象
 

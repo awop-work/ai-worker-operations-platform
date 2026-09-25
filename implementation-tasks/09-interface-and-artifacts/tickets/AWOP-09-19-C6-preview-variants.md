@@ -1,6 +1,6 @@
 # AWOP-09-19-C6: 複数状態のローカルPreview Fixture
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
@@ -20,10 +20,10 @@
 
 ## 対象
 
-- [ ] Project参加者、現在利用者、Project Admin／Member／Viewerの切り替えを用意する
-- [ ] Taskの担当／未担当、依存、競合、Group、Queue、WAITING、Runner／Gate、Map／Artifact／Evidence／Validation、コメントの内容ありと空を用意する
-- [ ] 承認対象を複数件用意し、選択切り替えで対象・根拠・入力が変わることを確認できる
-- [ ] Fixtureは架空の識別子だけを使い、実Credential／Raw Log／Repository内容を含めない
+- [x] Project参加者、現在利用者、Project Admin／Member／Viewerの切り替えを用意する
+- [x] Taskの担当／未担当、依存、競合、Group、Queue、WAITING、Runner／Gate、Map／Artifact／Evidence／Validation、コメントの内容ありと空を用意する
+- [x] 承認対象を複数件用意し、選択切り替えで対象・根拠・入力が変わることを確認できる
+- [x] Fixtureは架空の識別子だけを使い、実Credential／Raw Log／Repository内容を含めない
 
 ## 対象外
 
@@ -32,11 +32,11 @@
 
 ## 受け入れ条件
 
-- [ ] 1つの明示CommandでローカルPreviewを再現できる
-- [ ] 役割と複数状態をURLまたは画面操作で切り替えられ、内容あり／空／失敗を確認できる
-- [ ] Fixture SourceはTypeScriptで型検査対象となり、秘密情報と外部接続を含まない
+- [x] 1つの明示CommandでローカルPreviewを再現できる
+- [x] 役割と複数状態をURLまたは画面操作で切り替えられ、内容あり／空／失敗を確認できる
+- [x] Fixture SourceはTypeScriptで型検査対象となり、秘密情報と外部接続を含まない
 
 ## 検証
 
-- [ ] Preview型検査、対象Fixture Test、`git diff --check`
-- [ ] CoordinatorのChromeでTask・Gate・Role切り替えを確認
+- [x] Preview型検査、対象Fixture Test、`git diff --check`
+- [x] CoordinatorのChromeでTask・Gate・Role切り替えを確認
