@@ -1,6 +1,6 @@
 # AWOP-09-19-C5: Project自動化設定の保存と操作API
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[04](../../../requirements/04-workflow.md) 7.7、[09](../../../requirements/09-interface-and-artifacts.md) 14.2

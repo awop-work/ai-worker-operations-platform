@@ -27,7 +27,7 @@ Project設定はProjectの操作だけに絞り、本人Runner・ログアウト
 - [ ] 自動Commit・Push・Draft PRのON/OFFはC5の保存APIに接続し、Adminだけが操作できる。Member／Viewerは現在値と操作不可を確認できる
 - [ ] Role表示名を「管理者」「メンバー」「閲覧者」にする
 - [ ] RepositoryとAI Provider／AdapterのPanelの高さを揃える
-- [ ] 接続Runner・Runner導入をProject設定から本人メニューに移し、本人のRunnerだけを示す。個人設定への導線と実動作するLogoutを加え、未実装画面へのダミーリンクは置かない
+- [ ] 接続Runner・Runner導入をProject設定から本人メニューに移し、本人のRunnerだけを示す。実動作するLogoutを加える。本人設定は後で加えられる構造にし、実在する画面がある場合だけ導線を置く
 - [ ] 「安全側の扱い」「配布物の検証」「Webと同じOrigin」、processor・未検証配布物・配布情報未取得・ホスト名非表示の説明を通常画面から外す。導入には対応OSと安全な取得導線だけを示す
 
 ## 対象外
