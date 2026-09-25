@@ -18,6 +18,7 @@
 - `tests/human-gates/`
 - `tests/preview/fixtures.ts`（担当変更をChromeで確認するための承認選択肢のみ）
 - `tests/preview/server.ts`（ローカルPreviewのCSRF Cookie形式と担当変更応答のみ）
+- `tsconfig.json`（Preview後に生成されるNext型と通常Build型の重複を解く範囲のみ）
 
 ## 対象
 

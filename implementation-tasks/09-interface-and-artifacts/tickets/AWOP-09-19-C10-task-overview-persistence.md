@@ -15,10 +15,14 @@ Task Planで承認されたTask個別の目的文をTask作成時に保存し、
 ## Write Scope
 
 - `prisma/models/task-workflow.prisma` と対応Migration
+- `prisma/migrations/00000000000048_awop_09_19_c10_task_overview/migration.sql`
 - `src/control-server/persistence/task-plan-repository.ts`
 - `src/control-server/persistence/project-dashboard-read-model.ts`
 - `src/app/api/projects/dashboard-read/route-serialization.ts`（契約の接続に必要な場合）
 - 上記作成・読取のTest
+- `tests/integration/awop-09-03-c0-i5-task-group-production-creation.test.ts`
+- `tests/unit/awop-09-03-c0-i5-task-group-production-creation.test.ts`
+- `tests/unit/awop-09-03-c0-i1-project-dashboard-read.test.ts`
 
 ## 対象
 
