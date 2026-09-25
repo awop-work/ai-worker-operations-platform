@@ -17,6 +17,7 @@
 - `src/app/human-gates/`
 - `tests/human-gates/`
 - `tests/preview/fixtures.ts`（担当変更をChromeで確認するための承認選択肢のみ）
+- `tests/preview/server.ts`（ローカルPreviewのCSRF Cookie形式と担当変更応答のみ）
 
 ## 対象
 
