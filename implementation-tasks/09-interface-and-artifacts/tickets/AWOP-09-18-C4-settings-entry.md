@@ -1,6 +1,6 @@
 # AWOP-09-18-C4: 設定とProject入口の再構成
 
-- 状態：READY
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：4人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
