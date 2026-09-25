@@ -44,6 +44,13 @@
 | --- | --- | ---: | --- | --- |
 | AWOP-01-06-PROP | [Operation Correlation実経路統合](./tickets/AWOP-01-06-PROP-correlation-propagation-integration.md) | 3 | W12 | AWOP-03-01／03-02、AWOP-09-01、AWOP-05-05／05-06、AWOP-09-02、AWOP-12-02 |
 
+## PR統合Follow-up
+
+| ID | チケット | 人日 | 依存 |
+| --- | --- | ---: | --- |
+| AWOP-01-06-PROP-PR1 | [Control Plane PRを最新mainへ移植](./tickets/AWOP-01-06-PROP-PR1-control-plane-main-port.md) | 1 | AWOP-01-06-PROP、Control Plane PR #96 |
+| AWOP-01-06-PROP-PR2 | [Runner PRを最新mainへ移植](./tickets/AWOP-01-06-PROP-PR2-runner-main-port.md) | 1 | AWOP-01-06-PROP、Runner PR #36 |
+
 ## 受入Evidence支援
 
 次のFollow-upは、既存子チケットの受入条件を検証するための環境支援であり、親チケットの業務SchemaやMigration範囲を拡張しない。実行順のW1本体とは別に、対象Evidenceが不足している間だけ扱う。
