@@ -1,6 +1,6 @@
 # AWOP-09-19-C3: 概要とTask詳細の情報整理
 
-- 状態：BACKLOG
+- 状態：READY
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2

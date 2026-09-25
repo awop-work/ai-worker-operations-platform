@@ -1,6 +1,6 @@
 # AWOP-09-19-C10: Task個別の概要を保存・表示する
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：4人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.2、[03](../../../requirements/03-request-contract.md)
@@ -26,9 +26,9 @@ Task Planで承認されたTask個別の目的文をTask作成時に保存し、
 
 ## 対象
 
-- [ ] Task PlanのTask個別 `goal` が確定した場合にだけ、Task作成時にその文を保存する。Plan全体のGoalを複数Taskへ複写しない
-- [ ] 既存Taskは不正確な説明を補完せず `null` とし、新しいTaskの概要を一覧・詳細APIへ返す
-- [ ] Project境界、TaskとPlanの対応、既存の作成・更新Version、空値を検証する
+- [x] Task PlanのTask個別 `goal` が確定した場合にだけ、Task作成時にその文を保存する。Plan全体のGoalを複数Taskへ複写しない
+- [x] 既存Taskは不正確な説明を補完せず `null` とし、新しいTaskの概要を一覧・詳細APIへ返す
+- [x] Project境界、TaskとPlanの対応、既存の作成・更新Version、空値を検証する
 
 ## 対象外
 
@@ -36,10 +36,10 @@ Task Planで承認されたTask個別の目的文をTask作成時に保存し、
 
 ## 受け入れ条件
 
-- [ ] 同じPlanの複数Taskに異なる個別目的がある場合、各Taskに正しい概要が表示契約として返る
-- [ ] 個別目的がないTaskと既存Taskは空値となり、Project外の値を参照しない
-- [ ] Migrationと作成・読取のDB Testを通す
+- [x] 同じPlanの複数Taskに異なる個別目的がある場合、各Taskに正しい概要が表示契約として返る
+- [x] 個別目的がないTaskと既存Taskは空値となり、Project外の値を参照しない
+- [x] Migrationと作成・読取のDB Testを通す
 
 ## 検証
 
-- [ ] Migration、DB Integration、Unit、Typecheck、Lint、`git diff --check`
+- [x] Migration、DB Integration、Unit、Typecheck、Lint、`git diff --check`
