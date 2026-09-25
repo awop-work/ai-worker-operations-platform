@@ -33,6 +33,8 @@
 
 AWOP-12-01〜03はPhase 0から準備する。機能完成後に04〜07を並行実行し、08でRelease Candidate単位の結果を固定する。
 
+AWOP-12-04は専用`awop_test`の対象Testが1 pass／0 fail／0 skipで後片付けも成功し、既存Barrier／Version／Event順序の受入Evidenceと照合して`DONE`。AWOP-12-06はLocal bare Remoteの5 Testと関連既存15 Test、実Git差分・Push前後のRemote更新・通知喪失・Integration Confirmationを確認して`DONE`。
+
 ## 領域外
 
 - 各機能のUnit Test
