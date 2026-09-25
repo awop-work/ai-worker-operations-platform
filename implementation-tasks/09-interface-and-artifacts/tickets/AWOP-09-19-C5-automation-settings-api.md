@@ -15,9 +15,17 @@ Project設定の自動Commit・自動Push・Draft PRを実際に切り替えら�
 ## Write Scope
 
 - `src/app/api/projects/[projectId]/settings/`
-- `src/control-server/persistence/project-settings-read-repository.ts` と新規設定更新Repository
-- `prisma/models/` と対応Migration（必要な範囲のみ）
-- 上記設定APIのTest
+- `src/control-server/persistence/project-settings-read-repository.ts`
+- `src/control-server/persistence/project-settings-update-repository.ts`
+- `src/control-server/persistence/project-repository.ts`（Project作成時の初期値のみ）
+- `src/auth/server-bootstrap.ts`（設定Routeの本番DIのみ）
+- `src/control-server/workflow/finalizer/`（設定値の読取配線のみ）
+- `prisma/schema.prisma`
+- `prisma/migrations/00000000000046_awop_09_19_c5_automation_settings/`
+- `tests/unit/awop-09-19-c5-automation-settings-api.test.ts`
+- `tests/unit/awop-04-09-d0-finalizer-commit-command.test.ts`（既定値から正本設定への期待値更新のみ）
+- `tests/unit/awop-04-10-d0-finalizer-push-pr-sequencing.test.ts`（既定値から正本設定への期待値更新のみ）
+- `tests/integration/awop-09-19-c5-automation-settings-api.test.ts`
 
 ## 対象
 

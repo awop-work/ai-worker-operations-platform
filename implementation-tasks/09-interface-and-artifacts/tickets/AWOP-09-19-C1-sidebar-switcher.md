@@ -1,6 +1,6 @@
 # AWOP-09-19-C1: サイドバーとProject切り替え
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1
@@ -24,9 +24,9 @@
 
 ## 対象
 
-- [ ] 添付Screenshotのような横方向の切れを解消し、参加Projectをすべて表示・選択できる
-- [ ] サイドメニューの「ワークスペース」、利用者名の前の「現在の利用者」を除く
-- [ ] 利用者メニューはProject切り替え以外の本人操作を後続C5で加えられる配置にする。存在しない設定やLogoutのダミー操作は置かない
+- [x] 添付Screenshotのような横方向の切れを解消し、参加Projectをすべて表示・選択できる
+- [x] サイドメニューの「ワークスペース」、利用者名の前の「現在の利用者」を除く
+- [x] 利用者メニューはProject切り替え以外の本人操作を後続C5で加えられる配置にする。存在しない設定やLogoutのダミー操作は置かない
 
 ## 対象外
 
@@ -35,11 +35,11 @@
 
 ## 受け入れ条件
 
-- [ ] 1440px／768px／390pxでProject切り替え一覧が画面内に収まり、長いProject名を読める
-- [ ] 複数Project切り替え、現在Project、Loading／Error／Retry、Escape／外側Click／Focusが維持される
-- [ ] サイドバーと利用者領域の指定文言だけが除かれ、他の操作を隠さない
+- [x] 1440px／768px／390pxでProject切り替え一覧が画面内に収まり、長いProject名を読める
+- [x] 複数Project切り替え、現在Project、Loading／Error／Retry、Escape／外側Click／Focusが維持される
+- [x] サイドバーと利用者領域の指定文言だけが除かれ、他の操作を隠さない
 
 ## 検証
 
-- [ ] 対象Render／Interaction Test、Typecheck、Lint、Build、`git diff --check`
-- [ ] CoordinatorのChromeで添付Screenshotの再現条件と3幅を確認
+- [x] 対象Render／Interaction Test、Typecheck、Lint、Build、`git diff --check`
+- [x] CoordinatorのChromeで添付Screenshotの再現条件と3幅を確認

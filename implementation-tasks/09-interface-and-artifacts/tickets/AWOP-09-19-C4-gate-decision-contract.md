@@ -1,6 +1,6 @@
 # AWOP-09-19-C4: 差し戻しと未割当への担当変更契約
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1、[07](../../../requirements/07-conflict-and-gates.md)
