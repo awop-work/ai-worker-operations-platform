@@ -75,7 +75,7 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 
 `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
-B-07 Revision 2で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先などの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
+B-07 Revision 3で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先、VPS OSなどの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
 
 #### B-03 承認済み決定
 
@@ -128,9 +128,9 @@ Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399a
 
 #### B-07 承認済み決定
 
-B-07 Revision 2は、運用担当が2026-09-24T17:25:00ZにB-04 Revision 2のBackup頻度・保持世代・暗号化境界を外部Backup条件へ同期し、外部Backup先をAmazon S3 Standard東京へ固定した。S3 Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を採用し、Security担当とProduct責任者が必須Reviewを完了した。VPSとDomainのRevision 1条件は変更しない。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+B-07 Revision 3は、運用担当が2026-09-26T07:44:00ZにVPS OSをUbuntu Server 24.04 LTSからUbuntu Server 26.04 LTSへ更新した。KAGOYA CLOUD VPSのInstance作成画面で26.04 LTSを選択でき、現行AWOPのNode.js 24.14.0、Next.js、Prisma、sharp、PostgreSQL 16、Caddyについて26.04 LTSとの互換性を確認し、阻害要因が見つからなかったことを変更根拠とする。Security担当とProduct責任者のReviewを完了し、Revision 2のVPS事業者、2 GB／4 GB構成、料金、国内Data配置、Domain、Amazon S3 Standard東京、Backup暗号化・保持条件は変更しない。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
 
-- VPS：KAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
+- VPS：KAGOYA CLOUD VPSのUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
 - VPSの再検証：`AWOP-10-08`のLoad・Soak・再起動・Backup容量試験で2 GBが不合格の場合、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GBでも不合格、または同一Instanceを安全に変更できない場合はB-07を`OPEN`へ戻して再決定する
 - Data配置：Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に国内配置、価格、構成を確認し、不一致なら契約しない
 - Domain：Production Domain `awop.app`はPorkbun LLCで1年登録する。購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認し、一つでも満たさなければ購入せずB-01とB-07を`OPEN`へ戻して再決定する。自動更新、Registrar Lock、2要素認証を有効にし、登録者Emailと支払方法を更新可能に保つ。更新価格と支払方法は更新日の60日前までに再確認し、RegistrarとAuthoritative DNSを固定結合せず、移管用Authorization Codeを取得できる契約を維持する
@@ -138,7 +138,7 @@ B-07 Revision 2は、運用担当が2026-09-24T17:25:00ZにB-04 Revision 2のBac
 - 運用と移行：契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使う。VPS移行は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認後だけ旧VPSを削除する。Domain移管は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行は暗号化済み5成功世代を新規S3 Bucketへ移し、Checksumと復元成功を確認した後だけ旧Bucketと旧契約を削除する
 - 実行境界：契約、Account作成、Domain購入・移管、VPS・S3・DNS・TLS Resource作成、支払情報登録、Credential発行、Data Upload、削除、外部設定変更は本Decisionで実行しない。各操作は後続Ticketで対象Resource、送信Data、費用、副作用を示し、別途明示承認を得る。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Summary、Log、Auditへ保存しない
 
-Decision Hash: `sha256:b9271eafa9482bad640807f5a014ef646f3b5ff98a2fe40c1b64d7b3b003889d`
+Decision Hash: `sha256:9c233cafc54b40a6e794a8ecca6451fe690b16b769ca1e19cba2b52b17264860`
 
 #### B-09 未決定
 

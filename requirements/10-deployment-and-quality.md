@@ -38,7 +38,7 @@ flowchart TB
 
 初期リリースでは状態を変更するWorkflow Controllerを一台だけActiveにする。
 
-初期構成はKAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとする。初期費用は無料、料金は日額28円、月額上限770円で、初期契約は日額・月額を使い、途中返金のない年額契約を使わない。
+初期構成はKAGOYA CLOUD VPSのUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとする。初期費用は無料、料金は日額28円、月額上限770円で、初期契約は日額・月額を使い、途中返金のない年額契約を使わない。
 
 Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に対象Instanceの国内配置、価格、構成を確認し、一つでも承認値と異なる場合は契約せず、B-07を`OPEN`へ戻して再決定する。
 

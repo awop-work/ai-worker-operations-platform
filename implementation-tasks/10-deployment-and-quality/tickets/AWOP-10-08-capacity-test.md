@@ -46,7 +46,7 @@
 
 ## 実装メモ
 
-容量不足をApplicationの複雑化で隠さず、B-04の固定QuotaとB-07で承認したVPS構成を分けて記録する。2 GBの初期構成はUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円であり、Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。まず実測値をEvidence化する。
+容量不足をApplicationの複雑化で隠さず、B-04の固定QuotaとB-07で承認したVPS構成を分けて記録する。2 GBの初期構成はUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円であり、Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。まず実測値をEvidence化する。
 
 Capacity試験ではAmazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、5成功世代保持も測定対象とするが、外部Resource、Account、Credential、Backup Dataの作成・Uploadは行わない。B-07の承認値と実際の契約・Resource操作は分離する。
 
