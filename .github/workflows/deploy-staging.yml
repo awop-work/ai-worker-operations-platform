@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
   build:
     if: ${{ github.event_name != 'pull_request' }}
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
@@ -99,35 +99,43 @@ jobs:
           printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
           chmod 600 "$known_hosts"
 
-      - name: Build Web
-        working-directory: sources/web
-        env:
-          GIT_SSH_COMMAND: >-
-            ssh -i "${{ runner.temp }}/awop-protocol"
-            -o IdentitiesOnly=yes
-            -o UserKnownHostsFile="${{ runner.temp }}/github-known-hosts"
-            -o StrictHostKeyChecking=yes
+      - name: Ensure Linux amd64 build runtime
+        shell: bash
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts=false --no-audit --no-fund
-          npm run build
-          rm -rf .next/cache .git
+          if ! docker info >/dev/null 2>&1; then
+            if [ "$(uname -s)" = "Darwin" ]; then
+              docker desktop start >/dev/null 2>&1 || true
+              for attempt in {1..45}; do
+                docker info >/dev/null 2>&1 && break
+                sleep 2
+              done
+            fi
+          fi
+          docker info >/dev/null
+          docker pull --platform linux/amd64 node:24.14.0-bookworm
 
-      - name: Build Control Plane
-        working-directory: sources/control-plane
-        env:
-          APP_BASE_URL: https://stg.awop.app
-          DATABASE_URL: postgresql://127.0.0.1:5432/awop_build?schema=public
-          GIT_SSH_COMMAND: >-
-            ssh -i "${{ runner.temp }}/awop-protocol"
-            -o IdentitiesOnly=yes
-            -o UserKnownHostsFile="${{ runner.temp }}/github-known-hosts"
-            -o StrictHostKeyChecking=yes
+      - name: Build Web for Linux amd64
+        shell: bash
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts=false --no-audit --no-fund
-          npm run build
-          rm -rf .next/cache .git
+          docker run --rm --platform linux/amd64             --volume "$GITHUB_WORKSPACE/sources/web:/workspace"             --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"             --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"             --workdir /workspace             --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'             node:24.14.0-bookworm             bash -lc '
+              set -euo pipefail
+              npm ci --ignore-scripts=false --no-audit --no-fund
+              npm run build
+              rm -rf .next/cache .git
+            '
+
+      - name: Build Control Plane for Linux amd64
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64             --volume "$GITHUB_WORKSPACE/sources/control-plane:/workspace"             --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"             --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"             --workdir /workspace             --env APP_BASE_URL=https://stg.awop.app             --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'             --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'             node:24.14.0-bookworm             bash -lc '
+              set -euo pipefail
+              npm ci --ignore-scripts=false --no-audit --no-fund
+              npm run build
+              rm -rf .next/cache .git
+            '
 
       - name: Remove Protocol SSH credential
         if: always()

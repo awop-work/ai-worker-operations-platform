@@ -1,6 +1,6 @@
 # AWOP Staging Deploy
 
-Staging Deployの入口はこのRepositoryに集約する。VPS自身はGitHubへ接続せず、GitHub ActionsのLinux BuildでWeb／Control PlaneのRelease artifactを作成し、既存self-hosted RunnerからKAGOYA VPSへ転送する。
+Staging Deployの入口はこのRepositoryに集約する。VPS自身はGitHubへ接続せず、既存self-hosted Runner上のDockerでLinux amd64 Buildを行い、Web／Control PlaneのRelease artifactを作成してKAGOYA VPSへ転送する。
 
 ## Release入力
 
@@ -25,9 +25,9 @@ npm run deploy:staging
 
 ## BuildとDeploy境界
 
-1. GitHub-hosted Linux Runnerで固定SHAのWeb／Control Planeをcheckoutする。
+1. self-hosted Runnerで固定SHAのWeb／Control Planeをcheckoutする。
 2. read-only Protocol Deploy Keyでprivate `@awop/protocol` dependencyを取得する。
-3. Node.js 24.14.0で`npm ci`とBuildを実行する。
+3. `node:24.14.0-bookworm`を`linux/amd64`で実行し、VPSと同じCPU／OS系統向けに`npm ci`とBuildを実行する。
 4. Linux用`node_modules`とBuild結果を含むtar artifact、checksum、Release manifestを作る。
 5. self-hosted RunnerがArtifactを取得し、専用SSH CredentialでKAGOYAへ転送する。
 6. Host側で設定・Secret・Runtimeを検査し、Prisma Migrationを適用する。
@@ -52,7 +52,7 @@ GitHub Environment `staging` のSecrets:
 - `AWOP_STAGING_SSH_PRIVATE_KEY`: Staging Deploy専用SSH private key
 - `AWOP_STAGING_KNOWN_HOSTS`: fingerprint確認済みのVPS SSH host keyをknown_hosts形式で記録した値
 
-Deploy jobは既存の`self-hosted` Runnerを使う。そのRunnerの送信元Global IPがKAGOYA Security GroupのTCP/22許可元に含まれている必要がある。
+Build／Deploy jobは既存の`self-hosted` Runnerを使う。Docker Desktopが起動可能であることと、そのRunnerの送信元Global IPがKAGOYA Security GroupのTCP/22許可元に含まれている必要がある。
 
 ## VPS側で必要な手動設定
 
