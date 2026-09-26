@@ -173,6 +173,14 @@ B-08承認前に時間値を変更せず、実測結果と複数Userの切断、
 
 Developer ID署名とnotarizationはRelease／配布時のGateであり、通常の開発やAWOP-05-08-C1の実装着手条件にはしない。実証可能なmacOS隔離方式またはHostが別途用意され、Worktree外のFile、合成したCredential、子・孫Processの継承を含む拒否Evidenceを確認できた時点で、採用可否を再評価する。
 
+## Coordinator承認済み再評価（2026-09-25）：Task専用macOS VMの検証
+
+利用者は[AWOP-05-11-C6-R8](../../implementation-tasks/05-local-runner/tickets/AWOP-05-11-C6-R8-virtual-machine-boundary-feasibility.md)の実機結果を確認し、Task専用macOS VM方式で[AWOP-05-11](../../implementation-tasks/05-local-runner/tickets/AWOP-05-11-production-task-transport.md)の残るGateを検証する方針を了承した。AWOP-05-11は[AWOP-12-05](../../implementation-tasks/12-acceptance-scenarios/tickets/AWOP-12-05-runner-faults.md)の実機試験に必要なRunner接続を整える前提である。VMの一般提供方式としての最終採用、RunnerのTask受領有効化、Releaseはこの段階で確定しない。
+
+試験用Guestに合成Worktree一つを共有しNetwork Deviceを置かない固定Taskでは、Task・子・孫のWorktree外Host Repositoryと合成Credential読取拒否、Host LAN／外部宛先遮断、停止、Guest終了、共有解除、cleanupを実測した。Host loopbackは個別宛先として`NOT_MEASURED`、`/dev/console` Marker経路は`RELEASE_BLOCKER`。CPU／Memoryは構成値のみで、File Descriptor、実行時間、許可先AI Provider通信、Host中断後のcleanup、System Credential store、対応OS／権限行列は未証明である。
+
+AWOP-05-11の受入には、試験用Runnerで実Task開始、Heartbeat、正常Resultと拒否系を安全に確認する方法が必要である。必要なVM Host Capabilityの接続範囲はこのGateから決め、AWOP-12-05の障害試験本体や汎用VM運用を前提として追加しない。未証明Gateを`AVAILABLE`や`ENABLED`へ昇格しない。一般提供のProduction採用を判断する場合は、Process／File／Credential／egress／Resourceの各GateとProviderの独立経路を対象環境で別途確認する。Production Runnerは`DISABLED`、Releaseは`RELEASE_BLOCKER`を維持する。
+
 ## 受入判定
 
 P1〜P4の結果は、合成Fixtureによる安全境界の成立範囲を示す。

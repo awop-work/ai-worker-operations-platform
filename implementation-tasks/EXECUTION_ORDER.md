@@ -212,6 +212,10 @@ W6のAWOP-02-07追補は、D0〜D3／R1／R2を`DONE`として扱う。R2のcurr
 
 Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答喪失を未登録と誤認し得る不備を[AWOP-05-10-R5](./05-local-runner/tickets/AWOP-05-10-R5-pr14-bootstrap-outcome-reconciliation.md)として修正した。SystemLaunchctlでも結果不明を`OUTCOME_UNKNOWN`として保持し、所有確認不能時は既存Serviceを変更せず、Attempt領域を保持して`NOT_CONFIRMED`／`UNKNOWN`とすることを専用10 Testで確認した。Runner PR #14 Head `fe992ba`のCI全成功とMerge状態`CLEAN`、親attempt-04のC0／C1・F1〜F11・R2〜R5再確認をEvidenceとして、R5と親AWOP-05-10を`DONE`へ受入済みである。
 
+## AWOP-05-11 一般Task Production Transport
+
+[AWOP-05-11](./05-local-runner/tickets/AWOP-05-11-production-task-transport.md)はAWOP-12-05の実macOS障害試験に必要な試験専用Transportを整えるTicketとして受入済み。C0 Protocol → C1 Control Plane／C2 Runner → C3 Artifact配線 → C4／C5固定Protocol依存 → C6実DB／TLS／署名済みRunner Gateの順に確認し、C6は対象ライブCase 1 pass／0 fail／0 skipでDONE。最新mainへのPR統合は[PR1](./05-local-runner/tickets/AWOP-05-11-PR1-protocol-main-integration.md)から進める。R11のResource実適用は別GateとしてIN_PROGRESS、通常RunnerはDISABLED、一般提供はRELEASE_BLOCKERのままとする。[AWOP-12-05](./12-acceptance-scenarios/tickets/AWOP-12-05-runner-faults.md)の切断・再接続は同Ticketで検証する。
+
 ## Project分離・Control Server負荷境界追補
 
 - `AWOP-13-20`：`DONE`。Canonical RepositoryのService-wide排他所属、有界Admission、安全系通信の予約容量、Project間公平Scheduling、AWOP-10-08でのProduction閾値決定Gateを仕様へ反映し、差分、受け入れ条件、局所Validationを確認済み。

@@ -12,7 +12,7 @@
 | 02 Project、認証、権限 | [02-project-access](./02-project-access/) | 60人日 |
 | 03 RequestとTask Contract | [03-request-contract](./03-request-contract/) | 45人日 |
 | 04 開発Workflow | [04-workflow](./04-workflow/) | 160人日 |
-| 05 Local Runner | [05-local-runner](./05-local-runner/) | 130人日 |
+| 05 Local Runner | [05-local-runner](./05-local-runner/) | 156人日 |
 | 06 Task受領とTask Group | [06-task-assignment](./06-task-assignment/) | 45人日 |
 | 07 競合、範囲変更、Human Gate | [07-conflict-and-gates](./07-conflict-and-gates/) | 125人日 |
 | 08 MapとRepository解析 | [08-maps](./08-maps/) | 80人日 |
@@ -21,7 +21,7 @@
 | 11 公開ベータ計画 | [11-release-plan](./11-release-plan/) | 25人日 |
 | 12 受け入れシナリオ | [12-acceptance-scenarios](./12-acceptance-scenarios/) | 25人日 |
 | 13 決定事項と設計開始条件 | [13-decisions](./13-decisions/) | 30人日 |
-| **合計** |  | **950人日** |
+| **合計** |  | **976人日** |
 
 ## 実行順
 
