@@ -3,6 +3,12 @@
   "environment": "staging",
   "publicBaseUrl": "https://stg.awop.app",
   "migrationCompatibility": "expand-compatible",
-  "web": {"repository":"awop-work/awop-web","branch":"develop"},
-  "controlPlane": {"repository":"awop-work/awop-control-plane","branch":"develop"}
+  "web": {
+    "repository": "awop-work/awop-web",
+    "branch": "develop"
+  },
+  "controlPlane": {
+    "repository": "awop-work/awop-control-plane",
+    "branch": "develop"
+  }
 }
