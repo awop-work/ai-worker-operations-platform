@@ -43,9 +43,16 @@ for user_name in awop-web awop-control-plane; do
   fi
 done
 
-required_files=(
-  /etc/awop/web.env
-  /etc/awop/control-plane.env
+if ! sudo -u awop-web test -r /etc/awop/web.env; then
+  echo "Missing or unreadable staging configuration: /etc/awop/web.env" >&2
+  exit 1
+fi
+if ! sudo -u awop-control-plane test -r /etc/awop/control-plane.env; then
+  echo "Missing or unreadable staging configuration: /etc/awop/control-plane.env" >&2
+  exit 1
+fi
+
+secret_files=(
   /etc/awop/secrets/database-url
   /etc/awop/secrets/application-session-hmac.json
   /etc/awop/secrets/oauth-state-hmac.json
@@ -53,14 +60,14 @@ required_files=(
   /etc/awop/secrets/confirmation-code-hmac.json
   /etc/awop/secrets/backup-encryption-key.json
 )
-for file in "${required_files[@]}"; do
-  if [[ ! -f "$file" ]]; then
-    echo "Missing required staging configuration: $file" >&2
+for file in "${secret_files[@]}"; do
+  if ! sudo -u awop-control-plane test -r "$file"; then
+    echo "Missing or unreadable staging secret: $file" >&2
     exit 1
   fi
 done
 
-if [[ "$(stat -c '%U:%G:%a' /etc/awop/secrets)" != "awop-control-plane:awop-control-plane:700" ]]; then
+if [[ "$(sudo stat -c '%U:%G:%a' /etc/awop/secrets)" != "awop-control-plane:awop-control-plane:700" ]]; then
   echo "/etc/awop/secrets ownership or mode is invalid." >&2
   exit 1
 fi
@@ -70,15 +77,15 @@ for file in /etc/awop/secrets/database-url \
   /etc/awop/secrets/runner-device-hmac.json \
   /etc/awop/secrets/confirmation-code-hmac.json \
   /etc/awop/secrets/backup-encryption-key.json; do
-  if [[ "$(stat -c '%U:%G:%a' "$file")" != "awop-control-plane:awop-control-plane:600" ]]; then
+  if [[ "$(sudo stat -c '%U:%G:%a' "$file")" != "awop-control-plane:awop-control-plane:600" ]]; then
     echo "Secret ownership or mode is invalid: $file" >&2
     exit 1
   fi
 done
 
-grep -Fxq 'APP_BASE_URL=https://stg.awop.app' /etc/awop/control-plane.env
-grep -Fxq 'AWOP_AUTH_HMAC_ENVIRONMENT=staging' /etc/awop/control-plane.env
-grep -Fxq 'CREDENTIALS_DIRECTORY=/etc/awop/secrets' /etc/awop/control-plane.env
+sudo -u awop-control-plane grep -Fxq 'APP_BASE_URL=https://stg.awop.app' /etc/awop/control-plane.env
+sudo -u awop-control-plane grep -Fxq 'AWOP_AUTH_HMAC_ENVIRONMENT=staging' /etc/awop/control-plane.env
+sudo -u awop-control-plane grep -Fxq 'CREDENTIALS_DIRECTORY=/etc/awop/secrets' /etc/awop/control-plane.env
 
 release_root="/opt/awop/releases/$release_id"
 web_release="$release_root/web"
@@ -107,7 +114,7 @@ fi
 
 for path in /opt/awop/web /opt/awop/control-plane; do
   if [[ -d "$path" && ! -L "$path" ]]; then
-    if find "$path" -mindepth 1 -print -quit | grep -q .; then
+    if sudo find "$path" -mindepth 1 -print -quit | grep -q .; then
       echo "Refusing to replace non-empty application directory: $path" >&2
       exit 1
     fi
@@ -135,7 +142,7 @@ NODE
 )"
 
 if [[ "$migration_compatibility" == "initial-clean-deploy" ]] &&
-  find /var/lib/awop/deployments -maxdepth 1 -name '*.json' -print -quit 2>/dev/null | grep -q .; then
+  sudo find /var/lib/awop/deployments -maxdepth 1 -name '*.json' -print -quit 2>/dev/null | grep -q .; then
   echo "initial-clean-deploy cannot be used after a recorded Staging release." >&2
   exit 1
 fi
