@@ -11,7 +11,9 @@
   "scripts": {
     "agents:build": "rm -rf dist/repository-agents && tsc -p tsconfig.agents.json",
     "agents": "npm run agents:build --silent && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
-    "check:agents": "npm run agents:build && node dist/repository-agents/scripts/agents/check-instruction-links.js"
+    "check:agents": "npm run agents:build && node dist/repository-agents/scripts/agents/check-instruction-links.js",
+    "check:deployment": "bash deployment/staging/validate-release.sh",
+    "deploy:staging": "bash deployment/staging/dispatch.sh"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
