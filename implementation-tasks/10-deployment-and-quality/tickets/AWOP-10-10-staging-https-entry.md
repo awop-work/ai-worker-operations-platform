@@ -19,7 +19,7 @@
 
 ## 目的
 
-承認済みのStaging環境で、B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 24.04 LTS、Caddy、TLS、Reverse Proxyの安全な入口を`https://stg.awop.app`で成立させる。
+承認済みのStaging環境で、B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 26.04 LTS、Caddy、TLS、Reverse Proxyの安全な入口を`https://stg.awop.app`で成立させる。
 
 ## Staging Host決定（2026-09-25）
 
@@ -32,7 +32,7 @@
 
 ## 対象
 
-- [ ] Ubuntu Server 24.04 LTS上にCaddyとReverse Proxyを設定する
+- [ ] Ubuntu Server 26.04 LTS上にCaddyとReverse Proxyを設定する
 - [ ] 承認済みの実環境または同等の実行環境でTLS設定とHTTPからHTTPSへのRedirectまたは拒否を検証する
 - [x] TLS更新手順と構成検査の記録形式を用意する（実環境での検証完了を意味しない）
 
@@ -69,4 +69,4 @@ Ubuntu Server上の実構築とCaddy実構文検査は、外部環境／CLI未�
 
 ## 実装メモ
 
-親チケットの一台VPS構成を直接表現し、Cluster用の抽象化や未承認の外部接続を追加しない。初期VPSはKAGOYA CLOUD VPSの2 vCPU、2 GB memory、NVMe SSD 200 GBとし、契約直前にUbuntu Server 24.04 LTS、価格、国内Data配置を再確認する。`awop.app`はPorkbun LLCの1年登録条件と購入直前の登録可能性・非Premium・価格Gateを確認する。B-07の承認は実際の契約やResource作成の許可を含まない。
+親チケットの一台VPS構成を直接表現し、Cluster用の抽象化や未承認の外部接続を追加しない。初期VPSはKAGOYA CLOUD VPSの2 vCPU、2 GB memory、NVMe SSD 200 GBとし、契約直前にUbuntu Server 26.04 LTS、価格、国内Data配置を再確認する。`awop.app`はPorkbun LLCの1年登録条件と購入直前の登録可能性・非Premium・価格Gateを確認する。B-07の承認は実際の契約やResource作成の許可を含まない。

@@ -107,7 +107,7 @@ Security担当と運用担当はReview・決定の役割であり、新しいPro
 | Cancel後のローカル整理 | Cancel済みTaskを持つRunnerの再接続後に、旧Executionのprocess group消滅とWorktree破棄対象化を確認し、直後1回、失敗時5秒間隔で3回の合計4 attemptを測定する | 整理中と上限後はRunner接続を維持して`PAUSED`、上限後は`CANCEL_CLEANUP_FAILED`とし、全段階完了後の手動再試行だけで`AVAILABLE`へ戻る。stale Resultと再開を拒否する | 5秒間隔、4 attempt、`PAUSED`、理由Code、手動再試行、または安全な画面表示が不成立なら`FAIL`。B-03の対象外であるRemote操作やWorktree自動削除を実行しない | Local Runner実装担当、運用担当、Product責任者 |
 | 復旧後のRollback | 復旧後に新しいExecutionで再開できる状態と、再開できない状態をSynthetic Fixtureで作り、Task・Lease・Artifact・Auditの状態を照合する | 再開条件が明示され、復旧前の外部操作を再実行せず、Rollback手順を実行して結果を記録できる | 再開条件不明、旧Process継続、Rollback不能、Audit欠落は`FAIL`または`BLOCKED_UNMEASURED` | 運用担当、Verifier、Evaluator |
 
-Backup先、契約先、配置地域、料金、外部接続はB-07 Revision 2の選択条件に従う。この表は外部Resourceを作成・選択・接続せず、B-07承認だけで契約、Credential発行、Data Uploadを実行しない。承認済みの試験環境がない場合はSynthetic Fixtureだけで仕様確認し、Release Backup成功とは扱わない。VPS外BackupはAmazon S3 Standard東京（`ap-northeast-1`）を使い、S3 Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を確認する。
+Backup先、契約先、配置地域、料金、外部接続はB-07 Revision 3の選択条件に従う。この表は外部Resourceを作成・選択・接続せず、B-07承認だけで契約、Credential発行、Data Uploadを実行しない。承認済みの試験環境がない場合はSynthetic Fixtureだけで仕様確認し、Release Backup成功とは扱わない。VPS外BackupはAmazon S3 Standard東京（`ap-northeast-1`）を使い、S3 Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を確認する。
 
 ### 5.2 復旧時の安全境界
 
@@ -118,7 +118,7 @@ Backup先、契約先、配置地域、料金、外部接続はB-07 Revision 2�
 
 ## 6. Data種別ごとの保存、保持、削除、暗号化
 
-Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管理、Backup世代はB-04 Revision 2で承認済みである。Backup先はB-07 Revision 2でAmazon S3 Standard東京（`ap-northeast-1`）とし、Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を外部Resource作成前に確認する。実際の契約、Resource作成、Credential発行、Data Uploadは別途明示承認を要する。以下は保存場所、削除の安全境界、外部操作の承認条件を分ける表である。
+Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管理、Backup世代はB-04 Revision 2で承認済みである。Backup先はB-07 Revision 3でAmazon S3 Standard東京（`ap-northeast-1`）とし、Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を外部Resource作成前に確認する。実際の契約、Resource作成、Credential発行、Data Uploadは別途明示承認を要する。以下は保存場所、削除の安全境界、外部操作の承認条件を分ける表である。
 
 | Data種別 | System of Recordと保存場所 | Backup対象 | 保持・削除条件 | 暗号化要否と未承認扱い | Owner・Gate |
 | --- | --- | --- | --- | --- | --- |
@@ -139,7 +139,7 @@ Artifact容量、添付本体の保持・削除猶予、暗号化方式・鍵管
 | --- | --- | --- | --- |
 | `RR-QUALITY` | AC-02、AC-08、AC-10、AC-17、AC-21、20.1の検証Snapshot、Verifier・Evaluator結果、関連Auditが同じRelease Candidateを指す | 一つでも未測定、Version不一致、重大障害、旧実行受理があればRelease不可 | Verifier、Evaluator、Product責任者 |
 | `RR-CAPACITY` | 承認済み容量Profileに対する同時利用、Runner、Scanner、Map、Artifact、APIの測定が完了し、全条件を満たす | Profileまたは閾値が未承認、測定なし、飽和、越境、重複副作用は`BLOCKED`。VPS構成へ合わせて条件を緩めない | 運用担当、Product責任者 |
-| `RR-RECOVERY` | RPO、RTO、Backup頻度、整合点、復元世代、旧実行拒否、DB・Artifact復元、RollbackのEvidenceが承認済み条件を満たし、B-07 Revision 2のAmazon S3 Standard東京（`ap-northeast-1`）、Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を満たす | B-08が未承認、RTOが未承認、B-07の構成・料金・Data配置または外部操作の個別承認が未確認、復旧試験未測定、照合前に再開可能ならRelease不可 | 運用担当、Security担当、Product責任者 |
+| `RR-RECOVERY` | RPO、RTO、Backup頻度、整合点、復元世代、旧実行拒否、DB・Artifact復元、RollbackのEvidenceが承認済み条件を満たし、B-07 Revision 3のAmazon S3 Standard東京（`ap-northeast-1`）、Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化を満たす | B-08が未承認、RTOが未承認、B-07の構成・料金・Data配置または外部操作の個別承認が未確認、復旧試験未測定、照合前に再開可能ならRelease不可 | 運用担当、Security担当、Product責任者 |
 | `RR-DATA-LIFECYCLE` | Request、Evidence、Audit、Runner metadata、Backupの保存場所、B-04承認済みのArtifact容量・保持・削除・暗号化・Key管理・Audit反映を対応付け、Backupは非公開・送信前暗号化・同一世代条件を満たす | B-04の承認値からの逸脱、測定不足、送信先不明、Secret境界不明、B-07承認値との不一致、個別承認なしの契約・Resource作成・Data Uploadなら本番保存とReleaseを開始しない | 運用担当、Security担当、Product責任者 |
 | `RR-RUNNER-DISTRIBUTION` | B-06承認済みの正式配布入口、Apple Silicon／macOS 26.x対応、Version付きZIP、Node.js 24 runtime同梱、checksum、Developer ID署名、Apple notarization成功、User scope lifecycle、LaunchAgent、Pairing、失敗時の安全停止を対応付ける | 未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗、User scope外の導入、証明書Private Keyの不適切な保存は公開・有効化不可。実署名、notarization、Upload、Keychain、LaunchAgent操作を明示承認なしに実行しない | 運用担当、Local Runner実装担当、Security担当、Product責任者 |
 | `RR-RUNNER-TIMING` | B-08の現行値または改訂値を明示し、Heartbeat、OFFLINE、Lease停止、正常停止、強制終了、再接続を実測する | B-08がOPEN、測定なし、旧Execution受理、別Runner移行、停止不能なら正式なEnd-to-End Gateを通さない | Local Runner実装担当、運用担当、Product責任者 |
@@ -197,7 +197,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 | B-04 | Artifact容量上限、Metadata・添付・Auditの保持、削除起点・猶予・監査、保存時暗号化、鍵管理、Backup頻度・成功世代・削除記録反映 | 承認済み値を`RR-DATA-LIFECYCLE`、`RR-CAPACITY`、`RR-RECOVERY`と影響Ticketへ適用する。Project合計1 GiB、添付25 MiB、構造化Artifact1 MiB、0〜60日保持・60〜90日猶予・90日目削除、添付AES-256-GCM、既存Application側Backup AES-256-GCM送信前暗号化、S3 SSE-S3、RPO最大12時間、12時間ごと、直近5成功世代、手動復元を測定する |
 | B-05 | 通常ProjectのGit自動化初期値、OFF時の手動経路、Commit→Push→Draft PRの順序、Snapshot照合・Operation ID・再送・Audit・安全停止 | 承認済み値を`AC-13`、`20.1`、`RR-QUALITY`と影響Ticketへ適用する。通常Projectは三操作OFF、Demo Projectは三操作ON、三設定は独立、OFFでも同じFinalizerを手動実行可能とし、自動／手動でSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する。前段完了後だけ後段を許可し、明示設定前の自動Git書込み、後段設定による前段迂回、Taskごとの追加Human Gateを認めない |
 | B-06 | Runner配布入口、対応環境、Version付きZIP、Node.js 24 runtime、checksum、署名・notarization、証明書Private Key、User scopeのinstall・手動更新・uninstall、LaunchAgent、Pairing、安全停止 | 承認済み値を`AC-17`、`20.1`、`RR-RUNNER-DISTRIBUTION`と影響Ticketへ適用する。Apple Silicon／macOS 26.x限定、Developer ID Application署名、各Versionのnotarization成功確認、運用担当のKeychain／Offline recovery copyだけでのPrivate Key管理、旧Version・旧state保持を含む安全停止を確認する。実署名、notarization送信、Upload、実Keychain／LaunchAgent操作は個別承認と対象・Data・副作用の確認後に行う |
-| B-07 | VPS、Domain、外部Backup先、契約先、配置地域、料金、移行・解約、外部Backupの作成先 | KAGOYA CLOUD VPS Ubuntu Server 24.04 LTSの2 GB初期構成、2 GB不合格時の4 GB再検証、Porkbun `awop.app`の購入直前Gate、Amazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、最新料金を測定・Reviewへ適用する。承認済み試験環境がなければ復旧仕様のSynthetic Testだけを行い、契約、Resource作成、Credential発行、Backup Data UploadなしにRelease Backup成功とは扱わない |
+| B-07 | VPS、Domain、外部Backup先、契約先、配置地域、料金、移行・解約、外部Backupの作成先 | KAGOYA CLOUD VPS Ubuntu Server 26.04 LTSの2 GB初期構成、2 GB不合格時の4 GB再検証、Porkbun `awop.app`の購入直前Gate、Amazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、最新料金を測定・Reviewへ適用する。承認済み試験環境がなければ復旧仕様のSynthetic Testだけを行い、契約、Resource作成、Credential発行、Backup Data UploadなしにRelease Backup成功とは扱わない |
 | B-08 | Heartbeat、OFFLINE、Lease更新不能、停止猶予、実測条件、安全余裕、AC-08の正式合否 | 要件記載の現行初期値を測定入口として記録するだけにし、改訂値を推測しない。実測・承認・正式E2E確認がそろうまで`RR-RUNNER-TIMING`を通過させない |
 
 承認されたB項目は、管理簿、要件、Ticket、Test、Runbook、決定表へ同じ変更で反映し、Decision Hashと承認Evidenceを確認してからGateを再評価する。承認履歴だけを更新して本表のGateを開けない。
