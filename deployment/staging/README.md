@@ -67,6 +67,7 @@ Deploy専用SSH public keyを`ubuntu`の`authorized_keys`へ登録し、`sudo -n
 - `/etc/awop/secrets/oauth-state-hmac.json`
 - `/etc/awop/secrets/runner-device-hmac.json`
 - `/etc/awop/secrets/confirmation-code-hmac.json`
+- `/etc/awop/secrets/backup-encryption-key.json`
 
 Secret directoryは`awop-control-plane:awop-control-plane 0700`、各Secretは同user/groupの`0600`を維持する。
 

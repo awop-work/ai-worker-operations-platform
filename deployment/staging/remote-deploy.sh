@@ -51,6 +51,7 @@ required_files=(
   /etc/awop/secrets/oauth-state-hmac.json
   /etc/awop/secrets/runner-device-hmac.json
   /etc/awop/secrets/confirmation-code-hmac.json
+  /etc/awop/secrets/backup-encryption-key.json
 )
 for file in "${required_files[@]}"; do
   if [[ ! -f "$file" ]]; then
@@ -67,7 +68,8 @@ for file in /etc/awop/secrets/database-url \
   /etc/awop/secrets/application-session-hmac.json \
   /etc/awop/secrets/oauth-state-hmac.json \
   /etc/awop/secrets/runner-device-hmac.json \
-  /etc/awop/secrets/confirmation-code-hmac.json; do
+  /etc/awop/secrets/confirmation-code-hmac.json \
+  /etc/awop/secrets/backup-encryption-key.json; do
   if [[ "$(stat -c '%U:%G:%a' "$file")" != "awop-control-plane:awop-control-plane:600" ]]; then
     echo "Secret ownership or mode is invalid: $file" >&2
     exit 1
@@ -121,18 +123,39 @@ sudo install -m 0644 \
   /etc/systemd/system/awop-control-plane.service
 sudo systemctl daemon-reload
 
-database_url="$(sudo cat /etc/awop/secrets/database-url)"
+migration_compatibility="$(node --input-type=module - "$incoming_directory/release-manifest.json" <<'NODE'
+import { readFileSync } from "node:fs";
+const [file] = process.argv.slice(2);
+const manifest = JSON.parse(readFileSync(file, "utf8"));
+if (!["initial-clean-deploy", "expand-compatible"].includes(manifest.migrationCompatibility)) {
+  throw new Error("Invalid migrationCompatibility in release manifest");
+}
+process.stdout.write(manifest.migrationCompatibility);
+NODE
+)"
+
+if [[ "$migration_compatibility" == "initial-clean-deploy" ]] &&
+  find /var/lib/awop/deployments -maxdepth 1 -name '*.json' -print -quit 2>/dev/null | grep -q .; then
+  echo "initial-clean-deploy cannot be used after a recorded Staging release." >&2
+  exit 1
+fi
 
 set +e
-sudo -u awop-control-plane env DATABASE_URL="$database_url" \
-  "$control_plane_release/node_modules/.bin/prisma" \
-  migrate status --schema="$control_plane_release/prisma/schema.prisma"
+sudo -u awop-control-plane sh -c '
+  set -eu
+  export DATABASE_URL="$(cat /etc/awop/secrets/database-url)"
+  exec "$1/node_modules/.bin/prisma" migrate status --schema="$1/prisma/schema.prisma"
+' sh "$control_plane_release"
 pre_status="$?"
 set -e
 echo "Pre-deploy Prisma migrate status exit code: $pre_status"
 
-sudo -u awop-control-plane env DATABASE_URL="$database_url" \
-  /usr/local/bin/npm --prefix "$control_plane_release" run db:migrate
+sudo -u awop-control-plane sh -c '
+  set -eu
+  export DATABASE_URL="$(cat /etc/awop/secrets/database-url)"
+  cd "$1"
+  exec /usr/local/bin/npm run db:migrate
+' sh "$control_plane_release"
 
 switch_link() {
   local link_path="$1"
@@ -158,9 +181,11 @@ curl --fail --silent --show-error \
   --retry 15 --retry-all-errors --retry-delay 2 \
   http://127.0.0.1:3000/ >/dev/null
 
-sudo -u awop-control-plane env DATABASE_URL="$database_url" \
-  "$control_plane_release/node_modules/.bin/prisma" \
-  migrate status --schema="$control_plane_release/prisma/schema.prisma"
+sudo -u awop-control-plane sh -c '
+  set -eu
+  export DATABASE_URL="$(cat /etc/awop/secrets/database-url)"
+  exec "$1/node_modules/.bin/prisma" migrate status --schema="$1/prisma/schema.prisma"
+' sh "$control_plane_release"
 
 curl --fail --silent --show-error \
   --retry 15 --retry-all-errors --retry-delay 2 \
@@ -173,7 +198,5 @@ sudo install -d -o root -g awop-control-plane -m 0750 /var/lib/awop/deployments
 sudo install -o root -g awop-control-plane -m 0640 \
   "$incoming_directory/release-manifest.json" \
   "/var/lib/awop/deployments/$release_id.json"
-
-unset database_url
 
 echo "Release $release_id passed migration, service, and public health checks."
