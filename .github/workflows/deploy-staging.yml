@@ -7,11 +7,15 @@ on:
       - 'package.json'
       - '.github/workflows/deploy-staging.yml'
   workflow_dispatch:
-  push:
-    branches:
-      - staging
-    paths:
-      - 'deployment/staging/release.json'
+    inputs:
+      source_repository:
+        description: Repository that triggered this deploy; empty for a manual deploy
+        required: false
+        type: string
+      source_sha:
+        description: Exact merged commit SHA for the triggering repository
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -26,15 +30,12 @@ jobs:
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-
       - name: Validate release contract
         run: bash deployment/staging/validate-release.sh
-
       - name: Check whitespace
         run: git diff --check
 
@@ -45,24 +46,54 @@ jobs:
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
-      - name: Read release inputs
+      - name: Resolve source refs
         id: release
         shell: bash
+        env:
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
           import { readFileSync } from "node:fs";
+
           const release = JSON.parse(
             readFileSync("deployment/staging/release.json", "utf8"),
           );
-          console.log(`web_sha=${release.web.commit}`);
-          console.log(`control_plane_sha=${release.controlPlane.commit}`);
+          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
+          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
+
+          if ((sourceRepository === "") !== (sourceSha === "")) {
+            throw new Error("source_repository and source_sha must be supplied together.");
+          }
+          if (
+            sourceRepository !== "" &&
+            !["awop-work/awop-web", "awop-work/awop-control-plane"].includes(
+              sourceRepository,
+            )
+          ) {
+            throw new Error("Unsupported staging source repository.");
+          }
+          if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
+            throw new Error("source_sha must be a full Git commit SHA.");
+          }
+
+          let webRef = release.web.branch;
+          let controlPlaneRef = release.controlPlane.branch;
+          if (sourceRepository === release.web.repository) {
+            webRef = sourceSha;
+          }
+          if (sourceRepository === release.controlPlane.repository) {
+            controlPlaneRef = sourceSha;
+          }
+
+          console.log(`web_ref=${webRef}`);
+          console.log(`control_plane_ref=${controlPlaneRef}`);
           console.log(`migration_compatibility=${release.migrationCompatibility}`);
           console.log(`public_base_url=${release.publicBaseUrl}`);
           NODE
@@ -71,7 +102,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: awop-work/awop-web
-          ref: ${{ steps.release.outputs.web_sha }}
+          ref: ${{ steps.release.outputs.web_ref }}
           token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: sources/web
@@ -80,10 +111,18 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: awop-work/awop-control-plane
-          ref: ${{ steps.release.outputs.control_plane_sha }}
+          ref: ${{ steps.release.outputs.control_plane_ref }}
           token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: sources/control-plane
+
+      - name: Record resolved source SHAs
+        id: resolved
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'web_sha=%s\n' "$(git -C sources/web rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'control_plane_sha=%s\n' "$(git -C sources/control-plane rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Configure read-only Protocol access
         shell: bash
@@ -119,7 +158,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm --platform linux/amd64             --volume "$GITHUB_WORKSPACE/sources/web:/workspace"             --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"             --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"             --workdir /workspace             --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'             node:24.14.0-bookworm             bash -lc '
+          docker run --rm --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE/sources/web:/workspace" \
+            --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro" \
+            --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro" \
+            --workdir /workspace \
+            --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes' \
+            node:24.14.0-bookworm \
+            bash -lc '
               set -euo pipefail
               npm ci --ignore-scripts=false --no-audit --no-fund
               npm run build
@@ -130,7 +176,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm --platform linux/amd64             --volume "$GITHUB_WORKSPACE/sources/control-plane:/workspace"             --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"             --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"             --workdir /workspace             --env APP_BASE_URL=https://stg.awop.app             --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'             --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'             node:24.14.0-bookworm             bash -lc '
+          docker run --rm --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE/sources/control-plane:/workspace" \
+            --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro" \
+            --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro" \
+            --workdir /workspace \
+            --env APP_BASE_URL=https://stg.awop.app \
+            --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public' \
+            --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes' \
+            node:24.14.0-bookworm \
+            bash -lc '
               set -euo pipefail
               npm ci --ignore-scripts=false --no-audit --no-fund
               npm run build
@@ -143,8 +198,8 @@ jobs:
 
       - name: Package Linux release
         env:
-          WEB_SHA: ${{ steps.release.outputs.web_sha }}
-          CONTROL_PLANE_SHA: ${{ steps.release.outputs.control_plane_sha }}
+          WEB_SHA: ${{ steps.resolved.outputs.web_sha }}
+          CONTROL_PLANE_SHA: ${{ steps.resolved.outputs.control_plane_sha }}
           MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
           PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
         run: |
@@ -168,9 +223,14 @@ jobs:
             releaseId,
             publicBaseUrl: process.env.PUBLIC_BASE_URL,
             migrationCompatibility: process.env.MIGRATION_COMPATIBILITY,
-            web: { repository: "awop-work/awop-web", commit: web },
+            web: {
+              repository: "awop-work/awop-web",
+              branch: "develop",
+              commit: web,
+            },
             controlPlane: {
               repository: "awop-work/awop-control-plane",
+              branch: "develop",
               commit: controlPlane,
             },
             workflowRunId: process.env.GITHUB_RUN_ID,

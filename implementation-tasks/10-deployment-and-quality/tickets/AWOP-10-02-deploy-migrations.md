@@ -40,9 +40,9 @@
 
 ### 2026-09-26 Staging Deploy実装
 
-Deployの入口は`ai-worker-operations-platform`へ集約する。`deployment/staging/release.json`でWeb／Control Planeのfull commit SHAとMigration互換判断を固定し、`npm run deploy:staging`または中央Repositoryの`Deploy Staging` Workflowから同じRelease入力を使う。
+Deployの入口は`ai-worker-operations-platform`へ集約する。StagingのSource of Truthは`awop-web:develop`と`awop-control-plane:develop`とし、各RepositoryでPRが`develop`へmergeされたときに中央の`Deploy Staging` Workflowをdispatchする。Trigger元はmergeされたexact SHA、もう一方はその時点の`develop`をcheckoutし、両方のfull SHAをRelease manifestへ固定する。手動時は中央Repositoryで`npm run deploy:staging`を実行し、両`develop` HEADを同じWorkflowで解決する。
 
-BuildはLinux GitHub Actions Runnerで実施し、private Protocol dependencyはread-only Deploy Keyで取得する。KAGOYA VPS自身はGitHubへ接続せず、self-hosted Runnerからchecksum付きRelease artifactだけをSSH転送する。Host側は設定・Secret検査、Migration、symlink切替、systemd restart、local/public Health、Migration再確認を順に実行し、全Gate成功後だけSanitized Release manifestを保存する。失敗時の自動Reset、Migration編集、自動Rollbackは行わない。
+Buildは既存self-hosted Runner上のLinux amd64 Dockerで実施し、private Protocol dependencyはread-only Deploy Keyで取得する。KAGOYA VPS自身はGitHubへ接続せず、self-hosted Runnerからchecksum付きRelease artifactだけをSSH転送する。Host側は設定・Secret検査、Migration、symlink切替、systemd restart、local/public Health、Migration再確認を順に実行し、全Gate成功後だけSanitized Release manifestを保存する。失敗時の自動Reset、Migration編集、自動Rollbackは行わない。
 
 ## 分割済み子チケット
 

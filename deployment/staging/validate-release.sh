@@ -24,8 +24,8 @@ if (release.environment !== "staging") {
 if (release.publicBaseUrl !== "https://stg.awop.app") {
   fail("deployment/staging/release.json publicBaseUrl must be https://stg.awop.app.");
 }
-if (!["initial-clean-deploy", "expand-compatible"].includes(release.migrationCompatibility)) {
-  fail("migrationCompatibility must be initial-clean-deploy or expand-compatible.");
+if (release.migrationCompatibility !== "expand-compatible") {
+  fail("Automatic develop deployment requires migrationCompatibility=expand-compatible.");
 }
 
 const expectedRepositories = new Map([
@@ -37,8 +37,11 @@ for (const [key, repository] of expectedRepositories) {
   if (entry?.repository !== repository) {
     fail(`${key}.repository must be ${repository}.`);
   }
-  if (!/^[0-9a-f]{40}$/u.test(entry?.commit ?? "")) {
-    fail(`${key}.commit must be a full 40-character Git commit SHA.`);
+  if (entry?.branch !== "develop") {
+    fail(`${key}.branch must be develop.`);
+  }
+  if ("commit" in (entry ?? {})) {
+    fail(`${key}.commit must not be stored in release.json; the workflow records the resolved SHA.`);
   }
 }
 NODE

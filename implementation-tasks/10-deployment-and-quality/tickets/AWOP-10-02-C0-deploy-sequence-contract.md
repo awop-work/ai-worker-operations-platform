@@ -56,12 +56,12 @@ Release記録には、少なくともRelease識別子、対象Commit、適用Mig
 
 ## 2026-09-26 実装
 
-- `deployment/staging/release.json`をRelease入力の正本とし、Web／Control Planeをfull commit SHAで固定する。
-- `.github/workflows/deploy-staging.yml`はPRではSecretなしのContract検査だけを行い、手動dispatchまたは`staging` branchのRelease更新時だけBuild／Deployする。
-- BuildはLinux上で行い、VPSへGitHub Credentialを配布しない。
+- `deployment/staging/release.json`はWeb／Control PlaneのSource of Truthをそれぞれ`develop`へ固定し、Deploy時にcheckoutしたfull commit SHAをRelease manifestへ記録する。
+- `.github/workflows/deploy-staging.yml`はPRではSecretなしのContract検査だけを行い、中央Repositoryからの手動dispatch、または`awop-web`／`awop-control-plane`でPRが`develop`へmergeされた通知からBuild／Deployする。
+- Buildはself-hosted Runner上の`linux/amd64` Dockerで行い、VPSへGitHub Credentialを配布しない。
 - Host Deployは既存Releaseを上書きせず`/opt/awop/releases/<release-id>`へ配置し、Migration成功後にsymlinkを切り替える。
 - local Web／Control Plane Health、公開HTTPS Health、Migration再確認の全成功後だけRelease成功記録を作る。
-- 通常Upgradeは`migrationCompatibility=expand-compatible`をRelease入力へ明示する。初回空環境だけ`initial-clean-deploy`を使う。
+- Staging自動Deployは`migrationCompatibility=expand-compatible`を固定し、非互換Migrationは`develop`への自動Deploy対象にせず通常Deployを停止する。
 
 ## 検証
 
