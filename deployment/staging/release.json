@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "environment": "staging",
+  "publicBaseUrl": "https://stg.awop.app",
+  "migrationCompatibility": "initial-clean-deploy",
+  "web": {
+    "repository": "awop-work/awop-web",
+    "commit": "05c02dea2d4c7b24de43201f66c58bfdaa9bccc6"
+  },
+  "controlPlane": {
+    "repository": "awop-work/awop-control-plane",
+    "commit": "d2e4cdfd56339354e7fbf4c017e98d38701b7607"
+  }
+}

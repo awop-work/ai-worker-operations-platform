@@ -1,0 +1,231 @@
+name: Deploy Staging
+
+on:
+  pull_request:
+    paths:
+      - 'deployment/staging/**'
+      - 'package.json'
+      - '.github/workflows/deploy-staging.yml'
+  workflow_dispatch:
+  push:
+    branches:
+      - staging
+    paths:
+      - 'deployment/staging/release.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: awop-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Validate release contract
+        run: bash deployment/staging/validate-release.sh
+
+      - name: Check whitespace
+        run: git diff --check
+
+  build:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Read release inputs
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from "node:fs";
+          const release = JSON.parse(
+            readFileSync("deployment/staging/release.json", "utf8"),
+          );
+          console.log(`web_sha=${release.web.commit}`);
+          console.log(`control_plane_sha=${release.controlPlane.commit}`);
+          console.log(`migration_compatibility=${release.migrationCompatibility}`);
+          console.log(`public_base_url=${release.publicBaseUrl}`);
+          NODE
+
+      - name: Check out Web
+        uses: actions/checkout@v4
+        with:
+          repository: awop-work/awop-web
+          ref: ${{ steps.release.outputs.web_sha }}
+          token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: sources/web
+
+      - name: Check out Control Plane
+        uses: actions/checkout@v4
+        with:
+          repository: awop-work/awop-control-plane
+          ref: ${{ steps.release.outputs.control_plane_sha }}
+          token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: sources/control-plane
+
+      - name: Configure read-only Protocol access
+        shell: bash
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
+          key="$RUNNER_TEMP/awop-protocol"
+          known_hosts="$RUNNER_TEMP/github-known-hosts"
+          printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          chmod 600 "$known_hosts"
+
+      - name: Build Web
+        working-directory: sources/web
+        env:
+          GIT_SSH_COMMAND: >-
+            ssh -i "${{ runner.temp }}/awop-protocol"
+            -o IdentitiesOnly=yes
+            -o UserKnownHostsFile="${{ runner.temp }}/github-known-hosts"
+            -o StrictHostKeyChecking=yes
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts=false --no-audit --no-fund
+          npm run build
+          rm -rf .next/cache .git
+
+      - name: Build Control Plane
+        working-directory: sources/control-plane
+        env:
+          APP_BASE_URL: https://stg.awop.app
+          DATABASE_URL: postgresql://127.0.0.1:5432/awop_build?schema=public
+          GIT_SSH_COMMAND: >-
+            ssh -i "${{ runner.temp }}/awop-protocol"
+            -o IdentitiesOnly=yes
+            -o UserKnownHostsFile="${{ runner.temp }}/github-known-hosts"
+            -o StrictHostKeyChecking=yes
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts=false --no-audit --no-fund
+          npm run build
+          rm -rf .next/cache .git
+
+      - name: Remove Protocol SSH credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+
+      - name: Package Linux release
+        env:
+          WEB_SHA: ${{ steps.release.outputs.web_sha }}
+          CONTROL_PLANE_SHA: ${{ steps.release.outputs.control_plane_sha }}
+          MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
+          PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/awop-release"
+          mkdir -p "$release"
+
+          tar -C sources/web -czf "$release/web.tar.gz" .
+          tar -C sources/control-plane -czf "$release/control-plane.tar.gz" .
+
+          RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
+          import { writeFileSync } from "node:fs";
+          import { join } from "node:path";
+
+          const web = process.env.WEB_SHA;
+          const controlPlane = process.env.CONTROL_PLANE_SHA;
+          const releaseId = `${web.slice(0, 12)}-${controlPlane.slice(0, 12)}`;
+          const manifest = {
+            schemaVersion: 1,
+            environment: "staging",
+            releaseId,
+            publicBaseUrl: process.env.PUBLIC_BASE_URL,
+            migrationCompatibility: process.env.MIGRATION_COMPATIBILITY,
+            web: { repository: "awop-work/awop-web", commit: web },
+            controlPlane: {
+              repository: "awop-work/awop-control-plane",
+              commit: controlPlane,
+            },
+            workflowRunId: process.env.GITHUB_RUN_ID,
+            workflowRunAttempt: process.env.GITHUB_RUN_ATTEMPT,
+          };
+          writeFileSync(
+            join(process.env.RELEASE_DIRECTORY, "release-manifest.json"),
+            JSON.stringify(manifest, null, 2) + "\n",
+          );
+          NODE
+
+          (
+            cd "$release"
+            sha256sum web.tar.gz control-plane.tar.gz release-manifest.json > SHA256SUMS
+          )
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: awop-staging-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/awop-release/web.tar.gz
+            ${{ runner.temp }}/awop-release/control-plane.tar.gz
+            ${{ runner.temp }}/awop-release/release-manifest.json
+            ${{ runner.temp }}/awop-release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  deploy:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: build
+    runs-on: self-hosted
+    environment: staging
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: awop-staging-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/awop-release
+
+      - name: Prepare Staging SSH credential
+        env:
+          AWOP_STAGING_SSH_PRIVATE_KEY: ${{ secrets.AWOP_STAGING_SSH_PRIVATE_KEY }}
+          AWOP_STAGING_KNOWN_HOSTS: ${{ secrets.AWOP_STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_STAGING_SSH_PRIVATE_KEY"
+          test -n "$AWOP_STAGING_KNOWN_HOSTS"
+          printf '%s\n' "$AWOP_STAGING_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/awop-staging-deploy-key"
+          printf '%s\n' "$AWOP_STAGING_KNOWN_HOSTS" > "$RUNNER_TEMP/awop-staging-known-hosts"
+          chmod 600 "$RUNNER_TEMP/awop-staging-deploy-key" "$RUNNER_TEMP/awop-staging-known-hosts"
+
+      - name: Deploy Staging release
+        env:
+          AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
+          AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
+          AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-known-hosts
+        run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release"
+
+      - name: Remove Staging SSH credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/awop-staging-deploy-key" "$RUNNER_TEMP/awop-staging-known-hosts"
