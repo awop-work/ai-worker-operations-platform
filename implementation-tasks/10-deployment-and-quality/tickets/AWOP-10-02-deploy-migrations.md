@@ -1,6 +1,6 @@
 # AWOP-10-02: 再現可能なDeployとMigration
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.2、[11](../../../requirements/11-release-plan.md) 19.5
@@ -13,9 +13,9 @@
 
 ## 対象
 
-- [ ] Build、設定検査、Migration、起動、Health Checkを順序化する
+- [x] Build、設定検査、Migration、起動、Health Checkを順序化する
 - [ ] Migration前後のApplication互換期間を記録する
-- [ ] Release Versionと適用Migrationを記録する
+- [x] Release Versionと適用Migrationを記録する
 
 ## 対象外
 
@@ -26,7 +26,7 @@
 
 - [ ] 空環境と一つ前のReleaseから同じ手順でDeployできる
 - [ ] 設定不足とMigration失敗時に公開を継続しない
-- [ ] SecretをRepositoryとBuild Logへ記録しない
+- [x] SecretをRepositoryとBuild Logへ記録しない
 
 ## 検証
 
@@ -38,11 +38,17 @@
 
 手動手順で再現性を保てる部分まで複雑なOrchestratorを導入しない。
 
+### 2026-09-26 Staging Deploy実装
+
+Deployの入口は`ai-worker-operations-platform`へ集約する。StagingのSource of Truthは`awop-web:develop`と`awop-control-plane:develop`とし、各RepositoryでPRが`develop`へmergeされたときに中央の`Deploy Staging` Workflowをdispatchする。Trigger元はmergeされたexact SHA、もう一方はその時点の`develop`をcheckoutし、両方のfull SHAをRelease manifestへ固定する。手動時は中央Repositoryで`npm run deploy:staging`を実行し、両`develop` HEADを同じWorkflowで解決する。
+
+Buildは既存self-hosted Runner上のLinux amd64 Dockerで実施し、private Protocol dependencyはread-only Deploy Keyで取得する。KAGOYA VPS自身はGitHubへ接続せず、self-hosted Runnerからchecksum付きRelease artifactだけをSSH転送する。Host側は設定・Secret検査、Migration、symlink切替、systemd restart、local/public Health、Migration再確認を順に実行し、全Gate成功後だけSanitized Release manifestを保存する。失敗時の自動Reset、Migration編集、自動Rollbackは行わない。
+
 ## 分割済み子チケット
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-10-02-C0](./AWOP-10-02-C0-deploy-sequence-contract.md) | 4 | 親の先行依存 | TODO |
+| [AWOP-10-02-C0](./AWOP-10-02-C0-deploy-sequence-contract.md) | 4 | 親の先行依存 | IN_PROGRESS |
 | [AWOP-10-02-C1](./AWOP-10-02-C1-migration-upgrade-failure-tests.md) | 4 | C0 | TODO |
 
 合計8人日。C0→C1の順で進める。

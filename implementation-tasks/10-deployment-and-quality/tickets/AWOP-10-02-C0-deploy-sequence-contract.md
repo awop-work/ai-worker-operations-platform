@@ -1,6 +1,6 @@
 # AWOP-10-02-C0: 再現可能Deploy順序Contract
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.2、[11](../../../requirements/11-release-plan.md) 19.5
@@ -43,16 +43,25 @@ Release記録には、少なくともRelease識別子、対象Commit、適用Mig
 
 ## 対象
 
-- [ ] Deploy手順を順序化する
-- [ ] Release Versionと適用Migrationを記録する
-- [ ] Application互換期間を記録する
-- [ ] SecretをRepository／Build Logへ残さない
+- [x] Deploy手順を順序化する
+- [x] Release Versionと適用Migrationを記録する
+- [x] Application互換期間を記録する
+- [x] SecretをRepository／Build Logへ残さない
 
 ## 受け入れ条件
 
 - [ ] 空環境と前Releaseから同じ手順でDeployできる
 - [ ] 設定不足時に公開継続しない
 - [ ] 汎用CI/CD Platformを追加しない
+
+## 2026-09-26 実装
+
+- `deployment/staging/release.json`はWeb／Control PlaneのSource of Truthをそれぞれ`develop`へ固定し、Deploy時にcheckoutしたfull commit SHAをRelease manifestへ記録する。
+- `.github/workflows/deploy-staging.yml`はPRではSecretなしのContract検査だけを行い、中央Repositoryからの手動dispatch、または`awop-web`／`awop-control-plane`でPRが`develop`へmergeされた通知からBuild／Deployする。
+- Buildはself-hosted Runner上の`linux/amd64` Dockerで行い、VPSへGitHub Credentialを配布しない。
+- Host Deployは既存Releaseを上書きせず`/opt/awop/releases/<release-id>`へ配置し、Migration成功後にsymlinkを切り替える。
+- local Web／Control Plane Health、公開HTTPS Health、Migration再確認の全成功後だけRelease成功記録を作る。
+- Staging自動Deployは`migrationCompatibility=expand-compatible`を固定し、非互換Migrationは`develop`への自動Deploy対象にせず通常Deployを停止する。
 
 ## 検証
 
