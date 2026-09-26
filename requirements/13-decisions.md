@@ -128,7 +128,7 @@ Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399a
 
 #### B-07 承認済み決定
 
-B-07 Revision 3は、運用担当が2026-09-26T07:44:00ZにVPS OSをUbuntu Server 26.04 LTSからUbuntu Server 26.04 LTSへ更新した。KAGOYA CLOUD VPSのInstance作成画面で26.04 LTSを選択でき、現行AWOPのNode.js 24.14.0、Next.js、Prisma、sharp、PostgreSQL 16、Caddyについて26.04 LTSとの互換性を確認し、阻害要因が見つからなかったことを変更根拠とする。Security担当とProduct責任者のReviewを完了し、Revision 2のVPS事業者、2 GB／4 GB構成、料金、国内Data配置、Domain、Amazon S3 Standard東京、Backup暗号化・保持条件は変更しない。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+B-07 Revision 3は、運用担当が2026-09-26T07:44:00ZにVPS OSをUbuntu Server 24.04 LTSからUbuntu Server 26.04 LTSへ更新した。KAGOYA CLOUD VPSのInstance作成画面で26.04 LTSを選択でき、現行AWOPのNode.js 24.14.0、Next.js、Prisma、sharp、PostgreSQL 16、Caddyについて26.04 LTSとの互換性を確認し、阻害要因が見つからなかったことを変更根拠とする。Security担当とProduct責任者のReviewを完了し、Revision 2のVPS事業者、2 GB／4 GB構成、料金、国内Data配置、Domain、Amazon S3 Standard東京、Backup暗号化・保持条件は変更しない。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
 
 - VPS：KAGOYA CLOUD VPSのUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
 - VPSの再検証：`AWOP-10-08`のLoad・Soak・再起動・Backup容量試験で2 GBが不合格の場合、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GBでも不合格、または同一Instanceを安全に変更できない場合はB-07を`OPEN`へ戻して再決定する
