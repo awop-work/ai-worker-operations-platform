@@ -2,7 +2,7 @@
 
 - 要件：[05 Local Runner](../../requirements/05-local-runner.md)
 - 実装計画：[IP-05 Local Runner](../../implementation-plan.md#ip-05-local-runner)
-- 標準工数：130人日
+- 標準工数：156人日
 
 ## チケット
 
@@ -18,7 +18,8 @@
 | AWOP-05-08 | [process group、egress、資源制限](./tickets/AWOP-05-08.md) | 20 | AWOP-05-01、AWOP-05-07 |
 | AWOP-05-09 | [Checkpoint、停止、再接続、照合](./tickets/AWOP-05-09.md) | 18 | AWOP-05-05、AWOP-05-06、AWOP-05-08 |
 | AWOP-05-10 | [配布、署名、実macOS試験](./tickets/AWOP-05-10.md) | 8 | AWOP-05-03、AWOP-05-04、AWOP-05-09 |
-| **合計** |  | **130** |  |
+| AWOP-05-11 | [一般Task用Production Runner Transport](./tickets/AWOP-05-11-production-task-transport.md) | 26 | AWOP-05-05、AWOP-05-06、AWOP-05-08-I1-R3／R5、AWOP-05-09、AWOP-07-12-R6、AWOP-09-01、AWOP-09-02 |
+| **合計** |  | **156** |  |
 
 ## 着手状況（2026-09-12）
 
@@ -37,6 +38,37 @@
 | [AWOP-05-10-R3](./tickets/AWOP-05-10-R3-pr11-stop-ci-gates.md) | DONE | `coordination/awop-05-10-fixture` | worker-2 |
 | [AWOP-05-10-R4](./tickets/AWOP-05-10-R4-pr14-current-main-ci-integration.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
 | [AWOP-05-10-R5](./tickets/AWOP-05-10-R5-pr14-bootstrap-outcome-reconciliation.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
+
+### AWOP-05-11 一般Task Production Transport（2026-09-22）
+
+| 子ID | チケット | Repository | 工数 | 依存 | 状態 |
+| --- | --- | --- | ---: | --- | --- |
+| AWOP-05-11-C0 | [一般Task HTTPS Pull Protocol](./tickets/AWOP-05-11-C0-task-transport-protocol.md) | `awop-protocol` | 3 | 既存Transport／Session／API契約 | DONE |
+| AWOP-05-11-C1 | [Control Plane一般Task配送API](./tickets/AWOP-05-11-C1-control-plane-task-transport.md) | `awop-control-plane` | 5 | C0 | DONE |
+| AWOP-05-11-C2 | [Runner Production Task Host](./tickets/AWOP-05-11-C2-runner-production-task-host.md) | `awop-runner` | 5 | C0。C1とは固定Protocol後に並行可能 | DONE |
+| AWOP-05-11-C3 | [Control Plane Artifact本番起動配線](./tickets/AWOP-05-11-C3-control-plane-artifact-production-wiring.md) | `awop-control-plane` | 3 | C1、AWOP-09-08-C0 | DONE |
+| AWOP-05-11-C3-R1 | [Artifact配線後のNext.js Production Build解決](./tickets/AWOP-05-11-C3-R1-next-production-build-resolution.md) | `awop-control-plane` | 1 | C3、C4固定Package導入済み | DONE |
+| AWOP-05-11-C4 | [Control PlaneのProtocol C0固定依存](./tickets/AWOP-05-11-C4-control-plane-protocol-pin.md) | `awop-control-plane` | 1 | C0／C1／C3、C0 Remote到達 | DONE |
+| AWOP-05-11-C5 | [RunnerのProtocol C0固定依存](./tickets/AWOP-05-11-C5-runner-protocol-pin.md) | `awop-runner` | 1 | C0／C2、C0 Remote到達 | DONE |
+| AWOP-05-11-C6 | [実DB・HTTPS・Installed Runner統合Gate](./tickets/AWOP-05-11-C6-live-three-repository-gate.md) | `awop-control-plane` | 5 | C0〜C5、R10／R12の試験専用実VM接続 | DONE |
+| AWOP-05-11-C6-R1 | [Next.js本番RouteのRuntime Owner共有](./tickets/AWOP-05-11-C6-R1-production-owner-route-bridge.md) | `awop-control-plane` | 2 | C1／C3／C3-R1／C4、C6の実Route失敗 | DONE |
+| AWOP-05-11-C6-R2 | [配布RunnerのData Protection Keychain identity](./tickets/AWOP-05-11-C6-R2-runner-keychain-distribution-identity.md) | `awop-runner` | 3 | D1-R6／D3／F5／C5、C6の実Keychain失敗 | DONE |
+| AWOP-05-11-C6-R3 | [配布Runnerのservice起動失敗修正](./tickets/AWOP-05-11-C6-R3-runner-installed-service-bootstrap.md) | `awop-runner` | 3 | C2／C5、C6-R2固定配布物、C6の起動失敗 | DONE |
+| AWOP-05-11-C6-R4 | [Production Result RouteのHTTP 503切り分けと修正](./tickets/AWOP-05-11-C6-R4-production-result-route.md) | `awop-control-plane` | 2 | C1／C3／C4、R1とR3の固定Snapshot、C6のResult HTTP 503 | DONE |
+| AWOP-05-11-C6-R5 | [Installed RunnerのTask／Remote Cancel Session競合修正](./tickets/AWOP-05-11-C6-R5-runner-shared-session-lifecycle.md) | `awop-runner` | 3 | C2／C5／C6-R3、C6 attempt-27の旧Session Result | DONE |
+| AWOP-05-11-C6-R6 | [Installed RunnerのTask effect例外修正](./tickets/AWOP-05-11-C6-R6-runner-task-effect-exception.md) | `awop-runner` | 3 | C6 attempt-36でFixture原因と確定、Runner修正不要 | CANCELED |
+| AWOP-05-11-C6-R7 | [macOS Task OS境界の実行可能性検証](./tickets/AWOP-05-11-C6-R7-macos-task-boundary-feasibility.md) | `awop-runner` | 5 | I1-R2／F9／C2／C5、C6 attempt-36 | DONE |
+| AWOP-05-11-C6-R8 | [Task専用macOS VM境界の実行可能性検証](./tickets/AWOP-05-11-C6-R8-virtual-machine-boundary-feasibility.md) | `awop-runner` | 5 | C6-R7／C2／C5、C6 attempt-36 | DONE |
+| AWOP-05-11-C6-R9 | [試験用VMのTask制御・結果境界](./tickets/AWOP-05-11-C6-R9-vm-guest-task-control.md) | `awop-runner` | 5 | C6-R8、C6のOS境界不足 | DONE |
+| AWOP-05-11-C6-R10 | [VM Task境界のRunner接続](./tickets/AWOP-05-11-C6-R10-vm-production-boundary-bridge.md) | `awop-runner` | 5 | C6-R9の認証済みVM制御・結果 | DONE |
+| AWOP-05-11-C6-R11 | [VM Task Resource実適用の実機Evidence](./tickets/AWOP-05-11-C6-R11-vm-resource-boundary-evidence.md) | `awop-runner` | 4 | C6-R9のResource未測定。一般受領解除のRelease Gate | DONE |
+| AWOP-05-11-C6-R12 | [Installed Runnerの試験専用VM接続](./tickets/AWOP-05-11-C6-R12-installed-service-test-vm-bridge.md) | `awop-runner` | 2 | C6-R10の認証済みRunner接続、C6のinstalled service Gate | DONE |
+| AWOP-05-11-C6-R13 | [Installed Runner Serviceの停止待ち循環修正](./tickets/AWOP-05-11-C6-R13-installed-service-graceful-stop.md) | `awop-runner` | 1 | C2／C5／R5／R12、C6のService停止失敗 | DONE |
+| AWOP-05-11-PR1 | [Protocol の最新 main への統合](./tickets/AWOP-05-11-PR1-protocol-main-integration.md) | `awop-protocol` | 1 | C0、最新 main | DONE |
+| AWOP-05-11-PR2 | [Control Plane の最新 main への統合](./tickets/AWOP-05-11-PR2-control-plane-main-integration.md) | `awop-control-plane` | 3 | C1／C3／C6、最新 main | DONE |
+| AWOP-05-11-PR3 | [Runner の最新 main への統合](./tickets/AWOP-05-11-PR3-runner-main-integration.md) | `awop-runner` | 4 | C2／C5／C6、最新 main | DONE |
+
+初期方式は既存Remote Cancelと同じHTTPS pullとし、WSS、custom server、新Queueを追加しない。親とC0〜C6、必要な修正Ticketは受入済み。C6の試験専用実DB／TLS／署名済みRunner Gateは成功した。R11は4 Resourceの実Guest適用と後片付けを確認してDONE。通常の製品Runnerは`DISABLED`、一般提供はRelease Blockerを維持する。AWOP-12-05の切断・再接続試験はそのTicketで確認する。最新 main へのPR統合はPR1から進める。
 
 ### AWOP-05-10-C1 前提整備
 
