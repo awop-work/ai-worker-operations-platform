@@ -27,7 +27,7 @@
 - 実Stagingでは`STAGING_DOMAIN=stg.awop.app`を使用する。
 - HTTPは拒否ではなく、同一HostのHTTPSへ`308` Redirectする方針を正式採用する。
 - CaddyのAutomatic HTTPSで`stg.awop.app`のTLSを取得・更新する。
-- 実Stagingの外部Application AccessはIP allowlistとBasic認証の両方を通過した利用者だけに許可する。VPS loopbackからのDeploy Health CheckはBasic認証CredentialをCIへ渡さずにCaddy/TLS/Reverse Proxyを確認するための内部経路として分離する。
+- 実Stagingの外部Browser/UI AccessはIP allowlistとBasic認証の両方を通過した利用者だけに許可する。Runner APIは同じIP allowlistを必須とし、Runner自身のBearer Credentialと競合するためProxy Basic認証を重ねない。VPS loopbackからのDeploy Health CheckはBasic認証CredentialをCIへ渡さずにCaddy/TLS/Reverse Proxyを確認するための内部経路として分離する。
 - `staging.invalid`は外部接続を行わないローカル構文検査専用に残す。
 - この決定自体はDNS Record作成、Domain購入、証明書取得、外部接続の許可を意味しない。
 
@@ -46,7 +46,7 @@
 ## 受け入れ条件
 
 - [ ] 承認済みのStagingでHTTPS以外のApplication Accessを安全にRedirectまたは拒否できる
-- [ ] 承認済みのStagingで外部Application AccessがIP allowlistかつBasic認証で保護され、許可外IPはApplicationへ到達しない
+- [ ] 承認済みのStagingで外部Browser/UI AccessがIP allowlistかつBasic認証で保護され、Runner APIは同じIP allowlistとRunner Credentialで保護され、許可外IPはApplicationへ到達しない
 - [ ] 承認済みのStagingでTLS設定と更新手順を実装担当以外が確認できる
 - [ ] 外部Resource作成前に、B-07の構成・価格・Data配置・Domain条件と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
 
