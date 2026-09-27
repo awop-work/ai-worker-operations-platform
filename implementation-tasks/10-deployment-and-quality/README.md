@@ -78,9 +78,9 @@
 | AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | DONE |
 | AWOP-10-07 | [AWOP-10-07-C0](./tickets/AWOP-10-07-C0-safe-metrics-labels.md) | 4 | 親の先行依存 | DONE |
 | AWOP-10-07 | [AWOP-10-07-C1](./tickets/AWOP-10-07-C1-alert-runbook-thresholds.md) | 3 | C0 | DONE |
-| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | IN_PROGRESS |
+| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | DONE |
 
-W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10-R1](./tickets/AWOP-10-10-R1-local-auth-startup-gate.md)で解消し、`DONE`。Web→Control Planeの実疎通、W25開始Gate、外部StagingのHTTPS入口は[AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md)で確認して`DONE`。Stagingサービス全体は後続のAWOP-10-11と親AWOP-10-01で受け入れる。
+W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10-R1](./tickets/AWOP-10-10-R1-local-auth-startup-gate.md)で解消し、`DONE`。Web→Control Planeの実疎通、W25開始Gate、外部StagingのHTTPS入口は[AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md)で確認して`DONE`。実StagingのDB接続、Artifact I/O、非公開境界、通常再起動を[AWOP-10-11](./tickets/AWOP-10-11-staging-services.md)で確認し、親AWOP-10-01まで受け入れた。
 
 ## 継続的Repository衛生
 
