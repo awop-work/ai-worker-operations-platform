@@ -92,6 +92,12 @@ Migration、起動、Healthの失敗時にReset、Migration編集、自動Rollba
 
 Release manifestには対象component、Repository、branch、full commit SHA、Workflow Runを記録する。
 
+## CI cleanup
+
+self-hosted RunnerへCIの実行状態を残さないため、各componentのBuild／Package／Verify用Docker containerにはRun固有名を付け、Job終了時に`if: always()`でそのRunが作成したcontainerだけを`docker rm -f`する。通常終了時は各`docker run --rm`でも削除し、失敗・cancel時の明示cleanupを追加で行う。
+
+同時にProtocol一時Credential、Release build／artifact、Deploy download／展開directoryを削除する。共有Runner上の他Projectへ影響する`docker container prune`や`docker system prune`は実行しない。Node Linux imageは次回Buildのcacheとして保持する。
+
 ## GitHub側で必要な手動設定
 
 ### ai-worker-operations-platform
