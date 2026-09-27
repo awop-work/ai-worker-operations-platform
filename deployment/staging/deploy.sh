@@ -12,34 +12,38 @@ ssh_user="${AWOP_STAGING_SSH_USER:-ubuntu}"
 ssh_port="${AWOP_STAGING_SSH_PORT:-22}"
 manifest="$artifact_directory/release-manifest.json"
 
-for file in "$manifest" "$artifact_directory/web.tar.gz" "$artifact_directory/control-plane.tar.gz" "$artifact_directory/SHA256SUMS"; do
+for file in "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" "$artifact_directory/SHA256SUMS"; do
   if [[ ! -f "$file" ]]; then
     echo "Missing release artifact: $file" >&2
     exit 1
   fi
 done
 
-release_id="$(node --input-type=module - "$manifest" <<'NODE'
+readarray -t release_values < <(node --input-type=module - "$manifest" <<'NODE'
 import { readFileSync } from "node:fs";
 const [file] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(file, "utf8"));
-if (!/^[0-9a-f]{12}-[0-9a-f]{12}$/u.test(manifest.releaseId ?? "")) {
-  throw new Error("Invalid releaseId in release-manifest.json");
+if (manifest.schemaVersion !== 2) {
+  throw new Error("Invalid release manifest schemaVersion");
 }
-process.stdout.write(manifest.releaseId);
-NODE
-)"
-
-base_url="$(node --input-type=module - "$manifest" <<'NODE'
-import { readFileSync } from "node:fs";
-const [file] = process.argv.slice(2);
-const manifest = JSON.parse(readFileSync(file, "utf8"));
+if (manifest.target !== "web" && manifest.target !== "control-plane") {
+  throw new Error("Invalid release target");
+}
+if (!new RegExp(`^${manifest.target}-[0-9a-f]{12}$`, "u").test(manifest.releaseId ?? "")) {
+  throw new Error("Invalid releaseId");
+}
 if (manifest.publicBaseUrl !== "https://stg.awop.app") {
   throw new Error("Unexpected staging publicBaseUrl");
 }
-process.stdout.write(manifest.publicBaseUrl);
+console.log(manifest.target);
+console.log(manifest.releaseId);
+console.log(manifest.publicBaseUrl);
 NODE
-)"
+)
+
+target="${release_values[0]}"
+release_id="${release_values[1]}"
+base_url="${release_values[2]}"
 
 remote_directory="/tmp/awop-deploy-${release_id}-${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
 ssh_target="$ssh_user@$AWOP_STAGING_HOST"
@@ -61,8 +65,8 @@ scp -P "$ssh_port" \
   -o StrictHostKeyChecking=yes \
   -o BatchMode=yes \
   "$manifest" \
-  "$artifact_directory/web.tar.gz" \
-  "$artifact_directory/control-plane.tar.gz" \
+  "$artifact_directory/application.tar.gz" \
+  "$artifact_directory/service.unit" \
   "$artifact_directory/SHA256SUMS" \
   "$ssh_target:$remote_directory/"
 
@@ -75,4 +79,4 @@ ssh "${ssh_options[@]}" "$ssh_target" \
   "bash -s -- '$remote_directory' '$release_id' '$base_url'" \
   < "$repository_root/deployment/staging/remote-deploy.sh"
 
-echo "Staging release $release_id deployed successfully."
+echo "Staging $target release $release_id deployed successfully."
