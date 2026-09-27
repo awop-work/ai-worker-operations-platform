@@ -207,8 +207,28 @@ jobs:
           release="$RUNNER_TEMP/awop-release"
           mkdir -p "$release"
 
-          tar -C sources/web -czf "$release/web.tar.gz" .
-          tar -C sources/control-plane -czf "$release/control-plane.tar.gz" .
+          docker run --rm --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE/sources/web:/source:ro" \
+            --volume "$release:/release" \
+            --workdir /source \
+            node:24.14.0-bookworm \
+            bash -lc 'tar --exclude=".DS_Store" --exclude="._*" -czf /release/web.tar.gz .'
+
+          docker run --rm --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE/sources/control-plane:/source:ro" \
+            --volume "$release:/release" \
+            --workdir /source \
+            node:24.14.0-bookworm \
+            bash -lc 'tar --exclude=".DS_Store" --exclude="._*" -czf /release/control-plane.tar.gz .'
+
+          if tar -tzf "$release/web.tar.gz" | grep -Eq '(^|/)\._'; then
+            echo "Web release contains macOS AppleDouble metadata." >&2
+            exit 1
+          fi
+          if tar -tzf "$release/control-plane.tar.gz" | grep -Eq '(^|/)\._'; then
+            echo "Control Plane release contains macOS AppleDouble metadata." >&2
+            exit 1
+          fi
 
           RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
           import { writeFileSync } from "node:fs";
