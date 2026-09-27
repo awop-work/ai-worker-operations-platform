@@ -318,6 +318,35 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-19-C27 | [初期解析のControl Plane本番配送](./tickets/AWOP-09-19-C27-initial-analysis-control-delivery.md) | 4 | C23、C25、C26、C24 | DONE |
 | AWOP-09-19-C28 | [Control Plane標準Build Gateの復旧](./tickets/AWOP-09-19-C28-control-plane-build-gate.md) | 1 | C27 | DONE |
 
+### AWOP-09-20 未統合PRのmain競合解消
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-20 | [PR競合解消](./tickets/AWOP-09-20-pr-integration-conflicts.md) | 8（子Ticket合計） | AWOP-09-19 | BACKLOG |
+| AWOP-09-20-C0 | [仕様PR #193](./tickets/AWOP-09-20-C0-spec-pr193-conflict.md) | 1 | AWOP-09-19 | BACKLOG |
+| AWOP-09-20-C1 | [Control Plane PR #102](./tickets/AWOP-09-20-C1-control-pr102-conflict.md) | 4 | AWOP-09-19 | BACKLOG |
+| AWOP-09-20-C2 | [Runner PR #38](./tickets/AWOP-09-20-C2-runner-pr38-conflict.md) | 3 | AWOP-09-19 | BACKLOG |
+
+### AWOP-09-21 更新済み要件の実装
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-21 | [要件反映](./tickets/AWOP-09-21-requirement-alignment.md) | 50（子Ticket合計） | AWOP-09-19、09-20該当子 | BACKLOG |
++| AWOP-09-21-C0 | [共通Runner会話契約](./tickets/AWOP-09-21-C0-runner-conversation-contract.md) | 3 | AWOP-09-19 | BACKLOG |
+| AWOP-09-21-C1 | [固定Role・追加Role認可](./tickets/AWOP-09-21-C1-fixed-role-auth.md) | 4 | 09-20-C1 | BACKLOG |
+| AWOP-09-21-C2 | [Request・初期計画の接続](./tickets/AWOP-09-21-C2-request-plan-control.md) | 5 | C0、C1 | BACKLOG |
+| AWOP-09-21-C3 | [Runner会話と計画見直し](./tickets/AWOP-09-21-C3-runner-conversation.md) | 5 | C0、C2 | BACKLOG |
+| AWOP-09-21-C4 | [Web Chatと追加Role操作](./tickets/AWOP-09-21-C4-web-request-plan.md) | 4 | C1〜C3 | BACKLOG |
+| AWOP-09-21-C5 | [仕様競合・Human Gate判定](./tickets/AWOP-09-21-C5-conflict-gate-control.md) | 4 | C1、C13 | BACKLOG |
+| AWOP-09-21-C6 | [競合判断画面](./tickets/AWOP-09-21-C6-conflict-gate-web.md) | 3 | C5 | BACKLOG |
+| AWOP-09-21-C7 | [Runner手動Integration照合](./tickets/AWOP-09-21-C7-runner-manual-integration.md) | 4 | 09-20-C2 | BACKLOG |
+| AWOP-09-21-C8 | [手動Integration Evidence](./tickets/AWOP-09-21-C8-control-manual-integration.md) | 3 | C7 | BACKLOG |
+| AWOP-09-21-C9 | [手動Integration入力画面](./tickets/AWOP-09-21-C9-web-manual-integration.md) | 2 | C8 | BACKLOG |
+| AWOP-09-21-C10 | [Provider許可要件変更](./tickets/AWOP-09-21-C10-control-provider-policy.md) | 3 | C1 | BACKLOG |
+| AWOP-09-21-C11 | [Claude Code実接続](./tickets/AWOP-09-21-C11-runner-claude-code.md) | 5 | C3、C10 | BACKLOG |
+| AWOP-09-21-C12 | [AI許可UI整理](./tickets/AWOP-09-21-C12-web-cli-settings.md) | 2 | C10、C11 | BACKLOG |
+| AWOP-09-21-C13 | [Supervisor仕様意図判定](./tickets/AWOP-09-21-C13-runner-spec-intent.md) | 3 | C0、C3 | BACKLOG |
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則
