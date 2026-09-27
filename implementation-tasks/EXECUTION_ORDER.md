@@ -57,14 +57,18 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - `AWOP-01-06-PROP`：Browser入口のCorrelation用`requestId`をDomain Request IDと分けて内部引継ぎし、RunnerとControl Planeは既存Transport／Session／正式状態で検証済みの4 IDを安全な追跡情報へ投影する。両側のtest-only Integrationで同じ合成4 IDの対応と機密値の除外を確認して`DONE`。Production HTTPS／WSS Adapterの接続証拠ではない。
 
+### 進捗更新（2026-09-27）
+
+- `AWOP-10-10`：子Ticket`DONE`（親`AWOP-10-01`は`BACKLOG`）。W25ローカル開始Gate、公開経路のHTTP 308・TLS、実Caddy・Web／Control Plane応答、VPS作成・Domain取得と個別承認記録の対応付けを確認して受け入れた。次は`AWOP-10-11`のStagingサービス全体確認。
+
 ## 実行計画
 
 2026-09-21時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
 
 ### 先に処理する受入待ち
 
-1. `AWOP-10-10`：ローカル準備の成果は保持する。W25ローカルStaging Gate、実Caddy／HTTP・HTTPS検証、個別承認が揃うまで`IN_PROGRESS`で維持する。外部Gate待ちの間は他Ticketを止めない。
-2. `AWOP-10-01`：`AWOP-10-10`と`AWOP-10-11`、Staging全体受入、外部Resourceの個別承認が揃った後に親を受入する。
+1. `AWOP-10-10`：W25ローカル開始GateとStaging HTTPS入口を照合して`DONE`。後続の`AWOP-10-11`へ依存を引き渡す。
+2. `AWOP-10-01`：`AWOP-10-11`の完了とStaging全体の受入を確認して親を受け入れる。
 
 ### 2列の実装順
 
@@ -75,7 +79,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | ~~`AWOP-09-05-C0-I1 → AWOP-09-05-C0 → AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05-R1 → AWOP-09-05`~~ → ~~`AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11 → AWOP-09-11-R1`~~ → `AWOP-12-04`、`AWOP-12-06` |
-| W26〜W32 | `AWOP-10-10 → AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
+| W26〜W32 | ~~`AWOP-10-10`~~ → `AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
 ### Dispatchと検証の扱い
@@ -160,6 +164,8 @@ W1の共通基盤完了だけでは外部Stagingを開始しない。W25まで�
 - `npm run check`と対象範囲の追加検証が成功していることを確認する
 
 このGateは外部VPS、Domain、Mail、Backupへ接続する許可ではない。W26の`AWOP-10-10`開始前にB-07承認と、対象・設定・送信データの個別承認を別途確認する。
+
+2026-09-25のローカル測定で、専用Test DB resetと代表的なDB／Artifact／Local Git Testは成功した。翌日の再確認では、合成DB Credential Fileの環境変数表記が未展開だったことを特定し、展開後はProduction Auth Ownerの標準起動とClient注入起動が両方成功した。[AWOP-10-10-R1](./10-deployment-and-quality/tickets/AWOP-10-10-R1-local-auth-startup-gate.md)は`DONE`。専用`awop_test`のControl Planeを既定Turbopack開発サーバーで起動し、直接およびWeb rewrite経由の`/api/health`とWebの`/projects`がHTTP 200を返した。この時点では認証済みの主要画面操作と実StagingをGateに残した。2026-09-27に追加のRender Test、利用者の手動確認、実Stagingの証跡を照合し、[AWOP-10-10](./10-deployment-and-quality/tickets/AWOP-10-10-staging-https-entry.md)でW25開始Gateを満たした。
 
 ## 親チケット完了Gate
 
