@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Component to deploy manually: web or control-plane
+        description: "Component to deploy manually: web or control-plane"
         required: false
         type: string
       source_repository:
