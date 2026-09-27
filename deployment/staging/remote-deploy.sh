@@ -194,6 +194,7 @@ fi
 
 curl --fail --silent --show-error \
   --retry 15 --retry-all-errors --retry-delay 2 \
+  --resolve stg.awop.app:443:127.0.0.1 \
   "$public_health" >/dev/null
 
 sudo install -d -o root -g awop-control-plane -m 0750 /var/lib/awop/deployments
