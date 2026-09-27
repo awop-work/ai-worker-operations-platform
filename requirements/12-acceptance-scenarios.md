@@ -8,13 +8,17 @@
 
 RequesterがRequestを登録すると、CLARIFYINGとTask Contract DraftはRequesterだけに表示される。
 
+要件・仕様チケットの作成Roleを持つProject AdminまたはMemberはWeb ChatとLocal Runner上のAI CLIのどちらからでもRequestを開始でき、開始した入口で質問への回答とTask Contract承認まで進められる。Roleを持たない参加者とViewerは両入口で作成を拒否される。
+
 RequesterがTask Contractを承認すると承認済み内容がProject参加者へ公開され、その後に作成されたTaskもProjectへ公開される。
 
 ### AC-02 RequestからDONEまで <!-- awop-requirement-id: REQ-12-20-02 -->
 
 RequesterがRequestを登録し、Supervisorの質問へ回答してTask Contractを承認する。
 
-Task AssigneeがTaskを受領し、Local Runner上のCodex CLIがWorktreeを変更する。
+Supervisorは初期Task PlanとTask Group／Taskを自動作成する。作業チケットの計画Roleを持つProject AdminまたはMemberは、初期計画が要件に合わない場合を含め、承認済みTask Contractの範囲内でWeb ChatまたはAI CLIから見直しを相談できる。Roleを持たない参加者とViewerは見直しを依頼できない。Goal、受け入れ条件、許可範囲を変える場合はRequesterの再承認を経る。
+
+Task AssigneeがTaskを受領し、Local Runner上で選択したCodex CLIまたはClaude CodeがWorktreeを変更する。初期リリースでは両CLIについて実接続から検証済み変更の統合までの受け入れを実施する。
 
 VerifierとEvaluatorの合格後、Local RunnerがRemoteの基準Branchへの統合を確認し、Integration Evidenceを送信する。
 
@@ -30,13 +34,15 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 ### AC-04 仕様競合 <!-- awop-requirement-id: REQ-12-20-04 -->
 
-同じフォーム要素を追加するTaskと削除するTaskを登録すると、後続Taskを理由付きでdisabledにする。
+既存仕様と新しい依頼が異なるときは、Supervisorが仕様変更か、別々に有効な仕様の食い違いかを先に判定する。意図が不明な場合は新しい依頼のRequesterへ質問する。仕様変更なら変更対象のTask ContractのRequesterが新Versionを承認し、影響を受けるTaskを見直す。これだけを理由に仕様競合のHuman Gateを作成しない。
+
+別々に有効な仕様が同じフォーム要素の追加と削除を要求する場合は、後続Taskを理由付きでdisabledにする。
 
 先行Taskの完了だけでは後続Taskを自動解除せず、Human Gateで仕様を確定する。
 
-後続TaskのRequesterは、自分のTaskの取り下げ、保留、Task Contract内の修正を判断できる。
+Human Gateには食い違う仕様、Supervisorの推奨案、根拠、影響を示し、判断待ちTaskの元の要件・仕様チケットのRequesterへ最初に割り当てる。Requesterは自分のTaskの取り下げ、保留、Task Contract内の修正を判断できる。
 
-別のRequesterのTaskを変更する場合、または複数Taskの優先順位を決める場合はProject Adminへエスカレーションする。
+Requesterが判断できない場合、別のRequesterのTaskを変更する場合、またはProject全体の優先順位を決める場合はProject Adminへエスカレーションする。
 
 ### AC-05 APIの協調変更 <!-- awop-requirement-id: REQ-12-20-05 -->
 
@@ -52,7 +58,7 @@ Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明�
 
 受領時は、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認する。
 
-ViewerはRequest／Taskの作成、割当、受領、実行を拒否される。Project AdminとMemberも、現在のMembership、Role／Permission、対象Projectの状態を満たさない操作を実行できない。
+ViewerはRequest／Taskの作成、作業計画の見直し、割当、受領、実行を拒否される。Project AdminとMemberも、要件・仕様チケットの作成Roleまたは作業チケットの計画Roleを持たない作成操作、およびMembership、Role／Permission、対象Projectの状態を満たさない操作を実行できない。両方の作成Roleを同じProject AdminまたはMemberに付与できる。
 
 Task Groupは単一Assigneeを要求せず、子Taskごとに別のAssigneeを設定できる。同じAssigneeを設定することもできるが、子Taskの受領と資源確保は子Taskごとに行い、Group全体への暗黙の一括割当は行わない。
 
@@ -166,7 +172,7 @@ Draft PRを作成した時点ではTaskをREVIEWに留める。
 
 Task AssigneeのLocal RunnerがRemoteの基準Branchへの統合を確認し、Integration EvidenceをControl Serverへ送る。
 
-自動確認できない場合はIntegration Confirmationを表示し、Evidenceなしで統合済みにできない。
+追跡中のPRから自動確認できない場合はIntegration Confirmationを表示する。Task Assigneeが別のPR番号またはCommit SHAを手動指定でき、初期リリースでは候補を自動探索しない。Runnerが対象Repository、Remote基準Branch、検証済み変更との一致、Revertの有無を照合し、指定のみまたは不一致の状態では統合済みにできない。
 
 Control Serverは検証した変更、Commit対象、Remoteへ統合された変更の一致と、Verifier、Evaluator、Finalizer、統合、Human Gate、Baseline Mapの条件を検査し、すべて満たす場合だけTaskをDONEへ遷移させる。
 
@@ -244,6 +250,8 @@ Cancel ReviewのRemote確認と二択は別Workflowであり、B-03の再接続�
 
 RequesterがRequestを作成すると、Request整理、質問、Task Contract Draft、初期Task Planの作成は、Requesterが選択した自分のLocal Runner上のSupervisorで実行される。
 
+Web Chatから始めてもAI CLIから始めてもこの実行先は同じとする。作業チケットの計画Roleを持つ別のProject参加者が承認済みTask Contractの見直しを相談する場合、その会話は当該参加者のRunner上のSupervisorが担当し、Control Serverが本人とProjectの権限を検査する。
+
 選択したRunnerが利用できない場合、Requestには待機理由と必要な操作が表示され、他ユーザーのRunnerへ承認前のRequestを自動転送しない。
 
 別のユーザーが生成されたTaskを受領すると、そのTaskの実行、Evidence統合、再計画、実行開始後のConflict ReviewはTask AssigneeのRunner上のSupervisorが担当する。
@@ -264,7 +272,7 @@ Project Adminが未登録ユーザーのメールアドレスとRoleを指定す
 
 既知形式のSecretを含むArtifactまたは検査を完了できなかったArtifactはLocal Runnerへ隔離され、Control Serverへ送信されない。AI Workerは作業を継続できるが、そのArtifactを必要とする工程は完了しない。
 
-Project AdminによるAI Providerの許可とRunner OwnerによるProvider Accountの利用許可のどちらかがない場合、AI CLIは起動しない。両方を確認できた場合だけ、Taskの実行範囲内にある必要なContextをProviderへ送信できる。
+Project単位のProvider／Adapter個別許可を要求しない。Runner Ownerがローカルで認証済みのCodex CLIまたはClaude Codeを選択し、対応Adapter、Runner／Repository Binding、Task実行権限が揃った場合だけ、Taskの実行範囲内にある必要なContextをProviderへ送信できる。未設定のCLIや権限のないTaskは起動しない。
 
 許可していない宛先へのRepository由来Commandの外部通信は拒否する。メール配信サービスには、招待に必要なメールアドレス、URL、Token、確認コード以外のProjectデータを送信しない。
 

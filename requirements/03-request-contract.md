@@ -24,9 +24,9 @@ stateDiagram-v2
 | --- | --- |
 | Request | ユーザーが登録した依頼全体 |
 | Invite | Project、招待先メール、Role、発行者、有効期限、状態を結び付ける一回限りの参加招待 |
-| Requester | Requestを作成し、Task Contractを承認するユーザー |
+| Requester | 要件・仕様チケットの作成Roleを持ち、Requestを作成してTask Contractを承認するユーザー |
 | Task Contract | RequestのGoal、受け入れ条件、許可範囲、制約を定める承認済み契約 |
-| Task Plan | 承認済みTask ContractからSupervisorが作る、Queue登録前の実行計画 |
+| Task Plan | 承認済みTask ContractからSupervisorが作る、Queue登録前の実行計画。作業チケットの計画Roleを持つユーザーが見直しを依頼できる |
 | Task Group | 複数のTaskをまとめる枠 |
 | Task | Supervisorが分割した個別の実行単位。Explore TaskとImplementation Taskは別のTaskとして扱う |
 | Task Assignee | Taskを受領または割り当てられ、実行を担当するユーザー |
@@ -67,7 +67,9 @@ Human GateはTaskをWAITINGにし、エスカレーション時も同じGateへ�
 
 ### 6.1 Request作成
 
-Requestの作成はWebアプリケーション内のChatから行う。
+RequestはWebアプリケーション内のChatまたはLocal Runner上のAI CLIとの会話から作成できる。どちらの入口でも要件・仕様チケットの作成Roleを検査し、開始した入口で質問への回答、Task Contractの承認、初期Task Group／Taskの作成結果の確認まで進める。会話の途中で別の入口へ移ることを必須にしない。
+
+Web Chatは会話の表示・入力を担当し、SupervisorはRequesterのLocal Runnerで実行する。CLIから始めた会話でも同じSupervisorとTask Contractの承認規則を適用する。
 
 Supervisorは依頼内容に不足、曖昧さ、矛盾がある場合、Taskを作成する前にRequesterへ質問する。
 
@@ -79,7 +81,7 @@ Supervisorは既存のTask Contract、Task、Impact MapとRequestを比較し、
 
 Supervisorの実行先と引き継ぎは7.3に従う。
 
-初期リリースでは、TerminalからのRequest作成、回答、承認を扱わない。
+承認済みTask Contractから、Supervisorが初期Task PlanとTask Group／Taskを自動作成する。作業チケットの計画Roleを持つProject参加者は、初期計画が要件に合っていない場合を含め、Web ChatまたはLocal Runner上のAI CLIでSupervisorと相談し、承認済みTask Contractの範囲内でTaskの追加、分割、不要なTaskの取り下げ、進め方の見直しを依頼できる。開始した入口で相談と見直し結果の確認まで進める。作業計画の相談だけでGoal、受け入れ条件、許可範囲を拡大・変更しない。変更が必要ならRequesterへTask Contractの再承認を求める。着手済みTaskの安全な停止・再計画・再開と取消しは通常のWorkflowに従う。
 
 ### 6.2 Requestの状態
 
@@ -166,7 +168,7 @@ Task Contractの初回承認と再承認はApprovalとして記録し、Task専�
 
 Approvalには、変更不可のTask Contract Version、Requester、判断、日時を記録する。承認済みVersionは上書きせず、変更時は新しいVersionを作る。
 
-承認操作とHuman Gateの解除はWebアプリケーション内で行う。
+Task Contractの初回承認と再承認は、そのRequestの会話を開始したWeb ChatまたはAI CLIで行える。Human Gateの判断はWebアプリケーション内で行う。
 
 承認済みTask Contractの範囲内でSupervisorが作成するExplore TaskとImplementation Taskには、個別承認を求めない。
 

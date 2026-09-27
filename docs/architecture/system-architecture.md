@@ -19,6 +19,8 @@ flowchart TB
 
 BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl PlaneのDBへ直接アクセスしない。Productionの公開Originは`https://awop.app`を維持する。物理Repository分離後のProductionでは、CaddyがUI / asset Routeを`awop-web`へ、`/api` / `/api/*`を`awop-control-plane`へ振り分け、Browserからは同一Originとして見える。Control Planeの内部Listen PortはBrowserへ直接公開しない。
 
+Web ChatからのRequest会話はControl Planeを介してRequesterのLocal Runner上のSupervisorへ渡す。Local RunnerのAI CLIから開始した会話と作業計画の相談は、Runner向けAPIを介してControl Planeの認可と永続状態へ接続する。どちらの入口でもRunnerからDBへ直接書き込まない。
+
 ## 2. 物理Repository境界
 
 ### `awop-control-plane`

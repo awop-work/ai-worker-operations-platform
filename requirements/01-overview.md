@@ -68,7 +68,6 @@ SupervisorとWorkerの実行は各ユーザーのLocal Runnerが担う。
 - 外部プログラム向けAPI TokenによるRequest作成
 - 複数ユーザーのRunnerを一つの共有Worker Poolとして扱う自動分配
 - Windows版およびLinux版Local Runner
-- Claude Codeの必須対応
 - GitHub Appを使ったサーバー側のRepository Picker、Webhook、PR操作
 - Runner Ownerが信頼済みとして登録していない第三者の未知のRepositoryでのAI CLI、Test、Build、Install Scriptの実行
 - 悪意あるRepositoryを安全に実行するためのVMまたは同等の強固な隔離
@@ -105,7 +104,7 @@ Local Runner
   ├─ Verifier／Evaluator
   ├─ Finalizer
   ├─ Secret Scanner
-  ├─ Codex CLI
+  ├─ Codex CLI／Claude Code
   └─ Git／Worktree／Test
 ```
 
@@ -117,7 +116,7 @@ Macがスリープまたはオフラインになった場合、Control Serverは
 
 ### 3.2 Control Serverの責務
 
-- Project、ユーザー、Membership、Role／Permissionの管理
+- Project、ユーザー、Membership、固定Roleの割当と権限検査
 - Request、Task Contract、Task Group、Task、Executionの管理
 - Workflowの状態遷移
 - Queue、Claim、Lease、FIFOの管理

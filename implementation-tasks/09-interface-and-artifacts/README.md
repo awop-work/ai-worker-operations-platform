@@ -181,9 +181,162 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 
 領域09の正式TicketとAWOP-09-11の受入完了後に、[AWOP Console v7 Design Reference](../../docs/design/references/awop-console-v7/README.md)を視覚基準としたDesign調整を行う。参照元の`support.js`は画面切替、Filter、Drawer、Accordion、Tab、判断処理のpending／success／errorといった状態遷移の参考に限定し、Design Component用Runtime自体は製品へ導入しない。
 
+この追加Follow-upは[AWOP-09-12](./tickets/AWOP-09-12-console-v7-existing-ui.md)で管理する。既存Web画面だけを対象にし、v7固有の未実装画面と疑似Dataは含めない。元の領域09標準工数115人日とは別の16人日である。
+
+| ID | 実行単位 | 人日 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-12-C0 | [視覚基盤とRequest画面](./tickets/AWOP-09-12-C0-visual-foundation-request.md) | 5 | AWOP-09-11-R1成果 | DONE |
+| AWOP-09-12-C1 | [Dashboard／Task](./tickets/AWOP-09-12-C1-dashboard-task.md) | 5 | C0 | DONE |
+| AWOP-09-12-C2 | [Human Gate](./tickets/AWOP-09-12-C2-human-gates.md) | 3 | C0 | DONE |
+| AWOP-09-12-C3 | [Project／Runner設定](./tickets/AWOP-09-12-C3-settings.md) | 3 | C0 | DONE |
+| AWOP-09-12-R1 | [既存画面NavigationとDashboard視覚是正](./tickets/AWOP-09-12-R1-console-navigation-dashboard.md) | 5 | C0〜C3 | DONE |
+| AWOP-09-12-R2 | [DashboardとProject Navigationの余白・柔らかさ調整](./tickets/AWOP-09-12-R2-dashboard-visual-softening.md) | 2 | R1 | DONE |
+
 Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧、monospaceの識別子、関係表示、Detail Drawerの視覚言語を対象とする。Prototypeの固定幅、inline style、疑似Data、外部Font読み込みはそのまま移植せず、実APIの状態、Semantic HTML、Keyboard／Focus、小画面、`prefers-reduced-motion`を維持する。
 
-このメモは現行TicketのScope、受け入れ条件、状態を変更せず、Follow-up開始時に必要な正式Ticketを別途判定する。
+2026-09-24の実画面再確認で左Navigationと一覧中心のDashboardが未充足と判明したためR1を追加した。R1の実Component描画と回帰確認を経て受入し、親AWOP-09-12も再受入した。元のC0〜C3の受入済み機能と回帰結果は維持した。
+
+利用者がR1のローカルプレビューで左右余白不足と硬い印象を確認したため、R2で視覚Refinementを行った。実描画・回帰検証と更新後のプレビューを確認し、R2と親AWOP-09-12を受け入れた。
+
+## AWOP-09-13 全画面Modern UI Follow-up
+
+利用者の2026-09-24依頼により、09-12の受入済み視覚調整とは別に、[AWOP-09-13](./tickets/AWOP-09-13-modern-web-ui.md)で既存Web全画面を段階的にTailwind CSS／shadcn/uiへ整える。領域09標準工数とは別の29人日であり、新しいAPI・業務規則は追加しない。利用者が要求した既存Task一覧のRoute化のみ画面Routeの例外とする。
+
+| ID | 実行単位 | 人日 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-13-C0 | [Tailwind／shadcn/ui基盤](./tickets/AWOP-09-13-C0-tailwind-shadcn-foundation.md) | 3 | AWOP-09-12 | DONE |
+| AWOP-09-13-C1 | [Dashboard／Navigation](./tickets/AWOP-09-13-C1-dashboard-navigation.md) | 5 | C0 | DONE |
+| AWOP-09-13-C2 | [Project一覧・Landing・Task・Request](./tickets/AWOP-09-13-C2-project-task-request.md) | 5 | C1 | DONE |
+| AWOP-09-13-C3 | [Human Gate・Project／Runner設定](./tickets/AWOP-09-13-C3-gates-settings.md) | 5 | C1 | DONE |
+| AWOP-09-13-R1 | [390px Responsive規則の重複整理](./tickets/AWOP-09-13-R1-responsive-css-dedup.md) | 1 | C2、C3 | DONE |
+| AWOP-09-13-R2 | [Console v7原本準拠のNavigation・概要・Task](./tickets/AWOP-09-13-R2-console-v7-shell-overview.md) | 5 | C0〜C3、R1 | DONE |
+| AWOP-09-13-R3 | [Console v7視覚言語の残存画面](./tickets/AWOP-09-13-R3-console-v7-remaining-screens.md) | 4 | R2共通Shell／Token、受入はR2後 | DONE |
+| AWOP-09-13-R4 | [旧Request表示CSSの未使用規則整理](./tickets/AWOP-09-13-R4-unused-request-css.md) | 1 | R2、R3 | DONE |
+
+09-12の未統合Headから専用Group Branchへ分岐した。利用者の実画面確認で見つかったConsole v7原本との視覚乖離をR2／R3で修正し、R4で旧Request用CSSを整理した。C0〜C3とR1〜R4、親のローカル統合成果は受入済み。PR・main統合は09-12の先行統合後に扱う。
+
+### AWOP-09-14 Taskコメント追加Follow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-14 | [Taskへのコメント登録と表示](./tickets/AWOP-09-14-task-comments.md) | 15（追加要望） | AWOP-09-03、AWOP-09-01、WebはAWOP-09-13-R2 | DONE |
+| AWOP-09-14-C0 | [Task Comment永続化](./tickets/AWOP-09-14-C0-task-comment-store.md) | 4 | Task／Project／User Schema | DONE |
+| AWOP-09-14-C1 | [Project認可付きBrowser API](./tickets/AWOP-09-14-C1-task-comment-api.md) | 4 | C0、AWOP-09-01-C1 | DONE |
+| AWOP-09-14-C2 | [Task DetailコメントUI](./tickets/AWOP-09-14-C2-task-comment-web.md) | 3 | C1、AWOP-09-13-R2 | DONE |
+| AWOP-09-14-I1 | [Control Plane全体BuildのPrerender修復](./tickets/AWOP-09-14-I1-control-plane-build-gate.md) | 2 | C1 | DONE |
+| AWOP-09-14-I2 | [Task CommentのWeb・実DB統合検証](./tickets/AWOP-09-14-I2-task-comment-browser-integration.md) | 2 | C0／C1／C2／I1 | DONE |
+
+利用者の追加要望により、AWOP画面内のTaskへProject参加者全員がコメントできる機能を独立Groupとして起票した。09-13-R2のWeb共有File受入後、仕様・Control Plane・Webの専用Group Branchを準備した。C0の永続化、C1の認可付きAPI、C2のTask Detail UI、I1のControl Plane全体Build、I2の専用実DB・Web実画面統合を受け入れ、親TicketのGateを満たした。領域09の当初標準工数には含めない。
+
+### AWOP-09-15 ログインユーザー表示
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-15 | [利用画面のログインユーザー表示](./tickets/AWOP-09-15-current-user-area.md) | 5（追加要望） | AWOP-02-01、AWOP-09-13-R2 | DONE |
+| AWOP-09-15-C0 | [現在の利用者を返すBrowser API](./tickets/AWOP-09-15-C0-current-user-api.md) | 2 | AWOP-02-01 | DONE |
+| AWOP-09-15-C1 | [共有Shellのログインユーザー表示](./tickets/AWOP-09-15-C1-current-user-shell.md) | 3 | C0固定DTO、AWOP-09-13-R2 | DONE |
+
+認証省略プレビューでサンプル利用者名を実画面に表示し、Productionでは既存Sessionに結び付く最小DTOを共有Shellへ接続した。C0の専用実DB検証とC1のDesktop／390px Chrome確認を受け入れた。
+
+### AWOP-09-16 Project切り替え
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-16 | [ワークスペース型のProject切り替え](./tickets/AWOP-09-16-project-switcher.md) | 3（追加要望） | AWOP-09-13-R2、AWOP-09-15 | DONE |
+| AWOP-09-16-R1 | [独立したProject一覧画面の廃止](./tickets/AWOP-09-16-R1-remove-project-list.md) | 3（追加要望） | AWOP-09-16 | DONE |
+| AWOP-09-16-R2 | [利用者メニューからのProject切り替え](./tickets/AWOP-09-16-R2-user-menu-project-switcher.md) | 3（追加要望） | AWOP-09-16-R1、AWOP-09-15 | DONE |
+| AWOP-09-16-R3 | [Project切り替えメニューの幅調整](./tickets/AWOP-09-16-R3-project-menu-width.md) | 1（追加要望） | AWOP-09-16-R2 | DONE |
+
+現在のProjectを選択ボタンとして表示し、参加中Projectを選ぶ一覧から切り替える。R1で独立したProject一覧画面を廃止した。R2で利用者表示領域をメニュー入口にし、その中へProject切り替えを移した。R3で利用者メニューの幅を調整する。
+
+### AWOP-09-17 利用画面の視覚的な整理
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-17 | [利用画面の視覚的な整理](./tickets/AWOP-09-17-ui-refinement.md) | 12（追加要望・親） | AWOP-09-13〜09-16 | DONE |
+| AWOP-09-17-C0 | [共通Shellと視覚基盤](./tickets/AWOP-09-17-C0-visual-foundation.md) | 3 | AWOP-09-16-R3 | DONE |
+| AWOP-09-17-C1 | [概要とTaskの視覚整理](./tickets/AWOP-09-17-C1-dashboard-task-refinement.md) | 5 | C0、AWOP-09-14-C2 | DONE |
+| AWOP-09-17-C2 | [承認・設定・Request画面の視覚整理](./tickets/AWOP-09-17-C2-secondary-screens-refinement.md) | 4 | C0、AWOP-09-13-R3 | DONE |
+
+利用者が実画面の機械的な印象を指摘したため、共通Shellを先に整え、画面別の改善を受け入れた。新しい業務機能は追加していない。
+
+### AWOP-09-18 利用画面の構成を含む再設計
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-18 | [利用画面の構成を含む再設計](./tickets/AWOP-09-18-workspace-redesign.md) | 23（追加要望・親） | AWOP-09-17ほか | IN_PROGRESS |
+| AWOP-09-18-C0 | [共通ShellとDesign Token](./tickets/AWOP-09-18-C0-shell-system.md) | 4 | AWOP-09-17-C0、AWOP-09-16-R3 | DONE |
+| AWOP-09-18-C1 | [概要とTask Board](./tickets/AWOP-09-18-C1-overview-task-board.md) | 5 | C0 | IN_PROGRESS |
+| AWOP-09-18-C2 | [Task Detailとコメント](./tickets/AWOP-09-18-C2-task-detail-comments.md) | 5 | C1、AWOP-09-14-C2 | BACKLOG |
+| AWOP-09-18-C3 | [承認とRequest](./tickets/AWOP-09-18-C3-approval-request.md) | 5 | C0、AWOP-09-13-R3 | IN_PROGRESS |
+| AWOP-09-18-C4 | [設定とProject入口](./tickets/AWOP-09-18-C4-settings-entry.md) | 4 | C0、AWOP-09-16-R1 | DONE |
+
+利用者が画面構成を含む全面的な改善を依頼した。C0の共通基盤を受け入れた後、C1／C3／C4を非重複Scopeで進め、C1の共有ModuleをC2へ引き継ぐ。[設計方向](../../docs/design/awop-09-18-workspace-redesign.md)を各子Ticketの判断根拠とする。
+
+### AWOP-09-19 利用画面レビューのFollow-up
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-19 | [利用画面レビューのFollow-up](./tickets/AWOP-09-19-ui-review-followup.md) | 126（親子Ticket合計） | AWOP-09-18 | DONE |
+| AWOP-09-19-C1 | [サイドバーとProject切り替え](./tickets/AWOP-09-19-C1-sidebar-switcher.md) | 3 | AWOP-09-18-C0、AWOP-09-16-R2 | DONE |
+| AWOP-09-19-C2 | [本人識別とTask概要の表示契約](./tickets/AWOP-09-19-C2-identity-task-overview-contract.md) | 4 | AWOP-09-18-C1、AWOP-09-15-C0 | DONE |
+| AWOP-09-19-C3 | [概要とTask詳細の情報整理](./tickets/AWOP-09-19-C3-overview-task-copy.md) | 5 | C2、C10、AWOP-09-18-C1 | DONE |
+| AWOP-09-19-C4 | [差し戻しと未割当への担当変更契約](./tickets/AWOP-09-19-C4-gate-decision-contract.md) | 5 | AWOP-09-18-C2 | DONE |
+| AWOP-09-19-C5 | [Project自動化設定の保存と操作API](./tickets/AWOP-09-19-C5-automation-settings-api.md) | 5 | AWOP-09-18-C4 | DONE |
+| AWOP-09-19-C5-R1 | [C5 Test compile修正](./tickets/AWOP-09-19-C5-R1-control-plane-test-compile.md) | 1 | C5 | DONE |
+| AWOP-09-19-C6 | [複数状態のローカルPreview Fixture](./tickets/AWOP-09-19-C6-preview-variants.md) | 3 | AWOP-09-18 | DONE |
+| AWOP-09-19-C7 | [承認画面の判断と担当変更UI](./tickets/AWOP-09-19-C7-gate-ui.md) | 4 | C4、C6 | DONE |
+| AWOP-09-19-C8 | [本人Runnerの表示契約](./tickets/AWOP-09-19-C8-personal-runner-contract.md) | 3 | C2、C5 | DONE |
+| AWOP-09-19-C9 | [Project設定と本人メニューの表示・操作](./tickets/AWOP-09-19-C9-settings-personal-menu.md) | 5 | C1、C5、C8 | DONE |
+| AWOP-09-19-C9-R1 | [Project設定のGitHub Repository連携画面Preview](./tickets/AWOP-09-19-C9-R1-repository-connection-preview.md) | 2 | C5、C9 | DONE |
+| AWOP-09-19-C10 | [Task個別の概要を保存・表示する](./tickets/AWOP-09-19-C10-task-overview-persistence.md) | 4 | C2 | DONE |
+| AWOP-09-19-C11 | [Project自動化設定とFinalizer実行経路の接続](./tickets/AWOP-09-19-C11-finalizer-settings-execution.md) | 24（子Ticket合計） | C5、AWOP-04-09／04-10 | DONE |
+| AWOP-09-19-C11-D0 | [Runner Finalizer Protocol契約](./tickets/AWOP-09-19-C11-D0-finalizer-protocol-contract.md) | 2 | AWOP-04-09、04-10 | DONE |
+| AWOP-09-19-C11-D1 | [RunnerのGit Finalizer実行](./tickets/AWOP-09-19-C11-D1-runner-finalizer-operations.md) | 5 | D0、AWOP-05-06、05-07 | DONE |
+| AWOP-09-19-C11-D0-R1 | [Finalizer配送Protocol契約](./tickets/AWOP-09-19-C11-D0-R1-finalizer-delivery-protocol.md) | 2 | D0、D1 | DONE |
+| AWOP-09-19-C11-D0-R2 | [Finalizer配送Protocol Revisionの永続化](./tickets/AWOP-09-19-C11-D0-R2-finalizer-delivery-protocol-revision.md) | 2 | D0-R1 | DONE |
+| AWOP-09-19-C11-D1-R1 | [Runner本番Finalizer Session接続](./tickets/AWOP-09-19-C11-D1-R1-finalizer-production-session.md) | 3 | D0-R1、D1 | DONE |
+| AWOP-09-19-C11-D1-R2 | [Runner Finalizer成果のGroup Branch実体化](./tickets/AWOP-09-19-C11-D1-R2-finalizer-group-branch-materialization.md) | 2 | D1、D1-R1、C26 | DONE |
+| AWOP-09-19-C11-D2 | [Control Plane Finalizer接続](./tickets/AWOP-09-19-C11-D2-control-plane-finalizer.md) | 5 | D0-R1、D0-R2、D1、D1-R1、C5、AWOP-04-09／04-10 | DONE |
+| AWOP-09-19-C11-D3 | [Taskの手動Finalizer操作](./tickets/AWOP-09-19-C11-D3-task-finalizer-controls.md) | 3 | D2、C3 | DONE |
+| AWOP-09-19-C12 | [実装済み利用機能のUI網羅監査](./tickets/AWOP-09-19-C12-ui-coverage-audit.md) | 2 | なし | DONE |
+| AWOP-09-19-C13 | [Request作成と自分の非公開Request一覧](./tickets/AWOP-09-19-C13-request-intake-private-list.md) | 4 | C12、C13-I1 | DONE |
+| AWOP-09-19-C13-I1 | [本人用未承認Request Collection読取API](./tickets/AWOP-09-19-C13-I1-requester-private-request-list-api.md) | 3 | AWOP-03-01-D0、AWOP-09-01-C1、C12、C11-D2、C5-R1 | DONE |
+| AWOP-09-19-C14 | [Invite確認コード送信Browser API](./tickets/AWOP-09-19-C14-invite-confirmation-code-api.md) | 3 | C11-D2、C12 | DONE |
+| AWOP-09-19-C15 | [Invite受諾・拒否画面](./tickets/AWOP-09-19-C15-invite-acceptance-ui.md) | 4 | C14 | DONE |
+| AWOP-09-19-C16 | [Projectメンバー・招待一覧Browser API](./tickets/AWOP-09-19-C16-membership-read-api.md) | 3 | C11-D2、C12 | DONE |
+| AWOP-09-19-C17 | [Projectメンバー・Role・招待管理画面](./tickets/AWOP-09-19-C17-membership-admin-ui.md) | 4 | C16、C9-R1 | DONE |
+| AWOP-09-19-C18 | [Baseline初期解析とDraft Browser API](./tickets/AWOP-09-19-C18-baseline-analysis-api.md) | 5 | C11-D2、C12 | DONE |
+| AWOP-09-19-C19 | [Repository Map／Impact Map読取Browser API](./tickets/AWOP-09-19-C19-map-read-api.md) | 3 | C11-D2、C12、C18 | DONE |
+| AWOP-09-19-C20 | [Baseline Map・Repository Map・Impact Map画面](./tickets/AWOP-09-19-C20-project-map-ui.md) | 5 | C18、C19、C23、C24、C27 | DONE |
+| AWOP-09-19-C21 | [Task Workflow Graph画面](./tickets/AWOP-09-19-C21-workflow-graph-ui.md) | 2 | C12 | DONE |
+| AWOP-09-19-C22 | [受入済みナビゲーション・画面文言の統合Branch反映](./tickets/AWOP-09-19-C22-accepted-ui-copy-materialization.md) | 2 | C1、C3、C11-D3 | DONE |
+| AWOP-09-19-C23 | [Project初期解析のTask相関を解消する](./tickets/AWOP-09-19-C23-project-initial-analysis-task-correlation.md) | 3 | C18、C11-D2、C12 | DONE |
+| AWOP-09-19-C24 | [初期解析DraftのTaskなし確定とEvidence保存](./tickets/AWOP-09-19-C24-taskless-baseline-confirm-evidence.md) | 4 | C23、C18、C19 | DONE |
+| AWOP-09-19-C25 | [初期解析のRunner配送Protocol契約](./tickets/AWOP-09-19-C25-initial-analysis-delivery-protocol.md) | 2 | C11-D0-R1、C18 | DONE |
+| AWOP-09-19-C26 | [初期解析のRunner受領と冪等実行](./tickets/AWOP-09-19-C26-initial-analysis-runner-delivery.md) | 4 | C25、AWOP-05-05、AWOP-08-04 | DONE |
+| AWOP-09-19-C27 | [初期解析のControl Plane本番配送](./tickets/AWOP-09-19-C27-initial-analysis-control-delivery.md) | 4 | C23、C25、C26、C24 | DONE |
+| AWOP-09-19-C28 | [Control Plane標準Build Gateの復旧](./tickets/AWOP-09-19-C28-control-plane-build-gate.md) | 1 | C27 | DONE |
+
+### AWOP-09-21 更新済み要件の実装
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-21 | [要件反映](./tickets/AWOP-09-21-requirement-alignment.md) | 50（子Ticket合計） | AWOP-09-19 | BACKLOG |
++| AWOP-09-21-C0 | [共通Runner会話契約](./tickets/AWOP-09-21-C0-runner-conversation-contract.md) | 3 | AWOP-09-19 | BACKLOG |
+| AWOP-09-21-C1 | [固定Role・追加Role認可](./tickets/AWOP-09-21-C1-fixed-role-auth.md) | 4 | AWOP-09-19 | BACKLOG |
+| AWOP-09-21-C2 | [Request・初期計画の接続](./tickets/AWOP-09-21-C2-request-plan-control.md) | 5 | C0、C1 | BACKLOG |
+| AWOP-09-21-C3 | [Runner会話と計画見直し](./tickets/AWOP-09-21-C3-runner-conversation.md) | 5 | C0、C2 | BACKLOG |
+| AWOP-09-21-C4 | [Web Chatと追加Role操作](./tickets/AWOP-09-21-C4-web-request-plan.md) | 4 | C1〜C3 | BACKLOG |
+| AWOP-09-21-C5 | [仕様競合・Human Gate判定](./tickets/AWOP-09-21-C5-conflict-gate-control.md) | 4 | C1、C13 | BACKLOG |
+| AWOP-09-21-C6 | [競合判断画面](./tickets/AWOP-09-21-C6-conflict-gate-web.md) | 3 | C5 | BACKLOG |
+| AWOP-09-21-C7 | [Runner手動Integration照合](./tickets/AWOP-09-21-C7-runner-manual-integration.md) | 4 | AWOP-09-19 | BACKLOG |
+| AWOP-09-21-C8 | [手動Integration Evidence](./tickets/AWOP-09-21-C8-control-manual-integration.md) | 3 | C7 | BACKLOG |
+| AWOP-09-21-C9 | [手動Integration入力画面](./tickets/AWOP-09-21-C9-web-manual-integration.md) | 2 | C8 | BACKLOG |
+| AWOP-09-21-C10 | [Provider許可要件変更](./tickets/AWOP-09-21-C10-control-provider-policy.md) | 3 | C1 | BACKLOG |
+| AWOP-09-21-C11 | [Claude Code実接続](./tickets/AWOP-09-21-C11-runner-claude-code.md) | 5 | C3、C10 | BACKLOG |
+| AWOP-09-21-C12 | [AI許可UI整理](./tickets/AWOP-09-21-C12-web-cli-settings.md) | 2 | C10、C11 | BACKLOG |
+| AWOP-09-21-C13 | [Supervisor仕様意図判定](./tickets/AWOP-09-21-C13-runner-spec-intent.md) | 3 | C0、C3 | BACKLOG |
 
 ## 領域外
 
