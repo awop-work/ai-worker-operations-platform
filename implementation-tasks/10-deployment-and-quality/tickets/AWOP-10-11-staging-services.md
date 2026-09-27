@@ -1,6 +1,6 @@
 # AWOP-10-11: Staging Application・DB・Artifact配置
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1
@@ -40,9 +40,9 @@ Runtime実装は `awop-control-plane` PR #95 に集約する。配置対象のWe
 
 ## 対象
 
-- [ ] Next.js、Workflow Controller、PostgreSQL、Artifact VolumeをStagingへ配置する
-- [ ] Controllerを一台だけActiveにできる構成を確認する
-- [ ] DBとArtifactをInternetへ直接公開しない構成検査を追加する
+- [x] Next.js、Workflow Controller、PostgreSQL、Artifact VolumeをStagingへ配置する
+- [x] Controllerを一台だけActiveにできる構成を確認する
+- [x] DBとArtifactをInternetへ直接公開しない構成検査を追加する
 
 ## 対象外
 
@@ -51,23 +51,37 @@ Runtime実装は `awop-control-plane` PR #95 に集約する。配置対象のWe
 
 ## 受け入れ条件
 
-- [ ] HTTPS入口経由でWebとControllerへ接続できる
-- [ ] DBとArtifactへInternetから直接接続できない
-- [ ] Controllerが一台だけActiveになることを構成検査で確認できる
-- [ ] 外部Resource作成前に、B-07の構成・価格・Data配置と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
+- [x] HTTPS入口経由でWebとControllerへ接続できる
+- [x] DBとArtifactへInternetから直接接続できない
+- [x] Controllerが一台だけActiveになることを構成検査で確認できる
+- [x] 外部Resource作成前に、B-07の構成・価格・Data配置と、対象、設定、送信Data、費用、副作用の個別承認記録を確認できる
 
 ## ローカル準備Evidence
 
 - [x] systemd unit、PostgreSQL loopback設定、Filesystem/service user準備、非Secret env example、受入RunbookをControl Plane PR #95へ追加した。
 - [x] DB/ArtifactをCaddyへ公開しないこと、3000/3001/5432のlocalhost境界、WebからSecret/Artifactへの直接アクセス拒否を静的構成Testへ追加した。
 - [x] PostgreSQL advisory lockが取得済みの場合に`ACTIVE_CONTROLLER_ALREADY_ACTIVE`で拒否するUnit Testを追加した。
-- 実VPSでの配置、実HTTP/HTTPS、実DB接続、実Artifact I/O、service restartは外部Resource個別承認前のため未実施である。元の受け入れ条件と検証項目は完了扱いにしない。
-- Control Plane PR #95の最終Headで通常チェックとCritical Database Gateの成功を確認し、ローカル準備を受入れた。実Staging Gateは外部Resource個別承認と実環境受入が未完了のため引き続き未成立とする。
+- ローカル準備の受入時点では、実VPSでの配置、実HTTP/HTTPS、実DB接続、実Artifact I/O、service restartは外部Resource個別承認前のため未実施だった。後続の実Staging確認は下記に分けて記録する。
+- Control Plane PR #95の最終Headで通常チェックとCritical Database Gateの成功を確認し、ローカル準備を受入れた。当時は実Staging Gateを未成立とした。
+
+## 実Staging部分確認（2026-09-27）
+
+利用者から、Ubuntu 26.04.1 LTSのStaging VPSでCaddyが80/443を外部待受し、Webが`127.0.0.1:3000`、Control Planeが`127.0.0.1:3001`、PostgreSQLが`127.0.0.1:5432`で待ち受ける確認結果を受領した。Caddy構成検査はValid configurationで、HTTPS入口の`/`はWeb 200、`/api/health`はControl Plane 200。許可外IPは403、許可IPでBasic認証なしは401と報告された。これによりHTTPS入口経由のWeb／Control Plane到達だけを確認済みにする。実DB接続、Artifact OS I/O、Controller重複拒否の実配置確認、通常restart後の再到達、外部からのDB／Artifact否定試験は未確認のまま残す。
+
+Coordinatorの認証情報なしHTTPS再確認では`/`と`/api/health`がともに401を返し、TLS検証は成功した。当時、VPS内部の残る試験は接続方法の確認待ちだった。Worker attempt 1で`docs/dev/staging-services.md`の受け入れ手順が既にB-07 Revision 3のUbuntu Server 26.04 LTSへ更新済みと確認し、追加変更は不要だった。
+
+同じ外部送信元からのTCP接続確認では3000、3001、5432への直接接続がいずれも成立せず、5432はTimeoutと確認した。実機で報告されたloopback待受、Caddyの80/443公開境界、ローカル構成検査で確認済みのArtifact Volume非公開設定と併せ、DB／ArtifactへのInternetからの直接接続ができない受け入れ条件を確認済みにする。この外部Probeは全送信元からの到達不能性を単独で証明するものではない。
+
+## Coordinator実Staging受入確認（2026-09-28）
+
+承認済みのSSH経路から、Web・Control Plane・PostgreSQLのserviceがactive、3000／3001／5432がloopbackだけで待ち受け、公開待受がCaddyの80／443であることを確認した。VPS自身からCaddy HTTPS経由の`/`と`/api/health`はともに200。PostgreSQLで読み取りQueryが成功し、Control Plane userの配置済みPrisma Clientから実DBへの読み取りQueryも成功した。件数、接続文字列、Secret、Raw Logは記録していない。
+
+Control Plane userでArtifact Volumeへ一時Probeを作成・読み取り・削除でき、Web userからのArtifact書込みとDB Secret読取りは拒否された。WebとControl Planeのserviceを通常のsystemd経路で順番に再起動し、それぞれのHTTPS応答が200に復帰した。再起動後はWeb・Control Plane・PostgreSQLがactive。単一Control Plane serviceの配置と、Worker attempt 1で13件成功した構成・Active Controller Unit Testを照合した。B-07のVPS／Domain等の外部Resource個別承認は先行AWOP-10-10の受入記録に対応付け、今回の試験では新たな契約・Resource作成・Credential発行・外部Data送信を行っていない。
 
 ## 検証
 
-- [ ] Staging構成検査
-- [ ] DBとArtifactの非公開確認
+- [x] Staging構成検査
+- [x] DBとArtifactの非公開確認
 - [x] Active Controller重複の否定Test
 
 ## 実装メモ
