@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Component to deploy manually: web or control-plane"
+        description: "Component to deploy manually: web or control-plane; empty deploys both"
         required: false
         type: string
       source_repository:
@@ -46,10 +46,11 @@ jobs:
       - name: Check whitespace
         run: git diff --check
 
-  build:
-    if: ${{ github.event_name != 'pull_request' }}
+  plan:
     needs: validate
     runs-on: self-hosted
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
@@ -59,10 +60,11 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Resolve deploy target
-        id: release
+      - name: Resolve deploy targets
+        id: plan
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           DEPLOY_TARGET: ${{ inputs.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -70,6 +72,11 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
           import { readFileSync } from "node:fs";
+
+          if (process.env.EVENT_NAME === "pull_request") {
+            console.log("targets=[]");
+            process.exit(0);
+          }
 
           const release = JSON.parse(
             readFileSync("deployment/staging/release.json", "utf8"),
@@ -85,34 +92,88 @@ jobs:
             throw new Error("source_sha must be a full Git commit SHA.");
           }
 
+          const repositoryTargets = {
+            [release.web.repository]: "web",
+            [release.controlPlane.repository]: "control-plane",
+          };
+
+          let targets;
+          if (sourceRepository !== "") {
+            const inferredTarget = repositoryTargets[sourceRepository];
+            if (inferredTarget === undefined) {
+              throw new Error("Unsupported staging source repository.");
+            }
+            if (
+              requestedTarget !== "" &&
+              requestedTarget !== inferredTarget
+            ) {
+              throw new Error("target does not match source_repository.");
+            }
+            targets = [inferredTarget];
+          } else if (requestedTarget === "" || requestedTarget === "both") {
+            targets = ["web", "control-plane"];
+          } else if (
+            requestedTarget === "web" ||
+            requestedTarget === "control-plane"
+          ) {
+            targets = [requestedTarget];
+          } else {
+            throw new Error("target must be web, control-plane, both, or empty.");
+          }
+
+          console.log(`targets=${JSON.stringify(targets)}`);
+          NODE
+
+  build:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: plan
+    runs-on: self-hosted
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve target source
+        id: release
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from "node:fs";
+
+          const release = JSON.parse(
+            readFileSync("deployment/staging/release.json", "utf8"),
+          );
+          const target = process.env.DEPLOY_TARGET;
+          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
+          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
           const entries = {
             web: release.web,
             "control-plane": release.controlPlane,
           };
-
-          let target = requestedTarget;
-          if (sourceRepository !== "") {
-            const matched = Object.entries(entries).find(
-              ([, entry]) => entry.repository === sourceRepository,
-            );
-            if (matched === undefined) {
-              throw new Error("Unsupported staging source repository.");
-            }
-            const inferredTarget = matched[0];
-            if (target !== "" && target !== inferredTarget) {
-              throw new Error("target does not match source_repository.");
-            }
-            target = inferredTarget;
-          }
-
-          if (!(target in entries)) {
-            throw new Error("target must be web or control-plane.");
-          }
-
           const entry = entries[target];
-          const ref = sourceSha === "" ? entry.branch : sourceSha;
 
-          console.log(`target=${target}`);
+          if (entry === undefined) {
+            throw new Error("Unsupported deploy target.");
+          }
+          if (sourceRepository !== "" && sourceRepository !== entry.repository) {
+            throw new Error("source_repository does not match the matrix target.");
+          }
+
+          const ref = sourceSha === "" ? entry.branch : sourceSha;
           console.log(`repository=${entry.repository}`);
           console.log(`ref=${ref}`);
           console.log(`branch=${entry.branch}`);
@@ -169,7 +230,7 @@ jobs:
       - name: Build target for Linux amd64
         shell: bash
         env:
-          DEPLOY_TARGET: ${{ steps.release.outputs.target }}
+          DEPLOY_TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
 
@@ -203,7 +264,7 @@ jobs:
 
       - name: Package target release
         env:
-          DEPLOY_TARGET: ${{ steps.release.outputs.target }}
+          DEPLOY_TARGET: ${{ matrix.target }}
           APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
           APPLICATION_BRANCH: ${{ steps.release.outputs.branch }}
           APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
@@ -211,8 +272,8 @@ jobs:
           PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
         run: |
           set -euo pipefail
-          release="$RUNNER_TEMP/awop-release-build"
-          artifact="$RUNNER_TEMP/awop-release-artifact"
+          release="$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
+          artifact="$RUNNER_TEMP/awop-release-artifact-$DEPLOY_TARGET"
           rm -rf "$release" "$artifact"
           mkdir -p "$release" "$artifact"
 
@@ -298,69 +359,58 @@ jobs:
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: awop-staging-${{ steps.release.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/awop-release-artifact/release-bundle.tar.gz
+          name: awop-staging-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/awop-release-artifact-${{ matrix.target }}/release-bundle.tar.gz
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
 
   deploy:
     if: ${{ github.event_name != 'pull_request' }}
-    needs: build
+    needs:
+      - plan
+      - build
     runs-on: self-hosted
     environment: staging
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
 
-      - name: Resolve deploy target
-        id: release
-        shell: bash
-        env:
-          DEPLOY_TARGET: ${{ inputs.target }}
-          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
-          const requestedTarget = process.env.DEPLOY_TARGET?.trim() ?? "";
-          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
-          const repositoryTargets = {
-            "awop-work/awop-web": "web",
-            "awop-work/awop-control-plane": "control-plane",
-          };
-          const inferred = sourceRepository === "" ? "" : repositoryTargets[sourceRepository];
-          const target = inferred === "" ? requestedTarget : inferred;
-          if (target !== "web" && target !== "control-plane") {
-            throw new Error("target must be web or control-plane.");
-          }
-          console.log(`target=${target}`);
-          NODE
-
       - name: Prepare release download directory
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          rm -rf "$RUNNER_TEMP/awop-release-download" "$RUNNER_TEMP/awop-release"
-          mkdir -p "$RUNNER_TEMP/awop-release-download" "$RUNNER_TEMP/awop-release"
+          rm -rf "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+          mkdir -p "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
 
       - name: Download release artifact
         uses: actions/download-artifact@v4
         with:
-          name: awop-staging-${{ steps.release.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/awop-release-download
+          name: awop-staging-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/awop-release-download-${{ matrix.target }}
 
       - name: Extract and verify release bundle
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          bundle="$RUNNER_TEMP/awop-release-download/release-bundle.tar.gz"
+          bundle="$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET/release-bundle.tar.gz"
+          release="$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
           test -f "$bundle"
-          tar -xzf "$bundle" -C "$RUNNER_TEMP/awop-release"
+          tar -xzf "$bundle" -C "$release"
 
           for file in application.tar.gz service.unit release-manifest.json SHA256SUMS; do
-            test -f "$RUNNER_TEMP/awop-release/$file"
+            test -f "$release/$file"
           done
 
           (
-            cd "$RUNNER_TEMP/awop-release"
+            cd "$release"
             sha256sum -c SHA256SUMS
           )
 
@@ -378,10 +428,11 @@ jobs:
 
       - name: Deploy Staging release
         env:
+          DEPLOY_TARGET: ${{ matrix.target }}
           AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
           AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-known-hosts
-        run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release"
+        run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
 
       - name: Remove Staging SSH credential
         if: always()

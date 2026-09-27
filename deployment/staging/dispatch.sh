@@ -4,9 +4,9 @@ set -euo pipefail
 target="${1:-}"
 
 case "$target" in
-  web|control-plane) ;;
+  ""|both|web|control-plane) ;;
   *)
-    echo "Usage: npm run deploy:staging -- <web|control-plane>" >&2
+    echo "Usage: npm run deploy:staging -- [web|control-plane|both]" >&2
     exit 1
     ;;
 esac
@@ -25,10 +25,18 @@ repository="awop-work/ai-worker-operations-platform"
 workflow="deploy-staging.yml"
 ref="${AWOP_DEPLOY_REF:-main}"
 
-gh workflow run "$workflow" \
-  --repo "$repository" \
-  --ref "$ref" \
-  -f "target=$target"
+args=(
+  "$workflow"
+  --repo "$repository"
+  --ref "$ref"
+)
 
-echo "Staging deployment dispatched for: $target"
+if [[ -n "$target" && "$target" != "both" ]]; then
+  args+=(-f "target=$target")
+fi
+
+gh workflow run "${args[@]}"
+
+display_target="${target:-both}"
+echo "Staging deployment dispatched for: $display_target"
 echo "Watch runs with: gh run list --repo $repository --workflow $workflow"

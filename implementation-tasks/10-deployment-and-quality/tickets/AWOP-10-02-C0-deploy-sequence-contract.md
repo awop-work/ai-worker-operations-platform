@@ -57,7 +57,7 @@ Release記録には、少なくともRelease識別子、対象Commit、適用Mig
 ## 2026-09-26 実装
 
 - `deployment/staging/release.json`はWeb／Control PlaneのSource of Truthをそれぞれ`develop`へ固定し、Deploy対象componentだけをcheckoutしてfull commit SHAをcomponent単位のRelease manifestへ記録する。
-- `.github/workflows/deploy-staging.yml`はPRではSecretなしのContract検査だけを行い、中央Repositoryから対象componentを明示した手動dispatch、または`awop-web`／`awop-control-plane`でPRが`develop`へmergeされた通知から、そのcomponentだけをBuild／Deployする。
+- `.github/workflows/deploy-staging.yml`はPRではSecretなしのContract検査だけを行う。手動dispatchは対象componentを指定でき、未指定ならWebとControl Planeをcomponent単位で順にBuild／Deployする。`awop-web`／`awop-control-plane`の`develop` merge通知では通知元componentだけをBuild／Deployする。
 - Buildはself-hosted Runner上の`linux/amd64` Dockerで行い、VPSへGitHub Credentialを配布しない。
 - Host Deployは既存Releaseを上書きせず`/opt/awop/releases/<component>-<commit>`へ配置する。WebはWeb symlinkだけを切り替え、Control PlaneはMigration成功後にControl Plane symlinkだけを切り替える。
 - 対象componentのlocal/public Healthを確認し、Control Planeでは追加でMigration再確認を行う。対象componentの全Gate成功後だけRelease成功記録を作る。

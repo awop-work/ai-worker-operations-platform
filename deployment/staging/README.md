@@ -20,8 +20,16 @@ Trigger元Repositoryはmergeされたexact SHAを使い、そのfull SHAをRelea
 
 GitHub CLIを認証済みにして中央Repositoryから実行する。
 
+対象を省略した場合はWebとControl Planeをcomponent単位で順にDeployする。
+
 ```sh
 npm run check:deployment
+npm run deploy:staging
+```
+
+片方だけDeployする場合は対象を指定する。
+
+```sh
 npm run deploy:staging:web
 npm run deploy:staging:control-plane
 ```
@@ -33,7 +41,7 @@ npm run deploy:staging -- web
 npm run deploy:staging -- control-plane
 ```
 
-手動実行時は指定したApplicationの`develop` HEADだけを解決してDeployする。
+対象指定なしの手動Deployでも、WebとControl Planeを同一Releaseとしてまとめて切り替えることはせず、それぞれ独立したartifact、symlink切替、service restart、Health Checkとして処理する。
 
 ## 自動Deploy
 
