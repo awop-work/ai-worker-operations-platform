@@ -204,8 +204,10 @@ jobs:
           PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
         run: |
           set -euo pipefail
-          release="$RUNNER_TEMP/awop-release"
-          mkdir -p "$release"
+          release="$RUNNER_TEMP/awop-release-build"
+          artifact="$RUNNER_TEMP/awop-release-artifact"
+          rm -rf "$release" "$artifact"
+          mkdir -p "$release" "$artifact"
 
           docker run --rm --platform linux/amd64 \
             --volume "$GITHUB_WORKSPACE/sources/web:/source:ro" \
@@ -267,15 +269,42 @@ jobs:
             sha256sum web.tar.gz control-plane.tar.gz release-manifest.json > SHA256SUMS
           )
 
+          docker run --rm --platform linux/amd64 \
+            --volume "$release:/release:ro" \
+            --volume "$artifact:/artifact" \
+            --workdir /release \
+            node:24.14.0-bookworm \
+            bash -lc 'tar -czf /artifact/release-bundle.tar.gz web.tar.gz control-plane.tar.gz release-manifest.json SHA256SUMS'
+
+          docker run --rm --platform linux/amd64 \
+            --volume "$artifact:/artifact:ro" \
+            node:24.14.0-bookworm \
+            bash -lc '
+              set -euo pipefail
+              mapfile -t entries < <(tar -tzf /artifact/release-bundle.tar.gz | sort)
+              expected=(
+                SHA256SUMS
+                control-plane.tar.gz
+                release-manifest.json
+                web.tar.gz
+              )
+              if [ "${#entries[@]}" -ne "${#expected[@]}" ]; then
+                printf "Unexpected release bundle entry count: %s\n" "${#entries[@]}" >&2
+                exit 1
+              fi
+              for index in "${!expected[@]}"; do
+                if [ "${entries[$index]}" != "${expected[$index]}" ]; then
+                  printf "Unexpected release bundle entry: %s\n" "${entries[$index]}" >&2
+                  exit 1
+                fi
+              done
+            '
+
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
           name: awop-staging-release-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/awop-release/web.tar.gz
-            ${{ runner.temp }}/awop-release/control-plane.tar.gz
-            ${{ runner.temp }}/awop-release/release-manifest.json
-            ${{ runner.temp }}/awop-release/SHA256SUMS
+          path: ${{ runner.temp }}/awop-release-artifact/release-bundle.tar.gz
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
@@ -289,11 +318,33 @@ jobs:
       - name: Check out deployment repository
         uses: actions/checkout@v4
 
+      - name: Prepare release download directory
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/awop-release-download" "$RUNNER_TEMP/awop-release"
+          mkdir -p "$RUNNER_TEMP/awop-release-download" "$RUNNER_TEMP/awop-release"
+
       - name: Download release artifact
         uses: actions/download-artifact@v4
         with:
           name: awop-staging-release-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/awop-release
+          path: ${{ runner.temp }}/awop-release-download
+
+      - name: Extract and verify release bundle
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/awop-release-download/release-bundle.tar.gz"
+          test -f "$bundle"
+          tar -xzf "$bundle" -C "$RUNNER_TEMP/awop-release"
+
+          for file in web.tar.gz control-plane.tar.gz release-manifest.json SHA256SUMS; do
+            test -f "$RUNNER_TEMP/awop-release/$file"
+          done
+
+          (
+            cd "$RUNNER_TEMP/awop-release"
+            sha256sum -c SHA256SUMS
+          )
 
       - name: Prepare Staging SSH credential
         env:
