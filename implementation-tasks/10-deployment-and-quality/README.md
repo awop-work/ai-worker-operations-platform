@@ -4,7 +4,7 @@
 - 実装計画：[IP-10](../../implementation-plan.md)
 - 標準工数：75人日
 
-5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPOはB-04 Revision 2で最大12時間と確定済みで、RTO、容量、性能、Alertの未承認値は実測・Decision前に固定しない。B-07 Revision 2は、KAGOYA CLOUD VPS、Porkbun `awop.app`、Amazon S3 Standard東京（`ap-northeast-1`）のBackup条件（Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、料金確認）を承認済みとするが、契約、Resource作成、Credential発行、Backup Data送信、外部設定変更は別途明示承認が必要である。
+5人日を超えるチケットは親チケットである。着手時に1〜5人日の子チケットへ分割する。RPOはB-04 Revision 2で最大12時間と確定済みで、RTO、容量、性能、Alertの未承認値は実測・Decision前に固定しない。B-07 Revision 3は、KAGOYA CLOUD VPS、Porkbun `awop.app`、Amazon S3 Standard東京（`ap-northeast-1`）のBackup条件（Block Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、料金確認）を承認済みとするが、契約、Resource作成、Credential発行、Backup Data送信、外部設定変更は別途明示承認が必要である。
 
 ## チケット
 
@@ -75,10 +75,12 @@
 
 | 親 | 子 | 人日 | 子の依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | IN_PROGRESS |
+| AWOP-10-01 | [AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md) | 4 | AWOP-01-01、B-07 | DONE |
 | AWOP-10-07 | [AWOP-10-07-C0](./tickets/AWOP-10-07-C0-safe-metrics-labels.md) | 4 | 親の先行依存 | DONE |
 | AWOP-10-07 | [AWOP-10-07-C1](./tickets/AWOP-10-07-C1-alert-runbook-thresholds.md) | 3 | C0 | DONE |
-| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | BACKLOG |
+| AWOP-10-01 | [AWOP-10-11](./tickets/AWOP-10-11-staging-services.md) | 4 | AWOP-10-10、B-07 | IN_PROGRESS |
+
+W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10-R1](./tickets/AWOP-10-10-R1-local-auth-startup-gate.md)で解消し、`DONE`。Web→Control Planeの実疎通、W25開始Gate、外部StagingのHTTPS入口は[AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md)で確認して`DONE`。Stagingサービス全体は後続のAWOP-10-11と親AWOP-10-01で受け入れる。
 
 ## 継続的Repository衛生
 
