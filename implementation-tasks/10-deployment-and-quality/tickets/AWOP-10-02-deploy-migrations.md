@@ -40,7 +40,7 @@
 
 ### 2026-09-26 Staging Deploy実装
 
-Deployの入口は`ai-worker-operations-platform`へ集約する。StagingのSource of Truthは`awop-web:develop`と`awop-control-plane:develop`とし、各RepositoryでPRが`develop`へmergeされたときに中央の`Deploy Staging` Workflowをdispatchする。通知元RepositoryだけをBuild・Deployし、Web mergeではWebだけ、Control Plane mergeではControl Planeだけを更新する。Release manifestは対象componentとmergeされたexact SHAを記録する。手動時も中央Repositoryで対象componentを明示して同じWorkflowを使う。
+Deployの入口は`ai-worker-operations-platform`へ集約する。StagingのSource of Truthは`awop-web:develop`と`awop-control-plane:develop`とし、各RepositoryでPRが`develop`へmergeされたときに中央の`Deploy Staging` Workflowをdispatchする。通知元RepositoryだけをBuild・Deployし、Web mergeではWebだけ、Control Plane mergeではControl Planeだけを更新する。Release manifestは対象componentとmergeされたexact SHAを記録する。手動時は対象componentを指定でき、未指定ならWebとControl Planeの両方をcomponent単位で順にDeployする。
 
 Buildは既存self-hosted Runner上のLinux amd64 Dockerで実施し、private Protocol dependencyはread-only Deploy Keyで取得する。KAGOYA VPS自身はGitHubへ接続せず、対象componentのchecksum付きRelease artifactだけをSSH転送する。Web DeployはWebのsymlink・service・Healthだけを更新し、Control Plane DeployだけがSecret検査、Migration、Control Plane symlink・service、local/public Health、Migration再確認を行う。全Gate成功後だけcomponent単位のSanitized Release manifestを保存し、失敗時の自動Reset、Migration編集、自動Rollbackは行わない。
 
