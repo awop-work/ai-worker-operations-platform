@@ -35,7 +35,7 @@
 | A-19 | 確定 | Cancel時に差異がある場合の二択Review | Task Assigneeが変更を残すかキャンセルするかだけを選び、Remoteの状態を確認するまでChange Reservationを維持する |
 | A-20 | 確定 | Supervisorの実行場所と担当切替 | 各ユーザーのLocal RunnerにSupervisorを含め、Claim前はRequester、Claim後はTask AssigneeのRunnerで実行する。承認前のRequestを他ユーザーのRunnerへ自動転送しない |
 | A-21 | 確定 | メール招待の対象IdentityとLifecycle | 未登録ユーザーもメールで招待し、GitHub OAuthと招待先メールの確認後に一回だけ参加させる。期限、取消し、再発行、発行者権限を受諾時に検査する |
-| A-22 | 確定 | Control Server、AI Provider、メール配信サービス、Repository由来Commandの送信境界 | Secret検査をLocal Runner内の別枠で送信前に実行し、AI ProviderはProject AdminとRunner Ownerの両方が許可した場合だけ使う。未検査データと未許可通信を外部へ送らない |
+| A-22 | 確定 | Control Server、AI Provider、メール配信サービス、Repository由来Commandの送信境界 | Secret検査をLocal Runner内の別枠で送信前に実行し、AI CLIはRunner Ownerがローカルで設定した認証済みCLIを使う。Project単位のProvider／Adapter個別許可は設けず、Task権限、Repository Binding、送信範囲を確認する。未検査データと許可していないRepository由来Commandの通信を外部へ送らない |
 | A-23 | 確定 | Finalizerの自動実行をOFFにした場合の完了経路 | Task AssigneeがWebから同じFinalizerを手動実行し、自動実行と同じ検証、操作ID、再送規則、Auditを適用する |
 | A-24 | 確定 | Human Gateの条件付き承認を差し戻しへ統一する | 条件付き承認を設けず、必要なTaskとEvidenceを差し戻し時に指定する。対応後は同じHuman Gateを同じ承認者へ再提出する |
 | A-25 | 確定 | Project単位のRepository所有境界とControl Serverの負荷境界 | Canonical Repository Identityのサービス全体一意性、登録競争の非開示、移動前安全条件、別Canonical IdentityのForkの同一／別Project独立所属と同一ProjectだけのRepository横断Conflict／FIFO、Project・サービス全体のbounded admission、予約安全容量、Project公平Schedulerを実装開始前に固定するため |
@@ -154,7 +154,7 @@ B-09は、Control Serverが複数Projectを一つのサービスで扱うため�
 | C-04 | Task AssigneeがいないTaskを再ReviewするRunnerの自動選択 | Task作成元または最後にReviewしたRunnerが再接続するまでWAITINGにする |
 | C-05 | GitHub CI結果の取得範囲とDashboard表示 | Commit、Push、PRとAuditだけを記録する |
 | C-06 | macOS Runnerの自動Update | 新しい版を手動で再配布する |
-| C-07 | Task間競合の判断権限をMemberへ委任する機能 | Project Adminが複数Taskの優先順位を判断する |
+| C-07 | 他のRequesterのTask変更やProject全体の優先順位判断をMemberへ委任する機能 | 要件・仕様チケットのRequesterが自分のTaskを判断し、他者のTask変更やProject全体の優先順位はProject Adminへエスカレーションする |
 | C-08 | Project AdminによるHuman Gateの担当者変更 | 指定された承認者の対応または再エスカレーションを待つ |
 
 ## 22. レビュー後の実装前確認 <!-- awop-requirement-id: REQ-13-22 -->

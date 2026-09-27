@@ -154,7 +154,7 @@ AI CLIにはAI Providerの認証情報と、Runner OwnerがTask実行用に許�
 
 Testに必要な環境変数とPC資源の上限はRunner Ownerが設定する。Project Adminはこれらの設定を上書きできない。
 
-Repository由来Commandの外部通信は既定で無効にする。Runner OwnerはRepositoryごとに宛先と用途を指定して許可できる。AI Providerへの通信は別の許可として扱う。
+Repository由来Commandの外部通信は既定で無効にする。Runner OwnerはRepositoryごとに宛先と用途を指定して許可できる。AI CLIによるProvider通信はRepository由来Commandの通信許可と混同せず、Runner OwnerがLocal Runnerに設定した認証済みCLIから行う。Project単位のProvider／Adapter許可は要求しない。
 
 localhost、LAN、link-local addressへの接続も、Runner Ownerが明示的に許可した場合だけ認める。
 

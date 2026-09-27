@@ -28,7 +28,7 @@ flowchart TB
 - 発表形式：持ち込みによるブース展示
 - 提供形式：インターネットから接続できるWebサービス
 - 初期Client：macOS
-- AI CLI：Codex CLI
+- AI CLI：Codex CLI、Claude Code
 - Demo Repository：新規作成する小規模なTypeScript／Next.js Webアプリケーション
 - 初期公開期間：少なくとも1か月
 
@@ -46,7 +46,7 @@ B-07の承認値はRelease Readinessの構成・料金・Data配置・Domain登�
 
 - IdentityとProject：GitHub Login、Project、招待、標準Role、Project Scope
 - Requestと共同作業：Request Chat、Task Contract、Requester承認、承認前の非公開、承認後のProject公開、Project Dashboard
-- Runnerと実行：Pairing、LaunchAgent、AVAILABLE切り替え、Repositoryと基準Branchの登録、Runner Credential、実行制限、Codex CLI Adapter、Worktree、Test、安全な停止・再開、重複指示防止
+- Runnerと実行：Pairing、LaunchAgent、AVAILABLE切り替え、Repositoryと基準Branchの登録、Runner Credential、実行制限、Codex CLI／Claude Code Adapter、Worktree、Test、安全な停止・再開、重複指示防止
 - Workflow：Supervisor、任意のExplore、Implementation、Verifier、Evaluator、Finalizer、Queue、手動受領、Claim、Lease、Change Reservation、FIFO、Task Group、Task Assignee、BLOCKED、Human Gate
 - 競合と記録：ファイル競合、意味上の競合、Conflict Review、Repository Map／Code Graph、Impact Map、Artifact、Audit、検証記録、Integration Confirmation、Map Change Approval
 - 公開運用：Finalizerの自動Commit／Push／Draft PR設定、B-06承認済みRunner配布物、VPS、Domain、TLS、バックアップ、Demo Repositoryを使ったEnd-to-End Demo
@@ -55,15 +55,13 @@ B-07の承認値はRelease Readinessの構成・料金・Data配置・Domain登�
 
 ### 19.3 進捗が良い場合の実装順
 
-1. Claude Code Adapter
-2. 自動割り当て
-3. 複数Implementation Worker
-4. 詳細なCustom Role Editor
-5. GitHub CI結果の取得とDashboard表示
-6. Artifactの高度な保持設定
-7. macOS Installerと自動Update（B-06で初期Release外とした追加機能）
-8. WindowsおよびLinux Runner
-9. Object Storage（B-07承認済みの初期Backup先以外）
+1. 自動割り当て
+2. 複数Implementation Worker
+3. GitHub CI結果の取得とDashboard表示
+4. Artifactの高度な保持設定
+5. macOS Installerと自動Update（B-06で初期Release外とした追加機能）
+6. WindowsおよびLinux Runner
+7. Object Storage（B-07承認済みの初期Backup先以外）
 10. Project AdminによるHuman Gateの担当者変更
 
 ### 19.4 公開ベータまでの工程
