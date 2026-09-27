@@ -23,7 +23,7 @@ C2 Source、Host／Installer、Test、他PackageのVersionは変更しない。
 
 ## 対象
 
-- [x] `@awop/protocol`を受入済みC0 Commit `29732f6cb14d19478b0466d9403f5574a91f72ff`へ固定する
+- [x] `@awop/protocol`をProtocol #7の最終C0 Commit `a3ddb8d933563ba8a56e435599f0f54308eaeef3`へ固定する
 - [x] lockfileとRunner配布物内のProtocol Packageが同じ固定成果を持つことを確認する
 
 ## 対象外
@@ -54,3 +54,7 @@ C2受入時の`package.json`はC0以前のCommitを参照し、`node_modules/@aw
 Coordinatorがlifecycle scripts有効の隔離`npm ci`と固定C0の`runner-api` importを確認し、同じ固定Packageを実行Worktreeへ導入した。Worker attempt-03はTypecheck、Unit 322/322、Integration 40/40、Native Build、未署名配布物Build／verify、同梱Protocolのmanifest／dist一致、`git diff --check`を成功として返した。今回の担当差分はpackage／lockfileのみ。固定Protocolの既存Linkは使用していない。
 
 C6への引渡し実体はGit対象外の`implementation-tasks/acceptance-artifacts/AWOP-05-11/awop-runner-awop-05-11-c5-attempt-03/`に保持する。ZIPのSHA-256は`3c548fbf58184dab875506af9d476dbbbc2936e9fa737aa7ec00b2734609c141`。移動後に配布Directoryのverifyを再実行して成功した。C6受入までは削除しない。署名・notarizationは本Ticket対象外。
+
+## Coordinatorレビュー再確認（2026-09-27）
+
+Protocol #7のレビュー修正でC0の最終Commitが `a3ddb8d933563ba8a56e435599f0f54308eaeef3` になったため、本Ticketの現在の固定先を更新した。過去のCoordinator Gate／受入記録にある `29732f6cb14d19478b0466d9403f5574a91f72ff` は当時の確認記録である。PR #37のpackage／lockfileも新しい固定先に同期した。更新後の最終Head `d9d9caeb85bd4d36d1e9038f4821587264dff58b` のTypecheck、Unit／Integration、Build、unsigned distribution validationを含むCI run `36307495092` は成功した。

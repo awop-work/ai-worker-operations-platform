@@ -23,7 +23,7 @@ C1／C3 Source、Schema、Test、他PackageのVersionは変更しない。
 
 ## 対象
 
-- [x] `@awop/protocol`を受入済みC0 Commit `29732f6cb14d19478b0466d9403f5574a91f72ff`へ固定する
+- [x] `@awop/protocol`をProtocol #7の最終C0 Commit `a3ddb8d933563ba8a56e435599f0f54308eaeef3`へ固定する
 - [x] lockfileが同じCommitと実際の配布Packageを参照することを確認する
 
 ## 対象外
@@ -52,3 +52,7 @@ C1／C3受入時の`package.json`はC0以前のCommitを参照し、`node_module
 ## Coordinator受入Gate（2026-09-24）
 
 Coordinatorがlifecycle scripts有効の隔離`npm ci`と固定C0の`runner-api` importを確認し、同じ固定Packageを実行Worktreeへ導入した。Worker attempt-03はWeb／Control Plane Test Typecheck、Repository Build、通常Test 1,198 pass／0 failを確認。C3-R1受入後のattempt-04でNext.js production buildが成功した。Coordinatorは専用Docker `awop_test`のみをresetし、C1／C3 compiled Integrationをそれぞれ1/1成功・fail 0・skip 0で実行した。今回の担当差分はpackage／lockfileのみ。親の実TCP/TLS／Installed Host GateはC6へ残す。
+
+## Coordinatorレビュー再確認（2026-09-27）
+
+Protocol #7のレビュー修正でC0の最終Commitが `a3ddb8d933563ba8a56e435599f0f54308eaeef3` になったため、本Ticketの現在の固定先を更新した。過去のCoordinator Gate／受入Gateにある `29732f6cb14d19478b0466d9403f5574a91f72ff` は当時の確認記録である。PR #98のpackage／lockfileも新しい固定先に同期した。型追従修正を含む最終Head `8ca2ab659fd7cd5824e692815c640cb3db56732d` の通常checkとCritical database gatesはCI run `36302052252` で成功した。
