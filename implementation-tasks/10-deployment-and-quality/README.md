@@ -63,6 +63,12 @@
 | AWOP-10-03-R4 | [PR #96 Capture provenanceと外部Data Scopeの修正](./tickets/AWOP-10-03-R4-pr96-capture-provenance-data-scope.md) | 4 | R1、R2、R3、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
 | AWOP-10-03-R5 | [PR #96 RetentionのCAPTURED境界修正](./tickets/AWOP-10-03-R5-pr96-retention-captured-boundary.md) | 2 | C0、C1、R1〜R4、AWOP-09-08、AWOP-13-07、B-04、B-07 | DONE |
 
+### B-04 Revision 2 Backup追補
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-10-03-R6 | [12時間cadence・5成功世代保持](./tickets/AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) | 1 | C0、C1、R1〜R5、AWOP-13-21、B-04 Revision 2、B-07 Revision 2 | DONE |
+
 ### AWOP-10-07 PR #24レビュー修正 Follow-up
 
 | ID | チケット | 工数 | 依存 | 状態 |

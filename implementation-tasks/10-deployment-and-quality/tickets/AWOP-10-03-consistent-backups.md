@@ -1,23 +1,23 @@
 # AWOP-10-03: DBとArtifactの整合Backup
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.3、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-17、20.1
-- 依存：AWOP-09-08、AWOP-13-07、B-04 Revision 2、B-07 Revision 2
+- 依存：AWOP-09-08、AWOP-13-07、B-04 Revision 2、B-07 Revision 3
 
 ## 目的
 
-DBとArtifactを、復元時に対応関係を確認できる同じBackup世代として、承認済みB-04 Revision 1の頻度、世代数、暗号化、削除記録条件で保存する。
+DBとArtifactを、復元時に対応関係を確認できる同じBackup世代として、承認済みB-04 Revision 2の頻度、世代数、暗号化、削除記録条件で保存する。以下の過去の受入記録でRevision 1を参照する箇所は当時の履歴である。
 
 ## 対象
 
 - [x] DB SnapshotとArtifact一覧を一つのBackup世代へ対応付ける
 - [x] Checksum、取得時刻、対象Version、検証結果を保存する
 - [x] 承認済み保持期間とRPOに従い世代を管理する
-- [x] DBとArtifactを同じ整合点で1日1回Backupし、直近3回の成功世代を保持する
-- [x] 4世代目の成功後に最古世代を削除し、失敗時は最終成功世代を保持して通知する
+- [x] DBとArtifactを同じ整合点で12時間ごとにBackupし、直近5回の成功世代を保持する
+- [x] 6世代目の成功後に最古世代を削除し、失敗時は最終成功世代を保持して通知する
 - [x] 削除済みArtifactを新世代へ含めず、削除記録をBackupへ含めて復元時に先に再適用する
 - [x] BackupをVPS外へ送信する前に別鍵で暗号化する
 
@@ -31,7 +31,7 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 - [x] DBだけまたはArtifactだけの不完全世代を復元候補にしない
 - [x] BackupをVPS外へ置く前に、B-07の宛先・Region・料金条件とデータ範囲、費用、副作用の個別承認を得る
 - [x] 定期検査で破損を検出できる
-- [x] 直近3回の成功世代を保持し、4世代目の成功後だけ最古を削除する
+- [x] 直近5回の成功世代を保持し、6世代目の成功後だけ最古を削除する
 - [x] Backup失敗時に既存の最終成功世代を削除せず、古い世代を部分書換えしない
 - [x] 削除記録を含む世代をArtifact提供前に再適用し、復元を運用者が手動実行できる
 
@@ -40,7 +40,7 @@ DBとArtifactを、復元時に対応関係を確認できる同じBackup世代�
 - [x] Backup作成とChecksum Test
 - [x] 欠落Artifactと壊れたDB Dumpの否定Test
 - [x] 保持世代削除のTest
-- [x] B-04の同一整合点、日次、3成功世代、4世代目削除、失敗保持、削除記録再適用、別鍵暗号化のTest
+- [x] B-04の同一整合点、12時間周期、5成功世代、6世代目削除、失敗保持、削除記録再適用、別鍵暗号化のTest
 
 ## Coordinator受入記録（2026-09-08）
 
@@ -68,7 +68,11 @@ PR #96の変更が`origin/main`のマージコミット`3bf7b064`へ取り込ま
 
 B-04 Revision 2でBackup cadenceを12時間ごと、RPOを最大12時間、保持を直近5成功世代、削除開始を6世代目成功後へ改訂した。既存のC0／C1／R1〜R5のEvidenceはRevision 1時点の履歴として保持し、書き換えない。
 
-現行Control Planeは`BACKUP_RETENTION_SUCCESS_GENERATION_COUNT = 3`、`BACKUP_DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000`であり、Revision 2と不一致である。この差分を [AWOP-10-03-R6](./AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) で修正し、12時間未満の再実行抑止、12時間到達時の実行、直近5成功世代保持、6世代目成功後だけ最古削除、失敗時保持を再検証する。Backup鍵のProduction runtime sourceはVPS上の`/etc/awop/secrets/backup-encryption-key.json`とし、実S3 Uploadを実装する際はこのSecret fileから既存`BackupEncryptionKey`へ変換して渡す。R6受入まで親Ticketを`IN_PROGRESS`とする。
+当時のControl Planeは`BACKUP_RETENTION_SUCCESS_GENERATION_COUNT = 3`、`BACKUP_DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000`であり、Revision 2と不一致だった。この差分を [AWOP-10-03-R6](./AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) で修正し、12時間未満の再実行抑止、12時間到達時の実行、直近5成功世代保持、6世代目成功後だけ最古削除、失敗時保持を再検証する計画とした。Backup鍵のProduction runtime sourceはVPS上の`/etc/awop/secrets/backup-encryption-key.json`とし、実S3 Uploadを実装する際はこのSecret fileから既存`BackupEncryptionKey`へ変換して渡す。R6受入まで親Ticketを`IN_PROGRESS`とする方針だった。
+
+## B-04 Revision 2受入（2026-09-28）
+
+AWOP-10-03-R6を受け入れた。Control Planeの12時間due判定、5成功世代保持、実CAPTURED G6成功後のみG1削除、失敗時とsynthetic世代時の非削除を対象Unit／Integration 15件、型検査、対象ESLint、差分検査で確認した。既存の同一整合点、暗号化、外部Write承認、Checksum、削除記録再適用、手動Restoreは変更されていない。子Ticketの完了と現行ACを照合し、親のRevision 2受入Gateを満たした。実S3 UploadとProduction scheduler実行は後続の外部操作・実装範囲に残る。
 
 ## 実装メモ
 
@@ -84,6 +88,6 @@ Backup先移行では暗号化済み5成功世代を新規S3 Bucketへ移し、C
 | --- | ---: | --- | --- |
 | [AWOP-10-03-C0](./AWOP-10-03-C0-backup-generation-checksum.md) | 5 | 親の先行依存 | DONE |
 | [AWOP-10-03-C1](./AWOP-10-03-C1-backup-retention-integrity.md) | 5 | C0、B-07 Revision 1 | DONE |
-| [AWOP-10-03-R6](./AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) | 1 | C1、R1〜R5、B-04 Revision 2、B-07 Revision 2 | READY |
+| [AWOP-10-03-R6](./AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) | 1 | C1、R1〜R5、B-04 Revision 2、B-07 Revision 2 | DONE |
 
 合計10人日。C0→C1の順で進め、外部保存は明示承認を必要とする。
