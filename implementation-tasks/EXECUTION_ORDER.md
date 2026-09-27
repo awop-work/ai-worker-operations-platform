@@ -42,7 +42,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 実行計画
 
-[AWOP-09-20](./09-interface-and-artifacts/tickets/AWOP-09-20-pr-integration-conflicts.md)はAWOP-09-19の未統合PR #193／#102／#38の競合解消である。仕様、Control Plane、Runnerの子Ticketは元PR Headで個別に進め、各PRのmainとの統合・CIを確認する。[AWOP-09-21](./09-interface-and-artifacts/tickets/AWOP-09-21-requirement-alignment.md)は要件更新 `9181b82` の実装である。共通契約C0を先行し、各Repositoryの09-20子Ticketで競合Scopeを解放した後、固定Role認可C1→Request・計画C2／Runner会話C3→Web C4、Supervisor仕様意図C13→Control Gate C5→Web C6、Runner手動統合C7→Control C8→Web C9、Control Provider方針C10→Runner CLI C11→Web C12を進める。同じRepositoryの共有Scopeは並行Dispatchしない。
+[AWOP-09-21](./09-interface-and-artifacts/tickets/AWOP-09-21-requirement-alignment.md)は要件更新 `9181b82` の実装である。共通契約C0を先行し、該当Repositoryの既存PRとmainの競合を通常のPR統合作業で解消した後、固定Role認可C1→Request・計画C2／Runner会話C3→Web C4、Supervisor仕様意図C13→Control Gate C5→Web C6、Runner手動統合C7→Control C8→Web C9、Control Provider方針C10→Runner CLI C11→Web C12を進める。同じRepositoryの共有Scopeは並行Dispatchしない。
 
 2026-09-21時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
 

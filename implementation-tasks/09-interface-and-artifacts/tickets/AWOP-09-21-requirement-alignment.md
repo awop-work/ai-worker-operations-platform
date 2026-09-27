@@ -5,7 +5,7 @@
 - 見積もり：50人日（子Ticket合計。各子のScopeを着手前に再確認する）
 - 対応要件：`requirements/02-project-access.md`、`03-request-contract.md`、`04-workflow.md`、`05-local-runner.md`、`07-conflict-and-gates.md`、`09-interface-and-artifacts.md`、`12-acceptance-scenarios.md`のcommit `9181b82`
 - 対応AC：AC-01、AC-02、AC-04、AC-06、AC-13、AC-17、AC-27
-- 依存：AWOP-09-19（DONE）、AWOP-09-20の該当Repository子Ticket
+- 依存：AWOP-09-19（DONE）
 
 ## 目的
 

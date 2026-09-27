@@ -6,7 +6,7 @@
 - 対応要件：`requirements/07-conflict-and-gates.md`（07-conflict-and-gates、12-acceptance-scenarios AC-04、commit `9181b82`）
 - 対応AC：AWOP-09-21の該当受け入れ条件
 - 親：AWOP-09-21
-- 依存：AWOP-09-21-C0、AWOP-09-21-C3、AWOP-09-20-C2
+- 依存：AWOP-09-21-C0、AWOP-09-21-C3
 - 所有Repository：`awop-runner`
 
 ## 目的
@@ -41,4 +41,4 @@ Supervisorが仕様変更と独立した食い違いを判定する。
 
 ## 実装メモ
 
-所有Repositoryは`awop-runner`。正式Ticketの受入済み仕様を正本とし、AWOP-09-20の当該PR競合解消とGroup Branch／Integration targetを確認してからREADYを判定する。外部Providerへの実接続、GitHubへの送信・Pushは対象とデータを確認し、別途承認範囲を照合する。
+所有Repositoryは`awop-runner`。正式Ticketの受入済み仕様を正本とし、該当Repositoryの既存PRとmainの競合状態、Group Branch／Integration targetを確認してからREADYを判定する。外部Providerへの実接続、GitHubへの送信・Pushは対象とデータを確認し、別途承認範囲を照合する。

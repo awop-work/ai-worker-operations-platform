@@ -6,7 +6,7 @@
 - 対応要件：`requirements/02-project-access.md`（02-project-access、12-acceptance-scenarios AC-01／AC-06、commit `9181b82`）
 - 対応AC：AWOP-09-21の該当受け入れ条件
 - 親：AWOP-09-21
-- 依存：AWOP-09-20-C1
+- 依存：AWOP-09-19（DONE）
 - 所有Repository：`awop-control-plane`
 
 ## 目的
@@ -44,4 +44,4 @@
 
 ## 実装メモ
 
-所有Repositoryは`awop-control-plane`。正式Ticketの受入済み仕様を正本とし、AWOP-09-20の当該PR競合解消とGroup Branch／Integration targetを確認してからREADYを判定する。外部Providerへの実接続、GitHubへの送信・Pushは対象とデータを確認し、別途承認範囲を照合する。
+所有Repositoryは`awop-control-plane`。正式Ticketの受入済み仕様を正本とし、該当Repositoryの既存PRとmainの競合状態、Group Branch／Integration targetを確認してからREADYを判定する。外部Providerへの実接続、GitHubへの送信・Pushは対象とデータを確認し、別途承認範囲を照合する。
