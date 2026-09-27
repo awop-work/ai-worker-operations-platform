@@ -277,18 +277,46 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-19 | [利用画面レビューのFollow-up](./tickets/AWOP-09-19-ui-review-followup.md) | 46（追加要望・親） | AWOP-09-18 | IN_PROGRESS |
+| AWOP-09-19 | [利用画面レビューのFollow-up](./tickets/AWOP-09-19-ui-review-followup.md) | 126（親子Ticket合計） | AWOP-09-18 | DONE |
 | AWOP-09-19-C1 | [サイドバーとProject切り替え](./tickets/AWOP-09-19-C1-sidebar-switcher.md) | 3 | AWOP-09-18-C0、AWOP-09-16-R2 | DONE |
 | AWOP-09-19-C2 | [本人識別とTask概要の表示契約](./tickets/AWOP-09-19-C2-identity-task-overview-contract.md) | 4 | AWOP-09-18-C1、AWOP-09-15-C0 | DONE |
-| AWOP-09-19-C3 | [概要とTask詳細の情報整理](./tickets/AWOP-09-19-C3-overview-task-copy.md) | 5 | C2、C10、AWOP-09-18-C1 | READY |
+| AWOP-09-19-C3 | [概要とTask詳細の情報整理](./tickets/AWOP-09-19-C3-overview-task-copy.md) | 5 | C2、C10、AWOP-09-18-C1 | DONE |
 | AWOP-09-19-C4 | [差し戻しと未割当への担当変更契約](./tickets/AWOP-09-19-C4-gate-decision-contract.md) | 5 | AWOP-09-18-C2 | DONE |
 | AWOP-09-19-C5 | [Project自動化設定の保存と操作API](./tickets/AWOP-09-19-C5-automation-settings-api.md) | 5 | AWOP-09-18-C4 | DONE |
+| AWOP-09-19-C5-R1 | [C5 Test compile修正](./tickets/AWOP-09-19-C5-R1-control-plane-test-compile.md) | 1 | C5 | DONE |
 | AWOP-09-19-C6 | [複数状態のローカルPreview Fixture](./tickets/AWOP-09-19-C6-preview-variants.md) | 3 | AWOP-09-18 | DONE |
 | AWOP-09-19-C7 | [承認画面の判断と担当変更UI](./tickets/AWOP-09-19-C7-gate-ui.md) | 4 | C4、C6 | DONE |
 | AWOP-09-19-C8 | [本人Runnerの表示契約](./tickets/AWOP-09-19-C8-personal-runner-contract.md) | 3 | C2、C5 | DONE |
-| AWOP-09-19-C9 | [Project設定と本人メニューの表示・操作](./tickets/AWOP-09-19-C9-settings-personal-menu.md) | 5 | C1、C5、C8 | IN_PROGRESS |
+| AWOP-09-19-C9 | [Project設定と本人メニューの表示・操作](./tickets/AWOP-09-19-C9-settings-personal-menu.md) | 5 | C1、C5、C8 | DONE |
+| AWOP-09-19-C9-R1 | [Project設定のGitHub Repository連携画面Preview](./tickets/AWOP-09-19-C9-R1-repository-connection-preview.md) | 2 | C5、C9 | DONE |
 | AWOP-09-19-C10 | [Task個別の概要を保存・表示する](./tickets/AWOP-09-19-C10-task-overview-persistence.md) | 4 | C2 | DONE |
-| AWOP-09-19-C11 | [Project自動化設定とFinalizer実行経路の接続](./tickets/AWOP-09-19-C11-finalizer-settings-execution.md) | 5 | C5、AWOP-04-09／04-10 | IN_PROGRESS |
+| AWOP-09-19-C11 | [Project自動化設定とFinalizer実行経路の接続](./tickets/AWOP-09-19-C11-finalizer-settings-execution.md) | 24（子Ticket合計） | C5、AWOP-04-09／04-10 | DONE |
+| AWOP-09-19-C11-D0 | [Runner Finalizer Protocol契約](./tickets/AWOP-09-19-C11-D0-finalizer-protocol-contract.md) | 2 | AWOP-04-09、04-10 | DONE |
+| AWOP-09-19-C11-D1 | [RunnerのGit Finalizer実行](./tickets/AWOP-09-19-C11-D1-runner-finalizer-operations.md) | 5 | D0、AWOP-05-06、05-07 | DONE |
+| AWOP-09-19-C11-D0-R1 | [Finalizer配送Protocol契約](./tickets/AWOP-09-19-C11-D0-R1-finalizer-delivery-protocol.md) | 2 | D0、D1 | DONE |
+| AWOP-09-19-C11-D0-R2 | [Finalizer配送Protocol Revisionの永続化](./tickets/AWOP-09-19-C11-D0-R2-finalizer-delivery-protocol-revision.md) | 2 | D0-R1 | DONE |
+| AWOP-09-19-C11-D1-R1 | [Runner本番Finalizer Session接続](./tickets/AWOP-09-19-C11-D1-R1-finalizer-production-session.md) | 3 | D0-R1、D1 | DONE |
+| AWOP-09-19-C11-D1-R2 | [Runner Finalizer成果のGroup Branch実体化](./tickets/AWOP-09-19-C11-D1-R2-finalizer-group-branch-materialization.md) | 2 | D1、D1-R1、C26 | DONE |
+| AWOP-09-19-C11-D2 | [Control Plane Finalizer接続](./tickets/AWOP-09-19-C11-D2-control-plane-finalizer.md) | 5 | D0-R1、D0-R2、D1、D1-R1、C5、AWOP-04-09／04-10 | DONE |
+| AWOP-09-19-C11-D3 | [Taskの手動Finalizer操作](./tickets/AWOP-09-19-C11-D3-task-finalizer-controls.md) | 3 | D2、C3 | DONE |
+| AWOP-09-19-C12 | [実装済み利用機能のUI網羅監査](./tickets/AWOP-09-19-C12-ui-coverage-audit.md) | 2 | なし | DONE |
+| AWOP-09-19-C13 | [Request作成と自分の非公開Request一覧](./tickets/AWOP-09-19-C13-request-intake-private-list.md) | 4 | C12、C13-I1 | DONE |
+| AWOP-09-19-C13-I1 | [本人用未承認Request Collection読取API](./tickets/AWOP-09-19-C13-I1-requester-private-request-list-api.md) | 3 | AWOP-03-01-D0、AWOP-09-01-C1、C12、C11-D2、C5-R1 | DONE |
+| AWOP-09-19-C14 | [Invite確認コード送信Browser API](./tickets/AWOP-09-19-C14-invite-confirmation-code-api.md) | 3 | C11-D2、C12 | DONE |
+| AWOP-09-19-C15 | [Invite受諾・拒否画面](./tickets/AWOP-09-19-C15-invite-acceptance-ui.md) | 4 | C14 | DONE |
+| AWOP-09-19-C16 | [Projectメンバー・招待一覧Browser API](./tickets/AWOP-09-19-C16-membership-read-api.md) | 3 | C11-D2、C12 | DONE |
+| AWOP-09-19-C17 | [Projectメンバー・Role・招待管理画面](./tickets/AWOP-09-19-C17-membership-admin-ui.md) | 4 | C16、C9-R1 | DONE |
+| AWOP-09-19-C18 | [Baseline初期解析とDraft Browser API](./tickets/AWOP-09-19-C18-baseline-analysis-api.md) | 5 | C11-D2、C12 | DONE |
+| AWOP-09-19-C19 | [Repository Map／Impact Map読取Browser API](./tickets/AWOP-09-19-C19-map-read-api.md) | 3 | C11-D2、C12、C18 | DONE |
+| AWOP-09-19-C20 | [Baseline Map・Repository Map・Impact Map画面](./tickets/AWOP-09-19-C20-project-map-ui.md) | 5 | C18、C19、C23、C24、C27 | DONE |
+| AWOP-09-19-C21 | [Task Workflow Graph画面](./tickets/AWOP-09-19-C21-workflow-graph-ui.md) | 2 | C12 | DONE |
+| AWOP-09-19-C22 | [受入済みナビゲーション・画面文言の統合Branch反映](./tickets/AWOP-09-19-C22-accepted-ui-copy-materialization.md) | 2 | C1、C3、C11-D3 | DONE |
+| AWOP-09-19-C23 | [Project初期解析のTask相関を解消する](./tickets/AWOP-09-19-C23-project-initial-analysis-task-correlation.md) | 3 | C18、C11-D2、C12 | DONE |
+| AWOP-09-19-C24 | [初期解析DraftのTaskなし確定とEvidence保存](./tickets/AWOP-09-19-C24-taskless-baseline-confirm-evidence.md) | 4 | C23、C18、C19 | DONE |
+| AWOP-09-19-C25 | [初期解析のRunner配送Protocol契約](./tickets/AWOP-09-19-C25-initial-analysis-delivery-protocol.md) | 2 | C11-D0-R1、C18 | DONE |
+| AWOP-09-19-C26 | [初期解析のRunner受領と冪等実行](./tickets/AWOP-09-19-C26-initial-analysis-runner-delivery.md) | 4 | C25、AWOP-05-05、AWOP-08-04 | DONE |
+| AWOP-09-19-C27 | [初期解析のControl Plane本番配送](./tickets/AWOP-09-19-C27-initial-analysis-control-delivery.md) | 4 | C23、C25、C26、C24 | DONE |
+| AWOP-09-19-C28 | [Control Plane標準Build Gateの復旧](./tickets/AWOP-09-19-C28-control-plane-build-gate.md) | 1 | C27 | DONE |
 
 ## 領域外
 
