@@ -329,7 +329,7 @@ jobs:
             "awop-work/awop-control-plane": "control-plane",
           };
           const inferred = sourceRepository === "" ? "" : repositoryTargets[sourceRepository];
-          const target = inferred ?? requestedTarget;
+          const target = inferred === "" ? requestedTarget : inferred;
           if (target !== "web" && target !== "control-plane") {
             throw new Error("target must be web or control-plane.");
           }
