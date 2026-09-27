@@ -13,7 +13,9 @@
     "agents": "npm run agents:build --silent && AWOP_AGENT_COMMAND='node dist/repository-agents/scripts/agents/agent-entry.js' node dist/repository-agents/scripts/agents/agent-cli.js",
     "check:agents": "npm run agents:build && node dist/repository-agents/scripts/agents/check-instruction-links.js",
     "check:deployment": "bash deployment/staging/validate-release.sh",
-    "deploy:staging": "bash deployment/staging/dispatch.sh"
+    "deploy:staging": "bash deployment/staging/dispatch.sh",
+    "deploy:staging:web": "bash deployment/staging/dispatch.sh web",
+    "deploy:staging:control-plane": "bash deployment/staging/dispatch.sh control-plane"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

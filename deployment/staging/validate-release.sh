@@ -15,8 +15,8 @@ const fail = (message) => {
   process.exit(1);
 };
 
-if (release.schemaVersion !== 1) {
-  fail("deployment/staging/release.json schemaVersion must be 1.");
+if (release.schemaVersion !== 2) {
+  fail("deployment/staging/release.json schemaVersion must be 2.");
 }
 if (release.environment !== "staging") {
   fail("deployment/staging/release.json environment must be staging.");
@@ -24,27 +24,29 @@ if (release.environment !== "staging") {
 if (release.publicBaseUrl !== "https://stg.awop.app") {
   fail("deployment/staging/release.json publicBaseUrl must be https://stg.awop.app.");
 }
-if (release.migrationCompatibility !== "expand-compatible") {
-  fail("Automatic develop deployment requires migrationCompatibility=expand-compatible.");
-}
 
-const expectedRepositories = new Map([
-  ["web", "awop-work/awop-web"],
-  ["controlPlane", "awop-work/awop-control-plane"],
-]);
-for (const [key, repository] of expectedRepositories) {
-  const entry = release[key];
+const expected = [
+  ["web", release.web, "awop-work/awop-web"],
+  ["controlPlane", release.controlPlane, "awop-work/awop-control-plane"],
+];
+for (const [key, entry, repository] of expected) {
   if (entry?.repository !== repository) {
     fail(`${key}.repository must be ${repository}.`);
   }
   if (entry?.branch !== "develop") {
     fail(`${key}.branch must be develop.`);
   }
-  if ("commit" in (entry ?? {})) {
-    fail(`${key}.commit must not be stored in release.json; the workflow records the resolved SHA.`);
-  }
+}
+if (release.controlPlane.migrationCompatibility !== "expand-compatible") {
+  fail("controlPlane.migrationCompatibility must be expand-compatible.");
 }
 NODE
+
+for file in \
+  "$repository_root/deployment/staging/systemd/awop-web.service" \
+  "$repository_root/deployment/staging/systemd/awop-control-plane.service"; do
+  test -f "$file"
+done
 
 bash -n "$repository_root/deployment/staging/dispatch.sh"
 bash -n "$repository_root/deployment/staging/deploy.sh"
