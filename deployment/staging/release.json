@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "environment": "staging",
+  "publicBaseUrl": "https://stg.awop.app",
+  "web": {
+    "repository": "awop-work/awop-web",
+    "branch": "develop"
+  },
+  "controlPlane": {
+    "repository": "awop-work/awop-control-plane",
+    "branch": "develop",
+    "migrationCompatibility": "expand-compatible"
+  }
+}

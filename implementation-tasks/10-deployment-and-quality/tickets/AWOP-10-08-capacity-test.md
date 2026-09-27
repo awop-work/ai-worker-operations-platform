@@ -5,7 +5,7 @@
 - 見積もり：8人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.5、18.6、[12](../../../requirements/12-acceptance-scenarios.md) AC-23、[13](../../../requirements/13-decisions.md) B-04、B-09
 - 対応AC：AC-10、AC-17、AC-23、20.1、Release Readiness
-- 依存：AWOP-10-01、AWOP-13-07、AWOP-13-20、AWOP-02-09、AWOP-06-09、B-04 Revision 1
+- 依存：AWOP-10-01、AWOP-13-07、AWOP-13-20、AWOP-02-09、AWOP-06-09、B-04 Revision 2
 
 ## 目的
 
@@ -46,9 +46,9 @@
 
 ## 実装メモ
 
-容量不足をApplicationの複雑化で隠さず、B-04の固定QuotaとB-07で承認したVPS構成を分けて記録する。2 GBの初期構成はUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円であり、Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。まず実測値をEvidence化する。
+容量不足をApplicationの複雑化で隠さず、B-04の固定QuotaとB-07で承認したVPS構成を分けて記録する。2 GBの初期構成はUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GB、日額28円、月額上限770円であり、Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。まず実測値をEvidence化する。
 
-Capacity試験ではS3 Standard東京（`ap-northeast-1`）のBackup世代、送信前暗号化、3成功世代保持も測定対象とするが、外部Resource、Account、Credential、Backup Dataの作成・Uploadは行わない。B-07の承認値と実際の契約・Resource操作は分離する。
+Capacity試験ではAmazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access、SSE-S3、TLS、最小権限IAM、既存Application側AES-256-GCM送信前暗号化、5成功世代保持も測定対象とするが、外部Resource、Account、Credential、Backup Dataの作成・Uploadは行わない。B-07の承認値と実際の契約・Resource操作は分離する。
 
 Project公平性、予約安全容量、サービス／Project上限、拒否理由・再試行時刻のProduction値は、AWOP-10-08-C0／C1の実測とB-09承認の後だけRelease Readinessへ反映する。容量不足を理由に分散化やProject境界を追加せず、2 GB不合格時はB-07に従って4 GBを再検証する。
 

@@ -1,0 +1,469 @@
+name: Deploy Staging
+
+on:
+  pull_request:
+    paths:
+      - 'deployment/staging/**'
+      - 'package.json'
+      - '.github/workflows/deploy-staging.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Component to deploy manually: web or control-plane; empty deploys both"
+        required: false
+        type: string
+      source_repository:
+        description: Repository that triggered this deploy; empty for a manual deploy
+        required: false
+        type: string
+      source_sha:
+        description: Exact merged commit SHA for the triggering repository
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: awop-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: self-hosted
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Validate release contract
+        run: bash deployment/staging/validate-release.sh
+
+      - name: Check whitespace
+        run: git diff --check
+
+  plan:
+    needs: validate
+    runs-on: self-hosted
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve deploy targets
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DEPLOY_TARGET: ${{ inputs.target }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from "node:fs";
+
+          if (process.env.EVENT_NAME === "pull_request") {
+            console.log("targets=[]");
+            process.exit(0);
+          }
+
+          const release = JSON.parse(
+            readFileSync("deployment/staging/release.json", "utf8"),
+          );
+          const requestedTarget = process.env.DEPLOY_TARGET?.trim() ?? "";
+          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
+          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
+
+          if ((sourceRepository === "") !== (sourceSha === "")) {
+            throw new Error("source_repository and source_sha must be supplied together.");
+          }
+          if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
+            throw new Error("source_sha must be a full Git commit SHA.");
+          }
+
+          const repositoryTargets = {
+            [release.web.repository]: "web",
+            [release.controlPlane.repository]: "control-plane",
+          };
+
+          let targets;
+          if (sourceRepository !== "") {
+            const inferredTarget = repositoryTargets[sourceRepository];
+            if (inferredTarget === undefined) {
+              throw new Error("Unsupported staging source repository.");
+            }
+            if (
+              requestedTarget !== "" &&
+              requestedTarget !== inferredTarget
+            ) {
+              throw new Error("target does not match source_repository.");
+            }
+            targets = [inferredTarget];
+          } else if (requestedTarget === "" || requestedTarget === "both") {
+            targets = ["web", "control-plane"];
+          } else if (
+            requestedTarget === "web" ||
+            requestedTarget === "control-plane"
+          ) {
+            targets = [requestedTarget];
+          } else {
+            throw new Error("target must be web, control-plane, both, or empty.");
+          }
+
+          console.log(`targets=${JSON.stringify(targets)}`);
+          NODE
+
+  build:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: plan
+    runs-on: self-hosted
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve target source
+        id: release
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from "node:fs";
+
+          const release = JSON.parse(
+            readFileSync("deployment/staging/release.json", "utf8"),
+          );
+          const target = process.env.DEPLOY_TARGET;
+          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
+          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
+          const entries = {
+            web: release.web,
+            "control-plane": release.controlPlane,
+          };
+          const entry = entries[target];
+
+          if (entry === undefined) {
+            throw new Error("Unsupported deploy target.");
+          }
+          if (sourceRepository !== "" && sourceRepository !== entry.repository) {
+            throw new Error("source_repository does not match the matrix target.");
+          }
+
+          const ref = sourceSha === "" ? entry.branch : sourceSha;
+          console.log(`repository=${entry.repository}`);
+          console.log(`ref=${ref}`);
+          console.log(`branch=${entry.branch}`);
+          console.log(`migration_compatibility=${release.controlPlane.migrationCompatibility}`);
+          console.log(`public_base_url=${release.publicBaseUrl}`);
+          NODE
+
+      - name: Check out target application
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.release.outputs.repository }}
+          ref: ${{ steps.release.outputs.ref }}
+          token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: sources/application
+
+      - name: Record resolved source SHA
+        id: resolved
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Configure read-only Protocol access
+        shell: bash
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
+          key="$RUNNER_TEMP/awop-protocol"
+          known_hosts="$RUNNER_TEMP/github-known-hosts"
+          printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          chmod 600 "$known_hosts"
+
+      - name: Ensure Linux amd64 build runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! docker info >/dev/null 2>&1; then
+            if [ "$(uname -s)" = "Darwin" ]; then
+              docker desktop start >/dev/null 2>&1 || true
+              for attempt in {1..45}; do
+                docker info >/dev/null 2>&1 && break
+                sleep 2
+              done
+            fi
+          fi
+          docker info >/dev/null
+          docker pull --platform linux/amd64 node:24.14.0-bookworm
+
+      - name: Build target for Linux amd64
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+
+          container_name="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-build"
+          docker_args=(
+            --rm
+            --name "$container_name"
+            --platform linux/amd64
+            --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
+            --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"
+            --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"
+            --workdir /workspace
+            --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'
+          )
+
+          if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+            docker_args+=(
+              --env APP_BASE_URL=https://stg.awop.app
+              --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'
+            )
+          fi
+
+          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+            set -euo pipefail
+            npm ci --ignore-scripts=false --no-audit --no-fund
+            npm run build
+            rm -rf .next/cache .git
+          '
+
+      - name: Remove Protocol SSH credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+
+      - name: Package target release
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
+          APPLICATION_BRANCH: ${{ steps.release.outputs.branch }}
+          APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
+          MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
+          PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
+          artifact="$RUNNER_TEMP/awop-release-artifact-$DEPLOY_TARGET"
+          rm -rf "$release" "$artifact"
+          mkdir -p "$release" "$artifact"
+
+          package_container="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-package"
+          verify_container="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-verify"
+
+          docker run --rm --name "$package_container" --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE/sources/application:/source:ro" \
+            --volume "$release:/release" \
+            --workdir /source \
+            node:24.14.0-bookworm \
+            bash -lc 'tar --exclude=".DS_Store" --exclude="._*" -czf /release/application.tar.gz .'
+
+          if tar -tzf "$release/application.tar.gz" | grep -Eq '(^|/)\._'; then
+            echo "Release contains macOS AppleDouble metadata." >&2
+            exit 1
+          fi
+
+          cp "deployment/staging/systemd/awop-${DEPLOY_TARGET}.service" "$release/service.unit"
+
+          RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
+          import { writeFileSync } from "node:fs";
+          import { join } from "node:path";
+
+          const target = process.env.DEPLOY_TARGET;
+          const commit = process.env.APPLICATION_SHA;
+          const manifest = {
+            schemaVersion: 2,
+            environment: "staging",
+            target,
+            releaseId: `${target}-${commit.slice(0, 12)}`,
+            publicBaseUrl: process.env.PUBLIC_BASE_URL,
+            application: {
+              repository: process.env.APPLICATION_REPOSITORY,
+              branch: process.env.APPLICATION_BRANCH,
+              commit,
+            },
+            ...(target === "control-plane"
+              ? { migrationCompatibility: process.env.MIGRATION_COMPATIBILITY }
+              : {}),
+            workflowRunId: process.env.GITHUB_RUN_ID,
+            workflowRunAttempt: process.env.GITHUB_RUN_ATTEMPT,
+          };
+          writeFileSync(
+            join(process.env.RELEASE_DIRECTORY, "release-manifest.json"),
+            JSON.stringify(manifest, null, 2) + "\n",
+          );
+          NODE
+
+          (
+            cd "$release"
+            sha256sum application.tar.gz service.unit release-manifest.json > SHA256SUMS
+          )
+
+          docker run --rm --name "$package_container" --platform linux/amd64 \
+            --volume "$release:/release:ro" \
+            --volume "$artifact:/artifact" \
+            --workdir /release \
+            node:24.14.0-bookworm \
+            bash -lc 'tar -czf /artifact/release-bundle.tar.gz application.tar.gz service.unit release-manifest.json SHA256SUMS'
+
+          docker run --rm --name "$verify_container" --platform linux/amd64 \
+            --volume "$artifact:/artifact:ro" \
+            node:24.14.0-bookworm \
+            bash -lc '
+              set -euo pipefail
+              mapfile -t entries < <(tar -tzf /artifact/release-bundle.tar.gz | sort)
+              expected=(
+                SHA256SUMS
+                application.tar.gz
+                release-manifest.json
+                service.unit
+              )
+              if [ "${#entries[@]}" -ne "${#expected[@]}" ]; then
+                printf "Unexpected release bundle entry count: %s\n" "${#entries[@]}" >&2
+                exit 1
+              fi
+              for index in "${!expected[@]}"; do
+                if [ "${entries[$index]}" != "${expected[$index]}" ]; then
+                  printf "Unexpected release bundle entry: %s\n" "${entries[$index]}" >&2
+                  exit 1
+                fi
+              done
+            '
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: awop-staging-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/awop-release-artifact-${{ matrix.target }}/release-bundle.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Clean build runtime
+        if: always()
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set +e
+          prefix="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}"
+          for suffix in build package verify; do
+            docker rm -f "${prefix}-${suffix}" >/dev/null 2>&1 || true
+          done
+
+          rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+          rm -rf \
+            "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
+            "$RUNNER_TEMP/awop-release-artifact-$DEPLOY_TARGET" \
+            "$GITHUB_WORKSPACE/sources/application"
+
+  deploy:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs:
+      - plan
+      - build
+    runs-on: self-hosted
+    environment: staging
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Prepare release download directory
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+          mkdir -p "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: awop-staging-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/awop-release-download-${{ matrix.target }}
+
+      - name: Extract and verify release bundle
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET/release-bundle.tar.gz"
+          release="$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+          test -f "$bundle"
+          tar -xzf "$bundle" -C "$release"
+
+          for file in application.tar.gz service.unit release-manifest.json SHA256SUMS; do
+            test -f "$release/$file"
+          done
+
+          (
+            cd "$release"
+            sha256sum -c SHA256SUMS
+          )
+
+      - name: Prepare Staging SSH credential
+        env:
+          AWOP_STAGING_SSH_PRIVATE_KEY: ${{ secrets.AWOP_STAGING_SSH_PRIVATE_KEY }}
+          AWOP_STAGING_KNOWN_HOSTS: ${{ secrets.AWOP_STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_STAGING_SSH_PRIVATE_KEY"
+          test -n "$AWOP_STAGING_KNOWN_HOSTS"
+          printf '%s\n' "$AWOP_STAGING_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/awop-staging-deploy-key"
+          printf '%s\n' "$AWOP_STAGING_KNOWN_HOSTS" > "$RUNNER_TEMP/awop-staging-known-hosts"
+          chmod 600 "$RUNNER_TEMP/awop-staging-deploy-key" "$RUNNER_TEMP/awop-staging-known-hosts"
+
+      - name: Deploy Staging release
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
+          AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
+          AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-known-hosts
+        run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+
+      - name: Clean deploy runtime
+        if: always()
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          rm -f "$RUNNER_TEMP/awop-staging-deploy-key" "$RUNNER_TEMP/awop-staging-known-hosts"
+          rm -rf \
+            "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" \
+            "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"

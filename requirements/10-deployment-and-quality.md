@@ -38,7 +38,7 @@ flowchart TB
 
 初期リリースでは状態を変更するWorkflow Controllerを一台だけActiveにする。
 
-初期構成はKAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとする。初期費用は無料、料金は日額28円、月額上限770円で、初期契約は日額・月額を使い、途中返金のない年額契約を使わない。
+初期構成はKAGOYA CLOUD VPSのUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとする。初期費用は無料、料金は日額28円、月額上限770円で、初期契約は日額・月額を使い、途中返金のない年額契約を使わない。
 
 Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に対象Instanceの国内配置、価格、構成を確認し、一つでも承認値と異なる場合は契約せず、B-07を`OPEN`へ戻して再決定する。
 
@@ -62,21 +62,23 @@ Production originは`https://awop.app`とする。
 Landing、Login、認証後の画面は同一Origin配下のRouteで提供し、初期リリースに別Application subdomainを設けない。
 招待URLは`https://awop.app`配下、TLSのDomainは`awop.app`とする。
 
+Stagingの公開Hostは`stg.awop.app`とする。これはProduction Applicationの別subdomainを設ける方針ではなく、Production切替前の検証環境を分離するためのStaging専用Hostである。実Stagingでは`https://stg.awop.app`を使用し、HTTPは同一HostのHTTPSへRedirectする。
+
 TLS証明書はCaddyを使って取得、更新する。
 
 DBとArtifactはVPS外へバックアップする。
 
-DBとArtifactは同じ整合点で1日1回Backupする。直近3回の成功世代を保持し、4世代目の成功後に最古の成功世代を削除する。Backupが失敗した場合は既存の最終成功世代を削除せず、異常を通知する。
+DBとArtifactは同じ整合点で12時間ごとにBackupする。RPOは最大12時間とする。直近5回の成功世代を保持し、6世代目の成功後に最古の成功世代を削除する。Backupが失敗した場合は既存の最終成功世代を削除せず、異常を通知する。
 
-BackupはVPS外へ送信する前に別鍵で暗号化する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録はBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。
+VPS外Backupは送信前に既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、Artifact暗号化鍵とは分離したBackup専用鍵で暗号化する。Backup専用鍵は初期リリースでは一つのactive keyだけを使用する。Control PlaneはVPS上のRepository外Secret file `/etc/awop/secrets/backup-encryption-key.json`から鍵を読み込み、fileは`version`と`keyBase64`だけを持ち、`keyBase64`はBase64 decode後32 bytesでなければならない。Secret directoryはControl Plane実行ユーザーだけがアクセスできる`0700`、fileは同じ実行ユーザー所有の`0600`とし、Repository、DB、Artifact、Backup、Log、Auditへ内容を保存・出力しない。VPS消失時の復旧用として同じkey/versionのOffline recovery copyを別保管し、初期リリースでは鍵ローテーションを行わない。Secret fileが欠落、読取不能、形式不正、32 bytes不一致の場合は未暗号化でS3へ送信せずBackupを失敗させる。外部Backup保存先側でも保存時暗号化を有効にし、TLSで送受信し、公開状態にしない。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録はBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。
 
 Production Domain `awop.app`のRegistrarはPorkbun LLCとし、1年単位で登録する。購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下であることを再確認し、一つでも満たさなければ購入せず、B-01とB-07を`OPEN`へ戻して再決定する。Domainは自動更新、Registrar Lock、2要素認証を有効にし、登録者Emailと支払方法を更新可能な状態に保つ。Domain更新価格と支払方法は更新日の60日前までに再確認する。初期リリースではRegistrarとAuthoritative DNSを固定結合せず、移管用Authorization Codeを取得できる契約を維持する。
 
-VPS外Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`とする。最初の50 TBまでの保存料金は0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとする。税、為替換算、Data transfer、復元時のRequestは利用量に応じた付随費用として月次確認する。S3 Bucketは公開せず、BackupはVPS外送信前にB-04の別鍵で暗号化し、同じ整合点のDB、Artifact、Checksum、削除記録を一つの世代として保存する。直近3回の成功世代を保持し、4世代目成功後だけ最古を削除する。Backup失敗時は既存の最終成功世代を削除しない。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない。
+VPS外Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`とする。Backup BucketはS3 Block Public Accessの4設定を有効にして公開せず、SSE-S3による保存時暗号化を使用する。Backupの送受信はTLSを使い、Backup用IAMは対象Bucketへの必要最小限の権限だけを与える。DB、Artifact、Checksum、削除記録を同じ整合点の一世代として保存し、直近5回の成功世代を保持し、6世代目成功後だけ最古を削除する。Backup失敗時は既存の最終成功世代を削除しない。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backend、SSE-KMSは初期構成へ追加しない。S3料金、Data transfer、復元時のRequest費用は契約直前と運用中にAWS公式Pricingで確認する。
 
 契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使い、Password、API Key、支払情報、個人情報、SecretをRepository、Ticket、Summary、Log、Auditへ保存しない。
 
-VPS移行時は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認を行い、確認後だけ旧VPSを削除する。Domain移管時は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行時は暗号化済みの3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する。
+VPS移行時は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認を行い、確認後だけ旧VPSを削除する。Domain移管時は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行時は暗号化済み5成功世代を新規S3 Bucketへ移し、Checksumと復元成功を確認した後だけ旧Bucketと旧契約を削除する。
 
 B-07の承認は、契約、Account作成、Domain購入・移管、VPS・S3・DNS・TLS Resource作成、支払情報登録、Credential発行、Data Upload、削除、外部設定変更の実行許可を含まない。各操作は後続Ticketで対象Resource、送信Data、費用、副作用を示し、別途明示承認を得る。B-04で承認した暗号化、Backup頻度、成功世代、削除記録の扱いは、外部Resourceの選定とは分離する。
 
@@ -96,7 +98,7 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 - Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
 - AI CLIとTest CommandへTaskに不要な認証情報を渡さない
 - BrowserとRunnerの通信をTLSで保護し、権限、承認、外部Git操作、Runner失効、Cancelを監査する
-- DBとArtifact Volumeは暗号化Storageを使い、添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理する
+- DBとArtifact Volumeは暗号化Storageを使い、添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化する。添付暗号化鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用担当のmacOS KeychainとOffline recovery copyで管理する
 - Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
 
 ### 18.2 整合性
@@ -124,6 +126,16 @@ Backup復元時は、復元前のExecution、Lease、Browser Session、Runner Se
 VPSまたはBackup先を移行するときは、最終Backup、Checksum、隔離環境での復元、DNSまたは接続先の切替、旧環境からの書込み停止、新環境の受入確認を順に行い、確認前に旧VPS、旧Bucket、旧契約を削除しない。Domain移管では登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。新しい外部Resourceへの契約、作成、Upload、設定変更は、B-07の承認とは別に対象、送信Data、費用、副作用の明示承認を必要とする。
 
 Browser利用者は再ログインする。Runner OwnerはWebから既存Runnerを再認証し、新しいRunner Device Credentialを発行する。Runner IDは維持する。
+
+#### 復旧RunbookとRTO測定境界
+
+Backup復旧は、全PayloadのIntegrity検証、書込み停止、DB復元、削除記録再適用、Artifact復元、Restore Generation更新と旧状態失効、Application／Migration確認、Browser再ログイン、Runner再認証、Checkpoint／Worktree／Local Git／Remote照合の順で行う。途中失敗では再開せず、安全境界を維持する。
+
+RTOの具体値は復旧演習前に推測で固定しない。RTO測定は、運用担当が障害復旧を開始して最初の安全化操作へ着手した時刻を開始点とし、Restore Generation更新、旧状態失効、Application／Migration確認、Browser／Runner再認証、ローカルとRemoteの照合をすべて終え、新しいExecutionを許可できると判定した時刻を終了点とする。Application Process起動やHealth Check成功だけをRTO終了点にしない。
+
+具体的な操作順、失敗時停止条件、Evidence項目は `docs/dev/control-plane-recovery.md` を正本Runbookとする。
+
+障害時の入口判断は `docs/dev/rollback-recovery-decision.md` を正本とする。まず新規Executionと外部書込みを停止し、(1) DB／Migration状態を安全に確認できるか、(2) 現Schemaと対象Application／直前の検証済みReleaseが互換か、(3) Dataを保持したForward修正が可能か、(4) 検証済みRestore Candidateへ戻す必要があるか、の順に確認する。状態または互換性が不明な場合は停止継続し、推測によるRollback、Restore、Reset、Migration resolveを行わない。Application Rollback、Forward修正、Backup Restoreは別の復旧経路として扱う。
 
 ### 18.4 拡張性
 

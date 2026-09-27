@@ -38,7 +38,7 @@ B-05 Revision 1により、通常Projectでは自動Commit、自動Push、Draft 
 
 B-06 Revision 1により、Runnerの正式な配布入口は`awop.app`と同一OriginのRunner設定・CLI利用手順ページとする。初期配布物は、Apple Silicon上のmacOS 26.xだけを対応環境とする、Developer ID Application署名・Apple notarization成功確認済みRunner Host bundleと固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。ページには現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Download Link、User scopeのinstall・手動更新・uninstall手順を掲載する。Node.jsの事前導入、管理者権限、System-wide install、自動Updateは要求しない。Intel Mac、macOS 25以前、Windows、Linuxは対応済みと表示しない。
 
-B-07 Revision 1により、初期VPSはKAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとし、日額28円・月額上限770円の日額・月額契約を使う。Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。2 GB構成がLoad・Soak・再起動・Backup容量試験で不合格の場合は、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円・月額上限1,760円へ変更して再検証し、4 GBでも不合格または安全な変更不可ならB-07を`OPEN`へ戻して再決定する。Production Domain `awop.app`はPorkbun LLCで1年登録し、購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認する。VPS外Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、`ap-northeast-1`とし、S3 Bucketを非公開にして送信前にB-04の別鍵で暗号化する。
+B-07 Revision 2により、初期VPSはKAGOYA CLOUD VPSのUbuntu Server 24.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBとし、日額28円・月額上限770円の日額・月額契約を使う。Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。2 GB構成がLoad・Soak・再起動・Backup容量試験で不合格の場合は、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円・月額上限1,760円へ変更して再検証し、4 GBでも不合格または安全な変更不可ならB-07を`OPEN`へ戻して再決定する。Production Domain `awop.app`はPorkbun LLCで1年登録し、購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認する。VPS外Backup先はAmazon S3 Standardの東京リージョン（`ap-northeast-1`）を使い、Block Public Accessを有効にして非公開とし、SSE-S3、TLS、最小権限IAMを使用する。VPS外送信前には既存のApplication側AES-256-GCM Backup暗号化を必須で使用する。
 
 B-07の承認値はRelease Readinessの構成・料金・Data配置・Domain登録可否・非Premium・Backup送信境界の判定へ使う。承認値と不一致なら契約または購入を行わず、該当Decisionを`OPEN`へ戻して再決定する。B-07の承認だけでは契約、購入、Account・Resource作成、Credential発行、Data Upload、外部設定変更を実行せず、各操作は対象、送信Data、費用、副作用の明示承認を別途必要とする。
 
@@ -51,7 +51,7 @@ B-07の承認値はRelease Readinessの構成・料金・Data配置・Domain登�
 - 競合と記録：ファイル競合、意味上の競合、Conflict Review、Repository Map／Code Graph、Impact Map、Artifact、Audit、検証記録、Integration Confirmation、Map Change Approval
 - 公開運用：Finalizerの自動Commit／Push／Draft PR設定、B-06承認済みRunner配布物、VPS、Domain、TLS、バックアップ、Demo Repositoryを使ったEnd-to-End Demo
 
-公開運用で使うVPS、Domain、VPS外BackupはB-07承認値に限定する。B-07で承認したS3 Standard東京は初期Backup先であり、19.3の「Object Storage」は追加Backendや汎用Storage機能を自動的に許可しない。
+公開運用で使うVPS、Domain、VPS外BackupはB-07 Revision 2の条件に従う。VPS外BackupはAmazon S3 Standard東京（`ap-northeast-1`）を使い、Block Public Access、SSE-S3、TLS、最小権限IAM、Application側AES-256-GCM送信前暗号化を満たす。
 
 ### 19.3 進捗が良い場合の実装順
 
@@ -97,7 +97,7 @@ Feature Freezeでは次の条件を確認する。
 - 19.2の基準機能を実装している
 - Data Model変更、新しい外部連携、追加Adapterを停止している
 - 未完了の追加機能を無効化できる
-- Release Candidate用のMigrationとRollback手順を固定している
+- Release Candidate用のMigrationとRollback手順を固定し、障害時に停止継続／Application Rollback／Forward修正／Backup Restoreのどれへ進むかを、DB／Migration状態、Schema互換性、Data保持可否、Restore Candidateの検証結果から一意に判断できる
 
 Release Readiness Gateでは次の条件を確認する。
 
@@ -106,13 +106,13 @@ Release Readiness Gateでは次の条件を確認する。
 - Project間分離、権限、二重受領防止、停止前Executionの拒否、Secret送信防止のTestが通る
 - 新しいmacOSユーザーがRunner登録から最初のTask実行まで完了できる
 - Runner設定・CLI利用手順ページを入口として、対応環境、Version付きZIP、checksum、署名・notarization確認、User scopeのinstall・手動更新・uninstallを一意にたどれる
-- B-07のKAGOYA構成、日額・月額上限、国内Data配置、`awop.app`のPorkbun登録可能性・非Premium・価格、S3 Standard東京のRegion・価格・非公開・送信前暗号化を契約または購入直前に再確認している
+- B-07のKAGOYA構成、日額・月額上限、国内Data配置、`awop.app`のPorkbun登録可能性・非Premium・価格、およびVPS外Backup保存先の国内配置・保存時暗号化・TLS・非公開・最小権限・復元可能性・最新料金を契約またはResource作成直前に再確認している
 - B-07承認値との不一致時に契約・購入・Resource作成・Data Uploadを行わず、B-01またはB-07を`OPEN`へ戻せる
 - 未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを公開または有効化していない
 - VPS再起動後とBackup復元後に状態を照合し、安全に再開できる
 - DBとArtifactのBackupから復旧できる
 - データ消失、権限越境、二重実行、未検証内容の統合、Demo停止につながる既知障害が残っていない
-- 本番Deploy、Rollback、Demo初期化、障害時説明の手順を用意している
+- 本番Deploy、Rollback、Demo初期化、障害時説明の手順を用意し、Rollback / Recovery入口RunbookからBackup Restore Runbookへ一意に遷移できる
 
 Feature Freeze後は、Release Readinessの条件を満たすための修正と展示準備だけを行う。予備期間に修正した場合も、関連する回帰TestとEnd-to-End Demoを再実行し、Rollbackできることを確認する。
 

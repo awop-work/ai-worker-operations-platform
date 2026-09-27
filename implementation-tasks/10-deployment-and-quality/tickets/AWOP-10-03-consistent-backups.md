@@ -1,11 +1,11 @@
 # AWOP-10-03: DBとArtifactの整合Backup
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：10人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1、18.3、[13](../../../requirements/13-decisions.md) B-04
 - 対応AC：AC-17、20.1
-- 依存：AWOP-09-08、AWOP-13-07、B-04 Revision 1、B-07
+- 依存：AWOP-09-08、AWOP-13-07、B-04 Revision 2、B-07 Revision 2
 
 ## 目的
 
@@ -64,19 +64,26 @@ AWOP-10-03-R5の`CAPTURED`候補境界、synthetic世代除外、Retention削除
 
 PR #96の変更が`origin/main`のマージコミット`3bf7b064`へ取り込まれたことを確認した。DB／Artifactの同一整合点、実bytes Payload、Fresh DB Gate、Capture provenance、body-inclusive Data Scope、`CAPTURED`境界、Retention／Restoreの検証、および外部S3／IAM／Credential／Uploadを実行しない承認境界を確認した。親Gateを満たしたため、AWOP-10-03を`DONE`として受入する。
 
+## B-04 Revision 2追補（2026-09-25）
+
+B-04 Revision 2でBackup cadenceを12時間ごと、RPOを最大12時間、保持を直近5成功世代、削除開始を6世代目成功後へ改訂した。既存のC0／C1／R1〜R5のEvidenceはRevision 1時点の履歴として保持し、書き換えない。
+
+現行Control Planeは`BACKUP_RETENTION_SUCCESS_GENERATION_COUNT = 3`、`BACKUP_DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000`であり、Revision 2と不一致である。この差分を [AWOP-10-03-R6](./AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) で修正し、12時間未満の再実行抑止、12時間到達時の実行、直近5成功世代保持、6世代目成功後だけ最古削除、失敗時保持を再検証する。Backup鍵のProduction runtime sourceはVPS上の`/etc/awop/secrets/backup-encryption-key.json`とし、実S3 Uploadを実装する際はこのSecret fileから既存`BackupEncryptionKey`へ変換して渡す。R6受入まで親Ticketを`IN_PROGRESS`とする。
+
 ## 実装メモ
 
-公開ベータで必要な一つのBackup方式に限定し、複数Backendの共通層を作らない。B-07 Revision 1で、外部Backup先はAmazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`と承認した。保存料金は最初の50 TBまで0.025 USD／GB-month、PUT・COPY・POST・LISTは1,000 requestあたり0.0047 USD、GETその他は10,000 requestあたり0.0037 USDとし、税、為替換算、Data transfer、復元時のRequestは月次確認する。
+公開ベータで必要な一つのBackup方式に限定し、複数Backendの共通層を作らない。B-07 Revision 2では外部Backup先をAmazon S3 Standard東京（`ap-northeast-1`）とし、Block Public Access、SSE-S3、TLS、最小権限IAMを使う。B-04 Revision 2に同期して直近5成功世代を保持し、VPS外送信前には既存のAES-256-GCM Backup暗号化・復号実装を必須で使用する。
 
-S3 Bucketは公開せず、BackupはVPS外送信前にB-04の別鍵で暗号化する。同じ整合点のDB、Artifact、Checksum、削除記録を一世代として扱い、直近3成功世代を保持し、4世代目成功後だけ最古を削除する。失敗時は最終成功世代を削除せず、S3 Versioning、Object Lock、追加Replication、Glacier、複数Backendは初期構成へ追加しない。契約、Bucket作成、IAM・Credential発行、Data Upload、外部設定変更は本Ticketで行わず、対象、送信Data、費用、副作用の明示承認後に行う。
+S3 BucketはBlock Public Accessを有効にして非公開とし、SSE-S3、TLS、最小権限IAMを使う。同じ整合点のDB、Artifact、Checksum、削除記録を一世代として扱い、B-04 Revision 2の直近5成功世代保持と6世代目成功後の最古削除を適用する。失敗時は最終成功世代を削除しない。VPS外送信前には既存Application側AES-256-GCM Backup暗号化を必須で使用する。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backend、SSE-KMSは初期構成へ追加しない。契約、Bucket作成、IAM Credential発行、Data Upload、外部設定変更は本Ticketで行わず、対象、送信Data、費用、副作用の明示承認後に行う。
 
-Backup先移行では暗号化済みの3成功世代を新規保存先へ移し、復元成功後だけ旧Bucketと旧契約を削除する。Backup失敗時は既存の最終成功世代と旧環境を保持する。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Log、Auditへ保存しない。
+Backup先移行では暗号化済み5成功世代を新規S3 Bucketへ移し、Checksumと復元成功を確認した後だけ旧Bucketと旧契約を削除する。Backup失敗時は既存の最終成功世代と旧環境を保持する。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Log、Auditへ保存しない。
 
 ## 分割済み子チケット
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
 | [AWOP-10-03-C0](./AWOP-10-03-C0-backup-generation-checksum.md) | 5 | 親の先行依存 | DONE |
-| [AWOP-10-03-C1](./AWOP-10-03-C1-backup-retention-integrity.md) | 5 | C0、B-07 | DONE |
+| [AWOP-10-03-C1](./AWOP-10-03-C1-backup-retention-integrity.md) | 5 | C0、B-07 Revision 1 | DONE |
+| [AWOP-10-03-R6](./AWOP-10-03-R6-b04-r2-backup-cadence-retention.md) | 1 | C1、R1〜R5、B-04 Revision 2、B-07 Revision 2 | READY |
 
 合計10人日。C0→C1の順で進め、外部保存は明示承認を必要とする。
