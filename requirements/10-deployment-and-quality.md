@@ -129,7 +129,7 @@ Browser利用者は再ログインする。Runner OwnerはWebから既存Runner�
 
 - 一人のユーザーが複数Runnerを登録できる設計にする
 - Runner OwnerがWorker種別ごとの上限を将来設定できるようにする
-- Codex CLI以外のAgent Adapterを追加できるようにする
+- 初期対応のCodex CLIとClaude Code以外のAgent Adapterを追加できるようにする
 - ProjectとRepositoryを一対多で管理する
 - Generic Analyzerへ言語やFramework別のAnalyzerを追加できるようにする
 

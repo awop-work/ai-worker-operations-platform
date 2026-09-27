@@ -7,6 +7,8 @@
 ```mermaid
 flowchart TB
     REQUEST["CLARIFYINGでGoalと変更後状態を確認"]
+    SPEC{"仕様変更か、独立した仕様の食い違いか"}
+    REPLAN["仕様変更として再承認・作業を見直す"]
     RANGE{"技術範囲を確定できるか"}
     EXPLORE["Explore Task"]
     IMPACT["Planned Impactを作成"]
@@ -18,7 +20,10 @@ flowchart TB
     REVIEW["Conflict Review"]
     HUMAN["Human Gate"]
 
-    REQUEST --> RANGE
+    REQUEST --> SPEC
+    SPEC -->|仕様変更| REPLAN
+    REPLAN --> RANGE
+    SPEC -->|独立した仕様の食い違い、または仕様以外の影響| RANGE
     RANGE -->|いいえ| EXPLORE --> IMPACT
     RANGE -->|はい| IMPACT
     IMPACT --> ENGINE
@@ -77,7 +82,7 @@ flowchart TB
 | 種類 | 例 | 主な判定材料 |
 | --- | --- | --- |
 | ファイル競合 | 同じファイルを同時に変更する | File、Symbol、Change Reservation |
-| 仕様競合 | 同じフォーム要素を追加するTaskと削除するTask | Impact Map、変更前後の状態 |
+| 仕様競合 | 別々に有効な仕様が、同じフォーム要素の追加と削除を要求する | Task Contract、Impact Map、変更前後の状態 |
 | API契約競合 | FrontendとBackendが異なるRequest／Responseを前提にする | API契約、Impact Map |
 | 依存関係 | Backend変更後にFrontendを対応する | Task Graph、Impact Map |
 | 調査の陳腐化 | 変更中の領域を別Taskが調査する | 読み取り範囲、書き込み範囲 |
@@ -86,6 +91,8 @@ flowchart TB
 
 Task化前に、SupervisorはGoal、期待する変更後状態、既存Taskとの関係、Requesterが判断できる優先順位を確認する。ここで不明な点はRequesterへ質問し、Task Contractへ反映する。
 
+Supervisorは、既存仕様と新しい依頼の内容が異なる場合、まず既存仕様を変更・置換する意図か、別々に有効な仕様が食い違っているかを判定する。意図が不明なときは新しい要件・仕様チケットのRequesterへ質問し、推測だけで仕様競合やHuman Gateを確定しない。既存仕様の変更・置換であれば、変更対象のTask ContractのRequesterが新Versionを承認し、影響を受けるTask Plan、Task Group／Taskを見直す。この見直し自体は仕様競合として扱わない。別々に有効な仕様の受け入れ条件を同時に満たせない場合だけ、仕様競合として判定する。
+
 承認後も技術的な変更範囲を確定できない場合はExplore Taskを作成する。初期計画で範囲を確定できる場合はExploreを省略できる。
 
 Supervisorは調査結果からPlanned Impactを作成し、Implementation TaskをQueueへ登録する直前に競合を判定する。範囲を確定できるまではImplementation Taskを作成しない。
@@ -93,6 +100,7 @@ Supervisorは調査結果からPlanned Impactを作成し、Implementation Task�
 | 残っている不明点 | 処理 |
 | --- | --- |
 | Goal、変更後状態、既存Taskとの関係 | Requesterへ質問する |
+| 既存仕様の変更か、独立した仕様の食い違いか | 新しい要件・仕様チケットのRequesterへ意図を確認する |
 | File、Symbol、API、Dataなどの技術範囲 | Explore Taskを作成する |
 | Task間の依存、協調、競合 | SupervisorがConflict Reviewを行う |
 | 採用する仕様、Projectとしての優先順位 | Human Gateへ送る |
@@ -123,7 +131,7 @@ Supervisorは調査結果からPlanned Impactを作成し、Implementation Task�
 
 権限を持つユーザーは、長期間受領されない先行Taskを保留にして次のTaskへ順番を譲れる。
 
-同じフォーム要素の追加と削除など、複数Taskの受け入れ条件を同時に満たせない場合は、先行Taskの完了だけでは解除しない。採用する仕様をHuman Gateで決める。
+別々に有効な仕様が同じフォーム要素の追加と削除を求めるなど、複数Taskの受け入れ条件を同時に満たせない場合は、先行Taskの完了だけでは解除しない。採用する仕様をHuman Gateで決める。既存仕様の変更に伴うTaskの修正はこの競合に含めない。
 
 Task Groupと子Taskの担当方針は9.2と9.3に従う。
 
@@ -145,17 +153,19 @@ Review中にRunnerがオフラインになった場合は別Runnerへ自動移�
 
 ### 10.6 仕様競合の判断者
 
-Requesterは、自分が登録した後続TaskのClaim成立前に限り、取り下げ、保留、Task Contract内の修正、重複による終了を判断できる。確定済みの仕様がTask Contract、Map、過去のHuman Gate、Artifactにある場合は、そのEvidenceを使ってSupervisorが再判定する。
+仕様競合のHuman Gateは、判断待ちになったTaskの元の要件・仕様チケットを作成したRequesterを最初の承認者とする。Taskを生成したSupervisorやTask Assigneeを作成者として扱わない。Requesterは自分のTaskについて、Claim成立前の取り下げ、保留、Task Contract内の修正、重複による終了を判断できる。確定済みの仕様がTask Contract、Map、過去のHuman Gate、Artifactにある場合は、そのEvidenceを使ってSupervisorが再判定する。
 
-次の場合はProject Adminへエスカレーションする。
+Requesterが判断できない場合、または次の場合はProject Adminへエスカレーションする。
 
 - 別のRequesterが登録したTaskを変更または中止する必要がある
 - 複数Taskの優先順位をProjectとして決める必要がある
-- 以前の仕様と新しい仕様が矛盾する
+- 別々に有効な仕様の採否をRequesterだけでは決められない
 - 長期間保留されたTaskが現在も有効か判断できない
 - 判断根拠が存在しない、または複数Requesterの判断が一致しない
 
-Taskが古いという理由だけでは自動的に無効化しない。複数Taskの優先順位を決める権限は、初期リリースではProject Adminに限定する。
+Taskが古いという理由だけでは自動的に無効化しない。他のRequesterのTaskを変更する判断と、複数TaskのProjectとしての優先順位を決める権限はProject Adminに限定する。Human Gateでは、食い違うTask Contract／Task、両立できない内容、Supervisorの推奨案、その根拠と影響、判断可能な方針を示す。判断材料が足りなければSupervisorへ追加調査を求め、同じ承認者へ再提出する。
+
+仕様競合の判断操作では、Supervisorの提案を採用する、別の方針を指定する、追加調査を求める、の三つを区別する。別の方針の指定だけで他のRequester's Taskや承認済みTask Contractを直接変更しない。Task Contractの変更が必要なら該当Requesterの再承認を経る。担当変更は判断内容とは別の操作とする。
 
 ### 10.7 Conflict Engineの境界
 
@@ -281,7 +291,8 @@ Task Contractの初回承認と再承認はApprovalで扱う。実行中Taskが�
 | Remote統合を自動確認できない場合のEvidence選択 | Task Assignee |
 | DONE確定前のMap Change Set | Task Assignee |
 | Claim成立前の後続Taskの取り下げ、保留、Task Contract内の修正 | 後続TaskのRequester |
-| 複数RequesterのTaskに対する優先順位の判断 | Project Admin |
+| 別々に有効な仕様の食い違い | 判断待ちTaskの元の要件・仕様チケットのRequester |
+| 他のRequesterのTaskの変更またはProject全体の優先順位の確定 | Project Adminへエスカレーション |
 
 承認者は、承認、却下、差し戻し、担当変更（内部判断はESCALATE）を選択できる。条件付き承認は扱わない。
 

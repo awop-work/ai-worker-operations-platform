@@ -28,7 +28,7 @@ flowchart TB
 - Project Dashboard
 - 自分の非公開Request
 - Projectへ公開されたTask Board
-- Request ChatとTask Contract承認
+- Web ChatからのRequest・作業計画の相談とTask Contract承認。Local RunnerのAI CLIから開始した会話も同じProjectのRequest・Task Planへ反映する
 - Task DetailとWorkflow Graph
 - Queue、Task Assignee、Task Group
 - Runner状態と実行枠
@@ -36,7 +36,7 @@ flowchart TB
 - ApprovalとHuman GateのInbox
 - Repository Map／Code Graph
 - Impact Map
-- Project設定、Role、Permission
+- Project Adminだけが開けるProject設定。参加者の管理用Roleと二つの追加Roleの割当を扱う
 
 ### 14.2 Project Dashboard
 
@@ -61,6 +61,8 @@ Dashboardの概要は認証済み本人が担当するTaskに絞り、次の実�
 
 Task Detailでは、Project参加者がそのTaskにテキストコメントを投稿し、投稿者と投稿日時付きで時系列に閲覧できる。コメントはTaskとProjectに紐付けて永続化し、Project外の利用者には閲覧・投稿させない。VIEWERを含むTask閲覧可能なProject参加者は投稿できる。空白だけの本文と長すぎる本文はServerで拒否し、投稿の成否と再試行方法を画面に示す。コメントの投稿だけでTask状態、Workflow、Human Gate判断、Request Chatを変更しない。初期範囲ではコメントの編集・削除、添付、通知を扱わない。
 
+Project設定には操作権限の編集、権限マトリクス、「現在のユーザーの権限」一覧を置かない。管理用Roleの権限は全Projectで同じ固定値とし、Project Adminが参加者ごとに管理用Roleと二つの追加Roleを割り当てる。
+
 Task Detailには、既存の確定済みTask情報に基づく概要を表示する。概要の根拠がない場合は推測で生成しない。利用者向けの見出しと説明は内部用語や識別子の羅列を避け、必要な内部識別子は詳細情報として保持する。
 
 進捗率の算出方法は未決定とする。
@@ -83,7 +85,7 @@ Web BrowserとControl Server、Local RunnerとControl Serverの通信には内�
 
 BrowserはSession Cookieを使い、Local RunnerはRunner Tokenを使う。
 
-Runnerとの通信はTask受領、Heartbeat、状態通知、Artifact転送、Map Version通知を扱う。
+Runnerとの通信はRequestの会話とTask Contract承認、承認済みTask Contractに沿った作業計画の相談、Task受領、Heartbeat、状態通知、Artifact転送、Map Version通知を扱う。CLIからの作成・承認・計画操作はRunner経由でControl Serverへ送信し、Control Serverが本人とProjectの権限を再確認して永続化する。
 
 Control ServerはRunnerへ送る操作ごとに変更されない操作IDを発行する。同じ操作IDと同じ実行内容を再受信したRunnerは処理を繰り返さず、保存済みの結果を返す。同じ操作IDで実行内容が異なる場合は拒否する。
 
@@ -97,7 +99,7 @@ Commit、Push、PR作成の結果通知が失われた場合、RunnerはReposito
 
 初期リリースでは、外部プログラムがAPI Tokenを使ってRequestを作成する機能を提供しない。
 
-Request作成、質問回答、Task Contract承認、Human Gate解除はWebアプリケーションへ統一する。
+Request作成、質問回答、Task Contract承認、承認済みTask Contractに沿った作業計画の相談はWeb ChatとLocal Runner上のAI CLIの両方で扱う。会話を始めた入口でチケット化まで進める。Human Gateの判断はWebアプリケーションで扱う。
 
 ### 15.3 GitHubとRepository
 
@@ -113,19 +115,17 @@ Control Serverは、正規化したRepository識別子、基準Branch、Commit S
 
 ### 15.4 AI CLI
 
-初期の必須AdapterはCodex CLIとする。
+初期の必須AdapterはCodex CLIとClaude Codeとする。RunnerとControl Server間の会話・Task・Execution結果は共通の契約を使い、各CLI固有の起動方法と入出力はLocal Runner内のAdapterで吸収する。両CLIの実接続を初期リリースの受け入れで検証する。
 
-Claude Code Adapterは、進捗に余裕がある場合またはハッカソン後に実装する。
+Runner Ownerは自分のLocal Runnerに設定した認証済みCLIを選択する。Project AdminによるAI ProviderまたはAdapterのProject単位の個別許可と、Runner OwnerによるProvider AccountのProject単位の追加許可は要求しない。対応するAdapter、ローカル認証、Runner／Repository Binding、Taskの実行権限を満たさない場合はAI CLIを起動しない。
 
 AI CLIのLogin情報とAPI KeyはLocal Runner側に保持し、Control Serverへ送信しない。
 
-Project AdminはProjectで利用できるAI ProviderとAdapterを許可する。Runner Ownerは、自分のLocal Runnerに設定したProvider AccountをProjectで使うことを許可する。両方の許可がない場合、AI CLIを起動しない。
-
 AI CLIは、Task Contract、Taskに必要なファイルまたはコード断片、Test結果の抜粋を外部AI Providerへ送信できる。Repository全体、Taskと無関係なファイル、認証情報、Secret候補、Raw Logを意図的なContextとして渡さない。
 
-AI CLIが読み取った内容は外部AI Providerへ送信され得る。Project AdminとRunner OwnerはProject単位の許可時に送信対象とProviderの利用条件を確認し、実行ごとの確認は求めない。
+AI CLIが読み取った内容は外部AI Providerへ送信され得る。Runner OwnerはCLIの設定と選択時に送信対象とProviderの利用条件を確認する。Project設定にProvider／Adapter許可の入力や一覧を設けず、実行ごとの追加許可も求めない。
 
-Local Runnerは、Providerとの暗号化通信を後から検査する方式に依存せず、AI CLIへ渡すPath、Context、環境変数を起動前に制限する。Control ServerにはProvider、Adapter、許可した方針のVersionだけを記録し、Provider Accountの認証情報は記録しない。
+Local Runnerは、Providerとの暗号化通信を後から検査する方式に依存せず、AI CLIへ渡すPath、Context、環境変数を起動前に制限する。Control ServerにはTask実行に使ったProviderとAdapterを記録し、Provider Accountの認証情報は記録しない。
 
 ### 15.5 メール配信
 
@@ -205,10 +205,10 @@ Control Serverへ保存した添付内容は、Artifact閲覧権限を持つProj
 - Workerの開始、停止、失敗、再開
 - Human Gateの作成、判断、解除
 - Inviteの発行、再発行、受諾、拒否、取消し、失効
-- AI ProviderとAdapterの許可、Runner OwnerによるProvider Account利用許可
+- Task実行に使ったAI CLI、Adapter、Provider
 - Repository由来Commandの外部通信許可
 - Secret検査による送信拒否、隔離、再送
-- RoleとPermissionの変更
+- 参加者の管理用Roleと追加Roleの割当・解除
 - Mapの作成、編集、確定、Version更新
 - Commit、Push、PRなどのGit操作
 - Artifactの作成、変更、削除

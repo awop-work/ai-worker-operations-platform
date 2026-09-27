@@ -66,23 +66,25 @@ Project間でRepositoryを移す場合は、実行中Task、Claim、Lease、Chan
 
 ### 4.3 Project管理用Role
 
-初期Roleは次の構成とする。
+Project管理用Roleとその操作権限は次の固定値とする。ProjectごとにRoleの定義や操作権限を編集しない。
 
-| Role | 既定の責務 |
+| Role | 固定の責務 |
 | --- | --- |
-| Project Admin | メンバー、Project設定、Role、操作権限、初期Baseline Mapの確定、複数Taskの優先順位を管理 |
-| Member | 許可されたRequest作成、Task受領、実行、閲覧を行う |
-| Viewer | 閲覧のみ。Request／Taskの作成、割当、受領、実行はできない |
+| Project Admin | メンバー、Project設定、Roleの割当、初期Baseline Mapの確定、複数Taskの優先順位を管理 |
+| Member | 許可されたTask受領、実行、閲覧を行う |
+| Viewer | 閲覧とTaskコメントを行う。Request／Taskの作成、割当、受領、実行はできない |
 
 Project作成者にはProject Adminを付与する。
 
 一つのProjectに複数のProject Adminを設定できる。
 
-Project Adminは標準Roleと操作権限をProjectごとに設定できる。
+Project AdminはProject参加者にProject管理用Roleを割り当てられるが、Roleごとの操作権限は変更できない。
 
-Memberは既定でRequestを作成できる。
+要件・仕様チケットの作成Roleと作業チケットの計画Roleを、Project管理用Roleとは別に設ける。前者はAIとの会話からRequestとTask Contract Draftを作成し、後者は承認済みTask Contractに沿ってTask PlanとTask Group／Taskの見直しをAIへ依頼できる。両Roleは同じユーザーへ付与できる。
 
-Project AdminはRequest作成権限をProjectごとに変更できる。
+Project Adminは両RoleをProject参加者ごとに付与・解除できる。付与先はProject AdminまたはMemberに限り、Viewerには付与できない。Project Adminも、該当する作成Roleなしにその作成操作を行わない。作成RoleはTaskの割当、受領、実行や他ユーザーのTask Contract変更の権限を与えない。
+
+Web ChatとLocal Runner上のAI CLIから行う作成・見直し操作の両方について、Control Serverが現在のProject Membership、管理用Role、追加Role、対象Task Contractの範囲を検査する。Runner Tokenだけで作成権限を代用しない。
 
 Project Adminより上位のアプリ内Roleは設けない。
 
@@ -90,7 +92,7 @@ Project Adminより上位のアプリ内Roleは設けない。
 
 ### 4.4 Taskの担当と受領条件
 
-RoleはWebアプリケーション上の操作権限を表す。Taskの担当は、Taskごとに保存された明示Assigneeで決める。
+RoleはWebアプリケーションとLocal Runner上のCLIを通じた操作権限を表す。Taskの担当は、Taskごとに保存された明示Assigneeで決める。
 
 TaskまたはTask Groupに、Work AreaやCapabilityのような技術領域の設定項目を持たせない。技術領域を担当候補の選択、割当、受領可否の判定に使わない。
 
