@@ -61,14 +61,18 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - `AWOP-10-10`：子Ticket`DONE`（親`AWOP-10-01`は`BACKLOG`）。W25ローカル開始Gate、公開経路のHTTP 308・TLS、実Caddy・Web／Control Plane応答、VPS作成・Domain取得と個別承認記録の対応付けを確認して受け入れた。次は`AWOP-10-11`のStagingサービス全体確認。
 
+### 進捗更新（2026-09-28）
+
+- `AWOP-10-11`：実StagingでDB接続、Artifact I/Oと権限拒否、loopback待受、通常再起動後のWeb／API 200を確認して`DONE`。親`AWOP-10-01`もHTTPS入口、TLS更新状態、非公開境界、外部Resource承認記録と子Ticket完了を照合して`DONE`。
+
 ## 実行計画
 
 2026-09-21時点の正式Ticketを基準に、実装済み成果の受入処理と未着手Ticketを分けて進める。`TODO`はTicket規約に従い`BACKLOG`として扱う。
 
 ### 先に処理する受入待ち
 
-1. `AWOP-10-10`：W25ローカル開始GateとStaging HTTPS入口を照合して`DONE`。後続の`AWOP-10-11`へ依存を引き渡す。
-2. `AWOP-10-01`：`AWOP-10-11`の完了とStaging全体の受入を確認して親を受け入れる。
+1. `AWOP-10-10`：W25ローカル開始GateとStaging HTTPS入口を照合して`DONE`。
+2. `AWOP-10-11`：実Stagingの残る受入を確認して`DONE`。親`AWOP-10-01`も`DONE`。
 
 ### 2列の実装順
 
@@ -79,7 +83,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | ~~`AWOP-09-05-C0-I1 → AWOP-09-05-C0 → AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05-R1 → AWOP-09-05`~~ → ~~`AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11 → AWOP-09-11-R1`~~ → `AWOP-12-04`、`AWOP-12-06` |
-| W26〜W32 | ~~`AWOP-10-10`~~ → `AWOP-10-11 → AWOP-10-01` → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
+| W26〜W32 | ~~`AWOP-10-10`~~ → ~~`AWOP-10-11 → AWOP-10-01`~~ → (`AWOP-10-02-C0〜C1 → AWOP-10-02 → AWOP-10-06-C0〜C1 → AWOP-10-06` ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
 ### Dispatchと検証の扱い

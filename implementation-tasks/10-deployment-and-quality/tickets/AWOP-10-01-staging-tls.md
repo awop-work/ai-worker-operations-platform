@@ -1,6 +1,6 @@
 # AWOP-10-01: Staging、Caddy、TLS
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.1
@@ -21,9 +21,9 @@
 
 ## 対象
 
-- [ ] B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを前提に、Caddy、TLS、Reverse Proxyを設定する
-- [ ] Next.js、Workflow Controller、PostgreSQL、Artifact Volumeを配置する
-- [ ] DBとArtifactをInternetへ直接公開しない
+- [x] B-07承認済みのKAGOYA CLOUD VPS Ubuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを前提に、Caddy、TLS、Reverse Proxyを設定する
+- [x] Next.js、Workflow Controller、PostgreSQL、Artifact Volumeを配置する
+- [x] DBとArtifactをInternetへ直接公開しない
 
 ## 対象外
 
@@ -32,15 +32,21 @@
 
 ## 受け入れ条件
 
-- [ ] HTTPS以外のApplication Accessを安全にRedirectまたは拒否する
-- [ ] Controllerを一台だけActiveにできる
-- [ ] 外部Resource作成前に、B-07の構成・価格・Data配置・Domain条件と、対象、設定、送信Data、費用、副作用の個別承認を確認する
+- [x] HTTPS以外のApplication Accessを安全にRedirectまたは拒否する
+- [x] Controllerを一台だけActiveにできる
+- [x] 外部Resource作成前に、B-07の構成・価格・Data配置・Domain条件と、対象、設定、送信Data、費用、副作用の個別承認を確認する
 
 ## 検証
 
-- [ ] 構成検査
-- [ ] TLS更新手順の確認
-- [ ] DBとArtifactの非公開確認
+- [x] 構成検査
+- [x] TLS更新手順の確認
+- [x] DBとArtifactの非公開確認
+
+## Coordinator最終受入（2026-09-28）
+
+子Ticket AWOP-10-10とAWOP-10-11の実差分、受入条件、検証を照合した。実StagingはB-07 Revision 3のUbuntu Server 26.04 LTS系列・一台VPS構成で、Caddyが80／443を公開し、Web・Control Plane・PostgreSQLはloopbackで稼働する。HTTP→HTTPS 308、公開CA証明書、Automatic HTTPS、永続Store、更新SchedulerとMetadata、Caddy構成検査、HTTPS経由のWeb／API応答はAWOP-10-10で確認済み。実際の証明書更新は時期未到来であり、更新手順と自動更新状態の確認を受入範囲とする。
+
+AWOP-10-11では、VPS内部でHTTPS経由のWeb／API 200、Control Plane userの実DB読み取りQuery、Artifactの一時読み書き・削除、Web userからのArtifact書込みとSecret読取り拒否、通常systemd再起動後の再到達を確認した。外部送信元から3000／3001／5432への直接接続は成立せず、実待受もloopbackのみ。単一Control Plane serviceとActive Controller重複拒否の構成Testを確認した。外部Resource作成時の個別承認記録はAWOP-10-10の受入記録に対応付けられている。両子TicketはDONEで、親の構成・Release Readiness受入条件を満たす。全機能E2E、容量、Backup実Uploadは後続Ticketの範囲とする。
 
 ## 実装メモ
 
