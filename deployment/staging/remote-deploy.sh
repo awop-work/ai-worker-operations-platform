@@ -10,11 +10,13 @@ cd "$incoming_directory"
 sha256sum -c SHA256SUMS
 
 manifest_values=()
-while IFS= read -r value; do manifest_values+=("$value"); done < <(node --input-type=module - "$incoming_directory/release-manifest.json" <<'NODE'
+while IFS= read -r value; do manifest_values+=("$value"); done < <(node --input-type=module - "$incoming_directory/release-manifest.json" "$incoming_directory/application.tar.gz" "$incoming_directory/service.unit" <<'NODE'
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-const [file] = process.argv.slice(2);
+
+const [file, archivePath, serviceUnitPath] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(file, "utf8"));
-if (manifest.schemaVersion !== 2) throw new Error("Invalid release manifest schemaVersion");
+if (manifest.schemaVersion !== 3) throw new Error("Invalid release manifest schemaVersion");
 if (manifest.target !== "web" && manifest.target !== "control-plane") {
   throw new Error("Invalid release target");
 }
@@ -24,7 +26,25 @@ if (!/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) {
 if (manifest.publicBaseUrl !== "https://stg.awop.app") {
   throw new Error("Unexpected staging publicBaseUrl");
 }
-if (manifest.releaseId !== `${manifest.target}-${manifest.application.commit.slice(0, 12)}`) {
+
+const hash = createHash("sha256");
+for (const [name, path] of [
+  ["application.tar.gz", archivePath],
+  ["service.unit", serviceUnitPath],
+]) {
+  const content = readFileSync(path);
+  hash.update(name);
+  hash.update("\0");
+  hash.update(String(content.byteLength));
+  hash.update("\0");
+  hash.update(content);
+  hash.update("\0");
+}
+const artifactDigest = hash.digest("hex");
+if (manifest.artifactDigest !== artifactDigest) throw new Error("Artifact digest mismatch");
+const sourceReleaseId = `${manifest.target}-${manifest.application.commit.slice(0, 12)}`;
+if (manifest.sourceReleaseId !== sourceReleaseId) throw new Error("Source release identity mismatch");
+if (manifest.releaseId !== `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`) {
   throw new Error("Release identity mismatch");
 }
 if (
@@ -42,6 +62,8 @@ console.log(manifest.application.commit);
 console.log(manifest.migrationCompatibility ?? "not-applicable");
 console.log(manifest.workflowRunId);
 console.log(manifest.workflowRunAttempt);
+console.log(manifest.sourceReleaseId);
+console.log(manifest.artifactDigest);
 NODE
 )
 
@@ -50,6 +72,8 @@ application_commit="${manifest_values[1]}"
 migration_compatibility="${manifest_values[2]}"
 workflow_run_id="${manifest_values[3]}"
 workflow_run_attempt="${manifest_values[4]}"
+source_release_id="${manifest_values[5]}"
+artifact_digest="${manifest_values[6]}"
 
 path_prefix=""
 if [[ "${AWOP_DEPLOY_TEST_MODE:-}" == "true" ]]; then
@@ -59,7 +83,7 @@ host_path() {
   printf '%s%s' "$path_prefix" "$1"
 }
 
-if [[ "$release_id" != "$target-${application_commit:0:12}" ]]; then
+if [[ "$release_id" != "$source_release_id-${artifact_digest:0:16}" ]]; then
   echo "Release id does not match manifest." >&2
   exit 1
 fi
@@ -112,8 +136,10 @@ previous_release_id="${current_release##*/}"
 release_record_file="$(host_path "/var/lib/awop/deployments/$release_id.json")"
 record_file="$(host_path "/var/lib/awop/deployments/$release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
 
+preflight_record_file="$(host_path "/var/lib/awop/deployments/$source_release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
+
 if ! preflight_metadata_json="$(
-  sudo -n cat -- "$record_file" 2>/dev/null |
+  sudo -n cat -- "$preflight_record_file" 2>/dev/null |
     node --input-type=module -e '
 import { readFileSync } from "node:fs";
 
@@ -122,7 +148,7 @@ const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const preflight = JSON.parse(readFileSync(0, "utf8"));
 const pendingMigrations = preflight.migration?.pendingMigrations;
 if (preflight.status !== "preflight-succeeded" ||
-    preflight.releaseId !== manifest.releaseId ||
+    preflight.sourceReleaseId !== manifest.sourceReleaseId ||
     preflight.target !== manifest.target ||
     preflight.application?.commit !== manifest.application?.commit ||
     preflight.workflowRunId !== manifest.workflowRunId ||
@@ -196,6 +222,8 @@ const record = {
   status: process.env.DEPLOYMENT_STATUS,
   currentStage: process.env.CURRENT_STAGE,
   releaseId: manifest.releaseId,
+  sourceReleaseId: manifest.sourceReleaseId,
+  artifactDigest: manifest.artifactDigest,
   target,
   application: manifest.application,
   workflowRunId: manifest.workflowRunId,
