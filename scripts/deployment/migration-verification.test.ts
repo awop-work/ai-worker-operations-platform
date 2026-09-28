@@ -126,6 +126,25 @@ test("the staging Build workflow validates the Control Plane schema directory", 
   assert.doesNotMatch(workflow, /prisma validate --schema=prisma\/schema\.prisma/u);
 });
 
+test("the staging workflow deploys the verified release directly without a large Artifact round trip", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+  const packageStep = workflow.indexOf("- name: Package target release");
+  const deployStep = workflow.indexOf("- name: Deploy Staging release");
+  const cleanupStep = workflow.indexOf("- name: Clean build runtime");
+
+  assert.ok(packageStep >= 0);
+  assert.ok(deployStep > packageStep);
+  assert.ok(cleanupStep > deployStep);
+  assert.match(
+    workflow,
+    /bash deployment\/staging\/deploy\.sh "\$RUNNER_TEMP\/awop-release-build-\$DEPLOY_TARGET"/u,
+  );
+  assert.doesNotMatch(workflow, /release-bundle\.tar\.gz/u);
+  assert.doesNotMatch(workflow, /actions\/download-artifact@/u);
+  assert.doesNotMatch(workflow, /awop-release-artifact/u);
+  assert.doesNotMatch(workflow, /^  deploy:\s*$/mu);
+});
+
 test("remote Control Plane validation and status use the multi-file schema directory", () => {
   const remoteDeploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
   assert.match(remoteDeploy, /prisma" validate --schema="\$2\/prisma"/u);
