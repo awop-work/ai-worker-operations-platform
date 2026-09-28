@@ -10,7 +10,7 @@
 
 ## 目的
 
-PR #102後に受け入れたControl Planeの機能を、現在の統合先の構成を保ってレビュー可能な差分にする。
+PR #102後に受け入れたControl Planeの機能を、現在の`develop`に向けたレビュー可能な差分にする。`develop`にはPR #102の内容が未反映のため、その先行内容も保持する。
 
 ## Write Scope
 
@@ -20,7 +20,7 @@ PR #102後に受け入れたControl Planeの機能を、現在の統合先の構
 
 ## 対象
 
-- [ ] 旧Group Branchの受入済み追補（`5c0fac5..8eaf95c`）を現在の`main`を起点とする専用Branchへ適用し、既に統合済みの変更を重複させない
+- [ ] 旧Group Branchの受入済み追補（`5c0fac5..8eaf95c`）を専用Branchへ適用し、`develop`へ向けたPRでPR #102の先行内容と追補を確認できるようにする
 - [ ] Repository Runner Binding認可と初期解析Commandの同一Binding識別、Finalizer v2のPR URL永続・Task投影を現行構成に接続する
 - [ ] Human Gate未割当、本人Runner、Project設定、Task概要など追補の認可・表示契約を保つ
 - [ ] 現行`main`のRepository分割・永続化・認可・他Ticket機能を壊さず、必要なTestとMigrationを適用する
@@ -35,7 +35,7 @@ PR #102後に受け入れたControl Planeの機能を、現在の統合先の構
 - [ ] 旧Group Branchで受け入れた正・負の振る舞いが、現行構成から到達可能である
 - [ ] 権限越境、古いBinding／Version、重複配送、PR URL不一致を安全に拒否する
 - [ ] 対象Unit／Integrationと専用DB Gate、標準Architecture・Lint・Typecheck・Build・通常Testが成功する
-- [ ] `git diff --check`が成功し、PR差分に未統合の追補と必要なTest／Migrationだけが含まれる
+- [ ] `git diff --check`が成功し、PR差分でPR #102の先行内容・未統合の追補・必要なTest／Migrationを識別できる
 
 ## 検証
 
@@ -44,4 +44,4 @@ PR #102後に受け入れたControl Planeの機能を、現在の統合先の構
 
 ## 実装メモ
 
-統合先`main`の確認済み開始SHAは`9f1a3156ee5920771f2bf21593c6e37d06d8793d`。旧Group Branchの受入済みHeadは`8eaf95c71e47727ba1037160243d14cb3e478105`。既存の隔離Cherry-pick作業は未解決であり、Workerの実行先ではない。Protocol `292ec01`のnpm読取取得と依存固定は利用者承認済み。変更が5人日を超えると判明した場合、Coordinatorへ境界を返す。
+Worker開始時の`main` SHAは`9f1a3156ee5920771f2bf21593c6e37d06d8793d`、PR統合先`develop`の確認済みSHAは`532983cef9d03add18291bb24748cf6b7aa5107a`。利用者がWorker開始後にPR統合先を`develop`へ変更した。旧Group Branchの受入済みHeadは`8eaf95c71e47727ba1037160243d14cb3e478105`。既存の隔離Cherry-pick作業は未解決であり、Workerの実行先ではない。Protocol `292ec01`のnpm読取取得と依存固定は利用者承認済み。変更が5人日を超えると判明した場合、Coordinatorへ境界を返す。

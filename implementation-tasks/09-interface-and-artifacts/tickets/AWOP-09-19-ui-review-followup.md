@@ -137,4 +137,4 @@ C1〜C43と分割子Ticketを含むAWOP-09-19の子Ticket全67件がDONE。C7承
 
 ## PR引渡しの追補（2026-09-28）
 
-上記の再受入は旧Group Branch上の機能・検証の記録として維持する。仕様PR #200、Web PR #13、Protocol PR #9は作成済み。Control Plane PR #102とRunner PR #38のMerge後に受け入れた追加変更は、旧Group Branchのままでは現在の`main`と構成が異なり、レビュー可能な差分にならない。C44／C45で受入済みの挙動を現在の各Repositoryの構成に適用し、差分と検証を確認してPRを作るまで親TicketはIN_PROGRESSとする。これは`main`への直接変更やMergeを許可するものではない。
+上記の再受入は旧Group Branch上の機能・検証の記録として維持する。仕様PR #200、Web PR #13、Protocol PR #9は作成済み。Control Plane PR #102とRunner PR #38のMerge後に受け入れた追加変更は、旧Group Branchのままでは現在の各Repositoryの構成と異なり、レビュー可能な差分にならない。C44／C45で受入済みの挙動を現在の構成に適用し、差分と検証を確認してPRを作るまで親TicketはIN_PROGRESSとする。PR統合先は`develop`があれば`develop`、なければ`main`。確認時点でWeb／Control Planeは`develop`、仕様／Runner／Protocolは`main`を使う。いずれの統合先にも直接Commit・Mergeしない。
