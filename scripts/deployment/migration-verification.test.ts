@@ -120,6 +120,19 @@ test("the local Migration checker validates both schema directories before reset
   assert.ok(resetConfirmation > targetValidation);
 });
 
+test("the staging Build workflow only compiles the Control Plane production runtime", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+
+  assert.match(
+    workflow,
+    /if \[ "\$DEPLOY_TARGET" = "control-plane" \]; then\s+npm run build:web\s+else\s+npm run build\s+fi/u,
+  );
+  assert.doesNotMatch(
+    workflow,
+    /if \[ "\$DEPLOY_TARGET" = "control-plane" \]; then\s+npm run build(?:\s|$)/u,
+  );
+});
+
 test("the staging Build workflow validates the Control Plane schema directory", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
   assert.match(workflow, /prisma validate --schema=prisma(?:\s|$)/u);

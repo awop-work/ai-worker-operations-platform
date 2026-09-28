@@ -341,7 +341,11 @@ jobs:
 
           docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
             set -euo pipefail
-            npm run build
+            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+              npm run build:web
+            else
+              npm run build
+            fi
             rm -rf .next/cache .git
           '
 
