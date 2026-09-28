@@ -137,6 +137,8 @@ C39-D3の対象Chrome確認後、AWOP-09-19全体の隔離Preview smokeがReques
 
 C41のRequest系Flowは隔離Chromeで通過したが、後続の一括Finalizer smokeがCommit成功後のPush／Draft PR未実行で停止した。C41の受入後に[C43 Finalizer Preview](./09-interface-and-artifacts/tickets/AWOP-09-19-C43-finalizer-preview-flow.md)で実装・Fixture・smokeの責任箇所を確認し、全Preview Gateを通す。
 
+AWOP-09-19のPR引渡しでは、先行PR #102／#38のMerge後に受け入れたControl Plane／Runner追補を、現在の各Repositoryの統合先へ適用する。[C44 Control Plane追補](./09-interface-and-artifacts/tickets/AWOP-09-19-C44-control-postmerge-delivery.md)と[C45 Runner追補](./09-interface-and-artifacts/tickets/AWOP-09-19-C45-runner-postmerge-delivery.md)は所有Repositoryが分かれるため並行可能。受入済み機能と現在の構成の両方を保持し、各PRの差分・検証を確認するまで親はIN_PROGRESSとする。
+
 D2の実記録調査でFinalizer結果にPR URLが保存されないと判明した。[D4 ProtocolのURL契約](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D4-finalizer-pr-url-protocol.md)の後に[D5 Runnerの実URL配送](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D5-finalizer-pr-url-runner.md)と[D6 Control Planeのv2配送](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D6-finalizer-pr-url-control-transport.md)を受け入れ、D2の正のPR投影とD3の画面リンクを完成する。
 
 ### 先に処理する受入待ち

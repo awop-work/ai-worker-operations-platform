@@ -1,8 +1,8 @@
 # AWOP-09-19: 利用画面レビューのFollow-up
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 優先度：P1
-- 見積もり：169人日（親Ticket。C12 UI網羅監査後の実装TicketとC22〜C40、C11-D1-R2を含む）
+- 見積もり：親Ticket（受入済みの実装とC44／C45のPR引渡しを集約）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2、[04](../../../requirements/04-workflow.md) 7.3
 - 依存：AWOP-09-18
 - 所有Repository：`spec`、`awop-web`、`awop-control-plane`、`awop-runner`、`awop-protocol`（各子Ticketの所有範囲）
@@ -36,6 +36,7 @@
 - [x] Git設定・承認変更はServerの権限とVersionを守り、失敗・競合・再試行が確認できる
 - [x] Runnerの本人情報だけを適切な場所に表示し、配布の安全条件はUIの簡素化後もServer側で維持する
 - [x] 子Ticketの受入と統合SnapshotのTest／Typecheck／Lint／Build、Chrome実画面、構造レビューを通す
+- [ ] Control Plane／Runnerの受入済み追補を現在の統合先との差分として検証し、各Repositoryのレビュー可能なPRへ引き渡す
 
 ## 子Ticket
 
@@ -84,6 +85,8 @@
 - C41：Request Preview smokeの一覧復帰確認
 - C42：Control Plane統合Checkの回帰修正
 - C43：手動Finalizer Previewの一括完了確認
+- C44：Control Plane受入済み追補の統合先への適用
+- C45：Runner受入済み追補の統合先への適用
 
 ## Group Branch
 
@@ -131,3 +134,7 @@ Canonical GroupはAWOP-09-19。仕様・WebのIntegration targetは`coordination
 ## 再受入（2026-09-28）
 
 C1〜C43と分割子Ticketを含むAWOP-09-19の子Ticket全67件がDONE。C7承認画面、C9 Project設定、C29〜C40の不足画面・契約、C41〜C43の統合回帰を個別に受け入れた。Control Planeの標準Testは1420件中1311 pass／0 fail／109 DB Gate skip、Architecture・Lint・Typecheck・Buildが成功し、DB境界は各子Ticketの専用Gateで確認済み。Webは全`preview:check`を隔離Chromeで実行し、Request・Map・設定・Task・Finalizerを含む画面遷移、390pxのKeyboard操作、Finalizerの一度のPOSTからDraft PR完了・再実行防止まで成功した。C43 WorkerのTypecheck・Lint・Build・対象Testも成功。Runner・Protocolは各子Ticketの契約／実行Testで受入済み。受入対象の仕様・四Runtime RepositoryについてGroup Branchの開始BaseからHeadまでの差分検査が成功した。仕様Repository全体の差分検査に残る`ui-ux-pro-max`の空白は本Ticket外の導入済みSkillに属し、AWOP-09-19の文書範囲では差分検査が成功した。新規の構造上の欠落は各子Ticketの境界Reviewと統合Gateで確認されていない。
+
+## PR引渡しの追補（2026-09-28）
+
+上記の再受入は旧Group Branch上の機能・検証の記録として維持する。仕様PR #200、Web PR #13、Protocol PR #9は作成済み。Control Plane PR #102とRunner PR #38のMerge後に受け入れた追加変更は、旧Group Branchのままでは現在の`main`と構成が異なり、レビュー可能な差分にならない。C44／C45で受入済みの挙動を現在の各Repositoryの構成に適用し、差分と検証を確認してPRを作るまで親TicketはIN_PROGRESSとする。これは`main`への直接変更やMergeを許可するものではない。
