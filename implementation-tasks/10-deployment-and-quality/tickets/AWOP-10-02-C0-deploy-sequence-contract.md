@@ -1,6 +1,6 @@
 # AWOP-10-02-C0: 再現可能Deploy順序Contract
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.2、[11](../../../requirements/11-release-plan.md) 19.5
@@ -51,6 +51,20 @@ PR #209にこの正式Ticketとattempt 18のSummaryを追加し、Validate CIに
 次のWorkerは`deployment/staging/remote-deploy.sh`と`scripts/deployment/clean-deploy.test.ts`の既存Scopeで、Prisma Schema／Migration treeの存在・妥当性検査をReleaseを読める権限主体で行う。既存のroot:awop-control-plane保護を緩めず、Migrationの実行順序と失敗時の安全停止を維持する。所有権を再現する局所Fixtureを追加し、`test:deployment`、`check:deployment`、Shell構文、`git diff --check`を実行する。WorkerはStaging／GitHub操作をせず、Coordinatorが差分受入後に実Stagingを検証する。
 
 attempt 19は保護されたPrisma treeを`awop-control-plane`権限で検査する修正と、保護Mode・不正Migration treeの失敗停止Fixtureを`completed`で報告した。Coordinatorが既存PRとの差分とReportを確認して`_collect`した。WorkerのDeployment Test 38件、設定検査、Shell構文、差分検査は成功。実StagingのMigration preflightから公開Healthまでの再検証はまだ未完了のため、Ticketは`IN_PROGRESS`を維持する。
+
+## mainのRelease ID契約との統合（2026-09-29）
+
+並行してPR #210が`main`へMergeされ、Build前の`sourceReleaseId`とArtifact digestを含む最終`releaseId`を分離した。PR #209の旧Release attestation／Artifact固有Directory経路は、同じDeploy Script／Testと競合する。新契約では別Buildは別Release IDを持つため、PR #209の旧経路をそのまま重ねない。現在のPR #209は競合状態でCIが実行されない。既存の旧attestationは歴史的な照合記録として保持し、PR #210の新しい成功記録を捏造・上書きしない。
+
+次のWorkerは最新`origin/main`の`deployment/staging/remote-deploy.sh`と`scripts/deployment/clean-deploy.test.ts`を基準に、attempt 19で実証した**保護ModeのPrisma tree検査だけ**を最小限で再統合する。旧attestation／旧Artifact固有Directoryロジックは持ち込まず、PR #210の`sourceReleaseId`／`releaseId`、preflight照合、不変Release、失敗停止を維持する。root:awop-control-planeの750/640でサービス主体がSchemaとMigration treeを読める局所Fixture、不正treeの拒否を検証する。変更Pathは上記2件、`test:deployment`、`check:deployment`、Shell構文、差分検査を行う。WorkerはGitHub／Staging操作をしない。CoordinatorはWorker差分をPR #209へ統合して競合を解消し、CIと実Stagingを再確認する。
+
+## Coordinator受入確認（2026-09-29）
+
+attempt 20は上記2ファイルの再統合を`partial`で報告し、CoordinatorがReportと差分を確認して`_collect`した。同時にPR #211が保護されたPrisma treeの検査をroot権限で実装して`main`へMergeされ、#210のRelease ID契約を維持した。PR #209の競合はmain側の実装を採用して解消し、同PRの差分は正式Ticketと実行Summaryだけにする。attempt 20の製品差分は重複するため採用しない。
+
+mainのStaging Run `36484266367`はValidate、WebとControl PlaneのBuild・Deployを含めて成功した。VPSの現行Control Planeは`control-plane-826c29822af8-f297c9ddac61eb36`で、同Runの成功記録と一致する。記録は旧Release `control-plane-372812c43da5`からの更新、事前Migration状態`pending-forward-migrations`、9件の適用、事後状態`up-to-date`、設定・Migration事前検査・Release準備・Migration適用・公開切替・起動・local/public Health・Migration再確認の各段階成功を示す。WebとControl Planeのloopback Healthはいずれも200。mainと統合したBranchの`test:deployment`は31件成功・失敗0・Skip 0、`check:deployment`と差分検査も成功した。空環境、前Release、設定不足、既存Release不一致は局所Fixtureで確認済み。Migration途中失敗などの詳細試験は依存先のC1で扱う。
+
+現行Worker割当はこの受入Evidenceと`origin/main`の実差分を読み取りで照合する。PR #211の保護済みPrisma tree検査が#210のRelease ID契約を保つこと、局所Fixtureと実Stagingの結果が上記ACに足りることを確認して報告する。既にmainへ入った実装を再変更せず、GitHub／Stagingへ接続せず、他Ticketにも触れない。Scope上の追加変更は不要で、矛盾を見つけた場合だけ具体的に報告する。
 
 ## 目的
 
@@ -110,9 +124,9 @@ Release記録には、少なくともRelease識別子、対象Commit、適用Mig
 
 ## 受け入れ条件
 
-- [ ] 空環境と前Releaseから同じ手順でDeployできる
-- [ ] 設定不足時に公開継続しない
-- [ ] 汎用CI/CD Platformを追加しない
+- [x] 空環境と前Releaseから同じ手順でDeployできる
+- [x] 設定不足時に公開継続しない
+- [x] 汎用CI/CD Platformを追加しない
 
 ## 2026-09-26 実装
 
@@ -157,4 +171,4 @@ attempt 8は差分なしの`partial`として回収した。Workerは`check:depl
 
 ## 検証
 
-- [ ] Clean Deploy Test
+- [x] Clean Deploy Test

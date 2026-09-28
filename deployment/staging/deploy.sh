@@ -19,13 +19,14 @@ for file in "$manifest" "$artifact_directory/application.tar.gz" "$artifact_dire
   fi
 done
 
-manifest_values="$(node --input-type=module - "$manifest" <<'NODE'
+manifest_values="$(node --input-type=module - "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" <<'NODE'
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const [file] = process.argv.slice(2);
+const [file, archivePath, serviceUnitPath] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(file, "utf8"));
 
-if (manifest.schemaVersion !== 2) {
+if (manifest.schemaVersion !== 3) {
   throw new Error("Invalid release manifest schemaVersion");
 }
 if (manifest.target !== "web" && manifest.target !== "control-plane") {
@@ -34,8 +35,29 @@ if (manifest.target !== "web" && manifest.target !== "control-plane") {
 if (!/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) {
   throw new Error("Invalid application commit");
 }
-const expectedReleaseId =
-  manifest.target + "-" + manifest.application.commit.slice(0, 12);
+
+const hash = createHash("sha256");
+for (const [name, path] of [
+  ["application.tar.gz", archivePath],
+  ["service.unit", serviceUnitPath],
+]) {
+  const content = readFileSync(path);
+  hash.update(name);
+  hash.update("\0");
+  hash.update(String(content.byteLength));
+  hash.update("\0");
+  hash.update(content);
+  hash.update("\0");
+}
+const artifactDigest = hash.digest("hex");
+if (manifest.artifactDigest !== artifactDigest) {
+  throw new Error("Artifact digest mismatch");
+}
+const sourceReleaseId = `${manifest.target}-${manifest.application.commit.slice(0, 12)}`;
+if (manifest.sourceReleaseId !== sourceReleaseId) {
+  throw new Error("Invalid sourceReleaseId");
+}
+const expectedReleaseId = `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`;
 if (manifest.releaseId !== expectedReleaseId) {
   throw new Error("Invalid releaseId");
 }
@@ -44,12 +66,12 @@ if (manifest.publicBaseUrl !== "https://stg.awop.app") {
 }
 
 process.stdout.write(
-  [manifest.target, manifest.releaseId, manifest.publicBaseUrl].join("\t"),
+  [manifest.target, manifest.releaseId, manifest.sourceReleaseId, manifest.publicBaseUrl].join("\t"),
 );
 NODE
 )"
 
-IFS=$'\t' read -r target release_id base_url <<< "$manifest_values"
+IFS=$'\t' read -r target release_id source_release_id base_url <<< "$manifest_values"
 
 remote_directory="/tmp/awop-deploy-${release_id}-${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
 ssh_target="$ssh_user@$AWOP_STAGING_HOST"

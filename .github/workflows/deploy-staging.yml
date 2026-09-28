@@ -380,17 +380,45 @@ jobs:
 
           cp "deployment/staging/systemd/awop-${DEPLOY_TARGET}.service" "$release/service.unit"
 
-          RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
+          artifact_digest="$(
+            RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { readFileSync } from "node:fs";
+          import { join } from "node:path";
+
+          const directory = process.env.RELEASE_DIRECTORY;
+          const hash = createHash("sha256");
+          for (const name of ["application.tar.gz", "service.unit"]) {
+            const content = readFileSync(join(directory, name));
+            hash.update(name);
+            hash.update("\0");
+            hash.update(String(content.byteLength));
+            hash.update("\0");
+            hash.update(content);
+            hash.update("\0");
+          }
+          process.stdout.write(hash.digest("hex"));
+          NODE
+          )"
+
+          ARTIFACT_DIGEST="$artifact_digest" RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
           import { writeFileSync } from "node:fs";
           import { join } from "node:path";
 
           const target = process.env.DEPLOY_TARGET;
           const commit = process.env.APPLICATION_SHA;
+          const artifactDigest = process.env.ARTIFACT_DIGEST;
+          if (!/^[0-9a-f]{64}$/u.test(artifactDigest ?? "")) {
+            throw new Error("Invalid deployment artifact digest.");
+          }
+          const sourceReleaseId = `${target}-${commit.slice(0, 12)}`;
           const manifest = {
-            schemaVersion: 2,
+            schemaVersion: 3,
             environment: "staging",
             target,
-            releaseId: `${target}-${commit.slice(0, 12)}`,
+            sourceReleaseId,
+            artifactDigest,
+            releaseId: `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`,
             publicBaseUrl: process.env.PUBLIC_BASE_URL,
             application: {
               repository: process.env.APPLICATION_REPOSITORY,

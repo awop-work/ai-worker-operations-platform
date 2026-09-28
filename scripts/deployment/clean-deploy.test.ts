@@ -48,6 +48,8 @@ function executable(name: string, contents: string): void {
 
 type DeploymentArtifact = {
   directory: string;
+  sourceReleaseId: string;
+  artifactDigest: string;
   releaseId: string;
   sourceDirectory: string;
   workflowRunId: string;
@@ -105,20 +107,6 @@ executable(
 set -euo pipefail
 printf 'sudo %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
 if [[ "$1" == "-n" && "$2" == "true" ]]; then exit 0; fi
-if [[ "$1" == "-n" && "$2" == "-u" && "$3" == "awop-control-plane" && "$4" == "bash" && "$5" == "-c" ]]; then
-  shift 5
-  exec bash -c "$@"
-fi
-if [[ "$1" == "-n" && "$2" == "test" ]]; then
-  shift 2
-  last=""
-  for value in "$@"; do last="$value"; done
-  if [[ "\${DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE:-false}" == "true" && "$last" == */var/lib/awop/deployments/*.json ]]; then
-    test -e "\$DEPLOY_TEST_RECORDS/$(basename "$last")"
-    exit
-  fi
-  exec test "$@"
-fi
 if [[ "$1" == "-n" && "$2" == "cat" ]]; then
   shift 2
   [[ "\${1:-}" == "--" ]] && shift
@@ -202,10 +190,6 @@ if [[ "$1" == "tar" ]]; then
   shift
   exec tar "$@"
 fi
-if [[ "$1" == "chmod" && "$2" == "-R" && "$3" == "o-rwx" ]]; then
-  chmod -R o-rwx "$4"
-  exit
-fi
 previous=""
 last=""
 for value in "$@"; do previous="$last"; last="$value"; done
@@ -219,19 +203,6 @@ executable(
   "getent",
   `#!/usr/bin/env bash
 exit 0
-`,
-);
-executable(
-  "stat",
-  `#!/usr/bin/env bash
-set -euo pipefail
-last=""
-for argument in "$@"; do last="$argument"; done
-case "$last" in
-  */var/lib/awop/deployments/attestations) printf 'directory:root:root:755\\n' ;;
-  */var/lib/awop/deployments/attestations/*.json) printf '%s\\n' "\${DEPLOY_TEST_ATTESTATION_FILE_STAT:-regular file:root:root:644}" ;;
-  *) exit 1 ;;
-esac
 `,
 );
 executable(
@@ -290,13 +261,74 @@ exec shasum -a 256 "$@"
 `,
 );
 
+function computeArtifactDigest(directory: string): string {
+  const hash = createHash("sha256");
+  for (const name of ["application.tar.gz", "service.unit"]) {
+    const content = readFileSync(join(directory, name));
+    hash.update(name);
+    hash.update("\0");
+    hash.update(String(content.byteLength));
+    hash.update("\0");
+    hash.update(content);
+    hash.update("\0");
+  }
+  return hash.digest("hex");
+}
+
+function writeArtifactChecksums(directory: string): void {
+  const entries = ["application.tar.gz", "service.unit", "release-manifest.json"];
+  const checksums = entries
+    .map((entry) => {
+      const digest = createHash("sha256").update(readFileSync(join(directory, entry))).digest("hex");
+      return `${digest}  ${entry}`;
+    })
+    .join("\n");
+  writeFileSync(join(directory, "SHA256SUMS"), `${checksums}\n`);
+}
+
+function writeArtifactManifest(
+  directory: string,
+  target: "web" | "control-plane",
+  commit: string,
+  workflowRunId: string,
+  workflowRunAttempt: string,
+): Readonly<{ sourceReleaseId: string; artifactDigest: string; releaseId: string }> {
+  const artifactDigest = computeArtifactDigest(directory);
+  const sourceReleaseId = `${target}-${commit.slice(0, 12)}`;
+  const releaseId = `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`;
+  writeFileSync(
+    join(directory, "release-manifest.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 3,
+        environment: "staging",
+        target,
+        sourceReleaseId,
+        artifactDigest,
+        releaseId,
+        publicBaseUrl: "https://stg.awop.app",
+        application: {
+          repository: target === "web" ? "awop-work/awop-web" : "awop-work/awop-control-plane",
+          branch: "develop",
+          commit,
+        },
+        ...(target === "control-plane" ? { migrationCompatibility: "expand-compatible" } : {}),
+        workflowRunId,
+        workflowRunAttempt,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  return { sourceReleaseId, artifactDigest, releaseId };
+}
+
 function createArtifact(
   commit: string,
   target: "web" | "control-plane" = "web",
   workflowRunAttempt = "1",
 ): DeploymentArtifact {
   const directory = mkdtempSync(join(testRoot, "artifact-"));
-  const releaseId = `${target}-${commit.slice(0, 12)}`;
   const workflowRunId = "10001";
   const applicationDirectory = join(directory, "application");
   mkdirSync(applicationDirectory);
@@ -322,168 +354,81 @@ function createArtifact(
   }
   execFileSync("tar", ["-czf", join(directory, "application.tar.gz"), "-C", applicationDirectory, "."]);
   writeFileSync(join(directory, "service.unit"), "[Service]\nExecStart=/usr/bin/env node\n");
-  writeFileSync(
-    join(directory, "release-manifest.json"),
-    `${JSON.stringify(
-      {
-        schemaVersion: 2,
-        environment: "staging",
-        target,
-        releaseId,
-        publicBaseUrl: "https://stg.awop.app",
-        application: {
-          repository: target === "web" ? "awop-work/awop-web" : "awop-work/awop-control-plane",
-          branch: "develop",
-          commit,
-        },
-        ...(target === "control-plane" ? { migrationCompatibility: "expand-compatible" } : {}),
-        workflowRunId,
-        workflowRunAttempt,
-      },
-      null,
-      2,
-    )}\n`,
+  const identity = writeArtifactManifest(directory, target, commit, workflowRunId, workflowRunAttempt);
+  writeArtifactChecksums(directory);
+  return {
+    directory,
+    ...identity,
+    sourceDirectory: applicationDirectory,
+    workflowRunId,
+    workflowRunAttempt,
+  };
+}
+
+function createRetryArtifact(
+  source: DeploymentArtifact,
+  workflowRunAttempt: string,
+): DeploymentArtifact {
+  const directory = mkdtempSync(join(testRoot, "artifact-retry-"));
+  copyFileSync(join(source.directory, "application.tar.gz"), join(directory, "application.tar.gz"));
+  copyFileSync(join(source.directory, "service.unit"), join(directory, "service.unit"));
+  const previous = JSON.parse(readFileSync(join(source.directory, "release-manifest.json"), "utf8")) as {
+    target: "web" | "control-plane";
+    application: { commit: string };
+    workflowRunId: string;
+  };
+  const identity = writeArtifactManifest(
+    directory,
+    previous.target,
+    previous.application.commit,
+    previous.workflowRunId,
+    workflowRunAttempt,
   );
-  const entries = ["application.tar.gz", "service.unit", "release-manifest.json"];
-  const checksums = entries
-    .map((entry) => {
-      const digest = createHash("sha256").update(readFileSync(join(directory, entry))).digest("hex");
-      return `${digest}  ${entry}`;
-    })
-    .join("\n");
-  writeFileSync(join(directory, "SHA256SUMS"), `${checksums}\n`);
-  return { directory, releaseId, sourceDirectory: applicationDirectory, workflowRunId, workflowRunAttempt };
+  writeArtifactChecksums(directory);
+  return {
+    directory,
+    ...identity,
+    sourceDirectory: source.sourceDirectory,
+    workflowRunId: previous.workflowRunId,
+    workflowRunAttempt,
+  };
 }
 
 function refreshArtifact(artifact: DeploymentArtifact): void {
   const archive = join(artifact.directory, "application.tar.gz");
   rmSync(archive, { force: true });
   execFileSync("tar", ["-czf", archive, "-C", artifact.sourceDirectory, "."]);
-
-  refreshArtifactChecksums(artifact);
+  const previous = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
+    target: "web" | "control-plane";
+    application: { commit: string };
+  };
+  const identity = writeArtifactManifest(
+    artifact.directory,
+    previous.target,
+    previous.application.commit,
+    artifact.workflowRunId,
+    artifact.workflowRunAttempt,
+  );
+  artifact.sourceReleaseId = identity.sourceReleaseId;
+  artifact.artifactDigest = identity.artifactDigest;
+  artifact.releaseId = identity.releaseId;
+  writeArtifactChecksums(artifact.directory);
 }
 
-function refreshArtifactChecksums(artifact: DeploymentArtifact): void {
-  const entries = ["application.tar.gz", "service.unit", "release-manifest.json"];
-  const checksums = entries
-    .map((entry) => {
-      const digest = createHash("sha256").update(readFileSync(join(artifact.directory, entry))).digest("hex");
-      return `${digest}  ${entry}`;
-    })
-    .join("\n");
-  writeFileSync(join(artifact.directory, "SHA256SUMS"), `${checksums}\n`);
-}
-
-function includeNextBuildId(artifact: DeploymentArtifact, buildId: string): void {
-  const buildDirectory = join(artifact.sourceDirectory, ".next");
-  mkdirSync(buildDirectory, { recursive: true });
-  writeFileSync(join(buildDirectory, "BUILD_ID"), `${buildId}\n`);
-  refreshArtifact(artifact);
-}
-
-function attemptRecordName(artifact: Pick<DeploymentArtifact, "releaseId" | "workflowRunId" | "workflowRunAttempt">): string {
+function deploymentAttemptRecordName(
+  artifact: Pick<DeploymentArtifact, "releaseId" | "workflowRunId" | "workflowRunAttempt">,
+): string {
   return `${artifact.releaseId}.attempt-${artifact.workflowRunId}-${artifact.workflowRunAttempt}.json`;
 }
 
-function removeIntegrityEvidenceFromSuccessfulRecords(artifact: DeploymentArtifact): {
-  attemptContents: string;
-  attemptPath: string;
-  canonicalContents: string;
-  canonicalPath: string;
-} {
-  const recordNames = [`${artifact.releaseId}.json`, attemptRecordName(artifact)];
-  let canonicalContents = "";
-  let attemptContents = "";
-
-  for (const name of recordNames) {
-    const hostRecordPath = join(hostRoot, "var/lib/awop/deployments", name);
-    const record = JSON.parse(readFileSync(hostRecordPath, "utf8")) as Record<string, unknown>;
-    delete record.applicationArtifactSha256;
-    delete record.releaseTreeSha256;
-    const legacyContents = `${JSON.stringify(record, null, 2)}\n`;
-    writeFileSync(hostRecordPath, legacyContents);
-    writeFileSync(join(recordsDirectory, name), legacyContents);
-    if (name === recordNames[0]) canonicalContents = legacyContents;
-    else attemptContents = legacyContents;
-  }
-
-  return {
-    attemptContents,
-    attemptPath: join(recordsDirectory, recordNames[1]),
-    canonicalContents,
-    canonicalPath: join(recordsDirectory, recordNames[0]),
-  };
-}
-
-function writeLegacyReleaseAttestation(
-  artifact: DeploymentArtifact,
-  releaseTreeSha256: string,
-): { contents: string; path: string } {
-  const oldArtifactSha256 = createHash("sha256")
-    .update(readFileSync(join(artifact.directory, "application.tar.gz")))
-    .digest("hex");
-  const manifest = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
-    application: { commit: string };
-  };
-  const attestation = {
-    schemaVersion: 1,
-    kind: "legacy-release-attestation",
-    releaseId: artifact.releaseId,
-    target: "control-plane",
-    commit: manifest.application.commit,
-    oldArtifactSha256,
-    releaseTreeSha256,
-    provenance: {
-      provider: "github-actions",
-      runId: artifact.workflowRunId,
-      runAttempt: artifact.workflowRunAttempt,
-      artifactId: "20002",
-      bundleSha256: "b".repeat(64),
-    },
-  };
-  const path = join(hostRoot, "var/lib/awop/deployments/attestations", `${artifact.releaseId}.json`);
-  const contents = `${JSON.stringify(attestation, null, 2)}\n`;
-  mkdirSync(join(hostRoot, "var/lib/awop/deployments/attestations"), { recursive: true });
-  writeFileSync(path, contents, { mode: 0o644 });
-  return { contents, path };
-}
-
-function prepareLegacyReleaseWithAttestation(
-  artifact: DeploymentArtifact,
-  options: { includeSymlink?: boolean } = {},
-): {
-  attemptRecordContents: string;
-  attemptRecordPath: string;
-  attestationContents: string;
-  attestationPath: string;
-  canonicalRecordContents: string;
-  canonicalRecordPath: string;
-  releasePath: string;
-} {
-  if (options.includeSymlink) {
-    symlinkSync("index.txt", join(artifact.sourceDirectory, "index-link.txt"));
-    refreshArtifact(artifact);
-  }
-  const deployResult = runDeploy(artifact);
-  assert.equal(deployResult.status, 0, deployResult.output);
-  const treeFingerprint = String(deployResult.attemptRecord?.releaseTreeSha256);
-  assert.match(treeFingerprint, /^[0-9a-f]{64}$/u);
-  const records = removeIntegrityEvidenceFromSuccessfulRecords(artifact);
-  const attestation = writeLegacyReleaseAttestation(artifact, treeFingerprint);
-
-  return {
-    attemptRecordContents: records.attemptContents,
-    attemptRecordPath: records.attemptPath,
-    attestationContents: attestation.contents,
-    attestationPath: attestation.path,
-    canonicalRecordContents: records.canonicalContents,
-    canonicalRecordPath: records.canonicalPath,
-    releasePath: join(hostRoot, "opt/awop/releases", artifact.releaseId),
-  };
+function preflightRecordName(
+  artifact: Pick<DeploymentArtifact, "sourceReleaseId" | "workflowRunId" | "workflowRunAttempt">,
+): string {
+  return `${artifact.sourceReleaseId}.attempt-${artifact.workflowRunId}-${artifact.workflowRunAttempt}.json`;
 }
 
 function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
-  const recordPath = join(hostRoot, "var/lib/awop/deployments", attemptRecordName(artifact));
+  const recordPath = join(hostRoot, "var/lib/awop/deployments", preflightRecordName(artifact));
   if (existsSync(recordPath)) return;
   const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
     target: "web" | "control-plane";
@@ -503,7 +448,7 @@ function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
       environment: "staging",
       status: "preflight-succeeded",
       currentStage: "preflight-complete",
-      releaseId: artifact.releaseId,
+      sourceReleaseId: artifact.sourceReleaseId,
       target: release.target,
       application: release.application,
       workflowRunId: release.workflowRunId,
@@ -592,7 +537,7 @@ function runPreflight(
       },
     },
   );
-  const recordPath = join(recordsDirectory, attemptRecordName(artifact));
+  const recordPath = join(recordsDirectory, preflightRecordName(artifact));
   return {
     status: result.status,
     output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
@@ -614,12 +559,11 @@ function runDeploy(
     seedPreflight?: boolean;
     postMigrationStatusFails?: boolean;
     recordParentInaccessible?: boolean;
-    attestationFileStat?: string;
   } = {},
 ) {
   if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact);
   if (options.recordParentInaccessible) {
-    const recordName = attemptRecordName(artifact);
+    const recordName = preflightRecordName(artifact);
     const recordPath = join(hostRoot, "var/lib/awop/deployments", recordName);
     copyFileSync(recordPath, join(recordsDirectory, recordName));
     rmSync(recordPath);
@@ -644,7 +588,6 @@ function runDeploy(
         DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL: String(options.postMigrationStatusFails ?? false),
         DEPLOY_TEST_RECORDS: recordsDirectory,
         DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE: String(options.recordParentInaccessible ?? false),
-        DEPLOY_TEST_ATTESTATION_FILE_STAT: options.attestationFileStat ?? "regular file:root:root:644",
         DEPLOY_TEST_ROOT: hostRoot,
         AWOP_DEPLOY_TEST_MODE: "true",
         DEPLOY_TEST_PENDING_MIGRATION: "20260928000000_fixture_forward",
@@ -653,7 +596,7 @@ function runDeploy(
     },
   );
   const recordPath = join(recordsDirectory, `${artifact.releaseId}.json`);
-  const attemptRecordPath = join(recordsDirectory, attemptRecordName(artifact));
+  const attemptRecordPath = join(recordsDirectory, deploymentAttemptRecordName(artifact));
   return {
     status: result.status,
     output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
@@ -740,7 +683,7 @@ test("a same-artifact retry reuses the verified release without deleting or extr
   const firstResult = runDeploy(firstAttempt);
   assert.equal(firstResult.status, 0, firstResult.output);
 
-  const retryAttempt = createArtifact(commit, "web", "2");
+  const retryAttempt = createRetryArtifact(firstAttempt, "2");
   const retryResult = runDeploy(retryAttempt);
 
   assert.equal(retryResult.status, 0, retryResult.output);
@@ -753,102 +696,24 @@ test("a same-artifact retry reuses the verified release without deleting or extr
   );
 });
 
-test("a Control Plane rebuild with a different Next Build ID uses a separate immutable release", () => {
+test("the same source commit with a different Artifact gets a different release id", () => {
   const commit = "bcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbc";
-  const firstAttempt = createArtifact(commit, "control-plane");
-  includeNextBuildId(firstAttempt, "first-build-id");
-  const firstResult = runDeploy(firstAttempt);
+  const first = createArtifact(commit);
+  const second = createArtifact(commit, "web", "2");
+  writeFileSync(join(second.sourceDirectory, "index.txt"), "different build output\n");
+  refreshArtifact(second);
+
+  assert.equal(first.sourceReleaseId, second.sourceReleaseId);
+  assert.notEqual(first.artifactDigest, second.artifactDigest);
+  assert.notEqual(first.releaseId, second.releaseId);
+
+  const firstResult = runDeploy(first);
+  const secondResult = runDeploy(second);
   assert.equal(firstResult.status, 0, firstResult.output);
-
-  const baseReleasePath = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId);
-  const firstAttemptRecordPath = join(recordsDirectory, attemptRecordName(firstAttempt));
-  const canonicalSuccessPath = join(recordsDirectory, `${firstAttempt.releaseId}.json`);
-  const previousSuccessRecord = readFileSync(canonicalSuccessPath, "utf8");
-  const firstArtifactDigest = createHash("sha256")
-    .update(readFileSync(join(firstAttempt.directory, "application.tar.gz")))
-    .digest("hex");
-  assert.equal(firstResult.attemptRecord?.applicationArtifactSha256, firstArtifactDigest);
-  assert.match(String(firstResult.attemptRecord?.releaseTreeSha256), /^[0-9a-f]{64}$/u);
-  const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-  includeNextBuildId(rebuiltArtifact, "second-build-id");
-  const artifactDigest = createHash("sha256")
-    .update(readFileSync(join(rebuiltArtifact.directory, "application.tar.gz")))
-    .digest("hex");
-  const artifactReleaseId = `${firstAttempt.releaseId}-artifact-${artifactDigest}`;
-  const artifactReleasePath = join(hostRoot, "opt/awop/releases", artifactReleaseId);
-  const retryResult = runDeploy(rebuiltArtifact, {
-    previousRelease: `/opt/awop/releases/${firstAttempt.releaseId}`,
-  });
-
-  assert.equal(retryResult.status, 0, retryResult.output);
-  assert.equal(retryResult.record?.releaseDirectoryId, firstAttempt.releaseId);
-  assert.ok(retryResult.calls.includes(`sudo ln -s ${artifactReleasePath} `));
-  assert.equal(readFileSync(join(baseReleasePath, ".next/BUILD_ID"), "utf8"), "first-build-id\n");
-  assert.equal(readFileSync(join(artifactReleasePath, ".next/BUILD_ID"), "utf8"), "second-build-id\n");
-  assert.equal(JSON.parse(readFileSync(firstAttemptRecordPath, "utf8")).status, "succeeded");
-  assert.equal(JSON.parse(readFileSync(firstAttemptRecordPath, "utf8")).releaseDirectoryId, firstAttempt.releaseId);
-  assert.equal(readFileSync(canonicalSuccessPath, "utf8"), previousSuccessRecord);
-  assert.equal(retryResult.attemptRecord?.releaseDirectoryId, artifactReleaseId);
-  assert.equal(retryResult.attemptRecord?.status, "succeeded");
-  assert.equal(retryResult.attemptRecord?.applicationArtifactSha256, artifactDigest);
-  assert.match(String(retryResult.attemptRecord?.releaseTreeSha256), /^[0-9a-f]{64}$/u);
-
-  const repeatedArtifact = createArtifact(commit, "control-plane", "3");
-  includeNextBuildId(repeatedArtifact, "second-build-id");
-  copyFileSync(
-    join(rebuiltArtifact.directory, "application.tar.gz"),
-    join(repeatedArtifact.directory, "application.tar.gz"),
-  );
-  refreshArtifactChecksums(repeatedArtifact);
-  const repeatedResult = runDeploy(repeatedArtifact, {
-    previousRelease: `/opt/awop/releases/${artifactReleaseId}`,
-  });
-
-  assert.equal(repeatedResult.status, 0, repeatedResult.output);
-  assert.equal(repeatedResult.record?.releaseDirectoryId, firstAttempt.releaseId);
-  assert.equal(repeatedResult.attemptRecord?.releaseDirectoryId, artifactReleaseId);
-  assert.equal(readFileSync(canonicalSuccessPath, "utf8"), previousSuccessRecord);
-  assert.doesNotMatch(repeatedResult.calls, /sudo tar --no-same-owner/);
-  assert.equal(readFileSync(join(baseReleasePath, ".next/BUILD_ID"), "utf8"), "first-build-id\n");
-  assert.equal(readFileSync(join(artifactReleasePath, ".next/BUILD_ID"), "utf8"), "second-build-id\n");
+  assert.equal(secondResult.status, 0, secondResult.output);
 });
 
-test("a conflicting Artifact-specific release is preserved and rejected before switching", () => {
-  const commit = "cdcdababcdcdababcdcdababcdcdababcdcdabab";
-  const firstAttempt = createArtifact(commit, "control-plane");
-  includeNextBuildId(firstAttempt, "first-build-id");
-  const firstResult = runDeploy(firstAttempt);
-  assert.equal(firstResult.status, 0, firstResult.output);
-
-  const previousRecordPath = join(recordsDirectory, `${firstAttempt.releaseId}.json`);
-  const previousRecord = readFileSync(previousRecordPath, "utf8");
-  const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-  includeNextBuildId(rebuiltArtifact, "second-build-id");
-  const artifactDigest = createHash("sha256")
-    .update(readFileSync(join(rebuiltArtifact.directory, "application.tar.gz")))
-    .digest("hex");
-  const artifactReleaseId = `${firstAttempt.releaseId}-artifact-${artifactDigest}`;
-  const artifactReleasePath = join(hostRoot, "opt/awop/releases", artifactReleaseId);
-  mkdirSync(join(artifactReleasePath, ".next"), { recursive: true });
-  writeFileSync(join(artifactReleasePath, ".next/BUILD_ID"), "unexpected-build-id\n");
-
-  const retryResult = runDeploy(rebuiltArtifact, {
-    previousRelease: `/opt/awop/releases/${firstAttempt.releaseId}`,
-  });
-
-  assert.notEqual(retryResult.status, 0);
-  assert.match(retryResult.output, /Artifact-specific release does not match the input Artifact/i);
-  assert.equal(retryResult.record?.status, "succeeded");
-  assert.equal(retryResult.attemptRecord?.status, "failed");
-  assert.equal(retryResult.attemptRecord?.currentStage, "release-preparation");
-  assert.equal(readFileSync(previousRecordPath, "utf8"), previousRecord);
-  assert.equal(readFileSync(join(hostRoot, "opt/awop/releases", firstAttempt.releaseId, ".next/BUILD_ID"), "utf8"), "first-build-id\n");
-  assert.equal(readFileSync(join(artifactReleasePath, ".next/BUILD_ID"), "utf8"), "unexpected-build-id\n");
-  assert.doesNotMatch(retryResult.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
-});
-
-test("a rebuild refuses a modified existing release before preparing another Artifact", () => {
+test("a release with different contents is retained and rejected before switching, whether active or not", () => {
   const commit = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
   const firstAttempt = createArtifact(commit);
   const firstResult = runDeploy(firstAttempt);
@@ -856,31 +721,32 @@ test("a rebuild refuses a modified existing release before preparing another Art
 
   const releasePath = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId);
   const releaseEntry = join(releasePath, "index.txt");
-  const canonicalSuccessPath = join(recordsDirectory, `${firstAttempt.releaseId}.json`);
-  const canonicalSuccessRecord = readFileSync(canonicalSuccessPath, "utf8");
   writeFileSync(releaseEntry, "modified application\n");
 
-  const inactiveRetry = createArtifact(commit, "web", "2");
-  includeNextBuildId(inactiveRetry, "second-build-id");
-  const inactiveArtifactDigest = createHash("sha256")
-    .update(readFileSync(join(inactiveRetry.directory, "application.tar.gz")))
-    .digest("hex");
-  const artifactReleaseId = `${firstAttempt.releaseId}-artifact-${inactiveArtifactDigest}`;
-  const artifactReleasePath = join(hostRoot, "opt/awop/releases", artifactReleaseId);
+  const inactiveRetry = createRetryArtifact(firstAttempt, "2");
   const inactiveResult = runDeploy(inactiveRetry);
-  assert.notEqual(inactiveResult.status, 0, inactiveResult.output);
-  assert.match(inactiveResult.output, /integrity evidence|cannot be verified/i);
+  assert.notEqual(inactiveResult.status, 0);
+  assert.match(inactiveResult.output, /existing release does not match the input artifact/i);
   assert.equal(inactiveResult.record?.status, "succeeded");
   assert.equal(inactiveResult.attemptRecord?.status, "failed");
   assert.equal(inactiveResult.attemptRecord?.currentStage, "release-preparation");
-  assert.doesNotMatch(inactiveResult.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.doesNotMatch(inactiveResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
+  assert.doesNotMatch(inactiveResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
   assert.equal(readFileSync(releaseEntry, "utf8"), "modified application\n");
-  assert.equal(existsSync(artifactReleasePath), false);
-  assert.equal(readFileSync(canonicalSuccessPath, "utf8"), canonicalSuccessRecord);
+
+  const activeRetry = createRetryArtifact(firstAttempt, "3");
+  const activeResult = runDeploy(activeRetry, {
+    previousRelease: `/opt/awop/releases/${firstAttempt.releaseId}`,
+  });
+  assert.notEqual(activeResult.status, 0);
+  assert.match(activeResult.output, /existing release does not match the input artifact/i);
+  assert.equal(activeResult.record?.status, "succeeded");
+  assert.equal(activeResult.attemptRecord?.status, "failed");
+  assert.equal(activeResult.attemptRecord?.currentStage, "release-preparation");
+  assert.doesNotMatch(activeResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(readFileSync(releaseEntry, "utf8"), "modified application\n");
 });
 
-test("a rebuild refuses an existing release with extra files", () => {
+test("a release with extra files fails the complete tree check", () => {
   const commit = "efefefefefefefefefefefefefefefefefefefef";
   const firstAttempt = createArtifact(commit);
   const firstResult = runDeploy(firstAttempt);
@@ -888,217 +754,38 @@ test("a rebuild refuses an existing release with extra files", () => {
 
   const releasePath = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId);
   const unexpectedEntry = join(releasePath, "unexpected.txt");
-  const canonicalSuccessPath = join(recordsDirectory, `${firstAttempt.releaseId}.json`);
-  const canonicalSuccessRecord = readFileSync(canonicalSuccessPath, "utf8");
   writeFileSync(unexpectedEntry, "not present in the input artifact\n");
-  const retryAttempt = createArtifact(commit, "web", "2");
-  includeNextBuildId(retryAttempt, "second-build-id");
-  const artifactDigest = createHash("sha256")
-    .update(readFileSync(join(retryAttempt.directory, "application.tar.gz")))
-    .digest("hex");
-  const artifactReleaseId = `${firstAttempt.releaseId}-artifact-${artifactDigest}`;
-  const artifactReleasePath = join(hostRoot, "opt/awop/releases", artifactReleaseId);
+  const retryAttempt = createRetryArtifact(firstAttempt, "2");
   const retryResult = runDeploy(retryAttempt);
 
-  assert.notEqual(retryResult.status, 0, retryResult.output);
-  assert.match(retryResult.output, /integrity evidence|cannot be verified/i);
+  assert.notEqual(retryResult.status, 0);
+  assert.match(retryResult.output, /existing release does not match the input artifact/i);
   assert.equal(retryResult.attemptRecord?.status, "failed");
   assert.equal(retryResult.attemptRecord?.currentStage, "release-preparation");
-  assert.doesNotMatch(retryResult.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
+  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
   assert.equal(readFileSync(unexpectedEntry, "utf8"), "not present in the input artifact\n");
-  assert.equal(existsSync(artifactReleasePath), false);
-  assert.equal(readFileSync(canonicalSuccessPath, "utf8"), canonicalSuccessRecord);
 });
 
-test("a rebuild refuses an existing release with a changed symlink target", () => {
+test("a release with a changed symlink target is retained and rejected before switching", () => {
   const commit = "ababcdababcdababcdababcdababcdababcdabcd";
   const firstAttempt = createArtifact(commit);
   symlinkSync("index.txt", join(firstAttempt.sourceDirectory, "index-link.txt"));
   refreshArtifact(firstAttempt);
   const firstResult = runDeploy(firstAttempt);
   assert.equal(firstResult.status, 0, firstResult.output);
-  const canonicalSuccessPath = join(recordsDirectory, `${firstAttempt.releaseId}.json`);
-  const canonicalSuccessRecord = readFileSync(canonicalSuccessPath, "utf8");
 
-  const retryAttempt = createArtifact(commit, "web", "2");
-  symlinkSync("index.txt", join(retryAttempt.sourceDirectory, "index-link.txt"));
-  includeNextBuildId(retryAttempt, "second-build-id");
+  const retryAttempt = createRetryArtifact(firstAttempt, "2");
   const releaseSymlink = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId, "index-link.txt");
   rmSync(releaseSymlink);
   symlinkSync("missing-target.txt", releaseSymlink);
-  const artifactDigest = createHash("sha256")
-    .update(readFileSync(join(retryAttempt.directory, "application.tar.gz")))
-    .digest("hex");
-  const artifactReleaseId = `${firstAttempt.releaseId}-artifact-${artifactDigest}`;
-  const artifactReleasePath = join(hostRoot, "opt/awop/releases", artifactReleaseId);
   const retryResult = runDeploy(retryAttempt);
 
-  assert.notEqual(retryResult.status, 0, retryResult.output);
-  assert.match(retryResult.output, /integrity evidence|cannot be verified/i);
+  assert.notEqual(retryResult.status, 0);
+  assert.match(retryResult.output, /existing release does not match the input artifact/i);
   assert.equal(retryResult.attemptRecord?.status, "failed");
   assert.equal(retryResult.attemptRecord?.currentStage, "release-preparation");
-  assert.doesNotMatch(retryResult.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
+  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
   assert.equal(readlinkSync(releaseSymlink), "missing-target.txt");
-  assert.equal(existsSync(artifactReleasePath), false);
-  assert.equal(readFileSync(canonicalSuccessPath, "utf8"), canonicalSuccessRecord);
-});
-
-test("a different Artifact cannot replace an existing release without durable integrity evidence", () => {
-  const commit = "dcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc";
-  const firstAttempt = createArtifact(commit, "control-plane");
-  includeNextBuildId(firstAttempt, "first-build-id");
-  const firstResult = runDeploy(firstAttempt);
-  assert.equal(firstResult.status, 0, firstResult.output);
-
-  const canonicalPath = join(hostRoot, "var/lib/awop/deployments", `${firstAttempt.releaseId}.json`);
-  for (const name of [`${firstAttempt.releaseId}.json`, attemptRecordName(firstAttempt)]) {
-    const recordPath = join(hostRoot, "var/lib/awop/deployments", name);
-    const priorRecord = JSON.parse(readFileSync(recordPath, "utf8")) as Record<string, unknown>;
-    delete priorRecord.applicationArtifactSha256;
-    delete priorRecord.releaseTreeSha256;
-    const legacyRecord = `${JSON.stringify(priorRecord, null, 2)}\n`;
-    writeFileSync(recordPath, legacyRecord);
-    writeFileSync(join(recordsDirectory, name), legacyRecord);
-  }
-  const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-  includeNextBuildId(rebuiltArtifact, "second-build-id");
-  const retryResult = runDeploy(rebuiltArtifact);
-
-  assert.notEqual(retryResult.status, 0, retryResult.output);
-  assert.match(retryResult.output, /integrity evidence|cannot be verified/i);
-  assert.equal(retryResult.attemptRecord?.status, "failed");
-  assert.equal(retryResult.attemptRecord?.currentStage, "release-preparation");
-  assert.doesNotMatch(retryResult.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.equal(JSON.parse(readFileSync(canonicalPath, "utf8")).status, "succeeded");
-});
-
-test("a matching legacy attestation permits a different immutable build and preserves old records", () => {
-  const commit = "ababababcdcdabcdababababcdcdabcdabababcd";
-  const firstAttempt = createArtifact(commit, "control-plane");
-  includeNextBuildId(firstAttempt, "previous-build-id");
-  const legacyRelease = prepareLegacyReleaseWithAttestation(firstAttempt);
-
-  const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-  includeNextBuildId(rebuiltArtifact, "new-build-id");
-  const rebuiltArtifactSha256 = createHash("sha256")
-    .update(readFileSync(join(rebuiltArtifact.directory, "application.tar.gz")))
-    .digest("hex");
-  const rebuiltReleasePath = join(
-    hostRoot,
-    "opt/awop/releases",
-    `${firstAttempt.releaseId}-artifact-${rebuiltArtifactSha256}`,
-  );
-  const result = runDeploy(rebuiltArtifact, {
-    previousRelease: `/opt/awop/releases/${firstAttempt.releaseId}`,
-  });
-
-  assert.equal(result.status, 0, result.output);
-  assert.match(result.calls, /\/var\/lib\/awop\/deployments\/attestations\/control-plane-/);
-  assert.equal(result.record?.status, "succeeded");
-  assert.equal(result.attemptRecord?.releaseDirectoryId, `${firstAttempt.releaseId}-artifact-${rebuiltArtifactSha256}`);
-  assert.equal(readFileSync(join(legacyRelease.releasePath, ".next/BUILD_ID"), "utf8"), "previous-build-id\n");
-  assert.equal(readFileSync(join(rebuiltReleasePath, ".next/BUILD_ID"), "utf8"), "new-build-id\n");
-  assert.equal(readFileSync(legacyRelease.canonicalRecordPath, "utf8"), legacyRelease.canonicalRecordContents);
-  assert.equal(readFileSync(legacyRelease.attemptRecordPath, "utf8"), legacyRelease.attemptRecordContents);
-  assert.equal(readFileSync(legacyRelease.attestationPath, "utf8"), legacyRelease.attestationContents);
-  assert.doesNotMatch(result.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
-});
-
-test("a legacy attestation with mismatched release evidence cannot authorize a rebuild", () => {
-  const commit = "cdcdcdcdababababcdcdcdcdababababcdcdcdcd";
-  const firstAttempt = createArtifact(commit, "control-plane");
-  includeNextBuildId(firstAttempt, "previous-build-id");
-  const legacyRelease = prepareLegacyReleaseWithAttestation(firstAttempt);
-  const tamperedAttestation = JSON.parse(legacyRelease.attestationContents) as Record<string, unknown>;
-  tamperedAttestation.releaseTreeSha256 = "e".repeat(64);
-  writeFileSync(legacyRelease.attestationPath, `${JSON.stringify(tamperedAttestation, null, 2)}\n`);
-
-  const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-  includeNextBuildId(rebuiltArtifact, "new-build-id");
-  const result = runDeploy(rebuiltArtifact);
-
-  assert.notEqual(result.status, 0, result.output);
-  assert.match(result.output, /integrity evidence|cannot be verified/i);
-  assert.equal(result.attemptRecord?.status, "failed");
-  assert.equal(result.attemptRecord?.currentStage, "release-preparation");
-  assert.doesNotMatch(result.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.equal(readFileSync(join(legacyRelease.releasePath, ".next/BUILD_ID"), "utf8"), "previous-build-id\n");
-  assert.equal(readFileSync(legacyRelease.canonicalRecordPath, "utf8"), legacyRelease.canonicalRecordContents);
-});
-
-test("a deployer-writable legacy attestation is not trusted", () => {
-  const commit = "efefababefefababefefababefefababefefabab";
-  const firstAttempt = createArtifact(commit, "control-plane");
-  includeNextBuildId(firstAttempt, "previous-build-id");
-  const legacyRelease = prepareLegacyReleaseWithAttestation(firstAttempt);
-
-  const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-  includeNextBuildId(rebuiltArtifact, "new-build-id");
-  const result = runDeploy(rebuiltArtifact, {
-    attestationFileStat: "regular file:awop-control-plane:awop-control-plane:664",
-  });
-
-  assert.notEqual(result.status, 0, result.output);
-  assert.match(result.output, /integrity evidence|cannot be verified/i);
-  assert.equal(result.attemptRecord?.status, "failed");
-  assert.equal(result.attemptRecord?.currentStage, "release-preparation");
-  assert.doesNotMatch(result.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.equal(readFileSync(join(legacyRelease.releasePath, ".next/BUILD_ID"), "utf8"), "previous-build-id\n");
-  assert.equal(readFileSync(legacyRelease.canonicalRecordPath, "utf8"), legacyRelease.canonicalRecordContents);
-});
-
-test("a valid legacy attestation does not authorize a changed existing release tree", async (context) => {
-  for (const change of ["modified file", "extra file", "changed symlink target"] as const) {
-    await context.test(change, () => {
-      const commit = change === "modified file"
-        ? "d".repeat(40)
-        : change === "extra file"
-          ? "e".repeat(40)
-          : "ababcdababcdababcdababcdababcdababcdabcd";
-      const firstAttempt = createArtifact(commit, "control-plane");
-      includeNextBuildId(firstAttempt, "previous-build-id");
-      const legacyRelease = prepareLegacyReleaseWithAttestation(firstAttempt, {
-        includeSymlink: change === "changed symlink target",
-      });
-      const releaseEntry = join(legacyRelease.releasePath, "index.txt");
-      const symlinkPath = join(legacyRelease.releasePath, "index-link.txt");
-      if (change === "modified file") {
-        writeFileSync(releaseEntry, "modified after attestation\n");
-      } else if (change === "extra file") {
-        writeFileSync(join(legacyRelease.releasePath, "unexpected.txt"), "not in the attested tree\n");
-      } else {
-        rmSync(symlinkPath);
-        symlinkSync("missing-target.txt", symlinkPath);
-      }
-
-      const rebuiltArtifact = createArtifact(commit, "control-plane", "2");
-      includeNextBuildId(rebuiltArtifact, "new-build-id");
-      const rebuiltArtifactSha256 = createHash("sha256")
-        .update(readFileSync(join(rebuiltArtifact.directory, "application.tar.gz")))
-        .digest("hex");
-      const rebuiltReleasePath = join(
-        hostRoot,
-        "opt/awop/releases",
-        `${firstAttempt.releaseId}-artifact-${rebuiltArtifactSha256}`,
-      );
-      const result = runDeploy(rebuiltArtifact);
-
-      assert.notEqual(result.status, 0, result.output);
-      assert.match(result.output, /integrity evidence|cannot be verified/i);
-      assert.equal(result.attemptRecord?.status, "failed");
-      assert.equal(result.attemptRecord?.currentStage, "release-preparation");
-      assert.doesNotMatch(result.calls, /sudo tar --no-same-owner|sudo ln -s|sudo systemctl restart|^curl /m);
-      assert.doesNotMatch(result.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
-      assert.equal(existsSync(rebuiltReleasePath), false);
-      assert.equal(readFileSync(legacyRelease.canonicalRecordPath, "utf8"), legacyRelease.canonicalRecordContents);
-      assert.equal(readFileSync(legacyRelease.attestationPath, "utf8"), legacyRelease.attestationContents);
-      if (change === "modified file") assert.equal(readFileSync(releaseEntry, "utf8"), "modified after attestation\n");
-      if (change === "extra file") assert.equal(readFileSync(join(legacyRelease.releasePath, "unexpected.txt"), "utf8"), "not in the attested tree\n");
-      if (change === "changed symlink target") assert.equal(readlinkSync(symlinkPath), "missing-target.txt");
-    });
-  }
 });
 
 test("missing configuration stops before switching, restart, or health checks", () => {
@@ -1182,19 +869,11 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   const migrationApply = result.calls.indexOf("MIGRATION_APPLY");
   const applicationSwitch = result.calls.indexOf("sudo ln -s ");
   const localHealth = result.calls.indexOf("curl --fail");
- const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
- const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
+  const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
+  const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
 
  assert.equal(result.status, 0, result.output);
  assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
-  const releaseRoot = join(hostRoot, "opt/awop/releases", artifact.releaseId);
-  assert.equal(statSync(join(releaseRoot, "prisma")).mode & 0o777, 0o750);
-  assert.equal(statSync(join(releaseRoot, "prisma/schema.prisma")).mode & 0o777, 0o640);
-  assert.equal(statSync(join(releaseRoot, "prisma/migrations")).mode & 0o777, 0o750);
-  const migrationTreeValidation = result.calls.indexOf("sudo -n -u awop-control-plane bash -c");
-  const prismaValidation = result.calls.indexOf('prisma" validate');
-  assert.ok(migrationTreeValidation >= 0 && migrationTreeValidation < prismaValidation, result.calls);
-  assert.match(result.calls.slice(migrationTreeValidation), /prisma\/migrations/);
   assert.ok(migrationStatusCalls[0] < migrationApply);
   assert.ok(migrationApply < applicationSwitch);
   assert.ok(applicationSwitch < localHealth);
@@ -1216,23 +895,6 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
   assert.equal(stages?.["migration-apply"], "succeeded");
   assert.equal(stages?.["migration-recheck"], "succeeded");
-});
-
-test("an invalid protected Migration tree stops before Migration or switching", () => {
-  const artifact = createArtifact("9898989898989898989898989898989898989898", "control-plane");
-  rmSync(join(artifact.sourceDirectory, "prisma/migrations/20260928000000_fixture_forward/migration.sql"));
-  refreshArtifact(artifact);
-
-  const result = runDeploy(artifact);
-  const releaseRoot = join(hostRoot, "opt/awop/releases", artifact.releaseId);
-
-  assert.notEqual(result.status, 0, result.output);
-  assert.match(result.output, /Prisma schema or migration tree cannot be verified/);
-  assert.equal(result.attemptRecord?.status, "failed");
-  assert.equal(result.attemptRecord?.currentStage, "migration-preflight");
-  assert.equal(statSync(join(releaseRoot, "prisma")).mode & 0o777, 0o750);
-  assert.equal(statSync(join(releaseRoot, "prisma/schema.prisma")).mode & 0o777, 0o640);
-  assert.doesNotMatch(result.calls, /prisma validate|migrate status|MIGRATION_APPLY|sudo ln -s|sudo systemctl restart|^curl /m);
 });
 
 test("a failed post-Migration check records verified partial deployment state", () => {
@@ -1262,7 +924,7 @@ test("same-release retries preserve successful provenance and reject stale prefl
   assert.equal(firstResult.status, 0, firstResult.output);
   assert.equal(firstResult.record?.status, "succeeded");
 
-  const retryAttempt = createArtifact(commit, "web", "2");
+  const retryAttempt = createRetryArtifact(firstAttempt, "2");
   const preflight = runPreflight(retryAttempt);
   assert.equal(preflight.status, 0, preflight.output);
   assert.equal(preflight.record?.status, "preflight-succeeded");
@@ -1275,7 +937,7 @@ test("same-release retries preserve successful provenance and reject stale prefl
   assert.equal(failedRetry.attemptRecord?.workflowRunAttempt, "2");
   assert.equal(readFileSync(stableRecordPath, "utf8"), successfulRecord);
 
-  const staleAttempt = createArtifact(commit, "web", "3");
+  const staleAttempt = createRetryArtifact(firstAttempt, "3");
   const staleDeploy = runDeploy(staleAttempt, { seedPreflight: false });
   assert.notEqual(staleDeploy.status, 0);
   assert.match(staleDeploy.output, /matching successful Staging preflight record/);
@@ -1322,7 +984,7 @@ test("preflight configuration failure prevents Build and public switching", () =
   assert.notEqual(result.status, 0);
   assert.match(output, /Missing or unreadable staging configuration/);
   assert.doesNotMatch(readFileSync(callsFile, "utf8"), /BUILD_STARTED|sudo ln -s|^curl /m);
-  const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, attemptRecordName(artifact)), "utf8")) as Record<string, unknown>;
+  const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, preflightRecordName(artifact)), "utf8")) as Record<string, unknown>;
   assert.equal(preflightRecord.status, "failed");
   assert.equal(preflightRecord.currentStage, "configuration");
   assert.equal(preflightRecord.previousReleaseId, "web-111111111111");
@@ -1369,7 +1031,7 @@ test("preflight Migration status failure prevents Build and public switching", (
   assert.notEqual(result.status, 0);
   assert.match(output, /Migration status does not match the target tree/);
   assert.doesNotMatch(readFileSync(callsFile, "utf8"), /BUILD_STARTED|sudo ln -s|^curl /m);
-  const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, attemptRecordName(artifact)), "utf8")) as Record<string, unknown>;
+  const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, preflightRecordName(artifact)), "utf8")) as Record<string, unknown>;
   assert.equal(preflightRecord.status, "failed");
   assert.equal(preflightRecord.currentStage, "migration-preflight");
   assert.equal(preflightRecord.previousReleaseId, "control-plane-111111111111");

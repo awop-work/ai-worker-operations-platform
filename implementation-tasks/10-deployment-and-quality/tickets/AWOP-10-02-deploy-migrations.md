@@ -48,7 +48,7 @@ Buildは既存self-hosted Runner上のLinux amd64 Dockerで実施し、private P
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-10-02-C0](./AWOP-10-02-C0-deploy-sequence-contract.md) | 4 | 親の先行依存 | IN_PROGRESS |
-| [AWOP-10-02-C1](./AWOP-10-02-C1-migration-upgrade-failure-tests.md) | 4 | C0 | TODO |
+| [AWOP-10-02-C0](./AWOP-10-02-C0-deploy-sequence-contract.md) | 4 | 親の先行依存 | DONE |
+| [AWOP-10-02-C1](./AWOP-10-02-C1-migration-upgrade-failure-tests.md) | 4 | C0 | READY |
 
 合計8人日。C0→C1の順で進める。

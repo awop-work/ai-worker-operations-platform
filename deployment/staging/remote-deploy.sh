@@ -10,11 +10,13 @@ cd "$incoming_directory"
 sha256sum -c SHA256SUMS
 
 manifest_values=()
-while IFS= read -r value; do manifest_values+=("$value"); done < <(node --input-type=module - "$incoming_directory/release-manifest.json" <<'NODE'
+while IFS= read -r value; do manifest_values+=("$value"); done < <(node --input-type=module - "$incoming_directory/release-manifest.json" "$incoming_directory/application.tar.gz" "$incoming_directory/service.unit" <<'NODE'
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-const [file] = process.argv.slice(2);
+
+const [file, archivePath, serviceUnitPath] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(file, "utf8"));
-if (manifest.schemaVersion !== 2) throw new Error("Invalid release manifest schemaVersion");
+if (manifest.schemaVersion !== 3) throw new Error("Invalid release manifest schemaVersion");
 if (manifest.target !== "web" && manifest.target !== "control-plane") {
   throw new Error("Invalid release target");
 }
@@ -24,7 +26,25 @@ if (!/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) {
 if (manifest.publicBaseUrl !== "https://stg.awop.app") {
   throw new Error("Unexpected staging publicBaseUrl");
 }
-if (manifest.releaseId !== `${manifest.target}-${manifest.application.commit.slice(0, 12)}`) {
+
+const hash = createHash("sha256");
+for (const [name, path] of [
+  ["application.tar.gz", archivePath],
+  ["service.unit", serviceUnitPath],
+]) {
+  const content = readFileSync(path);
+  hash.update(name);
+  hash.update("\0");
+  hash.update(String(content.byteLength));
+  hash.update("\0");
+  hash.update(content);
+  hash.update("\0");
+}
+const artifactDigest = hash.digest("hex");
+if (manifest.artifactDigest !== artifactDigest) throw new Error("Artifact digest mismatch");
+const sourceReleaseId = `${manifest.target}-${manifest.application.commit.slice(0, 12)}`;
+if (manifest.sourceReleaseId !== sourceReleaseId) throw new Error("Source release identity mismatch");
+if (manifest.releaseId !== `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`) {
   throw new Error("Release identity mismatch");
 }
 if (
@@ -42,6 +62,8 @@ console.log(manifest.application.commit);
 console.log(manifest.migrationCompatibility ?? "not-applicable");
 console.log(manifest.workflowRunId);
 console.log(manifest.workflowRunAttempt);
+console.log(manifest.sourceReleaseId);
+console.log(manifest.artifactDigest);
 NODE
 )
 
@@ -50,6 +72,8 @@ application_commit="${manifest_values[1]}"
 migration_compatibility="${manifest_values[2]}"
 workflow_run_id="${manifest_values[3]}"
 workflow_run_attempt="${manifest_values[4]}"
+source_release_id="${manifest_values[5]}"
+artifact_digest="${manifest_values[6]}"
 
 path_prefix=""
 if [[ "${AWOP_DEPLOY_TEST_MODE:-}" == "true" ]]; then
@@ -59,7 +83,7 @@ host_path() {
   printf '%s%s' "$path_prefix" "$1"
 }
 
-if [[ "$release_id" != "$target-${application_commit:0:12}" ]]; then
+if [[ "$release_id" != "$source_release_id-${artifact_digest:0:16}" ]]; then
   echo "Release id does not match manifest." >&2
   exit 1
 fi
@@ -106,22 +130,16 @@ secrets_directory="$(host_path /etc/awop/secrets)"
 database_url_file="$secrets_directory/database-url"
 service_unit_path="$(host_path "/etc/systemd/system/$service_name")"
 
-release_directory_id="$release_id"
-release_root="$(host_path "/opt/awop/releases/$release_directory_id")"
+release_root="$(host_path "/opt/awop/releases/$release_id")"
 current_release="$(readlink -f "$link_path" 2>/dev/null || true)"
 previous_release_id="${current_release##*/}"
 release_record_file="$(host_path "/var/lib/awop/deployments/$release_id.json")"
 record_file="$(host_path "/var/lib/awop/deployments/$release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
-# Operator-provisioned evidence for a legacy Release stays outside the success-record namespace.
-legacy_attestation_file="$(host_path "/var/lib/awop/deployments/attestations/$release_id.json")"
-artifact_checksum_line="$(sha256sum application.tar.gz)"
-application_artifact_sha256="${artifact_checksum_line%% *}"
-if [[ ! "$application_artifact_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-  echo "Could not identify the input Artifact contents." >&2
-  exit 1
-fi
+
+preflight_record_file="$(host_path "/var/lib/awop/deployments/$source_release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
+
 if ! preflight_metadata_json="$(
-  sudo -n cat -- "$record_file" 2>/dev/null |
+  sudo -n cat -- "$preflight_record_file" 2>/dev/null |
     node --input-type=module -e '
 import { readFileSync } from "node:fs";
 
@@ -130,7 +148,7 @@ const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const preflight = JSON.parse(readFileSync(0, "utf8"));
 const pendingMigrations = preflight.migration?.pendingMigrations;
 if (preflight.status !== "preflight-succeeded" ||
-    preflight.releaseId !== manifest.releaseId ||
+    preflight.sourceReleaseId !== manifest.sourceReleaseId ||
     preflight.target !== manifest.target ||
     preflight.application?.commit !== manifest.application?.commit ||
     preflight.workflowRunId !== manifest.workflowRunId ||
@@ -159,7 +177,6 @@ current_stage="configuration"
 pre_migration_status="not-checked"
 post_migration_status="not-checked"
 applied_migrations_json='{"status":"not-attempted","names":[]}'
-release_tree_sha256=""
 stage_results=()
 while IFS= read -r stage_result; do
   [[ -n "$stage_result" ]] && stage_results+=("$stage_result")
@@ -183,9 +200,6 @@ record_release() {
     PENDING_MIGRATIONS_JSON="$pending_migrations_json" \
     MIGRATION_COMPATIBILITY="$migration_compatibility" \
     PREVIOUS_RELEASE_ID="$previous_release_id" \
-    RELEASE_DIRECTORY_ID="$release_directory_id" \
-    APPLICATION_ARTIFACT_SHA256="$application_artifact_sha256" \
-    RELEASE_TREE_SHA256="$release_tree_sha256" \
     STAGE_RESULTS="$stages" \
     node --input-type=module - "$manifest" <<'NODE' > "$record_temp"
 import { readFileSync } from "node:fs";
@@ -208,13 +222,12 @@ const record = {
   status: process.env.DEPLOYMENT_STATUS,
   currentStage: process.env.CURRENT_STAGE,
   releaseId: manifest.releaseId,
+  sourceReleaseId: manifest.sourceReleaseId,
+  artifactDigest: manifest.artifactDigest,
   target,
   application: manifest.application,
   workflowRunId: manifest.workflowRunId,
   workflowRunAttempt: manifest.workflowRunAttempt,
-  releaseDirectoryId: process.env.RELEASE_DIRECTORY_ID ?? manifest.releaseId,
-  applicationArtifactSha256: process.env.APPLICATION_ARTIFACT_SHA256,
-  releaseTreeSha256: process.env.RELEASE_TREE_SHA256 || null,
   previousReleaseId: process.env.PREVIOUS_RELEASE_ID || null,
   build: { status: "succeeded", workflowRunId: manifest.workflowRunId },
   migration: {
@@ -253,23 +266,19 @@ NODE
   sudo install -o root -g root -m 0644 "$record_temp" "$record_file"
 }
 
-record_status() {
-  node --input-type=module -e '
-const record = JSON.parse(process.argv[1]);
-if (typeof record.status !== "string") process.exit(1);
-process.stdout.write(record.status);
-' "$1"
-}
-
 publish_release_record() {
-  if sudo -n test -e "$release_record_file"; then
-    local existing_record
-    local existing_status
-    existing_record="$(sudo -n cat -- "$release_record_file")" || return 1
-    existing_status="$(record_status "$existing_record")" || return 1
-    if [[ "$existing_status" == "succeeded" ]]; then
-      return 0
-    fi
+  if [[ "$deployment_status" != "succeeded" && -f "$release_record_file" ]] &&
+      node --input-type=module - "$release_record_file" <<'NODE'
+import { readFileSync } from "node:fs";
+const [recordPath] = process.argv.slice(2);
+try {
+  process.exit(JSON.parse(readFileSync(recordPath, "utf8")).status === "succeeded" ? 0 : 1);
+} catch {
+  process.exit(1);
+}
+NODE
+  then
+    return 0
   fi
   sudo install -o root -g root -m 0644 "$record_temp" "$release_record_file"
 }
@@ -353,9 +362,13 @@ if [[ "$target" == "control-plane" ]]; then
 
 fi
 
-release_matches_input() {
-  local existing_release="$1"
-  sudo bash -s -- "$incoming_directory/application.tar.gz" "$existing_release" >/dev/null 2>&1 <<'VERIFY_RELEASE'
+current_stage="release-preparation"
+if [[ -e "$release_root" || -L "$release_root" ]]; then
+  if [[ ! -d "$release_root" || -L "$release_root" ]]; then
+    echo "Existing release path is not a directory; refusing to reuse it." >&2
+    exit 1
+  fi
+  if ! sudo bash -s -- "$incoming_directory/application.tar.gz" "$release_root" >/dev/null 2>&1 <<'VERIFY_RELEASE'
 set -euo pipefail
 
 archive="${1:?application archive is required}"
@@ -404,304 +417,52 @@ while IFS= read -r -d '' existing_path; do
   [[ -e "$expected_path" || -L "$expected_path" ]] || exit 1
 done < "$existing_paths"
 VERIFY_RELEASE
-}
-
-compute_release_tree_sha256() {
-  local existing_release="$1"
-  sudo bash -s -- "$existing_release" <<'HASH_RELEASE'
-set -euo pipefail
-
-existing_release="${1:?existing release is required}"
-[[ -d "$existing_release" && ! -L "$existing_release" ]]
-node --input-type=module - "$existing_release" <<'HASH_TREE'
-import { createHash } from "node:crypto";
-import { createReadStream, lstatSync, readdirSync, readlinkSync } from "node:fs";
-import { join } from "node:path";
-
-const [root] = process.argv.slice(2);
-const treeHash = createHash("sha256");
-const addField = (value) => {
-  treeHash.update(value);
-  treeHash.update("\0");
-};
-
-async function fileHash(filePath) {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(filePath)) hash.update(chunk);
-  return hash.digest("hex");
-}
-
-async function addDirectory(directory, parent = "") {
-  for (const entry of readdirSync(directory).sort()) {
-    const entryPath = join(directory, entry);
-    const relativePath = parent ? `${parent}/${entry}` : entry;
-    const stat = lstatSync(entryPath);
-    addField(relativePath);
-    if (stat.isSymbolicLink()) {
-      addField("symlink");
-      addField(readlinkSync(entryPath));
-    } else if (stat.isDirectory()) {
-      addField("directory");
-      addField(String(stat.mode & 0o777));
-      await addDirectory(entryPath, relativePath);
-    } else if (stat.isFile()) {
-      addField("file");
-      addField(String(stat.mode & 0o777));
-      addField(await fileHash(entryPath));
-    } else {
-      throw new Error("Unsupported entry in release tree.");
-    }
-  }
-}
-
-await addDirectory(root);
-process.stdout.write(treeHash.digest("hex"));
-HASH_TREE
-HASH_RELEASE
-}
-
-release_has_durable_integrity_evidence() {
-  local expected_directory_id="$1"
-  local actual_tree_sha256="$2"
-  local attestation_path=""
-  if [[ "$expected_directory_id" == "$release_id" ]]; then
-    attestation_path="$legacy_attestation_file"
-  fi
-  sudo bash -s -- \
-    "$(host_path /var/lib/awop/deployments)" \
-    "$attestation_path" \
-    "$release_id" \
-    "$target" \
-    "$application_commit" \
-    "$expected_directory_id" \
-    "$actual_tree_sha256" <<'CHECK_RELEASE_EVIDENCE'
-set -euo pipefail
-
-records_directory="${1:?deployment records directory is required}"
-attestation_path="${2:-}"
-release_id="${3:?release id is required}"
-target="${4:?target is required}"
-application_commit="${5:?commit is required}"
-expected_directory_id="${6:?release directory id is required}"
-actual_tree_sha256="${7:?release tree digest is required}"
-attestation_state="missing"
-if [[ -n "$attestation_path" && ( -e "$attestation_path" || -L "$attestation_path" ) ]]; then
-  attestation_directory="${attestation_path%/*}"
-  if [[ -L "$attestation_directory" || ! -d "$attestation_directory" || \
-    "$(stat -c '%F:%U:%G:%a' "$attestation_directory")" != "directory:root:root:755" || \
-    -L "$attestation_path" || ! -f "$attestation_path" || \
-    "$(stat -c '%F:%U:%G:%a' "$attestation_path")" != "regular file:root:root:644" ]]; then
-    attestation_state="invalid"
-  else
-    attestation_state="present"
-  fi
-fi
-node --input-type=module - "$records_directory" "$release_id" "$target" "$application_commit" "$expected_directory_id" "$actual_tree_sha256" "$attestation_path" "$attestation_state" <<'CHECK_RELEASE_EVIDENCE_NODE'
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-
-const [
-  directory,
-  releaseId,
-  targetName,
-  commit,
-  expectedDirectoryId,
-  actualTreeSha256,
-  attestationPath,
-  attestationState,
-] = process.argv.slice(2);
-const names = existsSync(directory)
-  ? readdirSync(directory).filter((name) =>
-      name === `${releaseId}.json` ||
-      name.startsWith(`${releaseId}.attempt-`))
-  : [];
-let hasDigestEvidence = false;
-let hasConflictingRecordEvidence = false;
-let hasMatchingRecordEvidence = false;
-
-for (const name of names) {
-  let record;
-  try {
-    record = JSON.parse(readFileSync(`${directory}/${name}`, "utf8"));
-  } catch {
-    continue;
-  }
-  if (record.status !== "succeeded" ||
-      record.releaseId !== releaseId ||
-      record.target !== targetName ||
-      record.application?.commit !== commit ||
-      record.releaseDirectoryId !== expectedDirectoryId ||
-      !/^[0-9a-f]{64}$/u.test(record.applicationArtifactSha256 ?? "") ||
-      !/^[0-9a-f]{64}$/u.test(record.releaseTreeSha256 ?? "")) {
-    continue;
-  }
-  hasDigestEvidence = true;
-  if (record.releaseTreeSha256 === actualTreeSha256) {
-    hasMatchingRecordEvidence = true;
-  } else {
-    hasConflictingRecordEvidence = true;
-  }
-}
-
-let hasMatchingLegacyAttestation = false;
-if (attestationState === "present") {
-  try {
-    const attestation = JSON.parse(readFileSync(attestationPath, "utf8"));
-    const provenance = attestation.provenance;
-    const isSha256 = (value) => typeof value === "string" && /^[0-9a-f]{64}$/u.test(value);
-    const isPositiveInteger = (value) => typeof value === "string" && /^[1-9][0-9]*$/u.test(value);
-    hasMatchingLegacyAttestation =
-      attestation.schemaVersion === 1 &&
-      attestation.kind === "legacy-release-attestation" &&
-      attestation.releaseId === releaseId &&
-      targetName === "control-plane" &&
-      attestation.target === targetName &&
-      attestation.commit === commit &&
-      isSha256(attestation.oldArtifactSha256) &&
-      isSha256(attestation.releaseTreeSha256) &&
-      attestation.releaseTreeSha256 === actualTreeSha256 &&
-      provenance?.provider === "github-actions" &&
-      isPositiveInteger(provenance.runId) &&
-      isPositiveInteger(provenance.runAttempt) &&
-      isPositiveInteger(provenance.artifactId) &&
-      isSha256(provenance.bundleSha256);
-  } catch {
-    hasMatchingLegacyAttestation = false;
-  }
-}
-
-if (hasConflictingRecordEvidence || attestationState === "invalid" ||
-    (attestationState === "present" && !hasMatchingLegacyAttestation)) {
-  process.stdout.write("mismatch");
-} else if (hasMatchingRecordEvidence || hasMatchingLegacyAttestation) {
-  process.stdout.write("verified");
-} else {
-  process.stdout.write(hasDigestEvidence || attestationState !== "missing" ? "mismatch" : "missing");
-}
-CHECK_RELEASE_EVIDENCE_NODE
-CHECK_RELEASE_EVIDENCE
-}
-
-install_release() {
-  local destination="$1"
-  sudo install -d -o root -g root -m 0755 "$(host_path /opt/awop/releases)"
-  sudo install -d -o root -g "$service_group" -m 0750 "$destination"
-  sudo tar --no-same-owner -xzf application.tar.gz -C "$destination"
-  sudo chown -R root:"$service_group" "$destination"
-  sudo chmod -R o-rwx "$destination"
-}
-
-current_stage="release-preparation"
-if [[ -e "$release_root" || -L "$release_root" ]]; then
-  if [[ ! -d "$release_root" || -L "$release_root" ]]; then
-    echo "Existing release path is not a directory; refusing to reuse it." >&2
+  then
+    echo "Existing release does not match the input Artifact; refusing to reuse it." >&2
     exit 1
-  fi
-  existing_release_tree_sha256="$(compute_release_tree_sha256 "$release_root")" || {
-    echo "Existing release tree cannot be fingerprinted safely; refusing to use it." >&2
-    exit 1
-  }
-  if [[ ! "$existing_release_tree_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-    echo "Existing release tree fingerprint is invalid; refusing to use it." >&2
-    exit 1
-  fi
-  integrity_evidence="$(release_has_durable_integrity_evidence "$release_directory_id" "$existing_release_tree_sha256")" || {
-    echo "Existing release integrity evidence could not be read; refusing to use it." >&2
-    exit 1
-  }
-  case "$integrity_evidence" in
-    verified|missing|mismatch) ;;
-    *)
-      echo "Existing release integrity evidence could not be classified; refusing to use it." >&2
-      exit 1
-      ;;
-  esac
-  if [[ "$integrity_evidence" == "mismatch" ]]; then
-    echo "Existing release no longer matches its durable integrity evidence; refusing to use it." >&2
-    exit 1
-  fi
-  if ! release_matches_input "$release_root"; then
-    if [[ "$integrity_evidence" != "verified" ]]; then
-      echo "Existing release differs from the input Artifact and has no matching durable integrity evidence; refusing to reuse or replace it." >&2
-      exit 1
-    fi
-    release_directory_id="${release_id}-artifact-${application_artifact_sha256}"
-    release_root="$(host_path "/opt/awop/releases/$release_directory_id")"
-    echo "Existing release matches its durable integrity evidence; preserving it and selecting an Artifact-specific release."
-
-    if [[ -e "$release_root" || -L "$release_root" ]]; then
-      if [[ ! -d "$release_root" || -L "$release_root" ]]; then
-        echo "Artifact-specific release path is not a directory; refusing to reuse it." >&2
-        exit 1
-      fi
-      artifact_release_tree_sha256="$(compute_release_tree_sha256 "$release_root")" || {
-        echo "Artifact-specific release tree cannot be fingerprinted safely; refusing to reuse it." >&2
-        exit 1
-      }
-      if [[ ! "$artifact_release_tree_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-        echo "Artifact-specific release tree fingerprint is invalid; refusing to reuse it." >&2
-        exit 1
-      fi
-      artifact_integrity_evidence="$(release_has_durable_integrity_evidence "$release_directory_id" "$artifact_release_tree_sha256")" || {
-        echo "Artifact-specific release integrity evidence could not be read; refusing to reuse it." >&2
-        exit 1
-      }
-      case "$artifact_integrity_evidence" in
-        verified|missing|mismatch) ;;
-        *)
-          echo "Artifact-specific release integrity evidence could not be classified; refusing to reuse it." >&2
-          exit 1
-          ;;
-      esac
-      if [[ "$artifact_integrity_evidence" == "mismatch" ]]; then
-        echo "Artifact-specific release no longer matches its successful integrity evidence; refusing to reuse it." >&2
-        exit 1
-      fi
-      if ! release_matches_input "$release_root"; then
-        echo "Artifact-specific release does not match the input Artifact; refusing to reuse or replace it." >&2
-        exit 1
-      fi
-    else
-      install_release "$release_root"
-    fi
   fi
 else
-  install_release "$release_root"
-fi
-release_tree_sha256="$(compute_release_tree_sha256 "$release_root")" || {
-  echo "Prepared release tree cannot be fingerprinted safely; refusing to continue." >&2
-  exit 1
-}
-if [[ ! "$release_tree_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-  echo "Prepared release tree fingerprint is invalid; refusing to continue." >&2
-  exit 1
+  sudo install -d -o root -g root -m 0755 "$(host_path /opt/awop/releases)"
+  sudo install -d -o root -g "$service_group" -m 0750 "$release_root"
+  sudo tar --no-same-owner -xzf application.tar.gz -C "$release_root"
+  sudo chown -R root:"$service_group" "$release_root"
+  sudo chmod -R o-rwx "$release_root"
 fi
 record_stage "release-preparation" "succeeded"
 
 if [[ "$target" == "control-plane" ]]; then
   current_stage="migration-preflight"
-  if ! sudo -n -u awop-control-plane bash -c '
-    set -euo pipefail
-    release_root="$1"
-    schema_file="$release_root/prisma/schema.prisma"
-    migrations_root="$release_root/prisma/migrations"
-    if [[ ! -f "$schema_file" || ! -d "$migrations_root" ]]; then
-      exit 1
-    fi
+  if ! sudo bash -s -- "$release_root" <<'VERIFY_CONTROL_PLANE_RELEASE'
+set -euo pipefail
 
-    migration_directories="$(find "$migrations_root" -mindepth 1 -maxdepth 1 -type d -print | sort)"
-    if [[ -z "$migration_directories" ]]; then
-      exit 1
-    fi
-    while IFS= read -r directory; do
-      migration_name="${directory##*/}"
-      if [[ ! "$migration_name" =~ ^[A-Za-z0-9_-]+$ || ! -f "$directory/migration.sql" ]]; then
-        exit 1
-      fi
-    done <<< "$migration_directories"
-  ' bash "$release_root"; then
-    echo "Control Plane release Prisma schema or migration tree cannot be verified." >&2
+release_root="${1:?release root is required}"
+schema_path="$release_root/prisma/schema.prisma"
+migrations_root="$release_root/prisma/migrations"
+
+if [[ ! -f "$schema_path" || ! -d "$migrations_root" ]]; then
+  echo "Control Plane release has no Prisma schema or migration tree." >&2
+  exit 1
+fi
+
+migration_count=0
+while IFS= read -r migration_directory; do
+  migration_count=$((migration_count + 1))
+  migration_name="${migration_directory##*/}"
+  if [[ ! "$migration_name" =~ ^[A-Za-z0-9_-]+$ || ! -f "$migration_directory/migration.sql" ]]; then
+    echo "Control Plane release has an invalid Prisma migration tree." >&2
     exit 1
   fi
+done < <(find "$migrations_root" -mindepth 1 -maxdepth 1 -type d -print | sort)
+
+if [[ "$migration_count" -eq 0 ]]; then
+  echo "Control Plane release migration tree is empty." >&2
+  exit 1
+fi
+VERIFY_CONTROL_PLANE_RELEASE
+  then
+    exit 1
+  fi
+
   if ! sudo -u awop-control-plane sh -c '
     set -eu
     export DATABASE_URL="$(cat "$1")"
