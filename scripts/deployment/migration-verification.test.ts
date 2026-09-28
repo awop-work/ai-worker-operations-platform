@@ -137,6 +137,18 @@ test("the staging Build workflow only compiles the Control Plane production runt
   );
 });
 
+test("the staging workflow separates source identity from artifact identity", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+
+  assert.match(workflow, /const sourceReleaseId =/u);
+  assert.match(workflow, /artifactDigest/u);
+  assert.ok(
+    workflow.includes(
+      'releaseId: `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`',
+    ),
+  );
+});
+
 test("the staging Build workflow validates the Control Plane schema directory", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
   assert.match(workflow, /prisma validate --schema=prisma(?:\s|$)/u);
