@@ -3,12 +3,14 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -22,6 +24,7 @@ const fakeBin = join(testRoot, "bin");
 const recordsDirectory = join(testRoot, "records");
 const callsFile = join(testRoot, "calls.log");
 const hostRoot = join(testRoot, "staging-host");
+const inaccessibleRecordParent = join(hostRoot, "var/lib/awop");
 const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
@@ -102,6 +105,15 @@ executable(
 set -euo pipefail
 printf 'sudo %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
 if [[ "$1" == "-n" && "$2" == "true" ]]; then exit 0; fi
+if [[ "$1" == "-n" && "$2" == "cat" ]]; then
+  shift 2
+  [[ "\${1:-}" == "--" ]] && shift
+  record_path="$1"
+  if [[ "\${DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE:-false}" == "true" && "$record_path" == */var/lib/awop/deployments/*.json ]]; then
+    exec cat "$DEPLOY_TEST_RECORDS/$(basename "$record_path")"
+  fi
+  exec cat -- "$record_path"
+fi
 if [[ "$1" == "bash" && "$2" == "-s" ]]; then
   shift
   exec bash "$@"
@@ -159,6 +171,11 @@ if [[ "$1" == "install" ]]; then
   last=""
   previous=""
   for value in "$@"; do previous="$last"; last="$value"; done
+  if [[ "\${DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE:-false}" == "true" && "$last" == */var/lib/awop/deployments* ]]; then
+    if [[ " $* " == *" -d "* ]]; then exit; fi
+    cp "$previous" "$DEPLOY_TEST_RECORDS/$(basename "$last")"
+    exit
+  fi
   if [[ " $* " == *" -d "* ]]; then mkdir -p "$last"; exit; fi
   mkdir -p "$(dirname "$last")"
   cp "$previous" "$last"
@@ -457,9 +474,17 @@ function runDeploy(
     healthFails?: boolean;
     seedPreflight?: boolean;
     postMigrationStatusFails?: boolean;
+    recordParentInaccessible?: boolean;
   } = {},
 ) {
   if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact);
+  if (options.recordParentInaccessible) {
+    const recordName = attemptRecordName(artifact);
+    const recordPath = join(hostRoot, "var/lib/awop/deployments", recordName);
+    copyFileSync(recordPath, join(recordsDirectory, recordName));
+    rmSync(recordPath);
+    chmodSync(inaccessibleRecordParent, 0);
+  }
   rmSync(join(hostRoot, "migration-status-count"), { force: true });
   writeFileSync(callsFile, "");
   const result = spawnSync(
@@ -478,6 +503,7 @@ function runDeploy(
         DEPLOY_TEST_HEALTH_FAIL: String(options.healthFails ?? false),
         DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL: String(options.postMigrationStatusFails ?? false),
         DEPLOY_TEST_RECORDS: recordsDirectory,
+        DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE: String(options.recordParentInaccessible ?? false),
         DEPLOY_TEST_ROOT: hostRoot,
         AWOP_DEPLOY_TEST_MODE: "true",
         DEPLOY_TEST_PENDING_MIGRATION: "20260928000000_fixture_forward",
@@ -497,7 +523,24 @@ function runDeploy(
 }
 
 test.after(() => {
+  if (existsSync(inaccessibleRecordParent)) chmodSync(inaccessibleRecordParent, 0o750);
   if (existsSync(testRoot)) rmSync(testRoot, { recursive: true, force: true });
+});
+
+test.afterEach(() => {
+  if (existsSync(inaccessibleRecordParent) && (statSync(inaccessibleRecordParent).mode & 0o777) === 0) {
+    chmodSync(inaccessibleRecordParent, 0o750);
+  }
+});
+
+test("Deploy reads a matching preflight record when its parent is inaccessible", () => {
+  const artifact = createArtifact("1212121212121212121212121212121212121212");
+  const result = runDeploy(artifact, { recordParentInaccessible: true });
+
+  assert.equal(result.status, 0, result.output);
+  assert.equal(result.record?.status, "succeeded");
+  assert.match(result.calls, /^sudo -n cat -- .*\/var\/lib\/awop\/deployments\/web-121212121212\.attempt-10001-1\.json$/m);
+  assert.equal(statSync(inaccessibleRecordParent).mode & 0o777, 0);
 });
 
 test("a clean Staging host deploys with the same gates and records its release", () => {

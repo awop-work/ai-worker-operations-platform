@@ -8,7 +8,7 @@
 - 親チケット：AWOP-10-02
 - 依存：AWOP-01-03、AWOP-10-01
 
-## 現行Worker割当：attempt 13
+## 現行Worker割当：attempt 14（回収済み、受入確認中）
 
 attempt 10で既存Releaseの保護と内容照合を実装した。attempt 11は新規の手書きJavaScript照合をShellの標準Toolへ置き換え、初回Deploy、同一内容再試行、改変・余分なFile・Symlink先不一致の安全停止を含む局所Fixture 20件と`check:deployment`に成功した。既存Releaseは削除・上書きしない。Coordinatorは差分とScopeを確認して回収した。
 
@@ -19,6 +19,10 @@ attempt 10で既存Releaseの保護と内容照合を実装した。attempt 11�
 attempt 12は旧Feedbackの「局所修正不要」を優先して差分なしの`partial`だった。Coordinatorが`_request-changes`で旧Feedbackを明示的に上書きした。attempt 13は上記の実装修正を行う。
 
 attempt 13はMulti-file Schema修正を`completed`で報告し、Coordinatorが実差分を確認して回収した。Workerの`test:deployment`は25件成功・Skipなし、`check:deployment`と`git diff --check`も成功。Coordinatorは隔離したPR Branchでも同じ25件と設定検査に成功した。専用の使い捨てローカルPostgreSQL DBで、固定された前Release `532983cef9d03add18291bb24748cf6b7aa5107a`と対象Release `372812c43da5d886f453c1e7d065cc2fccbe1742`のSchema全体をそれぞれValidateし、対象の空DB適用・Status、前Releaseの空DB適用・Status、前から対象への前進・Statusに成功した。Migration SQLは双方51件で同一、対象だけの追加は0件。最終Cleanup後のpublic schemaは0 Tableで、専用DBを削除した。実StagingのWorkflow再実行・成功記録・公開Healthはまだ未確認のため、受入欄は未チェックとする。
+
+Run `36438837009`はSchema Validation、Staging preflight、Build、Artifact受渡しまで成功し、Deployのpreflight記録読取りで停止した。事前検査記録とRelease manifestのRun ID・attempt・Release ID・Commitは一致する。VPSの`/var/lib/awop`は`root:awop-control-plane`のmode 750で、Deployユーザーは配下の記録へ到達できない。記録自体は存在し、状態は`preflight-succeeded`、公開symlinkは従来のReleaseのまま。attempt 14では既存の親Directoryの権限を緩めず、`remote-deploy.sh`の事前検査記録の存在・内容確認を必要最小限の権限付き読取りへ修正し、権限を再現した局所Fixtureを追加する。`test:deployment`、`check:deployment`、`git diff --check`を実行する。WorkerはGitHub／Stagingへ接続せず、他Ticketへ触れない。CoordinatorがFollow-up PRと承認済みStaging Workflowを担当する。
+
+attempt 14は権限を変更せず`sudo -n cat`で記録を読む修正と、親Directoryへ通常ユーザーが到達できないFixtureを`completed`で報告した。Workerの局所Testは26件成功・失敗0・skip 0、設定検査と差分検査も成功し、CoordinatorはReportと差分を照合して`_collect`した。通常PR #201は既にmainへMerge済みのため、この未反映修正は別のFollow-up PRとして検証する。実Staging再試行と成功記録の確認までTicketは`IN_PROGRESS`。
 
 許可済みの読み取り専用Staging事前確認では、現在のControl Plane symlinkは`control-plane-372812c43da5`で、Prisma Migration statusは`up-to-date`。同Release IDの成功記録は見つからない。したがって承認済みの同Commit指定Deployは**同一Releaseの再検証**であり、実Stagingの旧から現行へのUpgrade実績とは記録しない。既存Directoryと再BuildしたArtifactの内容が異なる場合は切替前に安全停止する。実Staging実行結果を受入前に確認する。
 
