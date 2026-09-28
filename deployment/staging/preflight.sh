@@ -156,10 +156,10 @@ if (target === "control-plane") {
 }
 
 const manifest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   environment: "staging",
   target,
-  releaseId: `${target}-${commit.slice(0, 12)}`,
+  sourceReleaseId: `${target}-${commit.slice(0, 12)}`,
   publicBaseUrl,
   application: { repository, branch, commit },
   workflowRunId,
@@ -171,8 +171,8 @@ const manifest = {
 writeFileSync(output, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 NODE
 
-release_id="$target-${application_commit:0:12}"
-remote_directory="/tmp/awop-preflight-${release_id}-${workflow_run_id}-${workflow_run_attempt}"
+source_release_id="$target-${application_commit:0:12}"
+remote_directory="/tmp/awop-preflight-${source_release_id}-${workflow_run_id}-${workflow_run_attempt}"
 ssh "${ssh_options[@]}" "$ssh_target" "mkdir -p -- '$remote_directory' && chmod 700 -- '$remote_directory'"
 scp -P "$ssh_port" \
   -i "$AWOP_STAGING_SSH_KEY_FILE" \
@@ -183,8 +183,8 @@ scp -P "$ssh_port" \
   "$temporary_directory/preflight-manifest.json" \
   "$ssh_target:$remote_directory/"
 
-remote_command="bash -s -- '$remote_directory' '$release_id' '$public_base_url'"
+remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url'"
 ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
   < "$repository_root/deployment/staging/remote-preflight.sh"
 
-echo "Staging configuration and Migration preflight passed for $release_id."
+echo "Staging configuration and Migration preflight passed for source $source_release_id."

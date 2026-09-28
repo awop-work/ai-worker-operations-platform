@@ -2,7 +2,7 @@
 set -euo pipefail
 
 preflight_directory="${1:?preflight directory is required}"
-release_id="${2:?release id is required}"
+source_release_id="${2:?source release id is required}"
 public_base_url="${3:?public base URL is required}"
 manifest="$preflight_directory/preflight-manifest.json"
 
@@ -15,7 +15,7 @@ const repositories = {
   web: "awop-work/awop-web",
   "control-plane": "awop-work/awop-control-plane",
 };
-if (manifest.schemaVersion !== 1 || manifest.environment !== "staging") {
+if (manifest.schemaVersion !== 2 || manifest.environment !== "staging") {
   throw new Error("Invalid preflight manifest.");
 }
 if (!Object.hasOwn(repositories, manifest.target)) throw new Error("Invalid preflight target.");
@@ -29,8 +29,8 @@ if (!/^[1-9][0-9]*$/u.test(manifest.workflowRunId ?? "") ||
     !/^[1-9][0-9]*$/u.test(manifest.workflowRunAttempt ?? "")) {
   throw new Error("Invalid preflight attempt identity.");
 }
-if (manifest.releaseId !== `${manifest.target}-${manifest.application.commit.slice(0, 12)}`) {
-  throw new Error("Preflight release identity mismatch.");
+if (manifest.sourceReleaseId !== `${manifest.target}-${manifest.application.commit.slice(0, 12)}`) {
+  throw new Error("Preflight source release identity mismatch.");
 }
 if (manifest.publicBaseUrl !== "https://stg.awop.app") throw new Error("Invalid Staging URL.");
 if (!Array.isArray(manifest.migrations)) throw new Error("Invalid preflight Migration list.");
@@ -71,7 +71,7 @@ migration_compatibility="${manifest_values_array[2]}"
 workflow_run_id="${manifest_values_array[3]}"
 workflow_run_attempt="${manifest_values_array[4]}"
 
-if [[ "$release_id" != "$target-${application_commit:0:12}" || "$public_base_url" != "https://stg.awop.app" ]]; then
+if [[ "$source_release_id" != "$target-${application_commit:0:12}" || "$public_base_url" != "https://stg.awop.app" ]]; then
   echo "Staging preflight release identity does not match." >&2
   exit 1
 fi
@@ -151,7 +151,7 @@ case "$target" in
 esac
 secrets_directory="$(host_path /etc/awop/secrets)"
 database_url_file="$secrets_directory/database-url"
-record_file="$(host_path "/var/lib/awop/deployments/$release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
+record_file="$(host_path "/var/lib/awop/deployments/$source_release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
 current_release="$(readlink -f "$link_path" 2>/dev/null || true)"
 previous_release_id="${current_release##*/}"
 pre_migration_status="not-applicable"
@@ -195,7 +195,7 @@ const record = {
   environment: "staging",
   status: process.env.DEPLOYMENT_STATUS,
   currentStage: process.env.CURRENT_STAGE,
-  releaseId: manifest.releaseId,
+  sourceReleaseId: manifest.sourceReleaseId,
   target: manifest.target,
   application: manifest.application,
   workflowRunId: manifest.workflowRunId,
@@ -250,7 +250,7 @@ finish_record() {
   fi
   rm -f "$record_temp"
   if [[ "$exit_status" -eq 0 ]]; then
-    echo "Staging configuration and Migration preflight passed for $release_id."
+    echo "Staging configuration and Migration preflight passed for $source_release_id."
   fi
   exit "$exit_status"
 }
@@ -370,5 +370,5 @@ current_stage="preflight-complete"
 record_release
 trap - EXIT
 rm -f "$record_temp"
-echo "Staging configuration and Migration preflight passed for $release_id."
+echo "Staging configuration and Migration preflight passed for $source_release_id."
 exit 0

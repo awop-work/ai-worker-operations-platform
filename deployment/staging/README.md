@@ -110,9 +110,9 @@ Migration、起動、Healthの失敗時にReset、Migration編集、自動Rollba
 
 BuildとDeployは同じself-hosted Runner job内で連続して実行し、検証済みの4ファイルをそのままVPSへ転送する。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。GitHub Actions Artifactには追跡用の`release-manifest.json`と`SHA256SUMS`だけを3日間保持する。
 
-Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptを記録する。
+Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptに加え、Build前に確定する`sourceReleaseId`と、`application.tar.gz`・`service.unit`から算出した`artifactDigest`を記録する。最終`releaseId`は`<target>-<commit先頭12桁>-<artifactDigest先頭16桁>`とし、同じcommitを再Buildして成果物が変わった場合は別Releaseとして保存する。
 
-事前検査の失敗は既存symlinkを切り替えず、後続Build／Deployへ進まない。成功後もartifact受領時に設定とMigration状態を再確認する。`/var/lib/awop/deployments/<releaseId>.attempt-<runId>-<attempt>.json`にはattemptごとの事前検査とDeploy段階を記録し、同じWorkflow attemptのartifactだけをDeployへ進める。`/var/lib/awop/deployments/<releaseId>.json`は最後に成功したDeployを保持し、過去の成功がない場合は失敗状態も記録する。Control Plane記録は互換宣言と検証状態を別に持ち、このattemptで証拠がない互換性は`unverified`とする。Migration適用後のstatus再確認が成功した場合は、検証済みpreflightの保留Migration名を`appliedMigrations`へ記録する。検証前の失敗では適用Migration名を確定せず、部分状態と事前／事後Migration statusを記録する。直前Release ID、旧Schemaを削除できる条件も記録する。Secret、接続URL、Credential、Raw Logは記録しない。
+事前検査の失敗は既存symlinkを切り替えず、後続Build／Deployへ進まない。Build前はArtifact digestが未確定なので、事前検査は`sourceReleaseId=<target>-<commit先頭12桁>`で識別し、`/var/lib/awop/deployments/<sourceReleaseId>.attempt-<runId>-<attempt>.json`へ記録する。Build後のDeployは同じWorkflow attemptの事前検査記録を照合し、最終`releaseId`とArtifact digestを持つ別のattempt記録へ進行状態を保存する。`/var/lib/awop/deployments/<releaseId>.json`はそのArtifactの最後に成功したDeployを保持し、過去の成功がない場合は失敗状態も記録する。Control Plane記録は互換宣言と検証状態を別に持ち、このattemptで証拠がない互換性は`unverified`とする。Migration適用後のstatus再確認が成功した場合は、検証済みpreflightの保留Migration名を`appliedMigrations`へ記録する。検証前の失敗では適用Migration名を確定せず、部分状態と事前／事後Migration statusを記録する。直前Release ID、旧Schemaを削除できる条件も記録する。Secret、接続URL、Credential、Raw Logは記録しない。
 
 ## CI cleanup
 
