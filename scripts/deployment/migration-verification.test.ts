@@ -11,6 +11,12 @@ import {
   parseSafeDatabaseTarget,
   requiresExactDatabaseConfirmation,
 } from "./run-local-migration-verification.js";
+import {
+  compatibilityProbeEnvironmentIsOptedIn,
+  formatCompatibilityStageFailure,
+  hasSingleNonSkippedCompatibilityTest,
+  isCompatibilityDatabaseName,
+} from "./run-local-application-compatibility.js";
 
 test("accepts only a loopback PostgreSQL database with a dedicated test name", () => {
   const target = parseSafeDatabaseTarget(
@@ -50,6 +56,45 @@ test("requires explicit opt-in and an exact database-name confirmation", () => {
   assert.equal(requiresExactDatabaseConfirmation(databaseName, databaseName), true);
   assert.equal(requiresExactDatabaseConfirmation(`${databaseName} `, databaseName), false);
   assert.equal(requiresExactDatabaseConfirmation("other_database", databaseName), false);
+});
+
+test("the prior-Application probe requires a dedicated database and explicit opt-in", () => {
+  assert.equal(compatibilityProbeEnvironmentIsOptedIn({}), false);
+  assert.equal(compatibilityProbeEnvironmentIsOptedIn({ AWOP_DEPLOYMENT_COMPATIBILITY_TEST_OPT_IN: "true" }), false);
+  assert.equal(compatibilityProbeEnvironmentIsOptedIn({ AWOP_DEPLOYMENT_COMPATIBILITY_TEST_OPT_IN: "yes" }), true);
+  assert.equal(isCompatibilityDatabaseName("awop_deploy_contract_test_attempt3"), true);
+  assert.equal(isCompatibilityDatabaseName("awop_test"), false);
+  assert.equal(isCompatibilityDatabaseName("awop_application"), false);
+  assert.equal(
+    hasSingleNonSkippedCompatibilityTest("# tests 1\n# pass 1\n# fail 0\n# skipped 0\n"),
+    true,
+  );
+  assert.equal(
+    hasSingleNonSkippedCompatibilityTest("# tests 1\n# pass 0\n# fail 0\n# skipped 1\n"),
+    false,
+  );
+});
+
+test("compatibility probe failures identify a safe stage and exit code", () => {
+  const failure = formatCompatibilityStageFailure("compile prior Application test", 2);
+
+  assert.match(failure, /stage 'compile prior Application test' failed \(exit code 2\)/u);
+  assert.doesNotMatch(failure, /postgresql:|password|sentinel|\n/u);
+  assert.match(formatCompatibilityStageFailure("run prior Application integration test", null), /exit code unavailable/u);
+});
+
+test("the compatibility probe is bound to the fixed prior and target Control Plane commits", () => {
+  const probe = readFileSync(join(process.cwd(), "scripts/deployment/run-local-application-compatibility.ts"), "utf8");
+
+  assert.match(probe, /const priorCommit = "372812c43da5d886f453c1e7d065cc2fccbe1742"/u);
+  assert.match(probe, /const targetCommit = "826c29822af8426c4cb3954571fe8f37ce43d89d"/u);
+  assert.match(probe, /await confirm\(databaseTarget\.databaseName\)/u);
+  assert.match(probe, /run\("run prior Application integration test", process\.execPath, \["--test", "--test-reporter=tap", `--test-name-pattern=/u);
+  assert.match(probe, /run\("compile prior Application test", process\.execPath/u);
+  assert.match(probe, /run\("rewrite compiled import aliases", process\.execPath, \[rewriteTool, "--repository-root", appRoot, "--root-dir", appRoot, "--out-dir"/u);
+  assert.match(probe, /run\("generate prior Prisma Client", process\.execPath/u);
+  assert.match(probe, /runner_delegation_state[\s\S]*?"PENDING"/u);
+  assert.match(probe, /rmSync\(scratchDirectory, \{ recursive: true, force: true \}\)/u);
 });
 
 test("allows only append-only Migration trees from previous to target commit", () => {
@@ -214,6 +259,43 @@ test("refuses the real Migration entry point until its separate opt-in is set", 
   assert.match(result.stderr, /explicit opt-in/u);
   assert.equal(result.stdout.includes(sentinelUrl), false);
   assert.equal(result.stderr.includes(sentinelUrl), false);
+});
+
+test("refuses the prior-Application compatibility probe before reading the checkout or connecting without opt-in", () => {
+  const scriptPath = join(
+    process.cwd(),
+    "dist/deployment-tests/scripts/deployment/run-local-application-compatibility.js",
+  );
+  const sentinelUrl = "postgresql://worker:sentinel@127.0.0.1:5432/awop_deploy_contract_test_attempt3";
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL: sentinelUrl,
+    },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /explicit opt-in/u);
+  assert.equal(result.stdout.includes(sentinelUrl), false);
+  assert.equal(result.stderr.includes(sentinelUrl), false);
+
+  const fallbackResult = spawnSync(process.execPath, [scriptPath], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      DATABASE_URL: sentinelUrl,
+      AWOP_DEPLOYMENT_COMPATIBILITY_TEST_OPT_IN: "yes",
+    },
+  });
+  assert.equal(fallbackResult.status, 1);
+  assert.match(fallbackResult.stderr, /Set AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL/u);
+  assert.equal(fallbackResult.stdout.includes(sentinelUrl), false);
+  assert.equal(fallbackResult.stderr.includes(sentinelUrl), false);
 });
 
 test("never falls back to the application's DATABASE_URL", () => {

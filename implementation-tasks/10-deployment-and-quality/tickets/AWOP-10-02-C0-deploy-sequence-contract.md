@@ -1,6 +1,6 @@
 # AWOP-10-02-C0: 再現可能Deploy順序Contract
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 17.2、[11](../../../requirements/11-release-plan.md) 19.5
@@ -8,7 +8,7 @@
 - 親チケット：AWOP-10-02
 - 依存：AWOP-01-03、AWOP-10-01
 
-## 現行Worker割当：attempt 14（回収済み、受入確認中）
+## 実行経過
 
 attempt 10で既存Releaseの保護と内容照合を実装した。attempt 11は新規の手書きJavaScript照合をShellの標準Toolへ置き換え、初回Deploy、同一内容再試行、改変・余分なFile・Symlink先不一致の安全停止を含む局所Fixture 20件と`check:deployment`に成功した。既存Releaseは削除・上書きしない。Coordinatorは差分とScopeを確認して回収した。
 
@@ -25,6 +25,46 @@ Run `36438837009`はSchema Validation、Staging preflight、Build、Artifact受�
 attempt 14は権限を変更せず`sudo -n cat`で記録を読む修正と、親Directoryへ通常ユーザーが到達できないFixtureを`completed`で報告した。Workerの局所Testは26件成功・失敗0・skip 0、設定検査と差分検査も成功し、CoordinatorはReportと差分を照合して`_collect`した。通常PR #201は既にmainへMerge済みのため、この未反映修正は別のFollow-up PRとして検証する。実Staging再試行と成功記録の確認までTicketは`IN_PROGRESS`。
 
 許可済みの読み取り専用Staging事前確認では、現在のControl Plane symlinkは`control-plane-372812c43da5`で、Prisma Migration statusは`up-to-date`。同Release IDの成功記録は見つからない。したがって承認済みの同Commit指定Deployは**同一Releaseの再検証**であり、実Stagingの旧から現行へのUpgrade実績とは記録しない。既存Directoryと再BuildしたArtifactの内容が異なる場合は切替前に安全停止する。実Staging実行結果を受入前に確認する。
+
+Follow-up PR #205は`main`へMerge済み。BranchからのStaging Run `36454290075`はBuild中にキャンセルされ、Deploy段階へ入らなかった。Merge後の`main` Run `36454408701`はWeb配置に成功したが、Control Planeは依存取得で`awop-protocol`へのGit SSH接続が閉じられ、`npm` code 128で停止した。Control PlaneのBuild、Deploy、成功記録は未実施。この実行事故はTicketの受入失敗・外部Blockerとして扱わず、同じ固定Control Plane Commitを指定して対象だけ再試行する。成功した場合も、旧から現行へのUpgrade実績ではなく同一Release再検証として記録する。
+
+Control Planeのみの再試行Run `36457057419`は依存取得、Staging preflight、Build、梱包を通過した。Deploy段階で同じCommit名の既存Release Directoryと今回の入力Artifactが一致しないため、既存Directoryを削除・上書きせず切替前に安全停止した。次のWorkerは、既存Releaseの不変性を維持したまま差が生じる原因と安全な再試行経路を、Workflow／Deploy Script／局所Fixtureから調べる。GitHub Actions／Stagingへの再実行、Credential読取り、既存Releaseの変更は行わない。修正には、同じCommitの異なるBuildを同一Artifactとみなさないこと、古い成功記録を維持すること、変更前に既存Releaseを上書きしないことが必要。追加Pathが必要なら先にReportへ返す。Coordinatorが局所検証後にFollow-up PRと実Staging受入を担当する。
+
+attempt 16はArtifact SHA-256を付けた別Release Directoryへの配置と局所Fixture 29件を`completed`で報告し、Coordinatorが回収した。だが実差分では、既存Releaseに余分なFile、改変、Symlink先の変更がある否定Caseまで、新しいDirectoryへ配置して成功とするよう変更されている。これは本Ticketで確認した既存Releaseの改変検知・安全停止条件を弱める。また別Artifactの成功時にCommit単位の`/var/lib/awop/deployments/<release-id>.json`へ新しい成功記録を書き、旧成功記録を上書きする。旧成功記録の維持も未達。Workerの`completed`報告は受入せず`IN_PROGRESS`で継続する。次の割当では、同一Commitの正当な再Buildと既存Releaseの改変を証跡から区別できるかを調べ、判別不能なら安全停止を保つ。正当な別Artifactを配置できる場合も、旧Directory・旧成功記録を不変にし、改変・余分File・Symlink不一致の否定Fixtureを成功扱いに変えない。実Staging操作は行わない。
+
+attempt 17は既存Release treeの指紋と成功記録を照合し、正当性を確認できた場合に限って異なるBuildをArtifact固有Directoryへ配置する修正を`completed`で報告した。Coordinatorは差分を確認して`_collect`し、局所Deployment Testを再実行して30件成功・失敗0件・Skip 0件を確認した。既存Staging Releaseにはtree指紋付き成功記録がないため、現時点の実Staging再試行は安全停止する。過去の成功Run `36410548629`にはControl Plane Artifactが残るが、既存Releaseと同一かは未確認。実Stagingの成功・公開Health・成功記録の確認前に`_accept`しない。Ticketは`IN_PROGRESS`を維持する。
+
+## 旧Release Artifact照合と次の割当（2026-09-29）
+
+運用者の目的別許可で、GitHub Actionsの成功Run `36410548629`、attempt 1、Artifact ID `10964417840`から旧Control Plane Bundleを取得した。BundleのSHA-256は`bccc7a1feb70c29647967ce827aa6fa22cd6b268666ad3f2144f957b8d307172`。内包する`SHA256SUMS`はApplication tar、Service Unit、Release manifestの3件とも一致し、Application tarのSHA-256は`90c0039a3dbee778177bbc41edf1a802745a6c5357f397748bdac9eabe93f39d`。ManifestのRelease ID／Commitは、稼働中の`control-plane-372812c43da5`／`372812c43da5d886f453c1e7d065cc2fccbe1742`と一致する。Application tarの31,229 Entryを展開前にPath／Link検査し、展開内容と稼働中Releaseの構成・File内容・Symlink先を同じ読み取り専用集計で照合した。File 28,193、Directory 3,007、Symlink 28、内容SHA-256 `06e920054fa40e2c30dd0f5809d70542a1bbfdac27af615236b39f6c687cedfc`が一致した。稼働中Releaseの権限込みtree指紋は`c1162a31b72d8e7f92397bf4151073e2afece057767fcddb57f6f2cac41d649d`。取得したBundleと展開物は、許可された一時照合の終了後に削除した。Artifact実体はGitHub Actions側に2026-10-01まで保持される予定であり、後続受入で実体が必要なら別途保持先を定めて再取得する。この照合は現時点の旧Release内容の証拠であり、現行Deploy Scriptの成功記録を追加したものではない。
+
+次のWorker割当は既存Write Scope内で、指紋付き成功記録がない旧Releaseに上記の独立した照合Evidenceを明示的な**旧Release attestation**として接続する最小の経路と否定Testを整える。歴史的なDeploy成功記録を捏造・上書きせず、既存Releaseを変更せず、attestationのRelease ID／Commit／旧Artifact SHA／tree指紋／出所を照合した場合だけ別Buildへ進める。attestationなし、値不一致、既存Release改変、余分File、Symlink先変更は引き続き切替前に安全停止する。WorkerはGitHub／Stagingの読書きや実Deployをせず、必要な運用側の一回限りの記録配置手順と副作用をReportへ返す。Coordinatorが差分・局所Testを受入確認した後、記録配置と実Staging再試行の別途許可を確認する。
+
+## Coordinator回収と統合検証（2026-09-29、attempt 18）
+
+Workerは歴史的成功記録とは別のroot所有attestationを、Release ID／Commit／旧Artifact SHA／tree指紋／GitHub Actions由来と権限で検査する経路を実装し、`completed`で報告した。Coordinatorが差分と否定Testを確認して`_collect`し、共有作業TreeでDeployment Test 37件、設定検査、Shell構文、差分検査に成功した。最新`origin/main` `5c56d9e2`から作った親Ticket用の独立Branchへ対象2ファイルだけを移し、そこでDeployment Test 38件・失敗0件・Skip 0件と設定検査・差分検査に成功した。旧Releaseの内容変更、余分File、Symlink先変更、deployerが書けるattestation、値不一致は切替前に拒否する。GitHubへのPush、PR作成、Stagingへのattestation配置とDeployはまだ実施しておらず、実Staging成功Evidenceが揃うまで`IN_PROGRESS`を維持する。
+
+その後、親Ticket用の通常PR #209を`main`向けに作成した。実行Summaryの追加とCI確認を進めている。Stagingへのattestation配置と再Deployは未実施であり、実Staging成功Evidenceが揃うまで`IN_PROGRESS`を維持する。
+
+PR #209にこの正式Ticketとattempt 18のSummaryを追加し、Validate CIに成功した。旧Releaseの照合済みtree指紋をStagingで再確認し、独立attestationをroot:rootのDirectory 0755／File 0644で配置して内容SHAを照合した。承認済みのControl Plane専用Run `36477595205`はValidate、Build、梱包、Staging事前検査と新しいArtifact固有Releaseの準備に成功したが、Deployの`migration-preflight`で停止した。新Releaseの`prisma/schema.prisma`と`prisma/migrations`はroot権限で存在し、root:awop-control-planeのDirectory 750／File 640で保護されている。Deployユーザーが直接`-f`／`-d`で確認する現在の検査では、存在しないと誤判定する。公開Control Planeリンクは旧`control-plane-372812c43da5`のまま、Migrationは未着手であり、Runの成功記録はない。これは外部Blockerではなく実装修正として`IN_PROGRESS`で継続する。
+
+次のWorkerは`deployment/staging/remote-deploy.sh`と`scripts/deployment/clean-deploy.test.ts`の既存Scopeで、Prisma Schema／Migration treeの存在・妥当性検査をReleaseを読める権限主体で行う。既存のroot:awop-control-plane保護を緩めず、Migrationの実行順序と失敗時の安全停止を維持する。所有権を再現する局所Fixtureを追加し、`test:deployment`、`check:deployment`、Shell構文、`git diff --check`を実行する。WorkerはStaging／GitHub操作をせず、Coordinatorが差分受入後に実Stagingを検証する。
+
+attempt 19は保護されたPrisma treeを`awop-control-plane`権限で検査する修正と、保護Mode・不正Migration treeの失敗停止Fixtureを`completed`で報告した。Coordinatorが既存PRとの差分とReportを確認して`_collect`した。WorkerのDeployment Test 38件、設定検査、Shell構文、差分検査は成功。実StagingのMigration preflightから公開Healthまでの再検証はまだ未完了のため、Ticketは`IN_PROGRESS`を維持する。
+
+## mainのRelease ID契約との統合（2026-09-29）
+
+並行してPR #210が`main`へMergeされ、Build前の`sourceReleaseId`とArtifact digestを含む最終`releaseId`を分離した。PR #209の旧Release attestation／Artifact固有Directory経路は、同じDeploy Script／Testと競合する。新契約では別Buildは別Release IDを持つため、PR #209の旧経路をそのまま重ねない。現在のPR #209は競合状態でCIが実行されない。既存の旧attestationは歴史的な照合記録として保持し、PR #210の新しい成功記録を捏造・上書きしない。
+
+次のWorkerは最新`origin/main`の`deployment/staging/remote-deploy.sh`と`scripts/deployment/clean-deploy.test.ts`を基準に、attempt 19で実証した**保護ModeのPrisma tree検査だけ**を最小限で再統合する。旧attestation／旧Artifact固有Directoryロジックは持ち込まず、PR #210の`sourceReleaseId`／`releaseId`、preflight照合、不変Release、失敗停止を維持する。root:awop-control-planeの750/640でサービス主体がSchemaとMigration treeを読める局所Fixture、不正treeの拒否を検証する。変更Pathは上記2件、`test:deployment`、`check:deployment`、Shell構文、差分検査を行う。WorkerはGitHub／Staging操作をしない。CoordinatorはWorker差分をPR #209へ統合して競合を解消し、CIと実Stagingを再確認する。
+
+## Coordinator受入確認（2026-09-29）
+
+attempt 20は上記2ファイルの再統合を`partial`で報告し、CoordinatorがReportと差分を確認して`_collect`した。同時にPR #211が保護されたPrisma treeの検査をroot権限で実装して`main`へMergeされ、#210のRelease ID契約を維持した。PR #209の競合はmain側の実装を採用して解消し、同PRの差分は正式Ticketと実行Summaryだけにする。attempt 20の製品差分は重複するため採用しない。
+
+mainのStaging Run `36484266367`はValidate、WebとControl PlaneのBuild・Deployを含めて成功した。VPSの現行Control Planeは`control-plane-826c29822af8-f297c9ddac61eb36`で、同Runの成功記録と一致する。記録は旧Release `control-plane-372812c43da5`からの更新、事前Migration状態`pending-forward-migrations`、9件の適用、事後状態`up-to-date`、設定・Migration事前検査・Release準備・Migration適用・公開切替・起動・local/public Health・Migration再確認の各段階成功を示す。WebとControl Planeのloopback Healthはいずれも200。mainと統合したBranchの`test:deployment`は31件成功・失敗0・Skip 0、`check:deployment`と差分検査も成功した。空環境、前Release、設定不足、既存Release不一致は局所Fixtureで確認済み。Migration途中失敗などの詳細試験は依存先のC1で扱う。
+
+現行Worker割当はこの受入Evidenceと`origin/main`の実差分を読み取りで照合する。PR #211の保護済みPrisma tree検査が#210のRelease ID契約を保つこと、局所Fixtureと実Stagingの結果が上記ACに足りることを確認して報告する。既にmainへ入った実装を再変更せず、GitHub／Stagingへ接続せず、他Ticketにも触れない。Scope上の追加変更は不要で、矛盾を見つけた場合だけ具体的に報告する。
 
 ## 目的
 
@@ -84,9 +124,9 @@ Release記録には、少なくともRelease識別子、対象Commit、適用Mig
 
 ## 受け入れ条件
 
-- [ ] 空環境と前Releaseから同じ手順でDeployできる
-- [ ] 設定不足時に公開継続しない
-- [ ] 汎用CI/CD Platformを追加しない
+- [x] 空環境と前Releaseから同じ手順でDeployできる
+- [x] 設定不足時に公開継続しない
+- [x] 汎用CI/CD Platformを追加しない
 
 ## 2026-09-26 実装
 
@@ -131,4 +171,4 @@ attempt 8は差分なしの`partial`として回収した。Workerは`check:depl
 
 ## 検証
 
-- [ ] Clean Deploy Test
+- [x] Clean Deploy Test

@@ -136,6 +136,10 @@ if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "node" ]]; then
   shift 2
   exec "$@"
 fi
+if [[ "$1" == "systemctl" && "$2" == "stop" ]]; then
+  [[ "$DEPLOY_TEST_SERVICE_STOP_FAIL" != "true" ]]
+  exit
+fi
 if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "sh" && "$4" == "-c" ]]; then
   script="$5"
   if [[ "$script" == *"migrate status"* ]]; then
@@ -556,6 +560,8 @@ function runDeploy(
     missingPath?: string;
     previousRelease?: string;
     healthFails?: boolean;
+    migrationApplyFails?: boolean;
+    serviceStopFails?: boolean;
     seedPreflight?: boolean;
     postMigrationStatusFails?: boolean;
     recordParentInaccessible?: boolean;
@@ -591,7 +597,8 @@ function runDeploy(
         DEPLOY_TEST_ROOT: hostRoot,
         AWOP_DEPLOY_TEST_MODE: "true",
         DEPLOY_TEST_PENDING_MIGRATION: "20260928000000_fixture_forward",
-        DEPLOY_TEST_MIGRATION_APPLY_FAIL: "false",
+        DEPLOY_TEST_MIGRATION_APPLY_FAIL: String(options.migrationApplyFails ?? false),
+        DEPLOY_TEST_SERVICE_STOP_FAIL: String(options.serviceStopFails ?? false),
       },
     },
   );
@@ -867,14 +874,16 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   const migration = result.record?.migration as Record<string, unknown> | undefined;
   const stages = result.record?.stages as Record<string, string> | undefined;
   const migrationApply = result.calls.indexOf("MIGRATION_APPLY");
+  const priorServiceStop = result.calls.indexOf("sudo systemctl stop awop-control-plane.service");
   const applicationSwitch = result.calls.indexOf("sudo ln -s ");
   const localHealth = result.calls.indexOf("curl --fail");
   const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
   const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
 
- assert.equal(result.status, 0, result.output);
- assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
+  assert.equal(result.status, 0, result.output);
+  assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
   assert.ok(migrationStatusCalls[0] < migrationApply);
+  assert.ok(priorServiceStop >= 0 && priorServiceStop < migrationApply);
   assert.ok(migrationApply < applicationSwitch);
   assert.ok(applicationSwitch < localHealth);
   assert.ok(localHealth < migrationStatusCalls[1]);
@@ -891,10 +900,73 @@ test("Control Plane applies a forward Migration and rechecks status after switch
     verification: { status: "unverified", evidence: [] },
   });
   assert.equal(migration?.priorAndTargetReleaseCompatible, null);
+  assert.equal(migration?.priorServiceStopStatus, "succeeded");
+  assert.match(migration?.compatibilityWindow as string, /prior service stops first to prevent old writes receiving the new PENDING default before switch/u);
+  assert.match(migration?.compatibilityWindow as string, /initializes existing bindings as ACCEPTED/u);
   assert.equal(migration?.previousReleaseId, "control-plane-666666666666");
   assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
   assert.equal(stages?.["migration-apply"], "succeeded");
+  assert.equal(stages?.["prior-service-stop"], "succeeded");
   assert.equal(stages?.["migration-recheck"], "succeeded");
+});
+
+test("a failed forward Migration stops before switching and records unknown partial state", () => {
+  const artifact = createArtifact("8888888888888888888888888888888888888888", "control-plane");
+  const previousRelease = "/opt/awop/releases/control-plane-666666666666";
+  const preflight = runPreflight(artifact, {
+    migrationTableExists: true,
+    migrationRows: "20260927000000_fixture_initial|" +
+      createHash("sha256")
+        .update(readFileSync(join(artifact.sourceDirectory, "prisma/migrations/20260927000000_fixture_initial/migration.sql")))
+        .digest("hex") +
+      "|applied\n",
+    previousRelease,
+  });
+  assert.equal(preflight.status, 0, preflight.output);
+
+  const result = runDeploy(artifact, { previousRelease, migrationApplyFails: true });
+  const migration = result.record?.migration as Record<string, unknown> | undefined;
+  const stages = result.record?.stages as Record<string, string> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /forward Migration failed; deployment stopped/u);
+  assert.match(result.calls, /MIGRATION_APPLY/u);
+  assert.doesNotMatch(result.calls, /sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(result.record?.status, "failed");
+  assert.equal(result.record?.currentStage, "migration-apply");
+  assert.equal(result.record?.previousReleaseId, "control-plane-666666666666");
+  assert.equal(migration?.preMigrationStatus, "pending-forward-migrations");
+  assert.equal(migration?.postMigrationStatus, "not-checked");
+  assert.deepEqual(migration?.appliedMigrations, { status: "unknown", names: [] });
+  assert.equal(migration?.priorServiceStopStatus, "succeeded");
+  assert.equal(stages?.["prior-service-stop"], "succeeded");
+  assert.equal(stages?.["migration-apply"], "failed");
+  assert.equal(stages?.["application-switch"], undefined);
+  assert.equal(stages?.["release-success"], undefined);
+});
+
+test("failure to stop the prior Control Plane service stops before Migration", () => {
+  const artifact = createArtifact("abababababababababababababababababababab", "control-plane");
+  const result = runDeploy(artifact, {
+    previousRelease: "/opt/awop/releases/control-plane-666666666666",
+    serviceStopFails: true,
+  });
+  const migration = result.record?.migration as Record<string, unknown> | undefined;
+  const stages = result.record?.stages as Record<string, string> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /Could not stop the prior Control Plane service before Migration/u);
+  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/u);
+  assert.doesNotMatch(result.calls, /MIGRATION_APPLY|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(result.record?.status, "failed");
+  assert.equal(result.record?.currentStage, "prior-service-stop");
+  assert.equal(migration?.preMigrationStatus, "pending-forward-migrations");
+  assert.equal(migration?.postMigrationStatus, "not-checked");
+  assert.equal(migration?.priorServiceStopStatus, "failed");
+  assert.deepEqual(migration?.appliedMigrations, { status: "not-attempted", names: [] });
+  assert.equal(stages?.["prior-service-stop"], "failed");
+  assert.equal(stages?.["migration-apply"], undefined);
+  assert.equal(stages?.["release-success"], undefined);
 });
 
 test("a failed post-Migration check records verified partial deployment state", () => {
@@ -910,6 +982,8 @@ test("a failed post-Migration check records verified partial deployment state", 
   assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
   assert.deepEqual(migration?.appliedMigrations, { status: "unknown", names: [] });
   assert.equal(stages?.["migration-apply"], "succeeded");
+  assert.doesNotMatch(result.calls, /sudo systemctl stop awop-control-plane\.service/u);
+  assert.equal(migration?.priorServiceStopStatus, "not-required");
   assert.equal(stages?.["migration-recheck"], "failed");
   assert.equal(stages?.["release-success"], undefined);
 });
