@@ -15,6 +15,7 @@
     "check:deployment": "bash deployment/staging/validate-release.sh",
     "test:deployment": "tsc -p tsconfig.deployment-tests.json && node --test dist/deployment-tests/scripts/deployment/*.test.js",
     "test:deployment:migrations": "tsc -p tsconfig.deployment-tests.json && node dist/deployment-tests/scripts/deployment/run-local-migration-verification.js",
+    "test:deployment:compatibility": "tsc -p tsconfig.deployment-tests.json && node dist/deployment-tests/scripts/deployment/run-local-application-compatibility.js",
     "deploy:staging": "bash deployment/staging/dispatch.sh",
     "deploy:staging:web": "bash deployment/staging/dispatch.sh web",
     "deploy:staging:control-plane": "bash deployment/staging/dispatch.sh control-plane"
