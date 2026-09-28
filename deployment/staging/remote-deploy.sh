@@ -177,6 +177,7 @@ current_stage="configuration"
 pre_migration_status="not-checked"
 post_migration_status="not-checked"
 applied_migrations_json='{"status":"not-attempted","names":[]}'
+prior_service_stop_status="not-required"
 stage_results=()
 while IFS= read -r stage_result; do
   [[ -n "$stage_result" ]] && stage_results+=("$stage_result")
@@ -196,6 +197,7 @@ record_release() {
     PRE_MIGRATION_STATUS="$pre_migration_status" \
     POST_MIGRATION_STATUS="$post_migration_status" \
     APPLIED_MIGRATIONS_JSON="$applied_migrations_json" \
+    PRIOR_SERVICE_STOP_STATUS="$prior_service_stop_status" \
     PREFLIGHT_MIGRATION_STATUS="$preflight_migration_status" \
     PENDING_MIGRATIONS_JSON="$pending_migrations_json" \
     MIGRATION_COMPATIBILITY="$migration_compatibility" \
@@ -251,7 +253,10 @@ const record = {
       ? {
           previousReleaseId: process.env.PREVIOUS_RELEASE_ID || null,
           priorAndTargetReleaseCompatible: null,
-          newSchemaDependencySwitch: "after the target application is switched",
+          priorServiceStopStatus: process.env.PRIOR_SERVICE_STOP_STATUS,
+          compatibilityWindow:
+            "Prior/target compatibility remains unverified. With pending forward Migrations, the prior service stops first to prevent old writes receiving the new PENDING default before switch; the Migration initializes existing bindings as ACCEPTED.",
+          newSchemaDependencySwitch: "when a pending forward Migration is applied, before the target application is switched",
           oldSchemaRemovalCondition:
             "after the old application and runners no longer write to the target schema and reads and writes have switched",
         }
@@ -503,6 +508,19 @@ if [[ "$target" == "control-plane" ]]; then
     exit 1
   fi
   record_stage "migration-preflight" "succeeded"
+
+  if [[ "$pending_migrations_json" != "[]" && -n "$previous_release_id" ]]; then
+    current_stage="prior-service-stop"
+    prior_service_stop_status="not-attempted"
+    if sudo systemctl stop "$service_name"; then
+      prior_service_stop_status="succeeded"
+      record_stage "prior-service-stop" "succeeded"
+    else
+      prior_service_stop_status="failed"
+      echo "Could not stop the prior Control Plane service before Migration; deployment stopped." >&2
+      exit 1
+    fi
+  fi
 
   current_stage="migration-apply"
   applied_migrations_json='{"status":"unknown","names":[]}'
