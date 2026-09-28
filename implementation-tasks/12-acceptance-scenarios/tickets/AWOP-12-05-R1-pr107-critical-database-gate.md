@@ -18,12 +18,13 @@
 - Source branch：`delivery/awop-12-05-control-plane-20260929`
 - Review対象Head：`7721269fd9d97d99cd40d60adfae33f2e01fe11b`
 - 指摘：Critical／scheduled Database GateがC0 Integration Testを実行しない
+- 最初のGate実行：run `36456296748`。対象Testが22 pass／1 fail／0 skipとなり、Cleanupで`project_automation_settings`の外部キー制約に違反した
 
 ## レビュー判定
 
 AWOP-12-05-C0は専用Test DBで二Runner間の非移行を検証するが、PR #107のCI設定はTestを通常checkへ含めず、Critical Database Gateとscheduled Database Gateのどちらにも登録していない。PRのCIがこの受け入れTestを実行するとの記載も、現在のGate構成では成立しない。
 
-既存TestはC0で受入済みであり、実装SourceやTestの変更は不要。各PRで実行されるCritical Database Gateへ既存Testを登録し、更新後のPR CIで非Skip実行を確認する。
+既存Testを毎PRのCritical Database Gateへ登録したところ、専用DB実行でTest CleanupがProjectを`project_automation_settings`より先に削除し、外部キー制約に違反することも判明した。C0の既存Write Scope内でTest Cleanupの順序を直し、残存件数検査へ同Tableを加える。製品Sourceの変更は不要。
 
 ## 目的
 
@@ -32,21 +33,23 @@ AWOP-12-05-C0の二Runner非移行Integration Testを、`awop-control-plane`の�
 ## Write Scope
 
 - `awop-control-plane/.github/workflows/ci.yml`
+- `awop-control-plane/tests/integration/awop-12-05-c0/offline-runner-binding.test.ts`
 - `implementation-tasks/12-acceptance-scenarios/tickets/AWOP-12-05-R1-pr107-critical-database-gate.md`
 - `implementation-tasks/12-acceptance-scenarios/README.md`
 - `implementation-tasks/EXECUTION_ORDER.md`
 
-Scheduled Product Database Gateへの重複登録、Test／製品Source、Package設定、PRへの返信、Mergeは対象外とする。Critical Database Gateは毎PR実行されるため、このGateのみを対象とする。
+Scheduled Product Database Gateへの重複登録、他のTest／製品Source、Package設定、PRへの返信、Mergeは対象外とする。Critical Database Gateは毎PR実行されるため、このGateのみを対象とする。
 
 ## 対象
 
 - [ ] 既存のC0 Integration TestをCritical Database Gateの`test-files`へ追加する
 - [ ] 専用DB初期化、逐次実行、Test後Cleanupを既存Gateから引き継ぐ
+- [ ] CleanupでProject依存の`project_automation_settings`を先に削除し、残存件数を検査する
 - [ ] 更新後のPR CIで対象Testの実行結果とDatabase Gate完了を確認する
 
 ## 対象外
 
-- Control Plane製品Source、Schema、Migration、Testの変更
+- Control Plane製品Source、Schema、Migration、他のTestの変更
 - Scheduled Database Gateへの重複登録
 - AWOP-12-05-C0の要件・受け入れ条件の変更
 - PRへのレビュー返信、Merge
@@ -55,7 +58,7 @@ Scheduled Product Database Gateへの重複登録、Test／製品Source、Packag
 
 - [ ] Critical Database Gateが`tests/integration/awop-12-05-c0/offline-runner-binding.test.ts`を毎PR実行する
 - [ ] PR #107更新後のCIで対象Testが専用DB上で非Skip成功し、Database Gate全体も成功する
-- [ ] C0 Testの生成DataがCleanupされ、Test DBに残存しない
+- [ ] C0 Testの生成Data（`project_automation_settings`を含む）がCleanupされ、Test DBに残存しない
 - [ ] 変更がWrite Scope内で、`git diff --check`が成功する
 
 ## 検証

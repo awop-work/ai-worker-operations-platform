@@ -44,7 +44,7 @@ AWOP-12-04は専用`awop_test`の対象Testが1 pass／0 fail／0 skipで後片�
 
 AWOP-12-05は`DONE`。Runner側の対象22 Testと承認済み実macOS Network遮断・復旧Testが成功した。AC-07の依存待ちはAWOP-06-06／06-08の受入済みDB Evidenceと照合した。別Runnerへの非移行はAWOP-12-05-C0の専用DB Integration Testで確認した。
 
-AWOP-12-05-R1はPR #107のレビューFollow-up。C0 Integration Testを毎PR Critical Database Gateへ登録し、更新後CIで非Skip成功とCleanupを確認するまで`IN_PROGRESS`とする。
+AWOP-12-05-R1はPR #107のレビューFollow-up。C0 Integration Testを毎PR Critical Database Gateへ登録し、Gateで見つかった`project_automation_settings`のCleanup順序も修正する。更新後CIで非Skip成功とCleanupを確認するまで`IN_PROGRESS`とする。
 
 ## 領域外
 
