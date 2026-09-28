@@ -90,6 +90,8 @@
 
 W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10-R1](./tickets/AWOP-10-10-R1-local-auth-startup-gate.md)で解消し、`DONE`。Web→Control Planeの実疎通、W25開始Gate、外部StagingのHTTPS入口は[AWOP-10-10](./tickets/AWOP-10-10-staging-https-entry.md)で確認して`DONE`。実StagingのDB接続、Artifact I/O、非公開境界、通常再起動を[AWOP-10-11](./tickets/AWOP-10-11-staging-services.md)で確認し、親AWOP-10-01まで受け入れた。
 
+[AWOP-10-02](./tickets/AWOP-10-02-deploy-migrations.md)はC0／C1の実差分、局所Clean／Upgrade／失敗Test、専用DBの前進Migration、Staging Run `36495462451`の成功記録とHealthを照合し、親まで`DONE`。
+
 ## 継続的Repository衛生
 
 次のFollow-upは、Productの容量制御や本番監視ではなく、Repositoryの変更を定期的に確認する開発運用補助である。領域合計とW1本体の実行順には二重計上しない。
