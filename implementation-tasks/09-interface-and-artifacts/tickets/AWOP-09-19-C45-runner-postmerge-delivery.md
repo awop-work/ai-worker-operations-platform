@@ -14,10 +14,23 @@ PR #38後に受け入れたRunnerの初期解析BindingとFinalizer PR URLを、
 
 ## Write Scope
 
-- `src/initial-analysis/`、`src/finalizer/`、`src/runtime/`、`src/cancel/remote-cancel-http.ts`の受入済み追補に対応するFile
-- `src/execution/`、`src/transport/`の既存呼出元・配送に必要なFile
-- `tests/initial-analysis/`、`tests/finalizer/`、`tests/integration/`、`tests/unit/`、`tests/transport/`の対象Test
-- `package.json`、`package-lock.json`、`README.md`、`docs/dev/initial-analysis-repository-binding.md`
+- `src/initial-analysis/`
+- `src/finalizer/`
+- `src/runtime/`
+- `src/cancel/remote-cancel-http.ts`
+- `src/cancel/remote-cancel-repository-binding-state.ts`
+- `src/cancel/remote-cancel-runtime-state.ts`
+- `src/execution/`
+- `src/transport/`
+- `tests/initial-analysis/`
+- `tests/finalizer/`
+- `tests/integration/`
+- `tests/unit/`
+- `tests/transport/`
+- `package.json`
+- `package-lock.json`
+- `README.md`
+- `docs/dev/initial-analysis-repository-binding.md`
 
 ## 対象
 
@@ -46,3 +59,7 @@ PR #38後に受け入れたRunnerの初期解析BindingとFinalizer PR URLを、
 ## 実装メモ
 
 統合先`main`の確認済み開始SHAは`c76dd33b1a30f8db47d13cce82dee7e08f59368f`。旧Group Branchの受入済みHeadは`494bac3`。既存の隔離Cherry-pick作業は未解決であり、Workerの実行先ではない。Protocol `292ec01`のnpm読取取得と依存固定は利用者承認済み。
+
+## Coordinator Review（attempt-01）
+
+Reportの18 Pathと実差分を照合し、Task前のBinding照合とFinalizer PR URLの局所変更、対象33 Test成功、差分検査成功を確認した。標準Typecheckは未成功。現在の`package.json`／Lockfileは`6409b5b`を指し、本Ticketの依存`292ec01`と一致しない。許可済みの公開Protocol Revisionへ依存を固定して通常Installし、Typecheck・全体Unit・Buildを同一Snapshotで確認する。部分成果のためIN_PROGRESSを維持する。

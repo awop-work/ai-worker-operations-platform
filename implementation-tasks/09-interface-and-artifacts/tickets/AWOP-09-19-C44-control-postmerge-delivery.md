@@ -14,9 +14,25 @@ PR #102後に受け入れたControl Planeの機能を、現在の`develop`に向
 
 ## Write Scope
 
-- `src/app/api/auth/me/`、`src/app/api/projects/[projectId]/human-gates/`、`src/app/api/projects/[projectId]/settings/`、`src/app/api/projects/[projectId]/repository-runner-bindings/`、`src/app/api/projects/[projectId]/tasks/[taskId]/finalizer/`、`src/app/api/projects/dashboard-read/`の追補に必要なFile
-- `src/auth/server-bootstrap.ts`、`src/control-server/analysis/`、`src/control-server/gate/`、`src/control-server/persistence/`、`src/control-server/runner-transport/`、`src/control-server/workflow/finalizer/`の受入済み追補に対応するFile
-- `prisma/`の追補Migration・Model、`package.json`、`package-lock.json`、関連する`tests/`、`tsconfig.control-plane-tests.json`、専用DB Gate設定
+- `src/app/api/auth/me/`
+- `src/app/api/projects/[projectId]/human-gates/`
+- `src/app/api/projects/[projectId]/settings/`
+- `src/app/api/projects/[projectId]/repository-runner-bindings/`
+- `src/app/api/projects/[projectId]/tasks/[taskId]/finalizer/`
+- `src/app/api/projects/dashboard-read/`
+- `src/auth/server-bootstrap.ts`
+- `src/control-server/analysis/`
+- `src/control-server/gate/`
+- `src/control-server/persistence/`
+- `src/control-server/runner-transport/`
+- `src/control-server/runner/`
+- `src/control-server/workflow/finalizer/`
+- `prisma/`
+- `package.json`
+- `package-lock.json`
+- `tests/`
+- `tsconfig.control-plane-tests.json`
+- `.github/actions/run-product-database-gates/action.yml`
 
 ## 対象
 
