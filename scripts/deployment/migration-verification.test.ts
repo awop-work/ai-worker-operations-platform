@@ -131,6 +131,10 @@ test("the staging Build workflow only compiles the Control Plane production runt
     workflow,
     /if \[ "\$DEPLOY_TARGET" = "control-plane" \]; then\s+npm run build(?:\s|$)/u,
   );
+  assert.match(
+    workflow,
+    /- name: Build target for Linux amd64[\s\S]*?--env "DEPLOY_TARGET=\$DEPLOY_TARGET"[\s\S]*?docker run/u,
+  );
 });
 
 test("the staging Build workflow validates the Control Plane schema directory", () => {
