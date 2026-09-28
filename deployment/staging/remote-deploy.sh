@@ -432,23 +432,37 @@ record_stage "release-preparation" "succeeded"
 
 if [[ "$target" == "control-plane" ]]; then
   current_stage="migration-preflight"
-  if [[ ! -f "$release_root/prisma/schema.prisma" || ! -d "$release_root/prisma/migrations" ]]; then
-    echo "Control Plane release has no Prisma schema or migration tree." >&2
+  if ! sudo bash -s -- "$release_root" <<'VERIFY_CONTROL_PLANE_RELEASE'
+set -euo pipefail
+
+release_root="${1:?release root is required}"
+schema_path="$release_root/prisma/schema.prisma"
+migrations_root="$release_root/prisma/migrations"
+
+if [[ ! -f "$schema_path" || ! -d "$migrations_root" ]]; then
+  echo "Control Plane release has no Prisma schema or migration tree." >&2
+  exit 1
+fi
+
+migration_count=0
+while IFS= read -r migration_directory; do
+  migration_count=$((migration_count + 1))
+  migration_name="${migration_directory##*/}"
+  if [[ ! "$migration_name" =~ ^[A-Za-z0-9_-]+$ || ! -f "$migration_directory/migration.sql" ]]; then
+    echo "Control Plane release has an invalid Prisma migration tree." >&2
     exit 1
   fi
-  migration_directories=()
-  while IFS= read -r directory; do migration_directories+=("$directory"); done < <(find "$release_root/prisma/migrations" -mindepth 1 -maxdepth 1 -type d -print | sort)
-  if [[ "${#migration_directories[@]}" -eq 0 ]]; then
-    echo "Control Plane release migration tree is empty." >&2
+done < <(find "$migrations_root" -mindepth 1 -maxdepth 1 -type d -print | sort)
+
+if [[ "$migration_count" -eq 0 ]]; then
+  echo "Control Plane release migration tree is empty." >&2
+  exit 1
+fi
+VERIFY_CONTROL_PLANE_RELEASE
+  then
     exit 1
   fi
-  for migration_directory in "${migration_directories[@]}"; do
-    migration_name="${migration_directory##*/}"
-    if [[ ! "$migration_name" =~ ^[A-Za-z0-9_-]+$ || ! -f "$migration_directory/migration.sql" ]]; then
-      echo "Control Plane release has an invalid Prisma migration tree." >&2
-      exit 1
-    fi
-  done
+
   if ! sudo -u awop-control-plane sh -c '
     set -eu
     export DATABASE_URL="$(cat "$1")"

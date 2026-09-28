@@ -149,6 +149,19 @@ test("the staging workflow separates source identity from artifact identity", ()
   );
 });
 
+test("the Control Plane release tree is inspected with privilege before service-user Prisma validation", () => {
+  const deploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
+  const privilegedTreeCheck = deploy.indexOf('sudo bash -s -- "$release_root" <<\'VERIFY_CONTROL_PLANE_RELEASE\'');
+  const serviceUserValidation = deploy.indexOf("sudo -u awop-control-plane sh -c '", privilegedTreeCheck);
+
+  assert.ok(privilegedTreeCheck >= 0);
+  assert.ok(serviceUserValidation > privilegedTreeCheck);
+  assert.doesNotMatch(
+    deploy,
+    /if \[\[ ! -f "\$release_root\/prisma\/schema\.prisma" \|\| ! -d "\$release_root\/prisma\/migrations" \]\]/u,
+  );
+});
+
 test("the staging Build workflow validates the Control Plane schema directory", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
   assert.match(workflow, /prisma validate --schema=prisma(?:\s|$)/u);
