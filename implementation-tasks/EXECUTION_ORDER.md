@@ -64,6 +64,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 ### 進捗更新（2026-09-28）
 
 - `AWOP-10-11`：実StagingでDB接続、Artifact I/Oと権限拒否、loopback待受、通常再起動後のWeb／API 200を確認して`DONE`。親`AWOP-10-01`もHTTPS入口、TLS更新状態、非公開境界、外部Resource承認記録と子Ticket完了を照合して`DONE`。
+- `AWOP-12-05`：Runner側の対象22 Testと承認済み実macOS Network遮断・復旧Testが成功。AC-07の依存待ちはAWOP-06-06／06-08の受入済みEvidenceと照合した。子`AWOP-12-05-C0`の専用DB Integration Testで二Runner間の非移行を確認し、子・親とも`DONE`。
 
 ## 実行計画
 

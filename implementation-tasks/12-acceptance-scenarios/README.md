@@ -29,11 +29,19 @@
 | [AWOP-12-02-C0](./tickets/AWOP-12-02-C0-control-plane-fixture.md) | `awop-control-plane` | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
 | [AWOP-12-02-C1](./tickets/AWOP-12-02-C1-runner-fixture.md) | `awop-runner` | DONE | `coordination/awop-03-08-07-05-c0-12-02` | — |
 
+### AWOP-12-05 受入補完
+
+| Ticket | 所有Repository | 状態 | Group Branch | Worker |
+| --- | --- | --- | --- | --- |
+| [AWOP-12-05-C0](./tickets/AWOP-12-05-C0-offline-runner-binding.md) | `awop-control-plane` | DONE | `coordination/awop-12-05` | — |
+
 ## 推奨順
 
 AWOP-12-01〜03はPhase 0から準備する。機能完成後に04〜07を並行実行し、08でRelease Candidate単位の結果を固定する。
 
 AWOP-12-04は専用`awop_test`の対象Testが1 pass／0 fail／0 skipで後片付けも成功し、既存Barrier／Version／Event順序の受入Evidenceと照合して`DONE`。AWOP-12-06はLocal bare Remoteの5 Testと関連既存15 Test、実Git差分・Push前後のRemote更新・通知喪失・Integration Confirmationを確認して`DONE`。
+
+AWOP-12-05は`DONE`。Runner側の対象22 Testと承認済み実macOS Network遮断・復旧Testが成功した。AC-07の依存待ちはAWOP-06-06／06-08の受入済みDB Evidenceと照合した。別Runnerへの非移行はAWOP-12-05-C0の専用DB Integration Testで確認した。
 
 ## 領域外
 
