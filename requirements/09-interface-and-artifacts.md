@@ -29,8 +29,8 @@ flowchart TB
 - 自分の非公開Request
 - Projectへ公開されたTask Board
 - Web ChatからのRequest・作業計画の相談とTask Contract承認。Local RunnerのAI CLIから開始した会話も同じProjectのRequest・Task Planへ反映する
-- Task DetailとWorkflow Graph
-- Queue、Task Assignee、Task Group
+- Task DetailとTask関係図（利用者向けTask状態、依存関係、着手可能性、解除条件だけを示す）
+- Taskの着手可能性、Task Assignee、Task Group
 - Runner状態と実行枠
 - Artifact、Evidence、Validation
 - ApprovalとHuman GateのInbox
@@ -43,11 +43,9 @@ flowchart TB
 Dashboardの概要は認証済み本人が担当するTaskに絞り、次の実行判断に必要な情報を表示する。Projectへ公開されたTask BoardはProject参加者が全Taskを確認できる画面として維持する。本人識別情報を取得できない場合、他人のTaskを本人の担当として表示しない。Runner接続状態と導入は本人メニューで本人所有分だけを表示する。
 
 - READY、IN_PROGRESS、WAITING、REVIEW、CANCELING、DONE、CANCELEDのTask
-- Taskの現在の内部工程
 - Task Assignee
-- Task Groupと依存関係
-- Queue順序
-- 競合相手とdisabled理由
+- Task Group、依存関係、着手可能性、競合とdisabled理由
+- WAITINGまたはdisabledを解除するための条件、その条件を満たす担当者または操作
 - RunnerのAVAILABLE、PAUSED、OFFLINE
 - Human Gate
 - 自分が承認者となっているHuman Gateの優先表示
@@ -59,15 +57,21 @@ Dashboardの概要は認証済み本人が担当するTaskに絞り、次の実�
 - Cancel後の失敗画面の操作は「再試行」と「手順を表示」に限定し、全段階の完了前にRunnerをAVAILABLEへ戻さない
 - Mapの初期化状態と更新状態
 
+DashboardとTask Boardは、Queueへ投入された時刻や数値順位を表示しない。Taskの着手可否は、Task状態、Assignee、依存Task、競合、Human Gateまたは承認、Runnerの状態、必要な検証結果など、現在の実行条件から判定する。順番待ちを表示する場合も、数値順位ではなく、先に満たす必要がある条件と解除主体を表示する。
+
 Task Detailでは、Project参加者がそのTaskにテキストコメントを投稿し、投稿者と投稿日時付きで時系列に閲覧できる。コメントはTaskとProjectに紐付けて永続化し、Project外の利用者には閲覧・投稿させない。VIEWERを含むTask閲覧可能なProject参加者は投稿できる。空白だけの本文と長すぎる本文はServerで拒否し、投稿の成否と再試行方法を画面に示す。コメントの投稿だけでTask状態、Workflow、Human Gate判断、Request Chatを変更しない。初期範囲ではコメントの編集・削除、添付、通知を扱わない。
 
 Project設定には操作権限の編集、権限マトリクス、「現在のユーザーの権限」一覧を置かない。管理用Roleの権限は全Projectで同じ固定値とし、Project Adminが参加者ごとに管理用Roleと二つの追加Roleを割り当てる。
 
-Task Detailには、既存の確定済みTask情報に基づく概要を表示する。概要の根拠がない場合は推測で生成しない。利用者向けの見出しと説明は内部用語や識別子の羅列を避け、必要な内部識別子は詳細情報として保持する。
+Task Detailには、既存の確定済みTask情報に基づく概要、利用者向けTask状態、Assignee、着手可能性、必要な解除条件を表示する。概要の根拠がない場合は推測で生成しない。Dashboard、Task Board、Task Detailの通常の見出し、一覧、主要操作には内部工程名、Queueの数値順位、内部IDの羅列、状態から自動生成した冗長な「次の操作」を表示しない。内部識別子が必要な場合は詳細情報へ分離する。
+
+Task Detailでは、実行可否とその理由を一つの簡潔な説明として示し、依存Task、競合、Human GateまたはApproval、Runner、検証結果のうち該当する解除条件へ導線を付ける。関連するTask Group内のTask、作成済みのCommitまたはDraft PR、Integration Confirmation、Map Change Approvalなどは、存在する場合にそれぞれの詳細へ遷移できるよう整理する。存在しない成果物や承認を推測してリンクを生成しない。
+
+Task Assigneeが権限と前提条件を満たす場合、Task Detailから、未Commit変更の検証、Commit、Push、Draft PR作成を一つの明示操作として開始できる。これはTaskの表示状態や内部工程を追加するものではなく、既存のFinalizerを順序どおりに実行する操作である。検証不合格、内容不一致、認証エラー、Remote Branch更新、競合などの場合は後続操作を表示または実行せず、TaskをWAITINGとして理由、再開条件、再開できる担当者を示す。Project設定で自動Commit、自動Push、Draft PR作成がOFFでも、この手動操作は禁止しない。ただし、自動設定のON／OFF、既存の権限、検証Snapshot照合、操作ID、再送、Audit、安全停止、Force Push禁止、自動Merge禁止の条件を変更しない。
 
 進捗率の算出方法は未決定とする。
 
-工程数だけで機械的に百分率を出すと誤解を招くため、状態と完了済み工程を先に表示する。
+工程数だけで機械的に百分率を出すと誤解を招くため、利用者向けTask状態と完了条件を先に表示する。
 
 ### 14.3 Baseline Map初期解析画面
 
@@ -94,6 +98,13 @@ Control ServerはRunnerへ送る操作ごとに変更されない操作IDを発�
 Commit、Push、PR作成の結果通知が失われた場合、RunnerはRepository、Branch、Commit、PRの実状態を確認してから結果を再送する。Git操作を無条件に再実行しない。
 
 再接続時は、最後に処理した操作、Checkpoint、Worktree、Local Git、Remoteを照合する。一致を確認できないTaskはWAITINGにして、確認または復旧の手順を表示する。
+
+Task表示と手動FinalizerのRuntime実装に入る前に、後続Runtime Ticketで次のContractを確定する。以下は未決定事項であり、この要件だけではAPI、DB、Protocol Schemaの変更を受入済みとしない。
+
+- Browserから手動Finalizerを開始するRequestの認可条件、操作ID、冪等性、受付・進行・失敗・再開の結果、disabled理由の表現
+- Taskの着手可能性、依存・競合・承認・Runner・検証結果、解除主体をDashboardとTask Detailへ返すRead Modelと、関連Task／Commit／Draft PR／Approvalへの参照形式
+- 自動Finalizer設定と手動の一括操作の境界、検証から各Git操作までのCheckpoint、部分完了後の再開規則、Audit／Integration Evidenceの記録項目
+- 未Commit変更、検証Snapshot、Worktree、Commit、Remote Branch、Draft PRの内容照合を既存Contractで表現できるか、できない場合の最小限のVersion／Migration方針
 
 ### 15.2 外部向けAPI
 

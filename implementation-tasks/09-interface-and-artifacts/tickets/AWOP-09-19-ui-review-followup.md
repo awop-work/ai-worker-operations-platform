@@ -2,10 +2,10 @@
 
 - 状態：DONE
 - 優先度：P1
-- 見積もり：126人日（親Ticket。C12 UI網羅監査後の実装TicketとC22〜C28、C11-D1-R2を含む）
+- 見積もり：169人日（親Ticket。C12 UI網羅監査後の実装TicketとC22〜C40、C11-D1-R2を含む）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2、[04](../../../requirements/04-workflow.md) 7.3
 - 依存：AWOP-09-18
-- 所有Repository：`awop-web`、`awop-control-plane`、`awop-runner`、`awop-protocol`（各子Ticketの所有範囲）
+- 所有Repository：`spec`、`awop-web`、`awop-control-plane`、`awop-runner`、`awop-protocol`（各子Ticketの所有範囲）
 
 ## 目的
 
@@ -69,6 +69,21 @@
 - C26：初期解析のRunner受領と冪等実行
 - C27：初期解析のControl Plane本番配送
 - C28：Control Plane標準Build Gateの復旧
+- C29：依頼画面の切替とエラー文言
+- C30：Project切替・依頼・MapのPreviewデータ
+- C31：Task表示と手動検証からPRまでの要件整合
+- C32：手動FinalizerのBrowser契約接続
+- C33：Task前の初期解析用Local Repository Binding
+- C34：未割当Human GateのBrowser Projection
+- C35：Map画面の名称とError表示
+- C36：Projectナビゲーションと本人メニュー
+- C37：概要の進行中表示と利用者向け構成
+- C38：Task一覧の検索・状態絞り込みと表示整理
+- C39：Task詳細の進行情報・判断導線・作成済みPRリンク（D0〜D6）
+- C40：Project設定の参加者と招待Modal
+- C41：Request Preview smokeの一覧復帰確認
+- C42：Control Plane統合Checkの回帰修正
+- C43：手動Finalizer Previewの一括完了確認
 
 ## Group Branch
 
@@ -80,3 +95,39 @@ Canonical GroupはAWOP-09-19。仕様・WebのIntegration targetは`coordination
 - Webは全ネストTest 174/174、Typecheck・Lint・Buildが成功。Chrome 1440px／768px／390pxでProject切り替え、利用者メニュー、Task／承認／Map、Keyboard／Focus／Escapeを子Ticket受入時に確認した。最後のWeb Head以降に画面Sourceの変更はない。利用者指示によりVoiceOver実確認は不要。
 - Control Planeはcleanな最終Headで標準`npm run check`がexit 0。regular Test 1285 pass／0 fail／106 DB Gate skip、Architecture・Lint・Typecheck・Webpack Production BuildとRoute生成が成功した。必須DB境界は各子Ticketの専用`awop_test` Gateで別途確認済み。Runner最終HeadはTypecheck、対象37件、Unit 324件、Integration 41件、Build成功。Protocolは子Ticketの契約Testで受入済み。
 - Wave構造レビューで見つけたRunner Finalizer成果のGroup Branch欠落はC11-D1-R2で修正し、Production HostからSession・Journal・配送までの呼出元と専用TestのGit tree実体を確認した。Control PlaneのTurbopack Build障害はC28のBuild script限定差分で解消した。最終Snapshotに新たなFollow-upを要する構造上の欠落は見つからなかった。
+
+## 再監査（2026-09-27）
+
+上記の受入記録は当時の確認履歴として残す。利用者の再指摘を受け、Web PR #12 Head `2e75372c` を隔離Previewで再確認した結果、C7の承認UI修正がPR差分に存在せず、C9にも未確認の対象・ACと未Commit差分が残ることを確認した。親の最終受入は成立しないためIN_PROGRESSへ戻す。その他の利用者の新しいUI指示と、Preview用Request／Mapデータ不足は別途Scopeを特定する。PR Headと作業ツリーを混同せず、子Ticketの実差分・AC・Validationを再確認するまで最終受入しない。
+
+### 利用者の画面指摘との照合
+
+判定対象はWeb PR #12 Head `2e75372c` の隔離Previewである。未CommitのGroup Branch作業ツリーは実装済みと数えない。「未確認」は本番APIへ接続した画面での断定を避ける意味とする。
+
+| 画面 | 確認したこと | 判定 |
+| --- | --- | --- |
+| 共通 | 補助説明、英語の見出し、二重見出し、カード幅の差が複数画面に残る | 未反映 |
+| サイドメニュー | `概要`リンクが残り、Project名はリンクではない。`依頼センター`・`マップ`の名称が残る | 未反映 |
+| サイドメニュー | 利用者メニュー内で参加Projectを展開できるが、Previewは1 Projectのみで切り替え先を確認できない | Preview不足 |
+| サイドメニュー | 本人Runner状態とLogoutは表示できる。Runnerを押して開く構成、取得導線の文言変更、実在する個人設定への導線はない | 一部反映 |
+| 概要 | `あなたの対応`と`現在の作業`は別。件数の`件`、判断待ち文言、英語の承認名、内部工程が残る | 未反映 |
+| 概要 | `現在の構成`には生の状態値とAI用語が残る | 未反映 |
+| Task一覧 | 複数状態のTask Fixtureはあるが、生ID、依存／次の操作者／次の操作が表示され、検索・状態絞り込みはない | 一部反映 |
+| Task詳細 | 概要とコメントはある。`順番 #2`、内部工程、別の競合・待機／実行環境と承認／操作状態、三つの手動Finalizerボタンが残る | 一部反映 |
+| Task詳細 | 関連Taskはリンクでなく、一覧に戻る本文リンクもない。成果・確認記録はPRを中心に説明されない | 未反映 |
+| Task詳細 | 統合確認とMap変更承認は本文中の大きなセクションであり、進行情報から開くModalではない。候補／Evidenceはradioで選択解除できない | 未反映 |
+| 依頼 | `REQUEST INTAKE`と`依頼センター`が重複し、作成と自分の一覧はタブではない | 未反映 |
+| 依頼 | `依頼を作成できません`と`依頼が見つかりません。状態が変わった可能性があります。`の組合せがSourceに残る | 未反映 |
+| 依頼 | ローカルPreviewの一覧APIは取得Errorとなり、内容のある一覧・詳細を確認できない | Preview不足 |
+| 承認 | 2件の切替Fixtureはあるが、旧見出し、`版 v1`、Evidence生ID、判断一覧、旧判断名がPR Headに残る | PR未反映・C7再開 |
+| 承認 | 判断対象Taskはリンクでない。自分が判断するものと自分が待つものだけへの表示限定は、PR Headの画面とPreview応答から保証を確認できない | 未反映・境界未確認 |
+| Map | Map画面は大きいError見出しと再試行だけになる。Preview ServerにはMap応答がなく内容を見られない | Preview不足 |
+| Project設定 | 設定カテゴリ説明、作成時初期値、権限Matrix、現在のユーザー権限、Provider／Adapter項目が残る | 未反映 |
+| Project設定 | 招待入力と招待一覧は本文に表示される。参加者の`+`から開くModalではない | 未反映 |
+| Project設定 | Memberのナビゲーションと直接画面にも設定が表示される。Admin限定要件と異なる | 未反映 |
+
+要件側は`requirements/09-interface-and-artifacts.md` 14.1でProject設定をAdmin限定、14.2で権限Matrixと現在権限一覧を非表示、Provider／AdapterのProject許可を廃止済み。一方、同14.2には内部工程とQueue順序の表示が残り、今回の利用者指示と食い違う。初期の作業群とHuman Gate、手動統合、AI CLIと固定Roleの機能変更はAWOP-09-21の子Ticketと重複するため、その依存を保ったうえで画面修正のScopeを決める。
+
+## 再受入（2026-09-28）
+
+C1〜C43と分割子Ticketを含むAWOP-09-19の子Ticket全67件がDONE。C7承認画面、C9 Project設定、C29〜C40の不足画面・契約、C41〜C43の統合回帰を個別に受け入れた。Control Planeの標準Testは1420件中1311 pass／0 fail／109 DB Gate skip、Architecture・Lint・Typecheck・Buildが成功し、DB境界は各子Ticketの専用Gateで確認済み。Webは全`preview:check`を隔離Chromeで実行し、Request・Map・設定・Task・Finalizerを含む画面遷移、390pxのKeyboard操作、Finalizerの一度のPOSTからDraft PR完了・再実行防止まで成功した。C43 WorkerのTypecheck・Lint・Build・対象Testも成功。Runner・Protocolは各子Ticketの契約／実行Testで受入済み。受入対象の仕様・四Runtime RepositoryについてGroup Branchの開始BaseからHeadまでの差分検査が成功した。仕様Repository全体の差分検査に残る`ui-ux-pro-max`の空白は本Ticket外の導入済みSkillに属し、AWOP-09-19の文書範囲では差分検査が成功した。新規の構造上の欠落は各子Ticketの境界Reviewと統合Gateで確認されていない。

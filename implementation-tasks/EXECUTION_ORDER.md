@@ -105,7 +105,39 @@ C20はWeb Group Branch `2e75372c`の差分、対象Test 16/16、Chrome 1440px／
 
 標準`npm run check`を成功させるため、[C28 Control Plane標準Build Gate](./09-interface-and-artifacts/tickets/AWOP-09-19-C28-control-plane-build-gate.md)をC27依存・`package.json`限定Scopeでworker-2へDispatchした。RunnerのC11-D1-R2とはRepositoryが異なり並行可能。C11-D1-R2のattempt-01はRoot配置のFinalizerとTest 15 Path、324 Unit／41 Integration、Build成功を報告したがcommitがなく、Group Branchに実体がないためattempt-02へ戻した。
 
-C11-D1-R2はRunner Group Branch `d504025`にFinalizer成果を保存し、同HeadのTypecheck・Unit 324件・Integration 41件・Buildを確認してDONE。C11親も全子成果と専用DB Gateを照合してDONE。C28はControl Plane Group Branch `5c0fac5`のclean隔離checkoutで標準`npm run check`が1285 pass／0 fail／106 DB Gate skip、Webpack Production Buildまでexit 0となりDONE。Web 174件、Chrome 3幅、四Repository差分check、Wave構造レビューと親ACを確認し、AWOP-09-19をDONEとした。
+C11-D1-R2はRunner Group Branch `d504025`にFinalizer成果を保存し、同HeadのTypecheck・Unit 324件・Integration 41件・Buildを確認してDONE。C11親も全子成果と専用DB Gateを照合してDONE。C28はControl Plane Group Branch `5c0fac5`のclean隔離checkoutで標準`npm run check`が1285 pass／0 fail／106 DB Gate skip、Webpack Production Buildまでexit 0となりDONE。Web 174件、Chrome 3幅、四Repository差分check、Wave構造レビューと親ACを確認し、当時AWOP-09-19をDONEとした。2026-09-27の再監査でWeb PR #12 HeadにはC7の修正がなく、C9には未確認ACと未Commit差分があると判明したため、C7／C9／親をIN_PROGRESSへ戻す。既存の作業ツリー差分を保護し、PR Headへ実体化したSnapshotで再受入する。
+
+利用者の再指摘から、Request画面のタブ・失敗文言を[C29](./09-interface-and-artifacts/tickets/AWOP-09-19-C29-request-center-tabs-copy.md)、Project切替・Request・MapのPreviewデータを[C30](./09-interface-and-artifacts/tickets/AWOP-09-19-C30-preview-data-coverage.md)へ分ける。C7／C9／C29の受入でPreview Fixture Scopeが解放されたため、C30を開始した。C35のMap文言修正とは非重複Scopeで並行する。その他の画面指摘は親Ticketの再監査表とAWOP-09-21の更新済み要件との重複を確認してScopeを決める。
+
+Taskの内部工程・Queue表示と手動Finalizerの旧規定は利用者の新しい画面指示と衝突するため、[C31](./09-interface-and-artifacts/tickets/AWOP-09-19-C31-task-ui-requirement-alignment.md)で要件04／09を先に整合する。C31のspec Write Scopeは実行中のC7／C29と重ならない。Runtimeの表示・操作変更はC31受入後に非重複の正式Ticketへ分ける。
+
+Web PR #12のFinalizer API指摘は、Web ClientのGET／POST body／response shapeがControl Plane Routeと一致しないため、[C32](./09-interface-and-artifacts/tickets/AWOP-09-19-C32-task-finalizer-browser-contract.md)へ分離する。C31受入後、[C32-D0 Control Plane契約](./09-interface-and-artifacts/tickets/AWOP-09-19-C32-D0-control-finalizer-browser-contract.md)から[C32-D1 Web接続](./09-interface-and-artifacts/tickets/AWOP-09-19-C32-D1-web-finalizer-browser-contract.md)の順に進め、C11-D2／D3の受入済み安全条件と状態読取・操作・認可を同じIntegration Gateで照合する。
+
+Protocol #8・Control Plane #102・Runner #38のレビュー修正で、新規Projectの初期解析前にRunnerのLocal Repository Bindingを作る通常経路がないことを確認した。Task WorktreeがBindingを発行するC26の経路だけではTask前のREQ-08-13.7を満たせないため、[C33](./09-interface-and-artifacts/tickets/AWOP-09-19-C33-initial-analysis-local-repository-binding.md)をC26／C27後のFollow-upとする。[D0 Control Plane認可・登録](./09-interface-and-artifacts/tickets/AWOP-09-19-C33-D0-initial-analysis-binding-control.md)から[D1 Runner Local Root登録](./09-interface-and-artifacts/tickets/AWOP-09-19-C33-D1-initial-analysis-binding-runner.md)へ進み、最後にC33の新規Project受入を行う。既存のWeb UI修正Scopeとは独立して進める。
+
+C33-D1のレビューで解析Binding IDとRepository Runner Binding IDが別に発行されることを確認した。Server側のBinding差替えをRunnerが識別するため、[D2 Protocol Command識別子](./09-interface-and-artifacts/tickets/AWOP-09-19-C33-D2-initial-analysis-binding-protocol.md)→[D3 Control Plane発行・永続](./09-interface-and-artifacts/tickets/AWOP-09-19-C33-D3-initial-analysis-binding-control-command.md)→D1 Runner照合の順に追加確認する。
+
+Web PR #12再レビューでは、未割当Human Gateを返すBrowser ProjectionがControl Plane #102の確認Headで失敗し、更新直後の応答と後続一覧取得を利用できないことを確認した。Webの `targetApproverId: null` は要件どおりであり、C4はDONEのため、修正を[C34](./09-interface-and-artifacts/tickets/AWOP-09-19-C34-human-gate-unassigned-projection.md)へ分ける。C4／C7の認可・担当変更契約を維持したままControl PlaneのRoute Projectionを修正し、未割当化から再割当まで同じBrowser API経路で検証する。
+
+Map画面の名称・重複見出し・Error階層は[C35](./09-interface-and-artifacts/tickets/AWOP-09-19-C35-map-language-error-hierarchy.md)で整理する。Mapの保存済みPreviewデータはC30が所有し、C35とWrite Scopeを分離して進める。
+
+Project名から概要への移動、相談・構成のナビゲーション名、本人メニューの参加Project／Runner Popupは[C36](./09-interface-and-artifacts/tickets/AWOP-09-19-C36-navigation-user-menu.md)で揃える。C9／C29／C30／C35の画面とPreviewデータを受け入れてから開始し、同じSource Scopeを並行変更しない。
+
+概要の「あなたの対応」と「現在の作業」は[C37](./09-interface-and-artifacts/tickets/AWOP-09-19-C37-overview-plain-language.md)で「進行中」の承認・タスクへ統合する。本人Taskの境界を保ち、構成情報を利用者向け日本語で表示する。C30のPreview FixtureとWrite Scopeを分け、後続のTask一覧／詳細の同一Source変更はC37の実体化後に逐次化する。
+
+Task一覧の検索・状態絞り込みと内部表示の整理は[C38](./09-interface-and-artifacts/tickets/AWOP-09-19-C38-task-board-search-status.md)でC37後に進める。Project設定の参加者表示・招待Modalは[C40](./09-interface-and-artifacts/tickets/AWOP-09-19-C40-project-settings-invite-modal.md)でC9／C17の受入済み契約を使い、C30 Preview、C36本人メニューとはScopeを分ける。
+
+Task詳細は[C39](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-task-detail-review.md)を[D0進行情報・関連リンク](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D0-task-detail-progress-links.md)と[D1判断Modal](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D1-task-decision-modals.md)に分ける。C38→D0→D1の順に同じ`project-dashboard.tsx`を更新し、C32-D1のFinalizer Componentは別Scopeで接続する。
+
+C39の再照合で、作成済みDraft PRへのリンクに必要なTask読取契約が欠けていた。[D2 Control PlaneのPR投影](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D2-task-pr-projection-control.md)→[D3 WebのTask詳細リンク](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D3-task-pr-link-web.md)の順に追加し、C39親の受入を再確認する。
+
+C39-D3の対象Chrome確認後、AWOP-09-19全体の隔離Preview smokeがRequest詳細から一覧へ戻る操作で停止した。既存C29／C30／C39-D3を前提に、[C41 Request Preview smoke](./09-interface-and-artifacts/tickets/AWOP-09-19-C41-preview-request-smoke.md)で実画面か待機方法かを切り分け、親の統合Gateを再実行する。
+
+同じ統合SnapshotのControl Plane標準`npm run check`では、古い生成Testを一時退避しても現行Testに4失敗が残った。[C42 Control Plane統合Check](./09-interface-and-artifacts/tickets/AWOP-09-19-C42-control-check-regression.md)はC41とRepository・Write Scopeが重ならないため並行して進め、両Gateを親の最終受入前に確認する。
+
+C41のRequest系Flowは隔離Chromeで通過したが、後続の一括Finalizer smokeがCommit成功後のPush／Draft PR未実行で停止した。C41の受入後に[C43 Finalizer Preview](./09-interface-and-artifacts/tickets/AWOP-09-19-C43-finalizer-preview-flow.md)で実装・Fixture・smokeの責任箇所を確認し、全Preview Gateを通す。
+
+D2の実記録調査でFinalizer結果にPR URLが保存されないと判明した。[D4 ProtocolのURL契約](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D4-finalizer-pr-url-protocol.md)の後に[D5 Runnerの実URL配送](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D5-finalizer-pr-url-runner.md)と[D6 Control Planeのv2配送](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D6-finalizer-pr-url-control-transport.md)を受け入れ、D2の正のPR投影とD3の画面リンクを完成する。
 
 ### 先に処理する受入待ち
 
