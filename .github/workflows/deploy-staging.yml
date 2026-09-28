@@ -330,6 +330,7 @@ jobs:
             --platform linux/amd64
             --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
             --workdir /workspace
+            --env "DEPLOY_TARGET=$DEPLOY_TARGET"
           )
 
           if [ "$DEPLOY_TARGET" = "control-plane" ]; then
