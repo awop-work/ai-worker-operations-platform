@@ -24,8 +24,26 @@ GitHub CLIを認証済みにして中央Repositoryから実行する。
 
 ```sh
 npm run check:deployment
+npm run test:deployment
 npm run deploy:staging
 ```
+
+`npm run test:deployment`はローカルのCommand／Host fixtureで遠隔Deploy Scriptを検証する。空のHostと直前ReleaseからのWeb Deploy、設定不備やMigration status不整合でBuildと公開切替を止める経路、Control Planeのforward Migrationと適用後のstatus再確認を含む。Migration経路はfixtureのDB応答を使い、Stagingには接続しない。実HostのRelease Readiness検証は別途必要である。
+
+実際のControl Plane Migration treeを使う専用PostgreSQL検証は、通常のfixtureとは別のopt-in entryから実行する。実行前に`AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN=yes`と`AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL`をローカル環境に設定する。DB URLは`localhost`、`127.0.0.1`、`::1`のいずれかを指し、DB名が`awop_deploy_contract_test_`と専用suffixで始まり、schemaが`public`である必要がある。一般の`DATABASE_URL`は使わない。
+
+Source Repositoryの指定CommitからSchemaとMigrationだけを一時Exportし、priorのMigrationがtargetで削除・並べ替え・変更されていないことを先に確認する。Control Plane Repositoryの両Commitにあるlockfileと、既存`node_modules`のPrisma／engine版が一致する必要がある。実行前に対象Host・Port・DB名とschemaを表示し、DB名の入力を要求する。実行時は対象schemaを空にしてからtarget Migrationを適用し、もう一度空にしてprior→targetの順に適用する。最後もschemaを空に戻し、一時Exportを削除する。子ProcessのPrisma出力と接続情報は表示しない。
+
+この専用確認はWorkerが実行せず、専用の使い捨てDBと別途確認済みの実行計画をCoordinatorが用意した後に行う。起動例:
+
+```sh
+npm run test:deployment:migrations -- \
+  --source-repository "$CONTROL_PLANE_CHECKOUT" \
+  --prior-commit "$PRIOR_COMMIT" \
+  --target-commit "$TARGET_COMMIT"
+```
+
+このMigration検証はMigrationのClean／Upgrade適用を確認する。Application互換性、Staging Deploy、GitHub Actionsの証拠にはならない。
 
 片方だけDeployする場合は対象を指定する。
 
@@ -57,9 +75,9 @@ Direct pushはこの通知WorkflowのTriggerにしない。通常運用では`de
 ### Web Deploy
 
 1. `awop-web`だけcheckoutする。
-2. Linux amd64で`npm ci`とBuildを実行する。
-3. Web artifactだけをVPSへ転送する。
-4. `/opt/awop/releases/web-<sha>`へ展開する。
+2. 依存をInstallし、Web設定が読めることをStaging VPSで検査する。
+3. 設定検査に成功した後だけLinux amd64 Buildを実行する。
+4. Web artifactだけをVPSへ転送し、`/opt/awop/releases/web-<sha>`へ展開する。
 5. `/opt/awop/web`だけ切り替える。
 6. `awop-web.service`だけrestartする。
 7. `127.0.0.1:3000`と`https://stg.awop.app/`を確認する。
@@ -69,13 +87,13 @@ Control Plane、Prisma Migration、`awop-control-plane.service`には触れな�
 ### Control Plane Deploy
 
 1. `awop-control-plane`だけcheckoutする。
-2. Linux amd64で`npm ci`とBuildを実行する。
-3. Control Plane artifactだけをVPSへ転送する。
-4. 必須設定・SecretとMigration状態を検査する。
-5. Prisma Migrationを適用する。
-6. `/opt/awop/releases/control-plane-<sha>`へ展開し、`/opt/awop/control-plane`だけ切り替える。
-7. `awop-control-plane.service`だけrestartする。
-8. local/public `/api/health`とMigration状態を再確認する。
+2. 依存をInstallし、対象SchemaとMigration treeを検査する。
+3. 必須設定・SecretとDB上のMigration履歴／checksumを読み取り専用で検査する。
+4. 事前検査に成功した後だけLinux amd64 Buildを実行する。
+5. Control Plane artifactだけをVPSへ転送し、`/opt/awop/releases/control-plane-<sha>`へ展開する。
+6. Migration状態を再検査してからforward Migrationを適用する。
+7. `/opt/awop/control-plane`だけ切り替え、`awop-control-plane.service`だけrestartする。
+8. local `/api/health`、Migration状態、public `/api/health`を確認する。
 
 Webと`awop-web.service`には触れない。
 
@@ -90,13 +108,15 @@ Migration、起動、Healthの失敗時にReset、Migration編集、自動Rollba
 - `release-manifest.json`
 - `SHA256SUMS`
 
-Release manifestには対象component、Repository、branch、full commit SHA、Workflow Runを記録する。
+Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptを記録する。
+
+事前検査の失敗は既存symlinkを切り替えず、後続Build／Deployへ進まない。成功後もartifact受領時に設定とMigration状態を再確認する。`/var/lib/awop/deployments/<releaseId>.attempt-<runId>-<attempt>.json`にはattemptごとの事前検査とDeploy段階を記録し、同じWorkflow attemptのartifactだけをDeployへ進める。`/var/lib/awop/deployments/<releaseId>.json`は最後に成功したDeployを保持し、過去の成功がない場合は失敗状態も記録する。Control Plane記録は互換宣言と検証状態を別に持ち、このattemptで証拠がない互換性は`unverified`とする。Migration適用後のstatus再確認が成功した場合は、検証済みpreflightの保留Migration名を`appliedMigrations`へ記録する。検証前の失敗では適用Migration名を確定せず、部分状態と事前／事後Migration statusを記録する。直前Release ID、旧Schemaを削除できる条件も記録する。Secret、接続URL、Credential、Raw Logは記録しない。
 
 ## CI cleanup
 
 self-hosted RunnerへCIの実行状態を残さないため、各componentのBuild／Package／Verify用Docker containerにはRun固有名を付け、Job終了時に`if: always()`でそのRunが作成したcontainerだけを`docker rm -f`する。通常終了時は各`docker run --rm`でも削除し、失敗・cancel時の明示cleanupを追加で行う。
 
-同時にProtocol一時Credential、Release build／artifact、Deploy download／展開directoryを削除する。共有Runner上の他Projectへ影響する`docker container prune`や`docker system prune`は実行しない。Node Linux imageは次回Buildのcacheとして保持する。
+同時にProtocol／Staging SSH一時Credential、Release build／artifact、Deploy download／展開directoryを削除する。共有Runner上の他Projectへ影響する`docker container prune`や`docker system prune`は実行しない。Node Linux imageは次回Buildのcacheとして保持する。
 
 ## GitHub側で必要な手動設定
 

@@ -1,0 +1,884 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+const repositoryRoot = resolve(process.cwd());
+const deployScript = join(repositoryRoot, "deployment/staging/remote-deploy.sh");
+const testRoot = mkdtempSync(join(tmpdir(), "awop-clean-deploy-"));
+const fakeBin = join(testRoot, "bin");
+const recordsDirectory = join(testRoot, "records");
+const callsFile = join(testRoot, "calls.log");
+const hostRoot = join(testRoot, "staging-host");
+const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
+const sshKeyFile = join(testRoot, "fixture-ssh-key");
+const knownHostsFile = join(testRoot, "fixture-known-hosts");
+
+mkdirSync(fakeBin);
+mkdirSync(recordsDirectory);
+mkdirSync(join(hostRoot, "etc/awop/secrets"), { recursive: true });
+writeFileSync(
+  join(hostRoot, "etc/awop/secrets/database-url"),
+  "postgresql://fixture:fixture@127.0.0.1:5432/fixture?schema=public\n",
+  { mode: 0o600 },
+);
+writeFileSync(sshKeyFile, "fixture key material is not used by the local SSH shim\n", { mode: 0o600 });
+writeFileSync(knownHostsFile, "fixture host key is not used by the local SSH shim\n", { mode: 0o600 });
+
+function executable(name: string, contents: string): void {
+  const path = join(fakeBin, name);
+  writeFileSync(path, contents);
+  chmodSync(path, 0o755);
+}
+
+type DeploymentArtifact = {
+  directory: string;
+  releaseId: string;
+  sourceDirectory: string;
+  workflowRunId: string;
+  workflowRunAttempt: string;
+};
+
+executable(
+  "ssh",
+  `#!/usr/bin/env bash
+set -euo pipefail
+while (($#)); do
+  case "$1" in
+    -p|-i|-o) shift 2 ;;
+    *) shift; break ;;
+  esac
+done
+if (($#)); then
+  exec bash -c "$*"
+fi
+exec bash
+`,
+);
+executable(
+  "scp",
+  `#!/usr/bin/env bash
+set -euo pipefail
+while (($#)); do
+  case "$1" in
+    -P|-i|-o) shift 2 ;;
+    *) break ;;
+  esac
+done
+source="$1"
+destination="$2"
+remote_path="\${destination#*:}"
+mkdir -p "$(dirname "$remote_path")"
+cp "$source" "$remote_path"
+`,
+);
+executable(
+  "chmod",
+  `#!/usr/bin/env bash
+set -euo pipefail
+arguments=()
+for argument in "$@"; do
+  [[ "$argument" == "--" ]] || arguments+=("$argument")
+done
+exec /bin/chmod "\${arguments[@]}"
+`,
+);
+executable(
+  "sudo",
+  `#!/usr/bin/env bash
+set -euo pipefail
+printf 'sudo %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
+if [[ "$1" == "-n" && "$2" == "true" ]]; then exit 0; fi
+if [[ "$1" == "bash" && "$2" == "-s" ]]; then
+  shift
+  exec bash "$@"
+fi
+if [[ "$1" == "node" && "$2" == "--input-type=module" && "$3" == "-" ]]; then
+  shift
+  exec node "$@"
+fi
+if [[ "$1" == "-u" && "$3" == "test" && "$4" == "-r" ]]; then
+  if [[ "$5" == "$DEPLOY_TEST_MISSING_PATH" || ( "$DEPLOY_TEST_MISSING_PATH" == */database-url && "$5" == */database-url ) ]]; then exit 1; fi
+  if [[ "$5" == */etc/awop/web.env || "$5" == */etc/awop/control-plane.env ]]; then
+    [[ "$DEPLOY_TEST_CONFIG_PRESENT" == "true" ]]
+    exit
+  fi
+  exit 0
+fi
+if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "node" ]]; then
+  shift 2
+  exec "$@"
+fi
+if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "sh" && "$4" == "-c" ]]; then
+  script="$5"
+  if [[ "$script" == *"migrate status"* ]]; then
+    status_count_file="$DEPLOY_TEST_ROOT/migration-status-count"
+    status_count=0
+    [[ ! -f "$status_count_file" ]] || status_count="$(cat "$status_count_file")"
+    status_count=$((status_count + 1))
+    printf '%s' "$status_count" > "$status_count_file"
+    if [[ "$status_count" -eq 1 ]]; then
+      printf 'The following migration(s) have not yet been applied:\\n  %s\\n' "$DEPLOY_TEST_PENDING_MIGRATION"
+    elif [[ "$DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL" == "true" ]]; then
+      exit 1
+    else
+      printf 'Database schema is up to date!\\n'
+    fi
+    exit 0
+  fi
+  if [[ "$script" == *"npm run db:migrate"* ]]; then
+    printf 'MIGRATION_APPLY\\n' >> "$DEPLOY_TEST_CALLS"
+    [[ "$DEPLOY_TEST_MIGRATION_APPLY_FAIL" != "true" ]]
+    exit
+  fi
+  if [[ "$script" == *"prisma validate"* ]]; then exit 0; fi
+fi
+if [[ "$1" == "stat" ]]; then
+  last=""
+  for value in "$@"; do last="$value"; done
+  case "$last" in
+    */etc/awop/secrets) printf 'awop-control-plane:awop-control-plane:700\\n' ;;
+    *) printf 'awop-control-plane:awop-control-plane:600\\n' ;;
+  esac
+  exit
+fi
+if [[ "$1" == "install" ]]; then
+  last=""
+  previous=""
+  for value in "$@"; do previous="$last"; last="$value"; done
+  if [[ " $* " == *" -d "* ]]; then mkdir -p "$last"; exit; fi
+  mkdir -p "$(dirname "$last")"
+  cp "$previous" "$last"
+  if [[ "$last" == */var/lib/awop/deployments/*.json ]]; then
+    cp "$previous" "$DEPLOY_TEST_RECORDS/$(basename "$last")"
+  fi
+  exit
+fi
+if [[ "$1" == "tar" ]]; then
+  shift
+  exec tar "$@"
+fi
+previous=""
+last=""
+for value in "$@"; do previous="$last"; last="$value"; done
+if [[ "$last" == */var/lib/awop/deployments/*.json ]]; then
+  cp "$previous" "$DEPLOY_TEST_RECORDS/$(basename "$last")"
+fi
+exit 0
+`,
+);
+executable(
+  "getent",
+  `#!/usr/bin/env bash
+exit 0
+`,
+);
+executable(
+  "psql",
+  `#!/usr/bin/env bash
+if [[ "$1" == "--version" ]]; then
+  printf 'psql (PostgreSQL) 16.0\\n'
+  exit
+fi
+if [[ "$*" == *"to_regclass"* ]]; then
+  if [[ "\${DEPLOY_TEST_MIGRATION_TABLE_EXISTS:-false}" == "true" ]]; then
+    printf 't\\n'
+  else
+    printf 'f\\n'
+  fi
+  exit
+fi
+if [[ "$*" == *"_prisma_migrations"* ]]; then
+  printf '%s' "\${DEPLOY_TEST_MIGRATION_ROWS:-}"
+  exit
+fi
+exit 2
+`,
+);
+executable(
+  "caddy",
+  `#!/usr/bin/env bash
+exit 0
+`,
+);
+executable(
+  "curl",
+  `#!/usr/bin/env bash
+printf 'curl %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
+if [[ "$DEPLOY_TEST_HEALTH_FAIL" == "true" ]]; then exit 22; fi
+`,
+);
+executable(
+  "readlink",
+  `#!/usr/bin/env bash
+last=""
+for value in "$@"; do last="$value"; done
+if [[ "$last" == */opt/awop/web || "$last" == */opt/awop/control-plane ]]; then
+  [[ -z "$DEPLOY_TEST_PREVIOUS_RELEASE" ]] && exit 1
+  printf '%s\\n' "$DEPLOY_TEST_PREVIOUS_RELEASE"
+  exit 0
+fi
+exec /usr/bin/readlink "$@"
+`,
+);
+executable(
+  "sha256sum",
+  `#!/usr/bin/env bash
+if [[ "$1" == "-c" ]]; then shift; exec shasum -a 256 -c "$@"; fi
+exec shasum -a 256 "$@"
+`,
+);
+
+function createArtifact(
+  commit: string,
+  target: "web" | "control-plane" = "web",
+  workflowRunAttempt = "1",
+): DeploymentArtifact {
+  const directory = mkdtempSync(join(testRoot, "artifact-"));
+  const releaseId = `${target}-${commit.slice(0, 12)}`;
+  const workflowRunId = "10001";
+  const applicationDirectory = join(directory, "application");
+  mkdirSync(applicationDirectory);
+  writeFileSync(join(applicationDirectory, "index.txt"), "fixture application\n");
+  if (target === "control-plane") {
+    const migrationsDirectory = join(applicationDirectory, "prisma", "migrations");
+    mkdirSync(migrationsDirectory, { recursive: true });
+    writeFileSync(
+      join(applicationDirectory, "prisma", "schema.prisma"),
+      'datasource db { provider = "postgresql" url = env("DATABASE_URL") }\n',
+    );
+    for (const [name, sql] of [
+      ["20260927000000_fixture_initial", "CREATE TABLE fixture (id text PRIMARY KEY);\n"],
+      ["20260928000000_fixture_forward", "ALTER TABLE fixture ADD COLUMN label text;\n"],
+    ]) {
+      const migrationDirectory = join(migrationsDirectory, name);
+      mkdirSync(migrationDirectory);
+      writeFileSync(join(migrationDirectory, "migration.sql"), sql);
+    }
+  }
+  execFileSync("tar", ["-czf", join(directory, "application.tar.gz"), "-C", applicationDirectory, "."]);
+  writeFileSync(join(directory, "service.unit"), "[Service]\nExecStart=/usr/bin/env node\n");
+  writeFileSync(
+    join(directory, "release-manifest.json"),
+    `${JSON.stringify(
+      {
+        schemaVersion: 2,
+        environment: "staging",
+        target,
+        releaseId,
+        publicBaseUrl: "https://stg.awop.app",
+        application: {
+          repository: target === "web" ? "awop-work/awop-web" : "awop-work/awop-control-plane",
+          branch: "develop",
+          commit,
+        },
+        ...(target === "control-plane" ? { migrationCompatibility: "expand-compatible" } : {}),
+        workflowRunId,
+        workflowRunAttempt,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  const entries = ["application.tar.gz", "service.unit", "release-manifest.json"];
+  const checksums = entries
+    .map((entry) => {
+      const digest = createHash("sha256").update(readFileSync(join(directory, entry))).digest("hex");
+      return `${digest}  ${entry}`;
+    })
+    .join("\n");
+  writeFileSync(join(directory, "SHA256SUMS"), `${checksums}\n`);
+  return { directory, releaseId, sourceDirectory: applicationDirectory, workflowRunId, workflowRunAttempt };
+}
+
+function refreshArtifact(artifact: DeploymentArtifact): void {
+  const archive = join(artifact.directory, "application.tar.gz");
+  rmSync(archive, { force: true });
+  execFileSync("tar", ["-czf", archive, "-C", artifact.sourceDirectory, "."]);
+
+  const entries = ["application.tar.gz", "service.unit", "release-manifest.json"];
+  const checksums = entries
+    .map((entry) => {
+      const digest = createHash("sha256").update(readFileSync(join(artifact.directory, entry))).digest("hex");
+      return `${digest}  ${entry}`;
+    })
+    .join("\n");
+  writeFileSync(join(artifact.directory, "SHA256SUMS"), `${checksums}\n`);
+}
+
+function attemptRecordName(artifact: Pick<DeploymentArtifact, "releaseId" | "workflowRunId" | "workflowRunAttempt">): string {
+  return `${artifact.releaseId}.attempt-${artifact.workflowRunId}-${artifact.workflowRunAttempt}.json`;
+}
+
+function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
+  const recordPath = join(hostRoot, "var/lib/awop/deployments", attemptRecordName(artifact));
+  if (existsSync(recordPath)) return;
+  const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
+    target: "web" | "control-plane";
+    application: Record<string, unknown>;
+    migrationCompatibility?: string;
+    workflowRunId?: string;
+    workflowRunAttempt?: string;
+  };
+  const pendingMigrations = release.target === "control-plane"
+    ? ["20260928000000_fixture_forward"]
+    : [];
+  mkdirSync(join(hostRoot, "var/lib/awop/deployments"), { recursive: true });
+  writeFileSync(
+    recordPath,
+    `${JSON.stringify({
+      schemaVersion: 1,
+      environment: "staging",
+      status: "preflight-succeeded",
+      currentStage: "preflight-complete",
+      releaseId: artifact.releaseId,
+      target: release.target,
+      application: release.application,
+      workflowRunId: release.workflowRunId,
+      workflowRunAttempt: release.workflowRunAttempt,
+      build: { status: "not-started", workflowRunId: null },
+      migration: {
+        compatibility: {
+          declaration: release.migrationCompatibility ?? "not-applicable",
+          verification: {
+            status: release.target === "control-plane" ? "unverified" : "not-applicable",
+            evidence: [],
+          },
+        },
+        preMigrationStatus: release.target === "control-plane" ? "pending-forward-migrations" : "not-applicable",
+        postMigrationStatus: "not-checked",
+        pendingMigrations,
+        appliedMigrations: { status: "unknown", names: [] },
+        ...(release.target === "control-plane" ? { priorAndTargetReleaseCompatible: null } : {}),
+      },
+      stages: {
+        "release-identity": "succeeded",
+        build: "not-started",
+        configuration: "succeeded",
+        "migration-preflight": release.target === "control-plane" ? "succeeded" : "not-applicable",
+      },
+      recordedAt: new Date().toISOString(),
+    }, null, 2)}\n`,
+  );
+}
+
+function runPreflight(
+  artifact: DeploymentArtifact,
+  options: {
+    configPresent?: boolean;
+    migrationTableExists?: boolean;
+    migrationRows?: string;
+    previousRelease?: string;
+  } = {},
+) {
+  const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
+    target: "web" | "control-plane";
+    application: { repository: string; branch: string; commit: string };
+    migrationCompatibility?: string;
+    publicBaseUrl: string;
+    workflowRunId: string;
+    workflowRunAttempt: string;
+  };
+  writeFileSync(callsFile, "");
+  const result = spawnSync(
+    "bash",
+    [
+      preflightScript,
+      release.target,
+      artifact.sourceDirectory,
+      release.application.commit,
+      release.application.repository,
+      release.application.branch,
+      release.migrationCompatibility ?? "",
+      release.publicBaseUrl,
+      release.workflowRunId,
+      release.workflowRunAttempt,
+    ],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+        DEPLOY_TEST_CALLS: callsFile,
+        DEPLOY_TEST_CONFIG_PRESENT: String(options.configPresent ?? true),
+        DEPLOY_TEST_MISSING_PATH: "",
+        DEPLOY_TEST_MIGRATION_TABLE_EXISTS: String(options.migrationTableExists ?? false),
+        DEPLOY_TEST_MIGRATION_ROWS: options.migrationRows ?? "",
+        DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
+        DEPLOY_TEST_RECORDS: recordsDirectory,
+        DEPLOY_TEST_ROOT: hostRoot,
+        AWOP_DEPLOY_TEST_MODE: "true",
+        AWOP_STAGING_HOST: "fixture.invalid",
+        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
+        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+      },
+    },
+  );
+  const recordPath = join(recordsDirectory, attemptRecordName(artifact));
+  return {
+    status: result.status,
+    output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
+    calls: readFileSync(callsFile, "utf8"),
+    record: existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, "utf8")) as Record<string, unknown> : undefined,
+  };
+}
+
+function runDeploy(
+  artifact: DeploymentArtifact,
+  options: {
+    configPresent?: boolean;
+    missingPath?: string;
+    previousRelease?: string;
+    healthFails?: boolean;
+    seedPreflight?: boolean;
+    postMigrationStatusFails?: boolean;
+  } = {},
+) {
+  if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact);
+  rmSync(join(hostRoot, "migration-status-count"), { force: true });
+  writeFileSync(callsFile, "");
+  const result = spawnSync(
+    "bash",
+    [deployScript, artifact.directory, artifact.releaseId, "https://stg.awop.app"],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+        DEPLOY_TEST_CALLS: callsFile,
+        DEPLOY_TEST_CONFIG_PRESENT: String(options.configPresent ?? true),
+        DEPLOY_TEST_MISSING_PATH: options.missingPath ?? "",
+        DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
+        DEPLOY_TEST_HEALTH_FAIL: String(options.healthFails ?? false),
+        DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL: String(options.postMigrationStatusFails ?? false),
+        DEPLOY_TEST_RECORDS: recordsDirectory,
+        DEPLOY_TEST_ROOT: hostRoot,
+        AWOP_DEPLOY_TEST_MODE: "true",
+        DEPLOY_TEST_PENDING_MIGRATION: "20260928000000_fixture_forward",
+        DEPLOY_TEST_MIGRATION_APPLY_FAIL: "false",
+      },
+    },
+  );
+  const recordPath = join(recordsDirectory, `${artifact.releaseId}.json`);
+  const attemptRecordPath = join(recordsDirectory, attemptRecordName(artifact));
+  return {
+    status: result.status,
+    output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
+    calls: readFileSync(callsFile, "utf8"),
+    record: existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, "utf8")) as Record<string, unknown> : undefined,
+    attemptRecord: existsSync(attemptRecordPath) ? JSON.parse(readFileSync(attemptRecordPath, "utf8")) as Record<string, unknown> : undefined,
+  };
+}
+
+test.after(() => {
+  if (existsSync(testRoot)) rmSync(testRoot, { recursive: true, force: true });
+});
+
+test("a clean Staging host deploys with the same gates and records its release", () => {
+  const artifact = createArtifact("1111111111111111111111111111111111111111");
+  const result = runDeploy(artifact);
+
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.calls, /sudo ln -s .*\/opt\/awop\/releases\/web-111111111111/);
+  assert.match(result.calls, /sudo systemctl restart awop-web\.service/);
+  assert.equal((result.calls.match(/^curl /gm) ?? []).length, 2);
+  const configuration = result.calls.indexOf("sudo -u awop-web test -r ");
+  const releasePreparation = result.calls.indexOf("sudo tar --no-same-owner");
+  const applicationSwitch = result.calls.indexOf("sudo ln -s ");
+  const restart = result.calls.indexOf("sudo systemctl restart awop-web.service");
+  const localHealth = result.calls.indexOf("curl --fail");
+  const publicHealth = result.calls.lastIndexOf("curl --fail");
+  const successRecord = result.calls.lastIndexOf("/var/lib/awop/deployments/web-");
+  assert.ok(configuration < releasePreparation);
+  assert.ok(releasePreparation < applicationSwitch);
+  assert.ok(applicationSwitch < restart);
+  assert.ok(restart < localHealth);
+  assert.ok(localHealth < publicHealth);
+  assert.ok(publicHealth < successRecord);
+  assert.equal(result.record?.status, "succeeded");
+  assert.deepEqual(result.record?.stages, {
+    "release-identity": "succeeded",
+    build: "succeeded",
+    configuration: "succeeded",
+    "migration-preflight": "not-applicable",
+    "release-preparation": "succeeded",
+    migration: "not-applicable",
+    "application-switch": "succeeded",
+    "application-start": "succeeded",
+    "local-health": "succeeded",
+    "public-health": "succeeded",
+    "release-success": "succeeded",
+  });
+});
+
+test("a previous Staging release uses the same deploy sequence", () => {
+  const artifact = createArtifact("2222222222222222222222222222222222222222");
+  const result = runDeploy(artifact, {
+    previousRelease: "/opt/awop/releases/web-111111111111",
+  });
+
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.calls, /sudo ln -s .*\/opt\/awop\/releases\/web-222222222222/);
+  assert.match(result.calls, /sudo systemctl restart awop-web\.service/);
+  assert.equal((result.calls.match(/^curl /gm) ?? []).length, 2);
+  assert.equal(result.record?.status, "succeeded");
+});
+
+test("a same-artifact retry reuses the verified release without deleting or extracting it", () => {
+  const commit = "abababababababababababababababababababab";
+  const firstAttempt = createArtifact(commit);
+  const firstResult = runDeploy(firstAttempt);
+  assert.equal(firstResult.status, 0, firstResult.output);
+
+  const retryAttempt = createArtifact(commit, "web", "2");
+  const retryResult = runDeploy(retryAttempt);
+
+  assert.equal(retryResult.status, 0, retryResult.output);
+  assert.match(retryResult.calls, /sudo ln -s .*\/opt\/awop\/releases\/web-abababababab/);
+  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\//);
+  assert.doesNotMatch(retryResult.calls, /sudo tar --no-same-owner/);
+  assert.equal(
+    readFileSync(join(hostRoot, "opt/awop/releases", firstAttempt.releaseId, "index.txt"), "utf8"),
+    "fixture application\n",
+  );
+});
+
+test("a release with different contents is retained and rejected before switching, whether active or not", () => {
+  const commit = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+  const firstAttempt = createArtifact(commit);
+  const firstResult = runDeploy(firstAttempt);
+  assert.equal(firstResult.status, 0, firstResult.output);
+
+  const releasePath = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId);
+  const releaseEntry = join(releasePath, "index.txt");
+  writeFileSync(releaseEntry, "modified application\n");
+
+  const inactiveRetry = createArtifact(commit, "web", "2");
+  const inactiveResult = runDeploy(inactiveRetry);
+  assert.notEqual(inactiveResult.status, 0);
+  assert.match(inactiveResult.output, /existing release does not match the input artifact/i);
+  assert.equal(inactiveResult.record?.status, "succeeded");
+  assert.equal(inactiveResult.attemptRecord?.status, "failed");
+  assert.equal(inactiveResult.attemptRecord?.currentStage, "release-preparation");
+  assert.doesNotMatch(inactiveResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(readFileSync(releaseEntry, "utf8"), "modified application\n");
+
+  const activeRetry = createArtifact(commit, "web", "3");
+  const activeResult = runDeploy(activeRetry, {
+    previousRelease: `/opt/awop/releases/${firstAttempt.releaseId}`,
+  });
+  assert.notEqual(activeResult.status, 0);
+  assert.match(activeResult.output, /existing release does not match the input artifact/i);
+  assert.equal(activeResult.record?.status, "succeeded");
+  assert.equal(activeResult.attemptRecord?.status, "failed");
+  assert.equal(activeResult.attemptRecord?.currentStage, "release-preparation");
+  assert.doesNotMatch(activeResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(readFileSync(releaseEntry, "utf8"), "modified application\n");
+});
+
+test("a release with extra files fails the complete tree check", () => {
+  const commit = "efefefefefefefefefefefefefefefefefefefef";
+  const firstAttempt = createArtifact(commit);
+  const firstResult = runDeploy(firstAttempt);
+  assert.equal(firstResult.status, 0, firstResult.output);
+
+  const releasePath = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId);
+  const unexpectedEntry = join(releasePath, "unexpected.txt");
+  writeFileSync(unexpectedEntry, "not present in the input artifact\n");
+  const retryAttempt = createArtifact(commit, "web", "2");
+  const retryResult = runDeploy(retryAttempt);
+
+  assert.notEqual(retryResult.status, 0);
+  assert.match(retryResult.output, /existing release does not match the input artifact/i);
+  assert.equal(retryResult.attemptRecord?.status, "failed");
+  assert.equal(retryResult.attemptRecord?.currentStage, "release-preparation");
+  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(readFileSync(unexpectedEntry, "utf8"), "not present in the input artifact\n");
+});
+
+test("a release with a changed symlink target is retained and rejected before switching", () => {
+  const commit = "ababcdababcdababcdababcdababcdababcdabcd";
+  const firstAttempt = createArtifact(commit);
+  symlinkSync("index.txt", join(firstAttempt.sourceDirectory, "index-link.txt"));
+  refreshArtifact(firstAttempt);
+  const firstResult = runDeploy(firstAttempt);
+  assert.equal(firstResult.status, 0, firstResult.output);
+
+  const retryAttempt = createArtifact(commit, "web", "2");
+  symlinkSync("index.txt", join(retryAttempt.sourceDirectory, "index-link.txt"));
+  refreshArtifact(retryAttempt);
+  const releaseSymlink = join(hostRoot, "opt/awop/releases", firstAttempt.releaseId, "index-link.txt");
+  rmSync(releaseSymlink);
+  symlinkSync("missing-target.txt", releaseSymlink);
+  const retryResult = runDeploy(retryAttempt);
+
+  assert.notEqual(retryResult.status, 0);
+  assert.match(retryResult.output, /existing release does not match the input artifact/i);
+  assert.equal(retryResult.attemptRecord?.status, "failed");
+  assert.equal(retryResult.attemptRecord?.currentStage, "release-preparation");
+  assert.doesNotMatch(retryResult.calls, /sudo rm -rf .*\/opt\/awop\/releases\/|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(readlinkSync(releaseSymlink), "missing-target.txt");
+});
+
+test("missing configuration stops before switching, restart, or health checks", () => {
+  const artifact = createArtifact("3333333333333333333333333333333333333333");
+  const result = runDeploy(artifact, { configPresent: false });
+
+  assert.notEqual(result.status, 0);
+  assert.doesNotMatch(result.calls, /sudo tar --no-same-owner/);
+  assert.doesNotMatch(result.calls, /sudo ln -s/);
+  assert.doesNotMatch(result.calls, /sudo systemctl restart/);
+  assert.doesNotMatch(result.calls, /^curl /m);
+  assert.equal(result.record?.status, "failed");
+  assert.deepEqual(result.record?.stages, {
+    "release-identity": "succeeded",
+    build: "succeeded",
+    configuration: "failed",
+    "migration-preflight": "not-applicable",
+  });
+});
+
+test("a missing Control Plane database secret stops before migration and switching", () => {
+  const artifact = createArtifact("4444444444444444444444444444444444444444", "control-plane");
+  const result = runDeploy(artifact, { missingPath: "/etc/awop/secrets/database-url" });
+  const migration = result.record?.migration as Record<string, unknown> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.doesNotMatch(result.calls, /db:migrate|prisma migrate status/);
+  assert.doesNotMatch(result.calls, /sudo ln -s/);
+  assert.doesNotMatch(result.calls, /sudo systemctl restart/);
+  assert.equal(result.record?.status, "failed");
+  assert.deepEqual(migration?.compatibility, {
+    declaration: "expand-compatible",
+    verification: { status: "unverified", evidence: [] },
+  });
+  assert.equal(migration?.priorAndTargetReleaseCompatible, null);
+  assert.deepEqual(result.record?.stages, {
+    "release-identity": "succeeded",
+    build: "succeeded",
+    configuration: "failed",
+    "migration-preflight": "succeeded",
+  });
+});
+
+test("a Health failure records failure without recording release success", () => {
+  const artifact = createArtifact("5555555555555555555555555555555555555555");
+  const result = runDeploy(artifact, { healthFails: true });
+  const stages = result.record?.stages as Record<string, string> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(result.record?.status, "failed");
+  assert.equal(result.record?.currentStage, "local-health");
+  assert.equal(stages?.["local-health"], "failed");
+  assert.equal(stages?.["release-success"], undefined);
+  assert.equal((result.calls.match(/^curl /gm) ?? []).length, 1);
+});
+
+test("Control Plane applies a forward Migration and rechecks status after switching", () => {
+  const artifact = createArtifact("7777777777777777777777777777777777777777", "control-plane");
+  const migrationsDirectory = join(artifact.sourceDirectory, "prisma/migrations");
+  const initialMigration = "20260927000000_fixture_initial";
+  const initialPath = join(migrationsDirectory, initialMigration, "migration.sql");
+  const initialChecksum = createHash("sha256").update(readFileSync(initialPath)).digest("hex");
+  const previousRelease = "/opt/awop/releases/control-plane-666666666666";
+  const preflight = runPreflight(artifact, {
+    migrationTableExists: true,
+    migrationRows: `${initialMigration}|${initialChecksum}|applied\n`,
+    previousRelease,
+  });
+
+  assert.equal(preflight.status, 0, preflight.output);
+  assert.equal(preflight.record?.status, "preflight-succeeded");
+  assert.equal(preflight.record?.previousReleaseId, "control-plane-666666666666");
+  assert.equal((preflight.record?.migration as Record<string, unknown>)?.preMigrationStatus, "pending-forward-migrations");
+  assert.deepEqual((preflight.record?.migration as Record<string, unknown>)?.pendingMigrations, [
+    "20260928000000_fixture_forward",
+  ]);
+
+  const result = runDeploy(artifact, { previousRelease });
+  const migration = result.record?.migration as Record<string, unknown> | undefined;
+  const stages = result.record?.stages as Record<string, string> | undefined;
+  const migrationApply = result.calls.indexOf("MIGRATION_APPLY");
+  const applicationSwitch = result.calls.indexOf("sudo ln -s ");
+  const localHealth = result.calls.indexOf("curl --fail");
+  const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
+  const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
+
+  assert.equal(result.status, 0, result.output);
+  assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
+  assert.ok(migrationStatusCalls[0] < migrationApply);
+  assert.ok(migrationApply < applicationSwitch);
+  assert.ok(applicationSwitch < localHealth);
+  assert.ok(localHealth < migrationStatusCalls[1]);
+  assert.ok(migrationStatusCalls[1] < publicHealth);
+  assert.equal(result.record?.status, "succeeded");
+  assert.equal(migration?.preMigrationStatus, "pending-forward-migrations");
+  assert.equal(migration?.postMigrationStatus, "up-to-date");
+  assert.deepEqual(migration?.appliedMigrations, {
+    status: "applied",
+    names: ["20260928000000_fixture_forward"],
+  });
+  assert.deepEqual(migration?.compatibility, {
+    declaration: "expand-compatible",
+    verification: { status: "unverified", evidence: [] },
+  });
+  assert.equal(migration?.priorAndTargetReleaseCompatible, null);
+  assert.equal(migration?.previousReleaseId, "control-plane-666666666666");
+  assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
+  assert.equal(stages?.["migration-apply"], "succeeded");
+  assert.equal(stages?.["migration-recheck"], "succeeded");
+});
+
+test("a failed post-Migration check records verified partial deployment state", () => {
+  const artifact = createArtifact("9999999999999999999999999999999999999999", "control-plane");
+  const result = runDeploy(artifact, { postMigrationStatusFails: true });
+  const migration = result.record?.migration as Record<string, unknown> | undefined;
+  const stages = result.record?.stages as Record<string, string> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(result.record?.status, "failed");
+  assert.equal(result.record?.currentStage, "migration-recheck");
+  assert.equal(migration?.postMigrationStatus, "failed");
+  assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
+  assert.deepEqual(migration?.appliedMigrations, { status: "unknown", names: [] });
+  assert.equal(stages?.["migration-apply"], "succeeded");
+  assert.equal(stages?.["migration-recheck"], "failed");
+  assert.equal(stages?.["release-success"], undefined);
+});
+
+test("same-release retries preserve successful provenance and reject stale preflight", () => {
+  const commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const firstAttempt = createArtifact(commit);
+  const firstResult = runDeploy(firstAttempt);
+  const stableRecordPath = join(recordsDirectory, `${firstAttempt.releaseId}.json`);
+  const successfulRecord = readFileSync(stableRecordPath, "utf8");
+
+  assert.equal(firstResult.status, 0, firstResult.output);
+  assert.equal(firstResult.record?.status, "succeeded");
+
+  const retryAttempt = createArtifact(commit, "web", "2");
+  const preflight = runPreflight(retryAttempt);
+  assert.equal(preflight.status, 0, preflight.output);
+  assert.equal(preflight.record?.status, "preflight-succeeded");
+  assert.equal(readFileSync(stableRecordPath, "utf8"), successfulRecord);
+
+  const failedRetry = runDeploy(retryAttempt, { healthFails: true, seedPreflight: false });
+  assert.notEqual(failedRetry.status, 0);
+  assert.equal(failedRetry.record?.status, "succeeded");
+  assert.equal(failedRetry.attemptRecord?.status, "failed");
+  assert.equal(failedRetry.attemptRecord?.workflowRunAttempt, "2");
+  assert.equal(readFileSync(stableRecordPath, "utf8"), successfulRecord);
+
+  const staleAttempt = createArtifact(commit, "web", "3");
+  const staleDeploy = runDeploy(staleAttempt, { seedPreflight: false });
+  assert.notEqual(staleDeploy.status, 0);
+  assert.match(staleDeploy.output, /matching successful Staging preflight record/);
+  assert.doesNotMatch(staleDeploy.calls, /sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(readFileSync(stableRecordPath, "utf8"), successfulRecord);
+});
+
+test("preflight configuration failure prevents Build and public switching", () => {
+  const artifact = createArtifact("6666666666666666666666666666666666666666");
+  const releaseId = artifact.releaseId;
+  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/deploy-staging.yml"), "utf8");
+  const preflightStep = workflow.indexOf("Preflight Staging configuration and Migration status before Build");
+  const buildStep = workflow.indexOf("Build target for Linux amd64");
+  assert.ok(preflightStep >= 0 && preflightStep < buildStep);
+
+  writeFileSync(callsFile, "");
+  const result = spawnSync(
+    "bash",
+    [
+      "-e",
+      "-c",
+      `bash "${preflightScript}" "web" "${artifact.sourceDirectory}" "6666666666666666666666666666666666666666" "awop-work/awop-web" "develop" "" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${artifact.releaseId}" "https://stg.awop.app"`,
+    ],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+        DEPLOY_TEST_CALLS: callsFile,
+        DEPLOY_TEST_CONFIG_PRESENT: "false",
+        DEPLOY_TEST_MISSING_PATH: "",
+        DEPLOY_TEST_PREVIOUS_RELEASE: "/opt/awop/releases/web-111111111111",
+        DEPLOY_TEST_RECORDS: recordsDirectory,
+        DEPLOY_TEST_ROOT: hostRoot,
+        AWOP_DEPLOY_TEST_MODE: "true",
+        AWOP_STAGING_HOST: "fixture.invalid",
+        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
+        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+      },
+    },
+  );
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  assert.notEqual(result.status, 0);
+  assert.match(output, /Missing or unreadable staging configuration/);
+  assert.doesNotMatch(readFileSync(callsFile, "utf8"), /BUILD_STARTED|sudo ln -s|^curl /m);
+  const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, attemptRecordName(artifact)), "utf8")) as Record<string, unknown>;
+  assert.equal(preflightRecord.status, "failed");
+  assert.equal(preflightRecord.currentStage, "configuration");
+  assert.equal(preflightRecord.previousReleaseId, "web-111111111111");
+});
+
+test("preflight Migration status failure prevents Build and public switching", () => {
+  const artifact = createArtifact("8888888888888888888888888888888888888888", "control-plane");
+  const releaseId = artifact.releaseId;
+  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/deploy-staging.yml"), "utf8");
+  const preflightStep = workflow.indexOf("Preflight Staging configuration and Migration status before Build");
+  const buildStep = workflow.indexOf("Build target for Linux amd64");
+  assert.ok(preflightStep >= 0 && preflightStep < buildStep);
+
+  writeFileSync(callsFile, "");
+  const result = spawnSync(
+    "bash",
+    [
+      "-e",
+      "-c",
+      `bash "${preflightScript}" "control-plane" "${artifact.sourceDirectory}" "8888888888888888888888888888888888888888" "awop-work/awop-control-plane" "develop" "expand-compatible" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${releaseId}" "https://stg.awop.app"`,
+    ],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+        DEPLOY_TEST_CALLS: callsFile,
+        DEPLOY_TEST_CONFIG_PRESENT: "true",
+        DEPLOY_TEST_MISSING_PATH: "",
+        DEPLOY_TEST_MIGRATION_TABLE_EXISTS: "true",
+        DEPLOY_TEST_MIGRATION_ROWS: `unrecognized_migration|${"a".repeat(64)}|applied`,
+        DEPLOY_TEST_PREVIOUS_RELEASE: "/opt/awop/releases/control-plane-111111111111",
+        DEPLOY_TEST_RECORDS: recordsDirectory,
+        DEPLOY_TEST_ROOT: hostRoot,
+        AWOP_DEPLOY_TEST_MODE: "true",
+        AWOP_STAGING_HOST: "fixture.invalid",
+        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
+        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+      },
+    },
+  );
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  assert.notEqual(result.status, 0);
+  assert.match(output, /Migration status does not match the target tree/);
+  assert.doesNotMatch(readFileSync(callsFile, "utf8"), /BUILD_STARTED|sudo ln -s|^curl /m);
+  const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, attemptRecordName(artifact)), "utf8")) as Record<string, unknown>;
+  assert.equal(preflightRecord.status, "failed");
+  assert.equal(preflightRecord.currentStage, "migration-preflight");
+  assert.equal(preflightRecord.previousReleaseId, "control-plane-111111111111");
+});
