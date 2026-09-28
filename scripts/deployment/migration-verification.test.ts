@@ -142,9 +142,10 @@ test("the staging workflow separates source identity from artifact identity", ()
 
   assert.match(workflow, /const sourceReleaseId =/u);
   assert.match(workflow, /artifactDigest/u);
-  assert.match(
-    workflow,
-    /releaseId: \`\$\{sourceReleaseId\}-\$\{artifactDigest\.slice\(0, 16\)\}\`/u,
+  assert.ok(
+    workflow.includes(
+      'releaseId: `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`',
+    ),
   );
 });
 
