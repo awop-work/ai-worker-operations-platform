@@ -66,6 +66,10 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - `AWOP-10-11`：実StagingでDB接続、Artifact I/Oと権限拒否、loopback待受、通常再起動後のWeb／API 200を確認して`DONE`。親`AWOP-10-01`もHTTPS入口、TLS更新状態、非公開境界、外部Resource承認記録と子Ticket完了を照合して`DONE`。
 - `AWOP-12-05`：Runner側の対象22 Testと承認済み実macOS Network遮断・復旧Testが成功。AC-07の依存待ちはAWOP-06-06／06-08の受入済みEvidenceと照合した。子`AWOP-12-05-C0`の専用DB Integration Testで二Runner間の非移行を確認し、子・親とも`DONE`。
 
+### 進捗更新（2026-09-29）
+
+- `AWOP-12-05-R1`：PR #107のCritical Database GateへC0 Integration Testを登録し、`project_automation_settings`をProjectより先に削除するCleanupへ修正した。更新後CI run `36458106410`で対象Caseを含む23 pass／0 fail／0 skip、残存行0件、Gate成功を確認して`DONE`。
+
 ## 実行計画
 
 [AWOP-09-21](./09-interface-and-artifacts/tickets/AWOP-09-21-requirement-alignment.md)は要件更新 `9181b82` の実装である。共通契約C0を先行し、該当Repositoryの既存PRとmainの競合を通常のPR統合作業で解消した後、固定Role認可C1→Request・計画C2／Runner会話C3→Web C4、Supervisor仕様意図C13→Control Gate C5→Web C6、Runner手動統合C7→Control C8→Web C9、Control Provider方針C10→Runner CLI C11→Web C12を進める。同じRepositoryの共有Scopeは並行Dispatchしない。
