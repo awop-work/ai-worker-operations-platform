@@ -64,6 +64,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 ### 進捗更新（2026-09-28）
 
 - `AWOP-10-11`：実StagingでDB接続、Artifact I/Oと権限拒否、loopback待受、通常再起動後のWeb／API 200を確認して`DONE`。親`AWOP-10-01`もHTTPS入口、TLS更新状態、非公開境界、外部Resource承認記録と子Ticket完了を照合して`DONE`。
+- `AWOP-13-18-R1`：実StagingのUbuntu 26.04.1 LTSを受けたB-07 Revision 2のOS改訂を受入済み。現行の承認済みDecisionは後続のRevision 3とする。
 
 ## 実行計画
 
