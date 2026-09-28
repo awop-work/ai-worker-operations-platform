@@ -77,3 +77,13 @@ Reportは`partial`として回収済み。C11の旧操作入力をProduction Com
 ## Coordinator Review: attempt-03
 
 Reportは`partial`として回収済み。Protocol v2 Fixtureと一意の`github_numeric_id`に修正され、C32の専用`awop_test` DB Gateでは最初の2件が成功した。3件目は単独再実行でも失敗する。PUSH再開のPOSTは200を返し、外部呼出し記録も`["PUSH"]`になるが、直後のGET投影が`PUSH: PENDING`のままで、Testが期待する`PUSH: SUCCEEDED`と異なる。`tests/integration/awop-09-19-c32-task-finalizer-browser-contract.test.ts`の`afterPushView.steps`（約803行）を起点に、Command／Checkpointの永続化と読取投影、同期・非同期の状態契約を調べること。期待値だけを変えず、実際の完了条件と表示契約を整合させ、C32専用DB Gate 3件を通す。Ticketは`IN_PROGRESS`を維持する。
+
+## Coordinator Review: attempt-04
+
+Reportは`partial`として回収済み。WorkerはC32の同期Remote FixtureがPUSH成功だけを返していた問題を修正し、同じTransactionにProtocol v2の`DELIVERED` Command／Resultを記録した。Coordinatorが専用`awop_test`でC32 Browser契約DB Gateを再実行し、読取・非担当者／古いSnapshotの拒否・PUSH再開と不正Checkpoint拒否の3件すべて成功した。先行SnapshotでC33-D0 Binding 3件、C33-D3 Migration 1件、C34 Human Gate投影1件、C11 Finalizer 3件も成功済み。Workerの標準Typecheck・Lint・Build・通常Test、差分検査は成功。最終差分・Scope・否定系を確認して`completed` Reportへまとめること。`develop`とのGit競合解消とPR引渡しはCoordinatorが別途行う。
+
+## Coordinator Review: attempt-05
+
+`completed` Reportを回収し、54ファイルの実差分、Write Scope、認可・古いBinding／Version・重複配送・PR URL照合の負の経路を確認した。追加された2 Testファイルの末尾空行を除いて`git diff --check`を通し、Worker差分を`748ecec`としてCommitした。最新`origin/develop`（`372812c`）とのGit競合10ファイルはCoordinatorが解消し、Merge Commit `a8a523f`を作成した。Stagingのloopback認証除外は`/`と`/api/health`のみに限定したまま保持した。
+
+結合後の`npm run typecheck`、`npm run lint`（既存Warningのみ）、通常Test（1492件、1375成功・117 DB skip）、Web Build、専用`awop_test`のC11／C32／C33-D0／C33-D3／C34（計11件）は成功した。一方、`npm run check`は`check:no-classes:run`で`src/app/api/projects/[projectId]/settings/personal-runner-route-serialization.ts:84`の`PersonalRunnerSerializationError` class宣言を検出して失敗した。このGateを満たすよう同ファイルのError構築を既存の関数方式へ変更し、`npm run check`を再実行すること。PR差分・CIの確認も未了のためTicketは`IN_PROGRESS`を維持する。
