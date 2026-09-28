@@ -4,7 +4,10 @@ on:
   pull_request:
     paths:
       - 'deployment/staging/**'
+      - 'scripts/deployment/**'
       - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.deployment-tests.json'
       - '.github/workflows/deploy-staging.yml'
   workflow_dispatch:
     inputs:
@@ -40,8 +43,14 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      - name: Install deployment check dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Validate release contract
-        run: bash deployment/staging/validate-release.sh
+        run: npm run check:deployment
+
+      - name: Exercise clean and previous-release deploy paths
+        run: npm run test:deployment
 
       - name: Check whitespace
         run: git diff --check
@@ -128,6 +137,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     needs: plan
     runs-on: self-hosted
+    environment: staging
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -227,14 +237,14 @@ jobs:
           docker info >/dev/null
           docker pull --platform linux/amd64 node:24.14.0-bookworm
 
-      - name: Build target for Linux amd64
+      - name: Install target dependencies and validate Control Plane schema
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
 
-          container_name="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-build"
+          container_name="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-preflight"
           docker_args=(
             --rm
             --name "$container_name"
@@ -244,6 +254,7 @@ jobs:
             --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"
             --workdir /workspace
             --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'
+            --env "DEPLOY_TARGET=$DEPLOY_TARGET"
           )
 
           if [ "$DEPLOY_TARGET" = "control-plane" ]; then
@@ -256,13 +267,87 @@ jobs:
           docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
             set -euo pipefail
             npm ci --ignore-scripts=false --no-audit --no-fund
-            npm run build
-            rm -rf .next/cache .git
+            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+              ./node_modules/.bin/prisma validate --schema=prisma
+            fi
           '
 
       - name: Remove Protocol SSH credential
         if: always()
         run: rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+
+      - name: Prepare Staging SSH credential for preflight
+        env:
+          AWOP_STAGING_SSH_PRIVATE_KEY: ${{ secrets.AWOP_STAGING_SSH_PRIVATE_KEY }}
+          AWOP_STAGING_KNOWN_HOSTS: ${{ secrets.AWOP_STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_STAGING_SSH_PRIVATE_KEY"
+          test -n "$AWOP_STAGING_KNOWN_HOSTS"
+          printf '%s\n' "$AWOP_STAGING_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/awop-staging-preflight-key"
+          printf '%s\n' "$AWOP_STAGING_KNOWN_HOSTS" > "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
+          chmod 600 "$RUNNER_TEMP/awop-staging-preflight-key" "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
+
+      - name: Preflight Staging configuration and Migration status before Build
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
+          APPLICATION_BRANCH: ${{ steps.release.outputs.branch }}
+          APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
+          MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
+          PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
+          AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
+          AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-preflight-key
+          AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-preflight-known-hosts
+        run: |
+          set -euo pipefail
+          bash deployment/staging/preflight.sh \
+            "$DEPLOY_TARGET" \
+            "$GITHUB_WORKSPACE/sources/application" \
+            "$APPLICATION_SHA" \
+            "$APPLICATION_REPOSITORY" \
+            "$APPLICATION_BRANCH" \
+            "$MIGRATION_COMPATIBILITY" \
+            "$PUBLIC_BASE_URL" \
+            "$GITHUB_RUN_ID" \
+            "$GITHUB_RUN_ATTEMPT"
+
+      - name: Remove Staging preflight SSH credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/awop-staging-preflight-key" "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
+
+      - name: Build target for Linux amd64
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          container_name="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-build"
+          docker_args=(
+            --rm
+            --name "$container_name"
+            --platform linux/amd64
+            --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
+            --workdir /workspace
+          )
+
+          if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+            docker_args+=(
+              --env APP_BASE_URL=https://stg.awop.app
+              --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'
+            )
+          fi
+
+          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+            set -euo pipefail
+            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+              npm run build:web
+            else
+              npm run build
+            fi
+            rm -rf .next/cache .git
+          '
 
       - name: Package target release
         env:
@@ -275,12 +360,10 @@ jobs:
         run: |
           set -euo pipefail
           release="$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
-          artifact="$RUNNER_TEMP/awop-release-artifact-$DEPLOY_TARGET"
-          rm -rf "$release" "$artifact"
-          mkdir -p "$release" "$artifact"
+          rm -rf "$release"
+          mkdir -p "$release"
 
           package_container="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-package"
-          verify_container="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-verify"
 
           docker run --rm --name "$package_container" --platform linux/amd64 \
             --volume "$GITHUB_WORKSPACE/sources/application:/source:ro" \
@@ -330,108 +413,6 @@ jobs:
             sha256sum application.tar.gz service.unit release-manifest.json > SHA256SUMS
           )
 
-          docker run --rm --name "$package_container" --platform linux/amd64 \
-            --volume "$release:/release:ro" \
-            --volume "$artifact:/artifact" \
-            --workdir /release \
-            node:24.14.0-bookworm \
-            bash -lc 'tar -czf /artifact/release-bundle.tar.gz application.tar.gz service.unit release-manifest.json SHA256SUMS'
-
-          docker run --rm --name "$verify_container" --platform linux/amd64 \
-            --volume "$artifact:/artifact:ro" \
-            node:24.14.0-bookworm \
-            bash -lc '
-              set -euo pipefail
-              mapfile -t entries < <(tar -tzf /artifact/release-bundle.tar.gz | sort)
-              expected=(
-                SHA256SUMS
-                application.tar.gz
-                release-manifest.json
-                service.unit
-              )
-              if [ "${#entries[@]}" -ne "${#expected[@]}" ]; then
-                printf "Unexpected release bundle entry count: %s\n" "${#entries[@]}" >&2
-                exit 1
-              fi
-              for index in "${!expected[@]}"; do
-                if [ "${entries[$index]}" != "${expected[$index]}" ]; then
-                  printf "Unexpected release bundle entry: %s\n" "${entries[$index]}" >&2
-                  exit 1
-                fi
-              done
-            '
-
-      - name: Upload release artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: awop-staging-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/awop-release-artifact-${{ matrix.target }}/release-bundle.tar.gz
-          if-no-files-found: error
-          retention-days: 3
-          compression-level: 0
-
-      - name: Clean build runtime
-        if: always()
-        shell: bash
-        env:
-          DEPLOY_TARGET: ${{ matrix.target }}
-        run: |
-          set +e
-          prefix="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}"
-          for suffix in build package verify; do
-            docker rm -f "${prefix}-${suffix}" >/dev/null 2>&1 || true
-          done
-
-          rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
-          rm -rf \
-            "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
-            "$RUNNER_TEMP/awop-release-artifact-$DEPLOY_TARGET" \
-            "$GITHUB_WORKSPACE/sources/application"
-
-  deploy:
-    if: ${{ github.event_name != 'pull_request' }}
-    needs:
-      - plan
-      - build
-    runs-on: self-hosted
-    environment: staging
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        target: ${{ fromJSON(needs.plan.outputs.targets) }}
-    steps:
-      - name: Check out deployment repository
-        uses: actions/checkout@v4
-
-      - name: Prepare release download directory
-        env:
-          DEPLOY_TARGET: ${{ matrix.target }}
-        run: |
-          set -euo pipefail
-          rm -rf "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
-          mkdir -p "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
-
-      - name: Download release artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: awop-staging-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/awop-release-download-${{ matrix.target }}
-
-      - name: Extract and verify release bundle
-        env:
-          DEPLOY_TARGET: ${{ matrix.target }}
-        run: |
-          set -euo pipefail
-          bundle="$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET/release-bundle.tar.gz"
-          release="$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
-          test -f "$bundle"
-          tar -xzf "$bundle" -C "$release"
-
-          for file in application.tar.gz service.unit release-manifest.json SHA256SUMS; do
-            test -f "$release/$file"
-          done
-
           (
             cd "$release"
             sha256sum -c SHA256SUMS
@@ -455,15 +436,36 @@ jobs:
           AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
           AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-known-hosts
-        run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+        run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
 
-      - name: Clean deploy runtime
+      - name: Upload deployment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: awop-staging-evidence-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/awop-release-build-${{ matrix.target }}/release-manifest.json
+            ${{ runner.temp }}/awop-release-build-${{ matrix.target }}/SHA256SUMS
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
+
+      - name: Clean build runtime
         if: always()
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
         run: |
+          set +e
+          prefix="awop-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}"
+          for suffix in preflight build package; do
+            docker rm -f "${prefix}-${suffix}" >/dev/null 2>&1 || true
+          done
+
+          rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+          rm -f "$RUNNER_TEMP/awop-staging-preflight-key" "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
           rm -f "$RUNNER_TEMP/awop-staging-deploy-key" "$RUNNER_TEMP/awop-staging-known-hosts"
           rm -rf \
-            "$RUNNER_TEMP/awop-release-download-$DEPLOY_TARGET" \
-            "$RUNNER_TEMP/awop-release-$DEPLOY_TARGET"
+            "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
+            "$GITHUB_WORKSPACE/sources/application"
+

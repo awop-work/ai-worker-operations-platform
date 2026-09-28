@@ -43,3 +43,11 @@
 ## 検証
 
 - [x] Render／Interaction Test、Typecheck、Lint、Build、`git diff --check`、CoordinatorのChrome確認
+
+## 再監査（2026-09-27）
+
+Web PR #12 Head `2e75372c` の隔離PreviewをChromeで確認したところ、重複見出し、`版 v1`、根拠ID、判断一覧、必須の旧表記、`再エスカレーション` が残っていた。同じGroup Branchの作業ツリーにはC7相当の未Commit差分があるが、PR Headには含まれない。前回の受入は配布Snapshotと一致しないため、状態とチェックを戻す。既存差分の所有・ScopeとServer契約を確認し、Group Branchへ実体化した同一Snapshotで局所検証とChrome確認を行う。未Commit差分は削除・上書きしない。
+
+## 受入記録
+
+Web Group Branch commit `d83d7d9`の8 Pathを確認。Focused 27件、Typecheck、Lint、Build、差分検査のWorker記録を照合した。Coordinatorは同commitの隔離PreviewをChromeで開き、2件の対象切替、担当変更先の未割当、差し戻しのコメント必須と任意条件、390pxの赤い`*`を確認した。390／768／1440pxで横スクロールなし。

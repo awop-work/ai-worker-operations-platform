@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  assertExplicitOptIn,
+  assertPriorMigrationsPreserved,
+  migrationTree,
+  parseSafeDatabaseTarget,
+  requiresExactDatabaseConfirmation,
+} from "./run-local-migration-verification.js";
+
+test("accepts only a loopback PostgreSQL database with a dedicated test name", () => {
+  const target = parseSafeDatabaseTarget(
+    "postgresql://worker:secret-sentinel@127.0.0.1:5544/awop_deploy_contract_test_attempt7?schema=public",
+  );
+
+  assert.deepEqual(target, {
+    hostname: "127.0.0.1",
+    port: 5544,
+    databaseName: "awop_deploy_contract_test_attempt7",
+    schema: "public",
+  });
+  assert.equal(JSON.stringify(target).includes("secret-sentinel"), false);
+});
+
+test("rejects remote hosts, other database names, and non-public schemas", () => {
+  for (const url of [
+    "postgresql://worker:secret-sentinel@example.invalid:5432/awop_deploy_contract_test?schema=public",
+    "postgresql://worker:secret-sentinel@127.0.0.1:5432/awop_deploy_contract_test?schema=public",
+    "postgresql://worker:secret-sentinel@127.0.0.1:5432/awop_application?schema=public",
+    "postgresql://worker:secret-sentinel@127.0.0.1:5432/awop_deploy_contract_test?schema=private",
+    "postgresql://worker:secret-sentinel@127.0.0.1:5432/awop_deploy_contract_test?schema=public&sslmode=require",
+  ]) {
+    assert.throws(() => parseSafeDatabaseTarget(url), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message.includes("secret-sentinel"), false);
+      assert.equal(error.message.includes(url), false);
+      return true;
+    });
+  }
+});
+
+test("requires explicit opt-in and an exact database-name confirmation", () => {
+  const databaseName = "awop_deploy_contract_test_attempt7";
+  assert.throws(() => assertExplicitOptIn({}), /explicit opt-in/u);
+  assert.doesNotThrow(() => assertExplicitOptIn({ AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN: "yes" }));
+  assert.equal(requiresExactDatabaseConfirmation(databaseName, databaseName), true);
+  assert.equal(requiresExactDatabaseConfirmation(`${databaseName} `, databaseName), false);
+  assert.equal(requiresExactDatabaseConfirmation("other_database", databaseName), false);
+});
+
+test("allows only append-only Migration trees from previous to target commit", () => {
+  const initialMigration = { name: "20260927000000_initial", checksum: "initial-sha256" };
+  const previousMigration = { name: "20260928000000_previous", checksum: "previous-sha256" };
+  const targetMigration = { name: "20260929000000_target", checksum: "target-sha256" };
+  const previous = [initialMigration, previousMigration];
+  const target = [initialMigration, previousMigration, targetMigration];
+
+  assert.doesNotThrow(() => assertPriorMigrationsPreserved(previous, target));
+  assert.throws(() => assertPriorMigrationsPreserved(previous, [initialMigration, targetMigration]), /removed or reordered/u);
+  assert.throws(() => assertPriorMigrationsPreserved(previous, [initialMigration, { ...previousMigration, checksum: "changed" }, targetMigration]), /modified/u);
+});
+
+test("exports the full fixed-commit Prisma schema directory", () => {
+  const scratchDirectory = mkdtempSync(join(tmpdir(), "awop-prisma-schema-export-"));
+  const repositoryRoot = join(scratchDirectory, "awop-control-plane");
+  const prismaDirectory = join(repositoryRoot, "prisma");
+  const migrationDirectory = join(prismaDirectory, "migrations", "20260927000000_initial");
+  const modelsDirectory = join(prismaDirectory, "models");
+  const exportRoot = join(scratchDirectory, "export");
+  const modelSource = "model Fixture { id String @id }\n";
+
+  try {
+    mkdirSync(migrationDirectory, { recursive: true });
+    mkdirSync(modelsDirectory, { recursive: true });
+    writeFileSync(join(prismaDirectory, "schema.prisma"), 'datasource db { provider = "postgresql" url = env("DATABASE_URL") }\n');
+    writeFileSync(join(modelsDirectory, "fixture.prisma"), modelSource);
+    writeFileSync(join(modelsDirectory, "README.md"), "Only Prisma files are exported.\n");
+    writeFileSync(join(prismaDirectory, "migrations", "migration_lock.toml"), 'provider = "postgresql"\n');
+    writeFileSync(join(migrationDirectory, "migration.sql"), "CREATE TABLE fixture (id text PRIMARY KEY);\n");
+    execFileSync("git", ["init", "-q"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "Deployment Test"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["config", "user.email", "deployment-test@example.invalid"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["add", "prisma"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "Prisma schema fixture"], { cwd: repositoryRoot, stdio: "ignore" });
+    const commit = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+
+    const tree = migrationTree(repositoryRoot, commit, exportRoot);
+
+    assert.equal(tree.schemaDirectory, join(exportRoot, "prisma"));
+    assert.equal(readFileSync(join(tree.schemaDirectory, "models", "fixture.prisma"), "utf8"), modelSource);
+    assert.equal(existsSync(join(tree.schemaDirectory, "models", "README.md")), false);
+  } finally {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  }
+});
+
+test("the local Migration checker validates both schema directories before reset confirmation", () => {
+  const checker = readFileSync(
+    join(process.cwd(), "scripts/deployment/run-local-migration-verification.ts"),
+    "utf8",
+  );
+  const priorValidation = checker.indexOf(
+    'runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["validate"])',
+  );
+  const targetValidation = checker.indexOf(
+    'runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["validate"])',
+  );
+  const resetConfirmation = checker.indexOf("askForConfirmation(databaseTarget)");
+
+  assert.ok(priorValidation >= 0);
+  assert.ok(targetValidation > priorValidation);
+  assert.ok(resetConfirmation > targetValidation);
+});
+
+test("the staging Build workflow only compiles the Control Plane production runtime", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+
+  assert.match(
+    workflow,
+    /if \[ "\$DEPLOY_TARGET" = "control-plane" \]; then\s+npm run build:web\s+else\s+npm run build\s+fi/u,
+  );
+  assert.doesNotMatch(
+    workflow,
+    /if \[ "\$DEPLOY_TARGET" = "control-plane" \]; then\s+npm run build(?:\s|$)/u,
+  );
+});
+
+test("the staging Build workflow validates the Control Plane schema directory", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+  assert.match(workflow, /prisma validate --schema=prisma(?:\s|$)/u);
+  assert.doesNotMatch(workflow, /prisma validate --schema=prisma\/schema\.prisma/u);
+});
+
+test("the staging workflow deploys the verified release directly without a large Artifact round trip", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+  const packageStep = workflow.indexOf("- name: Package target release");
+  const deployStep = workflow.indexOf("- name: Deploy Staging release");
+  const cleanupStep = workflow.indexOf("- name: Clean build runtime");
+
+  assert.ok(packageStep >= 0);
+  assert.ok(deployStep > packageStep);
+  assert.ok(cleanupStep > deployStep);
+  assert.match(
+    workflow,
+    /bash deployment\/staging\/deploy\.sh "\$RUNNER_TEMP\/awop-release-build-\$DEPLOY_TARGET"/u,
+  );
+  assert.doesNotMatch(workflow, /release-bundle\.tar\.gz/u);
+  assert.doesNotMatch(workflow, /actions\/download-artifact@/u);
+  assert.doesNotMatch(workflow, /awop-release-artifact/u);
+  assert.doesNotMatch(workflow, /^  deploy:\s*$/mu);
+});
+
+test("remote Control Plane validation and status use the multi-file schema directory", () => {
+  const remoteDeploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
+  assert.match(remoteDeploy, /prisma" validate --schema="\$2\/prisma"/u);
+  assert.equal((remoteDeploy.match(/prisma" migrate status --schema="\$2\/prisma"/gu) ?? []).length, 2);
+  assert.doesNotMatch(remoteDeploy, /prisma" (?:validate|migrate status) --schema="\$2\/prisma\/schema\.prisma"/u);
+});
+
+test("refuses the real Migration entry point until its separate opt-in is set", () => {
+  const scriptPath = join(
+    process.cwd(),
+    "dist/deployment-tests/scripts/deployment/run-local-migration-verification.js",
+  );
+  const sentinelUrl = "postgresql://worker:sentinel@127.0.0.1:5432/awop_deploy_contract_test";
+  const result = spawnSync(process.execPath, [scriptPath], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL: sentinelUrl,
+    },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /explicit opt-in/u);
+  assert.equal(result.stdout.includes(sentinelUrl), false);
+  assert.equal(result.stderr.includes(sentinelUrl), false);
+});
+
+test("never falls back to the application's DATABASE_URL", () => {
+  const scriptPath = join(
+    process.cwd(),
+    "dist/deployment-tests/scripts/deployment/run-local-migration-verification.js",
+  );
+  const applicationUrl = "postgresql://worker:sentinel@127.0.0.1:5432/awop_application";
+  const result = spawnSync(process.execPath, [
+    scriptPath,
+    "--source-repository",
+    "../awop-control-plane",
+    "--prior-commit",
+    "edd9a38e9283d36810595a93b4b6477919388eeb",
+    "--target-commit",
+    "532983cef9d03add18291bb24748cf6b7aa5107a",
+  ], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      DATABASE_URL: applicationUrl,
+      AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN: "yes",
+    },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL/u);
+  assert.equal(result.stdout.includes(applicationUrl), false);
+  assert.equal(result.stderr.includes(applicationUrl), false);
+});

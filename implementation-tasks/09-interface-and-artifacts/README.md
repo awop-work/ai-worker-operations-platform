@@ -277,7 +277,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-19 | [利用画面レビューのFollow-up](./tickets/AWOP-09-19-ui-review-followup.md) | 126（親子Ticket合計） | AWOP-09-18 | DONE |
+| AWOP-09-19 | [利用画面レビューのFollow-up](./tickets/AWOP-09-19-ui-review-followup.md) | 親（PR引渡し追補を含む） | AWOP-09-18 | DONE |
 | AWOP-09-19-C1 | [サイドバーとProject切り替え](./tickets/AWOP-09-19-C1-sidebar-switcher.md) | 3 | AWOP-09-18-C0、AWOP-09-16-R2 | DONE |
 | AWOP-09-19-C2 | [本人識別とTask概要の表示契約](./tickets/AWOP-09-19-C2-identity-task-overview-contract.md) | 4 | AWOP-09-18-C1、AWOP-09-15-C0 | DONE |
 | AWOP-09-19-C3 | [概要とTask詳細の情報整理](./tickets/AWOP-09-19-C3-overview-task-copy.md) | 5 | C2、C10、AWOP-09-18-C1 | DONE |
@@ -317,6 +317,36 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-19-C26 | [初期解析のRunner受領と冪等実行](./tickets/AWOP-09-19-C26-initial-analysis-runner-delivery.md) | 4 | C25、AWOP-05-05、AWOP-08-04 | DONE |
 | AWOP-09-19-C27 | [初期解析のControl Plane本番配送](./tickets/AWOP-09-19-C27-initial-analysis-control-delivery.md) | 4 | C23、C25、C26、C24 | DONE |
 | AWOP-09-19-C28 | [Control Plane標準Build Gateの復旧](./tickets/AWOP-09-19-C28-control-plane-build-gate.md) | 1 | C27 | DONE |
+| AWOP-09-19-C29 | [依頼画面の切替とエラー文言](./tickets/AWOP-09-19-C29-request-center-tabs-copy.md) | 3 | C13 | DONE |
+| AWOP-09-19-C30 | [Project切替・依頼・MapのPreviewデータ](./tickets/AWOP-09-19-C30-preview-data-coverage.md) | 5 | C7、C9、C13、C20、C29 | DONE |
+| AWOP-09-19-C31 | [Task表示と手動検証からPRまでの要件整合](./tickets/AWOP-09-19-C31-task-ui-requirement-alignment.md) | 3 | C3、C11-D3、C21 | DONE |
+| AWOP-09-19-C32 | [手動FinalizerのBrowser契約接続](./tickets/AWOP-09-19-C32-task-finalizer-browser-contract.md) | 5 | C31、C11-D2、C11-D3 | DONE |
+| AWOP-09-19-C32-D0 | [Control Plane Browser契約](./tickets/AWOP-09-19-C32-D0-control-finalizer-browser-contract.md) | 3 | C31、C11-D2 | DONE |
+| AWOP-09-19-C32-D1 | [Web Browser接続](./tickets/AWOP-09-19-C32-D1-web-finalizer-browser-contract.md) | 2 | C32-D0、C11-D3 | DONE |
+| AWOP-09-19-C33 | [Task前の初期解析用Local Repository Binding](./tickets/AWOP-09-19-C33-initial-analysis-local-repository-binding.md) | 5 | C26、C27 | DONE |
+| AWOP-09-19-C33-D0 | [初期解析前のRepository Runner Binding認可](./tickets/AWOP-09-19-C33-D0-initial-analysis-binding-control.md) | 2 | C27 | DONE |
+| AWOP-09-19-C33-D1 | [初期解析用Local Git RootのRunner登録](./tickets/AWOP-09-19-C33-D1-initial-analysis-binding-runner.md) | 3 | C26、C33-D0、C33-D3 | DONE |
+| AWOP-09-19-C33-D2 | [初期解析CommandのRepository Binding識別子](./tickets/AWOP-09-19-C33-D2-initial-analysis-binding-protocol.md) | 1 | C25、C33-D0 | DONE |
+| AWOP-09-19-C33-D3 | [初期解析Commandへ認可済みRepository Bindingを渡す](./tickets/AWOP-09-19-C33-D3-initial-analysis-binding-control-command.md) | 2 | C33-D0、C33-D2 | DONE |
+| AWOP-09-19-C34 | [未割当Human GateのBrowser Projection](./tickets/AWOP-09-19-C34-human-gate-unassigned-projection.md) | 2 | C4、C7 | DONE |
+| AWOP-09-19-C35 | [Map画面の名称とError表示](./tickets/AWOP-09-19-C35-map-language-error-hierarchy.md) | 2 | C20 | DONE |
+| AWOP-09-19-C36 | [Projectナビゲーションと本人メニュー](./tickets/AWOP-09-19-C36-navigation-user-menu.md) | 3 | C9、C29、C30、C35 | DONE |
+| AWOP-09-19-C37 | [概要の進行中表示と利用者向け構成](./tickets/AWOP-09-19-C37-overview-plain-language.md) | 3 | C3、C7、C31 | DONE |
+| AWOP-09-19-C38 | [Task一覧の検索・状態絞り込みと表示整理](./tickets/AWOP-09-19-C38-task-board-search-status.md) | 3 | C37 | DONE |
+| AWOP-09-19-C39 | [Task詳細の進行情報と判断導線](./tickets/AWOP-09-19-C39-task-detail-review.md) | 6 | C38、C32-D1 | DONE |
+| AWOP-09-19-C39-D0 | [Task詳細の着手可否と関連リンク](./tickets/AWOP-09-19-C39-D0-task-detail-progress-links.md) | 3 | C38 | DONE |
+| AWOP-09-19-C39-D1 | [Task詳細の統合・構成判断Modal](./tickets/AWOP-09-19-C39-D1-task-decision-modals.md) | 3 | C39-D0 | DONE |
+| AWOP-09-19-C39-D2 | [作成済みPRのTask読取契約](./tickets/AWOP-09-19-C39-D2-task-pr-projection-control.md) | 2 | C32-D0、C39-D0、C39-D4〜D6 | DONE |
+| AWOP-09-19-C39-D3 | [Task詳細の作成済みPR導線](./tickets/AWOP-09-19-C39-D3-task-pr-link-web.md) | 1 | C39-D2 | DONE |
+| AWOP-09-19-C39-D4 | [Finalizer結果に確認済みPR URLを含める](./tickets/AWOP-09-19-C39-D4-finalizer-pr-url-protocol.md) | 1 | C11-D0-R2 | DONE |
+| AWOP-09-19-C39-D5 | [RunnerのDraft PR結果へ実URLを保存する](./tickets/AWOP-09-19-C39-D5-finalizer-pr-url-runner.md) | 1 | C39-D4 | DONE |
+| AWOP-09-19-C39-D6 | [Finalizer v2 Commandと結果をControl Planeで接続する](./tickets/AWOP-09-19-C39-D6-finalizer-pr-url-control-transport.md) | 1 | C39-D4 | DONE |
+| AWOP-09-19-C40 | [Project設定の参加者と招待Modal](./tickets/AWOP-09-19-C40-project-settings-invite-modal.md) | 3 | C9、C17 | DONE |
+| AWOP-09-19-C41 | [Request Preview smokeの一覧復帰確認](./tickets/AWOP-09-19-C41-preview-request-smoke.md) | 0.5 | C29、C30、C39-D3 | DONE |
+| AWOP-09-19-C42 | [Control Plane統合Checkの回帰修正](./tickets/AWOP-09-19-C42-control-check-regression.md) | 1 | C4、C10、C39-D6 | DONE |
+| AWOP-09-19-C43 | [手動Finalizer Previewの一括完了確認](./tickets/AWOP-09-19-C43-finalizer-preview-flow.md) | 1 | C32-D1、C41 | DONE |
+| AWOP-09-19-C44 | [Control Plane追補の統合先適用](./tickets/AWOP-09-19-C44-control-postmerge-delivery.md) | 5 | C33-D0／D3、C39-D2／D6、C42 | DONE |
+| AWOP-09-19-C45 | [Runner追補の統合先適用](./tickets/AWOP-09-19-C45-runner-postmerge-delivery.md) | 3 | C33-D1、C39-D5 | DONE |
 
 ### AWOP-09-21 更新済み要件の実装
 

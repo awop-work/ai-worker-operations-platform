@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.agents.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist/deployment-tests"
+  },
+  "include": ["scripts/deployment/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
