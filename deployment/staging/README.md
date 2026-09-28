@@ -89,7 +89,7 @@ Control Plane、Prisma Migration、`awop-control-plane.service`には触れな�
 1. `awop-control-plane`だけcheckoutする。
 2. 依存をInstallし、対象SchemaとMigration treeを検査する。
 3. 必須設定・SecretとDB上のMigration履歴／checksumを読み取り専用で検査する。
-4. 事前検査に成功した後だけLinux amd64 Buildを実行する。
+4. 事前検査に成功した後だけLinux amd64のProduction Next.js Build（`npm run build:web`）を実行する。Repository保守ScriptやTest用`dist`のcompileはDeploy artifactには不要なため、このDeploy経路では実行しない。
 5. Control Plane artifactだけをVPSへ転送し、`/opt/awop/releases/control-plane-<sha>`へ展開する。
 6. Migration状態を再検査してからforward Migrationを適用する。
 7. `/opt/awop/control-plane`だけ切り替え、`awop-control-plane.service`だけrestartする。
