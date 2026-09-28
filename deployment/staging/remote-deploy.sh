@@ -679,23 +679,29 @@ record_stage "release-preparation" "succeeded"
 
 if [[ "$target" == "control-plane" ]]; then
   current_stage="migration-preflight"
-  if [[ ! -f "$release_root/prisma/schema.prisma" || ! -d "$release_root/prisma/migrations" ]]; then
-    echo "Control Plane release has no Prisma schema or migration tree." >&2
-    exit 1
-  fi
-  migration_directories=()
-  while IFS= read -r directory; do migration_directories+=("$directory"); done < <(find "$release_root/prisma/migrations" -mindepth 1 -maxdepth 1 -type d -print | sort)
-  if [[ "${#migration_directories[@]}" -eq 0 ]]; then
-    echo "Control Plane release migration tree is empty." >&2
-    exit 1
-  fi
-  for migration_directory in "${migration_directories[@]}"; do
-    migration_name="${migration_directory##*/}"
-    if [[ ! "$migration_name" =~ ^[A-Za-z0-9_-]+$ || ! -f "$migration_directory/migration.sql" ]]; then
-      echo "Control Plane release has an invalid Prisma migration tree." >&2
+  if ! sudo -n -u awop-control-plane bash -c '
+    set -euo pipefail
+    release_root="$1"
+    schema_file="$release_root/prisma/schema.prisma"
+    migrations_root="$release_root/prisma/migrations"
+    if [[ ! -f "$schema_file" || ! -d "$migrations_root" ]]; then
       exit 1
     fi
-  done
+
+    migration_directories="$(find "$migrations_root" -mindepth 1 -maxdepth 1 -type d -print | sort)"
+    if [[ -z "$migration_directories" ]]; then
+      exit 1
+    fi
+    while IFS= read -r directory; do
+      migration_name="${directory##*/}"
+      if [[ ! "$migration_name" =~ ^[A-Za-z0-9_-]+$ || ! -f "$directory/migration.sql" ]]; then
+        exit 1
+      fi
+    done <<< "$migration_directories"
+  ' bash "$release_root"; then
+    echo "Control Plane release Prisma schema or migration tree cannot be verified." >&2
+    exit 1
+  fi
   if ! sudo -u awop-control-plane sh -c '
     set -eu
     export DATABASE_URL="$(cat "$1")"

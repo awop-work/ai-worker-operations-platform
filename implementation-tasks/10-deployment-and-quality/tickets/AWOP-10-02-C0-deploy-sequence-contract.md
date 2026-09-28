@@ -46,6 +46,12 @@ Workerは歴史的成功記録とは別のroot所有attestationを、Release ID�
 
 その後、親Ticket用の通常PR #209を`main`向けに作成した。実行Summaryの追加とCI確認を進めている。Stagingへのattestation配置と再Deployは未実施であり、実Staging成功Evidenceが揃うまで`IN_PROGRESS`を維持する。
 
+PR #209にこの正式Ticketとattempt 18のSummaryを追加し、Validate CIに成功した。旧Releaseの照合済みtree指紋をStagingで再確認し、独立attestationをroot:rootのDirectory 0755／File 0644で配置して内容SHAを照合した。承認済みのControl Plane専用Run `36477595205`はValidate、Build、梱包、Staging事前検査と新しいArtifact固有Releaseの準備に成功したが、Deployの`migration-preflight`で停止した。新Releaseの`prisma/schema.prisma`と`prisma/migrations`はroot権限で存在し、root:awop-control-planeのDirectory 750／File 640で保護されている。Deployユーザーが直接`-f`／`-d`で確認する現在の検査では、存在しないと誤判定する。公開Control Planeリンクは旧`control-plane-372812c43da5`のまま、Migrationは未着手であり、Runの成功記録はない。これは外部Blockerではなく実装修正として`IN_PROGRESS`で継続する。
+
+次のWorkerは`deployment/staging/remote-deploy.sh`と`scripts/deployment/clean-deploy.test.ts`の既存Scopeで、Prisma Schema／Migration treeの存在・妥当性検査をReleaseを読める権限主体で行う。既存のroot:awop-control-plane保護を緩めず、Migrationの実行順序と失敗時の安全停止を維持する。所有権を再現する局所Fixtureを追加し、`test:deployment`、`check:deployment`、Shell構文、`git diff --check`を実行する。WorkerはStaging／GitHub操作をせず、Coordinatorが差分受入後に実Stagingを検証する。
+
+attempt 19は保護されたPrisma treeを`awop-control-plane`権限で検査する修正と、保護Mode・不正Migration treeの失敗停止Fixtureを`completed`で報告した。Coordinatorが既存PRとの差分とReportを確認して`_collect`した。WorkerのDeployment Test 38件、設定検査、Shell構文、差分検査は成功。実StagingのMigration preflightから公開Healthまでの再検証はまだ未完了のため、Ticketは`IN_PROGRESS`を維持する。
+
 ## 目的
 
 Build、設定検査、Migration、起動、Health Checkの再現可能な順序とRelease Version／Migration記録を固定する。

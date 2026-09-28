@@ -105,6 +105,10 @@ executable(
 set -euo pipefail
 printf 'sudo %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
 if [[ "$1" == "-n" && "$2" == "true" ]]; then exit 0; fi
+if [[ "$1" == "-n" && "$2" == "-u" && "$3" == "awop-control-plane" && "$4" == "bash" && "$5" == "-c" ]]; then
+  shift 5
+  exec bash -c "$@"
+fi
 if [[ "$1" == "-n" && "$2" == "test" ]]; then
   shift 2
   last=""
@@ -197,6 +201,10 @@ fi
 if [[ "$1" == "tar" ]]; then
   shift
   exec tar "$@"
+fi
+if [[ "$1" == "chmod" && "$2" == "-R" && "$3" == "o-rwx" ]]; then
+  chmod -R o-rwx "$4"
+  exit
 fi
 previous=""
 last=""
@@ -1174,11 +1182,19 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   const migrationApply = result.calls.indexOf("MIGRATION_APPLY");
   const applicationSwitch = result.calls.indexOf("sudo ln -s ");
   const localHealth = result.calls.indexOf("curl --fail");
-  const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
-  const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
+ const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
+ const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
 
  assert.equal(result.status, 0, result.output);
  assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
+  const releaseRoot = join(hostRoot, "opt/awop/releases", artifact.releaseId);
+  assert.equal(statSync(join(releaseRoot, "prisma")).mode & 0o777, 0o750);
+  assert.equal(statSync(join(releaseRoot, "prisma/schema.prisma")).mode & 0o777, 0o640);
+  assert.equal(statSync(join(releaseRoot, "prisma/migrations")).mode & 0o777, 0o750);
+  const migrationTreeValidation = result.calls.indexOf("sudo -n -u awop-control-plane bash -c");
+  const prismaValidation = result.calls.indexOf('prisma" validate');
+  assert.ok(migrationTreeValidation >= 0 && migrationTreeValidation < prismaValidation, result.calls);
+  assert.match(result.calls.slice(migrationTreeValidation), /prisma\/migrations/);
   assert.ok(migrationStatusCalls[0] < migrationApply);
   assert.ok(migrationApply < applicationSwitch);
   assert.ok(applicationSwitch < localHealth);
@@ -1200,6 +1216,23 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
   assert.equal(stages?.["migration-apply"], "succeeded");
   assert.equal(stages?.["migration-recheck"], "succeeded");
+});
+
+test("an invalid protected Migration tree stops before Migration or switching", () => {
+  const artifact = createArtifact("9898989898989898989898989898989898989898", "control-plane");
+  rmSync(join(artifact.sourceDirectory, "prisma/migrations/20260928000000_fixture_forward/migration.sql"));
+  refreshArtifact(artifact);
+
+  const result = runDeploy(artifact);
+  const releaseRoot = join(hostRoot, "opt/awop/releases", artifact.releaseId);
+
+  assert.notEqual(result.status, 0, result.output);
+  assert.match(result.output, /Prisma schema or migration tree cannot be verified/);
+  assert.equal(result.attemptRecord?.status, "failed");
+  assert.equal(result.attemptRecord?.currentStage, "migration-preflight");
+  assert.equal(statSync(join(releaseRoot, "prisma")).mode & 0o777, 0o750);
+  assert.equal(statSync(join(releaseRoot, "prisma/schema.prisma")).mode & 0o777, 0o640);
+  assert.doesNotMatch(result.calls, /prisma validate|migrate status|MIGRATION_APPLY|sudo ln -s|sudo systemctl restart|^curl /m);
 });
 
 test("a failed post-Migration check records verified partial deployment state", () => {
