@@ -62,6 +62,8 @@ Supervisorは追加調査、実装修正、方針変更、Human Gateのどれが
 
 SUPERVISING、EXPLORING、IMPLEMENTING、VERIFYING、REVIEWING、INTEGRATINGは内部工程とする。この図はRequestから生じるTask Plan全体の流れを表し、一つのTaskがすべての工程を通ることを意味しない。
 
+内部工程は、Run Controller、Worker、Verifier、Evaluator、Finalizerが制御・監査するための情報であり、利用者向けTask状態とは別に扱う。すべての利用者向け画面で、内部工程名や工程ごとの状態を表示しない。Workflow Graphを提供する場合も、利用者向けTask状態、依存関係、着手可能性、解除条件などの関係だけを示し、内部工程名や工程ごとの状態を表示しない。
+
 Dashboardで利用者へ表示するTask状態は次の7種類に絞る。
 
 | 表示状態 | 内容 |
@@ -74,9 +76,7 @@ Dashboardで利用者へ表示するTask状態は次の7種類に絞る。
 | DONE | 完了 |
 | CANCELED | 中止 |
 
-現在の内部工程はTask Detailへ表示し、工程ごとの状態列は追加しない。
-
-WAITINGでは、依存待ち、順番待ち、競合、承認待ち、Runner再接続待ちなどの理由と、解除に必要な操作を表示する。
+WAITINGでは、依存Task、実行枠、競合、承認、回答、Runner再接続など、現在の待機理由と解除条件を表示する。Queueの数値順位を表示して待機理由の代わりにしてはならない。
 
 ### 7.2 Run Controller
 
@@ -171,9 +171,11 @@ B-05 Revision 1により、通常Projectの作成時は三つともOFF、Demo Pr
 
 ONの操作はFinalizerが自動実行する。OFFは操作を禁止せず、Task AssigneeがWebアプリケーションから手動実行する。
 
-手動実行でも同じLocal RunnerのFinalizerを使う。Control Serverは操作IDを発行し、自動実行と同じ検証Snapshotの照合、再送規則、Audit、安全停止を適用する。
+Task Assigneeが手動実行を開始する場合、Webアプリケーションには「未Commit変更を検証してCommit、Push、Draft PR作成まで進める」一つの明示操作を用意する。開始前にControl ServerがTask Assigneeであること、ProjectとRepositoryの既存の権限、Taskの状態、Runner／Repository Binding、必要な前提条件を確認する。手動実行でも同じLocal RunnerのFinalizerを使い、未Commit変更と最新の検証Snapshotの照合・必要な検証に合格した場合だけ次の操作へ進む。
 
-Commit、Push、Draft PR作成の順序を守り、前の操作が未完了または内容不一致の場合は後続の手動操作をdisabledにする。後段の設定だけをONにしても、前段操作を自動補完または迂回しない。自動実行と手動実行のどちらにもTaskごとのHuman Gateを追加しない。
+Control Serverは手動操作に操作IDを発行し、自動実行と同じ検証Snapshotの照合、再送規則、Audit、安全停止を適用する。画面上は一つの操作として開始するが、Runner内では検証、Commit、Push、Draft PR作成をそれぞれ完了確認してから次へ進める。検証に失敗した場合、または検証済みの内容とWorktree、Commit対象、Remoteの状態が一致しない場合は外部書き込みを行わず停止する。
+
+Commit、Push、Draft PR作成の順序を守る。一つの手動操作として開始した場合も、前の段階が未完了または内容不一致なら後段を開始できない状態にし、後段だけを個別に実行する操作を提供しない。後段の設定だけをONにしても、前段操作を自動補完または迂回しない。自動実行と手動実行のどちらにもTaskごとのHuman Gateを追加しない。
 
 CommitにはLocal Runner上のGitを使う。
 
@@ -184,6 +186,8 @@ Control ServerはGitHubの認証情報を保持しない。
 想定外の差分、認証エラー、Remote Branchの更新、競合を検出した場合は、操作を停止してTaskをWAITINGにする。
 
 Finalizerは検証済みの変更内容とCommit対象が一致する場合だけCommitまたはPushを実行する。一致しない場合は外部書き込みを行わず、再検証へ戻す。
+
+手動操作が途中で失敗した場合は、完了した段階を記録し、後続段階を実行せずTaskをWAITINGにする。再開は、失敗理由と解除条件を確認したTask Assigneeが明示的に行い、Runner、Worktree、検証Snapshot、Remoteの実状態を再照合してから、未完了の最初の段階を同じ順序で実行する。自動実行への切替や、後段だけの手動実行で前段を迂回してはならない。
 
 Force Pushと自動Mergeは行わない。
 
