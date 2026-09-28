@@ -99,14 +99,16 @@ Webと`awop-web.service`には触れない。
 
 Migration、起動、Healthの失敗時にReset、Migration編集、自動Rollbackは行わない。
 
-## Release artifact
+## Release payload
 
-各Deployは対象Applicationだけを次の4ファイルへまとめ、さらに1つの`release-bundle.tar.gz`としてGitHub Actions Artifactへ渡す。
+各Deployは対象Applicationだけを次の4ファイルへまとめる。
 
 - `application.tar.gz`
 - `service.unit`
 - `release-manifest.json`
 - `SHA256SUMS`
+
+BuildとDeployは同じself-hosted Runner job内で連続して実行し、検証済みの4ファイルをそのままVPSへ転送する。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。GitHub Actions Artifactには追跡用の`release-manifest.json`と`SHA256SUMS`だけを3日間保持する。
 
 Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptを記録する。
 
@@ -116,7 +118,7 @@ Release manifestには対象component、Repository、branch、full commit SHA、
 
 self-hosted RunnerへCIの実行状態を残さないため、各componentのBuild／Package／Verify用Docker containerにはRun固有名を付け、Job終了時に`if: always()`でそのRunが作成したcontainerだけを`docker rm -f`する。通常終了時は各`docker run --rm`でも削除し、失敗・cancel時の明示cleanupを追加で行う。
 
-同時にProtocol／Staging SSH一時Credential、Release build／artifact、Deploy download／展開directoryを削除する。共有Runner上の他Projectへ影響する`docker container prune`や`docker system prune`は実行しない。Node Linux imageは次回Buildのcacheとして保持する。
+同時にProtocol／Staging SSH一時CredentialとRelease build directoryを削除する。共有Runner上の他Projectへ影響する`docker container prune`や`docker system prune`は実行しない。Node Linux imageは次回Buildのcacheとして保持する。
 
 ## GitHub側で必要な手動設定
 
