@@ -82,6 +82,7 @@ destination="$2"
 remote_path="\${destination#*:}"
 mkdir -p "$(dirname "$remote_path")"
 cp "$source" "$remote_path"
+if [[ -n "\${DEPLOY_TEST_CAPTURE_MANIFEST:-}" ]]; then cp "$source" "$DEPLOY_TEST_CAPTURE_MANIFEST"; fi
 `,
 );
 executable(
@@ -254,11 +255,14 @@ function createArtifact(
   writeFileSync(join(applicationDirectory, "index.txt"), "fixture application\n");
   if (target === "control-plane") {
     const migrationsDirectory = join(applicationDirectory, "prisma", "migrations");
+    const modelsDirectory = join(applicationDirectory, "prisma", "models");
     mkdirSync(migrationsDirectory, { recursive: true });
+    mkdirSync(modelsDirectory, { recursive: true });
     writeFileSync(
       join(applicationDirectory, "prisma", "schema.prisma"),
-      'datasource db { provider = "postgresql" url = env("DATABASE_URL") }\n',
+      'generator client { provider = "prisma-client-js" }\ndatasource db { provider = "postgresql" url = env("DATABASE_URL") }\n',
     );
+    writeFileSync(join(modelsDirectory, "fixture.prisma"), "model Fixture { id String @id }\n");
     for (const [name, sql] of [
       ["20260927000000_fixture_initial", "CREATE TABLE fixture (id text PRIMARY KEY);\n"],
       ["20260928000000_fixture_forward", "ALTER TABLE fixture ADD COLUMN label text;\n"],
@@ -390,9 +394,13 @@ function runPreflight(
     publicBaseUrl: string;
     workflowRunId: string;
     workflowRunAttempt: string;
-  };
-  writeFileSync(callsFile, "");
-  const result = spawnSync(
+ };
+ writeFileSync(callsFile, "");
+  const capturedManifestPath = join(
+    testRoot,
+    artifact.releaseId + "-attempt-" + artifact.workflowRunAttempt + "-manifest.json",
+  );
+ const result = spawnSync(
     "bash",
     [
       preflightScript,
@@ -417,9 +425,10 @@ function runPreflight(
         DEPLOY_TEST_MISSING_PATH: "",
         DEPLOY_TEST_MIGRATION_TABLE_EXISTS: String(options.migrationTableExists ?? false),
         DEPLOY_TEST_MIGRATION_ROWS: options.migrationRows ?? "",
-        DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
-        DEPLOY_TEST_RECORDS: recordsDirectory,
-        DEPLOY_TEST_ROOT: hostRoot,
+       DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
+       DEPLOY_TEST_RECORDS: recordsDirectory,
+       DEPLOY_TEST_ROOT: hostRoot,
+        DEPLOY_TEST_CAPTURE_MANIFEST: capturedManifestPath,
         AWOP_DEPLOY_TEST_MODE: "true",
         AWOP_STAGING_HOST: "fixture.invalid",
         AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
@@ -431,9 +440,12 @@ function runPreflight(
   return {
     status: result.status,
     output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
-    calls: readFileSync(callsFile, "utf8"),
-    record: existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, "utf8")) as Record<string, unknown> : undefined,
-  };
+   calls: readFileSync(callsFile, "utf8"),
+   record: existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, "utf8")) as Record<string, unknown> : undefined,
+    manifest: existsSync(capturedManifestPath)
+      ? JSON.parse(readFileSync(capturedManifestPath, "utf8")) as Record<string, unknown>
+      : undefined,
+ };
 }
 
 function runDeploy(
@@ -718,8 +730,8 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
   const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
 
-  assert.equal(result.status, 0, result.output);
-  assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
+ assert.equal(result.status, 0, result.output);
+ assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
   assert.ok(migrationStatusCalls[0] < migrationApply);
   assert.ok(migrationApply < applicationSwitch);
   assert.ok(applicationSwitch < localHealth);
@@ -881,4 +893,26 @@ test("preflight Migration status failure prevents Build and public switching", (
   assert.equal(preflightRecord.status, "failed");
   assert.equal(preflightRecord.currentStage, "migration-preflight");
   assert.equal(preflightRecord.previousReleaseId, "control-plane-111111111111");
+});
+
+test("Control Plane preflight schema checksum includes model files", () => {
+  const artifact = createArtifact("abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd", "control-plane");
+  const modelPath = join(artifact.sourceDirectory, "prisma/models/fixture.prisma");
+  const firstPreflight = runPreflight(artifact);
+
+  assert.equal(firstPreflight.status, 0, firstPreflight.output);
+  const firstChecksum = firstPreflight.manifest?.schemaChecksum;
+  assert.equal(typeof firstChecksum, "string");
+
+  writeFileSync(modelPath, "model Fixture { id String @id label String? }\n");
+  const secondPreflight = runPreflight(artifact);
+
+  assert.equal(secondPreflight.status, 0, secondPreflight.output);
+  const changedChecksum = secondPreflight.manifest?.schemaChecksum;
+  assert.notEqual(changedChecksum, firstChecksum);
+
+  rmSync(modelPath);
+  const deletedFilePreflight = runPreflight(artifact);
+  assert.equal(deletedFilePreflight.status, 0, deletedFilePreflight.output);
+  assert.notEqual(deletedFilePreflight.manifest?.schemaChecksum, changedChecksum);
 });

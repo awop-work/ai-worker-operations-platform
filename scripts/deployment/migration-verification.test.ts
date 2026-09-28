@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
   assertExplicitOptIn,
   assertPriorMigrationsPreserved,
+  migrationTree,
   parseSafeDatabaseTarget,
   requiresExactDatabaseConfirmation,
 } from "./run-local-migration-verification.js";
@@ -59,6 +62,75 @@ test("allows only append-only Migration trees from previous to target commit", (
   assert.doesNotThrow(() => assertPriorMigrationsPreserved(previous, target));
   assert.throws(() => assertPriorMigrationsPreserved(previous, [initialMigration, targetMigration]), /removed or reordered/u);
   assert.throws(() => assertPriorMigrationsPreserved(previous, [initialMigration, { ...previousMigration, checksum: "changed" }, targetMigration]), /modified/u);
+});
+
+test("exports the full fixed-commit Prisma schema directory", () => {
+  const scratchDirectory = mkdtempSync(join(tmpdir(), "awop-prisma-schema-export-"));
+  const repositoryRoot = join(scratchDirectory, "awop-control-plane");
+  const prismaDirectory = join(repositoryRoot, "prisma");
+  const migrationDirectory = join(prismaDirectory, "migrations", "20260927000000_initial");
+  const modelsDirectory = join(prismaDirectory, "models");
+  const exportRoot = join(scratchDirectory, "export");
+  const modelSource = "model Fixture { id String @id }\n";
+
+  try {
+    mkdirSync(migrationDirectory, { recursive: true });
+    mkdirSync(modelsDirectory, { recursive: true });
+    writeFileSync(join(prismaDirectory, "schema.prisma"), 'datasource db { provider = "postgresql" url = env("DATABASE_URL") }\n');
+    writeFileSync(join(modelsDirectory, "fixture.prisma"), modelSource);
+    writeFileSync(join(modelsDirectory, "README.md"), "Only Prisma files are exported.\n");
+    writeFileSync(join(prismaDirectory, "migrations", "migration_lock.toml"), 'provider = "postgresql"\n');
+    writeFileSync(join(migrationDirectory, "migration.sql"), "CREATE TABLE fixture (id text PRIMARY KEY);\n");
+    execFileSync("git", ["init", "-q"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "Deployment Test"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["config", "user.email", "deployment-test@example.invalid"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["add", "prisma"], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("git", ["commit", "-m", "Prisma schema fixture"], { cwd: repositoryRoot, stdio: "ignore" });
+    const commit = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+
+    const tree = migrationTree(repositoryRoot, commit, exportRoot);
+
+    assert.equal(tree.schemaDirectory, join(exportRoot, "prisma"));
+    assert.equal(readFileSync(join(tree.schemaDirectory, "models", "fixture.prisma"), "utf8"), modelSource);
+    assert.equal(existsSync(join(tree.schemaDirectory, "models", "README.md")), false);
+  } finally {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  }
+});
+
+test("the local Migration checker validates both schema directories before reset confirmation", () => {
+  const checker = readFileSync(
+    join(process.cwd(), "scripts/deployment/run-local-migration-verification.ts"),
+    "utf8",
+  );
+  const priorValidation = checker.indexOf(
+    'runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["validate"])',
+  );
+  const targetValidation = checker.indexOf(
+    'runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["validate"])',
+  );
+  const resetConfirmation = checker.indexOf("askForConfirmation(databaseTarget)");
+
+  assert.ok(priorValidation >= 0);
+  assert.ok(targetValidation > priorValidation);
+  assert.ok(resetConfirmation > targetValidation);
+});
+
+test("the staging Build workflow validates the Control Plane schema directory", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
+  assert.match(workflow, /prisma validate --schema=prisma(?:\s|$)/u);
+  assert.doesNotMatch(workflow, /prisma validate --schema=prisma\/schema\.prisma/u);
+});
+
+test("remote Control Plane validation and status use the multi-file schema directory", () => {
+  const remoteDeploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
+  assert.match(remoteDeploy, /prisma" validate --schema="\$2\/prisma"/u);
+  assert.equal((remoteDeploy.match(/prisma" migrate status --schema="\$2\/prisma"/gu) ?? []).length, 2);
+  assert.doesNotMatch(remoteDeploy, /prisma" (?:validate|migrate status) --schema="\$2\/prisma\/schema\.prisma"/u);
 });
 
 test("refuses the real Migration entry point until its separate opt-in is set", () => {

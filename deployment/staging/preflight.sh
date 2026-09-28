@@ -77,7 +77,7 @@ node --input-type=module - \
   "$workflow_run_id" "$workflow_run_attempt" \
   "$temporary_directory/preflight-manifest.json" <<'NODE'
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [target, sourceDirectory, commit, repository, branch, compatibility, publicBaseUrl,
@@ -87,12 +87,58 @@ const migrationsRoot = join(sourceDirectory, "prisma", "migrations");
 const migrations = [];
 let schemaChecksum = null;
 
+function prismaSchemaFiles(directory, schemaRoot = directory) {
+  const files = [];
+  for (const name of readdirSync(directory).sort()) {
+    const path = join(directory, name);
+    const relativePath = path.slice(schemaRoot.length + 1).split("/").join("/");
+    if (relativePath === "migrations" || relativePath.startsWith("migrations/")) continue;
+
+    const stats = lstatSync(path);
+    if (stats.isSymbolicLink()) {
+      throw new Error("Control Plane Prisma schema tree cannot contain symbolic links.");
+    }
+    if (stats.isDirectory()) {
+      files.push(...prismaSchemaFiles(path, schemaRoot));
+    } else if (name.endsWith(".prisma")) {
+      if (!stats.isFile()) throw new Error("Control Plane Prisma schema file is invalid.");
+      files.push({ path, relativePath });
+    }
+  }
+  return files.sort((left, right) =>
+    left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0,
+  );
+}
+
+function checksumPrismaSchemaTree(prismaDirectory) {
+  const rootStats = lstatSync(prismaDirectory);
+  if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) {
+    throw new Error("Control Plane Prisma schema directory is invalid.");
+  }
+  const files = prismaSchemaFiles(prismaDirectory);
+  if (!files.some(({ relativePath }) => relativePath === "schema.prisma")) {
+    throw new Error("Control Plane root Prisma schema is missing.");
+  }
+  const checksum = createHash("sha256");
+  for (const { path, relativePath } of files) {
+    const content = readFileSync(path);
+    checksum.update(relativePath);
+    checksum.update("\0");
+    checksum.update(String(content.byteLength));
+    checksum.update("\0");
+    checksum.update(content);
+    checksum.update("\0");
+  }
+  return checksum.digest("hex");
+}
+
 if (target === "control-plane") {
-  const schemaPath = join(sourceDirectory, "prisma", "schema.prisma");
+  const prismaDirectory = join(sourceDirectory, "prisma");
+  const schemaPath = join(prismaDirectory, "schema.prisma");
   if (!existsSync(schemaPath) || !existsSync(migrationsRoot)) {
     throw new Error("Control Plane schema or Migration tree is missing.");
   }
-  schemaChecksum = createHash("sha256").update(readFileSync(schemaPath)).digest("hex");
+  schemaChecksum = checksumPrismaSchemaTree(prismaDirectory);
   const directories = readdirSync(migrationsRoot)
     .filter((name) => statSync(join(migrationsRoot, name)).isDirectory())
     .sort();

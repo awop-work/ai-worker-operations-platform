@@ -268,7 +268,7 @@ jobs:
             set -euo pipefail
             npm ci --ignore-scripts=false --no-audit --no-fund
             if [ "$DEPLOY_TARGET" = "control-plane" ]; then
-              ./node_modules/.bin/prisma validate --schema=prisma/schema.prisma
+              ./node_modules/.bin/prisma validate --schema=prisma
             fi
           '
 

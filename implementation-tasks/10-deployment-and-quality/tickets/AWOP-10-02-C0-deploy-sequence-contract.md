@@ -8,9 +8,17 @@
 - 親チケット：AWOP-10-02
 - 依存：AWOP-01-03、AWOP-10-01
 
-## 現行Coordinator受入：attempt 11回収後
+## 現行Worker割当：attempt 13
 
 attempt 10で既存Releaseの保護と内容照合を実装した。attempt 11は新規の手書きJavaScript照合をShellの標準Toolへ置き換え、初回Deploy、同一内容再試行、改変・余分なFile・Symlink先不一致の安全停止を含む局所Fixture 20件と`check:deployment`に成功した。既存Releaseは削除・上書きしない。Coordinatorは差分とScopeを確認して回収した。
+
+通常PR #201のValidate Jobは成功したが、許可済みの`Deploy Staging` Run `36429969866`はVPSへの事前検査より前のControl Plane `prisma validate --schema=prisma/schema.prisma`で停止した。実Control Planeは`prisma/schema.prisma`と`prisma/models/*.prisma`を組み合わせるMulti-file Schemaで、正式な`db:validate`／`db:migrate` Scriptは`--schema=prisma`を使う。単一File指定のままでは未定義ModelのValidation Errorになる。Stagingの公開切替・DB書込みは行われていない。
+
+**実装修正を行う。** Workflowの事前Validation、`remote-deploy.sh`のPrisma Validate／前後Status、専用ローカルDB検証入口で、実Control PlaneのMulti-file Schema全体を使う。ローカル検証入口は固定Commitから`prisma/models/*.prisma`も安全な一時領域へExportし、Schema treeの削除・変更も必要な範囲で検出する。`preflight.sh`のSchema checksumが主Fileだけを見ている点もSchema tree全体へ整合させる。適切な局所Testと`test:deployment`、`check:deployment`、`git diff --check`を実行する。WorkerはGitHub Actions／Stagingを再実行せず、外部Repo・Credential・他Ticketの差分へ触れない。Coordinatorが回収・差分確認後、同PRへの追加Commitと承認済みWorkflowの再試行を行う。
+
+attempt 12は旧Feedbackの「局所修正不要」を優先して差分なしの`partial`だった。Coordinatorが`_request-changes`で旧Feedbackを明示的に上書きした。attempt 13は上記の実装修正を行う。
+
+attempt 13はMulti-file Schema修正を`completed`で報告し、Coordinatorが実差分を確認して回収した。Workerの`test:deployment`は25件成功・Skipなし、`check:deployment`と`git diff --check`も成功。Coordinatorは隔離したPR Branchでも同じ25件と設定検査に成功した。専用の使い捨てローカルPostgreSQL DBで、固定された前Release `532983cef9d03add18291bb24748cf6b7aa5107a`と対象Release `372812c43da5d886f453c1e7d065cc2fccbe1742`のSchema全体をそれぞれValidateし、対象の空DB適用・Status、前Releaseの空DB適用・Status、前から対象への前進・Statusに成功した。Migration SQLは双方51件で同一、対象だけの追加は0件。最終Cleanup後のpublic schemaは0 Tableで、専用DBを削除した。実StagingのWorkflow再実行・成功記録・公開Healthはまだ未確認のため、受入欄は未チェックとする。
 
 許可済みの読み取り専用Staging事前確認では、現在のControl Plane symlinkは`control-plane-372812c43da5`で、Prisma Migration statusは`up-to-date`。同Release IDの成功記録は見つからない。したがって承認済みの同Commit指定Deployは**同一Releaseの再検証**であり、実Stagingの旧から現行へのUpgrade実績とは記録しない。既存Directoryと再BuildしたArtifactの内容が異なる場合は切替前に安全停止する。実Staging実行結果を受入前に確認する。
 

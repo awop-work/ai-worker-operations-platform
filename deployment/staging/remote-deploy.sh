@@ -426,7 +426,7 @@ if [[ "$target" == "control-plane" ]]; then
   if ! sudo -u awop-control-plane sh -c '
     set -eu
     export DATABASE_URL="$(cat "$1")"
-    exec "$2/node_modules/.bin/prisma" validate --schema="$2/prisma/schema.prisma"
+    exec "$2/node_modules/.bin/prisma" validate --schema="$2/prisma"
   ' sh "$database_url_file" "$release_root" >/dev/null 2>&1; then
     echo "Control Plane Prisma schema validation failed." >&2
     exit 1
@@ -447,7 +447,7 @@ if [[ "$target" == "control-plane" ]]; then
   pre_status_output="$(sudo -u awop-control-plane sh -c '
     set -eu
     export DATABASE_URL="$(cat "$1")"
-    exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma/schema.prisma"
+    exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
   ' sh "$database_url_file" "$release_root" 2>&1)"
   pre_status="$?"
   set -e
@@ -508,7 +508,7 @@ if [[ "$target" == "control-plane" ]]; then
   if ! post_status_output="$(sudo -u awop-control-plane sh -c '
     set -eu
     export DATABASE_URL="$(cat "$1")"
-    exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma/schema.prisma"
+    exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
   ' sh "$database_url_file" "$release_root" 2>&1)"; then
     post_migration_status="failed"
     echo "Control Plane migration status did not pass after deployment." >&2

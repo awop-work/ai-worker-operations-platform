@@ -12,6 +12,7 @@ const migrationFilePattern = /^prisma\/migrations\/([0-9]{14}_[A-Za-z0-9_-]+)\/m
 const databaseNamePattern = /^awop_deploy_contract_test_[a-z0-9][a-z0-9_]{0,31}$/u;
 const databaseSchemaReset = "DROP SCHEMA IF EXISTS public CASCADE;\nCREATE SCHEMA public;\n";
 const maxGitOutputBytes = 64 * 1024 * 1024;
+const schemaModelFilePattern = /^prisma\/models\/[^/]+\.prisma$/u;
 
 export type SafeDatabaseTarget = {
   hostname: string;
@@ -25,9 +26,9 @@ export type MigrationSnapshot = {
   checksum: string;
 };
 
-type MigrationTree = {
+export type MigrationTree = {
   migrationLockChecksum: string;
-  schemaPath: string;
+  schemaDirectory: string;
   migrations: MigrationSnapshot[];
 };
 
@@ -245,7 +246,7 @@ function verifyPrismaRuntime(repositoryRoot: string, priorCommit: string, target
   return prismaCli;
 }
 
-function migrationTree(repositoryRoot: string, commit: string, exportRoot: string): MigrationTree {
+export function migrationTree(repositoryRoot: string, commit: string, exportRoot: string): MigrationTree {
   const entries = gitOutput(repositoryRoot, [
     "ls-tree",
     "-r",
@@ -254,9 +255,10 @@ function migrationTree(repositoryRoot: string, commit: string, exportRoot: strin
     commit,
     "--",
     "prisma/schema.prisma",
+    "prisma/models",
     "prisma/migrations",
   ]).toString("utf8").split("\0").filter(Boolean);
-  let hasSchema = false;
+  let hasRootSchema = false;
   let migrationLockChecksum: string | undefined;
   const migrations: MigrationSnapshot[] = [];
 
@@ -267,14 +269,24 @@ function migrationTree(repositoryRoot: string, commit: string, exportRoot: strin
     }
     const [mode, type] = entry.slice(0, separator).split(" ");
     const path = entry.slice(separator + 1);
+    if (path.startsWith("prisma/models/") && !schemaModelFilePattern.test(path)) {
+      if (path.endsWith(".prisma")) {
+        fail("The selected commit has an unsupported Prisma schema file.");
+      }
+      continue;
+    }
     if (mode !== "100644" || type !== "blob") {
       fail("The selected Prisma schema and Migration files must be regular tracked files.");
     }
 
     let name: string | undefined;
     let isMigrationLock = false;
+    let isSchemaFile = false;
     if (path === "prisma/schema.prisma") {
-      hasSchema = true;
+      hasRootSchema = true;
+      isSchemaFile = true;
+    } else if (schemaModelFilePattern.test(path)) {
+      isSchemaFile = true;
     } else if (path === "prisma/migrations/migration_lock.toml") {
       isMigrationLock = true;
     } else {
@@ -290,16 +302,16 @@ function migrationTree(repositoryRoot: string, commit: string, exportRoot: strin
     writeFileSync(destination, content, { mode: 0o600 });
     if (isMigrationLock) {
       migrationLockChecksum = createHash("sha256").update(content).digest("hex");
-    } else if (name !== undefined) {
+    } else if (!isSchemaFile && name !== undefined) {
       migrations.push({ name, checksum: createHash("sha256").update(content).digest("hex") });
     }
   }
 
-  if (!hasSchema || migrationLockChecksum === undefined || migrations.length === 0) {
-    fail("The selected commit must contain a Prisma schema, migration lock, and at least one Migration.");
+  if (!hasRootSchema || migrationLockChecksum === undefined || migrations.length === 0) {
+    fail("The selected commit must contain a root Prisma schema, migration lock, and at least one Migration.");
   }
   migrations.sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
-  return { migrationLockChecksum, schemaPath: join(exportRoot, "prisma", "schema.prisma"), migrations };
+  return { migrationLockChecksum, schemaDirectory: join(exportRoot, "prisma"), migrations };
 }
 
 function prismaEnvironment(databaseUrl: string): NodeJS.ProcessEnv {
@@ -315,13 +327,13 @@ function prismaEnvironment(databaseUrl: string): NodeJS.ProcessEnv {
 function runPrismaStage(
   stage: string,
   prismaCli: string,
-  schemaPath: string,
+  schemaDirectory: string,
   databaseUrl: string,
   command: readonly string[],
   input?: string,
 ): void {
-  const result = spawnSync(process.execPath, [prismaCli, ...command, `--schema=${schemaPath}`], {
-    cwd: dirname(schemaPath),
+  const result = spawnSync(process.execPath, [prismaCli, ...command, "--schema=" + schemaDirectory], {
+    cwd: schemaDirectory,
     env: prismaEnvironment(databaseUrl),
     input,
     maxBuffer: 1024 * 1024,
@@ -374,7 +386,7 @@ async function runLocalMigrationVerification(): Promise<void> {
   const prismaCli = verifyPrismaRuntime(repositoryRoot, options.priorCommit, options.targetCommit);
 
   let scratchDirectory: string | undefined;
-  let targetSchemaPath: string | undefined;
+  let targetSchemaDirectory: string | undefined;
   let confirmed = false;
   let checkFailed = false;
   let cleanupFailed = false;
@@ -384,11 +396,15 @@ async function runLocalMigrationVerification(): Promise<void> {
     scratchDirectory = mkdtempSync(join(tmpdir(), "awop-local-migration-verification-"));
     const priorTree = migrationTree(repositoryRoot, options.priorCommit, join(scratchDirectory, "prior"));
     const targetTree = migrationTree(repositoryRoot, options.targetCommit, join(scratchDirectory, "target"));
-    targetSchemaPath = targetTree.schemaPath;
+    targetSchemaDirectory = targetTree.schemaDirectory;
     if (priorTree.migrationLockChecksum !== targetTree.migrationLockChecksum) {
       fail("The Prisma Migration lock changed between the prior and target commits.");
     }
     assertPriorMigrationsPreserved(priorTree.migrations, targetTree.migrations);
+    activeStage = "Prior Control Plane schema validation";
+    runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["validate"]);
+    activeStage = "Target Control Plane schema validation";
+    runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["validate"]);
 
     console.log(`Prior commit: ${options.priorCommit}`);
     console.log(`Target commit: ${options.targetCommit}`);
@@ -401,22 +417,22 @@ async function runLocalMigrationVerification(): Promise<void> {
     confirmed = true;
 
     activeStage = "Initial test schema cleanup";
-    runPrismaStage(activeStage, prismaCli, targetTree.schemaPath, databaseUrl, ["db", "execute", "--stdin"], databaseSchemaReset);
+    runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["db", "execute", "--stdin"], databaseSchemaReset);
     activeStage = "Clean target Migration deploy";
-    runPrismaStage(activeStage, prismaCli, targetTree.schemaPath, databaseUrl, ["migrate", "deploy"]);
+    runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["migrate", "deploy"]);
     activeStage = "Clean target Migration status";
-    runPrismaStage(activeStage, prismaCli, targetTree.schemaPath, databaseUrl, ["migrate", "status"]);
+    runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["migrate", "status"]);
 
     activeStage = "Upgrade path schema cleanup";
-    runPrismaStage(activeStage, prismaCli, priorTree.schemaPath, databaseUrl, ["db", "execute", "--stdin"], databaseSchemaReset);
+    runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["db", "execute", "--stdin"], databaseSchemaReset);
     activeStage = "Prior Migration deploy";
-    runPrismaStage(activeStage, prismaCli, priorTree.schemaPath, databaseUrl, ["migrate", "deploy"]);
+    runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["migrate", "deploy"]);
     activeStage = "Prior Migration status";
-    runPrismaStage(activeStage, prismaCli, priorTree.schemaPath, databaseUrl, ["migrate", "status"]);
+    runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["migrate", "status"]);
     activeStage = "Target Migration upgrade";
-    runPrismaStage(activeStage, prismaCli, targetTree.schemaPath, databaseUrl, ["migrate", "deploy"]);
+    runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["migrate", "deploy"]);
     activeStage = "Target Migration status after upgrade";
-    runPrismaStage(activeStage, prismaCli, targetTree.schemaPath, databaseUrl, ["migrate", "status"]);
+    runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["migrate", "status"]);
   } catch (error) {
     checkFailed = true;
     if (error instanceof SafeVerificationError) {
@@ -425,9 +441,9 @@ async function runLocalMigrationVerification(): Promise<void> {
       console.error(`${activeStage} failed; details and connection data were suppressed.`);
     }
   } finally {
-    if (confirmed && targetSchemaPath !== undefined) {
+    if (confirmed && targetSchemaDirectory !== undefined) {
       try {
-        runPrismaStage("Final test schema cleanup", prismaCli, targetSchemaPath, databaseUrl, ["db", "execute", "--stdin"], databaseSchemaReset);
+        runPrismaStage("Final test schema cleanup", prismaCli, targetSchemaDirectory, databaseUrl, ["db", "execute", "--stdin"], databaseSchemaReset);
       } catch {
         cleanupFailed = true;
         console.error("Final test schema cleanup failed. Do not reuse this database until it is manually inspected and cleaned.");
