@@ -1,6 +1,6 @@
 # AWOP-12-05-R1: PR #107 Critical Database Gate登録
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：1人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up
@@ -19,6 +19,8 @@
 - Review対象Head：`7721269fd9d97d99cd40d60adfae33f2e01fe11b`
 - 指摘：Critical／scheduled Database GateがC0 Integration Testを実行しない
 - 最初のGate実行：run `36456296748`。対象Testが22 pass／1 fail／0 skipとなり、Cleanupで`project_automation_settings`の外部キー制約に違反した
+- 修正Head：`34a235d6505ef053595fb25279bb9654d6b20377`
+- 更新後CI：run `36458106410`、Critical Database Gate job `109054113341`が成功。対象のoffline Runner Testを含む23 pass／0 fail／0 skip
 
 ## レビュー判定
 
@@ -42,10 +44,10 @@ Scheduled Product Database Gateへの重複登録、他のTest／製品Source、
 
 ## 対象
 
-- [ ] 既存のC0 Integration TestをCritical Database Gateの`test-files`へ追加する
-- [ ] 専用DB初期化、逐次実行、Test後Cleanupを既存Gateから引き継ぐ
-- [ ] CleanupでProject依存の`project_automation_settings`を先に削除し、残存件数を検査する
-- [ ] 更新後のPR CIで対象Testの実行結果とDatabase Gate完了を確認する
+- [x] 既存のC0 Integration TestをCritical Database Gateの`test-files`へ追加する
+- [x] 専用DB初期化、逐次実行、Test後Cleanupを既存Gateから引き継ぐ
+- [x] CleanupでProject依存の`project_automation_settings`を先に削除し、残存件数を検査する
+- [x] 更新後のPR CIで対象Testの実行結果とDatabase Gate完了を確認する
 
 ## 対象外
 
@@ -56,18 +58,18 @@ Scheduled Product Database Gateへの重複登録、他のTest／製品Source、
 
 ## 受け入れ条件
 
-- [ ] Critical Database Gateが`tests/integration/awop-12-05-c0/offline-runner-binding.test.ts`を毎PR実行する
-- [ ] PR #107更新後のCIで対象Testが専用DB上で非Skip成功し、Database Gate全体も成功する
-- [ ] C0 Testの生成Data（`project_automation_settings`を含む）がCleanupされ、Test DBに残存しない
-- [ ] 変更がWrite Scope内で、`git diff --check`が成功する
+- [x] Critical Database Gateが`tests/integration/awop-12-05-c0/offline-runner-binding.test.ts`を毎PR実行する
+- [x] PR #107更新後のCIで対象Testが専用DB上で非Skip成功し、Database Gate全体も成功する
+- [x] C0 Testの生成Data（`project_automation_settings`を含む）がCleanupされ、Test DBに残存しない
+- [x] 変更がWrite Scope内で、`git diff --check`が成功する
 
 ## 検証
 
-- [ ] CI YAML上のCritical Database Gate登録を確認
-- [ ] 更新後PR CIのC0 Integration Test pass／skip件数を確認
-- [ ] Database GateのReportでCleanup完了を確認
-- [ ] `git diff --check`
+- [x] CI YAML上のCritical Database Gate登録を確認
+- [x] 更新後PR CIのC0 Integration Test pass／skip件数を確認（run `36458106410`：23 pass／0 fail／0 skip。C0対象caseもpass）
+- [x] Database GateのReportでCleanup完了を確認（Testの`finally`でCleanupを実行し、`project_automation_settings`を含む残存行が0件）
+- [x] `git diff --check`
 
 ## 実装メモ
 
-`RUN_DATABASE_INTEGRATION=0`の通常checkを変更せず、既存Critical Database Gateの専用DB・reset・逐次実行経路を使う。対象TestがGate内で非Skip実行されるまで本Ticketを`DONE`にしない。
+`RUN_DATABASE_INTEGRATION=0`の通常checkを変更せず、既存Critical Database Gateの専用DB・reset・逐次実行経路を使った。run `36458106410`で対象Testの非Skip成功、Cleanup、Database Gate全体の成功を確認し、本Ticketを`DONE`とする。

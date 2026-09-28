@@ -68,7 +68,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ### 進捗更新（2026-09-29）
 
-- `AWOP-12-05-R1`：PR #107でC0 Integration Testが毎PRのCritical Database Gateに登録されず、Gate追加後にはCleanup順序も外部キーに違反した。Test Cleanupを修正し、更新後CIで専用DBの非Skip実行とCleanupを確認するまで`IN_PROGRESS`。
+- `AWOP-12-05-R1`：PR #107のCritical Database GateへC0 Integration Testを登録し、`project_automation_settings`をProjectより先に削除するCleanupへ修正した。更新後CI run `36458106410`で対象Caseを含む23 pass／0 fail／0 skip、残存行0件、Gate成功を確認して`DONE`。
 
 ## 実行計画
 
