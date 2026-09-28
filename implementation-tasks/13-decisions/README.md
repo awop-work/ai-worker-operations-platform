@@ -39,6 +39,7 @@ npm run check:decisions
 | ID | チケット | 人日 | 主な依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-13-20 | [Project単位のRepository排他所属とControl Server負荷境界](./tickets/AWOP-13-20-project-repository-load-boundaries.md) | 3 | A-11、A-12、A-15、AWOP-02-02、AWOP-02-07、AWOP-06-05、AWOP-13-07 | DONE |
+| AWOP-13-18-R1 | [B-07 Ubuntu 26.04 LTS改訂](./tickets/AWOP-13-18-R1-b07-ubuntu-26-04-revision.md) | 2 | AWOP-13-18、B-07 Revision 2承認 | DONE |
 
 ## 推奨順
 
