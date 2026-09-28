@@ -345,8 +345,8 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-19-C41 | [Request Preview smokeの一覧復帰確認](./tickets/AWOP-09-19-C41-preview-request-smoke.md) | 0.5 | C29、C30、C39-D3 | DONE |
 | AWOP-09-19-C42 | [Control Plane統合Checkの回帰修正](./tickets/AWOP-09-19-C42-control-check-regression.md) | 1 | C4、C10、C39-D6 | DONE |
 | AWOP-09-19-C43 | [手動Finalizer Previewの一括完了確認](./tickets/AWOP-09-19-C43-finalizer-preview-flow.md) | 1 | C32-D1、C41 | DONE |
-| AWOP-09-19-C44 | [Control Plane追補の統合先適用](./tickets/AWOP-09-19-C44-control-postmerge-delivery.md) | 5 | C33-D0／D3、C39-D2／D6、C42 | BACKLOG |
-| AWOP-09-19-C45 | [Runner追補の統合先適用](./tickets/AWOP-09-19-C45-runner-postmerge-delivery.md) | 3 | C33-D1、C39-D5 | BACKLOG |
+| AWOP-09-19-C44 | [Control Plane追補の統合先適用](./tickets/AWOP-09-19-C44-control-postmerge-delivery.md) | 5 | C33-D0／D3、C39-D2／D6、C42 | IN_PROGRESS |
+| AWOP-09-19-C45 | [Runner追補の統合先適用](./tickets/AWOP-09-19-C45-runner-postmerge-delivery.md) | 3 | C33-D1、C39-D5 | IN_PROGRESS |
 
 ### AWOP-09-21 更新済み要件の実装
 

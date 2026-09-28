@@ -1,6 +1,6 @@
 # AWOP-09-19-C44: Control Plane追補の統合先適用
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[07](../../../requirements/07-conflict-and-gates.md)、[08](../../../requirements/08-maps.md) 13.7〜13.8、[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2

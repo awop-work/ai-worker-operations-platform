@@ -1,6 +1,6 @@
 # AWOP-09-19-C45: Runner追補の統合先適用
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P1
 - 見積もり：3人日
 - 対応要件：[08](../../../requirements/08-maps.md) 13.7〜13.8、[09](../../../requirements/09-interface-and-artifacts.md) 14.2
