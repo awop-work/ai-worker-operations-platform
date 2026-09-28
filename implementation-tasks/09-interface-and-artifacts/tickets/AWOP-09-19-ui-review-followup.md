@@ -1,6 +1,6 @@
 # AWOP-09-19: 利用画面レビューのFollow-up
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：親Ticket（受入済みの実装とC44／C45のPR引渡しを集約）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2、[04](../../../requirements/04-workflow.md) 7.3
@@ -36,7 +36,7 @@
 - [x] Git設定・承認変更はServerの権限とVersionを守り、失敗・競合・再試行が確認できる
 - [x] Runnerの本人情報だけを適切な場所に表示し、配布の安全条件はUIの簡素化後もServer側で維持する
 - [x] 子Ticketの受入と統合SnapshotのTest／Typecheck／Lint／Build、Chrome実画面、構造レビューを通す
-- [ ] Control Plane／Runnerの受入済み追補を現在の統合先との差分として検証し、各Repositoryのレビュー可能なPRへ引き渡す
+- [x] Control Plane／Runnerの受入済み追補を現在の統合先との差分として検証し、各Repositoryのレビュー可能なPRへ引き渡す
 
 ## 子Ticket
 
@@ -138,3 +138,7 @@ C1〜C43と分割子Ticketを含むAWOP-09-19の子Ticket全67件がDONE。C7承
 ## PR引渡しの追補（2026-09-28）
 
 上記の再受入は旧Group Branch上の機能・検証の記録として維持する。仕様PR #200、Web PR #13、Protocol PR #9は作成済み。Control Plane PR #102とRunner PR #38のMerge後に受け入れた追加変更は、旧Group Branchのままでは現在の各Repositoryの構成と異なり、レビュー可能な差分にならない。C44／C45で受入済みの挙動を現在の構成に適用し、差分と検証を確認してPRを作るまで親TicketはIN_PROGRESSとする。PR統合先は`develop`があれば`develop`、なければ`main`。確認時点でWeb／Control Planeは`develop`、仕様／Runner／Protocolは`main`を使う。いずれの統合先にも直接Commit・Mergeしない。
+
+## PR引渡し完了（2026-09-28）
+
+C44とC45を受け入れた。Control Planeは[PR #106](https://github.com/awop-work/awop-control-plane/pull/106)を`develop`向けに作成し、通常CheckとCritical database gatesが成功した。Runnerは[PR #39](https://github.com/awop-work/awop-runner/pull/39)を`main`向けに作成し、CIが成功した。既存の仕様[PR #200](https://github.com/awop-work/ai-worker-operations-platform/pull/200)、Web[PR #13](https://github.com/awop-work/awop-web/pull/13)、Protocol[PR #9](https://github.com/awop-work/awop-protocol/pull/9)と合わせ、5 Repositoryのレビュー可能なPRを引き渡した。いずれもReady for reviewで競合はない。PRのMergeは本Ticketの完了条件に含めず、実施していない。

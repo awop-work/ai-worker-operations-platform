@@ -139,7 +139,7 @@ C41のRequest系Flowは隔離Chromeで通過したが、後続の一括Finalizer
 
 AWOP-09-19のPR引渡しでは、先行PR #102／#38のMerge後に受け入れたControl Plane／Runner追補を、現在の各Repositoryの統合先へ適用する。[C44 Control Plane追補](./09-interface-and-artifacts/tickets/AWOP-09-19-C44-control-postmerge-delivery.md)と[C45 Runner追補](./09-interface-and-artifacts/tickets/AWOP-09-19-C45-runner-postmerge-delivery.md)は所有Repositoryが分かれるため並行可能。利用者の指定に従い、PRは`develop`があるRepositoryでは`develop`、ないRepositoryでは`main`へ向ける。受入済み機能と現在の構成の両方を保持し、各PRの差分・検証を確認するまで親はIN_PROGRESSとする。
 
-C45のRunner追補は受入済みで、`main`起点の専用BranchにCommit済み。C44はControl Planeの専用DB Browser契約Gateと`develop`統合を確認中。親は両RepositoryのPR引渡しまでIN_PROGRESSを維持する。
+C44のControl Plane追補とC45のRunner追補は受入済み。Control Plane PR #106は`develop`、Runner PR #39は`main`向けにReady for reviewで作成し、各CIが成功した。仕様PR #200、Web PR #13、Protocol PR #9を合わせた5 RepositoryのPR引渡しを確認して、親AWOP-09-19をDONEとした。
 
 D2の実記録調査でFinalizer結果にPR URLが保存されないと判明した。[D4 ProtocolのURL契約](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D4-finalizer-pr-url-protocol.md)の後に[D5 Runnerの実URL配送](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D5-finalizer-pr-url-runner.md)と[D6 Control Planeのv2配送](./09-interface-and-artifacts/tickets/AWOP-09-19-C39-D6-finalizer-pr-url-control-transport.md)を受け入れ、D2の正のPR投影とD3の画面リンクを完成する。
 

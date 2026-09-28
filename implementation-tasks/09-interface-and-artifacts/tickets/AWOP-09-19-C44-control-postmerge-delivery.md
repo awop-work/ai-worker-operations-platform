@@ -1,6 +1,6 @@
 # AWOP-09-19-C44: Control Plane追補の統合先適用
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：5人日
 - 対応要件：[07](../../../requirements/07-conflict-and-gates.md)、[08](../../../requirements/08-maps.md) 13.7〜13.8、[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
@@ -36,10 +36,10 @@ PR #102後に受け入れたControl Planeの機能を、現在の`develop`に向
 
 ## 対象
 
-- [ ] 旧Group Branchの受入済み追補（`5c0fac5..8eaf95c`）を専用Branchへ適用し、`develop`へ向けたPRでPR #102の先行内容と追補を確認できるようにする
-- [ ] Repository Runner Binding認可と初期解析Commandの同一Binding識別、Finalizer v2のPR URL永続・Task投影を現行構成に接続する
-- [ ] Human Gate未割当、本人Runner、Project設定、Task概要など追補の認可・表示契約を保つ
-- [ ] 現行`main`のRepository分割・永続化・認可・他Ticket機能を壊さず、必要なTestとMigrationを適用する
+- [x] 旧Group Branchの受入済み追補（`5c0fac5..8eaf95c`）を専用Branchへ適用し、`develop`へ向けたPRでPR #102の先行内容と追補を確認できるようにする
+- [x] Repository Runner Binding認可と初期解析Commandの同一Binding識別、Finalizer v2のPR URL永続・Task投影を現行構成に接続する
+- [x] Human Gate未割当、本人Runner、Project設定、Task概要など追補の認可・表示契約を保つ
+- [x] 現行`main`のRepository分割・永続化・認可・他Ticket機能を壊さず、必要なTestとMigrationを適用する
 
 ## 対象外
 
@@ -48,15 +48,15 @@ PR #102後に受け入れたControl Planeの機能を、現在の`develop`に向
 
 ## 受け入れ条件
 
-- [ ] 旧Group Branchで受け入れた正・負の振る舞いが、現行構成から到達可能である
-- [ ] 権限越境、古いBinding／Version、重複配送、PR URL不一致を安全に拒否する
-- [ ] 対象Unit／Integrationと専用DB Gate、標準Architecture・Lint・Typecheck・Build・通常Testが成功する
-- [ ] `git diff --check`が成功し、PR差分でPR #102の先行内容・未統合の追補・必要なTest／Migrationを識別できる
+- [x] 旧Group Branchで受け入れた正・負の振る舞いが、現行構成から到達可能である
+- [x] 権限越境、古いBinding／Version、重複配送、PR URL不一致を安全に拒否する
+- [x] 対象Unit／Integrationと専用DB Gate、標準Architecture・Lint・Typecheck・Build・通常Testが成功する
+- [x] `git diff --check`が成功し、PR差分でPR #102の先行内容・未統合の追補・必要なTest／Migrationを識別できる
 
 ## 検証
 
-- [ ] 対象Unit／Integration、専用`awop_test` DB Gate
-- [ ] `npm run check`と差分・Migrationの整合
+- [x] 対象Unit／Integration、専用`awop_test` DB Gate
+- [x] `npm run check`と差分・Migrationの整合
 
 ## 実装メモ
 
@@ -91,3 +91,7 @@ Reportは`partial`として回収済み。WorkerはC32の同期Remote Fixtureが
 ## Coordinator Review: attempt-06
 
 `completed` Reportを回収した。変更はPersonal Runnerの例外構築1ファイルのみで、`code`、`name`、`instanceof`契約を保持した関数方式への置換を実差分で確認した。Workerの結合Snapshotで`npm run check`が成功し、Architecture、ファイルサイズ（既存Warning 3件・Failure 0）、class禁止（0件）、Lint、Typecheck、通常Test（1492件中1375成功・117 DB skip）、Web Buildを通過した。Coordinatorが実行した専用DB Gate 11件の対象にはこの変更がない。`git diff --check`成功。修正Commitは`bcfd31a`。`develop`との差分は先行PR #102と追補を含む182ファイルで確認済み。GitHub PRとCIの確認後に最終受入する。
+
+## Coordinator Acceptance
+
+GitHub [Control Plane PR #106](https://github.com/awop-work/awop-control-plane/pull/106)は`develop`向けReady for review、Head `bcfd31a68cce0663d0764918ad9904e0827c0c5c`、競合なし。通常`check`とCritical database gatesが成功した。専用`awop_test`のC11／C32／C33-D0／C33-D3／C34の11件もローカルで成功し、PR差分の`git diff --check`が成功した。先行PR #102を含む差分と追補を確認し、C44をDONEとして受け入れた。
