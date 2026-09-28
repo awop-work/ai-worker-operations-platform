@@ -67,3 +67,13 @@ Worker開始時の`main` SHAは`9f1a3156ee5920771f2bf21593c6e37d06d8793d`、PR�
 Reportは`partial`として回収済み。Workerが残した6ファイルの未解決Gitインデックスは、実ファイルに競合マーカーがないことを確認してステージし、`git ls-files -u`を空にした。`git diff --check HEAD`は成功。製品コードの修正は行っていない。
 
 専用`awop_test`で実行したDB検証は、C33-D0 Binding 3件、C33-D3 Migration 1件、C34 Human Gate投影1件が成功した。C11 Finalizer DB結合は3件中2件成功、最初の`DB-backed Finalizer composition reads saved C5 settings and routes manual operations through the shared Runner boundary`で、手動COMMITの初回POSTが期待200に対して400を返した。`tests/integration/awop-09-19-c11-finalizer-settings-execution.test.ts`の`firstResponse.status`（約934行）を起点に、入力契約とRoute／Compositionの接続を調べて修正し、同じ専用DBテストを再実行すること。部分成果とテスト失敗のためTicketは`IN_PROGRESS`を維持する。
+
+## Coordinator Review: attempt-02
+
+Reportは`partial`として回収済み。C11の旧操作入力をProduction Compositionの`execute`へ接続し、Browserの`expectedVersion`経路を維持した差分を確認した。Coordinatorが専用`awop_test`でC11 Finalizer DB結合を再実行し、3件すべて成功した。
+
+同じRouteのC32 Browser契約DB結合を追加確認すると3件が失敗した。Fixtureの`tests/integration/awop-09-19-c32-task-finalizer-browser-contract.test.ts`に残る`version: 1`（約386・398行）がProtocol v2の`parseRunnerFinalizerCommand`へ渡され、`RUNNER_FINALIZER_PROTOCOL_INVALID`になる。また2件目では`users.github_numeric_id`の重複が出た。Protocol Versionを確定定数へ合わせ、Fixture IDを衝突しない発行方法にして専用DB Gateを通すこと。製品の認可やBrowser契約を緩めてTestだけ通さないこと。Ticketは`IN_PROGRESS`を維持する。
+
+## Coordinator Review: attempt-03
+
+Reportは`partial`として回収済み。Protocol v2 Fixtureと一意の`github_numeric_id`に修正され、C32の専用`awop_test` DB Gateでは最初の2件が成功した。3件目は単独再実行でも失敗する。PUSH再開のPOSTは200を返し、外部呼出し記録も`["PUSH"]`になるが、直後のGET投影が`PUSH: PENDING`のままで、Testが期待する`PUSH: SUCCEEDED`と異なる。`tests/integration/awop-09-19-c32-task-finalizer-browser-contract.test.ts`の`afterPushView.steps`（約803行）を起点に、Command／Checkpointの永続化と読取投影、同期・非同期の状態契約を調べること。期待値だけを変えず、実際の完了条件と表示契約を整合させ、C32専用DB Gate 3件を通す。Ticketは`IN_PROGRESS`を維持する。
