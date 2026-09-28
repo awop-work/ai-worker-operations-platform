@@ -112,16 +112,14 @@ previous_release_id="${current_release##*/}"
 release_record_file="$(host_path "/var/lib/awop/deployments/$release_id.json")"
 record_file="$(host_path "/var/lib/awop/deployments/$release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
 
-if [[ ! -f "$record_file" ]]; then
-  echo "A matching successful Staging preflight record is required before deployment." >&2
-  exit 1
-fi
-if ! preflight_metadata_json="$(node --input-type=module - "$manifest" "$record_file" 2>/dev/null <<'NODE'
+if ! preflight_metadata_json="$(
+  sudo -n cat -- "$record_file" 2>/dev/null |
+    node --input-type=module -e '
 import { readFileSync } from "node:fs";
 
-const [manifestPath, recordPath] = process.argv.slice(2);
+const [manifestPath] = process.argv.slice(1);
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const preflight = JSON.parse(readFileSync(recordPath, "utf8"));
+const preflight = JSON.parse(readFileSync(0, "utf8"));
 const pendingMigrations = preflight.migration?.pendingMigrations;
 if (preflight.status !== "preflight-succeeded" ||
     preflight.releaseId !== manifest.releaseId ||
@@ -139,7 +137,7 @@ process.stdout.write(JSON.stringify({
   pendingMigrations,
   stages: preflight.stages,
 }));
-NODE
+    ' "$manifest" 2>/dev/null
 )"; then
   echo "A matching successful Staging preflight record is required before deployment." >&2
   exit 1
