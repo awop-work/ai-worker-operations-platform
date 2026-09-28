@@ -8,7 +8,7 @@
 - 親チケット：AWOP-10-02
 - 依存：AWOP-01-03、AWOP-10-01
 
-## 現行Worker割当：attempt 14（回収済み、受入確認中）
+## 実行経過
 
 attempt 10で既存Releaseの保護と内容照合を実装した。attempt 11は新規の手書きJavaScript照合をShellの標準Toolへ置き換え、初回Deploy、同一内容再試行、改変・余分なFile・Symlink先不一致の安全停止を含む局所Fixture 20件と`check:deployment`に成功した。既存Releaseは削除・上書きしない。Coordinatorは差分とScopeを確認して回収した。
 
@@ -25,6 +25,26 @@ Run `36438837009`はSchema Validation、Staging preflight、Build、Artifact受�
 attempt 14は権限を変更せず`sudo -n cat`で記録を読む修正と、親Directoryへ通常ユーザーが到達できないFixtureを`completed`で報告した。Workerの局所Testは26件成功・失敗0・skip 0、設定検査と差分検査も成功し、CoordinatorはReportと差分を照合して`_collect`した。通常PR #201は既にmainへMerge済みのため、この未反映修正は別のFollow-up PRとして検証する。実Staging再試行と成功記録の確認までTicketは`IN_PROGRESS`。
 
 許可済みの読み取り専用Staging事前確認では、現在のControl Plane symlinkは`control-plane-372812c43da5`で、Prisma Migration statusは`up-to-date`。同Release IDの成功記録は見つからない。したがって承認済みの同Commit指定Deployは**同一Releaseの再検証**であり、実Stagingの旧から現行へのUpgrade実績とは記録しない。既存Directoryと再BuildしたArtifactの内容が異なる場合は切替前に安全停止する。実Staging実行結果を受入前に確認する。
+
+Follow-up PR #205は`main`へMerge済み。BranchからのStaging Run `36454290075`はBuild中にキャンセルされ、Deploy段階へ入らなかった。Merge後の`main` Run `36454408701`はWeb配置に成功したが、Control Planeは依存取得で`awop-protocol`へのGit SSH接続が閉じられ、`npm` code 128で停止した。Control PlaneのBuild、Deploy、成功記録は未実施。この実行事故はTicketの受入失敗・外部Blockerとして扱わず、同じ固定Control Plane Commitを指定して対象だけ再試行する。成功した場合も、旧から現行へのUpgrade実績ではなく同一Release再検証として記録する。
+
+Control Planeのみの再試行Run `36457057419`は依存取得、Staging preflight、Build、梱包を通過した。Deploy段階で同じCommit名の既存Release Directoryと今回の入力Artifactが一致しないため、既存Directoryを削除・上書きせず切替前に安全停止した。次のWorkerは、既存Releaseの不変性を維持したまま差が生じる原因と安全な再試行経路を、Workflow／Deploy Script／局所Fixtureから調べる。GitHub Actions／Stagingへの再実行、Credential読取り、既存Releaseの変更は行わない。修正には、同じCommitの異なるBuildを同一Artifactとみなさないこと、古い成功記録を維持すること、変更前に既存Releaseを上書きしないことが必要。追加Pathが必要なら先にReportへ返す。Coordinatorが局所検証後にFollow-up PRと実Staging受入を担当する。
+
+attempt 16はArtifact SHA-256を付けた別Release Directoryへの配置と局所Fixture 29件を`completed`で報告し、Coordinatorが回収した。だが実差分では、既存Releaseに余分なFile、改変、Symlink先の変更がある否定Caseまで、新しいDirectoryへ配置して成功とするよう変更されている。これは本Ticketで確認した既存Releaseの改変検知・安全停止条件を弱める。また別Artifactの成功時にCommit単位の`/var/lib/awop/deployments/<release-id>.json`へ新しい成功記録を書き、旧成功記録を上書きする。旧成功記録の維持も未達。Workerの`completed`報告は受入せず`IN_PROGRESS`で継続する。次の割当では、同一Commitの正当な再Buildと既存Releaseの改変を証跡から区別できるかを調べ、判別不能なら安全停止を保つ。正当な別Artifactを配置できる場合も、旧Directory・旧成功記録を不変にし、改変・余分File・Symlink不一致の否定Fixtureを成功扱いに変えない。実Staging操作は行わない。
+
+attempt 17は既存Release treeの指紋と成功記録を照合し、正当性を確認できた場合に限って異なるBuildをArtifact固有Directoryへ配置する修正を`completed`で報告した。Coordinatorは差分を確認して`_collect`し、局所Deployment Testを再実行して30件成功・失敗0件・Skip 0件を確認した。既存Staging Releaseにはtree指紋付き成功記録がないため、現時点の実Staging再試行は安全停止する。過去の成功Run `36410548629`にはControl Plane Artifactが残るが、既存Releaseと同一かは未確認。実Stagingの成功・公開Health・成功記録の確認前に`_accept`しない。Ticketは`IN_PROGRESS`を維持する。
+
+## 旧Release Artifact照合と次の割当（2026-09-29）
+
+運用者の目的別許可で、GitHub Actionsの成功Run `36410548629`、attempt 1、Artifact ID `10964417840`から旧Control Plane Bundleを取得した。BundleのSHA-256は`bccc7a1feb70c29647967ce827aa6fa22cd6b268666ad3f2144f957b8d307172`。内包する`SHA256SUMS`はApplication tar、Service Unit、Release manifestの3件とも一致し、Application tarのSHA-256は`90c0039a3dbee778177bbc41edf1a802745a6c5357f397748bdac9eabe93f39d`。ManifestのRelease ID／Commitは、稼働中の`control-plane-372812c43da5`／`372812c43da5d886f453c1e7d065cc2fccbe1742`と一致する。Application tarの31,229 Entryを展開前にPath／Link検査し、展開内容と稼働中Releaseの構成・File内容・Symlink先を同じ読み取り専用集計で照合した。File 28,193、Directory 3,007、Symlink 28、内容SHA-256 `06e920054fa40e2c30dd0f5809d70542a1bbfdac27af615236b39f6c687cedfc`が一致した。稼働中Releaseの権限込みtree指紋は`c1162a31b72d8e7f92397bf4151073e2afece057767fcddb57f6f2cac41d649d`。取得したBundleと展開物は、許可された一時照合の終了後に削除した。Artifact実体はGitHub Actions側に2026-10-01まで保持される予定であり、後続受入で実体が必要なら別途保持先を定めて再取得する。この照合は現時点の旧Release内容の証拠であり、現行Deploy Scriptの成功記録を追加したものではない。
+
+次のWorker割当は既存Write Scope内で、指紋付き成功記録がない旧Releaseに上記の独立した照合Evidenceを明示的な**旧Release attestation**として接続する最小の経路と否定Testを整える。歴史的なDeploy成功記録を捏造・上書きせず、既存Releaseを変更せず、attestationのRelease ID／Commit／旧Artifact SHA／tree指紋／出所を照合した場合だけ別Buildへ進める。attestationなし、値不一致、既存Release改変、余分File、Symlink先変更は引き続き切替前に安全停止する。WorkerはGitHub／Stagingの読書きや実Deployをせず、必要な運用側の一回限りの記録配置手順と副作用をReportへ返す。Coordinatorが差分・局所Testを受入確認した後、記録配置と実Staging再試行の別途許可を確認する。
+
+## Coordinator回収と統合検証（2026-09-29、attempt 18）
+
+Workerは歴史的成功記録とは別のroot所有attestationを、Release ID／Commit／旧Artifact SHA／tree指紋／GitHub Actions由来と権限で検査する経路を実装し、`completed`で報告した。Coordinatorが差分と否定Testを確認して`_collect`し、共有作業TreeでDeployment Test 37件、設定検査、Shell構文、差分検査に成功した。最新`origin/main` `5c56d9e2`から作った親Ticket用の独立Branchへ対象2ファイルだけを移し、そこでDeployment Test 38件・失敗0件・Skip 0件と設定検査・差分検査に成功した。旧Releaseの内容変更、余分File、Symlink先変更、deployerが書けるattestation、値不一致は切替前に拒否する。GitHubへのPush、PR作成、Stagingへのattestation配置とDeployはまだ実施しておらず、実Staging成功Evidenceが揃うまで`IN_PROGRESS`を維持する。
+
+その後、親Ticket用の通常PR #209を`main`向けに作成した。実行Summaryの追加とCI確認を進めている。Stagingへのattestation配置と再Deployは未実施であり、実Staging成功Evidenceが揃うまで`IN_PROGRESS`を維持する。
 
 ## 目的
 
