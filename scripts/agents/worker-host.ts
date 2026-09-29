@@ -141,6 +141,21 @@ export function buildCoordinationEnvironment(
   return copySafeEnvironment(sourceEnvironment, runtimeRoot, workerId);
 }
 
+export function buildNotificationEnvironment(
+  runtimeRoot: string,
+  workerId: WorkerId,
+  sourceEnvironment: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const environment = buildCoordinationEnvironment(
+    runtimeRoot,
+    workerId,
+    sourceEnvironment,
+  );
+  const wezTermSocket = sourceEnvironment.WEZTERM_UNIX_SOCKET?.trim();
+  if (wezTermSocket) environment.WEZTERM_UNIX_SOCKET = wezTermSocket;
+  return environment;
+}
+
 function databaseIdentity(value: unknown): DatabaseIdentity | null {
   if (typeof value !== "string" || value.trim() === "") return null;
   try {
@@ -414,13 +429,32 @@ function beginAssignedAttempt(workerId: WorkerId, runtimeRoot: string, env: Node
   if (result.stdout) process.stdout.write(result.stdout);
 }
 
-function notifyCoordinator(message: string, runtimeRoot: string, workerId: WorkerId, env: NodeJS.ProcessEnv): void {
-  const result = spawnSync(process.execPath, [launcherScript, "_notify", COORDINATOR_ID, message], {
-    cwd: root,
-    env: coordinationEnvironment(runtimeRoot, workerId, env),
-    stdio: "ignore",
-  });
-  if (result.error) console.error(`worker host notification failed: ${result.error.message}`);
+function notifyCoordinator(
+  message: string,
+  runtimeRoot: string,
+  workerId: WorkerId,
+  env: NodeJS.ProcessEnv,
+): boolean {
+  const result = spawnSync(
+    process.execPath,
+    [launcherScript, "_notify", COORDINATOR_ID, message],
+    {
+      cwd: root,
+      env: buildNotificationEnvironment(runtimeRoot, workerId, env),
+      stdio: "ignore",
+    },
+  );
+  if (result.error) {
+    console.error(`worker host notification failed: ${result.error.message}`);
+    return false;
+  }
+  if (result.status !== 0) {
+    console.error(
+      `worker host notification failed with exit status ${result.status ?? "unknown"}`,
+    );
+    return false;
+  }
+  return true;
 }
 
 function reportFromWorkerResult(attempt: AttemptRecord, workerId: WorkerId, result: WorkerExecResult): CoordinationReport {
@@ -490,12 +524,17 @@ function notifyReportReady(
   env: NodeJS.ProcessEnv,
 ): void {
   const reportReference = relative(runtimeRoot, reportPath).replaceAll("\\", "/");
-  notifyCoordinator(
+  const delivered = notifyCoordinator(
     `${workerId} finished ${attempt.ticket_id} outcome=${report.result}. Report ready: ${reportReference}. Inspect it, then run _collect ${attempt.ticket_id}.`,
     runtimeRoot,
     workerId,
     env,
   );
+  if (!delivered) {
+    console.error(
+      `worker host could not notify Coordinator for ${attempt.ticket_id}; report remains ready at ${reportReference}`,
+    );
+  }
 }
 
 function persistReportAndNotify(

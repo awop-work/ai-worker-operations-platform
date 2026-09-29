@@ -597,13 +597,6 @@ function initializeCoordinationRuntime(): void {
   }
 }
 
-function bootDelay(): void {
-  const delay = Number(process.env.AWOP_AGENT_BOOT_DELAY_MS ?? "1500");
-  if (Number.isFinite(delay) && delay > 0) {
-    sleepSync(Math.min(delay, 10_000));
-  }
-}
-
 function startAgents(): void {
   const wezTermCommand = requireWezTermCommand();
   const existing = loadSessionMetadata();
@@ -712,9 +705,6 @@ function startAgents(): void {
     stopped_at: null,
   };
   saveSessionMetadata(metadata);
-
-  bootDelay();
-  sendCoordinatorRolePrompt(wezTermCommand, panes[COORDINATOR_ID]);
 
   console.log(
     `started Coordinator + 3 fixed Worker hosts using: ${agentCommand}`,
@@ -839,7 +829,9 @@ function notifyAgent(
   const state = wezTermSessionState(metadata, wezTermCommand);
   if (state === "stopped" || state === "unavailable") return false;
 
-  return sendWezTermMessage(wezTermCommand, paneId, message);
+  return retrySuccessfulSend(() =>
+    sendWezTermMessage(wezTermCommand, paneId, message),
+  );
 }
 
 function delegateToCoordination(args: string[]): void {
