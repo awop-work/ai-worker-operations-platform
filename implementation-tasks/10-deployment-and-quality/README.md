@@ -96,6 +96,8 @@ W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10
 
 [AWOP-10-08-C0](./tickets/AWOP-10-08-C0-load-data-metrics.md)と[C1](./tickets/AWOP-10-08-C1-soak-capacity-decision.md)は、専用DBの非Skip成功Evidence、対象Typecheck・Lint、既存Backup Testを照合して`DONE`。親[AWOP-10-08](./tickets/AWOP-10-08-capacity-test.md)もコード契約として受け入れた。運用担当の2026-09-29の判断により、実VPSのSoak・再起動・Memory圧迫・2 GB／4 GB容量判定は受け入れ条件から外した。B-09と実VPSの容量合否は未決定で、Production開始のGateを維持する。
 
+[AWOP-10-08-R1](./tickets/AWOP-10-08-R1-current-main-integration.md)は、受入済みコードを現行Control Planeの認証Runtimeと統合してPRへ運ぶ後続作業である。親の標準工数に二重計上せず、実機容量の判定も行わない。
+
 ## 継続的Repository衛生
 
 次のFollow-upは、Productの容量制御や本番監視ではなく、Repositoryの変更を定期的に確認する開発運用補助である。領域合計とW1本体の実行順には二重計上しない。

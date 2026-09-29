@@ -219,3 +219,4 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 - `AWOP-13-20`：`DONE`。Canonical RepositoryのService-wide排他所属、有界Admission、安全系通信の予約容量、Project間公平Scheduling、AWOP-10-08でのProduction閾値決定Gateを仕様へ反映し、差分、受け入れ条件、局所Validationを確認済み。
 - 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-06-09-R4` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`、`AWOP-06-09`、`AWOP-06-09-R4`は`DONE`で、`awop-control-plane`所有のDecision追補として標準工数には含めない。
 - [AWOP-06-09-R4](./06-task-assignment/tickets/AWOP-06-09-R4-safety-product-paths.md)は`DONE`。Lease失効、認証付きResult／safe stopのSafety Queue製品経路と古いLeaseの拒否を専用DBの対象Testで確認した。`AWOP-10-08-C0`と`C1`、親`AWOP-10-08`はコードと専用DBの負荷境界として`DONE`。実VPSの容量合否とB-09のProduction閾値は判断しない。
+- [AWOP-10-08-R1](./10-deployment-and-quality/tickets/AWOP-10-08-R1-current-main-integration.md)は、受入済みC0／R4の安全Queue接続を現行Control Planeの認証Runtimeへ統合するPR Follow-upである。C0／C1／R4のDONEを前提に実施し、実VPS容量判定は追加しない。
