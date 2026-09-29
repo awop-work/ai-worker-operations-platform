@@ -1,6 +1,6 @@
 # AWOP-10-06-C1: Rollback演習・Health Check・Audit
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.5
@@ -66,19 +66,35 @@ C1の新しいRollback処理はまだStagingへ配置されていない。既存
 
 Workerは旧方針に従い、既存source commitを2回再Build・Deployする往復手順をREADMEへ記載した。Reportと差分を確認して`_collect`したが、この方法は未配置のC1処理の失敗経路を通らず、実Rollbackの受入Evidenceにならない。したがって実施せず、READMEの往復手順も撤回する。次のWorkerはREADMEを実際の検証境界に直す。既存の局所異常注入Testは起動／Health失敗時の自動Rollback、Migration失敗時の停止継続、復旧Health・Schema・Auditを検証する。実Stagingについては、まず新しいDeploy Scriptを配置して通常Deployの成功経路を確認する順番と、失敗経路を実機で確認するには事前に故障注入方法・停止時間・復旧策を別途確定する必要があることを短く記載する。既存Releaseの手動切替やsource commit往復をC1受入と表現しない。今回のWorkerは外部接続、Staging操作、新しいFault Hook実装を行わない。成功済みTestを同じSnapshotで繰り返さない。
 
+## Coordinator回収とPR（2026-09-29、attempt 6）
+
+WorkerはREADMEの無効な往復手順を撤回し、局所異常注入Test、通常Staging Deploy、実機の失敗経路検証を区別した。Reportと差分を確認して`_collect`した。親専用BranchにはC0/C1の実装、Ticket、Summaryだけを含め、一時Tooling差分を除いた。`npm run test:deployment`は47件成功・失敗／skipなし、`npm run check:deployment`と`git diff --check`も成功。運用者の許可を受け、Commit `8310e5de8360870b09c9625172da43f88b931319`で[通常PR #212](https://github.com/awop-work/ai-worker-operations-platform/pull/212)を`main`へ作成した。PRはDraftではなく競合なし、GitHub Actionsのvalidateとplanは成功し、pull_requestのbuildは設計どおりskipされた。運用者の今回の許可はPR作成までであり、Staging Deploy・失敗注入・手動切替は実施していない。C1と親は`IN_PROGRESS`を維持する。
+
+## マージ後の通常Staging Deploy（2026-09-29）
+
+PR #212の`main` Mergeを確認した。運用者が対象・影響を指定して許可したControl Planeだけの通常Deployを、固定Source Commit `826c29822af8426c4cb3954571fe8f37ce43d89d`で[GitHub Actions Run #36522203009](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/36522203009)から1回実行した。中央Workflowのvalidate、plan、build／deployは全て成功。Stagingの新Releaseは`control-plane-826c29822af8-206b371d0ce053e9`、直前Releaseは`control-plane-826c29822af8-796c0b859fc40520`。Serviceは`active`、loopback `/api/health`は200。成功記録のMigration事前／事後Statusはともに`up-to-date`、今回の適用Migrationは0件、Rollbackは`not-attempted`／`not-required`。秘密値・Raw Log・DB内Dataは読んでいない。
+
+新しいDeploy Scriptの正常経路は実Stagingで確認できた。起動／Health失敗から直前Releaseへ自動Rollbackする実機経路はまだ通していない。局所異常注入Test 47件と正常Deployだけをもってこの未実施経路を実機確認済みとは記録しない。安全な故障注入と復旧条件を具体化し、対象・停止時間・影響について別の明示許可を得てから一度実施する。C1と親は`IN_PROGRESS`を維持する。
+
+## 受入範囲の決定（2026-09-29）
+
+運用者は、まれな障害の実Staging注入を受入条件とせず、コードの正常動作を十分に検証できれば受入完了としてよいと決定した。先の実機注入待ちの記述は、この決定で置き換える。起動／Health失敗時の検証済み直前Releaseへの復旧、復旧後Health／Schema確認、互換性不明時の停止、Migration失敗時の切替前停止と不明状態の記録は、実Deploy Scriptを用いた局所異常注入Testで確認した。`npm run test:deployment`は47件成功、失敗・skipなし、`npm run check:deployment`も成功した。PR #212を反映した実Stagingの通常Deploy Run #36522203009は成功し、Service active、Health 200、Migration前後up-to-date、適用0件、成功Auditを確認した。実Stagingでの故障注入・自動Rollbackは未実施であり、その実機結果を主張しない。
+
+attempt 7の実機注入計画Reportを回収後、運用者の受入範囲に沿ってattempt 8が既存Evidenceと全ACを照合し、製品変更なしで`completed`を報告した。Coordinatorも差分、局所Test結果、通常Deploy記録、未実施範囲を確認して`_collect`、`_accept`し、本Ticketを`DONE`にした。
+
 ## 対象
 
-- [ ] 起動失敗／Migration失敗を再現する
-- [ ] Rollback後Health Checkを行う
-- [ ] ApplicationとSchema整合を確認する
-- [ ] 原因と復旧結果をAuditへ残す
+- [x] 起動失敗／Migration失敗を局所異常注入で再現する
+- [x] Rollback後Health Checkを局所異常注入で確認する
+- [x] ApplicationとSchema整合を局所異常注入で確認する
+- [x] 原因と復旧結果をAuditへ残す
 
 ## 受け入れ条件
 
-- [ ] 直前Releaseへ手順どおり戻せる
-- [ ] 古いApplicationと新Schema不整合を残さない
-- [ ] 復旧結果を追跡できる
+- [x] 検証済み直前Releaseへ手順どおり戻せることを局所異常注入で確認する
+- [x] 古いApplicationと新Schema不整合を残さない
+- [x] 復旧結果を追跡できる
 
 ## 検証
 
-- [ ] Rollback回帰Test
+- [x] Rollback回帰Test
