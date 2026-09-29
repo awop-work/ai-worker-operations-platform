@@ -44,6 +44,8 @@ Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。�
 
 `AWOP-10-08`のLoad、Soak、再起動、Backup容量試験で2 GB構成が不合格の場合は、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GB構成でも不合格、または同一Instanceを安全に変更できない場合は、B-07を`OPEN`へ戻して再決定する。
 
+2026-09-29の運用判断で`AWOP-10-08`の実機容量試験を受け入れ条件から外したため、この条件の合否は同Ticketでは判定しない。B-07の構成・料金・不足判明時の対応は変更しない。
+
 ```text
 Internet
    │
@@ -156,6 +158,6 @@ RTOの具体値は復旧演習前に推測で固定しない。RTO測定は、�
 
 ### 18.6 Project公平な負荷境界とProduction判定
 
-Control ServerのRunnable Queue、高負荷Job Queue、同時実行数、予約する安全処理容量、拒否理由Code、再試行可能時刻、Project公平Schedulerの初期値は、Productionへ固定する前に実測で決定する。AWOP-10-08の2 GB構成Load／Soakと、必要な場合の4 GB再検証で、サービス全体とProject単位の上限、Heartbeat・Cancel・Lease失効・safe stop・Result／Report受領の遅延、拒否率、飢餓の有無、再起動後の回復を記録する。
+AWOP-10-08では、Control ServerのRunnable Queue、高負荷Job Queue、同時実行数、予約する安全処理容量、拒否理由Code、再試行可能時刻、Project公平Schedulerの契約を、合成Dataを使った自動Testと専用DatabaseのIntegration Testで検証する。運用担当の判断により、このTicketの実VPS Load／Soak、再起動、Memory圧迫、2 GB／4 GBの容量実測は受け入れ条件から外す。この変更は2 GB構成の容量合格や実環境での遅延・拒否率・回復を確認したことを意味しない。
 
-Production開始前にB-09を承認し、数値、計測条件、合否閾値、再試行方針、4 GBへの切替条件をDecision Evidenceへ反映する。未承認の推測値でProductionを開始しない。容量不足を理由に、Project分離、予約安全容量、Atomic拒否、Project公平性を省略しない。
+Production開始前にB-09を別途承認し、数値、判断根拠、再試行方針、4 GBへの切替条件をDecision Evidenceへ反映する。AWOP-10-08のコード検証だけからProduction値や2 GB構成の合否を推測して確定しない。容量不足を理由に、Project分離、予約安全容量、Atomic拒否、Project公平性を省略しない。
