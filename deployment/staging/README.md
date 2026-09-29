@@ -164,6 +164,10 @@ Control Plane初回Deploy前に以下を用意する。
 - `/etc/awop/secrets/runner-device-hmac.json`
 - `/etc/awop/secrets/confirmation-code-hmac.json`
 - `/etc/awop/secrets/backup-encryption-key.json`
+- `/etc/awop/secrets/github-oauth-client-id`
+- `/etc/awop/secrets/github-oauth-client-secret`
+
+`/etc/awop/secrets` は `awop-control-plane:awop-control-plane` / `0700`、各Secretは `awop-control-plane:awop-control-plane` / `0600` とする。Control PlaneのStaging envには `AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id` と `AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret` を設定する。
 
 Web初回Deploy前には`/etc/awop/web.env`を用意する。
 

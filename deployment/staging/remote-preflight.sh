@@ -271,7 +271,6 @@ stage_results+=("configuration:succeeded")
 record_release
 
 if [[ "$target" == "control-plane" ]]; then
-  current_stage="migration-preflight"
   if ! psql --version | grep -Eq '^psql \(PostgreSQL\) 16\.'; then
     echo "PostgreSQL client major 16 is required." >&2
     exit 1
@@ -284,6 +283,8 @@ if [[ "$target" == "control-plane" ]]; then
     "$secrets_directory/runner-device-hmac.json"
     "$secrets_directory/confirmation-code-hmac.json"
     "$secrets_directory/backup-encryption-key.json"
+    "$secrets_directory/github-oauth-client-id"
+    "$secrets_directory/github-oauth-client-secret"
   )
   for file in "${secret_files[@]}"; do
     if ! sudo -u awop-control-plane test -r "$file"; then
@@ -302,7 +303,10 @@ if [[ "$target" == "control-plane" ]]; then
   sudo -u awop-control-plane grep -Fxq 'APP_BASE_URL=https://stg.awop.app' "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_AUTH_HMAC_ENVIRONMENT=staging' "$env_file"
   sudo -u awop-control-plane grep -Fxq "CREDENTIALS_DIRECTORY=$secrets_directory" "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret' "$env_file"
 
+  current_stage="migration-preflight"
   migration_table_query="SELECT to_regclass(current_schema() || '._prisma_migrations') IS NOT NULL;"
   migration_rows_query="SELECT migration_name || '|' || checksum || '|' || CASE WHEN rolled_back_at IS NOT NULL THEN 'rolled-back' WHEN finished_at IS NOT NULL THEN 'applied' ELSE 'incomplete' END FROM \"_prisma_migrations\" WHERE migration_name IS NOT NULL ORDER BY migration_name, started_at;"
   if ! migration_table_exists="$(run_database_query "$migration_table_query" 2>/dev/null)"; then
