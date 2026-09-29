@@ -97,7 +97,15 @@ Control Plane、Prisma Migration、`awop-control-plane.service`には触れな�
 
 Webと`awop-web.service`には触れない。
 
-Migration、起動、Healthの失敗時にReset、Migration編集、自動Rollbackは行わない。
+Migration適用または適用後status確認が失敗した場合は状態を不明としてControl Plane Serviceを停止し、Reset、Migration編集、Application切替を行わない。起動またはHealth失敗時は、直前の成功Release記録が検証でき、Control Planeでは直前ReleaseのMigration statusが現Schemaとの互換を明示する場合だけApplication symlinkを戻す。復旧後にlocal／public HealthとControl Plane Schema statusを再確認し、結果をattempt Auditへ記録する。互換性または適用状態が不明ならApplication Rollbackを行わず、Serviceを停止して確認完了まで停止状態を維持する。DB Restoreおよび逆Migrationは自動実行しない。
+
+## Rollback, Health Check, and Audit validation
+
+既存のローカル異常注入Testで、Application起動／Health失敗時のRollbackと復旧後のHealth・Schema・Audit、およびMigration途中失敗時の停止継続を確認する。これは実Stagingでの失敗経路確認の代替ではない。
+
+C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy成功経路で配置とHealth・Schema確認を行う。Coordinatorが対象操作の別途許可を得るまでStagingへ接続・Deployしない。過去Releaseの手動切替やsource commitの往復は、新しいRollback処理を通らないためC1の検証Evidenceにしない。
+
+実Stagingで失敗経路を確認する場合は、事前に故障注入方法、想定停止時間、復旧条件と手順を別途確定する。新しいFault Hookを追加せず、共有Staging DBへMigration失敗を注入しない。各Deployのattempt recordからRelease識別子、stage、Rollback結果、Health／Schema結果、所要時間をAuditとして確認する。
 
 ## Release payload
 

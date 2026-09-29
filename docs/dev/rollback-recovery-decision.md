@@ -70,7 +70,21 @@ DB / Migration状態を安全に確認できる？
                                control-plane-recovery.mdへ移る
 ```
 
-## 3. 判断1: DB / Migration状態を確認できるか
+## 3. 非互換Migration前のBackup Gate
+
+現行のStaging DeployはControl Plane Migrationを`expand-compatible`と宣言したReleaseだけ受け付ける。非互換Migrationを含むReleaseはpreflight／Deployで停止し、Migration適用やApplication切替へ進めない。この拒否はFail Closedの境界であり、Backupが存在するだけで非互換Migrationを許可するものではない。
+
+将来、非互換Migrationを許可するDeploy経路を設ける場合は、Migration適用より前に次をすべて検証できるBackup世代が必要となる。未成立または判定不能ならDeployを停止する。
+
+- DB SnapshotとArtifact Payloadが同じ整合点の一世代に含まれる。
+- Backup Generationが`SUCCEEDED`で、Integrity／Verificationを通過し、Restore Candidateとして成立している。
+- DB Snapshot、Artifact Payload、Checksum、削除記録が揃い、Synthetic世代ではない。
+- Generation ID、対象Release、Migration名／Versionを安全なEvidenceに記録できる。
+- Backup失敗時も直近の成功世代を保持する。
+
+この条件は非互換Migrationの適用前Gateであり、障害発生後のRestore判断とは別である。Restoreを選ぶ場合は、入口判断を終えてから[Control Plane Backup復旧Runbook](./control-plane-recovery.md)へ進む。
+
+## 4. 判断1: DB / Migration状態を確認できるか
 
 次が確認できる場合だけ「確認可能」とする。
 
@@ -90,9 +104,10 @@ DB / Migration状態を安全に確認できる？
 
 この状態で `prisma migrate reset`、根拠のない `migrate resolve --applied` / `--rolled-back`、既存Migration SQLの書換えを行わない。
 
-## 4. 判断2: Application / Schema互換性
+## 5. 判断2: Application / Schema互換性
 
 Application Rollbackは「前Versionだから安全」という理由では実行しない。
+本Runbookが保証するRollback先は直前の検証済みRelease Candidateだけであり、任意Version間の無停止Downgradeは保証しない。
 
 直前の検証済みReleaseへRollbackできるのは、現在SchemaがそのReleaseと互換であることを確認できる場合だけとする。
 
@@ -105,7 +120,7 @@ Application Rollbackは「前Versionだから安全」という理由では実�
 
 現在Schemaと直前Releaseの互換性が不明、または非互換なら旧Applicationを起動しない。
 
-## 5. 判断3: Forward修正を選べる条件
+## 6. 判断3: Forward修正を選べる条件
 
 次をすべて満たす場合だけForward修正を選ぶ。
 
@@ -118,7 +133,7 @@ Application Rollbackは「前Versionだから安全」という理由では実�
 
 Forward修正の途中で状態が不明になった場合は停止継続へ戻る。
 
-## 6. 判断4: Backup Restoreを選ぶ条件
+## 7. 判断4: Backup Restoreを選ぶ条件
 
 Backup Restoreは、次をすべて満たす場合だけ選ぶ。
 
@@ -132,7 +147,7 @@ Restore Candidateがない、Integrity検証が失敗する、復元影響が判
 
 Backup Restoreを選んだら、本Runbookで個別操作を続けず [Control Plane Backup復旧Runbook](./control-plane-recovery.md) のStep 1から実行する。
 
-## 7. 各分岐の終了条件
+## 8. 各分岐の終了条件
 
 ### 停止継続
 
@@ -169,7 +184,7 @@ Rollback後も必要なRunner / Worktree / Remote照合が残る場合は、そ�
 
 [Control Plane Backup復旧Runbook](./control-plane-recovery.md) の再開Gateをすべて満たすまで完了扱いにしない。
 
-## 8. Evidence
+## 9. Evidence
 
 判断時に次を記録する。
 

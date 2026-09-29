@@ -1,6 +1,6 @@
 # AWOP-10-06: RollbackとMigration障害
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.5
@@ -42,7 +42,7 @@ Application更新またはMigration失敗時に、検証済みReleaseへ安全�
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-10-06-C0](./AWOP-10-06-C0-rollback-policy-backup.md) | 4 | AWOP-10-02 | TODO |
-| [AWOP-10-06-C1](./AWOP-10-06-C1-rollback-exercise-audit.md) | 4 | C0 | TODO |
+| [AWOP-10-06-C0](./AWOP-10-06-C0-rollback-policy-backup.md) | 4 | AWOP-10-02 | DONE |
+| [AWOP-10-06-C1](./AWOP-10-06-C1-rollback-exercise-audit.md) | 4 | C0 | IN_PROGRESS |
 
 合計8人日。C0→C1の順で進め、直前ReleaseへのRollbackだけを保証する。
