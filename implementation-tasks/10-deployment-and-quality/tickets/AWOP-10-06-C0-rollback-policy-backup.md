@@ -1,6 +1,6 @@
 # AWOP-10-06-C0: Rollback判断とMigration前Backup
 
-- 状態：TODO
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.5
@@ -63,20 +63,39 @@ DB Restoreが必要な場合は、既存`backup-restore.ts`のoperator-initiated
 
 非互換Migration後の状態不明、Backup不成立、SchemaとApplicationの互換性不明、Restore Integrity失敗のいずれかでは、新しい外部書込みとRelease成功確定を停止する。Data Model差異を隠す変換層や、旧Applicationを無条件に起動して見かけ上復旧させる処理は追加しない。
 
+## Coordinator開始確認（2026-09-29）
+
+依存のAWOP-10-02と既存Backup契約のAWOP-10-03は受入済み。現行の判断Runbookは4分岐と停止条件を記載済みだが、Rollback判断Unit Testと非互換Migration前Backup Gateの検証は未確認である。今回のWorkerは既存のDeploy／Backup／Restore境界を読み取り、判断Runbookと狭いUnit Testを整える。非互換Migrationを既存Deployが拒否している場合は、そのFail Closed動作と、将来許可する前に必要なBackup世代の確認条件を区別して示す。安全な実装にDeploy Script変更が必要なら対象Pathと理由をReportし、既存の別Ticket差分を変更しない。
+
+- 実行先Repository：`spec`
+- 読み取り参照：`deployment/staging/`、`docs/dev/control-plane-recovery.md`、`docs/dev/migration-recovery.md`、既存AWOP-10-03 Backup境界
+- 今回の対象外：実Staging／製品DB／外部Backupへの操作、Credential、Release切替、Migration適用、既存の未Commit Deploy Script差分
+
+既存の判断とBackup契約を前提に、停止継続・Application Rollback・Forward修正・Backup Restoreが一意になる正否両側の局所Testを行う。直前ReleaseとSchemaの互換性が不明な場合、Restore Candidate不成立の場合、非互換Migration前Backup未成立の場合はFail Closedを確認する。技術手順の妥当性を局所Testだけで実環境演習済みと扱わない。
+
+## Write Scope
+
+- `docs/dev/rollback-recovery-decision.md`
+- `scripts/deployment/`内の本Ticket用Test／判断Module
+
+## Coordinator回収（2026-09-29、attempt 1）
+
+Workerは判断Runbookの非互換Migration前Backup条件を明記し、4分岐とBackup Gateの判断Module／局所Testを追加して`completed`で報告した。Reportと3ファイルの差分を確認して`_collect`した。対象Testは5件成功したが、全体の`test:deployment`は既存Deploy差分に関わる3件が失敗した。現行Deployのpreflight・Release検査・remote deployは非互換Migrationをいずれも拒否し、Backupの有無だけで適用可能にはならない。今回の判断Moduleは運用判断の局所検証であり、現行Deploy入口へは接続されていない。C0の契約・局所Testを受け入れ、実Rollback演習・Audit・Health照合と全体回帰の残件はC1と親Ticketで確認する。
+
 ## 対象
 
-- [ ] Application／DB復旧判断を分ける
-- [ ] 停止継続／Application Rollback／Forward修正／Backup Restoreの入口判断を一意にする
-- [ ] 非互換Migration前Backupを要求する
-- [ ] 停止手順を定義する
+- [x] Application／DB復旧判断を分ける
+- [x] 停止継続／Application Rollback／Forward修正／Backup Restoreの入口判断を一意にする
+- [x] 非互換Migration前Backupを要求する
+- [x] 停止手順を定義する
 
 ## 受け入れ条件
 
-- [ ] 直前Release Candidateへ戻る前提を明示する
-- [ ] 任意Version無停止Downgradeを保証しない
-- [ ] Migration障害時にData Model差異を隠さない
-- [ ] DB／Migration状態またはSchema互換性が不明な場合に自動Rollback／Restoreへ進まない
+- [x] 直前Release Candidateへ戻る前提を明示する
+- [x] 任意Version無停止Downgradeを保証しない
+- [x] Migration障害時にData Model差異を隠さない
+- [x] DB／Migration状態またはSchema互換性が不明な場合に自動Rollback／Restoreへ進まない
 
 ## 検証
 
-- [ ] Rollback判断Unit Test
+- [x] Rollback判断Unit Test

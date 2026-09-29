@@ -178,6 +178,11 @@ pre_migration_status="not-checked"
 post_migration_status="not-checked"
 applied_migrations_json='{"status":"not-attempted","names":[]}'
 prior_service_stop_status="not-required"
+rollback_status="not-attempted"
+rollback_reason="not-required"
+rollback_health_status="not-checked"
+rollback_schema_status="not-checked"
+prior_schema_compatibility="unknown"
 stage_results=()
 while IFS= read -r stage_result; do
   [[ -n "$stage_result" ]] && stage_results+=("$stage_result")
@@ -198,6 +203,11 @@ record_release() {
     POST_MIGRATION_STATUS="$post_migration_status" \
     APPLIED_MIGRATIONS_JSON="$applied_migrations_json" \
     PRIOR_SERVICE_STOP_STATUS="$prior_service_stop_status" \
+    ROLLBACK_STATUS="$rollback_status" \
+    ROLLBACK_REASON="$rollback_reason" \
+    ROLLBACK_HEALTH_STATUS="$rollback_health_status" \
+    ROLLBACK_SCHEMA_STATUS="$rollback_schema_status" \
+    PRIOR_SCHEMA_COMPATIBILITY="$prior_schema_compatibility" \
     PREFLIGHT_MIGRATION_STATUS="$preflight_migration_status" \
     PENDING_MIGRATIONS_JSON="$pending_migrations_json" \
     MIGRATION_COMPATIBILITY="$migration_compatibility" \
@@ -252,7 +262,11 @@ const record = {
     ...(target === "control-plane"
       ? {
           previousReleaseId: process.env.PREVIOUS_RELEASE_ID || null,
-          priorAndTargetReleaseCompatible: null,
+          priorAndTargetReleaseCompatible: process.env.PRIOR_SCHEMA_COMPATIBILITY === "true"
+            ? true
+            : process.env.PRIOR_SCHEMA_COMPATIBILITY === "false"
+              ? false
+              : null,
           priorServiceStopStatus: process.env.PRIOR_SERVICE_STOP_STATUS,
           compatibilityWindow:
             "Prior/target compatibility remains unverified. With pending forward Migrations, the prior service stops first to prevent old writes receiving the new PENDING default before switch; the Migration initializes existing bindings as ACCEPTED.",
@@ -261,6 +275,12 @@ const record = {
             "after the old application and runners no longer write to the target schema and reads and writes have switched",
         }
       : {}),
+  },
+  rollback: {
+    status: process.env.ROLLBACK_STATUS,
+    reason: process.env.ROLLBACK_REASON,
+    healthStatus: process.env.ROLLBACK_HEALTH_STATUS,
+    schemaStatus: process.env.ROLLBACK_SCHEMA_STATUS,
   },
   stages,
   recordedAt: new Date().toISOString(),
@@ -293,13 +313,189 @@ record_stage() {
   record_release
 }
 
+stop_after_failed_recovery() {
+  if sudo systemctl stop "$service_name"; then
+    stage_results+=("application-stop:succeeded")
+  else
+    stage_results+=("application-stop:failed")
+    rollback_status="failed"
+    rollback_reason="recovery-stop-failed"
+  fi
+  record_stage "application-rollback" "$([[ "$rollback_status" == "failed" ]] && echo "failed" || echo "skipped")"
+}
+
+stop_for_unknown_migration_state() {
+  rollback_status="skipped"
+  rollback_reason="migration-state-unknown"
+  rollback_health_status="not-run"
+  rollback_schema_status="unknown"
+  stage_results+=("$current_stage:failed")
+  if sudo systemctl stop "$service_name"; then
+    record_stage "application-stop" "succeeded"
+  else
+    rollback_status="failed"
+    rollback_reason="migration-state-stop-failed"
+    record_stage "application-stop" "failed"
+  fi
+}
+
+rollback_after_application_failure() {
+  local failed_stage="$1"
+  stage_results+=("$failed_stage:failed")
+  rollback_status="skipped"
+  rollback_reason="previous-release-unverified"
+  rollback_health_status="not-run"
+  rollback_schema_status="$([[ "$target" == "control-plane" ]] && echo "not-confirmed" || echo "not-applicable")"
+
+  local prior_record
+  prior_record="$(host_path "/var/lib/awop/deployments/$previous_release_id.json")"
+  local prior_release_root
+  prior_release_root="$(host_path "/opt/awop/releases/$previous_release_id")"
+  local migration_compatibility_verified="false"
+  if [[ "$target" == "control-plane" ]]; then
+    rollback_reason="schema-compatibility-unverified"
+    if [[ "$pre_migration_status" == "up-to-date" && "$pending_migrations_json" == "[]" ]]; then
+      migration_compatibility_verified="true"
+    fi
+  fi
+
+  if [[ -z "$previous_release_id" || ! "$previous_release_id" =~ ^${target}-[0-9a-f]{12}-[0-9a-f]{16}$ ||
+    "$current_release" != "$prior_release_root" || ! -d "$prior_release_root" || -L "$prior_release_root" ]]; then
+    rollback_reason="previous-release-unverified"
+    stop_after_failed_recovery
+    return 0
+  fi
+  if [[ "$target" == "control-plane" && "$migration_compatibility_verified" != "true" ]]; then
+    rollback_reason="schema-compatibility-unverified"
+    stop_after_failed_recovery
+    return 0
+  fi
+  if ! node --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
+import { readFileSync } from "node:fs";
+const [recordPath, releaseId, target, migrationCompatible] = process.argv.slice(2);
+try {
+  const record = JSON.parse(readFileSync(recordPath, "utf8"));
+  const commit = record.application?.commit;
+  const artifactDigest = record.artifactDigest;
+  const sourceReleaseId = `${target}-${commit?.slice(0, 12)}`;
+  const migration = record.migration;
+  const valid = record.environment === "staging" && record.status === "succeeded" &&
+    record.currentStage === "release-success" && record.releaseId === releaseId &&
+    record.target === target && typeof commit === "string" && /^[0-9a-f]{40}$/u.test(commit) &&
+    typeof artifactDigest === "string" && /^[0-9a-f]{64}$/u.test(artifactDigest) &&
+    record.sourceReleaseId === sourceReleaseId &&
+    releaseId === `${sourceReleaseId}-${artifactDigest.slice(0, 16)}` &&
+    record.stages?.["release-success"] === "succeeded" &&
+    (target !== "control-plane" || (migrationCompatible === "true" &&
+      migration?.postMigrationStatus === "up-to-date" &&
+      ["none", "applied"].includes(migration?.appliedMigrations?.status) &&
+      Array.isArray(migration?.appliedMigrations?.names)));
+  process.exit(valid ? 0 : 1);
+} catch {
+  process.exit(1);
+}
+NODE
+  then
+    rollback_reason="previous-release-unverified"
+    stop_after_failed_recovery
+    return 0
+  fi
+
+  if [[ "$target" == "control-plane" ]]; then
+    rollback_reason="schema-compatibility-unverified"
+    local prior_schema_status_output
+    if ! prior_schema_status_output="$(sudo -u awop-control-plane sh -c '
+      set -eu
+      export DATABASE_URL="$(cat "$1")"
+      exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
+    ' sh "$database_url_file" "$prior_release_root" 2>&1)"; then
+      stop_after_failed_recovery
+      return 0
+    fi
+    if grep -Eqi 'not yet been applied:' <<< "$prior_schema_status_output"; then
+      prior_schema_compatibility="false"
+      stop_after_failed_recovery
+      return 0
+    fi
+    if grep -Eqi 'failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$prior_schema_status_output" ||
+        ! grep -Eqi 'database schema is up to date' <<< "$prior_schema_status_output"; then
+      stop_after_failed_recovery
+      return 0
+    fi
+    rollback_schema_status="confirmed"
+    prior_schema_compatibility="true"
+  fi
+
+  rollback_status="failed"
+  rollback_reason="recovery-check-failed"
+  rollback_health_status="not-run"
+  if [[ "$target" == "control-plane" ]]; then rollback_schema_status="not-checked"; fi
+  local rollback_link="${link_path}.rollback"
+  if ! sudo rm -f "$rollback_link" || ! sudo ln -s "$prior_release_root" "$rollback_link" ||
+      ! sudo mv -Tf "$rollback_link" "$link_path"; then
+    rollback_reason="application-switch-failed"
+    stop_after_failed_recovery
+    return 0
+  fi
+  if ! sudo systemctl restart "$service_name"; then
+    rollback_reason="application-start-failed"
+    stop_after_failed_recovery
+    return 0
+  fi
+  if ! curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
+      "$local_health" >/dev/null; then
+    rollback_reason="recovery-health-failed"
+    rollback_health_status="failed"
+    stop_after_failed_recovery
+    return 0
+  fi
+  rollback_health_status="passed"
+  if [[ "$target" == "control-plane" ]]; then
+    local rollback_status_output
+    if ! rollback_status_output="$(sudo -u awop-control-plane sh -c '
+      set -eu
+      export DATABASE_URL="$(cat "$1")"
+      exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
+    ' sh "$database_url_file" "$prior_release_root" 2>&1)" ||
+        grep -Eqi 'not yet been applied:|failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$rollback_status_output"; then
+      rollback_reason="recovery-schema-check-failed"
+      rollback_schema_status="failed"
+      stop_after_failed_recovery
+      return 0
+    fi
+    rollback_schema_status="passed"
+  else
+    rollback_schema_status="not-applicable"
+  fi
+  if ! curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
+      --resolve stg.awop.app:443:127.0.0.1 "$public_health" >/dev/null; then
+    rollback_reason="recovery-health-failed"
+    rollback_health_status="failed"
+    stop_after_failed_recovery
+    return 0
+  fi
+  rollback_status="succeeded"
+  rollback_reason="prior-release-restored"
+  record_stage "application-rollback" "succeeded"
+}
+
 finish_record() {
   local exit_status=$?
   trap - EXIT
   if [[ "$exit_status" -ne 0 || "$deployment_status" != "succeeded" ]]; then
     deployment_status="failed"
     if [[ "$exit_status" -eq 0 ]]; then exit_status=1; fi
-    stage_results+=("$current_stage:failed")
+    local stage_result
+    local failed_stage_recorded="false"
+    for stage_result in "${stage_results[@]}"; do
+      if [[ "$stage_result" == "$current_stage:failed" ]]; then
+        failed_stage_recorded="true"
+        break
+      fi
+    done
+    if [[ "$failed_stage_recorded" != "true" ]]; then
+      stage_results+=("$current_stage:failed")
+    fi
     if ! record_release >/dev/null 2>&1; then
       echo "Failed to update the staging release record." >&2
     elif ! publish_release_record >/dev/null 2>&1; then
@@ -531,6 +727,7 @@ if [[ "$target" == "control-plane" ]]; then
     exec /usr/local/bin/npm run db:migrate
   ' sh "$database_url_file" "$release_root" >/dev/null 2>&1; then
     echo "Control Plane forward Migration failed; deployment stopped." >&2
+    stop_for_unknown_migration_state
     exit 1
   fi
   record_stage "migration-apply" "succeeded"
@@ -550,14 +747,19 @@ sudo mv -Tf "$temporary_link" "$link_path"
 record_stage "application-switch" "succeeded"
 
 current_stage="application-start"
-sudo systemctl enable "$service_name" >/dev/null
-sudo systemctl restart "$service_name"
+if ! sudo systemctl enable "$service_name" >/dev/null || ! sudo systemctl restart "$service_name"; then
+  rollback_after_application_failure "application-start"
+  exit 1
+fi
 record_stage "application-start" "succeeded"
 
 current_stage="local-health"
-curl --fail --silent --show-error \
+if ! curl --fail --silent --show-error \
   --retry 15 --retry-all-errors --retry-delay 2 \
-  "$local_health" >/dev/null
+  "$local_health" >/dev/null; then
+  rollback_after_application_failure "local-health"
+  exit 1
+fi
 record_stage "local-health" "succeeded"
 
 if [[ "$target" == "control-plane" ]]; then
@@ -570,11 +772,13 @@ if [[ "$target" == "control-plane" ]]; then
   ' sh "$database_url_file" "$release_root" 2>&1)"; then
     post_migration_status="failed"
     echo "Control Plane migration status did not pass after deployment." >&2
+    stop_for_unknown_migration_state
     exit 1
   fi
   if grep -Eqi 'not yet been applied:|failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$post_status_output"; then
     post_migration_status="failed"
     echo "Control Plane migration status did not pass after deployment." >&2
+    stop_for_unknown_migration_state
     exit 1
   fi
   applied_migrations_json="$(node --input-type=module - "$pending_migrations_json" <<'NODE'
@@ -591,10 +795,13 @@ NODE
 fi
 
 current_stage="public-health"
-curl --fail --silent --show-error \
+if ! curl --fail --silent --show-error \
   --retry 15 --retry-all-errors --retry-delay 2 \
   --resolve stg.awop.app:443:127.0.0.1 \
-  "$public_health" >/dev/null
+  "$public_health" >/dev/null; then
+  rollback_after_application_failure "public-health"
+  exit 1
+fi
 record_stage "public-health" "succeeded"
 
 deployment_status="succeeded"

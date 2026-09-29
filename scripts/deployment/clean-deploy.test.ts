@@ -136,6 +136,15 @@ if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "node" ]]; then
   shift 2
   exec "$@"
 fi
+if [[ "$1" == "systemctl" && "$2" == "restart" ]]; then
+  count_file="$DEPLOY_TEST_ROOT/restart-count"
+  count=0
+  [[ ! -f "$count_file" ]] || count="$(cat "$count_file")"
+  count=$((count + 1))
+  printf '%s' "$count" > "$count_file"
+  if [[ "$DEPLOY_TEST_RESTART_FAIL" == "true" && "$count" -eq 1 ]]; then exit 1; fi
+  exit 0
+fi
 if [[ "$1" == "systemctl" && "$2" == "stop" ]]; then
   [[ "$DEPLOY_TEST_SERVICE_STOP_FAIL" != "true" ]]
   exit
@@ -148,8 +157,10 @@ if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "sh" && "$4" == "-
     [[ ! -f "$status_count_file" ]] || status_count="$(cat "$status_count_file")"
     status_count=$((status_count + 1))
     printf '%s' "$status_count" > "$status_count_file"
-    if [[ "$status_count" -eq 1 ]]; then
+    if [[ "$status_count" -eq 1 && "$DEPLOY_TEST_EXPECT_NO_PENDING_MIGRATIONS" != "true" ]]; then
       printf 'The following migration(s) have not yet been applied:\\n  %s\\n' "$DEPLOY_TEST_PENDING_MIGRATION"
+    elif [[ "$status_count" -eq 2 && "$DEPLOY_TEST_PREVIOUS_SCHEMA_INCOMPATIBLE" == "true" ]]; then
+      printf 'The following migration(s) have not yet been applied:\\n  legacy_migration\\n'
     elif [[ "$DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL" == "true" ]]; then
       exit 1
     else
@@ -193,6 +204,20 @@ fi
 if [[ "$1" == "tar" ]]; then
   shift
   exec tar "$@"
+fi
+if [[ "$1" == "rm" || "$1" == "ln" || "$1" == "mv" ]]; then
+  command="$1"
+  shift
+  if [[ "$command" == "mv" && "$1" == "-Tf" ]]; then
+    shift
+    source="$1"
+    destination="$2"
+    /bin/rm -f "$destination"
+    /bin/mv -f "$source" "$destination"
+    exit
+  fi
+  "/bin/$command" "$@"
+  exit
 fi
 previous=""
 last=""
@@ -241,7 +266,13 @@ executable(
   "curl",
   `#!/usr/bin/env bash
 printf 'curl %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
-if [[ "$DEPLOY_TEST_HEALTH_FAIL" == "true" ]]; then exit 22; fi
+count_file="$DEPLOY_TEST_ROOT/curl-count"
+count=0
+[[ ! -f "$count_file" ]] || count="$(cat "$count_file")"
+count=$((count + 1))
+printf '%s' "$count" > "$count_file"
+if [[ "$DEPLOY_TEST_HEALTH_FAIL" == "true" && "$count" -eq 1 ]]; then exit 22; fi
+if [[ "$DEPLOY_TEST_ROLLBACK_HEALTH_FAIL" == "true" && "$count" -eq 2 ]]; then exit 22; fi
 `,
 );
 executable(
@@ -251,7 +282,7 @@ last=""
 for value in "$@"; do last="$value"; done
 if [[ "$last" == */opt/awop/web || "$last" == */opt/awop/control-plane ]]; then
   [[ -z "$DEPLOY_TEST_PREVIOUS_RELEASE" ]] && exit 1
-  printf '%s\\n' "$DEPLOY_TEST_PREVIOUS_RELEASE"
+  printf '%s\\n' "$DEPLOY_TEST_ROOT$DEPLOY_TEST_PREVIOUS_RELEASE"
   exit 0
 fi
 exec /usr/bin/readlink "$@"
@@ -431,7 +462,7 @@ function preflightRecordName(
   return `${artifact.sourceReleaseId}.attempt-${artifact.workflowRunId}-${artifact.workflowRunAttempt}.json`;
 }
 
-function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
+function seedSuccessfulPreflight(artifact: DeploymentArtifact, pendingMigrations?: string[]): void {
   const recordPath = join(hostRoot, "var/lib/awop/deployments", preflightRecordName(artifact));
   if (existsSync(recordPath)) return;
   const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
@@ -441,9 +472,9 @@ function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
     workflowRunId?: string;
     workflowRunAttempt?: string;
   };
-  const pendingMigrations = release.target === "control-plane"
+  const migrations = pendingMigrations ?? (release.target === "control-plane"
     ? ["20260928000000_fixture_forward"]
-    : [];
+    : []);
   mkdirSync(join(hostRoot, "var/lib/awop/deployments"), { recursive: true });
   writeFileSync(
     recordPath,
@@ -466,9 +497,11 @@ function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
             evidence: [],
           },
         },
-        preMigrationStatus: release.target === "control-plane" ? "pending-forward-migrations" : "not-applicable",
+        preMigrationStatus: release.target === "control-plane"
+          ? (migrations.length === 0 ? "up-to-date" : "pending-forward-migrations")
+          : "not-applicable",
         postMigrationStatus: "not-checked",
-        pendingMigrations,
+        pendingMigrations: migrations,
         appliedMigrations: { status: "unknown", names: [] },
         ...(release.target === "control-plane" ? { priorAndTargetReleaseCompatible: null } : {}),
       },
@@ -479,6 +512,37 @@ function seedSuccessfulPreflight(artifact: DeploymentArtifact): void {
         "migration-preflight": release.target === "control-plane" ? "succeeded" : "not-applicable",
       },
       recordedAt: new Date().toISOString(),
+    }, null, 2)}\n`,
+  );
+}
+
+function seedVerifiedPreviousRelease(target: "web" | "control-plane", releaseId: string): void {
+  const releaseDirectory = join(hostRoot, "opt/awop/releases", releaseId);
+  const recordDirectory = join(hostRoot, "var/lib/awop/deployments");
+  const identity = /^(?:web|control-plane)-([a-f0-9]{12})-([a-f0-9]{16})$/u.exec(releaseId);
+  assert.ok(identity, `invalid fixture release id: ${releaseId}`);
+  const [, commitPrefix, digestPrefix] = identity;
+  const commit = `${commitPrefix}${"a".repeat(28)}`;
+  const artifactDigest = `${digestPrefix}${"b".repeat(48)}`;
+  const sourceReleaseId = `${target}-${commitPrefix}`;
+  mkdirSync(releaseDirectory, { recursive: true });
+  mkdirSync(recordDirectory, { recursive: true });
+  writeFileSync(
+    join(recordDirectory, `${releaseId}.json`),
+    `${JSON.stringify({
+      schemaVersion: 1,
+      environment: "staging",
+      status: "succeeded",
+      currentStage: "release-success",
+      releaseId,
+      sourceReleaseId,
+      artifactDigest,
+      target,
+      application: { commit },
+      stages: { "release-success": "succeeded" },
+      migration: target === "control-plane"
+        ? { postMigrationStatus: "up-to-date", appliedMigrations: { status: "none", names: [] } }
+        : { postMigrationStatus: "not-applicable" },
     }, null, 2)}\n`,
   );
 }
@@ -560,6 +624,10 @@ function runDeploy(
     missingPath?: string;
     previousRelease?: string;
     healthFails?: boolean;
+    restartFails?: boolean;
+    rollbackHealthFails?: boolean;
+    pendingMigrations?: string[];
+    previousSchemaIncompatible?: boolean;
     migrationApplyFails?: boolean;
     serviceStopFails?: boolean;
     seedPreflight?: boolean;
@@ -567,7 +635,7 @@ function runDeploy(
     recordParentInaccessible?: boolean;
   } = {},
 ) {
-  if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact);
+  if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact, options.pendingMigrations);
   if (options.recordParentInaccessible) {
     const recordName = preflightRecordName(artifact);
     const recordPath = join(hostRoot, "var/lib/awop/deployments", recordName);
@@ -576,6 +644,8 @@ function runDeploy(
     chmodSync(inaccessibleRecordParent, 0);
   }
   rmSync(join(hostRoot, "migration-status-count"), { force: true });
+  rmSync(join(hostRoot, "curl-count"), { force: true });
+  rmSync(join(hostRoot, "restart-count"), { force: true });
   writeFileSync(callsFile, "");
   const result = spawnSync(
     "bash",
@@ -591,6 +661,10 @@ function runDeploy(
         DEPLOY_TEST_MISSING_PATH: options.missingPath ?? "",
         DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
         DEPLOY_TEST_HEALTH_FAIL: String(options.healthFails ?? false),
+        DEPLOY_TEST_RESTART_FAIL: String(options.restartFails ?? false),
+        DEPLOY_TEST_ROLLBACK_HEALTH_FAIL: String(options.rollbackHealthFails ?? false),
+        DEPLOY_TEST_PREVIOUS_SCHEMA_INCOMPATIBLE: String(options.previousSchemaIncompatible ?? false),
+        DEPLOY_TEST_EXPECT_NO_PENDING_MIGRATIONS: String(options.pendingMigrations?.length === 0),
         DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL: String(options.postMigrationStatusFails ?? false),
         DEPLOY_TEST_RECORDS: recordsDirectory,
         DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE: String(options.recordParentInaccessible ?? false),
@@ -847,6 +921,92 @@ test("a Health failure records failure without recording release success", () =>
   assert.equal(stages?.["local-health"], "failed");
   assert.equal(stages?.["release-success"], undefined);
   assert.equal((result.calls.match(/^curl /gm) ?? []).length, 1);
+  assert.match(result.calls, /sudo systemctl stop awop-web\.service/);
+  assert.equal((result.attemptRecord?.rollback as Record<string, unknown>)?.status, "skipped");
+});
+
+test("a Health failure restores only a recorded prior Web release and audits the recovery checks", () => {
+  const artifact = createArtifact("5757575757575757575757575757575757575757");
+  const previousRelease = "/opt/awop/releases/web-444444444444-abcdef0123456789";
+  seedVerifiedPreviousRelease("web", "web-444444444444-abcdef0123456789");
+  const result = runDeploy(artifact, { healthFails: true, previousRelease });
+  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(readlinkSync(join(hostRoot, "opt/awop/web")), join(hostRoot, previousRelease));
+  assert.equal(rollback?.status, "succeeded");
+  assert.equal(rollback?.healthStatus, "passed");
+  assert.equal(rollback?.schemaStatus, "not-applicable");
+  assert.equal((result.attemptRecord?.stages as Record<string, string>)?.["application-rollback"], "succeeded");
+  assert.equal((result.calls.match(/^curl /gm) ?? []).length, 3);
+});
+
+test("an application start failure restores a verified prior release", () => {
+  const artifact = createArtifact("5657575757575757575757575757575757575757");
+  const previousRelease = "/opt/awop/releases/web-444444444444-abcdef0123456789";
+  seedVerifiedPreviousRelease("web", "web-444444444444-abcdef0123456789");
+  const result = runDeploy(artifact, { restartFails: true, previousRelease });
+  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(readlinkSync(join(hostRoot, "opt/awop/web")), join(hostRoot, previousRelease));
+  assert.equal(result.attemptRecord?.currentStage, "application-start");
+  assert.equal(rollback?.status, "succeeded");
+  assert.equal(rollback?.healthStatus, "passed");
+});
+
+test("Control Plane Health failure rolls back only after current Schema compatibility is verified", () => {
+  const artifact = createArtifact("5858585858585858585858585858585858585858", "control-plane");
+  const previousRelease = "/opt/awop/releases/control-plane-444444444444-abcdef0123456789";
+  seedVerifiedPreviousRelease("control-plane", "control-plane-444444444444-abcdef0123456789");
+  const result = runDeploy(artifact, { healthFails: true, previousRelease, pendingMigrations: [] });
+  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(readlinkSync(join(hostRoot, "opt/awop/control-plane")), join(hostRoot, previousRelease));
+  assert.equal(rollback?.status, "succeeded");
+  assert.equal(rollback?.healthStatus, "passed");
+  assert.equal(rollback?.schemaStatus, "passed");
+  assert.equal((result.attemptRecord?.stages as Record<string, string>)?.["application-rollback"], "succeeded");
+  assert.doesNotMatch(result.calls, /migrate reset|migrate resolve/i);
+});
+
+test("Control Plane Health failure with pending migrations keeps the Service stopped", () => {
+  const artifact = createArtifact("5959595959595959595959595959595959595959", "control-plane");
+  const previousRelease = "/opt/awop/releases/control-plane-444444444444-abcdef0123456789";
+  seedVerifiedPreviousRelease("control-plane", "control-plane-444444444444-abcdef0123456789");
+  const result = runDeploy(artifact, { healthFails: true, previousRelease });
+  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(readlinkSync(join(hostRoot, "opt/awop/control-plane")), join(hostRoot, "opt/awop/releases", artifact.releaseId));
+  assert.equal(rollback?.status, "skipped");
+  assert.equal(rollback?.reason, "schema-compatibility-unverified");
+  assert.equal(rollback?.schemaStatus, "not-confirmed");
+  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/);
+  assert.doesNotMatch(result.calls, /sudo mv -Tf .*control-plane\.rollback/);
+  assert.doesNotMatch(result.calls, /migrate reset|migrate resolve/i);
+});
+
+test("an unverifiable prior Control Plane Schema blocks automatic Rollback", () => {
+  const artifact = createArtifact("5958585858585858585858585858585858585858", "control-plane");
+  const previousRelease = "/opt/awop/releases/control-plane-444444444444-abcdef0123456789";
+  seedVerifiedPreviousRelease("control-plane", "control-plane-444444444444-abcdef0123456789");
+  const result = runDeploy(artifact, {
+    healthFails: true,
+    previousRelease,
+    pendingMigrations: [],
+    previousSchemaIncompatible: true,
+  });
+  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
+
+  assert.notEqual(result.status, 0);
+  assert.equal(readlinkSync(join(hostRoot, "opt/awop/control-plane")), join(hostRoot, "opt/awop/releases", artifact.releaseId));
+  assert.equal(rollback?.status, "skipped");
+  assert.equal(rollback?.reason, "schema-compatibility-unverified");
+  assert.equal(rollback?.schemaStatus, "not-confirmed");
+  assert.equal((result.attemptRecord?.migration as Record<string, unknown>)?.priorAndTargetReleaseCompatible, false);
+  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/);
 });
 
 test("Control Plane applies a forward Migration and rechecks status after switching", () => {
@@ -982,7 +1142,8 @@ test("a failed post-Migration check records verified partial deployment state", 
   assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
   assert.deepEqual(migration?.appliedMigrations, { status: "unknown", names: [] });
   assert.equal(stages?.["migration-apply"], "succeeded");
-  assert.doesNotMatch(result.calls, /sudo systemctl stop awop-control-plane\.service/u);
+  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/u);
+  assert.equal((result.attemptRecord?.rollback as Record<string, unknown>)?.reason, "migration-state-unknown");
   assert.equal(migration?.priorServiceStopStatus, "not-required");
   assert.equal(stages?.["migration-recheck"], "failed");
   assert.equal(stages?.["release-success"], undefined);
