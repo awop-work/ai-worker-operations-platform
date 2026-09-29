@@ -27,10 +27,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: awop-staging-deploy
-  cancel-in-progress: false
-
 jobs:
   validate:
     runs-on: self-hosted
@@ -138,9 +134,12 @@ jobs:
     needs: plan
     runs-on: self-hosted
     environment: staging
+    concurrency:
+      group: awop-staging-deploy-${{ matrix.target }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         target: ${{ fromJSON(needs.plan.outputs.targets) }}
     steps:

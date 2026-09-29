@@ -9,7 +9,7 @@ Stagingは次の2 branchだけをSource of Truthとする。
 - `awop-work/awop-web:develop`
 - `awop-work/awop-control-plane:develop`
 
-各Application RepositoryでPRが`develop`へmergeされると、そのRepositoryのWorkflowが中央の`Deploy Staging` Workflowをdispatchする。中央Workflowは通知元RepositoryだけをBuild・Deployし、もう一方のApplicationは再Build・再起動しない。
+各Application RepositoryでPRが`develop`へmergeされると、そのRepositoryのWorkflowが中央の`Deploy Staging` Workflowをdispatchする。中央Workflowは通知元RepositoryだけをBuild・Deployし、もう一方のApplicationは再Build・再起動しない。WebとControl Planeのdispatchが重なった場合はcomponent単位で並列実行し、同一componentのDeployだけを直列化する。
 
 - `awop-web:develop` merge → WebだけDeploy
 - `awop-control-plane:develop` merge → Control PlaneだけDeploy
@@ -20,7 +20,7 @@ Trigger元Repositoryはmergeされたexact SHAを使い、そのfull SHAをRelea
 
 GitHub CLIを認証済みにして中央Repositoryから実行する。
 
-対象を省略した場合はWebとControl Planeをcomponent単位で順にDeployする。
+対象を省略した場合はWebとControl Planeをcomponent単位で並列Deployする。
 
 ```sh
 npm run check:deployment
@@ -59,7 +59,7 @@ npm run deploy:staging -- web
 npm run deploy:staging -- control-plane
 ```
 
-対象指定なしの手動Deployでも、WebとControl Planeを同一Releaseとしてまとめて切り替えることはせず、それぞれ独立したartifact、symlink切替、service restart、Health Checkとして処理する。
+対象指定なしの手動Deployでも、WebとControl Planeを同一Releaseとしてまとめて切り替えることはせず、それぞれ独立したartifact、symlink切替、service restart、Health Checkとして並列処理する。同じtargetのDeploy同士はtarget単位のconcurrency groupで直列化し、WebとControl Planeだけを相互に並列実行する。
 
 ## 自動Deploy
 
