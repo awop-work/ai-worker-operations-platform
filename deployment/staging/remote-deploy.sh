@@ -540,6 +540,8 @@ if [[ "$target" == "control-plane" ]]; then
     "$secrets_directory/runner-device-hmac.json"
     "$secrets_directory/confirmation-code-hmac.json"
     "$secrets_directory/backup-encryption-key.json"
+    "$secrets_directory/github-oauth-client-id"
+    "$secrets_directory/github-oauth-client-secret"
   )
   for file in "${secret_files[@]}"; do
     if ! sudo -u awop-control-plane test -r "$file"; then
@@ -560,6 +562,8 @@ if [[ "$target" == "control-plane" ]]; then
   sudo -u awop-control-plane grep -Fxq 'APP_BASE_URL=https://stg.awop.app' "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_AUTH_HMAC_ENVIRONMENT=staging' "$env_file"
   sudo -u awop-control-plane grep -Fxq "CREDENTIALS_DIRECTORY=$secrets_directory" "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret' "$env_file"
 
 fi
 

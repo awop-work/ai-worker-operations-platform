@@ -554,6 +554,7 @@ function runPreflight(
     migrationTableExists?: boolean;
     migrationRows?: string;
     previousRelease?: string;
+    missingPath?: string;
   } = {},
 ) {
   const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
@@ -591,7 +592,7 @@ function runPreflight(
         PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
         DEPLOY_TEST_CALLS: callsFile,
         DEPLOY_TEST_CONFIG_PRESENT: String(options.configPresent ?? true),
-        DEPLOY_TEST_MISSING_PATH: "",
+        DEPLOY_TEST_MISSING_PATH: options.missingPath ?? "",
         DEPLOY_TEST_MIGRATION_TABLE_EXISTS: String(options.migrationTableExists ?? false),
         DEPLOY_TEST_MIGRATION_ROWS: options.migrationRows ?? "",
        DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
@@ -1178,6 +1179,19 @@ test("same-release retries preserve successful provenance and reject stale prefl
   assert.match(staleDeploy.output, /matching successful Staging preflight record/);
   assert.doesNotMatch(staleDeploy.calls, /sudo ln -s|sudo systemctl restart|^curl /m);
   assert.equal(readFileSync(stableRecordPath, "utf8"), successfulRecord);
+});
+
+test("preflight rejects unreadable GitHub OAuth credentials before Build", () => {
+  const artifact = createArtifact("abababababababababababababababababababab", "control-plane");
+  const result = runPreflight(artifact, {
+    missingPath: "/etc/awop/secrets/github-oauth-client-id",
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /Missing or unreadable Staging secret/);
+  assert.doesNotMatch(result.calls, /psql .*_prisma_migrations|sudo ln -s|sudo systemctl restart|^curl /m);
+  assert.equal(result.record?.status, "failed");
+  assert.equal(result.record?.currentStage, "configuration");
 });
 
 test("preflight configuration failure prevents Build and public switching", () => {
