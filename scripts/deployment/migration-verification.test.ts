@@ -182,6 +182,19 @@ test("the staging Build workflow only compiles the Control Plane production runt
   );
 });
 
+test("Control Plane staging gates include GitHub OAuth credentials", () => {
+  for (const path of [
+    "deployment/staging/remote-preflight.sh",
+    "deployment/staging/remote-deploy.sh",
+  ]) {
+    const script = readFileSync(join(process.cwd(), path), "utf8");
+    assert.match(script, /github-oauth-client-id/u);
+    assert.match(script, /github-oauth-client-secret/u);
+    assert.match(script, /AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id/u);
+    assert.match(script, /AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret/u);
+  }
+});
+
 test("the staging workflow separates source identity from artifact identity", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
 
