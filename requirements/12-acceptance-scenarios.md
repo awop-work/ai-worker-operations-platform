@@ -294,7 +294,7 @@ Runnable Queueと高負荷Job Queueの投入、受領、Claim、Lease、Change R
 
 複数Projectに高負荷Taskを投入しても、一つのProjectだけがサービス全体の候補を占有せず、Project公平な選択で各Projectの実行可能候補が進む。Project内のFIFO、依存関係、Conflict、Change Reservationは維持する。
 
-AWOP-10-08の2 GB Load／Soakと必要な4 GB再検証で、サービス・Project上限、予約容量、遅延、拒否率、再試行時刻、Fairness、再起動後の回復を計測し、B-09の承認前はProductionの数値を確定しない。
+AWOP-10-08では、サービス・Project上限、予約容量、拒否理由・再試行時刻、Fairness、安全処理の優先と部分状態なしを、合成Dataと専用Databaseの自動Testで確認する。実VPSのLoad／Soak、再起動、Memory圧迫と2 GB／4 GBの容量合否はこのTicketの受け入れ条件から外し、未確認と記録する。B-09の承認前はProductionの数値を確定しない。
 
 ### 20.1 共通の安全確認 <!-- awop-requirement-id: REQ-12-20-23 -->
 

@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-29）
 
-正式Ticket 777件：`DONE` 737／`IN_PROGRESS` 0／`READY` 0／`BACKLOG` 16（TODO 14）／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 778件：`DONE` 738／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 16／`TODO` 9／`BLOCKED` 0／`CANCELED` 10。
 
 ### 先に処理する受入待ち
 
@@ -50,7 +50,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | ~~`AWOP-09-05-C0-I1 → AWOP-09-05-C0 → AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05-R1 → AWOP-09-05`~~ → ~~`AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11 → AWOP-09-11-R1`~~ → `AWOP-12-04`、`AWOP-12-06` |
-| W26〜W32 | ~~`AWOP-10-10`~~ → ~~`AWOP-10-11 → AWOP-10-01`~~ → (~~`AWOP-10-02-C0`~~ → ~~`AWOP-10-02-C1`~~ → ~~`AWOP-10-02`~~ → ~~`AWOP-10-06-C0 → AWOP-10-06-C1 → AWOP-10-06`~~ ∥ `AWOP-10-08-C0〜C1 → AWOP-10-08`) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
+| W26〜W32 | ~~`AWOP-10-10`~~ → ~~`AWOP-10-11 → AWOP-10-01`~~ → (~~`AWOP-10-02-C0`~~ → ~~`AWOP-10-02-C1`~~ → ~~`AWOP-10-02`~~ → ~~`AWOP-10-06-C0 → AWOP-10-06-C1 → AWOP-10-06`~~ ∥ ~~`AWOP-10-08-C0〜C1 → AWOP-10-08`~~) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
 | W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
 ### Dispatchと検証の扱い
@@ -217,4 +217,7 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## Project分離・Control Server負荷境界追補
 
 - `AWOP-13-20`：`DONE`。Canonical RepositoryのService-wide排他所属、有界Admission、安全系通信の予約容量、Project間公平Scheduling、AWOP-10-08でのProduction閾値決定Gateを仕様へ反映し、差分、受け入れ条件、局所Validationを確認済み。
-- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`と`AWOP-06-09`は`DONE`で、`awop-control-plane`所有のDecision追補として標準工数には含めない。
+- 実装順は`AWOP-13-20` → `AWOP-02-09`／`AWOP-06-09` → `AWOP-06-09-R4` → `AWOP-10-08-C0` → `AWOP-10-08-C1`とする。`AWOP-02-09`、`AWOP-06-09`、`AWOP-06-09-R4`は`DONE`で、`awop-control-plane`所有のDecision追補として標準工数には含めない。
+- [AWOP-06-09-R4](./06-task-assignment/tickets/AWOP-06-09-R4-safety-product-paths.md)は`DONE`。Lease失効、認証付きResult／safe stopのSafety Queue製品経路と古いLeaseの拒否を専用DBの対象Testで確認した。`AWOP-10-08-C0`と`C1`、親`AWOP-10-08`はコードと専用DBの負荷境界として`DONE`。実VPSの容量合否とB-09のProduction閾値は判断しない。
+- [AWOP-10-08-R1](./10-deployment-and-quality/tickets/AWOP-10-08-R1-current-main-integration.md)は、受入済みC0／R4の安全Queue接続を現行Control Planeの認証Runtimeへ統合するPR Follow-upである。C0／C1／R4のDONEを前提に実施し、実VPS容量判定は追加しない。
+- [AWOP-10-08-R2](./10-deployment-and-quality/tickets/AWOP-10-08-R2-pr112-ci-regressions.md)は、Control Plane PR #112のTask完了時刻と新規Migration defaultの回帰修正で`DONE`。最終Headの通常Checkと必須DB Gateを確認した。

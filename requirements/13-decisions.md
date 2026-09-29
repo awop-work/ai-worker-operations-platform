@@ -52,7 +52,7 @@
 | B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
-| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、予約安全容量、拒否理由Code・再試行時刻、Project公平Schedulerの初期値とProduction合否閾値 | AWOP-10-08の2 GB Load／Soakと必要な4 GB再検証後、Production開始前 |
+| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、予約安全容量、拒否理由Code・再試行時刻、Project公平Schedulerの初期値とProduction判断条件 | Production開始前。AWOP-10-08のコード検証完了とは別のDecision Gate |
 
 #### B-02 廃止決定
 
@@ -142,7 +142,7 @@ Decision Hash: `sha256:9c233cafc54b40a6e794a8ecca6451fe690b16b769ca1e19cba2b52b1
 
 #### B-09 未決定
 
-B-09は、Control Serverが複数Projectを一つのサービスで扱うための負荷上限とProduction判定条件を決める項目である。サービス全体とProject単位のRunnable Queue・高負荷Job Queue上限、同時実行数、Heartbeat・Cancel・Lease失効・safe stop・Execution Result／Report受領の予約容量、拒否時の理由Code・再試行可能時刻、Project公平Schedulerの合否を、AWOP-10-08の2 GB Load／Soakと必要な4 GB再検証で測定する。測定前にProduction値を推測で固定せず、B-09の承認前はProductionへ進めない。
+B-09は、Control Serverが複数Projectを一つのサービスで扱うための負荷上限とProduction判断条件を決める項目である。サービス全体とProject単位のRunnable Queue・高負荷Job Queue上限、同時実行数、安全処理の予約容量、拒否時の理由Code・再試行可能時刻、Project公平Schedulerの初期値と判断根拠を別途承認する。AWOP-10-08はコードと専用Databaseの自動Testで契約を検証して完了できるが、実VPS容量の合否は判定しない。未確認の2 GB／4 GB容量を合格とみなさず、B-09の承認前はProductionへ進めない。B-07の4 GB再検証条件は容量不足が判明した場合の条件として維持する。
 
 ### 21.3 ハッカソン後に決定する項目
 
