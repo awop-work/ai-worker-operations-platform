@@ -6,6 +6,7 @@ import {
   AGENT_IDS,
   COORDINATOR_ID,
   type AgentId,
+  buildRolePrompt,
 } from "./coordination-lib.js";
 
 const workerHostScript = fileURLToPath(new URL("./worker-host.js", import.meta.url));
@@ -39,7 +40,9 @@ export function buildAgentInvocation(
     return Object.freeze({
       kind: "coordinator",
       command: baseAgentCommand(env),
-      args: Object.freeze([]),
+      args: Object.freeze([
+        buildRolePrompt(COORDINATOR_ID, env.AWOP_RUNTIME_ROOT),
+      ]),
     });
   }
 
