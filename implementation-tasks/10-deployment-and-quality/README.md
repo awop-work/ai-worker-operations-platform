@@ -17,7 +17,7 @@
 | AWOP-10-05 | [Runner再認証と状態照合](./tickets/AWOP-10-05-runner-reconciliation.md) | 8 | AWOP-05-09、AWOP-10-04 |
 | AWOP-10-06 | [RollbackとMigration障害](./tickets/AWOP-10-06-rollback.md) | 8 | AWOP-10-02 |
 | AWOP-10-07 | [Metrics、Alert、秘密非記録](./tickets/AWOP-10-07-observability.md) | 7 | AWOP-09-10、AWOP-13-07 |
-| AWOP-10-08 | [Load、Soak、2GB構成判定](./tickets/AWOP-10-08-capacity-test.md) | 8 | AWOP-10-01、AWOP-13-07 |
+| AWOP-10-08 | [負荷境界のコード検証](./tickets/AWOP-10-08-capacity-test.md) | 8 | AWOP-10-01、AWOP-13-07 |
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
 
@@ -93,6 +93,8 @@ W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10
 [AWOP-10-02](./tickets/AWOP-10-02-deploy-migrations.md)はC0／C1の実差分、局所Clean／Upgrade／失敗Test、専用DBの前進Migration、Staging Run `36495462451`の成功記録とHealthを照合し、親まで`DONE`。
 
 [AWOP-10-06-C0](./tickets/AWOP-10-06-C0-rollback-policy-backup.md)はRollback判断と非互換Migration前Backup Gate、[AWOP-10-06-C1](./tickets/AWOP-10-06-C1-rollback-exercise-audit.md)は局所異常注入でのHealth・Schema・Auditと通常Staging Deployを確認し、ともに`DONE`。親[AWOP-10-06](./tickets/AWOP-10-06-rollback.md)も`DONE`。実Stagingでの故障注入は運用者の受入判断により対象外とし、実施済みとは記録しない。
+
+[AWOP-10-08-C0](./tickets/AWOP-10-08-C0-load-data-metrics.md)と[C1](./tickets/AWOP-10-08-C1-soak-capacity-decision.md)は、専用DBの非Skip成功Evidence、対象Typecheck・Lint、既存Backup Testを照合して`DONE`。親[AWOP-10-08](./tickets/AWOP-10-08-capacity-test.md)もコード契約として受け入れた。運用担当の2026-09-29の判断により、実VPSのSoak・再起動・Memory圧迫・2 GB／4 GB容量判定は受け入れ条件から外した。B-09と実VPSの容量合否は未決定で、Production開始のGateを維持する。
 
 ## 継続的Repository衛生
 
