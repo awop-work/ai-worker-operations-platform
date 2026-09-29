@@ -46,4 +46,8 @@ Workerはローカル差分と既存Testだけを扱う。GitHub、Staging、製
 
 ## Coordinator確認（2026-09-29）
 
-Worker attempt 1〜3のReportと実差分を照合し、変更はTask State Repository、未適用の新規Migration、旧表記を要求したUnit Assertionの3ファイルだけと確認した。隔離PR BranchのCommit `74c1c01`で対象Test 14件成功、DB操作を要する2件は明示的にskip。Prisma baseline、`typecheck:web:run`、`typecheck:control-plane-tests`、対象ESLint、`git diff --check`が成功した。PR #112の最終Head `74c1c01224bc8868551707660cba9b669b498646`で通常CheckとCritical database gatesが成功した（GitHub Actions Run `36559566732`）。PRは通常公開状態、`main`宛て、競合なし。Staging Deployは本Ticketの対象外。
+Worker attempt 1〜3のReportと実差分を照合し、変更はTask State Repository、未適用の新規Migration、旧表記を要求したUnit Assertionの3ファイルだけと確認した。隔離PR BranchのCommit `74c1c01`で対象Test 14件成功、DB操作を要する2件は明示的にskip。Prisma baseline、`typecheck:web:run`、`typecheck:control-plane-tests`、対象ESLint、`git diff --check`が成功した。PR #112の当時のHead `74c1c01224bc8868551707660cba9b669b498646`で通常CheckとCritical database gatesが成功した（GitHub Actions Run `36559566732`）。PRは通常公開状態、`main`宛て、競合なし。Staging Deployは本Ticketの対象外。
+
+## PR #112 Head更新後の追跡Evidence（2026-09-29）
+
+正式仕様PR #215のMerge後、Control Plane [PR #112](https://github.com/awop-work/awop-control-plane/pull/112)のHeadは`0a6aed8240654e5c267dc25f0722aa46f08d0acf`へ更新された。これに対応する[GitHub Actions Control Plane CI #638](https://github.com/awop-work/awop-control-plane/actions/runs/36574166865)は同じHead SHAで完了・成功し、通常CheckとCritical database gatesがともに成功した。上の`74c1c01`での局所TestはR2修正時点のEvidenceとして保持し、更新後Headで再実行した結果とは扱わない。Staging Deployと実VPS容量の判定は、この追記の対象外。
