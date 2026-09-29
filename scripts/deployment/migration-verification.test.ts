@@ -235,7 +235,7 @@ test("the staging workflow deploys the verified release directly without a large
 test("remote Control Plane validation and status use the multi-file schema directory", () => {
   const remoteDeploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
   assert.match(remoteDeploy, /prisma" validate --schema="\$2\/prisma"/u);
-  assert.equal((remoteDeploy.match(/prisma" migrate status --schema="\$2\/prisma"/gu) ?? []).length, 2);
+  assert.equal((remoteDeploy.match(/prisma" migrate status --schema="\$2\/prisma"/gu) ?? []).length, 4);
   assert.doesNotMatch(remoteDeploy, /prisma" (?:validate|migrate status) --schema="\$2\/prisma\/schema\.prisma"/u);
 });
 
