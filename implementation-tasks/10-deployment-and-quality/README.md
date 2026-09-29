@@ -98,6 +98,8 @@ W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10
 
 [AWOP-10-08-R1](./tickets/AWOP-10-08-R1-current-main-integration.md)は、受入済みコードを現行Control Planeの認証Runtimeと統合してPRへ運ぶ後続作業である。親の標準工数に二重計上せず、実機容量の判定も行わない。
 
+[AWOP-10-08-R2](./tickets/AWOP-10-08-R2-pr112-ci-regressions.md)は、Control Plane PR #112の現行main統合回帰を修正して`DONE`。最終Headの通常Checkと必須DB Gateが成功した。親の標準工数に二重計上せず、実VPS容量判定は追加しない。
+
 ## 継続的Repository衛生
 
 次のFollow-upは、Productの容量制御や本番監視ではなく、Repositoryの変更を定期的に確認する開発運用補助である。領域合計とW1本体の実行順には二重計上しない。
