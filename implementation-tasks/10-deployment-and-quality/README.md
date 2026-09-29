@@ -92,7 +92,7 @@ W25ローカルStaging開始Gateの合成DB Credential生成ミスは[AWOP-10-10
 
 [AWOP-10-02](./tickets/AWOP-10-02-deploy-migrations.md)はC0／C1の実差分、局所Clean／Upgrade／失敗Test、専用DBの前進Migration、Staging Run `36495462451`の成功記録とHealthを照合し、親まで`DONE`。
 
-[AWOP-10-06-C0](./tickets/AWOP-10-06-C0-rollback-policy-backup.md)はRollback判断と非互換Migration前Backup Gateの局所検証を確認して`DONE`。現行Deployは非互換Migrationを拒否する。[AWOP-10-06-C1](./tickets/AWOP-10-06-C1-rollback-exercise-audit.md)は局所演習とHealth・Schema・Auditの確認に進み、親AWOP-10-06は`IN_PROGRESS`。
+[AWOP-10-06-C0](./tickets/AWOP-10-06-C0-rollback-policy-backup.md)はRollback判断と非互換Migration前Backup Gate、[AWOP-10-06-C1](./tickets/AWOP-10-06-C1-rollback-exercise-audit.md)は局所異常注入でのHealth・Schema・Auditと通常Staging Deployを確認し、ともに`DONE`。親[AWOP-10-06](./tickets/AWOP-10-06-rollback.md)も`DONE`。実Stagingでの故障注入は運用者の受入判断により対象外とし、実施済みとは記録しない。
 
 ## 継続的Repository衛生
 
