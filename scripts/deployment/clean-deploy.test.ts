@@ -1184,7 +1184,7 @@ test("same-release retries preserve successful provenance and reject stale prefl
 test("preflight rejects unreadable GitHub OAuth credentials before Build", () => {
   const artifact = createArtifact("abababababababababababababababababababab", "control-plane");
   const result = runPreflight(artifact, {
-    missingPath: "/etc/awop/secrets/github-oauth-client-id",
+    missingPath: join(hostRoot, "etc/awop/secrets/github-oauth-client-id"),
   });
 
   assert.notEqual(result.status, 0);
