@@ -34,9 +34,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-30）
 
-正式Ticket 779件：`DONE` 739／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 16／`TODO` 9／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 780件：`DONE` 740／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 16／`TODO` 9／`BLOCKED` 0／`CANCELED` 10。
 
 利用者依頼の局所修正 `AWOP-09-11-R2` は `DONE`。保護Project画面の未認証Login遷移をWebで実装・局所検証し、11-05の実Demo成功数へは算入しない。
+
+利用者依頼の局所修正 `AWOP-09-11-R3` は `DONE`。Project Navigation／Mapの文言とRepository一覧の表示を修正し、PR #22レビューで指摘されたNavigation回帰検証を通常CI対象へ追加した。
 
 ### 先に処理する受入待ち
 
