@@ -134,7 +134,7 @@ if [[ "$1" == "-u" && "$3" == "test" && "$4" == "-r" ]]; then
 fi
 if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "grep" && "$4" == "-Fxq" ]]; then
   setting="$5"
-  if [[ -n "${DEPLOY_TEST_MISSING_SAFETY_SETTING:-}" && "$setting" == "$DEPLOY_TEST_MISSING_SAFETY_SETTING" ]]; then
+  if [[ -n "\${DEPLOY_TEST_MISSING_SAFETY_SETTING:-}" && "$setting" == "$DEPLOY_TEST_MISSING_SAFETY_SETTING" ]]; then
     exit 1
   fi
   exit 0
