@@ -238,3 +238,7 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## 2026-10-01 AWOP-09-24
 
 プロジェクト削除・参加者削除をC0〜C3で受入済み。専用DBは参加者4/4・プロジェクト4/4、UI境界39/39、実Chromeで標準幅・390px・確認手順・focusを確認。Protocol PR #11はmain向けReady、CI成功。C4／C5で最新developと公開Protocol固定を検証し、親単位PRへ引き渡す。
+
+## 2026-10-01 09-24 PR引渡し完了
+
+C4／C5 DONE。仕様 #231／Protocol #11はmain、Control Plane #121／Web #25はdevelop向けReadyで作成。PR用最終SnapshotのDB8/8・clean install・型検査・CP40件・Web39件・Build成功。Mergeなし。09-22 C5は別工程として継続。

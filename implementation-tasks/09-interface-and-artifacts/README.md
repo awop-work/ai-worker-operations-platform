@@ -416,4 +416,4 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | [AWOP-09-24-C5-web-pr-delivery](./tickets/AWOP-09-24-C5-web-pr-delivery.md) | IN_PROGRESS |
 | [AWOP-09-24-project-member-removal](./tickets/AWOP-09-24-project-member-removal.md) | DONE |
 
-C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR用Snapshotの検証工程で、製品要件の追加はない。Protocol PR #11はmain向けReady、CI成功。Control Plane／Webはdevelop向けに準備中。
+C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR用Snapshotの検証工程で、製品要件の追加はない。Protocol PR #11はmain向けReady、CI成功。Control Plane PR #121／Web PR #25をdevelop向けReadyで作成済み。

@@ -44,3 +44,7 @@
 C0／C1／C2／C3の全子を実差分と個別ACで受入。Contract、Server認可・専用DB、実Chrome操作を対象最終Snapshotへ対応付けた。Protocol 14ae475、Control Plane 4ac8bbc／57e77ee、Web 7b32720に受入済み差分を保全。C1 DB4/4、C2 DB4/4、C3 API／render39/39、型検査・対象Lint・diff check、直前の警告なしWeb Build成功。Chrome標準幅／390pxで確認し不可逆削除は操作せず、書込結果は専用DB・正式API境界で検証。
 
 Wave構造確認ではBrowser API契約とServer認可、DB・Artifactの所有境界、共有確認Dialog、失敗・再送結果の責務を追跡した。Recovery永続化は削除中断のACに必要な範囲。新しいArchive／復元UI、一般Retention、外部Git削除、他User／Projectの削除、追加Provider許可は導入していない。追加の構造修正は不要と判断。実装受入は完了、公開PR引渡しは別工程として準備する。
+
+## PR引渡し完了
+
+仕様PR #231（main）、Protocol PR #11（main）、Control Plane PR #121（develop）、Web PR #25（develop）をReadyで作成。C4／C5を受入済み。最新developと公開Protocol固定の最終Snapshotで専用DB8/8、CP局所40件、Web39件、型検査・Build・clean install成功。最初のDB実行はPrisma生成不足で失敗し、Hostで生成後に8件成功、skipなし。Mergeは行っていない。
