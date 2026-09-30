@@ -1,5 +1,9 @@
 # Dashboard、内部API、Artifact
 
+## Project／参加者の削除操作
+
+管理者のProject設定にProject削除ボタンを設置する。確認モーダルから正式なProject名の入力を求める最終確認モーダルへ進む。最終入力が一致しない間は削除ボタンを無効にする。参加者一覧には管理者用の削除ボタンと対象名を示す確認モーダルを設ける。日本語で対象と削除の影響を示し、処理中、拒否、失敗、実際の完了を区別する。成功後はProject切替と参加者一覧を最新のServer状態に合わせる。削除の認可と安全条件はrequirements/02-project-access.md §4.6による。
+
 [要件定義目次](../requirements-draft.md)
 
 ## Artifact送信フロー
