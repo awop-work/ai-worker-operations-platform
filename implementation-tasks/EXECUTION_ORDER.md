@@ -34,7 +34,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-30）
 
-正式Ticket 780件：`DONE` 740／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 16／`TODO` 9／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 788件：`DONE` 752／`IN_PROGRESS` 0／`READY` 0／`BACKLOG` 16／`TODO` 10／`BLOCKED` 0／`CANCELED` 10。
+
+[AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は`DONE`。タスク一覧から作成・相談再開へ進むWeb導線を実装し、親AC・対象検証・最新developへの統合を確認した。親単位の通常PRで引き渡す。
 
 利用者依頼の局所修正 `AWOP-09-11-R2` は `DONE`。保護Project画面の未認証Login遷移をWebで実装・局所検証し、11-05の実Demo成功数へは算入しない。
 
