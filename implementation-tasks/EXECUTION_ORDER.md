@@ -234,3 +234,7 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## AWOP-09-21 PR引渡し
 
 機能実装の子TicketはすべてDONE。PR用Snapshotの分離・確認をC17（Control Plane）／C18（Runner）／C19（Web）で進める。実CLI・Repository横断の親E2Eは未完了であり、親TicketはIN_PROGRESSを維持する。09-22の変更はこのPR引渡しに含めない。
+
+## 2026-10-01 AWOP-09-24
+
+プロジェクト削除・参加者削除をC0〜C3で受入済み。専用DBは参加者4/4・プロジェクト4/4、UI境界39/39、実Chromeで標準幅・390px・確認手順・focusを確認。Protocol PR #11はmain向けReady、CI成功。C4／C5で最新developと公開Protocol固定を検証し、親単位PRへ引き渡す。

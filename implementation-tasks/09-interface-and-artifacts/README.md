@@ -403,3 +403,17 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 - Runnerの実行枠、process制御、Operation Journal
 - 外部プログラム向けAPI Token
 - 完全Diff、Raw Log、未加工AI Sessionの自動送信
+
+## AWOP-09-24 プロジェクト・参加者削除
+
+| Ticket | 状態 |
+| --- | --- |
+| [AWOP-09-24-C0-browser-removal-contract](./tickets/AWOP-09-24-C0-browser-removal-contract.md) | DONE |
+| [AWOP-09-24-C1-control-member-removal](./tickets/AWOP-09-24-C1-control-member-removal.md) | DONE |
+| [AWOP-09-24-C2-control-project-deletion](./tickets/AWOP-09-24-C2-control-project-deletion.md) | DONE |
+| [AWOP-09-24-C3-removal-settings-ui](./tickets/AWOP-09-24-C3-removal-settings-ui.md) | DONE |
+| [AWOP-09-24-C4-control-pr-delivery](./tickets/AWOP-09-24-C4-control-pr-delivery.md) | IN_PROGRESS |
+| [AWOP-09-24-C5-web-pr-delivery](./tickets/AWOP-09-24-C5-web-pr-delivery.md) | IN_PROGRESS |
+| [AWOP-09-24-project-member-removal](./tickets/AWOP-09-24-project-member-removal.md) | DONE |
+
+C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR用Snapshotの検証工程で、製品要件の追加はない。Protocol PR #11はmain向けReady、CI成功。Control Plane／Webはdevelop向けに準備中。
