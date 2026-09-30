@@ -10,6 +10,10 @@
 - 依存：AWOP-05-11-C6-R9 `DONE`
 - Environment Profile：`none`。実Guestへの変更と実機GateはCoordinatorが行う
 
+## Repository整理時の保存（2026-09-30）
+
+旧Worker Worktreeに残っていた受入済みResource FixtureとIntegration Testの7ファイルは、通常mainへ未反映だったため削除せず、Runnerの専用ローカルBranch `coordination/awop-05-11-c6-r11-evidence`、Commit `c98dbeb`へ保存した。追加実装・実Guest試験・受入判定は行っていない。古い通信・Tracking差分と旧レイアウトの一時Sourceコピーを除去し、Worker Worktreeは最新mainへ切り替えてcleanにした。保存BranchのRemote Push、PR、mainへの統合は未実施であり、通常mainのFixtureをこの受入Snapshotと同一とは扱わない。
+
 ## 現在の進行（2026-09-26）
 
 CPU（setting `4`）、Memory（`268435456` bytes）、File Descriptor（`64`）、Execution Time（`2`秒）は、それぞれ別の実Guest baseline／over-limit Gateで`APPLIED`。各GateのTask Resultと後片付けを確認した。広いTask実行OS境界は`UNAVAILABLE`、Provider egressは`NOT_MEASURED`のため、全体は`RELEASE_BLOCKER`、通常Runnerは`DISABLED`のまま。R11のResource Gateは受入済み。
