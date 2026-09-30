@@ -48,3 +48,7 @@ Workerの実装・局所検証が完了したらcompleted Reportを返す。実H
 Coordinatorは統合後のSourceと保存済みローカル設定を使い、別プロセスでAuth RuntimeをCold初期化して成功・停止を確認した。稼働中のローカルControl Planeは `/api/health` HTTP 200。既存プロセスの応答だけで新Sourceの起動成功とはせず、別プロセスの初期化で補った。mainの `make local-config` も成功し、秘密値を出さず既存DBと認証鍵を維持して標準opt構成へ揃えた。今回の正式ACはすべて確認済み。
 
 次attemptはSource／Testを変更・再実行せず、上記Coordinator Evidenceを採用してcompleted Reportを返す。未確認Gateは残っていない。stashはCoordinatorが正式受入後に削除する。
+
+## Repository整理時の保存（2026-09-30）
+
+未Commitだった受入済み7ファイルをControl Planeの専用ローカルBranch `coordination/awop-10-10-local-startup`、Commit `e643a2b`へ保存した。Sourceの追加修正や成功済み検証の再実行はしていない。Worktreeはclean。main／developへの統合、Remote Push、PR、Staging配置は未実施であり、通常Checkoutのmainへ起動修正が入ったとは扱わない。
