@@ -308,17 +308,20 @@ export function buildWorkerTicketPrompt(
   const workerRules = join(repositoryRoot, ".agents", "coordination", "worker.md");
   const workflowRouter = join(repositoryRoot, ".agents", "coordination", "workflows.md");
   const requirementsRoot = join(repositoryRoot, "requirements");
+  const specExecution = (attempt.repository_key ?? "spec") === "spec";
   return [
     `You are ${workerId}, one of exactly three development Workers coordinated from the AWOP specification repository.`,
     `Execute formal Ticket ${attempt.ticket_id}, attempt ${attempt.attempt}, with ${WORKER_MODEL}/${effort}.`,
     `Execution repository is ${attempt.repository_key ?? "spec"}; the current working directory is its writable worktree.`,
-    `Read the formal Ticket at ${formalTicket} and applicable requirements under ${requirementsRoot}. Those control-repository files are read-only to you.`,
+    `Read the formal Ticket at ${formalTicket} and applicable requirements under ${requirementsRoot}. ${specExecution ? "The formal Ticket and files outside its Write Scope are read-only to you." : "Those control-repository files are read-only to you."}`,
     `Read the control Worker rules at ${workerRules}, and read AGENTS.md in the execution repository when it exists.`,
     `For implementation, code changes, PR review/correction, and delivery, use the workflow router at ${workflowRouter}. Ordinary implementation includes relevant maintainability, TypeScript, and framework guidance; a separate quality-review request is not required. Resolve links from the document containing them and load only applicable workflows; central skills are not discovered from the execution repository automatically.`,
     previous,
     feedback,
     "Recover from the current execution-repository state and existing diff; do not restart completed work blindly.",
-    "Do not change the formal Ticket status or any file in the specification repository. Runtime changes are allowed only inside the mapped target Write Scope in the execution repository.",
+    specExecution
+      ? "Do not change the formal Ticket status. Change only files inside the formal Ticket Write Scope in the specification repository."
+      : "Do not change the formal Ticket status or any file in the specification repository. Runtime changes are allowed only inside the mapped target Write Scope in the execution repository.",
     "Use result=partial for unfinished but continuable work. Use result=blocked only when a concrete prerequisite outside this attempt prevents continuation.",
     "A Codex/host/structured-output failure is not a Ticket blocker; the host records that separately as exec_error.",
     "Do not run _begin, _report, or _collect. The fixed Worker host writes the report artifact and only notifies the Coordinator that it is ready.",

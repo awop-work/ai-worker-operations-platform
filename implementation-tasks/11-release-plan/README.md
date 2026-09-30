@@ -22,7 +22,7 @@
 
 ## 推奨順
 
-AWOP-11-02と03は基準機能の完成前から準備できる。Feature FreezeでAWOP-11-01を固定し、Rehearsal、Demo、必要な再Releaseの順で進める。
+AWOP-11-02と03は基準機能の完成前から準備できる。AWOP-11-03は既存手順のRelease順への整理だけを先行し、AWOP-10-09完了後に第三者再現と演習を確認する。Feature FreezeでAWOP-11-01を固定し、Rehearsal、Demo、必要な再Releaseの順で進める。
 
 ## 領域外
 
