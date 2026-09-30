@@ -234,3 +234,15 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## AWOP-09-21 PR引渡し
 
 機能実装の子TicketはすべてDONE。PR用Snapshotの分離・確認をC17（Control Plane）／C18（Runner）／C19（Web）で進める。実CLI・Repository横断の親E2Eは未完了であり、親TicketはIN_PROGRESSを維持する。09-22の変更はこのPR引渡しに含めない。
+
+## 2026-10-01 AWOP-09-24
+
+プロジェクト削除・参加者削除をC0〜C3で受入済み。専用DBは参加者4/4・プロジェクト4/4、UI境界39/39、実Chromeで標準幅・390px・確認手順・focusを確認。Protocol PR #11はmain向けReady、CI成功。C4／C5で最新developと公開Protocol固定を検証し、親単位PRへ引き渡す。
+
+## 2026-10-01 09-24 PR引渡し完了
+
+C4／C5 DONE。仕様 #231／Protocol #11はmain、Control Plane #121／Web #25はdevelop向けReadyで作成。PR用最終SnapshotのDB8/8・clean install・型検査・CP40件・Web39件・Build成功。Mergeなし。09-22 C5は別工程として継続。
+
+## 2026-10-01 09-24 CI修正中
+
+完了報告を訂正。Web #25とControl Plane #121にCI失敗を確認、C6／C7で修正する。Web fixture修正c0b1e98は元PRへ反映済み、修正後CIは確認中。親IN_PROGRESS、CI成功まで完了にしない。

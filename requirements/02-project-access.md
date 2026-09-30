@@ -117,3 +117,13 @@ Web、Runner、Queue、Artifactの各操作で同じ分離規則を適用し、�
 同じユーザーが参加している他Projectの権限とRunner Bindingは維持する。
 
 Repositoryの所有判定、登録競争、移動前の安全条件はサービス全体の境界で検査する。一方、TaskのQueue順、依存関係、Conflict、Change Reservationの意味比較は所属Projectを越えて行わない。別ProjectのRepository、Task、Memberの存在を確認するための探索や照会も行わない。
+
+### 4.6 Project削除と管理者による参加者削除
+
+Project AdminはProject設定からProjectと参加者を削除できる。Serverは現在のBrowser Session、対象Projectへの参加と管理用Roleを検査する。Member、Viewer、Project外の利用者には削除を許可しない。
+
+Project削除は設定の削除ボタン、削除意思の確認モーダル、Project名を入力する最終確認モーダルの順に行う。入力が現在の正式なProject名と完全一致した場合だけ削除でき、Server側でも名前と状態を再確認する。実行中Task、保持中のClaim／Lease／Change Reservation、未完了のGit操作が残る場合は削除を拒否し、部分的に削除しない。
+
+削除対象はAWOP内のProject関連DataとAWOPが保存する関連ファイルであり、復元不可の削除とする。GitHubのRepository、Branch、PR、ユーザーの実RepositoryとLocal Task Worktreeは削除しない。別Projectとユーザーアカウントは維持する。参照制約、ファイル削除失敗、重複要求を安全に扱い、実際の削除が未完了の状態を削除成功と表示しない。
+
+参加者の削除は対象の表示名を示す確認モーダルから行う。最後の有効なProject Adminを失う操作を拒否する。解除後のBrowser／Runner権限失効とTaskの安全停止は§4.5に従い、Requester／Human Gate承認者の不在は既存規則に従う。別Projectの参加と権限は維持する。本人の脱退操作は今回の追加範囲に含めない。
