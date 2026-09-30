@@ -5,6 +5,9 @@ import {
   buildAgentInvocation,
 } from "./agent-entry.js";
 import {
+  buildWezTermMessageInputs,
+} from "./launcher.js";
+import {
   buildRolePrompt,
 } from "./coordination-lib.js";
 import {
@@ -93,4 +96,27 @@ test("Codex Worker child environment does not inherit WezTerm transport metadata
     AWOP_AGENT_ID: "worker-3",
     AWOP_RUNTIME_ROOT: "/runtime",
   });
+});
+
+
+test("Codex Coordinator notifications submit with a kitty keyboard Enter event", () => {
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", "codex"),
+    ["worker finished", "\x1b[13u"],
+  );
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", "/usr/local/bin/codex"),
+    ["worker finished", "\x1b[13u"],
+  );
+});
+
+test("non-Codex Coordinator notifications retain the legacy carriage-return submit", () => {
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", "claude"),
+    ["worker finished", "\r"],
+  );
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", undefined),
+    ["worker finished", "\r"],
+  );
 });
