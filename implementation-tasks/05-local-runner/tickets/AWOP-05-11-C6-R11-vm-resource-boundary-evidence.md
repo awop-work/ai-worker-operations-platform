@@ -14,6 +14,10 @@
 
 旧Worker Worktreeに残っていた受入済みResource FixtureとIntegration Testの7ファイルは、通常mainへ未反映だったため削除せず、Runnerの専用ローカルBranch `coordination/awop-05-11-c6-r11-evidence`、Commit `c98dbeb`へ保存した。追加実装・実Guest試験・受入判定は行っていない。古い通信・Tracking差分と旧レイアウトの一時Sourceコピーを除去し、Worker Worktreeは最新mainへ切り替えてcleanにした。保存BranchのRemote Push、PR、mainへの統合は未実施であり、通常mainのFixtureをこの受入Snapshotと同一とは扱わない。
 
+利用者のmain統合・Push指示により、保存Commitの7ファイルだけを最新mainへ競合なく取り込んだ。mainの統合Commitは `06a67e7`。実Guestの再実測や通常Runnerの有効化は行わない。
+
+統合mainでTypecheck、Test Compile、対象Integration Test 38件（fail 0／skip 0）、差分検査が成功した。通常CheckoutのProtocol依存にdistがなかったため、lockfile指定の固定Commitを既存ローカルGit ObjectからBuildしてnode_modulesだけ修復した。Source／lockfileの変更や外部依存取得は行っていない。origin/mainへPush済み。IDLEのWorker Worktreeも最新mainへ更新し、保存用Branchを削除した。
+
 ## 現在の進行（2026-09-26）
 
 CPU（setting `4`）、Memory（`268435456` bytes）、File Descriptor（`64`）、Execution Time（`2`秒）は、それぞれ別の実Guest baseline／over-limit Gateで`APPLIED`。各GateのTask Resultと後片付けを確認した。広いTask実行OS境界は`UNAVAILABLE`、Provider egressは`NOT_MEASURED`のため、全体は`RELEASE_BLOCKER`、通常Runnerは`DISABLED`のまま。R11のResource Gateは受入済み。
