@@ -162,4 +162,4 @@ AWOP-10-08では、Control ServerのRunnable Queue、高負荷Job Queue、同時
 
 安全処理はAPI受付と実処理を分離し、受付時に永続化した後、同一Control Plane Process内で常駐する3系統のWorkerが処理する。初期値はLivenessをConcurrency 2／Batch Size 50、CancelをConcurrency 2／Batch Size 10、ResultをConcurrency 2／Batch Size 20、共通Poll Intervalを100 msとする。Batch Sizeは一度の取得上限、Concurrencyは同時実行上限であり、複数Taskの状態更新を一つの巨大Transactionへまとめる値ではない。個々の状態変更は原則として操作単位のTransactionで確定する。
 
-B-09 Revision 1として上記Safety Worker初期値を承認する。Runnable Queue／高負荷Job Queueの既存Project・サービス全体上限とProject公平性は維持し、安全処理の混雑を理由に受付済みCancel／Result等を破棄または外部再送へ戻さない。2 GB／4 GB構成の容量合否は引き続き未判定であり、実測で容量不足が判明した場合はB-07の条件に従う。
+B-09 Revision 1として上記Safety Worker初期値を承認する。これはB-09全体のProduction判断完了を意味せず、Runnable Queue／高負荷Job QueueのProduction上限・同時実行数・4 GB切替条件など未決定の項目はProduction開始前のGateとして残す。既存のProject分離とProject公平性は維持し、安全処理の混雑を理由に受付済みCancel／Result等を破棄または外部再送へ戻さない。2 GB／4 GB構成の容量合否は引き続き未判定であり、実測で容量不足が判明した場合はB-07の条件に従う。

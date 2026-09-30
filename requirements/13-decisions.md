@@ -52,7 +52,7 @@
 | B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
-| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、安全処理Workerの分離・Concurrency・Batch Size・Poll Interval、Project公平Schedulerの初期値とProduction判断条件 | Revision 1を2026-10-01に承認。2 GB／4 GB容量合否は別途実測で判断 |
+| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、安全処理Workerの分離・Concurrency・Batch Size・Poll Interval、Project公平Schedulerの初期値とProduction判断条件 | Revision 1でSafety Worker部分を2026-10-01に確定。残るProduction上限・容量判断はProduction開始前 |
 
 #### B-02 廃止決定
 
@@ -156,7 +156,7 @@ Control Serverの安全処理は、受付容量で外部操作を拒否する一
 
 Batch Sizeは一度のDB取得上限、Concurrencyは同時処理上限とする。個々のTask／Execution状態変更は原則として操作単位のTransactionで確定し、Batch Size件を一つの巨大Transactionへまとめない。Worker失敗時は未完了状態をDBへ残し、Control Plane内部で再試行する。Control Plane停止時は新規取得を止め、未完了操作を永続状態から再開できることを必須とする。
 
-初期リリースではTypeScript Runtimeを使用する。Worker RuntimeのRust化や別Process化は第2フェーズ以降の性能計測結果を根拠に判断し、初期リリース条件には含めない。2 GB／4 GB構成の容量合否は本Revisionでも確定せず、容量不足が判明した場合はB-07の条件に従う。
+初期リリースではTypeScript Runtimeを使用する。Worker RuntimeのRust化や別Process化は第2フェーズ以降の性能計測結果を根拠に判断し、初期リリース条件には含めない。本Revisionで確定するのはSafety Workerの処理境界と上記7値だけであり、Runnable Queue／高負荷Job QueueのProduction上限、2 GB／4 GB構成の容量合否、4 GB切替判断などB-09の残項目は未決定のまま維持する。容量不足が判明した場合はB-07の条件に従う。
 
 ### 21.3 ハッカソン後に決定する項目
 
