@@ -1,6 +1,6 @@
 # AWOP-09-24: Project削除と管理者による参加者削除
 
-- 状態：DONE
+- 状態：IN_PROGRESS
 - 見積もり：10人日（子Ticket合計）
 
 - 優先度：P1
@@ -48,3 +48,7 @@ Wave構造確認ではBrowser API契約とServer認可、DB・Artifactの所有�
 ## PR引渡し完了
 
 仕様PR #231（main）、Protocol PR #11（main）、Control Plane PR #121（develop）、Web PR #25（develop）をReadyで作成。C4／C5を受入済み。最新developと公開Protocol固定の最終Snapshotで専用DB8/8、CP局所40件、Web39件、型検査・Build・clean install成功。最初のDB実行はPrisma生成不足で失敗し、Hostで生成後に8件成功、skipなし。Mergeは行っていない。
+
+## CI失敗と再開
+
+利用者指摘により完了報告を訂正。公開PRは作成済みだがControl Plane #121のCritical database gatesとWeb #25のcheckが失敗。C6／C7で元PR HeadへCI原因修正し、最終CI成功までIN_PROGRESSを維持する。Protocol #11は成功、仕様 #231はチェック未登録。PR作成済みとCI受入完了を区別する。

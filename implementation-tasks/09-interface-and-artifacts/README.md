@@ -414,6 +414,15 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | [AWOP-09-24-C3-removal-settings-ui](./tickets/AWOP-09-24-C3-removal-settings-ui.md) | DONE |
 | [AWOP-09-24-C4-control-pr-delivery](./tickets/AWOP-09-24-C4-control-pr-delivery.md) | IN_PROGRESS |
 | [AWOP-09-24-C5-web-pr-delivery](./tickets/AWOP-09-24-C5-web-pr-delivery.md) | IN_PROGRESS |
-| [AWOP-09-24-project-member-removal](./tickets/AWOP-09-24-project-member-removal.md) | DONE |
+| [AWOP-09-24-project-member-removal](./tickets/AWOP-09-24-project-member-removal.md) | IN_PROGRESS |
 
 C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR用Snapshotの検証工程で、製品要件の追加はない。Protocol PR #11はmain向けReady、CI成功。Control Plane PR #121／Web PR #25をdevelop向けReadyで作成済み。
+
+### 09-24 CI修正
+
+| Ticket | 対象 | 状態 |
+| --- | --- | --- |
+| [AWOP-09-24-C6](./tickets/AWOP-09-24-C6-web-ci-correction.md) | Web #25 check | IN_PROGRESS |
+| [AWOP-09-24-C7](./tickets/AWOP-09-24-C7-control-ci-correction.md) | Control Plane #121 Critical database gates | IN_PROGRESS |
+
+PR作成は完了しているが、CI失敗を修正中のため親はIN_PROGRESS。

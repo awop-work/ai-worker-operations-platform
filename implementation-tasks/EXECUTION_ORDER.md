@@ -242,3 +242,7 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 ## 2026-10-01 09-24 PR引渡し完了
 
 C4／C5 DONE。仕様 #231／Protocol #11はmain、Control Plane #121／Web #25はdevelop向けReadyで作成。PR用最終SnapshotのDB8/8・clean install・型検査・CP40件・Web39件・Build成功。Mergeなし。09-22 C5は別工程として継続。
+
+## 2026-10-01 09-24 CI修正中
+
+完了報告を訂正。Web #25とControl Plane #121にCI失敗を確認、C6／C7で修正する。Web fixture修正c0b1e98は元PRへ反映済み、修正後CIは確認中。親IN_PROGRESS、CI成功まで完了にしない。
