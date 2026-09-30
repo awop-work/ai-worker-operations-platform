@@ -32,11 +32,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-30）
+## 進捗スナップショット（2026-10-01）
 
 正式Ticket 790件：`DONE` 754／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 16／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
-[AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は`DONE`。タスク作成・相談再開の導線を受け入れ、Webの通常PR #24（develop宛て、CI成功）で引き渡した。利用者の指示により仕様記録はmainへ直接反映し、重複した仕様PR #229とそのBranchは閉じて削除した。受入とStaging配置は区別する。
+[AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は、Control Plane AWOP-09-21-C1の追加Role認可とPR #120の先行Gateを受け入れて`DONE`。PR #120は最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`でCritical DB Gate 24 pass／0 fail／0 skipとなり、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`でdevelopへ統合済み。Web PR #24のHead `084992b40c50941069ac8d1e5075adb4233dc7ca`／[CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)も成功しOPEN。今回の正式記録更新は仕様PR #230で引き渡す。重複仕様PR #229とBranchは閉じて削除済み。受入とStaging配置は区別する。
 
 [AWOP-10-10-R2](./10-deployment-and-quality/tickets/AWOP-10-10-R2-local-development-startup.md)と[R3](./10-deployment-and-quality/tickets/AWOP-10-10-R3-main-local-startup-integration.md)は`DONE`。開発loopbackのHTTP起動でRunnerを利用不可とし、本番HTTPS条件とmainのSafety Queueを維持した。局所検証と実ローカル起動・Health 200は確認済み。Control Planeの製品差分は未Commitで、PR・Staging配置は未実施。
 
