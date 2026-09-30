@@ -120,9 +120,14 @@ test("Staging preflight pins the split Safety Worker runtime values", () => {
     "AWOP_SAFETY_POLL_INTERVAL_MS=100",
   ] as const;
 
+  assert.match(
+    remotePreflight,
+    /Staging Safety Worker configuration is missing or drifted/u,
+  );
+  assert.ok(remotePreflight.includes('grep -Fxq "$setting" "$env_file"'));
   for (const setting of expected) {
     assert.ok(
-      remotePreflight.includes(`grep -Fxq '${setting}'`),
+      remotePreflight.includes(`'${setting}'`),
       `remote preflight must require ${setting}`,
     );
   }
