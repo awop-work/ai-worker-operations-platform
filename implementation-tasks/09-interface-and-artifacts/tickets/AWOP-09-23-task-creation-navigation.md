@@ -1,17 +1,17 @@
 # AWOP-09-23: タスク画面からの作成・相談再開
 
-- 状態：BLOCKED
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：[02](../../../requirements/02-project-access.md) §4.3、[03](../../../requirements/03-request-contract.md) §6.1、[09](../../../requirements/09-interface-and-artifacts.md) §14.1・§15.2
 - 対応AC：利用者承認済みの画面導線変更
 - 依頼根拠：2026-09-30「相談・依頼をタスク画面の作成ボタンから開く」「チケット化して進め、親完了後にPR」
-- 依存：AWOP-09-03、AWOP-09-04（ともにDONE）、[AWOP-09-21-C1](./AWOP-09-21-C1-fixed-role-auth.md)（追加Role認可。未完了）
+- 依存：AWOP-09-03、AWOP-09-04、[AWOP-09-21-C1](./AWOP-09-21-C1-fixed-role-auth.md)（いずれもDONE。C1は[Control Plane PR #120](https://github.com/awop-work/awop-control-plane/pull/120)で受入・develop統合済み）
 - 子Ticket：AWOP-09-23-C0
 - 所有Repository：`awop-web`
 - Canonical Group：AWOP-09-23
 - Integration target：`awop-web:develop`、正式記録は仕様Repositoryの`main`
-- Cross-repository integration order：[Control Plane PR #120](https://github.com/awop-work/awop-control-plane/pull/120)（AWOP-09-21-C1）のCritical DB Gate成功と`develop`統合後に、[Web PR #24](https://github.com/awop-work/awop-web/pull/24)を統合する
+- Cross-repository integration order：先行する[Control Plane PR #120](https://github.com/awop-work/awop-control-plane/pull/120)はCritical DB Gate成功後に`develop`へ統合済み。Web PR #24はこの順序条件を満たした状態でOPEN
 - Delivery Branch：`delivery/awop-09-23-task-creation`
 
 ## 目的
@@ -36,7 +36,7 @@ Request・Taskの状態契約、承認、本人認可、API Route、DB、Runner�
 - [x] Navigationはタスクに集約され、新規作成・相談一覧・詳細からタスク一覧へ戻れる
 - [x] 入力・承認・本人認可・Project境界を維持し、Task一覧の検索・状態絞り込みも維持する
 - [x] Viewer、追加RoleなしMember／Project Admin、403、未解決permission、Project不一致では作成リンクを隠す。作成RoleありMember／Project Adminではserver projectionに従う
-- [ ] Control Planeが`REQUEST_CREATOR`だけに`REQUEST_CREATE`を許可することをAWOP-09-21-C1で受け入れ、PR #120のCritical DB Gate成功後に`develop`へ統合する
+- [x] Control Planeが`REQUEST_CREATOR`だけに`REQUEST_CREATE`を許可することをAWOP-09-21-C1／PR #120で受け入れ、Critical DB Gate成功後に`develop`へ統合されたことを確認する
 - [x] 長い見出し・狭い画面・キーボード操作でもリンクを利用できる
 - [x] 子Ticketの実差分・対象検証・最終統合差分をCoordinatorが確認し、不要な構造やScope外変更がない
 
@@ -52,7 +52,7 @@ Request・Taskの状態契約、承認、本人認可、API Route、DB、Runner�
 
 狭い画面の折り返しとキーボードのfocus表示はCSS・実リンクと対象Testで確認した。実Browser目視とStaging Deployは未実施。通常CI対象外の既存home-route期待値矛盾1件は今回の対象外として記録し、対象Request Test成功と区別する。
 
-PR #24のBaseは最新develop `acbd756311090d688f2a6c2a5f88263b2857574e`。UI側の実装・検証は完了したが、Control Plane #120が未統合でCritical DB Gate失敗中のため、親Ticketは`BLOCKED`。新Testを内容変更なく`tests/task-creation-navigation.test.ts`へ配置し、既存Map Testを保持して最終配置の2件が成功した。最終Sourceの構造レビューでScope外変更、不要な抽象化がないことを確認した。UI導線の実装・検証は完了したが、追加Role認可のcross-repository Gateは未完了で、親の全ACは未受入。全体回帰は最終PR CIが所有する。
+PR #24のBaseは最新develop `acbd756311090d688f2a6c2a5f88263b2857574e`。UI側の実装・検証は完了し、Control Plane PR #120の最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`で[CI run 36742563202](https://github.com/awop-work/awop-control-plane/actions/runs/36742563202)の`check`とCritical DB Gate成功（24 pass／0 fail／0 skip）、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`での`develop`統合を確認した。先行Gateが解消したため、親Ticketを`DONE`とする。新Testを内容変更なく`tests/task-creation-navigation.test.ts`へ配置し、既存Map Testを保持して最終配置の2件が成功した。最終Sourceの構造レビューでScope外変更、不要な抽象化がないことを確認した。全体回帰は最終PR CIが所有する。
 
 ## 作業先と開始確認
 
@@ -60,11 +60,11 @@ Workerは既存Session `coordination/awop-11-02-c0` のWeb Worktreeを使う。B
 
 ## PR引渡し
 
-[通常Web PR #24](https://github.com/awop-work/awop-web/pull/24)は`develop`宛てでOPEN。最新Headは`084992b40c50941069ac8d1e5075adb4233dc7ca`、13ファイル、[Web CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)成功。変更には`src/app/project-settings/project-settings-api.ts`と`tests/task-creation-access.test.ts`を含む。Control Plane #120を先に統合する依存が満たされるまでWeb PRをMergeしない。
+[通常Web PR #24](https://github.com/awop-work/awop-web/pull/24)は`develop`宛てでOPEN。最新Headは`084992b40c50941069ac8d1e5075adb4233dc7ca`、13ファイル、[Web CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)成功。変更には`src/app/project-settings/project-settings-api.ts`と`tests/task-creation-access.test.ts`を含む。Control Plane #120の先行統合条件は満たされている。
 
-## 2026-09-30 レビュー修正・残るGate
+## 2026-09-30 レビュー修正・先行Gate解消
 
-P1の統合順序とP2のScope／Evidenceを反映した。AWOP-09-21-C1とControl Plane PR #120の認可実装は別Repositoryの先行依存である。[Control Plane PR #120](https://github.com/awop-work/awop-control-plane/pull/120)のHead `6752655908859f853e6d0bfafc810cd652cd1a4b`は[CI run 36721176552](https://github.com/awop-work/awop-control-plane/actions/runs/36721176552)で通常check成功、Critical database gates失敗。Gateが成功し#120が`develop`へ入るまで本TicketとWeb PR #24をBLOCKEDとして保持し、Web PRのMergeを行わない。
+P1の統合順序とP2のScope／Evidenceを反映した。AWOP-09-21-C1とControl Plane PR #120の認可実装は別Repositoryの先行依存である。レビュー時点のPR #120 Head `6752655908859f853e6d0bfafc810cd652cd1a4b`は[CI run 36721176552](https://github.com/awop-work/awop-control-plane/actions/runs/36721176552)で通常check成功、Critical database gates失敗だったため、本Ticketを一時`BLOCKED`として統合順序を固定した。その後、最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`の[run 36742563202](https://github.com/awop-work/awop-control-plane/actions/runs/36742563202)でCritical DB Gateは24 pass／0 fail／0 skipとなり、2026-09-30T17:06:02Zにmerge commit `d513d206e070a7f09d356200e9901c5997d3e729`で`develop`へ統合された。先行条件は解消済み。
 
 ## Ticket ID訂正
 
