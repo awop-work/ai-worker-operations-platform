@@ -363,21 +363,39 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-21 | [要件反映](./tickets/AWOP-09-21-requirement-alignment.md) | 50（子Ticket合計） | AWOP-09-19 | BACKLOG |
-+| AWOP-09-21-C0 | [共通Runner会話契約](./tickets/AWOP-09-21-C0-runner-conversation-contract.md) | 3 | AWOP-09-19 | BACKLOG |
-| AWOP-09-21-C1 | [固定Role・追加Role認可](./tickets/AWOP-09-21-C1-fixed-role-auth.md) | 4 | AWOP-09-19 | BACKLOG |
-| AWOP-09-21-C2 | [Request・初期計画の接続](./tickets/AWOP-09-21-C2-request-plan-control.md) | 5 | C0、C1 | BACKLOG |
-| AWOP-09-21-C3 | [Runner会話と計画見直し](./tickets/AWOP-09-21-C3-runner-conversation.md) | 5 | C0、C2 | BACKLOG |
-| AWOP-09-21-C4 | [Web Chatと追加Role操作](./tickets/AWOP-09-21-C4-web-request-plan.md) | 4 | C1〜C3 | BACKLOG |
-| AWOP-09-21-C5 | [仕様競合・Human Gate判定](./tickets/AWOP-09-21-C5-conflict-gate-control.md) | 4 | C1、C13 | BACKLOG |
-| AWOP-09-21-C6 | [競合判断画面](./tickets/AWOP-09-21-C6-conflict-gate-web.md) | 3 | C5 | BACKLOG |
-| AWOP-09-21-C7 | [Runner手動Integration照合](./tickets/AWOP-09-21-C7-runner-manual-integration.md) | 4 | AWOP-09-19 | BACKLOG |
-| AWOP-09-21-C8 | [手動Integration Evidence](./tickets/AWOP-09-21-C8-control-manual-integration.md) | 3 | C7 | BACKLOG |
-| AWOP-09-21-C9 | [手動Integration入力画面](./tickets/AWOP-09-21-C9-web-manual-integration.md) | 2 | C8 | BACKLOG |
-| AWOP-09-21-C10 | [Provider許可要件変更](./tickets/AWOP-09-21-C10-control-provider-policy.md) | 3 | C1 | BACKLOG |
-| AWOP-09-21-C11 | [Claude Code実接続](./tickets/AWOP-09-21-C11-runner-claude-code.md) | 5 | C3、C10 | BACKLOG |
-| AWOP-09-21-C12 | [AI許可UI整理](./tickets/AWOP-09-21-C12-web-cli-settings.md) | 2 | C10、C11 | BACKLOG |
-| AWOP-09-21-C13 | [Supervisor仕様意図判定](./tickets/AWOP-09-21-C13-runner-spec-intent.md) | 3 | C0、C3 | BACKLOG |
+| AWOP-09-21 | [要件反映](./tickets/AWOP-09-21-requirement-alignment.md) | 77（子Ticket合計） | AWOP-09-19 | IN_PROGRESS |
+| AWOP-09-21-C0 | [共通Runner会話契約](./tickets/AWOP-09-21-C0-runner-conversation-contract.md) | 3 | AWOP-09-19 | DONE |
+| AWOP-09-21-C1 | [固定Role・追加Role認可](./tickets/AWOP-09-21-C1-fixed-role-auth.md) | 4 | AWOP-09-19 | DONE |
+| AWOP-09-21-C2 | [Request・初期計画の接続](./tickets/AWOP-09-21-C2-request-plan-control.md) | 5 | C0、C1 | DONE |
+| AWOP-09-21-C14 | [Control Plane会話配送](./tickets/AWOP-09-21-C14-control-runner-conversation-delivery.md) | 4 | C0、C1、C2 | DONE |
+| AWOP-09-21-C3 | [Runner会話と計画見直し](./tickets/AWOP-09-21-C3-runner-conversation.md) | 5 | C0、C2、C14 | DONE |
+| AWOP-09-21-C15 | [追加Roleの管理者向け読取](./tickets/AWOP-09-21-C15-control-additional-role-read.md) | 2 | C1 | DONE |
+| AWOP-09-21-C16 | [計画読取・見直し相談の本番経路](./tickets/AWOP-09-21-C16-control-plan-chat-route.md) | 3 | C2、C3、C14 | DONE |
+| AWOP-09-21-C4-D0 | [Web ChatとC2 API接続](./tickets/AWOP-09-21-C4-D0-web-request-chat.md) | 2 | C1、C2 | DONE |
+| AWOP-09-21-C4-D1 | [Web追加Role管理画面](./tickets/AWOP-09-21-C4-D1-web-additional-role-settings.md) | 2 | C1、C4-D0、C15契約 | DONE |
+| AWOP-09-21-C4 | [Web Chatと追加Role操作](./tickets/AWOP-09-21-C4-web-request-plan.md) | 2 | C1〜C3、C15、C16、C4-D0、C4-D1 | DONE |
+| AWOP-09-21-C5 | [仕様競合・Human Gate判定](./tickets/AWOP-09-21-C5-conflict-gate-control.md) | 4 | C1、C13 | DONE |
+| AWOP-09-21-C6 | [競合判断画面](./tickets/AWOP-09-21-C6-conflict-gate-web.md) | 3 | C5 | DONE |
+| AWOP-09-21-C6-D0 | [保存済み競合判断材料のAPI投影](./tickets/AWOP-09-21-C6-D0-control-conflict-projection.md) | 1 | C5 | DONE |
+| AWOP-09-21-C7 | [Runner手動Integration照合](./tickets/AWOP-09-21-C7-runner-manual-integration.md) | 4 | AWOP-09-19 | DONE |
+| AWOP-09-21-C8 | [手動Integration Evidence](./tickets/AWOP-09-21-C8-control-manual-integration.md) | 3 | C7 | DONE |
+| AWOP-09-21-C8-D1 | [Runner手動統合確認Command](./tickets/AWOP-09-21-C8-D1-runner-manual-integration-command.md) | 3 | C7、C8契約確定 | DONE |
+| AWOP-09-21-C9 | [手動Integration入力画面](./tickets/AWOP-09-21-C9-web-manual-integration.md) | 2 | C8 | DONE |
+| AWOP-09-21-C10 | [Provider許可要件変更](./tickets/AWOP-09-21-C10-control-provider-policy.md) | 3 | C1 | DONE |
+| AWOP-09-21-C11-D0 | [両CLIのLocal Adapter](./tickets/AWOP-09-21-C11-D0-runner-cli-adapters.md) | 2 | C0、C10 | DONE |
+| AWOP-09-21-C11 | [Claude Code実接続](./tickets/AWOP-09-21-C11-runner-claude-code.md) | 3 | C3、C10、C11-D0 | DONE |
+| AWOP-09-21-C12 | [AI許可UI整理](./tickets/AWOP-09-21-C12-web-cli-settings.md) | 2 | C4、C10、C11、C12-D0／D1／D2 | DONE |
+| AWOP-09-21-C12-D0 | [CLI利用可否のProtocol契約](./tickets/AWOP-09-21-C12-D0-protocol-cli-availability.md) | 2 | C0、C11 | DONE |
+| AWOP-09-21-C12-D1 | [RunnerのCLI利用可否報告](./tickets/AWOP-09-21-C12-D1-runner-cli-availability.md) | 2 | C12-D0、C11 | DONE |
+| AWOP-09-21-C12-D2 | [本人RunnerのCLI状態API](./tickets/AWOP-09-21-C12-D2-control-cli-availability.md) | 3 | C12-D0／D1 | DONE |
+| AWOP-09-21-C13 | [Supervisor仕様意図判定](./tickets/AWOP-09-21-C13-runner-spec-intent.md) | 3 | C0、C3、C13-D0、C13-D1 | DONE |
+| AWOP-09-21-C13-D0 | [仕様意図判定のProtocol根拠契約](./tickets/AWOP-09-21-C13-D0-protocol-spec-intent-review.md) | 2 | C0 | DONE |
+| AWOP-09-21-C13-D1 | [仕様意図判定のControl Plane受信](./tickets/AWOP-09-21-C13-D1-control-spec-intent-ingress.md) | 3 | C13-D0、C14 | DONE |
+
+| AWOP-09-21-C17 | [Control PlaneのPR引渡し](./tickets/AWOP-09-21-C17-control-pr-delivery.md) | 1 | C12、C13 | IN_PROGRESS |
+| AWOP-09-21-C18 | [RunnerのPR引渡し](./tickets/AWOP-09-21-C18-runner-pr-delivery.md) | 1 | C12、C13 | IN_PROGRESS |
+| AWOP-09-21-C19 | [WebのPR引渡し](./tickets/AWOP-09-21-C19-web-pr-delivery.md) | 1 | C12、C13 | IN_PROGRESS |
+
 
 ## 領域外
 

@@ -1,8 +1,8 @@
 # AWOP-09-21: 更新済み要件をRuntimeと画面へ反映する
 
-- 状態：BACKLOG
+- 状態：IN_PROGRESS
 - 優先度：P0
-- 見積もり：50人日（子Ticket合計。各子のScopeを着手前に再確認する）
+- 見積もり：77人日（子Ticket合計。各子のScopeを着手前に再確認する）
 - 対応要件：`requirements/02-project-access.md`、`03-request-contract.md`、`04-workflow.md`、`05-local-runner.md`、`07-conflict-and-gates.md`、`09-interface-and-artifacts.md`、`12-acceptance-scenarios.md`のcommit `9181b82`
 - 対応AC：AC-01、AC-02、AC-04、AC-06、AC-13、AC-17、AC-27
 - 依存：AWOP-09-19（DONE）
@@ -22,10 +22,10 @@
 ## 子Ticket
 
 - 共通契約：[C0](./AWOP-09-21-C0-runner-conversation-contract.md)
-- 権限と依頼：[C1](./AWOP-09-21-C1-fixed-role-auth.md)、[C2](./AWOP-09-21-C2-request-plan-control.md)、[C3](./AWOP-09-21-C3-runner-conversation.md)、[C4](./AWOP-09-21-C4-web-request-plan.md)
-- 競合とHuman Gate：[C13](./AWOP-09-21-C13-runner-spec-intent.md)、[C5](./AWOP-09-21-C5-conflict-gate-control.md)、[C6](./AWOP-09-21-C6-conflict-gate-web.md)
-- 手動Integration Confirmation：[C7](./AWOP-09-21-C7-runner-manual-integration.md)、[C8](./AWOP-09-21-C8-control-manual-integration.md)、[C9](./AWOP-09-21-C9-web-manual-integration.md)
-- AI CLIとProvider設定：[C10](./AWOP-09-21-C10-control-provider-policy.md)、[C11](./AWOP-09-21-C11-runner-claude-code.md)、[C12](./AWOP-09-21-C12-web-cli-settings.md)
+- 権限と依頼：[C1](./AWOP-09-21-C1-fixed-role-auth.md)、[C2](./AWOP-09-21-C2-request-plan-control.md)、[C14](./AWOP-09-21-C14-control-runner-conversation-delivery.md)、[C3](./AWOP-09-21-C3-runner-conversation.md)、[C15](./AWOP-09-21-C15-control-additional-role-read.md)、[C16](./AWOP-09-21-C16-control-plan-chat-route.md)、[C4-D0](./AWOP-09-21-C4-D0-web-request-chat.md)、[C4-D1](./AWOP-09-21-C4-D1-web-additional-role-settings.md)、[C4](./AWOP-09-21-C4-web-request-plan.md)
+- 競合とHuman Gate：[C13-D0](./AWOP-09-21-C13-D0-protocol-spec-intent-review.md)、[C13-D1](./AWOP-09-21-C13-D1-control-spec-intent-ingress.md)、[C13](./AWOP-09-21-C13-runner-spec-intent.md)、[C5](./AWOP-09-21-C5-conflict-gate-control.md)、[C6-D0](./AWOP-09-21-C6-D0-control-conflict-projection.md)、[C6](./AWOP-09-21-C6-conflict-gate-web.md)
+- 手動Integration Confirmation：[C7](./AWOP-09-21-C7-runner-manual-integration.md)、[C8](./AWOP-09-21-C8-control-manual-integration.md)、[C8-D1](./AWOP-09-21-C8-D1-runner-manual-integration-command.md)、[C9](./AWOP-09-21-C9-web-manual-integration.md)
+- AI CLIとProvider設定：[C10](./AWOP-09-21-C10-control-provider-policy.md)、[C11-D0](./AWOP-09-21-C11-D0-runner-cli-adapters.md)、[C11](./AWOP-09-21-C11-runner-claude-code.md)、[C12-D0](./AWOP-09-21-C12-D0-protocol-cli-availability.md)、[C12-D1](./AWOP-09-21-C12-D1-runner-cli-availability.md)、[C12-D2](./AWOP-09-21-C12-D2-control-cli-availability.md)、[C12](./AWOP-09-21-C12-web-cli-settings.md)
 
 ## 対象外
 
@@ -44,6 +44,8 @@
 
 - [ ] 子Ticketごとの局所検証と契約・認可・否定系Evidence
 - [ ] Web↔Control Plane↔Runner↔Protocolの代表E2E
+
+利用者指示により、実認証済みCodex CLI／Claude CodeとRepository横断の代表E2Eは子Ticketの局所実装・必須の機能固有Gateを受け入れた後、親の最終統合Snapshotでまとめて実施する。子TicketのDB・認可・契約・否定系の必須検証は先送りしない。
 
 ## 実装メモ
 
