@@ -305,6 +305,13 @@ if [[ "$target" == "control-plane" ]]; then
   sudo -u awop-control-plane grep -Fxq "CREDENTIALS_DIRECTORY=$secrets_directory" "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id' "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_LIVENESS_CONCURRENCY=2' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_LIVENESS_BATCH_SIZE=50' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_CANCEL_CONCURRENCY=2' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_CANCEL_BATCH_SIZE=10' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_RESULT_CONCURRENCY=2' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_RESULT_BATCH_SIZE=20' "$env_file"
+  sudo -u awop-control-plane grep -Fxq 'AWOP_SAFETY_POLL_INTERVAL_MS=100' "$env_file"
 
   current_stage="migration-preflight"
   migration_table_query="SELECT to_regclass(current_schema() || '._prisma_migrations') IS NOT NULL;"
