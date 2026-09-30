@@ -52,7 +52,7 @@
 | B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
 | B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
 | B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
-| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、予約安全容量、拒否理由Code・再試行時刻、Project公平Schedulerの初期値とProduction判断条件 | Production開始前。AWOP-10-08のコード検証完了とは別のDecision Gate |
+| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、安全処理Workerの分離・Concurrency・Batch Size・Poll Interval、Project公平Schedulerの初期値とProduction判断条件 | Revision 1を2026-10-01に承認。2 GB／4 GB容量合否は別途実測で判断 |
 
 #### B-02 廃止決定
 
@@ -140,9 +140,23 @@ B-07 Revision 3は、運用担当が2026-09-26T07:44:00ZにVPS OSをUbuntu Serve
 
 Decision Hash: `sha256:9c233cafc54b40a6e794a8ecca6451fe690b16b769ca1e19cba2b52b17264860`
 
-#### B-09 未決定
+#### B-09 Revision 1：Safety Worker分離と初期値
 
-B-09は、Control Serverが複数Projectを一つのサービスで扱うための負荷上限とProduction判断条件を決める項目である。サービス全体とProject単位のRunnable Queue・高負荷Job Queue上限、同時実行数、安全処理の予約容量、拒否時の理由Code・再試行可能時刻、Project公平Schedulerの初期値と判断根拠を別途承認する。AWOP-10-08はコードと専用Databaseの自動Testで契約を検証して完了できるが、実VPS容量の合否は判定しない。未確認の2 GB／4 GB容量を合格とみなさず、B-09の承認前はProductionへ進めない。B-07の4 GB再検証条件は容量不足が判明した場合の条件として維持する。
+Control Serverの安全処理は、受付容量で外部操作を拒否する一つの共通Safety Queueではなく、認証・入力検証後に永続化して受付を完了し、その後の処理を同一Control Plane Process内の常駐Workerへ分離する。WorkerはLiveness（Heartbeat／Lease失効）、Cancel（Cancel／safe stop）、Result（Execution Result／Report）の3系統とし、系統間のHead-of-line blockingを避ける。Cancel／Resultの候補選択はProject公平とし、受付済み操作を混雑だけを理由に破棄または外部再送へ戻さない。
+
+初期リリースの設定値を次で固定する。
+
+- `AWOP_LIVENESS_CONCURRENCY=2`
+- `AWOP_LIVENESS_BATCH_SIZE=50`
+- `AWOP_CANCEL_CONCURRENCY=2`
+- `AWOP_CANCEL_BATCH_SIZE=10`
+- `AWOP_RESULT_CONCURRENCY=2`
+- `AWOP_RESULT_BATCH_SIZE=20`
+- `AWOP_SAFETY_POLL_INTERVAL_MS=100`
+
+Batch Sizeは一度のDB取得上限、Concurrencyは同時処理上限とする。個々のTask／Execution状態変更は原則として操作単位のTransactionで確定し、Batch Size件を一つの巨大Transactionへまとめない。Worker失敗時は未完了状態をDBへ残し、Control Plane内部で再試行する。Control Plane停止時は新規取得を止め、未完了操作を永続状態から再開できることを必須とする。
+
+初期リリースではTypeScript Runtimeを使用する。Worker RuntimeのRust化や別Process化は第2フェーズ以降の性能計測結果を根拠に判断し、初期リリース条件には含めない。2 GB／4 GB構成の容量合否は本Revisionでも確定せず、容量不足が判明した場合はB-07の条件に従う。
 
 ### 21.3 ハッカソン後に決定する項目
 
