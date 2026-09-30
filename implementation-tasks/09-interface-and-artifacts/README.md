@@ -6,6 +6,15 @@
 
 5人日を超えるチケットは親チケットである。着手前に受け入れ条件を変えず、1〜5人日の子チケットへ分割する。
 
+## タスク作成導線の追補
+
+利用者承認の[AWOP-09-23](./tickets/AWOP-09-23-task-creation-navigation.md)は、タスク一覧から作成・作成途中の相談再開へ進むWeb導線。親受入完了後に親単位で通常PRを作成する。
+
+| ID | チケット | 工数 | 依存 | 状態 |
+| --- | --- | ---: | --- | --- |
+| AWOP-09-23 | [タスク画面からの作成・相談再開](./tickets/AWOP-09-23-task-creation-navigation.md) | 1 | AWOP-09-03、AWOP-09-04 | DONE |
+| AWOP-09-23-C0 | [タスク作成と相談再開のWeb導線](./tickets/AWOP-09-23-C0-task-creation-entry.md) | 1 | AWOP-09-03、AWOP-09-04 | DONE |
+
 ## チケット
 
 | ID | チケット | 人日 | 主な依存 |
