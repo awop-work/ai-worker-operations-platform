@@ -22,7 +22,7 @@
 ## 対象
 
 - [x] 固定Commitを照合したローカルCloneを読み取り、Generic Git Analyzerで初期解析Draftを作る
-- [x] 専用`awop_test`内の隔離Schemaで通常のProject作成から管理者MembershipとMap Version 0を確認する
+- [x] 専用`awop_test`内の隔離Schemaで正式なローカルDEMO作成コマンドから管理者Membership、Map Version 0、自動化3設定ONを確認する
 - [x] 認証済み初期解析Route、Runner Command／Result、Draft確認の既存製品経路へ実解析結果を渡し、Map Versionの進行を確認する
 - [x] 二つ目のProjectの初期状態へ前ProjectのTask／Mapが混入しないことを確認する
 
@@ -52,3 +52,9 @@ AWOP-11-02-C0は`DONE`。固定Demo Commitは非公開Remoteから読み取りCl
 ## Coordinator受入確認（2026-09-30）
 
 Worker attempt 1・2のReportと実差分を確認した。固定CommitのGeneric Git解析結果19件を、二つの隔離Projectのうち一つで認証済み初期解析RouteからRunner Command／Result、Draft提出・確認へ渡すIntegration Testを追加した。対象Testは専用ローカル`awop_test`で非Skip実行し、1件成功・失敗0・Skip0。Map Versionは対象Projectで0→1、別Projectで0のまま、後者のTask・Map Versionは0件だった。試験後の専用Schema残存は0件。型検査、対象Lint、`git diff --check`も成功した。製品Sourceの変更はC0の受入済み修正だけで、この子TicketはTestと型検査登録のみ。親の別端末再生成とRemote後片付けは別途判定する。
+
+## PR #119レビュー修正の受入（2026-09-30）
+
+上節は当初の実装記録である。DEMO作成時のB-05契約と実行Evidenceの修正は正式追補[AWOP-11-02-R2](./AWOP-11-02-R2-demo-creation-and-acceptance.md)で扱う。製品Source・運用コマンド・CI・Runbookの追加ScopeはR2に明記し、当初のWorker Scopeを事後的に拡張しない。
+
+正式受入Testは固定Demo Commit `504a6944aec65b5cf4e03c5cf47ed052c132bc58` の読み取りCloneを照合し、ローカルDEMO作成コマンド、認証済み初期解析、Runner Command／Result、Draft提出・確認を通す。Node 24と隔離`awop_test`でこの固定CommitのTest、および別ファイルの合成Source回帰Testが計2 pass、0 fail、0 skipとなった。両Testは同じ製品経路Helperを使うが、CIの合成Source回帰成功は固定Demo Commitの受入Evidenceへ代用しない。

@@ -160,6 +160,8 @@ C0修正を含むControl Plane Snapshotで`npm run build:control-plane-tests`が
 
 ## Coordinator親Ticket受入（2026-09-30）
 
+以下は初回受入時の記録。PR #119レビュー後のDEMO作成境界と固定Source受入の修正は[R2](./AWOP-11-02-R2-demo-creation-and-acceptance.md)を正本とする。現行のローカルDEMOはserver-owned作成コマンドから生成し、作成時のB-05三設定ONを検証する。初期解析・Workflowは通常の製品経路を使う。合成SourceのCI回帰と、実Demo固定Commitの非Skip受入は別Gateとして記録する。
+
 子Ticket AWOP-11-02-C0とC1を受け入れた。C1は固定Demo Commitの実Git解析結果19件を使い、専用ローカル`awop_test`の使い捨てSchemaでProject作成、管理者Membership、Map Version 0、認証済み初期解析Route、Runner Command／Result、Draft提出・確認、Map Version 1への進行を1件の非Skip Integration Testで確認した。二つ目のProjectはMap Version 0、TaskとMap Versionは0件のままで、Schema残存も0件。Demo専用の製品経路や認可迂回は追加していない。
 
 別端末の試験専用VPSでは、固定Commitから独立Cloneを2回作り、同じ初期状態FileのSHA-256を照合した。固定依存でそれぞれ使い捨てSQLiteのPrisma生成、Schema反映、Seed、Map Version 0のGit tree照合に成功した。2回目の最終DBを件数だけ読み取り、Project 1件、Member 2件、Map Version 0、Task 0件を確認した。1回目のDB本文・件数は保存していないが、同一Commit・初期状態FileとSeed／解析照合の成功で再生成の一致を確認した。試験用VPSの一時Directoryは削除済み。製品初期解析はローカルC1、別端末の初期Data再生成はこのVPS試験で確認したもので、VPSで製品Control Planeを実行したとは扱わない。
