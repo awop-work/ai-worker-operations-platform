@@ -52,3 +52,7 @@ Coordinatorは統合後のSourceと保存済みローカル設定を使い、別
 ## Repository整理時の保存（2026-09-30）
 
 未Commitだった受入済み7ファイルをControl Planeの専用ローカルBranch `coordination/awop-10-10-local-startup`、Commit `e643a2b`へ保存した。Sourceの追加修正や成功済み検証の再実行はしていない。Worktreeはclean。main／developへの統合、Remote Push、PR、Staging配置は未実施であり、通常Checkoutのmainへ起動修正が入ったとは扱わない。
+
+利用者のmain統合・Push指示により、保存Commitの7ファイルだけを最新mainへ競合なく取り込んだ。mainの統合Commitは `0f4a38c`。古いBranchに含まれる別Ticketの差分は取り込まない。
+
+統合mainで全対象Typecheck、変更Source／TestのLint、Production Runtime 8件とRuntime Owner 10件のUnit Test、差分検査が成功した。通常CheckoutのProtocol依存は欠落・旧成果物だったため、lockfile指定の固定Commitを既存ローカルGit ObjectからBuildしてnode_modulesだけ修復した。Source／lockfileは変更せず、外部依存取得と実DB／Staging操作は行っていない。origin/mainへPush済み。IDLEのWorker Worktreeも最新mainへ更新し、保存用Branchを削除した。
