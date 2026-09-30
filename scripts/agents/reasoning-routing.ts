@@ -4,7 +4,7 @@ import {
   type WorkerId,
 } from "./coordination-lib.js";
 
-export const WORKER_MODEL = "gpt-5.6-luna" as const;
+export const WORKER_MODEL = "gpt-6-luna" as const;
 export const REASONING_EFFORTS = Object.freeze(["low", "medium", "high", "max"] as const);
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];

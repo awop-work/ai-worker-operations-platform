@@ -34,18 +34,21 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-09-30）
 
-正式Ticket 788件：`DONE` 752／`IN_PROGRESS` 0／`READY` 0／`BACKLOG` 16／`TODO` 10／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 790件：`DONE` 754／`IN_PROGRESS` 2／`READY` 0／`BACKLOG` 16／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
-[AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は`DONE`。タスク一覧から作成・相談再開へ進むWeb導線を実装し、親AC・対象検証・最新developへの統合を確認した。親単位の通常PRで引き渡す。
+[AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は`DONE`。タスク作成・相談再開の導線を受け入れ、Webの通常PR #24（develop宛て、CI成功）と仕様の通常PR #229で引き渡した。受入とStaging配置は区別する。
 
-利用者依頼の局所修正 `AWOP-09-11-R2` は `DONE`。保護Project画面の未認証Login遷移をWebで実装・局所検証し、11-05の実Demo成功数へは算入しない。
+[AWOP-10-10-R2](./10-deployment-and-quality/tickets/AWOP-10-10-R2-local-development-startup.md)と[R3](./10-deployment-and-quality/tickets/AWOP-10-10-R3-main-local-startup-integration.md)は`DONE`。開発loopbackのHTTP起動でRunnerを利用不可とし、本番HTTPS条件とmainのSafety Queueを維持した。局所検証と実ローカル起動・Health 200は確認済み。Control Planeの製品差分は未Commitで、PR・Staging配置は未実施。
 
-利用者依頼の局所修正 `AWOP-09-11-R3` は `DONE`。Project Navigation／Mapの文言とRepository一覧の表示を修正し、PR #22レビューで指摘されたNavigation回帰検証を通常CI対象へ追加した。
+[AWOP-09-11-R2](./09-interface-and-artifacts/tickets/AWOP-09-11-R2-unauthenticated-login-redirect.md)と[R3](./09-interface-and-artifacts/tickets/AWOP-09-11-R3-project-copy-repository-layout.md)は`DONE`。未認証時のLogin遷移、表示文言、Repository一覧を修正し、Web PR #21／#22のCIと必要な局所検証を確認した。仕様の正式Ticketはmainに反映済み。
 
-### 先に処理する受入待ち
+### 現在の未完了作業
 
-1. `AWOP-10-10`：W25ローカル開始GateとStaging HTTPS入口を照合して`DONE`。
-2. `AWOP-10-11`：実Stagingの残る受入を確認して`DONE`。親`AWOP-10-01`も`DONE`。
+- [AWOP-11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)：`IN_PROGRESS`。三回Demoの手順と記録欄は準備済み。StagingのProject読取503は解消し、Demo Repository登録と自動化設定を確認した。利用可能な通常Runnerと同一Release CandidateでのRequest→DONEは未確認、連続成功数は0。
+- [AWOP-11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md)：`IN_PROGRESS`。Release Runbook草案を準備済み。別担当者の再現確認と演習は未完了。
+- [AWOP-10-09](./10-deployment-and-quality/tickets/AWOP-10-09-security-recovery.md)とC0／C1、AWOP-11-01／11-04／11-06、AWOP-12-07／12-08は`TODO`。BACKLOGは16件で、個別の対象・依存は正式Ticketを正本とする。
+
+2026-10-09のハッカソンDemoを優先し、運用担当の決定により実Backup取得・復元演習を初回リリースの受入条件から外す。これらは10月9日の終了後に行う。延期を完了として集計せず、初回Demoの開始を止める条件にも使わない。
 
 ### 2列の実装順
 
@@ -54,10 +57,10 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W11〜W12 | ~~`AWOP-04-04-D0 → D1 → AWOP-04-04`~~ | ~~`AWOP-08-05-C1 → AWOP-08-05`~~ → ~~`AWOP-01-06-PROP`~~ |
 | W13〜W16 | ~~`AWOP-04-06-D0 → D1 → D2 → AWOP-04-06`~~ → ~~`AWOP-04-07-D0 → D1 → AWOP-04-07`~~ | ~~`AWOP-06-06 → AWOP-06-08`~~ → ~~`AWOP-07-04-C0 → C1 → AWOP-07-04`~~ → ~~`AWOP-07-06-C0 → C1 → AWOP-07-06`~~ → ~~`AWOP-07-07-C0〜C2 → AWOP-07-07`~~ → ~~`AWOP-07-10-C0〜C1 → AWOP-07-10`~~ → ~~`AWOP-07-09-C0〜C1 → AWOP-07-09`~~ → ~~`AWOP-07-08-C0〜C1 → AWOP-07-08`~~ → ~~`AWOP-08-06-C0 → C1 → AWOP-08-06`~~ → ~~`AWOP-09-03-C0〜C2 → AWOP-09-03`~~ → ~~`AWOP-09-04-C0〜C2 → AWOP-09-04`~~ |
 | W17〜W19 | ~~`AWOP-04-08-D0 → D1 → D2 → D3 → AWOP-04-08`~~ → ~~`AWOP-04-09-D0〜D1 → AWOP-04-09`~~ → ~~`AWOP-04-10-D0〜D2 → AWOP-04-10`~~ | ~~`AWOP-07-11-C0〜C2 → AWOP-07-11`~~ |
-| W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
-| W24〜W25 | なし | ~~`AWOP-09-05-C0-I1 → AWOP-09-05-C0 → AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05-R1 → AWOP-09-05`~~ → ~~`AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11 → AWOP-09-11-R1`~~ → `AWOP-12-04`、`AWOP-12-06` |
+| W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → ~~`AWOP-12-05`~~ |
+| W24〜W25 | なし | ~~`AWOP-09-05-C0-I1 → AWOP-09-05-C0 → AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05-R1 → AWOP-09-05`~~ → ~~`AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11 → AWOP-09-11-R1`~~ → ~~`AWOP-12-04`~~、~~`AWOP-12-06`~~ |
 | W26〜W32 | ~~`AWOP-10-10`~~ → ~~`AWOP-10-11 → AWOP-10-01`~~ → (~~`AWOP-10-02-C0`~~ → ~~`AWOP-10-02-C1`~~ → ~~`AWOP-10-02`~~ → ~~`AWOP-10-06-C0 → AWOP-10-06-C1 → AWOP-10-06`~~ ∥ ~~`AWOP-10-08-C0〜C1 → AWOP-10-08`~~) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
-| W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02-C0 → AWOP-11-02-C1 → AWOP-11-02 → AWOP-11-02-R1／R2`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
+| W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | ~~`AWOP-11-02-C0 → AWOP-11-02-C1 → AWOP-11-02 → AWOP-11-02-R1／R2`~~、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
 ### Dispatchと検証の扱い
 

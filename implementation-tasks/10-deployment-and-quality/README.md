@@ -8,6 +8,10 @@
 
 ## チケット
 
+[AWOP-10-10-R3](./tickets/AWOP-10-10-R3-main-local-startup-integration.md) は最新mainとR2の起動修正を統合する追補。状態は `DONE`。
+
+ローカル開発の起動不整合を [AWOP-10-10-R2](./tickets/AWOP-10-10-R2-local-development-startup.md) で修正し、局所検証と実Health 200を確認して `DONE`。HTTP開発時のRunnerは利用不可とし、RunnerのHTTPS必須条件を維持する。
+
 | ID | チケット | 人日 | 主な依存 |
 | --- | --- | ---: | --- |
 | AWOP-10-01 | [Staging、Caddy、TLS](./tickets/AWOP-10-01-staging-tls.md) | 8 | AWOP-01-01、B-07 |

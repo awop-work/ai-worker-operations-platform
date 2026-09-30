@@ -1,6 +1,6 @@
 # AWOP-11-05: Demo三回連続とEvidence
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.5
@@ -37,3 +37,53 @@
 ## 実装メモ
 
 領域12のEvidence出力を再利用する。Demo用に同じ証跡を重複保存しない。
+
+## Coordinator先行割当（2026-09-29）
+
+AWOP-11-02の局所Reset入力と受入済みAWOP-12-03のTest Registryを固定契約として、実Demo前に記録手順だけを準備する。各回のRelease Candidate／Build、開始時刻、Reset結果、Task／Commit／Map Version、RequestからDONEまでの結果と既存Evidence参照を一箇所で照合できるようにする。途中失敗・異なるBuild・Evidence欠落を連続成功へ数えず、次回を0から始める手順を明記する。3回の実実行、AWOP Project／GitHub／Stagingの操作、Release Candidateの合格判定はこの割当に含めない。実Demoの受入はAWOP-11-02と必要な製品経路が成立した後に行い、本Ticketは`IN_PROGRESS`のまま維持する。
+
+## Write Scope
+
+- `docs/dev/demo-rehearsal.md`
+
+既存のEvidenceやTest Registryを複製しない。必要な結果欄と元Evidenceへの参照だけを持つ。
+
+## Coordinator回収（2026-09-29、attempt 1）
+
+Workerは`docs/dev/demo-rehearsal.md`に、各回のReset、固定Release Candidate／Build、UTC開始時刻、Request／Task、統合Commit、Map Version、結果と既存Evidence参照を記す手順を追加した。Reportと新規Fileを照合し、参照先のTest Registry IDとMarkdownの差分Checkを確認して`_collect`した。失敗、Evidence欠落、Build不一致時は連続回数を0へ戻す。実Demoは未実施であり、3回連続成功と元Evidenceの完全性は未確認。Ticketは`IN_PROGRESS`を維持する。
+
+実行開始の前提として、AWOP-11-02の実Project／Repository Binding／初期解析とCleanup、通常Runnerの一般Task受領、同一Release Candidateを確認する。Web PR #19とControl Plane PR #117のRepository登録は現時点でOpenであり、StagingのRelease Candidateへの反映をまだ確認していない。局所Fixtureの2回Resetや手順書の作成をDemo成功回数へ含めない。
+
+## Coordinator PR統合確認（2026-09-29）
+
+Web PR #19とControl Plane PR #117は`develop`へMerge済みで、各CIも成功した。Repository登録の実Staging反映とAWOP-11-02の受入は未確認のため、三回連続Demoはまだ開始していない。通常Runnerの一般Task受領Gateも残る。Ticketは`IN_PROGRESS`を維持する。
+
+## Coordinator Staging配置確認（2026-09-29）
+
+WebとControl Planeの自動Staging Deployは両方成功した。配置ManifestのRelease IDはAWOP-11-02に記録した。実Projectの初期化、通常Runnerの一般Task受領、固定Release CandidateでのRequest→DONEは未実行であり、三回連続成功数は0のまま。
+
+現行StagingのWebは後続PR #20のReleaseへ更新済み。現行のWeb／Control Plane Release IDとHealthの照合はAWOP-11-02に記録した。三回の計測を始める前に、この組み合わせを同一Release Candidateとして固定し、Project初期化と通常Runner経路を実際に確認する。
+
+## Coordinator実Demo開始判定（2026-09-30）
+
+AWOP-11-02の製品画面確認では、GitHubログイン後の既存Project本文がデータ取得エラーを表示し、Demo Projectの作成と初期解析へ進めていない。通常Runnerの一般Task受領も未確認。したがって本TicketのDemo実行は未開始、連続成功数は0。局所FixtureのResetとStaging Serviceの`active`を成功回数へ算入しない。Ticketは`IN_PROGRESS`を維持する。
+
+その後、AWOP-11-02で試験専用Projectを作成できたが、認証済みのProject Dashboard／Members／Settings APIがHTTP 503となり、Repository登録と初期解析へ進めていない。実Demoの連続成功数は引き続き0。
+
+## Coordinator局所準備と実行Gate（2026-09-30）
+
+AWOP-11-02親とC0／C1／R1は`DONE`。固定Demo Sourceの実Git解析から隔離DBの認証済み初期解析とMap Version 0→1、別端末での二回の初期Data再生成を確認した。Control Planeの読取503修正は通常PR #119（`develop`宛て、通常CheckとCritical database gates成功）にあり、現行Stagingへはまだ配置されていない。仕様側の受入記録は通常PR #223（`main`宛て）。Stagingの認証済みProject読取・Repository登録・初期解析は、#119のMergeと自動配置後に確認する。Demo成功回数は0のまま。
+
+通常Runnerの`service`起動Reportは`taskReceipt: DISABLED`／`production-wire-unavailable`を返す。受入済みAWOP-05-11は試験専用Transportまでであり、ADR 0003が要求する一般Task用OS・Credential・egress・ResourceのRelease Gateを解除していない。試験専用VM経路を本TicketのRequest→DONE成功へ算入しない。三回計測の前に、通常Runnerの安全な一般Task受領と同一Release Candidateを確認する。現在は正式Demoを開始していない。
+
+## Coordinator配置後確認（2026-09-30）
+
+利用者からAWOP-11-02修正のStaging配置完了通知を受けた。Control Plane PR #119はMerge済み（Merge Commit `e672b13ce1af21423930dd890fbf1ccdba10567c`）。[Control Plane Deploy 36665718558](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/36665718558)と[Web Deploy 36665726601](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/36665726601)は成功し、配置とEvidence Uploadの成功を確認した。配置ManifestのSource照合と認証済み画面の確認はまだ完了していない。
+
+Chromeの既存AWOPタブを再読み込みするとBasic認証の入力画面になった。認証値は取得せず、運用者へ直接入力を依頼した。認証後に既存のDemo Projectを使ってDashboard／Settings／Members読取とRepository登録の導線を確認する。未実施の初期解析や三回Demoを成功として記録しない。
+
+運用者の認証後、既存testと合成Demo ProjectのDashboardが正常表示された。Demo ProjectのSettings／Membersも正常に取得でき、以前の503表示は解消した。管理者1人、Repository未登録、自動Commit／Push／Draft PRは全てOFF。Mapはルートv0、確定版なしの初期状態だった。初期分析の開始条件・実行環境は取得不可表示で、初期解析を実行したとは扱わない。Repository登録とAutomation設定の保存は対象を明示して運用者へ許可を求めた。
+
+利用者の明示許可後、既存Demo Projectに`awop-work/awop-demo`／基準Branch `main`を登録し、自動Commit／Push／Draft PRを全てONにした。再読み込み後も3項目ONとRepository稼働中表示を確認した。GitHubへのPushやPR作成は実行していない。
+
+登録後のMap画面はRepositoryと基準Branch、管理者を取得できたが、初期分析はDISABLEDで実行環境の選択肢がない。未選択とRepository／基準Branch利用不可の表示があり、AI Providerも未確認。Web SourceはRunnerリスト0件でも「実行環境の情報を取得できません」と表示するため、この表示だけでRunner API通信エラーとは断定しない。次に必要なのはDemo RepositoryにBindingされた利用可能な通常Runnerであり、初期解析とRequest→DONE三回は未実施、成功数0を維持する。

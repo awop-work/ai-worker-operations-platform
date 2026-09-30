@@ -104,10 +104,10 @@ dev: local-config
 	@$(MAKE) -j2 dev-control-plane dev-web
 
 dev-control-plane:
-	cd $(CONTROL_PLANE_REPO) && unset $(CONTROL_PLANE_ENV_OVERRIDES) && npm run dev -- --webpack
+	cd $(CONTROL_PLANE_REPO) && unset $(CONTROL_PLANE_ENV_OVERRIDES) && npm run dev -- --webpack --hostname 127.0.0.1
 
 dev-web:
-	cd $(WEB_REPO) && npm run dev -- --webpack
+	cd $(WEB_REPO) && npm run dev -- --webpack --hostname 127.0.0.1
 
 agents:
 	npm run agents -- start
