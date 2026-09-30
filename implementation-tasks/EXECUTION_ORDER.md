@@ -223,3 +223,7 @@ Runner PR #14の追加レビューは、`launchctl bootstrap`成立後の応答�
 - [AWOP-06-09-R4](./06-task-assignment/tickets/AWOP-06-09-R4-safety-product-paths.md)は`DONE`。Lease失効、認証付きResult／safe stopのSafety Queue製品経路と古いLeaseの拒否を専用DBの対象Testで確認した。`AWOP-10-08-C0`と`C1`、親`AWOP-10-08`はコードと専用DBの負荷境界として`DONE`。実VPSの容量合否とB-09のProduction閾値は判断しない。
 - [AWOP-10-08-R1](./10-deployment-and-quality/tickets/AWOP-10-08-R1-current-main-integration.md)は、受入済みC0／R4の安全Queue接続を現行Control Planeの認証Runtimeへ統合するPR Follow-upである。C0／C1／R4のDONEを前提に実施し、実VPS容量判定は追加しない。
 - [AWOP-10-08-R2](./10-deployment-and-quality/tickets/AWOP-10-08-R2-pr112-ci-regressions.md)は、Control Plane PR #112のTask完了時刻と新規Migration defaultの回帰修正で`DONE`。最終Headの通常Checkと必須DB Gateを確認した。
+
+## AWOP-09-21 PR引渡し
+
+機能実装の子TicketはすべてDONE。PR用Snapshotの分離・確認をC17（Control Plane）／C18（Runner）／C19（Web）で進める。実CLI・Repository横断の親E2Eは未完了であり、親TicketはIN_PROGRESSを維持する。09-22の変更はこのPR引渡しに含めない。

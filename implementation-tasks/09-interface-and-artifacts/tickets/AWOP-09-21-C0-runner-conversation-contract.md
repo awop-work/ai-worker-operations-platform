@@ -1,6 +1,6 @@
 # AWOP-09-21-C0: Web／CLIのRequest・計画相談を共通Runner契約へ載せる
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/03-request-contract.md`（03-request-contract、04-workflow、07-conflict-and-gates、commit `9181b82`）
@@ -21,8 +21,8 @@ Web／CLIのRequest・計画相談を共通Runner契約へ載せる。
 
 ## 対象
 
-- [ ] Request会話、Task Contract承認、初期Task Plan／Task結果、計画見直し、仕様変更意図の質問・回答を同じ認証済みRunner配送形式で表す
-- [ ] Web開始／CLI開始の入口、Requester／計画RoleのActor、Project・Request・Contract Version、冪等キーを型で区別する
+- [x] Request会話、Task Contract承認、初期Task Plan／Task結果、計画見直し、仕様変更意図の質問・回答を同じ認証済みRunner配送形式で表す
+- [x] Web開始／CLI開始の入口、Requester／計画RoleのActor、Project・Request・Contract Version、冪等キーを型で区別する
 
 ## 対象外
 
@@ -30,13 +30,13 @@ Web／CLIのRequest・計画相談を共通Runner契約へ載せる。
 
 ## 受け入れ条件
 
-- [ ] Actor、Project、Version、冪等キーの識別子を欠落なく表現し、不正形式をParserが拒否する。認可・重複・古い結果の判定はC1／C2が行える
-- [ ] Codex CLIとClaude Codeで同じControl Plane向け結果契約を使える
+- [x] Actor、Project、Version、冪等キーの識別子を欠落なく表現し、不正形式をParserが拒否する。認可・重複・古い結果の判定はC1／C2が行える
+- [x] Codex CLIとClaude Codeで同じControl Plane向け結果契約を使える
 
 ## 検証
 
-- [ ] 契約Parserの正常・欠落・Version違い・重複Test
-- [ ] TypecheckとBuild
+- [x] 契約Parserの正常・欠落・Version違い・重複Test
+- [x] TypecheckとBuild
 
 ## 実装メモ
 
