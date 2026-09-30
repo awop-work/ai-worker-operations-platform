@@ -24,7 +24,7 @@ Host側のloopback接続、Database分離、専用Container再起動後のDataba
 `docker-compose.local-postgres.yml` は、上記の承認済み構成を新しい専用環境で再現するための定義です。既存の `awop-local-postgres` を作り直す定義ではありません。
 
 - Service: `postgres`
-- Image: `postgres:16-alpine`
+- Image: `postgres:16-alpine`, pinned to the approved digest `sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685`
 - Container: `awop-local-postgres`
 - Named volume: `awop-local-postgres-data`
 - Development database: `awop_dev`（`POSTGRES_DB`）
@@ -32,7 +32,21 @@ Host側のloopback接続、Database分離、専用Container再起動後のDataba
 - Host公開: `127.0.0.1:5432` だけ
 - Healthcheck: Container内の `pg_isready` で `awop_dev` のReady状態を確認
 
-Compose定義にはUser／Passwordの値を含めず、`AWOP_POSTGRES_USER` と `AWOP_POSTGRES_PASSWORD` を承認済みのローカルSecret注入方法で一時設定します。値はRepository、`.env.example`、Summary、Report、Shell Traceへ保存しません。`POSTGRES_PASSWORD` は公式Imageの初回初期化に必要なため、未設定のまま起動しないようCompose側で必須変数にしています。
+Compose定義にはUser／Passwordの値を含めず、`AWOP_POSTGRES_USER` と `AWOP_POSTGRES_PASSWORD` をローカルSecretとして設定します。値はGit管理対象のファイル、`.env.example`、Summary、Report、Shell Traceへ保存しません。`POSTGRES_PASSWORD` は公式Imageの初回初期化に必要なため、未設定のまま起動しないようCompose側で必須変数にしています。
+
+初回セットアップでは、Repository rootで `make setup` を実行すると、権限`600`の`.env.postgres.local`を含むローカル設定が作られます。このファイルはrootの`.gitignore`で除外されます。既存設定がある場合は上書きせず検証します。Credentialや鍵は画面へ表示しません。
+
+`make setup`が`awop-control-plane/.env`、`.env.local`、`opt/`に何もない状態の初回作成専用です。既存のControl Plane設定がある場合は、そのDatabase接続先を検証し、別のPostgreSQL設定ファイルを作りません。新しいDocker Databaseを構成する場合は、既存Resourceへ影響しないことを先に確認してください。
+
+新しい専用Resourceを作る場合は、他Resourceと重ならないContainer名、未使用のloopback Port、専用Volume名を`.env.postgres.local`に追加します。たとえば`5433`が未使用の場合は、次の設定を使えます。
+
+```dotenv
+AWOP_POSTGRES_CONTAINER_NAME=awop-local-postgres-dev
+AWOP_POSTGRES_HOST_PORT=5433
+AWOP_POSTGRES_VOLUME_NAME=awop-local-postgres-data-dev
+```
+
+Portを既定の`5432`以外にする場合は、同ファイルの`DATABASE_URL`と`TEST_DATABASE_URL`のPortも合わせます。値を画面やShell Traceへ表示しません。
 
 ### 既存Resourceとの対応と安全確認
 
@@ -48,39 +62,45 @@ docker volume inspect awop-local-postgres-data --format '{{.Name}}'
 
 ### Compose静的検証
 
-Credentialを表示せずにCompose構文を確認するため、検証専用の一時EnvironmentをShellへ注入して `--quiet` を使います。実際の値は記録しません。
+Credentialを表示せずにCompose構文を確認するため、ローカル設定ファイルと`--quiet`を使います。実際の値は記録しません。
 
 ```sh
-# AWOP_POSTGRES_USER and AWOP_POSTGRES_PASSWORD are injected locally.
-docker compose -f docker-compose.local-postgres.yml config --quiet
+make db-config
 ```
 
-この確認は定義の構文、必須Environment、Volume、Healthcheck、Port Bindを検証するだけで、Container作成・起動は行いません。
+この確認は定義の構文、必須Environment、Volume、Healthcheck、Port Bindを検証するだけで、Container作成・起動は行いません。Make targetはCredential値を出力しません。
 
 ### 新しい専用環境の初回起動
 
 既存Resourceがないこと、専用Resourceの名前・Volume・Portが別用途と重複しないことを読み取り確認し、Coordinatorの承認を得た後だけ、承認済みのローカルSecret注入方法で次を実行します。
 
 ```sh
-docker compose -f docker-compose.local-postgres.yml config --quiet
-docker compose -f docker-compose.local-postgres.yml up -d
+make db-up
 ```
+
+このtargetは既定のContainer、Volume、Host Portだけを使います。既定Resource名がカスタムされている場合は停止するため、このtargetを使わずCoordinatorと対象を確認した専用手順を適用します。
 
 公式Imageの初回Volume初期化時だけ `01-create-test-database.sql` が実行され、`awop_test` が `awop_dev` と別Databaseとして作成されます。既存Volumeでは初期化Scriptは再実行されないため、既存Databaseを破壊的に作り直しません。
 
-起動後は `docker compose ... ps` と値を含まない `docker inspect`／`docker port`、Container内のDatabase名確認でHealthcheck、専用Volume、`127.0.0.1:5432`、`awop_dev`／`awop_test` の分離を確認します。Host側の `DATABASE_URL` は `awop_dev`、`TEST_DATABASE_URL` は `awop_test` を指すように、Repositoryへ値を保存しないローカル注入方法で設定します。
+起動後は `docker compose --env-file .env.postgres.local -f docker-compose.local-postgres.yml ps` と値を含まない `docker inspect`／`docker port`、Container内のDatabase名確認でHealthcheck、専用Volume、loopback Bind、`awop_dev`／`awop_test`の分離を確認します。初回に`make setup`が作成したControl Planeの`.env`、`.env.local`、`opt/database-url`は、Compose用設定と同じ接続先を使います。接続先を手動で変更した場合は、3か所で開発・Test DatabaseとCredentialを一致させ、`make setup`で再検証します。秘密値をRepositoryへ追加しません。
 
 ### 起動後のMigrationとTest reset
 
 接続先がloopbackで、二つのDatabaseが別であることを確認してから実行します。
 
 ```sh
-node -e 'for (const name of ["DATABASE_URL", "TEST_DATABASE_URL"]) console.log(`${name}=${process.env[name] ? "set" : "unset"}`)'
-npm run db:migrate
-npm run db:test:reset
+make db-migrate
 ```
 
-`npm run db:migrate` は `DATABASE_URL` の `awop_dev` だけへForward Migrationを適用します。`npm run db:test:reset` は `TEST_DATABASE_URL` の `awop_test` だけをresetし、Protocol、loopback Host、port、Database名を正規化して開発DBとの同一性をGuardで確認します。Test resetは破壊的なので、対象Database名が `awop_test` であることを確認できない場合は実行しません。
+`make db-migrate` は `DATABASE_URL` の `awop_dev` だけへForward Migrationを適用します。`npm run db:test:reset` は `TEST_DATABASE_URL` の `awop_test` だけをresetし、Protocol、loopback Host、port、Database名を正規化して開発DBとの同一性をGuardで確認します。Test resetは破壊的なので、対象Database名が `awop_test` であることを確認できない場合は実行しません。
+
+Control PlaneのDatabase Gate Testは、次のコマンドで `awop_test` をresetしてから実行できます。
+
+```sh
+make db-test
+```
+
+このコマンドは `awop_test` のみをresetし、`RUN_DATABASE_INTEGRATION=1` を指定してControl Planeの全Testを実行します。Testが必要とする行はFixtureが作成します。`awop_dev` の業務データや画面ログイン用のDemo Dataは作成・変更しません。Test Databaseに保持しているデータはresetで消えるため、必要な場合は実行前に退避してください。
 
 ### 停止・再作成・破棄
 
@@ -99,7 +119,7 @@ npm run db:test:reset
 
 | Resource | 必須条件 |
 | --- | --- |
-| Image | 公式 `postgres:16-alpine`、Pull前に承認済み |
+| Image | 公式 `postgres:16-alpine`、Digest `sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685`、Pull前に承認済み |
 | Container | `awop-local-postgres`、他のContainerと共有しない |
 | Volume | 専用Volume一つ、既存Volumeを流用しない |
 | Host公開 | `127.0.0.1:5432` だけ。外部InterfaceへBindしない |

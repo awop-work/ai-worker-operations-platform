@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -437,17 +437,34 @@ export function isManagedSessionPane(
   );
 }
 
-export function buildWezTermMessageInputs(message: string): readonly string[] {
-  return Object.freeze([message, "\r"]);
+const LEGACY_TUI_SUBMIT_INPUT = "\r";
+const CODEX_KITTY_ENTER_INPUT = "\x1b[13u";
+
+function isCodexAgentCommand(agentCommand: string | undefined): boolean {
+  const command = String(agentCommand ?? "").trim();
+  return command !== "" && basename(command) === "codex";
+}
+
+export function buildWezTermMessageInputs(
+  message: string,
+  agentCommand: string | undefined,
+): readonly string[] {
+  // Codex enables the kitty keyboard protocol in its TUI. A real Enter key is
+  // encoded as CSI 13 u there; raw CR is only the legacy terminal encoding.
+  const submitInput = isCodexAgentCommand(agentCommand)
+    ? CODEX_KITTY_ENTER_INPUT
+    : LEGACY_TUI_SUBMIT_INPUT;
+  return Object.freeze([message, submitInput]);
 }
 
 function sendWezTermMessage(
   wezTermCommand: string,
   paneId: string | undefined,
   message: string,
+  agentCommand: string | undefined,
 ): boolean {
   if (!paneId) return false;
-  for (const input of buildWezTermMessageInputs(message)) {
+  for (const input of buildWezTermMessageInputs(message, agentCommand)) {
     const result = execWezTerm(
       wezTermCommand,
       [
@@ -482,10 +499,11 @@ export function retrySuccessfulSend(
 function sendCoordinatorRolePrompt(
   wezTermCommand: string,
   paneId: string | undefined,
+  agentCommand: string | undefined,
 ): void {
   const prompt = buildRolePrompt(COORDINATOR_ID, runtime);
   const delivered = retrySuccessfulSend(() =>
-    sendWezTermMessage(wezTermCommand, paneId, prompt),
+    sendWezTermMessage(wezTermCommand, paneId, prompt, agentCommand),
   );
   if (!delivered) {
     throw new Error(
@@ -615,6 +633,7 @@ function startAgents(): void {
       sendCoordinatorRolePrompt(
         wezTermCommand,
         existing.panes[COORDINATOR_ID],
+        existing.agent_command,
       );
       console.log(
         `agent session already running with WezTerm: ${existing.session_name ?? sessionName()}`,
@@ -830,7 +849,12 @@ function notifyAgent(
   if (state === "stopped" || state === "unavailable") return false;
 
   return retrySuccessfulSend(() =>
-    sendWezTermMessage(wezTermCommand, paneId, message),
+    sendWezTermMessage(
+      wezTermCommand,
+      paneId,
+      message,
+      metadata.agent_command,
+    ),
   );
 }
 

@@ -151,6 +151,8 @@ AWOP-09-11はC0→C1の順で受け入れた。既存Web画面の状態表示、
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
 | AWOP-09-11-R1 | [現行mainへのWeb PR統合](./tickets/AWOP-09-11-R1-web-pr-main-integration.md) | 2 | C0、C1、Web PR #8／#9 | DONE |
+| AWOP-09-11-R2 | [未ログイン時のLogin画面遷移](./tickets/AWOP-09-11-R2-unauthenticated-login-redirect.md) | 1 | R1 | DONE |
+| AWOP-09-11-R3 | [Project文言・Repository一覧表示](./tickets/AWOP-09-11-R3-project-copy-repository-layout.md) | 0.5 | AWOP-09-11 | DONE |
 
 既受入の09-11成果を現行Web `main`へ移し、先行PR #8／#9の変更を巻き戻さないPR #10の差分とself-hosted CIを確認した。親とC0／C1の受入状態も維持する。
 

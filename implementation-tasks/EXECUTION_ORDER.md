@@ -32,9 +32,13 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-09-29）
+## 進捗スナップショット（2026-09-30）
 
-正式Ticket 778件：`DONE` 738／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 16／`TODO` 9／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 780件：`DONE` 740／`IN_PROGRESS` 5／`READY` 0／`BACKLOG` 16／`TODO` 9／`BLOCKED` 0／`CANCELED` 10。
+
+利用者依頼の局所修正 `AWOP-09-11-R2` は `DONE`。保護Project画面の未認証Login遷移をWebで実装・局所検証し、11-05の実Demo成功数へは算入しない。
+
+利用者依頼の局所修正 `AWOP-09-11-R3` は `DONE`。Project Navigation／Mapの文言とRepository一覧の表示を修正し、PR #22レビューで指摘されたNavigation回帰検証を通常CI対象へ追加した。
 
 ### 先に処理する受入待ち
 
@@ -51,7 +55,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 | W20〜W24 | ~~`AWOP-04-11-D0〜D3 → AWOP-04-11`~~ → ~~`AWOP-04-12-D0〜D2 → AWOP-04-12`~~ | ~~`AWOP-07-12-C0〜C2 → AWOP-07-12-R2 → AWOP-07-12-R1 → (AWOP-07-12-R3 ∥ AWOP-07-12-R5) → AWOP-07-12-R4 → AWOP-07-12`~~ → ~~`AWOP-08-07-C0〜C1 → AWOP-08-07`~~ → ~~`AWOP-08-08-C0〜C1 → AWOP-08-08`~~ → ~~`AWOP-08-09-C0〜C1 → AWOP-08-09`~~ → `AWOP-12-05` |
 | W24〜W25 | なし | ~~`AWOP-09-05-C0-I1 → AWOP-09-05-C0 → AWOP-09-05-C1-I3 → AWOP-09-05-C1-I2 → AWOP-09-05-C1-I1 → AWOP-09-05-C1 → AWOP-09-05-C2 → AWOP-09-05-R1 → AWOP-09-05`~~ → ~~`AWOP-09-11-C0 → AWOP-09-11-C1 → AWOP-09-11 → AWOP-09-11-R1`~~ → `AWOP-12-04`、`AWOP-12-06` |
 | W26〜W32 | ~~`AWOP-10-10`~~ → ~~`AWOP-10-11 → AWOP-10-01`~~ → (~~`AWOP-10-02-C0`~~ → ~~`AWOP-10-02-C1`~~ → ~~`AWOP-10-02`~~ → ~~`AWOP-10-06-C0 → AWOP-10-06-C1 → AWOP-10-06`~~ ∥ ~~`AWOP-10-08-C0〜C1 → AWOP-10-08`~~) | ~~`AWOP-10-04-C0〜C1 → AWOP-10-04`~~ → ~~`AWOP-10-05-C0〜C1 → AWOP-10-05`~~ |
-| W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02-C0 → AWOP-11-02-C1 → AWOP-11-02 → AWOP-11-02-R1`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
+| W33〜W37 | `AWOP-10-09-C0〜C1 → AWOP-10-09` | `AWOP-11-02-C0 → AWOP-11-02-C1 → AWOP-11-02 → AWOP-11-02-R1／R2`、`AWOP-11-04` → `AWOP-11-01`、`AWOP-11-03`、`AWOP-12-07` → `AWOP-12-08` → `AWOP-11-05 → AWOP-11-06` |
 
 ### Dispatchと検証の扱い
 
