@@ -24,7 +24,7 @@ stateDiagram-v2
 | --- | --- |
 | Request | ユーザーが登録した依頼全体 |
 | Invite | Project、招待先メール、Role、発行者、有効期限、状態を結び付ける一回限りの参加招待 |
-| Requester | `REQUEST_CREATOR`を持ち、自分のRequestを作成してTask Contractを承認するユーザー |
+| Requester | ACTIVEなProject AdminまたはMemberとして、自分のRequestを作成してTask Contractを承認するユーザー |
 | Task Contract | RequestのGoal、受け入れ条件、許可範囲、制約を定める承認済み契約 |
 | Task Plan | 承認済みTask ContractからSupervisorが作る実行計画。Queue登録前で担当Taskが未成立ならRequester本人、Taskに明示Assigneeが設定された後はそのAssignee本人が、自分に許可された範囲を見直せる |
 | Task Group | 複数のTaskをまとめる枠 |
