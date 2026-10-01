@@ -55,3 +55,7 @@ Web成果は通常PR #26（develop宛て、Head 3f7e399）へ引渡し。最新d
 ## まとめPR引渡し（2026-10-01）
 
 [Control Plane PR #123](https://github.com/awop-work/awop-control-plane/pull/123)、develop宛て通常PR、Head `1453551`。最新Safety Worker／Project削除との統合後、Typecheck・対象Compile・関連30件・Lint・diff check成功。関連Webは[PR #26](https://github.com/awop-work/awop-web/pull/26)、Head `3f7e399`、Typecheck・関連53件・Build・CI成功。正式TicketとSummaryは[仕様PR #233](https://github.com/awop-work/ai-worker-operations-platform/pull/233)。Merge／Deployは未実施。
+
+## CI修正（2026-10-01）
+
+PR #123の初回通常checkでは、旧Planner Actor／Requester情報の欠けたFixtureによる5失敗を確認。AWOP-02-10-R1で既存Unit 2ファイルを修正し、関連22件、Compile、Lint、diff checkが成功。修正Commit `513946c9` を同PRへ反映。製品コードの認可条件は変更していない。[CI Run 36810939821](https://github.com/awop-work/awop-control-plane/actions/runs/36810939821)の通常checkと必須Critical database gatesが成功。Merge／Deployは未実施。

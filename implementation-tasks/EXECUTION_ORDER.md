@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-01）
 
-正式Ticket 824件：`DONE` 795／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 825件：`DONE` 796／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
 [AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は、Control Plane AWOP-09-21-C1の追加Role認可とPR #120の先行Gateを受け入れて`DONE`。PR #120は最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`でCritical DB Gate 24 pass／0 fail／0 skipとなり、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`でdevelopへ統合済み。Web PR #24のHead `084992b40c50941069ac8d1e5075adb4233dc7ca`／[CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)も成功しOPEN。今回の正式記録更新は仕様PR #230で引き渡す。重複仕様PR #229とBranchは閉じて削除済み。受入とStaging配置は区別する。
 
@@ -49,7 +49,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 - [AWOP-10-10-R4](./10-deployment-and-quality/tickets/AWOP-10-10-R4-develop-local-startup-integration.md)：`DONE`。受入済みHTTP loopback開発起動修正を最新develop基準の専用Branchへ統合した。依存とPrisma Clientの不足を修復し、対象Unit、型検査2種、Lint、Cold起動・Health 200・Webコンパイルを確認済み。Commit／Push／PRは未実施。
 - [AWOP-09-11-R4](./09-interface-and-artifacts/tickets/AWOP-09-11-R4-dashboard-request-rendering.md)：`DONE`。概要の設定取得を12リクエストから1リクエストへ絞り、本人情報・設定管理権限を共有、同じProject名の不要な更新を抑制。関連回帰、Typecheck、Test Compile、Lint、Buildが成功。実ブラウザProfilerは未計測。
 - [AWOP-09-11-R5](./09-interface-and-artifacts/tickets/AWOP-09-11-R5-user-menu-layout-download.md)：`DONE`。名前メニューのProject／Runner配置と独立開閉、配布情報なしのDownload欄を修正し、390px／1440px表示と関連Validationで受入済み。実ZIPの公開Uploadと配布情報の接続は未実施。
-- [AWOP-02-10](./02-project-access/tickets/AWOP-02-10-remove-task-planner-role.md)：`DONE`。TASK_PLANNERの追加付与を廃止し、既存Requesterの計画見直しから追加Role条件を除いた。C0／C1／C2と親を受入済み。REQUEST_CREATORと対象本人／Project／Contract再承認の境界を保持。Web27件・Control Plane Unit12件・実DB7件が成功。担当Task専用の新経路はAWOP-02-11（BACKLOG）へ分離。
+- [AWOP-02-10](./02-project-access/tickets/AWOP-02-10-remove-task-planner-role.md)：`DONE`。TASK_PLANNERの追加付与を廃止し、既存Requesterの計画見直しから追加Role条件を除いた。C0／C1／C2と親を受入済み。REQUEST_CREATORと対象本人／Project／Contract再承認の境界を保持。Web27件・Control Plane Unit12件・実DB7件が成功。担当Task専用の新経路はAWOP-02-11（BACKLOG）へ分離。PR #123初回CIの旧Fixture 5失敗はR1で修正し、関連22件成功。Head 513946c9／[Run 36810939821](https://github.com/awop-work/awop-control-plane/actions/runs/36810939821)の通常CI・必須DB Gateが成功。
 - [AWOP-10-09](./10-deployment-and-quality/tickets/AWOP-10-09-security-recovery.md)とC0／C1、AWOP-11-01／11-04／11-06、AWOP-12-07／12-08は`TODO`。BACKLOGは16件で、個別の対象・依存は正式Ticketを正本とする。
 
 2026-10-09のハッカソンDemoを優先し、運用担当の決定により実Backup取得・復元演習を初回リリースの受入条件から外す。これらは10月9日の終了後に行う。延期を完了として集計せず、初回Demoの開始を止める条件にも使わない。

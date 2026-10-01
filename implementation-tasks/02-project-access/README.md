@@ -103,6 +103,7 @@ AWOP-02-09はA-25のDecision追補であり、下表の4人日は領域の標準
 - [C0 要件改訂](./tickets/AWOP-02-10-C0-remove-task-planner.md)：DONE、仕様Repository
 - [C1 認可・永続Role](./tickets/AWOP-02-10-C1-remove-task-planner.md)：DONE、Control Plane
 - [C2 設定画面](./tickets/AWOP-02-10-C2-remove-task-planner.md)：DONE、Web
+- [R1 CI Fixture整合](./tickets/AWOP-02-10-R1-pr123-ci-fixture-alignment.md)：DONE、Control Plane。既存2ファイルの関連22件が成功。PR #123の修正後通常CI・必須DB Gateが成功。
 
 Runtimeはdevelop統合対象。既存Group Branchの共有Worktreeを再利用し、未Commitの起動修正とR4／R5差分は保持する。新規外部操作、Commit／Push／PRは今回の割当に含めない。
 
