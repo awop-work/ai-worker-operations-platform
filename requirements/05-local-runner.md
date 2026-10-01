@@ -148,6 +148,8 @@ Project Adminは、他ユーザーのPC上でRepositoryの実行を一方的に�
 
 AI CLIとRepository由来CommandはTask単位で実行し、Task取消しやTimeout時に停止できるようにする。
 
+Task AssigneeがAI CLIから受領したTaskでは、RunnerがWorkerの実行と結果通知を管理し、受領した対話Sessionを利用者向けCoordinatorとして維持する。Workerが追加判断を要する場合は結果をそのCLIへ返し、Runnerが利用者の許可を代行しない。CLI Sessionが切断された場合は判断待ちの作業を停止し、Control Serverへ安全な待機理由を通知する。Runnerは正式Task状態をCLI Sessionだけに保持しない。
+
 コード変更はTask用Worktreeに限定する。Git認証を使うCommit、Push、PR操作は、AI CLIから分離したRunner機能として実行する。
 
 AI CLIにはAI Providerの認証情報と、Runner OwnerがTask実行用に許可した環境変数だけを渡す。Git認証情報、他Repositoryの認証情報、他RepositoryのPathは渡さない。

@@ -18,7 +18,7 @@ RequesterがRequestを登録し、Supervisorの質問へ回答してTask Contrac
 
 Supervisorは初期Task PlanとTask Group／Taskを自動作成する。Queue登録前で担当Taskが未成立ならRequester本人が見直しを相談できる。Taskに明示Assigneeが設定された後は、そのAssignee本人が承認済みTask Contractの範囲内で自分のTaskの計画を見直せる。計画見直し専用Roleは要求せず、Task Plan全体に他のAssigneeのTaskが含まれても他人のTaskは変更できない。操作時は対象ProjectのACTIVE Membership、本人とRequest／Taskの関係、状態・Version・競合を検査し、Viewerを拒否する。Goal、受け入れ条件、許可範囲を変える場合はRequesterが新しいTask Contract Versionを再承認する。
 
-Task AssigneeがTaskを受領し、Local Runner上で選択したCodex CLIまたはClaude CodeがWorktreeを変更する。初期リリースでは両CLIについて実接続から検証済み変更の統合までの受け入れを実施する。
+Task AssigneeがWebまたは認証済みAI CLIからTaskを明示的に受領し、Local Runner上で選択したCodex CLIまたはClaude CodeがWorktreeを変更する。CLIで受領した場合は同じ対話SessionがWorker結果と追加判断を受け取り、WebにもTaskの正式状態と成果が反映される。初期リリースでは両CLIについて実接続から検証済み変更の統合までの受け入れを実施する。
 
 VerifierとEvaluatorの合格後、Local RunnerがRemoteの基準Branchへの統合を確認し、Integration Evidenceを送信する。
 
@@ -31,6 +31,10 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 二人のユーザーが同じTaskを同時に受領しようとしても、一人だけがClaim、Lease、Change Reservationを取得する。
 
 もう一人には受領できなかった理由と現在のTask Assigneeを表示する。
+
+WebとCLIから同時に受領した場合も同じ結果とする。CLIで本人以外のTask、未割当Task、権限を失ったProjectのTaskを指定しても受領できない。RunnerがWorker結果をCLIへ通知しても、その結果だけで正式状態を進めず、Control Serverへ検証済みの結果を反映する。
+
+CLIで受領したTaskが追加の利用者判断を必要とする場合は同じCLI Sessionに提示し、応答できない間は該当作業を待機させる。Task AssigneeはCLIから再開と手動Finalizerを明示操作でき、Webからの操作と同じ認可、検証Snapshot、操作ID、順序、Audit、安全停止を適用する。
 
 ### AC-04 仕様競合 <!-- awop-requirement-id: REQ-12-20-04 -->
 

@@ -33,6 +33,7 @@ flowchart TB
 - 自分の非公開Request
 - Projectへ公開されたTask Board
 - Web ChatからのRequest・作業計画の相談とTask Contract承認。Local RunnerのAI CLIから開始した会話も同じProjectのRequest・Task Planへ反映する
+- 本人に割り当てられたTaskをAI CLIで確認・受領する操作。受領後のWorker結果と追加判断は同じCLIへ返し、Taskの正式状態と成果はWebにも反映する
 - Task DetailとTask関係図（利用者向けTask状態、依存関係、着手可能性、解除条件だけを示す）
 - Taskの着手可能性、Task Assignee、Task Group
 - Runner状態と実行枠
@@ -73,6 +74,8 @@ Task Detailでは、実行可否とその理由を一つの簡潔な説明とし
 
 Task Assigneeが権限と前提条件を満たす場合、Task Detailから、未Commit変更の検証、Commit、Push、Draft PR作成を一つの明示操作として開始できる。これはTaskの表示状態や内部工程を追加するものではなく、既存のFinalizerを順序どおりに実行する操作である。検証不合格、内容不一致、認証エラー、Remote Branch更新、競合などの場合は後続操作を表示または実行せず、TaskをWAITINGとして理由、再開条件、再開できる担当者を示す。Project設定で自動Commit、自動Push、Draft PR作成がOFFでも、この手動操作は禁止しない。ただし、自動設定のON／OFF、既存の権限、検証Snapshot照合、操作ID、再送、Audit、安全停止、Force Push禁止、自動Merge禁止の条件を変更しない。
 
+TaskをAI CLIで受領したTask Assigneeは、同じ対話Sessionから前段落と同じ手動Finalizerを明示的に開始できる。RunnerとControl ServerはWebからの開始と同じ認可、検証、操作ID、順序、Audit、安全停止を適用する。
+
 進捗率の算出方法は未決定とする。
 
 工程数だけで機械的に百分率を出すと誤解を招くため、利用者向けTask状態と完了条件を先に表示する。
@@ -94,6 +97,8 @@ Web BrowserとControl Server、Local RunnerとControl Serverの通信には内�
 BrowserはSession Cookieを使い、Local RunnerはRunner Tokenを使う。
 
 Runnerとの通信はRequestの会話とTask Contract承認、承認済みTask Contractに沿った作業計画の相談、Task受領、Heartbeat、状態通知、Artifact転送、Map Version通知を扱う。CLIからの作成・承認・計画操作はRunner経由でControl Serverへ送信し、Control Serverが本人とProjectの権限を再確認して永続化する。
+
+CLIからのTask受領もRunner経由でControl Serverへ送信し、Web受領と同じ認可・競合・Claim・Lease・Change Reservationの判定を使う。Runnerは受領、実行開始、WAITINGと解除条件、再開、検証、Commit／Push／Draft PR、完了・中止の正式な結果をControl Serverへ送り、Webに反映する。CLIに表示した会話全文、許可画面、未加工Session出力はWebへ自動転送しない。
 
 Control ServerはRunnerへ送る操作ごとに変更されない操作IDを発行する。同じ操作IDと同じ実行内容を再受信したRunnerは処理を繰り返さず、保存済みの結果を返す。同じ操作IDで実行内容が異なる場合は拒否する。
 
