@@ -86,7 +86,7 @@ B-07の承認は、契約、Account作成、Domain購入・移管、VPS・S3・D
 
 ### 17.2 実装上の前提
 
-初期実装にはTypeScript、Next.js、PostgreSQL、Prisma、macOS Local Runnerを使う。Caddyは17.1の公開構成に使う。
+初期実装にはTypeScript、Next.js、PostgreSQL、Prisma、macOS Local Runnerを使う。Caddyは17.1の公開構成に使う。Liveness／Cancel／Resultの常駐Workerも初期リリースではTypeScriptで実装し、Rust等の別Runtimeへの切替は第2フェーズ以降の性能計測結果を根拠に判断する。
 
 Repository構成、Process分割、排他方式、Docker Composeの使用範囲は、前節までの要件を満たすよう設計段階で決める。
 
@@ -111,7 +111,7 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 - 検証対象、Commit、Remote統合内容、Baseline Map更新対象の一致を確認する
 - 再送による状態変更やGit操作の重複を防ぎ、同じ入力に対する機械判定は同じ結果にする
 - Runnable Queueと高負荷Job QueueをProject単位・サービス全体の両方でboundedにし、上限到達時の拒否をAtomicな状態変更、安定した理由Code、再試行可能時刻とともに返す
-- Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領に予約容量または分離Queueを確保し、受理済み操作を黙って破棄しない。サービス全体のSchedulerはProject公平に候補を選ぶ
+- Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Reportは、認証・入力検証後にまず永続化して受付を完了し、処理待ちを理由に呼び出し元へ再送を要求しない。常駐WorkerはLiveness（Heartbeat／Lease失効）、Cancel（Cancel／safe stop）、Result（Execution Result／Report）の3系統へ分離し、系統間のHead-of-line blockingを避ける。Cancel／Resultの候補選択はProject公平とし、受理済み操作を黙って破棄しない。
 
 ### 18.3 復旧性
 
@@ -158,6 +158,8 @@ RTOの具体値は復旧演習前に推測で固定しない。RTO測定は、�
 
 ### 18.6 Project公平な負荷境界とProduction判定
 
-AWOP-10-08では、Control ServerのRunnable Queue、高負荷Job Queue、同時実行数、予約する安全処理容量、拒否理由Code、再試行可能時刻、Project公平Schedulerの契約を、合成Dataを使った自動Testと専用DatabaseのIntegration Testで検証する。運用担当の判断により、このTicketの実VPS Load／Soak、再起動、Memory圧迫、2 GB／4 GBの容量実測は受け入れ条件から外す。この変更は2 GB構成の容量合格や実環境での遅延・拒否率・回復を確認したことを意味しない。
+AWOP-10-08では、Control ServerのRunnable Queue、高負荷Job Queue、同時実行数、安全処理Worker、Project公平Schedulerの契約を、合成Dataを使った自動Testと専用DatabaseのIntegration Testで検証する。運用担当の判断により、このTicketの実VPS Load／Soak、再起動、Memory圧迫、2 GB／4 GBの容量実測は受け入れ条件から外す。この変更は2 GB構成の容量合格や実環境での遅延・拒否率・回復を確認したことを意味しない。
 
-Production開始前にB-09を別途承認し、数値、判断根拠、再試行方針、4 GBへの切替条件をDecision Evidenceへ反映する。AWOP-10-08のコード検証だけからProduction値や2 GB構成の合否を推測して確定しない。容量不足を理由に、Project分離、予約安全容量、Atomic拒否、Project公平性を省略しない。
+安全処理はAPI受付と実処理を分離し、受付時に永続化した後、同一Control Plane Process内で常駐する3系統のWorkerが処理する。初期値はLivenessをConcurrency 2／Batch Size 50、CancelをConcurrency 2／Batch Size 10、ResultをConcurrency 2／Batch Size 20、共通Poll Intervalを100 msとする。Batch Sizeは一度の取得上限、Concurrencyは同時実行上限であり、複数Taskの状態更新を一つの巨大Transactionへまとめる値ではない。個々の状態変更は原則として操作単位のTransactionで確定する。
+
+B-09 Revision 1として上記Safety Worker初期値を承認する。これはB-09全体のProduction判断完了を意味せず、Runnable Queue／高負荷Job QueueのProduction上限・同時実行数・4 GB切替条件など未決定の項目はProduction開始前のGateとして残す。既存のProject分離とProject公平性は維持し、安全処理の混雑を理由に受付済みCancel／Result等を破棄または外部再送へ戻さない。2 GB／4 GB構成の容量合否は引き続き未判定であり、実測で容量不足が判明した場合はB-07の条件に従う。

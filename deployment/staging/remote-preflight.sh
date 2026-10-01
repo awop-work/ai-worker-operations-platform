@@ -305,6 +305,21 @@ if [[ "$target" == "control-plane" ]]; then
   sudo -u awop-control-plane grep -Fxq "CREDENTIALS_DIRECTORY=$secrets_directory" "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id' "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret' "$env_file"
+  safety_worker_settings=(
+    'AWOP_LIVENESS_CONCURRENCY=2'
+    'AWOP_LIVENESS_BATCH_SIZE=50'
+    'AWOP_CANCEL_CONCURRENCY=2'
+    'AWOP_CANCEL_BATCH_SIZE=10'
+    'AWOP_RESULT_CONCURRENCY=2'
+    'AWOP_RESULT_BATCH_SIZE=20'
+    'AWOP_SAFETY_POLL_INTERVAL_MS=100'
+  )
+  for setting in "${safety_worker_settings[@]}"; do
+    if ! sudo -u awop-control-plane grep -Fxq "$setting" "$env_file"; then
+      echo "Staging Safety Worker configuration is missing or drifted: ${setting%%=*}." >&2
+      exit 1
+    fi
+  done
 
   current_stage="migration-preflight"
   migration_table_query="SELECT to_regclass(current_schema() || '._prisma_migrations') IS NOT NULL;"
