@@ -50,4 +50,8 @@ Coordinator追加検証：C16 Plan Route実DB Integrationは終了処理を含�
 
 C0／C1／C2がDONE。要件5ファイル、Control Plane12 Path、Web4 Pathを確認し、TASK_PLANNER廃止とREQUEST_CREATOR維持が一致。既存Requesterの見直し、Viewer・別Project・別人・失効・Version境界、Contract再承認を保持。Web27件、Control Plane Unit12件、実DB7件、Typecheck／Lint、Migrationと隔離Schema cleanupが成功。対象Worker Worktreeで成果を保持し、通常Web作業ツリーの別変更は上書きしていない。開発DB／StagingへのMigration適用、Commit／Push／PRは未実施。担当Task指定機能はAWOP-02-11（BACKLOG）に分離し、今回の実装完了を主張しない。
 
-Web成果は通常PR #26（develop宛て、Head 3f7e399）へ引渡し。最新develop統合後の関連53件とBuildが成功。Control Plane側PRはR5起動Fixture整合後に作成する。
+Web成果は通常PR #26（develop宛て、Head 3f7e399）へ引渡し。最新develop統合後の関連53件とBuildが成功。Control Plane成果はPR #123で引渡し。
+
+## まとめPR引渡し（2026-10-01）
+
+[Control Plane PR #123](https://github.com/awop-work/awop-control-plane/pull/123)、develop宛て通常PR、Head `1453551`。最新Safety Worker／Project削除との統合後、Typecheck・対象Compile・関連30件・Lint・diff check成功。関連Webは[PR #26](https://github.com/awop-work/awop-web/pull/26)、Head `3f7e399`、Typecheck・関連53件・Build・CI成功。正式TicketとSummaryは[仕様PR #233](https://github.com/awop-work/ai-worker-operations-platform/pull/233)。Merge／Deployは未実施。

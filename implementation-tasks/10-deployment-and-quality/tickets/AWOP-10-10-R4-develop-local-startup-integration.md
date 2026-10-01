@@ -53,3 +53,7 @@ Worker attempt 1の7ファイルの差分・ACとReportを照合して回収し�
 通常CheckoutでControl PlaneをCold起動し、直接 `/api/health`、Web経由 `/api/health`、Projectページのコンパイルと応答がすべて200になった。HTTP loopbackでRunner transportを利用不可とし、developのHTTPS専用初期解析も起動しない。HTTPS経路・Conversation・追加Roleの配線は保持している。認証済みProject API操作はブラウザ再確認が残り、今回の起動受入と混同しない。
 
 依存Sourceの一時展開コピーは削除済み。秘密値・Raw Log・ローカル絶対Pathは記録していない。Workerは次attemptでSourceやTestを変更・再実行せず、このCoordinator Evidenceを採用してcompleted Reportを返す。未完了の局所検証はない。Commit／Push／PRは未実施。
+
+## まとめPR引渡し（2026-10-01）
+
+[Control Plane PR #123](https://github.com/awop-work/awop-control-plane/pull/123)、develop宛て通常PR、Head `1453551`。最新Safety Worker／Project削除との統合後、Typecheck・対象Compile・関連30件・Lint・diff check成功。関連Webは[PR #26](https://github.com/awop-work/awop-web/pull/26)、Head `3f7e399`、Typecheck・関連53件・Build・CI成功。正式TicketとSummaryは[仕様PR #233](https://github.com/awop-work/ai-worker-operations-platform/pull/233)。Merge／Deployは未実施。

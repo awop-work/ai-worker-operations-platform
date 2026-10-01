@@ -204,4 +204,4 @@ AWOP-10-10、AWOP-10-11の順でAWOP-10-01を完了し、AWOP-01-03の完了後�
 - 複数Active ControllerやKubernetes
 - Object Storageへの移行
 
-- [AWOP-10-10-R5](./tickets/AWOP-10-10-R5-pr-startup-safety-integration.md)：IN_PROGRESS。まとめPRの最新Safety Worker設定との局所統合確認。
+- [AWOP-10-10-R5](./tickets/AWOP-10-10-R5-pr-startup-safety-integration.md)：DONE。まとめPRの最新Safety Worker設定との局所統合確認。

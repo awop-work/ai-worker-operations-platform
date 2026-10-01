@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-01）
 
-正式Ticket 824件：`DONE` 794／`IN_PROGRESS` 10／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 824件：`DONE` 795／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
 [AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は、Control Plane AWOP-09-21-C1の追加Role認可とPR #120の先行Gateを受け入れて`DONE`。PR #120は最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`でCritical DB Gate 24 pass／0 fail／0 skipとなり、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`でdevelopへ統合済み。Web PR #24のHead `084992b40c50941069ac8d1e5075adb4233dc7ca`／[CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)も成功しOPEN。今回の正式記録更新は仕様PR #230で引き渡す。重複仕様PR #229とBranchは閉じて削除済み。受入とStaging配置は区別する。
 
@@ -202,3 +202,7 @@ C4／C5 DONE。仕様 #231／Protocol #11はmain、Control Plane #121／Web #25�
 ## 2026-10-01 09-24 CI修正中
 
 完了報告を訂正。Web #25とControl Plane #121にCI失敗を確認、C6／C7で修正する。Web fixture修正c0b1e98は元PRへ反映済み、修正後CIは確認中。親IN_PROGRESS、CI成功まで完了にしない。
+
+## 2026-10-01 まとめPR引渡し
+
+追加権限廃止、概要API削減、メニュー修正、ローカル起動修正をまとめ、仕様 #233（main）、Web #26（develop）、Control Plane #123（develop）を通常PRで作成。R5はDONE。Web CI成功、Control Plane CI確認中。正式TicketとSummaryを仕様PRへ含め、未完了のDemo／Runbookは未完了として維持。Merge／Deployは未実施。
