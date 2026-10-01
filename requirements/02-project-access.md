@@ -74,7 +74,7 @@ Project管理用Roleとその操作権限は次の固定値とする。Project�
 | Member | 許可されたTask受領、実行、閲覧を行う |
 | Viewer | 閲覧とTaskコメントを行う。Request／Taskの作成、割当、受領、実行はできない |
 
-Project作成者にはProject Adminを付与する。
+Project作成者にはProject Adminを付与し、この管理用Roleを固定する。作成者本人も他のProject Adminも、作成者をMemberまたはViewerへ変更できない。Webは作成者のRoleを変更できない表示とし、Control Serverも保存済みProjectの作成者情報に基づいて変更を拒否する。他の参加者のRole変更と既存の最後のAdmin保護は維持する。
 
 一つのProjectに複数のProject Adminを設定できる。
 
