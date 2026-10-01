@@ -24,9 +24,9 @@ stateDiagram-v2
 | --- | --- |
 | Request | ユーザーが登録した依頼全体 |
 | Invite | Project、招待先メール、Role、発行者、有効期限、状態を結び付ける一回限りの参加招待 |
-| Requester | 要件・仕様チケットの作成Roleを持ち、Requestを作成してTask Contractを承認するユーザー |
+| Requester | `REQUEST_CREATOR`を持ち、自分のRequestを作成してTask Contractを承認するユーザー |
 | Task Contract | RequestのGoal、受け入れ条件、許可範囲、制約を定める承認済み契約 |
-| Task Plan | 承認済みTask ContractからSupervisorが作る、Queue登録前の実行計画。作業チケットの計画Roleを持つユーザーが見直しを依頼できる |
+| Task Plan | 承認済みTask ContractからSupervisorが作る実行計画。Queue登録前で担当Taskが未成立ならRequester本人、Taskに明示Assigneeが設定された後はそのAssignee本人が、自分に許可された範囲を見直せる |
 | Task Group | 複数のTaskをまとめる枠 |
 | Task | Supervisorが分割した個別の実行単位。Explore TaskとImplementation Taskは別のTaskとして扱う |
 | Task Assignee | Taskを受領または割り当てられ、実行を担当するユーザー |
@@ -81,7 +81,7 @@ Supervisorは既存のTask Contract、Task、Impact MapとRequestを比較し、
 
 Supervisorの実行先と引き継ぎは7.3に従う。
 
-承認済みTask Contractから、Supervisorが初期Task PlanとTask Group／Taskを自動作成する。作業チケットの計画Roleを持つProject参加者は、初期計画が要件に合っていない場合を含め、Web ChatまたはLocal Runner上のAI CLIでSupervisorと相談し、承認済みTask Contractの範囲内でTaskの追加、分割、不要なTaskの取り下げ、進め方の見直しを依頼できる。開始した入口で相談と見直し結果の確認まで進める。作業計画の相談だけでGoal、受け入れ条件、許可範囲を拡大・変更しない。変更が必要ならRequesterへTask Contractの再承認を求める。着手済みTaskの安全な停止・再計画・再開と取消しは通常のWorkflowに従う。
+承認済みTask Contractから、Supervisorが初期Task PlanとTask Group／Taskを自動作成する。Queue登録前で担当Taskが未成立ならRequester本人が、Web ChatまたはLocal Runner上のAI CLIからSupervisorと相談し、承認済みTask Contractの範囲内で初期計画を見直せる。Taskに明示Assigneeが設定された後は、そのAssignee本人が自分のTaskに限って計画と進め方を見直せる。Task Plan全体に他のAssigneeのTaskが含まれる場合も、RequesterまたはAssigneeであることだけで他人のTaskを変更できない。開始した入口で相談と見直し結果の確認まで進める。操作時は現在のACTIVE Project Membership、対象本人、Task Contract範囲、対象の状態・Version・競合を検査し、Viewerを拒否する。作業計画の相談だけでGoal、受け入れ条件、許可範囲を拡大・変更しない。Task Contractの変更が必要ならRequesterへ新Versionの再承認を求める。着手済みTaskの安全な停止・再計画・再開と取消しは通常のWorkflowに従う。
 
 ### 6.2 Requestの状態
 

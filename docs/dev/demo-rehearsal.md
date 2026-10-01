@@ -26,13 +26,24 @@ For each run, in order:
 - Do not skip a failed or incomplete run and join successes from either side of it. Do not carry successes across a candidate/build change.
 - The series passes only when runs 1, 2, and 3 are consecutive `PASS` results on the same candidate/build, with complete evidence and successful cleanup for each. The Release Candidate report must also show the matching AC-02 result and evidence. Otherwise keep Release Readiness unaccepted.
 
+## Current source gate (2026-10-01)
+
+The following read-only source check is a prerequisite to starting the series. It is not a Demo run or a Release Candidate acceptance:
+
+- The fixed Demo Source remains `awop-work/awop-demo` at commit `504a6944aec65b5cf4e03c5cf47ed052c132bc58`. The reset instructions are in [Demo Project reset](./demo-project-reset.md).
+- The reset instructions name `npm run demo:project:create`, but Control Plane `main` (`0f4a38c`) has no matching script or implementation in `package.json` or `src/`. Its `npm run dev` entry runs only `next dev`; it does not start a Runner or provide the documented reset command. Do not infer or substitute a command. Verify that the selected Release Candidate contains the already accepted entry described below before creating a Project.
+- Runner `main` (`06a67e7`; `src/runtime/main.ts`) returns `taskReceipt: DISABLED` with `production-wire-unavailable` when `runRunnerMain()` is called without an injected production host. The installed `service` path (`src/runtime/remote-cancel-production-host.ts`) has Task transport and local Repository Binding code, but a normal service start does not provide the required Task OS boundary. The VM Task boundary (`src/security/vm-task-os-boundary.ts`) is exposed through strict test-only activation and is not a production capability. Do not count VM fixture results or an `active` service as general Task receipt.
+- Initial-analysis Provider permission and Repository Binding interfaces exist, but the source check does not establish an approved Provider egress path or an available Runner bound to this Demo Repository. Confirm both on the fixed Release Candidate before attempting initial analysis.
+
+Control Plane's accepted PR #119 merge `e672b13c` already provides the isolated Demo Project creation command, and `develop` retains it. Select a Release Candidate containing that accepted entry and verify its dedicated DB preconditions; do not create duplicate implementation merely because ordinary `main` lacks it. The user selected Codex CLI for this Demo. Its ordinary Runner connection is owned by [AWOP-09-21-C11](../../implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-21-C11-runner-claude-code.md), with C3 and C10 as prerequisites. Those separately assigned Tickets must supply the required Task receipt, CLI connection, and repository/context restrictions before the live series can run. Keep general Task receipt disabled until the required Resource, Credential, egress, and OS-boundary release gates are evidenced. [AWOP-05-11](../../implementation-tasks/05-local-runner/tickets/AWOP-05-11-production-task-transport.md) records that its accepted scope is test-only transport and the ordinary Runner remains disabled while those gates are incomplete. No source change, Runner launch, or Demo execution was made during this check.
+
 ## Series identification
 
 | Field | Value |
 | --- | --- |
 | Release Candidate ID | `-` |
 | Build identity / version | `-` |
-| Demo Repository source commit | `-` |
+| Demo Repository source commit | `504a6944aec65b5cf4e03c5cf47ed052c132bc58` |
 | Approved environment and Project record | `-` |
 | AC-02 Registry entry | `TC-12-01-AC-02-01` |
 | Release Candidate report reference | `-` |
@@ -49,3 +60,7 @@ Create one row per attempt in order. Use `PASS`, `FAIL`, `ERROR`, or `NOT_RUN` f
 | 3 | `-` | `-` | `-` | `-` | `-` | `-` | `-` | `NOT_RUN` | `-` | 0 |
 
 Keep each evidence reference pointed at its existing source record. When the evidence/report system assigns different records per run, list those references in the row; this sheet is an index, not another evidence store.
+
+## Preparation evidence (2026-10-01)
+
+[AWOP-11-03](../../implementation-tasks/11-release-plan/tickets/AWOP-11-03-release-runbooks.md) records two successful invocations of the accepted Demo creation CLI on an isolated local PostgreSQL database with a synthetic Owner. Both created distinct DEMO Projects with Admin Membership, Map v0 and all three automation settings enabled. This confirms local initialization preparation only. It does not establish the Staging candidate, normal Runner availability, initial analysis or a Request-to-DONE run. The consecutive Demo count remains 0, and the three run rows remain `NOT_RUN`.
