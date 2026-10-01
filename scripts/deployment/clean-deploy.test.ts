@@ -132,6 +132,13 @@ if [[ "$1" == "-u" && "$3" == "test" && "$4" == "-r" ]]; then
   fi
   exit 0
 fi
+if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "grep" && "$4" == "-Fxq" ]]; then
+  setting="$5"
+  if [[ -n "\${DEPLOY_TEST_MISSING_SAFETY_SETTING:-}" && "$setting" == "$DEPLOY_TEST_MISSING_SAFETY_SETTING" ]]; then
+    exit 1
+  fi
+  exit 0
+fi
 if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "node" ]]; then
   shift 2
   exec "$@"
@@ -555,6 +562,7 @@ function runPreflight(
     migrationRows?: string;
     previousRelease?: string;
     missingPath?: string;
+    missingSafetySetting?: string;
   } = {},
 ) {
   const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
@@ -593,6 +601,7 @@ function runPreflight(
         DEPLOY_TEST_CALLS: callsFile,
         DEPLOY_TEST_CONFIG_PRESENT: String(options.configPresent ?? true),
         DEPLOY_TEST_MISSING_PATH: options.missingPath ?? "",
+        DEPLOY_TEST_MISSING_SAFETY_SETTING: options.missingSafetySetting ?? "",
         DEPLOY_TEST_MIGRATION_TABLE_EXISTS: String(options.migrationTableExists ?? false),
         DEPLOY_TEST_MIGRATION_ROWS: options.migrationRows ?? "",
        DEPLOY_TEST_PREVIOUS_RELEASE: options.previousRelease ?? "",
@@ -886,6 +895,24 @@ test("missing configuration stops before switching, restart, or health checks", 
     configuration: "failed",
     "migration-preflight": "not-applicable",
   });
+});
+
+test("Control Plane preflight names a missing Safety Worker setting", () => {
+  const artifact = createArtifact(
+    "3434343434343434343434343434343434343434",
+    "control-plane",
+  );
+  const result = runPreflight(artifact, {
+    missingSafetySetting: "AWOP_CANCEL_BATCH_SIZE=10",
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.output,
+    /Staging Safety Worker configuration is missing or drifted: AWOP_CANCEL_BATCH_SIZE\./u,
+  );
+  assert.equal(result.record?.status, "failed");
+  assert.equal(result.record?.currentStage, "configuration");
 });
 
 test("a missing Control Plane database secret stops before migration and switching", () => {
