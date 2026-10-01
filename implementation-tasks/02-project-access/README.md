@@ -94,3 +94,17 @@ AWOP-02-09はA-25のDecision追補であり、下表の4人日は領域の標準
 - 招待メール送信Adapterと画面Componentは領域09で扱う。
 - Runner processとOperation Journalは領域05、Task状態変更は領域04で扱う。
 - Mapは領域08、Human GateとCancelは領域07、横断E2Eは領域12で扱う。
+
+## AWOP-02-10: 作業計画見直しの追加Role廃止
+
+利用者の2026-10-01決定により、TASK_PLANNERの追加付与を廃止する。既存Requestの本人による計画見直しから追加Role条件を除き、REQUEST_CREATORとContract再承認、他人／Projectの境界は維持する。担当Task専用の新しい見直し経路はAWOP-02-11へ分離する。
+
+- [親Ticket](./tickets/AWOP-02-10-remove-task-planner-role.md)：DONE
+- [C0 要件改訂](./tickets/AWOP-02-10-C0-remove-task-planner.md)：DONE、仕様Repository
+- [C1 認可・永続Role](./tickets/AWOP-02-10-C1-remove-task-planner.md)：DONE、Control Plane
+- [C2 設定画面](./tickets/AWOP-02-10-C2-remove-task-planner.md)：DONE、Web
+- [R1 CI Fixture整合](./tickets/AWOP-02-10-R1-pr123-ci-fixture-alignment.md)：DONE、Control Plane。既存2ファイルの関連22件が成功。PR #123の修正後通常CI・必須DB Gateが成功。
+
+Runtimeはdevelop統合対象。既存Group Branchの共有Worktreeを再利用し、未Commitの起動修正とR4／R5差分は保持する。新規外部操作、Commit／Push／PRは今回の割当に含めない。
+
+[AWOP-02-11 担当Taskを指定した計画見直し](./tickets/AWOP-02-11-task-scoped-plan-revision.md)は利用者決定によりBACKLOG。今回は実装しない。

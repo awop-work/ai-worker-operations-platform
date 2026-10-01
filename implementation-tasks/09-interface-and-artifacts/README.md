@@ -17,6 +17,10 @@
 
 ## チケット
 
+[AWOP-09-11-R5](./tickets/AWOP-09-11-R5-user-menu-layout-download.md) は名前メニューのProject／Runner配置と非対称な開閉を修正し、Runner配布情報がない時もダウンロード欄と理由を表示する追補。状態は `DONE`。390px／1440pxの表示、両順序の独立開閉、関連Validationを確認して受入済み。実ZIPの公開Uploadと配布情報の接続は未実施。
+
+[AWOP-09-11-R4](./tickets/AWOP-09-11-R4-dashboard-request-rendering.md) は `DONE`。概要の設定取得を12リクエストから1リクエストへ絞り、本人情報と設定管理権限を共有した。不要なProject名更新も抑制。関連回帰、Typecheck、Test Compile、変更Path Lint、Buildを確認済み。
+
 | ID | チケット | 人日 | 主な依存 |
 | --- | --- | ---: | --- |
 | AWOP-09-01 | [BrowserとRunnerの内部API契約](./tickets/AWOP-09-01-internal-api-contracts.md) | 10 | AWOP-01-02、AWOP-02-07 |

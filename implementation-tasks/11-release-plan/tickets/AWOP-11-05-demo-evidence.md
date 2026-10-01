@@ -7,6 +7,8 @@
 - 対応AC：AC-02、Release Readiness
 - 依存：AWOP-12、AWOP-11-02
 
+実Demoの具体的な実行依存：別担当のAWOP-09-21-C11（先行C3／C10）。Codex CLIを通常Runnerへ実接続する既存Ticketであり、本Ticketで重複実装しない。
+
 ## 目的
 
 同じRelease CandidateでDemoが三回連続成功することをEvidence付きで確認する。
@@ -45,6 +47,16 @@ AWOP-11-02の局所Reset入力と受入済みAWOP-12-03のTest Registryを固定
 ## Write Scope
 
 - `docs/dev/demo-rehearsal.md`
+
+## 継続割当（2026-10-01）
+
+利用者は今回のDemoのAI CLIとしてCodex CLIを指定した。Claude Code対応の追加や両Adapterの同時検証は今回の開始条件へ加えない。
+
+Group：`awop-release-demo-20261001`、仕様Branch：`coordination/awop-release-demo-20261001`、Base：`aa85d7dd`、統合先：`main`、担当：割当Worker。Execution Repository：`spec`、Environment Profile：`none`。AWOP-11-03とはWrite Scopeが非重複。
+
+まず実Demoの開始を止める具体的な不足を現行Sourceで確認する。通常Runnerの `service` のTask受領、初期解析用Provider／Repository Binding、安全なOS境界への接続、固定Demo Sourceと再生成Commandの入口を読み取りでたどり、未実装と設定不足を分ける。Runner main `06a67e7`のVM試験Fixtureが製品Capabilityに接続されているか、Control Plane main `0f4a38c`のHTTP開発起動ではRunnerが利用不可になる条件も照合する。現行developも読み取り参照できるが、未受入の別担当AWOP-09-21差分を今回の成立根拠へ流用しない。
+
+Write Scope内の記録手順に、実在する入口と開始前の確認順、判明した不足とSource／正式Ticketの参照を簡潔に反映する。既存の受入済みTestは再実行しない。局所Fixtureを実Demo3回として記録しない。設定値・Credential・Raw Logを読まない。実Runner／VM／AI CLIの起動、DB変更、GitHub／SSH／外部接続、製品Sourceの修正は禁止し、必要な製品修正の最小Scopeと根拠をReportへ返す。正式Ticket／Summaryの更新はCoordinatorが行う。
 
 既存のEvidenceやTest Registryを複製しない。必要な結果欄と元Evidenceへの参照だけを持つ。
 
@@ -87,3 +99,11 @@ Chromeの既存AWOPタブを再読み込みするとBasic認証の入力画面�
 利用者の明示許可後、既存Demo Projectに`awop-work/awop-demo`／基準Branch `main`を登録し、自動Commit／Push／Draft PRを全てONにした。再読み込み後も3項目ONとRepository稼働中表示を確認した。GitHubへのPushやPR作成は実行していない。
 
 登録後のMap画面はRepositoryと基準Branch、管理者を取得できたが、初期分析はDISABLEDで実行環境の選択肢がない。未選択とRepository／基準Branch利用不可の表示があり、AI Providerも未確認。Web SourceはRunnerリスト0件でも「実行環境の情報を取得できません」と表示するため、この表示だけでRunner API通信エラーとは断定しない。次に必要なのはDemo RepositoryにBindingされた利用可能な通常Runnerであり、初期解析とRequest→DONE三回は未実施、成功数0を維持する。
+
+## Coordinator回収と開始条件照合（2026-10-01、attempt 2）
+
+WorkerのcompletedはSource調査と記録手順の更新を示し、実Demoの完了を意味しない。Report、Runner main `06a67e7`、Control Plane main `0f4a38c`と受入済みPR #119 Merge `e672b13c`を照合した。Demo作成Scriptはmainにないが、#119／developには存在するため追加実装の不足とは扱わず、採用Release Candidateと専用DB条件の確認に訂正した。通常Runnerの安全なTask受領と、指定されたCodex CLIの製品接続は別担当AWOP-09-21-C11の先行成果が必要。同Ticketと依存C3／C10は正式記録でBACKLOGであり、未受入Sourceや試験専用VMを実Demo成功へ流用しない。三回Demoは未実施、成功数0。記録手順の参照と差分検査は成功した。
+
+## 最新mainとの照合（2026-10-01、まとめPR準備）
+
+別担当のAWOP-09-21-C11は最新mainの正式TicketでDONE。前回の先行成果待ちBlockerは解消し、IN_PROGRESSへ戻す。実Demo三回は未実施、連続成功数0を維持。Runnerの稼働状態、採用Release Candidate、実接続は次のDemo実施時に確認する。このPR準備では実Demoを実行していない。
