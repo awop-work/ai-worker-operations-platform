@@ -63,4 +63,4 @@ Coordinator追補：Map監査Port接続後の旧5件はcreateInviteCollectionRou
 
 Reportと17 Pathの実差分を確認。型検査・対象Compile・Unit39件・Lint・Architecture Checkが成功。Workerの旧Fixture修正は必須Map監査Port、現行Factory所有Module参照、Fixture限定のMapRoot／Automation Settings cleanupだけで、製品検査は緩めていない。新Composition3件、旧受諾・競合5件の実DB検証が成功・0失敗・0Skip。今回の隔離Schema残存0件。製品DB・開発DB・Stagingは変更していない。全体回帰は最終PR CIに委譲する。
 
-[Control Plane PR #124](https://github.com/awop-work/awop-control-plane/pull/124)（develop、通常PR）、Head `66c2099`へ引渡し。CI確認中。本番招待URLの契約は変更せず、MailpitはローカルDevelopmentだけのAdapterである。
+[Control Plane PR #124](https://github.com/awop-work/awop-control-plane/pull/124)（develop、通常PR）、Head `66c2099`へ引渡し。CI Run `36826794720`で通常Checkと必須Critical database gatesが成功。本番招待URLの契約は変更せず、MailpitはローカルDevelopmentだけのAdapterである。
