@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-01）
 
-正式Ticket 825件：`DONE` 796／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 829件：`DONE` 800／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
 [AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は、Control Plane AWOP-09-21-C1の追加Role認可とPR #120の先行Gateを受け入れて`DONE`。PR #120は最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`でCritical DB Gate 24 pass／0 fail／0 skipとなり、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`でdevelopへ統合済み。Web PR #24のHead `084992b40c50941069ac8d1e5075adb4233dc7ca`／[CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)も成功しOPEN。今回の正式記録更新は仕様PR #230で引き渡す。重複仕様PR #229とBranchは閉じて削除済み。受入とStaging配置は区別する。
 
@@ -43,6 +43,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 [AWOP-09-11-R2](./09-interface-and-artifacts/tickets/AWOP-09-11-R2-unauthenticated-login-redirect.md)と[R3](./09-interface-and-artifacts/tickets/AWOP-09-11-R3-project-copy-repository-layout.md)は`DONE`。未認証時のLogin遷移、表示文言、Repository一覧を修正し、Web PR #21／#22のCIと必要な局所検証を確認した。仕様の正式Ticketはmainに反映済み。
 
 ### 今回の対応状況
+
+- [AWOP-09-11-R7](./09-interface-and-artifacts/tickets/AWOP-09-11-R7-remaining-local-corrections.md)：`DONE`。R6のstash競合解消とC0／C1を受入。Web #27、Control Plane #124（各develop）、仕様 #234（main）の通常PRへ引渡し、Runtimeの必須CI成功と通常作業ツリーの未コミット重複解消を確認。
 
 - [AWOP-11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)：`IN_PROGRESS`。最新mainで先行C11のDONEを確認し、旧Blockerを解除。Demo手順と作成入口は準備済み。実Demo三回は未実施、連続成功数0。
 - [AWOP-11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md)：`IN_PROGRESS`。Release Runbookを更新し、別担当Workerによる手順の読み取り確認を完了。ローカルHostのRollback演習と隔離DBのDemo作成2回を成功、局所所要時間を記録。実Staging／別端末の再現、初期解析、全工程の時間は未確認。延期された実Backup／復元だけでは初回Demoを止めない。

@@ -17,6 +17,10 @@
 
 ## チケット
 
+[AWOP-09-11-R6](./tickets/AWOP-09-11-R6-stash-develop-conflicts.md)は`DONE`。stash復元時の4ファイルの競合を解消し、設定画面41件・型検査・Lintを確認済み。
+
+[AWOP-09-11-R7](./tickets/AWOP-09-11-R7-remaining-local-corrections.md)は`DONE`。復元した未統合のWeb表示・招待修正を[C0](./tickets/AWOP-09-11-R7-C0-remaining-web.md)、Control Planeのローカル招待処理を[C1](./tickets/AWOP-09-11-R7-C1-remaining-control-plane.md)で確認し、Web #27、Control Plane #124、仕様 #234の通常PRへ引渡し済み。Runtimeの必須CIは成功。
+
 [AWOP-09-11-R5](./tickets/AWOP-09-11-R5-user-menu-layout-download.md) は名前メニューのProject／Runner配置と非対称な開閉を修正し、Runner配布情報がない時もダウンロード欄と理由を表示する追補。状態は `DONE`。390px／1440pxの表示、両順序の独立開閉、関連Validationを確認して受入済み。実ZIPの公開Uploadと配布情報の接続は未実施。
 
 [AWOP-09-11-R4](./tickets/AWOP-09-11-R4-dashboard-request-rendering.md) は `DONE`。概要の設定取得を12リクエストから1リクエストへ絞り、本人情報と設定管理権限を共有した。不要なProject名更新も抑制。関連回帰、Typecheck、Test Compile、変更Path Lint、Buildを確認済み。
