@@ -10,6 +10,8 @@
 
 [AWOP-10-10-R3](./tickets/AWOP-10-10-R3-main-local-startup-integration.md) は最新mainとR2の起動修正を統合する追補。状態は `DONE`。
 
+[AWOP-10-10-R4](./tickets/AWOP-10-10-R4-develop-local-startup-integration.md) は受入済みローカル起動修正を最新developへ統合する追補。状態は `DONE`。対象Unit 18件、型検査2種、変更Path Lint、Cold起動とHealth 200、Webコンパイルを確認済み。HTTP loopbackでWeb／APIを起動し、HTTPS専用Runnerは利用不可にする境界を維持する。差分は専用Branchにあり、Commit／Push／PRは未実施。
+
 ローカル開発の起動不整合を [AWOP-10-10-R2](./tickets/AWOP-10-10-R2-local-development-startup.md) で修正し、局所検証と実Health 200を確認して `DONE`。HTTP開発時のRunnerは利用不可とし、RunnerのHTTPS必須条件を維持する。
 
 | ID | チケット | 人日 | 主な依存 |
@@ -201,3 +203,5 @@ AWOP-10-10、AWOP-10-11の順でAWOP-10-01を完了し、AWOP-01-03の完了後�
 - Release Candidateの選定と展示手順
 - 複数Active ControllerやKubernetes
 - Object Storageへの移行
+
+- [AWOP-10-10-R5](./tickets/AWOP-10-10-R5-pr-startup-safety-integration.md)：IN_PROGRESS。まとめPRの最新Safety Worker設定との局所統合確認。

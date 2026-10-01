@@ -4,7 +4,7 @@
 
 ## 適用範囲と共通ルール
 
-- 2026-10-09のハッカソンDemoでは、運用担当の決定により実Backup取得・復元演習を初回リリースの受入条件から外す。演習は終了後に実施する。以下の本番運用向けReadiness条件を、延期した演習だけを理由にDemoを止める条件として使わない。
+- 2026-10-09のハッカソンDemoでは、運用担当の決定により実Backup取得・復元演習を初回Demoの受入条件から外し、終了後に実施する。演習の未実施だけを理由に初回Demoを止めない。これは要件19.5の本番Release Readiness条件を変更しない。本番公開・Release Readiness PASSには同要件の全条件を適用し、初回Demoの判定と混同しない。
 - Release責任者は操作対象、Release ID、対象Commit、担当者、承認済みEvidence保存先を開始前に記録する。Evidence保存先が決まっていなければDeployを始めない。
 - 操作ごとの所要時間は実測値がないため未確認とする。各工程の開始・終了時刻を記録し、演習後に実測所要時間を追記する。所要時間を根拠なく見積もらない。
 - Secret、Credential、接続URL、Raw Log、個人情報はRunbookやEvidenceへ複写しない。結果、対象Release／Commit、時刻、検査項目、判定、停止理由だけを残す。
@@ -15,7 +15,7 @@
 
 | 順 | 手順 | 判断・停止条件 | 所要時間 | Evidence |
 | --- | --- | --- | --- | --- |
-| 1 | Readiness Gate | Feature Freeze、受け入れシナリオ、Security、Demo、Backup／復旧の各要件を確認する。Blocker、未検証の互換性、承認値との不一致があれば公開しない。 | 未計測。開始・終了時刻を記録 | Gate項目ごとのPASS／FAIL／未確認、Release CandidateとCommit、Blocker |
+| 1 | Readiness Gate | 本番公開では要件19.5のFeature Freeze、受け入れシナリオ、Security、Demo、Backup／復旧をすべて確認し、Blocker、未検証の互換性、承認値との不一致があれば公開しない。2026-10-09の初回Demoは別判定とし、延期した実Backup取得・復元演習の未実施だけを停止理由にしない。 | 未計測。開始・終了時刻を記録 | Gate項目ごとのPASS／FAIL／未確認、Release CandidateとCommit、Blocker |
 | 2 | Deploy | 対象をWebまたはControl Planeと明示し、対応するDeploy手順を実行する。Preflight、Migration、Healthが失敗したら停止し、Resetや自動Rollbackをしない。 | 未計測。component別に記録 | Deploy対象、Commit、結果、HealthとMigration確認結果、開始・終了時刻 |
 | 3 | Post-deploy確認 | Deploy対象と稼働Releaseを照合し、Health、Migration状態、必要な利用者導線を確認する。異常なら新規Executionと外部書込みを止め、手順4へ進む。 | 未計測。開始・終了時刻を記録 | 確認項目、判定、障害発生時刻 |
 | 4 | 障害判断／RollbackまたはRestore | Rollback判断Runbookの分岐を使う。互換性が確認できる場合だけApplication Rollback。Restoreを選んだ場合はControl Plane Backup復旧Runbook Step 1へ移る。状態不明なら停止継続。 | 未計測。復旧RTOは復旧Runbookの区間で実測 | 選択分岐と理由、Migration Version、再開Gate。Restore時はGeneration ID等の指定項目 |
@@ -24,7 +24,7 @@
 
 ## 1. Readiness Gate
 
-Release責任者は要件[19.5](../../requirements/11-release-plan.md#195-feature-freezeとrelease-readiness)と、Release Candidateの関連受入Evidenceを照合する。少なくとも以下を確認する。
+本番公開または本番Release Readiness PASSを判断する場合、責任者は要件[19.5](../../requirements/11-release-plan.md#195-feature-freezeとrelease-readiness)とRelease Candidateの関連受入Evidenceを照合し、以下をすべて確認する。10月9日の初回Demoは別に判定し、延期された実Backup取得・復元演習の証跡がないことだけでは停止しない。ただし、Demoを本番Release Readiness PASSとして記録してはならない。
 
 - Feature Freeze条件と20章の受け入れシナリオEvidenceが揃っている。
 - Security、Project間分離、Task二重実行防止、停止前Execution拒否、Secret送信防止の検証が成功している。
@@ -34,7 +34,7 @@ Release責任者は要件[19.5](../../requirements/11-release-plan.md#195-featur
 - Demoシナリオが同じ環境で3回連続成功し、初回利用とDemo復旧手順の別端末確認が完了している。
 - Evidence保存先、Release ID、担当者と各操作の承認が明確である。
 
-一つでも未確認または失敗なら公開を保留し、未確認項目と次の担当者を記録する。Runbook草案やローカルFixtureの成功を、実環境の受入Evidenceとして扱わない。
+本番公開では一つでも未確認または失敗なら保留し、未確認項目と次の担当者を記録する。10月9日のDemoも、実環境のHealth、安全性、Demo初期化と説明に必要な確認が未達なら保留する。Runbook草案やローカルFixtureの成功を、実環境の受入Evidenceとして扱わない。
 
 ## 2. Deploy
 
@@ -88,9 +88,11 @@ Migration失敗のTree、適用、失敗状態の詳細は[Migration・制約・
 
 ### ローカルDemo Project
 
-[Demo Projectの再生成](./demo-project-reset.md)を正本とし、Control Planeの`npm run demo:project:create`で専用ローカルDBに新規DEMO Projectを作成する。仕様Repositoryの旧`demo/`は削除済みであり、旧Reset Scriptは使用しない。固定Sourceは別Repositoryの`awop-work/awop-demo`で管理する。
+[Demo Projectの再生成](./demo-project-reset.md)を正本とし、選択したControl Plane Release Candidateに`demo:project:create` Scriptがあることを`package.json`で確認できた場合に限り、そのCommandで専用ローカルDBに新規DEMO Projectを作成する。今回参照したControl Plane checkoutの`package.json`にはこのScriptがないため、Commandの存在をReleaseごとに確認する。未登録なら代替Commandや旧Reset Scriptを推測して実行せず停止し、Demo準備未完了として記録する。仕様Repositoryの旧`demo/`は削除済みであり、固定Sourceは別Repositoryの`awop-work/awop-demo`で管理する。
 
 DEMO種別、管理者、Map Version 0、作成時の自動Commit／Push／Draft PR設定ONを確認する。既存ProjectのTaskやMapを消して再利用しない。局所作成と初期解析の検証をRequestからDONEまでのDemo成功として扱わない。
+
+受入済みControl Plane PR #119のMerge Commit `e672b13c`にはこのScriptと実装があり、`develop`でも確認できる。通常Checkoutのmainにないことだけで新しい実装を要求しない。Demo用Release Candidateに受入済みの入口が含まれることと、手順で指定する専用DBを使えることを確認する。
 
 ### 実AWOP Demo Project
 
@@ -111,4 +113,16 @@ DEMO種別、管理者、Map Version 0、作成時の自動Commit／Push／Draft
 
 ## 検証状況
 
-このRunbookは既存手順をRelease順に結んだ草案である。別担当者による再現確認、Rollback演習、実AWOP Demo初期化、全所要時間の実測は未完了であり、AWOP-10-09受入後に検証する。未実施の演習や実測をRelease ReadinessのPASSとして扱わない。
+別担当者による手順の読み取り確認と、次節のローカル演習は完了している。実Staging／別端末での再現確認、初期解析を含む実Demo、全工程の所要時間は未確認である。実Backup取得・復元演習は10月9日後に行う。未実施の演習や実測をRelease ReadinessのPASSとして扱わない。
+
+### ローカルで確認した演習（2026-10-01）
+
+別担当Workerによる手順の読み取り確認は完了。以下の演習はローカルで行い、Stagingでの再現確認と区別する。
+
+| 演習 | 入力と実行範囲 | 結果 | 所要時間 |
+| --- | --- | --- | --- |
+| Application Rollback | 既存Deploy ScriptのローカルHost Fixture。現Schemaが互換な直前の成功Releaseへ戻し、Health・Schemaを照合 | 対象Case成功。不明Schemaでの拒否を含む判断Case 4件も成功。VPS・実サービスには接続しない | 成功経路Caseは約4.05秒。Stagingの復旧時間ではない |
+| Demo Project作成1回目 | 受入済みControl Plane PR #119の`e672b13c`を一時Export・Compileし、既存Demo作成CLIを合成Ownerだけの使い捨てPostgreSQLで実行 | 新規Project、DEMO、管理者Membership、Map v0、自動化3項目ON | 約0.99秒。Migration・Compile時間を含まない |
+| Demo Project作成2回目 | 同じSource・Owner・使い捨てDBで新規Projectを追加 | 前回と別Project。合計Project 2、DEMO設定一致2、Map v0 2、Membership 2、Task 0 | 約0.29秒。Migration・Compile時間を含まない |
+
+作成CLIの前に既存Userとcurrent Restore Generationが必要。今回のOwnerは演習専用の合成Userを準備し、Migrationは空の使い捨てDBだけへ適用した。実利用者のDB・認証・Stagingは使っていない。固定SourceのCompile後に同じCLI entrypointを直接実行し、共有node_modulesのPrisma再生成は行っていない。標準npm Commandによる環境セットアップ全体の再現、通常Runnerの初期解析、Request→DONE、別端末の実演習は未確認である。
