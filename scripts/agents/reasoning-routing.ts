@@ -5,9 +5,22 @@ import {
 } from "./coordination-lib.js";
 
 export const WORKER_MODEL = "gpt-6-luna" as const;
+export const MAX_REASONING_WORKER_MODEL = "gpt-6.1-sol" as const;
+export const WORKER_MODEL_POLICY = `${WORKER_MODEL} low/medium/high; max routes to ${MAX_REASONING_WORKER_MODEL} medium`;
 export const REASONING_EFFORTS = Object.freeze(["low", "medium", "high", "max"] as const);
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+export type WorkerExecutionSelection = Readonly<{
+  model: typeof WORKER_MODEL | typeof MAX_REASONING_WORKER_MODEL;
+  reasoningEffort: Exclude<ReasoningEffort, "max">;
+}>;
+
+export function selectWorkerExecution(effort: ReasoningEffort): WorkerExecutionSelection {
+  if (effort === "max") {
+    return Object.freeze({ model: MAX_REASONING_WORKER_MODEL, reasoningEffort: "medium" });
+  }
+  return Object.freeze({ model: WORKER_MODEL, reasoningEffort: effort });
+}
 export type ReasoningReason =
   | "mechanical"
   | "standard"

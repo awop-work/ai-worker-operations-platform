@@ -18,10 +18,12 @@ import {
   validateState,
 } from "./coordination-lib.js";
 import {
-  WORKER_MODEL,
+  WORKER_MODEL_POLICY,
+  selectWorkerExecution,
   readRiskRouting,
   routeTaskByRisk,
   type ReasoningEffort,
+  type WorkerExecutionSelection,
 } from "./risk-routing.js";
 import {
   recordJevShadowCanaryDecision,
@@ -40,7 +42,7 @@ import { loadTicket, ticketToTaskDefinition } from "./ticket.js";
 export type CodexExecInvocation = Readonly<{
   command: string;
   args: readonly string[];
-  model: typeof WORKER_MODEL;
+  model: WorkerExecutionSelection["model"];
   reasoningEffort: ReasoningEffort;
   prompt: string;
   outputSchemaPath: string;
@@ -293,8 +295,11 @@ export function buildWorkerTicketPrompt(
   runtimeRoot: string,
   repositoryRoot = root,
   d3HostResult?: D3HostSafeResult,
+  executionSelection?: WorkerExecutionSelection,
 ): string {
-  const effort = resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
+  const execution = executionSelection ?? selectWorkerExecution(
+    resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot),
+  );
   const previous = attempt.last_report
     ? `Previous attempt report is ${join(runtimeRoot, attempt.last_report).replaceAll("\\", "/")}; read it before continuing.`
     : "There is no previous attempt report.";
@@ -311,7 +316,7 @@ export function buildWorkerTicketPrompt(
   const specExecution = (attempt.repository_key ?? "spec") === "spec";
   return [
     `You are ${workerId}, one of exactly three development Workers coordinated from the AWOP specification repository.`,
-    `Execute formal Ticket ${attempt.ticket_id}, attempt ${attempt.attempt}, with ${WORKER_MODEL}/${effort}.`,
+    `Execute formal Ticket ${attempt.ticket_id}, attempt ${attempt.attempt}, with ${execution.model}/${execution.reasoningEffort}.`,
     `Execution repository is ${attempt.repository_key ?? "spec"}; the current working directory is its writable worktree.`,
     `Read the formal Ticket at ${formalTicket} and applicable requirements under ${requirementsRoot}. ${specExecution ? "The formal Ticket and files outside its Write Scope are read-only to you." : "Those control-repository files are read-only to you."}`,
     `Read the control Worker rules at ${workerRules}, and read AGENTS.md in the execution repository when it exists.`,
@@ -370,21 +375,24 @@ export function buildCodexExecInvocation(
         : resolve(repositoryRoot, definition.execution_target.worktree)
       : repositoryRoot
   );
-  const reasoningEffort =
+  const selectedEffort =
     reasoningEffortOverride ??
     resolveAttemptReasoningEffort(attempt, workerId, repositoryRoot);
+  const execution = selectWorkerExecution(selectedEffort);
+  const { model, reasoningEffort } = execution;
   const prompt = buildWorkerTicketPrompt(
     attempt,
     workerId,
     runtimeRoot,
     repositoryRoot,
     d3HostResult,
+    execution,
   );
   const artifacts = outputSchemaPath && outputPath
     ? { outputSchemaPath, outputPath }
     : prepareAttemptArtifacts(runtimeRoot, workerId, attempt);
   const args: string[] = [
-    "exec", "--model", WORKER_MODEL, "--sandbox", "workspace-write", "--cd", executionWorktree,
+    "exec", "--model", model, "--sandbox", "workspace-write", "--cd", executionWorktree,
     "-c", `model_reasoning_effort=\"${reasoningEffort}\"`,
     "--output-schema", artifacts.outputSchemaPath,
     "--output-last-message", artifacts.outputPath,
@@ -397,7 +405,7 @@ export function buildCodexExecInvocation(
   return Object.freeze({
     command: baseCodexCommand(env),
     args: Object.freeze(args),
-    model: WORKER_MODEL,
+    model,
     reasoningEffort,
     prompt,
     outputSchemaPath: artifacts.outputSchemaPath,
@@ -778,7 +786,7 @@ export async function main(): Promise<void> {
   const workerId = requireWorkerId(process.env.AWOP_AGENT_ID);
   const runtimeRoot = resolveRuntimeRoot();
   const executedAttempts = new Set<string>();
-  console.log(`${workerId} fixed host ready; formal Tickets run with ${WORKER_MODEL} via codex exec`);
+  console.log(`${workerId} fixed host ready; formal Tickets run with ${WORKER_MODEL_POLICY} via codex exec`);
   while (true) {
     const state = loadState(runtimeRoot);
     const worker = state?.workers[workerId];
