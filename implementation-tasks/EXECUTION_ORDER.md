@@ -216,3 +216,7 @@ C4／C5 DONE。仕様 #231／Protocol #11はmain、Control Plane #121／Web #25�
 ## AWOP-09-22 PR引渡し準備（2026-10-02）
 
 C0〜C4、C5-D0〜D6は受入済み。C5と親はIN_PROGRESS。Protocol PR #12はmain向けReadyで作成済み、104件のTestとPR CIが成功した。受領・判断待ち・回答・再開・完了結果・Web反映・検証済み別TaskのFinalizerは接続Fixtureで成功。実Claude Code接続は利用者指定により後日実施とし、成功には含めない。Git操作とAI実行のFixture検証を実GitHub・実Claudeの検証として扱わない。Runtimeの公開依存固定とPR引渡しを継続する。
+
+## AWOP-09-22 Runner PR #43 レビュー修正（2026-10-02）
+
+[C3-R1](./09-interface-and-artifacts/tickets/AWOP-09-22-C3-R1-runner-durable-coordinator-review.md) は完了済みC3の耐久Journalと手動Finalizerの追補。Runner #43の同じHead Branchへ反映する。局所検証後、最終Head CIと排他・復旧境界の再レビューで受け入れる。元C3のDONEと親の実Claude Code Gateを変更しない。

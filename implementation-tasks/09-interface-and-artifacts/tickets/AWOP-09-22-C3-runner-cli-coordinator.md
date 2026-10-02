@@ -83,3 +83,7 @@ partial Reportを回収。追加判断をJournalへ保存後に認証済みWAITI
 ## Coordinator Review（最終受入・attempt 6）
 
 起動中Installed HostへWAITING再送Loopを接続し、別ProcessのJournal保存を認証済みTransportから配送する実差分を確認した。成功送信の永続ID／Process内冪等化、失敗時Journal保持と再送、通常Shellの両CLI Compositionを確認。CoordinatorのIntegration10件＋Unit5件が成功、失敗0・skip0。先行D0の実Worker境界4件、D1の正式状態DB5件、WorkerのTypecheck／Compile／Build成功を合わせてACを確認。Lint scriptはRepositoryにないため未実施。認証済み実CLIとWebの代表E2Eは親最終Gateへ残す。
+
+## Runner PR #43 レビュー追補（2026-10-02）
+
+Process間lost updateとFinalizer終端結果の残留は、[C3-R1](./AWOP-09-22-C3-R1-runner-durable-coordinator-review.md)で修正する。完了済み本Ticketの範囲を再開せず、追補の局所検証・最終Head CI・再レビューを別に確認する。
