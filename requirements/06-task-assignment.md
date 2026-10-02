@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TB
     READY["READY Task"]
-    SELECT["ユーザーが受領を選択"]
+    SELECT["ユーザーがWebまたはAI CLIで受領を選択"]
     CHECK{"明示Assignee・Membership・Role／Permission・<br/>依存関係・競合・Queue順・Runner枠を満たすか"}
     DISABLED["受領をdisabled<br/>理由と解除手順を表示"]
     LOCK["Claim・Lease・Change Reservationを確保"]
@@ -26,11 +26,13 @@ flowchart TB
 
 ### 9.1 手動受領
 
-初期リリースでは、ユーザーがDashboardからTaskを選んで受領する。
+初期リリースでは、ユーザーがDashboardまたは自分のLocal Runner上で開いた認証済みAI CLIからTaskを選んで受領する。CLIには本人へ明示的に割り当てられたTaskと着手可否・解除条件を表示し、通知を受け取っただけで自動受領しない。WebとCLIの受領操作は同じTaskに対する同じ操作として扱う。
 
 Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
 
 Control Serverは受領時に、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認し、Claim、Lease、Change Reservationを確保して二重受領を防ぐ。
+
+CLIからの受領はRunnerを経由してControl Serverへ送る。RunnerのDevice Credentialだけを利用者本人の受領意思とみなさず、CLI利用者の認証済みIdentityと明示操作を照合する。WebとCLIが同時に同じTaskを受領してもClaimは一つだけ成立させ、失敗した入口には受領できない理由と現在状態を返す。
 
 Runnable Queueと高負荷Job Queueには、Project単位とサービス全体の両方で上限を設ける。上限到達時は新しい受領またはQueue投入をAtomicに拒否し、部分的なClaim、Lease、Change Reservation、Outboxを残さず、安定した理由Codeと再試行可能時刻を返す。
 
@@ -89,6 +91,6 @@ Task Assignee自身の操作待ち、または待機理由が解消して再開�
 
 再開可能になったTaskはWAITINGのまま「再開可能」と表示する。
 
-Task AssigneeがWebアプリケーションから再開すると、新しいExecutionを作成してIN_PROGRESSへ移す。
+Task AssigneeがWebアプリケーションまたは受領したAI CLIの対話Sessionから明示的に再開すると、新しいExecutionを作成してIN_PROGRESSへ移す。どちらの入口でもControl Serverが同じ再開条件を再確認する。
 
 サービス全体の候補選択はProject間の公平性を持つSchedulerで行い、一つのProjectの高負荷が他Projectの候補を飢餓状態にしない。Project内では既存のFIFO、依存関係、Conflict、Change Reservationを維持する。Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は、新しいTaskや解析・Map・Artifact処理に先立つ予約容量または分離Queueで処理し、受理済み操作を黙って捨てない。
