@@ -31,7 +31,7 @@ flowchart TB
 
 初期対応OSはmacOSとする。
 
-公開ベータの正式な配布入口は、`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページとする。ページには現行Version、対応環境（Apple Silicon上のmacOS 26.xのみ）、SHA-256 checksum、署名・notarizationの確認方法、Version付きZIPへのDownload Link、User scopeでのinstall・手動更新・uninstall手順を掲載する。初期配布物は、Developer ID Applicationで署名しApple notarizationの成功を確認したRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きZIPとする。利用者にNode.jsの事前導入を要求しない。Intel Mac、macOS 25以前、Windows、Linuxは初期対応環境として表示しない。
+公開ベータの正式な配布入口は、`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページとする。ページには現行Version、対応環境（Apple Silicon上のmacOS 26.xのみ）、SHA-256 checksum、署名・notarizationの確認方法、Version付きDMGへのDownload Link、User scopeでのinstall・手動更新・uninstall手順を掲載する。初期配布物は、Developer ID Applicationで署名しApple notarizationの成功を確認したRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きDMGとする。DMGにはAWOP Runner.appとApplicationsへの導線を含め、利用者はAppをApplicationsへドラッグして起動する。利用者にNode.jsの事前導入を要求しない。Intel Mac、macOS 25以前、Windows、Linuxは初期対応環境として表示しない。
 
 Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない。配布する各Versionは、利用者が取得した配布物で署名とnotarizationを検証できる状態にする。
 
@@ -39,7 +39,7 @@ Local Runnerは1台で複数のProjectとRepositoryへ接続できる。
 
 初回設定では、Webアプリケーションが有効期限10分のPairing Codeを発行する。
 
-ユーザーはTerminalからServer URLとPairing Codeを指定して登録する。
+ユーザーはAWOP Runner.appを開き、設定画面からServer URLとPairing Codeを指定して登録する。初回起動からUser scopeの導入と登録を進め、利用者にinstall／registerコマンドの手入力を要求しない。Runnerが起動・管理するCodexなどのAI CLIは既存の実行境界を使う。
 
 Pairing Codeは一回の登録にだけ使用でき、使用後または期限切れ後は再利用できない。
 
@@ -61,7 +61,7 @@ Cancel済みTaskのローカル整理中または整理失敗後も、ユーザ�
 
 ブラウザを開いたことをRunner起動条件にはしない。
 
-installはUser scopeに限定し、管理者権限やSystem-wide installを要求しない。利用者は配布物のchecksum、署名、notarizationを確認してから、AWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgentを登録し、TerminalからPairingする。
+installはUser scopeに限定し、管理者権限やSystem-wide installを要求しない。利用者は配布物のchecksum、署名、notarizationを確認してから、AWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgentとPairingをAppの導入・登録操作から設定する。未登録では可視の設定画面を表示し、常駐プロセスの再起動ループを作らない。
 
 手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、`PAUSED`での再起動を行う。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
 
