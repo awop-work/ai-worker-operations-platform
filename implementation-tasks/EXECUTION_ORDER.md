@@ -34,7 +34,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-02）
 
-正式Ticket 868件：`DONE` 835／`IN_PROGRESS` 13／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 869件：`DONE` 836／`IN_PROGRESS` 13／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+
+[AWOP-10-33](./10-deployment-and-quality/tickets/AWOP-10-33-runner-initial-install-rollback.md)は`DONE`。Runner #45の追加P1を修正し、停止未確認なら初回install stateを保持するrollbackと復旧を検証。最終HeadのRequired CIも成功。
 
 [AWOP-10-32](./10-deployment-and-quality/tickets/AWOP-10-32-pr-review-corrections.md)は`DONE`。指定6 PRのレビューを仕様と照合し、必要な修正と後続PRへの統合を完了。最終HeadのRequired CIが全件成功し、Control PlaneのCritical DB GateとRunnerのunsigned配布検証も確認済み。正式再署名・公証・Deploy・main／developへのMergeは未実施。
 

@@ -8,6 +8,8 @@
 
 ## チケット
 
+[AWOP-10-33](./tickets/AWOP-10-33-runner-initial-install-rollback.md) はRunner #45の追加レビューで検出した初回CLI導入の起動失敗rollback修正。状態は `DONE`。
+
 [AWOP-10-32](./tickets/AWOP-10-32-pr-review-corrections.md) は配布・Session変更のPRレビュー修正と統合検証。状態は `DONE`。
 
 [AWOP-10-31](./tickets/AWOP-10-31-worker-notification-submit.md) は固定Workerの完了通知の自動送信を修正する開発用Tooling Ticket。状態は `DONE`、Branchは `coordination/worker-notification-fix-20261002`、担当はworker-1。型検査・Transport Test 9件・指示リンク・help・差分確認に成功し、既存Sessionでの完了通知の自動到着を確認済み。追加の利用者指示による引渡し先はローカルmain。Push／PRは未実施。
