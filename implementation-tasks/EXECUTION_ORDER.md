@@ -34,7 +34,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-02）
 
-正式Ticket 833件：`DONE` 804／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 868件：`DONE` 835／`IN_PROGRESS` 13／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+
+[AWOP-10-32](./10-deployment-and-quality/tickets/AWOP-10-32-pr-review-corrections.md)は`DONE`。指定6 PRのレビューを仕様と照合し、必要な修正と後続PRへの統合を完了。最終HeadのRequired CIが全件成功し、Control PlaneのCritical DB GateとRunnerのunsigned配布検証も確認済み。正式再署名・公証・Deploy・main／developへのMergeは未実施。
 
 [AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は、Control Plane AWOP-09-21-C1の追加Role認可とPR #120の先行Gateを受け入れて`DONE`。PR #120は最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`でCritical DB Gate 24 pass／0 fail／0 skipとなり、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`でdevelopへ統合済み。Web PR #24のHead `084992b40c50941069ac8d1e5075adb4233dc7ca`／[CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)も成功しOPEN。今回の正式記録更新は仕様PR #230で引き渡す。重複仕様PR #229とBranchは閉じて削除済み。受入とStaging配置は区別する。
 
@@ -48,6 +50,11 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 - [AWOP-09-11-R7](./09-interface-and-artifacts/tickets/AWOP-09-11-R7-remaining-local-corrections.md)：`DONE`。R6のstash競合解消とC0／C1を受入。Web #27、Control Plane #124（各develop）、仕様 #234（main）の通常PRへ引渡し、Runtimeの必須CI成功と通常作業ツリーの未コミット重複解消を確認。
 
+- [AWOP-05-10-R6-C4](./05-local-runner/tickets/AWOP-05-10-R6-C4-runner-loading-display.md)：`DONE`。Runnerの状態取得中も導入案内と対応OSを表示し、配布情報未取得のDownloadだけを無効にするWeb修正。型検査・対象14件成功、表示順序と通常Webへの対象差分反映を確認。親の署名・公証処理は継続する。
+- [AWOP-05-10-R6-C3](./05-local-runner/tickets/AWOP-05-10-R6-C3-current-runner-installation.md)：`DONE`。最新0.1.1のBuild、対象4テスト、配布実体のstatus成功を確認し、unsigned実体を永続引渡し先へ保存済み。親は署名素材が揃い、実Profile読取のC5修正を進める`IN_PROGRESS`。従前の経緯：0.1.0配布実体の起動・CLIが旧stubのままであることを確認。最新Runnerから0.1.1を準備し、clean install・statusを既存契約へ接続する。接続先は利用者指定のStaging。署名・notarizationと実登録・常駐起動は具体的な承認範囲を確認して進める。
+- [AWOP-05-10-R6](./05-local-runner/tickets/AWOP-05-10-R6-runner-download.md)：`IN_PROGRESS`。Runner用Profile・公証設定が揃い、署名・Apple公証・ローカル配布更新を承認済み。C5〜C7を受入済み。0.1.1の公証は成功したが同梱installに旧検証Scriptが残っていたため、C8／C9も受入済み。0.1.3の署名・公証・実install・LaunchAgent登録に成功し、ローカル配布を更新。Staging登録前でstatusはunregistered。
+
+  ローカル配布接続の経緯：配布情報接続C0とWeb配置手順C1は`DONE`。有効な配布URLをpersonal Settingsの応答検証が拒否する不具合を再現し、[C2](./05-local-runner/tickets/AWOP-05-10-R6-C2-download-response-serialization.md)はDONE。対象検証と実配布Metadataの応答変換に成功し、通常ローカルControl Planeへ反映済み。実画面は利用者が確認する。Staging配置と取得は承認・実確認のGateとして残す。
 - [AWOP-11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)：`IN_PROGRESS`。最新mainで先行C11のDONEを確認し、旧Blockerを解除。Demo手順と作成入口は準備済み。実Demo三回は未実施、連続成功数0。
 - [AWOP-11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md)：`IN_PROGRESS`。Release Runbookを更新し、別担当Workerによる手順の読み取り確認を完了。ローカルHostのRollback演習と隔離DBのDemo作成2回を成功、局所所要時間を記録。実Staging／別端末の再現、初期解析、全工程の時間は未確認。延期された実Backup／復元だけでは初回Demoを止めない。
 - [AWOP-10-10-R4](./10-deployment-and-quality/tickets/AWOP-10-10-R4-develop-local-startup-integration.md)：`DONE`。受入済みHTTP loopback開発起動修正を最新develop基準の専用Branchへ統合した。依存とPrisma Clientの不足を修復し、対象Unit、型検査2種、Lint、Cold起動・Health 200・Webコンパイルを確認済み。Commit／Push／PRは未実施。
