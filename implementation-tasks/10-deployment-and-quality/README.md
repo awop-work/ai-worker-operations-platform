@@ -8,7 +8,7 @@
 
 ## チケット
 
-[AWOP-10-33](./tickets/AWOP-10-33-runner-initial-install-rollback.md) はRunner #45の追加レビューで検出した初回CLI導入の起動失敗rollback修正。状態は `DONE`。
+[AWOP-10-33](./tickets/AWOP-10-33-runner-initial-install-rollback.md) はRunner #45の追加レビューで検出した初回CLI導入の起動失敗rollback修正。状態は `IN_PROGRESS`。
 
 [AWOP-10-32](./tickets/AWOP-10-32-pr-review-corrections.md) は配布・Session変更のPRレビュー修正と統合検証。状態は `DONE`。
 
