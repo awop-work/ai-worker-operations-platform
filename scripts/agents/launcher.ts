@@ -9,6 +9,7 @@ import {
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
+import { resolveCoordinatorNotificationCommand } from "./agent-entry.js";
 import {
   AGENT_IDS,
   COORDINATOR_ID,
@@ -27,6 +28,7 @@ export interface SessionMetadata {
   transport: string;
   session_name?: string;
   agent_command?: string;
+  coordinator_command?: string;
   wezterm_command?: string;
   worker_mode?: "codex-exec";
   panes: Partial<Record<AgentId, string>>;
@@ -149,6 +151,12 @@ function isSessionMetadata(value: unknown): value is SessionMetadata {
     !isRecord(value) ||
     typeof value.transport !== "string" ||
     !isRecord(value.panes)
+  ) {
+    return false;
+  }
+  if (
+    value.coordinator_command !== undefined &&
+    typeof value.coordinator_command !== "string"
   ) {
     return false;
   }
@@ -512,6 +520,13 @@ function sendCoordinatorRolePrompt(
   }
 }
 
+function sessionCoordinatorCommand(metadata: SessionMetadata): string | undefined {
+  return (
+    metadata.coordinator_command ??
+    resolveCoordinatorNotificationCommand(metadata.agent_command)
+  );
+}
+
 function killWezTermPane(
   wezTermCommand: string,
   paneId: string | undefined,
@@ -633,7 +648,7 @@ function startAgents(): void {
       sendCoordinatorRolePrompt(
         wezTermCommand,
         existing.panes[COORDINATOR_ID],
-        existing.agent_command,
+        sessionCoordinatorCommand(existing),
       );
       console.log(
         `agent session already running with WezTerm: ${existing.session_name ?? sessionName()}`,
@@ -676,6 +691,7 @@ function startAgents(): void {
     process.env.AWOP_AGENT_COMMAND,
     availableAgentCommands(),
   );
+  const coordinatorCommand = resolveCoordinatorNotificationCommand(agentCommand);
   const panes: Record<AgentId, string> = {
     coordinator: "",
     "worker-1": "",
@@ -717,6 +733,7 @@ function startAgents(): void {
     transport: "wezterm",
     session_name: sessionName(),
     agent_command: agentCommand,
+    coordinator_command: coordinatorCommand,
     wezterm_command: wezTermCommand,
     worker_mode: "codex-exec",
     panes,
@@ -853,7 +870,7 @@ function notifyAgent(
       wezTermCommand,
       paneId,
       message,
-      metadata.agent_command,
+      sessionCoordinatorCommand(metadata),
     ),
   );
 }

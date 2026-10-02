@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   buildAgentInvocation,
+  resolveCoordinatorNotificationCommand,
 } from "./agent-entry.js";
 import {
   buildWezTermMessageInputs,
@@ -107,6 +108,50 @@ test("Codex Coordinator notifications submit with a kitty keyboard Enter event",
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "/usr/local/bin/codex"),
     ["worker finished", "\x1b[13u"],
+  );
+});
+
+test("agent-entry Coordinator notifications use the wrapped Codex command", () => {
+  const command = resolveCoordinatorNotificationCommand(
+    "node dist/repository-agents/scripts/agents/agent-entry.js",
+    {},
+  );
+
+  assert.equal(command, "codex");
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", command),
+    ["worker finished", "\x1b[13u"],
+  );
+});
+
+test("agent-entry Coordinator notifications honor a non-Codex base command override", () => {
+  const command = resolveCoordinatorNotificationCommand(
+    "node dist/repository-agents/scripts/agents/agent-entry.js",
+    { AWOP_BASE_AGENT_COMMAND: "claude" },
+  );
+
+  assert.equal(command, "claude");
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", command),
+    ["worker finished", "\r"],
+  );
+});
+
+test("direct Agent commands take precedence over the wrapper-only base command setting", () => {
+  const codexCommand = resolveCoordinatorNotificationCommand("/usr/local/bin/codex", {
+    AWOP_BASE_AGENT_COMMAND: "claude",
+  });
+  const claudeCommand = resolveCoordinatorNotificationCommand("claude", {
+    AWOP_BASE_AGENT_COMMAND: "codex",
+  });
+
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", codexCommand),
+    ["worker finished", "\x1b[13u"],
+  );
+  assert.deepEqual(
+    buildWezTermMessageInputs("worker finished", claudeCommand),
+    ["worker finished", "\r"],
   );
 });
 

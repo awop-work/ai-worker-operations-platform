@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AGENT_IDS,
@@ -51,6 +51,22 @@ export function buildAgentInvocation(
     command: process.execPath,
     args: Object.freeze([workerHostScript]),
   });
+}
+
+export function resolveCoordinatorNotificationCommand(
+  launchCommand: unknown,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const command = String(launchCommand ?? "").trim();
+  if (!command) return undefined;
+
+  const entryPoint = command
+    .split(/\s+/u)
+    .at(-1)
+    ?.replace(/^['"]|['"]$/gu, "");
+  if (!entryPoint || basename(entryPoint) !== "agent-entry.js") return command;
+
+  return buildAgentInvocation(COORDINATOR_ID, env).command;
 }
 
 export function main(): void {
