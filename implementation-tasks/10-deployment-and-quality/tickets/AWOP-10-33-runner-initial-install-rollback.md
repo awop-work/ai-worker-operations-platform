@@ -5,7 +5,7 @@
 - 見積もり：0.25人日
 - 所有Repository：awop-runner／spec
 - Group Branch：coordination/awop-runner-download-20261001
-- Integration target：Runnerはmain、正式記録は既存仕様PR #237
+- Integration target：Runnerはmain、正式記録は#237 Merge後の追加仕様PR
 - 依存：AWOP-10-32（DONE）
 
 ## 根拠・判定
@@ -31,3 +31,5 @@ requirements/05-local-runner.mdの安全停止とAWOP-05-10-R7-C9の既存CLI維
 修正後の型検査・Test Compile・導入／App Unit 18件（fail／skip 0）・差分検査が成功。初回修正031fe574は停止失敗を無視して削除するため不十分と再指摘された。停止失敗時のstate保持へ訂正し、最終Headで再検証する。
 
 訂正前に停止失敗時のcurrent欠損を再現（8 pass／1 fail／0 skip）。訂正後は型検査・Test Compile・導入／App Unit 18件（fail／skip 0）成功。停止成功時の削除、停止失敗時のcurrent／versionとpayload保持、既存start操作による復旧を確認。最終Head `aa866068ad19ce6e15ca2deda289b142b7b0292a`／[Required CI](https://github.com/awop-work/awop-runner/actions/runs/36983878224)はIntegration・Build・unsigned distribution validationまで成功。先行031fe574のCIはVM resource gateのDISABLEDで失敗したが、最終HeadのCIは全必須工程が成功している。製品のresource gate条件は変更していない。
+
+作業中に先行Runner #44と仕様PR #237がMergeされたため、Runner #45へ最新mainを取り込み、正式記録を最新仕様main基準の専用Branchへ移した。競合解消Head `7d0439965e65f9d6b62da48be0d7c5a0a9ea7d00`はaa866068と同一のコードtree。[Merge後CI](https://github.com/awop-work/awop-runner/actions/runs/36986457244)を確認する。main自体へのMerge操作は本作業では実施していない。
