@@ -39,6 +39,12 @@
 | [AWOP-05-10-R4](./tickets/AWOP-05-10-R4-pr14-current-main-ci-integration.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
 | [AWOP-05-10-R5](./tickets/AWOP-05-10-R5-pr14-bootstrap-outcome-reconciliation.md) | DONE | `coordination/awop-05-10-fixture` | worker-1 |
 
+### AWOP-05-10-R6 Runnerダウンロード接続（2026-10-01）
+
+[親R6](./tickets/AWOP-05-10-R6-runner-download.md)はIN_PROGRESS（C3〜C10受入済み、0.1.4の実更新済み、C11受入済み、0.1.5へ更新済み）。検証済みVersion 0.1.0のZIPを既存Runnerメニューから取得する。Control Planeの配布情報接続[C0](./tickets/AWOP-05-10-R6-C0-distribution-metadata.md)は受入済み、Webの運用配置手順[C1](./tickets/AWOP-05-10-R6-C1-web-download-assets.md)は受入済み。ローカルWebから受信したZIPのSHA-256は正式記録と一致。Stagingへの配置・実取得は別承認のGateとして残す。
+
+[C2](./tickets/AWOP-05-10-R6-C2-download-response-serialization.md)はDONE。有効な相対ZIP URLをpersonal Settingsの応答検証が拒否する不具合を修正し、対象検証と実Metadataの応答変換を確認して通常ローカルControl Planeへ反映した。実画面は利用者が確認する。
+
 ### AWOP-05-11 一般Task Production Transport（2026-09-22）
 
 | 子ID | チケット | Repository | 工数 | 依存 | 状態 |
@@ -200,3 +206,19 @@ C1のOS強制File／Credential境界はAWOP-05-10-C1とI1のProduction Gateで�
 - Supervisor、Explore、Implementation、Verifier、Evaluator、Finalizerの役割実装はIP-04で扱う。
 - Runner状態や解除手順の画面ComponentはIP-09で扱う。
 - 複数領域をまたぐ障害注入と公開判定用E2EはIP-12で扱う。
+
+### Runner起動・登録の配布追補
+
+[C3](./tickets/AWOP-05-10-R6-C3-current-runner-installation.md)はDONE。Source、Native Build、対象4テスト、unsigned配布実体のstatus成功を確認。正式署名・公開・実登録は親Gateとして残す。旧配布0.1.0のCLI未接続を確認したため、最新Snapshotから0.1.1とclean install・状態確認の入口を準備する。接続先は利用者指定のStaging。
+
+[C4](./tickets/AWOP-05-10-R6-C4-runner-loading-display.md)はDONE。Runner状態の読込中も導入案内と対応OSを表示し、未取得のDownloadだけを無効にする。型検査・対象14件の検証成功を確認し、表示順序を保持して通常Webへ反映した。
+
+[C5](./tickets/AWOP-05-10-R6-C5-provisioning-profile-reader.md)はDONE。実Provisioning Profileのdate／data型を含むplist読取を修正する。署名・Apple公証・ローカル配布更新は承認済み。
+
+[C6](./tickets/AWOP-05-10-R6-C6-empty-signature-entitlements.md)・[C7](./tickets/AWOP-05-10-R6-C7-vm-host-signing.md)はDONE。0.1.1のApple公証と外部配布検証は成功したが、同梱installの旧検証Scriptにより実install失敗。修正を含む0.1.2の[C8](./tickets/AWOP-05-10-R6-C8-installable-distribution.md)はDONE。親のStagingペアリングは未完了。
+
+C5〜C9 DONE。0.1.3の公証・実ユーザー領域install・LaunchAgent登録に成功。statusはunregistered、親はStagingペアリング前のIN_PROGRESS。ローカル配布ZIP／Metadataは0.1.3へ更新済み。配布情報反映にはControl Plane dev再起動が必要。
+
+[C10](./tickets/AWOP-05-10-R6-C10-runner-name-and-icon.md)はDONE。アイコン付き0.1.4の署名・公証・Mac更新成功。[C11](./tickets/AWOP-05-10-R6-C11-runner-background-app-attribution.md)はDONE。このMacではApp内実行パスへ関連付け直し、BTMのName AWOP RunnerとAppへのParent Identifierを確認。配布のinstall/updateへ修正を反映する。
+
+C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。

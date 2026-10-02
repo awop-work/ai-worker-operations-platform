@@ -41,7 +41,7 @@ flowchart TB
 - ApprovalとHuman GateのInbox
 - Repository Map／Code Graph
 - Impact Map
-- Project Adminだけが開けるProject設定。参加者の管理用Roleと`REQUEST_CREATOR`の割当を扱う
+- Project Adminだけが開けるProject設定。参加者の管理用Roleの割当を扱う
 
 ### 14.2 Project Dashboard
 
@@ -66,7 +66,7 @@ DashboardとTask Boardは、Queueへ投入された時刻や数値順位を表�
 
 Task Detailでは、Project参加者がそのTaskにテキストコメントを投稿し、投稿者と投稿日時付きで時系列に閲覧できる。コメントはTaskとProjectに紐付けて永続化し、Project外の利用者には閲覧・投稿させない。VIEWERを含むTask閲覧可能なProject参加者は投稿できる。空白だけの本文と長すぎる本文はServerで拒否し、投稿の成否と再試行方法を画面に示す。コメントの投稿だけでTask状態、Workflow、Human Gate判断、Request Chatを変更しない。初期範囲ではコメントの編集・削除、添付、通知を扱わない。
 
-Project設定には操作権限の編集、権限マトリクス、「現在のユーザーの権限」一覧を置かない。管理用Roleの権限は全Projectで同じ固定値とし、Project Adminが参加者ごとに管理用Roleと`REQUEST_CREATOR`を割り当てる。計画見直し専用のRoleは割り当てない。
+Project設定には操作権限の編集、権限マトリクス、「現在のユーザーの権限」一覧を置かない。管理用Roleの権限は全Projectで同じ固定値とし、Project Adminが参加者ごとに管理用Roleを割り当てる。Project AdminとMemberはRequestを作成でき、作成・計画見直し専用のRoleは割り当てない。
 
 Task Detailには、既存の確定済みTask情報に基づく概要、利用者向けTask状態、Assignee、着手可能性、必要な解除条件を表示する。概要の根拠がない場合は推測で生成しない。Dashboard、Task Board、Task Detailの通常の見出し、一覧、主要操作には内部工程名、Queueの数値順位、内部IDの羅列、状態から自動生成した冗長な「次の操作」を表示しない。内部識別子が必要な場合は詳細情報へ分離する。
 
