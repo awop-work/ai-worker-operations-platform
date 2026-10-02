@@ -242,3 +242,15 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 
 - [C8: Code発行APIのRepository receiver維持](tickets/AWOP-05-10-R7-C8-pairing-method-receiver.md) — DONE
 - [C9: 最新mainのCLIとApp初回設定の競合解消](tickets/AWOP-05-10-R7-C9-latest-cli-integration.md) — DONE
+
+## Runner導入チュートリアル（2026-10-02）
+
+[AWOP-05-10-R8](tickets/AWOP-05-10-R8-runner-installation-tutorial.md)はDONE。名前メニューから導入手順ページへ案内し、DMG取得・アプリ配置・登録・接続確認の4手順を表示する。対象Lint・型検査・既存Test 15件・Build・ローカルHTTP 200を確認。Staging反映は未実施。
+
+## Runnerメニュー整理（2026-10-02）
+
+[AWOP-05-10-R9](tickets/AWOP-05-10-R9-runner-menu-status-and-guide.md)はDONE。名前メニューは本人Runnerのステータスと導入手順Linkだけとし、ダウンロード・登録コード発行・登録後更新を導入ページへ移した。対象Lint・型検査・関連Test 24件・Build・ローカルHTTP 200を確認。Staging反映は未実施。
+
+## 導入手順と操作の対応（2026-10-02）
+
+[AWOP-05-10-R10](tickets/AWOP-05-10-R10-tutorial-step-actions.md)はDONE。手順1のダウンロード、手順3の登録発行、手順4の接続確認を各番号のカード内へ配置した。対象Lint・型検査・導入Test 4件・Build・ローカルHTTP 200と実HTMLの操作配置を確認。Staging反映は未実施。
