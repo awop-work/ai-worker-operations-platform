@@ -1,0 +1,277 @@
+# AWOP-09-22-C5: 親の実CLI・横断接続をまとめて確認する
+
+- 状態：IN_PROGRESS
+- 優先度：P0
+- 見積もり：3人日
+- 親：AWOP-09-22
+- 依存：AWOP-09-22-C0、C1、C2、C2-D0、C2-D1、C3、C3-D0、C3-D1、C4
+- 所有Repository：awop-runner
+- 対応要件：requirements/05-local-runner.md、06-task-assignment.md、12-acceptance-scenarios.md
+
+## 目的
+
+子Ticketで受け入れた実装を、親に残る認証済みCodex／Claude CodeとControl Plane／Webの代表接続で確認する。新しい製品機能は追加しない。
+
+## Write Scope
+
+- `tests/integration/parent-cli-task-gate/`
+- `tests/integration/awop-09-22-c2-runner-cli-claim.test.ts`
+- `tests/integration/awop-09-22-c2-runner-cli-task-read.test.ts`
+- `src/runtime/main.ts`、`src/runtime/cli.ts`（上記C2受領・確認の統合時不整合の修正のみ）
+
+## 受け入れ条件
+
+- [ ] 現行の各RepositoryのBranch／Head／対象dirty Pathと既存局所Evidenceを対応付け、最終Snapshotと必要な実行手順を確定する
+- [ ] 認証済み両CLIから本人の割当Task確認・明示受領・Worker結果・追加判断・再開・手動Finalizerを同じSessionで扱う経路を実接続で確認する
+- [ ] 専用Test DBと実Control Plane境界で同時受領、権限喪失、未割当、切断、Session不在、通知再送をまとめて確認する
+- [ ] Control Planeの正式状態をWebが表示する接続を確認し、未回答の再開／Finalizer拒否と非公開会話非送信を確認する
+- [ ] pass／fail／skip／未実施と認証・Artifact等の不足を区別し、親ACごとのEvidenceをReportへ記録する
+
+## 対象外
+
+上記以外の製品Source変更、通常WorktreeのBranch切替・stash・Commit、Protocol公開・依存pin、GitHub Push／PR、追加許可の自動承認。Scope外の製品修正が必要なら原因Pathと親要件をCoordinatorへ返す。
+
+## Coordinator Handoff
+
+依存子TicketはすべてDONE。通常Runner Group Branchは09-21／09-22の受入済みdirty差分を保持している。C17は別の09-21引渡しWorktreeを検証中であり、そのWorktreeには触れない。通常Control Plane／Web／Protocolは読み取りのみで、共有生成物やDBを無断更新しない。TypeScript検証Harnessは上記Scopeに作り、既存Test設定で型検査する。模擬CLIや注入Portの成功を実認証CLI接続成功と扱わない。
+
+初回attemptは準備とローカルの安全な検証まで進める。実AIサービスへの送信、CLI認証変更、インストール、Keychain取得、新規外部接続はまだ許可していない。既存の設定とCredentialの値を読まず、実行ファイルの配置・Version・必要な認証方式と合成Test入力を具体化する。Codexは通常PATHに存在し、Claude Codeは通常配置先では未発見。実CLIを使う前に送信予定の入力、対象サービス、データ範囲、費用等の副作用をCoordinatorへ示す。ネットワークやDBが必要な実行はCoordinatorの既存専用環境で行う手順として提出する。親の最終Gateは未実施のまま記録し、準備だけでcompletedにしない。
+
+## 検証
+
+- [ ] 新規Harnessの型検査と局所実行
+- [ ] 認証済み両CLI／専用DB／Webを通す最終Snapshotの接続確認
+
+## READY確認
+
+依存全子DONE、RunnerのActive Workerなし、Write Scopeは新規検証DirectoryだけでC17の別Worktreeと非重複。外部送信の承認前は上記準備範囲に限定する。既存親ACの検証を具体化するだけで要件は増やさない。
+
+## Coordinator Review（attempt 1）
+
+3 Pathを確認しpartialで回収。準備Test3件は実接続確認ではない。固定PASS／FAILを持つ計画Object、serialize関数とその構造を確認するTestは実行結果に追従せず親ACを確認できないため、今回作成した計画専用TSとTestを実接続に必要な最小の実行手順／Harnessへ整理する。正式進捗や既存Evidenceを別JSONへ複製しない。
+
+CoordinatorがC2の対象2 IntegrationをNode24で再実行し、正常受領とTask選択でShell exit 1（期待0）を再現した。拒否2件は成功。C3の通常Shell変更後のC2接続・Fixture前提を調べ、実際の安全な認可・Session・通知が保持される最小修正を上記追加Scopeで行う。既存のRuntime StateやCredentialを消してTestを通さず、Fixture分離不足の場合は明示的な専用Stateを用いる。C2／C3境界を一括で確認する。
+
+実AI接続前に、Codex／Claude Codeの実行ファイル配置・Versionと利用する具体的argv、合成Task／会話入力、外部へ送るデータ範囲、必要な認証方法を提示する。認証ファイルやKeychainの秘密値は取得しない。現時点でCLI生成結果を実Worker成果へ接続する実経路を追い、存在しない手順をRunbookへ書かない。実AI外部送信・Installは引き続き未許可。新規Sourceで製品機能を増やさず、親の確認を進める。
+
+## Coordinator Handoff（実CLI確認）
+
+ユーザーの進行指示に従い、説明済みOpenAI／Anthropic実CLI確認を進める。送信許可は合成Task ID、固定fixtureのマーカー、RESULT_OKを返す合成入力だけ。AWOP製品Source、Credential、私的会話、Raw Logは送らない。既存CLIのVersionと認証状態の確認のみを許可し、Install／認証変更はしない。Coordinatorの事前確認でCodex 0.159.0は認証済み、Claude Codeは通常配置先で未検出。初回は既存Runner Owner CLI Adapterのcreate/start経路で実Codexを固定fixture用Directoryから呼び、応答変換を確認する。ユーザー設定の無関係なhook／外部接続をロードせず、設定無視・一時Session・既存sandboxを使う実行引数をCLI helpで確認する。認可・sandboxを迂回しない。必要ならsandbox escalationを用いる。出力はsafe statusとassertion結果のみで、実CodexのRawイベントはReportへ転載しない。既存SourceのAPI・通常Compositionを呼ぶ実行Harnessを用意し、手動入力のPASS分類を実行Evidenceにしない。固定計画Objectの追加開発・局所Test全体の反復は止める。Claude未導入は成功／完了と扱わず、利用可能なCodex・Local Control Plane／専用DB境界を先に進める。
+
+## Coordinator Review（attempt 3）
+
+Owner Adapterの実行Harnessとdiff checkを確認してpartialで回収。Worker環境のCodexはREADY／AUTHENTICATEDだが応答はSAFE_STOPPED。Coordinatorが許可済みHostで同Harnessを再実行中。Harnessへ秘密値・Raw Logを含めずsafeStoppedのreasonCodeと有限の終了条件を追加し、原因を区別できるようにする。認可や出力の秘密情報検査を緩和しない。専用DB／Control Planeの既存Testを最終Snapshotへ対応付け、本人割当確認・同時受領・Session不在・通知再送の実境界確認手順を一本化する。計画分類コードは増やさず、既存実APIへ接続する必要なHarnessだけを作る。C18は別の引渡しWorktreeのtests/unitのみを調査中でScope非重複。Claude Codeの導入はユーザー回答待ちで実行しない。
+
+Coordinator Host再実行ではavailability READY／AUTHENTICATED、Harness resultStatus NOT_RUN、observedResultOk falseとなった。local-cli-adapter.tsのexecuteは成功時validatePayloadの戻り値（payload）を直接返す一方、失敗時safeStopped envelopeを返す。現HarnessはSUCCEEDED envelopeだけを成功と扱い、正常payloadをNOT_RUNへ誤分類している可能性がある。製品Contractの通常返却型を確認してHarnessの成功判定を修正し、RESULT_OKの有無を実結果で確定する。製品Source変更やRaw出力公開は行わない。
+
+## Coordinator実接続Evidence
+
+### attempt 6 ReviewとHost実行
+
+Reportの3 Pathを確認しpartialで回収。型検査・Test compile・局所8件成功、Workerの待受EPERMによる1 skipを確認した。CoordinatorのNode24 Hostでreal loopback Testを実行し、1/1成功、fail／skip 0。証明書検証はrequest単位のCAを指定し、全体TLS検証を無効化していない。
+
+この成功はTLS/socketとRunnerの局所配線に限定する。TestのHTTPS handlerは状態を自身の変数で変更し、Control Planeの本番Route／Prisma ServiceもWebの実API Clientも呼んでいない。`/api/web/v1/tasks/decision`、`/api/web/v1/tasks/finalizer-command`、`/api/control/v1/tasks/finalizer/execute` はTest内の模擬経路で、製品APIの存在・受入を示さない。両CLIや専用DBの親Gate成功とは扱わない。
+
+次回は模擬endpoint／state machineの追加を止め、既存本番Route factory／production compositionをHTTPS handlerから呼ぶ最小の実行入口を仕上げる。Control Plane rootは環境項目名 `AWOP_CONTROL_PLANE_ROOT` から受け取り、Scope外Sourceは読取のみ。DB URLは既存の専用awop_test guardとCoordinatorのメモリ内注入を用い、専用schema／一時RepositoryをFixtureに使う。本番APIでread→receive→WAITING→追加判断→resume→Finalizerを結べない箇所は、現存するMethod／Path／Producer／Consumerと不足を一度に示す。実Handlerが不在ならTestの架空Routeで置換しない。準備のための型・計画分類・生成Reportは追加せず、製品改修が必要なら具体的な既存親ACとOwnerへ返す。実Listener・DBのHost実行はCoordinatorが行い、Workerのsandbox skipを繰り返さない。Claude導入は引き続き後日。既存の成功済み局所Testは再実行せず、変更した入口と配線の必要な検証だけを行う。
+
+attempt 4の成功payload判定修正と有限終了条件を確認してpartialで回収。許可済み固定合成入力だけをNode24 Hostから実Codex Owner Adapterへ送信した。availability READY／AUTHENTICATED、resultStatus SUCCEEDED、observedResultOk true、safeStoppedReasonCode null、termination SETTLEDを確認。Raw出力は保存・転載していない。これはCodex Adapter往復のEvidenceであり、Claude・Task受領からFinalizerまでのSession・専用DB・Web横断Gateは未完了。
+
+## Coordinator Handoff（横断経路を継続）
+
+### attempt 5後の実経路確認
+
+利用者は09-22をPR作成まで進めるよう指定。C14 DB回帰は受入済みで、同じ専用DBの14/14成功を継承する。Claude Codeの導入・認証は「後日」の指定を維持し、今回の成功へ置き換えない。attempt 5の模擬fetch局所Testを増やすのではなく、最小の実Loopback HTTPS接続Harnessを仕上げる。既存のControl Plane read／claim RouteとPrisma production composition、DB専用Fixture、Runner Shell／Client、正式WAITING／Web入力境界を接続する。Control Plane所有Sourceは読取のみとし、必要なTest Harnessは本TicketのRunner Test Scope内へ置く。実経路で未接続の箇所は具体的なMethod／Path／Portと要件に対応させて一括報告し、成功を模擬しない。DB環境値はCoordinatorがメモリ内で注入しHost実行するため、秘密値やRaw出力を読む／記録する仕組みを増やさない。実HTTPSにはTest専用certificateを局所生成し、検証を無効化せずTest CAを限定して利用する。Harness入口・必要な環境項目名・実行手順を明記する。既存の成功済み全体Testは繰り返さない。手動Finalizer確認は一時Fixture Repositoryを対象とし、実GitHub Publishを行わない。公開成果への外部送信範囲を拡大しない。
+
+利用者がClaude Codeは後日と指定。Install／認証はしない。Codex Adapter往復は成功、09-22専用DB境界11件とWeb操作境界24件も成功。これを両CLI Session lifecycle E2E成功と取り違えない。C14の2DB回帰はWorker1がControl Planeで修正中であるため、同じDBを並行Reset・更新しない。C5は通常Runnerで、実際のRunner task list／receive／decision／resumeと既存HTTPS Control Plane Clientの本番配線を通すための最小Harnessを実行可能にする。分類Object・生成Report機構はこれ以上増やさない。既存Port・Sourceの実行APIを調べて、欠ける実経路なら具体的Pathと親要件の不足を報告する。模擬成功を実経路の証拠にしない。DB側のFixture作成・ResetはC14解放後Coordinatorが直列で実行する。製品Sourceの範囲外修正・サービス送信範囲拡大は行わない。
+
+
+## Coordinator Handoff（attempt 7回収後）
+
+attempt 7はpartialで回収。TLS adapterとallowlistの局所9件成功を確認したが、host-provided dispatcherを受け取るだけで、本番factory／Prismaを構成する実行入口が未作成。利用者の停止指示はPR #120のCI再実行に対するものであり、09-22の許可済みローカル確認は継続する。
+
+次回は抽象dispatcher追加や局所mock成功で提出せず、Coordinatorがそのまま実行できる具体的なTypeScript Host入口をScope内に作る。環境項目 AWOP_CONTROL_PLANE_ROOT から読取対象を指定し、既存 createRunnerCliTaskReadRoute／createRunnerCliTaskClaimRoute、production authentication、Prisma read／claim compositionを実際に生成してHTTPS adapterへ渡す。Control Planeの既存09-22専用DB Testのfixture構築・cleanup手順を参照し、専用awop_testだけを許すguard、固有fixture、finally cleanupを持たせる。URL秘密値はCoordinatorがメモリ内で注入し、表示しない。実行入口の環境項目・実行Commandを一つにまとめる。Scope外Runtime Sourceは変更しない。
+
+同じ本番境界でread／receive／WAITING／判断／resume／Finalizerを接続する。Host側で動的に他Repositoryを読込む必要があるならローカル環境指定で解決し、公開packageへの他Repository Source依存を追加しない。欠ける経路がある場合は実在Method／Path／factory／consumerと接続できない理由を全件まとめて報告する。残件を再度Coordinatorにdispatcher作成として丸投げしない。実DB／HTTPS実行はCoordinatorが行う。Claudeの導入は後日指定を維持する。成功済み全体Testの反復、外部送信の拡大、GitHub操作はしない。
+
+
+## Coordinator Review（attempt 08）
+
+partialで回収。実factoryとPrisma-backed transportを動的読込してread／claimへ接続する構成を確認。局所10件成功は実DB／WebのEvidenceではない。新関数はclient／keyResolver／policyを外部から受け取るだけで、専用DB Fixtureを作り実行するHost入口はまだない。次回はAPI抽象層を増やさず、その入力を実際に組み立てる単一の実行入口を完成させる。既存Control Planeの専用DB Integration Fixtureを読取参照して固有schema、migration初期世代取得、合成User／Project／Task／Runner credential／session、Test専用メモリHMAC key resolver、既存admission policyを構築し、finallyで固有fixtureだけcleanupする。鍵はTest生成で実Credentialを読まない。TEST_DATABASE_URLはCoordinator注入を必須にしloopback awop_test以外を拒否する。必要なPrisma／factoryはローカル指定Rootから動的読込しScope外Sourceを変更しない。TLS read／receiveを実際にassertするCommand入口と必要な環境項目をREADMEへ一つに示す。WAITING／判断／resume／通知／Finalizer／Webの接続不足も既存factoryを一括調査して具体的に示し、入力dispatcherをCoordinatorへ再び丸投げしない。実DB／ListenerはCoordinatorがHost実行、Workerは反復skipをしない。Claudeは後日、GitHub／追加AI送信はしない。Control Plane／Webは24のWorkerが実装中なので読取のみ、最終実行SnapshotはCoordinatorが確定する。
+
+
+## Coordinator Host実行（attempt 09）
+
+6 Pathを確認しpartialで回収。専用awop_test URLをメモリ内注入しHostで実行、本番read／claimのconfiguredPaths構成は成功したが両ClientはDEDICATED_TEST_FIXTURE_UNAVAILABLE／UNEXECUTEDで停止。成功には扱わない。Fixture内のloadControlPlaneModuleがcompiled moduleをNode直接importしており、同じconflict-snapshotモジュールの直接importでERR_MODULE_NOT_FOUNDをHost再現した。composition側と同じ所有Repository Jiti／tsconfig解決をFixture側にも適用し、独自loaderを増殖させず共用する。
+
+次回はHost入口のread／receive完走に必要な実Module解決、DB既存schema／migration前提、seed順序、HMAC issue／Session契約、cleanup順序を一括点検する。Fixture生成失敗のcatchで全て同じreasonへ潰さず、有限のstage／safe reason codeだけを返す。DB URL・鍵・raw Error.message／stackは出力しない。現在cleanupCompleteをcleanup成功前にtrueへ設定し、cleanup失敗をfinallyで握り潰している点を修正する。cleanup失敗は成功結果へしない。親ACにない外部Artifact公開をGateとして新設しない。前回MISSING_LINKSの静的一覧は実経路不存在の証拠ではなく、追加判断／通知／Finalizer／Webの既存factory接続を具体化する。実AI送信／Claude導入は拡大しない。局所全体Testの反復を止め、変更入口だけ検証してHost再実行へ返す。
+
+
+## Coordinator Host実行（attempt 10）
+
+5 Pathを確認しpartialで回収。共有Jiti loaderとcleanup失敗のFAIL化を確認。Hostで同じ専用awop_test入口を実行し、configured read／claimは構成成功、両ClientはFIXTURE_AUTHENTICATION_FAILED／FAIL。前回Module読込は解消し、Fixture認証段階へ到達した。実CLI Provider認証失敗とは混同しない。
+
+Fixture seedがrunner_sessionsへCONNECTEDの同一SessionをINSERTした後、production authentication.connectSessionを呼ぶ。既存connectSessionは同じrunnerSessionIdの存在を認証失敗として拒否するため、本番接続にSession作成を所有させる。connectSessionの応答も現在未検査で、Credential発行の正式registered envelopeと接続応答の正式Parserを検査し、発行と接続の有限stageを区別する。issueCredentialは本番Envelopeを使い、失敗時のraw内容を出さない。既存Runner状態／owner／Origin／世代／HMACの要件と、本番Session→read／claimの入力整合、credential有効期限、cleanupまで一括点検する。認証失敗を成功へ置換せず、製品Sourceを変更しない。局所全体検証の反復ではなくHost入口の具体的入力／返却を確認して返す。残るWAITING／判断／通知／Finalizer／Webの既存factoryも同じ機会に調べて具体的接続を準備する。
+
+
+## Coordinator Host実行（attempt 11）
+
+認証Fixture修正を確認しpartialで回収。専用awop_test＋TLSのHost入口はINCOMPLETE、CODEX／CLAUDE_CODE接続種別ともTASK_READ／TASK_RECEIVEがPASS、本番read／claim HTTP経路を完走。両Providerの実CLI実行を示すEvidenceではない。成功済み読取／受領の局所Testを反復せず同じSessionで残る通知／WAITING／判断／resume／Finalizer／Webの既存production factoryをHost入口へ接続する。missingLinksの静的一覧を増やさず、実在Producer／Consumerを生成する。負系／再送／切断も既存Journal／認可Testを最終Snapshotへ対応付け、必要な横断ケースだけ追加する。Codex Owner Adapter往復成功を継承し、Claude導入は後日指定を維持する。Artifactは既存ACで必要な構造化Evidenceだけ、外部publishや新たなReport subsystemを増やさない。
+
+
+## Coordinator Host実行（attempt 12）
+
+5 Pathを確認しpartialで回収。production dashboard read model／Application Session／Task detail factoryへの接続追加を確認。専用awop_test＋TLS Host結果は両接続種別ともTASK_READ／TASK_RECEIVE PASS、その後WEB_TASK_READ ASSERTION_FAILEDでFAIL。CLI Provider本体の失敗ではない。既存Task detail routeはPROJECT_VIEWを認可するがFixtureのproject_role_permissionsはTASK_RECEIVEだけを作成している。既存固定Role規則に合う必要なFixture権限を作り、認可を迂回しない。Web failureは有限stageとHTTP status／safe response codeを区別しRaw payload／Cookieを出さない。Task detailの正式serializationとFixtureデータの必須値を合わせて一括確認する。
+
+通知のRunnerCliTaskNotificationとRunnerTransportMessageを同じものとみなさず、既存Task execution→通知のProducer、CP acceptMessage Consumer、CLI Journal sinkを実Sourceから追跡する。Test adapterだけで成立するなら親実経路として成功にせず具体的に欠けるSource path／export／呼出元を報告する。WAITING／decision／resumeとFinalizerも未接続の抽象一覧ではなく実在するfactoryと入力条件をまとめて接続する。読取／受領成功済み局所全体検証は反復しない。C2 Control PlaneとC3 Webは変更中なのでSource読取のみ、DB Host実行はCoordinatorが行う。Claudeは後日指定を維持。
+
+
+## Coordinator Host実行（attempt 13）
+
+8 Pathを確認しpartialで回収。本番Prisma transportへのmessages／commandsClaim adapter接続とPROJECT_VIEW Fixtureを確認。Hostの専用awop_test＋TLS入口は両接続種別でTASK_READ／TASK_RECEIVE／WEB_TASK_READ PASS、親結果はINCOMPLETE。Claude Code本体未導入のSKIPは継続し、両Provider本体実行成功とは扱わない。
+
+次回は許可済み同じHost入口 awop-0922-c5-host-gate.ts（CoordinatorのローカルHost wrapper） をNode24でRunner worktreeから実行し、残る接続の修正・対象検証までまとめて進めてよい。Scriptは秘密URLをメモリ内注入しloopback awop_testだけを許し、生成した合成Fixtureだけcleanupする。Script／秘密値をReportやCommitへコピーしない。Sandbox接続拒否は同じ許可範囲のescalationで処理し、毎回DB未配置として提出しない。C2の固有schemaとは独立、dev DB／全体schema reset禁止。
+
+既存sourceを追えたWorker通知producer、acceptMessageとCLI Journal consumer、publishWaitingEvent／receiveNotification／resume、finalizerCommandQueue／local finalizerをHost入口へ接続し、同一Sessionの追加判断→待機→回答→再開をまとめて確認する。現messages adapterはHTTP wrapperを再記述しているため本番service boundary成功と本番HTTP routeそのもののEvidenceを区別する。適切な既存compositionがあれば本番routeを使う。負系／replay／切断は既存成功済みDB Evidenceも最終Snapshotへ対応付け、必要な横断だけ補う。Finalizerは専用一時Repositoryのみ、GitHub操作／実AI入力送信の許可範囲を拡大しない。既存Codex合成往復EvidenceとClaude後日指定を守る。Artifactは既存要件の構造化成果だけで新しい公開Gateを作らない。
+## Coordinator Review・継続指示（attempt 14）
+
+5 PathとReportを確認しpartialでcollect済み。既存production runtime ownerを構成し、messages／commands／Finalizer／conversationの実Routeを呼ぶ構成へ置き換えた点を確認。構成しただけの経路は成功Evidenceとせず、現入口のINCOMPLETEを維持する。
+
+利用者は残件の完了を明示。次attemptは配線の準備だけで返さず、既存のHost入口で完了通知、判断要求→WAITING→回答→再開、Finalizer、Web表示・非公開会話、必要な拒否／重複／切断ケースを実行・assertし、通常の実行エラーは同attempt内で修正して再実行する。成功済みread／receiveだけのReportを繰り返さない。残るscenario driverを既存Runner producer／consumerで接続し、固定PASSや独自状態機械を作らない。Finalizerは許可済み専用一時Repositoryの検証・Commit・PR要求／結果経路を確認し、実GitHub Push／PR作成はしない。公開PRへの操作は親完了後の引渡しで行う。
+
+既存Host wrapper、Node24、専用awop_test、TLS、合成Fixtureのcleanupおよび必要なsandbox escalationは前項と同じ許可範囲。Control Plane／Web Sourceは読取のみ。必要なproduction経路が本当に存在せずScope内で解決できない場合だけ、呼出元・export・入力／出力・不足と親ACの対応を具体的にまとめて返す。Claude導入はユーザーの後日指定を守り、実Codex往復Evidenceを継承する。秘密値・Raw Logを出力しない。
+
+## Coordinator Host確認（attempt 18）
+
+5 Pathを確認しpartialでcollect。型検査・対象19件成功、1 skip。Hostから同じ専用DB/TLS入口をRunner cwdで実行するとFixtureは作成でき、Web詳細・Task読取・受領までPASS。両接続種別はcommands/claim後にASSERTION_FAILED、messages未送信。DBは稼働し09-24の専用DB8件も成功しているため、専用DB復旧待ちの外部Blockerにはしない。
+
+次回はnextNotificationのWorker result生成からclaim response解析、handler、journal通知までのcatchと契約照合を有限stageへ分け、元reasonがASSERTION_FAILEDへ潰れる箇所を一括確認する。Raw HTTP本文・Error.message・stack・Credentialは記録しない。同じ承認済みHost wrapperをRunner cwdで実行し、sandbox拒否は同範囲のescalationで処理する。準備だけで返さず同attempt内で原因特定・局所修正・Host再確認まで進める。C5で追加されたstructured parent-gate evidence publicationを外部Artifact公開の必須Gateへ拡張しない。Claude導入は後日指定を維持し、接続種別Fixtureと実Provider実行を区別する。残る負系・通知・再開・Finalizerは既存境界を使いまとめて確認する。
+
+## Coordinator Host確認（attempt21）
+
+ReportとFixture差分をcollect。Node24の承認済みHost専用DB実行でWorker結果受信はPASS、続くPRIVATE_CONVERSATION_POST_UNEXECUTEDで停止した。Web Task詳細・Finalizer・Request conversationへの呼出まで到達。全体Lifecycleは未完了。prepareDecisionWaitingによるDB直接STARTING→RUNNINGはテスト前提の準備であり本番状態遷移の成功ではない。既存起動通知経路を追跡し、不足と会話投稿の拒否原因を有限根拠で特定する。残る回答・再開・Finalizerと必要否定系をまとめて確認し、新しい機能や公開Gateを追加しない。
+
+## Coordinator Review（attempt22）
+
+Reportと5 Pathをcollect。APPROVED Requestへのprivate conversation POSTの404と副作用なしは正しい拒否であり、Task判断回答の失敗とは区別する。resolveDecisionがこの依頼会話APIを呼ぶ接続はTask実行中のUSER_PERMISSION判断とclarifying questionを混同していた。既存Task判断・回答操作とresumeの前提を突合して正式経路へ接続する。実装口が欠ける場合は具体的Source境界と既存親要件・最小Scopeを返し、仮APIやDB直接解決でPASSを作らない。残る回答・再開・Finalizerと否定系をまとめて確認する。
+
+## 利用者のScope再確認
+
+新しい利用機能を追加せず、requirements/05のWorker追加判断を受領CLIへ返すこととrequirements/06の明示再開に限定する。C5-D1／D2はその欠落接続の補完。追加設定画面・承認Role・自動許可・新しいGit操作・Artifact公開基盤は対象外。attempt24のReport/Snapshot所有Repositoryの一般化した検証拡張は親の実接続に不要なら採用せず、Workerが既存変更所有者を照合して今回の追加部分だけ整理する。Coordinatorが製品/Test codeを直接削除しない。最終受入で各追加SourceとTestを既存要件へ対応付け、不要な仕組みをPRへ含めない。
+
+## Coordinator Host確認（attempt25）
+
+Reportと5 Pathをcollect。Node24 Host専用DBで両接続種別の権限喪失・未割当・Session不在拒否、再接続、Web詳細、Task読取・受領・Worker結果がPASS。接続種別Fixtureであり実CLI本体実行成功ではない。次の非公開会話副作用照合がFIXTURE_CONVERSATION_EVIDENCE_FAILEDで停止した。FixtureのSQLと実schemaだけを照合修正し、同Snapshotの成功済み否定系の反復を避ける。D1回答・再開実装と非重複Scopeで継続。汎用Report検証の追加は要件上不要なら今回追加分だけWorkerが整理し、機能・公開Gateを拡張しない。
+
+## Coordinator Review（attempt26）
+
+2 Pathをcollect。会話結果にrequest_idはなくcommand_id経由でRequestへ結び付く実schemaを照合、Fixture SQL修正と対象5件成功を確認。製品機能の追加はない。D1実装が揃う前に全体Host Gateを繰り返さず、最終接続をまとめて確認する。利用者Scope指摘を反映し、今回追加の汎用Report/Snapshot validatorは動作確認に不要ならWorkerが追加部分だけ整理する。既存実動作Evidenceと他者差分は保持。
+
+## Coordinator Review（attempt28）
+
+7 Pathとpartial Reportを確認しcollect。HarnessがD1正式回答Route factoryを本番transportへ接続し、通知Journalを使う通常CLIのtask answer、typed HTTP回答結果、WAITING維持、同Sessionの別操作RESUMEを照合する配線を確認した。Request conversationの404／副作用なしは独立した確認で、Task回答の代用にはしていない。型検査・compile・局所16件およびD3の6件成功、1 skipはReportの範囲であり、横断DB成功ではない。
+
+D1の専用DB検証と受入が先行条件として残る。D1はWorker-1がFixture cleanupを修正中。修正前に同じ全体Host Gateを繰り返さず、D1の回答・再送・拒否・明示再開を確認後、最終横断確認へ進める。親・C5はIN_PROGRESSを維持し、Claude実接続の後日指定とProvider接続種別Fixtureの区別を保持する。
+
+## D1局所成功後のHost確認
+
+D1 attempt12の専用DB Integrationは2 pass／0 fail／0 skip。正式Ticketに局所Evidenceを記録しcompleted Report整理中。Source修正は終了、C5 Hostを実行すると両接続種別ともFIXTURE_CLEANUP_FAILED、steps／configured pathsは空で停止した。横断成功にはしない。
+
+Fixture生成／compositionの失敗とcleanup失敗を区別し、必要な既存schema依存・新しいtask_decision_answersのcleanup順序を対象Fixture内で照合する。副作用を握り潰さず、元の有限stage／reasonをcleanupで上書きしない。無関係なDBデータ削除・schema resetは禁止。必要な修正をまとめ、D1実装を変更せずC5の既存Scope内で回答→明示再開→FinalizerとWeb表示を確認する。外部Providerの許可・Claude後日指定は維持する。
+
+## attempt29回収とHost確認
+
+4 Pathとpartial Reportをcollect、cleanup順序と本体／cleanup失敗の区別を確認。Hostではcleanup失敗解消、production各Route構成成功。両接続種別の権限・未割当・Session拒否、再接続、Web詳細、Task読取はPASS。CODEX FixtureはTASK_RECEIVE_REJECTED、CLAUDE_CODE Fixtureは受領・Worker結果・正式回答受付・非公開会話404副作用なしがPASS、続くTASK_RESUME_ASSERTION_FAILEDで停止。実Provider本体成功とは扱わない。
+
+受領と再開の正式typed resultの有限reasonCodeを失敗Evidenceへ保持し、抽象ASSERTIONだけで原因を隠さない。D1の成功済み経路と比較し、特にWAITING通知後のsafe-stop result、旧Lease RELEASED、保存回答identity、最新Contract／Conflict Baselineの条件をまとめて照合する。DB直接状態補正で成功を作らず、既存正式経路とFixture前提を合わせる。両失敗と残るFinalizer確認を同じ修正範囲で扱い、D1受入済みSourceは変更しない。新しい診断基盤や設定を増やさない。
+
+## attempt30回収とHost確認
+
+3 Pathとpartial Reportをcollect。safe-stopと正式拒否reason保持の配線を確認。Hostの否定系・再接続・Web詳細・読取は両Fixtureで成功。CODEXの受領はQUEUE_FULLで拒否。CLAUDE_CODEは受領・最初のWorker結果が成功、WAITING後のsafe-stopをdriveProductionWorkerResultで送る段階でCOMMAND_CLAIM_EMPTYに停止した。再開／Finalizerは未到達。
+
+受領枠の実際の上限・使用枠をFixtureの認可済みScopeで確認する。全体DBや他者データを消して空き枠を作らない。CommandとExecutionの時系列を実producer／consumerに対応付け、最初の結果送信後に同一Executionで次のCommandを架空に期待しない。判断要求→安全停止結果→回答→明示再開の正式順序へHarnessを合わせる。独立の完了通知確認が必要なら既存Fixtureを分離し、新しい製品Command／APIを追加しない。既存Typed拒否を弱めず両問題を一括修正する。
+
+## attempt31回収とHost確認・具体的照合箇所
+
+7 Pathを確認してcollect。合成admission policy除去と使用枠preflight、判断待ちを先にする順序を確認したが、HostはCODEX受領QUEUE_FULL、CLAUDE_CODEの判断待ち後COMMAND_CLAIM_EMPTYで停止継続。
+
+invocationForのoperationPrefixが全Fixture共通のawop-c5-clientである一方、本番Claim／Lease／Execution IDはoperationIdから導出し、主キーは全Projectで一意。前回失敗時の残存Fixtureとの衝突を調べ、今回のFixture identityを含む一意なoperationIdにする。過去の無関係データを削除しない。
+
+Command取得はTaskがWAITINGになる前に行い、取得済みCommandのWorker処理から判断要求を送信した後に同Commandのsafe-stop結果を返す正式時系列へ接続する。WAITING後に未取得START CommandをclaimしようとするHarness前提は再照合する。Claim loop handler内で実producerを呼ぶ等のTest配線に限定し、架空Command・新製品API・DB直接解放を追加しない。受領と判断待ちの両不整合を同じattemptで修正する。
+
+## attempt32回収とHost確認
+
+4 Pathとpartial Reportをcollect。Fixture固有のoperation identityと、取得済みSTART Commandのhandlerから判断要求・同Commandのsafe-stop結果を送る配線を確認。Hostでは両接続種別の否定系、再接続、Web詳細、Task読取・受領がPASS。続くWorker処理でPRODUCTION_HOST_EXECUTION_FAILEDとなり、回答・再開・Finalizerは未到達。実Provider本体の成功ではない。
+
+開始CommandのpayloadをHarnessがkindとして検査しているが、Control Planeの正式producerはtaskKind: AI_CLIを返す。正式ProtocolのCommand契約とpayload consumerをまとめて照合し、このTest側不一致を修正する。safeFailureの有限reasonCodeが一般失敗へ失われる既存例外処理も確認し、秘密値・Raw Logを出さず原因を保持する。製品Contract・認可・状態遷移を変更せず、既存C5 Scopeで継続する。
+
+## attempt33回収とHost確認
+
+2 Pathとpartial Reportをcollect。Protocol claim parserを通す正式Command読取、taskKindとTask／Execution identity照合、transportの有限エラー保持を確認。局所23 pass／1 skipはReportの範囲。Hostでは両接続種別とも否定系・再接続・Web詳細・Task読取・受領がPASS、判断要求送信でRUNNER_TASK_HTTP_REJECTEDとなった。回答・再開・Finalizerは未確認。
+
+Control Plane ingressはeventにRUNNINGを要求し、STARTINGの例外はresultだけに限定している。現HarnessはSTART取得後に判断要求を送るため、開始後の実行状態・Claim／Lease identity・通知payloadをD1成功Fixtureとまとめて比較する。正式な開始通知／遷移のproducerを読み取りで確認し、Fixture前提と本番接続Evidenceを区別する。認可を緩める変更、DB直接回答／Lease解放、架空の開始APIは追加しない。欠ける製品経路なら具体的な既存Source境界と親要件を返す。
+
+## attempt34回収とReview
+
+4 Pathとpartial Reportをcollect。型検査・compile・局所20 pass／1 skipはReportの範囲。実START result確認後、FixtureがExecutionをRUNNINGへ更新し、STOP CommandをDBへ直接追加する変更を確認した。このSTOP生成は本番の判断要求から安全停止への接続を証明せず、前回指定の取得済みSTART処理中の判断要求とも異なるため受け入れない。このSnapshotの横断Host再実行は行わない。
+
+今回追加のSTOP生成とその専用ID／検証を所有差分だけ整理し、本番START result受信から実行状態更新までの既存producer／consumerを読み取りで追跡する。既存開始処理が欠けるなら、正式resultのstarted値・状態遷移・event認可条件と最小の所有Sourceを具体化してCoordinatorへ返す。架空CommandやDB状態補正で親Gateを成功にせず、製品変更はC5 Scopeへ混ぜない。新しい機能ではなく、受領済みTaskの既存開始・判断待ち経路の不整合だけを扱う。
+
+## attempt35回収と製品側修正の引渡し
+
+4 Pathとpartial Reportをcollect。人工STOP生成とSTARTING→RUNNINGのFixture補正の撤去を確認。型検査・compile・局所23 pass／1 skipはReportの範囲。Hostで再現済みの判断要求拒否は未解消のため同じ横断検証を反復しない。
+
+Control Planeの受領producer、event認可／WAITING mutation、結果保存、WAITING中のSTOP／CHECKPOINT限定を照合した。同START処理中の追加判断・安全停止に必要な契約接続をC5-D4へ引き渡す。D4は既存05／06要件の不一致修正だけを担当し、Runner Harnessに製品修正を混ぜない。C5・親はIN_PROGRESSを維持し、D4受入後に横断確認を継続する。
+
+## D4専用DB成功後の横断確認
+
+D4 attempt07 Snapshotの専用DB4件が4 pass／0 fail／0 skip。横断Hostは両接続種別で受領までPASS、判断要求送信後の結果でWORKER_RESULT_INGRESS_HTTP_409。Harnessの同START safe-stop callbackはstatus COMPLETEDを明示している一方、実Runnerの中断結果とD4の厳密受付はINTERRUPTED／started:true／SAFE_STOPを要求する。Harnessの合成結果を正式実producerへ合わせ、製品側でCOMPLETEDを中断扱いする緩和は行わない。結果の残るidentity／sequence等も同時に照合して継続する。D4の成果Report整理とRunner修正は非重複Scopeで並行する。
+
+## attempt36回収とHost確認
+
+2 Pathとpartial Reportをcollect。安全停止用合成resultを正式INTERRUPTED／started:true／SAFE_STOPへ修正し、対象型検査・compile・局所20 pass／1 skipを確認。D4はcompleted Report／専用DB4件成功で受入済み。
+
+このSnapshotのHostは両接続種別とも受領までPASS、判断要求後の同START結果が引き続きWORKER_RESULT_INGRESS_HTTP_409。status修正だけで解消とはしない。実RunnerのresultForIngress／safeResultが返すHTTP payload、operation/result identity、digest、sequence、Session／Lease、production compositionとD4成功DB Testの実入力・設定を一括で比較する。既存HTTPS handlerの有限code／処理stageに限定して拒否箇所を示し、Raw payload・秘密値・汎用診断基盤を出さない。Scope外の製品原因なら具体的Pathと最小修正を返す。
+
+## attempt37回収とD4受入訂正
+
+Source変更なしのpartial Reportをcollect。C1保存resultTaskVersionとWAITING後Task versionの不一致を認可Sourceで照合。D4のDB Testは実受領のreplay version Snapshotを省略していたため、4件成功でも実producerの全条件を証明していなかった。D4受入を訂正しIN_PROGRESSへ戻し、同Ticketの修正と実受領Integrationを再割当する。C5を再実行して同じ409を反復せず、owner修正と対応したDB Evidence後に横断へ戻す。
+
+## D4 attempt11後の横断確認と残る修正
+
+D4の実C1受領・正式Command claimを使う専用DB4件は4 pass／0 fail／0 skip。同SnapshotのC5 Hostは両接続種別Fixtureで否定系・Session再接続・Web詳細・読取・受領・USER_DECISION・TASK_RESUMEがPASS。結果受信409は解消した。CODEXは再開後COMMAND_CLAIM_EMPTY、CLAUDE_CODEはWORKER_RESULTまでPASS後にWEB_FINALIZER_ELIGIBILITY_HTTP_503で停止。横断全体はFAILであり、実Providerの成功・親完了と報告しない。
+
+次attemptはこの2点と残るFinalizerをまとめて照合する。再開結果が示す新Execution／Claim／Leaseと、Command取得に使うCLI Session・notification Journalのidentityを比較し、旧Executionの指示を期待しない。Finalizer eligibilityの503は既存Route composition／依存／入力を有限codeで確認し、未実装の独自API・DB状態補正・架空Commandを加えない。既存のRunner Harness Scopeで修正し、製品側原因は具体的Pathと既存要件への対応を返す。成功済みD4専用DBの再実行は不要。Claude導入の後日指定、外部接続・PRの既存制約を保持する。
+
+## attempt38回収とHost結果
+
+5 Pathのpartial Reportを確認しcollect。再開のUser／Runner／Binding／Session／新Execution照合、読取専用の新Lease照合、Finalizerの503に正式codeを保持する変更を確認。型検査・compile、局所38 pass／1 skipはReportの範囲であり横断成功ではない。
+
+Coordinator Hostは両接続種別Fixtureで否定系・再接続・Web詳細・読取・受領・判断回答と非公開会話拒否がPASS、明示再開がTASK_RESUME_REJECTED_EXECUTION_NOT_RESUMABLEで停止。前Snapshotの再開成功をこのSnapshotへ継承せず、Finalizerは未到達とする。D4の専用DB検証を繰り返さない。
+
+削除したFixture側の再計算が隠していた前提と、本番readWaitingTaskAuthoritativeStateInTransactionのresumable判定・現在のConflict Snapshot・保存回答・旧Lease解放を一括照合する。正式consumerが返す最初の有限拒否条件を特定し、認可・競合検査を省略しない。通常利用で必要な既存処理が欠ける場合は、仮のFixture状態補正で通さず所有Source Pathと最小修正をCoordinatorへ返す。エラー名の追記と照合強化だけで修正完了にしない。再開後指示取得とFinalizerの未解消2点も合わせて扱い、親要件を増やさない。
+
+## attempt39回収とmain取り込み
+
+6 Pathのpartial Reportを確認してcollect。正式な再開可否、保存回答、旧Lease、Conflict Snapshotを読取専用で照合する診断を確認した。局所32 pass／1 skip、型検査・compile成功はReportの範囲。CONFLICT_SNAPSHOT_STALEはSource照合上の推定であり、Hostで確認した原因としてはまだ扱わない。
+
+利用者のmain取り込み・整理依頼に従い、Worker完了後に5 Repositoryをfetchし、各作業Branchへ最新origin/mainを統合した。仕様Head 2a82d90b、Control Plane 866eec4、Runner ca5c083、Protocol d4bde83。Webはorigin/mainを既に包含している。未公開09-22成果、ローカルProtocol引渡し、最新正式Ticket・Summaryを保持し、取り込み済み重複と再生成可能なWeb出力を整理した。不要な旧ローカルBranchは復元可能なローカルGit bundleへ保全して削除。外部Push・PR・Mergeは実施していない。
+
+取り込み後のRunner／Protocol型検査、Control Plane対象Test型検査、Agent接続6件・Instructionリンク44件・help・5作業Branchのdiff checkは成功。main変更を含む現在Snapshotの横断Hostは未実施であり、旧Snapshotの再開成功や失敗をそのまま受入Evidenceにしない。C5と親はIN_PROGRESSを維持し、既存Hostのcompiled入口を更新して有限診断を確認後、原因に対応する最小修正へ進める。実Claude接続の後日指定を保持する。
+
+## Coordinator直接修正後の接続確認（2026-10-02）
+
+利用者の直接対応指示に従い、Worker再割当を止めて原本を修正した。D5は実受領・回答・明示再開・新START claimを含む専用DB5件成功で受入済み。RunnerのTypeScript原本をcompileし、Control Planeの原本から生成した同一モジュール群で認証境界を確認した。生成物への手編集は行っていない。
+
+最終Host実行はCODEX／CLAUDE_CODEの両接続形式Fixtureで10段階すべてPASS、exit 0、cleanup失敗なし。本人割当読取、明示受領、権限・Session否定系、再接続、追加判断、安全停止、回答、明示再開、新ExecutionのSTART取得、Worker結果、Web状態・非公開会話拒否を実Route／Prismaで確認した。
+
+手動Finalizerは同じProject・User・Runner・Sessionの検証済み初期条件Taskで、正式Web操作→耐久Command claim→Runner処理→結果delivery→Web状態のCOMMIT／PUSH／DRAFT_PR成功を確認した。受領元Taskの未検証Worker完了だけではFinalizerを許可しないことも確認済み。検証済みTaskは別Fixtureであり、Verifier／Evaluatorの実実行や受領元Taskの状態補正を成功に含めない。Git／GitHubの副作用Portは合成Fixtureで、GitHubへの実PR作成成功ではない。
+
+Finalizer用FixtureのBranch名が秘密値検出に一致する問題はFixture名だけで修正した。監査記録のappend-only制約を守るため、Host確認は新しい専用schemaへMigrationを適用し、接続終了後に当該schemaだけを破棄する。監査保護の無効化や共有schemaの消去は行わない。診断用の一時Source変更は撤去済み。
+
+対象局所Testは15 pass／0 fail／1 skip（共有Control Plane loaderの環境未指定）。実HostのDB／Route接続ではskipなし。実Codex Owner Adapterの既存合成入力確認と、今回の接続Fixtureは別Evidence。実Claude Codeは利用者の後日指定により未実施であり、両Provider本体の成功とは扱わない。C5・親の完全な実CLI受入条件は未確認事項を残しIN_PROGRESSを維持する。PR準備は09-22だけを所有Repositoryの最新基準Branchへ分離する。
+
+## 公開ProtocolとPR分離の確認（2026-10-02）
+
+Protocol Commit `862ba4e43fc13982b5973ab59c9d8d52c88f25bf` を通常Pushし、[Protocol PR #12](https://github.com/awop-work/awop-protocol/pull/12) をmain向けReadyで作成した。104 Test成功、PRのprotocol CI成功。Runner・Control Plane・Webの依存とlockfileはこの公開Commitへ固定した。Node 24の専用PR作業ツリーで標準prepare付きclean installを実行した。Runnerの型検査と受領・読取・Coordinator・回答・Worker境界の対象42件が成功した。実Claude Code接続は引き続き後日指定であり、親・C5はIN_PROGRESSを維持する。
+
+公開依存の最終SnapshotではControl Planeの型検査と専用DB5件（fail／skipなし）、Webの型検査・対象Logic／Read Model21件・Render36件が成功した。DashboardのRender対象型検査も成功した。全Navigationを含む追加Render Buildは基準Branch由来のchildren型不足が残り、成功には含めない。

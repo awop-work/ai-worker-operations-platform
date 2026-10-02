@@ -434,3 +434,11 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 | [AWOP-09-24-C7](./tickets/AWOP-09-24-C7-control-ci-correction.md) | Control Plane #121 Critical database gates | IN_PROGRESS |
 
 PR作成は完了しているが、CI失敗を修正中のため親はIN_PROGRESS。
+
+### 09-22 Runner PR #43 レビュー修正
+
+| Ticket | 対象 | 状態 |
+| --- | --- | --- |
+| [AWOP-09-22-C3-R1](./tickets/AWOP-09-22-C3-R1-runner-durable-coordinator-review.md) | Process間Journal排他とFinalizer結果回収 | IN_PROGRESS |
+
+完了済みC3の追補。最終HeadのCIと実装担当以外の再レビュー後に受け入れる。

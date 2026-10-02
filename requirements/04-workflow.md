@@ -113,6 +113,8 @@ Explore TaskまたはImplementation Taskを別のユーザーが受領した場�
 
 Exploreは必須工程にしない。
 
+Task AssigneeがAI CLIからTaskを受領した場合、そのCLIの対話Sessionを当該Taskの利用者向けCoordinatorとして継続する。RunnerはTaskとWorkerの実行、隔離、結果配送を担当し、Workerの進捗、追加判断の要求、部分結果、完了結果をCLIへ返す。CLIは結果を確認して次の作業を指示し、利用者の追加許可が必要な操作は内容を示して同じSessionで判断を求める。RunnerはCLIや利用者に代わって追加許可を承認しない。CLI Sessionが利用できず判断を得られない場合、その判断に依存する作業を進めず、Taskの待機理由と解除条件をControl Serverへ反映する。Taskの正式状態と受入判定はControl Serverに保持し、CLI Sessionだけを進捗の正本にしない。
+
 Supervisorが競合判定に必要な範囲を十分に確定できる場合、Implementationへ進める。
 
 範囲または原因が不明な場合、Explore Taskを作成する。
@@ -169,9 +171,9 @@ Project設定には次のON／OFFを用意する。
 
 B-05 Revision 1により、通常Projectの作成時は三つともOFF、Demo Projectの作成時は三つともONとする。三つの設定はProject単位の独立したON／OFFとして保存する。通常ProjectでProject設定が明示的に有効化される前は、自動Commit、自動Push、Draft PR自動作成を開始しない。
 
-ONの操作はFinalizerが自動実行する。OFFは操作を禁止せず、Task AssigneeがWebアプリケーションから手動実行する。
+ONの操作はFinalizerが自動実行する。OFFは操作を禁止せず、Task AssigneeがWebアプリケーションまたはTaskを受領したAI CLIの対話Sessionから手動実行する。
 
-Task Assigneeが手動実行を開始する場合、Webアプリケーションには「未Commit変更を検証してCommit、Push、Draft PR作成まで進める」一つの明示操作を用意する。開始前にControl ServerがTask Assigneeであること、ProjectとRepositoryの既存の権限、Taskの状態、Runner／Repository Binding、必要な前提条件を確認する。手動実行でも同じLocal RunnerのFinalizerを使い、未Commit変更と最新の検証Snapshotの照合・必要な検証に合格した場合だけ次の操作へ進む。
+Task Assigneeが手動実行を開始する場合、WebアプリケーションとTaskを受領したAI CLIには「未Commit変更を検証してCommit、Push、Draft PR作成まで進める」一つの明示操作を用意する。CLIでは対象Task、Repository、実行段階を利用者へ示して判断を得る。開始前にControl ServerがTask Assigneeであること、ProjectとRepositoryの既存の権限、Taskの状態、Runner／Repository Binding、必要な前提条件を確認する。手動実行でも同じLocal RunnerのFinalizerを使い、未Commit変更と最新の検証Snapshotの照合・必要な検証に合格した場合だけ次の操作へ進む。
 
 Control Serverは手動操作に操作IDを発行し、自動実行と同じ検証Snapshotの照合、再送規則、Audit、安全停止を適用する。画面上は一つの操作として開始するが、Runner内では検証、Commit、Push、Draft PR作成をそれぞれ完了確認してから次へ進める。検証に失敗した場合、または検証済みの内容とWorktree、Commit対象、Remoteの状態が一致しない場合は外部書き込みを行わず停止する。
 
