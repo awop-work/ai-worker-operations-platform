@@ -32,9 +32,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-10-01）
+## 進捗スナップショット（2026-10-02）
 
-正式Ticket 832件：`DONE` 803／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 833件：`DONE` 804／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
 [AWOP-09-23](./09-interface-and-artifacts/tickets/AWOP-09-23-task-creation-navigation.md)と子[AWOP-09-23-C0](./09-interface-and-artifacts/tickets/AWOP-09-23-C0-task-creation-entry.md)は、Control Plane AWOP-09-21-C1の追加Role認可とPR #120の先行Gateを受け入れて`DONE`。PR #120は最終Head `3e62adc9117b6eff7d70d07c83c9881818b419b1`でCritical DB Gate 24 pass／0 fail／0 skipとなり、merge commit `d513d206e070a7f09d356200e9901c5997d3e729`でdevelopへ統合済み。Web PR #24のHead `084992b40c50941069ac8d1e5075adb4233dc7ca`／[CI check #77（run 36729086579）](https://github.com/awop-work/awop-web/actions/runs/36729086579)も成功しOPEN。今回の正式記録更新は仕様PR #230で引き渡す。重複仕様PR #229とBranchは閉じて削除済み。受入とStaging配置は区別する。
 
@@ -43,6 +43,8 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 [AWOP-09-11-R2](./09-interface-and-artifacts/tickets/AWOP-09-11-R2-unauthenticated-login-redirect.md)と[R3](./09-interface-and-artifacts/tickets/AWOP-09-11-R3-project-copy-repository-layout.md)は`DONE`。未認証時のLogin遷移、表示文言、Repository一覧を修正し、Web PR #21／#22のCIと必要な局所検証を確認した。仕様の正式Ticketはmainに反映済み。
 
 ### 今回の対応状況
+
+- [AWOP-10-31](./10-deployment-and-quality/tickets/AWOP-10-31-worker-notification-submit.md)：`DONE`。Worker完了通知の自動送信修正。製品Waveから独立した開発用Toolingで、依存・外部Gateなし。worker-1の差分と必須検証を受け入れ、既存Sessionで通知の自動到着を確認した。追加の利用者指示による引渡し先はローカルmain。Push／PRは未実施。
 
 - [AWOP-09-11-R7](./09-interface-and-artifacts/tickets/AWOP-09-11-R7-remaining-local-corrections.md)：`DONE`。R6のstash競合解消とC0／C1を受入。Web #27、Control Plane #124（各develop）、仕様 #234（main）の通常PRへ引渡し、Runtimeの必須CI成功と通常作業ツリーの未コミット重複解消を確認。
 

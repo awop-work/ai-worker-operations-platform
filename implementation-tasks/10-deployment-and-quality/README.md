@@ -8,6 +8,8 @@
 
 ## チケット
 
+[AWOP-10-31](./tickets/AWOP-10-31-worker-notification-submit.md) は固定Workerの完了通知の自動送信を修正する開発用Tooling Ticket。状態は `DONE`、Branchは `coordination/worker-notification-fix-20261002`、担当はworker-1。型検査・Transport Test 9件・指示リンク・help・差分確認に成功し、既存Sessionでの完了通知の自動到着を確認済み。追加の利用者指示による引渡し先はローカルmain。Push／PRは未実施。
+
 [AWOP-10-10-R3](./tickets/AWOP-10-10-R3-main-local-startup-integration.md) は最新mainとR2の起動修正を統合する追補。状態は `DONE`。
 
 [AWOP-10-10-R4](./tickets/AWOP-10-10-R4-develop-local-startup-integration.md) は受入済みローカル起動修正を最新developへ統合する追補。状態は `DONE`。対象Unit 18件、型検査2種、変更Path Lint、Cold起動とHealth 200、Webコンパイルを確認済み。HTTP loopbackでWeb／APIを起動し、HTTPS専用Runnerは利用不可にする境界を維持する。差分は専用Branchにあり、Commit／Push／PRは未実施。
