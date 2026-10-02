@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
   buildAgentInvocation,
@@ -15,7 +18,50 @@ import {
   buildCoordinationEnvironment,
   buildNotificationEnvironment,
   buildWorkerChildEnvironment,
+  buildCodexExecInvocation,
 } from "./worker-host.js";
+import { type AttemptRecord } from "./coordination-lib.js";
+
+test("Worker exec maps Luna max to Sol medium and preserves other selected efforts", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "awop-worker-model-test-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  writeFileSync(join(directory, "ticket.md"), `# AWOP-00-00: Model routing fixture
+- 状態：READY
+- 依存：なし
+## 目的
+Implement a standard change.
+## Write Scope
+- src/example.ts
+## 受け入れ条件
+- [ ] The change works.
+`);
+  const attempt: AttemptRecord = {
+    ticket_id: "AWOP-00-00", ticket_path: "ticket.md", phase: "ASSIGNED",
+    assigned_worker: "worker-1", attempt: 1, outcome: null, last_report: null,
+    feedback: null, environment_profile: "none", created_at: "", updated_at: "",
+    routing: {
+      strategy: "reasoning-effort", model: "gpt-6-luna", reasoning_effort: "max",
+      reason: "extreme-cross-cutting", worker_id: "worker-1",
+    },
+  };
+  const build = (override?: "low" | "medium" | "high" | "max") => buildCodexExecInvocation(
+    attempt, "worker-1", directory, directory, {},
+    join(directory, "schema.json"), join(directory, "result.json"), directory,
+    undefined, override,
+  );
+  const invocation = build();
+  assert.equal(invocation.model, "gpt-6.1-sol");
+  assert.equal(invocation.reasoningEffort, "medium");
+  assert.equal(invocation.args[invocation.args.indexOf("--model") + 1], "gpt-6.1-sol");
+  assert.equal(invocation.args[invocation.args.indexOf("-c") + 1], 'model_reasoning_effort="medium"');
+  assert.match(invocation.prompt, /with gpt-6\.1-sol\/medium\./u);
+  for (const effort of ["low", "medium", "high"] as const) {
+    const unchanged = build(effort);
+    assert.equal(unchanged.model, "gpt-6-luna");
+    assert.equal(unchanged.reasoningEffort, effort);
+    assert.match(unchanged.prompt, new RegExp(`with gpt-6-luna/${effort}\\.`));
+  }
+});
 
 test("Coordinator starts Codex with the role prompt as the initial prompt argument", () => {
   const runtimeRoot = "/tmp/awop-agent-runtime";

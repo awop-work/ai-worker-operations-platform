@@ -20,7 +20,7 @@ import {
   buildRolePrompt,
   selectAgentCommand,
 } from "./coordination-lib.js";
-import { WORKER_MODEL } from "./risk-routing.js";
+import { WORKER_MODEL_POLICY } from "./risk-routing.js";
 import type { JevAssessmentHelperEndpoint } from "./jev-assessment.js";
 
 export interface SessionMetadata {
@@ -746,7 +746,7 @@ function startAgents(): void {
     `started Coordinator + 3 fixed Worker hosts using: ${agentCommand}`,
   );
   console.log(
-    `Workers keep their panes; each Task runs ${WORKER_MODEL} through codex exec with task-selected reasoning effort`,
+    `Workers keep their panes; each Task runs through codex exec using ${WORKER_MODEL_POLICY}`,
   );
   console.log(`WezTerm session: ${sessionName()}`);
 
@@ -841,7 +841,7 @@ function statusAgents(): void {
   console.log(`  jev-decision-helper: ${jevHelperStatus()}`);
   for (const workerId of WORKER_IDS) {
     console.log(
-      `  ${workerId}: host=${displayState} model=${WORKER_MODEL} execution=codex-exec`,
+      `  ${workerId}: host=${displayState} model-policy=${WORKER_MODEL_POLICY} execution=codex-exec`,
     );
   }
   delegateToCoordination(["_status"]);
@@ -896,7 +896,7 @@ Requirements:
   Codex CLI authenticated and available to AWOP_BASE_AGENT_COMMAND (default: codex).
 
 Worker model:
-  ${WORKER_MODEL} (fixed); reasoning effort is selected per Task and passed to codex exec
+  ${WORKER_MODEL_POLICY}
 
 Optional environment:
   AWOP_WEZTERM_COMMAND=/Applications/WezTerm.app/Contents/MacOS/wezterm
