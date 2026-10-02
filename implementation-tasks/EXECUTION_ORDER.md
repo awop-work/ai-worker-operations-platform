@@ -34,7 +34,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-02）
 
-正式Ticket 869件：`DONE` 835／`IN_PROGRESS` 14／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 884件：`DONE` 850／`IN_PROGRESS` 14／`READY` 0／`BACKLOG` 2／`TODO` 8／`BLOCKED` 0／`CANCELED` 10。
 
 [AWOP-10-33](./10-deployment-and-quality/tickets/AWOP-10-33-runner-initial-install-rollback.md)は`IN_PROGRESS`。追加P1の修正と状態保持・復旧の対象検証は成功しPush済み。同一コードの修正HeadではCI成功、main統合後HeadではDMG解除とresource gateのIntegration失敗が残り、全体CI成功は未確認。
 
@@ -238,3 +238,15 @@ C0〜C4、C5-D0〜D6は受入済み。C5と親はIN_PROGRESS。Protocol PR #12�
 [親Ticket](./05-local-runner/tickets/AWOP-05-10-R7-app-first-launch-onboarding.md)とC0〜C9はDONE。署名・公証済み0.1.7 Appを使うCode発行→内部install/register→既存service Session接続→本人Runner readの実統合Gateが2 pass / 0 fail / 0 skip。試験Schema 0、試験LaunchAgentなし、一時fixture Directory 0を確認。実Staging配置・新しい外部AI実行は行っていない。0.1.7のDMG配信はローカルHTTP 200、配布Metadataも0.1.7へ更新済み。読み込み済みdev Processは再起動後に新Metadataを使う。
 
 利用者の追加依頼により、仕様/Runner/ProtocolのmainとControl Plane/WebのdevelopをFetchし、ローカルBranchの一致と作業Branchへの包含を確認。未Commit差分を保持し、競合解消と固定Protocol生成を完了した。C9の最新CLI/App統合は関連Unit 41件・型検査で受け入れた。後から取り込んだCLI変更のDMG再生成は0.1.7配布Evidenceに含めない。
+
+## Runner導入チュートリアル（2026-10-02）
+
+[AWOP-05-10-R8](./05-local-runner/tickets/AWOP-05-10-R8-runner-installation-tutorial.md)はDONE。名前メニューから導入手順ページへ案内し、DMG取得・アプリ配置・登録・接続確認の4手順を表示する。対象Lint・型検査・既存Test 15件・Build・ローカルHTTP 200を確認。Staging反映は未実施。
+
+## Runnerメニュー整理（2026-10-02）
+
+[AWOP-05-10-R9](./05-local-runner/tickets/AWOP-05-10-R9-runner-menu-status-and-guide.md)はDONE。名前メニューは本人Runnerのステータスと導入手順Linkだけとし、ダウンロード・登録コード発行・登録後更新を導入ページへ移した。対象Lint・型検査・関連Test 24件・Build・ローカルHTTP 200を確認。Staging反映は未実施。
+
+## 導入手順と操作の対応（2026-10-02）
+
+[AWOP-05-10-R10](./05-local-runner/tickets/AWOP-05-10-R10-tutorial-step-actions.md)はDONE。手順1のダウンロード、手順3の登録発行、手順4の接続確認を各番号のカード内へ配置した。対象Lint・型検査・導入Test 4件・Build・ローカルHTTP 200と実HTMLの操作配置を確認。Staging反映は未実施。
