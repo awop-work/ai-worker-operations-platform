@@ -231,3 +231,10 @@ C0〜C4、C5-D0〜D6は受入済み。C5と親はIN_PROGRESS。Protocol PR #12�
 ## AWOP-09-22 Runner PR #43 レビュー修正（2026-10-02）
 
 [C3-R1](./09-interface-and-artifacts/tickets/AWOP-09-22-C3-R1-runner-durable-coordinator-review.md) は完了済みC3の耐久Journalと手動Finalizerの追補。Runner #43の同じHead Branchへ反映する。局所検証後、最終Head CIと排他・復旧境界の再レビューで受け入れる。元C3のDONEと親の実Claude Code Gateを変更しない。
+
+
+## AWOP-05-10-R7 親受入完了（2026-10-02）
+
+[親Ticket](./05-local-runner/tickets/AWOP-05-10-R7-app-first-launch-onboarding.md)とC0〜C9はDONE。署名・公証済み0.1.7 Appを使うCode発行→内部install/register→既存service Session接続→本人Runner readの実統合Gateが2 pass / 0 fail / 0 skip。試験Schema 0、試験LaunchAgentなし、一時fixture Directory 0を確認。実Staging配置・新しい外部AI実行は行っていない。0.1.7のDMG配信はローカルHTTP 200、配布Metadataも0.1.7へ更新済み。読み込み済みdev Processは再起動後に新Metadataを使う。
+
+利用者の追加依頼により、仕様/Runner/ProtocolのmainとControl Plane/WebのdevelopをFetchし、ローカルBranchの一致と作業Branchへの包含を確認。未Commit差分を保持し、競合解消と固定Protocol生成を完了した。C9の最新CLI/App統合は関連Unit 41件・型検査で受け入れた。後から取り込んだCLI変更のDMG再生成は0.1.7配布Evidenceに含めない。

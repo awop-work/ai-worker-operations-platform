@@ -222,3 +222,23 @@ C5〜C9 DONE。0.1.3の公証・実ユーザー領域install・LaunchAgent登録
 [C10](./tickets/AWOP-05-10-R6-C10-runner-name-and-icon.md)はDONE。アイコン付き0.1.4の署名・公証・Mac更新成功。[C11](./tickets/AWOP-05-10-R6-C11-runner-background-app-attribution.md)はDONE。このMacではApp内実行パスへ関連付け直し、BTMのName AWOP RunnerとAppへのParent Identifierを確認。配布のinstall/updateへ修正を反映する。
 
 C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
+
+### Appからの初回導入・登録
+
+[AWOP-05-10-R7](./tickets/AWOP-05-10-R7-app-first-launch-onboarding.md) DONE。C0 Runner App、C1本人向けCode API、C2 Web登録画面へ分割。手入力installを必須にした導線を訂正し、既存Runtimeと認証境界を保持する。
+
+- [AWOP-05-10-R7-C3: DMG配布](tickets/AWOP-05-10-R7-C3-dmg-distribution.md) — DONE。AppとApplicationsリンクを含むDMGを実生成・検証済み。
+
+- [AWOP-05-10-R7-C4: Control Plane DMG metadata](tickets/AWOP-05-10-R7-C4-control-plane-dmg-metadata.md) — DONE
+- [AWOP-05-10-R7-C5: Web DMG download](tickets/AWOP-05-10-R7-C5-web-dmg-download-validation.md) — DONE
+
+- [AWOP-05-10-R7-C6: 署名済みAppの登録・Session統合受入](tickets/AWOP-05-10-R7-C6-signed-onboarding-acceptance.md) — DONE。専用DBとローカルTLSで親の登録・接続Gateを確認する。
+
+- [AWOP-05-10-R7-C7: コピーしたAppの内部install修正](tickets/AWOP-05-10-R7-C7-copied-app-launcher-link.md) — DONE。相対リンク修正と0.1.7署名・公証、実配布物の検査と引渡しを受入。C6で登録・接続を継続する。
+
+### AWOP-05-10-R7 最終受入（2026-10-02）
+
+親とC0〜C9はすべてDONE。署名・公証済み0.1.7 Appの実導入・Code登録・Session接続・本人Runner readが2/2成功、試験Schema/LaunchAgent/一時fixtureの残存なしを確認。C8のCode発行修正はUnit 2件、C9の最新main統合は関連Unit 41件と型検査が成功。Staging配置は未実施。
+
+- [C8: Code発行APIのRepository receiver維持](tickets/AWOP-05-10-R7-C8-pairing-method-receiver.md) — DONE
+- [C9: 最新mainのCLIとApp初回設定の競合解消](tickets/AWOP-05-10-R7-C9-latest-cli-integration.md) — DONE
