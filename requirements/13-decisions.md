@@ -114,14 +114,14 @@ B-05 Revision 1は、Product責任者が2026-08-30T20:24:35Zに決定し、Workf
 
 B-06 Revision 1は、運用担当が2026-08-30T20:53:20Zに決定し、Local Runner実装担当とSecurity担当が必須Reviewを完了した。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
 
-- 正式な配布入口：`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページ。現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Version付きZIPへのDownload Link、install・手動更新・uninstall手順を掲載する
-- 初期配布物：Apple Silicon上のmacOS 26.x向けの署名・notarization済みRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きZIP。利用者にNode.js事前導入を要求しない
+- 正式な配布入口：`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページ。現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Version付きDMGへのDownload Link、install・手動更新・uninstall手順を掲載する
+- 初期配布物：Apple Silicon上のmacOS 26.x向けの署名・notarization済みRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きDMG。利用者はAWOP Runner.appをApplicationsへドラッグして起動し、Appの初回設定から導入・登録する。利用者にNode.js事前導入やinstallコマンドの手入力を要求しない
 - 対応環境：Apple Silicon上のmacOS 26.xのみ。Intel Mac、macOS 25以前、Windows、Linuxは対応済みと表示せず、別の実機EvidenceとDecision改訂なしに対象を広げない
 - 署名：Runner Hostと同梱実行物をDeveloper ID Applicationで署名し、各VersionをApple notarizationへ提出して成功を確認し、取得物でGatekeeper検証可能にする
 - Key管理：Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
 - install・更新：User scopeのみとし、管理者権限やSystem-wide installを要求しない。検証後にAWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgent登録とTerminalからのPairingを案内する。手動更新の失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない
 - uninstall：対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有local state、対象Runner Device Credentialを対象確認して削除する。Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できなければ利用可能状態として扱わず、Ownerによる削除・失効を要求する
-- 安全側：未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗を成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。Installer、DMG／PKG、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない
+- 安全側：未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗を成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。PKG Installer、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない
 - 本Decisionで実行しない操作：署名証明書の取得・Import、Apple notarization、配布物Upload、実Keychain操作、LaunchAgent永続登録、実macOS試験、外部Service接続。これらは後続Ticketで対象、送信Data、副作用を確認し、別途明示承認を得てから行う
 
 Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399afcd6b39`
@@ -176,3 +176,5 @@ Batch Sizeは一度のDB取得上限、Concurrencyは同時処理上限とする
 A-01からA-25は確定済みとする。Data ModelとSecurity境界は、この確定事項に基づいて設計する。
 
 21.2の項目は、該当機能へ着手する前に決定する。
+
+Runner配布形式は2026-10-02の利用者決定によりZIPからDMGへ変更（AWOP-05-10-R7）。AppとApplicationsへの導線を含むDMGを正式配布とし、公証送信用の内部ZIPと区別する。署名・公証・checksumのGateは維持する。
