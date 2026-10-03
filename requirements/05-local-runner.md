@@ -67,7 +67,7 @@ installはUser scopeに限定し、管理者権限やSystem-wide installを要�
 
 手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、安全な受領停止状態での再起動を行う。保存された受領の意思と設定・接続・安全条件を照合してから利用可否を確定する。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
 
-uninstallは対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有のlocal state、対象Runner Device Credentialを対象確認して削除する。利用者のRepository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できない場合は利用可能状態として扱わず、Ownerへ削除・失効を要求する。
+uninstallは対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有のlocal state、対象Runner Device Credentialを対象確認して削除する。利用者のRepository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。登録済みRunnerのuninstallは、そのDevice CredentialでServer側の自己登録解除を確認してからMac内を削除する。解除により当該Runnerの全Project／Repository連携・Credential・Sessionを失効し、履歴は保持する。解除確認に失敗した場合は停止状態でApp・認証情報・登録stateを保持し、同じ画面から再試行できるようにする。Webでの追加の登録削除は要求しない。応答紛失後も解除完了を安全に確認できるようにし、失効Credentialを通常認証へ再利用しない。
 
 ### 8.3 実行枠
 

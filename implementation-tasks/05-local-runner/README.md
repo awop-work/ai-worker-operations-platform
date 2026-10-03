@@ -324,3 +324,10 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 [AWOP-05-10-R40](tickets/AWOP-05-10-R40-repository-setup-error-quality.md)はDONE。PR #131のRepository設定Error classを既存方式へ置き換え、挙動を保った品質Gate修正を行う。
 
 [AWOP-05-10-R41](tickets/AWOP-05-10-R41-agent-ci-build-entrypoint.md)はDONE。仕様PR #242のAgent Tooling CIを現Build出力に合わせ、bootstrap検証を保持する。
+
+## アンインストール時の自動登録解除（2026-10-04）
+
+- [AWOP-05-10-R42](tickets/AWOP-05-10-R42-runner-self-revocation-api.md)：DONE。固定Contractで並行実装し、実DBと実API結合を必須受入Gateとする。
+- [AWOP-05-10-R43](tickets/AWOP-05-10-R43-uninstall-self-revocation.md)：DONE。固定Contractで並行実装し、実DBと実API結合を必須受入Gateとする。
+
+- [AWOP-05-10-R44](tickets/AWOP-05-10-R44-uninstall-api-integration.md)：DONE。実Runner／Route／専用DBによる削除・失敗・再試行の結合受入を行う。
