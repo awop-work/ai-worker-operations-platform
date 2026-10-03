@@ -53,9 +53,11 @@ Runnerの認証情報は期限、更新、失効を管理できるようにす�
 
 Local RunnerはmacOSのログイン時にLaunchAgentとして起動する。
 
-ログインのたびにTask受領状態をPAUSEDへ戻す。
+Runnerの初回導入・登録だけではTaskを受領しない。アプリの「実行を許可」をTask受領への同意とし、Repository実行許可とMac内の設定の永続保存が成功した後、現在の接続と実行準備を確認してAVAILABLEへ自動で変更する。Server側のRepository許可だけ、保存失敗、接続未確認の状態ではAVAILABLEにしない。
 
-ユーザーはWebアプリケーションからAVAILABLEへ変更する。
+Task受領への同意が未設定、受領を許可、ユーザーが手動で一時停止、の意思を永続化し、通信断・復旧・安全確認による実効状態と区別する。再接続・ログイン・Runner再起動の直後は安全な受領停止状態から開始し、同意がありローカル設定・接続・既存安全条件を確認できた場合だけAVAILABLEへ戻す。手動の一時停止は再接続やRepository追加で解除しない。
+
+Runner OwnerはWebの自分の名前→「Runner」から「一時停止」と「再開」を操作できる。一時停止は新しいTask受領を止め、実行中Taskを自動で取消しない。再開は受領を許可する意思の変更であり、接続・設定・安全条件の確認が完了するまで利用可能と表示しない。未登録・設定未完了・失効したRunnerを再開だけで実行可能にしない。
 
 Cancel済みTaskのローカル整理中または整理失敗後も、ユーザーが手動で全段階の完了を確認するまでPAUSEDを維持し、新しいTaskの受領とAVAILABLEへの変更を拒否する。
 
@@ -63,7 +65,7 @@ Cancel済みTaskのローカル整理中または整理失敗後も、ユーザ�
 
 installはUser scopeに限定し、管理者権限やSystem-wide installを要求しない。利用者は配布物のchecksum、署名、notarizationを確認してから、AWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgentとPairingをAppの導入・登録操作から設定する。未登録では可視の設定画面を表示し、常駐プロセスの再起動ループを作らない。
 
-手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、`PAUSED`での再起動を行う。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
+手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、安全な受領停止状態での再起動を行う。保存された受領の意思と設定・接続・安全条件を照合してから利用可否を確定する。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
 
 uninstallは対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有のlocal state、対象Runner Device Credentialを対象確認して削除する。利用者のRepository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できない場合は利用可能状態として扱わず、Ownerへ削除・失効を要求する。
 

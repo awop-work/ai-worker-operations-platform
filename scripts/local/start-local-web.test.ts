@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { localWebCommand, startLocalWeb } from "./start-local-web.js";
+
+// The emitted TypeScript test file also serves as a disposable child process fixture.
+if (process.argv[2] === "child-exit") process.exit(7);
+if (process.argv[2] === "child-wait") await new Promise(() => { setInterval(() => {}, 1000); });
+
+function workspace() {
+  const directory = mkdtempSync(resolve(tmpdir(), "awop-web-start-test-"));
+  const root = resolve(directory, "spec");
+  for (const [folder, name] of [["spec", "ai-worker-operations-platform"], ["awop-control-plane", "@awop/control-plane"],
+    ["awop-web", "@awop/web"]]) {
+    mkdirSync(resolve(directory, folder));
+    writeFileSync(resolve(directory, folder, "package.json"), JSON.stringify({ name }));
+  }
+  for (const folder of ["awop-control-plane", "awop-web"]) {
+    writeFileSync(resolve(directory, folder, ".env.local"), "APP_BASE_URL=http://127.0.0.1:3000\n");
+  }
+  const nextCommand = resolve(directory, "awop-web/node_modules/next/dist/bin/next");
+  mkdirSync(resolve(nextCommand, ".."), { recursive: true });
+  writeFileSync(nextCommand, "fixture");
+  return { root, directory, nextCommand };
+}
+
+test("HTTP startup uses installed Next.js, pins the port and preserves child exit code", async () => {
+  const { root, directory, nextCommand } = workspace();
+  try {
+    const command = localWebCommand(root);
+    assert.deepEqual(command, { cwd: resolve(directory, "awop-web"), args: [nextCommand,
+      "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3000"] });
+    const beforeInterrupt = process.listenerCount("SIGINT");
+    const beforeTerminate = process.listenerCount("SIGTERM");
+    const result = await startLocalWeb(root, (executable, args, options) => {
+      assert.equal(executable, process.execPath);
+      assert.deepEqual(args, command.args);
+      assert.equal(options.shell, false);
+      assert.equal(options.cwd, command.cwd);
+      assert.equal(options.env?.APP_BASE_URL, undefined);
+      assert.equal(options.env?.PORT, undefined);
+      return spawn(process.execPath, [fileURLToPath(import.meta.url), "child-exit"], { stdio: "ignore" });
+    });
+    assert.deepEqual(result, { code: 7, signal: null });
+    assert.equal(process.listenerCount("SIGINT"), beforeInterrupt);
+    assert.equal(process.listenerCount("SIGTERM"), beforeTerminate);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("forwards termination and preserves the child signal", async () => {
+  const { root, directory } = workspace();
+  try {
+    const before = process.listenerCount("SIGTERM");
+    const result = await startLocalWeb(root, () => {
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "child-wait"], { stdio: "ignore" });
+      child.once("spawn", () => { process.emit("SIGTERM"); });
+      return child;
+    });
+    assert.deepEqual(result, { code: null, signal: "SIGTERM" });
+    assert.equal(process.listenerCount("SIGTERM"), before);
+    await assert.rejects(startLocalWeb(root, () => spawn(resolve(directory, "missing-command"))), /Could not start/u);
+    assert.equal(process.listenerCount("SIGTERM"), before);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("refuses incomplete HTTPS and never falls back to HTTP", () => {
+  const { root, directory } = workspace();
+  try {
+    for (const folder of ["awop-control-plane", "awop-web"]) {
+      writeFileSync(resolve(directory, folder, ".env.local"), "APP_BASE_URL=https://127.0.0.1:3000\n");
+    }
+    assert.throws(() => localWebCommand(root), /HTTPS is not prepared/u);
+    writeFileSync(resolve(root, ".env.https.local"), "AWOP_HTTPS_CERTIFICATE=relative.pem\nAWOP_HTTPS_KEY=relative-key.pem\n");
+    assert.throws(() => localWebCommand(root), /absolute certificate and key paths/u);
+    for (const folder of ["awop-control-plane", "awop-web"]) {
+      writeFileSync(resolve(directory, folder, ".env.local"), "APP_BASE_URL=http://127.0.0.1:3000\n");
+    }
+    writeFileSync(resolve(root, ".env.https.local"), `AWOP_HTTPS_CERTIFICATE=${resolve(directory, "missing.pem")}\nAWOP_HTTPS_KEY=${resolve(directory, "missing-key.pem")}\n`);
+    assert.throws(() => localWebCommand(root), /matching HTTPS APP_BASE_URL/u);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

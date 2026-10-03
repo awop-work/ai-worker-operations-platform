@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -418,14 +418,20 @@ function loadState(runtimeRoot: string): CoordinationState | null {
   if (!existsSync(path)) return null;
   try {
     return validateState(JSON.parse(readFileSync(path, "utf8")) as unknown);
-  } catch (error: unknown) {
-    console.error(`worker host could not read state: ${error instanceof Error ? error.message : String(error)}`);
+  } catch {
+    console.error("worker host could not read state: invalid or unavailable runtime state");
     return null;
   }
 }
 
 function coordinationEnvironment(runtimeRoot: string, workerId: WorkerId, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return buildCoordinationEnvironment(runtimeRoot, workerId, env);
+}
+
+class HostExecutionError extends Error {
+  constructor(readonly diagnostic: string) {
+    super(diagnostic);
+  }
 }
 
 function beginAssignedAttempt(workerId: WorkerId, runtimeRoot: string, env: NodeJS.ProcessEnv): void {
@@ -435,8 +441,8 @@ function beginAssignedAttempt(workerId: WorkerId, runtimeRoot: string, env: Node
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`failed to begin Ticket attempt on ${workerId}`);
+  if (result.error) throw new HostExecutionError("begin-spawn-failed");
+  if (result.status !== 0) throw new HostExecutionError(`begin-exit-${result.status ?? "signal"}`);
   if (result.stdout) process.stdout.write(result.stdout);
 }
 
@@ -453,10 +459,11 @@ function notifyCoordinator(
       cwd: root,
       env: buildNotificationEnvironment(runtimeRoot, workerId, env),
       stdio: "ignore",
+      timeout: 15_000,
     },
   );
   if (result.error) {
-    console.error(`worker host notification failed: ${result.error.message}`);
+    console.error("worker host notification failed: transport subprocess unavailable");
     return false;
   }
   if (result.status !== 0) {
@@ -487,16 +494,17 @@ function hostErrorReport(
   workerId: WorkerId,
   status: number,
   detail: string,
+  command = "codex exec",
 ): CoordinationReport {
   return validateReport({
     ticket_id: attempt.ticket_id,
     worker_id: workerId,
     result: "exec_error",
     summary: status === 0
-      ? `Codex exec ended without a valid structured result: ${detail}`
-      : `Codex exec exited with status ${status} before a valid structured result: ${detail}`,
+      ? `${command} ended without a valid structured result: ${detail}`
+      : `${command} failed with status ${status} before a valid structured result: ${detail}`,
     changed_paths: [],
-    validation: [{ command: "codex exec", result: `exit ${status}` }],
+    validation: [{ command, result: `exit ${status}; ${detail}` }],
     findings: ["Repository may contain changes from this attempt; inspect the actual diff before retrying."],
     followup_requests: ["Coordinator should inspect the diff and retry the same Ticket if appropriate."],
     summary_ref: "",
@@ -522,29 +530,88 @@ function blockedBeforeExecReport(
   });
 }
 
-function writeReportArtifact(report: CoordinationReport, reportPath: string): void {
-  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+function writeJsonArtifact(value: CoordinationReport | NotificationDelivery, path: string): void {
+  writeFileSync(`${path}.tmp`, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  renameSync(`${path}.tmp`, path);
 }
 
-function notifyReportReady(
+type NotificationDelivery = Readonly<{
+  delivered: boolean;
+  attempts: number;
+  next_retry_at: number;
+  diagnostic: "delivered" | "transport-unavailable";
+}>;
+
+export function notifyReportReady(
   attempt: AttemptRecord,
   report: CoordinationReport,
   reportPath: string,
   runtimeRoot: string,
   workerId: WorkerId,
   env: NodeJS.ProcessEnv,
+  send: (message: string, environment: NodeJS.ProcessEnv) => boolean = (message, environment) =>
+    notifyCoordinator(message, runtimeRoot, workerId, environment),
 ): void {
+  const deliveryPath = join(dirname(reportPath), "notification.json");
+  let previous: NotificationDelivery | undefined;
+  if (existsSync(deliveryPath)) {
+    const value: unknown = JSON.parse(readFileSync(deliveryPath, "utf8"));
+    if (!isRecord(value) || typeof value.delivered !== "boolean" ||
+      !Number.isInteger(value.attempts) || Number(value.attempts) < 0 ||
+      typeof value.next_retry_at !== "number" || !Number.isFinite(value.next_retry_at)) {
+      throw new Error("invalid notification delivery state");
+    }
+    previous = {
+      delivered: value.delivered, attempts: Number(value.attempts), next_retry_at: value.next_retry_at,
+      diagnostic: value.delivered ? "delivered" : "transport-unavailable",
+    };
+    if (previous.delivered || previous.attempts >= 3 || previous.next_retry_at > Date.now()) return;
+  }
   const reportReference = relative(runtimeRoot, reportPath).replaceAll("\\", "/");
-  const delivered = notifyCoordinator(
-    `${workerId} finished ${attempt.ticket_id} outcome=${report.result}. Report ready: ${reportReference}. Inspect it, then run _collect ${attempt.ticket_id}.`,
-    runtimeRoot,
-    workerId,
-    env,
-  );
+  // Persist before transport I/O so a failed subprocess cannot lose readiness.
+  const pending: NotificationDelivery = {
+    delivered: false, attempts: (previous?.attempts ?? 0) + 1,
+    next_retry_at: Date.now() + 1_000, diagnostic: "transport-unavailable",
+  };
+  writeJsonArtifact(pending, deliveryPath);
+  let delivered = false;
+  try {
+    delivered = send(
+      `${workerId} finished ${attempt.ticket_id} outcome=${report.result}. Report ready: ${reportReference}. Inspect it, then run _collect ${attempt.ticket_id}.`,
+      buildNotificationEnvironment(runtimeRoot, workerId, env),
+    );
+  } catch {
+    console.error("worker host notification failed: transport unavailable");
+  }
+  writeJsonArtifact({ ...pending, delivered,
+    diagnostic: delivered ? "delivered" : "transport-unavailable" }, deliveryPath);
   if (!delivered) {
     console.error(
       `worker host could not notify Coordinator for ${attempt.ticket_id}; report remains ready at ${reportReference}`,
     );
+  }
+}
+
+export function retryPendingNotifications(
+  runtimeRoot: string,
+  workerId: WorkerId,
+  env: NodeJS.ProcessEnv,
+  send?: (message: string, environment: NodeJS.ProcessEnv) => boolean,
+): void {
+  for (const deliveryPath of globSync(join(runtimeRoot, "worker-host", workerId, "*", "attempt-*", "notification.json"))) {
+    const reportPath = join(dirname(deliveryPath), "coordination-report.json");
+    try {
+      const report = validateReport(JSON.parse(readFileSync(reportPath, "utf8")) as unknown);
+      if (report.worker_id !== workerId) continue;
+      const state = loadState(runtimeRoot);
+      const attempt = state?.attempts[report.ticket_id];
+      if (!attempt || attempt.assigned_worker !== workerId ||
+        attemptDirectory(runtimeRoot, workerId, attempt) !== dirname(reportPath) ||
+        !["ASSIGNED", "RUNNING"].includes(attempt.phase)) continue;
+      notifyReportReady(attempt, report, reportPath, runtimeRoot, workerId, env, send);
+    } catch {
+      console.error("worker host notification recovery failed: invalid delivery artifact");
+    }
   }
 }
 
@@ -556,7 +623,7 @@ function persistReportAndNotify(
   runtimeRoot: string,
   env: NodeJS.ProcessEnv,
 ): void {
-  writeReportArtifact(report, reportPath);
+  writeJsonArtifact(report, reportPath);
   notifyReportReady(attempt, report, reportPath, runtimeRoot, workerId, env);
 }
 
@@ -607,27 +674,22 @@ export function finalizeAttemptReport(
       if (!existsSync(outputPath)) throw new Error("output-last-message file is missing");
       const parsed: unknown = JSON.parse(readFileSync(outputPath, "utf8"));
       report = reportFromWorkerResult(attempt, workerId, parseWorkerExecResult(parsed));
-    } catch (error: unknown) {
-      report = hostErrorReport(attempt, workerId, status, error instanceof Error ? error.message : String(error));
+    } catch {
+      report = hostErrorReport(attempt, workerId, status, "structured result validation failed");
     }
   } else {
     report = hostErrorReport(attempt, workerId, status, "codex exec returned a non-zero status");
   }
-  writeReportArtifact(report, reportPath);
+  writeJsonArtifact(report, reportPath);
   return report;
 }
 
-export async function executeTicketAttempt(
+async function executeTicketAttemptInternal(
   attempt: AttemptRecord,
   workerId: WorkerId,
   runtimeRoot = resolveRuntimeRoot(),
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
-  if (attempt.assigned_worker !== workerId) throw new Error(`${attempt.ticket_id} is not assigned to ${workerId}`);
-  if (!(["ASSIGNED", "RUNNING"] as const).includes(attempt.phase as "ASSIGNED" | "RUNNING")) {
-    throw new Error(`${attempt.ticket_id} cannot execute from ${attempt.phase}`);
-  }
-
   let childEnvironment: NodeJS.ProcessEnv;
   try {
     childEnvironment = buildWorkerChildEnvironment(attempt.environment_profile, workerId, runtimeRoot, env);
@@ -648,6 +710,9 @@ export async function executeTicketAttempt(
   const latestState = loadState(runtimeRoot);
   const latest = latestState?.attempts[attempt.ticket_id];
   if (!latest) throw new Error(`Ticket attempt disappeared from runtime state: ${attempt.ticket_id}`);
+  if (latest.assigned_worker !== workerId || latest.attempt !== attempt.attempt || latest.phase !== "RUNNING") {
+    throw new Error("runtime attempt identity changed");
+  }
   const definition = definitionForAttempt(latest, root);
 
   let executionWorktree: string;
@@ -763,13 +828,44 @@ export async function executeTicketAttempt(
   });
   if (result.error) {
     recordExecution("exec_error", true, invocation.model, invocation.reasoningEffort);
-    throw result.error;
+    throw new HostExecutionError("codex-spawn-failed");
   }
   const status = result.status ?? 1;
   const report = finalizeAttemptReport(latest, workerId, status, artifacts.outputPath, artifacts.reportPath);
   recordExecution(report.result, true, invocation.model, invocation.reasoningEffort);
   notifyReportReady(latest, report, artifacts.reportPath, runtimeRoot, workerId, env);
   return status;
+}
+
+export async function executeTicketAttempt(
+  attempt: AttemptRecord,
+  workerId: WorkerId,
+  runtimeRoot = resolveRuntimeRoot(),
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<number> {
+  if (attempt.assigned_worker !== workerId || !["ASSIGNED", "RUNNING"].includes(attempt.phase)) {
+    throw new Error("invalid Worker attempt identity or phase");
+  }
+  const artifacts = prepareAttemptArtifacts(runtimeRoot, workerId, attempt);
+  // A recovered Host must not execute an attempt whose result is already ready.
+  if (existsSync(artifacts.reportPath)) {
+    const report = validateReport(JSON.parse(readFileSync(artifacts.reportPath, "utf8")) as unknown);
+    if (report.ticket_id !== attempt.ticket_id || report.worker_id !== workerId) {
+      throw new Error("report identity does not match attempt");
+    }
+    notifyReportReady(attempt, report, artifacts.reportPath, runtimeRoot, workerId, env);
+    return report.result === "exec_error" ? 1 : 0;
+  }
+  try {
+    return await executeTicketAttemptInternal(attempt, workerId, runtimeRoot, env);
+  } catch (error: unknown) {
+    const diagnostic = error instanceof HostExecutionError ? error.diagnostic : "host-execution-failed";
+    const report = existsSync(artifacts.reportPath)
+      ? validateReport(JSON.parse(readFileSync(artifacts.reportPath, "utf8")) as unknown)
+      : hostErrorReport(attempt, workerId, 1, diagnostic, "worker host");
+    persistReportAndNotify(attempt, workerId, report, artifacts.reportPath, runtimeRoot, env);
+    return 1;
+  }
 }
 
 function pollDelayMs(env: NodeJS.ProcessEnv = process.env): number {
@@ -788,6 +884,7 @@ export async function main(): Promise<void> {
   const executedAttempts = new Set<string>();
   console.log(`${workerId} fixed host ready; formal Tickets run with ${WORKER_MODEL_POLICY} via codex exec`);
   while (true) {
+    retryPendingNotifications(runtimeRoot, workerId, process.env);
     const state = loadState(runtimeRoot);
     const worker = state?.workers[workerId];
     const ticketId = worker?.active_ticket;
@@ -803,10 +900,8 @@ export async function main(): Promise<void> {
         executedAttempts.add(key);
         try {
           await executeTicketAttempt(attempt, workerId, runtimeRoot);
-        } catch (error: unknown) {
-          const message = `${workerId} host failed ${attempt.ticket_id}: ${error instanceof Error ? error.message : String(error)}`;
-          console.error(message);
-          notifyCoordinator(message, runtimeRoot, workerId, process.env);
+        } catch {
+          console.error(`${workerId} host could not persist ${attempt.ticket_id} report; inspect runtime storage`);
         }
       }
     }

@@ -254,3 +254,67 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 ## 導入手順と操作の対応（2026-10-02）
 
 [AWOP-05-10-R10](tickets/AWOP-05-10-R10-tutorial-step-actions.md)はDONE。手順1のダウンロード、手順3の登録発行、手順4の接続確認を各番号のカード内へ配置した。対象Lint・型検査・導入Test 4件・Build・ローカルHTTP 200と実HTMLの操作配置を確認。Staging反映は未実施。
+
+## Runner導入手順の文言整理（2026-10-02）
+
+[AWOP-05-10-R11](tickets/AWOP-05-10-R11-runner-setup-essential-copy.md)はDONE。4つの操作を維持し、技術的な補足と末尾の重複説明を削除した。対応環境と登録期限を操作欄へ集約。型検査・対象Lint・既存Test 4件・実HTTP 200／HTML確認・diff check成功。2列の配置は維持。画面キャプチャ・Commit・PR・Staging反映は未実施。
+
+[AWOP-05-10-R12](tickets/AWOP-05-10-R12-beginner-runner-setup.md)はDONE。初めて使う人向けに4手順を縦1列へ変更し、インストール・入力欄・接続確認を具体的な日本語で案内する。R11の受入差分を保持してWorkerへ割当済み。
+
+[AWOP-05-10-R13](tickets/AWOP-05-10-R13-hide-distribution-internals.md)はDONE。DMGの内部Fileを通常のFinder表示で隠し、アプリでWebからの接続先取得を案内する。
+
+[AWOP-05-10-R14](tickets/AWOP-05-10-R14-copy-runner-connection-values.md)はDONE。冒頭の不要な説明を削除し、接続先と登録コードをWebから明示操作でコピーできるようにする。
+
+[AWOP-05-10-R15](tickets/AWOP-05-10-R15-regenerate-runner-018.md)はDONE。0.1.8の署名・Apple公証・DMG検証とローカル配信／checksum照合が成功。旧配布File 10件を削除し、新版DMGとsidecarだけを配布領域へ残した。Staging／本番配置・ユーザーの実Runner更新は未実施。
+
+[AWOP-05-10-R16](tickets/AWOP-05-10-R16-clear-connection-instructions.md)はDONE。接続説明を操作場所が分かる4つの短い小手順へ整理した。Workerとローカル統合後の型検査・対象Test 7件・HTTP表示・diff check成功。別作業の差分を保持し、Commit／PRは未実施。
+
+## ローカルHTTPSでのRunner登録（2026-10-03）
+
+[AWOP-05-10-R17](tickets/AWOP-05-10-R17-local-https-startup.md)はDONE。HTTPS設定・実起動・Health 200・局所17Testに加え、利用者によるOAuth設定変更後のGitHubログインと実登録コード発行201を確認した。画面のHTTPS接続先と0.1.9 Download Linkも確認済み。
+
+[AWOP-05-10-R18](tickets/AWOP-05-10-R18-runner-system-certificate-trust.md)はDONE。Native起動のsystem CA使用、実Macと固定Nodeの信頼、局所検証を確認し、通常Runnerへ増分を反映した。0.1.9配布物の生成・署名・公証は後続で扱う。
+
+[AWOP-05-10-R19](tickets/AWOP-05-10-R19-regenerate-runner-019.md)はDONE。0.1.9の署名・Apple公証・DMG検証・HTTPS実取得とchecksum一致を確認し、ローカル配布を切替えた。旧公開用0.1.8の2Fileを削除し、旧受入原本は保持した。
+
+[AWOP-05-10-R20](tickets/AWOP-05-10-R20-runner-native-paste.md)はDONE。署名・公証済み0.1.10へ更新し、実Appの両入力でCmd+VとSecure伏字、HTTPS配布のchecksum一致を確認した。
+
+[AWOP-05-10-R21](tickets/AWOP-05-10-R21-runner-setup-connection-result.md)はDONE。更新ボタン横に各Runnerの接続結果を表示し、別画面へ移動する案内を削除した。通常Webの型検査・局所10Testと実画面の状態表示を確認。最終文言と狭い画面の目視はブラウザ操作timeoutのため未実施。
+
+[AWOP-05-10-R22](tickets/AWOP-05-10-R22-runner-setup-global-connection.md)はDONE。Project bindingを判定から外し、オンラインRunnerを接続成功と表示する。局所10Test・型検査・Lint成功、通常Webへ増分反映済み。GUI再確認は未実施。
+
+[AWOP-05-10-R23](tickets/AWOP-05-10-R23-runner-finish-button.md)はDONE。連携完了後の終了ボタンと常駐継続を検証し、署名・公証済み0.1.11へローカル更新済み。
+
+[AWOP-05-10-R24](tickets/AWOP-05-10-R24-runner-uninstall-ui.md)はDONE。Runnerアプリに確認付きのアンインストールを追加し、署名・公証済み0.1.12へ更新。削除動作は使い捨て環境、確認・取消は実機で検証済み。
+
+[AWOP-05-10-R25](tickets/AWOP-05-10-R25-uninstall-applications-copy.md)はDONE。Applicationsのアプリも同じアンインストール操作で取り除く。
+
+[AWOP-05-10-R26](tickets/AWOP-05-10-R26-runner-registration-removal-api.md)はDONE。Server側の登録削除と認証失効。
+[AWOP-05-10-R27](tickets/AWOP-05-10-R27-runner-registration-removal-ui.md)はDONE。名前メニューのRunner登録削除。
+[AWOP-05-10-R28](tickets/AWOP-05-10-R28-runner-japanese-errors.md)はDONE。Runnerアプリの日本語エラー案内。
+
+[AWOP-05-10-R29](tickets/AWOP-05-10-R29-worker-host-error-notification.md)はDONE。Host開始失敗とCoordinator通知の復旧。
+
+## RunnerのローカルRepository設定入口（2026-10-03）
+
+[AWOP-05-10-R30](tickets/AWOP-05-10-R30-runner-repository-setup-api.md)はDONE。本人所有RunnerからのProject・Repository候補と実行許可API。
+
+[AWOP-05-10-R31](tickets/AWOP-05-10-R31-runner-repository-setup-entry.md)はDONE。RunnerアプリでProject・Repository・ローカルフォルダを選び、実行を明示的に許可する入口。R30固定ContractでMock先行し、実結合はR30受入後。
+
+[AWOP-05-10-R32](tickets/AWOP-05-10-R32-runner-repository-setup-release.md)はDONE。Repository設定入口を含むRunner 0.1.15のローカル配布。
+
+[AWOP-05-10-R33](tickets/AWOP-05-10-R33-runner-start-transition.md)はDONE。Runner終了処理中の再起動と起動ボタンの早期再有効化を防ぐ。
+
+[AWOP-05-10-R34](tickets/AWOP-05-10-R34-runner-start-transition-release.md)はDONE。起動操作の修正を含むRunner 0.1.16のローカル配布。
+
+## 初回実行許可と手動一時停止（2026-10-03）
+
+[AWOP-05-10-R35](tickets/AWOP-05-10-R35-runner-receipt-intent-api.md)はDONE。受領意思と設定完了の永続化、Ownerの停止／再開とDeviceの接続照合API。attempt-07 completed回収、実差分・四AC・型検査・局所Unit・実DB必須九件の成功を確認して受入。通常Checkout統合とRunner／Web実結合・新版配布は後続Gate。
+
+[AWOP-05-10-R36](tickets/AWOP-05-10-R36-runner-automatic-readiness.md)はDONE。初回実行許可の保存後、実Production LoopとHTTPS APIで自動利用可能化を確認。手動停止の維持・再試行・安全Gate拒否を含む四ACを受入済み。
+
+[AWOP-05-10-R37](tickets/AWOP-05-10-R37-runner-pause-resume-ui.md)はDONE。名前メニューのRunner一覧から一時停止／再開。attempt-04のfocus保持修正を回収し、実API結合とNative Enter／Space・更新・削除確認のfocusを確認して受入。
+
+[AWOP-05-10-R38](tickets/AWOP-05-10-R38-runner-automatic-readiness-release.md)はDONE。実結合・Native操作と0.1.17生成を確認し、Apple署名・公証・staple・Gatekeeper・DMG検証・HTTPS checksum一致を終えて受入。通常Checkoutとローカル配布metadataを更新済み。開発DBのmake db-migrate、make dev再起動、利用者の新版導入は未実施。
+
+[AWOP-05-10-R39](tickets/AWOP-05-10-R39-readiness-migration-regression.md)はDONE。非引用SQLも解析する最小修正でforward Migrationと現Schemaの厳密比較を維持し、必須二件・型検査・Lintを確認して受入。

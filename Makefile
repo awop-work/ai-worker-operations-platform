@@ -6,11 +6,12 @@ POSTGRES_COMPOSE := docker compose --env-file .env.postgres.local -f docker-comp
 POSTGRES_ENV_OVERRIDES := AWOP_POSTGRES_USER AWOP_POSTGRES_PASSWORD AWOP_POSTGRES_CONTAINER_NAME AWOP_POSTGRES_HOST_PORT AWOP_POSTGRES_VOLUME_NAME
 CONTROL_PLANE_ENV_OVERRIDES := DATABASE_URL TEST_DATABASE_URL APP_BASE_URL AWOP_AUTH_HMAC_ENVIRONMENT CREDENTIALS_DIRECTORY AWOP_DATABASE_URL_CREDENTIAL AWOP_APPLICATION_SESSION_HMAC_CREDENTIAL AWOP_OAUTH_STATE_HMAC_CREDENTIAL AWOP_RUNNER_DEVICE_HMAC_CREDENTIAL AWOP_CONFIRMATION_CODE_HMAC_CREDENTIAL AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL
 
-.PHONY: help setup local-config oauth-config local-test db-config db-up db-migrate db-test verify dev dev-control-plane dev-web agents agents-status agents-stop
+.PHONY: help setup local-config local-https oauth-config local-test db-config db-up db-migrate db-test verify dev dev-control-plane dev-web agents agents-status agents-stop
 
 help:
 	@printf '%s\n' \
 	  'make setup       Install all Repository dependencies and prepare local config' \
+	  'make local-https Configure local HTTPS using an existing certificate and key' \
 	  'make oauth-config Save a local GitHub OAuth App credential pair' \
 	  'make db-config   Validate the local PostgreSQL Compose settings' \
 	  'make db-up       Create the dedicated local PostgreSQL resources (after the setup gate)' \
@@ -34,6 +35,9 @@ setup:
 
 local-config:
 	npm run local:configure
+
+local-https:
+	npm run local:https
 
 oauth-config:
 	@cd $(CONTROL_PLANE_REPO) && zsh -e -c '\
@@ -107,7 +111,7 @@ dev-control-plane:
 	cd $(CONTROL_PLANE_REPO) && unset $(CONTROL_PLANE_ENV_OVERRIDES) && npm run dev -- --webpack --hostname 127.0.0.1
 
 dev-web:
-	cd $(WEB_REPO) && npm run dev -- --webpack --hostname 127.0.0.1
+	npm run local:web
 
 agents:
 	npm run agents -- start
