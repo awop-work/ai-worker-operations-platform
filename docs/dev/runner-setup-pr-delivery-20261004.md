@@ -1,6 +1,6 @@
 # Runner設定GroupのPR引渡し（2026-10-04）
 
-導入手順、Native設定・削除、Repository許可、受領意思の永続化と初回自動利用可能化に加え、通常Checkoutに残っていたAI設定・CUI操作・Repository解除・その他の画面変更を各所有RepositoryのGroup Branchへ集約した。正式Ticket R45〜R50で入力保全、統合、契約レビューを管理する。Protocol変更はない。
+導入手順、Native設定・削除、Repository許可、受領意思の永続化と初回自動利用可能化に加え、通常Checkoutに残っていたAI設定・CUI操作・Repository解除・その他の画面変更を各所有RepositoryのGroup Branchへ集約した。正式Ticket R45〜R51で入力保全、統合、契約レビューを管理する。Protocol変更はない。
 
 | Repository | Base | Head | PR |
 | --- | --- | --- | --- |
@@ -11,7 +11,7 @@
 
 Web／Control Planeは既存変更がdevelopへ統合されており、mainとの比較では無関係な多数の変更が混ざる。そのため正式TicketのIntegration targetをdevelopへ訂正し、今回のRunner差分だけでPRを作成した。MainへのMergeはしていない。
 
-R45〜R50の差分分類は[最終監査](pr-local-delta-audit-20261004.md)を参照。保存入力184 Pathと保存後の追補を照合し、生成next-envのみ除外する。生成配布物、署名素材、環境実値、Raw Log、Runtime、私的入力SnapshotはGitへ追加しない。通常Checkoutの未Commit変更は保全する。
+R45〜R51の差分分類は[最終監査](pr-local-delta-audit-20261004.md)を参照。保存入力184 Pathと保存後の追補を照合し、生成next-envのみ除外する。生成配布物、署名素材、環境実値、Raw Log、Runtime、私的入力SnapshotはGitへ追加しない。通常Checkoutの未Commit変更は保全する。
 
 検証は、仕様check:agentsの15件とlocal:testの17件、WebのLint・型検査・Test・Next Build、Runner Unit 570件成功を確認した。Runnerの署名済み使い捨てApp検証1件は実行条件によるskip。Native Buildと署名・公証・配布検証はR38の独立Evidenceで確認済み。Webの対象interaction46件、NativeブラウザーのEnter／Space・focus・Escape、実HTTPS API adapterとの結合も成功済み。
 
@@ -37,4 +37,6 @@ R42〜R44を受入。アンインストール確認後に常駐を停止し、De
 
 検証はControl Plane Unit15件、専用実DBの新6件と既存Web削除5件の計11件、Runner対象48件とNative Build、実Runner／Route／DBの結合4件が成功。Runnerの署名済みTrash fixture一件は実行条件によるskipであり、新版の署名・公証・配布と利用者App更新は未実施。これまで保持する0.1.17配布Artifactには本変更が含まれない。結合harnessはTypeScriptの型検査対象へ含め、Guardを備えたFixture限定で実行し、証跡はGit対象外へ保存する。最終Headの全体回帰は各PR CIで確認する。
 
-最終反映Commit: Runner `4042969`（Source 0.1.23）、Control Plane `ca0cd8ec`、Web `eaff642`。R50で既存navigation Testを読込中／読込完了後へ整合し、通常checkの52件とBuildが成功。R45〜R50は受入済み。最新HeadのCI結果は各PRを正本とする。
+最終反映Commit: Runner `13052ed`（Source 0.1.23）、Control Plane `ca0cd8ec`、Web `eaff642`。R50で既存navigation Testを読込中／読込完了後へ整合し、通常checkの52件とBuildが成功。R45〜R51は受入済み。最新HeadのCI結果は各PRを正本とする。
+
+R51で階層下の既存Snapshot Testを使い捨てGit Fixtureへ分離。指定7件はGit Checkout外からも成功し、helper安全条件は保持。Web `eaff642`とControl Plane `ca0cd8ec`（通常check・Critical database gates）は最新CI成功。仕様 `b88bb361`のCIも成功。Runner `13052ed`と本追補文書の最新CIは再実行中で、成功とは扱わない。

@@ -342,4 +342,6 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 
 - [AWOP-05-10-R49](tickets/AWOP-05-10-R49-runner-help-final-delta.md)：DONE。Runner CLI最終差分の統合。
 
-- [AWOP-05-10-R50](tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。Runner CLI最終差分の統合。
+- [AWOP-05-10-R50](tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。読込後のProject構成ナビゲーションをCIで検証。
+
+- [AWOP-05-10-R51](tickets/AWOP-05-10-R51-runner-snapshot-fixture-ci.md)：DONE。Snapshot Testを使い捨てGit Fixtureへ分離。
