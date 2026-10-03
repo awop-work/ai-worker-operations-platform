@@ -318,3 +318,26 @@ test("does not create credentials unless the Control Plane ignores opt", () => {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 });
+
+test("validates and preserves HTTPS loopback origins without reverting local-config to HTTP", () => {
+  const { root, workspaceRoot } = createWorkspace();
+  try {
+    configureLocalEnvironment(root);
+    const controlPlanePath = resolve(root, "../awop-control-plane/.env.local");
+    const webPath = resolve(root, "../awop-web/.env.local");
+    const original = readFileSync(controlPlanePath, "utf8");
+    for (const origin of ["https://127.0.0.1:3000", "https://localhost:3000", "https://[::1]:3000"]) {
+      const contents = original.replace(/^APP_BASE_URL=.*$/mu, `APP_BASE_URL=${origin}`);
+      writeFileSync(controlPlanePath, contents);
+      writeFileSync(webPath, `APP_BASE_URL=${origin}\n`);
+      assert.equal(configureLocalEnvironment(root), "validated");
+      assert.equal(readFileSync(controlPlanePath, "utf8"), contents);
+      assert.equal(readFileSync(webPath, "utf8"), `APP_BASE_URL=${origin}\n`);
+    }
+    for (const origin of ["https://example.com:3000", "https://127.0.0.1:3001", "https://user@127.0.0.1:3000"]) {
+      writeFileSync(controlPlanePath, original.replace(/^APP_BASE_URL=.*$/mu, `APP_BASE_URL=${origin}`));
+      writeFileSync(webPath, `APP_BASE_URL=${origin}\n`);
+      assert.throws(() => configureLocalEnvironment(root), /APP_BASE_URL must use local HTTP or HTTPS port 3000/u);
+    }
+  } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+});
