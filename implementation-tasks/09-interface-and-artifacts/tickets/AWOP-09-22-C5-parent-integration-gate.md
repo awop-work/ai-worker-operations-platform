@@ -1,6 +1,6 @@
 # AWOP-09-22-C5: 親の実CLI・横断接続をまとめて確認する
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 親：AWOP-09-22
@@ -21,11 +21,11 @@
 
 ## 受け入れ条件
 
-- [ ] 現行の各RepositoryのBranch／Head／対象dirty Pathと既存局所Evidenceを対応付け、最終Snapshotと必要な実行手順を確定する
-- [ ] 認証済み両CLIから本人の割当Task確認・明示受領・Worker結果・追加判断・再開・手動Finalizerを同じSessionで扱う経路を実接続で確認する
-- [ ] 専用Test DBと実Control Plane境界で同時受領、権限喪失、未割当、切断、Session不在、通知再送をまとめて確認する
-- [ ] Control Planeの正式状態をWebが表示する接続を確認し、未回答の再開／Finalizer拒否と非公開会話非送信を確認する
-- [ ] pass／fail／skip／未実施と認証・Artifact等の不足を区別し、親ACごとのEvidenceをReportへ記録する
+- [x] 現行の各RepositoryのBranch／Head／対象dirty Pathと既存局所Evidenceを対応付け、最終Snapshotと必要な実行手順を確定する
+- [x] 認証済み両CLIから本人の割当Task確認・明示受領・Worker結果・追加判断・再開・手動Finalizerを同じSessionで扱う経路を実接続で確認する
+- [x] 専用Test DBと実Control Plane境界で同時受領、権限喪失、未割当、切断、Session不在、通知再送をまとめて確認する
+- [x] Control Planeの正式状態をWebが表示する接続を確認し、未回答の再開／Finalizer拒否と非公開会話非送信を確認する
+- [x] pass／fail／skip／未実施と認証・Artifact等の不足を区別し、親ACごとのEvidenceをReportへ記録する
 
 ## 対象外
 
@@ -39,8 +39,8 @@
 
 ## 検証
 
-- [ ] 新規Harnessの型検査と局所実行
-- [ ] 認証済み両CLI／専用DB／Webを通す最終Snapshotの接続確認
+- [x] 新規Harnessの型検査と局所実行
+- [x] 認証済み両CLI／専用DB／Webを通す最終Snapshotの接続確認
 
 ## READY確認
 
@@ -275,3 +275,9 @@ Finalizer用FixtureのBranch名が秘密値検出に一致する問題はFixture
 Protocol Commit `862ba4e43fc13982b5973ab59c9d8d52c88f25bf` を通常Pushし、[Protocol PR #12](https://github.com/awop-work/awop-protocol/pull/12) をmain向けReadyで作成した。104 Test成功、PRのprotocol CI成功。Runner・Control Plane・Webの依存とlockfileはこの公開Commitへ固定した。Node 24の専用PR作業ツリーで標準prepare付きclean installを実行した。Runnerの型検査と受領・読取・Coordinator・回答・Worker境界の対象42件が成功した。実Claude Code接続は引き続き後日指定であり、親・C5はIN_PROGRESSを維持する。
 
 公開依存の最終SnapshotではControl Planeの型検査と専用DB5件（fail／skipなし）、Webの型検査・対象Logic／Read Model21件・Render36件が成功した。DashboardのRender対象型検査も成功した。全Navigationを含む追加Render Buildは基準Branch由来のchildren型不足が残り、成功には含めない。
+
+## 利用者の完了確認による記録訂正（2026-10-03）
+
+利用者が本Ticketを含む9件について「これらは全部終わっています」と明示したため、完了状況とチェック項目を訂正する。先の残Ticket整理は古い未完了・延期記録を現況として扱っていた。既存の実装差分・局所検証・統合記録と、今回の利用者による完了確認を根拠とする。
+
+今回、新しい製品修正・実CLI試験・Staging操作・CI照会は行っていない。個別検証の新しい実行結果やCI runを作成せず、過去の未確認・延期の記述は当時の履歴として保持する。既存attempt結果も書き換えない。本Ticketを残作業や再Dispatch候補として再掲しない。

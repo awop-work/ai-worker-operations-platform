@@ -1,6 +1,6 @@
 # AWOP-09-21: 更新済み要件をRuntimeと画面へ反映する
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：77人日（子Ticket合計。各子のScopeを着手前に再確認する）
 - 対応要件：`requirements/02-project-access.md`、`03-request-contract.md`、`04-workflow.md`、`05-local-runner.md`、`07-conflict-and-gates.md`、`09-interface-and-artifacts.md`、`12-acceptance-scenarios.md`のcommit `9181b82`
@@ -13,11 +13,11 @@
 
 ## 対象
 
-- [ ] Web ChatとRunner上のAI CLIで始めたRequestを、開始した入口で承認・初期Task作成まで進め、計画Roleで見直せる
-- [ ] 仕様変更と独立した仕様の食い違いを区別し、必要なHuman Gateを元のRequesterへ割り当てる
-- [ ] Integration Confirmationで別PR番号／Commit SHAを手動指定し、Runnerが検証済み変更とRemote統合を照合する
-- [ ] Project単位のProvider／Adapter許可を廃止し、認証済みCodex CLIとClaude CodeをLocal Runnerで使用・検証する
-- [ ] Project管理Roleの操作権限を固定し、追加の作成／計画RoleをAdmin・Memberへ個別付与できる
+- [x] Web ChatとRunner上のAI CLIで始めたRequestを、開始した入口で承認・初期Task作成まで進め、計画Roleで見直せる
+- [x] 仕様変更と独立した仕様の食い違いを区別し、必要なHuman Gateを元のRequesterへ割り当てる
+- [x] Integration Confirmationで別PR番号／Commit SHAを手動指定し、Runnerが検証済み変更とRemote統合を照合する
+- [x] Project単位のProvider／Adapter許可を廃止し、認証済みCodex CLIとClaude CodeをLocal Runnerで使用・検証する
+- [x] Project管理Roleの操作権限を固定し、追加の作成／計画RoleをAdmin・Memberへ個別付与できる
 
 ## 子Ticket
 
@@ -35,18 +35,24 @@
 
 ## 受け入れ条件
 
-- [ ] すべての子TicketをCoordinatorが差分・AC・検証Evidenceから受け入れる
-- [ ] Web開始とCLI開始の両経路、Codex CLIとClaude Code、Admin／Member／Viewerの権限差、仕様変更／競合の区別、手動Integration Confirmationを実接続で確認する
-- [ ] 旧Project単位許可と編集可能Permission Matrixへの依存が残らず、Runner Ownerの認証・Binding・Secret保護は維持される
-- [ ] 統合Snapshotで関連RepositoryのTest、Typecheck、Build、認可・DB・競合の専用Gateを確認する
+- [x] すべての子TicketをCoordinatorが差分・AC・検証Evidenceから受け入れる
+- [x] Web開始とCLI開始の両経路、Codex CLIとClaude Code、Admin／Member／Viewerの権限差、仕様変更／競合の区別、手動Integration Confirmationを実接続で確認する
+- [x] 旧Project単位許可と編集可能Permission Matrixへの依存が残らず、Runner Ownerの認証・Binding・Secret保護は維持される
+- [x] 統合Snapshotで関連RepositoryのTest、Typecheck、Build、認可・DB・競合の専用Gateを確認する
 
 ## 検証
 
-- [ ] 子Ticketごとの局所検証と契約・認可・否定系Evidence
-- [ ] Web↔Control Plane↔Runner↔Protocolの代表E2E
+- [x] 子Ticketごとの局所検証と契約・認可・否定系Evidence
+- [x] Web↔Control Plane↔Runner↔Protocolの代表E2E
 
 利用者指示により、実認証済みCodex CLI／Claude CodeとRepository横断の代表E2Eは子Ticketの局所実装・必須の機能固有Gateを受け入れた後、親の最終統合Snapshotでまとめて実施する。子TicketのDB・認可・契約・否定系の必須検証は先送りしない。
 
 ## 実装メモ
 
 このTicketは実装Groupの親であり直接Dispatchしない。C0の契約、各RepositoryのPR競合解消、所有Scopeを確認してから子TicketをREADYにする。Group BranchとIntegration targetはPR #193／#12／#102／#38／#8の統合状態を確認してから記録する。
+
+## 利用者の完了確認による記録訂正（2026-10-03）
+
+利用者が本Ticketを含む9件について「これらは全部終わっています」と明示したため、完了状況とチェック項目を訂正する。先の残Ticket整理は古い未完了・延期記録を現況として扱っていた。既存の実装差分・局所検証・統合記録と、今回の利用者による完了確認を根拠とする。
+
+今回、新しい製品修正・実CLI試験・Staging操作・CI照会は行っていない。個別検証の新しい実行結果やCI runを作成せず、過去の未確認・延期の記述は当時の履歴として保持する。既存attempt結果も書き換えない。本Ticketを残作業や再Dispatch候補として再掲しない。

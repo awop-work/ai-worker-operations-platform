@@ -8,18 +8,18 @@
 
 実行環境、Project所有者、Project名、実施者、実施日時、Cleanup担当を先に記録し、試験専用として承認された環境であることを確認します。
 
-ローカルDemoのProject作成にはControl Plane PR #119の `npm run demo:project:create` を使います。この運用者用コマンドはloopbackの `awop_demo` または `awop_test` だけに接続し、既存UserをOwnerとするDEMO Projectを作成します。通常のWeb Project作成はSTANDARDであり、Demo再生成には使いません。
+ローカルの隔離DBでDEMO Projectを作る場合は、採用Control Planeの `npm run demo:project:create` を使います。これは `awop_demo` または `awop_test` のloopback接続だけを受け付け、既存UserをOwnerとする新しいDEMO Project、Admin Membership、Map Version 0、自動Commit／Push／Draft PR設定ONを作ります。既存ProjectのResetやStaging DBへの接続には使えません。コマンドの存在だけで選定Release Candidateへの収録を判断せず、Candidateの実体と専用DB条件を別に確認します。
 
 Project作成とRepository登録は別の操作です。Web PR #19とControl Plane PR #117は`develop`へMerge済みで、Project設定のRepository URLと基準Branchを登録するUI/APIが追加されました。対象のStaging Releaseに反映されたか、登録後にRunnerから利用できるRepository Bindingが成立するかは別途確認します。
 
-このローカル作成コマンドが含まれるControl Planeと、同じ専用DBを使う製品環境を準備します。Stagingで通常Projectを作成し、手動で自動化設定をONにする操作はDEMO作成時の契約を満たすEvidenceに算入しません。Repository登録とRunnerからの利用も確認してから製品Demoの初期化を判定します。
+製品環境では、Candidateが提供するProject作成UI/APIとProject Settingsを使います。通常ProjectをDemo Projectと同等とみなしたり、自動化設定の手動変更でDemo作成契約を満たしたと扱ったりしません。作成経路でDemo種別と三つの自動化設定ONを確認できなければ停止し、隔離ローカルDB用CommandでStaging Dataを代用しません。Repository登録とProjectに接続されたRunner Bindingも確認してから初期解析を判定します。
 
 ## 再生成前の確認
 
 1. Release Candidate、Build、固定Source Commitを記録します。Run間でいずれかが変わった場合は、三回連続Demoの計測を1回目からやり直します。
-2. 専用Projectを毎回 `demo:project:create` で新規作成します。以前のProjectを再利用したり、DBを直接消去したりしません。対象環境にこのコマンドと専用DBがない場合は停止します。
+2. ローカル隔離DBでは `demo:project:create` で毎回新しいProjectを作ります。製品環境では候補に含まれる承認済みのDemo Project作成導線を使います。どちらも以前のProjectを再利用せず、DBを直接消去しません。専用DBまたは適切な製品作成導線が確認できなければ停止します。
 3. 新規Projectを作れない場合は停止します。既存ProjectのTaskやMapを消して再利用する手順はありません。
-4. 運用者とCleanup担当者を記録します。GitHub Remoteの変更や削除には、Repositoryと対象Branch／PRを列挙した個別の許可を先に得ます。
+4. 運用者とCleanup担当者を記録します。GitHub Remoteの変更や削除には、Repositoryと対象Branch／PRを列挙した個別の許可を先に得ます。Project削除はAWOP内Dataと保存Fileを復元不能に削除する操作であり、Project SettingsからAdminが実行します。対象Project、影響、保持Evidence、未完了Task／Git操作がないことを確認してから、運用者の明示承認を得ます。
 
 ## ProjectとMember
 
@@ -63,7 +63,9 @@ Project単位で新規作成するため、以前のProjectのTaskとMapは新�
 
 Remote Branch、Draft PR、Artifactの自動Cleanup API／画面は確認できませんでした。GitHub上では、Run記録から今回作成したと特定でき、個別許可の対象に含まれるBranchとDraft PRだけをCleanup対象にします。所有者を確認できないResourceは削除せず、運用者へ引き継ぎます。
 
-Project自体とProject内Artifactの削除・保持期限設定も既存画面から確認できませんでした。試験終了後もProjectは残るため、Project ID、残存Resource、保管責任者をCleanup記録に残します。
+[AWOP-09-24](../../implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-24-project-member-removal.md)でProject SettingsにAdmin向け削除導線が追加されました。Project名を取得して一致入力する二段階確認を行い、ServerはAdmin権限、最新Project状態、実行中Task／Claim／Lease／Change Reservation／未完了Git操作を再確認します。条件不一致なら削除しません。削除はAWOP内Project DataとAWOP保存Fileを復元不能に消しますが、GitHub Repository／Branch／PRと利用者のLocal Worktreeは削除しません。これはRun後のGitHub Cleanupの代替ではありません。
+
+Control PlaneにはArtifact retention／body cleanup Lifecycleがありますが、Source確認では運用者がProjectごとのArtifactを確認・保持期限変更・削除するWeb導線を特定できませんでした。Project削除で保持先の保存Fileも対象になりますが、Remote Branch／PRの削除やArtifact専用Cleanupの実行済みとは扱いません。Candidateに具体的なArtifact確認・Cleanup入口がない場合は、Artifact ID、保持先、Cleanup担当を記録して対象を削除せず引き継ぎます。
 
 Project作成、Member設定、Repository Binding、Map初期解析、必要なRemote Cleanupのいずれかが未完了ならRunを `PASS` にしません。未実行は `NOT_RUN`、途中で判定できない場合は `ERROR` とし、[AWOP-11-04](../../implementation-tasks/11-release-plan/tickets/AWOP-11-04-new-user-rehearsal.md)の実施記録とTest Case Registryの結果に反映します。
 
@@ -76,9 +78,10 @@ Project作成、Member設定、Repository Binding、Map初期解析、必要なR
 - 固定Sourceを参照できるRemote RepositoryとRepository Bindingの製品導線
 - Projectに接続済みで初期解析に対応する `AVAILABLE` Runner
 - 作成したBranch／Draft PRのCleanup対象を特定できるRun記録と、その操作に対する明示許可
-- ProjectとArtifactの保持先、保持責任者、試験後の削除方針
+- Admin権限とProject Settings削除導線、Projectの不可逆削除承認、保留中操作がないことの確認
+- Artifact確認・Cleanup導線または、Artifactを削除せず保持する責任者と方針
 
-Project作成UIとRepository登録UI/APIは `develop` にあります。対象Release Candidateへの反映と、Runnerが登録済みRepositoryを使えることを確認してください。接続先、認証方式、Runner登録手順、Project／Artifactの削除方法は、この手順で推測していません。運用者は、それぞれの製品導線とCleanup方針が決まるまでEnd-to-End Demoの受入を保留します。
+Project作成UIとRepository登録UI/APIは採用Web／Control Plane Sourceにあります。対象Release Candidateへの反映と、Runnerが登録済みRepositoryを使えることを確認してください。接続先、認証方式、Runner登録手順、Artifactの運用者向けCleanup導線は推測しません。運用者はそれぞれの製品導線とCleanup方針を確認し、Project削除は対象・影響を確認して明示承認を得るまで実行せず、End-to-End Demoの受入を保留します。
 
 ## C1受入検証とCI回帰検証
 
