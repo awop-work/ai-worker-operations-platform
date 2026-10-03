@@ -289,3 +289,5 @@ Coordinator最終照合: R49の4 Runner Path、R50のnavigation Test、R45〜R47
 Coordinator訂正: Control Planeの安全統合への分類変更はrunner-availability SourceとUnit／Integration Testの3 Path。R50対象は固定Web Worktreeのtests/project-navigation-label.test.tsで、通常Checkoutの追加変更ではない。
 
 R51追補: CIで収集される既存tests/integration/parent-cli-task-gate/parent-cli-task-gate.test.tsを使い捨てGit Fixtureへ分離。Snapshot helperは変更せず、Git Checkout外からの7件も成功。Runner manifest外2 PathとWeb CI追補1 Path、Runner CI追補1 Pathを合わせて対象188 unique Path。
+
+R52/R53追補: tests/integration/parent-cli-task-gate/parent-cli-runner-http.test.tsから外部ビルド依存の一件をtests/acceptance/shared-control-plane-loader.test.tsへ移動。通常5件skip0と入力不足failを確認し、最終Control Plane Buildを指定した実module検証もpass1／fail0／skip0。Claim RouteのTest Build includeを追加。2 Pathを加え190 unique Path。通常CIのzero-skip条件は維持し、新HeadのCIは再実行中。
