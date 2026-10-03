@@ -1,6 +1,6 @@
 # AWOP-09-24: Project削除と管理者による参加者削除
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 見積もり：10人日（子Ticket合計）
 
 - 優先度：P1
@@ -52,3 +52,9 @@ Wave構造確認ではBrowser API契約とServer認可、DB・Artifactの所有�
 ## CI失敗と再開
 
 利用者指摘により完了報告を訂正。公開PRは作成済みだがControl Plane #121のCritical database gatesとWeb #25のcheckが失敗。C6／C7で元PR HeadへCI原因修正し、最終CI成功までIN_PROGRESSを維持する。Protocol #11は成功、仕様 #231はチェック未登録。PR作成済みとCI受入完了を区別する。
+
+## 完了記録の復元（2026-10-03）
+
+仕様Commit `8bdf7b1ebf35e899513c553c1d7913aa5955b206`に親・C6・C7のDONEと最終CI成功を確認した記録が残っていたが、mainへ未反映だった。C6／C7の既存受入記録を復元し、親の全機能AC・専用DB8/8・Web39件・型検査・Buildの受入記録と照合した。最終Control Plane Head `b908d2c` のrun `36768493069`は通常check・Critical database gatesともSUCCESS、Web Head `1daa347`のrun `36768500947`、Protocol Head `361d659`のrun `36768485161`もSUCCESS。定期Database matrixはPRの実行対象外、仕様PR #231はチェック未登録。
+
+統合済みRuntimeの実差分にもCI修正が含まれることを確認した。今回は受入記録の復元であり、製品修正・外部CI照会・再検証・Push／Mergeは行っていない。

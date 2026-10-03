@@ -1,5 +1,18 @@
 # 10 デプロイと非機能要件
 
+## 2026-10-02 Runtime潜在バグ調査
+
+[AWOP-10-34](./tickets/AWOP-10-34-runtime-bug-audit.md)は利用者依頼による4 Runtimeのread-only調査。状態はDONE。一般バグとセキュリティ重点調査の6子Reportを受入し、[総合結果](../../docs/audits/2026-10-02/README.md)へ優先度・Evidence・未検証領域を記録した。Branchは`coordination/awop-10-32-runtime-audit-20261002`。製品コード修正・外部接続は含まない。
+
+| 子Ticket | 対象 | 状態 | 担当 |
+| --- | --- | --- | --- |
+| [AWOP-10-34-C1](./tickets/AWOP-10-34-C1-control-plane-runtime-bug-audit.md) | Control Plane | DONE | worker-1 |
+| [AWOP-10-34-C2](./tickets/AWOP-10-34-C2-web-runtime-bug-audit.md) | Web | DONE | worker-2 |
+| [AWOP-10-34-C3](./tickets/AWOP-10-34-C3-runner-protocol-runtime-bug-audit.md) | Runner・Protocol | DONE | worker-3 |
+| [AWOP-10-34-C4](./tickets/AWOP-10-34-C4-control-plane-security-audit.md) | Control Plane Security | DONE | worker-1 |
+| [AWOP-10-34-C5](./tickets/AWOP-10-34-C5-web-security-audit.md) | Web Security | DONE | worker-2 |
+| [AWOP-10-34-C6](./tickets/AWOP-10-34-C6-runner-protocol-security-audit.md) | Runner・Protocol Security | DONE | worker-2（初回worker-3） |
+
 - 対応要件：[10 デプロイ構成と非機能要件](../../requirements/10-deployment-and-quality.md)
 - 実装計画：[IP-10](../../implementation-plan.md)
 - 標準工数：75人日
@@ -8,7 +21,7 @@
 
 ## チケット
 
-[AWOP-10-33](./tickets/AWOP-10-33-runner-initial-install-rollback.md) はRunner #45の追加レビューで検出した初回CLI導入の起動失敗rollback修正。状態は `IN_PROGRESS`。
+[AWOP-10-33](./tickets/AWOP-10-33-runner-initial-install-rollback.md) はRunner #45の追加レビューで検出した初回CLI導入の起動失敗rollback修正。2026-10-03の利用者完了確認により、状態は `DONE`。旧CI未確認の記述は過去時点の履歴として保持する。
 
 [AWOP-10-32](./tickets/AWOP-10-32-pr-review-corrections.md) は配布・Session変更のPRレビュー修正と統合検証。状態は `DONE`。
 
@@ -34,6 +47,8 @@
 | **合計** |  | **75** |  |
 
 ## 着手状況（2026-09-15）
+
+2026-10-03：AWOP-10-09とC0はIN_PROGRESS。非DB Security／旧世代拒否57件に加え、Fixture Cleanup修正後の既存Integration15件はpass、fail／skip 0。専用隔離DBの69 Migration適用・checksum一致とCleanupを確認した。実復旧・RPO／RTOは未確認で、実Backup／復元は10月9日後の延期を維持する。C1の実再現と親の全体受入は残る。
 
 | Ticket | 状態 | Group Branch | Worker |
 | --- | --- | --- | --- |
