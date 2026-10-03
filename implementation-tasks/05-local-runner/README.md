@@ -320,3 +320,7 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 [AWOP-05-10-R38](tickets/AWOP-05-10-R38-runner-automatic-readiness-release.md)はDONE。実結合・Native操作と0.1.17生成を確認し、Apple署名・公証・staple・Gatekeeper・DMG検証・HTTPS checksum一致を終えて受入。通常Checkoutとローカル配布metadataを更新済み。開発DBのmake db-migrate、make dev再起動、利用者の新版導入は未実施。
 
 [AWOP-05-10-R39](tickets/AWOP-05-10-R39-readiness-migration-regression.md)はDONE。非引用SQLも解析する最小修正でforward Migrationと現Schemaの厳密比較を維持し、必須二件・型検査・Lintを確認して受入。
+
+[AWOP-05-10-R40](tickets/AWOP-05-10-R40-repository-setup-error-quality.md)はIN_PROGRESS。PR #131のRepository設定Error classを既存方式へ置き換え、挙動を保った品質Gate修正を行う。
+
+[AWOP-05-10-R41](tickets/AWOP-05-10-R41-agent-ci-build-entrypoint.md)はDONE。仕様PR #242のAgent Tooling CIを現Build出力に合わせ、bootstrap検証を保持する。

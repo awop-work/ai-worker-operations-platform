@@ -4,7 +4,7 @@
 
 | Repository | Base | Head | PR |
 | --- | --- | --- | --- |
-| 仕様・Tooling | main | coordination/runner-setup-copy-20261002 | 本変更のPR |
+| 仕様・Tooling | main | coordination/runner-setup-copy-20261002 | [#242](https://github.com/awop-work/ai-worker-operations-platform/pull/242) |
 | Control Plane | develop | coordination/runner-setup-copy-20261002 | [#131](https://github.com/awop-work/awop-control-plane/pull/131) |
 | Web | develop | coordination/runner-setup-copy-20261002 | [#36](https://github.com/awop-work/awop-web/pull/36) |
 | Runner | main | coordination/runner-setup-copy-20261002 | [#48](https://github.com/awop-work/awop-runner/pull/48) |
@@ -18,3 +18,5 @@ Runnerはcc0f190、Webは973cdd5、Control Planeはaff8c68。通常Checkoutの�
 Control Planeの最終checkは準備・Architecture・file size・Lint・型検査・一般回帰1590件を通過し、Migration projectionの非引用識別子だけで1件失敗した。R39で対象Testの二つのregexを修正し、必須比較2件・型検査・Lintを確認した。後続Next Buildも成功。一般回帰のDB関連skip199件は成功とは扱わず、R35必須実DB9件とR26／R30の対応DB Gateは別Evidenceで確認済み。PR CIのCritical database gatesにも対象を含めた。PR最終HeadのCI結果はGitHub側を正本にする。
 
 Runner 0.1.17の署名済みDMGと復旧ZIP、未署名原本、実結合・Native操作・構造レビュー・PR用の私的検証記録はGit対象外の永続acceptance-artifactsに保持する。ローカル配布とchecksum照合は完了しているが、利用者の開発DB Migration・Server再起動・インストール済みApp更新はこのPR作成で行っていない。
+
+PR CIでRunner／Webは成功。Control PlaneのError class拒否をR40で修正中。Agent Toolingの古いBuild参照はR41で一行修正し、bootstrap検証の実行と成功を確認した。CIの最終結果は各PRの最新Headを参照する。
