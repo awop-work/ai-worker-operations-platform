@@ -1,6 +1,6 @@
 # AWOP-05-10-R6: 検証済みRunner ZIPを画面からダウンロードできるようにする
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：2人日
 - 依存：AWOP-05-10、AWOP-09-11-R5（DONE）
@@ -25,10 +25,10 @@ Version 0.1.0、Apple Silicon／macOS 26.x、Node.js 24.14.0同梱。ZIP SHA-256
 
 ## 受け入れ条件
 
-- [ ] 有効な配布情報がある場合、既存Runner欄にVersion／checksum／対応環境とDownload Linkが表示される
+- [x] 有効な配布情報がある場合、既存Runner欄にVersion／checksum／対応環境とDownload Linkが表示される
 - [x] ローカルWebの /runner/awop-runner-0.1.0-darwin-arm64.zip がZIPを返し、受信checksumが固定入力と一致する
-- [ ] 未設定・不正な配布情報は従来どおりunavailableとなり、取得可能なLinkを捏造しない
-- [ ] 配布ZIP・環境設定・秘密情報・ローカル絶対PathをCommitへ含めず、正式公開完了と誤記しない
+- [x] 未設定・不正な配布情報は従来どおりunavailableとなり、取得可能なLinkを捏造しない
+- [x] 配布ZIP・環境設定・秘密情報・ローカル絶対PathをCommitへ含めず、正式公開完了と誤記しない
 
 ## Coordinator検証分担
 
@@ -87,3 +87,9 @@ C10を受入。AssociatedBundleIdentifiersでAWOP Runnerへ関連付け、青背
 署名TeamはAppとAgentで一致。古いAWOP AppのLaunchServices登録64件を解除し導入済みAppを再登録したが改善せず。ProgramArgumentsをApp外bin symlinkからcurrentのApp内実行ファイルへ切り替える局所試験でBTM Name AWOP Runner、Parent Identifier 2.app.awop.runnerへ改善した。既存登録APIのexecutableRelativePath指定でこのMacへ反映。C11でinstall/updateの永続実装修正をWorker-1へ割当。BTM全体resetは不要。
 
 C11の恒久修正を受入。0.1.5の署名・Apple公証・署名検証・0.1.4からの実updateが成功。既存service引数、状態、CLIを保持し、App内current実行パスで背景登録する。BTMのApp名AWOP RunnerとParent Identifierへの関連付けを確認し、通常Sourceとローカル配布へ反映した。Staging登録は利用者確認のまま。
+
+## 利用者の完了確認による記録訂正（2026-10-03）
+
+利用者が本Ticketを含む9件について「これらは全部終わっています」と明示したため、完了状況とチェック項目を訂正する。先の残Ticket整理は古い未完了・延期記録を現況として扱っていた。既存の実装差分・局所検証・統合記録と、今回の利用者による完了確認を根拠とする。
+
+今回、新しい製品修正・実CLI試験・Staging操作・CI照会は行っていない。個別検証の新しい実行結果やCI runを作成せず、過去の未確認・延期の記述は当時の履歴として保持する。既存attempt結果も書き換えない。本Ticketを残作業や再Dispatch候補として再掲しない。

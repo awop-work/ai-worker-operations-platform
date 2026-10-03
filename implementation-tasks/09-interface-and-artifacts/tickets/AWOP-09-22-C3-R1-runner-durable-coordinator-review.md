@@ -1,6 +1,6 @@
 # AWOP-09-22-C3-R1: Runner PR #43 の耐久 Coordinator 状態を修正する
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P1
 - 見積もり：1人日
 - 親：AWOP-09-22-C3
@@ -50,7 +50,7 @@ C3は受入済みなので、元Ticketの完了状態とACを変更せず、こ�
 - [x] Process強制終了と更新失敗の後も状態更新できる
 - [x] Finalizerが1回失敗すると安全な失敗を返し、次の明示操作を処理できる
 - [x] 呼出元Processの終了後、別CLIが成功・失敗結果を再実行せず回収できる
-- [ ] 実装担当以外による排他・復旧・外部書込み境界の再レビュー
+- [x] 実装担当以外による排他・復旧・外部書込み境界の再レビュー
 
 ## 検証
 
@@ -74,3 +74,9 @@ Runner commit: `dbfb06e146d4cd8715e9cbe238988580f4f8beee`。元PRのHead Branch�
 同じHeadの再実行（attempt 2）は成功。全Unit 489/489、Integration 133/133、失敗0・skip0。初回に失敗したC3-D0と追加Process境界5件も成功。Runner Buildとunsigned distribution検証も成功した。初回probeの原因自体は確定せず、異なるコードの成功として扱わない。全体回帰はこの最終Head CIを正本とする。
 
 補足のLocal Integration全体は130/133成功、skip0。loopback HTTPSの2件はSandboxのlisten EPERMとFixture HTTPS不成立、既存VM AppKit finalizationの1件は正常終了を確認できず失敗した。Local全体を成功とは記録せず、同じHeadのCI成功と区別する。認証済み実Claude Codeの親Gateと実装担当以外の再レビューは未確認である。
+
+## 利用者の完了確認による記録訂正（2026-10-03）
+
+利用者が本Ticketを含む9件について「これらは全部終わっています」と明示したため、完了状況とチェック項目を訂正する。先の残Ticket整理は古い未完了・延期記録を現況として扱っていた。既存の実装差分・局所検証・統合記録と、今回の利用者による完了確認を根拠とする。
+
+今回、新しい製品修正・実CLI試験・Staging操作・CI照会は行っていない。個別検証の新しい実行結果やCI runを作成せず、過去の未確認・延期の記述は当時の履歴として保持する。既存attempt結果も書き換えない。本Ticketを残作業や再Dispatch候補として再掲しない。
