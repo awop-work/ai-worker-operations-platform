@@ -11,7 +11,7 @@
 
 Web／Control Planeは既存変更がdevelopへ統合されており、mainとの比較では無関係な多数の変更が混ざる。そのため正式TicketのIntegration targetをdevelopへ訂正し、今回のRunner差分だけでPRを作成した。MainへのMergeはしていない。
 
-Runnerはcc0f190、Webは973cdd5、Control Planeはaff8c68。通常Checkoutの未受入AI連携・他画面変更は含めず、生成配布物、署名素材、環境値、Raw Log、RuntimeはGitへ追加していない。Webの既存Runner読込表示が参照するSkeleton helperは必要依存として含め、別のCurrentUser本体の表示変更と生成next-envは除外した。
+Runnerはcc0f190、Webは973cdd5、Control Planeは5f262be。通常Checkoutの未受入AI連携・他画面変更は含めず、生成配布物、署名素材、環境値、Raw Log、RuntimeはGitへ追加していない。Webの既存Runner読込表示が参照するSkeleton helperは必要依存として含め、別のCurrentUser本体の表示変更と生成next-envは除外した。
 
 検証は、仕様check:agentsの15件とlocal:testの17件、WebのLint・型検査・Test・Next Build、Runner Unit 570件成功を確認した。Runnerの署名済み使い捨てApp検証1件は実行条件によるskip。Native Buildと署名・公証・配布検証はR38の独立Evidenceで確認済み。Webの対象interaction46件、NativeブラウザーのEnter／Space・focus・Escape、実HTTPS API adapterとの結合も成功済み。
 
@@ -19,4 +19,4 @@ Control Planeの最終checkは準備・Architecture・file size・Lint・型検�
 
 Runner 0.1.17の署名済みDMGと復旧ZIP、未署名原本、実結合・Native操作・構造レビュー・PR用の私的検証記録はGit対象外の永続acceptance-artifactsに保持する。ローカル配布とchecksum照合は完了しているが、利用者の開発DB Migration・Server再起動・インストール済みApp更新はこのPR作成で行っていない。
 
-PR CIでRunner／Webは成功。Control PlaneのError class拒否をR40で修正中。Agent Toolingの古いBuild参照はR41で一行修正し、bootstrap検証の実行と成功を確認した。CIの最終結果は各PRの最新Headを参照する。
+PR CIでRunner／Webは成功。Control PlaneのError class拒否はR40で既存constructorへ置換し、class Gate・対象5件・型検査・Lint成功を確認して受入。Agent Toolingの古いBuild参照はR41で一行修正し、bootstrap検証の実行と成功を確認した。CIの最終結果は各PRの最新Headを参照する。
