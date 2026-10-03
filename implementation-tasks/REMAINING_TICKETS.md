@@ -59,3 +59,17 @@
 全体の次の入力は、非秘密設定Version、Runner配布実体の現在の保持先、承認されたTester／環境。専用Test DBの局所検証は安全判定と隔離Schemaで実施済み。外部操作は実行していない。実Backup／復元は10月9日後の指定を維持する。今回追加した調査Ticketは残作業・再Dispatchへ戻さない。
 
 Ticket ID・状態・集計、主要10件と正式Ticketの対応、相対参照、`git diff --check`を確認する。
+
+## PR引渡し（2026-10-03）
+
+利用者のPush・PR作成依頼に基づき、確認済み差分を同じGroup Branchから各統合先へ引き渡した。調査報告・正式記録とRuntime局所検証を保存するPRであり、残10件の全体受入やRelease承認とは区別する。
+
+| Repository | PR | 統合先 | 差分 |
+| --- | --- | --- | --- |
+| spec | [#241](https://github.com/awop-work/ai-worker-operations-platform/pull/241) | main | 調査報告、完了記録の復元、残作業整理、Candidate／Runbook／検証証跡とSummary |
+| Control Plane | [#130](https://github.com/awop-work/awop-control-plane/pull/130) | develop | 3 Integration Fixture修正と検証文書。Head `08523b08cbdf454cf1c43417f3e17c9f8b8a85dc` |
+| Web | [#35](https://github.com/awop-work/awop-web/pull/35) | develop | Build検証文書。Head `0d6749fea1a967d944418f1c6ad012270cf481b5` |
+| Runner | [#47](https://github.com/awop-work/awop-runner/pull/47) | main | Build／Security／試験所有境界の文書。Head `5acfc1a80cfdcd19cb4c1e5289119207a0ef4db2` |
+| Protocol | [#13](https://github.com/awop-work/awop-protocol/pull/13) | main | Build再現比較の文書。Head `5fdc0b1318a5371c3a01735d51401af1827ff891` |
+
+作成直後の照会で5 PRともOPEN・MERGEABLE、Runtime 4 PRのCIはIN_PROGRESS、specはCheck未登録。これは当時の状態であり、CI成功とは記録しない。PR差分とHead・統合先を確認し、相対リンク・秘密情報／絶対Path・staged diffの検査を行った。生成next-env.d.ts、依存、Build出力、検証用JSONはCommitから除外してローカルに保持した。Merge・Deployは実行していない。残10件の状態と実復元の延期条件は維持する。
