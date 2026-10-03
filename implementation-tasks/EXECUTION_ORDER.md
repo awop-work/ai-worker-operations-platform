@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-03）
 
-正式Ticket 931件：`DONE` 909／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 932件：`DONE` 910／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
 
 [残作業の整理](./REMAINING_TICKETS.md)は利用者指定の10件を掲載する。09-21-C17〜C19、09-22-C3-R1、10-33、05-10-R6、09-21、09-22、09-22-C5の9件は利用者の明示的な完了確認によりDONEへ同期し、残作業・再Dispatch候補から除外した。AWOP-09-24とC6／C7の既存DONE記録も復元済み。今回の調査で追加した7件は主要一覧とその集計から除外し、別途保留のBACKLOG 2件は分けて管理する。
 
@@ -208,4 +208,6 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 
 - [AWOP-05-10-R49](./05-local-runner/tickets/AWOP-05-10-R49-runner-help-final-delta.md)：DONE。Runner CLI最終差分の統合。
 
-- [AWOP-05-10-R50](./05-local-runner/tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。Runner CLI最終差分の統合。
+- [AWOP-05-10-R50](./05-local-runner/tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。読込後のProject構成ナビゲーションをCIで検証。
+
+- [AWOP-05-10-R51](./05-local-runner/tickets/AWOP-05-10-R51-runner-snapshot-fixture-ci.md)：DONE。Snapshot Testを使い捨てGit Fixtureへ分離。

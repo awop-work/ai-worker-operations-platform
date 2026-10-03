@@ -287,3 +287,5 @@ Coordinator最終照合: R49の4 Runner Path、R50のnavigation Test、R45〜R47
 参照: `implementation-tasks/05-local-runner/tickets/AWOP-05-10-R45-control-plane-local-delta-integration.md`, `implementation-tasks/05-local-runner/tickets/AWOP-05-10-R46-runner-local-delta-integration.md`, `implementation-tasks/05-local-runner/tickets/AWOP-05-10-R47-web-local-delta-integration.md` とR45 attempt02、R46 attempt02/03、R47 attempt02、R49 attempt01 Reports。
 
 Coordinator訂正: Control Planeの安全統合への分類変更はrunner-availability SourceとUnit／Integration Testの3 Path。R50対象は固定Web Worktreeのtests/project-navigation-label.test.tsで、通常Checkoutの追加変更ではない。
+
+R51追補: CIで収集される既存tests/integration/parent-cli-task-gate/parent-cli-task-gate.test.tsを使い捨てGit Fixtureへ分離。Snapshot helperは変更せず、Git Checkout外からの7件も成功。Runner manifest外2 PathとWeb CI追補1 Path、Runner CI追補1 Pathを合わせて対象188 unique Path。
