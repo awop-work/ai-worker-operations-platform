@@ -345,3 +345,7 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R50](tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。読込後のProject構成ナビゲーションをCIで検証。
 
 - [AWOP-05-10-R51](tickets/AWOP-05-10-R51-runner-snapshot-fixture-ci.md)：DONE。Snapshot Testを使い捨てGit Fixtureへ分離。
+
+- [AWOP-05-10-R52](tickets/AWOP-05-10-R52-runner-cross-repository-gate.md)：DONE。Control Plane連携検証を通常Runner CIから分離。
+
+- [AWOP-05-10-R53](tickets/AWOP-05-10-R53-control-plane-claim-test-build.md)：DONE。連携検証用のClaim RouteをTest Buildへ追加。
