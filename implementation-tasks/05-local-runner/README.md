@@ -331,3 +331,15 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R43](tickets/AWOP-05-10-R43-uninstall-self-revocation.md)：DONE。固定Contractで並行実装し、実DBと実API結合を必須受入Gateとする。
 
 - [AWOP-05-10-R44](tickets/AWOP-05-10-R44-uninstall-api-integration.md)：DONE。実Runner／Route／専用DBによる削除・失敗・再試行の結合受入を行う。
+
+## 残るローカル差分のPR統合（2026-10-04）
+
+- [AWOP-05-10-R45](tickets/AWOP-05-10-R45-control-plane-local-delta-integration.md)：DONE。Control Planeの未反映差分を既存PRへ統合。
+- [AWOP-05-10-R46](tickets/AWOP-05-10-R46-runner-local-delta-integration.md)：DONE。RunnerのAI設定とCUIを既存PRへ統合。
+- [AWOP-05-10-R47](tickets/AWOP-05-10-R47-web-local-delta-integration.md)：DONE。Webの未反映画面差分を既存PRへ統合。
+
+- [AWOP-05-10-R48](tickets/AWOP-05-10-R48-local-delta-contract-audit.md)：DONE。全差分の照合とRepository間契約レビュー。
+
+- [AWOP-05-10-R49](tickets/AWOP-05-10-R49-runner-help-final-delta.md)：DONE。Runner CLI最終差分の統合。
+
+- [AWOP-05-10-R50](tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。Runner CLI最終差分の統合。
