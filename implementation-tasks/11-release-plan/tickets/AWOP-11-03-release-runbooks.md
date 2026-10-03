@@ -49,8 +49,8 @@ Group：`awop-release-demo-20261001`、仕様Branch：`coordination/awop-release
 ## 受け入れ条件
 
 - [ ] 別担当者がRunbookだけで各操作を完了できる
-- [ ] 破壊的操作に対象と事前確認が明記されている
-- [ ] SecretをRunbookへ記載しない
+- [x] 破壊的操作に対象と事前確認が明記されている
+- [x] SecretをRunbookへ記載しない
 
 ## 検証
 
@@ -79,3 +79,17 @@ Group：`awop-release-demo-20261001`、仕様Branch：`coordination/awop-release
 Demo作成は受入済みControl Plane `e672b13c`の一時ExportをCompileし、空の使い捨てPostgreSQL `awop_demo`に同CommitのMigrationを適用、合成Ownerを作成した。既存Demo作成CLIを2回実行し、exit 0、新規Project ID返却、約0.988秒／0.292秒を確認。DB集計はProject 2、DEMOかつ自動化3項目ON 2、Map v0 2、Membership 2、Project Role 6、Task 0。共有Prisma Clientは再生成せず、製品Source・lockfile・既存DB・Stagingは変更しない。標準npmセットアップ全体、初期解析、実Demo三回は別の未確認項目とする。今回だけのContainerとSource Copyは演習後に削除する。
 
 今回の使い捨てDB Container／Volumeと一時Source Copyは削除済み。後続Ticketへ渡すArtifactは生成していない。
+
+## 継続割当（2026-10-03）
+
+Group：`awop-release-readiness-20261003`、Group Branch：`coordination/awop-10-32-runtime-audit-20261002`、Base：`2f9676caea05da37a86fd8d77de683d1321824dc`、統合先：`main`、担当：割当Worker。Execution Repository：`spec`、Environment Profile：`none`。現在の非main作業Branchで既存差分を保持し、本TicketのWrite Scopeだけを変更する。
+
+最新の採用SourceはAWOP-11-01の2026-10-03割当に記載した4 Runtime Commitとする。Control Plane／Webのdevelopを含む。既存の完了Ticketと受入済みCommandを入力としてRunbookのCandidate選定、所有Repository、実行前確認を照合し、必要な文書修正を行う。並行作成中の`docs/dev/release-candidate.md`を編集せず、同文書への参照とCandidate不一致時の停止条件を準備する。候補文書の完成待ちだけで読み取り確認を止めない。
+
+以前のmainにCommandが無かったという履歴から、利用者が完了確認したTicketを再び未完了と判定しない。採用Commitのpackage.jsonでCommandの有無を確認する。既存の局所Rollback／Demo作成試験、別担当の読み取り確認を同じ入力で繰り返さず、今回変わるCandidateの入口と未確認工程に集中する。
+
+実Staging・別端末の操作、DB変更、サービス操作、GitHub／SSH／外部接続、署名・公証、Commit／Push／Mergeは今回の範囲外。実Backup／復元は10月9日後の延期を維持する。未実施の再現・初期解析・所要時間を成功にせず、今回の文書確認と残る実操作を分けて`partial`で返す。新しいTest／Toolingは追加せず、正式Ticket／SummaryはCoordinatorが更新する。
+
+## Coordinator回収（2026-10-03）
+
+現在のRuntimeでattempt 1のpartial Reportを回収した（旧Sessionのattempt番号とは区別する）。Scope内のRunbook差分、4 Runtimeの指定Commit、中央のDeploy Command、採用Control Planeの`demo:project:create`を照合し、空白差分を確認した。Candidate参照、対象Commitとの一致、情報不足時の停止条件、実操作の未確認表示を確認。並行作成中のCandidate記録との最終照合と、実Staging／別端末での再現・初期解析・全工程の所要時間は残るため、IN_PROGRESSを維持する。

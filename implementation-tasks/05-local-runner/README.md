@@ -41,7 +41,7 @@
 
 ### AWOP-05-10-R6 Runnerダウンロード接続（2026-10-01）
 
-[親R6](./tickets/AWOP-05-10-R6-runner-download.md)はIN_PROGRESS（C3〜C10受入済み、0.1.4の実更新済み、C11受入済み、0.1.5へ更新済み）。検証済みVersion 0.1.0のZIPを既存Runnerメニューから取得する。Control Planeの配布情報接続[C0](./tickets/AWOP-05-10-R6-C0-distribution-metadata.md)は受入済み、Webの運用配置手順[C1](./tickets/AWOP-05-10-R6-C1-web-download-assets.md)は受入済み。ローカルWebから受信したZIPのSHA-256は正式記録と一致。Stagingへの配置・実取得は別承認のGateとして残す。
+[親R6](./tickets/AWOP-05-10-R6-runner-download.md)はDONE（2026-10-03の利用者完了確認）。Control Planeの配布情報接続[C0](./tickets/AWOP-05-10-R6-C0-distribution-metadata.md)、Webの運用配置手順[C1](./tickets/AWOP-05-10-R6-C1-web-download-assets.md)、C2〜C11も受入済み。旧ZIP配信・署名／公証・導入・Staging未確認の記録は当時の履歴であり、親R6の残作業として再掲しない。
 
 [C2](./tickets/AWOP-05-10-R6-C2-download-response-serialization.md)はDONE。有効な相対ZIP URLをpersonal Settingsの応答検証が拒否する不具合を修正し、対象検証と実Metadataの応答変換を確認して通常ローカルControl Planeへ反映した。実画面は利用者が確認する。
 
@@ -208,6 +208,8 @@ C1のOS強制File／Credential境界はAWOP-05-10-C1とI1のProduction Gateで�
 - 複数領域をまたぐ障害注入と公開判定用E2EはIP-12で扱う。
 
 ### Runner起動・登録の配布追補
+
+以下は各Versionの当時の履歴。親R6の現在状態はDONE（2026-10-03の利用者完了確認）であり、過去の「未完了」「IN_PROGRESS」「親Gateとして残す」を現在の残作業にしない。
 
 [C3](./tickets/AWOP-05-10-R6-C3-current-runner-installation.md)はDONE。Source、Native Build、対象4テスト、unsigned配布実体のstatus成功を確認。正式署名・公開・実登録は親Gateとして残す。旧配布0.1.0のCLI未接続を確認したため、最新Snapshotから0.1.1とclean install・状態確認の入口を準備する。接続先は利用者指定のStaging。
 

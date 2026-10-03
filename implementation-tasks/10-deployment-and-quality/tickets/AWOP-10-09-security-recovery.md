@@ -1,6 +1,6 @@
 # AWOP-10-09: Security、Recovery試験と技術Runbook
 
-- 状態：TODO
+- 状態：IN_PROGRESS
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 18
@@ -46,3 +46,6 @@ Security、整合性、復旧性の横断条件を試験し、運用者が再現
 | [AWOP-10-09-C1](./AWOP-10-09-C1-technical-runbook-repro.md) | 4 | C0 | TODO |
 
 合計8人日。C0→C1の順で進め、既存Testを再利用する。
+## 2026-10-03の局所確認追記
+
+C0の既存非DB57件と、Fixture Cleanup修正後のIntegration15件は成功（各fail／skip 0）。隔離Schemaへの69 Migration適用・checksum一致とCleanupも確認済み。これは局所Security／旧世代拒否のEvidenceであり、C0の実復旧・RPO／RTO、C1の第三者再現、親の横断受入を完了したものではない。実Backup／復元は10月9日後の延期を維持し、本TicketはIN_PROGRESSのままとする。結果の正本は[C0最終局所確認](./AWOP-10-09-C0-security-recovery-regression.md#coordinator最終局所確認2026-10-03attempt-5)。
