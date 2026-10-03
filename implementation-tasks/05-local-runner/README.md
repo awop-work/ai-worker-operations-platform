@@ -321,6 +321,6 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 
 [AWOP-05-10-R39](tickets/AWOP-05-10-R39-readiness-migration-regression.md)はDONE。非引用SQLも解析する最小修正でforward Migrationと現Schemaの厳密比較を維持し、必須二件・型検査・Lintを確認して受入。
 
-[AWOP-05-10-R40](tickets/AWOP-05-10-R40-repository-setup-error-quality.md)はIN_PROGRESS。PR #131のRepository設定Error classを既存方式へ置き換え、挙動を保った品質Gate修正を行う。
+[AWOP-05-10-R40](tickets/AWOP-05-10-R40-repository-setup-error-quality.md)はDONE。PR #131のRepository設定Error classを既存方式へ置き換え、挙動を保った品質Gate修正を行う。
 
 [AWOP-05-10-R41](tickets/AWOP-05-10-R41-agent-ci-build-entrypoint.md)はDONE。仕様PR #242のAgent Tooling CIを現Build出力に合わせ、bootstrap検証を保持する。
