@@ -371,7 +371,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 | ID | チケット | 工数 | 依存 | 状態 |
 | --- | --- | ---: | --- | --- |
-| AWOP-09-21 | [要件反映](./tickets/AWOP-09-21-requirement-alignment.md) | 77（子Ticket合計） | AWOP-09-19 | IN_PROGRESS |
+| AWOP-09-21 | [要件反映](./tickets/AWOP-09-21-requirement-alignment.md) | 77（子Ticket合計） | AWOP-09-19 | DONE |
 | AWOP-09-21-C0 | [共通Runner会話契約](./tickets/AWOP-09-21-C0-runner-conversation-contract.md) | 3 | AWOP-09-19 | DONE |
 | AWOP-09-21-C1 | [固定Role・追加Role認可](./tickets/AWOP-09-21-C1-fixed-role-auth.md) | 4 | AWOP-09-19 | DONE |
 | AWOP-09-21-C2 | [Request・初期計画の接続](./tickets/AWOP-09-21-C2-request-plan-control.md) | 5 | C0、C1 | DONE |
@@ -400,9 +400,9 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-21-C13-D0 | [仕様意図判定のProtocol根拠契約](./tickets/AWOP-09-21-C13-D0-protocol-spec-intent-review.md) | 2 | C0 | DONE |
 | AWOP-09-21-C13-D1 | [仕様意図判定のControl Plane受信](./tickets/AWOP-09-21-C13-D1-control-spec-intent-ingress.md) | 3 | C13-D0、C14 | DONE |
 
-| AWOP-09-21-C17 | [Control PlaneのPR引渡し](./tickets/AWOP-09-21-C17-control-pr-delivery.md) | 1 | C12、C13 | IN_PROGRESS |
-| AWOP-09-21-C18 | [RunnerのPR引渡し](./tickets/AWOP-09-21-C18-runner-pr-delivery.md) | 1 | C12、C13 | IN_PROGRESS |
-| AWOP-09-21-C19 | [WebのPR引渡し](./tickets/AWOP-09-21-C19-web-pr-delivery.md) | 1 | C12、C13 | IN_PROGRESS |
+| AWOP-09-21-C17 | [Control PlaneのPR引渡し](./tickets/AWOP-09-21-C17-control-pr-delivery.md) | 1 | C12、C13 | DONE |
+| AWOP-09-21-C18 | [RunnerのPR引渡し](./tickets/AWOP-09-21-C18-runner-pr-delivery.md) | 1 | C12、C13 | DONE |
+| AWOP-09-21-C19 | [WebのPR引渡し](./tickets/AWOP-09-21-C19-web-pr-delivery.md) | 1 | C12、C13 | DONE |
 
 
 ## 領域外
@@ -420,9 +420,9 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | [AWOP-09-24-C1-control-member-removal](./tickets/AWOP-09-24-C1-control-member-removal.md) | DONE |
 | [AWOP-09-24-C2-control-project-deletion](./tickets/AWOP-09-24-C2-control-project-deletion.md) | DONE |
 | [AWOP-09-24-C3-removal-settings-ui](./tickets/AWOP-09-24-C3-removal-settings-ui.md) | DONE |
-| [AWOP-09-24-C4-control-pr-delivery](./tickets/AWOP-09-24-C4-control-pr-delivery.md) | IN_PROGRESS |
-| [AWOP-09-24-C5-web-pr-delivery](./tickets/AWOP-09-24-C5-web-pr-delivery.md) | IN_PROGRESS |
-| [AWOP-09-24-project-member-removal](./tickets/AWOP-09-24-project-member-removal.md) | IN_PROGRESS |
+| [AWOP-09-24-C4-control-pr-delivery](./tickets/AWOP-09-24-C4-control-pr-delivery.md) | DONE |
+| [AWOP-09-24-C5-web-pr-delivery](./tickets/AWOP-09-24-C5-web-pr-delivery.md) | DONE |
+| [AWOP-09-24-project-member-removal](./tickets/AWOP-09-24-project-member-removal.md) | DONE |
 
 C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR用Snapshotの検証工程で、製品要件の追加はない。Protocol PR #11はmain向けReady、CI成功。Control Plane PR #121／Web PR #25をdevelop向けReadyで作成済み。
 
@@ -430,15 +430,15 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 
 | Ticket | 対象 | 状態 |
 | --- | --- | --- |
-| [AWOP-09-24-C6](./tickets/AWOP-09-24-C6-web-ci-correction.md) | Web #25 check | IN_PROGRESS |
-| [AWOP-09-24-C7](./tickets/AWOP-09-24-C7-control-ci-correction.md) | Control Plane #121 Critical database gates | IN_PROGRESS |
+| [AWOP-09-24-C6](./tickets/AWOP-09-24-C6-web-ci-correction.md) | Web #25 check | DONE |
+| [AWOP-09-24-C7](./tickets/AWOP-09-24-C7-control-ci-correction.md) | Control Plane #121 Critical database gates | DONE |
 
-PR作成は完了しているが、CI失敗を修正中のため親はIN_PROGRESS。
+2026-10-03に仕様Commit `8bdf7b1e`へ保存されていた最終受入記録を復元した。Web・Protocol・Control Planeの最終CIとCritical DB Gate成功を確認済みの記録に基づき、親と全子はDONE。今回は実差分と保存済みEvidenceの照合であり、外部CI照会・製品修正・Push／Mergeは行っていない。
 
 ### 09-22 Runner PR #43 レビュー修正
 
 | Ticket | 対象 | 状態 |
 | --- | --- | --- |
-| [AWOP-09-22-C3-R1](./tickets/AWOP-09-22-C3-R1-runner-durable-coordinator-review.md) | Process間Journal排他とFinalizer結果回収 | IN_PROGRESS |
+| [AWOP-09-22-C3-R1](./tickets/AWOP-09-22-C3-R1-runner-durable-coordinator-review.md) | Process間Journal排他とFinalizer結果回収 | DONE |
 
-完了済みC3の追補。最終HeadのCIと実装担当以外の再レビュー後に受け入れる。
+2026-10-03の利用者完了確認により、C3-R1、親09-21／09-22と09-22-C5もDONEへ同期した。実CLI・親Gateの未完了／延期の記録は過去時点の履歴であり、残作業として再掲しない。

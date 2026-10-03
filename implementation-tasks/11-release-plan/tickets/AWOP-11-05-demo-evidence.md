@@ -44,7 +44,7 @@
 
 AWOP-11-02の局所Reset入力と受入済みAWOP-12-03のTest Registryを固定契約として、実Demo前に記録手順だけを準備する。各回のRelease Candidate／Build、開始時刻、Reset結果、Task／Commit／Map Version、RequestからDONEまでの結果と既存Evidence参照を一箇所で照合できるようにする。途中失敗・異なるBuild・Evidence欠落を連続成功へ数えず、次回を0から始める手順を明記する。3回の実実行、AWOP Project／GitHub／Stagingの操作、Release Candidateの合格判定はこの割当に含めない。実Demoの受入はAWOP-11-02と必要な製品経路が成立した後に行い、本Ticketは`IN_PROGRESS`のまま維持する。
 
-## Write Scope
+## 既存準備段階のWrite Scope（回収済み）
 
 - `docs/dev/demo-rehearsal.md`
 
@@ -107,3 +107,22 @@ WorkerのcompletedはSource調査と記録手順の更新を示し、実Demoの�
 ## 最新mainとの照合（2026-10-01、まとめPR準備）
 
 別担当のAWOP-09-21-C11は最新mainの正式TicketでDONE。前回の先行成果待ちBlockerは解消し、IN_PROGRESSへ戻す。実Demo三回は未実施、連続成功数0を維持。Runnerの稼働状態、採用Release Candidate、実接続は次のDemo実施時に確認する。このPR準備では実Demoを実行していない。
+
+## 継続割当：採用SourceへのDemo開始条件同期（2026-10-03）
+
+Groupは`awop-release-readiness-20261003`、Group Branchは`coordination/awop-10-32-runtime-audit-20261002`を継続。実行先`spec`、Profile`none`、Base`2f9676caea05da37a86fd8d77de683d1321824dc`、統合先`main`、担当は割当Worker。11-01の中央Candidate文書、12-07のControl Plane確認と非重複。
+
+`docs/dev/demo-rehearsal.md`と`docs/dev/demo-project-reset.md`の旧Source／不足条件を、採用Control Plane `a3de1ca8d973bf37ca54a3c6a5c32651644e0b9d`、Web `ba687ac34183f3ae50e49812d87b310f250660bc`、Runner `76a2b60a1378b9c225dc18ad8c7cf145401ac126`、Protocol `8b77771b9c94705b1474b14031d312f0714b24e6`の読み取りへ同期する。DONEのC11と09-21／09-22を未完了扱いにせず、古いmainでのTask受領DISABLEDや旧PR待ちを現在のSource不足へ転記しない。
+
+Demo再生成、通常Runner起動、Codex接続、Repository Binding／Provider、Request→DONE、Map更新、Project／Artifact削除・保持の現在の入口を読む。既存Commandと必要な非秘密入力項目、実環境で確認するGate、外部変更が発生する操作を具体化する。過去の一般Task無効化・Project削除未提供が採用Sourceで変わっていれば、古い調査を履歴へ限定する。Sourceにある入口を実行済みと扱わず、三回連続成功数0とNOT_RUNを維持する。
+
+新しいTest／Script／製品機能は作らない。Build／既存受入Test、Demo Project作成、DB／VM／実Runner／Codex製品起動、GitHub／SSH／外部API／サービス接続、設定値・Credential・Raw Log読取、Commit／Push／Merge／Deployは禁止。署名済み配布物の実体、実環境・利用者、Remote操作許可が必要なら対象・操作・副作用を記すが、承認済みと推測しない。現在の作業Branchと他者差分を保持し、文書だけを更新してpartialで返す。
+
+## Write Scope
+
+- `docs/dev/demo-rehearsal.md`
+- `docs/dev/demo-project-reset.md`
+
+## Coordinator回収（2026-10-03、attempt 1）
+
+[attempt 1 Summary](../../summaries/AWOP-11-05/20261003T012231Z-worker-3-attempt-01.md)と2文書の差分を確認して回収した。採用4 Source、隔離ローカルDB限定のDemo作成CLI、現行Project削除導線、Remote／Artifact cleanupの境界を同期した。C11とR11のDONEは維持する。Runnerの引数なし起動の無効化Reportとinstalled serviceの境界構成を区別し、実環境での通常Task受領・Codex認証・Binding・Provider等を開始条件とする。Source読み取りは実配布物／実接続のEvidenceではない。実Demoは未実施、連続成功数0、各回NOT_RUN、IN_PROGRESSを維持する。

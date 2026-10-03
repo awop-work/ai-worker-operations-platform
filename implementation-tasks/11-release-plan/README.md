@@ -34,3 +34,9 @@ AWOP-11-02と03は基準機能の完成前から準備できる。AWOP-11-03は�
 
 - AWOP-11-03は`IN_PROGRESS`。別担当Workerによる手順の読み取り確認と初回Demo／本番公開の判定条件整理は完了。ローカルRollback演習と隔離DBのDemo作成2回・局所所要時間は確認済み。実Staging／別端末の再現、初期解析、全工程の時間は未確認。実Backup／復元は10月9日後に延期済みで、それだけを初回Demoの停止条件にしない。
 - AWOP-11-05は`IN_PROGRESS`。最新mainで先行AWOP-09-21-C11のDONEを確認し、旧Blockerを解除。Demo手順と作成入口は準備済み。実Demo三回は未実施、連続成功数0。
+
+## 2026-10-03の先行着手
+
+- AWOP-11-01はIN_PROGRESS。4 Runtimeの採用Source、69 Migration、lockfile hash、Freeze後の変更条件をCandidate記録へまとめた。Protocolの履歴SHA差は同一treeと確認し、不要なpin変更を前提にしない。Protocolは2回44 File一致、Runnerは2回135 File一致、3 Consumerの現在のProtocol生成物は全44 File一致。69 Migrationは隔離DBへの適用とchecksum一致を確認。Webも2回Build成功し、Nextの変動出力を記録した。Control Plane compiled入口も各2回成功、終了後実体のManifestを集計した。過去のManifestと比較はWorker報告に限定し、標準wrapper・設定Version・最新DMG実体とCandidateの由来は未確認。
+- AWOP-11-03は採用CommitのCommandとCandidate参照へRunbookを同期済み。実Staging／別端末の再現等を残し、IN_PROGRESSを維持する。
+- AWOP-11-04はIN_PROGRESS。現行App／Webを使うRehearsal手順と測定欄を先行準備し、新規macOS利用者による実演習は未実施として残す。

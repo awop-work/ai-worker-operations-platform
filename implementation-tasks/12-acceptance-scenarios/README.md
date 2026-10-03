@@ -46,6 +46,10 @@ AWOP-12-05は`DONE`。Runner側の対象22 Testと承認済み実macOS Network�
 
 AWOP-12-05-R1は`DONE`。C0 Integration Testを毎PR Critical Database Gateへ登録し、`project_automation_settings`のCleanup順序を修正した。更新後run `36458106410`で対象Caseを含む23 pass／0 fail／0 skip、Cleanup完了、Gate成功を確認した。
 
+2026-10-03：AWOP-12-07／12-08はIN_PROGRESS。採用Runner Sourceの既存Secret／Egress局所37件はpass、fail／skip 0。Control Planeの57件を含め、局所結果は横断E2Eの全面受入を代替しない。25 Registry Entryと過去のDONE受入記録を集約し、Candidate未確定・未実行・Evidence欠落の全体GateをNOT ACCEPTEDに維持する。
+
+その後C0のFixture Cleanup修正とCoordinator実DB再確認でIntegration15件もpass、fail／skip 0。69 Migration適用・checksum一致、試験後の世代0と所有Schemaの削除を確認済み。Protocol／Runner局所Buildの各2回一致、Webの2回Build成功・変動出力、Control Plane compiled入口各2回成功と終了後実体のManifestを補助Evidenceへ追記した。実通信・実復旧・同一Candidateの全面受入は未確認で、Registryの結果は変更しない。
+
 ## 領域外
 
 - 各機能のUnit Test
