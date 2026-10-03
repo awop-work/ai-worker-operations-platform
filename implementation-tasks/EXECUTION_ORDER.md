@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-03）
 
-正式Ticket 920件：`DONE` 898／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 922件：`DONE` 899／`IN_PROGRESS` 9／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
 
 [残作業の整理](./REMAINING_TICKETS.md)は利用者指定の10件を掲載する。09-21-C17〜C19、09-22-C3-R1、10-33、05-10-R6、09-21、09-22、09-22-C5の9件は利用者の明示的な完了確認によりDONEへ同期し、残作業・再Dispatch候補から除外した。AWOP-09-24とC6／C7の既存DONE記録も復元済み。今回の調査で追加した7件は主要一覧とその集計から除外し、別途保留のBACKLOG 2件は分けて管理する。
 
@@ -186,3 +186,7 @@ PR #91最新再レビューで、Task Group childの`readEligibility()`自身が
 [AWOP-05-10-R35](./05-local-runner/tickets/AWOP-05-10-R35-runner-receipt-intent-api.md)はDONE。実DB必須九件と四ACを確認して受入。[R36](./05-local-runner/tickets/AWOP-05-10-R36-runner-automatic-readiness.md)はDONE。実Production Runner LoopとHTTPS API結合を確認して受入。[R37](./05-local-runner/tickets/AWOP-05-10-R37-runner-pause-resume-ui.md)はDONE。実API結合とattempt-04修正後のNative keyboard・focus確認を終え受入。[R38](./05-local-runner/tickets/AWOP-05-10-R38-runner-automatic-readiness-release.md)はDONE。実結合と0.1.17の署名・公証・ローカルHTTPS配布を確認して受入。開発DB Migration・稼働中Server再起動・利用者の新版導入は未実施。
 
 Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-R39-readiness-migration-regression.md)はDONE。R35 Migrationの非引用識別子を既存projectionで解析し、Schema比較の厳密性を保った対象Test成功を確認して受入。
+
+[AWOP-05-10-R40](./05-local-runner/tickets/AWOP-05-10-R40-repository-setup-error-quality.md)はIN_PROGRESS。PR #131のRepository設定Error classを既存方式へ置き換え、挙動を保った品質Gate修正を行う。
+
+[AWOP-05-10-R41](./05-local-runner/tickets/AWOP-05-10-R41-agent-ci-build-entrypoint.md)はDONE。仕様PR #242のAgent Tooling CIを現Build出力に合わせ、bootstrap検証を保持する。

@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
       - run: npm run check:agents
       - name: Validate coordination state bootstrap
-        run: node dist/repository-agents/scripts/agents/coordination.js _validate
+        run: node --preserve-symlinks-main dist/repository-agents-current/scripts/agents/coordination.js _validate
       - name: Smoke test user entrypoint
         run: npm run agents -- --help
       - name: Ensure specification repository has tooling only
