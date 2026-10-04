@@ -13,6 +13,7 @@ import {
 } from "./agent-entry.js";
 import {
   buildWezTermMessageInputs,
+  sendWezTermMessage,
 } from "./launcher.js";
 import {
   buildRolePrompt,
@@ -345,12 +346,68 @@ test("Codex Worker child environment does not inherit WezTerm transport metadata
 test("Codex Coordinator notifications submit with a kitty keyboard Enter event", () => {
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "codex"),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "/usr/local/bin/codex"),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
+});
+
+test("Codex notification sends the body as paste before a separate Kitty Enter key", () => {
+  const calls: string[][] = [];
+  const sent = sendWezTermMessage(
+    "wezterm",
+    "42",
+    "worker finished",
+    "codex",
+    (args) => {
+      calls.push(args);
+      return { status: 0 };
+    },
+  );
+
+  assert.equal(sent, true);
+  assert.deepEqual(calls, [
+    ["cli", "send-text", "--pane-id", "42", "worker finished"],
+    ["cli", "send-text", "--pane-id", "42", "--no-paste", "\x1b[13u"],
+  ]);
+});
+
+test("Codex notification stops after a body failure and reports either send failure", () => {
+  let bodyCalls = 0;
+  const bodyFailed = sendWezTermMessage(
+    "wezterm",
+    "42",
+    "worker finished",
+    "codex",
+    () => {
+      bodyCalls += 1;
+      return { status: 1 };
+    },
+  );
+  assert.equal(bodyFailed, false);
+  assert.equal(bodyCalls, 1);
+
+  const calls: string[][] = [];
+  const enterFailed = sendWezTermMessage(
+    "wezterm",
+    "42",
+    "worker finished",
+    "codex",
+    (args) => {
+      calls.push(args);
+      return { status: calls.length === 1 ? 0 : 1 };
+    },
+  );
+  assert.equal(enterFailed, false);
+  assert.equal(calls.length, 2);
 });
 
 test("agent-entry Coordinator notifications use the wrapped Codex command", () => {
@@ -362,7 +419,10 @@ test("agent-entry Coordinator notifications use the wrapped Codex command", () =
   assert.equal(command, "codex");
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", command),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
 });
 
@@ -375,7 +435,10 @@ test("agent-entry Coordinator notifications honor a non-Codex base command overr
   assert.equal(command, "claude");
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", command),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
 });
 
@@ -389,21 +452,33 @@ test("direct Agent commands take precedence over the wrapper-only base command s
 
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", codexCommand),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", claudeCommand),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
 });
 
 test("non-Codex Coordinator notifications retain the legacy carriage-return submit", () => {
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "claude"),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", undefined),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
 });
