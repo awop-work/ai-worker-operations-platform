@@ -351,3 +351,5 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R53](tickets/AWOP-05-10-R53-control-plane-claim-test-build.md)：DONE。連携検証用のClaim RouteをTest Buildへ追加。
 
 [AWOP-05-10-R54](tickets/AWOP-05-10-R54-demo-runner-readiness-fixture.md)はDONE。Control Plane PR #131のDemo Runner fixtureをR35の受領意思・設定完了・現在Session照合契約へ合わせた。Production Gateは不変。Head 339eaa6の一般CIと必須実DB74件（0 fail／0 skip）を確認して受入。最新仕様の既存R42との採番重複を避け、ローカル受入記録をR54へ訂正した。
+
+[AWOP-05-10-R55](tickets/AWOP-05-10-R55-runner-task-read-tagged-error.md)はDONE。Runner PR #48のTask読取Errorを既存tagged方式へ合わせ、安全なCLI案内と想定外Errorの秘匿を維持。Head d47793bの対象実IPC10件と最終CI（Integration171件・Build・unsigned配布検証）を確認して受入。
