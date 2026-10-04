@@ -107,6 +107,15 @@ make dev
 
 Webは<http://127.0.0.1:3000>、Control Planeは`127.0.0.1:3001`で起動します。両方を終了するには`Ctrl+C`を押します。
 
+Runner登録を確認する場合は、Webの公開入口をHTTPSにします。mkcertで作成してOSに信頼登録済みの証明書と秘密鍵を、`~/.local/share/awop/https/localhost.pem`と`localhost-key.pem`へ用意してください。証明書のSANには`localhost`、`127.0.0.1`、`::1`が必要です。秘密鍵は権限を`600`などに絞った通常ファイルにします。
+
+```sh
+make local-https
+make dev
+```
+
+一度設定すると、以後の`make dev`ではWebが<https://127.0.0.1:3000>で起動します。Control Planeの内部ListenはHTTPの`127.0.0.1:3001`です。別の証明書・鍵を使う場合は`npm run local:https -- <certificate-path> <key-path>`を実行します。PathはGit対象外の`.env.https.local`へ保存し、証明書や鍵をRepositoryへコピーしません。Control PlaneとWebの`.env.local`では`APP_BASE_URL`だけを切り替え、Database・HMAC・OAuthなど既存の設定は保持します。設定や証明書が不正な場合は停止し、HTTPへ戻しません。このコマンドは証明書生成、OSへのCA登録、依存導入を行いません。
+
 ### 全Repositoryのローカル検証
 
 4 RepositoryのTypeScript検査、Lint、Test、Buildをまとめて実行します。RunnerのIntegration Testも実行します。
@@ -129,6 +138,8 @@ Control PlaneはGitHub OAuthでログインします。ローカル画面から�
 |---|---|
 | Homepage URL | `http://127.0.0.1:3000` |
 | Authorization callback URL | `http://127.0.0.1:3000/api/auth/github/callback` |
+
+HTTPS設定時はHomepage URLを`https://127.0.0.1:3000`、Authorization callback URLを`https://127.0.0.1:3000/api/auth/github/callback`に変更します。ログイン開始URLも`https://127.0.0.1:3000/api/auth/github/start`を使います。OAuth Appの変更は手動で行います。
 
 Client ID／Secretを発行したら、仕様Repositoryのrootで次を実行してCredentialへ保存します。Client Secretは入力中に表示されず、既存ファイルがある場合は上書きしません。
 

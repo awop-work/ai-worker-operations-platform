@@ -38,7 +38,7 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 ## 進捗スナップショット（2026-10-03）
 
-正式Ticket 891件：`DONE` 869／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 934件：`DONE` 912／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
 
 [残作業の整理](./REMAINING_TICKETS.md)は利用者指定の10件を掲載する。09-21-C17〜C19、09-22-C3-R1、10-33、05-10-R6、09-21、09-22、09-22-C5の9件は利用者の明示的な完了確認によりDONEへ同期し、残作業・再Dispatch候補から除外した。AWOP-09-24とC6／C7の既存DONE記録も復元済み。今回の調査で追加した7件は主要一覧とその集計から除外し、別途保留のBACKLOG 2件は分けて管理する。
 
@@ -132,3 +132,86 @@ AWOP-13-02は決定の管理を開始するチケットであり、B-01〜B-08�
 PR #91の2026-09-08再レビューで、R3のEligibility-first回帰をAWOP-06-03-R5、#90 R3 provenance未統合をAWOP-06-03-R6として起票した。両Ticketは依存、Gate、Write Scopeを確認して実装し、R5はsame-task／overlap DB Integration 10/10、R6は子Task Group DB Integration 7/7等を確認してDONE。さらにmain `40b8533`統合で発生したREADME／Prisma期待値等の競合解消を[AWOP-06-03-R7](./06-task-assignment/tickets/AWOP-06-03-R7-pr91-main-conflict-resolution.md)として起票し、`42c2130`（`b6c8321`と`40b8533`の2親）を作成してforceなしでPush済み、completed Reportを収集してDONEへ受入した。親AWOP-06-03はPR #91変更後HeadのRepository-wide CI確認までIN_PROGRESS。
 
 PR #91最新再レビューで、Task Group childの`readEligibility()`自身が`INELIGIBLE`を送出した際に同一operation Replayへ収束しない競合を確認した。仕様9.1／15.1と既存rejection provenanceを満たす修正を[AWOP-06-03-R8](./06-task-assignment/tickets/AWOP-06-03-R8-pr91-child-replay-eligibility-error.md)へ分離し、R5〜R7を依存として実装した。attempt-01はlocal-test-dbのWorker Host環境エラーで実行前停止したためnone profileで再試行し、専用`awop_test` Task Group Integration 9/9、Unit 12/12、Typecheck、ESLint、`git diff --check`を確認してR8をDONEへ受入した。PR #91 Head `9230945`のRun 649（Lint／Typecheck／Unit Test／Build）もすべて成功し、親AWOP-06-03をDONEへ更新した。
+
+## Runner導入手順の文言整理（2026-10-02）
+
+[AWOP-05-10-R11](./05-local-runner/tickets/AWOP-05-10-R11-runner-setup-essential-copy.md)はDONE。4つの操作を維持し、技術的な補足と末尾の重複説明を削除した。対応環境と登録期限を操作欄へ集約。型検査・対象Lint・既存Test 4件・実HTTP 200／HTML確認・diff check成功。2列の配置は維持。画面キャプチャ・Commit・PR・Staging反映は未実施。
+
+[AWOP-05-10-R12](05-local-runner/tickets/AWOP-05-10-R12-beginner-runner-setup.md)はR11受入後のDONE。導入手順の縦1列配置と初回利用者向け文言をawop-webで実装する。
+
+[AWOP-05-10-R13](05-local-runner/tickets/AWOP-05-10-R13-hide-distribution-internals.md)はDONE。DMGの内部Fileを通常のFinder表示で隠し、アプリでWebからの接続先取得を案内する。
+
+[AWOP-05-10-R14](05-local-runner/tickets/AWOP-05-10-R14-copy-runner-connection-values.md)はDONE。冒頭の不要な説明を削除し、接続先と登録コードをWebから明示操作でコピーできるようにする。
+
+[AWOP-05-10-R15](05-local-runner/tickets/AWOP-05-10-R15-regenerate-runner-018.md)はDONE。0.1.8の署名・Apple公証・DMG検証とローカル配信／checksum照合が成功。旧配布File 10件を削除し、新版DMGとsidecarだけを配布領域へ残した。Staging／本番配置・ユーザーの実Runner更新は未実施。
+
+[AWOP-05-10-R16](05-local-runner/tickets/AWOP-05-10-R16-clear-connection-instructions.md)はDONE。接続説明を操作場所が分かる4つの短い小手順へ整理した。Workerとローカル統合後の型検査・対象Test 7件・HTTP表示・diff check成功。別作業の差分を保持し、Commit／PRは未実施。
+
+## ローカルHTTPSでのRunner登録（2026-10-03）
+
+[AWOP-05-10-R17](./05-local-runner/tickets/AWOP-05-10-R17-local-https-startup.md)はDONE。HTTPS設定・実起動・Health 200・局所17Testに加え、利用者によるOAuth設定変更後のGitHubログインと実登録コード発行201を確認した。画面のHTTPS接続先と0.1.9 Download Linkも確認済み。
+
+[AWOP-05-10-R18](./05-local-runner/tickets/AWOP-05-10-R18-runner-system-certificate-trust.md)はDONE。Native起動のsystem CA使用、実Macと固定Nodeの信頼、局所検証を確認し、通常Runnerへ増分を反映した。0.1.9配布物の生成・署名・公証は後続で扱う。
+
+[AWOP-05-10-R19](./05-local-runner/tickets/AWOP-05-10-R19-regenerate-runner-019.md)はDONE。0.1.9の署名・Apple公証・DMG検証・HTTPS実取得とchecksum一致を確認し、ローカル配布を切替えた。旧公開用0.1.8の2Fileを削除し、旧受入原本は保持した。
+
+[AWOP-05-10-R20](./05-local-runner/tickets/AWOP-05-10-R20-runner-native-paste.md)はDONE。標準編集メニューを追加した署名・公証済み0.1.10へ更新し、実Appの両入力でCmd+VとSecure伏字、HTTPS配布のchecksum一致を確認した。
+
+[AWOP-05-10-R21](./05-local-runner/tickets/AWOP-05-10-R21-runner-setup-connection-result.md)はDONE。更新ボタン横に各Runnerの接続結果を表示。通常Webの型検査・局所10Testと実画面の状態表示を確認した。最終文言と狭い画面の目視はブラウザ操作timeoutのため未実施。
+
+[AWOP-05-10-R22](./05-local-runner/tickets/AWOP-05-10-R22-runner-setup-global-connection.md)はDONE。Project bindingを判定から外し、オンラインRunnerを接続成功と表示する。局所10Test・型検査・Lint成功、通常Webへ増分反映済み。GUI再確認は未実施。
+
+[AWOP-05-10-R23](./05-local-runner/tickets/AWOP-05-10-R23-runner-finish-button.md)はDONE。終了ボタンでGUIだけを閉じ、常駐Runnerの継続を実機確認。署名・公証済み0.1.11へローカル更新し、HTTPS実取得checksumも確認済み。
+
+[AWOP-05-10-R24](./05-local-runner/tickets/AWOP-05-10-R24-runner-uninstall-ui.md)はDONE。確認付きアンインストールと安全な削除境界を検証し、署名・公証済み0.1.12へローカル更新済み。実機では確認と取消のみを実行し、現行Runnerは保持した。
+
+[AWOP-05-10-R25](./05-local-runner/tickets/AWOP-05-10-R25-uninstall-applications-copy.md)はDONE。アンインストールで、確認済みApplicationsのRunnerコピーもゴミ箱へ移す。
+
+[AWOP-05-10-R26](./05-local-runner/tickets/AWOP-05-10-R26-runner-registration-removal-api.md)はDONE。Server側の登録削除と認証失効。
+[AWOP-05-10-R27](./05-local-runner/tickets/AWOP-05-10-R27-runner-registration-removal-ui.md)はDONE。名前メニューのRunner登録削除。
+[AWOP-05-10-R28](./05-local-runner/tickets/AWOP-05-10-R28-runner-japanese-errors.md)はDONE。Runnerアプリの日本語エラー案内。
+
+[AWOP-05-10-R29](./05-local-runner/tickets/AWOP-05-10-R29-worker-host-error-notification.md)はDONE。Host開始失敗とCoordinator通知の復旧。
+
+[AWOP-05-10-R30](./05-local-runner/tickets/AWOP-05-10-R30-runner-repository-setup-api.md)はDONE。Runnerアプリ用のRepository設定API。
+
+[AWOP-05-10-R31](./05-local-runner/tickets/AWOP-05-10-R31-runner-repository-setup-entry.md)はDONE。RunnerアプリのローカルRepository実行許可入口。R30固定ContractでMock先行可。
+
+[AWOP-05-10-R32](./05-local-runner/tickets/AWOP-05-10-R32-runner-repository-setup-release.md)はDONE。Repository設定入口を含むRunner 0.1.15のローカル配布。
+
+[AWOP-05-10-R33](./05-local-runner/tickets/AWOP-05-10-R33-runner-start-transition.md)はDONE。Runner終了処理中の再起動と起動ボタンの早期再有効化を防ぐ。
+
+[AWOP-05-10-R34](./05-local-runner/tickets/AWOP-05-10-R34-runner-start-transition-release.md)はDONE。起動操作の修正を含むRunner 0.1.16のローカル配布。
+
+[AWOP-05-10-R35](./05-local-runner/tickets/AWOP-05-10-R35-runner-receipt-intent-api.md)はDONE。実DB必須九件と四ACを確認して受入。[R36](./05-local-runner/tickets/AWOP-05-10-R36-runner-automatic-readiness.md)はDONE。実Production Runner LoopとHTTPS API結合を確認して受入。[R37](./05-local-runner/tickets/AWOP-05-10-R37-runner-pause-resume-ui.md)はDONE。実API結合とattempt-04修正後のNative keyboard・focus確認を終え受入。[R38](./05-local-runner/tickets/AWOP-05-10-R38-runner-automatic-readiness-release.md)はDONE。実結合と0.1.17の署名・公証・ローカルHTTPS配布を確認して受入。開発DB Migration・稼働中Server再起動・利用者の新版導入は未実施。
+
+Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-R39-readiness-migration-regression.md)はDONE。R35 Migrationの非引用識別子を既存projectionで解析し、Schema比較の厳密性を保った対象Test成功を確認して受入。
+
+[AWOP-05-10-R40](./05-local-runner/tickets/AWOP-05-10-R40-repository-setup-error-quality.md)はDONE。PR #131のRepository設定Error classを既存方式へ置き換え、挙動を保った品質Gate修正を行う。
+
+[AWOP-05-10-R41](./05-local-runner/tickets/AWOP-05-10-R41-agent-ci-build-entrypoint.md)はDONE。仕様PR #242のAgent Tooling CIを現Build出力に合わせ、bootstrap検証を保持する。
+
+## アンインストール時の自動登録解除（2026-10-04）
+
+- [AWOP-05-10-R42](./05-local-runner/tickets/AWOP-05-10-R42-runner-self-revocation-api.md)：DONE。固定Contractで並行実装し、実DBと実API結合を必須受入Gateとする。
+- [AWOP-05-10-R43](./05-local-runner/tickets/AWOP-05-10-R43-uninstall-self-revocation.md)：DONE。固定Contractで並行実装し、実DBと実API結合を必須受入Gateとする。
+
+- [AWOP-05-10-R44](./05-local-runner/tickets/AWOP-05-10-R44-uninstall-api-integration.md)：DONE。実Runner／Route／専用DBによる削除・失敗・再試行の結合受入を行う。
+
+## 残るローカル差分のPR統合（2026-10-04）
+
+- [AWOP-05-10-R45](./05-local-runner/tickets/AWOP-05-10-R45-control-plane-local-delta-integration.md)：DONE。Control Planeの未反映差分を既存PRへ統合。
+- [AWOP-05-10-R46](./05-local-runner/tickets/AWOP-05-10-R46-runner-local-delta-integration.md)：DONE。RunnerのAI設定とCUIを既存PRへ統合。
+- [AWOP-05-10-R47](./05-local-runner/tickets/AWOP-05-10-R47-web-local-delta-integration.md)：DONE。Webの未反映画面差分を既存PRへ統合。
+
+- [AWOP-05-10-R48](./05-local-runner/tickets/AWOP-05-10-R48-local-delta-contract-audit.md)：DONE。全差分の照合とRepository間契約レビュー。
+
+- [AWOP-05-10-R49](./05-local-runner/tickets/AWOP-05-10-R49-runner-help-final-delta.md)：DONE。Runner CLI最終差分の統合。
+
+- [AWOP-05-10-R50](./05-local-runner/tickets/AWOP-05-10-R50-web-navigation-ci.md)：DONE。読込後のProject構成ナビゲーションをCIで検証。
+
+- [AWOP-05-10-R51](./05-local-runner/tickets/AWOP-05-10-R51-runner-snapshot-fixture-ci.md)：DONE。Snapshot Testを使い捨てGit Fixtureへ分離。
+
+- [AWOP-05-10-R52](./05-local-runner/tickets/AWOP-05-10-R52-runner-cross-repository-gate.md)：DONE。Control Plane連携検証を通常Runner CIから分離。
+
+- [AWOP-05-10-R53](./05-local-runner/tickets/AWOP-05-10-R53-control-plane-claim-test-build.md)：DONE。連携検証用のClaim RouteをTest Buildへ追加。

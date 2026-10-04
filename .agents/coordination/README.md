@@ -145,3 +145,11 @@ npm run agents -- _jev-assess <ticket.md|ticket-id> <assessment>
 既定の `implementation-tasks/runtime/` はGit対象外の一時情報であり、進捗の正本ではない。`state.json` は割当・attempt、`session.json` はpane、`worker-host/` は回収前artifact、`reports/` は回収済みReportを持つ。
 
 `UNAVAILABLE` をSTOPPEDと推測してcleanupしない。Session／Runtimeを保持してTransportを再確認する。Runtime schemaの移行・削除は稼働Sessionを停止してから行い、正式Ticketを元に復旧する。Test用Runtimeの隔離は[Agent Runtimeの隔離](../../docs/dev/agent-runtime-isolation.md)を参照する。
+
+## Hostの実行事故と通知・Build世代
+
+`npm run agents` は型検査済みの新しいBuild世代を生成し、`repository-agents-current`を原子的に切り替える。起動済みHostは自身の世代を使い続けるため、別CommandのBuildで実行入口を削除しない。稼働Hostが使う旧世代を削除しない。過去世代の整理はSessionの使用終了を確認した別の保守操作で行う。
+
+新Hostはbegin／spawn事故でもsanitizedなexec_error Reportを保存し、Coordinatorへ回収を通知する。通知失敗時はattempt内のnotification.jsonへ未送達を保持し、最大3回、各通知subprocessは15秒以内で再試行する。Transportが利用できない間に到達を保証したり、成功扱いにしたりしない。Coordinatorは保存されたReportを確認して_collectし、部分成果と実行事故をIN_PROGRESSの同じTicketから継続する。
+
+現在起動中のHostはコードを自動更新しない。Host側の新しいReport保存／通知再試行を採用するには、利用者が全WorkerのIDLEを確認したうえでAgent Sessionを再起動する。CoordinatorはSessionを停止／再起動しない。Build入口の修正は新しいCLI呼び出しから使われる。Credential、Raw stderr、秘密の環境値を通知へ含めない。
