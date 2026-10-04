@@ -448,6 +448,16 @@ export function isManagedSessionPane(
 const LEGACY_TUI_SUBMIT_INPUT = "\r";
 const CODEX_KITTY_ENTER_INPUT = "\x1b[13u";
 
+interface WezTermMessageInput {
+  text: string;
+  paste: boolean;
+}
+
+interface WezTermMessageResult {
+  error?: unknown;
+  status: number | null;
+}
+
 function isCodexAgentCommand(agentCommand: string | undefined): boolean {
   const command = String(agentCommand ?? "").trim();
   return command !== "" && basename(command) === "codex";
@@ -456,35 +466,31 @@ function isCodexAgentCommand(agentCommand: string | undefined): boolean {
 export function buildWezTermMessageInputs(
   message: string,
   agentCommand: string | undefined,
-): readonly string[] {
+): readonly WezTermMessageInput[] {
   // Codex enables the kitty keyboard protocol in its TUI. A real Enter key is
   // encoded as CSI 13 u there; raw CR is only the legacy terminal encoding.
-  const submitInput = isCodexAgentCommand(agentCommand)
-    ? CODEX_KITTY_ENTER_INPUT
-    : LEGACY_TUI_SUBMIT_INPUT;
-  return Object.freeze([message, submitInput]);
+  const codex = isCodexAgentCommand(agentCommand);
+  const submitInput = codex ? CODEX_KITTY_ENTER_INPUT : LEGACY_TUI_SUBMIT_INPUT;
+  return Object.freeze([
+    Object.freeze({ text: message, paste: codex }),
+    Object.freeze({ text: submitInput, paste: false }),
+  ]);
 }
 
-function sendWezTermMessage(
+export function sendWezTermMessage(
   wezTermCommand: string,
   paneId: string | undefined,
   message: string,
   agentCommand: string | undefined,
+  execute: (args: string[]) => WezTermMessageResult = (args) =>
+    execWezTerm(wezTermCommand, args, { allowFailure: true }),
 ): boolean {
   if (!paneId) return false;
   for (const input of buildWezTermMessageInputs(message, agentCommand)) {
-    const result = execWezTerm(
-      wezTermCommand,
-      [
-        "cli",
-        "send-text",
-        "--pane-id",
-        String(paneId),
-        "--no-paste",
-        input,
-      ],
-      { allowFailure: true },
-    );
+    const args = ["cli", "send-text", "--pane-id", String(paneId)];
+    if (!input.paste) args.push("--no-paste");
+    args.push(input.text);
+    const result = execute(args);
     if (result.error || result.status !== 0) return false;
   }
   return true;
