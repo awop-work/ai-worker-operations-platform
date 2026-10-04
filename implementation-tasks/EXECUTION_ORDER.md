@@ -217,3 +217,5 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 - [AWOP-05-10-R53](./05-local-runner/tickets/AWOP-05-10-R53-control-plane-claim-test-build.md)：DONE。連携検証用のClaim RouteをTest Buildへ追加。
 
 [AWOP-05-10-R54](./05-local-runner/tickets/AWOP-05-10-R54-demo-runner-readiness-fixture.md)はDONE。R35／R39完了を前提に、PR #131のDemo fixtureを修正。Head 339eaa6の一般CIと必須実DB74件（0 fail／0 skip）を確認して受入。Production Gate・Migrationは不変。既存R42との採番重複を避け、ローカル受入記録をR54へ訂正した。
+
+[AWOP-05-10-R55](./05-local-runner/tickets/AWOP-05-10-R55-runner-task-read-tagged-error.md)はDONE。R46／R49完了を前提に、Runner PR #48のraw Error classと識別箇所を既存tagged方式へ統一。Head d47793bの対象実IPC10件と最終CIを確認して受入。
