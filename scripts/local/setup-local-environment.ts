@@ -79,7 +79,7 @@ function localPathStatus(path: string, label: string) {
   return stat;
 }
 
-function readLocalFile(path: string, label: string): string | undefined {
+export function readLocalFile(path: string, label: string): string | undefined {
   const stat = localPathStatus(path, label);
   if (stat === undefined) return undefined;
   if (!stat.isFile()) fail(`${label} must be a regular file.`);
@@ -90,13 +90,13 @@ function readLocalFile(path: string, label: string): string | undefined {
   }
 }
 
-function readRequiredLocalFile(path: string, label: string): string {
+export function readRequiredLocalFile(path: string, label: string): string {
   const contents = readLocalFile(path, label);
   if (contents === undefined) fail(`${label} is missing.`);
   return contents;
 }
 
-function parseEnvironmentFile(contents: string, label: string): EnvironmentValues {
+export function parseEnvironmentFile(contents: string, label: string): EnvironmentValues {
   const entries = new Map<string, string>();
   for (const [index, line] of contents.split(/\r?\n/u).entries()) {
     const trimmed = line.trim();
@@ -333,7 +333,7 @@ function currentHmacKey(contents: string, label: string): string {
   return currentKey;
 }
 
-function assertRepositoryPackage(path: string, expectedName: string, label: string): void {
+export function assertRepositoryPackage(path: string, expectedName: string, label: string): void {
   const contents = readRequiredLocalFile(resolve(path, "package.json"), `${label}/package.json`);
   const packageInfo = readJsonRecord(contents, `${label}/package.json`);
   if (packageInfo.name !== expectedName) {
@@ -341,28 +341,29 @@ function assertRepositoryPackage(path: string, expectedName: string, label: stri
   }
 }
 
-function requireIgnoreRule(path: string, rule: string, label: string): void {
+export function requireIgnoreRule(path: string, rule: string, label: string): void {
   const contents = readRequiredLocalFile(path, label);
   const rules = new Set(contents.split(/\r?\n/u).map((line) => line.trim()));
   if (!rules.has(rule)) fail(`${label} must ignore ${rule} before local secrets are created.`);
 }
 
-function validateAppBaseUrl(value: string): void {
+export function validateAppBaseUrl(value: string): void {
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
-    fail("APP_BASE_URL must be a valid local HTTP origin.");
+    fail("APP_BASE_URL must be a valid local HTTP or HTTPS origin.");
   }
   if (
-    parsed.protocol !== "http:" ||
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username.length > 0 || parsed.password.length > 0 ||
     !LOOPBACK_HOSTS.has(parsed.hostname) ||
     parsed.port !== "3000" ||
     parsed.pathname !== "/" ||
     parsed.search.length > 0 ||
     parsed.hash.length > 0
   ) {
-    fail("APP_BASE_URL must use local HTTP port 3000.");
+    fail("APP_BASE_URL must use local HTTP or HTTPS port 3000.");
   }
 }
 
@@ -496,11 +497,12 @@ function configureWebEnvironment(
   return "updated";
 }
 
-function validateExistingConfiguration(
+export function validateExistingConfiguration(
   credentialsDirectory: string,
   controlPlaneEnvironment: string,
   localControlPlaneEnvironment: string,
   postgresEnvironment: string | undefined,
+  synchronizeCredential = true,
 ): Readonly<{ databaseCredentialUpdated: boolean; appBaseUrl: string }> {
   const environment = parseEnvironmentFile(controlPlaneEnvironment, "awop-control-plane/.env");
   const localEnvironment = parseEnvironmentFile(
@@ -579,6 +581,9 @@ function validateExistingConfiguration(
     (databaseCredentialStat.mode & 0o777) === 0o600
   ) {
     return { databaseCredentialUpdated: false, appBaseUrl };
+  }
+  if (!synchronizeCredential) {
+    fail("Local database credential is not synchronized; run make local-config first.");
   }
   try {
     writeFileSync(databaseCredentialPath, expectedDatabaseCredential, {
