@@ -13,6 +13,7 @@ import {
 } from "./agent-entry.js";
 import {
   buildWezTermMessageInputs,
+  sendWezTermMessage,
 } from "./launcher.js";
 import {
   buildRolePrompt,
@@ -170,14 +171,20 @@ test("invalid structured output does not leak parser excerpts into the Host repo
   assert.doesNotMatch(JSON.stringify(report), /secret-marker/u);
 });
 
-test("CLI builds publish complete generations while Host entry and imports remain executable", async (t) => {
+test("CLI builds without native TypeScript support and publishes complete generations while Host imports remain executable", async (t) => {
   const fixture = mkdtempSync(join(tmpdir(), "awop-build-race-"));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   const root = resolveRepositoryRoot();
   symlinkSync(join(root, "node_modules"), join(fixture, "node_modules"));
   mkdirSync(join(fixture, "scripts", "agents"), { recursive: true });
   cpSync(join(root, "scripts", "agents", "agent-cli.ts"), join(fixture, "scripts", "agents", "agent-cli.ts"));
-  writeFileSync(join(fixture, "package.json"), '{"type":"module"}');
+  cpSync(join(root, "tsconfig.agents-bootstrap.json"), join(fixture, "tsconfig.agents-bootstrap.json"));
+  const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    scripts: Record<string, string>;
+  };
+  writeFileSync(join(fixture, "package.json"), JSON.stringify({
+    type: "module", scripts: { "agents:build": packageJson.scripts["agents:build"] },
+  }));
   writeFileSync(join(fixture, "tsconfig.agents.json"), JSON.stringify({
     compilerOptions: { module: "NodeNext", target: "ES2022", types: ["node"], skipLibCheck: true, rootDir: ".", noEmitOnError: true },
     include: ["scripts/agents/**/*.ts"],
@@ -185,7 +192,13 @@ test("CLI builds publish complete generations while Host entry and imports remai
   writeFileSync(join(fixture, "scripts", "agents", "dependency.ts"), 'export const version = "first";');
   writeFileSync(join(fixture, "scripts", "agents", "launcher.ts"),
     'import { version } from "./dependency.js"; console.log(version);');
-  assert.equal(buildAgents(fixture), 0);
+  // Exercise the npm entrypoint even on Node versions that normally strip types.
+  const initialBuild = spawnSync("npm", ["run", "agents:build", "--silent"], {
+    cwd: fixture,
+    env: { ...process.env, NODE_OPTIONS: "--no-experimental-strip-types" },
+    encoding: "utf8",
+  });
+  assert.equal(initialBuild.status, 0, initialBuild.stdout + initialBuild.stderr);
   const pointer = join(fixture, "dist", "repository-agents-current");
   const oldGeneration = realpathSync(pointer);
   const oldEntry = join(oldGeneration, "scripts", "agents", "launcher.js");
@@ -345,12 +358,68 @@ test("Codex Worker child environment does not inherit WezTerm transport metadata
 test("Codex Coordinator notifications submit with a kitty keyboard Enter event", () => {
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "codex"),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "/usr/local/bin/codex"),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
+});
+
+test("Codex notification sends the body as paste before a separate Kitty Enter key", () => {
+  const calls: string[][] = [];
+  const sent = sendWezTermMessage(
+    "wezterm",
+    "42",
+    "worker finished",
+    "codex",
+    (args) => {
+      calls.push(args);
+      return { status: 0 };
+    },
+  );
+
+  assert.equal(sent, true);
+  assert.deepEqual(calls, [
+    ["cli", "send-text", "--pane-id", "42", "worker finished"],
+    ["cli", "send-text", "--pane-id", "42", "--no-paste", "\x1b[13u"],
+  ]);
+});
+
+test("Codex notification stops after a body failure and reports either send failure", () => {
+  let bodyCalls = 0;
+  const bodyFailed = sendWezTermMessage(
+    "wezterm",
+    "42",
+    "worker finished",
+    "codex",
+    () => {
+      bodyCalls += 1;
+      return { status: 1 };
+    },
+  );
+  assert.equal(bodyFailed, false);
+  assert.equal(bodyCalls, 1);
+
+  const calls: string[][] = [];
+  const enterFailed = sendWezTermMessage(
+    "wezterm",
+    "42",
+    "worker finished",
+    "codex",
+    (args) => {
+      calls.push(args);
+      return { status: calls.length === 1 ? 0 : 1 };
+    },
+  );
+  assert.equal(enterFailed, false);
+  assert.equal(calls.length, 2);
 });
 
 test("agent-entry Coordinator notifications use the wrapped Codex command", () => {
@@ -362,7 +431,10 @@ test("agent-entry Coordinator notifications use the wrapped Codex command", () =
   assert.equal(command, "codex");
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", command),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
 });
 
@@ -375,7 +447,10 @@ test("agent-entry Coordinator notifications honor a non-Codex base command overr
   assert.equal(command, "claude");
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", command),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
 });
 
@@ -389,21 +464,33 @@ test("direct Agent commands take precedence over the wrapper-only base command s
 
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", codexCommand),
-    ["worker finished", "\x1b[13u"],
+    [
+      { text: "worker finished", paste: true },
+      { text: "\x1b[13u", paste: false },
+    ],
   );
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", claudeCommand),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
 });
 
 test("non-Codex Coordinator notifications retain the legacy carriage-return submit", () => {
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", "claude"),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
   assert.deepEqual(
     buildWezTermMessageInputs("worker finished", undefined),
-    ["worker finished", "\r"],
+    [
+      { text: "worker finished", paste: false },
+      { text: "\r", paste: false },
+    ],
   );
 });
