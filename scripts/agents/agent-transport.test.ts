@@ -171,14 +171,20 @@ test("invalid structured output does not leak parser excerpts into the Host repo
   assert.doesNotMatch(JSON.stringify(report), /secret-marker/u);
 });
 
-test("CLI builds publish complete generations while Host entry and imports remain executable", async (t) => {
+test("CLI builds without native TypeScript support and publishes complete generations while Host imports remain executable", async (t) => {
   const fixture = mkdtempSync(join(tmpdir(), "awop-build-race-"));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   const root = resolveRepositoryRoot();
   symlinkSync(join(root, "node_modules"), join(fixture, "node_modules"));
   mkdirSync(join(fixture, "scripts", "agents"), { recursive: true });
   cpSync(join(root, "scripts", "agents", "agent-cli.ts"), join(fixture, "scripts", "agents", "agent-cli.ts"));
-  writeFileSync(join(fixture, "package.json"), '{"type":"module"}');
+  cpSync(join(root, "tsconfig.agents-bootstrap.json"), join(fixture, "tsconfig.agents-bootstrap.json"));
+  const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    scripts: Record<string, string>;
+  };
+  writeFileSync(join(fixture, "package.json"), JSON.stringify({
+    type: "module", scripts: { "agents:build": packageJson.scripts["agents:build"] },
+  }));
   writeFileSync(join(fixture, "tsconfig.agents.json"), JSON.stringify({
     compilerOptions: { module: "NodeNext", target: "ES2022", types: ["node"], skipLibCheck: true, rootDir: ".", noEmitOnError: true },
     include: ["scripts/agents/**/*.ts"],
@@ -186,7 +192,13 @@ test("CLI builds publish complete generations while Host entry and imports remai
   writeFileSync(join(fixture, "scripts", "agents", "dependency.ts"), 'export const version = "first";');
   writeFileSync(join(fixture, "scripts", "agents", "launcher.ts"),
     'import { version } from "./dependency.js"; console.log(version);');
-  assert.equal(buildAgents(fixture), 0);
+  // Exercise the npm entrypoint even on Node versions that normally strip types.
+  const initialBuild = spawnSync("npm", ["run", "agents:build", "--silent"], {
+    cwd: fixture,
+    env: { ...process.env, NODE_OPTIONS: "--no-experimental-strip-types" },
+    encoding: "utf8",
+  });
+  assert.equal(initialBuild.status, 0, initialBuild.stdout + initialBuild.stderr);
   const pointer = join(fixture, "dist", "repository-agents-current");
   const oldGeneration = realpathSync(pointer);
   const oldEntry = join(oldGeneration, "scripts", "agents", "launcher.js");
