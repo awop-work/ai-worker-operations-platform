@@ -9,6 +9,7 @@ const retired = readFileSync(join(root, ".github/workflows/deploy-staging.yml"),
 
 test("production workflow deploys main history to the promoted current host", () => {
   assert.match(workflow, /environment: production/u);
+  assert.match(workflow, /github\.ref == \'refs\/heads\/main\'/u);
   assert.match(workflow, /deployment\/production\/release\.json/u);
   assert.match(workflow, /APP_BASE_URL=https:\/\/awop\.app/u);
   assert.match(workflow, /AWOP_PRODUCTION_HOST/u);
@@ -36,4 +37,10 @@ test("retired staging workflow cannot be dispatched", () => {
   assert.match(retired, /Deploy Staging \(Retired\)/u);
   assert.doesNotMatch(retired, /workflow_dispatch:/u);
   assert.doesNotMatch(retired, /deployment\/staging\/deploy\.sh/u);
+});
+
+test("manual production dispatch is pinned to main", () => {
+  const dispatch = readFileSync(join(root, "deployment/production/dispatch.sh"), "utf8");
+  assert.match(dispatch, /ref="main"/u);
+  assert.doesNotMatch(dispatch, /AWOP_DEPLOY_REF/u);
 });

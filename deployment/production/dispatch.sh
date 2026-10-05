@@ -23,7 +23,7 @@ fi
 
 repository="awop-work/ai-worker-operations-platform"
 workflow="deploy-production.yml"
-ref="${AWOP_DEPLOY_REF:-main}"
+ref="main"
 
 args=(
   "$workflow"
