@@ -28,6 +28,7 @@ const inaccessibleRecordParent = join(hostRoot, "var/lib/awop");
 const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
+let nextWorkflowRunId = 10000;
 
 mkdirSync(fakeBin);
 mkdirSync(recordsDirectory);
@@ -371,7 +372,7 @@ function createArtifact(
   workflowRunAttempt = "1",
 ): DeploymentArtifact {
   const directory = mkdtempSync(join(testRoot, "artifact-"));
-  const workflowRunId = "10001";
+  const workflowRunId = String(++nextWorkflowRunId);
   const applicationDirectory = join(directory, "application");
   mkdirSync(applicationDirectory);
   writeFileSync(join(applicationDirectory, "index.txt"), "fixture application\n");
