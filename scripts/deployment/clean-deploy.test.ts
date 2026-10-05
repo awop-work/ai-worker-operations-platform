@@ -579,6 +579,11 @@ function runPreflight(
     testRoot,
     artifact.releaseId + "-attempt-" + artifact.workflowRunAttempt + "-manifest.json",
   );
+  const recordPath = join(recordsDirectory, preflightRecordName(artifact));
+  const hostRecordPath = join(hostRoot, "var/lib/awop/deployments", preflightRecordName(artifact));
+  rmSync(capturedManifestPath, { force: true });
+  rmSync(recordPath, { force: true });
+  rmSync(hostRecordPath, { force: true });
  const result = spawnSync(
     "bash",
     [
@@ -616,7 +621,6 @@ function runPreflight(
       },
     },
   );
-  const recordPath = join(recordsDirectory, preflightRecordName(artifact));
   return {
     status: result.status,
     output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
