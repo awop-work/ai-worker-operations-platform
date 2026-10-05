@@ -182,9 +182,8 @@ jobs:
             throw new Error("source_repository does not match the matrix target.");
           }
 
-          const ref = sourceSha === "" ? entry.branch : sourceSha;
           console.log(`repository=${entry.repository}`);
-          console.log(`ref=${ref}`);
+          console.log(`ref=${entry.branch}`);
           console.log(`branch=${entry.branch}`);
           console.log(`migration_compatibility=${release.controlPlane.migrationCompatibility}`);
           console.log(`public_base_url=${release.publicBaseUrl}`);
@@ -197,28 +196,23 @@ jobs:
           ref: ${{ steps.release.outputs.ref }}
           token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
           persist-credentials: false
+          fetch-depth: 0
           path: sources/application
 
-      - name: Record resolved source SHA
+      - name: Verify requested source is on main and record SHA
         id: resolved
         shell: bash
-        run: |
-          set -euo pipefail
-          printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Configure read-only Protocol access
-        shell: bash
         env:
-          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
-          test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
-          key="$RUNNER_TEMP/awop-protocol"
-          known_hosts="$RUNNER_TEMP/github-known-hosts"
-          printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$key"
-          chmod 600 "$key"
-          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
-          chmod 600 "$known_hosts"
+          main_sha="$(git -C sources/application rev-parse HEAD)"
+          commit="${SOURCE_SHA:-$main_sha}"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C sources/application cat-file -t "$commit")" = commit
+          git -C sources/application merge-base --is-ancestor "$commit" "$main_sha"
+          git -C sources/application checkout --detach "$commit"
+          printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Ensure Linux amd64 build runtime
         shell: bash
@@ -236,6 +230,24 @@ jobs:
           docker info >/dev/null
           docker pull --platform linux/amd64 node:24.14.0-bookworm
 
+      - name: Fetch Protocol mirror and remove credential
+        shell: bash
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/awop-protocol"
+          known_hosts="$RUNNER_TEMP/github-known-hosts"
+          mirror="$RUNNER_TEMP/awop-production-protocol.git"
+          test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
+          rm -rf "$mirror"
+          printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$key"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          trap 'rm -f "$key" "$known_hosts"' EXIT
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$known_hosts -o StrictHostKeyChecking=yes"
+          git clone --mirror ssh://git@github.com/awop-work/awop-protocol.git "$mirror"
+
       - name: Install target dependencies and validate Control Plane schema
         shell: bash
         env:
@@ -249,10 +261,8 @@ jobs:
             --name "$container_name"
             --platform linux/amd64
             --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
-            --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"
-            --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"
+            --volume "$RUNNER_TEMP/awop-production-protocol.git:/run/awop-protocol.git:ro"
             --workdir /workspace
-            --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'
             --env "DEPLOY_TARGET=$DEPLOY_TARGET"
           )
 
@@ -265,15 +275,15 @@ jobs:
 
           docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
             set -euo pipefail
-            npm ci --ignore-scripts=false --no-audit --no-fund
+            git config --global protocol.file.allow always
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf ssh://git@github.com/awop-work/awop-protocol.git
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf git@github.com:awop-work/awop-protocol.git
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf https://github.com/awop-work/awop-protocol.git
+            npm ci --no-audit --no-fund
             if [ "$DEPLOY_TARGET" = "control-plane" ]; then
               ./node_modules/.bin/prisma validate --schema=prisma
             fi
           '
-
-      - name: Remove Protocol SSH credential
-        if: always()
-        run: rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
 
       - name: Prepare Production SSH credential for preflight
         env:
@@ -491,6 +501,7 @@ jobs:
           done
 
           rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+          rm -rf "$RUNNER_TEMP/awop-production-protocol.git"
           rm -f "$RUNNER_TEMP/awop-production-preflight-key" "$RUNNER_TEMP/awop-production-preflight-known-hosts"
           rm -f "$RUNNER_TEMP/awop-production-deploy-key" "$RUNNER_TEMP/awop-production-known-hosts"
           rm -rf \
