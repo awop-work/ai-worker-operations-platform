@@ -90,7 +90,11 @@ remote_path="\${destination#*:}"
 if [[ "$remote_path" == /tmp/awop-* ]]; then
   remote_path="$DEPLOY_TEST_ROOT$remote_path"
 fi
-mkdir -p "$(dirname "$remote_path")"
+if [[ "$remote_path" == */ ]]; then
+  mkdir -p "$remote_path"
+else
+  mkdir -p "$(dirname "$remote_path")"
+fi
 cp "$source" "$remote_path"
 if [[ -n "\${DEPLOY_TEST_CAPTURE_MANIFEST:-}" ]]; then cp "$source" "$DEPLOY_TEST_CAPTURE_MANIFEST"; fi
 `,
