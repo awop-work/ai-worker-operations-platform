@@ -17,6 +17,7 @@ next-env.d.ts
 # Local development agent coordination state
 implementation-tasks/runtime
 implementation-tasks/acceptance-artifacts/
+/acceptance-artifacts/
 
 # Legacy root coordination artifacts (current state lives under implementation-tasks/runtime)
 /runtime/state.json

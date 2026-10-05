@@ -405,6 +405,21 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-21-C19 | [WebのPR引渡し](./tickets/AWOP-09-21-C19-web-pr-delivery.md) | 1 | C12、C13 | DONE |
 
 
+## プロジェクト構成の初期分析設定修正（2026-10-05）
+
+初回リリースのRepository別表示・解析は [AWOP-09-19-C19-R2](./tickets/AWOP-09-19-C19-R2-repository-maps.md) で対応した（DONE）。[R2-D0 API](./tickets/AWOP-09-19-C19-R2-D0-repository-map-api.md) → [R2-D1 Web](./tickets/AWOP-09-19-C19-R2-D1-repository-map-view.md) の契約依存を検証した。全体Map・自動再取得は含めない。実ブラウザはログイン切れのため認証後操作を未確認。
+
+| Ticket | 対象 | 状態 |
+| --- | --- | --- |
+| [AWOP-09-19-C19-R1](./tickets/AWOP-09-19-C19-R1-project-analysis-setup.md) | 解除済み除外・commit反映・Runner AI条件・Repository選択 | DONE |
+| [R1-D0](./tickets/AWOP-09-19-C19-R1-D0-analysis-setup-api.md) | API・登録・開始条件 | DONE |
+| [R1-D1](./tickets/AWOP-09-19-C19-R1-D1-analysis-repository-selection.md) | Web選択・表示（固定読取契約で先行） | DONE |
+| [R1-D2](./tickets/AWOP-09-19-C19-R1-D2-analysis-setup-acceptance.md) | DB・結合・独立レビュー・反映 | DONE |
+| [R2-D0](./tickets/AWOP-09-19-C19-R2-D0-repository-map-api.md) | Repository別Map API・開始条件 | DONE |
+| [R2-D1](./tickets/AWOP-09-19-C19-R2-D1-repository-map-view.md) | Repository切り替え・状態・手動再取得 | DONE |
+
+利用者が正式Ticket化と修正継続を依頼。R2は専用DB・型検査・interactionで受け入れ、通常のControl PlaneとWebへ反映した。チャット要件整理R68〜R71とはScopeを分離した。
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則
