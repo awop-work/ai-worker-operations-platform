@@ -28,7 +28,6 @@ const inaccessibleRecordParent = join(hostRoot, "var/lib/awop");
 const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
-let nextWorkflowRunId = 10000;
 
 mkdirSync(fakeBin);
 mkdirSync(recordsDirectory);
@@ -68,7 +67,9 @@ while (($#)); do
   esac
 done
 if (($#)); then
-  exec bash -c "$*"
+  command="$*"
+  command="\${command//\/tmp\/awop-/$DEPLOY_TEST_ROOT\/tmp\/awop-}"
+  exec bash -c "$command"
 fi
 exec bash
 `,
@@ -86,6 +87,9 @@ done
 source="$1"
 destination="$2"
 remote_path="\${destination#*:}"
+if [[ "$remote_path" == /tmp/awop-* ]]; then
+  remote_path="$DEPLOY_TEST_ROOT$remote_path"
+fi
 mkdir -p "$(dirname "$remote_path")"
 cp "$source" "$remote_path"
 if [[ -n "\${DEPLOY_TEST_CAPTURE_MANIFEST:-}" ]]; then cp "$source" "$DEPLOY_TEST_CAPTURE_MANIFEST"; fi
@@ -372,7 +376,7 @@ function createArtifact(
   workflowRunAttempt = "1",
 ): DeploymentArtifact {
   const directory = mkdtempSync(join(testRoot, "artifact-"));
-  const workflowRunId = String(++nextWorkflowRunId);
+  const workflowRunId = "10001";
   const applicationDirectory = join(directory, "application");
   mkdirSync(applicationDirectory);
   writeFileSync(join(applicationDirectory, "index.txt"), "fixture application\n");
@@ -579,11 +583,6 @@ function runPreflight(
     testRoot,
     artifact.releaseId + "-attempt-" + artifact.workflowRunAttempt + "-manifest.json",
   );
-  const recordPath = join(recordsDirectory, preflightRecordName(artifact));
-  const hostRecordPath = join(hostRoot, "var/lib/awop/deployments", preflightRecordName(artifact));
-  rmSync(capturedManifestPath, { force: true });
-  rmSync(recordPath, { force: true });
-  rmSync(hostRecordPath, { force: true });
  const result = spawnSync(
     "bash",
     [
@@ -621,6 +620,7 @@ function runPreflight(
       },
     },
   );
+  const recordPath = join(recordsDirectory, preflightRecordName(artifact));
   return {
     status: result.status,
     output: `${result.stdout ?? ""}${result.stderr ?? ""}`,
