@@ -379,3 +379,7 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 [AWOP-05-10-R55](tickets/AWOP-05-10-R55-runner-task-read-tagged-error.md)はDONE。Runner PR #48のTask読取Errorを既存tagged方式へ合わせ、安全なCLI案内と想定外Errorの秘匿を維持。Head d47793bの対象実IPC10件と最終CI（Integration171件・Build・unsigned配布検証）を確認して受入。
 
 [AWOP-05-10-R56](tickets/AWOP-05-10-R56-coordinator-notification-bracketed-paste.md)はDONE。開発用Coordinator通知の本文pasteとEnterを分離した。Node 24で17 test（0 fail／0 skip）と隔離端末のpaste境界を確認して受入。既存Hostへの反映には利用者によるSession再起動が必要。
+
+- [AWOP-05-10-R74-CI](tickets/AWOP-05-10-R74-CI-control-plane-class-gate.md)：DONE。PR #132のclass禁止Gateを修正し、既存拒否判定を保持する。
+
+- [AWOP-05-10-R74-DB](tickets/AWOP-05-10-R74-DB-demo-critical-gate.md)：IN_PROGRESS。Critical DBのDemo初期分析409を現在の開始条件に沿って調査・修正。

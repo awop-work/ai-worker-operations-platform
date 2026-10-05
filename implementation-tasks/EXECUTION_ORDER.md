@@ -260,3 +260,7 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 [AWOP-05-10-R55](./05-local-runner/tickets/AWOP-05-10-R55-runner-task-read-tagged-error.md)はDONE。R46／R49完了を前提に、Runner PR #48のraw Error classと識別箇所を既存tagged方式へ統一。Head d47793bの対象実IPC10件と最終CIを確認して受入。
 
 [AWOP-05-10-R56](./05-local-runner/tickets/AWOP-05-10-R56-coordinator-notification-bracketed-paste.md)はDONE。R29の通知transportで本文pasteとEnterを分離し、17 testと隔離端末検証を確認して受入。既存Hostへの反映には利用者によるSession再起動が必要。
+
+- [AWOP-05-10-R74-CI](./05-local-runner/tickets/AWOP-05-10-R74-CI-control-plane-class-gate.md)：DONE。R74-C受入後のPR #132 CI指摘を最小修正。通常checkと変更された拒否境界を検証する。
+
+- [AWOP-05-10-R74-DB](./05-local-runner/tickets/AWOP-05-10-R74-DB-demo-critical-gate.md)：IN_PROGRESS。Critical DBのDemo初期分析409を現在の開始条件に沿って調査・修正。
