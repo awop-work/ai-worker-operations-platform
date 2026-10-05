@@ -34,3 +34,12 @@ R63/R67の未完了approved Task作成等を新機能として足さない。正
 ## 最新利用者指示とPR進行
 
 追加のローカル検証を待たずにPRを作成する。PR本文は変更内容だけとする。受入済み/検証済みEvidenceは保持し、未確認ACを成功に書き換えない。Web PR #40、Runner PR #50作成済み。Control Planeと仕様PRを作成中。Runnerの署名配布/Deployを追加しない。
+
+## PR作成記録
+
+- Control Plane: https://github.com/awop-work/awop-control-plane/pull/134（develop）
+- Web: https://github.com/awop-work/awop-web/pull/40（develop）
+- Runner: https://github.com/awop-work/awop-runner/pull/50（main）
+- 仕様: https://github.com/awop-work/ai-worker-operations-platform/pull/246（main）
+
+最新利用者指示どおり追加ローカル検証を待たずPR作成を完了。受入GateのEvidenceと正式状態は別に保持し、未確認ACは未確認のまま。CI固定Runner SHAの更新は今回PR作成の前提から外し、後続確認対象として保持。

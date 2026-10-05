@@ -269,4 +269,4 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 
 - [AWOP-05-10-R75](./05-local-runner/tickets/AWOP-05-10-R75-project-maps-ui.md)：DONE。プロジェクト構成のtoolbar配置、UUID表示、補助見出しとProvider表示を整理。
 - [AWOP-05-10-R76](./05-local-runner/tickets/AWOP-05-10-R76-local-source-cleanup.md)：DONE。C/W/Rを受入、必要41変更fileをGroup作業ツリーに保持、不要203差分・maintenance stash4件・一時Sourceコピーを処分。R63/R67の一時予約解除。未公開機能の実DB/実連携Gateは未確認、Commit/Push・公開なし。
-- [AWOP-05-10-R77](./05-local-runner/tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：IN_PROGRESS。C/W/Rの最終回帰とCoordinator専用DB Gate後に4Repo PR。CとRのbuild完了後DB process実行、Runner受入commit提示後CP manual-only CI固定SHA更新。
+- [AWOP-05-10-R77](./05-local-runner/tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：IN_PROGRESS。PR作成済み：CP #134、Web #40、Runner #50、仕様 #246。利用者指示により追加ローカル検証を待たず引渡し。受入GateはEvidenceに基づき別途保持。配布/Deployなし。
