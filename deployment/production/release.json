@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "environment": "production",
+  "publicBaseUrl": "https://awop.app",
+  "web": {
+    "repository": "awop-work/awop-web",
+    "branch": "main"
+  },
+  "controlPlane": {
+    "repository": "awop-work/awop-control-plane",
+    "branch": "main",
+    "migrationCompatibility": "expand-compatible"
+  }
+}

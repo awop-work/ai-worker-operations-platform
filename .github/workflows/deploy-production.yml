@@ -1,0 +1,510 @@
+name: Deploy Production
+
+on:
+  pull_request:
+    paths:
+      - 'deployment/production/**'
+      - 'scripts/deployment/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.deployment-tests.json'
+      - '.github/workflows/deploy-production.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Component to deploy manually: web or control-plane; empty deploys both"
+        required: false
+        type: string
+      source_repository:
+        description: Repository that triggered this deploy; empty for a manual deploy
+        required: false
+        type: string
+      source_sha:
+        description: Exact merged commit SHA for the triggering repository
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: self-hosted
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install deployment check dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Validate release contract
+        run: npm run check:deployment
+
+      - name: Exercise clean and previous-release deploy paths
+        run: npm run test:deployment
+
+      - name: Check whitespace
+        run: git diff --check
+
+  plan:
+    needs: validate
+    runs-on: self-hosted
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve deploy targets
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DEPLOY_TARGET: ${{ inputs.target }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from "node:fs";
+
+          if (process.env.EVENT_NAME === "pull_request") {
+            console.log("targets=[]");
+            process.exit(0);
+          }
+
+          const release = JSON.parse(
+            readFileSync("deployment/production/release.json", "utf8"),
+          );
+          const requestedTarget = process.env.DEPLOY_TARGET?.trim() ?? "";
+          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
+          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
+
+          if ((sourceRepository === "") !== (sourceSha === "")) {
+            throw new Error("source_repository and source_sha must be supplied together.");
+          }
+          if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
+            throw new Error("source_sha must be a full Git commit SHA.");
+          }
+
+          const repositoryTargets = {
+            [release.web.repository]: "web",
+            [release.controlPlane.repository]: "control-plane",
+          };
+
+          let targets;
+          if (sourceRepository !== "") {
+            const inferredTarget = repositoryTargets[sourceRepository];
+            if (inferredTarget === undefined) {
+              throw new Error("Unsupported production source repository.");
+            }
+            if (
+              requestedTarget !== "" &&
+              requestedTarget !== inferredTarget
+            ) {
+              throw new Error("target does not match source_repository.");
+            }
+            targets = [inferredTarget];
+          } else if (requestedTarget === "" || requestedTarget === "both") {
+            targets = ["web", "control-plane"];
+          } else if (
+            requestedTarget === "web" ||
+            requestedTarget === "control-plane"
+          ) {
+            targets = [requestedTarget];
+          } else {
+            throw new Error("target must be web, control-plane, both, or empty.");
+          }
+
+          console.log(`targets=${JSON.stringify(targets)}`);
+          NODE
+
+  build:
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'awop-work/ai-worker-operations-platform' && vars.AWOP_PRODUCTION_DEPLOY_ENABLED == 'true' }}
+    needs: plan
+    runs-on: self-hosted
+    environment: production
+    concurrency:
+      group: awop-production-deploy-${{ matrix.target }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve target source
+        id: release
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from "node:fs";
+
+          const release = JSON.parse(
+            readFileSync("deployment/production/release.json", "utf8"),
+          );
+          const target = process.env.DEPLOY_TARGET;
+          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
+          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
+          const entries = {
+            web: release.web,
+            "control-plane": release.controlPlane,
+          };
+          const entry = entries[target];
+
+          if (entry === undefined) {
+            throw new Error("Unsupported deploy target.");
+          }
+          if (sourceRepository !== "" && sourceRepository !== entry.repository) {
+            throw new Error("source_repository does not match the matrix target.");
+          }
+
+          console.log(`repository=${entry.repository}`);
+          console.log(`ref=${entry.branch}`);
+          console.log(`branch=${entry.branch}`);
+          console.log(`migration_compatibility=${release.controlPlane.migrationCompatibility}`);
+          console.log(`public_base_url=${release.publicBaseUrl}`);
+          NODE
+
+      - name: Check out target application
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.release.outputs.repository }}
+          ref: ${{ steps.release.outputs.ref }}
+          token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 0
+          path: sources/application
+
+      - name: Verify requested source is on main and record SHA
+        id: resolved
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          main_sha="$(git -C sources/application rev-parse HEAD)"
+          commit="${SOURCE_SHA:-$main_sha}"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C sources/application cat-file -t "$commit")" = commit
+          git -C sources/application merge-base --is-ancestor "$commit" "$main_sha"
+          git -C sources/application checkout --detach "$commit"
+          printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure Linux amd64 build runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! docker info >/dev/null 2>&1; then
+            if [ "$(uname -s)" = "Darwin" ]; then
+              docker desktop start >/dev/null 2>&1 || true
+              for attempt in {1..45}; do
+                docker info >/dev/null 2>&1 && break
+                sleep 2
+              done
+            fi
+          fi
+          docker info >/dev/null
+          docker pull --platform linux/amd64 node:24.14.0-bookworm
+
+      - name: Fetch Protocol mirror and remove credential
+        shell: bash
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/awop-protocol"
+          known_hosts="$RUNNER_TEMP/github-known-hosts"
+          mirror="$RUNNER_TEMP/awop-production-protocol.git"
+          test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
+          rm -rf "$mirror"
+          printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$key"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
+          trap 'rm -f "$key" "$known_hosts"' EXIT
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$known_hosts -o StrictHostKeyChecking=yes"
+          git clone --mirror ssh://git@github.com/awop-work/awop-protocol.git "$mirror"
+
+      - name: Install target dependencies and validate Control Plane schema
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+
+          container_name="awop-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-preflight"
+          docker_args=(
+            --rm
+            --name "$container_name"
+            --platform linux/amd64
+            --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
+            --volume "$RUNNER_TEMP/awop-production-protocol.git:/run/awop-protocol.git:ro"
+            --workdir /workspace
+            --env "DEPLOY_TARGET=$DEPLOY_TARGET"
+          )
+
+          if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+            docker_args+=(
+              --env APP_BASE_URL=https://awop.app
+              --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'
+            )
+          fi
+
+          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+            set -euo pipefail
+            git config --global protocol.file.allow always
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf ssh://git@github.com/awop-work/awop-protocol.git
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf git@github.com:awop-work/awop-protocol.git
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf https://github.com/awop-work/awop-protocol.git
+            npm ci --no-audit --no-fund
+            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+              ./node_modules/.bin/prisma validate --schema=prisma
+            fi
+          '
+
+      - name: Prepare Production SSH credential for preflight
+        env:
+          AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_PRODUCTION_SSH_PRIVATE_KEY }}
+          AWOP_PRODUCTION_KNOWN_HOSTS: ${{ secrets.AWOP_PRODUCTION_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_PRODUCTION_SSH_PRIVATE_KEY"
+          test -n "$AWOP_PRODUCTION_KNOWN_HOSTS"
+          printf '%s\n' "$AWOP_PRODUCTION_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/awop-production-preflight-key"
+          printf '%s\n' "$AWOP_PRODUCTION_KNOWN_HOSTS" > "$RUNNER_TEMP/awop-production-preflight-known-hosts"
+          chmod 600 "$RUNNER_TEMP/awop-production-preflight-key" "$RUNNER_TEMP/awop-production-preflight-known-hosts"
+
+      - name: Preflight Production configuration and Migration status before Build
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
+          APPLICATION_BRANCH: ${{ steps.release.outputs.branch }}
+          APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
+          MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
+          PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
+          AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_PRODUCTION_HOST }}
+          AWOP_PRODUCTION_SSH_KEY_FILE: ${{ runner.temp }}/awop-production-preflight-key
+          AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-preflight-known-hosts
+        run: |
+          set -euo pipefail
+          bash deployment/production/preflight.sh \
+            "$DEPLOY_TARGET" \
+            "$GITHUB_WORKSPACE/sources/application" \
+            "$APPLICATION_SHA" \
+            "$APPLICATION_REPOSITORY" \
+            "$APPLICATION_BRANCH" \
+            "$MIGRATION_COMPATIBILITY" \
+            "$PUBLIC_BASE_URL" \
+            "$GITHUB_RUN_ID" \
+            "$GITHUB_RUN_ATTEMPT"
+
+      - name: Remove Production preflight SSH credential
+        if: always()
+        run: rm -f "$RUNNER_TEMP/awop-production-preflight-key" "$RUNNER_TEMP/awop-production-preflight-known-hosts"
+
+      - name: Build target for Linux amd64
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          container_name="awop-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-build"
+          docker_args=(
+            --rm
+            --name "$container_name"
+            --platform linux/amd64
+            --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
+            --workdir /workspace
+            --env "DEPLOY_TARGET=$DEPLOY_TARGET"
+          )
+
+          if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+            docker_args+=(
+              --env APP_BASE_URL=https://awop.app
+              --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'
+            )
+          fi
+
+          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+            set -euo pipefail
+            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
+              npm run build:web
+            else
+              npm run build
+            fi
+            rm -rf .next/cache .git
+          '
+
+      - name: Package target release
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
+          APPLICATION_BRANCH: ${{ steps.release.outputs.branch }}
+          APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
+          MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
+          PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
+          rm -rf "$release"
+          mkdir -p "$release"
+
+          package_container="awop-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-package"
+
+          docker run --rm --name "$package_container" --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE/sources/application:/source:ro" \
+            --volume "$release:/release" \
+            --workdir /source \
+            node:24.14.0-bookworm \
+            bash -lc 'tar --exclude=".DS_Store" --exclude="._*" -czf /release/application.tar.gz .'
+
+          if tar -tzf "$release/application.tar.gz" | grep -Eq '(^|/)\._'; then
+            echo "Release contains macOS AppleDouble metadata." >&2
+            exit 1
+          fi
+
+          cp "deployment/production/systemd/awop-${DEPLOY_TARGET}.service" "$release/service.unit"
+
+          artifact_digest="$(
+            RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { readFileSync } from "node:fs";
+          import { join } from "node:path";
+
+          const directory = process.env.RELEASE_DIRECTORY;
+          const hash = createHash("sha256");
+          for (const name of ["application.tar.gz", "service.unit"]) {
+            const content = readFileSync(join(directory, name));
+            hash.update(name);
+            hash.update("\0");
+            hash.update(String(content.byteLength));
+            hash.update("\0");
+            hash.update(content);
+            hash.update("\0");
+          }
+          process.stdout.write(hash.digest("hex"));
+          NODE
+          )"
+
+          ARTIFACT_DIGEST="$artifact_digest" RELEASE_DIRECTORY="$release" node --input-type=module <<'NODE'
+          import { writeFileSync } from "node:fs";
+          import { join } from "node:path";
+
+          const target = process.env.DEPLOY_TARGET;
+          const commit = process.env.APPLICATION_SHA;
+          const artifactDigest = process.env.ARTIFACT_DIGEST;
+          if (!/^[0-9a-f]{64}$/u.test(artifactDigest ?? "")) {
+            throw new Error("Invalid deployment artifact digest.");
+          }
+          const sourceReleaseId = `${target}-${commit.slice(0, 12)}`;
+          const manifest = {
+            schemaVersion: 3,
+            environment: "production",
+            target,
+            sourceReleaseId,
+            artifactDigest,
+            releaseId: `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`,
+            publicBaseUrl: process.env.PUBLIC_BASE_URL,
+            application: {
+              repository: process.env.APPLICATION_REPOSITORY,
+              branch: process.env.APPLICATION_BRANCH,
+              commit,
+            },
+            ...(target === "control-plane"
+              ? { migrationCompatibility: process.env.MIGRATION_COMPATIBILITY }
+              : {}),
+            workflowRunId: process.env.GITHUB_RUN_ID,
+            workflowRunAttempt: process.env.GITHUB_RUN_ATTEMPT,
+          };
+          writeFileSync(
+            join(process.env.RELEASE_DIRECTORY, "release-manifest.json"),
+            JSON.stringify(manifest, null, 2) + "\n",
+          );
+          NODE
+
+          (
+            cd "$release"
+            sha256sum application.tar.gz service.unit release-manifest.json > SHA256SUMS
+          )
+
+          (
+            cd "$release"
+            sha256sum -c SHA256SUMS
+          )
+
+      - name: Prepare Production SSH credential
+        env:
+          AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_PRODUCTION_SSH_PRIVATE_KEY }}
+          AWOP_PRODUCTION_KNOWN_HOSTS: ${{ secrets.AWOP_PRODUCTION_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$AWOP_PRODUCTION_SSH_PRIVATE_KEY"
+          test -n "$AWOP_PRODUCTION_KNOWN_HOSTS"
+          printf '%s\n' "$AWOP_PRODUCTION_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/awop-production-deploy-key"
+          printf '%s\n' "$AWOP_PRODUCTION_KNOWN_HOSTS" > "$RUNNER_TEMP/awop-production-known-hosts"
+          chmod 600 "$RUNNER_TEMP/awop-production-deploy-key" "$RUNNER_TEMP/awop-production-known-hosts"
+
+      - name: Deploy Production release
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+          AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_PRODUCTION_HOST }}
+          AWOP_PRODUCTION_SSH_KEY_FILE: ${{ runner.temp }}/awop-production-deploy-key
+          AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-known-hosts
+        run: bash deployment/production/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
+
+      - name: Upload deployment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: awop-production-evidence-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/awop-release-build-${{ matrix.target }}/release-manifest.json
+            ${{ runner.temp }}/awop-release-build-${{ matrix.target }}/SHA256SUMS
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
+
+      - name: Clean build runtime
+        if: always()
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set +e
+          prefix="awop-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}"
+          for suffix in preflight build package; do
+            docker rm -f "${prefix}-${suffix}" >/dev/null 2>&1 || true
+          done
+
+          rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
+          rm -rf "$RUNNER_TEMP/awop-production-protocol.git"
+          rm -f "$RUNNER_TEMP/awop-production-preflight-key" "$RUNNER_TEMP/awop-production-preflight-known-hosts"
+          rm -f "$RUNNER_TEMP/awop-production-deploy-key" "$RUNNER_TEMP/awop-production-known-hosts"
+          rm -rf \
+            "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
+            "$GITHUB_WORKSPACE/sources/application"
+
