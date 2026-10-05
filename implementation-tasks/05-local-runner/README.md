@@ -385,3 +385,5 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R74-DB](tickets/AWOP-05-10-R74-DB-demo-critical-gate.md)：DONE。Critical DBのDemo初期分析409を現在の開始条件に沿って調査・修正。
 
 - [AWOP-05-10-R74-M](tickets/AWOP-05-10-R74-M-manual-intake-ci.md)：DONE。専用intake CIを既存workflow_dispatch時のみ実行。
+
+- [AWOP-05-10-R75](tickets/AWOP-05-10-R75-project-maps-ui.md)：DONE。プロジェクト構成のtoolbar配置、UUID表示、補助見出しとProvider表示を整理。
