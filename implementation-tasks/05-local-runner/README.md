@@ -387,3 +387,5 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R74-M](tickets/AWOP-05-10-R74-M-manual-intake-ci.md)：DONE。専用intake CIを既存workflow_dispatch時のみ実行。
 
 - [AWOP-05-10-R75](tickets/AWOP-05-10-R75-project-maps-ui.md)：DONE。プロジェクト構成のtoolbar配置、UUID表示、補助見出しとProvider表示を整理。
+- [AWOP-05-10-R76](tickets/AWOP-05-10-R76-local-source-cleanup.md)：DONE。必要41変更fileをGroup作業ツリーに残し、不要203差分・maintenance stash4件・一時Sourceコピーを処分。C/W/R受入、未公開機能の実DB/実連携Gateは別途未確認。Commit/Push・公開なし。
+- [AWOP-05-10-R77](tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：IN_PROGRESS。PR作成済み：CP #134、Web #40、Runner #50、仕様 #246。利用者指示により追加ローカル検証を待たず引渡し。受入GateはEvidenceに基づき別途保持。配布/Deployなし。
