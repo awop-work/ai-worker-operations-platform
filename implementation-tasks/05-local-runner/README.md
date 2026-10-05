@@ -371,7 +371,7 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R71](tickets/AWOP-05-10-R71-request-intake-integration.md)：DONE。固定ローカル成果物でRunner／サーバー／専用DB 31件を結合検証し、R72・R73のWeb質問回答経路を確認。
 - [AWOP-05-10-R72](tickets/AWOP-05-10-R72-web-clarifying-question-read.md)：DONE。Web会話で保存済み未回答質問のIDと質問文を本人限定で読む。専用DB 7件成功。
 - [AWOP-05-10-R73](tickets/AWOP-05-10-R73-web-clarifying-answer.md)：DONE。Webで保存済み質問を表示し、選んだ質問IDで回答する。画面統合36件とR72 fixture接続を確認。
-- [AWOP-05-10-R74](tickets/AWOP-05-10-R74-local-difference-pr-delivery.md)：IN_PROGRESS。現在の全差分を統合して5 RepositoryのPRへ届け、ローカル生成物をgitignoreで除外する。子Ticket：[Spec](tickets/AWOP-05-10-R74-S-spec-pr-integration.md)、[Protocol](tickets/AWOP-05-10-R74-P-protocol-pr-integration.md)、[Web](tickets/AWOP-05-10-R74-W-web-pr-integration.md)、[Runner](tickets/AWOP-05-10-R74-R-runner-pr-integration.md)、[Control Plane](tickets/AWOP-05-10-R74-C-control-plane-pr-integration.md)。
+- [AWOP-05-10-R74](tickets/AWOP-05-10-R74-local-difference-pr-delivery.md)：DONE。全差分を5 RepositoryのPRへ反映し、ローカル生成物をgitignoreで除外。必須DB66件成功。Control PlaneのCI用Runner読取Secret設定は残事項。子Ticket：[Spec](tickets/AWOP-05-10-R74-S-spec-pr-integration.md)、[Protocol](tickets/AWOP-05-10-R74-P-protocol-pr-integration.md)、[Web](tickets/AWOP-05-10-R74-W-web-pr-integration.md)、[Runner](tickets/AWOP-05-10-R74-R-runner-pr-integration.md)、[Control Plane](tickets/AWOP-05-10-R74-C-control-plane-pr-integration.md)、[Runner version同期](tickets/AWOP-05-10-R74-RV-runner-version-pr-sync.md)（DONE）。
 
 
 [AWOP-05-10-R54](tickets/AWOP-05-10-R54-demo-runner-readiness-fixture.md)はDONE。Control Plane PR #131のDemo Runner fixtureをR35の受領意思・設定完了・現在Session照合契約へ合わせた。Production Gateは不変。Head 339eaa6の一般CIと必須実DB74件（0 fail／0 skip）を確認して受入。最新仕様の既存R42との採番重複を避け、ローカル受入記録をR54へ訂正した。

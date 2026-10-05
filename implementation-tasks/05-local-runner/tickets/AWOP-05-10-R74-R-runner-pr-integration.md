@@ -1,6 +1,6 @@
 # AWOP-05-10-R74-R: Runner全差分の統合と固定実行物準備
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 所有Repository：awop-runner
 - Environment Profile：none
 - Group Branch：coordination/runner-setup-copy-20261002
@@ -30,10 +30,10 @@
 
 ## 受け入れ条件
 
-- [ ] 親R74 Runner ordinary/group全入力を最新origin/mainと3-way統合し、Merge済みのCLI bridge/task read fixes、アンインストール、AI設定とintake/security等の未Commit変更を保持。通常Checkoutを変更しない。
-- [ ] 生成物・ローカル配布物だけignore。typed fixture/source/native sourceと必要なTestは残す。
-- [ ] Protocol固定SHAをCoordinatorが提供した後、package/lockをそのSHAへ固定し、typecheck、unit、通常の安全なintegrationとBuild成功。署名・実AI・アプリ起動・ユーザー状態変更をしない。
-- [ ] CIで合成processとして利用可能なcompiled Runnerを作れる固定Source/Build手順、checksum、全入力path取込結果をhandoff。Commit/Stage/Pushなし。
+- [x] 親R74 Runner ordinary/group全入力を最新origin/mainと3-way統合し、Merge済みのCLI bridge/task read fixes、アンインストール、AI設定とintake/security等の未Commit変更を保持。通常Checkoutを変更しない。
+- [x] 生成物・ローカル配布物だけignore。typed fixture/source/native sourceと必要なTestは残す。
+- [x] Protocol固定SHAをCoordinatorが提供した後、package/lockをそのSHAへ固定し、typecheck、unit、通常の安全なintegrationとBuild成功。署名・実AI・アプリ起動・ユーザー状態変更をしない。
+- [x] CIで合成processとして利用可能なcompiled Runnerを作れる固定Source/Build手順、checksum、全入力path取込結果をhandoff。Commit/Stage/Pushなし。
 
 ## 実装メモ
 
@@ -56,3 +56,7 @@ R74-P DONE。GitHub `awop-work/awop-protocol` のCommit `bf551f55de9784058ab1cfb
 ## 最終handoff・残る1件
 
 安全なintegration27件中26成功、0skip、R10 synthetic ingressのresource GateがDISABLEDで1件失敗。制限外でもcpu probeの成功が確立していない。既存テストの安全なresource probeを局所調査し、必要なら最小fixture修正（安全Gateを緩めない）を提示する。実VM/ユーザー状態へ触れず、環境能力の不足が確定した場合は正確な未確認Gateをhandoffへ明記。署名の任意skipは現在の非配布PRと区別。正規unit705/704/0/1skip・Build成功を再実行せず保持し、最終Source/checksumとcompiled fixture archiveを再生成する。最終archiveの永続引渡し先はacceptance-artifacts/pr-delivery-20261005/runner/final（Coordinatorが搬送）。
+
+## Coordinator受入
+
+最終差分・106入力・Protocol pin・unit成功と任意署名skipの区別・27件integration成功を確認。R10 fixtureのみcpuObservationMsを許容される5000msへ変更し、実制限の観測を要求する条件とproduction defaultsは維持。148 compiled fileが正規Buildと一致。最終source/compiled/checksum実体を永続handoffへ保持。実AI・Guest・署名配布やR63/R67の未確認受入は含めない。

@@ -243,7 +243,7 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 - [AWOP-05-10-R71](./05-local-runner/tickets/AWOP-05-10-R71-request-intake-integration.md)：DONE。固定ローカル成果物でRunner／サーバー／専用DB 31件を結合検証し、R72・R73のWeb質問回答経路を確認。
 - [AWOP-05-10-R72](./05-local-runner/tickets/AWOP-05-10-R72-web-clarifying-question-read.md)：DONE。Web会話で保存済み未回答質問のIDと質問文を本人限定で読む。専用DB 7件成功。
 - [AWOP-05-10-R73](./05-local-runner/tickets/AWOP-05-10-R73-web-clarifying-answer.md)：DONE。Webで保存済み質問を表示し、選んだ質問IDで回答する。画面統合36件とR72 fixture接続を確認。
-- [AWOP-05-10-R74](./05-local-runner/tickets/AWOP-05-10-R74-local-difference-pr-delivery.md)：IN_PROGRESS。Protocol／Web／Runnerの凍結差分統合を並行し、固定Protocol／Runner入力が揃ってからControl PlaneとCIを統合、5 RepositoryのPRへ引き渡す。
+- [AWOP-05-10-R74](./05-local-runner/tickets/AWOP-05-10-R74-local-difference-pr-delivery.md)：DONE。全子Ticket受入、全差分を5 RepositoryのPRへ反映。必須DB66件成功。Control PlaneのRemote専用GateはRunner読取Secret設定待ちと明示。
 
 ## プロジェクト構成の初期分析設定修正（2026-10-05）
 
