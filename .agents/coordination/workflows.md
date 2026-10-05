@@ -4,6 +4,7 @@
 
 | 依頼／作業 | 読むもの |
 | --- | --- |
+| 利用者依頼・調査結果から正式Ticketを作成し、依頼済みの実装へ引き継ぐ | [awop-ticket-create](../skills/awop-ticket-create/SKILL.md) |
 | 正式Ticketの分解、Group実装、統合・PR準備を調整する | [awop-ticket-delivery](../skills/awop-ticket-delivery/SKILL.md) |
 | CoordinatorがDispatch前などの狭いsemantic judgmentをJevへ委譲する | [awop-jev-decision-support](../skills/awop-jev-decision-support/SKILL.md) |
 | PRを要件・Ticket・実装・CIと照合してレビューする | [awop-pr-review](../skills/awop-pr-review/SKILL.md) |

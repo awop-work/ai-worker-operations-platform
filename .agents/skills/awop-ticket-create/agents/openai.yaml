@@ -1,0 +1,4 @@
+interface:
+  display_name: "AWOP チケット作成"
+  short_description: "利用者の依頼を要件・受け入れ条件・変更範囲付きの正式チケットへ整理"
+  default_prompt: "$awop-ticket-create を使い、今回の依頼を正式チケットへ整理して、依頼済みの実装へ引き継いでください。"

@@ -349,9 +349,39 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R52](tickets/AWOP-05-10-R52-runner-cross-repository-gate.md)：DONE。Control Plane連携検証を通常Runner CIから分離。
 
 - [AWOP-05-10-R53](tickets/AWOP-05-10-R53-control-plane-claim-test-build.md)：DONE。連携検証用のClaim RouteをTest Buildへ追加。
+- [AWOP-05-10-R54-AUTH](tickets/AWOP-05-10-R54-AUTH-runner-authentication-module-boundary.md)：DONE。認証インスタンス側でPrincipalを確認し、モジュール境界回帰・専用DB・実Runnerの継続200を確認。
+- [AWOP-05-10-R55-CHAT](tickets/AWOP-05-10-R55-CHAT-web-chat-runner-delivery.md)：DONE。DB配信・claim・返信履歴を検証し、通常Control Planeへ反映済み。
+- [AWOP-05-10-R56-CHAT](tickets/AWOP-05-10-R56-CHAT-runner-chat-processing-unavailable.md)：DONE。会話用WorkspaceとCodex read-only起動、複数Repository・認可・停止・冪等性を含む48件成功。
+- [AWOP-05-10-R57](tickets/AWOP-05-10-R57-runner-chat-fix-release.md)：DONE。0.1.26署名・公証・ローカル配布・Mac更新と会話claim HTTP 200を確認。実AI返信は利用者確認。
+
+- [AWOP-05-10-R58](tickets/AWOP-05-10-R58-uninstall-release-integration.md)：DONE。自己登録解除を統合し、実API／DB 4件・局所40件・最終Bundleを検証。0.1.27を署名・公証してローカル配布済み。
+
+- [AWOP-05-10-R59](tickets/AWOP-05-10-R59-codex-output-payload-invalid-investigation.md)：DONE。調査成果を受入。単発診断は成功し、過去の拒否分岐は記録不足で未特定。応答失敗自体は未解決、製品修正なし。
+- [AWOP-05-10-R60](tickets/AWOP-05-10-R60-intermittent-chat-failure-diagnosis.md)：DONE。実送信とjournalの照合・診断案を受入。原因未特定、応答不具合は未解決、製品修正なし。
+- [AWOP-05-10-R61](tickets/AWOP-05-10-R61-conversation-failure-diagnostics.md)：DONE。ローカル診断実装と合成検証を受入。installed Runnerへの反映・有効化と実原因観測は未実施。
+- [AWOP-05-10-R62](tickets/AWOP-05-10-R62-conversation-diagnostics-integration-preparation.md)：IN_PROGRESS。既存配布版の修正を保持し診断Runnerの適用用成果物を準備。
+- [AWOP-05-10-R63](tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：IN_PROGRESS。CLI新規会話・再開・承認のサーバー境界。
+- [AWOP-05-10-R64](tickets/AWOP-05-10-R64-interactive-cli-chat.md)：BACKLOG。Projectのみで新規、Request指定で再開する対話CLI。R63待ち。
+
+## 通常チャットの要件整理（2026-10-05）
+
+- [AWOP-05-10-R68](tickets/AWOP-05-10-R68-request-intake-protocol.md)：DONE。通常会話の要件整理共有契約。
+- [AWOP-05-10-R69](tickets/AWOP-05-10-R69-request-intake-server.md)：DONE。通常会話から質問と契約ドラフトへの永続適用。専用DB 23件・局所21件・CI対象登録10件成功。
+- [AWOP-05-10-R70](tickets/AWOP-05-10-R70-request-intake-runner.md)：DONE。Runner通常会話の構造化要件整理応答。局所68件・C11接続6件成功。
+- [AWOP-05-10-R71](tickets/AWOP-05-10-R71-request-intake-integration.md)：DONE。固定ローカル成果物でRunner／サーバー／専用DB 31件を結合検証し、R72・R73のWeb質問回答経路を確認。
+- [AWOP-05-10-R72](tickets/AWOP-05-10-R72-web-clarifying-question-read.md)：DONE。Web会話で保存済み未回答質問のIDと質問文を本人限定で読む。専用DB 7件成功。
+- [AWOP-05-10-R73](tickets/AWOP-05-10-R73-web-clarifying-answer.md)：DONE。Webで保存済み質問を表示し、選んだ質問IDで回答する。画面統合36件とR72 fixture接続を確認。
+- [AWOP-05-10-R74](tickets/AWOP-05-10-R74-local-difference-pr-delivery.md)：DONE。全差分を5 RepositoryのPRへ反映し、ローカル生成物をgitignoreで除外。必須DB66件成功。Control PlaneのCI用Runner読取Secret設定は残事項。子Ticket：[Spec](tickets/AWOP-05-10-R74-S-spec-pr-integration.md)、[Protocol](tickets/AWOP-05-10-R74-P-protocol-pr-integration.md)、[Web](tickets/AWOP-05-10-R74-W-web-pr-integration.md)、[Runner](tickets/AWOP-05-10-R74-R-runner-pr-integration.md)、[Control Plane](tickets/AWOP-05-10-R74-C-control-plane-pr-integration.md)、[Runner version同期](tickets/AWOP-05-10-R74-RV-runner-version-pr-sync.md)（DONE）。
+
 
 [AWOP-05-10-R54](tickets/AWOP-05-10-R54-demo-runner-readiness-fixture.md)はDONE。Control Plane PR #131のDemo Runner fixtureをR35の受領意思・設定完了・現在Session照合契約へ合わせた。Production Gateは不変。Head 339eaa6の一般CIと必須実DB74件（0 fail／0 skip）を確認して受入。最新仕様の既存R42との採番重複を避け、ローカル受入記録をR54へ訂正した。
 
 [AWOP-05-10-R55](tickets/AWOP-05-10-R55-runner-task-read-tagged-error.md)はDONE。Runner PR #48のTask読取Errorを既存tagged方式へ合わせ、安全なCLI案内と想定外Errorの秘匿を維持。Head d47793bの対象実IPC10件と最終CI（Integration171件・Build・unsigned配布検証）を確認して受入。
 
 [AWOP-05-10-R56](tickets/AWOP-05-10-R56-coordinator-notification-bracketed-paste.md)はDONE。開発用Coordinator通知の本文pasteとEnterを分離した。Node 24で17 test（0 fail／0 skip）と隔離端末のpaste境界を確認して受入。既存Hostへの反映には利用者によるSession再起動が必要。
+
+- [AWOP-05-10-R74-CI](tickets/AWOP-05-10-R74-CI-control-plane-class-gate.md)：DONE。PR #132のclass禁止Gateを修正し、既存拒否判定を保持する。
+
+- [AWOP-05-10-R74-DB](tickets/AWOP-05-10-R74-DB-demo-critical-gate.md)：DONE。Critical DBのDemo初期分析409を現在の開始条件に沿って調査・修正。
+
+- [AWOP-05-10-R74-M](tickets/AWOP-05-10-R74-M-manual-intake-ci.md)：DONE。専用intake CIを既存workflow_dispatch時のみ実行。

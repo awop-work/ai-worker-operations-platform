@@ -36,9 +36,9 @@ Waveは期間やSprintを表さない。担当者は、自分のチケットが�
 
 分割済みの親チケットは、親の直下に`↳`で子チケットと依存順を掲載する。日付時点の全体集計は下記の進捗スナップショットに記載し、子チケットの開始Waveと依存順はこの表で管理し、個別状態と要件は各チケット本文で管理する。
 
-## 進捗スナップショット（2026-10-03）
+## 進捗スナップショット（2026-10-04）
 
-正式Ticket 934件：`DONE` 912／`IN_PROGRESS` 8／`READY` 0／`BACKLOG` 2／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
+正式Ticket 956件：`DONE` 925／`IN_PROGRESS` 14／`READY` 0／`BACKLOG` 5／`TODO` 2／`BLOCKED` 0／`CANCELED` 10。
 
 [残作業の整理](./REMAINING_TICKETS.md)は利用者指定の10件を掲載する。09-21-C17〜C19、09-22-C3-R1、10-33、05-10-R6、09-21、09-22、09-22-C5の9件は利用者の明示的な完了確認によりDONEへ同期し、残作業・再Dispatch候補から除外した。AWOP-09-24とC6／C7の既存DONE記録も復元済み。今回の調査で追加した7件は主要一覧とその集計から除外し、別途保留のBACKLOG 2件は分けて管理する。
 
@@ -215,9 +215,54 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 - [AWOP-05-10-R52](./05-local-runner/tickets/AWOP-05-10-R52-runner-cross-repository-gate.md)：DONE。Control Plane連携検証を通常Runner CIから分離。
 
 - [AWOP-05-10-R53](./05-local-runner/tickets/AWOP-05-10-R53-control-plane-claim-test-build.md)：DONE。連携検証用のClaim RouteをTest Buildへ追加。
+- [AWOP-05-10-R54-AUTH](./05-local-runner/tickets/AWOP-05-10-R54-AUTH-runner-authentication-module-boundary.md)：DONE。認証インスタンス側でPrincipalを確認し、モジュール境界回帰・専用DB・実Runnerの継続200を確認。
+- [AWOP-05-10-R55-CHAT](./05-local-runner/tickets/AWOP-05-10-R55-CHAT-web-chat-runner-delivery.md)：DONE。DB配信・claim・返信履歴を検証し、通常Control Planeへ反映済み。
+- [AWOP-05-10-R56-CHAT](./05-local-runner/tickets/AWOP-05-10-R56-CHAT-runner-chat-processing-unavailable.md)：DONE。会話用WorkspaceとCodex read-only起動、複数Repository・認可・停止・冪等性を含む48件成功。
+- [AWOP-05-10-R57](./05-local-runner/tickets/AWOP-05-10-R57-runner-chat-fix-release.md)：DONE。0.1.26署名・公証・ローカル配布・Mac更新と会話claim HTTP 200を確認。実AI返信は利用者確認。
+
+- [AWOP-05-10-R58](./05-local-runner/tickets/AWOP-05-10-R58-uninstall-release-integration.md)：DONE。自己登録解除を統合し、実API／DB 4件・局所40件・最終Bundleを検証。0.1.27を署名・公証してローカル配布済み。
+
+- [AWOP-05-10-R59](./05-local-runner/tickets/AWOP-05-10-R59-codex-output-payload-invalid-investigation.md)：DONE。調査成果を受入。単発診断は成功し、過去の拒否分岐は記録不足で未特定。応答失敗自体は未解決、製品修正なし。
+- [AWOP-05-10-R60](./05-local-runner/tickets/AWOP-05-10-R60-intermittent-chat-failure-diagnosis.md)：DONE。実送信とjournalの照合・診断案を受入。原因未特定、応答不具合は未解決、製品修正なし。
+- [AWOP-05-10-R61](./05-local-runner/tickets/AWOP-05-10-R61-conversation-failure-diagnostics.md)：DONE。ローカル診断実装と合成検証を受入。installed Runnerへの反映・有効化と実原因観測は未実施。
+- [AWOP-05-10-R62](./05-local-runner/tickets/AWOP-05-10-R62-conversation-diagnostics-integration-preparation.md)：DONE。診断Runner 0.1.29の適用用成果物と状態保持手順を検証・保持。
+- [AWOP-05-10-R63](./05-local-runner/tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：IN_PROGRESS。CLI新規会話・再開・承認のサーバー境界。
+- [AWOP-05-10-R64](./05-local-runner/tickets/AWOP-05-10-R64-interactive-cli-chat.md)：BACKLOG。Projectのみで新規、Request指定で再開する対話CLI。R63待ち。
+
+- [AWOP-05-10-R65](./05-local-runner/tickets/AWOP-05-10-R65-conversation-relative-path-boundary.md)：DONE。許可範囲内の相対パスと最終返答の安全性境界を実装・検証。インストール反映は未実施。
+
+- [AWOP-05-10-R66](./05-local-runner/tickets/AWOP-05-10-R66-approved-plan-result-contract.md)：DONE。承認済み初期Task計画案の共有Result契約と互換性検証を受入。ローカルPackageを保持。
+
+- [AWOP-05-10-R67](./05-local-runner/tickets/AWOP-05-10-R67-approved-plan-runner-result.md)：IN_PROGRESS。承認後の実Supervisor計画案をRunnerから返す処理と認証済みContext境界。
+
+## 通常チャットの要件整理（2026-10-05）
+
+- [AWOP-05-10-R68](./05-local-runner/tickets/AWOP-05-10-R68-request-intake-protocol.md)：DONE。通常会話の要件整理共有契約。
+- [AWOP-05-10-R69](./05-local-runner/tickets/AWOP-05-10-R69-request-intake-server.md)：DONE。通常会話から質問と契約ドラフトへの永続適用。専用DB 23件・局所21件・CI対象登録10件成功。
+- [AWOP-05-10-R70](./05-local-runner/tickets/AWOP-05-10-R70-request-intake-runner.md)：DONE。Runner通常会話の構造化要件整理応答。局所68件・C11接続6件成功。
+- [AWOP-05-10-R71](./05-local-runner/tickets/AWOP-05-10-R71-request-intake-integration.md)：DONE。固定ローカル成果物でRunner／サーバー／専用DB 31件を結合検証し、R72・R73のWeb質問回答経路を確認。
+- [AWOP-05-10-R72](./05-local-runner/tickets/AWOP-05-10-R72-web-clarifying-question-read.md)：DONE。Web会話で保存済み未回答質問のIDと質問文を本人限定で読む。専用DB 7件成功。
+- [AWOP-05-10-R73](./05-local-runner/tickets/AWOP-05-10-R73-web-clarifying-answer.md)：DONE。Webで保存済み質問を表示し、選んだ質問IDで回答する。画面統合36件とR72 fixture接続を確認。
+- [AWOP-05-10-R74](./05-local-runner/tickets/AWOP-05-10-R74-local-difference-pr-delivery.md)：DONE。全子Ticket受入、全差分を5 RepositoryのPRへ反映。必須DB66件成功。Control PlaneのRemote専用GateはRunner読取Secret設定待ちと明示。
+
+## プロジェクト構成の初期分析設定修正（2026-10-05）
+
+- [AWOP-09-19-C19-R2](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R2-repository-maps.md)：DONE。Repository別表示・解析開始をR2-D0 API／R2-D1 Webで接続し、専用DBとinteractionを検証。実ブラウザはログイン切れで認証後操作を未確認。全体Map・自動再取得は対象外。
+
+- [AWOP-09-19-C19-R1](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R1-project-analysis-setup.md)：DONE。解除済み除外、連携時commit保存、Runner AI条件、Repository選択。
+- [R1-D0](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R1-D0-analysis-setup-api.md)：DONE。API・永続化・開始条件。通常チャットと非重複Scope。
+- [R1-D1](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R1-D1-analysis-repository-selection.md)：DONE。D0正式Ticketの固定読取契約でMock先行。結合確認はD2。
+- [R1-D2](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R1-D2-analysis-setup-acceptance.md)：DONE。D0／D1の結合、専用DB、独立レビューと反映の受入。
+
 
 [AWOP-05-10-R54](./05-local-runner/tickets/AWOP-05-10-R54-demo-runner-readiness-fixture.md)はDONE。R35／R39完了を前提に、PR #131のDemo fixtureを修正。Head 339eaa6の一般CIと必須実DB74件（0 fail／0 skip）を確認して受入。Production Gate・Migrationは不変。既存R42との採番重複を避け、ローカル受入記録をR54へ訂正した。
 
 [AWOP-05-10-R55](./05-local-runner/tickets/AWOP-05-10-R55-runner-task-read-tagged-error.md)はDONE。R46／R49完了を前提に、Runner PR #48のraw Error classと識別箇所を既存tagged方式へ統一。Head d47793bの対象実IPC10件と最終CIを確認して受入。
 
 [AWOP-05-10-R56](./05-local-runner/tickets/AWOP-05-10-R56-coordinator-notification-bracketed-paste.md)はDONE。R29の通知transportで本文pasteとEnterを分離し、17 testと隔離端末検証を確認して受入。既存Hostへの反映には利用者によるSession再起動が必要。
+
+- [AWOP-05-10-R74-CI](./05-local-runner/tickets/AWOP-05-10-R74-CI-control-plane-class-gate.md)：DONE。R74-C受入後のPR #132 CI指摘を最小修正。通常checkと変更された拒否境界を検証する。
+
+- [AWOP-05-10-R74-DB](./05-local-runner/tickets/AWOP-05-10-R74-DB-demo-critical-gate.md)：DONE。Critical DBのDemo初期分析409を現在の開始条件に沿って調査・修正。
+
+- [AWOP-05-10-R74-M](./05-local-runner/tickets/AWOP-05-10-R74-M-manual-intake-ci.md)：DONE。専用intake CIを既存workflow_dispatch時のみ実行。
