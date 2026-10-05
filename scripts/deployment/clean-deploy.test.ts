@@ -28,6 +28,7 @@ const inaccessibleRecordParent = join(hostRoot, "var/lib/awop");
 const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
+let nextWorkflowRunId = process.pid * 100000 + 10000;
 
 mkdirSync(fakeBin);
 mkdirSync(recordsDirectory);
@@ -371,7 +372,7 @@ function createArtifact(
   workflowRunAttempt = "1",
 ): DeploymentArtifact {
   const directory = mkdtempSync(join(testRoot, "artifact-"));
-  const workflowRunId = "10001";
+  const workflowRunId = String(++nextWorkflowRunId);
   const applicationDirectory = join(directory, "application");
   mkdirSync(applicationDirectory);
   writeFileSync(join(applicationDirectory, "index.txt"), "fixture application\n");
@@ -714,7 +715,7 @@ test("Deploy reads a matching preflight record when its parent is inaccessible",
 
   assert.equal(result.status, 0, result.output);
   assert.equal(result.record?.status, "succeeded");
-  assert.match(result.calls, /^sudo -n cat -- .*\/var\/lib\/awop\/deployments\/web-121212121212\.attempt-10001-1\.json$/m);
+  assert.match(result.calls, new RegExp(`^sudo -n cat -- .*\\/var\\/lib\\/awop\\/deployments\\/web-121212121212\\.attempt-${artifact.workflowRunId}-1\\.json$`, "m"));
   assert.equal(statSync(inaccessibleRecordParent).mode & 0o777, 0);
 });
 
