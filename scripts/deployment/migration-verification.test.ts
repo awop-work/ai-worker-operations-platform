@@ -165,8 +165,8 @@ test("the local Migration checker validates both schema directories before reset
   assert.ok(resetConfirmation > targetValidation);
 });
 
-test("the production Build workflow only compiles the Control Plane production runtime", () => {
-  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-production.yml"), "utf8");
+test("the staging Build workflow only compiles the Control Plane production runtime", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
 
   assert.match(
     workflow,
@@ -182,10 +182,10 @@ test("the production Build workflow only compiles the Control Plane production r
   );
 });
 
-test("Control Plane production gates include GitHub OAuth credentials", () => {
+test("Control Plane staging gates include GitHub OAuth credentials", () => {
   for (const path of [
-    "deployment/production/remote-preflight.sh",
-    "deployment/production/remote-deploy.sh",
+    "deployment/staging/remote-preflight.sh",
+    "deployment/staging/remote-deploy.sh",
   ]) {
     const script = readFileSync(join(process.cwd(), path), "utf8");
     assert.match(script, /github-oauth-client-id/u);
@@ -195,8 +195,8 @@ test("Control Plane production gates include GitHub OAuth credentials", () => {
   }
 });
 
-test("the production workflow separates source identity from artifact identity", () => {
-  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-production.yml"), "utf8");
+test("the staging workflow separates source identity from artifact identity", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
 
   assert.match(workflow, /const sourceReleaseId =/u);
   assert.match(workflow, /artifactDigest/u);
@@ -208,7 +208,7 @@ test("the production workflow separates source identity from artifact identity",
 });
 
 test("the Control Plane release tree is inspected with privilege before service-user Prisma validation", () => {
-  const deploy = readFileSync(join(process.cwd(), "deployment/production/remote-deploy.sh"), "utf8");
+  const deploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
   const privilegedTreeCheck = deploy.indexOf('sudo bash -s -- "$release_root" <<\'VERIFY_CONTROL_PLANE_RELEASE\'');
   const serviceUserValidation = deploy.indexOf("sudo -u awop-control-plane sh -c '", privilegedTreeCheck);
 
@@ -220,16 +220,16 @@ test("the Control Plane release tree is inspected with privilege before service-
   );
 });
 
-test("the production Build workflow validates the Control Plane schema directory", () => {
-  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-production.yml"), "utf8");
+test("the staging Build workflow validates the Control Plane schema directory", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
   assert.match(workflow, /prisma validate --schema=prisma(?:\s|$)/u);
   assert.doesNotMatch(workflow, /prisma validate --schema=prisma\/schema\.prisma/u);
 });
 
-test("the production workflow deploys the verified release directly without a large Artifact round trip", () => {
-  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-production.yml"), "utf8");
+test("the staging workflow deploys the verified release directly without a large Artifact round trip", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
   const packageStep = workflow.indexOf("- name: Package target release");
-  const deployStep = workflow.indexOf("- name: Deploy Production release");
+  const deployStep = workflow.indexOf("- name: Deploy Staging release");
   const cleanupStep = workflow.indexOf("- name: Clean build runtime");
 
   assert.ok(packageStep >= 0);
@@ -237,7 +237,7 @@ test("the production workflow deploys the verified release directly without a la
   assert.ok(cleanupStep > deployStep);
   assert.match(
     workflow,
-    /bash deployment\/production\/deploy\.sh "\$RUNNER_TEMP\/awop-release-build-\$DEPLOY_TARGET"/u,
+    /bash deployment\/staging\/deploy\.sh "\$RUNNER_TEMP\/awop-release-build-\$DEPLOY_TARGET"/u,
   );
   assert.doesNotMatch(workflow, /release-bundle\.tar\.gz/u);
   assert.doesNotMatch(workflow, /actions\/download-artifact@/u);
@@ -246,7 +246,7 @@ test("the production workflow deploys the verified release directly without a la
 });
 
 test("remote Control Plane validation and status use the multi-file schema directory", () => {
-  const remoteDeploy = readFileSync(join(process.cwd(), "deployment/production/remote-deploy.sh"), "utf8");
+  const remoteDeploy = readFileSync(join(process.cwd(), "deployment/staging/remote-deploy.sh"), "utf8");
   assert.match(remoteDeploy, /prisma" validate --schema="\$2\/prisma"/u);
   assert.equal((remoteDeploy.match(/prisma" migrate status --schema="\$2\/prisma"/gu) ?? []).length, 4);
   assert.doesNotMatch(remoteDeploy, /prisma" (?:validate|migrate status) --schema="\$2\/prisma\/schema\.prisma"/u);

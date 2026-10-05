@@ -92,11 +92,11 @@ test("requires a complete verified same-point Backup generation before incompati
   }
 });
 
-test("Production deploy keeps incompatible Migration declarations fail closed", () => {
+test("Staging deploy keeps incompatible Migration declarations fail closed", () => {
   const root = process.cwd();
-  const preflight = readFileSync(join(root, "deployment/production/preflight.sh"), "utf8");
-  const remoteDeploy = readFileSync(join(root, "deployment/production/remote-deploy.sh"), "utf8");
-  const releaseValidator = readFileSync(join(root, "deployment/production/validate-release.sh"), "utf8");
+  const preflight = readFileSync(join(root, "deployment/staging/preflight.sh"), "utf8");
+  const remoteDeploy = readFileSync(join(root, "deployment/staging/remote-deploy.sh"), "utf8");
+  const releaseValidator = readFileSync(join(root, "deployment/staging/validate-release.sh"), "utf8");
 
   assert.match(preflight, /migration_compatibility" != "expand-compatible"/u);
   assert.match(remoteDeploy, /manifest\.migrationCompatibility !== "expand-compatible"/u);
@@ -104,10 +104,10 @@ test("Production deploy keeps incompatible Migration declarations fail closed", 
 });
 
 
-test("Production preflight pins the split Safety Worker runtime values", () => {
+test("Staging preflight pins the split Safety Worker runtime values", () => {
   const root = process.cwd();
   const remotePreflight = readFileSync(
-    join(root, "deployment/production/remote-preflight.sh"),
+    join(root, "deployment/staging/remote-preflight.sh"),
     "utf8",
   );
   const expected = [
@@ -122,7 +122,7 @@ test("Production preflight pins the split Safety Worker runtime values", () => {
 
   assert.match(
     remotePreflight,
-    /Production Safety Worker configuration is missing or drifted/u,
+    /Staging Safety Worker configuration is missing or drifted/u,
   );
   assert.ok(remotePreflight.includes('grep -Fxq "$setting" "$env_file"'));
   for (const setting of expected) {

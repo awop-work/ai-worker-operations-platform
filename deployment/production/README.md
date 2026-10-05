@@ -1,94 +1,79 @@
 # AWOP Production Deploy
 
-現在 Staging として稼働している VPS 上の AWOP 環境を、その実体を増やさず Production へ昇格する。
+Production deploy の実装を先に main へ配置するが、現在の Staging 環境は切替日までそのまま運用する。
 
-## 構成
+## 現在の運用
 
 ```text
-feature / fix
-    ↓ PR
 develop
-    ↓ 開発・検証
-    ↓ PR
-main
-    ↓ merge
-Application Repository の dispatch
-    ↓
-ai-worker-operations-platform / Deploy Production
-    ↓
-現在の VPS・現在の配置先
-    ├─ Web           127.0.0.1:3000
-    ├─ Control Plane 127.0.0.1:3001
-    ├─ /opt/awop
-    ├─ /etc/awop
-    ├─ /var/lib/awop
-    ├─ awop-web.service
-    └─ awop-control-plane.service
-         ↓
-     https://awop.app
+  ↓ merge
+Deploy Staging
+  ↓
+現在のVPS
+  ├─ /opt/awop
+  ├─ /etc/awop
+  ├─ /var/lib/awop
+  ├─ awop-web.service
+  ├─ awop-control-plane.service
+  ├─ Web           127.0.0.1:3000
+  └─ Control Plane 127.0.0.1:3001
+       ↓
+   https://stg.awop.app
 ```
 
-Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB を新設しない。現在の Staging 環境そのものを Production として扱う。
+#244 を merge しても、この Staging deploy 経路は停止・変更しない。
 
-## Deploy source
+## Production deploy の準備状態
 
-Production の Source of Truth は次の main branch とする。
+Production の Source of Truth は将来の切替後に次の main branch とする。
 
 - `awop-work/awop-web:main`
 - `awop-work/awop-control-plane:main`
 
-各 Application Repository で PR が main へ merge されたとき、中央の `Deploy Production` workflow を dispatch する。develop への merge では Production deploy を行わない。
+Production deploy は現在の Staging deploy と同じ Build / Preflight / Migration / Artifact / Health Check / Rollback の仕組みを使い、同じ VPS・同じ配置先を Production として昇格する。
 
-中央 workflow は通知元 Repository の exact merged commit SHA を使い、対象 component だけを Build / Preflight / Deploy する。手動実行では Web / Control Plane / both を選択できる。
+Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB は作らない。
 
-## 既存 Deploy 機構
+## 有効化 Gate
 
-現在の Staging deploy で使用している self-hosted Runner、Linux amd64 Docker build、Build 前 preflight、Prisma Migration 検査、Artifact checksum、component 単位 deploy、release symlink 切替、systemd restart、Health Check、安全停止、互換 rollback、Evidence、cleanup をそのまま Production に昇格する。
+Production workflow はコードを main に置いても、Repository variable
 
-配置先は変えず、環境識別、Source branch、公開 Origin、GitHub Environment / Secret 名を Production へ変更する。
+```text
+AWOP_PRODUCTION_DEPLOY_ENABLED=true
+```
 
-## GitHub 設定
+が設定されるまで build / deploy job を実行しない。
 
-中央 Repository に GitHub Environment `production` を用意する。
+未設定または `true` 以外では Production deploy は skip する。
 
-- `AWOP_SOURCE_READ_TOKEN`
-- `AWOP_PROTOCOL_DEPLOY_KEY`
-- `AWOP_PRODUCTION_HOST`
-- `AWOP_PRODUCTION_SSH_PRIVATE_KEY`
-- `AWOP_PRODUCTION_KNOWN_HOSTS`
+この variable は切替作業を開始するときだけ設定する。#244 の merge 時点では設定しない。
 
-`AWOP_PRODUCTION_HOST` は現在 Staging deploy 先として使用している同じ VPS を指す。
+## Application Repository 側
 
-Application Repository 側の中央 workflow dispatch 用 Secret は `AWOP_PRODUCTION_DISPATCH_TOKEN` とする。
+`awop-web` と `awop-control-plane` の `main merge -> Deploy Production dispatch` 変更は、切替用PRとして別に保持する。
 
-## VPS の Production 昇格
+- awop-web #39
+- awop-control-plane #133
 
-原則として次の実体をそのまま使用する。
+これらは切替日まで merge しない。
 
-- `/opt/awop`
-- `/etc/awop`
-- `/var/lib/awop`
-- `awop-web.service`
-- `awop-control-plane.service`
-- Web port `3000`
-- Control Plane port `3001`
-- 現在の PostgreSQL database / role
+## Production 切替時
 
-DB 名や role 名に Staging 由来の名前が残っていても、名前変更だけを目的とした DB 移行は Production 切替条件にしない。権限・接続先・Backup の正しさを優先する。
+切替時は次の順で実施する。
 
-## Production 切替
+1. Staging deploy を停止する。
+2. Production 用 GitHub Environment / Secrets を設定する。
+3. VPS の `APP_BASE_URL` を `https://awop.app` へ変更する。
+4. `AWOP_AUTH_HMAC_ENVIRONMENT=production` へ変更する。
+5. GitHub OAuth App / callback URL を Production 用へ変更する。
+6. Caddy / DNS / TLS を `awop.app` へ向ける。
+7. Repository variable `AWOP_PRODUCTION_DEPLOY_ENABLED=true` を設定する。
+8. Application Repository の切替PRを merge する。
+9. Production deploy を実行し、Smoke Testする。
+10. 最後に Basic 認証 / IP 制限を解除する。
+11. Production確認後に `stg.awop.app` の旧routeを停止する。
 
-公開前に少なくとも次を Production 値へ変更する。
-
-- `APP_BASE_URL=https://awop.app`
-- `AWOP_AUTH_HMAC_ENVIRONMENT=production`
-- GitHub OAuth App / callback URL
-- Session / OAuth / Runner 等の Production 用設定
-- Caddy の `awop.app` route
-- DNS / TLS
-- Backup / Artifact の Production 運用設定
-
-Caddy は `awop.app` を現在の loopback port へ向ける。
+Caddy の Production route は現在の loopback port を使用する。
 
 ```caddyfile
 awop.app {
@@ -101,27 +86,27 @@ awop.app {
 }
 ```
 
-切替作業中は `awop.app` に一時的に Basic 認証 / IP 制限を残して Smoke Test してよい。Web、`/api/health`、OAuth、Session、Project 操作、Runner、Artifact、Migration / DB、Backup を確認した後に Production route の Basic 認証 / IP 制限を解除する。先に解除しない。
+## 検証
 
-`stg.awop.app` の旧 route は Production 公開確認後に停止・削除する。
-
-## Staging の扱い
-
-切替後、現在の VPS 上には Production だけが存在する。develop は CI / Test による開発・検証 branch とし、この VPS へ deploy しない。
-
-将来 Staging を再度用意する場合は Production と別環境として新設し、Production の DB、Secret、Artifact、service、port、deploy credential を共有しない。
-
-## 手動 Deploy
+Staging と Production の両方の配置契約を検査する。
 
 ```sh
 npm run check:deployment
 npm run test:deployment
-npm run deploy:production
 ```
 
-component 単位:
+現在の Staging 手動 deploy は引き続き利用できる。
 
 ```sh
+npm run deploy:staging
+npm run deploy:staging:web
+npm run deploy:staging:control-plane
+```
+
+Production の手動 dispatch は実装済みだが、有効化Gateが false の間は deploy job が実行されない。
+
+```sh
+npm run deploy:production
 npm run deploy:production:web
 npm run deploy:production:control-plane
 ```
