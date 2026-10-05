@@ -9,7 +9,7 @@ const retired = readFileSync(join(root, ".github/workflows/deploy-staging.yml"),
 
 test("production workflow deploys main history to the promoted current host", () => {
   assert.match(workflow, /environment: production/u);
-  assert.match(workflow, /github\.ref == \'refs\/heads\/main\'/u);
+  assert.match(workflow, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(workflow, /deployment\/production\/release\.json/u);
   assert.match(workflow, /APP_BASE_URL=https:\/\/awop\.app/u);
   assert.match(workflow, /AWOP_PRODUCTION_HOST/u);
