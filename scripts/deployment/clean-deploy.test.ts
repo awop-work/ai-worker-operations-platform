@@ -18,14 +18,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 const repositoryRoot = resolve(process.cwd());
-const deployScript = join(repositoryRoot, "deployment/staging/remote-deploy.sh");
+const deployScript = join(repositoryRoot, "deployment/production/remote-deploy.sh");
 const testRoot = mkdtempSync(join(tmpdir(), "awop-clean-deploy-"));
 const fakeBin = join(testRoot, "bin");
 const recordsDirectory = join(testRoot, "records");
 const callsFile = join(testRoot, "calls.log");
-const hostRoot = join(testRoot, "staging-host");
+const hostRoot = join(testRoot, "production-host");
 const inaccessibleRecordParent = join(hostRoot, "var/lib/awop");
-const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
+const preflightScript = join(repositoryRoot, "deployment/production/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
 
@@ -343,15 +343,15 @@ function writeArtifactManifest(
     `${JSON.stringify(
       {
         schemaVersion: 3,
-        environment: "staging",
+        environment: "production",
         target,
         sourceReleaseId,
         artifactDigest,
         releaseId,
-        publicBaseUrl: "https://stg.awop.app",
+        publicBaseUrl: "https://awop.app",
         application: {
           repository: target === "web" ? "awop-work/awop-web" : "awop-work/awop-control-plane",
-          branch: "develop",
+          branch: "main",
           commit,
         },
         ...(target === "control-plane" ? { migrationCompatibility: "expand-compatible" } : {}),
@@ -487,7 +487,7 @@ function seedSuccessfulPreflight(artifact: DeploymentArtifact, pendingMigrations
     recordPath,
     `${JSON.stringify({
       schemaVersion: 1,
-      environment: "staging",
+      environment: "production",
       status: "preflight-succeeded",
       currentStage: "preflight-complete",
       sourceReleaseId: artifact.sourceReleaseId,
@@ -538,7 +538,7 @@ function seedVerifiedPreviousRelease(target: "web" | "control-plane", releaseId:
     join(recordDirectory, `${releaseId}.json`),
     `${JSON.stringify({
       schemaVersion: 1,
-      environment: "staging",
+      environment: "production",
       status: "succeeded",
       currentStage: "release-success",
       releaseId,
@@ -609,9 +609,9 @@ function runPreflight(
        DEPLOY_TEST_ROOT: hostRoot,
         DEPLOY_TEST_CAPTURE_MANIFEST: capturedManifestPath,
         AWOP_DEPLOY_TEST_MODE: "true",
-        AWOP_STAGING_HOST: "fixture.invalid",
-        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
-        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+        AWOP_PRODUCTION_HOST: "fixture.invalid",
+        AWOP_PRODUCTION_SSH_KEY_FILE: sshKeyFile,
+        AWOP_PRODUCTION_KNOWN_HOSTS_FILE: knownHostsFile,
       },
     },
   );
@@ -659,7 +659,7 @@ function runDeploy(
   writeFileSync(callsFile, "");
   const result = spawnSync(
     "bash",
-    [deployScript, artifact.directory, artifact.releaseId, "https://stg.awop.app"],
+    [deployScript, artifact.directory, artifact.releaseId, "https://awop.app"],
     {
       cwd: repositoryRoot,
       encoding: "utf8",
@@ -718,7 +718,7 @@ test("Deploy reads a matching preflight record when its parent is inaccessible",
   assert.equal(statSync(inaccessibleRecordParent).mode & 0o777, 0);
 });
 
-test("a clean Staging host deploys with the same gates and records its release", () => {
+test("a clean Production host deploys with the same gates and records its release", () => {
   const artifact = createArtifact("1111111111111111111111111111111111111111");
   const result = runDeploy(artifact);
 
@@ -755,7 +755,7 @@ test("a clean Staging host deploys with the same gates and records its release",
   });
 });
 
-test("a previous Staging release uses the same deploy sequence", () => {
+test("a previous Production release uses the same deploy sequence", () => {
   const artifact = createArtifact("2222222222222222222222222222222222222222");
   const result = runDeploy(artifact, {
     previousRelease: "/opt/awop/releases/web-111111111111",
@@ -909,7 +909,7 @@ test("Control Plane preflight names a missing Safety Worker setting", () => {
   assert.notEqual(result.status, 0);
   assert.match(
     result.output,
-    /Staging Safety Worker configuration is missing or drifted: AWOP_CANCEL_BATCH_SIZE\./u,
+    /Production Safety Worker configuration is missing or drifted: AWOP_CANCEL_BATCH_SIZE\./u,
   );
   assert.equal(result.record?.status, "failed");
   assert.equal(result.record?.currentStage, "configuration");
@@ -1066,7 +1066,7 @@ test("Control Plane applies a forward Migration and rechecks status after switch
   const applicationSwitch = result.calls.indexOf("sudo ln -s ");
   const localHealth = result.calls.indexOf("curl --fail");
   const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
-  const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
+  const publicHealth = result.calls.lastIndexOf("--resolve awop.app:443:127.0.0.1");
 
   assert.equal(result.status, 0, result.output);
   assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
@@ -1203,7 +1203,7 @@ test("same-release retries preserve successful provenance and reject stale prefl
   const staleAttempt = createRetryArtifact(firstAttempt, "3");
   const staleDeploy = runDeploy(staleAttempt, { seedPreflight: false });
   assert.notEqual(staleDeploy.status, 0);
-  assert.match(staleDeploy.output, /matching successful Staging preflight record/);
+  assert.match(staleDeploy.output, /matching successful Production preflight record/);
   assert.doesNotMatch(staleDeploy.calls, /sudo ln -s|sudo systemctl restart|^curl /m);
   assert.equal(readFileSync(stableRecordPath, "utf8"), successfulRecord);
 });
@@ -1215,7 +1215,7 @@ test("preflight rejects unreadable GitHub OAuth credentials before Build", () =>
   });
 
   assert.notEqual(result.status, 0);
-  assert.match(result.output, /Missing or unreadable Staging secret/);
+  assert.match(result.output, /Missing or unreadable Production secret/);
   assert.doesNotMatch(result.calls, /psql .*_prisma_migrations|sudo ln -s|sudo systemctl restart|^curl /m);
   assert.equal(result.record?.status, "failed");
   assert.equal(result.record?.currentStage, "configuration");
@@ -1224,8 +1224,8 @@ test("preflight rejects unreadable GitHub OAuth credentials before Build", () =>
 test("preflight configuration failure prevents Build and public switching", () => {
   const artifact = createArtifact("6666666666666666666666666666666666666666");
   const releaseId = artifact.releaseId;
-  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/deploy-staging.yml"), "utf8");
-  const preflightStep = workflow.indexOf("Preflight Staging configuration and Migration status before Build");
+  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/deploy-production.yml"), "utf8");
+  const preflightStep = workflow.indexOf("Preflight Production configuration and Migration status before Build");
   const buildStep = workflow.indexOf("Build target for Linux amd64");
   assert.ok(preflightStep >= 0 && preflightStep < buildStep);
 
@@ -1235,7 +1235,7 @@ test("preflight configuration failure prevents Build and public switching", () =
     [
       "-e",
       "-c",
-      `bash "${preflightScript}" "web" "${artifact.sourceDirectory}" "6666666666666666666666666666666666666666" "awop-work/awop-web" "develop" "" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${artifact.releaseId}" "https://stg.awop.app"`,
+      `bash "${preflightScript}" "web" "${artifact.sourceDirectory}" "6666666666666666666666666666666666666666" "awop-work/awop-web" "main" "" "https://awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${artifact.releaseId}" "https://awop.app"`,
     ],
     {
       cwd: repositoryRoot,
@@ -1250,15 +1250,15 @@ test("preflight configuration failure prevents Build and public switching", () =
         DEPLOY_TEST_RECORDS: recordsDirectory,
         DEPLOY_TEST_ROOT: hostRoot,
         AWOP_DEPLOY_TEST_MODE: "true",
-        AWOP_STAGING_HOST: "fixture.invalid",
-        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
-        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+        AWOP_PRODUCTION_HOST: "fixture.invalid",
+        AWOP_PRODUCTION_SSH_KEY_FILE: sshKeyFile,
+        AWOP_PRODUCTION_KNOWN_HOSTS_FILE: knownHostsFile,
       },
     },
   );
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   assert.notEqual(result.status, 0);
-  assert.match(output, /Missing or unreadable staging configuration/);
+  assert.match(output, /Missing or unreadable production configuration/);
   assert.doesNotMatch(readFileSync(callsFile, "utf8"), /BUILD_STARTED|sudo ln -s|^curl /m);
   const preflightRecord = JSON.parse(readFileSync(join(recordsDirectory, preflightRecordName(artifact)), "utf8")) as Record<string, unknown>;
   assert.equal(preflightRecord.status, "failed");
@@ -1269,8 +1269,8 @@ test("preflight configuration failure prevents Build and public switching", () =
 test("preflight Migration status failure prevents Build and public switching", () => {
   const artifact = createArtifact("8888888888888888888888888888888888888888", "control-plane");
   const releaseId = artifact.releaseId;
-  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/deploy-staging.yml"), "utf8");
-  const preflightStep = workflow.indexOf("Preflight Staging configuration and Migration status before Build");
+  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/deploy-production.yml"), "utf8");
+  const preflightStep = workflow.indexOf("Preflight Production configuration and Migration status before Build");
   const buildStep = workflow.indexOf("Build target for Linux amd64");
   assert.ok(preflightStep >= 0 && preflightStep < buildStep);
 
@@ -1280,7 +1280,7 @@ test("preflight Migration status failure prevents Build and public switching", (
     [
       "-e",
       "-c",
-      `bash "${preflightScript}" "control-plane" "${artifact.sourceDirectory}" "8888888888888888888888888888888888888888" "awop-work/awop-control-plane" "develop" "expand-compatible" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${releaseId}" "https://stg.awop.app"`,
+      `bash "${preflightScript}" "control-plane" "${artifact.sourceDirectory}" "8888888888888888888888888888888888888888" "awop-work/awop-control-plane" "main" "expand-compatible" "https://awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${releaseId}" "https://awop.app"`,
     ],
     {
       cwd: repositoryRoot,
@@ -1297,9 +1297,9 @@ test("preflight Migration status failure prevents Build and public switching", (
         DEPLOY_TEST_RECORDS: recordsDirectory,
         DEPLOY_TEST_ROOT: hostRoot,
         AWOP_DEPLOY_TEST_MODE: "true",
-        AWOP_STAGING_HOST: "fixture.invalid",
-        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
-        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+        AWOP_PRODUCTION_HOST: "fixture.invalid",
+        AWOP_PRODUCTION_SSH_KEY_FILE: sshKeyFile,
+        AWOP_PRODUCTION_KNOWN_HOSTS_FILE: knownHostsFile,
       },
     },
   );

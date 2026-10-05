@@ -16,13 +16,13 @@
     "local:test": "npm run local:build --silent && node --test dist/local-tools/scripts/local/*.test.js",
     "local:https": "npm run local:build --silent && node dist/local-tools/scripts/local/configure-local-https.js",
     "local:web": "npm run local:build --silent && node dist/local-tools/scripts/local/start-local-web.js",
-    "check:deployment": "bash deployment/staging/validate-release.sh",
+    "check:deployment": "bash deployment/production/validate-release.sh",
     "test:deployment": "tsc -p tsconfig.deployment-tests.json && node --test dist/deployment-tests/scripts/deployment/*.test.js",
     "test:deployment:migrations": "tsc -p tsconfig.deployment-tests.json && node dist/deployment-tests/scripts/deployment/run-local-migration-verification.js",
     "test:deployment:compatibility": "tsc -p tsconfig.deployment-tests.json && node dist/deployment-tests/scripts/deployment/run-local-application-compatibility.js",
-    "deploy:staging": "bash deployment/staging/dispatch.sh",
-    "deploy:staging:web": "bash deployment/staging/dispatch.sh web",
-    "deploy:staging:control-plane": "bash deployment/staging/dispatch.sh control-plane"
+    "deploy:production": "bash deployment/production/dispatch.sh",
+    "deploy:production:web": "bash deployment/production/dispatch.sh web",
+    "deploy:production:control-plane": "bash deployment/production/dispatch.sh control-plane"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
