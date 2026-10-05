@@ -28,7 +28,7 @@ const inaccessibleRecordParent = join(hostRoot, "var/lib/awop");
 const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
-let nextWorkflowRunId = 10000;
+let nextWorkflowRunId = process.pid * 100000 + 10000;
 
 mkdirSync(fakeBin);
 mkdirSync(recordsDirectory);
@@ -68,9 +68,7 @@ while (($#)); do
   esac
 done
 if (($#)); then
-  command="$*"
-  command="\${command//\/tmp\/awop-/$DEPLOY_TEST_ROOT\/tmp\/awop-}"
-  exec bash -c "$command"
+  exec bash -c "$*"
 fi
 exec bash
 `,
@@ -87,17 +85,10 @@ while (($#)); do
 done
 source="$1"
 destination="$2"
-remote_path="\${destination#*:}"
-if [[ "$remote_path" == /tmp/awop-* ]]; then
-  remote_path="$DEPLOY_TEST_ROOT$remote_path"
-fi
-if [[ "$remote_path" == */ ]]; then
-  mkdir -p "$remote_path"
-else
-  mkdir -p "$(dirname "$remote_path")"
-fi
+remote_path="${destination#*:}"
+mkdir -p "$(dirname "$remote_path")"
 cp "$source" "$remote_path"
-if [[ -n "\${DEPLOY_TEST_CAPTURE_MANIFEST:-}" ]]; then cp "$source" "$DEPLOY_TEST_CAPTURE_MANIFEST"; fi
+if [[ -n "${DEPLOY_TEST_CAPTURE_MANIFEST:-}" ]]; then cp "$source" "$DEPLOY_TEST_CAPTURE_MANIFEST"; fi
 `,
 );
 executable(
