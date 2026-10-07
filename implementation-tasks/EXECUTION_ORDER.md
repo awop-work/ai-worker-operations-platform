@@ -273,4 +273,4 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 
 [AWOP-09-19-C19-R9](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R9-map-evidence-chat-context.md)：DONE。Current Map Evidenceを仕様チャットへ接続。Protocol/Control Plane/Runner受入、48件の実DB成功、ローカルRunner0.1.40反映完了。
 
-[AWOP-09-19-C19-R9-PR](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：IN_PROGRESS。R9限定SourceのPR引渡し。Protocol→Control Plane/Runner依存固定。
+[AWOP-09-19-C19-R9-PR](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：DONE。R9限定Sourceと依存固定を仕様#247/Protocol#15/Runner#51/Control Plane#135として引渡し。Control Plane CIは記録時実行中。

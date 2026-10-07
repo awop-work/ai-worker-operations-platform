@@ -1,6 +1,6 @@
 # AWOP-09-19-C19-R9-PR-C: control-planeのR9 PR Snapshot統合検証
 
-- 状態：BACKLOG
+- 状態：DONE
 - 所有Repository：awop-control-plane
 - Environment Profile：none
 - Group Branch：coordination/initial-analysis-progress-20261006
@@ -17,6 +17,18 @@
 
 ## Write Scope
 
+Reportは実際のlinked worktreeをGit rootとする相対Pathで提出する。以下はその入力/変更Scopeであり、元Session Worktree側への書込許可ではない。
+
+- `package.json`
+- `package-lock.json`
+- `src/control-server/request/request-intake-context.ts`
+- `src/control-server/request/request-intake-map-evidence.ts`
+- `src/control-server/request/request-intake-result-ingress.ts`
+- `src/control-server/request/supervisor/supervisor-proposal-validation-core.ts`
+- `tests/unit/request-intake-context.test.ts`
+- `tests/unit/request-intake-result-ingress.test.ts`
+- `tests/integration/request-intake-conversation.test.ts`
+
 - `dist/r9-pr-integration/` の生成物・ローカル依存。tracked変更はpackage.json/package-lock.jsonのみ。Source/Testの問題があれば編集前にCoordinatorへ原因を報告する。
 
 ## 作業
@@ -27,10 +39,18 @@
 
 ## 受け入れ条件
 
-- [ ] Base/Branch、限定Scopeと独立依存を確認し、R9のPR Snapshotが必要な型検査/build/対象Test/Lintに成功する。
-- [ ] Consumerは供給されたProtocol Commitをpackage/lockで固定し、他の依存変更を持ち込まない。Protocol側はこの条件の対象外。
-- [ ] 実コマンド・結果と未確認CI/DBを区別したcompleted Reportを提出する。実行失敗や修正途中はpartialで戻し、外部前提以外でblockedにしない。
+- [x] Base/Branch、限定Scopeと独立依存を確認し、R9のPR Snapshotが必要な型検査/build/対象Test/Lintに成功する。
+- [x] Consumerは供給されたProtocol Commitをpackage/lockで固定し、他の依存変更を持ち込まない。Protocol側はこの条件の対象外。
+- [x] 実コマンド・結果と未確認CI/DBを区別したcompleted Reportを提出する。実行失敗や修正途中はpartialで戻し、外部前提以外でblockedにしない。
 
 ## 検証
 
-- [ ] 上記Snapshotの必要局所検証、git diff --check、tracked変更のScope確認。外部AIや実会話は送信しない。
+- [x] 上記Snapshotの必要局所検証、git diff --check、tracked変更のScope確認。外部AIや実会話は送信しない。
+
+## Coordinator供給Protocol
+
+Protocol受入済みCommitは36e17c6bb2956c679b6d42060e1c040d0d5fc04c。依存URLはgithub:awop-work/awop-protocol#36e17c6bb2956c679b6d42060e1c040d0d5fc04c。公開GitHubへPush済みの固定Commitをmanifestとlockへ揃える。Local install/cache不足は具体的実行結果を返し、依存URLをローカル参照へ迂回しない。共有node_modulesを変更せず独立Installを行う。
+
+## Coordinator受入
+
+attempt-01 Reportを回収し、PR SnapshotのSource/Test 7ファイルと固定Protocol package/lockだけの差分を確認。独立npm ci、Repository build、14件Unit、対象Lintとdiff checkの成功を再利用した。DB bootstrap実行時にSnapshotのPrisma Clientがstubだったため公式db:generateを実行し、生成Clientで専用awop_testの一意な隔離schemaを使用した。PR用Runnerの.test-distを供給し、48件成功、失敗/cancelled/skip/todoは0、exit0。開発DBは変更せず、schemaはfinallyで削除した。全体回帰はPR CIへ委譲する。
