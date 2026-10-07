@@ -71,6 +71,10 @@ Impact Mapは機能、画面、フォーム要素、API契約、DB上の要素�
 
 Repository Map／Code Graphはファイル、Module、Symbol、import、call、Route、Schemaを扱う。
 
+初期分析では、固定したGitコミットのTS/TSX/JS/JSXから静的なimportとcallを解析する。コード、tsconfig、pluginは実行せず、.env/.env.*、symlink、submodule、未追跡変更は対象外とする。動的呼び出しなど解決できない参照は、確定した関係として保存しない。Webでは読み込み関係と呼び出し関係を切り替え、未解決の呼び出し件数を表示する。
+
+登録済み構成も管理者が明示的にコードグラフを再解析できる。結果は下書きとして保存し、既存の認可・Binding・Map Versionの確認を経て確定するまで現在の構成を変更しない。
+
 SymbolとRepositoryからの相対Pathは、Repository Map／Code GraphのNode情報として管理する。
 
 相対PathはRepository Rootを基準とし、Local Runner上の絶対PathをControl Serverへ送信しない。
@@ -119,7 +123,7 @@ Map全体の再生成は、Map破損、解析方式変更、Project Adminによ�
 
 ### 13.6 新規Projectの初期状態
 
-新規システムでは、Project作成時に空のBaseline MapをVersion 0として用意する。
+新規システムでは、Project作成時に空のBaseline Mapを内部Version 0として用意する。利用者に表示する0始まりの番号は1始まりへ変換し、内部の更新検知番号は変更しない。
 
 Taskの統合に合わせてMapを増分更新する。
 
@@ -127,7 +131,7 @@ Taskの統合に合わせてMapを増分更新する。
 
 初回リリースの構成画面はRepository単位で解析・表示する。複数Repositoryを登録したProjectでも表示対象を一つ選び、そのRepositoryのMap、解析状態、Draft、確定操作を扱う。別Repositoryの解析済み状態を理由に未解析Repositoryの初期解析を禁止しない。Project全体の関係Map、一括解析、Repository間の関係付けは第2リリース以降の対象とする。
 
-構成の閲覧権限を持つ利用者は表示Repositoryを切り替えられる。初期解析の開始とBaseline確定は引き続きProject Adminが行う。画面を開いたときと利用者が最新状態の再取得を選んだときに保存済みの最新内容を取得する。画面を開いたままの自動再取得は初回リリースでは行わない。開始済み解析は画面の移動・終了と独立してRunnerで実行する。
+構成の閲覧権限を持つ利用者は表示Repositoryを切り替えられる。初期解析の開始とBaseline確定は引き続きProject Adminが行う。画面を開いたときと利用者が最新状態の再取得を選んだときに保存済みの最新内容を取得する。進行中の選択対象は5秒間隔を目安に再取得する。開始済み解析は画面の移動・終了と独立してRunnerで実行する。
 
 Project作成時はMapの入れ物だけを作り、Repositoryと基準Branchの登録後、Project Adminの明示操作で初期解析を開始する。Repository登録だけでは実行しない。
 
@@ -139,7 +143,7 @@ Project作成時はMapの入れ物だけを作り、Repositoryと基準Branchの
 
 解析担当者はDraftを確認し、Supervisorへ修正を依頼できる。表示名、説明、補足は手動編集できるが、依存関係、API契約、競合判定へ影響する構造変更はSupervisor経由を基本とする。
 
-解析担当者はDraftを提出できる。Baseline Mapとして確定できるのはProject Adminだけとする。
+解析担当者はDraftを提出できる。Baseline Mapとして確定できるのはProject Adminだけとする。Project Adminは自分が作成した下書きの編集内容保存・提出・確定を一つの明示操作で行える。途中の失敗や競合で後続操作を進めず、各操作の監査記録を保持する。
 
 ### 13.9 Versionと同時編集
 
@@ -212,7 +216,7 @@ Generic Analyzerと追加AnalyzerはFeature名やUse Caseを自動確定しな�
 
 SupervisorはTask Contractと解析済みの関連範囲を使って、Impact MapとCode Graphの関連付けを提案する。
 
-初期解析ではRepository全体を解析する。Task統合後はGit差分で変更されたFileと、確認済みの依存関係で接続する周辺Nodeだけを再解析する。
+初期解析ではRepository全体を解析する。ただし任意階層の.envと.env.*は解析範囲および生成Draftから除外する。既存Draftの保存・提出・確定でも同じ除外をサーバーが適用し、過去の履歴を変更しない。Task統合後はGit差分で変更されたFileと、確認済みの依存関係で接続する周辺Nodeだけを再解析する。
 
 Local RunnerはMap Metadata、解析範囲、Evidenceを送信し、解析対象のソースコード本文は自動送信しない。
 
