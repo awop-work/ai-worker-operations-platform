@@ -457,3 +457,7 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 | [AWOP-09-22-C3-R1](./tickets/AWOP-09-22-C3-R1-runner-durable-coordinator-review.md) | Process間Journal排他とFinalizer結果回収 | DONE |
 
 2026-10-03の利用者完了確認により、C3-R1、親09-21／09-22と09-22-C5もDONEへ同期した。実CLI・親Gateの未完了／延期の記録は過去時点の履歴であり、残作業として再掲しない。
+
+[AWOP-09-19-C19-R9](./tickets/AWOP-09-19-C19-R9-map-evidence-chat-context.md)：DONE。Current Map Evidenceを仕様チャットへ接続。Protocol/Control Plane/Runner受入、48件の実DB成功、ローカルRunner0.1.40反映完了。
+
+[AWOP-09-19-C19-R9-PR](./tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：IN_PROGRESS。R9限定SourceのPR引渡し。Protocol→Control Plane/Runner依存固定。
