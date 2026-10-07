@@ -484,4 +484,4 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 
 [AWOP-09-19-C19-R15](./tickets/AWOP-09-19-C19-R15-pr-review-corrections.md)：DONE。Control Plane #136とRunner #52のP1修正、最新CI成功、ローカル反映と差分保全完了。
 
-[AWOP-09-19-C19-R16](./tickets/AWOP-09-19-C19-R16-viewer-progress-review-corrections.md)：IN_PROGRESS。Member/Viewer詳細進捗のC/W修正・局所/実DB/DTO結合・ローカル保全完了。Web CI成功、Control Plane最新CI確認待ち。
+[AWOP-09-19-C19-R16](./tickets/AWOP-09-19-C19-R16-viewer-progress-review-corrections.md)：DONE。Member/Viewer進捗閲覧のC/W修正、局所/隔離DB/DTO結合と最新CI成功。PR反映・ローカル差分保全完了。
