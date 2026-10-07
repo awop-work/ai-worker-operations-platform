@@ -77,6 +77,8 @@ Supervisorは依頼内容に不足、曖昧さ、矛盾がある場合、Taskを
 
 Supervisorは既存のTask Contract、Task、Impact MapとRequestを比較し、期待する変更後状態、既存Taskとの関係、優先順位が不明な場合もRequesterへ質問する。
 
+仕様チャットには、同じProject・現在のRestore Generationに属し、RequesterのRunnerに実行許可されたRepositoryのCurrent Mapへ紐づく確定済み初期解析EvidenceのIDと安全な解析Metadataを渡す。契約案は渡された実在IDだけを参照でき、参照不要の場合は空配列とする。契約作成前のMap EvidenceはCurrent Mapへの対応をServer側で再確認し、Task／Executionに属するEvidenceのContract Version境界は維持する。Map更新、Taskへの自動反映、ソース本文・Raw Log・秘密情報の送信は行わない。
+
 これらを確認できるまでTask Contract DraftとTaskを作成しない。
 
 Supervisorの実行先と引き継ぎは7.3に従う。

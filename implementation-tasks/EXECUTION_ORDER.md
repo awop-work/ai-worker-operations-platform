@@ -270,3 +270,7 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 - [AWOP-05-10-R75](./05-local-runner/tickets/AWOP-05-10-R75-project-maps-ui.md)：DONE。プロジェクト構成のtoolbar配置、UUID表示、補助見出しとProvider表示を整理。
 - [AWOP-05-10-R76](./05-local-runner/tickets/AWOP-05-10-R76-local-source-cleanup.md)：DONE。C/W/Rを受入、必要41変更fileをGroup作業ツリーに保持、不要203差分・maintenance stash4件・一時Sourceコピーを処分。R63/R67の一時予約解除。未公開機能の実DB/実連携Gateは未確認、Commit/Push・公開なし。
 - [AWOP-05-10-R77](./05-local-runner/tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：IN_PROGRESS。PR作成済み：CP #134、Web #40、Runner #50、仕様 #246。利用者指示により追加ローカル検証を待たず引渡し。受入GateはEvidenceに基づき別途保持。配布/Deployなし。
+
+[AWOP-09-19-C19-R9](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R9-map-evidence-chat-context.md)：DONE。Current Map Evidenceを仕様チャットへ接続。Protocol/Control Plane/Runner受入、48件の実DB成功、ローカルRunner0.1.40反映完了。
+
+[AWOP-09-19-C19-R9-PR](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：DONE。R9限定Sourceと依存固定を仕様#247/Protocol#15/Runner#51/Control Plane#135として引渡し。Control Plane CIは記録時実行中。
