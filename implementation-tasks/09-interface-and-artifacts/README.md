@@ -480,4 +480,4 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 
 [AWOP-09-19-C19-R12](./tickets/AWOP-09-19-C19-R12-draft-ready-display.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
 
-[AWOP-09-19-C19-R14](./tickets/AWOP-09-19-C19-R14-accepted-local-pr-delivery.md)：IN_PROGRESS。受入済み残差分を仕様/Runtime4RepoのPRへ引渡し、動作維持で未Commit重複を解消する。
+[AWOP-09-19-C19-R14](./tickets/AWOP-09-19-C19-R14-accepted-local-pr-delivery.md)：DONE。仕様#248/Protocol#16/Control Plane#136/Runner#52/Web#41へ引渡し。通常4Repoの未Commit差分ゼロ、Sessionの追加Sourceを保持。
