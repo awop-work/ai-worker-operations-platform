@@ -461,3 +461,27 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 [AWOP-09-19-C19-R9](./tickets/AWOP-09-19-C19-R9-map-evidence-chat-context.md)：DONE。Current Map Evidenceを仕様チャットへ接続。Protocol/Control Plane/Runner受入、48件の実DB成功、ローカルRunner0.1.40反映完了。
 
 [AWOP-09-19-C19-R9-PR](./tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：DONE。R9限定Sourceと依存固定を仕様#247/Protocol#15/Runner#51/Control Plane#135として引渡し。Control Plane CIは記録時実行中。
+
+[AWOP-09-19-C19-R10](./tickets/AWOP-09-19-C19-R10-initial-code-graph.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R11](./tickets/AWOP-09-19-C19-R11-runner-status-sync.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R4](./tickets/AWOP-09-19-C19-R4-numeric-version-display.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R6](./tickets/AWOP-09-19-C19-R6-initial-analysis-progress.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R5](./tickets/AWOP-09-19-C19-R5-proxy-reset-diagnosis.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R8](./tickets/AWOP-09-19-C19-R8-initial-analysis-modal.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R7](./tickets/AWOP-09-19-C19-R7-baseline-draft-usability.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R3](./tickets/AWOP-09-19-C19-R3-analysis-cli-readiness.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R12](./tickets/AWOP-09-19-C19-R12-draft-ready-display.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+
+[AWOP-09-19-C19-R14](./tickets/AWOP-09-19-C19-R14-accepted-local-pr-delivery.md)：DONE。仕様#248/Protocol#16/Control Plane#136/Runner#52/Web#41へ引渡し。通常4Repoの未Commit差分ゼロ、Sessionの追加Sourceを保持。
+
+[AWOP-09-19-C19-R15](./tickets/AWOP-09-19-C19-R15-pr-review-corrections.md)：DONE。Control Plane #136とRunner #52のP1修正、最新CI成功、ローカル反映と差分保全完了。
+
+[AWOP-09-19-C19-R16](./tickets/AWOP-09-19-C19-R16-viewer-progress-review-corrections.md)：DONE。Member/Viewer進捗閲覧のC/W修正、局所/隔離DB/DTO結合と最新CI成功。PR反映・ローカル差分保全完了。
