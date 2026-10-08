@@ -1,6 +1,6 @@
 # AWOP-02-11: 担当Taskを指定した計画見直し
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P2
 - 見積もり：未確定
 - 依存：AWOP-02-10
@@ -27,3 +27,7 @@ RequestPlanControlRevisionInputとWeb Plan Routeに対象taskIdがない。現�
 ## Evidence
 
 AWOP-02-10-C1 attempt-03 Reportの経路調査。設計・実装・検証は未着手。
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。

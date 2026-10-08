@@ -1,6 +1,6 @@
 # AWOP-05-10-R63: CLI chat intake and resume server boundary
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 所有Repository：awop-control-plane
 - Environment Profile：none
 - Group Branch：coordination/runner-setup-copy-20261002
@@ -138,3 +138,7 @@ R68 accepted; R69 is ready for preapproval intake work. Remove request/request-p
 ## Temporary R69 transaction integration ownership
 
 R69 owns request-api, request-repository, request-conversation-transport and C14 conversation-delivery test edits during its current transaction/fence implementation. R63 remains IN_PROGRESS with its previous attempt CLOSED; do not dispatch overlapping work until R69 releases those paths. Preserve all existing R63 changes and accepted evidence.
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。

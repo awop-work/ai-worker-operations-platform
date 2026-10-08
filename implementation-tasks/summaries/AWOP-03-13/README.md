@@ -1,0 +1,15 @@
+# AWOP-03-13 実装・検証
+
+固定16KBのMap省略と通常64KB入力制限を除き、仕様チャットと影響確認に索引・詳細ファイルを提供する方式へ変更した。Control Planeは現在世代・Requester・Project・ALLOWED binding・CURRENT/CONFIRMEDを検証した保存済みMapを取得する。Runnerは完全Commandを結果検証とreplayに保持し、安全性検査後に所有するprivate一時workspaceへ会話、Map、追加Contextを保存する。AIには概要と相対索引を渡し、必要なNode・graph・relationの行を検索して読むよう指示する。実ファイルのソース本文を全件読む方式ではない。
+
+小さな通常件数で切り捨てず、異常入力の資源guard超過は明示拒否する。全候補の保存済みMap参照はServerの認可で制限し、filesystem accessと仕様案の変更対象には現在のlocal bindingを要求する。Context 1/2、秘密情報・越境拒否、世代・失効・replay、停止時cleanupを維持した。安全なNext.js routeやgraph-only pathもマップの論理Pathとして照合する。
+
+Runner関連151件、Protocol関連26件はすべて成功。Control Plane readerはquoted JSONの機密metadata除去を含む8件の局所検証に成功した。4,200ファイルを含む合成Mapは欠落しないことを検証するためのFixtureであり、実プロジェクトのファイルを新しく全件収集したものではない。両CLI Fixtureは64KB超のMap詳細ファイルを読み、末尾Nodeを参照した結果を返す。
+
+同梱本番Runtimeの7件も成功。最終の実DB gateでは大きなMapの返信・保存でP2028を再現し、既定5秒のTransactionが約5.7秒で中断されることを確認した。結果適用のTransactionだけ30秒の上限を指定し、他のTransaction、lease、認可・世代・snapshot再照合と原子的保存を維持した。局所型検査・Compile・Lint成功。修正後の実DB67ケースも失敗・skipなしで成功し、限定timeoutの最終レビューにblockerはない。
+
+利用者の続行指示に基づき0.1.43の署名・Apple公証と、ローカルDownload・インストール済みRunner・/Applications Appの更新・再起動を完了した。登録・AI CLI設定・Repository bindingの8ファイルを保持し、currentとAppの署名・Runtime・Protocolが配布物と一致することを確認した。新Runtimeは0.1.43で稼働。HTTPS Downloadは200・checksum一致、未認証のControl Plane APIは403を返した。
+
+新Runner更新後に通常Repositoryへ22 Source・8 compiled dependency fileを反映し、既存Control Plane／Webサーバーを再読込した。反映前のファイル・旧App・配布情報は退避して保持した。
+
+新規MarkdownアップロードUI、文書Producer、自動初期解析・再解析・Map確定は今回追加していない。外部AIでの新しい会話や実ブラウザの目視は未実施。Commit／Pushなし。

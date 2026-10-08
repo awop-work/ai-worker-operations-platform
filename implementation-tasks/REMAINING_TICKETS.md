@@ -1,10 +1,10 @@
-# 残作業の整理（2026-10-03）
+# 残作業の整理（2026-10-07）
 
-利用者指定の残作業10件を一覧にする。今回の調査で追加したTicketと修正候補は対象外。正式Ticket本文が状態の正本であり、親子・Gateを独立した実装件数として合算しない。
+2026-10-07の利用者確認に基づく残作業9件を一覧にする。今回の調査で追加したTicketと修正候補は対象外。正式Ticket本文が状態の正本であり、親子・Gateを独立した実装件数として合算しない。
 
 2026-10-03の利用者訂正により、09-21-C17〜C19、09-22-C3-R1、10-33、05-10-R6、09-21、09-22、09-22-C5の9件はすべて完了済み。正式Ticketと派生一覧をDONEへ同期し、残作業や再Dispatch候補から外した。以前の未完了・延期記録を現況として再掲しない。
 
-## 主要な残作業（10件）
+## 現在の残作業（9件）
 
 | Ticket | 正式状態 | 残る作業・閉じる条件 |
 | --- | --- | --- |
@@ -16,17 +16,24 @@
 | [AWOP-11-01](./11-release-plan/tickets/AWOP-11-01-release-candidate.md) | IN_PROGRESS | 4 Runtime Source・lockfile hash・Freeze条件を記録。69 Migrationの隔離DB適用・checksum一致。Protocolは2回44 File一致、Runnerは2回135 File一致。Webは2回Build成功、Next生成物に差あり。Control Plane compiled入口各2回と隔離Clientによる標準wrapper1回成功。旧出力復元・共有依存内容不変とManifest形式の訂正を確認済み。設定Version、配布実体照合と全体受入は未確認 |
 | [AWOP-11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md) | IN_PROGRESS | 採用Sourceと現行CommandへRunbookを同期。実Staging/別端末の再現・初期解析・全工程時間は未確認 |
 | [AWOP-11-04](./11-release-plan/tickets/AWOP-11-04-new-user-rehearsal.md) | IN_PROGRESS | 現行App/画面の演習手順と記録欄を準備済み。新規macOS利用者による実演習と測定は未実施 |
-| [AWOP-11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md) | IN_PROGRESS | 採用Candidateと通常Runnerを確認し、Request→DONEの実Demoを三回連続実施する。成功数は0のまま |
 | [AWOP-11-06](./11-release-plan/tickets/AWOP-11-06-rerelease.md) | TODO | Freeze後の修正をRelease Blockerに限定し、新Candidateで関連AC/Rollback/Demoを再判定する |
 
-## 別途保留のBACKLOG
+## 完了状態の同期（2026-10-07）
 
-以下2件は今回訂正された9件とは別の機能Ticketで、主要10件に含めない。正式状態はBACKLOGを維持する。
+利用者が以下10件は完了済みと明示確認したため、正式TicketをDONEへ同期し、残作業・再Dispatch候補から除外した。今回の変更は状態記録の訂正であり、新しい実装やテストを行ったという記録ではない。
 
-| Ticket | 正式状態 | 扱い |
-| --- | --- | --- |
-| [AWOP-02-11](./02-project-access/tickets/AWOP-02-11-task-scoped-plan-revision.md) | BACKLOG | Task指定の計画見直し。2026-10-01の利用者決定で今回は未着手 |
-| [AWOP-04-11-R1](./04-workflow/tickets/AWOP-04-11-R1-auto-integration-waiting-ingress.md) | BACKLOG | 自動統合確認不能時のWAITING永続化入口の追補。主要10件とは別管理 |
+- [AWOP-02-11](./02-project-access/tickets/AWOP-02-11-task-scoped-plan-revision.md)：DONE
+- [AWOP-04-11-R1](./04-workflow/tickets/AWOP-04-11-R1-auto-integration-waiting-ingress.md)：DONE
+- [AWOP-05-10-R63](./05-local-runner/tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：DONE
+- [AWOP-05-10-R64](./05-local-runner/tickets/AWOP-05-10-R64-interactive-cli-chat.md)：DONE
+- [AWOP-05-10-R67](./05-local-runner/tickets/AWOP-05-10-R67-approved-plan-runner-result.md)：DONE
+- [AWOP-05-10-R77](./05-local-runner/tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：DONE
+- [AWOP-05-10-R77-C](./05-local-runner/tickets/AWOP-05-10-R77-C-control-plane-pr-validation.md)：DONE
+- [AWOP-05-10-R77-R](./05-local-runner/tickets/AWOP-05-10-R77-R-runner-pr-validation.md)：DONE
+- [AWOP-09-19-C19-R5](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R5-proxy-reset-diagnosis.md)：DONE
+- [AWOP-11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)：DONE
+
+以降の日付付き記録・集計は過去時点の履歴。現在の残作業は上記9件とする。
 
 ## 完了記録と確認範囲
 

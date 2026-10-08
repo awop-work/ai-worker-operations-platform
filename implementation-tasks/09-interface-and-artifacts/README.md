@@ -420,6 +420,18 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 
 利用者が正式Ticket化と修正継続を依頼。R2は専用DB・型検査・interactionで受け入れ、通常のControl PlaneとWebへ反映した。チャット要件整理R68〜R71とはScopeを分離した。
 
+## 初期分析の進捗記録と表示（2026-10-06）
+
+[AWOP-09-19-C19-R6](./tickets/AWOP-09-19-C19-R6-initial-analysis-progress.md) はDONE。[P Protocol](./tickets/AWOP-09-19-C19-R6-P-analysis-progress-protocol.md)、[C Control Plane](./tickets/AWOP-09-19-C19-R6-C-analysis-progress-control.md)、[R Runner](./tickets/AWOP-09-19-C19-R6-R-analysis-progress-runner.md)、[W Web](./tickets/AWOP-09-19-C19-R6-W-analysis-progress-web.md) と親の局所・DB・契約接続・独立レビューを受入済み。受付済みと解析中を区別し、段階・最終報告と実Draft保存を表示する。報告途絶は停止と断定しない。追加依頼によりローカルWeb／Control Planeと開発DBへ反映し、実画面で受付・報告未確認の表示を確認した。追加依頼のR6-Dで進捗報告対応0.1.35を署名・Apple公証し、ローカルダウンロードへ配布済み。Installed Appの更新・実分析の再開始・Protocol公開・Commit・Pushは行っていない。
+
+| 子Ticket | 状態 | 受入範囲 |
+| --- | --- | --- |
+| R6-P | DONE | 共有報告Contract・parser・再送Identity |
+| R6-C | DONE | 保存・認可・Browser読取、実DB Gateと失敗Result後の再読取を確認 |
+| R6-R | DONE | 段階・定期報告・HTTP接続 |
+| R6-D | DONE | 0.1.35の署名・公証・ローカル配布、取得hashと導入画面のリンクを確認 |
+| R6-W | DONE | 表示・polling・interaction、実DTOとの契約接続と期限表示を確認。追加依頼でローカル画面へ反映済み |
+
 ## 領域外
 
 - Request、Task、Map、Human GateのDomain規則
@@ -458,30 +470,43 @@ C0〜C3と親の実装受入は完了。C4／C5は公開依存を固定したPR�
 
 2026-10-03の利用者完了確認により、C3-R1、親09-21／09-22と09-22-C5もDONEへ同期した。実CLI・親Gateの未完了／延期の記録は過去時点の履歴であり、残作業として再掲しない。
 
-[AWOP-09-19-C19-R9](./tickets/AWOP-09-19-C19-R9-map-evidence-chat-context.md)：DONE。Current Map Evidenceを仕様チャットへ接続。Protocol/Control Plane/Runner受入、48件の実DB成功、ローカルRunner0.1.40反映完了。
+### プロジェクト構成のCLI準備確認と表示修正（2026-10-06）
 
-[AWOP-09-19-C19-R9-PR](./tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：DONE。R9限定Sourceと依存固定を仕様#247/Protocol#15/Runner#51/Control Plane#135として引渡し。Control Plane CIは記録時実行中。
+- [AWOP-09-19-C19-R4](tickets/AWOP-09-19-C19-R4-numeric-version-display.md)：DONE。バージョン表示からv接頭辞を除く局所修正。R3-Wの既存差分を保持し、通常checkoutへ反映済み。
 
-[AWOP-09-19-C19-R10](./tickets/AWOP-09-19-C19-R10-initial-code-graph.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+- [AWOP-09-19-C19-R3](tickets/AWOP-09-19-C19-R3-analysis-cli-readiness.md)：DONE。初回会話前のCLI準備状態報告とAI利用量表示削除を受入。通常checkoutへ限定差分を反映し検証済み。
+- [R3-D](tickets/AWOP-09-19-C19-R3-D-local-reflection.md)：DONE。既存修正を保持した0.1.34の準備成果を受入し、署名・公証・公式update・Applications反映・接続再開まで完了。旧Appと配布物をローカル保持。実Web画面のAVAILABLE表示は未確認。
+- [R3-R](tickets/AWOP-09-19-C19-R3-R-cli-readiness-report.md)：DONE。通常compositionの初回認証確認・再接続報告と安全停止を修正。対象27件＋既存結合6件成功、Coordinatorの最終C12結合2件も成功。
+- [R3-W](tickets/AWOP-09-19-C19-R3-W-remove-ai-usage.md)：DONE。主画面と開始確認からAI利用量を削除。関連20件／Web全体64件と型検査・対象Lint成功。
 
-[AWOP-09-19-C19-R11](./tickets/AWOP-09-19-C19-R11-runner-status-sync.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+- [AWOP-09-19-C19-R5](tickets/AWOP-09-19-C19-R5-proxy-reset-diagnosis.md)：DONE。利用者の完了確認により同期。過去の原因未確定記録は当時の調査履歴。
 
-[AWOP-09-19-C19-R4](./tickets/AWOP-09-19-C19-R4-numeric-version-display.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+- [AWOP-09-19-C19-R7](./tickets/AWOP-09-19-C19-R7-baseline-draft-usability.md)：DONE。下書きUI、表示番号、管理者本人の一操作確定、.env除外を受入。実DB・実画面保存とRunner 0.1.38の配布／インストール更新を検証。
 
-[AWOP-09-19-C19-R6](./tickets/AWOP-09-19-C19-R6-initial-analysis-progress.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+- [AWOP-09-19-C19-R8](./tickets/AWOP-09-19-C19-R8-initial-analysis-modal.md)：DONE。選択Repositoryの未登録Mapで初期分析を自動モーダル表示。取得・dismiss・focus・認可・非自動開始を検証。
 
-[AWOP-09-19-C19-R5](./tickets/AWOP-09-19-C19-R5-proxy-reset-diagnosis.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+## 完了状態の同期（2026-10-07）
 
-[AWOP-09-19-C19-R8](./tickets/AWOP-09-19-C19-R8-initial-analysis-modal.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+利用者の完了確認により、AWOP-09-19-C19-R5をDONEへ同期した。過去の日付付き未完了記録は当時の履歴であり、現在の残作業として扱わない。
 
-[AWOP-09-19-C19-R7](./tickets/AWOP-09-19-C19-R7-baseline-draft-usability.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+## Map Evidenceの仕様チャット接続（2026-10-07）
 
-[AWOP-09-19-C19-R3](./tickets/AWOP-09-19-C19-R3-analysis-cli-readiness.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+[AWOP-09-19-C19-R9](./tickets/AWOP-09-19-C19-R9-map-evidence-chat-context.md)：DONE。P/C/R/D受入済み、実DB結合48件成功。署名・公証済み0.1.40を通常Source、ローカル配布物とInstalled Runnerへ反映し、再起動後の接続・download SHA-256一致を確認。既存残作業9件とは別の今回追加分。
 
-[AWOP-09-19-C19-R12](./tickets/AWOP-09-19-C19-R12-draft-ready-display.md)：DONE。受入済みローカル変更を追加PR R14で引き渡す。
+- [AWOP-09-19-C19-R10](./tickets/AWOP-09-19-C19-R10-initial-code-graph.md)：DONE。初期分析のTS/JSコードグラフ、保存とWeb表示、明示的再解析を実装。Runner 0.1.39と実awop-demo結果を受入。
+- [AWOP-09-19-C19-R11](./tickets/AWOP-09-19-C19-R11-runner-status-sync.md)：DONE。初期分析とプロフィールの本人Runner状態確認API・表示判定を統一。定期取得、操作後通知、古い確認と取得結果の無効化を受入。
+- [AWOP-09-19-C19-R12](./tickets/AWOP-09-19-C19-R12-draft-ready-display.md)：DONE。下書き確認待ち後の自動取得とモーダル終了、取得失敗時の明示再試行を実装。実画面の最終確認は未実施。
+
+[AWOP-09-19-C19-R9-D](./tickets/AWOP-09-19-C19-R9-D-local-reflection.md)：DONE。受入済み0.1.39へR9限定差分を載せた0.1.40反映候補準備を受入済み。P/C/R依存。署名・公証・実反映と接続確認は親R9で完了。
+
+[AWOP-09-19-C19-R9-PR](./tickets/AWOP-09-19-C19-R9-PR-pr-delivery.md)：DONE。R9限定PRを仕様/Protocol/Control Plane/Runnerへ引き渡す。PR-P/C/R受入。仕様#247、Protocol#15、Runner#51、Control Plane#135作成済み。Control Plane CIは引渡し時実行中。
 
 [AWOP-09-19-C19-R14](./tickets/AWOP-09-19-C19-R14-accepted-local-pr-delivery.md)：DONE。仕様#248/Protocol#16/Control Plane#136/Runner#52/Web#41へ引渡し。通常4Repoの未Commit差分ゼロ、Sessionの追加Sourceを保持。
 
 [AWOP-09-19-C19-R15](./tickets/AWOP-09-19-C19-R15-pr-review-corrections.md)：DONE。Control Plane #136とRunner #52のP1修正、最新CI成功、ローカル反映と差分保全完了。
 
 [AWOP-09-19-C19-R16](./tickets/AWOP-09-19-C19-R16-viewer-progress-review-corrections.md)：DONE。Member/Viewer進捗閲覧のC/W修正、局所/隔離DB/DTO結合と最新CI成功。PR反映・ローカル差分保全完了。
+
+[AWOP-09-19-C19-R17](./tickets/AWOP-09-19-C19-R17-sidebar-collapse.md)：DONE。PCサイドメニュー開閉、縮小アイコン列と本文幅をローカルへ反映。実PCのTab/Enter移動・状態維持・復帰と対象12テストを確認。
+
+[AWOP-09-19-C19-R18](./tickets/AWOP-09-19-C19-R18-web-self-receipt.md)：DONE。Web自己割当保存を正式受領へ接続し、通常Sourceへ反映済み。C/Wを受入、標準compile・専用DB28件・Web13件成功。他人への割当は割当のみ維持。

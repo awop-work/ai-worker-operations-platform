@@ -107,8 +107,12 @@ AWOP-02-09はA-25のDecision追補であり、下表の4人日は領域の標準
 
 Runtimeはdevelop統合対象。既存Group Branchの共有Worktreeを再利用し、未Commitの起動修正とR4／R5差分は保持する。新規外部操作、Commit／Push／PRは今回の割当に含めない。
 
-[AWOP-02-11 担当Taskを指定した計画見直し](./tickets/AWOP-02-11-task-scoped-plan-revision.md)は利用者決定によりBACKLOG。今回は実装しない。
+[AWOP-02-11 担当Taskを指定した計画見直し](./tickets/AWOP-02-11-task-scoped-plan-revision.md)は2026-10-07の利用者完了確認によりDONEへ同期した。
 
 ### 作成者Role固定
 
 [AWOP-02-12](./tickets/AWOP-02-12-project-creator-role-lock.md) DONE。APIで作成者の降格を拒否し、Webで編集を無効化する。専用DB・API・UI検証を確認済み。
+
+## 完了状態の同期（2026-10-07）
+
+利用者の完了確認により、AWOP-02-11をDONEへ同期した。過去の日付付き未完了記録は当時の履歴であり、現在の残作業として扱わない。
