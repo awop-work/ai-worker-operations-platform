@@ -55,3 +55,9 @@ Control Planeの保存済みメッセージ再送は、停止中RunnerのPAUSED�
 Runnerの内容照合Testは実Runner Repository全体のcloneをやめ、内容・削除・実行mode・改ざん・変更検知の確認に必要な最小Git Fixtureへ変更した。同じ公開APIと拒否assertionを保持し、型検査と対象1件が成功した。
 
 上記修正は各Repository本体とPRへ反映する。Protocol／WebのCIは成功、Control Plane／Runnerの最新Headは全体CI確認を続ける。
+
+## 最終CIとcleanup
+
+Protocol #18、Web #44のCI成功を確認した。Control Plane #146の最新Head `7da79c9124ad5d5dbd9cb1893a60909acd684fa6`で通常checkとCritical database gatesが成功した。Request intake専用Gateと任意DB matrixのskipは成功に数えない。Runner #54の最新Head `c03d178a7186df0eecfe8876435383337500c532`で型・Unit／Integration・Build・unsigned distribution検証を含むCIが成功した。
+
+利用者の指示に従い、最終確認後に`delivery/task-workflow-phase1/.merge-inputs`を削除し、不在を確認した。各Repository本体・PR・既存差分の保存ブランチ・次フェーズのRuntime原本は保持した。
