@@ -41,3 +41,9 @@ CIで実際に検出した不整合も修正する。Control PlaneのRepository 
 ## PR引渡し
 
 [Protocol #18](https://github.com/awop-work/awop-protocol/pull/18)、[Runner #54](https://github.com/awop-work/awop-runner/pull/54)、[Control Plane #146](https://github.com/awop-work/awop-control-plane/pull/146)、[Web #44](https://github.com/awop-work/awop-web/pull/44)。Webの進捗／再分析の既存結合50件はfail／skip 0、型とlint成功。生成物・秘密値・競合確認用データをPRへ含めない。
+
+## ローカル反映とstash削除の確認
+
+5 Repository本体はPRと同じ`feature/task-workflow-phase1-20261009`へ切替済み。各Runtime Repositoryの未Commit差分は0、仕様の未追跡`delivery/`は退避／検証用でPR対象外。元のローカル変更を保存した`local/task-workflow-phase1-20261009`は保持した。生成Protocolの実体とControl PlaneのPrisma Clientも本体へ揃えた。開発サーバーを再起動・停止していない。
+
+取り込み／後続修正を照合したControl Plane1件、Web1件、仕様2件のstashを削除し、5 Repositoryすべてstash 0を確認した。[仕様PR #251](https://github.com/awop-work/ai-worker-operations-platform/pull/251)へ本記録を引き渡す。
