@@ -48,6 +48,20 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 
 この variable は切替作業を開始するときだけ設定する。#244 の merge 時点では設定しない。
 
+## 同一VPS昇格時のGitHub SSH Secrets再利用（暫定）
+
+Production workflowの`build` jobは、切替時に既存のStaging用SSH接続情報を再利用できるよう、当面 **GitHub Environment `staging`** を指定する。GitHub Secretsは異なるEnvironment間で直接共有できないため、Production用のSSH Secretsを再登録する必要はない。
+
+| Production Deployの入力変数 | 読み取る既存Secret（`staging` Environment） |
+| --- | --- |
+| `AWOP_PRODUCTION_HOST` | `AWOP_STAGING_HOST` |
+| `AWOP_PRODUCTION_SSH_PRIVATE_KEY` | `AWOP_STAGING_SSH_PRIVATE_KEY` |
+| `AWOP_PRODUCTION_KNOWN_HOSTS` | `AWOP_STAGING_KNOWN_HOSTS` |
+
+Actions上のEnvironment表示・保護ルールは`staging`を使用するが、**デプロイ先として実行されるのはProduction workflow** であり、`main`をSource、`https://awop.app`を公開Origin、`production`をRelease manifestのenvironmentとして維持する。`AWOP_PRODUCTION_DEPLOY_ENABLED=true` のGateも変更しない。
+
+将来GitHub上でもProduction Environmentへ完全移行する場合は、Secretsの登録先とworkflowのEnvironment指定を同時に移す。その変更は別PRで実施する。
+
 ## Application Repository 側
 
 `awop-web` と `awop-control-plane` の `main merge -> Deploy Production dispatch` 変更は、切替用PRとして別に保持する。
@@ -62,7 +76,7 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 切替時は次の順で実施する。
 
 1. Staging deploy を停止する。
-2. Production 用 GitHub Environment / Secrets を設定する。
+2. GitHubの既存 `staging` Environmentで `AWOP_STAGING_HOST` / `AWOP_STAGING_SSH_PRIVATE_KEY` / `AWOP_STAGING_KNOWN_HOSTS` が使用できることを確認する。
 3. VPS の `APP_BASE_URL` を `https://awop.app` へ変更する。
 4. `AWOP_AUTH_HMAC_ENVIRONMENT=production` へ変更する。
 5. GitHub OAuth App / callback URL を Production 用へ変更する。

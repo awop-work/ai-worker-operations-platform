@@ -133,7 +133,8 @@ jobs:
     if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'awop-work/ai-worker-operations-platform' && vars.AWOP_PRODUCTION_DEPLOY_ENABLED == 'true' }}
     needs: plan
     runs-on: self-hosted
-    environment: production
+    # Same-VPS Production promotion temporarily reuses Staging Environment SSH credentials.
+    environment: staging
     concurrency:
       group: awop-production-deploy-${{ matrix.target }}
       cancel-in-progress: false
@@ -287,8 +288,8 @@ jobs:
 
       - name: Prepare Production SSH credential for preflight
         env:
-          AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_PRODUCTION_SSH_PRIVATE_KEY }}
-          AWOP_PRODUCTION_KNOWN_HOSTS: ${{ secrets.AWOP_PRODUCTION_KNOWN_HOSTS }}
+          AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_STAGING_SSH_PRIVATE_KEY }}
+          AWOP_PRODUCTION_KNOWN_HOSTS: ${{ secrets.AWOP_STAGING_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           test -n "$AWOP_PRODUCTION_SSH_PRIVATE_KEY"
@@ -306,7 +307,7 @@ jobs:
           APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
           MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
           PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
-          AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_PRODUCTION_HOST }}
+          AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_PRODUCTION_SSH_KEY_FILE: ${{ runner.temp }}/awop-production-preflight-key
           AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-preflight-known-hosts
         run: |
@@ -458,8 +459,8 @@ jobs:
 
       - name: Prepare Production SSH credential
         env:
-          AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_PRODUCTION_SSH_PRIVATE_KEY }}
-          AWOP_PRODUCTION_KNOWN_HOSTS: ${{ secrets.AWOP_PRODUCTION_KNOWN_HOSTS }}
+          AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_STAGING_SSH_PRIVATE_KEY }}
+          AWOP_PRODUCTION_KNOWN_HOSTS: ${{ secrets.AWOP_STAGING_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           test -n "$AWOP_PRODUCTION_SSH_PRIVATE_KEY"
@@ -471,7 +472,7 @@ jobs:
       - name: Deploy Production release
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
-          AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_PRODUCTION_HOST }}
+          AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_PRODUCTION_SSH_KEY_FILE: ${{ runner.temp }}/awop-production-deploy-key
           AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-known-hosts
         run: bash deployment/production/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"

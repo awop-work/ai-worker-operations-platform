@@ -8,12 +8,26 @@ const production = readFileSync(join(root, ".github/workflows/deploy-production.
 const staging = readFileSync(join(root, ".github/workflows/deploy-staging.yml"), "utf8");
 
 test("production workflow is prepared but disabled until the explicit cutover gate", () => {
-  assert.match(production, /environment: production/u);
+  assert.match(production, /^    environment: staging$/mu);
+  assert.doesNotMatch(production, /^    environment: production$/mu);
   assert.match(production, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(production, /vars\.AWOP_PRODUCTION_DEPLOY_ENABLED == 'true'/u);
   assert.match(production, /deployment\/production\/release\.json/u);
   assert.match(production, /APP_BASE_URL=https:\/\/awop\.app/u);
   assert.match(production, /AWOP_PRODUCTION_HOST/u);
+  // Production keeps its own deploy variable names while reading the existing
+  // Staging Environment SSH secrets for this same-VPS promotion.
+  for (const secretName of [
+    "AWOP_STAGING_HOST",
+    "AWOP_STAGING_SSH_PRIVATE_KEY",
+    "AWOP_STAGING_KNOWN_HOSTS",
+  ]) {
+    assert.equal(production.split(`secrets.${secretName}`).length - 1, 2);
+  }
+  assert.doesNotMatch(
+    production,
+    /secrets\.AWOP_PRODUCTION_(?:HOST|SSH_PRIVATE_KEY|KNOWN_HOSTS)/u,
+  );
   assert.match(production, /fetch-depth: 0/u);
   assert.match(production, /merge-base --is-ancestor "\$commit" "\$main_sha"/u);
 });
