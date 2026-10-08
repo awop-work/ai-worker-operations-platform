@@ -1,6 +1,6 @@
 # AWOP-05-10-R77: 残した未公開修正を検証してPRへ引渡す
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - Group Branch：coordination/runner-setup-copy-20261002
 - 優先度：P1
 - 見積もり：1人日
@@ -43,3 +43,7 @@ R63/R67の未完了approved Task作成等を新機能として足さない。正
 - 仕様: https://github.com/awop-work/ai-worker-operations-platform/pull/246（main）
 
 最新利用者指示どおり追加ローカル検証を待たずPR作成を完了。受入GateのEvidenceと正式状態は別に保持し、未確認ACは未確認のまま。CI固定Runner SHAの更新は今回PR作成の前提から外し、後続確認対象として保持。
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。

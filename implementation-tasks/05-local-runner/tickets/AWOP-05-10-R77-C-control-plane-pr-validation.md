@@ -1,6 +1,6 @@
 # AWOP-05-10-R77-C: Control Plane未公開修正のPR検証
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 所有Repository：awop-control-plane
 - Environment Profile：none
 - Group Branch：coordination/runner-setup-copy-20261002
@@ -37,6 +37,7 @@ R76で残したControl Plane修正を最終Sourceの全体回帰と必須DB Gate
 - `src/control-server/runner-transport/task-transport.ts`
 - `src/control-server/runner-transport/transaction-retry.ts`
 - `tests/integration/runner-availability.test.ts`
+- `tests/integration/awop-09-21-c14/conversation-delivery.test.ts`（会話の時刻順と保存済み質問への回答を採用Contractに整合）
 - `tests/integration/request-intake-conversation.test.ts`
 - `tests/integration/awop-05-10-r72/question-read.test.ts`
 - `tests/integration/awop-05-10-r72/response.fixture.json`
@@ -64,4 +65,24 @@ Coordinator専用DB検証: intake45件中44成功、owner変更拒否の新規ca
 
 ## 最新利用者指示
 
+以下は初回PR作成時の指示。後続の利用者依頼によるPR指摘修正・検証は次節に記録する。
+
 追加ローカル検証を待たずPRを作成し、CIで確認する。Source修正はowner拒否Testの期待整合で完了し、これ以上check/buildを繰り返さない。CI固定Runner commitは cc331eedc8344d5e670939fa88be90f311fef50a の1行だけ更新し、即時handoff。PR本文は変更内容・実施済み検証だけとし、未完了検証の説明を載せない。Source acceptanceの内部Evidenceは保持する。
+
+## 2026-10-06 PR指摘修正
+
+利用者がPR #134／#50の指摘解消と、R72の質問取得関数の組み立て漏れの修正を依頼した。R72の漏れはPR #134に既に含まれるReader引継ぎを確認し、Production route bridgeの回帰Testで会話GET 200・保存済み質問の取得を最終compiled Sourceから確認した。重複するRuntime修正は追加していない。
+
+通常checkは成功。Regular Testは1941件中1730成功・失敗0・DB等の前提による211skipであり、DB成功として扱わない。専用loopback awop_testの新規owned schemaでは、intake45、質問読取7、Runner availability11、認証1、Repository所有9、会話配送5、Taskless baseline1、Project分析1、CLI intake1の計81件が成功・失敗0・skip0。使用後の今回所有schemaはcleanupした。
+
+会話配送Testは、全Commandの時刻を固定してlatest判定を偶然のID順へ依存させていたfixtureと、未保存questionIdへの回答を修正した。保存済み質問のansweredAtも確認する。修正後の正規Test compile、対象Lint、差分checkは成功した。
+
+利用者の明示許可後、受入したRunner修正Commit f0557ee99a16fc938c9464c2a03bbaebfc2943e9へmanual-only CIの固定入力を更新し、会話配送TestとともにCommit e427d154752912cd75e06ec4ad91e0e56289156dをPR #134へPush。前回CI失敗のGitHub診断はself-hosted Runnerの通信喪失であり、コード欠陥とは扱わない。最終HeadのCIは確認中。Merge・Deploy・実AI・開発DB変更は行っていない。
+
+RunnerのCIで見つかった既存IPC監視Testの非同期待ちを修正したCommit 2653087ee071335439533bb073ca2fc2dd3a23a0へ固定SHAを更新した。追加送信の明示許可後、CI設定1行だけのCommit 115a31648dc4d510f9b68d7bb90bbae2de6db8d4をPR #134へPushした。最終HeadのCIは確認中。
+
+最終HeadのCI run 37357328221は成功。通常checkとCritical database gatesが通過した。manual-onlyのRequest intake専用schema gateとDatabase gates matrixはPR triggerの設計どおりskipであり、成功として数えない。Request intake45件を含む専用schemaのローカル検証81件は上記のとおり成功した。
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。

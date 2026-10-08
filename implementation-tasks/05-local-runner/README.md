@@ -360,8 +360,8 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 - [AWOP-05-10-R60](tickets/AWOP-05-10-R60-intermittent-chat-failure-diagnosis.md)：DONE。実送信とjournalの照合・診断案を受入。原因未特定、応答不具合は未解決、製品修正なし。
 - [AWOP-05-10-R61](tickets/AWOP-05-10-R61-conversation-failure-diagnostics.md)：DONE。ローカル診断実装と合成検証を受入。installed Runnerへの反映・有効化と実原因観測は未実施。
 - [AWOP-05-10-R62](tickets/AWOP-05-10-R62-conversation-diagnostics-integration-preparation.md)：IN_PROGRESS。既存配布版の修正を保持し診断Runnerの適用用成果物を準備。
-- [AWOP-05-10-R63](tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：IN_PROGRESS。CLI新規会話・再開・承認のサーバー境界。
-- [AWOP-05-10-R64](tickets/AWOP-05-10-R64-interactive-cli-chat.md)：BACKLOG。Projectのみで新規、Request指定で再開する対話CLI。R63待ち。
+- [AWOP-05-10-R63](tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：DONE。CLI新規会話・再開・承認のサーバー境界。
+- [AWOP-05-10-R64](tickets/AWOP-05-10-R64-interactive-cli-chat.md)：DONE。Projectのみで新規、Request指定で再開する対話CLI。R63も完了済み。
 
 ## 通常チャットの要件整理（2026-10-05）
 
@@ -388,4 +388,8 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 
 - [AWOP-05-10-R75](tickets/AWOP-05-10-R75-project-maps-ui.md)：DONE。プロジェクト構成のtoolbar配置、UUID表示、補助見出しとProvider表示を整理。
 - [AWOP-05-10-R76](tickets/AWOP-05-10-R76-local-source-cleanup.md)：DONE。必要41変更fileをGroup作業ツリーに残し、不要203差分・maintenance stash4件・一時Sourceコピーを処分。C/W/R受入、未公開機能の実DB/実連携Gateは別途未確認。Commit/Push・公開なし。
-- [AWOP-05-10-R77](tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：IN_PROGRESS。PR作成済み：CP #134、Web #40、Runner #50、仕様 #246。利用者指示により追加ローカル検証を待たず引渡し。受入GateはEvidenceに基づき別途保持。配布/Deployなし。
+- [AWOP-05-10-R77](tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：DONE。PR作成済み：CP #134、Web #40、Runner #50、仕様 #246。利用者指示により追加ローカル検証を待たず引渡し。利用者の完了確認により同期。配布/Deployなし。
+
+## 完了状態の同期（2026-10-07）
+
+利用者の完了確認により、AWOP-05-10-R63、AWOP-05-10-R64、AWOP-05-10-R67、AWOP-05-10-R77、AWOP-05-10-R77-C、AWOP-05-10-R77-RをDONEへ同期した。過去の日付付き未完了記録は当時の履歴であり、現在の残作業として扱わない。

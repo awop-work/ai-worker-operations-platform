@@ -1,6 +1,6 @@
 # AWOP-05-10-R64: Interactive CLI chat start and resume
 
-- 状態：BACKLOG
+- 状態：DONE
 - 所有Repository：awop-runner
 - Environment Profile：none
 - Group Branch：coordination/runner-setup-copy-20261002
@@ -41,3 +41,7 @@ This scope and dependency/Contract inputs must be checked before READY. Preserve
 ## 開始条件
 
 Wait for accepted R63 API/authorization handoff; Coordinator checks actual composition paths and any additional protocol dependency, scope collisions, current branch and IDLE worker before READY. R62 preparation may proceed independently, but its diagnostic build must not silently include this new feature before its own acceptance.
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。
