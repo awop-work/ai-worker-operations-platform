@@ -47,3 +47,11 @@ CIで実際に検出した不整合も修正する。Control PlaneのRepository 
 5 Repository本体はPRと同じ`feature/task-workflow-phase1-20261009`へ切替済み。各Runtime Repositoryの未Commit差分は0、仕様の未追跡`delivery/`は退避／検証用でPR対象外。元のローカル変更を保存した`local/task-workflow-phase1-20261009`は保持した。生成Protocolの実体とControl PlaneのPrisma Clientも本体へ揃えた。開発サーバーを再起動・停止していない。
 
 取り込み／後続修正を照合したControl Plane1件、Web1件、仕様2件のstashを削除し、5 Repositoryすべてstash 0を確認した。[仕様PR #251](https://github.com/awop-work/ai-worker-operations-platform/pull/251)へ本記録を引き渡す。
+
+## 全体CIで検出した最終整合修正
+
+Control Planeの保存済みメッセージ再送は、停止中RunnerのPAUSED／OFFLINE理由を保持する。既存R55の10件とSchema／Migration整合の2件が成功した。Client生成とDB resetの任意2件はこの非DBCommandではskipし、別の専用所有Schemaで新Migrationの適用、実Index名とPrismaの一致、cleanupを全て確認した。既存Migrationのchecksumを変えず、新規のIndex補正Migrationを追加した。
+
+Runnerの内容照合Testは実Runner Repository全体のcloneをやめ、内容・削除・実行mode・改ざん・変更検知の確認に必要な最小Git Fixtureへ変更した。同じ公開APIと拒否assertionを保持し、型検査と対象1件が成功した。
+
+上記修正は各Repository本体とPRへ反映する。Protocol／WebのCIは成功、Control Plane／Runnerの最新Headは全体CI確認を続ける。
