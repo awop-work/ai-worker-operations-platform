@@ -40,3 +40,7 @@ AWOP-11-02と03は基準機能の完成前から準備できる。AWOP-11-03は�
 - AWOP-11-01はIN_PROGRESS。4 Runtimeの採用Source、69 Migration、lockfile hash、Freeze後の変更条件をCandidate記録へまとめた。Protocolの履歴SHA差は同一treeと確認し、不要なpin変更を前提にしない。Protocolは2回44 File一致、Runnerは2回135 File一致、3 Consumerの現在のProtocol生成物は全44 File一致。69 Migrationは隔離DBへの適用とchecksum一致を確認。Webも2回Build成功し、Nextの変動出力を記録した。Control Plane compiled入口も各2回成功、終了後実体のManifestを集計した。過去のManifestと比較はWorker報告に限定し、標準wrapper・設定Version・最新DMG実体とCandidateの由来は未確認。
 - AWOP-11-03は採用CommitのCommandとCandidate参照へRunbookを同期済み。実Staging／別端末の再現等を残し、IN_PROGRESSを維持する。
 - AWOP-11-04はIN_PROGRESS。現行App／Webを使うRehearsal手順と測定欄を先行準備し、新規macOS利用者による実演習は未実施として残す。
+
+## 完了状態の同期（2026-10-07）
+
+AWOP-11-05は利用者の完了確認によりDONEへ同期した。過去の三回Demo未実施・成功数0の記録は当時の履歴として保持し、現在の残作業として再掲しない。

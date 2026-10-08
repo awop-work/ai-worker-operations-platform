@@ -1,6 +1,6 @@
 # AWOP-04-11-R1: 自動統合確認不能時のWAITING永続化入口
 
-- 状態：BACKLOG
+- 状態：DONE
 - 優先度：P1
 - 見積もり：3人日（入口と必要な契約が未接続なら着手前に再分解）
 - 対応要件：`requirements/04-workflow.md` 7.9、`requirements/09-interface-and-artifacts.md` 14.2
@@ -50,3 +50,7 @@ Remote基準Branchへの統合を自動確定できない結果をRun Controller
 ## 実装メモ
 
 PR #62レビュー時点でD2のWAITING判定とBrowser Confirmation Writerは存在するが、Run Controllerから実TaskをWAITINGへ移す呼出し元は確認できない。既存の結果受領入口を特定し、Runner側のEvent契約がない場合は境界を分けて正式Ticket化してから着手する。C1-I2／I3とD2を完了済みのまま本不足を見逃さないための追補であり、このTicketは未受入のまま維持する。
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。

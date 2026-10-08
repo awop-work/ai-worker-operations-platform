@@ -1,0 +1,11 @@
+# AWOP-03-12 実装・検証
+
+通常の仕様チャットで、Context 3の提供済み候補名とMap相対パスを参照できるようにした。MapにあるDirectory内の新しい子Pathも計画の参照として扱う。Map参照はfilesystem accessを付与しない。未提供・絶対・越境・符号化Pathと秘密情報は拒否し、Context 1/2のcanonical root検査は維持する。
+
+複数候補ではneutral workspaceのまま確認質問と最小対象の仕様案を返す。仕様案の変更対象には現在のlocal bindingが必要で、参照bindingの失効・差替えは実行前後に再確認する。Approval・Task・Mapへの自動書込を追加していない。
+
+修正前のInstalled経路の回帰失敗と修正後成功を確認。関連Unit 92件、Integration 29件、Installed／Release 28件、型検査、差分確認成功。失効確認追加後の関連60件も成功。実際の停止出力はSchema検査に成功し、修正版と未署名配布物の同梱Runtimeでパス拒否なしを確認した。外部AIを再実行していない。
+
+通常Runner Source反映済み。利用者許可後に0.1.42の署名・Apple公証、ローカルDownload・インストール済みAppの更新・再起動を完了。登録・AI CLI設定・bindingの8ファイルを保持。/ApplicationsとcurrentのRuntimeは署名・公証済み配布物と一致し、新Runtimeが稼働している。HTTPS Downloadは200・checksum一致。Control Planeの配布版情報も再読込した。
+
+今回の停止出力はインストール済み0.1.42の実検証関数でも拒否なし。新しいAI会話と実ブラウザの目視は未実施。過去の停止済みOperationを再実行せず、次のメッセージから修正版を使う。Commit／Pushなし。

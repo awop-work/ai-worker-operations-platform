@@ -1,6 +1,6 @@
 # AWOP-05-10-R77-R: Runner未公開修正のPR検証
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 所有Repository：awop-runner
 - Environment Profile：none
 - Group Branch：coordination/runner-setup-copy-20261002
@@ -27,6 +27,8 @@ Runnerの接続安定性・返信保持・更新終了待ち・安全なPath修�
 - `tests/unit/awop-05-11-c2-task-transport.test.ts`
 - `tests/unit/awop-09-21-c3-runner-conversation.test.ts`
 - `tests/unit/conversation-path-boundary.test.ts`
+- `tests/integration/awop-12-05-runner-faults.test.ts`（一時TCP失敗後も同一Sessionで再試行する契約へ期待を整合）
+- `tests/unit/runner-task-watch.test.ts`（client abortとserver側socket closeの非同期差を待ち、polling停止を検証）
 - `tests/fixtures/awop-05-10-c1-macos-installation/index.ts`（終了待ちに整合するsynthetic Launchctl stateのみ）
 - `dist/retained-source-pr-validation/`（sanitized検証handoff、build後に作る）
 
@@ -53,3 +55,19 @@ Attempt2 fixture変更を回収・実差分確認。制限外npm testは714件�
 ## PR引渡し
 
 利用者の指示により追加ローカル検証を待たずPR https://github.com/awop-work/awop-runner/pull/50 を作成。Head cc331eedc8344d5e670939fa88be90f311fef50a、base main。完了していないACは未確認のまま保持し、PR存在のみを根拠に_acceptしない。
+
+## 2026-10-06 PR指摘修正
+
+一時TCP失敗後のIntegration Testを、同一Sessionで再試行する契約へ修正した。再接続なし、結果送信1回、Commandの投影1回、同じSessionでのHeartbeat成功を確認する。認証失敗・明示的なSession失効の拒否Testは保持した。
+
+制限外の全Integration Testは175成功・失敗0・skip0。型検査、Test compile、TypeScript／Native Buildも成功した。制限内で発生したsocket EPERM・AppKit失敗・VM設定timeoutは制限外で解消した。送信前に同じworktreeへ別作業の変更が追加されたため、PR Headの独立checkoutへ今回の1ファイルだけを移し、型検査・Test compile・対象Integration 1件・通信Unit 13件を再確認した。別作業の変更はCommitへ含めていない。
+
+利用者の明示許可後、Commit f0557ee99a16fc938c9464c2a03bbaebfc2943e9をPR #50へPush。元のGroup worktreeもfast-forwardし、別作業の未Commit変更を保持した。最終HeadのCIは確認中。署名・公証・配布・Mergeは行っていない。
+
+そのCIで既存IPC監視Testが、client abort直後のserver側polling回数を即時に固定して失敗した。socket closeの通知は非同期のため、処理中のpollが終わるまで最大1秒待ち、pollingが停止することを検証するようTestだけを修正した。独立checkoutの型検査・Test compileと全Unit Testは714件中713成功・失敗0・署名App入力を要する任意1件skip。追加ファイルの送信許可を得てCommit 2653087ee071335439533bb073ca2fc2dd3a23a0をPushした。最終HeadのCIは確認中。
+
+最終HeadのCI run 37357289397は成功。型検査、Unit／Integration Test、Runner Build、未署名配布物検証が通過した。
+
+## 利用者による完了確認（2026-10-07）
+
+利用者の「残る対象は指定9件で、その他は完了済み」という明示確認を根拠に、正式状態をDONEへ同期した。過去の実装・検証・attempt記録は当時の履歴として保持する。今回、新しい実装・テスト・受入Evidenceを作成したものではない。残作業・再Dispatch候補から除外する。
