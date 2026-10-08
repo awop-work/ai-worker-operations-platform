@@ -1,0 +1,43 @@
+# Task Workflow Phase 1引渡し
+
+既存ローカル差分と今回の接続修正を統合し、各Repository本体の`local/task-workflow-phase1-20261009`へ反映した。PRは`feature/task-workflow-phase1-20261009`から作成する。`.merge-inputs`は競合確認用の退避データで、製品コードやPRへ含めない。
+
+## 正常経路
+
+専用loopback `awop_test`の所有Schemaで、Request作成→Contract承認→Task Plan生成／Admission→本人受領→実childのImplementation・Validation・Evaluation・Supervision→Verifier／Evaluator→真正なlocal Git COMMIT／PUSH→基準Branchへの統合実測→Integration Evidence受理→公開確認API HTTP 200→DONEを確認した。TaskのDONEや工程SUCCEEDEDを直接seedしていない。
+
+統合コードの正常DBは1 pass／0 fail／0 skip／0 cancelled。Migrationと所有Schema cleanupはPASS。初回manifest SHA-256は`95f0d045d06496ac1a8ee4531311083c197de604079ae4b61ec5909fb736be79`。未宣言Taskへの依存を拒否する既存Guardを戻した最終版も、この下へ結果を追記する。
+
+## 検証と依存
+
+- Protocol: 189 pass、型／build成功。
+- Runner: 工程・Checkpoint・CLI・パス境界の関連109 pass。承認Plan／Transport／Scopeの98件も成功し、統合時に検出したCLIとパス判定の3失敗は修正後の109件で成功した。Source／Test型成功。
+- Control Plane: 工程・Admission・本人受領・JSONB・統合・DONE Gateの関連170 pass、Runtime owner10 pass、Source／Test型成功。
+- Web: 103 pass、型／lint成功。既存Project shell・表示／権限差分を保持した。
+- Control Plane・Runner・Webは、packageとLockの両方でProtocolの`4d3c33f1676cbf0bb2d41d49f6e22bc3c9585c7f`へ依存を統一した。
+
+## 次フェーズと範囲
+
+利用者の確定指示によりMap同期とFinalizer監査保存の拡充を次フェーズへ送る。今回のImplementation DONEは、Verifier・Evaluator、検証した変更とCommit／Remote変更の一致、必要なFinalizer操作、基準Branchへの統合Evidence、未解決Human Gateなしを必須とする。Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持する。存在しない監査Event IDを返さない。DB保存エラーを503に変換する分類修正は今回の対象外。
+
+C2復旧ControllerとC5再承認Plan引渡しの未完了Sourceは元のRuntime作業ツリーに保持し、今回のPRへ混入させない。process検証にはsynthetic Node ProviderとTest専用OS／Policy能力を使った。実AI、製品OS隔離、外部GitHubへの製品Finalizer操作の実証とは扱わない。初期Mapは開始前Fixtureであり、通常初期解析で全Mapが生成される証明と区別する。
+
+今回のRelease Scopeの受入と、旧全機能ACを持つ親TicketやActive Worker attemptの状態は区別する。元のReportを成功へ書き換えず、未確認GateをDONEにしない。Main／developへのMergeとDeployは行わない。
+
+## 最終Snapshot
+
+既存Guard保持後も正常DB1 pass／0 fail／0 skip／0 cancelled、公開確認HTTP200／DONE、Migrationと所有schema cleanupはPASS。manifest SHA-256は`234b5a4c50e426fecc0fa1c5eed13f1f6167584c33d8527bf51b322f177c769d`。依存拒否Guardの既存19件とcleanup待機を含むowner10件も成功。Runner実process／再送／Checkpoint／Git結合18件成功。
+
+PR: [Protocol](https://github.com/awop-work/awop-protocol/pull/18)、[Runner](https://github.com/awop-work/awop-runner/pull/54)。
+
+## Stash照合
+
+対象はControl Plane1件（55path）、Web1件（79path）、仕様2件（269path／18path）。ProtocolとRunnerはstashなし。保存内容と現在の実体・現在Branchの履歴を照合した。完全一致、後続Commitでの修正、現在のAPIへ移行済みの変更、古い進捗Snapshotを区別した。旧認可実装や旧手動初期解析へ巻き戻さず、生成next-envは現設定に従う。仕様は現在の正式状態・確定指示を保持する。新しい未反映の実装は確認していない。
+
+CIで実際に検出した不整合も修正する。Control PlaneのRepository Fixtureに新規booleanを保持し、全Repository compile／既存10件成功。Runnerは共有CI負荷でTest外側の期限に達した3件だけ期限を調整し3件成功。製品の実行期限や停止Gateは変更しない。Webは自動初期解析の進捗専用画面と手動再分析の既存Testを整合し、停止済み解析を再pollしない。
+
+取り込みと検証を確認したstashは利用者の指示に従って削除する。削除結果と最終PR／Commitを追記する。
+
+## PR引渡し
+
+[Protocol #18](https://github.com/awop-work/awop-protocol/pull/18)、[Runner #54](https://github.com/awop-work/awop-runner/pull/54)、[Control Plane #146](https://github.com/awop-work/awop-control-plane/pull/146)、[Web #44](https://github.com/awop-work/awop-web/pull/44)。Webの進捗／再分析の既存結合50件はfail／skip 0、型とlint成功。生成物・秘密値・競合確認用データをPRへ含めない。

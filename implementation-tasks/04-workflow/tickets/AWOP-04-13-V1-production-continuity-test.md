@@ -1,0 +1,408 @@
+# AWOP-04-13-V1: Task作成からDONEまでの通常経路結合試験
+
+- 状態：IN_PROGRESS
+- 優先度：P0
+- 見積もり：3人日
+- 対応要件：`requirements/12-acceptance-scenarios.md` AC-02、AC-03、AC-08、AC-16、AC-19
+- 対応AC：AC-02、AC-03、AC-08、AC-16、AC-19
+- 親チケット：AWOP-04-13
+- 依存：AWOP-04-13-V0
+- 所有Repository：`awop-control-plane`
+
+
+
+### Coordinator iteration13実DB実行開始
+
+Worker待機の入力であるiteration13/ready.jsonを読み、manifest fee090e7f4bab90d085112a2399a34a207ebb8e19ebdae91a4952f17d839f2cdと全payloadを既存driverで照合して正常1caseを実行開始した。準備済み所有schemaだけを使い終了時cleanupする。Workerは同attempt23で結果を待ち、公開error／直前stateに基づく最小修正へ進める。Remote成功caseは反復しない。
+
+
+### iteration13結果：局所Resource gate拒否
+
+正常1case0pass/1fail/0skip、Migration／所有schema cleanupPASS。Plan／受領前提は成功、最初のTask実process準備がFIXTURE_GATE LOCAL_WORKFLOW_RESOURCE_DISABLED、Task Runner production failure ERR_ASSERTIONで停止し409まで届かなかった。compiled Test734:5、task-workflow-runner-process66:31/78:15。645payloadは前Snapshotの1Test以外不変。Workerは同attempt23で既存test-only Resource policyと実観測拒否理由を非DBで閉じた形へ切り分け、固定Node providerに必要な最小policy／実行タイミングだけを正す。製品Resource guardは緩めず、成功済み工程を単に再実行する待機ループにしない。scope内Fixtureを直し409の公開code／直前stateを確認できる新Artifactを返す。
+
+
+### 製品接続C10の引渡し待ち
+
+要件7.9では正常TaskはRemote統合までREVIEW、手動指定は自動確認不能時のWAITING。409だけを理由に手動APIをREVIEWへ一律緩めない。C10をworker-2へ独立割当し、既存の通常継続callerから受理済みGit結果／Snapshotを使ってread-only Integration commandを発行する最小接続を担当させる。V1 worker-1は同attempt23で待機し、引渡しmoduleを固定CPへ重ねた後、手動APIへのtarget要求を正規通常callerへ差替えて最後の正常ケースを通す。既成功のRemote caseは変更影響に応じて必要性を判断し、単なる担当交代で反復しない。
+
+
+### C10製品module引渡し：worker-1は今すぐ固定版へ接続
+
+C10 attempt01 completedを回収し、限定型／lint／diff・正負24pass0fail0skip、Source126＋module126の全252hash一致を確認。manifest 8dbbc13deb9dec5d73d7fa205a34e7852fea9d2bfb4414500f4eb932f76d317f。CP dist/review-integration-observation-validationのoverlayPaths2fileだけをiteration14基点の新固定Artifactへ反映する。task-workflow-production-persistence.js SHA256 cac073e6d0ae139d4e8b3d837ed683bd2572c0062f058e5c8cbdb916620c6c7f、integration-confirmation-production-composition.js SHA256 5f600fbc1763bea63e92ff108208421fa9552e72b0a49bd2050e95a5b6401cad。
+
+通常resumeTaskWorkflowFinalizersは受理済みGit結果からREVIEW統合観測Commandを発行する。V1は実external integrateCommitted後に既存finalizer.resumeを呼び、transport.claimで正規Commandを受け、既存Runner実観測／Result受理／統合確認POSTへ進める。WAITING用target要求POSTを正常ケースへ送る旧手順は削除し、Task直接変更／Command seedは使わない。正常1case用ready.jsonとmanifestを通知して同attemptで結果を待つ。Coordinatorは新readyを監視して直ちに正常DBを実行し結果を返す。既成功Remote caseは反復しない。
+
+
+### Coordinator iteration15正常DB実行開始
+
+新readyを確認し、準備済み所有schemaで正常1caseを開始。最新の正規REVIEW producer接続をfixed Snapshotで確認する。結果とcleanupを同attempt23へ返す。Rootはこの結果待ちを放置してfinalで止めない。
+
+
+### iteration15結果：正常観測Command claimがthrow
+
+正常0pass1fail0skip、Migration／cleanupPASS。4工程・COMMIT／PUSH・監査なし継続成功。INTEGRATION_OBSERVATION TASK_STATE REVIEWの後、compiled Test988:30のtransport.claim自体がthrowし、CLAIM diagnosticへ届かない。Coordinatorは利用者の直接小修正指示を受け、Claimの閉じたerror codeとfieldを最小catchで取り出す修正を担当する。worker-1はこのTestの同部分を変更せず待ち、Root新Snapshot／結果を受けて必要な残りを継続する。C11 serializer2行の直接修正は対象32Test全pass、型検査進行中。監査や既成功Remoteの再実行はしない。
+
+
+### Coordinator直接受渡し修正とiteration16実行
+
+利用者がRootへ小修正を直接指示。C10のreviewSnapshotIdはTask Transportの固定形状で拒否されていたため、REPOSITORY_COMMAND／INTEGRATION_CONFIRMATIONの完全な5項目形状だけを受理する9行をRootが修正。JSONBキー順・digest改変・不正ID・未知field・別commandの拒否を既存Unitに回帰1件だけ追加。既存2件と合わせて3pass0fail0skip。全体test型検査PASS。C11未保存serializer2行修正は関連32passと型PASS。
+
+固定iteration15へ今回compiler生成の変更2節だけを適用し、他のC1最新Source差分を混入せずiteration16を保持。645payload hashPASS、manifest 6c9e63a62e8424abb421d534b2dafaf52d2d814ec512bf660f947f87ef0b4d62。正常DBを開始済み。worker-1はこの結果ファイルを待ち、Root担当受渡し・serializer部分を変更／再compileしない。結果が成功ならSource／Scope／ACを最小レビューしてcompleted Report、失敗なら閉じた原因をRootへ返して同attemptで必要Scopeを修正する。
+
+### iteration16結果とRoot最小Runner修正
+
+正常DBは工程／COMMIT／PUSH成功、統合Command CLAIMED後に30秒タイムアウト、cleanupPASS。固定Runner commandForIngressがC10のreviewSnapshotIdを未知fieldとして拒否しClaim loopが再試行していた。RootがRunner src/transport/task-transport-http.tsの該当guardだけを担当。worker-1はFixture／Testを重複変更せず結果を待つ。既存claim Unitへ正常Snapshotと不正fieldのケースを追加し、新固定Runner Artifactで正常DB1件だけ継続する。監査／成功済みRemoteは再実行しない。
+
+### Root iteration18正常DB開始
+
+Runner既存claim Unitの4入力（旧正常、新Snapshot正常、別command／null拒否）1pass、全test型PASS。固定155moduleは受渡しguardだけcompiler生成4節をoverlay、新Runner manifest 05828a949d480b7ec5da5485e38c5553f4d2395b68ea7aff00a2a5dbdb282858。CPはiteration16同645payloadのままiteration18に保持して正常DB1件を実行する。worker-1が準備中のiteration17は変更しない。Rootはiteration18を所有しworker-1は結果ファイルを待つ。今回のRunner guard／DB実行を重複しない。
+
+### iteration18実行準備の訂正
+
+最初の実行はsandboxのローカルDB接続拒否でbefore hook失敗、cleanupも接続拒否になった。schemaは保持済みで、必要な実行承認を経て同じ所有schema／同じArtifactを実接続可能なcontextで再実行中（session82994）。これは製品不具合でなく未実行分の継続。worker-1はこの途中結果を最終失敗と扱わず、結果ファイル更新とRoot cleanup実出力を待つ。追加Fixture診断は不要。
+
+### iteration18結果：Runner通過、CP Result拒否
+
+正常0pass1fail、cleanupPASS。Runner側の30秒再試行は解消、ResultがCP acceptMessageまで進んだが受理拒否。RootはFixture parent accept catchと正常TestのIntegration Evidence portだけへ閉じたcode／field診断を付ける。この2chunkはRoot所有、worker-1は同じ部分を変更しない。新製品要件／監査保存は追加せず拒否条件を特定して最小修正する。
+
+### iteration19結果と最後の条件照合
+
+正常0pass1fail、cleanupPASS。公開拒否はTASK_TRANSPORT_INGRESS_REJECTED、内部はINTEGRATION_CONFIRMATION_EVIDENCE_REPOSITORY_STALE／execution。RootがTest専用wrapperで保存Executionの各Identity一致／statusだけを閉じた語彙で照合しiteration20へ保持する。worker-1はRoot所有診断部分に触らず、この結果から具体的条件だけを修正する。製品guardを無条件緩和しない。Rootの全test型検査PASS。
+
+### Root確定修正と最終確認
+
+iteration20でExecution.status STARTING、Project／Task／Runner／Session／Generation／ContractすべてMATCHを確認。Task lifecycleもSTARTINGを現在Executionとして扱う。RootはIntegration Evidence current statusにSTARTINGを追加する1行だけ修正。既存正常UnitをSTARTINGにも実行しINVALIDATED拒否を保持、3pass0fail。原因特定用Fixture／Test wrapperは撤去。新iteration21へSource1moduleと清掃Test／Fixtureを保持して最終正常DB1件をRootが実行。worker-1は変更を止め、Root結果・cleanupを確認後に既存全成功Evidenceと差分だけレビューしてcompleted Reportを返す。DBや成功済み検証を重複実行しない。利用者のリリース意図に合わせRootが以降の小修正を所有する。
+
+### Root FixtureのSnapshot種別整合
+
+iteration21はExecution拒否修正後にもCP Result受理で失敗、cleanupPASS。正常FixtureがFinalizer用VerificationSnapshot IDをIntegration用のVerifiedImpact Snapshot IDとして送っていた。既存Production createIntegrationConfirmationStateReaderが返す受理済み現在SnapshotをそのままRunner contextへ渡すだけの最小修正へ限定する。ID／状態／Evidenceを捏造せず、製品Source追加変更は不要。型／lintとiteration22正常DBをRootが担当。worker-1はFixtureを変更せず結果後read-only Reportのみ。
+
+### iteration22結果と受理境界診断の保持
+
+iteration22正常0pass1fail0skip、cleanupPASS。受理前で停止。Snapshot種別整合だけでは成功せず、Rootが既存Integration Evidence portを本物のまま包む閉じたcode／field診断を復帰する。未確認の推測で製品変更を増やさない。診断は成功まで保持し、worker-1は変更しない。Root iteration23正常DBで具体的拒否fieldを確定する。
+
+### Root iteration23受理失敗と非DB切分け用合成入力保持
+
+iteration23正常0pass1fail、cleanupPASS。具体拒否はINTEGRATION_CONFIRMATION_EVIDENCE_REPOSITORY_RESULT_INVALID／evidence。RootはTest専用・合成データだけの拒否入力とProduction state readerの承認Snapshotをiteration24/integration-failure-context.json（0600）へ保持し、同じparserを非DBで再現して最小原因を直す。外部送信・Commitはせず実ユーザーData／Credentialは含めない。Raw Error Logを転載しない。以降Worker割当なし。
+
+### Root実入力照合の修正・最終DB
+
+iteration24は正常0pass1fail0skip、cleanupPASS。保持した合成Resultを非DBで同じ公開parserへ渡しEVIDENCE_MISMATCHを再現。Project／Task／Snapshot／Repository／baseBranch／Commit／RemoteのIdentityと両実測contentDigestは承認Snapshotに一致。CPがchangeKindを除く旧正規化digestで比較していたことを確定した。既存parser内で既にファイルから検証したRunner digestと保存Snapshotを照合し、同じ認証済みmanifestを保存・JSON再読込みにも保持する。旧形式の既存処理も維持。新Root Unitは既存4case全pass、正常2digest／保存JSON replay／内容改変と別Repository拒否を確認。実拒否入力は修正版parserでPASS。Scoped型／lint実施中、正常iteration25 manifest ad7763a6f6c21e9bbf14a00d40bd837b4e3d84f2a662fa99e970e00fb42a1af5で最終DBをRootが開始。Worker割当なし。
+
+### Root iteration25結果・通常REVIEW writer修正
+
+正常0pass1fail、cleanupPASS。統合Result受理／Evidence保存は成功し、Task REVIEWから最終確認POSTが409 STATE_CONFLICT。Web／DomainはREVIEWを認めるが既存Fact writerだけがWAITING専用だった。RootがC10追記Scope内で現在REVIEWも既存DONE条件／全Identity／Version／Assignee／再検証の下で扱い、WAITINGの手動情報guardを維持。楽観状態条件を現在状態へ束縛し、既REVIEWの余分な同状態遷移を省く。既存6Unitが両正常／不正Task状態／stale／権限／競合／rollbackを通過。scoped型・lint後iteration26正常DBをRoot実行しDONEを確認する。Worker割当なし。
+
+### Root Web confirmの最後の通常状態整合
+
+iteration26正常0pass1fail、cleanupPASS。Web confirm入口にもWAITING専用guardがあり、Fact writer前で拒否していた。RootがconfirmのみREVIEWを追加し、target requestの手動WAITING制限は維持した。既存3Unitが両正常とstale／未受理Evidence拒否を通過。最終正常iteration27 manifest aea4cff2e3252a531dc3a12b43f34d1115fea5bb758c46dc0b877bfb42c68a3f、scoped型・lintPASSでRoot実DB開始。既存DONE条件が不足する場合だけ固定キー名を報告し、根拠なく条件を削除／true化しない。Worker割当なし。
+
+### 利用者確定：Map同期を次フェーズへ送る
+
+利用者が「次のフェーズにしましょう」と明示。今回のDONEは承認済みSnapshotによる独立検証／Evaluator、真正なCommit／Push、Remote統合、権限／世代／契約／人間Gateの確認を条件とする。Map同期は今回の必須ACから外し、baselineMapUpdated=falseのまま保存・表示する。既存DONE条件をtrueと捏造せず、初期NULL条件はC10の検証済みSnapshotと全Git Result再照合後だけserver-owned factとして初期化する。通常Integration Evidenceの受理／選択／再検証は必須のまま。Map Baselineを進めたとする旧期待は削除し、未同期と旧Baseline保持を確認する。検証成功後、今回差分のローカル取込・Commit／Push／PR作成も利用者が明示依頼した。Main merge／deployは含まない。
+
+## 現在の実行指示（以下の過去記録より優先）
+
+利用者の最新指示により残る実装・検証・差分整理・受入判断はRootが全て担当する。worker-1はこれ以上Source／Test／Artifactを変更せず、DB／compile／lintも実行しない。既存attemptの処理終了に必要な事実Report以外の作業を止める。新しい実装・検証の割当はしない。Rootは正常iteration23の受理境界code／fieldを確認し、具体的な失敗だけを最小修正してDONE到達まで継続する。既成功のPlan／受領／Explore／独立Validation失敗／Remote未確認Evidenceを無条件反復せず、監査保存・503分類・復旧Controller拡充は今回へ追加しない。
+
+## 過去の引渡し・検証記録
+
+### Coordinator最終継続 2026-10-09 C8回収
+
+C8 attempt01を回収。Queue moduleはcanonical化済みだが、legacy digestのnull／不正形式拒否だけ未達のためworker-2へ即修正済み。修正版Artifact通知後に、queue module 1fileだけiteration07基点の新Snapshotへoverlayしmanifestを再生成する。成功済みExplore／独立Validation失敗は再実行しない。Coordinatorはiteration07の受領だけを先行診断する。受領P2028等が出たら同じattemptで最小のTest実行準備を直し、認可・製品guardを緩めない。COMMIT→PUSH正常とRemote未確認が最後の結合検証。生成dist/continuity-v1-attempt20は正式Write Scopeに含む。
+
+
+### Coordinator iteration07受領確認
+
+専用DB・所有schemaでanother Project member cannot receive the assigned Taskを1pass/0fail/0skip確認。Migration・cleanup PASS。本人受領と重複禁止成立、今回P2028/503は再現しなかった。receipt-db-result.jsonはiteration07 manifest d7ebbd9da076fe4993fec75b9944913fa850be0c5a8725c06c67aeeea7f943d5に対応。根因解消は断定せず、C8 moduleを重ねた新Snapshotで正常・Remote未確認だけ継続する。
+
+
+### C8修正版module引渡し
+
+C8不正digest guardをSource review確認。5 Unit pass/0fail/0skip、全8 Source／compiled hash一致をCoordinator確認。CP dist/finalizer-continuation-jsonb-validationのmanifest SHA256 5467ba78cd8f0a4766e2f3b757454fc1fde98642da7328a52259b34d14e5bd87、entry src/control-server/persistence/runner-finalizer-command-queue.js SHA256 ca09317a233b6da260eef68277b68d503f03a815f04da20ea1fa3669a7843e5d。iteration07からこの1製品moduleのみをoverlayしてiteration08とmanifestを保持し、ready.jsonを通知する。旧世代とP5／C7／Requester／Task runtimeは保持。C8正式回収はCoordinatorが別に行う。
+
+
+### Coordinator固定iteration09正常実行中
+
+待機短縮のためCoordinatorがiteration07全645payloadを照合し、新iteration09へC8 queue1fileだけoverlayした。manifest SHA256 9566da0a6085058c0cdadce1ad55c09d186447341b8d49a9fe23506db1d458de。正常DBを現在実行中、完了後Remote専用schemaで実行する。Workerは追加compile／DB再実行せず、この結果に対する必要な修正だけ同attemptで継続し、成功時はEvidenceとReportをまとめる。iteration08が作成済みなら保持だけとし上書きしない。503再現を完了条件に追加しない。
+
+
+### Coordinator iteration09結果：継続Audit保存失敗
+
+正常DB0pass/1fail/0skip、Migration／cleanup PASS。受領、実4工程、COMMIT実Git SUCCEEDEDとCP受理成功。canonical queueは継続callbackへ到達し、FINALIZER_CONTINUATION CODE AUDIT_EVENT_STORE_WRITE_FAILEDでPUSHがEMPTY。失敗location compiled709:5/908:20。digest問題は越えた。C81fileoverlayは維持し、Audit保存の実causeをFixtureの既存forwarding診断で閉じたcodeへ特定し必要修正を返す。Raw errorは出さない。成功済み工程全体を再実行せず、非DBでcallback入力／Audit writer照合を先行。Remote専用schemaは準備済みでCoordinatorが独立実行する。
+
+
+### iteration09必要修正の優先指示
+
+503分類・追加調査は利用者が後回し指定。continuityFinalizerのcallback Audit保存失敗だけを直す。既存FixtureのobserveTransaction forwardingをFinalizer compositionに使い、$queryRaw／auditEvent.findFirst／auditEvent.createの内側Prisma codeまたは閉じたvalidation種別だけ取り出す。Audit writerのcatchがcauseを捨てるため外側のAUDIT_EVENT_STORE_WRITE_FAILEDだけでは修正できない。製品Source変更が必要なら最小Path／根因と再現を先に返す。Fixture／固定成果物だけの修正は同attemptで完了させる。別の503調査、負荷試験、既成功ケース再実行はしない。Coordinator iteration09の正常結果を利用し未解決Audit境界だけを対象にする。
+
+
+### 利用者訂正：後回しの対象
+
+後回しはDB保存エラーをHTTP503へ変換するステータス分類処理の修正だけ。先の503追加調査まで停止する指示は広すぎたため訂正する。結合確認を妨げる保存失敗の原因調査と最小修正は継続する。受領503の再現自体を完了条件にはせず、負荷試験は追加しない。現在は継続Audit保存失敗を優先して正常完了／Remote未確認の結合確認を進める。
+
+
+### 利用者の明示指示：Worker-1は続きから進める
+
+現差分・固定Artifact・成功Evidenceを保持し、AWOP-04-13-V1 attempt20の続きから進める。Coordinator iteration09は正常／Remote両方が実4工程、Finalizer COMMIT成功・CP受理後、継続Audit保存AUDIT_EVENT_STORE_WRITE_FAILEDでPUSH EMPTY。両専用schema cleanup PASS。既成功のExplore／Validation失敗／Plan／本人受領は再実行しない。次は継続Audit保存の内側causeの必要最小診断と修正を行い、最後の正常完了とRemote未確認の結合確認へ戻る。DB保存エラーをHTTP503へ変換するステータス分類の修正だけは後回し。途中診断だけでpartial終了せず、許可Scope内の失敗を同attemptで修正して継続する。Ticket受入はCoordinatorが担当する。
+
+
+### 最新Scope：監査拡充はセカンドフェーズ
+
+利用者は監査記録の充実を今回から外してセカンドフェーズのEvidence拡充時に回すと指定。今回の必須は監査保存だけで機能が止まらず正常完了／Remote未確認の条件が成立すること。C9はworker-2の製品最小修正、V1 worker-1は製品Sourceを触らず現在のFixtureとDB確認を担当する。監査成功、詳細な観測履歴、再配信基盤を新たな完了条件にしない。
+
+
+### 最新のDONE条件：監査保存不要
+
+利用者は『記録なくても完了条件を達成したらDONE』と明示。監査の存在／保存成功をTask DONEの条件にしない。実際の完了条件とGit／Remote結果の確認、認可／Snapshot／内容一致は保持する。C9で監査保存だけの失敗による停止を除き、V1は監査保存がなくても正常完了を確認する。監査ID整備や履歴拡充はセカンドフェーズへ回す。
+
+
+### 最新のC9方法：監査保存の呼出し停止だけ
+
+利用者指定でC9はFinalizer監査保存呼出しをコメントアウトするだけの最小修正へ限定した。監査復旧／ID衝突対応／savepoint等は追加しない。V1は新Artifactを受領後、監査記録がなくても実際の完了条件が成立すればDONE、Remote未確認ならDONE禁止の確認だけを進める。監査Recordの存在を成功条件へ残さない。実Git結果と認可／Snapshot等の検証は保持。
+
+
+### C9最小修正の回収と最終Snapshot
+
+C9 attempt02 completedを回収。製品変更はfinalizer-safety-audit.tsの監査append呼出しコメントアウトとauditEvent optionalだけ。旧ID修復／監査再試行Testは、監査append未呼出しの成功継続・Remote UNKNOWN停止の2件へ置換済み。型／lint／2pass0fail0skip／diff成功。C9 Artifact全166 Source／compiled hash一致、manifest 1079f7c82f7071252b2a37de4ff311ec12bed761ad7f71785b34d43bd8217e84。Coordinatorがiteration11へ1moduleだけ反映したiteration12の同moduleはC9検証済みmoduleと全byte一致。645payload hash照合済み、manifest 608ea8afdd3a41a42dada382f7208505531138662322c2b0118a21b74f32032a。正常DB実行中、Remote所有schema準備済み。成功済みケースは反復しない。監査なしで実完了条件が成立した場合にDONEとする。
+
+
+### iteration12正常DB：COMMIT／PUSH成功、統合確認409
+
+1case0pass1fail0skip、Migration／cleanup PASS。実4工程、実COMMIT／PUSH SUCCEEDED、CP受理／再送成功、監査なしCOMMIT_PUSH_CONFIRMEDまで通過。最後のIntegration request HTTP409で停止、compiled Test959:16/713:5。監査保存停止は成功、そこへ戻らない。今回の失敗に限り専用Testの統合確認Responseから公開の閉じたcode／reasonだけを診断し、型／結果payloadを通常callerと照合して最小修正する。Raw bodyは出さない。これは現Sourceを変更しない前指示の例外で、この409境界の必要なFixture／Testだけを許可する。CoordinatorはRemote専用schemaを同iteration12で独立実行する。既成功ケースは反復しない。
+
+
+### iteration12 Remote未確認：実DB成功、再実行不要
+
+専用schema Remote case1pass/0fail/0skip、Migration／所有schema cleanup PASS。実4工程→実COMMIT／PUSH SUCCEEDED→CP受理／再送→監査記録0で継続が成立。Remote未確認ではIntegration Evidenceなし、Baseline更新なし、DONEなしを確認。remote-db-result.json manifest 608ea8afdd3a41a42dada382f7208505531138662322c2b0118a21b74f32032a。最後の未達は正常Integration request409だけ。Remote caseを同Snapshotで繰り返さず、正常の409 Response.error公開codeと直前のTask displayState／active Snapshot／Runner availabilityの閉じた事実を診断し、最小原因に絞る。新規監査作業はしない。
+
+## 目的
+
+利用者が求めた最小のTask受領・実行・完了の一連動作を、正規結果受理と必須拒否条件を通して検証する。
+
+### 現在の修正指示とDB feedback（最初に読む）
+
+#### iteration-02のCoordinator DB feedback
+
+#### iteration-03のCoordinator DB feedback（最新）
+
+#### iteration-04＋R1候補のCoordinator DB feedback（現在）
+
+#### iteration-05＋R1確定Artifactの最新DB feedback
+
+#### iteration-06受領診断と並行C8修正
+
+normalはAdmission前提成立後に再び受領503。有限診断はTaskAssignmentError／TASK_ASSIGNMENT_UNAVAILABLE、web-self-task-receipt.js55のClaimReservationError(PERSISTENCE)変換、163のcatchを示した。0 pass／1 fail／0 skip、所有schema cleanup PASS。現在の外側change wrapperだけではclaim transaction内部で捨てられたPrisma原因を取得できない。
+
+worker-1はFixtureのPrisma Client error eventまたは実transaction/delegateへの挙動を変えない診断委譲で、既知Prisma code／SQLSTATE、transaction期限切れの有限boolだけを捕捉する。e.message、params、SQL、Raw Logは出力しない。transaction／認可／version／clockのガードを増減せず、Node compile負荷・接続と実データ不整合を分離する。全体Testを反復せず必要な受領一件の非DB／固定Snapshotで原因を修正する。
+
+PUSH継続のJSONB digest不一致はCoordinatorが専用DBのREAD ONLY往復で再現し、C8をworker-2へ独立Scopeで割当済み。V1はqueue／C8 Sourceを編集しない。新compiled queue moduleとmanifestの引渡し後に、V1の固定CPへそのmoduleだけをoverlayし、Requester／Runnerは上記確定Artifactを保持して正常／Remoteを最終結合する。
+
+normalはRequester草案／Plan／Admission／本人受領／4工程／Snapshot／Finalizer COMMIT claimが通過し、実COMMIT SUCCEEDEDとCP受理・再送DUPLICATEも通った。続くPUSHのclaimがEMPTYとなりcompiled Test878:20で停止。0 pass／1 fail／0 skip、所有schema cleanup PASS。今回の実行では手前の受領503／Requester DELIVERY UNKNOWNは再現しなかった。新Root diagnosisのError name/codeはそのまま保持し、原原因を解消済みと断定しない。
+
+次はcontinuityFinalizer.resume／onContinuationDelivery、保存済みContinuation／Safety Audit／Project自動Push設定／Snapshot現在性と、実factoryのnext-operation contextを閉じた状態・コード・件数で確認する。EMPTYを期待値に変更したりPUSH直接seedで代用しない。可能なFixture／非DB境界を先に切り分け、製品C3 Sourceに原因があれば最小Pathを返す。正常のPUSH接続原因が未確定な間、Remoteケースで同じ境界を反復しない。R1 Artifactは155payload／Source3hashを全照合済みである。
+
+R1最終Artifactはdist/continuity-r1-finalizer-content-artifact、manifest 7ba341abc95415afe783789cc778b501348014c48363b65f8d461f864bf7b7da。全155payloadとSource3hash一致、変更3module／残152不変。実Git新回帰1件と既存変更境界88＋3件成功。Coordinatorが全public Protocol payloadも照合済み。
+
+RootはCP iteration04（manifest 3d76c4d3cd673fc75736d9714bc61ff9a59298df44794eaaf93353b9d007b403）とこのRunnerで一連DBを実行。normalはTask READY・Admission前提成立後の受領で503 TASK_ASSIGNMENT_UNAVAILABLE、Execution0となり0 pass／1fail。Remote一件はRequester DELIVERY UNKNOWNで0 pass／1fail。両所有schema cleanup PASS。正常取得まで通った前Snapshotとの差はこの段階ではRunner Finalizerに到達しておらず、原因をFinalizer改変だと推定しない。DB負荷／期限／Fixtureの型・Protocol差分を実測して切り分ける。型guardや認可を緩めない。
+
+worker-1はRequest delivery callbackとReceipt catchの必要箇所で既存code、有限Error name、相対Source位置、期限有効／現在性一致boolだけを追加し、UNKNOWNを根因として返さない。Raw Error／SQL／ActorやCredential値は出さない。既知Prisma code P2028等も有限codeとして取得する。原因をScope内で修正し同じattemptで継続する。成功済みExploreとValidation失敗を反復せず、以後の正常／RemoteはDriver内でManifestとSourceを照合した新Runner Artifactを使う。
+
+normalは4工程・Snapshot・Finalizer COMMITのclaim CLAIMEDまで通過。実Runner Finalizer ResultのstatusがSUCCEEDEDでないためcompiled Test857:20で停止（0 pass／1 fail／0 skip）。所有schema cleanup PASS。Finalizer wire version整合は有効。実Resultの有限status／reasonCodeをTestへ追加し、同じ実Git／Worktree／contentIdentifierの非DB再現で判定する。Runner git-finalizer.tsのCOMMITはbefore.status DIRTYとbefore.contentDigestのSnapshot一致を要求するため、Worktree再prepare、実内容hashとcontentIdentifier、Git author設定の既存process入力を照合し、安全停止を成功へ変換しない。Rootは同じ既知失敗をRemoteケースで反復せず、normalの原因修正後にRemote未確認を検証する。
+
+製品の内容識別子整合はR1をworker-2へ割当済み。workflow Hostは変更FILE digest、既存Finalizerは全Git entry digestであり、同一実Gitでの非DB比較とsafe-stop reasonで確定する。V1 worker-1はCP／Runner Sourceを編集しない。期待Snapshot.contentIdentifierをFinalizer実測値へ差替える、Git portを偽成功へ置換する、COMMITをFixtureで先行seedする方法は禁止。V1は閉じた診断と同じ合成Gitの非DB再現を続け、R1の受入Artifact引渡し後に必要DBだけ実行する。
+
+manifest 7e727a4c1fd5b001e5a533067fd9e390bf53cd636678f19def4bc8e0bbdef766でnormal／Remote未確認を検証し各0 pass／1 fail／0 skip。IMPLEMENTATION、VALIDATION、EVALUATION、SUPERVISIONの実child完了・結果受理が全工程通過し、Verified ImpactとACTIVE Snapshot成立まで進んだ。両ケースはFinalizer COMMITのtransport.claim呼出し（compiled Test822:64）でthrowした。現在の固定public ProtocolにClaim／Delivery parser4関数が存在することは確認済み。失敗をEMPTYやProtocol欠落だと推定せず、許可されたTest範囲でclaim/resumeの固定codeとstageだけを取得し、Fixture入力／生成Command／Response／公開parserの境界を非DBで照合して根因修正する。Raw Error／SQLは表示しない。所有schema cleanup PASS。Exploreはペイン5が同Snapshotで実行中。成功済みValidation失敗1passは保持する。製品側原因なら最小Pathを返す。現在Sourceの修正は同一attemptで継続する。
+
+固定iteration-01（manifest 10332e96f74b53e4921a3a7941de5dec56bf5fc8d339a5e30b8e707ac90e49fb）をCoordinatorが実DBで確認。normal 0/1、negativeはValidation失敗1 pass／Remote未確認1 fail、Explore0/1。全Migration／所有schema cleanup PASS。初回ImplementationとValidation、結果再送とstale拒否は通過した。normal EVALUATIONとExplore SUPERVISIONの共通根因は後続AI_CLI Resultにprovider実行factsがないこと。CP captureProviderExecutionAuditがrequest=nullで拒否する。Execution STARTINGは既存有限guardで許容済み。
+
+修正正本は[Explore診断](../../../docs/dev/task-workflow-v1-explore-handoff-20261009.md)。workerはtests/fixtures/task-workflow-runner-process.tsの明示localProcessTestかつ固定Node Providerだけで、実工程結果に既存fixtureProviderとGateに結んだproviderExecution {providerId, adapterId, cliAuthenticated}を許容containerへ渡し、変更後payload digestを公開関数で再計算する最小修正を行う。accountId／Permission snapshot全体をResultへ混ぜない。全工程のtrace／nonce／内容と実process結果を保ち、認可や監査を省略しない。これはTest doubleのfactsであり実CLI認証／実AIの成立を主張しない。localProcessTestなしの製品配送は変更しない。
+
+変更境界の型／Lintと必要な局所正負検証後、iteration-02へFixture／Test生成物だけをoverlayし、manifestとreadyを保存する。独立Validation失敗の既存成功は再利用でき、次のDB対象はnormal、Explore、Remote未確認の3件。DB実行はCoordinatorとペイン5。通知失敗だけでpartial終了しない。Coordinatorがこの正式TicketへDB feedbackを保存するまで30秒以下の間隔で読み直し、Source／Artifactを同じ作業内で修正・検証する。新しい手書きmjs driverを追加せず既存Coordinator TS driverを使用する。過去の失敗履歴の再読込や成功済み全体Testの反復は不要。
+
+### Coordinatorへの引継ぎ（2026-10-09）
+
+利用者指示によりペイン5のV1 Source編集と新Artifact作成を終了境界で停止し、Coordinatorが固定Workerへ移管する。ペイン5は進行処理の完遂と所有schema cleanup、短い引継ぎ文書の保存を担当する。補助担当にも編集停止を伝達済み。新しいTask JSON／同目的Ticketを作らない。
+
+現Sourceはproviderのlease.expiresAtをJSONからDateへ戻し既存validatorで再検証、OperationResultのtyped whereをprojectIdとexecution.taskIdへ修正、不正入力のparseをassert.rejects内へ移し、acceptedMessage定数で型narrowingを保持している。製品Sourceに再送不具合は確認されていない。attempt-11の既知失敗を反復せず、この変更済みSourceから新しい独立Snapshotを作る。最新引継ぎ文書・実差分と保持Artifactを読んでから編集する。
+
+固定Workerは既存V1 Write Scopeだけを所有し、normal／Explore／Validation失敗／Remote未確認の4ケースを同じ作業内で修正・検証する。成功済みPlan・C7本人受領・無関係な全体Testは反復しない。DBはCoordinatorが実行する。固定Workerはready artifactを新distへ保存し、Coordinator DB feedbackを受けて失敗を同じattemptで修正する。compileや一件の失敗だけでpartial Reportを返さない。真の製品Source原因は最初の固定境界と最小Pathを返し、製品ガードをFixtureで緩めない。全成功後にReportを返す。
+
+移管正本は[ペイン5引継ぎ](../../../docs/dev/task-workflow-continuity-p5-handoff-20261009.md)。Source3fileのhashと編集中断・cleanup済みを確認済み。私有compile出力は/private/tmp/awop-v1-p5-compiledでImport alias変換済み。attempt-11の固定製品／Prisma／Protocolを保全し、必要なFixture／Test生成物だけを新Artifactへoverlayする。現Source／compileが一致すれば不要な再compileをしない。新Artifactと全payload hash manifest、source hash、実行可能Test Pathを含むready.jsonを保存してCoordinatorへ通知し、その後のDB feedbackを待つ。ready.jsonは実行Artifact引渡し用でありTask JSONではない。
+
+### 現在の非重複分担（利用者による追加指示）
+
+- worker-1：共通Fixture3fileの編集・固定Artifact生成、normalと否定2ケースの修正。Explore担当が返す共通Fixture原因も同じattemptで修正する。
+- ペイン5：Explore一件の固定Artifact実DB検証とread-only原因切り分け、専用Report。共通Source／Test／固定Artifactは編集しない。失敗境界・既知code・最小修正案をCoordinatorへ返す。
+- Coordinator：Migrationは先行して順番に適用し、normal／negativeを実行。Explore準備metadataをペイン5へ引き渡す。各所有schemaのcleanupを確認し、失敗feedbackと最終受入を行う。
+
+ペイン5は新固定Artifactのready通知を待ってExploreを一件だけ実行する。attempt-11の既知失敗は反復しない。成功済みPlan／本人受領は保持する。
+
+iteration02でExploreのSupervisor受理は依然拒否されたため、ペイン5へExplore Testブロック内だけの閉じた診断追加を許可する。Test先頭のimportは動的importをブロック内へ置き、共通Fixture／normal／negativeブロックはworker-1所有のまま。実executionProviderAudit portへ委譲するwrapperでfactsPresent／captureEntered／既存Audit一致bool／既存codeだけを取得し、受理・認可・監査の挙動を変えない。新Snapshotのcompileと全Sourcehash固定はworker-1が両者の変更後に行う。ペイン5は編集完了を通知し、固定新Artifactの通知後だけDBを実行する。
+
+### ペイン5の局所実process検証への限定継続
+
+局所OS/resource設定後、AI_CLIのprovider Permission不足によるexecution-authorization-deniedへ到達した。固定Node providerの局所テストだけに、既存mockconnectorとpublic Permission Gate／monitor／statePortからfixture専用snapshotを渡すことを許可する。同Project／Owner／Runner／Session／Task／工程／現在Versionを一致させ、旧Session／別本人／取消しの既存拒否を保つ。製品CP START、Runner認可Source、実Provider許可・資格情報は変更しない。テスト入力としての模擬Permissionであり、実AI許可やProduction隔離の証拠としない。新しい取得機構や認可fallbackを製品へ追加しない。
+
+指定最小Reportを回収し、正常Plan DB1 passと5ケース0 pass／5 fail／0 skip、Migration／所有schema cleanup成功を保持する。本人受領拒否はC7へ製品修正を分離する。4工程はos-boundary-unavailableであり、同じ既知拒否を繰り返さない。
+
+今回追加するWrite Scopeはtests/fixtures/task-workflow-runner-process.tsだけ。既存検証用固定Task／Scriptと専用Worktreeに限り、明示的な局所Testモードで既存process boundaryと実resource gateを使い、実childによる工程・停止・結果配送を検証する。製品Source／default Production composition／OS DISABLEDは変更しない。検証Fixtureの境界差替えは局所test doubleであり、file／credential／egress等の製品隔離がENFORCEDになった証拠としない。Guest成功を捏造せず、任意ユーザーRepository／実AI／外部接続に使えるfallbackを作らない。現在のProduction境界がDISABLEDになる確認は保持し、局所workflow検証とは明確に区別する。
+
+正常DONE／Explore／Validation失敗／Remote未確認の4ケースをこの局所モードで最後まで修正・影響検証し、Source原因なら固定境界をまとめて返す。C7担当の本人受領製品Sourceを編集せず、その受入Snapshot引渡し後に本人受領一件を確認する。全体DONEや通常製品OS稼働を主張しない。成果物を新しい保持先へ作り、既存固定Snapshotを上書きしない。新機能や新Map取得機構は追加しない。
+
+### ペイン5への最小継続割当：P5後のFixture整合と一連局所検証
+
+R1最小補助が完了したペイン5へ、現在未割当のV1 Fixture／局所結合を手動割当する。C1／C5／C6の固定Worker、R3ペイン7とScopeを重ねず、製品Sourceを編集しない。今回のWrite Scopeはtests/fixtures/task-workflow-provider.ts、tests/integration/awop-04-13-continuity-validation.test.ts、docs/dev/task-workflow-continuity-p5-validation-20261008.md、dist/continuity-v1-p5-artifactだけ。Ticket状態・回収・最終受入はCoordinatorが所有する。
+
+旧公開Plan境界テストのplannedImpact拒否期待をP5受理・保持へ更新する。continuityPlanはevidenceRefs:[]のままであり、新Requester ConsumerはImpact EvidenceがContractとPlanの両方へ引用されることを検査するため、この正規Fixture参照不足を修正する。既存ImpactのEvidence参照を閉じた形で重複除去してPlanへ渡し、実Contractに承認されていないEvidenceは拒否する。根拠のないEvidence追加／現在Map直接書換え／認可緩和はしない。
+
+Requesterはrunner/dist/continuity-intake-p5-artifact/runtimeを使用し、同Artifactの兄弟.test-dist/tests/fixtures/request-context-reader.jsを保持する。222file manifest hashはbd2f48bf77641450c3a2be1492cc874e0cba16ad80f7858237ab9b6f6605583c。Task runtimeは既存runner/dist/continuity-r1-impact-artifactを維持する。初期Mapは現在の局所setupを使い、C6正規producerの実証や通常AI ContextのMap提供を証明したと主張しない。今回新Map取得機構は追加しない。
+
+新しいscoped compiled Snapshotを所有CP Worktree dist/continuity-v1-p5-artifactへ保持する。局所DBは既存専用環境ファイル /private/tmp/awop-04-13-test-db.env をNode --env-fileで読む。値・URLを出力せず、loopback 127.0.0.1／awop_test guard、最新Migration、ランダム専用schema、所有schemaのみcleanup、RUN_DATABASE_INTEGRATION=1、JITI_TSCONFIG_PATHS=falseを守る。必要なsandbox実行承認を求め、迂回しない。Raw Error／SQLではなく固定TAP集計・code・Source位置だけを報告する。
+
+正常Plan受理を先行し、通過後は本人受領／Explore／正常DONE／Validation失敗／Remote未確認の5ケースを最後まで同作業で進める。Fixture／実行エラーはScope内で修正・影響検証を継続し、compileや一件のSnapshotだけで返さない。製品Sourceに原因があれば、最初の失敗境界・固定reason／最小PathをまとめてCoordinatorへ返す。C1等の編集中Snapshotを成功証明へ混ぜない。成功済み草案／Baseline／無関係な全体テストは反復しない。最終Reportにpass／fail／skipとcleanup、DONE観測、実サービス／Map通常入口の未証明を明記する。本局所検証の完了をV1全体DONEへ読み替えない。
+
+### 最終割当の完了条件（過去の一件ずつSnapshot返却指示より優先）
+
+利用者の「一回で終わらせる」指示を反映する。次の最終割当は、P5共有契約と実Consumer配置、Requester／Task Runnerの実体、C6通常初期Map入口、C1結果続行とCheckpoint caller、必要なC2／C5再開入力、専用DB検証手順が引渡し済みであることをCoordinatorが確認してから行う。既知の未接続依存を残して検証だけDispatchしない。
+
+割当後は正常Request→承認→Plan Admission→本人受領→実Runner工程→Verifier／Evaluator→Remote統合確認→Baseline→DONE、Explore完了、失敗Validation／Remote未確認／別本人／重複・旧結果の必須拒否を、同じ受入Snapshotで最後まで確認する。正常入口一件の成功やcompileだけでpartial Reportを返さない。Fixture／型／実行エラーは許可されたScope内で修正し、影響ケースを再検証して継続する。成功済みの無関係な全体検証を反復しない。
+
+最終Reportは各必須ACのpass／fail／skip、実Task／Execution／Snapshot／Integration Evidence／Baselineの対応、process・Worktree・所有schema cleanup、残る実サービス／OS Gateをまとめて返す。DONEを直接seedせず、mock OSと実製品OSの未証明を区別する。Scope外の真の前提不足が新たに判明した場合だけ、失敗境界と必要な最小PathをまとめてCoordinatorへ返す。新しいTask JSONや同目的Ticketを作らない。
+
+### attempt-16回収とCoordinator検証
+
+attempt-18は公開Protocolの承認済みPlan parserがplannedImpactを拒否し、保持済みRequester adapterがINVALID_OUTPUTにすることを非DBで再現した。CP parserだけの受理では正規Wireの証明にならない。対象1 Unit／scoped compile／Lint／diff成功を確認して回収。required plannedImpactを削除せずP5へ共有契約整合を割り当てた。依存整合前に同じ拒否を実DB5件で反復しない。P5のArtifact引渡しとConsumer更新後に正常Plan一件を先行検証する。
+
+attempt-17の残る5ケースは0 pass／5 fail／0 skip。全件CONTRACT_DRAFT ACK ACCEPTEDを通過したが後続工程で失敗。共通入口の一件診断はcompiled prepareTaskの420行で停止した。Migration／所有schema cleanup成功。次の継続はこのTask Plan受理前後の固定境界診断を行い、既知ACK／reason code／sanitized Admission段階のみでFixtureと正規入力を照合する。成功した草案受理やBaselineを反復せず、正常Plan入口一件の独立Snapshotを先に返す。認可・Scope・Queue・現在Mapガードを弱めない。
+
+attempt-17はContract Scopeの2 FILEに対しrequiredChangesが1 FILEしかない点と、Impact参照がDirectoryだった点を正規FILE参照へ修正した。2 Pathの実差分／固定ACK診断／実Requester Context 3の公開validator照合を確認して回収した。scoped compile／対象1 Unit／Lint／diff成功を保持する。固定dist/continuity-v1-attempt17でnormal Contract draft ACKの実DB一件が1 pass／0 fail／0 skip、ACK ACCEPTED。Migration／所有schema cleanup成功。製品ガード変更なし。残る5ケースを同Snapshotで検証する。
+
+一件の共通入口診断で、compiled saveDraftのoutcome.acknowledgement.status === ACCEPTED（358行）が失敗した。Task Plan／Admission／明示受領より前のContract草案受理である。新FILE限定Contractと実Requester context／提案の対応を確認し、既知ACK status／理由codeだけの固定診断を加えて根因を修正する。Raw Error／SQL／入力値は出さない。成功済み初期Baselineと無関係な全体Testを反復せず、次Snapshotはこの正常入口一件を先に検証できるよう返す。C6の通常producer置換は別handoffとして保持し、入口修正のために認可・Scope・Contract validationを緩めない。
+
+実Gitの開始Commitから測定したFILE Node／内容digestと、Requester提案のWRITE／READを確認し、partial Reportを回収した。対象2 Unitとscoped compile／Lint／diff成功を保持する。固定dist/continuity-v1-attempt16の変更後初期Baseline setupは隔離schemaで1 pass／0 fail／0 skip。残る一連5ケースは同Snapshotと保持済みRunner Artifactで0 pass／5 fail／0 skip。両実行ともMigration／所有schema cleanup成功。共通入口の失敗境界を一件で診断する。DONE到達は未確認。初期意味Mapの直接setupはC6の通常producerへ置換する前提であり、その成功を通常入口の証明としない。
+
+### 初期setup成功と物理FILE Impactの整合
+
+attempt-15の固定Snapshotで開始前Baseline一件は1 pass／0 fail／0 skip、Migration／所有schema cleanup成功。Auth Factory構成とProject共有Nodeの前提を確認できた。
+
+C4 attempt-07は、意味NodeだけのImpactでは既存pure evaluatorがFILE_ACCESS_MODE_UNKNOWN／NEEDS_REVIEWを返すことを局所再現し、正規FILE ImpactをSupervisor提案へ足すとNO_CONFLICTになることを確認した。V1もFeature Impactだけで物理変更を表さず、実Fixture Gitのgreeting／Verifier Script等の既存FILEを開始前Code Graphへ正規に含め、Requester提案へ実WRITE／READを閉じたPlannedTaskImpactで渡す。Task Impactの直接seedはしない。パス・操作・意味状態・Evidenceは現在Code Graph／Task Contract／実Gitへ結ぶ。存在しないファイルや将来の成功から根拠を捏造しない。
+
+C4の最新物理／意味判断とC1／C3を含む独立Snapshotを返す。成功済み開始前setup／Requester／VerifierはSource変更が影響する境界だけ検証し、残る5一連DBケースはCoordinatorが行う。C6が正規初期producerを実装中であり、API引渡し後に直接開始前seedの置換を行う。V1はC6 Sourceを変更しない。
+
+### attempt-14の初期setup固定診断
+
+固定dist/continuity-v1-attempt14のBaseline一件は0 pass／1 fail／0 skip。失敗はcompiled Fixture222行、seedContinuityBaselineのassignmentRoute作成時にAUTH_SERVER_PROVIDER_CONFIGURATION_INVALID。Map保存前に止まっている。Fixtureはrequest:f.routeを追加しているが、createBrowserBoundaryはrequestを渡す場合にinternalApiLimitProfileとinternalApiRequestValidatorを要求する。現在Fixtureはその必須構成を渡していないことをSourceで確認した。
+
+既存正常FactoryのTask Assignment routeを必要な構成で作る。Requester用の既存Production Request dependenciesとTask Assignment用のFactoryを、必須構成を欠いたまま混ぜない。必要な正規Profile／validatorを使うか、不要なrequest overrideを渡さず既存Task route構成に従う。製品Auth／Session／CSRF／内部APIガードを緩めない。Source変更はV1 Fixture範囲だけ。Baseline一件と未達一連ケースの新Snapshotを返し、成功Unitは反復しない。
+
+### attempt-12開始前BaselineのDB検証
+
+attempt-13を回収した。IMPACT Node／関連方向／意味状態／テストPolicyを正規化済み。保持Snapshot dist/continuity-v1-attempt13には修正前C4のNodeRepository照合が含まれるため、一連検証へそのまま使わない。C4 attempt-04の共有Node／関連照合とC1 attempt-18の通常Factory／Policy、C3最終APIを含む新しい独立Snapshotをcompileする。Source変更が不要なら依存Snapshot更新だけを行い、成功済みRequester／Verifier Unitを反復しない。初期Baseline一件を先行し、残る5 DB一連ケースをCoordinatorが実行する。
+
+C1 attempt-17は通常Factory接続済みで、Production Policy転送はattempt-18で修正中。次のV1は開始前IMPACT NodeのProject共有責務と既存IMPLEMENTS関連方向を正規Map契約に整合し、Fixtureへ測定済みのテスト用Admission Policyを正規optionで渡す。欠落Policyを製品の固定成功fallbackにしない。C4の最新producer修正後Sourceを含む独立Snapshotを生成し、Planner受理からQueue登録・Conflict・受領・Runner実行へ進む未達5ケースをCoordinatorへ返す。新しいScope不要なら他者Sourceを変更しない。
+
+固定Snapshot dist/continuity-v1-attempt12で新規Baseline setup一件だけを実DBに実行し0 pass／1 fail／0 skip。Migration／所有schema cleanup成功。IMPACT MapNode作成でSQLSTATE23514／map_nodes_repository_scope_checkに失敗した。00000000000019ではCode Graph NodeはRepository所属、IMPACT NodeはProject共有としてrepositoryId NULLを要求する。正規Map責務に揃え、Code Graphと意味Nodeの関連から対象Repositoryを照合する。Schemaを変えず、Task Impactを直接seedしない。C4producerにも同じ境界があるためCoordinatorが共有する。新Snapshotで開始前setupと接続後の残る一連検証を行う。
+
+### attempt-11後の継続割当
+
+Queue producer不足はC4の正式Ticketで実装中。Task ImpactやQueueをFixtureへ直接seedして代替しない。V1は現在のSourceで独立compileを復旧し、前回追加したread-only prerequisite診断を型検査対象へ含める。C1 attempt-16は型検査済みである。
+
+現在のseedContinuityはCode Graphだけだが、通常工程の前提は初期解析で確定したCURRENT IMPACT Baselineも含む。V1所有Fixture内で既存初期解析／Baseline契約に沿って正当な開始前Map事実を構成し、Project／Repository／Version／NodeとCode Graphの関連を揃える。Task固有PLANNED／VERIFIED Impact、NO_CONFLICT、Queue、Snapshot、Integration、DONEは通常producerに任せる。初期BaselineのSource不足とtest setup不足を区別してReportする。
+
+C4がSupervisorのTask単位plannedImpactを正規入力として接続中である。V1はその公開済みShapeが返った後にRequester Supervisor Fixtureへ現在Map／Node／意味状態／Evidenceを渡す。未知Shapeを先に独自定義しない。成功済み4 DB否定ケースは影響しない限り反復せず、残る5ケースはC4／C1通常Factory接続後にCoordinatorが検証する。独立compiled Snapshotと今回の変更境界だけの検証を返す。親作成→DONEと通常OS境界の未達は保持する。
+
+### Context Reader配置修正後の実DB結果
+
+Requester専用固定ArtifactはRunner側dist/continuity-intake-context-artifact/runtime。Task Runtimeの155 module hashを保持し、兄弟.test-dist/tests/fixtures/request-context-reader.jsを追加した。reader SHA-256は920b4dbbd962e86f8ee99fc4b25019bb1eecd3bd4c2aeaac01d2a2f1c7f0b65c。AWOP_INTAKE_RUNNER_RUNTIMEにはこちらを指定し、Task用Artifactは前記のままとする。両ArtifactはV1受入まで保持する。
+
+固定compiled dist/continuity-v1-attempt10の未達7 DBケースだけを実行し2 pass／5 fail／0 skip、Migrationとcleanup成功。Requester処理が進み、stale Contract承認拒否とSupervisor重複／別Runner・旧Session拒否が成功した。残る5件はTask READY、Execution 0のまま、明示受領でTASK_ASSIGNMENT_RECEIPT_REJECTED／TASK_NOT_RECEIVABLEとなる。正常Production compositionのAdmission Policy、Queue、Conflict、Planned Impactなど現在の前提を項目名と状態だけで照合して欠落を特定する。直接Task Impact／Queue／Snapshotを成功状態へseedして欠落を隠さない。Fixtureの注入不足なら実Compositionと同じ接続へ直し、製品producer不足なら最小Scopeと実経路を返す。成功済み4 DB境界と非DB4件は反復しない。
+
+### attempt-09後のCoordinator DB結果
+
+固定compiled Snapshot dist/continuity-v1-attempt9と上記R1 Artifactを使い、必須DB9ケースを実行した。2 pass／7 fail／0 skip、Migrationと所有schema cleanup成功。複数seedのDB Binding／remote独立性と未知Browser session拒否が成功し、P2002は解消した。残る7件はRequester childのRunner fixture failedでTask生成前に停止しており、Task OS境界には未到達。既存request-intake-runner-processのcatchで原因を捨てているため診断だけのScopeを追加する。固定の初期化／公開import／入力parse／Supervisor応答／配送のphaseとallowlist Error codeを返し、Raw Error・SQL・Path・入力値を返さない。前回成功のFinalizer／Unitは反復せず、Requester childの原因を特定してFixture／公開artifactへの接続を修正する。Runtime Source欠陥なら最小Pathと原因をCoordinatorへ返し、Fixtureで正常結果を偽装しない。
+
+### P2・C1 Impact接続後のFixture整合
+
+R1のP2／IMPACT_REVIEWを含む155 emitted moduleを、Runner側dist/continuity-r1-impact-artifactへCoordinatorが保持した。manifest SHA-256はb547dd2cd6cd063ce9b747985b4b4b52eb931e5edbc3033c1243c2554e6c91af。必要なpackaging／nativeの生成JavaScriptを含め、createInstalledDefaultTaskServiceOptionsの実importが成功した。AWOP_TASK_RUNNER_RUNTIMEはこのArtifact Rootを指定する。通常distの古いmoduleを使わず、R2がcompile中でもこのSnapshotを変更しない。ArtifactはV1受入まで保持する。Sourceの署名・配布やOS能力の採用ではない。
+
+Coordinatorの並行DB結果ではseedContinuityのRepository.createが2件目以降P2002になった。normalizedIdentifierはSchemaで全体uniqueであるため、同じ固定canonical remoteを各Fixtureへ使わない。Fixtureごとに一意なcanonical remoteを作り、DB seedとchild Runnerのprepareへ同じ値を渡す。C1／C2もこのseedを読むので共有seedの既存呼出し契約と複数Fixtureの独立性を守る。単一Fixture成功だけで完了としない。
+
+公開P2 deriveRunnerTaskWorktreeIdentityをC1／R1が実importしている。FixtureのRepository normalizedIdentifierとRunnerのcanonical remoteを同一にし、seedが作成したrepositoryRunnerBindingIdをchild Runner prepareへ渡す。固定のcontinuity-local-binding等でDB Bindingとの違いを隠さず、既存共有導出のbranch／worktreeIdが一致することを検査する。
+
+C1のEvaluator PASS後はSUPERVISION purpose=IMPACT_REVIEWでinput.impactContext／evaluationResultを送り、output.supervisorResultを既存Supervisor impact association parserへ渡す。専用providerと通常工程loopをこの4段目へ整合し、現在Mapの実node、Draft、Verified Impact、Snapshot、Finalizer、Integration、Baselineの正規順序を通す。C1 Sourceをread-onlyで確認する。独立Verifier対象は実在する検証Commandにし、greeting等の自然文labelを実Commandと偽らない。
+
+Production OSが未接続でDISABLEDの場合は正しく停止する既存Evidenceを保持する。fake OS／直接DONE更新で成功を作らず、OSに依存せず実施できるFixtureの型・共有identity・Impact payload・local Finalizer境界だけ検証する。Coordinatorが実DBを実行するためWorkerのTCP EPERMを反復しない。成功済み全体検証は反復せず、変更境界を確認し、実DBで必要な残りケースとGateを返す。
+
+現在のRequest作成からTask受領・実Runner process・検証・隔離Git統合・Integration Evidence・Baseline・DONEを、通常Production Compositionとpublic Routeを通して一連で実証する結合試験を実装・実行する。
+
+## Write Scope
+
+- `dist/continuity-v1-attempt20`（同attemptの固定Fixture／Test成果物、Coordinator overlayと実DB結果を保持）
+
+- `tests/fixtures/request-intake-runner-process.ts`（既存Requester childの失敗境界を固定codeで示す診断だけ。実処理・権限・他のRequest Fixtureを変更しない）
+
+- `tests/integration/awop-04-13-continuity-validation.test.ts`
+- `tests/fixtures/task-workflow-continuity.ts`
+- `tests/fixtures/task-workflow-runner-process.ts`
+- `tests/fixtures/task-workflow-provider.ts`
+- `tsconfig.control-plane-tests.json`
+- `dist/continuity-v1-attempt19/iteration-01`
+
+## 対象
+
+- [ ] V0で整理した既存DB／Request／Runner Fixtureを最小限再利用し、public RouteとProduction CompositionからRequest作成／Contract承認／Task生成／明示受領を実行する
+- [ ] 別processで実Runner production entryのCommand／Result処理を使い、synthetic providerとlocal bare remote／WorktreeでWorker変更・独立検証・Evaluator・Integration Evidence／Baseline／DONEを検査する
+- [ ] 状態をFixtureがDONEやSUCCEEDEDへ直接書換えることで工程の未接続を隠さず、通常入口の現在の失敗を再現し、C1／R1受入Snapshotで成功まで進める
+- [ ] 別本人／旧Execution／重複Result／検証失敗／Remote統合未確認の否定系を追加し、未承認Scope・Blocker・Timeout／Retryの接続は後続Controller実装後に必要ケースを加える
+
+## 対象外
+
+- 製品Source／Protocol／Runner Source、既存Testの緩和、DB開発／本番reset、実ユーザーData、外部GitHub／AI Provider／S3、Commit／Push
+- test-only OS FixtureをProduction実行可能性の証明とすること、直接serviceのみの成功をpublic Routeの一連の成功とすること
+- C1のSourceと専用Unit／Integration Testの変更
+
+## 受け入れ条件
+
+- [ ] 認証済みRequest作成→承認→Task生成→本人の明示受領→実process→独立Verifier／Evaluator→Remote基準Branchへのlocal統合→Evidence→DONE（Map同期は次フェーズ）が一つのTestで成功する
+- [ ] 権限・Version・Session・Execution・Contract・内容・Remote統合が欠ける場合、Snapshot／Finalizer／DONEを進めない
+- [ ] 実DB・child process・local bare remoteを使い、skip 0で必要な正常・否定ケースを実行できる
+- [ ] Test／FixtureがTypeScriptで既存compileへ含まれ、process／schema／Worktreeのcleanupが失敗すれば成功にしない
+- [ ] 未接続Production OS境界が残る場合は具体的な失敗としてReportし、fakeの成功で親ACを完了としない
+
+## 検証
+
+- [ ] 専用loopback awop_testの隔離schema、対象TypeScript／compile／Lint／差分チェック
+- [ ] 一連の正常系と否定系の実行、pass／fail／skipと実SnapshotをReport
+
+## 実行Context
+
+Canonical Group AWOP-04-13、Tooling所有control-plane Worktree。C1とはSource／Test Scopeが非重複であり並行開始する。P1は固定Contract、C1／R1は結合の実装依存で、まず現在の失敗とFixtureを作り、最終成功は接続後Snapshotで確認する。通常Checkoutへコピーせず、他Workerが成功済みの全体検証を繰り返さない。実DBの安全な接続がHostにない場合はFixture／型／非DBの作業を継続し、Coordinatorへ項目名だけを返す。
+
+## attempt-01からの環境復旧
+
+Hostのlocal-test-dbプロファイルにはTEST_DATABASE_URLが供給されずCodex開始前に停止した。通常Control Planeの既存.env／.env.localではTEST_DATABASE_URLがloopback・awop_test、DATABASE_URLが別のawop_devであることを、秘密値を表示せずCoordinatorが確認済み。TicketはIN_PROGRESSを維持し、noneプロファイルでSource／Fixture／非DB作業を開始する。実DB検証は既存.env／.env.localのTEST_DATABASE_URLだけを子Test processへ渡し、接続前に同じloopback・awop_test・開発DBとの分離Guardを通す。接続文字列や秘密値をCommand／Reportへ転載せず、DB全体Resetを行わない。実DBEvidenceが必要なACをSkipやMockで完了にしない。
+
+## Coordinator-local DB validation context
+
+既存.envのTEST_DATABASE_URLは安全Guardを通るが古い認証設定だった。Coordinatorは稼働中の既存awop-local-postgresの現在設定を値を表示せず使い、loopbackのawop_testへSELECT 1が成功することを確認した。認証情報・Role・DB・開発設定は変更していない。専用一時環境は `/private/tmp/awop-04-13-test-db.env`（0600）にある。実DBTestの子processだけでこの環境を読む場合もloopback・awop_test Guardを適用し、値・接続URL・一時PathをReportへ転載しない。全体DB resetは許可しない。本節はローカル実行ContextでありCommit／外部Evidenceへ含めず、検証終了時にCoordinatorが除去する。
+
+## attempt-04継続と隔離DB gate
+
+既存runContinuityDatabaseを最小限汎用化し、CoordinatorがC1／C2／V1の指定compiled Integration Testを隔離schemaへ最新Migration deploy後に実行できるようにする。guardはloopback awop_testと元の開発DB分離を維持する。DATABASE_URLがTESTと同じprivate環境でもそれを開発DBだと誤認しないよう、元の開発環境を明示的に区別する。schemaはランダムで所有を限定し、作成したschemaだけcleanupする。接続値を表示しない。現public schemaにはrepository_assessments列がなくC2の9ケースはfixture前に失敗した。DB Source変更やpublic resetは不要。C1のSnapshot／Finalizer APIとR1のcontentIdentifierにFixtureを整合し、Exploreと失敗／Remote未確認の否定ケースを完成させる。OS-boundary-unavailableは真の未達として保持する。DB実行はCoordinatorが担当し、Workerは型・非DB検証を進める。
+
+## Coordinator実DB検証の修正事項
+
+最新Migrationの隔離schemaでC1の4ケースが全件seedContinuity段階に失敗した。TASK_ASSIGNはproject_role_permissions_operation_key_checkで許可されない。現行認可contractの正規operationだけをseedし、CHECK制約や認可本体を緩和しない。このFixtureをC1も使用するため修正優先。C2専用Fixtureの設定cleanupはC2所有。
+
+## 一連検証の残る接続確認
+
+SUCCESSケースは現状Evaluator後にIntegration Evidence 0／Map Version 1を確認し、Finalizer Commandを消費せずDONEを要求している。これは完成した一連検証ではない。既存Finalizer通常Command／Result経路を消費してからRemote実測、Integration Evidence、Baseline、DONEを検査する。REMOTE_UNCONFIRMEDケースの停止と区別する。seedContinuityはPROJECT_ADMINのREQUEST_CREATE保存値だけに依存せず、現行additional role認可に合う本人のREQUEST_CREATOR／TASK_PLANNER setupを構成する。認可本体を緩和しない。
+
+## 最新7ケースのCoordinator DB結果
+
+TASK_ASSIGN修正後のC1 7ケースは全件seedContinuityのprojectAutomationSettings.createでunique project_id違反。Project作成triggerが既に設定行を作るため二重createしない。実設定値を必要に応じて既存行へ適用し、初期setup事実だけに限定する。Migrationと所有schema cleanupは成功、7件0 pass／7 fail／0 skip。
+
+## Coordinator Phase 1 2026-10-09
+
+[統合後の結果](../../../docs/dev/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。
