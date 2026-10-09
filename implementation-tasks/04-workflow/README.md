@@ -71,14 +71,69 @@
 | AWOP-04-11-D1 | DONE | `coordination/awop-04-11-20260917` | — |
 | AWOP-04-11-D2 | DONE | `coordination/awop-04-11-20260917` | — |
 | AWOP-04-11-D3 | DONE | `coordination/awop-04-11-20260917` | — |
-| [AWOP-04-11-R1](./tickets/AWOP-04-11-R1-auto-integration-waiting-ingress.md) | BACKLOG | — | — |
+| [AWOP-04-11-R1](./tickets/AWOP-04-11-R1-auto-integration-waiting-ingress.md) | DONE | — | — |
 | AWOP-04-12 | DONE | `coordination/awop-04-12-20260917` | — |
 | AWOP-04-12-D0 | DONE | `coordination/awop-04-12-20260917` | — |
 | AWOP-04-12-D1 | DONE | `coordination/awop-04-12-20260917` | — |
 | AWOP-04-12-D2 | DONE | `coordination/awop-04-12-20260917` | — |
 
-## 領域外
+## 通常Workflowの接続（2026-10-08）
+
+利用者の依頼により、[AWOP-04-13](./tickets/AWOP-04-13-production-workflow-continuity.md)でTask作成からDONEまでの通常経路接続と一連の動作検証を進める。既存の受入履歴を未接続の根拠だけで変更せず、現在Sourceの実接続と不足を照合する。
+
+| Ticket | 成果 | 状態 |
+| --- | --- | --- |
+| [AWOP-04-13-C0](./tickets/AWOP-04-13-C0-control-plane-paths.md) | Control Plane接続範囲 | DONE |
+| [AWOP-04-13-R0](./tickets/AWOP-04-13-R0-runner-paths.md) | Runner接続範囲 | DONE |
+| [AWOP-04-13-V0](./tickets/AWOP-04-13-V0-continuity-validation.md) | 通常経路の結合検証準備 | DONE |
+| [AWOP-04-13-X0](./tickets/AWOP-04-13-X0-execution-result-review.md) | 追加Codexによる実行結果の独立Review | DONE |
+
+親はIN_PROGRESS。3調査は独立した文書Scopeで並行し、結果から最小の所有Repository別実装と最終受入試験へ進む。Backup／S3・運用Alert・Workflow図・外部サービス操作は対象外。
+
+P1（共有契約）とC1（結果続行）はDONE。C2（復旧Controller）、R1（Runner工程）、V1（通常経路結合試験）はIN_PROGRESS。詳細は親Ticketの子表を正本とする。
+
+## 既存の領域外
 
 - Runner process、Worktree操作、Git実行、Operation Journalは領域05で扱う。
 - Human Gate、範囲変更、CancelとCancel Reviewは領域07、MapとBaseline更新処理は領域08で扱う。
 - 画面Componentと通信Endpointは領域09、横断E2EとRelease Evidenceは領域12で扱う。
+
+## 完了状態の同期（2026-10-07）
+
+利用者の完了確認により、AWOP-04-11-R1をDONEへ同期した。過去の日付付き未完了記録は当時の履歴であり、現在の残作業として扱わない。
+
+[P2](./tickets/AWOP-04-13-P2-task-worktree-identity.md)はDONE。既存Worktree名を維持する共有導出をProtocolで実装し、C1／R1のSTART契約を揃える。
+
+[P3](./tickets/AWOP-04-13-P3-checkpoint-proof-contract.md)はDONE（調査・提案のみ）。Host-only Checkpoint証拠のproducer／Server独立照合と最小Source Scopeを確定する。
+
+[P4](./tickets/AWOP-04-13-P4-checkpoint-receipt-contract.md)はDONE。Host観測とServer認証・正本照合を分離したCheckpoint Receiptを公開契約へ接続する。
+
+[R2](./tickets/AWOP-04-13-R2-host-checkpoint-receipt.md)はDONE。Runner Hostの実Checkpoint保存・read-back、停止ResultへのP4 Receipt配送と再送を局所検証で受け入れた。CP保存／復旧と通常OS／親のDONE検証は継続する。
+
+[C3](./tickets/AWOP-04-13-C3-checkpoint-receipt-persistence.md)はDONE。P4 Receiptと保存済み停止Result・現在DB正本の照合、Metadataの原子的保存を実DB6ケースと局所検証で受け入れた。通常hookの結合検証はC1が継続する。
+
+[C4](./tickets/AWOP-04-13-C4-initial-plan-workflow-admission.md)はDONE。初期Task PlanからPlanned Impact・実Conflict・Admission Policy付きQueue登録と通常Factory注入を確認し、実DB25件成功で受入済み。一連DONE検証はV1で継続する。
+
+[C1](./tickets/AWOP-04-13-C1-result-continuation.md)はDONE。工程結果からの正式継続と通常Checkpoint発行・Receipt保存を受入済み。実DBの4停止分岐と再送・rollbackが成功。一連DONE、再承認後handoff、通常Map入口、実AI／Production OSは別の未達として保持する。
+
+[P5](./tickets/AWOP-04-13-P5-approved-plan-impact-contract.md)はDONE。公開Plan parserのplannedImpactを整合し、CP／Runnerの実依存へ63fileを配置・hash確認済み。生成指示と利用側parserの共有化、実DB Plan受理は後続で確認する。
+
+[C7](./tickets/AWOP-04-13-C7-assigned-task-self-receipt.md)はDONE。Admin割当後の本人受領、否定・並行・rollbackの実DB5件と型Gate成功で受入済み。固定成果物をV1へ引き渡す。
+
+[X1](./tickets/AWOP-04-13-X1-handoff-prerequisite-review.md)はDONE。追加ペインのSourceレビューで通常Checkpoint、Requester再承認、初期Baselineの追加producer不足を確認した。実装／実行成功は別Ticketで検証する。
+
+[R3](./tickets/AWOP-04-13-R3-normal-checkpoint-command.md)はDONE。通常CheckpointとP1中断結果のHost保存／再送を受入済み。CP Outboxとの結合はC1で継続する。
+
+[C6](./tickets/AWOP-04-13-C6-initial-impact-baseline.md)はDONE。Taskless意味提案の正規Admin確定と同一Version保存、参照保持の実DB回帰まで受入。実Ownerモデル／Production OSは未検証として保持する。
+
+[C5](./tickets/AWOP-04-13-C5-reapproved-task-plan-handoff.md)はIN_PROGRESS。Requester再承認後のAssignee本人の計画と停止Task対応を正規入口へ接続する。
+
+[C8](./tickets/AWOP-04-13-C8-finalizer-continuation-jsonb.md)はDONE。V1で実COMMIT後のPUSHが出ないJSONB継続digest境界を最小修正する。V1の正常／Remote未確認2ケースで結合受入する。
+
+[C9](./tickets/AWOP-04-13-C9-finalizer-audit-continuation.md)はDONE。COMMIT後の監査保存だけによる継続停止を最小修正し、V1の最後の2ケースへ渡す。監査保存の完成度を理由に機能を止めない利用者指示を反映する。
+
+[C10](./tickets/AWOP-04-13-C10-review-integration-observation.md)はDONE。手動WAITING APIのguardを保ち、REVIEW Taskの通常Remote統合観測を接続する。V1の最後の正常DONEケースへ渡す。
+
+[C11](./tickets/AWOP-04-13-C11-disabled-finalizer-audit-tests.md)はDONE。C9で監査保存を止めた影響がある既存2Testだけを整合し、optional auditEventの型エラーと古い保存期待を片付ける。
+
+2026-10-09現在: R1は差分・型・関連Unit・実process18件を確認し正式受入DONE。今回の正常経路はRootがHTTP200／DONEまで実証した。V1の旧attemptは工程前preflightで停止したReportを回収し、業務BLOCKEDへ変更していない。C2／C5は次フェーズの未完了Scopeを保持する。[Phase 1引渡し](../../docs/dev/task-workflow-phase1-delivery-20261009.md)に結果を記録する。

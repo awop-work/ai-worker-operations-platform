@@ -392,4 +392,6 @@ C11はDONE。0.1.5へ実updateし、BTMの表示名AWOP Runnerを確認した。
 
 ## 完了状態の同期（2026-10-07）
 
+- [AWOP-05-10-R78](tickets/AWOP-05-10-R78-cli-chat-result-investigation.md)：IN_PROGRESS。原因特定を継続。Installed CLIの開始応答検証前の失敗境界・診断消失・不足記録を調査。対象限定READ ONLY DBではCommand／現在派生Request／Messageなし。製品修正と当時のHTTP根因は未確定。
+
 利用者の完了確認により、AWOP-05-10-R63、AWOP-05-10-R64、AWOP-05-10-R67、AWOP-05-10-R77、AWOP-05-10-R77-C、AWOP-05-10-R77-RをDONEへ同期した。過去の日付付き未完了記録は当時の履歴であり、現在の残作業として扱わない。

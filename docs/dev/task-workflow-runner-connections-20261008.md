@@ -1,0 +1,48 @@
+# AWOP-04-13-R0 Runner通常Task経路調査
+
+調査対象はawop-runnerの通常Checkoutにある現在のSource Snapshot。Sourceは変更せず、既存の未Commit差分を含む状態を読んだ。`src/runtime/remote-cancel-production-host.ts` の未Commit差分はApproved Plan contextを会話Hostへ接続するもので、Task claim loop、Execution boundary、Result transportの実装を変更していない。Conversation host／adapterと関連Testにも未Commit差分があるため、以下はこの作業Snapshotに対する経路調査であり、clean Commitの保証ではない。
+
+## 実経路
+
+| 段階 | 現在の接続 | 判定 |
+| --- | --- | --- |
+| Runner起動・Composition | `runInstalledRunnerService` が登録・Credential・HTTPS Task transportを組み立て、`createInstalledDefaultTaskServiceOptions` と `createInstalledRunnerTaskLifecycleOptions` を経由してProduction entrypointへ渡す。Lifecycleは一つのTask ingressを作り、Sessionを接続し、Reconcilerの`IDLE`／`RESUMED`確認と未送信Finalizer結果の再送後にHandlersを起動する。[remote-cancel-production-host.ts:2008-2025, 1051-1120, 1715-1750](../../../awop-runner/src/runtime/remote-cancel-production-host.ts) [main.ts:759-815](../../../awop-runner/src/runtime/main.ts) | 接続済み。ただしTask process boundaryのProduction実装は別問題。 |
+| Task ingress／Claim | `runInstalledRunnerTaskService` は同一Session transportを使うClaim loopを起動する。Claim後はcommandをingressへ渡し、結果を`resultForIngress`で安全なResult envelopeにして送る。再接続は同じloop内からReconcilerへ委譲され、Sessionが有効化された後だけClaimを続ける。[remote-cancel-production-host.ts:1896-1943](../../../awop-runner/src/runtime/remote-cancel-production-host.ts) [task-transport-http.ts:836-917](../../../awop-runner/src/transport/task-transport-http.ts) | 接続済み。Claim loopは直列で1件ずつ処理。 |
+| Worktree／Scope | Installed task input resolverは現在のrestore generationとCredentialを確認し、登録済みRepository BindingからTask Worktree capabilityを準備する。Task ingressは受領SessionとGenerationを検査し、Worktree BindingをPublishしてからExecution boundaryを呼ぶ。[remote-cancel-production-host.ts:676-735](../../../awop-runner/src/runtime/remote-cancel-production-host.ts) [runner-task-ingress.ts:561-616](../../../awop-runner/src/execution/runner-task-ingress.ts) | 経路あり。TaskのRepository scopeはRunner所有のBindingに結び付く。 |
+| Worker process | Execution boundaryは入力・認可・Owner policy・Worktree・Egress／Resource／Process isolation等を確認し、OS boundaryの`start(command,args)`を通じてTask process groupを実行・停止する。Runnerが受け付けるTask kindは`AI_CLI`と`REPOSITORY_COMMAND`。[task-execution-contract.ts:18-23](../../../awop-runner/src/execution/task-execution-contract.ts) [task-execution-process.ts:191-226](../../../awop-runner/src/execution/task-execution-process.ts) [task-execution-gate-preparation.ts:125-290](../../../awop-runner/src/execution/task-execution-gate-preparation.ts) | 汎用Process境界はあるが、通常Installed serviceが利用できるProduction OS boundaryは未接続。 |
+| Worker進捗・追加判断 | OS boundaryの認証済みWorker event channelを介して`PARTIAL_RESULT`／`DECISION_REQUEST`を受け、Ingressがoperation／Task／Execution／Runner／Session／Generation identityを付けてProducerへ渡す。Decision requestはExecutionを停止してから配送する。Installed serviceはそれをCLI task stateへ投影する。[task-execution-worker-events.ts](../../../awop-runner/src/execution/task-execution-worker-events.ts) [runner-task-ingress.ts:586-614](../../../awop-runner/src/execution/runner-task-ingress.ts) [remote-cancel-production-host.ts:1932-1942](../../../awop-runner/src/runtime/remote-cancel-production-host.ts) | 接続口あり。生のCLI出力をWorkflow eventとして解釈するParserではない。 |
+| Result／Verifier・Evaluator | Task processのResultはstatus、exit code、stop evidence等のsafe projectionとなり、Claimのoperation／project／task／execution identityを持つmessageでControl Planeへ返る。Execution kindはWorker種別ではなくAI CLI／Repository commandの区別。[task-transport-http.ts:629-756](../../../awop-runner/src/transport/task-transport-http.ts) | Process Result送信は接続済み。Verifier／EvaluatorのWorkflow工程をRunner内で選択・起動・合否統合する専用Dispatcherは見当たらず、現行SourceはTaskとして与えられたcommandの実行とProcess結果配送までを担う。7.6の検証記録と合否の正本はControl Plane側で成立させる必要がある。 |
+| Supervisorへの継続 | Conversation Hostは同じRunner上でSession付きRequest／Task対話を提供する。CLI task stateはWorker event／完了ResultをTask Claimへ結び付けてCoordinatorに通知し、CLIからの回答・明示的な次指示に続く。[main.ts:790-800](../../../awop-runner/src/runtime/main.ts) [remote-cancel-production-host.ts:1932-1942](../../../awop-runner/src/runtime/remote-cancel-production-host.ts) | SupervisorとWorkerの境界は分離されている。Runnerが勝手に人の許可を承認する経路はない。 |
+| Finalizer | Finalizerは別command/result Contractで、Worktree・Journal・Git／GitHub process portを使う。Production loopはpending結果を再送してからCommandをClaimし、Result送信が`ACCEPTED`／`DUPLICATE`になるまでJournalを未通知に保つ。COMMIT→PUSH→DRAFT_PRの前段成功を検査する。[git-finalizer.ts:910-925, 997-1016, 1210-1250](../../../awop-runner/src/finalizer/git-finalizer.ts) [finalizer-production-loop.ts:59-155](../../../awop-runner/src/runtime/finalizer-production-loop.ts) | Finalizerの部品とloopは接続可能。Integration Evidence確認とTaskをDONEにする権限はRun Controller／Control Planeの責務。 |
+
+## 不足と境界
+
+1. **Installed serviceにProduction Task OS boundaryがない。** `createInstalledTaskBoundaryOptions` は明示的な`testOnlyVmTaskBoundary`がなければbase optionsを返す。指定時もTest-only VM boundaryとして構築される。OS boundaryが未設定ならTask Executionは`DISABLED`になる。直接`runRunnerMain()`もHost adapterなしでは`production-wire-unavailable`で終了する。[remote-cancel-production-host.ts:1012-1037](../../../awop-runner/src/runtime/remote-cancel-production-host.ts) [task-execution-gate-preparation.ts:145-151](../../../awop-runner/src/execution/task-execution-gate-preparation.ts) [main.ts:852-860, 1517-1530](../../../awop-runner/src/runtime/main.ts)
+2. **Task kindはExplore／Implementation／Verifier／Evaluatorではない。** Runner境界の2 kindはprocess typeであり、Workflow工程のdispatchやVerifier／Evaluator合格記録を代替しない。Initial Analysis Runnerは別の調査・分析commandであり、一般のExplore Worker工程と同一Contractとは断定できない。[task-execution-contract.ts:18-23](../../../awop-runner/src/execution/task-execution-contract.ts) [initial-analysis/runner.ts](../../../awop-runner/src/initial-analysis/runner.ts)
+3. **再接続後の実行再開はClaimより先にReconcilerが判定する。** Claim loopはSession切替時に`reconnect()`結果と有効な新Sessionを要求する。Run Controllerが別Assignee／RunnerへTaskを移さず、古いExecution／Session／GenerationのResultを拒否し、Assigneeの明示Resume前に新Executionを起動しないContractを維持する必要がある。`ExecutionId`はResultとoperation identityに必ず含め、FinalizerへTask Claimとは別の再接続・認可境界を設けない。[task-transport-http.ts:867-909](../../../awop-runner/src/transport/task-transport-http.ts) [runner-task-ingress.ts:817-835](../../../awop-runner/src/execution/runner-task-ingress.ts)
+4. **Finalizer完了はDONEを意味しない。** Finalizer Result、Push、Draft PRだけで統合済みにしてはならない。Remote base branch上の変更一致、Verifier／Evaluator結果、Project設定、Integration Evidence、Map更新をControl Planeが再検査する。[requirements/04-workflow.md §7.6-7.9](../../requirements/04-workflow.md)
+
+## 最小の後続Runner変更・Contract
+
+既存ProtocolのTask claim／result、Finalizer command／result、Session／restore generation、Operation Journal、Worktree Bindingを再利用し、新たなWorkflow状態をRunnerへ複製しない。次のProduction化がTask作成→DONEの実証を阻んでいる最小のRuntime不足。
+
+- `src/runtime/remote-cancel-production-host.ts`: Test-only VM boundary選択と分離されたProduction `TaskExecutionOsBoundary` compositionをInstalled serviceへ加える。Runner Ownerが許可したAI CLIとRepository commandだけをTask Worktree内で開始し、credential／egress／resource／descendant-stop境界が検証できないときは受領を閉じる。
+- `src/security/` または`native/`: Production OS process boundaryの実装・Host bridgeを置く。固定されたHostからの起動、process group停止、Lease loss時のcheckpoint／stop確認を、Task単位・Worktree capability付きで提供する。既存APIの境界を保ち、AI CLIへGit認証・別Repository Pathを渡さない。
+- `tests/integration/` のRunner lifecycle test: `createInstalledDefaultTaskServiceOptions`／`runInstalledRunnerTaskService`とHTTP Claim loopを使い、fake Control Plane contractに対して最初から最後までidentityを検査する。テスト用OS capabilityをProduction成功の証拠として数えず、Production adapterの実Host試験は別Gateにする。
+
+Contract依存は`@awop/protocol/common`のProject／Repository／Task／Execution／Operation identity、restore generationとpayload digest、`@awop/protocol/runner-api`のTask command/result、Finalizer command/result、Integration Confirmation、ならびにCurrent authenticated Sessionである。Verifier／Evaluatorの検証対象・Contract Version・Verified Impact VersionはControl Planeの検証Recordに残す。Runner ResultへWorkflow工程名を独自追加しない。
+
+## 結合検証案
+
+1. 一時Directory内にbare Git remoteとseed repositoryを作り、remote base branch、local checkout、Task Worktreeを用意する。既存の`TaskWorktreeLifecycle`を通し、Worktree外のsentinelは最後まで不変であることを確認する。
+2. fake HTTPS Control PlaneはRunner Owner／Task Assignee、Project／Repository Binding、Claim、Task Contract、Execution、Session、restore generationを固定する。標準のHTTP Task Claim loopから`AI_CLI`または`REPOSITORY_COMMAND`の決定的なfixture workerを起動し、Worktree内の変更、Verifier commandのexit status、Result envelopeとidentity、Control Planeでの結果受領を照合する。実AI Providerは呼ばない。
+3. Verifier合格後にFinalizer Contractを通してCommit、bare remoteへのPush、必要ならDraft PR portを段階実行する。二段pushや外部GitHub接続は使わない。Remote base branch上の変更とIntegration EvidenceをControl Plane fixtureへ提出し、Map更新・他の受入条件が揃ったときだけRun ControllerがDONEになることを確認する。
+4. 否定系では別Assignee／別Runner、旧Execution、旧SessionまたはGeneration、Scope外Worktree、Verifier失敗、Remote base branchの競合、Result送信応答喪失を与える。古いResultを受理せず、Operation JournalとGit観測から状態確定できない操作を自動で再実行せず、再接続前およびAssignee Resume前にWorker／Finalizerを再開しないことを確認する。
+
+候補Commandはawop-runnerの`package.json`定義に沿って、`npm run typecheck`、対象Unit／Integration Test、`git diff --check`。既存Integration Testの参考は`tests/integration/awop-09-22-c3-d0-worker-boundary.test.ts`（Ingress・Worker event・Test VM boundary）、`tests/integration/awop-05-11-c6-vm-task-boundary.test.ts`（隔離Hostの証拠）、`tests/integration/awop-09-19-c11-finalizer-production-session.test.ts`（Finalizer Session／Worktree）である。これら単体ではProduction OS boundaryやTask creation→DONE全経路の証明にならない。
+
+## 要件対応
+
+- `requirements/04-workflow.md` §7.2-7.9: Run Controller、Assignee Runner上のSupervisor、Explore／Implementation、Verifier／Evaluator、Finalizer、再接続とIntegration Evidenceの責務を維持。
+- `requirements/05-local-runner.md` §8.3-8.8: Runner別実行枠、同Runner再接続と新Execution、Owner承認Repository／Worktree、credential分離、Runner本人／Task／Execution／Session認可を維持。
+- `requirements/12-acceptance-scenarios.md` AC-02／AC-08／AC-19: 作成からDONEの受入、別Runnerへの自動移行禁止、Requester／Assignee本人のRunnerでSupervisorを継続することを対象とする。
