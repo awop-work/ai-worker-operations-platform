@@ -178,3 +178,9 @@ A-01からA-25は確定済みとする。Data ModelとSecurity境界は、この
 21.2の項目は、該当機能へ着手する前に決定する。
 
 Runner配布形式は2026-10-02の利用者決定によりZIPからDMGへ変更（AWOP-05-10-R7）。AppとApplicationsへの導線を含むDMGを正式配布とし、公証送信用の内部ZIPと区別する。署名・公証・checksumのGateは維持する。
+
+## 2026-10-09 Phase 1
+
+利用者の確定指示によりMap同期とFinalizer監査保存の拡充を次フェーズへ送る。今回のImplementation DONEは、Verifier・Evaluator、検証した変更とCommit／Remote変更の一致、必要なFinalizer操作、基準Branchへの統合Evidence、未解決Human Gateなしを必須とする。Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持する。存在しない監査Event IDを返さない。DB保存エラーを503に変換する分類修正は今回の対象外。
+
+[Phase 1引渡し](../docs/dev/task-workflow-phase1-delivery-20261009.md)を今回の範囲とし、Map同期を含む最終構成は後続Gateとして残す。

@@ -323,3 +323,9 @@ AWOP-10-08では、サービス・Project上限、予約容量、拒否理由・
 - Project・サービス全体のQueue上限で部分状態を残さず、Heartbeat、Cancel、Lease失効、safe stop、Result／Report受領を高負荷処理より先に受け付ける
 - 高負荷Projectが他Projectを飢餓状態にせず、Project内のFIFO、依存、Conflict、Change Reservationを維持する
 - 添付本体の削除予定、解除、成功、失敗、翌日再試行をAuditへ記録し、Project存続中のArtifact Metadataとlifecycle Auditを自動削除しない
+
+## 2026-10-09 Phase 1
+
+利用者の確定指示によりMap同期とFinalizer監査保存の拡充を次フェーズへ送る。今回のImplementation DONEは、Verifier・Evaluator、検証した変更とCommit／Remote変更の一致、必要なFinalizer操作、基準Branchへの統合Evidence、未解決Human Gateなしを必須とする。Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持する。存在しない監査Event IDを返さない。DB保存エラーを503に変換する分類修正は今回の対象外。
+
+[Phase 1引渡し](../docs/dev/task-workflow-phase1-delivery-20261009.md)を今回の範囲とし、Map同期を含む最終構成は後続Gateとして残す。

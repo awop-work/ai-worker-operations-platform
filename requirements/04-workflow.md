@@ -245,3 +245,9 @@ Integration ConfirmationまたはMap Change Approvalが必要な場合は、解�
 Local RunnerがOfflineの場合はREVIEWに留め、再接続後に統合確認を再実行する。
 
 初期リリースではDONEへの強制変更を用意しない。完了させず終了するTaskはCANCELEDにする。
+
+## 2026-10-09 Phase 1
+
+利用者の確定指示によりMap同期とFinalizer監査保存の拡充を次フェーズへ送る。今回のImplementation DONEは、Verifier・Evaluator、検証した変更とCommit／Remote変更の一致、必要なFinalizer操作、基準Branchへの統合Evidence、未解決Human Gateなしを必須とする。Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持する。存在しない監査Event IDを返さない。DB保存エラーを503に変換する分類修正は今回の対象外。
+
+[Phase 1引渡し](../docs/dev/task-workflow-phase1-delivery-20261009.md)を今回の範囲とし、Map同期を含む最終構成は後続Gateとして残す。
