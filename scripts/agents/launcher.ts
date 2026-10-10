@@ -118,6 +118,9 @@ const jevDecisionHelperScript = fileURLToPath(
 const jevAssessClientScript = fileURLToPath(
   new URL("./jev-assess-client.js", import.meta.url),
 );
+const jevAuditScript = fileURLToPath(
+  new URL("./jev-audit.js", import.meta.url),
+);
 const jevHelperEndpointPath = join(runtime, "jev-assess", "helper.json");
 const defaultSessionName = "awop-agents";
 
@@ -221,6 +224,9 @@ function jevHelperEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
       : {}),
     ...(env.AWOP_JEV_TIMEOUT_MS
       ? { AWOP_JEV_TIMEOUT_MS: env.AWOP_JEV_TIMEOUT_MS }
+      : {}),
+    ...(env.AWOP_JEV_RETRY_COUNT
+      ? { AWOP_JEV_RETRY_COUNT: env.AWOP_JEV_RETRY_COUNT }
       : {}),
   };
 }
@@ -913,8 +919,10 @@ Optional environment:
   AWOP_WORKER_POLL_MS=500
   AWOP_JEV_SHADOW=1
   AWOP_JEV_TIMEOUT_MS=2000
+  AWOP_JEV_RETRY_COUNT=1
   AWOP_JEV_CANARY=1
   AWOP_JEV_CANARY_MIN_CONFIDENCE=0.80
+  AWOP_JEV_EVALUATION=1
   TYPESAFE_API_KEY='<local secret>'
   TYPESAFE_DEFAULT_MODEL='jev-latest'
   TYPESAFE_BASE_URL='https://api.typesafe.ai'
@@ -949,6 +957,20 @@ export function main(argv = process.argv.slice(2)): void {
     }
     if (command === "_jev-assess") {
       runJevAssessment(args);
+      return;
+    }
+    if (command === "_jev-outcome") {
+      runJevAssessment(["--outcome", ...args]);
+      return;
+    }
+    if (command === "_jev-audit") {
+      const result = spawnSync(process.execPath, [jevAuditScript], {
+        cwd: root,
+        env: process.env,
+        stdio: "inherit",
+      });
+      if (result.error) throw result.error;
+      if (result.status !== 0) process.exitCode = result.status ?? 1;
       return;
     }
     if (["help", "--help", "-h"].includes(command ?? "")) {

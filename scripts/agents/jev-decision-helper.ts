@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
+import { postJevChoice, resolveJevRetryCount } from "./jev-http-client.js";
 import {
   chmodSync,
+  existsSync,
+  readFileSync,
   mkdirSync,
   renameSync,
   rmSync,
@@ -13,6 +16,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   isJevAssessmentKind,
+  isJevEvidenceKind,
+  validateJevEvidenceState,
   questionForAssessment,
   type JevAssessmentFailure,
   type JevAssessmentHelperEndpoint,
@@ -129,6 +134,15 @@ function validateRequest(value: unknown): JevAssessmentRequest {
   if (!isRecord(value.state) || value.state.ticket_id !== value.ticket_id) {
     throw new Error("request.state is invalid");
   }
+  if (isJevEvidenceKind(value.assessment)) {
+    validateJevEvidenceState(value.state);
+  } else if (
+    !Array.isArray(value.state.acceptance_criteria) ||
+    !Array.isArray(value.state.write_scope) ||
+    !Array.isArray(value.state.dependencies)
+  ) {
+    throw new Error("Ticket assessment state is invalid");
+  }
   return value as unknown as JevAssessmentRequest;
 }
 
@@ -195,56 +209,29 @@ async function callJev(request: JevAssessmentRequest): Promise<JevAssessmentResu
 
   const question = questionForAssessment(request.assessment);
   const model = requestedModel();
-  const controller = new AbortController();
-  const timeout = timeoutMs();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  const started = Date.now();
-  let response: Response;
-
-  try {
-    response = await fetch(`${baseUrl()}/v1/systemone`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "awop-agent-tooling/jev-assess",
-      },
-      body: JSON.stringify({
-        state: request.state,
-        model,
-        questions: {
-          assessment: question,
-        },
-      }),
-      signal: controller.signal,
-    });
-  } catch {
-    clearTimeout(timer);
+  const outcome = await postJevChoice({
+    url: `${baseUrl()}/v1/systemone`,
+    apiKey,
+    model,
+    state: request.state,
+    questionName: "assessment",
+    question,
+    timeoutMs: timeoutMs(),
+    retries: resolveJevRetryCount(process.env),
+    agent: "awop-agent-tooling/jev-assess",
+  });
+  if (outcome.status === "error") {
     return Object.freeze({
       status: "error",
-      reason: controller.signal.aborted ? "timeout" : "connection-error",
-      latency_ms: Date.now() - started,
+      reason: outcome.reason,
+      latency_ms: outcome.latency_ms,
+      attempts: outcome.attempts,
+      ...(outcome.network_code ? { network_code: outcome.network_code } : {}),
+      ...(outcome.http_status ? { http_status: outcome.http_status } : {}),
     } satisfies JevAssessmentFailure);
   }
-  clearTimeout(timer);
-
-  if (!response.ok) {
-    try {
-      await response.arrayBuffer();
-    } catch {
-      // Raw response bodies are intentionally discarded.
-    }
-    return Object.freeze({
-      status: "error",
-      reason: "http-error",
-      latency_ms: Date.now() - started,
-      http_status: response.status,
-    } satisfies JevAssessmentFailure);
-  }
-
   try {
-    const parsed = parseChoiceResponse(await response.json(), question.criteria);
+    const parsed = parseChoiceResponse(outcome.body, question.criteria);
     return Object.freeze({
       status: "ok",
       requested_model: model,
@@ -253,13 +240,15 @@ async function callJev(request: JevAssessmentRequest): Promise<JevAssessmentResu
       confidence: parsed.confidence,
       probabilities: parsed.probabilities,
       usage: parsed.usage,
-      latency_ms: Date.now() - started,
+      latency_ms: outcome.latency_ms,
+      attempts: outcome.attempts,
     } satisfies JevAssessmentSuccess);
   } catch {
     return Object.freeze({
       status: "error",
       reason: "invalid-response",
-      latency_ms: Date.now() - started,
+      latency_ms: outcome.latency_ms,
+      attempts: outcome.attempts,
     } satisfies JevAssessmentFailure);
   }
 }
@@ -330,6 +319,70 @@ async function handleAssessment(
   sendJson(response, 200, payload);
 }
 
+// Coordinator outcomes are stored separately from Jev predictions: this keeps
+// the assessment immutable and makes agreement/false positives measurable.
+async function handleOutcome(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  if (request.headers["x-awop-jev-token"] !== token) {
+    sendJson(response, 403, { error: "forbidden" });
+    return;
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(await readBody(request)) as unknown;
+  } catch {
+    sendJson(response, 400, { error: "invalid outcome JSON" });
+    return;
+  }
+  if (!isRecord(payload) || typeof payload.artifact !== "string" ||
+      !/^jev-assess\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.json$/u.test(payload.artifact) ||
+      typeof payload.final_choice !== "string" ||
+      !/^[A-Za-z_]{2,40}$/u.test(payload.final_choice)) {
+    sendJson(response, 400, { error: "invalid outcome fields" });
+    return;
+  }
+  const path = resolve(runtimeRoot, payload.artifact);
+  if (!path.startsWith(helperRoot + "/") || !existsSync(path)) {
+    sendJson(response, 404, { error: "assessment artifact unavailable" });
+    return;
+  }
+  try {
+    const artifact: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (!isRecord(artifact) || artifact.version !== 1 ||
+        typeof artifact.assessment !== "string" ||
+        !isJevAssessmentKind(artifact.assessment)) {
+      throw new Error("invalid assessment artifact");
+    }
+    const choices = questionForAssessment(artifact.assessment).criteria;
+    if (!(payload.final_choice in choices)) {
+      sendJson(response, 400, { error: "final choice does not match the assessment" });
+      return;
+    }
+    // A finalized decision may not be silently overwritten; record another
+    // assessment if the underlying evidence or Coordinator decision changed.
+    if (artifact.coordinator_outcome) {
+      sendJson(response, 409, { error: "outcome already recorded" });
+      return;
+    }
+    const result = isRecord(artifact.jev) ? artifact.jev : {};
+    atomicWriteJson(path, {
+      ...artifact,
+      coordinator_outcome: {
+        final_choice: payload.final_choice,
+        decided_at: new Date().toISOString(),
+        agreed_with_jev: result.status === "ok"
+          ? result.choice === payload.final_choice
+          : null,
+      },
+    });
+    sendJson(response, 200, {
+      status: "recorded",
+      artifact: payload.artifact,
+    });
+  } catch {
+    sendJson(response, 500, { error: "could not record outcome" });
+  }
+}
+
 const server = createServer((request, response) => {
   if (request.method === "GET" && request.url === "/health") {
     if (request.headers["x-awop-jev-token"] !== token) {
@@ -337,6 +390,12 @@ const server = createServer((request, response) => {
       return;
     }
     sendJson(response, 200, { status: "ok", pid: process.pid });
+    return;
+  }
+  if (request.method === "POST" && request.url === "/outcome") {
+    void handleOutcome(request, response).catch(() => {
+      if (!response.headersSent) sendJson(response, 500, { error: "outcome failed" });
+    });
     return;
   }
   if (request.method === "POST" && request.url === "/assess") {

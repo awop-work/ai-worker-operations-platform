@@ -10,7 +10,7 @@
   "scripts": {
     "agents:build": "tsc -p tsconfig.agents-bootstrap.json && node dist/repository-agents-bootstrap/scripts/agents/agent-cli.js _build",
     "agents": "npm run agents:build --silent && node dist/repository-agents-current/scripts/agents/agent-cli.js",
-    "check:agents": "npm run agents:build && node --test dist/repository-agents-current/scripts/agents/agent-transport.test.js && node --preserve-symlinks-main dist/repository-agents-current/scripts/agents/check-instruction-links.js",
+    "check:agents": "npm run agents:build && node --test dist/repository-agents-current/scripts/agents/agent-transport.test.js dist/repository-agents-current/scripts/agents/jev-assessment.test.js && node --preserve-symlinks-main dist/repository-agents-current/scripts/agents/check-instruction-links.js",
     "local:build": "tsc -p tsconfig.local-tools.json",
     "local:configure": "npm run local:build --silent && node dist/local-tools/scripts/local/setup-local-environment.js",
     "local:test": "npm run local:build --silent && node --test dist/local-tools/scripts/local/*.test.js",
