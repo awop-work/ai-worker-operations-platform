@@ -915,6 +915,7 @@ Optional environment:
   AWOP_JEV_TIMEOUT_MS=2000
   AWOP_JEV_CANARY=1
   AWOP_JEV_CANARY_MIN_CONFIDENCE=0.80
+  AWOP_JEV_EVALUATION=1
   TYPESAFE_API_KEY='<local secret>'
   TYPESAFE_DEFAULT_MODEL='jev-latest'
   TYPESAFE_BASE_URL='https://api.typesafe.ai'
