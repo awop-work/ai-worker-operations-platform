@@ -21,7 +21,8 @@ import {
   type TicketStatus,
 } from "./ticket.js";
 
-const CLIENT_TIMEOUT_MS = 10_000;
+// Covers the helper's worst-case 3 x 10s TypeSafe attempts and bounded backoff.
+const CLIENT_TIMEOUT_MS = 35_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
