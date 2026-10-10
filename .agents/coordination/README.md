@@ -175,3 +175,7 @@ npm run agents -- _jev-outcome jev-assess/<case-id>/<assessment-artifact>.json <
 結果は `implementation-tasks/runtime/jev-assess/<case-id>/` に保存する。Jevの選択肢・confidence・probabilities・使用Token・latency、Codexの最終判断・一致状況を保持する。判定時のHead/attemptを`snapshot`へ固定すること。JevはGate、Merge可否、Ticket状態を直接変更しない。任意の評価なので未呼び出しはartifactが作られず、集計時に評価されなかった判断を母数から勝手に除外しない。
 
 共有時はhelperの `jev-assess/helper.json` （ローカルIPC認証トークン）を除外し、証拠JSONやartifactに機密情報がないことを確認する。
+
+### Phase 2観測モード
+
+Coordinatorが、根拠が揃った判断分岐を継続評価するためのオプトイン環境変数は `AWOP_JEV_EVALUATION=1`。Agent Session起動元で設定してから `npm run agents -- start` する（既存Sessionの場合は一旦stopし、起動環境を更新する）。毎回の呼び出しはCoordinatorのSkillに従うものでAPIが自動呼び出しを強制するわけではない。評価された判断の最終choiceは `_jev-outcome` で追記し、JevとCoordinatorの差を後で集計する。既存の `AWOP_JEV_SHADOW` とは別の設定であり、Jevの判定だけでWorker routingやMerge判断を変更しない。
