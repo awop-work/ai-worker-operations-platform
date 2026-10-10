@@ -18,6 +18,13 @@ Coordinator専用の補助判断としてJevを使う。WorkerへTicketを割り
 | `scope-clarity` | Goal／AC／Constraint／Write Scopeの明確さ |
 | `validation-level` | 追加Validationの最小レベル |
 | `reasoning-effort` | Codexに必要な最小reasoning effort |
+| `ticket-decomposition` | Ticketの分割・依存境界 |
+| `acceptance-criteria-coverage` | 要件に対するACの不足・曖昧さ |
+| `change-risk` | 変更リスクの区分 |
+| `worker-report-triage` | Worker成果のAccept候補・修正・追加調査 |
+| `retry-reason` | Retry理由の分類 |
+| `review-requirement-violation` | PR指摘の要件・AC・不変条件違反 |
+| `review-fix-necessity` | PR指摘の修正要否・Follow-up判定 |
 
 Architecture設計、要件分解、仕様矛盾の解決、実装方針の組立てなどopen-endedな推論はCoordinator自身が行う。依存状態、Write Scope競合、Gate、権限など既存Toolingで決定的に判定できる事項をJevで上書きしない。
 
@@ -45,3 +52,46 @@ Commandは非LLMのJev decision helperから返答が来るまで同期的に待
 ## Secret境界
 
 Coordinator Codexには `TYPESAFE_API_KEY` を渡さない。Session起動元が非LLM helperへだけSecretを渡し、CoordinatorのCommandはloopback IPC経由でhelperを呼ぶ。API Key、Raw API response、Source code本文、Raw Logはassessment artifactへ保存しない。
+
+## 根拠付き判断と結果の収集
+
+後半7種類のassessmentは正式Ticketだけでは判断できないため、Codexが必要な要件・PR差分・Worker Report・ACを調査し、**出典付きの短い要約**をJSONに記録する。raw source code・diff・コメント・log・認証情報・個人情報を含めない。複数のassessmentで同じ根拠を使えるが、入力の正確さはCoordinatorが担保する。
+
+例（Repository内の `implementation-tasks/runtime/jev-evidence/PR-53-123.json`）：
+
+```json
+{
+  "ticket_id": "AWOP-12-05",
+  "subject_ref": "awop-runner#53 comment-123 / src/foo.ts",
+  "snapshot": "base=<SHA> head=<SHA>",
+  "summary": "コメントの主張と、実際に確認した要件・実装上の相違点の要約",
+  "candidate_decision": "REQUIRED_FIX",
+  "evidence": [
+    { "source": "requirements/foo.md#section", "finding": "現行仕様の要求する挙動" },
+    { "source": "PR#53 head=<SHA> src/foo.ts", "finding": "差分で確認した実際の挙動" }
+  ]
+}
+```
+
+Formal Ticketを持たない単独PRは `ticket_id` に `PR-53` などを指定する。 `subject_ref`にコメントID／attempt、`snapshot`にbase/head SHAやreport版を必ず含め、同じIDの別実装との混同を防ぐ。
+
+```sh
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/PR-53-123.json review-requirement-violation
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/PR-53-123.json review-fix-necessity
+```
+
+用途は次のとおり：
+- Ticket分解・AC・リスクについて判断材料が必要なら `ticket-decomposition`、`acceptance-criteria-coverage`、`change-risk`
+- Worker Reportの回収と実差分・AC確認後は `worker-report-triage`
+- retryが必要な場合は `retry-reason`
+- PRコメントの要件・差分照合後は `review-requirement-violation` と `review-fix-necessity`
+
+**Jevは最終判断を代行しない。** Coordinatorが根拠を確認し、実際に使ったassessmentについて以下で最終choiceを別記録する。
+
+```sh
+npm run agents -- _jev-outcome jev-assess/AWOP-12-05/<artifact>.json REQUIRED_FIX
+```
+
+final-choiceは当該assessmentのcriteriaから選ぶ。Jevと一致する必要はない。artifactにはJevのchoice、confidence、usage、latency、Coordinatorの最終choice、時刻、一致・不一致が別々に保存される。決定を後から変更した場合は、古い結果を上書きせず改めて評価する。
+
+必要がなくJevを呼ばなかった判断についてはartifactが生成されないので、評価率を解釈するときに注意する。Jev結果だけでMerge Blockerを解除したり、Human Gateや既存の決定的検証をスキップしてはいけない。
