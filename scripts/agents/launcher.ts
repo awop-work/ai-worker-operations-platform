@@ -118,6 +118,9 @@ const jevDecisionHelperScript = fileURLToPath(
 const jevAssessClientScript = fileURLToPath(
   new URL("./jev-assess-client.js", import.meta.url),
 );
+const jevAuditScript = fileURLToPath(
+  new URL("./jev-audit.js", import.meta.url),
+);
 const jevHelperEndpointPath = join(runtime, "jev-assess", "helper.json");
 const defaultSessionName = "awop-agents";
 
@@ -958,6 +961,16 @@ export function main(argv = process.argv.slice(2)): void {
     }
     if (command === "_jev-outcome") {
       runJevAssessment(["--outcome", ...args]);
+      return;
+    }
+    if (command === "_jev-audit") {
+      const result = spawnSync(process.execPath, [jevAuditScript], {
+        cwd: root,
+        env: process.env,
+        stdio: "inherit",
+      });
+      if (result.error) throw result.error;
+      if (result.status !== 0) process.exitCode = result.status ?? 1;
       return;
     }
     if (["help", "--help", "-h"].includes(command ?? "")) {
