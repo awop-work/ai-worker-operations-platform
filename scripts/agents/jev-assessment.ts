@@ -1,4 +1,5 @@
 import type { TicketDefinition, TicketStatus } from "./ticket.js";
+import type { JevNetworkCode } from "./jev-http-client.js";
 
 export const JEV_ASSESSMENT_KINDS = Object.freeze([
   "dispatch-readiness",
@@ -116,6 +117,7 @@ export type JevAssessmentSuccess = Readonly<{
     output_tokens: number;
   }>;
   latency_ms: number;
+  attempts?: number;
 }>;
 
 export type JevAssessmentFailure = Readonly<{
@@ -127,6 +129,8 @@ export type JevAssessmentFailure = Readonly<{
     | "invalid-response"
     | "missing-api-key";
   latency_ms: number;
+  attempts?: number;
+  network_code?: JevNetworkCode;
   http_status?: number;
 }>;
 
