@@ -53,6 +53,12 @@ Commandは非LLMのJev decision helperから返答が来るまで同期的に待
 
 Coordinator Codexには `TYPESAFE_API_KEY` を渡さない。Session起動元が非LLM helperへだけSecretを渡し、CoordinatorのCommandはloopback IPC経由でhelperを呼ぶ。API Key、Raw API response、Source code本文、Raw Logはassessment artifactへ保存しない。
 
+## 評価期間の観測モード
+
+Agent Session起動元で `AWOP_JEV_EVALUATION=1` を設定した場合、Coordinatorは対象となる判断のうち**調査済み根拠が十分にあるものを毎回Jevで評価**し、最終判断をartifactへ記録する。比較対象はTicket分割／AC／リスクの判断時、`_collect`後のReport評価、retryの原因判定、およびPRレビューコメントの要件違反・修正要否。重複した同一根拠・同一snapshotの評価は増やさない。利用可能な事例がないとき、根拠に機密情報があるとき、またはJev/helperが利用できないときは、Jevのために作業を停止したりGateを迂回したりしない。
+
+この環境変数はJevの権限を変更せず、観測の範囲を決めるCoordinator用のフラグである。envが無い通常運用では従来通り必要時のみ呼ぶ。Jev予測と最終判断は別に保持し、**未評価例の母数やスキップ理由は後日Runtime Report・PR一覧と照合**する。観測モードでもレビューコメントやWorker Reportを丸ごと送信せず、Codexが検証した出典付きの最小要約のみ送信する。
+
 ## 根拠付き判断と結果の収集
 
 後半7種類のassessmentは正式Ticketだけでは判断できないため、Codexが必要な要件・PR差分・Worker Report・ACを調査し、**出典付きの短い要約**をJSONに記録する。raw source code・diff・コメント・log・認証情報・個人情報を含めない。複数のassessmentで同じ根拠を使えるが、入力の正確さはCoordinatorが担保する。
