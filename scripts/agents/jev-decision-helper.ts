@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
+import { postJevChoice, resolveJevRetryCount } from "./jev-http-client.js";
 import {
   chmodSync,
   existsSync,
@@ -208,56 +209,29 @@ async function callJev(request: JevAssessmentRequest): Promise<JevAssessmentResu
 
   const question = questionForAssessment(request.assessment);
   const model = requestedModel();
-  const controller = new AbortController();
-  const timeout = timeoutMs();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  const started = Date.now();
-  let response: Response;
-
-  try {
-    response = await fetch(`${baseUrl()}/v1/systemone`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "awop-agent-tooling/jev-assess",
-      },
-      body: JSON.stringify({
-        state: request.state,
-        model,
-        questions: {
-          assessment: question,
-        },
-      }),
-      signal: controller.signal,
-    });
-  } catch {
-    clearTimeout(timer);
+  const outcome = await postJevChoice({
+    url: `${baseUrl()}/v1/systemone`,
+    apiKey,
+    model,
+    state: request.state,
+    questionName: "assessment",
+    question,
+    timeoutMs: timeoutMs(),
+    retries: resolveJevRetryCount(process.env),
+    agent: "awop-agent-tooling/jev-assess",
+  });
+  if (outcome.status === "error") {
     return Object.freeze({
       status: "error",
-      reason: controller.signal.aborted ? "timeout" : "connection-error",
-      latency_ms: Date.now() - started,
+      reason: outcome.reason,
+      latency_ms: outcome.latency_ms,
+      attempts: outcome.attempts,
+      ...(outcome.network_code ? { network_code: outcome.network_code } : {}),
+      ...(outcome.http_status ? { http_status: outcome.http_status } : {}),
     } satisfies JevAssessmentFailure);
   }
-  clearTimeout(timer);
-
-  if (!response.ok) {
-    try {
-      await response.arrayBuffer();
-    } catch {
-      // Raw response bodies are intentionally discarded.
-    }
-    return Object.freeze({
-      status: "error",
-      reason: "http-error",
-      latency_ms: Date.now() - started,
-      http_status: response.status,
-    } satisfies JevAssessmentFailure);
-  }
-
   try {
-    const parsed = parseChoiceResponse(await response.json(), question.criteria);
+    const parsed = parseChoiceResponse(outcome.body, question.criteria);
     return Object.freeze({
       status: "ok",
       requested_model: model,
@@ -266,13 +240,15 @@ async function callJev(request: JevAssessmentRequest): Promise<JevAssessmentResu
       confidence: parsed.confidence,
       probabilities: parsed.probabilities,
       usage: parsed.usage,
-      latency_ms: Date.now() - started,
+      latency_ms: outcome.latency_ms,
+      attempts: outcome.attempts,
     } satisfies JevAssessmentSuccess);
   } catch {
     return Object.freeze({
       status: "error",
       reason: "invalid-response",
-      latency_ms: Date.now() - started,
+      latency_ms: outcome.latency_ms,
+      attempts: outcome.attempts,
     } satisfies JevAssessmentFailure);
   }
 }
