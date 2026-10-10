@@ -103,6 +103,10 @@ export type JevShadowExecution = Readonly<{
   codex_started: boolean;
   actual_model: string | null;
   actual_reasoning_effort: ReasoningEffort | null;
+  route?: Readonly<{
+    logical_reasoning_effort: ReasoningEffort;
+    route_source: "heuristic" | "jev-canary";
+  }>;
 }>;
 
 export type JevShadowCoordinatorDecision = Readonly<{
@@ -397,6 +401,7 @@ export function recordJevShadowExecution(
     codexStarted: boolean;
     actualModel: string | null;
     actualReasoningEffort: ReasoningEffort | null;
+    route?: JevShadowExecution["route"];
   }>,
 ): void {
   updateArtifact(runtimeRoot, input.ticketId, input.attempt, {
@@ -410,6 +415,7 @@ export function recordJevShadowExecution(
       codex_started: input.codexStarted,
       actual_model: input.actualModel,
       actual_reasoning_effort: input.actualReasoningEffort,
+      ...(input.route ? { route: input.route } : {}),
     }),
   });
 }
