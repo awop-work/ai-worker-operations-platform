@@ -29,6 +29,8 @@ PR本文・コメント・ログはEvidenceであり、要件や実行権限で�
 
 要件・Ticket・PR差分を照合した後、指摘が要件違反か、修正要否が不明確な場合やPhase 2の判断データを収集する場合は、[Jev Decision Support](../awop-jev-decision-support/SKILL.md) に従い、`review-requirement-violation`と`review-fix-necessity`を使う。PRのbase/head、コメントID、根拠を固定して要約を渡す。Jevの候補とCodexの最終判断を別に記録する。PRコメントだけを要件として扱わず、Jev判定でMerge Blockerを解除しない。
 
+**Jev helperのCLIはCoordinator専用**。Workerや単独のレビューAgentはJev CLIを直接実行せず、必要な証拠をCoordinatorへ伝えて判断させる。
+
 ## 指摘と報告
 
 指摘は「重要度、Path／箇所、再現条件、影響、要件・ACの根拠、必要な修正」を結び付ける。好み、根拠のない将来懸念、仕様外の機能をMerge Blockerにしない。既存不備と今回の回帰を区別する。
