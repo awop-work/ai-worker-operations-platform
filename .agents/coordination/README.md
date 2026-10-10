@@ -157,3 +157,21 @@ npm run agents -- _jev-assess <ticket.md|ticket-id> <assessment>
 Codex向けCoordinator通知は、本文をWezTermのpasteとして送り、その後Kitty Enterを `--no-paste` で別送信する。本文まで連続キー入力として送ると、Codexのpaste burst検出がEnterを貼り付け内の改行として取り込む可能性がある。本文の送信失敗時はEnterを送らず、いずれかの送信失敗をtransport失敗として扱う。非Codex向けの既存CR送信は維持する。
 
 通知の成功判定はWezTerm subprocessの正常終了であり、Codexが依頼を受理・実行したことのACKではない。Report artifactとattemptの実状態を確認して回収する。通知送信の修正も、起動済みHostが呼ぶ旧launcherには自動適用されない。新CLIからの通知には新世代を使うが、全Workerの通知へ適用するには利用者によるSession再起動が必要になる。
+
+### Phase 2の判断結果・Workflow観測
+
+Jev decision helperは既存のTicket判断に加え、`ticket-decomposition`、`acceptance-criteria-coverage`、`change-risk`、`worker-report-triage`、`retry-reason`、`review-requirement-violation`、`review-fix-necessity` を提供する。
+
+これら7種類はCodexがPR/Ticket/Reportの根拠を調査し、出典付きの短いJSON（`ticket_id`、`subject_ref`、`snapshot`、`summary`、`candidate_decision`、`evidence[]`）を作成して呼び出す。具体的な入力と使用タイミングは [Jev Decision Support](../skills/awop-jev-decision-support/SKILL.md) を参照。
+
+```sh
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json worker-report-triage
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json retry-reason
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json review-requirement-violation
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json review-fix-necessity
+npm run agents -- _jev-outcome jev-assess/<case-id>/<assessment-artifact>.json <final-choice>
+```
+
+結果は `implementation-tasks/runtime/jev-assess/<case-id>/` に保存する。Jevの選択肢・confidence・probabilities・使用Token・latency、Codexの最終判断・一致状況を保持する。判定時のHead/attemptを`snapshot`へ固定すること。JevはGate、Merge可否、Ticket状態を直接変更しない。任意の評価なので未呼び出しはartifactが作られず、集計時に評価されなかった判断を母数から勝手に除外しない。
+
+共有時はhelperの `jev-assess/helper.json` （ローカルIPC認証トークン）を除外し、証拠JSONやartifactに機密情報がないことを確認する。
