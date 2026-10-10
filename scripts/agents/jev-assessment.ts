@@ -78,7 +78,7 @@ export function validateJevEvidenceState(value: unknown): JevEvidenceState {
         short(item.source, 300) && short(item.finding, 1000))) {
     throw new Error("invalid Jev evidence state; use concise, sourced findings, not raw code/logs");
   }
-  return value as JevEvidenceState;
+  return value as unknown as JevEvidenceState;
 }
 
 export type JevAssessmentQuestion = Readonly<{
