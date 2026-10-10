@@ -39,6 +39,10 @@ Workerの通知後はReport artifactと実行先の差分を調べて `_collect`
 
 局所検証と統合時の回帰確認は[Validation Ownership](../skills/awop-ticket-delivery/references/validation-ownership.md)を正本とする。Workerの成功報告やPRのMergeだけでTicketを完了にしない。
 
+## Phase 2 Jev判断の計測
+
+正式Ticketの分割・AC・Risk、Worker Report triage、retry理由、PRレビューの要件違反・修正要否は [Jev Decision Support](../skills/awop-jev-decision-support/SKILL.md) を必要に応じて使う。Worker Reportは`_collect`後に実差分・ACを確認し、Jevで判定するときは根拠の出典とattemptを固定する。Jevの予測とCoordinator自身の最終判断を別に記録し、後で効果を分析できるようにする。Jevの判定を`_accept`、`_block`、Merge承認、Human Gateの代わりにはしない。
+
 ## 復旧
 
 `status` の `UNAVAILABLE` はTransportを検査できない状態であり、Session停止の証拠にしない。表示だけを新しいTicketのDispatch拒否理由にせず、依存、Gate、Write Scope、Worker割当が成立している場合は`_dispatch`を試行する。Transportが実行を受け付けなかった結果だけをretry可能なHost／attempt結果として扱い、Ticketを業務Blockerへ変更せず、RuntimeとSession metadataを保持して接続回復後に実状態を再確認する。Hostの稼働表示だけでCodexが実行中と断定しない。
