@@ -951,6 +951,10 @@ export function main(argv = process.argv.slice(2)): void {
       runJevAssessment(args);
       return;
     }
+    if (command === "_jev-outcome") {
+      runJevAssessment(["--outcome", ...args]);
+      return;
+    }
     if (["help", "--help", "-h"].includes(command ?? "")) {
       printUsage();
       return;
