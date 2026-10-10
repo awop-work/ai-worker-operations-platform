@@ -52,7 +52,7 @@ export function classifyJevNetworkError(error: unknown): JevNetworkCode {
       if (code === "ECONNRESET") return "connection-reset";
       if (code === "UND_ERR_SOCKET" || code === "EPIPE") return "connection-closed";
       if (code === "ETIMEDOUT" || code === "UND_ERR_CONNECT_TIMEOUT") return "connect-timeout";
-      if (/^(ERR_TLS_|CERT_|DEPTH_ZERO_SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|SELF_SIGNED_CERT_IN_CHAIN)/u.test(code)) {
+      if (/^(ERR_TLS_|ERR_SSL_|CERT_|DEPTH_ZERO_SELF_SIGNED_CERT|UNABLE_TO_|SELF_SIGNED_CERT_IN_CHAIN)/u.test(code)) {
         return "tls-error";
       }
     }
