@@ -8,6 +8,8 @@ import { COORDINATOR_ID } from "./coordination-lib.js";
 import {
   buildJevAssessmentState,
   isJevAssessmentKind,
+  isJevEvidenceKind,
+  validateJevEvidenceState,
   JEV_ASSESSMENT_KINDS,
   type JevAssessmentHelperEndpoint,
   type JevAssessmentRequest,
@@ -152,8 +154,49 @@ async function requestAssessment(
 
 function printUsage(): void {
   console.log(
-    `usage: _jev-assess <ticket.md|ticket-id> <${JEV_ASSESSMENT_KINDS.join("|")}>`,
+    `usage: _jev-assess <ticket.md|ticket-id|evidence.json> <${JEV_ASSESSMENT_KINDS.join("|")}>; _jev-outcome <artifact> <final-choice>`,
   );
+}
+
+async function recordCoordinatorOutcome(
+  endpoint: JevAssessmentHelperEndpoint,
+  artifact: string,
+  finalChoice: string,
+): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
+  try {
+    const response = await fetch(`http://${endpoint.host}:${endpoint.port}/outcome`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-AWOP-Jev-Token": endpoint.token,
+      },
+      body: JSON.stringify({ artifact, final_choice: finalChoice }),
+      signal: controller.signal,
+    });
+    const result: unknown = await response.json();
+    if (!response.ok) {
+      throw new Error(
+        isRecord(result) && typeof result.error === "string"
+          ? result.error
+          : `outcome HTTP ${response.status}`,
+      );
+    }
+    console.log(`jev-outcome: recorded artifact=${artifact} final_choice=${finalChoice}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function loadEvidenceFile(path: string): ReturnType<typeof validateJevEvidenceState> {
+  const absolute = resolve(root, path);
+  // Context must be deliberately prepared in this specification repository,
+  // rather than reading arbitrary files from the host filesystem.
+  if (!absolute.startsWith(root + "/") || !absolute.endsWith(".json")) {
+    throw new Error("evidence JSON must be within the specification repository");
+  }
+  return validateJevEvidenceState(JSON.parse(readFileSync(absolute, "utf8")) as unknown);
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
@@ -162,8 +205,24 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       throw new Error("_jev-assess is Coordinator-only");
     }
 
+    if (argv[0] === "--outcome") {
+      const [artifact, finalChoice] = argv.slice(1);
+      if (!artifact || !finalChoice || argv.length !== 3) {
+        printUsage();
+        process.exitCode = 1;
+        return;
+      }
+      const endpoint = readEndpoint(resolveRuntimeRoot());
+      if (!endpoint) {
+        console.log("jev-outcome: status=unavailable reason=helper-not-running");
+        return;
+      }
+      await recordCoordinatorOutcome(endpoint, artifact, finalChoice);
+      return;
+    }
+
     const [ticketReference, assessment] = argv;
-    if (!ticketReference || !isJevAssessmentKind(assessment)) {
+    if (!ticketReference || !isJevAssessmentKind(assessment) || argv.length !== 2) {
       printUsage();
       process.exitCode = 1;
       return;
@@ -178,15 +237,20 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       return;
     }
 
-    const ticket = loadTicket(resolveTicketReference(ticketReference), root);
-    const state = buildJevAssessmentState(
-      ticket,
-      dependencyStatuses(ticket.dependencies),
-    );
+    const state = isJevEvidenceKind(assessment)
+      ? loadEvidenceFile(ticketReference)
+      : (() => {
+          if (ticketReference.endsWith(".json")) {
+            throw new Error("Ticket assessment requires a formal Ticket, not evidence JSON");
+          }
+          const ticket = loadTicket(resolveTicketReference(ticketReference), root);
+          return buildJevAssessmentState(ticket, dependencyStatuses(ticket.dependencies));
+        })();
+    const ticketId = state.ticket_id;
     const request: JevAssessmentRequest = Object.freeze({
       version: 1,
       request_id: randomUUID(),
-      ticket_id: ticket.id,
+      ticket_id: ticketId,
       assessment,
       state,
     });
@@ -200,18 +264,18 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
           ? "helper-timeout"
           : "helper-unavailable";
       console.log(
-        `jev-assess: ticket=${ticket.id} assessment=${assessment} status=unavailable reason=${reason}; Coordinator should continue with its own judgment`,
+        `jev-assess: ticket=${ticketId} assessment=${assessment} status=unavailable reason=${reason}; Coordinator should continue with its own judgment`,
       );
       return;
     }
 
     if (response.result.status === "ok") {
       console.log(
-        `jev-assess: ticket=${ticket.id} assessment=${assessment} status=ok choice=${response.result.choice} confidence=${response.result.confidence.toFixed(3)} latency=${response.result.latency_ms}ms model=${response.result.model}`,
+        `jev-assess: ticket=${ticketId} assessment=${assessment} status=ok choice=${response.result.choice} confidence=${response.result.confidence.toFixed(3)} latency=${response.result.latency_ms}ms model=${response.result.model}`,
       );
     } else {
       console.log(
-        `jev-assess: ticket=${ticket.id} assessment=${assessment} status=unavailable reason=${response.result.reason} latency=${response.result.latency_ms}ms; Coordinator should continue with its own judgment`,
+        `jev-assess: ticket=${ticketId} assessment=${assessment} status=unavailable reason=${response.result.reason} latency=${response.result.latency_ms}ms; Coordinator should continue with its own judgment`,
       );
     }
     console.log(`artifact=${response.artifact}`);
