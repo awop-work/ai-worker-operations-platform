@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,6 +52,33 @@ function resolveRuntimeRoot(configured = process.env.AWOP_RUNTIME_ROOT): string 
   const value = String(configured ?? "").trim();
   if (!value) return join(root, "implementation-tasks/runtime");
   return isAbsolute(value) ? resolve(value) : resolve(root, value);
+}
+
+// Invocation records distinguish "never called", "helper unavailable", and
+// "Jev called but unavailable". Do not include raw evidence or API credentials.
+type JevInvocationRecord = Readonly<{
+  request_id: string;
+  assessment: string;
+  started_at: string;
+  finished_at: string;
+  ticket_id?: string;
+  status: "helper-unavailable" | "client-error" | "jev-error" | "ok";
+  reason?: string;
+  result_artifact?: string;
+  jev_attempts?: number;
+}>;
+
+function recordInvocation(runtimeRoot: string, record: JevInvocationRecord): void {
+  try {
+    const directory = join(runtimeRoot, "jev-assess", "invocations");
+    mkdirSync(directory, { recursive: true });
+    const path = join(directory, `${record.request_id}.json`);
+    const temporary = `${path}.${process.pid}.tmp`;
+    writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+    renameSync(temporary, path);
+  } catch {
+    console.warn("jev-assess: invocation telemetry could not be written");
+  }
 }
 
 function endpointPath(runtimeRoot: string): string {
@@ -229,27 +256,59 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     }
 
     const runtimeRoot = resolveRuntimeRoot();
+    const requestId = randomUUID();
+    const startedAt = new Date().toISOString();
+    const finish = (
+      status: JevInvocationRecord["status"],
+      reason?: string,
+      ticketId?: string,
+      response?: JevAssessmentResponse,
+    ): void => {
+      recordInvocation(runtimeRoot, {
+        request_id: requestId,
+        assessment,
+        started_at: startedAt,
+        finished_at: new Date().toISOString(),
+        ...(ticketId ? { ticket_id: ticketId } : {}),
+        status,
+        ...(reason ? { reason } : {}),
+        ...(response ? {
+          result_artifact: response.artifact,
+          jev_attempts: response.result.attempts ?? 1,
+        } : {}),
+      });
+    };
+
     const endpoint = readEndpoint(runtimeRoot);
     if (!endpoint) {
+      finish("helper-unavailable", "helper-not-running");
       console.log(
         "jev-assess: status=unavailable reason=helper-not-running; Coordinator should continue with its own judgment",
       );
       return;
     }
 
-    const state = isJevEvidenceKind(assessment)
-      ? loadEvidenceFile(ticketReference)
-      : (() => {
-          if (ticketReference.endsWith(".json")) {
-            throw new Error("Ticket assessment requires a formal Ticket, not evidence JSON");
-          }
-          const ticket = loadTicket(resolveTicketReference(ticketReference), root);
-          return buildJevAssessmentState(ticket, dependencyStatuses(ticket.dependencies));
-        })();
-    const ticketId = state.ticket_id;
+    let ticketId: string;
+    let state: JevAssessmentRequest["state"];
+    try {
+      state = isJevEvidenceKind(assessment)
+        ? loadEvidenceFile(ticketReference)
+        : (() => {
+            if (ticketReference.endsWith(".json")) {
+              throw new Error("Ticket assessment requires a formal Ticket, not evidence JSON");
+            }
+            const ticket = loadTicket(resolveTicketReference(ticketReference), root);
+            return buildJevAssessmentState(ticket, dependencyStatuses(ticket.dependencies));
+          })();
+      ticketId = state.ticket_id;
+    } catch (error: unknown) {
+      finish("client-error", "invalid-input");
+      throw error;
+    }
+
     const request: JevAssessmentRequest = Object.freeze({
       version: 1,
-      request_id: randomUUID(),
+      request_id: requestId,
       ticket_id: ticketId,
       assessment,
       state,
@@ -263,6 +322,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         error instanceof Error && error.name === "AbortError"
           ? "helper-timeout"
           : "helper-unavailable";
+      finish("helper-unavailable", reason, ticketId);
       console.log(
         `jev-assess: ticket=${ticketId} assessment=${assessment} status=unavailable reason=${reason}; Coordinator should continue with its own judgment`,
       );
@@ -270,12 +330,14 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     }
 
     if (response.result.status === "ok") {
+      finish("ok", undefined, ticketId, response);
       console.log(
-        `jev-assess: ticket=${ticketId} assessment=${assessment} status=ok choice=${response.result.choice} confidence=${response.result.confidence.toFixed(3)} latency=${response.result.latency_ms}ms model=${response.result.model}`,
+        `jev-assess: ticket=${ticketId} assessment=${assessment} status=ok choice=${response.result.choice} confidence=${response.result.confidence.toFixed(3)} latency=${response.result.latency_ms}ms model=${response.result.model} attempts=${response.result.attempts ?? 1}`,
       );
     } else {
+      finish("jev-error", response.result.reason, ticketId, response);
       console.log(
-        `jev-assess: ticket=${ticketId} assessment=${assessment} status=unavailable reason=${response.result.reason} latency=${response.result.latency_ms}ms; Coordinator should continue with its own judgment`,
+        `jev-assess: ticket=${ticketId} assessment=${assessment} status=unavailable reason=${response.result.reason}${response.result.network_code ? ` network=${response.result.network_code}` : ""} attempts=${response.result.attempts ?? 1} latency=${response.result.latency_ms}ms; Coordinator should continue with its own judgment`,
       );
     }
     console.log(`artifact=${response.artifact}`);
