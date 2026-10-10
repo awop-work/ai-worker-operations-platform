@@ -222,6 +222,9 @@ function jevHelperEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     ...(env.AWOP_JEV_TIMEOUT_MS
       ? { AWOP_JEV_TIMEOUT_MS: env.AWOP_JEV_TIMEOUT_MS }
       : {}),
+    ...(env.AWOP_JEV_RETRY_COUNT
+      ? { AWOP_JEV_RETRY_COUNT: env.AWOP_JEV_RETRY_COUNT }
+      : {}),
   };
 }
 
@@ -913,6 +916,7 @@ Optional environment:
   AWOP_WORKER_POLL_MS=500
   AWOP_JEV_SHADOW=1
   AWOP_JEV_TIMEOUT_MS=2000
+  AWOP_JEV_RETRY_COUNT=1
   AWOP_JEV_CANARY=1
   AWOP_JEV_CANARY_MIN_CONFIDENCE=0.80
   AWOP_JEV_EVALUATION=1
