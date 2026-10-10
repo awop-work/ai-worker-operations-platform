@@ -106,6 +106,7 @@ npm run agents -- start
 任意設定は次のとおり。
 
 - `AWOP_JEV_TIMEOUT_MS`: 1 requestのtimeout。既定`2000`ms、100〜10000msへclampする。
+- `AWOP_JEV_RETRY_COUNT`: TypeSafe requestの一時的な接続エラー、および429/502/503/504に対する追加retry回数。既定`1`、`0`〜`2`。追加retryは最大2回まで。認証エラー、DNSの恒久的失敗、TLS検証失敗、不正JSONではretryしない。
 - `AWOP_JEV_CANARY`: `1`でreasoning effort canaryを有効化する。既定は無効。
 - `AWOP_JEV_CANARY_MIN_CONFIDENCE`: canary適用に必要なJev confidence。既定`0.80`、0.50〜1.00へclampする。
 - `TYPESAFE_DEFAULT_MODEL`: Jev model。未指定時は`jev-latest`。
@@ -140,6 +141,23 @@ npm run agents -- _jev-assess <ticket.md|ticket-id> <assessment>
 
 結果は `implementation-tasks/runtime/jev-assess/<ticket-id>/` に保存する。ArtifactにはJevへ送った正規化済みTicket State、固定Choice question、choice／confidence／probabilities、usage、latencyを含め、API KeyとRaw API responseは含めない。helperやTypeSafeが利用できない場合は `status=unavailable` を返し、Coordinatorは自身の判断で続行する。
 
+
+### Jev接続と収集状況の診断
+
+新しいJev requestには成功／失敗を問わず`attempts`を残す。失敗時には`network_code`（DNS一時失敗／名前解決失敗／接続拒否／切断／接続timeout／TLS等の分類）を保存し、raw error messageや接続URLは保存しない。一時失敗は短いbackoffで再試行する。旧artifactの`connection-error`は原因を遡って細分化できない。
+
+Coordinatorの `_jev-assess` 呼び出しはhelper停止・接続失敗も含め、`implementation-tasks/runtime/jev-assess/invocations/<request-id>.json`に記録する。ここに記録がない場合は「今回のCLIが呼ばれていない可能性」と「過去に記録を収集していなかった可能性」を区別して検討する。
+
+欠損の診断は次のコマンドで実行する。
+
+```sh
+npm run agents -- _jev-audit
+```
+
+このコマンドはread-onlyの集計JSONを標準出力に表示する。Worker側はJev状態、HTTP診断、canary、実モデルとeffortを、Coordinator側はJev呼び出し回数・評価の有無・最終判断の有無を集計する。最終判断なしは`pending-review`、`active-attempt`、`closed-without-decision-record`、`prior-attempt-unknown`、`history-unavailable`に分けて数える。後ろ3分類について、保存済みRuntime stateだけでは過去に受入済みかを確定できない場合があるため、単純に全件を記録バグと扱わない。
+
+`jev-shadow`の`execution.route.logical_reasoning_effort`はAWOP内の選択（`max`など）、`actual_model`と`actual_reasoning_effort`は実際にCodexが使った設定である。`max → gpt-6.1-sol/medium`は意図されたポリシー変換であり、Jevとの不一致として扱わない。
+
 ## Runtimeと復旧
 
 既定の `implementation-tasks/runtime/` はGit対象外の一時情報であり、進捗の正本ではない。`state.json` は割当・attempt、`session.json` はpane、`worker-host/` は回収前artifact、`reports/` は回収済みReportを持つ。
@@ -157,3 +175,25 @@ npm run agents -- _jev-assess <ticket.md|ticket-id> <assessment>
 Codex向けCoordinator通知は、本文をWezTermのpasteとして送り、その後Kitty Enterを `--no-paste` で別送信する。本文まで連続キー入力として送ると、Codexのpaste burst検出がEnterを貼り付け内の改行として取り込む可能性がある。本文の送信失敗時はEnterを送らず、いずれかの送信失敗をtransport失敗として扱う。非Codex向けの既存CR送信は維持する。
 
 通知の成功判定はWezTerm subprocessの正常終了であり、Codexが依頼を受理・実行したことのACKではない。Report artifactとattemptの実状態を確認して回収する。通知送信の修正も、起動済みHostが呼ぶ旧launcherには自動適用されない。新CLIからの通知には新世代を使うが、全Workerの通知へ適用するには利用者によるSession再起動が必要になる。
+
+### Phase 2の判断結果・Workflow観測
+
+Jev decision helperは既存のTicket判断に加え、`ticket-decomposition`、`acceptance-criteria-coverage`、`change-risk`、`worker-report-triage`、`retry-reason`、`review-requirement-violation`、`review-fix-necessity` を提供する。
+
+これら7種類はCodexがPR/Ticket/Reportの根拠を調査し、出典付きの短いJSON（`ticket_id`、`subject_ref`、`snapshot`、`summary`、`candidate_decision`、`evidence[]`）を作成して呼び出す。具体的な入力と使用タイミングは [Jev Decision Support](../skills/awop-jev-decision-support/SKILL.md) を参照。
+
+```sh
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json worker-report-triage
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json retry-reason
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json review-requirement-violation
+npm run agents -- _jev-assess implementation-tasks/runtime/jev-evidence/CASE.json review-fix-necessity
+npm run agents -- _jev-outcome jev-assess/<case-id>/<assessment-artifact>.json <final-choice>
+```
+
+結果は `implementation-tasks/runtime/jev-assess/<case-id>/` に保存する。Jevの選択肢・confidence・probabilities・使用Token・latency、Codexの最終判断・一致状況を保持する。判定時のHead/attemptを`snapshot`へ固定すること。JevはGate、Merge可否、Ticket状態を直接変更しない。任意の評価なので未呼び出しはartifactが作られず、集計時に評価されなかった判断を母数から勝手に除外しない。
+
+共有時はhelperの `jev-assess/helper.json` （ローカルIPC認証トークン）を除外し、証拠JSONやartifactに機密情報がないことを確認する。
+
+### Phase 2観測モード
+
+Coordinatorが、根拠が揃った判断分岐を継続評価するためのオプトイン環境変数は `AWOP_JEV_EVALUATION=1`。Agent Session起動元で設定してから `npm run agents -- start` する（既存Sessionの場合は一旦stopし、起動環境を更新する）。毎回の呼び出しはCoordinatorのSkillに従うものでAPIが自動呼び出しを強制するわけではない。評価された判断の最終choiceは `_jev-outcome` で追記し、JevとCoordinatorの差を後で集計する。既存の `AWOP_JEV_SHADOW` とは別の設定であり、Jevの判定だけでWorker routingやMerge判断を変更しない。

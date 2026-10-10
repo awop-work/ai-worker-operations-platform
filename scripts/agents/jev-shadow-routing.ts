@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { postJevChoice, resolveJevRetryCount, type JevFetch, type JevNetworkCode } from "./jev-http-client.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -71,6 +72,7 @@ type JevSuccess = Readonly<{
   probabilities: Readonly<Record<ReasoningEffort, number>>;
   usage: JevUsage;
   latency_ms: number;
+  attempts?: number;
 }>;
 
 type JevSkipped = Readonly<{
@@ -86,6 +88,8 @@ type JevFailure = Readonly<{
     | "http-error"
     | "invalid-response";
   latency_ms: number;
+  attempts?: number;
+  network_code?: JevNetworkCode;
   http_status?: number;
 }>;
 
@@ -99,6 +103,10 @@ export type JevShadowExecution = Readonly<{
   codex_started: boolean;
   actual_model: string | null;
   actual_reasoning_effort: ReasoningEffort | null;
+  route?: Readonly<{
+    logical_reasoning_effort: ReasoningEffort;
+    route_source: "heuristic" | "jev-canary";
+  }>;
 }>;
 
 export type JevShadowCoordinatorDecision = Readonly<{
@@ -146,10 +154,7 @@ type JevShadowInput = Readonly<{
   heuristic: JevShadowHeuristic;
 }>;
 
-type FetchLike = (
-  input: string | URL,
-  init?: RequestInit,
-) => Promise<Response>;
+type FetchLike = JevFetch;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -396,6 +401,7 @@ export function recordJevShadowExecution(
     codexStarted: boolean;
     actualModel: string | null;
     actualReasoningEffort: ReasoningEffort | null;
+    route?: JevShadowExecution["route"];
   }>,
 ): void {
   updateArtifact(runtimeRoot, input.ticketId, input.attempt, {
@@ -409,6 +415,7 @@ export function recordJevShadowExecution(
       codex_started: input.codexStarted,
       actual_model: input.actualModel,
       actual_reasoning_effort: input.actualReasoningEffort,
+      ...(input.route ? { route: input.route } : {}),
     }),
   });
 }
@@ -457,7 +464,7 @@ function logArtifact(artifact: JevShadowArtifact): void {
     return;
   }
   console.warn(
-    `jev-shadow: ${artifact.ticket_id} unavailable reason=${artifact.jev.reason}${artifact.jev.http_status ? ` status=${artifact.jev.http_status}` : ""} latency=${artifact.jev.latency_ms}ms; heuristic routing remains authoritative`,
+    `jev-shadow: ${artifact.ticket_id} unavailable reason=${artifact.jev.reason}${artifact.jev.network_code ? ` network=${artifact.jev.network_code}` : ""}${artifact.jev.http_status ? ` status=${artifact.jev.http_status}` : ""} attempts=${artifact.jev.attempts ?? 1} latency=${artifact.jev.latency_ms}ms; heuristic routing remains authoritative`,
   );
 }
 
@@ -503,62 +510,33 @@ export async function runJevReasoningShadow(
   }
 
   const model = requestedModel(env);
-  const controller = new AbortController();
-  const timeout = timeoutMs(env);
-  const timer = setTimeout(() => controller.abort(), timeout);
-  const started = Date.now();
-  let response: Response;
-  try {
-    response = await fetchImpl(`${baseUrl(env)}/v1/systemone`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": "awop-agent-tooling/jev-shadow",
-      },
-      body: JSON.stringify({
-        state,
-        model,
-        questions: {
-          reasoning_effort: {
-            type: "choice",
-            instructions:
-              "Select the minimum Codex reasoning effort sufficient to complete this software-development task safely and correctly. Judge semantic complexity and risk, not keyword presence. Prefer the lowest effort that is still adequate.",
-            criteria: REASONING_EFFORT_CRITERIA,
-          },
-        },
-      }),
-      signal: controller.signal,
-    });
-  } catch (error: unknown) {
-    clearTimeout(timer);
-    const artifact: JevShadowArtifact = Object.freeze({
-      ...base,
-      jev: Object.freeze({
-        status: "error",
-        reason: controller.signal.aborted ? "timeout" : "connection-error",
-        latency_ms: Date.now() - started,
-      }),
-    });
-    persistArtifact(runtimeRoot, artifact);
-    return artifact;
-  }
-  clearTimeout(timer);
+  const outcome = await postJevChoice({
+    url: `${baseUrl(env)}/v1/systemone`,
+    apiKey,
+    model,
+    state,
+    questionName: "reasoning_effort",
+    question: {
+      type: "choice",
+      instructions:
+        "Select the minimum Codex reasoning effort sufficient to complete this software-development task safely and correctly. Judge semantic complexity and risk, not keyword presence. Prefer the lowest effort that is still adequate.",
+      criteria: REASONING_EFFORT_CRITERIA,
+    },
+    timeoutMs: timeoutMs(env),
+    retries: resolveJevRetryCount(env),
+    agent: "awop-agent-tooling/jev-shadow",
+  }, fetchImpl);
 
-  if (!response.ok) {
-    try {
-      await response.arrayBuffer();
-    } catch {
-      // The response body is intentionally discarded; only the status is retained.
-    }
+  if (outcome.status === "error") {
     const artifact: JevShadowArtifact = Object.freeze({
       ...base,
       jev: Object.freeze({
         status: "error",
-        reason: "http-error",
-        latency_ms: Date.now() - started,
-        http_status: response.status,
+        reason: outcome.reason,
+        latency_ms: outcome.latency_ms,
+        attempts: outcome.attempts,
+        ...(outcome.network_code ? { network_code: outcome.network_code } : {}),
+        ...(outcome.http_status ? { http_status: outcome.http_status } : {}),
       }),
     });
     persistArtifact(runtimeRoot, artifact);
@@ -566,7 +544,7 @@ export async function runJevReasoningShadow(
   }
 
   try {
-    const parsed = parseResponse(await response.json());
+    const parsed = parseResponse(outcome.body);
     const artifact: JevShadowArtifact = Object.freeze({
       ...base,
       jev: Object.freeze({
@@ -577,7 +555,8 @@ export async function runJevReasoningShadow(
         confidence: parsed.answer.confidence,
         probabilities: parsed.answer.probabilities,
         usage: parsed.usage,
-        latency_ms: Date.now() - started,
+        latency_ms: outcome.latency_ms,
+        attempts: outcome.attempts,
       }),
     });
     persistArtifact(runtimeRoot, artifact);
@@ -588,7 +567,8 @@ export async function runJevReasoningShadow(
       jev: Object.freeze({
         status: "error",
         reason: "invalid-response",
-        latency_ms: Date.now() - started,
+        latency_ms: outcome.latency_ms,
+        attempts: outcome.attempts,
       }),
     });
     persistArtifact(runtimeRoot, artifact);

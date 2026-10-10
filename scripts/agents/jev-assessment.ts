@@ -1,4 +1,5 @@
 import type { TicketDefinition, TicketStatus } from "./ticket.js";
+import type { JevNetworkCode } from "./jev-http-client.js";
 
 export const JEV_ASSESSMENT_KINDS = Object.freeze([
   "dispatch-readiness",
@@ -6,6 +7,13 @@ export const JEV_ASSESSMENT_KINDS = Object.freeze([
   "scope-clarity",
   "validation-level",
   "reasoning-effort",
+  "ticket-decomposition",
+  "acceptance-criteria-coverage",
+  "change-risk",
+  "worker-report-triage",
+  "retry-reason",
+  "review-requirement-violation",
+  "review-fix-necessity",
 ] as const);
 
 export type JevAssessmentKind = (typeof JEV_ASSESSMENT_KINDS)[number];
@@ -22,6 +30,57 @@ export type JevAssessmentState = Readonly<{
   constraints: readonly string[];
   write_scope: readonly string[];
 }>;
+
+export const JEV_EVIDENCE_KINDS = Object.freeze([
+  "ticket-decomposition",
+  "acceptance-criteria-coverage",
+  "change-risk",
+  "worker-report-triage",
+  "retry-reason",
+  "review-requirement-violation",
+  "review-fix-necessity",
+] as const);
+
+export type JevEvidenceKind = (typeof JEV_EVIDENCE_KINDS)[number];
+
+export type JevEvidenceState = Readonly<{
+  ticket_id: string;
+  subject_ref: string;
+  snapshot: string;
+  summary: string;
+  candidate_decision: string;
+  evidence: readonly Readonly<{
+    source: string;
+    finding: string;
+  }>[];
+}>;
+
+// The caller provides only selected findings and provenance, never raw PR
+// comments, diffs, logs, source code, environment values, or credentials.
+export function isJevEvidenceKind(value: unknown): value is JevEvidenceKind {
+  return typeof value === "string" && (JEV_EVIDENCE_KINDS as readonly string[]).includes(value);
+}
+
+export function validateJevEvidenceState(value: unknown): JevEvidenceState {
+  const record = (x: unknown): x is Record<string, unknown> =>
+    x !== null && typeof x === "object" && !Array.isArray(x);
+  const short = (x: unknown, max: number): x is string =>
+    typeof x === "string" && x.trim().length > 0 && x.length <= max;
+  if (!record(value) || Object.keys(value).some((key) =>
+    !["ticket_id", "subject_ref", "snapshot", "summary", "candidate_decision", "evidence"].includes(key))) {
+    throw new Error("invalid Jev evidence state fields");
+  }
+  if (!short(value.ticket_id, 100) || !/^[A-Za-z0-9_-]+$/u.test(value.ticket_id) ||
+      !short(value.subject_ref, 300) || !short(value.snapshot, 160) ||
+      !short(value.summary, 2000) || !short(value.candidate_decision, 100) ||
+      !Array.isArray(value.evidence) || value.evidence.length < 1 || value.evidence.length > 16 ||
+      !value.evidence.every((item: unknown) =>
+        record(item) && Object.keys(item).length === 2 &&
+        short(item.source, 300) && short(item.finding, 1000))) {
+    throw new Error("invalid Jev evidence state; use concise, sourced findings, not raw code/logs");
+  }
+  return value as unknown as JevEvidenceState;
+}
 
 export type JevAssessmentQuestion = Readonly<{
   type: "choice";
@@ -43,7 +102,7 @@ export type JevAssessmentRequest = Readonly<{
   request_id: string;
   ticket_id: string;
   assessment: JevAssessmentKind;
-  state: JevAssessmentState;
+  state: JevAssessmentState | JevEvidenceState;
 }>;
 
 export type JevAssessmentSuccess = Readonly<{
@@ -58,6 +117,7 @@ export type JevAssessmentSuccess = Readonly<{
     output_tokens: number;
   }>;
   latency_ms: number;
+  attempts?: number;
 }>;
 
 export type JevAssessmentFailure = Readonly<{
@@ -69,6 +129,8 @@ export type JevAssessmentFailure = Readonly<{
     | "invalid-response"
     | "missing-api-key";
   latency_ms: number;
+  attempts?: number;
+  network_code?: JevNetworkCode;
   http_status?: number;
 }>;
 
@@ -182,6 +244,87 @@ export function questionForAssessment(kind: JevAssessmentKind): JevAssessmentQue
             "User-visible or cross-system behavior requires end-to-end validation.",
           MANUAL_OR_EXTERNAL:
             "Correctness depends on a manual, signed, hardware, credentialed, or otherwise external validation step.",
+        }),
+      });
+    case "ticket-decomposition":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Assess the proposed decomposition into implementation Tickets against the supplied requirement and dependency evidence. Do not design Tickets. If evidence is insufficient, select UNCERTAIN.",
+        criteria: Object.freeze({
+          SOUND: "The proposed Ticket boundaries permit coherent independent implementation and explicit dependencies.",
+          SHOULD_SPLIT: "One proposed Ticket bundles separable responsibilities that should be split.",
+          SHOULD_MERGE: "Two or more Tickets are artificially separated and should be combined.",
+          DEPENDENCY_GAP: "The proposed dependency or integration boundaries are incomplete or inconsistent.",
+          UNCERTAIN: "Evidence is insufficient to judge the decomposition reliably.",
+        }),
+      });
+    case "acceptance-criteria-coverage":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Classify whether the candidate Ticket acceptance criteria cover the explicitly cited parent requirements. Do not invent new requirements; choose UNCERTAIN without source evidence.",
+        criteria: Object.freeze({
+          SUFFICIENT: "Explicitly cited requirements are sufficiently covered by verifiable acceptance criteria.",
+          INCOMPLETE: "An evidenced required behavior is omitted from acceptance criteria.",
+          AMBIGUOUS: "Acceptance criteria leave a material required outcome unclear.",
+          CONTRADICTORY: "An acceptance criterion contradicts an evidenced requirement or decision.",
+          UNCERTAIN: "Evidence does not permit a reliable assessment.",
+        }),
+      });
+    case "change-risk":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Classify semantic change risk using only the supplied evidence; never waive security, authorization, concurrency, database, or required validation gates.",
+        criteria: Object.freeze({
+          LOW: "Localized, reversible, low-impact change with well-defined acceptance.",
+          MODERATE: "Several interacting elements or moderate validation risk.",
+          HIGH: "Sensitive boundary, persistent data, security, permissions, concurrency, or cross-component compatibility risk.",
+          CRITICAL: "Irreversible or production-critical change with significant possible blast radius.",
+          UNCERTAIN: "Evidence is insufficient to classify risk.",
+        }),
+      });
+    case "worker-report-triage":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Advisory classification of a collected Worker Report and inspected implementation evidence. Worker 'completed' is not proof of acceptance. Never decide DONE or bypass validation.",
+        criteria: Object.freeze({
+          ACCEPT_CANDIDATE: "Acceptance criteria and required evidence appear satisfied, suitable for Coordinator verification.",
+          REQUEST_CHANGES: "Specific remediable deficiency remains within the Ticket scope.",
+          INVESTIGATE: "Reported result and evidence conflict or are insufficient to decide.",
+          BLOCKED: "A concrete unmet prerequisite prevents further work; do not infer external blockers from ordinary test failures.",
+        }),
+      });
+    case "retry-reason":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Classify why a Ticket attempt needs another pass. Use observed report, logs summarized as findings, and Coordinator evidence; do not infer a cause without evidence.",
+        criteria: Object.freeze({
+          IMPLEMENTATION_DEFECT: "Code or behavior failed to meet an explicit requirement or acceptance criterion.",
+          VALIDATION_GAP: "Required test or evidence is missing or inconclusive.",
+          HOST_OR_TOOL_FAILURE: "Execution host, infrastructure, command, or tooling failed without establishing an implementation defect.",
+          REQUIREMENT_AMBIGUITY: "Missing or contradictory specification prevents a safe next change.",
+          EXTERNAL_BLOCKER: "A verified external prerequisite genuinely prevents progress.",
+          UNCERTAIN: "Evidence is insufficient for a reliable retry-cause classification.",
+        }),
+      });
+    case "review-requirement-violation":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Classify whether a PR review comment identifies a demonstrable violation of requirements, Ticket AC, ADR, or security/transaction/concurrency invariant, using explicit sources and the inspected diff. Comments alone are not requirements.",
+        criteria: Object.freeze({
+          VIOLATION: "Inspected implementation demonstrably violates a cited required behavior or invariant.",
+          NOT_VIOLATION: "Cited sources and inspected implementation demonstrate no violation, or the comment requests behavior outside requirements.",
+          UNCERTAIN: "Source, reproduction, or implementation evidence is insufficient or conflicting.",
+        }),
+      });
+    case "review-fix-necessity":
+      return Object.freeze({
+        type: "choice",
+        instructions: "Use the AWOP review-decision-matrix: classify a review comment from requirement/Ticket evidence and PR base/head. Do not create scope or waive proven invariants; if uncertain choose UNRESOLVED.",
+        criteria: Object.freeze({
+          REQUIRED_FIX: "Proven requirement/AC/invariant violation within the PR or active Ticket scope; must be fixed before acceptance.",
+          FOLLOW_UP: "Real requirement but outside completed scope, owner, or gate; requires a formally tracked follow-up.",
+          NO_FIX: "Unrequested feature, style preference, already resolved issue, or requirement-inconsistent suggestion needing no change.",
+          UNRESOLVED: "Evidence, reproduction, contract, or human approval is insufficient for a safe decision.",
         }),
       });
     case "reasoning-effort":

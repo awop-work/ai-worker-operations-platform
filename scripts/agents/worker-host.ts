@@ -789,6 +789,10 @@ async function executeTicketAttemptInternal(
       codexStarted,
       actualModel,
       actualReasoningEffort,
+      route: {
+        logical_reasoning_effort: canary.applied ? "high" : heuristic.reasoning_effort,
+        route_source: canary.applied ? "jev-canary" : "heuristic",
+      },
     });
   };
 
