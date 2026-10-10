@@ -106,6 +106,7 @@ npm run agents -- start
 任意設定は次のとおり。
 
 - `AWOP_JEV_TIMEOUT_MS`: 1 requestのtimeout。既定`2000`ms、100〜10000msへclampする。
+- `AWOP_JEV_RETRY_COUNT`: TypeSafe requestの一時的な接続エラー、および429/502/503/504に対する追加retry回数。既定`1`、`0`〜`2`。追加retryは最大2回まで。認証エラー、DNSの恒久的失敗、TLS検証失敗、不正JSONではretryしない。
 - `AWOP_JEV_CANARY`: `1`でreasoning effort canaryを有効化する。既定は無効。
 - `AWOP_JEV_CANARY_MIN_CONFIDENCE`: canary適用に必要なJev confidence。既定`0.80`、0.50〜1.00へclampする。
 - `TYPESAFE_DEFAULT_MODEL`: Jev model。未指定時は`jev-latest`。
@@ -139,6 +140,23 @@ npm run agents -- _jev-assess <ticket.md|ticket-id> <assessment>
 `assessment` は `dispatch-readiness`、`repository-ownership`、`scope-clarity`、`validation-level`、`reasoning-effort` のいずれか。Commandはhelperの返答まで待機し、成功時はstdoutへchoice／confidence／latency／modelを返す。Worker割当、Worker queue、Ticket attemptは変更しない。
 
 結果は `implementation-tasks/runtime/jev-assess/<ticket-id>/` に保存する。ArtifactにはJevへ送った正規化済みTicket State、固定Choice question、choice／confidence／probabilities、usage、latencyを含め、API KeyとRaw API responseは含めない。helperやTypeSafeが利用できない場合は `status=unavailable` を返し、Coordinatorは自身の判断で続行する。
+
+
+### Jev接続と収集状況の診断
+
+新しいJev requestには成功／失敗を問わず`attempts`を残す。失敗時には`network_code`（DNS一時失敗／名前解決失敗／接続拒否／切断／接続timeout／TLS等の分類）を保存し、raw error messageや接続URLは保存しない。一時失敗は短いbackoffで再試行する。旧artifactの`connection-error`は原因を遡って細分化できない。
+
+Coordinatorの `_jev-assess` 呼び出しはhelper停止・接続失敗も含め、`implementation-tasks/runtime/jev-assess/invocations/<request-id>.json`に記録する。ここに記録がない場合は「今回のCLIが呼ばれていない可能性」と「過去に記録を収集していなかった可能性」を区別して検討する。
+
+欠損の診断は次のコマンドで実行する。
+
+```sh
+npm run agents -- _jev-audit
+```
+
+このコマンドはread-onlyの集計JSONを標準出力に表示する。Worker側はJev状態、HTTP診断、canary、実モデルとeffortを、Coordinator側はJev呼び出し回数・評価の有無・最終判断の有無を集計する。最終判断なしは`pending-review`、`active-attempt`、`closed-without-decision-record`、`prior-attempt-unknown`、`history-unavailable`に分けて数える。後ろ3分類について、保存済みRuntime stateだけでは過去に受入済みかを確定できない場合があるため、単純に全件を記録バグと扱わない。
+
+`jev-shadow`の`execution.route.logical_reasoning_effort`はAWOP内の選択（`max`など）、`actual_model`と`actual_reasoning_effort`は実際にCodexが使った設定である。`max → gpt-6.1-sol/medium`は意図されたポリシー変換であり、Jevとの不一致として扱わない。
 
 ## Runtimeと復旧
 
