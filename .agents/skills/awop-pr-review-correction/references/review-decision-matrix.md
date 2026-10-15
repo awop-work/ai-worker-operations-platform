@@ -2,7 +2,7 @@
 
 レビューコメントは、まず「現行仕様に対する不備の指摘」か「仕様を広げる提案」かを分ける。判断はコメントの強さではなく、正本と実差分の対応で行う。
 
-| 分類 | 必要な根拠 | Coordinatorの扱い |
+| 分類 | 必要な根拠 | 受入担当者の扱い |
 | --- | --- | --- |
 | 必須修正 | 要件節、ADR／Decision、正式TicketのAC、またはSecurity／Transaction／Concurrencyの不変条件に対する具体的な不一致 | 既存の実行TicketのScope内ならそこで修正し、完了済みScopeや別責務なら正式Follow-upへ分離する。元PRのbase／headと非重複Scopeを固定する |
 | 正式Follow-up | 仕様上は必要だが、元Ticketの対象外、完了済みScope、別PRの責務、または別Gateに属する | 元Ticketを書き換えて黙って広げず、依存と受入Gateを持つ子／追補Ticketを作る |
@@ -30,4 +30,4 @@ decision: <fix, create follow-up, defer to gate, or no change>
 validation: <local checks; repository-wide CI ownership if deferred>
 ```
 
-レビュー指摘を受けたこと、Workerが`completed`を返したこと、PRが存在することだけでは、仕様適合やTicketの`DONE`を証明しない。
+レビュー指摘を受けたこと、実装担当者が完了を報告したこと、PRが存在することだけでは、仕様適合やTicketの`DONE`を証明しない。

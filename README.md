@@ -153,15 +153,17 @@ Runnerの接続実装は[AWOP-05-08](implementation-tasks/05-local-runner/ticket
 
 Protocol／Runnerの要件と未実装範囲の詳細は[Local Runner要件](requirements/05-local-runner.md)と関連Ticketを参照してください。Databaseの接続先、Credential、Migration、Provisioning Gateは[Local PostgreSQL手順](docs/dev/local-postgresql.md)に記載しています。
 
-## Development Agent Coordination
+## Development Agents
 
-仕様・Ticketの司令塔はこのRepositoryに維持し、Application実装だけを所有RepositoryへRouteする4-Agent Coordinationを利用できます。
+開発Agentは共通基盤 `~/dev-agent-platform` から起動します。要件・正式Ticket・プロジェクト固有のSkillとWorkflowはこのRepositoryで管理します。
 
 ```sh
-make setup
-make agents
-make agents-status
-make agents-stop
+cd ~
+make awop codex
+# Claudeを使う場合
+make awop claude
+make awop status
+make awop stop
 ```
 
-Agent Coordinationには`awop-control-plane`、`awop-web`に加えて`awop-runner`、`awop-protocol`も必要です。4つをこのRepositoryと同じ親Directoryへcloneするのが既定です。別の場所に置く場合は`.agents/coordination/README.md`の環境変数を指定します。Runtime Taskの実装Sourceはこの仕様Repositoryへ戻りません。
+作業内容に応じたルールは[共通Workflow](.agents/skills/README.md)を参照してください。Applicationの実装Sourceは所有Repositoryで管理します。

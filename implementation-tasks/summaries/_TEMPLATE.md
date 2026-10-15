@@ -1,6 +1,6 @@
 # AWOP-XX-YY 実行Summary
 
-<!-- Hostを使わない手動記録用。自動実行ではWorkerがこのファイルを埋めず、_collectが生成する。 -->
+<!-- 手動記録用。自動実行の要約は共通起動基盤が生成する。 -->
 
 - Worker: `agent-id`
 - Attempt: 手動記録／実行識別子

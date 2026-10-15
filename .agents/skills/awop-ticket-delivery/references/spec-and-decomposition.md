@@ -34,11 +34,11 @@
 - 子ごとにCanonical ID、見積もり、依存、変更Path、Test／Evidence、対象外を確定する。
 - 同じFile、Schema、Contract、Migration、設定を複数の未完了子へ予約しない。共有境界を先に固定する子、または順序依存へ戻す。
 - 実装前に受入条件を満たせない子、別子の完了を暗黙に必要とする子、外部承認待ちの子は、依存またはGateを明示する。
-- 親の完了は子のReport提出ではなく、全子のAcceptance、Evidence、Validation、統合確認をCoordinatorが確認した後に判定する。
+- 親の完了は子のReport提出ではなく、全子のAcceptance、Evidence、Validation、統合確認を受入担当者が確認した後に判定する。
 
 ## 分解結果の引き継ぎ
 
-Coordinatorへ渡す分解表には次を含める。
+受入担当者へ渡す分解表には次を含める。
 
 ```text
 Parent: <canonical ticket id>
@@ -50,4 +50,4 @@ Unresolved decisions: <decision, owner, deadline, blocker>
 Wave / Gate: <entry condition and exit condition>
 ```
 
-子Ticket本文、領域README、`EXECUTION_ORDER.md`、Traceability、Decision Checkerの更新は、Taskのwrite scopeに含まれる場合だけ行う。含まれない場合はCoordinatorへのfollow-upとして返し、Workerが正本を直接編集しない。
+子Ticket本文、領域README、`EXECUTION_ORDER.md`、Traceability、Decision Checkerの更新は、Taskのwrite scopeに含まれる場合だけ行う。含まれない場合は受入担当者へのfollow-upとして返し、実装担当者が正本を直接編集しない。

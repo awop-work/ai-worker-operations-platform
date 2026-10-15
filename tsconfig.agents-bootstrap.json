@@ -1,7 +1,0 @@
-{
-  "extends": "./tsconfig.agents.json",
-  "compilerOptions": {
-    "outDir": "dist/repository-agents-bootstrap"
-  },
-  "include": ["scripts/agents/agent-cli.ts"]
-}
