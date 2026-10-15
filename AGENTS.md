@@ -1,6 +1,6 @@
 # AWOP Agent作業規約
 
-このRepositoryはAWOPの要件・設計・正式Ticketと、開発用Agent Toolingを所有する。開発の入口は引き続きここでの `npm run agents -- start` とする。Application Runtimeは `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`で変更する。
+このRepositoryはAWOPの要件・設計・正式Ticketと、プロジェクト固有のSkill・Workflowを所有する。開発Agentの入口はホームの `cd ~ && make awop codex` または `cd ~ && make awop claude` とする。状態確認は `cd ~ && make awop status`、停止は `cd ~ && make awop stop` を使う。Application Runtimeは `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`で変更する。
 
 ## 判断根拠と読込先
 
@@ -9,8 +9,7 @@
 - 仕様・責務境界の変更: `requirements/`と`docs/architecture/`の該当文書。
 - Ticketの分解・依存・受入: [Ticket規約](implementation-tasks/README.md)、対象Ticket、[実行順](implementation-tasks/EXECUTION_ORDER.md)の該当箇所。
 - 引継ぎ・retry: 対象Ticketの[Summary](implementation-tasks/summaries/README.md)、前回Reportと現在の差分。
-- 実装・PRレビュー・指摘修正・品質改善: [共通Workflow](.agents/coordination/workflows.md)から該当Skillだけを使う。
-- 開発用Coordinatorとして起動された場合: [Coordinator Role](.agents/coordination/coordinator.md)。割当WorkerはHost指定の[Worker Role](.agents/coordination/worker.md)と実行先の指示に従う。
+- 実装・PRレビュー・指摘修正・品質改善: [共通Workflow](.agents/skills/README.md)から該当Skillだけを使う。
 
 局所的な文章修正にTicket全体・全Summaryの読込やTicket新設を要求しない。
 
@@ -26,7 +25,7 @@
 
 ## 検証と完了
 
-Markdown変更は参照・ID・状態・依存・用語の整合と `git diff --check` を確認する。Agent Tooling／Host Prompt／指示の接続を変更した場合は `npm run check:agents` と `npm run agents -- --help` を使う。利用可能なCommandは[package.json](package.json)を正本にする。
+Markdown変更は参照・ID・状態・依存・用語の整合と `git diff --check` を確認する。Skill／指示の接続を変更した場合は、変更した文書の参照先と権限・検証条件が保たれていることを確認する。Local Toolingは `npm run local:test`、Deployment Toolingは該当する型検査・Testを使う。利用可能なCommandは[package.json](package.json)を正本にする。
 
 Runtimeの検証は所有Repositoryで行う。[Validation Ownership](.agents/skills/awop-ticket-delivery/references/validation-ownership.md)に従い、必須のDB・認可・競合検証を残し、成功済みの全体検証を同じSnapshotで繰り返さない。
 

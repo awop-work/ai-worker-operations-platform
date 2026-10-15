@@ -6,7 +6,7 @@ POSTGRES_COMPOSE := docker compose --env-file .env.postgres.local -f docker-comp
 POSTGRES_ENV_OVERRIDES := AWOP_POSTGRES_USER AWOP_POSTGRES_PASSWORD AWOP_POSTGRES_CONTAINER_NAME AWOP_POSTGRES_HOST_PORT AWOP_POSTGRES_VOLUME_NAME
 CONTROL_PLANE_ENV_OVERRIDES := DATABASE_URL TEST_DATABASE_URL APP_BASE_URL AWOP_AUTH_HMAC_ENVIRONMENT CREDENTIALS_DIRECTORY AWOP_DATABASE_URL_CREDENTIAL AWOP_APPLICATION_SESSION_HMAC_CREDENTIAL AWOP_OAUTH_STATE_HMAC_CREDENTIAL AWOP_RUNNER_DEVICE_HMAC_CREDENTIAL AWOP_CONFIRMATION_CODE_HMAC_CREDENTIAL AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL
 
-.PHONY: help setup local-config local-https oauth-config local-test db-config db-up db-migrate db-test verify dev dev-control-plane dev-web agents agents-status agents-stop
+.PHONY: help setup local-config local-https oauth-config local-test db-config db-up db-migrate db-test verify dev dev-control-plane dev-web
 
 help:
 	@printf '%s\n' \
@@ -18,10 +18,7 @@ help:
 	  'make db-migrate  Apply migrations to awop_dev' \
 	  'make db-test     Reset awop_test and run Control Plane DB integration tests' \
 	  'make verify      Typecheck, test, lint, and build all four product repositories' \
-	  'make dev         Start Control Plane and Web together' \
-	  'make agents      Start the development Agent Coordination session' \
-	  'make agents-status Show Agent Coordination status' \
-	  'make agents-stop Stop the Agent Coordination session'
+	  'make dev         Start Control Plane and Web together'
 
 setup:
 	@test -f $(CONTROL_PLANE_REPO)/package.json -a -f $(WEB_REPO)/package.json -a -f $(RUNNER_REPO)/package.json -a -f $(PROTOCOL_REPO)/package.json || { echo 'Clone awop-control-plane, awop-web, awop-runner, and awop-protocol beside this repository, then rerun make setup.'; exit 1; }
@@ -112,12 +109,3 @@ dev-control-plane:
 
 dev-web:
 	npm run local:web
-
-agents:
-	npm run agents -- start
-
-agents-status:
-	npm run agents -- status
-
-agents-stop:
-	npm run agents -- stop

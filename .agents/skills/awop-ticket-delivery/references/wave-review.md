@@ -1,10 +1,4 @@
-# Worker実行とCoordination
-
-開発用CoordinatorへTicket Groupを接続するときに読む。[運用手順](../../../coordination/README.md)と[Ticket Lifecycle](../../../coordination/references/ticket-lifecycle.md)を正本にする。製品のTask／Executionを操作する手順ではない。
-
-正式TicketのAC・依存・Write ScopeとGroup Branchを確認してDispatchする。Hostが開始・Report artifact生成を行い、Coordinatorが回収・Summary生成・受入を行う。割当Workerには[Worker Role](../../../coordination/worker.md)を適用し、内部Commandや手書きTask JSONを要求しない。
-
-## Wave末尾の構造レビュー
+# Wave末尾の構造レビュー
 
 対象Waveの正式Ticketがすべて受入可能になった後、そのWaveを完了とする前に、統合Snapshotを読み取り専用でレビューする。確認対象は次に絞る。
 

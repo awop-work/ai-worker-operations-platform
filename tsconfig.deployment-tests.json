@@ -1,5 +1,5 @@
 {
-  "extends": "./tsconfig.agents.json",
+  "extends": "./tsconfig.tools-base.json",
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "dist/deployment-tests"
