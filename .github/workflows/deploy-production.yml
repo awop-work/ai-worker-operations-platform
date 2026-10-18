@@ -476,18 +476,6 @@ jobs:
           AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-known-hosts
         run: bash deployment/production/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
 
-      - name: Upload deployment evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: awop-production-evidence-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/awop-release-build-${{ matrix.target }}/release-manifest.json
-            ${{ runner.temp }}/awop-release-build-${{ matrix.target }}/SHA256SUMS
-          if-no-files-found: ignore
-          retention-days: 3
-          compression-level: 0
-
       - name: Clean build runtime
         if: always()
         shell: bash
