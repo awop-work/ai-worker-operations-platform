@@ -62,6 +62,7 @@ description: 条件分岐・状態遷移・互換入力・巨大Workflowが複�
 - Transactionの原子性は維持する。transaction callback内でもpureなsnapshot validationやmutation planを抽出できる。
 - 互換alias・forwarding wrapperは現行Consumer、公開Contract、永続Data移行の根拠を確認し、不要なら利用側と同時に整理する。
 - nested ternaryを単にnested `if`へ置換して完了としない。Decisionの意味と追加時の変更箇所が改善したかを見る。
+- 永続State／Eventは監査・再送・再起動・復旧に不可欠な事実を正本として保持する。同じ正本から一意に導けるstatusや集計値を別の更新可能Stateとして増やす前に、必要なRead Model／Projectionか、同期ずれを生む重複保持かを判断する。Projectionが必要なら導出元と更新時点を明示し、Audit履歴や復旧Evidenceを削らない。
 
 ## 結果の出し方
 
