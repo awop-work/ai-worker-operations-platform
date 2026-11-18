@@ -9,9 +9,32 @@ if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid required Node.js version." >&2
   exit 1
 fi
+runtime_checksum="${5:?Node.js runtime checksum is required}"
+if [[ ! "$runtime_checksum" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Invalid Node.js runtime checksum." >&2
+  exit 1
+fi
+bootstrap_node="$preflight_directory/awop-node"
+if [[ ! -f "$bootstrap_node" || -L "$bootstrap_node" ]]; then
+  echo "Node.js runtime is missing or invalid." >&2
+  exit 1
+fi
+actual_checksum="$(sha256sum -- "$bootstrap_node")"
+if [[ "${actual_checksum%% *}" != "$runtime_checksum" ]]; then
+  echo "Node.js runtime checksum mismatch." >&2
+  exit 1
+fi
+chmod 711 -- "$preflight_directory"
+chmod 755 -- "$bootstrap_node"
+node_version="$("$bootstrap_node" --version)"
+if [[ "$node_version" != "v$required_node_version" ]]; then
+  echo "Expected Node.js v$required_node_version, got $node_version." >&2
+  exit 1
+fi
 manifest="$preflight_directory/preflight-manifest.json"
+chmod 600 -- "$manifest"
 
-manifest_values="$(node --input-type=module - "$manifest" 2>/dev/null <<'NODE'
+manifest_values="$("$bootstrap_node" --input-type=module - "$manifest" 2>/dev/null <<'NODE'
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
@@ -90,7 +113,7 @@ host_path() {
 }
 run_database_query() {
   local query="$1"
-  sudo -u awop-control-plane node --input-type=module - "$database_url_file" "$query" <<'NODE'
+  sudo -u awop-control-plane "$bootstrap_node" --input-type=module - "$database_url_file" "$query" <<'NODE'
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
@@ -130,11 +153,6 @@ NODE
 
 if ! sudo -n true; then
   echo "Passwordless sudo is required for the deployment user." >&2
-  exit 1
-fi
-node_version="$(node --version)"
-if [[ "$node_version" != "v$required_node_version" ]]; then
-  echo "Expected Node.js v$required_node_version." >&2
   exit 1
 fi
 if ! command -v caddy >/dev/null 2>&1; then
@@ -180,7 +198,7 @@ record_release() {
     MIGRATION_COMPATIBILITY="$migration_compatibility" \
     PREVIOUS_RELEASE_ID="$previous_release_id" \
     STAGE_RESULTS="$stages" \
-    node --input-type=module - "$manifest" <<'NODE' > "$record_temp"
+    "$bootstrap_node" --input-type=module - "$manifest" <<'NODE' > "$record_temp"
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
@@ -346,7 +364,7 @@ if [[ "$target" == "control-plane" ]]; then
   fi
 
   migration_state_file="$(mktemp)"
-  if MIGRATION_ROWS="$migration_rows" node --input-type=module - "$manifest" > "$migration_state_file" 2>/dev/null <<'NODE'
+  if MIGRATION_ROWS="$migration_rows" "$bootstrap_node" --input-type=module - "$manifest" > "$migration_state_file" 2>/dev/null <<'NODE'
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
@@ -382,8 +400,8 @@ NODE
     echo "Control Plane Migration status does not match the target tree." >&2
     exit 1
   fi
-  pre_migration_status="$(node --input-type=module -e 'process.stdout.write(JSON.parse(process.argv[1]).status)' "$migration_state")"
-  pending_migrations_json="$(node --input-type=module -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).pending))' "$migration_state")"
+  pre_migration_status="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.parse(process.argv[1]).status)' "$migration_state")"
+  pending_migrations_json="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).pending))' "$migration_state")"
   record_stage "migration-preflight" "succeeded"
 else
   record_stage "migration-preflight" "not-applicable"

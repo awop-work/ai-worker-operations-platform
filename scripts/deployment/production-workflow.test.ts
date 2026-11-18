@@ -65,8 +65,8 @@ test("production uses the current host layout rather than a second stack", () =>
 for (const environment of ["staging", "production"] as const) {
   const remote = readFileSync(join(root, `deployment/${environment}/remote-deploy.sh`), "utf8");
   // Execute only the record readers, never the surrounding deployment shell.
-  const preflightValidator = /node --input-type=module -e '\n([\s\S]*?)\n    ' "\$manifest"/u.exec(remote)?.[1];
-  const priorReleaseValidator = /if ! node --input-type=module - "\$prior_record"[^\n]* <<'NODE'\n([\s\S]*?)\nNODE/u.exec(remote)?.[1];
+  const preflightValidator = /"\$bootstrap_node" --input-type=module -e '\n([\s\S]*?)\n    ' "\$manifest"/u.exec(remote)?.[1];
+  const priorReleaseValidator = /if ! "\$bootstrap_node" --input-type=module - "\$prior_record"[^\n]* <<'NODE'\n([\s\S]*?)\nNODE/u.exec(remote)?.[1];
   assert.ok(preflightValidator);
   assert.ok(priorReleaseValidator);
 

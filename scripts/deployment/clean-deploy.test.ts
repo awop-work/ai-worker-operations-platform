@@ -29,9 +29,14 @@ const preflightScript = join(repositoryRoot, "deployment/staging/preflight.sh");
 const sshKeyFile = join(testRoot, "fixture-ssh-key");
 const knownHostsFile = join(testRoot, "fixture-known-hosts");
 const remoteRoot = join(testRoot, "remote");
+const hostBin = join(testRoot, "old-host-bin");
+const runtimeScript = `#!/bin/sh\nexec '${process.execPath}' "$@"\n`;
 let nextWorkflowRunId = process.pid * 100000 + 10000;
 
 mkdirSync(fakeBin);
+mkdirSync(hostBin);
+writeFileSync(join(hostBin, "node"), '#!/bin/sh\nif [ "$1" = --version ]; then echo v22.0.0; else echo "host Node.js was used" >&2; exit 125; fi\n');
+chmodSync(join(hostBin, "node"), 0o755);
 mkdirSync(recordsDirectory);
 mkdirSync(join(hostRoot, "etc/awop/secrets"), { recursive: true });
 writeFileSync(
@@ -85,6 +90,7 @@ if (($#)); then
       exec bash -c "$command" ;;
     "bash -s -- "*)
       if [[ -n "\${DEPLOY_TEST_TRANSFER_FAILURE:-}" ]]; then exit 98; fi
+      if [[ "\${DEPLOY_TEST_OLD_HOST_NODE:-false}" == "true" ]]; then export PATH="$DEPLOY_TEST_HOST_BIN:$PATH"; fi
       exec bash -c "$command" ;;
     *) exit 97 ;;
   esac
@@ -112,6 +118,9 @@ mkdir -p "$remote_path"
 while (($# > 1)); do
   source="$1"
   cp "$source" "$remote_path"
+  if [[ "\${DEPLOY_TEST_TAMPER_RUNTIME:-false}" == "true" && "$(basename "$source")" == "awop-node" ]]; then
+    printf '# tampered\\n' >> "$remote_path/awop-node"
+  fi
   if [[ -n "\${DEPLOY_TEST_CAPTURE_MANIFEST:-}" && "$(basename "$source")" == "preflight-manifest.json" ]]; then cp "$source" "$DEPLOY_TEST_CAPTURE_MANIFEST"; fi
   shift
 done
@@ -138,7 +147,7 @@ executable(
 set -euo pipefail
 printf 'sudo %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
 if [[ "$1" == "-n" && "$2" == "true" ]]; then exit 0; fi
-if [[ "$1" == "-n" && "$2" == "node" && "$3" == "--input-type=module" && "$4" == "-" ]]; then
+if [[ "$1" == "-n" && ( "$2" == "node" || "$2" == */awop-node ) && "$3" == "--input-type=module" && "$4" == "-" ]]; then
   runtime="$2"
   if [[ "\${DEPLOY_TEST_PRIOR_RECORD_FAILURE:-}" == "privilege" ]]; then exit 77; fi
   record_path="$5"
@@ -184,10 +193,11 @@ if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "grep" && "$4" == 
   fi
   exit 0
 fi
-if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "node" ]]; then
+if [[ "$1" == "-u" && ( "$3" == "node" || "$3" == */awop-node || "$3" == */.awop-runtime/bin/node ) ]]; then
   shift 2
   exec "$@"
 fi
+if [[ "$1" == "sha256sum" ]]; then exec "$@"; fi
 if [[ "$1" == "systemctl" && "$2" == "restart" ]]; then
   count_file="$DEPLOY_TEST_ROOT/restart-count"
   count=0
@@ -220,7 +230,7 @@ if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "sh" && "$4" == "-
     fi
     exit 0
   fi
-  if [[ "$script" == *"npm run db:migrate"* ]]; then
+  if [[ "$script" == *"run db:migrate"* ]]; then
     printf 'MIGRATION_APPLY\\n' >> "$DEPLOY_TEST_CALLS"
     [[ "$DEPLOY_TEST_MIGRATION_APPLY_FAIL" != "true" ]]
     exit
@@ -422,6 +432,12 @@ function createArtifact(
   const applicationDirectory = join(directory, "application");
   mkdirSync(applicationDirectory);
   writeFileSync(join(applicationDirectory, "index.txt"), "fixture application\n");
+  const runtimeBin = join(applicationDirectory, ".awop-runtime/bin");
+  mkdirSync(runtimeBin, { recursive: true });
+  writeFileSync(join(runtimeBin, "node"), runtimeScript, { mode: 0o755 });
+  writeFileSync(join(runtimeBin, "npm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(applicationDirectory, ".awop-runtime-version"), `${process.versions.node}\n`);
+  writeFileSync(join(directory, "awop-node"), runtimeScript, { mode: 0o755 });
   if (target === "control-plane") {
     const migrationsDirectory = join(applicationDirectory, "prisma", "migrations");
     const modelsDirectory = join(applicationDirectory, "prisma", "models");
@@ -462,6 +478,7 @@ function createRetryArtifact(
   const directory = mkdtempSync(join(testRoot, "artifact-retry-"));
   copyFileSync(join(source.directory, "application.tar.gz"), join(directory, "application.tar.gz"));
   copyFileSync(join(source.directory, "service.unit"), join(directory, "service.unit"));
+  copyFileSync(join(source.directory, "awop-node"), join(directory, "awop-node"));
   const previous = JSON.parse(readFileSync(join(source.directory, "release-manifest.json"), "utf8")) as {
     target: "web" | "control-plane";
     application: { commit: string };
@@ -615,6 +632,8 @@ function runPreflight(
     missingPath?: string;
     missingSafetySetting?: string;
     scriptRoot?: string;
+    oldHostNode?: boolean;
+    tamperRuntime?: boolean;
   } = {},
 ) {
   const release = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")) as {
@@ -643,6 +662,7 @@ function runPreflight(
       release.publicBaseUrl,
       release.workflowRunId,
       release.workflowRunAttempt,
+      join(artifact.directory, "awop-node"),
     ],
     {
       cwd: repositoryRoot,
@@ -661,6 +681,9 @@ function runPreflight(
        DEPLOY_TEST_RECORDS: recordsDirectory,
        DEPLOY_TEST_ROOT: hostRoot,
         DEPLOY_TEST_CAPTURE_MANIFEST: capturedManifestPath,
+        DEPLOY_TEST_HOST_BIN: hostBin,
+        DEPLOY_TEST_OLD_HOST_NODE: String(options.oldHostNode ?? false),
+        DEPLOY_TEST_TAMPER_RUNTIME: String(options.tamperRuntime ?? false),
         AWOP_DEPLOY_TEST_MODE: "true",
         AWOP_STAGING_HOST: "fixture.invalid",
         AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
@@ -701,6 +724,7 @@ function runDeploy(
     recordParentInaccessible?: boolean;
     priorRecordFailure?: "read" | "privilege" | "parse";
     requiredNodeVersion?: string;
+    oldHostNode?: boolean;
   } = {},
 ) {
   if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact, options.pendingMigrations);
@@ -719,13 +743,14 @@ function runDeploy(
   const result = spawnSync(
     "bash",
     [join(repositoryRoot, `deployment/${artifact.environment}/remote-deploy.sh`), artifact.directory, artifact.releaseId, publicBaseUrl,
-      options.requiredNodeVersion ?? readFileSync(join(repositoryRoot, ".nvmrc"), "utf8").trim()],
+      options.requiredNodeVersion ?? readFileSync(join(repositoryRoot, ".nvmrc"), "utf8").trim(),
+      createHash("sha256").update(readFileSync(join(artifact.directory, "awop-node"))).digest("hex")],
     {
       cwd: repositoryRoot,
       encoding: "utf8",
       env: {
         ...process.env,
-        PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+        PATH: `${options.oldHostNode ? `${hostBin}:` : ""}${fakeBin}:${process.env.PATH ?? ""}`,
         DEPLOY_TEST_CALLS: callsFile,
         DEPLOY_TEST_CONFIG_PRESENT: String(options.configPresent ?? true),
         DEPLOY_TEST_MISSING_PATH: options.missingPath ?? "",
@@ -818,6 +843,41 @@ test.afterEach(() => {
 });
 
 for (const environment of ["staging", "production"] as const) {
+  test(`${environment} preflight uses the transferred runtime on an older host`, () => {
+    const artifact = createArtifact("30".repeat(20), "control-plane", "1", environment);
+    const result = runPreflight(artifact, { oldHostNode: true });
+    assert.equal(result.status, 0, result.output);
+    assert.match(result.calls, /scp .*awop-node/u);
+    assert.match(result.calls, /sudo -u awop-control-plane .*awop-node/u);
+  });
+
+  test(`${environment} preflight rejects a changed runtime before executing it`, () => {
+    const artifact = createArtifact("31".repeat(20), "web", "1", environment);
+    const result = runPreflight(artifact, { tamperRuntime: true });
+    assert.notEqual(result.status, 0, result.output);
+    assert.match(result.output, /runtime.*checksum/i);
+    assert.doesNotMatch(result.calls, /sudo /u);
+  });
+
+  test(`${environment} deploy uses the bundled runtime on an older host`, () => {
+    const artifact = createArtifact("32".repeat(20), "control-plane", "1", environment);
+    const result = runDeploy(artifact, { oldHostNode: true });
+    assert.equal(result.status, 0, result.output);
+    assert.match(result.calls, /\.awop-runtime\/bin\/node --version/u);
+    assert.match(result.calls, /\.awop-runtime\/bin\/npm" run db:migrate/u);
+    const deployedRuntime = join(hostRoot, "opt/awop/releases", artifact.releaseId, ".awop-runtime/bin/node");
+    assert.equal(readFileSync(deployedRuntime, "utf8"), runtimeScript);
+  });
+
+  test(`${environment} rejects an archive with a different runtime before switching`, () => {
+    const artifact = createArtifact("33".repeat(20), "web", "1", environment);
+    writeFileSync(join(artifact.directory, "awop-node"), `${runtimeScript}# different runtime\n`, { mode: 0o755 });
+    const result = runDeploy(artifact);
+    assert.notEqual(result.status, 0, result.output);
+    assert.match(result.output, /runtime.*(match|checksum)/i);
+    assert.doesNotMatch(result.calls, /sudo systemctl (enable|restart)/u);
+  });
+
   test(`${environment} preflight forwards the version from .nvmrc`, () => {
     const scriptRoot = createPreflightScriptRoot(environment, process.versions.node);
     const artifact = createArtifact("17".repeat(20), "web", "1", environment);
@@ -1253,6 +1313,24 @@ test("a Health failure restores only a recorded prior Web release and audits the
   assert.equal((result.calls.match(/^curl /gm) ?? []).length, 3);
 });
 
+test("a failed deployment restores the prior application's bundled runtime", () => {
+  const first = createArtifact("71".repeat(20));
+  const firstRuntime = `${runtimeScript}# prior release runtime\n`;
+  writeFileSync(join(first.sourceDirectory, ".awop-runtime/bin/node"), firstRuntime, { mode: 0o755 });
+  writeFileSync(join(first.directory, "awop-node"), firstRuntime, { mode: 0o755 });
+  refreshArtifact(first);
+  const initial = runDeploy(first);
+  assert.equal(initial.status, 0, initial.output);
+
+  const next = createArtifact("72".repeat(20));
+  const failed = runDeploy(next, { healthFails: true, previousRelease: `/opt/awop/releases/${first.releaseId}` });
+  assert.notEqual(failed.status, 0);
+  assert.equal((failed.attemptRecord?.rollback as Record<string, unknown>)?.status, "succeeded");
+  const link = join(hostRoot, "opt/awop/web");
+  assert.equal(readlinkSync(link), join(hostRoot, "opt/awop/releases", first.releaseId));
+  assert.equal(readFileSync(join(link, ".awop-runtime/bin/node"), "utf8"), firstRuntime);
+});
+
 test("an application start failure restores a verified prior release", () => {
   const artifact = createArtifact("5657575757575757575757575757575757575757");
   const previousRelease = "/opt/awop/releases/web-444444444444-abcdef0123456789";
@@ -1519,7 +1597,7 @@ test("preflight configuration failure prevents Build and public switching", () =
     [
       "-e",
       "-c",
-      `bash "${preflightScript}" "web" "${artifact.sourceDirectory}" "6666666666666666666666666666666666666666" "awop-work/awop-web" "develop" "" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${artifact.releaseId}" "https://stg.awop.app" "${process.versions.node}"`,
+      `bash "${preflightScript}" "web" "${artifact.sourceDirectory}" "6666666666666666666666666666666666666666" "awop-work/awop-web" "develop" "" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}" "${artifact.directory}/awop-node"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${artifact.releaseId}" "https://stg.awop.app" "${process.versions.node}"`,
     ],
     {
       cwd: repositoryRoot,
@@ -1565,7 +1643,7 @@ test("preflight Migration status failure prevents Build and public switching", (
     [
       "-e",
       "-c",
-      `bash "${preflightScript}" "control-plane" "${artifact.sourceDirectory}" "8888888888888888888888888888888888888888" "awop-work/awop-control-plane" "develop" "expand-compatible" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${releaseId}" "https://stg.awop.app" "${process.versions.node}"`,
+      `bash "${preflightScript}" "control-plane" "${artifact.sourceDirectory}" "8888888888888888888888888888888888888888" "awop-work/awop-control-plane" "develop" "expand-compatible" "https://stg.awop.app" "${artifact.workflowRunId}" "${artifact.workflowRunAttempt}" "${artifact.directory}/awop-node"; printf 'BUILD_STARTED\\n' >> "${callsFile}"; bash "${deployScript}" "${artifact.directory}" "${releaseId}" "https://stg.awop.app" "${process.versions.node}"`,
     ],
     {
       cwd: repositoryRoot,

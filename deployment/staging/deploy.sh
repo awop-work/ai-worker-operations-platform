@@ -22,12 +22,17 @@ ssh_user="${AWOP_STAGING_SSH_USER:-ubuntu}"
 ssh_port="${AWOP_STAGING_SSH_PORT:-22}"
 manifest="$artifact_directory/release-manifest.json"
 
-for file in "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" "$artifact_directory/SHA256SUMS"; do
+for file in "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" "$artifact_directory/SHA256SUMS" "$artifact_directory/awop-node"; do
   if [[ ! -f "$file" ]]; then
     echo "Missing release artifact: $file" >&2
     exit 1
   fi
 done
+if [[ -L "$artifact_directory/awop-node" ]]; then
+  echo "Linux Node.js runtime must be a regular file." >&2
+  exit 1
+fi
+runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$artifact_directory/awop-node")"
 
 manifest_values="$(node --input-type=module - "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" <<'NODE'
 import { createHash } from "node:crypto";
@@ -111,10 +116,11 @@ scp -P "$ssh_port" \
   "$artifact_directory/application.tar.gz" \
   "$artifact_directory/service.unit" \
   "$artifact_directory/SHA256SUMS" \
+  "$artifact_directory/awop-node" \
   "$ssh_target:$remote_directory/"
 
 ssh "${ssh_options[@]}" "$ssh_target" \
-  "bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version'" \
+  "bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version' '$runtime_checksum'" \
   < "$repository_root/deployment/staging/remote-deploy.sh"
 
 echo "Staging $target release $release_id deployed successfully."

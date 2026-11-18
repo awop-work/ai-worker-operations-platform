@@ -109,14 +109,19 @@ C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy�
 
 ## Release payload
 
-各Deployは対象Applicationだけを次の4ファイルへまとめる。
+各Deployは対象Applicationと、そのReleaseで使うNode.jsを次の5ファイルへまとめる。
 
 - `application.tar.gz`
 - `service.unit`
 - `release-manifest.json`
 - `SHA256SUMS`
+- `awop-node`（事前検査とDeploy処理を実行するLinux amd64のNode.js）
 
-BuildとDeployは同じself-hosted Runner job内で連続して実行し、検証済みの4ファイルをそのままVPSへ転送する。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。GitHub Actions Artifactには追跡用の`release-manifest.json`と`SHA256SUMS`だけを3日間保持する。
+中央Repositoryの`.nvmrc`で指定したVersionのLinux amd64 Node.jsとnpmを、Buildに使うDocker imageから取り出す。`application.tar.gz`にはApplicationと`.awop-runtime`を含める。事前検査は`awop-node`のchecksumとVersionを確認して実行し、Deployでは展開したReleaseのNode.jsが同じ実行ファイルであることも確認してから切り替える。事前検査時にはVPSの`/tmp`で一時実行ファイルをDeploy userと`awop-control-plane` userが実行できる必要がある。
+
+WebとControl Planeはそれぞれ自身のReleaseに含まれるNode.jsで起動し、Control PlaneのPrismaとMigrationも同じRuntimeを使う。VPS共通のNode.jsは更新しない。Runtime同梱前のReleaseへ戻す場合は、従来どおりVPS共通のNode.jsを使う。
+
+BuildとDeployは同じself-hosted Runner job内で連続して実行し、5ファイルをVPSへ転送する。`application.tar.gz`、`service.unit`、`release-manifest.json`は`SHA256SUMS`で検証する。`awop-node`は別途checksumを照合し、Release内のNode.jsとも一致させる。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。
 
 Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptに加え、Build前に確定する`sourceReleaseId`と、`application.tar.gz`・`service.unit`から算出した`artifactDigest`を記録する。最終`releaseId`は`<target>-<commit先頭12桁>-<artifactDigest先頭16桁>`とし、同じcommitを再Buildして成果物が変わった場合は別Releaseとして保存する。
 

@@ -32,6 +32,8 @@ Production の Source of Truth は将来の切替後に次の main branch とす
 
 Production deploy は現在の Staging deploy と同じ Build / Preflight / Migration / Artifact / Health Check / Rollback の仕組みを使い、同じ VPS・同じ配置先を Production として昇格する。
 
+Node.js も Staging と同様に各 Application Release に同梱する。Version の決定、検証、旧 Release への復旧時の扱いは [Staging の Release payload](../staging/README.md#release-payload) を参照する。
+
 Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB は作らない。
 
 ## 有効化 Gate
