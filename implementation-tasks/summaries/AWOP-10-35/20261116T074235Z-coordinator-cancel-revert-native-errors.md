@@ -1,0 +1,5 @@
+# Cancel Revert Evidenceのエラー整理
+
+- 独自エラー生成と二つの中継処理を除き、共通の失敗境界で組み込み`Error`を送出する。発行元の識別、失敗コードと対象フィールドを保持し、readinessとbinding repositoryの変換先を更新した。
+- 対象Unit 25件と、レビュー指摘を反映した追加確認を含む17件が成功した。専用テストDBの隔離スキーマでは、sourceとpost-Revertの再確認失敗時に登録・更新が残らないことを含むIntegration 1件が成功し、skipはなかった。アプリと対象テストの型検査、対象Lint、差分検査も成功した。
+- 独立した読み取りレビューで判定順・readiness・トランザクションの回帰は見つからなかった。直接利用箇所を登録済み4 Repositoryで確認し、変更対象のControl Planeはprivate packageであることを確認した。レビュー後、別モジュールの発行元識別と未知の失敗のfallbackを実際の入力で検証した。正式受入は別途必要。

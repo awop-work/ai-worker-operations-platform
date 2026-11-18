@@ -372,3 +372,18 @@ handoff-17でparent／merge／status保持を修正し回帰1pass。Source／com
 [C11](./04-workflow/tickets/AWOP-04-13-C11-disabled-finalizer-audit-tests.md)：DONE。C9DONE。既存テストの監査保存停止への整合だけを、V1正常結合と並行して実施。
 
 2026-10-09現在: R1は差分・型・関連Unit・実process18件を確認し正式受入DONE。今回の正常経路はRootがHTTP200／DONEまで実証した。V1の旧attemptは工程前preflightで停止したReportを回収し、業務BLOCKEDへ変更していない。C2／C5は次フェーズの未完了Scopeを保持する。[Phase 1引渡し](../docs/dev/task-workflow-phase1-delivery-20261009.md)に結果を記録する。
+## 2026-10-22 CI改善の追加作業
+
+[AWOP-10-35](./10-deployment-and-quality/tickets/AWOP-10-35-ci-optimization.md)は元計画0〜5を追跡する親。子チケット全21件を受け入れた。親の最終統合と GitHub Actions 上の比較は継続する。[現行の受け入れ記録](./summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+
+[AWOP-10-35-C5](./10-deployment-and-quality/tickets/AWOP-10-35-C5-runner-installed-vm-boundary.md)はDONE。Installed VM capability・private registry・停止観測の所有者を整理し、30対象Test・原本比較・独立レビューを確認した。[C6](./10-deployment-and-quality/tickets/AWOP-10-35-C6-runner-finalizer-outcome.md)もDONE。Finalizerの動的安全停止分類を局所化し、33対象Test・現生成物照合・独立レビューを確認した。Main全体・実Guest・最終配布と横断統合は親へ残す。
+
+### AWOP-10-35の子チケットと統合
+
+C7/C8 cover local CP decision reuse. C11 repairs only the reproduced Cancel test cleanup. C12 receipt, C13 HumanGate, C14 Generation and C15 WAITING are independent safety-owner test outcomes; shared CP compiler/config writes execute serially. C9/C10 own separate Web input conversion/error-state cleanup. Parent phase5 owns final common regression and measurements. See the [parent allocations](./10-deployment-and-quality/tickets/AWOP-10-35-ci-optimization.md) and each child for exact criteria; do not treat one child as the entire plan.
+
+C15／C17のDBテスト登録、C16のRunnerテスト収集・未署名DMG、C18〜C20のfixture補正は受け入れ済み。
+
+- AWOP-10-35-C19は、最終product DB検証で再現したCancel Review fixture cleanupだけを担当する。C11／C17の正式受入を依存にせず、Rootが既存Cancelグループを再検証する。
+
+- AWOP-10-35-C20は最終Browser actor context fixtureの既存FK失敗だけを修正する。Rootが既存Browser operations16件を再検証し、成功済みCancel10件とCritical104件は再利用する。

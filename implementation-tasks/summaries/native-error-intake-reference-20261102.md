@@ -1,0 +1,7 @@
+# Request intake reference errors
+
+Protocol now throws a native Error directly for invalid request-intake references. Runner recognizes the existing fixed message and inspects nested errors without invoking accessors; a throwing Proxy falls back to the safe invalid-format result. Control Plane integration assertions use the fixed message. The old public Error type, name and code were removed under the approved API change.
+
+Protocol's 213 tests and package check passed. Runner typecheck and 114 focused tests and Control Plane compilation and 32 unit tests passed with both the previous and updated local Protocol. Additional Runner tests passed against both versions for malicious message accessors and descriptor traps. The Proxy regression was reproduced against the original Runner. Independent review found no new actionable regression. All six applied files matched their tested candidates, Protocol was rebuilt and its 72 generated files were refreshed in all three local consumers, and the three repositories passed `git diff --check`.
+
+The updated Runner supports both tested local Protocol versions. An old Runner with the updated Protocol does not preserve the reference-error classification, so update Runner before introducing the new Protocol in a shared runtime. The changed Control Plane database integration test was compiled but not run. Pinned dependency revisions, commits, PRs and hosted CI were not changed.

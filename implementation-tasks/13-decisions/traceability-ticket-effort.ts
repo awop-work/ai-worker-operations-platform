@@ -532,6 +532,13 @@ export function calculateP0Effort(records: readonly TicketRecord[]): P0EffortSum
   };
 }
 
+function isEligibleReplacementChild(
+  child: TicketRecord | undefined,
+): child is TicketRecord & { estimate: number } {
+  return child !== undefined && child.priority === "P0" &&
+    child.p0EffortTreatment !== "EXCLUDED_WAVE_FOLLOW_UP" && hasNumericEstimate(child);
+}
+
 function isValidParentReplacement(
   parent: TicketRecord,
   exclusion: ParentExclusion,
@@ -544,10 +551,7 @@ function isValidParentReplacement(
   if (
     children.some(
       (child) =>
-        child === undefined ||
-        child.priority !== "P0" ||
-        child.p0EffortTreatment === "EXCLUDED_WAVE_FOLLOW_UP" ||
-        !hasNumericEstimate(child),
+        !isEligibleReplacementChild(child),
     )
   ) {
     return false;
@@ -582,10 +586,7 @@ export function validateParentExclusions(
     if (
       childEstimates.some(
         (child) =>
-          !child ||
-          child.priority !== "P0" ||
-          child.p0EffortTreatment === "EXCLUDED_WAVE_FOLLOW_UP" ||
-          !hasNumericEstimate(child),
+          !isEligibleReplacementChild(child),
       )
     ) {
       errors.push(

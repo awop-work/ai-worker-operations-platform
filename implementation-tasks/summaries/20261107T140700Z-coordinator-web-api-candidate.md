@@ -1,0 +1,6 @@
+# Web APIのError中継整理案
+
+- DashboardとMapのAPI Clientで、例外を投げるだけの中継を除く案を作成した。Dashboardの共通処理では、個別の失敗変換がない場合に既存のErrorを直接送出または再送出する。MapのGET失敗は、既存の分類結果をその場でErrorにする。
+- 既存のDashboard APIテストに、Dashboard／Task読取の汎用失敗と予期しない例外の扱いを追加した。UI、APIの形式、認可や通信先は変えない。
+- 隔離環境では変更前38件、変更案39件が成功し、型検査と対象Lintも成功した。検証中にWeb Source、テスト、Protocolビルドが変化していないことを確認した。
+- 変更案のSHA-256は `be955a0c1f1b5345a75b3ad5dcd8d24e007c7d0dcde9290dd6b6be7d3ea2ba8a`。Webの実ファイルには未反映。Browser操作とNext.jsビルドは最終Snapshotで検証する。

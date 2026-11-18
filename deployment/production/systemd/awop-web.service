@@ -13,7 +13,7 @@ WorkingDirectory=/opt/awop/web
 Environment=NODE_ENV=production
 EnvironmentFile=/etc/awop/web.env
 
-ExecStart=/usr/bin/env node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+ExecStart=:/bin/sh -ec 'if [ -e .awop-runtime ] || [ -L .awop-runtime ] || [ -e .awop-runtime-version ] || [ -L .awop-runtime-version ]; then cd -P .; PATH="$PWD/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; export PATH; exec ./.awop-runtime/bin/node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000; fi; exec /usr/bin/env node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000'
 
 Restart=on-failure
 RestartSec=5s

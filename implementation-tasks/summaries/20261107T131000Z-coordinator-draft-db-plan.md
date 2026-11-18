@@ -1,0 +1,9 @@
+# Draft最終DB検証の実行準備
+
+- Worker: Coordinator
+- Outcome: 検証手順の準備。DB接続・実行はまだ行っていない。
+- Execution Repository: control-plane
+
+DraftからMap適用までの実DBテストと、Initial Analysis Draft受信の実DBテストをまとめて実行する手順を用意した。専用loopback `awop_test`だけを受け付け、実行時は一時schemaへMigrationを適用し、テスト後に自分で作成したschemaだけを取り除く。既存のshared dataはresetしない。最終実行前後で対象Sourceのfingerprintを比較し、失敗やskipがあれば成功扱いにしない。
+
+手順のTypeScript型検査と実行前の依存ファイル確認は成功した。DBもBrowserも起動していないため、この記録は検証結果ではない。実行手順のSHA-256は`7d377604e9ba15dcde4bc3d6247a44eb9849c61004d18b7c51e7c0ca1e6798e5`。

@@ -1,0 +1,5 @@
+# Clarifying保存のトランザクション境界
+
+SupervisorのClarifying保存を所有トランザクションに限定した。外側のトランザクションに結び付いたrepositoryは通常のRequest Intake操作を維持し、コミット前にSupervisorへ保存成功を返す入口は公開しない。
+
+関連unit 26件とin-memory連携1件、Web・Control Plane testsの型検査、変更ファイルの静的検査が成功。Supervisorによるbound repositoryの拒否と、外部runnerを指定しても使用されないことを確認した。独立レビューでは具体的な回帰は見つからなかった。実PostgreSQLでのrollbackとQuestion・Draft競合は最終検証に残る。

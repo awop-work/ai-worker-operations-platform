@@ -1,0 +1,5 @@
+# Web Browser失敗表示の確認範囲
+
+既存のBrowser Smokeには、Dashboardの503応答後に読み込み中表示が残らないことと、Mapの503応答後に取得失敗画面が表示されることの確認がある。Mapタブ操作やDraft表示、Repository登録の応答別表示も対象に含まれる。
+
+これらの応答はPreviewのFixtureであり、実Control Planeや実DBへの接続ではない。Web変更案を反映した場合は最終SourceからPreviewを作り直して実行する必要がある。現時点では実行していない。

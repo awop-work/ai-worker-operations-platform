@@ -1,0 +1,11 @@
+# Web Browser最終検証の準備
+
+- Worker: Coordinator
+- Outcome: 最終実行の準備のみ。Browser検証は未実施。
+- Execution Repository: web / protocol
+
+WebとProtocolの実在するSourceについて、準備済みsnapshotの記録から内容が変わっておらず、新たなSourceファイルもないことを確認した。作業ツリーですでに削除されている旧Sourceはsnapshotにも含まれていない。Browser検証のため、隔離snapshot内でpreview ServerとSmokeをコンパイルし、生成した2ファイルの構文確認に成功した。製品Repositoryの生成物は変更していない。
+
+SmokeにはMap Draft表示・タブ操作とRepository登録の成功／失敗確認が含まれる。通信は固定fixtureで、実DBや実Control Planeを使わない。外部接続拒否と一時Browser profileの設定を維持し、Browserの起動は変更後の最終確認へ残した。最終実行直前にSourceの内容とファイル集合を再照合する。
+
+Source一覧のSHA-256は`9c06fa35c2ccc47a49968ce35ebb67dbf9da71c845f46b2f6cbfacf8f2369a23`。生成したpreview Serverは`150b52a0c56276a4d076816f3a45296203bde9633f16f4d675e33f7face21bf3`、Browser Smokeは`7b251acb43aba542113c592b33682200ef8b8ddb28f5858497c951d570d2c925`。

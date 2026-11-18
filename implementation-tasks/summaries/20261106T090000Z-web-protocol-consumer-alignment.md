@@ -1,0 +1,9 @@
+# WebのProtocol利用テストの整合
+
+現行Protocolでは内部APIリクエスト生成が結果型を返す一方、WebのAPI Clientテストは旧形式の値として使用していた。Clientが検証するEnvelopeを共通のEnvelope生成関数で直接用意するよう既存テストを修正した。製品のAPI ClientとProtocolの動作は変更していない。
+
+Webの現行固定依存と現行Protocol生成物のそれぞれを用いた分離環境で、テスト全体の型検査と対象18件が成功し、skipはなかった。現行Protocolを用いたWeb本体の型検査、変更ファイルのLint、差分チェックも成功した。反映ファイルは検証済みの案と一致した。
+
+現行Protocolを組み合わせたWebで、上記18件を除く通常・対象画面のAPI／logicテスト225件が成功し、skipはなかった。同じ分離環境でNext.jsの本番ビルドも成功した。
+
+現行Protocolを組み込んだ合成データのローカルプレビューで、ChromeからDashboard・Map・設定の表示と設定更新／復元を確認した。検証用タブとプレビューは終了した。Webの固定依存そのものは更新していない。Commit、Push、公開、Deployは行っていない。

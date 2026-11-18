@@ -1,0 +1,32 @@
+# AWOP-10-35 直近の修正と全体残件
+
+全体はまだ前半で、完了間近ではない。元のCI改善・主要箇所の局所整理に加え、残るclass、constructor／prototype模倣、複雑な判断の整理と最終ソースでの横断検証を続けている。正確な完了率は未算出。概要とMap修正の実DB結果は[前回記録](20261025T015000Z-coordinator-overall-progress.md)を参照。
+
+## RunnerのKeychain接続
+
+試行`6cebf0d3`は既存3ファイルのNative接続classと隣接するテスト用classを通常関数へ変更した。既存の構造的なinterfaceを保ち、使われていないruntime constructor aliasを削除した。Coordinatorは3ファイルの実差分と型検査対象162ファイル、元の8版、Source／emitを照合した。Nativeの実行本体、固定実行先、空の環境・argv、stdin、制限・タイムアウト・入力／出力検証は保持している。
+
+Coordinatorは実際の117 Runner consumerと2テスト入口の型検査を確認し、元／修正後それぞれ13件成功・fail／skip0の実行記録を保存した。読み込み前にchild_processを遮断し、両方ともprocess attemptと実行が0回であることを確認した。テスト用状態の初期化・独立性、呼出順、元のアサーションも保持した。実Keychain・署名・配布操作は行っていない。
+
+Jev評価は条件1・2がSATISFIED 0.76／0.79、検証条件がSATISFIED 0.13で、正式受入は保留。最終Runner Integration、Native build、未署名bundleの確認は、残る変更をまとめた最終ソースで行う。
+
+同じAST集計を更新したところ、Runnerの構文候補は30から28ファイル、classは66から64になった。Control Planeは311候補ファイル・prototype操作候補1106、Webは1候補ファイル、Protocolは14候補ファイルのまま。これらは構文候補であり、すべてが修正必要箇所という判定ではない。全体の進捗率には換算しない。
+
+## 未適用のテスト修正案
+
+読み取り専用レビュー`14c0b8ce`を受け入れた。実際の4ファイルの修正案を確認し、Result配送とArtifactの前提修正を支持した。元の安全条件・異常系は保持されており、現在の関係するSourceの版も、一時コピーで15件成功したものと一致する。ただし、修正案は未適用であり、これを現在の製品ソースの成功とはしない。
+
+DONEについては次の2点を修正する必要がある。
+
+- `integrationConfirmed=false`の遷移確認はWAITINGで先に拒否され、当該条件の検査が効いているかを独立に確認できなかった。7つの必須条件をすべてREVIEWから確認し、別のWAITING／Evidence確認は残す。
+- `input.snapshot`の比較はVerification Snapshotの保持を示すが、Map Versionの保持は示さない。既存のR1 DBテストが持つMap fixtureと成功するDONE遷移を使い、保存済みのfalse flagと既存の非空Map Version群が変更されないことを確認する。
+
+この具体的な不足に合わせ、DONE修正契約を2つの既存テストへ改訂した。製品コード・schemaの変更は含めていない。新しい割当評価は分割・リスクが低確信度のため未割当。Result配送・Artifactも新しい独立レビューを根拠にリスクだけを再評価したが、依然保留。同じ根拠の反復評価や、Gateを迂回する適用は行っていない。
+
+## 次の整理
+
+Control PlaneのPairing交換処理について、既存factoryに5つのasync操作を移してconstructor／prototype模倣を削除する契約を登録した。対象は既存ownerと6つの実利用テストの7ファイル。全Source／TestのAST調査でconstructor呼出9箇所を確認し、うち外部8箇所と内部の旧factory呼出はすべて宣言した範囲に含まれる。別の登録処理からの参照は型用途で、現在のcompiler設定でもruntime importから除かれている。
+
+初期化時のgetter参照順、Origin検査前後のI/O、操作ごとのstore method参照とreceiver、Errorの扱いを保持する。追加の具体的な調査根拠で範囲評価だけを再評価したが、CLEAR 0.45で割当は保留。実装・必要なDB／live transport確認は未完了。同じ根拠での再評価は繰り返さない。
+
+Commit、Push、PR作成、公開、Deployは行っていない。

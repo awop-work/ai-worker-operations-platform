@@ -1,0 +1,11 @@
+# Control Plane局所CI修正の証拠対応
+
+現在のWorkflowを93ca4c4と比較し、maintenanceの単一runをmaintenance→remaining:compiledの2行へ置き換えた場合と、全文が完全一致した。19ファイルの一覧（Demo回帰を含む）、全Job／起動条件／通常check／DB reset・隔離・Jiti／TAP guard／cleanupを保持している。actionsとguard scriptsは基点から差分なし。型検査済みTypeScriptの照合Toolで確認した。
+
+Node24.22.1の実DB検証manifestは、Source Hash7dafa0fcb3d6516c39bcb1225bac13d9ce7acec0ef5b39c40ea075c2c19e8b23とTAP Hashを対応付け、全89件pass、fail／skip／cancel／todoが0と記録している。clean生成したreset CLIとDemo CLI双方の内容Hash、import解決後に想定した不足入力の検証へ到達したことも記録している。
+
+通常checkの構造化実行記録はNode24.22.1、exit0、2185件中1935pass・既存の通常DB無効250skip、fail／cancel／todo0。必須DB89件の0skipとは区別する。実DBは専用loopback PostgreSQL16の作成、対象検査、migration、schema所有権、既存Critical ActionとTAP guard、所有container削除まで実行した記録がある。
+
+今回の別目的のConsumer型確認で作成したControl Planeの現Sourceコピーも、同じSource Hashとなった。CI修正・Node更新を含む現在入力は既存の成功入力から変わっていない。成功済みの通常check・Build・実DBを再実行する必要はない。
+
+[元の最終検証](./20261022T153542Z-coordinator-node24-final-validation.md)と過去の失敗を保持する。局所時間777.323秒／469.261秒は同条件Hosted比較ではない。正式Hosted CI、1-B／1-Cの残りと親全体の終了を、この局所修正の受入で代替しない。実装を追加変更せず、3条件それぞれへ直接の証拠を対応付けて確認する。

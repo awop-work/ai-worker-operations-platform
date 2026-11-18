@@ -1,0 +1,20 @@
+# Remote CancelのSession切替テスト
+
+- Worker: Coordinator
+- Outcome: partial（修正前の再現。製品修正・受入は未了）
+- Execution Repository: runner
+- Updated At: 2026-11-07T03:45:00Z
+
+Runnerの現行Session、Remote Cancel loop、Finalizer、Journalを組み合わせ、HTTPとGit／gh処理を模擬して確認した。claim待機中にSessionを切断・再接続・Generation変更した3ケースと、Remote状態確認の待機中に同じ切替をした3ケースは、取消操作を開始しないという期待に反して失敗した。それぞれSessionを維持した正常系1ケースは成功した。実際のGitHub接続、Commit、Pushは行っていない。
+
+既存のRemote Cancel Finalizer単体5件とloop結合8件は成功した。後者はResult通知消失後の再照合、二重取消防止、Revert再claim、確認送信の失敗も含む。既存ケースだけでは今回のSession切替競合を検出できないため、修正時に両方のタイミングを回帰テストへ含める。途中まで開始された外部Processの停止を、この結果から主張しない。
+
+追加で、既存のproduction host構成5件も成功した。保存Generation、古いGeneration指定の拒否、再接続時の照合順序を含み、通信・Credentialは模擬した。
+
+loop単体でも、pending取得中とclaim待機中の切断・再接続・Generation変更を各3件再現した。旧指示をFinalizerへ渡さないという期待は6件すべて失敗し、Sessionを維持する2件は成功した。Finalizerは模擬し、外部操作は行っていない。
+
+結果通知と確認通知の6ケースもloop単体で調べた。処理完了中の切断後に旧SessionでResultを送ることや、確認一覧・Result確認中の切断後にも確認を送ることを再現した。最初は、送信開始後に切断しても成功応答を受け取った場合に通知済みへ記録しないことを期待したが、既存の再送テストは成功応答の記録を必要とするため、この期待は訂正した。切断中の拒否応答を恒久的な拒否として隔離する扱いも検討対象とする。すべて模擬ポートで、実サーバーの受理は確認していない。
+
+Close・Delete・Revertの各事前観測中に切断、再接続、Generation変更、別Runnerへの切替、停止を起こす計15ケースも、操作を開始しない期待に反して失敗した。接続を維持した各正常系3件は成功した。Session sourceとHTTP・Git／ghは模擬し、loop・Finalizer・Journalを使用した。
+
+同じ3操作について、実Sessionとloop・Finalizer・Journalを接続し、各観測中に切断・再接続・Generation変更・停止を起こした12ケースも失敗した。正常なSessionを維持した各3ケースは成功した。HTTPとGit／ghは模擬ポートを使用した。

@@ -1,0 +1,10 @@
+# Task Group作成の受け渡しを統一
+
+- SupervisorからTask Plan保存までのTask Group作成依存を`taskGroupProductionFactory`に統一し、未使用の別名とSupervisorの中継メソッドを削除した。利用中のWorker Proposal受領・再送は既存の入口に揃えた。
+- Group作成結果に重複していたdisplay sourceの別名を廃止し、server-issuedの正本source、Project／Plan／Contract／Groupの同一性、Transaction境界の確認を維持した。
+- 対象Unit 10件、Unit／Integrationソースの対象型検査、Control Plane全ソースの型検査、対象ESLint、差分チェックが成功した。Integrationの実DB実行は最終検証に残る。
+- 変更後Source SHA-256：Group作成 `9799dd48bd0897bc3f8d6f0d4f57b76bf3d1e94e0fa69072879bc0c1eb79fac7`、Supervisor `be6c67a87e2ec8c6b318de53adff5ef6bad82cb4c634842c4b8059d2a3eaf5c8`。
+
+反映済みソースと一致する検証環境でControl Planeの全テストソース型検査も成功した。
+
+続けて表示作成の`bind`中継とWorker Proposal compositionの重複メソッド・設定名を削除し、実処理の`produce`／`submit`を利用するよう整理した。対象Unit 14件、全ソース・全テストソースの型検査、対象ESLintと差分チェックが成功した。変更後Source SHA-256：表示作成 `75b82a8e3b6648410947a6e8a0fe2e9fed06559ef619c7d273fee43e1ebda710`、Worker Proposal composition `21707cbb0e1c176714bac2bcdd6d2a7198450976dd75ee8beaeb25dd80df0344`。

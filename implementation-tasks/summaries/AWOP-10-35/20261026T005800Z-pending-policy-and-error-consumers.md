@@ -1,0 +1,23 @@
+# 条件判断とError所有者の継続整理
+
+ユーザーが指摘した箇所だけでなく、同種の判断重複、コンストラクタの再現、不要な別名・転送処理を対象に継続している。全体のリファクタリングは未完了。
+
+## Runnerのpending回復
+
+`AWOP-05-03-D2-R3`で、初回回復・Finalize失敗後の観測・ACK喪失後の回復が重複して持っていたmetadataのparse／値照合と、期限からterminal reasonへの判断を既存validation所有者へ集約した。時計とparseの順序、観測だけのinspectと明示renewalの違い、同じhandleでのterminal retryを維持した。不要になったreplacement parserを削除し、実際の利用側も更新した。
+
+変更前後のstrict programは各225入力・30生成物、対象7スイートは各66件成功、失敗・skipなし。型検査と差分検査も成功。Coordinatorは変更後の生成物と現在の入力の対応を確認し、既存36シナリオの全返却値・観測順序・副作用・再試行結果が元の記録と一致することを独立に確認した。元の21文と142アサーションの保持も確認した。実Keychain、Native、全体Integrationを成功とする証拠ではない。
+
+実装報告は参照用のCoordinator資料を見つけられずpartialだった。資料を担当者の所有する一時領域へ具体的に提供した。成功済みテストを繰り返さず、提供資料を確認したcompleted報告を得る手続きを進める。技術的な検証結果と正式受入は区別する。
+
+## Control PlaneのError
+
+共通helperを使う57種類、49所有ファイルの静的レビューを収集した。13種類が認証、5種類がClaim／Queue／Cancel、16種類がFinalizer／transport、23種類がその他のdomain／persistenceに属する。生成側に加え、実際の`new`、`instanceof`、例外matcher、型、再export、Claim派生Errorの関係を移行対象として特定した。これらの数は実装完了数ではない。
+
+別枠の認証6種類について、初回割当は解消済みの待機条件が契約に残っていたため着手されなかった。Coordinatorの契約を訂正し、既存報告・評価履歴を保持して再割当した。現在の実装試行は`e9c56ddc-5124-44fb-924d-e6cae9b4a44a`。認証13種類と関連する7つのテスト用コンストラクタをまとめて移行する次の作業範囲も準備している。
+
+## 継続中・未確認
+
+仕様Repositoryでは、canonical parserの直後に同じDB名制約を再判定する重複を取り除き、既存の3アサーションを正規のparser境界へ移す作業を割り当てた。canonical parserと、過去Application用fixtureに埋め込む独立した安全制約は保持する。
+
+その他の所有者、不要な内部alias／転送処理、現在の設定によるテスト収集、必須の実DB・認可・競合確認、各Repositoryの最終統合検証は残っている。共有helperのレビュー完了や局所テスト成功を、全体完了または対象機能の正式受入とは扱わない。Commit、Push、公開、Deployは実行していない。

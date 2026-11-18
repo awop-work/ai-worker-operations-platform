@@ -7,6 +7,7 @@ on:
       - 'scripts/deployment/**'
       - 'package.json'
       - 'package-lock.json'
+      - '.nvmrc'
       - 'tsconfig.deployment-tests.json'
       - '.github/workflows/deploy-production.yml'
   workflow_dispatch:
@@ -228,7 +229,26 @@ jobs:
             fi
           fi
           docker info >/dev/null
-          docker pull --platform linux/amd64 node:24.14.0-bookworm
+          docker pull --platform linux/amd64 "node:$(node -p 'process.versions.node')-bookworm"
+
+      - name: Prepare AWOP Node.js runtime
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          runtime="$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}"
+          mkdir "$runtime"
+          docker run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" \
+            --volume "$runtime:/runtime" \
+            "node:$(node -p 'process.versions.node')-bookworm" sh -ec '
+              test "$(node --version)" = "v$1"
+              printf "%s\\n" "$1" > /runtime/.awop-runtime-version
+              mkdir -p /runtime/.awop-runtime/bin /runtime/.awop-runtime/lib/node_modules
+              cp /usr/local/bin/node /runtime/.awop-runtime/bin/node
+              cp -a --no-preserve=ownership /usr/local/lib/node_modules/npm /runtime/.awop-runtime/lib/node_modules/
+              ln -s ../lib/node_modules/npm/bin/npm-cli.js /runtime/.awop-runtime/bin/npm
+            ' sh "$(node -p 'process.versions.node')"
 
       - name: Fetch Protocol mirror and remove credential
         shell: bash
@@ -273,7 +293,7 @@ jobs:
             )
           fi
 
-          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+          docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
             git config --global protocol.file.allow always
             git config --global --add url.file:///run/awop-protocol.git.insteadOf ssh://git@github.com/awop-work/awop-protocol.git
@@ -320,7 +340,8 @@ jobs:
             "$MIGRATION_COMPATIBILITY" \
             "$PUBLIC_BASE_URL" \
             "$GITHUB_RUN_ID" \
-            "$GITHUB_RUN_ATTEMPT"
+            "$GITHUB_RUN_ATTEMPT" \
+            "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}/.awop-runtime/bin/node"
 
       - name: Remove Production preflight SSH credential
         if: always()
@@ -349,7 +370,7 @@ jobs:
             )
           fi
 
-          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+          docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
             if [ "$DEPLOY_TARGET" = "control-plane" ]; then
               npm run build:web
@@ -374,13 +395,23 @@ jobs:
           mkdir -p "$release"
 
           package_container="awop-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}-package"
+          runtime="$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}"
 
           docker run --rm --name "$package_container" --platform linux/amd64 \
             --volume "$GITHUB_WORKSPACE/sources/application:/source:ro" \
+            --volume "$runtime:/runtime:ro" \
             --volume "$release:/release" \
             --workdir /source \
-            node:24.14.0-bookworm \
-            bash -lc 'tar --exclude=".DS_Store" --exclude="._*" -czf /release/application.tar.gz .'
+            "node:$(node -p 'process.versions.node')-bookworm" \
+            bash -lc '
+              if [[ -e /source/.awop-runtime || -L /source/.awop-runtime || -e /source/.awop-runtime-version || -L /source/.awop-runtime-version ]]; then
+                echo "Application source uses a reserved AWOP runtime path." >&2
+                exit 1
+              fi
+              tar --exclude=".DS_Store" --exclude="._*" -czf /release/application.tar.gz -C /source . -C /runtime ./.awop-runtime ./.awop-runtime-version
+            '
+
+          cp "$runtime/.awop-runtime/bin/node" "$release/awop-node"
 
           if tar -tzf "$release/application.tar.gz" | grep -Eq '(^|/)\._'; then
             echo "Release contains macOS AppleDouble metadata." >&2
@@ -493,6 +524,7 @@ jobs:
           rm -f "$RUNNER_TEMP/awop-production-preflight-key" "$RUNNER_TEMP/awop-production-preflight-known-hosts"
           rm -f "$RUNNER_TEMP/awop-production-deploy-key" "$RUNNER_TEMP/awop-production-known-hosts"
           rm -rf \
+            "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}" \
             "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
             "$GITHUB_WORKSPACE/sources/application"
 

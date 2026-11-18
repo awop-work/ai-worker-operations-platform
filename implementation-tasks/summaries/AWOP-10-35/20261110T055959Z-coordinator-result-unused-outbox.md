@@ -1,0 +1,6 @@
+# Command Result初期化の不要なOutbox生成を削除
+
+- 結果Repositoryの生成時に使われないOutboxを構築していた処理を削除した。結果の受領・再送時にTransaction内で利用するOutboxは保持し、不正なTransaction Runnerを初期化時に拒否する条件も維持した。
+- Result Repositoryの宣言済み設定と利用元を確認。Outbox専用でResult側に宣言されていない設定は、不要なOutbox生成に伴う偶発的な検証対象から外れる。
+- 生成前後の設定・不正入力8ケース、受領・再送・stale判定の既存32件、対象型検査、Command Outbox全体の警告0のLint、差分チェックが成功。反映後Sourceと検証コピーも一致した。
+- 実DBを含む横断検証は最終段階で実施する。対象ソースSHA-256: `270283ff476050ad862872c188beed54d71c0d26eb8ffbf064c408ce9aa4b47e`。

@@ -1,0 +1,27 @@
+# AWOP-10-35 Workflow fixtureの実DB確認と追加修正
+
+全体は未完了。class構文の削除だけでなく、constructor／prototype模倣、判断の整理、最終検証を続けている。
+
+## 実DBで確認したこと
+
+Project設定の削除漏れは、Workflowの7ファイルで計19行の追加に限定した。Coordinatorは既存Sourceへ戻る逆変換、Project／Userの範囲、transaction、既存23テストの保持を確認した。
+
+固定したSourceの実DBでは23件中19件が成功、4件が失敗し、skipは0件。R6の6件、R7の3件はすべて成功し、前回の設定テーブル外部キーによる後片付け失敗は解消した。別の16成功ケースを、以後のExplore fixtureだけの変更で再実行しない。
+
+Exploreの4失敗は、Task担当者に対応するProject参加データがないため、準備処理のTask INSERTで発生した。MEMBER RoleとACTIVE参加を既存Project／ユーザーの同じtransactionへ追加し、Task削除後の参加・Role削除も補った。15行以外の全文一致、担当者・既存assertion・設定削除の保持、型検査とlintを確認した。
+
+この7テストだけを再実行した結果は3成功・4失敗、skipなし。Task INSERTの参加制約は通過し、次のCommand Outbox INSERTが許可されない`EXPLORE`種別でCHECK制約に違反することが分かった。準備transactionは失敗しており、本来の受理・Rollback・stale・privacy assertionが成功したとは判断していない。各検証で作成した所有コンテナは削除済み。
+
+DBの許可種別、STARTを使うClaim経路、Exploreの論理Command種別と受理時の照合を確認し、正式Ticket AWOP-04-04-D1に対応する読み取りレビューを割り当てた。テスト入力だけの置換や、Schema制約の緩和では処理しない。
+
+## ほかの進行状況
+
+- Queue／Conflictの14ファイルも、設定削除の局所追加まで進んだ。直前Sourceでも再現する11件の型エラーと、型検査対象から漏れた12ファイルを確認した。5つの既存テストと既存Compilerのinclude一覧だけを修正する契約で割り当てている。
+- 削除漏れ49ファイルのうち、基礎12とProduct16は別契約として保持している。監査済みgraphの保持、undefined ID guard、複数Projectと複数cleanup ownerを含む。
+- Runnerのingress fixture class2件、Artifact snapshot fixture class5件、Heartbeat／Lease fixture class2件は実装報告を受領。報告された元／修正後の対象テストは、それぞれ18件、4件、7件成功。Coordinatorによる封印証拠の照合は続行中。
+- RunnerのSourceについて、class構文の検査では見つからないconstructor／prototype模倣を、所有者と状態・identityごとに調べる読み取りレビューを開始した。既存のclass一覧を、この調査の代わりにしない。
+- Protocolの公開Error APIには、class12件とconstructor模倣2件がある。公開constructorと固定commit参照を含むため、実装・利用元の移行案を調査している。Source・wire互換性と、将来必要になる依存参照更新を区別し、公開やPushを実行していない。
+
+Jevによる正式受入と、CoordinatorがSource・実行記録で確認した結果は別に保存している。低確信度の結果や否定回答を、実行前の限定確認で受入済みにしていない。同じ根拠で評価を反復していない。
+
+Commit、Push、PR、公開、Deployは行っていない。

@@ -1,0 +1,7 @@
+# Web API Review後の検証案
+
+独立Reviewは、Dashboardの応答解析で生じたProject不一致エラーを、API経由で保持する継続テストが不足していると指摘した。既存のDashboard APIテストへそのケースを加えた変更案を作成した。
+
+変更案のSHA-256は `8ef6cc140f4b4bda77c06c325ac627a0012dce93e96b69249f71ded0b5b15ff3`。隔離環境で変更前38件、変更案40件が成功し、型検査・対象Lintと共通Browser API Clientの36ケース比較も成功した。解析時の例外を別のErrorに置き換える人工的な誤りは追加テストが検出した。
+
+Webの実ファイルには未反映。BrowserとNext.jsビルドは最終Snapshotで実行する。

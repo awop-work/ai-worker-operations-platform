@@ -1,0 +1,7 @@
+# Checkpoint receipt and remote cancellation errors
+
+Replaced the two Protocol Error factories and throw-only helpers with direct native Errors. Control Plane retains the existing checkpoint failure diagnostic. Remote-cancel record validation now copies own data properties, avoids ordinary getter and Proxy get traps, sanitizes descriptor failures, and validates Claim variants against the first captured record.
+
+Protocol's 215 tests and package check, Runner's 124 focused unit and integration cases, and Control Plane's 49 unit tests passed. The original descriptor leak, inconsistent repeated Claim reads, and missing native-error diagnostic were reproduced by targeted regression checks. A new database integration assertion covers the rejected Result, exact Safety Queue operation, Lease, and checkpoint rows; it compiled and passed lint but was not run against a database.
+
+Production Claim responses arrive as parsed JSON. Arbitrary executable JavaScript Proxy traps cannot be made atomic or side-effect-free by this validation; their descriptor values are still validated. The removed public Error factories, names, and codes require consumer migration as previously authorized. All eight applied files matched tested candidates, Protocol was rebuilt and its 72 outputs refreshed in three local consumers, and both repositories passed `git diff --check`. No commit, PR, or hosted CI operation was performed.

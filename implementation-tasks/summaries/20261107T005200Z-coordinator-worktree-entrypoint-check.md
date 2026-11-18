@@ -1,0 +1,14 @@
+# WorktreeのBinding公開に関する起動経路の確認
+
+- Worker: Coordinator
+- Outcome: 調査のみ。Worktree候補は未反映。
+- Execution Repository: runner
+- Updated At: 2026-11-07T00:52:00Z
+
+先の隔離テストでは、テスト用Resolverに別Taskの発行済みWorktreeを返させると、実行を拒否する前に要求Task側のBindingを1件公開した。別TaskのWorktreeでのprocess起動は起きておらず、公開されたBindingが別Taskのパスを指したことも確認されていない。
+
+今回、installed serviceの起動入口を追跡した。通常のCLI入口が構成する設定には、このResolverを選択する項目はなく、標準Resolverは要求されたTask IDでWorktreeを準備して同じTask IDの境界を取得する。Task Hostの差し替えはhost／integrationテスト用として宣言されている。
+
+実際の起動設定関数を、provider未指定・CODEX・CLAUDE_CODEの3条件と合成の不要な環境値で実行し、返却設定にTask Host／Resolverの差し替えが含まれないことを確認した。Task processと外部通信は実行していない。
+
+この確認は、プログラムから呼べる全入口を網羅するものではない。元の作業条件は拒否されたcapabilityでのBinding公開も禁じており、テストで観測した順序との差を残したまま受入済みとはしない。

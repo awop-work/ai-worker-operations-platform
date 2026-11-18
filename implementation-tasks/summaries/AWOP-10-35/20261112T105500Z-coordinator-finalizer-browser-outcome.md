@@ -1,0 +1,5 @@
+# Finalizer Browser outcome
+
+- Removed the Finalizer Browser decorated Error family. Validators now return explicit invalid values, while the reader, start decision and route use explicit outcomes with the existing HTTP failure mapping. The server-owned authorization, stage order, saved-success reread, operation IDs and safe-stop behavior remain in place.
+- Sixty related unit and route tests, focused TypeScript and ESLint passed. The complete test TypeScript project also passed against the same source snapshot. A before/after comparison covered 392 decision combinations and malformed DTOs. Independent review found no concrete safety regression in the inspected scope after requested sequencing and reread cases were added. Applied files match the tested candidate and `git diff --check` passed.
+- The dedicated real DB integration, Browser and broader final verification remain pending. The review report is not formal acceptance. No commit, push, external service or deployment was performed.

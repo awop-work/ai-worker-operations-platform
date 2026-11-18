@@ -1,0 +1,12 @@
+# Remote CancelのSession切替候補
+
+- Worker: Coordinator
+- Outcome: partial（一時環境の候補。実Repositoryには未反映）
+- Execution Repository: runner
+- Updated At: 2026-11-07T04:35:00Z
+
+旧Sessionによる新たな外部操作・通知を止め、成功応答の通知記録と、途中で切断した操作の実状態照合を維持する候補を一時環境で作成した。対象の型検査と既存・追加テスト128件は成功し、同じ追加テスト39件は変更前に10成功・29失敗だった。HTTP、Credential、Git／ghは模擬し、実GitHub操作は行っていない。
+
+候補の追加調査で、UNKNOWNとして保存されたRevert結果が、再接続後の実状態照合で成功してもJournal上はUNKNOWNのまま通知済みになるケースが見つかった。このケースの回帰テストは失敗している。Journalの終端Resultは既存契約で変更できないため、修正候補を実Repositoryへ適用せず、既存要件と安全な復旧方法を確認する。
+
+元コードでも、旧Resultが拒否されると同じ通知を繰り返し、新しいclaimへ進めないことを模擬テストで確認した。候補は新しいclaimへ進むが、UNKNOWNの記録と新しい成功結果の対応が未解決。独立レビューでは、既存Journalの保存済みResult再送とRemote実状態照合の関係を確認し、提示されたTicketだけでは完全な復旧方式を確定できないと報告された。候補を完成済みとは扱わない。

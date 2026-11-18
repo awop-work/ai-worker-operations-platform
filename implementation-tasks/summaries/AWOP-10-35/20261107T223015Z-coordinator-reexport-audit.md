@@ -1,0 +1,9 @@
+# 変更済みTypeScriptの再export確認
+
+## 確認結果
+
+Control Plane、Runner、Web、Protocolの変更済み・未追跡のTypeScriptを構文解析し、importと再exportだけで構成される変更ファイルを確認した。対象はそれぞれ910、259、89、44ファイルで、該当は0件だった。公開入口を含む未変更ファイルはこの確認の対象外。
+
+確認時の対象内容のfingerprintは、順に`61f135ac241dbabe27ae6df52a0807c12939f455271a53ad2ba88ded7f294dc4`、`46a14435d2176cfe76dbf7c6cffb0c167b5204746fa43aa61a20aa97c4867155`、`d67c4ea934717abc659039cb4a78a37fd20560d67b63480f97df4226bc36d787`、`0e91098b3c944cbf7507e193cc3c4d12ebaff0e082ecbb2bbd62cfb82e47936f`。調査用TypeScriptの型検査も成功した。
+
+これは再exportのみのファイルの確認であり、個々の中継関数、エラー処理、全リファクタリングの完了を示すものではない。

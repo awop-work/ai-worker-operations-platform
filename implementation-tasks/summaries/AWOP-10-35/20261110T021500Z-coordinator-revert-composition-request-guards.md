@@ -1,0 +1,6 @@
+# Cancel照合とRequest画面の整理
+
+- Control PlaneのCancel Revertでは、元の照合順を保って保存済みEvidence、再送対象、重複Bindingの判定を整理した。子Task再計画では、専用DB接続の優先と親接続へのfallbackを明示し、Snapshot Readerの選択を分けた。
+- WebのRequest CenterとRequest詳細では、エラーの`cause`を作る不要なオブジェクト展開を取り除き、Runner待機の分岐を明確にした。同じ不要な展開を既存テストからも除いた。
+- 変更前後の関数を模擬依存付きで比較し、Cancel照合6,568ケースと子Task設定2,196ケースで結果と読み取り順が一致した。Control Planeの関連テスト50件、WebのAPI関連テスト56件、両方の対象型検査・ESLint・差分形式検査が成功した。
+- 実DBと実ブラウザの検証は最終一括検証で行う。ブラウザ用fixtureが現行Web sourceと一致することは確認済み。

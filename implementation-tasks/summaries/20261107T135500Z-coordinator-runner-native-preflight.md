@@ -1,0 +1,5 @@
+# Runner Nativeビルドの最終検証準備
+
+実行計画のRunner検証に合わせ、最終Snapshotの確認手順へmacOS Nativeビルドを加えた。Keychain Bridge、Runner Host、VM Task Hostを隔離ディレクトリへコンパイルし、ビルド中のSwift Sourceとその他の対象Sourceを照合する。
+
+手順自体のTypeScript型検査は成功した。Nativeビルドはまだ実行していない。ビルドの成功は実機でのLaunchAgent起動、Keychain操作、署名・公証、正式配布の成功を意味しない。

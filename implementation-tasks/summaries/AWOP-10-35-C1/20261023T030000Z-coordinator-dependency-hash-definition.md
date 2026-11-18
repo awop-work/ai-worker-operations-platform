@@ -1,0 +1,9 @@
+# Runner依存Snapshotの計算方法
+
+[最終検証](./20261023T024801Z-coordinator-final-current-snapshot.md)の依存Hashは、node_modulesを起点とする相対パスを昇順に並べ、各項目について「相対パスのUTF-8 bytes、NUL、内容、NUL」をSHA-256へ順に渡した値である。通常ファイルは内容bytes、symlinkは参照先のパス文字列のUTF-8 bytesを使う。ディレクトリのsymlinkは辿らず、.env／.env.*というbasenameは対象外とする。
+
+402項目の結果はdd1156512a79608c55ee7fc1e009437c59b829755ae253af4c66ca96960407a1で、実行前後に一致した。
+
+Workerのfc2acdf5aca1fe9dac80360e7f36b64c70c69f2afe73271c8289f167f8c1ad5cは、同じ402項目にnode_modules/というパス接頭辞を付け、symlinkを参照先の内容bytesとして計算した値である。両方式を同じ現時点の依存で再計算し、それぞれの値を再現した。相違は計算方法に由来し、依存変更の証拠ではない。
+
+現在SourceのHash ee9e8327bea0d738a52218c301cfb6d46cd960203ca87d3c8940e7982b568685と、この依存Hashの定義を使って最終検証との対応を確認する。成功済みの同じ入力のテスト、Build、cache Fixture、計測を再実行する必要はない。検証実行者はCoordinator、Workerの担当はソース・依存・記録の突合であり、実行者を混同しない。

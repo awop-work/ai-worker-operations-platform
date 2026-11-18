@@ -1,0 +1,11 @@
+# Draft ingressのエラー分類
+
+- Worker: Coordinator
+- Outcome: 利用箇所と既存テストの照合。実装は未変更。
+- Execution Repository: control-plane
+
+Draft ingressの保存先は、自身のRepository ErrorとMap制約Errorを返す。ingressはTask／Repository不一致、Map Version競合、その他の保存失敗を区別し、任意の外部Errorの名前やcodeだけで認めない。この分類と、allowlist・Scopeの安全な失敗情報は維持する。
+
+一方、保存先の偽実装から「ingress自身が発行したError」を投げて、同じオブジェクトを再送出することを要求するテストは、現在の未commit差分で追加された。製品のDraft Repositoryはそのingress Errorを生成していない。ユーザーの依頼はこの自作Error構造の撤去なので、このテスト専用のオブジェクト同一性を維持するために登録簿や互換factoryを再構築する必要はない。偽装された外部Errorを保存不能として扱うケースと、Repository／Map制約の正当な失敗分類は引き続き検証する。
+
+現行の保存Repository Source SHA-256は`ee556290892736f95463b23b425ca6d7f0a9b94add4dc4a01de121cf5bb08dac`、分類を呼ぶingress policyは`6c8320fa7f569d9cd65be988b5a9079b57de274e9d07d698b89e8055bb271579`、該当unitテストは`6f85fc44c4ef9e7f3ceda9a81b096f6728142bc9bdc4e26edadee3343d5f58ca`。

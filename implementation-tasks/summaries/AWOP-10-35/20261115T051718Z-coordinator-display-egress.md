@@ -1,0 +1,5 @@
+# Dashboard表示と送信先IPの判定
+
+- Dashboardの2つのEvidence表示で重複していた、ローカルPathと認証情報らしい文字列の検出を共通化した。各表示元の長さ・空文字・制御文字の条件は維持した。
+- RunnerのDNS結果は、IPとして解析した種別と申告された種別を照合する形に整理した。未発行の送信先、非公開IP、混在するDNS結果の拒否は維持した。
+- Dashboard関連28件と対象追加4件、RunnerのEgress関連11件、両Repositoryの型検査、Control Planeの対象Lintと差分検査が成功した。反映内容は検証済み入力と一致した。

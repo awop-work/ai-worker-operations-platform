@@ -2,6 +2,16 @@
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+required_node_version="$(<"$repository_root/.nvmrc")"
+if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid required Node.js version in .nvmrc." >&2
+  exit 1
+fi
+local_node_version="$(node --version)"
+if [[ "$local_node_version" != "v$required_node_version" ]]; then
+  echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
+  exit 1
+fi
 target="${1:?deployment target is required}"
 source_directory="${2:?target source directory is required}"
 application_commit="${3:?target commit is required}"
@@ -11,6 +21,12 @@ migration_compatibility="${6:-}"
 public_base_url="${7:?public base URL is required}"
 workflow_run_id="${8:?workflow run id is required}"
 workflow_run_attempt="${9:?workflow run attempt is required}"
+runtime_file="${10:?Linux Node.js runtime is required}"
+if [[ ! -f "$runtime_file" || -L "$runtime_file" ]]; then
+  echo "Linux Node.js runtime is missing or invalid." >&2
+  exit 1
+fi
+runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$runtime_file")"
 
 case "$target" in
   web)
@@ -172,6 +188,7 @@ writeFileSync(output, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 })
 NODE
 
 source_release_id="$target-${application_commit:0:12}"
+cp -- "$runtime_file" "$temporary_directory/awop-node"
 remote_directory="/tmp/awop-preflight-${source_release_id}-${workflow_run_id}-${workflow_run_attempt}"
 ssh "${ssh_options[@]}" "$ssh_target" "mkdir -p -- '$remote_directory' && chmod 700 -- '$remote_directory'"
 scp -P "$ssh_port" \
@@ -181,9 +198,10 @@ scp -P "$ssh_port" \
   -o StrictHostKeyChecking=yes \
   -o BatchMode=yes \
   "$temporary_directory/preflight-manifest.json" \
+  "$temporary_directory/awop-node" \
   "$ssh_target:$remote_directory/"
 
-remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url'"
+remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url' '$required_node_version' '$runtime_checksum'"
 ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
   < "$repository_root/deployment/staging/remote-preflight.sh"
 

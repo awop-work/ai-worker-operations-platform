@@ -1,0 +1,5 @@
+# Initial Analysisの不正Draft検証
+
+現行のInitial Analysis受信処理に、allowlist外の項目を持つDraftを渡した。Draftが実際に解析されたことを確認したうえで、結果が`INPUT_INVALID`となり、Binding読取、Draft読取、Draft保存がいずれも呼ばれないことを確認した。外部DBやBrowserは使っていない。
+
+これは変更前の現行Sourceに対する確認であり、Error整理後の検証結果ではない。変更時には既存の対象テストへ同じ境界を残す。

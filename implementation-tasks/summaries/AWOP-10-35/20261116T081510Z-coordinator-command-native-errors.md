@@ -1,0 +1,5 @@
+# Command Outbox・Result・Replayのエラー整理
+
+- 三つの独自Error生成ファクトリーを除き、各失敗境界で組み込み`Error`を送出する。code・field・nameと発行元の識別を保持し、送信、結果保存、再送と関連テストの呼び出し側を更新した。
+- 変更前後で22個の失敗呼び出しとメッセージ定義を比較した。対象Unit／局所Integration 84件、専用テストDBの隔離スキーマを使うIntegration 5件が成功し、skipはなかった。未通知Commandの復元、重複・競合、古いExecution／世代の拒否、rollbackを確認した。アプリと対象テストの型検査、対象Lint、差分検査も成功した。
+- 独立した読み取りレビューでは具体的な実行時回帰は見つからなかった。旧Error生成関数の削除は今回の明示的な整理対象であり、private package内の呼び出し元を更新した。レビューは対象外の全利用箇所と実行結果を確認できずpartialとなったため、CoordinatorがRepository全体の参照検索と上記実行検証を行った。正式受入は別途必要。

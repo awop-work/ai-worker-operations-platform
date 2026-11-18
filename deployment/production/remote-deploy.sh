@@ -4,13 +4,40 @@ set -euo pipefail
 incoming_directory="${1:?incoming directory is required}"
 release_id="${2:?release id is required}"
 public_base_url="${3:?public base URL is required}"
+required_node_version="${4:?required Node.js version is required}"
+if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid required Node.js version." >&2
+  exit 1
+fi
+runtime_checksum="${5:?Node.js runtime checksum is required}"
+if [[ ! "$runtime_checksum" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Invalid Node.js runtime checksum." >&2
+  exit 1
+fi
+bootstrap_node="$incoming_directory/awop-node"
+if [[ ! -f "$bootstrap_node" || -L "$bootstrap_node" ]]; then
+  echo "Node.js runtime is missing or invalid." >&2
+  exit 1
+fi
+actual_checksum="$(sha256sum -- "$bootstrap_node")"
+if [[ "${actual_checksum%% *}" != "$runtime_checksum" ]]; then
+  echo "Node.js runtime checksum mismatch." >&2
+  exit 1
+fi
+chmod 711 -- "$incoming_directory"
+chmod 755 -- "$bootstrap_node"
+node_version="$("$bootstrap_node" --version)"
+if [[ "$node_version" != "v$required_node_version" ]]; then
+  echo "Expected Node.js v$required_node_version, got $node_version." >&2
+  exit 1
+fi
 manifest="$incoming_directory/release-manifest.json"
 
 cd "$incoming_directory"
 sha256sum -c SHA256SUMS
 
 manifest_values=()
-while IFS= read -r value; do manifest_values+=("$value"); done < <(node --input-type=module - "$incoming_directory/release-manifest.json" "$incoming_directory/application.tar.gz" "$incoming_directory/service.unit" <<'NODE'
+while IFS= read -r value; do manifest_values+=("$value"); done < <("$bootstrap_node" --input-type=module - "$incoming_directory/release-manifest.json" "$incoming_directory/application.tar.gz" "$incoming_directory/service.unit" <<'NODE'
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -96,11 +123,6 @@ if ! sudo -n true; then
   exit 1
 fi
 
-node_version="$(node --version)"
-if [[ "$node_version" != "v24.14.0" ]]; then
-  echo "Expected Node.js v24.14.0, got $node_version." >&2
-  exit 1
-fi
 if ! command -v caddy >/dev/null 2>&1; then
   echo "Caddy is required on the production host." >&2
   exit 1
@@ -140,22 +162,30 @@ preflight_record_file="$(host_path "/var/lib/awop/deployments/$source_release_id
 
 if ! preflight_metadata_json="$(
   sudo -n cat -- "$preflight_record_file" 2>/dev/null |
-    node --input-type=module -e '
+    "$bootstrap_node" --input-type=module -e '
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(1);
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const preflight = JSON.parse(readFileSync(0, "utf8"));
 const pendingMigrations = preflight.migration?.pendingMigrations;
+
+function matchesDeploymentAttempt() {
+  return preflight.sourceReleaseId === manifest.sourceReleaseId &&
+    preflight.target === manifest.target &&
+    preflight.application?.commit === manifest.application?.commit &&
+    preflight.workflowRunId === manifest.workflowRunId &&
+    preflight.workflowRunAttempt === manifest.workflowRunAttempt;
+}
+
+function hasPendingMigrationEvidence() {
+  return Array.isArray(pendingMigrations) &&
+    !pendingMigrations.some((name) => typeof name !== "string" || !/^[A-Za-z0-9_-]+$/u.test(name)) &&
+    new Set(pendingMigrations).size === pendingMigrations.length;
+}
+
 if (preflight.status !== "preflight-succeeded" ||
-    preflight.sourceReleaseId !== manifest.sourceReleaseId ||
-    preflight.target !== manifest.target ||
-    preflight.application?.commit !== manifest.application?.commit ||
-    preflight.workflowRunId !== manifest.workflowRunId ||
-    preflight.workflowRunAttempt !== manifest.workflowRunAttempt ||
-    !Array.isArray(pendingMigrations) ||
-    pendingMigrations.some((name) => typeof name !== "string" || !/^[A-Za-z0-9_-]+$/u.test(name)) ||
-    new Set(pendingMigrations).size !== pendingMigrations.length) {
+    !matchesDeploymentAttempt() || !hasPendingMigrationEvidence()) {
   throw new Error("No matching successful Production preflight record.");
 }
 process.stdout.write(JSON.stringify({
@@ -168,8 +198,8 @@ process.stdout.write(JSON.stringify({
   echo "A matching successful Production preflight record is required before deployment." >&2
   exit 1
 fi
-preflight_migration_status="$(node --input-type=module -e 'process.stdout.write(JSON.parse(process.argv[1]).preMigrationStatus ?? "not-checked")' "$preflight_metadata_json")"
-pending_migrations_json="$(node --input-type=module -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).pendingMigrations))' "$preflight_metadata_json")"
+preflight_migration_status="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.parse(process.argv[1]).preMigrationStatus ?? "not-checked")' "$preflight_metadata_json")"
+pending_migrations_json="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).pendingMigrations))' "$preflight_metadata_json")"
 
 record_temp="$(mktemp)"
 deployment_status="in_progress"
@@ -186,7 +216,7 @@ prior_schema_compatibility="unknown"
 stage_results=()
 while IFS= read -r stage_result; do
   [[ -n "$stage_result" ]] && stage_results+=("$stage_result")
-done < <(node --input-type=module -e '
+done < <("$bootstrap_node" --input-type=module -e '
   const metadata = JSON.parse(process.argv[1]);
   for (const [stage, result] of Object.entries(metadata.stages ?? {})) {
     console.log(`${stage}:${result}`);
@@ -213,7 +243,7 @@ record_release() {
     MIGRATION_COMPATIBILITY="$migration_compatibility" \
     PREVIOUS_RELEASE_ID="$previous_release_id" \
     STAGE_RESULTS="$stages" \
-    node --input-type=module - "$manifest" <<'NODE' > "$record_temp"
+    "$bootstrap_node" --input-type=module - "$manifest" <<'NODE' > "$record_temp"
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
@@ -292,18 +322,26 @@ NODE
 }
 
 publish_release_record() {
-  if [[ "$deployment_status" != "succeeded" && -f "$release_record_file" ]] &&
-      node --input-type=module - "$release_record_file" <<'NODE'
+  if [[ "$deployment_status" != "succeeded" ]]; then
+    local prior_status
+    if ! prior_status="$(sudo -n "$bootstrap_node" --input-type=module - "$release_record_file" <<'NODE'
 import { readFileSync } from "node:fs";
 const [recordPath] = process.argv.slice(2);
+let contents;
 try {
-  process.exit(JSON.parse(readFileSync(recordPath, "utf8")).status === "succeeded" ? 0 : 1);
-} catch {
-  process.exit(1);
+  contents = readFileSync(recordPath, "utf8");
+} catch (error) {
+  if (error.code === "ENOENT") process.exit(0);
+  throw error;
 }
+process.stdout.write(JSON.parse(contents).status === "succeeded" ? "succeeded" : "");
 NODE
-  then
-    return 0
+    )"; then
+      return 1
+    fi
+    if [[ "$prior_status" == "succeeded" ]]; then
+      return 0
+    fi
   fi
   sudo install -o root -g root -m 0644 "$record_temp" "$release_record_file"
 }
@@ -370,7 +408,7 @@ rollback_after_application_failure() {
     stop_after_failed_recovery
     return 0
   fi
-  if ! node --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
+  if ! "$bootstrap_node" --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
 import { readFileSync } from "node:fs";
 const [recordPath, releaseId, target, migrationCompatible] = process.argv.slice(2);
 try {
@@ -379,18 +417,29 @@ try {
   const artifactDigest = record.artifactDigest;
   const sourceReleaseId = `${target}-${commit?.slice(0, 12)}`;
   const migration = record.migration;
-  const valid = record.environment === "production" && record.status === "succeeded" &&
-    record.currentStage === "release-success" && record.releaseId === releaseId &&
-    record.target === target && typeof commit === "string" && /^[0-9a-f]{40}$/u.test(commit) &&
-    typeof artifactDigest === "string" && /^[0-9a-f]{64}$/u.test(artifactDigest) &&
-    record.sourceReleaseId === sourceReleaseId &&
-    releaseId === `${sourceReleaseId}-${artifactDigest.slice(0, 16)}` &&
-    record.stages?.["release-success"] === "succeeded" &&
-    (target !== "control-plane" || (migrationCompatible === "true" &&
+
+  function matchesReleaseIdentity() {
+    return record.releaseId === releaseId && record.target === target &&
+      typeof commit === "string" && /^[0-9a-f]{40}$/u.test(commit) &&
+      typeof artifactDigest === "string" && /^[0-9a-f]{64}$/u.test(artifactDigest) &&
+      record.sourceReleaseId === sourceReleaseId &&
+      releaseId === `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`;
+  }
+
+  function hasSuccessfulReleaseProvenance() {
+    return record.environment === "production" && record.status === "succeeded" &&
+      record.currentStage === "release-success" && matchesReleaseIdentity() &&
+      record.stages?.["release-success"] === "succeeded";
+  }
+
+  function hasCompatibleMigrationEvidence() {
+    return target !== "control-plane" || (migrationCompatible === "true" &&
       migration?.postMigrationStatus === "up-to-date" &&
       ["none", "applied"].includes(migration?.appliedMigrations?.status) &&
-      Array.isArray(migration?.appliedMigrations?.names)));
-  process.exit(valid ? 0 : 1);
+      Array.isArray(migration?.appliedMigrations?.names));
+  }
+
+  process.exit(hasSuccessfulReleaseProvenance() && hasCompatibleMigrationEvidence() ? 0 : 1);
 } catch {
   process.exit(1);
 }
@@ -406,6 +455,11 @@ NODE
     local prior_schema_status_output
     if ! prior_schema_status_output="$(sudo -u awop-control-plane sh -c '
       set -eu
+      if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+        [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+        PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        export PATH
+      fi
       export DATABASE_URL="$(cat "$1")"
       exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
     ' sh "$database_url_file" "$prior_release_root" 2>&1)"; then
@@ -454,6 +508,11 @@ NODE
     local rollback_status_output
     if ! rollback_status_output="$(sudo -u awop-control-plane sh -c '
       set -eu
+      if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+        [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+        PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        export PATH
+      fi
       export DATABASE_URL="$(cat "$1")"
       exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
     ' sh "$database_url_file" "$prior_release_root" 2>&1)" ||
@@ -633,6 +692,30 @@ else
   sudo chown -R root:"$service_group" "$release_root"
   sudo chmod -R o-rwx "$release_root"
 fi
+if ! sudo bash -s -- "$release_root" "$runtime_checksum" "$required_node_version" <<'VERIFY_AWOP_RUNTIME'
+set -euo pipefail
+runtime="$1/.awop-runtime"
+if [[ ! -f "$1/.awop-runtime-version" || -L "$1/.awop-runtime-version" || "$(<"$1/.awop-runtime-version")" != "$3" ||
+      ! -d "$runtime" || -L "$runtime" || ! -d "$runtime/bin" || -L "$runtime/bin" ||
+      ! -f "$runtime/bin/node" || -L "$runtime/bin/node" || ! -x "$runtime/bin/node" ||
+      ! -f "$runtime/bin/npm" || ! -x "$runtime/bin/npm" ]]; then
+  echo "Release Node.js runtime is missing or invalid." >&2
+  exit 1
+fi
+checksum="$(sha256sum -- "$runtime/bin/node")"
+if [[ "${checksum%% *}" != "$2" ]]; then
+  echo "Release Node.js runtime does not match the bootstrap runtime checksum." >&2
+  exit 1
+fi
+VERIFY_AWOP_RUNTIME
+then
+  exit 1
+fi
+release_node_version="$(sudo -u "$service_user" "$release_root/.awop-runtime/bin/node" --version)"
+if [[ "$release_node_version" != "v$required_node_version" ]]; then
+  echo "Release Node.js runtime version does not match v$required_node_version." >&2
+  exit 1
+fi
 record_stage "release-preparation" "succeeded"
 
 if [[ "$target" == "control-plane" ]]; then
@@ -670,6 +753,11 @@ VERIFY_CONTROL_PLANE_RELEASE
 
   if ! sudo -u awop-control-plane sh -c '
     set -eu
+    if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+      [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+      PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      export PATH
+    fi
     export DATABASE_URL="$(cat "$1")"
     exec "$2/node_modules/.bin/prisma" validate --schema="$2/prisma"
   ' sh "$database_url_file" "$release_root" >/dev/null 2>&1; then
@@ -691,6 +779,11 @@ if [[ "$target" == "control-plane" ]]; then
   set +e
   pre_status_output="$(sudo -u awop-control-plane sh -c '
     set -eu
+    if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+      [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+      PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      export PATH
+    fi
     export DATABASE_URL="$(cat "$1")"
     exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
   ' sh "$database_url_file" "$release_root" 2>&1)"
@@ -726,9 +819,14 @@ if [[ "$target" == "control-plane" ]]; then
   applied_migrations_json='{"status":"unknown","names":[]}'
   if ! sudo -u awop-control-plane sh -c '
     set -eu
+    if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+      [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+      PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      export PATH
+    fi
     export DATABASE_URL="$(cat "$1")"
     cd "$2"
-    exec /usr/local/bin/npm run db:migrate
+    exec "$2/.awop-runtime/bin/npm" run db:migrate
   ' sh "$database_url_file" "$release_root" >/dev/null 2>&1; then
     echo "Control Plane forward Migration failed; deployment stopped." >&2
     stop_for_unknown_migration_state
@@ -771,6 +869,11 @@ if [[ "$target" == "control-plane" ]]; then
   post_status_output=""
   if ! post_status_output="$(sudo -u awop-control-plane sh -c '
     set -eu
+    if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+      [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+      PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      export PATH
+    fi
     export DATABASE_URL="$(cat "$1")"
     exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
   ' sh "$database_url_file" "$release_root" 2>&1)"; then
@@ -785,7 +888,7 @@ if [[ "$target" == "control-plane" ]]; then
     stop_for_unknown_migration_state
     exit 1
   fi
-  applied_migrations_json="$(node --input-type=module - "$pending_migrations_json" <<'NODE'
+  applied_migrations_json="$("$bootstrap_node" --input-type=module - "$pending_migrations_json" <<'NODE'
 const [pendingJson] = process.argv.slice(2);
 const names = JSON.parse(pendingJson);
 if (!Array.isArray(names) || names.some((name) => typeof name !== "string")) {
