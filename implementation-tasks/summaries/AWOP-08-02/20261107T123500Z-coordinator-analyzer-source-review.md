@@ -1,0 +1,14 @@
+# Generic Analyzer の実装照合
+
+- Task: AWOP-08-02、revision 4、attempt 9961c71e-f34c-4884-a671-1d24d07d77de
+- Worker: Coordinator
+- Outcome: 実装と検証内容を照合。正式受入の評価は継続中。
+- Execution Repository: control-plane
+
+旧契約の差分では、独自のError constructor、6種類のError code、メッセージ表を削除している。現在のControl Planeの`src`と`tests`を検索すると旧Error名とGit失敗codeは偽装例外のテスト2箇所だけに残り、製品コードでは参照されない。対象6モジュールにはErrorの識別用registryや装飾したError factoryはない。契約ファイルは型と定数を自ら定義し、再exportだけの中継ファイルではない。
+
+Git呼出しでは`tryGenericAnalyzerGit`が外部コールバックの返値を文字列かどうか確認し、例外は値を読まず未取得として扱う。省略可能なHEAD取得とBlobの大きさ・内容の取得は未取得として扱い、必須操作は固定文言の組込みErrorを投げる。Gitのプロセス起動は固定の環境と出力上限を持ち、revisionは`--end-of-options`より後に渡す。
+
+テスト内容も確認した。単体テストはroot外へのpath、通常・偽装・プロパティを読めない例外、Git出力の不正、Binary／読取不能、出力順を検証する。ローカルGit連携は初回・差分・過去Commit、file／symlink、Binary／submodule、存在しないCommit、2,048ファイル、大きなtreeとBlobを検証する。現行attemptとCoordinatorの一括検証で単体15件、Git連携10件とも失敗・skipなし。限定型検査、Lint、差分の空白検査も成功し、一括検証中の対象source fingerprintは変わっていない。
+
+照合した主なSourceのSHA-256: contract `7a5bde0d9c7ea682f119abaf363bf23cbd01ffc2a1e92b43f87fcc8654517fd7`、input `bf2155792eacebbacbd050506064a156acbf21f02a21d69dbdeb40dc8a69926b`、Git `578c347902b3b7980f4363aa3cb74c0f74e15d2005b14a6262e216b5c0c8df81`、analysis `4d897f490e50da8cf00a50bd0555c7b5b5cf2d3799309b78dcb32a73731bd21a`、Analyzer `871e484216ee0f0421dadcb69551ff416c86a19b879a402f1bfd9d8d703244e1`、Incremental Analysis `7c137174a5ca3a9e4beab3ee81a20c8e35517267366821851ba9087cdee19ad4`。単体テストは`a04ce1a674b2c701a78e290f0fa3513070303f0112d4157079f891f36373d627`、Git連携テストは`aa06a1606780c371cfe63785de538e494c54b437de29b73c7ac2e65ee47b8e6d`。

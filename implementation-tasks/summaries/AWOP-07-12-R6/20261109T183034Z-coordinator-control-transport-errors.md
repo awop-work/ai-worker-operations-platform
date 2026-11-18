@@ -1,0 +1,6 @@
+# Remote Cancel Transportのエラー整理
+
+- Transport固有の装飾Errorと発行識別を削除した。Post-Revert確認の入力不正は明示的な結果としてRouteへ返し、利用不能は組み込みErrorで扱う。結果Routeは既存Repositoryが発行したstaleだけを409へ分類する。
+- 現行の認証・入力・保存先失敗について401／400／409／503を確認し、偽装されたstaleコードは503とした。内部のTransport Error factoryを注入する旧契約は削除し、既存の実Repository由来のstaleへテストを合わせた。
+- 関連Unit 28件、Control Plane Test型検査、変更箇所のLint、差分形式検査が成功した。検証したSourceと反映後のSourceは一致した。実DBは最終一括検証まで未実行であり、RunnerのSession切替競合も別途未解決。
+- 認証とRepositoryの権限確認を対象に含めて読み取りレビューをやり直した。確認範囲に今回の変更による修正対象は見つからず、実DBとproduction buildでの識別は未検証と報告された。報告の完全性評価は閾値未満のため、レビューの正式受入は未了。

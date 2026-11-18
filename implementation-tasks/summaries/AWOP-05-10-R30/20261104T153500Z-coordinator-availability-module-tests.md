@@ -1,0 +1,7 @@
+# Availability のモジュール境界検証
+
+- 対象: Runner Availability の認証拒否と障害応答。
+- コンパイル済みの unit test から、別モジュール経由の認証拒否と、偽装エラーメッセージの2件を実行し、いずれも成功した。
+- 検証時の主要ソース: Runner Authentication `be0b11e1e04e587677a46d5ac68434229e1347098cd815fe717177a252d5cda9`、Availability `77652000c82084dd391f48dc2d55b3908a09d69b39b95d8e6857c45bc4976883`、Device Route `6ddef1010496a78b7b8b83b0944ac92ec027f6af6d32410245602523293d1979`、対象テスト `86896028daa99fe2a8ea51d930508130f2f603346ecefbc0dc223cbff8d72f86`。
+- 対象テストは認証情報が見つからないケースであり、認証情報行がある場合の失効・期限切れや実DBのrollback・競合は別途確認が必要。
+- その後、認証情報行の不一致・失効・期限切れ、依存障害、fake上のrollbackを追加した。トランザクション処理の整理後、別モジュール境界の4件を再実行し成功した。再実行前後の Availability は `d481914c14576d48c0870601b7d9e9a144c704e5ba142d35248c0bdf08c219de`、対象テストは `fc891d720ff4a2e8f0eea2fd6f8df46936cb81787ee1d33376e3efc549c35b85` で一致した。実DBの検証は未実施。

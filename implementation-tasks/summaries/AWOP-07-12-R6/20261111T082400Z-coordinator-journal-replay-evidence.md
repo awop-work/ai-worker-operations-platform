@@ -1,0 +1,5 @@
+# Remote CancelのJournal再送確認
+
+- 現行FinalizerとJournal、偽の外部操作を使い、旧attemptのUNKNOWN保存後に新attemptでRemoteのCLOSEDを観測するケースを再現した。
+- 再観測結果はSUCCEEDEDで返る一方、送信済みになるのは保存済みのUNKNOWNだった。外部操作の再実行はなかった。この再現は修正の成功を示さない。
+- 実装は変更していない。保存済みResultの不変性、古いattemptの拒否と再照合を両立する修正、および実Route・専用DBでの確認が残る。

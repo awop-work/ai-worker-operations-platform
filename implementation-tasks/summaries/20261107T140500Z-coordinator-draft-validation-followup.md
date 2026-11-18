@@ -1,0 +1,6 @@
+# Draft入力・保存境界の検証追加
+
+- 独立Reviewの対象範囲では、Draft独自Errorの`code`・`field`を外部の製品処理が読む箇所は見つからなかった。保存処理内のSupervisor不正、正規のMap Version競合、Task／Repository不整合、未知の例外は、それぞれ従来の安全な失敗文言を維持する必要がある。
+- Initial Analysisの受信処理はDraftを解析してから保存する。既存の上位Adapterテストには不正なschemaのケースがあるが、下位の保存入口で「allowlist外のDraftが`INPUT_INVALID`となり、保存が呼ばれない」ことを明示するケースは確認できなかった。変更時にこの境界を対象テストへ加える。
+- 保存済みDraftの不正値については、Map適用の拒否と対象データ不変、および承認読取の安全な失敗を既存テストと照合し、不足する場合だけ追加する。別のImpact workflowに対する追加書込み失敗注入は、Draft parserから呼ばれないためこの変更には含めない。
+- Review報告はタスク本文とBrowserテストを読めていないため部分報告であり、受入済みとはしていない。実DB・Browserは最終検証へ残す。

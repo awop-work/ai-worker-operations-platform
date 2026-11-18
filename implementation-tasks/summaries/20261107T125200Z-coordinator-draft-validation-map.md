@@ -1,0 +1,13 @@
+# Draft入力の検証範囲
+
+- Worker: Coordinator
+- Outcome: テスト内容を照合。変更後の検証と最終DB／Browserは未実施。
+- Execution Repository: control-plane / web
+
+一括実行した30件は、Draft入力unit 8件、Draft変換・Error unit 6件、Supervisor Impactのin-memory連携8件、Initial Analysisの直接受信8件で構成される。Draft入力ではallowlist、絶対Path、秘密値を含む不正データ、getter／Proxy、Project不一致時に認可・読取・保存が呼ばれないことを確認する。直接受信では入力不正、Scope拒否、競合・再送と保存失敗の分類を確認する。現時点の30件は変更前の基準であり、変更後は同じまとまりを再実行する。
+
+最終DB検証対象のMap domainテストは、一時Git RepositoryからDraft受信、競合、Map適用までを専用DBで通し、複数Impactの拒否時にMapやTaskが変わらないことと、適用途中の明示的なrollbackを確認する。Initial Impact Baselineテストは専用DBの一時schemaでInitial Analysis Draft受信・Baseline保存を確認する。不正な保存済みDraftの検証後に書込みがないことは、該当ケースが不足していれば対象テストに加える。これらはまだ今回の変更後には実行していない。
+
+最後にまとめるWeb Browser smokeの既存Map操作は、Draft表示とAPI応答、Mapのタブとキーボード操作、保存済み・空・取得失敗の表示を確認する。BrowserのAPI応答はfixtureであり、実DBやControl Planeとの接続確認ではない。上記の実DB検証とは別に実施する。
+
+テストSourceのSHA-256: Draft入力unit `6f85fc44c4ef9e7f3ceda9a81b096f6728142bc9bdc4e26edadee3343d5f58ca`、Draft変換unit `84d3fa5baade1c73e8a5f03aca95edd296c0cad415e0c48d85a0d1fd749d5572`、Supervisor Impact連携 `441270d866d1334d66759f300001204219fdcdaa40fc96b14c59f377296b74d1`、Initial Analysis直接受信 `e8787c4ad4ded1e9b4f1209803b7d141360378b04c108120e3557f71752a2604`、Map domain実DB `02c00d1477ab6e75ae8600d099acef259f8c52f9f59aaae869bb04dd556a317e`、Initial Impact Baseline実DB `0c14cd08433b5939969129c3c9645619bbad40864c92dc52ccb8b220ff276828`、Web Browser smoke `746205f1e236902d0e4bc979f8995ab54cd1980768bf60994348f42254e6f22b`。

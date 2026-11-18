@@ -1,0 +1,6 @@
+# Conflict Decision保存のError整理
+
+- Repository固有の装飾付きErrorと発行済みErrorの登録を削除し、入力・Project境界・保存障害・不整合を組み込みErrorで扱う形にした。Generation Fenceの既存識別、Snapshotの再検証、参照とactorの照合、Project限定検索は維持した。
+- JSON変換では最初の不正値で従来どおり走査を止め、想定外の例外は保存障害として秘匿する。ローカルの組み込みError一つを再帰の中断に使い、Error登録や独自classは設けていない。
+- 初案で一覧走査の例外漏れと特殊配列の変換差が見つかったため、変更前に再現してから修正した。改訂案の関連Unit 69件、TypeScript検査、対象ESLint、差分形式検査が成功し、反映後の`src`と`tests`は検証済み候補と一致した。
+- 再レビューでは上記2件の修正を確認し、新たな具体的な安全性・プライバシー上の回帰は見つからなかった。複数の不正な行が同時にある場合、一覧処理が選ぶ内部エラーの順序は変わり得る。レビューの正式受入と、実DBでのcaller-owned transaction rollback検証は未完了。

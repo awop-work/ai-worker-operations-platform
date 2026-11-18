@@ -1,0 +1,11 @@
+# Draft ingressの内部Error利用先
+
+- Worker: Coordinator
+- Outcome: 利用先の調査。実装は未変更。
+- Execution Repository: control-plane
+
+製品Sourceで`ChangeSetDraftIngressError`の判定を使うのは、Draft ingress自身の保存失敗変換だけだった。codeとfieldを受信側で読む製品利用先は見つからず、Initial Analysis受信はparserの例外を`INPUT_INVALID`に、保存済みDraftの読取・Map適用は既存の安全な読取失敗・状態競合へ変換する。安全なErrorメッセージと実際の外側の分類は維持し、テスト専用に保持していた独自Errorのname・code・fieldと発行同一性は互換中継を作らず取り除ける。
+
+保存失敗変換には注意が必要。同じtry内で作ったSupervisor Impact不正と、Repositoryが投げるMap Version競合／Task-Repository不整合／その他の失敗を区別する。予期しない例外や偽装されたcodeを信用せず保存不能へ収束させ、検証順と副作用の順序を変えない。必要な箇所だけ明示的な結果として渡し、単純な異常終了には組込みErrorを直接使う。
+
+現行parserのSHA-256は`8604032f7cdc498215fee854c378491cd980dcd2b0313deaa1b40f316a0b24de`、ingress policyは`6c8320fa7f569d9cd65be988b5a9079b57de274e9d07d698b89e8055bb271579`、Initial Analysis受信は`92aa774a6b42ba7e404dd9826f8372f26f2b3a0ad814f0bed7203de1dafa24af`、保存済みDraft読取は`d99cd3f3a8cc3fe2127d28464fa6023e9d2f41a8c0919432d7bff3d986516474`。

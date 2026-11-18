@@ -1,0 +1,11 @@
+# WebのローカルProtocol依存更新
+
+- Worker: Coordinator
+- Outcome: ローカル依存を更新。Source／lockfileの変更なし。
+- Execution Repository: web / protocol
+
+Webのインストール済みProtocolには現行Sourceから作ったビルドと異なるファイルが13件あった。現行Sourceの内容とファイル集合がビルド時から変わっていないことを確認し、旧Packageを退避してからWebのローカル依存を差し替えた。差し替え後は全70個の配布ファイルとpackage metadataが現行ビルドに一致し、WebからのProtocol importも成功した。Control PlaneとRunnerのローカル依存も同じビルドと一致した。
+
+Webのpackage.jsonとlockfileは操作前後で変更していない。lockfileは既存のGit revisionを参照するため、今後依存を再インストールすると今回のローカル差し替えは保持されない。現行Protocolを共有する正式な依存更新は、そのSourceを共有できるrevisionが存在してから行う必要がある。Commit、Push、外部接続、Browserの起動は行っていない。
+
+旧Packageの内容一覧と差し替え先の照合表のSHA-256は`d553807e9cc5378799796346b7e95053b0525c70f9325a5f66fb2c7077bff5c6`。Source fingerprintはBrowser最終検証の準備記録に記載した。

@@ -1,0 +1,5 @@
+# Runner未署名配布物の最終検証準備
+
+リファクタリング計画にある未署名配布物とDMGの検証を、Runnerの最終Snapshot検証手順へ加えた。隔離ディレクトリでTypeScriptとNativeをビルドし、手元のNode.js 24.22.1から未署名BundleとDMGを生成・検証する。利用するNode runtimeとライセンスファイルの存在は確認した。
+
+手順のTypeScript型検査は成功した。Bundle／DMGはまだ生成・検証していない。手元のruntimeを使う確認であり、公式Archiveのchecksum確認、署名、公証、正式配布を意味しない。

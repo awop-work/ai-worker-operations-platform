@@ -1,0 +1,7 @@
+# Cancel terminalのエラー処理整理
+
+- Terminal Applicationの独自Error生成と識別を除き、入力や永続化の失敗には組み込みErrorを直接使うようにした。登録済みRepositoryで呼び出し元のない単独のcreate／readと専用transaction runnerも削除した。
+- InsertのDB競合は安全な結果として取消側へ渡し、通知処理やcommitの前に例外でtransactionを中断する。既存のterminal側の再試行処理を維持し、他のhandoff経路にも新たな再試行を追加していない。生のDBエラーは結果へ含めない。
+- 関連単体テスト19件、Control Planeテストと負荷診断の型検査、対象Lint、差分検査は成功。競合を模した失敗の後、Task、Reservation、履歴、Audit、通知などが戻ることを確認する実DBテストを追加したが、実DBでの実行は未実施。
+- 候補レビューでは本番経路の具体的な回帰は見つからなかった。Protocolの指定範囲を誤ったため報告は部分的であり、Coordinatorが実際のProtocol Source 58ファイルを別途検索して削除対象への参照がないことを確認した。レビュー報告と実装の正式受入は未完了。
+- Commit、Push、外部公開は行っていない。
