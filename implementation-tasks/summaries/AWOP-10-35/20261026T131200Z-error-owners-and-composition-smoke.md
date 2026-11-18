@@ -1,0 +1,31 @@
+# AWOP-10-35 実行Summary
+
+- Worker: Coordinator
+- Attempt: Error所有者とComposition Testの成果物照合
+- Outcome: partial
+- Execution Repository: spec
+- Updated At: 2026-10-26T13:12:00Z
+
+## 実行結果
+
+特殊なSource Error 10系統を既存9ファイルの通常の生成関数と識別関数へ移行した。Callerを含む変更は34ファイル。新しいModuleは追加していない。共通Helperは、名前の上書きを明示的に省略できる条件だけを追加し、既存の文字列指定による上書きを維持した。既存の派生Errorでは基底の名前を上書きし、基底・派生双方の識別が成立する必要があるため、「既に名前を持つ場合は上書きしない」という処理は導入していない。
+
+Coordinatorは元のScope／Helper所有者のSource、34個の現在の差分、実際のBuilderから保存された173個の文、両Programの286ルート・770入力、各560個の生の生成物と実行用生成物を照合した。strict・`noEmitOnError: true`で両Programの診断は0件。658件の生成結果比較と、別途2種類の派生Errorの名前・識別確認に不一致はなかった。3か所のメッセージ選択は、Field優先順位と厳密なCode比較を保って整理した。
+
+対象の局所Testは最初の136件中133件成功、新規TestのProject ID不足で3件失敗した。Fixture修正後の対象17件は全て成功し、失敗・skipとも0件。残り119件は最初の成功記録を保持している。最終Sourceで136件をまとめて再実行したという記録ではない。Lintはエラー0件、従来の警告31件を維持し、差分検査も成功した。Compiler・設定・入力・生成物と保存結果を照合し、成功済みTestをCoordinatorが再実行することはしていない。Toolの現在のHashは照合したが、このError検証では実行時点のTool Hashを不変な形で記録していなかった。これらの限界とJevの低確信度は保持し、正式受入済みとはしていない。
+
+## Composition Testの修正
+
+前回の状態所有者52個の試行について、Hostの実際の開始・終了時刻と終了理由を確認した。実行時間は1,800.655秒、終了理由はtimeout、正式Reportはなかった。共通基盤の1,800秒制限による終了を根拠に、通常のretryを通し、既存の実装・検証記録から再開した。過去の失敗や評価は保持している。
+
+新しい編集は既存のComposition Test 1ファイルのみ。アプリ側は変更していない。空のRequest作成後にはメッセージもCommandも増えないことを確認し、続いて本文を明示的に送る実際のConversation APIを呼ぶ。ProductionのTransaction callback、参加者・権限・Generation・Binding・Context・永続Command・Claimの処理を、限定したFake I/Oで実行する。本文を持つ`REQUEST_MESSAGE`／`WEB`のCommandが1件保存され、RunnerのClaimで同じCommandを受け取り、その次は空になることを確認した。直接の旧Sender呼び出しを要求する2つの古いAssertionを置き換え、他の認証・監査・非公開情報・Readの67個のAssertionは順序どおり保持した。
+
+Coordinatorは修正後の476ルート・997入力、実行時のCompiler／Tool・設定、782個ずつの生の生成物と実行用生成物、実際の5つの動的Route入口を照合した。strict・`noEmitOnError: true`で診断0件。修正した1シナリオは成功し、失敗・skipとも0件。Lintのエラー・警告と差分検査の問題も0件だった。新しいReportの完全な変更Manifestは136件で、共通ReportのPath表示上限とは分けて保存した。照合時点の現在の997入力に差異はなかった。
+
+元の52所有者・136ファイル・6,187個のAssertion対応と、489件の過去の成功記録を保持した。これを最終版で全490件が成功したという主張にはしていない。先行するError変更と、承認済みの既存Project Context追加も保持している。
+
+## 継続中の作業と未確認
+
+残るSource State所有者35個は、Repositoryや入力を整えるFactoryの22系統と、サービス・Generic Queue・公開Data等の13系統に分けた。現在は前者22系統を割り当てて実装中。Coordinatorは割り当て前に22個の所有者と184個の変更候補の現在の版が、保存した参照Graphと一致することを確認した。後者13系統と、テスト用State 113個・Error 22系統も残る作業である。
+
+Browser、Production Build、広範なIntegration、実DB、Native・Release境界は、ユーザーの指示どおりコード修正後にまとめて検証する。Browserは起動していない。Hosted CIの比較と正式受入も未完了。Commit・Push・公開・Deploy・外部設定変更は行っていない。

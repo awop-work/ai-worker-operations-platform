@@ -1,0 +1,4 @@
+# RunnerのProvider権限照合
+
+- Provider権限の事前判定とPolicy Snapshotで重複していたProject・本人・Provider・Adapter・Accountの照合を共通化し、取得済み値に対する不要な再確認を除いた。
+- 5項目それぞれの不一致とPolicy Version不一致が拒否されることを確認した。変更前後の18ケースで判定結果と入力プロパティの読取順を比較し、型検査、関連3テスト、差分の形式検査が成功した。

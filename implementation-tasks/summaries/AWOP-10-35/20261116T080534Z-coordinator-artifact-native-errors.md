@@ -1,0 +1,5 @@
+# Artifact Repositoryのエラーと中継の整理
+
+- 個別のError生成ファクトリーを除き、既存の失敗境界で組み込み`Error`を送出する。エラーのcode・field・name・発行元識別は維持し、容量・保持・再試行などの呼び出し元とテストを更新した。Persistence内で同じ関数へそのまま中継する二つの関数も削除した。
+- Artifact storage・share・容量計測のUnit 47件と、専用テストDBの一時スキーマを使うIntegration 28件が成功し、skipはなかった。暗号化body、容量超過、Project分離、Auditのrollback、補償とretryを含む。アプリと対象テストの型検査、対象Lint、差分検査も成功した。
+- 読み取りレビューは既存TicketがError factoryの公開維持を定めている点を指摘した。今回の明示的な同種ファクトリー削除の依頼を優先し、private package内の実利用箇所を調査して呼び出し側を更新した。storage／shareの順序や失敗分類について、レビュー上の新規回帰は見つからなかった。正式受入は別途必要。

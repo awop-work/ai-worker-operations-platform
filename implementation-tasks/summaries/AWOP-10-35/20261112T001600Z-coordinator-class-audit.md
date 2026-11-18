@@ -1,0 +1,5 @@
+# TypeScriptクラスの確認
+
+- Control Plane、Runner、Web、Protocolの製品ソースとテスト、Control Planeの品質スクリプトを構文解析し、独自クラスの宣言・式がないことを確認した。対象はそれぞれ1,202、356、171、57ファイル。
+- 同じ確認時点の入力fingerprintは順に `41b91163ec56786823ee0257b825dca497d761a702d1ca37d4d5dfbaa8bc3dbb`、`aeb7fb9286234bf412713ccc36e72e8ad6d23e3a78b65fd567f3674bed638f69`、`5285691bbc68862d5837e7eeac50aa4c6e54059297c68ab01d8d1b253933b266`、`8c42033970fb155809ab86b66d0af85060b0f07f18ce39161cf649e9fb4055a4`。
+- Control Planeの独自エラー処理とRunnerの再接続時の再送問題は、この確認の完了範囲に含まない。

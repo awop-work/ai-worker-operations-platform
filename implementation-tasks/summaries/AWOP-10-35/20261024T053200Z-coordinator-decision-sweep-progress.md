@@ -1,0 +1,20 @@
+# 全体の判断・状態整理：継続状況
+
+全体のリファクタリングは継続中。個別修正や静的レビューの完了を、全体の完了とは扱わない。
+
+Rootが今回追加で確認した変更:
+
+- WebのBrowser APIクライアントとrender用stubをclosure factory・native Errorの明示判定へ移行し、32ファイルの呼び出し元を更新。独立照合で見つかった注入fetchのreceiver差を修正した。元の実装では3件成功、分割直後の実装では同じ3件が失敗、修正後は成功。Rootも実際の元・現行moduleで400ケースの結果・エラー・通信引数・receiverの一致を確認した。
+- 受入確認では、現行クライアント18件成功、失敗・skipなし。30個の他のconsumer/stubのhashと、既存テストの全内容を保持。全体689件の成功は先行Snapshotの結果であり、現行Snapshotで再実行したとは記載しない。最終Web check/buildは別途必要。
+- Control PlaneのSession Storeは既存のcaptured-client factoryを直接公開し、不要なconstructor型・export・prototype変更を削除。Rootは全6ファイルの差分を照合し、7メソッドの本体と5consumer以外の処理が変わっていないことを確認した。既存unitは変更前後とも12件成功、失敗・skipなし。実DBのSession・Restore・削除・CurrentUser・Human Gate検証は最終統合時に必要。
+
+実装中:
+
+- Dashboardのscoped readを、一つの明示的な結果とlast-good dataへ整理する。同じキーでのloader変更、失敗時のデータ保持、キーの切り替え・復帰、古い応答、disabled、retry、unmountを、実際の元hookと整理案の75件の順序付き観察で比較済み。この整理案自体は実装完了の証拠ではなく、担当Workerが実画面の表示・操作も確認する。
+- Runnerのimmutable repository publicationは、通常の再利用とEEXIST後の再読込で同じ4フィールド比較を重複していた。判断を一つの所有者へまとめ、exclusive create・再読込・不一致拒否・上書き禁止を保持する。
+
+静的レビューでは、Control Plane永続化micro10の43候補を全件確認し、4件を修正対象、39件を根拠付き維持に分類した。候補外を含む6つの指摘を記録し、Rootが現在・Snapshotのhashと内容を確認してレビュー報告を受領した。指摘の実装と実DB検証は未完了。micro11以降の残りの確認も継続する。
+
+補足: DashboardとProjectShellDataの似たread hookは、同じキーでのloader変更や失敗時の既存データの扱いが異なる。一律の共通fetching hookには置き換えない。後者の状態表現は別の確認項目へ追加し、未確認のまま全体完了としない。
+
+Jevの評価とRootのコード確認は別に記録する。Commit、Push、公開、Deploy、外部設定変更は行っていない。

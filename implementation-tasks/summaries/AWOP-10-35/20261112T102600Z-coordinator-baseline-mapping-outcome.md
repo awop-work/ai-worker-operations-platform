@@ -1,0 +1,6 @@
+# Baseline Draft mapping outcome
+
+- Changed stored Draft and History mapping to return an explicit invalid result for malformed fields and states. Transaction callers restore the former invariant classification and abort the transaction; read and history callers keep the existing unavailable classification. No custom Error factory was added.
+- The relevant TypeScript check and ESLint passed. Thirty local tests passed; four PostgreSQL cases remain deferred to grouped final verification. Before the change, targeted invalid-Draft and invalid-History regression checks failed. After the change, fake-transaction tests cover creation, submission and confirmation rollback, including Binding, Draft, History, Map, Evidence and Audit state. The applied files match the checked candidate and `git diff --check` passed.
+- Independent review confirmed the status/action correction and ordering. The review's requested full fake-state and error-priority assertions were added afterward. These checks are not a substitute for real DB verification or formal acceptance.
+- The separate stored Map field parsers and generation conversion can still lose the former invariant classification; the broader Baseline error-family migration is unfinished. No commit, push, external service or deployment was performed.

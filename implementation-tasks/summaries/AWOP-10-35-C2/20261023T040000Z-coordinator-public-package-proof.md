@@ -1,0 +1,9 @@
+# Protocol公開入口と配布物の直接照合
+
+CIと同じnpm11.9.0で取得済みの、scripts有効packと--ignore-scripts付きpackの配布manifestを比較した。両者の70メンバーのpath・size・modeはすべて一致した。
+
+現在のpackage.jsonは検証コピーとbyte一致。exportsの全12入口について、import先JSとtypes先宣言の計24ファイルが両manifestに存在し、検証済みdistの実サイズと一致した。登録／Finalizerの抽出先2モジュールのJS・宣言も計4ファイルとも配布対象に含まれる。公開prepareはnpm run build、testはstrict Build後の全Test実行のままで、prepack／postpackはない。
+
+一時TypeScript照合Toolを型検査して実行した。保存済みmanifestと生成物の直接照合であり、成功済みのCompiler・189 Test・pack比較を再実行していない。
+
+併せて現在入力を再計算し、[59入力のHash](./20261023T031500Z-coordinator-input-correspondence.md)が0eedfd0260f5eb2fddcc0e975c52447a2ffc9064cac0de17d9ba5796a3bf274eで一致することを確認した。今回のCI編集がTypeScript Source・Test・Package定義を変えない限り、これらの結果を使う。編集後の実差分と独立レビューは別途確認する。

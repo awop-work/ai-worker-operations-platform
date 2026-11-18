@@ -1,0 +1,21 @@
+# 判断所有者とError生成の修正状況
+
+## 修正・検証済み
+
+- Runner Credentialの正規化を、Pending経路だけでなく通常のCurrentとPREPAREDの利用側まで統合した。Schema解析と失敗理由への変換は一箇所が所有する。旧APIと転送aliasは削除した。
+- PREPAREDで必要な再観測とAbort後のAuthority再確認は維持した。対象7 Suiteは69件成功。従来66件のTestとAssertionを保持し、Coordinatorが既存36経路と通常・PREPAREDの12経路を修正後の生成物で比較し、48経路すべての結果と作用順序の一致を確認した。
+- Control Planeの認証Error 13種類を、非constructibleな生成関数と発行元を確認するPredicateへ移行した。7種類のテスト用疑似コンストラクタも通常のObject生成へ置換し、不要な3つの型変換用転送を削除した。
+- 認証の対象Testは修正前140件、修正後166件成功。既存の324 Production処理、13 Metadata Builder、136 Test・831 Assertion、31 Fixture処理を保持した。Coordinatorが689入力のHashと現行Source、元の25ファイル、保持された生成物と実行結果を照合した。書換え前の生成物はManifestのみが保持されており、独立した実ファイル検証とは区別した。
+- RunnerのQueue／Transport Fixtureで重複していた認証結果の組立てを、各Fixtureの既存判断所有者へ統合した。修正前後の対象4 Suiteは各31件成功。受信Object、Gate待機後の観測、Property読取回数・順序、結果のKey順序を維持した。Coordinatorによる最終証拠確認は残る。
+
+## 継続中
+
+- Task受領・Admission・Cancel・Waiting Lease・Childの7種類のErrorと全利用側を、一つの修正範囲として実装中。派生Errorが同じBase Errorを拡張する関係、Replay復旧、取消のError優先順位を維持する。3箇所の入れ子のMessage判断も同時に整理する。
+- Runner本体・Script・Fixtureを対象とする読み取り専用レビューを開始した。入れ子の条件、Identity／状態／不在の混在、重複判断、暗黙状態、Alias・転送の残りを利用側まで確認し、具体的な後続修正へ分ける。
+- 現行Sourceには疑似コンストラクタや複雑な判断の残りがある。Class構文がなくなったことや、構文検索の候補件数だけで完了とは判定しない。保存済みSnapshotを含む最初の構造検索は対象外を混入させていたため、実際のSource／Test／Script／Deployment Directoryへ限定して取り直した。
+
+## 未完了の扱い
+
+認証・Credentialの技術確認と、JevによるTask受入判定は別に記録した。今回のReport評価は一部が閾値未満のため正式受入は保留している。同じ根拠での評価の繰返しや受入条件の迂回は行わず、残る実装を進める。
+
+専用DBでの認可・並行性・Transaction検証、通常の検証対象への組込み、Repository全体のCheck、Runner Native／DMG、Web Buildなどの統合検証は残る。今回のSynthetic／Injected検証をその代わりにはしない。Commit・Push・Deployは行っていない。

@@ -1,0 +1,33 @@
+# AWOP-10-35 実行Summary
+
+- Worker: Coordinator
+- Attempt: 状態所有者の検証記録と既存Composition Testの確認
+- Outcome: partial
+- Execution Repository: spec
+- Updated At: 2026-10-26T12:35:00Z
+
+## 実行結果
+
+リファクタリングを継続中。Browser、Production Build、広範なIntegration、実DB、Native・Release境界は、コード修正後にまとめて検証する。Browserは起動していない。Commit・Push・公開・Deploy・外部設定変更は行っていない。
+
+通常形の状態所有者52個は、既存47ファイルで実際のFactoryへ移行した。最終の変更はCallerを含む136ファイル。Coordinatorは元の246個の変更候補、52個の初期化・Method対応、6,187個の既存Assertion、実際の475ルート・996入力とCompiler／設定、各781個の生成物を照合した。両Programはstrict・`noEmitOnError: true`で診断0件。古い値としてのConstructor参照とAssertion対応の不一致は0件だった。保護した入力の版も照合した。
+
+対象の局所検証は490件中489件成功、Composition Testの1件が失敗した。これは全体成功の記録ではない。実行Hostは30分の制限で終了し、正式Reportを返していない。実装差分と検証成果物は保持し、同じ成功済みTest群は再実行していない。再試行の評価は低確信度のため保留しており、成果物の正式受入とは分けて扱う。
+
+## Request作成と最初の本文送信
+
+残るTestは、空のRequestを作成する呼び出しだけで、注入したSenderに`REQUEST_MESSAGE`が1件届くと期待している。元と現在のRequest作成Routeは同一内容で、作成だけでは本文を送信しない。
+
+CoordinatorはWebの実際の送信処理と既存API Testを確認した。利用者が入力して送信すると、Requestを作成し、続いて入力した本文をConversation APIへ送る。本文送信が失敗した場合は作成済みRequestを保持して再試行する。作成APIのPayloadは空、本文送信のPayloadは実際の`QUESTION`と本文であり、既存API Testも両呼び出しを確認している。
+
+これは画面の動作を変更する方針の選択ではなかった。先に提示した「空の作成時にAIを起動するか」という確認は取り下げた。要件をTestに合わせて変更せず、現行の二段階の操作を保つ。
+
+さらに、現行のWEB本文送信は、旧Senderへの直接送信ではなく、実際のTransaction・認可・Generation確認を通して永続Commandを作成する。既存のR55局所Testは、このProduction Compositionで実際の保存・再送・Claimを確認しており、保存済みの変更前後の検証で成功している。Composition Testの修正時には、作成時にCommandがないことと、明示した本文送信後に正しいCommandが保存されることを確認する。認可や永続化を無効にしたり、正の送信確認だけを削除したりしない。
+
+## 並行して進めている残作業
+
+特殊なSource Error 10系統は、既存9個の所有ファイル、共通Helper、実際のCallerと既存回帰Testを対象に割り当て、実装を開始した。共通Helperの既存216呼び出しは全て文字列の名前を渡している。既存の派生Errorでは基底の名前を上書きする必要があるため、既存の名前を持つかどうかで上書きを省略する案は採らない。今回の特殊なMetadataを所有するBuilderだけが、明示的に名前の上書きを省略できる小さな変更に限定した。
+
+残りのSource State所有者35個は、34ファイルの定義だけでなく、実際の54個のFactory・15個のAlias・1,446個の参照を含めて変更候補を調べた。単なるAliasと、Production設定やTransaction規則を変えるFactoryを混同しない。221個の候補は全ての編集を要求するものではなく、先行するError移行後に現在の版と必要な変更を照合する。テスト用State 113個・Error 22系統も未完了である。
+
+最終の必要Gate、実Browser、Hosted CI比較および共通基盤の正式受入は、これらの局所記録から完了と推定しない。

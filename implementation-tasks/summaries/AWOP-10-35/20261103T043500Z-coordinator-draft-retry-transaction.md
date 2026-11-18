@@ -1,0 +1,5 @@
+# Draft再送時のトランザクション境界
+
+OPENのClarifyingがある場合、Draft保存の前にRequest遷移を判定し、書き込み前の拒否として再送可能にした。INSERTやコミットの成否が不明な例外は従来どおり安全側で扱う。Supervisorによる保存は自身が所有するトランザクションに限定し、外側のトランザクションで成功を早期確定しない。
+
+関連unit 49件とin-memory integration 1件、Web・Control Plane testsの型検査、変更ファイルの静的検査が成功。差分と呼出元の独立レビューでは具体的な回帰は見つからなかった。実PostgreSQLでのロールバック・競合とコミット障害の検証、およびSupervisorの残る例外分類の整理は未完了。
