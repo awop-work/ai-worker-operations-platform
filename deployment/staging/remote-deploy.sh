@@ -4,6 +4,11 @@ set -euo pipefail
 incoming_directory="${1:?incoming directory is required}"
 release_id="${2:?release id is required}"
 public_base_url="${3:?public base URL is required}"
+required_node_version="${4:?required Node.js version is required}"
+if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid required Node.js version." >&2
+  exit 1
+fi
 manifest="$incoming_directory/release-manifest.json"
 
 cd "$incoming_directory"
@@ -97,8 +102,8 @@ if ! sudo -n true; then
 fi
 
 node_version="$(node --version)"
-if [[ "$node_version" != "v24.14.0" ]]; then
-  echo "Expected Node.js v24.14.0, got $node_version." >&2
+if [[ "$node_version" != "v$required_node_version" ]]; then
+  echo "Expected Node.js v$required_node_version, got $node_version." >&2
   exit 1
 fi
 if ! command -v caddy >/dev/null 2>&1; then
@@ -147,15 +152,23 @@ const [manifestPath] = process.argv.slice(1);
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const preflight = JSON.parse(readFileSync(0, "utf8"));
 const pendingMigrations = preflight.migration?.pendingMigrations;
+
+function matchesDeploymentAttempt() {
+  return preflight.sourceReleaseId === manifest.sourceReleaseId &&
+    preflight.target === manifest.target &&
+    preflight.application?.commit === manifest.application?.commit &&
+    preflight.workflowRunId === manifest.workflowRunId &&
+    preflight.workflowRunAttempt === manifest.workflowRunAttempt;
+}
+
+function hasPendingMigrationEvidence() {
+  return Array.isArray(pendingMigrations) &&
+    !pendingMigrations.some((name) => typeof name !== "string" || !/^[A-Za-z0-9_-]+$/u.test(name)) &&
+    new Set(pendingMigrations).size === pendingMigrations.length;
+}
+
 if (preflight.status !== "preflight-succeeded" ||
-    preflight.sourceReleaseId !== manifest.sourceReleaseId ||
-    preflight.target !== manifest.target ||
-    preflight.application?.commit !== manifest.application?.commit ||
-    preflight.workflowRunId !== manifest.workflowRunId ||
-    preflight.workflowRunAttempt !== manifest.workflowRunAttempt ||
-    !Array.isArray(pendingMigrations) ||
-    pendingMigrations.some((name) => typeof name !== "string" || !/^[A-Za-z0-9_-]+$/u.test(name)) ||
-    new Set(pendingMigrations).size !== pendingMigrations.length) {
+    !matchesDeploymentAttempt() || !hasPendingMigrationEvidence()) {
   throw new Error("No matching successful Staging preflight record.");
 }
 process.stdout.write(JSON.stringify({
@@ -292,18 +305,26 @@ NODE
 }
 
 publish_release_record() {
-  if [[ "$deployment_status" != "succeeded" && -f "$release_record_file" ]] &&
-      node --input-type=module - "$release_record_file" <<'NODE'
+  if [[ "$deployment_status" != "succeeded" ]]; then
+    local prior_status
+    if ! prior_status="$(sudo -n node --input-type=module - "$release_record_file" <<'NODE'
 import { readFileSync } from "node:fs";
 const [recordPath] = process.argv.slice(2);
+let contents;
 try {
-  process.exit(JSON.parse(readFileSync(recordPath, "utf8")).status === "succeeded" ? 0 : 1);
-} catch {
-  process.exit(1);
+  contents = readFileSync(recordPath, "utf8");
+} catch (error) {
+  if (error.code === "ENOENT") process.exit(0);
+  throw error;
 }
+process.stdout.write(JSON.parse(contents).status === "succeeded" ? "succeeded" : "");
 NODE
-  then
-    return 0
+    )"; then
+      return 1
+    fi
+    if [[ "$prior_status" == "succeeded" ]]; then
+      return 0
+    fi
   fi
   sudo install -o root -g root -m 0644 "$record_temp" "$release_record_file"
 }
@@ -379,18 +400,29 @@ try {
   const artifactDigest = record.artifactDigest;
   const sourceReleaseId = `${target}-${commit?.slice(0, 12)}`;
   const migration = record.migration;
-  const valid = record.environment === "staging" && record.status === "succeeded" &&
-    record.currentStage === "release-success" && record.releaseId === releaseId &&
-    record.target === target && typeof commit === "string" && /^[0-9a-f]{40}$/u.test(commit) &&
-    typeof artifactDigest === "string" && /^[0-9a-f]{64}$/u.test(artifactDigest) &&
-    record.sourceReleaseId === sourceReleaseId &&
-    releaseId === `${sourceReleaseId}-${artifactDigest.slice(0, 16)}` &&
-    record.stages?.["release-success"] === "succeeded" &&
-    (target !== "control-plane" || (migrationCompatible === "true" &&
+
+  function matchesReleaseIdentity() {
+    return record.releaseId === releaseId && record.target === target &&
+      typeof commit === "string" && /^[0-9a-f]{40}$/u.test(commit) &&
+      typeof artifactDigest === "string" && /^[0-9a-f]{64}$/u.test(artifactDigest) &&
+      record.sourceReleaseId === sourceReleaseId &&
+      releaseId === `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`;
+  }
+
+  function hasSuccessfulReleaseProvenance() {
+    return record.environment === "staging" && record.status === "succeeded" &&
+      record.currentStage === "release-success" && matchesReleaseIdentity() &&
+      record.stages?.["release-success"] === "succeeded";
+  }
+
+  function hasCompatibleMigrationEvidence() {
+    return target !== "control-plane" || (migrationCompatible === "true" &&
       migration?.postMigrationStatus === "up-to-date" &&
       ["none", "applied"].includes(migration?.appliedMigrations?.status) &&
-      Array.isArray(migration?.appliedMigrations?.names)));
-  process.exit(valid ? 0 : 1);
+      Array.isArray(migration?.appliedMigrations?.names));
+  }
+
+  process.exit(hasSuccessfulReleaseProvenance() && hasCompatibleMigrationEvidence() ? 0 : 1);
 } catch {
   process.exit(1);
 }

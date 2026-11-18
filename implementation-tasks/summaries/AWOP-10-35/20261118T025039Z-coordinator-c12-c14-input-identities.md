@@ -1,0 +1,14 @@
+# 受領・復旧世代の検証入力照合
+
+- Worker: coordinator
+- Outcome: 入力照合成功。レビュー報告と各Ticketの受入は別途判定。
+- Execution Repository: control-plane
+- Updated At: 2026-11-18T02:50:39Z
+
+## 照合結果
+
+Critical DB全22ファイルの実行後、隔離コピーと現行ソースの個別SHA-256を照合した。admission `cb396cc2fc955cdbb7c36012cdb820b1b39671252f15fa32d155567e69664135`、restore `af91d845b9496be23308580d373604209def7522ca6ecbb930acafa1cf4cec70`、child `6cf0471b03d93f9c91a12604b26695d2a16ab78351ccd5e78fa60aa841f03fa0`、Claim unit `6cf19a0b7387f14a832f358e8d3ca93192009c36907818be52565932d7f76a71` は、それぞれ両者で一致した。
+
+テスト用compiler設定 `503c686392814096b746c7ba1b822705741280153e08f79c9bd8542bca5ceb38` と `tsconfig.json` `bf00172bb6e9ef45ce5512a949972e8c76c634b12390515bcd5e180e5753276f` も一致した。全件CriticalはJitiでTypeScriptのテストを実行しており、この実行によってテスト用compiler設定を使用したとは主張しない。
+
+全件Criticalにadmissionとrestoreは含まれる。childとClaim unitの実行は先行する別の記録に基づく。個別ハッシュが一致したことは各ファイル単独の実行件数やHosted CI・scheduled gateの成功を示さない。

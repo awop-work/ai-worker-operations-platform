@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { localWebCommand, startLocalWeb } from "./start-local-web.js";
+import { localWebCommand, startLocalWeb, startLocalWebResult } from "./start-local-web.js";
 
 // The emitted TypeScript test file also serves as a disposable child process fixture.
 if (process.argv[2] === "child-exit") process.exit(7);
@@ -27,6 +28,28 @@ function workspace() {
   writeFileSync(nextCommand, "fixture");
   return { root, directory, nextCommand };
 }
+
+test("Web CLI preserves safe refusals and suppresses unknown error details", () => {
+  const { root, directory } = workspace();
+  try {
+    for (const folder of ["awop-control-plane", "awop-web"]) {
+      writeFileSync(resolve(directory, folder, ".env.local"), "APP_BASE_URL=https://127.0.0.1:3000\n");
+    }
+    const command = fileURLToPath(new URL("./start-local-web.js", import.meta.url));
+    const refused = spawnSync(process.execPath, [command], { cwd: root, encoding: "utf8" });
+    assert.equal(refused.status, 1);
+    assert.equal(refused.signal, null);
+    assert.equal(refused.stdout, "");
+    assert.equal(refused.stderr, "HTTPS is not prepared; run make local-https with a valid certificate and private key.\n");
+
+    writeFileSync(resolve(root, "package.json"), "synthetic-private-invalid-json");
+    const unknown = spawnSync(process.execPath, [command], { cwd: root, encoding: "utf8" });
+    assert.equal(unknown.status, 1);
+    assert.equal(unknown.signal, null);
+    assert.equal(unknown.stdout, "");
+    assert.equal(unknown.stderr, "Web startup failed. Validate local configuration and installed Next.js with make local-config.\n");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
 
 test("HTTP startup uses installed Next.js, pins the port and preserves child exit code", async () => {
   const { root, directory, nextCommand } = workspace();
@@ -81,5 +104,19 @@ test("refuses incomplete HTTPS and never falls back to HTTP", () => {
     }
     writeFileSync(resolve(root, ".env.https.local"), `AWOP_HTTPS_CERTIFICATE=${resolve(directory, "missing.pem")}\nAWOP_HTTPS_KEY=${resolve(directory, "missing-key.pem")}\n`);
     assert.throws(() => localWebCommand(root), /matching HTTPS APP_BASE_URL/u);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+test("startup outcomes keep child errors generic and never classify thrown values", async () => {
+  const { root, directory } = workspace();
+  try {
+    const child = new EventEmitter() as ChildProcess;
+    const result = startLocalWebResult(root, () => child);
+    child.emit("error", new Error("synthetic secret"));
+    assert.deepEqual(await result, { message: "Could not start the installed Next.js development command." });
+    for (const failure of [new Error("synthetic secret"), { name: "Error", message: "synthetic secret" }]) {
+      assert.throws(() => startLocalWebResult(root, () => { throw failure; }), (error: unknown) => error === failure);
+    }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

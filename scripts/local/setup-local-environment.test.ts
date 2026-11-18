@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-import { configureLocalEnvironment } from "./setup-local-environment.js";
+import { configureLocalEnvironment, validateExistingConfiguration } from "./setup-local-environment.js";
 
 function createWorkspace(): Readonly<{ root: string; workspaceRoot: string }> {
   const workspaceRoot = mkdtempSync(join(tmpdir(), "awop-local-setup-test-"));
@@ -340,4 +340,116 @@ test("validates and preserves HTTPS loopback origins without reverting local-con
       assert.throws(() => configureLocalEnvironment(root), /APP_BASE_URL must use local HTTP or HTTPS port 3000/u);
     }
   } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+});
+
+test("rejects database inputs in parsing, eligibility, connection and file-consistency order", () => {
+  const { root, workspaceRoot } = createWorkspace();
+  const developmentUrl = "postgresql://local:synthetic@127.0.0.1:5432/awop_dev";
+  const testUrl = "postgresql://local:synthetic@127.0.0.1:5432/awop_test";
+  const databaseError = "awop-control-plane/.env DATABASE_URL must point to local database awop_dev.";
+  const connectionError = "DATABASE_URL and TEST_DATABASE_URL must use separate local databases with the same local connection settings.";
+  const cases = [
+    { development: "invalid", test: "invalid", message: "awop-control-plane/.env DATABASE_URL must contain a valid PostgreSQL URL." },
+    { development: "https://local:%ZZ@example.com/wrong", message: "awop-control-plane/.env DATABASE_URL must contain valid URL-encoded connection fields." },
+    { development: developmentUrl.replace("postgresql:", "http:"), message: databaseError },
+    { development: developmentUrl.replace("127.0.0.1", "example.com"), message: databaseError },
+    { development: developmentUrl.replace("awop_dev", "other"), message: databaseError },
+    { development: developmentUrl.replace(":synthetic", ""), message: databaseError },
+    { development: developmentUrl.replace("synthetic", "DB_PASSWORD"), message: databaseError },
+    { test: developmentUrl, message: "awop-control-plane/.env TEST_DATABASE_URL must point to local database awop_test." },
+    { test: testUrl.replace("127.0.0.1", "localhost"), message: connectionError },
+    { test: testUrl.replace("5432", "5433"), message: connectionError },
+    { test: testUrl.replace("local:", "other:"), message: connectionError },
+    { test: testUrl.replace("synthetic", "other"), message: connectionError },
+    { localDevelopment: developmentUrl.replace("postgresql:", "postgres:"), message: "awop-control-plane/.env and .env.local must use the same local database URLs." },
+  ];
+  try {
+    for (const scenario of cases) {
+      const environment = `DATABASE_URL=${scenario.development ?? developmentUrl}\nTEST_DATABASE_URL=${scenario.test ?? testUrl}\n`;
+      const localEnvironment = `DATABASE_URL=${scenario.localDevelopment ?? developmentUrl}\nTEST_DATABASE_URL=${testUrl}\n`;
+      assert.throws(
+        () => validateExistingConfiguration(resolve(root, "../awop-control-plane/opt"), environment, localEnvironment, undefined),
+        { message: scenario.message },
+      );
+    }
+    assert.equal(existsSync(resolve(root, "../awop-control-plane/opt")), false);
+  } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+});
+
+test("preserves custom PostgreSQL endpoints and checks environment settings before writes", () => {
+  const cases = [
+    { host: "localhost", port: "", configuredPort: "5432", password: "synthetic", result: "created" },
+    { host: "[::1]", port: ":55432", configuredPort: "55432", password: "synthetic%3Asecret", result: "created" },
+    { host: "127.0.0.1", port: ":5432", configuredPort: "05432", password: "synthetic", result: "mismatch" },
+    { host: "127.0.0.1", port: ":5432", configuredPort: "0", password: "synthetic", result: "mismatch" },
+    { host: "127.0.0.1", port: ":5432", configuredPort: "65536", password: "synthetic", result: "mismatch" },
+    { host: "127.0.0.1", port: ":5432", configuredPort: "invalid", password: "synthetic", result: "port" },
+    { host: "127.0.0.1", port: ":5432", configuredPort: "5432", password: "other", result: "mismatch" },
+  ];
+  for (const scenario of cases) {
+    const { root, workspaceRoot } = createWorkspace();
+    const postgresPath = resolve(root, ".env.postgres.local");
+    const connection = `postgres://local:${scenario.password}@${scenario.host}${scenario.port}`;
+    const developmentUrl = `${connection}/awop_dev?schema=custom`;
+    const testUrl = `${connection}/awop_test?schema=custom`;
+    const contents = `AWOP_POSTGRES_USER=local\nAWOP_POSTGRES_PASSWORD=synthetic${scenario.password.includes("%3A") ? ":secret" : ""}\nAWOP_POSTGRES_HOST_PORT=${scenario.configuredPort}\nDATABASE_URL=${developmentUrl}\nTEST_DATABASE_URL=${testUrl}\n`;
+    try {
+      writeFileSync(postgresPath, contents, { mode: 0o600 });
+      if (scenario.result === "created") {
+        assert.equal(configureLocalEnvironment(root), "created");
+        assert.equal(readFileSync(resolve(root, "../awop-control-plane/opt/database-url"), "utf8"), `${developmentUrl}\n`);
+        assert.equal(configureLocalEnvironment(root), "validated");
+      } else {
+        const message = scenario.result === "port"
+          ? ".env.postgres.local AWOP_POSTGRES_HOST_PORT must be a valid port."
+          : ".env.postgres.local settings do not match the local PostgreSQL URLs.";
+        assert.throws(() => configureLocalEnvironment(root), { message });
+        assert.equal(existsSync(resolve(root, "../awop-control-plane/.env")), false);
+        assert.equal(existsSync(resolve(root, "../awop-control-plane/opt")), false);
+        assert.equal(existsSync(resolve(root, "../awop-web/.env.local")), false);
+        assert.equal(existsSync(resolve(root, "../awop-runner/.env.runner.local")), false);
+      }
+      assert.equal(readFileSync(postgresPath, "utf8"), contents);
+    } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+  }
+});
+
+test("replaces either or both copied templates only when no credentials exist", () => {
+  for (const copiedPaths of [[".env.local"], [".env", ".env.local"]]) {
+    const { root, workspaceRoot } = createWorkspace();
+    const controlPlane = resolve(root, "../awop-control-plane");
+    try {
+      const template = readFileSync(resolve(controlPlane, ".env.example"), "utf8");
+      for (const path of copiedPaths) writeFileSync(resolve(controlPlane, path), template, { mode: 0o644 });
+      assert.equal(configureLocalEnvironment(root), "created");
+      assert.equal(configureLocalEnvironment(root), "validated");
+      for (const path of copiedPaths) assert.equal(statSync(resolve(controlPlane, path)).mode & 0o777, 0o600);
+    } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+  }
+});
+
+test("preserves credential-only and copied-template partial setups with their error priority", () => {
+  for (const copiedPaths of [[], [".env"], [".env.local"], [".env", ".env.local"]]) {
+    const { root, workspaceRoot } = createWorkspace();
+    const controlPlane = resolve(root, "../awop-control-plane");
+    const credentialPath = resolve(controlPlane, "opt/existing");
+    try {
+      const template = readFileSync(resolve(controlPlane, ".env.example"), "utf8");
+      mkdirSync(resolve(controlPlane, "opt"));
+      writeFileSync(credentialPath, "synthetic-preserve\n", { mode: 0o600 });
+      for (const path of copiedPaths) writeFileSync(resolve(controlPlane, path), template, { mode: 0o644 });
+      const message = copiedPaths.length === 2
+        ? "awop-control-plane/.env DATABASE_URL must point to local database awop_dev."
+        : "Existing Control Plane configuration is incomplete; no local files were changed.";
+      assert.throws(() => configureLocalEnvironment(root), { message });
+      assert.equal(readFileSync(credentialPath, "utf8"), "synthetic-preserve\n");
+      for (const path of copiedPaths) {
+        assert.equal(readFileSync(resolve(controlPlane, path), "utf8"), template);
+        assert.equal(statSync(resolve(controlPlane, path)).mode & 0o777, 0o644);
+      }
+      assert.equal(existsSync(resolve(root, ".env.postgres.local")), false);
+      assert.equal(existsSync(resolve(root, "../awop-web/.env.local")), false);
+      assert.equal(existsSync(resolve(root, "../awop-runner/.env.runner.local")), false);
+    } finally { rmSync(workspaceRoot, { recursive: true, force: true }); }
+  }
 });

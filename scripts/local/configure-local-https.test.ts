@@ -5,6 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSyn
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { configureLocalEnvironment } from "./setup-local-environment.js";
 import { configureLocalHttps, HTTPS_ORIGIN, readHttpsFiles, validateHttpsCertificate, type HttpsFiles } from "./configure-local-https.js";
 import { localWebCommand } from "./start-local-web.js";
@@ -44,6 +45,25 @@ function snapshot(root: string) {
       .map((name) => `../awop-control-plane/opt/${name}`)];
   return new Map(files.map((file) => [file, { contents: readFileSync(resolve(root, file), "utf8"), mode: statSync(resolve(root, file)).mode & 0o777 }]));
 }
+
+test("HTTPS CLI preserves safe refusals and suppresses unknown error details", () => {
+  const { root, directory } = workspace();
+  try {
+    const command = fileURLToPath(new URL("./configure-local-https.js", import.meta.url));
+    const refused = spawnSync(process.execPath, [command, "unexpected"], { cwd: root, encoding: "utf8" });
+    assert.equal(refused.status, 1);
+    assert.equal(refused.signal, null);
+    assert.equal(refused.stdout, "");
+    assert.equal(refused.stderr, "Usage: local:https [certificate-path key-path]\n");
+
+    writeFileSync(resolve(root, "package.json"), "synthetic-private-invalid-json");
+    const unknown = spawnSync(process.execPath, [command], { cwd: root, encoding: "utf8" });
+    assert.equal(unknown.status, 1);
+    assert.equal(unknown.signal, null);
+    assert.equal(unknown.stdout, "");
+    assert.equal(unknown.stderr, "HTTPS configuration failed; validate existing local configuration with make local-config.\n");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
 
 test("switches only local origins, preserves configuration and keeps HTTPS through local-config", () => {
   const { root, directory } = workspace();
@@ -149,12 +169,12 @@ test("restores all previous bytes and modes if a later update fails", () => {
   try {
     const files = certificate(directory);
     const before = snapshot(root);
-    for (const failureAt of [2, 3]) {
+    for (const [failureAt, failure] of [[2, new Error("synthetic secret")], [3, { name: "Error", message: "synthetic secret" }]] as const) {
       let calls = 0;
       assert.throws(() => configureLocalHttps(root, files, (source, target) => {
-        if (++calls === failureAt) throw new Error("Simulated write failure");
+        if (++calls === failureAt) throw failure;
         renameSync(source, target);
-      }), /original configuration restored/u);
+      }), { name: "Error", message: "HTTPS configuration update failed; original configuration restored." });
       assert.deepEqual(snapshot(root), before);
       assert.equal(readHttpsFiles(root), undefined);
       assert.equal(readdirSync(root).some((name) => name.endsWith(".tmp")), false);

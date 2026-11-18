@@ -4,6 +4,11 @@ set -euo pipefail
 preflight_directory="${1:?preflight directory is required}"
 source_release_id="${2:?source release id is required}"
 public_base_url="${3:?public base URL is required}"
+required_node_version="${4:?required Node.js version is required}"
+if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid required Node.js version." >&2
+  exit 1
+fi
 manifest="$preflight_directory/preflight-manifest.json"
 
 manifest_values="$(node --input-type=module - "$manifest" 2>/dev/null <<'NODE'
@@ -128,8 +133,8 @@ if ! sudo -n true; then
   exit 1
 fi
 node_version="$(node --version)"
-if [[ "$node_version" != "v24.14.0" ]]; then
-  echo "Expected Node.js v24.14.0." >&2
+if [[ "$node_version" != "v$required_node_version" ]]; then
+  echo "Expected Node.js v$required_node_version." >&2
   exit 1
 fi
 if ! command -v caddy >/dev/null 2>&1; then
@@ -215,7 +220,7 @@ const record = {
       ? {
           previousReleaseId: process.env.PREVIOUS_RELEASE_ID || null,
           priorAndTargetReleaseCompatible: null,
-          newSchemaDependencySwitch: "after the target application is switched",
+          newSchemaDependencySwitch: "when a pending forward Migration is applied, before the target application is switched",
           oldSchemaRemovalCondition:
             "after the old application and runners no longer write to the target schema and reads and writes have switched",
         }

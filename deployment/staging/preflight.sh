@@ -2,6 +2,16 @@
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+required_node_version="$(<"$repository_root/.nvmrc")"
+if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid required Node.js version in .nvmrc." >&2
+  exit 1
+fi
+local_node_version="$(node --version)"
+if [[ "$local_node_version" != "v$required_node_version" ]]; then
+  echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
+  exit 1
+fi
 target="${1:?deployment target is required}"
 source_directory="${2:?target source directory is required}"
 application_commit="${3:?target commit is required}"
@@ -183,7 +193,7 @@ scp -P "$ssh_port" \
   "$temporary_directory/preflight-manifest.json" \
   "$ssh_target:$remote_directory/"
 
-remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url'"
+remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url' '$required_node_version'"
 ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
   < "$repository_root/deployment/staging/remote-preflight.sh"
 

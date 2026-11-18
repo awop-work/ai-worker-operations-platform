@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -59,3 +61,100 @@ test("production uses the current host layout rather than a second stack", () =>
   assert.match(remote, /\/var\/lib\/awop\/deployments/u);
   assert.doesNotMatch(remote, /\/opt\/awop-production|\/etc\/awop-production|\/var\/lib\/awop-production|127\.0\.0\.1:310[01]/u);
 });
+
+for (const environment of ["staging", "production"] as const) {
+  const remote = readFileSync(join(root, `deployment/${environment}/remote-deploy.sh`), "utf8");
+  // Execute only the record readers, never the surrounding deployment shell.
+  const preflightValidator = /node --input-type=module -e '\n([\s\S]*?)\n    ' "\$manifest"/u.exec(remote)?.[1];
+  const priorReleaseValidator = /if ! node --input-type=module - "\$prior_record"[^\n]* <<'NODE'\n([\s\S]*?)\nNODE/u.exec(remote)?.[1];
+  assert.ok(preflightValidator);
+  assert.ok(priorReleaseValidator);
+
+  test(`${environment} preflight requires a matching attempt and unique safe Migration names`, (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "awop-preflight-record-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const manifestPath = join(directory, "manifest.json");
+    const manifest = {
+      sourceReleaseId: "control-plane-aaaaaaaaaaaa",
+      target: "control-plane",
+      application: { commit: "a".repeat(40) },
+      workflowRunId: "123",
+      workflowRunAttempt: "2",
+    };
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const preflight = {
+      ...manifest,
+      status: "preflight-succeeded",
+      migration: { pendingMigrations: [], preMigrationStatus: "up-to-date" },
+    };
+    const cases = [
+      { name: "legacy record without environment or stages", record: preflight, accepted: true },
+      { name: "pending forward Migration", record: { ...preflight, migration: {
+        pendingMigrations: ["20261024_forward-1"], preMigrationStatus: "pending-forward-migrations",
+      } }, accepted: true },
+      { name: "stale attempt", record: { ...preflight, workflowRunAttempt: "1" }, accepted: false },
+      { name: "failed preflight", record: { ...preflight, status: "failed" }, accepted: false },
+      { name: "missing Migration names", record: { ...preflight, migration: {} }, accepted: false },
+      { name: "non-array Migration names", record: { ...preflight, migration: { pendingMigrations: "forward" } }, accepted: false },
+      { name: "unsafe Migration name", record: { ...preflight, migration: { pendingMigrations: ["../forward"] } }, accepted: false },
+      { name: "non-string Migration name", record: { ...preflight, migration: { pendingMigrations: [1] } }, accepted: false },
+      { name: "duplicate Migration names", record: { ...preflight, migration: { pendingMigrations: ["forward", "forward"] } }, accepted: false },
+    ];
+    for (const { name, record, accepted } of cases) {
+      const result: SpawnSyncReturns<string> = spawnSync(process.execPath, ["--input-type=module", "-e", preflightValidator, manifestPath], {
+        input: JSON.stringify(record), encoding: "utf8",
+      });
+      assert.equal(result.status, accepted ? 0 : 1, `${name}: ${result.stderr}`);
+      if (accepted) {
+        assert.deepEqual(JSON.parse(result.stdout), { ...record.migration });
+      } else {
+        const label = environment === "staging" ? "Staging" : "Production";
+        assert.ok(result.stderr.includes(`No matching successful ${label} preflight record.`), result.stderr);
+        assert.equal(result.stdout, "");
+      }
+    }
+  });
+
+  test(`${environment} rollback requires successful provenance and preserves legacy Migration evidence`, (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "awop-prior-record-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const recordPath = join(directory, "prior.json");
+    const commit = "a".repeat(40);
+    const artifactDigest = "b".repeat(64);
+    const sourceReleaseId = "control-plane-aaaaaaaaaaaa";
+    const releaseId = `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`;
+    const record = {
+      environment, status: "succeeded", currentStage: "release-success",
+      releaseId, sourceReleaseId, artifactDigest, target: "control-plane",
+      application: { commit }, stages: { "release-success": "succeeded" },
+      migration: { postMigrationStatus: "up-to-date", appliedMigrations: { status: "none", names: [] } },
+    };
+    const cases = [
+      { name: "successful legacy provenance without schemaVersion", record, compatible: "true", accepted: true },
+      { name: "legacy applied names need only be an array", record: { ...record, migration: {
+        postMigrationStatus: "up-to-date", appliedMigrations: { status: "applied", names: [1, 1] },
+      } }, compatible: "true", accepted: true },
+      { name: "wrong environment", record: { ...record, environment: "other" }, compatible: "true", accepted: false },
+      { name: "failed attempt", record: { ...record, status: "failed" }, compatible: "true", accepted: false },
+      { name: "incomplete stage", record: { ...record, stages: {} }, compatible: "true", accepted: false },
+      { name: "different source", record: { ...record, application: { commit: "c".repeat(40) } }, compatible: "true", accepted: false },
+      { name: "different Artifact", record: { ...record, artifactDigest: "c".repeat(64) }, compatible: "true", accepted: false },
+      { name: "unverified compatibility", record, compatible: "false", accepted: false },
+      { name: "unknown Migration state", record: { ...record, migration: {
+        postMigrationStatus: "up-to-date", appliedMigrations: { status: "unknown", names: [] },
+      } }, compatible: "true", accepted: false },
+      { name: "missing applied names", record: { ...record, migration: {
+        postMigrationStatus: "up-to-date", appliedMigrations: { status: "none" },
+      } }, compatible: "true", accepted: false },
+    ];
+    for (const { name, record: candidate, compatible, accepted } of cases) {
+      writeFileSync(recordPath, JSON.stringify(candidate));
+      const result: SpawnSyncReturns<string> = spawnSync(process.execPath, ["--input-type=module", "-", recordPath, releaseId, "control-plane", compatible], {
+        input: priorReleaseValidator, encoding: "utf8",
+      });
+      assert.equal(result.status, accepted ? 0 : 1, `${name}: ${result.stderr}`);
+      assert.equal(result.stdout, "");
+      assert.equal(result.stderr, "");
+    }
+  });
+}

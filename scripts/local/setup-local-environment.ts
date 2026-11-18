@@ -35,13 +35,16 @@ type PlainRecord = Record<string, unknown>;
 type EnvironmentValues = ReadonlyMap<string, string>;
 type SetupResult = "created" | "updated" | "validated";
 
-type LocalDatabaseUrl = Readonly<{
-  value: string;
-  hostname: string;
+type LocalDatabaseSettings = Readonly<{
   port: string;
-  database: string;
   username: string;
   password: string;
+}>;
+
+type LocalDatabaseUrl = LocalDatabaseSettings & Readonly<{
+  value: string;
+  hostname: string;
+  database: string;
 }>;
 
 type PostgresLocalConfiguration = Readonly<{
@@ -188,16 +191,21 @@ function inspectDatabaseUrl(
   } catch {
     fail(`${label} must contain valid URL-encoded connection fields.`);
   }
+  const ineligibleDatabaseMessage = `${label} must point to local database ${expectedDatabase}.`;
   if (
     (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") ||
-    !LOOPBACK_HOSTS.has(parsed.hostname) ||
-    database !== expectedDatabase ||
+    !LOOPBACK_HOSTS.has(parsed.hostname)
+  ) {
+    fail(ineligibleDatabaseMessage);
+  }
+  if (database !== expectedDatabase) fail(ineligibleDatabaseMessage);
+  if (
     username.length === 0 ||
     password.length === 0 ||
     UNRESOLVED_PLACEHOLDER.test(username) ||
     UNRESOLVED_PLACEHOLDER.test(password)
   ) {
-    fail(`${label} must point to local database ${expectedDatabase}.`);
+    fail(ineligibleDatabaseMessage);
   }
   return {
     value,
@@ -209,17 +217,28 @@ function inspectDatabaseUrl(
   };
 }
 
+function sameLocalDatabaseSettings(
+  left: LocalDatabaseSettings,
+  right: LocalDatabaseSettings,
+): boolean {
+  return left.port === right.port &&
+    left.username === right.username &&
+    left.password === right.password;
+}
+
 function ensureSeparateLocalDatabases(
   developmentUrl: LocalDatabaseUrl,
   testUrl: LocalDatabaseUrl,
 ): void {
   if (
     developmentUrl.value === testUrl.value ||
-    developmentUrl.database === testUrl.database ||
+    developmentUrl.database === testUrl.database
+  ) {
+    fail("DATABASE_URL and TEST_DATABASE_URL must use separate local databases with the same local connection settings.");
+  }
+  if (
     developmentUrl.hostname !== testUrl.hostname ||
-    developmentUrl.port !== testUrl.port ||
-    developmentUrl.username !== testUrl.username ||
-    developmentUrl.password !== testUrl.password
+    !sameLocalDatabaseSettings(developmentUrl, testUrl)
   ) {
     fail("DATABASE_URL and TEST_DATABASE_URL must use separate local databases with the same local connection settings.");
   }
@@ -266,16 +285,15 @@ function parsePostgresLocalConfiguration(
     fail(".env.postgres.local AWOP_POSTGRES_HOST_PORT must be a valid port.");
   }
   const hostPortNumber = Number(configuredHostPort);
-  if (
-    hostPortNumber < 1 ||
-    hostPortNumber > 65535 ||
-    developmentUrl.port !== configuredHostPort ||
-    testUrl.port !== configuredHostPort ||
-    developmentUrl.username !== username ||
-    testUrl.username !== username ||
-    developmentUrl.password !== password ||
-    testUrl.password !== password
-  ) {
+  if (hostPortNumber < 1 || hostPortNumber > 65535) {
+    fail(".env.postgres.local settings do not match the local PostgreSQL URLs.");
+  }
+  // parseDatabaseSettings already proves both URLs use the same connection.
+  if (!sameLocalDatabaseSettings(developmentUrl, {
+    port: configuredHostPort,
+    username,
+    password,
+  })) {
     fail(".env.postgres.local settings do not match the local PostgreSQL URLs.");
   }
   for (const name of ["AWOP_POSTGRES_CONTAINER_NAME", "AWOP_POSTGRES_VOLUME_NAME"] as const) {
@@ -641,7 +659,7 @@ function serializeEnvironmentWithLocalOverrides(
       const templateValue = templateValues.get(name);
       if (
         templateValue !== undefined &&
-        /(?:^|[^A-Za-z0-9])(?:DB_USER|DB_PASSWORD|DB_NAME(?:_TEST)?|CREDENTIAL_ID(?:_[A-Z0-9_]+)?|SYSTEMD_UNIT_NAME|BASE64_KEY|CHANGE_ME|REPLACE_ME|YOUR_[A-Z0-9_]*)(?:$|[^A-Za-z0-9])/u.test(templateValue)
+        UNRESOLVED_PLACEHOLDER.test(templateValue)
       ) {
         fail(`${label} contains an unresolved placeholder for ${name}.`);
       }
@@ -808,6 +826,26 @@ function writeFreshConfiguration(
   }
 }
 
+type ControlPlaneSetupObservation =
+  | Readonly<{ kind: "absent" | "copied-template" | "incomplete" }>
+  | Readonly<{ kind: "existing"; environment: string; localEnvironment: string }>;
+
+function classifyControlPlaneSetup(
+  environment: string | undefined,
+  localEnvironment: string | undefined,
+  copiedTemplateCount: number,
+  credentialFileCount: number,
+): ControlPlaneSetupObservation {
+  const environmentFileCount = Number(environment !== undefined) + Number(localEnvironment !== undefined);
+  if (credentialFileCount === 0) {
+    if (environmentFileCount === 0) return { kind: "absent" };
+    // The replacement map contains only these two files matched to .env.example.
+    if (copiedTemplateCount === environmentFileCount) return { kind: "copied-template" };
+  }
+  if (environment === undefined || localEnvironment === undefined) return { kind: "incomplete" };
+  return { kind: "existing", environment, localEnvironment };
+}
+
 export function configureLocalEnvironment(repositoryRoot: string): SetupResult {
   const root = resolve(repositoryRoot);
   const controlPlaneRoot = resolve(root, "../awop-control-plane");
@@ -866,24 +904,20 @@ export function configureLocalEnvironment(repositoryRoot: string): SetupResult {
       replaceableTemplateFiles.set(localControlPlaneEnvironmentPath, exampleEnvironment);
     }
   }
-  const hasExistingControlPlaneConfiguration =
-    controlPlaneEnvironment !== undefined ||
-    localControlPlaneEnvironment !== undefined ||
-    credentialFiles.length > 0;
-  const hasOnlyCopiedTemplates =
-    replaceableTemplateFiles.size > 0 &&
-    (controlPlaneEnvironment === undefined || replaceableTemplateFiles.has(controlPlaneEnvironmentPath)) &&
-    (localControlPlaneEnvironment === undefined || replaceableTemplateFiles.has(localControlPlaneEnvironmentPath)) &&
-    credentialFiles.length === 0;
-
-  if (hasExistingControlPlaneConfiguration && !hasOnlyCopiedTemplates) {
-    if (controlPlaneEnvironment === undefined || localControlPlaneEnvironment === undefined) {
-      fail("Existing Control Plane configuration is incomplete; no local files were changed.");
-    }
+  const observation = classifyControlPlaneSetup(
+    controlPlaneEnvironment,
+    localControlPlaneEnvironment,
+    replaceableTemplateFiles.size,
+    credentialFiles.length,
+  );
+  if (observation.kind === "incomplete") {
+    fail("Existing Control Plane configuration is incomplete; no local files were changed.");
+  }
+  if (observation.kind === "existing") {
     const configuration = validateExistingConfiguration(
       credentialsDirectory,
-      controlPlaneEnvironment,
-      localControlPlaneEnvironment,
+      observation.environment,
+      observation.localEnvironment,
       postgresEnvironment,
     );
     const webSetup = configureWebEnvironment(

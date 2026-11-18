@@ -7,6 +7,7 @@ on:
       - 'scripts/deployment/**'
       - 'package.json'
       - 'package-lock.json'
+      - '.nvmrc'
       - 'tsconfig.deployment-tests.json'
       - '.github/workflows/deploy-production.yml'
   workflow_dispatch:
@@ -228,7 +229,7 @@ jobs:
             fi
           fi
           docker info >/dev/null
-          docker pull --platform linux/amd64 node:24.14.0-bookworm
+          docker pull --platform linux/amd64 "node:$(node -p 'process.versions.node')-bookworm"
 
       - name: Fetch Protocol mirror and remove credential
         shell: bash
@@ -273,7 +274,7 @@ jobs:
             )
           fi
 
-          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+          docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
             git config --global protocol.file.allow always
             git config --global --add url.file:///run/awop-protocol.git.insteadOf ssh://git@github.com/awop-work/awop-protocol.git
@@ -349,7 +350,7 @@ jobs:
             )
           fi
 
-          docker run "${docker_args[@]}" node:24.14.0-bookworm bash -lc '
+          docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
             if [ "$DEPLOY_TARGET" = "control-plane" ]; then
               npm run build:web
@@ -379,7 +380,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE/sources/application:/source:ro" \
             --volume "$release:/release" \
             --workdir /source \
-            node:24.14.0-bookworm \
+            "node:$(node -p 'process.versions.node')-bookworm" \
             bash -lc 'tar --exclude=".DS_Store" --exclude="._*" -czf /release/application.tar.gz .'
 
           if tar -tzf "$release/application.tar.gz" | grep -Eq '(^|/)\._'; then

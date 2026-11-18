@@ -2,6 +2,16 @@
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+required_node_version="$(<"$repository_root/.nvmrc")"
+if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid required Node.js version in .nvmrc." >&2
+  exit 1
+fi
+local_node_version="$(node --version)"
+if [[ "$local_node_version" != "v$required_node_version" ]]; then
+  echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
+  exit 1
+fi
 artifact_directory="${1:-$repository_root/release}"
 
 : "${AWOP_STAGING_HOST:?AWOP_STAGING_HOST is required}"
@@ -84,6 +94,11 @@ ssh_options=(
   -o BatchMode=yes
 )
 
+cleanup() {
+  ssh "${ssh_options[@]}" "$ssh_target" "rm -rf '$remote_directory'" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
 ssh "${ssh_options[@]}" "$ssh_target" "mkdir -p '$remote_directory'"
 
 scp -P "$ssh_port" \
@@ -98,13 +113,8 @@ scp -P "$ssh_port" \
   "$artifact_directory/SHA256SUMS" \
   "$ssh_target:$remote_directory/"
 
-cleanup() {
-  ssh "${ssh_options[@]}" "$ssh_target" "rm -rf '$remote_directory'" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-
 ssh "${ssh_options[@]}" "$ssh_target" \
-  "bash -s -- '$remote_directory' '$release_id' '$base_url'" \
+  "bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version'" \
   < "$repository_root/deployment/staging/remote-deploy.sh"
 
 echo "Staging $target release $release_id deployed successfully."

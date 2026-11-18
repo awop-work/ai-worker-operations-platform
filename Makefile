@@ -96,10 +96,10 @@ db-test: local-config
 
 verify:
 	npm run local:test
-	cd $(PROTOCOL_REPO) && npm run typecheck && npm test
+	cd $(PROTOCOL_REPO) && npm test
 	cd $(CONTROL_PLANE_REPO) && unset DATABASE_URL TEST_DATABASE_URL RUN_DATABASE_INTEGRATION && npm run check
 	cd $(WEB_REPO) && npm run check
-	cd $(RUNNER_REPO) && npm run typecheck && npm run build && npm test && npm run test:integration
+	cd $(RUNNER_REPO) && npm run build && npm run test:compile && npm run test:unit:compiled && npm run test:integration:compiled
 
 dev: local-config
 	@$(MAKE) -j2 dev-control-plane dev-web

@@ -1,5 +1,13 @@
 # 10 デプロイと非機能要件
 
+[AWOP-10-35-C4](./tickets/AWOP-10-35-C4-protocol-state-contracts.md)は初期解析・会話・CLI Taskのowner整理を正式受入済み。190 Test・配布物・公開互換性・独立レビュー・3 Consumer型検査を確認した。C2のCI重複Compiler整理も最終Sourceで受入済み。[C5](./tickets/AWOP-10-35-C5-runner-installed-vm-boundary.md)はRunnerのInstalled VM capabilityと停止観測の所有者整理を正式受入済み。30対象Testと厳密比較・独立レビューを確認した。[C6](./tickets/AWOP-10-35-C6-runner-finalizer-outcome.md)のFinalizer分類整理も対象33 Test・生成物照合・独立レビュー後に正式受入済み。
+
+[C7](./tickets/AWOP-10-35-C7-control-plane-cancel-decision.md)の判断集約と、C8〜C15の認可、Web入力、DBテストの所有権整理を受け入れた。
+
+## 2026-10-22 CI改善
+
+[AWOP-10-35](./tickets/AWOP-10-35-ci-optimization.md)の子チケット全21件を受け入れた。親は `IN_PROGRESS` で、最終統合と GitHub Actions 上の比較を追跡する。[現行の受け入れ記録](../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+
 ## 2026-10-02 Runtime潜在バグ調査
 
 [AWOP-10-34](./tickets/AWOP-10-34-runtime-bug-audit.md)は利用者依頼による4 Runtimeのread-only調査。状態はDONE。一般バグとセキュリティ重点調査の6子Reportを受入し、[総合結果](../../docs/audits/2026-10-02/README.md)へ優先度・Evidence・未検証領域を記録した。Branchは`coordination/awop-10-32-runtime-audit-20261002`。製品コード修正・外部接続は含まない。
@@ -226,3 +234,11 @@ AWOP-10-10、AWOP-10-11の順でAWOP-10-01を完了し、AWOP-01-03の完了後�
 - Object Storageへの移行
 
 - [AWOP-10-10-R5](./tickets/AWOP-10-10-R5-pr-startup-safety-integration.md)：DONE。まとめPRの最新Safety Worker設定との局所統合確認。
+
+AWOP-10-35の追加確認は[C16](./tickets/AWOP-10-35-C16-runner-finalizer-test-collection.md) Runnerの既存19件の収集、[C17](./tickets/AWOP-10-35-C17-cancel-db-test-registration.md) Cancel C2登録、[C18](./tickets/AWOP-10-35-C18-child-receipt-fixture-cleanup.md) Child Receipt fixture後片付け。C16は現行Unit 1,495件成功、既存skip 1件、未署名DMG検証で受け入れた。C17とC18も受け入れ済み。
+
+- [AWOP-10-35-C19](./tickets/AWOP-10-35-C19-cancel-review-fixture-cleanup.md): 定期Cancel C1 fixtureのProject限定Automation Settings cleanup。既存4ケースのFK失敗を修正し、RootがC0／C1／C2の10件を検証する。
+
+- [AWOP-10-35-C20](./tickets/AWOP-10-35-C20-browser-actor-fixture-cleanup.md): 最終Browserグループで再現したactor context fixtureのProject限定cleanup。既存の認可・Project分離・未認証拒否を維持し、Rootが16件を確認する。
+
+- AWOP-10-35の子チケットの受け入れ根拠は[2026-11-18の判定記録](../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)を参照。
