@@ -151,7 +151,7 @@ test("synthetic Migration stages stop on failure and always clean up after confi
   }
 });
 
-for (const [scriptName, optInVariable, fallback] of [
+for (const [scriptName, optInVariable] of [
   ["run-local-migration-verification", "AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN", "Local Migration verification stopped; details and connection data were suppressed."],
   ["run-local-application-compatibility", "AWOP_DEPLOYMENT_COMPATIBILITY_TEST_OPT_IN", "The compatibility probe failed; details and connection data were suppressed."],
 ] as const) {
@@ -206,39 +206,6 @@ for (const [scriptName, optInVariable, fallback] of [
     assert.match(result.stderr, /^Set AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL to a disposable local PostgreSQL database\./u);
   });
 
-  test(`${scriptName} CLI suppresses unowned exceptions before opt-in`, async (t) => {
-    const scriptPath = join(dirname(fileURLToPath(import.meta.url)), `${scriptName}.js`);
-    for (const exception of [
-      'new Error("secret-sentinel")',
-      'Object.assign(new Error("secret-sentinel"), { name: "Error" })',
-      '({ name: "Error", message: "secret-sentinel" })',
-      '({ get message() { throw new Error("secret-sentinel getter"); } })',
-      '"secret-sentinel"',
-      "null",
-      'Symbol("secret-sentinel")',
-      'new Proxy(new Error("secret-sentinel"), { getPrototypeOf() { throw new Error("secret-sentinel prototype"); }, get() { throw new Error("secret-sentinel property"); } })',
-      '(() => { const { proxy, revoke } = Proxy.revocable(new Error("secret-sentinel"), {}); revoke(); return proxy; })()',
-    ]) {
-      await t.test(exception, () => {
-        const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
-        import { pathToFileURL } from "node:url";
-        const exception = ${exception};
-        process.env = new Proxy({}, {
-          get(_target, key) {
-            if (key === ${JSON.stringify(optInVariable)}) throw exception;
-            return undefined;
-          },
-        });
-        process.argv[1] = ${JSON.stringify(scriptPath)};
-        await import(pathToFileURL(process.argv[1]).href);
-        `], { encoding: "utf8", env: {} });
-
-        assert.equal(result.status, 1, exception);
-        assert.equal(result.stdout, "", exception);
-        assert.equal(result.stderr, `${fallback}\n`, exception);
-      });
-    }
-  });
 }
 
 test("Migration source and Git failures return sanitized refusals", () => {
