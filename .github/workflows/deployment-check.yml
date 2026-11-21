@@ -1,0 +1,42 @@
+name: Deployment Check
+
+on:
+  pull_request:
+    paths:
+      - 'deployment/staging/**'
+      - 'deployment/production/**'
+      - 'scripts/deployment/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - 'tsconfig.deployment-tests.json'
+      - '.github/workflows/deploy-staging.yml'
+      - '.github/workflows/deploy-production.yml'
+      - '.github/workflows/deployment-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: self-hosted
+    steps:
+      - name: Check out deployment repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install deployment check dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Validate release contract
+        run: npm run check:deployment
+
+      - name: Exercise clean and previous-release deploy paths
+        run: npm run test:deployment
+
+      - name: Check whitespace
+        run: git diff --check

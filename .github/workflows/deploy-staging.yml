@@ -1,15 +1,6 @@
 name: Deploy Staging
 
 on:
-  pull_request:
-    paths:
-      - 'deployment/staging/**'
-      - 'scripts/deployment/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.nvmrc'
-      - 'tsconfig.deployment-tests.json'
-      - '.github/workflows/deploy-staging.yml'
   workflow_dispatch:
     inputs:
       target:
