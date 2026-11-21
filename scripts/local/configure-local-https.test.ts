@@ -39,6 +39,19 @@ function certificate(directory: string, prefix = "localhost", san = "DNS:localho
   return files;
 }
 
+let normalCertificate: { certificate: Buffer; key: Buffer } | undefined;
+
+function sharedCertificate(directory: string): HttpsFiles {
+  if (!normalCertificate) {
+    const source = certificate(directory, "shared-source");
+    normalCertificate = { certificate: readFileSync(source.certificate), key: readFileSync(source.key) };
+  }
+  const files = { certificate: resolve(directory, "localhost.pem"), key: resolve(directory, "localhost-key.pem") };
+  writeFileSync(files.certificate, normalCertificate.certificate);
+  writeFileSync(files.key, normalCertificate.key, { mode: 0o600 });
+  return files;
+}
+
 function snapshot(root: string) {
   const files = [".env.postgres.local", "../awop-control-plane/.env", "../awop-control-plane/.env.local",
     "../awop-web/.env.local", "../awop-runner/.env.runner.local", ...readdirSync(resolve(root, "../awop-control-plane/opt"))
@@ -68,7 +81,7 @@ test("HTTPS CLI preserves safe refusals and suppresses unknown error details", (
 test("switches only local origins, preserves configuration and keeps HTTPS through local-config", () => {
   const { root, directory } = workspace();
   try {
-    const files = certificate(directory);
+    const files = sharedCertificate(directory);
     const webPath = resolve(root, "../awop-web/.env.local");
     writeFileSync(webPath, readFileSync(webPath, "utf8") + "# keep comment\nCUSTOM_VALUE='keep value'\n");
     const before = snapshot(root);
@@ -96,7 +109,7 @@ test("switches only local origins, preserves configuration and keeps HTTPS throu
 test("rejects unprotected settings before writing, including Web ignore exceptions", () => {
   const { root, directory } = workspace();
   try {
-    const files = certificate(directory);
+    const files = sharedCertificate(directory);
     const before = snapshot(root);
     for (const [folder, rules] of [
       ["spec", ""],
@@ -167,7 +180,7 @@ test("rejects missing, invalid, expired, mismatched, and out-of-scope certificat
 test("restores all previous bytes and modes if a later update fails", () => {
   const { root, directory } = workspace();
   try {
-    const files = certificate(directory);
+    const files = sharedCertificate(directory);
     const before = snapshot(root);
     for (const [failureAt, failure] of [[2, new Error("synthetic secret")], [3, { name: "Error", message: "synthetic secret" }]] as const) {
       let calls = 0;
@@ -194,7 +207,7 @@ test("restores all previous bytes and modes if a later update fails", () => {
 test("rejects repository and existing origin/credential inconsistencies without updates", () => {
   const { root, directory } = workspace();
   try {
-    const files = certificate(directory);
+    const files = sharedCertificate(directory);
     const web = resolve(root, "../awop-web/.env.local");
     writeFileSync(web, "APP_BASE_URL=http://localhost:3000\n");
     const before = snapshot(root);
