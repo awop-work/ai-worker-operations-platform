@@ -93,7 +93,7 @@ test("synthetic Migration stages stop on failure and always clean up after confi
     process.argv = ["node", "synthetic", "--source-repository", "unused", "--prior-commit", "a".repeat(40), "--target-commit", "b".repeat(40)];
     process.env.AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN = "yes";
     process.env.AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL = "postgresql://localhost/awop_deploy_contract_test_synthetic";
-    for (const failure of [...stages, "final-result", "final-throw", "temporary-throw", "none"]) {
+    for (const failure of ["Prior Control Plane schema validation", "Target Control Plane schema validation", ...stages, "final-result", "final-throw", "temporary-throw", "none"]) {
       const calls: string[] = [];
       const errors: string[] = [];
       const logs: string[] = [];
@@ -108,12 +108,15 @@ test("synthetic Migration stages stop on failure and always clean up after confi
         verifyCommitOrder: () => ({ ok: true }),
         verifyPrismaRuntime: () => ({ ok: true, prismaCli: "/synthetic/prisma" }),
         migrationTree: (_repository, commit) => ({ ok: true, tree: commit === "a".repeat(40) ? { ...tree, schemaDirectory: "/synthetic/prior-schema" } : tree }),
-        askForConfirmation: async () => ({ ok: true, confirmed: true }),
+        askForConfirmation: async () => { calls.push("confirmation"); return { ok: true, confirmed: true }; },
         mkdtempSync: () => "/synthetic/scratch",
         rmSync: (...args) => { temporaryCleanupCalls.push(args); calls.push("temporary cleanup"); if (failure === "temporary-throw") throw new Error("secret-sentinel"); },
         runPrismaStage: (...args) => {
           const [stage] = args;
           calls.push(stage);
+          if (stage === "Prior Control Plane schema validation" || stage === "Target Control Plane schema validation") {
+            assert.deepEqual(args, [stage, "/synthetic/prisma", stage === "Prior Control Plane schema validation" ? "/synthetic/prior-schema" : "/synthetic/target-schema", "postgresql://localhost/awop_deploy_contract_test_synthetic", ["validate"]]);
+          }
           if (stage === "Final test schema cleanup") finalCleanupCalls.push(args);
           if (stage === "Final test schema cleanup" && failure === "final-throw") throw new Error("secret-sentinel");
           if (stage === failure || (stage === "Final test schema cleanup" && failure === "final-result")) {
@@ -123,9 +126,20 @@ test("synthetic Migration stages stop on failure and always clean up after confi
         },
       };
       await runLocalMigrationVerification(boundaries);
+      if (failure === "Prior Control Plane schema validation" || failure === "Target Control Plane schema validation") {
+        assert.deepEqual(calls, [
+          "Prior Control Plane schema validation",
+          ...(failure === "Target Control Plane schema validation" ? ["Target Control Plane schema validation"] : []),
+          "temporary cleanup",
+        ], failure);
+        assert.deepEqual(finalCleanupCalls, [], failure);
+        assert.deepEqual(temporaryCleanupCalls, [["/synthetic/scratch", { force: true, recursive: true }]], failure);
+        assert.equal(process.exitCode, 1, failure);
+        continue;
+      }
       const failedIndex = stages.indexOf(failure);
       assert.deepEqual(calls, [
-        "Prior Control Plane schema validation", "Target Control Plane schema validation",
+        "Prior Control Plane schema validation", "Target Control Plane schema validation", "confirmation",
         ...stages.slice(0, failedIndex < 0 ? stages.length : failedIndex + 1),
         "Final test schema cleanup", "temporary cleanup",
       ], failure);
@@ -171,12 +185,19 @@ for (const [scriptName, optInVariable] of [
 
   test(`${scriptName} CLI reports missing opt-in without connecting`, () => {
     const scriptPath = join(dirname(fileURLToPath(import.meta.url)), `${scriptName}.js`);
-    const result = spawnSync(process.execPath, [scriptPath], { encoding: "utf8", env: {} });
-
-    assert.equal(result.status, 1);
-    assert.equal(result.stdout, "");
-    assert.match(result.stderr, /explicit opt-in/u);
-    assert.match(result.stderr, new RegExp(optInVariable, "u"));
+    const sentinelUrl = "postgresql://worker:synthetic-secret@127.0.0.1:5432/awop_deploy_contract_test_synthetic";
+    for (const value of [undefined, "", "YES", "true", "yes "]) {
+      const result = spawnSync(process.execPath, [scriptPath], {
+        encoding: "utf8",
+        env: { ...(value === undefined ? {} : { [optInVariable]: value }), AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL: sentinelUrl },
+      });
+      assert.equal(result.status, 1, value);
+      assert.equal(result.stdout, "", value);
+      assert.match(result.stderr, /explicit opt-in/u);
+      assert.match(result.stderr, new RegExp(optInVariable, "u"));
+      assert.equal(result.stderr.includes(sentinelUrl), false);
+      assert.equal(result.stderr.includes("synthetic-secret"), false);
+    }
   });
 
   test(`${scriptName} CLI reports an unsafe database target without connecting`, () => {
@@ -199,11 +220,14 @@ for (const [scriptName, optInVariable] of [
     const args = scriptName === "run-local-migration-verification"
       ? ["--source-repository", "unused", "--prior-commit", "a".repeat(40), "--target-commit", "b".repeat(40)]
       : [];
-    const result = spawnSync(process.execPath, [scriptPath, ...args], { encoding: "utf8", env: { [optInVariable]: "yes" } });
+    const applicationUrl = "postgresql://worker:synthetic-secret@127.0.0.1:5432/awop_application";
+    const result = spawnSync(process.execPath, [scriptPath, ...args], { encoding: "utf8", env: { [optInVariable]: "yes", DATABASE_URL: applicationUrl } });
 
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /^Set AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL to a disposable local PostgreSQL database\./u);
+    assert.equal(result.stderr.includes(applicationUrl), false);
+    assert.equal(result.stderr.includes("synthetic-secret"), false);
   });
 
 }
@@ -353,24 +377,6 @@ test("exports the full fixed-commit Prisma schema directory", () => {
   }
 });
 
-test("the local Migration checker validates both schema directories before reset confirmation", () => {
-  const checker = readFileSync(
-    join(process.cwd(), "scripts/deployment/run-local-migration-verification.ts"),
-    "utf8",
-  );
-  const priorValidation = checker.indexOf(
-    'runPrismaStage(activeStage, prismaCli, priorTree.schemaDirectory, databaseUrl, ["validate"])',
-  );
-  const targetValidation = checker.indexOf(
-    'runPrismaStage(activeStage, prismaCli, targetTree.schemaDirectory, databaseUrl, ["validate"])',
-  );
-  const resetConfirmation = checker.indexOf("askForConfirmation(databaseTarget)");
-
-  assert.ok(priorValidation >= 0);
-  assert.ok(targetValidation > priorValidation);
-  assert.ok(resetConfirmation > targetValidation);
-});
-
 test("the staging Build workflow only compiles the Control Plane production runtime", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/deploy-staging.yml"), "utf8");
 
@@ -456,73 +462,6 @@ test("remote Control Plane validation and status use the multi-file schema direc
   assert.match(remoteDeploy, /prisma" validate --schema="\$2\/prisma"/u);
   assert.equal((remoteDeploy.match(/prisma" migrate status --schema="\$2\/prisma"/gu) ?? []).length, 4);
   assert.doesNotMatch(remoteDeploy, /prisma" (?:validate|migrate status) --schema="\$2\/prisma\/schema\.prisma"/u);
-});
-
-test("refuses the real Migration entry point until its separate opt-in is set", () => {
-  const scriptPath = join(dirname(fileURLToPath(import.meta.url)), "run-local-migration-verification.js");
-  const sentinelUrl = "postgresql://worker:sentinel@127.0.0.1:5432/awop_deploy_contract_test";
-  const result = spawnSync(process.execPath, [scriptPath], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      PATH: process.env.PATH ?? "",
-      HOME: process.env.HOME ?? "",
-      AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL: sentinelUrl,
-    },
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /explicit opt-in/u);
-  assert.equal(result.stdout.includes(sentinelUrl), false);
-  assert.equal(result.stderr.includes(sentinelUrl), false);
-  for (const value of ["", "YES", "true", "yes "]) {
-    const refused = spawnSync(process.execPath, [scriptPath], {
-      encoding: "utf8",
-      env: { AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN: value, AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL: sentinelUrl },
-    });
-    assert.equal(refused.status, 1, value);
-    assert.equal(refused.stdout, "", value);
-    assert.equal(refused.stderr, "This check requires an explicit opt-in. Set AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN=yes after reviewing the reset scope.\n", value);
-  }
-  const optedIn = spawnSync(process.execPath, [scriptPath], {
-    encoding: "utf8", env: { AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN: "yes" },
-  });
-  assert.equal(optedIn.status, 1);
-  assert.match(optedIn.stderr, /^Usage:/u);
-});
-
-test("refuses the prior-Application compatibility probe before reading the checkout or connecting without opt-in", () => {
-  const scriptPath = join(dirname(fileURLToPath(import.meta.url)), "run-local-application-compatibility.js");
-  const sentinelUrl = "postgresql://worker:sentinel@127.0.0.1:5432/awop_deploy_contract_test_attempt3";
-  const result = spawnSync(process.execPath, [scriptPath], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      PATH: process.env.PATH ?? "",
-      HOME: process.env.HOME ?? "",
-      AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL: sentinelUrl,
-    },
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /explicit opt-in/u);
-  assert.equal(result.stdout.includes(sentinelUrl), false);
-  assert.equal(result.stderr.includes(sentinelUrl), false);
-
-  const fallbackResult = spawnSync(process.execPath, [scriptPath], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      PATH: process.env.PATH ?? "",
-      HOME: process.env.HOME ?? "",
-      DATABASE_URL: sentinelUrl,
-      AWOP_DEPLOYMENT_COMPATIBILITY_TEST_OPT_IN: "yes",
-    },
-  });
-  assert.equal(fallbackResult.status, 1);
-  assert.match(fallbackResult.stderr, /Set AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL/u);
-  assert.equal(fallbackResult.stdout.includes(sentinelUrl), false);
-  assert.equal(fallbackResult.stderr.includes(sentinelUrl), false);
 });
 
 test("never falls back to the application's DATABASE_URL", () => {
