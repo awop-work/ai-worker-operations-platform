@@ -1,0 +1,62 @@
+# test-audit-control-plane-batch-137 実行Summary
+
+- Task: test-audit-control-plane-batch-137
+- Worker: slot-3
+- Attempt: 3afa10fa-f374-4a27-8afe-b4774079ad23
+- Outcome: completed
+- Execution Repository: control-plane
+- Updated At: 2026-11-20T01:53:17.244Z
+
+## 実行結果
+
+Static, read-only classification of 31 test declarations and 31 registered test cases: A=27, B=0, C=0, D=0, E=0, F=0, U=4. These are provisional test-level judgments; no tests were executed. A denotes a materially distinct contract or fault scenario identified in the inspected evidence, not proof that no equivalent exists anywhere in the repository. No B/E assignment is justified without a verified equivalent alternative. Execution status and behavioral value are independent and may overlap.
+
+## 変更Path
+
+- なし
+
+## 検証
+
+- Static inspection only; no command or test execution: 31 declarations and cases inspected; CI inclusion inferred from configuration and runner code, not empirically verified.
+
+## Findings
+
+- 報告（未検証）: Scope and counts: all case references below are relative to tests/unit/awop-09-08-artifact-storage-contract.test.ts. Full-file inspection found 31 direct test() declarations, each registering one runtime case, with no loop-generated or data-driven test registrations. Internal assertion loops do not generate cases: line 27 checks 14 unissued values (undefined, null, false, 0, 1n, string, symbol, function, ordinary Error, spread copy, assigned Error, inherited object, proxy of issued error, hostile proxy, revoked proxy: actually 15 values); line 865 checks three incomplete cleanup configurations; line 1556 checks each recorded audit input for four sensitive property names.
+- 報告（未検証）: CI: tsconfig.control-plane-tests.json:69 includes the file; package.json:43-45,51-53 build and discover compiled tests; scripts/quality/run-compiled-tests.ts:44-54,81-86,98-110,119-125 runs them. scripts/quality/database-gate-test-paths.ts:11-13,126-151 shows exclusions apply to integration paths, not this unit file. .github/workflows/ci.yml:3-5,18-39 runs npm run check on PR and dispatch with database integration disabled. All 31 are statically expected to be eligible, conditional on earlier steps succeeding; no runtime execution or actual CI result was observed.
+- 報告（未検証）: Requirements grounding: requirements/09-interface-and-artifacts.md:210-216 specifies quota, retention, retry, audit, separate encryption keys and secret protection; requirements/10-deployment-and-quality.md:103 specifies encrypted bodies. Restart and durable wording below describes behavior asserted against in-memory fakes, not demonstrated real DB durability or process restart.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:16 — U — Artifact error guard rejects unissued values without inspecting them: checks issued identity, 15 unissued primitive/object/proxy forms, zero proxy traps, known-error rethrow and unknown-error translation. Important boundary-hardening is visible, but independent contract value versus private branding implementation and equivalent alternatives is unresolved.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:653 — A — C0 separates encrypted body storage from scoped Artifact Metadata: checks scoped metadata, attached state, ciphertext differs, algorithm and nonempty IV, plus read round trip; detects storage/encryption contract regressions, not cryptographic strength or random-IV uniqueness.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:676 — A — C0 rejects Task/project mismatch and prevents a foreign read: rejects foreign task with field-specific scope error and no inserted metadata. Overlap with D at assertion level: the foreign-read assertion is blind to leakage of an existing artifact because this test never creates artifact-a; its null result only tests absence. The meaningful mismatch assertion prevents classifying the entire case D.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:700 — A — C0 rejects the Project quota without deleting existing bodies: preloads quota near limit; verifies quota error, body count unchanged and no new metadata.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:720 — A — C0 exposes B-04 retention and retry boundaries without auto-deleting: asserts pending planning, audit and timestamps, premature delete rejection, and later successful deletion with audit metadata. It does not independently assert retry despite its title.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:780 — A — R2 clears an ATTACHED retention start when a reference is restored: asserts reference restoration clears persisted retention start and later release sets a fresh start.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:830 — A — C0 refuses to construct a repository with one key for Artifact and Backup: same key is rejected by constructor with invariant error, protecting required key separation.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:849 — U — R6 requires root cleanup recovery capability for transaction-bound repositories: three options sets omit both cleanup client and audit port, audit port only, or client only; each must fail construction. Safety rationale is plausible, but contract-level necessity and an equivalent alternative were not established.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:879 — A — C0 retains failed bodies, cancels restored plans, and retries the next day: checks cancellation/audit, failed deletion state and persisted reason/next-day retry, early retry rejection, retry and final deletion.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:983 — A — R9 durably records Volume read and verification uncertainty: separate initial read and post-delete verification faults produce DELETE_FAILED and retry timestamps, with body/delete-call state asserted.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1047 — A — R9 keeps DELETE_FAILED durable across retry read and delete faults: asserts retry-read failure, invalid direct delete from failure state, then another delete failure and rescheduled retry.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1131 — A — R5 cancels a retry only while the body remains and resets its next retention start: after failed delete and retry, cancellation preserves body and clears lifecycle fields, then fresh release establishes new retention start.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1206 — A — R7 refuses to cancel DELETE_FAILED after the Volume body is gone: delete acknowledgement fails after removal; cancel before retry is rejected, then retry/reconciliation preserves original reason and avoids second delete.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1280 — A — R7 keeps DELETE_FAILED durable when Volume read fails during cancel: cancellation read error leaves state, version, update and retry timestamps unchanged; subsequent successful cancellation preserves body.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1343 — U — R5 retains the finalization marker when retry finds that the body is already gone: checks preserved lastAttemptAt, cancellation rejection after retry and reconciliation. It substantially overlaps line 1206, but that test attempts cancellation before retry; whether this additional state boundary is independently necessary is unresolved, so B is not established.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1403 — A — R2 preserves a durable deletion marker across finalization failure and restart: repository reconstruction reads planned metadata, injected DB finalization failure leaves marker after body removal, cancel is rejected, another reconstruction reconciles without second delete.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1492 — A — R6 persists failed rollback compensation and converges after restart: simulated outer rollback plus failed volume compensation yields cleanup record and audit, foreign-project retry returns null, reconstructed repository lists and completes cleanup; checks audit inputs omit body/key/iv/authTag.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1564 — A — R6 schedules typed Volume compensation failures for durable restart cleanup: a repository-typed delete fault, unlike the generic failure at line 1492, must schedule cleanup and later recoverPendingCleanup completes it.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1611 — A — R6 keeps retry failures durable and retries DB finalization after restart: simulated repeated delete failure reschedules, injected cleanup finalization fault leaves PENDING after body deletion, subsequent retry completes. Despite name, final retry uses the same repository instance.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1666 — A — R8 fences create while cleanup ownership is active: failed rollback cleanup prevents re-creation, preserves body and no metadata, and a foreign-project cleanup retry cannot modify the record.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1723 — A — R8 keeps a committed Artifact body when cleanup sees its Metadata: a DELETE_FAILED cleanup row alongside committed metadata remains failed with explicit reason, reschedules and never deletes body.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1765 — A — R10 does not write a Volume body when staging ownership creation fails: injected ownership create fault rejects before body put and leaves no metadata or ownership record.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1792 — U — R10 rejects mismatched staging ownership without committing the Artifact: fake delegate mutates returned owner identity and expects invariant error, no metadata and no COMMITTED owner. Whether this contrived mutation models a reachable boundary or only implementation detail remains unverified.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1815 — A — R10 commits staging ownership with a normal Artifact and removes the active fence: checks COMMITTED owner, completion time, no active cleanup listing, preserved body and read round-trip.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1842 — A — R11 preserves a committed body when compensation sees COMMITTED ownership: compensateCreate on committed ownership never deletes body and preserves attached metadata and owner.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1873 — A — R11 schedules an untracked body instead of deleting on an unknown commit result: missing metadata and owner cause error plus DELETE_FAILED cleanup record rather than immediate body deletion.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1905 — A — R10 converges a Volume put fault to a completed owner without Metadata: injected put failure after fake body write triggers compensation, no remaining body or metadata and completed cleanup.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1933 — A — R10 converges a Metadata create fault after body put without an orphaned body: distinct post-put metadata-create failure requires body compensation and completed owner.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1961 — A — R10 converges a staging ownership commit fault after body put without an orphaned body: simulated ownership commit failure rolls back metadata and compensates body, leaving completed cleanup.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:1989 — A — R10 restarts from STAGING and deletes a body only after Metadata absence is confirmed: simulated stale staging owner and absent metadata are listed and recovered, deleting body and completing cleanup.
+- 報告（未検証）: tests/unit/awop-09-08-artifact-storage-contract.test.ts:2035 — A — R10 restart recognizes committed Metadata and never deletes its staged body: stale STAGING plus present metadata transitions to COMMITTED without delete or audit, removing it from active listing.
+- 報告（未検証）: Baseline: coordinator supplied 926772ffe2e8b13644de942190671860012db6c7. The supplied startup status reports the matching abbreviated commit; current HEAD and diff were not independently checked, so later changes cannot be ruled out.
+
+## Follow-up
+
+- なし
