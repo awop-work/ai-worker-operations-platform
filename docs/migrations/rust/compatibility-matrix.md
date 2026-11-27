@@ -1,0 +1,82 @@
+# Rust 移植の互換性と検証
+
+[基準コミット](baseline.json)の [機能と契約](feature-inventory.md) に対し、移植で維持する挙動と使える既存検証を記録する。ソースの照合と配布環境の確認は証拠を分ける。
+
+## 配布と実行環境
+
+- Control Plane の main／develop は同じ Git tree。Web は両ブランチが同じコミット。開発元は Control Plane／Web が develop、それ以外は main。GitHub の先端とローカルの参照は照合済み。
+- 設定済みの VPS では Control Plane と Web の両サービスが稼働していた。現在のリリース先リンクを読み取り、リリース ID が Staging の成功記録と一致することを確認した。ソースは CP が `cc9e7d0`、Web が `4c61fc2`。完全な SHA を [baseline.json](baseline.json) に記録した。[Staging 成功記録](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/39207071376)
+- Production の最新 CP 配布は事前検証で失敗し、配布ステップは実行されなかった。成功記録のソースは CP が `033f0e0`、Web が `a4f0938`。ユーザーは上記 VPS とは別に稼働している Production 環境がないことを確認した。受入対象は稼働確認済みの Staging VPS とする。[Production 最新結果](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/44933659732) [CP 成功記録](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/39156125350) [Web 成功記録](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/37867251664)
+- Runner の main で宣言するバージョンは 0.1.31。GitHub Releases と署名済み配布の実行一覧は空で、調査端末にも導入はなかった。ユーザーは別に導入済みの Runner がないことを確認した。後続の受入は darwin/arm64 の署名済み配布物による導入で行う。
+- Rust／Cargo 1.99.1 を基準とする。ターゲットは Control Plane が `x86_64-unknown-linux-gnu`、Runner が `aarch64-apple-darwin`。同じ検証用 Cargo.lock を使用し、macOS の実行と、Docker の Debian Bookworm・linux/amd64 上のオフライン Release ビルドを確認した。Linux の8入力で macOS と同じ結果を得た。コンテナの digest と検証用ロックは [baseline.json](baseline.json) に記録した。
+
+## 既存ケースの再利用
+
+| 保持する境界 | 現存する検証資産（記載のリポジトリ相対） | 担当・扱い |
+| --- | --- | --- |
+| Operation の ID・Digest・キー順・再送、UTF-16 の Worktree identity、versionと公開エラー | Protocol `tests/{operation-identity,task-worktree-identity,result-event-delivery,internal-api-contract,shared-contracts}.test.ts` | P2／P5。観測可能な成功値・エラーを共有する。JS の prototype 等を Rust にケース単位で複製しない |
+| Runner の公開入力、取消し・Checkpoint受領・Map | Protocol `tests/{task-transport,remote-cancel-transport,task-checkpoint-receipt,code-graph-contract,initial-analysis-progress}.test.ts` | P3／P5。既存の入力を再利用し、Schemaで判定できる境界と順序・意味規則を照合する |
+| Browser API の Cookie／CSRF、認可、削除確認と参照範囲 | CP `tests/integration/awop-02-03-role-permission/scope-and-admin-safety.test.ts`、Protocol `tests/{project-removal-contract,repository-scope-assessment}.test.ts`、Web `tests/project-settings/api.test.ts` と `tests/request-contract-approval/scope.integration.test.ts` | P4／P6／C2。型と純粋な入力検証は Protocol に集約し、実HTTP・認可は CP と既存Webで確認する |
+| 単一の有効Claim、重複予約、親子の予約共有、受理済み操作の再開 | CP `tests/integration/{awop-06-02-claim-reservation-transaction,awop-06-09-r4-safety-product-paths}.test.ts`、`tests/integration/awop-07-10-production/child-task-replan.test.ts` | C4〜C6／C9。実 PostgreSQL の競合・永続化ケースを維持する |
+| 暗号化済みArtifact、バックアップと復元世代、旧Credential失効 | CP `tests/integration/{awop-09-08-artifact-storage,awop-10-03-c0-backup-generation,awop-10-04-c0-restore-generation-invalidation}.test.ts` | C8／G1。合成データから既存形式の読み書きと復旧を確認する |
+| Journal v1／Checkpoint v2、再接続、Git 結果不明 | Runner `tests/unit/{awop-05-06-operation-journal,awop-05-09-checkpoint-state,awop-05-09-reconnect-reconcile}.test.ts`、`tests/finalizer/git-finalizer.test.ts` | R1／R4／G1。新旧双方の読取、途中停止と外部結果の再照合を残す |
+| 子孫Processの停止、Keychain、導入更新 | Runner `tests/unit/{awop-05-08-process-isolation,awop-05-03-keychain-store,runner-release-entrypoint,runner-app-uninstall}.test.ts`、既存 Runner Release workflow | R3／R8。macOS、署名、導入試験の責任は実機・Release に残す |
+| 既存TS／JS解析の CodeGraphSnapshot v1 と初期解析の送信・停止 | Runner `tests/unit/initial-analysis/{static-code-graph,static-code-graph-worker}.test.ts`、`tests/integration/awop-09-19-c26-initial-analysis-git.test.ts` | R7。既存の解析ケースを比較用に使い、追加言語を導入しない |
+| 既存CLI、設定、配布前検証、DB変更と切戻しの判定 | 中央 `scripts/local`／`scripts/deployment` の既存ケース | O1／O2／G1。入口・終了コード・失敗時の判断を確認する |
+
+上記のうち、Protocol 固定版で旧実装の比較に使う既存5スイートを実行した。CP／Runner／Web の統合スイートと実DB・実機は今回の実行対象外。ケースごとの移植、共有fixtureへの統合、型による代替、重複廃止は、同じ挙動を確認できることを根拠に判断する。 [比較結果](contract-probe.md)
+
+## 変更の追跡
+
+M0 の基準から既存製品の修正や契約変更が出た時点で、対象の作業に以下の項目を追加する。同じ変更 ID で旧版の修正、Rust 対応、共有fixture、実配布を追跡する。
+
+| 変更 ID | リポジトリ／旧版 PR | Rust 作業 | Fixture 改訂 | 配布版・状態 |
+| --- | --- | --- | --- | --- |
+
+基準 SHA、現行の入口と担当、旧版と合わせる境界、受入対象、両ターゲットの Rust 版を確認し、M0 を受け入れた。検証用 Cargo.lock は固定済み。製品ごとの Cargo.lock は、依存が確定する各リポジトリの作業で作成し、M0 のツールチェーンを適用する。[デプロイと非機能要件](../../../requirements/10-deployment-and-quality.md) [作業規約](../../../AGENTS.md)
+
+## P6 の固定版
+
+Protocol の作業ブランチ `codex/rust-protocol-contracts` を配布元とし、GitHub 上の先端が `a716dbb4c07967feb1737922408bedfc794b4164` であることを確認した。仕様の SHA-256 は `2e8ecbad0a8b9b57d6cbfffebd8c8f46d0d0df1c05a8da1151cabbadc4a679d8`。Rust `awop-protocol` 0.0.0 と TypeScript `@awop/protocol` 0.1.0 の成果物で、版情報のバイト列が一致した。TypeScript は Node と npm だけで Git アーカイブからビルドした。[Protocol の固定コミット](https://github.com/awop-work/awop-protocol/commit/a716dbb4c07967feb1737922408bedfc794b4164)
+
+Control Plane と Runner の移植時は、次の Git リビジョンを指定する。
+
+```toml
+awop-protocol = { git = "https://github.com/awop-work/awop-protocol.git", rev = "a716dbb4c07967feb1737922408bedfc794b4164" }
+```
+
+Web の main と develop は同じ `08b9f112b3c9ba50a75e244546f23c09e1a7e2c0` を参照していた。Web の `codex/rust-protocol-adoption` で `package.json` と `package-lock.json` を新しい Protocol SHA に固定した。既存の型検査、Browser API 99件、参照範囲36件、製品ビルドを、同じ Git アーカイブから作った npm 成果物で確認した。
+
+旧 Control Plane `26d9455` と Staging の基準ソース `cc9e7d0` で、認証成功、未認証、セッション更新、CSRF の Origin 拒否をローカルで確認した。旧 CP／Runner の TypeScript 依存と固定比較器は `11c5bc6ea5aac5b6b335536417daa01259e966be`。比較器の撤去は G2 に含める。検証範囲はローカルの固定ソースと成果物まで。
+
+## 2026-11-27 のローカル検証
+
+| 利用側 | 今回照合した Protocol の固定リビジョン |
+| --- | --- |
+| 旧版の比較器 | `11c5bc6ea5aac5b6b335536417daa01259e966be` |
+| Web | `a716dbb4c07967feb1737922408bedfc794b4164` |
+| 現行ソースの TypeScript Control Plane、Rust Control Plane、Rust Runner | `529b0604741e1a0a2aecc2216fad9d601eb772d6` |
+
+固定アーカイブからパッケージを作り、後の2版をそれぞれ旧版と照合した。各版で共通入力35件、Runner／Browser の意味検証41件、Schema の形状25件が一致した。Rust と TypeScript の適合テストは3件通過した。アプリケーション側で判定する6件と、旧新 Control Plane・Runner の4構成での HTTP 検証はこの件数に含めていない。
+
+受付停止に対応した旧 Control Plane の Next.js 製品ビルドと Rust バイナリを使い、使い捨ての PostgreSQL 16 に79件の移行を適用した。同じ DB とポートを使い、旧版→Rust 版→旧版の順に一つずつ起動した。旧版で停止した新規受付は、Rust 版の起動時と旧版への切戻し時にも停止していた。各段階で HTTP 200 と `X-AWOP-Admission: held`、DB の残件ゼロを確認し、Rust 版と切戻し後の旧版で受付を再開できた。
+
+同じ合成セッションを3回の起動にまたいで使った。利用者情報、所属プロジェクト一覧、Request 一覧、Map、所属外プロジェクトの Request 参照の5経路で HTTP ステータスと JSON が一致した。所属する1件だけが一覧に現れ、所属外へのアクセスは拒否された。匿名のプロジェクト一覧と Request 一覧、Runner の Task Claim に対する OPTIONS と無効な POST の4経路も一致した。
+
+切替を再検証するときは、隔離した DB に所属先と所属外のプロジェクトを1件ずつ用意する。旧版で取得したセッションを保存し、各版で次を確認する。
+
+1. 受付停止前後に `/api/health` を読み、停止後に `X-AWOP-Admission: held` が付くことを確認する。新規開始を止めている間も、同じ Cookie で `/api/auth/me` と `/api/projects` を読める。
+2. `awop-db check-drain-local` で残件を確認する。処理中の会話、委譲中または Runner が受領した初期解析は切替を止める。結果の適用や解析ドラフトの保存を確認すると先へ進める。
+3. 現在のプロセスを終了し、同じ DB、固定した鍵、同じ受付停止ファイルで次の版を起動する。旧版へ戻すときも同じ順序で検証する。
+
+同じ Mac と PostgreSQL で、受付停止中に認証済みの `GET /api/auth/me` を10回ウォームアップしてから60回ずつ直列に呼んだ。CPU はその60回の間のサーバープロセスの使用秒数、RSS は終了時の値。起動時間はプロセス開始から初回の正常なヘルス応答までで、約200 ms 間隔で観測した。
+
+| ローカルで起動した版 | API 中央値 | API p95 | CPU | RSS | 起動 | 停止 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 旧 Next.js | 7.32 ms | 12.59 ms | 0.33 秒 | 249.8 MiB | 1,267 ms | 35 ms |
+| Rust | 4.23 ms | 17.57 ms | 0.09 秒 | 30.8 MiB | 416 ms | 4 ms |
+| 切戻し後の旧 Next.js | 5.58 ms | 6.83 ms | 0.25 秒 | 248.8 MiB | 1,145 ms | 38 ms |
+
+旧版は Next.js の製品ビルド、Rust は macOS 向けのデバッグビルドを `--local-preview` で起動した。計測は各1回で、子プロセス・DB の CPU とメモリは集計していない。Linux 配布ビルドでの値、Queue 待ち時間、CI 所要時間は未計測。
+
+G1 には Web のユーザー操作、Runner の Claim・結果返送・取消し・再接続を含む混在構成、署名済み Runner の PAUSED 導入、実配布版と基準以後の変更の照合、Staging の切替・切戻しと性能計測が残る。これらの受入後に G2 で旧版と比較器を撤去する。[Staging の切替手順](../../../deployment/staging/README.md)

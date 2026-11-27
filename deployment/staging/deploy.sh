@@ -81,12 +81,12 @@ if (manifest.publicBaseUrl !== "https://stg.awop.app") {
 }
 
 process.stdout.write(
-  [manifest.target, manifest.releaseId, manifest.sourceReleaseId, manifest.publicBaseUrl].join("\t"),
+  [manifest.target, manifest.releaseId, manifest.sourceReleaseId, manifest.publicBaseUrl, manifest.runtime ?? "node"].join("\t"),
 );
 NODE
 )"
 
-IFS=$'\t' read -r target release_id source_release_id base_url <<< "$manifest_values"
+IFS=$'\t' read -r target release_id source_release_id base_url release_runtime <<< "$manifest_values"
 
 remote_directory="/tmp/awop-deploy-${release_id}-${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
 ssh_target="$ssh_user@$AWOP_STAGING_HOST"
@@ -119,8 +119,33 @@ scp -P "$ssh_port" \
   "$artifact_directory/awop-node" \
   "$ssh_target:$remote_directory/"
 
-ssh "${ssh_options[@]}" "$ssh_target" \
-  "bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version' '$runtime_checksum'" \
-  < "$repository_root/deployment/staging/remote-deploy.sh"
+remote_command="bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version' '$runtime_checksum'"
+if [[ "$release_runtime" == "rust" ]]; then
+  deployment_output="$(
+    ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
+      < "$repository_root/deployment/staging/remote-deploy.sh"
+  )"
+  printf '%s\n' "$deployment_output" | sed '/^AWOP_ACCEPTED_RELEASE /d'
+  printf '%s\n' "$deployment_output" |
+    node --input-type=module -e '
+      import { readFileSync, renameSync, writeFileSync } from "node:fs";
+      const prefix = "AWOP_ACCEPTED_RELEASE ";
+      const lines = readFileSync(0, "utf8").split("\n").filter((line) => line.startsWith(prefix));
+      if (lines.length !== 1) throw new Error("Expected one successful Staging release record");
+      const record = JSON.parse(lines[0].slice(prefix.length));
+      const [releaseId, manifestPath, output] = process.argv.slice(1);
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+      if (record.environment !== "staging" || record.runtime !== "rust" || record.status !== "succeeded" ||
+          record.releaseId !== releaseId || record.artifactDigest !== manifest.artifactDigest ||
+          record.workflowRunId !== manifest.workflowRunId || record.workflowRunAttempt !== manifest.workflowRunAttempt) {
+        throw new Error("Staging release record does not match this attempt");
+      }
+      writeFileSync(`${output}.tmp`, JSON.stringify(record, null, 2) + "\n");
+      renameSync(`${output}.tmp`, output);
+    ' "$release_id" "$manifest" "$artifact_directory/accepted-release.json"
+else
+  ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
+    < "$repository_root/deployment/staging/remote-deploy.sh"
+fi
 
 echo "Staging $target release $release_id deployed successfully."

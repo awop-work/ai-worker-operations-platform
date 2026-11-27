@@ -32,7 +32,7 @@ Production の Source of Truth は将来の切替後に次の main branch とす
 
 Production deploy は現在の Staging deploy と同じ Build / Preflight / Migration / Artifact / Health Check / Rollback の仕組みを使い、同じ VPS・同じ配置先を Production として昇格する。
 
-Node.js も Staging と同様に各 Application Release に同梱する。Version の決定、検証、旧 Release への復旧時の扱いは [Staging の Release payload](../staging/README.md#release-payload) を参照する。
+Webと旧Control PlaneのReleaseにはStagingと同じ方法でNode.jsを同梱する。Runtimeの検証と旧Releaseへの復旧条件は [StagingのRelease payload](../staging/README.md#release-payload) を参照する。
 
 Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB は作らない。
 
@@ -49,6 +49,20 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 未設定または `true` 以外では Production deploy は skip する。
 
 この variable は切替作業を開始するときだけ設定する。#244 の merge 時点では設定しない。
+
+## Rust Control Plane の昇格
+
+Deploy Productionに `target=control-plane` と `staging_rust_run` を指定する。指定先は中央Repositoryの `main` から起動し、成功した Deploy Staging のrun IDとする。Control Planeの対象commitはControl Plane Repositoryの `main` から到達できる必要がある。
+
+ProductionではStagingが保存したアーカイブとunitを再利用し、成功記録のrun・attempt・commit・artifact digestを照合する。Production用manifestと実行記録には昇格元のRelease IDとrun・attemptを残す。Productionの事前検査、マイグレーション再照合、起動後のDBとHealthの確認、既存の有効化Gateは引き続き適用する。
+
+配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
+
+```sh
+sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
+```
+
+旧サービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。移行前の旧版がこの応答に未対応なら、切替は保留される。切替後も同じファイルを保持し、新サービスの応答を確認する。切戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認が済んだら、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
 
 ## Application Repository 側
 
@@ -112,3 +126,5 @@ npm run deploy:production
 npm run deploy:production:web
 npm run deploy:production:control-plane
 ```
+
+Rust 版の稼働後に旧 Control Plane へ戻す場合も、運用者は新規受付を停止し、受付停止に対応した保存済みの旧版を選ぶ。配布スクリプトは現在の Rust 版の `awop-db` で旧版の移行履歴と残件を照合する。未適用の移行、履歴の不一致、処理残件があれば旧版への切替を保留する。切戻しはアプリケーションだけを切り替え、Prisma の migration 適用は実行しない。

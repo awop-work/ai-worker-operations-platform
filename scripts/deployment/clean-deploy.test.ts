@@ -17,6 +17,23 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import type { packageRustRelease as legacyPackageRustRelease } from "./control-plane-rust-release.js";
+
+function packageRustRelease(input: Parameters<typeof legacyPackageRustRelease>[0]): void {
+  const args = [
+    "control-plane-rust-release",
+    input.environment,
+    input.archive,
+    input.output,
+    input.bootstrap,
+    input.source,
+    input.commit,
+    input.workflowRunId,
+    input.workflowRunAttempt,
+  ];
+  if (input.stagingDirectory) args.push(input.stagingDirectory);
+  execFileSync("scripts/awop-ops", args, { stdio: "pipe" });
+}
 const repositoryRoot = resolve(process.cwd());
 const deployScript = join(repositoryRoot, "deployment/staging/remote-deploy.sh");
 const testRoot = mkdtempSync(join(tmpdir(), "awop-clean-deploy-"));
@@ -213,6 +230,18 @@ if [[ "$1" == "systemctl" && "$2" == "stop" ]]; then
 fi
 if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "sh" && "$4" == "-c" ]]; then
   script="$5"
+  if [[ "$script" == *'/bin/awop-db'* ]]; then
+    case "\${9}" in
+      plan-local) printf '%s\\n' "\${DEPLOY_TEST_RUST_PLAN:?}" ;;
+      apply-planned-local)
+        [[ "$(cat "\${11}")" == "$DEPLOY_TEST_RUST_PLAN" ]] || exit 1
+        [[ "$DEPLOY_TEST_MIGRATION_APPLY_FAIL" != "true" ]] || exit 1 ;;
+      check-drain-local) [[ "$DEPLOY_TEST_DRAIN_BLOCKED" != "true" ]] || exit 1 ;;
+      check-local) [[ "$DEPLOY_TEST_POST_MIGRATION_STATUS_FAIL" != "true" ]] || exit 1 ;;
+      *) exit 93 ;;
+    esac
+    exit 0
+  fi
   if [[ "$script" == *"migrate status"* ]]; then
     status_count_file="$DEPLOY_TEST_ROOT/migration-status-count"
     status_count=0
@@ -328,6 +357,11 @@ executable(
   "curl",
   `#!/usr/bin/env bash
 printf 'curl %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
+if [[ "$*" == *"--dump-header -"* ]]; then
+  printf 'HTTP/1.1 200 OK\\r\\n'
+  if [[ "$DEPLOY_TEST_ADMISSION_OPEN" != "true" ]]; then printf 'X-AWOP-Admission: held\\r\\n'; fi
+  exit 0
+fi
 count_file="$DEPLOY_TEST_ROOT/curl-count"
 count=0
 [[ ! -f "$count_file" ]] || count="$(cat "$count_file")"
@@ -725,6 +759,10 @@ function runDeploy(
     priorRecordFailure?: "read" | "privilege" | "parse";
     requiredNodeVersion?: string;
     oldHostNode?: boolean;
+    rustPlan?: unknown;
+    drainBlocked?: boolean;
+    admissionOpen?: boolean;
+    useWrapper?: boolean;
   } = {},
 ) {
   if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact, options.pendingMigrations);
@@ -742,9 +780,11 @@ function runDeploy(
   const publicBaseUrl = artifact.environment === "production" ? "https://awop.app" : "https://stg.awop.app";
   const result = spawnSync(
     "bash",
-    [join(repositoryRoot, `deployment/${artifact.environment}/remote-deploy.sh`), artifact.directory, artifact.releaseId, publicBaseUrl,
-      options.requiredNodeVersion ?? readFileSync(join(repositoryRoot, ".nvmrc"), "utf8").trim(),
-      createHash("sha256").update(readFileSync(join(artifact.directory, "awop-node"))).digest("hex")],
+    options.useWrapper
+      ? [join(repositoryRoot, `deployment/${artifact.environment}/deploy.sh`), artifact.directory]
+      : [join(repositoryRoot, `deployment/${artifact.environment}/remote-deploy.sh`), artifact.directory, artifact.releaseId, publicBaseUrl,
+        options.requiredNodeVersion ?? readFileSync(join(repositoryRoot, ".nvmrc"), "utf8").trim(),
+        createHash("sha256").update(readFileSync(join(artifact.directory, "awop-node"))).digest("hex")],
     {
       cwd: repositoryRoot,
       encoding: "utf8",
@@ -769,6 +809,18 @@ function runDeploy(
         DEPLOY_TEST_PENDING_MIGRATION: "20260928000000_fixture_forward",
         DEPLOY_TEST_MIGRATION_APPLY_FAIL: String(options.migrationApplyFails ?? false),
         DEPLOY_TEST_SERVICE_STOP_FAIL: String(options.serviceStopFails ?? false),
+        DEPLOY_TEST_ADMISSION_OPEN: String(options.admissionOpen ?? false),
+        DEPLOY_TEST_DRAIN_BLOCKED: String(options.drainBlocked ?? false),
+        DEPLOY_TEST_RUST_PLAN: options.rustPlan === undefined ? "" : JSON.stringify(options.rustPlan),
+        DEPLOY_TEST_REMOTE_ROOT: remoteRoot,
+        GITHUB_RUN_ID: artifact.workflowRunId,
+        GITHUB_RUN_ATTEMPT: artifact.workflowRunAttempt,
+        AWOP_STAGING_HOST: "fixture.invalid",
+        AWOP_STAGING_SSH_KEY_FILE: sshKeyFile,
+        AWOP_STAGING_KNOWN_HOSTS_FILE: knownHostsFile,
+        AWOP_PRODUCTION_HOST: "fixture.invalid",
+        AWOP_PRODUCTION_SSH_KEY_FILE: sshKeyFile,
+        AWOP_PRODUCTION_KNOWN_HOSTS_FILE: knownHostsFile,
       },
     },
   );
@@ -840,6 +892,164 @@ test.afterEach(() => {
   if (existsSync(inaccessibleRecordParent) && (statSync(inaccessibleRecordParent).mode & 0o777) === 0) {
     chmodSync(inaccessibleRecordParent, 0o750);
   }
+});
+
+test("Rust Control Plane reruns the migration plan and promotes the checked Staging bytes", () => {
+  const commit = "d1".repeat(20);
+  const source = createArtifact(commit, "control-plane");
+  const payload = mkdtempSync(join(testRoot, "rust-payload-"));
+  chmodSync(payload, 0o755);
+  mkdirSync(join(payload, "bin"));
+  const binary = Buffer.alloc(64);
+  Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]).copy(binary);
+  binary.writeUInt16LE(62, 18);
+  const migrations = ["20260927000000_fixture_initial", "20260928000000_fixture_forward"];
+  const files: Record<string, string> = {};
+  const write = (path: string, content: string | Buffer, mode = 0o644) => {
+    writeFileSync(join(payload, path), content, { mode });
+    files[path] = createHash("sha256").update(content).digest("hex");
+  };
+  write("bin/awop-control-plane", binary, 0o755);
+  write("bin/awop-db", binary, 0o755);
+  write("README.md", "Control Plane fixture\n");
+  write("operations.json", "{}\n");
+  mkdirSync(join(payload, "prisma/migrations"), { recursive: true });
+  write("prisma/migrations/migration_lock.toml", 'provider = "postgresql"\n');
+  const pending = migrations.map((name) => {
+    mkdirSync(join(payload, "prisma/migrations", name));
+    const path = `prisma/migrations/${name}/migration.sql`;
+    write(path, readFileSync(join(source.sourceDirectory, path)));
+    return { name, checksum: files[path] };
+  });
+  writeFileSync(join(payload, "RELEASE-MANIFEST.json"), JSON.stringify({
+    version: 1, artifact: "control-plane-release", target: "x86_64-unknown-linux-gnu",
+    protocolRevision: "a".repeat(40), cargoLockSha256: "b".repeat(64), files,
+  }));
+  const archive = join(source.directory, "rust.tar.gz");
+  execFileSync("tar", ["--format=ustar", "-czf", archive, "-C", payload, "."]);
+
+  const input = {
+    archive,
+    bootstrap: join(source.directory, "awop-node"),
+    source: source.sourceDirectory,
+    commit,
+    workflowRunAttempt: "1",
+  };
+  const stageInput = {
+    ...input, environment: "staging" as const, output: join(source.directory, "staging"),
+    workflowRunId: String(++nextWorkflowRunId),
+  };
+  packageRustRelease(stageInput);
+  const artifact = (env: typeof stageInput.environment | "production", directory: string, workflowRunId: string): DeploymentArtifact => {
+    const { sourceReleaseId, artifactDigest, releaseId } = JSON.parse(readFileSync(join(directory, "release-manifest.json"), "utf8"));
+    return { ...source, directory, workflowRunId, environment: env, sourceReleaseId, artifactDigest, releaseId };
+  };
+  const stage = artifact("staging", stageInput.output, stageInput.workflowRunId);
+  const stagePreflight = runPreflight(stage);
+  assert.equal(stagePreflight.status, 0, stagePreflight.output);
+  const stalePlan = runDeploy(stage, { seedPreflight: false, rustPlan: { version: 1, pending: [] } });
+  assert.notEqual(stalePlan.status, 0, stalePlan.output);
+  assert.match(stalePlan.output, /migration plan does not match/);
+  assert.doesNotMatch(stalePlan.calls, /apply-planned-local|systemctl restart/);
+  const accepting = runDeploy(stage, {
+    seedPreflight: false,
+    previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
+    admissionOpen: true,
+    rustPlan: { version: 1, pending },
+  });
+  assert.equal(accepting.attemptRecord?.currentStage, "prior-drain");
+  assert.notEqual(accepting.status, 0);
+  assert.doesNotMatch(accepting.calls, /check-drain-local|apply-planned-local|sudo systemctl (stop|restart)/);
+  const busyPrior = runDeploy(stage, {
+    seedPreflight: false,
+    previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
+    drainBlocked: true,
+    rustPlan: { version: 1, pending },
+  });
+  assert.notEqual(busyPrior.status, 0);
+  assert.equal(busyPrior.attemptRecord?.currentStage, "prior-drain");
+  assert.match(busyPrior.calls, /check-drain-local/);
+  assert.doesNotMatch(busyPrior.calls, /apply-planned-local|sudo systemctl (stop|restart)|sudo ln -s/);
+  const failedMigration = runDeploy(stage, {
+    seedPreflight: false, useWrapper: true, migrationApplyFails: true, rustPlan: { version: 1, pending },
+  });
+  assert.notEqual(failedMigration.status, 0, failedMigration.output);
+  assert.match(failedMigration.output, /forward Migration failed/);
+  assert.match(failedMigration.calls, /apply-planned-local[\s\S]*systemctl stop/);
+  assert.doesNotMatch(failedMigration.calls, /systemctl restart/);
+  assert.equal(existsSync(join(stage.directory, "accepted-release.json")), false);
+  const busyAtRollback = runDeploy(stage, {
+    seedPreflight: false,
+    healthFails: true,
+    drainBlocked: true,
+    rustPlan: { version: 1, pending },
+  });
+  assert.notEqual(busyAtRollback.status, 0);
+  assert.match(busyAtRollback.output, /Rollback deferred/);
+  assert.match(busyAtRollback.calls, /systemctl restart[\s\S]*check-drain-local/);
+  assert.doesNotMatch(busyAtRollback.calls, /systemctl stop|sudo ln -s .*\.rollback/);
+  assert.equal((busyAtRollback.attemptRecord?.rollback as Record<string, unknown> | undefined)?.reason, "drain-incomplete-or-unavailable");
+  const staged = runDeploy(stage, {
+    seedPreflight: false, useWrapper: true, rustPlan: { version: 1, pending },
+    previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
+  });
+  assert.equal(staged.status, 0, staged.output);
+  assert.match(staged.calls, /plan-local[\s\S]*apply-planned-local[\s\S]*systemctl restart[\s\S]*check-local/);
+  assert.doesNotMatch(staged.calls, /prisma.*migrate status|run db:migrate/);
+
+  const accepted = join(stage.directory, "accepted-release.json");
+  const stageRecord = readFileSync(accepted, "utf8");
+  const productionInput = {
+    ...input, environment: "production" as const, output: join(source.directory, "production"),
+    workflowRunId: String(++nextWorkflowRunId), stagingDirectory: stage.directory,
+  };
+  writeFileSync(accepted, JSON.stringify({ ...JSON.parse(stageRecord), status: "failed" }));
+  assert.throws(() => packageRustRelease(productionInput), /Staging acceptance does not match/);
+  assert.equal(existsSync(productionInput.output), false);
+  writeFileSync(accepted, stageRecord);
+  packageRustRelease(productionInput);
+  const production = artifact("production", productionInput.output, productionInput.workflowRunId);
+  assert.equal(production.releaseId, stage.releaseId);
+  assert.deepEqual(readFileSync(join(production.directory, "application.tar.gz")), readFileSync(join(stage.directory, "application.tar.gz")));
+
+  const productionPreflight = runPreflight(production, {
+    migrationTableExists: true,
+    migrationRows: pending.map(({ name, checksum }) => `${name}|${checksum}|applied`).join("\n"),
+  });
+  assert.equal(productionPreflight.status, 0, productionPreflight.output);
+  const busyProduction = runDeploy(production, {
+    seedPreflight: false,
+    previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
+    drainBlocked: true,
+    rustPlan: { version: 1, pending: [] },
+  });
+  assert.equal(busyProduction.attemptRecord?.currentStage, "prior-drain");
+  assert.notEqual(busyProduction.status, 0);
+  assert.doesNotMatch(busyProduction.calls, /apply-planned-local|sudo systemctl (stop|restart)|sudo ln -s/);
+  const promoted = runDeploy(production, {
+    seedPreflight: false, useWrapper: true, rustPlan: { version: 1, pending: [] },
+    previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
+  });
+  assert.equal(promoted.status, 0, promoted.output);
+  assert.doesNotMatch(promoted.calls, /apply-planned-local/);
+  assert.deepEqual(promoted.record?.stagingRelease, {
+    releaseId: stage.releaseId, workflowRunId: stage.workflowRunId, workflowRunAttempt: stage.workflowRunAttempt,
+  });
+
+  const legacy = createArtifact("5a".repeat(20), "control-plane");
+  const previousRelease = `/opt/awop/releases/${stage.releaseId}`;
+  const pendingCutback = runDeploy(legacy, { previousRelease });
+  assert.notEqual(pendingCutback.status, 0);
+  assert.match(pendingCutback.output, /cutback deferred/);
+  assert.doesNotMatch(pendingCutback.calls, /MIGRATION_APPLY|sudo systemctl (stop|restart)|sudo ln -s/);
+  const busyCutback = runDeploy(createRetryArtifact(legacy, "2"), { previousRelease, pendingMigrations: [], drainBlocked: true });
+  assert.notEqual(busyCutback.status, 0);
+  assert.match(busyCutback.calls, /check-local[\s\S]*check-drain-local/);
+  assert.doesNotMatch(busyCutback.calls, /MIGRATION_APPLY|sudo systemctl (stop|restart)|sudo ln -s/);
+  const cutback = runDeploy(createRetryArtifact(legacy, "3"), { previousRelease, pendingMigrations: [] });
+  assert.equal(cutback.status, 0, cutback.output);
+  assert.match(cutback.calls, /check-drain-local[\s\S]*systemctl restart/);
+  assert.doesNotMatch(cutback.calls, /MIGRATION_APPLY/);
 });
 
 for (const environment of ["staging", "production"] as const) {

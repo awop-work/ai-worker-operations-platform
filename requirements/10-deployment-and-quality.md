@@ -88,6 +88,8 @@ B-07の承認は、契約、Account作成、Domain購入・移管、VPS・S3・D
 
 初期実装にはTypeScript、Next.js、PostgreSQL、Prisma、macOS Local Runnerを使う。Caddyは17.1の公開構成に使う。Liveness／Cancel／Resultの常駐Workerも初期リリースではTypeScriptで実装し、Rust等の別Runtimeへの切替は第2フェーズ以降の性能計測結果を根拠に判断する。
 
+既存機能のRust移植は、Control Plane、Local Runner本体と、中央Repositoryの対象運用Toolingに限定する。WebはTypeScript／Next.jsを使用し、Protocolの公開契約と既存の永続形式を維持する。
+
 Repository構成、Process分割、排他方式、Docker Composeの使用範囲は、前節までの要件を満たすよう設計段階で決める。
 
 ## 18. 非機能要件 <!-- awop-requirement-id: REQ-10-18 -->

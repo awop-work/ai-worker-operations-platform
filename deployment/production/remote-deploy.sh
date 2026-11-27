@@ -84,6 +84,18 @@ if (!/^[1-9][0-9]*$/u.test(manifest.workflowRunId ?? "") ||
     !/^[1-9][0-9]*$/u.test(manifest.workflowRunAttempt ?? "")) {
   throw new Error("Invalid deployment attempt identity");
 }
+const runtime = manifest.runtime === undefined ? "node" : manifest.runtime;
+if (runtime !== "node" && (runtime !== "rust" || manifest.target !== "control-plane")) {
+  throw new Error("Invalid release runtime");
+}
+if (runtime === "rust" && (
+  manifest.environment !== "production" ||
+  (manifest.environment === "production" && (manifest.stagingRelease?.releaseId !== manifest.releaseId ||
+    !/^[1-9][0-9]*$/u.test(manifest.stagingRelease?.workflowRunId ?? "") ||
+    !/^[1-9][0-9]*$/u.test(manifest.stagingRelease?.workflowRunAttempt ?? "")))
+)) {
+  throw new Error("Invalid Rust release provenance");
+}
 console.log(manifest.target);
 console.log(manifest.application.commit);
 console.log(manifest.migrationCompatibility ?? "not-applicable");
@@ -91,6 +103,7 @@ console.log(manifest.workflowRunId);
 console.log(manifest.workflowRunAttempt);
 console.log(manifest.sourceReleaseId);
 console.log(manifest.artifactDigest);
+console.log(runtime);
 NODE
 )
 
@@ -101,6 +114,7 @@ workflow_run_id="${manifest_values[3]}"
 workflow_run_attempt="${manifest_values[4]}"
 source_release_id="${manifest_values[5]}"
 artifact_digest="${manifest_values[6]}"
+release_runtime="${manifest_values[7]}"
 
 path_prefix=""
 if [[ "${AWOP_DEPLOY_TEST_MODE:-}" == "true" ]]; then
@@ -153,7 +167,15 @@ database_url_file="$secrets_directory/database-url"
 service_unit_path="$(host_path "/etc/systemd/system/$service_name")"
 
 release_root="$(host_path "/opt/awop/releases/$release_id")"
-current_release="$(readlink -f "$link_path" 2>/dev/null || true)"
+if [[ "$release_runtime" == "rust" ]]; then
+  current_release="$(readlink -e "$link_path" 2>/dev/null || true)"
+  if [[ -z "$current_release" && ( -L "$link_path" || -e "$link_path" ) ]]; then
+    echo "Cannot resolve the current release; deployment stopped." >&2
+    exit 1
+  fi
+else
+  current_release="$(readlink -f "$link_path" 2>/dev/null || true)"
+fi
 previous_release_id="${current_release##*/}"
 release_record_file="$(host_path "/var/lib/awop/deployments/$release_id.json")"
 record_file="$(host_path "/var/lib/awop/deployments/$release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
@@ -184,6 +206,12 @@ function hasPendingMigrationEvidence() {
     new Set(pendingMigrations).size === pendingMigrations.length;
 }
 
+if (manifest.runtime === "rust" && (
+  !Array.isArray(manifest.migrations) || manifest.migrations.length === 0 ||
+  JSON.stringify(manifest.migrations) !== JSON.stringify(preflight.migration?.sourceMigrations)
+)) {
+  throw new Error("Rust archive migration checksums do not match source preflight.");
+}
 if (preflight.status !== "preflight-succeeded" ||
     !matchesDeploymentAttempt() || !hasPendingMigrationEvidence()) {
   throw new Error("No matching successful Production preflight record.");
@@ -204,6 +232,7 @@ pending_migrations_json="$("$bootstrap_node" --input-type=module -e 'process.std
 record_temp="$(mktemp)"
 deployment_status="in_progress"
 current_stage="configuration"
+verify_replacement_hold=false
 pre_migration_status="not-checked"
 post_migration_status="not-checked"
 applied_migrations_json='{"status":"not-attempted","names":[]}'
@@ -266,6 +295,10 @@ const record = {
   releaseId: manifest.releaseId,
   sourceReleaseId: manifest.sourceReleaseId,
   artifactDigest: manifest.artifactDigest,
+  ...(manifest.runtime === "rust" ? {
+    runtime: "rust",
+    ...(manifest.stagingRelease === undefined ? {} : { stagingRelease: manifest.stagingRelease }),
+  } : {}),
   target,
   application: manifest.application,
   workflowRunId: manifest.workflowRunId,
@@ -377,6 +410,47 @@ stop_for_unknown_migration_state() {
   fi
 }
 
+run_rust_db() {
+  local release="$1"; shift
+  sudo -u awop-control-plane sh -c '
+    set -eu
+    release="$1"; export CREDENTIALS_DIRECTORY="$2"
+    export AWOP_DATABASE_URL_CREDENTIAL=database-url
+    shift 2
+    test ! -L "$release/bin" && test ! -L "$release/bin/awop-db" &&
+      test -f "$release/bin/awop-db" && test -x "$release/bin/awop-db" || exit 1
+    exec "$release/bin/awop-db" "$@"
+  ' sh "$release" "$secrets_directory" "$@"
+}
+
+# Keep the Rust database CLI in charge of an application-only return to Node.
+drain_release=""
+returning_to_node=false
+if [[ "$release_runtime" == "rust" ]]; then
+  drain_release="$release_root"
+elif [[ "$target" == "control-plane" && -n "$current_release" ]] &&
+     [[ -e "$current_release/bin/awop-control-plane" || -L "$current_release/bin/awop-control-plane" ||
+        -e "$current_release/RELEASE-MANIFEST.json" ]]; then
+  if [[ ! "$previous_release_id" =~ ^control-plane-[0-9a-f]{12}-[0-9a-f]{16}$ ||
+        "$current_release" != "$(host_path "/opt/awop/releases/$previous_release_id")" ]]; then
+    echo "Cannot identify the active Rust Control Plane release." >&2
+    exit 1
+  fi
+  drain_release="$current_release"
+  returning_to_node=true
+fi
+
+admission_held() {
+  local headers
+  headers="$(curl --disable --noproxy '*' --fail --silent --show-error --max-time 5 \
+    --dump-header - --output /dev/null "$local_health")" || return 1
+  awk '
+    /^HTTP\// { healthy = ($2 == 200); held = 0; next }
+    tolower($0) ~ /^x-awop-admission:[[:space:]]*held[[:space:]]*$/ { held = 1 }
+    END { exit !(healthy && held) }
+  ' <<< "$headers"
+}
+
 rollback_after_application_failure() {
   local failed_stage="$1"
   stage_results+=("$failed_stage:failed")
@@ -384,6 +458,13 @@ rollback_after_application_failure() {
   rollback_reason="previous-release-unverified"
   rollback_health_status="not-run"
   rollback_schema_status="$([[ "$target" == "control-plane" ]] && echo "not-confirmed" || echo "not-applicable")"
+
+  if [[ -n "$drain_release" ]] && { ! admission_held || ! run_rust_db "$drain_release" check-drain-local; }; then
+    rollback_reason="drain-incomplete-or-unavailable"
+    record_stage "application-rollback" "skipped"
+    echo "Rollback deferred while Control Plane work may still be active." >&2
+    return 0
+  fi
 
   local prior_record
   prior_record="$(host_path "/var/lib/awop/deployments/$previous_release_id.json")"
@@ -408,7 +489,8 @@ rollback_after_application_failure() {
     stop_after_failed_recovery
     return 0
   fi
-  if ! "$bootstrap_node" --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
+  local prior_runtime
+  if ! prior_runtime="$("$bootstrap_node" --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
 import { readFileSync } from "node:fs";
 const [recordPath, releaseId, target, migrationCompatible] = process.argv.slice(2);
 try {
@@ -439,12 +521,15 @@ try {
       Array.isArray(migration?.appliedMigrations?.names));
   }
 
-  process.exit(hasSuccessfulReleaseProvenance() && hasCompatibleMigrationEvidence() ? 0 : 1);
+  const runtime = record.runtime === undefined ? "node" : record.runtime;
+  if (!hasSuccessfulReleaseProvenance() || !hasCompatibleMigrationEvidence() ||
+      (runtime !== "node" && (runtime !== "rust" || target !== "control-plane"))) process.exit(1);
+  console.log(runtime);
 } catch {
   process.exit(1);
 }
 NODE
-  then
+  )"; then
     rollback_reason="previous-release-unverified"
     stop_after_failed_recovery
     return 0
@@ -453,28 +538,35 @@ NODE
   if [[ "$target" == "control-plane" ]]; then
     rollback_reason="schema-compatibility-unverified"
     local prior_schema_status_output
-    if ! prior_schema_status_output="$(sudo -u awop-control-plane sh -c '
-      set -eu
-      if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
-        [ -x "$2/.awop-runtime/bin/node" ] || exit 1
-        PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-        export PATH
+    if [[ "$prior_runtime" == "rust" ]]; then
+      if ! run_rust_db "$prior_release_root" check-local "$prior_release_root/prisma/migrations" >/dev/null 2>&1; then
+        stop_after_failed_recovery
+        return 0
       fi
-      export DATABASE_URL="$(cat "$1")"
-      exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
-    ' sh "$database_url_file" "$prior_release_root" 2>&1)"; then
-      stop_after_failed_recovery
-      return 0
-    fi
-    if grep -Eqi 'not yet been applied:' <<< "$prior_schema_status_output"; then
-      prior_schema_compatibility="false"
-      stop_after_failed_recovery
-      return 0
-    fi
-    if grep -Eqi 'failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$prior_schema_status_output" ||
-        ! grep -Eqi 'database schema is up to date' <<< "$prior_schema_status_output"; then
-      stop_after_failed_recovery
-      return 0
+    else
+      if ! prior_schema_status_output="$(sudo -u awop-control-plane sh -c '
+        set -eu
+        if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+          [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+          PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          export PATH
+        fi
+        export DATABASE_URL="$(cat "$1")"
+        exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
+      ' sh "$database_url_file" "$prior_release_root" 2>&1)"; then
+        stop_after_failed_recovery
+        return 0
+      fi
+      if grep -Eqi 'not yet been applied:' <<< "$prior_schema_status_output"; then
+        prior_schema_compatibility="false"
+        stop_after_failed_recovery
+        return 0
+      fi
+      if grep -Eqi 'failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$prior_schema_status_output" ||
+          ! grep -Eqi 'database schema is up to date' <<< "$prior_schema_status_output"; then
+        stop_after_failed_recovery
+        return 0
+      fi
     fi
     rollback_schema_status="confirmed"
     prior_schema_compatibility="true"
@@ -503,24 +595,39 @@ NODE
     stop_after_failed_recovery
     return 0
   fi
+  if [[ "$verify_replacement_hold" == true ]] && ! admission_held; then
+    rollback_reason="rollback-admission-unconfirmed"
+    rollback_health_status="failed"
+    record_stage "application-rollback" "failed"
+    return 0
+  fi
   rollback_health_status="passed"
   if [[ "$target" == "control-plane" ]]; then
     local rollback_status_output
-    if ! rollback_status_output="$(sudo -u awop-control-plane sh -c '
-      set -eu
-      if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
-        [ -x "$2/.awop-runtime/bin/node" ] || exit 1
-        PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-        export PATH
+    if [[ "$prior_runtime" == "rust" ]]; then
+      if ! run_rust_db "$prior_release_root" check-local "$prior_release_root/prisma/migrations" >/dev/null 2>&1; then
+        rollback_reason="recovery-schema-check-failed"
+        rollback_schema_status="failed"
+        stop_after_failed_recovery
+        return 0
       fi
-      export DATABASE_URL="$(cat "$1")"
-      exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
-    ' sh "$database_url_file" "$prior_release_root" 2>&1)" ||
-        grep -Eqi 'not yet been applied:|failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$rollback_status_output"; then
-      rollback_reason="recovery-schema-check-failed"
-      rollback_schema_status="failed"
-      stop_after_failed_recovery
-      return 0
+    else
+      if ! rollback_status_output="$(sudo -u awop-control-plane sh -c '
+        set -eu
+        if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+          [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+          PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          export PATH
+        fi
+        export DATABASE_URL="$(cat "$1")"
+        exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
+      ' sh "$database_url_file" "$prior_release_root" 2>&1)" ||
+          grep -Eqi 'not yet been applied:|failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$rollback_status_output"; then
+        rollback_reason="recovery-schema-check-failed"
+        rollback_schema_status="failed"
+        stop_after_failed_recovery
+        return 0
+      fi
     fi
     rollback_schema_status="passed"
   else
@@ -621,12 +728,35 @@ if [[ "$target" == "control-plane" ]]; then
   sudo -u awop-control-plane grep -Fxq 'APP_BASE_URL=https://awop.app' "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_AUTH_HMAC_ENVIRONMENT=production' "$env_file"
   sudo -u awop-control-plane grep -Fxq "CREDENTIALS_DIRECTORY=$secrets_directory" "$env_file"
+  if [[ "$release_runtime" == "rust" ]]; then
+    sudo -u awop-control-plane grep -Fxq 'AWOP_DATABASE_URL_CREDENTIAL=database-url' "$env_file"
+  fi
   sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_ID_CREDENTIAL=github-oauth-client-id' "$env_file"
   sudo -u awop-control-plane grep -Fxq 'AWOP_GITHUB_OAUTH_CLIENT_SECRET_CREDENTIAL=github-oauth-client-secret' "$env_file"
 
 fi
 
 current_stage="release-preparation"
+if [[ "$release_runtime" == "rust" ]]; then
+  # Validate entry types and names before extracting with elevated permissions.
+  if ! archive_entries="$(LC_ALL=C TAR_OPTIONS= tar -tvzf application.tar.gz)" ||
+     ! "$bootstrap_node" --input-type=module - "$archive_entries" <<'NODE'
+const seen = new Set();
+for (const entry of process.argv[2].split("\n")) {
+  const path = / (\.\/[A-Za-z0-9_./-]*)$/u.exec(entry)?.[1];
+  if (path === undefined || seen.has(path)) process.exit(1);
+  seen.add(path);
+  if (entry.startsWith("drwxr-xr-x") && /^(?:\.\/|\.\/(?:bin|prisma|prisma\/migrations(?:\/[A-Za-z0-9_-]+)?)\/)$/u.test(path)) continue;
+  const expectedMode = path.startsWith("./bin/") ? "-rwxr-xr-x" : "-rw-r--r--";
+  if (entry.startsWith(expectedMode) && /^\.\/(?:README\.md|operations\.json|RELEASE-MANIFEST\.json|bin\/awop-(?:db|control-plane)|prisma\/migrations\/(?:migration_lock\.toml|[A-Za-z0-9_-]+\/migration\.sql))$/u.test(path)) continue;
+  process.exit(1);
+}
+NODE
+  then
+    echo "Unsafe Rust Control Plane archive." >&2
+    exit 1
+  fi
+fi
 if [[ -e "$release_root" || -L "$release_root" ]]; then
   if [[ ! -d "$release_root" || -L "$release_root" ]]; then
     echo "Existing release path is not a directory; refusing to reuse it." >&2
@@ -692,7 +822,35 @@ else
   sudo chown -R root:"$service_group" "$release_root"
   sudo chmod -R o-rwx "$release_root"
 fi
-if ! sudo bash -s -- "$release_root" "$runtime_checksum" "$required_node_version" <<'VERIFY_AWOP_RUNTIME'
+if [[ "$release_runtime" == "rust" ]]; then
+  rust_migrations="$("$bootstrap_node" -e 'console.log(JSON.stringify(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).migrations))' "$manifest")"
+  if ! sudo -u awop-control-plane "$bootstrap_node" --input-type=module - "$release_root" "$rust_migrations" <<'NODE'
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+const [root, migrationJson] = process.argv.slice(2);
+const migrations = JSON.parse(migrationJson);
+const files = JSON.parse(readFileSync(join(root, "RELEASE-MANIFEST.json"), "utf8")).files;
+for (const name of ["awop-control-plane", "awop-db"]) {
+  const path = `bin/${name}`;
+  const file = join(root, path);
+  const mode = lstatSync(file).mode;
+  const content = readFileSync(file);
+  if ((mode & 0o177770) !== 0o100750 || !content.subarray(0, 6).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1])) ||
+      content.length < 64 || content.readUInt16LE(18) !== 62 ||
+      createHash("sha256").update(content).digest("hex") !== files[path]) process.exit(1);
+}
+for (const { name, checksum } of migrations) {
+  const path = `prisma/migrations/${name}/migration.sql`;
+  if (files[path] !== checksum ||
+      createHash("sha256").update(readFileSync(join(root, path))).digest("hex") !== checksum) process.exit(1);
+}
+NODE
+  then
+    echo "Rust Control Plane release files or migration checksums do not match the manifest." >&2
+    exit 1
+  fi
+elif ! sudo bash -s -- "$release_root" "$runtime_checksum" "$required_node_version" <<'VERIFY_AWOP_RUNTIME'
 set -euo pipefail
 runtime="$1/.awop-runtime"
 if [[ ! -f "$1/.awop-runtime-version" || -L "$1/.awop-runtime-version" || "$(<"$1/.awop-runtime-version")" != "$3" ||
@@ -711,14 +869,16 @@ VERIFY_AWOP_RUNTIME
 then
   exit 1
 fi
-release_node_version="$(sudo -u "$service_user" "$release_root/.awop-runtime/bin/node" --version)"
-if [[ "$release_node_version" != "v$required_node_version" ]]; then
-  echo "Release Node.js runtime version does not match v$required_node_version." >&2
-  exit 1
+if [[ "$release_runtime" == "node" ]]; then
+  release_node_version="$(sudo -u "$service_user" "$release_root/.awop-runtime/bin/node" --version)"
+  if [[ "$release_node_version" != "v$required_node_version" ]]; then
+    echo "Release Node.js runtime version does not match v$required_node_version." >&2
+    exit 1
+  fi
 fi
 record_stage "release-preparation" "succeeded"
 
-if [[ "$target" == "control-plane" ]]; then
+if [[ "$target" == "control-plane" && "$release_runtime" == "node" ]]; then
   current_stage="migration-preflight"
   if ! sudo bash -s -- "$release_root" <<'VERIFY_CONTROL_PLANE_RELEASE'
 set -euo pipefail
@@ -776,31 +936,73 @@ fi
 
 if [[ "$target" == "control-plane" ]]; then
   current_stage="migration-preflight"
-  set +e
-  pre_status_output="$(sudo -u awop-control-plane sh -c '
-    set -eu
-    if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
-      [ -x "$2/.awop-runtime/bin/node" ] || exit 1
-      PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-      export PATH
+  if [[ "$release_runtime" == "rust" ]]; then
+    rust_migration_plan="$(mktemp "$incoming_directory/migration-plan.XXXXXXXX")"
+    if ! run_rust_db "$release_root" plan-local "$release_root/prisma/migrations" > "$rust_migration_plan" ||
+       ! "$bootstrap_node" --input-type=module - "$rust_migration_plan" "$manifest" "$pending_migrations_json" <<'NODE'
+import { readFileSync } from "node:fs";
+const [planFile, manifestFile, pendingJson] = process.argv.slice(2);
+const plan = JSON.parse(readFileSync(planFile, "utf8"));
+const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+const names = JSON.parse(pendingJson);
+const expected = manifest.migrations.filter(({ name }) => names.includes(name));
+if (plan.version !== 1 || expected.length !== names.length ||
+    JSON.stringify(plan.pending) !== JSON.stringify(expected)) process.exit(1);
+NODE
+    then
+      echo "Rust Control Plane migration plan does not match the verified preflight." >&2
+      exit 1
     fi
-    export DATABASE_URL="$(cat "$1")"
-    exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
-  ' sh "$database_url_file" "$release_root" 2>&1)"
-  pre_status="$?"
-  set -e
-  if grep -Eqi 'failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$pre_status_output"; then
-    echo "Control Plane migration status could not be verified safely." >&2
-    exit 1
-  elif grep -Eqi 'not yet been applied:' <<< "$pre_status_output"; then
-    pre_migration_status="pending-forward-migrations"
-  elif [[ "$pre_status" -eq 0 ]]; then
-    pre_migration_status="up-to-date"
+    chmod 644 "$rust_migration_plan"
+    pre_migration_status="$preflight_migration_status"
   else
-    echo "Control Plane migration status could not be verified safely." >&2
-    exit 1
+    set +e
+    pre_status_output="$(sudo -u awop-control-plane sh -c '
+      set -eu
+      if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+        [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+        PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        export PATH
+      fi
+      export DATABASE_URL="$(cat "$1")"
+      exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
+    ' sh "$database_url_file" "$release_root" 2>&1)"
+    pre_status="$?"
+    set -e
+    if grep -Eqi 'failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$pre_status_output"; then
+      echo "Control Plane migration status could not be verified safely." >&2
+      exit 1
+    elif grep -Eqi 'not yet been applied:' <<< "$pre_status_output"; then
+      pre_migration_status="pending-forward-migrations"
+    elif [[ "$pre_status" -eq 0 ]]; then
+      pre_migration_status="up-to-date"
+    else
+      echo "Control Plane migration status could not be verified safely." >&2
+      exit 1
+    fi
   fi
   record_stage "migration-preflight" "succeeded"
+
+  if [[ "$returning_to_node" == true ]]; then
+    if [[ "$pending_migrations_json" != "[]" || "$pre_migration_status" != "up-to-date" ]] ||
+       ! run_rust_db "$drain_release" check-local "$release_root/prisma/migrations"; then
+      echo "The legacy application does not match the active database history; cutback deferred." >&2
+      exit 1
+    fi
+  fi
+  if [[ -n "$drain_release" && -n "$current_release" ]]; then
+    current_stage="prior-drain"
+    if ! admission_held; then
+      echo "The running Control Plane has not acknowledged the admission hold; leaving it in place." >&2
+      exit 1
+    fi
+    verify_replacement_hold=true
+    if ! run_rust_db "$drain_release" check-drain-local; then
+      echo "Control Plane drain is incomplete or unavailable; leaving the current release in place." >&2
+      exit 1
+    fi
+    record_stage "$current_stage" "succeeded"
+  fi
 
   if [[ "$pending_migrations_json" != "[]" && -n "$previous_release_id" ]]; then
     current_stage="prior-service-stop"
@@ -817,7 +1019,14 @@ if [[ "$target" == "control-plane" ]]; then
 
   current_stage="migration-apply"
   applied_migrations_json='{"status":"unknown","names":[]}'
-  if ! sudo -u awop-control-plane sh -c '
+  if [[ "$release_runtime" == "rust" ]]; then
+    if [[ "$pending_migrations_json" != "[]" ]] &&
+       ! run_rust_db "$release_root" apply-planned-local "$release_root/prisma/migrations" "$rust_migration_plan" >/dev/null 2>&1; then
+      echo "Control Plane forward Migration failed; deployment stopped." >&2
+      stop_for_unknown_migration_state
+      exit 1
+    fi
+  elif [[ "$returning_to_node" != true ]] && ! sudo -u awop-control-plane sh -c '
     set -eu
     if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
       [ -x "$2/.awop-runtime/bin/node" ] || exit 1
@@ -862,31 +1071,45 @@ if ! curl --fail --silent --show-error \
   rollback_after_application_failure "local-health"
   exit 1
 fi
+if [[ "$verify_replacement_hold" == true ]] && ! admission_held; then
+  echo "The replacement Control Plane did not retain the admission hold." >&2
+  rollback_after_application_failure "local-health"
+  exit 1
+fi
 record_stage "local-health" "succeeded"
 
 if [[ "$target" == "control-plane" ]]; then
   current_stage="migration-recheck"
   post_status_output=""
-  if ! post_status_output="$(sudo -u awop-control-plane sh -c '
-    set -eu
-    if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
-      [ -x "$2/.awop-runtime/bin/node" ] || exit 1
-      PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-      export PATH
+  if [[ "$release_runtime" == "rust" ]]; then
+    if ! run_rust_db "$release_root" check-local "$release_root/prisma/migrations" >/dev/null 2>&1; then
+      post_migration_status="failed"
+      echo "Control Plane migration status did not pass after deployment." >&2
+      stop_for_unknown_migration_state
+      exit 1
     fi
-    export DATABASE_URL="$(cat "$1")"
-    exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
-  ' sh "$database_url_file" "$release_root" 2>&1)"; then
-    post_migration_status="failed"
-    echo "Control Plane migration status did not pass after deployment." >&2
-    stop_for_unknown_migration_state
-    exit 1
-  fi
-  if grep -Eqi 'not yet been applied:|failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$post_status_output"; then
-    post_migration_status="failed"
-    echo "Control Plane migration status did not pass after deployment." >&2
-    stop_for_unknown_migration_state
-    exit 1
+  else
+    if ! post_status_output="$(sudo -u awop-control-plane sh -c '
+      set -eu
+      if [ -e "$2/.awop-runtime" ] || [ -L "$2/.awop-runtime" ] || [ -e "$2/.awop-runtime-version" ] || [ -L "$2/.awop-runtime-version" ]; then
+        [ -x "$2/.awop-runtime/bin/node" ] || exit 1
+        PATH="$2/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        export PATH
+      fi
+      export DATABASE_URL="$(cat "$1")"
+      exec "$2/node_modules/.bin/prisma" migrate status --schema="$2/prisma"
+    ' sh "$database_url_file" "$release_root" 2>&1)"; then
+      post_migration_status="failed"
+      echo "Control Plane migration status did not pass after deployment." >&2
+      stop_for_unknown_migration_state
+      exit 1
+    fi
+    if grep -Eqi 'not yet been applied:|failed migration|P100[0-9]|P101[0-9]|P30[0-9][0-9]|diverg|modified migration|missing from.*directory|^Error:' <<< "$post_status_output"; then
+      post_migration_status="failed"
+      echo "Control Plane migration status did not pass after deployment." >&2
+      stop_for_unknown_migration_state
+      exit 1
+    fi
   fi
   applied_migrations_json="$("$bootstrap_node" --input-type=module - "$pending_migrations_json" <<'NODE'
 const [pendingJson] = process.argv.slice(2);

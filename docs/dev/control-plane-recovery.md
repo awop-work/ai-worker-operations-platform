@@ -62,6 +62,14 @@ ApplicationのProcess起動やHTTP Health成功だけではRTO終了としない
 - 削除記録が同じBackup世代に含まれる
 - Restore Candidateとして既存検証を通過する
 
+保存済みの世代を調べるときは、対象 Release の Control Plane と同じ資格情報設定で次を実行する。
+
+```sh
+bin/awop-db inspect-backups-local "$project_id"
+```
+
+この検査は対象 Project の保存時に検証済みだった世代を読み、破損した世代とその原因を返す。終了コード1のときは出力を確認する。世代の選択後は、取得した Payload と削除記録を Step 5 で検証する。
+
 原則として最も新しい検証済み成功世代を選ぶ。障害原因がその世代にも含まれる可能性がある場合は、自動的に古い世代へ切り替えず、運用担当が対象世代と影響を確認して選び直す。
 
 選択したBackup Generation IDを記録し、`backup_generation_selected_at` を残す。

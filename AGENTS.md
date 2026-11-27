@@ -20,7 +20,7 @@
 - Mainへの直接変更、Merge、Force Push、公開・本番操作、破壊的削除は実装依頼から推定して許可しない。既存の権限・承認・秘密情報保護を迂回しない。
 - Credential、Token、環境変数の秘密値、Raw Log、ローカル絶対PathをCommitや外部向けEvidenceへ含めない。疑わしい値は転載せず項目名と事実だけを報告する。
 - 開発用Coordinationを製品のTask／Execution、DB、APIの仕様へ混ぜない。
-- 手書きのTooling・Test・評価用FixtureはTypeScript／TSXで実装し、型検査へ含める。JavaScriptをSourceとして追加しない。既存NodeNextの`.js` Import指定と`tsc`の生成物は実行時の解決に従う。
+- 手書きのTooling・Test・評価用FixtureはTypeScript／TSXで実装し、型検査へ含める。[Rust移植の範囲](requirements/10-deployment-and-quality.md#172-実装上の前提)に含まれるRust側のTooling・Test・評価用FixtureはRustで実装し、Rustの型検査へ含める。JavaScriptをSourceとして追加しない。既存NodeNextの`.js` Import指定と`tsc`の生成物は実行時の解決に従う。
 - 要件を満たす小さな変更を選ぶ。未公開の内部変更では不要な互換処理を残さず利用側も更新するが、公開Contract・永続Dataの移行条件は守る。
 
 ## 検証と完了

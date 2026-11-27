@@ -13,7 +13,20 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-import { configureLocalEnvironment, validateExistingConfiguration } from "./setup-local-environment.js";
+import { spawnSync } from "node:child_process";
+import { validateExistingConfiguration } from "./setup-local-environment.js";
+
+const configureCommand = resolve("scripts/awop-ops");
+function configureLocalEnvironment(root: string): string {
+  const result = spawnSync(configureCommand, ["local-configure"], { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) throw new Error(result.stderr.trim());
+  switch (result.stdout.trim()) {
+    case "Local configuration created. Existing files were not overwritten; the database was not started.": return "created";
+    case "Local configuration synchronized. Existing files were preserved; the database was not started.": return "updated";
+    case "Existing local configuration validated.": return "validated";
+    default: throw new Error("Unexpected setup output");
+  }
+}
 
 function createWorkspace(): Readonly<{ root: string; workspaceRoot: string }> {
   const workspaceRoot = mkdtempSync(join(tmpdir(), "awop-local-setup-test-"));

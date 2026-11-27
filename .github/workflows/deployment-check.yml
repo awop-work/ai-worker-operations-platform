@@ -6,6 +6,8 @@ on:
       - 'deployment/staging/**'
       - 'deployment/production/**'
       - 'scripts/deployment/**'
+      - 'tools/awop-ops/**'
+      - 'scripts/awop-ops'
       - 'package.json'
       - 'package-lock.json'
       - '.nvmrc'

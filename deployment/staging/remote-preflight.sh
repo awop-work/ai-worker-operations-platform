@@ -233,6 +233,7 @@ const record = {
     preMigrationStatus: process.env.PRE_MIGRATION_STATUS,
     postMigrationStatus: process.env.POST_MIGRATION_STATUS,
     pendingMigrations: JSON.parse(process.env.PENDING_MIGRATIONS_JSON ?? "[]"),
+    ...(controlPlane ? { sourceMigrations: manifest.migrations } : {}),
     appliedMigrations: JSON.parse(process.env.APPLIED_MIGRATIONS_JSON ?? '{"status":"unknown","names":[]}'),
     ...(controlPlane
       ? {
