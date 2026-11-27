@@ -77,6 +77,31 @@ Web の main と develop は同じ `08b9f112b3c9ba50a75e244546f23c09e1a7e2c0` �
 | Rust | 4.23 ms | 17.57 ms | 0.09 秒 | 30.8 MiB | 416 ms | 4 ms |
 | 切戻し後の旧 Next.js | 5.58 ms | 6.83 ms | 0.25 秒 | 248.8 MiB | 1,145 ms | 38 ms |
 
-旧版は Next.js の製品ビルド、Rust は macOS 向けのデバッグビルドを `--local-preview` で起動した。計測は各1回で、子プロセス・DB の CPU とメモリは集計していない。Linux 配布ビルドでの値、Queue 待ち時間、CI 所要時間は未計測。
+旧版は Next.js の製品ビルド、Rust は macOS 向けのデバッグビルドを `--local-preview` で起動した。計測は各1回で、CPU と RSS の集計対象はサーバープロセスのみ。
 
-G1 には Web のユーザー操作、Runner の Claim・結果返送・取消し・再接続を含む混在構成、署名済み Runner の PAUSED 導入、実配布版と基準以後の変更の照合、Staging の切替・切戻しと性能計測が残る。これらの受入後に G2 で旧版と比較器を撤去する。[Staging の切替手順](../../../deployment/staging/README.md)
+### Control Plane と Runner の混在検証
+
+PostgreSQL 16 に79本の移行を適用し、4構成にそれぞれ独立した DB を割り当てた。旧版と Rust 版の Runner の HTTP クライアントから、実際に起動した Control Plane の v1 API にローカル HTTPS で接続した。新しいセッションで PAUSED を確認してから、テスト対象の Runner を受付可能にした。
+
+| Control Plane | Runner | Task 受領・結果再送 | 取消し・再接続 | Queue 待ち時間 |
+| --- | --- | --- | --- | ---: |
+| TypeScript | TypeScript | 成功 | 成功 | 5,174 ms |
+| TypeScript | Rust | 成功 | 成功 | 557 ms |
+| Rust | TypeScript | 成功 | 成功 | 152 ms |
+| Rust | Rust | 成功 | 成功 | 679 ms |
+
+- 同じキーで2回受領し、初回の `ACCEPTED` と再送の `DUPLICATE` が同じ Execution を指すことを確認した。別に用意した通常のリポジトリコマンドは終了コード1で終了した。各 Runner の結果形式で同じ結果を2回送り、Control Plane の `operation_results` に `FAILED` が1件だけ残った。
+- 取消しの受け渡しを2件用意し、PR クローズとブランチ削除の観測結果をそれぞれ2回送った。Control Plane は Task を `CANCELED` にし、再取得時の待ち行列は空だった。外部 Git 操作の結果は合成データを使った。再接続後、旧セッションは `CLOSED` となり、旧セッションからの取得は HTTP 401 になった。
+- Queue 待ち時間は DB の `eligible_at` から `claimed_at` まで。各構成1回で、プロセス起動とウォームアップの条件が異なるため、版間の性能比較には使えない。
+
+### Web と署名済み Runner
+
+同じ Web の製品ビルドを Chrome で開き、新旧それぞれの Control Plane でプロジェクト一覧、Request 一覧、Task 一覧、Map の4画面を描画した。ブラウザーからの削除要求は、不正な CSRF トークンが 403、所属外の Runner が 404、操作を許されたテスト用 Runner が 204 だった。検証中、Map の履歴だけが残るプロジェクトで Rust 版のダッシュボードが 503 になる差を確認した。現行 Map が未設定なら旧版と同じ 200 と `map: null` を返すように修正し、実 DB でも確認した。[Control Plane 候補](https://github.com/awop-work/awop-control-plane/pull/171)
+
+Mac の隔離したホームで、署名検証済みの 0.1.31 のサービスを起動し、ローカルソケットの応答を確認して停止した。同じ Runner ID で署名検証済みの Rust 版 0.1.32 を PAUSED で起動し、旧版への切戻し後も登録情報と操作 Journal がバイト単位で一致した。版の選択はテスト用ホームで行った。この試験が対象としたのは保管済みの署名版で、今回の PR から作る DMG のインストーラー試験は別に残る。候補ブランチでは、子プロセスがファイル記述子を継承した場合の起動ロック解除も修正した。[Runner 候補](https://github.com/awop-work/awop-runner/pull/69)
+
+### 切替の受入状況
+
+5リポジトリの対象 main／develop の SHA は M0 の記録と一致した。Web・Protocol・中央配布検査の候補 CI のジョブ実行時間はそれぞれ10分45秒、15分52秒、9分56秒だった。CI の構成や実行機が異なるため、所要時間は言語間の速度比較には使えない。[基準の SHA と配布履歴](baseline.json) [Web CI](https://github.com/awop-work/awop-web/actions/runs/46002677846) [Protocol CI](https://github.com/awop-work/awop-protocol/actions/runs/46002680452) [中央配布検査](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/46002684751)
+
+実 Staging の稼働版との照合、受付停止から切替・切戻しまでの実測、今回の候補に対応する署名済み配布物の導入が G1 の残件。Staging と署名済み配布物の受入後、G2 で旧実装と移行用の比較器を撤去する。[Staging の切替手順](../../../deployment/staging/README.md)
