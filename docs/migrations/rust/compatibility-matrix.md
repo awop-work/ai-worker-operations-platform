@@ -100,7 +100,9 @@ PostgreSQL 16 に79本の移行を適用し、4構成にそれぞれ独立した
 
 Mac の隔離したホームで、署名検証済みの 0.1.31 のサービスを起動し、ローカルソケットの応答を確認して停止した。同じ Runner ID で署名検証済みの Rust 版 0.1.32 を PAUSED で起動し、旧版への切戻し後も登録情報と操作 Journal がバイト単位で一致した。この試験では保管済みの署名版を使い、テスト用ホームで版を選択した。候補ブランチでは、子プロセスがファイル記述子を継承した場合の起動ロック解除も修正した。[Runner 候補](https://github.com/awop-work/awop-runner/pull/69)
 
-Runner 候補 `c64c112` の arm64 リリースビルドから、Developer ID 署名のみの 0.1.31 DMG を作成した。読み取り専用でマウントし、App・DMG の署名、VM ヘルパーの仮想化 entitlement、公証未実施を示す内外の manifest を確認した。旧版と同じバージョン番号のため、隔離ホームに別々のディレクトリを用意した。旧サービスの停止後、マウントした候補で PAUSED 起動と正常終了を確認し、旧版へ戻して登録情報と Journal の一致を再確認した。DMG の SHA-256 は `85defa901a55267cf6cb974c7b86cd14350460b2b9b0e17614b6ad32d4c2f9c8`。通常インストーラーによる配布受入は別に残る。
+Runner 候補 `c64c112` の arm64 リリースビルドから、Developer ID 署名のみの 0.1.31 DMG を作成した。読み取り専用でマウントし、App・DMG の署名、VM ヘルパーの仮想化 entitlement、公証未実施を示す内外の manifest を確認した。旧版と同じバージョン番号のため、隔離ホームに別々のディレクトリを用意した。旧サービスの停止後、マウントした候補で PAUSED 起動と正常終了を確認し、旧版へ戻して登録情報と Journal の一致を再確認した。DMG の SHA-256 は `85defa901a55267cf6cb974c7b86cd14350460b2b9b0e17614b6ad32d4c2f9c8`。この時点では通常インストーラーを通していなかった。
+
+続いて、Runner 候補 `050172c` に 0.2.0 を割り当てた。macOS 26 の Apple Silicon Mac で Developer ID 署名したアプリと DMG は、ともに Apple の公証とチケット検証を通過した。旧 0.1.31 の試験用インストールに対し、DMG 上のアプリの更新処理を実行した。launchd の PID とローカルソケットの応答から PAUSED を確認し、登録、操作 Journal、Task Checkpoint のバイト列が一致した。候補を停止して旧版に切り戻した後、旧版自身が同じ Runner ID・操作・Checkpoint を読み戻した。公証チケット添付後の DMG の SHA-256 は `2271b85fb352f512ee8f560a99c18d4f0e613d9278edc5e5dca8439b101504d5`。実 Staging での Task 実行は G1-A で確認する。
 
 Control Plane 候補 `ac9b2f2` を Linux amd64 と Rust 1.99.1 でオフラインビルドした。同じバイナリから2回梱包したアーカイブはバイト単位で一致し、SHA-256 は `3b1c2004d05f4cf53f33b5d46ffc8e0e1084c67adb2df7d97ab550eb9305b411` だった。
 
@@ -108,4 +110,12 @@ Control Plane 候補 `ac9b2f2` を Linux amd64 と Rust 1.99.1 でオフライ�
 
 5リポジトリの対象 main／develop の SHA は M0 の記録と一致した。Web・Protocol・中央配布検査の候補 CI のジョブ実行時間はそれぞれ10分45秒、15分52秒、9分56秒だった。CI の構成や実行機が異なるため、所要時間は言語間の速度比較には使えない。[基準の SHA と配布履歴](baseline.json) [Web CI](https://github.com/awop-work/awop-web/actions/runs/46002677846) [Protocol CI](https://github.com/awop-work/awop-protocol/actions/runs/46002680452) [中央配布検査](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/46002684751)
 
-実 Staging の稼働版との照合、受付停止から切替・切戻しまでの実測、今回の候補に対応する署名済み配布物の導入が G1 の残件。Staging と署名済み配布物の受入後、G2 で旧実装と移行用の比較器を撤去する。[Staging の切替手順](../../../deployment/staging/README.md)
+### G1-A　TypeScript Control Plane と Rust Runner
+
+Staging の基準コミット `cc9e7d0` には `POST /api/runner/v1/tasks/lease-check` がない。上のローカル混在試験で使った TypeScript 版にはこの経路と新規受付停止を追加している。基準版のままでは Rust Runner は実行直前の Lease を確認できず、Task を起動しない。
+
+P6 と R8 の成果物を揃え、旧版と異なるバージョンを持つ署名済み Runner を用意する。先に Lease 照会と新規受付停止に対応する TypeScript 版を Staging に配布し、稼働コミットと配布記録を照合する。Runner を PAUSED で導入して登録、Journal、Checkpoint を照合した後、対象を限定した Task で受領、実行直前の Lease 照会、結果返送、取消し、再接続を確認する。旧 Runner へ戻して状態を再照合し、使用した両コミット、配布物のハッシュ、結果を記録する。この段階は TypeScript 版で実施できる。
+
+### G1-B　Rust Control Plane の切替・切戻し
+
+G1-A の受入後、C10 と O2 の成果物を使って新規受付を止め、処理を排出してから Rust Control Plane に切り替える。同じ DB で安全処理と既存状態を照合し、直前の互換対応済み TypeScript 版へ切り戻せることを実 Staging で確認する。複数 Project の DB と Artifact、外部バックアップからの隔離復元、通常処理が混雑した状態での安全処理も切替前に検証する。Staging と署名済み配布物の受入後、G2 で旧実装と移行用の比較器を撤去する。[Staging の切替手順](../../../deployment/staging/README.md)

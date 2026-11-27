@@ -129,6 +129,8 @@ Release manifestには対象component、Repository、branch、full commit SHA、
 
 ### Rust Control Plane
 
+Rust Runner の先行導入（G1-A）では、先に Lease 照会と受付停止を実装した TypeScript Control Plane を配布し、稼働コミットを確認する。Runner を PAUSED で照合し、限定 Task と旧 Runner への切戻しを検証する。Rust Control Plane の切替（G1-B）はこの受入後、C10 と O2 の成果物を用いて行う。[各段階の開始条件と受入項目](../../docs/migrations/rust/compatibility-matrix.md)
+
 切替条件が整ったら、中央Repositoryの `main` から Deploy Staging を手動で起動し、`target=control-plane`、`rust_control_plane=true` を指定する。Linux amd64で固定のCargo依存からビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時はsystemdがアーカイブ内の `bin/awop-control-plane` を起動し、`awop-node` は配布処理に使う。
 
 Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。

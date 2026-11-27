@@ -116,6 +116,14 @@ Secret fileが欠落、読取不能、形式不正、鍵長不一致の場合は
 
 復号失敗、認証Tag不一致、Checksum不一致、Artifact欠落、Consistency Point不一致は成功扱いにしない。
 
+Rust 版で元のカタログ DB を失った場合は、取得した暗号化ファイルを入力として次を実行する。指定する Project はバックアップを登録したカタログのキーである。複数 Project を含む世代は DB 全体と各 Project の Artifact を同じ整合点に戻す。
+
+```text
+awop-db restore-backup-file-local <project> <backup-generation-id> <schema-version> <previous-generation> <encrypted-file>
+```
+
+Step 4 の鍵と Artifact 用の鍵を用意し、空の隔離 DB を `AWOP_RESTORE_DATABASE_URL_CREDENTIAL`、新規の隔離 Volume を `AWOP_ARTIFACT_VOLUME_DIRECTORY` で指定する。元の DB の接続情報は不要である。コマンドは認証・整合性検査、DB と Artifact の復元、削除記録の照合、復元世代更新までを行う。失敗した場合は復元先を隔離したまま、新しい空の復元先で再試行する。サービス再開には後続の確認が必要である。
+
 ### Step 6: DBを復元する
 
 既存 `restoreBackupGenerationManually` の順序に従う。
