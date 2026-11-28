@@ -1,8 +1,8 @@
 # AWOP Production Deploy
 
-Production deploy の実装を先に main へ配置するが、現在の Staging 環境は切替日までそのまま運用する。
+Web と Control Plane はそれぞれ、`develop` への PR マージで Staging に、`main` への PR マージで Production に配布する。Web は両環境とも Next.js のビルドを使う。
 
-## 現在の運用
+## Staging の配置
 
 ```text
 develop
@@ -25,12 +25,12 @@ Deploy Staging
 
 ## Production deploy の準備状態
 
-Production の Source of Truth は将来の切替後に次の main branch とする。
+Production の配布元は次の `main` ブランチとする。
 
 - `awop-work/awop-web:main`
 - `awop-work/awop-control-plane:main`
 
-Production deploy は現在の Staging deploy と同じ Build / Preflight / Migration / Artifact / Health Check / Rollback の仕組みを使い、同じ VPS・同じ配置先を Production として昇格する。
+Production と Staging のホストは、それぞれの GitHub Environment の配布先設定で指定する。各ホストで同じポート、ディレクトリ構成、systemd のサービス名を使うため、両環境を並行運用するときは同じサービス実体を配布先に指定しない。
 
 Webと旧Control PlaneのReleaseにはStagingと同じ方法でNode.jsを同梱する。Runtimeの検証と旧Releaseへの復旧条件は [StagingのRelease payload](../staging/README.md#release-payload) を参照する。
 
@@ -72,16 +72,11 @@ Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hol
 
 ## Application Repository 側
 
-`awop-web` と `awop-control-plane` の `main merge -> Deploy Production dispatch` 変更は、切替用PRとして別に保持する。
+`awop-web` と `awop-control-plane` は、それぞれ `main` へのマージで中央の `Deploy Production` にリポジトリ名とマージ SHA を通知する。Web の事前検査では、配布先で `awop-web` ユーザーが `/etc/awop/web.env` を読み取れることを確認する。
 
-- awop-web #39
-- awop-control-plane #133
+## 既存 Staging ホストを Production 専用に転用する場合
 
-これらは切替日まで merge しない。
-
-## Production 切替時
-
-切替時は次の順で実施する。
+以下はホスト用途を変更する場合の作業である。通常の `main` マージでは、稼働中の Staging の配布とルートを維持する。
 
 1. Staging deploy を停止する。
 2. Production 用 GitHub Environment / Secrets を設定する。
