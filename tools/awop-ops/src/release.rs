@@ -153,16 +153,42 @@ fn record(path: &Path) -> Result<Value, String> {
     serde_json::from_slice(&read(path)?).map_err(|_| "Invalid release metadata".into())
 }
 
+fn source_tree(source: &Path, commit: &str) -> Result<String, String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(source)
+        .args(["rev-parse", "--verify", &format!("{commit}^{{tree}}")])
+        .output()
+        .map_err(|_| "Cannot check Git tree for promotion")?;
+    let tree = std::str::from_utf8(&output.stdout)
+        .map_err(|_| "Invalid Git tree")?
+        .trim();
+    if !output.status.success() || !lower_hex(tree, 40) {
+        return Err("Staging source tree is unavailable".into());
+    }
+    Ok(tree.to_owned())
+}
+
 fn accepted(
     dir: &Path,
     archive: &[u8],
     unit: &[u8],
     commit: &str,
     digest: &str,
-    id: &str,
+    source: &Path,
 ) -> Result<Value, String> {
     let staged = record(&dir.join("release-manifest.json"))?;
     let receipt = record(&dir.join("accepted-release.json"))?;
+    let staged_commit = staged["application"]["commit"]
+        .as_str()
+        .filter(|id| lower_hex(id, 40))
+        .ok_or("Invalid Staging commit")?;
+    if staged_commit != commit
+        && source_tree(source, staged_commit)? != source_tree(source, commit)?
+    {
+        return Err("Staging and Production source trees differ".into());
+    }
+    let id = format!("control-plane-{}-{}", &staged_commit[..12], &digest[..16]);
     let ids = ["workflowRunId", "workflowRunAttempt"];
     let stages = [
         "migration-recheck",
@@ -179,7 +205,7 @@ fn accepted(
                 || v["releaseId"] != id
                 || v["artifactDigest"] != digest
                 || v["application"]["repository"] != REPOSITORY
-                || v["application"]["commit"] != commit
+                || v["application"]["commit"] != staged_commit
         })
         || staged["migrationCompatibility"] != "expand-compatible"
         || receipt["status"] != "succeeded"
@@ -194,9 +220,11 @@ fn accepted(
     {
         return Err("Staging acceptance does not match the Production artifact".into());
     }
-    Ok(
-        json!({"releaseId": id, "workflowRunId": staged["workflowRunId"], "workflowRunAttempt": staged["workflowRunAttempt"]}),
-    )
+    let mut origin = json!({"releaseId": id, "workflowRunId": staged["workflowRunId"], "workflowRunAttempt": staged["workflowRunAttempt"]});
+    if staged_commit != commit {
+        origin["commit"] = json!(staged_commit);
+    }
+    Ok(origin)
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -216,8 +244,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let (branch, origin) = match (environment.as_str(), rest.len()) {
         ("staging", 0) => ("develop", "https://stg.awop.app"),
-        ("production", 1) => ("main", "https://awop.app"),
-        _ => return Err("Production requires an accepted Staging release".into()),
+        ("production", 0 | 1) => ("main", "https://awop.app"),
+        _ => return Err("Invalid release environment or Staging promotion arguments".into()),
     };
     if !lower_hex(commit, 40) || !run_number(run_id) || !run_number(attempt) {
         return Err("Invalid deployment identity".into());
@@ -256,8 +284,25 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "application":{"repository":REPOSITORY,"branch":branch,"commit":commit},"migrationCompatibility":"expand-compatible",
         "migrations":migration_list,"workflowRunId":run_id,"workflowRunAttempt":attempt});
     if let [staged] = rest {
-        manifest["stagingRelease"] =
-            accepted(Path::new(staged), &archive, &unit, commit, &digest, &id)?;
+        manifest["stagingRelease"] = accepted(
+            Path::new(staged),
+            &archive,
+            &unit,
+            commit,
+            &digest,
+            Path::new(source),
+        )?;
+    } else if environment == "production" {
+        let head = std::process::Command::new("git")
+            .arg("-C")
+            .arg(source)
+            .args(["rev-parse", "--verify", "HEAD"])
+            .output()
+            .map_err(|_| "Cannot verify the Production source commit")?;
+        if !head.status.success() || String::from_utf8_lossy(&head.stdout).trim() != commit {
+            return Err("Production checkout does not match the requested commit".into());
+        }
+        manifest["builtFromCommit"] = json!(commit);
     }
     let mut manifest = serde_json::to_vec_pretty(&manifest).expect("serializable manifest");
     manifest.push(b'\n');

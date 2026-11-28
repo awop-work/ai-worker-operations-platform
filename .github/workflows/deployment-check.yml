@@ -3,6 +3,7 @@ name: Deployment Check
 on:
   pull_request:
     paths:
+      - '.github/actions/build-rust-control-plane/**'
       - 'deployment/staging/**'
       - 'deployment/production/**'
       - 'scripts/deployment/**'
@@ -36,6 +37,9 @@ jobs:
 
       - name: Validate release contract
         run: npm run check:deployment
+
+      - name: Test Rust deployment tooling
+        run: tools/awop-ops/cargo test
 
       - name: Exercise clean and previous-release deploy paths
         run: npm run test:deployment

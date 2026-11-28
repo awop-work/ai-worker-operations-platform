@@ -28,6 +28,22 @@ test("current staging deploy remains active while production is prepared", () =>
   assert.match(staging, /AWOP_STAGING_HOST/u);
 });
 
+test("component and merge SHA select the Rust build without a runtime input", () => {
+  for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {
+    const step = workflow.split("      - name: Build Rust Control Plane release on Linux amd64\n")[1]?.split("      - name:")[0];
+    assert.ok(step);
+    const condition = environment === "production"
+      ? "matrix.target == 'control-plane' && inputs.staging_rust_run == ''"
+      : "matrix.target == 'control-plane'";
+    assert.ok(step.includes("if: ${{ " + condition + " }}"));
+    assert.ok(step.includes("uses: ./.github/actions/build-rust-control-plane"));
+    assert.ok(step.includes("environment: " + environment));
+    assert.ok(step.includes("commit: ${{ steps.resolved.outputs.application_sha }}"));
+    const web = workflow.split("      - name: Package target release\n")[1]?.split("      - name:")[0];
+    assert.ok(web?.includes("if: ${{ matrix.target == 'web' }}"));
+  }
+});
+
 test("Protocol credential is removed before production npm lifecycle runs", () => {
   const fetchStart = production.indexOf("- name: Fetch Protocol mirror and remove credential");
   const installStart = production.indexOf("- name: Install target dependencies and validate Control Plane schema");

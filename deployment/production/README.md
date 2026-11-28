@@ -1,8 +1,8 @@
 # AWOP Production Deploy
 
-Production deploy の実装を先に main へ配置するが、現在の Staging 環境は切替日までそのまま運用する。
+Web と Control Plane はそれぞれ、`develop` への PR マージで Staging に、`main` への PR マージで Production に配布する。Web は両環境とも Next.js のビルドを使う。
 
-## 現在の運用
+## Staging の配置
 
 ```text
 develop
@@ -25,12 +25,12 @@ Deploy Staging
 
 ## Production deploy の準備状態
 
-Production の Source of Truth は将来の切替後に次の main branch とする。
+Production の配布元は次の `main` ブランチとする。
 
 - `awop-work/awop-web:main`
 - `awop-work/awop-control-plane:main`
 
-Production deploy は現在の Staging deploy と同じ Build / Preflight / Migration / Artifact / Health Check / Rollback の仕組みを使い、同じ VPS・同じ配置先を Production として昇格する。
+Production と Staging のホストは、それぞれの GitHub Environment の配布先設定で指定する。各ホストで同じポート、ディレクトリ構成、systemd のサービス名を使うため、両環境を並行運用するときは同じサービス実体を配布先に指定しない。
 
 Webと旧Control PlaneのReleaseにはStagingと同じ方法でNode.jsを同梱する。Runtimeの検証と旧Releaseへの復旧条件は [StagingのRelease payload](../staging/README.md#release-payload) を参照する。
 
@@ -50,11 +50,11 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 
 この variable は切替作業を開始するときだけ設定する。#244 の merge 時点では設定しない。
 
-## Rust Control Plane の昇格
+## Rust Control Plane の配布
 
-Deploy Productionに `target=control-plane` と `staging_rust_run` を指定する。指定先は中央Repositoryの `main` から起動し、成功した Deploy Staging のrun IDとする。Control Planeの対象commitはControl Plane Repositoryの `main` から到達できる必要がある。
+`awop-control-plane` の PR を `main` にマージすると、中央の `Deploy Production` がそのマージコミットをチェックアウトし、Rust 版を Linux amd64 向けにビルドして配布する。Staging の配布履歴にかかわらず、配布記録の `builtFromCommit` にビルド元の SHA が残る。初回切替には下記の受付停止と排出が必要になる。
 
-ProductionではStagingが保存したアーカイブとunitを再利用し、成功記録のrun・attempt・commit・artifact digestを照合する。Production用manifestと実行記録には昇格元のRelease IDとrun・attemptを残す。Productionの事前検査、マイグレーション再照合、起動後のDBとHealthの確認、既存の有効化Gateは引き続き適用する。
+運用者が Staging で検証済みの成果物をそのまま昇格させる場合は、手動で `target=control-plane` と成功した Staging の run ID を `staging_rust_run` に指定する。この手順ではアーカイブ、service unit、run、attempt、コミット、digest を照合し、昇格元を `stagingRelease` に記録する。どちらの配布でも、Production の有効化、事前検査、DB 整合性検査、ヘルスチェックが適用される。
 
 配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
 
@@ -64,18 +64,15 @@ sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
 
 旧サービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。移行前の旧版がこの応答に未対応なら、切替は保留される。切替後も同じファイルを保持し、新サービスの応答を確認する。切戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認が済んだら、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
 
+Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hold-new-executions.deploy` に自身の run と attempt を記録して新規受付を停止する。排出を確認して更新し、DB とヘルスチェックの成功後に自身のファイルだけを解除する。運用者の受付停止は独立して維持する。前回の `.deploy` が残っている場合は次の配布を停止する。記録された試行の結果、稼働版、DB、受付状態を照合してから運用者が解除する。
+
 ## Application Repository 側
 
-`awop-web` と `awop-control-plane` の `main merge -> Deploy Production dispatch` 変更は、切替用PRとして別に保持する。
+`awop-web` と `awop-control-plane` は、それぞれ `main` へのマージで中央の `Deploy Production` にリポジトリ名とマージ SHA を通知する。Web の事前検査では、配布先で `awop-web` ユーザーが `/etc/awop/web.env` を読み取れることを確認する。
 
-- awop-web #39
-- awop-control-plane #133
+## 既存 Staging ホストを Production 専用に転用する場合
 
-これらは切替日まで merge しない。
-
-## Production 切替時
-
-切替時は次の順で実施する。
+以下はホスト用途を変更する場合の作業である。通常の `main` マージでは、稼働中の Staging の配布とルートを維持する。
 
 1. Staging deploy を停止する。
 2. Production 用 GitHub Environment / Secrets を設定する。

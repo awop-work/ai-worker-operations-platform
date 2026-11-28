@@ -1,0 +1,79 @@
+name: Build Rust Control Plane
+description: Build and package the checked-out application commit for Linux amd64
+inputs:
+  environment:
+    description: Deployment environment
+    required: true
+  commit:
+    description: Application commit checked out under sources/application
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        APPLICATION_SHA: ${{ inputs.commit }}
+      run: |
+        set -euo pipefail
+        auth_dir="$(mktemp -d "$RUNNER_TEMP/awop-cp-rust-auth.XXXXXXXX")"
+        output_dir="$(mktemp -d "$RUNNER_TEMP/awop-cp-rust-release.XXXXXXXX")"
+        trap 'rm -f "$auth_dir/key" "$auth_dir/known_hosts"; rmdir "$auth_dir"; rm -rf "$output_dir"' EXIT
+        chmod 700 "$auth_dir"
+        test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
+        printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$auth_dir/key"
+        chmod 600 "$auth_dir/key"
+        unset AWOP_PROTOCOL_DEPLOY_KEY
+        printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$auth_dir/known_hosts"
+        source="$GITHUB_WORKSPACE/sources/application"
+        [[ "$(git -C "$source" rev-parse --verify HEAD)" == "$APPLICATION_SHA" ]]
+        mkdir "$output_dir/cargo"
+        rust_version="$(sed -nE 's/^channel = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$source/rust-toolchain.toml")"
+        [[ "$rust_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        image="rust:${rust_version}-bookworm"
+        # The build image may omit rustfmt and Clippy, which the source file
+        # requests for development. Select and verify its installed compiler.
+        toolchain="$(docker run --rm --platform linux/amd64 --network none "$image" bash -ec '
+          export RUSTUP_TOOLCHAIN="$(rustup default | cut -d " " -f1)"
+          test -n "$RUSTUP_TOOLCHAIN"
+          test "$(rustc --version | cut -d " " -f2)" = "$1"
+          printf "%s\n" "$RUSTUP_TOOLCHAIN"
+        ' bash "$rust_version")"
+        docker run --rm --platform linux/amd64 \
+          --name "awop-$DEPLOY_ENVIRONMENT-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane-preflight" \
+          --volume "$source:/source:ro" \
+          --volume "$output_dir/cargo:/cargo" \
+          --volume "$auth_dir:/auth:ro" \
+          --workdir /source \
+          --env CARGO_HOME=/cargo \
+          --env "RUSTUP_TOOLCHAIN=$toolchain" \
+          --env CARGO_NET_GIT_FETCH_WITH_CLI=true \
+          --env GIT_CONFIG_COUNT=1 \
+          --env GIT_CONFIG_KEY_0=url.ssh://git@github.com/awop-work/awop-protocol.git.insteadOf \
+          --env GIT_CONFIG_VALUE_0=https://github.com/awop-work/awop-protocol.git \
+          --env 'GIT_SSH_COMMAND=ssh -i /auth/key -o IdentitiesOnly=yes -o UserKnownHostsFile=/auth/known_hosts -o StrictHostKeyChecking=yes' \
+          "$image" cargo fetch --locked
+        rm -f "$auth_dir/key" "$auth_dir/known_hosts"
+        docker run --rm --platform linux/amd64 --network none \
+          --name "awop-$DEPLOY_ENVIRONMENT-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane-build" \
+          --volume "$source:/source:ro" \
+          --volume "$output_dir/cargo:/cargo" \
+          --volume "$output_dir:/release" \
+          --workdir /source \
+          --env CARGO_HOME=/cargo \
+          --env "RUSTUP_TOOLCHAIN=$toolchain" \
+          --env CARGO_TARGET_DIR=/target \
+          "$image" bash -ec '
+            cargo build --workspace --release --locked --offline
+            /target/release/awop-package-release . /target/release /release/payload
+            /target/release/awop-package-release . /target/release /release/repeat
+            cmp /release/payload/application.tar.gz /release/repeat/application.tar.gz
+            cd /release/payload
+            sha256sum --check application.tar.gz.sha256
+          '
+        release="$RUNNER_TEMP/awop-release-build-control-plane"
+        rm -rf "$release"
+        runtime="$RUNNER_TEMP/awop-runtime-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane"
+        scripts/awop-ops control-plane-rust-release "$DEPLOY_ENVIRONMENT" \
+          "$output_dir/payload/application.tar.gz" "$release" "$runtime/.awop-runtime/bin/node" \
+          "$source" "$APPLICATION_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"

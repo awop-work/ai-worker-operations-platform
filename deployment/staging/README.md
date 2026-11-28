@@ -63,10 +63,12 @@ npm run deploy:staging -- control-plane
 
 ## 自動Deploy
 
-`awop-web`または`awop-control-plane`で、PRが`develop`へmergeされたときだけ中央Workflowをdispatchする。Source Repository側はDeploy処理を持たず、次の二値だけを中央へ渡す。
+`awop-web`または`awop-control-plane`で、PRが`develop`へmergeされたときだけ中央Workflowをdispatchする。通知元は次の値で配布対象を特定する。
 
 - mergeされたRepository名
 - merge commitのfull SHA
+
+Control Plane の通知は `target=control-plane` とマージ SHA を指定する。中央ワークフローはそのコミットの Rust 版をビルドして配布する。
 
 Direct pushはこの通知WorkflowのTriggerにしない。通常運用では`develop`をPR経由に制限する。
 
@@ -131,7 +133,7 @@ Release manifestには対象component、Repository、branch、full commit SHA、
 
 Rust Runner の先行導入（G1-A）では、先に Lease 照会と受付停止を実装した TypeScript Control Plane を配布し、稼働コミットを確認する。Runner を PAUSED で照合し、限定 Task と旧 Runner への切戻しを検証する。Rust Control Plane の切替（G1-B）はこの受入後、C10 と O2 の成果物を用いて行う。[各段階の開始条件と受入項目](../../docs/migrations/rust/compatibility-matrix.md)
 
-切替条件が整ったら、中央Repositoryの `main` から Deploy Staging を手動で起動し、`target=control-plane`、`rust_control_plane=true` を指定する。Linux amd64で固定のCargo依存からビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時はsystemdがアーカイブ内の `bin/awop-control-plane` を起動し、`awop-node` は配布処理に使う。
+初回の Rust 切替では、G1-B の受付停止・排出を済ませてから対象の PR を `develop` にマージする。そのマージコミットを Linux amd64 向けに固定 Cargo 依存でビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時は systemd が `bin/awop-control-plane` を起動する。手動起動でも `target=control-plane` は同じ Rust ビルドを使う。
 
 Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
 
@@ -144,6 +146,8 @@ sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
 ```
 
 旧サービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。移行前の旧版がこの応答に未対応なら、切替は保留される。切替後も同じファイルを保持し、新サービスの応答を確認する。切戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認が済んだら、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
+
+Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hold-new-executions.deploy` に自身の run と attempt を記録して新規受付を停止する。排出を確認して更新し、DB とヘルスチェックの成功後に自身のファイルだけを解除する。運用者の受付停止は独立して維持する。前回の `.deploy` が残っている場合は次の配布を停止する。記録された試行の結果、稼働版、DB、受付状態を照合してから運用者が解除する。
 
 ## CI cleanup
 

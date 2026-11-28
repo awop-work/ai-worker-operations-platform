@@ -3,11 +3,6 @@ name: Deploy Staging
 on:
   workflow_dispatch:
     inputs:
-      rust_control_plane:
-        description: "Deploy the Linux amd64 Rust artifact (requires target=control-plane)"
-        required: false
-        default: false
-        type: boolean
       target:
         description: "Component to deploy manually: web or control-plane; empty deploys both"
         required: false
@@ -67,7 +62,6 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          RUST_CONTROL_PLANE: ${{ inputs.rust_control_plane }}
           DEPLOY_TARGET: ${{ inputs.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -87,10 +81,6 @@ jobs:
           const requestedTarget = process.env.DEPLOY_TARGET?.trim() ?? "";
           const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
           const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
-
-          if (process.env.RUST_CONTROL_PLANE === "true" && requestedTarget !== "control-plane") {
-            throw new Error("Rust Staging deployment requires target=control-plane.");
-          }
 
           if ((sourceRepository === "") !== (sourceSha === "")) {
             throw new Error("source_repository and source_sha must be supplied together.");
@@ -209,7 +199,7 @@ jobs:
           printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Configure read-only Protocol access
-        if: ${{ !inputs.rust_control_plane }}
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
@@ -259,7 +249,7 @@ jobs:
             ' sh "$(node -p 'process.versions.node')"
 
       - name: Install target dependencies and validate Control Plane schema
-        if: ${{ !inputs.rust_control_plane }}
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
@@ -341,7 +331,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/awop-staging-preflight-key" "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
 
       - name: Build target for Linux amd64
-        if: ${{ !inputs.rust_control_plane }}
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
@@ -375,7 +365,7 @@ jobs:
           '
 
       - name: Package target release
-        if: ${{ !inputs.rust_control_plane }}
+        if: ${{ matrix.target == 'web' }}
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
           APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
@@ -483,73 +473,13 @@ jobs:
           )
 
       - name: Build Rust Control Plane release on Linux amd64
-        if: ${{ inputs.rust_control_plane }}
-        shell: bash
+        if: ${{ matrix.target == 'control-plane' }}
+        uses: ./.github/actions/build-rust-control-plane
+        with:
+          environment: staging
+          commit: ${{ steps.resolved.outputs.application_sha }}
         env:
           AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
-          APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
-        run: |
-          set -euo pipefail
-          auth_dir="$(mktemp -d "$RUNNER_TEMP/awop-cp-rust-auth.XXXXXXXX")"
-          output_dir="$(mktemp -d "$RUNNER_TEMP/awop-cp-rust-release.XXXXXXXX")"
-          trap 'rm -f "$auth_dir/key" "$auth_dir/known_hosts"; rmdir "$auth_dir"; rm -rf "$output_dir"' EXIT
-          chmod 700 "$auth_dir"
-          test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
-          printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$auth_dir/key"
-          chmod 600 "$auth_dir/key"
-          unset AWOP_PROTOCOL_DEPLOY_KEY
-          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$auth_dir/known_hosts"
-          source="$GITHUB_WORKSPACE/sources/application"
-          mkdir "$output_dir/cargo"
-          rust_version="$(sed -nE 's/^channel = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$source/rust-toolchain.toml")"
-          [[ "$rust_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          image="rust:${rust_version}-bookworm"
-          # The build image may omit rustfmt and Clippy, which the source file
-          # requests for development. Select and verify its installed compiler.
-          toolchain="$(docker run --rm --platform linux/amd64 --network none "$image" bash -ec '
-            export RUSTUP_TOOLCHAIN="$(rustup default | cut -d " " -f1)"
-            test -n "$RUSTUP_TOOLCHAIN"
-            test "$(rustc --version | cut -d " " -f2)" = "$1"
-            printf "%s\n" "$RUSTUP_TOOLCHAIN"
-          ' bash "$rust_version")"
-          docker run --rm --platform linux/amd64 \
-            --name "awop-staging-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane-preflight" \
-            --volume "$source:/source:ro" \
-            --volume "$output_dir/cargo:/cargo" \
-            --volume "$auth_dir:/auth:ro" \
-            --workdir /source \
-            --env CARGO_HOME=/cargo \
-            --env "RUSTUP_TOOLCHAIN=$toolchain" \
-            --env CARGO_NET_GIT_FETCH_WITH_CLI=true \
-            --env GIT_CONFIG_COUNT=1 \
-            --env GIT_CONFIG_KEY_0=url.ssh://git@github.com/awop-work/awop-protocol.git.insteadOf \
-            --env GIT_CONFIG_VALUE_0=https://github.com/awop-work/awop-protocol.git \
-            --env 'GIT_SSH_COMMAND=ssh -i /auth/key -o IdentitiesOnly=yes -o UserKnownHostsFile=/auth/known_hosts -o StrictHostKeyChecking=yes' \
-            "$image" cargo fetch --locked
-          rm -f "$auth_dir/key" "$auth_dir/known_hosts"
-          docker run --rm --platform linux/amd64 --network none \
-            --name "awop-staging-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane-build" \
-            --volume "$source:/source:ro" \
-            --volume "$output_dir/cargo:/cargo" \
-            --volume "$output_dir:/release" \
-            --workdir /source \
-            --env CARGO_HOME=/cargo \
-            --env "RUSTUP_TOOLCHAIN=$toolchain" \
-            --env CARGO_TARGET_DIR=/target \
-            "$image" bash -ec '
-              cargo build --workspace --release --locked --offline
-              /target/release/awop-package-release . /target/release /release/payload
-              /target/release/awop-package-release . /target/release /release/repeat
-              cmp /release/payload/application.tar.gz /release/repeat/application.tar.gz
-              cd /release/payload
-              sha256sum --check application.tar.gz.sha256
-            '
-          release="$RUNNER_TEMP/awop-release-build-control-plane"
-          rm -rf "$release"
-          runtime="$RUNNER_TEMP/awop-runtime-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane"
-          scripts/awop-ops control-plane-rust-release staging \
-            "$output_dir/payload/application.tar.gz" "$release" "$runtime/.awop-runtime/bin/node" \
-            "$source" "$APPLICATION_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
 
       - name: Prepare Staging SSH credential
         env:
@@ -572,7 +502,7 @@ jobs:
         run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
 
       - name: Retain accepted Rust Control Plane artifact for promotion
-        if: ${{ inputs.rust_control_plane }}
+        if: ${{ matrix.target == 'control-plane' }}
         uses: actions/upload-artifact@v4
         with:
           name: awop-rust-control-plane-${{ github.run_attempt }}
