@@ -50,15 +50,11 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 
 この variable は切替作業を開始するときだけ設定する。#244 の merge 時点では設定しない。
 
-## Rust Control Plane の昇格
+## Rust Control Plane の配布
 
-`awop-control-plane` の Actions 変数 `AWOP_PRODUCTION_RUST_CONTROL_PLANE` を `true` にすると、`main` への PR マージで中央の `Deploy Production` が起動し、Rust 版を昇格する。中央の `AWOP_PRODUCTION_DEPLOY_ENABLED=true` も必要になる。初回は下記の受付停止と排出を先に済ませる。G2 までは、未設定または `false` で TypeScript 版を選べる。Staging のランタイムは独立して設定する。
+`awop-control-plane` の PR を `main` にマージすると、中央の `Deploy Production` がそのマージコミットをチェックアウトし、Rust 版を Linux amd64 向けにビルドして配布する。Staging の配布履歴にかかわらず、配布記録の `builtFromCommit` にビルド元の SHA が残る。初回切替には下記の受付停止と排出が必要になる。
 
-自動昇格は `main` 先端のマージ結果と全ファイルの Git ツリーが一致する、成功済みの Rust Staging 配布を探す。squash や merge でコミット ID が変わっても同じ成果物を使い、両方のコミットを配布記録から追跡できる。Staging が未完了、成果物が期限切れ、内容が異なる、または `main` が次のマージに進んだ場合、この通知による昇格は停止する。対象が `main` 先端であれば、Staging 成功後に同じマージの通知を再実行できる。
-
-手動で昇格する場合は、中央の `Deploy Production` に `target=control-plane` と成功した `Deploy Staging` の run ID を `staging_rust_run` として渡す。検索用の記録を導入する前の成果物も、有効期限内なら run ID で指定できる。
-
-ProductionではStagingが保存したアーカイブとunitを再利用し、成功記録のrun・attempt・commit・artifact digestを照合する。Production用manifestと実行記録には昇格元のRelease IDとrun・attemptを残す。Productionの事前検査、マイグレーション再照合、起動後のDBとHealthの確認、既存の有効化Gateは引き続き適用する。
+運用者が Staging で検証済みの成果物をそのまま昇格させる場合は、手動で `target=control-plane` と成功した Staging の run ID を `staging_rust_run` に指定する。この手順ではアーカイブ、service unit、run、attempt、コミット、digest を照合し、昇格元を `stagingRelease` に記録する。どちらの配布でも、Production の有効化、事前検査、DB 整合性検査、ヘルスチェックが適用される。
 
 配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
 

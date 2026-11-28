@@ -1084,6 +1084,34 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   assert.throws(() => packageRustRelease({ ...mergedInput, output: join(source.directory, "wrong-tree"),
     commit: git("rev-parse", "HEAD") }), /source trees differ/);
 
+  // This main commit has no matching Staging release.
+  const directInput = { ...input, environment: "production" as const, commit: git("rev-parse", "HEAD"),
+    output: join(source.directory, "main-build"), workflowRunId: String(++nextWorkflowRunId) };
+  assert.throws(() => packageRustRelease({ ...directInput, commit: mergedCommit }), /checkout does not match/);
+  packageRustRelease(directInput);
+  const direct = artifact("production", directInput.output, directInput.workflowRunId);
+  const directPreflight = runPreflight(direct, {
+    migrationTableExists: true, migrationRows: pending.map(({ name, checksum }) => `${name}|${checksum}|applied`).join("\n"),
+  });
+  assert.equal(directPreflight.status, 0, directPreflight.output);
+  const directDeploy = runDeploy(direct, {
+    seedPreflight: false, previousRelease: `/opt/awop/releases/${merged.releaseId}`,
+    rustPlan: { version: 1, pending: [] },
+  });
+  assert.equal(directDeploy.status, 0, directDeploy.output);
+  assert.equal(directDeploy.record?.builtFromCommit, directInput.commit);
+  assert.equal(directDeploy.record?.stagingRelease, undefined);
+
+  const manifestPath = join(direct.directory, "release-manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  delete manifest.builtFromCommit;
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+  writeArtifactChecksums(direct.directory);
+  const noProvenance = runDeploy(direct, { seedPreflight: false });
+  assert.notEqual(noProvenance.status, 0);
+  assert.match(noProvenance.output, /Missing Rust Production build provenance/);
+  assert.doesNotMatch(noProvenance.calls, /sudo systemctl (stop|restart)|sudo ln -s/);
+
   const legacy = createArtifact("5a".repeat(20), "control-plane");
   const previousRelease = `/opt/awop/releases/${stage.releaseId}`;
   const pendingCutback = runDeploy(legacy, { previousRelease });

@@ -89,13 +89,24 @@ if (runtime !== "node" && (runtime !== "rust" || manifest.target !== "control-pl
   throw new Error("Invalid release runtime");
 }
 if (runtime === "rust") {
+  if (manifest.environment !== "production" ||
+      manifest.application.repository !== "awop-work/awop-control-plane" ||
+      manifest.application.branch !== "main") {
+    throw new Error("Invalid Rust Production source");
+  }
   const origin = manifest.stagingRelease;
-  const commit = origin?.commit ?? manifest.application.commit;
-  if (manifest.environment !== "production" || !/^[0-9a-f]{40}$/u.test(commit) ||
-      origin?.releaseId !== `control-plane-${commit.slice(0, 12)}-${artifactDigest.slice(0, 16)}` ||
-      !/^[1-9][0-9]*$/u.test(origin.workflowRunId ?? "") ||
-      !/^[1-9][0-9]*$/u.test(origin.workflowRunAttempt ?? "")) {
-    throw new Error("Invalid Rust release provenance");
+  if (origin === undefined) {
+    if (manifest.builtFromCommit !== manifest.application.commit) {
+      throw new Error("Missing Rust Production build provenance");
+    }
+  } else {
+    const commit = origin?.commit ?? manifest.application.commit;
+    if (manifest.builtFromCommit !== undefined || !/^[0-9a-f]{40}$/u.test(commit) ||
+        origin?.releaseId !== `control-plane-${commit.slice(0, 12)}-${artifactDigest.slice(0, 16)}` ||
+        !/^[1-9][0-9]*$/u.test(origin.workflowRunId ?? "") ||
+        !/^[1-9][0-9]*$/u.test(origin.workflowRunAttempt ?? "")) {
+      throw new Error("Invalid Rust release provenance");
+    }
   }
 }
 console.log(manifest.target);
@@ -299,7 +310,9 @@ const record = {
   artifactDigest: manifest.artifactDigest,
   ...(manifest.runtime === "rust" ? {
     runtime: "rust",
-    ...(manifest.stagingRelease === undefined ? {} : { stagingRelease: manifest.stagingRelease }),
+    ...(manifest.stagingRelease === undefined
+      ? { builtFromCommit: manifest.builtFromCommit }
+      : { stagingRelease: manifest.stagingRelease }),
   } : {}),
   target,
   application: manifest.application,

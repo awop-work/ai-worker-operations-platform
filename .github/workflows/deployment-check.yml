@@ -3,6 +3,7 @@ name: Deployment Check
 on:
   pull_request:
     paths:
+      - '.github/actions/build-rust-control-plane/**'
       - 'deployment/staging/**'
       - 'deployment/production/**'
       - 'scripts/deployment/**'

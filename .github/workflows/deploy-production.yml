@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       staging_rust_run:
-        description: "Successful Deploy Staging run ID, or auto for the requested merge (requires target=control-plane)"
+        description: "Optional manual promotion of a successful Staging run (target=control-plane)"
         required: false
         type: string
       target:
@@ -89,7 +89,7 @@ jobs:
           const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
 
           const rustRun = process.env.STAGING_RUST_RUN ?? "";
-          if (rustRun !== "" && ((rustRun !== "auto" && !/^[1-9][0-9]*$/u.test(rustRun)) || requestedTarget !== "control-plane")) {
+          if (rustRun !== "" && (!/^[1-9][0-9]*$/u.test(rustRun) || requestedTarget !== "control-plane")) {
             throw new Error("Rust Production deployment requires a valid Staging run ID and target=control-plane.");
           }
 
@@ -98,10 +98,6 @@ jobs:
           }
           if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
             throw new Error("source_sha must be a full Git commit SHA.");
-          }
-
-          if (rustRun === "auto" && (sourceRepository !== release.controlPlane.repository || !sourceSha)) {
-            throw new Error("Automatic Rust promotion requires the Control Plane repository and merge SHA.");
           }
 
           const repositoryTargets = {
@@ -213,18 +209,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STAGING_RUST_RUN: ${{ inputs.staging_rust_run }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
-          if [[ "$STAGING_RUST_RUN" == auto ]]; then
-            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
-            if [[ "$SOURCE_SHA" != "$(git -C sources/application rev-parse HEAD)" ]]; then
-              echo "The requested merge is no longer the tip of main." >&2
-              exit 1
-            fi
-            tree="$(git -C sources/application rev-parse "$SOURCE_SHA^{tree}")"
-            STAGING_RUST_RUN="$(scripts/awop-ops resolve-staging-rust-run "$tree")"
-          fi
           [[ "$STAGING_RUST_RUN" =~ ^[1-9][0-9]*$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGING_RUST_RUN" |
             node --input-type=module -e '
@@ -318,7 +304,7 @@ jobs:
             ' sh "$(node -p 'process.versions.node')"
 
       - name: Fetch Protocol mirror and remove credential
-        if: ${{ inputs.staging_rust_run == '' }}
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
@@ -337,7 +323,7 @@ jobs:
           git clone --mirror ssh://git@github.com/awop-work/awop-protocol.git "$mirror"
 
       - name: Install target dependencies and validate Control Plane schema
-        if: ${{ inputs.staging_rust_run == '' }}
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
@@ -417,7 +403,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/awop-production-preflight-key" "$RUNNER_TEMP/awop-production-preflight-known-hosts"
 
       - name: Build target for Linux amd64
-        if: ${{ inputs.staging_rust_run == '' }}
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
@@ -451,7 +437,7 @@ jobs:
           '
 
       - name: Package target release
-        if: ${{ inputs.staging_rust_run == '' }}
+        if: ${{ matrix.target == 'web' }}
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
           APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
@@ -557,6 +543,15 @@ jobs:
             cd "$release"
             sha256sum -c SHA256SUMS
           )
+
+      - name: Build Rust Control Plane release on Linux amd64
+        if: ${{ matrix.target == 'control-plane' && inputs.staging_rust_run == '' }}
+        uses: ./.github/actions/build-rust-control-plane
+        with:
+          environment: production
+          commit: ${{ steps.resolved.outputs.application_sha }}
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
 
       - name: Package accepted Rust release for Production
         if: ${{ inputs.staging_rust_run != '' }}

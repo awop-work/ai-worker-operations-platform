@@ -34,7 +34,7 @@ fn release_digest(archive: &[u8], unit: &[u8]) -> String {
     format!("{:x}", hasher.finalize())
 }
 
-pub(crate) fn lower_hex(value: &str, n: usize) -> bool {
+fn lower_hex(value: &str, n: usize) -> bool {
     value.len() == n
         && value
             .bytes()
@@ -244,8 +244,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let (branch, origin) = match (environment.as_str(), rest.len()) {
         ("staging", 0) => ("develop", "https://stg.awop.app"),
-        ("production", 1) => ("main", "https://awop.app"),
-        _ => return Err("Production requires an accepted Staging release".into()),
+        ("production", 0 | 1) => ("main", "https://awop.app"),
+        _ => return Err("Invalid release environment or Staging promotion arguments".into()),
     };
     if !lower_hex(commit, 40) || !run_number(run_id) || !run_number(attempt) {
         return Err("Invalid deployment identity".into());
@@ -292,6 +292,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
             &digest,
             Path::new(source),
         )?;
+    } else if environment == "production" {
+        let head = std::process::Command::new("git")
+            .arg("-C")
+            .arg(source)
+            .args(["rev-parse", "--verify", "HEAD"])
+            .output()
+            .map_err(|_| "Cannot verify the Production source commit")?;
+        if !head.status.success() || String::from_utf8_lossy(&head.stdout).trim() != commit {
+            return Err("Production checkout does not match the requested commit".into());
+        }
+        manifest["builtFromCommit"] = json!(commit);
     }
     let mut manifest = serde_json::to_vec_pretty(&manifest).expect("serializable manifest");
     manifest.push(b'\n');
