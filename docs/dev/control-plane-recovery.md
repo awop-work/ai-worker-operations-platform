@@ -68,7 +68,17 @@ ApplicationのProcess起動やHTTP Health成功だけではRTO終了としない
 bin/awop-db inspect-backups-local "$project_id"
 ```
 
-この検査は対象 Project の保存時に検証済みだった世代を読み、破損した世代とその原因を返す。終了コード1のときは出力を確認する。世代の選択後は、取得した Payload と削除記録を Step 5 で検証する。
+Rust 版のこのコマンドは、DB 全体の成功世代と、指定した Project に属する従来形式の成功世代を検査し、破損した世代と原因を返す。終了コード 1 のときは出力を確認する。
+
+DB 全体の定期取得はインスタンスにつき 12 時間に 1 回とし、手動取得と合わせて直近の検証済み成功 5 世代を保持する。取得時に渡した Project ID はアーカイブを識別するラベルとして記録する。ラベルに使った Project を削除しても、他の Project を含む世代は保持される。
+
+外部ファイルからの復旧に備え、バックアップ取得後と Project 削除後に、稼働中のカタログから次のコマンドで最新の Project 一覧と削除記録を書き出す。毎回、新しい出力先を指定する。削除記録には Project ID を保持し、古い世代を復元するときにも適用する。
+
+```sh
+bin/awop-db export-backup-project-state-local "$new_state_file"
+```
+
+暗号化されたファイルは元の DB を失っても読める承認済みの保管先へ移し、標準出力の SHA-256 を別の運用記録に保存する。最新の Project 削除まで反映したファイルと照合できるまで、過去のバックアップからサービスを再開しない。
 
 原則として最も新しい検証済み成功世代を選ぶ。障害原因がその世代にも含まれる可能性がある場合は、自動的に古い世代へ切り替えず、運用担当が対象世代と影響を確認して選び直す。
 
@@ -116,15 +126,21 @@ Secret fileが欠落、読取不能、形式不正、鍵長不一致の場合は
 
 復号失敗、認証Tag不一致、Checksum不一致、Artifact欠落、Consistency Point不一致は成功扱いにしない。
 
-Rust 版で元のカタログ DB を失った場合は、取得した暗号化ファイルを入力として次を実行する。指定する Project はバックアップを登録したカタログのキーである。複数 Project を含む世代は DB 全体と各 Project の Artifact を同じ整合点に戻す。
+Rust 版で元のカタログ DB を失った場合は、暗号化したバックアップと Step 2 の最新の Project 記録を用意する。引数の Project は取得時のラベルを指定する。削除済みのラベルも使用できる。
 
-単一 Project の世代は従来の形式（v1）で保存する。複数 Project の世代（v2）から復旧する場合は、サービスを旧版に切り戻すときも、v2 に対応する Rust 版の復元コマンドを使う。
+DB にある Project が取得ラベルと一致する 1 件だけなら、アーカイブは従来の形式（v1）になる。複数 Project を含む場合やラベルに使った Project がすでに存在しない場合は v2 になる。全体バックアップからの復元には、サービスを旧版に切り戻すときも、最新の Project 削除記録を適用できる Rust 版の復元コマンドを使う。
 
 ```text
 awop-db restore-backup-file-local <project> <backup-generation-id> <schema-version> <previous-generation> <encrypted-file>
 ```
 
-Step 4 の鍵と Artifact 用の鍵を用意し、空の隔離 DB を `AWOP_RESTORE_DATABASE_URL_CREDENTIAL`、新規の隔離 Volume を `AWOP_ARTIFACT_VOLUME_DIRECTORY` で指定する。元の DB の接続情報は不要である。コマンドは認証・整合性検査、DB と Artifact の復元、削除記録の照合、復元世代更新までを行う。失敗した場合は復元先を隔離したまま、新しい空の復元先で再試行する。サービス再開には後続の確認が必要である。
+次の入力を設定する。
+
+- Step 4 のオフライン鍵を `backup-encryption-key.json` として配置する。標準以外のディレクトリは `AWOP_BACKUP_SECRET_DIRECTORY` で指定する。Artifact 鍵束の資格情報名は `AWOP_ARTIFACT_ENCRYPTION_KEY_CREDENTIAL` で指定する。Artifact の現行鍵・旧鍵はすべてバックアップ鍵と異なる必要がある。バックアップ鍵束の追加設定や元の DB への接続は不要である。
+- `AWOP_RESTORE_PROJECT_STATE_FILE` には最新の暗号化 Project 記録、`AWOP_RESTORE_PROJECT_STATE_SHA256` には独立した運用記録で確認した最新のハッシュを指定する。手元のファイルから計算した値をそのまま渡すと、古い記録を検出できない。
+- 空の隔離 DB の資格情報名を `AWOP_RESTORE_DATABASE_URL_CREDENTIAL`、新規の隔離 Volume を `AWOP_ARTIFACT_VOLUME_DIRECTORY` で指定する。
+
+コマンドは元の世代の DB と Artifact の整合性を検証し、隔離 DB で削除済み Project の行を取り除いてから DB の制約を適用する。存続する Project の Artifact 本文だけを書き戻し、復元世代を更新する。失敗した場合は復元先を隔離したまま、新しい空の復元先で再試行する。
 
 ### Step 6: DBを復元する
 
