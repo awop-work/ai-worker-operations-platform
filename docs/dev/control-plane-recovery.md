@@ -118,6 +118,8 @@ Secret fileが欠落、読取不能、形式不正、鍵長不一致の場合は
 
 Rust 版で元のカタログ DB を失った場合は、取得した暗号化ファイルを入力として次を実行する。指定する Project はバックアップを登録したカタログのキーである。複数 Project を含む世代は DB 全体と各 Project の Artifact を同じ整合点に戻す。
 
+単一 Project の世代は従来の形式（v1）で保存する。複数 Project の世代（v2）から復旧する場合は、サービスを旧版に切り戻すときも、v2 に対応する Rust 版の復元コマンドを使う。
+
 ```text
 awop-db restore-backup-file-local <project> <backup-generation-id> <schema-version> <previous-generation> <encrypted-file>
 ```
