@@ -63,10 +63,12 @@ npm run deploy:staging -- control-plane
 
 ## 自動Deploy
 
-`awop-web`または`awop-control-plane`で、PRが`develop`へmergeされたときだけ中央Workflowをdispatchする。Source Repository側はDeploy処理を持たず、次の二値だけを中央へ渡す。
+`awop-web`または`awop-control-plane`で、PRが`develop`へmergeされたときだけ中央Workflowをdispatchする。通知元は次の値で配布対象を特定する。
 
 - mergeされたRepository名
 - merge commitのfull SHA
+
+Control Plane の通知は `target=control-plane` を指定する。配布するランタイムは通知元の Actions 変数 `AWOP_STAGING_RUST_CONTROL_PLANE` で選ぶ。未設定または `false` なら移行前のランタイム、`true` なら Rust 版をビルドする。
 
 Direct pushはこの通知WorkflowのTriggerにしない。通常運用では`develop`をPR経由に制限する。
 
@@ -131,7 +133,7 @@ Release manifestには対象component、Repository、branch、full commit SHA、
 
 Rust Runner の先行導入（G1-A）では、先に Lease 照会と受付停止を実装した TypeScript Control Plane を配布し、稼働コミットを確認する。Runner を PAUSED で照合し、限定 Task と旧 Runner への切戻しを検証する。Rust Control Plane の切替（G1-B）はこの受入後、C10 と O2 の成果物を用いて行う。[各段階の開始条件と受入項目](../../docs/migrations/rust/compatibility-matrix.md)
 
-切替条件が整ったら、中央Repositoryの `main` から Deploy Staging を手動で起動し、`target=control-plane`、`rust_control_plane=true` を指定する。Linux amd64で固定のCargo依存からビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時はsystemdがアーカイブ内の `bin/awop-control-plane` を起動し、`awop-node` は配布処理に使う。
+初回の Rust 切替は G1-B の受付停止・排出手順に従う。切替中は `develop` へのマージを止め、中央 Repository の `main` から Deploy Staging を `target=control-plane`、`rust_control_plane=true` で手動起動する。切替成功後、マージを再開する前に `awop-control-plane` の Actions 変数 `AWOP_STAGING_RUST_CONTROL_PLANE` を `true` に設定する。以降のマージは Rust 版を自動配布する。旧版へ切り戻した場合は、マージを再開する前に同じ変数を `false` に戻す。Linux amd64で固定のCargo依存からビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時はsystemdがアーカイブ内の `bin/awop-control-plane` を起動し、`awop-node` は配布処理に使う。
 
 Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
 
