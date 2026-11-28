@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       staging_rust_run:
-        description: "Successful Deploy Staging run ID to promote (requires target=control-plane)"
+        description: "Successful Deploy Staging run ID, or auto for the requested merge (requires target=control-plane)"
         required: false
         type: string
       target:
@@ -89,7 +89,7 @@ jobs:
           const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
 
           const rustRun = process.env.STAGING_RUST_RUN ?? "";
-          if (rustRun !== "" && (!/^[1-9][0-9]*$/u.test(rustRun) || requestedTarget !== "control-plane")) {
+          if (rustRun !== "" && ((rustRun !== "auto" && !/^[1-9][0-9]*$/u.test(rustRun)) || requestedTarget !== "control-plane")) {
             throw new Error("Rust Production deployment requires a valid Staging run ID and target=control-plane.");
           }
 
@@ -98,6 +98,10 @@ jobs:
           }
           if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
             throw new Error("source_sha must be a full Git commit SHA.");
+          }
+
+          if (rustRun === "auto" && (sourceRepository !== release.controlPlane.repository || !sourceSha)) {
+            throw new Error("Automatic Rust promotion requires the Control Plane repository and merge SHA.");
           }
 
           const repositoryTargets = {
@@ -209,8 +213,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STAGING_RUST_RUN: ${{ inputs.staging_rust_run }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
+          if [[ "$STAGING_RUST_RUN" == auto ]]; then
+            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            if [[ "$SOURCE_SHA" != "$(git -C sources/application rev-parse HEAD)" ]]; then
+              echo "The requested merge is no longer the tip of main." >&2
+              exit 1
+            fi
+            tree="$(git -C sources/application rev-parse "$SOURCE_SHA^{tree}")"
+            STAGING_RUST_RUN="$(scripts/awop-ops resolve-staging-rust-run "$tree")"
+          fi
           [[ "$STAGING_RUST_RUN" =~ ^[1-9][0-9]*$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGING_RUST_RUN" |
             node --input-type=module -e '
@@ -223,6 +237,7 @@ jobs:
                 !/^[1-9][0-9]*$/u.test(String(run.run_attempt))) {
               throw new Error("The specified run is not a successful Staging deployment from main.");
             }
+            console.log(`run_id=${run.id}`);
             console.log(`attempt=${run.run_attempt}`);
             ' >> "$GITHUB_OUTPUT"
 
@@ -233,14 +248,14 @@ jobs:
           name: awop-rust-control-plane-${{ steps.staging_rust.outputs.attempt }}
           path: ${{ runner.temp }}/awop-staged-control-plane-${{ github.run_id }}-${{ github.run_attempt }}
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.staging_rust_run }}
+          run-id: ${{ steps.staging_rust.outputs.run_id }}
 
       - name: Verify requested source is on main and record SHA
         id: resolved
         shell: bash
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
-          STAGING_RUST_RUN: ${{ inputs.staging_rust_run }}
+          STAGING_RUST_RUN: ${{ steps.staging_rust.outputs.run_id }}
           STAGING_RUST_ATTEMPT: ${{ steps.staging_rust.outputs.attempt }}
         run: |
           set -euo pipefail
@@ -248,15 +263,18 @@ jobs:
           commit="${SOURCE_SHA:-$main_sha}"
           if [[ -n "$STAGING_RUST_RUN" ]]; then
             staged="$RUNNER_TEMP/awop-staged-control-plane-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            commit="$(node -e '
+            staged_commit="$(node -e '
               const manifest = require(process.argv[1]);
               if (manifest.workflowRunId !== process.env.STAGING_RUST_RUN ||
                   manifest.workflowRunAttempt !== process.env.STAGING_RUST_ATTEMPT ||
                   manifest.application?.repository !== "awop-work/awop-control-plane" ||
-                  !/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "") ||
-                  (process.env.SOURCE_SHA && process.env.SOURCE_SHA !== manifest.application.commit)) process.exit(1);
+                  !/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) process.exit(1);
               console.log(manifest.application.commit);
               ' "$staged/release-manifest.json")"
+            commit="${SOURCE_SHA:-$staged_commit}"
+            staged_tree="$(git -C sources/application rev-parse --verify "$staged_commit^{tree}")"
+            target_tree="$(git -C sources/application rev-parse --verify "$commit^{tree}")"
+            [[ "$staged_tree" == "$target_tree" ]] || { echo "Staging and Production source trees differ." >&2; exit 1; }
           fi
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           test "$(git -C sources/application cat-file -t "$commit")" = commit

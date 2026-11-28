@@ -52,7 +52,11 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 
 ## Rust Control Plane の昇格
 
-Deploy Productionに `target=control-plane` と `staging_rust_run` を指定する。指定先は中央Repositoryの `main` から起動し、成功した Deploy Staging のrun IDとする。Control Planeの対象commitはControl Plane Repositoryの `main` から到達できる必要がある。
+`awop-control-plane` の Actions 変数 `AWOP_PRODUCTION_RUST_CONTROL_PLANE` を `true` にすると、`main` への PR マージで中央の `Deploy Production` が起動し、Rust 版を昇格する。中央の `AWOP_PRODUCTION_DEPLOY_ENABLED=true` も必要になる。初回は下記の受付停止と排出を先に済ませる。G2 までは、未設定または `false` で TypeScript 版を選べる。Staging のランタイムは独立して設定する。
+
+自動昇格は `main` 先端のマージ結果と全ファイルの Git ツリーが一致する、成功済みの Rust Staging 配布を探す。squash や merge でコミット ID が変わっても同じ成果物を使い、両方のコミットを配布記録から追跡できる。Staging が未完了、成果物が期限切れ、内容が異なる、または `main` が次のマージに進んだ場合、この通知による昇格は停止する。対象が `main` 先端であれば、Staging 成功後に同じマージの通知を再実行できる。
+
+手動で昇格する場合は、中央の `Deploy Production` に `target=control-plane` と成功した `Deploy Staging` の run ID を `staging_rust_run` として渡す。検索用の記録を導入する前の成果物も、有効期限内なら run ID で指定できる。
 
 ProductionではStagingが保存したアーカイブとunitを再利用し、成功記録のrun・attempt・commit・artifact digestを照合する。Production用manifestと実行記録には昇格元のRelease IDとrun・attemptを残す。Productionの事前検査、マイグレーション再照合、起動後のDBとHealthの確認、既存の有効化Gateは引き続き適用する。
 
@@ -63,6 +67,8 @@ sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
 ```
 
 旧サービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。移行前の旧版がこの応答に未対応なら、切替は保留される。切替後も同じファイルを保持し、新サービスの応答を確認する。切戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認が済んだら、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
+
+Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hold-new-executions.deploy` に自身の run と attempt を記録して新規受付を停止する。排出を確認して更新し、DB とヘルスチェックの成功後に自身のファイルだけを解除する。運用者の受付停止は独立して維持する。前回の `.deploy` が残っている場合は次の配布を停止する。記録された試行の結果、稼働版、DB、受付状態を照合してから運用者が解除する。
 
 ## Application Repository 側
 

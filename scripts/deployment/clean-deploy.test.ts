@@ -164,6 +164,10 @@ executable(
 set -euo pipefail
 printf 'sudo %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
 if [[ "$1" == "-n" && "$2" == "true" ]]; then exit 0; fi
+if [[ "$1" == "-n" && "$2" == "sh" && "$3" == "-ec" && "$6" == "$DEPLOY_TEST_ROOT/etc/awop/hold-new-executions.deploy" ]]; then
+  shift
+  exec "$@"
+fi
 if [[ "$1" == "-n" && ( "$2" == "node" || "$2" == */awop-node ) && "$3" == "--input-type=module" && "$4" == "-" ]]; then
   runtime="$2"
   if [[ "\${DEPLOY_TEST_PRIOR_RECORD_FAILURE:-}" == "privilege" ]]; then exit 77; fi
@@ -194,6 +198,10 @@ fi
 if [[ "$1" == "node" && "$2" == "--input-type=module" && "$3" == "-" ]]; then
   shift
   exec node "$@"
+fi
+if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "test" && "$4" == "-f" ]]; then
+  test -f "$5"
+  exit
 fi
 if [[ "$1" == "-u" && "$3" == "test" && "$4" == "-r" ]]; then
   if [[ "$5" == "$DEPLOY_TEST_MISSING_PATH" || ( "$DEPLOY_TEST_MISSING_PATH" == */database-url && "$5" == */database-url ) ]]; then exit 1; fi
@@ -359,7 +367,7 @@ executable(
 printf 'curl %s\\n' "$*" >> "$DEPLOY_TEST_CALLS"
 if [[ "$*" == *"--dump-header -"* ]]; then
   printf 'HTTP/1.1 200 OK\\r\\n'
-  if [[ "$DEPLOY_TEST_ADMISSION_OPEN" != "true" ]]; then printf 'X-AWOP-Admission: held\\r\\n'; fi
+  if [[ "$DEPLOY_TEST_ADMISSION_OPEN" != "true" || -f "$DEPLOY_TEST_ROOT/etc/awop/hold-new-executions.deploy" ]]; then printf 'X-AWOP-Admission: held\\r\\n'; fi
   exit 0
 fi
 count_file="$DEPLOY_TEST_ROOT/curl-count"
@@ -895,8 +903,15 @@ test.afterEach(() => {
 });
 
 test("Rust Control Plane reruns the migration plan and promotes the checked Staging bytes", () => {
-  const commit = "d1".repeat(20);
-  const source = createArtifact(commit, "control-plane");
+  const source = createArtifact("d1".repeat(20), "control-plane");
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+    "-c", "commit.gpgsign=false", "-C", source.sourceDirectory, ...args], { encoding: "utf8" }).trim();
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "staged fixture");
+  const commit = git("rev-parse", "HEAD");
+  // A squash or merge can retain the full staged tree under a new commit ID.
+  const mergedCommit = git("commit-tree", git("rev-parse", "HEAD^{tree}"), "-m", "squashed fixture");
   const payload = mkdtempSync(join(testRoot, "rust-payload-"));
   chmodSync(payload, 0o755);
   mkdirSync(join(payload, "bin"));
@@ -1035,6 +1050,39 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   assert.deepEqual(promoted.record?.stagingRelease, {
     releaseId: stage.releaseId, workflowRunId: stage.workflowRunId, workflowRunAttempt: stage.workflowRunAttempt,
   });
+
+  const mergedInput = { ...productionInput, commit: mergedCommit, output: join(source.directory, "merged-production") };
+  packageRustRelease(mergedInput);
+  const merged = artifact("production", mergedInput.output, mergedInput.workflowRunId);
+  assert.deepEqual(readFileSync(join(merged.directory, "application.tar.gz")), readFileSync(join(stage.directory, "application.tar.gz")));
+  const mergedPreflight = runPreflight(merged, {
+    migrationTableExists: true,
+    migrationRows: pending.map(({ name, checksum }) => `${name}|${checksum}|applied`).join("\n"),
+  });
+  assert.equal(mergedPreflight.status, 0, mergedPreflight.output);
+  const deployMarker = join(hostRoot, "etc/awop/hold-new-executions.deploy");
+  writeFileSync(deployMarker, "prior-attempt");
+  const staleHold = runDeploy(merged, { seedPreflight: false, previousRelease: `/opt/awop/releases/${production.releaseId}`,
+    rustPlan: { version: 1, pending: [] } });
+  assert.notEqual(staleHold.status, 0);
+  assert.match(staleHold.output, /earlier deployment hold/);
+  assert.equal(readFileSync(deployMarker, "utf8"), "prior-attempt");
+  assert.doesNotMatch(staleHold.calls, /sudo systemctl (stop|restart)|sudo ln -s/);
+  rmSync(deployMarker);
+
+  const upgraded = runDeploy(merged, { seedPreflight: false, previousRelease: `/opt/awop/releases/${production.releaseId}`,
+    admissionOpen: true, pendingMigrations: [], rustPlan: { version: 1, pending: [] } });
+  assert.equal(upgraded.status, 0, upgraded.output);
+  assert.equal((upgraded.record?.application as { commit: string }).commit, mergedCommit);
+  assert.deepEqual(upgraded.record?.stagingRelease, { commit, releaseId: stage.releaseId,
+    workflowRunId: stage.workflowRunId, workflowRunAttempt: stage.workflowRunAttempt });
+  assert.equal((upgraded.record?.stages as Record<string, string>)["admission-resume"], "succeeded");
+  assert.equal(existsSync(deployMarker), false);
+  writeFileSync(join(source.sourceDirectory, "unverified.txt"), "not staged");
+  git("add", "unverified.txt");
+  git("commit", "-qm", "different tree");
+  assert.throws(() => packageRustRelease({ ...mergedInput, output: join(source.directory, "wrong-tree"),
+    commit: git("rev-parse", "HEAD") }), /source trees differ/);
 
   const legacy = createArtifact("5a".repeat(20), "control-plane");
   const previousRelease = `/opt/awop/releases/${stage.releaseId}`;

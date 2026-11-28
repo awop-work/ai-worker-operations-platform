@@ -88,13 +88,15 @@ const runtime = manifest.runtime === undefined ? "node" : manifest.runtime;
 if (runtime !== "node" && (runtime !== "rust" || manifest.target !== "control-plane")) {
   throw new Error("Invalid release runtime");
 }
-if (runtime === "rust" && (
-  manifest.environment !== "production" ||
-  (manifest.environment === "production" && (manifest.stagingRelease?.releaseId !== manifest.releaseId ||
-    !/^[1-9][0-9]*$/u.test(manifest.stagingRelease?.workflowRunId ?? "") ||
-    !/^[1-9][0-9]*$/u.test(manifest.stagingRelease?.workflowRunAttempt ?? "")))
-)) {
-  throw new Error("Invalid Rust release provenance");
+if (runtime === "rust") {
+  const origin = manifest.stagingRelease;
+  const commit = origin?.commit ?? manifest.application.commit;
+  if (manifest.environment !== "production" || !/^[0-9a-f]{40}$/u.test(commit) ||
+      origin?.releaseId !== `control-plane-${commit.slice(0, 12)}-${artifactDigest.slice(0, 16)}` ||
+      !/^[1-9][0-9]*$/u.test(origin.workflowRunId ?? "") ||
+      !/^[1-9][0-9]*$/u.test(origin.workflowRunAttempt ?? "")) {
+    throw new Error("Invalid Rust release provenance");
+  }
 }
 console.log(manifest.target);
 console.log(manifest.application.commit);
@@ -440,6 +442,20 @@ elif [[ "$target" == "control-plane" && -n "$current_release" ]] &&
   returning_to_node=true
 fi
 
+deploy_hold="$(host_path /etc/awop/hold-new-executions.deploy)"
+hold_owner="production-$workflow_run_id-$workflow_run_attempt"
+owns_hold=false
+
+release_deploy_hold() {
+  if [[ "$owns_hold" == true ]]; then
+    sudo -n sh -ec '
+      test -f "$1" && test ! -L "$1" && test "$(cat "$1")" = "$2" || exit 1
+      rm -- "$1"
+    ' sh "$deploy_hold" "$hold_owner" || return 1
+    owns_hold=false
+  fi
+}
+
 admission_held() {
   local headers
   headers="$(curl --disable --noproxy '*' --fail --silent --show-error --max-time 5 \
@@ -649,6 +665,9 @@ finish_record() {
   local exit_status=$?
   trap - EXIT
   if [[ "$exit_status" -ne 0 || "$deployment_status" != "succeeded" ]]; then
+    if [[ "$current_stage" == "prior-drain" || "$rollback_status" == "succeeded" ]]; then
+      release_deploy_hold || echo "Could not release the deployment admission hold." >&2
+    fi
     deployment_status="failed"
     if [[ "$exit_status" -eq 0 ]]; then exit_status=1; fi
     local stage_result
@@ -992,6 +1011,23 @@ NODE
   fi
   if [[ -n "$drain_release" && -n "$current_release" ]]; then
     current_stage="prior-drain"
+    if [[ -e "$deploy_hold" || -L "$deploy_hold" ]]; then
+      echo "An earlier deployment hold requires reconciliation." >&2
+      exit 1
+    fi
+    # Cross-runtime cutovers retain the independent operator hold.
+    if [[ "$release_runtime" == rust ]] && sudo -u awop-control-plane test -f "$current_release/bin/awop-control-plane"; then
+      sudo -n sh -ec '
+        set -C
+        umask 022
+        printf "%s\n" "$2" > "$1"
+      ' sh "$deploy_hold" "$hold_owner"
+      owns_hold=true
+      for ((i = 0; i < 60; i++)); do
+        if admission_held && run_rust_db "$drain_release" check-drain-local; then break; fi
+        sleep 5
+      done
+    fi
     if ! admission_held; then
       echo "The running Control Plane has not acknowledged the admission hold; leaving it in place." >&2
       exit 1
@@ -1134,6 +1170,11 @@ if ! curl --fail --silent --show-error \
 fi
 record_stage "public-health" "succeeded"
 
+if [[ "$owns_hold" == true ]]; then
+  current_stage="admission-resume"
+  release_deploy_hold
+  record_stage "$current_stage" "succeeded"
+fi
 deployment_status="succeeded"
 current_stage="release-success"
 record_stage "release-success" "succeeded"

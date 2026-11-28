@@ -206,6 +206,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          printf 'application_tree=%s\n' "$(git -C sources/application rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Configure read-only Protocol access
@@ -581,6 +582,15 @@ jobs:
             ${{ runner.temp }}/awop-release-build-control-plane/service.unit
             ${{ runner.temp }}/awop-release-build-control-plane/release-manifest.json
             ${{ runner.temp }}/awop-release-build-control-plane/accepted-release.json
+          if-no-files-found: error
+
+      - name: Index the accepted Rust release by application tree
+        if: ${{ inputs.rust_control_plane }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: awop-rust-tree-${{ steps.resolved.outputs.application_tree }}
+          path: ${{ runner.temp }}/awop-release-build-control-plane/accepted-release.json
+          overwrite: true
           if-no-files-found: error
 
       - name: Clean build runtime
