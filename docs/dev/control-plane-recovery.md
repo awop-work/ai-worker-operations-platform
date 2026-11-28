@@ -72,13 +72,21 @@ Rust 版のこのコマンドは、DB 全体の成功世代と、指定した Pr
 
 DB 全体の定期取得はインスタンスにつき 12 時間に 1 回とし、手動取得と合わせて直近の検証済み成功 5 世代を保持する。取得時に渡した Project ID はアーカイブを識別するラベルとして記録する。ラベルに使った Project を削除しても、他の Project を含む世代は保持される。
 
-外部ファイルからの復旧に備え、バックアップ取得後と Project 削除後に、稼働中のカタログから次のコマンドで最新の Project 一覧と削除記録を書き出す。毎回、新しい出力先を指定する。削除記録には Project ID を保持し、古い世代を復元するときにも適用する。
+#### Rust 版の Project 削除台帳
+
+Project 削除を受け付ける前に、承認済みの Amazon S3 Standard 東京リージョンのバックアップバケットに、インスタンス専用の台帳を用意する。API と復元 CLI の `AWOP_BACKUP_DELETION_INSTANCE` には同じ固定 ID を指定する。`AWOP_BACKUP_DELETION_SOCKET` は信頼するサービスだけが利用できる Unix ソケットの絶対パスとする。署名付き転送サービスはソケットへの `GET` と `PUT /awop-recovery/<instance>/project-deletions-v1` を、指定したバケットの同じキーに TLS で転送する。GET は毎回 S3 の現行オブジェクトを読み、ETag を返す。PUT は `If-Match` または `If-None-Match: *` をそのまま S3 に送り、保存が確定した場合だけ 200 を返す。キャッシュ、ローカルディスクへの退避、過去バージョンの読み出しは使わない。台帳にはバックアップ鍵で暗号化したインスタンス ID と処理中・削除済みの Project ID が入る。
+
+初回導入時は書き込みを止め、稼働中の主 DB と既存の運用記録を照合する。未使用の保管先に対し `bin/awop-db init-project-deletion-ledger-local` を一度実行し、既知の削除 ID を登録する。導入後は作成・削除・過去の版への差し戻しを許可せず、現行 ETag を指定した更新だけを許可する。台帳紛失時に同じ ID で作り直すと過去の削除が失われるため、復旧を止める。暗号化後の台帳サイズの上限は 8 MiB で、超過した書き込みは失敗する。既存の削除 ID を削って再試行してはならない。
+
+Rust 版の削除 API は DB のコミット前に、台帳に対象 ID を処理中として登録する。コミット後、削除済みへの更新が S3 に保存されて初めて成功を返す。書き込みが失敗するか結果が不明なら API は 503 を返す。主 DB が残っていれば、対象の削除記録と Project の不在を `bin/awop-db reconcile-project-deletion-local <project>` で照合し、台帳を確定する。Project が残っていれば通常の管理者権限で削除を再試行する。処理中の ID を解決できない間や S3 に到達できない間は復元先を隔離したままにする。
+
+バックアップ取得後に次のコマンドで Project 一覧を新しいファイルに書き出す。台帳導入前の一覧を使う場合は、稼働中の主 DB から台帳に紐付いた一覧を取り直してから切り替える。
 
 ```sh
 bin/awop-db export-backup-project-state-local "$new_state_file"
 ```
 
-暗号化されたファイルは元の DB を失っても読める承認済みの保管先へ移し、標準出力の SHA-256 を別の運用記録に保存する。最新の Project 削除まで反映したファイルと照合できるまで、過去のバックアップからサービスを再開しない。
+暗号化されたファイルは元の DB を失っても読める承認済みの保管先へ移し、標準出力の SHA-256 を別の運用記録に保存する。復元 CLI はこの一覧と S3 の現行台帳を照合する。一覧を書き出した後に削除が成功した Project も復元対象から除く。復元中は元のサービスの書き込みを停止しておく。台帳への記録に対応しない旧版に一時的に切り戻す場合は、その間も Project 削除の受付を停止しておく。
 
 原則として最も新しい検証済み成功世代を選ぶ。障害原因がその世代にも含まれる可能性がある場合は、自動的に古い世代へ切り替えず、運用担当が対象世代と影響を確認して選び直す。
 
@@ -126,7 +134,7 @@ Secret fileが欠落、読取不能、形式不正、鍵長不一致の場合は
 
 復号失敗、認証Tag不一致、Checksum不一致、Artifact欠落、Consistency Point不一致は成功扱いにしない。
 
-Rust 版で元のカタログ DB を失った場合は、暗号化したバックアップと Step 2 の最新の Project 記録を用意する。引数の Project は取得時のラベルを指定する。削除済みのラベルも使用できる。
+Rust 版で元のカタログ DB を失った場合は、暗号化したバックアップ、取得後に書き出した Step 2 の Project 記録、同じインスタンスの現行台帳を用意する。引数の Project は取得時のラベルを指定する。削除済みのラベルも使用できる。
 
 DB にある Project が取得ラベルと一致する 1 件だけなら、アーカイブは従来の形式（v1）になる。複数 Project を含む場合やラベルに使った Project がすでに存在しない場合は v2 になる。全体バックアップからの復元には、サービスを旧版に切り戻すときも、最新の Project 削除記録を適用できる Rust 版の復元コマンドを使う。
 
@@ -137,7 +145,7 @@ awop-db restore-backup-file-local <project> <backup-generation-id> <schema-versi
 次の入力を設定する。
 
 - Step 4 のオフライン鍵を `backup-encryption-key.json` として配置する。標準以外のディレクトリは `AWOP_BACKUP_SECRET_DIRECTORY` で指定する。Artifact 鍵束の資格情報名は `AWOP_ARTIFACT_ENCRYPTION_KEY_CREDENTIAL` で指定する。Artifact の現行鍵・旧鍵はすべてバックアップ鍵と異なる必要がある。バックアップ鍵束の追加設定や元の DB への接続は不要である。
-- `AWOP_RESTORE_PROJECT_STATE_FILE` には最新の暗号化 Project 記録、`AWOP_RESTORE_PROJECT_STATE_SHA256` には独立した運用記録で確認した最新のハッシュを指定する。手元のファイルから計算した値をそのまま渡すと、古い記録を検出できない。
+- `AWOP_RESTORE_PROJECT_STATE_FILE` には対象世代の取得以後に書き出した暗号化 Project 記録、`AWOP_RESTORE_PROJECT_STATE_SHA256` にはそのファイルのハッシュを独立した運用記録から指定する。以後の削除は S3 の現行台帳から取得する。
 - 空の隔離 DB の資格情報名を `AWOP_RESTORE_DATABASE_URL_CREDENTIAL`、新規の隔離 Volume を `AWOP_ARTIFACT_VOLUME_DIRECTORY` で指定する。
 
 コマンドは元の世代の DB と Artifact の整合性を検証し、隔離 DB で削除済み Project の行を取り除いてから DB の制約を適用する。存続する Project の Artifact 本文だけを書き戻し、復元世代を更新する。失敗した場合は復元先を隔離したまま、新しい空の復元先で再試行する。
