@@ -66,7 +66,7 @@ for (const environment of ["staging", "production"] as const) {
   const remote = readFileSync(join(root, `deployment/${environment}/remote-deploy.sh`), "utf8");
   // Execute only the record readers, never the surrounding deployment shell.
   const preflightValidator = /"\$bootstrap_node" --input-type=module -e '\n([\s\S]*?)\n    ' "\$manifest"/u.exec(remote)?.[1];
-  const priorReleaseValidator = /if ! "\$bootstrap_node" --input-type=module - "\$prior_record"[^\n]* <<'NODE'\n([\s\S]*?)\nNODE/u.exec(remote)?.[1];
+  const priorReleaseValidator = /"\$bootstrap_node" --input-type=module - "\$prior_record"[^\n]* <<'NODE'\n([\s\S]*?)\nNODE/u.exec(remote)?.[1];
   assert.ok(preflightValidator);
   assert.ok(priorReleaseValidator);
 
@@ -131,6 +131,8 @@ for (const environment of ["staging", "production"] as const) {
     };
     const cases = [
       { name: "successful legacy provenance without schemaVersion", record, compatible: "true", accepted: true },
+      { name: "successful Rust provenance", record: { ...record, runtime: "rust" }, compatible: "true", accepted: true },
+      { name: "unknown runtime", record: { ...record, runtime: "other" }, compatible: "true", accepted: false },
       { name: "legacy applied names need only be an array", record: { ...record, migration: {
         postMigrationStatus: "up-to-date", appliedMigrations: { status: "applied", names: [1, 1] },
       } }, compatible: "true", accepted: true },
@@ -153,7 +155,8 @@ for (const environment of ["staging", "production"] as const) {
         input: priorReleaseValidator, encoding: "utf8",
       });
       assert.equal(result.status, accepted ? 0 : 1, `${name}: ${result.stderr}`);
-      assert.equal(result.stdout, "");
+      const runtime = "runtime" in candidate ? candidate.runtime : "node";
+      assert.equal(result.stdout, accepted ? `${runtime}\n` : "");
       assert.equal(result.stderr, "");
     }
   });

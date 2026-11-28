@@ -86,7 +86,9 @@ B-07の承認は、契約、Account作成、Domain購入・移管、VPS・S3・D
 
 ### 17.2 実装上の前提
 
-初期実装にはTypeScript、Next.js、PostgreSQL、Prisma、macOS Local Runnerを使う。Caddyは17.1の公開構成に使う。Liveness／Cancel／Resultの常駐Workerも初期リリースではTypeScriptで実装し、Rust等の別Runtimeへの切替は第2フェーズ以降の性能計測結果を根拠に判断する。
+初期リリースではControl PlaneとLiveness／Cancel／Resultの常駐WorkerをTypeScriptで実装し、Next.js、PostgreSQL、Prisma、macOS Local Runnerを採用した。別Runtimeへの切替判断は第2フェーズ以降の性能計測に委ねた。Caddyによる公開構成は17.1に定める。
+
+現在の移植対象はControl Plane、Local Runner本体、中央Repositoryの対象運用Toolingである。WebはTypeScript／Next.jsを使用する。ProtocolはOpenAPIとJSON Schemaを共通契約とし、RustとTypeScriptの利用側に同じ契約を提供する。移植後も公開APIと既存の永続形式を維持する。段階的な切替条件と性能計測は[互換性検証記録](../docs/migrations/rust/compatibility-matrix.md)に従う。
 
 Repository構成、Process分割、排他方式、Docker Composeの使用範囲は、前節までの要件を満たすよう設計段階で決める。
 

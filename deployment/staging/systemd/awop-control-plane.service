@@ -13,9 +13,10 @@ WorkingDirectory=/opt/awop/control-plane
 
 Environment=NODE_ENV=production
 Environment=NEXT_MANUAL_SIG_HANDLE=1
+Environment=AWOP_ADMISSION_HOLD_FILE=/etc/awop/hold-new-executions
 EnvironmentFile=/etc/awop/control-plane.env
 
-ExecStart=:/bin/sh -ec 'if [ -e .awop-runtime ] || [ -L .awop-runtime ] || [ -e .awop-runtime-version ] || [ -L .awop-runtime-version ]; then cd -P .; PATH="$PWD/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; export PATH; exec ./.awop-runtime/bin/node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001; fi; exec /usr/bin/env node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001'
+ExecStart=:/bin/sh -ec 'cd -P .; if [ -e ./bin/awop-control-plane ] || [ -L ./bin/awop-control-plane ]; then test ! -L ./bin && test -f ./bin/awop-control-plane && test ! -L ./bin/awop-control-plane && test -x ./bin/awop-control-plane || exit 1; exec ./bin/awop-control-plane --serve; fi; if [ -e .awop-runtime ] || [ -L .awop-runtime ] || [ -e .awop-runtime-version ] || [ -L .awop-runtime-version ]; then PATH="$PWD/.awop-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; export PATH; exec ./.awop-runtime/bin/node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001; fi; exec /usr/bin/env node ./node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001'
 
 Restart=on-failure
 RestartSec=5s

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import test from "node:test";
@@ -9,6 +9,15 @@ import { fileURLToPath } from "node:url";
 import { localWebCommand, startLocalWeb, startLocalWebResult } from "./start-local-web.js";
 
 // The emitted TypeScript test file also serves as a disposable child process fixture.
+function recordNextInvocation(): void {
+  console.log(JSON.stringify({
+    args: process.argv.slice(2),
+    cwd: process.cwd(),
+    port: process.env.PORT ?? null,
+    origin: process.env.APP_BASE_URL ?? null,
+  }));
+  process.exit(7);
+}
 if (process.argv[2] === "child-exit") process.exit(7);
 if (process.argv[2] === "child-wait") await new Promise(() => { setInterval(() => {}, 1000); });
 
@@ -35,15 +44,15 @@ test("Web CLI preserves safe refusals and suppresses unknown error details", () 
     for (const folder of ["awop-control-plane", "awop-web"]) {
       writeFileSync(resolve(directory, folder, ".env.local"), "APP_BASE_URL=https://127.0.0.1:3000\n");
     }
-    const command = fileURLToPath(new URL("./start-local-web.js", import.meta.url));
-    const refused = spawnSync(process.execPath, [command], { cwd: root, encoding: "utf8" });
+    const command = resolve("scripts/awop-ops");
+    const refused = spawnSync(command, ["local-web"], { cwd: root, encoding: "utf8" });
     assert.equal(refused.status, 1);
     assert.equal(refused.signal, null);
     assert.equal(refused.stdout, "");
     assert.equal(refused.stderr, "HTTPS is not prepared; run make local-https with a valid certificate and private key.\n");
 
     writeFileSync(resolve(root, "package.json"), "synthetic-private-invalid-json");
-    const unknown = spawnSync(process.execPath, [command], { cwd: root, encoding: "utf8" });
+    const unknown = spawnSync(command, ["local-web"], { cwd: root, encoding: "utf8" });
     assert.equal(unknown.status, 1);
     assert.equal(unknown.signal, null);
     assert.equal(unknown.stdout, "");
@@ -57,6 +66,16 @@ test("HTTP startup uses installed Next.js, pins the port and preserves child exi
     const command = localWebCommand(root);
     assert.deepEqual(command, { cwd: resolve(directory, "awop-web"), args: [nextCommand,
       "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "3000"] });
+    writeFileSync(nextCommand, `(${recordNextInvocation.toString()})();\n`);
+    const native = spawnSync(resolve("scripts/awop-ops"), ["local-web"], {
+      cwd: root,
+      env: { ...process.env, PORT: "9999", APP_BASE_URL: "unused" },
+      encoding: "utf8",
+    });
+    assert.equal(native.status, 7, native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout), {
+      args: command.args.slice(1), cwd: realpathSync(command.cwd), port: null, origin: null,
+    });
     const beforeInterrupt = process.listenerCount("SIGINT");
     const beforeTerminate = process.listenerCount("SIGTERM");
     const result = await startLocalWeb(root, (executable, args, options) => {

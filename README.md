@@ -33,6 +33,7 @@ AWOPはWeb、Control Plane、Runner、Protocolの4 Repositoryで構成します�
 
 - GitHubから4つのRepositoryをcloneできること。npm依存のProtocol commit取得にもGitHub accessが必要です。
 - Node.jsとnpmがインストールされていること
+- 中央の運用ツールには rustup と Rust 1.99.1、HTTPS 証明書の検査には `openssl` を使用します。
 - `make`。新しいLocal PostgreSQLを作る場合はDocker DesktopとDocker Composeも必要です。
 - macOSでRunner Native HostもBuildする場合はXcode Command Line Tools（`swiftc`）が必要です。
 

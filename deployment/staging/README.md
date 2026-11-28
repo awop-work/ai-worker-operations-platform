@@ -109,7 +109,7 @@ C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy�
 
 ## Release payload
 
-各Deployは対象Applicationと、そのReleaseで使うNode.jsを次の5ファイルへまとめる。
+各Deployは次の5ファイルをVPSへ転送する。
 
 - `application.tar.gz`
 - `service.unit`
@@ -119,13 +119,31 @@ C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy�
 
 中央Repositoryの`.nvmrc`で指定したVersionのLinux amd64 Node.jsとnpmを、Buildに使うDocker imageから取り出す。`application.tar.gz`にはApplicationと`.awop-runtime`を含める。事前検査は`awop-node`のchecksumとVersionを確認して実行し、Deployでは展開したReleaseのNode.jsが同じ実行ファイルであることも確認してから切り替える。事前検査時にはVPSの`/tmp`で一時実行ファイルをDeploy userと`awop-control-plane` userが実行できる必要がある。
 
-WebとControl Planeはそれぞれ自身のReleaseに含まれるNode.jsで起動し、Control PlaneのPrismaとMigrationも同じRuntimeを使う。VPS共通のNode.jsは更新しない。Runtime同梱前のReleaseへ戻す場合は、従来どおりVPS共通のNode.jsを使う。
+Webと旧Control Planeはそれぞれ自身のReleaseに含まれるNode.jsで起動し、旧Control PlaneのPrismaとMigrationも同じRuntimeを使う。Runtime同梱前のReleaseへ戻す場合はVPS共通のNode.jsを使う。
 
 BuildとDeployは同じself-hosted Runner job内で連続して実行し、5ファイルをVPSへ転送する。`application.tar.gz`、`service.unit`、`release-manifest.json`は`SHA256SUMS`で検証する。`awop-node`は別途checksumを照合し、Release内のNode.jsとも一致させる。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。
 
 Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptに加え、Build前に確定する`sourceReleaseId`と、`application.tar.gz`・`service.unit`から算出した`artifactDigest`を記録する。最終`releaseId`は`<target>-<commit先頭12桁>-<artifactDigest先頭16桁>`とし、同じcommitを再Buildして成果物が変わった場合は別Releaseとして保存する。
 
 事前検査の失敗は既存symlinkを切り替えず、後続Build／Deployへ進まない。Build前はArtifact digestが未確定なので、事前検査は`sourceReleaseId=<target>-<commit先頭12桁>`で識別し、`/var/lib/awop/deployments/<sourceReleaseId>.attempt-<runId>-<attempt>.json`へ記録する。Build後のDeployは同じWorkflow attemptの事前検査記録を照合し、最終`releaseId`とArtifact digestを持つ別のattempt記録へ進行状態を保存する。`/var/lib/awop/deployments/<releaseId>.json`はそのArtifactの最後に成功したDeployを保持し、過去の成功がない場合は失敗状態も記録する。Control Plane記録は互換宣言と検証状態を別に持ち、このattemptで証拠がない互換性は`unverified`とする。Migration適用後のstatus再確認が成功した場合は、検証済みpreflightの保留Migration名を`appliedMigrations`へ記録する。検証前の失敗では適用Migration名を確定せず、部分状態と事前／事後Migration statusを記録する。直前Release ID、旧Schemaを削除できる条件も記録する。Secret、接続URL、Credential、Raw Logは記録しない。
+
+### Rust Control Plane
+
+Rust Runner の先行導入（G1-A）では、先に Lease 照会と受付停止を実装した TypeScript Control Plane を配布し、稼働コミットを確認する。Runner を PAUSED で照合し、限定 Task と旧 Runner への切戻しを検証する。Rust Control Plane の切替（G1-B）はこの受入後、C10 と O2 の成果物を用いて行う。[各段階の開始条件と受入項目](../../docs/migrations/rust/compatibility-matrix.md)
+
+切替条件が整ったら、中央Repositoryの `main` から Deploy Staging を手動で起動し、`target=control-plane`、`rust_control_plane=true` を指定する。Linux amd64で固定のCargo依存からビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時はsystemdがアーカイブ内の `bin/awop-control-plane` を起動し、`awop-node` は配布処理に使う。
+
+Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
+
+配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。成功したrunは同じアーカイブ、unit、manifest、成功記録をProduction昇格用に保存する。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
+
+配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
+
+```sh
+sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
+```
+
+旧サービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。移行前の旧版がこの応答に未対応なら、切替は保留される。切替後も同じファイルを保持し、新サービスの応答を確認する。切戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認が済んだら、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
 
 ## CI cleanup
 
@@ -177,3 +195,5 @@ Control Plane初回Deploy前に以下を用意する。
 Web初回Deploy前には`/etc/awop/web.env`を用意する。
 
 公開Health Gateを通す前に`stg.awop.app`のDNSとCaddyのpublic TLS設定を完了しておく。Stagingの外部Browser/UI利用者にはCaddyでIP allowlistとBasic認証を要求する。Runner APIは同じIP allowlistの内側でAWOP RunnerのBearer Credentialを使用し、Proxy Basic認証は重ねない。Deploy時のCaddy/TLS経路確認は`stg.awop.app`を`127.0.0.1:443`へresolveしてVPS内から行う。これによりCIへBasic認証Credentialを配布せず、外部Access制限を迂回しない専用loopback経路でReverse Proxyと証明書を確認する。
+
+Rust 版の稼働後に旧 Control Plane へ戻す場合も、運用者は新規受付を停止し、受付停止に対応した保存済みの旧版を選ぶ。配布スクリプトは現在の Rust 版の `awop-db` で旧版の移行履歴と残件を照合する。未適用の移行、履歴の不一致、処理残件があれば旧版への切替を保留する。切戻しはアプリケーションだけを切り替え、Prisma の migration 適用は実行しない。

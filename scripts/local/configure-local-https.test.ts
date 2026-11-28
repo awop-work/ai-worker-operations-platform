@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSyn
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+
 import { configureLocalEnvironment } from "./setup-local-environment.js";
 import { configureLocalHttps, HTTPS_ORIGIN, readHttpsFiles, validateHttpsCertificate, type HttpsFiles } from "./configure-local-https.js";
 import { localWebCommand } from "./start-local-web.js";
@@ -62,15 +62,15 @@ function snapshot(root: string) {
 test("HTTPS CLI preserves safe refusals and suppresses unknown error details", () => {
   const { root, directory } = workspace();
   try {
-    const command = fileURLToPath(new URL("./configure-local-https.js", import.meta.url));
-    const refused = spawnSync(process.execPath, [command, "unexpected"], { cwd: root, encoding: "utf8" });
+    const command = resolve("scripts/awop-ops");
+    const refused = spawnSync(command, ["local-https", "unexpected"], { cwd: root, encoding: "utf8" });
     assert.equal(refused.status, 1);
     assert.equal(refused.signal, null);
     assert.equal(refused.stdout, "");
     assert.equal(refused.stderr, "Usage: local:https [certificate-path key-path]\n");
 
     writeFileSync(resolve(root, "package.json"), "synthetic-private-invalid-json");
-    const unknown = spawnSync(process.execPath, [command], { cwd: root, encoding: "utf8" });
+    const unknown = spawnSync(command, ["local-https"], { cwd: root, encoding: "utf8" });
     assert.equal(unknown.status, 1);
     assert.equal(unknown.signal, null);
     assert.equal(unknown.stdout, "");
@@ -85,7 +85,8 @@ test("switches only local origins, preserves configuration and keeps HTTPS throu
     const webPath = resolve(root, "../awop-web/.env.local");
     writeFileSync(webPath, readFileSync(webPath, "utf8") + "# keep comment\nCUSTOM_VALUE='keep value'\n");
     const before = snapshot(root);
-    configureLocalHttps(root, files);
+    const switchedCli = spawnSync(resolve("scripts/awop-ops"), ["local-https", files.certificate, files.key], { cwd: root, encoding: "utf8" });
+    assert.equal(switchedCli.status, 0, switchedCli.stderr);
     for (const [file, previous] of before) {
       const expected = file === "../awop-control-plane/.env.local" || file === "../awop-web/.env.local"
         ? previous.contents.replace(/^APP_BASE_URL=.*$/mu, `APP_BASE_URL=${HTTPS_ORIGIN}`) : previous.contents;

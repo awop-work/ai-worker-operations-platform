@@ -1,0 +1,138 @@
+{
+  "status": "m0-accepted",
+  "sourceBranches": {
+    "spec": {
+      "main": "c4d13d8b6f978d3d35b925a8e8166bbf2c3d4699"
+    },
+    "protocol": {
+      "main": "296bd656a0190f70d297074cdfde61ddb5f7e20b"
+    },
+    "control-plane": {
+      "develop": "26d945574c212d03804845a25b5774eaf7e9a23f",
+      "main": "59972c76a811076a9bd70f16e205d300c6c2d0d1"
+    },
+    "runner": {
+      "main": "84ab9b88b281af2aac237c1239f0b1e0951f273a"
+    },
+    "web": {
+      "develop": "08b9f112b3c9ba50a75e244546f23c09e1a7e2c0",
+      "main": "08b9f112b3c9ba50a75e244546f23c09e1a7e2c0"
+    }
+  },
+  "comparison": {
+    "controlPlaneMainDevelopTree": "0feb47b61346b3a9fd90ead593630a237185b441",
+    "webMainDevelopTree": "10fc2cc8360fae6c34613135a99f0cbed268e095",
+    "protocolConsumerPin": "11c5bc6ea5aac5b6b335536417daa01259e966be",
+    "plannedMergeBranches": {
+      "spec": "main",
+      "protocol": "main",
+      "control-plane": "develop",
+      "runner": "main",
+      "web": "develop"
+    }
+  },
+  "deployment": {
+    "acceptanceScope": {
+      "serverEnvironment": "staging",
+      "runner": "signed-release-installation",
+      "separateProductionInUse": false,
+      "deployedRunnerInUse": false,
+      "basis": "operator-confirmed"
+    },
+    "production": {
+      "configured": true,
+      "manifest": "deployment/production/release.json",
+      "lastObservedRun": 44933659732,
+      "controlPlaneRollout": "preflight-failed-deploy-skipped",
+      "lastObservedSuccessfulDeployments": {
+        "controlPlane": {
+          "run": 39156125350,
+          "releaseId": "control-plane-033f0e0089d4-e44b08c55cfeae5e",
+          "sourceCommit": "033f0e0089d495ad2168a0c0b6e4bc529a412bf8"
+        },
+        "web": {
+          "run": 37867251664,
+          "releaseId": "web-a4f0938ad82d-ba76893113f0c3ff",
+          "sourceCommit": "a4f0938ad82d88cd7736dc52cd96d4228c6790e4"
+        }
+      },
+      "liveControlPlaneRelease": null,
+      "liveWebRelease": null,
+      "liveVerification": "no-separate-active-environment-confirmed-by-operator"
+    },
+    "staging": {
+      "configured": true,
+      "manifest": "deployment/staging/release.json",
+      "lastObservedSuccessfulDeployRun": 39207071376,
+      "lastObservedSuccessfulDeployments": {
+        "controlPlane": {
+          "releaseId": "control-plane-cc9e7d097a3e-074634a7b0d1702d",
+          "sourceCommit": "cc9e7d097a3e0649948af8f4f823b9c66e8d9f1d"
+        },
+        "web": {
+          "releaseId": "web-4c61fc2e5d97-53841249cf0bd926",
+          "sourceCommit": "4c61fc2e5d970cf08b64af099582e43bc7599a9c"
+        }
+      },
+      "liveControlPlaneRelease": {
+        "releaseId": "control-plane-cc9e7d097a3e-074634a7b0d1702d",
+        "sourceCommit": "cc9e7d097a3e0649948af8f4f823b9c66e8d9f1d"
+      },
+      "liveWebRelease": {
+        "releaseId": "web-4c61fc2e5d97-53841249cf0bd926",
+        "sourceCommit": "4c61fc2e5d970cf08b64af099582e43bc7599a9c"
+      },
+      "liveVerification": "active-services-and-current-links-match-staging-successful-deployments"
+    },
+    "runner": {
+      "packageVersionAtSourceBranch": "0.1.31",
+      "publishedReleasesFound": 0,
+      "signedReleaseWorkflowRunsFound": 0,
+      "liveRelease": null,
+      "localInstall": {
+        "standardAppFound": false,
+        "currentReleaseSelectorFound": false,
+        "versionedInstallDirectoriesFound": 0
+      }
+    }
+  },
+  "buildTargets": {
+    "rustToolchainVersion": "1.99.1",
+    "control-plane": {
+      "existingArtifactPlatform": "linux/amd64",
+      "rustTarget": "x86_64-unknown-linux-gnu",
+      "evidence": ".github/workflows/deploy-production.yml (spec)"
+    },
+    "runner": {
+      "existingArtifactPlatform": "darwin/arm64",
+      "rustTarget": "aarch64-apple-darwin",
+      "evidence": "packaging/release.ts (runner)"
+    },
+    "probe": {
+      "rustc": "1.99.1",
+      "target": "aarch64-apple-darwin",
+      "node": "24.22.3",
+      "npm": "11.19.1",
+      "cargoLockSha256": "635e43606e681339e690c3cdda7e76f6c1cf22fd8da493536fcf5bbc55a62798",
+      "packageLockSha256": "57144c3105a6cd3c0cad6ca3bd32a249dbb424f803168d3e17899f2f0e504104",
+      "linuxReleaseBuild": {
+        "target": "x86_64-unknown-linux-gnu",
+        "image": "docker.io/library/rust:1.99.1-bookworm",
+        "imageDigest": "sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c",
+        "mode": "locked-offline",
+        "matchedMacOsCases": 8
+      }
+    }
+  },
+  "storage": {
+    "controlPlane": {
+      "engine": "PostgreSQL",
+      "migrationHistory": "_prisma_migrations",
+      "migrationCount": 79
+    },
+    "runner": {
+      "journalSchema": 1,
+      "checkpointSchema": 2
+    }
+  }
+}

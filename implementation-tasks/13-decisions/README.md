@@ -1,5 +1,8 @@
 # 13 決定事項と技術スパイク
 
+中央リポジトリで判断とチケットの対応を確認するには `npm run check:decision-mapping`、未確定の判断は `npm run check:open-decisions`、要件・受入ケース・チケット依存・工数の照合は `npm run check:traceability` を使う。各コマンドは不整合を列挙し、1件でもあれば終了コード1を返す。
+
+
 - 対応要件：[13 決定事項](../../requirements/13-decisions.md)
 - 実装計画：[IP-13](../../implementation-plan.md)
 - 標準工数：30人日

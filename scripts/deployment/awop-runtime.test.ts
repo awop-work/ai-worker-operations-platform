@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -41,6 +41,27 @@ for (const environment of ["staging", "production"] as const) {
         assert.notEqual(run().status, 0, "a missing bundled runtime must not silently fall back");
         rmSync(marker);
         assert.equal(run().stdout.trim(), "host");
+
+        if (target === "control-plane") {
+          const binary = join(directory, "bin/awop-control-plane");
+          mkdirSync(join(directory, "bin"));
+          writeFileSync(binary, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n", { mode: 0o755 });
+          const rust = run();
+          assert.equal(rust.status, 0, rust.stderr);
+          assert.equal(rust.stdout.trim(), "--serve");
+          chmodSync(binary, 0o644);
+          assert.notEqual(run().status, 0, "a broken Rust binary must not start the legacy application");
+          rmSync(binary);
+          symlinkSync("missing-binary", binary);
+          assert.notEqual(run().status, 0, "a symlink must not select a binary outside the release");
+          rmSync(binary);
+          rmSync(join(directory, "bin"), { recursive: true });
+          writeFileSync(join(hostBin, "awop-control-plane"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+          symlinkSync(hostBin, join(directory, "bin"));
+          assert.notEqual(run().status, 0, "the Rust binary directory must belong to the release");
+          rmSync(join(directory, "bin"));
+          assert.equal(run().stdout.trim(), "host");
+        }
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
