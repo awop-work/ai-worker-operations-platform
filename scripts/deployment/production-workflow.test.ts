@@ -34,30 +34,60 @@ test("component and merge SHA select the Rust build without a runtime input", ()
     assert.ok(step);
     const condition = environment === "production"
       ? "matrix.target == 'control-plane' && inputs.staging_rust_run == ''"
-      : "matrix.target == 'control-plane'";
+      : "steps.release.outputs.runtime == 'rust'";
     assert.ok(step.includes("if: ${{ " + condition + " }}"));
     assert.ok(step.includes("uses: ./.github/actions/build-rust-control-plane"));
     assert.ok(step.includes("environment: " + environment));
     assert.ok(step.includes("commit: ${{ steps.resolved.outputs.application_sha }}"));
     const web = workflow.split("      - name: Package target release\n")[1]?.split("      - name:")[0];
-    assert.ok(web?.includes("if: ${{ matrix.target == 'web' }}"));
+    const nodeCondition = environment === "production" ? "matrix.target == 'web'" : "steps.release.outputs.runtime == 'node'";
+    assert.ok(web?.includes("if: ${{ " + nodeCondition + " }}"));
   }
 });
 
-test("Protocol credential is removed before production npm lifecycle runs", () => {
-  const fetchStart = production.indexOf("- name: Fetch Protocol mirror and remove credential");
-  const installStart = production.indexOf("- name: Install target dependencies and validate Control Plane schema");
-  const installEnd = production.indexOf("- name: Prepare Production SSH credential for preflight", installStart);
-  assert.ok(fetchStart >= 0 && installStart > fetchStart && installEnd > installStart);
-
-  const fetchBlock = production.slice(fetchStart, installStart);
-  const installBlock = production.slice(installStart, installEnd);
-  assert.match(fetchBlock, /trap 'rm -f "\$key" "\$known_hosts"' EXIT/u);
-  assert.match(fetchBlock, /git clone --mirror/u);
-  assert.match(installBlock, /awop-production-protocol\.git:\/run\/awop-protocol\.git:ro/u);
-  assert.match(installBlock, /npm ci --no-audit --no-fund/u);
-  assert.doesNotMatch(installBlock, /GIT_SSH_COMMAND|github-known-hosts|--volume "\$RUNNER_TEMP\/awop-protocol:/u);
+test("Staging resolves G1-A to one pinned Node build and keeps merge deployments on Rust", () => {
+  function runStep(step: string, env: NodeJS.ProcessEnv) {
+    const body = staging.split(`      - name: ${step}\n`)[1]?.split("      - name:")[0];
+    const code = body?.match(/<<'NODE'[^\n]*\n([\s\S]*?)\n          NODE/u)?.[1];
+    assert.ok(code, step);
+    return spawnSync(process.execPath, ["--input-type=module", "-"], { input: code, env, encoding: "utf8" });
+  }
+  const bootstrap = runStep("Resolve deploy targets", { DEPLOY_TARGET: "g1-a" });
+  assert.equal(bootstrap.status, 0, bootstrap.stderr);
+  assert.equal(bootstrap.stdout.trim(), 'targets=["control-plane"]');
+  const select = (requested: string, component: string, sha = "") => runStep("Resolve target source", {
+    DEPLOY_TARGET: component, REQUESTED_TARGET: requested, SOURCE_SHA: sha,
+    SOURCE_REPOSITORY: sha ? "awop-work/awop-control-plane" : "",
+  });
+  const pinned = select("g1-a", "control-plane");
+  assert.equal(pinned.status, 0, pinned.stderr);
+  assert.match(pinned.stdout, /^runtime=node$/mu);
+  assert.match(pinned.stdout, /^ref=c19e46df24b8c4e3fd3fe1fe3c016cc68a52ed99$/mu);
+  assert.notEqual(select("g1-a", "control-plane", "a".repeat(40)).status, 0);
+  const normal = select("control-plane", "control-plane", "a".repeat(40));
+  assert.equal(normal.status, 0, normal.stderr);
+  assert.match(normal.stdout, /^runtime=rust$/mu);
+  assert.match(normal.stdout, /^ref=a{40}$/mu);
+  assert.match(select("web", "web").stdout, /^runtime=node$/mu);
+  const promotion = staging.split("      - name: Retain accepted Rust Control Plane artifact for promotion\n")[1]?.split("      - name:")[0];
+  assert.ok(promotion?.includes("if: ${{ steps.release.outputs.runtime == 'rust' }}"));
 });
+
+for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {
+  test(`Protocol credential is removed before ${environment} npm lifecycle runs`, () => {
+    const fetchStart = workflow.indexOf("- name: Fetch Protocol mirror and remove credential");
+    const installStart = workflow.indexOf("- name: Install target dependencies and validate Control Plane schema");
+    const installEnd = workflow.indexOf("      - name:", installStart + 1);
+    assert.ok(fetchStart >= 0 && installStart > fetchStart && installEnd > installStart);
+    const fetchBlock = workflow.slice(fetchStart, workflow.indexOf("      - name:", fetchStart + 1));
+    const installBlock = workflow.slice(installStart, installEnd);
+    assert.match(fetchBlock, /trap 'rm -f "\$key" "\$known_hosts".*' EXIT/u);
+    assert.match(fetchBlock, /git clone --mirror/u);
+    assert.match(installBlock, /:\/run\/awop-protocol\.git:ro/u);
+    assert.match(installBlock, /npm ci .*--no-audit --no-fund/u);
+    assert.doesNotMatch(installBlock, /GIT_SSH_COMMAND|github-known-hosts|--volume "\$RUNNER_TEMP\/awop-protocol:/u);
+  });
+}
 
 test("manual production dispatch remains pinned to main", () => {
   const dispatch = readFileSync(join(root, "deployment/production/dispatch.sh"), "utf8");

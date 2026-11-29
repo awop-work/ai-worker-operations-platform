@@ -4,9 +4,9 @@ set -euo pipefail
 target="${1:-}"
 
 case "$target" in
-  ""|both|web|control-plane) ;;
+  ""|both|web|control-plane|g1-a) ;;
   *)
-    echo "Usage: npm run deploy:staging -- [web|control-plane|both]" >&2
+    echo "Usage: npm run deploy:staging -- [web|control-plane|g1-a|both]" >&2
     exit 1
     ;;
 esac

@@ -120,6 +120,9 @@ scp -P "$ssh_port" \
   "$ssh_target:$remote_directory/"
 
 remote_command="bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version' '$runtime_checksum'"
+if [[ "${AWOP_STAGING_G1_BOOTSTRAP:-false}" == true ]]; then
+  remote_command+=" 'g1-a'"
+fi
 if [[ "$release_runtime" == "rust" ]]; then
   deployment_output="$(
     ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \

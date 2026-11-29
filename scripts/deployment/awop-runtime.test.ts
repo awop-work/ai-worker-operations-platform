@@ -68,3 +68,34 @@ for (const environment of ["staging", "production"] as const) {
     });
   }
 }
+
+test("Staging Control Plane selects systemd credentials over the host path for both runtimes", () => {
+  const unit = readFileSync(join(root, "deployment/staging/systemd/awop-control-plane.service"), "utf8");
+  const start = /^ExecStart=:\/bin\/sh -ec '([^']+)'$/mu.exec(unit)?.[1];
+  assert.ok(start);
+  const dir = mkdtempSync(join(tmpdir(), "awop-unit-credentials-"));
+  try {
+    const injected = join(dir, "systemd-credentials");
+    const original = join(dir, "host-credentials");
+    const node = join(dir, ".awop-runtime/bin/node");
+    const rust = join(dir, "bin/awop-control-plane");
+    mkdirSync(join(dir, ".awop-runtime/bin"), { recursive: true });
+    mkdirSync(join(dir, "bin"));
+    const probe = '#!/bin/sh\nprintf "%s" "$CREDENTIALS_DIRECTORY"\n';
+    writeFileSync(node, probe, { mode: 0o755 });
+    const run = () => {
+      const result = spawnSync("/bin/sh", ["-ec", start.replaceAll("%d", injected)], {
+        cwd: dir, env: { PATH: "/usr/bin:/bin", CREDENTIALS_DIRECTORY: original }, encoding: "utf8",
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout;
+    };
+    assert.equal(run(), original);
+    mkdirSync(injected);
+    assert.equal(run(), injected);
+    writeFileSync(rust, probe, { mode: 0o755 });
+    assert.equal(run(), injected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

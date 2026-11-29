@@ -10,6 +10,7 @@ if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 runtime_checksum="${5:?Node.js runtime checksum is required}"
+deploy_phase="${6:-}"
 if [[ ! "$runtime_checksum" =~ ^[0-9a-f]{64}$ ]]; then
   echo "Invalid Node.js runtime checksum." >&2
   exit 1
@@ -998,6 +999,10 @@ NODE
   record_stage "migration-preflight" "succeeded"
 
   if [[ "$returning_to_node" == true ]]; then
+    if [[ "$deploy_phase" == g1-a ]]; then
+      echo "G1-A is only for the initial cutover; Rust Control Plane is already active." >&2
+      exit 1
+    fi
     if [[ "$pending_migrations_json" != "[]" || "$pre_migration_status" != "up-to-date" ]] ||
        ! run_rust_db "$drain_release" check-local "$release_root/prisma/migrations"; then
       echo "The legacy application does not match the active database history; cutback deferred." >&2

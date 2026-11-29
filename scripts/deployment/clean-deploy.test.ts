@@ -769,6 +769,7 @@ function runDeploy(
     oldHostNode?: boolean;
     rustPlan?: unknown;
     drainBlocked?: boolean;
+    g1Bootstrap?: boolean;
     admissionOpen?: boolean;
     useWrapper?: boolean;
   } = {},
@@ -819,6 +820,7 @@ function runDeploy(
         DEPLOY_TEST_SERVICE_STOP_FAIL: String(options.serviceStopFails ?? false),
         DEPLOY_TEST_ADMISSION_OPEN: String(options.admissionOpen ?? false),
         DEPLOY_TEST_DRAIN_BLOCKED: String(options.drainBlocked ?? false),
+        AWOP_STAGING_G1_BOOTSTRAP: String(options.g1Bootstrap ?? false),
         DEPLOY_TEST_RUST_PLAN: options.rustPlan === undefined ? "" : JSON.stringify(options.rustPlan),
         DEPLOY_TEST_REMOTE_ROOT: remoteRoot,
         GITHUB_RUN_ID: artifact.workflowRunId,
@@ -1114,6 +1116,10 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
 
   const legacy = createArtifact("5a".repeat(20), "control-plane");
   const previousRelease = `/opt/awop/releases/${stage.releaseId}`;
+  const repeatedBootstrap = runDeploy(createRetryArtifact(legacy, "4"), { previousRelease, pendingMigrations: [], g1Bootstrap: true, useWrapper: true });
+  assert.notEqual(repeatedBootstrap.status, 0);
+  assert.match(repeatedBootstrap.output, /Rust Control Plane is already active/);
+  assert.doesNotMatch(repeatedBootstrap.calls, /MIGRATION_APPLY|sudo systemctl (stop|restart)|sudo ln -s/);
   const pendingCutback = runDeploy(legacy, { previousRelease });
   assert.notEqual(pendingCutback.status, 0);
   assert.match(pendingCutback.output, /cutback deferred/);

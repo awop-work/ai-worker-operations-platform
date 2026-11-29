@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Component to deploy manually: web or control-plane; empty deploys both"
+        description: "Component to deploy: web, control-plane, or g1-a for the pinned Staging compatibility release; empty deploys both"
         required: false
         type: string
       source_repository:
@@ -107,6 +107,8 @@ jobs:
               throw new Error("target does not match source_repository.");
             }
             targets = [inferredTarget];
+          } else if (requestedTarget === "g1-a") {
+            targets = ["control-plane"];
           } else if (requestedTarget === "" || requestedTarget === "both") {
             targets = ["web", "control-plane"];
           } else if (
@@ -115,7 +117,7 @@ jobs:
           ) {
             targets = [requestedTarget];
           } else {
-            throw new Error("target must be web, control-plane, both, or empty.");
+            throw new Error("target must be web, control-plane, g1-a, both, or empty.");
           }
 
           console.log(`targets=${JSON.stringify(targets)}`);
@@ -147,6 +149,7 @@ jobs:
         id: release
         shell: bash
         env:
+          REQUESTED_TARGET: ${{ inputs.target }}
           DEPLOY_TARGET: ${{ matrix.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -174,7 +177,13 @@ jobs:
             throw new Error("source_repository does not match the matrix target.");
           }
 
-          const ref = sourceSha === "" ? entry.branch : sourceSha;
+          const bootstrap = process.env.REQUESTED_TARGET?.trim() === "g1-a";
+          if (bootstrap && (target !== "control-plane" || sourceRepository !== "" || sourceSha !== "")) {
+            throw new Error("G1-A requires the fixed compatibility release.");
+          }
+          const ref = bootstrap ? "c19e46df24b8c4e3fd3fe1fe3c016cc68a52ed99" : (sourceSha || entry.branch);
+          const runtime = target === "control-plane" && !bootstrap ? "rust" : "node";
+          console.log(`runtime=${runtime}`);
           console.log(`repository=${entry.repository}`);
           console.log(`ref=${ref}`);
           console.log(`branch=${entry.branch}`);
@@ -198,20 +207,27 @@ jobs:
           set -euo pipefail
           printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Configure read-only Protocol access
-        if: ${{ matrix.target == 'web' }}
+      - name: Fetch Protocol mirror and remove credential
+        if: ${{ steps.release.outputs.runtime == 'node' }}
         shell: bash
         env:
+          DEPLOY_TARGET: ${{ matrix.target }}
           AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
         run: |
           set -euo pipefail
           test -n "$AWOP_PROTOCOL_DEPLOY_KEY"
-          key="$RUNNER_TEMP/awop-protocol"
-          known_hosts="$RUNNER_TEMP/github-known-hosts"
+          auth_dir="$(mktemp -d "$RUNNER_TEMP/awop-protocol-auth.XXXXXXXX")"
+          key="$auth_dir/key"
+          known_hosts="$auth_dir/known_hosts"
+          trap 'rm -f "$key" "$known_hosts"; rmdir "$auth_dir"' EXIT
+          umask 077
           printf '%s\n' "$AWOP_PROTOCOL_DEPLOY_KEY" > "$key"
           chmod 600 "$key"
           printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$known_hosts"
-          chmod 600 "$known_hosts"
+          unset AWOP_PROTOCOL_DEPLOY_KEY
+          export GIT_SSH_COMMAND="ssh -i \"$key\" -o IdentitiesOnly=yes -o UserKnownHostsFile=\"$known_hosts\" -o StrictHostKeyChecking=yes"
+          mirror="$RUNNER_TEMP/awop-staging-protocol-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}.git"
+          git clone --mirror ssh://git@github.com/awop-work/awop-protocol.git "$mirror"
 
       - name: Ensure Linux amd64 build runtime
         shell: bash
@@ -249,7 +265,7 @@ jobs:
             ' sh "$(node -p 'process.versions.node')"
 
       - name: Install target dependencies and validate Control Plane schema
-        if: ${{ matrix.target == 'web' }}
+        if: ${{ steps.release.outputs.runtime == 'node' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
@@ -262,10 +278,8 @@ jobs:
             --name "$container_name"
             --platform linux/amd64
             --volume "$GITHUB_WORKSPACE/sources/application:/workspace"
-            --volume "$RUNNER_TEMP/awop-protocol:/run/awop-protocol:ro"
-            --volume "$RUNNER_TEMP/github-known-hosts:/run/github-known-hosts:ro"
+            --volume "$RUNNER_TEMP/awop-staging-protocol-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}.git:/run/awop-protocol.git:ro"
             --workdir /workspace
-            --env 'GIT_SSH_COMMAND=ssh -i /run/awop-protocol -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/github-known-hosts -o StrictHostKeyChecking=yes'
             --env "DEPLOY_TARGET=$DEPLOY_TARGET"
           )
 
@@ -278,15 +292,15 @@ jobs:
 
           docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
+            git config --global protocol.file.allow always
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf ssh://git@github.com/awop-work/awop-protocol.git
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf git@github.com:awop-work/awop-protocol.git
+            git config --global --add url.file:///run/awop-protocol.git.insteadOf https://github.com/awop-work/awop-protocol.git
             npm ci --ignore-scripts=false --no-audit --no-fund
             if [ "$DEPLOY_TARGET" = "control-plane" ]; then
               ./node_modules/.bin/prisma validate --schema=prisma
             fi
           '
-
-      - name: Remove Protocol SSH credential
-        if: always()
-        run: rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
 
       - name: Prepare Staging SSH credential for preflight
         env:
@@ -331,7 +345,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/awop-staging-preflight-key" "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
 
       - name: Build target for Linux amd64
-        if: ${{ matrix.target == 'web' }}
+        if: ${{ steps.release.outputs.runtime == 'node' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
@@ -365,7 +379,7 @@ jobs:
           '
 
       - name: Package target release
-        if: ${{ matrix.target == 'web' }}
+        if: ${{ steps.release.outputs.runtime == 'node' }}
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
           APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
@@ -473,7 +487,7 @@ jobs:
           )
 
       - name: Build Rust Control Plane release on Linux amd64
-        if: ${{ matrix.target == 'control-plane' }}
+        if: ${{ steps.release.outputs.runtime == 'rust' }}
         uses: ./.github/actions/build-rust-control-plane
         with:
           environment: staging
@@ -495,6 +509,7 @@ jobs:
 
       - name: Deploy Staging release
         env:
+          AWOP_STAGING_G1_BOOTSTRAP: ${{ matrix.target == 'control-plane' && steps.release.outputs.runtime == 'node' }}
           DEPLOY_TARGET: ${{ matrix.target }}
           AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
@@ -502,7 +517,7 @@ jobs:
         run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
 
       - name: Retain accepted Rust Control Plane artifact for promotion
-        if: ${{ matrix.target == 'control-plane' }}
+        if: ${{ steps.release.outputs.runtime == 'rust' }}
         uses: actions/upload-artifact@v4
         with:
           name: awop-rust-control-plane-${{ github.run_attempt }}
@@ -525,10 +540,10 @@ jobs:
             docker rm -f "${prefix}-${suffix}" >/dev/null 2>&1 || true
           done
 
-          rm -f "$RUNNER_TEMP/awop-protocol" "$RUNNER_TEMP/github-known-hosts"
           rm -f "$RUNNER_TEMP/awop-staging-preflight-key" "$RUNNER_TEMP/awop-staging-preflight-known-hosts"
           rm -f "$RUNNER_TEMP/awop-staging-deploy-key" "$RUNNER_TEMP/awop-staging-known-hosts"
           rm -rf \
+            "$RUNNER_TEMP/awop-staging-protocol-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}.git" \
             "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}" \
             "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
             "$GITHUB_WORKSPACE/sources/application"
