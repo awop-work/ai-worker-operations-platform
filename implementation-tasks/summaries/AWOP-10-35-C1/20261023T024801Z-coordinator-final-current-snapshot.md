@@ -32,7 +32,7 @@ Node.js24.22.1、既存の固定依存、生成物のない使い捨てSourceコ
 
 ## 独立レビューと受入への対応
 
-[独立レビュー](../20261023T022434Z-runner-ci-final-review-20261023-slot-2-attempt-01.md)はcompleteで、今回の差分にactionableな不具合なし。Source正規化で旧検証Snapshotへ戻ることと、他406ファイルの保持も独立確認された。レビュー後に製品Source／Workflow／依存を変更していない。
+[独立レビュー](../2026-10/23/20261023T022434Z-runner-ci-final-review-20261023-slot-2-attempt-01.md)はcompleteで、今回の差分にactionableな不具合なし。Source正規化で旧検証Snapshotへ戻ることと、他406ファイルの保持も独立確認された。レビュー後に製品Source／Workflow／依存を変更していない。
 
 - 依存準備：persistent cache、clean npm ci、script・pin・SSH／always cleanup、有効なRelease宣言確認を保持。
 - 通常／Release Gate：production／Native、別Test emit、Unit／C2／Integration、未署名bundle／DMG、ReleaseのHost／Environment／version／checksum／署名公証の定義と順序を保持。

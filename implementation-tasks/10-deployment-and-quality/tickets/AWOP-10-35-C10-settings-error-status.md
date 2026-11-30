@@ -38,7 +38,7 @@ Workerは全文・Callerと既存Testを確認し、既存configと依存で対�
 
 ## 根拠
 
-[全文調査](../../summaries/20261023T054110Z-web-ui-refactor-boundaries-20261023-slot-1-attempt-01.md)を現在Sourceと照合した。Current settings1046-1075,1406-1413 retain path keyed status Map while shared client already attaches status for every GET REQUEST_FAILED. Injected client cannot populate Map. Existing fetch wrapper dynamically resolves globalThis.fetch; retain with stateless forwarder. No auth decision or transport schema changes.
+[全文調査](../../summaries/2026-10/23/20261023T054110Z-web-ui-refactor-boundaries-20261023-slot-1-attempt-01.md)を現在Sourceと照合した。Current settings1046-1075,1406-1413 retain path keyed status Map while shared client already attaches status for every GET REQUEST_FAILED. Injected client cannot populate Map. Existing fetch wrapper dynamically resolves globalThis.fetch; retain with stateless forwarder. No auth decision or transport schema changes.
 
 ## 2026-11-18の受け入れ
 

@@ -14,7 +14,7 @@
 
 各子は独立レビューの完了、実行Artifact、実差分・入力VersionをCoordinatorが確認した。終了報告だけで受け入れていない。Hostの自動Summary保存エラーはない。後続C5／C6後の全体Suite・配布物が、以前のC1結果で再検証されたとは主張しない。
 
-共通基盤の推論強度選択については、[限定されたCoordinator確認](../20261023T023638Z-coordinator-platform-effort-confirmation.md)を実装・検証済み。他の品質・依存・権限・Scope条件は維持している。
+共通基盤の推論強度選択については、[限定されたCoordinator確認](../2026-10/23/20261023T023638Z-coordinator-platform-effort-confirmation.md)を実装・検証済み。他の品質・依存・権限・Scope条件は維持している。
 
 ## 残る作業
 

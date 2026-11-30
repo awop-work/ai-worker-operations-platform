@@ -35,7 +35,7 @@ Runtime/schema/Protocol/auth/safety policy changes, unrelated testowners, depend
 
 Current typedProgram proof: old ClaimC2 is not root/reachable/registered; current admission is root/reachable/Critical+scheduled. Existing603concurrentwinner/670authrace/1119atomicrollback and child1064/1258/1345 cover other old scenarios. Only missing distinct sequential committed PRESENT replay is added; no currently executed safety assertion removed.
 
-Use [completed investigation](../../summaries/20261023T025102Z-control-plane-db-coverage-ownership-20261023-slot-1-attempt-01.md) as sourced evidence and verify current full files/callers. Existing selected safety tests receive extra meaningful assertions; no currently executed assertion is removed.
+Use [completed investigation](../../summaries/2026-10/23/20261023T025102Z-control-plane-db-coverage-ownership-20261023-slot-1-attempt-01.md) as sourced evidence and verify current full files/callers. Existing selected safety tests receive extra meaningful assertions; no currently executed assertion is removed.
 
 ## 検証と分担
 

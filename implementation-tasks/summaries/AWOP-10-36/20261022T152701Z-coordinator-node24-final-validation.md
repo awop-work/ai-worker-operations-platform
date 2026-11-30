@@ -12,4 +12,4 @@ Consumer検査はNext生成route型、framework Build、Consumer runtime Integra
 
 初回Consumer検証用のパス比較はmacOSの`/var`と`/private/var`の表記差を誤判定したため、実体Path比較へ修正した。修正後に3Consumerの型検査と新Package参照を確認した。製品Sourceの不具合ではない。
 
-関連レビュー: [Protocol差分レビュー](../20261022T151739Z-protocol-extraction-review-20261022-slot-1-attempt-01.md)。
+関連レビュー: [Protocol差分レビュー](../2026-10/22/20261022T151739Z-protocol-extraction-review-20261022-slot-1-attempt-01.md)。

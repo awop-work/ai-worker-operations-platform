@@ -22,7 +22,7 @@ Finalizer の成功結果を保存した後、初回受理と同一結果の再�
 
 ## Findings
 
-先行 Worker の報告は差戻し。変更と検証は Coordinator が実施した。[配送・再送の静的比較](../20261126T114725Z-cp-parity-finalizer-local-slot-3-attempt-01.md) は受け入れた。Jev の修正要否は再評価後も閾値未満であり、Coordinator が旧版コードと隔離 DB の結果に基づいて判断した。
+先行 Worker の報告は差戻し。変更と検証は Coordinator が実施した。[配送・再送の静的比較](../2026-11/26/20261126T114725Z-cp-parity-finalizer-local-slot-3-attempt-01.md) は受け入れた。Jev の修正要否は再評価後も閾値未満であり、Coordinator が旧版コードと隔離 DB の結果に基づいて判断した。
 
 ## Follow-up
 

@@ -22,4 +22,4 @@ Coordinatorが内部の実行記録と一時検証Toolを読み、最終npm test
 
 baseline／candidateの型Fixtureはそれぞれ18件、計36件の負のbrand検査を含み、strict・skipLibCheck=falseで確認されている。Packageからの型解決Fixtureも成功。全12公開入口と2内部importer・3新ownerの計17種類を最初に読むfresh processがすべて成功し、名前集合・公開参照同一性・alias群・値の形状を確認した実出力も存在する。生成されたJSはTypeScriptからの出力で、手書きJSの追加ではない。
 
-[独立レビュー](../20261023T040346Z-protocol-c4-final-review-20261023-slot-1-attempt-01.md)も完了し、全変更SourceとTestを読了、導入されたactionableな指摘なし。210公開名と215宣言kind／nameの組が保持され、37実行moduleの依存は循環なし。レビュー報告を受入済みだが、対象C4の4条件は別途評価してから受入する。
+[独立レビュー](../2026-10/23/20261023T040346Z-protocol-c4-final-review-20261023-slot-1-attempt-01.md)も完了し、全変更SourceとTestを読了、導入されたactionableな指摘なし。210公開名と215宣言kind／nameの組が保持され、37実行moduleの依存は循環なし。レビュー報告を受入済みだが、対象C4の4条件は別途評価してから受入する。

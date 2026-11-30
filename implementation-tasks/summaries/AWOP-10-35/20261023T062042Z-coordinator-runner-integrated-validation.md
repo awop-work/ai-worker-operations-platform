@@ -29,7 +29,7 @@ Used owned source/output and existing dependencies read-only. CI command bodies/
 
 ## Boundaries and remaining work
 
-The [whole-file lifecycle investigation](../20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md) traced connect, reconcile, IDLE/RESUMED gate, pending replay, availability, loops/adapter and timer clear/abort/settle/disposal. Consent/current Session, availability and reconciliation are distinct decisions. Main remains unchanged; retaining these owners avoids a duplicate state machine. Plan alignment is now explicit in parent/C5/C6, while that review's execution limits remain separate from the actual checks above.
+The [whole-file lifecycle investigation](../2026-10/22/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md) traced connect, reconcile, IDLE/RESUMED gate, pending replay, availability, loops/adapter and timer clear/abort/settle/disposal. Consent/current Session, availability and reconciliation are distinct decisions. Main remains unchanged; retaining these owners avoids a duplicate state machine. Plan alignment is now explicit in parent/C5/C6, while that review's execution limits remain separate from the actual checks above.
 
 Finalizer/Transport19tests have successful C6 evidence but normal CI omitted their directories. [C16](../../10-deployment-and-quality/tickets/AWOP-10-35-C16-runner-finalizer-test-collection.md) connects them to normal Unit collection. Release currently has typecheck/build/distribution/signing gates and no Unit step; it remains unchanged. Shipped package metadata changes, so C16 requires new Unit collection and unsigned rebundle/verification.
 

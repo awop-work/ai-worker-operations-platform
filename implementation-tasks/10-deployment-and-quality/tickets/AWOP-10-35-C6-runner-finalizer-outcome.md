@@ -42,6 +42,6 @@
 
 ## 実装メモ
 
-[既存調査](../../summaries/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)を手がかりに、現Sourceの動的分類12箇所を確認した。各操作の観測・recoveryの規則は異なるため統合しない。既存の `postState` の近傍へ、現在と同じ入力・出力のprivate関数を置く最小変更とする。実Git検証は使い捨てRepositoryだけで行い、ユーザーRepositoryにCommit／Pushしない。
+[既存調査](../../summaries/2026-10/22/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)を手がかりに、現Sourceの動的分類12箇所を確認した。各操作の観測・recoveryの規則は異なるため統合しない。既存の `postState` の近傍へ、現在と同じ入力・出力のprivate関数を置く最小変更とする。実Git検証は使い捨てRepositoryだけで行い、ユーザーRepositoryにCommit／Pushしない。
 
 2026-10-23: 12箇所の厳密な置換、実行済み生成物と現Sourceの一致、対象33 Test、型・差分検査、独立レビュー、既存差分の保持を確認し正式受入。[受入記録](../../summaries/AWOP-10-35-C6/20261023T045231Z-coordinator-acceptance.md)を参照。既知潜在バグと親の最終統合は別に追跡する。

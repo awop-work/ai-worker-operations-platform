@@ -10,7 +10,7 @@
 
 利用者の明示指示に従い、現在のControl PlaneにないRecovery Controllerを呼び出す2ケースを削除した。これは[05:22の記録](20261026T052200Z-owner-checkpoints-and-bounded-continuation.md)にあった「2ケースを保持する」という方針への訂正である。関連する作業コピーには過去の未追跡実装が見つかったが、利用者は現行テストの削除を選択したため、実装の復元や代替テストの追加はしていない。
 
-自動Summaryは `summaries/20261026T055040Z-decision-fix-cp-stale-recovery-tests-and-principal-fixture-slot-1-attempt-01.md` に保存済みで、保存エラーはない。Coordinatorは報告だけでなく、削除前の保存Source、現在の差分、残存テスト本文、実認証Fixture、コンパイル入力と生成物を独立に照合した。共通基盤の正式受入は条件別評価が閾値未満のため保留しており、Source修正済みという事実と区別している。
+自動Summaryは `summaries/2026-10/26/20261026T055040Z-decision-fix-cp-stale-recovery-tests-and-principal-fixture-slot-1-attempt-01.md` に保存済みで、保存エラーはない。Coordinatorは報告だけでなく、削除前の保存Source、現在の差分、残存テスト本文、実認証Fixture、コンパイル入力と生成物を独立に照合した。共通基盤の正式受入は条件別評価が閾値未満のため保留しており、Source修正済みという事実と区別している。
 
 ## 変更Path
 

@@ -1,6 +1,6 @@
 # AWOP-10-35 局所整理の実装と残る検証
 
-全体は未完了。以下は今回進んだ局所変更であり、残るclass／constructor・prototype模倣、複雑な判断、最終Sourceでの横断検証を完了扱いにしない。実行前の停止条件の変更は[限定確認手順の記録](../20261025T045000Z-execution-assessment-confirmation.md)を参照。
+全体は未完了。以下は今回進んだ局所変更であり、残るclass／constructor・prototype模倣、複雑な判断、最終Sourceでの横断検証を完了扱いにしない。実行前の停止条件の変更は[限定確認手順の記録](../2026-10/25/20261025T045000Z-execution-assessment-confirmation.md)を参照。
 
 ## Coordinatorが差分と証拠を照合した変更
 

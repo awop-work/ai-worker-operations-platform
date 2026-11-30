@@ -36,7 +36,7 @@ Runtime/schema/Protocol/auth/safety policy changes, unrelated testowners, depend
 
 Read old154linewrappercase: commitsfixturecurrent thenfinallyunconditionallyresets0, only callbackcounter. Production usesassertCurrentGeneration301 readingwithintransaction; wrapperhasnoproductioncallers. Existingrestorecase actuallyusesPrismaBoundary client.$transactionandadvances, butfinallyalsoresets0. Newvisibilitycasecanrollbackentirefixture; existingboundarycasepreservesobservedpriorcurrentinstead0. Botharetests-only; stale/futurepublicerrorandtransactionvisibility retained.
 
-Use [completed investigation](../../summaries/20261023T025102Z-control-plane-db-coverage-ownership-20261023-slot-1-attempt-01.md) as sourced evidence and verify current full files/callers. Existing selected safety tests receive extra meaningful assertions; no currently executed assertion is removed.
+Use [completed investigation](../../summaries/2026-10/23/20261023T025102Z-control-plane-db-coverage-ownership-20261023-slot-1-attempt-01.md) as sourced evidence and verify current full files/callers. Existing selected safety tests receive extra meaningful assertions; no currently executed assertion is removed.
 
 ## 検証と分担
 

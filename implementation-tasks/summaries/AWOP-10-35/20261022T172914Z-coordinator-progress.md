@@ -39,5 +39,5 @@ Control Planeの次の候補はCancel開始時の既存assertion再利用と、R
 - [Human Gate検証](../AWOP-10-35-C0/20261022T172914Z-coordinator-human-gate-validation.md)
 - [Runner検証](../AWOP-10-35-C1/20261022T160000Z-coordinator-node24-final-validation.md)
 - [Protocol検証](../AWOP-10-36/20261022T152701Z-coordinator-node24-final-validation.md)
-- [Control Plane次段調査](../20261022T152249Z-state-refactor-design-20261022-slot-1-attempt-01.md)
-- [Runner次段調査](../20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)
+- [Control Plane次段調査](../2026-10/22/20261022T152249Z-state-refactor-design-20261022-slot-1-attempt-01.md)
+- [Runner次段調査](../2026-10/22/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)

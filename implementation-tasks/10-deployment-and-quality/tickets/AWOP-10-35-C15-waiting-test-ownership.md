@@ -39,7 +39,7 @@ Runtime/schema/Protocol/auth/safety policy changes, unrelated testowners, depend
 
 Actual typedProgram proof oldWAITING rootfalse/reachablefalse/noregistrations; R4roottrue/Critical. Direct980/1008/1036 confirms3uniquequeue/ClaimcrossProjectAssigneefences. R4 747alreadyauthenticatedSAFE_STOP->LeaseHELD->Safetyworker->RELEASED,797renewalfence,582retainsClaimReservationonexpiry. Onlyunexecutedlegacycasesnarrowed;selectedR4assertionsstayandgainchecks. Safe-stopproductionruntime mustremain required; expiredstopacknarrowpolicy differsfromordinaryresultexpiry.
 
-Use [completed investigation](../../summaries/20261023T025102Z-control-plane-db-coverage-ownership-20261023-slot-1-attempt-01.md) as sourced evidence and verify current full files/callers. Existing selected safety tests receive extra meaningful assertions; no currently executed assertion is removed.
+Use [completed investigation](../../summaries/2026-10/23/20261023T025102Z-control-plane-db-coverage-ownership-20261023-slot-1-attempt-01.md) as sourced evidence and verify current full files/callers. Existing selected safety tests receive extra meaningful assertions; no currently executed assertion is removed.
 
 ## 検証と分担
 

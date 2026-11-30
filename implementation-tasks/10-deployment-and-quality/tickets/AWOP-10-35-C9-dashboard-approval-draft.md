@@ -41,7 +41,7 @@ Workerは全文・Callerと既存Testを確認し、既存configと依存で対�
 
 ## 根拠
 
-[全文調査](../../summaries/20261023T054110Z-web-ui-refactor-boundaries-20261023-slot-1-attempt-01.md)を現在Sourceと照合した。Current dashboard1187-1249 repeats the same fields in two validations and payload creation. Existing logic533-542 optional RETURN type and validation673-683 own input rules; adapter1992-2025 owns distinct transport mapping. Immutable local draft and normalized result belong existing logic, no component/hook/framework split.
+[全文調査](../../summaries/2026-10/23/20261023T054110Z-web-ui-refactor-boundaries-20261023-slot-1-attempt-01.md)を現在Sourceと照合した。Current dashboard1187-1249 repeats the same fields in two validations and payload creation. Existing logic533-542 optional RETURN type and validation673-683 own input rules; adapter1992-2025 owns distinct transport mapping. Immutable local draft and normalized result belong existing logic, no component/hook/framework split.
 
 ## Scope clarification
 

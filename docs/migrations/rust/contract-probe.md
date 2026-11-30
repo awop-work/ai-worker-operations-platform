@@ -15,7 +15,7 @@
 
 既存ケースは観測可能な値と公開エラーの根拠として使う。JSON のキー順と数値表現、大文字小文字、時刻精度、欠落と明示的な null が結果を変えるかは、P2〜P4 で契約ごとに採否と期待値を定める。実DBや OS 境界の確認は [互換性台帳](compatibility-matrix.md) の所有作業に残す。
 
-Consumer固定版 `11c5bc6` を Git オブジェクトから一時ディレクトリに展開し、TypeScript 6.0.3 でビルドした。操作の識別と Digest、Result／Event、Worktree、削除確認、内部 API の既存5スイートは44件すべてに成功し、失敗・skip は0件だった。この結果を現行実装の比較基準とする。 [固定版の実行結果](../../../implementation-tasks/summaries/20261122T231519Z-rust-p1-legacy-verification-slot-1-attempt-01.md)
+Consumer固定版 `11c5bc6` を Git オブジェクトから一時ディレクトリに展開し、TypeScript 6.0.3 でビルドした。操作の識別と Digest、Result／Event、Worktree、削除確認、内部 API の既存5スイートは44件すべてに成功し、失敗・skip は0件だった。この結果を現行実装の比較基準とする。 [固定版の実行結果](../../../implementation-tasks/summaries/2026-11/22/20261122T231519Z-rust-p1-legacy-verification-slot-1-attempt-01.md)
 
 ## 隔離環境での実測
 

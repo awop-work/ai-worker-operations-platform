@@ -11,7 +11,7 @@ Workerの実際の実行Artifactと、現在のTS・コンパイル済みJSを�
 - 新しい公開入口のTestは、Commit応答紛失後のUNKNOWN保存・result／postState・未通知と、再送時に二重書込みしないことを確認する。既存の前段未完了TestへFAILED保存・副作用0の観測を補った。実装のprivate関数自体を固定するTestは増やしていない。
 - 現在のFinalizer TSとTest TSから生成される内容は、実行したJSのbytesと一致した。実行Artifactの5つの完全な集計と、上記2ケースの実際の成功行も確認した。初回の照合ToolはProgramのpackage情報を持たないtranspile APIがCommonJSを選んだため比較が失敗し、既存packageのESMを明示して訂正した。製品Sourceや成功済みSuiteは変更・再実行していない。
 
-SourceのSHA-256はFinalizer `c9d067c737d84c6ca085df986d5ccd0b72a59ba2cf02c28ff6c0d75db91dc1a0`、Test `6155a9ee555103970f65f6b10b75ea47afe6694e17eeb0cb7175fc7ace9edac3`。[独立レビュー](../20261023T045010Z-runner-finalizer-outcome-final-review-20261023-slot-1-attempt-01.md)も両Hashと完全な差分、Journal／Transport／Caller／Testを確認し、修正要求なしと報告した。
+SourceのSHA-256はFinalizer `c9d067c737d84c6ca085df986d5ccd0b72a59ba2cf02c28ff6c0d75db91dc1a0`、Test `6155a9ee555103970f65f6b10b75ea47afe6694e17eeb0cb7175fc7ace9edac3`。[独立レビュー](../2026-10/23/20261023T045010Z-runner-finalizer-outcome-final-review-20261023-slot-1-attempt-01.md)も両Hashと完全な差分、Journal／Transport／Caller／Testを確認し、修正要求なしと報告した。
 
 現在の変更一覧は、既存13 tracked差分とC6の2ファイルだけ。唯一のuntracked Sourceは受入済みC5 Module。Coordinatorの型検査済み監査で、C5の3ファイルHashと元11ファイルのbinary diff Hashが既存記録に一致し、他者差分の保持も確認した。
 

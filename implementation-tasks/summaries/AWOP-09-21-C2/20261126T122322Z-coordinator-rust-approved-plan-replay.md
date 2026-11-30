@@ -22,7 +22,7 @@
 
 ## Findings
 
-先行 Worker の報告は差戻し。変更と検証は Coordinator が実施した。[静的比較の報告](../20261126T114727Z-cp-parity-conversation-local-slot-1-attempt-01.md) は受け入れた。履歴上の別 Task ID を使ったケースは旧版でも拒否される。
+先行 Worker の報告は差戻し。変更と検証は Coordinator が実施した。[静的比較の報告](../2026-11/26/20261126T114727Z-cp-parity-conversation-local-slot-1-attempt-01.md) は受け入れた。履歴上の別 Task ID を使ったケースは旧版でも拒否される。
 
 ## Follow-up
 

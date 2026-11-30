@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 0 計測 | PR／定期CIのBaseline、工程別の局所wall／user／system計測を保存 | [Baseline](./20261022T134600Z-coordinator-baseline.md)。Release履歴0件、必須チェック設定はAPI制限で未取得。Hosted同条件比較と実Runner負荷は未計測 |
 | 1-A Control Plane CI | 既存PR154の小さな準備を維持し、Criticalでmaintenance→remainingの順にリセットツールとDemo CLIを生成 | 最終CriticalはDomain出力を退避した状態でも104 pass／0 skip。専用Human Gateは後述 |
-| 1-B Control Planeビルド | checkの生成・4 emit・web noEmit・Nextを追跡し、独立した診断責務とJobごとの生成を維持 | [工程調査](../20261023T022551Z-control-plane-ci-preparation-design-20261023-slot-1-attempt-01.md)。同じrootでもambient／JSX／生成Next型が異なる。install／resetの暗黙生成抑止は、クリーンinstall契約の検証なしに採用しない。単独noEmit scriptはcheckから呼ばれず、削除しても短縮にならない |
+| 1-B Control Planeビルド | checkの生成・4 emit・web noEmit・Nextを追跡し、独立した診断責務とJobごとの生成を維持 | [工程調査](../2026-10/23/20261023T022551Z-control-plane-ci-preparation-design-20261023-slot-1-attempt-01.md)。同じrootでもambient／JSX／生成Next型が異なる。install／resetの暗黙生成抑止は、クリーンinstall契約の検証なしに採用しない。単独noEmit scriptはcheckから呼ばれず、削除しても短縮にならない |
 | 1-C DBテスト所有権 | Claimのcommitted replay、production Generation fence、Gate競合、WAITINGの3投影とR4停止証明、Cancel C2を現行ownerへ整理・登録。置換成功後に旧2suiteと重複ケースを削除 | C11／C18／C19のProject限定fixture cleanupを修正。C20は同じcleanupに加え、既存の承認者またはTask Assigneeだけに表示する要件に合うRole・Membership・Assigneeのfixture前提と後片付けを揃えた。製品の認可filterと元の4ケースの期待値は維持。無条件Criticalを維持し、変更ファイルselectorは導入しない。選択不能時にもCriticalを狭めない |
 | 1-D Runner CI | 同一production型検査の重複を削除し、tarball cacheを通常／Releaseで保持。固定Protocolの宣言guardを修正。既存Finalizer／Transport19件を通常Unitへ追加 | Unit966件中965 pass／既存任意の署名fixture1 skip。Integration243 pass、Native build、再bundleした未署名directory／実DMG検証成功。署名／公証／Guest実機を成功とは扱わない |
 | 1-E Protocol CI | Job内compiler3回→1回。最後のpackだけscriptsを抑止し、Git Consumer用のpublic prepareは保持 | 190 pass、最終72生成物／74配布メンバー／12公開入口。局所packの既存比較はwall3.38→0.42秒、user4.31→0.43秒、system0.41→0.11秒。Hosted全体の改善率ではない |
@@ -68,7 +68,7 @@ Cancel fixtureとWAITINGの実装・Root実DB検証は完了しているが、C1
 
 既存テスト190件はすべて成功し、Rootが宣言本文の一致、12公開入口、登録parserとerror classのidentity、不正入力の拒否を確認した。作業checkoutの無視対象distには削除済みSourceの古い2生成物が残るため、空の出力先からstrict Buildし、72生成物とREADME／manifestの計74配布メンバーに削除済みモジュールがないことを確認した。ConsumerのSource・固定依存は変更せず、既存Consumer検証を再実行したとは扱わない。
 
-[修正Report](../20261023T124117Z-protocol-forwarding-facade-cleanup-slot-1-attempt-01.md)に対し、Rootの検証と条件別評価を経て`protocol-forwarding-facade-cleanup`をACCEPTEDとした。既存Taskの過去の受入や、他Taskの保留を変更するものではない。
+[修正Report](../2026-10/23/20261023T124117Z-protocol-forwarding-facade-cleanup-slot-1-attempt-01.md)に対し、Rootの検証と条件別評価を経て`protocol-forwarding-facade-cleanup`をACCEPTEDとした。既存Taskの過去の受入や、他Taskの保留を変更するものではない。
 
 ## 内部中継の一括除去と追加検証
 

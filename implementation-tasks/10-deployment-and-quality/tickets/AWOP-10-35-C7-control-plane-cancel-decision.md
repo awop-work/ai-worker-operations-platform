@@ -40,4 +40,4 @@ UnitはDONE・旧Version／Execution・一般拒否・到達可能なprojection�
 
 ## 根拠
 
-[静的調査](../../summaries/20261022T152249Z-state-refactor-design-20261022-slot-1-attempt-01.md)と現在Sourceを直接照合した。既存の純粋判断、Transaction、terminal整理は別々の正当な責務であり、その境界は維持する。
+[静的調査](../../summaries/2026-10/22/20261022T152249Z-state-refactor-design-20261022-slot-1-attempt-01.md)と現在Sourceを直接照合した。既存の純粋判断、Transaction、terminal整理は別々の正当な責務であり、その境界は維持する。

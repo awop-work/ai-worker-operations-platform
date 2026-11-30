@@ -66,7 +66,7 @@ Protocol集約ファイルに残る初期解析・会話・CLI Taskの型とcano
 
 ## 設計根拠
 
-[所有者の調査](../../summaries/20261023T025125Z-protocol-remaining-contract-ownership-20261023-slot-2-attempt-01.md)をCoordinatorが受入済み。availabilityは小さな投影のため保持し、CLI receiptとreadはprivate helperを共有するため一緒に配置する。Source6ファイルを一つの責務整理として扱い、各ファイル別のTicketやPRへ分割しない。
+[所有者の調査](../../summaries/2026-10/23/20261023T025125Z-protocol-remaining-contract-ownership-20261023-slot-2-attempt-01.md)をCoordinatorが受入済み。availabilityは小さな投影のため保持し、CLI receiptとreadはprivate helperを共有するため一緒に配置する。Source6ファイルを一つの責務整理として扱い、各ファイル別のTicketやPRへ分割しない。
 
 ## 完了記録
 

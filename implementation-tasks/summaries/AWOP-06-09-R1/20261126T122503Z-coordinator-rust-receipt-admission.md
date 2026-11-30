@@ -23,7 +23,7 @@
 
 ## Findings
 
-Viewer 受領は固定ロール要件により変更不要と判断した。[先行の Claim 比較](../20261126T114745Z-cp-parity-claim-local-slot-2-attempt-01.md) は別の入口の照合が残っていたため差戻した。
+Viewer 受領は固定ロール要件により変更不要と判断した。[先行の Claim 比較](../2026-11/26/20261126T114745Z-cp-parity-claim-local-slot-2-attempt-01.md) は別の入口の照合が残っていたため差戻した。
 
 ## Follow-up
 

@@ -27,6 +27,6 @@
 
 ## 受入と続行
 
-実行前の限定確認手順とHelper更新は[専用記録](../20261025T045000Z-execution-assessment-confirmation.md)の範囲で適用済み。元のJev評価と履歴は保持し、成果物の受入へ流用していない。静的レビューの受入と、実装・機能の受入は区別する。
+実行前の限定確認手順とHelper更新は[専用記録](../2026-10/25/20261025T045000Z-execution-assessment-confirmation.md)の範囲で適用済み。元のJev評価と履歴は保持し、成果物の受入へ流用していない。静的レビューの受入と、実装・機能の受入は区別する。
 
 残るRunner fixture群、Control Planeのconstructor模倣と判断、Protocolの公開互換性、最終Repository検証とCI負荷比較は続行する。Commit、Push、PR、公開、Deployは行っていない。

@@ -4,7 +4,7 @@
 - Worker: coordinator
 - Execution Repository: control-plane、runner、web、protocol
 
-DB 容量不足時に無関係な Docker ボリュームを削除しない修正を受け入れた。Worker の確認後、Coordinator が現行入力と隔離コピーの一致を確認し、偽 Docker による正常起動と容量不足の2件を実行した。失敗・スキップは0件で、共通の TAP 判定も通過した。[検証報告](../20261118T050333Z-ci-postgres-volume-safety-20261117-slot-1-attempt-01.md)
+DB 容量不足時に無関係な Docker ボリュームを削除しない修正を受け入れた。Worker の確認後、Coordinator が現行入力と隔離コピーの一致を確認し、偽 Docker による正常起動と容量不足の2件を実行した。失敗・スキップは0件で、共通の TAP 判定も通過した。[検証報告](../2026-11/18/20261118T050333Z-ci-postgres-volume-safety-20261117-slot-1-attempt-01.md)
 
 C0 の旧来の広いコンパイルと現行の Demo 専用コンパイルを、同じ Node.js 24.22.3、同じ入力と alias 書換え、毎回空の出力先で旧・新・新・旧の順に測定した。コンパイルと書換えの合計は旧20.928秒・23.942秒、現行7.855秒・8.751秒。出力は542件から60件になり、Demo CLI の出力は全試行で一致した。共通の maintenance ビルド、DB 実行時間、Hosted CI は計測に含めていない。
 

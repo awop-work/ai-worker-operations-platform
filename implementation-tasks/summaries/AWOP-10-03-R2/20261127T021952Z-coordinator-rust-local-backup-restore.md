@@ -16,7 +16,7 @@
 
 - SQL 79 件を適用した隔離 PostgreSQL 16 と新しい専用ボリュームで取得・復元を確認した。添付が欠落すると取得が失敗し、改変済みアーカイブと異なるスキーマ版は復元の副作用より前に拒否された。
 - CLI から PostgreSQL 16 の `pg_dump` と `pg_restore` を実行した。復元先は世代 4、旧 Browser Session は `REVOKED`、添付本体は保存対象の 1 件。削除済み添付の本体は復元先に作られなかった。PostgreSQL 19 のツールは処理前に拒否された。
-- 同じ用途の Rust テストを別の隔離先で実行し、失敗 0 件。配布対象の固定 Cargo ビルドは [C1〜C10 の検証記録](../20261127T021952Z-coordinator-control-plane-local-followthrough.md) を参照。
+- 同じ用途の Rust テストを別の隔離先で実行し、失敗 0 件。配布対象の固定 Cargo ビルドは [C1〜C10 の検証記録](../2026-11/27/20261127T021952Z-coordinator-control-plane-local-followthrough.md) を参照。
 
 ## ローカルで使う設定
 

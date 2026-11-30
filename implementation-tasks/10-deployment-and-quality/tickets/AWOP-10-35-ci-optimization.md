@@ -79,8 +79,8 @@ Unit／Integration／E2E／手動・外部の必要性を変更境界から決�
 
 以下は静的調査で見つかった既存の不具合候補であり、C5／C6の挙動維持を理由に修正済みとは扱わない。再現と要件確認を伴う別の修正として追跡する。
 
-- [Runner調査](../../summaries/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)：Installed CLIのdefault Finalizer配線が構成済みinstanceを参照しない経路と、UNKNOWN操作を成功確認してもJournalがUNKNOWNのまま残り次段を認可できない経路。実経路の再現は未実施。
-- [Control Plane調査](../../summaries/20261022T152249Z-state-refactor-design-20261022-slot-1-attempt-01.md)：local／既存Plan再送で依存Task一覧の変更を早期REPLAYが見落とす候補。既存DB Testにも停止証明・Artifact形式が現行仕様と合わない候補があり、単純なTest再登録で安全網が成立するとは判断しない。
+- [Runner調査](../../summaries/2026-10/22/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)：Installed CLIのdefault Finalizer配線が構成済みinstanceを参照しない経路と、UNKNOWN操作を成功確認してもJournalがUNKNOWNのまま残り次段を認可できない経路。実経路の再現は未実施。
+- [Control Plane調査](../../summaries/2026-10/22/20261022T152249Z-state-refactor-design-20261022-slot-1-attempt-01.md)：local／既存Plan再送で依存Task一覧の変更を早期REPLAYが見落とす候補。既存DB Testにも停止証明・Artifact形式が現行仕様と合わない候補があり、単純なTest再登録で安全網が成立するとは判断しない。
 
 これらの候補を純粋なRefactorへ混ぜて挙動を変えず、既存の不具合を新しい要件として固定もしない。親の最終受入では未解決事項と必要な後続作業を明示する。
 
@@ -139,7 +139,7 @@ C3 owns only direct invocation of the installed compiler in the existing second 
 
 ローカルの採用Refactorと必要検証は完了した。最終Source `3811b827fccd90fd9c4b0722c077cd5ee7963a4f59cc1b8c27de4c4cdde066e1`、Critical104件、影響する定期59件、専用1件は必須skip0で成功。通常check、Web、Runner、Protocolと入力対応の詳細は横断成果表に記録した。親の正式DONEは、残るJev受入と未実行の外部工程を含むため保留する。
 
-Webの既存挙動候補は[画面境界調査](../../summaries/20261023T054110Z-web-ui-refactor-boundaries-20261023-slot-1-attempt-01.md)に記録した。RETURNの一律4項目必須、同一keyでのloader入替と失敗後表示、操作途中のlifetimeは別の要件確認・再現を要し、今回の純粋な整理で修正済みとはしない。
+Webの既存挙動候補は[画面境界調査](../../summaries/2026-10/23/20261023T054110Z-web-ui-refactor-boundaries-20261023-slot-1-attempt-01.md)に記録した。RETURNの一律4項目必須、同一keyでのloader入替と失敗後表示、操作途中のlifetimeは別の要件確認・再現を要し、今回の純粋な整理で修正済みとはしない。
 
 最終の正式受入済みはC1／C2／AWOP-10-36／C4／C5／C6／C7／C18／C19。その他の子と親の正式受入は保留し、低確信度の結果を受入済みへ変更していない。Rootが確認した実装・実行成功とJevの結果を区別し、詳細は成果表に保存した。
 

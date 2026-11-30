@@ -6,6 +6,6 @@
 
 Node.js 24.22.1／CIと同じnpm 11.9.0の局所比較で、packによる追加Compilerは1回から0回へ減少。wallは3.38→0.42秒、userは4.31→0.43秒、systemは0.41→0.11秒だった。74生成物のbytes、76配布メンバーとintegrityが一致し、全12公開入口のJS・宣言と抽出owner依存を含む。設定とnpm既定動作から数えるJob内Compilerは3回から1回になる。
 
-`git diff --check` と[独立レビュー](../20261023T042327Z-protocol-ci-final-review-20261023-slot-1-attempt-01.md)は成功し、修正要求はなかった。Jevの条件別結果はSATISFIED（0.95／0.94／0.85）。Coordinatorは元要求との対応、[Workerの実行報告](./20261023T041900Z-slot-1-attempt-02.md)、[実際の比較記録](./20261023T041422Z-coordinator-final-lifecycle.md)を別途確認し、共通CLIでACCEPTEDとした。自動保存エラーはない。
+`git diff --check` と[独立レビュー](../2026-10/23/20261023T042327Z-protocol-ci-final-review-20261023-slot-1-attempt-01.md)は成功し、修正要求はなかった。Jevの条件別結果はSATISFIED（0.95／0.94／0.85）。Coordinatorは元要求との対応、[Workerの実行報告](./20261023T041900Z-slot-1-attempt-02.md)、[実際の比較記録](./20261023T041422Z-coordinator-final-lifecycle.md)を別途確認し、共通CLIでACCEPTEDとした。自動保存エラーはない。
 
 既存Node更新、契約抽出と別CI Worktreeを保持した。Hosted CI全体の時間・CPU負荷、実Git Consumerの再Install、親計画の最終統合は未実行。Commit、Push、PR作成は行っていない。
