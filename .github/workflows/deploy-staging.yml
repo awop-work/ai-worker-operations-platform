@@ -3,22 +3,18 @@ name: Deploy Staging
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: "Component to deploy: web, control-plane, or g1-a for the pinned Staging compatibility release; empty deploys both"
-        required: false
-        type: string
       source_repository:
-        description: Repository that triggered this deploy; empty for a manual deploy
-        required: false
+        description: Repository sending the merge notification
+        required: true
         type: string
       source_sha:
-        description: Exact merged commit SHA for the triggering repository
+        description: Full SHA of the merged commit
+        required: true
+        type: string
+      target:
+        description: Optional target hint from the notifying workflow
         required: false
         type: string
-      retain_for_promotion:
-        description: Save the deployed Rust Control Plane release for manual promotion to Production
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -65,70 +61,13 @@ jobs:
         id: plan
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
           DEPLOY_TARGET: ${{ inputs.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
-          import { readFileSync } from "node:fs";
-
-          if (process.env.EVENT_NAME === "pull_request") {
-            console.log("targets=[]");
-            process.exit(0);
-          }
-
-          const release = JSON.parse(
-            readFileSync("deployment/staging/release.json", "utf8"),
-          );
-          const requestedTarget = process.env.DEPLOY_TARGET?.trim() ?? "";
-          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
-          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
-
-          if ((sourceRepository === "") !== (sourceSha === "")) {
-            throw new Error("source_repository and source_sha must be supplied together.");
-          }
-          if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
-            throw new Error("source_sha must be a full Git commit SHA.");
-          }
-
-          const repositoryTargets = {
-            [release.web.repository]: "web",
-            [release.controlPlane.repository]: "control-plane",
-          };
-
-          let targets;
-          if (sourceRepository !== "") {
-            const inferredTarget = repositoryTargets[sourceRepository];
-            if (inferredTarget === undefined) {
-              throw new Error("Unsupported staging source repository.");
-            }
-            if (
-              requestedTarget !== "" &&
-              requestedTarget !== inferredTarget
-            ) {
-              throw new Error("target does not match source_repository.");
-            }
-            targets = [inferredTarget];
-          } else if (requestedTarget === "g1-a") {
-            targets = ["control-plane"];
-          } else if (requestedTarget === "" || requestedTarget === "both") {
-            targets = ["web", "control-plane"];
-          } else if (
-            requestedTarget === "web" ||
-            requestedTarget === "control-plane"
-          ) {
-            targets = [requestedTarget];
-          } else {
-            throw new Error("target must be web, control-plane, g1-a, both, or empty.");
-          }
-
-          console.log(`targets=${JSON.stringify(targets)}`);
-          NODE
+        run: node scripts/deployment/resolve-notified-target.ts deployment/staging/release.json >> "$GITHUB_OUTPUT"
 
   build:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.repository == 'awop-work/ai-worker-operations-platform' }}
     needs: plan
     runs-on: self-hosted
     environment: staging
@@ -153,10 +92,8 @@ jobs:
         id: release
         shell: bash
         env:
-          REQUESTED_TARGET: ${{ inputs.target }}
           DEPLOY_TARGET: ${{ matrix.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
@@ -167,7 +104,6 @@ jobs:
           );
           const target = process.env.DEPLOY_TARGET;
           const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
-          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
           const entries = {
             web: release.web,
             "control-plane": release.controlPlane,
@@ -177,19 +113,14 @@ jobs:
           if (entry === undefined) {
             throw new Error("Unsupported deploy target.");
           }
-          if (sourceRepository !== "" && sourceRepository !== entry.repository) {
+          if (sourceRepository !== entry.repository) {
             throw new Error("source_repository does not match the matrix target.");
           }
 
-          const bootstrap = process.env.REQUESTED_TARGET?.trim() === "g1-a";
-          if (bootstrap && (target !== "control-plane" || sourceRepository !== "" || sourceSha !== "")) {
-            throw new Error("G1-A requires the fixed compatibility release.");
-          }
-          const ref = bootstrap ? "c19e46df24b8c4e3fd3fe1fe3c016cc68a52ed99" : (sourceSha || entry.branch);
-          const runtime = target === "control-plane" && !bootstrap ? "rust" : "node";
+          const runtime = target === "control-plane" ? "rust" : "node";
           console.log(`runtime=${runtime}`);
           console.log(`repository=${entry.repository}`);
-          console.log(`ref=${ref}`);
+          console.log(`ref=${entry.branch}`);
           console.log(`branch=${entry.branch}`);
           console.log(`migration_compatibility=${release.controlPlane.migrationCompatibility}`);
           console.log(`public_base_url=${release.publicBaseUrl}`);
@@ -202,14 +133,21 @@ jobs:
           ref: ${{ steps.release.outputs.ref }}
           token: ${{ secrets.AWOP_SOURCE_READ_TOKEN }}
           persist-credentials: false
+          fetch-depth: 0
           path: sources/application
 
-      - name: Record resolved source SHA
+      - name: Verify requested source is on develop and record SHA
         id: resolved
         shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
-          printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C sources/application cat-file -t "$SOURCE_SHA")" = commit
+          git -C sources/application merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          git -C sources/application checkout --detach "$SOURCE_SHA"
+          printf 'application_sha=%s\n' "$SOURCE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Fetch Protocol mirror and remove credential
         if: ${{ steps.release.outputs.runtime == 'node' }}
@@ -513,24 +451,11 @@ jobs:
 
       - name: Deploy Staging release
         env:
-          AWOP_STAGING_G1_BOOTSTRAP: ${{ matrix.target == 'control-plane' && steps.release.outputs.runtime == 'node' }}
           DEPLOY_TARGET: ${{ matrix.target }}
           AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
           AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-known-hosts
         run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
-
-      - name: Retain accepted Rust Control Plane artifact for promotion
-        if: ${{ steps.release.outputs.runtime == 'rust' && inputs.retain_for_promotion }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: awop-rust-control-plane-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/awop-release-build-control-plane/application.tar.gz
-            ${{ runner.temp }}/awop-release-build-control-plane/service.unit
-            ${{ runner.temp }}/awop-release-build-control-plane/release-manifest.json
-            ${{ runner.temp }}/awop-release-build-control-plane/accepted-release.json
-          if-no-files-found: error
 
       - name: Clean build runtime
         if: always()

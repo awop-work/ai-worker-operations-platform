@@ -43,19 +43,11 @@
 
 `deployment/staging/README.md`をDeploy手順の正本とする。対象Release／Commit、component、承認済みStaging環境、Workflow実行者、Evidence保存先を照合する。CandidateのWeb／Control Plane CommitをStagingのSourceとして固定し、Runbookの入口以外でCommitを選び直さない。GitHub上の操作は対象Repositoryと操作権限が別途承認された担当者が行う。
 
-手動Deployでは中央Repositoryから静的確認とfixture確認の後、両componentをDeployする場合は`deploy:staging`、片方だけの場合は対象別Commandを使う。両componentは独立したDeployとして並列処理される。Deploy操作の承認と実行環境は別途必要である。
+Web または Control Plane の PR を `develop` にマージすると、そのリポジトリのマージコミットを Staging に配布する。事前のローカル検証には次のコマンドを使う。
 
 ```sh
 npm run check:deployment
 npm run test:deployment
-npm run deploy:staging
-```
-
-片方だけをDeployする場合は、次のいずれか一つを選ぶ。
-
-```sh
-npm run deploy:staging:web
-npm run deploy:staging:control-plane
 ```
 
 本番相当の公開操作は、Stagingの結果だけで成功と判定しない。要件のReadiness Gateと承認を満たし、正式な本番手順と対象が別途確定している場合だけ、その手順へ進む。

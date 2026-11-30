@@ -19,13 +19,7 @@
     "check:deployment": "bash deployment/staging/validate-release.sh && bash deployment/production/validate-release.sh",
     "test:deployment": "tsc -p tsconfig.deployment-tests.json && node --test dist/deployment-tests/scripts/deployment/*.test.js",
     "test:deployment:migrations": "scripts/awop-ops verify-migrations",
-    "test:deployment:compatibility": "scripts/awop-ops verify-application",
-    "deploy:production": "bash deployment/production/dispatch.sh",
-    "deploy:production:web": "bash deployment/production/dispatch.sh web",
-    "deploy:production:control-plane": "bash deployment/production/dispatch.sh control-plane",
-    "deploy:staging": "bash deployment/staging/dispatch.sh",
-    "deploy:staging:web": "bash deployment/staging/dispatch.sh web",
-    "deploy:staging:control-plane": "bash deployment/staging/dispatch.sh control-plane"
+    "test:deployment:compatibility": "scripts/awop-ops verify-application"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

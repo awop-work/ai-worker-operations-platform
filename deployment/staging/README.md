@@ -14,18 +14,13 @@ Stagingは次の2 branchだけをSource of Truthとする。
 - `awop-web:develop` merge → WebだけDeploy
 - `awop-control-plane:develop` merge → Control PlaneだけDeploy
 
-Trigger元Repositoryはmergeされたexact SHAを使い、そのfull SHAをRelease manifestへ固定する。
+Trigger元Repositoryはmergeされたexact SHAを使い、そのfull SHAをRelease manifestへ固定する。 `source_repository` と `source_sha` は必須。既存の通知から送られる `target` は通知元との一致確認に使う。GitHub画面から同じ通知内容を送った場合も同じ処理になる。
 
-## 手動Deploy
-
-GitHub CLIを認証済みにして中央Repositoryから実行する。
-
-対象を省略した場合はWebとControl Planeをcomponent単位で並列Deployする。
+## 配布前の検証
 
 ```sh
 npm run check:deployment
 npm run test:deployment
-npm run deploy:staging
 ```
 
 `npm run test:deployment`はローカルのCommand／Host fixtureで遠隔Deploy Scriptを検証する。空のHostと直前ReleaseからのWeb Deploy、設定不備やMigration status不整合でBuildと公開切替を止める経路、Control Planeのforward Migrationと適用後のstatus再確認を含む。Migration経路はfixtureのDB応答を使い、Stagingには接続しない。実HostのRelease Readiness検証は別途必要である。
@@ -44,22 +39,6 @@ npm run test:deployment:migrations -- \
 ```
 
 このMigration検証はMigrationのClean／Upgrade適用を確認する。Application互換性、Staging Deploy、GitHub Actionsの証拠にはならない。
-
-片方だけDeployする場合は対象を指定する。
-
-```sh
-npm run deploy:staging:web
-npm run deploy:staging:control-plane
-```
-
-または、
-
-```sh
-npm run deploy:staging -- web
-npm run deploy:staging -- control-plane
-```
-
-対象指定なしの手動Deployでも、WebとControl Planeを同一Releaseとしてまとめて切り替えることはせず、それぞれ独立したartifact、symlink切替、service restart、Health Checkとして並列処理する。同じtargetのDeploy同士はtarget単位のconcurrency groupで直列化し、WebとControl Planeだけを相互に並列実行する。
 
 ## 自動Deploy
 
@@ -131,15 +110,15 @@ Release manifestには対象component、Repository、branch、full commit SHA、
 
 ### Rust Control Plane
 
-Rust Runner の先行導入（G1-A）では、先に Lease 照会と受付停止を実装した TypeScript Control Plane を配布し、稼働コミットを確認する。Runner を PAUSED で照合し、限定 Task と旧 Runner への切戻しを検証する。Rust Control Plane の切替（G1-B）はこの受入後、C10 と O2 の成果物を用いて行う。[各段階の開始条件と受入項目](../../docs/migrations/rust/compatibility-matrix.md)
+G1-AとG1-Bの開始条件・受入項目は[移行表](../../docs/migrations/rust/compatibility-matrix.md)を参照する。
 
-G1-A の先行配布は `npm run deploy:staging -- g1-a` で実行する。GitHub Actions の対象は Control Plane のみで、コミット `c19e46df24b8c4e3fd3fe1fe3c016cc68a52ed99` の TypeScript 版を使用する。配布後のヘルスチェックを確認してから Runner の検証に進む。すでに Rust 版が稼働中なら、この先行配布は停止する。`LoadCredential` を使う Staging では、サービスが systemd の資格情報ディレクトリを使い、配布時の DB 検査はホストの資格情報を使う。
+`LoadCredential` を使う Staging では、サービスが systemd の資格情報ディレクトリを使い、配布時の DB 検査はホストの資格情報を使う。
 
-初回の Rust 切替では、G1-B の受付停止・排出を済ませてから対象の PR を `develop` にマージする。そのマージコミットを Linux amd64 向けに固定 Cargo 依存でビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時は systemd が `bin/awop-control-plane` を起動する。手動起動でも `target=control-plane` は同じ Rust ビルドを使う。
+初回の Rust 切替では、G1-B の受付停止・排出を済ませてから対象の PR を `develop` にマージする。そのマージコミットを Linux amd64 向けに固定 Cargo 依存でビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時は systemd が `bin/awop-control-plane` を起動する。
 
 Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
 
-配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。本番に同じ成果物を昇格させる場合は、Stagingの手動配布で `retain_for_promotion` を選ぶ。Rust版の配布に成功すると、アーカイブ、unit、manifest、成功記録をGitHub Actionsに保存する。通常の配布ではこの入力は無効。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
+配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
 
 配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
 

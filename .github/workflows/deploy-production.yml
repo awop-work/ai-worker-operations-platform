@@ -3,26 +3,21 @@ name: Deploy Production
 on:
   workflow_dispatch:
     inputs:
-      staging_rust_run:
-        description: "Optional manual promotion of a successful Staging run (target=control-plane)"
-        required: false
-        type: string
-      target:
-        description: "Component to deploy manually: web or control-plane; empty deploys both"
-        required: false
-        type: string
       source_repository:
-        description: Repository that triggered this deploy; empty for a manual deploy
-        required: false
+        description: Repository sending the merge notification
+        required: true
         type: string
       source_sha:
-        description: Exact merged commit SHA for the triggering repository
+        description: Full SHA of the merged commit
+        required: true
+        type: string
+      target:
+        description: Optional target hint from the notifying workflow
         required: false
         type: string
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   validate:
@@ -66,71 +61,10 @@ jobs:
         id: plan
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          STAGING_RUST_RUN: ${{ inputs.staging_rust_run }}
           DEPLOY_TARGET: ${{ inputs.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
-          import { readFileSync } from "node:fs";
-
-          if (process.env.EVENT_NAME === "pull_request") {
-            console.log("targets=[]");
-            process.exit(0);
-          }
-
-          const release = JSON.parse(
-            readFileSync("deployment/production/release.json", "utf8"),
-          );
-          const requestedTarget = process.env.DEPLOY_TARGET?.trim() ?? "";
-          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
-          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
-
-          const rustRun = process.env.STAGING_RUST_RUN ?? "";
-          if (rustRun !== "" && (!/^[1-9][0-9]*$/u.test(rustRun) || requestedTarget !== "control-plane")) {
-            throw new Error("Rust Production deployment requires a valid Staging run ID and target=control-plane.");
-          }
-
-          if ((sourceRepository === "") !== (sourceSha === "")) {
-            throw new Error("source_repository and source_sha must be supplied together.");
-          }
-          if (sourceSha !== "" && !/^[0-9a-f]{40}$/u.test(sourceSha)) {
-            throw new Error("source_sha must be a full Git commit SHA.");
-          }
-
-          const repositoryTargets = {
-            [release.web.repository]: "web",
-            [release.controlPlane.repository]: "control-plane",
-          };
-
-          let targets;
-          if (sourceRepository !== "") {
-            const inferredTarget = repositoryTargets[sourceRepository];
-            if (inferredTarget === undefined) {
-              throw new Error("Unsupported production source repository.");
-            }
-            if (
-              requestedTarget !== "" &&
-              requestedTarget !== inferredTarget
-            ) {
-              throw new Error("target does not match source_repository.");
-            }
-            targets = [inferredTarget];
-          } else if (requestedTarget === "" || requestedTarget === "both") {
-            targets = ["web", "control-plane"];
-          } else if (
-            requestedTarget === "web" ||
-            requestedTarget === "control-plane"
-          ) {
-            targets = [requestedTarget];
-          } else {
-            throw new Error("target must be web, control-plane, both, or empty.");
-          }
-
-          console.log(`targets=${JSON.stringify(targets)}`);
-          NODE
+        run: node scripts/deployment/resolve-notified-target.ts deployment/production/release.json >> "$GITHUB_OUTPUT"
 
   build:
     if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'awop-work/ai-worker-operations-platform' && vars.AWOP_PRODUCTION_DEPLOY_ENABLED == 'true' }}
@@ -160,7 +94,6 @@ jobs:
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
@@ -171,7 +104,6 @@ jobs:
           );
           const target = process.env.DEPLOY_TARGET;
           const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
-          const sourceSha = process.env.SOURCE_SHA?.trim() ?? "";
           const entries = {
             web: release.web,
             "control-plane": release.controlPlane,
@@ -181,7 +113,7 @@ jobs:
           if (entry === undefined) {
             throw new Error("Unsupported deploy target.");
           }
-          if (sourceRepository !== "" && sourceRepository !== entry.repository) {
+          if (sourceRepository !== entry.repository) {
             throw new Error("source_repository does not match the matrix target.");
           }
 
@@ -202,71 +134,18 @@ jobs:
           fetch-depth: 0
           path: sources/application
 
-      - name: Verify Staging workflow provenance
-        id: staging_rust
-        if: ${{ inputs.staging_rust_run != '' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STAGING_RUST_RUN: ${{ inputs.staging_rust_run }}
-        run: |
-          set -euo pipefail
-          [[ "$STAGING_RUST_RUN" =~ ^[1-9][0-9]*$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGING_RUST_RUN" |
-            node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const run = JSON.parse(readFileSync(0, "utf8"));
-            if (String(run.id) !== process.env.STAGING_RUST_RUN ||
-                run.path?.split("@")[0] !== ".github/workflows/deploy-staging.yml" ||
-                run.event !== "workflow_dispatch" || run.head_branch !== "main" ||
-                run.status !== "completed" || run.conclusion !== "success" ||
-                !/^[1-9][0-9]*$/u.test(String(run.run_attempt))) {
-              throw new Error("The specified run is not a successful Staging deployment from main.");
-            }
-            console.log(`run_id=${run.id}`);
-            console.log(`attempt=${run.run_attempt}`);
-            ' >> "$GITHUB_OUTPUT"
-
-      - name: Download accepted Rust Control Plane artifact
-        if: ${{ inputs.staging_rust_run != '' }}
-        uses: actions/download-artifact@v4
-        with:
-          name: awop-rust-control-plane-${{ steps.staging_rust.outputs.attempt }}
-          path: ${{ runner.temp }}/awop-staged-control-plane-${{ github.run_id }}-${{ github.run_attempt }}
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.staging_rust.outputs.run_id }}
-
       - name: Verify requested source is on main and record SHA
         id: resolved
         shell: bash
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
-          STAGING_RUST_RUN: ${{ steps.staging_rust.outputs.run_id }}
-          STAGING_RUST_ATTEMPT: ${{ steps.staging_rust.outputs.attempt }}
         run: |
           set -euo pipefail
-          main_sha="$(git -C sources/application rev-parse HEAD)"
-          commit="${SOURCE_SHA:-$main_sha}"
-          if [[ -n "$STAGING_RUST_RUN" ]]; then
-            staged="$RUNNER_TEMP/awop-staged-control-plane-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            staged_commit="$(node -e '
-              const manifest = require(process.argv[1]);
-              if (manifest.workflowRunId !== process.env.STAGING_RUST_RUN ||
-                  manifest.workflowRunAttempt !== process.env.STAGING_RUST_ATTEMPT ||
-                  manifest.application?.repository !== "awop-work/awop-control-plane" ||
-                  !/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) process.exit(1);
-              console.log(manifest.application.commit);
-              ' "$staged/release-manifest.json")"
-            commit="${SOURCE_SHA:-$staged_commit}"
-            staged_tree="$(git -C sources/application rev-parse --verify "$staged_commit^{tree}")"
-            target_tree="$(git -C sources/application rev-parse --verify "$commit^{tree}")"
-            [[ "$staged_tree" == "$target_tree" ]] || { echo "Staging and Production source trees differ." >&2; exit 1; }
-          fi
-          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git -C sources/application cat-file -t "$commit")" = commit
-          git -C sources/application merge-base --is-ancestor "$commit" "$main_sha"
-          git -C sources/application checkout --detach "$commit"
-          printf 'application_sha=%s\n' "$(git -C sources/application rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C sources/application cat-file -t "$SOURCE_SHA")" = commit
+          git -C sources/application merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          git -C sources/application checkout --detach "$SOURCE_SHA"
+          printf 'application_sha=%s\n' "$SOURCE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Ensure Linux amd64 build runtime
         shell: bash
@@ -545,28 +424,13 @@ jobs:
           )
 
       - name: Build Rust Control Plane release on Linux amd64
-        if: ${{ matrix.target == 'control-plane' && inputs.staging_rust_run == '' }}
+        if: ${{ matrix.target == 'control-plane' }}
         uses: ./.github/actions/build-rust-control-plane
         with:
           environment: production
           commit: ${{ steps.resolved.outputs.application_sha }}
         env:
           AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
-
-      - name: Package accepted Rust release for Production
-        if: ${{ inputs.staging_rust_run != '' }}
-        shell: bash
-        env:
-          APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
-        run: |
-          set -euo pipefail
-          staged="$RUNNER_TEMP/awop-staged-control-plane-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          release="$RUNNER_TEMP/awop-release-build-control-plane"
-          rm -rf "$release"
-          runtime="$RUNNER_TEMP/awop-runtime-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane"
-          scripts/awop-ops control-plane-rust-release production \
-            "$staged/application.tar.gz" "$release" "$runtime/.awop-runtime/bin/node" \
-            "$GITHUB_WORKSPACE/sources/application" "$APPLICATION_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$staged"
 
       - name: Prepare Production SSH credential
         env:
@@ -607,6 +471,5 @@ jobs:
           rm -rf \
             "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}" \
             "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
-            "$RUNNER_TEMP/awop-staged-control-plane-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             "$GITHUB_WORKSPACE/sources/application"
 
