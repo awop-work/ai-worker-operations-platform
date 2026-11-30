@@ -69,8 +69,16 @@ test("Staging resolves G1-A to one pinned Node build and keeps merge deployments
   assert.match(normal.stdout, /^runtime=rust$/mu);
   assert.match(normal.stdout, /^ref=a{40}$/mu);
   assert.match(select("web", "web").stdout, /^runtime=node$/mu);
+});
+
+test("Staging uploads a Rust promotion artifact only when requested", () => {
+  const input = staging.match(/^      retain_for_promotion:\n((?:        [^\n]+\n)+)/mu)?.[1];
+  assert.ok(input);
+  assert.match(input, /^        type: boolean$/mu);
+  assert.match(input, /^        default: false$/mu);
   const promotion = staging.split("      - name: Retain accepted Rust Control Plane artifact for promotion\n")[1]?.split("      - name:")[0];
-  assert.ok(promotion?.includes("if: ${{ steps.release.outputs.runtime == 'rust' }}"));
+  assert.ok(promotion?.includes("if: ${{ steps.release.outputs.runtime == 'rust' && inputs.retain_for_promotion }}"));
+  assert.ok(promotion.includes("uses: actions/upload-artifact@"));
 });
 
 for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {

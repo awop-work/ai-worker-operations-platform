@@ -139,7 +139,7 @@ G1-A の先行配布は `npm run deploy:staging -- g1-a` で実行する。GitHu
 
 Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
 
-配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。成功したrunは同じアーカイブ、unit、manifest、成功記録をProduction昇格用に保存する。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
+配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。本番に同じ成果物を昇格させる場合は、Stagingの手動配布で `retain_for_promotion` を選ぶ。Rust版の配布に成功すると、アーカイブ、unit、manifest、成功記録をGitHub Actionsに保存する。通常の配布ではこの入力は無効。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
 
 配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
 

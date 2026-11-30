@@ -15,6 +15,10 @@ on:
         description: Exact merged commit SHA for the triggering repository
         required: false
         type: string
+      retain_for_promotion:
+        description: Save the deployed Rust Control Plane release for manual promotion to Production
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -517,7 +521,7 @@ jobs:
         run: bash deployment/staging/deploy.sh "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET"
 
       - name: Retain accepted Rust Control Plane artifact for promotion
-        if: ${{ steps.release.outputs.runtime == 'rust' }}
+        if: ${{ steps.release.outputs.runtime == 'rust' && inputs.retain_for_promotion }}
         uses: actions/upload-artifact@v4
         with:
           name: awop-rust-control-plane-${{ github.run_attempt }}
