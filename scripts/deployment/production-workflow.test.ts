@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -17,7 +17,6 @@ test("production workflow is prepared but disabled until the explicit cutover ga
   assert.match(production, /APP_BASE_URL=https:\/\/awop\.app/u);
   assert.match(production, /AWOP_PRODUCTION_HOST/u);
   assert.match(production, /fetch-depth: 0/u);
-  assert.match(production, /merge-base --is-ancestor "\$commit" "\$main_sha"/u);
 });
 
 test("current staging deploy remains active while production is prepared", () => {
@@ -33,7 +32,7 @@ test("component and merge SHA select the Rust build without a runtime input", ()
     const step = workflow.split("      - name: Build Rust Control Plane release on Linux amd64\n")[1]?.split("      - name:")[0];
     assert.ok(step);
     const condition = environment === "production"
-      ? "matrix.target == 'control-plane' && inputs.staging_rust_run == ''"
+      ? "matrix.target == 'control-plane'"
       : "steps.release.outputs.runtime == 'rust'";
     assert.ok(step.includes("if: ${{ " + condition + " }}"));
     assert.ok(step.includes("uses: ./.github/actions/build-rust-control-plane"));
@@ -45,41 +44,40 @@ test("component and merge SHA select the Rust build without a runtime input", ()
   }
 });
 
-test("Staging resolves G1-A to one pinned Node build and keeps merge deployments on Rust", () => {
-  function runStep(step: string, env: NodeJS.ProcessEnv) {
-    const body = staging.split(`      - name: ${step}\n`)[1]?.split("      - name:")[0];
-    const code = body?.match(/<<'NODE'[^\n]*\n([\s\S]*?)\n          NODE/u)?.[1];
-    assert.ok(code, step);
-    return spawnSync(process.execPath, ["--input-type=module", "-"], { input: code, env, encoding: "utf8" });
-  }
-  const bootstrap = runStep("Resolve deploy targets", { DEPLOY_TARGET: "g1-a" });
-  assert.equal(bootstrap.status, 0, bootstrap.stderr);
-  assert.equal(bootstrap.stdout.trim(), 'targets=["control-plane"]');
-  const select = (requested: string, component: string, sha = "") => runStep("Resolve target source", {
-    DEPLOY_TARGET: component, REQUESTED_TARGET: requested, SOURCE_SHA: sha,
-    SOURCE_REPOSITORY: sha ? "awop-work/awop-control-plane" : "",
+for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {
+  test(`${environment} deploy resolves only merge notifications`, () => {
+    const config = `deployment/${environment}/release.json`;
+    const resolver = "scripts/deployment/resolve-notified-target.ts";
+    assert.ok(workflow.includes(`run: node ${resolver} ${config} >> "$GITHUB_OUTPUT"`));
+    for (const input of ["source_repository", "source_sha"]) {
+      assert.match(workflow.split(`      ${input}:\n`)[1]?.split("type: string")[0] ?? "", /required: true/u);
+    }
+    assert.match(workflow, /merge-base --is-ancestor "\$SOURCE_SHA" HEAD/u);
+    assert.doesNotMatch(workflow, /g1-a|retain_for_promotion|staging_rust_run|uses: actions\/(upload|download)-artifact/u);
+    const sha = "a".repeat(40);
+    function resolve(repository: string, commit: string, hint = "") {
+      return spawnSync(process.execPath, [resolver, config], {
+        encoding: "utf8", env: { SOURCE_REPOSITORY: repository, SOURCE_SHA: commit, DEPLOY_TARGET: hint },
+      });
+    }
+    for (const component of ["web", "control-plane"]) {
+      for (const hint of ["", component]) {
+        const result = resolve(`awop-work/awop-${component}`, sha, hint);
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout.trim(), `targets=["${component}"]`);
+      }
+    }
+    for (const [repository, commit, hint] of [
+      ["", "", ""], ["", sha, "web"], ["awop-work/awop-web", "", ""],
+      ["awop-work/awop-web", "abc", ""], ["unregistered/repository", sha, ""],
+      ["awop-work/awop-web", sha, "control-plane"], ["awop-work/awop-control-plane", sha, "g1-a"],
+    ]) {
+      const result = resolve(repository, commit, hint);
+      assert.equal(result.status, 1, result.stderr);
+      assert.equal(result.stdout, "");
+    }
   });
-  const pinned = select("g1-a", "control-plane");
-  assert.equal(pinned.status, 0, pinned.stderr);
-  assert.match(pinned.stdout, /^runtime=node$/mu);
-  assert.match(pinned.stdout, /^ref=c19e46df24b8c4e3fd3fe1fe3c016cc68a52ed99$/mu);
-  assert.notEqual(select("g1-a", "control-plane", "a".repeat(40)).status, 0);
-  const normal = select("control-plane", "control-plane", "a".repeat(40));
-  assert.equal(normal.status, 0, normal.stderr);
-  assert.match(normal.stdout, /^runtime=rust$/mu);
-  assert.match(normal.stdout, /^ref=a{40}$/mu);
-  assert.match(select("web", "web").stdout, /^runtime=node$/mu);
-});
-
-test("Staging uploads a Rust promotion artifact only when requested", () => {
-  const input = staging.match(/^      retain_for_promotion:\n((?:        [^\n]+\n)+)/mu)?.[1];
-  assert.ok(input);
-  assert.match(input, /^        type: boolean$/mu);
-  assert.match(input, /^        default: false$/mu);
-  const promotion = staging.split("      - name: Retain accepted Rust Control Plane artifact for promotion\n")[1]?.split("      - name:")[0];
-  assert.ok(promotion?.includes("if: ${{ steps.release.outputs.runtime == 'rust' && inputs.retain_for_promotion }}"));
-  assert.ok(promotion.includes("uses: actions/upload-artifact@"));
-});
+}
 
 for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {
   test(`Protocol credential is removed before ${environment} npm lifecycle runs`, () => {
@@ -97,10 +95,12 @@ for (const [environment, workflow] of [["staging", staging], ["production", prod
   });
 }
 
-test("manual production dispatch remains pinned to main", () => {
-  const dispatch = readFileSync(join(root, "deployment/production/dispatch.sh"), "utf8");
-  assert.match(dispatch, /ref="main"/u);
-  assert.doesNotMatch(dispatch, /AWOP_DEPLOY_REF/u);
+test("manual deployment launchers are absent from both environments", () => {
+  const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.deepEqual(Object.keys(scripts).filter(name => /^deploy:(staging|production)(:|$)/u.test(name)), []);
+  for (const environment of ["staging", "production"]) {
+    assert.equal(existsSync(join(root, "deployment", environment, "dispatch.sh")), false);
+  }
 });
 
 test("production uses the current host layout rather than a second stack", () => {

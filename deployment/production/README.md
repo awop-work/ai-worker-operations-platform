@@ -30,6 +30,8 @@ Production の配布元は次の `main` ブランチとする。
 - `awop-work/awop-web:main`
 - `awop-work/awop-control-plane:main`
 
+中央ワークフローは通知元リポジトリとマージコミットの SHA を受け取り、該当するコンポーネントを配布する。既存の通知に `target` が含まれる場合は通知元との一致を確認する。
+
 Production と Staging のホストは、それぞれの GitHub Environment の配布先設定で指定する。各ホストで同じポート、ディレクトリ構成、systemd のサービス名を使うため、両環境を並行運用するときは同じサービス実体を配布先に指定しない。
 
 Webと旧Control PlaneのReleaseにはStagingと同じ方法でNode.jsを同梱する。Runtimeの検証と旧Releaseへの復旧条件は [StagingのRelease payload](../staging/README.md#release-payload) を参照する。
@@ -53,8 +55,6 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 ## Rust Control Plane の配布
 
 `awop-control-plane` の PR を `main` にマージすると、中央の `Deploy Production` がそのマージコミットをチェックアウトし、Rust 版を Linux amd64 向けにビルドして配布する。Staging の配布履歴にかかわらず、配布記録の `builtFromCommit` にビルド元の SHA が残る。初回切替には下記の受付停止と排出が必要になる。
-
-Staging で検証済みの成果物をそのまま昇格させる場合は、Staging の手動配布で `retain_for_promotion` を選び、成果物を保存する。本番の手動配布では `target=control-plane` と、その Staging 実行の run ID を `staging_rust_run` に指定する。この手順ではアーカイブ、service unit、run、attempt、コミット、digest を照合し、昇格元を `stagingRelease` に記録する。どちらの配布でも、Production の有効化、事前検査、DB 整合性検査、ヘルスチェックが適用される。
 
 配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
 
@@ -82,7 +82,7 @@ Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hol
 6. Caddy / DNS / TLS を `awop.app` へ向ける。
 7. Repository variable `AWOP_PRODUCTION_DEPLOY_ENABLED=true` を設定する。
 8. Application Repository の切替PRを merge する。
-9. Production deploy を実行し、Smoke Testする。
+9. 本番配布の承認後、対象アプリの PR を `main` にマージし、配布の完了後に Smoke Test を行う。
 10. 最後に Basic 認証 / IP 制限を解除する。
 11. Production確認後に `stg.awop.app` の旧routeを停止する。
 
@@ -106,22 +106,6 @@ Staging と Production の両方の配置契約を検査する。
 ```sh
 npm run check:deployment
 npm run test:deployment
-```
-
-現在の Staging 手動 deploy は引き続き利用できる。
-
-```sh
-npm run deploy:staging
-npm run deploy:staging:web
-npm run deploy:staging:control-plane
-```
-
-Production の手動 dispatch は実装済みだが、有効化Gateが false の間は deploy job が実行されない。
-
-```sh
-npm run deploy:production
-npm run deploy:production:web
-npm run deploy:production:control-plane
 ```
 
 Rust 版の稼働後に旧 Control Plane へ戻す場合も、運用者は新規受付を停止し、受付停止に対応した保存済みの旧版を選ぶ。配布スクリプトは現在の Rust 版の `awop-db` で旧版の移行履歴と残件を照合する。未適用の移行、履歴の不一致、処理残件があれば旧版への切替を保留する。切戻しはアプリケーションだけを切り替え、Prisma の migration 適用は実行しない。

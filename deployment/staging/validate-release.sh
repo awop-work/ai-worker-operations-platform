@@ -48,7 +48,6 @@ for file in \
   test -f "$file"
 done
 
-bash -n "$repository_root/deployment/staging/dispatch.sh"
 bash -n "$repository_root/deployment/staging/deploy.sh"
 bash -n "$repository_root/deployment/staging/preflight.sh"
 bash -n "$repository_root/deployment/staging/remote-preflight.sh"
