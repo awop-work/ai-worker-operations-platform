@@ -12,7 +12,7 @@
 
 - `tests/unit/awop-07-03-conflict-decision-application.test.ts`
 - `tests/unit/awop-07-03-conflict-eligibility-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-07-03-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 製品Source、Schema／Migration、C0〜C2 Ticket、親Ticket、Area README、`EXECUTION_ORDER.md`、設定、Package、既存Summaryは変更しない。PR #82の`typecheck:spikes`で検出された`ConflictDecisionApplicationResult`のunion型絞り込みだけを、実行時挙動を変えずにTest内で修正する。
 

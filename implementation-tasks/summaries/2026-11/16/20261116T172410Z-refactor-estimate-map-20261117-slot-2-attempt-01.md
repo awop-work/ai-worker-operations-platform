@@ -21,7 +21,7 @@ Map適用の実DB検証は残っています。最小候補は既存E2EのDB部�
 
 ## Findings
 
-- 報告（未検証）: 観測済み証拠: implementation-tasks/summaries/AWOP-10-35/20261116T141308Z-coordinator-map-binding-decisions.md は、証拠照合1,280通りの変更前後の結果と読み取り順の一致、対象48件の成功を記録しています。同記録はMap適用の実DB経路を含む最終統合検証が別途必要とも明記しており、現在の差分全体を実DBで検証済みとは示していません。
+- 報告（未検証）: 観測済み証拠: implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261116T141308Z-coordinator-map-binding-decisions.md は、証拠照合1,280通りの変更前後の結果と読み取り順の一致、対象48件の成功を記録しています。同記録はMap適用の実DB経路を含む最終統合検証が別途必要とも明記しており、現在の差分全体を実DBで検証済みとは示していません。
 - 報告（未検証）: 観測済み証拠: tests/unit/persistence-rejection-signals.test.ts は、不正なMap入力がトランザクションを開始しないこと、入力不正とストレージ利用不能の分類、および同じメッセージの別Errorを正規の失敗と誤認しないことを検査します。これはテスト内容の確認であり、今回その成功を実行確認したものではありません。
 - 報告（未検証）: 現在の src/control-server/persistence/map-change-set-apply-repository.ts の差分には、照合条件の分割に加え、識別子検証の共通化、失敗の識別方式、RepositoryとAudit Storeの生成方式の変更があります。差分比較の記録をこれらすべての実DB動作の証明とは扱えません。
 - 報告（未検証）: 未検証の実DB範囲: tests/integration/awop-08-09-c1-map-domain-e2e.test.ts は、不正な永続proposalの拒否と状態不変、適用時のrollback、CURRENT Versionの更新、Node・Edge・Evidence・Auditの保存、Task ImpactとDONEの状態を検査する構成です。requirements/08-maps.md:100, 227 はRemote統合後の反映と、Map未同期だけではDONEを止めず既存Versionを維持するPhase 1条件を示します。現在のfixtureによる実DB成功は確認できていません。

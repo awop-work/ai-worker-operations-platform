@@ -18,7 +18,7 @@
 - `tests/unit/rewrite-import-aliases.test.ts`
 - `tsconfig.import-alias-tool.json`
 - `package.json`
-- `implementation-tasks/summaries/AWOP-10-28-C1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-28-C1/`
 
 `package-lock.json`は依存Versionを変更する必要が生じた場合だけ対象とし、依存Packageの追加・更新は行わない。
 

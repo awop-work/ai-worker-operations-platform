@@ -29,7 +29,7 @@ Project Adminが明示的に開始した初期解析について、対象Reposit
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R9/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R9/`（新規Summaryのみ）
 
 `src/local-runner/**`、Runner認証基盤の汎用仕様、R10のMap Node／Edge反映、R11の複数Repository Version進行、画面／Route、`package.json`、既存Summary、Ticket状態、`EXECUTION_ORDER.md`は変更しない。Migrationが不要な場合は追加せず、既存Migrationを変更しない。
 

@@ -11,7 +11,7 @@
 ## Write Scope
 
 - `prisma/migrations/00000000000013_awop_07_03_conflict_decision/migration.sql`
-- `implementation-tasks/summaries/AWOP-07-03-I2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-I2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Prisma Schema、製品Source、Repository、Test、既存Migration、C0〜C2／I1 Ticket、親Ticket、Area README、`EXECUTION_ORDER.md`、設定、Package、既存Summaryは変更しない。PR #82のUnit Testで検出されたforward migration外部キー認識失敗だけを、Migrationの制約内容と実行時意味を変えずに修正する。
 

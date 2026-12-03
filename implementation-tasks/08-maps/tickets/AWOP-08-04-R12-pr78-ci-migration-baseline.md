@@ -17,7 +17,7 @@ PR #78の最終Snapshotで`npm run check`を実行した際、`tests/integration
 ## Write Scope
 
 - `tests/integration/prisma-baseline.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R12/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R12/`（新規Summaryのみ）
 
 既存Migration、`prisma/schema.prisma`、Product Source、他Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。既存Migrationを編集・削除せず、Migration replayの検証だけを現行DDLの意味に合わせる。
 

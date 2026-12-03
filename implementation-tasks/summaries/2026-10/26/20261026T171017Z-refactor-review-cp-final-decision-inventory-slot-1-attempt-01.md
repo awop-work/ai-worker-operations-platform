@@ -23,7 +23,7 @@ The required inventory was not supplied at a readable path and was not found in 
 ## Findings
 
 - 報告（未検証）: Observed prerequisite gap: the contract names current-nested-decisions.inventory.json but provides neither its contents nor its absolute path. The stated 335 Control Plane nodes cannot be enumerated, grouped or reconciled with current source hashes.
-- 報告（未検証）: Historical evidence only: spec/implementation-tasks/summaries/AWOP-10-35/20261026T145800Z-nested-constructor-inventory.md explicitly describes a partial constructor survey. spec/implementation-tasks/summaries/2026-10/26/20261026T163118Z-decision-fix-cp-nested-test-fixtures-slot-1-attempt-01.md reports earlier fixes. Neither establishes current inventory closure or verifies the reported zero remaining facade mechanisms.
+- 報告（未検証）: Historical evidence only: spec/implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261026T145800Z-nested-constructor-inventory.md explicitly describes a partial constructor survey. spec/implementation-tasks/summaries/2026-10/26/20261026T163118Z-decision-fix-cp-nested-test-fixtures-slot-1-attempt-01.md reports earlier fixes. Neither establishes current inventory closure or verifies the reported zero remaining facade mechanisms.
 - 報告（未検証）: Coverage: 0 of the stated 335 candidates received complete owner/caller/requirement classification. No grouped ledger or ledger hash was produced. No code defect, KEEP determination, semantic equivalence, source acceptance or target acceptance is asserted.
 - 報告（未検証）: Execution limits: runtime behavior and existing test coverage remain unverified. The two prohibited mutable test files were not read.
 

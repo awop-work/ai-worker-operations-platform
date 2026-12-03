@@ -15,7 +15,7 @@
 - `src/control-server/persistence/conflict-decision-repository.ts`
 - `tests/unit/awop-07-03-conflict-decision.test.ts`
 - `tests/integration/awop-07-03-conflict-decision-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-07-03-C0-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-C0-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Schema／Migration、Conflict Input／Snapshotの生成、API、Queue／Claim／Reservation mutation、Generation Fence本体、Package、Ticket statusは変更しない。既存`generation-fence.ts`と保存済みSnapshot契約を再利用し、後方互換の未検証入力経路は残さない。
 

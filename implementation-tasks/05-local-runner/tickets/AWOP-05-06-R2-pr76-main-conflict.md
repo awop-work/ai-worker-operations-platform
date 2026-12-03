@@ -19,7 +19,7 @@
 - `src/local-runner/operation-journal.ts`
 - `tests/integration/awop-05-06-journal-persistence.test.ts`
 - `tests/unit/awop-05-06-operation-journal.test.ts`
-- `implementation-tasks/summaries/AWOP-05-06-R2/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-06-R2/`（新規Summaryのみ）
 
 作業対象BranchはPR #76の発生元Head Branch、統合先は`main`とする。競合解消に不要なProduct code、Ticket status、別PRの変更は触らない。
 

@@ -16,7 +16,7 @@ Conflict Decisionが参照する全入力Versionを表現するSchemaと、順�
 
 - `src/control-server/conflict/conflict-input.ts`
 - `tests/unit/awop-07-01-conflict-input.test.ts`
-- `implementation-tasks/summaries/AWOP-07-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 DBからのSnapshot読取、Conflict判定規則、Decision永続化、API、既存Map Domain、Task／Queue／Reservationの業務処理、Package設定、Ticket statusは変更しない。C0はConflict入力の型、検証、canonical hashだけを所有する。
 

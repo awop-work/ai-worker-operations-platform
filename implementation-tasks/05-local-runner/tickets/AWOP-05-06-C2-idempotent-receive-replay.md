@@ -13,7 +13,7 @@
 - `src/local-runner/operation-journal.ts`（C1のIntent／Result lifecycleを引き継ぐ冪等受信・Result再送の変更だけ）
 - `tests/unit/awop-05-06-idempotent-receive-replay.test.ts`（新規）
 - `tests/integration/awop-05-06-result-replay-persistence.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-06-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-06-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、Transport／Session、Credential Store／Keychain、Server側Command Outbox、Git実状態Reconcile、crash／disk障害注入、既存C0／C1 Test、既存Ticket／Summary、Prisma Schema／Migration、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存のOperation Journal lifecycleとidentity／persistence境界を再利用し、追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

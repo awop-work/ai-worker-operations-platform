@@ -32,7 +32,7 @@ Group ID、Integration target、Group BranchはR9〜R14と同じ`AWOP-08-04-PR78
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
 - `tests/integration/prisma-baseline.test.ts`（Migration／Schema replayの回帰だけ）
-- `implementation-tasks/summaries/AWOP-08-04-R15/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R15/`（新規Summaryのみ）
 
 R13／R14受入後の契約を除くGeneric Analyzerの増分解析、Task-bound `MapChangeSet`、Task自動作成、Task表示状態の新設、EvidenceのTask必須制約緩和、EvidenceへのSource本文／Raw Log保存、画面／Route、既存Migrationの編集、既存Ticket状態、`EXECUTION_ORDER.md`は変更しない。
 

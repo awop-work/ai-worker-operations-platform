@@ -20,7 +20,7 @@ Artifact選択callerが`scanStatus: PASSED`を自己申告してSecret検査を�
 - `src/local-runner/artifact-preview-share.ts`
 - `tests/unit/awop-09-08-artifact-preview-share.test.ts`
 - `tests/integration/awop-09-08-artifact-secret-scan-boundary.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-09-08-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Control Server、Artifact Repository、Prisma Schema／Migration、Scanner実装、Queue、隔離Store、伏字／再送UI、AWOP-09-09 Ticket、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。AWOP-09-09-C0が実Scanner／隔離を実装するまで、Scanner Port未接続はfail-closedにする。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

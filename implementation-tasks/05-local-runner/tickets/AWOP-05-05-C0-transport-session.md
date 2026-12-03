@@ -13,7 +13,7 @@
 - `src/local-runner/transport-session.ts`
 - `tests/unit/awop-05-05-transport-session.test.ts`
 - `tests/integration/awop-05-05-transport-session.test.ts`
-- `implementation-tasks/summaries/AWOP-05-05-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-05-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、`src/local-runner/credential-lifecycle.ts`、Credential Store／Keychain、`src/control-server/authorization/project-scope-runner.ts`、Schema／Migration、Heartbeat／Lease、Execution枠／Queue、AI CLI／Task起動経路、既存Shared Envelope、`package.json`、Ticket statusは変更しない。C0は既存のCredential／Project権限検証PortとVersioned Envelopeを利用し、実HTTPS／WSS wire、外部Service、実Credential、Developer ID署名、notarization、永続的な利用者環境変更は追加しない。
 

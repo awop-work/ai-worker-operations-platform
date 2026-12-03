@@ -42,7 +42,7 @@ WorkerはRootでDB検証済みの同じ補正を適用した。最終test SHAは
 
 Rootの独立した差分・AST照合では、Role／MembershipのProject・User・Role・status・joinedAt、同じTransaction内の順序、追加deleteの`where.projectId`限定、既存4ケースの全Source byte保持を確認した。許可したfixture追加を除くと元のSource SHA `f8b017de518f9e96cefa49d41433984a9676b909cf75a94a2029bfac2f6f8051`に一致した。
 
-strict emit／alias rewrite、変更ファイルESLint／diff checkと実DB16件は成功。登録Sourceへの適用後は、同一Sourceで成功した16件を再実行していない。全体入力・共有ClientのJS＋宣言hash・他者差分の保持は[横断成果表](../../summaries/AWOP-10-35/20261023T101833Z-coordinator-refactoring-matrix.md)に記録した。
+strict emit／alias rewrite、変更ファイルESLint／diff checkと実DB16件は成功。登録Sourceへの適用後は、同一Sourceで成功した16件を再実行していない。全体入力・共有ClientのJS＋宣言hash・他者差分の保持は[横断成果表](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261023T101833Z-coordinator-refactoring-matrix.md)に記録した。
 
 ## 2026-10-23の受入記録
 
@@ -50,4 +50,4 @@ Rootは上記の直接照合と実行記録から、ローカル実装・必要�
 
 ## 2026-11-18の受け入れ
 
-現行差分、受け入れ条件、検証結果と独立レビューを照合し、Coordinator が受け入れた。[Coordinatorの現行受け入れ記録](../../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+現行差分、受け入れ条件、検証結果と独立レビューを照合し、Coordinator が受け入れた。[Coordinatorの現行受け入れ記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)

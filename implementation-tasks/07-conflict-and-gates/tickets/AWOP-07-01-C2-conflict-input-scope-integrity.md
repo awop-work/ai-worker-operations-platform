@@ -18,7 +18,7 @@ Conflict入力内のNode、Task、Evidence、Repositoryが同じProject境界に
 - `src/control-server/conflict/conflict-snapshot.ts`
 - `tests/unit/awop-07-01-conflict-input.test.ts`
 - `tests/integration/awop-07-01-conflict-input-scope.test.ts`
-- `implementation-tasks/summaries/AWOP-07-01-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-01-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Prisma Schema／Migration、Conflict判定規則、Decision永続化・適用、API、既存Domainの業務処理、`package.json`、Ticket statusは変更しない。C2はC0／C1の入力・Snapshot契約を再利用し、Project内参照の関係検証と安全な拒否だけを所有する。
 

@@ -22,7 +22,7 @@ Control PlaneのUnit／Integration Testを全件照合し、機能保証に必�
 - `tsconfig.json`
 - `tsconfig.repository-maintenance.json`
 - `tsconfig.repository-remaining.json`
-- `implementation-tasks/summaries/AWOP-10-29-C0/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-29-C0/`
 
 ## 対象
 

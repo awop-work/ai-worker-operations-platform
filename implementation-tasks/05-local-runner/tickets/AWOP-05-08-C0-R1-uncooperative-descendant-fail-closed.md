@@ -19,7 +19,7 @@ PID markerなどの自己申告を返さないdouble-fork／`setsid()`相当のd
 - `src/local-runner/process-group.ts`
 - `tests/unit/awop-05-08-process-group.test.ts`
 - `tests/integration/awop-05-08-process-group.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C0-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C0-R1/`（新規Summaryのみ）
 
 既存のC1〜C3 Source／Test、`src/local-runner/main.ts`、新しいOS sandbox／privileged helper／Network Extension、Package Script、Ticket statusは変更しない。未知のProcessを推測で一括停止する実装も追加しない。
 

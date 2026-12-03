@@ -355,6 +355,6 @@ D3はBrowser Cookie、CSRF、Logout Route、表示名、および認証Server Ru
 - `docs/adr/0002-database-table-definitions.md`: User、Restore Generation、秘密情報を保存しない初期Schema境界
 - `docs/adr/0003-local-runner-safety-boundary.md`: Local RunnerへCredentialを渡さない安全境界
 - `docs/adr/0004-correlation-transport-contract.md`: Correlation、Structured Log、redactionの共有契約
-- `implementation-tasks/summaries/AWOP-01-02/`: 依存するTicket分解と共通基盤の引継ぎ
-- `implementation-tasks/summaries/AWOP-01-06/`: Structured Log、Correlation、redactionの引継ぎ
-- `implementation-tasks/summaries/AWOP-02-01/`: 親Ticket分解、保存方式境界、Traceabilityの引継ぎ
+- `implementation-tasks/summaries/tickets/01-system-boundary/AWOP-01-02/`: 依存するTicket分解と共通基盤の引継ぎ
+- `implementation-tasks/summaries/tickets/01-system-boundary/AWOP-01-06/`: Structured Log、Correlation、redactionの引継ぎ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-01/`: 親Ticket分解、保存方式境界、Traceabilityの引継ぎ

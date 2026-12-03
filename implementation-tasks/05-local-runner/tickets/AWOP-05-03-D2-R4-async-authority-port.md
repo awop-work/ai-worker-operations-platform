@@ -18,7 +18,7 @@ HTTPS／WSSを所有するC0の非同期I/Oを、同期blocking bridgeや未解�
 
 - `src/local-runner/credential-lifecycle.ts`
 - `tests/unit/awop-05-03-credential-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D2-R4/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D2-R4/`（新規Summaryのみ）
 
 ## 対象
 

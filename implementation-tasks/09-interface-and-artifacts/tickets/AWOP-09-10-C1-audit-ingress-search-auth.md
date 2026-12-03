@@ -25,7 +25,7 @@
 - `src/shared/contracts.ts`のimport specifier互換修正だけ（挙動、契約、設定構造は変更しない）
 - `src/shared/structured-logging.ts`のimport specifier互換修正だけ（挙動、契約、設定構造は変更しない）
 - `src/shared/correlation-context.ts`のimport specifier互換修正だけ（挙動、契約、設定構造は変更しない）
-- `implementation-tasks/summaries/AWOP-09-10-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-10-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/audit/audit-event-contract.ts`の契約・業務処理、C0のMigration、既存のAppend処理、Project Scope実装の挙動、`src/auth/**`、09-01-C1の認証境界、Domain業務処理、Invite lifecycle、共有`tsconfig`、`package.json`はRead Scopeとする。ただし、上記Write Scopeに明記した既存Audit／Project Scope／Shared Moduleのimport specifierだけは、Next／Turbopack互換のために変更してよい。未受入のDomain接続を先取りせず、C1のIngress／Query Portへ注入するFixtureまたはMockで検証する。
 

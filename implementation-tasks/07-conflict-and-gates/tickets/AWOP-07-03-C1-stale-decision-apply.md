@@ -14,8 +14,8 @@
 - `src/control-server/persistence/conflict-decision-application-repository.ts`（新規、必要な場合）
 - `tests/unit/awop-07-03-conflict-decision-application.test.ts`（新規）
 - `tests/integration/awop-07-03-conflict-decision-apply.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-07-03-C1/20260904T221554Z-worker-2.md`（本attemptのSummary）
-- `implementation-tasks/summaries/AWOP-07-03-C1/20260904T223702Z-worker-2.md`（attempt 2の訂正Summary）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-C1/20260904T221554Z-worker-2.md`（本attemptのSummary）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-C1/20260904T223702Z-worker-2.md`（attempt 2の訂正Summary）
 
 C0のDecision Schema／Repository／Migration、既存`conflict-input.ts`・`conflict-snapshot.ts`、Queue／Claim／Reservationの更新処理、API、Human Gate、`package.json`、既存tsconfig、Ticket statusは変更しない。C0の保存済みDecisionとAWOP-07-02の`compareConflictSnapshots`／DB-backed Snapshot境界を再利用し、適用可否と再判定要求の契約に閉じる。実際のQueue投入、Task受領、再開の状態変更は後続領域が所有する。
 

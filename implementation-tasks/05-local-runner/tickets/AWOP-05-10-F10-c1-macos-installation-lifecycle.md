@@ -21,7 +21,7 @@ C1が要求するUser scope install、LaunchAgent起動、手動更新失敗時�
 
 - `tests/fixtures/awop-05-10-c1-macos-installation/`（新規）
 - `tests/integration/awop-05-10-c1-macos-installation.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-10-F10/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F10/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のInstallation／LaunchAgent／配布Source、既存Test、製品設定、Package、Lockfile、配布物、C1 Runbook、正式Ticket、領域README、`EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、理由をpartial ReportでCoordinatorへ返す。
 

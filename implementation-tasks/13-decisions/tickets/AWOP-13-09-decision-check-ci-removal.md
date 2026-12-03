@@ -16,7 +16,7 @@ Decision Checkを通常のPR／main CIから外し、Ticket追加で全体工数
 - `tsconfig.repository-maintenance.json`の通常Compiled Test接続部分
 - `.github/workflows/decision-mapping.yml`
 - `.github/workflows/open-decisions.yml`
-- `implementation-tasks/summaries/AWOP-13-09`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-09`
 
 Product Source、Decision Checker本体、手動実行用`check:decisions`コマンド、`package.json`、既存の他CIは変更しない。Ticket状態はWorkerが変更しない。
 

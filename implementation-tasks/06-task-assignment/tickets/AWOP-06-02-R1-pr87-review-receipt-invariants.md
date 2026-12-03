@@ -39,7 +39,7 @@ PR #87のレビューで確認された、Commandなしで占有だけを確定�
 - `tests/unit/awop-06-02-C1-command-outbox-transaction.test.ts`
 - `tests/integration/awop-06-02-claim-reservation-transaction.test.ts`
 - `tests/integration/awop-06-02-C1-command-outbox-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-06-02-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-02-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Runner選択、Result認可、AWOP-06-07、Command送信／再送本体、Runner Journal、API、UI、Schema model、既存Migration、共有設定、`package.json`、tsconfig、Ticket状態、領域README、`EXECUTION_ORDER.md`は変更しない。新しいCommand種別やReservation状態を追加しない。
 

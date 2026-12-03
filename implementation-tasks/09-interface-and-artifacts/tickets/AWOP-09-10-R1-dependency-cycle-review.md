@@ -15,7 +15,7 @@ AWOP-09-10-C0、AWOP-02-07、AWOP-02-07-D3、Invite Audit契約の依存を正�
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-09-10-R1/`
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-10-R1/`
 
 新規Summaryを一つだけ作成する。Product Source、Test、Schema、Migration、正式Ticket、Ticket状態、領域README、`implementation-tasks/EXECUTION_ORDER.md`、要件、ADR、Runtimeは変更しない。
 

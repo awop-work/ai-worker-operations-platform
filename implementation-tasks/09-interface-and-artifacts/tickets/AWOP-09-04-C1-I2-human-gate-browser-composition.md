@@ -22,7 +22,7 @@ AWOP-09-04-C1-I1で固定したHuman Gate Browser APIと、AWOP-09-04-C2-I1で�
 - `tests/unit/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`
 - `tests/integration/awop-09-04-c1-i2-human-gate-browser-composition.test.ts`
 - `tsconfig.control-plane-tests.json`（上記Integration Testを既存compiled Test入口へ含める最小Include追加だけ）
-- `implementation-tasks/summaries/AWOP-09-04-C1-I2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 上記以外のPath、Route、DTO、Domain、認可、Schema／Migration、Repository業務規則の変更が必要になった場合は実装を広げず、`partial` Reportで理由と必要な先行境界を返す。共有Worktreeに存在する他Ticketの既存差分は変更・削除・今回のCommitへの混入を行わない。
 

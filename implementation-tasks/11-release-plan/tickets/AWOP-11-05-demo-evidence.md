@@ -125,7 +125,7 @@ Demo再生成、通常Runner起動、Codex接続、Repository Binding／Provider
 
 ## Coordinator回収（2026-10-03、attempt 1）
 
-[attempt 1 Summary](../../summaries/AWOP-11-05/20261003T012231Z-worker-3-attempt-01.md)と2文書の差分を確認して回収した。採用4 Source、隔離ローカルDB限定のDemo作成CLI、現行Project削除導線、Remote／Artifact cleanupの境界を同期した。C11とR11のDONEは維持する。Runnerの引数なし起動の無効化Reportとinstalled serviceの境界構成を区別し、実環境での通常Task受領・Codex認証・Binding・Provider等を開始条件とする。Source読み取りは実配布物／実接続のEvidenceではない。実Demoは未実施、連続成功数0、各回NOT_RUN、IN_PROGRESSを維持する。
+[attempt 1 Summary](../../summaries/tickets/11-release-plan/AWOP-11-05/20261003T012231Z-worker-3-attempt-01.md)と2文書の差分を確認して回収した。採用4 Source、隔離ローカルDB限定のDemo作成CLI、現行Project削除導線、Remote／Artifact cleanupの境界を同期した。C11とR11のDONEは維持する。Runnerの引数なし起動の無効化Reportとinstalled serviceの境界構成を区別し、実環境での通常Task受領・Codex認証・Binding・Provider等を開始条件とする。Source読み取りは実配布物／実接続のEvidenceではない。実Demoは未実施、連続成功数0、各回NOT_RUN、IN_PROGRESSを維持する。
 
 ## 利用者による完了確認（2026-10-07）
 

@@ -15,7 +15,7 @@ AWOP-02-06-D0の開始を止めているConfirmation Code生成方式、Digest P
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-02-06-R1/`
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-06-R1/`
 
 新規Summaryを一つだけ作成する。Product Source、Test、Schema、Migration、正式Ticket、Ticket状態、領域README、`implementation-tasks/EXECUTION_ORDER.md`、要件、ADR、Runtimeは変更しない。
 

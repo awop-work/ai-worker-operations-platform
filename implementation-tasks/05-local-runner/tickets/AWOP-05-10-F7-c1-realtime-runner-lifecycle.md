@@ -21,7 +21,7 @@ F6の隔離Runtime Adapterと署名・notarization済みRunner配布物を再利
 
 - `tests/fixtures/awop-05-10-c1-realtime-runner/`（新規）
 - `tests/integration/awop-05-10-c1-realtime-runner.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-10-F7/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F7/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のF2／F6 Fixture、`docs/dev/runner-distribution-evidence.md`、製品Transport、Production bootstrap、Package、Lockfile、配布Script、署名済みArtifact、正式Ticket、領域README、`EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、理由をpartial ReportでCoordinatorへ返す。
 

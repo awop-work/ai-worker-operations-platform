@@ -20,7 +20,7 @@ ProjectをRootとするWork Area、単独Capability、一体変更Capability集�
 - `src/control-server/persistence/work-area-capability-contract.ts`
 - `tests/unit/work-area-capability-contract.test.ts` のReview修正Rename元削除
 - `tests/unit/awop-02-04-work-area-capability-contract.test.ts` のReview修正Rename先追加
-- `implementation-tasks/summaries/AWOP-02-04/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-04/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 適用済みMigration、Project／Membershipの既存業務Mutation、Role／Permissionの業務Mutation、API、Audit Writer、Task、Runner、UIは変更しない。
 

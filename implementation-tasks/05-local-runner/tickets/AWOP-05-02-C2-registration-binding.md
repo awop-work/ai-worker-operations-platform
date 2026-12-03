@@ -18,7 +18,7 @@ PairingのServer側結果とCLI要求を既存Runner正本へ接続し、Runner 
 - `tests/unit/awop-05-02-runner-registration.test.ts`
 - `tests/integration/awop-05-02-registration.test.ts`
 - `tsconfig.repository-remaining.json`のAWOP-05-02専用Source／Test登録部分
-- `implementation-tasks/summaries/AWOP-05-02`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-02`
 
 C0のPairing Store、C1のCLI入口、`prisma/schema.prisma`、Migration、Keychain、LaunchAgent、Repository Binding、Session／Command Sourceは変更しない。
 

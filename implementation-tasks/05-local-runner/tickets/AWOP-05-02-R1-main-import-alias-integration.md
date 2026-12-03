@@ -23,7 +23,7 @@
 - `tests/unit/awop-05-02-cli.test.ts`
 - `tests/unit/awop-05-02-pairing.test.ts`
 - `tests/unit/awop-05-02-runner-registration.test.ts`
-- `implementation-tasks/summaries/AWOP-05-02`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-02`
 
 ## 対象
 

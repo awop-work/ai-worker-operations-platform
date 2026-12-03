@@ -18,7 +18,7 @@
 
 - `src/control-server/conflict/conflict-semantic-impact.ts`
 - `tests/unit/awop-07-02-semantic-impact-review.test.ts`
-- `implementation-tasks/summaries/AWOP-07-02-R5/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-R5/`（新規Summaryのみ）
 
 R1／R2／R4のSnapshot／Physical実装、既存C0〜C2／R3のSummary／Ticket status、Prisma Schema／Migration、API、Queue／Claim／Reservation、`package.json`、Force Push、PR Mergeは変更しない。既存のoperation／before／after比較、Physical結果の安全側伝播、Cross-Repository互換WRITE Evidenceを維持する。新しいDecision種別が必要な場合は実装を広げずCoordinatorへ返す。
 

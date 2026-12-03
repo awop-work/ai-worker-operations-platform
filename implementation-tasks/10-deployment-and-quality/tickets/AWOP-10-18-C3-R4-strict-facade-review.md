@@ -14,7 +14,7 @@ R2／R3適用後も残る1,000行超Facadeと800行以上のSource／Testを、�
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-10-18-C3-R4/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R4/`
 
 ## 対象
 

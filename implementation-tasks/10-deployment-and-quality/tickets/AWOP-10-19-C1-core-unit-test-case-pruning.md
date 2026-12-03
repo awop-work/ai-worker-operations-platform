@@ -54,7 +54,7 @@ CoreのUnit Testを要件・Contract・実行対象へ照合し、重複また�
 - `tests/unit/structured-logging.test.ts`
 - `tests/unit/task-contract-schema.test.ts`
 - `tests/unit/version-guard.test.ts`
-- `implementation-tasks/summaries/AWOP-10-19-C1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-19-C1/`
 
 ## 対象
 

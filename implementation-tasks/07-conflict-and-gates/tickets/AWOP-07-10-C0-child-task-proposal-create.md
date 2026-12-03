@@ -12,7 +12,7 @@
 
 - `src/control-server/workflow/child-task-proposal.ts`（新規。既存のSupervisor／Task Contract／Implementation Worker ResultのProposalを再利用し、責務、Repository、Worktree、明示Assignee、依存、Contract内外を検証して子Task作成の判定を返す副作用なし境界だけ）
 - `tests/unit/awop-07-10-c0-child-task-proposal-create.test.ts`
-- `implementation-tasks/summaries/AWOP-07-10-C0/`（本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-10-C0/`（本Ticket用に新規作成するSummaryだけ）
 
 Workerからの直接Task作成、実Task／親Taskの永続化、Task Group受領、親Taskの再計画・WAITING、Requester再承認、Schema／Migration、既存Supervisor／Task Contract／Worker Resultの再実装、API、UI、無関係な既存Test、`package.json`、共有tsconfig、他Ticket、Ticket status、README、EXECUTION_ORDER、mainは変更しない。Contract外Proposalは実行可能にせず、後続C1へ渡す判定だけを所有する。
 

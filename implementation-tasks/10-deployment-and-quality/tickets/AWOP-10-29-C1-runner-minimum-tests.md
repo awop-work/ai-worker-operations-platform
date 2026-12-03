@@ -19,7 +19,7 @@ RunnerのUnit／Integration Testを全件照合し、Local Runnerの機能保証
 - `package.json`
 - `tsconfig.test.json`
 - `tsconfig.json`
-- `implementation-tasks/summaries/AWOP-10-29-C1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-29-C1/`
 
 ## 対象
 

@@ -22,7 +22,7 @@ Group ID、Integration target、Group BranchはR9〜R12と同じ`AWOP-08-04-PR78
 
 - `src/control-server/persistence/baseline-draft-repository.ts`
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R14/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R14/`（新規Summaryのみ）
 
 R9のBinding、R13のDraft入力契約、R15のTask／Evidence provenance、`prisma/schema.prisma`、Migration、Runner／API／画面、既存Ticket状態、`EXECUTION_ORDER.md`は変更しない。
 

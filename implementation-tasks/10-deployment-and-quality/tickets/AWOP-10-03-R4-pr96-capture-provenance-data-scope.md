@@ -40,7 +40,7 @@ Backup成功世代がControl ServerのCapture境界を通った実データだ�
 - `tests/integration/awop-10-03-c0-backup-generation.test.ts`
 - `tests/unit/awop-10-03-c1-backup-retention-integrity.test.ts`
 - `tests/integration/awop-10-03-c1-backup-retention-integrity.test.ts`
-- `implementation-tasks/summaries/AWOP-10-03-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 `backup-retention.ts`、`backup-restore.ts`、Prisma Schema／Migration、Artifact Repository／Lifecycle／Audit、Restore世代の失効、外部S3／IAM／Credential／Upload、Keychain／KMS、公開API、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。R1〜R3で確定したCapture／Payload／Migration契約を維持する。Capture Portから発行される非偽造provenanceまたはproduction-only creation entrypointの方式は既存境界を最小変更で選び、追加Pathが必要なら実装を広げず`partial` ReportでCoordinatorへ返す。
 

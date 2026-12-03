@@ -17,7 +17,7 @@ PR #78のTypecheckで発生している、初期解析Runner binding単体テス
 ## Write Scope
 
 - `tests/unit/awop-08-04-initial-analysis-runner-binding.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R8/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R8/`（新規Summaryのみ）
 
 作業対象BranchはPR #78の発生元Head Branchとする。`src/`、Schema／Migration、他のTest、既存Summary、Ticket status、`EXECUTION_ORDER.md`は変更しない。
 

@@ -12,7 +12,7 @@
 
 - `src/control-server/analysis/task-impact.ts`（新規。既存Map Node ID、Task／Repository境界、READ／WRITE、操作、変更前後の前提、Evidence／Validation参照、PLANNED／VERIFIED／BASELINE段階の副作用なしContractだけ）
 - `tests/unit/awop-08-06-task-impact-stages.test.ts`（段階遷移、Version／Node参照、Path／Symbol重複禁止、未統合ImpactのRead Modelを検証する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-08-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`impact-map-contract.ts`、`supervisor-impact-draft.ts`、`conflict-input.ts`、`conflict-snapshot.ts`、Conflict Engine、Verifier／Evaluator、検証Snapshot、Baseline Map永続化、Task／Queue／Claim／Reservation mutation、Prisma Schema／Migration、API／UI、既存Test、`package.json`、共有tsconfig、Ticket statusは変更しない。既存Node／Map Version／Evidenceの型を再利用し、Artifactへ相対PathやSymbolを複製しない。Verifier／Snapshot接続、DB保存、Workflow無効化が必要になった場合はC1またはCoordinatorへ返し、追加の全体回帰Testは作成しない。
 

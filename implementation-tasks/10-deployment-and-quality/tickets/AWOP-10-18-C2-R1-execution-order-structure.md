@@ -18,7 +18,7 @@ C2監査で確認した`EXECUTION_ORDER.md`の長大な表行を、Ticketの掲�
 - `implementation-tasks/execution-order/waves/W25-W37.md`
 - `implementation-tasks/execution-order/gates.md`
 - `implementation-tasks/execution-order/exceptions.md`
-- `implementation-tasks/summaries/AWOP-10-18-C2-R1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C2-R1/`
 
 ## 対象
 
@@ -59,7 +59,7 @@ Root IndexはCoordinatorが作成するため、このTicketでは`implementatio
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 所有者：Coordinator
 - Base commit：`681faf7c5af780869a04f9ae303e297e685037b8`
-- 起点Summary：`implementation-tasks/summaries/AWOP-10-18-C2/20260904T014321Z-worker-2.md`
+- 起点Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C2/20260904T014321Z-worker-2.md`
 
 ## Coordinator判断
 

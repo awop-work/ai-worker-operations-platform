@@ -44,7 +44,7 @@ PR #17のProject公平Scheduler、Admission、Safety Queueは要件上必要で�
 - `tests/integration/awop-09-02-C0-durable-command-outbox.test.ts`
 - `tsconfig.control-plane-tests.json`
 - `.github/workflows/ci.yml`
-- `implementation-tasks/summaries/AWOP-06-09-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-09-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存のProject内FIFO、依存、Conflict、Change Reservationの判定規則、B-09の具体値、Web／Runner、Prisma Schema／Migration、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。今回追加した受領境界を既存のdurable Task Group receipt callerへ必須接続するため、`child-task-receipt-transaction.ts`とその既存Unit／Integration Testだけを対象へ含める。今回のfail-closed契約に追従する既存の直接durable claim Integration fixtureとして、AWOP-09-02 C0の測定済みtest Policy供給も対象へ含める。追加Pathが必要な場合は実装を広げず、理由を`partial` Reportへ返す。専用DB Testをskip、Test収集除外、0件成功で回避しない。
 

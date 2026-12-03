@@ -29,7 +29,7 @@ PR #74の受入レビューで確認された、Change Set Draftの保存前検�
 - `src/control-server/persistence/map-constraints/version.ts`
 - `tests/unit/awop-08-03-analyzer-privacy-server-validation.test.ts`
 - `tests/integration/awop-08-03-analyzer-draft-ingress.test.ts`
-- `implementation-tasks/summaries/AWOP-08-03-C1-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-03-C1-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `prisma/schema.prisma`、`prisma/models/`、Migration、`src/local-runner/analysis-draft-transport.ts`、既存のAWOP-08-03親／C0／C1 Ticket、既存Summary、`package.json`、新しいTicket固有`tsconfig`は読み取り専用とする。既存Schemaで表現できるためSchema／Migrationは追加しない。上記Scope外の新規Port／Layerが必要になった場合は実装せず、CoordinatorへFollow-up要求を返す。
 

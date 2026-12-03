@@ -14,7 +14,7 @@ PR #94の変更後Buildで検出された自動Artifact snapshot Unit TestのTyp
 ## Write Scope
 
 - `tests/unit/awop-09-09-automatic-artifact-snapshot.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-R5/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-R5/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/**`、`prisma/**`、Migration、Secret Scanner実装、他TicketのTest、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。型検査を無効化する、`any`で契約を隠す、mutable payloadを再利用する、Scanner／Transportの順序を弱める変更は禁止する。Secret、Credential、環境値、Raw Log、ローカル絶対Pathを結果へ出さない。
 

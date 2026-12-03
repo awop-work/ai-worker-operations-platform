@@ -43,7 +43,7 @@
 - `tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`
 - `tests/integration/prisma-baseline.test.ts`（Schema契約追随が必要な最小変更だけ）
 - `tests/integration/prisma-table-definitions.test.ts`（Schema契約追随が必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-06-04-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存Claim Transaction、EligibilityのRole／Permission／Conflict／Map判定、公開API、UI、package設定、tsconfig、既存Migration、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。Migrationは既存のGroup-level assignment dataを黙って破棄せず、非空ならfail-closedに停止する。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

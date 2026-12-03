@@ -75,7 +75,7 @@ B-03とB-04の承認済み具体値をDecision管理簿、現行要件、未完�
 - `implementation-tasks/13-decisions/open-decisions.md`
 - `implementation-tasks/13-decisions/tickets/AWOP-13-15-b03-b04-approved-decisions.md`
 - `implementation-tasks/EXECUTION_ORDER.md`
-- `implementation-tasks/summaries/AWOP-13-15/`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-15/`
 
 WorkerはTicket状態、DONE Ticket、過去Summary、Product Source、Schema、Migration、Test、Package、画像、`.agents/`を変更しない。
 

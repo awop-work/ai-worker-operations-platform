@@ -19,7 +19,7 @@
 - `tests/unit/request-repository.test.ts`
 - `tests/integration/awop-03-01-request-persistence.test.ts`
 - `tsconfig.repository-remaining.json`のD0 Test登録部分だけ
-- `implementation-tasks/summaries/AWOP-03-01-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-01-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 - `implementation-tasks/03-request-contract/tickets/AWOP-03-01.md`（Coordinator作成済みの依存／開始記録。Workerは変更しない）
 - `implementation-tasks/EXECUTION_ORDER.md`（Coordinator作成済みのW7 Gate記録。Workerは変更しない）
 

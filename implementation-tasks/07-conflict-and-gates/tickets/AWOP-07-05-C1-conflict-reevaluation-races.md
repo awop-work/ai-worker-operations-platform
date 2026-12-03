@@ -15,7 +15,7 @@
 - `src/control-server/workflow/execution-management.ts`（WAITING再開時に旧Decisionを適用しない判定接続の最小変更だけ）
 - `tests/unit/awop-07-05-c1-conflict-reevaluation-races.test.ts`
 - `tests/integration/awop-07-05-c1-conflict-reevaluation-races.test.ts`
-- `implementation-tasks/summaries/AWOP-07-05-C1/`（Host回収が生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-05-C1/`（Host回収が生成するSummaryだけ）
 
 `queue-repository.ts`、`queue-admission.ts`、`queue-scheduler.ts`（PR #17領域）、`queue-ordering.ts`／`queue-contract.ts`（C0領域）、Conflict persistence／Schema／Migration、Task state machine、Request／Reapproval（AWOP-03-08）、Map／Runner／UI、package／tsconfig、他Ticket・README・EXECUTION_ORDER・status・mainは変更しない。既存の再判定Portだけで満たせない場合は実装を広げずCoordinatorへ返す。
 

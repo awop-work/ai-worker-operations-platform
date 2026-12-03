@@ -21,7 +21,7 @@
 
 - `tests/fixtures/awop-05-10-c1-macos-credential-host/`（新規。最小Swift Host／child、entitlement、build／run driver）
 - `tests/integration/awop-05-10-c1-macos-credential-host.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-10-F9/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F9/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存`AWOPSandboxHost` Workspace、既存F2／F6／F7 Fixture、製品Source、配布Script、Package、Lockfile、C1 Runbook、署名済みArtifact、正式Ticket、領域README、`EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、理由をpartial ReportでCoordinatorへ返す。
 

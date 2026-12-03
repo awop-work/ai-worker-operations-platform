@@ -24,7 +24,7 @@ Cancel Reviewで「キャンセルする」を選んだ事実を、server-owned 
 - `src/control-server/task-assignment/cancel-review-state-machine.ts`（CANCEL決定からdurable handoffへ接続する最小変更だけ）
 - `tests/unit/awop-07-12-r1-cancel-review-durable-handoff.test.ts`
 - `tests/integration/awop-07-12-r1-cancel-review-durable-handoff.test.ts`
-- `implementation-tasks/summaries/AWOP-07-12-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 R2のtarget binding、R3のClose／Delete sequencer、R4のterminal transaction、R5のRevert Evidence判定は変更しない。既存AWOP-09-02 Command Outbox、AWOP-05-06 Operation Journal、AWOP-05-05／05-09のRunner／Transport境界に必要なPayloadを接続できない場合は、未承認のWire fieldを追加せず、必要な依存Ticketを`partial` Reportで返す。
 

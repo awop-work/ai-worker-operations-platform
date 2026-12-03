@@ -100,7 +100,7 @@ DB、稼働サービス、外部接続、署名・公証、Commit／Push／Merge
 
 Protocol Source HEADと差分、生成44 Fileの相対Path・SHA-256を確認し、partial Reportを回収した。同じSource tree `76d8189bcecb5552134613bb868efa641339a4fd`、Node 24.18.0／npm 11.16.0／TypeScript 6.0.3で既存`npm run build`を2回実行し、File集合・bytesが一致した。Manifest SHA-256は`4426a36efc071e5b130d521aec44a147a9c9467320751150ed8a7b900a55e4d5`、Path集合SHA-256は`00f0ecd99d7f80ed76111c049a94cf4f74980edffe1162fc4f924c0e5e05eeac`。Coordinatorによる生成実体との照合も44件すべて一致。
 
-これはProtocol一Componentの局所Compile再現確認であり、全4 RuntimeのBuild再現・配布Artifactの受入ではない。使用Node／npmはenginesの範囲内だが、`.nvmrc`の24.14.0とpackageManagerのnpm 11.9.0と異なるため、実使用ToolchainをCandidateへ明記する。依存の新規取得・共有依存変更・製品Source変更はない。設定Version、他Componentの再現Build、配布実体／由来、実環境Gateが残るためIN_PROGRESSを維持する。永続Reportは[attempt 4 Summary](../../summaries/AWOP-11-01/20261002T222003Z-worker-1-attempt-04.md)を参照。
+これはProtocol一Componentの局所Compile再現確認であり、全4 RuntimeのBuild再現・配布Artifactの受入ではない。使用Node／npmはenginesの範囲内だが、`.nvmrc`の24.14.0とpackageManagerのnpm 11.9.0と異なるため、実使用ToolchainをCandidateへ明記する。依存の新規取得・共有依存変更・製品Source変更はない。設定Version、他Componentの再現Build、配布実体／由来、実環境Gateが残るためIN_PROGRESSを維持する。永続Reportは[attempt 4 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261002T222003Z-worker-1-attempt-04.md)を参照。
 
 ## Coordinator Migration局所確認（2026-10-03）
 
@@ -125,7 +125,7 @@ Build成功後に出力の相対Path・SHA-256を集計し、同じSource／Tool
 
 ## Coordinator回収（2026-10-03、attempt 5）
 
-RunnerのSource HEAD、差分、生成135 FileのSHA-256と検証文書を確認してpartial Reportを回収した。Node 24.18.0／npm 11.16.0／TypeScript 6.0.3／Swift 6.3.3で標準`npm run build`が2回成功し、TypeScriptとNative 3本を含む135 FileのPath・bytesが一致した。TSV Manifest SHA-256は`011713a9aa2932ff497e9ba8dbba9ddc617e1c78e1e21e33f35186325257599f`、改行区切りPath集合SHA-256は`78af6e4bfeab3c4a366a656030199dce9e564cc94d69bc72b5194acabf4690f4`。Coordinatorの生成実体との照合も135件すべて一致。永続記録は[attempt 5 Summary](../../summaries/AWOP-11-01/20261002T224640Z-worker-2-attempt-05.md)。
+RunnerのSource HEAD、差分、生成135 FileのSHA-256と検証文書を確認してpartial Reportを回収した。Node 24.18.0／npm 11.16.0／TypeScript 6.0.3／Swift 6.3.3で標準`npm run build`が2回成功し、TypeScriptとNative 3本を含む135 FileのPath・bytesが一致した。TSV Manifest SHA-256は`011713a9aa2932ff497e9ba8dbba9ddc617e1c78e1e21e33f35186325257599f`、改行区切りPath集合SHA-256は`78af6e4bfeab3c4a366a656030199dce9e564cc94d69bc72b5194acabf4690f4`。Coordinatorの生成実体との照合も135件すべて一致。永続記録は[attempt 5 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261002T224640Z-worker-2-attempt-05.md)。
 
 Native Binaryは実行していない。これは署名・公証済み配布Artifactの受入ではなく、既存R7のDONEを再開していない。Web／Control Planeの局所Build、設定Version、配布実体／由来、追加機能の無効化、全体Gateは残る。10-09-C0のFixture修正後の局所Integration15件成功は同Ticketの最終確認に記録し、実復旧の代替にはしない。
 
@@ -149,7 +149,7 @@ Node 24.18.0と通常Webの既存依存を読み取り再利用し、Worktreeに
 
 WebのSource HEADと差分、検証文書を確認し、partial Reportを回収した。固定Source `ba687ac34183f3ae50e49812d87b310f250660bc`、Node 24.18.0／npm 11.16.0／TypeScript 6.0.3／Next 16.3.4で標準`npm run build`が2回成功した。出力は193 Fileと196 Fileで、共通34 Fileのbytes差、追加5 File・削除2 Fileがある。Build IDを含むPath、manifest、trace、cache等の変動を記録しており、全出力の完全一致は確認していない。
 
-2回目のTSV Manifest SHA-256は`20e9743c793d125eb9c0bf95aa42f9a20827dbb4864dc5340758361f5261669b`、改行区切りPath集合SHA-256は`525b88b4ea58e1af456c2d892825e02be97c41bcbef1b0804ef2b741ff9e9b73`。Coordinatorは`.next/`を含むRepository相対Pathで生成実体196件を照合し、両hashの一致を確認した。差分はWorktreeの局所生成物と検証文書だけで、通常Webの既存`next-env.d.ts`差分を変更していない。永続記録は[attempt 6 Summary](../../summaries/AWOP-11-01/20261002T230214Z-worker-1-attempt-06.md)。
+2回目のTSV Manifest SHA-256は`20e9743c793d125eb9c0bf95aa42f9a20827dbb4864dc5340758361f5261669b`、改行区切りPath集合SHA-256は`525b88b4ea58e1af456c2d892825e02be97c41bcbef1b0804ef2b741ff9e9b73`。Coordinatorは`.next/`を含むRepository相対Pathで生成実体196件を照合し、両hashの一致を確認した。差分はWorktreeの局所生成物と検証文書だけで、通常Webの既存`next-env.d.ts`差分を変更していない。永続記録は[attempt 6 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261002T230214Z-worker-1-attempt-06.md)。
 
 ## 継続割当：Control Plane局所Build（2026-10-03）
 
@@ -167,7 +167,7 @@ Build子Processへ渡す環境は安全なPATH、`NEXT_TELEMETRY_DISABLED=1`、`
 
 attempt 7はBuild未実行のpartialとして回収した。Workerは既定Node 22.12.0だけを検出し、指定Nodeと通常Checkoutの依存を見つけられなかったが、CoordinatorはローカルのNode 24.18.0実体と通常Control Plane依存の存在を確認した。環境が実際に失われたとは判断せず、次の割当feedbackで非公開の具体的な実行Pathを指定する。新規Installは不要。
 
-既存C0 FixtureのSHA-256は`ce182d1fea1548f7075829a875bdae589e15da1f2d649777661ad37275bd8e0d`のまま。Reportのchanged_pathsには同Fileが含まれるが、本attemptでの編集ではない。回収時のScope照合のため保持専用の参照Scopeを一時的に明示した。次回BuildのWrite Scopeからは同Fileを外し、既存差分を保持・読み取りだけにする。製品・Test編集は許可しない。永続記録は[attempt 7 Summary](../../summaries/AWOP-11-01/20261002T230910Z-worker-1-attempt-07.md)。
+既存C0 FixtureのSHA-256は`ce182d1fea1548f7075829a875bdae589e15da1f2d649777661ad37275bd8e0d`のまま。Reportのchanged_pathsには同Fileが含まれるが、本attemptでの編集ではない。回収時のScope照合のため保持専用の参照Scopeを一時的に明示した。次回BuildのWrite Scopeからは同Fileを外し、既存差分を保持・読み取りだけにする。製品・Test編集は許可しない。永続記録は[attempt 7 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261002T230910Z-worker-1-attempt-07.md)。
 
 次回は同じControl Plane段階だけを再開し、検証文書の「依存が利用できない」という記載はWorkerが検索できなかった当時の結果へ限定する。成功済み試験の再実行や他の完了Ticketの再開を行わない。追加機能除外の文書は現在の確定仕様と受入済みArtifact Lifecycle／未割当Gate再割当を維持するよう訂正済みで、未受入追加分の実無効化は未確認のまま。
 
@@ -180,7 +180,7 @@ attempt 7はBuild未実行のpartialとして回収した。Workerは既定Node 
 
 ## Coordinator回収・Manifest記録の限定確認（2026-10-03、attempt 8）
 
-compiled入口2種の各2回成功、Source HEAD、Scope、C0 Fixtureの同一SHAと依存symlink削除を確認してpartial Reportを回収した。標準wrapperは実行していない。WorkerはRepository出力1,340 File一致と、Next出力451→457 File・変動を報告した。永続記録は[attempt 8 Summary](../../summaries/AWOP-11-01/20261002T231720Z-worker-1-attempt-08.md)。
+compiled入口2種の各2回成功、Source HEAD、Scope、C0 Fixtureの同一SHAと依存symlink削除を確認してpartial Reportを回収した。標準wrapperは実行していない。WorkerはRepository出力1,340 File一致と、Next出力451→457 File・変動を報告した。永続記録は[attempt 8 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261002T231720Z-worker-1-attempt-08.md)。
 
 Coordinatorの終了後実体確認ではNext出力456 File、Repository出力1,340 Fileだった。ReportのManifestはPathの基準・並び順・hash対象bytesの形式が未記載で、CoordinatorがRepository相対Pathのコードポイント順TSVで集計したhashとは一致しない。原因を推測して成功へ補正せず、Buildを繰り返さずに文書を限定訂正する。
 
@@ -198,7 +198,7 @@ Fixture Originの具体URLは文書から除き、`APP_BASE_URL`へ非秘密loop
 
 ## Coordinator最終局所確認（2026-10-03、attempt 9）
 
-文書限定のpartial Reportと実差分を確認して回収した。Build／Testは再実行せず、最終実体Next 456 File・Repository 1,340 Fileの定義済みTSV／Path集合hashがCoordinatorの集計と一致することを確認した。Fixture URLは除かれ、既存C0 Testと他者差分の保持も確認した。[attempt 9 Summary](../../summaries/AWOP-11-01/20261002T232008Z-worker-1-attempt-09.md)を参照。
+文書限定のpartial Reportと実差分を確認して回収した。Build／Testは再実行せず、最終実体Next 456 File・Repository 1,340 Fileの定義済みTSV／Path集合hashがCoordinatorの集計と一致することを確認した。Fixture URLは除かれ、既存C0 Testと他者差分の保持も確認した。[attempt 9 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261002T232008Z-worker-1-attempt-09.md)を参照。
 
 attempt 8の各回inventoryとManifest形式は復元できず、当時のhashと2回比較はWorker報告の履歴へ限定する。終了後実体の一致は各回の再現比較を独立証明しない。Protocol／Runnerの各2回一致、Web標準Build各2回成功と差異、Control Plane compiled入口各2回成功と最終実体を補助結果として記録した。4 Runtimeの局所結果だけで正式配布物やRelease Readinessを受け入れず、Build再現確認の全体checkboxとTicket IN_PROGRESSを維持する。
 
@@ -220,9 +220,9 @@ Candidate文書の該当箇所と次の確認一覧だけを更新する。Build
 
 ## Coordinator回収（2026-10-03、attempt 11）
 
-[attempt 11 Summary](../../summaries/AWOP-11-01/20261003T012248Z-worker-2-attempt-11.md)と中央Candidate文書の実差分を確認して回収した。要件19.3の追加8項目の公開経路・除外条件と、受入済み基準機能の維持を区別した。Sourceの検索結果・defaultを実環境OFFの証拠にしない。設定Version・公開API／UI・配布Metadataの実確認は残る。成功済みBuild／Testを再実行せず、Source・hash・Migration・配布履歴を保持した。IN_PROGRESSを維持する。
+[attempt 11 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261003T012248Z-worker-2-attempt-11.md)と中央Candidate文書の実差分を確認して回収した。要件19.3の追加8項目の公開経路・除外条件と、受入済み基準機能の維持を区別した。Sourceの検索結果・defaultを実環境OFFの証拠にしない。設定Version・公開API／UI・配布Metadataの実確認は残る。成功済みBuild／Testを再実行せず、Source・hash・Migration・配布履歴を保持した。IN_PROGRESSを維持する。
 
-直前attempt 10のHost開始失敗は実行事故として[回収記録](../../summaries/AWOP-11-01/20261003T011538Z-worker-2-attempt-10.md)に保存した。Session／製品Sourceを変更せず直列再割当し、attempt 11のRUNNINGを確認した。外部前提BlockerやWorker完了として扱わない。
+直前attempt 10のHost開始失敗は実行事故として[回収記録](../../summaries/tickets/11-release-plan/AWOP-11-01/20261003T011538Z-worker-2-attempt-10.md)に保存した。Session／製品Sourceを変更せず直列再割当し、attempt 11のRUNNINGを確認した。外部前提BlockerやWorker完了として扱わない。
 
 ## 継続割当：標準Build入口の隔離実行可否（2026-10-03）
 
@@ -236,7 +236,7 @@ Schema generatorのoutput、engine実体、module解決、既存Clientと生成C
 
 ## Coordinator回収と依存領域の準備（2026-10-03、attempt 12）
 
-[attempt 12 Summary](../../summaries/AWOP-11-01/20261003T053048Z-worker-1-attempt-12.md)とScope内文書を回収した。標準wrapperはPrisma generateを含み、共有依存のsymlinkのままでは既存Clientを書き換える。現在Scopeに隔離領域がなく、静的確認だけで安全な実行経路を確認できなかった。これはScope準備の不足であり、外部前提Blockerとは扱わない。生成outputだけを変えてImportが共有Clientを読む形も成功とみなさない。
+[attempt 12 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261003T053048Z-worker-1-attempt-12.md)とScope内文書を回収した。標準wrapperはPrisma generateを含み、共有依存のsymlinkのままでは既存Clientを書き換える。現在Scopeに隔離領域がなく、静的確認だけで安全な実行経路を確認できなかった。これはScope準備の不足であり、外部前提Blockerとは扱わない。生成outputだけを変えてImportが共有Clientを読む形も成功とみなさない。
 
 同Group／Branch／control-plane／Profile none／Baseで、今回は所有する使い捨て依存解決領域を準備・検査する。実行Worktreeのnode_modulesが存在しないことを確認し、新しい実ディレクトリとして作成する。既存link／依存領域があれば上書きせず所有競合を報告する。通常Checkoutの既存node_modules（相対../../../../../awop-control-plane/node_modules）を入力に、書込み得るprisma、@prisma配下、.prisma/clientを所有領域へ通常Fileとしてcopyし、他の依存は読み取りsymlinkで再利用する。.binは共有ディレクトリを丸ごとlinkせず、必要なCLIがこの隔離prismaへ解決されるよう既存相対linkを照合する。必要な他packageが書込み対象なら、根拠を示して所有copyに追加できる。
 
@@ -253,7 +253,7 @@ Schema generatorのoutput、engine実体、module解決、既存Clientと生成C
 
 ## Coordinator回収と標準wrapperの局所確認（2026-10-03、attempt 13）
 
-[attempt 13 Summary](../../summaries/AWOP-11-01/20261003T054303Z-worker-1-attempt-13.md)と検証文書、Source HEAD、実依存配置を確認して回収した。Prisma関連は作業先の通常File、prisma CLIは所有copyへの相対link、Darwin ARM64 engineは所有領域に存在する。Workerは共有Prisma関連の5 Manifestが準備前後で不変、所有copyも一致と報告した。Prisma generate／Buildは未実行。準備の成功だけで標準wrapperやRelease全体を受け入れず、IN_PROGRESSを維持する。
+[attempt 13 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261003T054303Z-worker-1-attempt-13.md)と検証文書、Source HEAD、実依存配置を確認して回収した。Prisma関連は作業先の通常File、prisma CLIは所有copyへの相対link、Darwin ARM64 engineは所有領域に存在する。Workerは共有Prisma関連の5 Manifestが準備前後で不変、所有copyも一致と報告した。Prisma generate／Buildは未実行。準備の成功だけで標準wrapperやRelease全体を受け入れず、IN_PROGRESSを維持する。
 
 利用者の継続依頼の範囲で、同Group／Branch／control-plane／Profile none／Base a3de1ca8d973bf37ca54a3c6a5c32651644e0b9d／統合先developのまま、次は既存`npm run build`を1回だけ実行する。今回の目的は生成Clientを含む標準入口の未確認部分であり、既に成功したcompiled入口の二回比較・Test・DBは繰り返さない。標準wrapper内部の2回のdb:generateは既存Commandに従い、追加の独立generateは行わない。
 
@@ -276,7 +276,7 @@ Command・Toolchain・入力項目名・結果・生成Clientの解決・共有�
 
 ## Coordinator回収・記録形式の限定訂正（2026-10-03、attempt 14）
 
-[attempt 14 Summary](../../summaries/AWOP-11-01/20261003T055711Z-worker-1-attempt-14.md)と検証文書・実差分を確認して回収した。Workerは隔離overlayを使った標準npm run build 1回の成功を報告した。CoordinatorはSource HEADと既存3 FixtureのSHA保持、旧出力1,797件の保存Manifestと復元実体の一致、新出力Next 450／dist 1,340件の記録hash一致を読み取り確認した。共有4 package領域の前後Manifestは同一で、CLIを含め309 Fileの実体hashも前記録と一致した。Build／Testは再実行していない。
+[attempt 14 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261003T055711Z-worker-1-attempt-14.md)と検証文書・実差分を確認して回収した。Workerは隔離overlayを使った標準npm run build 1回の成功を報告した。CoordinatorはSource HEADと既存3 FixtureのSHA保持、旧出力1,797件の保存Manifestと復元実体の一致、新出力Next 450／dist 1,340件の記録hash一致を読み取り確認した。共有4 package領域の前後Manifestは同一で、CLIを含め309 Fileの実体hashも前記録と一致した。Build／Testは再実行していない。
 
 CLI linkのshared-before／afterはentriesとPath集合が一致するが、afterだけmanifest_sha256にFile内容hashを直接置き、link_targetを追加したためJSON全体は同一ではない。新next-env.d.tsは実体hash一致だが、inventoryのPathに検証領域prefixが入り、文書のRepository相対Path定義と異なる。これは記録形式の訂正として扱い、共有依存の改変やBuild失敗とは断定しない。
 
@@ -286,7 +286,7 @@ Build／generate／Test／DB／依存取得を繰り返さず、Source／Test／
 
 ## Coordinator限定訂正の確認（2026-10-03、attempt 15）
 
-[attempt 15 Summary](../../summaries/AWOP-11-01/20261003T060741Z-worker-1-attempt-15.md)と検証文書を確認して回収した。CLIの前後entries／Path集合／対象File内容の一致とmetadata形式差を区別し、JSON全体一致の主張を訂正した。next-env.d.tsの旧staging Path表記を履歴として残し、論理Repository相対Pathでの正規化hashを追記した。Coordinatorの読み取り再計算でも正規化Manifest／Path集合は上記値と一致し、保存済みprior値とも一致した。Build・generate・Test・DBは再実行していない。
+[attempt 15 Summary](../../summaries/tickets/11-release-plan/AWOP-11-01/20261003T060741Z-worker-1-attempt-15.md)と検証文書を確認して回収した。CLIの前後entries／Path集合／対象File内容の一致とmetadata形式差を区別し、JSON全体一致の主張を訂正した。next-env.d.tsの旧staging Path表記を履歴として残し、論理Repository相対Pathでの正規化hashを追記した。Coordinatorの読み取り再計算でも正規化Manifest／Path集合は上記値と一致し、保存済みprior値とも一致した。Build・generate・Test・DBは再実行していない。
 
 標準wrapper1回成功、隔離Client解決、共有依存内容保持、旧Build出力復元の局所記録整理は完了。1回の結果を再現比較や配布Artifact受入へ転記しない。実環境設定Version、配布実体とSourceの由来、追加機能の実除外、同一Candidate横断受入、別担当／新規利用者／別端末の演習、Demo三回等のGateは残る。実復元の延期条件を維持し、TicketはIN_PROGRESS、_acceptは実行しない。
 

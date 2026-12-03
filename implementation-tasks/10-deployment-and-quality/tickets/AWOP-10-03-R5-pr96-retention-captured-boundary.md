@@ -43,7 +43,7 @@
 - `tests/unit/awop-10-03-c0-backup-generation.test.ts`
 - `tests/unit/awop-10-03-c1-backup-retention-integrity.test.ts`
 - `tests/integration/awop-10-03-c1-backup-retention-integrity.test.ts`
-- `implementation-tasks/summaries/AWOP-10-03-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 `backup-capture.ts`、`backup-restore.ts`、Prisma Schema／Migration、Artifact Repository／Lifecycle／Audit、外部S3／IAM／Credential／Upload、公開API、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。R1〜R4で確定したCapture／Payload／Migration／Data Scope契約を維持する。Synthetic helperを残す場合もTest-localまたは明示的な非永続化fixtureに閉じ、productionのRetention／Restore成功世代型へ流入させない。追加Pathが必要なら実装を広げず`partial` ReportでCoordinatorへ返す。
 

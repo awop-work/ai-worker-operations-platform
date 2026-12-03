@@ -17,7 +17,7 @@ D0のTask Contract SchemaをProject Scopeと永続化へ接続し、Repository�
 - `src/control-server/persistence/task-contract-repository.ts`
 - `tests/integration/awop-03-04-task-contract-scope-evidence.test.ts`
 - `tsconfig.repository-remaining.json`の上記Source／Test include追加だけ
-- `implementation-tasks/summaries/AWOP-03-04-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-04-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`contract_roots`、`contract_versions`、`contract_repositories`、`evidence`、`repositories`を定義する適用済みMigrationを再利用する。`prisma/schema.prisma`、既存Migration、新規Migration、`package.json`、D0 Schema、Approval、Contract Version採番・Digest検証・更新／削除拒否は変更しない。追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

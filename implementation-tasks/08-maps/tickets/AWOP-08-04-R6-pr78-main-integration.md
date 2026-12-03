@@ -17,7 +17,7 @@ R5で確認した親Ticket Markdownの内容解決を、PR #78の発生元Branch
 ## Write Scope
 
 - `implementation-tasks/08-maps/tickets/AWOP-08-04.md`
-- `implementation-tasks/summaries/AWOP-08-04-R6/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R6/`（新規Summaryのみ）
 
 作業対象BranchはPR #78の発生元Head Branch、統合対象はCoordinator確認時点の`origin/main`とする。R3／R4 Product code、Schema／Migration、既存Ticket／Summary、別PRの変更は手動編集しない。`origin/main`の非競合変更は実mergeの親側変更として保持する。
 

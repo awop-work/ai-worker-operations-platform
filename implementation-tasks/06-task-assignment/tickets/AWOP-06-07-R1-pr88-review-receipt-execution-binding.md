@@ -42,7 +42,7 @@ PR #88のRunner選択結果を実際の受領Transactionへ接続し、Lease／E
 - `tests/integration/awop-06-02-claim-reservation-transaction.test.ts`（受領入力境界の最小追随だけ）
 - `tests/integration/awop-06-02-C1-command-outbox-transaction.test.ts`（受領入力境界の最小追随だけ）
 - `tests/integration/awop-06-02-C2-claim-failure-recovery.test.ts`（受領入力境界の最小追随だけ）
-- `implementation-tasks/summaries/AWOP-06-07-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-07-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Schema／Migration、Eligibility規則、Runner永続化、Local Runner transport、API、UI、共有設定、`package.json`、tsconfig、既存Summary、Ticket状態、領域README、`EXECUTION_ORDER.md`は変更しない。別Runnerへの移行や新しいResult処理は追加しない。
 

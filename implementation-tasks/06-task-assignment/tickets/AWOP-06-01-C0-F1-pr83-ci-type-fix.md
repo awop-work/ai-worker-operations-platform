@@ -33,7 +33,7 @@ PR #83のUnit Test、Typecheck、Buildで検出されたC0 Test fixtureの型エ
 ## Write Scope
 
 - `tests/unit/awop-06-01-eligibility-input-predicate.test.ts`（上記2件のfixture型整合に必要な最小修正だけ）
-- `implementation-tasks/summaries/AWOP-06-01-C0-F1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-01-C0-F1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 AWOP-06-01-C0のProduct Source、C0／C1／I1の既存Test期待値、公開Contract、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`package.json`、tsconfig、PR設定、`main`は変更しない。C0のAcceptance Criteriaを緩和せず、Conflict判定やRestore Generation契約を変更しない。Write Scope外のBuild／Edge Runtime問題が再現した場合は実装を広げず、Coordinatorへ返す。
 

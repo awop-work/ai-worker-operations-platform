@@ -19,7 +19,7 @@ WebのTestを公開Browser／API境界、same-origin、認証・認可、失敗�
 - `package.json`
 - `tsconfig.test.json`
 - `tsconfig.json`
-- `implementation-tasks/summaries/AWOP-10-29-C3/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-29-C3/`
 
 ## 対象
 

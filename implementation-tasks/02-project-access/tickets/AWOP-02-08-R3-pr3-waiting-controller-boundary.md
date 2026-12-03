@@ -53,7 +53,7 @@ Project Accessの失効MutationからTask rowへの直接WAITING更新を除去�
 - `src/control-server/project-access/project-access-mutation.ts`
 - `tests/unit/awop-02-08-project-access-handoff.test.ts`
 - `tests/integration/awop-02-08-project-access-production.test.ts`
-- `implementation-tasks/summaries/AWOP-02-08-R3/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-08-R3/`（CoordinatorがReportからmaterializeするSummary）
 
 Run Controller／Command Outboxの契約実装自体が必要になった場合は、このScopeへ勝手に追加せず、所有Ticketを確認してCoordinatorへ返す。Prisma Schema／Migration、`AWOP-04-02-D0`または`AWOP-09-02-C0`の本体、Runner process本体、UI、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。
 

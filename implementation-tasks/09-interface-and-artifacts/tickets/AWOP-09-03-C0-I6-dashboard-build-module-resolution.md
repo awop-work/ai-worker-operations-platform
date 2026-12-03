@@ -24,7 +24,7 @@ AWOP-09-03-C0-I1からProduction Compositionへ到達可能になった既存Rea
 - `src/control-server/conflict/conflict-decision.ts`
 - `src/control-server/task-assignment/queue/queue-repository.ts`
 - `src/control-server/task-assignment/task-state-lifecycle.ts`
-- `implementation-tasks/summaries/AWOP-09-03-C0-I6/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I6/`（CoordinatorがReportからmaterializeするSummary）
 
 変更は次の既存相対importの解決だけに限定する。
 

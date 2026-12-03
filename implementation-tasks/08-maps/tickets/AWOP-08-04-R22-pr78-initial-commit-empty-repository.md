@@ -25,7 +25,7 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 - `src/control-server/persistence/baseline-draft-repository.ts`
 - `tests/unit/awop-08-04-initial-baseline-contract.test.ts`
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R22/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R22/`（新規Summaryのみ）
 
 R21の既存coverage不変条件、Generic Analyzerの意味解析、増分Draft契約、R23のunreadable File Node投影、Schema／Migration、画面／Route、既存Ticket、`implementation-tasks/EXECUTION_ORDER.md`、`package.json`は変更しない。R22とR23は同じ実装ファイルを変更するが、同時実行しない。
 

@@ -18,7 +18,7 @@
 - `tests/unit/awop-08-05-impact-map-contract.test.ts`（C0共有Contractの互換境界を維持する既存Fixture修正だけ。新規テストケースは追加しない）
 - `tests/unit/awop-08-05-supervisor-impact-draft.test.ts`（関連範囲、stale Version、cross-project Edge、存在しないNodeの最小Unit Testだけ）
 - `tests/integration/awop-08-05-supervisor-impact-draft.test.ts`（Mock Supervisorから既存Draft保存境界までの最小Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-08-05-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-05-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Prisma Schema／Migration、既存Map制約、Generic Analyzer、Supervisor Adapter内部、画面／Route、既存の認可・Project Scope実装、既存Testの無関係な拡張、`package.json`、共有tsconfig、Ticket statusは変更しない。既存のMap Version／Draft保存Portを再利用し、追加Schemaや全体回帰Testが必要になった場合は実装を広げずCoordinatorへ返す。
 

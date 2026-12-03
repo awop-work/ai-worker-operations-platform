@@ -41,7 +41,7 @@ PR #15のService-wide Repository Ownership機能は要件上必要であり、�
 - `tests/integration/awop-02-02-persistence-contract.test.ts`（Migration／active ownership assertionの最小更新だけ）
 - `tsconfig.control-plane-tests.json`
 - `.github/workflows/ci.yml`
-- `implementation-tasks/summaries/AWOP-02-09-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-09-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存Migrationの書換え、Web／Runner、外部Git、UI、他領域のAPI、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。正規化後の衝突を黙って削除・上書き・任意Projectへ移動しない。秘密、Project越境情報、Raw DataをAudit／Test／Summaryへ保存しない。追加Pathが必要な場合は実装を広げず、理由を`partial` Reportへ返す。
 

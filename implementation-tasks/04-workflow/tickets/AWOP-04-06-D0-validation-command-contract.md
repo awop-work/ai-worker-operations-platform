@@ -50,4 +50,4 @@ Contractで要求されたValidationと検証対象SnapshotをVerifier Command�
 
 Attempt 02のReportと3つの変更Pathを照合し、CommandがContractのValidation要件とRepositoryを越えず、Repository、基準Commit、Execution、内容識別子、Contract Versionを追跡できることを確認した。専用Schema Unit Test 4件、対象コードのTypeScript検査、ESLint、`git diff --check`は成功。`npm run typecheck:control-plane-tests`は共有`@awop/protocol`の型定義不足と既存Prisma生成型との不整合で失敗した。Ticket必須の検証は成功している。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-06-D0/20260915T062124Z-worker-2-attempt-02.md`; Runtime実差分の`src/control-server/workflow/validation-command/`、`tests/unit/awop-04-06-d0-validation-command-contract.test.ts`。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-06-D0/20260915T062124Z-worker-2-attempt-02.md`; Runtime実差分の`src/control-server/workflow/validation-command/`、`tests/unit/awop-04-06-d0-validation-command-contract.test.ts`。

@@ -42,7 +42,7 @@ Control Serverが同一の整合点で取得したPostgreSQL Snapshot／DB dump�
 - `prisma/migrations/00000000000026_awop_10_03_backup_payloads/migration.sql`（本修正専用のForward Migration一件）
 - `tests/unit/awop-10-03-c0-backup-generation.test.ts`
 - `tests/integration/awop-10-03-c0-backup-generation.test.ts`
-- `implementation-tasks/summaries/AWOP-10-03-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存Artifact Repository／Lifecycle／Audit／Restore操作、`backup-retention.ts`、C1固有Test、外部S3／IAM／Credential／Upload、Keychain／KMS、公開API、UI、package設定、tsconfig、既存Migration、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。C0のMockはCapturePortの局所Test実装として再利用できるが、呼出し側がMetadata／Checksumを自己申告するだけの経路を残さない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

@@ -13,7 +13,7 @@
 - `src/local-runner/reconnect-reconcile.ts`
 - `tests/unit/awop-05-09-reconnect-reconcile.test.ts`
 - `tests/integration/awop-05-09-reconnect-reconcile.test.ts`
-- `implementation-tasks/summaries/AWOP-05-09-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-09-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のCheckpoint、Operation Journal、Transport／Session、Task Worktree、Runner Queueの契約を利用する。必要な依存は注入Portで表現し、未提供のHost bootstrap、Production起動入口、Server API／Schema／Migration、UI、Package、既存C0／C1の形式変更は行わない。Ticket status、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、親TicketはCoordinatorが管理する。
 

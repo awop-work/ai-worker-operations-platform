@@ -53,6 +53,6 @@ AWOP-10-03-C0、AWOP-09-08、AWOP-13-07はDONEであり、B-04／B-07 Revision 1
 - `src/control-server/backup/backup-retention.ts`（新規、日次実行契約、直近3成功世代保持、4世代目成功後の最古削除、失敗時保持、Checksumによる破損検査、削除記録の復元前再適用、B-07個別承認境界だけ）
 - `tests/unit/awop-10-03-c1-backup-retention-integrity.test.ts`
 - `tests/integration/awop-10-03-c1-backup-retention-integrity.test.ts`
-- `implementation-tasks/summaries/AWOP-10-03-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/backup/backup-generation.ts`、既存Artifact／Audit／Restore実装、Prisma Schema／Migration、Package、共有tsconfig、既存Test、Ticket状態、README、`EXECUTION_ORDER.md`、外部S3／IAM／Credential／接続／Uploadは変更しない。C0の公開関数と型を再利用し、新規共有Pathや既存File変更が必要になった場合は実装を広げず、理由をpartial Reportで返す。外部Resource作成・削除、Data送信、実Keychain／KMS操作は行わず、Synthetic Fixture／Mockで検証する。

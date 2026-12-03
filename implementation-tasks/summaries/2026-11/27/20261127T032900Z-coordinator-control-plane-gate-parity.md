@@ -10,7 +10,7 @@
 
 - Dashboard と Task Detail の14応答を照合した。担当者、現承認者、Project 内の Task、別 Project の Task 参照など、12応答は HTTP ステータスと JSON が一致。別 Project の Task は404だった。
 - 承認担当外の閲覧者について、旧版との2応答の差は Human Gate と Map Change Approval の公開範囲に限定されていた。現行要件 §14.2 は現在の承認者、Task 担当者、未割当 OPEN Gate に対する担当設定権限のある Project Admin に承認詳細を限定するため、Rust の非開示を確認した。[公開範囲の要件](../../../../requirements/09-interface-and-artifacts.md#142-project-dashboard)
-- 独立した Human Gate 一覧で、`approverId` に保存された本人宛ての Gate が欠ける差を再現し、修正した。明示的な未割当と曖昧なデータも個別 HTTP 試験で確認した。[修正と試験](../../AWOP-09-19-C34/20261127T032900Z-coordinator-rust-legacy-human-gate-approver.md)
+- 独立した Human Gate 一覧で、`approverId` に保存された本人宛ての Gate が欠ける差を再現し、修正した。明示的な未割当と曖昧なデータも個別 HTTP 試験で確認した。[修正と試験](../../tickets/09-interface-and-artifacts/AWOP-09-19-C34/20261127T032900Z-coordinator-rust-legacy-human-gate-approver.md)
 
 Browser HTTP の通し試験では、コメント試験が作った簡略な APPROVED の契約も Request 一覧の対象に入り、503となった。同じ隔離 DB でその合成 Request を一覧の対象から外し、Request 一覧と詳細の個別 HTTP 試験を実行した。公開の承認済み Request、本人限定の下書き、他人の Request の拒否、非公開 Evidence の除外を確認した。通し試験全体の成功は未確認。
 

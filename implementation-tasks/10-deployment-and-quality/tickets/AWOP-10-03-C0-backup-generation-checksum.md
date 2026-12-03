@@ -49,6 +49,6 @@ attempt-01 Report／Summaryと実差分を確認し、変更が本TicketのWrite
 - `tests/unit/awop-10-03-c0-backup-generation.test.ts`
 - `tests/integration/awop-10-03-c0-backup-generation.test.ts`
 - `tests/integration/prisma-baseline.test.ts`（本Ticket migrationのbaseline追随だけ。必要な場合のみ）
-- `implementation-tasks/summaries/AWOP-10-03-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存Artifact Repository／lifecycle／Audit実装、Restore実装、S3 Bucket／IAM／Credential／外部接続、既存Migrationの改変、Package、共有tsconfig、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、他Ticketは変更しない。B-04／B-07の承認値をSynthetic Fixture／Mockで検証し、外部Resource作成・Uploadを行わない。新規Pathまたは共有設定が必要と判明した場合は、実装を広げず必要最小Pathと理由をpartial ReportでCoordinatorへ返す。

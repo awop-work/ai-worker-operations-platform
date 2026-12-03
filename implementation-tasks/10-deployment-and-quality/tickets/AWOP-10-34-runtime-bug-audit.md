@@ -38,7 +38,7 @@
 ## Coordinator記録
 
 - ID訂正: 調査時はローカル未取得の既存IDと衝突してAWOP-10-32を使用した。最新mainのAWOP-10-32は別の受入済みPRレビュー修正Ticketであるため、本調査と6子Ticketの正式IDを未使用AWOP-10-34へ訂正した。DONEの調査Evidenceを引き継ぎ、新規修正Ticketは作成していない。
-- 旧attempt ReportとTooling生成Summaryは当時のAWOP-10-32-C1〜C6のIDで保持する。保存先はimplementation-tasks/summaries/AWOP-10-32-C1〜C6。本調査への受入Evidenceであり、既存PRレビュー修正AWOP-10-32の子Ticketではない。
+- 旧attempt ReportとTooling生成Summaryは当時のAWOP-10-32-C1〜C6のIDで保持する。保存先はimplementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-32-C1〜C6。本調査への受入Evidenceであり、既存PRレビュー修正AWOP-10-32の子Ticketではない。
 - 調査文書の現在の実体はdocs/audits/2026-10-02/AWOP-10-34-C1.md〜C6.md。旧Report/生成Summaryのchanged_pathsは改番前の保存先を示し、各子の番号C1〜C6で現在の正式Ticket/文書へ対応する。
 - Branch: coordination/awop-10-32-runtime-audit-20261002
 - Snapshot: 2026-10-02ローカルCheckout。外部接続なし。

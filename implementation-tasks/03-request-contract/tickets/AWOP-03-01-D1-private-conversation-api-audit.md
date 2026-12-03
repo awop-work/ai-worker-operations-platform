@@ -18,7 +18,7 @@ D0のRequest永続化契約へRequester限定の作成・取得、存在秘匿�
 - `src/control-server/request/request-api.ts`
 - `tests/integration/awop-03-01-request-api.test.ts`
 - `tsconfig.awop-03-01-d1.json`
-- `implementation-tasks/summaries/AWOP-03-01-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-01-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/request/request-state.ts`、`src/control-server/persistence/request-repository.ts`、Browser Project Scope実装、Audit C0実装、共有`tsconfig`、`package.json`はRead Scopeとし、変更しない。09-01-C1の認証共通境界を先取りして変更せず、受入済みのBrowser認可契約を利用する。
 

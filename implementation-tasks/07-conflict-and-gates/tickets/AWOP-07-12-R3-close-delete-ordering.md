@@ -32,7 +32,7 @@ R1のdurable handoffとR2のserver-owned targetを使い、PR CloseのResultとa
 - `src/control-server/workflow/finalizer/index.ts`（R3 sequencerの公開exportだけ）
 - `tests/unit/awop-07-12-r3-close-delete-ordering.test.ts`
 - `tests/integration/awop-07-12-r3-close-delete-ordering.test.ts`
-- `implementation-tasks/summaries/AWOP-07-12-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存C0の純粋Remote Command契約、R1のhandoff persistence、R2のtarget binding、R4のterminal transaction、R5のRevert bindingは変更しない。Schema／Migrationが必要な場合はR1のdurable handoffを再利用し、追加Tableが避けられない理由を先に`partial` Reportで返す。Git／GitHub／Providerへの直接接続は行わない。
 

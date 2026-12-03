@@ -43,7 +43,7 @@ PR #17の最新レビュー（Head `e17d25b`、High 2件）は、親Ticketと要
 - `tests/integration/awop-06-09-project-fair-admission/`
 - `tests/integration/awop-06-02-claim-reservation-transaction.test.ts`
 - `tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`（Conflict fence統合後のChild receipt fixture接続を検証する場合に限る）
-- `implementation-tasks/summaries/AWOP-06-09-R2/`（担当Workerの本Ticket用Summaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-09-R2/`（担当Workerの本Ticket用Summaryだけ）
 
 上記以外のPathは変更しない。`.github/workflows/ci.yml`、`tsconfig.control-plane-tests.json`、Prisma Schema／Migration、Web／Runner／Protocol、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は対象外とする。CI／Test収集の共有変更はAWOP-06-09-R1で受入済みのため、今回再度触らない。B-09の実測前にProductionの具体的な上限、待機時間、Scheduler重みを追加しない。
 

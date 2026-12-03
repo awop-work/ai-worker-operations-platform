@@ -14,7 +14,7 @@ F1〜F4-R1完了後の現行Snapshotで、なお残る肥大Fileを全件再計�
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-10-18-C3-R1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R1/`
 
 ## 対象
 
@@ -64,7 +64,7 @@ F1〜F4-R1完了後の現行Snapshotで、なお残る肥大Fileを全件再計�
 
 ## Coordinator受入確認
 
-- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R1/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-R1/20260904T060744Z-worker-1.md`を確認し、`_collect AWOP-10-18-C3-R1`を実行した。
+- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R1/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R1/20260904T060744Z-worker-1.md`を確認し、`_collect AWOP-10-18-C3-R1`を実行した。
 - Reportの`changed_paths`は本TicketのWrite ScopeにあるSummary 1件だけで、Product Source、Test、設定、Migration、Document、runtimeに変更はない。
 - 追跡1,430件・Text 1,430件、500行以上94件、1,000行以上6件を全件台帳化し、`check:file-size`の既存WARN 2件、failure 0、read-errors 0を確認した。
 - 1,000行以上のうち、Credential lifecycle、Transport Session、Invite lifecycleは単一Facade／状態機械／Transaction境界として現状維持、`macos-d3-host-runner.ts`はbundle verificationとbroker／cleanupの分割候補と判定した。Draft ingress inputのpayload／message parser分離も別候補として記録した。

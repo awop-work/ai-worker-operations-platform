@@ -10,10 +10,10 @@
 
 [直前の C1〜C10 検証](20261126T114054Z-coordinator-control-plane-rust-service-and-parity.md) に続き、旧版との比較で確認した差を Control Plane の作業ツリーへ反映した。
 
-- C3。既存の初期計画が承認結果と一致する場合は同じ計画を使い、異なる Task や依存関係を拒否した。[承認結果の再送](../../AWOP-09-21-C2/20261126T122322Z-coordinator-rust-approved-plan-replay.md)
-- C4。Web の自己受領と Runner CLI の受領に、設定済みの Project 上限とサービス全体の上限を接続した。[受領の上限判定](../../AWOP-06-09-R1/20261126T122503Z-coordinator-rust-receipt-admission.md)
+- C3。既存の初期計画が承認結果と一致する場合は同じ計画を使い、異なる Task や依存関係を拒否した。[承認結果の再送](../../tickets/09-interface-and-artifacts/AWOP-09-21-C2/20261126T122322Z-coordinator-rust-approved-plan-replay.md)
+- C4。Web の自己受領と Runner CLI の受領に、設定済みの Project 上限とサービス全体の上限を接続した。[受領の上限判定](../../tickets/06-task-assignment/AWOP-06-09-R1/20261126T122503Z-coordinator-rust-receipt-admission.md)
 - C5。仕様競合の Gate を Member へ引き継げると仮定していた既存試験を修正し、Member への移管拒否と Project Admin への移管を確認した。判断できるのは現在の承認者である。
-- C6。初回配送と一致する再送から保留操作を継続し、内容が完全一致する場合に旧形式チェックサムを補正する。[Finalizer 結果配送](../../AWOP-09-19-C11-D2/20261126T122322Z-coordinator-rust-finalizer-result-replay.md)
+- C6。初回配送と一致する再送から保留操作を継続し、内容が完全一致する場合に旧形式チェックサムを補正する。[Finalizer 結果配送](../../tickets/09-interface-and-artifacts/AWOP-09-19-C11-D2/20261126T122322Z-coordinator-rust-finalizer-result-replay.md)
 - C9。`awop-db plan-local` と `apply-planned-local` を追加した。適用直前に旧 Prisma と同じ排他下で未適用の範囲を比較し、変更を検出した場合は SQL 実行前に停止する。
 - C10。Linux amd64 配布物の生成 CLI を追加し、Rust CI の Linux x64 ジョブに再生成・バイト比較・SHA-256 検査を組み込んだ。
 

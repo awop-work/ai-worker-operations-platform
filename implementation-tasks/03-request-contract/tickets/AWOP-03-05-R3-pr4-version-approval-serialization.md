@@ -57,7 +57,7 @@ Contract Version appendとApprovalのlatest判定を同一のProject／Contract 
 - `tests/unit/awop-03-05-d1-requester-approval.test.ts`
 - `tests/integration/awop-03-05-d0-contract-version-store.test.ts`
 - `tests/integration/awop-03-05-d1-requester-approval.test.ts`
-- `implementation-tasks/summaries/AWOP-03-05-R3/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-05-R3/`（CoordinatorがReportからmaterializeするSummary）
 
 既存のProject row／同等の承認対象Root lockを共有するために新しい共有Moduleが必要な場合は、Workerは理由をReportで返し、CoordinatorのScope確認を受ける。Prisma Schema／Migration、API Route、Workflow、他Repository、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。汎用Lock／Queue基盤を追加せず、既存Transaction境界を使う。
 

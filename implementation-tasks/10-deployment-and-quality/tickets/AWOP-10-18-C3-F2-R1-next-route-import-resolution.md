@@ -23,7 +23,7 @@ C3-F2のRoute責務分割後に、Next.js Turbopackの`build:web`で追加内部
 - `src/app/api/projects/[projectId]/roles/route.ts`
 - `src/app/api/projects/[projectId]/roles/route-input.ts`
 - `src/app/api/projects/[projectId]/roles/route-serialization.ts`
-- `implementation-tasks/summaries/AWOP-10-18-C3-F2-R1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F2-R1/`
 
 ## 対象
 
@@ -64,7 +64,7 @@ C3-F2のRoute責務分割後に、Next.js Turbopackの`build:web`で追加内部
 
 ## Coordinator受入確認
 
-- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F2-R1/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-F2-R1/20260904T051514Z-worker-1.md`を確認した。
+- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F2-R1/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F2-R1/20260904T051514Z-worker-1.md`を確認した。
 - 実差分はWrite Scope内の8つのRoute ModuleとSummaryに限定され、9つ目の`requests/route-input.ts`は相対Import変更が不要なため未変更である。
 - 拡張子付き相対Importを既存`@/src/...` aliasへ統一し、Next.js/TurbopackのRoute Module解決を修正した。Web側はaliasを解決し、compiled側は既存rewriteで`.js`相対Importになることを確認した。
 - Route公開Export、入力検証、認証・認可、CSRF、Project Scope、Response／Transaction契約、F2の責務境界に変更がないことを実差分から確認した。

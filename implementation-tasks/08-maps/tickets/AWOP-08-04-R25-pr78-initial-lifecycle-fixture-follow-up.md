@@ -21,7 +21,7 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 ## Write Scope
 
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R25/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R25/`（新規Summaryのみ）
 
 Production code、R22のcommit同一性実装、R23／R24、他のFixture、画面／Route、`package.json`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 

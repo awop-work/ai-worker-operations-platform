@@ -25,7 +25,7 @@ Task Groupを単一担当としてClaimせず、各子Taskの明示Assignee、El
 - `src/control-server/task-assignment/task-group/child-task-receipt-transaction.ts`（新規）
 - `tests/unit/awop-06-04-child-task-receipt-transaction.test.ts`（新規）
 - `tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-06-04-C0/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-C0/`（新規Summaryのみ）
 
 既存のClaim Transaction、Prisma schema／migration、共有fixture、package設定、Ticket状態は変更しない。既存実装またはDB schemaの修正が必要と判明した場合は、Write Scopeを拡張せずCoordinatorへ返す。
 

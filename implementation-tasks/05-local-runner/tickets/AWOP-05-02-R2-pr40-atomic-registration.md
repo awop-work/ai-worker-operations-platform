@@ -28,7 +28,7 @@ PR #40のレビュー指摘に対応し、Pairing Code消費とRunner登録結�
 - `tests/integration/awop-05-02-registration.test.ts`
 - `tests/integration/prisma-baseline.test.ts`
 - `implementation-tasks/05-local-runner/tickets/AWOP-05-02-R2-pr40-atomic-registration.md`
-- `implementation-tasks/summaries/AWOP-05-02-R2/`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-02-R2/`
 
 既存のRunner／Pairing永続化を最小限に変更する。新しいPackage、汎用Retry基盤、HTTP／WSS Endpoint、CLI Command、Keychain／Session／Repository Bindingは追加しない。WorkerはBranch操作、Ticket状態変更、PR操作を行わない。
 

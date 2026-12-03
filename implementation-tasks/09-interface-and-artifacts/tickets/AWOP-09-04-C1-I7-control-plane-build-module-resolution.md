@@ -18,7 +18,7 @@ AWOP-09-04のHuman Gate／Project settings Compositionが参照する既存NodeN
 ## Write Scope
 
 - `next.config.ts`（失敗ログで特定されたHuman Gate ResubmissionとProject settings Readの2 importに必要な最小Turbopack aliasだけ）
-- `implementation-tasks/summaries/AWOP-09-04-C1-I7/`（Coordinator回収時に生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I7/`（Coordinator回収時に生成するSummaryだけ）
 
 上記以外のApplication source、Persistence／Domain／認可、Package／Lockfile、Schema／Migration、Test、CI Workflow、Ticket statusは変更しない。
 

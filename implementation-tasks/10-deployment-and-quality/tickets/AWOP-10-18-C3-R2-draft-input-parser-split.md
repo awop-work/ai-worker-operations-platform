@@ -19,7 +19,7 @@
 - `src/control-server/analysis/change-set-draft-message-input.ts`
 - `tests/unit/awop-08-03-change-set-draft.test.ts`
 - `tests/unit/awop-08-03-analyzer-privacy-server-validation.test.ts`
-- `implementation-tasks/summaries/AWOP-10-18-C3-R2/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R2/`
 
 ## 対象
 
@@ -67,7 +67,7 @@
 
 ## Coordinator受入確認
 
-- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R2/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-R2/20260904T062740Z-worker-1.md`を確認し、`_collect AWOP-10-18-C3-R2`を実行した。
+- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R2/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R2/20260904T062740Z-worker-1.md`を確認し、`_collect AWOP-10-18-C3-R2`を実行した。
 - Reportの変更Pathは本TicketのSource 3件とSummaryだけであり、R3のD3 Source、Test、requirements、Schema、Migration、Package、runtimeへの変更はない。
 - `change-set-draft-ingress-input.ts`を入力形式選択・scope照合のFacadeへ縮小し、payload parserを688行、message／scope parserを194行の責務別内部Moduleへ移した。既存Facadeの公開入口とaliasは維持し、内部相互利用に必要なExport以外の新規公開APIは追加していない。
 - allowlist、unknown入力検証、path／Digest／MapVersion、Project／Repository／Task／Evidence scope、privacy／fullDiff拒否、Error code／field契約、既存CallerとTest discoveryを確認した。対象Testのassertion、name、fixture、意味は変更されていない。

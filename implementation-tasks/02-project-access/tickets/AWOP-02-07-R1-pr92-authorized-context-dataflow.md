@@ -15,7 +15,7 @@ D3の専用Integration Testを、Browser／Runnerの実認可入口が返す`ALL
 ## Write Scope
 
 - `tests/integration/awop-02-07-project-scope.test.ts`
-- `implementation-tasks/summaries/AWOP-02-07-R1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-07-R1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の認可入口、Queue／Artifact Repository、Audit Writer、Schema／Migration、Ticket状態、共有設定は変更しない。テストの正常系で`createProjectContext`または`createProjectScopePrincipal`を直接発行して認可結果を代用しない。必要なContextとPrincipalはBrowser／Runner認可結果から取得する。
 

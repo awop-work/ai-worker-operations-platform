@@ -26,7 +26,7 @@ I2が定義したProject／Task Group bindingを、Dashboardが参照する実�
 - `src/control-server/task-assignment/task-group-dashboard-display-producer.ts`（I2のRead／persistence契約を利用して、server-owned Task Group作成情報をdurable bindingへ渡すproducer。新規状態機械は持たない）
 - `tests/unit/awop-09-03-c0-i4-task-group-display-producer.test.ts`
 - `tests/integration/awop-09-03-c0-i4-task-group-display-producer.test.ts`
-- `implementation-tasks/summaries/AWOP-09-03-C0-I4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 I2が所有する`task-group-dashboard-display-source.ts`、`task-group-dashboard-display.ts`、既存のSchema／Migrationは参照専用とする。
 

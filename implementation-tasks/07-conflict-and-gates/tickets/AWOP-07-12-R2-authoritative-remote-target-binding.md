@@ -23,7 +23,7 @@ Cancel対象のPR／Task専用Remote Branch／統合済み基準Branch候補を�
 - `src/control-server/workflow/finalizer/remote-cancel-target-binding.ts`
 - `tests/unit/awop-07-12-r2-remote-target-binding.test.ts`
 - `tests/integration/awop-07-12-r2-remote-target-binding.test.ts`
-- `implementation-tasks/summaries/AWOP-07-12-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 新しいモデルは既存のTask、Snapshot、Finalizer Result／evidenceの識別子を安全な値として保持し、既存モデルの関係定義や共通Schemaを広げる必要がある場合は、変更前にCoordinatorへ`partial`で返す。R1のCancel Review handoff、R3のClose／Delete順序、R4のterminal transaction、R5のRevert bindingは変更しない。
 

@@ -14,7 +14,7 @@
 - `src/control-server/task-assignment/task-state-repository.ts`（新規。Control Server専用のTask更新と表示状態／内部工程履歴AppendのTransaction境界）
 - `tests/unit/awop-04-01-D1-transition-guard-history.test.ts`
 - `tests/integration/awop-04-01-D1-transition-guard-history.test.ts`
-- `implementation-tasks/summaries/AWOP-04-01-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-01-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 D0で確定した`task-state-contract.ts`、`task-workflow.prisma`の履歴Schema、Migration `00000000000028`は読み取り・利用のみとし、既存履歴SchemaやMigrationを変更しない。`queue/`、`claim-reservation/`、Runner／Lease、API、Human Gate、Cancel、WAITING解除・DONE条件（D2）、`package.json`、tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域READMEは変更しない。RunnerやWorkerからの直接状態更新を受け付けないServer側境界をこのScope内で固定し、D2が同じRepositoryを利用する。
 

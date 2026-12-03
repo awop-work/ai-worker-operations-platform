@@ -6,7 +6,7 @@
 
 この記録は `RC-2026-10-03-A` の**ローカル候補選定**であり、Release Readinessの合格、本番公開承認、稼働環境の状態を示さない。Source Commitを指定し、ProtocolとRunnerの局所Build出力は各2回の一致を確認した。Webも2回Build成功したが、Next生成物のFile集合・bytesには差がある。Control Planeのcompiled入口も各2回成功し、隔離Prisma Clientを使った標準wrapperも1回成功した。正式配布物と実環境の照合は未完了。以下の未解決差異を閉じるまでCandidateは確定扱いにしない。
 
-Control Plane標準wrapperの[attempt 14](../../implementation-tasks/summaries/AWOP-11-01/20261003T055711Z-worker-1-attempt-14.md)と文書限定訂正の[attempt 15](../../implementation-tasks/summaries/AWOP-11-01/20261003T060741Z-worker-1-attempt-15.md)を回収済み。生成Clientは局所overlayへ解決し、共有依存内容の保持と旧出力1,797件の復元を確認した。新出力Next 450件／dist 1,340件は局所検証用に保持し、正式配布物へ転記しない。CLI Manifestのmetadata形式差とnext-env.d.tsのPath正規化を区別して記録した。標準wrapperの1回成功は再現比較を示さず、実環境設定・追加機能の実除外・横断受入・配布由来等の全体Gateは未確認のまま。
+Control Plane標準wrapperの[attempt 14](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261003T055711Z-worker-1-attempt-14.md)と文書限定訂正の[attempt 15](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261003T060741Z-worker-1-attempt-15.md)を回収済み。生成Clientは局所overlayへ解決し、共有依存内容の保持と旧出力1,797件の復元を確認した。新出力Next 450件／dist 1,340件は局所検証用に保持し、正式配布物へ転記しない。CLI Manifestのmetadata形式差とnext-env.d.tsのPath正規化を区別して記録した。標準wrapperの1回成功は再現比較を示さず、実環境設定・追加機能の実除外・横断受入・配布由来等の全体Gateは未確認のまま。
 
 | 項目 | 記録 |
 | --- | --- |
@@ -38,7 +38,7 @@ AWOP-11-01 attempt 4で、上記Protocol Sourceを既存依存で2回Compileし�
 | --- | --- |
 | 出力Manifest SHA-256 | `4426a36efc071e5b130d521aec44a147a9c9467320751150ed8a7b900a55e4d5` |
 | Path集合SHA-256 | `00f0ecd99d7f80ed76111c049a94cf4f74980edffe1162fc4f924c0e5e05eeac` |
-| Evidence | [永続Summary](../../implementation-tasks/summaries/AWOP-11-01/20261002T222003Z-worker-1-attempt-04.md) |
+| Evidence | [永続Summary](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261002T222003Z-worker-1-attempt-04.md) |
 
 実使用Node／npmはengines範囲内だが、`.nvmrc`のNode 24.14.0とpackageManagerのnpm 11.9.0とは異なる。このToolchainを記録した局所結果であり、固定Toolchainでの全4 Runtime Build、別環境再現、Application依存内生成物の由来、配布Artifactの受入を代替しない。局所`dist`は下流へ配布Artifactとして引き渡していない。Source・共有依存・lockfileの変更や依存取得は行っていない。
 
@@ -52,7 +52,7 @@ AWOP-11-01 attempt 5で、上記Runner SourceをNode 24.18.0／npm 11.16.0／Typ
 | --- | --- |
 | TSV Manifest SHA-256 | `011713a9aa2932ff497e9ba8dbba9ddc617e1c78e1e21e33f35186325257599f` |
 | 改行区切りPath集合SHA-256 | `78af6e4bfeab3c4a366a656030199dce9e564cc94d69bc72b5194acabf4690f4` |
-| Evidence | [永続Summary](../../implementation-tasks/summaries/AWOP-11-01/20261002T224640Z-worker-2-attempt-05.md) |
+| Evidence | [永続Summary](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261002T224640Z-worker-2-attempt-05.md) |
 
 Manifestの形式はPath・tab・SHA-256・改行であり、ProtocolのJSON Manifest形式とは異なる。Native Binaryは実行せず、署名・公証済み配布Artifactとして受け入れていない。通常Checkout、Source、依存、lockfileを変更していない。配布物・実環境Gateは未確認。
 
@@ -64,7 +64,7 @@ AWOP-11-01 attempt 6で、上記Web SourceをNode 24.18.0／npm 11.16.0／TypeSc
 | --- | --- |
 | 2回目のTSV Manifest SHA-256 | `20e9743c793d125eb9c0bf95aa42f9a20827dbb4864dc5340758361f5261669b` |
 | 2回目の改行区切りPath集合SHA-256 | `525b88b4ea58e1af456c2d892825e02be97c41bcbef1b0804ef2b741ff9e9b73` |
-| Evidence | [永続Summary](../../implementation-tasks/summaries/AWOP-11-01/20261002T230214Z-worker-1-attempt-06.md) |
+| Evidence | [永続Summary](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261002T230214Z-worker-1-attempt-06.md) |
 
 Manifestは`.next/`を含むRepository相対Pathで集計し、Coordinatorは最終生成196 Fileと両hashを照合した。Build環境は非秘密の局所入力だけで、通常Checkoutの`.env`やSecret、DBを使っていない。Worktree内の`next-env.d.ts`生成差分は上記Source pin外の通常Webの既存差分とは別であり、通常Checkoutを変更していない。出力は局所検証用で、配布Artifactとして受け入れていない。
 
@@ -79,7 +79,7 @@ WorkerはRepository出力1,340 Fileの2回一致と、Next出力451→457 File�
 | `.next` | 456 | `21844c36b54f8c170f3d171b4cef6356a414c2048ea17f0f8f7e804e66469901` | `28e0549e6fe59aa67b735008b6e78de30333fa149dd0a684d8d12bd1435c5089` |
 | `dist` | 1,340 | `a08560a64306a71f433f2187ca17d5f7f7dab85b559eeeeb7a7ae2f0b3ab8a48` | `ef20f1669ee03261e0a9e3cee8deccbba0e429863213c324975d1577abac5f3b` |
 
-形式は`.next/`または`dist/`を含むRepository相対Pathをコードポイント順で並べた`Path + tab + SHA-256 + LF`。Path集合は同じ順の`Path + LF`である。[attempt 8 Summary](../../implementation-tasks/summaries/AWOP-11-01/20261002T231720Z-worker-1-attempt-08.md)はBuild時のWorker報告を保持する。[attempt 9 Summary](../../implementation-tasks/summaries/AWOP-11-01/20261002T232008Z-worker-1-attempt-09.md)で同じ最終実体・形式・hashを確認した。終了後のFile数差の原因は根拠なしに断定しない。C0の既存Test差分は同一SHAで保存し、一時依存symlinkの削除を確認した。生成物は局所検証用で、署名済み配布Artifactや下流入力として受け入れていない。
+形式は`.next/`または`dist/`を含むRepository相対Pathをコードポイント順で並べた`Path + tab + SHA-256 + LF`。Path集合は同じ順の`Path + LF`である。[attempt 8 Summary](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261002T231720Z-worker-1-attempt-08.md)はBuild時のWorker報告を保持する。[attempt 9 Summary](../../implementation-tasks/summaries/tickets/11-release-plan/AWOP-11-01/20261002T232008Z-worker-1-attempt-09.md)で同じ最終実体・形式・hashを確認した。終了後のFile数差の原因は根拠なしに断定しない。C0の既存Test差分は同一SHAで保存し、一時依存symlinkの削除を確認した。生成物は局所検証用で、署名済み配布Artifactや下流入力として受け入れていない。
 
 ## Migration inventory
 

@@ -22,7 +22,7 @@
 - `src/auth/server-bootstrap.ts`（Dashboard Read Routeをprocess-owned Compositionへ接続する最小変更だけ）
 - `tests/unit/awop-09-03-c0-i1-project-dashboard-read.test.ts`
 - `tests/integration/awop-09-03-c0-i1-project-dashboard-read.test.ts`
-- `implementation-tasks/summaries/AWOP-09-03-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存のRequest／Contract／Approval／Role／Audit Route、既存Read Modelの業務規則、Task状態遷移、Queue／Claim／Lease／Reservationの状態変更、Schema／Migration、Protocol、Runner、Web、`package.json`、共有設定、既存Test、Ticket status、README、EXECUTION_ORDER、mainは変更しない。上記の既存Read Model／Domain Portだけでは必要な投影を構成できない場合は実装を拡張せず、`partial` Reportで不足する境界を返す。
 

@@ -25,7 +25,7 @@
 - `tests/unit/reset-test-database.test.ts`
 - `tsconfig.repository-agents.json`
 - `tsconfig.repository-maintenance.json`
-- `implementation-tasks/summaries/AWOP-13-12/`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-12/`
 
 `requirements/`、Product Source、Migration、`.agents/coordination`、実装用`src/`、削除対象以外のTest、不要な依存Packageは変更しない。設定2ファイルは今回削除するTestのinclude参照だけを除去する。曖昧なTestは削除せず、Summaryに未確認として記録する。
 

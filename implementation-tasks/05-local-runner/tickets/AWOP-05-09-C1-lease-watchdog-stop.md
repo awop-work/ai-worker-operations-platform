@@ -17,7 +17,7 @@
 - `tests/integration/awop-05-05-heartbeat-lease.test.ts`
 - `tests/unit/awop-05-08-runner-boundary-composition.test.ts`
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
-- `implementation-tasks/summaries/AWOP-05-09-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-09-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 AWOP-05-09-C0のCheckpoint本体、Operation Journal本体、Process Group本体、Transport／Session、Credential Store／Keychain、Schema／Migration、Package、Ticket statusは変更しない。既存のC0 Checkpoint契約を利用し、別のCheckpoint形式や即時Cancel経路を作らない。
 

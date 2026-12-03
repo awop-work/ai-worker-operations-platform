@@ -31,7 +31,7 @@ C0で検証済みのRepository BindingからTask専用BranchとWorktreeを作成
 
 - `src/local-runner/task-worktree-lifecycle.ts`
 - `tests/integration/awop-05-07-task-worktree-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-05-07-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 ## 受け入れ条件
 

@@ -52,6 +52,6 @@ attempt-01／02のReport・Summaryと実差分を確認し、変更が本Ticket�
 - `docs/dev/runner-distribution.md`（新規、正式入口／手動手順／診断・伏字）
 - `tests/unit/awop-05-10-c0-distribution-signing.test.ts`
 - `tests/integration/awop-05-10-c0-distribution-signing.test.ts`
-- `implementation-tasks/summaries/AWOP-05-10-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `launch-agent-plist.ts`の既存契約、Runner実機／Keychain／notarization／外部Upload、他Ticketの既存Test、Package、共有tsconfig、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。署名資材取得／Import、Apple送信、配布物Upload、実LaunchAgent操作は行わず、Synthetic Fixture／Mockで局所Validationする。新規Pathまたは共有設定が必要と判明した場合は、実装を広げず必要最小Pathと理由をpartial ReportでCoordinatorへ返す。

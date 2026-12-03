@@ -14,7 +14,7 @@
 - `src/local-runner/artifact-secret-send-retry.ts`：必要な場合に限り、C0 ScannerとC1候補を接続するLocal送信再試行境界を追加する
 - `tests/unit/awop-09-09-secret-scanner-retry.test.ts`
 - `tests/integration/awop-09-09-secret-scanner-retry.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-C2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-C2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/local-runner/execution-slots-queue.ts`、`src/local-runner/artifact-secret-redaction.ts`、`src/local-runner/artifact-preview-share.ts`、AWOP-09-08 Artifact Repository／Preview Ingress、Schema／Migration、共有設定、Ticket状態は変更しない。Repository全体Scan、新しい汎用Queue、未検査データの迂回送信は追加しない。
 

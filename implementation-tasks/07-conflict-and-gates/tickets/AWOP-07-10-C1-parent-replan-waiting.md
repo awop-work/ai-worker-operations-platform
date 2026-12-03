@@ -12,7 +12,7 @@
 
 - `src/control-server/workflow/parent-task-replan-waiting.ts`（新規。C0の`ChildTaskCreationCandidate`と親Task／依存Graphの入力を受け、子Task・依存登録の受渡し、独立範囲の継続、子Task依存部分のWAITING、Change Reservation維持を表すServer-ownedな判定を返す副作用なし境界。既存Task state lifecycleの契約を再利用し、Project越境、自己依存、循環依存を拒否する）
 - `tests/integration/awop-07-10-c1-parent-replan-waiting.test.ts`（C0 ProposalからC1判定への接続、子Task／依存作成の受渡し、独立範囲、Reservation維持、WAITING、循環依存拒否を確認するin-process Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-07-10-C1/`（本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-10-C1/`（本Ticket用に新規作成するSummaryだけ）
 
 実Task／Task Plan／Task Dependencyの永続化、Task Group受領、Queue／Claim／Lease／Change Reservation／Executionのmutation、既存`task-state-lifecycle.ts`／`task-state-transition.ts`／`task-state-repository.ts`、C0 Proposal、Schema／Migration、API、UI、無関係な既存Test、`package.json`、共有tsconfig、他Ticket、Ticket status、README、EXECUTION_ORDER、mainは変更しない。判定結果の既存Workflowへの適用、実Task作成・依存登録、親Taskの状態更新とLease解放は既存のServer-owned Transaction境界へ渡し、WorkerまたはSupervisorから直接実行できる経路を追加しない。
 

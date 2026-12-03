@@ -21,7 +21,7 @@
 - `tests/unit/awop-05-09-reconnect-reconcile.test.ts`
 - `tests/integration/awop-05-09-reconnect-reconcile.test.ts`
 - `tests/integration/awop-05-09-recovery-fault-injection.test.ts`（B-03のOwner確認済み正常経路を維持する最小変更だけ）
-- `implementation-tasks/summaries/AWOP-05-09-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-09-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `RunnerTaskIngress`の公開契約、Checkpoint schema、Lease watchdog、process停止、Remote／Journal照合の意味、Cancel cleanupの回数・間隔・Owner確認、Server API／Schema／Migration、Host bootstrap、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。並列の受信Gateや新しいAvailability状態を追加せず、既存Reconcilerの状態遷移へ最小限に閉じる。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

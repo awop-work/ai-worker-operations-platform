@@ -23,7 +23,7 @@
 - `scripts/agents/macos-d3-host-runner.ts`
 - `tests/unit/agent-macos-d3-host-runner.test.ts`
 - `tsconfig.repository-agents.json`
-- `implementation-tasks/summaries/AWOP-05-03-D3-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D3-R1/`（新規Summaryのみ）
 
 ## 対象
 

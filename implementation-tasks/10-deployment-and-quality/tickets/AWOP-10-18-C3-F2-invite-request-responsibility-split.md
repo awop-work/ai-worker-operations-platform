@@ -37,7 +37,7 @@ C3監査で分割候補と判定したInvite、Confirmation、Runner Binding、R
 - `src/app/api/projects/[projectId]/invites/route-serialization.ts`
 - `src/app/api/projects/[projectId]/roles/route-input.ts`
 - `src/app/api/projects/[projectId]/roles/route-serialization.ts`
-- `implementation-tasks/summaries/AWOP-10-18-C3-F2/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F2/`
 
 ## 対象
 
@@ -73,7 +73,7 @@ C3監査で分割候補と判定したInvite、Confirmation、Runner Binding、R
 
 - 実差分はWrite Scopeに列挙した8つの対象Facade、そこから抽出した16の内部Module、F2 Summary、およびWrite Scopeの明示化に限定されている。対象外のTest、requirements、Schema、Migration、依存Packageの差分はない。
 - Routeの入力解析／Response serializationを分離しつつ、認証、CSRF、Role／Capability、Project Scope、Domain呼出し、Transaction境界はFacade側に保持されている。既存公開Caller向けのExport解決も確認した。
-- Worker Summary `implementation-tasks/summaries/AWOP-10-18-C3-F2/20260904T041514Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F2/attempt-01/coordination-report.json` を確認した。
+- Worker Summary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F2/20260904T041514Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F2/attempt-01/coordination-report.json` を確認した。
 - Worker実行結果：`npm run typecheck:web`、`npm run typecheck:repository-remaining`、`npm run build:repository-remaining:compiled`、対象ESLint、`git diff --check` は成功。対象compiled Testは45件成功、39件Skip、0件失敗、Invite Acceptance Unit Testは6件成功、0件失敗。
 - 専用PostgreSQLを必要とするIntegration TestのSkipは既存のopt-in条件によるもので、全体回帰とIntegration Gateは統合Snapshot／PR CIへ委譲する。
 
@@ -88,4 +88,4 @@ App RouterのRoute Handlerは公開されうる信頼境界として扱う。Rou
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 所有者：Coordinator
 - Base commit：`681faf7c5af780869a04f9ae303e297e685037b8`
-- 起点Summary：`implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
+- 起点Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3/20260904T014052Z-worker-3.md`

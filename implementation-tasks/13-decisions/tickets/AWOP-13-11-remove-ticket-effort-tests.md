@@ -15,7 +15,7 @@
 
 - `tests/unit/decision-checkers-ticket-effort.test.ts`
 - `tests/unit/decision-checkers.test.ts`の削除対象ファイル参照
-- `implementation-tasks/summaries/AWOP-13-11`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-11`
 
 Product Source、Decision Checker本体、手動`check:decisions`、`package.json`、Workflow、他のテストは変更しない。
 

@@ -58,15 +58,15 @@ Attempt 01は専用`local-test-db`環境を安全に用意できずCodex起動�
 
 Attempt 02は`completed`。Unit 10件、D0／D1 focused Test 19件、既存Task lifecycle Test 17件、対象ESLint、`db:validate`、`git diff --check`は成功。Coordinator reviewでは、D1のIntegration Testがin-memory transaction／Repository doublesを使い、実Prisma TransactionでのEvidence／Task永続化とExplore DONEの原子的適用を確認していないことを確認した。PersistenceとTransactionを伴うTicket Gateなので、Mockを実DB Evidenceの代わりにせず、専用Test DBを使うIntegration Testを追加・実行するまで`IN_PROGRESS`を維持する。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D1/20260915T075641Z-worker-1-attempt-02.md`; Runtime実差分の`src/control-server/workflow/explore-result-acceptance/`、`src/control-server/task-assignment/task-state-repository.ts`、D1 Unit／Integration Test。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D1/20260915T075641Z-worker-1-attempt-02.md`; Runtime実差分の`src/control-server/workflow/explore-result-acceptance/`、`src/control-server/task-assignment/task-state-repository.ts`、D1 Unit／Integration Test。
 
 Attempt 03は`partial`。専用DB Integration Testを追加し、D1 Unit 8件、非DB Integration 2件、対象ESLint、`db:validate`、`git diff --check`は成功。Worker Hostに安全なDB接続設定がなく、DB Gate 4件はSkip。Coordinatorが専用loopback `awop_test`で実行したDB Gateでは、正常系・Rollback・stale Executionの3件すべてが`EXPLORE_RESULT_ACCEPTANCE_PERSISTENCE_ERROR`で失敗した。実DB経路の原因を修正し、Coordinatorが再検証するまで`IN_PROGRESS`を維持する。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D1/20260915T083002Z-worker-1-attempt-03.md`; Coordinator実行のD1専用DB Integration（3件失敗、Skipなし）。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D1/20260915T083002Z-worker-1-attempt-03.md`; Coordinator実行のD1専用DB Integration（3件失敗、Skipなし）。
 
 Attempt 04は`partial`。Prisma TransactionとTaskPlan delegateのreceiverを保つ修正を行い、D1 Unit 9件、非DB Integration 2件、対象ESLint、`db:validate`、差分確認は成功。Worker HostではDB Gate 4件をSkipし、Control-plane TypeScript検査は既存の生成Prisma ClientにTask State model fieldsがないため失敗した。Coordinatorが同じGroup Worktreeへ専用`awop_test` DB Gateを再実行した結果、非DB 3件は成功したが、正常系・Rollback・stale ExecutionのDB 3件は同じ`EXPLORE_RESULT_ACCEPTANCE_PERSISTENCE_ERROR`で失敗し、Skipはなかった。receiver修正後もDB failureが残るため修正依頼し、Attempt 05をworker-1へ`none` profile／`control-plane`で再dispatchした。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D1/20260915T085502Z-worker-1-attempt-04.md`; Coordinator実行のD1専用DB Integration（3件失敗、Skipなし）。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D1/20260915T085502Z-worker-1-attempt-04.md`; Coordinator実行のD1専用DB Integration（3件失敗、Skipなし）。
 
 Attempt 05は`partial`。前回差分を引き継いでEOF空行を修正した。Typecheck、対象ESLint、`db:validate`、D1 Unit／非DB Integration 11件、`git diff --check`は成功し、Worker環境ではDB Integration 4件がSkip。Reportを回収し、Runtime上は`REVIEW / partial`。Workerは生成済みPrisma ClientのTask runtime fields不足を原因として報告したため、CoordinatorがGroup Worktreeで`db:generate`を実行した。専用loopback `awop_test`でCoordinatorがD1 compiled Integrationを実行し、正常受理、Rollback、stale Executionを含む6件がすべて成功、失敗／Skipは0件。Attempt outcomeは`partial`のためLifecycle上まだ受入できず、同じ差分の局所再確認と`completed` Reportをworker-2へ依頼した。Ticketは`IN_PROGRESS`を維持する。
 
@@ -74,7 +74,7 @@ Attempt 06はworker-2の`completed` Reportで回収。差分にSource変更は�
 
 Coordinator受入レビューでは、Acceptanceが個別Evidenceと`doneConditions`のboolean／`nextAction`だけを保存し、Explore Resultの`facts`、`hypotheses`、`unknowns`、`investigationTarget`、`expectedEvidence`、`readScope`、`writeCandidates`、`dependencies`を受理後に参照できる永続化先がないことを確認した。Resultを保存する本TicketのTarget／親ACを満たさないためAttempt 06は受入せず、既存Evidence／Taskモデルの範囲内で永続化し、DB Integrationで内容を検証するよう修正依頼。Schema／MigrationやWrite Scopeの拡張は行わない。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D1/20260915T100854Z-worker-2-attempt-06.md`; Runtimeの`src/control-server/workflow/explore-result-acceptance/`、`src/control-server/task-assignment/task-state-repository.ts`、D1 Unit／Integration Test。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D1/20260915T100854Z-worker-2-attempt-06.md`; Runtimeの`src/control-server/workflow/explore-result-acceptance/`、`src/control-server/task-assignment/task-state-repository.ts`、D1 Unit／Integration Test。
 
 Attempt 07は上記のResult永続化とDB Integration Assertionを対象にworker-2へ再Dispatch。worker-1のAWOP-04-07-D1 Attempt 01とはWrite Scopeが重複しない。
 
@@ -82,11 +82,11 @@ Attempt 07は`partial`で回収。Coordinatorが同一Source Snapshotのcompiled
 
 Coordinator reviewでは、Result payloadの`facts`／`hypotheses`／`unknowns`／`investigationTarget`／`expectedEvidence`／`dependencies`が秘密値・絶対Pathの検査を通らず`safeSummary`へ保存されることを確認した。既存のprivacy checkはEvidence itemの`summary`のみ対象。さらに全Result payloadを各Evidence rowへ複製しており、入力上限（各配列最大256要素、文字列最大8192文字）に対し書込量がEvidence件数倍になる。全永続化Textを安全検査し、snapshotを重複保存せずboundedな形で保持するよう依頼する。Ticketは`IN_PROGRESS`を維持。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D1/20260915T102210Z-worker-2-attempt-07.md`; Coordinator専用DB Integration 6/6成功。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D1/20260915T102210Z-worker-2-attempt-07.md`; Coordinator専用DB Integration 6/6成功。
 
 Attempt 08はprivacy検査、Result snapshotの重複／サイズ抑制と否定Testを対象にworker-1へ再Dispatch。Worker Reportでは全Result textのSecret／絶対Path検査、1 MiB JSON境界、Evidence snapshotの重複排除、canonical Evidence IDによるidempotencyを実装し、Schema／Migrationは変更していない。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D1/20260915T104841Z-worker-1-attempt-08.md`。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D1/20260915T104841Z-worker-1-attempt-08.md`。
 
 ## Coordinator受入記録
 

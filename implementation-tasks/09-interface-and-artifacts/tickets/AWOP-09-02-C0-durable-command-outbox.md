@@ -16,7 +16,7 @@
 - `prisma/migrations/00000000000029_awop_09_02_durable_command_outbox/`（新規前方Migrationだけ。既存Migrationは変更しない）
 - `tests/unit/awop-09-02-C0-durable-command-outbox.test.ts`
 - `tests/integration/awop-09-02-C0-durable-command-outbox.test.ts`
-- `implementation-tasks/summaries/AWOP-09-02-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-02-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Runner側Operation Journal、Transport／Session、Result再送・stale Guard、Git結果Reconcile、Task状態、Request Contract、既存AWOP-06-02の専用Test、既存Migration、`package.json`、tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域READMEは変更しない。別Queue基盤を追加せず、既存Transaction境界とOperation identityを再利用する。C1が再送、C2がGit通知喪失を担当する。
 

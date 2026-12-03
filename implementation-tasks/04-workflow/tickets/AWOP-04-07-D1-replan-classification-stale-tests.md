@@ -40,4 +40,4 @@ Attempt 01のReportと3つの変更Pathを照合し、すべてWrite Scope内で
 
 専用Unit Test 4件、`typecheck:repository-remaining`、`typecheck:control-plane-tests`、対象ESLint、Architecture Check、File-size Check（既存package-lock警告のみ、失敗なし）、差分Checkが成功。Unit Testは4分類、Execution／Contract不一致、INCONCLUSIVE、重複Resultを確認した。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-07-D1/20260915T101434Z-worker-1-attempt-01.md`; Runtimeの`src/control-server/workflow/evaluator-replan/`、`tests/unit/awop-04-07-d1-replan-classification-stale.test.ts`。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-07-D1/20260915T101434Z-worker-1-attempt-01.md`; Runtimeの`src/control-server/workflow/evaluator-replan/`、`tests/unit/awop-04-07-d1-replan-classification-stale.test.ts`。

@@ -25,7 +25,7 @@ PR #42で`main`へ統合済みのWork Area／Capability契約を、PR #45で承�
 - `src/control-server/persistence/work-area-capability-contract.ts`の削除
 - `tests/unit/awop-02-04-work-area-capability-contract.test.ts`の削除
 - `tests/integration/prisma-baseline.test.ts`の前方Migration table-state整合Testに直接必要な最小修正
-- `implementation-tasks/summaries/AWOP-13-19/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-19/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Workerは本Ticket、`implementation-tasks/EXECUTION_ORDER.md`、AWOP-02-04とD0〜D3のTicket、要件、ADR、Decision文書、過去Summary、既存Migrationを変更しない。CoordinatorがDecision Branch統合と進捗Metadataの競合解消を担当する。
 

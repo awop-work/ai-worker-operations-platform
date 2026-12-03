@@ -17,7 +17,7 @@ PR #77の最新Unit Test CI（run 522）で失敗した `detached daemon escape`
 - `tests/integration/awop-05-01-process-control/process-control.test.ts`（fixture起動待ちまたはCI再現性に直接対応する最小修正だけ）
 - `scripts/spikes/awop-05-01-process-control/index.ts`（失敗原因がSpike実装にある場合の最小修正だけ）
 - `.github/workflows/unit-test.yml`（原因がUnit Test CIの実行条件にある場合の最小修正だけ）
-- `implementation-tasks/summaries/AWOP-05-01-R2/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-01-R2/`（新規Summaryのみ）
 
 Conflict実装、AWOP-07-02の既存Source／Test、Local Runner本番経路、他のProcess／File／Network／Resource Spike、`package.json`、tsconfig群、既存Ticket／Summary、Ticket statusは変更しない。安全境界を弱めるためにdaemon escape検査、Process Group停止、既知descendantの残存判定、Release blocker判定を削除・緩和しない。失敗原因がWrite Scope外の場合は実装を広げずCoordinatorへ返す。
 

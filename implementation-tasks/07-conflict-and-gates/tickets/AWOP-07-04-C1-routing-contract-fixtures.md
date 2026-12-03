@@ -14,7 +14,7 @@
 - `src/control-server/conflict/uncertainty-routing-contract.ts`（新規。Routing理由、不足Evidence、Supervisor Proposal境界の契約だけ）
 - `tests/unit/awop-07-04-routing-contract.test.ts`（Routing理由と不足Evidenceの最小Unit Testだけ）
 - `tests/integration/awop-07-04-supervisor-proposal-routing.test.ts`（複合不明点からSupervisor Proposal境界までの最小Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-07-04-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-04-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Supervisor Adapter内部、Explore実行、Human Gate lifecycle、Task作成・永続化、既存Conflict Input／Snapshot／Decision、Prisma Schema／Migration、画面／Route、既存Testの無関係な拡張、`package.json`、共有tsconfig、Ticket statusは変更しない。C0のRouting規則を再実装せず、追加の全体回帰Testや未承認のProposal項目が必要になった場合は実装を広げずCoordinatorへ返す。
 

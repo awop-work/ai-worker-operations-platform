@@ -12,7 +12,7 @@
 
 - `src/control-server/workflow/timeout-retry-policy.ts`（Timeout／Retry上限と失敗分類のServer-owned policy）
 - `tests/unit/awop-04-02-D1-timeout-retry-policy.test.ts`
-- `implementation-tasks/summaries/AWOP-04-02-D1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-02-D1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 ## 目的
 

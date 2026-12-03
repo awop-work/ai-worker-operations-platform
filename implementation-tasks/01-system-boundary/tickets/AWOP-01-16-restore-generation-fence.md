@@ -60,4 +60,4 @@ P1 metadata訂正: AWOP-01-16 Summaryと上記Reviewのとおり、DB Integratio
 
 P2 metadata更新: Coordinatorは`w3-awop-01-04-db-evidence-rerun-20260827` attempt 2を受け入れ、専用`awop_test`でAWOP-01-16のCurrent／stale／future判定DB Test 1件がPassし、Fixture Cleanupがcleanであることを確認したため、DB検証checkboxとTicket statusを確定した。
 
-- [AWOP-01-04 DB Evidence Rerun Summary](../../../implementation-tasks/summaries/AWOP-01-04/20260826T174129Z-worker-1.md)
+- [AWOP-01-04 DB Evidence Rerun Summary](../../summaries/tickets/01-system-boundary/AWOP-01-04/20260826T174129Z-worker-1.md)

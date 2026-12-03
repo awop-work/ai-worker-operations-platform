@@ -18,7 +18,7 @@
 - `src/control-server/persistence/dashboard-operation-read-serializer.ts`（Operation／Cancel後処理の安全な表示項目を固定するserializerだけ）
 - `tests/unit/awop-09-03-c0-i3-operation-cancel-cleanup-read.test.ts`
 - `tests/integration/awop-09-03-c0-i3-operation-cancel-cleanup-read.test.ts`
-- `implementation-tasks/summaries/AWOP-09-03-C0-I3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存のAWOP-09-02 Operation ID／durable Result／Reconcile、AWOP-05-09のRunner／B-03 observation、AWOP-07-11のCancel状態契約を読むだけとし、`src/control-server/persistence/project-dashboard-read-model.ts`、AWOP-09-03-C0-I1のRoute／serializer、Command Outbox、Operation Journalのmutation、Cancel状態機械、Task／ReservationのTransaction、Schema／Migration、Web、Runner、Transport、Protocol、package、共有設定、既存Test、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。既存のdurable Result／observationをControl Planeから読むために別の永続化やingressが必要な場合は、重複台帳を作らず、必要な正式依存と理由を`partial` Reportで返す。
 

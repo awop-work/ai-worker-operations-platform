@@ -19,7 +19,7 @@ C2のPath安全性実装がmacOS標準の`/var -> /private/var` symlinkを含む
 - `src/local-runner/task-worktree-lifecycle.ts`
 - `tests/integration/awop-05-07-task-worktree-lifecycle.test.ts`
 - `tests/integration/awop-05-07-path-safety.test.ts`
-- `implementation-tasks/summaries/AWOP-05-07-C2-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C2-R1/`（新規Summaryのみ）
 
 ## 対象
 

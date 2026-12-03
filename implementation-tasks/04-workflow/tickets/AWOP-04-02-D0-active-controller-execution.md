@@ -15,7 +15,7 @@
 - `src/control-server/persistence/command-outbox/command-result-authorization.ts`（失効Execution Resultを適用しない最小接続だけ）
 - `tests/unit/awop-04-02-D0-active-controller-execution.test.ts`
 - `tests/integration/awop-04-02-D0-active-controller-execution.test.ts`
-- `implementation-tasks/summaries/AWOP-04-02-D0/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-02-D0/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存のTask状態Contract／Repository、Claim／Lease／Execution Schema、Result Authorization、Restore Generationを読み取り・利用する。Timeout／Retry分類、Worker起動／再起動照合、Claim／Lease作成、Runner process、Command送信、API、UI、既存Migration、他Repository、既存Summary、親Ticket、`EXECUTION_ORDER.md`、領域README、`main`は変更しない。既存Schemaで有効期限を表現できない場合は、実装を広げず必要なSchema／Migration Pathと理由を`partial` ReportでCoordinatorへ返す。
 

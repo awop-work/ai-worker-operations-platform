@@ -24,7 +24,7 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 - `src/control-server/analysis/baseline-map-draft.ts`
 - `tests/unit/awop-08-03-change-set-draft.test.ts`
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R23/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R23/`（新規Summaryのみ）
 
 R22のcommit同一性・空Repository対応、Generic Analyzerのread処理、Schema／Migration、増分解析、画面／Route、既存Ticket、`implementation-tasks/EXECUTION_ORDER.md`、`package.json`は変更しない。
 

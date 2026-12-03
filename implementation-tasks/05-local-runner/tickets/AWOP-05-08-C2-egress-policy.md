@@ -13,7 +13,7 @@
 - `src/local-runner/egress-policy.ts`（Repository／Provider channelを分離したallowlistと、接続前の宛先判定）
 - `tests/unit/awop-05-08-egress-policy.test.ts`
 - `tests/integration/awop-05-08-egress-policy.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、`src/local-runner/task-execution.ts`、C0／C1の既存Policy実装、Credential Store／Keychain、Transport、Resource／Probe、Schema／Migration、`package.json`、Ticket statusは変更しない。C2は接続前のApplication-level egress Policyとchild／grandchildへ継承する契約を実装し、実Runner Task起動経路へのComposite接続は`AWOP-05-08-I1`で行う。新しいFirewall製品、Network Extension、privileged helper、外部接続や実Credentialは追加しない。
 

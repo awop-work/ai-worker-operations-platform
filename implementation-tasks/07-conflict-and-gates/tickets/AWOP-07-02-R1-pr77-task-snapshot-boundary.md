@@ -21,7 +21,7 @@
 - `tests/unit/awop-07-01-conflict-input.test.ts`
 - `tests/integration/awop-07-01-conflict-input-scope.test.ts`
 - `tests/integration/awop-07-02-conflict-snapshot-task-scope.test.ts`
-- `implementation-tasks/summaries/AWOP-07-02-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 R2／R3の判定実装、既存C0〜C2のSummary／Ticket状態、Prisma Schema／Migration、API、Queue／Claim／Reservationの状態変更、`package.json`、Force Push、PR Mergeは変更しない。Canonical target情報を追加する場合も、既存のTask Impact／Map Node契約から導出できる最小限に限定し、未確定の範囲は確定情報として補わない。
 

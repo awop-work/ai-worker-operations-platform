@@ -12,7 +12,7 @@
 
 - `src/control-server/conflict/conflict-snapshot.ts`
 - `tests/integration/awop-07-01-conflict-snapshot-read.test.ts`
-- `implementation-tasks/summaries/AWOP-07-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 AWOP-07-01-C0のSchema実装、Prisma Schema／Migration、競合判定規則、Conflict Decisionの永続化・適用、API、既存Domainの業務処理、Ticket statusは変更しない。C1は一つのDB transaction内でProject境界を固定した読み取りSnapshotを組み立てる契約だけを所有する。
 

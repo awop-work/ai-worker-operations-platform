@@ -18,7 +18,7 @@ C0の共通API契約へBrowser SessionとRunner Credentialの異なる認証境�
 - `tests/unit/internal-api-auth.test.ts`
 - `tests/integration/awop-09-01-auth-scope.test.ts`
 - `tsconfig.awop-09-01-c1.json`
-- `implementation-tasks/summaries/AWOP-09-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/authorization/project-scope.ts`、`project-scope-browser.ts`、`project-scope-runner.ts`、`src/auth/**`、Domain Route、共有`tsconfig`、`package.json`はRead Scopeとする。既存のBrowser／Runner Scope実装、05側Credential／Transport、Domainの状態変更を変更しない。
 

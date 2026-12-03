@@ -23,7 +23,7 @@ AWOP-09-04-C2のattempt-02で、Project／Repository／Provider／Runner設定�
 - `src/control-server/persistence/project-settings-read-repository.ts`（既存Project、Repository、Runner binding、Provider permission Read PortをProject Scopeへ束ねるRead-only adapterだけ）
 - `tests/unit/awop-09-04-c2-i1-project-runner-settings-read-api.test.ts`
 - `tests/integration/awop-09-04-c2-i1-project-runner-settings-read-api.test.ts`
-- `implementation-tasks/summaries/AWOP-09-04-C2-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C2-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 `src/auth/server-bootstrap.ts`、`src/auth/server-runtime-owner.ts`はAWOP-09-03-C0-I1およびAWOP-09-04-C1-I2の共有Composition Scopeと重複するため変更しない。Process-owned Compositionへの接続が必要になった場合は実装を広げず、`partial` Reportで必要な接続点を返す。共有Worktreeに存在する他Ticketの差分は変更・削除・今回のCommitへの混入を行わない。
 

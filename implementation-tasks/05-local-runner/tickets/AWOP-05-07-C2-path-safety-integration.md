@@ -32,7 +32,7 @@ C0/C1のRepository BindingとTask Worktreeを、path traversal、symlink escape�
 - `src/local-runner/task-worktree-lifecycle.ts`
 - `tests/integration/awop-05-07-task-worktree-lifecycle.test.ts`
 - `tests/integration/awop-05-07-path-safety.test.ts`
-- `implementation-tasks/summaries/AWOP-05-07-C2/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C2/`（新規Summaryのみ）
 
 ## 受け入れ条件
 

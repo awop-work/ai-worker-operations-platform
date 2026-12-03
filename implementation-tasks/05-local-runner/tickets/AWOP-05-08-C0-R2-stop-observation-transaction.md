@@ -24,7 +24,7 @@ C0-R1で導入した`COMPLETE` descendant観測が停止前の静的Snapshotと�
 - `src/local-runner/resource-limits.ts`（C3固定Probeと実Task停止APIの新しい観測契約への追随だけ）
 - `tests/unit/awop-05-08-resource-limits-probe.test.ts`
 - `tests/integration/awop-05-08-resource-limits-probe.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C0-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C0-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、`src/local-runner/task-execution.ts`、C1／C2、Transport／Session、Credential Store／Keychain、Schema／Migration、`package.json`、Ticket statusは変更しない。新しいOS sandbox、Sandbox Host、privileged helper、Network Extension、未知Processを推測で一括killするSupervisor、署名／notarization／配布は対象外とする。OSまたはSupervisorのcontainment Capabilityが取得できない場合は、安全停止成功へ変換せず`RELEASE_BLOCKER`を維持する。
 

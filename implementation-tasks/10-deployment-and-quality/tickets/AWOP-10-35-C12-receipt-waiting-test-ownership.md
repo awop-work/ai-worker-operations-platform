@@ -47,4 +47,4 @@ Root resolved the missing real-database verification. All10 admission tests pass
 
 ## 2026-11-18の受け入れ
 
-現行差分、受け入れ条件、検証結果と独立レビューを照合し、Coordinator が受け入れた。[Coordinatorの現行受け入れ記録](../../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+現行差分、受け入れ条件、検証結果と独立レビューを照合し、Coordinator が受け入れた。[Coordinatorの現行受け入れ記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)

@@ -25,7 +25,7 @@ PR #18のD0／D1／D2 Integration Testをcompiled test collectionとrequired CI 
 
 - `tsconfig.control-plane-tests.json`
 - `.github/workflows/ci.yml`
-- `implementation-tasks/summaries/AWOP-04-03-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-03-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Integration Test本体、Supervisor Source、DB Schema／Migration、API、UI、Runner／Protocol、親Ticket、既存Summary、`main`は変更しない。AWOP-02-09-R1の変更を上書きせず、共有設定の最終形へ最小差分で接続する。
 

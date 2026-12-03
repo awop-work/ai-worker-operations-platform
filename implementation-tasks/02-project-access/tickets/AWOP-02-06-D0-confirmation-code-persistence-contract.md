@@ -21,7 +21,7 @@
 - `prisma/migrations/00000000000011_awop_02_06_confirmation_code/migration.sql`
 - `tests/unit/confirmation-code-repository.test.ts`
 - `tsconfig.confirmation-code.json`
-- `implementation-tasks/summaries/AWOP-02-06-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-06-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 適用済みMigration、Invite状態、Membership、OAuth／Sessionの既存Purpose／Key／検証処理、Mail、API、Audit Writer、`package.json`は変更しない。Ticket番号に依存するnpm scriptを追加しない。共有HMAC契約は`confirmation-code` Purposeの型追加だけに限定し、Application Session／OAuth State／PairingのPurposeやKeyを流用しない。
 

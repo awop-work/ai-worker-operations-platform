@@ -20,7 +20,7 @@ C0-R1で停止時のdescendant観測を必須化した結果、C3の固定Probe�
 - `src/local-runner/resource-limits.ts`（C3のProbe／Timeout停止呼び出しと明示的な停止観測の接続）
 - `tests/unit/awop-05-08-resource-limits-probe.test.ts`
 - `tests/integration/awop-05-08-resource-limits-probe.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C3-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C3-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/process-group.ts`、C0-R1の既存Test、C1／C2、`src/local-runner/main.ts`、`src/local-runner/task-execution.ts`、Credential Store／Keychain、Transport／Session、Schema／Migration、`package.json`、Ticket statusは変更しない。新しいOS隔離方式、privileged helper、Firewall／Network Extension、実外部接続、実Credential、署名／notarization／配布は対象外とする。
 

@@ -14,7 +14,7 @@ Integration Testを要件・Contract・実行境界へ照合し、同じ外部�
 ## Write Scope
 
 - `tests/integration/`
-- `implementation-tasks/summaries/AWOP-10-19-C3/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-19-C3/`
 
 ## 対象
 

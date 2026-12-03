@@ -16,7 +16,7 @@
 - `prisma/migrations/`（上記Modelに対応する新規Migrationだけ）
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`（新規）
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-08-04-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`MapRoot` Version 0、Repository-bound `MapVersion`、Task-bound `MapChangeSet`、Map制約、Project認可、Audit Event契約は読み取り専用で再利用する。既存Map VersionのRepository／基準Commit／Source Digest必須性、既存MapChangeSetのTask必須性を緩めず、ダミーRepository・Task・空のCommit値でtaskless Draftを表現しない。Auditは既存の`AuditEventAppendPort`へ安全なMetadataだけを渡し、Audit契約自体は変更しない。`src/control-server/analysis/change-set-draft.ts`と`change-set-draft-ingress.ts`の既存Task向け契約、画面/API、Analyzer本体、Runner Transport、既存Test／Summary、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。上記Scope外の接続やSchema設計判断が必要な場合は実装を広げずCoordinatorへ返す。
 

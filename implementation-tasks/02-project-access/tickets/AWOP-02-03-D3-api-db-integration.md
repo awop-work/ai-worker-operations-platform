@@ -18,7 +18,7 @@ SessionからProject認可、Role／Permission Mutation、Audit Port、DBまで�
 - `tests/integration/awop-02-03-role-permission.test.ts`
 - `tsconfig.awop-02-03.json`
 - `package.json`のAWOP-02-03専用Build／Test登録部分
-- `implementation-tasks/summaries/AWOP-02-03`
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-03`
 
 `package.json`の共有登録を変更する場合はCoordinatorへ変更内容を返し、他のW5 Groupの登録を上書きしない。
 

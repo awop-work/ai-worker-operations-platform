@@ -14,7 +14,7 @@
 - `src/local-runner/task-execution.ts`
 - `tests/unit/awop-05-08-runner-boundary-composition.test.ts`
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-I1-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-I1-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 OS隔離方式、process start所有権、Transport／Session、Main起動、Lease、既存C0〜C3 Source、Schema／Migration、Package、Ticket statusは変更しない。既存契約の後方互換は残さず、呼出し側とTestを同じ変更で更新する。
 

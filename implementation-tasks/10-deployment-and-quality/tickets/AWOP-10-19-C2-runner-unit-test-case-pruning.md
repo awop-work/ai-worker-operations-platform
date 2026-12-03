@@ -53,7 +53,7 @@ Runner、Agent、Map領域のUnit Testを要件・Contract・実行対象へ照�
 - `tests/unit/awop-08-02-generic-analyzer.test.ts`
 - `tests/unit/awop-08-03-analyzer-privacy-server-validation.test.ts`
 - `tests/unit/awop-08-03-change-set-draft.test.ts`
-- `implementation-tasks/summaries/AWOP-10-19-C2/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-19-C2/`
 
 ## 対象
 

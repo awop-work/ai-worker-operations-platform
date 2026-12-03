@@ -12,7 +12,7 @@
 
 - `src/control-server/conflict/conflict-semantic-impact.ts`
 - `tests/unit/awop-07-02-semantic-impact.test.ts`
-- `implementation-tasks/summaries/AWOP-07-02-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/control-server/conflict/conflict-input.ts`、`src/control-server/conflict/conflict-snapshot.ts`、`src/control-server/conflict/conflict-physical-overlap.ts`、Prisma Schema／Migration、Conflict Decisionの永続化・適用、API、既存Ticket、既存Summary、`package.json`、既存tsconfig、新しいTicket固有tsconfigは変更しない。既存のvalidated Conflict InputとC0の物理判定を読み取り、意味関係を推測で確定せず、追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

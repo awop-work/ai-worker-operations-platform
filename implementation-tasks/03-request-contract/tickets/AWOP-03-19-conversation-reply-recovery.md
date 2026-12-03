@@ -47,4 +47,4 @@ Webの読取失敗はreplyPendingをfalseにする。Serverも現在Sessionの�
 
 ## 完了記録
 
-[実行Summary](../../summaries/AWOP-03-19/20261007T234105Z-coordinator.md)。18ファイルを稼働Sourceへ反映・hash照合し、対象タスクの認証済みGETでUNSENTを確認した。Schema／Runnerの変更なし。実ユーザーの再送は自動実行していない。
+[実行Summary](../../summaries/tickets/03-request-contract/AWOP-03-19/20261007T234105Z-coordinator.md)。18ファイルを稼働Sourceへ反映・hash照合し、対象タスクの認証済みGETでUNSENTを確認した。Schema／Runnerの変更なし。実ユーザーの再送は自動実行していない。

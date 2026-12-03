@@ -64,7 +64,7 @@ Apple notarization送信は利用者の今回の明示承認範囲に限る。Wo
 ## Write Scope
 
 - Runner Worktree外の明示した一時Directoryに置くF3入力、署名済みZIP、checksum、展開検証Directoryだけ
-- `implementation-tasks/summaries/AWOP-05-10-F4-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F4-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Runner Source、`packaging/release.ts`、Package、Workflow、Ticket、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、外部Host Repositoryは変更しない。`packaging/release.ts`はF5受入済みの既存Scriptとして読み取り・実行するだけである。作業用Artifactを仕様Repositoryの`implementation-tasks/runtime`へ保存しない。署名・notarizationが成立しない場合は、推測でScopeを広げずCoordinatorへ返す。
 

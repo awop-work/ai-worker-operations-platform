@@ -21,7 +21,7 @@
 
 - `tests/fixtures/awop-05-10-c1-runtime/`（新規の固定ローカルAdapter／Harnessだけ）
 - `tests/integration/awop-05-10-c1-runtime-adapter.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-10-F6/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F6/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `main.ts`、製品Transport、Production bootstrap、Package、Lockfile、配布Script、署名済みArtifact、C1 Runbook、F1／F2実装、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、理由をpartial ReportでCoordinatorへ返す。
 

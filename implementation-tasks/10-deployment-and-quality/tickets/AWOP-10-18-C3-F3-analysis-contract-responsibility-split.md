@@ -25,7 +25,7 @@ C3監査で分割候補と判定したAnalyzer、Task Contract Repository、Chan
 - `src/control-server/analysis/generic-analyzer-input.ts`
 - `src/control-server/persistence/task-contract-repository-input.ts`
 - `src/control-server/persistence/task-contract-repository-mapping.ts`
-- `implementation-tasks/summaries/AWOP-10-18-C3-F3/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F3/`
 
 ## 対象
 
@@ -62,7 +62,7 @@ C3監査で分割候補と判定したAnalyzer、Task Contract Repository、Chan
 - Analyzerは公開Contract／Facade、入力・Path検証、Git collection、classification／resultへ、Task Contract Repositoryは入力／Project Scope、Prisma／JSON mapping、Transaction persistenceへ、Draft ingressはpayload検証、認可／Map checks、Persistence ingressへ分離されている。
 - 既存Facadeの公開型・定数・Error・Factory・Aliasを維持し、既存Callerからの解決を確認した。`unknown`入力の実行時検証、Project／Repository／Evidence Scope、Digest、Version、Map Version、Persistence error normalizationを分割後もFacade経路で確認できる。
 - 入力Parser、Git adapter、Task ContractのTransaction orchestrationは、それぞれ共有する検証／エラー境界、Git collection／解析境界、Transaction順序を保つ凝集した責務として現状維持とした。行数だけを理由に追加の抽象化・分割は行わない。
-- Worker Summary `implementation-tasks/summaries/AWOP-10-18-C3-F3/20260904T043828Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F3/attempt-01/coordination-report.json` を確認した。
+- Worker Summary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F3/20260904T043828Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F3/attempt-01/coordination-report.json` を確認した。
 - Worker実行結果：`npm run typecheck:repository-remaining`、`npm run typecheck:spikes`、`npm run build:repository-remaining:compiled`、`npm run build:spikes:compiled`、対象ESLint、`git diff --check` は成功。対象compiled Testは17件成功、6件Skip、0件失敗。
 - Dedicated DBを必要とする6件のSkipは既存opt-in条件によるもので、Repository全体回帰・実Database検証・PR CIは統合Snapshot／PR CIへ委譲する。
 
@@ -77,4 +77,4 @@ TypeScriptの型注釈だけでuntrusted payloadを受け入れない。分割�
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 所有者：Coordinator
 - Base commit：`681faf7c5af780869a04f9ae303e297e685037b8`
-- 起点Summary：`implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
+- 起点Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3/20260904T014052Z-worker-3.md`

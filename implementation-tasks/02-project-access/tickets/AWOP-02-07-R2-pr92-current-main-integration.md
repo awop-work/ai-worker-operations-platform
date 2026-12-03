@@ -15,7 +15,7 @@ PR #92の発生元Branchへ、Coordinator確認時点の`origin/main`（#91／#9
 ## Write Scope
 
 - `tests/integration/awop-02-07-project-scope.test.ts`
-- `implementation-tasks/summaries/AWOP-02-07-R2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-07-R2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `origin/main`の非競合変更は、PR #92発生元Branchへの実Merge結果として保持する。Merge以外の製品コード、Schema／Migration、認可入口、Queue／Artifact Repository、Audit Writer、既存Ticket／Summary、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。競合が発生した場合は手動で製品コードを作り替えず、Coordinatorへ返す。秘密情報、環境値、ローカル絶対PathをTest／Logへ出さない。
 

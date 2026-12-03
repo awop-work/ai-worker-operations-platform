@@ -56,8 +56,8 @@ Attempt 01は`completed`で回収した。報告されたUnit 6件、Mock Evalua
 
 Coordinator Reviewでは要求したContract／Result ACを確認した。一方、この未公開内部Contractに`inputVersion`／`evaluatorInputVersion`、Resultの重複Field名など未使用の互換Aliasが複数あり、D0以外に利用者がいないことをRepository検索で確認した。既存利用者のないAliasを残さないよう変更を依頼し、Attempt 02をworker-2へ`none` profile／`control-plane`で再Dispatchした。Ticketは`IN_PROGRESS`を維持する。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-07-D0/20260915T094131Z-worker-2-attempt-01.md`。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-07-D0/20260915T094131Z-worker-2-attempt-01.md`。
 
 Attempt 02は`completed`で回収した。未使用のcompatibility aliasを正規Contractから除去し、旧alias形状の入力をUnit Testで拒否する。Coordinatorは実装・Testの6変更PathがWrite Scope内であることを確認した。Unit 6/6、Mock Evaluator Integration 2/2、Control-plane Test Typecheck、対象ESLint、Architecture Check、File-size Check、tracked／untracked diff checkが成功。Coordinatorの再確認でも、INCONCLUSIVEと不要変更FAILがPASSへ変換されず、AC単位のResultと現在のExecution／Contract Version整合、Scope拒否が確認できた。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-07-D0/20260915T095939Z-worker-2-attempt-02.md`。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-07-D0/20260915T095939Z-worker-2-attempt-02.md`。

@@ -18,7 +18,7 @@ Task用Branchの存在確認で、Branch不存在とGit command failureを同一
 
 - `src/local-runner/task-worktree-lifecycle.ts`
 - `tests/integration/awop-05-07-task-worktree-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-05-07-C2-R2/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C2-R2/`（新規Summaryのみ）
 
 ## 対象
 

@@ -20,7 +20,7 @@ PR #70のレビューで確認された仕様境界の不足を、既存のC0/C1
 - `tests/integration/awop-09-01-production-composition/production-composition.test.ts`：Request C0境界、共有認証境界、同一Project内Audit privacyのsmokeを追加する
 - `tests/unit/auth-server-bootstrap.test.ts`：共有Browser境界と不正Compositionのunit testを追加する
 - `tests/unit/auth-server-runtime-owner.test.ts`：Runtime ownerの共有境界を確認するunit testを追加する
-- `implementation-tasks/summaries/AWOP-09-01-I1-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-01-I1-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/control-server/api/internal-api-auth.ts`、`src/shared/internal-api-contract.ts`、`src/control-server/api/request-route.ts`、`src/control-server/api/audit-collection-route.ts`、`src/control-server/audit-event-query.ts`、既存C0/C1/I1 Ticket、既存Summaryは読み取り専用とする。C0/C1の変更が不可避な場合は、Coordinatorへ返してScopeを再確認する。新しい`tsconfig`、npm script、依存Package、重複する認証・権限・Domainルールは追加しない。
 

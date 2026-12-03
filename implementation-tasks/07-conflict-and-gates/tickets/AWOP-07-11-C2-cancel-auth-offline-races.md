@@ -16,7 +16,7 @@
 - `src/control-server/task-assignment/task-state-repository.ts`（上記Audit Append Portを既存Cancel mutationへ同一Transactionで接続する最小変更だけ。一般Task transition、Schema／Migration、公開Endpointは変更しない）
 - `tests/unit/awop-07-11-c2-cancel-auth-offline-races.test.ts`（認可再確認、Project／Version境界、Offline非待機、late Result／再開拒否、同時Cancelのidempotent終端、B-03固定値とAvailability gate、Audit redactionを確認するUnit／障害Testだけ）
 - `tests/integration/awop-07-11-c2-cancel-auth-offline-races.test.ts`（専用`awop_test`でCancel Auditのactor／日時／理由、同一Project／Versionのrace、Claim／Lease／Task終端と重複終端なしを確認するDB Integrationだけ。B-03のRunner実装自体は既存Runner Testを検証証拠として再利用する）
-- `implementation-tasks/summaries/AWOP-07-11-C2/`（Host回収が生成する本Ticket用Summaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-11-C2/`（Host回収が生成する本Ticket用Summaryだけ）
 
 既存C0／C1の意味を変更せず、既存Audit contract／Ingress／Store、Task／Execution／Claim／Lease／Queue Schema、既存Runner B-03、既存Task／Result／Artifact／Resume／Finalizer／Git境界、Remote操作、UI／API、Protocol、Prisma Schema／Migration、既存Test、`package.json`、共有設定、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。既存のProject Context／認証・認可とAudit Append Portを迂回せず、新しいQueue待機、Runner process制御、Remote／Worktree操作、Human Gate、公開Endpoint、追加Schema／Migrationが必要になった場合は実装を広げずCoordinatorへ返す。
 

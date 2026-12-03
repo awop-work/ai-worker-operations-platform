@@ -374,7 +374,7 @@ handoff-17でparent／merge／status保持を修正し回帰1pass。Source／com
 2026-10-09現在: R1は差分・型・関連Unit・実process18件を確認し正式受入DONE。今回の正常経路はRootがHTTP200／DONEまで実証した。V1の旧attemptは工程前preflightで停止したReportを回収し、業務BLOCKEDへ変更していない。C2／C5は次フェーズの未完了Scopeを保持する。[Phase 1引渡し](../docs/dev/task-workflow-phase1-delivery-20261009.md)に結果を記録する。
 ## 2026-10-22 CI改善の追加作業
 
-[AWOP-10-35](./10-deployment-and-quality/tickets/AWOP-10-35-ci-optimization.md)は元計画0〜5を追跡する親。子チケット全21件を受け入れた。親の最終統合と GitHub Actions 上の比較は継続する。[現行の受け入れ記録](./summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+[AWOP-10-35](./10-deployment-and-quality/tickets/AWOP-10-35-ci-optimization.md)は元計画0〜5を追跡する親。子チケット全21件を受け入れた。親の最終統合と GitHub Actions 上の比較は継続する。[現行の受け入れ記録](./summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
 
 [AWOP-10-35-C5](./10-deployment-and-quality/tickets/AWOP-10-35-C5-runner-installed-vm-boundary.md)はDONE。Installed VM capability・private registry・停止観測の所有者を整理し、30対象Test・原本比較・独立レビューを確認した。[C6](./10-deployment-and-quality/tickets/AWOP-10-35-C6-runner-finalizer-outcome.md)もDONE。Finalizerの動的安全停止分類を局所化し、33対象Test・現生成物照合・独立レビューを確認した。Main全体・実Guest・最終配布と横断統合は親へ残す。
 

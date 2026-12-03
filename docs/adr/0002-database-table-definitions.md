@@ -876,9 +876,9 @@ DB TransactionはServerの耐久RecordのAtomicityだけを保証する。Runner
 - `requirements/09-interface-and-artifacts.md`: Operation ID／Payload Digest、Command／Result／Event、Artifact／Evidence／Audit、Secret／Raw data境界。
 - `requirements/10-deployment-and-quality.md`: single Controller、Project isolation、Restore Generation、失効とReconcile。
 - `requirements/13-decisions.md`: A decision、B-01〜B-07の承認済み値、B-08・B-09のOPEN状態、A-25のRepository ownership／Admission policy。
-- `implementation-tasks/summaries/AWOP-01-04/20260820T235526Z-worker-1.md`: CoreのProject／Repository／Membership／Restore Generation、Composite FK、Version、B項目境界。
-- `implementation-tasks/summaries/AWOP-03-01/20260820T235506Z-worker-2-schema-contract-workflow.md`: Contract／Workflow候補、Approval、Task状態、Claim／Lease／Reservation／Gate規則。
-- `implementation-tasks/summaries/AWOP-05-01/20260821T002353Z-worker-3.md`: Runner／Server metadata、Outbox／Journal、Result／Event／Generation、Artifact／Map／Auditの後続境界。
+- `implementation-tasks/summaries/tickets/01-system-boundary/AWOP-01-04/20260820T235526Z-worker-1.md`: CoreのProject／Repository／Membership／Restore Generation、Composite FK、Version、B項目境界。
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-01/20260820T235506Z-worker-2-schema-contract-workflow.md`: Contract／Workflow候補、Approval、Task状態、Claim／Lease／Reservation／Gate規則。
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-01/20260821T002353Z-worker-3.md`: Runner／Server metadata、Outbox／Journal、Result／Event／Generation、Artifact／Map／Auditの後続境界。
 - `src/shared/contracts.ts`: Branded IDとOperation／Envelopeの共有型。具体的なDB enumをこの共有Moduleへ逆輸入しない。
 
 ## Review points

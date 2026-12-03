@@ -40,7 +40,7 @@ Intent、Result、通知の各境界でprocess停止や書込失敗を再現し�
 - `src/local-runner/operation-journal.ts`（C2の耐久化境界を引き継ぐcrash／disk faultの安全な分類または最小変更だけ）
 - `tests/unit/awop-05-06-crash-recovery-faults.test.ts`（新規）
 - `tests/integration/awop-05-06-crash-recovery-faults.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-06-C3/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-06-C3/`（新規Summaryのみ）
 
 ### Scope Constraints
 

@@ -13,7 +13,7 @@
 - `src/control-server/workflow/finalizer/revert-request-terminal.ts`（統合済み変更のRevert Request内容、元Task／Snapshot／統合対象の関連付け、基準Branchへの直接Revert拒否、Revert統合確認後だけ終端可能とする最小契約だけ）
 - `src/control-server/workflow/finalizer/index.ts`（C1契約の公開Facadeへの最小Exportだけ）
 - `tests/integration/awop-07-12-c1-revert-request-terminal.test.ts`（Revert Request生成、直接Revert拒否、統合前Reservation保持、統合確認後の終端判定を検証する最小Integration Test）
-- `implementation-tasks/summaries/AWOP-07-12-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Git／GitHub CLI process、Remote操作、基準Branchの直接Revert、Schema／Migration、Cancel Reviewの既存永続化、UI、C0のRemote Close／Branch削除、C2のstale・通知喪失試験、無関係な既存Test、Ticket statusは変更しない。Revert RequestはFinalizerへの依頼契約として作成し、実行結果・Remote確認がない状態で元TaskをCANCELEDへ進めない。追加Pathが必要な場合は実装を広げず、必要範囲と理由を`partial` ReportでCoordinatorへ返す。
 

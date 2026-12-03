@@ -24,7 +24,7 @@
 - `src/control-server/persistence/human-gate-read-repository.ts`（既存Human Gate SchemaをProject Scopeで読むRead Port／Prisma Adapterだけ）
 - `tests/unit/awop-09-04-c1-i1-human-gate-browser-api.test.ts`
 - `tests/integration/awop-09-04-c1-i1-human-gate-browser-api.test.ts`
-- `implementation-tasks/summaries/AWOP-09-04-C1-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 上記以外のPath、または既存のHuman Gate Domain／認可／決定Repository／再提出Repositoryの変更が必要になった場合は実装を広げず、`partial` Reportで理由と必要な先行境界を返す。Process-owned Compositionへの接続は[AWOP-09-04-C1-I2](./AWOP-09-04-C1-I2-human-gate-browser-composition.md)のWrite Scopeとし、本Ticketでは変更しない。共有Worktreeに存在する他Ticketの既存差分は変更・削除・今回のCommitへの混入を行わない。
 

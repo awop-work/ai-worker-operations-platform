@@ -15,7 +15,7 @@
 ## Write Scope
 
 - `tests/integration/awop-02-07-project-scope.test.ts`
-- `implementation-tasks/summaries/AWOP-02-07-D3/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-07-D3/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 - Queue／Artifactの実RepositoryにおけるProject Context接続部分は、所有Ticketのファイル作成・受入後にCoordinatorが明示予約する
 - `tsconfig.awop-02-07.json`と`package.json`の専用登録部分は、Coordinatorが共有登録Scopeを明示した場合だけ予約する
 

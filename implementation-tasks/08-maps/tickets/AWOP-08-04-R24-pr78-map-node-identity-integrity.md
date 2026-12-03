@@ -30,7 +30,7 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 - `tests/integration/awop-07-01-conflict-snapshot-read.test.ts`（既存RCG Fixture適合のみ）
 - `tests/integration/awop-07-02-conflict-snapshot-reservation-scope.test.ts`（既存RCG Fixture適合のみ）
 - `tests/integration/awop-07-02-conflict-snapshot-task-scope.test.ts`（既存RCG Fixture適合のみ）
-- `implementation-tasks/summaries/AWOP-08-04-R24/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R24/`（新規Summaryのみ）
 
 既存Migration（特にMigration 18）、Map投影の意味、Draft／Analyzerの実装、画面／Route、既存Ticket、`implementation-tasks/EXECUTION_ORDER.md`、`package.json`は変更しない。既存Integrationの変更は新しいDB制約に適合するRepository IDの補充に限る。
 

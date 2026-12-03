@@ -38,7 +38,7 @@
 - `src/control-server/task-assignment/queue/queue-ordering.ts`
 - `tests/unit/awop-06-05-queue-ordering.test.ts`
 - `tests/integration/awop-06-05-queue-ordering.test.ts`
-- `implementation-tasks/summaries/AWOP-06-05-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-05-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 `queue-repository.ts`、`queue-contract.ts`、Prisma Schema／Migration、既存Task／Eligibility／Conflict／Claim／Lease／Reservation／Execution、公開API、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。R1で確定した信頼Clockとactive Queue制約を維持する。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

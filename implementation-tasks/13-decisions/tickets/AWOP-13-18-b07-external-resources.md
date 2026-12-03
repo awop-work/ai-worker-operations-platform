@@ -58,7 +58,7 @@ B-07のVPS、Domain Registrar、VPS外Backup先、契約時点の構成・料金
 - `implementation-tasks/13-decisions/QUALITY-DECISIONS.md`
 - `implementation-tasks/13-decisions/TRACEABILITY.md`
 - `implementation-tasks/13-decisions/open-decisions.md`
-- `implementation-tasks/summaries/AWOP-13-18/`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-18/`
 
 Workerは正式Ticket、Ticket状態、`implementation-tasks/EXECUTION_ORDER.md`、DONE Ticket、過去Summary、Product Source、Schema、Migration、Test、Package、外部Resource、`.agents/`を変更しない。
 

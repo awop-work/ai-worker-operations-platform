@@ -12,9 +12,9 @@
 
 同じ固定依存を使い、別のビルド先で Control Plane の生成物を削除して再コンパイルした。3 バイナリと配布アーカイブは元の出力にバイト単位で一致した。アーカイブの SHA-256 は `12595a05aadee5b547755049e8c057f60049ca2b86add281af6e636361f7ce95`。中央の配布検査で同梱の SQL 79 件を照合した。中央の配布テスト 123 件、配置設定検査、Workflow の YAML と Bash の構文検査が通った。
 
-Linux 版の PostgreSQL 試験では、認証済みの同一 Runner が同時にポーリングしても保存済み結果を再開し、次のコマンドを一度だけ発行した。対象の変更と DB 検証は [C4・C9 の記録](../../AWOP-04-13-C1/20261126T170245Z-coordinator-rust-command-poll-recovery.md) に残した。
+Linux 版の PostgreSQL 試験では、認証済みの同一 Runner が同時にポーリングしても保存済み結果を再開し、次のコマンドを一度だけ発行した。対象の変更と DB 検証は [C4・C9 の記録](../../tickets/04-workflow/AWOP-04-13-C1/20261126T170245Z-coordinator-rust-command-poll-recovery.md) に残した。
 
-後続の [C3 の Runner 選択修正](../../AWOP-09-21-C14/20261126T173937Z-coordinator-rust-conversation-runner-selection.md) も含め、Linux amd64 の 3 バイナリを別のビルド先で生成して一致を確認した。この時点のアーカイブ 2 出力も同一で、SHA-256 は `b98b15c54b825ccec455ef0e8af307b6e79b00e838512a5f720cdcfb527f5ca7`。中央の配布検査で SQL 79 件を再照合した。
+後続の [C3 の Runner 選択修正](../../tickets/09-interface-and-artifacts/AWOP-09-21-C14/20261126T173937Z-coordinator-rust-conversation-runner-selection.md) も含め、Linux amd64 の 3 バイナリを別のビルド先で生成して一致を確認した。この時点のアーカイブ 2 出力も同一で、SHA-256 は `b98b15c54b825ccec455ef0e8af307b6e79b00e838512a5f720cdcfb527f5ca7`。中央の配布検査で SQL 79 件を再照合した。
 
 一時停止中の `SAFE_STOPPED` 受付まで含めた最終候補も Linux amd64 でビルドし、同じバイナリから生成したアーカイブ 2 出力が一致した。この候補の SHA-256 は `0a88e2f41688b1d8192357f73964a91583215d4d6cc5cab596b16b85d8a7a393`。中央の配布検査で SQL 79 件を照合した。
 

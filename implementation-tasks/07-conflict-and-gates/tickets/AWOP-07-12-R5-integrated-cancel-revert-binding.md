@@ -24,7 +24,7 @@
 - `src/control-server/workflow/finalizer/revert-request-terminal.ts`（C1契約をdurable binding／post-Revert Evidenceへ接続する最小変更だけ）
 - `tests/unit/awop-07-12-r5-integrated-cancel-revert-binding.test.ts`
 - `tests/integration/awop-07-12-r5-integrated-cancel-revert-binding.test.ts`
-- `implementation-tasks/summaries/AWOP-07-12-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 R4のTask／Reservation terminal transaction、R1のCancel handoff、R2のtarget binding、R3のClose／Delete sequencerは変更しない。R4へ渡すのはpost-Revert条件を検証したserver-owned readiness／Evidenceだけであり、R5が単独でTaskをCANCELEDへ変更しない。
 

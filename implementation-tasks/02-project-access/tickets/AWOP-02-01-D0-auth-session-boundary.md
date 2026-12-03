@@ -67,4 +67,4 @@ D0は境界判断だけを行う。OAuth StateとApplication Sessionの保存方
 
 具体的な未承認値はD2／D3／D1の実装開始Gateとして残るため、親Ticket AWOP-02-01は`IN_PROGRESS`を維持する。
 
-- [D0実行Summary](../../../implementation-tasks/summaries/AWOP-02-01/20260824T201747Z-worker-1.md)
+- [D0実行Summary](../../summaries/tickets/02-project-access/AWOP-02-01/20260824T201747Z-worker-1.md)

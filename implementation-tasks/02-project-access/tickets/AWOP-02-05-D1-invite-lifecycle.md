@@ -17,7 +17,7 @@ Project Adminによる発行と、PENDING Inviteの再発行、取消し、拒�
 - `src/control-server/invite/invite-lifecycle.ts`
 - `tests/unit/invite-lifecycle.test.ts`
 - `tsconfig.invite-lifecycle.json`
-- `implementation-tasks/summaries/AWOP-02-05-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-05-D1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Role／Permission、Membership、AuditEvent、Mail Adapter、API Route、`package.json`の既存所有ファイルは変更しない。AuditはAWOP-09-10-C0で固定済みの狭いAppend契約を注入して利用し、Audit DB Integrationの完了をD1のUnit実装開始条件にしない。直接Insertや`OTHER`への意味付けは行わない。
 

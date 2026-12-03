@@ -13,7 +13,7 @@
 - `src/control-server/gate/human-gate-approver.ts`（判断内容からTask Assignee／Requester／Project Adminの最初の承認者を選ぶ副作用なしContractだけ。AI WorkerとSupervisorは候補に含めない）
 - `src/control-server/gate/human-gate-resubmission.ts`（C0 Domainを使った差し戻し要件・Evidence・再提出、同じGate IDの履歴、承認後のContract／Plan／Impact／Conflict再確認Commandの不変Workflow境界だけ）
 - `tests/unit/awop-07-07-c1-approver-resubmission.test.ts`（判断内容ごとの承認者選択、AI／Supervisor拒否、差し戻し要件と同一Gate再提出、承認後再確認Commandを検証する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-07-C1/`（Host回収が生成する本Ticket用Summaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-07-C1/`（Host回収が生成する本Ticket用Summaryだけ）
 
 既存C0 `human-gate-domain.ts`以外の既存Domain、`src/control-server/persistence/`、Human GateのDB／Schema／Migration、Membership／Roleの内部実装、認可・Audit接続、Task WAITING／Blocker mutation、Conflict Review／Task Impact実装、API／UI、C2の同時判断・楽観排他・退出済み承認者検証、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。追加Scopeが必要になった場合は実装を広げずCoordinatorへ返す。
 

@@ -29,7 +29,7 @@
 - `runtime/state.json`
 - `state.json`
 - `session.json`
-- `implementation-tasks/summaries/AWOP-10-18-C1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C1/`
 
 ## 対象
 
@@ -75,7 +75,7 @@
 
 ## Coordinator受入Evidence
 
-- Attempt 2のSummary：`implementation-tasks/summaries/AWOP-10-18-C1/20260904T022156Z-worker-1.md`
+- Attempt 2のSummary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C1/20260904T022156Z-worker-1.md`
 - 10個の候補`tsconfig`、rootの`runtime/state.json`・`state.json`・`session.json`を削除し、`implementation-tasks/runtime`は保持した。
 - 現行Code／Script／CI／手順の参照を確認し、AWOP-02-03専用Scriptを共通経路へ整理した。候補設定由来の現行Source／Testは共通targetへ引き継がれ、Compiled Test探索から脱落していない。
 - `npx tsc -p tsconfig.repository-remaining.json --noEmit --pretty false`、`npm run build:repository-remaining`、`npm run typecheck`が成功。

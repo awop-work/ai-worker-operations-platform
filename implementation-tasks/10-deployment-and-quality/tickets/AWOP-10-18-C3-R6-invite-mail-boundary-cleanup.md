@@ -19,7 +19,7 @@
 - `tests/unit/invite-lifecycle.test.ts`（Mail boundary整理に必要な既存Testまたは追加Testだけ）
 - `tests/integration/awop-09-07-invite-mail-adapter.test.ts`
 - `tests/integration/awop-02-05-invite-lifecycle/fixtures.ts`（公開型境界の更新が必要な場合の最小更新だけ）
-- `implementation-tasks/summaries/AWOP-10-18-C3-R6/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R6/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/control-server/invite/invite-contract.ts`、`invite-repository.ts`、API Route、confirmation-code lifecycle、Schema／Migration、Package／CI、外部Mail provider設定、Ticket statusは変更しない。Invite lifecycleの公開型・Error・aliasは既存Facadeから解決できる状態を維持し、別の互換Layerや重複型を追加しない。
 
@@ -73,7 +73,7 @@
 ## Coordinator受入Evidence
 
 - Report：`implementation-tasks/runtime/worker-host/worker-2/AWOP-10-18-C3-R6/attempt-01/coordination-report.json`
-- Summary：`implementation-tasks/summaries/AWOP-10-18-C3-R6/20260904T070609Z-worker-2.md`
+- Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R6/20260904T070609Z-worker-2.md`
 - Reportの変更Pathと実差分を突合し、R6の変更が`invite-lifecycle.ts`、新規`invite-mail-boundary.ts`、Invite Unit Test、R6 Summaryに限られることを確認した。
 - Mail boundaryがInvite aggregate／Repository／Prisma transaction／Auditを所有せず、FacadeのServer-owned recipient binding、Invite transaction／audit ordering、post-commit delivery、confirmationのnon-mutating境界を維持していることを確認した。
 - Provider Payloadのallow-list、固定`https://awop.app` URL、Recorder必須・fail-closed、delivery failure／retry、Secret非記録を確認した。`npm run typecheck:repository-remaining`、`npm run typecheck:web`、`npm run build:repository-remaining:compiled`、Invite Unit 15件、AWOP-09-07 Mail Adapter Integration 4件、target ESLint、Facade／Route smoke、runtime cycle確認、`git diff --check`が成功した。

@@ -23,7 +23,7 @@ caller-owned TransactionがDB commit後に応答だけ失ってrejectした場�
 - `tests/unit/awop-09-08-artifact-preview-share.test.ts`
 - `tests/integration/awop-09-08-artifact-storage.test.ts`
 - `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-09-08-R11/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R11/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Schema／Migration、Quota値、保持日数、暗号化方式、Secret Scanner、Audit Store schema、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

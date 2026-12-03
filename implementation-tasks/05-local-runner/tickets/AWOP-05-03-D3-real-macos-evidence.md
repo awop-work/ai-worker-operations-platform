@@ -16,7 +16,7 @@ D0〜D2をB-06 Revision 1で定めたApple Silicon／macOS 26.x、必要権限�
 
 - `tests/integration/awop-05-03-keychain.test.ts`
 - `tests/unit/awop-05-03-credential-redaction.test.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D3/`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D3/`
 
 `package.json`、tsconfig、Compiled Test discovery、AWOP-12-03 Registryは共有ScopeとしてCoordinatorが別途一度だけ予約する。
 

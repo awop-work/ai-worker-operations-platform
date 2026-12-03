@@ -59,4 +59,4 @@ Explore Taskを独立したClaim／Executionと読み取り専用実行契約、
 
 Reportと6つの変更Pathを照合し、Task／Claim／Execution／状態履歴と範囲の整合、構造化Result、読み取り専用制約をSourceと否定Testで確認した。Unit／Integration Test 9件、対象コードのstrict TypeScript検査、ESLint、`git diff --check`は成功。`npm run typecheck:control-plane-tests`は共有`@awop/protocol`の型定義不足と既存Prisma生成型との不整合で失敗した。Ticket必須の検証はすべて成功している。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-04-D0/20260915T062035Z-worker-1-attempt-01.md`; Runtime実差分の`src/control-server/workflow/explore-worker-command/`、`src/control-server/workflow/explore-worker-result/`、`tests/unit/awop-04-04-d0-explore-execution-result.test.ts`、`tests/integration/awop-04-04-d0/explore-execution-result.test.ts`。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-04-D0/20260915T062035Z-worker-1-attempt-01.md`; Runtime実差分の`src/control-server/workflow/explore-worker-command/`、`src/control-server/workflow/explore-worker-result/`、`tests/unit/awop-04-04-d0-explore-execution-result.test.ts`、`tests/integration/awop-04-04-d0/explore-execution-result.test.ts`。

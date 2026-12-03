@@ -143,7 +143,7 @@ Integration Testの旧Generationケースは、Restore後に`is_current` Marker�
 - `prisma/migrations/00000000000001_awop_table_definitions/migration.sql`
 - `scripts/database/reset-test-database.ts`
 - `tests/integration/prisma-table-definitions.test.ts`
-- [AWOP-SCHEMA-IMPLEMENTATION Summary](../../implementation-tasks/summaries/AWOP-SCHEMA-IMPLEMENTATION/20260821T105112Z-worker-2.md)
-- [AWOP-01-12実DBEvidence Summary](../../implementation-tasks/summaries/AWOP-01-12/20260820T222949Z-worker-3.md)
+- [AWOP-SCHEMA-IMPLEMENTATION Summary](../../implementation-tasks/summaries/legacy/AWOP-SCHEMA-IMPLEMENTATION/20260821T105112Z-worker-2.md)
+- [AWOP-01-12実DBEvidence Summary](../../implementation-tasks/summaries/tickets/01-system-boundary/AWOP-01-12/20260820T222949Z-worker-3.md)
 
-実行結果は、対象Taskの`implementation-tasks/summaries/AWOP-SCHEMA-EVIDENCE/`へUTC時刻付きSummaryを追加します。SummaryにもSecret、Credential、Token、接続値、Raw Log、絶対Pathを記録しません。
+実行結果は、対象Taskの`implementation-tasks/summaries/legacy/AWOP-SCHEMA-EVIDENCE/`へUTC時刻付きSummaryを追加します。SummaryにもSecret、Credential、Token、接続値、Raw Log、絶対Pathを記録しません。

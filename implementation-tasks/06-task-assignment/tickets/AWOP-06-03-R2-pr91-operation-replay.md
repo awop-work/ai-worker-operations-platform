@@ -45,7 +45,7 @@
 - `tests/integration/awop-06-02-C2-claim-failure-recovery.test.ts`（同一operationの旧duplicate期待をreplay契約へ合わせる変更だけ）
 - `tests/integration/prisma-baseline.test.ts`（Schema契約追随が必要な最小変更だけ）
 - `tests/integration/prisma-table-definitions.test.ts`（Schema契約追随が必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-06-03-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 operation ID生成、Runner側Journal／Result処理、公開API、UI、Group受領境界、`prisma/schema.prisma`、package設定、tsconfig、既存Migration、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。`CommandOutbox` modelの所有元は分割Schemaの`prisma/models/operation-events.prisma`であり、root schemaへコメントや重複宣言を追加しない。既存`command_outbox`と同一Transactionで確定したRecordだけをdurable replay sourceに使い、新しい重複台帳や`OperationResult`へのControl Server受領結果を追加しない。初回入力のexpected Task／Queue versionと、commitしたTask／Queue versionおよびLease expiryを後続更新から独立して再生できる最小限のnullable snapshot列だけを追加し、`safe_parameters`へ内部metadataを混在させない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

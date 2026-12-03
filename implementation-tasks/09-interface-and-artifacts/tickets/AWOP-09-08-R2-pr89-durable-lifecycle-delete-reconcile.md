@@ -28,7 +28,7 @@
 - `tests/integration/awop-09-08-artifact-storage.test.ts`
 - `tests/unit/awop-09-08-artifact-preview-share.test.ts`（lifecycle契約追随だけ）
 - `tests/integration/awop-09-08-artifact-preview-share.test.ts`（lifecycle契約とR1 Scanner fixtureの追随だけ）
-- `implementation-tasks/summaries/AWOP-09-08-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Local Runner Preview、Secret Scanner、Artifact encryption／Quota、Audit Store schema、Transaction-bound共有構成、外部Provider、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。R3が所有する共有Repository注入方式は変更しない。Migrationは既存Dataを安全な初期状態へ移し、破壊的な削除や履歴書換えを行わない。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

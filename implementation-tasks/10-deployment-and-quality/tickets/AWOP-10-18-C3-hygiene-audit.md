@@ -13,7 +13,7 @@
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-10-18-C3/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3/`
 
 ## 対象
 
@@ -57,7 +57,7 @@ AWOP-13-12で削除済みの開発用Testと、Product機能・Security・Persis
 
 ## Coordinator受入Evidence
 
-- Summary：`implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
+- Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
 - 143件の管理対象Testを突合し、Active target union内95件と対象外48件を全件分類済み。対象外48件はProduct要件／Ticket／ADRまたはManual／Spikeに対応し、削除候補なし。
 - 500行以上のSource 51件・Test 41件を全件分類し、Source 1000行超16件・Test 1000行超6件を具体的Follow-up候補として記録済み。行数だけで削除・分割していない。
 - 分割候補ごとの責務、公開Contract、最小Scope、局所Validation、依存をSummaryへ記録済み。`git diff --check` 成功。

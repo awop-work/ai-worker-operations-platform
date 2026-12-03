@@ -13,7 +13,7 @@
 - `src/control-server/analysis/incremental-analysis.ts`（新規。検証済みRemote Integration Evidenceを受け、既存Generic Analyzerへ増分解析を委譲し、変更Fileと確認済み周辺Nodeの解析範囲だけを返す境界）
 - `tests/unit/awop-08-07-c0-incremental-analysis.test.ts`（Remote統合確認前の拒否、変更File／確認済み周辺Nodeへの限定、全体再生成をしないことを検証する最小Unit Testだけ）
 - `tests/integration/awop-08-07-c0-incremental-analysis.test.ts`（local Git fixtureで基準CommitからRemote Commitまでの差分と増分解析範囲を確認する最小Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-08-07-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-07-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`generic-analyzer*.ts`、`TaskImpact`／Verified Impact、Map Schema／Migration／Persistence、Baseline Map適用、Finalizer／Remote統合確認、IP-04のIntegration Evidence保存・Git内容照合、C1、API／UI、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。新しい共通Contractや広い回帰Testを追加せず、既存の`TaskImpactRemoteIntegrationEvidence`とGeneric Analyzerを再利用する。上記Scope外の接続が必要な場合は実装を広げずCoordinatorへ返す。
 

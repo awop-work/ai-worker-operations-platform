@@ -38,7 +38,7 @@
 - `prisma/migrations/`（Task Assignee migrationの新しいForward番号への移動／SQLは最小変更）
 - `tests/integration/prisma-baseline.test.ts`
 - `tests/integration/prisma-table-definitions.test.ts`
-- `implementation-tasks/summaries/AWOP-06-04-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 現mainの取り込み自体、`prisma/schema.prisma`／`prisma/models/`の競合解消、親Ticket、Area README、`EXECUTION_ORDER.md`、既存Migration SQL、Task受領Source／TestはCoordinatorの統合または別Ticketで扱う。Artifactの仕様・Migrationを変更しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

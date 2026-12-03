@@ -21,7 +21,7 @@
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
 - `tests/integration/awop-05-05-transport-session.test.ts`
 - `tests/integration/awop-05-05-heartbeat-lease.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-I1-R3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-I1-R3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Control Server API、Schema／Migration、Credential Store／Keychain、Journal永続化、Git Finalizer、配布物、署名／notarization、Package、Ticket statusは変更しない。既存Transport／Lease契約の後方互換は残さず、呼出し側とTestを同じ変更で更新する。
 

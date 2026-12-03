@@ -29,7 +29,7 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 - `tsconfig.repository-remaining.json`
 - `tsconfig.repository-agents.json`
 - `tsconfig.spikes.json`
-- `implementation-tasks/summaries/AWOP-10-18-C3-F4-R1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F4-R1/`
 
 ## 対象
 
@@ -72,7 +72,7 @@ C3-F4で追加した、scenarioをimportするだけのroot Test entrypointを�
 
 ## Coordinator受入確認
 
-- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F4-R1/attempt-02/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-F4-R1/20260904T054833Z-worker-1.md`を確認した。
+- Report `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F4-R1/attempt-02/coordination-report.json` とSummary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F4-R1/20260904T054833Z-worker-1.md`を確認した。
 - 6つのimport-only root Testを削除し、21個のscenario Moduleを`.test.ts`へrenameした。`fixtures.ts`は維持し、3つのtarget tsconfigのinclude／excludeだけを直接discoveryに合わせて更新した。
 - Base Snapshotとのscenario内容・登録比較は21/21一致し、case数はCredential 48、Invite 11、Request 12、macOS 28、Role 8、Transport 24で維持されている。fresh compiled discoveryはscenario 21件を各1回、root 0件、fixture 0件で検出した。
 - Worker Validation：3 targetのTypecheck／compile、6 suiteのcompiled Test、重複監査、対象ESLint、`npm run test:import-alias-tool`、`git diff --check`が成功した。Dedicated DBのSkipは既存opt-in条件による。

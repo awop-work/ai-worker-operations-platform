@@ -24,7 +24,7 @@
 - `tests/unit/awop-05-10-c0-distribution-signing.test.ts`
 - `tests/integration/awop-05-10-c0-distribution-signing.test.ts`（既存Testで不足する端から端の契約がある場合だけ）
 - `tsconfig.json`（上記Source／Testを通常Targetへ含める最小変更だけ）
-- `implementation-tasks/summaries/AWOP-05-10-F11/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F11/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `packaging/release.ts`、`installation-lifecycle.ts`、`launch-agent.ts`、`cli.ts`、F3〜F10のFixture／Test、Package、Lockfile、正式Ticket、領域README、`EXECUTION_ORDER.md`は変更しない。現行実装で契約を満たす場合は再実装せず、Testと文書から既存の正本を参照する。Write Scope追加が必要なら実装を広げず、理由をpartial ReportでCoordinatorへ返す。
 

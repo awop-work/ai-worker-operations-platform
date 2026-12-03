@@ -13,7 +13,7 @@
 - `src/control-server/task-assignment/task-state-lifecycle.ts`（新規。WAITING理由／次の操作者／解除操作の型付き補助情報、Explore／ImplementationのDONE条件Predicate、D0／D1の状態Contractとの接続）
 - `tests/unit/awop-04-01-D2-waiting-done-lifecycle.test.ts`
 - `tests/integration/awop-04-01-D2-waiting-done-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-04-01-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-01-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 D0の`task-state-contract.ts`、D1の`task-state-transition.ts`／`task-state-repository.ts`は読み取り・利用のみとし、状態語彙、遷移Guard、履歴Appendの既存挙動を変更しない。`prisma/`、Migration、`queue/`、`claim-reservation/`、Runner／Lease、API、Human Gate、Cancel、Blocker、UI、他Ticket、`package.json`、tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域READMEは変更しない。WAITING補助情報は利用者向け状態を増やさず、後続のBlocker／Human Gate／UIが利用できる型付き入口として定義する。DONE判定はTask種別ごとの必要条件を明示し、Git統合、Verifier／Evaluator、Finalizer、Mapの実装をこのTicketへ取り込まない。
 

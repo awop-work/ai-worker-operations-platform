@@ -23,7 +23,7 @@ Artifact共有Transactionがrollbackした場合に、Audit、Metadata、暗号�
 - `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
 - `tests/integration/awop-09-08-artifact-preview-share.test.ts`
 - `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-09-08-R5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Prisma Schema／Migration、Secret Scanner、Audit Store schema、Quota／暗号化方式、Production Composition Root、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。Schema／Migrationまたは追加Pathが必要と判明した場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

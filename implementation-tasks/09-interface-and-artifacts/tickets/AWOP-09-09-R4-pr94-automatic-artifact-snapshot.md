@@ -17,7 +17,7 @@
 - `src/local-runner/transport-session.ts`：自動Artifact送信入口でbody／metadataを先に安全にsnapshot化し、そのsnapshotからScanner入力とwire frameを構築する最小変更だけを許可する
 - `tests/integration/awop-09-09-secret-scanner-composition.test.ts`：Scanner barrier中のcaller mutationに対する実送信回帰を追加する
 - `tests/unit/awop-09-09-automatic-artifact-snapshot.test.ts`：snapshot、digest、失敗時の送信抑止を局所検証する（必要な場合だけ新規作成）
-- `implementation-tasks/summaries/AWOP-09-09-R4/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-R4/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `artifact-secret-redaction.ts`、`artifact-secret-send-retry.ts`、Scanner Queue、手動Preview経路、Schema／Migration、Ticket状態、要件本文は変更しない。既存の共有Envelope契約を変更する場合は本Scopeへ戻してCoordinatorの確認を受ける。Raw SecretをLog、Error、Test出力へ追加しない。
 

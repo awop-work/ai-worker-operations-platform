@@ -13,7 +13,7 @@
 - `src/local-runner/execution-slots-queue.ts`（新規作成する場合）
 - `tests/unit/awop-05-05-execution-slots-queue.test.ts`
 - `tests/integration/awop-05-05-execution-slots-queue.test.ts`
-- `implementation-tasks/summaries/AWOP-05-05-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-05-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、`src/local-runner/transport-session.ts`、`src/local-runner/heartbeat-lease.ts`、Credential／Keychain、Control Server、Schema／Migration、`package.json`、tsconfig、Ticket statusは変更しない。C2はC0／C1のSession／Heartbeat契約を再利用し、重いExecution枠と軽量処理Queueの小さな境界だけを実装する。汎用Scheduler、優先度制御、Secret検査、Artifact送信処理は追加しない。
 

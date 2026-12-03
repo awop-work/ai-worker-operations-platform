@@ -22,7 +22,7 @@
 - `src/control-server/task-assignment/task-group-production-factory.ts`（新規。Project、Task Plan、Contract Version、Task Group、display sourceのserver-owned作成Contextを検証・発行するFactoryだけ）
 - `tests/unit/awop-09-03-c0-i5-task-group-production-creation.test.ts`
 - `tests/integration/awop-09-03-c0-i5-task-group-production-creation.test.ts`
-- `implementation-tasks/summaries/AWOP-09-03-C0-I5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 I2の`task-group-dashboard-display.ts`／`task-group-dashboard-display-source.ts`と既存Schema／Migration、I4の既存producer／association helperは参照専用とし、同じProject／Task GroupのportとTransactionを利用する。既存のserver-owned creation Contextだけではdisplay sourceを確定できない場合、I5へSchemaを追加せず`partial` Reportで必要なsource／persistence Ticketを返す。
 

@@ -18,7 +18,7 @@ authenticated Task ingressの副作用開始前後を既存のdurable `Operation
 - `src/local-runner/runner-task-ingress.ts`
 - `tests/unit/awop-05-08-runner-boundary-composition.test.ts`
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-I1-R5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-I1-R5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存`src/local-runner/operation-journal.ts`、Journal Schema／Migration、Control Server API、Transport／Session本体、Task execution boundary、main.ts、Lease／Checkpoint、Credential Store／Keychain、Package、Ticket statusは変更しない。Journal APIの不足を推測で拡張せず、追加契約が必要な場合はCoordinatorへ返す。
 

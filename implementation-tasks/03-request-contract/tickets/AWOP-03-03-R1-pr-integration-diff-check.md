@@ -13,7 +13,7 @@
 - `src/control-server/persistence/contract-draft/index.ts`
 - `tests/integration/awop-03-03-D0-clarifying-state-guard.test.ts`
 - `tests/unit/awop-03-03-D0-clarifying-schema-state-guard.test.ts`
-- `implementation-tasks/summaries/AWOP-03-03-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-03-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 上記3ファイルの末尾空行だけを修正する。Source／Testの挙動、公開API、Schema、Migration、Package、他Ticket、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 

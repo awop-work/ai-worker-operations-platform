@@ -34,4 +34,4 @@ Runnerの状態変更・データ更新を伴う実機テスト、Serverの状�
 
 本人Availability APIの参照、接続途絶・読取失敗、停止通知と確認無効化、再開と新規確認、遅延GET／操作／離脱の競合、既存解析とCLI未確認の回復。
 
-受入記録：[Summary](../../summaries/AWOP-09-19-C19-R11/20261006T194858Z-root-acceptance.md)。関連126件、型検査、Lint成功。ローカルWebへ反映済み。
+受入記録：[Summary](../../summaries/tickets/09-interface-and-artifacts/AWOP-09-19-C19-R11/20261006T194858Z-root-acceptance.md)。関連126件、型検査、Lint成功。ローカルWebへ反映済み。

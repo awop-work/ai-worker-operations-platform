@@ -77,7 +77,7 @@ Work Area、Capability、担当可能範囲、Frontend／Backend等の技術領�
 - `implementation-tasks/13-decisions/TRACEABILITY.md`
 - `implementation-tasks/13-decisions/open-decisions.md`
 - `implementation-tasks/EXECUTION_ORDER.md`
-- `implementation-tasks/summaries/AWOP-13-14/`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-14/`
 
 Workerは本Ticketと既存Ticketの状態を変更しない。`DONE`のTicket本文、過去のSummary、Product Source、Schema、Migration、Test、Package、画像は変更しない。
 

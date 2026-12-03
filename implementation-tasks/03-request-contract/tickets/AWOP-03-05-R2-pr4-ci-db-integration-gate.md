@@ -39,7 +39,7 @@ PRの必須CIで通常の`npm run check`を既存の広域DB Integrationへ波�
 - `.github/workflows/ci.yml`
 - `tests/integration/awop-03-05-d0-contract-version-store.test.ts`（CI fail-closedに必要な最小修正がある場合だけ）
 - `tests/integration/awop-03-05-d1-requester-approval.test.ts`（CI fail-closedに必要な最小修正がある場合だけ）
-- `implementation-tasks/summaries/AWOP-03-05-R2/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-05-R2/`（CoordinatorがReportからmaterializeするSummary）
 
 WorkflowにはTest専用の非本番接続値だけを設定し、Repository Secretや実環境Credentialを追加しない。Prisma Schema／Migration、Contract Version／Approvalの実装、API、UI、他のWorkflow、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。Integration Testを単にSkip条件の追加で通過させない。
 
@@ -76,6 +76,6 @@ WorkflowにはTest専用の非本番接続値だけを設定し、Repository Sec
 
 - PR #4最新レビュー：D0／D1 Integration TestがCIで全件Skipされ、必須DB／API Gateが成立していない。
 - 既存R1：専用`awop_test`でD0／D1をCoordinator-owned Gateとして非Skip実行済み。今回の修正対象は、同じ安全なTestをPR CIへ接続するWorkflow境界に限定する。
-- Worker-2 attempt-02：Workflow YAML、fail-closed Preflight、Write Scope検証、`git diff --check`が成功し、変更は`.github/workflows/ci.yml`だけだった。Summaryは[20260910T172617Z-worker-2-attempt-02](../../summaries/AWOP-03-05-R2/20260910T172617Z-worker-2-attempt-02.md)に記録した。
-- Worker-1 attempt-05：D0／D1専用Gateを`dist/repository-remaining`へ修正し、Workflow path／YAML、zero-skip fail-closed、`git diff --check`、Repository remaining compileが成功した。Summaryは[20260910T194709Z-worker-1-attempt-05](../../summaries/AWOP-03-05-R2/20260910T194709Z-worker-1-attempt-05.md)に記録した。ローカル通常checkは既存の範囲外Next route typecheckエラー、ローカルDB未起動、Protocol解決制約があったため、PR CIを正本Evidenceとした。
+- Worker-2 attempt-02：Workflow YAML、fail-closed Preflight、Write Scope検証、`git diff --check`が成功し、変更は`.github/workflows/ci.yml`だけだった。Summaryは[20260910T172617Z-worker-2-attempt-02](../../summaries/tickets/03-request-contract/AWOP-03-05-R2/20260910T172617Z-worker-2-attempt-02.md)に記録した。
+- Worker-1 attempt-05：D0／D1専用Gateを`dist/repository-remaining`へ修正し、Workflow path／YAML、zero-skip fail-closed、`git diff --check`、Repository remaining compileが成功した。Summaryは[20260910T194709Z-worker-1-attempt-05](../../summaries/tickets/03-request-contract/AWOP-03-05-R2/20260910T194709Z-worker-1-attempt-05.md)に記録した。ローカル通常checkは既存の範囲外Next route typecheckエラー、ローカルDB未起動、Protocol解決制約があったため、PR CIを正本Evidenceとした。
 - Coordinator確認：初回Workflow修正Commit `696b15d`作成後、GitHub OAuthの`workflow` scope不足で一時的にPushできずBLOCKEDとしたが、認証更新後に同じsource branchへ`87f1aaa`をforceなしでPushした。修正後PR #4 CI run `34522630777`はPostgreSQL Service、migration、通常`npm run check`、専用D0／D1 Gateをすべてsuccessで完了した。専用GateのTAP結果は9 tests、9 pass、0 fail、0 cancelled、0 skipped、0 todoで、D0／D1の既存Test意図を変更せずに必須DB／API経路を検証できた。

@@ -21,7 +21,7 @@ Group ID、Integration target、Group BranchはR9〜R20と同じ`AWOP-08-04-PR78
 ## Write Scope
 
 - `src/local-runner/analysis-draft-parser.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R21/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R21/`（新規Summaryのみ）
 
 既存のR18／R20 Ticket、R18の既存Regression Test、Generic Analyzerの増分契約、`src/control-server/analysis/*`、Schema／Migration、画面／Route、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`、`package.json`は変更しない。分割Facadeの公開ExportとIncremental contractは維持し、他のRefactor Scopeを拡張しない。
 

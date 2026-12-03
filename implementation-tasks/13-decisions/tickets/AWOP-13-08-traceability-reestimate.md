@@ -42,7 +42,7 @@
 ## Coordinator Review
 
 - 2026-08-23、読み取り専用のReadiness監査を受入済み。対応表、既存Checkerの検査範囲、AC-01〜AC-22／20.1のTest入口、領域12のEvidence Registry、依存参照、P0工数差分を確認した。
-- 監査Summary：[AWOP-13-08 Readiness Audit](../../summaries/AWOP-13-08/20260822T164405Z-worker-2.md)
+- 監査Summary：[AWOP-13-08 Readiness Audit](../../summaries/tickets/13-decisions/AWOP-13-08/20260822T164405Z-worker-2.md)
 - 安定要件ID、AC→Test→Evidenceの実行Registry、参照・循環Checker、正規化した再見積もりは未実装であり、受け入れ条件は未達。AWOP-12-01／12-03／12-08を含む領域12の実行Evidenceも未登録である。
 - 次の実装は、`requirements-draft.md`と対象要件、`implementation-plan.md`、13領域のTraceability Markdown／Checker／Unit Testを最小Scopeとする。現在はP4が`package.json`と既存13領域文書のWrite Scopeを予約中のため、重複変更を避け、P4受入後に実装TaskをDispatchする。
 

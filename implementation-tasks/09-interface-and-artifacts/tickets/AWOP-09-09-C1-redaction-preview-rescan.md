@@ -13,7 +13,7 @@
 - `src/local-runner/artifact-secret-redaction.ts`：C0で隔離されたArtifactからRaw Secretを含まない伏字Preview候補を作り、編集後の新しい候補をC0 Scannerへ再検査する境界だけを所有する
 - `tests/unit/awop-09-09-secret-redaction-preview.test.ts`
 - `tests/integration/awop-09-09-secret-redaction-preview.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-C1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-C1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/local-runner/artifact-secret-scanner.ts`、AWOP-05-05 Queue、AWOP-09-08 Artifact Repository／Preview Ingress、Secretの送信・再試行、Ticket状態、共有設定、Package、Schema／Migrationは変更しない。C1は送信Transportを所有せず、Raw SecretをPreview、Log、Error、Summaryへ出さない。
 

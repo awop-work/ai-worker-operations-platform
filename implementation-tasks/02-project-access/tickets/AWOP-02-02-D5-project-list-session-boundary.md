@@ -30,7 +30,7 @@ Project一覧が、期限切れSession、復元世代が古いSession、また�
 - `src/control-server/persistence/project-list-read-model.ts`
 - `tests/unit/project-list-read-model.test.ts`
 - `tests/integration/awop-02-02-project-list.test.ts`
-- `implementation-tasks/summaries/AWOP-02-02/`
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-02/`
 
 既存のApplication Session Store、API Route、Project／Membership Schema、Migration、D0〜D4正式Ticket、`EXECUTION_ORDER.md`、Requirements、ADRは変更しない。既存認証サービスとの接続が必要でも、APIや認証基盤へScopeを広げずCoordinatorへ返す。
 

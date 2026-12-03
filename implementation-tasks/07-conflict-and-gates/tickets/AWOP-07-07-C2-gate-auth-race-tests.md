@@ -14,7 +14,7 @@
 - `src/control-server/persistence/human-gate-decision-repository.ts`（既存`HumanGate`／`HumanGateDecision` Schemaを再利用し、Project Scope、承認者、期待Version、同時判断を一つのTransactionで確認する最小Repository Port／Prisma Adapterだけ。Auditは既存Append Portへ接続する）
 - `tests/unit/awop-07-07-c2-gate-authorization.test.ts`（認可否定、退出済み承認者、stale Versionを検証する最小Unit Testだけ）
 - `tests/integration/awop-07-07-c2-gate-auth-race.test.ts`（既存の専用`awop_test`基盤で同時判断の一方だけを成立させ、履歴とAudit参照を確認する最小DB Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-07-07-C2/`（Host回収が生成する本Ticket用Summaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-07-C2/`（Host回収が生成する本Ticket用Summaryだけ）
 
 既存C0／C1 Domain・Approver・Resubmission、既存Project Authorization／Membership／Role／Audit実装、Task WAITING／Blocker mutation、Conflict Review／Task Impact、API／UI、Human Gate Schema／Migration、既存Fixtureの共通修正、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。Human Gate既存Schemaで表現できない追加項目が必要になった場合は、Schema／Migrationを追加せずCoordinatorへ返す。追加Scopeが必要になった場合は実装を広げずCoordinatorへ返す。
 

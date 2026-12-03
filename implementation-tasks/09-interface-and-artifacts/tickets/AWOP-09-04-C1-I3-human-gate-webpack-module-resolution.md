@@ -18,7 +18,7 @@ NodeNext Testが要求する明示的`.js` relative importと、Next webpackがT
 ## Write Scope
 
 - `next.config.ts`（既存rewritesを維持したまま、webpackの`.js` requestを`.ts`／`.tsx`／`.js`へ解決する最小設定だけ）
-- `implementation-tasks/summaries/AWOP-09-04-C1-I3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 上記以外のPath、C1 UI／adapter／logic／Test、C2設定画面、Package／Lockfile、Control Plane、Protocol、Ticket statusは変更しない。Turbopack／webpackの一般的な再設計、新Package、Alias体系の追加は行わない。
 

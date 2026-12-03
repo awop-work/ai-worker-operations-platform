@@ -14,7 +14,7 @@
 - `src/control-server/workflow/controller-restart-reconciliation.ts`（再起動後の照合Fenceと未完了Executionの照合対象化）
 - `tests/unit/awop-04-02-D2-worker-launch-restart-reconcile.test.ts`
 - `tests/integration/awop-04-02-D2-worker-launch-restart-reconcile.test.ts`
-- `implementation-tasks/summaries/AWOP-04-02-D2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-02-D2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 ## 目的
 

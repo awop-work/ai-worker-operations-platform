@@ -39,7 +39,7 @@ PR #3のrequired CIに専用loopback PostgreSQLと`awop_test`を用意し、migr
 
 - `.github/workflows/ci.yml`
 - `tsconfig.control-plane-tests.json`（production Integration TestのCompile／検出に必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-02-08-R4/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-08-R4/`（CoordinatorがReportからmaterializeするSummary）
 
 Test内容やProduction Sourceの変更が必要になった場合は、このTicketのScopeへ勝手に追加せず、R3または別の正式Ticketへ返す。`src/`、`tests/`、Prisma Schema／Migration、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。
 

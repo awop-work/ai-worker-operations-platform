@@ -14,7 +14,7 @@
 ## Write Scope
 
 - `tests/unit/decision-checkers-ticket-effort.test.ts`の固定全体工数Assertionテスト部分
-- `implementation-tasks/summaries/AWOP-13-10`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-10`
 
 Product Source、Decision Checker本体、`package.json`、Workflow、他のテストは変更しない。
 

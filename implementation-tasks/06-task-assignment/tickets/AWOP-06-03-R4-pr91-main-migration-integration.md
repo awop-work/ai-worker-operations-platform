@@ -38,7 +38,7 @@
 - `prisma/migrations/`（#90のTask Assignee／#91のoperation replay migrationをcombined orderへ整理する最小変更）
 - `tests/integration/prisma-baseline.test.ts`
 - `tests/integration/prisma-table-definitions.test.ts`
-- `implementation-tasks/summaries/AWOP-06-03-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 現mainおよび確定済み#90の取り込み、`prisma/schema.prisma`／`prisma/models/`の競合解消、Task／Group受領Source、親Ticket、Area README、`EXECUTION_ORDER.md`はCoordinatorの統合または別Ticketで扱う。Artifact／Task Assignee／Replayの仕様を変更しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 
@@ -66,7 +66,7 @@
 
 ## Coordinator Acceptance Evidence (2026-09-07)
 
-- Worker Summary `implementation-tasks/summaries/AWOP-06-03-R4/20260907T082825Z-worker-2.md` と実差分を確認。変更はMigration／table-definition／R4 SummaryのWrite Scope内。
+- Worker Summary `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R4/20260907T082825Z-worker-2.md` と実差分を確認。変更はMigration／table-definition／R4 SummaryのWrite Scope内。
 - Fresh `awop_test` resetで全Forward Migrationを適用成功（Artifact 20–22、Task Assignee 23、Replay 24を含む）。
 - DB有効 `prisma-table-definitions` 6/6、baseline契約 2/2、`migration-recovery` 2/2が成功。
 - `npm run db:validate`、repository-maintenance TypeScript、対象ESLint、Migration parity／whitespace、`git diff --check`が成功。

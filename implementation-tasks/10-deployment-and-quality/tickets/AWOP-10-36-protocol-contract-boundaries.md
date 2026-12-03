@@ -1,6 +1,6 @@
 # AWOP-10-36: Runner登録・Finalizer契約の責務分離
 
-> 2026-10-23の配置訂正：利用者の「exportだけを残したファイルを作らない」という指示により、登録の実装は既存の`runner-protocol-contract.ts`へ戻し、追加した`runner-registration-contract.ts`を削除した。以下の完了記録は初回実装時の履歴である。Finalizerの専用ownerと全公開契約は維持し、訂正後の190 Test・公開入口・clean package確認と受入は[最終Summary](../../summaries/AWOP-10-35/20261023T101833Z-coordinator-refactoring-matrix.md#protocolの配置訂正2026-10-23)に記録した。
+> 2026-10-23の配置訂正：利用者の「exportだけを残したファイルを作らない」という指示により、登録の実装は既存の`runner-protocol-contract.ts`へ戻し、追加した`runner-registration-contract.ts`を削除した。以下の完了記録は初回実装時の履歴である。Finalizerの専用ownerと全公開契約は維持し、訂正後の190 Test・公開入口・clean package確認と受入は[最終Summary](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261023T101833Z-coordinator-refactoring-matrix.md#protocolの配置訂正2026-10-23)に記録した。
 
 - 状態：DONE
 - 優先度：P1
@@ -54,4 +54,4 @@ GroupはAWOP-10-36、Branchは `refactor/protocol-contract-boundaries-20261022`�
 
 ## 完了記録
 
-Node.js24.22.1で全189 Test、70配布File、12公開入口、3 Consumer型検査が成功。全体Source比較と独立レビューで振る舞い保持を確認し、共通CLIの全4条件の評価とCoordinator受入を完了。[検証記録](../../summaries/AWOP-10-36/20261022T152701Z-coordinator-node24-final-validation.md)を参照。Hosted CIの短縮率、ConsumerのRuntime Integration、公開は対象外・未確認。Commit・Pushなし。
+Node.js24.22.1で全189 Test、70配布File、12公開入口、3 Consumer型検査が成功。全体Source比較と独立レビューで振る舞い保持を確認し、共通CLIの全4条件の評価とCoordinator受入を完了。[検証記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-36/20261022T152701Z-coordinator-node24-final-validation.md)を参照。Hosted CIの短縮率、ConsumerのRuntime Integration、公開は対象外・未確認。Commit・Pushなし。

@@ -19,7 +19,7 @@ Artifact Metadataと添付内容を分離して保存し、Task／Project Scope�
 - `src/control-server/persistence/artifact-repository-mapping.ts`
 - `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
 - `tests/integration/awop-09-08-artifact-storage.test.ts`
-- `implementation-tasks/summaries/AWOP-09-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のPrisma Model／Migration、Audit Store、Project Scope本体、Preview／共有UI、Object Storage Provider抽象化、外部Backup操作、`package.json`、共有`tsconfig`は変更しない。初期リリースの一つのArtifact VolumeとMetadata／本体境界をこのScope内で実装し、将来の複数Backendを追加しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由をReportでCoordinatorへ返す。
 

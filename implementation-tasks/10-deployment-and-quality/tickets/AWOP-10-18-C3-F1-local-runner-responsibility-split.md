@@ -39,7 +39,7 @@ C3監査で分割候補と判定したLocal Runnerの大規模Moduleを、責務
 - `src/local-runner/task-worktree-path.ts`
 - `src/local-runner/transport-session-authority.ts`
 - `src/local-runner/transport-session-protocol.ts`
-- `implementation-tasks/summaries/AWOP-10-18-C3-F1/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F1/`
 
 ## 対象
 
@@ -81,11 +81,11 @@ C3監査で分割候補と判定したLocal Runnerの大規模Moduleを、責務
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 所有者：Coordinator
 - Base commit：`681faf7c5af780869a04f9ae303e297e685037b8`
-- 起点Summary：`implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
+- 起点Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
 
 ## Coordinator受入Evidence
 
-- Summary：`implementation-tasks/summaries/AWOP-10-18-C3-F1/20260904T032923Z-worker-1.md`
+- Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F1/20260904T032923Z-worker-1.md`
 - 8つの公開Facadeを維持し、Protocol／Authority、Credential、Worktree、Journal、LaunchAgent、Egress、Resource、Analysis Draftの内部責務を計18個の新規Moduleへ分離した。Worker Reportの変更Pathはすべて本TicketのWrite Scope内で、Test／requirements／Schema／Migration／依存Packageの変更はない。
 - `npm run typecheck:runner`、`npm run typecheck:repository-remaining`、変更FileのESLint、`npm run build:runner:compiled`、`npm run build:repository-remaining:compiled`、`npm run build:spikes:compiled`が成功。
 - compiled Local Runner Testは184件中181件成功、3件Skip、失敗0。8 Facadeのimport smoke testと`git diff --check`も成功した。

@@ -18,7 +18,7 @@
 - `tests/`
 - `package.json`
 - `tsconfig.json`
-- `implementation-tasks/summaries/AWOP-10-29-C2/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-29-C2/`
 
 ## 対象
 

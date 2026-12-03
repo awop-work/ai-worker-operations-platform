@@ -17,7 +17,7 @@
 - `git-operation-reconcile.ts`：責務を既存Moduleへ閉じられない場合に限る新規Module
 - `tests/unit/awop-09-02-git-notification-reconcile.test.ts`
 - `tests/integration/awop-09-02-git-notification-reconcile.test.ts`
-- `implementation-tasks/summaries/AWOP-09-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`git-operation-report`、Versioned Envelope、Operation ID、Operation Journal、Reconnect Portを再利用する。`awop-protocol`、Control Plane、Git操作実行本体、GitHub認証、外部Queue、Prisma Schema／Migration、Package、既存Ticket状態、親Ticket、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。追加Pathまたは別Repositoryの変更が必要な場合は実装を広げず、必要範囲と理由を`partial` ReportでCoordinatorへ返す。
 

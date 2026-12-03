@@ -54,7 +54,7 @@
 - `src/app/api/projects/[projectId]/roles/route.ts`
 - `tests/unit/awop-02-08-project-access-handoff.test.ts`
 - `tests/integration/awop-02-08-project-access-production.test.ts`
-- `implementation-tasks/summaries/AWOP-02-08-R1/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-08-R1/`（CoordinatorがReportからmaterializeするSummary）
 
 実装時に追加Pathが必要な場合は、Workerは実装を広げず、理由を`partial` Reportで返す。Prisma Schema／Migration、Controller／Runner本体、UI、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。Productionでのoptional Portやin-memory defaultを残すためだけの後方互換は追加しない。
 

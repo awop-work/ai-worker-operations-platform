@@ -17,7 +17,7 @@ BrowserとRunnerが共通利用するRequest／Response／Error／Schema Version
 - `src/shared/internal-api-contract.ts`
 - `tests/unit/internal-api-contract.test.ts`
 - `tsconfig.repository-remaining.json`のC0 Test登録部分だけ
-- `implementation-tasks/summaries/AWOP-09-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 - `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-01-internal-api-contracts.md`（Coordinator作成済みの依存／開始記録。Workerは変更しない）
 - `implementation-tasks/EXECUTION_ORDER.md`（Coordinator作成済みのW7 Gate記録。Workerは変更しない）
 

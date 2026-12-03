@@ -29,7 +29,7 @@ Retryとstale拒否のイベントを単発の増分値として扱うのか、A
 - `src/control-server/observability/operational-alerts.ts`（累積値を入力する閾値評価境界の型または最小契約変更だけを許可する。既存Sinkへの接続は行わない）
 - `tests/unit/awop-10-07-r1-retry-stale-counter-aggregation.test.ts`
 - `tests/unit/awop-10-07-c1-alert-runbook-thresholds.test.ts`（既存C1のcounter入力を累積契約へ合わせ、raw counterの迂回を回帰防止する）
-- `implementation-tasks/summaries/AWOP-10-07-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-07-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 実装時はこのRepository相対Pathの範囲だけを変更する。既存のQueue、Heartbeat、Retry、stale拒否、Storage業務処理への接続、既存の監視Sink、外部Alertサービス、DB／Migration、Alert配送、Runbook本文・Catalogは変更・追加しない。Production用の閾値、集計期間、保持期間を未承認のまま固定しない。Secret、Token、確認Code、Artifact本文、高Cardinality値をTest入力・Label・Logへ追加しない。
 

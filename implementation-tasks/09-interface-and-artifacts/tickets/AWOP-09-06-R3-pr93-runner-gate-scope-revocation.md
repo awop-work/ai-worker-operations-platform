@@ -24,7 +24,7 @@ AI CLIの実Runner経路でProject Admin許可とRunner Owner許可を常に要�
 - `tests/unit/awop-09-06-runner-gate-scope-revocation.test.ts`
 - `tests/integration/awop-09-06-runner-gate-scope-revocation.test.ts`
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`（実Runner Queue接続の回帰だけ）
-- `implementation-tasks/summaries/AWOP-09-06-R3/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-06-R3/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/control-server/**`、`prisma/**`、Provider Permission Repository／Audit Store、Secret Scanner、Artifact、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。R2で追加されたServer-facing契約を利用する必要がある場合も、Local Runner側の既存Portへ最小限接続し、Server実装やSchemaを複製しない。Provider Token、Credential、環境値、ローカル絶対Pathは結果・Log・Test assertionへ出さない。
 

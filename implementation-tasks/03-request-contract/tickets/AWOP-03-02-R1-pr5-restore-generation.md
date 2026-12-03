@@ -42,7 +42,7 @@ Requester Runner SupervisorがResult受信のたびにServer所有のcurrent res
 - `src/control-server/request/supervisor/index.ts`
 - `tests/unit/awop-03-02-requester-runner-supervisor-contract.test.ts`
 - `tests/integration/awop-03-02-requester-runner-supervisor-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-03-02-R1/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-02-R1/`（CoordinatorがReportからmaterializeするSummary）
 
 実装時に追加Pathが必要な場合は、Workerは実装を広げず、理由を`partial` Reportで返す。Auth／Web／Runner／Protocolの別Repository、Task状態機械、UI、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。#3のproduction Auth compositionと同じファイルを変更しない。
 

@@ -11,9 +11,9 @@
 | 作業 | 確認結果 |
 | --- | --- |
 | C2・C7 Dashboard、Task Detail | 同じ隔離 DB の合成データに対し、旧版・Rust の許可時 HTTP 200 と応答 JSON が一致。範囲外 Project の HTTP 404 と応答 JSON も両操作で一致。現在の Execution と Map 選択は Rust の DB 試験でも確認した。 |
-| C4・C9 Runner のコマンド取得 | 旧版の認証・永続化経路と Rust ルートを同じ隔離 DB で照合。有効 Session で空キュー `200 EMPTY`、古い Session で `401 RUNNER_AUTHENTICATION_FAILED` が一致。保存済み結果からの再開と同時取得は [既存の隔離 DB 試験](../../AWOP-04-13-C1/20261126T170245Z-coordinator-rust-command-poll-recovery.md) に記録した。 |
+| C4・C9 Runner のコマンド取得 | 旧版の認証・永続化経路と Rust ルートを同じ隔離 DB で照合。有効 Session で空キュー `200 EMPTY`、古い Session で `401 RUNNER_AUTHENTICATION_FAILED` が一致。保存済み結果からの再開と同時取得は [既存の隔離 DB 試験](../../tickets/04-workflow/AWOP-04-13-C1/20261126T170245Z-coordinator-rust-command-poll-recovery.md) に記録した。 |
 | C6 自動 Finalizer | Rust の HTTP 入口と隔離 DB で、自動 Commit が OFF のときに `DISABLED`、ON のときは Push／Draft PR の未定義フィールドを `503 FINALIZER_SETTINGS_EXECUTION_INPUT_INVALID` で拒否することを確認。拒否前後の指示・監査・Task 行は同一。通常のキュー登録と同一再送は既存 Rust DB 試験が通過した。 |
-| C8 Backup／Restore、添付保持 | 手動 CLI と新しい DB・ボリュームへの復元まで通過。[取得・復元の実行記録](../../AWOP-10-03-R2/20261127T021952Z-coordinator-rust-local-backup-restore.md)。60日・90日、参照復帰、失敗後の再試行の既存保持試験も通過した。 |
+| C8 Backup／Restore、添付保持 | 手動 CLI と新しい DB・ボリュームへの復元まで通過。[取得・復元の実行記録](../../tickets/10-deployment-and-quality/AWOP-10-03-R2/20261127T021952Z-coordinator-rust-local-backup-restore.md)。60日・90日、参照復帰、失敗後の再試行の既存保持試験も通過した。 |
 | C10 ローカル回帰 | 中央配布テスト 123 件、`cargo fmt --check`、差分チェックが通過。固定 Cargo から最新の Linux amd64 を作る検証は依存不足で止まっている。 |
 
 固定旧版の画面・担当・会話・Finalizer の試験は 25 件、Rust の通常試験は 137 件、隔離 DB 試験は 12 件通過。Rust は手元のコンパイル済み依存を使った。全体試験用の隔離コピーでは異なるビルド由来の HTTP 型を合わせるため、OAuth、メール、GitHub 照会の呼び出しを調整した。対象モジュールは現行の作業ツリーと照合した。Cargo から固定依存を解決する試験とは独立した結果として扱う。

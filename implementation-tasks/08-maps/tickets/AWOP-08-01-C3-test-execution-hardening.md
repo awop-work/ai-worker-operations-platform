@@ -31,7 +31,7 @@ C0 Migration Integration Testを再現可能なcompiled execution pathへ登録�
 - `package.json`
 - `tsconfig.spikes.json`
 - `tests/integration/awop-08-01-map-migration.test.ts`
-- `implementation-tasks/summaries/AWOP-08-01/`
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-01/`
 
 Schema、Migration、Domain validator、C2 Integrity Test、業務Code、共通Test Runner、Requirements、ADR、親Ticket、`EXECUTION_ORDER.md`は変更しない。既存C2分類を共通抽象化へ移す必要がある場合は、Scopeを広げずCoordinatorへ返す。
 

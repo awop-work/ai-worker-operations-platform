@@ -19,7 +19,7 @@
 - `prisma/migrations/00000000000039_awop_09_03_c0_i2_task_group_display_binding/migration.sql`（上記binding Modelを追加する場合の新規Migrationだけ）
 - `tests/unit/awop-09-03-c0-i2-task-group-display-read.test.ts`
 - `tests/integration/awop-09-03-c0-i2-task-group-display-read.test.ts`
-- `implementation-tasks/summaries/AWOP-09-03-C0-I2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 上記以外のPath、特にAWOP-09-03-C0-I1のRoute／serializer／`project-dashboard-read-model.ts`、AWOP-09-03-C0のWeb、Task Groupの受領・状態遷移、既存Claim／Lease／Reservation、既存API、UI、Runner、Protocol、operation journal、package、共有設定、既存Test、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。既存のserver-owned情報で表示名を構成できる場合はSchema／Migrationを追加せず、caller input、URL、UI入力、Plan IDの推測値を表示名として採用しない。上記の新規source adapter以外のproducer接続Pathが必要な場合は実装を広げず、`partial` Reportで必要な上流Pathと理由を返す。
 

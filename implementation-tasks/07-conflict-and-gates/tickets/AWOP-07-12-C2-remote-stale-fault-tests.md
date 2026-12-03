@@ -15,7 +15,7 @@
 - `tests/integration/awop-07-12-c2-remote-stale-fault-tests.test.ts`（C0 Resultのstale／逆順／重複／通知喪失／Remote更新／認証失効、late Push／PR／Merge、C1 Revert、Runner恒久喪失の既存契約をMockで接続して検証する専用障害Integration Testだけ）
 - `tests/integration/awop-07-12-local-git-fixture.test.ts`（使い捨てlocal Git fixtureとMock Finalizerを接続し、C0のClose／Branch削除Commandがfixtureの対象ref・Snapshotへ固定されることだけを検証する専用Integration Test）
 - `tests/unit/awop-07-12-remote-cancel-contracts.test.ts`（C0のRemote操作選択とC1のRevert終端条件を純粋な契約Unitとして検証する専用Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-12-C2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-C2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 ProductのGit／GitHub CLI process、実Remote操作、外部サービス、Schema／Migration、Cancel Review永続化、UI、C0／C1の既存実装変更、AWOP-07-11の既存契約変更、Transport、直接base branch revert、無関係な既存Test、Ticket statusは変更しない。専用Test内では使い捨てlocal Git fixtureの初期化・commit・cleanupに限りGit processを実行し、Provider／Remoteへ接続しない。Runner恒久喪失はAWOP-07-11の中央側Recovery契約を再利用し、C2でRunnerやQueueを直接操作しない。追加Pathが必要な場合は実装を広げず、必要範囲と理由を`partial` ReportでCoordinatorへ返す。
 

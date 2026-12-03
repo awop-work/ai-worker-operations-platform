@@ -12,7 +12,7 @@
 
 - `src/control-server/analysis/map-node-rename-merge-split.ts`（新規。C0のIdentity／lifecycle Contractを入力に、rename／delete／merge／split候補を副作用なく分類し、同一性不明・循環merge・RETIRED再利用・splitの自動確定を拒否するProposal境界だけ）
 - `tests/unit/awop-08-08-c1-node-rename-merge-split.test.ts`（候補分類と同一性不明・循環merge・RETIRED再利用・split拒否を確認する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-08-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`map-node-lifecycle.ts`、Map Schema／Migration、`map-constraints`、Map Change Set／Approval／Baseline永続化、Task／Task Impact、Generic／Incremental Analyzer、Remote統合、API／UI、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C1は候補の分類と自動適用可否を返す副作用のないDomain境界に限定し、Change Setの永続化、Approval／Human Gate、実Map更新、Nodeの物理削除は後続Ticketへ渡す。AIだけで同一性を確定しない。
 

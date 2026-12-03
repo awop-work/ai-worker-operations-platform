@@ -38,7 +38,7 @@ B-05の通常ProjectにおけるGit自動化初期値を承認済みDecisionと�
 - `implementation-tasks/13-decisions/QUALITY-DECISIONS.md`
 - `implementation-tasks/13-decisions/TRACEABILITY.md`
 - `implementation-tasks/13-decisions/open-decisions.md`
-- `implementation-tasks/summaries/AWOP-13-16/`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-16/`
 
 Workerは正式Ticket、Ticket状態、`implementation-tasks/EXECUTION_ORDER.md`、DONE Ticket、過去Summary、Product Source、Schema、Migration、Test、Package、画像、`.agents/`を変更しない。
 

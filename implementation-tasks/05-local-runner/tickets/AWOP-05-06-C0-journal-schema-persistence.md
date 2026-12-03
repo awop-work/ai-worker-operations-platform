@@ -13,7 +13,7 @@
 - `src/local-runner/operation-journal.ts`
 - `tests/unit/awop-05-06-operation-journal.test.ts`
 - `tests/integration/awop-05-06-journal-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-05-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、Transport／Session、Credential Store／Keychain、Checkpoint、Server側Command Outbox、Prisma Schema／Migration、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存の共有Operation Identityを再利用し、追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

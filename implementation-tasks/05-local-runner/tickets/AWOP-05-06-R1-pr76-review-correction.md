@@ -18,7 +18,7 @@ PR #76のレビューコメントを、`requirements/05-local-runner.md` 8.4／8
 - `tests/unit/awop-05-06-pr76-review.test.ts`（新規、レビュー指摘の回帰Testだけ）
 - `tests/unit/awop-05-06-operation-journal.test.ts`（旧C0の状態単独Fixtureを現行lifecycle契約へ更新する最小修正だけ）
 - `tests/integration/awop-05-06-journal-persistence.test.ts`（旧C0の状態単独Fixtureを現行lifecycle契約へ更新する最小修正だけ）
-- `implementation-tasks/summaries/AWOP-05-06-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-06-R1/`（新規Summaryのみ）
 
 上記2つのC0互換Test以外の既存C0〜C3 Test／Ticket／Summary、`src/local-runner/main.ts`、Transport／Session、Checkpoint、Credential／Keychain、Server側Outbox、AWOP-05-09、`package.json`、tsconfig群、Ticket statusは変更しない。C0互換Testは旧状態単独Fixtureを現行のIntent／Result lifecycleへ更新する場合だけ許可する。レビューコメントの本文が取得できない場合は、確認できなかった事実をSummaryへ記録し、推測で仕様を変更せずCoordinatorへ返す。
 

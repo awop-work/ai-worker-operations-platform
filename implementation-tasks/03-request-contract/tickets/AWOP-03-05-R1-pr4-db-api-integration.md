@@ -60,7 +60,7 @@ Contract Version StoreとRequester Approvalを専用DB／API経路で検証し�
 - `tests/unit/awop-03-05-d1-requester-approval.test.ts`
 - `tsconfig.control-plane-tests.json`
 - `tsconfig.repository-remaining.json`
-- `implementation-tasks/summaries/AWOP-03-05-R1/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-05-R1/`（CoordinatorがReportからmaterializeするSummary）
 
 実装時に追加Pathが必要な場合は、Workerは実装を広げず、理由を`partial` Reportで返す。Prisma Schema／Migration、他領域のAPI、UI、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。Integration TestをSkip条件の追加で通過させない。
 

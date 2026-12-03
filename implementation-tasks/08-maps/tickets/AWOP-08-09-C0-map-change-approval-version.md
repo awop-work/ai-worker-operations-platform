@@ -36,7 +36,7 @@
 - 既存の`change-set-draft-ingress`、Map Change Set Draft Repository、Map／Evidence／Human Gate Contractは、上記の境界を既存Portだけで構成できない場合に限り局所接続する。Schema／Migrationは追加しない。
 - `tests/unit/awop-08-09-c0-map-change-approval.test.ts`（通常一致、未確定Node／統合／分割、Evidence不足、Version／Remote不一致、承認者分類を確認する最小Unit Test）
 - `tests/integration/awop-08-09-c0-map-change-approval-version.test.ts`（既存専用`awop_test` FixtureでChange Setの保存、Version競合、履歴・再提出を確認する最小DB Integration Test）
-- `implementation-tasks/summaries/AWOP-08-09-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-09-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存Map Schema／Migration、Map Node Identity／lifecycle、Map Change SetのBaseline適用、初期解析／Task Impact／増分解析、Demo Repository fixture、API／UI、既存の無関係なTest、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C0はApproval対象・Evidence・最新Version／Remote Commitの適用ゲートと既存永続化Portの接続に限定し、Demo領域内E2EとBaseline更新結果のDONE判定はC1へ渡す。機能保証に不要な全体回帰Testや重複Fixtureは作成しない。
 

@@ -40,7 +40,7 @@ Backupの暗号化Payloadと整合検査がDB dump／Artifact bodyの実体に�
 - `src/control-server/backup/backup-restore.ts`（必要な手動Restore Portの新規Module）
 - `tests/unit/awop-10-03-c1-backup-retention-integrity.test.ts`
 - `tests/integration/awop-10-03-c1-backup-retention-integrity.test.ts`
-- `implementation-tasks/summaries/AWOP-10-03-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 AWOP-10-03-R1のSchema／Migration、Artifact Repository／Lifecycle／Audit、Restore世代の失効、外部S3／IAM／Credential／Upload、Keychain／KMS、公開API、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。個別Artifact復元や自動復元を追加せず、同じBackup世代全体の手動Restoreだけを扱う。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

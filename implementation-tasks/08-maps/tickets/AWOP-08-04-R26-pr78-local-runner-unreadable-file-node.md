@@ -22,7 +22,7 @@ Group ID、Integration target、Group Branchは既存のPR #78追補と同じ`AW
 
 - `src/local-runner/analysis-draft-parser.ts`
 - `tests/unit/awop-08-04-local-runner-unreadable-file-node.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-08-04-R26/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R26/`（新規Summaryのみ）
 
 R22／R23のServer実装、Generic AnalyzerのGit read処理、Schema／Migration、画面／Route、`package.json`、既存Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。
 

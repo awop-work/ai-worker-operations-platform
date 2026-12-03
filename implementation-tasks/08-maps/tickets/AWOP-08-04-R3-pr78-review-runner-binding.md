@@ -16,7 +16,7 @@ PR #78レビューHigh 1の、認可したRunnerとは異なる`runnerId`へ初�
 
 - `src/control-server/analysis/initial-analysis.ts`（認可済みRunnerと委任先Runnerのbinding修正だけ）
 - `tests/unit/awop-08-04-initial-analysis-runner-binding.test.ts`（新規、Runner bindingの否定系と既存権限境界の回帰Testだけ）
-- `implementation-tasks/summaries/AWOP-08-04-R3/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R3/`（新規Summaryのみ）
 
 `src/control-server/persistence/**`、Prisma Schema／Migration、初期解析以外のMap／Draft実装、既存C0/C1 Ticket／Summary、`package.json`、共有tsconfig、Ticket statusは変更しない。Runner AのPrincipal／Repository bindingで認可し、入力だけRunner Bへ差し替えた場合にdelegateを呼ばない。委任権限をRepository READとDraft提出以外へ広げない。
 

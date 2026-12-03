@@ -12,7 +12,7 @@
 
 - `src/control-server/conflict/conflict-semantic-impact.ts`（C1の意味判定を引き継ぐ未知範囲・対称性・決定性の変更だけ）
 - `tests/unit/awop-07-02-determinism-unknown.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-07-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/control-server/conflict/conflict-input.ts`、`src/control-server/conflict/conflict-snapshot.ts`、`src/control-server/conflict/conflict-physical-overlap.ts`、Prisma Schema／Migration、Conflict Decisionの永続化・適用、API、既存C0／C1 Test、既存Ticket／Summary、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存のvalidated Conflict Input、Snapshot、C0の物理判定、C1の意味判定を再利用し、不明な意味関係を推測で確定せず、追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

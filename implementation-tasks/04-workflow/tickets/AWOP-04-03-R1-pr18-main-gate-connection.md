@@ -28,7 +28,7 @@ AWOP-04-03のWorker Task Proposalを、すでにmainへ統合されたAWOP-04-02
 - `src/control-server/request/supervisor/worker-task-proposal/worker-task-proposal-integration.ts`
 - `tests/unit/awop-04-03-d2-worker-task-proposal-integration.test.ts`
 - `tests/integration/awop-04-03-d2-worker-task-proposal-integration.test.ts`
-- `implementation-tasks/summaries/AWOP-04-03-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-03-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存mainの`src/control-server/workflow/worker-launch-gate.ts`を唯一のWorker Proposal Gateとして利用し、`src/control-server/run-controller/`、`src/control-server/persistence/execution/`、AWOP-04-02の既存TestをこのFollow-upで追加・再実装しない。D0／D1のSchema・Routing Validation、既存mainのGate本体、DB Schema／Migration、API、UI、Ticket状態、既存Summaryは変更しない。
 

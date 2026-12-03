@@ -23,7 +23,7 @@ Lease喪失後から再接続照合完了まで、実際の`RunnerTaskIngress`�
 - `tests/integration/awop-05-09-reconnect-reconcile.test.ts`
 - `tests/integration/awop-05-09-recovery-fault-injection.test.ts`（既存のstale Result／fault回帰に必要な最小変更だけ）
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`（同一Ingressの実Command経路を確認する最小変更だけ）
-- `implementation-tasks/summaries/AWOP-05-09-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-09-R1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Checkpoint schema、Lease watchdogの閾値、process停止、Cancel後整理、Server API／Schema／Migration、Host bootstrap、Package、共有tsconfig、Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。新しいIngressや並列の受信可否状態を追加せず、既存の実`RunnerTaskIngress`を照合境界へ接続する。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

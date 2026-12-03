@@ -22,7 +22,7 @@
 - `src/local-runner/pairing-client.ts`
 - `tests/unit/awop-05-02-pairing.test.ts`
 - `tests/integration/awop-05-02-pairing-store.test.ts`
-- `implementation-tasks/summaries/AWOP-05-02`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-02`
 
 D0のRole／Permission Schemaがmainへ統合されるまで開始しない。C1のCLI、C2の登録Adapter、OAuth State、Keychain、実Endpointは変更しない。
 

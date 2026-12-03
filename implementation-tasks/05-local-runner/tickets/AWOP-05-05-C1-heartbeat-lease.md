@@ -14,7 +14,7 @@
 - `src/local-runner/heartbeat-lease.ts`（新規作成する場合）
 - `tests/unit/awop-05-05-heartbeat-lease.test.ts`
 - `tests/integration/awop-05-05-heartbeat-lease.test.ts`
-- `implementation-tasks/summaries/AWOP-05-05-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-05-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Transport／SessionのC0契約、Credential／Keychain、Control Server、Schema／Migration、`src/local-runner/main.ts`、重いExecution枠／Queue、`package.json`、tsconfig、Ticket statusは変更しない。既存C0のVersioned EnvelopeとSession境界を再利用し、独自のWire形式や汎用Schedulerを追加しない。
 

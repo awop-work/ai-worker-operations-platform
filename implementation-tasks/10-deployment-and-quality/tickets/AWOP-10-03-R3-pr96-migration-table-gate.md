@@ -36,7 +36,7 @@ PR #96のBackup migrationと、現mainの既存Migration履歴・Prisma schema�
 
 - `tests/integration/prisma-table-definitions.test.ts`
 - `tests/integration/prisma-baseline.test.ts`（Fresh migration期待値追随に必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-10-03-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Migration SQL、Prisma Schema／Model、Backup Source、Retention／Restore、外部Service、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。R1で確定したForward Migrationの物理名とSchemaを正本としてテスト期待値を更新する。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

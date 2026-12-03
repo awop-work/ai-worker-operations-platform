@@ -31,7 +31,7 @@
 
 ## Task実行Summary
 
-[Task実行Summary](./summaries/)に、Agentごとの実行結果、検証、共有事項、Blocker、次のActionを保存する。並行編集の競合を避けるため、一つの中央Summaryは作らず、Task IDとAgent実行ごとに別ファイルを使う。
+[Task実行Summary](./summaries/README.md)に、Agentごとの実行結果、検証、共有事項、Blocker、次のActionを保存する。Task IDとAgent実行ごとに別ファイルを使う。保存先、自動保存、手動記録のルールは同READMEに定める。
 
 ## チケットの単位
 

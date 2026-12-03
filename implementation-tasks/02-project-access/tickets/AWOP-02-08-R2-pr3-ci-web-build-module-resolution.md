@@ -47,7 +47,7 @@ R1で通常のAuth／InstrumentationからProject Access production composition�
 - `src/control-server/persistence/version-guard.ts`
 - `src/control-server/authorization/role-permissions-contract.ts`
 - `src/shared/structured-logging.ts`
-- `implementation-tasks/summaries/AWOP-02-08-R2/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-08-R2/`（CoordinatorがReportからmaterializeするSummary）
 
 実装はimport解決またはNext.js Build境界の最小変更に限る。Project Accessの認可・永続化・Transaction・Audit・WAITING・Replayのロジック、Prisma Schema／Migration、他Repository、UI、既存Ticket、親Ticket、`main`は変更しない。全Repositoryのimportを一括変換するような範囲拡大は行わず、追加Pathが必要なら理由をReportで返す。
 

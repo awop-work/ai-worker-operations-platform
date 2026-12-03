@@ -27,7 +27,7 @@ Group ID、Integration target、Group BranchはR9〜R17と同じ`AWOP-08-04-PR78
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`（strict INITIAL coverageに追随するFixture修正だけ）
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`（初期coverage回帰だけ）
-- `implementation-tasks/summaries/AWOP-08-04-R18/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R18/`（新規Summaryのみ）
 
 Generic Analyzerの増分契約、Task／Evidence schemaの緩和、Source本文／Raw Logの保存、画面／Route、既存Migration、既存Ticket状態、親Ticket、`EXECUTION_ORDER.md`は変更しない。R18はR17受入後の現行Schema／Parserを前提にし、R19が同じRepository lifecycle境界を変更するため、R18実行中はR19をdispatchしない。
 
@@ -81,6 +81,6 @@ Generic AnalyzerはINITIAL時にGit Treeの各Entry Pathを`analysisScope.paths`
 
 ### Coordinator Evidence（2026-09-05）
 
-- attempt-02の`completed` Reportと`implementation-tasks/summaries/AWOP-08-04-R18/20260904T211119Z-worker-1.md`を確認し、`_collect AWOP-08-04-R18`を実行した。実差分はR18のWrite Scope内で、attempt-02はlifecycle Fixtureだけを変更し、前回attemptのR18 Product codeを保持している。
+- attempt-02の`completed` Reportと`implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R18/20260904T211119Z-worker-1.md`を確認し、`_collect AWOP-08-04-R18`を実行した。実差分はR18のWrite Scope内で、attempt-02はlifecycle Fixtureだけを変更し、前回attemptのR18 Product codeを保持している。
 - `npm run build:spikes`後のR18対象Unitは17/17、R13〜R15の既存Runner／Draft Unit回帰は16/16、R13 ingress Integrationはfake 6 passed／real 4 skippedで成功した。`npm run typecheck:web`、`npm run typecheck:runner`、対象6 PathのESLint、`git diff --check`も成功した。
 - Coordinator専用`awop_test` Gateで`awop-08-04-baseline-draft-persistence.test.ts`はfake 15＋real 3の18/18、`awop-08-04-version0-initial-analysis.test.ts`はfake 4＋real 1の5/5が成功した。metadata／count／scope／Node／Edgeの副作用なし拒否、表示名・責務編集、Task／Runner／MapVersion provenance、confirm rollbackを確認した。

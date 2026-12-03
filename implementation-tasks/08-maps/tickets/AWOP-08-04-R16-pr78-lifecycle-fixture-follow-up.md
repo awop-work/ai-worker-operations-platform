@@ -17,7 +17,7 @@ R15で初期Baseline Draftに`taskId`と非空の解析Evidence metadataを必�
 ## Write Scope
 
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R16/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R16/`（新規Summaryのみ）
 
 既存のR15 Product code、Schema／Migration、R15 Ticket、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`、他のTest／Fixture、`package.json`は変更しない。同時進行TicketとのWrite Scope重複を作らない。
 

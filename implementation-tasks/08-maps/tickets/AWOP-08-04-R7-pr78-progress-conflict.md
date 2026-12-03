@@ -17,7 +17,7 @@
 ## Write Scope
 
 - `implementation-tasks/EXECUTION_ORDER.md`
-- `implementation-tasks/summaries/AWOP-08-04-R7/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R7/`（新規Summaryのみ）
 
 作業対象BranchはPR #78の発生元Head Branch、統合対象はCoordinator確認時点の`origin/main`とする。Product code、Schema／Migration、親／子Ticket本文、既存Summaryは変更しない。`origin/main`の非競合変更は実mergeの親側変更として保持する。
 

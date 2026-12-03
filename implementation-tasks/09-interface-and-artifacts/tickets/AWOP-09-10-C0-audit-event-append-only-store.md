@@ -30,7 +30,7 @@
 - `tsconfig.awop-09-10.json`
 - `tsconfig.repository-remaining.json`のAWOP-09-10 Source／Unit Test登録部分だけ
 - `package.json`の本Attemptで追加済みのAWOP-09-10専用scriptを除去し、開始前Snapshotへ戻す変更だけ
-- `implementation-tasks/summaries/AWOP-09-10-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-10-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存`AuditEvent` Prisma Model、適用済みMigration、Domain業務処理、Invite Repository／Lifecycle、検索／表示API、共有Repository全体のTypeScript登録は変更しない。Ticket番号に依存するnpm scriptを追加しない。`package.json`は本Attemptで追加済みの専用script除去以外に変更しない。Migrationは現行最新の`00000000000009_remove_work_area_capability`に続く前方追加とし、既存Migrationを変更しない。
 

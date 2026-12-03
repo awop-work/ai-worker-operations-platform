@@ -28,7 +28,7 @@ AWOP-05-08-C0〜C3の境界Policyを、実際にAI CLIまたはRepository由来C
 - `src/local-runner/task-execution.ts`（必要な場合の実行境界Composition Module）
 - `tests/unit/awop-05-08-runner-boundary-composition.test.ts`
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 AWOP-05-08-C0〜C3の既存Source／Test、Credential Store／Keychain、Transport／Session、Journal／Schema／Migration、Git Finalizer、配布物、Developer ID署名、notarization、`package.json`、Ticket statusは変更しない。実行経路の既存契約が別Pathで確定した場合は、READY化前にWrite Scopeを実Pathへ更新する。
 

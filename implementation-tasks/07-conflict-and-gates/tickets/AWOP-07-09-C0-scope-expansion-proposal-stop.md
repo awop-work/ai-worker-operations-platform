@@ -12,7 +12,7 @@
 
 - `src/control-server/workflow/scope-expansion-proposal.ts`（新規。同一責務内の追加範囲Proposalを検証し、既承認範囲の継続と追加範囲に依存する部分の停止、Task Assigneeを最初の承認者候補とするHuman Gate／Requester再承認への分類を返す副作用のない境界）
 - `tests/unit/awop-07-09-c0-scope-expansion-proposal.test.ts`（Proposal分類、承認者、停止範囲、Contract外再承認を確認する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-09-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-09-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`blocker-contract.ts`／`blocker-recovery.ts`、Task／Execution／Queue／Claim／Lease／Change Reservationの永続化・mutation、Human Gate永続化・認可、Conflict／Map／Task Impact、Schema／Migration、API／UI、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C0はProposalの分類と停止計画を返すDomain境界だけに限定し、実際のGate記録、Reservation取得、Task／Execution更新、承認後のMap／Conflict再判定と新Execution再開はC1へ渡す。AI Worker／Supervisorによる承認、Contract外変更の自動実行、未承認範囲への書込みを追加しない。
 

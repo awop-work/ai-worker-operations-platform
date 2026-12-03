@@ -32,7 +32,7 @@ AWOP-05-01で採用した方式をRunnerへ組み込み、AI CLIとRepository由
 - `src/local-runner/process-group.ts`
 - `tests/unit/awop-05-08-process-group.test.ts`
 - `tests/integration/awop-05-08-process-group.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、既存のAWOP-05-01 Spike、C1〜C3のSource／Test、Package Script、Ticket statusは変更しない。既存のAWOP-05-01実装を再利用し、C0のprocess group境界だけを追加する。
 

@@ -18,7 +18,7 @@ PR #89の変更後Head `fbca3f7`で失敗したRepository Unit Testを修正す�
 ## Write Scope
 
 - `prisma/migrations/00000000000020_awop_09_08_artifact_lifecycle/migration.sql`
-- `implementation-tasks/summaries/AWOP-09-08-R4/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R4/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Prisma model、Migration baseline検証器、Artifact Repository、Ingress、Test、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

@@ -48,4 +48,4 @@
 
 ## 完了記録
 
-[実行Summary](../../summaries/AWOP-03-20/20261008T001438Z-coordinator.md)。同梱Runtimeで118件成功、実際に停止した返答も更新後Adapterの固定出力検査でSUCCEEDED。署名・公証済み0.1.48の配布・インストール更新と再起動・設定保持を確認した。
+[実行Summary](../../summaries/tickets/03-request-contract/AWOP-03-20/20261008T001438Z-coordinator.md)。同梱Runtimeで118件成功、実際に停止した返答も更新後Adapterの固定出力検査でSUCCEEDED。署名・公証済み0.1.48の配布・インストール更新と再起動・設定保持を確認した。

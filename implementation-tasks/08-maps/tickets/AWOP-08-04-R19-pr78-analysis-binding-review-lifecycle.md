@@ -25,7 +25,7 @@ Group ID、Integration target、Group BranchはR9〜R18と同じ`AWOP-08-04-PR78
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`
 - `tests/unit/awop-08-04-initial-analysis-runner-binding.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R19/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R19/`（新規Summaryのみ）
 
 R17／R18のNode identity、Evidence／coverage Parser、Schema／Migration、増分解析、画面／Route、既存Ticket状態、親Ticket、`EXECUTION_ORDER.md`は変更しない。
 
@@ -68,6 +68,6 @@ R17／R18のNode identity、Evidence／coverage Parser、Schema／Migration、�
 
 ### Coordinator Evidence（2026-09-05）
 
-- attempt-01の`completed` Reportと`implementation-tasks/summaries/AWOP-08-04-R19/20260904T213028Z-worker-1.md`を確認し、`_collect AWOP-08-04-R19`を実行した。実差分はR19のWrite Scope内で、R18のParser／Node／Evidence境界、Schema／Migration、親Ticket、`EXECUTION_ORDER.md`に変更はない。
+- attempt-01の`completed` Reportと`implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R19/20260904T213028Z-worker-1.md`を確認し、`_collect AWOP-08-04-R19`を実行した。実差分はR19のWrite Scope内で、R18のParser／Node／Evidence境界、Schema／Migration、親Ticket、`EXECUTION_ORDER.md`に変更はない。
 - R19のcontrolled-clock Unit／Integrationと既存境界回帰を確認した。Baseline Draft lifecycle Unitは6/6、Runner binding Unitは6/6、専用`awop_test`を有効化したPersistence Integrationはfake 17＋real 3の20/20で成功した。期限後のACTIVE新規create拒否、CLAIMED Draftのedit／submit／confirm、Map／Evidence／Audit一回反映、stale／権限／Scope／rollback境界を確認した。
 - `npm run typecheck:web`、`npm run build:spikes`、R19対象5 PathのESLint、`git diff --check`が成功した。Repository-wide Full CheckとPR CIは最終R19 SnapshotのIntegration Gateへ委譲する。

@@ -34,7 +34,7 @@ TypeScript、Next.js、Prisma fixtureで初期解析からTask Impact、Conflict
 
 - `tests/integration/awop-08-09-c1-map-domain-e2e.test.ts`（Demo Repositoryの初期解析、Task Impact、Conflict入力、Remote統合後増分更新、stale／再提出、Baseline更新前DONE拒否を通す領域内E2E）
 - `tests/integration/awop-08-09-c1-map-domain/`（上記E2E専用の合成Repository／DB fixtureと局所assertionだけ）
-- `implementation-tasks/summaries/AWOP-08-09-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-09-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存のMap／Analyzer／Task Impact／Human Gate実装、Schema／Migration、API／UI、共有設定、無関係なTestは変更しない。既存ContractだけでE2Eを構成できない場合は実装を広げず、`partial` Reportで不足する境界を返す。
 

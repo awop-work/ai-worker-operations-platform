@@ -27,7 +27,7 @@
 - 報告（未検証）: 提案: src/control-server/persistence/task-impact-workflow-mapping.ts:415 は、統合先のbaseBranchと検証内容のcontentDigestを同じguardで判定する。requirements/08-maps.md:100,108 と requirements/10-deployment-and-quality.md:111 は、基準Branchへの統合と検証内容の一致を別々に要求するため、branchとcontentの判断を分ける価値がある。falseの返却順と後続のcontent検証を維持する。動作不具合を示す指摘ではない。
 - 報告（未検証）: 提案: src/control-server/backup/backup-restore.ts:556 は、Artifact payloadの存在とmanifest versionの一致を同じguardで判定する。存在確認は後続アクセスの前提であり、versionは復元対象の一致条件なので分けて読めるようにすると、両判断の変更を独立に確認できる。現行の短絡、同一エラー、後続のchecksum検査順を維持する。動作不具合を示す指摘ではない。
 - 報告（未検証）: 観察: tests/unit/awop-08-06-verified-impact-workflow.test.ts:46 はPLANNEDの受理、複数の関連行不一致、Evidenceのphase・kind不一致、およびproject不一致時の短絡を確認する。各validation Evidence identity不一致やVERIFIED／BASELINEの直接受理を個別には示していない。関連するApproval、Membership、RestoreのUnitおよびIntegration Testも存在するが、今回実行していない。
-- 報告（未検証）: 過去の記録: implementation-tasks/summaries/AWOP-10-35/20261028T072000Z-current-pr-readiness.md は関連Unit 98件、後続Map Unit 8件とDB 1件、さらに別時点のDB Gate 273件と181件の成功・skipなしを報告する。これらは過去のSnapshotの記録であり、最新4ファイルのハッシュに対応する結果としては確認できない。同記録には初回失敗、個別再実行、通常テストのskipも記載されている。
+- 報告（未検証）: 過去の記録: implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261028T072000Z-current-pr-readiness.md は関連Unit 98件、後続Map Unit 8件とDB 1件、さらに別時点のDB Gate 273件と181件の成功・skipなしを報告する。これらは過去のSnapshotの記録であり、最新4ファイルのハッシュに対応する結果としては確認できない。同記録には初回失敗、個別再実行、通常テストのskipも記載されている。
 - 報告（未検証）: 未解決: 最新候補に対するfocused testやDB検証の結果、現在進行中のテストの有無は、指定された範囲の確認可能な記録から特定できなかった。以前の20261030T114627Zレビューが混在なしと報告したことは確認したが、今回の独立確認では上記3件を追加提案として挙げる。
 
 ## Follow-up

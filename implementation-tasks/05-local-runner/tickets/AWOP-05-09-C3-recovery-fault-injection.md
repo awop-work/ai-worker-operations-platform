@@ -14,7 +14,7 @@
 - `src/local-runner/reconnect-reconcile.ts`（WAITING理由に対応する安全な復旧手順契約の追加だけ）
 - `tests/unit/awop-05-09-reconnect-reconcile.test.ts`（復旧手順契約の回帰確認だけ）
 - `tests/integration/awop-05-09-reconnect-reconcile.test.ts`（復旧手順契約の結合確認だけ）
-- `implementation-tasks/summaries/AWOP-05-09-C3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-09-C3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/checkpoint.ts`、`src/local-runner/heartbeat-lease.ts`、`src/local-runner/runner-task-ingress.ts`と上記以外の既存C0〜C2 Testはread-onlyの契約として利用する。復旧手順追加以外のProduction挙動、Host bootstrap、Server API／Schema、Package、共有tsconfig、Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。SourceへTest専用分岐を追加しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由をpartial ReportでCoordinatorへ返す。
 

@@ -13,7 +13,7 @@
 - `src/control-server/task-assignment/claim-reservation/`（既存C0受領TransactionへのCommandOutbox接続。Commandの送信・再送処理は追加しない）
 - `tests/unit/awop-06-02-C1-command-outbox-transaction.test.ts`
 - `tests/integration/awop-06-02-C1-command-outbox-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-06-02-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-02-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`prisma/models/operation-events.prisma`、Schema／Migration、Runner Journal、Transport、API、UI、共有設定、`package.json`、既存tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域README、AWOP-09-02のSource／Testは変更しない。既存CommandOutbox境界へ接続できない追加Schemaが必要になった場合は、実装を広げずCoordinatorへ返す。
 

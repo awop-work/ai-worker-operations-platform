@@ -53,4 +53,4 @@
 
 ## 完了記録
 
-[実行Summary](../../summaries/AWOP-03-18/20261007T230641Z-coordinator.md)。Runner 0.1.47を署名・公証し、配布とインストールを同時更新。旧仕様に結果を補完する処理は追加せず、新規または更新した仕様から適用する。
+[実行Summary](../../summaries/tickets/03-request-contract/AWOP-03-18/20261007T230641Z-coordinator.md)。Runner 0.1.47を署名・公証し、配布とインストールを同時更新。旧仕様に結果を補完する処理は追加せず、新規または更新した仕様から適用する。

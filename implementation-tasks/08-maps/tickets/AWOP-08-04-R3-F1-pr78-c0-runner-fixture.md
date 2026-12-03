@@ -15,7 +15,7 @@ PR #78 R3で導入したServer-ownedなRunner authorization decision契約に、
 ## Write Scope
 
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`（Runner authorization stubへ固定されたServer-owned `runnerId`を追加する最小Fixture修正だけ）
-- `implementation-tasks/summaries/AWOP-08-04-R3-F1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R3-F1/`（新規Summaryのみ）
 
 `src/control-server/analysis/initial-analysis.ts`、既存C0／C1の実装、Prisma Schema／Migration、既存Ticket／Summary、`package.json`、共有tsconfig、Ticket statusは変更しない。Runner bindingの検証を無効化する互換処理、任意入力の通過、Test assertionの削除・緩和は行わない。
 

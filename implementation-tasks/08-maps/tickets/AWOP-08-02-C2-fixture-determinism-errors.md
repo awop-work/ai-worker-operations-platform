@@ -13,7 +13,7 @@
 - `src/control-server/analysis/generic-analyzer.ts`
 - `tests/unit/awop-08-02-generic-analyzer.test.ts`
 - `tests/integration/awop-08-02-generic-analyzer.test.ts`
-- `implementation-tasks/summaries/AWOP-08-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-02-C2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Map Schema／Migration、Mapへの直接適用、言語／Framework／Schema固有Analyzer、Ticket statusは変更しない。C0／C1のGit tree・差分境界を利用し、異常系と決定性の横断検証に限定する。
 

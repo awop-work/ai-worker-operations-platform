@@ -74,7 +74,7 @@ Source HEADと既存差分を確認する。採用Sourceの成功済みC0非DB57
 
 ## Coordinator実行結果と継続修正（2026-10-03）
 
-[attempt 3 Summary](../../summaries/AWOP-12-07/20261003T012247Z-worker-1-attempt-03.md)を回収した。02-07の接続はTEST_DATABASE_URLをそのままPrismaへ渡し、publicへ固定しないため、Coordinatorは専用loopback awop_test内の新規隔離Schemaで実行した。69 Migrationの適用完了とSQL checksum一致、Restore generation 0を確認した。02-08／09-08はそれぞれの専用子Schemaを用いた。3 Fileを直列実行した結果、22件中19 pass／3 fail／0 skip。今回所有した外側Schemaと依存symlinkは削除・解除確認済み。実環境・外部サービスへ接続していない。
+[attempt 3 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T012247Z-worker-1-attempt-03.md)を回収した。02-07の接続はTEST_DATABASE_URLをそのままPrismaへ渡し、publicへ固定しないため、Coordinatorは専用loopback awop_test内の新規隔離Schemaで実行した。69 Migrationの適用完了とSQL checksum一致、Restore generation 0を確認した。02-08／09-08はそれぞれの専用子Schemaを用いた。3 Fileを直列実行した結果、22件中19 pass／3 fail／0 skip。今回所有した外側Schemaと依存symlinkは削除・解除確認済み。実環境・外部サービスへ接続していない。
 
 02-07の2件はProject fixture cleanupでproject_automation_settings_project_id_fkey（SQLSTATE 23503）。02-08の1件はassertCollisionFailureRollsBackで期待503に対し400。09-08の19件は成功しており、同Snapshotで再実行しない。失敗はE2E未確認と区別し、IN_PROGRESSを維持する。
 
@@ -96,7 +96,7 @@ DB実行・Build・依存取得・Prisma生成・外部操作は禁止。Node 24
 
 ## Coordinator再検証と限定retry（2026-10-03、attempt 4）
 
-[attempt 4 Summary](../../summaries/AWOP-12-07/20261003T013916Z-worker-1-attempt-04.md)と実差分を確認して回収した。既存依存を再利用し対象2 Fileを明示したnoEmit型検査は成功、診断0。既存503衝突rollbackのAssertionは有効Role変更へ移し、旧Permission編集の400拒否と状態不変も維持した。固定RoleのDONE契約に一致する。
+[attempt 4 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T013916Z-worker-1-attempt-04.md)と実差分を確認して回収した。既存依存を再利用し対象2 Fileを明示したnoEmit型検査は成功、診断0。既存503衝突rollbackのAssertionは有効Role変更へ移し、旧Permission編集の400拒否と状態不変も維持した。固定RoleのDONE契約に一致する。
 
 新規隔離Schemaで69 Migration完了・checksum一致・generation 0を確認して対象2 Fileを直列実行した。3 Case中1 pass／2 fail／0 skip。02-08は成功。02-07はcleanup外部キー失敗が解消し、元のClaim予約処理にADMISSION_POLICY_INCOMPLETE（Claim reservation persistence failed）が現れた。1件目は予約成功期待で拒否、2件目は意図する予約衝突より前の同拒否となった。新しい失敗を成功へ補正しない。外側Schemaと所有依存linkは後始末確認済み。
 
@@ -106,13 +106,13 @@ DB実行・Build・依存取得・Prisma生成・外部操作は禁止。Node 24
 
 ## Coordinator再検証（2026-10-03、attempt 5）
 
-[attempt 5 Summary](../../summaries/AWOP-12-07/20261003T014610Z-worker-1-attempt-05.md)と差分を回収した。Generic durable receiptの現Sourceは有限Admission policyを必須とし、追加Fixture設定はその前提に一致する。対象02-07のnoEmit型検査は成功・診断0。新規隔離Schemaの69 Migration／checksum／generation 0を確認して2 Caseを再実行したが、0 pass／2 fail／0 skip。ADMISSION_POLICY_INCOMPLETEは解消し、現Conflict再検査でCLAIM_RESERVATION_INELIGIBLEへ進んだ。1件目のstackはclaim-reservation-transaction.ts:521、recheckConflictDecisionのConflictDecisionApplicationValidationErrorを変換する位置。2件目も意図した予約衝突の前に拒否された。外側Schemaと所有依存linkの後始末を確認した。
+[attempt 5 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T014610Z-worker-1-attempt-05.md)と差分を回収した。Generic durable receiptの現Sourceは有限Admission policyを必須とし、追加Fixture設定はその前提に一致する。対象02-07のnoEmit型検査は成功・診断0。新規隔離Schemaの69 Migration／checksum／generation 0を確認して2 Caseを再実行したが、0 pass／2 fail／0 skip。ADMISSION_POLICY_INCOMPLETEは解消し、現Conflict再検査でCLAIM_RESERVATION_INELIGIBLEへ進んだ。1件目のstackはclaim-reservation-transaction.ts:521、recheckConflictDecisionのConflictDecisionApplicationValidationErrorを変換する位置。2件目も意図した予約衝突の前に拒否された。外側Schemaと所有依存linkの後始末を確認した。
 
 同条件・同Scopeで次の限定retryを行う。Fixtureのpersisted conflict decision／input snapshot／task contract／Map等が現在のrecheckConflictDecision契約を満たすか読む。validationに必要な欠落・古い関連情報を具体化し、Fixtureだけ最小修正する。Conflict再検査を省略・stubで無条件許可・Assertion緩和しない。製品欠陥なら製品修正せず根拠を返す。成功済み02-08／09-08、C0差分、他者文書を保持する。DB実行・Build・Install・Prisma生成・製品変更・外部操作は禁止。既存依存を利用した明示FileのnoEmitだけ行い、未実行なら理由を正確に記録する。全体未確認のpartialで返す。
 
 ## Coordinator再検証（2026-10-03、attempt 6）
 
-[attempt 6 Summary](../../summaries/AWOP-12-07/20261003T022101Z-worker-1-attempt-06.md)と実差分を確認して回収した。persisted Conflict Decisionを現在DB Snapshotから生成する変更で、再検査をstubや無条件許可で回避していない。対象FileのNode 24／現TypeScript noEmitはCoordinatorが既存依存を用いて成功・診断0を確認した。新規隔離Schemaの69 Migration完了・checksum一致・generation 0後に2 Case実行、0 pass／2 fail／0 skip。CONFLICT_SNAPSHOT_REQUIRED_VERSION_MISSINGがreadConflictSnapshotのconflict-snapshot.ts:488で発生した。同箇所はtaskRepositoriesまたはtaskImpactsの欠落を拒否し、直後は対象Task自身のtaskImpactを必須とする。外側Schema・所有依存linkの後始末を確認した。
+[attempt 6 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T022101Z-worker-1-attempt-06.md)と実差分を確認して回収した。persisted Conflict Decisionを現在DB Snapshotから生成する変更で、再検査をstubや無条件許可で回避していない。対象FileのNode 24／現TypeScript noEmitはCoordinatorが既存依存を用いて成功・診断0を確認した。新規隔離Schemaの69 Migration完了・checksum一致・generation 0後に2 Case実行、0 pass／2 fail／0 skip。CONFLICT_SNAPSHOT_REQUIRED_VERSION_MISSINGがreadConflictSnapshotのconflict-snapshot.ts:488で発生した。同箇所はtaskRepositoriesまたはtaskImpactsの欠落を拒否し、直後は対象Task自身のtaskImpactを必須とする。外側Schema・所有依存linkの後始末を確認した。
 
 同条件・同Scopeで限定retryする。02-07のFixtureについて実Task RepositoryとTask Impact、参照Map Version／Map Nodeの永続行が現Snapshot読取に足りるか、Schema・既存Snapshot Integrationの安全なFixtureと照合する。該当Project・Taskだけに合成関連行を作成し、依存順の後始末を補う。必要なMap Kind／status／digest／参照整合を現契約に合わせ、Conflict Snapshot検査、予約衝突・越境・rollback Assertionは省略しない。合成NO_CONFLICTはSnapshot整合を備えたTest Decisionに限り、製品判定の成功Evidenceと扱わない。
 
@@ -120,13 +120,13 @@ DB実行・Build・依存取得・Prisma生成・外部操作は禁止。Node 24
 
 ## Coordinator再検証（2026-10-03、attempt 7）
 
-[attempt 7 Summary](../../summaries/AWOP-12-07/20261003T022938Z-worker-1-attempt-07.md)と実差分を確認して回収した。Task Repository、Task Impact、Map関連行はFixture所有のProject／Taskに限定され、Conflict／越境／衝突／rollback Assertionは保持されている。対象FileのnoEmit型検査成功・診断0。新規隔離Schemaの69 Migration完了・checksum一致・generation 0後の2 Caseは0 pass／2 fail／0 skip、Map Version fixture挿入時のSQLSTATE 23502で停止した。初期Migrationのmap_versions.updated_atはNOT NULLかつdefaultなしだが、新しいINSERTに同Fieldがない。生成されるMap Version行の更新時刻がNULLとなる。Fixture作成transactionはrollbackされ、外側Schemaと所有依存linkも後始末確認済み。
+[attempt 7 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T022938Z-worker-1-attempt-07.md)と実差分を確認して回収した。Task Repository、Task Impact、Map関連行はFixture所有のProject／Taskに限定され、Conflict／越境／衝突／rollback Assertionは保持されている。対象FileのnoEmit型検査成功・診断0。新規隔離Schemaの69 Migration完了・checksum一致・generation 0後の2 Caseは0 pass／2 fail／0 skip、Map Version fixture挿入時のSQLSTATE 23502で停止した。初期Migrationのmap_versions.updated_atはNOT NULLかつdefaultなしだが、新しいINSERTに同Fieldがない。生成されるMap Version行の更新時刻がNULLとなる。Fixture作成transactionはrollbackされ、外側Schemaと所有依存linkも後始末確認済み。
 
 同条件・同Scopeで限定retryする。Map VersionのINSERTに既存Fixtureの合成timestampをupdated_atへ明示する。新規SQL INSERTについて現Migrationの必須Field・default・CHECK・FKを併せて静的確認し、他にも明白なFixture欠落があればFixture内だけ補う。製品Source・Migration・既存Assertion・成功済み02-08／09-08・C0差分は変更しない。DB／Build／Install／Prisma生成／外部操作は禁止。対象Fileの明示noEmitは通常Checkoutの既存依存を所有symlinkで再利用できる。全体未確認のpartialで返す。
 
 ## Coordinator再検証（2026-10-03、attempt 8）
 
-[attempt 8 Summary](../../summaries/AWOP-12-07/20261003T024424Z-worker-1-attempt-08.md)と実差分を回収した。Map Versionのupdated_atは既存Fixture timestampで明示され、既存Assertionは保持されている。対象FileのnoEmitはCoordinator側で成功・診断0。新規隔離Schemaの69 Migration／checksum／generation 0確認後、2 Caseは0 pass／2 fail／0 skip。SQL Fixture挿入は進み、createConflictDecisionでINCOMPLETE_REFERENCEとなった。conflict-decision.ts:350はtargetNodeIdsが空の場合に拒否する箇所。追加helperはtargetNodeIds: []を渡しており、作成した対象Task ImpactのMap Nodeを参照していない。外側Schemaと所有依存linkの後始末を確認した。
+[attempt 8 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T024424Z-worker-1-attempt-08.md)と実差分を回収した。Map Versionのupdated_atは既存Fixture timestampで明示され、既存Assertionは保持されている。対象FileのnoEmitはCoordinator側で成功・診断0。新規隔離Schemaの69 Migration／checksum／generation 0確認後、2 Caseは0 pass／2 fail／0 skip。SQL Fixture挿入は進み、createConflictDecisionでINCOMPLETE_REFERENCEとなった。conflict-decision.ts:350はtargetNodeIdsが空の場合に拒否する箇所。追加helperはtargetNodeIds: []を渡しており、作成した対象Task ImpactのMap Nodeを参照していない。外側Schemaと所有依存linkの後始末を確認した。
 
 同条件・同Scopeで限定retryする。persistCurrentNoConflictDecisionのtargetNodeIdsを、現在Snapshotに存在し対象TaskのImpactが参照する合成Map Node IDへ合わせる。createConflictDecision／Repository.create／recheckConflictDecisionのFactory入力全体を読み、他の必須Fieldや参照不整合がないか併せて静的確認する。Map関連行・保存Decision・Eligibilityの参照関係を保持し、Factory検査や再検査を省略しない。合成NO_CONFLICTを製品判定の成功と扱わない。予約成功・衝突拒否・越境・原子的rollbackのAssertionは維持する。
 
@@ -141,7 +141,7 @@ DB／Build／製品Source／Migration／成功済み02-08／09-08／C0差分／�
 
 ## Coordinator局所DB確認完了（2026-10-03、attempt 9）
 
-[attempt 9 Summary](../../summaries/AWOP-12-07/20261003T025313Z-worker-1-attempt-09.md)と実差分を確認して回収した。対象Map Nodeは現在Snapshotの対象Task Impactから取得し、Factory／Repository／永続Conflict再検査を通る。Node 24.18.0・TypeScript 6.0.3で対象Integration Fileを明示したnoEmit型検査はWorker・Coordinatorとも成功、診断0。前回までの失敗は履歴として保持する。
+[attempt 9 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T025313Z-worker-1-attempt-09.md)と実差分を確認して回収した。対象Map Nodeは現在Snapshotの対象Task Impactから取得し、Factory／Repository／永続Conflict再検査を通る。Node 24.18.0・TypeScript 6.0.3で対象Integration Fileを明示したnoEmit型検査はWorker・Coordinatorとも成功、診断0。前回までの失敗は履歴として保持する。
 
 専用loopback Test DB内の新規隔離Schemaで、69 Migration全件完了・SQL checksum一致・Restore generation 0を確認して02-07だけを実行した。2 pass／0 fail／0 skip。Project越境・失効の拒否、同じProjectのQueue／Artifact判断、予約衝突時のQueue／Artifact／Auditの原子的rollbackを既存Assertionで確認した。終了後もcurrent generation 0、今回所有したSchemaの不存在と依存symlink解除を確認した。
 
@@ -167,7 +167,7 @@ Build／Test／DB／Install／VM／実CLI／実Runner／Keychain／外部通信�
 
 ## Coordinator回収と現契約の局所再送拒否確認（2026-10-03、attempt 10）
 
-[attempt 10 Summary](../../summaries/AWOP-12-07/20261003T053050Z-worker-2-attempt-10.md)と文書を回収した。旧09-06は廃止されたProject Provider／Adapter権限とProcess失効を組み合わせており、要件12 AC-21の現行契約では個別Project Provider許可を要求しない。旧ImportのAlias追加・旧Model復活で代用しない。現在のJournal identity／並行重複／再接続拒否の既存3 Caseを局所確認として先行する。現Control Plane認可下の実Process失効、実Backup復元、旧Credential等の横断拒否は別の未確認として残す。
+[attempt 10 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T053050Z-worker-2-attempt-10.md)と文書を回収した。旧09-06は廃止されたProject Provider／Adapter権限とProcess失効を組み合わせており、要件12 AC-21の現行契約では個別Project Provider許可を要求しない。旧ImportのAlias追加・旧Model復活で代用しない。現在のJournal identity／並行重複／再接続拒否の既存3 Caseを局所確認として先行する。現Control Plane認可下の実Process失効、実Backup復元、旧Credential等の横断拒否は別の未確認として残す。
 
 同Group／Branch／runner／Profile none／Base 76a2b60a1378b9c225dc18ad8c7cf145401ac126で、次の3 Caseだけを実行する。
 
@@ -189,6 +189,6 @@ native Build・DB・実Runner／CLI・VM・Keychain・実Git・外部通信・�
 
 ## Coordinator局所Runner確認（2026-10-03、attempt 11）
 
-[attempt 11 Summary](../../summaries/AWOP-12-07/20261003T054016Z-worker-2-attempt-11.md)、現Runner文書、対象Compiler設定と差分を確認して回収した。Node 24.18.0／TypeScript 6.0.3で対象2 Fileを新規専用出力先へfresh compileし、上記完全一致の3 Caseは3 pass／0 fail／0 functional skip。対象外Caseはpatternで除外され、実行成功件数へ含めていない。Journalの旧Execution／Session／Restore generation Result拒否、並行重複時の副作用1回、古いExecution／generationの再接続時にExecution再開を呼ばないことを既存Assertionで確認した。
+[attempt 11 Summary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261003T054016Z-worker-2-attempt-11.md)、現Runner文書、対象Compiler設定と差分を確認して回収した。Node 24.18.0／TypeScript 6.0.3で対象2 Fileを新規専用出力先へfresh compileし、上記完全一致の3 Caseは3 pass／0 fail／0 functional skip。対象外Caseはpatternで除外され、実行成功件数へ含めていない。Journalの旧Execution／Session／Restore generation Result拒否、並行重複時の副作用1回、古いExecution／generationの再接続時にExecution再開を呼ばないことを既存Assertionで確認した。
 
 注入in-memory filesystemと合成Portだけの局所Unit確認で、実Git・Process・ネットワーク・DB・VM・Keychainは使用していない。製品Source／Testは変更せず、所有依存symlinkは解除済み。成功済み37件と局所DB22件は繰り返していない。現認可下の実Process失効、実通信・招待受諾・Project越境・実Backup復元後の旧Credential／Command／Result拒否を含む横断E2Eは未確認。RegistryはNOT_RUN、TicketはIN_PROGRESSを維持し、_acceptは実行しない。実復元の延期条件を保持する。

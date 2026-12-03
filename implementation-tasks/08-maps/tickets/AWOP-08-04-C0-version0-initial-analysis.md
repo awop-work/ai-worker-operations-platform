@@ -13,7 +13,7 @@
 - `src/control-server/persistence/project-repository.ts`（Project作成TransactionでProject-owned Map root／Version 0を一度だけ作る変更だけ）
 - `src/control-server/analysis/initial-analysis.ts`（新規）：Project Adminの明示開始と、読取専用Runnerへ委任する境界だけ
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-08-04-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `prisma/schema.prisma`、`prisma/models/`、Migration、既存のMap制約／Draft／Analyzer／Runner Transport、既存のProject／Repository／Runner認可実装、既存Test、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存のProject Admin認可とMap Schemaを再利用し、C1のDraft／Baseline lifecycle、Analyzer本体、Evidence／Audit、Repository登録APIの追加は行わない。上記Scope外の接続が必要な場合は実装を広げずCoordinatorへ返す。
 

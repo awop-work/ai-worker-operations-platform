@@ -18,7 +18,7 @@ D0の契約を使い、Codeの発行、再発行、最新世代、期限、試�
 - `src/control-server/persistence/confirmation-code-repository.ts`
 - `tests/unit/confirmation-code-lifecycle.test.ts`
 - `tests/unit/confirmation-code-repository.test.ts`
-- `implementation-tasks/summaries/AWOP-02-06/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-06/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Invite状態、Membership、OAuth／Session、Mail Adapter、API、AuditEvent保存は変更しない。
 

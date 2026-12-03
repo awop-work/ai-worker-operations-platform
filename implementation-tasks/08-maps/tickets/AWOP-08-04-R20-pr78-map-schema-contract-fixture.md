@@ -21,7 +21,7 @@ Group ID、Integration target、Group BranchはR9〜R19と同じ`AWOP-08-04-PR78
 ## Write Scope
 
 - `tests/unit/awop-08-01-map-schema-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R20/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R20/`（新規Summaryのみ）
 
 Prisma Schema／Migration、R17〜R19のProduct code、既存Integration Test、他のUnit Test、既存Ticket、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`、`package.json`は変更しない。同時進行TicketとのWrite Scope重複を作らない。
 
@@ -68,7 +68,7 @@ Prisma Schema／Migration、R17〜R19のProduct code、既存Integration Test、
 
 ### Coordinator Evidence（2026-09-05）
 
-- attempt-01の`completed` Reportと`implementation-tasks/summaries/AWOP-08-04-R20/20260904T215735Z-worker-1.md`を確認し、`_collect AWOP-08-04-R20`を実行した。変更は対象Schema契約TestとR20 Summaryだけで、Write Scope外のProduct code、Prisma Schema／Migration、他のTest、Ticket管理Pathへの変更はない。
+- attempt-01の`completed` Reportと`implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R20/20260904T215735Z-worker-1.md`を確認し、`_collect AWOP-08-04-R20`を実行した。変更は対象Schema契約TestとR20 Summaryだけで、Write Scope外のProduct code、Prisma Schema／Migration、他のTest、Ticket管理Pathへの変更はない。
 - 対象TestのAssertionが`repositoryId`と`@@unique([projectId, repositoryId, mapKind, identityKey])`を検証し、既存のProject／MapVersionNode／MapChangeSet／TaskImpact relation契約を保持していることを実差分で確認した。
 - Coordinator再検証で`npm run build:spikes`、`node --test dist/spikes/tests/unit/awop-08-01-map-schema-contract.test.js`（4/4）、`npm run typecheck:spikes`、対象ESLint、`git diff --check`が成功した。Repository-wide `npm run check`はR20受入後の最終Integration Gateとして実行する。
 - R20受入後の最終`npm run check`は全580 Test中531 passed／0 failed／49 skippedで成功し、Lint／Typecheck／Buildも完了した。file-size Warning 2件、既存Lint Warning 1件、既存Next.js Edge Runtime Warning 1件のみで、R20起因のErrorはない。PR CIとmain統合後の親AC-09再確認は引き続き未実施である。

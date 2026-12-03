@@ -38,7 +38,7 @@
 - `tests/unit/awop-06-03-claim-reservation-faults.test.ts`
 - `tests/integration/awop-06-03-same-task-concurrency.test.ts`（同一operation競合回帰に必要な最小変更だけ）
 - `tests/integration/awop-06-02-C2-claim-failure-recovery.test.ts`（既存retry回帰に必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-06-03-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Schema／Migration、Task Group受領境界、Eligibility predicate、公開APIの結果shape、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。既存Replay snapshot列とoperation identityを再利用し、新しい台帳や内部metadataを追加しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 
@@ -65,6 +65,6 @@ Schema／Migration、Task Group受領境界、Eligibility predicate、公開API�
 
 ## Coordinator Acceptance Evidence (2026-09-07)
 
-- Worker Summary `implementation-tasks/summaries/AWOP-06-03-R3/20260907T083746Z-worker-1.md` と実差分を確認。変更はintegration fixture/helperとR3 SummaryのWrite Scope内、Product code／Schema／Migrationは未変更。
+- Worker Summary `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R3/20260907T083746Z-worker-1.md` と実差分を確認。変更はintegration fixture/helperとR3 SummaryのWrite Scope内、Product code／Schema／Migrationは未変更。
 - 専用 `awop_test` の同一operation DB Barrier 8/8成功（同一payload replay、異なるpayloadの`REPLAY_CONFLICT`、既存二User／rollback／response-loss契約）。
 - `npm run build:spikes`、関連Unit 20/20、spikes Typecheck、対象ESLint、DB-disabled smoke 8 skip/0 fail、`git diff --check`成功。

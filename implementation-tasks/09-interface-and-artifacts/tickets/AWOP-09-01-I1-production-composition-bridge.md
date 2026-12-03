@@ -23,7 +23,7 @@ Request、Audit、Browser Session、Project Scopeの既存契約を組み合わ�
 - `tests/unit/auth-server-runtime-owner.test.ts`の本Ticketに必要なprocess owner確認部分だけ
 - `tests/integration/awop-09-01-production-composition/`
 - `tsconfig.spikes.json`の既存AWOP Integration test収集から本TicketのNode／Jiti Integration Testを分離するための最小変更だけ（新しい`tsconfig`や`npm` scriptは追加しない）
-- `implementation-tasks/summaries/AWOP-09-01-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-01-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 現在の共有Worktreeに残る受入済み子Ticketの実装を検証対象として参照するため、次の既存差分も実行時の前提として許可する。
 

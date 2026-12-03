@@ -13,7 +13,7 @@
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-10-18-C2/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C2/`
 
 ## 対象
 
@@ -56,7 +56,7 @@
 
 ## Coordinator受入Evidence
 
-- Summary：`implementation-tasks/summaries/AWOP-10-18-C2/20260904T014321Z-worker-2.md`
+- Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C2/20260904T014321Z-worker-2.md`
 - W0〜W37の38 Wave、339リンク、337ユニークPathを突合し、リンク解決成功を確認済み。
 - `EXECUTION_ORDER.md`の201,767 bytes／138行、最大5,218文字の行、依存後方掲載17 edge、依存循環4系統、Snapshot差異を記録済み。
 - Gate、重複、未掲載依存、Strike表記を含む分割案と未決定事項をSummaryへ記録済み。直接変更はSummaryのみで、構造変更は `AWOP-10-18-C2-R1` へ分離した。

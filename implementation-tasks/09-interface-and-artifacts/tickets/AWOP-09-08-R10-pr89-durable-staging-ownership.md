@@ -27,7 +27,7 @@
 - `tests/integration/awop-09-08-artifact-storage.test.ts`
 - `tests/integration/awop-09-08-artifact-share-transaction.test.ts`
 - `tests/integration/prisma-baseline.test.ts`（Migration追加時のbaseline追随だけ）
-- `implementation-tasks/summaries/AWOP-09-08-R10/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R10/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Secret Scanner、Quota値、暗号化方式、Audit Store schema、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

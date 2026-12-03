@@ -18,7 +18,7 @@
 - `tests/fixtures/awop-12-02-control-plane/`
 - `tests/unit/awop-12-02-control-plane-fixture.test.ts`
 - `tests/integration/awop-12-02-control-plane-fixture.test.ts`
-- `implementation-tasks/summaries/AWOP-12-02-C0/`（Host回収が生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/12-acceptance-scenarios/AWOP-12-02-C0/`（Host回収が生成するSummaryだけ）
 
 本番Applicationコード、Prisma Schema／Migration、既存Fixtureの削除、Git／Runner接続、Credential／Secret、他Ticket・README・EXECUTION_ORDER・status・mainは変更しない。既存Fixtureの再利用が必要な場合はCoordinatorへ返す。
 

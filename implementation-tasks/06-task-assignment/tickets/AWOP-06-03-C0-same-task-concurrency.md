@@ -23,7 +23,7 @@ DB Barrierで同一Taskへの同時受領を再現し、有効ClaimとExecution�
 
 - `src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.ts`
 - `tests/integration/awop-06-03-same-task-concurrency.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-06-03-C0/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-C0/`（新規Summaryのみ）
 
 上記Claim Transaction以外の本体実装、Prisma schema／migration、共有fixture、package設定、Ticket状態は変更しない。
 

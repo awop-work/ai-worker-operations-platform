@@ -8,7 +8,7 @@
 
 Forward Migrationには現行の業務Tableと、Prisma Schemaだけでは表現できない13件のPartial boundary Indexを含む。将来のTable・Column・Index・Constraintは対象とVersionを確定した新しいForward Migrationへ追加し、既存MigrationのSQLを編集しない。制約違反の否定Testと復旧記録も同じReview単位へ接続する。
 
-専用Local PostgreSQLでのBaseline／Forward Migration適用、Test Databaseのreset後再適用、業務Table／Indexの明示Opt-in Integration TestのEvidenceは[AWOP-SCHEMA-EVIDENCE Summary](../../implementation-tasks/summaries/AWOP-SCHEMA-EVIDENCE/20260821T115814Z-worker-3.md)を参照する。既存Baseline、適用済みMigration、Migration lockはこの手順では書き換えない。
+専用Local PostgreSQLでのBaseline／Forward Migration適用、Test Databaseのreset後再適用、業務Table／Indexの明示Opt-in Integration TestのEvidenceは[AWOP-SCHEMA-EVIDENCE Summary](../../implementation-tasks/summaries/legacy/AWOP-SCHEMA-EVIDENCE/20260821T115814Z-worker-3.md)を参照する。既存Baseline、適用済みMigration、Migration lockはこの手順では書き換えない。
 
 ## 役割と記録
 

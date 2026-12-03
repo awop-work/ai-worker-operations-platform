@@ -27,7 +27,7 @@ Group ID、Integration target、Group BranchはR9と同じ`AWOP-08-04-PR78-FOLLO
 - `prisma/migrations/00000000000015_awop_08_04_baseline_projection/migration.sql`（Schema変更が必要な場合のみ）
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R10/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R10/`（新規Summaryのみ）
 
 R9のbinding契約、R11の複数Repository Version semantics、`src/local-runner/**`、Task-bound MapChangeSetの既存契約、画面／Route、既存Migration、`package.json`、既存Summary、Ticket状態、`EXECUTION_ORDER.md`は変更しない。R9受入前に着手しない。
 

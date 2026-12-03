@@ -17,7 +17,7 @@ macOS Login時にB-06 Revision 1のUser scope・Version付きDirectory境界でR
 - `src/local-runner/launch-agent.ts`
 - `tests/unit/awop-05-04-launchagent.test.ts`
 - `tests/integration/awop-05-04-launchagent.test.ts`
-- `implementation-tasks/summaries/AWOP-05-04-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-04-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、Runner利用状態、Credential Store／Keychain、Transport／Session、配布物、Developer ID署名、notarization、外部Service、Package設定、Ticket statusは変更しない。実行単位はLaunchAgent lifecycleの契約と検証に限定する。
 
@@ -63,4 +63,4 @@ macOS Login時にB-06 Revision 1のUser scope・Version付きDirectory境界でR
 
 ## Coordinator受入記録（2026-09-02）
 
-Worker-3のSummary（`implementation-tasks/summaries/AWOP-05-04-C0/20260901T225341Z-worker-3.md`）、Write Scope内の実差分、受け入れ条件、局所ValidationをCoordinatorが照合した。Unit 10件、Integration 1件、Runner／SpikesのTypecheck・Build、対象Lint、`git diff --check`が成功している。B-06の開始ゲートに従い、実macOSへの永続登録、Developer ID署名、notarization、外部Service接続は本Ticketの開発受入条件に含めず、Local Fixture／一時User-scope相当HarnessのEvidenceで受入した。
+Worker-3のSummary（`implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-04-C0/20260901T225341Z-worker-3.md`）、Write Scope内の実差分、受け入れ条件、局所ValidationをCoordinatorが照合した。Unit 10件、Integration 1件、Runner／SpikesのTypecheck・Build、対象Lint、`git diff --check`が成功している。B-06の開始ゲートに従い、実macOSへの永続登録、Developer ID署名、notarization、外部Service接続は本Ticketの開発受入条件に含めず、Local Fixture／一時User-scope相当HarnessのEvidenceで受入した。

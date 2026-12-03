@@ -26,7 +26,7 @@ API契約承認後に次の候補PathをCoordinatorが正式予約する。
 - `tests/integration/awop-02-05-invite-lifecycle.test.ts`
 - `tests/unit/auth-server-runtime-owner.test.ts`のInvite dependency forwarding確認部分だけ
 - `tsconfig.awop-02-05.json`
-- `implementation-tasks/summaries/AWOP-02-05-D3/`
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-05-D3/`
 - `package.json`のAWOP-02-05専用Build／Test登録部分だけ
 
 共有Package登録、09-01の汎用API、09-07のMail、09-10のAudit Writerが必要になった場合は、実装を広げずCoordinatorへ返す。Auth Server compositionのInvite route接続は本レビュー対応の正式Scopeとする。

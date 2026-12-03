@@ -13,7 +13,7 @@
 - `src/app/projects/[projectId]/gates/page.tsx`（ProjectスコープのHuman Gate Inbox Routeだけ）
 - `src/app/human-gates/`（Human Gateの既存API adapter、入力検証、表示用logic、Component、Styleの新規Fileだけ）
 - `tests/human-gates/`（現在承認者、判断材料、選択肢、履歴、差し戻し／再提出／再エスカレーション、disabled状態を保証する最小UI／logic Testだけ）
-- `implementation-tasks/summaries/AWOP-09-04-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存の同一Origin `BrowserApiClient` と承認済みHuman Gate API／DTOだけを利用し、Control Plane API／Domain／認証・認可・状態遷移、DB／Schema／Migration、Protocol、Runner、既存のRequest／Contract／Approval／Dashboard／Project設定／Runner設定画面、`src/browser/api-client.ts`、`package.json`、共有設定、既存Test、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。新しいEndpoint、API／DTO、権限判定、Domain状態機械、直接DBアクセス、条件付き承認UIは追加しない。既存API境界が未提供または必要な操作を表現できない場合は、推測実装せず`partial` Reportで不足境界を返す。
 

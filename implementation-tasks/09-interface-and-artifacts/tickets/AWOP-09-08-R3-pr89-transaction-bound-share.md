@@ -21,7 +21,7 @@ Artifact共有のproduction-facing構成から通常Repositoryの直接注入を
 - `tests/unit/awop-09-08-artifact-preview-share.test.ts`
 - `tests/integration/awop-09-08-artifact-preview-share.test.ts`
 - `tests/integration/awop-09-08-artifact-share-transaction.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-09-08-R3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Artifact Repository実装、Prisma Schema／Migration、Local Runner Preview／Secret Scanner、Audit Store schema、lifecycle状態機械、Quota／暗号化、Production Composition Root、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。R2受入後のIngress lifecycle契約を維持する。追加Pathが必要な場合は実装を広げず、必要Pathと理由を`partial` ReportでCoordinatorへ返す。
 

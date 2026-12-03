@@ -12,7 +12,7 @@
 
 - `src/control-server/analysis/impact-map-contract.ts`（新規）
 - `tests/unit/awop-08-05-impact-map-contract.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-08-05-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-05-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/persistence/map-constraints/`、`src/control-server/analysis/generic-analyzer.ts`、`change-set-draft.ts`、`change-set-draft-ingress.ts`、Map／ImpactのPrisma Schema／Migration、Supervisor Adapter、既存Test、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存のMap Node／EdgeとProject／Version型を参照し、Impact Mapの関連付けContract、PROPOSED／確定済み／未確認の区別、関連範囲の入力制約だけを定義する。Supervisor連携、永続化、Generic AnalyzerのFeature／Use Case確定が必要になった場合は実装を広げずCoordinatorへ返す。
 

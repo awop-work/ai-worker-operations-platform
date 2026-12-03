@@ -18,7 +18,7 @@
 - `prisma/migrations/00000000000013_awop_07_03_conflict_decision/`（新規Migration一つ）
 - `tests/unit/awop-07-03-conflict-decision.test.ts`（新規）
 - `tests/integration/awop-07-03-conflict-decision-persistence.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-07-03-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/conflict/conflict-input.ts`、`conflict-snapshot.ts`、`conflict-physical-overlap.ts`、`conflict-semantic-impact.ts`、既存Migration、既存Test、API、Queue／Claim／Reservationの適用処理、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存Conflict Input／SnapshotとAWOP-01-04のProject／Version／Restore Generation境界を再利用し、五種類のDecision結果・理由・解除条件・入力Snapshotの検証とProject-scoped永続化に閉じる。Migration連番や追加RelationがScopeに収まらない場合は実装を広げずCoordinatorへ返す。
 

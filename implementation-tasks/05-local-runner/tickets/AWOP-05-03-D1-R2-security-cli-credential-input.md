@@ -23,7 +23,7 @@ Apple SecurityToolの公開実装では、generic password追加の`-w`は`getop
 - `tests/unit/awop-05-03-keychain-store.test.ts`
 - `package.json`（Native bridgeのBuild script統合）
 - Native bridgeのBuild／配布統合に必要な既存Build設定（必要な場合のみ）
-- `implementation-tasks/summaries/AWOP-05-03-D1-R2/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D1-R2/`（新規Summaryのみ）
 
 ## 対象
 

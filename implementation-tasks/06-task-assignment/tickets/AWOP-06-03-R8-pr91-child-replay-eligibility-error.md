@@ -35,7 +35,7 @@ PR #91の最新レビューでは、同一operationのretryがroot replay prefli
 - `src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.ts`
 - `tests/unit/awop-06-03-claim-reservation-faults.test.ts`
 - `tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-06-03-R8/`（本Ticket担当Workerが作成するSummaryのみ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R8/`（本Ticket担当Workerが作成するSummaryのみ）
 
 `requirements/`、Schema／Migration SQL、公開API、UI、package設定、既存Summary、親Ticket、README、`EXECUTION_ORDER.md`、`main`は変更しない。Ticket／進捗文書の同期はCoordinatorが行う。
 

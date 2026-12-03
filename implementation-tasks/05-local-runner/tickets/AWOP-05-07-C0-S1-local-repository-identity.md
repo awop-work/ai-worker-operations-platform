@@ -18,7 +18,7 @@ S0の許可済みRepository BindingとRunner Ownerが選択したlocal rootを�
 - `tests/unit/local-repository-identity.test.ts`
 - `tests/integration/awop-05-07-git-identity.test.ts`
 - `tsconfig.repository-remaining.json`のS1 Test登録部分だけ
-- `implementation-tasks/summaries/AWOP-05-07-C0-S1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C0-S1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Server Persistence、Schema／Migration、Task Worktree、symlink escape、Commit／Push／PR、`package.json`は変更しない。
 

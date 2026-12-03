@@ -14,7 +14,7 @@ GitHub Actionsのdetached HEAD環境でも、missing Ticket検証テストが本
 ## Write Scope
 
 - `tests/unit/agent-coordination.test.ts`のcurrent-worktree missing Ticket fixture
-- `implementation-tasks/summaries/AWOP-10-17`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-17`
 
 Production Source、package.json、Workflow、他のテストは変更しない。
 

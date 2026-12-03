@@ -36,7 +36,7 @@
 - `src/control-server/conflict/conflict-review-contract.ts`（新規。既存Conflict Input／Snapshot／DecisionとSupervisor境界を再利用した、Version固定のReview input／result、Decision候補、理由、Evidence、Artifact／Audit参照のContractだけ）
 - `src/control-server/conflict/conflict-review-trigger.ts`（新規。機械判定で明らかな入力を起動せず、Requester／Explore後に残る意味上のTask関係だけをReview対象とする副作用なしの起動条件だけ）
 - `tests/unit/awop-07-06-c0-conflict-review-contract-trigger.test.ts`（Review起動条件、既存5種類のDecision候補・理由、Version／Scope境界、Mock Supervisor入出力を検証する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-06-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`conflict-input.ts`、`conflict-snapshot.ts`、`conflict-decision.ts`、Conflict Decision永続化／適用、Supervisor Adapter内部、Runner選択、Offline再開、Review Artifact／Audit永続化、Task／Queue／Claim／Reservation mutation、Human Gate lifecycle、API／UI、Prisma Schema／Migration、既存Test、`package.json`、共有tsconfig、Ticket statusは変更しない。C1のRunner切替・Offline復旧へ先取りせず、実行・保存接続や追加Schemaが必要になった場合は実装を広げずCoordinatorへ返す。
 

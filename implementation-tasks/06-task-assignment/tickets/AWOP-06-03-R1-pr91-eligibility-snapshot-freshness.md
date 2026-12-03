@@ -39,7 +39,7 @@
 - `tests/integration/awop-06-03-same-task-concurrency.test.ts`
 - `tests/integration/awop-06-03-overlap-fault-concurrency.test.ts`
 - `tests/unit/awop-06-03-claim-reservation-faults.test.ts`（Transaction順序の回帰に必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-06-03-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Schema／Migration、Task Assignee保存、Eligibility predicate／reason contract、Group受領境界、公開API、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。`AWOP-06-04-R1`の受入済みSchema／MigrationはCoordinatorが先にGroup Branchへ統合する。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

@@ -40,6 +40,6 @@ Direct current runner-release.yml inspection shows Validate Runner package runs 
 
 ## 2026-11-18の受け入れ
 
-現行差分、受け入れ条件、検証結果と独立レビューを照合し、Coordinator が受け入れた。[Coordinatorの現行受け入れ記録](../../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+現行差分、受け入れ条件、検証結果と独立レビューを照合し、Coordinator が受け入れた。[Coordinatorの現行受け入れ記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
 
 966件は当初の収集範囲の記録。現行のコマンドで1,496件を収集し、1,495件成功、既存の署名済み配布物用1件をスキップし、失敗0件だった。

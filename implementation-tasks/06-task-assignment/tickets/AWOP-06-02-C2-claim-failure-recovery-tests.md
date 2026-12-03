@@ -24,7 +24,7 @@ stale Version、deadlock、途中例外、重複RequestでTransactionが部分�
 - `src/control-server/task-assignment/claim-reservation/`（C2の失敗回復、deadlock retry、拒否理由に必要な最小変更だけ。Outbox送信・再送は含めない）
 - `tests/unit/awop-06-02-C2-claim-failure-recovery.test.ts`
 - `tests/integration/awop-06-02-C2-claim-failure-recovery.test.ts`
-- `implementation-tasks/summaries/AWOP-06-02-C2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-02-C2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 次は変更しない：`prisma/models/`、`prisma/migrations/`、API／UI、shared settings、package／tsconfig、Ticket status、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、AWOP-09-02のsource／test。SchemaまたはMigrationの変更が必要になった場合は、実装せずCoordinatorへ返す。
 

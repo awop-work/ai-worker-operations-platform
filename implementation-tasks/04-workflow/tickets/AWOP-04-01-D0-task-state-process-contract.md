@@ -15,7 +15,7 @@
 - `prisma/models/task-workflow.prisma`（Taskの表示状態／内部工程と独立履歴のSchemaだけ）
 - `prisma/migrations/00000000000028_awop_04_01_task_state_process_contract/`（新規前方Migrationだけ。既存Migrationは変更しない）
 - `tests/unit/awop-04-01-D0-task-state-process-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-04-01-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-01-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Taskの遷移適用、Version／Execution Guard、WAITING理由・解除条件、DONE判定、履歴Append、API、Claim／Lease／Runner、`claim-reservation/`、`package.json`、tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域READMEは変更しない。D0は後続D1が利用する状態／工程Contractと永続化Schemaの入力を固定し、遷移・履歴の業務適用はD1へ残す。
 

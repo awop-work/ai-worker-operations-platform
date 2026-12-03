@@ -24,7 +24,7 @@
 - 報告（未検証）: 対象の行番号は特記しない限り web/tests/request-contract-approval.test.ts。spec側は spec/ と表記する。Aはそのテストが重要な故障を検出するという判断であり、全リポジトリに代替がない証明ではない。Uは同一の入力境界・観測結果・故障を検出する代替、または検査対象の契約上の必要性が確定できない。
 - 報告（未検証）: 登録数: :832–851は3件、:997–1022は2件、:1048–1075は2件、:1111–1148は2件。他のforは子登録ではなく各テスト内の入力またはassertion。途中の入力が失敗すれば残りは実行されない。
 - 報告（未検証）: CI選択は価値と別: web/package.json:16–17、web/tsconfig.test.json:10–14、web/.github/workflows/ci.yml:3–7,59–60から対象はコンパイル後トップレベルglobで選択される構成。前段失敗やrunner不在はあり得るが、静的には常時非選択のDと判断する根拠なし。実際の到達・成功は未確認。
-- 報告（未検証）:  :52 U — 6状態×16 withdrawal組合せについて受理DTO一致・凍結・余分な項目除去、他はINVALID_RESPONSEを確認。web/tests/request-center/api.test.ts:166–207は同じ表だがcreateRequestのPOST応答であり、対象のgetRequest GET応答、ラッパーとprojectionが異なるためBでない。spec/implementation-tasks/summaries/AWOP-03-01-D0/20260830T221712Z-worker-1.md:14,59は履歴上のWITHDRAWNと事前状態を示すが、全96組やfreeze保証の要否は確定しない。
+- 報告（未検証）:  :52 U — 6状態×16 withdrawal組合せについて受理DTO一致・凍結・余分な項目除去、他はINVALID_RESPONSEを確認。web/tests/request-center/api.test.ts:166–207は同じ表だがcreateRequestのPOST応答であり、対象のgetRequest GET応答、ラッパーとprojectionが異なるためBでない。spec/implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-01-D0/20260830T221712Z-worker-1.md:14,59は履歴上のWITHDRAWNと事前状態を示すが、全96組やfreeze保証の要否は確定しない。
 - 報告（未検証）:  :99 U — 欠落、旧approvalKind、null fallback、現行優先の4入力でcycle投影、旧キー除去、freeze、スラッシュ入りID受理を確認。web/src/app/request-contract-approval-api.ts:175にfallback、spec/requirements/03-request-contract.md:187–193に初回・再承認の区別があるが、旧aliasの互換期間と同じGET応答境界の代替は未確定。
 - 報告（未検証）:  :126 U — QUESTION・ANSWERと保存質問の会話GET投影を完全比較。spec/requirements/03-request-contract.md:70–80は会話と保存質問を要求するが、この厳密な投影全体の同一境界の代替は確定できない。
 - 報告（未検証）:  :172 U — 質問欠落、answerMethod不正、重複、日時欠落・不正の5入力をINVALID_RESPONSEで拒否。:889のansweredQuestions検査は別フィールドであり同一入力でない。どの検証規則を削れるか未確定。

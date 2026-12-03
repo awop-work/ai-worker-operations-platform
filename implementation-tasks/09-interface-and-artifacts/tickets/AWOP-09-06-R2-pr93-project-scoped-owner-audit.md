@@ -23,7 +23,7 @@ Runner OwnerのProvider Account利用許可をProjectに結び付け、許可変
 - `prisma/migrations/00000000000025_awop_09_06_project_scoped_owner_permission_audit/`
 - `tests/unit/awop-09-06-project-scoped-owner-audit.test.ts`
 - `tests/integration/awop-09-06-project-scoped-owner-audit.test.ts`
-- `implementation-tasks/summaries/AWOP-09-06-R2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-06-R2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/**`、Task／Execution／Leaseの実行制御、Runner Transport、Secret Scanner、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。R3が利用する必要がある最小のServer-facing契約を追加する場合は、既存のControl Server Port／Audit Portの責務内に閉じ、Local Runnerの実装を取り込まない。Provider AccountのToken、Credential、Raw contextはテスト・Audit metadata・結果へ出さない。
 

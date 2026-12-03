@@ -18,7 +18,7 @@ D1を認証済みIdentityとInvite Contextへ接続し、AWOP-02-05-D2の受諾T
 - `tests/unit/confirmation-code-verification-port.test.ts`
 - `tests/integration/awop-02-06-confirmation-code.test.ts`
 - `tsconfig.awop-02-06.json`と`package.json`の専用登録部分は、Coordinatorが共有登録Scopeを明示した場合だけ予約する
-- `implementation-tasks/summaries/AWOP-02-06-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-06-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Invite状態、Membership、OAuth／Session実装、Mail、HTTP API、Audit Writerは変更しない。
 

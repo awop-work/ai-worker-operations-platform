@@ -27,7 +27,7 @@ Runner Device CredentialをOpaque値として扱い、B-06 Revision 1のKeychain
 
 - `src/local-runner/credential-contract.ts`
 - `tests/unit/awop-05-03-credential-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D0/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D0/`（新規Summaryのみ）
 
 ## 対象
 

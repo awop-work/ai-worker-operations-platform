@@ -8,7 +8,7 @@ macOS 26 の Apple Silicon Mac で、旧版が読み取れる合成の登録情�
 
 ## Control Plane と Staging の切替条件
 
-旧 TypeScript 版は Project 単位の取得インターフェースと転送用ファイルの復号処理を持っていた。DB 内の Project が 2 件になると取得・復元を拒否する制限は、Rust のローカル CLI を追加した際に設けた。今回、その制限を外すとともに、DB 全体に対応する Artifact と削除記録を保存するよう変更した。[初回の移植記録](../../AWOP-10-03-R2/20261127T021952Z-coordinator-rust-local-backup-restore.md)
+旧 TypeScript 版は Project 単位の取得インターフェースと転送用ファイルの復号処理を持っていた。DB 内の Project が 2 件になると取得・復元を拒否する制限は、Rust のローカル CLI を追加した際に設けた。今回、その制限を外すとともに、DB 全体に対応する Artifact と削除記録を保存するよう変更した。[初回の移植記録](../../tickets/10-deployment-and-quality/AWOP-10-03-R2/20261127T021952Z-coordinator-rust-local-backup-restore.md)
 
 複数 Project の DB と各 Project の Artifact・削除記録を同じ整合点でバックアップする。暗号化済みファイルから元カタログなしで隔離復元する運用 CLI と、通常の接続を使い切った状態で Heartbeat・取消し・結果処理を検査する DB テストを追加した。旧形式の読み戻し、認証失敗と内容の改変を拒否する単体検証が通過した。[Control Plane PR #171](https://github.com/awop-work/awop-control-plane/pull/171)
 

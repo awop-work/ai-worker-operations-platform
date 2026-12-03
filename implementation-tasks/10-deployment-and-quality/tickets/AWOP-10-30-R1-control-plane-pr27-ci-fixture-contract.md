@@ -24,7 +24,7 @@ PR #27のCIで失敗しているAWOP-04-05 Worker Resultの既存Unit／Integrat
 
 - `tests/unit/awop-04-05-d1-implementation-result-proposals.test.ts`
 - `tests/integration/awop-04-05/worker-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-10-30-R1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-30-R1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/`、`prisma/`、Migration、公開Contract実装、`package.json`、Test runner設定、他TicketのTest、正式Ticket本文は変更しない。固定時刻を未来へ移すだけの無期限依存、Lease期限検証を弱める実装変更、Assertionの削除・期待値の緩和、Skip／Todo追加、新規Test追加は禁止する。Write Scope外の製品契約変更が必要と判明した場合は、その変更を混ぜずにReportへ返す。
 

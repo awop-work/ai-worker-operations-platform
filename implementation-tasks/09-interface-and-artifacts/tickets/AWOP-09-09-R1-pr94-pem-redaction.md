@@ -17,7 +17,7 @@ PEM Private KeyをBEGINから対応するENDまで完全に伏字化し、終端
 - `src/local-runner/artifact-secret-redaction.ts`
 - `tests/unit/awop-09-09-secret-redaction-preview.test.ts`
 - `tests/integration/awop-09-09-secret-redaction-preview.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-R1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-R1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 C0 Scanner、Preview Share、送信Transport、Queue、Ticket状態、共有設定、Schema／Migrationは変更しない。Raw Private Key bytes、BEGIN／END markerをPreview、Metadata、Error、Summaryへ出さない。
 

@@ -19,7 +19,7 @@ Physical Overlapが対象TaskのCanonicalなNode／File targetを比較し、Rep
 - `src/control-server/conflict/conflict-physical-overlap.ts`
 - `tests/unit/awop-07-02-physical-overlap.test.ts`
 - `tests/unit/awop-07-02-physical-overlap-review.test.ts`
-- `implementation-tasks/summaries/AWOP-07-02-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 R1のSnapshot／Input契約、Semantic Impact実装、Prisma Schema／Migration、既存C0／C1／C2のTicket状態・Summary、API、Queue／Claim／Reservation、`package.json`、Force Push、PR Mergeは変更しない。R1が提供するCanonical target情報だけを利用し、共有契約の追加が必要ならCoordinatorへ返す。
 

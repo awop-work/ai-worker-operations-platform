@@ -34,7 +34,7 @@
 - `src/control-server/workflow/scope-expansion-resume.ts`（C0 Proposalの承認結果を受け、Map／Conflict／Reservationの再確認、Project Adminエスカレーション、同じRunnerでの新Execution再開可否を束ねる境界。追加Reservation取得前は再開を許可しない）
 - 既存のConflict／Execution／Reservation ContractまたはApplication境界（上記の責務を既存APIだけで構成できない場合に限る。既存のC0 `scope-expansion-proposal.ts`、Blocker Contract／Recoveryは変更しない）
 - `tests/integration/awop-07-09-c1-scope-expansion-resume.test.ts`（停止・Gate・再判定・追加Reservation後の再開、競争・Contract更新・Runner Offlineの最小Integration Test）
-- `implementation-tasks/summaries/AWOP-07-09-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-09-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Schema／Migration、既存Map identity／lifecycle、Task／TaskImpact、API／UI、Runner実装、既存の無関係なTest、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C1は承認済みProposalの再判定と安全な再開判断に限定し、承認者を追加したり、承認前の書込み・Reservation取得・Execution作成を行わない。全体回帰Testや、機能保証に不要な追加Testは作成しない。
 

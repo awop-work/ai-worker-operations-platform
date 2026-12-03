@@ -13,7 +13,7 @@
 - `src/control-server/conflict/conflict-eligibility-contract.ts`（新規）
 - `tests/unit/awop-07-03-conflict-eligibility-contract.test.ts`（新規）
 - `tests/integration/awop-07-03-eligibility-contract.test.ts`（新規、DB境界が必要な場合）
-- `implementation-tasks/summaries/AWOP-07-03-C2/20260904T225156Z-worker-2.md`（本attemptのSummary）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-C2/20260904T225156Z-worker-2.md`（本attemptのSummary）
 
 C0のDecision Schema／Repository／Migration、C1の適用Predicate、領域06のEligibility本体、Assignee／Membership／Role／Permission／Runner条件、Queue／Claim／Reservation更新、API、Human Gate、`package.json`、既存tsconfig、Ticket statusは変更しない。C0の五種類のDecisionとC1の適用結果を受け取り、領域06がConflict Engineを再実装せずに合成できる副作用なし契約とContract Testに閉じる。
 

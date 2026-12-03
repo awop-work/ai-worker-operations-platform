@@ -25,7 +25,7 @@ C3監査で1,000行超の分割候補と判定した6つのTestを、fixture、s
 - `tests/unit/agent-macos-d3-host-runner/`
 - `tests/integration/awop-02-03-role-permission/`
 - `tests/unit/awop-05-05-transport-session/`
-- `implementation-tasks/summaries/AWOP-10-18-C3-F4/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F4/`
 
 ## 対象
 
@@ -56,7 +56,7 @@ C3監査で1,000行超の分割候補と判定した6つのTestを、fixture、s
 - 実差分はWrite Scopeに列挙した6つのroot Test、各Test専用の6つのfixture／scenarioディレクトリ、F4 Summaryに限定されている。Product Source、公開Contract、requirements、Schema、Migration、依存Packageの差分はない。
 - root Testの既存実行入口を維持し、scenario Moduleは`.test.ts`以外の拡張子でrootから一度だけ読み込まれるため、compiled Testの二重検出を起こさないことを確認した。
 - Base commitとのTest registration比較で、Credential 48件、Invite 11件、Request 12件、macOS D3 28件、Role Permission 8件、Transport Session 24件のcase数・Test name・assertion登録が一致している。fixtureは各suite内に閉じ、Test間の無関係な共有状態を追加していない。
-- Summary `implementation-tasks/summaries/AWOP-10-18-C3-F4/20260904T045919Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F4/attempt-01/coordination-report.json` を確認した。DB／macOS／Processの既存前提、Skip条件、setup／teardown、否定系を維持している。
+- Summary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-F4/20260904T045919Z-worker-1.md` とReport `implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-F4/attempt-01/coordination-report.json` を確認した。DB／macOS／Processの既存前提、Skip条件、setup／teardown、否定系を維持している。
 - Worker実行結果：`npm run typecheck:repository-remaining`、`npm run typecheck:repository-agents`、`npm run typecheck:spikes`、各targetのcompiled Test、scoped ESLint、`git diff --check` は成功。compiled Testはrepository-remaining 9 pass・22 skip・0 fail、repository-agents 28 pass・0 fail、spikes 72 pass・0 fail。
 - scenario Moduleを単独のcompiled Testとして追加検出しないことも確認した。Dedicated DBのSkipは既存opt-in条件によるもので、全体回帰とPR CIは統合Snapshot／PR CIへ委譲する。
 
@@ -71,4 +71,4 @@ F1〜F3のSource分割でTest importやfixtureの位置が変わった場合だ�
 - Group Branch：`coordination/awop-10-18-cleanup`
 - 所有者：Coordinator
 - Base commit：`681faf7c5af780869a04f9ae303e297e685037b8`
-- 起点Summary：`implementation-tasks/summaries/AWOP-10-18-C3/20260904T014052Z-worker-3.md`
+- 起点Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3/20260904T014052Z-worker-3.md`

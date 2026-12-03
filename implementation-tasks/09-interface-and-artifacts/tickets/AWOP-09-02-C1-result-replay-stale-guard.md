@@ -39,7 +39,7 @@
 - `src/control-server/audit/audit-event-store.ts`：異内容Operation拒否のAudit接続を追加する必要がある場合に限る
 - `tests/unit/awop-09-02-C1-result-replay-stale-guard.test.ts`
 - `tests/integration/awop-09-02-C1-result-replay-stale-guard.test.ts`
-- `implementation-tasks/summaries/AWOP-09-02-C1/`：Worker Summaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-02-C1/`：Worker Summaryだけ
 
 既存のC0 Schema／Migration、Command Outboxの基本作成・Project Scope、Runner transport、Git通知（C2）、Request／Task-stateは変更対象外とする。既存Schemaの`OperationResult`を再利用し、C1専用Migrationは追加しない。Audit接続を追加する場合も安全なMetadataだけを扱う。
 

@@ -12,7 +12,7 @@
 
 - `src/control-server/workflow/finalizer/`（既存のIP-04 Finalizer Command／Result契約へ、PR CloseとTask専用Remote Branch削除のCommand選択、安全な入力固定、Reservation保持を接続する最小変更だけ）
 - `tests/integration/awop-07-12-c0-remote-close-delete-orchestration.test.ts`（Mock FinalizerへのCommand内容、Operation ID／Snapshot／Remote ref、確認前のReservation保持を検証する最小Integration Test）
-- `implementation-tasks/summaries/AWOP-07-12-C0/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-C0/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Git／GitHub CLI process、Remote操作の実行本体、Schema／Migration、Revert、stale障害試験、UI、IP-07への実装複製、無関係な既存Test、Ticket statusは変更しない。追加Pathが必要な場合は実装を広げず、必要範囲と理由を`partial` ReportでCoordinatorへ返す。
 

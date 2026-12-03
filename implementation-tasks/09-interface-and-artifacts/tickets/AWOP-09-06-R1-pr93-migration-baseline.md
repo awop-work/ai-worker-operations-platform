@@ -18,7 +18,7 @@ PR #93 Unit Test CIで失敗した `tests/integration/prisma-baseline.test.ts` �
 ## Write Scope
 
 - `prisma/migrations/00000000000024_awop_09_06_policy_version_revocation_audit/migration.sql`
-- `implementation-tasks/summaries/AWOP-09-06-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-06-R1/`（新規Summaryのみ）
 
 既存のbaseline検証器、Prisma Schema、Product Source、他Migration、CI設定、他Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。既存の`PRIMARY KEY`制約の意味やCredential非記録境界を緩めない。
 

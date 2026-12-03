@@ -14,7 +14,7 @@
 - `src/control-server/conflict/conflict-decision-application.ts`
 - `tests/unit/awop-07-03-conflict-decision-application.test.ts`
 - `tests/integration/awop-07-03-conflict-decision-apply.test.ts`
-- `implementation-tasks/summaries/AWOP-07-03-C1-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-03-C1-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 C0 Repository／Decision、Generation Fence本体、Queue／Claim／Reservation mutation、API、Schema／Migration、Package、Ticket statusは変更しない。
 

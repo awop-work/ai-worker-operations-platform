@@ -13,7 +13,7 @@
 - `src/control-server/analysis/map-node-lifecycle.ts`（新規。既存MapNode／MapVersionNodeの固定Contractを再利用し、意味Identityの継続、PROPOSED／ACTIVE／RETIRED／MERGEDの遷移、MERGED先、Taskとの多対多参照を検査する副作用のないDomain境界だけ）
 - `tests/unit/awop-08-08-c0-node-identity-state.test.ts`（Path／表示名変更時のIdentity継続、状態遷移、Remote統合前ACTIVE拒否、MERGED先・Project境界を確認する最小Unit Testだけ）
 - `tests/integration/awop-08-08-c0-node-identity.test.ts`（既存専用`awop_test` FixtureでTask／Node参照と状態履歴の整合を確認する最小DB Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-08-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のMap Schema／Migration、`map-constraints`、Map／Task Impact永続化、Baseline／Approval適用、Generic／Incremental Analyzer、Remote統合、API／UI、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C0は既存Schema／Constraintを再利用したIdentityと状態遷移の検査境界に限定し、rename／merge／splitの候補生成と否定系の詳細試験はC1へ渡す。Nodeの物理削除やAIによる自動確定を追加しない。
 

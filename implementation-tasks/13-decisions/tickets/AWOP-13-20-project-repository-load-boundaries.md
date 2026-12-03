@@ -45,7 +45,7 @@ Projectを完全な分離境界として扱うため、一つのCanonical Reposi
 - `implementation-tasks/13-decisions/A-DECISION-MAPPING.md`
 - `implementation-tasks/13-decisions/TRACEABILITY.md`
 - `implementation-tasks/13-decisions/open-decisions.md`
-- `implementation-tasks/summaries/AWOP-13-20/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-20/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Workerは本Ticket、Ticket状態、各領域READMEの状態欄、`implementation-tasks/EXECUTION_ORDER.md`、既存DONE Ticket、過去Summary、Product Source、Schema、Migration、Test、Package、`.agents/`を変更しない。新規実装Ticketは`BACKLOG`で作成し、Repository所有先、依存、Write Scope、受け入れ条件、局所Validationを明示する。Product実装は行わない。
 

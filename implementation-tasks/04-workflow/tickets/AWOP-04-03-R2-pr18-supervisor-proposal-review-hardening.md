@@ -54,7 +54,7 @@ CIのTest収集設定（`.github/workflows/ci.yml`、`tsconfig.control-plane-tes
 - `tests/integration/awop-04-03-d0-supervisor-proposal-schema.test.ts`
 - `tests/integration/awop-04-03-d1-supervisor-routing-validation.test.ts`
 - `tests/integration/awop-04-03-d2-worker-task-proposal-integration.test.ts`
-- `implementation-tasks/summaries/AWOP-04-03-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-03-R2/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 追加のRepository Readerや既存Fixtureが必要になった場合は、実装をWrite Scope外へ広げず、理由と必要Pathを`partial` Reportへ返す。既存のAWOP-04-02 Gate本体、DB Schema／Migration、API、UI、Runner／Protocol、`.github/workflows/ci.yml`、`tsconfig.control-plane-tests.json`、親Ticket、既存Summary、`main`は変更しない。
 

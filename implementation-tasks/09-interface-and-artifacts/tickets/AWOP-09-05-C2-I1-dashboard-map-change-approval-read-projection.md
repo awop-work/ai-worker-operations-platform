@@ -22,7 +22,7 @@ AWOP-09-05-C2のWeb画面が、既存のserver-ownedなMap Change Approval／Hum
 - `src/app/api/projects/dashboard-read/route-serialization.ts`：上記Map Change Approval Read DTOを既存Dashboardの固定Responseへ安全に変換する変更だけ
 - `tests/unit/awop-09-05-c2-i1-dashboard-map-change-approval-read.test.ts`
 - `tests/integration/awop-09-05-c2-i1-dashboard-map-change-approval-read.test.ts`
-- `implementation-tasks/summaries/AWOP-09-05-C2-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-05-C2-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 `src/app/project-dashboard/**`、既存DashboardのSession／Membership認証、`PROJECT_VIEW`認可、Map Change Approvalの判定・Apply、Human Gate DecisionのWrite Route、Map Version／Node／Task Impactの更新、Schema／Migration、Artifact本文、Runner、Protocol、Package、共有設定、Ticket、README、`EXECUTION_ORDER.md`、mainは変更しない。Map Change Approvalの既存server-owned情報で安全な投影を構成できない場合は、推測値やダミー値を返さず、`partial` Reportで不足する所有境界を返す。
 

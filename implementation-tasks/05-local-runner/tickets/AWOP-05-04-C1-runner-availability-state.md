@@ -13,7 +13,7 @@
 - `src/local-runner/runner-availability.ts`
 - `tests/unit/awop-05-04-runner-availability.test.ts`
 - `tests/integration/awop-05-04-runner-availability.test.ts`
-- `implementation-tasks/summaries/AWOP-05-04-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-04-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/launch-agent.ts`、RunnerのCredential／Keychain、Transport／Session、既存Server API／DB永続化、Web Component、Task受領処理、hostnameの送信、Ticket statusは変更しない。C1はAvailabilityの状態遷移、Owner／stale Command検証、表示Metadataの契約とC0再起動境界への接続テストだけを所有する。
 

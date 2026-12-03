@@ -28,7 +28,7 @@ Project情報を漏らさず、招待に必要な情報だけをメール配信�
 - `tests/unit/invite-lifecycle.test.ts`
 - `tests/integration/awop-09-07-invite-mail-adapter.test.ts`
 - `tests/integration/awop-02-05-invite-lifecycle.test.ts`（必須Recorderの注入更新のみ）
-- `implementation-tasks/summaries/AWOP-09-07/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-07/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のInvite永続化Schema、API Route、外部メール事業者との接続設定、Project情報のPayload、Ticket statusは変更しない。既存の狭いMail Adapter境界を利用し、Fake Adapterで送信・失敗・再送を検証する。
 

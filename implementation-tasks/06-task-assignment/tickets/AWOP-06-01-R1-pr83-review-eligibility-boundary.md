@@ -39,7 +39,7 @@ PR #83のレビューで確認された、既存Project Role契約とLocal Runne
 - `tests/unit/awop-06-01-eligibility-input-predicate.test.ts`（ViewerおよびRunner上限の回帰Test）
 - `tests/unit/awop-06-01-eligibility-reasons-contract.test.ts`（Viewer／上限／解除主体のReason Contract Test）
 - `tests/integration/awop-06-01-eligibility/eligibility.test.ts`（既存Integrationの期待する解除主体と回帰入力の最小追随）
-- `implementation-tasks/summaries/AWOP-06-01-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-01-R1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Role／Permission catalog、Role Permission mutation、Runner設定の永続化、公開API、Schema／Migration、C0／C1／C0-F1の既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`package.json`、tsconfig、`main`は変更しない。新しいRoleやPermissionを追加せず、既存の`PERMISSION_DISABLED`と`RUNNER_OWNER`等のContractを利用する。Write Scope外の権限モデル変更が必要になった場合は実装を広げずCoordinatorへ返す。
 

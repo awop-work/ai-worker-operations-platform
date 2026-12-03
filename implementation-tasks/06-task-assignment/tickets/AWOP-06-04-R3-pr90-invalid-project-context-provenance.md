@@ -37,7 +37,7 @@
 - `src/control-server/task-assignment/task-group/child-task-receipt-transaction.ts`
 - `tests/unit/awop-06-04-child-task-receipt-transaction.test.ts`
 - `tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`（不正ProjectContext回帰に必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-06-04-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-R3/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Schema／Migration、単一Task Claim Transaction、Eligibility条件、公開APIの結果shape、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。`actorUserId`を`assigneeUserId`の代替値にしない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

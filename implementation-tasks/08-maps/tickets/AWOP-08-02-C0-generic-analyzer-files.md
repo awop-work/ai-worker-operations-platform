@@ -32,7 +32,7 @@
 - `src/control-server/analysis/generic-analyzer.ts`
 - `tests/unit/awop-08-02-generic-analyzer.test.ts`
 - `tests/integration/awop-08-02-generic-analyzer.test.ts`
-- `implementation-tasks/summaries/AWOP-08-02-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-02-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Map Schema／Migration、既存Map Domain制約、Git差分・増分解析、Package Script、Ticket statusは変更しない。必要な共通型とDirectory／File解析は同一のGeneric Analyzer Moduleへ集約する。
 

@@ -25,7 +25,7 @@
 - `src/auth/server-runtime-owner.ts`（上記Composition参照の最小転送だけ）
 - `tests/unit/awop-09-04-c0-i1-request-contract-read.test.ts`
 - `tests/integration/awop-09-04-c0-i1-request-contract-read.test.ts`
-- `implementation-tasks/summaries/AWOP-09-04-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 上記以外の追加Pathが必要になった場合は実装を広げず、`partial` Reportで理由と必要な境界を返す。`src/control-server/analysis/**`はAWOP-08-09-C0が所有するため変更しない。
 

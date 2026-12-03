@@ -21,7 +21,7 @@
 
 ## Findings
 
-- 報告（未検証）: 観測: 候補差分の Task route は inputInvalid を従来どおり 400 に、Runner route は Automatic の入力不正を 400 に対応付けています。Browser start は入力不正時にも状態を再読込します。根拠: implementation-tasks/summaries/AWOP-10-35/finalizer-task-outcome-candidate-20261112.patch:545、:1000、:1031、:1051。
+- 報告（未検証）: 観測: 候補差分の Task route は inputInvalid を従来どおり 400 に、Runner route は Automatic の入力不正を 400 に対応付けています。Browser start は入力不正時にも状態を再読込します。根拠: implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-35/finalizer-task-outcome-candidate-20261112.patch:545、:1000、:1031、:1051。
 - 報告（未検証）: 観測: Automatic は入力不正、guard refusal、非成功結果、無効設定のいずれでも後続 stage を実行せず、各 stage の transaction 呼び出しを維持しています。continuation の失敗は runtime owner で例外となり、queue は処理済みにせず後の再試行対象に残します。根拠: 候補 patch:675、:943、src/auth/server-runtime-owner.ts:633、src/control-server/persistence/runner-finalizer-command-queue.ts:781。
 - 報告（未検証）: 未検証: 候補差分を適用した状態の型検査、テスト、実 DB での transaction・再送、および指定された read scope 外の利用箇所との互換性は確認していません。
 

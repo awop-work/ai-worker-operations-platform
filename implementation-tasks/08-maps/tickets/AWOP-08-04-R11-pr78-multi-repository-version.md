@@ -25,7 +25,7 @@ Group ID、Integration target、Group BranchはR9／R10と同じ`AWOP-08-04-PR78
 - `prisma/migrations/00000000000016_awop_08_04_multi_repository_version/migration.sql`（Schema変更が必要な場合のみ）
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`（複数RepositoryのVersion 0／初期解析境界回帰だけ）
-- `implementation-tasks/summaries/AWOP-08-04-R11/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R11/`（新規Summaryのみ）
 
 R9のAnalysis／Delegation binding、R10のDraft構造contract／Node／Edge apply、Runner／API／画面、既存Migration、既存Summary、Ticket状態、`EXECUTION_ORDER.md`は変更しない。R10受入前に着手しない。
 

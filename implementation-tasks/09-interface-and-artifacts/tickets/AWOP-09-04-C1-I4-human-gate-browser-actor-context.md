@@ -21,7 +21,7 @@ Human Gate一覧Responseへ認証済みSession由来のActor Contextを固定DTO
 - `tests/unit/awop-09-04-c1-i4-human-gate-browser-actor-context.test.ts`
 - `tests/integration/awop-09-04-c1-i4-human-gate-browser-actor-context.test.ts`
 - `tsconfig.control-plane-tests.json`（上記Integration Testの最小Include追加だけ）
-- `implementation-tasks/summaries/AWOP-09-04-C1-I4/`（Coordinator回収時に生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I4/`（Coordinator回収時に生成するSummaryだけ）
 
 上記以外のHuman Gate Domain／状態遷移／認可規則、Decision／Resubmission Repository、Schema／Migration、Session／CSRF方式、Web、Protocol、Runner、他Route、Ticket statusは変更しない。
 

@@ -22,7 +22,7 @@ Coordinator統合予約として、受入済みS0の未Commit差分だけを保�
 - `tests/integration/awop-05-07-repository-runner-binding.test.ts`
 - `tests/unit/project-scope.test.ts`
 - `tests/unit/repository-runner-binding.test.ts`
-- `implementation-tasks/summaries/AWOP-05-07-C0-S0/`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C0-S0/`
 
 `tsconfig.repository-remaining.json`のS0登録済み部分もRead-onlyとするが、同FileのS1 Test登録部分はS1 Ticketだけが変更する。
 

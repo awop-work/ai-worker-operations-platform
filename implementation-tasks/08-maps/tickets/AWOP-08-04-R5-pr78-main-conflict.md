@@ -17,7 +17,7 @@ PR #78のR3／R4レビュー修正を保持したまま、最新`main`（Coordin
 ## Write Scope
 
 - `implementation-tasks/08-maps/tickets/AWOP-08-04.md`
-- `implementation-tasks/summaries/AWOP-08-04-R5/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R5/`（新規Summaryのみ）
 
 作業対象BranchはPR #78の発生元Head Branch、統合先は`main`とする。R4のProduct code、Migration、既存Summary、別PRの変更は触らない。
 

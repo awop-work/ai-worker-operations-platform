@@ -22,7 +22,7 @@ Group IDは`AWOP-08-04-PR78-FOLLOWUP`、Integration targetは`main`、Group Bran
 
 - `src/control-server/analysis/baseline-draft-lifecycle.ts`
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-08-04-R27/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R27/`（新規Summaryのみ）
 
 Project permission matrix、Map／Draft persistence、API Route、画面、他Ticket、`implementation-tasks/EXECUTION_ORDER.md`、Commit／Pushは変更しない。
 

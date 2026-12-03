@@ -35,7 +35,7 @@ Queue登録前／開始後でReview実行Runnerを正しく選び、Offline時�
 
 - `src/control-server/conflict/conflict-review-runner-recovery.ts`（新規。C0のConflict Review input／resultを再利用し、Claim前はTask作成元Runner、Claim後はAssignee Runnerを選択する境界、Offline時のWAITING・同一Runner維持・保存済みArtifactからの新Execution識別、stale Contract／Map／重複Resultの拒否を副作用なしで定義する）
 - `tests/unit/awop-07-06-c1-review-runner-offline-recovery.test.ts`（Claim前後のRunner選択、別Runnerへの自動移行拒否、Artifactからの新Execution、stale／重複Result拒否を確認する最小Unit／障害Testだけ）
-- `implementation-tasks/summaries/AWOP-07-06-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-06-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のC0 Contract／Trigger、Conflict Input／Snapshot／Decision、Requester／Runner Supervisor Adapter内部、Runner登録・認証、Queue／Task／Claim／Reservationの永続化・mutation、Artifact本体保存、Execution作成処理、Human Gate lifecycle、API／UI、Prisma Schema／Migration、既存Test、`package.json`、共有tsconfig、Ticket statusは変更しない。実行・保存ポートへの接続が必要になった場合は追加Schemaや全体回帰Testへ広げずCoordinatorへ返す。
 

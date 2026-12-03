@@ -25,7 +25,7 @@ Credentialのexpiry、renewal、revocation、Runner削除、Project権限喪失�
 
 - `src/local-runner/credential-lifecycle.ts`
 - `tests/unit/awop-05-03-credential-lifecycle.test.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D2/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D2/`（新規Summaryのみ）
 
 ## 対象
 

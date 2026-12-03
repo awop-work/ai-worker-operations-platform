@@ -15,7 +15,7 @@
 
 従来のScopeは通常CIのTypecheck Step除去だけで、Runner CI改善全体へ対応していなかった。利用者の指摘を受け、同じ依存準備の責務を持つ通常／Releaseのcacheも含めた成果へ改訂した。過去のReport・Jev評価・正式受入保留は履歴に残し、今回の成功として読み替えない。
 
-既存変更は通常CIのstandalone Typecheck除去のみ。Node.js更新後の[最終検証](../../summaries/AWOP-10-35-C1/20261022T160000Z-coordinator-node24-final-validation.md)ではUnit945pass＋既存optional1skip、C2 1pass、Integration243pass・0skip、実Native／未署名配布物／DMGの成功を確認済み。製品・Test・Build入力が変わらなければ同じ検証を再実行せず、新たなcache境界を確認する。
+既存変更は通常CIのstandalone Typecheck除去のみ。Node.js更新後の[最終検証](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C1/20261022T160000Z-coordinator-node24-final-validation.md)ではUnit945pass＋既存optional1skip、C2 1pass、Integration243pass・0skip、実Native／未署名配布物／DMGの成功を確認済み。製品・Test・Build入力が変わらなければ同じ検証を再実行せず、新たなcache境界を確認する。
 
 ## Write Scope
 
@@ -48,7 +48,7 @@
 
 この確認は上記実装のEvidence突合だけであり、Write Scopeは空。Source・Workflow・依存・設定を変更しない。署名Releaseの実行、Hostedのcache／CPU／全体時間の比較、実固定Protocolの再Installは親の0／5が担当し、今回の局所成功へ含めない。この分担は親の終了条件を減らさない。
 
-実装後の確認は、[現在Snapshotの実行結果](../../summaries/AWOP-10-35-C1/20261023T024801Z-coordinator-final-current-snapshot.md)と[依存Hashの定義](../../summaries/AWOP-10-35-C1/20261023T030000Z-coordinator-dependency-hash-definition.md)を使う読み取り専用の突合とする。上記4条件の成果は維持する。cache Fixture、削減Compilerの計測、全回帰・Native・未署名DMGの実行者はCoordinatorであり、確認担当Workerへ再実行を要求しない。Workerは現在のSource／依存Hash、差分、guard、実行記録とその限界を確認する。入力が変化した場合は再利用可否を調べる。
+実装後の確認は、[現在Snapshotの実行結果](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C1/20261023T024801Z-coordinator-final-current-snapshot.md)と[依存Hashの定義](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C1/20261023T030000Z-coordinator-dependency-hash-definition.md)を使う読み取り専用の突合とする。上記4条件の成果は維持する。cache Fixture、削減Compilerの計測、全回帰・Native・未署名DMGの実行者はCoordinatorであり、確認担当Workerへ再実行を要求しない。Workerは現在のSource／依存Hash、差分、guard、実行記録とその限界を確認する。入力が変化した場合は再利用可否を調べる。
 
 新たな製品Testは追加しない。製品・Test・Build入力は変えず、既存の同一入力の回帰結果を再利用する。新しいcache境界は実npmのローカルHTTP tarball fixtureで検証し、warm時はserverを停止しoffline installを使う。Fixture／計測toolは一時領域のTypeScriptで作り、型検査する。秘密情報・生ログはSummaryへ含めない。
 

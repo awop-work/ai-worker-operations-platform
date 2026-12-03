@@ -32,7 +32,7 @@
 - `tsconfig.agents.json`
 - `tsconfig.skill-evals.json`
 - `.github/workflows/agent-tooling.yml`
-- `implementation-tasks/summaries/AWOP-10-28-C0/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-28-C0/`
 
 ## 対象
 

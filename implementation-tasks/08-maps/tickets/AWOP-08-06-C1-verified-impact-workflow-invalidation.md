@@ -35,7 +35,7 @@ Verifier SnapshotへVERIFIED Impactを結び、Contract・Code・Impact変更時
 - `src/control-server/persistence/task-impact-workflow-repository.ts`（新規。既存TaskImpact、MapVersion／MapVersionNode、Evidence、検証Snapshotに相当する既存のProject-scoped Recordを再利用した最小Transaction Port／Adapterだけ。追加Schemaは作らない）
 - `tests/unit/awop-08-06-verified-impact-workflow.test.ts`（段階遷移、stale Contract／Snapshot、Code／Impact変更による無効化、Local merge拒否を確認する最小Unit Testだけ）
 - `tests/integration/awop-08-06-verified-impact-workflow.test.ts`（既存の専用DB Test基盤でProject／Task／Node／Map Version／Evidence／Snapshot参照と失敗時の部分保存なしを確認する最小DB Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-08-06-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-06-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のC0 `task-impact.ts`、既存Map制約、Conflict Input／Snapshot、Verifier／Evaluator本体、Remote／Git実行、Task／Queue／Claim／Reservation Workflow、Artifact本体、API／UI、Prisma Schema／Migration、既存Test／Fixture、`package.json`、共有tsconfig、Ticket statusは変更しない。検証Snapshotの正本が既存Portで表現できない場合は、追加Schemaや全体回帰Testへ広げずCoordinatorへ返す。
 

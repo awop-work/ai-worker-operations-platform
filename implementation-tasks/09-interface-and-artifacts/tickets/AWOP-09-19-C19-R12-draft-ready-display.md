@@ -31,6 +31,6 @@
 
 進捗更新からの自動取得、モーダル終了、下書き内容の反映、取得失敗後の明示再試行、既存の切替・離脱・古い応答の破棄を確認した。実画面操作はComputer UseのnoWindowsAvailableにより最終確認できていない。解析の再実行・下書きの確定・DB変更・Runner更新・Commit・Push・PRは行っていない。
 
-受入記録：[Summary](../../summaries/AWOP-09-19-C19-R12/20261006T202243Z-root-acceptance.md)。
+受入記録：[Summary](../../summaries/tickets/09-interface-and-artifacts/AWOP-09-19-C19-R12/20261006T202243Z-root-acceptance.md)。
 
 追加修正では、詳細応答の検査がコードグラフの相対パス内の `]/` を絶対パスと誤判定する原因を特定した。検査の区切り判定を修正し、詳細GETと履歴取得を含む関連7件、Control Planeテスト対象の型検査・対象Lintを確認した。保存済み下書きは読み取りのみでサーバー応答作成とWeb検証を通過した。起動中のローカルControl Planeへ反映済み。画面上での再取得操作は引き続きnoWindowsAvailableで未確認。

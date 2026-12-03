@@ -18,7 +18,7 @@ D0で固定した`keychain: "login"` policyを、D1の`/usr/bin/security` CLI全
 
 - `src/local-runner/keychain-credential-store.ts`
 - `tests/unit/awop-05-03-keychain-store.test.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D1-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D1-R1/`（新規Summaryのみ）
 
 ## 対象
 

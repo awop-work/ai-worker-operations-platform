@@ -12,7 +12,7 @@
 
 - `src/local-runner/checkpoint.ts`（新規）
 - `tests/unit/awop-05-09-checkpoint-state.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-05-09-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-09-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/operation-journal.ts`、`src/local-runner/process-group.ts`、`src/local-runner/transport-session.ts`、Server側Checkpoint Metadata永続化、Prisma Schema／Migration、既存Test、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存のOperation／Execution／Runner Identity型を参照し、Checkpointのローカル契約とatomic保存・checksum検証を単一Moduleへ閉じる。追加Pathが必要な場合は実装を広げずCoordinatorへ返す。
 

@@ -29,7 +29,7 @@
 - 報告（未検証）: postfix 3 — waiting safe-stop replay と workflow result replay: 独立判断の分離が未完了。src/control-server/runner-transport/task-transport.ts:2734 は両経路を OR のまま同じ acceptedResultLog に渡す。短絡順と同一のログ呼出を保ちながら各経路を分けられる。現時点で機能不具合と断定する根拠はない。
 - 報告（未検証）: postfix 4 — Audit と Artifact の欠落判定: 独立判断の分離が未完了。src/control-server/runner-transport/task-transport.ts:1536 は両方 null を MISSING、片方だけ null を CONFLICT とする複合条件を残す。各状態を順に分岐する場合もこの真理値表と読み取り順を維持する必要がある。現時点で結果の誤りは確認していない。
 - 報告（未検証）: whole-file 1 — projectId と repositoryId の検証: 独立判断の分離が未完了。src/control-server/runner-transport/task-transport.ts:1678 は projectId 欠落と repositoryId 型不正を OR で結ぶ。二つの guard に分ける場合は既存の評価順と同じ拒否を保つ。これは機能上の認可回避の指摘ではない。
-- 報告（未検証）: whole-file 2 — Lease 解放と checkpoint receipt: 解消済み。src/control-server/runner-transport/task-transport.ts:2867 は released の確認を外側に分離し、内側では safeSummary の型絞り込みと receipt の存在確認を一体として扱う。後者は安全な参照に従属するため、さらに分割すること自体を必要な修正とはしない。../../AWOP-10-35/20261031T230800Z-checkpoint-decision-investigation.md は候補の実ソース反映を記録する。
+- 報告（未検証）: whole-file 2 — Lease 解放と checkpoint receipt: 解消済み。src/control-server/runner-transport/task-transport.ts:2867 は released の確認を外側に分離し、内側では safeSummary の型絞り込みと receipt の存在確認を一体として扱う。後者は安全な参照に従属するため、さらに分割すること自体を必要な修正とはしない。../../tickets/10-deployment-and-quality/AWOP-10-35/20261031T230800Z-checkpoint-decision-investigation.md は候補の実ソース反映を記録する。
 
 ## Follow-up
 

@@ -25,7 +25,7 @@
 - `src/local-runner/native/keychain-bridge.swift`
 - `tests/unit/awop-05-03-credential-contract.test.ts`
 - `tests/unit/awop-05-03-keychain-store.test.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D1-R6/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D1-R6/`（新規Summaryのみ）
 
 `tests/integration/awop-05-03-keychain.test.ts`はBLOCKED中のD3が所有するため変更しない。署名・Provisioning Profile・Apple Developer Portal・notarization・配布物変更はAWOP-05-10側のGateで扱う。
 

@@ -25,7 +25,7 @@
 ## Write Scope
 
 - `tests/integration/awop-06-01-eligibility/eligibility.test.ts`（新規。Project／Task／Runner Projectionを組み立てる統合Contract Test）
-- `implementation-tasks/summaries/AWOP-06-01-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-01-I1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 C0／C1のSource／Unit Test、Project／Role／Permission、Conflict、Map、Runner、Repository、Claim／Lease／Reservation／Execution、Queue、API、UI、Schema／Migration、`package.json`、既存tsconfig、Ticket status、既存Summaryは変更しない。実DB接続、Migration、外部Service、Credential、Runner起動、受領Transactionは扱わず、既存の型付きProjectionと純粋Contractを統合して検証する。既存のTest収集設定で解決できない場合は設定を変更せずCoordinatorへ返す。
 

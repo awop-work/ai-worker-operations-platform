@@ -13,9 +13,9 @@
 
 ## 2026-11-18の受け入れ
 
-Coordinator は現行差分、実行結果と独立レビューを確認し、保留だったC0、C3、C8〜C17、C20を受け入れた。C0〜C20の子チケットは全21件が `DONE`。[受け入れ記録](../../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+Coordinator は現行差分、実行結果と独立レビューを確認し、保留だったC0、C3、C8〜C17、C20を受け入れた。C0〜C20の子チケットは全21件が `DONE`。[受け入れ記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
 
-現行の Critical DB は CI と同じリセット CLI から108件成功。現行 Web は root 140件と nested 701件、Lint、型検査、ビルドが成功。Runner は Unit 1,495件成功、既存の署名済み配布物用1件をスキップし、失敗0件。別途、署名済み Runner と実 macOS VM を使う [C6実環境テスト](../../summaries/AWOP-10-35/20261118T071415Z-coordinator-c6-live-and-result-replay.md)も成功した。
+現行の Critical DB は CI と同じリセット CLI から108件成功。現行 Web は root 140件と nested 701件、Lint、型検査、ビルドが成功。Runner は Unit 1,495件成功、既存の署名済み配布物用1件をスキップし、失敗0件。別途、署名済み Runner と実 macOS VM を使う [C6実環境テスト](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T071415Z-coordinator-c6-live-and-result-replay.md)も成功した。
 
 現行 Control Plane の通常チェックの全工程と、使い捨て Git リポジトリ・専用実 DB を使う Map テストも完了した。通常テストは2,937件成功、失敗0件、既存スキップ333件。Map テストは1件成功、失敗・スキップ0件。
 
@@ -25,7 +25,7 @@ Coordinator は現行差分、実行結果と独立レビューを確認し、�
 
 局所修正の受入と、元計画の達成を分けて記録する。「実装済み」は親のDONEを意味しない。
 
-現在のSource・変更不要とした境界・計測・検証は[横断成果表](../../summaries/AWOP-10-35/20261023T101833Z-coordinator-refactoring-matrix.md)へ集約した。過去の局所Reportは当時のSnapshotの履歴として保持する。ローカル実装、検証、独立レビュー、Jevの正式受入と、未承認の外部工程を区別する。
+現在のSource・変更不要とした境界・計測・検証は[横断成果表](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261023T101833Z-coordinator-refactoring-matrix.md)へ集約した。過去の局所Reportは当時のSnapshotの履歴として保持する。ローカル実装、検証、独立レビュー、Jevの正式受入と、未承認の外部工程を区別する。
 
 | 元計画 | 現在の実装判断・確認済みの成果 | 残る確認 |
 | --- | --- | --- |
@@ -145,6 +145,6 @@ Webの既存挙動候補は[画面境界調査](../../summaries/2026-10/23/20261
 
 ## 内部再export中継の一括除去
 
-利用者の追加指示により、既存分割を含む内部中継33ファイル（Control Plane30／Runner2／Web1）を削除した。公開package入口と必須HTTP routeは維持し、参照元・削除済みcompiler root・Turbopack aliasを整理した。[作業記録](../../summaries/AWOP-10-35/20261023T235711Z-coordinator-forwarding-removal.md)に最終Source対応と検証を記録する。
+利用者の追加指示により、既存分割を含む内部中継33ファイル（Control Plane30／Runner2／Web1）を削除した。公開package入口と必須HTTP routeは維持し、参照元・削除済みcompiler root・Turbopack aliasを整理した。[作業記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261023T235711Z-coordinator-forwarding-removal.md)に最終Source対応と検証を記録する。
 
 Critical104件と所有権DB9件は成功したが、追加7DBグループは変更前後とも同じ45件中24件が失敗した。既存fixture／旧API参照の不整合を今回のImport整理に含めて修正せず、必要な追跡事項として保持する。従来の局所検証完了は、この追加グループや定期DB全体の成功を意味しない。親Ticketをこの除去だけでDONEへ変更しない。

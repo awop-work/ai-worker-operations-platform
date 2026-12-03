@@ -101,6 +101,6 @@ partial Reportと5行のTest差分を確認して回収した。Fixture固有Pro
 
 修正後の採用Source＋Test Fixture差分で、既存7 Integration Fileを新しい隔離Schemaへ直列実行し、**15 pass／0 fail／0 skip**。全69 Migrationの適用・checksum一致、試験後のcurrent世代0への復帰、所有Schemaと一時依存symlinkの削除も成功。14 pass／1 failだったCleanup欠陥は、修正後に当該DBケースを含む15件の成功で解消を確認した。
 
-Application SourceのBaseは`a3de1ca8d973bf37ca54a3c6a5c32651644e0b9d`のままで、Test Fixtureは未Commit差分を含む。修正後File SHA-256は`ce182d1fea1548f7075829a875bdae589e15da1f2d649777661ad37275bd8e0d`。Worker差分の引継ぎは[attempt 5 Summary](../../summaries/AWOP-10-09-C0/20261002T224546Z-worker-1-attempt-05.md)を参照し、DB最終結果は本節を正本とする。秘密値・Raw Log・接続URLを保存していない。
+Application SourceのBaseは`a3de1ca8d973bf37ca54a3c6a5c32651644e0b9d`のままで、Test Fixtureは未Commit差分を含む。修正後File SHA-256は`ce182d1fea1548f7075829a875bdae589e15da1f2d649777661ad37275bd8e0d`。Worker差分の引継ぎは[attempt 5 Summary](../../summaries/tickets/10-deployment-and-quality/AWOP-10-09-C0/20261002T224546Z-worker-1-attempt-05.md)を参照し、DB最終結果は本節を正本とする。秘密値・Raw Log・接続URLを保存していない。
 
 非DB57件と今回Integration15件は局所Evidenceとして確認済み。実Backup→Restore→Rollback→VPS再起動、本番RPO／RTOとRunner横断E2Eは未確認で、実Backup／復元は10月9日後の延期を維持する。全体はIN_PROGRESSであり、局所成功だけで親の受入・Release Readinessへ変更しない。

@@ -15,7 +15,7 @@
 - `prisma/migrations/00000000000020_awop_06_02_claim_reservation_transaction/`（C0のSchema／DB制約Migration）
 - `tests/unit/awop-06-02-claim-reservation-transaction.test.ts`
 - `tests/integration/awop-06-02-claim-reservation-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-06-02-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-02-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のAWOP-06-01 Source／Test、Runner Binding、Conflict Snapshot、AWOP-06-02-C1／C2、API、UI、共有設定、`package.json`、既存tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域READMEは変更しない。C0はRunner Command outbox接続、Task Group全件予約、FIFO運用、WAITING／Resumeを先取りしない。
 

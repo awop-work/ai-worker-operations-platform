@@ -14,7 +14,7 @@ PR #93で追加されたProvider Permission／Execution Policy SnapshotのMigrat
 ## Write Scope
 
 - `tests/integration/prisma-table-definitions.test.ts`
-- `implementation-tasks/summaries/AWOP-09-06-R5/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-06-R5/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/**`、`prisma/**`、Migration、Schema、Provider Permission実装、Audit実装、他TicketのTest、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。Migrationを削除・改名・並べ替えしてTestを通す変更、期待値を緩める変更、Credential／Tokenや環境値のTest／Log記録は禁止する。
 

@@ -6,7 +6,7 @@
 
 ## 2026-10-22 CI改善
 
-[AWOP-10-35](./tickets/AWOP-10-35-ci-optimization.md)の子チケット全21件を受け入れた。親は `IN_PROGRESS` で、最終統合と GitHub Actions 上の比較を追跡する。[現行の受け入れ記録](../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+[AWOP-10-35](./tickets/AWOP-10-35-ci-optimization.md)の子チケット全21件を受け入れた。親は `IN_PROGRESS` で、最終統合と GitHub Actions 上の比較を追跡する。[現行の受け入れ記録](../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
 
 ## 2026-10-02 Runtime潜在バグ調査
 
@@ -241,4 +241,4 @@ AWOP-10-35の追加確認は[C16](./tickets/AWOP-10-35-C16-runner-finalizer-test
 
 - [AWOP-10-35-C20](./tickets/AWOP-10-35-C20-browser-actor-fixture-cleanup.md): 最終Browserグループで再現したactor context fixtureのProject限定cleanup。既存の認可・Project分離・未認証拒否を維持し、Rootが16件を確認する。
 
-- AWOP-10-35の子チケットの受け入れ根拠は[2026-11-18の判定記録](../summaries/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)を参照。
+- AWOP-10-35の子チケットの受け入れ根拠は[2026-11-18の判定記録](../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)を参照。

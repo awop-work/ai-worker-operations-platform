@@ -13,7 +13,7 @@
 - `src/local-runner/artifact-secret-scanner.ts`：送信直前の選択済みArtifactだけを検査し、既知形式Secretの検出、検査失敗のfail-closed判定、Runner内隔離を提供する。Repository全体は走査せず、AWOP-05-05の既存Queueへ接続する
 - `tests/unit/awop-09-09-secret-scan-quarantine.test.ts`
 - `tests/integration/awop-09-09-secret-scan-quarantine.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-C0/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-C0/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のAWOP-05-05 Queue、AWOP-09-08 Artifact Repository／Preview Ingress、Secretの伏字・再送UI、Ticket状態、共有設定、Package、Schema／Migrationは変更しない。
 

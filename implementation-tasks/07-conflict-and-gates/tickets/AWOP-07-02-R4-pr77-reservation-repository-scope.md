@@ -18,7 +18,7 @@ Project-wideに収集されるChange ReservationのRepositoryを、対象Taskの
 
 - `src/control-server/conflict/conflict-snapshot.ts`
 - `tests/integration/awop-07-02-conflict-snapshot-reservation-scope.test.ts`
-- `implementation-tasks/summaries/AWOP-07-02-R4/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-R4/`（新規Summaryのみ）
 
 既存R1〜R3のSource／Test、`src/control-server/conflict/conflict-input.ts`、Prisma Schema／Migration、API、Queue／Claim／Reservationの状態変更、`package.json`、既存Integration Test、Ticket status、Force Push、PR Mergeは変更しない。ReservationのProject-wide revisionと関係整合性は維持し、物理ScopeだけをTask-owned repository集合から導出する。Conflict Input契約の変更が避けられない場合は実装を広げずCoordinatorへ返す。
 

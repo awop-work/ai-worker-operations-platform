@@ -27,7 +27,7 @@ Group ID、Integration target、Group BranchはR9〜R16と同じ`AWOP-08-04-PR78
 - `tests/unit/awop-08-04-initial-baseline-contract.test.ts`（identity契約回帰だけ）
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`
 - `tests/integration/prisma-baseline.test.ts`（Schema／Migration replayの回帰だけ）
-- `implementation-tasks/summaries/AWOP-08-04-R17/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R17/`（新規Summaryのみ）
 
 既存Migrationの編集、Generic Analyzerの増分契約、Task Impactの新規機能、画面／Route、既存Ticket状態、親Ticket、`EXECUTION_ORDER.md`は変更しない。R17受入後にR18が同じ永続化ファイルを変更するため、R17実行中はR18をdispatchしない。
 

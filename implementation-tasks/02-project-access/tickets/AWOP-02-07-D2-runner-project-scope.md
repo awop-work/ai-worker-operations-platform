@@ -16,7 +16,7 @@
 
 - `src/control-server/authorization/project-scope-runner.ts`
 - `tests/unit/project-scope-runner.test.ts`
-- `implementation-tasks/summaries/AWOP-02-07-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-07-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Credential Store、Keychain、Pairing、Transport、Runner process、Binding CRUDは変更しない。
 

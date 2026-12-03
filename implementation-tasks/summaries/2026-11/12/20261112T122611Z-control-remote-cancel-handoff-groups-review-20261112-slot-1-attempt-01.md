@@ -21,7 +21,7 @@
 
 ## Findings
 
-- 報告（未検証）: 候補のグループ化は、現行の各厳密比較を同じ順序で評価し、不一致時に同じ REMOTE_CANCEL_RESULT_STALE を返します。expiry 判定も変更されていません。根拠: implementation-tasks/summaries/AWOP-10-35/remote-cancel-handoff-groups-candidate-20261112.patch:3、src/control-server/persistence/remote-cancel-handoff-repository.ts:621。
+- 報告（未検証）: 候補のグループ化は、現行の各厳密比較を同じ順序で評価し、不一致時に同じ REMOTE_CANCEL_RESULT_STALE を返します。expiry 判定も変更されていません。根拠: implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-35/remote-cancel-handoff-groups-candidate-20261112.patch:3、src/control-server/persistence/remote-cancel-handoff-repository.ts:621。
 - 報告（未検証）: 候補差分は transaction、assertRunnerAuthority、result replay の条件、evidence 作成・書き込みを変更していません。認可は引き続き binding、credential、session、restore generation、membership、repository binding、task、execution を照合します。根拠: src/control-server/persistence/remote-cancel-handoff-repository.ts:639、src/control-server/persistence/remote-cancel-handoff-repository.ts:656、src/control-server/persistence/remote-cancel-handoff-runtime.ts:202。
 
 ## Follow-up

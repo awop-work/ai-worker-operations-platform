@@ -12,7 +12,7 @@
 
 - `src/control-server/conflict/uncertainty-routing.ts`（新規。不明点種別とRouting結果の副作用なし判定だけ）
 - `tests/unit/awop-07-04-uncertainty-routing.test.ts`（6種類のRouting結果と安全側の否定条件を1ファイルで検証する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-04-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-04-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のConflict Input／Snapshot／Decision、Supervisor Adapter、Explore実行、Human Gate lifecycle、Task作成・永続化、API／UI、Prisma Schema／Migration、既存Test、`package.json`、共有tsconfig、Ticket statusは変更しない。契約接続やIntegration Fixtureが必要になった場合はC1へ広げずCoordinatorへ返す。
 

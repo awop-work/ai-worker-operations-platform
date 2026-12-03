@@ -23,7 +23,7 @@
 - `src/control-server/task-assignment/claim-reservation/claim-reservation-transaction.ts`
 - `tests/unit/awop-06-03-claim-reservation-faults.test.ts`（新規）
 - `tests/integration/awop-06-03-overlap-fault-concurrency.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-06-03-C1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-C1/`（新規Summaryのみ）
 
 上記以外の本体実装、Prisma schema／migration、共有fixture、package設定、Ticket状態は変更しない。既存DB境界で要件を満たせない場合はWrite Scopeを拡張せずCoordinatorへ返す。
 

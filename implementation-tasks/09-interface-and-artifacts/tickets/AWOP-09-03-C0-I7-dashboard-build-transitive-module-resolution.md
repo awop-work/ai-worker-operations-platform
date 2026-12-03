@@ -19,7 +19,7 @@ AWOP-09-03-C0-I6で解決した10 importの先にある既存NodeNext相対`.js`
 ## Write Scope
 
 - `next.config.ts`（下記10 importの解決に必要な最小設定だけ）
-- `implementation-tasks/summaries/AWOP-09-03-C0-I7/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-03-C0-I7/`（CoordinatorがReportからmaterializeするSummary）
 
 変更は次の既存相対importの解決だけに限定する。
 

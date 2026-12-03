@@ -2,10 +2,10 @@
 
 ## Runner 作業ツリー
 
-- 既存の CLI `register` と `reauthenticate` を Rust の登録処理につないだ。引数、公開する登録項目、Keychain 保存失敗時のロールバックを合成データで確認した。 [AWOP-05-02-C1](../../AWOP-05-02-C1/20261124T172225Z-slot-1-attempt-01.md)
+- 既存の CLI `register` と `reauthenticate` を Rust の登録処理につないだ。引数、公開する登録項目、Keychain 保存失敗時のロールバックを合成データで確認した。 [AWOP-05-02-C1](../../tickets/05-local-runner/AWOP-05-02-C1/20261124T172225Z-slot-1-attempt-01.md)
 - App 起動の移植では、旧版の独立した CLI 起動ハンドラーを当初拾えていなかった。CLI `start` を同じ Rust 起動処理へ接続し、`help` と `--help` の旧出力を移した。実バイナリで両方のヘルプと不正な起動引数の終了コードを確認した。起動成功パスは従来の使い捨てホームと模擬 launchctl の試験を参照する。 [起動経路と検証](20261124T171237Z-coordinator-rust-runner-r7-r8-lease-and-start.md)
-- App のアンインストール時に使うサーバー登録解除を Rust に移した。通常登録を無効化してから再試行用の状態を保持し、HTTPS の 204 と同じ binding を確認した場合だけ解除記録を保存する。合成テスト4件が成功した。実際の App アンインストールへの接続とローカル削除は未了。 [AWOP-05-10-R43](../../AWOP-05-10-R43/20261124T172501Z-slot-1-attempt-01.md)
-- Rust の署名ツールに App の署名と公証の処理を追加した。実際の証明書や Apple サービスは使っていない。 [署名処理](../../AWOP-05-10-C0/20261124T173212Z-coordinator-rust-app-signing.md)
+- App のアンインストール時に使うサーバー登録解除を Rust に移した。通常登録を無効化してから再試行用の状態を保持し、HTTPS の 204 と同じ binding を確認した場合だけ解除記録を保存する。合成テスト4件が成功した。実際の App アンインストールへの接続とローカル削除は未了。 [AWOP-05-10-R43](../../tickets/05-local-runner/AWOP-05-10-R43/20261124T172501Z-slot-1-attempt-01.md)
+- Rust の署名ツールに App の署名と公証の処理を追加した。実際の証明書や Apple サービスは使っていない。 [署名処理](../../tickets/05-local-runner/AWOP-05-10-C0/20261124T173212Z-coordinator-rust-app-signing.md)
 
 ## Lease 照会の隔離検証
 

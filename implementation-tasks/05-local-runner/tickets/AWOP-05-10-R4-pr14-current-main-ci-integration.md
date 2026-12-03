@@ -73,4 +73,4 @@ PR #14を現行`main`へ統合可能なSnapshotにする。`main`で追加済み
 
 ## Summary
 
-CoordinatorはReport収集時に`implementation-tasks/summaries/AWOP-05-10-R4/`へ恒久Summaryを生成する。Workerは仕様Repositoryを変更しない。
+CoordinatorはReport収集時に`implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-R4/`へ恒久Summaryを生成する。Workerは仕様Repositoryを変更しない。

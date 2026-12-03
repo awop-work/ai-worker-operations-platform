@@ -20,7 +20,7 @@ Inviteの状態、期限、Project境界、発行者、指定標準Role、Token�
 - `src/control-server/persistence/invite-repository.ts`
 - `tests/unit/invite-repository.test.ts`
 - `tsconfig.spikes.json` のD0 Unit Test compiled登録部分だけ
-- `implementation-tasks/summaries/AWOP-02-05/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-05/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 適用済みMigration、既存Project／Membership／Roleの業務Mutation、API、Mail、Audit Writer、UI、横断Testは変更しない。Migration番号はW5統合済みの`00000000000006_awop_05_02_atomic_registration`に続く前方追加として固定する。
 

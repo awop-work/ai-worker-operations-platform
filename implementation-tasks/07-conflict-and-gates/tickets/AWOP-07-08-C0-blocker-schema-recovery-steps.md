@@ -12,7 +12,7 @@
 
 - `src/control-server/workflow/blocker-contract.ts`（新規。WAITING理由を利用者向けBLOCKED状態へ変えず、Blocker種別、対象Task、解除者、対象画面、番号付き手順、選択肢の影響、確認条件、再開工程、Escalation先を構造化する純粋なContract／Validationだけ）
 - `tests/unit/awop-07-08-c0-blocker-contract.test.ts`（解除手順の必須項目、機械的解除条件とHuman判断の分離、曖昧な説明の拒否を確認する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-08-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のHuman Gate Domain／認可、Task状態・WAITING mutation、Execution／Queue／Runner再接続、Blocker永続化Schema／Migration、API／UI、外部CI取得、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C0はContractと入力検査に限定し、自動回復・最新条件再確認・新Execution作成はC1へ渡す。利用者向けのTask `BLOCKED`状態や自動的な仕様判断を追加しない。
 

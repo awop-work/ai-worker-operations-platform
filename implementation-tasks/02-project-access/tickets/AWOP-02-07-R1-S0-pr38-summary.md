@@ -14,7 +14,7 @@ PR #38でWorkerが実行したAWOP-02-07-D0について、Repository規約に従
 
 ## Write Scope
 
-- `implementation-tasks/summaries/AWOP-02-07-D0/`
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-07-D0/`
 
 既存Summaryの変更・削除、D0 Product実装、D0 Ticket本文、親Ticket、CI設定、PR metadata、外部GitHub操作は変更しない。Summaryは新規ファイルを一つだけ作成する。
 
@@ -25,7 +25,7 @@ PR #38でWorkerが実行したAWOP-02-07-D0について、Repository規約に従
 
 ## 受け入れ条件
 
-- [x] `implementation-tasks/summaries/AWOP-02-07-D0/`に新規Summaryを一つ追加する
+- [x] `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-07-D0/`に新規Summaryを一つ追加する
 - [x] SummaryがD0の実行結果とPR #38の実差分を正確に区別し、既存Summaryを上書きしない
 - [x] 変更PathとEvidenceをRepository相対Pathで記載し、Secret、Credential、Token、`.env*`の値、Raw Log、完全なDiff、絶対Pathを含めない
 - [x] Summary追加以外のProduct、Ticket状態、CI設定、PR metadataの変更がない

@@ -50,7 +50,7 @@ F5 attempt-01のReport、Runner Worktreeの実差分、局所Validationを照合
 ## Write Scope
 
 - `packaging/release.ts`（nested `runner-host`を署名対象へ加える最小変更だけ）
-- `implementation-tasks/summaries/AWOP-05-10-F5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Runner Source、Native Source、Package、Workflow、Ticket、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、外部Host Repositoryは変更しない。署名・notarizationの実行はF4で行い、F5ではCredentialやApple外部Serviceへ接続しない。既存コードだけで安全に対象を追加できない場合は、推測でScopeを広げずCoordinatorへ返す。
 

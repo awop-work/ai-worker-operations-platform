@@ -20,7 +20,7 @@ Semantic Impactが対象TaskのImpactだけを比較し、別Repositoryで同じ
 - `tests/unit/awop-07-02-semantic-impact.test.ts`
 - `tests/unit/awop-07-02-semantic-impact-review.test.ts`
 - `tests/unit/awop-07-02-determinism-unknown.test.ts`
-- `implementation-tasks/summaries/AWOP-07-02-R3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-02-R3/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 R1のSnapshot／Input契約、Physical Overlap実装、Prisma Schema／Migration、既存C0／C1／C2のTicket状態・Summary、API、Queue／Claim／Reservation、`package.json`、Force Push、PR Mergeは変更しない。Physical結果を利用する場合はR2のDecision契約を読み取り、同じ物理判定を別実装で複製しない。
 

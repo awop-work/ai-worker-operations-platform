@@ -18,7 +18,7 @@ I3で確定したwebpackのNodeNext `.js`解決を標準`npm run build`とPR CI�
 ## Write Scope
 
 - `package.json`（既存`build` scriptへwebpack modeを明示する最小変更だけ）
-- `implementation-tasks/summaries/AWOP-09-04-C1-I6/`（Coordinator回収時に生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I6/`（Coordinator回収時に生成するSummaryだけ）
 
 上記以外のPackage script、Dependency／Lockfile、Next設定、Application source、Test、CI Workflow、Ticket statusは変更しない。
 

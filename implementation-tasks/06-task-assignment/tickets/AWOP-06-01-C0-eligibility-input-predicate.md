@@ -12,7 +12,7 @@
 
 - `src/control-server/task-assignment/eligibility-input-predicate.ts`（新規。Eligibility入力型と副作用なしPredicateだけを定義する）
 - `tests/unit/awop-06-01-eligibility-input-predicate.test.ts`（新規。Predicateの表駆動Unit Test）
-- `implementation-tasks/summaries/AWOP-06-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-01-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のProject／Role／Permission、Conflict、Map、Runner、Repository、Claim／Lease／Reservation／Execution、Queue、API、UI、Schema／Migration、`package.json`、既存tsconfig、他Ticket、Ticket statusは変更しない。既存のIP-02、IP-05、IP-07A、IP-08A契約を入力として利用し、Conflict判定、Map解析、Runner状態取得、永続化、受領Transactionは実装しない。
 

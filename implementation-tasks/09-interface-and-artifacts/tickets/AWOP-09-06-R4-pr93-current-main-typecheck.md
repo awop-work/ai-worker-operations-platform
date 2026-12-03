@@ -15,7 +15,7 @@ PR #93のcurrent main統合CIで検出された09-06 Unit Testの型不整合を
 
 - `tests/unit/awop-09-06-policy-version-revocation-audit.test.ts`
 - `tests/unit/awop-09-06-provider-permission-records.test.ts`
-- `implementation-tasks/summaries/AWOP-09-06-R4/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-06-R4/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/**`、`prisma/**`、Migration、Provider Permission実装、他TicketのTest、Ticket状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。Project Context／`projectId`をoptionalへ戻す、型検査を無効化する、テストだけで認可経路を迂回する変更は禁止する。Token、Credential、環境値、Raw Log、ローカル絶対Pathを結果へ出さない。
 

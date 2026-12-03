@@ -24,7 +24,7 @@
 - `tests/unit/awop-09-06-policy-version-revocation-audit/`
 - `tests/integration/awop-09-06-policy-version-revocation-audit.test.ts`
 - `tests/integration/awop-09-06-policy-version-revocation-audit/`
-- `implementation-tasks/summaries/AWOP-09-06-C1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-06-C1/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Credential／Keychain、Provider Account Token、AI CLIの実認証情報、AWOP-05-03のCredential Lifecycle、AWOP-09-09 Secret Scanner／Queue、AWOP-09-08 Artifact Repository、独自のPolicy／失効State Machine、Ticket状態、親Ticket、共有設定、不要なnpm script・依存Package・外部Service接続は変更しない。Token、Credential、鍵、Raw ContextはAPI、DB、Log、Auditへ保存・転載しない。C0のRecord契約と既存Audit Portを再利用し、未定義のPolicy言語や新しい汎用Queueを追加しない。
 

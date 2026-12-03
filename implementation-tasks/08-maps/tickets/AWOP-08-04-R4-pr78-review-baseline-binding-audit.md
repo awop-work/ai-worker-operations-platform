@@ -22,7 +22,7 @@ PR #78レビューHigh 2〜4のうち、R4で確認可能なServer-owned snapsho
 - `tests/unit/awop-08-04-baseline-draft-lifecycle.test.ts`（担当者・Audit・confirm境界の回帰Testだけ）
 - `tests/integration/awop-08-04-baseline-draft-persistence.test.ts`（current snapshot、stale confirm、MapVersion metadata反映、Audit rollbackのDB回帰だけ）
 - `tests/integration/awop-08-04-version0-initial-analysis.test.ts`（Version 0作成とMap作成Auditの実DB回帰だけ）
-- `implementation-tasks/summaries/AWOP-08-04-R4/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R4/`（新規Summaryのみ）
 
 `src/control-server/analysis/initial-analysis.ts`、Runner binding、既存Audit Schema／Append Storeの汎用仕様、Task-bound MapChangeSet、Map Node／Edgeの一般再設計、Analyzer本体、Runner Transport、画面／Route、`package.json`、共有tsconfig、既存R1／R2 Ticket／Summary、Ticket statusは変更しない。既存Map VersionのRepository・基準Commit・Source Digest必須性を緩めず、Version 0へダミーRepository／空Commitを入れない。Audit Portは呼出し元Transactionを使い、Audit append失敗時にDraft／Map変更がCommitされないことを保証する。contentのallowlistやRunner Transport接続は今回のScopeへ追加しない。
 

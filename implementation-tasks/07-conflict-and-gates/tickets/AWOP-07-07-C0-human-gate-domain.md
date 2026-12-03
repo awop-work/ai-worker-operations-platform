@@ -12,7 +12,7 @@
 
 - `src/control-server/gate/human-gate-domain.ts`（Human Gateの判断対象、Evidence、状態、承認／却下／差し戻し／再エスカレーションの不変Domain Contractと状態遷移だけ）
 - `tests/unit/awop-07-07-c0-human-gate-domain.test.ts`（正常な状態遷移、条件付き承認の差し戻し化、自動承認／自動解除／期限切れの拒否、同じGate IDでの再エスカレーションを検証する最小Unit Testだけ）
-- `implementation-tasks/summaries/AWOP-07-07-C0/`（Host回収が生成する本Ticket用Summaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-07-C0/`（Host回収が生成する本Ticket用Summaryだけ）
 
 `src/control-server/persistence/`、Human GateのDB／Schema／Migration、Task WAITING／Blockerの状態変更、Membership／Roleの内部実装、認可・Auditの接続、Conflict Review／Task Impactの既存実装、API／UI、C1の承認者選択・差し戻し再提出、C2の同時判断・楽観排他、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。追加Scopeが必要になった場合は実装を広げずCoordinatorへ返す。
 

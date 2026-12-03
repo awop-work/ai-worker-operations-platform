@@ -18,7 +18,7 @@ D0のitem identityだけを使い、macOS Keychainへの保存、取得、atomic
 - `src/local-runner/native/`（Native Keychain bridgeの実装・Runtime adapter）
 - `tests/unit/awop-05-03-keychain-store.test.ts`
 - Native bridgeのBuild／配布統合に必要な既存Build設定（必要な場合のみ）
-- `implementation-tasks/summaries/AWOP-05-03-D1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D1/`（新規Summaryのみ）
 
 ## 対象
 

@@ -17,7 +17,7 @@ PR #57の最新Headで、Typecheck／Buildが`src/local-runner/native/keychain-b
 ## Write Scope
 
 - `src/local-runner/native/keychain-bridge.ts`
-- `implementation-tasks/summaries/AWOP-05-03-D1-R3/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-03-D1-R3/`（新規Summaryのみ）
 
 ## 対象
 

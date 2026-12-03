@@ -17,7 +17,7 @@
 - `src/local-runner/artifact-secret-send-retry.ts`：Artifact／candidate identityごとの最小Mutex／Fenceとcompletion状態の更新を追加する
 - `tests/unit/awop-09-09-secret-scanner-retry.test.ts`
 - `tests/integration/awop-09-09-secret-scanner-retry.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-R3/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-R3/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 C0 Scanner Queue、C1 Redaction、Preview Share、Transport Session、Ticket状態、共有設定、Schema／Migrationは変更しない。Queue全体のConcurrencyを1へ固定して同一Artifactの競合を隠す実装は禁止する。
 

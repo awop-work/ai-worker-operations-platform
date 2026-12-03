@@ -17,7 +17,7 @@ Task Contractの承認対象を、Goal、Acceptance、Project／Repository、許
 - `src/control-server/task-contract/task-contract-schema.ts`
 - `tests/unit/task-contract-schema.test.ts`
 - `tsconfig.repository-remaining.json`の上記Source／Test include追加だけ
-- `implementation-tasks/summaries/AWOP-03-04-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-04-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のProject／Repository永続化、Evidence、Human Gate、Map、Artifact、共有Contract、Package Scriptは変更しない。追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

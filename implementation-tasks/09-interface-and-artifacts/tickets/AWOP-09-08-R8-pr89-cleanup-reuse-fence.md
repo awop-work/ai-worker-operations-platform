@@ -20,7 +20,7 @@ activeなcleanup recoveryが存在するArtifact IDを再利用できないよ�
 - `src/control-server/persistence/artifact-repository.ts`
 - `tests/unit/awop-09-08-artifact-storage-contract.test.ts`
 - `tests/integration/awop-09-08-artifact-storage.test.ts`
-- `implementation-tasks/summaries/AWOP-09-08-R8/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-08-R8/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Prisma Schema／Migration、Artifact共有Ingress、Secret Scanner、Audit Store schema、Quota／暗号化方式、Package、共有tsconfig、既存Ticket status、親Ticket、`implementation-tasks/EXECUTION_ORDER.md`は変更しない。Schemaや追加Pathが必要になった場合は実装を広げず、理由を`partial` ReportでCoordinatorへ返す。
 

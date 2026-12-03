@@ -16,7 +16,7 @@
 - `tests/unit/awop-05-08-process-group.test.ts`
 - `tests/unit/awop-05-08-process-isolation.test.ts`（必要な場合の新規Unit Test）
 - `tests/integration/awop-05-08-path-env-credential-isolation.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、Credential Store／Keychain、Transport、egress policy、資源制限、Schema／Migration、`package.json`、Ticket statusは変更しない。C0のProcess Group契約を利用し、C2／C3の対象を先取りしない。
 

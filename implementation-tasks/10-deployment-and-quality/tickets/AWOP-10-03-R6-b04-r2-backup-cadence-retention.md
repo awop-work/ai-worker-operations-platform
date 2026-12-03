@@ -29,7 +29,7 @@ Revision 2では12時間／5成功世代へ変更する。既存のCAPTURED Rest
 - `src/control-server/backup/backup-retention.ts`
 - `tests/unit/awop-10-03-c1-backup-retention-integrity.test.ts`
 - `tests/integration/awop-10-03-c1-backup-retention-integrity.test.ts`
-- `implementation-tasks/summaries/AWOP-10-03-R6/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-03-R6/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Cadence固有のinternal identifierが誤解を生む場合は、上記Write Scope内のlive call siteに限り12時間周期を表す中立名へ変更してよい。不要な互換Aliasや新しいScheduler Frameworkは追加しない。
 

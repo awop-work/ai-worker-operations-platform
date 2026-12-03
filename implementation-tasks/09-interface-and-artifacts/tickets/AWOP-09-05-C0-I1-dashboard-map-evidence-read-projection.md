@@ -17,7 +17,7 @@
 - `src/app/api/projects/dashboard-read/route-serialization.ts`（上記projectionのMap／Artifact／Evidenceを既存Session／Project Scopeの固定DTOへ変換する変更だけ）
 - `tests/unit/awop-09-05-c0-i1-dashboard-map-evidence-read.test.ts`
 - `tests/integration/awop-09-05-c0-i1-dashboard-map-evidence-read.test.ts`
-- `implementation-tasks/summaries/AWOP-09-05-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-05-C0-I1/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 既存のDashboard Route、Session／Membership認証、`PROJECT_VIEW`認可、Map／Artifact／Evidenceの業務状態・書込み処理、Schema／Migration、既存Domain／Persistenceの業務規則、Web、Runner、Protocol、Package、共有設定、AWOP-10-04-C0のPath、既存Test、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。既存Read Portから必要な値を構成できない場合は推測値やダミー値を追加せず、`partial` Reportで不足する所有境界を返す。
 

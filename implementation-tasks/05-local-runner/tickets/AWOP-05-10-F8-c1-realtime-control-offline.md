@@ -22,7 +22,7 @@ F1のin-process Control Server Fixtureを再利用し、Fake Clockで時間を�
 - `tests/fixtures/awop-05-10-c1-realtime-control/`（新規）
 - `tests/integration/awop-05-10-c1-realtime-control-offline.test.ts`（attempt-01で作成した移動元。follow-upで削除）
 - `tests/integration/awop-05-10-c1-realtime-control/offline.test.ts`（既存Control Plane test targetに含める移動先）
-- `implementation-tasks/summaries/AWOP-05-10-F8/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-F8/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存F1 Fixture／Test／文書、Production Server、HTTP／WebSocket、Database、Package、Lockfile、正式Ticket、領域README、`EXECUTION_ORDER.md`は変更しない。追加Pathが必要な場合は実装を広げず、理由をpartial ReportでCoordinatorへ返す。
 

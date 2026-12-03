@@ -20,7 +20,7 @@ Project Adminが登録したRepositoryとRunner Ownerの明示許可をServer側
 - `tests/unit/project-scope.test.ts`（opaque principal保持の回帰Testだけ）
 - `tests/integration/awop-05-07-repository-runner-binding.test.ts`
 - `tsconfig.repository-remaining.json`のS0 Test登録部分だけ
-- `implementation-tasks/summaries/AWOP-05-07-C0-S0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-07-C0-S0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 - `implementation-tasks/05-local-runner/tickets/AWOP-05-07-C0-repository-binding-identity.md`（Coordinator作成済みの分割／開始記録。Workerは変更しない）
 - `implementation-tasks/05-local-runner/tickets/AWOP-05-07-C0-S1-local-repository-identity.md`（Coordinator作成済みの後続分割記録。Workerは変更しない）
 - `implementation-tasks/05-local-runner/tickets/AWOP-05-07.md`（Coordinator作成済みの開始記録。Workerは変更しない）

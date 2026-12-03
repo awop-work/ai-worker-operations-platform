@@ -40,7 +40,7 @@ Result受信を保存済みCommandのServer-owned contextへ再接続し、受�
 - `src/control-server/request/supervisor/requester-runner-supervisor-contract.ts`
 - `tests/unit/awop-03-02-requester-runner-supervisor-contract.test.ts`
 - `tests/integration/awop-03-02-requester-runner-supervisor-contract.test.ts`
-- `implementation-tasks/summaries/AWOP-03-02-R2/`（CoordinatorがReportからmaterializeするSummary）
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-02-R2/`（CoordinatorがReportからmaterializeするSummary）
 
 Result payloadのidentityを認可入力へ昇格させず、既存のServer-owned authorization Port／Snapshotを再利用する。Runner process、Protocol、Prisma Schema／Migration、Request永続化、UI、#3／#4のPath、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。追加Pathが必要ならWorkerは実装を広げず、理由をReportで返す。
 

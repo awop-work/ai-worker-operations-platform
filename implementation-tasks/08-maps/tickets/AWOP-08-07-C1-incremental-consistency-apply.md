@@ -13,7 +13,7 @@
 - `src/control-server/analysis/incremental-consistency.ts`（新規。C0の増分解析結果、検証Snapshot、Verified Impact、Remote Integration Evidenceの一致判定と、既存Task Impact workflowへBaseline遷移を委譲する境界だけ）
 - `tests/unit/awop-08-07-c1-incremental-consistency.test.ts`（三者不一致、Node未確定、Remote Commit不一致、成功時の適用判定を検証する最小Unit Testだけ）
 - `tests/integration/awop-08-07-c1-baseline-apply.test.ts`（既存の専用`awop_test`基盤で一致時のBaseline遷移、失敗時の旧Baseline保持を確認する最小Integration Testだけ）
-- `implementation-tasks/summaries/AWOP-08-07-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-07-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 AWOP-08-07-C0のSource／Test、既存`task-impact-workflow.ts`／`task-impact-workflow-repository.ts`、Map Change Approvalの永続化、Map Schema／Migration、Map Node identity、Finalizer／Remote統合確認、IP-04のIntegration Evidence保存・Git内容照合、API／UI、既存Test、`package.json`、共有tsconfig、Ticket status、README、EXECUTION_ORDER、mainは変更しない。C1は不一致／Node未確定時に永続Approvalを作らず、既存Approval契約へ渡す候補を返すだけとする。既存のTask Impact workflow／Repository Portを再利用し、上記Scope外の接続やSchema設計判断が必要な場合は実装を広げずCoordinatorへ返す。
 

@@ -33,7 +33,7 @@ Package scripts、Source、公開export、prepare、依存、lockfile、Testの�
 ## 検証
 
 - [x] 現行tsconfigの同一性、strict／noEmitOnError、Test収集対象を照合する。
-- [x] [最終Sourceのlifecycle検証](../../summaries/AWOP-10-35-C2/20261023T041422Z-coordinator-final-lifecycle.md)と実差分を突合し、Packageと公開入口を確認。最終62入力が一致したため、成功済み190 Test・比較probeは再実行していない。
+- [x] [最終Sourceのlifecycle検証](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C2/20261023T041422Z-coordinator-final-lifecycle.md)と実差分を突合し、Packageと公開入口を確認。最終62入力が一致したため、成功済み190 Test・比較probeは再実行していない。
 
 ## 元要求・今回の作業・証拠の対応
 
@@ -41,7 +41,7 @@ Package scripts、Source、公開export、prepare、依存、lockfile、Testの�
 | --- | --- | --- |
 | 型検査・Build・Test・packの重複を整理 | CIの独立Typecheckを削除し、最後のpackにだけ--ignore-scriptsを追加。変更するのはWorkflow1ファイルのこの2点 | 現Workflow全文、package.jsonのbuild／typecheck／test／prepare、npm11.9.0のlifecycle比較 |
 | 公開Contract検証を維持 | npm testによるstrict Buildと全Testをpackの前に保持。公開prepareとexportsは変更しない | C4最終候補で190/190成功。74生成ファイル・76配布メンバー・integrityの一致。12 exportsのJS／宣言の配布確認 |
-| 同じ入力で効果を確認 | 成功済み検証の入力を照合し、重複Compilerの除去を確認 | [最終62入力の照合とpack比較](../../summaries/AWOP-10-35-C2/20261023T041422Z-coordinator-final-lifecycle.md)。wall3.38→0.42秒、追加Compiler1→0回。旧59入力の計測は旧記録として保持。Hosted短縮率は未計測 |
+| 同じ入力で効果を確認 | 成功済み検証の入力を照合し、重複Compilerの除去を確認 | [最終62入力の照合とpack比較](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C2/20261023T041422Z-coordinator-final-lifecycle.md)。wall3.38→0.42秒、追加Compiler1→0回。旧59入力の計測は旧記録として保持。Hosted短縮率は未計測 |
 
 今回担当者が実行するのはWorkflow編集、上記最終62入力Hashの再計算、公開入口・配布証拠の突合、git diff --checkである。最終190 Testは受入済みC4 Workerの実行をCoordinatorが直接確認した結果、最終pack比較はCoordinatorが実行した結果を使い、担当者自身の実行として報告しない。入力が一致しなければ再利用を止め、相違を調査する。過去のCI用Worktreeは編集せず保持し、登録Repositoryの既存作業Branchでこの2点だけを編集する。
 
@@ -49,10 +49,10 @@ Package scripts、Source、公開export、prepare、依存、lockfile、Testの�
 
 読み取り専用調査 `ci-review-runner-protocol-20261022` の現試行ReportをCoordinatorが受入済み。追加Testは実装の写しになるため作らず、既存Contract／entrypoint TestとPackage検証を使う。2026-10-23にnpm11.9.0のlifecycleを局所確認したため、同じCI工程の追加整理へ進む。過去の受入は以下に保持する。
 
-2026-10-22: [実行Summary](../../summaries/AWOP-10-35-C2/20261022T134938Z-slot-2-attempt-01.md)と実差分を照合し、Jevの条件別評価後に受入。189/189 Test、Package 66 files／12 exportsのJSと宣言、diff確認に成功。除去した独立型検査は局所1.402秒、clean testは9.658秒、Package確認は0.548秒。Hosted CIの短縮率は未計測。Commit／Pushなし。
+2026-10-22: [実行Summary](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C2/20261022T134938Z-slot-2-attempt-01.md)と実差分を照合し、Jevの条件別評価後に受入。189/189 Test、Package 66 files／12 exportsのJSと宣言、diff確認に成功。除去した独立型検査は局所1.402秒、clean testは9.658秒、Package確認は0.548秒。Hosted CIの短縮率は未計測。Commit／Pushなし。
 
 ## 現在の基点
 
 C4を受入済み。今回のCI変更はそのSource・190 Test・74生成物／76配布メンバーを基点とする。旧59入力の証拠だけで新Sourceの成功を主張しない。今回WorkerはCI2点編集と入力・実行済み結果の突合を担当する。独立CIレビューはWorkerの完了報告後にCoordinatorが行い、3条件を確認してから正式受入する。
 
-2026-10-23: 最終Workflowの独立レビューで修正要求なし。Jevの3条件評価はいずれもSATISFIEDかつ閾値以上で、Coordinatorが実差分・実行記録を確認して正式受入した。[最終受入](../../summaries/AWOP-10-35-C2/20261023T043400Z-coordinator-acceptance.md)を参照。Commit／Pushなし。
+2026-10-23: 最終Workflowの独立レビューで修正要求なし。Jevの3条件評価はいずれもSATISFIEDかつ閾値以上で、Coordinatorが実差分・実行記録を確認して正式受入した。[最終受入](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C2/20261023T043400Z-coordinator-acceptance.md)を参照。Commit／Pushなし。

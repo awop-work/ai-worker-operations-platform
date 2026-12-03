@@ -16,7 +16,7 @@ Analyzer resultをBaseline Mapへ直接適用せず、Node、Edge、Evidence、�
 
 - `src/control-server/analysis/change-set-draft.ts`
 - `tests/unit/awop-08-03-change-set-draft.test.ts`
-- `implementation-tasks/summaries/AWOP-08-03-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-03-C0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 Generic Analyzer本体、Map Schema／Migration、Baseline Mapへの適用、Server側のScope／Version検証、Artifact Secret検査、Ticket statusは変更しない。C0は既存Analyzer resultとMapの既存型を利用してDraft変換の契約だけを所有する。
 

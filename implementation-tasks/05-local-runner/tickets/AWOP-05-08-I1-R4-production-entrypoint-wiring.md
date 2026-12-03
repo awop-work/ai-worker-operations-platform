@@ -18,7 +18,7 @@ LaunchAgent等が起動するProduction Runnerの実entrypointから、authentic
 - `src/local-runner/main.ts`
 - `tests/unit/awop-05-08-runner-entrypoint.test.ts`
 - `tests/integration/awop-05-08-runner-entrypoint.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-I1-R4/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-I1-R4/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 R1〜R3の既存Source／Test、Transport／Session本体、Operation Journal、Lease／Checkpoint、Credential Store／Keychain、Schema／Migration、Package、配布物、署名／notarization、Ticket statusは変更しない。既存のProduction entrypointが追加Adapterの構成に必要なPathを超える場合は、推測でScopeを広げずCoordinatorへ返す。
 

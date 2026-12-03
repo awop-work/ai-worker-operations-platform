@@ -14,7 +14,7 @@
 - `src/control-server/task-assignment/queue/queue-contract.ts`（FIFO waiting projection fieldsの最小変更だけ）
 - `tests/unit/awop-07-05-c0-fifo-waiting-rules.test.ts`
 - `tests/integration/awop-07-05-c0-fifo-waiting-rules.test.ts`
-- `implementation-tasks/summaries/AWOP-07-05-C0/`（Host回収が生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-05-C0/`（Host回収が生成するSummaryだけ）
 
 `queue-repository.ts`、`queue-admission.ts`、`queue-scheduler.ts`（PR #17領域）、Conflict Engine／Decision persistence、Task state、Schema／Migration、API／UI、package／tsconfig、他Ticket・README・EXECUTION_ORDER・status・mainは変更しない。追加Scopeが必要なら実装を広げずCoordinatorへ返す。
 
@@ -42,6 +42,6 @@
 ## Coordinator受入Evidence
 
 - 対象差分：`awop-control-plane/src/control-server/task-assignment/queue/queue-contract.ts`、`awop-control-plane/src/control-server/task-assignment/queue/queue-ordering.ts`、対応するUnit／Integration Test。
-- Worker Report／Summary：`implementation-tasks/runtime/reports/AWOP-07-05-C0/attempt-01.json`、`implementation-tasks/summaries/AWOP-07-05-C0/20260913T024817Z-worker-2-attempt-01.md`
+- Worker Report／Summary：`implementation-tasks/runtime/reports/AWOP-07-05-C0/attempt-01.json`、`implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-05-C0/20260913T024817Z-worker-2-attempt-01.md`
 - 検証：Ticket Unit 5/5、Integration 2/2、既存AWOP-06-05 queue regression 10/10、Scoped ESLint、`git diff --check` が成功。Queue timestamp／sequence／task IDの順序根拠、全predecessor frontier、仕様競合のFIFO誤解除防止を差分・テストで確認した。
 - 補足：`tsc -p tsconfig.control-plane-tests.json --noEmit`は既存Prisma生成型の不整合（変更外）で失敗。変更ファイル由来の型エラーはなく、Runtime RepositoryのPR CIで全体型検査を再確認する。

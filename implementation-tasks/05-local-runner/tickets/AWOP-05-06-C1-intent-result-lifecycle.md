@@ -13,7 +13,7 @@
 - `src/local-runner/operation-journal.ts`
 - `tests/unit/awop-05-06-intent-result-lifecycle.test.ts`
 - `tests/integration/awop-05-06-intent-result-persistence.test.ts`
-- `implementation-tasks/summaries/AWOP-05-06-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-06-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/main.ts`、Transport／Session、Credential Store／Keychain、Server側Command Outbox、Git実状態Reconcile、crash障害注入、既存C0 Test、既存Summary、Prisma Schema／Migration、`package.json`、既存tsconfig、新しいTicket固有tsconfig、Ticket statusは変更しない。既存のOperation Journal identity／persistence境界を再利用し、追加Scopeが必要な場合は実装を広げずCoordinatorへ返す。
 

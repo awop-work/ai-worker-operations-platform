@@ -40,9 +40,9 @@ PR #90統合後の最新`main`をPR #91のGroup Branchへ通常のmergeで取り
 - `tests/integration/prisma-table-definitions.test.ts`
 - `implementation-tasks/06-task-assignment/tickets/AWOP-06-04-R3-pr90-invalid-project-context-provenance.md`（最新mainの追加を保持）
 - `implementation-tasks/06-task-assignment/tickets/AWOP-06-04-R4-pr90-main-migration-integration.md`（最新mainの追加を保持）
-- `implementation-tasks/summaries/AWOP-06-04-R3/`（最新mainの追加Summaryを保持）
-- `implementation-tasks/summaries/AWOP-06-04-R4/`（最新mainの追加Summaryを保持）
-- `implementation-tasks/summaries/AWOP-06-03-R7/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-R3/`（最新mainの追加Summaryを保持）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-R4/`（最新mainの追加Summaryを保持）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R7/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 `src/`のR5／R6製品変更、Schema／Migration SQL、公開API、UI、package設定、tsconfig、既存Summary、親AWOP-06-03のR5／R6受入記録、`main`は変更しない。競合解消のために必要な行の統合だけを行い、既存Contractや履歴を削除・書換えしない。
 

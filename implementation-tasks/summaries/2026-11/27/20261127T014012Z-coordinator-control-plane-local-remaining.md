@@ -18,7 +18,7 @@
 | 4 | C8 の添付保持と Backup／Restore の接続を進める | 参照と時刻を証明できる添付だけに定期処理が作用する。検証済みの Backup から隔離 DB と添付ボリュームを復元し、旧世代の失効を続けて確認する。参照経路の調査は依存復旧と並行できる。 |
 | 5 | 最終差分のローカル回帰と Linux amd64 配布候補を検証する | fmt、Clippy、対象 Rust／DB 試験を実行し、同じソースから作った配布候補のマニフェスト、SQL、バイト列と隔離環境での起動・停止を照合する。 |
 
-C6 の入力検査は前回、入力処理を取り出した3試験で通過している。最新の C6 差分を含む全体ビルド、HTTP／DB の再試験、配布候補の再生成は順序1以降に残る。[C6 の修正と検証範囲](../../AWOP-09-19-C11-D2/20261127T012912Z-coordinator-rust-automatic-finalizer-input.md)
+C6 の入力検査は前回、入力処理を取り出した3試験で通過している。最新の C6 差分を含む全体ビルド、HTTP／DB の再試験、配布候補の再生成は順序1以降に残る。[C6 の修正と検証範囲](../../tickets/09-interface-and-artifacts/AWOP-09-19-C11-D2/20261127T012912Z-coordinator-rust-automatic-finalizer-input.md)
 
 ## 部分対応の13操作
 
@@ -45,7 +45,7 @@ C6 の入力検査は前回、入力処理を取り出した3試験で通過し�
 ## C8 の実装と通し検証
 
 1. **通常添付の自動保持・削除。** Task、Human Gate、Decision、Release Evidence など、参照が有効になる入口と解消する入口を特定する。現行 `ReferenceState` を生成できる根拠を揃え、必要な解除履歴を記録する。Task 終端と最後の参照解除の遅い方が確定した添付を、既存の保持処理に接続する。旧データは証跡で起点を裏付けられるものを候補とし、解除時刻が不明なものは保持する。合成時刻で60日・90日の境界、参照復活、翌日再試行、世代違い、部分失敗後の再開、Metadata／Audit の保持を試験する。[要件 §16.3](../../../../requirements/09-interface-and-artifacts.md#163-artifactの内容) [参照時刻の調査](../26/20261126T164207Z-cp-local-retention-contract-remaining-slot-3-attempt-01.md)
-2. **Backup 取得から DB・添付の復元まで。** `CapturePort` には検証済みのテスト用取得元があり、保存世代の照合・読み戻しと、`finish_verified_restore` による旧世代の失効は個別に確認済み。残る実装は、DB と添付本体の取得元、検証済みの復元候補を DB／添付ボリュームへ適用する処理との接続。合成 PostgreSQL と専用ボリュームで同じ整合点から取得し、既存の専用鍵契約、マニフェスト、削除記録、ハッシュを使って別の隔離環境へ復元する。欠落・改変・異なる整合点では切替を拒否し、成功時は削除記録を反映して旧 Cookie／Credential／Session／Execution／Lease を失効させる。12時間と成功5世代の選択は既存の純粋処理を使い、取得失敗時に直近の成功世代が残ることを通し試験で確認する。[取得の検証](../../AWOP-10-03-R1/20261126T013600Z-coordinator-rust-capture-consistency.md) [保存世代の読戻し](../../AWOP-10-03-R2/20261126T031700Z-coordinator-rust-backup-readback.md)
+2. **Backup 取得から DB・添付の復元まで。** `CapturePort` には検証済みのテスト用取得元があり、保存世代の照合・読み戻しと、`finish_verified_restore` による旧世代の失効は個別に確認済み。残る実装は、DB と添付本体の取得元、検証済みの復元候補を DB／添付ボリュームへ適用する処理との接続。合成 PostgreSQL と専用ボリュームで同じ整合点から取得し、既存の専用鍵契約、マニフェスト、削除記録、ハッシュを使って別の隔離環境へ復元する。欠落・改変・異なる整合点では切替を拒否し、成功時は削除記録を反映して旧 Cookie／Credential／Session／Execution／Lease を失効させる。12時間と成功5世代の選択は既存の純粋処理を使い、取得失敗時に直近の成功世代が残ることを通し試験で確認する。[取得の検証](../../tickets/10-deployment-and-quality/AWOP-10-03-R1/20261126T013600Z-coordinator-rust-capture-consistency.md) [保存世代の読戻し](../../tickets/10-deployment-and-quality/AWOP-10-03-R2/20261126T031700Z-coordinator-rust-backup-readback.md)
 
 ## 最終差分で確認する項目
 

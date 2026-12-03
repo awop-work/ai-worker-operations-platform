@@ -22,7 +22,7 @@ Group ID、Integration target、Group BranchはR9〜R12と同じ`AWOP-08-04-PR78
 
 - `src/control-server/analysis/baseline-map-draft.ts`
 - `tests/unit/awop-08-04-initial-baseline-contract.test.ts`（新規）
-- `implementation-tasks/summaries/AWOP-08-04-R13/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-04-R13/`（新規Summaryのみ）
 
 `src/control-server/analysis/generic-analyzer.ts`、増分用`MapChangeSetDraft`契約、R14／R15の永続化・Schema・Migration、既存Ticket状態、`EXECUTION_ORDER.md`は変更しない。
 

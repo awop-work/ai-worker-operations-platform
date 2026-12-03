@@ -12,7 +12,7 @@
 
 - `src/control-server/task-assignment/eligibility-reasons-contract.ts`（新規。C0の判定入力／結果を利用した不足条件・次の操作者・解除条件の契約と副作用なし理由判定だけを定義する）
 - `tests/unit/awop-06-01-eligibility-reasons-contract.test.ts`（新規。理由契約とstale／不足条件の表駆動Unit Test）
-- `implementation-tasks/summaries/AWOP-06-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-01-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のC0 Source／Test、Project／Role／Permission、Conflict、Map、Runner、Repository、Claim／Lease／Reservation／Execution、Queue、API、UI、Schema／Migration、`package.json`、既存tsconfig、他Ticket、Ticket statusは変更しない。Project／Task／Runnerの実Repository接続やDB Migrationは実装せず、既存契約とC0の純粋Predicateを入力として利用する。
 

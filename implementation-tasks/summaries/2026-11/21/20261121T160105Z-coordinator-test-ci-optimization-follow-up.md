@@ -18,7 +18,7 @@
 | Control Plane #160 通常 | テストのエラー解釈を現行契約に合わせ、Finalizerのテスト用IDを専用スキーマ内の連番へ変更。対象実DBは成功。初回はGitプロセス終了確認1件で停止し、同じコミット `5175838` の単独確認と第2試行の通常チェック・Critical DBが成功。 [第2試行](https://github.com/awop-work/awop-control-plane/actions/runs/44919936498/attempts/2) |
 | Control Plane Request Intake | 計画g045の1件を統合した `4d2753a` で、ローカルの専用DBコマンド `pr-integration-database` が9スイート184件成功、失敗・skip 0。変更前は185件。Intake本体は150件から149件。対象のテストビルド、ESLint、差分確認とGitHubの通常チェック・Critical DBが成功。 [#168](https://github.com/awop-work/awop-control-plane/pull/168) |
 | Runner | 実CPU制限の計測を共有し、Swiftのモジュールキャッシュをジョブ内で共有した。各テストは別の実行ファイルと作業先を使用。#65と#66はCPU境界のテストファイルを先に単独実行し、Unitの既存115ファイルを維持した。 |
-| AWOP-07-10 | 親子受領の回帰を別作業で修正し、実DB39件と修正前の否定ケース失敗を確認して受け入れた。専用手動CIはこの修正を含む検証ブランチで実行した。 [ローカル検証](../../AWOP-07-10/20261121T062513Z-coordinator-waiting-fence-validation.md) |
+| AWOP-07-10 | 親子受領の回帰を別作業で修正し、実DB39件と修正前の否定ケース失敗を確認して受け入れた。専用手動CIはこの修正を含む検証ブランチで実行した。 [ローカル検証](../../tickets/07-conflict-and-gates/AWOP-07-10/20261121T062513Z-coordinator-waiting-fence-validation.md) |
 
 ## 主な変更Path
 

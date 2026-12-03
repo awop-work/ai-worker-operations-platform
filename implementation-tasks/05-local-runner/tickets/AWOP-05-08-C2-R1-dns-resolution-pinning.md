@@ -19,7 +19,7 @@ DNS hostnameの文字列とoriginがallowlistに一致することだけを根�
 - `src/local-runner/egress-policy.ts`
 - `tests/unit/awop-05-08-egress-policy.test.ts`
 - `tests/integration/awop-05-08-egress-policy.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-C2-R1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-C2-R1/`（新規Summaryのみ）
 
 `src/local-runner/main.ts`、`src/local-runner/task-execution.ts`、C0／C1／C3 Source、Credential Store／Keychain、新しいFirewall／Network Extension／privileged helper、外部Service接続、Ticket statusは変更しない。任意のRepository commandの直接socketをOSで遮断するProduction boundaryはAWOP-05-08-I1と適切なRelease Evidenceで扱う。
 

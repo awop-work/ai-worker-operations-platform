@@ -26,7 +26,7 @@ Control Plane の既存 Prisma Schema と固定 Protocol の上で、公開契�
 
 ## Findings
 
-- [端末 Repository 設定の担当報告](../../AWOP-05-10-R30/20261125T150501Z-slot-1-attempt-01.md) は読み取り範囲の不足とツールチェーン権限のため実装なしで終了した。Coordinator が既存の権限設定と Runner の利用箇所を確認し、読み取りを補って3経路を隔離 DB で検証した。
+- [端末 Repository 設定の担当報告](../../tickets/05-local-runner/AWOP-05-10-R30/20261125T150501Z-slot-1-attempt-01.md) は読み取り範囲の不足とツールチェーン権限のため実装なしで終了した。Coordinator が既存の権限設定と Runner の利用箇所を確認し、読み取りを補って3経路を隔離 DB で検証した。
 - 監査の可視性は AWOP-09-10-C1 と要件03 §6.3 に基づく。公開条件を Requester 本人または同じ Project の承認記録に結び付けた。
 
 ## Follow-up

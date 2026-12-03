@@ -46,4 +46,4 @@ Mainの起動順序・Lifetime・再接続、Finalizerの既知潜在バグ修�
 
 [既存調査](../../summaries/2026-10/22/20261022T152834Z-lifecycle-refactor-design-20261022-slot-1-attempt-01.md)は静的観察であり、元計画との対応が未確認だったためpartialと報告されている。今回元計画3-Cと要件を直接照合し、VM境界だけを具体的な成果として割り当てる。調査中のFinalizer wiring／復旧の潜在バグは、この純粋な抽出で変更しない。3-C全体や親の最終統合をこの子の完了へ読み替えない。
 
-2026-10-23: 対象30 Test・型検査・Testコンパイル・diff check、元コードの厳密比較と独立レビューを確認し、Jevの4条件評価後に正式受入。[受入記録](../../summaries/AWOP-10-35-C5/20261023T044400Z-coordinator-acceptance.md)を参照。実Guest・正式配布と3-C全体の整理は親へ残す。
+2026-10-23: 対象30 Test・型検査・Testコンパイル・diff check、元コードの厳密比較と独立レビューを確認し、Jevの4条件評価後に正式受入。[受入記録](../../summaries/tickets/10-deployment-and-quality/AWOP-10-35-C5/20261023T044400Z-coordinator-acceptance.md)を参照。実Guest・正式配布と3-C全体の整理は親へ残す。

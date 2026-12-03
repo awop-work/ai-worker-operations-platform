@@ -54,7 +54,7 @@ D0のClarifying Schemaと状態Gateを正本とし、Draft側へ別の未解決�
 - `tests/unit/awop-03-03-D1-contract-draft-lifecycle.test.ts`
 - `tests/integration/awop-03-03-D1-contract-draft-lifecycle.test.ts`
 - `tests/unit/awop-03-02-requester-runner-supervisor-contract.test.ts`：DRAFTの`requestVersion`必須化に伴う既存fixture更新だけ
-- `implementation-tasks/summaries/AWOP-03-03-D1/`：Worker Summaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-03-D1/`：Worker Summaryだけ
 
 既存のD0 Clarifying実装・Migration、承認済みContract Version／Approval、API／画面／Runner／Human Gateは変更対象外とする。D1で既存D0境界を変更した場合は、D0の既存局所Testを再確認する。
 

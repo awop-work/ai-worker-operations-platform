@@ -18,7 +18,7 @@
 - `scripts/agents/macos-d3-host-bundle.ts`
 - `scripts/agents/macos-d3-host-broker.ts`
 - `tests/unit/agent-macos-d3-host-runner/`
-- `implementation-tasks/summaries/AWOP-10-18-C3-R3/`
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R3/`
 
 ## 対象
 
@@ -66,7 +66,7 @@
 
 ## Coordinator受入確認
 
-- Report `implementation-tasks/runtime/worker-host/worker-2/AWOP-10-18-C3-R3/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/AWOP-10-18-C3-R3/20260904T062634Z-worker-2.md`を確認し、`_collect AWOP-10-18-C3-R3`を実行した。
+- Report `implementation-tasks/runtime/worker-host/worker-2/AWOP-10-18-C3-R3/attempt-01/coordination-report.json` とSummary `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R3/20260904T062634Z-worker-2.md`を確認し、`_collect AWOP-10-18-C3-R3`を実行した。
 - Reportの変更Pathは本TicketのSource 3件とSummaryだけであり、`worker-host.ts`、Test、requirements、Schema、Migration、Package、runtimeへの変更はない。並行中のR2変更は別Pathとして保持されている。
 - `macos-d3-host-runner.ts`を公開Facade（400行）、`macos-d3-host-bundle.ts`をBundle検証（548行）、`macos-d3-host-broker.ts`をBroker／temporary cleanup（325行）へ分離した。Bundle Moduleは一つの検証Contractを所有し、行数だけを理由に追加分割していない。
 - 公開Export、`worker-host.ts` Caller、D3 scenario／fixture、environment／path allowlist、signature／identity／entitlement／version、timeout／bounded output、cleanup failureのfail-closed、secret非転送を確認した。

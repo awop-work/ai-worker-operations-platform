@@ -39,7 +39,7 @@ R3で追加した同一operation replayの再照合が、通常の新規受領�
 - `tests/unit/awop-06-03-claim-reservation-faults.test.ts`
 - `tests/integration/awop-06-03-same-task-concurrency.test.ts`
 - `tests/integration/awop-06-03-overlap-fault-concurrency.test.ts`（Permission／Map freshness回帰に必要な最小変更だけ）
-- `implementation-tasks/summaries/AWOP-06-03-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-03-R5/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 Schema／Migration、Task Group受領境界、公開APIの結果shape、UI、package設定、tsconfig、既存Summary、親Ticket、Area README、`EXECUTION_ORDER.md`、`main`は変更しない。root clientからEligibility projectionを注入せず、callback引数のTransactionだけを使う。新しいReplay台帳、内部metadata、operation identity形式は追加しない。追加Pathが必要な場合は実装を広げず、必要最小Pathと理由を`partial` ReportでCoordinatorへ返す。
 

@@ -15,7 +15,7 @@
 - `src/control-server/persistence/map-change-set-draft.ts`（新規）：既存Map Change Set SchemaとMap制約を再利用するDraft保存Port／Repositoryが必要な場合だけ追加する
 - `tests/unit/awop-08-03-analyzer-privacy-server-validation.test.ts`
 - `tests/integration/awop-08-03-analyzer-draft-ingress.test.ts`
-- `implementation-tasks/summaries/AWOP-08-03-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/08-maps/AWOP-08-03-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`src/control-server/analysis/change-set-draft.ts`、`src/control-server/analysis/generic-analyzer.ts`、`src/local-runner/transport-session.ts`、Map Schema／Migration、既存のProject／Repository／Runner認可実装は読み取り専用とする。`package.json`、新しいTicket固有`tsconfig`、既存TicketのSummary、Ticket状態は変更しない。
 

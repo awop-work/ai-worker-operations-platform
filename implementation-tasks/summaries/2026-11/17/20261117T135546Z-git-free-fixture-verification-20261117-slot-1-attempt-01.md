@@ -27,7 +27,7 @@
 - 報告（未検証）: 観測: tests/integration/awop-08-09-c1-map-domain/fixture.ts は baseline と変更後の二つの commit を作り、後者を refs/remotes/origin/main に設定した上で main を baseline に hard reset する。ネットワークへの push は行わない。tests/integration/awop-08-09-c1-map-domain-e2e.test.ts は初期解析、二つの変更ファイルを含む増分解析、競合・承認・stale 判定、永続 Baseline 適用までを検証し、DB fixture を使用する。
 - 報告（未検証）: 提案: tests/unit/automatic-initial-analysis.test.ts は模擬依存を使い、Runner の可用性・認可・重複 dispatch などの初期解析開始判断を検証する。tests/unit/awop-08-03-change-set-draft.test.ts と tests/unit/awop-08-04-initial-baseline-server-contract.test.ts は合成された解析結果から Draft の変換や INITIAL baseline の契約を検証する。Git による実解析、Project 作成から DB 永続化までの接続、固定 Demo の 19 proposal は検証しない。
 - 報告（未検証）: 提案: tests/unit/awop-08-07-c1-incremental-consistency.test.ts は合成された解析結果と in-memory repository を使い、一致時の BASELINE 遷移、snapshot・remote 不一致、未確定 Node、部分解析失敗の判断を検証する。実 Git 差分、実 DB transaction、Map Node／Edge の永続化、E2E 全体は検証しない。いずれも元テストの成功や CI gate の通過とは扱えない。
-- 報告（未検証）: 既存報告: spec の implementation-tasks/summaries/AWOP-10-35/20261116T175904Z-coordinator-map-final-check.md は、Git 解析結果を合成した隔離 Snapshot で Map 適用の実 DB 経路を確認したと記録している。これは過去の報告であり、今回の DB オフ検証でも Git 解析 E2E の成功でもない。記載された検証コードは承認された読み取り範囲から確認できていない。
+- 報告（未検証）: 既存報告: spec の implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261116T175904Z-coordinator-map-final-check.md は、Git 解析結果を合成した隔離 Snapshot で Map 適用の実 DB 経路を確認したと記録している。これは過去の報告であり、今回の DB オフ検証でも Git 解析 E2E の成功でもない。記載された検証コードは承認された読み取り範囲から確認できていない。
 - 報告（未検証）: 等価検証の不足条件: Critical Demo には固定 HEAD の source と専用 DB、Map E2E には baseline／remote の実 Git オブジェクトと参照状態、および専用 DB が必要。既存 Map fixture は commit と reset を実行するため、今回の制約下ではそのまま使えない。製品欠陥を示す証拠は得ていない。
 
 ## Follow-up

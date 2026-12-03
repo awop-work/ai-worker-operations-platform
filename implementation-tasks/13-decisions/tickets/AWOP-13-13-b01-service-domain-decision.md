@@ -33,7 +33,7 @@ B-01で承認されたService名とDomain表記を決定管理簿、要件、影
 - `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-04-action-screens.md`
 - `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-07-invite-mail-adapter.md`
 - `implementation-tasks/10-deployment-and-quality/tickets/AWOP-10-01-staging-tls.md`
-- `implementation-tasks/summaries/AWOP-13-13/`
+- `implementation-tasks/summaries/tickets/13-decisions/AWOP-13-13/`
 
 Workerは本Ticketの状態、`implementation-tasks/README.md`、`implementation-tasks/EXECUTION_ORDER.md`、Decision Checker、Product Source、Test、Runbook、他のB項目を変更しない。`open-decisions.md`のB-07は、B-01で確定したDomain名との不整合だけを直し、状態は`OPEN`のまま維持する。
 

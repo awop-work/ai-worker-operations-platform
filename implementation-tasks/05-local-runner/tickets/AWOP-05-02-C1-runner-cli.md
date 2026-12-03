@@ -17,7 +17,7 @@
 - `src/local-runner/main.ts`
 - `src/local-runner/cli.ts`
 - `tests/unit/awop-05-02-cli.test.ts`
-- `implementation-tasks/summaries/AWOP-05-02`
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-02`
 
 C0のPairing Store／Exchange、C2のServer登録Adapter、Keychain、LaunchAgent、共有Package設定は変更しない。
 

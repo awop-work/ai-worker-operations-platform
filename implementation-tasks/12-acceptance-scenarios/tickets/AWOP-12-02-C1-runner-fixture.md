@@ -18,7 +18,7 @@
 - `tests/fixtures/awop-12-02-runner/`
 - `tests/unit/awop-12-02-runner-fixture.test.ts`
 - `tests/integration/awop-12-02-runner-fixture.test.ts`
-- `implementation-tasks/summaries/AWOP-12-02-C1/`（Host回収が生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/12-acceptance-scenarios/AWOP-12-02-C1/`（Host回収が生成するSummaryだけ）
 
 ローカルbare Git／Demo RepositoryとFixture専用のFake／実macOS Runner adapter選択だけを扱う。実GitHub／外部Repository／外部Service／Credential／Secret、本番Runner挙動、他Ticket・README・EXECUTION_ORDER・status・mainは変更しない。実macOS Runnerを使う経路は明示 opt-in とし、既定はFake Runnerとする。
 
@@ -38,6 +38,6 @@
 ## Coordinator受入Evidence
 
 - 対象差分：`awop-runner/tests/fixtures/awop-12-02-runner/index.ts`、`awop-runner/tests/unit/awop-12-02-runner-fixture.test.ts`、`awop-runner/tests/integration/awop-12-02-runner-fixture.test.ts`
-- Worker Report／Summary：`implementation-tasks/runtime/reports/AWOP-12-02-C1/attempt-01.json`、`implementation-tasks/summaries/AWOP-12-02-C1/20260913T032132Z-worker-2-attempt-01.md`
+- Worker Report／Summary：`implementation-tasks/runtime/reports/AWOP-12-02-C1/attempt-01.json`、`implementation-tasks/summaries/tickets/12-acceptance-scenarios/AWOP-12-02-C1/20260913T032132Z-worker-2-attempt-01.md`
 - 検証：対象Strict TypeScript compile、Unit／Integration 7件、`git diff --check` が成功。Fake既定、明示macOS選択、ローカルbare remote／Worktreeの再生成、Cleanup後の残存なしと秘密情報非保存を差分・テストで確認した。
 - 補足：Runner全体の`npm run typecheck`は既存の`@awop/protocol`依存取得不能により環境制約。Runtime RepositoryのPR CIで再確認する。

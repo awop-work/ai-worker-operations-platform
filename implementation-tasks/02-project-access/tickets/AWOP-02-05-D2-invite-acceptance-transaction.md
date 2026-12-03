@@ -16,7 +16,7 @@ OAuth済みApplication SessionのUser、確認Code検証結果、Invite、Member
 
 - `src/control-server/invite/invite-acceptance.ts`
 - `tests/unit/invite-acceptance.test.ts`
-- `implementation-tasks/summaries/AWOP-02-05-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/02-project-access/AWOP-02-05-D2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 AWOP-02-03のMembership Repository、OAuth／Session、確認Codeの所有ファイルは変更しない。Transaction-bound Membership操作PortはAWOP-02-03またはCoordinatorが別途受入し、D2はそのPortを利用する。
 

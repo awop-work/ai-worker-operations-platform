@@ -56,20 +56,20 @@ Attempt 02は`partial`。D2 acceptance boundaryと否定Testを追加し、`db:v
 
 Coordinator reviewで、Command ID／Operation IDがない入力をExecution内の最新VALIDATE Outbox rowへ結び付ける経路と、`safeParameters`に基準Commit・内容識別子・Contract Versionがない場合にも一致扱いする経路を確認した。この場合、D1 Resultが発行済みD0 Commandと同じ対象であることを確認できない。完全な発行済みCommandへの照合を必須にし、ID／対象フィールド欠落・不一致を拒否するUnit／Integration否定Testを追加する。専用DBのIntegration Testも未検証のため、Ticketは`IN_PROGRESS`を維持する。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-06-D2/20260915T074514Z-worker-2-attempt-02.md`; Runtime実差分の`src/control-server/workflow/validation-result-acceptance/`とD2 Unit／Integration Test。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-06-D2/20260915T074514Z-worker-2-attempt-02.md`; Runtime実差分の`src/control-server/workflow/validation-result-acceptance/`とD2 Unit／Integration Test。
 
 Attempt 03は`partial`。Command ID／Operation IDを必須化し、Execution内の最新VALIDATE rowへのfallbackを除去。OutboxのRepository、基準Commit、内容識別子、Contract Versionとの完全照合と欠損／不一致の否定Testを追加した。D0／D1／D2 Unit 20件、D2 ESLint、Prisma Schema検証、`git diff --check`は成功。専用`awop_test` DBが利用できずDB-backed IntegrationはSkip、全体TypeScript Test検査は既存のPrisma／task-state／task-plan診断で失敗し、D2診断は報告されていない。Attempt 02のCoordinator source review指摘は差分で修正されたことを確認した。専用DB Integrationの合格まで`IN_PROGRESS`を維持する。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-06-D2/20260915T080225Z-worker-2-attempt-03.md`; Runtime実差分の`src/control-server/workflow/validation-result-acceptance/`とD2 Unit／Integration Test。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-06-D2/20260915T080225Z-worker-2-attempt-03.md`; Runtime実差分の`src/control-server/workflow/validation-result-acceptance/`とD2 Unit／Integration Test。
 
 Attempt 04は`blocked`。専用Containerは起動し、専用loopback `awop_test`も存在するが、Worker Hostへ安全な`TEST_DATABASE_URL` sourceが渡らずCodex起動前に停止した。Coordinatorが直接実行したD2 Integrationは、受理処理に入る前に、TestがSession Worktree内の`node_modules/.bin/prisma`を固定参照し、実行環境に存在しないため失敗した。D2 IntegrationのCLI解決を修正し、CoordinatorがDB Gateを再実行するまで`IN_PROGRESS`を維持する。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-06-D2/20260915T082458Z-worker-2-attempt-04.md`; Coordinator実行のD2専用DB Integration（Test setupで失敗、Acceptance未到達）。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-06-D2/20260915T082458Z-worker-2-attempt-04.md`; Coordinator実行のD2専用DB Integration（Test setupで失敗、Acceptance未到達）。
 
 Attempt 05は`partial`。D2 Integration TestのPrisma CLIをCWD固定Pathから`createRequire`による実行時解決へ変更し、D2 Unit 11件、対象ESLint、Schema validation、差分確認、CLI解決Probeが成功した。非DB Integrationは1件Skip、失敗0。Worker TypeScript／Build検査は既存のtask-plan／task-state／Prisma診断とTest alias rewriteの依存layout問題で失敗し、D2診断は報告されていない。Coordinatorの専用`awop_test` DB Integrationは1件成功、失敗0、Skip0。DB Gateのcommand identity、対象照合、再送時の単一永続化、stale Execution拒否を確認し、Source／TestとACをレビューした。Worker outcomeが`partial`のためコード変更を求めず、DB Gate通過を記録するcompleted確認を依頼し、Attempt 06をworker-2へ`none` profile／`control-plane`でdispatchした。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-06-D2/20260915T085148Z-worker-2-attempt-05.md`; Coordinator実行のD2専用DB Integration（1件成功、失敗・Skipなし）。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-06-D2/20260915T085148Z-worker-2-attempt-05.md`; Coordinator実行のD2専用DB Integration（1件成功、失敗・Skipなし）。
 
 Attempt 06は`completed`。Runtime差分はAttempt 05から変わらず、CoordinatorがWrite Scope、Command ID／Operation IDと発行済みCommand対象の照合、Result projection、Snapshot向け戻り値を確認した。Unit 11/11、対象Lint、Schema validation、専用`awop_test` DB Integration 1件（成功、失敗・Skipなし）、`git diff --check`を確認。DB Testでは対象不一致と識別子欠落の拒否、同一Result再送後の永続件数1件、stale Executionの拒否、Task Contract本文／Raw Log／Secretを含まない永続projectionを確認した。Acceptance条件と必須Validationを満たしたため受け入れる。
 
-Evidence: `implementation-tasks/summaries/AWOP-04-06-D2/20260915T090315Z-worker-2-attempt-06.md`; Runtime実差分の`src/control-server/workflow/validation-result-acceptance/`とD2 Unit／Integration Test。
+Evidence: `implementation-tasks/summaries/tickets/04-workflow/AWOP-04-06-D2/20260915T090315Z-worker-2-attempt-06.md`; Runtime実差分の`src/control-server/workflow/validation-result-acceptance/`とD2 Unit／Integration Test。

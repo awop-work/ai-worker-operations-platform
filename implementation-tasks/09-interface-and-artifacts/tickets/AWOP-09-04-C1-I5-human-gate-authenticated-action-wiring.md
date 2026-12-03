@@ -23,7 +23,7 @@ Control PlaneのSession由来Actor Contextと既存double-submit CSRF CookieをH
 - `src/app/projects/[projectId]/gates/page.tsx`（caller-supplied権限情報を渡さない本番Compositionの確認または最小接続だけ）
 - `tests/human-gates/api.test.ts`
 - `tests/human-gates/logic.test.ts`
-- `implementation-tasks/summaries/AWOP-09-04-C1-I5/`（Coordinator回収時に生成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-04-C1-I5/`（Coordinator回収時に生成するSummaryだけ）
 
 上記以外のStyle／画面構造、Control Plane、Human Gate Domain／認可／状態遷移、Session／CSRF発行方式、Browser共通Client、Package／Lockfile、Protocol、Runner、Ticket statusは変更しない。
 

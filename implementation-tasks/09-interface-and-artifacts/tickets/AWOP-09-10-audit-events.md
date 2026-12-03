@@ -14,7 +14,7 @@
 ## Write Scope
 
 - `implementation-tasks/09-interface-and-artifacts/tickets/AWOP-09-10-R1-dependency-cycle-review.md`
-- `implementation-tasks/summaries/AWOP-09-10-R1/`
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-10-R1/`
 - `.agents/coordination/coordinator.md`のTicket番号依存npm script禁止規則だけ
 - `.agents/skills/awop-ticket-delivery/references/validation-ownership.md`の同規則だけ
 

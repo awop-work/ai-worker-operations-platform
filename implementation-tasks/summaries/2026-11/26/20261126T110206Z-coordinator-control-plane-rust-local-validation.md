@@ -25,7 +25,7 @@ Control Plane の作業ツリーに Rust の実装を反映し、同じソース
 
 ## 変更Path
 
-- Control Plane の `crates/awop-control-plane/src/`、`README.md`。個別の差分と検証は [CLI Session 再開](../../AWOP-09-22-C1/20261126T105436Z-coordinator-rust-cli-session-resume.md)、[Provider 監査](../../AWOP-09-21-C10/20261126T105436Z-coordinator-rust-provider-execution-audit.md)、[通常 Runner 結果](../../AWOP-10-02-C1/20261126T105436Z-coordinator-rust-ordinary-runner-results.md) の記録を参照。
+- Control Plane の `crates/awop-control-plane/src/`、`README.md`。個別の差分と検証は [CLI Session 再開](../../tickets/09-interface-and-artifacts/AWOP-09-22-C1/20261126T105436Z-coordinator-rust-cli-session-resume.md)、[Provider 監査](../../tickets/09-interface-and-artifacts/AWOP-09-21-C10/20261126T105436Z-coordinator-rust-provider-execution-audit.md)、[通常 Runner 結果](../../tickets/10-deployment-and-quality/AWOP-10-02-C1/20261126T105436Z-coordinator-rust-ordinary-runner-results.md) の記録を参照。
 - 配布候補は共通基盤の実行領域に保存した。ファイル名は `awop-control-plane-macos-arm64-preview.tar.gz` と `awop-control-plane-linux-amd64-preview.tar.gz`。
 
 ## 検証
@@ -40,7 +40,7 @@ Control Plane の作業ツリーに Rust の実装を反映し、同じソース
 
 - Control Plane の基準 Commit は `26d945574c212d03804845a25b5774eaf7e9a23f`。配布候補のソース SHA-256 は `a198738e51ba4c33bd82f607a5992126e35ce59a0ecbb50d46ee7b0d5063ca4f`。Protocol の固定リビジョンは `529b0604741e1a0a2aecc2216fad9d601eb772d6` で、ローカルの Git オブジェクトから検証した。
 - `awop-control-plane --routes` では、97操作中84操作が実装済み、13操作が部分対応。部分対応は Dashboard・Task 詳細、担当変更、会話・Task 実行・Finalizer の一部。
-- Artifact 保持の参照照合と本番定期実行の接続は残っている。旧スキーマで全参照の解除時刻を確定できなかった。根拠は [Artifact 保持の調査記録](../../AWOP-09-08-R2/20261126T045324Z-coordinator-rust-retention.md)。
+- Artifact 保持の参照照合と本番定期実行の接続は残っている。旧スキーマで全参照の解除時刻を確定できなかった。根拠は [Artifact 保持の調査記録](../../tickets/09-interface-and-artifacts/AWOP-09-08-R2/20261126T045324Z-coordinator-rust-retention.md)。
 - `spec:deployment/staging/systemd/awop-control-plane.service` は現行の Node 配布物を起動する構成。Control Plane の `.github/CI.md` が定める DB Gate の代替を確認できていない。固定 Protocol リビジョンが外部 CI から取得できることも未確認。
 - Control Plane の Rust 差分はローカル作業ツリーにある。
 

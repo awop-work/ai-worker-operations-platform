@@ -157,6 +157,6 @@ CoordinatorはRunner Worktreeの実差分がC1 Write Scopeの`docs/dev/runner-di
 
 - `docs/dev/runner-distribution-evidence.md`（新規、実macOS試験の手順・Evidence記録・B-08判定材料。秘密値とローカル絶対Pathを含めない）
 - `tests/integration/awop-05-10-c1-macos-evidence-runbook.test.ts`
-- `implementation-tasks/summaries/AWOP-05-10-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-C1/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存のC0実装・`docs/dev/runner-distribution.md`・Package・共有tsconfig・他TicketのTest・Ticket状態・`implementation-tasks/README.md`・`implementation-tasks/EXECUTION_ORDER.md`は変更しない。実macOS実機での操作は、承認済みHostと無害なFixtureだけを使い、秘密情報・Credential値・Raw Log・ローカル絶対Pathを保存しない。追加Pathが必要になった場合は実装を広げず、理由とともにpartial ReportでCoordinatorへ返す。

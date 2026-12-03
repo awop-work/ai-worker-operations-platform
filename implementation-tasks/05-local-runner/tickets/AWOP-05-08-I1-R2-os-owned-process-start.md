@@ -14,7 +14,7 @@
 - `src/local-runner/task-execution.ts`
 - `tests/unit/awop-05-08-runner-boundary-composition.test.ts`
 - `tests/integration/awop-05-08-runner-boundary-composition.test.ts`
-- `implementation-tasks/summaries/AWOP-05-08-I1-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-08-I1-R2/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 新しいmacOS隔離方式、sandbox wrapper、privileged helper、Network Extension、署名／notarization、実Credential、外部接続は実装・実行しない。Transport／Session、Runner Main、既存C0〜C3 Source、Schema／Migration、Package、Ticket statusは変更しない。
 

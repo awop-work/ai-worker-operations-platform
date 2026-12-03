@@ -14,7 +14,7 @@
 - `src/control-server/persistence/cancel-review-repository.ts`（新規。既存`CancelReview`／`ChangeReservation`／`Task`／`TaskStateHistory` Schemaを再利用し、Project Context・Task Version・Reservation Versionを一つのTransactionで確認する最小Repository Port／Prisma Adapterだけ）
 - `tests/unit/awop-07-11-c1-cancel-diff-review.test.ts`（差異なし／差異あり、未確認Git操作、二択、Human Gate非分岐、Worktree／Artifact／Checkpoint参照保持の最小Unit Testだけ）
 - `tests/integration/awop-07-11-c1-cancel-diff-review.test.ts`（専用`awop_test`でReservation解放・`CANCELED`終端、Reservation保持・Open Review、Task／Artifact／Checkpoint保持、Project／Version境界を確認するDB Integrationだけ）
-- `implementation-tasks/summaries/AWOP-07-11-C1/`（Host回収が生成する本Ticket用Summaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-11-C1/`（Host回収が生成する本Ticket用Summaryだけ）
 
 既存のC0 `cancel-state-machine.ts`、既存Task state transitionの一般規則、Verification Snapshot／Content契約、Conflict Reviewの既存契約、`CancelReview`／`ChangeReservation` Schema／Migration、Remote／Finalizer、B-03のRunner後処理、UI／API、Protocol、Artifact本体、Checkpoint生成、Auditの共通実装、既存Test、`package.json`、共有設定、Ticket status、README、`EXECUTION_ORDER.md`、mainは変更しない。既存のProject Context／認証・認可境界を迂回せず、Remote PR／Branch操作、Revert、Human Gate分岐、新しいSchema／Migrationが必要になった場合は実装を広げずCoordinatorへ返す。
 

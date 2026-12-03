@@ -23,7 +23,7 @@
 - `src/control-server/task-assignment/task-group/child-task-receipt-transaction.ts`
 - `tests/unit/awop-06-04-child-task-receipt-transaction.test.ts`
 - `tests/integration/awop-06-04-child-task-receipt-transaction.test.ts`
-- `implementation-tasks/summaries/AWOP-06-04-C1/`（新規Summaryのみ）
+- `implementation-tasks/summaries/tickets/06-task-assignment/AWOP-06-04-C1/`（新規Summaryのみ）
 
 要件9.2–9.3とC0の確定契約に従い、各子Taskの受領結果は独立させる。「途中失敗で部分予約を残さない」は失敗した子Task自身の副作用を全てRollbackする意味とし、成功済み兄弟TaskをGroup単位でRollbackする契約へ変更しない。上記以外の本体実装、Prisma schema／migration、既存Claim Transaction、共有fixture、package設定、Ticket状態は変更しない。
 

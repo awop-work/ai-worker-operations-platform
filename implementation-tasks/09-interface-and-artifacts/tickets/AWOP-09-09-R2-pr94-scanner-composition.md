@@ -20,7 +20,7 @@
 - `src/local-runner/transport-session-contract.ts`：上記Adapter注入に必要な最小の型変更だけを許可する
 - `tests/integration/awop-09-09-secret-scanner-composition.test.ts`
 - `tests/unit/awop-09-09-secret-scanner-composition.test.ts`
-- `implementation-tasks/summaries/AWOP-09-09-R2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/09-interface-and-artifacts/AWOP-09-09-R2/` のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `artifact-secret-redaction.ts`と`artifact-secret-send-retry.ts`は変更しない。Artifact Repository、Server API、Schema／Migration、Ticket状態、共有設定、未検査データの迂回送信は対象外とする。既存Portを変更する場合は同一Snapshotの全呼出し側とTestを更新し、後方互換のための旧経路を残さない。
 

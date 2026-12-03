@@ -86,4 +86,4 @@ PR #14レビューで確認された、登録に成功していないAttemptが�
 
 ## Summary
 
-CoordinatorはReport収集時に`implementation-tasks/summaries/AWOP-05-10-R2/`へ恒久Summaryを生成する。Workerは仕様Repositoryを変更しない。
+CoordinatorはReport収集時に`implementation-tasks/summaries/tickets/05-local-runner/AWOP-05-10-R2/`へ恒久Summaryを生成する。Workerは仕様Repositoryを変更しない。

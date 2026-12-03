@@ -20,7 +20,7 @@
 - `tests/unit/request-repository.test.ts`（既存Request状態Fixtureの最小回帰更新だけ）
 - `tests/integration/awop-03-03-D0-clarifying-state-guard.test.ts`
 - `tests/integration/awop-03-01-request-persistence.test.ts`（既存Request状態Fixtureの最小回帰更新だけ）
-- `implementation-tasks/summaries/AWOP-03-03-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/03-request-contract/AWOP-03-03-D0/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 既存の`requester-runner-supervisor-contract.ts`／`requester-runner-supervisor.ts`、Contract Draft lifecycle、API Route、Approval、既存Migration、`package.json`、tsconfig、Ticket状態、`EXECUTION_ORDER.md`、領域READMEは変更しない。Supervisor Mockとの接続、Draft保存・差し戻し、会話Rule EngineはD1または後続Ticketの責務とし、D0は質問／理由SchemaとServer側の未解決項目Gateに閉じる。
 

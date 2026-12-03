@@ -24,7 +24,7 @@
 - `src/control-server/task-assignment/cancel-state-machine.ts`（CANCELINGからterminal transactionへ接続する最小変更だけ）
 - `tests/unit/awop-07-12-r4-atomic-cancel-terminal.test.ts`
 - `tests/integration/awop-07-12-r4-atomic-cancel-terminal.test.ts`
-- `implementation-tasks/summaries/AWOP-07-12-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
+- `implementation-tasks/summaries/tickets/07-conflict-and-gates/AWOP-07-12-R4/`（担当Workerが本Ticket用に新規作成するSummaryだけ）
 
 R1のCancel Review decision／handoff、R2のtarget binding、R3のClose／Delete sequencer、R5のRevert Evidence validatorの内部実装は変更しない。既存Task、Change Reservation、TaskStateHistory、AuditEvent、依存Task通知の関係定義を変更する必要がある場合は、R4のScope内で最小変更を行い、追加Schema／Migrationを隠さない。
 

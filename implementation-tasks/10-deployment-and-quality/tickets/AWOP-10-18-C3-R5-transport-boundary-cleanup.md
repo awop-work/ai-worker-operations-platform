@@ -21,7 +21,7 @@
 - `src/local-runner/transport-session-rotation-store.ts`（必要な新規内部Store Module）
 - `tests/unit/awop-05-05-transport-session/`（境界整理に必要な既存Testまたは追加Testだけ）
 - `tests/integration/awop-05-05-transport-session.test.ts`（境界整理に必要な最小更新だけ）
-- `implementation-tasks/summaries/AWOP-10-18-C3-R5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
+- `implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R5/`のうち担当Workerが本Ticket用に新規作成するSummaryだけ
 
 `src/local-runner/credential-lifecycle.ts`、`heartbeat-lease.ts`、`execution-slots-queue.ts`、`analysis-draft-transport.ts`、`src/shared/`、Schema／Migration、Package／CI、公開要件、Ticket状態は変更しない。既存の公開Facadeから利用される型・Error・alias・StoreのExportは維持し、別の互換Layerや重複型を追加しない。
 
@@ -75,7 +75,7 @@
 ## Coordinator受入Evidence
 
 - Report：`implementation-tasks/runtime/worker-host/worker-1/AWOP-10-18-C3-R5/attempt-01/coordination-report.json`
-- Summary：`implementation-tasks/summaries/AWOP-10-18-C3-R5/20260904T070047Z-worker-1.md`
+- Summary：`implementation-tasks/summaries/tickets/10-deployment-and-quality/AWOP-10-18-C3-R5/20260904T070047Z-worker-1.md`
 - Reportの変更Pathと実差分を突合し、R5の変更が`transport-session.ts`、`transport-session-protocol.ts`、`transport-session-authority.ts`、新規Contract／rotation-store Module、R5 Summaryに限られることを確認した。作業ツリーに存在するR6のInvite Mail差分はR5の受入対象として扱わず、変更しない。
 - Facadeの公開Export identity、既存Caller、Session／restore generation／Credential／Project gate、stale Session cleanup、rotationの非Secret・冪等境界を確認し、protocol／authority／contract／storeからFacadeへのruntime import cycleが除去されていることを確認した。
 - `npm run typecheck:runner`、`npm run typecheck:spikes`、`npm run build:runner:compiled`、`npm run build:spikes:compiled`、Transport Unit 24件、Integration 2件、target ESLint、public import smoke、runtime graph確認、`git diff --check`が成功した。全体Full Checkは既存Integration Gate／PR CIへ委譲する。

@@ -59,11 +59,11 @@ attempt 1のpartial Reportと集約文書を確認して回収した。既存25 
 
 - Candidate記録のProtocol訂正を反映する。両Commitのtreeは同一であり、Source pin差だけを製品不整合・pin変更必須としない。残るBuild出力の由来・再現、設定、Artifact実体の未確認を記す。
 - AWOP-12-07はRunner局所否定試験の先行着手でIN_PROGRESS。全体E2E未確認は維持する。
-- AWOP-10-09-C0の新しい局所57 pass／0 fail／0 skipを補助Evidenceとして[最新Summary](../../summaries/AWOP-10-09-C0/20261002T161107Z-worker-3-attempt-03.md)と正式Ticketへ関連付ける。Sourceは採用Control Plane Baseに一致するが、DB／復元／Multi-tenant E2EやRegistryのAC全条件を代替しない。実行UTC時刻は元Summaryの記録に従う。
+- AWOP-10-09-C0の新しい局所57 pass／0 fail／0 skipを補助Evidenceとして[最新Summary](../../summaries/tickets/10-deployment-and-quality/AWOP-10-09-C0/20261002T161107Z-worker-3-attempt-03.md)と正式Ticketへ関連付ける。Sourceは採用Control Plane Baseに一致するが、DB／復元／Multi-tenant E2EやRegistryのAC全条件を代替しない。実行UTC時刻は元Summaryの記録に従う。
 
 Registry ID／Resultや過去の完了Ticketを変更せず、候補文書と現在の進捗への索引を同期する。今回もTest・Artifact生成・外部操作は不要。全体はpartialで返す。
 
-同じ限定同期で、AWOP-12-07の局所Runner37 pass／0 fail／0 skipを[新しいSummary](../../summaries/AWOP-12-07/20261002T161951Z-worker-3-attempt-01.md)と正式Ticketへ関連付ける。採用Runner Sourceに一致し、C0と合計94件だが、注入Resolver／Transport等の局所結果であり、実環境Egress／Multi-tenant／Restore E2EやACの全面合格ではない。
+同じ限定同期で、AWOP-12-07の局所Runner37 pass／0 fail／0 skipを[新しいSummary](../../summaries/tickets/12-acceptance-scenarios/AWOP-12-07/20261002T161951Z-worker-3-attempt-01.md)と正式Ticketへ関連付ける。採用Runner Sourceに一致し、C0と合計94件だが、注入Resolver／Transport等の局所結果であり、実環境Egress／Multi-tenant／Restore E2EやACの全面合格ではない。
 
 ## Coordinator確認（2026-10-03、attempt 2）
 

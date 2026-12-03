@@ -60,6 +60,6 @@ P1 metadata訂正: Coordinatorは専用loopback `awop_test`でAWOP-01-14 Integra
 
 P2 metadata更新: Coordinatorは`w3-awop-01-04-db-evidence-rerun-20260827` attempt 2を受け入れ、専用`awop_test`でAWOP-01-14の異Project否定DB Test 1件がPassし、Fixture Cleanupがcleanであることを確認したため、DB検証checkboxとTicket statusを確定した。
 
-- [AWOP-01-04 DB Evidence Rerun Summary](../../../implementation-tasks/summaries/AWOP-01-04/20260826T174129Z-worker-1.md)
+- [AWOP-01-04 DB Evidence Rerun Summary](../../summaries/tickets/01-system-boundary/AWOP-01-04/20260826T174129Z-worker-1.md)
 
-- [AWOP-01-14 Summary](../../../implementation-tasks/summaries/AWOP-01-14/20260822T171617Z-worker-1.md)
+- [AWOP-01-14 Summary](../../summaries/tickets/01-system-boundary/AWOP-01-14/20260822T171617Z-worker-1.md)
