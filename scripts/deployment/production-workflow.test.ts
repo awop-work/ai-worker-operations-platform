@@ -47,17 +47,22 @@ test("component and merge SHA select the Rust build without a runtime input", ()
 for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {
   test(`${environment} deploy resolves only merge notifications`, () => {
     const config = `deployment/${environment}/release.json`;
-    const resolver = "scripts/deployment/resolve-notified-target.ts";
-    assert.ok(workflow.includes(`run: node ${resolver} ${config} >> "$GITHUB_OUTPUT"`));
+    const resolver = "scripts/awop-ops";
+    assert.ok(workflow.includes(`run: ${resolver} resolve-notified-target ${config} >> "$GITHUB_OUTPUT"`));
+    const sourceStep = workflow.split("      - name: Resolve target source\n")[1]?.split("      - name:")[0] ?? "";
+    assert.ok(sourceStep.includes(`run: ${resolver} resolve-notified-target ${config} --source >> "$GITHUB_OUTPUT"`));
+    assert.ok(sourceStep.includes("SOURCE_SHA: ${{ inputs.source_sha }}"));
+    assert.ok(sourceStep.includes("DEPLOY_TARGET: ${{ matrix.target }}"));
+    assert.ok(sourceStep.includes("SOURCE_REPOSITORY: ${{ inputs.source_repository }}"));
     for (const input of ["source_repository", "source_sha"]) {
       assert.match(workflow.split(`      ${input}:\n`)[1]?.split("type: string")[0] ?? "", /required: true/u);
     }
     assert.match(workflow, /merge-base --is-ancestor "\$SOURCE_SHA" HEAD/u);
     assert.doesNotMatch(workflow, /g1-a|retain_for_promotion|staging_rust_run|uses: actions\/(upload|download)-artifact/u);
     const sha = "a".repeat(40);
-    function resolve(repository: string, commit: string, hint = "") {
-      return spawnSync(process.execPath, [resolver, config], {
-        encoding: "utf8", env: { SOURCE_REPOSITORY: repository, SOURCE_SHA: commit, DEPLOY_TARGET: hint },
+    function resolve(repository: string, commit: string, hint = "", source = false) {
+      return spawnSync(resolver, ["resolve-notified-target", config, ...(source ? ["--source"] : [])], {
+        encoding: "utf8", env: { ...process.env, SOURCE_REPOSITORY: repository, SOURCE_SHA: commit, DEPLOY_TARGET: hint },
       });
     }
     for (const component of ["web", "control-plane"]) {
@@ -66,16 +71,26 @@ for (const [environment, workflow] of [["staging", staging], ["production", prod
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.stdout.trim(), `targets=["${component}"]`);
       }
+      const branch = environment === "staging" ? "develop" : "main";
+      const url = environment === "staging" ? "https://stg.awop.app" : "https://awop.app";
+      const result = resolve(`awop-work/awop-${component}`, sha, component, true);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, `runtime=${component === "web" ? "node" : "rust"}\nrepository=awop-work/awop-${component}\nref=${branch}\nbranch=${branch}\nmigration_compatibility=expand-compatible\npublic_base_url=${url}\n`);
     }
     for (const [repository, commit, hint] of [
       ["", "", ""], ["", sha, "web"], ["awop-work/awop-web", "", ""],
-      ["awop-work/awop-web", "abc", ""], ["unregistered/repository", sha, ""],
+      ["awop-work/awop-web", "abc", ""], ["awop-work/awop-web", "A".repeat(40), ""],
+      ["unregistered/repository", sha, ""],
       ["awop-work/awop-web", sha, "control-plane"], ["awop-work/awop-control-plane", sha, "g1-a"],
     ]) {
       const result = resolve(repository, commit, hint);
       assert.equal(result.status, 1, result.stderr);
       assert.equal(result.stdout, "");
+      const sourceResult = resolve(repository, commit, hint, true);
+      assert.equal(sourceResult.status, 1, sourceResult.stderr);
+      assert.equal(sourceResult.stdout, "");
     }
+    assert.equal(resolve("awop-work/awop-web", sha, "", true).status, 1);
   });
 }
 

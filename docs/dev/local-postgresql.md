@@ -92,15 +92,15 @@ make db-up
 make db-migrate
 ```
 
-`make db-migrate` は `DATABASE_URL` の `awop_dev` だけへForward Migrationを適用します。`npm run db:test:reset` は `TEST_DATABASE_URL` の `awop_test` だけをresetし、Protocol、loopback Host、port、Database名を正規化して開発DBとの同一性をGuardで確認します。Test resetは破壊的なので、対象Database名が `awop_test` であることを確認できない場合は実行しません。
+`make db-migrate` は接続設定とDB資格情報が同じローカルの `awop_dev` を指すことを確認し、Rust版の `awop-db` で未適用のSQLを実行します。既存の `_prisma_migrations` の履歴とチェックサムを引き継ぎます。`npm run db:test:reset` は `TEST_DATABASE_URL` の `awop_test` だけをresetし、Protocol、loopback Host、port、Database名を正規化して開発DBとの同一性をGuardで確認します。Test resetは破壊的なので、対象Database名が `awop_test` であることを確認できない場合は実行しません。
 
-Control PlaneのDatabase Gate Testは、次のコマンドで `awop_test` をresetしてから実行できます。
+Rust Control Plane のDB・HTTP結合試験は、ローカルDockerに保存された上記のPostgreSQL 16イメージで実行します。
 
 ```sh
 make db-test
 ```
 
-このコマンドは `awop_test` のみをresetし、`RUN_DATABASE_INTEGRATION=1` を指定してControl Planeの全Testを実行します。Testが必要とする行はFixtureが作成します。`awop_dev` の業務データや画面ログイン用のDemo Dataは作成・変更しません。Test Databaseに保持しているデータはresetで消えるため、必要な場合は実行前に退避してください。
+このコマンドはループバック上の空きポートを使い、使い捨てのコンテナ内に移行・HTTP試験用のDBを作ります。PostgreSQLのデータはtmpfsに置き、終了時にコンテナを削除します。旧TypeScript版の比較には `make db-test-legacy` を使います。この比較用コマンドはローカルの `awop_test` を初期化するため、保存が必要なデータは先に退避してください。
 
 ### 停止・再作成・破棄
 

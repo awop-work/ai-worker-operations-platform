@@ -1,4 +1,6 @@
+mod control_plane;
 mod database;
+mod db_tests;
 mod environment;
 mod https;
 mod setup;
@@ -13,6 +15,25 @@ type Env = BTreeMap<String, String>;
 
 pub fn run(cmd: &str, args: &[String]) -> Result<()> {
     let root = std::env::current_dir().map_err(|_| "Local workspace unavailable.")?;
+    if matches!(
+        cmd,
+        "local-control-plane" | "local-db-migrate" | "local-db-test"
+    ) {
+        let directory = match args {
+            [] => Path::new("../awop-control-plane"),
+            [directory] => Path::new(directory),
+            _ => return Err(format!("Usage: awop-ops {cmd} [repository-directory]")),
+        };
+        let repository = root
+            .join(directory)
+            .canonicalize()
+            .map_err(|_| "Control Plane repository unavailable.")?;
+        return match cmd {
+            "local-db-test" => db_tests::run(&repository),
+            "local-db-migrate" => control_plane::migrate(&repository),
+            _ => control_plane::start(&repository),
+        };
+    }
     if cmd == "local-web" {
         return https::web(&root);
     }

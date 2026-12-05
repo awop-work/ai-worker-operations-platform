@@ -67,7 +67,7 @@ git clone git@github.com:awop-work/awop-protocol.git ../awop-protocol
 make setup
 ```
 
-`make setup`は4 Repositoryの配置を確認し、全Repositoryの依存を導入してControl PlaneのDatabase Schemaを検証します。あわせて、各Repositoryで必要なローカル環境設定を用意します。仕様RepositoryにはDocker Database用の`.env.postgres.local`、Control Planeには`.env`、`.env.local`と`awop-control-plane/opt/`内のDatabase接続Credentialおよび4種類の異なるHMAC鍵、RunnerにはControl PlaneのローカルURLを指定した`.env.runner.local`を、権限を絞って作成します。WebとProtocolはローカル環境変数を必要としないため、`.env`ファイルを作りません。Runnerの`AWOP_RUNNER_SIGNING_IDENTITY`と`AWOP_NOTARY_PROFILE`はmacOSリリース署名時だけ必要で、通常のローカル開発用設定には含めません。`.env.example`を`.env`へコピー済みでも、`.env.local`や`opt/`など他のローカル設定がまだなければ、その未編集コピーをローカル設定へ置き換えます。元のexampleファイルは変更しません。その他の既存設定は上書きせず検証し、不完全な設定があれば理由を表示して停止します。Control Planeの`.gitignore`に`/opt/`、Runnerの`.gitignore`に`.env*`が含まれていることも確認します。設定値や鍵は画面へ表示しません。Runnerの設定を作ってもRunnerの実行環境は有効になりません。現状のRunner起動は未対応環境として`DISABLED`を返します。
+`make setup`は4 Repositoryの配置を確認し、Protocol・Control Plane・RunnerのCargo依存と、Web・Protocol・Runner・中央ツールのnpm依存を導入します。旧Control Planeの比較には、追加で `make setup-legacy` を一度実行してください。PrismaのSchema検証とClient生成はこの手順で行います。あわせて、各Repositoryで必要なローカル環境設定を用意します。仕様RepositoryにはDocker Database用の`.env.postgres.local`、Control Planeには`.env`、`.env.local`と`awop-control-plane/opt/`内のDatabase接続Credentialおよび4種類の異なるHMAC鍵、RunnerにはControl PlaneのローカルURLを指定した`.env.runner.local`を、権限を絞って作成します。WebとProtocolはローカル環境変数を必要としないため、`.env`ファイルを作りません。Runnerの`AWOP_RUNNER_SIGNING_IDENTITY`と`AWOP_NOTARY_PROFILE`はmacOSリリース署名時だけ必要で、通常のローカル開発用設定には含めません。`.env.example`を`.env`へコピー済みでも、`.env.local`や`opt/`など他のローカル設定がまだなければ、その未編集コピーをローカル設定へ置き換えます。元のexampleファイルは変更しません。その他の既存設定は上書きせず検証し、不完全な設定があれば理由を表示して停止します。Control Planeの`.gitignore`に`/opt/`、Runnerの`.gitignore`に`.env*`が含まれていることも確認します。設定値や鍵は画面へ表示しません。Runnerの登録とリポジトリごとの実行許可は、設定ファイル作成後に署名済みアプリで行います。
 
 既存設定ではControl Planeの`.env`と`.env.local`をDatabase URLの正本として扱います。`make setup`は`${AWOP_POSTGRES_USER}`のような参照を展開して照合し、`opt/database-url`だけを展開後の`DATABASE_URL`へ同期します。ほかのCredentialや設定値は変更しません。
 
@@ -90,13 +90,13 @@ make db-migrate
 
 `make db-up`は既定のContainerまたはVolumeが既に存在すると停止します。既存Resourceを変更・再利用しません。Test Databaseのresetは日常の起動で使わないでください。
 
-Control PlaneのDatabase Integration Testを実行するときは、Test用Databaseだけをresetしてからテストします。
+Rust版Control PlaneのDB・HTTP結合試験は、一時的なPostgreSQL 16コンテナで実行できます。
 
 ```sh
 make db-test
 ```
 
-このコマンドは`awop_test`だけをresetします。`awop_dev`は変更せず、必要なデータは各Test Fixtureが作成します。画面ログイン用のDemo UserやProjectは作りません。
+`make db-test` はローカルのDockerを使い、固定済みのPostgreSQLイメージから試験用DBをメモリ上に作ります。終了時にコンテナを削除します。旧TypeScript版との比較には `make setup-legacy` の後に `make db-test-legacy` を使います。このコマンドは既存の `awop_test` を初期化します。
 
 ### 起動
 
@@ -106,7 +106,9 @@ make db-test
 make dev
 ```
 
-Webは<http://127.0.0.1:3000>、Control Planeは`127.0.0.1:3001`で起動します。両方を終了するには`Ctrl+C`を押します。
+WebはNext.jsで<http://127.0.0.1:3000>に、Control PlaneはRustで`127.0.0.1:3001`に起動します。`make dev-control-plane` でControl Planeだけを起動できます。既存のローカルDBと認証設定を使い、初回はCargoがControl Planeをビルドします。両方を終了するには`Ctrl+C`を押します。
+
+移行中に開発用Control Planeを旧版へ戻す場合は、`make setup-legacy` を済ませ、実行中のサービスを終了して `make dev-control-plane-legacy` を使います。既存のDBはそのまま使用します。
 
 Runner登録を確認する場合は、Webの公開入口をHTTPSにします。mkcertで作成してOSに信頼登録済みの証明書と秘密鍵を、`~/.local/share/awop/https/localhost.pem`と`localhost-key.pem`へ用意してください。証明書のSANには`localhost`、`127.0.0.1`、`::1`が必要です。秘密鍵は権限を`600`などに絞った通常ファイルにします。
 
@@ -119,19 +121,19 @@ make dev
 
 ### 全Repositoryのローカル検証
 
-4 RepositoryのTypeScript検査、Lint、Test、Buildをまとめて実行します。RunnerのIntegration Testも実行します。
+ProtocolとRunnerのRust整形・Clippy・テスト・ビルド、ProtocolのTypeScript型検査とテスト、Control PlaneとWebの標準チェックを実行します。
 
 ```sh
 make verify
 ```
 
-通常のControl Plane TestではDatabase Gate Testを実行しません。Database Gateも確認するときは、先にLocal PostgreSQLを起動・Migrationし、その後`make db-test`を実行してください。Make targetの一覧は`make help`で確認できます。
+実DBを使うControl PlaneのHTTP・認証・移行試験は、別途 `make db-test` で実行します。Make targetの一覧は`make help`で確認できます。
 
 ### ローカルで確認できる範囲
 
 `awop-protocol`はBrowser、Control Plane、Runnerが共有する契約Packageで、起動するServerや個別のCredential設定はありません。`make setup`はProtocol Repository自体もclone済みか確認して依存を導入し、`make verify`で契約Sourceを検証します。各ConsumerはimmutableなProtocol commitを使うため、Protocolの変更をConsumerへ反映するときは各Owner Repositoryの依存commitも更新します。
 
-`awop-runner`は利用者のMac上でTaskを実行する別Runtimeです。コード検証には`make verify`を使います。実運用要件ではRunnerのInstall、Pairing Codeによる登録、macOS Keychain、Repository Binding、Ownerが許可する実行環境の設定が必要です。ただし現状はProduction Hostの接続実装がなく、直接起動は`DISABLED`で終了します。ローカル画面からの実Task実行はまだ確認できません。
+`awop-runner`は利用者のMac上でTaskを実行する別Runtimeです。コード検証には`make verify`を使います。実運用要件ではRunnerのInstall、Pairing Codeによる登録、macOS Keychain、Repository Binding、Ownerが許可する実行環境の設定が必要です。署名済みRust Runnerでは、HTTPS経由の登録・接続と、連携したリポジトリのタスク一覧取得をStagingで確認しています。
 
 Control PlaneはGitHub OAuthでログインします。ローカル画面から試すには、GitHub OAuth Appを一つ作ってください。Homepage URLとAuthorization callback URLには次の値を登録します。
 
@@ -150,7 +152,7 @@ make oauth-config
 
 初回の`make setup`はCredential名を`.env`と`.env.local`へ設定します。すでにローカル設定がある場合、Credential名が省略されていてもControl Planeは既定のファイル名を使います。その後`make db-up`、`make db-migrate`を実行してから`make dev`で起動し、Browserで`http://127.0.0.1:3000/api/auth/github/start`を開きます。GitHubの認可後に空のcallback画面が表示されたら、Browserの「戻る」でアプリへ戻るとログイン状態を確認できます。ローカル用のDemo User／Projectはないため、新規UserにはProjectが自動作成されません。
 
-Runnerの接続実装は[AWOP-05-08](implementation-tasks/05-local-runner/tickets/AWOP-05-08.md)で未完了とされ、[AWOP-05-10-C1](implementation-tasks/05-local-runner/tickets/AWOP-05-10-C1-macos-evidence-runbook.md)でも`production-wire-unavailable`／`DISABLED`が記録されています。OAuthログインと未認証でない画面の確認は可能になりますが、Runner経由のTask実行はまだ確認できません。
+固定の合成Taskを実行するには、試験用VMと対応するWorktreeを準備します。通常起動ではこの試験用VMを有効にしません。[Installed Runnerの試験専用VM接続](implementation-tasks/05-local-runner/tickets/AWOP-05-11-C6-R12-installed-service-test-vm-bridge.md)
 
 Protocol／Runnerの要件と未実装範囲の詳細は[Local Runner要件](requirements/05-local-runner.md)と関連Ticketを参照してください。Databaseの接続先、Credential、Migration、Provisioning Gateは[Local PostgreSQL手順](docs/dev/local-postgresql.md)に記載しています。
 

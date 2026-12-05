@@ -124,6 +124,22 @@
 
 `/api/auth` の Session Cookie／CSRF、招待・Project・メンバー・Role、依頼の一覧・表示、Dashboard、Task一覧・コメント・Human Gate、Map・Baseline Draft の表示応答は、現行 Route 実装と Web の呼び出し元・応答パーサーを基準に P4 で照合する。`/api/runner/v1/pairing-codes` は Web の `src/app/current-user/current-user-api.ts` も呼ぶため、Runner の登録契約と Browser の認証境界の両方を確認する。保存データと DB の権限・競合判定は C／R の所有作業で確認する。
 
+### G2で確認したControl Planeの起動元とCI（2026-11-30）
+
+対象はStagingに配布したControl Plane `c81dc98f` と、中央の配布変更を含む `2f19b3ad`。ローカルの開発コマンド、VPSで起動するファイル、PRで動くテストにはそれぞれ別の呼び出し元がある。
+
+**HTTPの移植範囲。** M0の74個の `route.ts` から取り出した96操作は上表と一致した。配布コミットのTS側は75ファイル・97操作で、追加は `POST /api/runner/v1/tasks/lease-check` の1件。VPS上のRust実行ファイルが `--routes` で返した97件と、HTTPメソッド・パスの組み合わせが全件一致した。重複、欠落、追加、未実装表示は各0件。認可、DBの副作用、署名済みRunnerとの往復は個別の実行記録で確認する。[G1互換性の実測](compatibility-matrix.md)
+
+| 対象 | 確認結果 | 撤去時に確認すること |
+| --- | --- | --- |
+| VPSへの配布 | 中央のStaging・Production両ワークフローはControl PlaneにLinux amd64のRustビルドを選ぶ。配布物の実行ファイルは `bin/awop-control-plane`、起動引数は `--serve`。実機で稼働を確認した環境はStaging。 | Web向けNodeビルドと、保持対象の旧配布物を読む条件を個別に扱う。[Staging](https://github.com/awop-work/ai-worker-operations-platform/blob/2f19b3ad1833088af4a7307e74ae1ff8825dac2d/.github/workflows/deploy-staging.yml#L430-L439)・[Production](https://github.com/awop-work/ai-worker-operations-platform/blob/2f19b3ad1833088af4a7307e74ae1ff8825dac2d/.github/workflows/deploy-production.yml#L426-L434) |
+| 開発・起動設定 | Control Plane自身の `npm run dev`・`npm start` はNextを起動し、`npm run build` と `npm run check` もNextをビルドする。同リポジトリのStaging用systemd設定はNodeを直接起動し、そのファイルを文書1件・設定テスト1件がパスで参照する。 | ローカル起動の切替と併せて当該文書・設定テストを更新する。VPS用のunitは中央リポジトリが所有する。[開発コマンド](https://github.com/awop-work/awop-control-plane/blob/c81dc98fc3767c565a9800e72a165be844a813f8/package.json#L12-L56)・[中央のunit](https://github.com/awop-work/ai-worker-operations-platform/blob/2f19b3ad1833088af4a7307e74ae1ff8825dac2d/deployment/staging/systemd/awop-control-plane.service#L21) |
+| 実DBのCI | `critical-database-gates` がTSの結合テストを21ファイル指定し、続くステップが結果返送後の処理を別に検証する。Human Gateの継続性にも専用のTSテストがある。Rust側は同じPRで認可、受付、競合、結果の再送、復元などを実DBで検証する。 | 各TSテストが検出する失敗をRust側でも検出できることを個別に照合する。固定タスク1件の成功だけでは21ファイル全体の撤去は判断できない。[RustとTSの実DB検証](https://github.com/awop-work/awop-control-plane/blob/c81dc98fc3767c565a9800e72a165be844a813f8/.github/workflows/ci.yml#L143-L244)・[Human Gate](https://github.com/awop-work/awop-control-plane/blob/c81dc98fc3767c565a9800e72a165be844a813f8/.github/workflows/task-workflow-continuity.yml#L46-L55) |
+
+登録解除については、Rustの `revocation_closes_bindings_and_replay_only_confirms_completed_revocation` をPostgreSQL 16で実行し、世代・origin・準備中の資格情報による拒否、同時に届いた解除2件、セッションの失効、再送時の状態確認が成功した。旧TSの `runner-self-revocation.test.ts` はさらにトランザクション途中の失敗、認証処理と解除の競合、資格情報更新と解除の競合を独立に検証する。この3ケースのRust側の対応は今回の実行では確認できず、旧テストの削除判断は保留した。[Rustの実DB試験](https://github.com/awop-work/awop-control-plane/blob/c81dc98fc3767c565a9800e72a165be844a813f8/crates/awop-control-plane/tests/runner_session_http.rs#L175-L410)・[旧TSの検証内容](https://github.com/awop-work/awop-control-plane/blob/c81dc98fc3767c565a9800e72a165be844a813f8/tests/integration/runner-self-revocation.test.ts#L193-L239)
+
+結果返送後の専用DBゲートは11ケースある。Rustの実DBテストは、保存済みExplore結果から並行して命令を取得したときにSUPERVISIONが1件だけ発行されること、Supervisorの `NO_ACTION` を再送しても結果が1件でタスクが完了することを確認する。旧ゲートの3ケースとは一部の検査が重なり、残る8ケースでは直接対応する実DB試験を特定できなかった。Verified ImpactからFinalizerへの配信順序、下流処理に失敗した場合のロールバックなどを確認するまでは、旧ゲートを維持する。[ケース別の照合](../../../implementation-tasks/summaries/2026-11/30/20261130T082900Z-g2-result-continuation-parity-slot-1-attempt-01.md)
+
 ## Protocol
 
 固定版 `11c5bc6` と `main` の `296bd65` を比較した。`index.ts`、`common`、`browser-api`、`runner-api` の差分はない。テストと `package.json` のテストコマンドに差分がある。CP／Runner／Web の `package.json` は同じ `11c5bc6` を指定している。
@@ -185,6 +201,14 @@ TypeScript 6.0.3 の型チェッカーで、各入口の公開シンボルと、
 | `runner-api/task-worktree-identity.ts` | P2 |
 | `runner-api/wire-value-validation.ts` | P3 |
 
+### G2で確認したProtocolの利用先（2026-11-30）
+
+StagingのRust Control Plane `c81dc98f` と署名済みRust Runner 0.2.0 `050172c` は、ともにCargo.lockでProtocol `529b060` を使用する。npm側の指定はControl Planeが同じコミット、Runnerの旧TS側が `11c5bc6`、Webのローカル追跡ブランチdevelop（`b6fecf2`）が `a716dbb`。Webは現在もプロジェクト設定の応答に `@awop/protocol/browser-api`、依頼のスコープ検証に `@awop/protocol/common` を使う。[Control PlaneのCargo.lock](https://github.com/awop-work/awop-control-plane/blob/c81dc98f/Cargo.lock)・[RunnerのCargo.lock](https://github.com/awop-work/awop-runner/blob/050172c/Cargo.lock)・[Webの依存定義](https://github.com/awop-work/awop-web/blob/b6fecf2/package.json)
+
+Protocolのmain `37b6880` では、M0の公開入口12件に `./wire` と `./contract-revision.json` が加わった。CIは移行用比較器のために `11c5bc6` を別ディレクトリでビルドし、`AWOP_BASELINE_PROTOCOL_DIR` を契約検証へ渡す。検証スクリプトはこの比較器に加えて現行のTypeScript生成バリデータと共通fixtureも使う。G2では固定版を必要とする比較だけを撤去し、Webが使う公開入口、生成物の差分検査、現行Rust・TypeScriptの共通fixtureは引き続き検証する。[CI](https://github.com/awop-work/awop-protocol/blob/37b6880/.github/workflows/ci.yml)・[検証スクリプト](https://github.com/awop-work/awop-protocol/blob/37b6880/tools/contracts/verify-typescript.mts)
+
+`529b060` と `37b6880` のschema・OpenAPI・生成バインディング・共通fixtureに差分はない。一方、Rustの会話コマンド再送判定は、同じ計画リビジョンのJSON数値表記を正規化する修正を含む。同じ合成コマンドを両コミットのRust関数に入力したところ、基準値 `1` に対し、配布版は `1` だけを再送と判定し、`1.0` と `1e0` を拒否した。mainは3表記とも再送と判定した。`2` は両版とも拒否した。利用先はControl Planeの会話コンテキストとRunnerの会話Journal。両方の配布済みRust実行ファイルが参照するのは修正前の版で、この差分はG2の依存更新・検証対象に残る。[Protocolの差分](https://github.com/awop-work/awop-protocol/compare/529b060..37b6880)・[Control Planeの照合](https://github.com/awop-work/awop-control-plane/blob/c81dc98f/crates/awop-control-plane/src/runner_conversation_context.rs#L457)・[Runnerの照合](https://github.com/awop-work/awop-runner/blob/050172c/crates/awop-runner/src/conversation/journal.rs#L166)
+
 ## Web
 
 `web@08b9f11` は main／develop の双方の基準。HTTP は `src/browser/api-client.ts` と、次の機能別の入口からたどる。
@@ -214,6 +238,10 @@ TypeScript 6.0.3 の型チェッカーで、各入口の公開シンボルと、
 | R6 | `src/artifacts`、`src/runtime/conversation-failure-diagnostics.ts`。Artifactの隔離、秘密検査、診断 |
 | R7 | `src/{initial-analysis,analysis}`、`src/runtime/initial-analysis-production-loop.ts`。既存TS／JS解析とV1送信 |
 | R8 | `src/installation`、`src/runtime/{installation-composition,runner-app-uninstall}.ts`、`native`、`packaging/release.ts`、`.github/workflows/runner-release.yml`。macOS arm64、Swift Host／Keychain、署名と導入更新 |
+
+### 署名版Runnerに残る旧CLIへの参照（2026-11-30）
+
+署名版0.2.0と0.2.1のCLIで `--help` は終了コード0で使い方を表示した。未定義オプションを1個渡すと、両版とも同梱されていない `Resources/app/dist/src/runtime/main.js` をNodeで読み込もうとし、`MODULE_NOT_FOUND` と終了コード1を返した。同じ入力で旧TS版のCLIは操作を呼ばず、引数エラーと終了コード2を返した。固定版 `f25d5bc` の通常入口では、ヘルプ記載のコマンド名はすべてRustの分岐に入る。G2では未定義入力の処理をRustへ移し、旧CLI参照を撤去する。TypeScript解析器は配布物の `analyzers/typescript/bridge.js` を使う。[CLI分岐](https://github.com/awop-work/awop-runner/blob/f25d5bc/crates/awop-runner/src/main.rs#L396)・[同梱ファイル](https://github.com/awop-work/awop-runner/blob/f25d5bc/xtask/src/assemble.rs#L178)
 
 ## 中央の運用ツール
 

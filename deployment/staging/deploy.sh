@@ -7,10 +7,12 @@ if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid required Node.js version in .nvmrc." >&2
   exit 1
 fi
-local_node_version="$(node --version)"
-if [[ "$local_node_version" != "v$required_node_version" ]]; then
-  echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
-  exit 1
+if [[ "${DEPLOY_TARGET:-}" != "control-plane" ]]; then
+  local_node_version="$(node --version)"
+  if [[ "$local_node_version" != "v$required_node_version" ]]; then
+    echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
+    exit 1
+  fi
 fi
 artifact_directory="${1:-$repository_root/release}"
 
@@ -32,6 +34,10 @@ if [[ -L "$artifact_directory/awop-node" ]]; then
   echo "Linux Node.js runtime must be a regular file." >&2
   exit 1
 fi
+if [[ "${DEPLOY_TARGET:-}" == "control-plane" ]]; then
+  deploy_values="$("$repository_root/scripts/awop-ops" validate-control-plane-deploy staging "$artifact_directory")"
+  IFS=$'\t' read -r target release_id source_release_id base_url release_runtime runtime_checksum <<< "$deploy_values"
+else
 runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$artifact_directory/awop-node")"
 
 manifest_values="$(node --input-type=module - "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" <<'NODE'
@@ -88,6 +94,8 @@ NODE
 
 IFS=$'\t' read -r target release_id source_release_id base_url release_runtime <<< "$manifest_values"
 
+fi
+
 remote_directory="/tmp/awop-deploy-${release_id}-${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
 ssh_target="$ssh_user@$AWOP_STAGING_HOST"
 ssh_options=(
@@ -130,22 +138,7 @@ if [[ "$release_runtime" == "rust" ]]; then
   )"
   printf '%s\n' "$deployment_output" | sed '/^AWOP_ACCEPTED_RELEASE /d'
   printf '%s\n' "$deployment_output" |
-    node --input-type=module -e '
-      import { readFileSync, renameSync, writeFileSync } from "node:fs";
-      const prefix = "AWOP_ACCEPTED_RELEASE ";
-      const lines = readFileSync(0, "utf8").split("\n").filter((line) => line.startsWith(prefix));
-      if (lines.length !== 1) throw new Error("Expected one successful Staging release record");
-      const record = JSON.parse(lines[0].slice(prefix.length));
-      const [releaseId, manifestPath, output] = process.argv.slice(1);
-      const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-      if (record.environment !== "staging" || record.runtime !== "rust" || record.status !== "succeeded" ||
-          record.releaseId !== releaseId || record.artifactDigest !== manifest.artifactDigest ||
-          record.workflowRunId !== manifest.workflowRunId || record.workflowRunAttempt !== manifest.workflowRunAttempt) {
-        throw new Error("Staging release record does not match this attempt");
-      }
-      writeFileSync(`${output}.tmp`, JSON.stringify(record, null, 2) + "\n");
-      renameSync(`${output}.tmp`, output);
-    ' "$release_id" "$manifest" "$artifact_directory/accepted-release.json"
+    "$repository_root/scripts/awop-ops" accept-staging-receipt "$release_id" "$manifest" "$artifact_directory/accepted-release.json"
 else
   ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
     < "$repository_root/deployment/staging/remote-deploy.sh"
