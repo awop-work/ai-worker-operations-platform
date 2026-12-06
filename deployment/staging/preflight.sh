@@ -23,9 +23,9 @@ migration_compatibility="${6:-}"
 public_base_url="${7:?public base URL is required}"
 workflow_run_id="${8:?workflow run id is required}"
 workflow_run_attempt="${9:?workflow run attempt is required}"
-runtime_file="${10:?Linux Node.js runtime is required}"
+runtime_file="${10:?Linux preflight executable is required}"
 if [[ ! -f "$runtime_file" || -L "$runtime_file" ]]; then
-  echo "Linux Node.js runtime is missing or invalid." >&2
+  echo "Linux preflight executable is missing or invalid." >&2
   exit 1
 fi
 
@@ -88,13 +88,23 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cp -- "$runtime_file" "$temporary_directory/awop-node"
 if [[ "$target" == "control-plane" ]]; then
+  cp -- "$runtime_file" "$temporary_directory/awop-ops"
+  chmod 600 -- "$temporary_directory/awop-ops"
+  db_file="${11:?Linux awop-db is required}"
+  if [[ ! -f "$db_file" || -L "$db_file" ]]; then
+    echo "Linux awop-db is missing or invalid." >&2
+    exit 1
+  fi
+  cp -- "$db_file" "$temporary_directory/awop-db"
+  chmod 600 -- "$temporary_directory/awop-db"
+  db_checksum="$(shasum -a 256 "$temporary_directory/awop-db")"
+  db_checksum="${db_checksum%% *}"
   binding="$("$repository_root/scripts/awop-ops" control-plane-preflight \
     "staging" "$source_directory" "$application_commit" "$application_repository" \
     "$application_branch" "$migration_compatibility" "$public_base_url" \
     "$workflow_run_id" "$workflow_run_attempt" "$temporary_directory/preflight-manifest.json" \
-    "$temporary_directory/awop-node")"
+    "$temporary_directory/awop-ops")"
   read -r manifest_checksum bound_commit bound_run_id bound_attempt runtime_checksum extra <<< "$binding"
   if [[ ! "$manifest_checksum" =~ ^[0-9a-f]{64}$ || "$bound_commit" != "$application_commit" ||
         "$bound_run_id" != "$workflow_run_id" || "$bound_attempt" != "$workflow_run_attempt" || \
@@ -103,6 +113,7 @@ if [[ "$target" == "control-plane" ]]; then
     exit 1
   fi
 else
+cp -- "$runtime_file" "$temporary_directory/awop-node"
 runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$temporary_directory/awop-node")"
 node --input-type=module - \
   "$target" "$application_commit" "$application_repository" "$application_branch" "$public_base_url" \
@@ -128,19 +139,24 @@ fi
 source_release_id="$target-${application_commit:0:12}"
 remote_directory="/tmp/awop-preflight-${source_release_id}-${workflow_run_id}-${workflow_run_attempt}"
 ssh "${ssh_options[@]}" "$ssh_target" "mkdir -p -- '$remote_directory' && chmod 700 -- '$remote_directory'"
+transfer_files=("$temporary_directory/preflight-manifest.json")
+if [[ "$target" == "control-plane" ]]; then
+  transfer_files+=("$temporary_directory/awop-ops" "$temporary_directory/awop-db")
+else
+  transfer_files+=("$temporary_directory/awop-node")
+fi
 scp -P "$ssh_port" \
   -i "$AWOP_STAGING_SSH_KEY_FILE" \
   -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$AWOP_STAGING_KNOWN_HOSTS_FILE" \
   -o StrictHostKeyChecking=yes \
   -o BatchMode=yes \
-  "$temporary_directory/preflight-manifest.json" \
-  "$temporary_directory/awop-node" \
+  "${transfer_files[@]}" \
   "$ssh_target:$remote_directory/"
 
 remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url' '$required_node_version' '$runtime_checksum'"
 if [[ "$target" == "control-plane" ]]; then
-  remote_command+=" '$manifest_checksum' '$bound_commit' '$bound_run_id' '$bound_attempt'"
+  remote_command+=" '$manifest_checksum' '$bound_commit' '$bound_run_id' '$bound_attempt' '$db_checksum'"
 fi
 ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
   < "$repository_root/deployment/staging/remote-preflight.sh"

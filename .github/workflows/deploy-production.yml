@@ -207,6 +207,16 @@ jobs:
             fi
           '
 
+      - name: Build Rust Control Plane preflight binary on Linux amd64
+        if: ${{ matrix.target == 'control-plane' }}
+        uses: ./.github/actions/build-rust-control-plane
+        with:
+          environment: production
+          commit: ${{ steps.resolved.outputs.application_sha }}
+          phase: preflight
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+
       - name: Prepare Production SSH credential for preflight
         env:
           AWOP_PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.AWOP_PRODUCTION_SSH_PRIVATE_KEY }}
@@ -233,6 +243,10 @@ jobs:
           AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-preflight-known-hosts
         run: |
           set -euo pipefail
+          preflight_runtime="$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}/.awop-runtime/bin/node"
+          if [[ "$DEPLOY_TARGET" == "control-plane" ]]; then
+            preflight_runtime="$RUNNER_TEMP/awop-cp-rust-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/awop-ops"
+          fi
           bash deployment/production/preflight.sh \
             "$DEPLOY_TARGET" \
             "$GITHUB_WORKSPACE/sources/application" \
@@ -243,7 +257,8 @@ jobs:
             "$PUBLIC_BASE_URL" \
             "$GITHUB_RUN_ID" \
             "$GITHUB_RUN_ATTEMPT" \
-            "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}/.awop-runtime/bin/node"
+            "$preflight_runtime" \
+            "$RUNNER_TEMP/awop-cp-rust-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/awop-db"
 
       - name: Remove Production preflight SSH credential
         if: always()
@@ -397,8 +412,7 @@ jobs:
         with:
           environment: production
           commit: ${{ steps.resolved.outputs.application_sha }}
-        env:
-          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+          phase: release
 
       - name: Prepare Production SSH credential
         env:
@@ -439,5 +453,6 @@ jobs:
           rm -rf \
             "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}" \
             "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
+            "$RUNNER_TEMP/awop-cp-rust-production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             "$GITHUB_WORKSPACE/sources/application"
 

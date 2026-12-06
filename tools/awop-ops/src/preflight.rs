@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -99,6 +99,110 @@ fn checksums(source: &Path) -> Result<(String, Vec<serde_json::Value>), String> 
     Ok((format!("{:x}", hash.finalize()), result))
 }
 
+fn classify_plan(manifest: &Value, plan: &Value) -> Result<Value, String> {
+    let migrations = manifest["migrations"]
+        .as_array()
+        .ok_or("Invalid Migration list")?;
+    let pending = plan["pending"].as_array().ok_or("Invalid plan")?;
+    if plan["version"] != 1 || pending.len() > migrations.len() {
+        return Err("Invalid plan".into());
+    }
+    let expected = &migrations[migrations.len() - pending.len()..];
+    let mut names = Vec::with_capacity(pending.len());
+    for (item, source) in pending.iter().zip(expected) {
+        let name = item
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or("Invalid plan")?;
+        let checksum = item
+            .get("checksum")
+            .and_then(Value::as_str)
+            .ok_or("Invalid plan")?;
+        if source.get("name").and_then(Value::as_str) != Some(name)
+            || source.get("checksum").and_then(Value::as_str) != Some(checksum)
+        {
+            return Err("Plan mismatch".into());
+        }
+        names.push(name);
+    }
+    let status = if pending.len() == migrations.len() {
+        "empty"
+    } else if pending.is_empty() {
+        "up-to-date"
+    } else {
+        "pending-forward-migrations"
+    };
+    Ok(json!({"status": status, "pending": names}))
+}
+
+pub fn plan(args: &[String]) -> Result<(), String> {
+    let [manifest_path, plan_json] = args else {
+        return Err("Invalid preflight plan arguments".into());
+    };
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(manifest_path).map_err(|e| e.to_string())?)
+            .map_err(|_| "Invalid preflight manifest")?;
+    let plan: Value = serde_json::from_str(plan_json).map_err(|_| "Invalid plan")?;
+    let classified = classify_plan(&manifest, &plan)?;
+    let status = classified["status"]
+        .as_str()
+        .ok_or("Invalid migration status")?;
+    println!("{}\t{}", status, classified["pending"]);
+    Ok(())
+}
+
+pub fn record(args: &[String]) -> Result<(), String> {
+    let [manifest_path] = args else {
+        return Err("Invalid preflight record arguments".into());
+    };
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(manifest_path).map_err(|e| e.to_string())?)
+            .map_err(|_| "Invalid preflight manifest")?;
+    let value = |key: &str| std::env::var(key).map_err(|_| format!("Missing {key}"));
+    let previous = value("PREVIOUS_RELEASE_ID")?;
+    let previous = if previous.is_empty() {
+        Value::Null
+    } else {
+        json!(previous)
+    };
+    let pending: Value = serde_json::from_str(&value("PENDING_MIGRATIONS_JSON")?)
+        .map_err(|_| "Invalid pending migrations")?;
+    let applied: Value = serde_json::from_str(&value("APPLIED_MIGRATIONS_JSON")?)
+        .map_err(|_| "Invalid applied migrations")?;
+    let stages: serde_json::Map<String, Value> = value("STAGE_RESULTS")?
+        .lines()
+        .map(|entry| {
+            entry
+                .split_once(':')
+                .map(|(k, v)| (k.to_owned(), json!(v)))
+                .ok_or_else(|| "Invalid preflight stage".to_owned())
+        })
+        .collect::<Result<_, _>>()?;
+    let record = json!({
+        "schemaVersion": 1, "environment": manifest["environment"],
+        "status": value("DEPLOYMENT_STATUS")?, "currentStage": value("CURRENT_STAGE")?,
+        "sourceReleaseId": manifest["sourceReleaseId"], "target": manifest["target"],
+        "application": manifest["application"], "workflowRunId": manifest["workflowRunId"],
+        "workflowRunAttempt": manifest["workflowRunAttempt"], "previousReleaseId": previous,
+        "build": {"status": "not-started", "workflowRunId": manifest["workflowRunId"]},
+        "migration": {
+            "compatibility": {"declaration": value("MIGRATION_COMPATIBILITY")?, "verification": {"status":"unverified", "evidence":[]}},
+            "preMigrationStatus": value("PRE_MIGRATION_STATUS")?, "postMigrationStatus": value("POST_MIGRATION_STATUS")?,
+            "pendingMigrations": pending, "sourceMigrations": manifest["migrations"], "appliedMigrations": applied,
+            "previousReleaseId": previous, "priorAndTargetReleaseCompatible": null,
+            "newSchemaDependencySwitch": "when a pending forward Migration is applied, before the target application is switched",
+            "oldSchemaRemovalCondition": "after the old application and runners no longer write to the target schema and reads and writes have switched"
+        },
+        "stages": stages,
+        "recordedAt": chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    });
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
     let [
         environment,
@@ -134,7 +238,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err("Invalid preflight release identity".into());
     }
     let bootstrap = Path::new(bootstrap);
-    if !fs::symlink_metadata(bootstrap).map_err(|e| e.to_string())?.is_file() {
+    if !fs::symlink_metadata(bootstrap)
+        .map_err(|e| e.to_string())?
+        .is_file()
+    {
         return Err("Control Plane preflight bootstrap must be a regular file.".into());
     }
     let mut bootstrap_file = fs::File::open(bootstrap).map_err(|e| e.to_string())?;
@@ -148,23 +255,64 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .mode(0o600)
         .open(output)
         .map_err(|e| e.to_string())?;
-    let bytes = format!("{}\n", serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?);
-    file.write_all(bytes.as_bytes()).map_err(|e| e.to_string())?;
+    let bytes = format!(
+        "{}\n",
+        serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?
+    );
+    file.write_all(bytes.as_bytes())
+        .map_err(|e| e.to_string())?;
     println!(
         "{:x} {} {} {} {:x}",
-        Sha256::digest(bytes.as_bytes()), commit, run_id, attempt, bootstrap_hash.finalize(),
+        Sha256::digest(bytes.as_bytes()),
+        commit,
+        run_id,
+        attempt,
+        bootstrap_hash.finalize(),
     );
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::utf16_cmp;
+    use super::{classify_plan, utf16_cmp};
+    use serde_json::json;
 
     #[test]
     fn preflight_sorts_supplementary_names_like_javascript() {
         let mut names = ["models/\u{e000}.prisma", "models/\u{10000}.prisma"];
         names.sort_by(|a, b| utf16_cmp(a, b));
         assert_eq!(names, ["models/\u{10000}.prisma", "models/\u{e000}.prisma"]);
+    }
+
+    #[test]
+    fn preflight_classifies_only_matching_migration_suffixes() {
+        let first = json!({"name": "001", "checksum": "a"});
+        let second = json!({"name": "002", "checksum": "b"});
+        let manifest = json!({"migrations": [first.clone(), second.clone()]});
+        for (pending, expected) in [
+            (
+                json!([first.clone(), second.clone()]),
+                json!({"status":"empty", "pending":["001", "002"]}),
+            ),
+            (
+                json!([second]),
+                json!({"status":"pending-forward-migrations", "pending":["002"]}),
+            ),
+            (json!([]), json!({"status":"up-to-date", "pending":[]})),
+        ] {
+            assert_eq!(
+                classify_plan(&manifest, &json!({"version": 1, "pending": pending})).unwrap(),
+                expected
+            );
+        }
+        assert!(classify_plan(&manifest, &json!({"version": 1, "pending": [first]})).is_err());
+        assert!(classify_plan(&manifest, &json!({"version": 2, "pending": []})).is_err());
+        assert!(
+            classify_plan(
+                &manifest,
+                &json!({"version": 1, "pending": [{"name":"002", "checksum":"bad"}]})
+            )
+            .is_err()
+        );
     }
 }
