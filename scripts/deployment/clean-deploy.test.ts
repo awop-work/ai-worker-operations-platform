@@ -2278,14 +2278,17 @@ test("Control Plane preflight schema checksum matches Node source baseline", () 
     return { schemaChecksum: hash.digest("hex"), migrations };
   };
   const realSource = resolve(repositoryRoot, "../awop-control-plane");
-  const output = join(testRoot, "real-source-preflight.json");
-  execFileSync("scripts/awop-ops", ["control-plane-preflight", "staging", realSource, "a".repeat(40), "awop-work/awop-control-plane", "develop", "expand-compatible", "https://stg.awop.app", "1", "1", output, process.execPath]);
-  const realManifest = JSON.parse(readFileSync(output, "utf8")) as Record<string, unknown>;
-  const expected = baseline(realSource);
-  assert.equal(expected.migrations.length, 80);
-  assert.equal(realManifest.schemaChecksum, expected.schemaChecksum);
-  assert.deepEqual(realManifest.migrations, expected.migrations);
-  assert.equal(statSync(output).mode & 0o777, 0o600);
+  // The public CI runs the fixtures below without a private sibling checkout.
+  if (existsSync(realSource)) {
+    const output = join(testRoot, "real-source-preflight.json");
+    execFileSync("scripts/awop-ops", ["control-plane-preflight", "staging", realSource, "a".repeat(40), "awop-work/awop-control-plane", "develop", "expand-compatible", "https://stg.awop.app", "1", "1", output, process.execPath]);
+    const realManifest = JSON.parse(readFileSync(output, "utf8")) as Record<string, unknown>;
+    const expected = baseline(realSource);
+    assert.equal(expected.migrations.length, 80);
+    assert.equal(realManifest.schemaChecksum, expected.schemaChecksum);
+    assert.deepEqual(realManifest.migrations, expected.migrations);
+    assert.equal(statSync(output).mode & 0o777, 0o600);
+  }
 
   for (const environment of ["staging", "production"] as const) {
     const artifact = createArtifact("ab".repeat(20), "control-plane", "1", environment);
