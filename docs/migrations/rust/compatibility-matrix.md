@@ -116,8 +116,24 @@ Staging の基準コミット `cc9e7d0` には `POST /api/runner/v1/tasks/lease-
 
 P6 と R8 の成果物を揃え、旧版と異なるバージョンを持つ署名済み Runner を用意する。先に Lease 照会と新規受付停止に対応する TypeScript 版を Staging に配布し、稼働コミットと配布記録を照合する。Runner を PAUSED で導入して登録、Journal、Checkpoint を照合した後、対象を限定した Task で受領、実行直前の Lease 照会、結果返送、取消し、再接続を確認する。旧 Runner へ戻して状態を再照合し、使用した両コミット、配布物のハッシュ、結果を記録する。この段階は TypeScript 版で実施できる。
 
+2026-11-29、1台の Mac を実 Staging に接続し、署名済みの旧 Runner 0.1.55 の登録、Rust 0.2.0 の PAUSED 導入と接続、0.1.55 への切戻しと再接続を確認した。Runner ID と登録ファイルは全段階で一致した。タスク履歴のない端末を使用し、Staging で実行した Task は 0 件。Task の受領・Lease 照会・結果返送・取消し・処理後の再接続が残る。[実機検証と配布物の照合記録](../../../implementation-tasks/summaries/2026-11/29/20261129T034800Z-g1-runner-staging-g2-protocol.md)
+
+同日、検証端末のアプリと常駐サービスを0.2.0に切り替え、同じ登録情報でStagingに再接続した。旧0.1.55は切戻し用に保持している。[現在の稼働版とローカルControl Planeの移行](../../../implementation-tasks/summaries/2026-11/29/20261129T054852Z-rust-runtime-switch.md)
+
 ### G1-B　Rust Control Plane の切替・切戻し
 
-Rust 版の Project 削除は、承認済みの東京 S3 バケットへの署名付き転送を接続し、実 Staging で次の順に確認してから受け入れる。2 件の Project を含むバックアップと一覧、そのハッシュを保管し、1 件を通常の API で削除する。成功直後に元 DB を切り離し、一覧を再出力せず同じファイルとハッシュで隔離復元する。残る 1 件の DB 行・Artifact のみが復元されること、台帳を取得できない場合や処理中の ID が残る場合は復元が止まることを記録する。ローカル試験は転送サービスの条件付き書き込みを模擬する。実 S3 での保存応答、現行オブジェクトの読み出し、アクセス制御の確認は G1-B の未完了条件とする。[復旧手順](../../dev/control-plane-recovery.md)
+Rust 版の Project 削除は、承認済みの東京 S3 バケットへの署名付き転送を接続し、実 Staging で次の順に確認してから受け入れる。2 件の Project を含むバックアップと一覧、そのハッシュを保管し、1 件を通常の API で削除する。成功直後に元 DB を切り離し、一覧を再出力せず同じファイルとハッシュで隔離復元する。残る 1 件の DB 行・Artifact のみが復元されること、台帳を取得できない場合や処理中の ID が残る場合は復元が止まることを記録する。ローカル試験は転送サービスの条件付き書き込みを模擬する。今回のG1では、未準備の実S3を使う検証は利用者指定により対象外。[復旧手順](../../dev/control-plane-recovery.md)
 
-G1-A の受入後、C10 と O2 の成果物を使って新規受付を止め、処理を排出してから Rust Control Plane に切り替える。同じ DB で安全処理と既存状態を照合し、直前の互換対応済み TypeScript 版へ切り戻せることを実 Staging で確認する。複数 Project の DB と Artifact、外部バックアップからの隔離復元、通常処理が混雑した状態での安全処理も切替前に検証する。Staging と署名済み配布物の受入後、G2 で Control Plane の TypeScript 実装とともに、同版のビルド・配布・切戻し経路、移行用の比較器を撤去する。Web の TypeScript 配布は継続する。[Staging の切替手順](../../../deployment/staging/README.md)
+2026-11-29（UTC）、StagingのDBを初期化し、Rust Control Plane `f72d5ef1` の配布と受付再開を確認した。新DBに検証用の `awop-demo` を作成し、署名済みRust Runner 0.2.0を再登録した。対象リポジトリの実行許可と、Runnerからのタスク一覧取得（0件）を確認した。現行版の `awop-db` で、保存済みTypeScript版の移行SQL全80件が現DBの履歴と一致した。旧版への切戻しとRust版への復帰は未実施。[VPSの配布記録](../../../implementation-tasks/summaries/2026-11/29/20261129T155647Z-staging-rust-cutover.md)・[再登録とDB互換の検証結果](../../../implementation-tasks/summaries/2026-11/29/20261129T173200Z-g1-g2-rust-staging-and-verification.md)
+
+同日、現用Rust版で受付停止、残件0、再起動、データ照合、受付再開、署名済みRunnerのハートビートと一覧取得まで確認した。同じVPSの隔離DBでは、Rust → 旧TypeScript → Rust の2回の切替を通して受付停止と保存済みのOAuth処理を引き継いだ。現用Rust版のアーカイブとsystemd設定は、配布時のダイジェストと照合してVPSに保存した。[VPS検証記録と実測値](../../../implementation-tasks/summaries/2026-11/29/20261129T175545Z-vps-g1-g2-rehearsal.md)
+
+2026-11-30（日本時間）、公開中のStagingを旧TypeScript Control Planeに切り戻す試験と、それに必要な旧アーカイブの確保をG1・G2の受入条件から外した。限定タスクの受領、Lease照会、結果返送、取消し、再接続は、StagingのRust Control Planeと署名済みRust Runnerで検証する。
+
+同日、固定コマンドを `awop-demo` の `main`（`9c41d9d7`）に取り込み、Mac のチェックアウトで終了コード0を確認した。Rust Control Plane の受領・配信・Lease 照会・結果保存はローカルの PostgreSQL で確認した。VPS の登録コミットは `504a6944` で、現行コードマップと受領可能タスクは0件だった。[配布・検証結果と残作業](../../../implementation-tasks/summaries/2026-11/30/20261130T025218Z-g1-g2-staging-demo.md)
+
+その後、Staging VPSをRust版 `c81dc98f` に更新した。VPSで固定コマンドが8.014秒で終了し、同ホストの隔離DBでは受領・配信・Lease照会・結果保存の試験が通過した。共有Stagingでは配布済み85ファイル、操作定義97件、DB移行80件を照合し、署名済みRunnerの認証付き一覧取得を確認した。共有プロジェクトの実行対象は0件で、Runnerによる実タスク完了は未確認。[VPSでの配布と検証](../../../implementation-tasks/summaries/2026-11/30/20261130T035806Z-g1-g2-vps-fixed-command.md)
+
+同日、`awop-demo` の固定コマンドとControl Planeの専用配信・初回解析処理を撤去した。Stagingと署名済みRunnerによる通常タスクの受領・実行・結果返送は未確認。[撤去範囲と検証結果](../../../implementation-tasks/summaries/2026-11/30/20261130T093433Z-remove-staging-fixed-task.md)
+
+複数 Project の DB と Artifact、外部バックアップからの隔離復元、通常処理が混雑した状態での安全処理も切替前に検証する。Staging と署名済み配布物の受入後、G2 で Control Plane の TypeScript 実装とともに、同版のビルド・配布・切戻し経路、移行用の比較器を撤去する。Web の TypeScript 配布は継続する。[Staging の切替手順](../../../deployment/staging/README.md)

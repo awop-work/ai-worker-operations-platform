@@ -7,12 +7,14 @@ if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid required Node.js version in .nvmrc." >&2
   exit 1
 fi
-local_node_version="$(node --version)"
-if [[ "$local_node_version" != "v$required_node_version" ]]; then
-  echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
-  exit 1
-fi
 target="${1:?deployment target is required}"
+if [[ "$target" != "control-plane" ]]; then
+  local_node_version="$(node --version)"
+  if [[ "$local_node_version" != "v$required_node_version" ]]; then
+    echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
+    exit 1
+  fi
+fi
 source_directory="${2:?target source directory is required}"
 application_commit="${3:?target commit is required}"
 application_repository="${4:?target repository is required}"
@@ -26,7 +28,6 @@ if [[ ! -f "$runtime_file" || -L "$runtime_file" ]]; then
   echo "Linux Node.js runtime is missing or invalid." >&2
   exit 1
 fi
-runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$runtime_file")"
 
 case "$target" in
   web)
@@ -87,90 +88,27 @@ cleanup() {
 }
 trap cleanup EXIT
 
+cp -- "$runtime_file" "$temporary_directory/awop-node"
+if [[ "$target" == "control-plane" ]]; then
+  binding="$("$repository_root/scripts/awop-ops" control-plane-preflight \
+    "staging" "$source_directory" "$application_commit" "$application_repository" \
+    "$application_branch" "$migration_compatibility" "$public_base_url" \
+    "$workflow_run_id" "$workflow_run_attempt" "$temporary_directory/preflight-manifest.json" \
+    "$temporary_directory/awop-node")"
+  read -r manifest_checksum bound_commit bound_run_id bound_attempt runtime_checksum extra <<< "$binding"
+  if [[ ! "$manifest_checksum" =~ ^[0-9a-f]{64}$ || "$bound_commit" != "$application_commit" ||
+        "$bound_run_id" != "$workflow_run_id" || "$bound_attempt" != "$workflow_run_attempt" || \
+        ! "$runtime_checksum" =~ ^[0-9a-f]{64}$ || -n "${extra:-}" ]]; then
+    echo "Invalid Control Plane preflight binding." >&2
+    exit 1
+  fi
+else
+runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$temporary_directory/awop-node")"
 node --input-type=module - \
-  "$target" "$source_directory" "$application_commit" "$application_repository" \
-  "$application_branch" "$migration_compatibility" "$public_base_url" \
-  "$workflow_run_id" "$workflow_run_attempt" \
-  "$temporary_directory/preflight-manifest.json" <<'NODE'
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
-const [target, sourceDirectory, commit, repository, branch, compatibility, publicBaseUrl,
-  workflowRunId, workflowRunAttempt, output] =
-  process.argv.slice(2);
-const migrationsRoot = join(sourceDirectory, "prisma", "migrations");
-const migrations = [];
-let schemaChecksum = null;
-
-function prismaSchemaFiles(directory, schemaRoot = directory) {
-  const files = [];
-  for (const name of readdirSync(directory).sort()) {
-    const path = join(directory, name);
-    const relativePath = path.slice(schemaRoot.length + 1).split("/").join("/");
-    if (relativePath === "migrations" || relativePath.startsWith("migrations/")) continue;
-
-    const stats = lstatSync(path);
-    if (stats.isSymbolicLink()) {
-      throw new Error("Control Plane Prisma schema tree cannot contain symbolic links.");
-    }
-    if (stats.isDirectory()) {
-      files.push(...prismaSchemaFiles(path, schemaRoot));
-    } else if (name.endsWith(".prisma")) {
-      if (!stats.isFile()) throw new Error("Control Plane Prisma schema file is invalid.");
-      files.push({ path, relativePath });
-    }
-  }
-  return files.sort((left, right) =>
-    left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0,
-  );
-}
-
-function checksumPrismaSchemaTree(prismaDirectory) {
-  const rootStats = lstatSync(prismaDirectory);
-  if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) {
-    throw new Error("Control Plane Prisma schema directory is invalid.");
-  }
-  const files = prismaSchemaFiles(prismaDirectory);
-  if (!files.some(({ relativePath }) => relativePath === "schema.prisma")) {
-    throw new Error("Control Plane root Prisma schema is missing.");
-  }
-  const checksum = createHash("sha256");
-  for (const { path, relativePath } of files) {
-    const content = readFileSync(path);
-    checksum.update(relativePath);
-    checksum.update("\0");
-    checksum.update(String(content.byteLength));
-    checksum.update("\0");
-    checksum.update(content);
-    checksum.update("\0");
-  }
-  return checksum.digest("hex");
-}
-
-if (target === "control-plane") {
-  const prismaDirectory = join(sourceDirectory, "prisma");
-  const schemaPath = join(prismaDirectory, "schema.prisma");
-  if (!existsSync(schemaPath) || !existsSync(migrationsRoot)) {
-    throw new Error("Control Plane schema or Migration tree is missing.");
-  }
-  schemaChecksum = checksumPrismaSchemaTree(prismaDirectory);
-  const directories = readdirSync(migrationsRoot)
-    .filter((name) => statSync(join(migrationsRoot, name)).isDirectory())
-    .sort();
-  if (directories.length === 0) throw new Error("Control Plane Migration tree is empty.");
-  for (const name of directories) {
-    const migrationPath = join(migrationsRoot, name, "migration.sql");
-    if (!/^[A-Za-z0-9_-]+$/u.test(name) || !existsSync(migrationPath)) {
-      throw new Error("Control Plane Migration tree is invalid.");
-    }
-    migrations.push({
-      name,
-      checksum: createHash("sha256").update(readFileSync(migrationPath)).digest("hex"),
-    });
-  }
-}
-
+  "$target" "$application_commit" "$application_repository" "$application_branch" "$public_base_url" \
+  "$workflow_run_id" "$workflow_run_attempt" "$temporary_directory/preflight-manifest.json" <<'NODE'
+import { writeFileSync } from "node:fs";
+const [target, commit, repository, branch, publicBaseUrl, workflowRunId, workflowRunAttempt, output] = process.argv.slice(2);
 const manifest = {
   schemaVersion: 2,
   environment: "staging",
@@ -180,15 +118,14 @@ const manifest = {
   application: { repository, branch, commit },
   workflowRunId,
   workflowRunAttempt,
-  ...(target === "control-plane" ? { migrationCompatibility: compatibility } : {}),
-  schemaChecksum,
-  migrations,
+  schemaChecksum: null,
+  migrations: [],
 };
 writeFileSync(output, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 NODE
+fi
 
 source_release_id="$target-${application_commit:0:12}"
-cp -- "$runtime_file" "$temporary_directory/awop-node"
 remote_directory="/tmp/awop-preflight-${source_release_id}-${workflow_run_id}-${workflow_run_attempt}"
 ssh "${ssh_options[@]}" "$ssh_target" "mkdir -p -- '$remote_directory' && chmod 700 -- '$remote_directory'"
 scp -P "$ssh_port" \
@@ -202,6 +139,9 @@ scp -P "$ssh_port" \
   "$ssh_target:$remote_directory/"
 
 remote_command="bash -s -- '$remote_directory' '$source_release_id' '$public_base_url' '$required_node_version' '$runtime_checksum'"
+if [[ "$target" == "control-plane" ]]; then
+  remote_command+=" '$manifest_checksum' '$bound_commit' '$bound_run_id' '$bound_attempt'"
+fi
 ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
   < "$repository_root/deployment/staging/remote-preflight.sh"
 

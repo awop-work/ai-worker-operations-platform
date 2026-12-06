@@ -7,10 +7,12 @@ if [[ ! "$required_node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid required Node.js version in .nvmrc." >&2
   exit 1
 fi
-local_node_version="$(node --version)"
-if [[ "$local_node_version" != "v$required_node_version" ]]; then
-  echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
-  exit 1
+if [[ "${DEPLOY_TARGET:-}" != "control-plane" ]]; then
+  local_node_version="$(node --version)"
+  if [[ "$local_node_version" != "v$required_node_version" ]]; then
+    echo "Expected local Node.js v$required_node_version, got $local_node_version." >&2
+    exit 1
+  fi
 fi
 artifact_directory="${1:-$repository_root/release}"
 
@@ -32,6 +34,10 @@ if [[ -L "$artifact_directory/awop-node" ]]; then
   echo "Linux Node.js runtime must be a regular file." >&2
   exit 1
 fi
+if [[ "${DEPLOY_TARGET:-}" == "control-plane" ]]; then
+  deploy_values="$("$repository_root/scripts/awop-ops" validate-control-plane-deploy production "$artifact_directory")"
+  IFS=$'\t' read -r target release_id source_release_id base_url release_runtime runtime_checksum <<< "$deploy_values"
+else
 runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$artifact_directory/awop-node")"
 
 manifest_values="$(node --input-type=module - "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" <<'NODE'
@@ -87,6 +93,8 @@ NODE
 )"
 
 IFS=$'\t' read -r target release_id source_release_id base_url <<< "$manifest_values"
+
+fi
 
 remote_directory="/tmp/awop-deploy-${release_id}-${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
 ssh_target="$ssh_user@$AWOP_PRODUCTION_HOST"

@@ -32,9 +32,36 @@ if [[ "$node_version" != "v$required_node_version" ]]; then
   exit 1
 fi
 manifest="$preflight_directory/preflight-manifest.json"
+if [[ ! -f "$manifest" || -L "$manifest" ]]; then
+  echo "Preflight manifest is missing or invalid." >&2
+  exit 1
+fi
 chmod 600 -- "$manifest"
 
-manifest_values="$("$bootstrap_node" --input-type=module - "$manifest" 2>/dev/null <<'NODE'
+case "$source_release_id" in
+  control-plane-*)
+    manifest_checksum="${6:?Control Plane manifest checksum is required}"
+    application_commit="${7:?Control Plane commit is required}"
+    workflow_run_id="${8:?Control Plane run id is required}"
+    workflow_run_attempt="${9:?Control Plane attempt is required}"
+    if [[ $# != 9 || ! "$manifest_checksum" =~ ^[0-9a-f]{64}$ ||
+          ! "$application_commit" =~ ^[0-9a-f]{40}$ ||
+          ! "$workflow_run_id" =~ ^[1-9][0-9]*$ || ! "$workflow_run_attempt" =~ ^[1-9][0-9]*$ ||
+          "$source_release_id" != "control-plane-${application_commit:0:12}" ]]; then
+      echo "Invalid Control Plane preflight binding." >&2
+      exit 1
+    fi
+    actual_manifest_checksum="$(sha256sum -- "$manifest")"
+    if [[ "${actual_manifest_checksum%% *}" != "$manifest_checksum" ]]; then
+      echo "Control Plane preflight manifest checksum mismatch." >&2
+      exit 1
+    fi
+    target="control-plane"
+    migration_compatibility="expand-compatible"
+    ;;
+  web-*)
+    if [[ $# != 5 ]]; then echo "Invalid Web preflight arguments." >&2; exit 1; fi
+    manifest_values="$("$bootstrap_node" --input-type=module - "$manifest" 2>/dev/null <<'NODE'
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
@@ -62,23 +89,7 @@ if (manifest.sourceReleaseId !== `${manifest.target}-${manifest.application.comm
 }
 if (manifest.publicBaseUrl !== "https://awop.app") throw new Error("Invalid Production URL.");
 if (!Array.isArray(manifest.migrations)) throw new Error("Invalid preflight Migration list.");
-if (manifest.target === "control-plane") {
-  if (manifest.migrationCompatibility !== "expand-compatible") {
-    throw new Error("Control Plane compatibility declaration is missing.");
-  }
-  if (!/^[0-9a-f]{64}$/u.test(manifest.schemaChecksum ?? "") || manifest.migrations.length === 0) {
-    throw new Error("Control Plane schema or Migration tree is invalid.");
-  }
-  const names = new Set();
-  for (const migration of manifest.migrations) {
-    if (!/^[A-Za-z0-9_-]+$/u.test(migration.name ?? "") ||
-        !/^[0-9a-f]{64}$/u.test(migration.checksum ?? "") ||
-        names.has(migration.name)) {
-      throw new Error("Control Plane Migration tree is invalid.");
-    }
-    names.add(migration.name);
-  }
-} else if (manifest.migrations.length !== 0 || manifest.schemaChecksum !== null) {
+if (manifest.target !== "web" || manifest.migrations.length !== 0 || manifest.schemaChecksum !== null) {
   throw new Error("Web preflight unexpectedly contains Migration data.");
 }
 console.log(manifest.target);
@@ -98,6 +109,9 @@ application_commit="${manifest_values_array[1]}"
 migration_compatibility="${manifest_values_array[2]}"
 workflow_run_id="${manifest_values_array[3]}"
 workflow_run_attempt="${manifest_values_array[4]}"
+    ;;
+  *) echo "Invalid preflight source release id." >&2; exit 1 ;;
+esac
 
 if [[ "$source_release_id" != "$target-${application_commit:0:12}" || "$public_base_url" != "https://awop.app" ]]; then
   echo "Production preflight release identity does not match." >&2

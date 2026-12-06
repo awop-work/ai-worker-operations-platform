@@ -52,11 +52,6 @@ jobs:
       - name: Check out deployment repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-
       - name: Resolve deploy targets
         id: plan
         shell: bash
@@ -64,7 +59,7 @@ jobs:
           DEPLOY_TARGET: ${{ inputs.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-        run: node scripts/deployment/resolve-notified-target.ts deployment/staging/release.json >> "$GITHUB_OUTPUT"
+        run: scripts/awop-ops resolve-notified-target deployment/staging/release.json >> "$GITHUB_OUTPUT"
 
   build:
     if: ${{ github.ref == 'refs/heads/main' && github.repository == 'awop-work/ai-worker-operations-platform' }}
@@ -94,37 +89,8 @@ jobs:
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
           SOURCE_REPOSITORY: ${{ inputs.source_repository }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
-          import { readFileSync } from "node:fs";
-
-          const release = JSON.parse(
-            readFileSync("deployment/staging/release.json", "utf8"),
-          );
-          const target = process.env.DEPLOY_TARGET;
-          const sourceRepository = process.env.SOURCE_REPOSITORY?.trim() ?? "";
-          const entries = {
-            web: release.web,
-            "control-plane": release.controlPlane,
-          };
-          const entry = entries[target];
-
-          if (entry === undefined) {
-            throw new Error("Unsupported deploy target.");
-          }
-          if (sourceRepository !== entry.repository) {
-            throw new Error("source_repository does not match the matrix target.");
-          }
-
-          const runtime = target === "control-plane" ? "rust" : "node";
-          console.log(`runtime=${runtime}`);
-          console.log(`repository=${entry.repository}`);
-          console.log(`ref=${entry.branch}`);
-          console.log(`branch=${entry.branch}`);
-          console.log(`migration_compatibility=${release.controlPlane.migrationCompatibility}`);
-          console.log(`public_base_url=${release.publicBaseUrl}`);
-          NODE
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: scripts/awop-ops resolve-notified-target deployment/staging/release.json --source >> "$GITHUB_OUTPUT"
 
       - name: Check out target application
         uses: actions/checkout@v4

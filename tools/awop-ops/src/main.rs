@@ -1,5 +1,6 @@
 mod local;
 mod probe;
+mod preflight;
 mod recovery;
 mod release;
 mod traceability;
@@ -15,8 +16,15 @@ fn run() -> Result<(), String> {
             traceability::run(&command)
         }
         "verify-migrations" | "verify-application" => probe::run(&command, &args),
-        "local-configure" | "local-web" | "local-https" => local::run(&command, &args),
+        "local-configure" | "local-web" | "local-control-plane" | "local-db-migrate" | "local-db-test" | "local-https" => {
+            local::run(&command, &args)
+        }
+        "control-plane-preflight" => preflight::run(&args),
         "control-plane-rust-release" => release::run(&args),
+        "validate-control-plane-deploy" => release::validate_deploy(&args),
+        "accept-staging-receipt" => release::accept_staging_receipt(&args, io::stdin().lock()),
+        "resolve-notified-target" => release::resolve_notification(&args),
+        "validate-release-config" => release::validate_configuration(&args),
         "recovery-decision" | "backup-gate" if args.is_empty() => {
             let output = recovery::evaluate(&command, io::stdin().lock())?;
             println!("{output}");
@@ -25,7 +33,7 @@ fn run() -> Result<(), String> {
         _ => Err(concat!(
             "Usage: awop-ops <check-traceability|check-decision-mapping|",
             "check-open-decisions|verify-migrations|verify-application|local-configure|",
-            "local-https|local-web|recovery-decision|backup-gate|control-plane-rust-release>"
+            "local-https|local-web|local-control-plane|local-db-migrate|local-db-test|recovery-decision|backup-gate|control-plane-rust-release|resolve-notified-target|validate-release-config>"
         )
         .into()),
     }
