@@ -210,6 +210,16 @@ jobs:
             fi
           '
 
+      - name: Build Rust Control Plane preflight binary on Linux amd64
+        if: ${{ steps.release.outputs.runtime == 'rust' }}
+        uses: ./.github/actions/build-rust-control-plane
+        with:
+          environment: staging
+          commit: ${{ steps.resolved.outputs.application_sha }}
+          phase: preflight
+        env:
+          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+
       - name: Prepare Staging SSH credential for preflight
         env:
           AWOP_STAGING_SSH_PRIVATE_KEY: ${{ secrets.AWOP_STAGING_SSH_PRIVATE_KEY }}
@@ -236,6 +246,10 @@ jobs:
           AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-preflight-known-hosts
         run: |
           set -euo pipefail
+          preflight_runtime="$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}/.awop-runtime/bin/node"
+          if [[ "$DEPLOY_TARGET" == "control-plane" ]]; then
+            preflight_runtime="$RUNNER_TEMP/awop-cp-rust-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/awop-ops"
+          fi
           bash deployment/staging/preflight.sh \
             "$DEPLOY_TARGET" \
             "$GITHUB_WORKSPACE/sources/application" \
@@ -246,7 +260,8 @@ jobs:
             "$PUBLIC_BASE_URL" \
             "$GITHUB_RUN_ID" \
             "$GITHUB_RUN_ATTEMPT" \
-            "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}/.awop-runtime/bin/node"
+            "$preflight_runtime" \
+            "$RUNNER_TEMP/awop-cp-rust-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/awop-db"
 
       - name: Remove Staging preflight SSH credential
         if: always()
@@ -400,8 +415,7 @@ jobs:
         with:
           environment: staging
           commit: ${{ steps.resolved.outputs.application_sha }}
-        env:
-          AWOP_PROTOCOL_DEPLOY_KEY: ${{ secrets.AWOP_PROTOCOL_DEPLOY_KEY }}
+          phase: release
 
       - name: Prepare Staging SSH credential
         env:
@@ -441,5 +455,6 @@ jobs:
             "$RUNNER_TEMP/awop-staging-protocol-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}.git" \
             "$RUNNER_TEMP/awop-runtime-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${DEPLOY_TARGET}" \
             "$RUNNER_TEMP/awop-release-build-$DEPLOY_TARGET" \
+            "$RUNNER_TEMP/awop-cp-rust-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             "$GITHUB_WORKSPACE/sources/application"
 

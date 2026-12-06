@@ -20,6 +20,8 @@ fn run() -> Result<(), String> {
             local::run(&command, &args)
         }
         "control-plane-preflight" => preflight::run(&args),
+        "control-plane-preflight-plan" => preflight::plan(&args),
+        "control-plane-preflight-record" => preflight::record(&args),
         "control-plane-rust-release" => release::run(&args),
         "validate-control-plane-deploy" => release::validate_deploy(&args),
         "accept-staging-receipt" => release::accept_staging_receipt(&args, io::stdin().lock()),
