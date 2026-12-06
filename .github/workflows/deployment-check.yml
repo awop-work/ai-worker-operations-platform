@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   validate:
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: ubuntu-latest
     steps:
       - name: Check out deployment repository
         uses: actions/checkout@v4
