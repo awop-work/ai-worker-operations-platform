@@ -429,6 +429,7 @@ jobs:
       - name: Deploy Production release
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
+          AWOP_RUST_DEPLOY_OPS: ${{ runner.temp }}/awop-cp-rust-production-${{ github.run_id }}-${{ github.run_attempt }}/awop-ops
           AWOP_PRODUCTION_HOST: ${{ secrets.AWOP_PRODUCTION_HOST }}
           AWOP_PRODUCTION_SSH_KEY_FILE: ${{ runner.temp }}/awop-production-deploy-key
           AWOP_PRODUCTION_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-production-known-hosts

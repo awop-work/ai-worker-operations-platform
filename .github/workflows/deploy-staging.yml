@@ -432,6 +432,7 @@ jobs:
       - name: Deploy Staging release
         env:
           DEPLOY_TARGET: ${{ matrix.target }}
+          AWOP_RUST_DEPLOY_OPS: ${{ runner.temp }}/awop-cp-rust-staging-${{ github.run_id }}-${{ github.run_attempt }}/awop-ops
           AWOP_STAGING_HOST: ${{ secrets.AWOP_STAGING_HOST }}
           AWOP_STAGING_SSH_KEY_FILE: ${{ runner.temp }}/awop-staging-deploy-key
           AWOP_STAGING_KNOWN_HOSTS_FILE: ${{ runner.temp }}/awop-staging-known-hosts

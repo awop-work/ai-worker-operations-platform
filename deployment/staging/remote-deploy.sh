@@ -15,22 +15,37 @@ if [[ ! "$runtime_checksum" =~ ^[0-9a-f]{64}$ ]]; then
   echo "Invalid Node.js runtime checksum." >&2
   exit 1
 fi
-bootstrap_node="$incoming_directory/awop-node"
-if [[ ! -f "$bootstrap_node" || -L "$bootstrap_node" ]]; then
-  echo "Node.js runtime is missing or invalid." >&2
-  exit 1
-fi
-actual_checksum="$(sha256sum -- "$bootstrap_node")"
-if [[ "${actual_checksum%% *}" != "$runtime_checksum" ]]; then
-  echo "Node.js runtime checksum mismatch." >&2
-  exit 1
-fi
+ops_checksum="${7:-}"
 chmod 711 -- "$incoming_directory"
-chmod 755 -- "$bootstrap_node"
-node_version="$("$bootstrap_node" --version)"
-if [[ "$node_version" != "v$required_node_version" ]]; then
-  echo "Expected Node.js v$required_node_version, got $node_version." >&2
-  exit 1
+if [[ -n "$ops_checksum" ]]; then
+  bootstrap_ops="$incoming_directory/awop-ops"
+  if [[ ! "$ops_checksum" =~ ^[0-9a-f]{64}$ || ! -f "$bootstrap_ops" || -L "$bootstrap_ops" ]]; then
+    echo "Missing or invalid Rust Control Plane deploy verifier." >&2
+    exit 1
+  fi
+  actual_checksum="$(sha256sum -- "$bootstrap_ops")"
+  if [[ "${actual_checksum%% *}" != "$ops_checksum" ]]; then
+    echo "Rust Control Plane deploy verifier checksum mismatch." >&2
+    exit 1
+  fi
+  chmod 755 -- "$bootstrap_ops"
+else
+  bootstrap_node="$incoming_directory/awop-node"
+  if [[ ! -f "$bootstrap_node" || -L "$bootstrap_node" ]]; then
+    echo "Node.js runtime is missing or invalid." >&2
+    exit 1
+  fi
+  actual_checksum="$(sha256sum -- "$bootstrap_node")"
+  if [[ "${actual_checksum%% *}" != "$runtime_checksum" ]]; then
+    echo "Node.js runtime checksum mismatch." >&2
+    exit 1
+  fi
+  chmod 755 -- "$bootstrap_node"
+  node_version="$("$bootstrap_node" --version)"
+  if [[ "$node_version" != "v$required_node_version" ]]; then
+    echo "Expected Node.js v$required_node_version, got $node_version." >&2
+    exit 1
+  fi
 fi
 manifest="$incoming_directory/release-manifest.json"
 
@@ -38,6 +53,10 @@ cd "$incoming_directory"
 sha256sum -c SHA256SUMS
 
 manifest_values=()
+if [[ -n "$ops_checksum" ]]; then
+  manifest_output="$("$bootstrap_ops" verify-control-plane-deploy-input staging "$incoming_directory")"
+  while IFS= read -r value; do manifest_values+=("$value"); done <<< "$manifest_output"
+else
 while IFS= read -r value; do manifest_values+=("$value"); done < <("$bootstrap_node" --input-type=module - "$incoming_directory/release-manifest.json" "$incoming_directory/application.tar.gz" "$incoming_directory/service.unit" <<'NODE'
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -102,6 +121,7 @@ console.log(manifest.artifactDigest);
 console.log(runtime);
 NODE
 )
+fi
 
 target="${manifest_values[0]}"
 application_commit="${manifest_values[1]}"
@@ -111,6 +131,11 @@ workflow_run_attempt="${manifest_values[4]}"
 source_release_id="${manifest_values[5]}"
 artifact_digest="${manifest_values[6]}"
 release_runtime="${manifest_values[7]}"
+
+if [[ "$release_runtime" == "rust" && -z "$ops_checksum" ]]; then
+  echo "Rust Control Plane deploy requires a verified Rust deploy tool." >&2
+  exit 1
+fi
 
 path_prefix=""
 if [[ "${AWOP_DEPLOY_TEST_MODE:-}" == "true" ]]; then
@@ -178,8 +203,11 @@ record_file="$(host_path "/var/lib/awop/deployments/$release_id.attempt-$workflo
 
 preflight_record_file="$(host_path "/var/lib/awop/deployments/$source_release_id.attempt-$workflow_run_id-$workflow_run_attempt.json")"
 
-if ! preflight_metadata_json="$(
+if ! preflight_metadata="$(
   sudo -n cat -- "$preflight_record_file" 2>/dev/null |
+    if [[ "$release_runtime" == "rust" ]]; then
+      "$bootstrap_ops" verify-control-plane-preflight "$manifest" 2>/dev/null
+    else
     "$bootstrap_node" --input-type=module -e '
 import { readFileSync } from "node:fs";
 
@@ -202,12 +230,6 @@ function hasPendingMigrationEvidence() {
     new Set(pendingMigrations).size === pendingMigrations.length;
 }
 
-if (manifest.runtime === "rust" && (
-  !Array.isArray(manifest.migrations) || manifest.migrations.length === 0 ||
-  JSON.stringify(manifest.migrations) !== JSON.stringify(preflight.migration?.sourceMigrations)
-)) {
-  throw new Error("Rust archive migration checksums do not match source preflight.");
-}
 if (preflight.status !== "preflight-succeeded" ||
     !matchesDeploymentAttempt() || !hasPendingMigrationEvidence()) {
   throw new Error("No matching successful Staging preflight record.");
@@ -218,13 +240,11 @@ process.stdout.write(JSON.stringify({
   stages: preflight.stages,
 }));
     ' "$manifest" 2>/dev/null
+    fi
 )"; then
   echo "A matching successful Staging preflight record is required before deployment." >&2
   exit 1
 fi
-preflight_migration_status="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.parse(process.argv[1]).preMigrationStatus ?? "not-checked")' "$preflight_metadata_json")"
-pending_migrations_json="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).pendingMigrations))' "$preflight_metadata_json")"
-
 record_temp="$(mktemp)"
 deployment_status="in_progress"
 current_stage="configuration"
@@ -239,6 +259,17 @@ rollback_health_status="not-checked"
 rollback_schema_status="not-checked"
 prior_schema_compatibility="unknown"
 stage_results=()
+if [[ "$release_runtime" == "rust" ]]; then
+  {
+    IFS= read -r preflight_migration_status
+    IFS= read -r pending_migrations_json
+    while IFS= read -r stage_result; do
+      [[ -n "$stage_result" ]] && stage_results+=("$stage_result")
+    done
+  } <<< "$preflight_metadata"
+else
+preflight_migration_status="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.parse(process.argv[1]).preMigrationStatus ?? "not-checked")' "$preflight_metadata")"
+pending_migrations_json="$("$bootstrap_node" --input-type=module -e 'process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).pendingMigrations))' "$preflight_metadata")"
 while IFS= read -r stage_result; do
   [[ -n "$stage_result" ]] && stage_results+=("$stage_result")
 done < <("$bootstrap_node" --input-type=module -e '
@@ -246,29 +277,15 @@ done < <("$bootstrap_node" --input-type=module -e '
   for (const [stage, result] of Object.entries(metadata.stages ?? {})) {
     console.log(`${stage}:${result}`);
   }
-' "$preflight_metadata_json")
+' "$preflight_metadata")
+fi
 stage_results+=("build:succeeded")
 
-record_release() {
-  local stages
-  stages="$(printf '%s\n' "${stage_results[@]}")"
-  DEPLOYMENT_STATUS="$deployment_status" \
-    CURRENT_STAGE="$current_stage" \
-    PRE_MIGRATION_STATUS="$pre_migration_status" \
-    POST_MIGRATION_STATUS="$post_migration_status" \
-    APPLIED_MIGRATIONS_JSON="$applied_migrations_json" \
-    PRIOR_SERVICE_STOP_STATUS="$prior_service_stop_status" \
-    ROLLBACK_STATUS="$rollback_status" \
-    ROLLBACK_REASON="$rollback_reason" \
-    ROLLBACK_HEALTH_STATUS="$rollback_health_status" \
-    ROLLBACK_SCHEMA_STATUS="$rollback_schema_status" \
-    PRIOR_SCHEMA_COMPATIBILITY="$prior_schema_compatibility" \
-    PREFLIGHT_MIGRATION_STATUS="$preflight_migration_status" \
-    PENDING_MIGRATIONS_JSON="$pending_migrations_json" \
-    MIGRATION_COMPATIBILITY="$migration_compatibility" \
-    PREVIOUS_RELEASE_ID="$previous_release_id" \
-    STAGE_RESULTS="$stages" \
-    "$bootstrap_node" --input-type=module - "$manifest" <<'NODE' > "$record_temp"
+write_record_json() {
+  if [[ "$release_runtime" == "rust" ]]; then
+    "$bootstrap_ops" write-control-plane-release-record staging < "$manifest"
+  else
+    "$bootstrap_node" --input-type=module - "$manifest" <<'NODE'
 import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
@@ -346,6 +363,29 @@ const record = {
 };
 process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
 NODE
+  fi
+}
+
+record_release() {
+  local stages
+  stages="$(printf '%s\n' "${stage_results[@]}")"
+  DEPLOYMENT_STATUS="$deployment_status" \
+    CURRENT_STAGE="$current_stage" \
+    PRE_MIGRATION_STATUS="$pre_migration_status" \
+    POST_MIGRATION_STATUS="$post_migration_status" \
+    APPLIED_MIGRATIONS_JSON="$applied_migrations_json" \
+    PRIOR_SERVICE_STOP_STATUS="$prior_service_stop_status" \
+    ROLLBACK_STATUS="$rollback_status" \
+    ROLLBACK_REASON="$rollback_reason" \
+    ROLLBACK_HEALTH_STATUS="$rollback_health_status" \
+    ROLLBACK_SCHEMA_STATUS="$rollback_schema_status" \
+    PRIOR_SCHEMA_COMPATIBILITY="$prior_schema_compatibility" \
+    PREFLIGHT_MIGRATION_STATUS="$preflight_migration_status" \
+    PENDING_MIGRATIONS_JSON="$pending_migrations_json" \
+    MIGRATION_COMPATIBILITY="$migration_compatibility" \
+    PREVIOUS_RELEASE_ID="$previous_release_id" \
+    STAGE_RESULTS="$stages" \
+    write_record_json > "$record_temp"
   sudo install -d -o root -g root -m 0755 "$(dirname "$record_file")"
   sudo install -o root -g root -m 0644 "$record_temp" "$record_file"
 }
@@ -353,7 +393,21 @@ NODE
 publish_release_record() {
   if [[ "$deployment_status" != "succeeded" ]]; then
     local prior_status
-    if ! prior_status="$(sudo -n "$bootstrap_node" --input-type=module - "$release_record_file" <<'NODE'
+    if ! prior_status="$(
+      if [[ "$release_runtime" == "rust" ]]; then
+        sudo -n sh -ec '
+          record="$1"
+          test -d "${record%/*}"
+          test ! -L "$record"
+          if [ -e "$record" ]; then
+            test -f "$record"
+            exec cat -- "$record"
+          fi
+          printf "%s\n" "{}"
+        ' awop-read-release-record "$release_record_file" |
+          "$bootstrap_ops" release-record-status
+      else
+        sudo -n "$bootstrap_node" --input-type=module - "$release_record_file" <<'NODE'
 import { readFileSync } from "node:fs";
 const [recordPath] = process.argv.slice(2);
 let contents;
@@ -365,6 +419,7 @@ try {
 }
 process.stdout.write(JSON.parse(contents).status === "succeeded" ? "succeeded" : "");
 NODE
+      fi
     )"; then
       return 1
     fi
@@ -500,7 +555,11 @@ rollback_after_application_failure() {
     return 0
   fi
   local prior_runtime
-  if ! prior_runtime="$("$bootstrap_node" --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
+  if ! prior_runtime="$(
+    if [[ "$release_runtime" == "rust" ]]; then
+      "$bootstrap_ops" verify-prior-release staging "$previous_release_id" "$target" "$migration_compatibility_verified" < "$prior_record"
+    else
+      "$bootstrap_node" --input-type=module - "$prior_record" "$previous_release_id" "$target" "$migration_compatibility_verified" <<'NODE'
 import { readFileSync } from "node:fs";
 const [recordPath, releaseId, target, migrationCompatible] = process.argv.slice(2);
 try {
@@ -539,6 +598,7 @@ try {
   process.exit(1);
 }
 NODE
+    fi
   )"; then
     rollback_reason="previous-release-unverified"
     stop_after_failed_recovery
@@ -688,7 +748,7 @@ finish_record() {
     echo "Failed to publish the successful Staging release record." >&2
     exit_status=1
   elif [[ "$release_runtime" == "rust" ]]; then
-    printf 'AWOP_ACCEPTED_RELEASE %s\n' "$("$bootstrap_node" -e 'console.log(JSON.stringify(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))))' "$record_temp")"
+    printf 'AWOP_ACCEPTED_RELEASE %s\n' "$("$bootstrap_ops" compact-release-record < "$record_temp")"
   fi
   rm -f "$record_temp"
   exit "$exit_status"
@@ -753,20 +813,7 @@ fi
 
 current_stage="release-preparation"
 if [[ "$release_runtime" == "rust" ]]; then
-  # Validate entry types and names before extracting with elevated permissions.
-  if ! archive_entries="$(LC_ALL=C TAR_OPTIONS= tar -tvzf application.tar.gz)" ||
-     ! "$bootstrap_node" --input-type=module - "$archive_entries" <<'NODE'
-const seen = new Set();
-for (const entry of process.argv[2].split("\n")) {
-  const path = / (\.\/[A-Za-z0-9_./-]*)$/u.exec(entry)?.[1];
-  if (path === undefined || seen.has(path)) process.exit(1);
-  seen.add(path);
-  if (entry.startsWith("drwxr-xr-x") && /^(?:\.\/|\.\/(?:bin|prisma|prisma\/migrations(?:\/[A-Za-z0-9_-]+)?)\/)$/u.test(path)) continue;
-  const expectedMode = path.startsWith("./bin/") ? "-rwxr-xr-x" : "-rw-r--r--";
-  if (entry.startsWith(expectedMode) && /^\.\/(?:README\.md|operations\.json|RELEASE-MANIFEST\.json|bin\/awop-(?:db|control-plane)|prisma\/migrations\/(?:migration_lock\.toml|[A-Za-z0-9_-]+\/migration\.sql))$/u.test(path)) continue;
-  process.exit(1);
-}
-NODE
+  if ! "$bootstrap_ops" verify-control-plane-archive application.tar.gz
   then
     echo "Unsafe Rust Control Plane archive." >&2
     exit 1
@@ -838,29 +885,7 @@ else
   sudo chmod -R o-rwx "$release_root"
 fi
 if [[ "$release_runtime" == "rust" ]]; then
-  rust_migrations="$("$bootstrap_node" -e 'console.log(JSON.stringify(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).migrations))' "$manifest")"
-  if ! sudo -u awop-control-plane "$bootstrap_node" --input-type=module - "$release_root" "$rust_migrations" <<'NODE'
-import { createHash } from "node:crypto";
-import { lstatSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-const [root, migrationJson] = process.argv.slice(2);
-const migrations = JSON.parse(migrationJson);
-const files = JSON.parse(readFileSync(join(root, "RELEASE-MANIFEST.json"), "utf8")).files;
-for (const name of ["awop-control-plane", "awop-db"]) {
-  const path = `bin/${name}`;
-  const file = join(root, path);
-  const mode = lstatSync(file).mode;
-  const content = readFileSync(file);
-  if ((mode & 0o177770) !== 0o100750 || !content.subarray(0, 6).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1])) ||
-      content.length < 64 || content.readUInt16LE(18) !== 62 ||
-      createHash("sha256").update(content).digest("hex") !== files[path]) process.exit(1);
-}
-for (const { name, checksum } of migrations) {
-  const path = `prisma/migrations/${name}/migration.sql`;
-  if (files[path] !== checksum ||
-      createHash("sha256").update(readFileSync(join(root, path))).digest("hex") !== checksum) process.exit(1);
-}
-NODE
+  if ! sudo -u awop-control-plane "$bootstrap_ops" verify-control-plane-files "$release_root" < "$manifest"
   then
     echo "Rust Control Plane release files or migration checksums do not match the manifest." >&2
     exit 1
@@ -954,16 +979,7 @@ if [[ "$target" == "control-plane" ]]; then
   if [[ "$release_runtime" == "rust" ]]; then
     rust_migration_plan="$(mktemp "$incoming_directory/migration-plan.XXXXXXXX")"
     if ! run_rust_db "$release_root" plan-local "$release_root/prisma/migrations" > "$rust_migration_plan" ||
-       ! "$bootstrap_node" --input-type=module - "$rust_migration_plan" "$manifest" "$pending_migrations_json" <<'NODE'
-import { readFileSync } from "node:fs";
-const [planFile, manifestFile, pendingJson] = process.argv.slice(2);
-const plan = JSON.parse(readFileSync(planFile, "utf8"));
-const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-const names = JSON.parse(pendingJson);
-const expected = manifest.migrations.filter(({ name }) => names.includes(name));
-if (plan.version !== 1 || expected.length !== names.length ||
-    JSON.stringify(plan.pending) !== JSON.stringify(expected)) process.exit(1);
-NODE
+       ! "$bootstrap_ops" verify-control-plane-plan "$rust_migration_plan" "$manifest" "$pending_migrations_json"
     then
       echo "Rust Control Plane migration plan does not match the verified preflight." >&2
       exit 1
@@ -1147,6 +1163,13 @@ if [[ "$target" == "control-plane" ]]; then
       exit 1
     fi
   fi
+  if [[ "$release_runtime" == "rust" ]]; then
+    if [[ "$pending_migrations_json" == "[]" ]]; then
+      applied_migrations_json='{"status":"none","names":[]}'
+    else
+      printf -v applied_migrations_json '{"status":"applied","names":%s}' "$pending_migrations_json"
+    fi
+  else
   applied_migrations_json="$("$bootstrap_node" --input-type=module - "$pending_migrations_json" <<'NODE'
 const [pendingJson] = process.argv.slice(2);
 const names = JSON.parse(pendingJson);
@@ -1156,6 +1179,7 @@ if (!Array.isArray(names) || names.some((name) => typeof name !== "string")) {
 process.stdout.write(JSON.stringify({ status: names.length === 0 ? "none" : "applied", names }));
 NODE
 )"
+  fi
   post_migration_status="up-to-date"
   record_stage "migration-recheck" "succeeded"
 fi
