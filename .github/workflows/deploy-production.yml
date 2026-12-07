@@ -129,9 +129,12 @@ jobs:
             fi
           fi
           docker info >/dev/null
-          docker pull --platform linux/amd64 "node:$(node -p 'process.versions.node')-bookworm"
+          if [[ "${{ matrix.target == 'web' }}" == "true" ]]; then
+            docker pull --platform linux/amd64 "node:$(node -p 'process.versions.node')-bookworm"
+          fi
 
       - name: Prepare AWOP Node.js runtime
+        if: ${{ matrix.target == 'web' }}
         shell: bash
         env:
           DEPLOY_TARGET: ${{ matrix.target }}

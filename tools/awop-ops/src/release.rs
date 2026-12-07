@@ -1041,14 +1041,13 @@ pub fn validate_deploy(args: &[String]) -> Result<(), String> {
     let manifest = record(&directory.join("release-manifest.json"))?;
     let archive = read(&directory.join("application.tar.gz"))?;
     let unit = read(&directory.join("service.unit"))?;
-    let bootstrap = read(&directory.join("awop-node"))?;
     read(&directory.join("SHA256SUMS"))?;
-    let fields = deploy_fields(environment, &manifest, &archive, &unit, &bootstrap)?;
+    let fields = deploy_fields(environment, &manifest, &archive, &unit)?;
     print!("{fields}");
     Ok(())
 }
 
-fn deploy_fields(environment: &str, manifest: &Value, archive: &[u8], unit: &[u8], bootstrap: &[u8]) -> Result<String, String> {
+fn deploy_fields(environment: &str, manifest: &Value, archive: &[u8], unit: &[u8]) -> Result<String, String> {
     let url = match environment {
         "staging" => "https://stg.awop.app",
         "production" => "https://awop.app",
@@ -1065,7 +1064,7 @@ fn deploy_fields(environment: &str, manifest: &Value, archive: &[u8], unit: &[u8
         || manifest["publicBaseUrl"] != url {
         return Err("Invalid Control Plane release manifest or artifact digest".into());
     }
-    Ok(format!("control-plane\t{release_id}\t{source_id}\t{url}\trust\t{}", hash(bootstrap)))
+    Ok(format!("control-plane\t{release_id}\t{source_id}\t{url}\trust"))
 }
 
 /// Validate a Rust remote-deploy manifest against its archive and service unit.
@@ -1077,7 +1076,7 @@ pub fn validate_remote_manifest(
     archive: &[u8],
     unit: &[u8],
 ) -> Result<String, String> {
-    deploy_fields(environment, manifest, archive, unit, &[])?;
+    deploy_fields(environment, manifest, archive, unit)?;
     let commit = manifest["application"]["commit"]
         .as_str()
         .ok_or("Invalid commit")?;
@@ -1138,26 +1137,26 @@ mod deploy_tests {
 
     #[test]
     fn validates_both_deploy_environments_before_emitting_fields() {
-        let (archive, unit, bootstrap) = (b"archive".as_slice(), b"unit".as_slice(), b"node".as_slice());
+        let (archive, unit) = (b"archive".as_slice(), b"unit".as_slice());
         let commit = "a".repeat(40);
         let digest = release_digest(archive, unit);
         let source = format!("control-plane-{}", &commit[..12]);
         let id = format!("{source}-{}", &digest[..16]);
         for (environment, url) in [("staging", "https://stg.awop.app"), ("production", "https://awop.app")] {
             let manifest = json!({"schemaVersion": 3, "target": "control-plane", "runtime": "rust", "application": {"commit": commit}, "artifactDigest": digest, "sourceReleaseId": source, "releaseId": id, "publicBaseUrl": url});
-            assert_eq!(deploy_fields(environment, &manifest, archive, unit, bootstrap).unwrap(), format!("control-plane\t{id}\t{source}\t{url}\trust\t{}", hash(bootstrap)));
+            assert_eq!(deploy_fields(environment, &manifest, archive, unit).unwrap(), format!("control-plane\t{id}\t{source}\t{url}\trust"));
             for spelling in ["3.0", "3e0"] {
                 let mut equivalent = manifest.clone();
                 equivalent["schemaVersion"] = serde_json::from_str(spelling).unwrap();
-                assert_eq!(deploy_fields(environment, &equivalent, archive, unit, bootstrap).unwrap(), deploy_fields(environment, &manifest, archive, unit, bootstrap).unwrap(), "{spelling}");
+                assert_eq!(deploy_fields(environment, &equivalent, archive, unit).unwrap(), deploy_fields(environment, &manifest, archive, unit).unwrap(), "{spelling}");
             }
             for (pointer, value) in [("/schemaVersion", json!(2)), ("/schemaVersion", json!("3")), ("/schemaVersion", json!(null)), ("/schemaVersion", json!(true)), ("/schemaVersion", json!([])), ("/schemaVersion", json!({})), ("/target", json!("web")), ("/runtime", json!("node")), ("/application/commit", json!("A".repeat(40))), ("/artifactDigest", json!("bad")), ("/sourceReleaseId", json!("bad")), ("/releaseId", json!("bad")), ("/publicBaseUrl", json!("https://wrong.example"))] {
                 let mut invalid = manifest.clone();
                 *invalid.pointer_mut(pointer).unwrap() = value;
-                assert!(deploy_fields(environment, &invalid, archive, unit, bootstrap).is_err(), "{pointer}");
+                assert!(deploy_fields(environment, &invalid, archive, unit).is_err(), "{pointer}");
             }
-            assert!(deploy_fields(environment, &manifest, b"changed", unit, bootstrap).is_err());
-            assert!(deploy_fields(environment, &manifest, archive, b"changed", bootstrap).is_err());
+            assert!(deploy_fields(environment, &manifest, b"changed", unit).is_err());
+            assert!(deploy_fields(environment, &manifest, archive, b"changed").is_err());
         }
     }
 }
@@ -1355,7 +1354,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         environment,
         archive_path,
         output,
-        bootstrap,
         source,
         commit,
         run_id,
@@ -1363,7 +1361,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         rest @ ..,
     ] = args
     else {
-        return Err("Usage: control-plane-rust-release <staging|production> <archive> <new-output> <bootstrap-node> <source> <commit> <run> <attempt> [accepted-staging-directory]".into());
+        return Err("Usage: control-plane-rust-release <staging|production> <archive> <new-output> <source> <commit> <run> <attempt> [accepted-staging-directory]".into());
     };
     let (branch, origin) = match (environment.as_str(), rest.len()) {
         ("staging", 0) => ("develop", "https://stg.awop.app"),
@@ -1450,8 +1448,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         fs::write(stage.path().join(name), bytes).map_err(|_| "Could not stage release")?;
     }
     fs::write(stage.path().join("SHA256SUMS"), sums).map_err(|_| "Could not stage release")?;
-    fs::copy(bootstrap, stage.path().join("awop-node"))
-        .map_err(|_| "Could not stage release bootstrap")?;
     fs::create_dir(output).map_err(|_| "Release output must be a new directory")?;
     fs::rename(stage.path(), output).map_err(|_| {
         let _ = fs::remove_dir(output);

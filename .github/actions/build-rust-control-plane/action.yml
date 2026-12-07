@@ -100,7 +100,6 @@ runs:
         if [[ "$BUILD_PHASE" == preflight ]]; then exit 0; fi
         release="$RUNNER_TEMP/awop-release-build-control-plane"
         rm -rf "$release"
-        runtime="$RUNNER_TEMP/awop-runtime-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-control-plane"
         scripts/awop-ops control-plane-rust-release "$DEPLOY_ENVIRONMENT" \
-          "$output_dir/payload/application.tar.gz" "$release" "$runtime/.awop-runtime/bin/node" \
+          "$output_dir/payload/application.tar.gz" "$release" \
           "$source" "$APPLICATION_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
