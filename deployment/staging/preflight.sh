@@ -90,14 +90,14 @@ trap cleanup EXIT
 
 if [[ "$target" == "control-plane" ]]; then
   cp -- "$runtime_file" "$temporary_directory/awop-ops"
-  chmod 600 -- "$temporary_directory/awop-ops"
+  chmod -- 600 "$temporary_directory/awop-ops"
   db_file="${11:?Linux awop-db is required}"
   if [[ ! -f "$db_file" || -L "$db_file" ]]; then
     echo "Linux awop-db is missing or invalid." >&2
     exit 1
   fi
   cp -- "$db_file" "$temporary_directory/awop-db"
-  chmod 600 -- "$temporary_directory/awop-db"
+  chmod -- 600 "$temporary_directory/awop-db"
   db_checksum="$(shasum -a 256 "$temporary_directory/awop-db")"
   db_checksum="${db_checksum%% *}"
   binding="$("$repository_root/scripts/awop-ops" control-plane-preflight \
