@@ -24,7 +24,6 @@ type RustReleaseInput = {
   environment: "staging" | "production";
   archive: string;
   output: string;
-  bootstrap: string;
   source: string;
   commit: string;
   workflowRunId: string;
@@ -38,7 +37,6 @@ function packageRustRelease(input: RustReleaseInput): void {
     input.environment,
     input.archive,
     input.output,
-    input.bootstrap,
     input.source,
     input.commit,
     input.workflowRunId,
@@ -898,14 +896,15 @@ function runDeploy(
   const publicBaseUrl = artifact.environment === "production" ? "https://awop.app" : "https://stg.awop.app";
   const isRust = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")).runtime === "rust";
   const ops = isRust ? preflightOpsExecutable() : "";
+  const runtimeChecksum = options.useWrapper ? "" : createHash("sha256")
+    .update(readFileSync(isRust ? ops : join(artifact.directory, "awop-node"))).digest("hex");
   const opsArguments: string[] = [];
   if (isRust && !options.useWrapper) {
     const transferred = join(artifact.directory, "awop-ops");
     copyFileSync(ops, transferred);
-    const checksum = createHash("sha256").update(readFileSync(ops)).digest("hex");
     if (options.tamperDeployOps) writeFileSync(transferred, "altered verifier");
     if (artifact.environment === "staging") opsArguments.push(options.g1Bootstrap ? "g1-a" : "");
-    opsArguments.push(checksum);
+    opsArguments.push(runtimeChecksum);
   }
   const result = spawnSync(
     "bash",
@@ -913,7 +912,7 @@ function runDeploy(
       ? [join(repositoryRoot, `deployment/${artifact.environment}/deploy.sh`), artifact.directory]
       : [join(repositoryRoot, `deployment/${artifact.environment}/remote-deploy.sh`), artifact.directory, artifact.releaseId, publicBaseUrl,
         options.requiredNodeVersion ?? readFileSync(join(repositoryRoot, ".nvmrc"), "utf8").trim(),
-        createHash("sha256").update(readFileSync(join(artifact.directory, "awop-node"))).digest("hex"), ...opsArguments],
+        runtimeChecksum, ...opsArguments],
     {
       cwd: repositoryRoot,
       encoding: "utf8",
@@ -1001,7 +1000,7 @@ function runDeployWrapper(artifact: DeploymentArtifact, nodeVersion: string, con
 case "$1" in
   validate-control-plane-deploy)
     printf '%s\\n' "$1 $2" >> "$DEPLOY_TEST_CALLS"
-    printf 'control-plane\\t%s\\t%s\\t%s\\trust\\t%s\\n' "$AWOP_TEST_RELEASE" "$AWOP_TEST_SOURCE" "$AWOP_TEST_URL" "$AWOP_TEST_RUNTIME_SHA"
+    printf 'control-plane\\t%s\\t%s\\t%s\\trust\\n' "$AWOP_TEST_RELEASE" "$AWOP_TEST_SOURCE" "$AWOP_TEST_URL"
     ;;
   accept-staging-receipt) cat >/dev/null ;;
   *) exit 91 ;;
@@ -1021,7 +1020,6 @@ esac
       AWOP_TEST_RELEASE: artifact.releaseId,
       AWOP_TEST_SOURCE: artifact.sourceReleaseId,
       AWOP_TEST_URL: artifact.environment === "production" ? "https://awop.app" : "https://stg.awop.app",
-      AWOP_TEST_RUNTIME_SHA: createHash("sha256").update(runtimeScript).digest("hex"),
       GITHUB_RUN_ID: artifact.workflowRunId,
       GITHUB_RUN_ATTEMPT: artifact.workflowRunAttempt,
       [`${prefix}_HOST`]: "fixture.invalid",
@@ -1090,7 +1088,6 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
 
   const input = {
     archive,
-    bootstrap: join(source.directory, "awop-node"),
     source: source.sourceDirectory,
     commit,
     workflowRunAttempt: "1",
@@ -1194,6 +1191,7 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
     previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
   });
   assert.equal(staged.status, 0, staged.output);
+  assert.equal(existsSync(join(stage.directory, "awop-node")), false);
   assert.match(staged.calls, /scp .*awop-ops/u);
   assert.doesNotMatch(staged.calls, /scp .*awop-node/u);
   assert.match(staged.calls, /sudo -u awop-control-plane .*\/awop-ops verify-control-plane-files/);
@@ -1303,7 +1301,7 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
       writeFileSync(priorRecordPath, JSON.stringify(record));
       const base = environment === "staging" ? stage : production;
       const directory = mkdtempSync(join(testRoot, "rust-recovery-"));
-      for (const name of ["application.tar.gz", "service.unit", "release-manifest.json", "awop-node", "awop-db"]) {
+      for (const name of ["application.tar.gz", "service.unit", "release-manifest.json", "awop-db"]) {
         copyFileSync(join(base.directory, name), join(directory, name));
       }
       const candidate = { ...base, directory, workflowRunId: String(++nextWorkflowRunId) };
@@ -1372,6 +1370,7 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
     previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
   });
   assert.equal(promoted.status, 0, promoted.output);
+  assert.equal(existsSync(join(production.directory, "awop-node")), false);
   assert.match(promoted.calls, /scp .*awop-ops/u);
   assert.doesNotMatch(promoted.calls, /scp .*awop-node/u);
   assert.doesNotMatch(promoted.calls, /apply-planned-local/);

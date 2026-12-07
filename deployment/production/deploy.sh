@@ -24,20 +24,20 @@ ssh_user="${AWOP_PRODUCTION_SSH_USER:-ubuntu}"
 ssh_port="${AWOP_PRODUCTION_SSH_PORT:-22}"
 manifest="$artifact_directory/release-manifest.json"
 
-for file in "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" "$artifact_directory/SHA256SUMS" "$artifact_directory/awop-node"; do
+for file in "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" "$artifact_directory/SHA256SUMS"; do
   if [[ ! -f "$file" ]]; then
     echo "Missing release artifact: $file" >&2
     exit 1
   fi
 done
-if [[ -L "$artifact_directory/awop-node" ]]; then
+if [[ "${DEPLOY_TARGET:-}" == "control-plane" ]]; then
+  deploy_values="$("$repository_root/scripts/awop-ops" validate-control-plane-deploy production "$artifact_directory")"
+  IFS=$'\t' read -r target release_id source_release_id base_url release_runtime <<< "$deploy_values"
+else
+if [[ ! -f "$artifact_directory/awop-node" || -L "$artifact_directory/awop-node" ]]; then
   echo "Linux Node.js runtime must be a regular file." >&2
   exit 1
 fi
-if [[ "${DEPLOY_TARGET:-}" == "control-plane" ]]; then
-  deploy_values="$("$repository_root/scripts/awop-ops" validate-control-plane-deploy production "$artifact_directory")"
-  IFS=$'\t' read -r target release_id source_release_id base_url release_runtime runtime_checksum <<< "$deploy_values"
-else
 runtime_checksum="$(node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$artifact_directory/awop-node")"
 
 manifest_values="$(node --input-type=module - "$manifest" "$artifact_directory/application.tar.gz" "$artifact_directory/service.unit" <<'NODE'
@@ -129,6 +129,7 @@ if [[ "$release_runtime" == "rust" ]]; then
   fi
   ops_checksum="$(sha256sum -- "$deploy_ops")"
   ops_checksum="${ops_checksum%% *}"
+  runtime_checksum="$ops_checksum"
   transfer_files+=("$deploy_ops")
 else
   transfer_files+=("$artifact_directory/awop-node")
