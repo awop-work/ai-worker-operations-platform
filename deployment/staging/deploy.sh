@@ -114,24 +114,41 @@ trap cleanup EXIT
 
 ssh "${ssh_options[@]}" "$ssh_target" "mkdir -p '$remote_directory'"
 
+transfer_files=(
+  "$manifest"
+  "$artifact_directory/application.tar.gz"
+  "$artifact_directory/service.unit"
+  "$artifact_directory/SHA256SUMS"
+)
+if [[ "$release_runtime" == "rust" ]]; then
+  deploy_ops="${AWOP_RUST_DEPLOY_OPS:?Rust Control Plane deploy requires the Linux awop-ops binary}"
+  if [[ "${deploy_ops##*/}" != awop-ops || ! -f "$deploy_ops" || -L "$deploy_ops" ]]; then
+    echo "Invalid Rust Control Plane deploy verifier." >&2
+    exit 1
+  fi
+  ops_checksum="$(sha256sum -- "$deploy_ops")"
+  ops_checksum="${ops_checksum%% *}"
+  transfer_files+=("$deploy_ops")
+else
+  transfer_files+=("$artifact_directory/awop-node")
+fi
+
 scp -P "$ssh_port" \
   -i "$AWOP_STAGING_SSH_KEY_FILE" \
   -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$AWOP_STAGING_KNOWN_HOSTS_FILE" \
   -o StrictHostKeyChecking=yes \
   -o BatchMode=yes \
-  "$manifest" \
-  "$artifact_directory/application.tar.gz" \
-  "$artifact_directory/service.unit" \
-  "$artifact_directory/SHA256SUMS" \
-  "$artifact_directory/awop-node" \
+  "${transfer_files[@]}" \
   "$ssh_target:$remote_directory/"
 
 remote_command="bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version' '$runtime_checksum'"
+deploy_phase=""
 if [[ "${AWOP_STAGING_G1_BOOTSTRAP:-false}" == true ]]; then
-  remote_command+=" 'g1-a'"
+  deploy_phase="g1-a"
 fi
 if [[ "$release_runtime" == "rust" ]]; then
+  remote_command+=" '$deploy_phase' '$ops_checksum'"
   deployment_output="$(
     ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
       < "$repository_root/deployment/staging/remote-deploy.sh"
@@ -140,6 +157,7 @@ if [[ "$release_runtime" == "rust" ]]; then
   printf '%s\n' "$deployment_output" |
     "$repository_root/scripts/awop-ops" accept-staging-receipt "$release_id" "$manifest" "$artifact_directory/accepted-release.json"
 else
+  if [[ -n "$deploy_phase" ]]; then remote_command+=" '$deploy_phase'"; fi
   ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
     < "$repository_root/deployment/staging/remote-deploy.sh"
 fi

@@ -194,6 +194,19 @@ if [[ "$1" == "-n" && "$2" == "sh" && "$3" == "-ec" && "$6" == "$DEPLOY_TEST_ROO
   shift
   exec "$@"
 fi
+if [[ "$1" == "-n" && "$2" == "sh" && "$3" == "-ec" && "$5" == "awop-read-release-record" ]]; then
+  record_path="$6"
+  if [[ "\${DEPLOY_TEST_PRIOR_RECORD_FAILURE:-}" == "privilege" ]]; then exit 77; fi
+  if [[ "\${DEPLOY_TEST_RECORD_PARENT_INACCESSIBLE:-false}" == "true" ]]; then
+    record_path="$DEPLOY_TEST_RECORDS/$(basename "$record_path")"
+  fi
+  if [[ "\${DEPLOY_TEST_PRIOR_RECORD_FAILURE:-}" == "read" ]]; then record_path="$DEPLOY_TEST_RECORDS"; fi
+  if [[ "\${DEPLOY_TEST_PRIOR_RECORD_FAILURE:-}" == "parse" ]]; then
+    record_path="$DEPLOY_TEST_ROOT/malformed-record.json"
+    printf '{' > "$record_path"
+  fi
+  exec sh -ec "$4" "$5" "$record_path"
+fi
 if [[ "$1" == "-n" && ( "$2" == "node" || "$2" == */awop-node ) && "$3" == "--input-type=module" && "$4" == "-" ]]; then
   runtime="$2"
   if [[ "\${DEPLOY_TEST_PRIOR_RECORD_FAILURE:-}" == "privilege" ]]; then exit 77; fi
@@ -245,6 +258,10 @@ if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == "grep" && "$4" == 
   exit 0
 fi
 if [[ "$1" == "-u" && ( "$3" == "node" || "$3" == */awop-node || "$3" == */.awop-runtime/bin/node ) ]]; then
+  shift 2
+  exec "$@"
+fi
+if [[ "$1" == "-u" && "$2" == "awop-control-plane" && "$3" == */awop-ops && "$4" == "verify-control-plane-files" ]]; then
   shift 2
   exec "$@"
 fi
@@ -863,6 +880,7 @@ function runDeploy(
     g1Bootstrap?: boolean;
     admissionOpen?: boolean;
     useWrapper?: boolean;
+    tamperDeployOps?: boolean;
   } = {},
 ) {
   if (options.seedPreflight !== false) seedSuccessfulPreflight(artifact, options.pendingMigrations);
@@ -878,19 +896,31 @@ function runDeploy(
   rmSync(join(hostRoot, "restart-count"), { force: true });
   writeFileSync(callsFile, "");
   const publicBaseUrl = artifact.environment === "production" ? "https://awop.app" : "https://stg.awop.app";
+  const isRust = JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")).runtime === "rust";
+  const ops = isRust ? preflightOpsExecutable() : "";
+  const opsArguments: string[] = [];
+  if (isRust && !options.useWrapper) {
+    const transferred = join(artifact.directory, "awop-ops");
+    copyFileSync(ops, transferred);
+    const checksum = createHash("sha256").update(readFileSync(ops)).digest("hex");
+    if (options.tamperDeployOps) writeFileSync(transferred, "altered verifier");
+    if (artifact.environment === "staging") opsArguments.push(options.g1Bootstrap ? "g1-a" : "");
+    opsArguments.push(checksum);
+  }
   const result = spawnSync(
     "bash",
     options.useWrapper
       ? [join(repositoryRoot, `deployment/${artifact.environment}/deploy.sh`), artifact.directory]
       : [join(repositoryRoot, `deployment/${artifact.environment}/remote-deploy.sh`), artifact.directory, artifact.releaseId, publicBaseUrl,
         options.requiredNodeVersion ?? readFileSync(join(repositoryRoot, ".nvmrc"), "utf8").trim(),
-        createHash("sha256").update(readFileSync(join(artifact.directory, "awop-node"))).digest("hex")],
+        createHash("sha256").update(readFileSync(join(artifact.directory, "awop-node"))).digest("hex"), ...opsArguments],
     {
       cwd: repositoryRoot,
       encoding: "utf8",
       env: {
         ...process.env,
-        DEPLOY_TARGET: JSON.parse(readFileSync(join(artifact.directory, "release-manifest.json"), "utf8")).runtime === "rust" ? "control-plane" : "",
+        DEPLOY_TARGET: isRust ? "control-plane" : "",
+        AWOP_RUST_DEPLOY_OPS: ops,
         PATH: `${options.oldHostNode ? `${hostBin}:` : ""}${fakeBin}:${process.env.PATH ?? ""}`,
         DEPLOY_TEST_CALLS: callsFile,
         DEPLOY_TEST_CONFIG_PRESENT: String(options.configPresent ?? true),
@@ -987,6 +1017,7 @@ esac
       PATH: `${bin}:${process.env.PATH ?? ""}`,
       DEPLOY_TEST_CALLS: calls,
       DEPLOY_TARGET: controlPlane ? "control-plane" : "",
+      AWOP_RUST_DEPLOY_OPS: controlPlane ? preflightOpsExecutable() : "",
       AWOP_TEST_RELEASE: artifact.releaseId,
       AWOP_TEST_SOURCE: artifact.sourceReleaseId,
       AWOP_TEST_URL: artifact.environment === "production" ? "https://awop.app" : "https://stg.awop.app",
@@ -1163,6 +1194,9 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
     previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
   });
   assert.equal(staged.status, 0, staged.output);
+  assert.match(staged.calls, /scp .*awop-ops/u);
+  assert.doesNotMatch(staged.calls, /scp .*awop-node/u);
+  assert.match(staged.calls, /sudo -u awop-control-plane .*\/awop-ops verify-control-plane-files/);
   assert.match(staged.calls, /plan-local[\s\S]*apply-planned-local[\s\S]*systemctl restart[\s\S]*check-local/);
   assert.doesNotMatch(staged.calls, /prisma.*migrate status|run db:migrate/);
 
@@ -1182,6 +1216,10 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   assert.deepEqual(readFileSync(join(production.directory, "application.tar.gz")), readFileSync(join(stage.directory, "application.tar.gz")));
 
   for (const candidate of [stage, production]) {
+    const tampered = runDeploy(candidate, { seedPreflight: false, tamperDeployOps: true });
+    assert.notEqual(tampered.status, 0, tampered.output);
+    assert.match(tampered.output, /deploy verifier checksum mismatch/);
+    assert.doesNotMatch(tampered.calls, /apply-planned-local|sudo systemctl|sudo ln -s/);
     const path = join(candidate.directory, "release-manifest.json");
     const original = readFileSync(path, "utf8");
     for (const [field, value] of [
@@ -1334,6 +1372,8 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
     previousRelease: "/opt/awop/releases/control-plane-123456789abc-0123456789abcdef",
   });
   assert.equal(promoted.status, 0, promoted.output);
+  assert.match(promoted.calls, /scp .*awop-ops/u);
+  assert.doesNotMatch(promoted.calls, /scp .*awop-node/u);
   assert.doesNotMatch(promoted.calls, /apply-planned-local/);
   assert.deepEqual(promoted.record?.stagingRelease, {
     releaseId: stage.releaseId, workflowRunId: stage.workflowRunId, workflowRunAttempt: stage.workflowRunAttempt,
