@@ -1121,7 +1121,7 @@ pub fn validate_remote_manifest(
                 return Err("Invalid Staging provenance".into());
             }
         } else if manifest["builtFromCommit"] != commit {
-            return Err("Invalid Production build provenance".into());
+            return Err("Missing Rust Production build provenance".into());
         }
     }
     Ok(format!(

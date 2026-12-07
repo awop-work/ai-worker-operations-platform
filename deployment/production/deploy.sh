@@ -93,6 +93,7 @@ NODE
 )"
 
 IFS=$'\t' read -r target release_id source_release_id base_url <<< "$manifest_values"
+release_runtime="node"
 
 fi
 
