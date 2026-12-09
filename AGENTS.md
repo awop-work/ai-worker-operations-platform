@@ -29,4 +29,9 @@ Markdown変更は参照・ID・状態・依存・用語の整合と `git diff --
 
 Runtimeの検証は所有Repositoryで行う。[Validation Ownership](.agents/skills/awop-ticket-delivery/references/validation-ownership.md)に従い、必須のDB・認可・競合検証を残し、成功済みの全体検証を同じSnapshotで繰り返さない。
 
+### PR作成後とマージ後の作業ツリー
+
+- PR作成後は、元の作業ツリーも含めて `git status --short --untracked-files=all` を確認し、担当作業の差分を未ステージ・ステージ済み・未追跡のまま残さない。PRに含めない担当差分で保管が必要なものは、復元先が分かるGit参照などへ退避する。
+- マージ後は、元の作業ツリーを取り込み済みの版へ揃え、同じ確認を行う。他者の差分と[作業Summary](implementation-tasks/summaries/README.md)は保全する。退避した変更や作業ツリーを揃えられない理由がある場合は、復元方法または残る差分と理由を報告する。
+
 完了時は変更理由、検証結果、PR／Commit、残る未確認事項を報告する。指示の訂正を受けたら現在の依頼に反映し、恒久ルールへの追加はInstruction保守が依頼範囲にある場合だけ行う。
