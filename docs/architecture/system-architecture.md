@@ -44,7 +44,7 @@ Browser UIやLocal Runner実装をSource Importしない。
 | `awop-repository-map` | Mapの版管理、解析の下書き、Baselineと増分Mapの公開 |
 | `awop-workflow` | Request、Task Plan、Task受領、競合判定、Human Gate、実行結果の確定 |
 
-各ライブラリは非公開リポジトリでRust API、担当領域の永続化処理、単体テストを管理する。本体と同じプロセス内で動き、呼び出し元から渡されたPostgreSQLのトランザクションを使う。Control Planeは `Cargo.toml` と `Cargo.lock` でGitリビジョンを固定し、ビルド時は `.cargo/config.toml` を通じて `vendor/` の生成スナップショットを使う。 [永続化の責務と版管理](../adr/0009-control-plane-crate-ownership.md)
+各ライブラリは非公開リポジトリで管理し、Control Planeへ組み込む。 [永続化、版管理、CIの分担](../adr/0009-control-plane-crate-ownership.md)
 
 ### `awop-web`
 
@@ -92,15 +92,6 @@ awop-workflow       -> awop-protocol, awop-project-access, awop-repository-map
 awop-repository-map -> awop-protocol, awop-project-access
 ```
 
-Runtime通信は次の通りであり、Protocol Repositoryを通信経路の中継Serviceにはしない。
-
-```text
-Browser -> Caddy -> awop-web
-                 -> awop-control-plane <-HTTPS/WSS-> Local Runner
-```
-
-Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。BrowserとRunnerは、Control Planeと通信するためにProtocolで定義した公開契約を使う。
-
 ## 4. 移行状況
 
 以下のArchitecture移行は完了した。
@@ -112,7 +103,7 @@ Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。Browserと
 5. `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`へ物理Repository分離
 6. Control Plane内でProject Access、Repository Map、WorkflowをCrateに分離し、3つを独立リポジトリへ移行
 
-各業務ライブラリの単独CIではビルドと単体テストを実行する。Control PlaneのCIでは固定リビジョンを組み合わせ、HTTP、DBトランザクション、配布ビルドを検証する。中央リポジトリはWebとControl Planeの配布ワークフロー、systemd unit、環境設定・公開入口の運用手順を管理する。 [独立ライブラリの版管理とCI](../adr/0009-control-plane-crate-ownership.md#独立ライブラリの版管理とci)
+中央リポジトリはWebとControl Planeの配布ワークフロー、systemd unit、環境設定と公開入口の運用手順を管理する。
 
 ## 5. Runtime上維持する決定
 
