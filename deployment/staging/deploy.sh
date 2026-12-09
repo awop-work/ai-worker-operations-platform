@@ -50,8 +50,8 @@ const manifest = JSON.parse(readFileSync(file, "utf8"));
 if (manifest.schemaVersion !== 3) {
   throw new Error("Invalid release manifest schemaVersion");
 }
-if (manifest.target !== "web" && manifest.target !== "control-plane") {
-  throw new Error("Invalid release target");
+if (manifest.target !== "web" || (manifest.runtime !== undefined && manifest.runtime !== "node")) {
+  throw new Error("Node.js deployment accepts only Web releases");
 }
 if (!/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) {
   throw new Error("Invalid application commit");
@@ -144,12 +144,8 @@ scp -P "$ssh_port" \
   "$ssh_target:$remote_directory/"
 
 remote_command="bash -s -- '$remote_directory' '$release_id' '$base_url' '$required_node_version' '$runtime_checksum'"
-deploy_phase=""
-if [[ "${AWOP_STAGING_G1_BOOTSTRAP:-false}" == true ]]; then
-  deploy_phase="g1-a"
-fi
 if [[ "$release_runtime" == "rust" ]]; then
-  remote_command+=" '$deploy_phase' '$ops_checksum'"
+  remote_command+=" '$ops_checksum'"
   deployment_output="$(
     ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
       < "$repository_root/deployment/staging/remote-deploy.sh"
@@ -158,7 +154,6 @@ if [[ "$release_runtime" == "rust" ]]; then
   printf '%s\n' "$deployment_output" |
     "$repository_root/scripts/awop-ops" accept-staging-receipt "$release_id" "$manifest" "$artifact_directory/accepted-release.json"
 else
-  if [[ -n "$deploy_phase" ]]; then remote_command+=" '$deploy_phase'"; fi
   ssh "${ssh_options[@]}" "$ssh_target" "$remote_command" \
     < "$repository_root/deployment/staging/remote-deploy.sh"
 fi

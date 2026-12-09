@@ -50,8 +50,8 @@ const manifest = JSON.parse(readFileSync(file, "utf8"));
 if (manifest.schemaVersion !== 3) {
   throw new Error("Invalid release manifest schemaVersion");
 }
-if (manifest.target !== "web" && manifest.target !== "control-plane") {
-  throw new Error("Invalid release target");
+if (manifest.target !== "web" || (manifest.runtime !== undefined && manifest.runtime !== "node")) {
+  throw new Error("Node.js deployment accepts only Web releases");
 }
 if (!/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) {
   throw new Error("Invalid application commit");

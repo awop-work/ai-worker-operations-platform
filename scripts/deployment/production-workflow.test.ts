@@ -14,7 +14,7 @@ test("production workflow is prepared but disabled until the explicit cutover ga
   assert.match(production, /github\.ref == 'refs\/heads\/main'/u);
   assert.match(production, /vars\.AWOP_PRODUCTION_DEPLOY_ENABLED == 'true'/u);
   assert.match(production, /deployment\/production\/release\.json/u);
-  assert.match(production, /APP_BASE_URL=https:\/\/awop\.app/u);
+  assert.match(production, /PUBLIC_BASE_URL:.*steps\.release\.outputs\.public_base_url/u);
   assert.match(production, /AWOP_PRODUCTION_HOST/u);
   assert.match(production, /fetch-depth: 0/u);
 });
@@ -97,7 +97,7 @@ for (const [environment, workflow] of [["staging", staging], ["production", prod
 for (const [environment, workflow] of [["staging", staging], ["production", production]] as const) {
   test(`Protocol credential is removed before ${environment} npm lifecycle runs`, () => {
     const fetchStart = workflow.indexOf("- name: Fetch Protocol mirror and remove credential");
-    const installStart = workflow.indexOf("- name: Install target dependencies and validate Control Plane schema");
+    const installStart = workflow.indexOf("- name: Install Web dependencies");
     const installEnd = workflow.indexOf("      - name:", installStart + 1);
     assert.ok(fetchStart >= 0 && installStart > fetchStart && installEnd > installStart);
     const fetchBlock = workflow.slice(fetchStart, workflow.indexOf("      - name:", fetchStart + 1));
@@ -106,6 +106,7 @@ for (const [environment, workflow] of [["staging", staging], ["production", prod
     assert.match(fetchBlock, /git clone --mirror/u);
     assert.match(installBlock, /:\/run\/awop-protocol\.git:ro/u);
     assert.match(installBlock, /npm ci .*--no-audit --no-fund/u);
+    assert.doesNotMatch(installBlock, /prisma validate|control-plane/u);
     assert.doesNotMatch(installBlock, /GIT_SSH_COMMAND|github-known-hosts|--volume "\$RUNNER_TEMP\/awop-protocol:/u);
   });
 }
@@ -126,7 +127,7 @@ test("production uses the current host layout rather than a second stack", () =>
   assert.match(webUnit, /WorkingDirectory=\/opt\/awop\/web/u);
   assert.match(webUnit, /-p 3000/u);
   assert.match(controlUnit, /WorkingDirectory=\/opt\/awop\/control-plane/u);
-  assert.match(controlUnit, /-p 3001/u);
+  assert.match(controlUnit, /exec \.\/bin\/awop-control-plane --serve/u);
   assert.match(remote, /\/var\/lib\/awop\/deployments/u);
   assert.doesNotMatch(remote, /\/opt\/awop-production|\/etc\/awop-production|\/var\/lib\/awop-production|127\.0\.0\.1:310[01]/u);
 });
@@ -139,13 +140,13 @@ for (const environment of ["staging", "production"] as const) {
   assert.ok(preflightValidator);
   assert.ok(priorReleaseValidator);
 
-  test(`${environment} preflight requires a matching attempt and unique safe Migration names`, (t) => {
+  test(`${environment} Web preflight requires a matching attempt and no pending migrations`, (t) => {
     const directory = mkdtempSync(join(tmpdir(), "awop-preflight-record-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
     const manifestPath = join(directory, "manifest.json");
     const manifest = {
-      sourceReleaseId: "control-plane-aaaaaaaaaaaa",
-      target: "control-plane",
+      sourceReleaseId: "web-aaaaaaaaaaaa",
+      target: "web",
       application: { commit: "a".repeat(40) },
       workflowRunId: "123",
       workflowRunAttempt: "2",
@@ -154,13 +155,13 @@ for (const environment of ["staging", "production"] as const) {
     const preflight = {
       ...manifest,
       status: "preflight-succeeded",
-      migration: { pendingMigrations: [], preMigrationStatus: "up-to-date" },
+      migration: { pendingMigrations: [], preMigrationStatus: "not-applicable" },
     };
     const cases = [
       { name: "legacy record without environment or stages", record: preflight, accepted: true },
       { name: "pending forward Migration", record: { ...preflight, migration: {
         pendingMigrations: ["20261024_forward-1"], preMigrationStatus: "pending-forward-migrations",
-      } }, accepted: true },
+      } }, accepted: false },
       { name: "stale attempt", record: { ...preflight, workflowRunAttempt: "1" }, accepted: false },
       { name: "failed preflight", record: { ...preflight, status: "failed" }, accepted: false },
       { name: "missing Migration names", record: { ...preflight, migration: {} }, accepted: false },
@@ -184,48 +185,37 @@ for (const environment of ["staging", "production"] as const) {
     }
   });
 
-  test(`${environment} rollback requires successful provenance and preserves legacy Migration evidence`, (t) => {
+  test(`${environment} Web rollback requires successful provenance for the same application`, (t) => {
     const directory = mkdtempSync(join(tmpdir(), "awop-prior-record-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
     const recordPath = join(directory, "prior.json");
     const commit = "a".repeat(40);
     const artifactDigest = "b".repeat(64);
-    const sourceReleaseId = "control-plane-aaaaaaaaaaaa";
+    const sourceReleaseId = "web-aaaaaaaaaaaa";
     const releaseId = `${sourceReleaseId}-${artifactDigest.slice(0, 16)}`;
     const record = {
       environment, status: "succeeded", currentStage: "release-success",
-      releaseId, sourceReleaseId, artifactDigest, target: "control-plane",
+      releaseId, sourceReleaseId, artifactDigest, target: "web",
       application: { commit }, stages: { "release-success": "succeeded" },
-      migration: { postMigrationStatus: "up-to-date", appliedMigrations: { status: "none", names: [] } },
     };
     const cases = [
-      { name: "successful legacy provenance without schemaVersion", record, compatible: "true", accepted: true },
-      { name: "successful Rust provenance", record: { ...record, runtime: "rust" }, compatible: "true", accepted: true },
-      { name: "unknown runtime", record: { ...record, runtime: "other" }, compatible: "true", accepted: false },
-      { name: "legacy applied names need only be an array", record: { ...record, migration: {
-        postMigrationStatus: "up-to-date", appliedMigrations: { status: "applied", names: [1, 1] },
-      } }, compatible: "true", accepted: true },
-      { name: "wrong environment", record: { ...record, environment: "other" }, compatible: "true", accepted: false },
-      { name: "failed attempt", record: { ...record, status: "failed" }, compatible: "true", accepted: false },
-      { name: "incomplete stage", record: { ...record, stages: {} }, compatible: "true", accepted: false },
-      { name: "different source", record: { ...record, application: { commit: "c".repeat(40) } }, compatible: "true", accepted: false },
-      { name: "different Artifact", record: { ...record, artifactDigest: "c".repeat(64) }, compatible: "true", accepted: false },
-      { name: "unverified compatibility", record, compatible: "false", accepted: false },
-      { name: "unknown Migration state", record: { ...record, migration: {
-        postMigrationStatus: "up-to-date", appliedMigrations: { status: "unknown", names: [] },
-      } }, compatible: "true", accepted: false },
-      { name: "missing applied names", record: { ...record, migration: {
-        postMigrationStatus: "up-to-date", appliedMigrations: { status: "none" },
-      } }, compatible: "true", accepted: false },
+      { name: "successful provenance without a runtime field", record, accepted: true },
+      { name: "successful Node provenance", record: { ...record, runtime: "node" }, accepted: true },
+      { name: "Rust runtime is not a Web release", record: { ...record, runtime: "rust" }, accepted: false },
+      { name: "unknown runtime", record: { ...record, runtime: "other" }, accepted: false },
+      { name: "wrong environment", record: { ...record, environment: "other" }, accepted: false },
+      { name: "failed attempt", record: { ...record, status: "failed" }, accepted: false },
+      { name: "incomplete stage", record: { ...record, stages: {} }, accepted: false },
+      { name: "different source", record: { ...record, application: { commit: "c".repeat(40) } }, accepted: false },
+      { name: "different Artifact", record: { ...record, artifactDigest: "c".repeat(64) }, accepted: false },
     ];
-    for (const { name, record: candidate, compatible, accepted } of cases) {
+    for (const { name, record: candidate, accepted } of cases) {
       writeFileSync(recordPath, JSON.stringify(candidate));
-      const result: SpawnSyncReturns<string> = spawnSync(process.execPath, ["--input-type=module", "-", recordPath, releaseId, "control-plane", compatible], {
+      const result: SpawnSyncReturns<string> = spawnSync(process.execPath, ["--input-type=module", "-", recordPath, releaseId, "web"], {
         input: priorReleaseValidator, encoding: "utf8",
       });
       assert.equal(result.status, accepted ? 0 : 1, `${name}: ${result.stderr}`);
-      const runtime = "runtime" in candidate ? candidate.runtime : "node";
-      assert.equal(result.stdout, accepted ? `${runtime}\n` : "");
+      assert.equal(result.stdout, accepted ? "node\n" : "");
       assert.equal(result.stderr, "");
     }
   });

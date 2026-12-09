@@ -25,20 +25,12 @@ npm run test:deployment
 
 `npm run test:deployment`はローカルのCommand／Host fixtureで遠隔Deploy Scriptを検証する。空のHostと直前ReleaseからのWeb Deploy、設定不備やMigration status不整合でBuildと公開切替を止める経路、Control Planeのforward Migrationと適用後のstatus再確認を含む。Migration経路はfixtureのDB応答を使い、Stagingには接続しない。実HostのRelease Readiness検証は別途必要である。
 
-実際のControl Plane Migration treeを使う専用PostgreSQL検証は、通常のfixtureとは別のopt-in entryから実行する。実行前に`AWOP_DEPLOYMENT_MIGRATION_TEST_OPT_IN=yes`と`AWOP_DEPLOYMENT_MIGRATION_TEST_DATABASE_URL`をローカル環境に設定する。DB URLは`localhost`、`127.0.0.1`、`::1`のいずれかを指し、DB名が`awop_deploy_contract_test_`と専用suffixで始まり、schemaが`public`である必要がある。一般の`DATABASE_URL`は使わない。
+Control Planeの実DB試験は `make db-test` で実行する。専用PostgreSQLにRustの `awop-db` でSQLを適用し、既存のDB契約を確認する。[ローカルPostgreSQLの手順](../../docs/dev/local-postgresql.md)
 
-Source Repositoryの指定CommitからSchemaとMigrationだけを一時Exportし、priorのMigrationがtargetで削除・並べ替え・変更されていないことを先に確認する。Control Plane Repositoryの両Commitにあるlockfileと、既存`node_modules`のPrisma／engine版が一致する必要がある。実行前に対象Host・Port・DB名とschemaを表示し、DB名の入力を要求する。実行時は対象schemaを空にしてからtarget Migrationを適用し、もう一度空にしてprior→targetの順に適用する。最後もschemaを空に戻し、一時Exportを削除する。子ProcessのPrisma出力と接続情報は表示しない。
+配布前に特定の2版で移行を確認する場合は、基準版と配布候補の `prisma/migrations` をそれぞれ固定コミットから読み取り、既存SQLの名前・順序・SHA-256が一致していることを確認する。次の2経路には独立した空のローカル試験DBを使う。 `CREDENTIALS_DIRECTORY` と `AWOP_DATABASE_URL_CREDENTIAL` は実行ごとに試験対象を指す。
 
-この専用確認はWorkerが実行せず、専用の使い捨てDBと別途確認済みの実行計画をCoordinatorが用意した後に行う。起動例:
-
-```sh
-npm run test:deployment:migrations -- \
-  --source-repository "$CONTROL_PLANE_CHECKOUT" \
-  --prior-commit "$PRIOR_COMMIT" \
-  --target-commit "$TARGET_COMMIT"
-```
-
-このMigration検証はMigrationのClean／Upgrade適用を確認する。Application互換性、Staging Deploy、GitHub Actionsの証拠にはならない。
+- 新規導入の確認は、配布候補の `awop-db apply-local` と候補の移行ディレクトリを使う。
+- 前進適用の確認は、同じ `awop-db apply-local` で基準版の移行ディレクトリを適用してから、候補のディレクトリを `plan-local` と `apply-local` に渡す。移行後は候補のディレクトリを `check-local` に渡し、履歴とSQLを照合する。
 
 ## 自動Deploy
 
@@ -68,9 +60,9 @@ Control Plane、Prisma Migration、`awop-control-plane.service`には触れな�
 ### Control Plane Deploy
 
 1. `awop-control-plane`だけcheckoutする。
-2. 依存をInstallし、対象SchemaとMigration treeを検査する。
+2. 固定したCargo依存を準備し、対象のMigration treeを検査する。
 3. 必須設定・SecretとDB上のMigration履歴／checksumを読み取り専用で検査する。
-4. 事前検査に成功した後だけLinux amd64のProduction Next.js Build（`npm run build:web`）を実行する。Repository保守ScriptやTest用`dist`のcompileはDeploy artifactには不要なため、このDeploy経路では実行しない。
+4. 事前検査に成功した後、Control PlaneをLinux amd64向けにRustでビルドし、`awop-package-release` で配布物を作る。
 5. Control Plane artifactだけをVPSへ転送し、`/opt/awop/releases/control-plane-<sha>`へ展開する。
 6. Migration状態を再検査してからforward Migrationを適用する。
 7. `/opt/awop/control-plane`だけ切り替え、`awop-control-plane.service`だけrestartする。
@@ -90,7 +82,7 @@ C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy�
 
 ## Release payload
 
-各Deployは次の5ファイルをVPSへ転送する。
+WebのDeployは次の5ファイルをVPSへ転送する。
 
 - `application.tar.gz`
 - `service.unit`
@@ -98,9 +90,9 @@ C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy�
 - `SHA256SUMS`
 - `awop-node`（事前検査とDeploy処理を実行するLinux amd64のNode.js）
 
-中央Repositoryの`.nvmrc`で指定したVersionのLinux amd64 Node.jsとnpmを、Buildに使うDocker imageから取り出す。`application.tar.gz`にはApplicationと`.awop-runtime`を含める。事前検査は`awop-node`のchecksumとVersionを確認して実行し、Deployでは展開したReleaseのNode.jsが同じ実行ファイルであることも確認してから切り替える。事前検査時にはVPSの`/tmp`で一時実行ファイルをDeploy userと`awop-control-plane` userが実行できる必要がある。
+中央Repositoryの`.nvmrc`で指定したVersionのLinux amd64 Node.jsとnpmを、WebのBuildに使うDocker imageから取り出す。`application.tar.gz`にはApplicationと`.awop-runtime`を含める。事前検査は`awop-node`のchecksumとVersionを確認して実行し、Deployでは展開したReleaseのNode.jsが同じ実行ファイルであることも確認してから切り替える。
 
-Webと旧Control Planeはそれぞれ自身のReleaseに含まれるNode.jsで起動し、旧Control PlaneのPrismaとMigrationも同じRuntimeを使う。Runtime同梱前のReleaseへ戻す場合はVPS共通のNode.jsを使う。
+Webは自身のReleaseに含まれるNode.jsで起動する。Runtime同梱前のWeb Releaseへ戻す場合はVPS共通のNode.jsを使う。
 
 BuildとDeployは同じself-hosted Runner job内で連続して実行し、5ファイルをVPSへ転送する。`application.tar.gz`、`service.unit`、`release-manifest.json`は`SHA256SUMS`で検証する。`awop-node`は別途checksumを照合し、Release内のNode.jsとも一致させる。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。
 
@@ -114,19 +106,19 @@ G1-AとG1-Bの開始条件・受入項目は[移行表](../../docs/migrations/ru
 
 `LoadCredential` を使う Staging では、サービスが systemd の資格情報ディレクトリを使い、配布時の DB 検査はホストの資格情報を使う。
 
-初回の Rust 切替では、G1-B の受付停止・排出を済ませてから対象の PR を `develop` にマージする。そのマージコミットを Linux amd64 向けに固定 Cargo 依存でビルドし、`awop-package-release` が作ったアーカイブを転送する。実行時は systemd が `bin/awop-control-plane` を起動する。
+対象の PR を `develop` にマージすると、そのコミットを Linux amd64 向けに固定 Cargo 依存でビルドし、`awop-package-release` が作ったアーカイブを `awop-ops` とともに転送する。systemd は `bin/awop-control-plane --serve` で起動する。
 
-Release manifestはschema version 3を使い、Rust版には `runtime: "rust"` とMigration名・SHA-256を記録する。既存のWebと旧Control PlaneのReleaseは従来の形式で読み取れる。Rust Control Planeは従来のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
+Control PlaneのRelease manifestはschema version 3を使い、`runtime: "rust"` とMigration名・SHA-256を記録する。配布と切り戻しの対象はRust版に限る。Control Planeは既存のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
 
 配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
 
-配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
+配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、新しい実行の受付を止められる。実行中の指示の取得、安全処理、結果の返送は続く。
 
 ```sh
 sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
 ```
 
-旧サービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。移行前の旧版がこの応答に未対応なら、切替は保留される。切替後も同じファイルを保持し、新サービスの応答を確認する。切戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認が済んだら、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
+稼働中のサービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。切替後も同じファイルを保持し、新サービスの応答を確認する。切り戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認後、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
 
 Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hold-new-executions.deploy` に自身の run と attempt を記録して新規受付を停止する。排出を確認して更新し、DB とヘルスチェックの成功後に自身のファイルだけを解除する。運用者の受付停止は独立して維持する。前回の `.deploy` が残っている場合は次の配布を停止する。記録された試行の結果、稼働版、DB、受付状態を照合してから運用者が解除する。
 

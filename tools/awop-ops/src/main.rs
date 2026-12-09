@@ -1,5 +1,4 @@
 mod local;
-mod probe;
 mod preflight;
 mod recovery;
 mod release;
@@ -15,7 +14,6 @@ fn run() -> Result<(), String> {
         "check-traceability" | "check-decision-mapping" | "check-open-decisions" => {
             traceability::run(&command)
         }
-        "verify-migrations" | "verify-application" => probe::run(&command, &args),
         "local-configure" | "local-web" | "local-control-plane" | "local-db-migrate" | "local-db-test" | "local-https" => {
             local::run(&command, &args)
         }
@@ -46,7 +44,7 @@ fn run() -> Result<(), String> {
         }
         _ => Err(concat!(
             "Usage: awop-ops <check-traceability|check-decision-mapping|",
-            "check-open-decisions|verify-migrations|verify-application|local-configure|",
+            "check-open-decisions|local-configure|",
             "local-https|local-web|local-control-plane|local-db-migrate|local-db-test|recovery-decision|backup-gate|control-plane-rust-release|resolve-notified-target|validate-release-config>"
         )
         .into()),

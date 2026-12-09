@@ -34,7 +34,7 @@ Production の配布元は次の `main` ブランチとする。
 
 Production と Staging のホストは、それぞれの GitHub Environment の配布先設定で指定する。各ホストで同じポート、ディレクトリ構成、systemd のサービス名を使うため、両環境を並行運用するときは同じサービス実体を配布先に指定しない。
 
-Webと旧Control PlaneのReleaseにはStagingと同じ方法でNode.jsを同梱する。Runtimeの検証と旧Releaseへの復旧条件は [StagingのRelease payload](../staging/README.md#release-payload) を参照する。
+WebのReleaseにはStagingと同じ方法でNode.jsを同梱する。Control PlaneはRustの配布物を使い、切り戻し先も成功記録とDB互換性を確認したRust版に限る。[StagingのRelease payload](../staging/README.md#release-payload)
 
 Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB は作らない。
 

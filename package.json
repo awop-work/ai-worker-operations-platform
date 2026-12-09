@@ -10,16 +10,14 @@
   "scripts": {
     "local:build": "tools/awop-ops/cargo build",
     "local:configure": "scripts/awop-ops local-configure",
-    "local:test": "tools/awop-ops/cargo test && tsc -p tsconfig.local-tools.json && node --test dist/local-tools/scripts/local/*.test.js",
+    "local:test": "tools/awop-ops/cargo test",
     "local:https": "scripts/awop-ops local-https",
     "local:web": "scripts/awop-ops local-web",
     "check:decision-mapping": "scripts/awop-ops check-decision-mapping",
     "check:open-decisions": "scripts/awop-ops check-open-decisions",
     "check:traceability": "scripts/awop-ops check-traceability",
     "check:deployment": "bash deployment/staging/validate-release.sh && bash deployment/production/validate-release.sh",
-    "test:deployment": "tsc -p tsconfig.deployment-tests.json && node --test dist/deployment-tests/scripts/deployment/*.test.js",
-    "test:deployment:migrations": "scripts/awop-ops verify-migrations",
-    "test:deployment:compatibility": "scripts/awop-ops verify-application"
+    "test:deployment": "tsc -p tsconfig.deployment-tests.json && node --test dist/deployment-tests/scripts/deployment/*.test.js"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

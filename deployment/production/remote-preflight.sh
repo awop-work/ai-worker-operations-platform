@@ -85,15 +85,11 @@ import { readFileSync } from "node:fs";
 
 const [manifestPath] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const repositories = {
-  web: "awop-work/awop-web",
-  "control-plane": "awop-work/awop-control-plane",
-};
 if (manifest.schemaVersion !== 2 || manifest.environment !== "production") {
   throw new Error("Invalid preflight manifest.");
 }
-if (!Object.hasOwn(repositories, manifest.target)) throw new Error("Invalid preflight target.");
-if (manifest.application?.repository !== repositories[manifest.target]) {
+if (manifest.target !== "web") throw new Error("Invalid Web preflight target.");
+if (manifest.application?.repository !== "awop-work/awop-web") {
   throw new Error("Invalid preflight repository.");
 }
 if (manifest.application?.branch !== "main" || !/^[0-9a-f]{40}$/u.test(manifest.application?.commit ?? "")) {
@@ -108,7 +104,7 @@ if (manifest.sourceReleaseId !== `${manifest.target}-${manifest.application.comm
 }
 if (manifest.publicBaseUrl !== "https://awop.app") throw new Error("Invalid Production URL.");
 if (!Array.isArray(manifest.migrations)) throw new Error("Invalid preflight Migration list.");
-if (manifest.target !== "web" || manifest.migrations.length !== 0 || manifest.schemaChecksum !== null) {
+if (manifest.migrations.length !== 0 || manifest.schemaChecksum !== null) {
   throw new Error("Web preflight unexpectedly contains Migration data.");
 }
 console.log(manifest.target);
@@ -200,7 +196,6 @@ const stages = Object.fromEntries(
       return [entry.slice(0, separator), entry.slice(separator + 1)];
     }),
 );
-const controlPlane = manifest.target === "control-plane";
 const record = {
   schemaVersion: 1,
   environment: "production",
@@ -215,23 +210,13 @@ const record = {
   build: { status: "not-started", workflowRunId: manifest.workflowRunId ?? null },
   migration: {
     compatibility: {
-      declaration: controlPlane ? process.env.MIGRATION_COMPATIBILITY : "not-applicable",
-      verification: { status: controlPlane ? "unverified" : "not-applicable", evidence: [] },
+      declaration: "not-applicable",
+      verification: { status: "not-applicable", evidence: [] },
     },
     preMigrationStatus: process.env.PRE_MIGRATION_STATUS,
     postMigrationStatus: process.env.POST_MIGRATION_STATUS,
     pendingMigrations: JSON.parse(process.env.PENDING_MIGRATIONS_JSON ?? "[]"),
-    ...(controlPlane ? { sourceMigrations: manifest.migrations } : {}),
     appliedMigrations: JSON.parse(process.env.APPLIED_MIGRATIONS_JSON ?? '{"status":"unknown","names":[]}'),
-    ...(controlPlane
-      ? {
-          previousReleaseId: process.env.PREVIOUS_RELEASE_ID || null,
-          priorAndTargetReleaseCompatible: null,
-          newSchemaDependencySwitch: "when a pending forward Migration is applied, before the target application is switched",
-          oldSchemaRemovalCondition:
-            "after the old application and runners no longer write to the target schema and reads and writes have switched",
-        }
-      : {}),
   },
   stages,
   recordedAt: new Date().toISOString(),

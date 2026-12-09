@@ -174,9 +174,8 @@ fn verify_prior_release<'a>(
         None => "node",
         Some(value) => value.as_str()?,
     };
-    match runtime {
-        "node" => Some(runtime),
-        "rust" if target == "control-plane" => Some(runtime),
+    match (target, runtime) {
+        ("web", "node") | ("control-plane", "rust") => Some(runtime),
         _ => None,
     }
 }
@@ -216,7 +215,7 @@ mod tests {
         for environment in ["staging", "production"] {
             let record = json!({"environment":environment,"status":"succeeded","currentStage":"release-success",
                 "releaseId":release,"sourceReleaseId":"control-plane-aaaaaaaaaaaa","artifactDigest":"b".repeat(64),
-                "target":"control-plane","application":{"commit":"a".repeat(40)},"stages":{"release-success":"succeeded"},
+                "target":"control-plane","runtime":"rust","application":{"commit":"a".repeat(40)},"stages":{"release-success":"succeeded"},
                 "migration":{"postMigrationStatus":"up-to-date","appliedMigrations":{"status":"none","names":[]}}});
             let args = [
                 "verify-prior-release",
@@ -227,7 +226,7 @@ mod tests {
             ];
             let output = invoke(&args, &record.to_string());
             assert!(output.status.success());
-            assert_eq!(output.stdout, b"node\n");
+            assert_eq!(output.stdout, b"rust\n");
             let bad = invoke(&args, "{");
             assert!(!bad.status.success());
             assert!(bad.stdout.is_empty());
@@ -252,7 +251,7 @@ mod tests {
         for environment in ["staging", "production"] {
             let record = json!({"environment": environment, "status":"succeeded", "currentStage":"release-success",
                 "releaseId":release, "sourceReleaseId":"control-plane-aaaaaaaaaaaa", "artifactDigest":digest,
-                "target":"control-plane", "application":{"commit":commit}, "stages":{"release-success":"succeeded"},
+                "target":"control-plane", "runtime":"rust", "application":{"commit":commit}, "stages":{"release-success":"succeeded"},
                 "migration":{"postMigrationStatus":"up-to-date", "appliedMigrations":{"status":"none", "names":[]}}});
             let args = |compatibility: &str| {
                 vec![
@@ -269,10 +268,12 @@ mod tests {
                     value.to_string().as_bytes(),
                 )
             };
-            assert_eq!(run(&record, "true").unwrap(), "node\n");
+            assert_eq!(run(&record, "true").unwrap(), "rust\n");
             let mut changed = record.clone();
-            changed["runtime"] = json!("rust");
-            assert_eq!(run(&changed, "true").unwrap(), "rust\n");
+            changed.as_object_mut().unwrap().remove("runtime");
+            assert!(run(&changed, "true").is_err());
+            changed["runtime"] = json!("node");
+            assert!(run(&changed, "true").is_err());
             changed["runtime"] = json!("other");
             assert!(run(&changed, "true").is_err());
             changed = record.clone();
@@ -310,6 +311,7 @@ mod tests {
                 record_command("verify-prior-release", &[], record.to_string().as_bytes()).is_err()
             );
             let mut web = record.clone();
+            web.as_object_mut().unwrap().remove("runtime");
             web["target"] = json!("web");
             web["sourceReleaseId"] = json!("web-aaaaaaaaaaaa");
             web["releaseId"] = json!("web-aaaaaaaaaaaa-bbbbbbbbbbbbbbbb");

@@ -84,7 +84,7 @@ make db-up
 
 起動後は `docker compose --env-file .env.postgres.local -f docker-compose.local-postgres.yml ps` と値を含まない `docker inspect`／`docker port`、Container内のDatabase名確認でHealthcheck、専用Volume、loopback Bind、`awop_dev`／`awop_test`の分離を確認します。初回に`make setup`が作成したControl Planeの`.env`、`.env.local`、`opt/database-url`は、Compose用設定と同じ接続先を使います。接続先を手動で変更した場合は、3か所で開発・Test DatabaseとCredentialを一致させ、`make setup`で再検証します。秘密値をRepositoryへ追加しません。
 
-### 起動後のMigrationとTest reset
+### 起動後のMigrationと結合試験
 
 接続先がloopbackで、二つのDatabaseが別であることを確認してから実行します。
 
@@ -92,7 +92,7 @@ make db-up
 make db-migrate
 ```
 
-`make db-migrate` は接続設定とDB資格情報が同じローカルの `awop_dev` を指すことを確認し、Rust版の `awop-db` で未適用のSQLを実行します。既存の `_prisma_migrations` の履歴とチェックサムを引き継ぎます。`npm run db:test:reset` は `TEST_DATABASE_URL` の `awop_test` だけをresetし、Protocol、loopback Host、port、Database名を正規化して開発DBとの同一性をGuardで確認します。Test resetは破壊的なので、対象Database名が `awop_test` であることを確認できない場合は実行しません。
+`make db-migrate` は接続設定とDB資格情報が同じローカルの `awop_dev` を指すことを確認し、Rust版の `awop-db` で未適用のSQLを実行します。既存の `_prisma_migrations` の履歴とチェックサムを引き継ぎます。
 
 Rust Control Plane のDB・HTTP結合試験は、ローカルDockerに保存された上記のPostgreSQL 16イメージで実行します。
 
@@ -100,7 +100,7 @@ Rust Control Plane のDB・HTTP結合試験は、ローカルDockerに保存さ�
 make db-test
 ```
 
-このコマンドはループバック上の空きポートを使い、使い捨てのコンテナ内に移行・HTTP試験用のDBを作ります。PostgreSQLのデータはtmpfsに置き、終了時にコンテナを削除します。旧TypeScript版の比較には `make db-test-legacy` を使います。この比較用コマンドはローカルの `awop_test` を初期化するため、保存が必要なデータは先に退避してください。
+このコマンドはループバック上の空きポートを使い、使い捨てのコンテナ内に移行・HTTP試験用のDBを作ります。PostgreSQLのデータはtmpfsに置き、終了時にコンテナを削除します。
 
 ### 停止・再作成・破棄
 
@@ -146,12 +146,11 @@ docker port awop-local-postgres 5432/tcp
 - 対象Hostは `localhost`、`127.0.0.1`、`::1` のいずれかに限定します。外部Host、共有Host、本番相当Hostへ接続しません。
 - `DATABASE_URL` は専用の開発用Database、`TEST_DATABASE_URL` は専用のTest用Databaseを指すようにします。二つの値を同一にせず、Database名も別にします。
 - 接続値、Password、Credential、Tokenはこの文書、ShellのTrace、Summary、Reportへ記録しません。検証では環境変数名、Database名、Host、Migration結果だけを扱います。
-- `npm run db:test:reset` はTest用Databaseを破壊的に再初期化します。実行前に専用の使い捨てDatabaseであることを確認し、対象が不明な場合は停止します。
 - Dockerを使う場合も、既に存在する専用Containerだけを対象にします。Image取得やContainer作成を再実行する場合は、対象と破棄方法の承認を再確認し、共有Compose環境の停止やPackage導入は行いません。
 
 ## AWOP-01-12への引き渡し条件
 
-次の全条件を満たすまで、Migrationとresetを実行しません。
+AWOP-01-12の検証時は、Migrationと旧試験DBの初期化に次の条件を設けました。
 
 1. native PostgreSQLまたは既存の専用Local Containerについて、Version、Container名またはService名、Listen Host/Port、起動・停止方法を確認できる。
 2. 開発用DatabaseとTest用Databaseを別Databaseとして作成済みで、両方がLocal Hostだけから利用できる。
@@ -168,63 +167,14 @@ native PostgreSQLの場合は、既にインストールされているVersion�
 
 ## 実行手順
 
-### 1. Serverと接続先を確認する
-
-まず、提供元の確認Commandまたは既存Containerの読み取り専用Inspectionで、Serverが稼働中であることを確認します。接続先がLocal Host以外なら、以降を実行せずBlockedとして記録します。
-
-`DATABASE_URL` と `TEST_DATABASE_URL` の値は表示せず、環境変数名が設定済みかだけを確認します。次に、各環境変数を使ってDatabase名とServer側のLocal接続先だけを確認します。
+中央リポジトリで、開発用DBの移行とRustの実DB試験を実行します。
 
 ```sh
-# 値そのものを表示しない。Shell Trace（set -x）は有効にしない。
-node -e 'for (const name of ["DATABASE_URL", "TEST_DATABASE_URL"]) console.log(`${name}=${process.env[name] ? "set" : "unset"}`)'
-
-# 次のQueryはDatabase名とServer Addressだけを確認し、URLやCredentialを出力しない。
-psql "$DATABASE_URL" -Atqc 'select current_database(), coalesce(inet_server_addr()::text, '\''local'\'');'
-psql "$TEST_DATABASE_URL" -Atqc 'select current_database(), coalesce(inet_server_addr()::text, '\''local'\'');'
+make db-migrate
+make db-test
 ```
 
-二つのQueryのDatabase名が異なり、Server AddressがLocal接続であることを確認します。Database名または接続先が不明な場合、resetは実行しません。
-
-### 2. SchemaとClientを接続なしで確認する
-
-```sh
-npm run db:validate
-npm run db:generate
-```
-
-### 3. 開発用Databaseへ初期Migrationを適用する
-
-開発用Databaseが専用の空Databaseであることを再確認してから、次を実行します。
-
-```sh
-npm run db:migrate
-```
-
-このCommandは `prisma/migrations` の履歴を開発用Databaseへ適用します。実行後、Migrationが適用済みでPendingでないことを確認します。開発用Databaseへ `prisma migrate reset` を実行しません。
-
-### 4. Test DatabaseをresetしてMigrationを再適用する
-
-Test用Databaseが開発用Databaseと別の専用Databaseであることを確認した後、次を実行します。
-
-```sh
-npm run db:test:reset
-RUN_DATABASE_INTEGRATION=1 node --test dist/repository-maintenance/tests/integration/prisma-baseline.test.js
-RUN_DATABASE_INTEGRATION=1 node --test dist/repository-maintenance/tests/integration/prisma-table-definitions.test.js dist/repository-maintenance/tests/integration/prisma-test-db-concurrency.test.js
-```
-
-`db:test:reset` はTest用Databaseをresetし、既存Migrationを再適用します。Integration Testも明示的なOpt-in時だけDBを初期化します。Test実行後は、Test用DatabaseのMigrationが適用済みであることを確認します。
-
-### 5. Guardの否定ケースを確認する
-
-次のケースは、いずれもDB接続を開始せずに非0終了することを確認します。
-
-| ケース | 期待結果 |
-| --- | --- |
-| `TEST_DATABASE_URL` 未設定 | 必須設定Errorで停止 |
-| `DATABASE_URL` と `TEST_DATABASE_URL` が同一 | 同一Database拒否で停止 |
-| `TEST_DATABASE_URL` がLocal Host以外 | 非Local接続拒否で停止 |
-
-Guardが失敗を返さない場合、実DBへ接続せずにBlockedとして報告します。
+`make db-migrate` はローカルの `awop_dev` を照合し、未適用のSQLを実行します。Rustの実DB試験は一時PostgreSQLで、移行、認証付きHTTP、DB契約を確認します。
 
 ## Evidenceの記録
 
@@ -232,9 +182,8 @@ Guardが失敗を返さない場合、実DBへ接続せずにBlockedとして報
 
 - PostgreSQLのVersion、起動方式、Container名またはService名、Local Host/Port
 - 開発用DatabaseとTest用DatabaseのDatabase名が異なること
-- `npm run db:migrate` の結果
-- `npm run db:test:reset` と明示Opt-in Integration Testの結果
-- 未設定・同一・非Local Hostに対するGuardの結果
+- `make db-migrate` と `make db-test` の結果
+- ローカル接続と対象Databaseの照合結果
 - 再実行時に必要な確認事項と、検証終了後の停止結果
 
 接続値、Credential、Token、Password、絶対Path、Raw Logは記録しません。Evidenceが一つでも不足する場合は `blocked` または `partial` とし、未確認事項と次のActionを明記します。
