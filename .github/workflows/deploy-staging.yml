@@ -175,7 +175,7 @@ jobs:
               ln -s ../lib/node_modules/npm/bin/npm-cli.js /runtime/.awop-runtime/bin/npm
             ' sh "$(node -p 'process.versions.node')"
 
-      - name: Install target dependencies and validate Control Plane schema
+      - name: Install Web dependencies
         if: ${{ steps.release.outputs.runtime == 'node' }}
         shell: bash
         env:
@@ -194,13 +194,6 @@ jobs:
             --env "DEPLOY_TARGET=$DEPLOY_TARGET"
           )
 
-          if [ "$DEPLOY_TARGET" = "control-plane" ]; then
-            docker_args+=(
-              --env APP_BASE_URL=https://stg.awop.app
-              --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'
-            )
-          fi
-
           docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
             git config --global protocol.file.allow always
@@ -208,9 +201,6 @@ jobs:
             git config --global --add url.file:///run/awop-protocol.git.insteadOf git@github.com:awop-work/awop-protocol.git
             git config --global --add url.file:///run/awop-protocol.git.insteadOf https://github.com/awop-work/awop-protocol.git
             npm ci --ignore-scripts=false --no-audit --no-fund
-            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
-              ./node_modules/.bin/prisma validate --schema=prisma
-            fi
           '
 
       - name: Build Rust Control Plane preflight binary on Linux amd64
@@ -287,20 +277,9 @@ jobs:
             --env "DEPLOY_TARGET=$DEPLOY_TARGET"
           )
 
-          if [ "$DEPLOY_TARGET" = "control-plane" ]; then
-            docker_args+=(
-              --env APP_BASE_URL=https://stg.awop.app
-              --env 'DATABASE_URL=postgresql://127.0.0.1:5432/awop_build?schema=public'
-            )
-          fi
-
           docker run "${docker_args[@]}" "node:$(node -p 'process.versions.node')-bookworm" bash -lc '
             set -euo pipefail
-            if [ "$DEPLOY_TARGET" = "control-plane" ]; then
-              npm run build:web
-            else
-              npm run build
-            fi
+            npm run build
             rm -rf .next/cache .git
           '
 
@@ -311,7 +290,6 @@ jobs:
           APPLICATION_REPOSITORY: ${{ steps.release.outputs.repository }}
           APPLICATION_BRANCH: ${{ steps.release.outputs.branch }}
           APPLICATION_SHA: ${{ steps.resolved.outputs.application_sha }}
-          MIGRATION_COMPATIBILITY: ${{ steps.release.outputs.migration_compatibility }}
           PUBLIC_BASE_URL: ${{ steps.release.outputs.public_base_url }}
         run: |
           set -euo pipefail
@@ -390,9 +368,6 @@ jobs:
               branch: process.env.APPLICATION_BRANCH,
               commit,
             },
-            ...(target === "control-plane"
-              ? { migrationCompatibility: process.env.MIGRATION_COMPATIBILITY }
-              : {}),
             workflowRunId: process.env.GITHUB_RUN_ID,
             workflowRunAttempt: process.env.GITHUB_RUN_ATTEMPT,
           };

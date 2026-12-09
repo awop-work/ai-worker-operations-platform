@@ -67,7 +67,7 @@ git clone git@github.com:awop-work/awop-protocol.git ../awop-protocol
 make setup
 ```
 
-`make setup`は4 Repositoryの配置を確認し、Protocol・Control Plane・RunnerのCargo依存と、Web・Protocol・Runner・中央ツールのnpm依存を導入します。旧Control Planeの比較には、追加で `make setup-legacy` を一度実行してください。PrismaのSchema検証とClient生成はこの手順で行います。あわせて、各Repositoryで必要なローカル環境設定を用意します。仕様RepositoryにはDocker Database用の`.env.postgres.local`、Control Planeには`.env`、`.env.local`と`awop-control-plane/opt/`内のDatabase接続Credentialおよび4種類の異なるHMAC鍵、RunnerにはControl PlaneのローカルURLを指定した`.env.runner.local`を、権限を絞って作成します。WebとProtocolはローカル環境変数を必要としないため、`.env`ファイルを作りません。Runnerの`AWOP_RUNNER_SIGNING_IDENTITY`と`AWOP_NOTARY_PROFILE`はmacOSリリース署名時だけ必要で、通常のローカル開発用設定には含めません。`.env.example`を`.env`へコピー済みでも、`.env.local`や`opt/`など他のローカル設定がまだなければ、その未編集コピーをローカル設定へ置き換えます。元のexampleファイルは変更しません。その他の既存設定は上書きせず検証し、不完全な設定があれば理由を表示して停止します。Control Planeの`.gitignore`に`/opt/`、Runnerの`.gitignore`に`.env*`が含まれていることも確認します。設定値や鍵は画面へ表示しません。Runnerの登録とリポジトリごとの実行許可は、設定ファイル作成後に署名済みアプリで行います。
+`make setup`は4 Repositoryの配置を確認し、Protocol・Control Plane・RunnerのCargo依存と、Web・Protocol・Runner・中央ツールのnpm依存を導入します。あわせて、各Repositoryで必要なローカル環境設定を用意します。仕様RepositoryにはDocker Database用の`.env.postgres.local`、Control Planeには`.env`、`.env.local`と`awop-control-plane/opt/`内のDatabase接続Credentialおよび4種類の異なるHMAC鍵、RunnerにはControl PlaneのローカルURLを指定した`.env.runner.local`を、権限を絞って作成します。WebとProtocolはローカル環境変数を必要としないため、`.env`ファイルを作りません。Runnerの`AWOP_RUNNER_SIGNING_IDENTITY`と`AWOP_NOTARY_PROFILE`はmacOSリリース署名時だけ必要で、通常のローカル開発用設定には含めません。`.env.example`を`.env`へコピー済みでも、`.env.local`や`opt/`など他のローカル設定がまだなければ、その未編集コピーをローカル設定へ置き換えます。元のexampleファイルは変更しません。その他の既存設定は上書きせず検証し、不完全な設定があれば理由を表示して停止します。Control Planeの`.gitignore`に`/opt/`、Runnerの`.gitignore`に`.env*`が含まれていることも確認します。設定値や鍵は画面へ表示しません。Runnerの登録とリポジトリごとの実行許可は、設定ファイル作成後に署名済みアプリで行います。
 
 既存設定ではControl Planeの`.env`と`.env.local`をDatabase URLの正本として扱います。`make setup`は`${AWOP_POSTGRES_USER}`のような参照を展開して照合し、`opt/database-url`だけを展開後の`DATABASE_URL`へ同期します。ほかのCredentialや設定値は変更しません。
 
@@ -96,7 +96,7 @@ Rust版Control PlaneのDB・HTTP結合試験は、一時的なPostgreSQL 16コ�
 make db-test
 ```
 
-`make db-test` はローカルのDockerを使い、固定済みのPostgreSQLイメージから試験用DBをメモリ上に作ります。終了時にコンテナを削除します。旧TypeScript版との比較には `make setup-legacy` の後に `make db-test-legacy` を使います。このコマンドは既存の `awop_test` を初期化します。
+`make db-test` はローカルのDockerを使い、固定済みのPostgreSQLイメージから試験用DBをメモリ上に作ります。終了時にコンテナを削除します。
 
 ### 起動
 
@@ -107,8 +107,6 @@ make dev
 ```
 
 WebはNext.jsで<http://127.0.0.1:3000>に、Control PlaneはRustで`127.0.0.1:3001`に起動します。`make dev-control-plane` でControl Planeだけを起動できます。既存のローカルDBと認証設定を使い、初回はCargoがControl Planeをビルドします。両方を終了するには`Ctrl+C`を押します。
-
-移行中に開発用Control Planeを旧版へ戻す場合は、`make setup-legacy` を済ませ、実行中のサービスを終了して `make dev-control-plane-legacy` を使います。既存のDBはそのまま使用します。
 
 Runner登録を確認する場合は、Webの公開入口をHTTPSにします。mkcertで作成してOSに信頼登録済みの証明書と秘密鍵を、`~/.local/share/awop/https/localhost.pem`と`localhost-key.pem`へ用意してください。証明書のSANには`localhost`、`127.0.0.1`、`::1`が必要です。秘密鍵は権限を`600`などに絞った通常ファイルにします。
 

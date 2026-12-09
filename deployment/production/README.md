@@ -34,7 +34,7 @@ Production の配布元は次の `main` ブランチとする。
 
 Production と Staging のホストは、それぞれの GitHub Environment の配布先設定で指定する。各ホストで同じポート、ディレクトリ構成、systemd のサービス名を使うため、両環境を並行運用するときは同じサービス実体を配布先に指定しない。
 
-Webと旧Control PlaneのReleaseにはStagingと同じ方法でNode.jsを同梱する。Runtimeの検証と旧Releaseへの復旧条件は [StagingのRelease payload](../staging/README.md#release-payload) を参照する。
+WebのReleaseにはStagingと同じ方法でNode.jsを同梱する。Control PlaneはRustの配布物を使い、切り戻し先も成功記録とDB互換性を確認したRust版に限る。[StagingのRelease payload](../staging/README.md#release-payload)
 
 Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB は作らない。
 
@@ -108,4 +108,4 @@ npm run check:deployment
 npm run test:deployment
 ```
 
-Rust 版の稼働後に旧 Control Plane へ戻す場合も、運用者は新規受付を停止し、受付停止に対応した保存済みの旧版を選ぶ。配布スクリプトは現在の Rust 版の `awop-db` で旧版の移行履歴と残件を照合する。未適用の移行、履歴の不一致、処理残件があれば旧版への切替を保留する。切戻しはアプリケーションだけを切り替え、Prisma の migration 適用は実行しない。
+切り戻す場合は新規受付を停止し、保存済みのRust版Control Planeから直前の配布成功記録に対応する版を選ぶ。配布スクリプトは `awop-db` で移行履歴と処理残件を照合する。未適用の移行、履歴の不一致、処理残件があれば切替を保留する。切り戻しはアプリケーションの切替だけを行い、DBの移行履歴を保持する。

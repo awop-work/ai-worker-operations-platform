@@ -84,6 +84,8 @@ function executable(name: string, contents: string): void {
   chmodSync(path, 0o755);
 }
 
+executable("sleep", "#!/bin/sh\nexit 0\n");
+
 type DeploymentArtifact = {
   environment: "staging" | "production";
   directory: string;
@@ -875,7 +877,6 @@ function runDeploy(
     oldHostNode?: boolean;
     rustPlan?: unknown;
     drainBlocked?: boolean;
-    g1Bootstrap?: boolean;
     admissionOpen?: boolean;
     useWrapper?: boolean;
     tamperDeployOps?: boolean;
@@ -903,7 +904,6 @@ function runDeploy(
     const transferred = join(artifact.directory, "awop-ops");
     copyFileSync(ops, transferred);
     if (options.tamperDeployOps) writeFileSync(transferred, "altered verifier");
-    if (artifact.environment === "staging") opsArguments.push(options.g1Bootstrap ? "g1-a" : "");
     opsArguments.push(runtimeChecksum);
   }
   const result = spawnSync(
@@ -941,7 +941,6 @@ function runDeploy(
         DEPLOY_TEST_SERVICE_STOP_FAIL: String(options.serviceStopFails ?? false),
         DEPLOY_TEST_ADMISSION_OPEN: String(options.admissionOpen ?? false),
         DEPLOY_TEST_DRAIN_BLOCKED: String(options.drainBlocked ?? false),
-        AWOP_STAGING_G1_BOOTSTRAP: String(options.g1Bootstrap ?? false),
         DEPLOY_TEST_RUST_PLAN: options.rustPlan === undefined ? "" : JSON.stringify(options.rustPlan),
         DEPLOY_TEST_REMOTE_ROOT: remoteRoot,
         GITHUB_RUN_ID: artifact.workflowRunId,
@@ -1105,6 +1104,12 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   const stage = artifact("staging", stageInput.output, stageInput.workflowRunId);
   const stagePreflight = runPreflight(stage);
   assert.equal(stagePreflight.status, 0, stagePreflight.output);
+  const missingDatabaseSecret = runDeploy(stage, {
+    seedPreflight: false, missingPath: "/etc/awop/secrets/database-url",
+  });
+  assert.notEqual(missingDatabaseSecret.status, 0, missingDatabaseSecret.output);
+  assert.equal(missingDatabaseSecret.attemptRecord?.currentStage, "configuration");
+  assert.doesNotMatch(missingDatabaseSecret.calls, /plan-local|apply-planned-local|sudo ln -s|systemctl restart/);
   const stalePlan = runDeploy(stage, { seedPreflight: false, rustPlan: { version: 1, pending: [] } });
   assert.notEqual(stalePlan.status, 0, stalePlan.output);
   assert.match(stalePlan.output, /migration plan does not match/);
@@ -1154,7 +1159,9 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   assert.notEqual(failedMigration.status, 0, failedMigration.output);
   assert.match(failedMigration.output, /forward Migration failed/);
   assert.match(failedMigration.calls, /apply-planned-local[\s\S]*systemctl stop/);
-  assert.doesNotMatch(failedMigration.calls, /systemctl restart/);
+  assert.doesNotMatch(failedMigration.calls, /sudo ln -s|systemctl restart/);
+  const failedApply = failedMigration.attemptRecord?.migration as Record<string, unknown> | undefined;
+  assert.deepEqual(failedApply?.appliedMigrations, { status: "unknown", names: [] });
   assert.equal(existsSync(join(stage.directory, "accepted-release.json")), false);
   const busyAtRollback = runDeploy(stage, {
     seedPreflight: false,
@@ -1195,8 +1202,13 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   assert.match(staged.calls, /scp .*awop-ops/u);
   assert.doesNotMatch(staged.calls, /scp .*awop-node/u);
   assert.match(staged.calls, /sudo -u awop-control-plane .*\/awop-ops verify-control-plane-files/);
-  assert.match(staged.calls, /plan-local[\s\S]*apply-planned-local[\s\S]*systemctl restart[\s\S]*check-local/);
+  assert.match(staged.calls, /plan-local[\s\S]*systemctl stop[\s\S]*apply-planned-local[\s\S]*sudo ln -s[\s\S]*systemctl restart[\s\S]*check-local/);
   assert.doesNotMatch(staged.calls, /prisma.*migrate status|run db:migrate/);
+  const preflightMigration = stagePreflight.record?.migration as Record<string, unknown> | undefined;
+  const deployedMigration = staged.record?.migration as Record<string, unknown> | undefined;
+  assert.equal(preflightMigration?.newSchemaDependencySwitch,
+    "when a pending forward Migration is applied, before the target application is switched");
+  assert.equal(deployedMigration?.newSchemaDependencySwitch, preflightMigration?.newSchemaDependencySwitch);
 
   const accepted = join(stage.directory, "accepted-release.json");
   const stageRecord = readFileSync(accepted, "utf8");
@@ -1294,10 +1306,11 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
     mkdirSync(join(priorRoot, "bin"), { recursive: true });
     writeFileSync(join(priorRoot, "bin/awop-db"), binary, { mode: 0o755 });
 
-    for (const failure of ["none", "identity", "evidence", "schema"] as const) {
+    for (const failure of ["none", "identity", "evidence", "schema", "pending", "legacy-runtime"] as const) {
       const record = structuredClone(priorRecord);
       if (failure === "identity") record.artifactDigest = "c".repeat(64);
       if (failure === "evidence") record.migration = { postMigrationStatus: "up-to-date", appliedMigrations: { status: "unknown", names: [] } };
+      if (failure === "legacy-runtime") record.runtime = "node";
       writeFileSync(priorRecordPath, JSON.stringify(record));
       const base = environment === "staging" ? stage : production;
       const directory = mkdtempSync(join(testRoot, "rust-recovery-"));
@@ -1312,12 +1325,14 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
       writeArtifactChecksums(directory);
       const preflight = runPreflight(candidate, {
         migrationTableExists: true,
-        migrationRows: pending.map(({ name, checksum }) => `${name}|${checksum}|applied`).join("\n"),
+        migrationRows: (failure === "pending" ? pending.slice(0, -1) : pending)
+          .map(({ name, checksum }) => `${name}|${checksum}|applied`).join("\n"),
       });
       assert.equal(preflight.status, 0, preflight.output);
       const result = runDeploy(candidate, {
         seedPreflight: false, previousRelease: priorPath, healthFails: true,
-        previousSchemaIncompatible: failure === "schema", rustPlan: { version: 1, pending: [] },
+        previousSchemaIncompatible: failure === "schema",
+        rustPlan: { version: 1, pending: failure === "pending" ? pending.slice(-1) : [] },
       });
       const attempt = result.attemptRecord;
       const stages = attempt?.stages as Record<string, string> | undefined;
@@ -1332,7 +1347,8 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
       assert.equal(stages?.["local-health"], "failed");
       assert.equal(stages?.["release-success"], undefined);
       assert.equal(stages?.["admission-resume"], undefined);
-      assert.doesNotMatch(result.calls, /apply-planned-local/);
+      if (failure === "pending") assert.match(result.calls, /apply-planned-local/);
+      else assert.doesNotMatch(result.calls, /apply-planned-local/);
       const priorCheck = `sh ${priorRoot} ${join(hostRoot, "etc/awop/secrets")} check-local ${priorRoot}/prisma/migrations`;
       const switchCall = `sudo ln -s ${priorRoot} ${join(hostRoot, "opt/awop/control-plane")}.rollback`;
       if (failure === "none") {
@@ -1348,7 +1364,8 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
         assert.equal(rollback?.schemaStatus, "passed");
       } else {
         assert.equal(rollback?.status, "skipped");
-        assert.equal(rollback?.reason, failure === "schema" ? "schema-compatibility-unverified" : "previous-release-unverified");
+        assert.equal(rollback?.reason,
+          failure === "schema" || failure === "pending" ? "schema-compatibility-unverified" : "previous-release-unverified");
         assert.equal(stages?.["application-stop"], "succeeded");
         assert.equal(result.calls.includes(priorCheck), failure === "schema");
         assert.equal(result.calls.includes(switchCall), false);
@@ -1439,24 +1456,7 @@ test("Rust Control Plane reruns the migration plan and promotes the checked Stag
   assert.match(noProvenance.output, /Missing Rust Production build provenance/);
   assert.doesNotMatch(noProvenance.calls, /sudo systemctl (stop|restart)|sudo ln -s/);
 
-  const legacy = createArtifact("5a".repeat(20), "control-plane");
-  const previousRelease = `/opt/awop/releases/${stage.releaseId}`;
-  const repeatedBootstrap = runDeploy(createRetryArtifact(legacy, "4"), { previousRelease, pendingMigrations: [], g1Bootstrap: true, useWrapper: true });
-  assert.notEqual(repeatedBootstrap.status, 0);
-  assert.match(repeatedBootstrap.output, /Rust Control Plane is already active/);
-  assert.doesNotMatch(repeatedBootstrap.calls, /MIGRATION_APPLY|sudo systemctl (stop|restart)|sudo ln -s/);
-  const pendingCutback = runDeploy(legacy, { previousRelease });
-  assert.notEqual(pendingCutback.status, 0);
-  assert.match(pendingCutback.output, /cutback deferred/);
-  assert.doesNotMatch(pendingCutback.calls, /MIGRATION_APPLY|sudo systemctl (stop|restart)|sudo ln -s/);
-  const busyCutback = runDeploy(createRetryArtifact(legacy, "2"), { previousRelease, pendingMigrations: [], drainBlocked: true });
-  assert.notEqual(busyCutback.status, 0);
-  assert.match(busyCutback.calls, /check-local[\s\S]*check-drain-local/);
-  assert.doesNotMatch(busyCutback.calls, /MIGRATION_APPLY|sudo systemctl (stop|restart)|sudo ln -s/);
-  const cutback = runDeploy(createRetryArtifact(legacy, "3"), { previousRelease, pendingMigrations: [] });
-  assert.equal(cutback.status, 0, cutback.output);
-  assert.match(cutback.calls, /check-drain-local[\s\S]*systemctl restart/);
-  assert.doesNotMatch(cutback.calls, /MIGRATION_APPLY/);
+
 });
 
 for (const environment of ["staging", "production"] as const) {
@@ -1496,11 +1496,10 @@ for (const environment of ["staging", "production"] as const) {
   });
 
   test(`${environment} deploy uses the bundled runtime on an older host`, () => {
-    const artifact = createArtifact("32".repeat(20), "control-plane", "1", environment);
+    const artifact = createArtifact("32".repeat(20), "web", "1", environment);
     const result = runDeploy(artifact, { oldHostNode: true });
     assert.equal(result.status, 0, result.output);
     assert.match(result.calls, /\.awop-runtime\/bin\/node --version/u);
-    assert.match(result.calls, /\.awop-runtime\/bin\/npm" run db:migrate/u);
     const deployedRuntime = join(hostRoot, "opt/awop/releases", artifact.releaseId, ".awop-runtime/bin/node");
     assert.equal(readFileSync(deployedRuntime, "utf8"), runtimeScript);
   });
@@ -1658,19 +1657,14 @@ for (const environment of ["staging", "production"] as const) {
     });
   }
 
-  test(`${environment} preflight and deploy describe the observed Migration switch order`, () => {
+  test(`${environment} refuses legacy Control Plane artifacts before deployment`, () => {
     const artifact = createArtifact("1515".repeat(10), "control-plane", "1", environment);
-    const preflight = runPreflight(artifact);
-    assert.equal(preflight.status, 0, preflight.output);
-    const deploy = runDeploy(artifact, { seedPreflight: false });
-    assert.equal(deploy.status, 0, deploy.output);
-    const preflightMigration = preflight.record?.migration as Record<string, unknown>;
-    const deploymentMigration = deploy.record?.migration as Record<string, unknown>;
-    assert.equal(preflightMigration.newSchemaDependencySwitch,
-      "when a pending forward Migration is applied, before the target application is switched");
-    assert.equal(preflightMigration.newSchemaDependencySwitch, deploymentMigration.newSchemaDependencySwitch);
-    const apply = deploy.calls.indexOf("MIGRATION_APPLY");
-    assert.ok(apply >= 0 && apply < deploy.calls.indexOf("sudo ln -s "));
+    for (const useWrapper of [true, false]) {
+      const result = runDeploy(artifact, { useWrapper, seedPreflight: false });
+      assert.notEqual(result.status, 0);
+      assert.match(result.output, /Node.js deployment accepts only Web releases/u);
+      assert.doesNotMatch(result.calls, /sudo |scp |ssh |systemctl|migrate|curl /u);
+    }
   });
 
   for (const transferFailure of ["mkdir", "scp"] as const) {
@@ -1928,29 +1922,6 @@ test("Control Plane preflight names a missing Safety Worker setting", () => {
   assert.equal(result.record?.currentStage, "configuration");
 });
 
-test("a missing Control Plane database secret stops before migration and switching", () => {
-  const artifact = createArtifact("4444444444444444444444444444444444444444", "control-plane");
-  const result = runDeploy(artifact, { missingPath: "/etc/awop/secrets/database-url" });
-  const migration = result.record?.migration as Record<string, unknown> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.doesNotMatch(result.calls, /db:migrate|prisma migrate status/);
-  assert.doesNotMatch(result.calls, /sudo ln -s/);
-  assert.doesNotMatch(result.calls, /sudo systemctl restart/);
-  assert.equal(result.record?.status, "failed");
-  assert.deepEqual(migration?.compatibility, {
-    declaration: "expand-compatible",
-    verification: { status: "unverified", evidence: [] },
-  });
-  assert.equal(migration?.priorAndTargetReleaseCompatible, null);
-  assert.deepEqual(result.record?.stages, {
-    "release-identity": "succeeded",
-    build: "succeeded",
-    configuration: "failed",
-    "migration-preflight": "succeeded",
-  });
-});
-
 test("a Health failure records failure without recording release success", () => {
   const artifact = createArtifact("5555555555555555555555555555555555555555");
   const result = runDeploy(artifact, { healthFails: true });
@@ -2012,200 +1983,6 @@ test("an application start failure restores a verified prior release", () => {
   assert.equal(result.attemptRecord?.currentStage, "application-start");
   assert.equal(rollback?.status, "succeeded");
   assert.equal(rollback?.healthStatus, "passed");
-});
-
-test("Control Plane Health failure rolls back only after current Schema compatibility is verified", () => {
-  const artifact = createArtifact("5858585858585858585858585858585858585858", "control-plane");
-  const previousRelease = "/opt/awop/releases/control-plane-444444444444-abcdef0123456789";
-  seedVerifiedPreviousRelease("control-plane", "control-plane-444444444444-abcdef0123456789");
-  const result = runDeploy(artifact, { healthFails: true, previousRelease, pendingMigrations: [] });
-  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.equal(readlinkSync(join(hostRoot, "opt/awop/control-plane")), join(hostRoot, previousRelease));
-  assert.equal(rollback?.status, "succeeded");
-  assert.equal(rollback?.healthStatus, "passed");
-  assert.equal(rollback?.schemaStatus, "passed");
-  assert.equal((result.attemptRecord?.stages as Record<string, string>)?.["application-rollback"], "succeeded");
-  assert.doesNotMatch(result.calls, /migrate reset|migrate resolve/i);
-});
-
-test("Control Plane Health failure with pending migrations keeps the Service stopped", () => {
-  const artifact = createArtifact("5959595959595959595959595959595959595959", "control-plane");
-  const previousRelease = "/opt/awop/releases/control-plane-444444444444-abcdef0123456789";
-  seedVerifiedPreviousRelease("control-plane", "control-plane-444444444444-abcdef0123456789");
-  const result = runDeploy(artifact, { healthFails: true, previousRelease });
-  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.equal(readlinkSync(join(hostRoot, "opt/awop/control-plane")), join(hostRoot, "opt/awop/releases", artifact.releaseId));
-  assert.equal(rollback?.status, "skipped");
-  assert.equal(rollback?.reason, "schema-compatibility-unverified");
-  assert.equal(rollback?.schemaStatus, "not-confirmed");
-  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/);
-  assert.doesNotMatch(result.calls, /sudo mv -Tf .*control-plane\.rollback/);
-  assert.doesNotMatch(result.calls, /migrate reset|migrate resolve/i);
-});
-
-test("an unverifiable prior Control Plane Schema blocks automatic Rollback", () => {
-  const artifact = createArtifact("5958585858585858585858585858585858585858", "control-plane");
-  const previousRelease = "/opt/awop/releases/control-plane-444444444444-abcdef0123456789";
-  seedVerifiedPreviousRelease("control-plane", "control-plane-444444444444-abcdef0123456789");
-  const result = runDeploy(artifact, {
-    healthFails: true,
-    previousRelease,
-    pendingMigrations: [],
-    previousSchemaIncompatible: true,
-  });
-  const rollback = result.attemptRecord?.rollback as Record<string, unknown> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.equal(readlinkSync(join(hostRoot, "opt/awop/control-plane")), join(hostRoot, "opt/awop/releases", artifact.releaseId));
-  assert.equal(rollback?.status, "skipped");
-  assert.equal(rollback?.reason, "schema-compatibility-unverified");
-  assert.equal(rollback?.schemaStatus, "not-confirmed");
-  assert.equal((result.attemptRecord?.migration as Record<string, unknown>)?.priorAndTargetReleaseCompatible, false);
-  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/);
-});
-
-test("Control Plane applies a forward Migration and rechecks status after switching", () => {
-  const artifact = createArtifact("7777777777777777777777777777777777777777", "control-plane");
-  const migrationsDirectory = join(artifact.sourceDirectory, "prisma/migrations");
-  const initialMigration = "20260927000000_fixture_initial";
-  const initialPath = join(migrationsDirectory, initialMigration, "migration.sql");
-  const initialChecksum = createHash("sha256").update(readFileSync(initialPath)).digest("hex");
-  const previousRelease = "/opt/awop/releases/control-plane-666666666666";
-  const preflight = runPreflight(artifact, {
-    migrationTableExists: true,
-    migrationRows: `${initialMigration}|${initialChecksum}|applied\n`,
-    previousRelease,
-  });
-
-  assert.equal(preflight.status, 0, preflight.output);
-  assert.equal(preflight.record?.status, "preflight-succeeded");
-  assert.equal(preflight.record?.previousReleaseId, "control-plane-666666666666");
-  assert.equal((preflight.record?.migration as Record<string, unknown>)?.preMigrationStatus, "pending-forward-migrations");
-  assert.deepEqual((preflight.record?.migration as Record<string, unknown>)?.pendingMigrations, [
-    "20260928000000_fixture_forward",
-  ]);
-
-  const result = runDeploy(artifact, { previousRelease });
-  const migration = result.record?.migration as Record<string, unknown> | undefined;
-  const stages = result.record?.stages as Record<string, string> | undefined;
-  const migrationApply = result.calls.indexOf("MIGRATION_APPLY");
-  const priorServiceStop = result.calls.indexOf("sudo systemctl stop awop-control-plane.service");
-  const applicationSwitch = result.calls.indexOf("sudo ln -s ");
-  const localHealth = result.calls.indexOf("curl --fail");
-  const migrationStatusCalls = [...result.calls.matchAll(/migrate status/g)].map((match) => match.index ?? -1);
-  const publicHealth = result.calls.lastIndexOf("--resolve stg.awop.app:443:127.0.0.1");
-
-  assert.equal(result.status, 0, result.output);
-  assert.ok(migrationStatusCalls.length >= 2, `${result.output}\n${result.calls}`);
-  assert.ok(migrationStatusCalls[0] < migrationApply);
-  assert.ok(priorServiceStop >= 0 && priorServiceStop < migrationApply);
-  assert.ok(migrationApply < applicationSwitch);
-  assert.ok(applicationSwitch < localHealth);
-  assert.ok(localHealth < migrationStatusCalls[1]);
-  assert.ok(migrationStatusCalls[1] < publicHealth);
-  assert.equal(result.record?.status, "succeeded");
-  assert.equal(migration?.preMigrationStatus, "pending-forward-migrations");
-  assert.equal(migration?.postMigrationStatus, "up-to-date");
-  assert.deepEqual(migration?.appliedMigrations, {
-    status: "applied",
-    names: ["20260928000000_fixture_forward"],
-  });
-  assert.deepEqual(migration?.compatibility, {
-    declaration: "expand-compatible",
-    verification: { status: "unverified", evidence: [] },
-  });
-  assert.equal(migration?.priorAndTargetReleaseCompatible, null);
-  assert.equal(migration?.priorServiceStopStatus, "succeeded");
-  assert.match(migration?.compatibilityWindow as string, /prior service stops first to prevent old writes receiving the new PENDING default before switch/u);
-  assert.match(migration?.compatibilityWindow as string, /initializes existing bindings as ACCEPTED/u);
-  assert.equal(migration?.previousReleaseId, "control-plane-666666666666");
-  assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
-  assert.equal(stages?.["migration-apply"], "succeeded");
-  assert.equal(stages?.["prior-service-stop"], "succeeded");
-  assert.equal(stages?.["migration-recheck"], "succeeded");
-});
-
-test("a failed forward Migration stops before switching and records unknown partial state", () => {
-  const artifact = createArtifact("8888888888888888888888888888888888888888", "control-plane");
-  const previousRelease = "/opt/awop/releases/control-plane-666666666666";
-  const preflight = runPreflight(artifact, {
-    migrationTableExists: true,
-    migrationRows: "20260927000000_fixture_initial|" +
-      createHash("sha256")
-        .update(readFileSync(join(artifact.sourceDirectory, "prisma/migrations/20260927000000_fixture_initial/migration.sql")))
-        .digest("hex") +
-      "|applied\n",
-    previousRelease,
-  });
-  assert.equal(preflight.status, 0, preflight.output);
-
-  const result = runDeploy(artifact, { previousRelease, migrationApplyFails: true });
-  const migration = result.record?.migration as Record<string, unknown> | undefined;
-  const stages = result.record?.stages as Record<string, string> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.match(result.output, /forward Migration failed; deployment stopped/u);
-  assert.match(result.calls, /MIGRATION_APPLY/u);
-  assert.doesNotMatch(result.calls, /sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.equal(result.record?.status, "failed");
-  assert.equal(result.record?.currentStage, "migration-apply");
-  assert.equal(result.record?.previousReleaseId, "control-plane-666666666666");
-  assert.equal(migration?.preMigrationStatus, "pending-forward-migrations");
-  assert.equal(migration?.postMigrationStatus, "not-checked");
-  assert.deepEqual(migration?.appliedMigrations, { status: "unknown", names: [] });
-  assert.equal(migration?.priorServiceStopStatus, "succeeded");
-  assert.equal(stages?.["prior-service-stop"], "succeeded");
-  assert.equal(stages?.["migration-apply"], "failed");
-  assert.equal(stages?.["application-switch"], undefined);
-  assert.equal(stages?.["release-success"], undefined);
-});
-
-test("failure to stop the prior Control Plane service stops before Migration", () => {
-  const artifact = createArtifact("abababababababababababababababababababab", "control-plane");
-  const result = runDeploy(artifact, {
-    previousRelease: "/opt/awop/releases/control-plane-666666666666",
-    serviceStopFails: true,
-  });
-  const migration = result.record?.migration as Record<string, unknown> | undefined;
-  const stages = result.record?.stages as Record<string, string> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.match(result.output, /Could not stop the prior Control Plane service before Migration/u);
-  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/u);
-  assert.doesNotMatch(result.calls, /MIGRATION_APPLY|sudo ln -s|sudo systemctl restart|^curl /m);
-  assert.equal(result.record?.status, "failed");
-  assert.equal(result.record?.currentStage, "prior-service-stop");
-  assert.equal(migration?.preMigrationStatus, "pending-forward-migrations");
-  assert.equal(migration?.postMigrationStatus, "not-checked");
-  assert.equal(migration?.priorServiceStopStatus, "failed");
-  assert.deepEqual(migration?.appliedMigrations, { status: "not-attempted", names: [] });
-  assert.equal(stages?.["prior-service-stop"], "failed");
-  assert.equal(stages?.["migration-apply"], undefined);
-  assert.equal(stages?.["release-success"], undefined);
-});
-
-test("a failed post-Migration check records verified partial deployment state", () => {
-  const artifact = createArtifact("9999999999999999999999999999999999999999", "control-plane");
-  const result = runDeploy(artifact, { postMigrationStatusFails: true });
-  const migration = result.record?.migration as Record<string, unknown> | undefined;
-  const stages = result.record?.stages as Record<string, string> | undefined;
-
-  assert.notEqual(result.status, 0);
-  assert.equal(result.record?.status, "failed");
-  assert.equal(result.record?.currentStage, "migration-recheck");
-  assert.equal(migration?.postMigrationStatus, "failed");
-  assert.deepEqual(migration?.pendingMigrations, ["20260928000000_fixture_forward"]);
-  assert.deepEqual(migration?.appliedMigrations, { status: "unknown", names: [] });
-  assert.equal(stages?.["migration-apply"], "succeeded");
-  assert.match(result.calls, /sudo systemctl stop awop-control-plane\.service/u);
-  assert.equal((result.attemptRecord?.rollback as Record<string, unknown>)?.reason, "migration-state-unknown");
-  assert.equal(migration?.priorServiceStopStatus, "not-required");
-  assert.equal(stages?.["migration-recheck"], "failed");
-  assert.equal(stages?.["release-success"], undefined);
 });
 
 test("same-release retries preserve successful provenance and reject stale preflight", () => {

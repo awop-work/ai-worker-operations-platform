@@ -8,7 +8,7 @@
 
 実行環境、Project所有者、Project名、実施者、実施日時、Cleanup担当を先に記録し、試験専用として承認された環境であることを確認します。
 
-ローカルの隔離DBでDEMO Projectを作る場合は、採用Control Planeの `npm run demo:project:create` を使います。これは `awop_demo` または `awop_test` のloopback接続だけを受け付け、既存UserをOwnerとする新しいDEMO Project、Admin Membership、Map Version 0、自動Commit／Push／Draft PR設定ONを作ります。既存ProjectのResetやStaging DBへの接続には使えません。コマンドの存在だけで選定Release Candidateへの収録を判断せず、Candidateの実体と専用DB条件を別に確認します。
+ローカルの隔離DBでDEMO Projectを作る場合は、採用Control Planeの `awop-db create-demo-project-local` を使います。これは `awop_demo` または `awop_test` のloopback接続だけを受け付け、既存UserをOwnerとする新しいDEMO Project、Admin Membership、Map Version 0、自動Commit／Push／Draft PR設定ONを作ります。既存ProjectのResetやStaging DBへの接続には使えません。コマンドの存在だけで選定Release Candidateへの収録を判断せず、Candidateの実体と専用DB条件を別に確認します。
 
 Project作成とRepository登録は別の操作です。Web PR #19とControl Plane PR #117は`develop`へMerge済みで、Project設定のRepository URLと基準Branchを登録するUI/APIが追加されました。対象のStaging Releaseに反映されたか、登録後にRunnerから利用できるRepository Bindingが成立するかは別途確認します。
 
@@ -17,13 +17,13 @@ Project作成とRepository登録は別の操作です。Web PR #19とControl Pla
 ## 再生成前の確認
 
 1. Release Candidate、Build、固定Source Commitを記録します。Run間でいずれかが変わった場合は、三回連続Demoの計測を1回目からやり直します。
-2. ローカル隔離DBでは `demo:project:create` で毎回新しいProjectを作ります。製品環境では候補に含まれる承認済みのDemo Project作成導線を使います。どちらも以前のProjectを再利用せず、DBを直接消去しません。専用DBまたは適切な製品作成導線が確認できなければ停止します。
+2. ローカル隔離DBでは `awop-db create-demo-project-local` で毎回新しいProjectを作ります。製品環境では候補に含まれる承認済みのDemo Project作成導線を使います。どちらも以前のProjectを再利用せず、DBを直接消去しません。専用DBまたは適切な製品作成導線が確認できなければ停止します。
 3. 新規Projectを作れない場合は停止します。既存ProjectのTaskやMapを消して再利用する手順はありません。
 4. 運用者とCleanup担当者を記録します。GitHub Remoteの変更や削除には、Repositoryと対象Branch／PRを列挙した個別の許可を先に得ます。Project削除はAWOP内Dataと保存Fileを復元不能に削除する操作であり、Project SettingsからAdminが実行します。対象Project、影響、保持Evidence、未完了Task／Git操作がないことを確認してから、運用者の明示承認を得ます。
 
 ## ProjectとMember
 
-Control Plane Repositoryで次の入力を設定し、 `npm run demo:project:create` を実行します。接続情報は秘密情報として扱い、Evidenceへ記録しません。
+Control Plane Repositoryで次の入力を設定し、 `awop-db create-demo-project-local` を実行します。接続情報は秘密情報として扱い、Evidenceへ記録しません。
 
 - `AWOP_DEMO_DATABASE_URL`：Migration適用済みのloopback `awop_demo` または `awop_test`
 - `AWOP_DEMO_OWNER_USER_ID`：対象DBに存在する、運用記録で確認したUser ID
@@ -74,7 +74,7 @@ Project作成、Member設定、Repository Binding、Map初期解析、必要なR
 - 同一Release Candidate、Build、固定Source Commit
 - 試験用環境とProject作成権限を持つ利用者
 - OwnerとMemberの利用者、および招待を受け取れる経路
-- `demo:project:create` と専用DBに接続するControl Planeを含むRelease Candidate
+- `awop-db create-demo-project-local` と専用DBに接続するControl Planeを含むRelease Candidate
 - 固定Sourceを参照できるRemote RepositoryとRepository Bindingの製品導線
 - Projectに接続済みで初期解析に対応する `AVAILABLE` Runner
 - 作成したBranch／Draft PRのCleanup対象を特定できるRun記録と、その操作に対する明示許可
@@ -85,6 +85,6 @@ Project作成UIとRepository登録UI/APIは採用Web／Control Plane Sourceに�
 
 ## C1受入検証とCI回帰検証
 
-正式受入には `awop-work/awop-demo` の固定Commit `504a6944aec65b5cf4e03c5cf47ed052c132bc58` をCheckoutしたCloneを使います。`AWOP_11_02_C1_DEMO_SOURCE_PATH` でCloneを指定し、専用`awop_test`と `RUN_DATABASE_INTEGRATION=1` を設定して `tests/integration/awop-11-02-c1-local-demo-initial-analysis.test.ts` を非Skip実行します。TestはCloneへ書き込まず、固定Commitと実Git解析候補19件を照合します。
+正式受入には `awop-work/awop-demo` の固定Commit `504a6944aec65b5cf4e03c5cf47ed052c132bc58` の読み取り用チェックアウトを使います。Control Planeの `docs/dev/demo-project-creation.md` に従い、Rustの `initial_analysis_demo_http` から `fixed_demo` を実行します。固定Commit、現行要件で `.env` を除いた実Git解析候補18件、Mapの確定を照合します。
 
-PR CIのCritical database gatesは `tests/integration/awop-11-02-c1-demo-fixture-regression.test.ts` の合成Sourceで同じ製品経路を回帰検証します。Private Demo Sourceへの接続を要する正式受入Testとは別のGateです。CI回帰成功だけで固定Demo Commitの受入成功とは扱いません。固定Commit、Analyzerまたは初期解析経路が変更された場合は正式受入Testを再実行してEvidenceを更新します。
+PR CIはRustの `synthetic_demo` で合成Gitの同じ経路を回帰検証します。固定DemoのCommit、Analyzerまたは初期解析経路が変更された場合は `fixed_demo` の受入結果も更新します。
