@@ -1,31 +1,27 @@
 # Release Operations Runbook
 
-本書は既存のStaging Deploy、Rollback判断、Backup Restore、Migration、Demo reset手順をRelease順にたどる入口である。各リンク先の技術手順を正本とし、ここでは別のDeploy／復旧Orchestratorを定義しない。
+配布の事前確認から、配布後の確認、障害判断までを扱う。環境別の操作は各配布手順に従う。
 
 ## 適用範囲と共通ルール
 
-- 2026-10-09のハッカソンDemoでは、運用担当の決定により実Backup取得・復元演習を初回Demoの受入条件から外し、終了後に実施する。演習の未実施だけを理由に初回Demoを止めない。これは要件19.5の本番Release Readiness条件を変更しない。本番公開・Release Readiness PASSには同要件の全条件を適用し、初回Demoの判定と混同しない。
 - Release責任者は操作対象、Release ID、対象Commit、担当者、承認済みEvidence保存先を開始前に記録する。Evidence保存先が決まっていなければDeployを始めない。
 - 対象環境の配布手順で、通知されたRepositoryとマージコミットを確認する。運用記録に候補を指定する場合は、その記録と配布対象を照合する。[Staging配布](../../deployment/staging/README.md)・[本番配布](../../deployment/production/README.md)
-- 操作ごとの所要時間は実測値がないため未確認とする。各工程の開始・終了時刻を記録し、演習後に実測所要時間を追記する。所要時間を根拠なく見積もらない。
+- 各工程の開始・終了時刻、判定、停止理由を記録する。Demo用Fixtureと実環境の記録は区別し、復旧時間は復旧Runbookの測定区間に従う。
 - Secret、Credential、接続URL、Raw Log、個人情報はRunbookやEvidenceへ複写しない。結果、対象Release／Commit、時刻、検査項目、判定、停止理由だけを残す。
 - 対象、Database状態、Schema互換性、承認、またはEvidence保存先が不明なら停止する。停止は安全な結果であり、推測で続行しない。
 - この手順の証跡は、Release IDに紐づくAWOP Projectの承認済みRelease Evidence記録へ保存する。Restore演習では復旧Runbook所定の安全な項目も同じ記録へ転記する。正式な保存先が未設定ならCoordinatorが指定するまで実操作を開始しない。
 
 ## Release順
 
-| 順 | 手順 | 判断・停止条件 | 所要時間 | Evidence |
-| --- | --- | --- | --- | --- |
-| 1 | Readiness Gate | 本番公開では要件19.5のFeature Freeze、受け入れシナリオ、Security、Demo、Backup／復旧をすべて確認し、Blocker、未検証の互換性、承認値との不一致があれば公開しない。2026-10-09の初回Demoは別判定とし、延期した実Backup取得・復元演習の未実施だけを停止理由にしない。 | 未計測。開始・終了時刻を記録 | Gate項目ごとのPASS／FAIL／未確認、Release CandidateとCommit、Blocker |
-| 2 | Deploy | 通知元ComponentとマージCommitを照合して配布する。Preflight、Migration、Healthが失敗した場合は、配布試行の記録を確認して障害判断へ進む。 | 未計測。component別に記録 | Deploy対象、CandidateとCommitの照合、結果、HealthとMigration確認結果、開始・終了時刻 |
-| 3 | Post-deploy確認 | Deploy対象と稼働Releaseを照合し、Health、Migration状態、必要な利用者導線を確認する。異常なら新規Executionと外部書込みを止め、手順4へ進む。 | 未計測。開始・終了時刻を記録 | 確認項目、判定、障害発生時刻 |
-| 4 | 障害判断／RollbackまたはRestore | Rollback判断Runbookの分岐を使う。互換性が確認できる場合だけApplication Rollback。Restoreを選んだ場合はControl Plane Backup復旧Runbook Step 1へ移る。状態不明なら停止継続。 | 未計測。復旧RTOは復旧Runbookの区間で実測 | 選択分岐と理由、Migration Version、再開Gate。Restore時はGeneration ID等の指定項目 |
-| 5 | Demo準備と確認 | まずローカルFixtureを指定Workspaceだけに再生成して手順を確認する。実AWOP Demo Projectの初期化は、必要な承認・対象・Credential保管・Cleanup計画が揃い、別端末での確認が可能な場合に限る。 | 未計測。Fixtureと実環境演習を別に記録 | Fixture／実環境の区別、Workspaceまたは承認済みProject識別子、結果、開始・終了時刻 |
-| 6 | 公開または代替説明 | 全Readiness条件を満たした場合だけ公開・展示を進める。未達またはLive Demo停止時は、利用者へ停止中であることと確認済み範囲を説明し、未確認の動作を成功と説明しない。 | 未計測。説明開始・終了時刻を記録 | 公開判断、停止理由、実際に説明した代替内容 |
+1. [Readiness Gate](#1-readiness-gate)で公開条件を確認する。
+2. [Deploy](#2-deploy)で対象版を配布する。
+3. [Post-deploy確認](#3-post-deploy確認)で稼働版と利用者導線を照合する。
+4. 異常があれば[障害判断](#4-障害判断rollbackrestore)へ進む。
+5. Demoを行う場合は[Demo準備](#5-demo初期化と疎通確認)へ進む。停止時は[代替説明](#6-live-demo停止時の説明)を使う。
 
 ## 1. Readiness Gate
 
-本番公開または本番Release Readiness PASSを判断する場合、責任者は要件[19.5](../../requirements/11-release-plan.md#195-feature-freezeとrelease-readiness)、対象版の候補記録と関連受入Evidenceを照合し、以下をすべて確認する。Candidate記録がない、採用Commitと対象Releaseが一致しない、またはBuild／Migrationの識別情報が欠ける場合はDeployまたはPASS判定へ進まない。10月9日の初回Demoは別に判定し、延期された実Backup取得・復元演習の証跡がないことだけでは停止しない。ただし、Demoを本番Release Readiness PASSとして記録してはならない。
+本番公開または本番Release Readiness PASSを判断する場合、責任者は対象版の候補記録と受け入れの証跡を照合する。Candidateの記録、採用Commitとの一致、BuildとMigrationの識別情報が揃ったら、以下の条件をすべて確認する。 [要件19.5](../../requirements/11-release-plan.md#195-feature-freezeとrelease-readiness)
 
 - Feature Freeze条件と20章の受け入れシナリオEvidenceが揃っている。
 - Security、Project間分離、Task二重実行防止、停止前Execution拒否、Secret送信防止の検証が成功している。
@@ -35,7 +31,7 @@
 - Demoシナリオが同じ環境で3回連続成功し、初回利用とDemo復旧手順の別端末確認が完了している。
 - Evidence保存先、Release ID、担当者と各操作の承認が明確である。
 
-本番公開では一つでも未確認または失敗なら保留し、未確認項目と次の担当者を記録する。10月9日のDemoも、実環境のHealth、安全性、Demo初期化と説明に必要な確認が未達なら保留する。Runbook草案やローカルFixtureの成功を、実環境の受入Evidenceとして扱わない。
+本番判定には実環境の証跡を使う。一つでも未確認または失敗なら本番公開を保留し、条件ごとの判定、残る確認、担当者を記録する。Demoは実環境のHealth、安全性、初期化、説明に必要な確認が揃った段階で実施する。
 
 ## 2. Deploy
 
@@ -70,18 +66,9 @@ Deploy手順に記載された対象ComponentのHealthとRelease情報を確認�
 
 ## 4. 障害判断、Rollback、Restore
 
-障害時は[Rollback / Recovery 判断Runbook](./rollback-recovery-decision.md)だけを入口判断として使う。
+障害時は新規Execution、外部書き込み、追加Migrationを止め、現行Schemaと対象Releaseを読み取り専用で確認する。復旧方法は判断Runbookに従い、選んだ分岐と理由、Migrationの版、再開条件を記録する。 [Rollback / Recovery判断Runbook](./rollback-recovery-decision.md)
 
-1. 新規Execution、外部書込み、追加Migrationを停止する。
-2. DB／Migration履歴、適用Version、Checksum、対象ReleaseをRead-onlyで確認する。
-3. 現Schemaと直前の検証済みReleaseの互換性を確認する。
-4. Applicationだけの問題で、直前Releaseが現Schemaと互換な場合に限り、Runbook所定のApplication Rollbackを選ぶ。Schemaを逆Migrationしない。
-5. 安全な前進修正が可能なら、既存Migrationを変更せず、新しいforward MigrationまたはApplication修正を選ぶ。
-6. 検証済みRestore Candidateがあり、Backup整合点までのData巻戻しが許容される場合だけ、[Control Plane Backup復旧Runbook](./control-plane-recovery.md)のStep 1から復元する。
-
-DB状態、互換性、Restore Candidate、Data損失の影響のいずれかが不明なら停止継続とする。Restoreの詳細操作を本書から再構成しない。Restore後は復旧Runbookの全再開Gateを通過するまでExecutionや外部書込みを再開しない。
-
-Migration失敗のTree、適用、失敗状態の詳細は[Migration・制約・復旧手順](./migration-recovery.md)に従う。Test DB以外へResetを適用しない。既存Migrationを書き換えない。
+Backupからの復元を選んだら、復旧手順のStep 1から進み、全再開条件を確認する。Migrationの詳細調査は専用手順に従う。 [Backup復旧](./control-plane-recovery.md) [Migration・制約・復旧手順](./migration-recovery.md)
 
 ## 5. Demo初期化と疎通確認
 
@@ -112,11 +99,9 @@ Demo用Release Candidateが指定Source Commitを含み、同じCandidateの専�
 
 ## 検証状況
 
-別担当者による手順の読み取り確認と、次節のローカル演習は完了している。実Staging／別端末での再現確認、初期解析を含む実Demo、全工程の所要時間は未確認である。実Backup取得・復元演習は10月9日後に行う。未実施の演習や実測をRelease ReadinessのPASSとして扱わない。
+2026年10月時点の記録。手順の読み取り確認とローカル演習は完了し、Stagingと別端末での再現、初期解析を含む実Demo、全工程の所要時間はこの時点では未確認だった。10月9日の初回Demoに限り、実Backupの取得・復元演習は終了後に延期した。
 
 ### ローカルで確認した演習（2026-10-01）
-
-別担当Workerによる手順の読み取り確認は完了。以下の演習はローカルで行い、Stagingでの再現確認と区別する。
 
 | 演習 | 入力と実行範囲 | 結果 | 所要時間 |
 | --- | --- | --- | --- |

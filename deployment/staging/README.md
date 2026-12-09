@@ -68,7 +68,7 @@ Web配布の対象はWebのリリースと `awop-web.service` に限る。
 7. `/opt/awop/control-plane` を切り替え、`awop-control-plane.service` を再起動する。
 8. ローカルと公開入口の `/api/health`、Migration状態を確認する。
 
-業務ライブラリ分離後のコミットをビルドする場合、Cargoはそのコミットの `Cargo.lock` と `vendor/` に含まれるProject Access、Repository Map、Workflowの固定版を使う。`application.tar.gz` 内の `RELEASE-MANIFEST.json` に記録した `cargoLockSha256` で、ビルドに使ったロックファイルを照合できる。 [業務ライブラリの版管理](../../docs/adr/0009-control-plane-crate-ownership.md#独立ライブラリの版管理とci)
+`application.tar.gz` 内の `RELEASE-MANIFEST.json` にある `cargoLockSha256` で、ビルドに使った `Cargo.lock` を照合できる。
 
 Migration適用または適用後status確認が失敗した場合は状態を不明としてControl Plane Serviceを停止し、Reset、Migration編集、Application切替を行わない。起動またはHealth失敗時は、直前の成功Release記録が検証でき、Control Planeでは直前ReleaseのMigration statusが現Schemaとの互換を明示する場合だけApplication symlinkを戻す。復旧後にlocal／public HealthとControl Plane Schema statusを再確認し、結果をattempt Auditへ記録する。互換性または適用状態が不明ならApplication Rollbackを行わず、Serviceを停止して確認完了まで停止状態を維持する。DB Restoreおよび逆Migrationは自動実行しない。
 

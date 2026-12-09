@@ -54,8 +54,6 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 
 `awop-control-plane` の PR を `main` にマージすると、中央の `Deploy Production` がそのマージコミットをチェックアウトし、Rust 版を Linux amd64 向けにビルドして配布する。Staging の配布履歴にかかわらず、配布記録の `builtFromCommit` にビルド元の SHA が残る。初回切替には下記の受付停止と排出が必要になる。
 
-業務ライブラリ分離後のコミットでは、Stagingと同じく、ビルド対象コミットに同梱された業務ライブラリの固定版を使う。 [Control Planeのビルド入力](../staging/README.md#control-plane-deploy)
-
 配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。最初の旧版→Rust 切替の前に、受付停止に対応した旧版と、このリポジトリの service unit を先に導入する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、旧版・Rust 版とも新しい実行を受け付けなくなる。実行中の指示の取得、安全処理、結果の返送は続く。
 
 ```sh

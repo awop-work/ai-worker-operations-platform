@@ -22,7 +22,7 @@
 
 `awop-protocol`はRuntime Serviceではない。実際のServer入口はControl Planeが所有するHTTP / WSS endpointである。
 
-Control Planeの業務処理はProject Access、Repository Map、Workflowの独立したRustライブラリに分ける。各ライブラリはソースと単独CIを所有し、本体は固定リビジョンをビルド時に取り込む。永続化の責務や複数領域にまたがるトランザクションの扱いはADR 0009で定める。 [ADR 0009](0009-control-plane-crate-ownership.md)
+Control Plane内部の業務ライブラリの境界はADR 0009で定める。 [ADR 0009](0009-control-plane-crate-ownership.md)
 
 ## 実装状況
 
@@ -34,8 +34,6 @@ Control Planeの業務処理はProject Access、Repository Map、Workflowの独�
 - Browser UI / Browser API Clientは`ka-akehi/awop-web`が所有する
 - この仕様RepositoryにはApplication Runtime Sourceを残さない
 - Cross-boundary consumerは`@awop/protocol`のimmutable versionへ固定する
-
-2026-12-09に、3つの業務ライブラリを独立リポジトリに移し、固定リビジョンを使う構成を `awop-control-plane` の `develop` に取り込んだ。 [ADR 0009](0009-control-plane-crate-ownership.md)
 
 ## Protocol Version境界
 
@@ -70,7 +68,7 @@ Runner Credential / Keychain / Repository Path、Control Plane DB / Session / Pe
 
 ### Version付き契約
 
-Web、Control Plane、Runner間で通信に使う型とvalidationは`awop-protocol`の公開契約に集約する。Control Planeの業務ライブラリはRustの公開APIをビルド時の境界とする。
+Web、Control Plane、Runner間で通信に使う型とvalidationは`awop-protocol`の公開契約に集約する。
 
 ## 結果
 
