@@ -23,7 +23,7 @@ npm run check:deployment
 npm run test:deployment
 ```
 
-`npm run test:deployment`はローカルのCommand／Host fixtureで遠隔Deploy Scriptを検証する。空のHostと直前ReleaseからのWeb Deploy、設定不備やMigration status不整合でBuildと公開切替を止める経路、Control Planeのforward Migrationと適用後のstatus再確認を含む。Migration経路はfixtureのDB応答を使い、Stagingには接続しない。実HostのRelease Readiness検証は別途必要である。
+`npm run test:deployment` はRustの運用ツールを使い、配布設定、リリースの組み立てと検証、Migrationの照合、復旧判断をローカルでテストする。実ホストに対するRelease Readiness検証は配布前に別途行う。
 
 固定したControl Planeコミットで実施した空DBへの適用とアップグレードの結果は、[Rust互換性検証記録](../../docs/migrations/rust/compatibility-matrix.md)を参照する。新しいMigrationの実DB検証には、[Control PlaneのRust結合試験](../../docs/dev/local-postgresql.md#rust結合試験)を使う。
 

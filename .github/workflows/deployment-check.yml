@@ -6,13 +6,11 @@ on:
       - '.github/actions/build-rust-control-plane/**'
       - 'deployment/staging/**'
       - 'deployment/production/**'
-      - 'scripts/deployment/**'
       - 'tools/awop-ops/**'
       - 'scripts/awop-ops'
       - 'package.json'
       - 'package-lock.json'
       - '.nvmrc'
-      - 'tsconfig.deployment-tests.json'
       - '.github/workflows/deploy-staging.yml'
       - '.github/workflows/deploy-production.yml'
       - '.github/workflows/deployment-check.yml'
@@ -32,19 +30,13 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Install deployment check dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.99.1 --profile minimal
 
       - name: Validate release contract
         run: npm run check:deployment
 
-      - name: Test Rust deployment tooling
-        run: tools/awop-ops/cargo test
-
-      - name: Exercise clean and previous-release deploy paths
+      - name: Test deployment tooling and release paths
         run: npm run test:deployment
 
       - name: Check whitespace

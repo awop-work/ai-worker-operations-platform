@@ -20,7 +20,7 @@ Integration Testの旧Generationケースは、Restore後に`is_current` Marker�
 
 ## 検証Evidence
 
-- `prisma/schema.prisma`
+- `prisma/schema.prisma`（2026年8月の初期検証で使用したモデル定義）
 - `prisma/migrations/00000000000000_baseline/migration.sql`
 - `prisma/migrations/00000000000001_awop_table_definitions/migration.sql`
 - [AWOP-SCHEMA-IMPLEMENTATION Summary](../../implementation-tasks/summaries/legacy/AWOP-SCHEMA-IMPLEMENTATION/20260821T105112Z-worker-2.md)

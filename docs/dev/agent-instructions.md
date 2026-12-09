@@ -21,7 +21,7 @@
 
 - Ticket statusと受入条件は[Ticket規約](../../implementation-tasks/README.md)。
 - Validationの分担は[Validation Ownership](../../.agents/skills/awop-ticket-delivery/references/validation-ownership.md)。
-- 実行Commandと依存Versionは各Repositoryのpackage.json／lockfile。
+- 実行コマンドと依存バージョンは、所有リポジトリのマニフェスト、ロックファイル、CI定義を参照する。
 
 過去のSummaryに残る旧手順は履歴として扱い、現在の指示へ再昇格させない。Repository名や依存pinの変更はInstruction整理へ混ぜず、実際の配布・互換性条件を確認する。
 

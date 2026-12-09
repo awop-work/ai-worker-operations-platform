@@ -4,7 +4,6 @@ Import・Compile target・共有Contractを変える場合に使う。Repository
 
 | 所有先 | 維持する境界 |
 | --- | --- |
-| 仕様RepositoryのLocal／Deployment Tooling | `tsconfig.tools-base.json`のNodeNextとemit、相対`.js` Import。製品Runtimeを置かない |
 | Web | Browser UIのBundler／no-emitと現在のNext.js設定。Server専用依存をClientへ渡さない |
 | Control Plane | Next.js用targetとNodeNextのRepository／Test用targetを区別。既存aliasを使う箇所はBuild後の変換に従う |
 | Runner | NodeNext／emit、相対`.js` Import。Next.js／Reactや`@/src/...`を持ち込まない |

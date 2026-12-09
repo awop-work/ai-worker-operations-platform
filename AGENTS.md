@@ -1,6 +1,6 @@
 # AWOP Agent作業規約
 
-このRepositoryはAWOPの要件・設計・正式Ticketと、プロジェクト固有のSkill・Workflowを所有する。開発Agentの入口はホームの `cd ~ && make awop codex` または `cd ~ && make awop claude` とする。状態確認は `cd ~ && make awop status`、停止は `cd ~ && make awop stop` を使う。Application Runtimeは `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`で変更する。
+このRepositoryはAWOPの要件・設計・正式Ticketと、プロジェクト固有のSkill・Workflowを所有する。開発Agentの入口はホームの `cd ~ && make awop codex` または `cd ~ && make awop claude` とする。状態確認は `cd ~ && make awop status`、停止は `cd ~ && make awop stop` を使う。アプリケーション・通信契約・業務ライブラリの実装先は[リポジトリ境界](docs/architecture/system-architecture.md#2-物理repository境界)で確認する。
 
 ## 判断根拠と読込先
 
