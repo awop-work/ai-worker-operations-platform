@@ -156,7 +156,9 @@ Control Serverの安全処理は、受付容量で外部操作を拒否する一
 
 Batch Sizeは一度のDB取得上限、Concurrencyは同時処理上限とする。個々のTask／Execution状態変更は原則として操作単位のTransactionで確定し、Batch Size件を一つの巨大Transactionへまとめない。Worker失敗時は未完了状態をDBへ残し、Control Plane内部で再試行する。Control Plane停止時は新規取得を止め、未完了操作を永続状態から再開できることを必須とする。
 
-初期リリースではTypeScript Runtimeを使用する。Worker RuntimeのRust化や別Process化は第2フェーズ以降の性能計測結果を根拠に判断し、初期リリース条件には含めない。本Revisionで確定するのはSafety Workerの処理境界と上記7値だけであり、Runnable Queue／高負荷Job QueueのProduction上限、2 GB／4 GB構成の容量合否、4 GB切替判断などB-09の残項目は未決定のまま維持する。容量不足が判明した場合はB-07の条件に従う。
+Revision 1の採用時点では、初期リリースでTypeScript Runtimeを使い、Worker RuntimeのRust化や別Process化は第2フェーズ以降の性能計測で判断する方針だった。実施したRust移行の範囲と受け入れ結果は、互換性検証記録を参照する。 [Rust移行の受け入れ結果](../docs/migrations/rust/compatibility-matrix.md)
+
+本Revisionで確定するのはSafety Workerの処理境界と上記7値だけであり、Runnable Queue／高負荷Job QueueのProduction上限、2 GB／4 GB構成の容量合否、4 GB切替判断などB-09の残項目は未決定のまま維持する。容量不足が判明した場合はB-07の条件に従う。
 
 ### 21.3 ハッカソン後に決定する項目
 

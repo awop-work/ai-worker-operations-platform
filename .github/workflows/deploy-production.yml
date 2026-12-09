@@ -31,13 +31,10 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Install deployment check dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
       - name: Validate release contract
         run: npm run check:deployment
 
-      - name: Exercise clean and previous-release deploy paths
+      - name: Test deployment tooling and release paths
         run: npm run test:deployment
 
       - name: Check whitespace
