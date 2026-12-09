@@ -173,4 +173,4 @@ Web初回Deploy前には`/etc/awop/web.env`を用意する。
 
 公開Health Gateを通す前に`stg.awop.app`のDNSとCaddyのpublic TLS設定を完了しておく。Stagingの外部Browser/UI利用者にはCaddyでIP allowlistとBasic認証を要求する。Runner APIは同じIP allowlistの内側でAWOP RunnerのBearer Credentialを使用し、Proxy Basic認証は重ねない。Deploy時のCaddy/TLS経路確認は`stg.awop.app`を`127.0.0.1:443`へresolveしてVPS内から行う。これによりCIへBasic認証Credentialを配布せず、外部Access制限を迂回しない専用loopback経路でReverse Proxyと証明書を確認する。
 
-Rust 版の稼働後に旧 Control Plane へ戻す場合も、運用者は新規受付を停止し、受付停止に対応した保存済みの旧版を選ぶ。配布スクリプトは現在の Rust 版の `awop-db` で旧版の移行履歴と残件を照合する。未適用の移行、履歴の不一致、処理残件があれば旧版への切替を保留する。切戻しはアプリケーションだけを切り替え、Prisma の migration 適用は実行しない。
+切り戻す場合は新規受付を停止し、保存済みのRust版Control Planeから直前の配布成功記録に対応する版を選ぶ。配布スクリプトは `awop-db` で移行履歴と処理残件を照合する。未適用の移行、履歴の不一致、処理残件があれば切替を保留する。切り戻しはアプリケーションの切替だけを行い、DBの移行履歴を保持する。

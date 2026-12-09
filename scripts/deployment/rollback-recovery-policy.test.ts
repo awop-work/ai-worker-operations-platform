@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-test("Staging deploy keeps incompatible Migration declarations fail closed", () => {
+test("Staging preflight and deploy validate the Migration declaration", () => {
   const root = process.cwd();
   const preflight = readFileSync(join(root, "deployment/staging/preflight.sh"), "utf8");
   const remoteDeploy = readFileSync(join(root, "deployment/staging/remote-deploy.sh"), "utf8");
   const releaseValidator = readFileSync(join(root, "deployment/staging/validate-release.sh"), "utf8");
 
   assert.match(preflight, /migration_compatibility" != "expand-compatible"/u);
-  assert.match(remoteDeploy, /manifest\.migrationCompatibility !== "expand-compatible"/u);
+  assert.match(remoteDeploy, /verify-control-plane-deploy-input staging "\$incoming_directory"/u);
   assert.match(releaseValidator, /scripts\/awop-ops" validate-release-config staging/u);
 });
 
