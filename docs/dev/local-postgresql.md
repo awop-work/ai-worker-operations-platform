@@ -1,27 +1,10 @@
 # Local PostgreSQL 開発手順
 
-この手順は `AWOP-01-13` で専用Local PostgreSQLを準備し、`AWOP-01-12`（`AWOP-01-09`の実DBEvidence）へ引き渡すための、開発用DatabaseとTest reset用Databaseを分離した確認手順です。実DBへ接続する前に、接続先が専用のLocal資源であることを確認します。
-
-## 現在の判定
-
-2026-08-21時点でnative PostgreSQLの実行ファイルは確認できませんが、承認済みの専用Docker資源はProvision済みです。
-
-- native PostgreSQLの実行ファイルとServer Process
-- 専用Docker以外の既存Resourceを流用したPostgreSQL
-
-ProvisionしたResourceは次のとおりです。
-
-- Image: `postgres:16-alpine`、PostgreSQL 16.15、取得DigestはSummaryへ記録済み
-- Container: `awop-local-postgres`
-- Volume: `awop-local-postgres-data` をDatabase保存先として専用利用
-- Host公開: `127.0.0.1:5432` のみ
-- Database: `awop_dev`（開発用）と `awop_test`（Test reset用）
-
-Host側のloopback接続、Database分離、専用Container再起動後のDatabase復帰を確認しました。既存の別用途Container、共有Resource、外部Resourceは変更していません。BaselineとForward Migration、Test DB reset、業務Table／Indexおよび並行Transactionの実DB Evidenceは、受入済みのSchema／Local PostgreSQL Summaryへ記録しています。
+この手順は、専用PostgreSQLでRust Control Planeの開発用DBを準備するためのものです。結合試験には、開発用DBと分離した使い捨てDBを使います。
 
 ## Repositoryで再現するCompose定義
 
-`docker-compose.local-postgres.yml` は、上記の承認済み構成を新しい専用環境で再現するための定義です。既存の `awop-local-postgres` を作り直す定義ではありません。
+`docker-compose.local-postgres.yml` は、開発用の専用PostgreSQLを新しい環境に作成するための定義です。
 
 - Service: `postgres`
 - Image: `postgres:16-alpine`, pinned to the approved digest `sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685`
@@ -84,23 +67,21 @@ make db-up
 
 起動後は `docker compose --env-file .env.postgres.local -f docker-compose.local-postgres.yml ps` と値を含まない `docker inspect`／`docker port`、Container内のDatabase名確認でHealthcheck、専用Volume、loopback Bind、`awop_dev`／`awop_test`の分離を確認します。初回に`make setup`が作成したControl Planeの`.env`、`.env.local`、`opt/database-url`は、Compose用設定と同じ接続先を使います。接続先を手動で変更した場合は、3か所で開発・Test DatabaseとCredentialを一致させ、`make setup`で再検証します。秘密値をRepositoryへ追加しません。
 
-### 起動後のMigrationと結合試験
+### 開発用DBのMigration
 
-接続先がloopbackで、二つのDatabaseが別であることを確認してから実行します。
+接続先がloopbackの専用DBであることを確認し、中央リポジトリから実行します。
 
 ```sh
 make db-migrate
 ```
 
-`make db-migrate` は接続設定とDB資格情報が同じローカルの `awop_dev` を指すことを確認し、Rust版の `awop-db` で未適用のSQLを実行します。既存の `_prisma_migrations` の履歴とチェックサムを引き継ぎます。
+`make db-migrate` は接続設定とDB資格情報が同じローカルの `awop_dev` を指すことを確認し、Rust版の `awop-db` で未適用のSQLを実行します。既存の `_prisma_migrations` の履歴とチェックサムを引き継ぎます。適用前後の確認と失敗時の対応は、[Migration・制約・復旧手順](./migration-recovery.md)を参照してください。
 
-Rust Control Plane のDB・HTTP結合試験は、ローカルDockerに保存された上記のPostgreSQL 16イメージで実行します。
+### Rust結合試験
 
-```sh
-make db-test
-```
+`make db-test` は、ローカルに取得済みの固定PostgreSQL 16イメージを使います。ループバックの空きポートで専用コンテナを起動し、tmpfs上に試験用DBを作成します。終了時にコンテナを削除します。開発用Composeの `awop_dev` と `awop_test` は使用しません。
 
-このコマンドはループバック上の空きポートを使い、使い捨てのコンテナ内に移行・HTTP試験用のDBを作ります。PostgreSQLのデータはtmpfsに置き、終了時にコンテナを削除します。
+中央リポジトリ `03311bdb` のローカル試験ランチャーは、基本・空・移行失敗用の3種類のDB資格情報を作成します。Control Plane `746520c` の `browser_auth_http` には別の資格情報 `database-scope-stop` を必要とする試験もあるため、この組み合わせで全DB契約を検証するときは、専用DBを用意する [Control PlaneのRust結合試験CI](https://github.com/awop-work/awop-control-plane/blob/746520c3c33217c98f1af234e45312ec38c6ba12/.github/workflows/ci.yml#L327-L386) の構成と結果を参照してください。
 
 ### 停止・再作成・破棄
 
@@ -143,57 +124,14 @@ docker port awop-local-postgres 5432/tcp
 
 ## 安全境界
 
-- 対象Hostは `localhost`、`127.0.0.1`、`::1` のいずれかに限定します。外部Host、共有Host、本番相当Hostへ接続しません。
-- `DATABASE_URL` は専用の開発用Database、`TEST_DATABASE_URL` は専用のTest用Databaseを指すようにします。二つの値を同一にせず、Database名も別にします。
-- 接続値、Password、Credential、Tokenはこの文書、ShellのTrace、Summary、Reportへ記録しません。検証では環境変数名、Database名、Host、Migration結果だけを扱います。
-- Dockerを使う場合も、既に存在する専用Containerだけを対象にします。Image取得やContainer作成を再実行する場合は、対象と破棄方法の承認を再確認し、共有Compose環境の停止やPackage導入は行いません。
-
-## AWOP-01-12への引き渡し条件
-
-AWOP-01-12の検証時は、Migrationと旧試験DBの初期化に次の条件を設けました。
-
-1. native PostgreSQLまたは既存の専用Local Containerについて、Version、Container名またはService名、Listen Host/Port、起動・停止方法を確認できる。
-2. 開発用DatabaseとTest用Databaseを別Databaseとして作成済みで、両方がLocal Hostだけから利用できる。
-3. `DATABASE_URL` と `TEST_DATABASE_URL` を実行環境へ設定し、値を出力せずに両方が設定済みであることを確認できる。
-4. 二つの環境変数が異なり、`TEST_DATABASE_URL` のHostがLocal Hostであることをreset Guardと接続確認で検証できる。
-
-### 起動と停止
-
-native PostgreSQLの場合は、既にインストールされているVersionのService Managerで対象Serviceだけを起動します。Service名やVersionを推測して起動せず、起動後にListen Host/PortとServer Versionを確認します。検証終了後は、同じ対象Serviceだけを停止します。
-
-既存Docker Containerの場合は、専用Containerであることを確認した後に対象名を明示して起動し、検証終了後に同じ対象だけを停止します。`docker start`/`docker stop` に渡す名前は、確認済みの専用Container名へ置き換えます。`docker compose down`、一括削除、未確認Containerへの操作は行いません。
-
-起動・停止の実行結果は、Version、Local Host/Port、専用Database名だけをSummaryへ記録します。接続値やCredentialは記録しません。
-
-## 実行手順
-
-中央リポジトリで、開発用DBの移行とRustの実DB試験を実行します。
-
-```sh
-make db-migrate
-make db-test
-```
-
-`make db-migrate` はローカルの `awop_dev` を照合し、未適用のSQLを実行します。Rustの実DB試験は一時PostgreSQLで、移行、認証付きHTTP、DB契約を確認します。
+- 対象Hostは `localhost`、`127.0.0.1`、`::1` に限定します。開発用DBと試験用DBを分離します。
+- 既存の専用PostgreSQLを使う場合は、起動・停止前に対象サービスまたはコンテナ、PostgreSQLのバージョン、公開先、専用DB名を確認します。
+- 接続値、Password、Credential、TokenはShellのTrace、Summary、Reportへ記録しません。
 
 ## Evidenceの記録
 
-実行できた場合は、次の項目だけを `implementation-tasks/summaries/` の専用Summaryへ記録します。
+PostgreSQLのバージョン、対象の論理DB名、起動方式、実行したMigrationと試験、結果を対象タスクのSummaryに記録します。失敗した場合は、失敗段階、DBへの変更の有無、再開前に確認する項目を記録します。接続値、Credential、絶対Path、Raw Logは記録しません。
 
-- PostgreSQLのVersion、起動方式、Container名またはService名、Local Host/Port
-- 開発用DatabaseとTest用DatabaseのDatabase名が異なること
-- `make db-migrate` と `make db-test` の結果
-- ローカル接続と対象Databaseの照合結果
-- 再実行時に必要な確認事項と、検証終了後の停止結果
+## AWOP-01-12の検証記録（2026-08）
 
-接続値、Credential、Token、Password、絶対Path、Raw Logは記録しません。Evidenceが一つでも不足する場合は `blocked` または `partial` とし、未確認事項と次のActionを明記します。
-
-## AWOP-01-12 実DBEvidenceの現在状態
-
-Migration tree修正後、専用Container、loopback Port、`awop_dev`/`awop_test` の分離と接続を再確認し、`npm run db:migrate` が `awop_dev` へBaselineとForward Migrationを適用しました。`npm run db:test:reset` は専用 `awop_test` だけをresetし、同じ2件のMigrationを再適用しました。両Databaseの `_prisma_migrations` にBaselineとForward Migrationの適用済み行があることを確認しています。
-
-`RUN_DATABASE_INTEGRATION=1` の業務Table Evidence Testは6件すべて成功し、38業務Table、13件のPartial boundary Index、Project複合参照、重複・必須値・Version・Generationの否定境界を確認しました。並行Transaction TestではExpected Version更新の競合、Unique制約Rollback、Fixture cleanupを確認しています。未設定・同一Database・非Localhost・専用Database名以外のreset Guard否定ケースと、Host loopback経由の両Database接続も確認済みです。Credential、接続値、Raw Logは記録していません。
-
-## 現環境での再開待ち
-
-専用Local PostgreSQLのProvisioningとAWOP-01-12の実DBEvidence取得は完了しました。次のActionはCoordinatorがSummaryと実DB結果をレビューすることです。専用Resourceの停止・再作成・破棄が必要になった場合は、既存Resourceへ影響しないこととCoordinatorの承認を再確認します。
+専用PostgreSQLで、当時のBaselineと業務TableのMigration 2件を開発DBと試験DBに適用しました。業務Tableの試験6件で38業務Table、13件の部分Index、Project複合参照と制約の否定ケースを確認しました。並行TransactionではExpected Versionの競合、Unique制約違反時のRollback、合成データの削除を確認しました。[業務Tableの検証記録](./table-definition-evidence.md)

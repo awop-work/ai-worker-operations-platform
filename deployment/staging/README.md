@@ -25,7 +25,7 @@ npm run test:deployment
 
 `npm run test:deployment`はローカルのCommand／Host fixtureで遠隔Deploy Scriptを検証する。空のHostと直前ReleaseからのWeb Deploy、設定不備やMigration status不整合でBuildと公開切替を止める経路、Control Planeのforward Migrationと適用後のstatus再確認を含む。Migration経路はfixtureのDB応答を使い、Stagingには接続しない。実HostのRelease Readiness検証は別途必要である。
 
-Control Planeの実DB試験は `make db-test` で実行する。専用PostgreSQLにRustの `awop-db` でSQLを適用し、既存のDB契約を確認する。[ローカルPostgreSQLの手順](../../docs/dev/local-postgresql.md)
+固定したControl Planeコミットで実施した空DBへの適用とアップグレードの結果は、[Rust互換性検証記録](../../docs/migrations/rust/compatibility-matrix.md)を参照する。新しいMigrationの実DB検証には、[Control PlaneのRust結合試験](../../docs/dev/local-postgresql.md#rust結合試験)を使う。
 
 配布前に特定の2版で移行を確認する場合は、基準版と配布候補の `prisma/migrations` をそれぞれ固定コミットから読み取り、既存SQLの名前・順序・SHA-256が一致していることを確認する。次の2経路には独立した空のローカル試験DBを使う。 `CREDENTIALS_DIRECTORY` と `AWOP_DATABASE_URL_CREDENTIAL` は実行ごとに試験対象を指す。
 
@@ -50,25 +50,23 @@ Direct pushはこの通知WorkflowのTriggerにしない。通常運用では`de
 1. `awop-web`だけcheckoutする。
 2. 依存をInstallし、Web設定が読めることをStaging VPSで検査する。
 3. 設定検査に成功した後だけLinux amd64 Buildを実行する。
-4. Web artifactだけをVPSへ転送し、`/opt/awop/releases/web-<sha>`へ展開する。
+4. Web artifactだけをVPSへ転送し、`/opt/awop/releases/<releaseId>`へ展開する。
 5. `/opt/awop/web`だけ切り替える。
 6. `awop-web.service`だけrestartする。
 7. `127.0.0.1:3000`と`https://stg.awop.app/`を確認する。
 
-Control Plane、Prisma Migration、`awop-control-plane.service`には触れない。
+Web配布の対象はWebのリリースと `awop-web.service` に限る。
 
 ### Control Plane Deploy
 
-1. `awop-control-plane`だけcheckoutする。
-2. 固定したCargo依存を準備し、対象のMigration treeを検査する。
-3. 必須設定・SecretとDB上のMigration履歴／checksumを読み取り専用で検査する。
-4. 事前検査に成功した後、Control PlaneをLinux amd64向けにRustでビルドし、`awop-package-release` で配布物を作る。
-5. Control Plane artifactだけをVPSへ転送し、`/opt/awop/releases/control-plane-<sha>`へ展開する。
-6. Migration状態を再検査してからforward Migrationを適用する。
-7. `/opt/awop/control-plane`だけ切り替え、`awop-control-plane.service`だけrestartする。
-8. local `/api/health`、Migration状態、public `/api/health`を確認する。
-
-Webと`awop-web.service`には触れない。
+1. 通知された `awop-control-plane` のSHAをcheckoutする。
+2. 事前検査用のLinux amd64版 `awop-ops` と `awop-db` をビルドする。
+3. 配布先で必須設定・資格情報とDB上のMigration履歴、チェックサムを読み取り専用で検査する。
+4. 検査成功後、CargoでLinux amd64のReleaseをビルドし、`awop-package-release` で実行ファイルとSQL Migrationを梱包する。
+5. Control Planeの配布物をVPSへ転送し、リリースIDに対応するディレクトリに展開する。
+6. Migration状態を再検査してから、未適用のSQL Migrationを適用する。
+7. `/opt/awop/control-plane` を切り替え、`awop-control-plane.service` を再起動する。
+8. ローカルと公開入口の `/api/health`、Migration状態を確認する。
 
 Migration適用または適用後status確認が失敗した場合は状態を不明としてControl Plane Serviceを停止し、Reset、Migration編集、Application切替を行わない。起動またはHealth失敗時は、直前の成功Release記録が検証でき、Control Planeでは直前ReleaseのMigration statusが現Schemaとの互換を明示する場合だけApplication symlinkを戻す。復旧後にlocal／public HealthとControl Plane Schema statusを再確認し、結果をattempt Auditへ記録する。互換性または適用状態が不明ならApplication Rollbackを行わず、Serviceを停止して確認完了まで停止状態を維持する。DB Restoreおよび逆Migrationは自動実行しない。
 
@@ -82,19 +80,12 @@ C1のDeploy ScriptをStagingへ配置した後、通常のControl Plane Deploy�
 
 ## Release payload
 
-WebのDeployは次の5ファイルをVPSへ転送する。
+WebとControl Planeは共通で `application.tar.gz`、`service.unit`、`release-manifest.json`、`SHA256SUMS` を転送する。
 
-- `application.tar.gz`
-- `service.unit`
-- `release-manifest.json`
-- `SHA256SUMS`
-- `awop-node`（事前検査とDeploy処理を実行するLinux amd64のNode.js）
+- **Web**は、Linux amd64用の `awop-node` も転送する。Node.jsは中央リポジトリの `.nvmrc` の版を使い、Web Releaseに同梱する。配布前に転送したNode.jsとRelease内の実行ファイルが一致することを照合する。
+- **Control Plane**は、Linux amd64用の `awop-ops` も転送する。事前検査には `awop-ops` と `awop-db` を使う。Releaseには `bin/awop-control-plane`、`bin/awop-db` とSQL Migrationを含める。
 
-中央Repositoryの`.nvmrc`で指定したVersionのLinux amd64 Node.jsとnpmを、WebのBuildに使うDocker imageから取り出す。`application.tar.gz`にはApplicationと`.awop-runtime`を含める。事前検査は`awop-node`のchecksumとVersionを確認して実行し、Deployでは展開したReleaseのNode.jsが同じ実行ファイルであることも確認してから切り替える。
-
-Webは自身のReleaseに含まれるNode.jsで起動する。Runtime同梱前のWeb Releaseへ戻す場合はVPS共通のNode.jsを使う。
-
-BuildとDeployは同じself-hosted Runner job内で連続して実行し、5ファイルをVPSへ転送する。`application.tar.gz`、`service.unit`、`release-manifest.json`は`SHA256SUMS`で検証する。`awop-node`は別途checksumを照合し、Release内のNode.jsとも一致させる。大きい`application.tar.gz`をGitHub Actions ArtifactへUploadして同じDeployのために再Downloadする経路は使わない。
+ワークフローは同じ self-hosted Runner のジョブでビルドしてVPSへ直接転送する。共通ファイルと補助バイナリのチェックサムを配布先で照合する。VPSの `/tmp` に置く事前検査用の実行ファイルは、配布ユーザーと対象サービスユーザーが実行できる必要がある。
 
 Release manifestには対象component、Repository、branch、full commit SHA、Workflow Run IDとattemptに加え、Build前に確定する`sourceReleaseId`と、`application.tar.gz`・`service.unit`から算出した`artifactDigest`を記録する。最終`releaseId`は`<target>-<commit先頭12桁>-<artifactDigest先頭16桁>`とし、同じcommitを再Buildして成果物が変わった場合は別Releaseとして保存する。
 
@@ -106,21 +97,13 @@ G1-AとG1-Bの開始条件・受入項目は[移行表](../../docs/migrations/ru
 
 `LoadCredential` を使う Staging では、サービスが systemd の資格情報ディレクトリを使い、配布時の DB 検査はホストの資格情報を使う。
 
-対象の PR を `develop` にマージすると、そのコミットを Linux amd64 向けに固定 Cargo 依存でビルドし、`awop-package-release` が作ったアーカイブを `awop-ops` とともに転送する。systemd は `bin/awop-control-plane --serve` で起動する。
+Release manifestはschema version 3を使い、Control Planeには `runtime: "rust"` とMigration名・SHA-256を記録する。Rust Control Planeは `AWOP_DATABASE_URL_CREDENTIAL` が指す資格情報と、ポートを明示したループバックPostgreSQLの接続先を使う。
 
-Control PlaneのRelease manifestはschema version 3を使い、`runtime: "rust"` とMigration名・SHA-256を記録する。配布と切り戻しの対象はRust版に限る。Control Planeは既存のCredential fileを参照する。`AWOP_DATABASE_URL_CREDENTIAL=database-url` と、ポートを明示したループバックPostgreSQLの接続先が必要になる。
+配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。
 
-配布は `expand-compatible` を維持する。配布前に `awop-db plan-local` の結果を事前検査の名前とSHA-256で照合する。保留分は `apply-planned-local` がロック取得後に再照合して適用し、起動後に `check-local` とHealthを確認する。Rustの実切替の前にはG1の手順で新規受付を止め、実行中の処理を排出する。
+Rust版の通常更新では、配布処理が `/etc/awop/hold-new-executions.deploy` に自身のrunとattemptを記録し、新規受付を停止する。実行中の処理が排出されたことを確認してから更新し、DBとHealthの確認後に自身の停止ファイルを解除する。運用者の停止ファイルは独立して維持する。前回の `.deploy` が残っていれば次の配布は停止する。記録された試行の結果、稼働版、DB、受付状態を照合してから運用者が解除する。
 
-配布用の self-hosted Runner には rustup と Rust 1.99.1 を用意する。運用者が対象 Runner を PAUSED にし、Control Plane ホストで次の空ファイルを作ると、新しい実行の受付を止められる。実行中の指示の取得、安全処理、結果の返送は続く。
-
-```sh
-sudo install -o root -g root -m 0644 /dev/null /etc/awop/hold-new-executions
-```
-
-稼働中のサービスの `/api/health` が `X-AWOP-Admission: held` を返すのは、ファイルを認識し、開始済みの受付処理が終わった時点。配布スクリプトはこの応答と `awop-db check-drain-local` の成功を確認してからサービス停止・SQL 適用・リンク切替に進む。切替後も同じファイルを保持し、新サービスの応答を確認する。切り戻しでも受付と DB の残件を再検査する。対象版、DB、ヘルスチェックの確認後、運用者が `sudo unlink /etc/awop/hold-new-executions` で受付を再開し、対象 Runner の稼働状態を戻す。
-
-Rust 版から Rust 版への通常更新では、配布処理が `/etc/awop/hold-new-executions.deploy` に自身の run と attempt を記録して新規受付を停止する。排出を確認して更新し、DB とヘルスチェックの成功後に自身のファイルだけを解除する。運用者の受付停止は独立して維持する。前回の `.deploy` が残っている場合は次の配布を停止する。記録された試行の結果、稼働版、DB、受付状態を照合してから運用者が解除する。
+異なるRuntimeから切り替える環境で必要な受付停止と排出は、[本番配布の初回切替手順](../production/README.md#rust-control-plane-の配布)と、[Rust移行の記録](../../docs/migrations/rust/compatibility-matrix.md)を参照する。
 
 ## CI cleanup
 
@@ -173,4 +156,4 @@ Web初回Deploy前には`/etc/awop/web.env`を用意する。
 
 公開Health Gateを通す前に`stg.awop.app`のDNSとCaddyのpublic TLS設定を完了しておく。Stagingの外部Browser/UI利用者にはCaddyでIP allowlistとBasic認証を要求する。Runner APIは同じIP allowlistの内側でAWOP RunnerのBearer Credentialを使用し、Proxy Basic認証は重ねない。Deploy時のCaddy/TLS経路確認は`stg.awop.app`を`127.0.0.1:443`へresolveしてVPS内から行う。これによりCIへBasic認証Credentialを配布せず、外部Access制限を迂回しない専用loopback経路でReverse Proxyと証明書を確認する。
 
-切り戻す場合は新規受付を停止し、保存済みのRust版Control Planeから直前の配布成功記録に対応する版を選ぶ。配布スクリプトは `awop-db` で移行履歴と処理残件を照合する。未適用の移行、履歴の不一致、処理残件があれば切替を保留する。切り戻しはアプリケーションの切替だけを行い、DBの移行履歴を保持する。
+Control Planeの切戻し候補は、直前に配布が成功したRust Releaseに限る。配布記録と現在のDBとの互換性を確認し、候補Releaseの `awop-db` で移行履歴を照合する。条件を満たした場合はアプリケーションのリンクだけを切り戻す。判断と停止条件は[障害時の復旧手順](../../docs/dev/rollback-recovery-decision.md)を参照する。

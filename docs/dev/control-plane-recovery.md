@@ -11,7 +11,7 @@
 - DBだけ、Artifactだけの部分復元を成功扱いにしない。
 - 復元中は新しいExecution、Commit、Push、PR作成、Artifact登録その他の外部書込みを再開しない。
 - Backup Payload、Checksum、世代、削除記録の検証に失敗したBackupを復元しない。
-- 復元途中で失敗した場合はSafety markerを解除せず、復旧完了として公開しない。
+- 復元途中で失敗した場合は、復元先DBとVolumeの隔離および元環境の書き込み停止を維持する。
 - 復元前のSession、Credential、Execution、Lease、Command、Result、Event、Artifact、Git報告を新しい状態へ持ち越さない。
 - Secret、Credential、Backup暗号化鍵、接続URL、Raw LogをRunbook Evidenceへ記録しない。
 
@@ -48,7 +48,7 @@ ApplicationのProcess起動やHTTP Health成功だけではRTO終了としない
 3. 実行中Taskは復旧完了まで再開しない。
 4. 書込み停止を確認した時刻を `writes_blocked_at` として記録する。
 
-復元処理を開始するときは既存Restore実装の `beginRestoreSafety` を通し、Database置換の外側にdurableなSafety markerを作る。Safety markerが成立しない場合は復元へ進まない。
+元環境の書き込み停止がサービス再起動後も維持されることを確認する。復元先には元環境と分離した空のDBと隔離Volumeを用意する。Step 11以降を隔離環境で確認してから、利用者向けのサービスを切り替える。
 
 ### Step 2: 復元するBackup世代を選ぶ
 
@@ -86,7 +86,7 @@ Rust 版の削除 API は DB のコミット前に、台帳に対象 ID を処�
 bin/awop-db export-backup-project-state-local "$new_state_file"
 ```
 
-暗号化されたファイルは元の DB を失っても読める承認済みの保管先へ移し、標準出力の SHA-256 を別の運用記録に保存する。復元 CLI はこの一覧と S3 の現行台帳を照合する。一覧を書き出した後に削除が成功した Project も復元対象から除く。復元中は元のサービスの書き込みを停止しておく。台帳への記録に対応しない旧版に一時的に切り戻す場合は、その間も Project 削除の受付を停止しておく。
+暗号化されたファイルは元の DB を失っても読める承認済みの保管先へ移し、標準出力の SHA-256 を別の運用記録に保存する。復元 CLI はこの一覧と S3 の現行台帳を照合する。一覧を書き出した後に削除が成功した Project も復元対象から除く。復元中は元のサービスの書き込みを停止しておく。台帳へ接続できるまで、Project削除と台帳を必要とする復元は停止する。
 
 原則として最も新しい検証済み成功世代を選ぶ。障害原因がその世代にも含まれる可能性がある場合は、自動的に古い世代へ切り替えず、運用担当が対象世代と影響を確認して選び直す。
 
@@ -136,7 +136,7 @@ Secret fileが欠落、読取不能、形式不正、鍵長不一致の場合は
 
 Rust 版で元のカタログ DB を失った場合は、暗号化したバックアップ、取得後に書き出した Step 2 の Project 記録、同じインスタンスの現行台帳を用意する。引数の Project は取得時のラベルを指定する。削除済みのラベルも使用できる。
 
-DB にある Project が取得ラベルと一致する 1 件だけなら、アーカイブは従来の形式（v1）になる。複数 Project を含む場合やラベルに使った Project がすでに存在しない場合は v2 になる。全体バックアップからの復元には、サービスを旧版に切り戻すときも、最新の Project 削除記録を適用できる Rust 版の復元コマンドを使う。
+DB にある Project が取得ラベルと一致する 1 件だけなら、アーカイブは従来の形式（v1）になる。複数 Project を含む場合やラベルに使った Project がすでに存在しない場合は v2 になる。全体バックアップからの復元には、最新のProject削除記録を適用するRust版の復元コマンドを使う。
 
 ```text
 awop-db restore-backup-file-local <project> <backup-generation-id> <schema-version> <previous-generation> <encrypted-file>
@@ -148,23 +148,17 @@ awop-db restore-backup-file-local <project> <backup-generation-id> <schema-versi
 - `AWOP_RESTORE_PROJECT_STATE_FILE` には対象世代の取得以後に書き出した暗号化 Project 記録、`AWOP_RESTORE_PROJECT_STATE_SHA256` にはそのファイルのハッシュを独立した運用記録から指定する。以後の削除は S3 の現行台帳から取得する。
 - 空の隔離 DB の資格情報名を `AWOP_RESTORE_DATABASE_URL_CREDENTIAL`、新規の隔離 Volume を `AWOP_ARTIFACT_VOLUME_DIRECTORY` で指定する。
 
-コマンドは元の世代の DB と Artifact の整合性を検証し、隔離 DB で削除済み Project の行を取り除いてから DB の制約を適用する。存続する Project の Artifact 本文だけを書き戻し、復元世代を更新する。失敗した場合は復元先を隔離したまま、新しい空の復元先で再試行する。
+復元元のカタログDBが使える場合は、別の空DBと隔離Volumeを用意し、`awop-db restore-backup-local <project> <backup-generation-id> <schema-version> <previous-generation>` を使う。両コマンドとも、Step 6からStep 9の処理を一度の実行で行う。終了時の結果から確認できた時刻を記録する。失敗した場合は復元先を隔離し、新しい空の復元先で再試行する。
 
 ### Step 6: DBを復元する
 
-既存 `restoreBackupGenerationManually` の順序に従う。
-
-1. `beginRestoreSafety` が成立していることを確認する。
-2. 選択世代のDB Snapshotを復元する。
-3. DB復元成功時刻を `database_restored_at` として記録する。
+Rustの復元コマンドは、Backupの整合性と隔離DBの条件を確認してから、選択世代のDB Snapshotを復元する。DB復元の成功を確認できた時刻を `database_restored_at` として記録する。
 
 DB復元後に後続工程が失敗しても、この時点でサービスを再開しない。
 
 ### Step 7: 削除記録を再適用する
 
-Backup世代に含まれるArtifact削除記録を、Artifact本文を提供する前に再適用する。
-
-削除済みArtifactを新しい復元世代へ復活させない。削除記録の再適用に失敗した場合は復旧失敗としてSafety markerを維持する。
+復元コマンドは、DBの復元中に現行台帳と照合して削除済みProjectの行を除外する。Backupに含まれるArtifactの削除記録は復元後のDBと照合し、該当する本文を新しいVolumeへ書き戻さない。
 
 ### Step 8: Artifactを復元する
 
@@ -194,9 +188,7 @@ Restore Generation更新完了時刻を `restore_generation_advanced_at` とし�
 
 ### Step 10: Restore Safetyを完了する
 
-Restore Generation更新と失効処理が成功した後だけ `completeRestoreSafety` を行う。
-
-途中失敗時は `markRestoreUnsafe` の安全境界を維持し、Safety markerを手動で消して成功扱いにしない。
+復元コマンドの正常終了と出力された復元世代を確認してから、隔離環境でアプリケーションの確認へ進む。サービスを利用者に再公開するまで元環境の書き込み停止と復元先の隔離を維持する。
 
 ### Step 11: ApplicationとMigration状態を確認する
 
@@ -271,13 +263,13 @@ WAITINGとなったTaskごとに、少なくとも次を照合する。
 - DB／Artifactの部分復元
 - 削除記録の再適用失敗
 - Restore Generation更新失敗
-- Safety marker完了失敗
+- 復元コマンドの終了失敗、または復元世代の不一致
 - Migration状態不明
 - Application Health失敗
 - 旧世代のSession／Result／Event等を受理する
 - Runner再認証またはローカル照合未完了
 
-復旧中の失敗を解消するために、適用済みMigrationを書き換えたり、DBをResetしたり、Safety markerを推測で解除したりしない。
+復旧中に失敗したら復元先の隔離と受付停止を維持する。適用済みMigrationと元DBは保持する。
 
 必要なら別の検証済みBackup世代を選ぶが、その場合は選択理由を記録し、Step 2からやり直す。
 

@@ -39,7 +39,7 @@ DB / Migration状態を安全に確認できる？
    |
    +-- NO / 不明 --> 停止継続
    |                 Read-only確認とReviewへ
-   |                 Reset / 推測によるresolve / 自動Rollbackは禁止
+   |                 Reset / 履歴の書き換え / 自動Rollbackは禁止
    |
    +-- YES
         |
@@ -109,10 +109,11 @@ DB / Migration状態を安全に確認できる？
 - Migrationの途中まで適用された可能性があるが範囲が不明
 - DB状態が確認できない
 - Migration履歴と実Schemaの対応が不明
+- 未完了のMigration履歴がある
 - 適用済みMigrationのChecksum不一致
 - どのReleaseがDBへ書き込んだか確認できない
 
-この状態で `prisma migrate reset`、根拠のない `migrate resolve --applied` / `--rolled-back`、既存Migration SQLの書換えを行わない。
+DBのReset、移行履歴の手動修正、適用済みMigration SQLの書き換えは禁止する。
 
 ## 5. 判断2: Application / Schema互換性
 

@@ -1,22 +1,6 @@
-# Repositoryファイルサイズ検査
+# 旧TypeScript版のRepositoryファイルサイズ検査記録
 
-Repositoryへ大きな通常ファイルが追加されたことを早期に確認するため、Git管理対象のファイルメタデータだけを検査する。
-
-## 実行方法
-
-単独で検査する場合は次を実行する。
-
-```sh
-npm run check:file-size
-```
-
-通常のローカル検証にも組み込まれているため、他の品質検査と一緒に実行する場合は次を使う。
-
-```sh
-npm run check
-```
-
-開発者はPull Requestを作成する前に単独Commandまたは`npm run check`で確認する。定期的なRepository衛生確認を行うCIまたは開発用Jobでは、同じ`npm run check:file-size`を実行する。外部通知サービスや追加のCI設定はこの検査の対象にしない。
+旧TypeScript版でGit管理対象の通常ファイルを検査していた記録です。当時の `npm run check:file-size` はRust移行後のControl Planeの検証コマンドから外れています。
 
 ## 判定と出力
 
@@ -55,7 +39,3 @@ status=WARN\tbytes=実サイズ\tpath="Repository相対Path"
 - `.parcel-cache`
 
 これらの未追跡ファイルは、Gitの管理対象一覧に含まれないことによっても除外される。除外されたファイルの本文やサイズは読み取らない。
-
-## しきい値の変更
-
-しきい値を変更する場合は、`scripts/quality/check-file-sizes.ts`、`tests/unit/file-size-check.test.ts`、この手順を同じ変更で更新する。実行時は`npm run check:file-size`がBuild済み`dist/repository-maintenance/scripts/quality/check-file-sizes.js`を使う。既存ファイルの削除・分割・圧縮やGit履歴の書換えは、この検査から自動では行わない。

@@ -1,5 +1,7 @@
 # Release Candidate固定記録
 
+2026-10-03時点の候補選定記録です。Rust移行時の検証は[互換性検証記録](../migrations/rust/compatibility-matrix.md)、現行の配布方法は[Release Operations Runbook](./release-operations.md)を参照してください。
+
 ## 状態
 
 根拠要件は[公開ベータ計画 19.1／19.5](../../requirements/11-release-plan.md)。

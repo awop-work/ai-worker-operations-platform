@@ -33,9 +33,8 @@ Web ChatからのRequest会話はControl Planeを介してRequesterのLocal Runn
 - Request、Task、Execution、Queue、Claim、Lease、Conflict、Human Gate
 - Artifact、Audit、Repository Map
 - Workflow Controller
-- PostgreSQL / Prisma
-- Server側Build / Test / Migration / CI
-- Server公開入口のReverse Proxy / TLS設定
+- PostgreSQL、Rustの永続化処理、SQL Migration
+- Server側Build / Test / CI
 
 Browser UIやLocal Runner実装をSource Importしない。
 
@@ -101,7 +100,7 @@ Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。Repository
 4. Frontend / Control PlaneのSource依存をHTTP / Browser API Client境界へ固定
 5. `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`へ物理Repository分離
 
-この仕様RepositoryからApplication Runtime Source、Prisma、Server側CIを削除し、今後のApplication変更は各所有RepositoryのPRで行う。
+アプリケーションのソースと各コンポーネントのCIは所有リポジトリで管理する。中央リポジトリはWebとControl Planeの配布ワークフロー、systemd unit、環境設定・公開入口の運用手順を管理する。
 
 ## 5. Runtime上維持する決定
 

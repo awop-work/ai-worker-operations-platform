@@ -21,8 +21,6 @@ Deploy Staging
    https://stg.awop.app
 ```
 
-#244 を merge しても、この Staging deploy 経路は停止・変更しない。
-
 ## Production deploy の準備状態
 
 Production の配布元は次の `main` ブランチとする。
@@ -34,7 +32,7 @@ Production の配布元は次の `main` ブランチとする。
 
 Production と Staging のホストは、それぞれの GitHub Environment の配布先設定で指定する。各ホストで同じポート、ディレクトリ構成、systemd のサービス名を使うため、両環境を並行運用するときは同じサービス実体を配布先に指定しない。
 
-WebのReleaseにはStagingと同じ方法でNode.jsを同梱する。Control PlaneはRustの配布物を使い、切り戻し先も成功記録とDB互換性を確認したRust版に限る。[StagingのRelease payload](../staging/README.md#release-payload)
+Web ReleaseはNode.jsを同梱し、Control Plane ReleaseはRustの実行ファイルとSQL Migrationを同梱する。[Stagingと共通の配布物](../staging/README.md#release-payload)
 
 Production 用に 3100/3101、`/opt/awop-production`、`awop-production-*` service、2つ目の DB は作らない。
 
@@ -50,7 +48,7 @@ AWOP_PRODUCTION_DEPLOY_ENABLED=true
 
 未設定または `true` 以外では Production deploy は skip する。
 
-この variable は切替作業を開始するときだけ設定する。#244 の merge 時点では設定しない。
+このvariableは、対象環境の本番配布が承認されてから設定する。
 
 ## Rust Control Plane の配布
 
@@ -108,4 +106,4 @@ npm run check:deployment
 npm run test:deployment
 ```
 
-切り戻す場合は新規受付を停止し、保存済みのRust版Control Planeから直前の配布成功記録に対応する版を選ぶ。配布スクリプトは `awop-db` で移行履歴と処理残件を照合する。未適用の移行、履歴の不一致、処理残件があれば切替を保留する。切り戻しはアプリケーションの切替だけを行い、DBの移行履歴を保持する。
+Control Planeの切戻し候補は、直前に配布が成功したRust Releaseに限る。配布記録と現在のDBとの互換性を確認し、候補Releaseの `awop-db` で移行履歴を照合する。条件を満たした場合はアプリケーションのリンクだけを切り戻す。判断と停止条件は[障害時の復旧手順](../../docs/dev/rollback-recovery-decision.md)を参照する。
