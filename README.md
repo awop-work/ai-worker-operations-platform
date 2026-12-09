@@ -4,18 +4,25 @@ AWOPのシステム要件、Architecture、ADR、実装計画を管理する仕�
 
 ## Repository構成
 
-- [`awop-work/awop-control-plane`](https://github.com/awop-work/awop-control-plane): Rust Control Plane、HTTP API、Workflow Controller、PostgreSQLへの永続化、SQL Migration、Server側CI
-- [`awop-work/awop-web`](https://github.com/awop-work/awop-web): Browser UI、Browser API Client、Web固有Build / Test / Release
-- [`awop-work/awop-runner`](https://github.com/awop-work/awop-runner): Rust製のmacOS Local Runner、AI CLI、Git / Worktree、Native Bridge、Packaging、Runner Release
-- [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol): `common` / `browser-api` / `runner-api` のVersion付きCross-boundary契約
+- Rust Control PlaneのHTTP API、認証、Workflow Controller、PostgreSQLの接続・トランザクション・SQL Migration、アプリケーションの結合CIを管理します。 [`awop-work/awop-control-plane`](https://github.com/awop-work/awop-control-plane)
+- Browser UIとBrowser API Client、Webのビルド・テスト・リリースを管理します。 [`awop-work/awop-web`](https://github.com/awop-work/awop-web)
+- macOS Local RunnerのRust実装、AI CLIとGit／Worktreeの連携、Native Bridge、パッケージングとリリースを管理します。 [`awop-work/awop-runner`](https://github.com/awop-work/awop-runner)
+- `common`、`browser-api`、`runner-api` のバージョン付き公開契約を管理します。 [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol)
 
-このリポジトリは仕様とローカル運用ツール、WebとControl Planeの配布ワークフローを管理します。アプリケーションのソースとCIは各リポジトリ、Runnerの配布はRunnerリポジトリが管理します。
+Control Planeがビルド時に取り込む業務ライブラリは、次の非公開リポジトリでソースと単独CIを管理します。
+
+- `awop-project-access` はProject、メンバーシップ、権限、招待、Runner Bindingを担当します。
+- `awop-repository-map` はRepository Mapの版管理、解析の下書き、Baselineと増分Mapの公開を担当します。
+- `awop-workflow` はRequest、Task Plan、Task受領から結果確定までの業務処理を担当します。
+
+このリポジトリは仕様とローカル運用ツール、WebとControl Planeの配布ワークフローを管理します。Runnerの配布はRunnerリポジトリが管理します。
 
 ## 正本
 
 - システム要件: [`requirements/`](requirements/)
 - Architecture: [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)
 - Repository分離ADR: [`docs/adr/0008-decoupled-application-and-repository-boundaries.md`](docs/adr/0008-decoupled-application-and-repository-boundaries.md)
+- Control Planeのライブラリと永続化の責務はADR 0009に記録しています。 [ADR 0009](docs/adr/0009-control-plane-crate-ownership.md)
 - 実装計画: [`implementation-plan.md`](implementation-plan.md)
 - 実装Task: [`implementation-tasks/`](implementation-tasks/)
 
@@ -27,7 +34,7 @@ Repository分割はRuntime Process分割を強制しません。Runtime責務と
 
 ## ローカル環境の構築
 
-AWOPはWeb、Control Plane、Runner、Protocolの4 Repositoryで構成します。仕様Repositoryのrootで`make`を使い、依存導入、ローカル設定、Database、全Repositoryの検証、画面起動を進めます。
+標準のローカル開発では、仕様リポジトリと同じ親ディレクトリにWeb、Control Plane、Runner、Protocolを配置します。仕様リポジトリのルートで`make`を使い、依存の導入、ローカル設定、DBの準備、検証、起動を行います。
 
 ### 前提
 
@@ -58,6 +65,8 @@ git clone git@github.com:awop-work/awop-web.git ../awop-web
 git clone git@github.com:awop-work/awop-runner.git ../awop-runner
 git clone git@github.com:awop-work/awop-protocol.git ../awop-protocol
 ```
+
+業務ライブラリを開発する場合は、対象の非公開リポジトリも個別にcloneします。Control Planeの標準ビルドでは、固定リビジョンから生成した同梱のCargoスナップショットを使います。 [ライブラリの版管理とCI](docs/adr/0009-control-plane-crate-ownership.md#独立ライブラリの版管理とci)
 
 ### 依存とローカル設定
 
@@ -111,7 +120,7 @@ make dev
 
 一度設定すると、以後の`make dev`ではWebが<https://127.0.0.1:3000>で起動します。Control Planeの内部ListenはHTTPの`127.0.0.1:3001`です。別の証明書・鍵を使う場合は`npm run local:https -- <certificate-path> <key-path>`を実行します。PathはGit対象外の`.env.https.local`へ保存し、証明書や鍵をRepositoryへコピーしません。Control PlaneとWebの`.env.local`では`APP_BASE_URL`だけを切り替え、Database・HMAC・OAuthなど既存の設定は保持します。設定や証明書が不正な場合は停止し、HTTPへ戻しません。このコマンドは証明書生成、OSへのCA登録、依存導入を行いません。
 
-### 全Repositoryのローカル検証
+### ローカルの標準検証
 
 ProtocolとRunnerのRust整形・Clippy・テスト・ビルド、ProtocolのTypeScript型検査とテスト、Control PlaneとWebの標準チェックを実行します。
 
@@ -119,7 +128,7 @@ ProtocolとRunnerのRust整形・Clippy・テスト・ビルド、ProtocolのTyp
 make verify
 ```
 
-実DBを使うControl PlaneのHTTP・認証・移行試験は、別途 `make db-test` で実行します。Make targetの一覧は`make help`で確認できます。
+実DBを使うControl PlaneのHTTP・認証・移行試験は、別途 `make db-test` で実行します。業務ライブラリの単体テストは、各ライブラリのルートで `cargo test --locked` を実行します。Make targetの一覧は`make help`で確認できます。
 
 ### ローカルで確認できる範囲
 
