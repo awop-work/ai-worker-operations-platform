@@ -2,7 +2,15 @@
 
 [基準コミット](baseline.json)の [機能と契約](feature-inventory.md) に対し、移植で維持する挙動と使える既存検証を記録する。ソースの照合と配布環境の確認は証拠を分ける。
 
-## 配布と実行環境
+## Rust移行の受入結果（2026-12-09）
+
+G1ではStagingのRust Control Planeと署名済みRust Runnerを対象に、配布・登録引継ぎと旧版から移植した契約を、実機の記録と対象ソースの試験結果で確認した。StagingのControl Planeは `746520c`、Webは `68adf446`。Macには `9493804` のRunner 0.2.8を導入した。実S3を用意して行う復元試験は今回の受入範囲から外した。[Control Plane PR](https://github.com/awop-work/awop-control-plane/pull/184)・[Runner PR](https://github.com/awop-work/awop-runner/pull/76)・[Web PR](https://github.com/awop-work/awop-web/pull/58)
+
+G2で旧TypeScriptのControl Plane、Runner常駐部、比較器、重複DBゲートと旧配布経路を撤去した。WebのNext.jsとRunnerのTypeScript解析器は現役。旧版11分44秒・Rust版35分38秒は条件が異なる既存のCI実績として記録し、同条件比較は移行完了の条件から外した。[中央PR](https://github.com/awop-work/ai-worker-operations-platform/pull/269)・[Protocol PR](https://github.com/awop-work/awop-protocol/pull/25)
+
+通常起動での一般Task実行、それによって復旧対象を用意するFinalizer実機試験、実行中Codexの切断連動停止、失敗した初回解析の再実行UIは第2フェーズとする。
+
+## 移行開始時の基準環境
 
 - Control Plane の main／develop は同じ Git tree。Web は両ブランチが同じコミット。開発元は Control Plane／Web が develop、それ以外は main。GitHub の先端とローカルの参照は照合済み。
 - 設定済みの VPS では Control Plane と Web の両サービスが稼働していた。現在のリリース先リンクを読み取り、リリース ID が Staging の成功記録と一致することを確認した。ソースは CP が `cc9e7d0`、Web が `4c61fc2`。完全な SHA を [baseline.json](baseline.json) に記録した。[Staging 成功記録](https://github.com/awop-work/ai-worker-operations-platform/actions/runs/39207071376)

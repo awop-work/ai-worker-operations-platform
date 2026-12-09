@@ -4,12 +4,12 @@ AWOPのシステム要件、Architecture、ADR、実装計画を管理する仕�
 
 ## Repository構成
 
-- [`ka-akehi/awop-control-plane`](https://github.com/ka-akehi/awop-control-plane): Control Server、HTTP API、Workflow Controller、Domain、Persistence、Prisma、Server側CI
-- [`ka-akehi/awop-web`](https://github.com/ka-akehi/awop-web): Browser UI、Browser API Client、Web固有Build / Test / Release
-- [`ka-akehi/awop-runner`](https://github.com/ka-akehi/awop-runner): macOS Local Runner、AI CLI、Git / Worktree、Native Bridge、Packaging、Runner Release
-- [`ka-akehi/awop-protocol`](https://github.com/ka-akehi/awop-protocol): `common` / `browser-api` / `runner-api` のVersion付きCross-boundary契約
+- [`awop-work/awop-control-plane`](https://github.com/awop-work/awop-control-plane): Rust Control Plane、HTTP API、Workflow Controller、PostgreSQLへの永続化、SQL Migration、Server側CI
+- [`awop-work/awop-web`](https://github.com/awop-work/awop-web): Browser UI、Browser API Client、Web固有Build / Test / Release
+- [`awop-work/awop-runner`](https://github.com/awop-work/awop-runner): Rust製のmacOS Local Runner、AI CLI、Git / Worktree、Native Bridge、Packaging、Runner Release
+- [`awop-work/awop-protocol`](https://github.com/awop-work/awop-protocol): `common` / `browser-api` / `runner-api` のVersion付きCross-boundary契約
 
-このRepositoryにはApplication Runtime Source、Prisma、Server / RunnerのBuild成果物やRelease Pipelineを置きません。
+このリポジトリは仕様とローカル運用ツール、WebとControl Planeの配布ワークフローを管理します。アプリケーションのソースとCIは各リポジトリ、Runnerの配布はRunnerリポジトリが管理します。
 
 ## 正本
 
@@ -73,7 +73,7 @@ make setup
 
 ### Local PostgreSQL
 
-開発用`awop_dev`とTest用`awop_test`を分けて、専用のLocal PostgreSQLを使います。既存Databaseが設定済みの場合、`make setup`は接続設定を検証するだけです。
+専用のLocal PostgreSQLで開発用の `awop_dev` を使います。初回のCompose起動では別の `awop_test` も作成されます。Rust版のDB結合試験は開発用Composeとは別の使い捨てDBで行います。
 
 新しいDocker Databaseが必要な場合は、`make setup`後に静的設定を確認します。
 
@@ -88,15 +88,9 @@ make db-up
 make db-migrate
 ```
 
-`make db-up`は既定のContainerまたはVolumeが既に存在すると停止します。既存Resourceを変更・再利用しません。Test Databaseのresetは日常の起動で使わないでください。
+`make db-up` は既定のコンテナまたはボリュームがすでにあると停止します。
 
-Rust版Control PlaneのDB・HTTP結合試験は、一時的なPostgreSQL 16コンテナで実行できます。
-
-```sh
-make db-test
-```
-
-`make db-test` はローカルのDockerを使い、固定済みのPostgreSQLイメージから試験用DBをメモリ上に作ります。終了時にコンテナを削除します。
+Rust版のDB結合試験に使う `make db-test` の実行条件と対象は、[Local PostgreSQL 開発手順のRust結合試験](docs/dev/local-postgresql.md#rust結合試験)を参照してください。
 
 ### 起動
 
@@ -148,7 +142,7 @@ Client ID／Secretを発行したら、仕様Repositoryのrootで次を実行し
 make oauth-config
 ```
 
-初回の`make setup`はCredential名を`.env`と`.env.local`へ設定します。すでにローカル設定がある場合、Credential名が省略されていてもControl Planeは既定のファイル名を使います。その後`make db-up`、`make db-migrate`を実行してから`make dev`で起動し、Browserで`http://127.0.0.1:3000/api/auth/github/start`を開きます。GitHubの認可後に空のcallback画面が表示されたら、Browserの「戻る」でアプリへ戻るとログイン状態を確認できます。ローカル用のDemo User／Projectはないため、新規UserにはProjectが自動作成されません。
+初回の`make setup`はCredential名を`.env`と`.env.local`へ設定します。すでにローカル設定がある場合、Credential名が省略されていてもControl Planeは既定のファイル名を使います。その後`make db-up`、`make db-migrate`を実行してから`make dev`で起動し、Browserで`http://127.0.0.1:3000/api/auth/github/start`を開きます。GitHubで認可すると、Control Planeはセッションを発行して `/projects` へリダイレクトします。ローカル用のDemo User／Projectはないため、新規UserにはProjectが自動作成されません。
 
 固定の合成Taskを実行するには、試験用VMと対応するWorktreeを準備します。通常起動ではこの試験用VMを有効にしません。[Installed Runnerの試験専用VM接続](implementation-tasks/05-local-runner/tickets/AWOP-05-11-C6-R12-installed-service-test-vm-bridge.md)
 

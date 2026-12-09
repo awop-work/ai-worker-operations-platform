@@ -2,6 +2,8 @@
 
 [基準コミット](baseline.json)の Git tree を読み取り、既存の入口と所有作業を対応付けた。作業 ID は移植計画の識別子。現用データの互換条件と既存の検証先は[互換性台帳](compatibility-matrix.md)に記録する。
 
+以下のファイル名と検証資産は移行開始時の台帳です。最終的な稼働版、撤去範囲、引継ぎは[移行の受入結果](compatibility-matrix.md#rust移行の受入結果2026-12-09)を参照してください。
+
 ## Control Plane
 
 `control-plane@26d9455` の `src/app/api` に Route Handler が74ファイルあり、明示 export は96操作（GET 35、POST 51、DELETE 6、PATCH 4）。表の `[param]` は Next.js のパス表記。元ファイルは `src/app` にパスと `/route.ts` を連結すると特定できる。別モジュールへの re-export は公開名で数えた。フレームワークが補う応答、認証・ヘッダー・HTTPステータス、本文のスキーマは P3／P4 で実装ファイルまで照合する。
