@@ -2,7 +2,7 @@
 
 - 状態: 採用
 - 日付: 2026-09-09
-- 実装状況更新: 2026-09-10
+- 実装状況更新: 2026-12-09
 - 置換対象: ADR 0001のRepository / Package境界に関する決定
 
 ## 背景
@@ -13,14 +13,16 @@
 
 ## 決定
 
-物理Repository境界を次の4つとする。
+アプリケーションと公開通信契約を、次のリポジトリに分ける。
 
-1. `awop-control-plane`: HTTP / WSS API、Workflow Controller、Domain、Persistence、Prisma、Server CI
-2. `awop-web`: Next.js Browser UI、Browser API Client、Web固有CI / Release
-3. `awop-runner`: macOS Local Runner、Native Bridge、Packaging、Runner CI / Release
-4. `awop-protocol`: `common` / `browser-api` / `runner-api` のSchema、Envelope、Error、Version規則
+1. `awop-control-plane` がHTTP / WSS API、Workflow Controller、DB接続とSQL Migration、Server CIを持つ。
+2. `awop-web` がNext.js Browser UI、Browser API Client、WebのCIとリリースを持つ。
+3. `awop-runner` がmacOS Local Runner、Native Bridge、パッケージング、RunnerのCIとリリースを持つ。
+4. `awop-protocol` が `common`、`browser-api`、`runner-api` のSchema、Envelope、Errorとバージョン規則を持つ。
 
 `awop-protocol`はRuntime Serviceではない。実際のServer入口はControl Planeが所有するHTTP / WSS endpointである。
+
+Control Planeの業務処理はProject Access、Repository Map、Workflowの独立したRustライブラリに分ける。各ライブラリはソースと単独CIを所有し、本体は固定リビジョンをビルド時に取り込む。永続化の責務や複数領域にまたがるトランザクションの扱いはADR 0009で定める。 [ADR 0009](0009-control-plane-crate-ownership.md)
 
 ## 実装状況
 
@@ -32,6 +34,8 @@
 - Browser UI / Browser API Clientは`ka-akehi/awop-web`が所有する
 - この仕様RepositoryにはApplication Runtime Sourceを残さない
 - Cross-boundary consumerは`@awop/protocol`のimmutable versionへ固定する
+
+2026-12-09に、3つの業務ライブラリを独立リポジトリに移し、固定リビジョンを使う構成を `awop-control-plane` の `develop` に取り込んだ。 [ADR 0009](0009-control-plane-crate-ownership.md)
 
 ## Protocol Version境界
 
@@ -66,7 +70,7 @@ Runner Credential / Keychain / Repository Path、Control Plane DB / Session / Pe
 
 ### Version付き契約
 
-Repository間でimplementation Sourceを共有せず、境界を越える型とvalidationを`awop-protocol`へ集約する。
+Web、Control Plane、Runner間で通信に使う型とvalidationは`awop-protocol`の公開契約に集約する。Control Planeの業務ライブラリはRustの公開APIをビルド時の境界とする。
 
 ## 結果
 

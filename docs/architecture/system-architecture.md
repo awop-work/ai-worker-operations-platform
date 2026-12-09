@@ -29,14 +29,22 @@ Web ChatからのRequest会話はControl Planeを介してRequesterのLocal Runn
 
 - Browser / Runner向けHTTP / WSS Server Adapter
 - Authentication / Session
-- Project、Membership、Role / Permission
-- Request、Task、Execution、Queue、Claim、Lease、Conflict、Human Gate
-- Artifact、Audit、Repository Map
-- Workflow Controller
-- PostgreSQL、Rustの永続化処理、SQL Migration
-- Server側Build / Test / CI
+- Workflow Controllerと、業務ライブラリを組み合わせるユースケース
+- Artifact、Audit、Backup / Restore、画面表示用の読み取り
+- PostgreSQLの接続プール、SQL Migration、複数の業務領域をまたぐトランザクション
+- Server側Build、HTTPと専用PostgreSQLを使う結合テスト、配布ビルドのCI
 
 Browser UIやLocal Runner実装をSource Importしない。
+
+### Control Planeの業務ライブラリ
+
+| リポジトリ | 所有する業務処理 |
+| --- | --- |
+| `awop-project-access` | Project、Membership、Role / Permission、招待、RepositoryとRunnerのBinding |
+| `awop-repository-map` | Mapの版管理、解析の下書き、Baselineと増分Mapの公開 |
+| `awop-workflow` | Request、Task Plan、Task受領、競合判定、Human Gate、実行結果の確定 |
+
+各ライブラリは非公開リポジトリでRust API、担当領域の永続化処理、単体テストを管理する。本体と同じプロセス内で動き、呼び出し元から渡されたPostgreSQLのトランザクションを使う。Control Planeは `Cargo.toml` と `Cargo.lock` でGitリビジョンを固定し、ビルド時は `.cargo/config.toml` を通じて `vendor/` の生成スナップショットを使う。 [永続化の責務と版管理](../adr/0009-control-plane-crate-ownership.md)
 
 ### `awop-web`
 
@@ -74,11 +82,14 @@ Browser APIとRunner APIは更新ライフサイクルが異なるため、Contr
 
 ## 3. Dependency方向
 
+矢印は、左側のリポジトリがビルド時に使うAWOPの直接依存先を示す。
+
 ```text
-awop-web           -> awop-protocol
-awop-control-plane -> awop-protocol
-awop-runner        -> awop-protocol
-awop-protocol      -> none of the runtime repositories
+awop-web            -> awop-protocol
+awop-runner         -> awop-protocol
+awop-control-plane  -> awop-protocol, awop-project-access, awop-repository-map, awop-workflow
+awop-workflow       -> awop-protocol, awop-project-access, awop-repository-map
+awop-repository-map -> awop-protocol, awop-project-access
 ```
 
 Runtime通信は次の通りであり、Protocol Repositoryを通信経路の中継Serviceにはしない。
@@ -88,7 +99,7 @@ Browser -> Caddy -> awop-web
                  -> awop-control-plane <-HTTPS/WSS-> Local Runner
 ```
 
-Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。Repository間でruntime implementation Sourceを共有しない。
+Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。BrowserとRunnerは、Control Planeと通信するためにProtocolで定義した公開契約を使う。
 
 ## 4. 移行状況
 
@@ -99,8 +110,9 @@ Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。Repository
 3. Local Runnerを独立Repositoryへ分離
 4. Frontend / Control PlaneのSource依存をHTTP / Browser API Client境界へ固定
 5. `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`へ物理Repository分離
+6. Control Plane内でProject Access、Repository Map、WorkflowをCrateに分離し、3つを独立リポジトリへ移行
 
-アプリケーションのソースと各コンポーネントのCIは所有リポジトリで管理する。中央リポジトリはWebとControl Planeの配布ワークフロー、systemd unit、環境設定・公開入口の運用手順を管理する。
+各業務ライブラリの単独CIではビルドと単体テストを実行する。Control PlaneのCIでは固定リビジョンを組み合わせ、HTTP、DBトランザクション、配布ビルドを検証する。中央リポジトリはWebとControl Planeの配布ワークフロー、systemd unit、環境設定・公開入口の運用手順を管理する。 [独立ライブラリの版管理とCI](../adr/0009-control-plane-crate-ownership.md#独立ライブラリの版管理とci)
 
 ## 5. Runtime上維持する決定
 
@@ -116,7 +128,7 @@ Browser API Clientの`/api/*`はCaddyでControl PlaneへRouteする。Repository
 
 新しい実装では次を禁止する。
 
-- Component間のruntime Source直接参照
+- Web、Control Plane、Runnerのアプリケーション実装を、別のアプリケーションから直接参照すること
 - Server内部TypeをBrowser / RunnerのCross-boundary契約として利用すること
 - Control PlaneへRunner Credential / local path / native runtime責務を持ち込むこと
 - WebへDB / Prisma / Server Secretを持ち込むこと
