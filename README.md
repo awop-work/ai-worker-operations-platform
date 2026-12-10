@@ -20,13 +20,13 @@ AWOPの要件・設計・実装計画・チケットと作業記録を管理す�
 
 ## ローカル環境の構築
 
-ローカル環境の準備、起動、検証に使う `Makefile` は `awop-ops` にあります。
+WebとControl Planeの準備・起動・検証には、`awop-ops` の `Makefile` を使います。開発エージェントの起動コマンドはホームから実行します。[開発エージェントの起動手順](#development-agents)
 
 ### 前提
 
 - GitHubから下記の5リポジトリをcloneできること。npm依存のProtocol commit取得にもGitHub accessが必要です。
 - Node.jsとnpm。対応バージョンは各リポジトリの `package.json` を参照してください。
-- 中央の運用ツールには rustup と Rust 1.99.1、HTTPS 証明書の検査には `openssl` を使用します。
+- `awop-ops` の運用ツールには rustup と Rust 1.99.1、HTTPS 証明書の検査には `openssl` を使用します。
 - `make`。新しいLocal PostgreSQLを作る場合はDocker DesktopとDocker Composeも必要です。
 - macOSでRunner Native HostもBuildする場合はXcode Command Line Tools（`swiftc`）が必要です。
 
