@@ -1,6 +1,6 @@
 # AI Worker Operations Platform
 
-AWOPの要件・設計・実装計画と、ローカル運用ツール、WebとControl Planeの配布ワークフローを管理するリポジトリです。
+AWOPの要件・設計・実装計画と、ローカル開発ツールを管理するリポジトリです。
 
 ## Repository構成
 
@@ -8,6 +8,7 @@ AWOPの要件・設計・実装計画と、ローカル運用ツール、WebとC
 - ブラウザ向けのUI [`awop-web`](https://github.com/awop-work/awop-web)
 - macOSでタスクを実行するLocal Runner [`awop-runner`](https://github.com/awop-work/awop-runner)
 - Browser・Control Plane・Runner間の通信契約 [`awop-protocol`](https://github.com/awop-work/awop-protocol)
+- WebとControl PlaneのStaging・本番配布 [`awop-ops`](https://github.com/awop-work/awop-ops)（非公開）
 
 ## ドキュメント
 

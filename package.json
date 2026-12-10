@@ -15,8 +15,6 @@
     "local:web": "scripts/awop-ops local-web",
     "check:decision-mapping": "scripts/awop-ops check-decision-mapping",
     "check:open-decisions": "scripts/awop-ops check-open-decisions",
-    "check:traceability": "scripts/awop-ops check-traceability",
-    "check:deployment": "bash deployment/staging/validate-release.sh && bash deployment/production/validate-release.sh",
-    "test:deployment": "tools/awop-ops/cargo test"
+    "check:traceability": "scripts/awop-ops check-traceability"
   }
 }
