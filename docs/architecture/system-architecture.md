@@ -103,7 +103,7 @@ awop-repository-map -> awop-protocol, awop-project-access
 5. `awop-control-plane`、`awop-web`、`awop-runner`、`awop-protocol`へ物理Repository分離
 6. Control Plane内でProject Access、Repository Map、WorkflowをCrateに分離し、3つを独立リポジトリへ移行
 
-非公開の `awop-ops` はWebとControl Planeの配布ワークフロー、systemd unit、環境設定と公開入口の運用手順を管理する。
+非公開の `awop-ops` はWebとControl Planeの配布ワークフロー、systemd unit、環境設定と公開入口の運用手順を管理する。ローカル開発用のMakefile・PostgreSQL構成と、仕様リポジトリの要件・チケットを検査するRust製CLIもここで管理する。
 
 ## 5. Runtime上維持する決定
 

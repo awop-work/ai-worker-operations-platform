@@ -6,7 +6,7 @@
 
 - `REQ-*` は番号付きのP0要件章またはAC項目へ付けた安定IDである。Markdown heading末尾の `awop-requirement-id` HTMLコメントは表示内容と要件の意味を変更しない。
 - 章のIDは `REQ-文書番号-章番号`、AC項目のIDは `REQ-12-20-連番` とする。削除したIDを再利用せず、要件変更時は既存IDの意味を変えない。
-- A/B/C、AWOP、Test、Evidenceの参照はこの文書内で更新し、参照先の存在と重複を `npm run check:decisions` から検査する。
+- A/B/C、AWOP、Test、Evidenceの参照はこの文書内で更新し、参照先の存在と重複は `awop-ops` の `npm run check:traceability` で検査する。
 
 ## 要件ID Registry
 

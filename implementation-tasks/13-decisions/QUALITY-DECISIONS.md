@@ -172,7 +172,7 @@ Coverageが要求する測定値、承認済み閾値、Evidence Versionのい�
 ### 9.1 文書と決定記録の検査
 
 1. 各表の行に、対象、測定方法、合格条件、不合格・未定義時、決定者、Releaseへの影響があることを確認する。空欄は`BLOCKED_UNMEASURED`とする。
-2. `open-decisions.md`のB-03〜B-07が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-08は`OPEN`のままであることを`npm run check:decisions`で確認する。B-07の承認は契約、Resource作成、支払情報登録、Credential発行、Backup Data Upload、外部設定変更の実行許可を意味しない。B-06の承認も実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を意味しない。
+2. `open-decisions.md`のB-03〜B-07が`APPROVED`で、最終決定値、最新承認履歴、Decision Hashが一致し、B-08は`OPEN`のままであることを `awop-ops` の `npm run check:open-decisions` で確認する。B-07の承認は契約、Resource作成、支払情報登録、Credential発行、Backup Data Upload、外部設定変更の実行許可を意味しない。B-06の承認も実署名、notarization送信、Upload、実Keychain／LaunchAgent操作の実行許可を意味しない。
 3. 本表に現れる具体的な数値は、要件記載の現行初期値、B-04またはB-07の承認値、またはACの明記値として出典を持つことを検索する。B-07の2 GB／4 GB構成とDomain価格は承認済み条件であり、Backup保存先のProviderと料金は外部Resource作成前に再確認する。出典のない数値、料金、保持期間、RPO、RTO、容量値は削除する。
 4. `PASS`と`BLOCKED_UNAPPROVED`、`ACTIVE`と`REVOKED`、現行復元世代と旧復元世代、保存済みAuditと削除済みAuditが同時に成立していないことを検査する。相互排他的な状態が同時に存在する場合は`INCONCLUSIVE`として停止する。
 5. 同じData種別のSystem of Record、Backup範囲、削除起点、暗号化要否が複数表で矛盾しないことを照合する。矛盾を補正せず、運用・Security・Product責任者へ返す。

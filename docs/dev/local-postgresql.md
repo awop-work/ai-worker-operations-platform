@@ -1,6 +1,6 @@
 # Local PostgreSQL 開発手順
 
-この手順は、専用PostgreSQLでRust Control Planeの開発用DBを準備するためのものです。結合試験には、開発用DBと分離した使い捨てDBを使います。
+この手順は、専用PostgreSQLでRust Control Planeの開発用DBを準備するためのものです。以下のコマンドは `awop-ops` のルートで実行します。結合試験には、開発用DBと分離した使い捨てDBを使います。
 
 ## Repositoryで再現するCompose定義
 
@@ -65,7 +65,7 @@ make db-up
 
 ### 開発用DBのMigration
 
-接続先がloopbackの専用DBであることを確認し、中央リポジトリから実行します。
+接続先がloopbackの専用DBであることを確認し、`awop-ops` から実行します。
 
 ```sh
 make db-migrate

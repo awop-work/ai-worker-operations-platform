@@ -25,7 +25,7 @@
 
 ## 検証と完了
 
-Markdown変更は参照・ID・状態・依存・用語の整合と `git diff --check` を確認する。Skill／指示の接続を変更した場合は、変更した文書の参照先と権限・検証条件が保たれていることを確認する。Local Toolingは `npm run local:test` で検証する。配布ツールの検証は所有リポジトリの `awop-ops` で行う。利用可能なCommandは[package.json](package.json)を正本にする。
+Markdown変更は参照・ID・状態・依存・用語の整合と `git diff --check` を確認する。Skill／指示の接続を変更した場合は、変更した文書の参照先と権限・検証条件が保たれていることを確認する。ローカル開発・配布ツールの検証と文書検査は `awop-ops` のルートで行う。検査コマンドは [awop-ops の package.json](https://github.com/awop-work/awop-ops/blob/main/package.json) を参照する。
 
 Runtimeの検証は所有Repositoryで行う。[Validation Ownership](.agents/skills/awop-ticket-delivery/references/validation-ownership.md)に従い、必須のDB・認可・競合検証を残し、成功済みの全体検証を同じSnapshotで繰り返さない。
 
