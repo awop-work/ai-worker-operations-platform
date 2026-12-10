@@ -1,1 +1,0 @@
-CREATE DATABASE awop_test;

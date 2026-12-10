@@ -1,6 +1,6 @@
 # AI Worker Operations Platform
 
-AWOPの要件・設計・実装計画と、ローカル開発ツールを管理するリポジトリです。
+AWOPの要件・設計・実装計画・チケットと作業記録を管理するリポジトリです。
 
 ## Repository構成
 
@@ -8,7 +8,7 @@ AWOPの要件・設計・実装計画と、ローカル開発ツールを管理�
 - ブラウザ向けのUI [`awop-web`](https://github.com/awop-work/awop-web)
 - macOSでタスクを実行するLocal Runner [`awop-runner`](https://github.com/awop-work/awop-runner)
 - Browser・Control Plane・Runner間の通信契約 [`awop-protocol`](https://github.com/awop-work/awop-protocol)
-- WebとControl PlaneのStaging・本番配布 [`awop-ops`](https://github.com/awop-work/awop-ops)（非公開）
+- WebとControl Planeの配布、ローカル開発環境、要件・チケットの文書検査 [`awop-ops`](https://github.com/awop-work/awop-ops)（非公開）
 
 ## ドキュメント
 
@@ -20,30 +20,32 @@ AWOPの要件・設計・実装計画と、ローカル開発ツールを管理�
 
 ## ローカル環境の構築
 
-仕様リポジトリのルートで `make` を使い、ローカル環境の準備、起動、検証を行います。
+ローカル環境の準備、起動、検証に使う `Makefile` は `awop-ops` にあります。
 
 ### 前提
 
-- GitHubから4つのRepositoryをcloneできること。npm依存のProtocol commit取得にもGitHub accessが必要です。
+- GitHubから下記の5リポジトリをcloneできること。npm依存のProtocol commit取得にもGitHub accessが必要です。
 - Node.jsとnpm。対応バージョンは各リポジトリの `package.json` を参照してください。
 - 中央の運用ツールには rustup と Rust 1.99.1、HTTPS 証明書の検査には `openssl` を使用します。
 - `make`。新しいLocal PostgreSQLを作る場合はDocker DesktopとDocker Composeも必要です。
 - macOSでRunner Native HostもBuildする場合はXcode Command Line Tools（`swiftc`）が必要です。
 
-このリポジトリのルートで、まだcloneしていないリポジトリの行を実行してください。4つとも、このリポジトリと同じ親ディレクトリに配置します。
+仕様リポジトリのルートで、まだcloneしていないリポジトリの行を実行してください。すべて同じ親ディレクトリに配置します。
 
 ```sh
 git clone git@github.com:awop-work/awop-control-plane.git ../awop-control-plane
 git clone git@github.com:awop-work/awop-web.git ../awop-web
 git clone git@github.com:awop-work/awop-runner.git ../awop-runner
 git clone git@github.com:awop-work/awop-protocol.git ../awop-protocol
+git clone git@github.com:awop-work/awop-ops.git ../awop-ops
 ```
 
 ### 依存とローカル設定
 
-仕様Repositoryのrootで一度実行します。
+仕様リポジトリから `awop-ops` に移動し、初回の設定を行います。以降、この章のコマンドは `awop-ops` のルートで実行します。
 
 ```sh
+cd ../awop-ops
 make setup
 ```
 
@@ -93,7 +95,7 @@ Control PlaneはGitHub OAuthでログインします。ローカル画面から�
 
 HTTPS設定時はHomepage URLを`https://127.0.0.1:3000`、Authorization callback URLを`https://127.0.0.1:3000/api/auth/github/callback`に変更します。ログイン開始URLも`https://127.0.0.1:3000/api/auth/github/start`を使います。OAuth Appの変更は手動で行います。
 
-Client ID／Secretを発行したら、仕様Repositoryのrootで次を実行してCredentialへ保存します。Client Secretは入力中に表示されず、既存ファイルがある場合は上書きしません。
+Client ID／Secretを発行したら、`awop-ops` のルートで次を実行してCredentialへ保存します。Client Secretは入力中に表示されず、既存ファイルがある場合は上書きしません。
 
 ```sh
 make oauth-config

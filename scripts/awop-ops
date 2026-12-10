@@ -1,7 +1,0 @@
-#!/bin/sh
-set -eu
-root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-case "${1:-}" in
-  check-traceability|check-decision-mapping|check-open-decisions) cd "$root" ;;
-esac
-exec "$root/tools/awop-ops/cargo" run --quiet -- "$@"

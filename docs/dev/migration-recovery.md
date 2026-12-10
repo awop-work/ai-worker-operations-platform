@@ -53,7 +53,7 @@ bin/awop-db plan-local prisma/migrations
 
 ### 3. 開発用Databaseへ適用する
 
-検査と互換性の確認後、中央リポジトリから専用のローカル開発DBへ適用する。
+検査と互換性の確認後、`awop-ops` のルートで次のコマンドを実行し、専用のローカル開発DBへ適用する。
 
 ```sh
 make db-migrate

@@ -1,8 +1,5 @@
 # 13 決定事項と技術スパイク
 
-中央リポジトリで判断とチケットの対応を確認するには `npm run check:decision-mapping`、未確定の判断は `npm run check:open-decisions`、要件・受入ケース・チケット依存・工数の照合は `npm run check:traceability` を使う。各コマンドは不整合を列挙し、1件でもあれば終了コード1を返す。
-
-
 - 対応要件：[13 決定事項](../../requirements/13-decisions.md)
 - 実装計画：[IP-13](../../implementation-plan.md)
 - 標準工数：30人日
@@ -15,10 +12,12 @@
 - [B-01〜B-09 決定管理簿](./open-decisions.md)
 - [P0要件TraceabilityとAWOP-13-08再見積もり](./TRACEABILITY.md)
 
-次の検査はNode.js標準機能だけを使い、決定ID、必須欄、Ticket参照、安定要件ID、AC Coverage、依存循環、P0工数の正規化、正本との対応を確認する。
+`awop-ops` のルートで次のコマンドを実行する。順に、判断とチケットの対応、未確定の判断、要件・受入ケース・チケット依存・工数を検査する。既定の検査先は隣の `ai-worker-operations-platform`。別の作業ツリーを検査する場合は、各コマンドの末尾に `-- <仕様リポジトリのパス>` を付ける。各検査は不整合を列挙し、1件でもあれば終了コード1を返す。
 
 ```sh
-npm run check:decisions
+npm run check:decision-mapping
+npm run check:open-decisions
+npm run check:traceability
 ```
 
 ## チケット
