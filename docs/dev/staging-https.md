@@ -1,6 +1,6 @@
 # Staging HTTPS入口
 
-Stagingの公開入口は `stg.awop.app` のCaddyが担当する。TLSを終端し、APIを `127.0.0.1:3001` のControl Planeへ、Webを `127.0.0.1:3000` へ振り分ける。Stagingのアクセス制限と配布時のVPS内からのHTTPS確認は、[Staging配布手順](../../deployment/staging/README.md#vps側で必要な手動設定)に従う。
+Stagingの公開入口は `stg.awop.app` のCaddyが担当する。TLSを終端し、APIを `127.0.0.1:3001` のControl Planeへ、Webを `127.0.0.1:3000` へ振り分ける。Stagingのアクセス制限と配布時のVPS内からのHTTPS確認は、[Staging配布手順](https://github.com/awop-work/awop-ops/blob/main/deployment/staging/README.md#vps側で必要な手動設定)に従う。
 
 Caddy設定を検査・更新する前に、承認済みの対象ホストで `caddy.service` の起動設定を読み取り、実際に使用している設定ファイルと読み込むスニペットを確認する。
 

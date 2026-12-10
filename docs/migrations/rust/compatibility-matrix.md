@@ -144,4 +144,4 @@ Rust 版の Project 削除は、承認済みの東京 S3 バケットへの署�
 
 同日、`awop-demo` の固定コマンドとControl Planeの専用配信・初回解析処理を撤去した。Stagingと署名済みRunnerによる通常タスクの受領・実行・結果返送は未確認。[撤去範囲と検証結果](../../../implementation-tasks/summaries/2026-11/30/20261130T093433Z-remove-staging-fixed-task.md)
 
-複数 Project の DB と Artifact、外部バックアップからの隔離復元、通常処理が混雑した状態での安全処理も切替前に検証する。Staging と署名済み配布物の受入後、G2 で Control Plane の TypeScript 実装とともに、同版のビルド・配布・切戻し経路、移行用の比較器を撤去する。Web の TypeScript 配布は継続する。[Staging の切替手順](../../../deployment/staging/README.md)
+複数 Project の DB と Artifact、外部バックアップからの隔離復元、通常処理が混雑した状態での安全処理も切替前に検証する。Staging と署名済み配布物の受入後、G2 で Control Plane の TypeScript 実装とともに、同版のビルド・配布・切戻し経路、移行用の比較器を撤去する。Web の TypeScript 配布は継続する。[Staging の切替手順](https://github.com/awop-work/awop-ops/blob/main/deployment/staging/README.md)

@@ -5,7 +5,7 @@
 ## 適用範囲と共通ルール
 
 - Release責任者は操作対象、Release ID、対象Commit、担当者、承認済みEvidence保存先を開始前に記録する。Evidence保存先が決まっていなければDeployを始めない。
-- 対象環境の配布手順で、通知されたRepositoryとマージコミットを確認する。運用記録に候補を指定する場合は、その記録と配布対象を照合する。[Staging配布](../../deployment/staging/README.md)・[本番配布](../../deployment/production/README.md)
+- 対象環境の配布手順で、通知されたRepositoryとマージコミットを確認する。運用記録に候補を指定する場合は、その記録と配布対象を照合する。[Staging配布](https://github.com/awop-work/awop-ops/blob/main/deployment/staging/README.md)・[本番配布](https://github.com/awop-work/awop-ops/blob/main/deployment/production/README.md)
 - 各工程の開始・終了時刻、判定、停止理由を記録する。Demo用Fixtureと実環境の記録は区別し、復旧時間は復旧Runbookの測定区間に従う。
 - Secret、Credential、接続URL、Raw Log、個人情報はRunbookやEvidenceへ複写しない。結果、対象Release／Commit、時刻、検査項目、判定、停止理由だけを残す。
 - 対象、Database状態、Schema互換性、承認、またはEvidence保存先が不明なら停止する。停止は安全な結果であり、推測で続行しない。
@@ -37,9 +37,9 @@
 
 ### 対象と事前確認
 
-`deployment/staging/README.md`をDeploy手順の正本とする。対象Release／Commit、component、承認済みStaging環境、Workflow実行者、Evidence保存先を照合する。マージ通知の対象コミットをStagingの配布元として照合する。GitHub上の操作は対象Repositoryと操作権限が別途承認された担当者が行う。
+環境別のDeploy手順は `awop-ops` で管理する。対象Release／Commit、component、承認済みStaging環境、Workflow実行者、Evidence保存先を照合する。マージ通知の対象コミットをStagingの配布元として照合する。GitHub上の操作は対象Repositoryと操作権限が別途承認された担当者が行う。
 
-Web または Control Plane の PR を `develop` にマージすると、そのリポジトリのマージコミットを Staging に配布する。事前のローカル検証には次のコマンドを使う。
+WebまたはControl PlaneのPRをマージすると、`develop` はStaging、`main` は本番のワークフローにマージコミットを通知する。本番のビルド・配布は `awop-ops` の `AWOP_PRODUCTION_DEPLOY_ENABLED` が `true` のときに実行する。事前のローカル検証は `awop-ops` のルートで行う。
 
 ```sh
 npm run check:deployment

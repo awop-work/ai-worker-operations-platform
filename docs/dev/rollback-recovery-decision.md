@@ -18,7 +18,7 @@ Backup Restoreを選んだ後の具体的な復元操作は [Control Plane Backu
 
 Rust Release では `bin/awop-db status-local prisma/migrations` で履歴を読み、`bin/awop-db check-local prisma/migrations` で同梱 SQL の checksum と照合する。新規受付を閉じた後は `bin/awop-db check-drain-local` で実行、Lease、Finalizer、Remote Cancel、結果不明の指示、安全キューの残件を確認する。これらはサービスと同じ DB 資格情報設定で実行する。終了コード1は未適用、不整合、残件、検査失敗のいずれかを示すため、各コマンドの診断に従う。
 
-中央の `scripts/awop-ops recovery-decision` は、確認した事実を標準入力の JSON から読み、復旧手段と理由を返す。たとえば移行状態が不明なら次の入力の結果は `continue-stopped` となる。
+`awop-ops` リポジトリのルートで実行する `scripts/awop-ops recovery-decision` は、確認した事実を標準入力の JSON から読み、復旧手段と理由を返す。たとえば移行状態が不明なら次の入力の結果は `continue-stopped` となる。
 
 ```json
 {"migrationState":"unknown","priorReleaseCompatibility":"unknown","applicationOnlyFailure":false,"dataPreservingForwardFixPossible":false,"restoreCandidateVerified":false,"restoreRequired":false}
