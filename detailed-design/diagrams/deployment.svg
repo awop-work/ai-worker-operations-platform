@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="320" viewBox="0 0 780 320" role="img" aria-labelledby="fig-deployment-title" aria-describedby="fig-deployment-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-deployment-title">サービスの入口とデータの保存先</title>
+  <desc id="fig-deployment-desc">ブラウザとRunnerの接続をCaddyが受け、画面はWeb、APIはControl Planeへ渡します。Control PlaneがDB、添付とバックアップを管理します。</desc>
+  <defs>
+    <marker id="fig-deployment-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-deployment-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="320" fill="#f7faf9"/>
+  <rect x="14" y="19" width="173" height="58" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="100.5" y="54" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">ブラウザ</text>
+  <rect x="14" y="116" width="173" height="58" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="100.5" y="151" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">Local Runner</text>
+  <rect x="257" y="19" width="185" height="155" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="349.5" y="82" fill="#ffffff" font-size="19" font-weight="700" text-anchor="middle">Caddy</text>
+  <text x="349.5" y="102" fill="#c7f3e8" font-size="16" font-weight="550" text-anchor="middle">TLSの終端</text>
+  <text x="349.5" y="124" fill="#c7f3e8" font-size="16" font-weight="550" text-anchor="middle">公開入口</text>
+  <path d="M187 48 H255" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-deployment-next)"/>
+  <text x="222" y="39" fill="#204a60" font-size="14" font-weight="600" text-anchor="middle">HTTPS</text>
+  <path d="M187 145 H255" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-deployment-next)"/>
+  <text x="222" y="136" fill="#204a60" font-size="14" font-weight="600" text-anchor="middle">HTTPS</text>
+  <rect x="547" y="19" width="219" height="58" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="656.5" y="54" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">Web    /    Next.js</text>
+  <rect x="547" y="116" width="219" height="58" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="656.5" y="152" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M442 48 H545" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-deployment-next)"/>
+  <text x="494" y="39" fill="#204a60" font-size="15" font-weight="600" text-anchor="middle">画面・素材</text>
+  <path d="M442 145 H545" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-deployment-next)"/>
+  <text x="494" y="136" fill="#204a60" font-size="15" font-weight="600" text-anchor="middle">API</text>
+  <rect x="14" y="243" width="230" height="61" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="129" y="268" fill="#843f10" font-size="17" font-weight="700" text-anchor="middle">Amazon S3   /   東京</text>
+  <text x="129" y="291" fill="#843f10" font-size="15" font-weight="550" text-anchor="middle">暗号化済みの保存世代</text>
+  <rect x="300" y="243" width="202" height="61" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="401" y="268" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">PostgreSQL</text>
+  <text x="401" y="291" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">業務データ</text>
+  <rect x="547" y="243" width="219" height="61" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="656.5" y="268" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">添付の保管領域</text>
+  <text x="656.5" y="291" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">暗号化したファイル</text>
+  <path d="M573 174 V197 H129 V241" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-deployment-back)"/>
+  <text x="213" y="222" fill="#08685f" font-size="15" font-weight="600" text-anchor="middle">バックアップ</text>
+  <path d="M617 174 V220 H401 V241" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-deployment-next)"/>
+  <path d="M676 174 V241" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-deployment-next)"/>
+</svg>

@@ -1,0 +1,1568 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>AWOP API設計書 ｜ 第2リリース</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-87wFwFDlEGeLZuHwfG+XE6MN+UFMicu5I7QOMtk03LE='; base-uri 'none'; form-action 'none'"><style>@page{size:A4;margin:0}
+@media print{.screen,dialog{display:none!important}
+
+*{box-sizing:border-box}
+body{margin:0;color:#182f3f;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;line-break:strict;text-rendering:optimizeLegibility;print-color-adjust:exact;-webkit-print-color-adjust:exact;font-weight:400}
+section{height:296.8mm;width:209.85mm;position:relative;padding:0 15.7mm;break-after:page;--scale:1;--d:1;--font:15.6px}
+section:last-child{break-after:auto}
+header,footer,.ribbon,.pretitle{display:flex;align-items:center;justify-content:space-between}
+header{height:23mm;border-bottom:1px solid #bfd0d2;letter-spacing:.065em;font-size:11.8px;line-height:1.2;font-weight:600;color:#32536a}
+header strong{font:800 21px Arial;letter-spacing:.055em;color:#122d41}
+header .label{padding-left:15px;border-left:1px solid #a9bfc2;margin-left:14px}
+header a,footer a{text-decoration:none;color:inherit}header a{display:flex;align-items:center}
+footer{position:absolute;bottom:0;left:15.7mm;right:15.7mm;height:16.6mm;border-top:1px solid #c8d7dd;font-size:11.4px;color:#496771;letter-spacing:.03em}
+footer b{font:600 14px Arial;letter-spacing:.1em;color:#117569}
+h1,h2,h3,p,ul,ol{margin:0}
+h2{font-weight:700;font-size:29.5px;line-height:1.37;letter-spacing:.015em;color:#122f44;line-break:strict}
+h3{font-size:1.17em;color:#126d65;line-height:1.53;margin:1.2em 0 .41em;break-after:avoid}
+.pre{display:flex;align-items:center;gap:12px;color:#18756b;font-size:13px;font-weight:600;letter-spacing:.055em;margin:7.5mm 0 2.8mm}
+.pre b{font:700 14px Arial;letter-spacing:.12em;color:white;background:#176e66;padding:5px 11px;border-radius:2px}
+.prose{font-size:var(--font);line-height:1.79}
+p{margin:.71em 0 0}
+.prose>p:first-child{font-size:1.045em;line-height:1.82;margin:1.05em 0 .94em;color:#263f50}
+b,strong{font-weight:650;color:#123b50}
+ol,ul{padding-left:1.5em;line-height:1.75}
+li{margin:.47em 0;padding-left:.23em}
+li::marker{color:#128477;font-weight:700}
+code{font-family:Menlo,monospace;letter-spacing:0;font-size:.89em;white-space:nowrap;color:#185268}
+table{border-spacing:0;width:100%;font-size:.928em;line-height:1.64;margin:.79em 0 1.1em;border-bottom:1.1px solid #8aaab3;text-align:left;table-layout:fixed}
+td,th{padding:.61em .76em;vertical-align:top;overflow-wrap:anywhere}
+th{background:#1b4156;color:white;font-size:.96em;font-weight:600;letter-spacing:.02em}
+td{border-bottom:.6px solid #ccdcdf}
+tbody tr:nth-child(even){background:#f1f6f6}
+td:first-child{font-weight:600;color:#173d50}
+td+td,th+th{border-left:1px solid #d9e4e7}
+th+th{border-color:#527284}
+td:last-child{padding-right:.68em}
+blockquote{margin:1.04em 0 0;color:#104741;background:#eaf6f2;border-left:4px solid #1c8c7a;padding:.77em 1em;font-size:.95em}
+blockquote p{margin:0}
+figure{margin:.9em 0 1.13em;display:flex;align-items:center;justify-content:center;border-top:1px solid #d4e4e4;border-bottom:1px solid #d4e4e4;background:#f7faf9;padding:12px 7px}
+figure svg{display:block;height:auto;width:100%;max-height:calc(var(--d)*var(--diagram));font-family:"Hiragino Sans",sans-serif!important}
+figure .nodeLabel,figure .edgeLabel{color:#1a394e}
+.ref{margin-top:1.5em;line-height:1.68;font-size:11.8px;color:#47646b;letter-spacing:.015em}
+.ref b{color:#0d6b63;border-right:1.5px solid #649892;padding-right:.85em;margin-right:.7em}
+.cover{padding:0}
+.hero{height:88mm;background:#103146;color:#fff;position:relative;overflow:hidden}
+.hero svg{position:absolute;top:0;right:0;height:100%;width:46%}
+.hero>.brand{position:absolute;top:13mm;left:15.7mm;font:700 15px Arial;letter-spacing:.145em;color:#96ded1}
+.hero h1{position:absolute;left:15mm;top:30mm;line-height:1.27;font-size:43px;letter-spacing:.04em}
+.hero h1 span{display:block;font:800 57px Arial;letter-spacing:.045em;color:#fff}
+.hero .rev{position:absolute;left:15.7mm;bottom:11.8mm;letter-spacing:.07em;font-size:15px;color:#a2e4d4;font-weight:600}
+.cover .lead{margin:7.8mm 15.7mm 4.4mm;font-size:16px;line-height:1.82}
+.cover .note{font-size:12.9px;line-height:1.7;color:#47616b;margin:0 15.7mm}
+.nav{margin:8mm 15.7mm 0}
+.ribbon{border-bottom:2px solid #1f4355;font-weight:600;font-size:14px;padding-bottom:2.5mm;letter-spacing:.12em}
+.ribbon span{font-size:11.3px;color:#42726f}
+.toc{min-height:13.4mm;border-bottom:1px solid #cddddd;display:grid;align-items:center;grid-template-columns:38px 243px 1fr 27px;text-decoration:none;color:#1b3b4d}
+.toc b{font:700 15px Arial;color:#13786b;letter-spacing:.05em}
+.toc span{font-size:15.3px;font-weight:600}
+.toc small{font-size:12.8px;color:#4d6572;line-height:1.4}
+.toc em{font:600 14.8px Arial;text-align:right;color:#224458}
+.cover footer{border:0}
+.compact .prose{line-height:1.71}
+.compact .prose>p:first-child{line-height:1.73}
+.compact table{line-height:1.55}
+.compact td,.compact th{padding:.5em .7em}
+.compact h3{margin:.94em 0 .27em}
+.compact li{margin:.34em 0}
+.compact .ref{margin-top:1.15em}
+.hero{height:68mm}
+.hero>.brand{top:9mm;font-size:14px}.hero h1{top:23mm;display:flex;flex-direction:column;gap:.2em;font-size:36px}.hero h1 span{font-size:46px}
+.hero .rev{bottom:8mm;font-size:14px}
+.cover .lead{margin:6mm 15.7mm 2mm;line-height:1.65}
+.nav{margin:5.6mm 15.7mm 0}
+.ribbon{padding-bottom:2mm;border-bottom:0}
+.part{display:flex;align-items:center;gap:1.3em;padding:0 12px;background:#e5f4f1;color:#116a62;height:11mm;text-decoration:none;font-size:16px;font-weight:650}
+.part small{font-size:12.8px;font-weight:450}.part.second{background:#f9efe3;color:#80450e;margin-top:4mm}
+.toc{min-height:11.25mm;grid-template-columns:35px 237px 1fr 28px;padding-inline:8px}
+.toc small{font-size:12.6px}.toc span{font-size:14.9px}
+.toc:nth-last-child(-n+2) b{color:#9b581b}
+header>span{color:#186e63;font-size:13px}
+.example header>span,.example .pre,.example h3,.example .ref b,.example footer b,.example li::marker{color:#914800}
+.example .pre b{background:#9e561a}.pre small{margin-left:auto;font-size:12.6px;font-weight:600}
+.example th{background:#614531}.example blockquote{background:#fcf3e8;border-color:#c5742e;color:#5c3c24}
+.example tbody tr:nth-child(even){background:#fbf7f2}
+.example figure{background:#fbf8f4}
+.ref a{text-decoration:underline;text-decoration-color:#99afa9;text-underline-offset:3px;color:inherit}
+
+code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.ref{overflow-wrap:anywhere}
+.hero{height:81mm}.hero>.brand{top:12mm}.hero h1{top:26mm;font-size:40px}.hero h1 span{font-size:52px}.hero .rev{bottom:10.5mm}.cover .lead{margin-top:7mm;font-size:17px}.cover .note{font-size:13px}.nav{margin-top:9mm}.toc{min-height:17mm;grid-template-columns:35px 206px 1fr 28px}.toc small{font-size:13px}.toc span{font-size:15.5px}.part{height:13.5mm}.part.second{margin-top:6mm}.example figure{background:#f7faf9}.ref{line-height:1.75}
+
+[data-part="2-44"] td:nth-child(2){font-size:.92em;overflow-wrap:anywhere}[data-part="3-3"] td:nth-child(2){font-size:.95em}
+[data-part="2-5"] .prose>table:first-of-type a{color:#105f60;text-decoration:underline;text-decoration-color:#80b5b1;text-underline-offset:3px}
+[data-part="2-5"] .prose>table td,[data-part="2-5"] .prose>table th{padding:.4em .6em}
+[data-part="2-x"] table{font-size:.87em;line-height:1.48}
+[data-part="2-x"] th,[data-part="2-x"] td{padding:.37em .62em}
+[data-part="2-x"] td{font-family:Menlo,'Hiragino Sans',monospace;font-size:.955em;word-break:normal}
+[data-part="2-x"] td:first-child{font-weight:500}
+[data-part^="2-"] figure{padding:7px 4px;margin:.72em 0 .84em}
+[data-part^="2-"] .ref{margin-top:1.05em}
+[data-part="2-45"] td:first-child code{font-size:.87em;white-space:nowrap}
+[data-part="2-5"] .prose>p:first-child code:first-of-type{white-space:nowrap}
+[data-part="2-3"] figure{--d:1}
+
+.cover .nav{margin-top:6mm}.cover .toc{min-height:14mm}.cover .part{height:12.5mm}.cover .part.second{margin-top:4mm}.cover .toc.supplement{background:#edf3f7;margin-top:2.5mm}.cover .toc.supplement b{color:#135a6a}
+[data-part^="2-"] .prose a,[data-part^="6-"] .prose a{color:#0f625f;text-decoration:underline;text-decoration-color:#7eb3af;text-underline-offset:3px}
+[data-part="2-5"] td,[data-part="2-5"] th{padding:.44em .53em}
+[data-part^="2-"] h2{font-size:28px}
+[data-part^="6-"] h2{font-size:27px}
+[data-part^="6-"]:not([data-part="6-1"]) .prose{font-size:calc(var(--font)*.89);line-height:1.42}
+[data-part^="6-"] .prose>p.phys:first-child{margin:.45em 0 .35em;color:#12685d;font:600 16px Menlo,monospace;line-height:1.5}
+[data-part^="6-"] p.phys span{font:500 14px 'Hiragino Sans',sans-serif;color:#496771}
+[data-part^="6-"] h3{margin:.8em 0 .25em;font-size:1.075em}
+[data-part^="6-"] table{margin:.65em 0;font-size:.96em;line-height:1.32}
+[data-part^="6-"] td,[data-part^="6-"] th{padding:.28em .48em;vertical-align:middle}
+[data-part^="6-"] td:nth-child(2),[data-part^="6-"] td:nth-child(3),[data-part^="6-"] td:nth-child(4){font-size:.91em}
+[data-part^="6-"] ul{padding-left:1.12em;line-height:1.31}
+[data-part^="6-"] li{margin:.18em 0;overflow-wrap:anywhere}
+[data-part^="6-"] code{font-size:.93em}
+[data-part^="6-"] a code{color:inherit;font-weight:600}
+[data-part^="6-"] .ref{margin-top:1.2em;font-size:13px}
+[data-part="6-1"] td,[data-part="6-1"] th{padding:.52em .68em;font-size:1em}
+[data-part="6-1"] td:nth-child(2){font-size:1em;line-height:1.55}
+[data-part="6-1"] td a,[data-part="2-5"] td a{display:inline-block}
+
+[data-part="6-1"] td,[data-part="6-1"] th{padding:.32em .54em;font-size:.97em}
+[data-part="6-1"] td:nth-child(2){font-size:.965em;line-height:1.4}
+[data-part="6-1"] .prose,[data-part="6-1"] .prose>p:first-child{line-height:1.52}
+[data-part="6-1"] .prose>p:first-child{margin:.75em 0}
+[data-part="6-1"] td a{display:inline-block}
+
+.cover .nav .toc{min-height:17.6mm;grid-template-columns:40px 248px 1fr 32px}.cover .nav .toc small{font-size:13.3px}.cover .nav .toc b{color:#17736a}.cover .nav .toc span{font-size:16px}.cover .nav .ribbon{border-bottom:2px solid #205063}.cover .nav .ribbon span{float:right;letter-spacing:.03em}.hero h1{font-size:37px;letter-spacing:.02em}.hero h1 span{font-size:45px}.cover .lead{margin-bottom:4mm}.cover .note{font-size:13.5px}.cover .nav{margin-top:9mm}
+.prose a{color:#12635d;text-decoration:underline;text-decoration-color:#77ada6;text-underline-offset:3px;overflow-wrap:anywhere}
+[data-part^="7-"] .prose{overflow-wrap:anywhere}
+.apirow{line-height:1.56;border-bottom:1px solid #b6cbcc;padding:.6em 0 .95em;font-size:.94em}
+.apirow h3{margin:0 0 .2em;font-size:1.2em}.apirow p{margin:.34em 0 0}.apirow code{font:500 .92em/1.5 Menlo,monospace;color:#174b63;white-space:normal;overflow-wrap:anywhere}
+.apirow b{color:#15685c}.apirow .params{font-size:.95em}.apirow .route{display:block;background:#edf5f4;padding:.35em .6em;margin:.5em 0}
+[data-part^="4-"] figure{margin:10px 0;padding:8px 4px}
+[data-part^="4-"] .ref,[data-part^="1-"] .ref{margin-top:1em}
+[data-part="1-8"] td,[data-part="1-9"] td,[data-part="4-7"] td,[data-part="4-8"] td{padding:.5em .8em}
+[data-part^="7-"] td{padding:.5em .7em}
+
+[data-part^="2-"] .ref [data-book],[data-part^="6-"] .ref [data-book]{color:#12635d}
+[data-part="2-5"] .prose table td{padding:.49em .62em}
+[data-part="2-5"] .prose table td:first-child{line-height:1.47}
+[data-part="2-44"] .prose table td{padding:.44em .62em}
+[data-part="2-5"] h3{margin-top:.7em}
+.cover.vol-2 .toc{min-height:16.4mm}
+.cover.vol-2 .nav{margin-top:6mm}
+.cover.vol-6 .toc{min-height:16.4mm}
+
+[data-part="6-1"] td,[data-part="6-1"] th{font-size:.91em;padding:.33em .55em}
+[data-part="6-1"] td:nth-child(2){font-size:.91em}
+[data-part="6-1"] h3{margin: .44em 0 0}
+[data-part="6-1"] .prose p{font-size:.95em}
+[data-part^="2-"] .pre b{white-space:nowrap}}
+@media screen{
+*{box-sizing:border-box}
+:root{--ink:#102f43;--body:#283f50;--line:#dbe4e6;--quiet:#526778;--teal:#096e65;--accent:var(--teal);--soft:#e6f4f0;--tint:#f4faf8;--rail:268px;--top:68px;--g:clamp(32px,5vw,86px);--measure:970px;--read:16px;--number:"SF Mono",Menlo,Consolas,monospace}
+:root.large{--read:18.5px}
+.rust,.example{--accent:#975012;--soft:#fbead8;--tint:#fffbf7}
+body{margin:0;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;color:var(--ink);line-break:strict;overflow-wrap:break-word;line-height:1.7}
+svg{vertical-align:middle}a{color:inherit;text-decoration:none}a,button{touch-action:manipulation}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 10px;border-radius:8px;cursor:pointer;flex-shrink:0}
+button:disabled{cursor:default;opacity:.35}
+button:hover:not(:disabled),button[aria-pressed=true]{background:#e8f2f1;color:#07675d}
+button svg,.chapter svg,.modalbar svg,.end svg{width:19px;height:19px}
+a:focus-visible,button:focus-visible,input:focus-visible,[tabindex="0"]:focus-visible{outline:3px solid #187daf;outline-offset:2px}
+:where(a,button){transition:background-color .16s,color .16s,border-color .16s}
+.skip{position:fixed;z-index:10;top:-100px;left:10px;background:white;padding:9px}.skip:focus{top:5px}
+#dock,#tools{display:none}
+.ready #dock{display:block}
+#rail{position:fixed;inset:0 auto 0 0;width:var(--rail);z-index:5;background:#f6f9fa;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.brandbar{height:var(--top);display:flex;align-items:center;gap:13px;flex-shrink:0;padding:0 25px;border-bottom:1px solid var(--line)}
+.brandbar a{display:flex;gap:9px;align-items:center;font:800 23px/1 Arial,sans-serif;letter-spacing:.042em}
+.brandbar svg{width:34px;height:34px}
+.brandbar small{border-left:1px solid #b6c8cd;padding-left:12px;font-size:11.7px;color:#4a6472;font-weight:600;white-space:nowrap}
+#chapters{padding:22px 15px 16px;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#bdcece transparent}
+.group{margin-top:17px;border-top:1px solid #dfe7e9;padding-top:10px}
+.groupTitle{display:flex;gap:9px;align-items:center;color:var(--accent);font-size:13px;font-weight:650;min-height:44px;padding:0 12px}
+.groupTitle span{font-size:11px;letter-spacing:.04em;border:1px solid color-mix(in srgb,var(--accent) 24%,white);border-radius:4px;padding:1px 6px;background:var(--tint)}
+.chapter{display:flex;gap:11px;min-height:44px;align-items:center;padding:9px 12px;border-radius:7px;color:#344e5c;font-size:13.4px;line-height:1.52;font-weight:500}
+.chapter i{font:500 12px var(--number);color:#617986;min-width:19px;text-align:center}
+.chapter:hover,.groupTitle:hover{background:#eaf0f1;color:var(--accent)}
+.chapter[aria-current]{font-weight:650;background:var(--soft);color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.chapter[aria-current] i{color:inherit}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:16px 28px;color:var(--quiet);font-size:12px;letter-spacing:.04em}
+#folio{font:13px var(--number)}
+.ready #tools{position:fixed;z-index:4;top:0;left:var(--rail);right:0;height:var(--top);display:flex;align-items:center;gap:14px;background:#fff;border-bottom:1px solid var(--line);padding:0 clamp(20px,3vw,56px);font-size:13px;font-weight:550}
+#tools a{flex-shrink:0}#tools a:hover{color:var(--teal)}#where{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--quiet);font-weight:400}.gt{color:#94a5ac}#openNav{display:none}
+#openFind{margin-left:auto;padding:0 11px;color:#516672;min-width:204px;box-shadow:inset 0 0 0 1px #d8e2e4;justify-content:start;font-weight:400;background:#f8fafb}
+#openFind:hover{background:#eff6f5}kbd{font:13px var(--number);border:1px solid var(--line);padding:2px 6px;border-radius:4px;background:#fff;margin-left:auto}
+#scale{font:500 19px Arial;align-items:baseline;padding-top:10px;gap:1px}#scale small{font-size:13px}
+#print{position:relative}#print:before{position:absolute;left:-7px;height:20px;background:var(--line);width:1px;content:""}
+#book{padding:34px var(--g) 88px}
+.ready #book{margin-left:var(--rail);padding-top:calc(var(--top) + clamp(25px,3.1vw,48px))}
+section{max-width:var(--measure);margin-inline:auto;position:relative;scroll-margin-top:calc(var(--top) + 30px);outline:none}
+section>header,section>footer,.ready .cover .nav,.hero>svg:not(.screen){display:none}
+.hero{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(112deg,#0e2c40,#113b51);color:white;isolation:isolate;padding:clamp(28px,3.4vw,52px) 4.9%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:235px}
+.blueprint{position:absolute;right:-1%;height:auto;width:45%;z-index:-1;top:50%;transform:translateY(-50%)}
+.hero .brand{font:600 clamp(10.5px,1vw,13px)/1.5 Arial,sans-serif;color:#8edecb;letter-spacing:.15em}
+.hero h1{font-size:clamp(30px,3.25vw,48px);font-weight:700;line-height:1.38;margin:.44em 0 .58em;letter-spacing:.04em}
+.hero h1 span{font:800 1.12em Arial;letter-spacing:.02em;margin-right:.28em}
+.hero .rev{font-size:13.5px;letter-spacing:.08em;color:#d1e4ec;font-weight:500;display:flex;align-items:center;gap:12px}
+.hero .rev:before{content:"";height:2px;background:#efa566;width:26px}
+.lead{margin:23px 2px 0;font-size:calc(var(--read) + 1px);line-height:1.9;color:var(--body)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0 18px}
+.choice{display:flex;flex-direction:column;border:1px solid color-mix(in srgb,var(--accent) 24%,white);border-radius:12px;background:var(--tint);padding:22px 25px 24px;position:relative}
+.choice:hover{border-color:var(--accent);background:var(--soft)}
+.choice .meta{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:13.5px;font-weight:650}
+.choice .meta svg{width:21px;height:21px}
+.count{font:12px var(--number);margin-left:auto;color:var(--quiet)}
+.choice b{display:flex;align-items:center;justify-content:space-between;font-size:calc(var(--read) + 7px);letter-spacing:.025em;margin:12px 0 4px}
+.choice b svg{width:23px;height:23px;color:var(--accent);transition:transform .17s}.choice:hover b svg{transform:translateX(4px)}
+.choice>span:last-child{font-size:calc(var(--read) - 2px);color:#455967;line-height:1.85}
+.note{color:var(--quiet);line-height:1.9;font-size:calc(var(--read) - 2.5px);margin:0 2px}
+.note a,.ref a{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.cover .nav a{display:flex;gap:16px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
+.cover .nav{margin-top:2em}.nav em{margin-left:auto}
+section:not(.cover){margin-top:57px;padding-top:43px;max-width:var(--measure);border-top:1px solid var(--line);font-size:var(--read)}
+.sectHead{display:flex;flex-direction:column;align-items:flex-start;gap:7px;border-bottom:1px solid var(--line);padding-bottom:21px;margin-bottom:32px}
+.sectHead span{font-size:.84em;font-weight:650;letter-spacing:.06em;color:var(--accent)}.sectHead strong{font-size:1.78em;line-height:1.55;letter-spacing:.035em}
+.pre{font-weight:550;color:var(--accent);font-size:.85em;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.sectHead+.unused,.system .sectHead~.pre{display:none}
+.pre b{font:600 13px var(--number);letter-spacing:.05em}
+.pre small{font-size:13px;margin-left:auto}
+.example .sectHead~.pre{font-size:0}.example .sectHead~.pre b{display:none}.example .sectHead~.pre small{margin-left:0}
+h2,h3,p,ol,ul{margin:0}
+h2{font-size:1.56em;line-height:1.5;letter-spacing:.01em}
+.prose{line-height:1.97;color:var(--body);text-align:start}
+.prose strong{font-weight:650;color:var(--ink)}
+.prose p{margin-top:1em}
+h3{color:var(--accent);font-size:1.15em;line-height:1.65;margin:1.8em 0 .55em}
+ul,ol{padding-left:1.55em;margin-top:.9em}li{padding-left:.24em;margin:.5em 0}li::marker{color:var(--accent);font-weight:650}
+code{font-family:var(--number);font-size:.9em;white-space:nowrap;color:var(--accent)}
+.scrolltable{overflow:auto;margin:1em 0 1.2em;border-radius:9px;border:1px solid #d2dfe1}
+table{width:100%;min-width:555px;table-layout:fixed;text-align:left;font-size:.925em;line-height:1.82;border-spacing:0}
+th,td{padding:.85em 1em;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:#1b4358;color:white;border-color:#1b4358}.example th{background:#654630}
+th+th{border-left:1px solid #ffffff30}td+td{border-left:1px solid #e6eeef}
+tbody tr:nth-child(even){background:#f6f9fa}.example tbody tr:nth-child(even){background:#fcf8f3}tr:last-child td{border-bottom:0}td:first-child{font-weight:600;color:var(--ink)}
+blockquote{margin:1.2em 0 .5em;padding:.95em 1.2em;border-left:3px solid var(--accent);background:var(--tint);border-radius:0 8px 8px 0;font-size:.965em}
+.prose blockquote p{margin:0}
+.ref{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25em .85em;color:var(--quiet);font-size:.8em;margin-top:2.25em;line-height:2;white-space:normal}
+.ref b{color:var(--accent);font-weight:650;line-height:1.25}
+figure{position:relative;background:#f6faf9;border-radius:10px;margin:1.4em 0 1.8em;padding:1.6em 1.2em;border:1px solid var(--line)}
+figure>svg,#canvas>svg{display:block;width:100%;height:auto;max-height:500px;font-family:"Hiragino Sans",sans-serif}
+.expand{display:none}.ready .expand{display:flex;background:white;border:1px solid var(--line);margin:13px 0 -9px auto;font-size:13px;gap:7px;padding:0 12px}.expand svg{width:15px;height:15px}
+.end{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:28px;color:var(--accent)}
+dialog{background:white;color:var(--ink);border:1px solid #d6e0e3;border-radius:16px;box-shadow:0 15px 75px #021e372b;padding:0;width:min(640px,94vw);max-width:96vw;max-height:90dvh}
+dialog::backdrop{background:#071d2f80}
+html:has(dialog[open]){overflow:hidden}
+.modalbar{padding:10px 12px 10px 19px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.modalbar strong{font-size:16px;margin-right:auto}
+#query{flex:1;min-width:0;font-size:16px;outline:none}#find .modalbar:focus-within{box-shadow:inset 0 -2px var(--teal)}
+#count{font-size:13px;padding:14px 21px 8px;color:var(--quiet)}
+#results{max-height:57vh;overflow:auto;padding:0 10px 10px}
+#results a{display:flex;flex-direction:column;gap:2px;padding:11px 13px;text-align:left;border-radius:8px;overflow-wrap:anywhere}
+#results small{color:var(--teal);font-size:12px}#results b{font-weight:600;font-size:15px}#results span{font-size:13px;color:var(--quiet)}
+mark{color:var(--ink);background:#ffecaa}
+#results a:hover,#results a:focus-visible{background:#f0f7f6;outline-offset:-2px}
+#menu{position:fixed;margin:0;inset:0 auto 0 0;width:min(330px,92vw);height:100dvh;max-height:none;border-radius:0}
+#menu .close{position:absolute;right:5px;top:6px;z-index:8}
+#menu #rail{position:absolute;width:100%;inset:0}
+#zoom{width:min(96vw,1380px)}
+#pan{max-height:calc(90dvh - 105px);overflow:auto;background:#fafdfc}
+#canvas{padding:24px;min-width:100%}#canvas>svg{max-height:none}
+#minus,#plus{font-size:19px}#factor{font:13px var(--number);min-width:4ch;text-align:center}
+@media(max-width:1120px){:root{--rail:255px;--g:34px}.chapter{font-size:13px;padding-inline:9px}.choice{padding:20px}.brandbar{padding-inline:19px}.hero{min-height:206px}.hero h1{font-size:30px}#openFind{min-width:170px}.choices{gap:15px}}
+@media(max-width:900px){:root{--rail:0px;--top:60px}.ready #dock{display:none}#openNav{display:flex;margin-left:-12px}.ready #tools{gap:10px}.choice{padding:19px}.foot{padding-bottom:max(18px,env(safe-area-inset-bottom))}#menu .brandbar{padding-left:22px}}
+@media(max-width:690px){:root{--g:20px;--read:15.7px}:root.large{--read:18px}.ready #tools{padding-inline:18px 9px;gap:2px}#tools a{margin:0 6px;font-size:14px}#openFind{min-width:44px;background:none;box-shadow:none;justify-content:center;padding:0}
+#openFind span,#openFind kbd,#print span,#print:before,#where,.gt{display:none}.hero{border-radius:12px;min-height:206px;padding:27px 21px}.hero .brand{font-size:9px;letter-spacing:.1em}.hero h1{font-size:25px;line-height:1.4;margin:15px 0}.hero h1 span{display:block;font-size:31px}.hero .rev{font-size:11px;gap:6px;letter-spacing:.02em}.hero .rev:before{display:none}.blueprint{width:62%;top:55%;right:-5%}.choices{grid-template-columns:1fr;gap:13px;margin:19px 0 18px}.choice{padding:16px 18px 17px}.choice b{margin:6px 0 2px;font-size:1.28em}.choice .meta{font-size:12.8px}.choice>span:last-child{font-size:14px}.count{font-size:11.5px}.lead{font-size:var(--read);margin:19px 1px 0}.note{font-size:13px}.prose{line-height:1.87}.sectHead strong{font-size:1.36em}.sectHead{padding-bottom:15px;margin-bottom:20px}h2{font-size:1.3em}section:not(.cover){margin-top:34px;padding-top:27px}.pre{font-size:12px}.pre small{font-size:12px;white-space:nowrap}
+figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{gap:1px;padding:8px 5px 8px 12px}.modalbar strong{font-size:13px}th,td{padding:.75em}#canvas{padding:14px}
+}
+@media(max-width:380px){:root{--g:15px}.hero .brand{font-size:8.5px}.hero{padding:23px 15px}.hero h1{font-size:23px}.hero h1 span{font-size:28px}.blueprint{right:-9%;width:64%}.hero .rev{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:610px){
+.scrolltable{overflow:visible;border:0}
+.scrolltable table,.scrolltable tbody,.scrolltable tr,.scrolltable td{display:block;width:100%;min-width:0}
+.scrolltable thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.scrolltable tr{background:white!important;border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overflow:hidden}
+.scrolltable td{padding:.75em 1em;border:0}
+.scrolltable td:first-child{background:var(--soft);color:var(--accent)}
+.scrolltable td+td{border-top:1px solid var(--line)}
+.scrolltable td::before{content:attr(data-label);display:block;font-size:12px;color:var(--quiet);margin-bottom:.18em;font-weight:500}
+}
+#query::-webkit-search-cancel-button{display:none}
+
+code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.ref{overflow-wrap:anywhere}
+.chapter{overflow-wrap:anywhere}.groupTitle{line-height:1.6}.prose code{font-size:.88em}.groupTitle span{flex-shrink:0}.example figure{background:#f7faf9}.prose td code{color:#175165}
+[data-part^="2-"] figure>svg {max-height:none}
+[data-part^="2-"] figure {padding:1.1em 1em}
+[data-part="2-1"] td a {color:#0c635b;text-decoration:underline;text-underline-offset:3px}
+[data-part="2-6"] td {font-family:Menlo,"Hiragino Sans",monospace;font-size:.92em}
+@media (max-width:700px){[data-part^="2-"] figure{padding:7px 5px 14px}}
+
+[data-part^="6-"] .prose{overflow-wrap:anywhere}
+[data-part^="6-"] .prose .phys{font:600 1.05em/1.55 Menlo,monospace;color:#14695f;overflow-wrap:anywhere}
+[data-part^="6-"] .phys span{font:500 .92em/1.7 'Hiragino Sans',sans-serif}
+[data-part^="6-"] td code,[data-part^="6-"] li code{white-space:normal;overflow-wrap:anywhere}
+[data-part^="6-"] li{line-height:1.65;margin:.45em 0}
+[data-part^="6-"] a code{color:inherit;font-weight:600}
+[data-part="6-1"] td a,[data-part="2-12"] td a{display:inline-block}
+[data-part^="6-"] td,[data-part^="6-"] th{padding:.65em .5em}
+[data-part^="2-"] .prose a,[data-part^="6-"] .prose a{color:#12635d;text-decoration:underline;text-decoration-color:#77ada6;text-underline-offset:3px}
+[data-part^="6-"] .prose a:hover,[data-part^="2-"] .prose a:hover{text-decoration-color:currentColor}.ready .cover .nav{display:block}.nav .ribbon{display:flex;align-items:center;justify-content:space-between;line-height:1.6;padding:0 0 10px;border-bottom:2px solid #265064;color:#153c4f;font-weight:650}.nav .ribbon span{font-size:13px;color:#42726f}.cover .nav .toc{display:grid;grid-template-columns:30px minmax(185px,1fr) 1.36fr 32px;align-items:center;font-size:16px;line-height:1.65;padding:15px 8px}.cover .nav .toc:hover{background:#e5f4f1}.cover .nav .toc b,.cover .nav .toc em{color:#12685d;font-style:normal;font-weight:650}.cover .nav .toc span{font-weight:650}.cover .nav .toc small{font-size:14px;color:#425c65}.prose a{color:#12635d;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#77ada6}.chapter{line-height:1.55;padding-block:8px}.chapter i{flex-shrink:0;min-width:23px}h3.op{letter-spacing:0;overflow-wrap:anywhere}.apirow{line-height:1.7;border-bottom:1px solid #d7e0e2;padding:0 0 1.3em}.apirow>p{margin:.45em 0}.apirow code{color:#174b63;white-space:normal}.apirow b{color:#1b655f}.cover .hero h1 span{display:block;margin-bottom:8px}.cover .hero h1{font-size:clamp(21px,3vw,44px)}
+@media(max-width:700px){.cover .nav .toc{font-size:15px;grid-template-columns:24px 1fr 29px;gap:3px 10px;padding:14px 4px}.cover .nav .toc small{grid-area:2/2/3/3;font-size:13px}.cover .nav .toc em{grid-area:1/3/2/4}.nav .ribbon span{font-size:11px}.cover .nav .toc span{font-size:15px}.cover .hero h1{font-size:clamp(19px,5.6vw,31px)}#tools>a{font-size:13px;white-space:nowrap}.pre{letter-spacing:0}}.pre b{white-space:nowrap}.sqlgroup{margin:22px 0 14px}.sql{border-bottom:1px solid #c6d9d8}.sql summary{font-size:.95em;font-weight:630;color:#125c56;cursor:pointer;line-height:1.5;padding:14px 10px}.sql summary:hover,.sql[open] summary{background:#eaf4f1}.sql dl{margin:0 0 15px;padding-left:1em;border-left:2px solid #cce6e0}.sql dt{font-family:var(--number);font-size:.87em;overflow-wrap:anywhere;margin:.85em 0 .3em;font-weight:600}.sql dd{margin:0;color:#334e57}.sql dd code{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;display:block}.sql dd code::selection{color:inherit}.sql summary:focus-visible{outline:2px solid #167066;outline-offset:2px}.prose .ref a{text-decoration:underline}.pre b{white-space:nowrap}
+}</style></head>
+<body><a href="#cover" class="skip screen">本文へ移動</a><div class="screen" id="dock"><aside id="rail"><div class="brandbar"><a href="#cover"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="#0a897c" d="M2 21 20 31 38 21v6L20 37 2 27Z"/><path fill="#164359" d="M2 12 20 2 38 12 20 22Zm0 3 18 10 18-10v3L20 28 2 18Z"/><path fill="#79e0c8" d="m20 7 9 5-9 5-9-5Z"/></svg>AWOP</a><small>第2リリース</small></div><nav aria-label="目次" id="chapters"><a href="#cover" class="chapter" data-n="0"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C8 4 5 4 2 5v14c3-1 6-1 10 1 4-2 7-2 10-1V5c-3-1-6-1-10 1v14"/></svg>目次</a><div class="groupTitle">API設計書</div><a class="chapter" data-n="3-1" href="#p2"><i>2</i>Protocolと認証の境界</a><a class="chapter" data-n="3-2" href="#p3"><i>3</i>依頼と承認の操作</a><a class="chapter" data-n="3-3" href="#p4"><i>4</i>担当変更と受領</a><a class="chapter" data-n="3-4" href="#p5"><i>5</i>Runnerの接続と実行指示</a><a class="chapter" data-n="3-5" href="#p6"><i>6</i>エラーと再送の判断</a><a class="chapter" data-n="3-6" href="#p7"><i>7</i>機能別の入出力</a><a class="chapter" data-n="3-7" href="#p8"><i>8</i>操作設計 ログインと参加</a><a class="chapter" data-n="3-8" href="#p9"><i>9</i>操作設計 参加者とリポジトリの管理</a><a class="chapter" data-n="3-9" href="#p10"><i>10</i>操作設計 Runnerの登録と入れ替え</a><a class="chapter" data-n="3-10" href="#p11"><i>11</i>操作設計 依頼候補の保存と承認</a><a class="chapter" data-n="3-11" href="#p12"><i>12</i>操作設計 調査と実装の依存関係</a><a class="chapter" data-n="3-12" href="#p13"><i>13</i>操作設計 受領候補と実行先</a><a class="chapter" data-n="3-13" href="#p14"><i>14</i>操作設計 競合と待機の解除</a><a class="chapter" data-n="3-14" href="#p15"><i>15</i>操作設計 修正の履歴と再指示</a><a class="chapter" data-n="3-15" href="#p16"><i>16</i>操作設計 通知の既読と再承認</a><a class="chapter" data-n="3-16" href="#p17"><i>17</i>操作設計 検証、統合と中止の確定</a><a class="chapter" data-n="3-17" href="#p18"><i>18</i>操作設計 構成マップの解析と更新</a><a class="chapter" data-n="3-18" href="#p19"><i>19</i>操作設計 手戻りの解析と改善提案</a><a class="chapter" data-n="3-19" href="#p20"><i>20</i>操作設計 報告の確定とお問い合わせ</a><a class="chapter" data-n="3-20" href="#p21"><i>21</i>操作設計 削除保留と復元対象</a><div class="groupTitle">付録B ・ 操作別API一覧</div><a class="chapter" data-n="7-1" href="#p22"><i>22</i>操作の索引</a><a class="chapter" data-n="7-2" href="#p23"><i>23</i>認証と稼働確認  （1 / 3）</a><a class="chapter" data-n="7-3" href="#p24"><i>24</i>認証と稼働確認  （2 / 3）</a><a class="chapter" data-n="7-4" href="#p25"><i>25</i>認証と稼働確認  （3 / 3）</a><a class="chapter" data-n="7-5" href="#p26"><i>26</i>招待  （1 / 3）</a><a class="chapter" data-n="7-6" href="#p27"><i>27</i>招待  （2 / 3）</a><a class="chapter" data-n="7-7" href="#p28"><i>28</i>招待  （3 / 3）</a><a class="chapter" data-n="7-8" href="#p29"><i>29</i>プロジェクト管理  （1 / 3）</a><a class="chapter" data-n="7-9" href="#p30"><i>30</i>プロジェクト管理  （2 / 3）</a><a class="chapter" data-n="7-10" href="#p31"><i>31</i>プロジェクト管理  （3 / 3）</a><a class="chapter" data-n="7-11" href="#p32"><i>32</i>メンバーと権限  （1 / 4）</a><a class="chapter" data-n="7-12" href="#p33"><i>33</i>メンバーと権限  （2 / 4）</a><a class="chapter" data-n="7-13" href="#p34"><i>34</i>メンバーと権限  （3 / 4）</a><a class="chapter" data-n="7-14" href="#p35"><i>35</i>メンバーと権限  （4 / 4）</a><a class="chapter" data-n="7-15" href="#p36"><i>36</i>構成マップ  （1 / 3）</a><a class="chapter" data-n="7-16" href="#p37"><i>37</i>構成マップ  （2 / 3）</a><a class="chapter" data-n="7-17" href="#p38"><i>38</i>構成マップ  （3 / 3）</a><a class="chapter" data-n="7-18" href="#p39"><i>39</i>ダッシュボード  （1 / 1）</a><a class="chapter" data-n="7-19" href="#p40"><i>40</i>依頼と契約  （1 / 4）</a><a class="chapter" data-n="7-20" href="#p41"><i>41</i>依頼と契約  （2 / 4）</a><a class="chapter" data-n="7-21" href="#p42"><i>42</i>依頼と契約  （3 / 4）</a><a class="chapter" data-n="7-22" href="#p43"><i>43</i>依頼と契約  （4 / 4）</a><a class="chapter" data-n="7-23" href="#p44"><i>44</i>チケットと判断  （1 / 3）</a><a class="chapter" data-n="7-24" href="#p45"><i>45</i>チケットと判断  （2 / 3）</a><a class="chapter" data-n="7-25" href="#p46"><i>46</i>チケットと判断  （3 / 3）</a><a class="chapter" data-n="7-26" href="#p47"><i>47</i>登録と接続  （1 / 3）</a><a class="chapter" data-n="7-27" href="#p48"><i>48</i>登録と接続  （2 / 3）</a><a class="chapter" data-n="7-28" href="#p49"><i>49</i>登録と接続  （3 / 3）</a><a class="chapter" data-n="7-29" href="#p50"><i>50</i>受領と実行  （1 / 2）</a><a class="chapter" data-n="7-30" href="#p51"><i>51</i>受領と実行  （2 / 2）</a><a class="chapter" data-n="7-31" href="#p52"><i>52</i>相談と計画  （1 / 3）</a><a class="chapter" data-n="7-32" href="#p53"><i>53</i>相談と計画  （2 / 3）</a><a class="chapter" data-n="7-33" href="#p54"><i>54</i>相談と計画  （3 / 3）</a><a class="chapter" data-n="7-34" href="#p55"><i>55</i>最終処理と中止  （1 / 2）</a><a class="chapter" data-n="7-35" href="#p56"><i>56</i>最終処理と中止  （2 / 2）</a><a class="chapter" data-n="7-36" href="#p57"><i>57</i>初期解析  （1 / 1）</a></nav><div class="foot"><span>API設計書</span><span id="folio">01 / 57</span></div></aside></div><div class="screen" id="tools"><button id="openNav" aria-label="目次を開く"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a href="#cover">API設計書</a><span class="gt">/</span><span id="where">目次</span><button id="openFind" aria-label="本文を検索"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></svg><span>本文を検索</span><kbd>/</kbd></button><button id="scale" title="文字を大きく" aria-label="文字を大きく" aria-pressed="false">A<small>A</small></button><button id="print" title="印刷" aria-label="印刷"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11.5h1"/></svg><span>印刷</span></button></div><main id="book">
+<section class="cover vol-3" id="cover"><div class="hero"><svg viewBox="0 0 360 330" fill="none" aria-hidden="true"><g stroke="#325a6e" stroke-width="1.25"><circle cx="245" cy="167" r="156"></circle><circle cx="245" cy="167" r="119"></circle><path d="M20 167H370 M245 -10V360 M100 22L390 312 M100 312L390 22"></path></g><g stroke="#8adaca" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><path d="M53 167H118L182 103H266L326 167H242L182 231H266L326 167 M118 167L182 231 M182 103L242 167"></path></g><g fill="#103146" stroke="#b8eee0" stroke-width="3.8"><circle cx="53" cy="167" r="7"></circle><circle cx="118" cy="167" r="10"></circle><circle cx="182" cy="103" r="12"></circle><circle cx="266" cy="103" r="10"></circle><circle cx="326" cy="167" r="11"></circle><circle cx="182" cy="231" r="12"></circle><circle cx="266" cy="231" r="10"></circle></g><circle cx="242" cy="167" r="18" fill="#f6b57d"></circle><circle cx="242" cy="167" r="5" fill="#103146"></circle></svg><svg class="blueprint screen" viewBox="0 0 480 316" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="bluegrid" x="0" y="0" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 0 56 32M0 32 56 0" stroke="#6199ad" stroke-width=".65" opacity=".31"/></pattern>
+<linearGradient id="mFade"><stop stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white"/></linearGradient>
+<mask id="gridMask"><rect width="480" height="316" fill="url(#mFade)"/></mask>
+<linearGradient id="deck" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#31918f"/><stop offset="1" stop-color="#23586d"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#7de3cb"/><stop offset="1" stop-color="#40afa2"/></linearGradient>
+<g id="plate" stroke="#65bdba" stroke-linejoin="round" stroke-width="1.2">
+<path d="M-101 0 0 57 101 0v11L0 69-101 11Z" fill="#123f56"/>
+<path d="M-101 0 0 57V69L-101 11Z" fill="#26677a"/>
+<path d="M-101 0 0-57 101 0 0 57Z" fill="url(#deck)"/>
+<path d="M-86 0 0-49 86 0 0 49Z" stroke="#79cecc" stroke-opacity=".6"/>
+<path d="M-90 12L-82 16M-77 19L-69 23" stroke="#9ff5d3" stroke-width="2.5"/>
+</g>
+<g id="junction"><path d="m-20 0 20-11.5L20 0v6L0 17.5-20 6Z" stroke="#61c4b8" fill="#17475b"/><path d="M-20 0 0-11.5 20 0 0 11.5Z" fill="#2c757c" stroke="#78cbbf"/><path d="M-9 0 0-5 9 0 0 5Z" fill="#9ce4cc"/></g>
+<g id="lamp"><circle r="7" fill="#193d50" stroke="#efb482"/><circle r="3.6" fill="#ffc484"/></g>
+</defs>
+<g mask="url(#gridMask)"><path fill="url(#bluegrid)" d="M0 0H480V316H0Z"/>
+<g stroke="#63c8bb" stroke-width="1.55" stroke-linejoin="round"><path d="M-8 173l123-70 78 45m-146-48 45 26m82 34-93 53 81 46 62-35M135 41l69 39v45m129-38 62-36 91 52M355 141l115-66m-107 103 63 36-118 67-51-29m192 46-88-50M169 255l-96 55"/><path d="M360 109l56 32 86-49M89 196l66 38m209-35 33 19" stroke-opacity=".55"/></g>
+<use href="#lamp" x="115" y="103"/><use href="#lamp" x="135" y="41"/><use href="#lamp" x="162" y="259"/><use href="#lamp" x="308" y="281"/><use href="#lamp" x="416" y="141"/><use href="#junction" x="395" y="51"/><use href="#junction" x="81" y="213"/><use href="#junction" x="426" y="214"/>
+</g>
+<g transform="translate(261,155)">
+<path d="M-113 61 0-3 113 61 0 125Z" fill="#0c2638" stroke="#58b8b3" stroke-dasharray="4 4" opacity=".66"/>
+<use href="#plate" y="43"/>
+<use href="#plate" y="5"/>
+<g stroke="#aff4da" stroke-width="1.35" stroke-linejoin="round">
+<path d="M-101-35 0 22 101-35v14L0 36-101-21Z" fill="#236376"/>
+<path d="M-101-35 0 22V36l-101-57Z" fill="#308f90"/>
+<path d="M-101-35 0-92 101-35 0 22Z" fill="url(#face)"/>
+<path d="M-88-35 0-85 88-35 0 15Z" stroke-opacity=".68"/>
+<path d="M0-70 59-36 0-2-59-36Z" fill="#144456"/>
+<path d="M-39-36 0-58 39-36 0-13Z" stroke="#6ed2c0"/>
+<path d="M-21-36 0-48 21-36 0-24Z" fill="#ffbf7e" stroke="#ffdb9f"/>
+</g>
+<path d="M-101-34V46M101-34V46M0 32V105M0-89v-32" stroke="#93e1d4" stroke-dasharray="3 5" opacity=".84"/>
+<circle r="3" cy="-121" fill="#96e3ce"/>
+</g></svg><div class="brand">AI WORKER OPERATIONS PLATFORM</div><h1><span>AWOP</span>API設計書</h1><div class="rev">第2リリース  /  詳細設計  03</div></div><div class="lead">WebとLocal RunnerがControl Planeに何を要求し、受け取った結果からどう判断するかを示します。操作IDごとにメソッド、パス、要求と応答を調べられます。</div><div class="note">付録はProtocol c0fc610e8a のOpenAPIに基づきます。第2リリースの操作条件と照合版の通信項目は区別しています。サーバーの稼働状況は対象外です。</div><div class="nav"><div class="ribbon">目次<span>項目を選ぶと該当ページへ移動します</span></div><a class="toc" href="#p2"><b>01</b><span>Protocolと認証の境界</span><small>通信契約と各処理の責務</small><em>2</em></a><a class="toc" href="#p3"><b>02</b><span>依頼・承認・受領</span><small>呼び出し条件と操作の結果</small><em>3</em></a><a class="toc" href="#p5"><b>03</b><span>Runnerの接続と実行指示</span><small>接続状態と指示の受け渡し</small><em>5</em></a><a class="toc" href="#p6"><b>04</b><span>エラーと再送の判断</span><small>重複と結果不明の扱い</small><em>6</em></a><a class="toc" href="#p7"><b>05</b><span>機能別の入出力</span><small>14分野の入力・結果・分岐</small><em>7</em></a><a class="toc" href="#p22"><b>06</b><span>付録B　操作別API一覧</span><small>Protocolで定義した97操作</small><em>22</em></a></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>01  /  57</b></footer></section>
+<section tabindex="-1" id="p2" class="system" data-part="3-1" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>Protocolと認証の境界</h2><div class="prose"><p>Protocolは、Web、Control Plane、Local Runnerが参照する通信契約です。各アプリケーションはOpenAPIとJSON Schemaで入出力を検査します。稼働中の通信はControl Planeが受け付けます。</p>
+<figure data-key="0" style="--diagram:233px"><svg aria-label="Protocolの参照と実行時の通信" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 276" role="img" aria-labelledby="fig-api-boundaries-title" aria-describedby="fig-api-boundaries-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-api-boundaries-title">Protocolの参照と実行時の通信</title>
+  <desc id="fig-api-boundaries-desc">3つのアプリケーションは共通のProtocolを参照します。実行中はWebとRunnerがそれぞれの認証方法でControl Planeと通信します。</desc>
+  <defs>
+    <marker id="fig-api-boundaries-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
+    </marker>
+  </defs>
+  <rect width="780" height="276" fill="#f7faf9"></rect>
+  <rect x="18" y="14" width="744" height="52" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="390" y="47" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Protocol    /    共通定義・ブラウザ用API・Runner用API</text>
+  <path d="M118 66 v46" stroke="#699a92" fill="none" stroke-dasharray="3 4" stroke-width="2"></path>
+  <path d="M390 66 v46" stroke="#699a92" fill="none" stroke-dasharray="3 4" stroke-width="2"></path>
+  <path d="M662 66 v46" stroke="#699a92" fill="none" stroke-dasharray="3 4" stroke-width="2"></path>
+  <text x="248" y="96" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">定義を参照</text>
+  <text x="526" y="96" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">定義を参照</text>
+  <rect x="18" y="112" width="200" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="118" y="144" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Web</text>
+  <text x="118" y="167" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">ブラウザの操作</text>
+  <rect x="286" y="112" width="208" height="74" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="390" y="144" fill="#ffffff" font-size="19" font-weight="700" text-anchor="middle">Control Plane</text>
+  <text x="390" y="167" fill="#c7f3e8" font-size="15" font-weight="550" text-anchor="middle">認可・状態の確定</text>
+  <rect x="562" y="112" width="200" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="662" y="144" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Local Runner</text>
+  <text x="662" y="167" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">端末での実行</text>
+  <path d="M218 149 H284" fill="none" stroke="#204a60" stroke-width="2.4" marker-start="url(#fig-api-boundaries-next)" marker-end="url(#fig-api-boundaries-next)"></path>
+  <path d="M494 149 H560" fill="none" stroke="#204a60" stroke-width="2.4" marker-start="url(#fig-api-boundaries-next)" marker-end="url(#fig-api-boundaries-next)"></path>
+  <rect x="18" y="209" width="359" height="50" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="197.5" y="240" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">ブラウザ    /    セッションCookie</text>
+  <rect x="403" y="209" width="359" height="50" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="582.5" y="240" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">登録後    /    Runner専用の認証情報</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="Protocolと認証の境界の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 24%;">入口</th>
+<th scope="col" style="width: 36%;">本人の確認</th>
+<th scope="col" style="width: 40%;">操作の確認</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="入口">ブラウザ</td>
+<td data-label="本人の確認">セッションCookieで利用者を特定</td>
+<td data-label="操作の確認">更新時は操作ごとのOriginとCSRFの条件を検査。所属、役割、対象を照合</td>
+</tr>
+<tr>
+<td data-label="入口">Runnerの登録</td>
+<td data-label="本人の確認">本人がWebで発行した一度限りのコードを使用</td>
+<td data-label="操作の確認">有効期限は10分。登録先のサーバーと本人の対応を確認</td>
+</tr>
+<tr>
+<td data-label="入口">登録後のRunner</td>
+<td data-label="本人の確認">Runner専用の認証情報を使用</td>
+<td data-label="操作の確認">現在のセッション、復元世代、対象のプロジェクトと実行権限を確認</td>
+</tr>
+</tbody></table></div>
+<h3>照合した版</h3>
+<p>ブラウザ用とRunner用のAPIは個別に版を管理します。今回照合した awop-protocol の版は <code>c0fc610e8a</code> です。ブラウザ用67操作とRunner用31操作のうち、登録コードの発行が両方に載るため、付録は重複を除く97操作です。</p>
+<div class="ref"><b>参照</b><a href="#p22">操作別API一覧</a> / Protocolの責務 / ADR 0008のバージョン管理方針 / 要件02 認証と権限 / AC-36</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>02  /  57</b></footer></section>
+<section tabindex="-1" id="p3" class="system" data-part="3-2" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>依頼と承認の操作</h2><div class="prose"><p>表のパスは <code>/api/projects/{projectId}/</code> からの相対表記です。URLに含めるプロジェクトと各IDの対応をサーバーで照合し、依頼者だけが見られる会話を他の参加者に返しません。</p>
+<div class="scrolltable" role="region" aria-label="依頼と承認の操作の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 42%;">メソッドとパス</th>
+<th scope="col" style="width: 39%;">成功時に画面が使う情報</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">依頼を作成</td>
+<td data-label="メソッドとパス">POST <code>requests</code></td>
+<td data-label="成功時に画面が使う情報">201。依頼ID、依頼者、現在の版と状態</td>
+</tr>
+<tr>
+<td data-label="操作">会話を表示・送信</td>
+<td data-label="メソッドとパス">GET / POST <code>requests/{requestId}/conversation</code></td>
+<td data-label="成功時に画面が使う情報">取得は200。送信は200または201。最新の会話を表示</td>
+</tr>
+<tr>
+<td data-label="操作">契約を承認</td>
+<td data-label="メソッドとパス">POST <code>requests/{requestId}/approval</code></td>
+<td data-label="成功時に画面が使う情報">200。更新後の依頼と承認記録</td>
+</tr>
+<tr>
+<td data-label="操作">計画を確認</td>
+<td data-label="メソッドとパス">GET <code>requests/{requestId}/plan</code></td>
+<td data-label="成功時に画面が使う情報">200。計画と、確認操作を許可するかを表す <code>canReviewPlan</code></td>
+</tr>
+<tr>
+<td data-label="操作">判断を返す</td>
+<td data-label="メソッドとパス">POST <code>human-gates/{humanGateId}</code></td>
+<td data-label="成功時に画面が使う情報">200。対象の判断待ちの記録と処理結果</td>
+</tr>
+<tr>
+<td data-label="操作">コメントを追加</td>
+<td data-label="メソッドとパス">POST <code>tasks/{taskId}/comments</code></td>
+<td data-label="成功時に画面が使う情報">201。保存したコメントを表示。承認や修正の指示は専用の操作で行う</td>
+</tr>
+<tr>
+<td data-label="操作">統合を確認</td>
+<td data-label="メソッドとパス">GET / POST <code>tasks/{taskId}/integration-confirmation</code></td>
+<td data-label="成功時に画面が使う情報">200。確認対象の取得と、確認の確定を分ける</td>
+</tr>
+</tbody></table></div>
+<h3>表示した版を承認する</h3>
+<p><code>approveProjectRequestContract</code> には、依頼の <code>expectedVersion</code> と承認する <code>contractVersionId</code> を送ります。Origin、CSRF用Cookieと <code>X-CSRF-Token</code> が必要です。<code>Idempotency-Key</code> はこの操作では任意です。409のときは内容を取り直し、変更後の版を本人が確認します。</p>
+<div class="ref"><b>参照</b>要件09 内部APIの要件 / 画面 p.3 / AC-01 / AC-22</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>03  /  57</b></footer></section>
+<section tabindex="-1" id="p4" class="system" data-part="3-3" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>担当変更と受領</h2><div class="prose"><p><code>/api/projects/{projectId}/tasks/{taskId}/assignment</code> に対するGETで現在の割当を読み、POSTで変更を求めます。管理者による担当指定だけで、別の人のRunnerを起動することはできません。</p>
+<h3>契約にある入力と応答</h3>
+<div class="scrolltable" role="region" aria-label="担当変更と受領の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 26%;">項目</th>
+<th scope="col" style="width: 32%;">形式</th>
+<th scope="col" style="width: 42%;">読み方</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="項目"><code>expectedVersion</code></td>
+<td data-label="形式">整数（0〜9,007,199,254,740,991）</td>
+<td data-label="読み方">画面で確認した割当の版。古くなったら再取得</td>
+</tr>
+<tr>
+<td data-label="項目"><code>assigneeUserId</code></td>
+<td data-label="形式">半角英数字、ハイフン、下線の1〜512文字、または null</td>
+<td data-label="読み方">担当者のID。解除の指定は null</td>
+</tr>
+<tr>
+<td data-label="項目"><code>canReceiveSelf</code> と <code>disabledReason</code></td>
+<td data-label="形式">可否と制限理由</td>
+<td data-label="読み方">本人が引き受けられるかを表示。実行時にも再判定</td>
+</tr>
+<tr>
+<td data-label="項目"><code>assignee</code> と <code>receipt</code></td>
+<td data-label="形式">各々が null を許容</td>
+<td data-label="読み方">担当者の指定と実行の受領は別々に確認。受領結果の状態と実行IDを照合</td>
+</tr>
+</tbody></table></div>
+<p>版7で担当を指定する例は <code>{"expectedVersion":7,"assigneeUserId":"user-A"}</code> です。200の <code>TaskAssignmentView</code> で受領結果が <code>ACCEPTED</code> なら新規受領、<code>DUPLICATE</code> なら確定済みの実行です。</p>
+<p>受領を拒否した409の <code>TASK_ASSIGNMENT_RECEIPT_REJECTED</code> では、理由や再試行できる時刻があれば表示し、最新状態を取り直します。担当者だけを先に変更済みとして表示しません。</p>
+<h3>複数台から選ぶ要件</h3>
+<p>第2リリースでは利用可能なRunnerが複数あれば本人が選びます。照合版の <code>TaskAssignmentChange</code> が許可する入力は表の先頭2項目だけです。選択したRunnerをどう送るかはこの定義からは決まらず、<code>runnerId</code> を追加して送ると契約外です。</p>
+<div class="ref"><b>参照</b>受領処理と通信の契約 / <a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>04  /  57</b></footer></section>
+<section tabindex="-1" id="p5" class="system" data-part="3-4" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>Runnerの接続と実行指示</h2><div class="prose"><p>表は <code>/api/runner/v1/</code> 配下のPOSTです。本人のLocal Runnerがチケットを受領する操作と、受領済みの実行に対する指示の取得は別の操作です。</p>
+<div class="scrolltable" role="region" aria-label="Runnerの接続と実行指示の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 26%;">パス</th>
+<th scope="col" style="width: 34%;">送る内容・目的</th>
+<th scope="col" style="width: 40%;">成功時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="パス"><code>pairing-codes</code></td>
+<td data-label="送る内容・目的">Webから本人用の登録コードを要求</td>
+<td data-label="成功時の扱い">201。登録にだけ使用。パスの接頭辞だけで認証方式を決めない</td>
+</tr>
+<tr>
+<td data-label="パス"><code>session/connect</code></td>
+<td data-label="送る内容・目的">接続先、Runner、セッション、復元世代、対応するスキーマの版</td>
+<td data-label="成功時の扱い">200。選択された <code>schemaVersion</code> と接続情報を照合</td>
+</tr>
+<tr>
+<td data-label="パス"><code>tasks/read</code></td>
+<td data-label="送る内容・目的">本人とRunnerの対応、操作、プロジェクト、接続情報</td>
+<td data-label="成功時の扱い">200。照会結果を表示。照会だけでは受領しない</td>
+</tr>
+<tr>
+<td data-label="パス"><code>tasks/claim</code></td>
+<td data-label="送る内容・目的">受領または再開の要求。対象チケットと本人の権限を照合</td>
+<td data-label="成功時の扱い">200。応答の種類を確認。HTTPの成功だけで開始扱いにしない</td>
+</tr>
+<tr>
+<td data-label="パス"><code>commands/claim</code></td>
+<td data-label="送る内容・目的">版、Runner、セッション、復元世代を指定して指示を取得</td>
+<td data-label="成功時の扱い">200。EMPTYは指示なし、PAUSEDは停止中、CLAIMEDは指示を取得</td>
+</tr>
+<tr>
+<td data-label="パス"><code>tasks/lease-check</code></td>
+<td data-label="送る内容・目的">実行、指示、操作、内容の照合値を指定して使用権を確認</td>
+<td data-label="成功時の扱い">200。要求IDと有効な残り時間を返す。使用権の更新や指示の消費は行わない</td>
+</tr>
+<tr>
+<td data-label="パス"><code>messages</code></td>
+<td data-label="送る内容・目的">指示に対応する実行メッセージを送信</td>
+<td data-label="成功時の扱い">204。応答本文なし。受信の成功だけでチケットは完了しない</td>
+</tr>
+</tbody></table></div>
+<h3>実行の境界</h3>
+<p>Local Runnerが本人の指示と作業環境を確認し、実行します。非公開リポジトリのソースコードとGit認証情報は端末で管理し、差分全体や実行ログの原文は自動送信しません。</p>
+<div class="ref"><b>参照</b>要件05 Runnerの認証とメッセージの認可 / 要件09 送信フロー / AC-08 / AC-10 / AC-27</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  57</b></footer></section>
+<section tabindex="-1" id="p6" class="system" data-part="3-5" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>エラーと再送の判断</h2><div class="prose"><p>応答が届かなくても操作が終わっている場合があります。送信した操作の識別子、対象、内容の照合値と、Control Planeが保存した結果を突き合わせてから再実行の可否を決めます。</p>
+<div class="scrolltable" role="region" aria-label="エラーと再送の判断の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 24%;">観測した結果</th>
+<th scope="col" style="width: 36%;">確認すること</th>
+<th scope="col" style="width: 40%;">呼び出し側の動作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="観測した結果">400・422</td>
+<td data-label="確認すること">形式や操作ごとの入力条件</td>
+<td data-label="呼び出し側の動作">対象の項目を示す。入力を直して再確認</td>
+</tr>
+<tr>
+<td data-label="観測した結果">401・403</td>
+<td data-label="確認すること">認証情報の有効性、操作権限、CSRFの条件</td>
+<td data-label="呼び出し側の動作">必要に応じて再認証。権限を取り直すまで更新しない</td>
+</tr>
+<tr>
+<td data-label="観測した結果">404</td>
+<td data-label="確認すること">存在しない、または閲覧できない</td>
+<td data-label="呼び出し側の動作">利用できない旨を表示し、他プロジェクトの存在を明かさない</td>
+</tr>
+<tr>
+<td data-label="観測した結果">409</td>
+<td data-label="確認すること">版の不一致、受領競合、失効した実行など</td>
+<td data-label="呼び出し側の動作">最新版と自分の操作結果を照合。古い版で再送しない</td>
+</tr>
+<tr>
+<td data-label="観測した結果">503・応答なし</td>
+<td data-label="確認すること">保存済みの結果と外部操作の成否</td>
+<td data-label="呼び出し側の動作">成功か失敗かを決めつけず、状態を再取得。結果不明のGit操作は止める</td>
+</tr>
+</tbody></table></div>
+<p>各操作が返すステータスは付録に示します。同じ操作IDでも内容が異なる場合や、既に失効したセッションや復元世代から届いた結果は、現在の結果として取り込みません。</p>
+<h3>外部への書き込み</h3>
+<p>PushやPR作成の成否は、対象のブランチ、コミット、PRを照会して確認します。Git操作の成功後に監査記録だけが失敗した場合、実際の結果を保存し、監査の未記録を明示します。新たなPushで監査をやり直すことはありません。</p>
+<p>照合版の <code>operateProjectTaskFinalizer</code> でWebが送るのは <code>operation</code> と <code>expectedVersion</code> です。第2リリースでの進捗表示や移行方法は、この入力定義だけでは決まりません。</p>
+<div class="ref"><b>参照</b>再送とエラー / 要件09 監査対象 / 要件09 外部向けAPI / 要件09 GitHub連携 / AC-37 / 目次</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  57</b></footer></section>
+<section tabindex="-1" id="p7" class="system" data-part="3-6" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>機能別の入出力</h2><div class="prose"><p>操作の目的から、誰が何を指定し、結果をどう判断するかを引けます。パスやパラメーター名を調べる場合は、Protocolの照合版から整理した付録Bを参照してください。</p>
+<div class="scrolltable" role="region" aria-label="機能別の入出力の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 53%;">対象</th>
+<th scope="col" style="width: 47%;">主な画面</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="対象"><a href="#p8">ログインと参加</a></td>
+<td data-label="主な画面">UI-01 p.11・UI-02 p.12・UI-17 p.27</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p9">参加者とリポジトリの管理</a></td>
+<td data-label="主な画面">UI-17 p.27・UI-18 p.28</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p10">Runnerの登録と入れ替え</a></td>
+<td data-label="主な画面">UI-15 p.25・UI-16 p.26</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p11">依頼候補の保存と承認</a></td>
+<td data-label="主な画面">UI-03 p.13・UI-04 p.14・UI-05 p.15</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p12">調査と実装の依存関係</a></td>
+<td data-label="主な画面">UI-06 p.16・UI-09 p.19</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p13">受領候補と実行先</a></td>
+<td data-label="主な画面">UI-07 p.17・UI-08 p.18</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p14">競合と待機の解除</a></td>
+<td data-label="主な画面">UI-07 p.17・UI-09 p.19・UI-11 p.21</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p15">修正の履歴と再指示</a></td>
+<td data-label="主な画面">UI-10 p.20・UI-11 p.21・UI-12 p.22・UI-26 p.36</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p16">通知の既読と再承認</a></td>
+<td data-label="主な画面">UI-26 p.36・UI-27 p.37</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p17">検証、統合と中止の確定</a></td>
+<td data-label="主な画面">UI-13 p.23・UI-14 p.24</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p18">構成マップの解析と更新</a></td>
+<td data-label="主な画面">UI-19 p.29・UI-20 p.30</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p19">手戻りの解析と改善提案</a></td>
+<td data-label="主な画面">UI-21 p.31・UI-22 p.32</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p20">報告の確定とお問い合わせ</a></td>
+<td data-label="主な画面">UI-23 p.33・UI-24 p.34</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p21">削除保留と復元対象</a></td>
+<td data-label="主な画面">UI-25 p.35</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="#p22">付録B 操作別API一覧</a> / <a href="#p2">Protocolと認証の境界</a></div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>07  /  57</b></footer></section>
+<section tabindex="-1" id="p8" class="system" data-part="3-7" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 ログインと参加</h2><div class="prose"><p>ブラウザでのログインと既存プロジェクトへの参加は別の操作です。招待に応じるときはログイン後にメールの所有を確認します。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 ログインと参加の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">ログイン</td>
+<td data-label="入力と前提条件">GitHubで本人を確認。認証開始時の情報と戻りを照合する。</td>
+<td data-label="応答と失敗時の扱い">本人のセッションを確立。戻りを確認できないときは参加操作を進めない。</td>
+</tr>
+<tr>
+<td data-label="操作">招待の確認</td>
+<td data-label="入力と前提条件">招待先へ送ったコードと対象の招待を照合。</td>
+<td data-label="応答と失敗時の扱い">現在の発行者権限、未処理、期限、コードを再確認。成立後に参加先を返す。</td>
+</tr>
+<tr>
+<td data-label="操作">参加先の切替</td>
+<td data-label="入力と前提条件">本人が選んだプロジェクトについて、現在の所属を確認。</td>
+<td data-label="応答と失敗時の扱い">本人の情報を再取得。別のプロジェクトの古い応答を適用しない。</td>
+</tr>
+<tr>
+<td data-label="操作">連携の再認可</td>
+<td data-label="入力と前提条件">GitHub側の期限切れでは更新を試す。失敗時は本人の再認可を案内。</td>
+<td data-label="応答と失敗時の扱い">AWOPへのログインは維持。別の数値IDによる連携や失効後の更新を拒否する。</td>
+</tr>
+</tbody></table></div>
+<p>GitHub側の再認可が必要でも、既存の構成マップからファイルを開く操作にこの認証情報を付けません。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p23">startGithubAuth</a>、<a href="#p26">acceptInvite</a>、<a href="#p23">logout</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-01 p.11・UI-02 p.12・UI-17 p.27 / <a href="../database/awop-database-design-release-2.html#p14" title="データベース設計書 14ページ">DB p.14</a> / シーケンス p.10 / 要件02 認証と参加 / AC-20 / AC-31 / AC-36</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>08  /  57</b></footer></section>
+<section tabindex="-1" id="p9" class="system" data-part="3-8" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 参加者とリポジトリの管理</h2><div class="prose"><p>新規作成時と既存プロジェクトへの追加時の両方で、リポジトリと基準ブランチを確定する前に必要な権限を調べます。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 参加者とリポジトリの管理の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">招待と役割</td>
+<td data-label="入力と前提条件">現管理者が宛先と役割を指定、または参加者を選んで役割を変更。</td>
+<td data-label="応答と失敗時の扱い">作成者の降格は拒否。参加者を削除した場合は以後のWeb・Runner操作を再判定。</td>
+</tr>
+<tr>
+<td data-label="操作">初回連携</td>
+<td data-label="入力と前提条件">対象URL、基準ブランチ、本人、GitHub Appの対象範囲を照合。</td>
+<td data-label="応答と失敗時の扱い">組織の非公開対象は本人に当該リポジトリの管理権限が必要。組織全体の管理権限は不要。</td>
+</tr>
+<tr>
+<td data-label="操作">権限不足</td>
+<td data-label="入力と前提条件">Appの設定、対象への許可、本人の再認可のうち必要な対処を返す。</td>
+<td data-label="応答と失敗時の扱い">未登録のままにし、再操作時に再照合。既存のRunner作業はAppの権限喪失だけでは止めない。</td>
+</tr>
+<tr>
+<td data-label="操作">設定の更新</td>
+<td data-label="入力と前提条件">管理者が操作ごとの自動実行の有無を指定する。</td>
+<td data-label="応答と失敗時の扱い">現在値を返す。無効でも担当者の手動操作は既存の実行条件で判定する。</td>
+</tr>
+</tbody></table></div>
+<p>連携後の通常の受領にGitHubのリポジトリ管理権限や、管理者による再承認を要求しません。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p27">issueProjectInvite</a>、<a href="#p30">registerProjectRepository</a>、<a href="#p31">changeProjectAutomationSetting</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-17 p.27・UI-18 p.28 / <a href="../database/awop-database-design-release-2.html#p3" title="データベース設計書 3ページ">DB p.3</a> / シーケンス p.11 / 要件17 GitHub認証と非公開リポジトリの連携 / AC-20 / AC-23 / AC-31 / AC-10</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>09  /  57</b></footer></section>
+<section tabindex="-1" id="p10" class="system" data-part="3-9" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 Runnerの登録と入れ替え</h2><div class="prose"><p>登録・再接続・更新・置き換えを区別します。利用者が指定していない別の端末は変更しません。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 Runnerの登録と入れ替えの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">ペアリング</td>
+<td data-label="入力と前提条件">Webで発行した本人のコードを操作中の端末から照合。</td>
+<td data-label="応答と失敗時の扱い">本人の登録を返す。対象を許可して保存し、接続と準備が整うまで受領を止める。</td>
+</tr>
+<tr>
+<td data-label="操作">再接続</td>
+<td data-label="入力と前提条件">登録済みの本人のRunnerが接続。中断した作業があれば根拠を照合。</td>
+<td data-label="応答と失敗時の扱い">同じIDで再接続。一時停止を維持して、実行中の作業の成否を先に確認。</td>
+</tr>
+<tr>
+<td data-label="操作">置き換え</td>
+<td data-label="入力と前提条件">新規登録時に本人が選んだ旧Runnerを指定。所有を再確認。</td>
+<td data-label="応答と失敗時の扱い">新登録と指定した旧登録の削除を同時に確定。新IDで改めて実行許可を求める。</td>
+</tr>
+<tr>
+<td data-label="操作">更新・削除</td>
+<td data-label="入力と前提条件">Macは実行中の更新を予約しない。コンテナはその端末だけを更新・削除する。</td>
+<td data-label="応答と失敗時の扱い">登録解除に成功したと確認できてから専用の設定と本体を削除。未確認なら停止を維持。</td>
+</tr>
+</tbody></table></div>
+<p>置き換えは、一方だけが確定してはならない操作です。利用者が旧登録を別途削除する手順を前提にしません。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p48">registerRunner</a>、<a href="#p49">connectRunnerSession</a>、<a href="#p49">unregisterRunner</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-15 p.25・UI-16 p.26 / <a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / シーケンス p.12・シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>10  /  57</b></footer></section>
+<section tabindex="-1" id="p11" class="system" data-part="3-10" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 依頼候補の保存と承認</h2><div class="prose"><p>Webはファイルを受け取り、本人のLocal Runnerでは手元のパスを指定します。どちらの入口でも候補を確認してから依頼を進めます。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 依頼候補の保存と承認の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">取り込み</td>
+<td data-label="入力と前提条件">標準テンプレートまたは自由書式を読み、独立した要望を抽出。</td>
+<td data-label="応答と失敗時の扱い">候補別のプレビューを返す。本人が訂正するまで読み取り結果を承認済みにしない。</td>
+</tr>
+<tr>
+<td data-label="操作">選択・再開</td>
+<td data-label="入力と前提条件">本人が選んだ候補を指定。未選択分は個別に保存。</td>
+<td data-label="応答と失敗時の扱い">選択分を相談へ渡し、保存済みなら内容確認から再開。他人の下書きは返さない。</td>
+</tr>
+<tr>
+<td data-label="操作">内容確認</td>
+<td data-label="入力と前提条件">Supervisorが矛盾や不足を本人に確認し、契約案を提示。</td>
+<td data-label="応答と失敗時の扱い">本人にだけ質問と回答を返す。別の入口から無断で承認しない。</td>
+</tr>
+<tr>
+<td data-label="操作">承認</td>
+<td data-label="入力と前提条件">本人、元の入口、現在の依頼の版、対象契約版を照合する。</td>
+<td data-label="応答と失敗時の扱い">一致時だけ計画へ。版の競合は最新内容を確認し直す。別候補の公開や承認を伴わない。</td>
+</tr>
+</tbody></table></div>
+<p>既存のRequestCreatePayloadにファイル項目はありません。取り込みや候補再開は業務上必要な操作として区別します。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p40">createProjectRequest</a>、<a href="#p42">writeRequestConversationMessage</a>、<a href="#p41">approveProjectRequestContract</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-03 p.13・UI-04 p.14・UI-05 p.15 / <a href="../database/awop-database-design-release-2.html#p50" title="データベース設計書 50ページ">DB p.50</a> / シーケンス p.14 / 要件17 Markdownからの依頼作成 / AC-01 / AC-24</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>11  /  57</b></footer></section>
+<section tabindex="-1" id="p12" class="system" data-part="3-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 調査と実装の依存関係</h2><div class="prose"><p>承認された仕様を依頼者のRunnerで計画にします。調査後の更新案は、その調査を実施したRunnerのSupervisorが作成します。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 調査と実装の依存関係の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">計画を提出</td>
+<td data-label="入力と前提条件">契約版、影響の根拠、参照可能なマップ、依存と未確認事項を示す。</td>
+<td data-label="応答と失敗時の扱い">Control Planeが権限と対応を照合。必要な場合にだけ調査と実装を同時に作る。</td>
+</tr>
+<tr>
+<td data-label="操作">調査を受領</td>
+<td data-label="入力と前提条件">本人と実行先を照合し、選んだ端末から調査先を読み取れるか確認。</td>
+<td data-label="応答と失敗時の扱い">読み取れなければ受領を拒否。実装の書き込み権限は与えない。</td>
+</tr>
+<tr>
+<td data-label="操作">結果を反映</td>
+<td data-label="入力と前提条件">実装担当の有無を問わず、対象の実装と根拠を含む更新案を送る。</td>
+<td data-label="応答と失敗時の扱い">変更が必要なら範囲を再照合。追加調査や人の判断待ちなら受領を止めたままにする。</td>
+</tr>
+<tr>
+<td data-label="操作">反映後</td>
+<td data-label="入力と前提条件">依存、判定に使った版、競合と予約を受領時に再確認。</td>
+<td data-label="応答と失敗時の扱い">実装を自動で開始しない。本人が受領するまで待つ。</td>
+</tr>
+</tbody></table></div>
+<p>再提出した結果を別の実装や新しい契約版へ流用しません。調査を中止した場合は、新しい調査先と元の実装を一緒に示します。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p43">readRequestTaskPlan</a>、<a href="#p43">requestTaskPlanRevision</a>、<a href="#p44">getProjectTask</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-06 p.16・UI-09 p.19 / <a href="../database/awop-database-design-release-2.html#p45" title="データベース設計書 45ページ">DB p.45</a> / シーケンス p.15 / 要件17 承認後の初期計画 / AC-07 / AC-16 / AC-19</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>12  /  57</b></footer></section>
+<section tabindex="-1" id="p13" class="system" data-part="3-12" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 受領候補と実行先</h2><div class="prose"><p>候補を見る操作、本人が受領する操作、Runnerが確定済みの指示を取得する操作を分けます。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 受領候補と実行先の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">次の候補</td>
+<td data-label="入力と前提条件">対象プロジェクトと利用者を照合。対話では操作中のRunnerに絞る。</td>
+<td data-label="応答と失敗時の扱い">着手可能な候補を順に返す。照会だけで割当や実行を始めない。</td>
+</tr>
+<tr>
+<td data-label="操作">優先度の保存</td>
+<td data-label="入力と前提条件">チケットと現在の選択値。管理者は全件、Memberは本人の担当だけ。</td>
+<td data-label="応答と失敗時の扱い">保存時点で担当を外れた場合やViewerの操作は拒否。既存の待ち順を維持する。</td>
+</tr>
+<tr>
+<td data-label="操作">Webで受領</td>
+<td data-label="入力と前提条件">対象、本人の受領意思、対象の版、端末を照合。複数なら選択した1台、1台ならその端末。</td>
+<td data-label="応答と失敗時の扱い">切断や先取りなら本人に理由と最新の状態を返す。自動で別の端末へ振り替えない。</td>
+</tr>
+<tr>
+<td data-label="操作">対話から受領</td>
+<td data-label="入力と前提条件">Local Runnerが本人と対象を明確にした指示を取り次ぐ。</td>
+<td data-label="応答と失敗時の扱い">同じチケットのWeb操作と重複しても実行は1件。端末認証だけで受領を認めない。</td>
+</tr>
+</tbody></table></div>
+<p>照合版のTaskAssignmentChangeの入力はexpectedVersionとassigneeUserIdです。選択した端末の伝達は第2リリースで必要な情報として区別します。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p44">changeTaskAssignment</a>、<a href="#p50">claimRunnerCliTask</a>、<a href="#p50">claimRunnerTaskCommand</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-07 p.17・UI-08 p.18 / <a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / シーケンス p.16 / 要件17 次に着手するチケットの提案 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>13  /  57</b></footer></section>
+<section tabindex="-1" id="p14" class="system" data-part="3-13" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 競合と待機の解除</h2><div class="prose"><p>Control Planeは計画の根拠で判断できるものを先に処理します。判断に必要な情報の種類によって、相手と次の操作が変わります。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 競合と待機の解除の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">仕様を確認</td>
+<td data-label="入力と前提条件">目的、変更後の状態や既存の仕様を置き換える意図を依頼者へ質問。</td>
+<td data-label="応答と失敗時の扱い">技術調査だけで仕様の採否を決めない。技術範囲の不足は読み取り専用の調査へ。</td>
+</tr>
+<tr>
+<td data-label="操作">意味上の確認</td>
+<td data-label="入力と前提条件">質問と調査の後に残る関係だけを担当のSupervisorに渡す。</td>
+<td data-label="応答と失敗時の扱い">登録前は作成元、実行後は担当者のRunnerで判定。判断が必要な仕様は人に戻す。</td>
+</tr>
+<tr>
+<td data-label="操作">人の判断</td>
+<td data-label="入力と前提条件">最初の判断者は元の依頼者。提案採用、別方針の指定、追加調査を区別。</td>
+<td data-label="応答と失敗時の扱い">他者の作業に影響する場合などは管理者へ。方針だけで未承認の範囲を書き換えない。</td>
+</tr>
+<tr>
+<td data-label="操作">再判定</td>
+<td data-label="入力と前提条件">受領、範囲追加、関係を変えるマップ更新、待機後の再開で最新の状態を照合。</td>
+<td data-label="応答と失敗時の扱い">版が変わったら再計算。まだ競合する場合は相手と理由、解除条件を返す。</td>
+</tr>
+</tbody></table></div>
+<p>解消後も現在の権限、実行先、使用権と変更範囲を確保できることを別に確認します。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p43">readRequestTaskPlan</a>、<a href="#p44">getProjectTask</a>、<a href="#p39">decideHumanGate</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-07 p.17・UI-09 p.19・UI-11 p.21 / <a href="../database/awop-database-design-release-2.html#p26" title="データベース設計書 26ページ">DB p.26</a> / シーケンス p.17・シーケンス p.18 / 要件07 判定までの流れ / AC-04 / AC-05 / AC-15 / AC-23 / AC-11 / AC-22</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>14  /  57</b></footer></section>
+<section tabindex="-1" id="p15" class="system" data-part="3-14" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 修正の履歴と再指示</h2><div class="prose"><p>検証や評価で差し戻された作業を同じチケットで継続します。自動修正の上限に達した後は、本人からの質問と実行指示を別々に受け付けます。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 修正の履歴と再指示の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">結果の引き継ぎ</td>
+<td data-label="入力と前提条件">対象の実行と工程、前回の検証結果、未達項目と理由を渡す。</td>
+<td data-label="応答と失敗時の扱い">初回を含む最大4回の検証で上限に達し、不合格なら本人の判断待ちにする。</td>
+</tr>
+<tr>
+<td data-label="操作">質問・訂正</td>
+<td data-label="入力と前提条件">担当者本人がWebから原因の見立てを確認する。</td>
+<td data-label="応答と失敗時の扱い">前回との差、次の変更案、検証方法を返す。質問・訂正では実行を再開しない。</td>
+</tr>
+<tr>
+<td data-label="操作">修正の実行</td>
+<td data-label="入力と前提条件">同じチケットに対する本人の新しい指示か再送かを照合。</td>
+<td data-label="応答と失敗時の扱い">必要な承認と再開条件がそろったら修正。再送時には既存の処理と結果を使う。</td>
+</tr>
+<tr>
+<td data-label="操作">追加の対象</td>
+<td data-label="入力と前提条件">契約内ならコメントと結んだ承認依頼を担当者に提示。契約外なら依頼者へ。</td>
+<td data-label="応答と失敗時の扱い">独立した作業だけ続行可能。契約変更時はチケット全体を安全に停止する。</td>
+</tr>
+</tbody></table></div>
+<p>実行結果を返す操作と、担当者の再指示を受け付ける操作を取り違えないようにします。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p39">decideHumanGate</a>、<a href="#p45">getTaskComments</a>、<a href="#p50">receiveRunnerTaskMessage</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-10 p.20・UI-11 p.21・UI-12 p.22・UI-26 p.36 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / シーケンス p.19・シーケンス p.20・シーケンス p.21 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>15  /  57</b></footer></section>
+<section tabindex="-1" id="p16" class="system" data-part="3-15" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 通知の既読と再承認</h2><div class="prose"><p>Webで担当者が開いた時点と、依頼者が契約を承認した時点を区別します。配信、未読表示、既読記録のそれぞれで参加と担当を照合します。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 通知の既読と再承認の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">表示・既読</td>
+<td data-label="入力と前提条件">対象チケットと、本人が開いたときまでの通知を特定する。</td>
+<td data-label="応答と失敗時の扱い">本人の全端末に反映。閉じていた端末には未読の印だけを返し、過去のトーストを再現しない。</td>
+</tr>
+<tr>
+<td data-label="操作">契約変更</td>
+<td data-label="入力と前提条件">依頼者が相談を開始した入口から新しい版を承認する。</td>
+<td data-label="応答と失敗時の扱い">担当者に計画を見直せることを通知。依頼者とSupervisorの会話は共有しない。</td>
+</tr>
+<tr>
+<td data-label="操作">計画の見直し</td>
+<td data-label="入力と前提条件">担当者がWebの詳細または受領時の対話を利用。自分のRunnerで停止対象だけ見直す。</td>
+<td data-label="応答と失敗時の扱い">見直した入口に結果を返し、新しい契約と計画が停止したチケットに対応するか照合する。</td>
+</tr>
+<tr>
+<td data-label="操作">再開</td>
+<td data-label="入力と前提条件">同じ端末で状態、権限、基準ブランチ、競合と予約を再確認。</td>
+<td data-label="応答と失敗時の扱い">条件成立で自動再開。手動だけ可能なら「再開可能」。不明なら実行記録を先に確認する。</td>
+</tr>
+</tbody></table></div>
+<p>既読の入力を承認や再開の指示に使いません。通知を届ける技術方式とは独立した操作条件です。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p39">listHumanGates</a>、<a href="#p43">readRequestTaskPlan</a>、<a href="#p43">requestTaskPlanRevision</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-26 p.36・UI-27 p.37 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / シーケンス p.22 / 要件09 担当者への通知と既読 / AC-28 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>16  /  57</b></footer></section>
+<section tabindex="-1" id="p17" class="system" data-part="3-16" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 検証、統合と中止の確定</h2><div class="prose"><p>手動の最終処理、統合の確認、中止の判断は別々の操作です。どの処理も検証した対象と実際の対象を照合します。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 検証、統合と中止の確定の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">最終処理</td>
+<td data-label="入力と前提条件">担当者が対象と版を確認。検証、Commit、Push、ドラフトPR作成を順に実行する。</td>
+<td data-label="応答と失敗時の扱い">本人のローカル認証と権限を確認。失敗時に後続を止め、理由と再開条件を表示する。</td>
+</tr>
+<tr>
+<td data-label="操作">結果の再送</td>
+<td data-label="入力と前提条件">応答を失った端末が、再接続後に実際のブランチ、コミット、PRを照合する。</td>
+<td data-label="応答と失敗時の扱い">成功を確認できれば同じ結果を返す。成否が不明な間は重ねて作成しない。</td>
+</tr>
+<tr>
+<td data-label="操作">統合</td>
+<td data-label="入力と前提条件">担当者のRunnerが基準ブランチを取得し、検証した変更と照合した根拠を返す。</td>
+<td data-label="応答と失敗時の扱い">ドラフトPRだけならレビュー中。全条件がそろえば完了。自動マージは行わない。</td>
+</tr>
+<tr>
+<td data-label="操作">中止の二択</td>
+<td data-label="入力と前提条件">担当者が「変更を残す」か「キャンセルする」を選択。</td>
+<td data-label="応答と失敗時の扱い">未統合の取消しと統合後の打ち消しを区別し、確認が取れるまで中止確定を保留する。</td>
+</tr>
+</tbody></table></div>
+<p>担当者による手動の最終処理はWebのほか、受領した本人が同じ対話を継続している場合も同じ条件で扱います。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p46">operateProjectTaskFinalizer</a>、<a href="#p46">confirmTaskIntegration</a>、<a href="#p56">acceptRunnerRemoteCancelResult</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-13 p.23・UI-14 p.24 / <a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / シーケンス p.23・シーケンス p.24 / 要件17 実装Taskの完了と構成マップの更新 / AC-02 / AC-13 / AC-14 / AC-18 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>17  /  57</b></footer></section>
+<section tabindex="-1" id="p18" class="system" data-part="3-17" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 構成マップの解析と更新</h2><div class="prose"><p>一つの操作で複数のリポジトリを選んでも、結果をまとめて成功扱いにはしません。どの操作でも対象と基準の版を区別します。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 構成マップの解析と更新の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">初回解析</td>
+<td data-label="入力と前提条件">確定版、下書き、実行中の解析がないことを確認して再試行する。</td>
+<td data-label="応答と失敗時の扱い">予約済みの対象と照合。進捗が60秒以上届かない場合は最終段階と時刻を示す。</td>
+</tr>
+<tr>
+<td data-label="操作">一括再解析</td>
+<td data-label="入力と前提条件">管理者が同一プロジェクトの確定済み対象を複数選択。</td>
+<td data-label="応答と失敗時の扱い">リポジトリ別の結果を返す。別の下書きができても、表示中の下書きと位置を維持。</td>
+</tr>
+<tr>
+<td data-label="操作">確定と更新</td>
+<td data-label="入力と前提条件">手動は管理者が個別に確定。統合後はRunnerが差分と関係を確認できた周辺を解析。</td>
+<td data-label="応答と失敗時の扱い">適用前に最新の版を再確認。不明な対応は既存のマップを保持してチケットの完了は維持する。</td>
+</tr>
+<tr>
+<td data-label="操作">構成の表示</td>
+<td data-label="入力と前提条件">リポジトリの最新または選択した確定版を取得。ファイルと関数の直接の関係を示す。</td>
+<td data-label="応答と失敗時の扱い">フォルダーは開閉。ファイルは当時のコミットでGitHubを別タブに開き、AWOPが本文を中継しない。</td>
+</tr>
+</tbody></table></div>
+<p>readProjectMapの照合版ではプロジェクト、表示方法、リポジトリを指定します。過去の版をどのように伝えるかは既存入力と区別します。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p36">startBaselineAnalysis</a>、<a href="#p37">readBaselineDraft</a>、<a href="#p38">readProjectMap</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-19 p.29・UI-20 p.30 / <a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / シーケンス p.25・シーケンス p.26・シーケンス p.27・シーケンス p.28 / 要件17 構成マップの一括再解析 / 要件17 多言語の解析 / AC-09 / AC-12 / AC-34 / AC-38</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>18  /  57</b></footer></section>
+<section tabindex="-1" id="p19" class="system" data-part="3-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 手戻りの解析と改善提案</h2><div class="prose"><p>管理者が手動で行う改善解析と、開発中に自動で見つけた事例は、同じプロジェクト内で同じ提案にまとめられます。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 手戻りの解析と改善提案の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">期間を指定</td>
+<td data-label="入力と前提条件">本人の管理権限、期間、実行先、対象すべての許可と接続を照合。</td>
+<td data-label="応答と失敗時の扱い">本人の端末が利用できなければ起動を案内。実行中なら予約。開始時に権限を再確認する。</td>
+</tr>
+<tr>
+<td data-label="操作">解析</td>
+<td data-label="入力と前提条件">共有された契約、構造化したテスト結果と評価理由を必要な範囲で読み取る。</td>
+<td data-label="応答と失敗時の扱い">元の担当者がオフラインでも実施可能。許可喪失時は全体を止め、失敗箇所と理由を返す。</td>
+</tr>
+<tr>
+<td data-label="操作">事例を保存</td>
+<td data-label="入力と前提条件">同じプロジェクトの原因、必要な修正と出典を照合。</td>
+<td data-label="応答と失敗時の扱い">保存済みの提案と出典を維持。中断後の再実行でも同じリンクを追加しない。</td>
+</tr>
+<tr>
+<td data-label="操作">採用・見送り</td>
+<td data-label="入力と前提条件">現管理者が対象を指定し判断。見送りは理由も記録。</td>
+<td data-label="応答と失敗時の扱い">採用を先に確定した人の依頼を1件だけ作る。承認前、他の管理者には「採用済み」だけを返す。</td>
+</tr>
+</tbody></table></div>
+<p>既存の通常依頼作成は採用先に関わる操作です。提案の選択、採用の重複防止、見送りは第2リリースの操作条件として扱います。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p40">createProjectRequest</a>。照合版には改善解析・採用専用の操作IDはありません。</p>
+<div class="ref"><b>参照</b>UI-21 p.31・UI-22 p.32 / <a href="../database/awop-database-design-release-2.html#p42" title="データベース設計書 42ページ">DB p.42</a> / シーケンス p.29 / 要件15 手動の改善解析 / AC-32</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>19  /  57</b></footer></section>
+<section tabindex="-1" id="p20" class="system" data-part="3-19" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 報告の確定とお問い合わせ</h2><div class="prose"><p>顧客側は確認した内容を明示的に報告します。管理画面でお問い合わせを閲覧する権限は、報告元のプロジェクトに参加する権限と別です。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 報告の確定とお問い合わせの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">確認と確定</td>
+<td data-label="入力と前提条件">現管理者が元の3項目とプロジェクト名を確認して「AWOPに報告」を選ぶ。</td>
+<td data-label="応答と失敗時の扱い">内容が変わったら再確認。確定だけで運営側に提案を作らず、収集を待つ。</td>
+</tr>
+<tr>
+<td data-label="操作">取消しと受付</td>
+<td data-label="入力と前提条件">現管理者の取消しと収集を同じ対象で照合する。削除保留中は収集を止める。</td>
+<td data-label="応答と失敗時の扱い">受付後は再報告・取消し不可。報告者が参加中なら本人に通知。脱退済みなら通知しない。</td>
+</tr>
+<tr>
+<td data-label="操作">閲覧と移動</td>
+<td data-label="入力と前提条件">AWOP開発プロジェクトのIDと現在の管理権限を毎回照合。</td>
+<td data-label="応答と失敗時の扱い">受付の4項目だけを返す。管理者が別の提案へ移した結果を再処理後も維持。</td>
+</tr>
+<tr>
+<td data-label="操作">本体の改善</td>
+<td data-label="入力と前提条件">開発管理者本人のRunnerで手順名・症状・改善案から確認方法を提案。管理者が確認する。</td>
+<td data-label="応答と失敗時の扱い">採用で製品の依頼やチケットを作らない。修正はローカルで行い、顧客には受付以降の進捗を返さない。</td>
+</tr>
+</tbody></table></div>
+<p>既存のプロジェクトと所属は権限確認の前提です。問い合わせの本文を顧客側の一覧や監査の参照操作から取得する設計にはしません。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>照合版には報告・取消し・受付専用の操作IDはありません。</p>
+<div class="ref"><b>参照</b>UI-23 p.33・UI-24 p.34 / <a href="../database/awop-database-design-release-2.html#p43" title="データベース設計書 43ページ">DB p.43</a> / シーケンス p.30・シーケンス p.31 / 要件16 取消しと受付 / AC-33</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>20  /  57</b></footer></section>
+<section tabindex="-1" id="p21" class="system" data-part="3-20" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 削除保留と復元対象</h2><div class="prose"><p>現在の管理者がWebで意思と正式名を確認します。ブラウザで操作を無効にするだけで終わらず、Control Planeでも現在の状態を照合します。</p>
+<div class="scrolltable" role="region" aria-label="操作設計 削除保留と復元対象の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">操作</th>
+<th scope="col" style="width: 38%;">入力と前提条件</th>
+<th scope="col" style="width: 43%;">応答と失敗時の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">削除を要求</td>
+<td data-label="入力と前提条件">対象、本人、管理権限、正式名の完全一致と削除条件を確認。</td>
+<td data-label="応答と失敗時の扱い">条件を満たさなければ状態を変えず拒否。保留と取り違えない。</td>
+</tr>
+<tr>
+<td data-label="操作">保留を表示</td>
+<td data-label="入力と前提条件">台帳への記録を確認できず対象が残る場合は、状態と保留理由を返す。</td>
+<td data-label="応答と失敗時の扱い">権限内の閲覧は可能。新規依頼・チケット、受領と実行、設定変更、改善解析、報告収集を停止。</td>
+</tr>
+<tr>
+<td data-label="操作">再試行</td>
+<td data-label="入力と前提条件">現在の管理者が対象を指定。元の削除条件、実際の削除状態と記録を再照合。</td>
+<td data-label="応答と失敗時の扱い">未確認のまま成功にしない。顧客は運営へ対応を申請できる。新しい上位権限は付与しない。</td>
+</tr>
+<tr>
+<td data-label="操作">完了と復元</td>
+<td data-label="入力と前提条件">台帳とDBを照合して完了を知らせる。復元では対象世代以後の削除も確認。</td>
+<td data-label="応答と失敗時の扱い">削除済みの対象を戻さない。復元前の認証情報や未確定の実行結果は新しい処理に適用しない。</td>
+</tr>
+</tbody></table></div>
+<p>削除未完了の申請と本番バックアップ失敗時の通知は別の扱いです。削除保留を理由とした運営への自動通知は設けません。</p>
+<h3>照合したProtocolとの対応</h3>
+<p>関連する操作は<a href="#p29">getProjectDeletionConfirmation</a>、<a href="#p30">deleteProjectWithConfirmation</a>。操作ごとの定義は付録Bで確認できます。</p>
+<div class="ref"><b>参照</b>UI-25 p.35 / <a href="../database/awop-database-design-release-2.html#p51" title="データベース設計書 51ページ">DB p.51</a> / シーケンス p.32・シーケンス p.33 / 要件02 Projectの削除保留 / AC-35 / AC-17</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>21  /  57</b></footer></section>
+<section tabindex="-1" id="p22" class="system" data-part="7-1" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  Protocolの照合版</div><h2>操作の索引</h2><div class="prose"><p>ブラウザ用67操作とRunner用31操作に共通する issueRunnerPairingCode を1回だけ数えた97操作です。認証は「+」が併用、パラメーター名の末尾の「?」は任意です。エラー欄には成功・リダイレクト以外の応答を示します。</p>
+<div class="scrolltable" role="region" aria-label="操作の索引の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 32%;">対象</th>
+<th scope="col" style="width: 16%;">操作数</th>
+<th scope="col" style="width: 52%;">OpenAPIの定義</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="対象"><a href="#p23">認証と稼働確認</a></td>
+<td data-label="操作数">9</td>
+<td data-label="OpenAPIの定義">browser-auth.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p26">招待</a></td>
+<td data-label="操作数">8</td>
+<td data-label="OpenAPIの定義">browser-invites.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p29">プロジェクト管理</a></td>
+<td data-label="操作数">9</td>
+<td data-label="OpenAPIの定義">browser-project.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p32">メンバーと権限</a></td>
+<td data-label="操作数">10</td>
+<td data-label="OpenAPIの定義">browser-access.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p36">構成マップ</a></td>
+<td data-label="操作数">7</td>
+<td data-label="OpenAPIの定義">browser-map.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p39">ダッシュボード</a></td>
+<td data-label="操作数">3</td>
+<td data-label="OpenAPIの定義">browser-dashboard.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p40">依頼と契約</a></td>
+<td data-label="操作数">11</td>
+<td data-label="OpenAPIの定義">browser-request.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p44">チケットと判断</a></td>
+<td data-label="操作数">9</td>
+<td data-label="OpenAPIの定義">browser-task.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p47">登録と接続</a></td>
+<td data-label="操作数">9</td>
+<td data-label="OpenAPIの定義">runner-session.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p50">受領と実行</a></td>
+<td data-label="操作数">6</td>
+<td data-label="OpenAPIの定義">runner-task.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p52">相談と計画</a></td>
+<td data-label="操作数">7</td>
+<td data-label="OpenAPIの定義">runner-conversation.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p55">最終処理と中止</a></td>
+<td data-label="操作数">6</td>
+<td data-label="OpenAPIの定義">runner-finalizer.yaml</td>
+</tr>
+<tr>
+<td data-label="対象"><a href="#p57">初期解析</a></td>
+<td data-label="操作数">3</td>
+<td data-label="OpenAPIの定義">runner-analysis.yaml</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b>Protocol c0fc610e8a  ／  browser.yaml・runner.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>22  /  57</b></footer></section>
+<section tabindex="-1" id="p23" class="system" data-part="7-2" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  認証と稼働確認</div><h2>認証と稼働確認  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">completeGithubAuth</h3><code class="route">GET /api/auth/github/callback</code><p><b>認証</b> 指定なし　<b>パラメーター</b> state?、code?、error?、__awop_oauth_transaction</p><p><b>要求本文</b> なし</p><p><b>応答</b> 303　<b>エラー</b> 401</p></div>
+
+<div class="apirow"><h3 class="op">startGithubAuth</h3><code class="route">GET /api/auth/github/start</code><p><b>認証</b> 指定なし　<b>パラメーター</b> なし</p><p><b>要求本文</b> なし</p><p><b>応答</b> 302　<b>エラー</b> 401</p></div>
+
+<div class="apirow"><h3 class="op">logout</h3><code class="route">POST /api/auth/logout</code><p><b>認証</b> csrfCookie　<b>パラメーター</b> Origin、X-CSRF-Token</p><p><b>要求本文</b> なし</p><p><b>応答</b> 204　<b>エラー</b> 403、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-auth.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>23  /  57</b></footer></section>
+<section tabindex="-1" id="p24" class="system" data-part="7-3" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  認証と稼働確認</div><h2>認証と稼働確認  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">getCurrentUser</h3><code class="route">GET /api/auth/me</code><p><b>認証</b> applicationSession　<b>パラメーター</b> なし</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 CurrentUserResponse　<b>エラー</b> 401、503</p></div>
+
+<div class="apirow"><h3 class="op">removeRunnerRegistration</h3><code class="route">DELETE /api/auth/me/runners/{runnerId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> runnerId、Origin、X-CSRF-Token</p><p><b>要求本文</b> なし</p><p><b>応答</b> 204　<b>エラー</b> 401、403、404、503</p></div>
+
+<div class="apirow"><h3 class="op">getRunnerAvailability</h3><code class="route">GET /api/auth/me/runners/{runnerId}/availability</code><p><b>認証</b> applicationSession　<b>パラメーター</b> runnerId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 WebAvailabilityResponse　<b>エラー</b> 400、401、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-auth.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>24  /  57</b></footer></section>
+<section tabindex="-1" id="p25" class="system" data-part="7-4" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  認証と稼働確認</div><h2>認証と稼働確認  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">changeRunnerAvailability</h3><code class="route">POST /api/auth/me/runners/{runnerId}/availability</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> runnerId、Origin、X-CSRF-Token</p><p><b>要求本文</b> WebAvailabilityRequest</p><p><b>応答</b> 200 WebAvailabilityResponse　<b>エラー</b> 400、401、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">recordSessionActivity</h3><code class="route">POST /api/auth/session/activity</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> Origin、X-CSRF-Token</p><p><b>要求本文</b> なし</p><p><b>応答</b> 204　<b>エラー</b> 401、403、503</p></div>
+
+<div class="apirow"><h3 class="op">getHttpHealth</h3><code class="route">GET /api/health</code><p><b>認証</b> 指定なし　<b>パラメーター</b> なし</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 HealthResponse　<b>エラー</b> 500</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-auth.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>25  /  57</b></footer></section>
+<section tabindex="-1" id="p26" class="system" data-part="7-5" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  招待</div><h2>招待  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">readInviteToken</h3><code class="route">GET /api/invites/{token}</code><p><b>認証</b> 指定なし　<b>パラメーター</b> token</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 TokenReadResponse　<b>エラー</b> 400、404、503</p></div>
+
+<div class="apirow"><h3 class="op">acceptInvite</h3><code class="route">POST /api/invites/{token}/accept</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> token、Origin、X-CSRF-Token</p><p><b>要求本文</b> AcceptRequest</p><p><b>応答</b> 200 AcceptedResponse　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">sendInviteConfirmationCode</h3><code class="route">POST /api/invites/{token}/confirmation-code</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> token、Origin、X-CSRF-Token</p><p><b>要求本文</b> ConfirmationCodeRequest</p><p><b>応答</b> 200 SentResponse　<b>エラー</b> 400、403、404、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-invites.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>26  /  57</b></footer></section>
+<section tabindex="-1" id="p27" class="system" data-part="7-6" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  招待</div><h2>招待  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">declineInvite</h3><code class="route">POST /api/invites/{token}/decline</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> token、Origin、X-CSRF-Token</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 DeclinedResponse　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">listProjectInvites</h3><code class="route">GET /api/projects/{projectId}/invites</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 InviteListResponse　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">issueProjectInvite</h3><code class="route">POST /api/projects/{projectId}/invites</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> InviteIssueRequest</p><p><b>応答</b> 201 InviteView　<b>エラー</b> 400、403、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-invites.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>27  /  57</b></footer></section>
+<section tabindex="-1" id="p28" class="system" data-part="7-7" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  招待</div><h2>招待  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">readProjectInvite</h3><code class="route">GET /api/projects/{projectId}/invites/{inviteId}</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、inviteId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 InviteAdminView　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">revokeProjectInvite</h3><code class="route">DELETE /api/projects/{projectId}/invites/{inviteId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、inviteId、Origin、X-CSRF-Token</p><p><b>要求本文</b> InviteRevokeRequest</p><p><b>応答</b> 200 InviteView　<b>エラー</b> 400、403、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-invites.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>28  /  57</b></footer></section>
+<section tabindex="-1" id="p29" class="system" data-part="7-8" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  プロジェクト管理</div><h2>プロジェクト管理  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">listProjects</h3><code class="route">GET /api/projects</code><p><b>認証</b> applicationSession　<b>パラメーター</b> なし</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 ProjectListResponse　<b>エラー</b> 403、503</p></div>
+
+<div class="apirow"><h3 class="op">createProject</h3><code class="route">POST /api/projects</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> Origin、X-CSRF-Token</p><p><b>要求本文</b> ProjectCreationRequest</p><p><b>応答</b> 201 ProjectCreationResponse　<b>エラー</b> 400、401、403、503</p></div>
+
+<div class="apirow"><h3 class="op">getProjectDeletionConfirmation</h3><code class="route">GET /api/projects/{projectId}</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 ProjectDeletionConfirmationSnapshot　<b>エラー</b> 400、403、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-project.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>29  /  57</b></footer></section>
+<section tabindex="-1" id="p30" class="system" data-part="7-9" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  プロジェクト管理</div><h2>プロジェクト管理  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">deleteProjectWithConfirmation</h3><code class="route">DELETE /api/projects/{projectId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> ProjectDeletionRequest</p><p><b>応答</b> 200 ProjectDeletionSucceeded　<b>エラー</b> 400、403、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readProjectSettings</h3><code class="route">GET /api/projects/{projectId}/settings</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 SettingsReadResponse　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">registerProjectRepository</h3><code class="route">POST /api/projects/{projectId}/settings</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> SettingsRegisterRepositoryRequest</p><p><b>応答</b> 201 RepositoryRegistered　<b>エラー</b> 400、403、409、422、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-project.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>30  /  57</b></footer></section>
+<section tabindex="-1" id="p31" class="system" data-part="7-10" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  プロジェクト管理</div><h2>プロジェクト管理  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">changeProjectAutomationSetting</h3><code class="route">PATCH /api/projects/{projectId}/settings</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> SettingsAutomationMutationRequest</p><p><b>応答</b> 200 SettingsAutomationMutationResponse　<b>エラー</b> 400、403、409、503</p></div>
+
+<div class="apirow"><h3 class="op">unregisterProjectRepository</h3><code class="route">DELETE /api/projects/{projectId}/settings</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> SettingsUnregisterRepositoryRequest</p><p><b>応答</b> 200 RepositoryUnregistered　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readPersonalProjectRunners</h3><code class="route">GET /api/projects/{projectId}/settings/runners</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 PersonalRunnerResponse　<b>エラー</b> 400、403、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-project.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>31  /  57</b></footer></section>
+<section tabindex="-1" id="p32" class="system" data-part="7-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  メンバーと権限</div><h2>メンバーと権限  （1 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">listProjectAuditEvents</h3><code class="route">GET /api/projects/{projectId}/audit</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、eventKind?、outcome?、actorKind?、actorId?、subjectKind?、subjectId?、taskId?、executionId?、operationId?、from?、to?、limit?</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 AuditList　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">readProjectAuditEvent</h3><code class="route">GET /api/projects/{projectId}/audit/{auditEventId}</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、auditEventId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 AuditEvent　<b>エラー</b> 400、403、404、503</p></div>
+
+<div class="apirow"><h3 class="op">listProjectMembers</h3><code class="route">GET /api/projects/{projectId}/members</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 MemberListResponse　<b>エラー</b> 400、403、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-access.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>32  /  57</b></footer></section>
+<section tabindex="-1" id="p33" class="system" data-part="7-12" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  メンバーと権限</div><h2>メンバーと権限  （2 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">removeProjectParticipant</h3><code class="route">DELETE /api/projects/{projectId}/members</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> ParticipantRemovalRequest</p><p><b>応答</b> 200 ParticipantRemovalSucceeded　<b>エラー</b> 400、403、409、503</p></div>
+
+<div class="apirow"><h3 class="op">listProjectParticipantRemovalSnapshots</h3><code class="route">GET /api/projects/{projectId}/members/removal-snapshots</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 MemberRemovalSnapshots　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">readProjectRepositoryRunnerBinding</h3><code class="route">GET /api/projects/{projectId}/repository-runner-bindings</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、repositoryId、runnerId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 RepositoryRunnerBindingResponse　<b>エラー</b> 400、403、404、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-access.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>33  /  57</b></footer></section>
+<section tabindex="-1" id="p34" class="system" data-part="7-13" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  メンバーと権限</div><h2>メンバーと権限  （3 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">mutateProjectRepositoryRunnerBinding</h3><code class="route">POST /api/projects/{projectId}/repository-runner-bindings</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> RepositoryRunnerMutationRequest</p><p><b>応答</b> 200 RepositoryRunnerBindingResponse　<b>エラー</b> 400、403、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readProjectRolePermission</h3><code class="route">GET /api/projects/{projectId}/roles</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、operationKey</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 PermissionReadResponse　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">changeProjectRoleMembership</h3><code class="route">PATCH /api/projects/{projectId}/roles</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> RoleMutationRequest</p><p><b>応答</b> 200 anyOf　<b>エラー</b> 400、403、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-access.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>34  /  57</b></footer></section>
+<section tabindex="-1" id="p35" class="system" data-part="7-14" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  メンバーと権限</div><h2>メンバーと権限  （4 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">listProjectAdditionalRoleAssignments</h3><code class="route">GET /api/projects/{projectId}/roles/assignments</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 RoleAssignmentsResponse　<b>エラー</b> 400、403、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-access.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>35  /  57</b></footer></section>
+<section tabindex="-1" id="p36" class="system" data-part="7-15" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  構成マップ</div><h2>構成マップ  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">readBaselineAnalysisSetup</h3><code class="route">GET /api/projects/{projectId}/baseline-analysis</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、repositoryId?、runnerId?、codeGraphRefresh?</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 ProjectAnalysisSetup　<b>エラー</b> 400、403、503</p></div>
+
+<div class="apirow"><h3 class="op">startBaselineAnalysis</h3><code class="route">POST /api/projects/{projectId}/baseline-analysis</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token</p><p><b>要求本文</b> InitialAnalysisInput</p><p><b>応答</b> 200 InitialAnalysisResumableView、202 InitialAnalysisStartedView　<b>エラー</b> 400、403、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readBaselineDraftByQuery</h3><code class="route">GET /api/projects/{projectId}/baseline-drafts</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、draftId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 BaselineDraftReadResponse　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-map.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>36  /  57</b></footer></section>
+<section tabindex="-1" id="p37" class="system" data-part="7-16" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  構成マップ</div><h2>構成マップ  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">readBaselineDraft</h3><code class="route">GET /api/projects/{projectId}/baseline-drafts/{draftId}</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、draftId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 BaselineDraftReadResponse　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">transitionBaselineDraft</h3><code class="route">POST /api/projects/{projectId}/baseline-drafts/{draftId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、draftId、Origin、X-CSRF-Token</p><p><b>要求本文</b> BaselineDraftActionRequest</p><p><b>応答</b> 200 BaselineDraftMutationResult　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">editBaselineDraft</h3><code class="route">PATCH /api/projects/{projectId}/baseline-drafts/{draftId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、draftId、Origin、X-CSRF-Token</p><p><b>要求本文</b> BaselineDraftEditRequest</p><p><b>応答</b> 200 BaselineDraftMutationResult　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-map.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>37  /  57</b></footer></section>
+<section tabindex="-1" id="p38" class="system" data-part="7-17" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  構成マップ</div><h2>構成マップ  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">readProjectMap</h3><code class="route">GET /api/projects/{projectId}/maps</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、view?、repositoryId?</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 anyOf　<b>エラー</b> 400、403、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-map.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>38  /  57</b></footer></section>
+<section tabindex="-1" id="p39" class="system" data-part="7-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  ダッシュボード</div><h2>ダッシュボード  （1 / 1）</h2><div class="prose"><div class="apirow"><h3 class="op">getProjectDashboard</h3><code class="route">GET /api/projects/{projectId}/dashboard</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 ProjectDashboardView　<b>エラー</b> 400、404、503</p></div>
+
+<div class="apirow"><h3 class="op">listHumanGates</h3><code class="route">GET /api/projects/{projectId}/human-gates</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 HumanGateList　<b>エラー</b> 400、403、404、503</p></div>
+
+<div class="apirow"><h3 class="op">decideHumanGate</h3><code class="route">POST /api/projects/{projectId}/human-gates/{humanGateId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、humanGateId、Origin、X-CSRF-Token</p><p><b>要求本文</b> HumanGateOperationInput</p><p><b>応答</b> 200 HumanGateOperationResponse　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-dashboard.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>39  /  57</b></footer></section>
+<section tabindex="-1" id="p40" class="system" data-part="7-19" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  依頼と契約</div><h2>依頼と契約  （1 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">listProjectRequests</h3><code class="route">GET /api/projects/{projectId}/requests</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 RequestListResponse　<b>エラー</b> 400、403、404、503</p></div>
+
+<div class="apirow"><h3 class="op">createProjectRequest</h3><code class="route">POST /api/projects/{projectId}/requests</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、Origin、X-CSRF-Token、Idempotency-Key?</p><p><b>要求本文</b> RequestCreateBody</p><p><b>応答</b> 201 RequestRecord　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readProjectRequest</h3><code class="route">GET /api/projects/{projectId}/requests/{requestId}</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、requestId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 RequestDetail　<b>エラー</b> 400、404、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-request.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>40  /  57</b></footer></section>
+<section tabindex="-1" id="p41" class="system" data-part="7-20" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  依頼と契約</div><h2>依頼と契約  （2 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">transitionProjectRequest</h3><code class="route">PATCH /api/projects/{projectId}/requests/{requestId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、requestId、Origin、X-CSRF-Token</p><p><b>要求本文</b> RequestTransitionMutation</p><p><b>応答</b> 200 RequestRecord　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">withdrawProjectRequest</h3><code class="route">DELETE /api/projects/{projectId}/requests/{requestId}</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、requestId、Origin、X-CSRF-Token</p><p><b>要求本文</b> RequestVersionMutation</p><p><b>応答</b> 200 RequestRecord　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">approveProjectRequestContract</h3><code class="route">POST /api/projects/{projectId}/requests/{requestId}/approval</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、requestId、Origin、X-CSRF-Token、Idempotency-Key?</p><p><b>要求本文</b> RequestApprovalMutation</p><p><b>応答</b> 200 RequestApprovalResponse　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-request.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>41  /  57</b></footer></section>
+<section tabindex="-1" id="p42" class="system" data-part="7-21" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  依頼と契約</div><h2>依頼と契約  （3 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">readRequestConversation</h3><code class="route">GET /api/projects/{projectId}/requests/{requestId}/conversation</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、requestId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 RequestConversationReadResponse　<b>エラー</b> 400、404、503</p></div>
+
+<div class="apirow"><h3 class="op">writeRequestConversationMessage</h3><code class="route">POST /api/projects/{projectId}/requests/{requestId}/conversation</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、requestId、Origin、X-CSRF-Token、Idempotency-Key?</p><p><b>要求本文</b> RequestConversationMutation</p><p><b>応答</b> 200 RequestConversationWriteResponse、201 RequestConversationWriteResponse　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">getRequestImpactAnalysis</h3><code class="route">GET /api/projects/{projectId}/requests/{requestId}/impact-analysis</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、requestId、contractVersionId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 BrowserImpactAnalysisResponse　<b>エラー</b> 400、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-request.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>42  /  57</b></footer></section>
+<section tabindex="-1" id="p43" class="system" data-part="7-22" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  依頼と契約</div><h2>依頼と契約  （4 / 4）</h2><div class="prose"><div class="apirow"><h3 class="op">readRequestTaskPlan</h3><code class="route">GET /api/projects/{projectId}/requests/{requestId}/plan</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、requestId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 RequestTaskPlanRead　<b>エラー</b> 400、403、404、503</p></div>
+
+<div class="apirow"><h3 class="op">requestTaskPlanRevision</h3><code class="route">POST /api/projects/{projectId}/requests/{requestId}/plan/review</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、requestId、Origin、X-CSRF-Token、Idempotency-Key?</p><p><b>要求本文</b> RequestPlanReviewMutation</p><p><b>応答</b> 200 RequestTaskPlanReview　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-request.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>43  /  57</b></footer></section>
+<section tabindex="-1" id="p44" class="system" data-part="7-23" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  チケットと判断</div><h2>チケットと判断  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">getProjectTask</h3><code class="route">GET /api/projects/{projectId}/tasks/{taskId}</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、taskId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 TaskView　<b>エラー</b> 400、404、503</p></div>
+
+<div class="apirow"><h3 class="op">getTaskAssignment</h3><code class="route">GET /api/projects/{projectId}/tasks/{taskId}/assignment</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、taskId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 TaskAssignmentView　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">changeTaskAssignment</h3><code class="route">POST /api/projects/{projectId}/tasks/{taskId}/assignment</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、taskId、Origin、X-CSRF-Token</p><p><b>要求本文</b> TaskAssignmentChange</p><p><b>応答</b> 200 TaskAssignmentView　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-task.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>44  /  57</b></footer></section>
+<section tabindex="-1" id="p45" class="system" data-part="7-24" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  チケットと判断</div><h2>チケットと判断  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">getTaskComments</h3><code class="route">GET /api/projects/{projectId}/tasks/{taskId}/comments</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、taskId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 TaskCommentList　<b>エラー</b> 400、404、503</p></div>
+
+<div class="apirow"><h3 class="op">createTaskComment</h3><code class="route">POST /api/projects/{projectId}/tasks/{taskId}/comments</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、taskId、Origin、X-CSRF-Token</p><p><b>要求本文</b> TaskCommentCreate</p><p><b>応答</b> 201 TaskComment　<b>エラー</b> 400、403、404、503</p></div>
+
+<div class="apirow"><h3 class="op">getProjectTaskFinalizer</h3><code class="route">GET /api/projects/{projectId}/tasks/{taskId}/finalizer</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、taskId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 BrowserFinalizerView　<b>エラー</b> 400、403、404、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-task.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>45  /  57</b></footer></section>
+<section tabindex="-1" id="p46" class="system" data-part="7-25" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  チケットと判断</div><h2>チケットと判断  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">operateProjectTaskFinalizer</h3><code class="route">POST /api/projects/{projectId}/tasks/{taskId}/finalizer</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、taskId、Origin、X-CSRF-Token</p><p><b>要求本文</b> BrowserFinalizerMutation</p><p><b>応答</b> 200 anyOf　<b>エラー</b> 400、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readTaskIntegrationConfirmation</h3><code class="route">GET /api/projects/{projectId}/tasks/{taskId}/integration-confirmation</code><p><b>認証</b> applicationSession　<b>パラメーター</b> projectId、taskId</p><p><b>要求本文</b> なし</p><p><b>応答</b> 200 IntegrationConfirmationReadResponse　<b>エラー</b> 400、403、404、409、422、503</p></div>
+
+<div class="apirow"><h3 class="op">confirmTaskIntegration</h3><code class="route">POST /api/projects/{projectId}/tasks/{taskId}/integration-confirmation</code><p><b>認証</b> applicationSession+csrfCookie　<b>パラメーター</b> projectId、taskId、Origin、X-CSRF-Token</p><p><b>要求本文</b> IntegrationConfirmationMutation</p><p><b>応答</b> 200 IntegrationConfirmationMutationResponse　<b>エラー</b> 400、403、404、409、422、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  browser-task.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>46  /  57</b></footer></section>
+<section tabindex="-1" id="p47" class="system" data-part="7-26" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  登録と接続</div><h2>登録と接続  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">issueRunnerPairingCode</h3><code class="route">POST /api/runner/v1/pairing-codes</code><p><b>認証</b> browserSession+csrfCookie　<b>パラメーター</b> Origin、X-CSRF-Token</p><p><b>要求本文</b> IssueRequest</p><p><b>応答</b> 201 IssueResponse　<b>エラー</b> 400、401、403、503</p></div>
+
+<div class="apirow"><h3 class="op">updateRunnerAvailability</h3><code class="route">POST /api/runner/v1/availability</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> DeviceRequest</p><p><b>応答</b> 200 Response　<b>エラー</b> 400、401、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">manageRunnerCredential</h3><code class="route">POST /api/runner/v1/credentials</code><p><b>認証</b> 指定なし または runnerBearer　<b>パラメーター</b> X-AWOP-Replacement-Credential?</p><p><b>要求本文</b> Request</p><p><b>応答</b> 200 Response　<b>エラー</b> 401、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-session.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>47  /  57</b></footer></section>
+<section tabindex="-1" id="p48" class="system" data-part="7-27" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  登録と接続</div><h2>登録と接続  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">reauthenticateRunner</h3><code class="route">POST /api/runner/v1/reauthenticate</code><p><b>認証</b> 指定なし　<b>パラメーター</b> なし</p><p><b>要求本文</b> PairingClientRequest</p><p><b>応答</b> 200 RegistrationCredential　<b>エラー</b> 401、503</p></div>
+
+<div class="apirow"><h3 class="op">issueRunnerReauthenticationCode</h3><code class="route">POST /api/runner/v1/reauthentication-codes</code><p><b>認証</b> browserSession+csrfCookie　<b>パラメーター</b> Origin、X-CSRF-Token</p><p><b>要求本文</b> ReauthenticationCodeRequest</p><p><b>応答</b> 201 ReauthenticationCodeResponse　<b>エラー</b> 401、403、503</p></div>
+
+<div class="apirow"><h3 class="op">registerRunner</h3><code class="route">POST /api/runner/v1/register</code><p><b>認証</b> 指定なし　<b>パラメーター</b> なし</p><p><b>要求本文</b> PairingClientRequest</p><p><b>応答</b> 200 RegistrationCredential　<b>エラー</b> 401、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-session.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>48  /  57</b></footer></section>
+<section tabindex="-1" id="p49" class="system" data-part="7-28" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  登録と接続</div><h2>登録と接続  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">manageRunnerRepositoryBinding</h3><code class="route">POST /api/runner/v1/repository-bindings</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RepositorySetupRequest</p><p><b>応答</b> 200 RepositorySetupResponse　<b>エラー</b> 400、401、403、404、409、503</p></div>
+
+<div class="apirow"><h3 class="op">connectRunnerSession</h3><code class="route">POST /api/runner/v1/session/connect</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> ConnectRequest</p><p><b>応答</b> 200 ProducedConnectResponse　<b>エラー</b> 401、503</p></div>
+
+<div class="apirow"><h3 class="op">unregisterRunner</h3><code class="route">POST /api/runner/v1/unregister</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> Origin?</p><p><b>要求本文</b> UnregisterRequest</p><p><b>応答</b> 204　<b>エラー</b> 400、401、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-session.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>49  /  57</b></footer></section>
+<section tabindex="-1" id="p50" class="system" data-part="7-29" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  受領と実行</div><h2>受領と実行  （1 / 2）</h2><div class="prose"><div class="apirow"><h3 class="op">claimRunnerTaskCommand</h3><code class="route">POST /api/runner/v1/commands/claim</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> ClaimRequest</p><p><b>応答</b> 200 ClaimResponse　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">receiveRunnerTaskMessage</h3><code class="route">POST /api/runner/v1/messages</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> IngressMessage</p><p><b>応答</b> 204　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">claimRunnerCliTask</h3><code class="route">POST /api/runner/v1/tasks/claim</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerCliTaskRequest</p><p><b>応答</b> 200 RunnerCliTaskResult　<b>エラー</b> 400、401、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-task.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>50  /  57</b></footer></section>
+<section tabindex="-1" id="p51" class="system" data-part="7-30" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  受領と実行</div><h2>受領と実行  （2 / 2）</h2><div class="prose"><div class="apirow"><h3 class="op">answerRunnerCliTaskDecision</h3><code class="route">POST /api/runner/v1/tasks/decision</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerCliTaskDecisionAnswerRequest</p><p><b>応答</b> 200 RunnerCliTaskDecisionAnswerResult　<b>エラー</b> 400、401、503</p></div>
+
+<div class="apirow"><h3 class="op">checkRunnerTaskLease</h3><code class="route">POST /api/runner/v1/tasks/lease-check</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> Request</p><p><b>応答</b> 200 Proof　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readRunnerCliTask</h3><code class="route">POST /api/runner/v1/tasks/read</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerCliTaskReadRequest</p><p><b>応答</b> 200 RunnerCliTaskReadResult　<b>エラー</b> 400、401、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-task.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>51  /  57</b></footer></section>
+<section tabindex="-1" id="p52" class="system" data-part="7-31" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  相談と計画</div><h2>相談と計画  （1 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">decideRunnerCliConversationApproval</h3><code class="route">POST /api/runner/v1/conversation/approval</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> CliApprovalRequest</p><p><b>応答</b> 200 CliApprovalResponse　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">claimRunnerConversation</h3><code class="route">POST /api/runner/v1/conversation/claim</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> ClaimRequest</p><p><b>応答</b> 200 ClaimResponse　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">readRunnerCliConversationContext</h3><code class="route">POST /api/runner/v1/conversation/context</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> CliContextRequest</p><p><b>応答</b> 200 CliContextResponse　<b>エラー</b> 400、401、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-conversation.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>52  /  57</b></footer></section>
+<section tabindex="-1" id="p53" class="system" data-part="7-32" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  相談と計画</div><h2>相談と計画  （2 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">deliverRunnerConversation</h3><code class="route">POST /api/runner/v1/conversation/delivery</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerConversationResultDelivery</p><p><b>応答</b> 200 RunnerConversationDeliveryResponse　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">acceptRunnerConversationResult</h3><code class="route">POST /api/runner/v1/conversation/results</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerConversationResultDelivery</p><p><b>応答</b> 200 RunnerConversationDeliveryResponse　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">sendRunnerCliConversationMessage</h3><code class="route">POST /api/runner/v1/conversation/send</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> result?</p><p><b>要求本文</b> RunnerConversationCommandDelivery</p><p><b>応答</b> 200 anyOf　<b>エラー</b> 400、401、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-conversation.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>53  /  57</b></footer></section>
+<section tabindex="-1" id="p54" class="system" data-part="7-33" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  相談と計画</div><h2>相談と計画  （3 / 3）</h2><div class="prose"><div class="apirow"><h3 class="op">startRunnerCliConversation</h3><code class="route">POST /api/runner/v1/conversation/start</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> CliStartRequest</p><p><b>応答</b> 200 CliStartResponse　<b>エラー</b> 400、401、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-conversation.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>54  /  57</b></footer></section>
+<section tabindex="-1" id="p55" class="system" data-part="7-34" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  最終処理と中止</div><h2>最終処理と中止  （1 / 2）</h2><div class="prose"><div class="apirow"><h3 class="op">runAcceptedVerificationFinalizer</h3><code class="route">POST /api/runner/v1/finalizer</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> AutomaticRequest</p><p><b>応答</b> 200 AutomaticResponse　<b>エラー</b> 400、401、403、409、503</p></div>
+
+<div class="apirow"><h3 class="op">claimRunnerFinalizer</h3><code class="route">POST /api/runner/v1/finalizer/claim</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerFinalizerClaimRequest</p><p><b>応答</b> 200 RunnerFinalizerClaimResponse　<b>エラー</b> 400、401、503</p></div>
+
+<div class="apirow"><h3 class="op">deliverRunnerFinalizer</h3><code class="route">POST /api/runner/v1/finalizer/delivery</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RunnerFinalizerDeliveryRequest</p><p><b>応答</b> 200 RunnerFinalizerDeliveryResponse　<b>エラー</b> 400、401、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-finalizer.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>55  /  57</b></footer></section>
+<section tabindex="-1" id="p56" class="system" data-part="7-35" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  最終処理と中止</div><h2>最終処理と中止  （2 / 2）</h2><div class="prose"><div class="apirow"><h3 class="op">claimRunnerRemoteCancel</h3><code class="route">POST /api/runner/v1/remote-cancel/claim</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RemoteCancelClaimRequest</p><p><b>応答</b> 200 RemoteCancelClaimResponse　<b>エラー</b> 401、503</p></div>
+
+<div class="apirow"><h3 class="op">confirmRunnerRemoteRevertIntegration</h3><code class="route">POST /api/runner/v1/remote-cancel/post-revert-confirmations</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RemoteCancelPostRevertConfirmationRequest</p><p><b>応答</b> 204　<b>エラー</b> 400、401、503</p></div>
+
+<div class="apirow"><h3 class="op">acceptRunnerRemoteCancelResult</h3><code class="route">POST /api/runner/v1/remote-cancel/results</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> RemoteCancelResult</p><p><b>応答</b> 204　<b>エラー</b> 401、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-finalizer.yaml</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>56  /  57</b></footer></section>
+<section tabindex="-1" id="p57" class="system" data-part="7-36" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  初期解析</div><h2>初期解析  （1 / 1）</h2><div class="prose"><div class="apirow"><h3 class="op">claimRunnerInitialAnalysis</h3><code class="route">POST /api/runner/v1/initial-analysis/claim</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> ClaimRequest</p><p><b>応答</b> 200 ClaimResponse　<b>エラー</b> 400、401、503</p></div>
+
+<div class="apirow"><h3 class="op">sendRunnerInitialAnalysisMessage</h3><code class="route">POST /api/runner/v1/initial-analysis/messages</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> IncomingMessage</p><p><b>応答</b> 204　<b>エラー</b> 400、401、409、503</p></div>
+
+<div class="apirow"><h3 class="op">reportRunnerInitialAnalysisProgress</h3><code class="route">POST /api/runner/v1/initial-analysis/progress</code><p><b>認証</b> runnerBearer　<b>パラメーター</b> なし</p><p><b>要求本文</b> ProgressReport</p><p><b>応答</b> 204　<b>エラー</b> 400、401、409、503</p></div><div class="ref"><b>参照</b><a href="#p22">操作の索引</a> / Protocol c0fc610e8a  ／  runner-analysis.yaml</div></div><a href="#cover" class="end screen">目次に戻る <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>57  /  57</b></footer></section></main>
+<dialog id="menu" aria-label="章を選択"><button class="close" type="button" aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12m0-12L6 18"/></svg></button></dialog><dialog id="find" aria-label="本文検索"><div class="modalbar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></svg><input type="search" id="query" aria-label="検索語" placeholder="本文・見出し・AC番号を検索" autocomplete="off" maxlength="100"><button class="close" type="button" aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div><div id="count" role="status"></div><div id="results"></div></dialog><dialog id="zoom" aria-labelledby="figtitle"><div class="modalbar"><strong id="figtitle"></strong><button id="minus" aria-label="縮小">−</button><span id="factor" aria-live="polite">100%</span><button id="plus" aria-label="拡大">＋</button><button class="close" type="button" aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div><div id="pan" tabindex="0"><div id="canvas"></div></div></dialog>
+<script>"use strict";
+(() => {
+    const pick = (selector) => document.querySelector(selector);
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const root = document.documentElement;
+    const nav = pick('#rail');
+    const menu = pick('#menu');
+    const find = pick('#find');
+    const zoom = pick('#zoom');
+    const query = pick('#query');
+    const results = pick('#results');
+    const sections = all('#book section');
+    const chapters = all('#chapters a');
+    const small = matchMedia('(max-width: 900px)');
+    const size = pick('#scale');
+    const tip = pick('#where');
+    const number = pick('#folio');
+    const current = { page: -1 };
+    let pending = false;
+    function update() {
+        pending = false;
+        const bottom = scrollY + innerHeight >= root.scrollHeight - 2;
+        let i = sections.length - 1;
+        if (!bottom)
+            while (i > 0 && sections[i].getBoundingClientRect().top > 123)
+                i--;
+        if (i === current.page)
+            return;
+        current.page = i;
+        const s = sections[i];
+        const chapter = s.dataset.part || '0';
+        for (const link of chapters) {
+            const on = link.dataset.n === chapter;
+            if (on)
+                link.setAttribute('aria-current', 'location');
+            else
+                link.removeAttribute('aria-current');
+            if (on && !small.matches) {
+                const scroller = pick('#chapters');
+                const rect = link.getBoundingClientRect();
+                if (rect.top < scroller.getBoundingClientRect().top || rect.bottom > scroller.getBoundingClientRect().bottom)
+                    scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top - 66;
+            }
+        }
+        tip.textContent = s.querySelector('h2')?.textContent || '目次';
+        number.textContent = String(i + 1).padStart(2, '0') + ' / ' + sections.length;
+        root.classList.toggle('in-example', s.classList.contains('example'));
+    }
+    function schedule() { if (!pending) {
+        pending = true;
+        requestAnimationFrame(update);
+    } }
+    addEventListener('scroll', schedule, { passive: true });
+    addEventListener('resize', schedule);
+    addEventListener('pageshow', schedule);
+    addEventListener('hashchange', schedule);
+    for (const dialog of [menu, find, zoom]) {
+        dialog.querySelector('.close').onclick = () => dialog.close();
+        dialog.addEventListener('click', event => {
+            if (event.target !== dialog)
+                return;
+            const r = dialog.getBoundingClientRect();
+            if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)
+                dialog.close();
+        });
+    }
+    pick('#openNav').onclick = () => {
+        menu.append(nav);
+        menu.showModal();
+        nav.querySelector('a[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    };
+    function restoreNav() { if (nav.parentElement === menu)
+        pick('#dock').append(nav); }
+    menu.onclose = restoreNav;
+    small.addEventListener('change', () => { if (!small.matches && menu.open)
+        menu.close(); });
+    nav.addEventListener('click', e => {
+        if (menu.open && e.target.closest('a')) {
+            menu.close();
+            restoreNav();
+        }
+    });
+    size.onclick = () => {
+        const now = sections[current.page];
+        const factor = now.getBoundingClientRect().top / now.offsetHeight;
+        size.setAttribute('aria-pressed', String(root.classList.toggle('large')));
+        scrollBy(0, now.getBoundingClientRect().top - factor * now.offsetHeight);
+        schedule();
+    };
+    pick('#print').onclick = () => window.print();
+    const searchable = sections.slice(1).map((s, i) => {
+        const label = s.querySelector('.pre').textContent.replace(/場面.*/, '').trim().replace(/^(\d\d)/, '$1 ');
+        const title = s.querySelector('h2').textContent;
+        const copy = s.querySelector('.prose').cloneNode(true);
+        copy.querySelectorAll('style,button,defs').forEach(el => el.remove());
+        const data = label + ' ' + title + ' ' + copy.textContent.replace(/\s+/g, ' ');
+        return { s, label, title, data, page: i + 2 };
+    });
+    let first;
+    function search() {
+        const term = query.value.trim().toLowerCase();
+        results.replaceChildren();
+        first = undefined;
+        let hits = 0;
+        for (const { s, label, title, data, page } of searchable) {
+            const i = data.toLowerCase().indexOf(term);
+            if (i === -1)
+                continue;
+            hits++;
+            const link = document.createElement('a');
+            link.href = '#' + s.id;
+            if (!first)
+                first = link;
+            const small = document.createElement('small');
+            small.textContent = label + '  ·  p. ' + page;
+            const text = document.createElement('b');
+            text.textContent = title;
+            link.append(small, text);
+            if (term) {
+                const excerpt = document.createElement('span');
+                const hit = document.createElement('mark');
+                hit.textContent = data.slice(i, i + term.length);
+                excerpt.append((i > 16 ? '…' : '') + data.slice(Math.max(i - 16, 0), i), hit, data.slice(i + term.length, i + term.length + 35) + (i + term.length + 35 < data.length ? '…' : ''));
+                link.append(excerpt);
+            }
+            link.onclick = () => { find.close(); if (term) s.querySelectorAll('details.sql').forEach(d => { if (d.textContent.toLowerCase().includes(term)) d.open = true; }); requestAnimationFrame(() => { s.focus({ preventScroll: true }); s.scrollIntoView(); schedule(); }); };
+            results.append(link);
+        }
+        pick('#count').textContent = term ? (hits ? hits + '件の節が見つかりました' : '一致する節がありません。別の言葉で検索してください。') : '全' + hits + '節';
+        results.scrollTop = 0;
+    }
+    function openSearch() {
+        if (menu.open || zoom.open)
+            return;
+        if (!find.open)
+            find.showModal();
+        search();
+        query.focus();
+        query.select();
+    }
+    pick('#openFind').onclick = openSearch;
+    query.oninput = search;
+    query.onkeydown = e => {
+        if (e.isComposing)
+            return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            find.close();
+            return;
+        }
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            first?.click();
+        }
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            first?.focus();
+        }
+    };
+    results.onkeydown = e => {
+        const el = e.target;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const next = e.key === 'ArrowDown' ? el.nextElementSibling : el.previousElementSibling;
+            if (next instanceof HTMLElement)
+                next.focus();
+            else if (e.key === 'ArrowUp')
+                query.focus();
+        }
+    };
+    addEventListener('keydown', e => {
+        if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !find.open && !e.altKey && !e.metaKey && !e.ctrlKey)) {
+            e.preventDefault();
+            openSearch();
+        }
+    });
+    const canvas = pick('#canvas');
+    const minus = pick('#minus'), plus = pick('#plus');
+    let magnification = 100;
+    let origin = null;
+    const scaleDiagram = (p) => {
+        magnification = Math.min(400, Math.max(100, p));
+        canvas.style.width = magnification + '%';
+        pick('#factor').textContent = magnification + '%';
+        minus.disabled = magnification <= 100;
+        plus.disabled = magnification >= 400;
+    };
+    plus.onclick = () => scaleDiagram(magnification + 50);
+    minus.onclick = () => scaleDiagram(magnification - 50);
+    zoom.onclose = () => { if (origin && canvas.firstElementChild)
+        origin.prepend(canvas.firstElementChild); origin = null; };
+    for (const button of all('.expand')) {
+        button.onclick = () => {
+            origin = button.closest('figure');
+            const graphic = origin.querySelector('svg');
+            pick('#figtitle').textContent = graphic.getAttribute('aria-label');
+            canvas.append(graphic);
+            zoom.showModal();
+            scaleDiagram(small.matches ? 200 : 100);
+            pick('#pan').scrollTo(0, 0);
+        };
+    }
+    addEventListener('beforeprint', () => { if (zoom.open) {
+        zoom.close();
+        if (origin && canvas.firstElementChild)
+            origin.prepend(canvas.firstElementChild);
+    } });
+    root.classList.add('ready');
+    update();
+})();</script></body></html>

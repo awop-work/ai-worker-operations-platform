@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="276" viewBox="0 0 780 276" role="img" aria-labelledby="fig-api-boundaries-title" aria-describedby="fig-api-boundaries-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-api-boundaries-title">Protocolの参照と実行時の通信</title>
+  <desc id="fig-api-boundaries-desc">3つのアプリケーションは共通のProtocolを参照します。実行中はWebとRunnerがそれぞれの認証方法でControl Planeと通信します。</desc>
+  <defs>
+    <marker id="fig-api-boundaries-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="276" fill="#f7faf9"/>
+  <rect x="18" y="14" width="744" height="52" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="390" y="47" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Protocol    /    共通定義・ブラウザ用API・Runner用API</text>
+  <path d="M118 66 v46" stroke="#699a92" fill="none" stroke-dasharray="3 4" stroke-width="2"/>
+  <path d="M390 66 v46" stroke="#699a92" fill="none" stroke-dasharray="3 4" stroke-width="2"/>
+  <path d="M662 66 v46" stroke="#699a92" fill="none" stroke-dasharray="3 4" stroke-width="2"/>
+  <text x="248" y="96" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">定義を参照</text>
+  <text x="526" y="96" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">定義を参照</text>
+  <rect x="18" y="112" width="200" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="118" y="144" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Web</text>
+  <text x="118" y="167" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">ブラウザの操作</text>
+  <rect x="286" y="112" width="208" height="74" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="390" y="144" fill="#ffffff" font-size="19" font-weight="700" text-anchor="middle">Control Plane</text>
+  <text x="390" y="167" fill="#c7f3e8" font-size="15" font-weight="550" text-anchor="middle">認可・状態の確定</text>
+  <rect x="562" y="112" width="200" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="662" y="144" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Local Runner</text>
+  <text x="662" y="167" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">端末での実行</text>
+  <path d="M218 149 H284" fill="none" stroke="#204a60" stroke-width="2.4" marker-start="url(#fig-api-boundaries-next)" marker-end="url(#fig-api-boundaries-next)"/>
+  <path d="M494 149 H560" fill="none" stroke="#204a60" stroke-width="2.4" marker-start="url(#fig-api-boundaries-next)" marker-end="url(#fig-api-boundaries-next)"/>
+  <rect x="18" y="209" width="359" height="50" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="197.5" y="240" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">ブラウザ    /    セッションCookie</text>
+  <rect x="403" y="209" width="359" height="50" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="582.5" y="240" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">登録後    /    Runner専用の認証情報</text>
+</svg>

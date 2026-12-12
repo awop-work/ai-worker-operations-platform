@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="650" viewBox="0 0 780 650" role="img" aria-labelledby="fig-logical-improvement-title" aria-describedby="fig-logical-improvement-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-logical-improvement-title">論理ER図 顧客プロジェクトの改善提案</title>
+  <desc id="fig-logical-improvement-desc">同じ原因と修正を持つ提案に原典となるチケットを結び、採用確定で初めて通常の依頼が1件できる。</desc>
+  <rect x="0" y="0" width="780" height="650" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <text x="10" y="26" font-size="15.5" font-weight="650" fill="#0b6b63" text-anchor="start">顧客プロジェクト内の関係</text>
+  <text x="768" y="26" font-size="14.8" font-weight="500" fill="#435f70" text-anchor="end">1  必ず1件      0..1  最大1件      0..N  0件以上</text>
+  <rect x="14" y="49" width="310" height="111" rx="7" fill="white" stroke="#99bcbd" stroke-width="1.4"/>
+  <rect x="14" y="49" width="310" height="42" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M14 83 h310 v8 h-310 Z" fill="#0b6b63"/>
+  <text x="30" y="77" font-size="17.8" font-weight="650" fill="white" text-anchor="start">出典のチケット（Task）</text>
+  <text x="30" y="117" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">チケットの目的</text>
+  <text x="30" y="146" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">検証結果</text>
+  <rect x="456" y="49" width="310" height="111" rx="7" fill="white" stroke="#99bcbd" stroke-width="1.4"/>
+  <rect x="456" y="49" width="310" height="42" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M456 83 h310 v8 h-310 Z" fill="#0b6b63"/>
+  <text x="472" y="77" font-size="17.8" font-weight="650" fill="white" text-anchor="start">出典へのリンク</text>
+  <text x="472" y="117" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">元のチケットと提案の組</text>
+  <text x="472" y="146" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">同じ組を重複して残さない</text>
+  <rect x="14" y="259" width="310" height="111" rx="7" fill="white" stroke="#99bcbd" stroke-width="1.4"/>
+  <rect x="14" y="259" width="310" height="42" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M14 293 h310 v8 h-310 Z" fill="#0b6b63"/>
+  <text x="30" y="287" font-size="17.8" font-weight="650" fill="white" text-anchor="start">顧客プロジェクト</text>
+  <text x="30" y="327" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">参加者と役割</text>
+  <text x="30" y="356" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">改善対象のリポジトリ</text>
+  <rect x="456" y="259" width="310" height="111" rx="7" fill="white" stroke="#99bcbd" stroke-width="1.4"/>
+  <rect x="456" y="259" width="310" height="42" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M456 293 h310 v8 h-310 Z" fill="#0b6b63"/>
+  <text x="472" y="287" font-size="17.8" font-weight="650" fill="white" text-anchor="start">改善提案</text>
+  <text x="472" y="327" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">発生箇所、問題の内容</text>
+  <text x="472" y="356" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">改善案、確認方法、採否</text>
+  <rect x="14" y="469" width="310" height="111" rx="7" fill="white" stroke="#dbbf94" stroke-width="1.4"/>
+  <rect x="14" y="469" width="310" height="42" rx="7" fill="#86511c" stroke="none" stroke-width="1.4"/>
+  <path d="M14 503 h310 v8 h-310 Z" fill="#86511c"/>
+  <text x="30" y="497" font-size="17.8" font-weight="650" fill="white" text-anchor="start">採用を確定した管理者</text>
+  <text x="30" y="537" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">対象のプロジェクトでの権限</text>
+  <text x="30" y="566" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">先に採用した人が依頼者</text>
+  <rect x="456" y="469" width="310" height="111" rx="7" fill="white" stroke="#dbbf94" stroke-width="1.4"/>
+  <rect x="456" y="469" width="310" height="42" rx="7" fill="#86511c" stroke="none" stroke-width="1.4"/>
+  <path d="M456 503 h310 v8 h-310 Z" fill="#86511c"/>
+  <text x="472" y="497" font-size="17.8" font-weight="650" fill="white" text-anchor="start">採用で作る通常の依頼</text>
+  <text x="472" y="537" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">改善の目的、依頼者</text>
+  <text x="472" y="566" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">契約へ引き継ぐ確認方法</text>
+  <path d="M324 104 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(324 104) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(456 104) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="346" y="90" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="434" y="90" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <path d="M324 314 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(324 314) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(456 314) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="346" y="300" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="434" y="300" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <path d="M324 524 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(324 524) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(456 524) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="346" y="510" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="434" y="510" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <path d="M611 160 v99" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(611 160) rotate(90)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(611 259) rotate(270)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="627" y="181" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="627" y="248" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <path d="M611 370 v99" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(611 370) rotate(90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(611 469) rotate(270)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="627" y="391" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="627" y="458" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="594" y="422" font-size="15" font-weight="650" fill="#875217" text-anchor="end">採用時のみ</text>
+  <path d="M12 601 H768" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="390" y="632" font-size="15.4" font-weight="550" fill="#435f70" text-anchor="middle">出典を追加しても提案は1件です。採用の再送で依頼が増えることもありません。</text>
+</svg>

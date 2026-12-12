@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="518" viewBox="0 0 780 518" role="img" aria-labelledby="fig-seq-r2-investigate-title" aria-describedby="fig-seq-r2-investigate-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-seq-r2-investigate-title">中止した調査のやり直し</title>
+  <desc id="fig-seq-r2-investigate-desc">Control Plane、先行する調査が中止。Control Planeから計画の確認者へ、依存する実装は待機。計画の確認者からControl Planeへ、同じ範囲で依頼を継続。Control Plane、新しい調査を元の実装に紐づけ。Control Planeから調査側のRunnerへ、受領した調査を実行。調査側のRunnerからControl Planeへ、調査の結果と根拠。Control Plane、実装は結果の反映待ち。調査側のRunnerからControl Planeへ、Supervisorの更新案。Control Plane、契約と照合して実装に反映。Control Planeから計画の確認者へ、ほかの条件も満たせば受領可能。</desc>
+  <defs>
+    <marker id="fig-seq-r2-investigate-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-investigate-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-investigate-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="518" fill="#f7faf9"/>
+  <path d="M101 53 V508" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">計画の確認者</text>
+  <path d="M390 53 V508" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M679 53 V508" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">調査側のRunner</text>
+  <rect x="197.5" y="66" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="390" y="89" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">先行する調査が中止</text>
+  <text x="245.5" y="128" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">依存する実装は待機</text>
+  <path d="M388 139 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-investigate-hold)"/>
+  <text x="245.5" y="173" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">同じ範囲で依頼を継続</text>
+  <path d="M103 184 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-investigate-next)"/>
+  <rect x="197.5" y="201" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="224" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">新しい調査を元の実装に紐づけ</text>
+  <text x="534.5" y="263" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">受領した調査を実行</text>
+  <path d="M392 274 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-investigate-next)"/>
+  <text x="534.5" y="308" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">調査の結果と根拠</text>
+  <path d="M677 319 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-investigate-back)"/>
+  <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="390" y="359" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">実装は結果の反映待ち</text>
+  <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">Supervisorの更新案</text>
+  <path d="M677 409 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-investigate-back)"/>
+  <rect x="197.5" y="426" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="449" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約と照合して実装に反映</text>
+  <text x="245.5" y="488" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">ほかの条件も満たせば受領可能</text>
+  <path d="M388 499 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-investigate-back)"/>
+</svg>

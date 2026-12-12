@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="326" viewBox="0 0 780 326" role="img" aria-labelledby="fig-task-layout-title" aria-describedby="fig-task-layout-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-task-layout-title">受領直前のチケット詳細</title>
+  <desc id="fig-task-layout-desc">先行する調査の反映状況、変更範囲、検証条件、実行先を確認し、未割当のチケットを受領する場合の配置例です。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="326" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">ボード    /    チケットの詳細</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">受領可能    /    未割当</text>
+  <rect x="15" y="69" width="750" height="146" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"/>
+  <text x="32" y="104" fill="#143c4d" font-size="21" font-weight="700" text-anchor="start">注文履歴に配送予定日を表示する</text>
+  <text x="33" y="135" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">依存関係</text>
+  <text x="148" y="135" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">先行する調査は完了し、結果を反映済み</text>
+  <text x="33" y="165" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">変更範囲</text>
+  <text x="148" y="165" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">注文履歴の一覧と表示テスト</text>
+  <text x="33" y="195" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">検証条件</text>
+  <text x="148" y="195" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">予定日がある注文と未定の注文をそれぞれ確認する</text>
+  <rect x="15" y="226" width="750" height="86" rx="6" fill="#e5f3ee" stroke="#9ec7bc" stroke-width="1.4"/>
+  <text x="32" y="260" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">実行先</text>
+  <rect x="108" y="232" width="192" height="43" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="204" y="259" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">開発用 Mac     ▾</text>
+  <text x="32" y="296" fill="#143c4d" font-size="15" font-weight="550" text-anchor="start">受領すると自分が担当になり、選んだRunnerで実行を開始します。</text>
+  <rect x="531" y="239" width="216" height="44" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="639" y="267" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">引き受けて開始</text>
+</svg>

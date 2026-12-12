@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="320" viewBox="0 0 780 320" role="img" aria-labelledby="fig-request-layout-title" aria-describedby="fig-request-layout-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-request-layout-title">相談と契約の承認画面</title>
+  <desc id="fig-request-layout-desc">注文履歴に配送予定日を表示する依頼。非公開の会話を左に、契約の要点と承認操作を右に配置した抜粋例です。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="320" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">注文管理    /    相談</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">依頼者本人のみ</text>
+  <rect x="15" y="69" width="335" height="237" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"/>
+  <rect x="362" y="69" width="403" height="237" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"/>
+  <text x="34" y="101" fill="#143c4d" font-size="19" font-weight="700" text-anchor="start">相談の候補</text>
+  <rect x="33" y="116" width="298" height="42" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="182" y="143" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文履歴に配送予定日を表示</text>
+  <text x="35" y="190" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">確認したいこと</text>
+  <text x="35" y="217" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">予定日が未定の場合は？</text>
+  <text x="35" y="251" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">依頼者の回答</text>
+  <text x="35" y="281" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">「未定」と表示します。</text>
+  <text x="381" y="101" fill="#143c4d" font-size="19" font-weight="700" text-anchor="start">契約案   /   第2版</text>
+  <text x="381" y="136" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">目的</text>
+  <text x="480" y="136" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">配送予定日を一覧で確認する</text>
+  <text x="381" y="167" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">範囲</text>
+  <text x="480" y="167" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">注文履歴の一覧表示</text>
+  <text x="381" y="198" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">対象外</text>
+  <text x="480" y="198" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">通知メールの変更</text>
+  <text x="381" y="229" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">完了条件</text>
+  <text x="480" y="229" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">日付と「未定」を区別できる</text>
+  <rect x="381" y="248" width="135" height="42" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="448.5" y="275" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">相談に戻る</text>
+  <rect x="526" y="248" width="221" height="42" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="636.5" y="275" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">この版を承認する</text>
+</svg>

@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="648" viewBox="0 0 780 648" role="img" aria-labelledby="fig-er-map-node-title" aria-describedby="fig-er-map-node-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-er-map-node-title">物理ER図 構成要素とその版の関係</title>
+  <desc id="fig-er-map-node-desc">構成要素の識別子が同じでも、表示名や親子関係は版によって変わります。要素間の関係は同じ版の中で記録します。 map_version_nodes (project_id, map_node_id) → map_nodes (project_id, map_node_id)。map_version_nodes (project_id, map_version_id) → map_versions (project_id, map_version_id)。map_edges (project_id, map_version_id, source_node_id) → map_version_nodes (project_id, map_version_id, map_node_id)。</desc>
+  <rect x="0" y="0" width="780" height="648" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <rect x="9" y="12" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="24" y="26.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="47" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">主キー</text>
+  <rect x="116" y="12" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="131" y="26.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="154" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">外部キー</text>
+  <text x="237" y="27" font-size="14.5" font-weight="600" fill="#15384c" text-anchor="start">?  NULL可</text>
+  <path d="M337 10 V33" stroke="#b0c8ca" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+  <text x="356" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="376" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">必ず1件</text>
+  <text x="470" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="517" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0か1件</text>
+  <text x="615" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="662" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0件以上</text>
+  <g data-table="map_version_nodes">
+  <rect x="8" y="201" width="328" height="244" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="8" y="201" width="328" height="59" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M8 251 h328 v9 h-328 Z" fill="#0b6b63"/>
+  <text x="21" y="225" font-size="17.2" font-weight="650" fill="white" text-anchor="start">版ごとの構成要素</text>
+  <text x="21" y="248" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_version_nodes</text>
+  <g data-column="map_version_node_id">
+  <rect x="16.5" y="268.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="283.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="55" y="283.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_version_node_id</text>
+  <text x="327" y="283.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M9 297 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="305.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="320.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="320.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="327" y="320.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="map_node_id">
+  <path d="M9 334 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="342.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="357.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="357.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_node_id</text>
+  <text x="327" y="357.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="map_version_id">
+  <path d="M9 371 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="379.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="394.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="394.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_version_id</text>
+  <text x="327" y="394.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="display_name">
+  <path d="M9 408 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <text x="21" y="431.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">display_name</text>
+  <text x="327" y="431.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  </g>
+  <g data-table="map_nodes">
+  <rect x="444" y="49" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="49" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 99 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="73" font-size="17.2" font-weight="650" fill="white" text-anchor="start">構成要素</text>
+  <text x="457" y="96" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_nodes</text>
+  <g data-column="map_node_id">
+  <rect x="452.5" y="113.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="128.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="128.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_node_id</text>
+  <text x="763" y="128.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 139 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="144.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="159.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="159.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="159.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="map_kind">
+  <path d="M445 170 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <text x="457" y="190.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_kind</text>
+  <text x="763" y="190.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  </g>
+  <g data-fk="map_version_nodes_project_id_map_node_id_fkey" data-parent="1" data-child="0..N">
+  <title>map_version_nodes (project_id, map_node_id) → map_nodes (project_id, map_node_id)</title>
+  <path d="M336 222 H390 V125 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 222) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(444 125) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="359" y="207" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="421" y="110" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  </g>
+  <g data-table="map_versions">
+  <rect x="444" y="232" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="232" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 282 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="256" font-size="17.2" font-weight="650" fill="white" text-anchor="start">構成マップの版</text>
+  <text x="457" y="279" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_versions</text>
+  <g data-column="map_version_id">
+  <rect x="452.5" y="296.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="311.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="311.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_version_id</text>
+  <text x="763" y="311.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 322 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="327.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="342.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="342.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="342.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="version_number">
+  <path d="M445 353 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <text x="457" y="373.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">version_number</text>
+  <text x="763" y="373.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">INT</text>
+  </g>
+  </g>
+  <g data-fk="map_version_nodes_project_id_map_version_id_fkey" data-parent="1" data-child="0..N">
+  <title>map_version_nodes (project_id, map_version_id) → map_versions (project_id, map_version_id)</title>
+  <path d="M336 323 H390 V308 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 323) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(444 308) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="359" y="308" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="421" y="293" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  </g>
+  <g data-table="map_edges">
+  <rect x="444" y="414" width="328" height="183" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="414" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 464 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="438" font-size="17.2" font-weight="650" fill="white" text-anchor="start">要素間の関係</text>
+  <text x="457" y="461" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_edges</text>
+  <g data-column="map_edge_id">
+  <rect x="452.5" y="478.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="493.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="493.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_edge_id</text>
+  <text x="763" y="493.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 504 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="509.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="524.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="524.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="524.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="map_version_id">
+  <path d="M445 535 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="540.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="555.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="555.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">map_version_id</text>
+  <text x="763" y="555.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="source_node_id">
+  <path d="M445 566 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="571.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="586.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="586.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">source_node_id</text>
+  <text x="763" y="586.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  </g>
+  <g data-fk="map_edges_project_id_map_version_id_source_node_id_fkey" data-parent="1" data-child="0..N">
+  <title>map_edges (project_id, map_version_id, source_node_id) → map_version_nodes (project_id, map_version_id, map_node_id)</title>
+  <path d="M336 424 H390 V506 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 424) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(444 506) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="359" y="409" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="421" y="491" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <path d="M9 610 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="10" y="636" font-size="14.5" font-weight="650" fill="#0b6b63" text-anchor="start">構成マップと影響範囲</text>
+  <text x="770" y="636" font-size="14" font-weight="500" fill="#435f70" text-anchor="end">主な列と参照を抜粋  ·  複合外部キーは組ごとに1本の線で表示</text>
+</svg>

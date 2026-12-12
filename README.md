@@ -13,6 +13,8 @@ AWOPは、チームがAIに依頼した開発作業を管理するサービス�
 
 GitHubでは[Markdownの目次](basic-design/README.md)から各章を開けます。[HTML版](basic-design/awop-basic-design-release-2.html)を保存してブラウザで開くと、本文の検索や図の拡大ができます。印刷や配布には[PDF版（A4・32ページ）](basic-design/awop-basic-design-release-2.pdf)を使えます。
 
+[詳細設計書](detailed-design/README.md)は、画面・データベース・API・シーケンス・インフラの5冊と、別冊の[テーブル定義書](detailed-design/database/tables.md)で構成しています。操作別の索引から各冊の該当箇所へ移動できます。各冊のMarkdown、HTML、PDFは[分冊案内（HTML）](detailed-design/awop-detailed-design-release-2.html)から開けます。印刷する場合は[操作別のページ早見表（PDF）](detailed-design/awop-detailed-design-release-2.pdf)が便利です。
+
 ## ドキュメント一覧
 
 ### 要件と設計
@@ -22,7 +24,9 @@ GitHubでは[Markdownの目次](basic-design/README.md)から各章を開けま�
 | 機能の仕様を確認する | [要件の目次](requirements/README.md)・[機能から探す](requirements/README.md#機能から探す)・[第2リリースの要件](requirements/17-second-release.md) |
 | 公開の判断基準を確認する | [公開条件](requirements/11-release-plan.md)・[受け入れシナリオ](requirements/12-acceptance-scenarios.md)・[決定事項と未決事項](requirements/13-decisions.md) |
 | 構成と役割分担を調べる | [4つの構成要素](basic-design/01-overview.md#awopを構成する4つの要素)・[実行時の通信経路](basic-design/01-overview.md#実行時の通信経路)・[システム構成](detailed-design/architecture/system-architecture.md)・[リポジトリの境界](detailed-design/architecture/system-architecture.md#2-物理repository境界) |
-| 個別の設計を調べる | [データベースの制約と検証](detailed-design/database/table-definition-evidence.md)・[APIと通信契約](detailed-design/api/README.md)・[作業画面の設計案](detailed-design/ui/awop-09-18-workspace-redesign.md)・[画面の参考資料](detailed-design/ui/references/awop-console-v7/README.md) |
+| 個別の設計を調べる | [画面設計書](detailed-design/ui/README.md)・[データベース設計書](detailed-design/database/README.md)・[API設計書](detailed-design/api/README.md)・[シーケンス図](detailed-design/sequence/README.md)・[インフラ設計書](detailed-design/infrastructure/README.md) |
+| テーブルやAPIを検索する | [DB全体図](detailed-design/database/README.md#データベース全体図)・[機能別の物理ER図](detailed-design/database/README.md#機能別の物理er図)・[テーブル定義書](detailed-design/database/tables.md)・[操作別API一覧](detailed-design/api/operations.md)・[データベースの制約と検証](detailed-design/database/table-definition-evidence.md) |
+| 画面の設計案を見る | [作業画面の設計案](detailed-design/ui/awop-09-18-workspace-redesign.md)・[画面の参考資料](detailed-design/ui/references/awop-console-v7/README.md) |
 | 設計判断の背景を調べる | [設計判断の記録（ADR）](decisions/)・[リポジトリの分離](decisions/0008-decoupled-application-and-repository-boundaries.md)・[Control Planeの業務処理と永続化](decisions/0009-control-plane-crate-ownership.md) |
 
 ### 開発と運用

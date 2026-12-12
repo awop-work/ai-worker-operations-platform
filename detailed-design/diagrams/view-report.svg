@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="333" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-report-title" aria-describedby="fig-view-report-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-view-report-title">AWOPへの報告と取消し</title>
+  <desc id="fig-view-report-desc">送信前の確認。手順名は検証結果の引き継ぎ。症状は次の計画で検証結果を参照できない。改善案は直前の検証結果を計画に引き継ぐ。操作は「元の提案に戻る」と「AWOPに報告」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">AWOPへの報告  /  注文管理</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">送信前の確認</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">手順名</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"/>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">検証結果の引き継ぎ</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">症状</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"/>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">次の計画で検証結果を参照できない</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">改善案</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"/>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">直前の検証結果を計画に引き継ぐ</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">元の提案に戻る</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">AWOPに報告</text>
+</svg>
