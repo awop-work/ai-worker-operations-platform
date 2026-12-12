@@ -272,11 +272,13 @@ BLOCKEDは利用者向けのTask状態ではなく、WAITINGになった理由�
 - 依存Taskの未完了
 - Requesterの承認待ち
 - 仕様確認
-- 明示Assignee未設定またはRole／Permission不足
+- 実行前に担当者の指定が必要だが未指定の場合、またはRole／Permissionが不足している場合
 - Runnerのオフライン
 - Repositoryまたは基準Branchの不整合
 - 外部サービスまたはCIの待機
 - 競合以外の実行条件不足
+
+[本人への割当と受領を同時に確定できる未割当Task](./06-task-assignment.md#91-手動受領)は、未割当だけを理由にBLOCKEDにしない。受領候補に含め、自己割当でQueue投入日時や元の待ち順を変えない。依存関係、競合、権限など、ほかの受領条件は通常どおり確認する。
 
 ### 12.2 回復手順
 

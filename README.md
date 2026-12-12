@@ -45,6 +45,10 @@ GitHubでは[Markdownの目次](basic-design/README.md)から各章を開けま�
 
 過去のチケットや作業記録に記載されたパスは、[資料の移動先一覧](archive/paths.md)から探せます。
 
+## ローカル環境の構築
+
+WebとControl Planeを手元で起動するには、[ローカル開発の手順](development/setup/local-development.md)に沿ってリポジトリと環境変数を準備します。DBの設定は[開発用PostgreSQL](development/setup/local-postgresql.md)を参照してください。
+
 ## 実装リポジトリ
 
 - APIとワークフローを管理するRustサーバー [`awop-control-plane`](https://github.com/awop-work/awop-control-plane)

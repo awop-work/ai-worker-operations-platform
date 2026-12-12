@@ -94,9 +94,9 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 
 ### 18.1 Security
 
-- Web、Runner、Queue、Artifactの全操作でProject間を分離し、参加していないProjectの存在も推測させない
+- Web、Runner、Queue、Artifactの全操作で[Project間の分離](./02-project-access.md#45-project-scopeの強制)を守り、参加していないProjectの存在も推測させない。例外は[受付済みのお問い合わせ](./16-awop-feedback.md#243-お問い合わせの閲覧)で、AWOP開発Projectの現管理者に限り、手順名、症状、改善案、報告時点のProject名の4項目を開示する。閲覧のたびに権限を確認し、監査記録を残す
 - RepositoryのCanonical Identityはサービス全体で一意にし、Branch、表示名、SSH／HTTPS aliasを使ったProject越境登録を許可しない。登録競争の拒否は他Projectの情報を開示しない
-- Runner CredentialはKeychainへ保存してLifecycleを管理し、GitとAI CLIの認証情報はControl Serverへ送らない
+- 登録時に発行するRunnerの認証情報は、[Mac版](./05-local-runner.md#81-導入)ではmacOS Keychainに、[devコンテナ版](./05-local-runner.md#89-devコンテナ内のrunner)ではコンテナ内のAWOP専用領域に保存する。devコンテナ版ではTask中のAI CLIやリポジトリのコマンドから読み取れないようにする。両環境で[登録から失効まで](./05-local-runner.md#86-runner-credentialとmessage認可)を管理し、GitとAI CLIの認証情報はControl Serverへ送らない
 - Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
 - AI CLIとTest CommandへTaskに不要な認証情報を渡さない
 - BrowserとRunnerの通信をTLSで保護し、権限、承認、外部Git操作、Runner失効、Cancelを監査する

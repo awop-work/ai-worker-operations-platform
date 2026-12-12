@@ -45,7 +45,7 @@ stateDiagram-v2
 | Lease | ExecutionがRunnerの実行枠を使用する権利 |
 | Change Reservation | 未統合の変更範囲を保持し、他Taskとの競合判定に使う記録 |
 | Checkpoint | Taskを安全に止め、同じRunner上のWorktreeから別のExecutionとして再開するための情報。実行中processのメモリSnapshotではない |
-| Human Gate | Task作成後に人間の仕様判断または例外判断を待つ記録。対応Taskの表示状態はWAITINGとする |
+| Human Gate | Task作成後に人の仕様判断や例外判断を求め、回答と履歴を残す記録。契約内の範囲追加では、独立した作業を続けられる間は `IN_PROGRESS`、判断を待つ作業だけになったら `WAITING` とする |
 
 Task AssigneeとRunner Ownerは通常同じユーザーになる。
 
@@ -65,7 +65,9 @@ Taskの表示状態とExecution内の工程は7.1に定める。
 
 Taskの利用者向け状態はControl Serverだけが変更する。同時更新が起きた場合は古い状態を基準にした更新を拒否し、最新状態で判定し直す。
 
-Human GateはTaskをWAITINGにし、エスカレーション時も同じGateへ判断履歴を残す。
+[契約内で変更箇所を追加する場合](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)、承認が必要な箇所と判断に依存する作業を止める。承認結果にかかわらず続けられる作業が残る間はTaskを `IN_PROGRESS` に保ち、判断待ちの作業だけになった時点で `WAITING` に移す。判断を引き継ぐ場合も同じHuman Gateに履歴を残す。
+
+[契約の再承認](#65-承認とtask分割)が必要な場合は、独立した作業も含めてTask全体を停止し、`WAITING` にする。
 
 ## 6. RequestとTask Contract <!-- awop-requirement-id: REQ-03-06 -->
 

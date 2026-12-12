@@ -115,6 +115,8 @@ Control Serverは、Browser SessionまたはRunnerの認証情報とProjectへ�
 
 Web、Runner、Queue、Artifactの各操作で同じ分離規則を適用し、参加していないProjectのデータや、その存在を推測できる情報を返さない。
 
+例外は、顧客が明示的に報告し、AWOPが受け付けた[お問い合わせの閲覧](./16-awop-feedback.md#243-お問い合わせの閲覧)に限る。AWOP開発Projectの現管理者が閲覧できるのは、AWOPの手順名、症状、改善案、報告時点のProject名の4項目だけとする。報告元のProjectを削除した後は名前を「削除済みのProject」に置き換える。この権限で報告元のProjectや元のTask、会話にはアクセスできない。
+
 ユーザーをProjectから外した場合、そのProjectに対するBrowserとRunnerの権限を失効させる。実行中のTaskは安全に停止してWAITINGにし、別ユーザーへ自動移行しない。
 
 同じユーザーが参加している他Projectの権限とRunner Bindingは維持する。
