@@ -1,6 +1,6 @@
 # Local Runner
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## 通信断から再開まで
 
@@ -27,23 +27,25 @@ flowchart TB
 
 ### 8.1 導入
 
-各ユーザーは自分のPCへLocal Runnerをインストールし、自分のアカウントへ登録する。
+利用者はMac版アプリまたはLinux devコンテナ版CLIを自分のAWOPアカウントに登録する。同じ利用者が複数のRunnerを登録できる。WebのRunner設定ページで導入方法を選び、各環境の手順でペアリングする。
 
-初期対応OSはmacOSとする。
+#### Mac版の配布と導入
 
-公開ベータの正式な配布入口は、`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページとする。ページには現行Version、対応環境（Apple Silicon上のmacOS 26.xのみ）、SHA-256 checksum、署名・notarizationの確認方法、Version付きDMGへのDownload Link、User scopeでのinstall・手動更新・uninstall手順を掲載する。初期配布物は、Developer ID Applicationで署名しApple notarizationの成功を確認したRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きDMGとする。DMGにはAWOP Runner.appとApplicationsへの導線を含め、利用者はAppをApplicationsへドラッグして起動する。利用者にNode.jsの事前導入を要求しない。Intel Mac、macOS 25以前、Windows、Linuxは初期対応環境として表示しない。
+Mac版の正式な配布入口は、`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページとする。ページには現行Version、対応環境（Apple Silicon上のmacOS 26.xのみ）、SHA-256 checksum、署名・notarizationの確認方法、Version付きDMGへのDownload Link、User scopeでのinstall・手動更新・uninstall手順を掲載する。配布物は、Developer ID Applicationで署名しApple notarizationの成功を確認したRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きDMGとする。DMGにはAWOP Runner.appとApplicationsへの導線を含め、利用者はAppをApplicationsへドラッグして起動する。利用者にNode.jsの事前導入を要求しない。Intel Mac、macOS 25以前、Windows、LinuxはMac版の対応環境に含めない。
 
 Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない。配布する各Versionは、利用者が取得した配布物で署名とnotarizationを検証できる状態にする。
+
+#### ペアリングと登録情報
 
 Local Runnerは1台で複数のProjectとRepositoryへ接続できる。
 
 初回設定では、Webアプリケーションが有効期限10分のPairing Codeを発行する。
 
-ユーザーはAWOP Runner.appを開き、設定画面からServer URLとPairing Codeを指定して登録する。初回起動からUser scopeの導入と登録を進め、利用者にinstall／registerコマンドの手入力を要求しない。Runnerが起動・管理するCodexなどのAI CLIは既存の実行境界を使う。
+Mac版のユーザーはAWOP Runner.appを開き、設定画面からServer URLとPairing Codeを指定して登録する。初回起動からUser scopeの導入と登録を進め、利用者にinstall／registerコマンドの手入力を要求しない。Runnerが起動・管理するCodexなどのAI CLIは既存の実行境界を使う。
 
 Pairing Codeは一回の登録にだけ使用でき、使用後または期限切れ後は再利用できない。
 
-登録時に発行するRunner Device CredentialはRunner ID、Runner Owner、Control ServerへBindingし、macOS Keychainへ保存する。
+登録時に発行するRunner Device CredentialはRunner ID、Runner Owner、Control ServerへBindingし、Mac版ではmacOS Keychain、[devコンテナ版](#89-devコンテナ内のrunner)ではコンテナ内のAWOP専用領域に保存する。
 
 Runnerの認証情報は期限、更新、失効を管理できるようにする。Runnerを削除した場合やユーザーの権限が失われた場合は、接続中のRunnerを含めて利用を停止する。
 
@@ -51,9 +53,9 @@ Runnerの認証情報は期限、更新、失効を管理できるようにす�
 
 ### 8.2 自動起動と利用可否
 
-Local RunnerはmacOSのログイン時にLaunchAgentとして起動する。
+Mac版はmacOSのログイン時にLaunchAgentとして起動する。devコンテナ版は登録済みのコンテナ起動時に起動する。
 
-Runnerの初回導入・登録だけではTaskを受領しない。アプリの「実行を許可」をTask受領への同意とし、Repository実行許可とMac内の設定の永続保存が成功した後、現在の接続と実行準備を確認してAVAILABLEへ自動で変更する。Server側のRepository許可だけ、保存失敗、接続未確認の状態ではAVAILABLEにしない。
+Runnerの初回導入・登録だけではTaskを受領しない。Mac版ではアプリの「実行を許可」をTask受領への同意とし、Repository実行許可とMac内の設定の永続保存が成功した後、現在の接続と実行準備を確認してAVAILABLEへ自動で変更する。Server側のRepository許可だけ、保存失敗、接続未確認の状態ではAVAILABLEにしない。
 
 Task受領への同意が未設定、受領を許可、ユーザーが手動で一時停止、の意思を永続化し、通信断・復旧・安全確認による実効状態と区別する。再接続・ログイン・Runner再起動の直後は安全な受領停止状態から開始し、同意がありローカル設定・接続・既存安全条件を確認できた場合だけAVAILABLEへ戻す。手動の一時停止は再接続やRepository追加で解除しない。
 
@@ -63,9 +65,11 @@ Cancel済みTaskのローカル整理中または整理失敗後も、ユーザ�
 
 ブラウザを開いたことをRunner起動条件にはしない。
 
+#### Mac版のインストールと削除
+
 installはUser scopeに限定し、管理者権限やSystem-wide installを要求しない。利用者は配布物のchecksum、署名、notarizationを確認してから、AWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgentとPairingをAppの導入・登録操作から設定する。未登録では可視の設定画面を表示し、常駐プロセスの再起動ループを作らない。
 
-手動更新は同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、安全な受領停止状態での再起動を行う。保存された受領の意思と設定・接続・安全条件を照合してから利用可否を確定する。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
+[本人が開始した更新](#88-mac版runnerアプリの更新)では同じRunner設定・CLI利用手順ページから新Versionを取得し、検証後にRunnerを停止してVersion付きDirectoryへ展開し、local state migration、current Versionの切替、安全な受領停止状態での再起動を行う。保存された受領の意思と設定・接続・安全条件を照合してから利用可否を確定する。失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない。
 
 uninstallは対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有のlocal state、対象Runner Device Credentialを対象確認して削除する。利用者のRepository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。登録済みRunnerのuninstallは、そのDevice CredentialでServer側の自己登録解除を確認してからMac内を削除する。解除により当該Runnerの全Project／Repository連携・Credential・Sessionを失効し、履歴は保持する。解除確認に失敗した場合は停止状態でApp・認証情報・登録stateを保持し、同じ画面から再試行できるようにする。Webでの追加の登録削除は要求しない。応答紛失後も解除完了を安全に確認できるようにし、失効Credentialを通常認証へ再利用しない。
 
@@ -79,7 +83,7 @@ Project Adminは他ユーザーのPC上限を上書きしない。
 
 Runner Ownerは、将来、全体の同時実行数とWorker種別ごとの上限を設定できる。
 
-初期リリースでは、1台のRunnerにつき重いExecutionを1件までとする。
+1台のRunnerにつき重いExecutionは同時に1件までとする。Mac版でTaskを実行中でも、本人のdevコンテナ版で、依存や競合のない別のTaskを受領できる。手動の[改善解析](./15-improvement-proposals.md#232-手動の改善解析)は選択したRunnerの実行枠が空くまで待つ。
 
 Heartbeat送信やArtifact転送などの軽量処理は別枠で動作できる。
 
@@ -148,7 +152,7 @@ Project AdminはProjectで使用するRepositoryと基準Branchを登録する�
 
 Project Adminは、他ユーザーのPC上でRepositoryの実行を一方的に許可できない。Public RepositoryとPrivate Repositoryのどちらも登録できる。
 
-AI CLIとRepository由来CommandはTask単位で実行し、Task取消しやTimeout時に停止できるようにする。
+Taskの実行に使うAI CLIとRepository由来CommandはTask単位で実行し、Task取消しやTimeout時に停止できるようにする。[依頼作成](./03-request-contract.md#61-request作成)、[候補の照会](./06-task-assignment.md#95-次に着手するチケットの提案)、[改善解析](./15-improvement-proposals.md#232-手動の改善解析)、[AWOP本体の改善の確認方法の提案](./16-awop-feedback.md#245-採用と検証)では、それぞれの操作権限と入力範囲を確認する。これらの操作にTaskの受領は必要ない。
 
 Task AssigneeがAI CLIから受領したTaskでは、RunnerがWorkerの実行と結果通知を管理し、受領した対話Sessionを利用者向けCoordinatorとして維持する。Workerが追加判断を要する場合は結果をそのCLIへ返し、Runnerが利用者の許可を代行しない。CLI Sessionが切断された場合は判断待ちの作業を停止し、Control Serverへ安全な待機理由を通知する。Runnerは正式Task状態をCLI Sessionだけに保持しない。
 
@@ -164,6 +168,66 @@ localhost、LAN、link-local addressへの接続も、Runner Ownerが明示的�
 
 必要な実行制限を適用できないRunnerでは、Implementation TaskとRepository由来Commandの受領をdisabledにし、設定手順を表示する。
 
-未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗の配布物またはRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。Installer、DMG／PKG、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない。
+Mac版で未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗の配布物またはRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。PKG Installer、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は対象外とする。
 
-初期リリースでは、自分またはチームが管理し、Runner Ownerが内容を信頼したRepositoryを対象にする。第三者の未知のRepositoryを安全に実行する機能は扱わない。
+Mac版とdevコンテナ版は、自分またはチームが管理し、Runner Ownerが内容を信頼したRepositoryを対象にする。第三者の未知のRepositoryを安全に実行する機能は扱わない。
+
+### 8.8 Mac版Runnerアプリの更新
+
+MacのRunnerが新版を検出すると、macOSの通知で利用者に知らせる。通知を押すとAWOP Runnerアプリが開き、「更新する」ボタンが表示される。利用者が通知を閉じた場合やmacOSの通知を無効にしている場合も、Runnerアプリを自分で開いて更新できる。
+
+通知を押してアプリを開いただけでは、現在の版で動作を続ける。「更新する」を押した時点でこのMacのRunnerがTaskを実行中の場合は、「作業が終わってから更新してください」と表示する。作業は中断せず、更新を予約しない。新しいTaskの受領設定も変更しない。
+
+実行中の処理が終わった後、利用者がもう一度「更新する」を押すと、アプリはRunnerの状態を再確認する。最初から実行中の処理がなければ、初回の操作で更新を開始する。アプリは[配布物を検証](./10-deployment-and-quality.md#187-配布物の検証とログアウト)し、安全にRunnerを停止できることを確認してから、このMacの登録情報を引き継いで新版に切り替える。
+
+更新後は受領を停止した状態で起動し、本人の設定と接続・実行準備を確認する。手動で一時停止していた場合は、その設定を維持する。更新に失敗した場合は、旧版と更新前の状態を保持して安全に停止し、利用者に失敗したことを知らせる。[既存の更新・再起動手順](./05-local-runner.md#82-自動起動と利用可否)
+
+### 8.9 devコンテナ内のRunner
+
+Linux devコンテナ版RunnerはCLIのみを配布し、ARM64版とAMD64版の両方を作成する。今回の動作テストはApple Silicon Mac上のARM64版に限り、AMD64版は未検証と明記する。開発者はコンテナ内のターミナルから導入、ペアリング、対象リポジトリの実行許可、更新、アンインストールを行える。
+
+Runner CLIでは、登録、リポジトリの実行許可、状態確認、更新、アンインストールに、目的を表す短いコマンド名を使う。ヘルプには用途ごとの入力例を日本語で表示する。初めて使う開発者がヘルプから登録手順を見つけ、登録後は次に何をすればTaskを受領できるか分かるようにする。状態確認では、受領できない理由と次に取れる操作を示す。
+
+Macを使う開発者は、ホストにAWOP Runnerアプリをインストールせずに、プロジェクトのLinux devコンテナ内にRunnerを導入し、自分のアカウントに登録できる。本人のTask受領、Runnerによる実行、Control Serverへの結果返送までをコンテナ内で行える。第2リリースで対応環境として表示するのは、Apple Silicon Mac上のLinux devコンテナ（ARM64）に限る。Windows上のdevコンテナは、Macでの検証結果をもとに検証の範囲と時期を決め、実機で確認してから対応環境に加える。Windowsに直接インストールするRunnerアプリは、将来のリリースでの配信を目指す。[Runnerの登録と実行条件](./05-local-runner.md)・[Runnerの対応環境](./13-decisions.md#b-06-承認済み決定)
+
+個人利用では、開発者はWebのRunner設定ページで導入手順を開き、登録コードを発行する。起動中の自分のdevコンテナのターミナルでRunnerをインストールし、そのコードでペアリングする。チームのリポジトリや共有のコンテナ設定を変更する必要はない。この方法で導入したコンテナを作り直した場合は、Runnerを再インストールし、新しいRunnerとしてペアリングする。[初回登録の手順](./05-local-runner.md#81-導入)
+
+チームで利用する場合は、Runner本体をビルド時に組み込む設定をプロジェクトで共有できる。各開発者は、その設定から作った自分のコンテナを自分のAWOPアカウントとペアリングする。同じ設定を使った開発者のRunnerは、所有者ごとに個別に登録される。
+
+どちらの導入方法でも、ペアリング直後はTaskの受領を停止している。本人がコンテナ内の対象リポジトリを選んで実行を許可し、設定の保存と接続・実行準備の確認が済むと、そのRunnerでTaskを受領できる。以降はWebの「Runner」から新しいTaskの受領を一時停止・再開できる。[受領への同意と一時停止](./05-local-runner.md#82-自動起動と利用可否)・[リポジトリごとの実行許可](./05-local-runner.md#87-local-runnerの実行境界)
+
+#### 起動と再接続
+
+個人で導入した場合もチームで組み込んだ場合も、登録済みのdevコンテナを起動すると、Runnerが自動で起動して同じRunner IDでControl Serverに再接続する。開発者は起動のたびにコマンドを入力したり、ペアリングし直したりする必要がない。
+
+Runnerの起動だけで新しいTaskを受領したり、重い解析を始めたりしない。本人が新しいTaskの受領を一時停止していた場合、再接続後も一時停止を維持する。新しいTaskは、通常の受領条件を満たし、本人がWebかAI CLIで受領したときに開始する。[起動時の制約](./10-deployment-and-quality.md#185-pc負荷とai利用量)・[Taskの手動受領](./06-task-assignment.md#91-手動受領)
+
+#### 作り直しと更新
+
+コンテナを作り直した場合、開発者は新しいRunnerを登録する手続きの中で、自分のどのRunnerを置き換えるか指定する。Control Serverは本人の所有を確認し、新しいRunnerの登録と同時に、指定された旧Runnerの登録を削除する。別途Webから削除する操作は不要とする。新しい登録が成立しなければ、旧登録も削除しない。
+
+旧Runnerは一覧と実行候補から外す。旧Runnerの認証情報と接続セッションを失効させ、すべてのProject・リポジトリとの連携を解除する。過去の実行履歴は残す。新しいRunnerでは本人がリポジトリの実行を改めて許可する。別のコンテナを追加しただけで、既存のRunnerの登録を削除しない。
+
+| 開発者の操作 | 期待する動作 |
+| --- | --- |
+| 登録済みのコンテナを停止し、同じコンテナを起動する | Runnerが自動で再接続する。中断したTaskは、再開条件と停止時の作業状態を照合してから再開する。 |
+| 同じPC、同じプロジェクトでコンテナを作り直す | 新しいRunner IDでのペアリングと旧登録の削除が一度に完了する。旧Runnerで中断したTaskを新しいRunnerへ自動で移さない。 |
+| 開発者が起動中のdevコンテナのターミナルで更新コマンドを実行する | そのコンテナのRunnerを同じ登録のまま新版に切り替える。更新後も本人が設定したリポジトリの実行許可と受領の一時停止設定を引き継ぐ。 |
+
+同じRunnerで中断したTaskを再開するときは、[Runner切断時の受け入れシナリオ](./12-acceptance-scenarios.md#ac-08-runner切断)に従う。旧Runnerが復帰できない場合は、[恒久的にRunnerを失った場合の手順](./07-conflict-and-gates.md#125-cancelclaim解放恒久runner喪失)に従う。登録の置き換えだけでTaskを中止・完了にしない。
+
+#### アンインストール
+
+開発者はコンテナを残したまま、その中で一つのコマンドを実行して、AWOP側の登録解除とRunnerのアンインストールをまとめて行える。個人で導入した場合も、チームの設定で組み込んだ場合も、対象は操作中のコンテナのRunnerに限る。
+
+対象のRunnerを停止し、AWOP側でそのRunnerの全Project・リポジトリとの連携と認証情報・接続セッションが失効したことを確認してから、コンテナ内のRunner本体、自動起動設定、Runner専用の設定と認証情報を削除する。登録解除を確認できない間は、Runnerを停止したまま再試行に必要な情報を保持し、同じコマンドでやり直せるようにする。[登録解除の確認と再試行](./05-local-runner.md#82-自動起動と利用可否)
+
+AWOPの実行履歴、チームの共有設定、利用者のリポジトリと作業ツリー、GitやAI CLIの認証情報、ほかのRunnerは残す。アンインストール後に同じコンテナを起動してもRunnerは起動しない。
+
+#### 実行制限と登録情報の保護
+
+Mac版とdevコンテナ版は、通常の起動手順で受領したTaskに、工程ごとの読み書きの範囲と通信の許可を適用する。たとえば、AI CLIが認証済みのAI Providerと通信できても、リポジトリのテストコマンドに同じ通信許可は与えない。テストコマンドが外部に接続できるのは、Runner所有者がそのリポジトリについて許可した宛先と用途に限る。[Runnerの実行境界](./05-local-runner.md#87-local-runnerの実行境界)
+
+devコンテナ版のRunnerは、登録時に発行される認証情報をコンテナ内のAWOP専用の場所に保存する。同じコンテナを再起動しても登録を維持し、コンテナを作り直すと失われる。Task中のAI CLIやリポジトリのコマンドからは、この認証情報を読めないようにする。これを含む実行制限を適用できないコンテナでは、実装Taskとリポジトリ由来のコマンドを受領せず、設定手順を表示する。[登録時の認証情報](./05-local-runner.md#81-導入)・[Runnerの実行境界](./05-local-runner.md#87-local-runnerの実行境界)
+
+[配布物の検証](./10-deployment-and-quality.md#187-配布物の検証とログアウト)・[受領時の実行先](./06-task-assignment.md#96-実行先の選択)

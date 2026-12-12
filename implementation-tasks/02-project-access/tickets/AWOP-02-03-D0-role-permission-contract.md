@@ -47,4 +47,4 @@ Project単位の標準Role、有限Operation catalog、既定Permissionと最後
 
 ## 実装メモ
 
-方式と既定Matrixは`docs/adr/0007-w5-access-pairing-acceptance-baselines.md`に従う。Databaseへ平文CredentialやProject外の汎用Policyを保存しない。
+方式と既定Matrixは`decisions/0007-w5-access-pairing-acceptance-baselines.md`に従う。Databaseへ平文CredentialやProject外の汎用Policyを保存しない。

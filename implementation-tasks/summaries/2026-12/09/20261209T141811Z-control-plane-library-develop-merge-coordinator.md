@@ -10,4 +10,4 @@
 
 取り込んだソースがCI通過時の内容と一致することを確認した。取り込み後のHTTP契約テスト3件が通過した。
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

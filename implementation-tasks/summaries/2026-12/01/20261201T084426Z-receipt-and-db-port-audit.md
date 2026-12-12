@@ -1,10 +1,10 @@
 # タスク受領の同時更新と旧DB保存処理の移植調査
 
-- Worker　Coordinator
-- Attempt　旧版・配布版・作業ツリーの比較
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T08:44:26Z
+- Worker Coordinator
+- Attempt 旧版・配布版・作業ツリーの比較
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T08:44:26Z
 
 ## 実行結果
 

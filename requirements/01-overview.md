@@ -1,6 +1,6 @@
 # サービス概要とシステム境界
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## 構成図
 
@@ -8,11 +8,12 @@
 flowchart TB
     Browser["Browser<br/>Dashboard / Chat / Approval / Map"]
     Server["Control Server<br/>Workflow / Queue / Conflict / Artifact"]
-    Runner["Local Runner<br/>Supervisor / Worker / Git / Test"]
+    Runner["Local Runner（Mac / devコンテナ）<br/>Supervisor / Worker / Git / Test"]
     GitHub["GitHub Repository"]
     Provider["AI Provider"]
 
     Browser -->|HTTPS| Server
+    Server -->|GitHub Appで本人と連携権限を確認| GitHub
     Server <-->|Task / Result / Heartbeat| Runner
     Runner <-->|Git / GitHub CLI| GitHub
     Runner -->|許可済みContext| Provider
@@ -20,25 +21,17 @@ flowchart TB
 
 ## 1. 文書の位置付け <!-- awop-requirement-id: REQ-01-01 -->
 
-本書は、複数ユーザーが共有するプロジェクト管理機能と、各ユーザーのPCで動くAI Worker実行環境を組み合わせたサービスの要件定義ドラフトである。
+本書はAWOPの第2リリースで利用者と運営に提供する機能、実行権限、保存する情報、受け入れ条件を定める。利用者が操作する画面と、Control Serverが確定する状態、Local Runnerが実行する処理を区別する。
 
-今回の草案と、その後の対話で合意した内容を要件の根拠とする。
-
-2026年8月19日のレビュー結果は、矛盾と未決定事項の抽出に利用した。実装方式の候補は、合意済みの要件と区別して扱う。
-
-以前検討したManager／Worker管理システムの資料は、Task Contract、Lease、Artifactなどの用語を確認する参考資料としてのみ扱う。
-
-本書では、要件の状態を次の3種類に分ける。
-
-| 状態 | 意味 |
+| 目的 | 参照先 |
 | --- | --- |
-| 確定 | 対話で合意済みの要件 |
-| 暫定 | 現時点の採用案だが、実装前に詳細を詰める要件 |
-| 未決定 | 選択肢または判断主体が確定していない要件 |
+| 利用者、Project、担当者の権限を確認する | [認証と権限](./02-project-access.md) |
+| 依頼から受領、修正、統合までを追う | [依頼と契約](./03-request-contract.md)・[受領](./06-task-assignment.md)・[開発](./04-workflow.md)・[競合と承認](./07-conflict-and-gates.md) |
+| 実行環境や構成マップを管理する | [Local Runner](./05-local-runner.md)・[構成マップ](./08-maps.md)・[画面と連携](./09-interface-and-artifacts.md) |
+| 作業のやり直しを減らす | [顧客Projectの改善提案](./15-improvement-proposals.md)・[AWOPへの報告](./16-awop-feedback.md) |
+| 運用と公開の可否を確認する | [非機能要件](./10-deployment-and-quality.md)・[公開条件](./11-release-plan.md)・[受け入れシナリオ](./12-acceptance-scenarios.md) |
 
-本文で暫定または未決定と明記していない項目は、現時点の確定事項として扱う。
-
-21.2は未決定事項、21.3は初期リリース対象外の事項として扱う。
+[決定事項](./13-decisions.md)では確定した動作と詳細が未決の項目を分ける。[将来要件](./14-post-first-release.md)は提供時期が未定の候補として扱う。
 
 ## 2. サービスの目的 <!-- awop-requirement-id: REQ-01-02 -->
 
@@ -59,20 +52,23 @@ SupervisorとWorkerの実行は各ユーザーのLocal Runnerが担う。
 - ファイル競合に加えて、機能、仕様、API契約の意味上の競合を実行前に検出しやすくすること
 - Taskを受領したユーザーのPCでAI CLIとGit操作を安全に実行すること
 - 実行結果、判断根拠、差分、検証結果を後続工程へ引き継げること
+- 検証結果を同じTaskの再計画に引き継ぎ、承認範囲内で修正を続けられること
+- 改善提案の根拠を元のTaskまでたどり、採用した改善の効果を確認できること
+- MacアプリとLinux devコンテナのどちらでも、本人が許可したリポジトリで作業できること
 - Runner、Worker、Task数を将来増やせること
 
-### 2.3 初期リリースで扱わない範囲
+### 2.3 対象外の操作
 
 - Control Server上でのリポジトリClone、Pull、Push
-- Control ServerへのGitHubリポジトリアクセストークン保管
+- Control ServerによるRunner用のGit認証情報の保管や、利用者に代わるPush・PR作成
 - 外部プログラム向けAPI TokenによるRequest作成
 - 複数ユーザーのRunnerを一つの共有Worker Poolとして扱う自動分配
-- Windows版およびLinux版Local Runner
+- Windows版およびLinuxホストへ直接導入するデスクトップ版Runner
 - GitHub Appを使ったサーバー側のRepository Picker、Webhook、PR操作
 - Runner Ownerが信頼済みとして登録していない第三者の未知のRepositoryでのAI CLI、Test、Build、Install Scriptの実行
 - 悪意あるRepositoryを安全に実行するためのVMまたは同等の強固な隔離
 
-Workerによる子Workerの直接起動は、初期リリース後も許可しない。
+Workerによる子Workerの直接起動は、許可しない。
 
 追加Workerが必要な場合、WorkerがRun ControllerへTaskを提案し、Control Serverが起動条件を検査する。
 
@@ -83,6 +79,8 @@ Workerによる子Workerの直接起動は、初期リリース後も許可し�
 Control ServerはSupervisorとWorkerを一元管理する。
 
 AI CLI、Git、Worktree、Test CommandはLocal Runnerがローカルで実行する。
+
+Codex CLIとClaude Codeは、Local Runner上で本人が指示を出す対話や、Runnerが管理する調査・実装・評価に使う。対話からの受領指示はRunnerが取り次ぎ、Control Serverが本人と最新の受領条件を照合して確定する。
 
 ```text
 Browser
@@ -112,7 +110,7 @@ Supervisorは中央サーバー上の共通プロセスではなく、各ユー�
 
 ブラウザを閉じても、Local Runner上で開始済みのExecutionは継続する。
 
-Macがスリープまたはオフラインになった場合、Control ServerはHeartbeatの途絶を検知する。
+スリープやコンテナの停止などでRunnerがオフラインになった場合、Control ServerはHeartbeatの途絶を検知する。
 
 ### 3.2 Control Serverの責務
 
@@ -125,12 +123,15 @@ Macがスリープまたはオフラインになった場合、Control Serverは
 - Runnerの接続状態、利用可否、実行枠の管理
 - Artifact、Evidence、監査ログの保存
 - Repository Map／Code GraphとImpact Mapの保存
+- GitHub Appによる本人確認とリポジトリ連携時の権限確認
+- 改善提案、報告、受付、通知、削除保留の状態管理
 - ブラウザおよびLocal Runner向け内部APIの提供
 
 ### 3.3 Local Runnerの責務
 
 - AI CLIの起動、停止、再開用Artifactの作成
 - ローカルリポジトリの読み取り
+- 許可されたリポジトリの解析、検証結果を使った再計画と改善提案
 - WorktreeおよびTask用Branchの作成
 - 許可された範囲内でのコード変更
 - Lint、Typecheck、Test、Buildの実行

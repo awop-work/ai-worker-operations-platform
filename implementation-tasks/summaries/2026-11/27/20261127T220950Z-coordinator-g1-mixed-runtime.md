@@ -8,7 +8,7 @@
 
 ## 実行結果
 
-旧新 Control Plane と旧新 Runner の組み合わせ4通りをローカル HTTPS と PostgreSQL 16 で検証した。各組み合わせで Task を受領し、同じキーで同じ Execution を取得した。通常結果を2回送信しても保存は1件だった。取消しの受け渡し2種類とそれぞれの再送、再接続後に旧セッションが HTTP 401 になることも確認した。Git ホスティングでの取消し結果は合成データを使用した。[互換行列と Queue 計測](../../../../docs/migrations/rust/compatibility-matrix.md)
+旧新 Control Plane と旧新 Runner の組み合わせ4通りをローカル HTTPS と PostgreSQL 16 で検証した。各組み合わせで Task を受領し、同じキーで同じ Execution を取得した。通常結果を2回送信しても保存は1件だった。取消しの受け渡し2種類とそれぞれの再送、再接続後に旧セッションが HTTP 401 になることも確認した。Git ホスティングでの取消し結果は合成データを使用した。[互換行列と Queue 計測](../../../../research/migrations/rust/compatibility-matrix.md)
 
 ## 変更と検証
 

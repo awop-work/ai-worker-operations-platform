@@ -1,8 +1,8 @@
-# G1・G2　StagingのRunner再登録とRust版の検証
+# G1・G2 StagingのRunner再登録とRust版の検証
 
 担当はCoordinator。対象はStaging、中央ツール、Control Plane、Runner、Protocol。G1・G2の進捗は `partial`。
 
-## G1　Staging
+## G1 Staging
 
 DB初期化後のStagingに検証用プロジェクト `awop-demo` を作成し、`awop-work/awop-demo` の `main` を連携した。Mac上のRust Runner 0.2.0の署名を検証し、Stagingの使い捨てコードで再登録した。Webに「接続成功」、Runnerに `connected=true` と表示された。対象リポジトリの実行許可が `completed` になり、署名済みCLIからプロジェクトのタスク一覧を取得できた。結果は0件。時間をおいて再度取得した際もサービスは稼働中で、一覧取得は成功した。実Taskの受領、実行直前のLease照会、結果返送、取消し、処理後の再接続は未検証。
 
@@ -10,7 +10,7 @@ DB初期化後のStagingに検証用プロジェクト `awop-demo` を作成し�
 
 VPSで稼働するRust Control Planeは `f72d5ef1`。現行のDBに対して、保管中の旧版 `c19e46df` の移行SQL全80件を照合し、すべて一致した。再登録前の排出検査は全8項目で残件0。旧新リリースの展開先はVPSに残っている。該当するActions実行で取得できる配布Artifactは両方とも0件で、配布手順に渡す検証済みのアーカイブ一式は確保できなかった。Staging上の旧版への切戻しとRust版への復帰は未実施。今回の検証では利用者指定により実S3を対象外とした。[VPSの配布記録](20261129T155647Z-staging-rust-cutover.md)
 
-## G2　ローカル作業ツリー
+## G2 ローカル作業ツリー
 
 中央の通常起動・DB移行・DB試験をRust側へ接続し、旧Control PlaneのPrisma準備と比較試験には専用のMakeターゲットを設けた。実DB試験は固定イメージからメモリ上にPostgreSQLを作成し、80件の移行を適用する。認証、OAuth、Runner再接続と失効、死活監視、プロジェクト削除、DB履歴を含む6スイート・9テストが成功した。終了後に既存の開発用コンテナだけが残ることを確認した。後片付けの失敗を終了コードへ反映した最終版でも9件が通過し、試験コンテナの削除を確認した。中央のローカル設定テストはRust 4件とNode.js 24件が通過した。通常セットアップと旧版向けセットアップのコマンド展開は `make -n` で確認した。依存の再インストールは未実施。
 

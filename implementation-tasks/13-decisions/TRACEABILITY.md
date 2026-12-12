@@ -10,6 +10,8 @@
 
 ## 要件ID Registry
 
+P0の要件ID、チケット、Test、Evidenceを照合するときは、[第1リリースの要件目次](../../requirements/versions/v1/requirements-draft.md)から当時の本文を参照する。
+
 | Requirement ID | Source | Scope |
 | --- | --- | --- |
 | REQ-01-01 | `requirements/01-overview.md` 1章 | 文書の位置付け |
@@ -59,6 +61,30 @@
 | REQ-13-21 | `requirements/13-decisions.md` 21章 | 決定時期別の整理 |
 | REQ-13-22 | `requirements/13-decisions.md` 22章 | レビュー後の実装前確認 |
 
+### 第2リリースの要件ID
+
+第2リリースの要件と受け入れシナリオは[機能別の索引](../../requirements/README.md#機能から探す)で対応付ける。次の表は要件の参照先を示す。P0の実装やテストの結果を第2リリースの合否判定には使わない。
+
+| Requirement ID | Source | Scope |
+| --- | --- | --- |
+| REQ-12-20-25 | `requirements/12-acceptance-scenarios.md` [受け入れ例24](../../requirements/12-acceptance-scenarios.md#ac-24-markdownからの依頼作成) | Markdownからの依頼作成 |
+| REQ-12-20-26 | `requirements/12-acceptance-scenarios.md` [受け入れ例25](../../requirements/12-acceptance-scenarios.md#ac-25-候補の順序と実行先) | 候補の順序と実行先 |
+| REQ-12-20-27 | `requirements/12-acceptance-scenarios.md` [受け入れ例26](../../requirements/12-acceptance-scenarios.md#ac-26-自動修正と担当者の再指示) | 自動修正と担当者の再指示 |
+| REQ-12-20-28 | `requirements/12-acceptance-scenarios.md` [受け入れ例27](../../requirements/12-acceptance-scenarios.md#ac-27-専門性と実行権限) | 専門性と実行権限 |
+| REQ-12-20-29 | `requirements/12-acceptance-scenarios.md` [受け入れ例28](../../requirements/12-acceptance-scenarios.md#ac-28-範囲追加と契約変更) | 範囲追加と契約変更 |
+| REQ-12-20-30 | `requirements/12-acceptance-scenarios.md` [受け入れ例29](../../requirements/12-acceptance-scenarios.md#ac-29-担当者への通知と既読) | 担当者への通知と既読 |
+| REQ-12-20-31 | `requirements/12-acceptance-scenarios.md` [受け入れ例30](../../requirements/12-acceptance-scenarios.md#ac-30-runnerの導入と更新) | Runnerの導入と更新 |
+| REQ-12-20-32 | `requirements/12-acceptance-scenarios.md` [受け入れ例31](../../requirements/12-acceptance-scenarios.md#ac-31-github-appと本人の権限) | GitHub Appと本人の権限 |
+| REQ-12-20-33 | `requirements/12-acceptance-scenarios.md` [受け入れ例32](../../requirements/12-acceptance-scenarios.md#ac-32-改善解析と提案の採用) | 改善解析と提案の採用 |
+| REQ-12-20-34 | `requirements/12-acceptance-scenarios.md` [受け入れ例33](../../requirements/12-acceptance-scenarios.md#ac-33-報告の取消しと受付) | 報告の取消しと受付 |
+| REQ-12-20-35 | `requirements/12-acceptance-scenarios.md` [受け入れ例34](../../requirements/12-acceptance-scenarios.md#ac-34-構成マップの再解析と閲覧) | 構成マップの再解析と閲覧 |
+| REQ-12-20-36 | `requirements/12-acceptance-scenarios.md` [受け入れ例35](../../requirements/12-acceptance-scenarios.md#ac-35-削除保留とバックアップ) | 削除保留とバックアップ |
+| REQ-12-20-37 | `requirements/12-acceptance-scenarios.md` [受け入れ例36](../../requirements/12-acceptance-scenarios.md#ac-36-配布とセッションの失効) | 配布とセッションの失効 |
+| REQ-12-20-38 | `requirements/12-acceptance-scenarios.md` [受け入れ例37](../../requirements/12-acceptance-scenarios.md#ac-37-git操作の再送と監査) | Git操作の再送と監査 |
+| REQ-12-20-39 | `requirements/12-acceptance-scenarios.md` [受け入れ例38](../../requirements/12-acceptance-scenarios.md#ac-38-解析の集中とproject間の公平性) | 解析の集中とProject間の公平性 |
+| REQ-15-23 | `requirements/15-improvement-proposals.md` 23章 | 顧客Projectの改善提案と実施（[受け入れ例32](../../requirements/12-acceptance-scenarios.md#ac-32-改善解析と提案の採用)） |
+| REQ-16-24 | `requirements/16-awop-feedback.md` 24章 | AWOPへの報告と本体の改善（[受け入れ例33](../../requirements/12-acceptance-scenarios.md#ac-33-報告の取消しと受付)） |
+
 ## Master Traceability
 
 `Evidence State` は、実行前の成果物計画を `PLANNED`、一部の実行結果だけを登録した状態を `PARTIAL`、対象ACの実行結果と保存先が揃った状態だけを `EXECUTED` とする。現在のAC判定は全件 `NOT_ACCEPTED` であり、未実装または未実行の予定Testを成功Evidenceとして扱わない。
@@ -81,7 +107,7 @@
 | AC-14 / REQ-12-20-14 | A-06, A-07, A-08, A-14, C-02, C-05 | `AWOP-04-11`, `AWOP-05-09`, `AWOP-08-07`, `AWOP-09-05` | `AWOP-12-06`, `AWOP-12-08` | Remote基準Branch、Integration Evidence、DONE否定条件 | PLANNED | - | NOT_ACCEPTED |
 | AC-15 / REQ-12-20-15 | A-03, A-04, A-08, A-15, C-01, C-07 | `AWOP-04-04`, `AWOP-07-01`, `AWOP-07-02`, `AWOP-07-04`, `AWOP-08-05` | `AWOP-12-02`, `AWOP-12-04` | 同一入力の決定性、未登録依存、Explore境界のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-16 / REQ-12-20-16 | A-02, A-04, A-08, A-15, A-17, C-04 | `AWOP-04-03`, `AWOP-04-04`, `AWOP-07-04` | `AWOP-12-03` | Explore TaskのEvidence充足とDONE条件のTest結果 | PLANNED | - | NOT_ACCEPTED |
-| AC-17 / REQ-12-20-17 | A-02, A-05, A-08, A-09, A-10, A-11, A-18, B-01, B-04, B-06, B-07, C-03, C-06 | `AWOP-01-04`, `AWOP-01-15`, `AWOP-01-16`, `AWOP-01-17`, `AWOP-05-09`, `AWOP-05-10`, `AWOP-09-02`, `AWOP-10-03`, `AWOP-10-03-C0`, `AWOP-10-03-C1`, `AWOP-10-04`, `AWOP-10-05`, `AWOP-10-08`, `AWOP-10-08-C1`, `AWOP-13-18`, `AWOP-13-22` | `AWOP-12-05`, `AWOP-12-07` | `docs/dev/rollback-recovery-decision.md`の停止継続／Application Rollback／Forward修正／Backup Restore判断、`docs/dev/control-plane-recovery.md`の復旧順序・RTO測定境界、Restore世代、B-07承認済みのKAGOYA構成・国内Data配置、Amazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access・SSE-S3・TLS・最小権限IAM・既存Application側AES-256-GCM送信前暗号化・料金確認、同じ整合点での12時間ごとBackup、RPO最大12時間、直近5成功世代、6世代目成功後の最古削除、失敗時の最終成功世代保持、削除記録再適用、旧Session・Command・Result拒否、B-06承認済みVersion付きZIP・対応環境・checksum・署名・notarization確認のTest結果 | PLANNED | - | NOT_ACCEPTED |
+| AC-17 / REQ-12-20-17 | A-02, A-05, A-08, A-09, A-10, A-11, A-18, B-01, B-04, B-06, B-07, C-03, C-06 | `AWOP-01-04`, `AWOP-01-15`, `AWOP-01-16`, `AWOP-01-17`, `AWOP-05-09`, `AWOP-05-10`, `AWOP-09-02`, `AWOP-10-03`, `AWOP-10-03-C0`, `AWOP-10-03-C1`, `AWOP-10-04`, `AWOP-10-05`, `AWOP-10-08`, `AWOP-10-08-C1`, `AWOP-13-18`, `AWOP-13-22` | `AWOP-12-05`, `AWOP-12-07` | `operations/recovery/rollback-recovery-decision.md`の停止継続／Application Rollback／Forward修正／Backup Restore判断、`operations/backup/control-plane-recovery.md`の復旧順序・RTO測定境界、Restore世代、B-07承認済みのKAGOYA構成・国内Data配置、Amazon S3 Standard東京（`ap-northeast-1`）のBlock Public Access・SSE-S3・TLS・最小権限IAM・既存Application側AES-256-GCM送信前暗号化・料金確認、同じ整合点での12時間ごとBackup、RPO最大12時間、直近5成功世代、6世代目成功後の最古削除、失敗時の最終成功世代保持、削除記録再適用、旧Session・Command・Result拒否、B-06承認済みVersion付きZIP・対応環境・checksum・署名・notarization確認のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-18 / REQ-12-20-18 | A-08, A-13, A-19, B-03, C-03 | `AWOP-05-09`, `AWOP-07-11`, `AWOP-07-12`, `AWOP-07-12-R1`, `AWOP-07-12-R2`, `AWOP-07-12-R3`, `AWOP-07-12-R4`, `AWOP-07-12-R5`, `AWOP-09-03` | `AWOP-12-05`, `AWOP-12-06` | CANCELING、Remote確認、二択Review、durable handoff、server-owned target、Close-before-Delete、atomic terminal、Revert binding、Cancel済みTaskの再接続後ローカル整理と安全な失敗表示のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-19 / REQ-12-20-19 | A-08, A-20 | `AWOP-03-02`, `AWOP-04-03`, `AWOP-06-07`, `AWOP-07-06`, `AWOP-09-04` | `AWOP-12-03` | Claim前後のSupervisor Runnerと待機理由のTest結果 | PLANNED | - | NOT_ACCEPTED |
 | AC-20 / REQ-12-20-20 | A-08, A-11, A-21, A-22, B-02, B-07, C-08 | `AWOP-02-01`, `AWOP-02-05`, `AWOP-02-06`, `AWOP-09-07` | `AWOP-12-02`, `AWOP-12-07` | 招待期限、Identity、Code一回性、最小Mail PayloadのTest結果 | PLANNED | - | NOT_ACCEPTED |

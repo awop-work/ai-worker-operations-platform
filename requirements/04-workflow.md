@@ -1,60 +1,35 @@
 # 開発Workflow
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## 開発フロー
 
 ```mermaid
 flowchart TB
-    SUP["SUPERVISING"]
-    EXP["EXPLORING"]
-    IMP["IMPLEMENTING"]
-    VER["VERIFYING"]
-    REV["REVIEWING"]
-    INT["INTEGRATING"]
-    DONE["DONE"]
-    GATE["Human Gate / WAITING"]
-
-    SUP -->|調査が必要| EXP
-    EXP -->|Evidence| SUP
-    SUP -->|方針確定| IMP
-    IMP --> VER
-    VER -->|合格| REV
-    VER -->|不合格| SUP
-    REV -->|合格| INT
-    REV -->|不合格| SUP
-    INT -->|Remote統合とMap更新を確認| DONE
-    SUP -->|人の判断が必要| GATE
-    GATE -->|解決後に再計画| SUP
+    EXP["調査チケットを受領・調査"] -->|結果を実装チケットに反映| READY["実装の受領条件を確認"]
+    READY -->|担当者が受領| SUP["実装計画を確認"]
+    SUP --> IMP["実装または変更不要の確認"]
+    IMP --> VER["検証・評価"]
+    VER -->|不合格| RETRY{"修正回数が上限に到達"}
+    RETRY -->|いいえ| SUP
+    RETRY -->|はい| WAIT["担当者の判断待ち"]
+    WAIT -->|実行指示と再開条件が成立| SUP
+    VER -->|合格・変更あり| INT["Finalizerとリモート統合の確認"]
+    VER -->|合格・変更不要| CHECK["完了条件の照合"]
+    INT --> CHECK
+    INT --> MAP["影響範囲を再解析"]
+    CHECK -->|全条件を満たす| DONE["DONE"]
 ```
 
 ## 7. 開発Workflow <!-- awop-requirement-id: REQ-04-07 -->
 
 ### 7.1 基本フロー
 
-```text
-SUPERVISING
-    │
-    ├─ 調査不要
-    │      ↓
-    │  IMPLEMENTING
-    │
-    └─ 調査必要
-           ↓
-       EXPLORING
-           ↓
-       SUPERVISING
-           ↓
-       IMPLEMENTING
-           ↓
-       VERIFYING
-           ↓
-       REVIEWING
-           ↓
-       INTEGRATING
-           ↓
-          DONE
-```
+| Task | 作業の流れ | 終了の判定 |
+| --- | --- | --- |
+| 調査 | 実施範囲を確認し、読み取り専用で調査する | [調査結果の受理と次の処理の決定](#74-explore-worker) |
+| 実装・変更あり | 計画、実装、検証、評価、Finalizer、リモート統合確認 | [統合の根拠と完了条件の照合](#79-doneへの遷移) |
+| 実装・変更不要 | 変更不要の根拠を示し、受領した担当者が契約に沿って検証・評価を受ける | [検証と評価の合格、未解決のHuman Gateなし](#79-doneへの遷移) |
 
 VerifierまたはEvaluatorが不合格と判定した場合、Supervisorへ戻す。
 
@@ -99,6 +74,8 @@ Supervisorは各ユーザーのLocal Runnerに組み込む。Request作成とQue
 
 Web Chatから始まるRequestでもSupervisorの実行先はRequesterのRunnerとする。Queue登録前でTaskが未成立の計画見直しはRequesterのRunner上のSupervisorが担当する。Taskに明示Assigneeが設定された後は、そのAssignee本人のRunner上のSupervisorが自分のTaskの計画を見直す。TaskのClaim成立後は、実行・再計画をTask AssigneeのRunner上のSupervisorが担当する。Control Serverは認証済み本人と対象Request／Taskの関係、およびTask Contractの範囲を検査し、Task Plan内の他のAssigneeのTaskを変更させない。
 
+[調査結果を実装チケットへ反映する処理](./03-request-contract.md#67-追加調査と実装チケットの受領条件)では、調査を行ったRunnerのSupervisorが更新案を作る。Control Serverが元の契約との整合を検証し、受領前の実装チケットに反映する。これにより他人のTaskを自由に編集する権限は生じない。
+
 Explore TaskまたはImplementation Taskを別のユーザーが受領した場合、そのTaskの実行、Evidence統合、再計画、実行開始後のConflict Reviewは受領したユーザーのRunnerへ引き継ぐ。
 
 - Requestを理解し、不足情報を質問する
@@ -113,11 +90,11 @@ Explore TaskまたはImplementation Taskを別のユーザーが受領した場�
 
 Exploreは必須工程にしない。
 
-Task AssigneeがAI CLIからTaskを受領した場合、そのCLIの対話Sessionを当該Taskの利用者向けCoordinatorとして継続する。RunnerはTaskとWorkerの実行、隔離、結果配送を担当し、Workerの進捗、追加判断の要求、部分結果、完了結果をCLIへ返す。CLIは結果を確認して次の作業を指示し、利用者の追加許可が必要な操作は内容を示して同じSessionで判断を求める。RunnerはCLIや利用者に代わって追加許可を承認しない。CLI Sessionが利用できず判断を得られない場合、その判断に依存する作業を進めず、Taskの待機理由と解除条件をControl Serverへ反映する。Taskの正式状態と受入判定はControl Serverに保持し、CLI Sessionだけを進捗の正本にしない。
+担当者がLocal Runner上のAI CLIでTaskを受領した場合、その対話Sessionが利用者向けCoordinatorとなる。RunnerはTaskとWorkerの実行、隔離、結果の配送を担い、進捗、追加判断の要求、部分結果、完了結果を対話Sessionに返す。Taskの正式な状態と受け入れ判定はControl Serverが管理する。
 
-Supervisorが競合判定に必要な範囲を十分に確定できる場合、Implementationへ進める。
+担当者は対話Sessionで次の作業を指示できる。[修正の実行指示](#710-自動修正と担当者の判断)はWebのTask詳細でも行える。[契約内の書き込み範囲を広げる承認](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)はWebのHuman Gateで行う。Runnerは本人に代わって許可を出さない。判断が得られなければ、それに依存する作業を止め、待機理由と解除条件をControl Serverに記録する。
 
-範囲または原因が不明な場合、Explore Taskを作成する。
+初期計画で実装範囲と競合を判断できれば、実装チケットを受領候補にできる。不明な箇所は[調査チケットと実装チケット](./03-request-contract.md#67-追加調査と実装チケットの受領条件)に分け、調査結果の反映まで実装の受領を保留する。
 
 ### 7.4 Explore Worker
 
@@ -131,11 +108,13 @@ Explore Taskは、次の条件をすべて満たした時点でDONEにする。
 - 指定された調査を実施している
 - 事実、仮説、未確認事項、Evidenceを提出している
 - 読み取り範囲、書き込み候補、依存関係を確認できた範囲で整理している
-- Supervisorが結果を受理し、Implementation Task、追加Explore Task、Human Gate、対応不要のいずれかを次の処理として決定している
+- Supervisorが結果を受理し、実装チケットへの反映、追加調査、人の判断、変更不要の根拠の提示のうち次に行う処理を決めている
 
 原因を完全に特定できなくても、調査範囲、限界、未確認事項をEvidenceとともに提出すれば正常終了できる。必要な調査またはEvidenceが不足する場合はDONEにしない。
 
 読み取り専用のExplore Taskでは、Commit、Push、Remote統合、Baseline Map更新をDONE条件に含めない。
+
+調査完了時に実装を自動で開始しない。実装チケットは調査結果の反映と通常の受領条件の確認を経て担当者が受領する。
 
 ### 7.5 Implementation Worker
 
@@ -183,7 +162,7 @@ CommitにはLocal Runner上のGitを使う。
 
 PushにはLocal Runner上のGit認証を使い、Draft PRの作成にはGitHub CLIを使う。
 
-Control ServerはGitHubの認証情報を保持しない。
+PushとドラフトPRの作成には[受領した本人のローカル認証](./09-interface-and-artifacts.md#157-pushとドラフトpr作成)を使う。Control Serverがログイン中に保持するGitHub Appのトークンは使用しない。
 
 想定外の差分、認証エラー、Remote Branchの更新、競合を検出した場合は、操作を停止してTaskをWAITINGにする。
 
@@ -205,7 +184,9 @@ Run ControllerはTask Contract、明示Assignee、Membership、Role／Permission
 
 ### 7.9 DONEへの遷移
 
-この節のDONE条件は、Repositoryへ変更を加えるImplementation Taskに適用する。Explore Taskには7.4のDONE条件を適用する。
+[調査の結果](./03-request-contract.md#67-追加調査と実装チケットの受領条件)、すでに要件を満たしていた場合も、担当者が実装Taskを受領してから契約に沿って検証・評価する。変更なしでVerifierとEvaluatorが合格し、未解決のHuman Gateがなければ、Control ServerのRun ControllerはCommit・Push・PR作成・統合を経ずにTaskを「完了」（`DONE`）にする。後続Taskの依存条件はこの完了時点で成立する。
+
+以下のDONE条件は、Repositoryへ変更を加えるImplementation Taskに適用する。Explore Taskには7.4のDONE条件を適用する。
 
 Repositoryの統合状態は、Remoteの基準Branchを正とする。
 
@@ -223,7 +204,7 @@ Task AssigneeのLocal RunnerはRemoteの基準Branchを取得し、次の情報�
 
 Local Runnerは、CommitまたはPRとRemoteの基準Branchを照合して統合を確認する。
 
-追跡中のPRから自動で統合を確定できない場合は、TaskをWAITINGにしてIntegration Confirmationを求める。初期リリースでは別のPRやCommitを自動探索して候補表示しない。Task Assigneeが、実際に変更を取り込んだPR番号またはCommit SHAを対象Repositoryとともに手動指定する。指定がない場合はRemote再取得、追加Evidenceの提出、Task取消しを選べる。Evidenceなしで統合済みにする操作は用意しない。
+追跡中のPRから自動で統合を確定できない場合は、TaskをWAITINGにしてIntegration Confirmationを求める。別のPRやCommitを自動探索して候補表示しない。Task Assigneeが、実際に変更を取り込んだPR番号またはCommit SHAを対象Repositoryとともに手動指定する。指定がない場合はRemote再取得、追加Evidenceの提出、Task取消しを選べる。Evidenceなしで統合済みにする操作は用意しない。
 
 手動指定されたPRまたはCommitは、対象Repository、Remoteの基準Branchへの到達、検証済みの変更との一致、RevertされていないことをLocal Runnerが確認する。番号やSHAの指定だけで統合済みとせず、照合できなければWAITINGを維持して不一致理由を示す。Control Serverは照合結果をIntegration Evidenceとして記録し、DONE条件を改めて検査する。
 
@@ -236,16 +217,43 @@ Control ServerのRun Controllerだけが、次の条件を検査してTaskをREV
 - Project設定にあるFinalizer操作が、自動またはTask Assigneeの手動実行で完了している
 - Remoteの基準Branchへの統合をIntegration Evidenceで確認できる
 - 未解決のHuman Gateがない
-- Baseline Mapの更新が完了している
 
 Draft PRを作成しただけではDONEにせず、REVIEWのままとする。
 
-Integration ConfirmationまたはMap Change Approvalが必要な場合は、解決後に統合確認、Baseline Map更新、DONE条件の検査を再実行する。
+Integration Confirmationが必要な場合、解決後に統合確認とDONE条件の検査を再実行する。[構成マップの更新](./08-maps.md#135-増分更新)や[監査記録の保存](./09-interface-and-artifacts.md#165-git操作の監査と保存失敗)が完了していなくても、上の条件を満たしたTaskは完了する。
 
 Local RunnerがOfflineの場合はREVIEWに留め、再接続後に統合確認を再実行する。
 
-初期リリースではDONEへの強制変更を用意しない。完了させず終了するTaskはCANCELEDにする。
+DONEへの強制変更は行えない。完了させず終了するTaskはCANCELEDにする。
 
-## 2026-10-09 Phase 1
+### 7.10 自動修正と担当者の判断
 
-Phase 1のImplementation DONEには、Phase 1決定の完了条件を適用する。 [Phase 1決定](13-decisions.md#2026-10-09-phase-1)
+担当者が受領したTaskでは、各工程がそれまでに得た根拠と検証結果を引き継ぐ。たとえばImplementation Taskの評価で修正が必要になれば、Supervisorが結果を受けて再計画し、承認範囲内で同じTaskの作業を続ける。書き込み範囲の追加が必要な場合は、[追加修正の承認手順](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)に従う。[開発Workflow](./04-workflow.md#73-supervisor)
+
+検証や評価で差し戻された場合、担当者の判断を求めるまでに同じTaskで最大3回の自動修正を認める。初回の実装は修正回数に含めない。最初に上限に達するまでの検証は、初回と各修正後の再検証を合わせて最大4回とする。指摘が変わっても回数はリセットしない。Control Serverは各回の結果と不合格の項目・理由をTaskに記録する。自動修正のためにSupervisorが再計画している間は「作業中」（`IN_PROGRESS`）とする。
+
+3回目の修正後も不合格なら、Taskを「待機中」（`WAITING`）にして[担当者本人に判断を求める](./09-interface-and-artifacts.md#144-担当者への通知と既読)。SupervisorはWebのTask詳細に次の3点を示す。
+
+1. 未達の条件、初回の検証結果、各回の修正内容と検証結果。
+2. 原因の見立てが正しかったか、現在の方針を続けるか変えるかについての判断とその根拠。判断できない点は「未確認」と明記する。
+3. 次に修正する箇所と方法、前回との違い、修正後の検証方法。
+
+担当者本人はWebのTask詳細でSupervisorに質問し、誤りを訂正し、修正の実行を明示的に指示できる。受領時の対話を続けていなくても、この画面で判断できる。閲覧、質問、訂正だけでは再開しない。担当者の実行指示と必要な承認・再開条件がそろうまで待機する。
+
+上限に達した後、担当者本人がWebのTask詳細で改めて修正を指示するたびに、同じTaskで新たに最大3回の修正を認める。指示を受けて最初に行う修正を1回目と数える。毎回、修正後に検証・評価を行い、合格すれば次の工程へ進む。3回とも不合格なら再び「待機中」にして、担当者本人に判断を求める。同じ指示の再送で修正回数は増えない。
+
+検証・評価による修正回数と、実行失敗に対するExecutionの再試行上限は別に管理する。再計画が必要な失敗では同じ計画を繰り返さず、再試行の上限に達したら新しいExecutionの自動作成を止める。
+
+### 7.11 工程ごとの専門性
+
+Runnerは、各工程の担当（Role）に作業に応じた専門性（Specialty）を付与する機能を標準搭載する。利用者がTaskを受領すると、Runnerは適用条件を満たす工程で、その担当に専門的な確認手順を自動で渡す。複数の分野に該当するときは、作業で最も比重の大きい分野を優先し、作業に支障がなければ複数の専門性を付与できる。利用者による有効化や選択は不要とし、適用した専門性は利用者に表示しない。
+
+Runner所有者がCodex CLIとClaude Codeのどちらを選んでも、専門性の有無にかかわらず、選んだCLIで調査・実装・評価の各工程を実行できる。調査と評価ではソースを読み取り専用に保って結果を返し、実装では承認済みの範囲でソースを変更できる。[AI CLIの選択](./09-interface-and-artifacts.md#154-ai-cli)
+
+Explore Worker、Implementation Worker、Evaluatorの各工程にDatabaseとSecurityの専門性を適用できることを提供目標とする。適用の有無にかかわらず、実行の順序、権限、停止、完了の判定はRun Controllerが担う。
+
+たとえば、データベース変更がDatabaseの適用条件を満たせば、通常のEvaluatorが同じ1回の実行で、既存データとの互換性や移行の安全性も確認する。該当する専門性がなければ通常の評価（`general`）を行う。専門性は担当する工程の作業手順と判断基準に適用し、実行権限やTaskの承認範囲は既存の契約に従う。[Coordinator／Worker構成](./coordinator-worker-architecture.md)
+
+運営が後から分析できるように、実行ごとにTaskの種類、工程、使用したAI、実際に使ったモデル、適用したすべての専門性（該当なしの場合は `general`）をその実行結果と対応付け、構造化して記録する。分析用の記録に人間の担当者の情報を含めない。この記録は顧客のリポジトリにSummaryがあるかどうかに依存しない。運営が顧客のコードを個別に再評価したり、顧客のTaskに介入したりする工程は設けない。
+
+[検証条件](./12-acceptance-scenarios.md#ac-27-専門性と実行権限)・[将来の対象分野](./14-post-first-release.md#専門性の適用範囲)

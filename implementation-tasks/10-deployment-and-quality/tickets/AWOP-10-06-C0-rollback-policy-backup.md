@@ -51,7 +51,7 @@ Application RollbackとDB復旧の判断条件を分離し、非互換Migration�
 5. Forward修正だけでは安全に戻せず、検証済みRestore CandidateへDataを戻す必要がある場合だけBackup Restoreを選ぶ。
 6. Restore Candidate不成立、Integrity失敗、復元影響不明では停止継続する。
 
-Application Rollbackは「旧Versionだから安全」という理由では選ばない。Forward修正では適用済みMigrationを編集・削除・Resetしない。Backup Restoreを選んだ場合は `docs/dev/control-plane-recovery.md` へ移る。
+Application Rollbackは「旧Versionだから安全」という理由では選ばない。Forward修正では適用済みMigrationを編集・削除・Resetしない。Backup Restoreを選んだ場合は `operations/backup/control-plane-recovery.md` へ移る。
 
 ### DB Restore境界
 

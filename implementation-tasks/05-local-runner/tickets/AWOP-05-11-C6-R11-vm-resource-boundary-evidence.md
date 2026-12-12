@@ -5,7 +5,7 @@
 - 見積もり：4人日
 - 親チケット：AWOP-05-11
 - Execution Repository：`awop-runner`
-- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.7、[ADR 0003](../../../docs/adr/0003-local-runner-safety-boundary.md)
+- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.4、8.7、[ADR 0003](../../../decisions/0003-local-runner-safety-boundary.md)
 - 対応AC：AC-08、AC-21
 - 依存：AWOP-05-11-C6-R9 `DONE`
 - Environment Profile：`none`。実Guestへの変更と実機GateはCoordinatorが行う

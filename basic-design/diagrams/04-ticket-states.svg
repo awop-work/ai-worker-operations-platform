@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="216" viewBox="0 0 780 216" role="img" aria-labelledby="ticket-title" aria-describedby="ticket-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="ticket-title">実装チケットの主な状態遷移</title>
+  <desc id="ticket-desc">本人が受領すると作業中になり、検証・レビュー中を経て、完了条件を満たすと完了します。修正があれば作業中に戻ります。作業中に判断を待つ場合や、検証・レビュー中に統合の確認が必要な場合は待機中になり、再開すると作業中に戻ります。</desc>
+  <defs>
+    <marker id="ticket-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="ticket-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="ticket-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="216" fill="#f7faf9"/>
+  <g stroke-width="1.6">
+    <rect x="8" y="56" width="102" height="48" rx="6" fill="#fff" stroke="#6d8e9b"/>
+    <rect x="216" y="56" width="110" height="48" rx="6" fill="#e1f3ed" stroke="#338478"/>
+    <rect x="386" y="56" width="164" height="48" rx="6" fill="#e1f3ed" stroke="#338478"/>
+    <rect x="692" y="56" width="80" height="48" rx="6" fill="#1a4659" stroke="#1a4659"/>
+    <rect x="216" y="164" width="334" height="46" rx="6" fill="#fff0df" stroke="#bb682f"/>
+  </g>
+  <g fill="#143c4d" text-anchor="middle" font-size="18" font-weight="700">
+    <text x="59" y="87">受領可能</text>
+    <text x="271" y="87">作業中</text>
+    <text x="468" y="87">検証・レビュー中</text>
+    <text x="732" y="87" fill="#fff">完了</text>
+    <text x="383" y="194" fill="#884010">待機中</text>
+  </g>
+  <g fill="none" stroke-width="2.4">
+    <g stroke="#204a60" marker-end="url(#ticket-next)">
+      <path d="M111 80H213"/>
+      <path d="M327 80H383"/>
+      <path d="M551 80H689"/>
+    </g>
+    <g stroke="#09746b" stroke-dasharray="6 4" marker-end="url(#ticket-back)">
+      <path d="M468 55V38Q468 28 458 28H281Q271 28 271 38V53"/>
+      <path d="M240 163V107"/>
+    </g>
+    <g stroke="#a95419" marker-end="url(#ticket-hold)">
+      <path d="M302 105V161"/>
+      <path d="M468 105V161"/>
+    </g>
+  </g>
+  <g text-anchor="middle" fill="#204a60" font-size="15.5" font-weight="600">
+    <text x="163" y="69">本人が受領</text>
+    <text x="621" y="69">完了条件を満たす</text>
+    <text x="370" y="18" fill="#08685f">修正</text>
+    <text x="227" y="140" text-anchor="end" fill="#08685f">再開</text>
+    <text x="315" y="140" text-anchor="start" fill="#924511">判断待ち</text>
+    <text x="481" y="140" text-anchor="start" fill="#924511">統合の確認が必要</text>
+  </g>
+</svg>

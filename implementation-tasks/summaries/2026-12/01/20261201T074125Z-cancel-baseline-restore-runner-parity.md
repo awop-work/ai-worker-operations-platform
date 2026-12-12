@@ -1,10 +1,10 @@
 # 初期解析草案・取消し・復元・Runner起動の移植調査
 
-- Worker　Coordinator
-- Attempt　ローカル比較
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T07:41:25Z
+- Worker Coordinator
+- Attempt ローカル比較
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T07:41:25Z
 
 ## 実行結果
 

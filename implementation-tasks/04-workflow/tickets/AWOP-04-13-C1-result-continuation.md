@@ -179,7 +179,7 @@ FixtureはnowをOutbox作成前に捕捉し、transport clockとして固定し�
 
 ## 実行Context
 
-Canonical Group AWOP-04-13、既存Tooling所有control-plane Worktree。既存dirty Task transport／Request／bootstrap／web receiptを基準として保護する。P1は固定済み最小Wire形状による先行実装依存であり、P1 artifactを配置した後の型／import／実結合まで受入しない。開始時にX0文書 `docs/dev/task-workflow-execution-result-review-20261008.md` を読む。Sourceは通常Checkoutへ勝手にコピーしない。
+Canonical Group AWOP-04-13、既存Tooling所有control-plane Worktree。既存dirty Task transport／Request／bootstrap／web receiptを基準として保護する。P1は固定済み最小Wire形状による先行実装依存であり、P1 artifactを配置した後の型／import／実結合まで受入しない。開始時にX0文書 `research/investigations/task-workflow-execution-result-review-20261008.md` を読む。Sourceは通常Checkoutへ勝手にコピーしない。
 
 shared Sourceを巨大なCoordinatorにせず、必要な最大4つの新規Moduleに責務を分ける。固定schema外の既存command recordに勝手にfieldsを足すと拒否されるため、canonicalization／dispatchを同じTicketで更新する。必要なScope不足は具体的にReportし、範囲外を編集しない。DB接続条件は既存の専用awop_testだけとし、開発DBをResetしない。
 

@@ -1,6 +1,6 @@
 # 実装タスク
 
-このディレクトリでAWOPの正式チケットを管理する。 [要件の目次](../requirements-draft.md)
+このディレクトリでAWOPの正式チケットを管理する。 [要件の目次](../requirements/README.md)
 
 外部のIssue管理サービスには同期していない。外部サービスへ登録する場合は、対象サービス、Repository、送信内容、作成するIssueを確認してから実施する。
 

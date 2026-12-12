@@ -136,4 +136,4 @@ P1（共有契約）とC1（結果続行）はDONE。C2（復旧Controller）、
 
 [C11](./tickets/AWOP-04-13-C11-disabled-finalizer-audit-tests.md)はDONE。C9で監査保存を止めた影響がある既存2Testだけを整合し、optional auditEventの型エラーと古い保存期待を片付ける。
 
-2026-10-09現在: R1は差分・型・関連Unit・実process18件を確認し正式受入DONE。今回の正常経路はRootがHTTP200／DONEまで実証した。V1の旧attemptは工程前preflightで停止したReportを回収し、業務BLOCKEDへ変更していない。C2／C5は次フェーズの未完了Scopeを保持する。[Phase 1引渡し](../../docs/dev/task-workflow-phase1-delivery-20261009.md)に結果を記録する。
+2026-10-09現在: R1は差分・型・関連Unit・実process18件を確認し正式受入DONE。今回の正常経路はRootがHTTP200／DONEまで実証した。V1の旧attemptは工程前preflightで停止したReportを回収し、業務BLOCKEDへ変更していない。C2／C5は次フェーズの未完了Scopeを保持する。[Phase 1引渡し](../../archive/handoffs/task-workflow-phase1-delivery-20261009.md)に結果を記録する。

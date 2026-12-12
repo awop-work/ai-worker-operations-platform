@@ -8,7 +8,7 @@
 
 ## 1. この計画の扱い
 
-2026年8月の見積もりと作業分解を記録している。現在の要件と進捗は、それぞれの正本を参照する。 [要件の目次](./requirements-draft.md) [正式チケット](./implementation-tasks/README.md)
+2026年8月の見積もりと作業分解を記録している。現在の要件と進捗は、それぞれの正本を参照する。 [要件の目次](./requirements/README.md) [正式チケット](./implementation-tasks/README.md)
 
 `IP-01`から`IP-13`は実装計画上の管理IDであり、要件IDではない。要件本文に安定IDを追加した後は、各IPと要件ID、受け入れシナリオ、Test Case、Evidenceを対応付ける。
 

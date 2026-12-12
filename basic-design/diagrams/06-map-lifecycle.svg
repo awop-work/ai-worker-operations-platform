@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="176" viewBox="0 0 780 176" role="img" aria-labelledby="fig-06-map-lifecycle-title" aria-describedby="fig-06-map-lifecycle-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-06-map-lifecycle-title">構成マップの確定と更新</title>
+  <desc id="fig-06-map-lifecycle-desc">基準コミットを読み取り専用で解析し、下書きを管理者が確定します。変更の統合後は、差分・検証記録・確認済みの影響が一致し、対応が確かな部分だけを自動更新します。</desc>
+  <defs>
+    <marker id="fig-06-map-lifecycle-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="176" fill="#f7faf9"/>
+  <rect x="8" y="13" width="154" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="85" y="48" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">基準コミット</text>
+  <rect x="200" y="13" width="182" height="56" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="291" y="47" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">読み取り専用の解析</text>
+  <rect x="420" y="13" width="88" height="56" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="464" y="48" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">下書き</text>
+  <rect x="636" y="13" width="136" height="150" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="704" y="95" fill="#ffffff" font-size="19" font-weight="700" text-anchor="middle">確定マップ</text>
+  <rect x="8" y="107" width="154" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="85" y="141" fill="#143c4d" font-size="17.5" font-weight="700" text-anchor="middle">統合済みの変更</text>
+  <path d="M163 41H197" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-06-map-lifecycle-next)"/>
+  <path d="M383 41H417" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-06-map-lifecycle-next)"/>
+  <path d="M509 41H633" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-06-map-lifecycle-next)"/>
+  <text x="572" y="30" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">管理者が確定</text>
+  <path d="M163 135H633" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-06-map-lifecycle-next)"/>
+  <text x="398" y="124" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">根拠が一致する部分だけ自動更新</text>
+</svg>

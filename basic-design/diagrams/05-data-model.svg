@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="250" viewBox="0 0 780 250" role="img" aria-labelledby="fig-05-data-model-title" aria-describedby="fig-05-data-model-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-05-data-model-title">依頼、契約、チケット、実行の関係</title>
+  <desc id="fig-05-data-model-desc">プロジェクトには参加者と役割、リポジトリとマップの版、依頼が紐づきます。依頼者が承認した契約の版からチケットを作り、人の判断と履歴を残します。実行ごとにRunnerと接続セッション、結果、検証の根拠を記録します。</desc>
+  <defs>
+    <marker id="fig-05-data-model-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-05-data-model-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="250" fill="#f7faf9"/>
+  <rect x="8" y="100" width="126" height="50" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="71" y="131" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">プロジェクト</text>
+  <rect x="164" y="100" width="66" height="50" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="197" y="132" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">依頼</text>
+  <rect x="260" y="100" width="96" height="50" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="308" y="132" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">契約の版</text>
+  <rect x="486" y="100" width="94" height="50" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="533" y="132" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">チケット</text>
+  <rect x="700" y="100" width="72" height="50" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="736" y="132" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">実行</text>
+  <path d="M135 125H161" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <path d="M231 125H257" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <path d="M357 125H483" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <text x="421" y="114" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">承認した版から</text>
+  <path d="M581 125H697" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <text x="640" y="114" fill="#204a60" font-size="15" font-weight="600" text-anchor="middle">実行ごとに記録</text>
+  <rect x="8" y="6" width="126" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="71" y="40" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">参加者と役割</text>
+  <rect x="227" y="6" width="162" height="56" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="308" y="40" fill="#843f10" font-size="17" font-weight="700" text-anchor="middle">依頼者の承認</text>
+  <rect x="618" y="6" width="154" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="695" y="28" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">Runnerと</text>
+  <text x="695" y="52" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">接続セッション</text>
+  <path d="M71 99V65" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <path d="M308 99V65" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-05-data-model-hold)"/>
+  <path d="M736 99V65" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <rect x="8" y="188" width="150" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="83" y="210" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">リポジトリと</text>
+  <text x="83" y="234" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">マップの版</text>
+  <rect x="458" y="188" width="150" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="533" y="222" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">人の判断と履歴</text>
+  <rect x="618" y="188" width="154" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="695" y="222" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">結果・検証の根拠</text>
+  <path d="M71 151V185" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <path d="M533 151V185" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+  <path d="M736 151V185" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-data-model-next)"/>
+</svg>

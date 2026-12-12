@@ -1,121 +1,54 @@
 # AI Worker Operations Platform
 
-AWOPの要件・設計・実装計画・チケットと作業記録を管理するリポジトリです。
+AWOPは、チームがAIに依頼した開発作業を管理するサービスです。依頼者が承認した範囲、担当者の端末で行った変更、検証結果をチケットごとに追えます。
 
-## Repository構成
+## 初めて読む方へ
+
+[第2リリースの基本設計書](basic-design/README.md)では、AWOPで目指す動作を説明しています。実装の進み具合は[正式チケット](implementation-tasks/README.md)で確認できます。
+
+| 読みたい内容 | 最初に開くページ |
+| --- | --- |
+| 第1部 システム設計（01〜08） | [システムの全体像](basic-design/01-overview.md)から、権限、処理の流れ、データ、運用と公開条件を確認できます。 |
+| 第2部 操作例（09〜10） | 注文履歴に配送予定日を表示する依頼を例に、[参加から受領まで](basic-design/09-request-example.md)と[判断から完了・改善まで](basic-design/10-delivery-example.md)を追えます。 |
+
+GitHubでは[Markdownの目次](basic-design/README.md)から各章を開けます。[HTML版](basic-design/awop-basic-design-release-2.html)を保存してブラウザで開くと、本文の検索や図の拡大ができます。印刷や配布には[PDF版（A4・32ページ）](basic-design/awop-basic-design-release-2.pdf)を使えます。
+
+## ドキュメント一覧
+
+### 要件と設計
+
+| 目的 | 参照先 |
+| --- | --- |
+| 機能の仕様を確認する | [要件の目次](requirements/README.md)・[機能から探す](requirements/README.md#機能から探す)・[第2リリースの要件](requirements/17-second-release.md) |
+| 公開の判断基準を確認する | [公開条件](requirements/11-release-plan.md)・[受け入れシナリオ](requirements/12-acceptance-scenarios.md)・[決定事項と未決事項](requirements/13-decisions.md) |
+| 構成と役割分担を調べる | [4つの構成要素](basic-design/01-overview.md#awopを構成する4つの要素)・[実行時の通信経路](basic-design/01-overview.md#実行時の通信経路)・[システム構成](detailed-design/architecture/system-architecture.md)・[リポジトリの境界](detailed-design/architecture/system-architecture.md#2-物理repository境界) |
+| 個別の設計を調べる | [データベースの制約と検証](detailed-design/database/table-definition-evidence.md)・[APIと通信契約](detailed-design/api/README.md)・[作業画面の設計案](detailed-design/ui/awop-09-18-workspace-redesign.md)・[画面の参考資料](detailed-design/ui/references/awop-console-v7/README.md) |
+| 設計判断の背景を調べる | [設計判断の記録（ADR）](decisions/)・[リポジトリの分離](decisions/0008-decoupled-application-and-repository-boundaries.md)・[Control Planeの業務処理と永続化](decisions/0009-control-plane-crate-ownership.md) |
+
+### 開発と運用
+
+| 目的 | 参照先 |
+| --- | --- |
+| 開発環境を用意する | [ローカル環境の構築](development/setup/local-development.md)・[開発用PostgreSQL](development/setup/local-postgresql.md)・[開発エージェントの起動](development/setup/local-development.md#development-agents) |
+| 開発の進め方を確認する | [開発エージェントの指示と検証](development/guidelines/agent-instructions.md)・[作業別の手順](.agents/skills/README.md)・[テストと利用手順の確認](development/testing/) |
+| 実装状況を調べる | [正式チケット](implementation-tasks/README.md)・[着手順と依存関係](implementation-tasks/EXECUTION_ORDER.md)・[作業記録](implementation-tasks/summaries/README.md) |
+| 配布を準備する | [配布手順](operations/deployment/release-operations.md)・[ステージング環境のHTTPS設定](operations/deployment/staging-https.md) |
+| 障害に対応する | [ロールバックと復旧の判断](operations/recovery/rollback-recovery-decision.md)・[マイグレーション失敗時の復旧](operations/recovery/migration-recovery.md)・[バックアップからの復元](operations/backup/control-plane-recovery.md) |
+
+### 調査と過去の資料
+
+| 目的 | 参照先 |
+| --- | --- |
+| Rust移植時の検証を確認する | [機能と契約の一覧](research/migrations/rust/feature-inventory.md)・[互換性の検証](research/migrations/rust/compatibility-matrix.md)・[通信契約の調査](research/migrations/rust/contract-probe.md) |
+| 技術調査と監査の結果を調べる | [技術検証](research/spikes/)・[機能別の調査](research/investigations/)・[監査記録](research/audits/)・[開発エージェントの検証](research/skill-validation/) |
+| 以前の仕様や計画を確認する | [第1リリースの要件と図](requirements/versions/v1/requirements-draft.md)・[初期の実装計画](implementation-plan.md)・[検討案と過去の記録](archive/README.md) |
+
+過去のチケットや作業記録に記載されたパスは、[資料の移動先一覧](archive/paths.md)から探せます。
+
+## 実装リポジトリ
 
 - APIとワークフローを管理するRustサーバー [`awop-control-plane`](https://github.com/awop-work/awop-control-plane)
 - ブラウザ向けのUI [`awop-web`](https://github.com/awop-work/awop-web)
-- macOSでタスクを実行するLocal Runner [`awop-runner`](https://github.com/awop-work/awop-runner)
-- Browser・Control Plane・Runner間の通信契約 [`awop-protocol`](https://github.com/awop-work/awop-protocol)
+- 利用者の端末でタスクを実行するLocal Runner [`awop-runner`](https://github.com/awop-work/awop-runner)
+- Web、Control Plane、Local Runnerで共有する[通信契約とバージョン規則](basic-design/05-data-and-interfaces.md#protocolの構成とバージョン管理)を定める [`awop-protocol`](https://github.com/awop-work/awop-protocol)
 - WebとControl Planeの配布、ローカル開発環境、要件・チケットの文書検査 [`awop-ops`](https://github.com/awop-work/awop-ops)（非公開）
-
-## ドキュメント
-
-- [要件の目次](requirements-draft.md)
-- [システム構成とリポジトリ境界](docs/architecture/system-architecture.md)
-- [設計判断（ADR）](docs/adr/)
-- [実装チケットと進捗の確認先](implementation-tasks/README.md)
-- [配布・復旧の手順](docs/dev/release-operations.md)
-
-## ローカル環境の構築
-
-WebとControl Planeの準備・起動・検証には、`awop-ops` の `Makefile` を使います。開発エージェントの起動コマンドはホームから実行します。[開発エージェントの起動手順](#development-agents)
-
-### 前提
-
-- GitHubから下記の5リポジトリをcloneできること。npm依存のProtocol commit取得にもGitHub accessが必要です。
-- Node.jsとnpm。対応バージョンは各リポジトリの `package.json` を参照してください。
-- `awop-ops` の運用ツールには rustup と Rust 1.99.1、HTTPS 証明書の検査には `openssl` を使用します。
-- `make`。新しいLocal PostgreSQLを作る場合はDocker DesktopとDocker Composeも必要です。
-- macOSでRunner Native HostもBuildする場合はXcode Command Line Tools（`swiftc`）が必要です。
-
-仕様リポジトリのルートで、まだcloneしていないリポジトリの行を実行してください。すべて同じ親ディレクトリに配置します。
-
-```sh
-git clone git@github.com:awop-work/awop-control-plane.git ../awop-control-plane
-git clone git@github.com:awop-work/awop-web.git ../awop-web
-git clone git@github.com:awop-work/awop-runner.git ../awop-runner
-git clone git@github.com:awop-work/awop-protocol.git ../awop-protocol
-git clone git@github.com:awop-work/awop-ops.git ../awop-ops
-```
-
-### 依存とローカル設定
-
-仕様リポジトリから `awop-ops` に移動し、初回の設定を行います。以降、この章のコマンドは `awop-ops` のルートで実行します。
-
-```sh
-cd ../awop-ops
-make setup
-```
-
-`make setup` は依存を導入し、初回はControl PlaneとRunnerのローカル設定を作成します。既存設定がある場合は内容を検証し、Control PlaneのDB接続先を同期します。 [ローカルDBの設定](docs/dev/local-postgresql.md)
-
-### Local PostgreSQL
-
-開発には専用の `awop_dev` を使います。DBの準備とMigrationの適用は、初回起動の承認条件を含む開発手順に従ってください。 [Local PostgreSQL開発手順](docs/dev/local-postgresql.md)
-
-### 起動
-
-依存導入とDatabase Migrationが済んだら、Control PlaneとWebを同時に起動します。
-
-```sh
-make dev
-```
-
-WebはNext.jsで<http://127.0.0.1:3000>に、Control PlaneはRustで`127.0.0.1:3001`に起動します。`make dev-control-plane` でControl Planeだけを起動できます。既存のローカルDBと認証設定を使い、初回はCargoがControl Planeをビルドします。両方を終了するには`Ctrl+C`を押します。
-
-Runner登録を確認する場合は、Webの公開入口をHTTPSにします。mkcertで作成してOSに信頼登録済みの証明書と秘密鍵を、`~/.local/share/awop/https/localhost.pem`と`localhost-key.pem`へ用意してください。証明書のSANには`localhost`、`127.0.0.1`、`::1`が必要です。秘密鍵は権限を`600`などに絞った通常ファイルにします。
-
-```sh
-make local-https
-make dev
-```
-
-設定後、`make dev` はWebを <https://127.0.0.1:3000> で起動します。別の証明書と鍵を指定する場合は `npm run local:https -- <certificate-path> <key-path>` を使います。
-
-### ローカルの標準検証
-
-ProtocolとRunnerのRust整形・Clippy・テスト・ビルド、ProtocolのTypeScript型検査とテスト、Control PlaneとWebの標準チェックを実行します。
-
-```sh
-make verify
-```
-
-実DBを使うControl Planeの結合試験は `make db-test` で実行します。Make targetの一覧は `make help` で確認できます。 [Rust結合試験](docs/dev/local-postgresql.md#rust結合試験)
-
-### ローカルでのログイン
-
-Control PlaneはGitHub OAuthでログインします。ローカル画面から試すには、GitHub OAuth Appを一つ作ってください。Homepage URLとAuthorization callback URLには次の値を登録します。
-
-| 設定 | 値 |
-|---|---|
-| Homepage URL | `http://127.0.0.1:3000` |
-| Authorization callback URL | `http://127.0.0.1:3000/api/auth/github/callback` |
-
-HTTPS設定時はHomepage URLを`https://127.0.0.1:3000`、Authorization callback URLを`https://127.0.0.1:3000/api/auth/github/callback`に変更します。ログイン開始URLも`https://127.0.0.1:3000/api/auth/github/start`を使います。OAuth Appの変更は手動で行います。
-
-Client ID／Secretを発行したら、`awop-ops` のルートで次を実行してCredentialへ保存します。Client Secretは入力中に表示されず、既存ファイルがある場合は上書きしません。
-
-```sh
-make oauth-config
-```
-
-起動後、Webと同じオリジンの `/api/auth/github/start` を開きます。GitHubで認可すると `/projects` に移動します。新規ユーザーはProjectを作成するか、既存Projectから招待を受けてください。
-
-Runnerの登録は、HTTPSを設定した後に署名済みアプリから行います。 [Local Runner要件](requirements/05-local-runner.md)
-
-## Development Agents
-
-開発Agentは共通基盤 `~/dev-agent-platform` から起動します。要件・正式Ticket・プロジェクト固有のSkillとWorkflowはこのRepositoryで管理します。
-
-```sh
-cd ~
-make awop codex
-# Claudeを使う場合
-make awop claude
-make awop status
-make awop stop
-```
-
-作業内容に応じたルールは[共通Workflow](.agents/skills/README.md)を参照してください。Applicationの実装Sourceは所有Repositoryで管理します。

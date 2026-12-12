@@ -10,4 +10,4 @@ Restore、Request承認、実行結果の受付を担当する境界を整理し
 
 専用PostgreSQLで、既存のHTTP操作、Runnerの再接続、Restore、結果受付を含む4件のテストが通過した。
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

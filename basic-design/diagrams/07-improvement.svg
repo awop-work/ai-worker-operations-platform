@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="176" viewBox="0 0 780 176" role="img" aria-labelledby="fig-07-improvement-title" aria-describedby="fig-07-improvement-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-07-improvement-title">改善提案の作成と採用・見送り</title>
+  <desc id="fig-07-improvement-desc">開発中に検出した問題や期間を指定した解析から、AIが改善を提案します。採用すると非公開の依頼を作り、承認と計画を経て改善を実施します。見送る場合は理由を記録します。</desc>
+  <defs>
+    <marker id="fig-07-improvement-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-07-improvement-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="176" fill="#f7faf9"/>
+  <rect x="8" y="14" width="146" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="81" y="48" fill="#143c4d" font-size="17.5" font-weight="700" text-anchor="middle">開発中に検出</text>
+  <rect x="8" y="106" width="146" height="56" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="81" y="140" fill="#143c4d" font-size="17.5" font-weight="700" text-anchor="middle">期間指定の解析</text>
+  <rect x="204" y="55" width="140" height="66" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="274" y="95" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">AIからの提案</text>
+  <rect x="440" y="14" width="130" height="56" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="505" y="48" fill="#143c4d" font-size="17.5" font-weight="700" text-anchor="middle">非公開の依頼</text>
+  <rect x="440" y="106" width="130" height="56" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="505" y="140" fill="#843f10" font-size="17.5" font-weight="700" text-anchor="middle">理由を記録</text>
+  <rect x="662" y="14" width="110" height="56" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="717" y="48" fill="#143c4d" font-size="17.5" font-weight="700" text-anchor="middle">改善の実施</text>
+  <path d="M155 42H171Q179 42 179 50V65Q179 73 187 73H201" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-07-improvement-next)"/>
+  <path d="M155 134H171Q179 134 179 126V111Q179 103 187 103H201" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-07-improvement-next)"/>
+  <path d="M345 73H353Q361 73 361 65V50Q361 42 369 42H437" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-07-improvement-next)"/>
+  <text x="400" y="31" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">採用</text>
+  <path d="M345 103H353Q361 103 361 111V126Q361 134 369 134H437" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-07-improvement-hold)"/>
+  <text x="400" y="123" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">見送り</text>
+  <path d="M571 42H659" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-07-improvement-next)"/>
+  <text x="616" y="31" fill="#204a60" font-size="15.5" font-weight="600" text-anchor="middle">承認と計画</text>
+</svg>

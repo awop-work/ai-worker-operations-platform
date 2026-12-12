@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="108" viewBox="0 0 780 108" role="img" aria-labelledby="fig-09-order-history-title" aria-describedby="fig-09-order-history-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-09-order-history-title">注文履歴の改修を依頼してから完了するまで</title>
+  <desc id="fig-09-order-history-desc">依頼者が条件を承認すると、作業をチケットに分けます。担当者がチケットを引き受け、自分の端末で実装と検証を行います。統合を確認すると完了です。</desc>
+  <defs>
+    <marker id="fig-09-order-history-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="108" fill="#fbf8f4"/>
+  <rect x="8" y="14" width="114" height="80" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="65" y="49" fill="#843f10" font-size="18" font-weight="700" text-anchor="middle">依頼者が</text>
+  <text x="65" y="73" fill="#843f10" font-size="18" font-weight="700" text-anchor="middle">条件を承認</text>
+  <rect x="160" y="14" width="114" height="80" rx="6" fill="#fffaf4" stroke="#b77b4e" stroke-width="1.6"/>
+  <text x="217" y="49" fill="#613e25" font-size="18" font-weight="700" text-anchor="middle">作業を</text>
+  <text x="217" y="73" fill="#613e25" font-size="18" font-weight="700" text-anchor="middle">チケット化</text>
+  <rect x="312" y="14" width="114" height="80" rx="6" fill="#fffaf4" stroke="#b77b4e" stroke-width="1.6"/>
+  <text x="369" y="49" fill="#613e25" font-size="18" font-weight="700" text-anchor="middle">担当者が</text>
+  <text x="369" y="73" fill="#613e25" font-size="18" font-weight="700" text-anchor="middle">引き受ける</text>
+  <rect x="464" y="14" width="146" height="80" rx="6" fill="#fffaf4" stroke="#b77b4e" stroke-width="1.6"/>
+  <text x="537" y="49" fill="#613e25" font-size="18" font-weight="700" text-anchor="middle">担当者の端末で</text>
+  <text x="537" y="73" fill="#613e25" font-size="18" font-weight="700" text-anchor="middle">実装と検証</text>
+  <rect x="648" y="14" width="124" height="80" rx="6" fill="#704126" stroke="#704126" stroke-width="1.6"/>
+  <text x="710" y="49" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">統合を確認し</text>
+  <text x="710" y="73" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">完了</text>
+  <path d="M123 54H157" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-09-order-history-next)"/>
+  <path d="M275 54H309" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-09-order-history-next)"/>
+  <path d="M427 54H461" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-09-order-history-next)"/>
+  <path d="M611 54H645" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-09-order-history-next)"/>
+</svg>

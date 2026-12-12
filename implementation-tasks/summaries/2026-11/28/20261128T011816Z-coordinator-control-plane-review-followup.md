@@ -10,4 +10,4 @@
 
 既存 v1・v2 のカタログ行に移行 SQL を適用し、旧版と同じ Project 削除条件でも両世代が残り、Project 所有の行だけが削除されることを確認した。Rust テスト、Clippy、TypeScript の型検査、Prisma スキーマの検証と移行履歴からの照合が通過した。
 
-外部ファイルからの復旧では、最新の削除まで反映した暗号化 Project 記録と、独立して保管した最新の SHA-256 が必要になる。書き出しと保管は運用担当が行う。試験は隔離 DB・Volume と合成データで実施した。[復旧手順](../../../../docs/dev/control-plane-recovery.md)
+外部ファイルからの復旧では、最新の削除まで反映した暗号化 Project 記録と、独立して保管した最新の SHA-256 が必要になる。書き出しと保管は運用担当が行う。試験は隔離 DB・Volume と合成データで実施した。[復旧手順](../../../../operations/backup/control-plane-recovery.md)
