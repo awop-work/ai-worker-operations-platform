@@ -503,12 +503,12 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3 id="運用担当者への通知">運用担当者への通知</h3>
 <p>本番の定期保存に失敗した場合は運営宛てにメールを送り、管理画面では本番の運用担当者だけに表示します。開発プロジェクトの管理者というだけでは閲覧できません。メールには失敗した事実を記載し、プロジェクト名、顧客データ、個人情報、秘密情報、内部ログを含めません。</p>
 <h3 id="災害時に必要なもの">災害時に必要なもの</h3>
-<p>バックアップ鍵は環境ごとに管理し、添付の復号に必要な鍵とともに復旧用の控えを別に保管します。保存済みの世代だけでは、その後に削除されたプロジェクトを判別できないため、最新の削除台帳も必要です。</p>
-<div class="ref"><b>関連する設計</b>要件10 定期バックアップ / 要件02 削除保留 / AC-35</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  6</b></footer></section>
-<section tabindex="-1" id="p6" class="example" data-part="5-5" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>構成と復旧</span></header><div class="pre"><b>05</b>インフラ設計書</div><h2>障害時の判断と復元</h2><div class="prose"><p>運用担当者は新しい実行と外部への書き込みを止め、DBの状態とアプリケーションの互換性を確認します。直前の検証済み版への切り戻し、データを保つ修正、バックアップからの復元の順に可否を調べます。状態が不明なまま切り戻しません。</p>
+<p>環境ごとにバックアップ鍵と添付の復号鍵の控えを別に保管します。元DBを失った場合に備え、バックアップ取得後に暗号化したProject一覧を書き出し、元DBから独立した保管先に移します。一覧のSHA-256はファイルと別の運用記録に残します。</p>
+<div class="ref"><b>関連する設計</b>Project一覧の保管 / 要件10 定期バックアップ / 要件02 削除保留 / AC-35</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  6</b></footer></section>
+<section tabindex="-1" id="p6" class="example" data-part="5-5" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>構成と復旧</span></header><div class="pre"><b>05</b>インフラ設計書</div><h2>障害時の判断と復元</h2><div class="prose"><p>運用担当者は元環境で新しい実行と書き込みを止め、停止を維持します。DBの状態と互換性を調べ、検証済み版への切り戻し、データを保つ修正、バックアップからの復元の順に可否を判断します。状態が不明なまま切り戻しません。</p>
 <figure data-key="1" style="--diagram:184px"><svg aria-label="削除済みデータを戻さない手動復元" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 218" role="img" aria-labelledby="fig-restore-title" aria-describedby="fig-restore-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-restore-title">削除済みデータを戻さない手動復元</title>
-  <desc id="fig-restore-desc">保存内容を検証し、書き込みを止めてDBを復元。削除記録の適用後に添付を戻し、世代を更新。再認証と作業状態の照合を経て実行を許可します。</desc>
+  <desc id="fig-restore-desc">元環境の書き込みを止め、保存内容を検証。復元時にS3の現行削除台帳を再照合し、削除済みデータを除いてDBと添付を戻し、世代を更新。再認証と作業状態の照合を経て実行を許可します。</desc>
   <defs>
     <marker id="fig-restore-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
@@ -519,14 +519,14 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
   </defs>
   <rect width="780" height="218" fill="#f7faf9"></rect>
   <rect x="14" y="13" width="214" height="67" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="121" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">復元の可否</text>
-  <text x="121" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">整合性・最新の削除台帳</text>
+  <text x="121" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">書き込みを停止</text>
+  <text x="121" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">元環境の停止を維持</text>
   <rect x="283" y="13" width="214" height="67" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
-  <text x="390" y="41" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">書き込みを停止</text>
-  <text x="390" y="64" fill="#c7f3e8" font-size="15" font-weight="550" text-anchor="middle">DBを復元</text>
+  <text x="390" y="41" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">保存内容を検証</text>
+  <text x="390" y="64" fill="#c7f3e8" font-size="15" font-weight="550" text-anchor="middle">S3の現行台帳を再照合</text>
   <rect x="552" y="13" width="214" height="67" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="659" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">削除記録を適用</text>
-  <text x="659" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">対象の添付だけを復元</text>
+  <text x="659" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">削除済み分を除外</text>
+  <text x="659" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">DBと添付を復元</text>
   <path d="M228 46 H281" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-restore-next)"></path>
   <path d="M497 46 H550" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-restore-next)"></path>
   <path d="M659 80 V134" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-restore-next)"></path>
@@ -552,8 +552,12 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
+<td data-label="確認点">元DBを失った場合</td>
+<td data-label="通過条件">対象世代の取得後に書き出した暗号化済みProject一覧と、別に保管したSHA-256を復元CLIに渡す</td>
+</tr>
+<tr>
 <td data-label="確認点">復元対象</td>
-<td data-label="通過条件">保存後の削除も含む最新台帳があり、未確定の削除がない。削除済みのデータ、添付、収集待ちの報告を除外し、受付済みの報告元を「削除済みのProject」に置換</td>
+<td data-label="通過条件">復元時にS3の現行削除台帳を再照合。取得できない場合や削除が未確定なら停止を維持。保存後の削除も含めてデータ、添付、収集待ちの報告を除外し、受付済みの報告元を「削除済みのProject」に置換</td>
 </tr>
 <tr>
 <td data-label="確認点">旧状態の失効</td>

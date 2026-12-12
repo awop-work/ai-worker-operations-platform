@@ -529,7 +529,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tbody></table></div>
 <p>未割当の受領では自己割当と実行開始をボタンの近くに明示します。本人の意思と対象が明確なら、追加の最終確認は必須ではありません。</p>
 <div class="ref"><b>参照</b>要件06 実行先の選択 / API p.4 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>04  /  37</b></footer></section>
-<section tabindex="-1" id="p5" class="system" data-part="1-4" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>チケット詳細と承認の受信箱</h2><div class="prose"><p>詳細の先頭にタイトル、状態、工程、次の判断者を表示します。関連する調査と実装は相互に開けるようにし、複数の依存先がある場合は解除条件を相手ごとに表示します。</p>
+<section tabindex="-1" id="p5" class="system" data-part="1-4" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>チケット詳細と承認の受信箱</h2><div class="prose"><p>詳細の先頭にタイトル、利用者向けの状態、担当者、着手可否を表示します。判断待ちなら、誰の判断が必要で、何がそろえば進めるかを示します。内部工程の名称と工程ごとの状態は、どの利用者向け画面にも表示しません。</p>
 <div class="scrolltable" role="region" aria-label="チケット詳細と承認の受信箱の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -545,7 +545,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="表示状態">作業中</td>
-<td data-label="詳細に示す根拠">進行中の工程、変更範囲、修正履歴</td>
+<td data-label="詳細に示す根拠">変更範囲、修正履歴、確認済みの結果</td>
 <td data-label="利用者の次の操作">経過と追加判断の有無を確認</td>
 </tr>
 <tr>
@@ -1299,7 +1299,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / API p.13 / シーケンス p.16 / 要件17 次に着手するチケットの提案 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>18  /  37</b></footer></section>
-<section tabindex="-1" id="p19" class="system" data-part="1-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-09 チケット詳細と関係図</h2><div class="prose"><p>詳細の先頭で状態、工程、次の判断者を確認します。関係図では一つの線が一つの依存を示し、相手のチケットを相互に開けます。</p>
+<section tabindex="-1" id="p19" class="system" data-part="1-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-09 チケット詳細と関係図</h2><div class="prose"><p>担当者と着手可否を確認し、待機中なら判断者と解除条件を依存先ごとに確認します。関係図では一つの線が一つの依存を示し、関連するチケットを相互に開けます。</p>
 <figure data-key="12" style="--diagram:313px"><svg aria-label="チケット詳細と関係図" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 370" role="img" aria-labelledby="fig-view-relations-title" aria-describedby="fig-view-relations-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-view-relations-title">チケット詳細と関係図</title>
   <desc id="fig-view-relations-desc">待機中。先行する調査は配送情報の取得元を確認 ・ 完了。解除条件は調査結果を実装内容に反映。後続の作業は注文履歴の表示を確認 ・ 着手不可。操作は「調査結果を見る」と「先行チケットを開く」。</desc>
@@ -1339,8 +1339,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="操作・状態">関係を開く</td>
-<td data-label="条件と入力">先行と後続、表示状態、着手可否、解除条件を相手ごとに表示。</td>
-<td data-label="結果と次の操作">工程や成果物は詳細で確認。グループ単位で担当者を一人にまとめない。</td>
+<td data-label="条件と入力">先行と後続のチケットごとに状態、担当者、着手可否と解除条件を表示。</td>
+<td data-label="結果と次の操作">各チケットの詳細で検証結果や成果物を確認。グループ内の担当者は個別に示す。</td>
 </tr>
 <tr>
 <td data-label="操作・状態">再調査</td>
@@ -1513,7 +1513,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.15 / シーケンス p.20 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>22  /  37</b></footer></section>
-<section tabindex="-1" id="p23" class="system" data-part="1-22" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-13 成果物と検証結果の確認</h2><div class="prose"><p>担当者は、手元の変更と検証済みの内容が一致しているかを確認します。チケットから根拠と成果物を開ける範囲は、それぞれの閲覧権限に従います。</p>
+<section tabindex="-1" id="p23" class="system compact" data-part="1-22" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-13 成果物と検証結果の確認</h2><div class="prose"><p>担当者は検証済みの変更が基準ブランチに取り込まれたかを確認します。根拠と成果物は閲覧権限の範囲で開けます。</p>
 <figure data-key="16" style="--diagram:281px"><svg aria-label="成果物と検証結果の確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-validation-title" aria-describedby="fig-view-validation-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-view-validation-title">成果物と検証結果の確認</title>
   <desc id="fig-view-validation-desc">検証またはレビュー中。対象は注文Web ・ 注文履歴の変更。検証と評価は検証合格 ・ 評価合格。統合はドラフトPR作成済み ・ 統合未確認。操作は「根拠を開く」と「統合結果を確認」。</desc>
@@ -1556,8 +1556,18 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作・状態">統合を確認</td>
-<td data-label="条件と入力">担当者のRunnerが基準ブランチ上の統合結果を確認する。</td>
-<td data-label="結果と次の操作">ドラフトPRだけでは完了しない。必要な根拠がそろえばマップの更新を待たずに完了。</td>
+<td data-label="条件と入力">ドラフトPR作成後はレビュー中（<code>REVIEW</code>）。Runnerがオフラインならこの状態を維持する。</td>
+<td data-label="結果と次の操作">再接続後に確認を再実行。全条件がそろえばマップの更新を待たずに完了する。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">追跡中のPRで確認できない</td>
+<td data-label="条件と入力">待機中（<code>WAITING</code>）に切り替え、担当者が対象リポジトリとPR番号またはコミットSHAを指定する。</td>
+<td data-label="結果と次の操作">候補は自動探索しない。指定しない場合はリモートの再取得、根拠の追加、中止を選べる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">指定した統合先を照合</td>
+<td data-label="条件と入力">Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消されていないことを確認する。</td>
+<td data-label="結果と次の操作">指定だけでは完了しない。不一致なら待機中のまま理由を示す。</td>
 </tr>
 <tr>
 <td data-label="操作・状態">変更がない場合</td>
@@ -1708,8 +1718,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="操作・状態">個人・チーム</td>
-<td data-label="条件と入力">個人で導入するか本体を共通設定で組み込む。各自が自分のコンテナで登録する。</td>
-<td data-label="結果と次の操作">初期状態は受領停止。本人が対象を許可し、保存と準備確認後に受領可能。</td>
+<td data-label="条件と入力">個人で導入するか共通設定に組み込み、各自が登録する。初期状態は受領停止。</td>
+<td data-label="結果と次の操作">本人がコンテナ内のRunner CLIで対象を選んで実行を許可。設定保存と接続・準備の確認後に受領可能。</td>
 </tr>
 <tr>
 <td data-label="操作・状態">再起動・更新</td>

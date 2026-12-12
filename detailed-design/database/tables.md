@@ -652,7 +652,7 @@ CONSTRAINT "backup_generations_version_nonnegative" CHECK (version >= 0)
 
 **削除済みプロジェクト** ｜ バックアップと復元 ｜ [物理ER図 プロジェクトの削除と復元](./README.md#物理er図-プロジェクトの削除と復元)
 
-復元時に削除したプロジェクトが戻らないように識別子を保持する独立した台帳。
+プロジェクトの削除時に、DB内に削除済みIDを記録する。バックアップ取得後の削除は、復元時にS3の現行台帳で確認する。
 
 主キー `deleted_project_id` ｜ 1列 ｜ 外部キー0本 ｜ 索引1本
 

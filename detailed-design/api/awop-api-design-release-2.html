@@ -538,7 +538,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>実行の境界</h3>
 <p>Local Runnerが本人の指示と作業環境を確認し、実行します。非公開リポジトリのソースコードとGit認証情報は端末で管理し、差分全体や実行ログの原文は自動送信しません。</p>
 <div class="ref"><b>参照</b>要件05 Runnerの認証とメッセージの認可 / 要件09 送信フロー / AC-08 / AC-10 / AC-27</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  57</b></footer></section>
-<section tabindex="-1" id="p6" class="system" data-part="3-5" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>エラーと再送の判断</h2><div class="prose"><p>応答が届かなくても操作が終わっている場合があります。送信した操作の識別子、対象、内容の照合値と、Control Planeが保存した結果を突き合わせてから再実行の可否を決めます。</p>
+<section tabindex="-1" id="p6" class="system compact" data-part="3-5" style="--font: 15.000000000000004px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>エラーと再送の判断</h2><div class="prose"><p>応答が届かなくても操作が終わっている場合があります。送信した操作の識別子、対象、内容の照合値と、Control Planeが保存した結果を突き合わせてから再実行の可否を決めます。</p>
 <div class="scrolltable" role="region" aria-label="エラーと再送の判断の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -568,16 +568,21 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="呼び出し側の動作">最新版と自分の操作結果を照合。古い版で再送しない</td>
 </tr>
 <tr>
-<td data-label="観測した結果">503・応答なし</td>
+<td data-label="観測した結果">DB保存のエラー応答</td>
+<td data-label="確認すること">HTTPステータスと安定したエラーコードの組み合わせ</td>
+<td data-label="呼び出し側の動作">WebとCLIは、DBの一時的な利用不能とその他の保存失敗を区別する</td>
+</tr>
+<tr>
+<td data-label="観測した結果">応答なし</td>
 <td data-label="確認すること">保存済みの結果と外部操作の成否</td>
-<td data-label="呼び出し側の動作">成功か失敗かを決めつけず、状態を再取得。結果不明のGit操作は止める</td>
+<td data-label="呼び出し側の動作">失敗と決めつけずに状態を再取得。結果不明のGit操作は止める</td>
 </tr>
 </tbody></table></div>
-<p>各操作が返すステータスは付録に示します。同じ操作IDでも内容が異なる場合や、既に失効したセッションや復元世代から届いた結果は、現在の結果として取り込みません。</p>
+<p>Control Planeは同種の失敗に同じコードを返し、DB内部のエラー本文や秘密値を除きます。503だけでは保存失敗の種類を判別できません。照合版では、判別に使うステータスとコードの組み合わせは未定義です。失効したセッションや復元世代からの結果、同じ操作IDで内容が異なる結果は取り込みません。</p>
 <h3>外部への書き込み</h3>
 <p>PushやPR作成の成否は、対象のブランチ、コミット、PRを照会して確認します。Git操作の成功後に監査記録だけが失敗した場合、実際の結果を保存し、監査の未記録を明示します。新たなPushで監査をやり直すことはありません。</p>
 <p>照合版の <code>operateProjectTaskFinalizer</code> でWebが送るのは <code>operation</code> と <code>expectedVersion</code> です。第2リリースでの進捗表示や移行方法は、この入力定義だけでは決まりません。</p>
-<div class="ref"><b>参照</b>再送とエラー / 要件09 監査対象 / 要件09 外部向けAPI / 要件09 GitHub連携 / AC-37 / 目次</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  57</b></footer></section>
+<div class="ref"><b>参照</b>要件09 保存失敗の判別 / 再送とエラー / 要件09 監査対象 / 要件09 外部向けAPI / 要件09 GitHub連携 / AC-37 / 目次</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  57</b></footer></section>
 <section tabindex="-1" id="p7" class="system" data-part="3-6" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>機能別の入出力</h2><div class="prose"><p>操作の目的から、誰が何を指定し、結果をどう判断するかを引けます。パスやパラメーター名を調べる場合は、Protocolの照合版から整理した付録Bを参照してください。</p>
 <div class="scrolltable" role="region" aria-label="機能別の入出力の表" tabindex="0"><table>
 <thead>
@@ -712,7 +717,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p27">issueProjectInvite</a>、<a href="#p30">registerProjectRepository</a>、<a href="#p31">changeProjectAutomationSetting</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-17 p.27・UI-18 p.28 / <a href="../database/awop-database-design-release-2.html#p3" title="データベース設計書 3ページ">DB p.3</a> / シーケンス p.11 / 要件17 GitHub認証と非公開リポジトリの連携 / AC-20 / AC-23 / AC-31 / AC-10</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>09  /  57</b></footer></section>
-<section tabindex="-1" id="p10" class="system" data-part="3-9" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 Runnerの登録と入れ替え</h2><div class="prose"><p>登録・再接続・更新・置き換えを区別します。利用者が指定していない別の端末は変更しません。</p>
+<section tabindex="-1" id="p10" class="system" data-part="3-9" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 Runnerの登録と入れ替え</h2><div class="prose"><p>登録・再接続・更新・置き換えを区別します。利用者が指定していない別の端末は変更しません。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 Runnerの登録と入れ替えの表" tabindex="0"><table>
 <thead>
 <tr>
@@ -723,8 +728,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="操作">ペアリング</td>
-<td data-label="入力と前提条件">Webで発行した本人のコードを操作中の端末から照合。</td>
-<td data-label="応答と失敗時の扱い">本人の登録を返す。対象を許可して保存し、接続と準備が整うまで受領を止める。</td>
+<td data-label="入力と前提条件">Webで発行した本人のコードを端末から照合。開発コンテナでは本人がRunner CLIで対象を選んで実行を許可する。</td>
+<td data-label="応答と失敗時の扱い">登録直後は受領停止。ローカル設定の保存、接続と実行準備を確認して受領可能にする。</td>
 </tr>
 <tr>
 <td data-label="操作">再接続</td>
@@ -742,9 +747,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">登録解除に成功したと確認できてから専用の設定と本体を削除。未確認なら停止を維持。</td>
 </tr>
 </tbody></table></div>
-<p>置き換えは、一方だけが確定してはならない操作です。利用者が旧登録を別途削除する手順を前提にしません。</p>
+<p>第2リリースでは新規登録が失敗した場合、旧登録を維持します。登録解除を別に呼び出す方法では、置き換えを同時に確定できません。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p48">registerRunner</a>、<a href="#p49">connectRunnerSession</a>、<a href="#p49">unregisterRunner</a>。操作ごとの定義は付録Bで確認できます。</p>
+<p>照合版では<a href="#p47">コード発行</a>の要求は空で、登録時の入力は <code>serverUrl</code> と <code>pairingCode</code> だけです。旧Runnerの指定を新規登録と結び付ける通信方法は未定義です。</p>
 <div class="ref"><b>参照</b>UI-15 p.25・UI-16 p.26 / <a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / シーケンス p.12・シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>10  /  57</b></footer></section>
 <section tabindex="-1" id="p11" class="system" data-part="3-10" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 依頼候補の保存と承認</h2><div class="prose"><p>Webはファイルを受け取り、本人のLocal Runnerでは手元のパスを指定します。どちらの入口でも候補を確認してから依頼を進めます。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 依頼候補の保存と承認の表" tabindex="0"><table>
@@ -950,7 +956,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p39">listHumanGates</a>、<a href="#p43">readRequestTaskPlan</a>、<a href="#p43">requestTaskPlanRevision</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-26 p.36・UI-27 p.37 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / シーケンス p.22 / 要件09 担当者への通知と既読 / AC-28 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>16  /  57</b></footer></section>
-<section tabindex="-1" id="p17" class="system" data-part="3-16" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 検証、統合と中止の確定</h2><div class="prose"><p>手動の最終処理、統合の確認、中止の判断は別々の操作です。どの処理も検証した対象と実際の対象を照合します。</p>
+<section tabindex="-1" id="p17" class="system compact" data-part="3-16" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 検証、統合と中止の確定</h2><div class="prose"><p>手動の最終処理、統合の確認、中止の判断は別々の操作です。どの処理も検証した対象と実際の対象を照合します。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 検証、統合と中止の確定の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -970,9 +976,14 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">成功を確認できれば同じ結果を返す。成否が不明な間は重ねて作成しない。</td>
 </tr>
 <tr>
-<td data-label="操作">統合</td>
-<td data-label="入力と前提条件">担当者のRunnerが基準ブランチを取得し、検証した変更と照合した根拠を返す。</td>
-<td data-label="応答と失敗時の扱い">ドラフトPRだけならレビュー中。全条件がそろえば完了。自動マージは行わない。</td>
+<td data-label="操作">統合確認</td>
+<td data-label="入力と前提条件">ドラフトPR作成後は <code>REVIEW</code>。Runnerがオフラインなら状態を維持し、再接続後に再確認する。</td>
+<td data-label="応答と失敗時の扱い">追跡中のPRで確認できなければ <code>WAITING</code>。別の統合先を自動探索しない。</td>
+</tr>
+<tr>
+<td data-label="操作">統合先の指定</td>
+<td data-label="入力と前提条件">担当者が対象リポジトリとPR番号またはコミットSHAを指定。Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消しの有無を照合する。</td>
+<td data-label="応答と失敗時の扱い">不一致なら理由を返し <code>WAITING</code> を維持。一致して取り消しがなければ根拠を記録し、完了条件を再確認する。自動マージは行わない。</td>
 </tr>
 <tr>
 <td data-label="操作">中止の二択</td>
@@ -982,7 +993,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tbody></table></div>
 <p>担当者による手動の最終処理はWebのほか、受領した本人が同じ対話を継続している場合も同じ条件で扱います。</p>
 <h3>照合したProtocolとの対応</h3>
-<p>関連する操作は<a href="#p46">operateProjectTaskFinalizer</a>、<a href="#p46">confirmTaskIntegration</a>、<a href="#p56">acceptRunnerRemoteCancelResult</a>。操作ごとの定義は付録Bで確認できます。</p>
+<p>関連する操作は<a href="#p46">operateProjectTaskFinalizer</a>、<a href="#p46">confirmTaskIntegration</a>、<a href="#p56">acceptRunnerRemoteCancelResult</a>。統合先には <code>repositoryId</code> と <code>baseBranch</code> を含め、種別に応じて <code>pullRequestNumber</code> または <code>commitSha</code> を渡します。</p>
 <div class="ref"><b>参照</b>UI-13 p.23・UI-14 p.24 / <a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / シーケンス p.23・シーケンス p.24 / 要件17 実装Taskの完了と構成マップの更新 / AC-02 / AC-13 / AC-14 / AC-18 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>17  /  57</b></footer></section>
 <section tabindex="-1" id="p18" class="system" data-part="3-17" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 構成マップの解析と更新</h2><div class="prose"><p>一つの操作で複数のリポジトリを選んでも、結果をまとめて成功扱いにはしません。どの操作でも対象と基準の版を区別します。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 構成マップの解析と更新の表" tabindex="0"><table>
@@ -1102,7 +1113,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作">保留を表示</td>
-<td data-label="入力と前提条件">台帳への記録を確認できず対象が残る場合は、状態と保留理由を返す。</td>
+<td data-label="入力と前提条件">台帳への記録を確認できず対象が残れば、参加者が別の端末で開いたときも状態と保留理由を返す。</td>
 <td data-label="応答と失敗時の扱い">権限内の閲覧は可能。新規依頼・チケット、受領と実行、設定変更、改善解析、報告収集を停止。</td>
 </tr>
 <tr>
@@ -1119,6 +1130,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <p>削除未完了の申請と本番バックアップ失敗時の通知は別の扱いです。削除保留を理由とした運営への自動通知は設けません。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p29">getProjectDeletionConfirmation</a>、<a href="#p30">deleteProjectWithConfirmation</a>。操作ごとの定義は付録Bで確認できます。</p>
+<p>照合版の削除確認の応答には、削除保留の状態と理由が含まれません。削除要求へのエラー応答だけでは再表示できず、状態と理由を再取得する照会は未定義です。</p>
 <div class="ref"><b>参照</b>UI-25 p.35 / <a href="../database/awop-database-design-release-2.html#p51" title="データベース設計書 51ページ">DB p.51</a> / シーケンス p.32・シーケンス p.33 / 要件02 Projectの削除保留 / AC-35 / AC-17</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>21  /  57</b></footer></section>
 <section tabindex="-1" id="p22" class="system" data-part="7-1" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  Protocolの照合版</div><h2>操作の索引</h2><div class="prose"><p>ブラウザ用67操作とRunner用31操作に共通する issueRunnerPairingCode を1回だけ数えた97操作です。認証は「+」が併用、パラメーター名の末尾の「?」は任意です。エラー欄には成功・リダイレクト以外の応答を示します。</p>
 <div class="scrolltable" role="region" aria-label="操作の索引の表" tabindex="0"><table>

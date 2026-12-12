@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="780" height="473" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-pair-title" aria-describedby="fig-seq-r2-pair-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="455" viewBox="0 0 780 455" role="img" aria-labelledby="fig-seq-r2-pair-title" aria-describedby="fig-seq-r2-pair-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-seq-r2-pair-title">Runnerの登録から受領可能まで</title>
-  <desc id="fig-seq-r2-pair-desc">本人のWebからControl Planeへ、登録コードを要求。Control Planeから本人のWebへ、本人の登録コード。本人のRunner、端末でコードを入力。本人のRunnerからControl Planeへ、本人の登録を要求。Control Planeから本人のRunnerへ、登録を確定・受領は停止。本人のWebからControl Planeへ、対象の実行を許可。本人のRunner、設定を保存。本人のRunnerからControl Planeへ、接続と準備状態を報告。Control Planeから本人のWebへ、条件を満たす実行先を表示。</desc>
+  <desc id="fig-seq-r2-pair-desc">本人のWebからControl Planeへ、登録コードを要求。Control Planeから本人のWebへ、本人の登録コード。コンテナのRunner、CLIにコードを入力。コンテナのRunnerからControl Planeへ、本人の登録を要求。Control PlaneからコンテナのRunnerへ、登録を確定・受領は停止。コンテナのRunner、本人がCLIで対象を選択。コンテナのRunner、実行を許可し設定保存。コンテナのRunnerからControl Planeへ、接続と実行準備を確認・報告。Control Planeから本人のWebへ、受領できる実行先を表示。</desc>
   <defs>
     <marker id="fig-seq-r2-pair-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -8,33 +8,36 @@
     <marker id="fig-seq-r2-pair-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
     </marker>
+    <marker id="fig-seq-r2-pair-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
   </defs>
-  <rect width="780" height="473" fill="#f7faf9"/>
-  <path d="M101 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect width="780" height="455" fill="#f7faf9"/>
+  <path d="M101 53 V445" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
   <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本人のWeb</text>
-  <path d="M390 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <path d="M390 53 V445" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
   <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
-  <path d="M679 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <path d="M679 53 V445" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本人のRunner</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">登録コードを要求</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
-  <text x="245.5" y="128" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">本人の登録コード</text>
-  <path d="M388 139 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"/>
-  <rect x="580" y="156" width="198" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="679" y="179" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">端末でコードを入力</text>
-  <text x="534.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人の登録を要求</text>
-  <path d="M677 229 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
-  <text x="534.5" y="263" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">登録を確定・受領は停止</text>
-  <path d="M392 274 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"/>
-  <text x="245.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">対象の実行を許可</text>
-  <path d="M103 319 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
-  <rect x="580" y="336" width="198" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="679" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">設定を保存</text>
-  <text x="534.5" y="398" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">接続と準備状態を報告</text>
-  <path d="M677 409 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
-  <text x="245.5" y="443" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">条件を満たす実行先を表示</text>
-  <path d="M388 454 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">コンテナのRunner</text>
+  <text x="245.5" y="82" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">登録コードを要求</text>
+  <path d="M103 92 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
+  <text x="245.5" y="125" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">本人の登録コード</text>
+  <path d="M388 135 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"/>
+  <rect x="582" y="152" width="194" height="33" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="679" y="174" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">CLIにコードを入力</text>
+  <text x="534.5" y="211" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人の登録を要求</text>
+  <path d="M677 221 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
+  <text x="534.5" y="254" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">登録を確定・受領は停止</text>
+  <path d="M392 264 H677" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-hold)"/>
+  <rect x="582" y="281" width="194" height="33" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="679" y="303" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">本人がCLIで対象を選択</text>
+  <rect x="582" y="324" width="194" height="33" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="679" y="346" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">実行を許可し設定保存</text>
+  <text x="534.5" y="383" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">接続と実行準備を確認・報告</text>
+  <path d="M677 393 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"/>
+  <text x="245.5" y="426" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">受領できる実行先を表示</text>
+  <path d="M388 436 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"/>
 </svg>

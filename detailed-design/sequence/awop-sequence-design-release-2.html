@@ -477,10 +477,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>Local Runnerの対話で受領する場合</h3>
 <p>本人が対象を明確に指定し、引き受ける意思が明らかなら、追加の最終確認は不要です。実行先は対話中のRunnerに限ります。単なる候補の照会では状態を変えません。</p>
 <div class="ref"><b>関連する設計</b>画面 p.4 / <a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / API p.4 / AC-03 / AC-06 / AC-07 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>03  /  33</b></footer></section>
-<section tabindex="-1" id="p4" class="example compact" data-part="4-3" style="--font: 14.800000000000004px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>追加修正と契約の再承認</h2><div class="prose"><p>図は契約変更の例です。別々に有効な仕様が食い違う場合は、先行作業が終わっても判断が確定するまで後続を止めます。画面とAPIで前提が違う場合も、リポジトリをまたいで確認します。</p>
-<figure data-key="2" style="--diagram:362px"><svg aria-label="契約を変更するときの再承認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-revision-title" aria-describedby="fig-seq-revision-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+<section tabindex="-1" id="p4" class="example compact" data-part="4-3" style="--font: 13.800000000000008px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>追加修正と契約の再承認</h2><div class="prose"><p>再承認の通知を受けた担当者は、Webの詳細か受領時のAI CLIから、自分のRunner上のSupervisorと計画を見直します。結果は同じ入口で確認します。</p>
+<figure data-key="2" style="--diagram:404px"><svg aria-label="契約を変更するときの再承認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 478" role="img" aria-labelledby="fig-seq-revision-title" aria-describedby="fig-seq-revision-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-revision-title">契約を変更するときの再承認</title>
-  <desc id="fig-seq-revision-desc">担当者のRunnerからControl Planeへ、契約を変更する理由と影響。Control Plane、チケット全体を待機にする。Control Planeから依頼者へ、元の入口で新しい契約を提示。依頼者からControl Planeへ、新しい版を承認。Control Planeから担当者のRunnerへ、承認後の計画を見直す。担当者のRunnerからControl Planeへ、更新案と作業状態。Control Plane、旧実行の停止・権限・競合を照合。Control Planeから担当者のRunnerへ、条件がそろえば新しい実行。</desc>
+  <desc id="fig-seq-revision-desc">担当者のRunnerからControl Planeへ、契約を変更する理由と影響を報告。Control Plane、チケット全体を待機にする。Control Planeから依頼者へ、元の入口で新案を提示。依頼者からControl Planeへ、新しい契約を承認。Control Planeから担当者へ、再承認を通知。担当者から担当者のRunnerへ、本人が見直しを開始。担当者のRunnerから担当者へ、同じ入口に結果を返す。担当者のRunnerからControl Planeへ、見直した計画と作業状態を報告。Control Plane、契約・計画と再開条件を照合。Control Planeから担当者のRunnerへ、条件がそろえば新しい実行で自動再開。</desc>
   <defs>
     <marker id="fig-seq-revision-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#a95419" d="M0 0 11 6 0 12Z"></path>
@@ -492,32 +492,42 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
       <path fill="#09746b" d="M0 0 11 6 0 12Z"></path>
     </marker>
   </defs>
-  <rect width="780" height="428" fill="#f7faf9"></rect>
-  <path d="M101 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
-  <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
-  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">依頼者</text>
-  <path d="M390 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
-  <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
-  <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
-  <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
-  <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
-  <text x="534.5" y="83" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">契約を変更する理由と影響</text>
-  <path d="M677 94 H392" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-revision-hold)"></path>
-  <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
-  <text x="390" y="134" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">チケット全体を待機にする</text>
-  <text x="245.5" y="173" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">元の入口で新しい契約を提示</text>
-  <path d="M388 184 H103" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"></path>
-  <text x="245.5" y="218" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">新しい版を承認</text>
-  <path d="M103 229 H388" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
-  <text x="534.5" y="263" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">承認後の計画を見直す</text>
-  <path d="M392 274 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"></path>
-  <text x="534.5" y="308" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">更新案と作業状態</text>
-  <path d="M677 319 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
-  <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">旧実行の停止・権限・競合を照合</text>
-  <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">条件がそろえば新しい実行</text>
-  <path d="M392 409 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
+  <rect width="780" height="478" fill="#f7faf9"></rect>
+  <path d="M92 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect x="8" y="10" width="168" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="92" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">依頼者</text>
+  <path d="M289 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect x="205" y="10" width="168" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="289" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M491 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect x="407" y="10" width="168" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="491" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者</text>
+  <path d="M688 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect x="604" y="10" width="168" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="688" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
+  <rect x="334.5" y="63" width="308" height="24" fill="#f7faf9"></rect>
+  <text x="488.5" y="82" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">契約を変更する理由と影響を報告</text>
+  <path d="M686 92 H291" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-revision-hold)"></path>
+  <rect x="109" y="107" width="360" height="31" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
+  <text x="289" y="128" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">チケット全体を待機にする</text>
+  <text x="190.5" y="164" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">元の入口で新案を提示</text>
+  <path d="M287 174 H94" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"></path>
+  <text x="190.5" y="205" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">新しい契約を承認</text>
+  <path d="M94 215 H287" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
+  <text x="390" y="246" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">再承認を通知</text>
+  <path d="M291 256 H489" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"></path>
+  <text x="589.5" y="287" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人が見直しを開始</text>
+  <path d="M493 297 H686" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"></path>
+  <text x="589.5" y="328" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">同じ入口に結果を返す</text>
+  <path d="M686 338 H493" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
+  <rect x="334.5" y="350" width="308" height="24" fill="#f7faf9"></rect>
+  <text x="488.5" y="369" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">見直した計画と作業状態を報告</text>
+  <path d="M686 379 H291" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
+  <rect x="109" y="394" width="360" height="31" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="289" y="415" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約・計画と再開条件を照合</text>
+  <rect x="334.5" y="432" width="308" height="24" fill="#f7faf9"></rect>
+  <text x="488.5" y="451" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">条件がそろえば新しい実行で自動再開</text>
+  <path d="M291 461 H686" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"></path>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
 <div class="scrolltable" role="region" aria-label="追加修正と契約の再承認の表" tabindex="0"><table>
@@ -533,11 +543,11 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="状況">目的・受け入れ条件・許可範囲の変更</td>
-<td data-label="止める範囲と再開条件">チケット全体を止める。再承認と計画の見直し後、旧実行の停止、作業ツリー、権限、競合を照合。手動再開が必要なら「再開可能」と表示</td>
+<td data-label="止める範囲と再開条件">チケット全体を止める。再承認と担当者の見直し後、同じRunnerで旧実行の停止と作業状態を確認。権限・競合・予約などの条件がそろえば新しい実行を1件だけ自動で開始。手動のみ可能なら「再開可能」と表示</td>
 </tr>
 <tr>
-<td data-label="状況">判断材料が足りない</td>
-<td data-label="止める範囲と再開条件">再提出条件を明示して差し戻す。同じ判断待ちの履歴に記録し、期限だけで承認しない</td>
+<td data-label="状況">判断材料の不足・仕様の競合</td>
+<td data-label="止める範囲と再開条件">再提出条件を判断履歴に残す。画面とAPIの前提が異なる場合など、リポジトリをまたぐ競合も判断が確定するまで後続を止める。期限だけで承認しない</td>
 </tr>
 </tbody></table></div>
 <h3>評価で不合格が続く場合</h3>
@@ -612,47 +622,50 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tbody></table></div>
 <p>同じRunnerで作業ツリー、保存した進捗、手元とリモートのGit状態を照合します。安全ならチケットとRunnerのIDを維持し、セッションと実行のIDを更新します。成否不明のテストはやり直せますが、Pushの成否が不明なら照合まで先に進めません。</p>
 <div class="ref"><b>関連する設計</b>再開条件 / <a href="../database/awop-database-design-release-2.html#p47" title="データベース設計書 47ページ">DB p.47</a> / AC-08 / AC-17 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  33</b></footer></section>
-<section tabindex="-1" id="p6" class="example compact" data-part="4-5" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>検証した変更の統合</h2><div class="prose"><p>図は、検証と評価に合格した変更を担当者がリモートに送り、レビューを経て取り込む例です。通常のプロジェクトではコミット、Push、ドラフトPRの自動実行は個別に設定し、初期値はすべてオフです。</p>
-<figure data-key="4" style="--diagram:362px"><svg aria-label="検証から基準ブランチへの統合確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-integration-title" aria-describedby="fig-seq-integration-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+<section tabindex="-1" id="p6" class="example compact" data-part="4-5" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>検証した変更の統合</h2><div class="prose"><p>担当者のRunnerが、検証と評価に合格した変更の取り込みを確認します。通常のプロジェクトではコミット、Push、ドラフトPR作成の自動実行を個別に設定でき、初期値はすべてオフです。</p>
+<figure data-key="4" style="--diagram:390px"><svg aria-label="検証から基準ブランチへの統合確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 461" role="img" aria-labelledby="fig-seq-integration-title" aria-describedby="fig-seq-integration-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-integration-title">検証から基準ブランチへの統合確認</title>
-  <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、統合後の基準ブランチを取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更を照合し、確認結果を報告。</desc>
+  <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、基準ブランチを取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更と取り消しの有無を報告。RunnerがオフラインならREVIEWのまま再接続後に再確認。追跡中のPRで確認できなければWAITINGとし、担当者が対象リポジトリとPR番号またはコミットSHAを指定。</desc>
   <defs>
     <marker id="fig-seq-integration-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
-    </marker>
-    <marker id="fig-seq-integration-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
-      <path fill="#a95419" d="M0 0 11 6 0 12Z"></path>
     </marker>
     <marker id="fig-seq-integration-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#09746b" d="M0 0 11 6 0 12Z"></path>
     </marker>
   </defs>
-  <rect width="780" height="428" fill="#f7faf9"></rect>
-  <path d="M101 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
-  <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
-  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
-  <path d="M390 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
-  <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
-  <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
-  <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect width="780" height="461" fill="#f7faf9"></rect>
+  <path d="M101 53 V378" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect x="11" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="101" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M390 53 V378" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect x="300" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="390" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
+  <path d="M679 53 V378" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
   <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">GitHub</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">許可された最終処理を指示</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
-  <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="390" y="134" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">検証対象と変更を照合してコミット</text>
-  <text x="534.5" y="173" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">作業ブランチをPush</text>
-  <path d="M392 184 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
-  <text x="534.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">ドラフトPRを作成</text>
-  <path d="M392 229 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
-  <text x="245.5" y="263" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">PRを記録・レビュー待ち</text>
-  <path d="M388 274 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-integration-hold)"></path>
-  <text x="534.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">統合後の基準ブランチを取得</text>
-  <path d="M392 319 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
-  <text x="534.5" y="353" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">取り込み後の履歴と内容</text>
-  <path d="M677 364 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
-  <text x="245.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">変更を照合し、確認結果を報告</text>
-  <path d="M388 409 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
+  <text x="245.5" y="82" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">許可された最終処理を指示</text>
+  <path d="M103 92 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
+  <rect x="197.5" y="106" width="385" height="30" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="390" y="127" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">検証対象と変更を照合してコミット</text>
+  <text x="534.5" y="162" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">作業ブランチをPush</text>
+  <path d="M392 172 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
+  <text x="534.5" y="202" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">ドラフトPRを作成</text>
+  <path d="M392 212 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
+  <text x="245.5" y="242" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">PRを記録・レビュー待ち</text>
+  <path d="M388 252 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
+  <text x="534.5" y="282" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">基準ブランチを取得</text>
+  <path d="M392 292 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
+  <text x="534.5" y="322" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">取り込み後の履歴と内容</text>
+  <path d="M677 332 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
+  <text x="245.5" y="362" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">変更と取り消しの有無を報告</text>
+  <path d="M388 372 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
+  <rect x="11" y="384" width="362" height="66" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="192" y="411" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">Runnerがオフライン  /  REVIEW</text>
+  <text x="192" y="435" fill="#143c4d" font-size="16" font-weight="550" text-anchor="middle">再接続後に確認を再実行</text>
+  <rect x="387" y="384" width="382" height="66" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
+  <text x="578" y="411" fill="#843f10" font-size="17" font-weight="700" text-anchor="middle">追跡中のPRで確認不可  /  WAITING</text>
+  <text x="578" y="435" fill="#843f10" font-size="16" font-weight="550" text-anchor="middle">担当者が実際の統合先を指定</text>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
 <div class="scrolltable" role="region" aria-label="検証した変更の統合の表" tabindex="0"><table>
@@ -671,11 +684,19 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="先へ進めない場合">結果が不明なら後続を止め、ブランチとPRを照合。本人の再開指示後に最初の未完了段階から進める</td>
 </tr>
 <tr>
-<td data-label="確認点">統合後</td>
-<td data-label="先へ進めない場合">基準ブランチへの取り込みと、取り消されていないことを確認。別のPRやまとめたコミットでも変更内容を照合</td>
+<td data-label="確認点">Runnerがオフライン</td>
+<td data-label="先へ進めない場合">レビュー中（<code>REVIEW</code>）のまま、再接続後に統合を確認する</td>
+</tr>
+<tr>
+<td data-label="確認点">追跡中のPRで確認できない</td>
+<td data-label="先へ進めない場合">待機中（<code>WAITING</code>）に移り、担当者が対象リポジトリとPR番号またはコミットSHAを指定。候補は自動探索しない</td>
+</tr>
+<tr>
+<td data-label="確認点">指定後</td>
+<td data-label="先へ進めない場合">Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消しの有無を確認。照合できなければ待機を維持し、理由を示す</td>
 </tr>
 </tbody></table></div>
-<p>最終処理を担うFinalizerは自動マージしません。ドラフトPRの作成直後はレビュー中です。統合を確認した後、構成マップのうち差分、検証記録、確認済みの影響範囲が一致し、対応が確かな部分だけを更新します。</p>
+<p>Finalizerは自動マージしません。ドラフトPRの作成後はレビュー中です。統合確認後、差分、検証記録、確認済みの影響範囲が一致する箇所だけ構成マップを更新します。</p>
 <div class="ref"><b>関連する設計</b>完了条件 / 要件08 構成マップの更新 / AC-02 / AC-12 / AC-13 / AC-14 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  33</b></footer></section>
 <section tabindex="-1" id="p7" class="example compact" data-part="4-6" style="--font: 15.000000000000004px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>改善提案の採用と報告</h2><div class="prose"><p>採用すると自分たちのプロジェクトに依頼ができます。AWOPへの報告は別の操作です。図は運営が問い合わせを受け付ける場合です。</p>
 <figure data-key="5" style="--diagram:362px"><svg aria-label="顧客からの報告を受け付ける場合" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-feedback-title" aria-describedby="fig-seq-feedback-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
@@ -973,10 +994,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>関連する設計</b>UI-17 p.27・UI-18 p.28 / <a href="../database/awop-database-design-release-2.html#p3" title="データベース設計書 3ページ">DB p.3</a> / API p.9 / 要件17 GitHub認証と非公開リポジトリの連携 / AC-20 / AC-23 / AC-31 / AC-10</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>11  /  33</b></footer></section>
-<section tabindex="-1" id="p12" class="example" data-part="4-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>Runnerの登録から受領可能まで</h2><div class="prose"><p>開発コンテナを初めて登録する例です。本人が端末側へ登録コードを渡します。登録が済んでも、どのリポジトリで実行するかは本人が決めます。</p>
-<figure data-key="8" style="--diagram:400px"><svg aria-label="Runnerの登録から受領可能まで" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-pair-title" aria-describedby="fig-seq-r2-pair-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+<section tabindex="-1" id="p12" class="example" data-part="4-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>Runnerの登録から受領可能まで</h2><div class="prose"><p>開発コンテナの初回登録では、本人がWebでコードを発行し、コンテナ内のRunner CLIで登録します。本人がローカルのリポジトリを選んで実行を許可します。ローカルパスは端末内に保存し、Control Planeには送りません。</p>
+<figure data-key="8" style="--diagram:384px"><svg aria-label="Runnerの登録から受領可能まで" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 455" role="img" aria-labelledby="fig-seq-r2-pair-title" aria-describedby="fig-seq-r2-pair-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-r2-pair-title">Runnerの登録から受領可能まで</title>
-  <desc id="fig-seq-r2-pair-desc">本人のWebからControl Planeへ、登録コードを要求。Control Planeから本人のWebへ、本人の登録コード。本人のRunner、端末でコードを入力。本人のRunnerからControl Planeへ、本人の登録を要求。Control Planeから本人のRunnerへ、登録を確定・受領は停止。本人のWebからControl Planeへ、対象の実行を許可。本人のRunner、設定を保存。本人のRunnerからControl Planeへ、接続と準備状態を報告。Control Planeから本人のWebへ、条件を満たす実行先を表示。</desc>
+  <desc id="fig-seq-r2-pair-desc">本人のWebからControl Planeへ、登録コードを要求。Control Planeから本人のWebへ、本人の登録コード。コンテナのRunner、CLIにコードを入力。コンテナのRunnerからControl Planeへ、本人の登録を要求。Control PlaneからコンテナのRunnerへ、登録を確定・受領は停止。コンテナのRunner、本人がCLIで対象を選択。コンテナのRunner、実行を許可し設定保存。コンテナのRunnerからControl Planeへ、接続と実行準備を確認・報告。Control Planeから本人のWebへ、受領できる実行先を表示。</desc>
   <defs>
     <marker id="fig-seq-r2-pair-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
@@ -984,35 +1005,38 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
     <marker id="fig-seq-r2-pair-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#09746b" d="M0 0 11 6 0 12Z"></path>
     </marker>
+    <marker id="fig-seq-r2-pair-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"></path>
+    </marker>
   </defs>
-  <rect width="780" height="473" fill="#f7faf9"></rect>
-  <path d="M101 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect width="780" height="455" fill="#f7faf9"></rect>
+  <path d="M101 53 V445" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
   <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本人のWeb</text>
-  <path d="M390 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <path d="M390 53 V445" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
   <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
-  <path d="M679 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <path d="M679 53 V445" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本人のRunner</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">登録コードを要求</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
-  <text x="245.5" y="128" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">本人の登録コード</text>
-  <path d="M388 139 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"></path>
-  <rect x="580" y="156" width="198" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="679" y="179" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">端末でコードを入力</text>
-  <text x="534.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人の登録を要求</text>
-  <path d="M677 229 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
-  <text x="534.5" y="263" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">登録を確定・受領は停止</text>
-  <path d="M392 274 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"></path>
-  <text x="245.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">対象の実行を許可</text>
-  <path d="M103 319 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
-  <rect x="580" y="336" width="198" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="679" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">設定を保存</text>
-  <text x="534.5" y="398" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">接続と準備状態を報告</text>
-  <path d="M677 409 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
-  <text x="245.5" y="443" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">条件を満たす実行先を表示</text>
-  <path d="M388 454 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"></path>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">コンテナのRunner</text>
+  <text x="245.5" y="82" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">登録コードを要求</text>
+  <path d="M103 92 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
+  <text x="245.5" y="125" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">本人の登録コード</text>
+  <path d="M388 135 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"></path>
+  <rect x="582" y="152" width="194" height="33" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="679" y="174" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">CLIにコードを入力</text>
+  <text x="534.5" y="211" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人の登録を要求</text>
+  <path d="M677 221 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
+  <text x="534.5" y="254" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">登録を確定・受領は停止</text>
+  <path d="M392 264 H677" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-hold)"></path>
+  <rect x="582" y="281" width="194" height="33" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="679" y="303" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">本人がCLIで対象を選択</text>
+  <rect x="582" y="324" width="194" height="33" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="679" y="346" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">実行を許可し設定保存</text>
+  <text x="534.5" y="383" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">接続と実行準備を確認・報告</text>
+  <path d="M677 393 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pair-next)"></path>
+  <text x="245.5" y="426" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">受領できる実行先を表示</text>
+  <path d="M388 436 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-pair-back)"></path>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
 <div class="scrolltable" role="region" aria-label="Runnerの登録から受領可能までの表" tabindex="0"><table>
@@ -1023,8 +1047,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
-<td data-label="条件">許可だけがある</td>
-<td data-label="分岐と確定する結果">ローカル設定の保存と接続、実行準備を確認するまで一般のチケットを受領させない。起動だけでは作業を始めない。</td>
+<td data-label="条件">初回の許可と受領の切り替え</td>
+<td data-label="分岐と確定する結果">ローカル設定の保存と接続・実行準備の確認が済むまで受領停止。以後はWebで新規受領を一時停止・再開できる。</td>
 </tr>
 <tr>
 <td data-label="条件">同じ設定を使う別の開発者</td>
@@ -1388,10 +1412,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>関連する設計</b>UI-07 p.17・UI-09 p.19・UI-11 p.21 / <a href="../database/awop-database-design-release-2.html#p26" title="データベース設計書 26ページ">DB p.26</a> / API p.14 / 要件07 判定までの流れ / AC-04 / AC-05 / AC-15 / AC-23 / AC-11 / AC-22</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>18  /  33</b></footer></section>
-<section tabindex="-1" id="p19" class="example" data-part="4-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>コメントから追加範囲を承認する</h2><div class="prose"><p>すでに受領したチケットの目的を変えず、追加のファイルを変更する例です。コメントへの返信と、変更対象の拡大を認める操作を分けます。</p>
+<section tabindex="-1" id="p19" class="example" data-part="4-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>コメントから追加範囲を承認する</h2><div class="prose"><p>Runner上のAIが契約内で追加のファイル変更が必要だと判断したとき、現状、今の範囲で対応できない理由、ファイルごとのリポジトリ名・相対パス・修正内容をチケットに記録し、コメントに承認依頼を紐づけます。通常のコメント投稿だけでは作業は進みません。</p>
 <figure data-key="15" style="--diagram:362px"><svg aria-label="コメントから追加範囲を承認する" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-r2-scope-title" aria-describedby="fig-seq-r2-scope-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-r2-scope-title">コメントから追加範囲を承認する</title>
-  <desc id="fig-seq-r2-scope-desc">担当者のWebからControl Planeへ、コメントで修正を依頼。Control Planeから担当者のRunnerへ、作業中のチケットに伝達。担当者のRunnerからControl Planeへ、追加が必要な箇所と理由。Control Plane、判断に依存する変更を止める。Control Planeから担当者のWebへ、現状・必要な修正と対象を提示。担当者のWebからControl Planeへ、本人が追加範囲を承認。Control Plane、契約内か確認し競合を再判定。Control Planeから担当者のRunnerへ、追加分を確保して作業を継続。</desc>
+  <desc id="fig-seq-r2-scope-desc">担当者のRunner、AIが追加対象を検知。担当者のRunner、対象と依存作業を停止。担当者のRunnerからControl Planeへ、対象と理由をコメントに記録。担当者のRunnerからControl Planeへ、コメントに承認依頼を紐づける。Control Planeから担当者のWebへ、承認依頼とコメントを表示。担当者のWebからControl Planeへ、担当者が追加範囲を承認。Control Plane、契約内か確認し、競合を再判定。Control Planeから担当者のRunnerへ、範囲を確保して作業を続行。</desc>
   <defs>
     <marker id="fig-seq-r2-scope-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
@@ -1413,22 +1437,22 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
   <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
   <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">コメントで修正を依頼</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"></path>
-  <text x="534.5" y="128" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">作業中のチケットに伝達</text>
-  <path d="M392 139 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"></path>
-  <text x="534.5" y="173" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">追加が必要な箇所と理由</text>
-  <path d="M677 184 H392" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-hold)"></path>
-  <rect x="197.5" y="201" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
-  <text x="390" y="224" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">判断に依存する変更を止める</text>
-  <text x="245.5" y="263" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">現状・必要な修正と対象を提示</text>
-  <path d="M388 274 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-hold)"></path>
-  <text x="245.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人が追加範囲を承認</text>
-  <path d="M103 319 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"></path>
+  <rect x="582" y="66" width="194" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
+  <text x="679" y="89" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">AIが追加対象を検知</text>
+  <rect x="582" y="111" width="194" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
+  <text x="679" y="134" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">対象と依存作業を停止</text>
+  <text x="534.5" y="172" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">対象と理由をコメントに記録</text>
+  <path d="M677 182 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"></path>
+  <text x="534.5" y="217" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">コメントに承認依頼を紐づける</text>
+  <path d="M677 227 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"></path>
+  <text x="245.5" y="262" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">承認依頼とコメントを表示</text>
+  <path d="M388 272 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-hold)"></path>
+  <text x="245.5" y="307" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">担当者が追加範囲を承認</text>
+  <path d="M103 317 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"></path>
   <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約内か確認し競合を再判定</text>
-  <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">追加分を確保して作業を継続</text>
-  <path d="M392 409 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-scope-back)"></path>
+  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約内か確認し、競合を再判定</text>
+  <text x="534.5" y="397" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">範囲を確保して作業を続行</text>
+  <path d="M392 407 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-scope-back)"></path>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
 <div class="scrolltable" role="region" aria-label="コメントから追加範囲を承認するの表" tabindex="0"><table>
@@ -2224,10 +2248,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>関連する設計</b>UI-25 p.35 / <a href="../database/awop-database-design-release-2.html#p51" title="データベース設計書 51ページ">DB p.51</a> / API p.21 / 要件02 Projectの削除保留 / AC-35 / AC-17</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>32  /  33</b></footer></section>
-<section tabindex="-1" id="p33" class="example" data-part="4-32" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>削除前の保存世代から復元する</h2><div class="prose"><p>バックアップより後にプロジェクトが削除された場合です。保存した世代の内容だけでは、復元時点で利用できるデータを判断できません。</p>
-<figure data-key="29" style="--diagram:362px"><svg aria-label="削除前の保存世代から復元する" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-r2-restore-title" aria-describedby="fig-seq-r2-restore-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+<section tabindex="-1" id="p33" class="example" data-part="4-32" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>削除前の保存世代から復元する</h2><div class="prose"><p>元環境の書き込みを止めてから、復元時にS3の現行削除台帳を再照合します。元DBを失った場合は、対象世代の取得後に書き出した暗号化済みProject一覧と別に保管したSHA-256が必要です。</p>
+<figure data-key="29" style="--diagram:377px"><svg aria-label="削除前の保存世代から復元する" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 446" role="img" aria-labelledby="fig-seq-r2-restore-title" aria-describedby="fig-seq-r2-restore-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-r2-restore-title">削除前の保存世代から復元する</title>
-  <desc id="fig-seq-r2-restore-desc">本番の運用担当から復元処理へ、復元する成功世代を選択。復元処理から保存世代と台帳へ、保存データを確認。保存世代と台帳から復元処理へ、対象世代のデータ。復元処理から保存世代と台帳へ、最新の削除台帳を確認。保存世代と台帳から復元処理へ、保存後も含む削除記録。復元処理、削除済みのデータと添付を除外。復元処理、旧セッションと実行の扱いを照合。復元処理から本番の運用担当へ、復元対象と除外結果を確認。</desc>
+  <desc id="fig-seq-r2-restore-desc">本番の運用担当、元環境の書き込み停止。本番の運用担当から復元処理へ、復元する成功世代を選択。復元処理から保存世代とS3台帳へ、保存データを確認。保存世代とS3台帳から復元処理へ、対象世代のデータ。復元処理から保存世代とS3台帳へ、S3の現行削除台帳を再照合。保存世代とS3台帳から復元処理へ、保存後も含む削除記録。復元処理、削除済みのデータと添付を除外。復元処理、旧セッションと実行の扱いを照合。復元処理から本番の運用担当へ、復元対象と除外結果を確認。</desc>
   <defs>
     <marker id="fig-seq-r2-restore-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
@@ -2236,32 +2260,34 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
       <path fill="#09746b" d="M0 0 11 6 0 12Z"></path>
     </marker>
   </defs>
-  <rect width="780" height="428" fill="#f7faf9"></rect>
-  <path d="M101 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <rect width="780" height="446" fill="#f7faf9"></rect>
+  <path d="M101 53 V436" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
   <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本番の運用担当</text>
-  <path d="M390 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <path d="M390 53 V436" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
   <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">復元処理</text>
-  <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
+  <path d="M679 53 V436" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"></path>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">保存世代と台帳</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">復元する成功世代を選択</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"></path>
-  <text x="534.5" y="128" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">保存データを確認</text>
-  <path d="M392 139 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"></path>
-  <text x="534.5" y="173" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">対象世代のデータ</text>
-  <path d="M677 184 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"></path>
-  <text x="534.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">最新の削除台帳を確認</text>
-  <path d="M392 229 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"></path>
-  <text x="534.5" y="263" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">保存後も含む削除記録</text>
-  <path d="M677 274 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"></path>
-  <rect x="197.5" y="291" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="390" y="314" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">削除済みのデータと添付を除外</text>
-  <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">旧セッションと実行の扱いを照合</text>
-  <text x="245.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">復元対象と除外結果を確認</text>
-  <path d="M388 409 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"></path>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">保存世代とS3台帳</text>
+  <rect x="4" y="66" width="194" height="32" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
+  <text x="101" y="88" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">元環境の書き込み停止</text>
+  <text x="245.5" y="124" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">復元する成功世代を選択</text>
+  <path d="M103 134 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"></path>
+  <text x="534.5" y="166" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">保存データを確認</text>
+  <path d="M392 176 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"></path>
+  <text x="534.5" y="208" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">対象世代のデータ</text>
+  <path d="M677 218 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"></path>
+  <text x="534.5" y="250" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">S3の現行削除台帳を再照合</text>
+  <path d="M392 260 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"></path>
+  <text x="534.5" y="292" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">保存後も含む削除記録</text>
+  <path d="M677 302 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"></path>
+  <rect x="197.5" y="318" width="385" height="32" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="390" y="340" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">削除済みのデータと添付を除外</text>
+  <rect x="197.5" y="360" width="385" height="32" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="390" y="382" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">旧セッションと実行の扱いを照合</text>
+  <text x="245.5" y="418" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">復元対象と除外結果を確認</text>
+  <path d="M388 428 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"></path>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
 <div class="scrolltable" role="region" aria-label="削除前の保存世代から復元するの表" tabindex="0"><table>
@@ -2272,8 +2298,12 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
+<td data-label="条件">台帳の取得に失敗・削除が未確定</td>
+<td data-label="分岐と確定する結果">停止を維持する。DB内の削除記録だけで復元を続けない。</td>
+</tr>
+<tr>
 <td data-label="条件">報告元を削除済み</td>
-<td data-label="分岐と確定する結果">収集待ちの報告は復元しない。受付済みのお問い合わせは報告元名を「削除済みのProject」に置き換え、手順名・症状・改善案を残す。</td>
+<td data-label="分岐と確定する結果">収集待ちの報告は除外。受付済みの報告元名は「削除済みのProject」に置き換え、手順名・症状・改善案を残す。</td>
 </tr>
 <tr>
 <td data-label="条件">本番の定期保存に失敗</td>

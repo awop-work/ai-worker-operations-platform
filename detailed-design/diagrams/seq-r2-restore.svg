@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="780" height="428" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-r2-restore-title" aria-describedby="fig-seq-r2-restore-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="446" viewBox="0 0 780 446" role="img" aria-labelledby="fig-seq-r2-restore-title" aria-describedby="fig-seq-r2-restore-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-seq-r2-restore-title">削除前の保存世代から復元する</title>
-  <desc id="fig-seq-r2-restore-desc">本番の運用担当から復元処理へ、復元する成功世代を選択。復元処理から保存世代と台帳へ、保存データを確認。保存世代と台帳から復元処理へ、対象世代のデータ。復元処理から保存世代と台帳へ、最新の削除台帳を確認。保存世代と台帳から復元処理へ、保存後も含む削除記録。復元処理、削除済みのデータと添付を除外。復元処理、旧セッションと実行の扱いを照合。復元処理から本番の運用担当へ、復元対象と除外結果を確認。</desc>
+  <desc id="fig-seq-r2-restore-desc">本番の運用担当、元環境の書き込み停止。本番の運用担当から復元処理へ、復元する成功世代を選択。復元処理から保存世代とS3台帳へ、保存データを確認。保存世代とS3台帳から復元処理へ、対象世代のデータ。復元処理から保存世代とS3台帳へ、S3の現行削除台帳を再照合。保存世代とS3台帳から復元処理へ、保存後も含む削除記録。復元処理、削除済みのデータと添付を除外。復元処理、旧セッションと実行の扱いを照合。復元処理から本番の運用担当へ、復元対象と除外結果を確認。</desc>
   <defs>
     <marker id="fig-seq-r2-restore-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -9,30 +9,32 @@
       <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
     </marker>
   </defs>
-  <rect width="780" height="428" fill="#f7faf9"/>
-  <path d="M101 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect width="780" height="446" fill="#f7faf9"/>
+  <path d="M101 53 V436" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
   <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本番の運用担当</text>
-  <path d="M390 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <path d="M390 53 V436" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
   <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">復元処理</text>
-  <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <path d="M679 53 V436" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">保存世代と台帳</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">復元する成功世代を選択</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"/>
-  <text x="534.5" y="128" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">保存データを確認</text>
-  <path d="M392 139 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"/>
-  <text x="534.5" y="173" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">対象世代のデータ</text>
-  <path d="M677 184 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"/>
-  <text x="534.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">最新の削除台帳を確認</text>
-  <path d="M392 229 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"/>
-  <text x="534.5" y="263" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">保存後も含む削除記録</text>
-  <path d="M677 274 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"/>
-  <rect x="197.5" y="291" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="390" y="314" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">削除済みのデータと添付を除外</text>
-  <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">旧セッションと実行の扱いを照合</text>
-  <text x="245.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">復元対象と除外結果を確認</text>
-  <path d="M388 409 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">保存世代とS3台帳</text>
+  <rect x="4" y="66" width="194" height="32" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="101" y="88" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">元環境の書き込み停止</text>
+  <text x="245.5" y="124" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">復元する成功世代を選択</text>
+  <path d="M103 134 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"/>
+  <text x="534.5" y="166" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">保存データを確認</text>
+  <path d="M392 176 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"/>
+  <text x="534.5" y="208" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">対象世代のデータ</text>
+  <path d="M677 218 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"/>
+  <text x="534.5" y="250" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">S3の現行削除台帳を再照合</text>
+  <path d="M392 260 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-restore-next)"/>
+  <text x="534.5" y="292" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">保存後も含む削除記録</text>
+  <path d="M677 302 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"/>
+  <rect x="197.5" y="318" width="385" height="32" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="340" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">削除済みのデータと添付を除外</text>
+  <rect x="197.5" y="360" width="385" height="32" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="382" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">旧セッションと実行の扱いを照合</text>
+  <text x="245.5" y="418" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">復元対象と除外結果を確認</text>
+  <path d="M388 428 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-restore-back)"/>
 </svg>

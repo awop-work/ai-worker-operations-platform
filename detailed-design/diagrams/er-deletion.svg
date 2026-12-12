@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="648" viewBox="0 0 780 648" role="img" aria-labelledby="fig-er-deletion-title" aria-describedby="fig-er-deletion-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-er-deletion-title">物理ER図 プロジェクトの削除と復元</title>
-  <desc id="fig-er-deletion-desc">削除処理を再開するための記録と、削除済みのプロジェクトを復元対象から除く台帳を区別します。 backup_generations (project_id) → projects (project_id)。project_deletion_recovery (project_id) → projects (project_id)。</desc>
+  <desc id="fig-er-deletion-desc">削除処理を再開するための記録と、削除済みのプロジェクトIDを残すDB内の記録を区別します。 backup_generations (project_id) → projects (project_id)。project_deletion_recovery (project_id) → projects (project_id)。</desc>
   <rect x="0" y="0" width="780" height="648" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
   <rect x="9" y="12" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
   <text x="24" y="26.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
@@ -123,7 +123,7 @@
   <text x="763" y="555.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
   </g>
   <path d="M445 566 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
-  <text x="457" y="586" font-size="14" font-weight="600" fill="#8c5013" text-anchor="start">独立した台帳  ·  外部キーなし</text>
+  <text x="457" y="586" font-size="14" font-weight="600" fill="#8c5013" text-anchor="start">DB内の削除記録  ·  外部キーなし</text>
   </g>
   <path d="M9 610 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
   <text x="10" y="636" font-size="14.5" font-weight="650" fill="#0b6b63" text-anchor="start">バックアップと復元</text>

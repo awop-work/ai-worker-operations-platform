@@ -7133,10 +7133,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 
 <p>バックアップの世代IDは保存した一式を識別します。復元世代は復元前後の処理を区別するために使います。</p>
 <div class="ref"><b>参照</b><a href="#p6">図の一覧</a> / <a href="./awop-table-definitions-release-2.html#p103" title="テーブル定義書 103ページ">復元世代 p.103</a> / <a href="./awop-table-definitions-release-2.html#p104" title="テーブル定義書 104ページ">バックアップ世代 p.104</a> / <a href="./awop-table-definitions-release-2.html#p61" title="テーブル定義書 61ページ">実行指示 p.61</a> / <a href="./awop-table-definitions-release-2.html#p65" title="テーブル定義書 65ページ">再開地点 p.65</a> （表名のページは別冊）</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>40  /  51</b></footer></section>
-<section tabindex="-1" id="p41" class="system" data-part="2-40" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>05</b>データベース設計書  ／  第5章</div><h2>物理ER図 プロジェクトの削除と復元</h2><div class="prose"><p>削除処理を再開するための記録と、削除済みのプロジェクトを復元対象から除く台帳を区別します。</p>
+<section tabindex="-1" id="p41" class="system" data-part="2-40" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>05</b>データベース設計書  ／  第5章</div><h2>物理ER図 プロジェクトの削除と復元</h2><div class="prose"><p>削除処理を再開するための記録と、削除が済んだプロジェクトのIDを保持する表を分けます。</p>
 <figure data-key="35" style="--diagram:548px"><svg aria-label="物理ER図 プロジェクトの削除と復元" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 648" role="img" aria-labelledby="fig-er-deletion-title" aria-describedby="fig-er-deletion-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-er-deletion-title">物理ER図 プロジェクトの削除と復元</title>
-  <desc id="fig-er-deletion-desc">削除処理を再開するための記録と、削除済みのプロジェクトを復元対象から除く台帳を区別します。 backup_generations (project_id) → projects (project_id)。project_deletion_recovery (project_id) → projects (project_id)。</desc>
+  <desc id="fig-er-deletion-desc">削除処理を再開するための記録と、削除済みのプロジェクトIDを残すDB内の記録を区別します。 backup_generations (project_id) → projects (project_id)。project_deletion_recovery (project_id) → projects (project_id)。</desc>
   <rect x="0" y="0" width="780" height="648" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"></rect>
   <rect x="9" y="12" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"></rect>
   <text x="24" y="26.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
@@ -7259,14 +7259,14 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
   <text x="763" y="555.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
   </g>
   <path d="M445 566 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"></path>
-  <text x="457" y="586" font-size="14" font-weight="600" fill="#8c5013" text-anchor="start">独立した台帳  ·  外部キーなし</text>
+  <text x="457" y="586" font-size="14" font-weight="600" fill="#8c5013" text-anchor="start">DB内の削除記録  ·  外部キーなし</text>
   </g>
   <path d="M9 610 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"></path>
   <text x="10" y="636" font-size="14.5" font-weight="650" fill="#0b6b63" text-anchor="start">バックアップと復元</text>
   <text x="770" y="636" font-size="14" font-weight="500" fill="#435f70" text-anchor="end">主な列と参照を抜粋  ·  複合外部キーは組ごとに1本の線で表示</text>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
-<p>削除済みのIDは、元のプロジェクトがなくなっても残ります。台帳に外部キーはなく、図にも関係線を引いていません。</p>
+<p><code>backup_project_deletions</code> は <code>projects</code> の行を削除した直後にトリガーでIDを記録します。削除後もIDを残すため、元の行への外部キーはありません。バックアップ取得後の削除は、S3の現行台帳で確認します。</p>
 <div class="ref"><b>参照</b><a href="#p6">図の一覧</a> / <a href="./awop-table-definitions-release-2.html#p6" title="テーブル定義書 6ページ">プロジェクト p.6</a> / <a href="./awop-table-definitions-release-2.html#p104" title="テーブル定義書 104ページ">バックアップ世代 p.104</a> / <a href="./awop-table-definitions-release-2.html#p106" title="テーブル定義書 106ページ">プロジェクト削除の再開 p.106</a> / <a href="./awop-table-definitions-release-2.html#p107" title="テーブル定義書 107ページ">削除済みプロジェクト p.107</a> （表名のページは別冊）</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>41  /  51</b></footer></section>
 <section tabindex="-1" id="p42" class="system" data-part="2-41" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>05</b>データベース設計書  ／  第5章</div><h2>論理ER図 顧客プロジェクトの改善提案</h2><div class="prose"><p>同じプロジェクトで原因と必要な修正が一致する事例は、一つの提案にまとめます。元のチケットと提案の組ごとに、出典へのリンクを1件だけ残します。</p>
 <figure data-key="36" style="--diagram:549px"><svg aria-label="論理ER図 顧客プロジェクトの改善提案" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 650" role="img" aria-labelledby="fig-logical-improvement-title" aria-describedby="fig-logical-improvement-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
@@ -7483,14 +7483,14 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="対象"><a href="#p49">検証と統合</a></td>
-<td data-label="データベースで保証すること">検証時の記録から実行と対象の版を参照できる。</td>
-<td data-label="処理側で照合すること">検証した変更が実際の変更と一致し、反映先の版が現行である。</td>
+<td data-label="データベースで保証すること">検証記録のID項目の必須条件と形式を検査。外部キーで存在を保証するのはプロジェクトだけ。</td>
+<td data-label="処理側で照合すること">実行・契約版・影響範囲の版が実在し、同じプロジェクトに属する。検証した変更と実際の変更が一致し、反映先の版が現行である。</td>
 </tr>
 </tbody></table></div>
 <h3>第2リリースで守る条件</h3>
 <p>同じ改善提案から生まれる依頼は最大1件です。採用を確定した管理者とその依頼を対応付けます。顧客からの報告は、同じ報告に対する取消しと受付のいずれか一方だけを確定します。これらは論理上の一意性で、照合したSQLには専用の表がありません。</p>
 <div class="ref"><b>参照</b><a href="#p42">改善提案</a> / <a href="#p43">報告とお問い合わせ</a> / <a href="./awop-table-definitions-release-2.html#p63" title="テーブル定義書 63ページ">操作結果 p.63</a> （表名のページは別冊）</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>44  /  51</b></footer></section>
-<section tabindex="-1" id="p45" class="system" data-part="2-44" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>依頼からチケットまでの版管理</h2><div class="prose"><p>同じ依頼で条件が変わったときは、新しい契約の版を作ります。過去の実行は、それぞれの実行時に承認されていた版から検証できます。</p>
+<section tabindex="-1" id="p45" class="system compact" data-part="2-44" style="--font: 15.000000000000004px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>依頼からチケットまでの版管理</h2><div class="prose"><p>契約の条件が変わると新しい版を作ります。過去の実行は当時の承認版で検証できます。</p>
 <div class="scrolltable" role="region" aria-label="依頼からチケットまでの版管理の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -7535,9 +7535,11 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="更新と参照の規則">待つ側から先行側を参照。重複を主キーで防ぎ、循環の有無を業務処理で確認</td>
 </tr>
 </tbody></table></div>
+<h3>第2リリースの優先度</h3>
+<p>チケットの初期値は「中」です。「高・中・低」の現在値だけを保存し、優先度の変更履歴、最終変更者、変更日時は記録しません。照合版の <code>tasks</code> に優先度の列はありません。</p>
 <h3>再調査時の依存関係</h3>
 <p>調査が中止されても実装チケットと調査履歴を残します。同じ契約で再調査するときは、新しい調査と元の実装の依存関係を記録します。調査の完了と実装への結果反映は別々に判定します。</p>
-<div class="ref"><b>参照</b>要件03 依頼と計画 / 要件06 依存関係 / AC-01 / AC-07 / AC-16</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>45  /  51</b></footer></section>
+<div class="ref"><b>参照</b>要件17 優先度 / 要件03 依頼と計画 / 要件06 依存関係 / AC-01 / AC-07 / AC-16</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>45  /  51</b></footer></section>
 <section tabindex="-1" id="p46" class="system" data-part="2-45" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>受領を確定するトランザクション</h2><div class="prose"><p>担当者、利用するRunner、変更対象が決まった時点で、実行に必要な記録をまとめて確定します。途中で一つでも条件を満たせなければ、新しい割当や予約だけを残しません。</p>
 <div class="scrolltable" role="region" aria-label="受領を確定するトランザクションの表" tabindex="0"><table>
 <thead>
@@ -7711,7 +7713,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>保存しない情報</h3>
 <p>構成マップからファイルを閲覧しても、ファイル本文、クリック履歴、GitHub上の閲覧結果は保存しません。どの階層でも <code>.env</code> と <code>.env.*</code> はマップに登録しません。</p>
 <div class="ref"><b>参照</b>要件17 依頼候補 / 要件09 成果物 / 要件17 ファイルの閲覧 / <a href="#p51">削除と復元</a></div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>50  /  51</b></footer></section>
-<section tabindex="-1" id="p51" class="system" data-part="2-50" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>07</b>データベース設計書  ／  第7章</div><h2>プロジェクトの削除と復元</h2><div class="prose"><p>削除の可否と、削除を確定できたかどうかを分けて管理します。削除記録はプロジェクト本体の削除後も復元時の照合に使います。</p>
+<section tabindex="-1" id="p51" class="system" data-part="2-50" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>07</b>データベース設計書  ／  第7章</div><h2>プロジェクトの削除と復元</h2><div class="prose"><p>DB内の <code>backup_project_deletions</code> には、プロジェクトの削除時にIDを記録します。保存したDBだけでは、その後の削除を判別できません。</p>
 <div class="scrolltable" role="region" aria-label="プロジェクトの削除と復元の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -7733,7 +7735,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="状態">復元</td>
-<td data-label="データベースと削除台帳の扱い">保存世代より後の削除も含む最新の台帳を照合。削除したプロジェクトのデータ、添付、収集待ちの報告を復元対象から除く。復元前の接続や結果は現世代に転用しない。</td>
+<td data-label="データベースと削除台帳の扱い">元環境の書き込みを止め、復元時にS3の現行台帳を再照合。保存後に削除された分も含め、削除済みプロジェクトのデータ、添付、収集待ちの報告を除外する。復元前の接続や結果は現世代に転用しない。</td>
 </tr>
 </tbody></table></div>
 <h3>受付済みのお問い合わせ</h3>

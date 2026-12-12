@@ -95,9 +95,10 @@ Local Runnerが本人の指示と作業環境を確認し、実行します。�
 | 401・403 | 認証情報の有効性、操作権限、CSRFの条件 | 必要に応じて再認証。権限を取り直すまで更新しない |
 | 404 | 存在しない、または閲覧できない | 利用できない旨を表示し、他プロジェクトの存在を明かさない |
 | 409 | 版の不一致、受領競合、失効した実行など | 最新版と自分の操作結果を照合。古い版で再送しない |
-| 503・応答なし | 保存済みの結果と外部操作の成否 | 成功か失敗かを決めつけず、状態を再取得。結果不明のGit操作は止める |
+| DB保存のエラー応答 | HTTPステータスと安定したエラーコードの組み合わせ | WebとCLIは、DBの一時的な利用不能とその他の保存失敗を区別する |
+| 応答なし | 保存済みの結果と外部操作の成否 | 失敗と決めつけずに状態を再取得。結果不明のGit操作は止める |
 
-各操作が返すステータスは付録に示します。同じ操作IDでも内容が異なる場合や、既に失効したセッションや復元世代から届いた結果は、現在の結果として取り込みません。
+Control Planeは同種の失敗に同じコードを返し、DB内部のエラー本文や秘密値を除きます。503だけでは保存失敗の種類を判別できません。照合版では、判別に使うステータスとコードの組み合わせは未定義です。失効したセッションや復元世代からの結果、同じ操作IDで内容が異なる結果は取り込みません。
 
 ### 外部への書き込み
 
@@ -105,7 +106,7 @@ PushやPR作成の成否は、対象のブランチ、コミット、PRを照会
 
 照合版の `operateProjectTaskFinalizer` でWebが送るのは `operation` と `expectedVersion` です。第2リリースでの進捗表示や移行方法は、この入力定義だけでは決まりません。
 
-**参照** [再送とエラー](../../basic-design/05-data-and-interfaces.md#再送とエラー) ｜ [監査対象](../../requirements/09-interface-and-artifacts.md#164-監査対象) ｜ [外部向けAPI](../../requirements/09-interface-and-artifacts.md#152-外部向けapi) ｜ [GitHub連携](../../requirements/09-interface-and-artifacts.md#153-githubとrepository) ｜ [AC-37](../../requirements/12-acceptance-scenarios.md#ac-37-git操作の再送と監査) ｜ [目次](../../README.md#ドキュメント一覧)
+**参照** [保存失敗の判別](../../requirements/09-interface-and-artifacts.md#165-git操作の監査と保存失敗) ｜ [再送とエラー](../../basic-design/05-data-and-interfaces.md#再送とエラー) ｜ [監査対象](../../requirements/09-interface-and-artifacts.md#164-監査対象) ｜ [外部向けAPI](../../requirements/09-interface-and-artifacts.md#152-外部向けapi) ｜ [GitHub連携](../../requirements/09-interface-and-artifacts.md#153-githubとrepository) ｜ [AC-37](../../requirements/12-acceptance-scenarios.md#ac-37-git操作の再送と監査) ｜ [目次](../../README.md#ドキュメント一覧)
 
 ## 機能別の入出力
 
@@ -174,16 +175,18 @@ GitHub側の再認可が必要でも、既存の構成マップからファイ�
 
 | 操作 | 入力と前提条件 | 応答と失敗時の扱い |
 | --- | --- | --- |
-| ペアリング | Webで発行した本人のコードを操作中の端末から照合。 | 本人の登録を返す。対象を許可して保存し、接続と準備が整うまで受領を止める。 |
+| ペアリング | Webで発行した本人のコードを端末から照合。開発コンテナでは本人がRunner CLIで対象を選んで実行を許可する。 | 登録直後は受領停止。ローカル設定の保存、接続と実行準備を確認して受領可能にする。 |
 | 再接続 | 登録済みの本人のRunnerが接続。中断した作業があれば根拠を照合。 | 同じIDで再接続。一時停止を維持して、実行中の作業の成否を先に確認。 |
 | 置き換え | 新規登録時に本人が選んだ旧Runnerを指定。所有を再確認。 | 新登録と指定した旧登録の削除を同時に確定。新IDで改めて実行許可を求める。 |
 | 更新・削除 | Macは実行中の更新を予約しない。コンテナはその端末だけを更新・削除する。 | 登録解除に成功したと確認できてから専用の設定と本体を削除。未確認なら停止を維持。 |
 
-置き換えは、一方だけが確定してはならない操作です。利用者が旧登録を別途削除する手順を前提にしません。
+第2リリースでは新規登録が失敗した場合、旧登録を維持します。登録解除を別に呼び出す方法では、置き換えを同時に確定できません。
 
 ### 照合したProtocolとの対応
 
 関連する操作は[registerRunner](./operations.md#registerrunner)、[connectRunnerSession](./operations.md#connectrunnersession)、[unregisterRunner](./operations.md#unregisterrunner)。操作ごとの定義は付録Bで確認できます。
+
+照合版では[コード発行](./operations.md#issuerunnerpairingcode)の要求は空で、登録時の入力は `serverUrl` と `pairingCode` だけです。旧Runnerの指定を新規登録と結び付ける通信方法は未定義です。
 
 **参照** [UI-15](../ui/README.md#ui-15-本人のrunnerと登録)・[UI-16](../ui/README.md#ui-16-開発コンテナの登録と置き換え) ｜ [Runnerの登録](../database/README.md#物理er図-runnerの登録と所有者) ｜ [Runnerの登録から受領可能まで](../sequence/README.md#runnerの登録から受領可能まで)・[コンテナを作り直したときの登録](../sequence/README.md#コンテナを作り直したときの登録) ｜ [devコンテナ内のRunner](../../requirements/17-second-release.md#devコンテナ内のrunner) ｜ [AC-30](../../requirements/12-acceptance-scenarios.md#ac-30-runnerの導入と更新) ｜ [AC-08](../../requirements/12-acceptance-scenarios.md#ac-08-runner切断)
 
@@ -309,14 +312,15 @@ Webで担当者が開いた時点と、依頼者が契約を承認した時点�
 | --- | --- | --- |
 | 最終処理 | 担当者が対象と版を確認。検証、Commit、Push、ドラフトPR作成を順に実行する。 | 本人のローカル認証と権限を確認。失敗時に後続を止め、理由と再開条件を表示する。 |
 | 結果の再送 | 応答を失った端末が、再接続後に実際のブランチ、コミット、PRを照合する。 | 成功を確認できれば同じ結果を返す。成否が不明な間は重ねて作成しない。 |
-| 統合 | 担当者のRunnerが基準ブランチを取得し、検証した変更と照合した根拠を返す。 | ドラフトPRだけならレビュー中。全条件がそろえば完了。自動マージは行わない。 |
+| 統合確認 | ドラフトPR作成後は `REVIEW`。Runnerがオフラインなら状態を維持し、再接続後に再確認する。 | 追跡中のPRで確認できなければ `WAITING`。別の統合先を自動探索しない。 |
+| 統合先の指定 | 担当者が対象リポジトリとPR番号またはコミットSHAを指定。Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消しの有無を照合する。 | 不一致なら理由を返し `WAITING` を維持。一致して取り消しがなければ根拠を記録し、完了条件を再確認する。自動マージは行わない。 |
 | 中止の二択 | 担当者が「変更を残す」か「キャンセルする」を選択。 | 未統合の取消しと統合後の打ち消しを区別し、確認が取れるまで中止確定を保留する。 |
 
 担当者による手動の最終処理はWebのほか、受領した本人が同じ対話を継続している場合も同じ条件で扱います。
 
 ### 照合したProtocolとの対応
 
-関連する操作は[operateProjectTaskFinalizer](./operations.md#operateprojecttaskfinalizer)、[confirmTaskIntegration](./operations.md#confirmtaskintegration)、[acceptRunnerRemoteCancelResult](./operations.md#acceptrunnerremotecancelresult)。操作ごとの定義は付録Bで確認できます。
+関連する操作は[operateProjectTaskFinalizer](./operations.md#operateprojecttaskfinalizer)、[confirmTaskIntegration](./operations.md#confirmtaskintegration)、[acceptRunnerRemoteCancelResult](./operations.md#acceptrunnerremotecancelresult)。統合先には `repositoryId` と `baseBranch` を含め、種別に応じて `pullRequestNumber` または `commitSha` を渡します。
 
 **参照** [UI-13](../ui/README.md#ui-13-成果物と検証結果の確認)・[UI-14](../ui/README.md#ui-14-中止処理と変更の扱い) ｜ [検証と統合](../database/README.md#検証結果とマップの整合性) ｜ [中止処理でリモートに変更が残る場合](../sequence/README.md#中止処理でリモートに変更が残る場合)・[ドラフトPR作成の結果を受け取れない場合](../sequence/README.md#ドラフトpr作成の結果を受け取れない場合) ｜ [実装Taskの完了と構成マップの更新](../../requirements/17-second-release.md#実装taskの完了と構成マップの更新) ｜ [AC-02](../../requirements/12-acceptance-scenarios.md#ac-02-requestからdoneまで) ｜ [AC-13](../../requirements/12-acceptance-scenarios.md#ac-13-finalizer) ｜ [AC-14](../../requirements/12-acceptance-scenarios.md#ac-14-remote基準branchとdone) ｜ [AC-18](../../requirements/12-acceptance-scenarios.md#ac-18-cancel-review) ｜ [AC-37](../../requirements/12-acceptance-scenarios.md#ac-37-git操作の再送と監査)
 
@@ -384,7 +388,7 @@ readProjectMapの照合版ではプロジェクト、表示方法、リポジト
 | 操作 | 入力と前提条件 | 応答と失敗時の扱い |
 | --- | --- | --- |
 | 削除を要求 | 対象、本人、管理権限、正式名の完全一致と削除条件を確認。 | 条件を満たさなければ状態を変えず拒否。保留と取り違えない。 |
-| 保留を表示 | 台帳への記録を確認できず対象が残る場合は、状態と保留理由を返す。 | 権限内の閲覧は可能。新規依頼・チケット、受領と実行、設定変更、改善解析、報告収集を停止。 |
+| 保留を表示 | 台帳への記録を確認できず対象が残れば、参加者が別の端末で開いたときも状態と保留理由を返す。 | 権限内の閲覧は可能。新規依頼・チケット、受領と実行、設定変更、改善解析、報告収集を停止。 |
 | 再試行 | 現在の管理者が対象を指定。元の削除条件、実際の削除状態と記録を再照合。 | 未確認のまま成功にしない。顧客は運営へ対応を申請できる。新しい上位権限は付与しない。 |
 | 完了と復元 | 台帳とDBを照合して完了を知らせる。復元では対象世代以後の削除も確認。 | 削除済みの対象を戻さない。復元前の認証情報や未確定の実行結果は新しい処理に適用しない。 |
 
@@ -393,6 +397,8 @@ readProjectMapの照合版ではプロジェクト、表示方法、リポジト
 ### 照合したProtocolとの対応
 
 関連する操作は[getProjectDeletionConfirmation](./operations.md#getprojectdeletionconfirmation)、[deleteProjectWithConfirmation](./operations.md#deleteprojectwithconfirmation)。操作ごとの定義は付録Bで確認できます。
+
+照合版の削除確認の応答には、削除保留の状態と理由が含まれません。削除要求へのエラー応答だけでは再表示できず、状態と理由を再取得する照会は未定義です。
 
 **参照** [UI-25](../ui/README.md#ui-25-プロジェクト削除の確認と保留) ｜ [削除と復元](../database/README.md#プロジェクトの削除と復元) ｜ [削除保留と管理者の再試行](../sequence/README.md#削除保留と管理者の再試行)・[削除前の保存世代から復元する](../sequence/README.md#削除前の保存世代から復元する) ｜ [Projectの削除保留](../../requirements/02-project-access.md#48-projectの削除保留) ｜ [AC-35](../../requirements/12-acceptance-scenarios.md#ac-35-削除保留とバックアップ) ｜ [AC-17](../../requirements/12-acceptance-scenarios.md#ac-17-backup復元後の旧実行拒否)
 

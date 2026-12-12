@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="218" viewBox="0 0 780 218" role="img" aria-labelledby="fig-restore-title" aria-describedby="fig-restore-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-restore-title">削除済みデータを戻さない手動復元</title>
-  <desc id="fig-restore-desc">保存内容を検証し、書き込みを止めてDBを復元。削除記録の適用後に添付を戻し、世代を更新。再認証と作業状態の照合を経て実行を許可します。</desc>
+  <desc id="fig-restore-desc">元環境の書き込みを止め、保存内容を検証。復元時にS3の現行削除台帳を再照合し、削除済みデータを除いてDBと添付を戻し、世代を更新。再認証と作業状態の照合を経て実行を許可します。</desc>
   <defs>
     <marker id="fig-restore-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -11,14 +11,14 @@
   </defs>
   <rect width="780" height="218" fill="#f7faf9"/>
   <rect x="14" y="13" width="214" height="67" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="121" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">復元の可否</text>
-  <text x="121" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">整合性・最新の削除台帳</text>
+  <text x="121" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">書き込みを停止</text>
+  <text x="121" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">元環境の停止を維持</text>
   <rect x="283" y="13" width="214" height="67" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
-  <text x="390" y="41" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">書き込みを停止</text>
-  <text x="390" y="64" fill="#c7f3e8" font-size="15" font-weight="550" text-anchor="middle">DBを復元</text>
+  <text x="390" y="41" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">保存内容を検証</text>
+  <text x="390" y="64" fill="#c7f3e8" font-size="15" font-weight="550" text-anchor="middle">S3の現行台帳を再照合</text>
   <rect x="552" y="13" width="214" height="67" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="659" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">削除記録を適用</text>
-  <text x="659" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">対象の添付だけを復元</text>
+  <text x="659" y="41" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">削除済み分を除外</text>
+  <text x="659" y="64" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">DBと添付を復元</text>
   <path d="M228 46 H281" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-restore-next)"/>
   <path d="M497 46 H550" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-restore-next)"/>
   <path d="M659 80 V134" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-restore-next)"/>

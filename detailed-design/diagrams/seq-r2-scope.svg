@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="428" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-r2-scope-title" aria-describedby="fig-seq-r2-scope-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-seq-r2-scope-title">コメントから追加範囲を承認する</title>
-  <desc id="fig-seq-r2-scope-desc">担当者のWebからControl Planeへ、コメントで修正を依頼。Control Planeから担当者のRunnerへ、作業中のチケットに伝達。担当者のRunnerからControl Planeへ、追加が必要な箇所と理由。Control Plane、判断に依存する変更を止める。Control Planeから担当者のWebへ、現状・必要な修正と対象を提示。担当者のWebからControl Planeへ、本人が追加範囲を承認。Control Plane、契約内か確認し競合を再判定。Control Planeから担当者のRunnerへ、追加分を確保して作業を継続。</desc>
+  <desc id="fig-seq-r2-scope-desc">担当者のRunner、AIが追加対象を検知。担当者のRunner、対象と依存作業を停止。担当者のRunnerからControl Planeへ、対象と理由をコメントに記録。担当者のRunnerからControl Planeへ、コメントに承認依頼を紐づける。Control Planeから担当者のWebへ、承認依頼とコメントを表示。担当者のWebからControl Planeへ、担当者が追加範囲を承認。Control Plane、契約内か確認し、競合を再判定。Control Planeから担当者のRunnerへ、範囲を確保して作業を続行。</desc>
   <defs>
     <marker id="fig-seq-r2-scope-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -22,20 +22,20 @@
   <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
   <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">コメントで修正を依頼</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"/>
-  <text x="534.5" y="128" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">作業中のチケットに伝達</text>
-  <path d="M392 139 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"/>
-  <text x="534.5" y="173" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">追加が必要な箇所と理由</text>
-  <path d="M677 184 H392" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-hold)"/>
-  <rect x="197.5" y="201" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
-  <text x="390" y="224" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">判断に依存する変更を止める</text>
-  <text x="245.5" y="263" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">現状・必要な修正と対象を提示</text>
-  <path d="M388 274 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-hold)"/>
-  <text x="245.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人が追加範囲を承認</text>
-  <path d="M103 319 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"/>
+  <rect x="582" y="66" width="194" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="679" y="89" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">AIが追加対象を検知</text>
+  <rect x="582" y="111" width="194" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="679" y="134" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">対象と依存作業を停止</text>
+  <text x="534.5" y="172" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">対象と理由をコメントに記録</text>
+  <path d="M677 182 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"/>
+  <text x="534.5" y="217" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">コメントに承認依頼を紐づける</text>
+  <path d="M677 227 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"/>
+  <text x="245.5" y="262" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">承認依頼とコメントを表示</text>
+  <path d="M388 272 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-hold)"/>
+  <text x="245.5" y="307" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">担当者が追加範囲を承認</text>
+  <path d="M103 317 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-scope-next)"/>
   <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約内か確認し競合を再判定</text>
-  <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">追加分を確保して作業を継続</text>
-  <path d="M392 409 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-scope-back)"/>
+  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約内か確認し、競合を再判定</text>
+  <text x="534.5" y="397" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">範囲を確保して作業を続行</text>
+  <path d="M392 407 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-scope-back)"/>
 </svg>
