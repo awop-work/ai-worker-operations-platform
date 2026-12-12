@@ -19,7 +19,7 @@
 ## 対象
 
 - [x] XSS/HTML/Markdown/URLの表示境界、Browser Token/Cookie/Storage、CSRF/OriginとAPI Proxy、Next Server/Clientと環境変数露出、Project越境とファイルPreviewを代表経路で調査する
-- [x] 前回Report `docs/audits/2026-10-02/AWOP-10-34-C2.md`を参照し、既存指摘の重複を避けて追加Evidenceを記録する
+- [x] 前回Report `research/audits/2026-10-02/AWOP-10-34-C2.md`を参照し、既存指摘の重複を避けて追加Evidenceを記録する
 - [x] 既知の未実装Ticket、想定した権限内の操作、外部設定依存を欠陥と混同しない
 
 ## 対象外

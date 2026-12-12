@@ -70,7 +70,7 @@ User / Request / Approval / Review Comment / CI Event
   │ ┌──────────────────────────────────────────┐ │
   │ │ Finalizer                               │ │
   │ │ Commit → Push → Draft PR → CI           │ │
-  │ │ Remote / 検証Snapshot / Map照合         │ │
+  │ │ Remote / 検証Snapshotの照合         │ │
   │ └──────────────────────────────────────────┘ │
   │                                              │
   │ Safety / Execution Layer                    │
@@ -125,17 +125,20 @@ Local Runnerは、Repository／Path／Environment Allowlist、Process Group、Ti
 ```text
 CoordinatorがTask条件を確認
   ↓
-Supervisorが計画・分割
-  ├─ 技術範囲不明 → Explore Worker → Evidence → Supervisor
-  └─ 実装範囲確定 → Implementation Worker
-                         ↓
-                  Verifier / Evaluator
-                    ├─ 不合格 → Supervisorへ戻る
-                    └─ 合格 → Finalizer
-                                  ↓
-                         Remote統合・CI・Map更新
-                                  ↓
-                                 DONE
+Supervisorが初期計画を提案し、Control ServerがTaskを作成
+  ├─ 追加調査あり → 調査と実装を紐づけ → 調査完了と結果反映
+  └─ 追加調査なし → 実装チケット
+             ↓
+        担当者が受領
+             ↓
+       Verifier / Evaluator
+         ├─ 不合格 → 同じTaskで再計画、上限で本人の判断待ち
+         ├─ 合格・変更不要 → 完了条件を確認
+         └─ 合格・変更あり → Finalizer → Remote統合を確認
+                              ├─ 完了条件を確認
+                              └─ マップの増分更新
 ```
 
-人の判断、依存、競合、Runner再接続などが必要な場合は、CoordinatorがTaskを`WAITING`へ移し、解除後に最新状態を再確認して再開する。
+Run Controllerは[完了条件](./04-workflow.md#79-doneへの遷移)がそろったTaskをDONEにする。マップ更新を待つ必要はない。承認待ちでも独立した作業ができる場合は[変更範囲の規則](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)に従う。
+
+[専門性](./04-workflow.md#711-工程ごとの専門性)は担当工程の手順と判断基準に適用する。権限、実行順、完了条件はRun Controllerが確認する。

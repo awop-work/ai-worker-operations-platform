@@ -1,6 +1,6 @@
 # 競合、範囲変更、Human Gate
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## 競合判定フロー
 
@@ -10,7 +10,7 @@ flowchart TB
     SPEC{"仕様変更か、独立した仕様の食い違いか"}
     REPLAN["仕様変更として再承認・作業を見直す"]
     RANGE{"技術範囲を確定できるか"}
-    EXPLORE["Explore Task"]
+    EXPLORE["調査と実装を同時に起票・実装は受領待ち"]
     IMPACT["Planned Impactを作成"]
     ENGINE["Conflict Engine"]
     CLEAR["NO_CONFLICT<br/>Queue登録または実行"]
@@ -24,7 +24,7 @@ flowchart TB
     SPEC -->|仕様変更| REPLAN
     REPLAN --> RANGE
     SPEC -->|独立した仕様の食い違い、または仕様以外の影響| RANGE
-    RANGE -->|いいえ| EXPLORE --> IMPACT
+    RANGE -->|いいえ| EXPLORE -->|調査結果を反映| IMPACT
     RANGE -->|はい| IMPACT
     IMPACT --> ENGINE
     ENGINE --> CLEAR
@@ -93,15 +93,15 @@ Task化前に、SupervisorはGoal、期待する変更後状態、既存Taskと�
 
 Supervisorは、既存仕様と新しい依頼の内容が異なる場合、まず既存仕様を変更・置換する意図か、別々に有効な仕様が食い違っているかを判定する。意図が不明なときは新しい要件・仕様チケットのRequesterへ質問し、推測だけで仕様競合やHuman Gateを確定しない。既存仕様の変更・置換であれば、変更対象のTask ContractのRequesterが新Versionを承認し、影響を受けるTask Plan、Task Group／Taskを見直す。この見直し自体は仕様競合として扱わない。別々に有効な仕様の受け入れ条件を同時に満たせない場合だけ、仕様競合として判定する。
 
-承認後も技術的な変更範囲を確定できない場合はExplore Taskを作成する。初期計画で範囲を確定できる場合はExploreを省略できる。
+承認後も技術範囲や影響が不明なら、[調査と実装のチケットを同時に作成](./03-request-contract.md#67-追加調査と実装チケットの受領条件)する。実装チケットに調査結果が反映され、競合を判定できるまで実装は受領できない。
 
-Supervisorは調査結果からPlanned Impactを作成し、Implementation TaskをQueueへ登録する直前に競合を判定する。範囲を確定できるまではImplementation Taskを作成しない。
+Supervisorは初期計画または調査結果からPlanned Impactを作る。実装を実行可能なQueueに入れる前に、Control Serverは現在の対象範囲で競合を判定する。
 
 | 残っている不明点 | 処理 |
 | --- | --- |
 | Goal、変更後状態、既存Taskとの関係 | Requesterへ質問する |
 | 既存仕様の変更か、独立した仕様の食い違いか | 新しい要件・仕様チケットのRequesterへ意図を確認する |
-| File、Symbol、API、Dataなどの技術範囲 | Explore Taskを作成する |
+| File、Symbol、API、Dataなどの技術範囲 | 読み取り専用の調査チケットを実装チケットに紐づける |
 | Task間の依存、協調、競合 | SupervisorがConflict Reviewを行う |
 | 採用する仕様、Projectとしての優先順位 | Human Gateへ送る |
 
@@ -117,7 +117,7 @@ Supervisorは調査結果からPlanned Impactを作成し、Implementation Task�
 | 読み取り × 書き込み | 同じ対象領域では実行不可 |
 | 書き込み × 書き込み | 同じ対象領域では実行不可 |
 | 物理的な対象と意味上の影響が分離している | 実行可能 |
-| 対象領域が不明 | Exploreで確定するまでImplementation Taskを作成しない |
+| 対象領域が不明 | 調査結果で対象が定まるまで実装チケットの受領を保留する |
 
 同じProject内では、Repositoryが異なることだけで実行可能と判定しない。同じ機能、API契約、Data Model、Use Caseを変更するTaskは、Repositoryをまたいで競合または依存関係を判定する。同じ機能、API契約、Data Modelに対して、複数Taskの受け入れ条件を同時に満たせない場合は競合とする。Project IDは比較のハード境界であり、異なるProjectのTask、Repository、Data Model、QueueをConflict、依存、FIFOの比較対象にしない。別のCanonical Identityを持つForkは同じProjectまたは別Projectへ独立したRepositoryとして所属でき、同じProjectに属する場合だけRepository横断のConflict、依存、FIFO、Change Reservationの意味比較に含める。別Projectに属するForkはProject間の比較対象にしない。
 
@@ -125,7 +125,7 @@ Supervisorは調査結果からPlanned Impactを作成し、Implementation Task�
 
 ### 10.4 FIFOと担当方針
 
-実行順には、Task Contractが承認され、Taskが実行可能なQueueへ入った日時を使う。同じ対象を順番に変更すれば成立する場合は、先にQueueへ入ったTaskを実行可能にし、後続Taskを順番待ちにする。
+実行順には、Task Contractが承認され、Taskが実行可能なQueueへ入った日時を使う。同じ対象を順番に変更すれば成立する場合は、先にQueueへ入ったTaskを実行可能にし、後続Taskを順番待ちにする。[チケットの優先度](./06-task-assignment.md#95-次に着手するチケットの提案)は独立して着手できる候補の並び順にだけ使う。
 
 このFIFOはProject内の規則とする。サービス全体のSchedulerは、各Projectの実行可能候補から公平に選び、全Projectを一つのQueue順で並べない。一つのProjectの高負荷Taskが他Projectの候補や安全処理を長時間占有しないようにする。
 
@@ -187,15 +187,21 @@ Runnable Queueと解析・Map・Artifactなどの高負荷Job Queueは、Project
 
 Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領は、重いTask、解析、Map、Artifact処理より先に処理できる予約容量または分離Queueへ入れる。受理済みの安全操作を黙って破棄しない。サービス全体の候補選択はProject公平に行い、Project内のFIFO、依存、Conflict、Change Reservationは維持する。
 
+### 10.9 受領時の再判定
+
+受領時にControl Serverは、競合判定に使ったマップの版、Task、待ち順、受領状況、変更範囲の予約を再確認する。マップの確定版が変わっていれば、以前の判定を使い回さず、現在の版で競合を再判定する。
+
+基準ブランチに統合されて完了したTaskの変更記録は、マップに未反映でも後続Taskの競合判定には使い続けない。完了したTaskの検証記録、統合の根拠、監査記録は保持する。
+
+後続Taskでは、参照が許された現在のコードや解析結果、最新の確定マップ、進行中のTaskの変更範囲、依存関係、未統合の変更を照合する。マップの更新完了を受領条件には加えない。変更箇所や影響範囲を特定できないときは、[追加調査が必要な場合](./03-request-contract.md#67-追加調査と実装チケットの受領条件)の手順に従う。ほかのTaskとの競合が解消していない間は受領できない。[競合判定の材料](./07-conflict-and-gates.md#103-判定情報と排他規則)・[未統合の変更](./08-maps.md#134-mapの状態)
+
 ## 11. 実行中の範囲変更とTask分割 <!-- awop-requirement-id: REQ-07-11 -->
 
 ### 11.1 同じ責務内の範囲変更
 
-Implementation中に同じ責務内の追加書き込みが必要になった場合、新しい対象を変更する前に停止する。
+個別Taskの承認済みの書き込み範囲に含まれないファイルの修正が必要だと分かったとき、AIはそのファイルを変更する前に、実行中のTaskのチケットにコメントを追記し、範囲を広げる承認を求める。コメントには、調査で分かった現状、現在の範囲で対応できない理由、追加するファイルごとのリポジトリ名・相対パスと必要な修正内容を記載する。[Task詳細のコメント](./09-interface-and-artifacts.md#142-project-dashboard)
 
-Task Contract内の変更であっても、実行中Task自体の書き込み範囲を増やす場合はHuman Gateを通す。
-
-最初の承認者はTask Assigneeとする。
+承認依頼をコメントに紐づけ、承認者がその内容を確認して判断できるようにする。承認済みの契約内で個別Taskの書き込み範囲を広げる場合は、担当者がWebのHuman Gateで判断する。契約の変更が必要な場合は、[依頼者の再承認](./07-conflict-and-gates.md#114-仕様の再承認と計画の見直し)を求める。
 
 Task Assigneeは、Task ContractのGoalと受け入れ条件を維持し、明示的な除外範囲へ入らない技術範囲の変更を承認できる。
 
@@ -207,11 +213,15 @@ Goal、受け入れ条件、明示的な除外範囲を変更する場合は、�
 
 AI WorkerとSupervisorはHuman Gateを承認できない。
 
-判断結果に依存しない承認済み範囲の作業は継続できる。
+承認済みの契約内で同じ責務のファイルを追加するときは、追加ファイルへの変更と、その判断に依存する作業を止める。すでに許可された範囲で、承認されても却下されても進められる作業は、同じTaskの中で続ける。承認結果の影響が分からない作業は保留する。
 
-判断結果に依存する変更だけを停止する。
+承認を待ちながら作業を続けている間は、Task一覧の状態を「作業中」（`IN_PROGRESS`）のままにする。状態名に「一部承認待ち」などの補足は付けない。承認依頼は通知とチケットのコメントで確認できる。[Taskの表示状態](./04-workflow.md#71-基本フロー)
 
-承認後に競合を再判定し、追加範囲を取得できた場合だけ停止部分を再開する。
+承認を待つ作業だけが残った時点で、Taskを「待機中」（`WAITING`）にし、待機理由、現在の承認者、再開条件を表示する。担当者、作業ツリー、Checkpointと既存の変更範囲の予約を保ち、安全に停止できたことを確認してRunnerの実行枠を解放する。先に終えた作業だけでTaskを完了にしない。[一時停止](./07-conflict-and-gates.md#113-一時停止)・[待機中のTask](./06-task-assignment.md#94-待機中のtask)
+
+追加ファイルの修正は、承認後に競合を再確認し、追加の書き込み範囲を確保できてから始める。承認されなかった場合や、ほかのTaskと競合して範囲を確保できない場合は、追加ファイルに書き込まない。
+
+担当者が追加ファイルの変更を却下したら、AIはその修正と代替案の検討を、担当者から次の指示があるまで止める。担当者は自分の修正案を伝えられる。却下した修正と無関係で、承認済みの範囲内にある作業は続ける。
 
 ### 11.2 異なる責務の発見
 
@@ -219,11 +229,11 @@ Frontend Taskの実装中にBackend APIの変更が必要と判明した場合�
 
 Workerは子Taskを直接作成せず、Supervisorへ提案する。
 
-Task Contract内であれば、Supervisorは個別承認なしで子Taskを作成できる。
+契約内の子TaskはSupervisorの提案をControl Serverが確認して作成する。Requesterによる個別承認は求めない。
 
-Task Contract外であれば、Requesterによる再承認を求める。
+子Taskが契約の許可範囲を超えるときは親Task全体を安全に停止し、Requesterによる契約の再承認を求める。
 
-親Taskが子Taskなしで進められる範囲を持つ場合、その範囲を継続する。
+契約内での分割なら、親Taskは子Taskに依存しない作業を続けられる。
 
 子Taskの完了まで進めない場合、親Taskを依存待ちのWAITINGにする。
 
@@ -232,6 +242,26 @@ Task Contract外であれば、Requesterによる再承認を求める。
 一時停止と再開は8.4のCheckpoint手順に従う。安全に停止できたことを確認してからLeaseを解放し、Task Assignee、Task専用Worktree、Change Reservationを維持する。
 
 停止中の未統合範囲は競合判定の対象とする。再開時は同じRunnerで新しいExecutionを作り、Worktree、基準Branch、Map Version、競合状況を再確認する。
+
+### 11.4 仕様の再承認と計画の見直し
+
+目的・受け入れ条件を変える場合や、契約で許可された範囲を超える変更が必要になった場合は、手戻りを避けるため、そのTask全体を安全に停止して「待機中」（`WAITING`）にする。承認済みの範囲に独立した作業が残っていても進めない。停止までの変更とCheckpointを保持し、依頼者に新しい契約の承認を求める。[契約の再承認](./03-request-contract.md#65-承認とtask分割)・[停止時の扱い](./07-conflict-and-gates.md#113-一時停止)
+
+担当者と依頼者が別人の場合も、依頼者はProjectのTask Boardで、対象Taskが自分の再承認を待っていることを確認できる。再承認はその依頼の会話を始めたWeb ChatまたはAI CLIで行う。[Task Boardの表示](./09-interface-and-artifacts.md#142-project-dashboard)・[承認の入口](./03-request-contract.md#65-承認とtask分割)
+
+依頼者が新しい契約を承認したら、[担当者に再承認を知らせる](./09-interface-and-artifacts.md#144-担当者への通知と既読)。担当者はWebのTask詳細か、そのTaskを受領したAI CLIの対話Sessionから、自分のRunner上のSupervisorと停止中のTaskの計画を見直す。見直しを始めた入口で結果を確認する。他の担当者のTaskは変更しない。[計画を見直せる人と対象](./03-request-contract.md#61-request作成)・[Supervisorの実行先](./04-workflow.md#73-supervisor)
+
+Control Serverは、停止したTaskと新しい契約・計画の対応を確認する。再承認だけでは作業を再開しない。
+
+### 11.5 再承認後の再開
+
+計画を見直した後、停止前と同じRunnerで、直前の実行が安全に停止したことを確認し、作業ツリー、基準ブランチ、Checkpointと操作履歴を照合する。Control Serverは担当者の権限、Runnerの利用可否、新しい契約と計画での変更範囲、最新のマップでの競合、変更範囲の予約を再確認する。[一時停止と再開](./07-conflict-and-gates.md#113-一時停止)・[Runnerでの照合](./05-local-runner.md#84-オフラインと再開)
+
+必要な承認と再開条件がすべてそろったら、担当者による追加の操作なしで同じTaskを自動で再開する。停止前のExecutionは再利用せず、新しいExecutionを1件だけ作る。
+
+条件を満たさない間は「待機中」のまま、再開できない理由と解除条件を表示する。別のTaskを実行中の場合は、その作業を中断しない。再開条件を満たし、手動なら再開できるが自動で開始できない場合に限り、「待機中」のまま「再開可能」と表示する。担当者がWebまたは受領時のAI CLIから再開を指示すると、Control Serverが同じ条件を再確認する。[待機中のTaskと手動再開](./06-task-assignment.md#94-待機中のtask)
+
+自動再開の成否が分からない場合は、先に実行記録を照合する。すでに再開していれば、その実行状態を表示する。自動処理と手動操作が重なっても二重に実行しない。
 
 ## 12. BLOCKEDとHuman Gate <!-- awop-requirement-id: REQ-07-12 -->
 
@@ -279,7 +309,7 @@ FIFOの順番を待つTaskは、元のQueue投入日時を維持する。
 
 ### 12.4 Human Gateの承認とエスカレーション
 
-Human Gateは独立したTask状態を増やさず、TaskをWAITINGにする。画面には待機理由、現在の承認者、解除条件を表示する。
+Human GateによってTask状態を増やさない。承認に依存しない作業を続けられる間はIN_PROGRESSとし、判断待ちの作業だけになったらWAITINGに移す。画面には待機理由、現在の承認者、解除条件を表示する。
 
 Task Contractの初回承認と再承認はApprovalで扱う。実行中Taskが再承認を待つ場合は、Approvalを参照するBlockerによってWAITINGにする。
 
@@ -289,7 +319,6 @@ Task Contractの初回承認と再承認はApprovalで扱う。実行中Taskが�
 | --- | --- |
 | 実行中の技術範囲の追加 | Task Assignee |
 | Remote統合を自動確認できない場合のEvidence選択 | Task Assignee |
-| DONE確定前のMap Change Set | Task Assignee |
 | Claim成立前の後続Taskの取り下げ、保留、Task Contract内の修正 | 後続TaskのRequester |
 | 別々に有効な仕様の食い違い | 判断待ちTaskの元の要件・仕様チケットのRequester |
 | 他のRequesterのTaskの変更またはProject全体の優先順位の確定 | Project Adminへエスカレーション |
@@ -306,7 +335,7 @@ Supervisorは、判断材料を作るExplore Taskまたは承認済み範囲内�
 
 差し戻し対応Taskと、判断結果に依存しない承認済み範囲の作業は実行できる。記録された再提出条件を満たすと、Supervisorは同じHuman Gateを同じ承認者へ再提出する。Task完了だけでは自動承認しない。
 
-初期リリースでは、Project Adminによる割当済みHuman Gateの強制的な担当者変更を提供しない。現承認者が未割当へ戻したGateの再割当は許可する。
+Project Adminによる割当済みHuman Gateの強制的な担当者変更を提供しない。現承認者が未割当へ戻したGateの再割当は許可する。
 
 Human Gateの自動承認、自動解除、期限切れ処理は行わない。
 
@@ -363,6 +392,8 @@ Runnerがオフラインの場合も中央側のClaimとLeaseを解放し、Runn
 
 Runnerが恒久的に復帰しない場合も、CANCELEDにしたTaskとQueueを待機させない。実装を続ける場合は新しいTaskを作成し、別Runnerへ自動移行しない。
 
-RequesterまたはHuman Gate承認者がProjectから退出した場合は、承認者不在のBlockerを作成する。初期リリースではHuman Gateの承認者を強制変更せず、Project Adminは対象TaskまたはRequestのCancelを選べる。
+調査チケットを中止した後、承認済みの依頼を続ける場合は、[元の実装チケットを保ったまま再調査する](./03-request-contract.md#67-追加調査と実装チケットの受領条件)。中止した調査を完了扱いにしない。
+
+RequesterまたはHuman Gate承認者がProjectから退出した場合は、承認者不在のBlockerを作成する。Human Gateの承認者を強制変更せず、Project Adminは対象TaskまたはRequestのCancelを選べる。
 
 Cancelの操作者、日時、理由を監査履歴へ保存する。

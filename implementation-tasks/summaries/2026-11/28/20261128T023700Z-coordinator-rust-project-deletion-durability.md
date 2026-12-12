@@ -6,4 +6,4 @@ Control Plane PR #171 の再レビューで、削除成功後から次に Projec
 
 PostgreSQL 16 の隔離環境で、2 件の Project を含むバックアップ、削除前の一覧とハッシュを保存し、通常の API で 1 件を削除した。元の DB への接続を禁止し、一覧を再出力せずに隔離復元したところ、残る 1 件の DB 行と本文だけが復元された。台帳に接続できない場合とハッシュ不一致の場合は復元先 Volume が作成されず、削除 API の権限・同時実行・障害時補償の既存試験も通過した。
 
-ローカル試験では、条件付き更新に応答する独立したサービスで保存先を模擬した。承認済み S3 への署名付き転送と保存応答、同じ障害条件での実 Staging 復旧は G1-B の受入時に確認する。[復旧手順](../../../../docs/dev/control-plane-recovery.md)・[G1-B 受入条件](../../../../docs/migrations/rust/compatibility-matrix.md)
+ローカル試験では、条件付き更新に応答する独立したサービスで保存先を模擬した。承認済み S3 への署名付き転送と保存応答、同じ障害条件での実 Staging 復旧は G1-B の受入時に確認する。[復旧手順](../../../../operations/backup/control-plane-recovery.md)・[G1-B 受入条件](../../../../research/migrations/rust/compatibility-matrix.md)

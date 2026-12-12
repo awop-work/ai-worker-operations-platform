@@ -5,7 +5,7 @@
 - 見積もり：2人日
 - 親チケット：AWOP-05-11
 - Execution Repository：`awop-control-plane`
-- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.6、8.7、[システム構成](../../../docs/architecture/system-architecture.md) 節1、2
+- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.6、8.7、[システム構成](../../../detailed-design/architecture/system-architecture.md) 節1、2
 - 対応AC：AC-07、AC-08、AC-18、AC-21
 - 依存：AWOP-05-11-C1、C3、C3-R1、C4。C6 attempt-05／06の実Route失敗を入力とし、C6の完了は依存しない
 - Environment Profile：`none`。専用`awop_test`・実loopback TLSの最終確認はCoordinatorがC6で行う

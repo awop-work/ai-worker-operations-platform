@@ -26,7 +26,7 @@ AWOP-05-11の試験専用経路について、旧新4構成の隔離HTTPS試験�
 
 - Runner `5375901` のtree `0b07d9d` と対象の5関数を `git show`・`git grep` で確認した。配布元に対応するRustビルド・試験ステップは成功済み。 [Runner CI](https://github.com/awop-work/awop-runner/actions/runs/47966001739/job/147139874086)
 - Control Planeのマージ `f9c1ecf` とCI入力のtree `ce546746` は同一。4操作は `browser_auth_http` の必須DB試験、再接続は `runner_session_http` が対象で、実DBステップは成功済み。 [Control Plane CI](https://github.com/awop-work/awop-control-plane/actions/runs/48018536231/job/147313529360)
-- 既存の隔離HTTPS試験とCIの結果を使い、既に通った試験は再実行しなかった。 [混在検証](../../../../docs/migrations/rust/compatibility-matrix.md#control-plane-と-runner-の混在検証)
+- 既存の隔離HTTPS試験とCIの結果を使い、既に通った試験は再実行しなかった。 [混在検証](../../../../research/migrations/rust/compatibility-matrix.md#control-plane-と-runner-の混在検証)
 
 ## Findings
 

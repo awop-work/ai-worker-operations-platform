@@ -10,4 +10,4 @@ Repository MapとWorkflowの単独CIを用意した。この時点のRepository 
 
 ローカルでは両ライブラリの整形、Clippy、単体テスト、ビルドが通過した。 [設定後の検証](20261209T140103Z-control-plane-library-ci-coordinator.md)
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

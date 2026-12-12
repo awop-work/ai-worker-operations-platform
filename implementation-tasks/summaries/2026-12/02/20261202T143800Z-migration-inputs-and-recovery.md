@@ -1,4 +1,4 @@
-# Rust移植照合　依頼作成・設定・自動継続・取消・ログ
+# Rust移植照合 依頼作成・設定・自動継続・取消・ログ
 
 旧Control Plane `26d9455` と配布Rust `81a55d6`、旧Runner `84ab9b8` と配布Rust `f25d5bc` を比較した。前回の256件からControl Plane 6ソース、Runner 1ソースの判定を確定し、未確定は249件（Control Plane 215、Runner 34）になった。旧ソース台帳は全874件。[移植計画の調査結果](../../../../../awop-rust-migration-plan-20261122.md#103-配布rust版の移植漏れと互換性)
 

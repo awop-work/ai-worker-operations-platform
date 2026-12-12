@@ -1,6 +1,6 @@
 # Project、認証、権限
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## 招待からProject参加まで
 
@@ -18,7 +18,7 @@ sequenceDiagram
     Server->>Mail: Project情報を含まない招待メール
     Mail-->>User: 招待URL
     User->>Web: 招待URLを開く
-    Web->>GitHub: OAuth Login
+    Web->>GitHub: GitHub Appでログイン
     GitHub-->>Web: ユーザーIdentity
     Server->>Mail: 一回限りの確認コード
     User->>Web: 確認コードを入力
@@ -47,20 +47,19 @@ Project間でRepositoryを移す場合は、実行中Task、Claim、Lease、Chan
 
 ### 4.2 認証と参加
 
-- ユーザー登録とログインにはGitHub OAuthを使う
+- ユーザー登録、ログイン、リポジトリ連携の権限確認に同じGitHub Appを使う
 - 新規ユーザーは自分でProjectを作成できる
 - 既存Projectへの参加は招待制とする
 - Project AdminはメールアドレスとRoleを指定して招待する。招待先メールのユーザーが未登録でも招待できる
 - 招待URLは7日間有効とし、一つの招待から参加できるユーザーは一人に限る
 - 招待の状態はPENDING、ACCEPTED、DECLINED、REVOKED、EXPIREDとする
-- 招待URLを開いたユーザーはGitHub OAuthで登録またはログインする。その後、招待先メールへ送った一回限りの確認コードでメールの所有を確認する
+- 招待URLを開いたユーザーはGitHub Appで登録またはログインする。その後、招待先メールへ送った一回限りの確認コードでメールの所有を確認する
 - 確認コードは発行から10分間有効とし、再発行時は以前の確認コードを失効させる。入力の試行回数を制限する
 - 受諾時は、招待がPENDINGか、有効期限内か、確認コードが有効か、発行者が現在もProject Adminかを再確認する
 - Project AdminはPENDINGの招待を取り消せる。同じProjectとメールアドレスへ再発行する場合は以前のPENDING招待を失効させる
 - 招待を受けたユーザーには受諾と拒否の操作だけを表示し、参加完了まで招待メールと画面にProject名やProject内データを表示しない
 - 招待Tokenと確認コードの平文は保存せず、照合用のハッシュを保存する
-- 初期リリースではGitHubのRepository Scopeを要求しない
-- OAuth Tokenは本人確認に必要な情報を取得した後に破棄し、アプリケーション独自のSessionを発行する
+- 本人確認後にAWOPのセッションを発行する。GitHub Appの認証情報は[ログイン中の認証と有効期限](#47-github-appとセッション)に従って管理する
 - ユーザーの内部識別には変更されにくいGitHubの数値IDを使う
 - 画面にはアプリケーションのユーザー名を優先して表示し、未設定時はGitHubアカウント名を表示する
 
@@ -88,11 +87,11 @@ Requestの作成権限は管理用Roleで決まり、Project AdminとMemberに�
 
 Web ChatとLocal Runner上のAI CLIから行う作成・見直し操作の両方について、Control Serverは現在のACTIVE Project Membership、管理用Role、Request本人またはTask Assignee本人、対象Task Contractの範囲、対象の状態・Version・競合を検査する。Viewerを拒否し、Runner本人を認証済み操作主体として確認する。Runner TokenだけでRequester／Assigneeの本人性や作成権限を代用しない。
 
-AWOP-02-10の実装範囲は追加Roleの廃止と現行Requesterの計画見直し経路までとする。担当Taskを指定したAssignee本人の見直し経路はAWOP-02-11で扱い、今回は実装しない。
+[改善提案](./15-improvement-proposals.md)は参加者全員が閲覧できる。期間を指定した改善解析、採用・見送り、AWOPへの報告・収集前の取消しは、対象ProjectのProject Adminが行う。
 
 Project Adminより上位のアプリ内Roleは設けない。
 
-デプロイ、認証方式、サーバー、アプリケーション更新はProject Roleの外側で運用者が管理する。
+デプロイ、認証方式、サーバー、アプリケーション更新はProject Roleの外側で運用者が管理する。[お問い合わせの閲覧](./16-awop-feedback.md#243-お問い合わせの閲覧)にはAWOPの開発Projectの管理権限、[バックアップ失敗の通知](./10-deployment-and-quality.md#189-定期バックアップと復元)には本番の運用担当者であることが必要になる。
 
 ### 4.4 Taskの担当と受領条件
 
@@ -100,7 +99,7 @@ RoleはWebアプリケーションとLocal Runner上のCLIを通じた操作権�
 
 TaskまたはTask Groupに、Work AreaやCapabilityのような技術領域の設定項目を持たせない。技術領域を担当候補の選択、割当、受領可否の判定に使わない。
 
-Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
+Taskを受領できるのは、本人に割り当てられたTaskを選ぶか、未割当Taskを明示的に引き受ける参加中のProject AdminまたはMemberに限る。未割当の場合は[本人への割当と受領](./06-task-assignment.md#91-手動受領)を同時に確定する。ほかの人の担当Taskをそのまま受領することはできない。
 
 Control Serverは、受領者が明示Assignee本人であること、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、実行枠を受領Transaction内で再確認する。条件のいずれかが満たされない場合は受領を拒否し、理由と解除手順を表示する。
 
@@ -131,3 +130,31 @@ Project削除は設定の削除ボタン、削除意思の確認モーダル、P
 削除対象はAWOP内のProject関連DataとAWOPが保存する関連ファイルであり、復元不可の削除とする。GitHubのRepository、Branch、PR、ユーザーの実RepositoryとLocal Task Worktreeは削除しない。別Projectとユーザーアカウントは維持する。参照制約、ファイル削除失敗、重複要求を安全に扱い、実際の削除が未完了の状態を削除成功と表示しない。
 
 参加者の削除は対象の表示名を示す確認モーダルから行う。最後の有効なProject Adminを失う操作を拒否する。解除後のBrowser／Runner権限失効とTaskの安全停止は§4.5に従い、Requester／Human Gate承認者の不在は既存規則に従う。別Projectの参加と権限は維持する。本人の脱退操作は今回の追加範囲に含めない。
+
+### 4.7 GitHub Appとセッション
+
+Control Serverは、AWOPへのログイン時にGitHub Appから取得した本人のユーザーアクセストークンと更新用トークンを、ログイン中だけ暗号化して保持する。ユーザーアクセストークンの用途はログインとリポジトリ連携時の権限確認に限る。更新用トークンは認証情報の更新にだけ使う。RunnerのPushやドラフトPRの作成にはどちらも使わない。
+
+AWOPのセッションと本人のユーザーアクセストークンが有効な間は、リポジトリ連携のたびに再ログインを求めず、Control Serverが本人の権限を確認する。
+
+GitHubのユーザーアクセストークンの期限が切れたら、Control Serverが自動で更新する。更新に成功すれば、利用者は追加の操作なしでリポジトリ連携を続けられる。
+
+更新できなかった場合も、AWOPのログインは維持する。リポジトリを連携するときにGitHubでの再認可を案内し、再認可が済むまで連携を止める。[構成マップからGitHubを開く操作](./08-maps.md#1316-構成マップからファイルを読む)にはこのトークンを使わない。
+
+AWOPからログアウトしたとき、またはブラウザのセッションが失効したときは、そのセッションの両トークンを破棄する。失効後に更新結果が届いても、その結果を保存したり利用したりしない。[ログアウト時のセッション失効](./10-deployment-and-quality.md#187-配布物の検証とログアウト)
+
+再認可ではGitHubの数値IDをAWOPにログインした本人のIDと照合する。本人と確認できた場合にだけ、その時点の権限で[リポジトリの連携](./09-interface-and-artifacts.md#156-リポジトリの連携条件)を再開する。アカウント名が変わっても、同じ数値IDの利用者には既存の担当TaskとRunner登録を維持する。
+
+### 4.8 Projectの削除保留
+
+Control Serverは[Project削除の条件](./02-project-access.md#46-project削除と管理者による参加者削除)を確認する。実行中のTask、保持中のClaim・Lease・Change Reservation、未完了のGit操作などがあり削除を拒否した場合は、Projectの状態を変えない。
+
+削除条件を満たしたら、AWOPはS3の削除台帳を更新する。S3に接続できないなどの理由で台帳への記録を確認できず、DBにProjectが残っている場合は、Projectのステータスを「削除保留」にする。Webには保留理由を表示する。参加者は従来の閲覧権限の範囲で内容を確認できる。現在のProject Adminは通常の削除条件を満たせば削除を再試行できる。
+
+削除保留中は、依頼・Taskの作成、Taskの受領・実行、Project設定の変更、改善解析、[AWOPへの報告](./16-awop-feedback.md#241-報告の確認と確定)の収集を止める。Webでは該当する操作を無効にし、Control ServerはRunner経由の操作や自動処理にも同じ制限を適用する。
+
+DBからProjectがすでに削除され、台帳の更新だけが未確定の場合は、運営が削除記録とDBにProjectが残っていないことを照合する。Projectの削除と台帳への記録の両方を確認してから、Project Adminに削除完了を知らせる。
+
+Projectの削除が完了しない場合は、削除保留中も含めて顧客が運営に対応を申請できる。運営は削除依頼と実際のデータを直接確認し、必要なデータを修復する。通常の削除権限は変えず、顧客のProjectに上位Roleを設けたり、失敗時に運営へ自動通知したりしない。
+
+削除時の[報告とお問い合わせ](./16-awop-feedback.md#243-お問い合わせの閲覧)と、[復元時の削除台帳の照合](./10-deployment-and-quality.md#189-定期バックアップと復元)にも、同じProjectの削除結果を適用する。

@@ -4,7 +4,7 @@ Control Plane PR #171 の `develop` マージでは、通知ワークフロー�
 
 - `develop` マージではイベントのコミットを Staging に配布する。[Staging 手順](../../../../deployment/staging/README.md)
 - `main` マージではイベントのコミットを Linux amd64 向けにビルドし、Production に配布する。成功済み Staging 成果物を使う手動昇格も引き続き利用できる。[Production 手順](../../../../deployment/production/README.md)
-- Rust 同士の通常更新では、運用者と配布処理が別々に新規受付を停止できる。移行初回と切戻しは G1 の確認手順に従う。[移行の受入条件](../../../../docs/migrations/rust/compatibility-matrix.md)
+- Rust 同士の通常更新では、運用者と配布処理が別々に新規受付を停止できる。移行初回と切戻しは G1 の確認手順に従う。[移行の受入条件](../../../../research/migrations/rust/compatibility-matrix.md)
 
 両環境のマージ通知に言語選択の設定はなく、ソース SHA と対象リポジトリを渡す。配布テストの対象には、Staging に存在しない main コミットの梱包・配布、ビルド元が異なる場合の拒否、手動昇格、受付停止と再開を含む。実環境への配布は各環境の切替時に確認する。
 

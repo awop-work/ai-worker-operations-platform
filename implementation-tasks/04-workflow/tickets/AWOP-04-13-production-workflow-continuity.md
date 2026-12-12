@@ -82,8 +82,8 @@
 
 ## Coordinator Phase 1 2026-10-09
 
-[統合後の結果](../../../docs/dev/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。
+[統合後の結果](../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。
 
 ## Phase 1からの残要件（2026-10-09）
 
-[残要件の整理](../../../docs/dev/task-workflow-phase2-requirements-20261009.md)に、明示延期したMap同期・監査拡充・503分類修正、C2／C5の未完了接続、Plan生成の現在Map入力不足、製品Runner能力の接続・受入不足、通常初期解析と実サービスの未検証を分けて記載した。C2／C5は既存Ticketを再利用し、受入済み子TicketとPhase 1正常DONEを未完了へ戻さない。この整理だけで新規DispatchやTicket状態変更を行わない。
+[残要件の整理](../../../archive/handoffs/task-workflow-phase2-requirements-20261009.md)に、明示延期したMap同期・監査拡充・503分類修正、C2／C5の未完了接続、Plan生成の現在Map入力不足、製品Runner能力の接続・受入不足、通常初期解析と実サービスの未検証を分けて記載した。C2／C5は既存Ticketを再利用し、受入済み子TicketとPhase 1正常DONEを未完了へ戻さない。この整理だけで新規DispatchやTicket状態変更を行わない。

@@ -4,7 +4,7 @@
 - 優先度：P1
 - 見積もり：23人日（追加要望・親Ticket）
 - 対応要件：[09](../../../requirements/09-interface-and-artifacts.md) 14.1〜14.2
-- 設計方向：[Workspace Redesign](../../../docs/design/awop-09-18-workspace-redesign.md)
+- 設計方向：[Workspace Redesign](../../../detailed-design/ui/awop-09-18-workspace-redesign.md)
 - 依存：AWOP-09-17、AWOP-09-16-R3、AWOP-09-14-C2
 - 所有Repository：`awop-web`
 

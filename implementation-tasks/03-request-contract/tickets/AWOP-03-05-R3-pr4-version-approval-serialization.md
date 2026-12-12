@@ -5,7 +5,7 @@
 - 見積もり：4人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（Concurrency／Transaction境界）
 - 対応要件：[03 RequestとTask Contract](../../../requirements/03-request-contract.md) §6.2、§6.5
-- 対応ADR：[ADR 0002](../../../docs/adr/0002-database-table-definitions.md) §Scope、Version、Request／Contract、Concurrency
+- 対応ADR：[ADR 0002](../../../decisions/0002-database-table-definitions.md) §Scope、Version、Request／Contract、Concurrency
 - 対応AC：AWOP-03-05の最新承認待ちVersion、同時更新拒否、Approval／Request／Audit原子性
 - 親チケット：AWOP-03-05
 - 先行Follow-up：AWOP-03-05-R1、AWOP-03-05-R2（ともにDONE）

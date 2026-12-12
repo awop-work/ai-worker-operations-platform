@@ -48,4 +48,4 @@ v7の落ち着いた明色・線・文字・密度を既存Webの共通CSSへ適
 
 ## 実装メモ
 
-参照は`docs/design/references/awop-console-v7/README.md`と同DirectoryのHTML。Request／承認画面にはv7の直接対応画面がないため、既存の情報と操作を維持して視覚基盤だけを適用する。`support.js.txt`をImportしない。後続子Ticketは`globals.css`を変更しない。
+参照は`detailed-design/ui/references/awop-console-v7/README.md`と同DirectoryのHTML。Request／承認画面にはv7の直接対応画面がないため、既存の情報と操作を維持して視覚基盤だけを適用する。`support.js.txt`をImportしない。後続子Ticketは`globals.css`を変更しない。

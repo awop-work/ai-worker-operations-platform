@@ -1,6 +1,6 @@
 # 用語、Request、Task Contract
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## RequestからTask作成まで
 
@@ -13,9 +13,11 @@ stateDiagram-v2
     AWAITING_REQUESTER_APPROVAL --> CLARIFYING: 差し戻し
     AWAITING_REQUESTER_APPROVAL --> APPROVED: Requester承認
     APPROVED --> PLANNING: Supervisorが計画
-    PLANNING --> EXPLORE_TASK: 技術範囲が不明
-    EXPLORE_TASK --> PLANNING: Evidenceを統合
-    PLANNING --> IMPLEMENTATION_TASK: 実装範囲が確定
+    PLANNING --> PAIR: 調査と実装の両チケットを作成
+    PAIR --> PAIR: 調査中止後は新たな調査を紐づけ
+    PAIR --> CHECK: 調査完了と結果反映
+    PLANNING --> CHECK: 調査不要・実装チケット作成
+    CHECK --> RECEIPT: 受領条件を満たし本人が受領
 ```
 
 ## 5. 用語とデータ単位 <!-- awop-requirement-id: REQ-03-05 -->
@@ -29,6 +31,8 @@ stateDiagram-v2
 | Task Plan | 承認済みTask ContractからSupervisorが作る実行計画。Queue登録前で担当Taskが未成立ならRequester本人、Taskに明示Assigneeが設定された後はそのAssignee本人が、自分に許可された範囲を見直せる |
 | Task Group | 複数のTaskをまとめる枠 |
 | Task | Supervisorが分割した個別の実行単位。Explore TaskとImplementation Taskは別のTaskとして扱う |
+| 改善提案チケット | 問題、根拠、改善案、確認方法を記録する。顧客が自分のリポジトリの改善を採用すると通常の依頼になる |
+| 手戻り | 不備や認識のずれが分かり、完了済みの工程に戻ってやり直すこと |
 | Task Assignee | Taskを受領または割り当てられ、実行を担当するユーザー |
 | Runner Owner | Local Runnerを所有するユーザー |
 | Execution | Taskを一度実行する単位。同じTaskに複数のExecutionを持てる |
@@ -71,6 +75,18 @@ RequestはWebアプリケーション内のChatまたはLocal Runner上のAI CLI
 
 Web Chatは会話の表示・入力を担当し、SupervisorはRequesterのLocal Runnerで実行する。CLIから始めた会話でも同じSupervisorとTask Contractの承認規則を適用する。
 
+#### Markdownからの依頼作成
+
+AWOPは依頼用のMarkdown標準テンプレートを用意する。依頼者はテンプレートを使うことも、自由な書式のMarkdownをそのまま使うこともできる。Webでは相談・依頼画面にファイルをアップロードし、AI CLIではローカルファイルのパスを指定する。
+
+Supervisorは読み取った要件を標準テンプレートに沿って整理し、下書きをプレビュー表示する。依頼者は内容を確認し、読み取り違いがあれば訂正できる。一つのファイルに独立した要望が複数ある場合、WebでもAI CLIでも候補ごとに内容を表示し、依頼者が今回進める候補を選べる。
+
+AWOPは選ばなかった候補を、依頼者本人だけが閲覧できる下書きとして候補ごとに保存する。未選択の候補を保存から30日後に自動削除する。それまでは依頼者が元のMarkdownを再度読み込まずに下書きを開き、その候補の内容確認から再開できる。別の候補を承認しても、保存した下書きの公開範囲は本人に限る。
+
+Supervisorは選んだ候補から目的、受け入れ条件、変更範囲を読み取り、不明点や矛盾を依頼者に質問する。依頼者は取り込みを始めたWeb ChatまたはAI CLIで[Task Contractを承認する](#65-承認とtask分割)。下書きの表示や選択だけでは契約の承認もTaskの作成も行わない。
+
+#### 仕様の確認と計画の見直し
+
 Supervisorは依頼内容に不足、曖昧さ、矛盾がある場合、Taskを作成する前にRequesterへ質問する。
 
 質問には、回答後に何が確定するかが分かる具体的な選択肢または入力手順を含める。
@@ -93,7 +109,7 @@ Mapが提供されない場合は、未解析、下書きの未確定、確認�
 
 Supervisorの実行先と引き継ぎは7.3に従う。
 
-承認済みTask Contractから、Supervisorが初期Task PlanとTask Group／Taskを自動作成する。Queue登録前で担当Taskが未成立ならRequester本人が、Web ChatまたはLocal Runner上のAI CLIからSupervisorと相談し、承認済みTask Contractの範囲内で初期計画を見直せる。Taskに明示Assigneeが設定された後は、そのAssignee本人が自分のTaskに限って計画と進め方を見直せる。Task Plan全体に他のAssigneeのTaskが含まれる場合も、RequesterまたはAssigneeであることだけで他人のTaskを変更できない。開始した入口で相談と見直し結果の確認まで進める。操作時は現在のACTIVE Project Membership、対象本人、Task Contract範囲、対象の状態・Version・競合を検査し、Viewerを拒否する。作業計画の相談だけでGoal、受け入れ条件、許可範囲を拡大・変更しない。Task Contractの変更が必要ならRequesterへ新Versionの再承認を求める。着手済みTaskの安全な停止・再計画・再開と取消しは通常のWorkflowに従う。
+承認済みTask Contractから、Supervisorが初期Task Planを提案し、Control Serverが検証してTask Group／Taskを作成する。Queue登録前で担当Taskが未成立ならRequester本人が、Web ChatまたはLocal Runner上のAI CLIからSupervisorと相談し、承認済みTask Contractの範囲内で初期計画を見直せる。Taskに明示Assigneeが設定された後は、そのAssignee本人が自分のTaskに限って計画と進め方を見直せる。Task Plan全体に他のAssigneeのTaskが含まれる場合も、RequesterまたはAssigneeであることだけで他人のTaskを変更できない。開始した入口で相談と見直し結果の確認まで進める。操作時は現在のACTIVE Project Membership、対象本人、Task Contract範囲、対象の状態・Version・競合を検査し、Viewerを拒否する。作業計画の相談だけでGoal、受け入れ条件、許可範囲を拡大・変更しない。Task Contractの変更が必要ならRequesterへ新Versionの再承認を求める。着手済みTaskの安全な停止・再計画・再開と取消しは通常のWorkflowに従う。
 
 ### 6.2 Requestの状態
 
@@ -108,22 +124,14 @@ AWAITING_REQUESTER_APPROVAL
     ↓
 APPROVED
     ↓
-Supervisorによる実行計画
-    │
-    ├─ 技術範囲が不明
-    │      ↓
-    │  Explore Task作成とQueue登録
-    │      ↓
-    │  Explore Task完了
-    │      ↓
-    │  Supervisorが結果を統合して次の処理を決定
-    │
-    └─ 技術範囲を確定済み
-           ↓
-Implementation Task作成とQueue登録
+Supervisorが計画を提案し、Control Serverが検証
+    ├─ 調査不要 → 実装チケットを作成
+    └─ 調査必要 → 調査チケットと実装チケットを同時に作成
+                     ↓
+                調査を受領・実施し、結果を実装チケットへ反映
 ```
 
-Explore後に実装が必要な場合、SupervisorはPlanned Impactを確定してImplementation Taskを別に作成する。追加調査、Human Gate、対応不要の判断も次の処理に含む。
+依頼の承認と、実装担当者によるTaskの受領は別の操作とする。調査結果を待つ実装チケットの扱いは[追加調査と実装チケットの受領条件](#67-追加調査と実装チケットの受領条件)に従う。
 
 ### 6.3 公開範囲
 
@@ -200,4 +208,34 @@ Task Contractの範囲を超える変更、Goalの変更、受け入れ条件の
 
 実行中Taskが再承認を待つ場合はWAITINGにする。初回承認前にはTaskが存在しないため、Human Gateを作成しない。
 
-再承認後、SupervisorはTask Plan、Planned Impact、競合を見直す。再開時は新しいExecutionを作り、停止前のExecutionを再利用しない。
+再承認後、SupervisorはTask Plan、Planned Impact、競合を見直す。再開時は新しいExecutionを作り、停止前のExecutionを再利用しない。[再承認後の再開](./07-conflict-and-gates.md#115-再承認後の再開)
+
+### 6.6 承認後の初期計画
+
+依頼者がTask Contractを承認すると、依頼者のRunner上のSupervisorが承認された仕様に基づいて初期計画を提案する。Supervisorは[仕様案と一緒に調べた影響範囲](./03-request-contract.md#64-task-contractの内容)と、参照を許された現在の確定マップや解析結果を照合する。影響範囲に挙がっただけのファイルやリポジトリを承認範囲に加えない。
+
+Control Serverは依頼者の作成権限、初期計画と承認済み契約の対応、計画に使った根拠を確認してTaskを作成する。計画に使ったマップの版・ノード・復元世代と根拠は、元の依頼・契約の版・Runnerセッションまでたどれるようにする。
+
+Supervisorは、実装や競合の判断に必要な情報が不足しているときだけ、初期計画に調査を含める。現在の版のコードや解析結果から、変更前の動作、変更箇所、影響範囲が分かり、競合の判断にも不明点がなければ、Control Serverは実装チケット（Implementation Task）だけを作成する。テストの実行記録がないことだけを理由に調査チケットを作らない。実装後に必要な検証は承認済みの契約に従う。[調査の要否と競合判定](./07-conflict-and-gates.md#102-判定までの流れ)・[契約の検証項目](./03-request-contract.md#64-task-contractの内容)
+
+マップ上の表示名、説明、ファイルパスだけから現在の動作を推測しない。機能を新設する場合は、同じ処理がまだないことを確認した範囲と根拠を残す。マップに該当ノードが見当たらないだけでは、機能が存在しないとは判断しない。[新規Project](./08-maps.md#136-新規projectの初期状態)・[新設するノード](./08-maps.md#1310-nodeとtaskの関連)
+
+### 6.7 追加調査と実装チケットの受領条件
+
+Supervisorは承認済みの仕様をもとに、何が未確認で、承認範囲内で何を調べるかを初期計画に記載する。対象のファイルや関数がまだ分からなければ、その特定も調査に含める。[契約承認とTask分割](./03-request-contract.md#65-承認とtask分割)・[マップと根拠の対応](./08-maps.md#1311-mapとevidenceの最小schema)
+
+Control Serverが同じ初期計画から実装チケットと読み取り専用の調査チケット（Explore Task）を同時に作成し、実装チケットに調査チケットを紐づける。実装チケットには結果を待っている調査を表示する。調査が完了し、その結果が実装チケットに反映されるまで、実装チケットの受領を認めない。
+
+依頼者のRunnerで調査先を読み取れない場合も、Supervisorは参照を許された情報で初期計画を立てる。追加調査が必要で、承認済みの仕様で対象リポジトリと許可範囲が決まっていれば両チケットを作成する。この場合、Control Serverは調査チケットと実装チケットの両方を依頼者に割り当てる。初期割当で読み取り権限は増えず、受領も実行も始まらない。
+
+調査チケットの受領時に、Control Serverは担当者の権限と、選んだRunnerで調査先を読み取れることを確認する。読み取れない場合は受領を認めず、理由と必要な操作を表示する。読み取れるようになったら、担当者は同じ調査チケットを受領できる。[受領条件](./02-project-access.md#44-taskの担当と受領条件)・[Runnerの実行許可](./05-local-runner.md#87-local-runnerの実行境界)
+
+調査が完了したら、実装担当者の割当の有無にかかわらず、調査を実施したRunnerのSupervisorが、紐づく受領前の実装チケットの更新案を作る。Control Serverは更新案を調査結果と承認済みの契約に照らし、適合する内容を元のチケットに同じIDのまま反映する。更新によって担当の割当や受領状態は変えない。受領後の再計画は[実装担当者のRunner](./04-workflow.md#73-supervisor)で行う。
+
+- **実装が必要な場合** 更新案に作業内容、変更箇所、影響範囲、検証方法を示す。契約の許可範囲を超える場合は、反映前に[依頼者が新しい契約版を承認する](./03-request-contract.md#65-承認とtask分割)。更新が終わるまで受領できない。
+- **すでに要件を満たしている場合** 変更が不要な根拠と検証方法を示す。調査結果だけで自動的に中止・完了にはしない。担当者が元の実装チケットを受領し、[変更なしで検証・評価を受ける](./04-workflow.md#79-doneへの遷移)。
+- **追加調査や人の判断が必要な場合** 判断に必要な情報や回答がそろい、実装の要否が決まるまで受領できない。
+
+[調査を中止](./07-conflict-and-gates.md#125-cancelclaim解放恒久runner喪失)した後、同じ依頼を承認済みの範囲で続ける場合、Control Serverは元の実装チケットを同じIDで残し、新しい調査チケットを紐づける。中止した調査は履歴に残し、実装の前提となる調査を新しいチケットに切り替える。再調査が完了し、結果が元の実装チケットに反映されるまで受領できない。反映後も実装は自動で始めない。
+
+受領時にControl Serverは、競合判定に使ったマップの版、Task、待ち順、受領状況、変更範囲の予約を再確認する。マップの確定版が変わっていれば、以前の判定を使い回さず、現在の版で競合を再判定する。[先行Taskの変更がマップに反映されていない場合](./07-conflict-and-gates.md#109-受領時の再判定)も、依存関係など通常の受領条件を確認する。すべての条件を満たすまで、実装チケットを「次に着手するチケット」の候補に含めず、WebやAI CLIから直接指定しても受領を認めない。[Taskの手動受領](./06-task-assignment.md#91-手動受領)・[競合判定に使う情報](./07-conflict-and-gates.md#107-conflict-engineの境界)

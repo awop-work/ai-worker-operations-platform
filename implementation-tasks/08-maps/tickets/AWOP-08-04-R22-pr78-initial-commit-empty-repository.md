@@ -4,7 +4,7 @@
 - 優先度：P0
 - 見積もり：2.5人日
 - 種別：PRレビュー追補
-- 対応要件：`requirements/08-maps.md` §13.5、§13.7〜§13.12、`docs/adr/0006-w4-project-membership-and-map-version-boundaries.md` §2〜§3
+- 対応要件：`requirements/08-maps.md` §13.5、§13.7〜§13.12、`decisions/0006-w4-project-membership-and-map-version-boundaries.md` §2〜§3
 - 対応AC：AWOP-08-04親TicketのAC-09、R18／R21のINITIAL coverage契約
 - 親チケット：AWOP-08-04
 - 対象PR：#78

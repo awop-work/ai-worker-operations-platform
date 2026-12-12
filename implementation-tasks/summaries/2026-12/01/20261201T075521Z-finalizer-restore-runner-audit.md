@@ -1,10 +1,10 @@
 # Finalizer命令の再配送、復元時の失効、RunnerのKeychain操作
 
-- Worker　Coordinator
-- Attempt　旧版と配布版の追加比較
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T07:55:21Z
+- Worker Coordinator
+- Attempt 旧版と配布版の追加比較
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T07:55:21Z
 
 ## 実行結果
 

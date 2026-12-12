@@ -10,7 +10,7 @@
 
 ## 2026-10-02 Runtime潜在バグ調査
 
-[AWOP-10-34](./tickets/AWOP-10-34-runtime-bug-audit.md)は利用者依頼による4 Runtimeのread-only調査。状態はDONE。一般バグとセキュリティ重点調査の6子Reportを受入し、[総合結果](../../docs/audits/2026-10-02/README.md)へ優先度・Evidence・未検証領域を記録した。Branchは`coordination/awop-10-32-runtime-audit-20261002`。製品コード修正・外部接続は含まない。
+[AWOP-10-34](./tickets/AWOP-10-34-runtime-bug-audit.md)は利用者依頼による4 Runtimeのread-only調査。状態はDONE。一般バグとセキュリティ重点調査の6子Reportを受入し、[総合結果](../../research/audits/2026-10-02/README.md)へ優先度・Evidence・未検証領域を記録した。Branchは`coordination/awop-10-32-runtime-audit-20261002`。製品コード修正・外部接続は含まない。
 
 | 子Ticket | 対象 | 状態 | 担当 |
 | --- | --- | --- | --- |

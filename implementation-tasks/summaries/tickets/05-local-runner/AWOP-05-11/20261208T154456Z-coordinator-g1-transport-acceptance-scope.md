@@ -17,7 +17,7 @@ Rust移行計画10章と11.2節（文書SHA-256の先頭 `6e4352ca49a1`）を確
 
 ## 検証
 
-- 対象は、移行計画のG1完了条件、11.2節、旧新4構成のHTTPSおよび実DBの既存証拠。追加のCI、Staging操作、試験用タスクの投入は行っていない。 [4構成の結果](../../../../../docs/migrations/rust/compatibility-matrix.md#control-plane-と-runner-の混在検証)
+- 対象は、移行計画のG1完了条件、11.2節、旧新4構成のHTTPSおよび実DBの既存証拠。追加のCI、Staging操作、試験用タスクの投入は行っていない。 [4構成の結果](../../../../../research/migrations/rust/compatibility-matrix.md#control-plane-と-runner-の混在検証)
 - MacからStagingへのControl Plane `f9c1ecf` の切替と受付再開は完了している。待機項目は切替前後とも0件。 [配布記録](../../04-workflow/AWOP-04-13-C1/20261208T123002Z-coordinator-staging-explore-rejection-cutover.md)
 
 ## Findings

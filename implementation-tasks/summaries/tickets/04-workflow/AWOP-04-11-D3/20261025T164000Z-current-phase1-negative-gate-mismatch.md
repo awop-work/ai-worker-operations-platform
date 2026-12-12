@@ -4,7 +4,7 @@ Control Planeの9種類の生成処理を整理した際、保存した変更前
 
 Coordinatorは現在のテスト、DONE判定、Integration Confirmationと確定要件を照合した。テストは`baselineMapUpdated`を含む全8項目を順番にfalseにし、`integrationConfirmed`以外の全項目でDONE不可を期待している。
 
-[Workflow要件](../../../../../requirements/04-workflow.md)・[Map要件](../../../../../requirements/08-maps.md)・[確定事項](../../../../../requirements/13-decisions.md)の2026-10-09 Phase 1追補は、Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持することを定める。[Phase 1引渡し](../../../../../docs/dev/task-workflow-phase1-delivery-20261009.md)も同じ範囲を明記する。古いD3受入記録の8条件という説明だけで、この確定範囲を戻さない。
+[Workflow要件](../../../../../requirements/04-workflow.md)・[Map要件](../../../../../requirements/08-maps.md)・[確定事項](../../../../../requirements/13-decisions.md)の2026-10-09 Phase 1追補は、Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持することを定める。[Phase 1引渡し](../../../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md)も同じ範囲を明記する。古いD3受入記録の8条件という説明だけで、この確定範囲を戻さない。
 
 現在の`isImplementationTaskDone`はVerifier・Evaluator・Commit／Remote一致・Finalizer・統合確認・未解決Human Gateなしを要求し、Map同期は記録だけにしている。Integration Confirmationは証拠を検証した後に統合確認をtrueとしてこの判定を呼ぶ。この静的経路は現在の要件に一致する。
 

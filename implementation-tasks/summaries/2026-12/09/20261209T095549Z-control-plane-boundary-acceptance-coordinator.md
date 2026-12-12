@@ -10,4 +10,4 @@ BrowserとRunnerからのTask受領をWorkflowの責務として整理した。
 
 3Crateの単体テストに加え、専用PostgreSQLでTask受領の結合テスト2件と、Baseline・Task更新の一括確定を確認した。
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

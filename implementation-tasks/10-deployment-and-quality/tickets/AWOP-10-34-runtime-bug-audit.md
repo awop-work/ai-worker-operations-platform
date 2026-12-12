@@ -44,7 +44,7 @@
 - Snapshot: 2026-10-02ローカルCheckout。外部接続なし。
 - Worker Write Scopeはspec内の個別調査Reportのみ。Runtime Repositoryはread-only。
 - C1〜C6のReport、実コード、要件、局所Evidenceを確認して受入した。
-- [総合報告](../../../docs/audits/2026-10-02/README.md)と[Coordinator独立検証](../../../docs/audits/2026-10-02/coordinator-evidence.md)へ優先度・修正単位・未検証範囲を記録した。
+- [総合報告](../../../research/audits/2026-10-02/README.md)と[Coordinator独立検証](../../../research/audits/2026-10-02/coordinator-evidence.md)へ優先度・修正単位・未検証範囲を記録した。
 - Credential redirect転送、body timeoutは安全な局所再現を実行し、実Clientの送信設定とHTTP Pairing到達も確認した。一時TypeScript Fixtureのstrict型検査が成功。
 - Project削除のTask Decision Answer FK欠落はSource/SQL制約で確認。専用DB再現は未実行。Artifact Recovery接続は既知の統合不足として分類し、鍵permission/応答容量は条件付き追加防御候補へ分けた。
 - Webの古いMap状態候補はNext dynamic segmentのstate identityと実navigationで反証し除外。全Source/全競合、DB、実機、依存脆弱性DB、外部CIは網羅していない。

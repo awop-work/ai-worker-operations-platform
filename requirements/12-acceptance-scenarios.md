@@ -1,6 +1,6 @@
 # 受け入れシナリオ
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
 ## 20. 受け入れシナリオ <!-- awop-requirement-id: REQ-12-20 -->
 
@@ -16,15 +16,13 @@ RequesterがTask Contractを承認すると承認済み内容がProject参加者
 
 RequesterがRequestを登録し、Supervisorの質問へ回答してTask Contractを承認する。
 
-Supervisorは初期Task PlanとTask Group／Taskを自動作成する。Queue登録前で担当Taskが未成立ならRequester本人が見直しを相談できる。Taskに明示Assigneeが設定された後は、そのAssignee本人が承認済みTask Contractの範囲内で自分のTaskの計画を見直せる。計画見直し専用Roleは要求せず、Task Plan全体に他のAssigneeのTaskが含まれても他人のTaskは変更できない。操作時は対象ProjectのACTIVE Membership、本人とRequest／Taskの関係、状態・Version・競合を検査し、Viewerを拒否する。Goal、受け入れ条件、許可範囲を変える場合はRequesterが新しいTask Contract Versionを再承認する。
+Supervisorが初期計画を提案し、Control Serverが検証してTask Group／Taskを作成する。Queue登録前で担当Taskが未成立ならRequester本人が見直しを相談できる。Taskに明示Assigneeが設定された後は、そのAssignee本人が承認済みTask Contractの範囲内で自分のTaskの計画を見直せる。計画見直し専用Roleは要求せず、Task Plan全体に他のAssigneeのTaskが含まれても他人のTaskは変更できない。操作時は対象ProjectのACTIVE Membership、本人とRequest／Taskの関係、状態・Version・競合を検査し、Viewerを拒否する。Goal、受け入れ条件、許可範囲を変える場合はRequesterが新しいTask Contract Versionを再承認する。
 
-Task AssigneeがWebまたは認証済みAI CLIからTaskを明示的に受領し、Local Runner上で選択したCodex CLIまたはClaude CodeがWorktreeを変更する。CLIで受領した場合は同じ対話SessionがWorker結果と追加判断を受け取り、WebにもTaskの正式状態と成果が反映される。初期リリースでは両CLIについて実接続から検証済み変更の統合までの受け入れを実施する。
+Task AssigneeがWebまたは認証済みAI CLIからTaskを明示的に受領し、Local Runner上で選択したCodex CLIまたはClaude CodeがWorktreeを変更する。CLIで受領した場合は同じ対話SessionがWorker結果と追加判断を受け取り、WebにもTaskの正式状態と成果が反映される。両CLIについて実接続から検証済み変更の統合までの受け入れを実施する。
 
 VerifierとEvaluatorの合格後、Local RunnerがRemoteの基準Branchへの統合を確認し、Integration Evidenceを送信する。
 
-Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONEへ遷移させる。
-
-同じDemoシナリオが3回連続で成功することを公開ベータの完了条件とする。
+Control ServerがDONE条件を検査し、TaskをDONEへ遷移させる。マップの更新中や更新失敗でも完了が妨げられない。
 
 ### AC-03 二重受領の防止 <!-- awop-requirement-id: REQ-12-20-03 -->
 
@@ -32,9 +30,11 @@ Control ServerがDONE条件を検査し、Baseline Mapを更新してTaskをDONE
 
 もう一人には受領できなかった理由と現在のTask Assigneeを表示する。
 
-WebとCLIから同時に受領した場合も同じ結果とする。CLIで本人以外のTask、未割当Task、権限を失ったProjectのTaskを指定しても受領できない。RunnerがWorker結果をCLIへ通知しても、その結果だけで正式状態を進めず、Control Serverへ検証済みの結果を反映する。
+WebとCLIから同時に受領した場合も同じ結果とする。CLIで他人の担当Task、権限を失ったProjectのTaskを指定しても受領できない。未割当Taskは、対象と本人の受領意思が明確なときだけ自己割当と受領を同時に確定する。RunnerがWorker結果をCLIへ通知しても、その結果だけで正式状態を進めず、Control Serverへ検証済みの結果を反映する。
 
-CLIで受領したTaskが追加の利用者判断を必要とする場合は同じCLI Sessionに提示し、応答できない間は該当作業を待機させる。Task AssigneeはCLIから再開と手動Finalizerを明示操作でき、Webからの操作と同じ認可、検証Snapshot、操作ID、順序、Audit、安全停止を適用する。
+Local Runner上のAI CLIで受領したTaskに本人の判断が必要になった場合、同じ対話Sessionで判断が必要な内容を確認できる。必要な回答や承認が得られるまで、それに依存する作業は進まない。担当者が受領時の対話を終えても、[Webで修正を指示できる](#ac-26-自動修正と担当者の再指示)。
+
+担当者は受領時の対話から再開と手動Finalizerを明示操作できる。Webと同じ認可、検証Snapshot、操作ID、順序、Audit、安全停止を適用する。
 
 ### AC-04 仕様競合 <!-- awop-requirement-id: REQ-12-20-04 -->
 
@@ -58,7 +58,7 @@ Requesterが判断できない場合、別のRequesterのTaskを変更する場�
 
 ### AC-06 Taskの明示担当と受領権限 <!-- awop-requirement-id: REQ-12-20-06 -->
 
-Taskを受領可能にする前に、Project AdminまたはMemberがTaskへ明示Assigneeを設定する。Assigneeが未設定のTaskは受領できない。
+本人の担当Taskと、本人がその場で引き受ける未割当Taskを受領できる。受領条件を満たさない場合に担当変更だけが残らない。
 
 受領時は、受領者と明示Assigneeの一致、対象ProjectのMembership、Role／Permission、依存関係、競合、Queue順、Runner／Repository Binding、Runnerの空き枠を再確認する。
 
@@ -100,7 +100,7 @@ Cancel済みTaskを持つRunnerの再接続後ローカル整理は、旧Executi
 
 ### AC-09 Baseline Map <!-- awop-requirement-id: REQ-12-20-09 -->
 
-既存Repositoryを登録すると、Project Adminは初期解析を開始できる。
+Repositoryと基準Branchの登録時に初期解析を予約し、必要な権限とRunnerの実行条件がそろったときに一度だけ開始する。
 
 Local RunnerはGeneric Analyzerと利用可能な追加Analyzerを実行し、Code Graph Draftを作成する。
 
@@ -110,7 +110,7 @@ Supervisorは関連範囲からImpact Map Draftを提案し、解析で確定で
 
 解析結果はDraftとなり、Project Adminが確定するまでBaseline Mapへ反映されない。
 
-Remoteの基準Branchへの統合後、変更部分だけを再解析してBaseline Mapを更新する。
+リモートの基準Branchへの統合後、変更箇所と依存を確認した周辺だけを再解析し、AC-12の条件で反映する。
 
 解析対象のソースコード本文はControl Serverへ自動送信しない。
 
@@ -136,7 +136,7 @@ Project合計Quotaは`1 GiB`、User確認済み添付は1件`25 MiB`、構造化
 
 ### AC-11 Human Gateのエスカレーション <!-- awop-requirement-id: REQ-12-20-11 -->
 
-実行中に追加の技術範囲が必要になった場合、判断結果に依存する作業だけを停止し、Task AssigneeへHuman Gateを表示する。
+実行中に契約内で追加の技術範囲が必要になった場合、判断結果に依存する作業だけを停止し、Task AssigneeへHuman Gateを表示する。
 
 Task Assigneeが判断できない場合、理由、選択肢、影響、推奨案、Evidenceを付けて適切なユーザーへエスカレーションする。
 
@@ -144,13 +144,18 @@ Task Assigneeが判断できない場合、理由、選択肢、影響、推奨�
 
 完全に停止したTaskはWorktreeとCheckpointを保持してRunnerの実行枠を解放する。
 
-### AC-12 Map Change Approval <!-- awop-requirement-id: REQ-12-20-12 -->
+### AC-12 構成マップの増分更新 <!-- awop-requirement-id: REQ-12-20-12 -->
 
 Taskの実装、検証、Remoteの基準Branchへの統合後、Git差分、検証記録、Verified Impactが一致する場合はBaseline Mapを自動更新する。
 
-一致しない場合、またはNodeの同一性、統合、分割を確定できない場合だけTask AssigneeへMap Change Approvalを表示する。
+対応を確定できない場合は確定版を維持し、担当者への承認依頼や未反映の変更を追うための別記録は作らない。Taskの検証と統合の根拠は保持する。
 
-Task Assigneeが判断できない場合、RequesterまたはProject Adminへエスカレーションする。
+| 統合後の状況 | 確認する動作 |
+| --- | --- |
+| ファイル名だけが変わり、Git差分・検証記録・確認済みの影響範囲が一致する | 自動更新後も、以前のTaskから同じノードIDで改名後のファイルを参照できる。 |
+| 検証記録が別のパスを指している、または分割・統合で元の役割を引き継ぐノードを判別できない | 現行マップを維持し、マップ変更の承認依頼を作らない。この不一致がマップの対応付けに限られ、実装の完了条件がそろっていればTaskは完了する。 |
+| 後続のTaskが同じファイルを変更し、統合後の再解析で対応を確認できた | その時点の構成を反映する。過去のチケットと変更箇所の対応は補わない。 |
+| 管理者が手動で下書きを確定した後、古い版を使った自動更新の結果が届く | 確定済みのマップを古い結果で上書きしない。最新の版と変更履歴に基づいて影響を再評価する。 |
 
 ### AC-13 Finalizer <!-- awop-requirement-id: REQ-12-20-13 -->
 
@@ -158,7 +163,7 @@ Project設定で自動Commit、自動Push、Draft PR作成を有効にすると�
 
 通常Projectの作成時は三つともOFF、Demo Projectの作成時は三つともONとし、三つの設定をProject単位で独立して保持する。通常Projectで明示的にProject設定を有効化するまで、自動Commit、自動Push、Draft PR自動作成を開始しない。
 
-自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebアプリケーションから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Audit、安全停止を通す。
+自動実行をOFFにした操作は、VerifierとEvaluatorの合格後にTask AssigneeがWebまたは受領時の対話Sessionから実行できる。Control Serverが発行した操作IDを使い、自動実行と同じFinalizer、検証Snapshot照合、再送規則、Audit、安全停止を通す。
 
 前の操作が未完了の場合、または検証Snapshotと対象内容が一致しない場合は、後続の手動操作を実行できない。後段だけをONにしても、前段未完了の操作を自動補完または迂回しない。
 
@@ -176,9 +181,9 @@ Draft PRを作成した時点ではTaskをREVIEWに留める。
 
 Task AssigneeのLocal RunnerがRemoteの基準Branchへの統合を確認し、Integration EvidenceをControl Serverへ送る。
 
-追跡中のPRから自動確認できない場合はIntegration Confirmationを表示する。Task Assigneeが別のPR番号またはCommit SHAを手動指定でき、初期リリースでは候補を自動探索しない。Runnerが対象Repository、Remote基準Branch、検証済み変更との一致、Revertの有無を照合し、指定のみまたは不一致の状態では統合済みにできない。
+追跡中のPRから自動確認できない場合はIntegration Confirmationを表示する。Task Assigneeが別のPR番号またはCommit SHAを手動指定でき、候補を自動探索しない。Runnerが対象Repository、Remote基準Branch、検証済み変更との一致、Revertの有無を照合し、指定のみまたは不一致の状態では統合済みにできない。
 
-Control Serverは検証した変更、Commit対象、Remoteへ統合された変更の一致と、Verifier、Evaluator、Finalizer、統合、Human Gate、Baseline Mapの条件を検査し、すべて満たす場合だけTaskをDONEへ遷移させる。
+Control Serverは検証した変更、Commit対象、Remoteへ統合された変更の一致、VerifierとEvaluatorの合格、必要なFinalizer操作と統合確認の完了、未解決のHuman Gateがないことを確認してDONEにする。構成マップの更新は待たない。
 
 Local RunnerがOfflineの場合はREVIEWに留め、再接続後に確認を再実行する。
 
@@ -200,7 +205,7 @@ GitHubアカウント内のRepositoryを自動探索しない。
 
 Requesterが判断できる要件、変更後状態、既存Taskとの関係は、Task作成前のCLARIFYINGで質問する。
 
-Task Impact、解析範囲、その他のEvidenceを確認しても、競合判定を左右する具体的な未確認事項が残る場合、SupervisorはExplore Taskを作成し、その事項を解消するまでImplementation Taskを作成しない。
+競合判定を左右する技術上の不明点があれば、実装と調査の両チケットを作る。調査結果が反映されるまで実装は受領できない。確定マップの版が変われば最新の版で判定する。統合済みで完了したTaskの変更記録を、マップ未反映だけを理由に競合として残さない。
 
 固定の解析カバレッジ率は設けず、解析範囲が狭いことだけを理由にExplore Taskを作成しない。
 
@@ -212,7 +217,7 @@ Human Gateで仕様を決定した後もConflict Engineを再実行し、有効�
 
 ### AC-16 Explore Taskの正常終了 <!-- awop-requirement-id: REQ-12-20-16 -->
 
-技術範囲が不明な承認済みRequestから、Explore Taskを独立したTaskとして作成する。
+承認済みの範囲で技術調査が必要な場合、同じ計画から別々のIDを持つ調査チケットと実装チケットを作成して相互に紐づける。依頼者のRunnerで対象を読めない場合は両方を依頼者に割り当てる。接続と権限を確認するまで調査を受領できない。
 
 Explore Workerは、指定された調査を行い、事実、仮説、未確認事項、Evidence、読み取り範囲、書き込み候補、依存関係を確認できた範囲で提出する。
 
@@ -220,7 +225,25 @@ Supervisorが結果を受理し、Implementation Task、追加Explore Task、Hum
 
 原因を完全に特定できない場合も、調査限界と未確認事項をEvidence付きで提出していれば正常終了できる。必要な調査またはEvidenceが不足する場合はDONEにしない。
 
-Explore TaskのDONEには、Commit、Push、Remote統合、Baseline Map更新を要求しない。実装が必要な場合はImplementation Taskを別に作成する。
+Explore TaskのDONEにはCommit、Push、Remote統合、Baseline Map更新を要求しない。元の実装チケットのIDと担当を保ち、調査結果の反映後に受領条件を再確認する。
+
+たとえば「発送後の注文は取り消せないようにしたい」という依頼で、仕様案を作成したときに注文画面とAPIを影響範囲として確認したとする。依頼者が仕様を承認した後、次の場面を確認する。
+
+| 場面 | 期待する動作 |
+| --- | --- |
+| テストの実行記録はないが、現在のコードから画面とAPIの動作、修正箇所、影響範囲が分かり、競合を判断できる | 実装チケットだけを作成する。実装後は契約で求められた検証を行う。 |
+| 依頼者のRunnerでリポジトリを読み取れないが、利用を許された現在の解析結果から同じ判断ができる | 読み取れないことだけを理由に調査チケットを作成しない。実装チケットの受領には通常の権限確認が必要になる。 |
+| 画面の動作は分かったが、APIが発送後の取消を受け付けるかは未確認で、承認範囲内で調べられる | 実装チケットとAPIの動作を調べるチケットが同時に作成される。どちらからも相手を開ける。実装チケットは候補に出ず、Web・AI CLIで直接指定しても受領できない。 |
+| 取消処理のあるファイルや関数が分からない | 承認範囲内で処理箇所を特定することを調査に含め、両チケットを作成する。 |
+| APIの動作を調べる必要があり、依頼者のRunnerでは対象リポジトリを読み取れない | 両チケットを作成し、どちらの担当者も依頼者にする。自動で受領や実行は始まらない。読み取れないRunnerでは、Web・AI CLIのどちらからも調査を受領できず、理由と必要な操作が分かる。 |
+| 依頼者のRunnerで再び読み取れるようになった | チケットを作り直さず、通常の条件を満たせば依頼者が元の調査チケットを受領できる。実装チケットは調査結果を待つ。 |
+| APIの調査を中止した後、同じ依頼を承認済みの範囲で続ける | 元の実装チケットのIDを保ち、中止した調査を履歴に残す。新しい調査チケットを紐づけ、その調査が完了して結果が反映されるまで実装チケットを受領できない。 |
+| 再調査の結果が元の実装チケットに反映された | 中止した調査の完了は待たない。競合など通常の受領条件を満たせば、元の実装チケットを受領できる。実装は自動で始まらない。 |
+| 調査でAPIの修正が必要と分かったが、実装チケットはまだ更新されていない | 引き続き実装チケットを受領できない。 |
+| 調査担当者と実装担当者が異なり、APIの修正が承認範囲内だと分かった | 調査に使ったRunnerのSupervisorが更新案を作り、Control Serverの照合後に元の実装チケットにAPIの修正内容、変更箇所、確認方法が反映される。IDと調査結果へのリンクが保たれ、競合などの受領条件を満たすと受領できる。担当者が受領するまで実装は始まらない。 |
+| 調査の結果、画面とAPIのどちらも発送後の取消をすでに拒否していた | 変更が不要な根拠と検証方法を示し、自動で中止・完了にはしない。担当者が元の実装チケットを受領し、変更なしで検証・評価に合格して未解決のHuman Gateがなければ、Commit・PR作成・統合なしで完了し、後続Taskの依存条件を満たす。 |
+| 調査は完了したが、APIの修正が必要かどうかを判断するには追加調査や人の回答が必要だった | 調査の完了だけでは実装チケットを受領できない。 |
+| 調査結果から、契約外の変更も必要と分かった | 依頼者の再承認が済み、実装チケットの内容と受領条件を再確認するまで受領できない。 |
 
 ### AC-17 Backup復元後の旧実行拒否 <!-- awop-requirement-id: REQ-12-20-17 -->
 
@@ -232,9 +255,9 @@ Control ServerをBackupから復元すると、復元世代を更新し、復元
 
 Browser利用者は再ログインする。Runner OwnerがWebから既存Runnerを再認証すると、Runner IDを維持したまま新しいRunner Device Credentialを発行できる。
 
-DBとArtifactは同じ整合点で12時間ごとにBackupし、RPOは最大12時間とする。直近5回の成功世代を保持する。6世代目の成功後に最古の成功世代を削除し、Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う。個別Artifact復元、User向け復元、自動復元は追加しない。
+本番のDBとArtifactは同じ整合点で12時間ごとにBackupし、RPOは最大12時間とする。直近5回の成功世代を保持する。6世代目の成功後に最古の成功世代を削除し、Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めない。削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う。個別Artifact復元、User向け復元、自動復元は追加しない。
 
-復元後のRunner再認証または再配布は、B-06で承認した配布入口と対象環境だけを使用する。未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを復元後の実行開始や公開ベータの成功と扱わない。
+復元後のMac版Runner再認証または再配布は、B-06で承認した配布入口と対象環境だけを使用する。未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗のRunnerを復元後の実行開始や公開の成功と扱わない。
 
 ### AC-18 Cancel Review <!-- awop-requirement-id: REQ-12-20-18 -->
 
@@ -264,7 +287,7 @@ Web Chatから始めてもAI CLIから始めてもこの実行先は同じとす
 
 Project Adminが未登録ユーザーのメールアドレスとRoleを指定すると、Project名とProject内データを含まない招待メールを送信する。
 
-招待先ユーザーが7日以内に招待URLを開き、GitHub OAuthによる登録またはログインと、10分以内のメール確認コード入力を完了すると、指定されたRoleでProjectへ参加する。
+招待先ユーザーが7日以内に招待URLを開き、GitHub Appによる登録またはログインと、10分以内のメール確認コード入力を完了すると、指定されたRoleでProjectへ参加する。
 
 使用済み、期限切れ、取消し済み、再発行前の招待では参加できない。確認コードを再発行すると、以前の確認コードは使えない。
 
@@ -278,7 +301,7 @@ Project Adminが未登録ユーザーのメールアドレスとRoleを指定す
 
 Project単位のProvider／Adapter個別許可を要求しない。Runner Ownerがローカルで認証済みのCodex CLIまたはClaude Codeを選択し、対応Adapter、Runner／Repository Binding、Task実行権限が揃った場合だけ、Taskの実行範囲内にある必要なContextをProviderへ送信できる。未設定のCLIや権限のないTaskは起動しない。
 
-許可していない宛先へのRepository由来Commandの外部通信は拒否する。メール配信サービスには、招待に必要なメールアドレス、URL、Token、確認コード以外のProjectデータを送信しない。
+許可していない宛先へのRepository由来Commandの外部通信は拒否する。招待メールと本番の定期バックアップ失敗の運用通知のいずれにも、Project名やProject内のデータを含めない。
 
 ### AC-22 Human Gateの差し戻し <!-- awop-requirement-id: REQ-12-20-22 -->
 
@@ -300,6 +323,170 @@ Runnable Queueと高負荷Job Queueの投入、受領、Claim、Lease、Change R
 
 AWOP-10-08では、サービス・Project上限、予約容量、拒否理由・再試行時刻、Fairness、安全処理の優先と部分状態なしを、合成Dataと専用Databaseの自動Testで確認する。実VPSのLoad／Soak、再起動、Memory圧迫と2 GB／4 GBの容量合否はこのTicketの受け入れ条件から外し、未確認と記録する。B-09の承認前はProductionの数値を確定しない。
 
+### AC-24 Markdownからの依頼作成 <!-- awop-requirement-id: REQ-12-20-25 -->
+
+[6.1 Request作成](./03-request-contract.md#61-request作成)
+
+WebとLocal Runner上の対話で、書式が異なるMarkdownを読み込む。依頼者が目的、受け入れ条件、変更範囲を確認・訂正し、複数の候補から1件だけを選んで承認すると、選んだ依頼だけが計画作成に進む。未選択の下書きは本人だけが再開でき、未選択のまま保存から30日たつと自動削除される。
+
+### AC-25 候補の順序と実行先 <!-- awop-requirement-id: REQ-12-20-26 -->
+
+[9.5 次に着手するチケットの提案](./06-task-assignment.md#95-次に着手するチケットの提案)
+
+同じProjectに本人の担当、未割当、他人の担当、調査待ちを用意する。両CLIとWebで、着手できる本人の担当、引き受け可能な未割当の順に並ぶ。問い合わせだけでは状態は変わらず、他人の担当と調査待ちは候補に出ない。
+
+同じ区分で優先度が同じなら、ほかの人が完了を待つTaskが先に並ぶ。ほかの条件も同じなら先着順になる。同じ対象の順番待ちは優先度で追い越せない。Memberが編集画面を開いた後に担当を外れた場合、その優先度は保存できない。
+
+Mac版とdevコンテナ版の両方が利用できるとき、Webでは本人が実行先を選ぶ。選択したRunnerが確定前に切断された場合、割当だけが残らない。CLIからの候補は操作中のRunnerに限る。別のRunnerで独立したTaskを受領でき、結果がそれぞれのチケットに届く。
+
+### AC-26 自動修正と担当者の再指示 <!-- awop-requirement-id: REQ-12-20-27 -->
+
+[7.10 自動修正と担当者の判断](./04-workflow.md#710-自動修正と担当者の判断)
+
+たとえば、初回の検証と3回の修正後の再検証がすべて不合格になったとする。担当者がWebで質問し、原因の見立てを訂正するだけでは再開しない。本人が修正の実行を指示し、必要な承認と再開条件がそろうと、同じTaskで新たに最大3回の修正ができる。指示直後の修正が1回目で、同じ指示を再送しても回数は増えない。3回とも不合格なら、通算7回目の検証後に再び「待機中」となり、担当者本人に通知が届く。検証対象や指摘が変わっても修正回数は戻らない。途中で合格すれば残りの修正は行わない。
+
+### AC-27 専門性と実行権限 <!-- awop-requirement-id: REQ-12-20-28 -->
+
+[7.11 工程ごとの専門性](./04-workflow.md#711-工程ごとの専門性)
+
+Codex CLIとClaude Codeのそれぞれで通常の手順（`general`）、Database、Securityを使い、調査・実装・評価の各工程について実際のCLI、モデル、専門性、Taskに届いた結果を照合する。調査と評価は読み取り専用、実装は許可した範囲だけに書き込める。専門性の付与で権限が増えず、分析用記録に人間の担当者情報が入らない。
+
+### AC-28 範囲追加と契約変更 <!-- awop-requirement-id: REQ-12-20-29 -->
+
+[11.1 同じ責務内の範囲変更](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)
+
+ボタンの文言は許可済みで、入力チェックの修正だけにファイル追加の承認が必要なTaskを使う。承認待ちでも文言を直せる間は「作業中」と表示する。却下後は追加修正とその代替案の検討を止める。承認後も競合を解消して範囲を確保するまで書き込まない。
+
+目的や受け入れ条件の変更が必要になれば、独立した作業も含めて停止する。
+
+| 仕様の再承認後の場面 | 確認する動作 |
+| --- | --- |
+| 依頼者が再承認し、担当者がWebのTask詳細または受領したAI CLIから計画を見直す | 担当者本人の停止中のTaskを対象に、見直しを始めた入口で結果を確認できる。以前の計画では再開しない。 |
+| 計画の見直しと再開条件の確認が済んだ | 同じ担当者の同じRunnerで、再開操作なしに同じTaskが「作業中」に戻る。新しいExecutionは1件で、新しい契約と計画を使う。 |
+| 変更範囲の競合、Runnerの切断、作業ツリーとCheckpointの不一致などが残る | 「待機中」の理由を表示する。「再開可能」とは表示しない。 |
+| 自動で開始できず、まだ開始していないことと手動で再開できることを確認した | 「再開可能」と表示する。手動操作の時点で再び競合していれば開始しない。 |
+| 自動再開の応答が届かない、または手動操作と重なった | 実行記録を照合し、同じ停止から新しいExecutionが複数作られないことを確認する。 |
+
+### AC-29 担当者への通知と既読 <!-- awop-requirement-id: REQ-12-20-30 -->
+
+[14.4 担当者への通知と既読](./09-interface-and-artifacts.md#144-担当者への通知と既読)
+
+担当者がPCでWebを開き、スマートフォンで閉じた状態で承認依頼、再承認、修正上限の通知を送る。PCにはトーストと未読の印が出る。スマートフォンで後から開くと未読の印だけが出る。依頼者の閲覧やトーストの消滅では既読にならない。
+
+担当者本人がチケットを開くと、その時点までの通知が全端末で既読になる。遅延した既読処理で新たな通知は消えない。権限を失った利用者には届かない。既読だけで承認や再開は成立しない。
+
+### AC-30 Runnerの導入と更新 <!-- awop-requirement-id: REQ-12-20-31 -->
+
+[8.8 Mac版Runnerアプリの更新](./05-local-runner.md#88-mac版runnerアプリの更新)・[8.9 devコンテナ内のRunner](./05-local-runner.md#89-devコンテナ内のrunner)
+
+Mac版で更新通知を開いただけでは更新しない。実行中に更新を選んでも処理を中断せず、予約も残さない。失敗時は旧版と設定を保ち、安全に停止する。
+
+| 操作 | 確認する結果 |
+| --- | --- |
+| 非公開リポジトリをWebから登録し、コンテナ内にRunnerをペアリングした後、本人が「実行を許可」する前に利用状態を確認する | このリポジトリの一般Taskはまだ受領できない。本人が実行を許可し、ローカル設定の保存と接続・実行準備の確認が済むと受領できる。 |
+| macOS版Runnerアプリを入れていないMacで、本人がRunner設定ページの手順に従い、起動中のdevコンテナにRunnerを入れてペアリングする | チームのリポジトリやコンテナ設定を変更せずに本人のRunnerが登録される。対象リポジトリの実行を許可して自分のTaskを受領すると、そのRunnerで処理した結果をWebの対象Taskで確認できる。 |
+| 同じProjectの開発者2人が、同じ設定から各自のコンテナを起動し、それぞれのアカウントでペアリングする | 所有者の異なる2台のRunnerとして登録される。各自のCLIで本人に割り当てられたTaskを受領でき、相手のTaskを指定した場合は受領が拒否される。 |
+| 個人導入とチームでの組み込みの両方で、登録済みのコンテナを停止し、翌日に同じコンテナを起動する | Runnerの起動コマンドや再登録なしで、同じRunner IDがWebで接続中になる。新しいTaskの受領や重い解析は起動だけでは始まらない。 |
+| 本人がWebで新しいTaskの受領を一時停止し、同じコンテナを再起動する | 同じRunner IDで再接続し、受領は一時停止のままとなる。本人がWebで「再開」を選び、接続・設定・安全条件の確認が済むと、新しいTaskを受領できる。 |
+| Taskの実行を中断し、同じコンテナを再起動する | 同じRunner IDで再接続する。Checkpoint・Worktree・操作履歴を照合できた場合は、新しいExecution IDで作業を再開する。切断中にキャンセルしたTaskは再開せず、残った処理を整理する。 |
+| 個人またはチームの設定でコンテナを作り直し、本人が旧Runnerを指定して新しいRunnerを登録する | 登録の完了と同時に旧Runnerが一覧と受領候補から消える。旧RunnerはどのProjectにも再接続できず、実行履歴は残る。本人の別のRunnerや他の開発者の登録に影響しない。 |
+| 新しいRunnerの登録が成立しない | 旧登録だけが削除されることはない。 |
+| 同じリポジトリ用のコンテナをもう一台追加する | 本人が置き換えを指定していない既存のRunnerは引き続き利用できる。 |
+| 中断したTaskがある状態でコンテナを作り直す | 旧RunnerのTaskを新しいRunnerに自動で移さない。再登録後も、旧Runnerの実行結果が新しいRunnerの結果として受理されることはない。 |
+
+登録解除の応答を失った場合、停止したRunnerで同じアンインストール操作を再試行できる。完了後にコンテナを再起動してもRunnerは動かない。作業ツリー、GitとAI CLIの認証情報、ほかのRunner、過去の履歴は保たれる。
+
+### AC-31 GitHub Appと本人の権限 <!-- awop-requirement-id: REQ-12-20-32 -->
+
+[4.7 GitHub Appとセッション](./02-project-access.md#47-github-appとセッション)
+
+アカウント名を変更しても同じGitHub数値IDの本人に担当Taskと登録済みRunnerが表示される。再認可で別のIDを選んだ場合は元の利用者として連携できない。
+
+| 場面 | 期待する動作 |
+| --- | --- |
+| リポジトリ連携時にトークンの期限が切れ、自動更新に成功した | 再ログインや再認可を求めず、そのまま連携に必要な権限を確認する。 |
+| 自動更新に失敗した | AWOPのログインは維持する。リポジトリを連携するときにGitHubの再認可を案内する。再認可前でも保存済みマップのリンクからGitHubを別タブで開ける。 |
+| 本人がGitHubで再認可した | AWOPにログインした本人とGitHubの数値IDが一致し、現在の権限を確認できれば、リポジトリ連携を再び行える。 |
+| 再認可の際に別のGitHubアカウントを選んだ | そのアカウントの権限で元の利用者のリポジトリ連携を再開しない。[本人の識別](./02-project-access.md#42-認証と参加) |
+| 更新中に別のタブでログアウトし、その後に更新が成功した | 失効したセッションもトークンも復活しない。ログアウトしたセッションからはリポジトリを連携できない。 |
+
+個人とOrganizationの非公開リポジトリでAppと本人の双方の許可を確認する。Organizationの初回連携には対象リポジトリの管理権限、既存Projectへの追加にはProject Adminも必要になる。不足時は登録も初期解析の予約も行わない。連携後にAppだけが権限を失った場合は保存済みのマップと本人のRunnerでの作業を保つ。
+
+### AC-32 改善解析と提案の採用 <!-- awop-requirement-id: REQ-12-20-33 -->
+
+[23.2 手動の改善解析](./15-improvement-proposals.md#232-手動の改善解析)
+
+元の担当者がオフラインでも、管理者が自分のRunnerで完了済みTaskの手戻りを解析できる。リポジトリのファイルは変わらない。必要な許可を一つでも失えば解析全体を止める。再開・再実行で提案やリンクを重複させない。
+
+2台のRunnerが同じ原因と修正内容の改善案を同時に提案した場合も、同じProjectに作成する改善チケットは1件とする。たとえば、一方がTask AとB、もう一方がTask BとCを検出した場合、改善チケットにはA、B、Cへのリンクが1件ずつ残る。
+
+顧客のProjectで、管理者AとBが同じ改善提案を同時に採用し、Aの操作が先に確定したとする。Aを依頼者とする通常の依頼が1件だけ作られ、同じ操作を再送しても増えない。Bには採用結果として「採用済み」とだけ表示する。Aが契約を承認するまで、Bには依頼の存在もリンクも表示しない。承認後に改善Taskが作成されると、Bも提案からそのTaskを開ける。AとSupervisorの会話は引き続きBには見えない。改善後の手順を使ったときに同じ原因の手戻りが起きた場合だけ「改善後に再発」と表示する。
+
+### AC-33 報告の取消しと受付 <!-- awop-requirement-id: REQ-12-20-34 -->
+
+[24.2 取消しと受付](./16-awop-feedback.md#242-取消しと受付)
+
+報告確定後に利用者やAIが本文を変更できないことを確認する。収集前に現在の管理者が取り消したら、本文を修正して再報告できる。再収集しても届くのは訂正後の1件だけとする。先に収集が確定したら取消しや再報告はできない。
+
+| 収集前の変更 | 期待する動作 |
+| --- | --- |
+| 報告者がMemberに変わった | そのまま収集し、報告者に受付を通知する。 |
+| 報告者がProjectから外れた | そのまま収集して元のチケットを「受付済み」にし、報告者には通知しない。 |
+| 管理者の交代後、現在のProject Adminが収集前に取り消した | お問い合わせを作成せず、受付の通知も送らない。 |
+| Projectが「削除保留」になった | 収集処理を再実行しても報告は届かず、お問い合わせも受付通知も作成されない。 |
+
+AWOPの開発Projectの管理者がお問い合わせを開いたら、閲覧者・日時・対象を監査記録から確認できる。複数の報告が1件の改善提案にまとまり、誤った紐付けを直した後も再処理で戻らない。管理者が確認方法を確かめて採用しても製品のTaskは生まれず、顧客には受付後の開発状況を表示しない。
+
+### AC-34 構成マップの再解析と閲覧 <!-- awop-requirement-id: REQ-12-20-35 -->
+
+[13.14 一括再解析](./08-maps.md#1314-一括再解析)
+
+| 確認する場面 | 期待する動作 |
+| --- | --- |
+| 最後の進捗報告から60秒が経ち、終了結果がまだ届いていない | 「進捗を確認できません」と最後に確認した段階・時刻を表示する。報告が途絶えただけで新しい解析を開始しない。 |
+| 初回解析が実行中でなく、下書きもないことを確認できた | 明示的な失敗通知がなくても、Project Adminが画面から開始できる。登録時の予約と重なっても解析は1件だけ実行される。 |
+| 下書きは保存済みで、Webが本文を取得するときだけ失敗した | 保存済みの下書きを再取得し、同じ結果を表示する。Runnerで解析をもう一度実行する必要はない。 |
+
+WebとAPIの確定マップを一括で再解析する。APIの失敗がWebの確定を妨げず、別の下書きが届いても閲覧位置が変わらない。APIだけを更新した版でWebの履歴を開くと「変更なし」と分かり、直前のWebの基準コミットとパスでGitHubが開く。AWOPへの本文取得や閲覧結果の記録は行わない。どの階層でも `.env` と `.env.*` へのリンクは表示しない。
+
+コードグラフで同名の関数を区別し、呼び出し元と呼び出し先をたどれる。各言語で静的に解決できた関係と未解決の参照を区別する。
+
+### AC-35 削除保留とバックアップ <!-- awop-requirement-id: REQ-12-20-36 -->
+
+[18.9 定期バックアップと復元](./10-deployment-and-quality.md#189-定期バックアップと復元)
+
+| 状況 | 期待する動作 |
+| --- | --- |
+| 実行中のTaskなどが残っている | 削除を拒否し、Projectのステータスを変えない。 |
+| 削除条件を満たしたが、S3の台帳への記録を確認できず、DBにProjectが残っている | ステータスを「削除保留」にし、理由を表示する。参加者は従来の権限で閲覧でき、現在のProject Adminは通常の削除条件を満たせば再試行できる。 |
+| DBからProjectが消えたが、台帳の更新を確認できない | 運営が削除記録とDBにProjectが残っていないことを照合する。確認が済むまで削除完了を知らせない。 |
+
+削除保留中は、Webで依頼とTaskの作成、Taskの受領と実行、Project設定の変更、改善解析ができないことを確認する。Runnerからの受領指示や自動処理にも同じ制限がかかり、収集待ちの報告がAWOPに届かないことも確かめる。
+
+本番の定期バックアップ失敗時は直前の成功世代が残り、運営にメールが届く。管理画面では本番の運用担当者だけが失敗通知を閲覧できる。公開前に[削除前の世代からの復元](./11-release-plan.md#193-s3からの復元)を確認する。
+
+### AC-36 配布とセッションの失効 <!-- awop-requirement-id: REQ-12-20-37 -->
+
+[18.7 配布物の検証とログアウト](./10-deployment-and-quality.md#187-配布物の検証とログアウト)
+
+Stagingと本番で、CIが検証したWeb・Control Plane・サービス定義がインストール完了まで変わらないことを確認する。Mac版では署名、公証、配布元、整合性の確認に失敗した場合、devコンテナ版では署名かチェックサムが無効な場合に、初回実行前に処理が止まる。
+
+許可された接続元からStagingの同じブラウザでGitHubログインを終えたとき、Basic認証の再入力は不要となる。別タブで更新中でも、ログアウト成功後は再ログインまでProjectにアクセスできない。
+
+### AC-37 Git操作の再送と監査 <!-- awop-requirement-id: REQ-12-20-38 -->
+
+[16.5 Git操作の監査と保存失敗](./09-interface-and-artifacts.md#165-git操作の監査と保存失敗)
+
+Push後に別人のGitHub CLI認証を検出した場合はPR作成を止める。本人が認証を直して再開したら、Push済みの変更を照合してPR作成から進める。PR作成の成功通知を失っても既存のPRを照合して結果だけを再送し、PRは1件のままとする。
+
+TaskからFinalizerの各操作と担当者による統合確認を別々に追跡できる。監査記録だけを保存できなかった場合に架空のIDを返さず、成立済みの完了条件を保つ。DBの一時的な利用不能をほかの保存失敗と区別し、エラー応答に内部情報が出ない。
+
+### AC-38 解析の集中とProject間の公平性 <!-- awop-requirement-id: REQ-12-20-39 -->
+
+[18.10 システム全体の負荷対策](./10-deployment-and-quality.md#1810-システム全体の負荷対策)
+
+一つのProjectで一括再解析と改善解析が重なっても、別のProjectで受領したTaskが開始し、生存確認、キャンセル、実行結果の受領が処理される。同じ操作とデータ量で待ち時間、応答時間、失敗件数、転送量、CPU・メモリ使用量を測り、大きなグラフの初回表示と選択後の再描画も記録する。
+
 ### 20.1 共通の安全確認 <!-- awop-requirement-id: REQ-12-20-23 -->
 
 - 参加していないProjectのIDを指定しても、データやその存在を推測できる情報を取得できない
@@ -314,16 +501,12 @@ AWOP-10-08では、サービス・Project上限、予約容量、拒否理由・
 - Control ServerまたはRunnerの再起動後、Worktree、Checkpoint、Remoteを確認してから安全に停止または再開できる
 - AI CLIとTest Commandは、Task用Worktreeの外や不要な認証情報へアクセスできない
 - BackupからDBとArtifactを復旧し、復旧前のRunner接続や実行結果を無条件に受け付けない
-- Runner設定・CLI利用手順ページを正式な配布入口とし、Apple Silicon上のmacOS 26.x向けVersion付きZIP、固定VersionのNode.js 24 runtime、SHA-256 checksum、署名・notarization確認方法、install・手動更新・uninstall手順を一意に案内する
-- 未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗のRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ
-- Runnerのinstall・更新・uninstallはUser scopeに限定し、管理者権限、System-wide install、自動Updateを要求しない。失敗時は旧Version・旧stateを保持して安全停止し、Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態を削除しない
+- Runner設定・CLI利用手順ページを正式な配布入口とし、Apple Silicon上のmacOS 26.x向けVersion付きDMG、固定VersionのNode.js 24 runtime、SHA-256 checksum、署名・notarization確認方法、install・手動更新・uninstall手順を一意に案内する
+- Mac版で未署名、notarization未成功、checksum不一致、未対応OS／CPU、local state migration失敗のRunnerは成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ
+- Mac版Runnerのinstall・更新・uninstallはUser scopeに限定し、管理者権限、System-wide install、自動Updateを要求しない。失敗時は旧Version・旧stateを保持して安全停止し、Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態を削除しない
 - Code SigningのPrivate Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
 - Artifact保存がProject合計1 GiB、添付1件25 MiB、構造化Artifact1件1 MiBを超える場合は新規保存を拒否し、自動削除やTaskの強制完了を行わない
 - 同じCanonical Repository Identityの登録競争、Aliasを使った越境登録、移動前の安全条件違反を拒否し、他Projectの情報を返さない
 - Project・サービス全体のQueue上限で部分状態を残さず、Heartbeat、Cancel、Lease失効、safe stop、Result／Report受領を高負荷処理より先に受け付ける
 - 高負荷Projectが他Projectを飢餓状態にせず、Project内のFIFO、依存、Conflict、Change Reservationを維持する
 - 添付本体の削除予定、解除、成功、失敗、翌日再試行をAuditへ記録し、Project存続中のArtifact Metadataとlifecycle Auditを自動削除しない
-
-## 2026-10-09 Phase 1
-
-Phase 1の受け入れ範囲とImplementation DONE条件は、Phase 1決定に従う。 [Phase 1決定](13-decisions.md#2026-10-09-phase-1)

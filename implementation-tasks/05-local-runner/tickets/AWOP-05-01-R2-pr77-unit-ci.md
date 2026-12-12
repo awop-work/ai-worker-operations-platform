@@ -10,7 +10,7 @@
 
 ## 目的
 
-PR #77の最新Unit Test CI（run 522）で失敗した `detached daemon escape` のfixture-ready timeoutを切り分け、`requirements/05-local-runner.md` 節8.7、`requirements/12-acceptance-scenarios.md` AC-08、`docs/adr/0003-local-runner-safety-boundary.md` のProcess Group安全境界を維持した最小修正を行う。失敗がCI実行環境だけで再現しない場合は、再現不能であることと追加確認が必要な外部条件をSummaryへ記録する。
+PR #77の最新Unit Test CI（run 522）で失敗した `detached daemon escape` のfixture-ready timeoutを切り分け、`requirements/05-local-runner.md` 節8.7、`requirements/12-acceptance-scenarios.md` AC-08、`decisions/0003-local-runner-safety-boundary.md` のProcess Group安全境界を維持した最小修正を行う。失敗がCI実行環境だけで再現しない場合は、再現不能であることと追加確認が必要な外部条件をSummaryへ記録する。
 
 ## Write Scope
 

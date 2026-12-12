@@ -4,7 +4,7 @@
 - 優先度：P0
 - 見積もり：1人日
 - 種別：Integration Follow-up
-- 対応要件：`requirements/08-maps.md` §13.7〜§13.12、`requirements/09-interface-and-artifacts.md` §16.3〜§16.4、`docs/adr/0006-w4-project-membership-and-map-version-boundaries.md` §2〜§3
+- 対応要件：`requirements/08-maps.md` §13.7〜§13.12、`requirements/09-interface-and-artifacts.md` §16.3〜§16.4、`decisions/0006-w4-project-membership-and-map-version-boundaries.md` §2〜§3
 - 対応AC：AWOP-08-04親TicketのAC-09、R18のINITIAL coverage不変性
 - 親チケット：AWOP-08-04
 - 対象PR：#78

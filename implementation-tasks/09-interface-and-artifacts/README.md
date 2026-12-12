@@ -198,7 +198,7 @@ R5はcurrent main統合後のsnapshot Unit Fixture型エラーだけを修正し
 
 ## 領域09完了後のUI Follow-upメモ
 
-領域09の正式TicketとAWOP-09-11の受入完了後に、[AWOP Console v7 Design Reference](../../docs/design/references/awop-console-v7/README.md)を視覚基準としたDesign調整を行う。参照元の`support.js`は画面切替、Filter、Drawer、Accordion、Tab、判断処理のpending／success／errorといった状態遷移の参考に限定し、Design Component用Runtime自体は製品へ導入しない。
+領域09の正式TicketとAWOP-09-11の受入完了後に、[AWOP Console v7 Design Reference](../../detailed-design/ui/references/awop-console-v7/README.md)を視覚基準としたDesign調整を行う。参照元の`support.js`は画面切替、Filter、Drawer、Accordion、Tab、判断処理のpending／success／errorといった状態遷移の参考に限定し、Design Component用Runtime自体は製品へ導入しない。
 
 この追加Follow-upは[AWOP-09-12](./tickets/AWOP-09-12-console-v7-existing-ui.md)で管理する。既存Web画面だけを対象にし、v7固有の未実装画面と疑似Dataは含めない。元の領域09標準工数115人日とは別の16人日である。
 
@@ -290,7 +290,7 @@ Follow-upでは、中立色中心の配色、左Navigation、高密度な一覧�
 | AWOP-09-18-C3 | [承認とRequest](./tickets/AWOP-09-18-C3-approval-request.md) | 5 | C0、AWOP-09-13-R3 | IN_PROGRESS |
 | AWOP-09-18-C4 | [設定とProject入口](./tickets/AWOP-09-18-C4-settings-entry.md) | 4 | C0、AWOP-09-16-R1 | DONE |
 
-利用者が画面構成を含む全面的な改善を依頼した。C0の共通基盤を受け入れた後、C1／C3／C4を非重複Scopeで進め、C1の共有ModuleをC2へ引き継ぐ。[設計方向](../../docs/design/awop-09-18-workspace-redesign.md)を各子Ticketの判断根拠とする。
+利用者が画面構成を含む全面的な改善を依頼した。C0の共通基盤を受け入れた後、C1／C3／C4を非重複Scopeで進め、C1の共有ModuleをC2へ引き継ぐ。[設計方向](../../detailed-design/ui/awop-09-18-workspace-redesign.md)を各子Ticketの判断根拠とする。
 
 ### AWOP-09-19 利用画面レビューのFollow-up
 
