@@ -1,15 +1,407 @@
-# APIと通信契約
+# 03 API設計書
 
-[ドキュメント一覧](../../README.md#ドキュメント一覧) ｜ [基本設計の通信処理](../../basic-design/05-data-and-interfaces.md#受領処理と通信の契約)
+**第2リリース** ｜ [詳細設計の目次](../README.md) ｜ [HTML版](./awop-api-design-release-2.html) ｜ [PDF版](./awop-api-design-release-2.pdf)
 
-ブラウザとLocal Runnerは、それぞれ専用のAPIでControl Planeと通信します。ブラウザはセッションCookie、Local RunnerはRunner Tokenで認証します。両者のAPIは別々にバージョンを管理します。
+[機能別の入出力](#機能別の入出力) ｜ [エラーと再送の判断](#エラーと再送の判断)
 
-| 調べたいこと | 参照先 |
+## Protocolと認証の境界
+
+Protocolは、Web、Control Plane、Local Runnerが参照する通信契約です。各アプリケーションはOpenAPIとJSON Schemaで入出力を検査します。稼働中の通信はControl Planeが受け付けます。
+
+![共通定義とブラウザ用、Runner用の契約を各アプリケーションが参照し、WebとLocal Runnerが別々にControl Planeと通信する。](../diagrams/api-boundaries.svg)
+
+| 入口 | 本人の確認 | 操作の確認 |
+| --- | --- | --- |
+| ブラウザ | セッションCookieで利用者を特定 | 更新時は操作ごとのOriginとCSRFの条件を検査。所属、役割、対象を照合 |
+| Runnerの登録 | 本人がWebで発行した一度限りのコードを使用 | 有効期限は10分。登録先のサーバーと本人の対応を確認 |
+| 登録後のRunner | Runner専用の認証情報を使用 | 現在のセッション、復元世代、対象のプロジェクトと実行権限を確認 |
+
+### 照合した版
+
+ブラウザ用とRunner用のAPIは個別に版を管理します。今回照合した [awop-protocol](https://github.com/awop-work/awop-protocol) の版は `c0fc610e8a` です。ブラウザ用67操作とRunner用31操作のうち、登録コードの発行が両方に載るため、付録は重複を除く97操作です。
+
+**参照** [操作別API一覧](./operations.md) ｜ [Protocolの責務](../architecture/system-architecture.md#awop-protocol) ｜ [ADR 0008のバージョン管理方針](../../decisions/0008-decoupled-application-and-repository-boundaries.md#protocol-version境界) ｜ [認証と権限](../../requirements/02-project-access.md) ｜ [AC-36](../../requirements/12-acceptance-scenarios.md#ac-36-配布とセッションの失効)
+
+## 依頼と承認の操作
+
+表のパスは `/api/projects/{projectId}/` からの相対表記です。URLに含めるプロジェクトと各IDの対応をサーバーで照合し、依頼者だけが見られる会話を他の参加者に返しません。
+
+| 操作 | メソッドとパス | 成功時に画面が使う情報 |
+| --- | --- | --- |
+| 依頼を作成 | POST `requests` | 201。依頼ID、依頼者、現在の版と状態 |
+| 会話を表示・送信 | GET / POST `requests/{requestId}/conversation` | 取得は200。送信は200または201。最新の会話を表示 |
+| 契約を承認 | POST `requests/{requestId}/approval` | 200。更新後の依頼と承認記録 |
+| 計画を確認 | GET `requests/{requestId}/plan` | 200。計画と、確認操作を許可するかを表す `canReviewPlan` |
+| 判断を返す | POST `human-gates/{humanGateId}` | 200。対象の判断待ちの記録と処理結果 |
+| コメントを追加 | POST `tasks/{taskId}/comments` | 201。保存したコメントを表示。承認や修正の指示は専用の操作で行う |
+| 統合を確認 | GET / POST `tasks/{taskId}/integration-confirmation` | 200。確認対象の取得と、確認の確定を分ける |
+
+### 表示した版を承認する
+
+`approveProjectRequestContract` には、依頼の `expectedVersion` と承認する `contractVersionId` を送ります。Origin、CSRF用Cookieと `X-CSRF-Token` が必要です。`Idempotency-Key` はこの操作では任意です。409のときは内容を取り直し、変更後の版を本人が確認します。
+
+**参照** [内部APIの要件](../../requirements/09-interface-and-artifacts.md#151-内部api) ｜ [相談と契約の承認](../ui/README.md#相談と契約の承認) ｜ [AC-01](../../requirements/12-acceptance-scenarios.md#ac-01-requestの非公開と公開) ｜ [AC-22](../../requirements/12-acceptance-scenarios.md#ac-22-human-gateの差し戻し)
+
+## 担当変更と受領
+
+`/api/projects/{projectId}/tasks/{taskId}/assignment` に対するGETで現在の割当を読み、POSTで変更を求めます。管理者による担当指定だけで、別の人のRunnerを起動することはできません。
+
+### 契約にある入力と応答
+
+| 項目 | 形式 | 読み方 |
+| --- | --- | --- |
+| `expectedVersion` | 整数（0〜9,007,199,254,740,991） | 画面で確認した割当の版。古くなったら再取得 |
+| `assigneeUserId` | 半角英数字、ハイフン、下線の1〜512文字、または null | 担当者のID。解除の指定は null |
+| `canReceiveSelf` と `disabledReason` | 可否と制限理由 | 本人が引き受けられるかを表示。実行時にも再判定 |
+| `assignee` と `receipt` | 各々が null を許容 | 担当者の指定と実行の受領は別々に確認。受領結果の状態と実行IDを照合 |
+
+版7で担当を指定する例は `{"expectedVersion":7,"assigneeUserId":"user-A"}` です。200の `TaskAssignmentView` で受領結果が `ACCEPTED` なら新規受領、`DUPLICATE` なら確定済みの実行です。
+
+受領を拒否した409の `TASK_ASSIGNMENT_RECEIPT_REJECTED` では、理由や再試行できる時刻があれば表示し、最新状態を取り直します。担当者だけを先に変更済みとして表示しません。
+
+### 複数台から選ぶ要件
+
+第2リリースでは利用可能なRunnerが複数あれば本人が選びます。照合版の `TaskAssignmentChange` が許可する入力は表の先頭2項目だけです。選択したRunnerをどう送るかはこの定義からは決まらず、`runnerId` を追加して送ると契約外です。
+
+**参照** [受領処理と通信の契約](../../basic-design/05-data-and-interfaces.md#受領処理と通信の契約) ｜ [受領の確定](../database/README.md#受領を確定するトランザクション) ｜ [AC-03](../../requirements/12-acceptance-scenarios.md#ac-03-二重受領の防止) ｜ [AC-06](../../requirements/12-acceptance-scenarios.md#ac-06-taskの明示担当と受領権限) ｜ [AC-25](../../requirements/12-acceptance-scenarios.md#ac-25-候補の順序と実行先)
+
+## Runnerの接続と実行指示
+
+表は `/api/runner/v1/` 配下のPOSTです。本人のLocal Runnerがチケットを受領する操作と、受領済みの実行に対する指示の取得は別の操作です。
+
+| パス | 送る内容・目的 | 成功時の扱い |
+| --- | --- | --- |
+| `pairing-codes` | Webから本人用の登録コードを要求 | 201。登録にだけ使用。パスの接頭辞だけで認証方式を決めない |
+| `session/connect` | 接続先、Runner、セッション、復元世代、対応するスキーマの版 | 200。選択された `schemaVersion` と接続情報を照合 |
+| `tasks/read` | 本人とRunnerの対応、操作、プロジェクト、接続情報 | 200。照会結果を表示。照会だけでは受領しない |
+| `tasks/claim` | 受領または再開の要求。対象チケットと本人の権限を照合 | 200。応答の種類を確認。HTTPの成功だけで開始扱いにしない |
+| `commands/claim` | 版、Runner、セッション、復元世代を指定して指示を取得 | 200。EMPTYは指示なし、PAUSEDは停止中、CLAIMEDは指示を取得 |
+| `tasks/lease-check` | 実行、指示、操作、内容の照合値を指定して使用権を確認 | 200。要求IDと有効な残り時間を返す。使用権の更新や指示の消費は行わない |
+| `messages` | 指示に対応する実行メッセージを送信 | 204。応答本文なし。受信の成功だけでチケットは完了しない |
+
+### 実行の境界
+
+Local Runnerが本人の指示と作業環境を確認し、実行します。非公開リポジトリのソースコードとGit認証情報は端末で管理し、差分全体や実行ログの原文は自動送信しません。
+
+**参照** [Runnerの認証とメッセージの認可](../../requirements/05-local-runner.md#86-runner-credentialとmessage認可) ｜ [送信フロー](../../requirements/09-interface-and-artifacts.md#artifact送信フロー) ｜ [AC-08](../../requirements/12-acceptance-scenarios.md#ac-08-runner切断) ｜ [AC-10](../../requirements/12-acceptance-scenarios.md#ac-10-private-repository) ｜ [AC-27](../../requirements/12-acceptance-scenarios.md#ac-27-専門性と実行権限)
+
+## エラーと再送の判断
+
+応答が届かなくても操作が終わっている場合があります。送信した操作の識別子、対象、内容の照合値と、Control Planeが保存した結果を突き合わせてから再実行の可否を決めます。
+
+| 観測した結果 | 確認すること | 呼び出し側の動作 |
+| --- | --- | --- |
+| 400・422 | 形式や操作ごとの入力条件 | 対象の項目を示す。入力を直して再確認 |
+| 401・403 | 認証情報の有効性、操作権限、CSRFの条件 | 必要に応じて再認証。権限を取り直すまで更新しない |
+| 404 | 存在しない、または閲覧できない | 利用できない旨を表示し、他プロジェクトの存在を明かさない |
+| 409 | 版の不一致、受領競合、失効した実行など | 最新版と自分の操作結果を照合。古い版で再送しない |
+| DB保存のエラー応答 | HTTPステータスと安定したエラーコードの組み合わせ | WebとCLIは、DBの一時的な利用不能とその他の保存失敗を区別する |
+| 応答なし | 保存済みの結果と外部操作の成否 | 失敗と決めつけずに状態を再取得。結果不明のGit操作は止める |
+
+Control Planeは同種の失敗に同じコードを返し、DB内部のエラー本文や秘密値を除きます。503だけでは保存失敗の種類を判別できません。照合版では、判別に使うステータスとコードの組み合わせは未定義です。失効したセッションや復元世代からの結果、同じ操作IDで内容が異なる結果は取り込みません。
+
+### 外部への書き込み
+
+PushやPR作成の成否は、対象のブランチ、コミット、PRを照会して確認します。Git操作の成功後に監査記録だけが失敗した場合、実際の結果を保存し、監査の未記録を明示します。新たなPushで監査をやり直すことはありません。
+
+照合版の `operateProjectTaskFinalizer` でWebが送るのは `operation` と `expectedVersion` です。第2リリースでの進捗表示や移行方法は、この入力定義だけでは決まりません。
+
+**参照** [保存失敗の判別](../../requirements/09-interface-and-artifacts.md#165-git操作の監査と保存失敗) ｜ [再送とエラー](../../basic-design/05-data-and-interfaces.md#再送とエラー) ｜ [監査対象](../../requirements/09-interface-and-artifacts.md#164-監査対象) ｜ [外部向けAPI](../../requirements/09-interface-and-artifacts.md#152-外部向けapi) ｜ [GitHub連携](../../requirements/09-interface-and-artifacts.md#153-githubとrepository) ｜ [AC-37](../../requirements/12-acceptance-scenarios.md#ac-37-git操作の再送と監査) ｜ [目次](../../README.md#ドキュメント一覧)
+
+## 機能別の入出力
+
+操作の目的から、誰が何を指定し、結果をどう判断するかを引けます。パスやパラメーター名を調べる場合は、Protocolの照合版から整理した付録Bを参照してください。
+
+| 対象 | 主な画面 |
 | --- | --- |
-| ブラウザとRunnerが送受信する情報、操作IDと再送 | [内部APIの要件](../../requirements/09-interface-and-artifacts.md#151-内部api)・[再送とエラー](../../basic-design/05-data-and-interfaces.md#再送とエラー) |
-| 認証と認可 | [認証と権限](../../requirements/02-project-access.md)・[Runnerの認証とメッセージの認可](../../requirements/05-local-runner.md#86-runner-credentialとmessage認可) |
-| 成果物の転送と監査 | [送信フロー](../../requirements/09-interface-and-artifacts.md#artifact送信フロー)・[監査対象](../../requirements/09-interface-and-artifacts.md#164-監査対象) |
-| 外部プログラムやGitHubとの連携 | [外部向けAPI](../../requirements/09-interface-and-artifacts.md#152-外部向けapi)・[GitHubとリポジトリ](../../requirements/09-interface-and-artifacts.md#153-githubとrepository) |
-| 通信契約の管理元と版の選び方 | [Protocolの責務](../architecture/system-architecture.md#awop-protocol)・[ADR 0008のバージョン管理方針](../../decisions/0008-decoupled-application-and-repository-boundaries.md#protocol-version境界) |
+| [ログインと参加](#操作設計-ログインと参加) | [UI-01](../ui/README.md#ui-01-ログインと招待の受諾)・[UI-02](../ui/README.md#ui-02-本人メニューと参加先の切り替え)・[UI-17](../ui/README.md#ui-17-プロジェクトの参加者と役割) |
+| [参加者とリポジトリの管理](#操作設計-参加者とリポジトリの管理) | [UI-17](../ui/README.md#ui-17-プロジェクトの参加者と役割)・[UI-18](../ui/README.md#ui-18-リポジトリの連携と自動操作) |
+| [Runnerの登録と入れ替え](#操作設計-runnerの登録と入れ替え) | [UI-15](../ui/README.md#ui-15-本人のrunnerと登録)・[UI-16](../ui/README.md#ui-16-開発コンテナの登録と置き換え) |
+| [依頼候補の保存と承認](#操作設計-依頼候補の保存と承認) | [UI-03](../ui/README.md#ui-03-概要と本人の担当)・[UI-04](../ui/README.md#ui-04-自分の依頼と下書き)・[UI-05](../ui/README.md#ui-05-markdownの取り込みと契約の確認) |
+| [調査と実装の依存関係](#操作設計-調査と実装の依存関係) | [UI-06](../ui/README.md#ui-06-初期計画と調査の反映)・[UI-09](../ui/README.md#ui-09-チケット詳細と関係図) |
+| [受領候補と実行先](#操作設計-受領候補と実行先) | [UI-07](../ui/README.md#ui-07-チケットボードと優先度)・[UI-08](../ui/README.md#ui-08-実行先の選択と受領) |
+| [競合と待機の解除](#操作設計-競合と待機の解除) | [UI-07](../ui/README.md#ui-07-チケットボードと優先度)・[UI-09](../ui/README.md#ui-09-チケット詳細と関係図)・[UI-11](../ui/README.md#ui-11-承認の受信箱と判断) |
+| [修正の履歴と再指示](#操作設計-修正の履歴と再指示) | [UI-10](../ui/README.md#ui-10-コメントと追加範囲の承認)・[UI-11](../ui/README.md#ui-11-承認の受信箱と判断)・[UI-12](../ui/README.md#ui-12-自動修正の上限と再指示)・[UI-26](../ui/README.md#ui-26-契約の再承認と計画の見直し) |
+| [通知の既読と再承認](#操作設計-通知の既読と再承認) | [UI-26](../ui/README.md#ui-26-契約の再承認と計画の見直し)・[UI-27](../ui/README.md#ui-27-未読の表示とチケットを開く操作) |
+| [検証、統合と中止の確定](#操作設計-検証統合と中止の確定) | [UI-13](../ui/README.md#ui-13-成果物と検証結果の確認)・[UI-14](../ui/README.md#ui-14-中止処理と変更の扱い) |
+| [構成マップの解析と更新](#操作設計-構成マップの解析と更新) | [UI-19](../ui/README.md#ui-19-初回解析と一括再解析)・[UI-20](../ui/README.md#ui-20-構成マップとコードグラフ) |
+| [手戻りの解析と改善提案](#操作設計-手戻りの解析と改善提案) | [UI-21](../ui/README.md#ui-21-過去の作業の改善解析)・[UI-22](../ui/README.md#ui-22-改善提案の採用と見送り) |
+| [報告の確定とお問い合わせ](#操作設計-報告の確定とお問い合わせ) | [UI-23](../ui/README.md#ui-23-awopへの報告と取消し)・[UI-24](../ui/README.md#ui-24-お問い合わせと本体の改善) |
+| [削除保留と復元対象](#操作設計-削除保留と復元対象) | [UI-25](../ui/README.md#ui-25-プロジェクト削除の確認と保留) |
 
-各操作のリクエストとレスポンスの定義は、[awop-protocol](https://github.com/awop-work/awop-protocol) のうち、対象のアプリケーションが参照する版で確認してください。
+**参照** [付録B 操作別API一覧](./operations.md) ｜ [Protocolと認証の境界](#protocolと認証の境界)
+
+## 操作設計 ログインと参加
+
+ブラウザでのログインと既存プロジェクトへの参加は別の操作です。招待に応じるときはログイン後にメールの所有を確認します。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| ログイン | GitHubで本人を確認。認証開始時の情報と戻りを照合する。 | 本人のセッションを確立。戻りを確認できないときは参加操作を進めない。 |
+| 招待の確認 | 招待先へ送ったコードと対象の招待を照合。 | 現在の発行者権限、未処理、期限、コードを再確認。成立後に参加先を返す。 |
+| 参加先の切替 | 本人が選んだプロジェクトについて、現在の所属を確認。 | 本人の情報を再取得。別のプロジェクトの古い応答を適用しない。 |
+| 連携の再認可 | GitHub側の期限切れでは更新を試す。失敗時は本人の再認可を案内。 | AWOPへのログインは維持。別の数値IDによる連携や失効後の更新を拒否する。 |
+
+GitHub側の再認可が必要でも、既存の構成マップからファイルを開く操作にこの認証情報を付けません。
+
+### 照合したProtocolとの対応
+
+関連する操作は[startGithubAuth](./operations.md#startgithubauth)、[acceptInvite](./operations.md#acceptinvite)、[logout](./operations.md#logout)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-01](../ui/README.md#ui-01-ログインと招待の受諾)・[UI-02](../ui/README.md#ui-02-本人メニューと参加先の切り替え)・[UI-17](../ui/README.md#ui-17-プロジェクトの参加者と役割) ｜ [招待と確認コード](../database/README.md#物理er図-招待と確認コード) ｜ [招待の確認と参加](../sequence/README.md#招待の確認と参加) ｜ [認証と参加](../../requirements/02-project-access.md#42-認証と参加) ｜ [AC-20](../../requirements/12-acceptance-scenarios.md#ac-20-メール招待) ｜ [AC-31](../../requirements/12-acceptance-scenarios.md#ac-31-github-appと本人の権限) ｜ [AC-36](../../requirements/12-acceptance-scenarios.md#ac-36-配布とセッションの失効)
+
+## 操作設計 参加者とリポジトリの管理
+
+新規作成時と既存プロジェクトへの追加時の両方で、リポジトリと基準ブランチを確定する前に必要な権限を調べます。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 招待と役割 | 現管理者が宛先と役割を指定、または参加者を選んで役割を変更。 | 作成者の降格は拒否。参加者を削除した場合は以後のWeb・Runner操作を再判定。 |
+| 初回連携 | 対象URL、基準ブランチ、本人、GitHub Appの対象範囲を照合。 | 組織の非公開対象は本人に当該リポジトリの管理権限が必要。組織全体の管理権限は不要。 |
+| 権限不足 | Appの設定、対象への許可、本人の再認可のうち必要な対処を返す。 | 未登録のままにし、再操作時に再照合。既存のRunner作業はAppの権限喪失だけでは止めない。 |
+| 設定の更新 | 管理者が操作ごとの自動実行の有無を指定する。 | 現在値を返す。無効でも担当者の手動操作は既存の実行条件で判定する。 |
+
+連携後の通常の受領にGitHubのリポジトリ管理権限や、管理者による再承認を要求しません。
+
+### 照合したProtocolとの対応
+
+関連する操作は[issueProjectInvite](./operations.md#issueprojectinvite)、[registerProjectRepository](./operations.md#registerprojectrepository)、[changeProjectAutomationSetting](./operations.md#changeprojectautomationsetting)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-17](../ui/README.md#ui-17-プロジェクトの参加者と役割)・[UI-18](../ui/README.md#ui-18-リポジトリの連携と自動操作) ｜ [プロジェクトと所属](../database/README.md#データベース設計方針) ｜ [非公開リポジトリの連携](../sequence/README.md#非公開リポジトリの連携) ｜ [GitHub認証と非公開リポジトリの連携](../../requirements/17-second-release.md#github認証と非公開リポジトリの連携) ｜ [AC-20](../../requirements/12-acceptance-scenarios.md#ac-20-メール招待) ｜ [AC-23](../../requirements/12-acceptance-scenarios.md#ac-23-project-repository所有と公平な負荷境界) ｜ [AC-31](../../requirements/12-acceptance-scenarios.md#ac-31-github-appと本人の権限) ｜ [AC-10](../../requirements/12-acceptance-scenarios.md#ac-10-private-repository)
+
+## 操作設計 Runnerの登録と入れ替え
+
+登録・再接続・更新・置き換えを区別します。利用者が指定していない別の端末は変更しません。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| ペアリング | Webで発行した本人のコードを端末から照合。開発コンテナでは本人がRunner CLIで対象を選んで実行を許可する。 | 登録直後は受領停止。ローカル設定の保存、接続と実行準備を確認して受領可能にする。 |
+| 再接続 | 登録済みの本人のRunnerが接続。中断した作業があれば根拠を照合。 | 同じIDで再接続。一時停止を維持して、実行中の作業の成否を先に確認。 |
+| 置き換え | 新規登録時に本人が選んだ旧Runnerを指定。所有を再確認。 | 新登録と指定した旧登録の削除を同時に確定。新IDで改めて実行許可を求める。 |
+| 更新・削除 | Macは実行中の更新を予約しない。コンテナはその端末だけを更新・削除する。 | 登録解除に成功したと確認できてから専用の設定と本体を削除。未確認なら停止を維持。 |
+
+第2リリースでは新規登録が失敗した場合、旧登録を維持します。登録解除を別に呼び出す方法では、置き換えを同時に確定できません。
+
+### 照合したProtocolとの対応
+
+関連する操作は[registerRunner](./operations.md#registerrunner)、[connectRunnerSession](./operations.md#connectrunnersession)、[unregisterRunner](./operations.md#unregisterrunner)。操作ごとの定義は付録Bで確認できます。
+
+照合版では[コード発行](./operations.md#issuerunnerpairingcode)の要求は空で、登録時の入力は `serverUrl` と `pairingCode` だけです。旧Runnerの指定を新規登録と結び付ける通信方法は未定義です。
+
+**参照** [UI-15](../ui/README.md#ui-15-本人のrunnerと登録)・[UI-16](../ui/README.md#ui-16-開発コンテナの登録と置き換え) ｜ [Runnerの登録](../database/README.md#物理er図-runnerの登録と所有者) ｜ [Runnerの登録から受領可能まで](../sequence/README.md#runnerの登録から受領可能まで)・[コンテナを作り直したときの登録](../sequence/README.md#コンテナを作り直したときの登録) ｜ [devコンテナ内のRunner](../../requirements/17-second-release.md#devコンテナ内のrunner) ｜ [AC-30](../../requirements/12-acceptance-scenarios.md#ac-30-runnerの導入と更新) ｜ [AC-08](../../requirements/12-acceptance-scenarios.md#ac-08-runner切断)
+
+## 操作設計 依頼候補の保存と承認
+
+Webはファイルを受け取り、本人のLocal Runnerでは手元のパスを指定します。どちらの入口でも候補を確認してから依頼を進めます。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 取り込み | 標準テンプレートまたは自由書式を読み、独立した要望を抽出。 | 候補別のプレビューを返す。本人が訂正するまで読み取り結果を承認済みにしない。 |
+| 選択・再開 | 本人が選んだ候補を指定。未選択分は個別に保存。 | 選択分を相談へ渡し、保存済みなら内容確認から再開。他人の下書きは返さない。 |
+| 内容確認 | Supervisorが矛盾や不足を本人に確認し、契約案を提示。 | 本人にだけ質問と回答を返す。別の入口から無断で承認しない。 |
+| 承認 | 本人、元の入口、現在の依頼の版、対象契約版を照合する。 | 一致時だけ計画へ。版の競合は最新内容を確認し直す。別候補の公開や承認を伴わない。 |
+
+既存のRequestCreatePayloadにファイル項目はありません。取り込みや候補再開は業務上必要な操作として区別します。
+
+### 照合したProtocolとの対応
+
+関連する操作は[createProjectRequest](./operations.md#createprojectrequest)、[writeRequestConversationMessage](./operations.md#writerequestconversationmessage)、[approveProjectRequestContract](./operations.md#approveprojectrequestcontract)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-03](../ui/README.md#ui-03-概要と本人の担当)・[UI-04](../ui/README.md#ui-04-自分の依頼と下書き)・[UI-05](../ui/README.md#ui-05-markdownの取り込みと契約の確認) ｜ [保存期限](../database/README.md#データの保持と削除) ｜ [Markdownから依頼を選ぶ](../sequence/README.md#markdownから依頼を選ぶ) ｜ [Markdownからの依頼作成](../../requirements/17-second-release.md#markdownからの依頼作成) ｜ [AC-01](../../requirements/12-acceptance-scenarios.md#ac-01-requestの非公開と公開) ｜ [AC-24](../../requirements/12-acceptance-scenarios.md#ac-24-markdownからの依頼作成)
+
+## 操作設計 調査と実装の依存関係
+
+承認された仕様を依頼者のRunnerで計画にします。調査後の更新案は、その調査を実施したRunnerのSupervisorが作成します。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 計画を提出 | 契約版、影響の根拠、参照可能なマップ、依存と未確認事項を示す。 | Control Planeが権限と対応を照合。必要な場合にだけ調査と実装を同時に作る。 |
+| 調査を受領 | 本人と実行先を照合し、選んだ端末から調査先を読み取れるか確認。 | 読み取れなければ受領を拒否。実装の書き込み権限は与えない。 |
+| 結果を反映 | 実装担当の有無を問わず、対象の実装と根拠を含む更新案を送る。 | 変更が必要なら範囲を再照合。追加調査や人の判断待ちなら受領を止めたままにする。 |
+| 反映後 | 依存、判定に使った版、競合と予約を受領時に再確認。 | 実装を自動で開始しない。本人が受領するまで待つ。 |
+
+再提出した結果を別の実装や新しい契約版へ流用しません。調査を中止した場合は、新しい調査先と元の実装を一緒に示します。
+
+### 照合したProtocolとの対応
+
+関連する操作は[readRequestTaskPlan](./operations.md#readrequesttaskplan)、[requestTaskPlanRevision](./operations.md#requesttaskplanrevision)、[getProjectTask](./operations.md#getprojecttask)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-06](../ui/README.md#ui-06-初期計画と調査の反映)・[UI-09](../ui/README.md#ui-09-チケット詳細と関係図) ｜ [版と依存関係](../database/README.md#依頼からチケットまでの版管理) ｜ [中止した調査のやり直し](../sequence/README.md#中止した調査のやり直し) ｜ [承認後の初期計画](../../requirements/17-second-release.md#承認後の初期計画) ｜ [AC-07](../../requirements/12-acceptance-scenarios.md#ac-07-依存待ちと別task) ｜ [AC-16](../../requirements/12-acceptance-scenarios.md#ac-16-explore-taskの正常終了) ｜ [AC-19](../../requirements/12-acceptance-scenarios.md#ac-19-supervisorの実行先)
+
+## 操作設計 受領候補と実行先
+
+候補を見る操作、本人が受領する操作、Runnerが確定済みの指示を取得する操作を分けます。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 次の候補 | 対象プロジェクトと利用者を照合。対話では操作中のRunnerに絞る。 | 着手可能な候補を順に返す。照会だけで割当や実行を始めない。 |
+| 優先度の保存 | チケットと現在の選択値。管理者は全件、Memberは本人の担当だけ。 | 保存時点で担当を外れた場合やViewerの操作は拒否。既存の待ち順を維持する。 |
+| Webで受領 | 対象、本人の受領意思、対象の版、端末を照合。複数なら選択した1台、1台ならその端末。 | 切断や先取りなら本人に理由と最新の状態を返す。自動で別の端末へ振り替えない。 |
+| 対話から受領 | Local Runnerが本人と対象を明確にした指示を取り次ぐ。 | 同じチケットのWeb操作と重複しても実行は1件。端末認証だけで受領を認めない。 |
+
+照合版のTaskAssignmentChangeの入力はexpectedVersionとassigneeUserIdです。選択した端末の伝達は第2リリースで必要な情報として区別します。
+
+### 照合したProtocolとの対応
+
+関連する操作は[changeTaskAssignment](./operations.md#changetaskassignment)、[claimRunnerCliTask](./operations.md#claimrunnerclitask)、[claimRunnerTaskCommand](./operations.md#claimrunnertaskcommand)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-07](../ui/README.md#ui-07-チケットボードと優先度)・[UI-08](../ui/README.md#ui-08-実行先の選択と受領) ｜ [受領と予約](../database/README.md#受領を確定するトランザクション) ｜ [候補の照会と実行先の選択](../sequence/README.md#候補の照会と実行先の選択) ｜ [次に着手するチケットの提案](../../requirements/17-second-release.md#次に着手するチケットの提案) ｜ [AC-03](../../requirements/12-acceptance-scenarios.md#ac-03-二重受領の防止) ｜ [AC-06](../../requirements/12-acceptance-scenarios.md#ac-06-taskの明示担当と受領権限) ｜ [AC-25](../../requirements/12-acceptance-scenarios.md#ac-25-候補の順序と実行先)
+
+## 操作設計 競合と待機の解除
+
+Control Planeは計画の根拠で判断できるものを先に処理します。判断に必要な情報の種類によって、相手と次の操作が変わります。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 仕様を確認 | 目的、変更後の状態や既存の仕様を置き換える意図を依頼者へ質問。 | 技術調査だけで仕様の採否を決めない。技術範囲の不足は読み取り専用の調査へ。 |
+| 意味上の確認 | 質問と調査の後に残る関係だけを担当のSupervisorに渡す。 | 登録前は作成元、実行後は担当者のRunnerで判定。判断が必要な仕様は人に戻す。 |
+| 人の判断 | 最初の判断者は元の依頼者。提案採用、別方針の指定、追加調査を区別。 | 他者の作業に影響する場合などは管理者へ。方針だけで未承認の範囲を書き換えない。 |
+| 再判定 | 受領、範囲追加、関係を変えるマップ更新、待機後の再開で最新の状態を照合。 | 版が変わったら再計算。まだ競合する場合は相手と理由、解除条件を返す。 |
+
+解消後も現在の権限、実行先、使用権と変更範囲を確保できることを別に確認します。
+
+### 照合したProtocolとの対応
+
+関連する操作は[readRequestTaskPlan](./operations.md#readrequesttaskplan)、[getProjectTask](./operations.md#getprojecttask)、[decideHumanGate](./operations.md#decidehumangate)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-07](../ui/README.md#ui-07-チケットボードと優先度)・[UI-09](../ui/README.md#ui-09-チケット詳細と関係図)・[UI-11](../ui/README.md#ui-11-承認の受信箱と判断) ｜ [競合の記録](../database/README.md#物理er図-待ち順と競合の判定) ｜ [仕様の競合と順番待ちの解除](../sequence/README.md#仕様の競合と順番待ちの解除)・[判断の差し戻しと再提出](../sequence/README.md#判断の差し戻しと再提出) ｜ [判定までの流れ](../../requirements/07-conflict-and-gates.md#102-判定までの流れ) ｜ [AC-04](../../requirements/12-acceptance-scenarios.md#ac-04-仕様競合) ｜ [AC-05](../../requirements/12-acceptance-scenarios.md#ac-05-apiの協調変更) ｜ [AC-15](../../requirements/12-acceptance-scenarios.md#ac-15-conflict-engineの判定境界) ｜ [AC-23](../../requirements/12-acceptance-scenarios.md#ac-23-project-repository所有と公平な負荷境界) ｜ [AC-11](../../requirements/12-acceptance-scenarios.md#ac-11-human-gateのエスカレーション) ｜ [AC-22](../../requirements/12-acceptance-scenarios.md#ac-22-human-gateの差し戻し)
+
+## 操作設計 修正の履歴と再指示
+
+検証や評価で差し戻された作業を同じチケットで継続します。自動修正の上限に達した後は、本人からの質問と実行指示を別々に受け付けます。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 結果の引き継ぎ | 対象の実行と工程、前回の検証結果、未達項目と理由を渡す。 | 初回を含む最大4回の検証で上限に達し、不合格なら本人の判断待ちにする。 |
+| 質問・訂正 | 担当者本人がWebから原因の見立てを確認する。 | 前回との差、次の変更案、検証方法を返す。質問・訂正では実行を再開しない。 |
+| 修正の実行 | 同じチケットに対する本人の新しい指示か再送かを照合。 | 必要な承認と再開条件がそろったら修正。再送時には既存の処理と結果を使う。 |
+| 追加の対象 | 契約内ならコメントと結んだ承認依頼を担当者に提示。契約外なら依頼者へ。 | 独立した作業だけ続行可能。契約変更時はチケット全体を安全に停止する。 |
+
+実行結果を返す操作と、担当者の再指示を受け付ける操作を取り違えないようにします。
+
+### 照合したProtocolとの対応
+
+関連する操作は[decideHumanGate](./operations.md#decidehumangate)、[getTaskComments](./operations.md#gettaskcomments)、[receiveRunnerTaskMessage](./operations.md#receiverunnertaskmessage)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-10](../ui/README.md#ui-10-コメントと追加範囲の承認)・[UI-11](../ui/README.md#ui-11-承認の受信箱と判断)・[UI-12](../ui/README.md#ui-12-自動修正の上限と再指示)・[UI-26](../ui/README.md#ui-26-契約の再承認と計画の見直し) ｜ [修正履歴](../database/README.md#実行履歴と判断の対応) ｜ [コメントから追加範囲を承認する](../sequence/README.md#コメントから追加範囲を承認する)・[自動修正の上限と本人の再指示](../sequence/README.md#自動修正の上限と本人の再指示)・[工程ごとの確認手順と実行結果](../sequence/README.md#工程ごとの確認手順と実行結果) ｜ [受領したTask内で開発を継続する](../../requirements/17-second-release.md#受領したtask内で開発を継続する) ｜ [工程の専門性](../../requirements/17-second-release.md#既存のai工程に専門性を付与する) ｜ [AC-26](../../requirements/12-acceptance-scenarios.md#ac-26-自動修正と担当者の再指示) ｜ [AC-27](../../requirements/12-acceptance-scenarios.md#ac-27-専門性と実行権限) ｜ [AC-28](../../requirements/12-acceptance-scenarios.md#ac-28-範囲追加と契約変更)
+
+## 操作設計 通知の既読と再承認
+
+Webで担当者が開いた時点と、依頼者が契約を承認した時点を区別します。配信、未読表示、既読記録のそれぞれで参加と担当を照合します。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 表示・既読 | 対象チケットと、本人が開いたときまでの通知を特定する。 | 本人の全端末に反映。閉じていた端末には未読の印だけを返し、過去のトーストを再現しない。 |
+| 契約変更 | 依頼者が相談を開始した入口から新しい版を承認する。 | 担当者に計画を見直せることを通知。依頼者とSupervisorの会話は共有しない。 |
+| 計画の見直し | 担当者がWebの詳細または受領時の対話を利用。自分のRunnerで停止対象だけ見直す。 | 見直した入口に結果を返し、新しい契約と計画が停止したチケットに対応するか照合する。 |
+| 再開 | 同じ端末で状態、権限、基準ブランチ、競合と予約を再確認。 | 条件成立で自動再開。手動だけ可能なら「再開可能」。不明なら実行記録を先に確認する。 |
+
+既読の入力を承認や再開の指示に使いません。通知を届ける技術方式とは独立した操作条件です。
+
+### 照合したProtocolとの対応
+
+関連する操作は[listHumanGates](./operations.md#listhumangates)、[readRequestTaskPlan](./operations.md#readrequesttaskplan)、[requestTaskPlanRevision](./operations.md#requesttaskplanrevision)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-26](../ui/README.md#ui-26-契約の再承認と計画の見直し)・[UI-27](../ui/README.md#ui-27-未読の表示とチケットを開く操作) ｜ [既読と判断](../database/README.md#実行履歴と判断の対応) ｜ [担当者がチケットを開くまでの未読](../sequence/README.md#担当者がチケットを開くまでの未読) ｜ [担当者への通知と既読](../../requirements/09-interface-and-artifacts.md#144-担当者への通知と既読) ｜ [AC-28](../../requirements/12-acceptance-scenarios.md#ac-28-範囲追加と契約変更) ｜ [AC-29](../../requirements/12-acceptance-scenarios.md#ac-29-担当者への通知と既読)
+
+## 操作設計 検証、統合と中止の確定
+
+手動の最終処理、統合の確認、中止の判断は別々の操作です。どの処理も検証した対象と実際の対象を照合します。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 最終処理 | 担当者が対象と版を確認。検証、Commit、Push、ドラフトPR作成を順に実行する。 | 本人のローカル認証と権限を確認。失敗時に後続を止め、理由と再開条件を表示する。 |
+| 結果の再送 | 応答を失った端末が、再接続後に実際のブランチ、コミット、PRを照合する。 | 成功を確認できれば同じ結果を返す。成否が不明な間は重ねて作成しない。 |
+| 統合確認 | ドラフトPR作成後は `REVIEW`。Runnerがオフラインなら状態を維持し、再接続後に再確認する。 | 追跡中のPRで確認できなければ `WAITING`。別の統合先を自動探索しない。 |
+| 統合先の指定 | 担当者が対象リポジトリとPR番号またはコミットSHAを指定。Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消しの有無を照合する。 | 不一致なら理由を返し `WAITING` を維持。一致して取り消しがなければ根拠を記録し、完了条件を再確認する。自動マージは行わない。 |
+| 中止の二択 | 担当者が「変更を残す」か「キャンセルする」を選択。 | 未統合の取消しと統合後の打ち消しを区別し、確認が取れるまで中止確定を保留する。 |
+
+担当者による手動の最終処理はWebのほか、受領した本人が同じ対話を継続している場合も同じ条件で扱います。
+
+### 照合したProtocolとの対応
+
+関連する操作は[operateProjectTaskFinalizer](./operations.md#operateprojecttaskfinalizer)、[confirmTaskIntegration](./operations.md#confirmtaskintegration)、[acceptRunnerRemoteCancelResult](./operations.md#acceptrunnerremotecancelresult)。統合先には `repositoryId` と `baseBranch` を含め、種別に応じて `pullRequestNumber` または `commitSha` を渡します。
+
+**参照** [UI-13](../ui/README.md#ui-13-成果物と検証結果の確認)・[UI-14](../ui/README.md#ui-14-中止処理と変更の扱い) ｜ [検証と統合](../database/README.md#検証結果とマップの整合性) ｜ [中止処理でリモートに変更が残る場合](../sequence/README.md#中止処理でリモートに変更が残る場合)・[ドラフトPR作成の結果を受け取れない場合](../sequence/README.md#ドラフトpr作成の結果を受け取れない場合) ｜ [実装Taskの完了と構成マップの更新](../../requirements/17-second-release.md#実装taskの完了と構成マップの更新) ｜ [AC-02](../../requirements/12-acceptance-scenarios.md#ac-02-requestからdoneまで) ｜ [AC-13](../../requirements/12-acceptance-scenarios.md#ac-13-finalizer) ｜ [AC-14](../../requirements/12-acceptance-scenarios.md#ac-14-remote基準branchとdone) ｜ [AC-18](../../requirements/12-acceptance-scenarios.md#ac-18-cancel-review) ｜ [AC-37](../../requirements/12-acceptance-scenarios.md#ac-37-git操作の再送と監査)
+
+## 操作設計 構成マップの解析と更新
+
+一つの操作で複数のリポジトリを選んでも、結果をまとめて成功扱いにはしません。どの操作でも対象と基準の版を区別します。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 初回解析 | 確定版、下書き、実行中の解析がないことを確認して再試行する。 | 予約済みの対象と照合。進捗が60秒以上届かない場合は最終段階と時刻を示す。 |
+| 一括再解析 | 管理者が同一プロジェクトの確定済み対象を複数選択。 | リポジトリ別の結果を返す。別の下書きができても、表示中の下書きと位置を維持。 |
+| 確定と更新 | 手動は管理者が個別に確定。統合後はRunnerが差分と関係を確認できた周辺を解析。 | 適用前に最新の版を再確認。不明な対応は既存のマップを保持してチケットの完了は維持する。 |
+| 構成の表示 | リポジトリの最新または選択した確定版を取得。ファイルと関数の直接の関係を示す。 | フォルダーは開閉。ファイルは当時のコミットでGitHubを別タブに開き、AWOPが本文を中継しない。 |
+
+readProjectMapの照合版ではプロジェクト、表示方法、リポジトリを指定します。過去の版をどのように伝えるかは既存入力と区別します。
+
+### 照合したProtocolとの対応
+
+関連する操作は[startBaselineAnalysis](./operations.md#startbaselineanalysis)、[readBaselineDraft](./operations.md#readbaselinedraft)、[readProjectMap](./operations.md#readprojectmap)。操作ごとの定義は付録Bで確認できます。
+
+**参照** [UI-19](../ui/README.md#ui-19-初回解析と一括再解析)・[UI-20](../ui/README.md#ui-20-構成マップとコードグラフ) ｜ [マップの版](../database/README.md#検証結果とマップの整合性) ｜ [初回解析の開始とやり直し](../sequence/README.md#初回解析の開始とやり直し)・[二つのリポジトリを一括再解析する](../sequence/README.md#二つのリポジトリを一括再解析する)・[統合後のマップの増分更新](../sequence/README.md#統合後のマップの増分更新)・[過去のマップからファイルを開く](../sequence/README.md#過去のマップからファイルを開く) ｜ [構成マップの一括再解析](../../requirements/17-second-release.md#構成マップの一括再解析) ｜ [多言語の解析](../../requirements/17-second-release.md#多言語の静的解析) ｜ [AC-09](../../requirements/12-acceptance-scenarios.md#ac-09-baseline-map) ｜ [AC-12](../../requirements/12-acceptance-scenarios.md#ac-12-構成マップの増分更新) ｜ [AC-34](../../requirements/12-acceptance-scenarios.md#ac-34-構成マップの再解析と閲覧) ｜ [AC-38](../../requirements/12-acceptance-scenarios.md#ac-38-解析の集中とproject間の公平性)
+
+## 操作設計 手戻りの解析と改善提案
+
+管理者が手動で行う改善解析と、開発中に自動で見つけた事例は、同じプロジェクト内で同じ提案にまとめられます。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 期間を指定 | 本人の管理権限、期間、実行先、対象すべての許可と接続を照合。 | 本人の端末が利用できなければ起動を案内。実行中なら予約。開始時に権限を再確認する。 |
+| 解析 | 共有された契約、構造化したテスト結果と評価理由を必要な範囲で読み取る。 | 元の担当者がオフラインでも実施可能。許可喪失時は全体を止め、失敗箇所と理由を返す。 |
+| 事例を保存 | 同じプロジェクトの原因、必要な修正と出典を照合。 | 保存済みの提案と出典を維持。中断後の再実行でも同じリンクを追加しない。 |
+| 採用・見送り | 現管理者が対象を指定し判断。見送りは理由も記録。 | 採用を先に確定した人の依頼を1件だけ作る。承認前、他の管理者には「採用済み」だけを返す。 |
+
+既存の通常依頼作成は採用先に関わる操作です。提案の選択、採用の重複防止、見送りは第2リリースの操作条件として扱います。
+
+### 照合したProtocolとの対応
+
+関連する操作は[createProjectRequest](./operations.md#createprojectrequest)。照合版には改善解析・採用専用の操作IDはありません。
+
+**参照** [UI-21](../ui/README.md#ui-21-過去の作業の改善解析)・[UI-22](../ui/README.md#ui-22-改善提案の採用と見送り) ｜ [提案と出典](../database/README.md#論理er図-顧客プロジェクトの改善提案) ｜ [過去のチケットをまとめて改善解析する](../sequence/README.md#過去のチケットをまとめて改善解析する) ｜ [手動の改善解析](../../requirements/15-improvement-proposals.md#232-手動の改善解析) ｜ [AC-32](../../requirements/12-acceptance-scenarios.md#ac-32-改善解析と提案の採用)
+
+## 操作設計 報告の確定とお問い合わせ
+
+顧客側は確認した内容を明示的に報告します。管理画面でお問い合わせを閲覧する権限は、報告元のプロジェクトに参加する権限と別です。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 確認と確定 | 現管理者が元の3項目とプロジェクト名を確認して「AWOPに報告」を選ぶ。 | 内容が変わったら再確認。確定だけで運営側に提案を作らず、収集を待つ。 |
+| 取消しと受付 | 現管理者の取消しと収集を同じ対象で照合する。削除保留中は収集を止める。 | 受付後は再報告・取消し不可。報告者が参加中なら本人に通知。脱退済みなら通知しない。 |
+| 閲覧と移動 | AWOP開発プロジェクトのIDと現在の管理権限を毎回照合。 | 受付の4項目だけを返す。管理者が別の提案へ移した結果を再処理後も維持。 |
+| 本体の改善 | 開発管理者本人のRunnerで手順名・症状・改善案から確認方法を提案。管理者が確認する。 | 採用で製品の依頼やチケットを作らない。修正はローカルで行い、顧客には受付以降の進捗を返さない。 |
+
+既存のプロジェクトと所属は権限確認の前提です。問い合わせの本文を顧客側の一覧や監査の参照操作から取得する設計にはしません。
+
+### 照合したProtocolとの対応
+
+照合版には報告・取消し・受付専用の操作IDはありません。
+
+**参照** [UI-23](../ui/README.md#ui-23-awopへの報告と取消し)・[UI-24](../ui/README.md#ui-24-お問い合わせと本体の改善) ｜ [受付と紐付け](../database/README.md#論理er図-報告とお問い合わせ) ｜ [報告の取消しと受付が重なった場合](../sequence/README.md#報告の取消しと受付が重なった場合)・[お問い合わせを本体の改善に結び付ける](../sequence/README.md#お問い合わせを本体の改善に結び付ける) ｜ [取消しと受付](../../requirements/16-awop-feedback.md#242-取消しと受付) ｜ [AC-33](../../requirements/12-acceptance-scenarios.md#ac-33-報告の取消しと受付)
+
+## 操作設計 削除保留と復元対象
+
+現在の管理者がWebで意思と正式名を確認します。ブラウザで操作を無効にするだけで終わらず、Control Planeでも現在の状態を照合します。
+
+| 操作 | 入力と前提条件 | 応答と失敗時の扱い |
+| --- | --- | --- |
+| 削除を要求 | 対象、本人、管理権限、正式名の完全一致と削除条件を確認。 | 条件を満たさなければ状態を変えず拒否。保留と取り違えない。 |
+| 保留を表示 | 台帳への記録を確認できず対象が残れば、参加者が別の端末で開いたときも状態と保留理由を返す。 | 権限内の閲覧は可能。新規依頼・チケット、受領と実行、設定変更、改善解析、報告収集を停止。 |
+| 再試行 | 現在の管理者が対象を指定。元の削除条件、実際の削除状態と記録を再照合。 | 未確認のまま成功にしない。顧客は運営へ対応を申請できる。新しい上位権限は付与しない。 |
+| 完了と復元 | 台帳とDBを照合して完了を知らせる。復元では対象世代以後の削除も確認。 | 削除済みの対象を戻さない。復元前の認証情報や未確定の実行結果は新しい処理に適用しない。 |
+
+削除未完了の申請と本番バックアップ失敗時の通知は別の扱いです。削除保留を理由とした運営への自動通知は設けません。
+
+### 照合したProtocolとの対応
+
+関連する操作は[getProjectDeletionConfirmation](./operations.md#getprojectdeletionconfirmation)、[deleteProjectWithConfirmation](./operations.md#deleteprojectwithconfirmation)。操作ごとの定義は付録Bで確認できます。
+
+照合版の削除確認の応答には、削除保留の状態と理由が含まれません。削除要求へのエラー応答だけでは再表示できず、状態と理由を再取得する照会は未定義です。
+
+**参照** [UI-25](../ui/README.md#ui-25-プロジェクト削除の確認と保留) ｜ [削除と復元](../database/README.md#プロジェクトの削除と復元) ｜ [削除保留と管理者の再試行](../sequence/README.md#削除保留と管理者の再試行)・[削除前の保存世代から復元する](../sequence/README.md#削除前の保存世代から復元する) ｜ [Projectの削除保留](../../requirements/02-project-access.md#48-projectの削除保留) ｜ [AC-35](../../requirements/12-acceptance-scenarios.md#ac-35-削除保留とバックアップ) ｜ [AC-17](../../requirements/12-acceptance-scenarios.md#ac-17-backup復元後の旧実行拒否)
+
+---
+
+[データベース設計書](../database/README.md) ｜ [詳細設計の目次](../README.md) ｜ [シーケンス図](../sequence/README.md)

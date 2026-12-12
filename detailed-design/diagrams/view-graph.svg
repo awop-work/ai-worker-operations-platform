@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="370" viewBox="0 0 780 370" role="img" aria-labelledby="fig-view-graph-title" aria-describedby="fig-view-graph-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-view-graph-title">構成マップとコードグラフ</title>
+  <desc id="fig-view-graph-desc">確定版を表示。呼び出し元は注文履歴の表示。選択した関数は配送予定日の取得。呼び出し先は配送情報の読み込み。操作は「影響範囲を見る」と「構成からファイルを開く」。</desc>
+  <defs>
+    <marker id="fig-view-graph-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="370" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">注文Web  /  コードグラフ</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">確定版を表示</text>
+  <text x="53" y="106" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">呼び出し元</text>
+  <rect x="220" y="72" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="474.5" y="104" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文履歴の表示</text>
+  <path d="M474 124 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-graph-next)"/>
+  <text x="53" y="186" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">選択した関数</text>
+  <rect x="220" y="152" width="509" height="52" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="474.5" y="184" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">配送予定日の取得</text>
+  <path d="M474 204 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-graph-next)"/>
+  <text x="53" y="266" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">呼び出し先</text>
+  <rect x="220" y="232" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="474.5" y="264" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">配送情報の読み込み</text>
+  <rect x="281" y="305" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="382" y="334" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">影響範囲を見る</text>
+  <rect x="500" y="305" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="623" y="335" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">構成からファイルを開く</text>
+</svg>

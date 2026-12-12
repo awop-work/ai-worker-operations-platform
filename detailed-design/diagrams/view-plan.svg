@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="333" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-plan-title" aria-describedby="fig-view-plan-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-view-plan-title">初期計画と調査の反映</title>
+  <desc id="fig-view-plan-desc">契約承認後。承認した版は第2版 ・ 注文履歴の表示。調査は配送情報の取得元を確認 ・ 読み取り専用。実装は配送予定日を表示 ・ 調査結果の反映待ち。操作は「契約版を確認」と「調査チケットを開く」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日の表示  /  計画</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">契約承認後</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">承認した版</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">第2版 ・ 注文履歴の表示</text>
+  <path d="M236 128h508" stroke="#ccdadc"/>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">調査</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送情報の取得元を確認 ・ 読み取り専用</text>
+  <path d="M236 189h508" stroke="#ccdadc"/>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">実装</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送予定日を表示 ・ 調査結果の反映待ち</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約版を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">調査チケットを開く</text>
+</svg>

@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="648" viewBox="0 0 780 648" role="img" aria-labelledby="fig-er-revert-title" aria-describedby="fig-er-revert-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-er-revert-title">物理ER図 変更の打ち消しと検証</title>
+  <desc id="fig-er-revert-desc">統合した変更を打ち消す場合は、対象となる変更と検証時点の記録を結び、終了を確定する操作から参照します。 cancel_revert_bindings (project_id, remote_target_binding_id) → remote_cancel_target_bindings (project_id, binding_id)。cancel_terminal_applications (project_id, revert_binding_id) → cancel_revert_bindings (project_id, binding_id)。cancel_revert_bindings (project_id, source_snapshot_id) → verification_snapshots (project_id, snapshot_id)。</desc>
+  <rect x="0" y="0" width="780" height="648" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <rect x="9" y="12" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="24" y="26.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="47" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">主キー</text>
+  <rect x="116" y="12" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="131" y="26.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="154" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">外部キー</text>
+  <text x="237" y="27" font-size="14.5" font-weight="600" fill="#15384c" text-anchor="start">?  NULL可</text>
+  <path d="M337 10 V33" stroke="#b0c8ca" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+  <text x="356" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="376" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">必ず1件</text>
+  <text x="470" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="517" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0か1件</text>
+  <text x="615" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="662" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0件以上</text>
+  <g data-table="cancel_revert_bindings">
+  <rect x="8" y="201" width="328" height="244" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="8" y="201" width="328" height="59" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M8 251 h328 v9 h-328 Z" fill="#0b6b63"/>
+  <text x="21" y="225" font-size="17.2" font-weight="650" fill="white" text-anchor="start">取り消し後の検証</text>
+  <text x="21" y="248" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">cancel_revert_bindings</text>
+  <g data-column="binding_id">
+  <rect x="16.5" y="268.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="283.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="55" y="283.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">binding_id</text>
+  <text x="327" y="283.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M9 297 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="305.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="320.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="320.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="327" y="320.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="remote_target_binding_id">
+  <path d="M9 334 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="342.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="357.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="357.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">remote_target_binding_id</text>
+  <text x="327" y="357.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  <g data-column="source_snapshot_id">
+  <path d="M9 371 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="379.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="394.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="394.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">source_snapshot_id</text>
+  <text x="327" y="394.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="post_revert_snapshot_id">
+  <path d="M9 408 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="416.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="431.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="431.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">post_revert_snapshot_id</text>
+  <text x="327" y="431.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  </g>
+  <g data-table="remote_cancel_target_bindings">
+  <rect x="444" y="49" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="49" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 99 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="73" font-size="17.2" font-weight="650" fill="white" text-anchor="start">取消し対象の特定</text>
+  <text x="457" y="96" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">remote_cancel_target_bindings</text>
+  <g data-column="binding_id">
+  <rect x="452.5" y="113.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="128.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="128.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">binding_id</text>
+  <text x="763" y="128.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 139 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="144.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="159.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="159.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="159.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="version">
+  <path d="M445 170 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <text x="457" y="190.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">version</text>
+  <text x="763" y="190.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">INT</text>
+  </g>
+  </g>
+  <g data-fk="cancel_revert_bindings_project_remote_target_binding_fkey" data-parent="0..1" data-child="0..N">
+  <title>cancel_revert_bindings (project_id, remote_target_binding_id) → remote_cancel_target_bindings (project_id, binding_id)</title>
+  <path d="M336 222 H390 V125 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 222) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(444 125) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="359" y="207" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="421" y="110" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  </g>
+  <g data-table="cancel_terminal_applications">
+  <rect x="444" y="247" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="247" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 297 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="271" font-size="17.2" font-weight="650" fill="white" text-anchor="start">取消しの確定</text>
+  <text x="457" y="294" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">cancel_terminal_applications</text>
+  <g data-column="terminal_application_id">
+  <rect x="452.5" y="311.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="326.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="326.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">terminal_application_id</text>
+  <text x="763" y="326.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 337 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="342.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="357.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="357.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="357.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="revert_binding_id">
+  <path d="M445 368 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="373.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="388.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="388.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">revert_binding_id</text>
+  <text x="763" y="388.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  </g>
+  <g data-fk="cancel_terminal_applications_project_revert_binding_fkey" data-parent="0..1" data-child="0..N">
+  <title>cancel_terminal_applications (project_id, revert_binding_id) → cancel_revert_bindings (project_id, binding_id)</title>
+  <path d="M336 323 H390 V323 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 323) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(444 323) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="359" y="308" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="421" y="308" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="verification_snapshots">
+  <rect x="444" y="445" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="445" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 495 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="469" font-size="17.2" font-weight="650" fill="white" text-anchor="start">検証時点の記録</text>
+  <text x="457" y="492" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">verification_snapshots</text>
+  <g data-column="snapshot_id">
+  <rect x="452.5" y="509.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="524.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="524.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">snapshot_id</text>
+  <text x="763" y="524.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 535 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="540.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="555.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="555.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="555.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="status">
+  <path d="M445 566 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <text x="457" y="586.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">status</text>
+  <text x="763" y="586.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  </g>
+  <g data-fk="cancel_revert_bindings_project_source_snapshot_fkey" data-parent="1" data-child="0..N">
+  <title>cancel_revert_bindings (project_id, source_snapshot_id) → verification_snapshots (project_id, snapshot_id)</title>
+  <path d="M336 424 H390 V521 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 424) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(444 521) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="359" y="409" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="421" y="506" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  </g>
+  <path d="M9 610 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="10" y="636" font-size="14.5" font-weight="650" fill="#0b6b63" text-anchor="start">人の判断と取消し</text>
+  <text x="770" y="636" font-size="14" font-weight="500" fill="#435f70" text-anchor="end">主な列と参照を抜粋  ·  複合外部キーは組ごとに1本の線で表示</text>
+</svg>

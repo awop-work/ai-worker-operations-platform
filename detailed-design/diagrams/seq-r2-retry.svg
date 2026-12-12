@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="473" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-retry-title" aria-describedby="fig-seq-r2-retry-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-seq-r2-retry-title">自動修正の上限と本人の再指示</title>
+  <desc id="fig-seq-r2-retry-desc">担当者のRunnerからControl Planeへ、自動修正3回目も不合格。Control Plane、同じチケットを待機にする。Control Planeから担当者のWebへ、未達項目と各回の結果を提示。担当者のWebからControl Planeへ、原因について質問・訂正。Control Planeから担当者のWebへ、次の案を提示、待機を維持。担当者のWebからControl Planeへ、本人が修正の実行を指示。Control Plane、承認・競合・再開条件を確認。Control Planeから担当者のRunnerへ、指示後の1回目を実行。担当者のRunnerからControl Planeへ、修正内容と再検証の結果。</desc>
+  <defs>
+    <marker id="fig-seq-r2-retry-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-retry-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-retry-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="473" fill="#f7faf9"/>
+  <path d="M101 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のWeb</text>
+  <path d="M390 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M679 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
+  <text x="534.5" y="83" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">自動修正3回目も不合格</text>
+  <path d="M677 94 H392" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-retry-hold)"/>
+  <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="390" y="134" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">同じチケットを待機にする</text>
+  <text x="245.5" y="173" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">未達項目と各回の結果を提示</text>
+  <path d="M388 184 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-retry-hold)"/>
+  <text x="245.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">原因について質問・訂正</text>
+  <path d="M103 229 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-retry-next)"/>
+  <text x="245.5" y="263" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">次の案を提示、待機を維持</text>
+  <path d="M388 274 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-retry-back)"/>
+  <text x="245.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人が修正の実行を指示</text>
+  <path d="M103 319 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-retry-next)"/>
+  <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">承認・競合・再開条件を確認</text>
+  <text x="534.5" y="398" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">指示後の1回目を実行</text>
+  <path d="M392 409 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-retry-next)"/>
+  <text x="534.5" y="443" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">修正内容と再検証の結果</text>
+  <path d="M677 454 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-retry-back)"/>
+</svg>

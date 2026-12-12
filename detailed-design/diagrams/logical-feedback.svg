@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="620" viewBox="0 0 780 620" role="img" aria-labelledby="fig-logical-feedback-title" aria-describedby="fig-logical-feedback-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-logical-feedback-title">論理ER図 報告とお問い合わせ</title>
+  <desc id="fig-logical-feedback-desc">1回の報告に対する受付は最大1件。集約後、複数のお問い合わせを一つの提案にまとめる。</desc>
+  <rect x="0" y="0" width="780" height="620" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <text x="10" y="26" font-size="15.5" font-weight="650" fill="#0b6b63" text-anchor="start">顧客プロジェクト</text>
+  <text x="768" y="26" font-size="14.8" font-weight="500" fill="#435f70" text-anchor="end">1  必ず1件      0..1  最大1件      0..N  0件以上</text>
+  <rect x="14" y="51" width="310" height="140" rx="7" fill="white" stroke="#99bcbd" stroke-width="1.4"/>
+  <rect x="14" y="51" width="310" height="42" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M14 85 h310 v8 h-310 Z" fill="#0b6b63"/>
+  <text x="30" y="79" font-size="17.8" font-weight="650" fill="white" text-anchor="start">元の改善提案</text>
+  <text x="30" y="119" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">AWOP本体についての問題</text>
+  <text x="30" y="148" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">確定時の本文4項目を固定</text>
+  <text x="30" y="177" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">取消し後は再編集できる</text>
+  <rect x="456" y="51" width="310" height="140" rx="7" fill="white" stroke="#99bcbd" stroke-width="1.4"/>
+  <rect x="456" y="51" width="310" height="42" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M456 85 h310 v8 h-310 Z" fill="#0b6b63"/>
+  <text x="472" y="79" font-size="17.8" font-weight="650" fill="white" text-anchor="start">報告（1回分）</text>
+  <text x="472" y="119" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">報告者と確定時の内容</text>
+  <text x="472" y="148" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">収集待ち、取消し、受付済み</text>
+  <text x="472" y="177" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">取消しと受付は片方だけ確定</text>
+  <path d="M324 121 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(324 121) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(456 121) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="346" y="107" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="434" y="107" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="390" y="155" font-size="14.5" font-weight="600" fill="#435f70" text-anchor="middle">再報告を含む</text>
+  <path d="M14 266 H473" stroke="#7c9faa" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-dasharray="5 5"/>
+  <path d="M646 266 H767" stroke="#7c9faa" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-dasharray="5 5"/>
+  <text x="14" y="240" font-size="15.5" font-weight="550" fill="#435f70" text-anchor="start">受付時に渡す情報は、右下の4項目に限定</text>
+  <text x="14" y="302" font-size="16" font-weight="650" fill="#86511c" text-anchor="start">AWOPの管理画面</text>
+  <path d="M611 191 v149" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(611 191) rotate(90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(611 340) rotate(270)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="627" y="212" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="627" y="329" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="587" y="271" font-size="14.5" font-weight="650" fill="#0b6b63" text-anchor="end">収集時に受付</text>
+  <rect x="456" y="340" width="310" height="169" rx="7" fill="white" stroke="#dbbf94" stroke-width="1.4"/>
+  <rect x="456" y="340" width="310" height="42" rx="7" fill="#86511c" stroke="none" stroke-width="1.4"/>
+  <path d="M456 374 h310 v8 h-310 Z" fill="#86511c"/>
+  <text x="472" y="368" font-size="17.8" font-weight="650" fill="white" text-anchor="start">お問い合わせ</text>
+  <text x="472" y="408" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">手順名</text>
+  <text x="472" y="437" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">症状</text>
+  <text x="472" y="466" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">改善案</text>
+  <text x="472" y="495" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">報告元のプロジェクト名</text>
+  <rect x="14" y="340" width="310" height="169" rx="7" fill="white" stroke="#dbbf94" stroke-width="1.4"/>
+  <rect x="14" y="340" width="310" height="42" rx="7" fill="#86511c" stroke="none" stroke-width="1.4"/>
+  <path d="M14 374 h310 v8 h-310 Z" fill="#86511c"/>
+  <text x="30" y="368" font-size="17.8" font-weight="650" fill="white" text-anchor="start">AWOP側の改善提案</text>
+  <text x="30" y="408" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">手順名、症状、改善案</text>
+  <text x="30" y="437" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">採用の前に確認方法を補う</text>
+  <text x="30" y="466" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">顧客のプロジェクト名は転記しない</text>
+  <text x="30" y="495" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">顧客のチケットは転記しない</text>
+  <path d="M324 424 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(324 424) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(456 424) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="346" y="410" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="434" y="410" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="390" y="457" font-size="14.5" font-weight="600" fill="#435f70" text-anchor="middle">集約後</text>
+  <path d="M12 536 H768" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="390" y="566" font-size="15.4" font-weight="550" fill="#15384c" text-anchor="middle">報告元を削除しても、受付済みのお問い合わせは残ります。</text>
+  <text x="390" y="593" font-size="15.4" font-weight="550" fill="#435f70" text-anchor="middle">報告元の名前は「削除済みのProject」に置き換えます。</text>
+</svg>

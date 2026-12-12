@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="370" viewBox="0 0 780 370" role="img" aria-labelledby="fig-view-relations-title" aria-describedby="fig-view-relations-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-view-relations-title">チケット詳細と関係図</title>
+  <desc id="fig-view-relations-desc">待機中。先行する調査は配送情報の取得元を確認 ・ 完了。解除条件は調査結果を実装内容に反映。後続の作業は注文履歴の表示を確認 ・ 着手不可。操作は「調査結果を見る」と「先行チケットを開く」。</desc>
+  <defs>
+    <marker id="fig-view-relations-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="370" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日を表示  /  関係</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">待機中</text>
+  <text x="53" y="106" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">先行する調査</text>
+  <rect x="220" y="72" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="474.5" y="104" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">配送情報の取得元を確認 ・ 完了</text>
+  <path d="M474 124 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-relations-next)"/>
+  <text x="53" y="186" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">解除条件</text>
+  <rect x="220" y="152" width="509" height="52" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="474.5" y="184" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">調査結果を実装内容に反映</text>
+  <path d="M474 204 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-relations-next)"/>
+  <text x="53" y="266" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">後続の作業</text>
+  <rect x="220" y="232" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="474.5" y="264" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文履歴の表示を確認 ・ 着手不可</text>
+  <rect x="281" y="305" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="382" y="334" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">調査結果を見る</text>
+  <rect x="500" y="305" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="623" y="335" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">先行チケットを開く</text>
+</svg>

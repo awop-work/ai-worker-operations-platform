@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="333" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-proposals-title" aria-describedby="fig-view-proposals-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-view-proposals-title">改善提案の採用と見送り</title>
+  <desc id="fig-view-proposals-desc">判断前。発生箇所と問題は移行試験で既存の注文が未確認。改善案は既存の注文を含めて試験する。確認方法は移行後も同じ注文を参照できる。操作は「見送り理由を入力」と「採用する」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">AIからの提案  /  既存データの検証</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">判断前</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">発生箇所と問題</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">移行試験で既存の注文が未確認</text>
+  <path d="M236 128h508" stroke="#ccdadc"/>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">改善案</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">既存の注文を含めて試験する</text>
+  <path d="M236 189h508" stroke="#ccdadc"/>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">確認方法</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">移行後も同じ注文を参照できる</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">見送り理由を入力</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">採用する</text>
+</svg>

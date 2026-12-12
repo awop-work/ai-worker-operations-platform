@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="428" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-r2-conflict-title" aria-describedby="fig-seq-r2-conflict-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-seq-r2-conflict-title">仕様の競合と順番待ちの解除</title>
+  <desc id="fig-seq-r2-conflict-desc">担当者のRunnerからControl Planeへ、変更対象と根拠を報告。Control Plane、先行する計画と仕様を照合。Control Planeから担当者のRunnerへ、競合箇所の変更を停止。Control Planeから判断する人へ、該当する判断と根拠を提示。判断する人からControl Planeへ、採用する仕様を回答。Control Plane、契約・依存・現在の予約を再確認。Control Plane、変更できる範囲を確保。Control Planeから担当者のRunnerへ、条件が整った処理を再開。</desc>
+  <defs>
+    <marker id="fig-seq-r2-conflict-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-conflict-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-conflict-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="428" fill="#f7faf9"/>
+  <path d="M101 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">判断する人</text>
+  <path d="M390 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M679 53 V418" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
+  <text x="534.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">変更対象と根拠を報告</text>
+  <path d="M677 94 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-conflict-next)"/>
+  <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="134" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">先行する計画と仕様を照合</text>
+  <text x="534.5" y="173" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">競合箇所の変更を停止</text>
+  <path d="M392 184 H677" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-conflict-hold)"/>
+  <text x="245.5" y="218" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">該当する判断と根拠を提示</text>
+  <path d="M388 229 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-conflict-hold)"/>
+  <text x="245.5" y="263" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">採用する仕様を回答</text>
+  <path d="M103 274 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-conflict-next)"/>
+  <rect x="197.5" y="291" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="314" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約・依存・現在の予約を再確認</text>
+  <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">変更できる範囲を確保</text>
+  <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">条件が整った処理を再開</text>
+  <path d="M392 409 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-conflict-back)"/>
+</svg>

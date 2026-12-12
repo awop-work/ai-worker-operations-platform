@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="649" viewBox="0 0 780 649" role="img" aria-labelledby="fig-er-overview-title" aria-describedby="fig-er-overview-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-er-overview-title">データベース全体図</title>
+  <desc id="fig-er-overview-desc">利用者の所属、依頼と承認対象の版、計画と受領、実行とRunnerの接続の関係を示す。線は主要な外部キーを抜粋。</desc>
+  <rect x="0" y="0" width="780" height="649" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <text x="10" y="27" font-size="16.6" font-weight="650" fill="#0b6b63" text-anchor="start">主要な参照経路</text>
+  <text x="768" y="27" font-size="14.8" font-weight="500" fill="#435f70" text-anchor="end">1  必ず1件      0..1  最大1件      0..N  0件以上</text>
+  <g data-table="users">
+  <rect x="9" y="51" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="9" y="51" width="194" height="41" rx="6" fill="#15576b" stroke="none" stroke-width="1.4"/>
+  <path d="M9 85 h194 v7 h-194 Z" fill="#15576b"/>
+  <text x="106" y="78" font-size="17" font-weight="650" fill="white" text-anchor="middle">利用者</text>
+  <text x="106" y="116" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">users</text>
+  </g>
+  <g data-fk="memberships_user_id_fkey" data-parent="1" data-child="0..N">
+  <title>memberships (user_id) → users (user_id)</title>
+  <path d="M203 90 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(203 90) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(293 90) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="225" y="76" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="271" y="76" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="memberships">
+  <rect x="293" y="51" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="293" y="51" width="194" height="41" rx="6" fill="#15576b" stroke="none" stroke-width="1.4"/>
+  <path d="M293 85 h194 v7 h-194 Z" fill="#15576b"/>
+  <text x="390" y="78" font-size="17" font-weight="650" fill="white" text-anchor="middle">所属</text>
+  <text x="390" y="116" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">memberships</text>
+  </g>
+  <g data-fk="memberships_project_id_fkey" data-parent="1" data-child="0..N">
+  <title>memberships (project_id) → projects (project_id)</title>
+  <path d="M487 90 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(487 90) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(577 90) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="509" y="76" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="555" y="76" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  </g>
+  <g data-table="projects">
+  <rect x="577" y="51" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="577" y="51" width="194" height="41" rx="6" fill="#15576b" stroke="none" stroke-width="1.4"/>
+  <path d="M577 85 h194 v7 h-194 Z" fill="#15576b"/>
+  <text x="674" y="78" font-size="17" font-weight="650" fill="white" text-anchor="middle">プロジェクト</text>
+  <text x="674" y="116" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">projects</text>
+  </g>
+  <g data-fk="requests_project_id_fkey" data-parent="1" data-child="0..N">
+  <title>requests (project_id) → projects (project_id)</title>
+  <path d="M674 129 v74" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(674 129) rotate(90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(674 203) rotate(270)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="690" y="150" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="690" y="192" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="contract_versions">
+  <rect x="9" y="203" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="9" y="203" width="194" height="41" rx="6" fill="#17695f" stroke="none" stroke-width="1.4"/>
+  <path d="M9 237 h194 v7 h-194 Z" fill="#17695f"/>
+  <text x="106" y="230" font-size="17" font-weight="650" fill="white" text-anchor="middle">契約版</text>
+  <text x="106" y="268" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_versions</text>
+  </g>
+  <g data-fk="contract_versions_project_id_contract_root_id_fkey" data-parent="1" data-child="0..N">
+  <title>contract_versions (project_id, contract_root_id) → contract_roots (project_id, contract_root_id)</title>
+  <path d="M203 242 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(203 242) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(293 242) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="225" y="228" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="271" y="228" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  </g>
+  <g data-fk="task_plans_project_id_approved_contract_version_id_fkey" data-parent="1" data-child="0..N">
+  <title>task_plans (project_id, approved_contract_version_id) → contract_versions (project_id, contract_version_id)</title>
+  <path d="M106 281 v74" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(106 281) rotate(90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(106 355) rotate(270)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="122" y="302" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="122" y="344" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="contract_roots">
+  <rect x="293" y="203" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="293" y="203" width="194" height="41" rx="6" fill="#17695f" stroke="none" stroke-width="1.4"/>
+  <path d="M293 237 h194 v7 h-194 Z" fill="#17695f"/>
+  <text x="390" y="230" font-size="17" font-weight="650" fill="white" text-anchor="middle">契約の起点</text>
+  <text x="390" y="268" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_roots</text>
+  </g>
+  <g data-fk="contract_roots_project_id_request_id_fkey" data-parent="1" data-child="0..1">
+  <title>contract_roots (project_id, request_id) → requests (project_id, request_id)</title>
+  <path d="M487 242 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(487 242) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(577 242) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <text x="509" y="228" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="555" y="228" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  </g>
+  <g data-table="requests">
+  <rect x="577" y="203" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="577" y="203" width="194" height="41" rx="6" fill="#17695f" stroke="none" stroke-width="1.4"/>
+  <path d="M577 237 h194 v7 h-194 Z" fill="#17695f"/>
+  <text x="674" y="230" font-size="17" font-weight="650" fill="white" text-anchor="middle">依頼</text>
+  <text x="674" y="268" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">requests</text>
+  </g>
+  <g data-table="task_plans">
+  <rect x="9" y="355" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="9" y="355" width="194" height="41" rx="6" fill="#17695f" stroke="none" stroke-width="1.4"/>
+  <path d="M9 389 h194 v7 h-194 Z" fill="#17695f"/>
+  <text x="106" y="382" font-size="17" font-weight="650" fill="white" text-anchor="middle">計画</text>
+  <text x="106" y="420" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_plans</text>
+  </g>
+  <g data-fk="tasks_project_id_task_plan_id_fkey" data-parent="1" data-child="0..N">
+  <title>tasks (project_id, task_plan_id) → task_plans (project_id, task_plan_id)</title>
+  <path d="M203 394 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(203 394) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(293 394) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="225" y="380" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="271" y="380" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="tasks">
+  <rect x="293" y="355" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="293" y="355" width="194" height="41" rx="6" fill="#17695f" stroke="none" stroke-width="1.4"/>
+  <path d="M293 389 h194 v7 h-194 Z" fill="#17695f"/>
+  <text x="390" y="382" font-size="17" font-weight="650" fill="white" text-anchor="middle">チケット</text>
+  <text x="390" y="420" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">tasks</text>
+  </g>
+  <g data-fk="claims_project_id_task_id_fkey" data-parent="1" data-child="0..N">
+  <title>claims (project_id, task_id) → tasks (project_id, task_id)</title>
+  <path d="M487 394 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(487 394) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(577 394) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="509" y="380" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="555" y="380" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="claims">
+  <rect x="577" y="355" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="577" y="355" width="194" height="41" rx="6" fill="#17695f" stroke="none" stroke-width="1.4"/>
+  <path d="M577 389 h194 v7 h-194 Z" fill="#17695f"/>
+  <text x="674" y="382" font-size="17" font-weight="650" fill="white" text-anchor="middle">受領履歴</text>
+  <text x="674" y="420" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">claims</text>
+  </g>
+  <g data-fk="executions_project_id_claim_id_fkey" data-parent="1" data-child="0..N">
+  <title>executions (project_id, claim_id) → claims (project_id, claim_id)</title>
+  <path d="M674 433 v74" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(674 433) rotate(90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(674 507) rotate(270)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="690" y="454" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="690" y="496" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="runners">
+  <rect x="9" y="507" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="9" y="507" width="194" height="41" rx="6" fill="#214960" stroke="none" stroke-width="1.4"/>
+  <path d="M9 541 h194 v7 h-194 Z" fill="#214960"/>
+  <text x="106" y="534" font-size="17" font-weight="650" fill="white" text-anchor="middle">Runner</text>
+  <text x="106" y="572" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">runners</text>
+  </g>
+  <g data-fk="runner_sessions_runner_id_fkey" data-parent="1" data-child="0..N">
+  <title>runner_sessions (runner_id) → runners (runner_id)</title>
+  <path d="M203 546 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(203 546) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(293 546) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="225" y="532" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="271" y="532" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="runner_sessions">
+  <rect x="293" y="507" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="293" y="507" width="194" height="41" rx="6" fill="#214960" stroke="none" stroke-width="1.4"/>
+  <path d="M293 541 h194 v7 h-194 Z" fill="#214960"/>
+  <text x="390" y="534" font-size="17" font-weight="650" fill="white" text-anchor="middle">Runnerの接続</text>
+  <text x="390" y="572" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">runner_sessions</text>
+  </g>
+  <g data-fk="executions_runner_id_runner_session_id_fkey" data-parent="1" data-child="0..N">
+  <title>executions (runner_id, runner_session_id) → runner_sessions (runner_id, runner_session_id)</title>
+  <path d="M487 546 h90" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(487 546) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(577 546) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="509" y="532" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="555" y="532" font-size="14.6" font-weight="650" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="executions">
+  <rect x="577" y="507" width="194" height="78" rx="7" fill="#fff" stroke="#97b6bb" stroke-width="1.4"/>
+  <rect x="577" y="507" width="194" height="41" rx="6" fill="#214960" stroke="none" stroke-width="1.4"/>
+  <path d="M577 541 h194 v7 h-194 Z" fill="#214960"/>
+  <text x="674" y="534" font-size="17" font-weight="650" fill="white" text-anchor="middle">実行</text>
+  <text x="674" y="572" font-size="15.1" font-weight="550" fill="#15384c" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">executions</text>
+  </g>
+  <path d="M9 604 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="390" y="632" font-size="15" font-weight="550" fill="#435f70" text-anchor="middle">線は主要な外部キーです。参照列の組とすべての参照先は別冊のテーブル定義書に掲載しています。</text>
+</svg>

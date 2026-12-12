@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="478" viewBox="0 0 780 478" role="img" aria-labelledby="fig-seq-revision-title" aria-describedby="fig-seq-revision-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-seq-revision-title">契約を変更するときの再承認</title>
+  <desc id="fig-seq-revision-desc">担当者のRunnerからControl Planeへ、契約を変更する理由と影響を報告。Control Plane、チケット全体を待機にする。Control Planeから依頼者へ、元の入口で新案を提示。依頼者からControl Planeへ、新しい契約を承認。Control Planeから担当者へ、再承認を通知。担当者から担当者のRunnerへ、本人が見直しを開始。担当者のRunnerから担当者へ、同じ入口に結果を返す。担当者のRunnerからControl Planeへ、見直した計画と作業状態を報告。Control Plane、契約・計画と再開条件を照合。Control Planeから担当者のRunnerへ、条件がそろえば新しい実行で自動再開。</desc>
+  <defs>
+    <marker id="fig-seq-revision-hold" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#a95419" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-revision-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-revision-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="478" fill="#f7faf9"/>
+  <path d="M92 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="8" y="10" width="168" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="92" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">依頼者</text>
+  <path d="M289 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="205" y="10" width="168" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="289" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M491 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="407" y="10" width="168" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="491" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者</text>
+  <path d="M688 53 V468" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="604" y="10" width="168" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="688" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">担当者のRunner</text>
+  <rect x="334.5" y="63" width="308" height="24" fill="#f7faf9"/>
+  <text x="488.5" y="82" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">契約を変更する理由と影響を報告</text>
+  <path d="M686 92 H291" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-revision-hold)"/>
+  <rect x="109" y="107" width="360" height="31" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="289" y="128" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">チケット全体を待機にする</text>
+  <text x="190.5" y="164" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">元の入口で新案を提示</text>
+  <path d="M287 174 H94" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"/>
+  <text x="190.5" y="205" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">新しい契約を承認</text>
+  <path d="M94 215 H287" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"/>
+  <text x="390" y="246" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">再承認を通知</text>
+  <path d="M291 256 H489" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"/>
+  <text x="589.5" y="287" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">本人が見直しを開始</text>
+  <path d="M493 297 H686" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-revision-next)"/>
+  <text x="589.5" y="328" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">同じ入口に結果を返す</text>
+  <path d="M686 338 H493" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"/>
+  <rect x="334.5" y="350" width="308" height="24" fill="#f7faf9"/>
+  <text x="488.5" y="369" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">見直した計画と作業状態を報告</text>
+  <path d="M686 379 H291" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"/>
+  <rect x="109" y="394" width="360" height="31" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="289" y="415" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約・計画と再開条件を照合</text>
+  <rect x="334.5" y="432" width="308" height="24" fill="#f7faf9"/>
+  <text x="488.5" y="451" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">条件がそろえば新しい実行で自動再開</text>
+  <path d="M291 461 H686" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-revision-back)"/>
+</svg>

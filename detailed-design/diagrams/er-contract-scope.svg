@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="648" viewBox="0 0 780 648" role="img" aria-labelledby="fig-er-contract-scope-title" aria-describedby="fig-er-contract-scope-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-er-contract-scope-title">物理ER図 契約版の対象と仕様の確認</title>
+  <desc id="fig-er-contract-scope-desc">契約の対象リポジトリと仕様意図の確認記録は、どの版に対するものかを特定できます。 contract_repositories (project_id, contract_version_id) → contract_versions (project_id, contract_version_id)。specification_intent_reviews (project_id, contract_version_id) → contract_versions (project_id, contract_version_id)。task_plans (project_id, approved_contract_version_id) → contract_versions (project_id, contract_version_id)。</desc>
+  <rect x="0" y="0" width="780" height="648" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <rect x="9" y="12" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="24" y="26.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="47" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">主キー</text>
+  <rect x="116" y="12" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="131" y="26.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="154" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">外部キー</text>
+  <text x="237" y="27" font-size="14.5" font-weight="600" fill="#15384c" text-anchor="start">?  NULL可</text>
+  <path d="M337 10 V33" stroke="#b0c8ca" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+  <text x="356" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="376" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">必ず1件</text>
+  <text x="470" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="517" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0か1件</text>
+  <text x="615" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="662" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0件以上</text>
+  <g data-table="contract_versions">
+  <rect x="8" y="238" width="328" height="170" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="8" y="238" width="328" height="59" rx="7" fill="#0b6b63" stroke="none" stroke-width="1.4"/>
+  <path d="M8 288 h328 v9 h-328 Z" fill="#0b6b63"/>
+  <text x="21" y="262" font-size="17.2" font-weight="650" fill="white" text-anchor="start">契約版</text>
+  <text x="21" y="285" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_versions</text>
+  <g data-column="contract_version_id">
+  <rect x="16.5" y="305.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="320.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="55" y="320.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_version_id</text>
+  <text x="327" y="320.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M9 334 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="16.5" y="342.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="31.5" y="357.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="55" y="357.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="327" y="357.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="created_at">
+  <path d="M9 371 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <text x="21" y="394.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">created_at</text>
+  <text x="327" y="394.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TSTZ</text>
+  </g>
+  </g>
+  <g data-table="contract_repositories">
+  <rect x="444" y="49" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="49" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 99 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="73" font-size="17.2" font-weight="650" fill="white" text-anchor="start">契約の対象リポジトリ</text>
+  <text x="457" y="96" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_repositories</text>
+  <g data-column="project_id">
+  <rect x="453.5" y="113.5" width="49" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="478" y="128.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK/FK</text>
+  <text x="512" y="128.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="128.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="contract_version_id">
+  <path d="M445 139 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="453.5" y="144.5" width="49" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="478" y="159.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK/FK</text>
+  <text x="512" y="159.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_version_id</text>
+  <text x="763" y="159.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="repository_id">
+  <path d="M445 170 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="453.5" y="175.5" width="49" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="478" y="190.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK/FK</text>
+  <text x="512" y="190.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">repository_id</text>
+  <text x="763" y="190.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  </g>
+  <g data-fk="contract_repositories_project_id_contract_version_id_fkey" data-parent="1" data-child="0..N">
+  <title>contract_repositories (project_id, contract_version_id) → contract_versions (project_id, contract_version_id)</title>
+  <path d="M336 259 H390 V125 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 259) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(444 125) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="359" y="244" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="421" y="110" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="specification_intent_reviews">
+  <rect x="444" y="239" width="328" height="152" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="239" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 289 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="263" font-size="17.2" font-weight="650" fill="white" text-anchor="start">仕様意図の確認</text>
+  <text x="457" y="286" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">specification_intent_reviews</text>
+  <g data-column="review_id">
+  <rect x="452.5" y="303.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="318.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="318.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">review_id</text>
+  <text x="763" y="318.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 329 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="334.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="349.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="349.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="349.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="contract_version_id">
+  <path d="M445 360 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="365.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="380.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="380.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">contract_version_id</text>
+  <text x="763" y="380.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  </g>
+  <g data-fk="specification_intent_reviews_contract_fkey" data-parent="0..1" data-child="0..N">
+  <title>specification_intent_reviews (project_id, contract_version_id) → contract_versions (project_id, contract_version_id)</title>
+  <path d="M336 323 H390 V315 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 323) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <g transform="translate(444 315) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="359" y="308" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="421" y="300" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-table="task_plans">
+  <rect x="444" y="428" width="328" height="169" rx="8" fill="white" stroke="#9ab6bc" stroke-width="1.4"/>
+  <rect x="444" y="428" width="328" height="59" rx="7" fill="#183f55" stroke="none" stroke-width="1.4"/>
+  <path d="M444 478 h328 v9 h-328 Z" fill="#183f55"/>
+  <text x="457" y="452" font-size="17.2" font-weight="650" fill="white" text-anchor="start">計画</text>
+  <text x="457" y="475" font-size="15.5" font-weight="550" fill="#e0f5f3" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_plans</text>
+  <g data-column="task_plan_id">
+  <rect x="452.5" y="492.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="507.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="491" y="507.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_plan_id</text>
+  <text x="763" y="507.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="project_id">
+  <path d="M445 518 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="523.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="538.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="538.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="763" y="538.2" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <g data-column="approved_contract_version_id">
+  <path d="M445 549 h326" stroke="#d3e1e3" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <rect x="452.5" y="563" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="467.5" y="577.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="491" y="569.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">approved_contract_</text>
+  <text x="491" y="586.5" font-size="14.1" font-weight="550" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">version_id</text>
+  <text x="763" y="577.7" font-size="12.6" font-weight="550" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  </g>
+  <g data-fk="task_plans_project_id_approved_contract_version_id_fkey" data-parent="1" data-child="0..N">
+  <title>task_plans (project_id, approved_contract_version_id) → contract_versions (project_id, contract_version_id)</title>
+  <path d="M336 387 H390 V513 H444" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+  <g transform="translate(336 387) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(444 513) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="359" y="372" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="421" y="498" font-size="14.5" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <path d="M9 610 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="10" y="636" font-size="14.5" font-weight="650" fill="#0b6b63" text-anchor="start">依頼と契約</text>
+  <text x="770" y="636" font-size="14" font-weight="500" fill="#435f70" text-anchor="end">主な列と参照を抜粋  ·  複合外部キーは組ごとに1本の線で表示</text>
+</svg>

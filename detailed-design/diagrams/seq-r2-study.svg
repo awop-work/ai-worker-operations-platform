@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="473" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-study-title" aria-describedby="fig-seq-r2-study-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-seq-r2-study-title">過去のチケットをまとめて改善解析する</title>
+  <desc id="fig-seq-r2-study-desc">管理者のWebからControl Planeへ、期間と本人の実行先を指定。Control Plane、管理権限・対象すべての許可を確認。Control Planeから管理者のRunnerへ、対象の共有記録を渡す。管理者のRunner、読み取り専用で解析。管理者のRunnerからControl Planeへ、原因・修正案・出典を報告。Control Plane、同じ提案と重複する出典を照合。Control Planeから管理者のWebへ、提案と元チケットを表示。管理者のWebからControl Planeへ、提案の採用を確定。Control Planeから管理者のWebへ、採用した本人の依頼を開く。</desc>
+  <defs>
+    <marker id="fig-seq-r2-study-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-seq-r2-study-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="473" fill="#f7faf9"/>
+  <path d="M101 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">管理者のWeb</text>
+  <path d="M390 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
+  <path d="M679 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
+  <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">管理者のRunner</text>
+  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">期間と本人の実行先を指定</text>
+  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-study-next)"/>
+  <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="134" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">管理権限・対象すべての許可を確認</text>
+  <text x="534.5" y="173" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">対象の共有記録を渡す</text>
+  <path d="M392 184 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-study-next)"/>
+  <rect x="580" y="201" width="198" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="679" y="224" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">読み取り専用で解析</text>
+  <text x="534.5" y="263" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">原因・修正案・出典を報告</text>
+  <path d="M677 274 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-study-next)"/>
+  <rect x="197.5" y="291" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="314" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">同じ提案と重複する出典を照合</text>
+  <text x="245.5" y="353" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">提案と元チケットを表示</text>
+  <path d="M388 364 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-study-back)"/>
+  <text x="245.5" y="398" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">提案の採用を確定</text>
+  <path d="M103 409 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-study-next)"/>
+  <text x="245.5" y="443" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">採用した本人の依頼を開く</text>
+  <path d="M388 454 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-study-back)"/>
+</svg>

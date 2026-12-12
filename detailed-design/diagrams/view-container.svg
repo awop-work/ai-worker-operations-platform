@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="333" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-container-title" aria-describedby="fig-view-container-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-view-container-title">開発コンテナの登録と置き換え</title>
+  <desc id="fig-view-container-desc">本人の端末。対象は注文Webの新しいコンテナ。置き換える登録は自分の旧コンテナ。登録後は実行許可を改めて設定。操作は「登録内容を確認」と「端末で登録」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"/>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">開発コンテナ  /  登録の確認</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">本人の端末</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">対象</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Webの新しいコンテナ</text>
+  <path d="M236 128h508" stroke="#ccdadc"/>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">置き換える登録</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">自分の旧コンテナ</text>
+  <path d="M236 189h508" stroke="#ccdadc"/>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">登録後</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">実行許可を改めて設定</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">登録内容を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">端末で登録</text>
+</svg>

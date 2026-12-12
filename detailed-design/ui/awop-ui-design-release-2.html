@@ -1,0 +1,2519 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>AWOP 画面設計書 ｜ 第2リリース</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-87wFwFDlEGeLZuHwfG+XE6MN+UFMicu5I7QOMtk03LE='; base-uri 'none'; form-action 'none'"><style>@page{size:A4;margin:0}
+@media print{.screen,dialog{display:none!important}
+
+*{box-sizing:border-box}
+body{margin:0;color:#182f3f;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;line-break:strict;text-rendering:optimizeLegibility;print-color-adjust:exact;-webkit-print-color-adjust:exact;font-weight:400}
+section{height:296.8mm;width:209.85mm;position:relative;padding:0 15.7mm;break-after:page;--scale:1;--d:1;--font:15.6px}
+section:last-child{break-after:auto}
+header,footer,.ribbon,.pretitle{display:flex;align-items:center;justify-content:space-between}
+header{height:23mm;border-bottom:1px solid #bfd0d2;letter-spacing:.065em;font-size:11.8px;line-height:1.2;font-weight:600;color:#32536a}
+header strong{font:800 21px Arial;letter-spacing:.055em;color:#122d41}
+header .label{padding-left:15px;border-left:1px solid #a9bfc2;margin-left:14px}
+header a,footer a{text-decoration:none;color:inherit}header a{display:flex;align-items:center}
+footer{position:absolute;bottom:0;left:15.7mm;right:15.7mm;height:16.6mm;border-top:1px solid #c8d7dd;font-size:11.4px;color:#496771;letter-spacing:.03em}
+footer b{font:600 14px Arial;letter-spacing:.1em;color:#117569}
+h1,h2,h3,p,ul,ol{margin:0}
+h2{font-weight:700;font-size:29.5px;line-height:1.37;letter-spacing:.015em;color:#122f44;line-break:strict}
+h3{font-size:1.17em;color:#126d65;line-height:1.53;margin:1.2em 0 .41em;break-after:avoid}
+.pre{display:flex;align-items:center;gap:12px;color:#18756b;font-size:13px;font-weight:600;letter-spacing:.055em;margin:7.5mm 0 2.8mm}
+.pre b{font:700 14px Arial;letter-spacing:.12em;color:white;background:#176e66;padding:5px 11px;border-radius:2px}
+.prose{font-size:var(--font);line-height:1.79}
+p{margin:.71em 0 0}
+.prose>p:first-child{font-size:1.045em;line-height:1.82;margin:1.05em 0 .94em;color:#263f50}
+b,strong{font-weight:650;color:#123b50}
+ol,ul{padding-left:1.5em;line-height:1.75}
+li{margin:.47em 0;padding-left:.23em}
+li::marker{color:#128477;font-weight:700}
+code{font-family:Menlo,monospace;letter-spacing:0;font-size:.89em;white-space:nowrap;color:#185268}
+table{border-spacing:0;width:100%;font-size:.928em;line-height:1.64;margin:.79em 0 1.1em;border-bottom:1.1px solid #8aaab3;text-align:left;table-layout:fixed}
+td,th{padding:.61em .76em;vertical-align:top;overflow-wrap:anywhere}
+th{background:#1b4156;color:white;font-size:.96em;font-weight:600;letter-spacing:.02em}
+td{border-bottom:.6px solid #ccdcdf}
+tbody tr:nth-child(even){background:#f1f6f6}
+td:first-child{font-weight:600;color:#173d50}
+td+td,th+th{border-left:1px solid #d9e4e7}
+th+th{border-color:#527284}
+td:last-child{padding-right:.68em}
+blockquote{margin:1.04em 0 0;color:#104741;background:#eaf6f2;border-left:4px solid #1c8c7a;padding:.77em 1em;font-size:.95em}
+blockquote p{margin:0}
+figure{margin:.9em 0 1.13em;display:flex;align-items:center;justify-content:center;border-top:1px solid #d4e4e4;border-bottom:1px solid #d4e4e4;background:#f7faf9;padding:12px 7px}
+figure svg{display:block;height:auto;width:100%;max-height:calc(var(--d)*var(--diagram));font-family:"Hiragino Sans",sans-serif!important}
+figure .nodeLabel,figure .edgeLabel{color:#1a394e}
+.ref{margin-top:1.5em;line-height:1.68;font-size:11.8px;color:#47646b;letter-spacing:.015em}
+.ref b{color:#0d6b63;border-right:1.5px solid #649892;padding-right:.85em;margin-right:.7em}
+.cover{padding:0}
+.hero{height:88mm;background:#103146;color:#fff;position:relative;overflow:hidden}
+.hero svg{position:absolute;top:0;right:0;height:100%;width:46%}
+.hero>.brand{position:absolute;top:13mm;left:15.7mm;font:700 15px Arial;letter-spacing:.145em;color:#96ded1}
+.hero h1{position:absolute;left:15mm;top:30mm;line-height:1.27;font-size:43px;letter-spacing:.04em}
+.hero h1 span{display:block;font:800 57px Arial;letter-spacing:.045em;color:#fff}
+.hero .rev{position:absolute;left:15.7mm;bottom:11.8mm;letter-spacing:.07em;font-size:15px;color:#a2e4d4;font-weight:600}
+.cover .lead{margin:7.8mm 15.7mm 4.4mm;font-size:16px;line-height:1.82}
+.cover .note{font-size:12.9px;line-height:1.7;color:#47616b;margin:0 15.7mm}
+.nav{margin:8mm 15.7mm 0}
+.ribbon{border-bottom:2px solid #1f4355;font-weight:600;font-size:14px;padding-bottom:2.5mm;letter-spacing:.12em}
+.ribbon span{font-size:11.3px;color:#42726f}
+.toc{min-height:13.4mm;border-bottom:1px solid #cddddd;display:grid;align-items:center;grid-template-columns:38px 243px 1fr 27px;text-decoration:none;color:#1b3b4d}
+.toc b{font:700 15px Arial;color:#13786b;letter-spacing:.05em}
+.toc span{font-size:15.3px;font-weight:600}
+.toc small{font-size:12.8px;color:#4d6572;line-height:1.4}
+.toc em{font:600 14.8px Arial;text-align:right;color:#224458}
+.cover footer{border:0}
+.compact .prose{line-height:1.71}
+.compact .prose>p:first-child{line-height:1.73}
+.compact table{line-height:1.55}
+.compact td,.compact th{padding:.5em .7em}
+.compact h3{margin:.94em 0 .27em}
+.compact li{margin:.34em 0}
+.compact .ref{margin-top:1.15em}
+.hero{height:68mm}
+.hero>.brand{top:9mm;font-size:14px}.hero h1{top:23mm;display:flex;flex-direction:column;gap:.2em;font-size:36px}.hero h1 span{font-size:46px}
+.hero .rev{bottom:8mm;font-size:14px}
+.cover .lead{margin:6mm 15.7mm 2mm;line-height:1.65}
+.nav{margin:5.6mm 15.7mm 0}
+.ribbon{padding-bottom:2mm;border-bottom:0}
+.part{display:flex;align-items:center;gap:1.3em;padding:0 12px;background:#e5f4f1;color:#116a62;height:11mm;text-decoration:none;font-size:16px;font-weight:650}
+.part small{font-size:12.8px;font-weight:450}.part.second{background:#f9efe3;color:#80450e;margin-top:4mm}
+.toc{min-height:11.25mm;grid-template-columns:35px 237px 1fr 28px;padding-inline:8px}
+.toc small{font-size:12.6px}.toc span{font-size:14.9px}
+.toc:nth-last-child(-n+2) b{color:#9b581b}
+header>span{color:#186e63;font-size:13px}
+.example header>span,.example .pre,.example h3,.example .ref b,.example footer b,.example li::marker{color:#914800}
+.example .pre b{background:#9e561a}.pre small{margin-left:auto;font-size:12.6px;font-weight:600}
+.example th{background:#614531}.example blockquote{background:#fcf3e8;border-color:#c5742e;color:#5c3c24}
+.example tbody tr:nth-child(even){background:#fbf7f2}
+.example figure{background:#fbf8f4}
+.ref a{text-decoration:underline;text-decoration-color:#99afa9;text-underline-offset:3px;color:inherit}
+
+code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.ref{overflow-wrap:anywhere}
+.hero{height:81mm}.hero>.brand{top:12mm}.hero h1{top:26mm;font-size:40px}.hero h1 span{font-size:52px}.hero .rev{bottom:10.5mm}.cover .lead{margin-top:7mm;font-size:17px}.cover .note{font-size:13px}.nav{margin-top:9mm}.toc{min-height:17mm;grid-template-columns:35px 206px 1fr 28px}.toc small{font-size:13px}.toc span{font-size:15.5px}.part{height:13.5mm}.part.second{margin-top:6mm}.example figure{background:#f7faf9}.ref{line-height:1.75}
+
+[data-part="2-44"] td:nth-child(2){font-size:.92em;overflow-wrap:anywhere}[data-part="3-3"] td:nth-child(2){font-size:.95em}
+[data-part="2-5"] .prose>table:first-of-type a{color:#105f60;text-decoration:underline;text-decoration-color:#80b5b1;text-underline-offset:3px}
+[data-part="2-5"] .prose>table td,[data-part="2-5"] .prose>table th{padding:.4em .6em}
+[data-part="2-x"] table{font-size:.87em;line-height:1.48}
+[data-part="2-x"] th,[data-part="2-x"] td{padding:.37em .62em}
+[data-part="2-x"] td{font-family:Menlo,'Hiragino Sans',monospace;font-size:.955em;word-break:normal}
+[data-part="2-x"] td:first-child{font-weight:500}
+[data-part^="2-"] figure{padding:7px 4px;margin:.72em 0 .84em}
+[data-part^="2-"] .ref{margin-top:1.05em}
+[data-part="2-45"] td:first-child code{font-size:.87em;white-space:nowrap}
+[data-part="2-5"] .prose>p:first-child code:first-of-type{white-space:nowrap}
+[data-part="2-3"] figure{--d:1}
+
+.cover .nav{margin-top:6mm}.cover .toc{min-height:14mm}.cover .part{height:12.5mm}.cover .part.second{margin-top:4mm}.cover .toc.supplement{background:#edf3f7;margin-top:2.5mm}.cover .toc.supplement b{color:#135a6a}
+[data-part^="2-"] .prose a,[data-part^="6-"] .prose a{color:#0f625f;text-decoration:underline;text-decoration-color:#7eb3af;text-underline-offset:3px}
+[data-part="2-5"] td,[data-part="2-5"] th{padding:.44em .53em}
+[data-part^="2-"] h2{font-size:28px}
+[data-part^="6-"] h2{font-size:27px}
+[data-part^="6-"]:not([data-part="6-1"]) .prose{font-size:calc(var(--font)*.89);line-height:1.42}
+[data-part^="6-"] .prose>p.phys:first-child{margin:.45em 0 .35em;color:#12685d;font:600 16px Menlo,monospace;line-height:1.5}
+[data-part^="6-"] p.phys span{font:500 14px 'Hiragino Sans',sans-serif;color:#496771}
+[data-part^="6-"] h3{margin:.8em 0 .25em;font-size:1.075em}
+[data-part^="6-"] table{margin:.65em 0;font-size:.96em;line-height:1.32}
+[data-part^="6-"] td,[data-part^="6-"] th{padding:.28em .48em;vertical-align:middle}
+[data-part^="6-"] td:nth-child(2),[data-part^="6-"] td:nth-child(3),[data-part^="6-"] td:nth-child(4){font-size:.91em}
+[data-part^="6-"] ul{padding-left:1.12em;line-height:1.31}
+[data-part^="6-"] li{margin:.18em 0;overflow-wrap:anywhere}
+[data-part^="6-"] code{font-size:.93em}
+[data-part^="6-"] a code{color:inherit;font-weight:600}
+[data-part^="6-"] .ref{margin-top:1.2em;font-size:13px}
+[data-part="6-1"] td,[data-part="6-1"] th{padding:.52em .68em;font-size:1em}
+[data-part="6-1"] td:nth-child(2){font-size:1em;line-height:1.55}
+[data-part="6-1"] td a,[data-part="2-5"] td a{display:inline-block}
+
+[data-part="6-1"] td,[data-part="6-1"] th{padding:.32em .54em;font-size:.97em}
+[data-part="6-1"] td:nth-child(2){font-size:.965em;line-height:1.4}
+[data-part="6-1"] .prose,[data-part="6-1"] .prose>p:first-child{line-height:1.52}
+[data-part="6-1"] .prose>p:first-child{margin:.75em 0}
+[data-part="6-1"] td a{display:inline-block}
+
+.cover .nav .toc{min-height:17.6mm;grid-template-columns:40px 248px 1fr 32px}.cover .nav .toc small{font-size:13.3px}.cover .nav .toc b{color:#17736a}.cover .nav .toc span{font-size:16px}.cover .nav .ribbon{border-bottom:2px solid #205063}.cover .nav .ribbon span{float:right;letter-spacing:.03em}.hero h1{font-size:37px;letter-spacing:.02em}.hero h1 span{font-size:45px}.cover .lead{margin-bottom:4mm}.cover .note{font-size:13.5px}.cover .nav{margin-top:9mm}
+.prose a{color:#12635d;text-decoration:underline;text-decoration-color:#77ada6;text-underline-offset:3px;overflow-wrap:anywhere}
+[data-part^="7-"] .prose{overflow-wrap:anywhere}
+.apirow{line-height:1.56;border-bottom:1px solid #b6cbcc;padding:.6em 0 .95em;font-size:.94em}
+.apirow h3{margin:0 0 .2em;font-size:1.2em}.apirow p{margin:.34em 0 0}.apirow code{font:500 .92em/1.5 Menlo,monospace;color:#174b63;white-space:normal;overflow-wrap:anywhere}
+.apirow b{color:#15685c}.apirow .params{font-size:.95em}.apirow .route{display:block;background:#edf5f4;padding:.35em .6em;margin:.5em 0}
+[data-part^="4-"] figure{margin:10px 0;padding:8px 4px}
+[data-part^="4-"] .ref,[data-part^="1-"] .ref{margin-top:1em}
+[data-part="1-8"] td,[data-part="1-9"] td,[data-part="4-7"] td,[data-part="4-8"] td{padding:.5em .8em}
+[data-part^="7-"] td{padding:.5em .7em}
+
+[data-part^="2-"] .ref [data-book],[data-part^="6-"] .ref [data-book]{color:#12635d}
+[data-part="2-5"] .prose table td{padding:.49em .62em}
+[data-part="2-5"] .prose table td:first-child{line-height:1.47}
+[data-part="2-44"] .prose table td{padding:.44em .62em}
+[data-part="2-5"] h3{margin-top:.7em}
+.cover.vol-2 .toc{min-height:16.4mm}
+.cover.vol-2 .nav{margin-top:6mm}
+.cover.vol-6 .toc{min-height:16.4mm}
+
+[data-part="6-1"] td,[data-part="6-1"] th{font-size:.91em;padding:.33em .55em}
+[data-part="6-1"] td:nth-child(2){font-size:.91em}
+[data-part="6-1"] h3{margin: .44em 0 0}
+[data-part="6-1"] .prose p{font-size:.95em}
+[data-part^="2-"] .pre b{white-space:nowrap}}
+@media screen{
+*{box-sizing:border-box}
+:root{--ink:#102f43;--body:#283f50;--line:#dbe4e6;--quiet:#526778;--teal:#096e65;--accent:var(--teal);--soft:#e6f4f0;--tint:#f4faf8;--rail:268px;--top:68px;--g:clamp(32px,5vw,86px);--measure:970px;--read:16px;--number:"SF Mono",Menlo,Consolas,monospace}
+:root.large{--read:18.5px}
+.rust,.example{--accent:#975012;--soft:#fbead8;--tint:#fffbf7}
+body{margin:0;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;color:var(--ink);line-break:strict;overflow-wrap:break-word;line-height:1.7}
+svg{vertical-align:middle}a{color:inherit;text-decoration:none}a,button{touch-action:manipulation}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 10px;border-radius:8px;cursor:pointer;flex-shrink:0}
+button:disabled{cursor:default;opacity:.35}
+button:hover:not(:disabled),button[aria-pressed=true]{background:#e8f2f1;color:#07675d}
+button svg,.chapter svg,.modalbar svg,.end svg{width:19px;height:19px}
+a:focus-visible,button:focus-visible,input:focus-visible,[tabindex="0"]:focus-visible{outline:3px solid #187daf;outline-offset:2px}
+:where(a,button){transition:background-color .16s,color .16s,border-color .16s}
+.skip{position:fixed;z-index:10;top:-100px;left:10px;background:white;padding:9px}.skip:focus{top:5px}
+#dock,#tools{display:none}
+.ready #dock{display:block}
+#rail{position:fixed;inset:0 auto 0 0;width:var(--rail);z-index:5;background:#f6f9fa;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.brandbar{height:var(--top);display:flex;align-items:center;gap:13px;flex-shrink:0;padding:0 25px;border-bottom:1px solid var(--line)}
+.brandbar a{display:flex;gap:9px;align-items:center;font:800 23px/1 Arial,sans-serif;letter-spacing:.042em}
+.brandbar svg{width:34px;height:34px}
+.brandbar small{border-left:1px solid #b6c8cd;padding-left:12px;font-size:11.7px;color:#4a6472;font-weight:600;white-space:nowrap}
+#chapters{padding:22px 15px 16px;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#bdcece transparent}
+.group{margin-top:17px;border-top:1px solid #dfe7e9;padding-top:10px}
+.groupTitle{display:flex;gap:9px;align-items:center;color:var(--accent);font-size:13px;font-weight:650;min-height:44px;padding:0 12px}
+.groupTitle span{font-size:11px;letter-spacing:.04em;border:1px solid color-mix(in srgb,var(--accent) 24%,white);border-radius:4px;padding:1px 6px;background:var(--tint)}
+.chapter{display:flex;gap:11px;min-height:44px;align-items:center;padding:9px 12px;border-radius:7px;color:#344e5c;font-size:13.4px;line-height:1.52;font-weight:500}
+.chapter i{font:500 12px var(--number);color:#617986;min-width:19px;text-align:center}
+.chapter:hover,.groupTitle:hover{background:#eaf0f1;color:var(--accent)}
+.chapter[aria-current]{font-weight:650;background:var(--soft);color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.chapter[aria-current] i{color:inherit}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:16px 28px;color:var(--quiet);font-size:12px;letter-spacing:.04em}
+#folio{font:13px var(--number)}
+.ready #tools{position:fixed;z-index:4;top:0;left:var(--rail);right:0;height:var(--top);display:flex;align-items:center;gap:14px;background:#fff;border-bottom:1px solid var(--line);padding:0 clamp(20px,3vw,56px);font-size:13px;font-weight:550}
+#tools a{flex-shrink:0}#tools a:hover{color:var(--teal)}#where{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--quiet);font-weight:400}.gt{color:#94a5ac}#openNav{display:none}
+#openFind{margin-left:auto;padding:0 11px;color:#516672;min-width:204px;box-shadow:inset 0 0 0 1px #d8e2e4;justify-content:start;font-weight:400;background:#f8fafb}
+#openFind:hover{background:#eff6f5}kbd{font:13px var(--number);border:1px solid var(--line);padding:2px 6px;border-radius:4px;background:#fff;margin-left:auto}
+#scale{font:500 19px Arial;align-items:baseline;padding-top:10px;gap:1px}#scale small{font-size:13px}
+#print{position:relative}#print:before{position:absolute;left:-7px;height:20px;background:var(--line);width:1px;content:""}
+#book{padding:34px var(--g) 88px}
+.ready #book{margin-left:var(--rail);padding-top:calc(var(--top) + clamp(25px,3.1vw,48px))}
+section{max-width:var(--measure);margin-inline:auto;position:relative;scroll-margin-top:calc(var(--top) + 30px);outline:none}
+section>header,section>footer,.ready .cover .nav,.hero>svg:not(.screen){display:none}
+.hero{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(112deg,#0e2c40,#113b51);color:white;isolation:isolate;padding:clamp(28px,3.4vw,52px) 4.9%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:235px}
+.blueprint{position:absolute;right:-1%;height:auto;width:45%;z-index:-1;top:50%;transform:translateY(-50%)}
+.hero .brand{font:600 clamp(10.5px,1vw,13px)/1.5 Arial,sans-serif;color:#8edecb;letter-spacing:.15em}
+.hero h1{font-size:clamp(30px,3.25vw,48px);font-weight:700;line-height:1.38;margin:.44em 0 .58em;letter-spacing:.04em}
+.hero h1 span{font:800 1.12em Arial;letter-spacing:.02em;margin-right:.28em}
+.hero .rev{font-size:13.5px;letter-spacing:.08em;color:#d1e4ec;font-weight:500;display:flex;align-items:center;gap:12px}
+.hero .rev:before{content:"";height:2px;background:#efa566;width:26px}
+.lead{margin:23px 2px 0;font-size:calc(var(--read) + 1px);line-height:1.9;color:var(--body)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0 18px}
+.choice{display:flex;flex-direction:column;border:1px solid color-mix(in srgb,var(--accent) 24%,white);border-radius:12px;background:var(--tint);padding:22px 25px 24px;position:relative}
+.choice:hover{border-color:var(--accent);background:var(--soft)}
+.choice .meta{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:13.5px;font-weight:650}
+.choice .meta svg{width:21px;height:21px}
+.count{font:12px var(--number);margin-left:auto;color:var(--quiet)}
+.choice b{display:flex;align-items:center;justify-content:space-between;font-size:calc(var(--read) + 7px);letter-spacing:.025em;margin:12px 0 4px}
+.choice b svg{width:23px;height:23px;color:var(--accent);transition:transform .17s}.choice:hover b svg{transform:translateX(4px)}
+.choice>span:last-child{font-size:calc(var(--read) - 2px);color:#455967;line-height:1.85}
+.note{color:var(--quiet);line-height:1.9;font-size:calc(var(--read) - 2.5px);margin:0 2px}
+.note a,.ref a{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.cover .nav a{display:flex;gap:16px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
+.cover .nav{margin-top:2em}.nav em{margin-left:auto}
+section:not(.cover){margin-top:57px;padding-top:43px;max-width:var(--measure);border-top:1px solid var(--line);font-size:var(--read)}
+.sectHead{display:flex;flex-direction:column;align-items:flex-start;gap:7px;border-bottom:1px solid var(--line);padding-bottom:21px;margin-bottom:32px}
+.sectHead span{font-size:.84em;font-weight:650;letter-spacing:.06em;color:var(--accent)}.sectHead strong{font-size:1.78em;line-height:1.55;letter-spacing:.035em}
+.pre{font-weight:550;color:var(--accent);font-size:.85em;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.sectHead+.unused,.system .sectHead~.pre{display:none}
+.pre b{font:600 13px var(--number);letter-spacing:.05em}
+.pre small{font-size:13px;margin-left:auto}
+.example .sectHead~.pre{font-size:0}.example .sectHead~.pre b{display:none}.example .sectHead~.pre small{margin-left:0}
+h2,h3,p,ol,ul{margin:0}
+h2{font-size:1.56em;line-height:1.5;letter-spacing:.01em}
+.prose{line-height:1.97;color:var(--body);text-align:start}
+.prose strong{font-weight:650;color:var(--ink)}
+.prose p{margin-top:1em}
+h3{color:var(--accent);font-size:1.15em;line-height:1.65;margin:1.8em 0 .55em}
+ul,ol{padding-left:1.55em;margin-top:.9em}li{padding-left:.24em;margin:.5em 0}li::marker{color:var(--accent);font-weight:650}
+code{font-family:var(--number);font-size:.9em;white-space:nowrap;color:var(--accent)}
+.scrolltable{overflow:auto;margin:1em 0 1.2em;border-radius:9px;border:1px solid #d2dfe1}
+table{width:100%;min-width:555px;table-layout:fixed;text-align:left;font-size:.925em;line-height:1.82;border-spacing:0}
+th,td{padding:.85em 1em;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:#1b4358;color:white;border-color:#1b4358}.example th{background:#654630}
+th+th{border-left:1px solid #ffffff30}td+td{border-left:1px solid #e6eeef}
+tbody tr:nth-child(even){background:#f6f9fa}.example tbody tr:nth-child(even){background:#fcf8f3}tr:last-child td{border-bottom:0}td:first-child{font-weight:600;color:var(--ink)}
+blockquote{margin:1.2em 0 .5em;padding:.95em 1.2em;border-left:3px solid var(--accent);background:var(--tint);border-radius:0 8px 8px 0;font-size:.965em}
+.prose blockquote p{margin:0}
+.ref{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25em .85em;color:var(--quiet);font-size:.8em;margin-top:2.25em;line-height:2;white-space:normal}
+.ref b{color:var(--accent);font-weight:650;line-height:1.25}
+figure{position:relative;background:#f6faf9;border-radius:10px;margin:1.4em 0 1.8em;padding:1.6em 1.2em;border:1px solid var(--line)}
+figure>svg,#canvas>svg{display:block;width:100%;height:auto;max-height:500px;font-family:"Hiragino Sans",sans-serif}
+.expand{display:none}.ready .expand{display:flex;background:white;border:1px solid var(--line);margin:13px 0 -9px auto;font-size:13px;gap:7px;padding:0 12px}.expand svg{width:15px;height:15px}
+.end{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:28px;color:var(--accent)}
+dialog{background:white;color:var(--ink);border:1px solid #d6e0e3;border-radius:16px;box-shadow:0 15px 75px #021e372b;padding:0;width:min(640px,94vw);max-width:96vw;max-height:90dvh}
+dialog::backdrop{background:#071d2f80}
+html:has(dialog[open]){overflow:hidden}
+.modalbar{padding:10px 12px 10px 19px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.modalbar strong{font-size:16px;margin-right:auto}
+#query{flex:1;min-width:0;font-size:16px;outline:none}#find .modalbar:focus-within{box-shadow:inset 0 -2px var(--teal)}
+#count{font-size:13px;padding:14px 21px 8px;color:var(--quiet)}
+#results{max-height:57vh;overflow:auto;padding:0 10px 10px}
+#results a{display:flex;flex-direction:column;gap:2px;padding:11px 13px;text-align:left;border-radius:8px;overflow-wrap:anywhere}
+#results small{color:var(--teal);font-size:12px}#results b{font-weight:600;font-size:15px}#results span{font-size:13px;color:var(--quiet)}
+mark{color:var(--ink);background:#ffecaa}
+#results a:hover,#results a:focus-visible{background:#f0f7f6;outline-offset:-2px}
+#menu{position:fixed;margin:0;inset:0 auto 0 0;width:min(330px,92vw);height:100dvh;max-height:none;border-radius:0}
+#menu .close{position:absolute;right:5px;top:6px;z-index:8}
+#menu #rail{position:absolute;width:100%;inset:0}
+#zoom{width:min(96vw,1380px)}
+#pan{max-height:calc(90dvh - 105px);overflow:auto;background:#fafdfc}
+#canvas{padding:24px;min-width:100%}#canvas>svg{max-height:none}
+#minus,#plus{font-size:19px}#factor{font:13px var(--number);min-width:4ch;text-align:center}
+@media(max-width:1120px){:root{--rail:255px;--g:34px}.chapter{font-size:13px;padding-inline:9px}.choice{padding:20px}.brandbar{padding-inline:19px}.hero{min-height:206px}.hero h1{font-size:30px}#openFind{min-width:170px}.choices{gap:15px}}
+@media(max-width:900px){:root{--rail:0px;--top:60px}.ready #dock{display:none}#openNav{display:flex;margin-left:-12px}.ready #tools{gap:10px}.choice{padding:19px}.foot{padding-bottom:max(18px,env(safe-area-inset-bottom))}#menu .brandbar{padding-left:22px}}
+@media(max-width:690px){:root{--g:20px;--read:15.7px}:root.large{--read:18px}.ready #tools{padding-inline:18px 9px;gap:2px}#tools a{margin:0 6px;font-size:14px}#openFind{min-width:44px;background:none;box-shadow:none;justify-content:center;padding:0}
+#openFind span,#openFind kbd,#print span,#print:before,#where,.gt{display:none}.hero{border-radius:12px;min-height:206px;padding:27px 21px}.hero .brand{font-size:9px;letter-spacing:.1em}.hero h1{font-size:25px;line-height:1.4;margin:15px 0}.hero h1 span{display:block;font-size:31px}.hero .rev{font-size:11px;gap:6px;letter-spacing:.02em}.hero .rev:before{display:none}.blueprint{width:62%;top:55%;right:-5%}.choices{grid-template-columns:1fr;gap:13px;margin:19px 0 18px}.choice{padding:16px 18px 17px}.choice b{margin:6px 0 2px;font-size:1.28em}.choice .meta{font-size:12.8px}.choice>span:last-child{font-size:14px}.count{font-size:11.5px}.lead{font-size:var(--read);margin:19px 1px 0}.note{font-size:13px}.prose{line-height:1.87}.sectHead strong{font-size:1.36em}.sectHead{padding-bottom:15px;margin-bottom:20px}h2{font-size:1.3em}section:not(.cover){margin-top:34px;padding-top:27px}.pre{font-size:12px}.pre small{font-size:12px;white-space:nowrap}
+figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{gap:1px;padding:8px 5px 8px 12px}.modalbar strong{font-size:13px}th,td{padding:.75em}#canvas{padding:14px}
+}
+@media(max-width:380px){:root{--g:15px}.hero .brand{font-size:8.5px}.hero{padding:23px 15px}.hero h1{font-size:23px}.hero h1 span{font-size:28px}.blueprint{right:-9%;width:64%}.hero .rev{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:610px){
+.scrolltable{overflow:visible;border:0}
+.scrolltable table,.scrolltable tbody,.scrolltable tr,.scrolltable td{display:block;width:100%;min-width:0}
+.scrolltable thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.scrolltable tr{background:white!important;border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overflow:hidden}
+.scrolltable td{padding:.75em 1em;border:0}
+.scrolltable td:first-child{background:var(--soft);color:var(--accent)}
+.scrolltable td+td{border-top:1px solid var(--line)}
+.scrolltable td::before{content:attr(data-label);display:block;font-size:12px;color:var(--quiet);margin-bottom:.18em;font-weight:500}
+}
+#query::-webkit-search-cancel-button{display:none}
+
+code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.ref{overflow-wrap:anywhere}
+.chapter{overflow-wrap:anywhere}.groupTitle{line-height:1.6}.prose code{font-size:.88em}.groupTitle span{flex-shrink:0}.example figure{background:#f7faf9}.prose td code{color:#175165}
+[data-part^="2-"] figure>svg {max-height:none}
+[data-part^="2-"] figure {padding:1.1em 1em}
+[data-part="2-1"] td a {color:#0c635b;text-decoration:underline;text-underline-offset:3px}
+[data-part="2-6"] td {font-family:Menlo,"Hiragino Sans",monospace;font-size:.92em}
+@media (max-width:700px){[data-part^="2-"] figure{padding:7px 5px 14px}}
+
+[data-part^="6-"] .prose{overflow-wrap:anywhere}
+[data-part^="6-"] .prose .phys{font:600 1.05em/1.55 Menlo,monospace;color:#14695f;overflow-wrap:anywhere}
+[data-part^="6-"] .phys span{font:500 .92em/1.7 'Hiragino Sans',sans-serif}
+[data-part^="6-"] td code,[data-part^="6-"] li code{white-space:normal;overflow-wrap:anywhere}
+[data-part^="6-"] li{line-height:1.65;margin:.45em 0}
+[data-part^="6-"] a code{color:inherit;font-weight:600}
+[data-part="6-1"] td a,[data-part="2-12"] td a{display:inline-block}
+[data-part^="6-"] td,[data-part^="6-"] th{padding:.65em .5em}
+[data-part^="2-"] .prose a,[data-part^="6-"] .prose a{color:#12635d;text-decoration:underline;text-decoration-color:#77ada6;text-underline-offset:3px}
+[data-part^="6-"] .prose a:hover,[data-part^="2-"] .prose a:hover{text-decoration-color:currentColor}.ready .cover .nav{display:block}.nav .ribbon{display:flex;align-items:center;justify-content:space-between;line-height:1.6;padding:0 0 10px;border-bottom:2px solid #265064;color:#153c4f;font-weight:650}.nav .ribbon span{font-size:13px;color:#42726f}.cover .nav .toc{display:grid;grid-template-columns:30px minmax(185px,1fr) 1.36fr 32px;align-items:center;font-size:16px;line-height:1.65;padding:15px 8px}.cover .nav .toc:hover{background:#e5f4f1}.cover .nav .toc b,.cover .nav .toc em{color:#12685d;font-style:normal;font-weight:650}.cover .nav .toc span{font-weight:650}.cover .nav .toc small{font-size:14px;color:#425c65}.prose a{color:#12635d;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#77ada6}.chapter{line-height:1.55;padding-block:8px}.chapter i{flex-shrink:0;min-width:23px}h3.op{letter-spacing:0;overflow-wrap:anywhere}.apirow{line-height:1.7;border-bottom:1px solid #d7e0e2;padding:0 0 1.3em}.apirow>p{margin:.45em 0}.apirow code{color:#174b63;white-space:normal}.apirow b{color:#1b655f}.cover .hero h1 span{display:block;margin-bottom:8px}.cover .hero h1{font-size:clamp(21px,3vw,44px)}
+@media(max-width:700px){.cover .nav .toc{font-size:15px;grid-template-columns:24px 1fr 29px;gap:3px 10px;padding:14px 4px}.cover .nav .toc small{grid-area:2/2/3/3;font-size:13px}.cover .nav .toc em{grid-area:1/3/2/4}.nav .ribbon span{font-size:11px}.cover .nav .toc span{font-size:15px}.cover .hero h1{font-size:clamp(19px,5.6vw,31px)}#tools>a{font-size:13px;white-space:nowrap}.pre{letter-spacing:0}}.pre b{white-space:nowrap}.sqlgroup{margin:22px 0 14px}.sql{border-bottom:1px solid #c6d9d8}.sql summary{font-size:.95em;font-weight:630;color:#125c56;cursor:pointer;line-height:1.5;padding:14px 10px}.sql summary:hover,.sql[open] summary{background:#eaf4f1}.sql dl{margin:0 0 15px;padding-left:1em;border-left:2px solid #cce6e0}.sql dt{font-family:var(--number);font-size:.87em;overflow-wrap:anywhere;margin:.85em 0 .3em;font-weight:600}.sql dd{margin:0;color:#334e57}.sql dd code{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;display:block}.sql dd code::selection{color:inherit}.sql summary:focus-visible{outline:2px solid #167066;outline-offset:2px}.prose .ref a{text-decoration:underline}.pre b{white-space:nowrap}
+}</style></head>
+<body><a href="#cover" class="skip screen">本文へ移動</a><div class="screen" id="dock"><aside id="rail"><div class="brandbar"><a href="#cover"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="#0a897c" d="M2 21 20 31 38 21v6L20 37 2 27Z"/><path fill="#164359" d="M2 12 20 2 38 12 20 22Zm0 3 18 10 18-10v3L20 28 2 18Z"/><path fill="#79e0c8" d="m20 7 9 5-9 5-9-5Z"/></svg>AWOP</a><small>第2リリース</small></div><nav aria-label="目次" id="chapters"><a href="#cover" class="chapter" data-n="0"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C8 4 5 4 2 5v14c3-1 6-1 10 1 4-2 7-2 10-1V5c-3-1-6-1-10 1v14"/></svg>目次</a><div class="groupTitle">画面設計書</div><a class="chapter" data-n="1-1" href="#p2"><i>2</i>プロジェクトと画面の移動</a><a class="chapter" data-n="1-2" href="#p3"><i>3</i>相談と契約の承認</a><a class="chapter" data-n="1-3" href="#p4"><i>4</i>ボードからチケットを引き受ける</a><a class="chapter" data-n="1-4" href="#p5"><i>5</i>チケット詳細と承認の受信箱</a><a class="chapter" data-n="1-5" href="#p6"><i>6</i>管理画面と閲覧範囲</a><a class="chapter" data-n="1-6" href="#p7"><i>7</i>画面の状態と入力エラー</a><a class="chapter" data-n="1-7" href="#p8"><i>8</i>画面幅と操作の切り替え</a><a class="chapter" data-n="1-8" href="#p9"><i>9</i>画面別の索引</a><a class="chapter" data-n="1-9" href="#p10"><i>10</i>管理と確認の索引</a><a class="chapter" data-n="1-10" href="#p11"><i>11</i>UI-01 ログインと招待の受諾</a><a class="chapter" data-n="1-11" href="#p12"><i>12</i>UI-02 本人メニューと参加先の切り替え</a><a class="chapter" data-n="1-12" href="#p13"><i>13</i>UI-03 概要と本人の担当</a><a class="chapter" data-n="1-13" href="#p14"><i>14</i>UI-04 自分の依頼と下書き</a><a class="chapter" data-n="1-14" href="#p15"><i>15</i>UI-05 Markdownの取り込みと契約の確認</a><a class="chapter" data-n="1-15" href="#p16"><i>16</i>UI-06 初期計画と調査の反映</a><a class="chapter" data-n="1-16" href="#p17"><i>17</i>UI-07 チケットボードと優先度</a><a class="chapter" data-n="1-17" href="#p18"><i>18</i>UI-08 実行先の選択と受領</a><a class="chapter" data-n="1-18" href="#p19"><i>19</i>UI-09 チケット詳細と関係図</a><a class="chapter" data-n="1-19" href="#p20"><i>20</i>UI-10 コメントと追加範囲の承認</a><a class="chapter" data-n="1-20" href="#p21"><i>21</i>UI-11 承認の受信箱と判断</a><a class="chapter" data-n="1-21" href="#p22"><i>22</i>UI-12 自動修正の上限と再指示</a><a class="chapter" data-n="1-22" href="#p23"><i>23</i>UI-13 成果物と検証結果の確認</a><a class="chapter" data-n="1-23" href="#p24"><i>24</i>UI-14 中止処理と変更の扱い</a><a class="chapter" data-n="1-24" href="#p25"><i>25</i>UI-15 本人のRunnerと登録</a><a class="chapter" data-n="1-25" href="#p26"><i>26</i>UI-16 開発コンテナの登録と置き換え</a><a class="chapter" data-n="1-26" href="#p27"><i>27</i>UI-17 プロジェクトの参加者と役割</a><a class="chapter" data-n="1-27" href="#p28"><i>28</i>UI-18 リポジトリの連携と自動操作</a><a class="chapter" data-n="1-28" href="#p29"><i>29</i>UI-19 初回解析と一括再解析</a><a class="chapter" data-n="1-29" href="#p30"><i>30</i>UI-20 構成マップとコードグラフ</a><a class="chapter" data-n="1-30" href="#p31"><i>31</i>UI-21 過去の作業の改善解析</a><a class="chapter" data-n="1-31" href="#p32"><i>32</i>UI-22 改善提案の採用と見送り</a><a class="chapter" data-n="1-32" href="#p33"><i>33</i>UI-23 AWOPへの報告と取消し</a><a class="chapter" data-n="1-33" href="#p34"><i>34</i>UI-24 お問い合わせと本体の改善</a><a class="chapter" data-n="1-34" href="#p35"><i>35</i>UI-25 プロジェクト削除の確認と保留</a><a class="chapter" data-n="1-35" href="#p36"><i>36</i>UI-26 契約の再承認と計画の見直し</a><a class="chapter" data-n="1-36" href="#p37"><i>37</i>UI-27 未読の表示とチケットを開く操作</a></nav><div class="foot"><span>画面設計書</span><span id="folio">01 / 37</span></div></aside></div><div class="screen" id="tools"><button id="openNav" aria-label="目次を開く"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a href="#cover">画面設計書</a><span class="gt">/</span><span id="where">目次</span><button id="openFind" aria-label="本文を検索"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></svg><span>本文を検索</span><kbd>/</kbd></button><button id="scale" title="文字を大きく" aria-label="文字を大きく" aria-pressed="false">A<small>A</small></button><button id="print" title="印刷" aria-label="印刷"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11.5h1"/></svg><span>印刷</span></button></div><main id="book">
+<section class="cover vol-1" id="cover"><div class="hero"><svg viewBox="0 0 360 330" fill="none" aria-hidden="true"><g stroke="#325a6e" stroke-width="1.25"><circle cx="245" cy="167" r="156"></circle><circle cx="245" cy="167" r="119"></circle><path d="M20 167H370 M245 -10V360 M100 22L390 312 M100 312L390 22"></path></g><g stroke="#8adaca" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><path d="M53 167H118L182 103H266L326 167H242L182 231H266L326 167 M118 167L182 231 M182 103L242 167"></path></g><g fill="#103146" stroke="#b8eee0" stroke-width="3.8"><circle cx="53" cy="167" r="7"></circle><circle cx="118" cy="167" r="10"></circle><circle cx="182" cy="103" r="12"></circle><circle cx="266" cy="103" r="10"></circle><circle cx="326" cy="167" r="11"></circle><circle cx="182" cy="231" r="12"></circle><circle cx="266" cy="231" r="10"></circle></g><circle cx="242" cy="167" r="18" fill="#f6b57d"></circle><circle cx="242" cy="167" r="5" fill="#103146"></circle></svg><svg class="blueprint screen" viewBox="0 0 480 316" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="bluegrid" x="0" y="0" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 0 56 32M0 32 56 0" stroke="#6199ad" stroke-width=".65" opacity=".31"/></pattern>
+<linearGradient id="mFade"><stop stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white"/></linearGradient>
+<mask id="gridMask"><rect width="480" height="316" fill="url(#mFade)"/></mask>
+<linearGradient id="deck" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#31918f"/><stop offset="1" stop-color="#23586d"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#7de3cb"/><stop offset="1" stop-color="#40afa2"/></linearGradient>
+<g id="plate" stroke="#65bdba" stroke-linejoin="round" stroke-width="1.2">
+<path d="M-101 0 0 57 101 0v11L0 69-101 11Z" fill="#123f56"/>
+<path d="M-101 0 0 57V69L-101 11Z" fill="#26677a"/>
+<path d="M-101 0 0-57 101 0 0 57Z" fill="url(#deck)"/>
+<path d="M-86 0 0-49 86 0 0 49Z" stroke="#79cecc" stroke-opacity=".6"/>
+<path d="M-90 12L-82 16M-77 19L-69 23" stroke="#9ff5d3" stroke-width="2.5"/>
+</g>
+<g id="junction"><path d="m-20 0 20-11.5L20 0v6L0 17.5-20 6Z" stroke="#61c4b8" fill="#17475b"/><path d="M-20 0 0-11.5 20 0 0 11.5Z" fill="#2c757c" stroke="#78cbbf"/><path d="M-9 0 0-5 9 0 0 5Z" fill="#9ce4cc"/></g>
+<g id="lamp"><circle r="7" fill="#193d50" stroke="#efb482"/><circle r="3.6" fill="#ffc484"/></g>
+</defs>
+<g mask="url(#gridMask)"><path fill="url(#bluegrid)" d="M0 0H480V316H0Z"/>
+<g stroke="#63c8bb" stroke-width="1.55" stroke-linejoin="round"><path d="M-8 173l123-70 78 45m-146-48 45 26m82 34-93 53 81 46 62-35M135 41l69 39v45m129-38 62-36 91 52M355 141l115-66m-107 103 63 36-118 67-51-29m192 46-88-50M169 255l-96 55"/><path d="M360 109l56 32 86-49M89 196l66 38m209-35 33 19" stroke-opacity=".55"/></g>
+<use href="#lamp" x="115" y="103"/><use href="#lamp" x="135" y="41"/><use href="#lamp" x="162" y="259"/><use href="#lamp" x="308" y="281"/><use href="#lamp" x="416" y="141"/><use href="#junction" x="395" y="51"/><use href="#junction" x="81" y="213"/><use href="#junction" x="426" y="214"/>
+</g>
+<g transform="translate(261,155)">
+<path d="M-113 61 0-3 113 61 0 125Z" fill="#0c2638" stroke="#58b8b3" stroke-dasharray="4 4" opacity=".66"/>
+<use href="#plate" y="43"/>
+<use href="#plate" y="5"/>
+<g stroke="#aff4da" stroke-width="1.35" stroke-linejoin="round">
+<path d="M-101-35 0 22 101-35v14L0 36-101-21Z" fill="#236376"/>
+<path d="M-101-35 0 22V36l-101-57Z" fill="#308f90"/>
+<path d="M-101-35 0-92 101-35 0 22Z" fill="url(#face)"/>
+<path d="M-88-35 0-85 88-35 0 15Z" stroke-opacity=".68"/>
+<path d="M0-70 59-36 0-2-59-36Z" fill="#144456"/>
+<path d="M-39-36 0-58 39-36 0-13Z" stroke="#6ed2c0"/>
+<path d="M-21-36 0-48 21-36 0-24Z" fill="#ffbf7e" stroke="#ffdb9f"/>
+</g>
+<path d="M-101-34V46M101-34V46M0 32V105M0-89v-32" stroke="#93e1d4" stroke-dasharray="3 5" opacity=".84"/>
+<circle r="3" cy="-121" fill="#96e3ce"/>
+</g></svg><div class="brand">AI WORKER OPERATIONS PLATFORM</div><h1><span>AWOP</span>画面設計書</h1><div class="rev">第2リリース  /  詳細設計  01</div></div><div class="lead">利用者の操作から、表示する情報と、その時点で実行できることを確認できます。入力や判断を確定した後の挙動と、進めない場合の戻り先を画面別にまとめました。</div><div class="note">画面の図は情報配置の例です。画面IDは本文内の参照に使い、URLや実装状況を表しません。</div><div class="nav"><div class="ribbon">目次<span>項目を選ぶと該当ページへ移動します</span></div><a class="toc" href="#p2"><b>01</b><span>プロジェクトと画面の移動</span><small>参加先と対象の切り替え</small><em>2</em></a><a class="toc" href="#p3"><b>02</b><span>依頼から受領まで</span><small>相談、承認、実行先の選択</small><em>3</em></a><a class="toc" href="#p5"><b>03</b><span>チケット詳細と承認</span><small>担当者・管理者の操作範囲</small><em>5</em></a><a class="toc" href="#p7"><b>04</b><span>画面の状態と入力エラー</span><small>取得失敗、待機理由、画面幅</small><em>7</em></a><a class="toc" href="#p9"><b>05</b><span>画面別の索引</span><small>UI-01 〜 14　依頼とチケット</small><em>9</em></a><a class="toc" href="#p10"><b>06</b><span>管理と確認の索引</span><small>UI-15 〜 27　端末、設定、改善、未読</small><em>10</em></a></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>01  /  37</b></footer></section>
+<section tabindex="-1" id="p2" class="system" data-part="1-1" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>プロジェクトと画面の移動</h2><div class="prose"><p>利用者は画面下部の本人メニューからプロジェクトを切り替えます。概要には本人の担当と次に判断する内容を、ボードには参加者に公開されたチケットを表示します。</p>
+<figure data-key="0" style="--diagram:248px"><svg aria-label="プロジェクトと画面の移動" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 294" role="img" aria-labelledby="fig-screen-map-title" aria-describedby="fig-screen-map-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-screen-map-title">プロジェクトと画面の移動</title>
+  <desc id="fig-screen-map-desc">本人メニューで参加先を選び、相談、ボード、承認、構成マップに進みます。本人と管理者が行う設定を区別します。</desc>
+  <defs>
+    <marker id="fig-screen-map-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
+    </marker>
+  </defs>
+  <rect width="780" height="294" fill="#f7faf9"></rect>
+  <rect x="18" y="16" width="193" height="54" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="114.5" y="50" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">本人メニュー</text>
+  <rect x="283" y="16" width="205" height="54" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="385.5" y="49" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">プロジェクトを選択</text>
+  <rect x="560" y="16" width="202" height="54" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="661" y="49" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">概要・自分の担当</text>
+  <path d="M211 43 H280" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-screen-map-next)"></path>
+  <path d="M488 43 H557" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-screen-map-next)"></path>
+  <text x="18" y="109" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">選択中のプロジェクト</text>
+  <rect x="18" y="125" width="174" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="105" y="157" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">相談</text>
+  <text x="105" y="180" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">候補・契約の承認</text>
+  <rect x="208" y="125" width="174" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="295" y="157" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">ボード</text>
+  <text x="295" y="180" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">チケットの詳細</text>
+  <rect x="398" y="125" width="174" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="485" y="157" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">承認の受信箱</text>
+  <text x="485" y="180" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">判断・差し戻し</text>
+  <rect x="588" y="125" width="174" height="74" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="675" y="157" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">構成マップ</text>
+  <text x="675" y="180" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">影響と参照元</text>
+  <rect x="18" y="220" width="357" height="58" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="196.5" y="255" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">本人の設定   /   Runnerの登録と接続</text>
+  <rect x="393" y="220" width="369" height="58" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"></rect>
+  <text x="577.5" y="255" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">管理者の設定   /   メンバー・リポジトリ</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<h3>画面を開く条件</h3>
+<div class="scrolltable" role="region" aria-label="プロジェクトと画面の移動の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 21%;">場面</th>
+<th scope="col" style="width: 39%;">表示する内容</th>
+<th scope="col" style="width: 40%;">操作できない場合</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="場面">ログインと招待</td>
+<td data-label="表示する内容">GitHubで本人を確認。招待は1人用で有効期間は7日間</td>
+<td data-label="操作できない場合">参加前はプロジェクト名や内容を伏せる。確認コードの期限は10分。再発行時は旧コードを失効</td>
+</tr>
+<tr>
+<td data-label="場面">参加先の選択</td>
+<td data-label="表示する内容">参加中のプロジェクトと本人のRunnerの接続状態</td>
+<td data-label="操作できない場合">参加先がない状態と取得失敗を区別し、後者には再試行の手段を示す</td>
+</tr>
+<tr>
+<td data-label="場面">個別画面の再表示</td>
+<td data-label="表示する内容">現在の所属、役割、対象に応じてデータを取得</td>
+<td data-label="操作できない場合">以前のプロジェクトの応答を切り替え先に表示しない。権限はサーバーで再確認</td>
+</tr>
+</tbody></table></div>
+<p>画面名は機能の呼び名です。図中のまとまりが一つずつ別のURLを持つとは限りません。</p>
+<div class="ref"><b>参照</b>要件09 主要画面 / 参加者の権限 / AC-20 / AC-31</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>02  /  37</b></footer></section>
+<section tabindex="-1" id="p3" class="system" data-part="1-2" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>相談と契約の承認</h2><div class="prose"><p>依頼者本人が、相談内容からチームへ公開する契約の版を選びます。左側でやりとりを読み、右側で承認対象の版と内容を確認できる配置例です。</p>
+<figure data-key="1" style="--diagram:270px"><svg aria-label="相談と契約の承認画面" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 320" role="img" aria-labelledby="fig-request-layout-title" aria-describedby="fig-request-layout-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-request-layout-title">相談と契約の承認画面</title>
+  <desc id="fig-request-layout-desc">注文履歴に配送予定日を表示する依頼。非公開の会話を左に、契約の要点と承認操作を右に配置した抜粋例です。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="320" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">注文管理    /    相談</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">依頼者本人のみ</text>
+  <rect x="15" y="69" width="335" height="237" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"></rect>
+  <rect x="362" y="69" width="403" height="237" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"></rect>
+  <text x="34" y="101" fill="#143c4d" font-size="19" font-weight="700" text-anchor="start">相談の候補</text>
+  <rect x="33" y="116" width="298" height="42" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="182" y="143" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文履歴に配送予定日を表示</text>
+  <text x="35" y="190" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">確認したいこと</text>
+  <text x="35" y="217" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">予定日が未定の場合は？</text>
+  <text x="35" y="251" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">依頼者の回答</text>
+  <text x="35" y="281" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">「未定」と表示します。</text>
+  <text x="381" y="101" fill="#143c4d" font-size="19" font-weight="700" text-anchor="start">契約案   /   第2版</text>
+  <text x="381" y="136" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">目的</text>
+  <text x="480" y="136" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">配送予定日を一覧で確認する</text>
+  <text x="381" y="167" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">範囲</text>
+  <text x="480" y="167" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">注文履歴の一覧表示</text>
+  <text x="381" y="198" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">対象外</text>
+  <text x="480" y="198" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">通知メールの変更</text>
+  <text x="381" y="229" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">完了条件</text>
+  <text x="480" y="229" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">日付と「未定」を区別できる</text>
+  <rect x="381" y="248" width="135" height="42" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="448.5" y="275" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">相談に戻る</text>
+  <rect x="526" y="248" width="221" height="42" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="636.5" y="275" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">この版を承認する</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="相談と契約の承認の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 24%;">項目</th>
+<th scope="col" style="width: 36%;">入力と確認</th>
+<th scope="col" style="width: 40%;">確定後の扱い</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="項目">Markdown</td>
+<td data-label="入力と確認">Webではファイルを選ぶ。標準テンプレートと自由書式に対応</td>
+<td data-label="確定後の扱い">読み取った内容を候補ごとに表示。依頼者が訂正して選択する</td>
+</tr>
+<tr>
+<td data-label="項目">未選択の候補</td>
+<td data-label="入力と確認">本人の下書きから選び直せる</td>
+<td data-label="確定後の扱い">本人だけが再開可能。保存から30日後に自動削除する</td>
+</tr>
+<tr>
+<td data-label="項目">契約の版</td>
+<td data-label="入力と確認">目的、対象、許可範囲、除外範囲、制約、受け入れ条件、検証方法、リスク、判断条件と根拠を確認</td>
+<td data-label="確定後の扱い">相談を始めた入口で本人が承認。別の版に承認を引き継がない</td>
+</tr>
+</tbody></table></div>
+<p>承認後は参加者が契約とチケットを閲覧できます。元の会話と質問への回答は引き続き本人だけに見せます。承認応答が届くまでは、計画や実装が始まったように表示しません。</p>
+<div class="ref"><b>参照</b>要件03 依頼の要件 / シーケンス p.2 / AC-01 / AC-24</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>03  /  37</b></footer></section>
+<section tabindex="-1" id="p4" class="system" data-part="1-3" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>ボードからチケットを引き受ける</h2><div class="prose"><p>本人が担当する作業を先に、次に引き受け可能な未割当の作業を並べます。各区分では優先度、ほかの担当者の後続作業を待たせているか、待ち行列に入った時刻の順で比較します。</p>
+<figure data-key="2" style="--diagram:275px"><svg aria-label="受領直前のチケット詳細" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 326" role="img" aria-labelledby="fig-task-layout-title" aria-describedby="fig-task-layout-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-task-layout-title">受領直前のチケット詳細</title>
+  <desc id="fig-task-layout-desc">先行する調査の反映状況、変更範囲、検証条件、実行先を確認し、未割当のチケットを受領する場合の配置例です。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="326" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">ボード    /    チケットの詳細</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">受領可能    /    未割当</text>
+  <rect x="15" y="69" width="750" height="146" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"></rect>
+  <text x="32" y="104" fill="#143c4d" font-size="21" font-weight="700" text-anchor="start">注文履歴に配送予定日を表示する</text>
+  <text x="33" y="135" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">依存関係</text>
+  <text x="148" y="135" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">先行する調査は完了し、結果を反映済み</text>
+  <text x="33" y="165" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">変更範囲</text>
+  <text x="148" y="165" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">注文履歴の一覧と表示テスト</text>
+  <text x="33" y="195" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">検証条件</text>
+  <text x="148" y="195" fill="#143c4d" font-size="16" font-weight="550" text-anchor="start">予定日がある注文と未定の注文をそれぞれ確認する</text>
+  <rect x="15" y="226" width="750" height="86" rx="6" fill="#e5f3ee" stroke="#9ec7bc" stroke-width="1.4"></rect>
+  <text x="32" y="260" fill="#09746b" font-size="16" font-weight="700" text-anchor="start">実行先</text>
+  <rect x="108" y="232" width="192" height="43" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="204" y="259" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">開発用 Mac     ▾</text>
+  <text x="32" y="296" fill="#143c4d" font-size="15" font-weight="550" text-anchor="start">受領すると自分が担当になり、選んだRunnerで実行を開始します。</text>
+  <rect x="531" y="239" width="216" height="44" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="639" y="267" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">引き受けて開始</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="ボードからチケットを引き受けるの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 25%;">本人の実行先</th>
+<th scope="col" style="width: 38%;">受領操作</th>
+<th scope="col" style="width: 37%;">確定時の表示</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="本人の実行先">条件を満たすRunnerがない</td>
+<td data-label="受領操作">実行を開始できない理由と接続、実行許可などの確認箇所を示す</td>
+<td data-label="確定時の表示">担当と状態を変えない</td>
+</tr>
+<tr>
+<td data-label="本人の実行先">1台</td>
+<td data-label="受領操作">そのRunner名を表示し、選択を省く</td>
+<td data-label="確定時の表示">受領後は担当、状態、実行先を表示</td>
+</tr>
+<tr>
+<td data-label="本人の実行先">複数</td>
+<td data-label="受領操作">今回の1件を実行するRunnerを名前で選ぶ</td>
+<td data-label="確定時の表示">選択後に切断されたら理由を示し、本人が選び直す</td>
+</tr>
+<tr>
+<td data-label="本人の実行先">別の人が先に受領</td>
+<td data-label="受領操作">最新の担当と受領できなかった理由を表示</td>
+<td data-label="確定時の表示">二重に実行せず、先に確定した担当を維持</td>
+</tr>
+</tbody></table></div>
+<p>未割当の受領では自己割当と実行開始をボタンの近くに明示します。本人の意思と対象が明確なら、追加の最終確認は必須ではありません。</p>
+<div class="ref"><b>参照</b>要件06 実行先の選択 / API p.4 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>04  /  37</b></footer></section>
+<section tabindex="-1" id="p5" class="system" data-part="1-4" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>チケット詳細と承認の受信箱</h2><div class="prose"><p>詳細の先頭にタイトル、利用者向けの状態、担当者、着手可否を表示します。判断待ちなら、誰の判断が必要で、何がそろえば進めるかを示します。内部工程の名称と工程ごとの状態は、どの利用者向け画面にも表示しません。</p>
+<div class="scrolltable" role="region" aria-label="チケット詳細と承認の受信箱の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 23%;">表示状態</th>
+<th scope="col" style="width: 43%;">詳細に示す根拠</th>
+<th scope="col" style="width: 34%;">利用者の次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="表示状態">受領可能</td>
+<td data-label="詳細に示す根拠">担当、実行先、優先度、依存先</td>
+<td data-label="利用者の次の操作">本人が実行先を確認して受領</td>
+</tr>
+<tr>
+<td data-label="表示状態">作業中</td>
+<td data-label="詳細に示す根拠">変更範囲、修正履歴、確認済みの結果</td>
+<td data-label="利用者の次の操作">経過と追加判断の有無を確認</td>
+</tr>
+<tr>
+<td data-label="表示状態">待機中</td>
+<td data-label="詳細に示す根拠">理由、解除条件、判断者、関連するコメント</td>
+<td data-label="利用者の次の操作">条件に応じて承認、計画見直し、再開の指示</td>
+</tr>
+<tr>
+<td data-label="表示状態">検証またはレビュー中</td>
+<td data-label="詳細に示す根拠">検証対象、合否、未達項目、統合確認の結果</td>
+<td data-label="利用者の次の操作">取り込み済みかを照合</td>
+</tr>
+<tr>
+<td data-label="表示状態">中止処理中</td>
+<td data-label="詳細に示す根拠">未確認のGit操作や検証時との差異</td>
+<td data-label="利用者の次の操作">担当者が「変更を残す」か「キャンセルする」を選択</td>
+</tr>
+<tr>
+<td data-label="表示状態">完了</td>
+<td data-label="詳細に示す根拠">調査結果、変更不要の根拠、または検証と統合の記録</td>
+<td data-label="利用者の次の操作">完了の根拠を閲覧</td>
+</tr>
+<tr>
+<td data-label="表示状態">中止</td>
+<td data-label="詳細に示す根拠">中止の確定結果と関連する履歴</td>
+<td data-label="利用者の次の操作">中止済みの実行を再開しない</td>
+</tr>
+</tbody></table></div>
+<h3>判断対象と通知</h3>
+<p>契約内の追加修正は担当者がWebで判断し、契約変更は依頼者が元の相談経路で再承認します。判断できない場合の引き継ぎと再提出条件は同じ判断履歴に残します。</p>
+<p>追加修正、再承認後の見直し、自動修正の上限到達は受領者本人に通知します。詳細を開いた時点までを全端末で既読にします。既読や質問だけで実行は再開しません。</p>
+<div class="ref"><b>参照</b>状態遷移 / シーケンス p.4 / AC-11 / AC-18 / AC-22 / AC-26 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  37</b></footer></section>
+<section tabindex="-1" id="p6" class="system" data-part="1-5" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>管理画面と閲覧範囲</h2><div class="prose"><p>プロジェクトの管理者、AWOP開発プロジェクトの管理者、本番の運用担当者で、開ける情報と操作が異なります。</p>
+<div class="scrolltable" role="region" aria-label="管理画面と閲覧範囲の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 24%;">画面</th>
+<th scope="col" style="width: 36%;">閲覧と入力</th>
+<th scope="col" style="width: 40%;">保存時の確認</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="画面">本人のRunner</td>
+<td data-label="閲覧と入力">登録コード、接続、実行許可、一時停止、再開</td>
+<td data-label="保存時の確認">本人の登録だけを扱う。一時停止は新しい受領に適用し、進行中の実行は維持</td>
+</tr>
+<tr>
+<td data-label="画面">プロジェクト設定</td>
+<td data-label="閲覧と入力">管理者が参加者、権限、リポジトリ、Gitの自動操作を管理</td>
+<td data-label="保存時の確認">最後の有効な管理者を失う変更は拒否。削除には正式名の完全一致と意思確認が必要</td>
+</tr>
+<tr>
+<td data-label="画面">構成マップ</td>
+<td data-label="閲覧と入力">確定版、下書き、コードの呼び出し関係と影響先</td>
+<td data-label="保存時の確認">初回解析は基準ブランチ登録時に予約。管理者が下書きを確定。ファイルは対象コミットに固定し、GitHubが閲覧権限を判定</td>
+</tr>
+<tr>
+<td data-label="画面">AIからの提案</td>
+<td data-label="閲覧と入力">参加者が発生箇所、問題、改善案、確認方法を閲覧</td>
+<td data-label="保存時の確認">管理者が採用、見送り、報告を判断。見送り時は理由を残す。採用した本人だけに非公開の依頼を作る</td>
+</tr>
+<tr>
+<td data-label="画面">お問い合わせ</td>
+<td data-label="閲覧と入力">AWOP開発プロジェクトの現管理者に限り、報告時のプロジェクト名、手順名、症状、改善案を表示</td>
+<td data-label="保存時の確認">開くたびに所属と役割を照合し、閲覧を監査に記録。顧客のコードや元チケットへのリンクは表示しない</td>
+</tr>
+<tr>
+<td data-label="画面">運用通知</td>
+<td data-label="閲覧と入力">本番の運用担当者だけにバックアップの失敗を表示</td>
+<td data-label="保存時の確認">開発プロジェクトの管理者にも運用権限が必要</td>
+</tr>
+</tbody></table></div>
+<p>削除保留中は権限内の閲覧と管理者の削除再試行を残し、新規作業、設定変更、改善解析、報告の収集を止めます。</p>
+<div class="ref"><b>参照</b>要件15 顧客側の改善 / 要件16 AWOPへの報告 / AC-09 / AC-30 / AC-32 / AC-33 / AC-34 / AC-35</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  37</b></footer></section>
+<section tabindex="-1" id="p7" class="system" data-part="1-6" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>画面の状態と入力エラー</h2><div class="prose"><p>操作の可否は対象の版や本人の役割によって変わります。画面を開いてから確定するまでに他の人が操作した場合にも、利用者が次の行動を選べる表示にします。</p>
+<div class="scrolltable" role="region" aria-label="画面の状態と入力エラーの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 19%;">状況</th>
+<th scope="col" style="width: 39%;">画面での扱い</th>
+<th scope="col" style="width: 42%;">確認例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="状況">読み込み中</td>
+<td data-label="画面での扱い">対象名を残し、取得中の部分を区別する</td>
+<td data-label="確認例">未取得の件数を0件と表示しない</td>
+</tr>
+<tr>
+<td data-label="状況">該当なし</td>
+<td data-label="画面での扱い">一覧の条件と次にできる操作を示す</td>
+<td data-label="確認例">担当なしと実行可能な候補なしを区別</td>
+</tr>
+<tr>
+<td data-label="状況">入力不備</td>
+<td data-label="画面での扱い">該当欄の近くに理由を表示し、入力とエラーを関連付ける</td>
+<td data-label="確認例">空白のみのコメントは投稿できない</td>
+</tr>
+<tr>
+<td data-label="状況">送信中</td>
+<td data-label="画面での扱い">同じ判断を重ねて送らないよう、処理中の対象を示す</td>
+<td data-label="確認例">受領と承認を連打しても同じ操作を二重に確定しない</td>
+</tr>
+<tr>
+<td data-label="状況">版の競合</td>
+<td data-label="画面での扱い">現在の状態を取り直し、判断対象の変更を示す</td>
+<td data-label="確認例">他の人が確定した結果を古い内容で上書きしない</td>
+</tr>
+<tr>
+<td data-label="状況">通信失敗</td>
+<td data-label="画面での扱い">確定したか不明な操作と、拒否された操作を区別</td>
+<td data-label="確認例">結果を照合してから再実行の可否を判断</td>
+</tr>
+<tr>
+<td data-label="状況">権限の失効</td>
+<td data-label="画面での扱い">閲覧を続けられない情報を隠し、必要な認証や参加の手順を示す</td>
+<td data-label="確認例">前の画面に戻っても認可を再確認</td>
+</tr>
+</tbody></table></div>
+<h3>幅と入力手段</h3>
+<p>既存の画面設計案では1440px、768px、390pxで確認します。狭い画面では状態と次の判断を先に置き、詳細を一列で読み進めます。長いタイトルやIDも確認できるようにします。</p>
+<p>キーボードの移動順を表示順に合わせ、メニューを閉じたら開いた操作にフォーカスを返します。待機理由は色に加えて文言で示します。図は情報配置の例で、製品画面の実装結果とは区別します。</p>
+<div class="ref"><b>参照</b>作業画面の設計案 / 画面の参考資料 / 権限の一覧 / AC-07 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>07  /  37</b></footer></section>
+<section tabindex="-1" id="p8" class="system" data-part="1-7" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>画面幅と操作の切り替え</h2><div class="prose"><p>画面IDはこの設計書で参照する単位です。本人メニューや確認ダイアログにもIDを付けています。図は操作時の情報の配置例です。画面ごとに独立したURLを設けることや、例示した名称や値を固定することは前提にしていません。</p>
+<figure data-key="3" style="--diagram:274px"><svg aria-label="幅に応じたチケット詳細の配置" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 324" role="img" aria-labelledby="fig-view-width-title" aria-describedby="fig-view-width-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-width-title">幅に応じたチケット詳細の配置</title>
+  <desc id="fig-view-width-desc">横幅に余裕があればナビゲーションと並べ、幅が狭い場合は対象、待機理由、選べる操作を縦に並べる。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="324" fill="#f7faf9"></rect>
+  <rect x="12" y="10" width="475" height="304" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"></rect>
+  <rect x="503" y="10" width="263" height="304" rx="6" fill="#ffffff" stroke="#c3d4d7" stroke-width="1.4"></rect>
+  <text x="32" y="44" fill="#204a60" font-size="18" font-weight="700" text-anchor="start">横幅に余裕がある場合</text>
+  <text x="521" y="44" fill="#204a60" font-size="18" font-weight="700" text-anchor="start">幅の狭い画面</text>
+  <rect x="30" y="63" width="124" height="165" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="92" y="130" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">概要</text>
+  <text x="92" y="152" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">ボード</text>
+  <text x="92" y="174" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">承認</text>
+  <rect x="30" y="238" width="124" height="55" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="92" y="271" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">本人メニュー</text>
+  <rect x="165" y="63" width="302" height="55" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="316" y="97" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文管理  /  チケット詳細</text>
+  <rect x="165" y="129" width="302" height="91" rx="6" fill="#fffaf4" stroke="#b77b4e" stroke-width="1.6"></rect>
+  <text x="316" y="169" fill="#613e25" font-size="17" font-weight="700" text-anchor="middle">配送予定日の表示</text>
+  <text x="316" y="192" fill="#613e25" font-size="16" font-weight="550" text-anchor="middle">調査結果の反映待ち</text>
+  <rect x="165" y="231" width="302" height="62" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="316" y="268" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">調査結果を見る</text>
+  <rect x="520" y="63" width="229" height="45" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="634.5" y="91" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">注文管理  /  詳細</text>
+  <rect x="520" y="117" width="229" height="70" rx="6" fill="#fffaf4" stroke="#b77b4e" stroke-width="1.6"></rect>
+  <text x="634.5" y="146" fill="#613e25" font-size="17" font-weight="700" text-anchor="middle">配送予定日の表示</text>
+  <text x="634.5" y="170" fill="#613e25" font-size="16" font-weight="550" text-anchor="middle">調査結果の反映待ち</text>
+  <rect x="520" y="196" width="229" height="44" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="634.5" y="224" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">調査結果を見る</text>
+  <rect x="520" y="249" width="229" height="44" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="634.5" y="277" fill="#ffffff" font-size="16" font-weight="700" text-anchor="middle">移動  /  本人メニュー</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="画面幅と操作の切り替えの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 30%;">場面</th>
+<th scope="col" style="width: 70%;">操作と表示の関係</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="場面">一覧から詳細へ</td>
+<td data-label="操作と表示の関係">見出しで参加先と選んだ対象を確認できるようにする。幅が狭い場合は待機理由と利用できる操作を縦に並べる。プロジェクトの切り替えは下部の本人メニューから行う。</td>
+</tr>
+<tr>
+<td data-label="場面">確認が必要</td>
+<td data-label="操作と表示の関係">対象と処理後の影響を同じ画面に示す。キーボードで項目をたどり、閉じたら起点に戻る。取消しで何をやめるのかを明記する。</td>
+</tr>
+<tr>
+<td data-label="場面">情報が変わった</td>
+<td data-label="操作と表示の関係">操作時点で権限と対象を再確認する。更新前の状態に対する操作を続けず、現在の状態と次に選べる操作を表示する。</td>
+</tr>
+<tr>
+<td data-label="場面">待機と入力不備</td>
+<td data-label="操作と表示の関係">待機の理由と解除条件は文字で示す。入力不備は該当する項目に結び付け、入力者が訂正できるようにする。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="#p7">画面の状態と入力エラー</a> / 作業画面の設計案</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>08  /  37</b></footer></section>
+<section tabindex="-1" id="p9" class="system" data-part="1-8" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>画面別の索引</h2><div class="prose"><p>画面名を選ぶと、表示例と各操作の条件、操作後の結果を確認できます。依頼者と担当者が異なるときは、それぞれの立場で開ける情報を区別します。</p>
+<div class="scrolltable" role="region" aria-label="画面別の索引の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 17%;">参照ID</th>
+<th scope="col" style="width: 52%;">画面または操作</th>
+<th scope="col" style="width: 31%;">図の場面</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="参照ID">UI-01</td>
+<td data-label="画面または操作"><a href="#p11">ログインと招待の受諾</a></td>
+<td data-label="図の場面">参加前</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-02</td>
+<td data-label="画面または操作"><a href="#p12">本人メニューと参加先の切り替え</a></td>
+<td data-label="図の場面">利用者本人</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-03</td>
+<td data-label="画面または操作"><a href="#p13">概要と本人の担当</a></td>
+<td data-label="図の場面">自分の担当</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-04</td>
+<td data-label="画面または操作"><a href="#p14">自分の依頼と下書き</a></td>
+<td data-label="図の場面">本人のみ</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-05</td>
+<td data-label="画面または操作"><a href="#p15">Markdownの取り込みと契約の確認</a></td>
+<td data-label="図の場面">依頼者本人</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-06</td>
+<td data-label="画面または操作"><a href="#p16">初期計画と調査の反映</a></td>
+<td data-label="図の場面">契約承認後</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-07</td>
+<td data-label="画面または操作"><a href="#p17">チケットボードと優先度</a></td>
+<td data-label="図の場面">プロジェクト全体</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-08</td>
+<td data-label="画面または操作"><a href="#p18">実行先の選択と受領</a></td>
+<td data-label="図の場面">未割当</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-09</td>
+<td data-label="画面または操作"><a href="#p19">チケット詳細と関係図</a></td>
+<td data-label="図の場面">待機中</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-10</td>
+<td data-label="画面または操作"><a href="#p20">コメントと追加範囲の承認</a></td>
+<td data-label="図の場面">担当者の判断</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-11</td>
+<td data-label="画面または操作"><a href="#p21">承認の受信箱と判断</a></td>
+<td data-label="図の場面">現在の承認者</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-12</td>
+<td data-label="画面または操作"><a href="#p22">自動修正の上限と再指示</a></td>
+<td data-label="図の場面">待機中</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-13</td>
+<td data-label="画面または操作"><a href="#p23">成果物と検証結果の確認</a></td>
+<td data-label="図の場面">検証またはレビュー中</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-14</td>
+<td data-label="画面または操作"><a href="#p24">中止処理と変更の扱い</a></td>
+<td data-label="図の場面">中止処理中</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="#p10">管理と確認の索引</a> / <a href="#p8">画面幅と操作の切り替え</a></div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>09  /  37</b></footer></section>
+<section tabindex="-1" id="p10" class="system" data-part="1-9" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>管理と確認の索引</h2><div class="prose"><p>端末の登録や管理、構成の解析、改善と報告を調べるときは、操作する人の役割から確認できます。再承認と未読はチケット詳細に関係する表示です。</p>
+<div class="scrolltable" role="region" aria-label="管理と確認の索引の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 17%;">参照ID</th>
+<th scope="col" style="width: 52%;">画面または操作</th>
+<th scope="col" style="width: 31%;">図の場面</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="参照ID">UI-15</td>
+<td data-label="画面または操作"><a href="#p25">本人のRunnerと登録</a></td>
+<td data-label="図の場面">接続中</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-16</td>
+<td data-label="画面または操作"><a href="#p26">開発コンテナの登録と置き換え</a></td>
+<td data-label="図の場面">本人の端末</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-17</td>
+<td data-label="画面または操作"><a href="#p27">プロジェクトの参加者と役割</a></td>
+<td data-label="図の場面">Project Admin</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-18</td>
+<td data-label="画面または操作"><a href="#p28">リポジトリの連携と自動操作</a></td>
+<td data-label="図の場面">連携の確認</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-19</td>
+<td data-label="画面または操作"><a href="#p29">初回解析と一括再解析</a></td>
+<td data-label="図の場面">Project Admin</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-20</td>
+<td data-label="画面または操作"><a href="#p30">構成マップとコードグラフ</a></td>
+<td data-label="図の場面">確定版を表示</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-21</td>
+<td data-label="画面または操作"><a href="#p31">過去の作業の改善解析</a></td>
+<td data-label="図の場面">Project Admin</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-22</td>
+<td data-label="画面または操作"><a href="#p32">改善提案の採用と見送り</a></td>
+<td data-label="図の場面">判断前</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-23</td>
+<td data-label="画面または操作"><a href="#p33">AWOPへの報告と取消し</a></td>
+<td data-label="図の場面">送信前の確認</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-24</td>
+<td data-label="画面または操作"><a href="#p34">お問い合わせと本体の改善</a></td>
+<td data-label="図の場面">開発プロジェクト管理者</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-25</td>
+<td data-label="画面または操作"><a href="#p35">プロジェクト削除の確認と保留</a></td>
+<td data-label="図の場面">Project Admin</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-26</td>
+<td data-label="画面または操作"><a href="#p36">契約の再承認と計画の見直し</a></td>
+<td data-label="図の場面">担当者本人</td>
+</tr>
+<tr>
+<td data-label="参照ID">UI-27</td>
+<td data-label="画面または操作"><a href="#p37">未読の表示とチケットを開く操作</a></td>
+<td data-label="図の場面">担当者のWeb</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="#p9">画面別の索引</a> / <a href="#p8">画面幅と操作の切り替え</a></div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>10  /  37</b></footer></section>
+<section tabindex="-1" id="p11" class="system" data-part="1-10" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-01 ログインと招待の受諾</h2><div class="prose"><p>招待URLからGitHubで本人を確認し、招待先のメールで受け取ったコードを使います。参加完了までプロジェクト名と内部の情報は伏せます。</p>
+<figure data-key="4" style="--diagram:281px"><svg aria-label="ログインと招待の受諾" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-login-title" aria-describedby="fig-view-login-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-login-title">ログインと招待の受諾</title>
+  <desc id="fig-view-login-desc">参加前。アカウントはGitHubで確認済み。確認コードはメールに届いたコードを入力。有効期間は発行後10分間。操作は「拒否する」と「受諾する」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">招待の確認</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">参加前</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">アカウント</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">GitHubで確認済み</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">確認コード</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">メールに届いたコードを入力</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">有効期間</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">発行後10分間</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">拒否する</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">受諾する</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-01 ログインと招待の受諾の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">招待を開く</td>
+<td data-label="条件と入力">通常のログインと同じGitHub Appを使用。招待の有効期間は7日間。</td>
+<td data-label="結果と次の操作">未登録でも本人確認へ進める。失効・取消し・使用済みなら参加させない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">コード入力</td>
+<td data-label="条件と入力">再発行で古いコードを無効にし、試行回数を制限する。</td>
+<td data-label="結果と次の操作">無効なら理由を入力欄の近くに示し、新しいコードで確認し直す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">受諾・拒否</td>
+<td data-label="条件と入力">受諾時に未処理、期限、コード、発行者の現権限を再確認。</td>
+<td data-label="結果と次の操作">受諾は1人だけ。拒否した場合は所属を作らない。参加後に本人メニューを開ける。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p14" title="データベース設計書 14ページ">DB p.14</a> / API p.8 / シーケンス p.10 / 要件02 認証と参加 / AC-20 / AC-31 / AC-36</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>11  /  37</b></footer></section>
+<section tabindex="-1" id="p12" class="system" data-part="1-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-02 本人メニューと参加先の切り替え</h2><div class="prose"><p>画面下部の利用者名から開きます。本人のRunnerと切り替え可能な参加先を同じメニューで確認します。</p>
+<figure data-key="5" style="--diagram:281px"><svg aria-label="本人メニューと参加先の切り替え" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-switch-title" aria-describedby="fig-view-switch-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-switch-title">本人メニューと参加先の切り替え</title>
+  <desc id="fig-view-switch-desc">利用者本人。現在の参加先は注文管理。切り替え先は配送管理。本人のRunnerは開発用Mac ・ 接続中。操作は「Runnerを確認」と「配送管理へ切り替え」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">本人メニュー</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">利用者本人</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">現在の参加先</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文管理</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">切り替え先</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送管理</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">本人のRunner</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">開発用Mac ・ 接続中</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">Runnerを確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">配送管理へ切り替え</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-02 本人メニューと参加先の切り替えの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">利用者名</td>
+<td data-label="条件と入力">アプリの表示名を優先。未設定ならGitHubアカウント名。</td>
+<td data-label="結果と次の操作">メニューを閉じると開いた利用者名にフォーカスを戻す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">参加先を選ぶ</td>
+<td data-label="条件と入力">現在の所属を照合し、選んだプロジェクトの概要を取り直す。</td>
+<td data-label="結果と次の操作">切り替え前の応答が遅れても表示しない。参加先がなければ空の状態を示す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再試行・終了</td>
+<td data-label="条件と入力">取得失敗では再試行できる。ログアウトは本人のセッションを終了する。</td>
+<td data-label="結果と次の操作">取得失敗と参加先なしを区別する。別タブで更新しても再ログインが必要。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p14" title="データベース設計書 14ページ">DB p.14</a> / API p.8 / シーケンス p.10 / 要件02 認証と参加 / AC-20 / AC-31 / AC-36</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>12  /  37</b></footer></section>
+<section tabindex="-1" id="p13" class="system" data-part="1-12" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-03 概要と本人の担当</h2><div class="prose"><p>プロジェクトを開いた直後に、自分が担当する作業と自分が判断する承認を確認します。全員の作業を見る入口はボードです。</p>
+<figure data-key="6" style="--diagram:281px"><svg aria-label="概要と本人の担当" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-home-title" aria-describedby="fig-view-home-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-home-title">概要と本人の担当</title>
+  <desc id="fig-view-home-desc">自分の担当。判断が必要は配送予定日を表示 ・ 追加範囲の承認。進められる作業は納期の表示確認 ・ 受領可能。プロジェクト構成は注文Web ・ 分析済み。操作は「ボードを見る」と「判断内容を確認」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">注文管理  /  概要</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">自分の担当</text>
+  <rect x="24" y="72" width="732" height="54" rx="6" fill="#e1f3ed" stroke="#75aa9f" stroke-width="1.4"></rect>
+  <text x="45" y="106" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">判断が必要</text>
+  <text x="248" y="106" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">配送予定日を表示 ・ 追加範囲の承認</text>
+  <rect x="24" y="133" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="167" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">進められる作業</text>
+  <text x="248" y="167" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">納期の表示確認 ・ 受領可能</text>
+  <rect x="24" y="194" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="228" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">プロジェクト構成</text>
+  <text x="248" y="228" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">注文Web ・ 分析済み</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">ボードを見る</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">判断内容を確認</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-03 概要と本人の担当の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">自分の担当</td>
+<td data-label="条件と入力">本人の識別情報と担当者が一致するチケットを表示。</td>
+<td data-label="結果と次の操作">本人を確認できなければ一覧を確定せず、取得失敗を示す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">承認</td>
+<td data-label="条件と入力">本人が現在の承認者である項目を優先し、対象と理由を表示。</td>
+<td data-label="結果と次の操作">選択時に閲覧条件を再確認し、該当する判断の詳細を開く。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">構成</td>
+<td data-label="条件と入力">リポジトリの行から構成を開く。確定した現行版がある場合に分析済みとする。</td>
+<td data-label="結果と次の操作">下書きだけなら未分析。選んだリポジトリと異なる構成を出さない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p50" title="データベース設計書 50ページ">DB p.50</a> / API p.11 / シーケンス p.14 / 要件17 Markdownからの依頼作成 / AC-01 / AC-24</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>13  /  37</b></footer></section>
+<section tabindex="-1" id="p14" class="system" data-part="1-13" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-04 自分の依頼と下書き</h2><div class="prose"><p>参加中のProject AdminとMemberが、自分で作成した依頼と取り込み時に選ばなかった候補を開きます。</p>
+<figure data-key="7" style="--diagram:281px"><svg aria-label="自分の依頼と下書き" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-personal-title" aria-describedby="fig-view-personal-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-personal-title">自分の依頼と下書き</title>
+  <desc id="fig-view-personal-desc">本人のみ。相談中は配送予定日を表示。保存した候補は配達完了メールの文面を変更。公開範囲は候補は自分だけが閲覧可能。操作は「新しく相談」と「候補を開く」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">相談  /  自分の依頼</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">本人のみ</text>
+  <rect x="24" y="72" width="732" height="54" rx="6" fill="#e1f3ed" stroke="#75aa9f" stroke-width="1.4"></rect>
+  <text x="45" y="106" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">相談中</text>
+  <text x="248" y="106" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">配送予定日を表示</text>
+  <rect x="24" y="133" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="167" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">保存した候補</text>
+  <text x="248" y="167" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">配達完了メールの文面を変更</text>
+  <rect x="24" y="194" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="228" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">公開範囲</text>
+  <text x="248" y="228" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">候補は自分だけが閲覧可能</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">新しく相談</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">候補を開く</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-04 自分の依頼と下書きの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">新規相談</td>
+<td data-label="条件と入力">Webまたは本人のLocal Runnerから開始。Viewerには作成を許可しない。</td>
+<td data-label="結果と次の操作">選択したプロジェクトで本人を依頼者とする。会話は他の参加者に返さない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">候補を再開</td>
+<td data-label="条件と入力">保存から30日以内の本人の候補を指定する。</td>
+<td data-label="結果と次の操作">元のMarkdownを読み込まず、内容確認から再開。削除済みなら再開しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">依頼を開く</td>
+<td data-label="条件と入力">契約の版、質問、回答と承認の入口を照合する。</td>
+<td data-label="結果と次の操作">公開後も会話は本人限定。ほかの候補への承認や公開は行わない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p50" title="データベース設計書 50ページ">DB p.50</a> / API p.11 / シーケンス p.14 / 要件17 Markdownからの依頼作成 / AC-01 / AC-24</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>14  /  37</b></footer></section>
+<section tabindex="-1" id="p15" class="system" data-part="1-14" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-05 Markdownの取り込みと契約の確認</h2><div class="prose"><p>相談画面でファイルを選ぶか、Local Runner上の対話でローカルパスを指定します。標準テンプレートと自由書式の両方を扱います。</p>
+<figure data-key="8" style="--diagram:281px"><svg aria-label="Markdownの取り込みと契約の確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-markdown-title" aria-describedby="fig-view-markdown-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-markdown-title">Markdownの取り込みと契約の確認</title>
+  <desc id="fig-view-markdown-desc">依頼者本人。選択した候補は注文履歴に配送予定日を表示。ほかの候補は配達完了メールの文面を変更。確認事項は予定日が未定のときの表示。操作は「内容を訂正」と「この候補で相談」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">相談  /  要望の確認</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">依頼者本人</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">選択した候補</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文履歴に配送予定日を表示</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">ほかの候補</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配達完了メールの文面を変更</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">確認事項</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">予定日が未定のときの表示</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">内容を訂正</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">この候補で相談</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-05 Markdownの取り込みと契約の確認の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">読み込み</td>
+<td data-label="条件と入力">独立した要望を分け、標準項目に整理したプレビューを表示。</td>
+<td data-label="結果と次の操作">候補単位で読み違いを訂正。読み込んだだけでは契約を承認しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">候補を選ぶ</td>
+<td data-label="条件と入力">今回進める候補を選択し、未選択分を一つずつ本人用に保存。</td>
+<td data-label="結果と次の操作">選んだ候補の矛盾と不明点を確認。ほかの候補は選択なしで実行しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">版を承認</td>
+<td data-label="条件と入力">元の入口で目的、除外範囲、受け入れ条件、検証方法などを確認。</td>
+<td data-label="結果と次の操作">版が変わったら内容を再取得。承認した版をもとに初期計画を作成する。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p50" title="データベース設計書 50ページ">DB p.50</a> / API p.11 / シーケンス p.14 / 要件17 Markdownからの依頼作成 / AC-01 / AC-24</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>15  /  37</b></footer></section>
+<section tabindex="-1" id="p16" class="system" data-part="1-15" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-06 初期計画と調査の反映</h2><div class="prose"><p>依頼者は承認した契約と計画を照合できます。参加者はチケットの依存先から、調査で確認する内容と結果をたどれます。</p>
+<figure data-key="9" style="--diagram:281px"><svg aria-label="初期計画と調査の反映" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-plan-title" aria-describedby="fig-view-plan-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-plan-title">初期計画と調査の反映</title>
+  <desc id="fig-view-plan-desc">契約承認後。承認した版は第2版 ・ 注文履歴の表示。調査は配送情報の取得元を確認 ・ 読み取り専用。実装は配送予定日を表示 ・ 調査結果の反映待ち。操作は「契約版を確認」と「調査チケットを開く」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日の表示  /  計画</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">契約承認後</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">承認した版</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">第2版 ・ 注文履歴の表示</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">調査</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送情報の取得元を確認 ・ 読み取り専用</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">実装</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送予定日を表示 ・ 調査結果の反映待ち</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約版を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">調査チケットを開く</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-06 初期計画と調査の反映の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">初期計画</td>
+<td data-label="条件と入力">判断に足りない情報があるときだけ、確認事項と調査範囲を表示。</td>
+<td data-label="結果と次の操作">必要な調査と実装を一緒に作成。影響候補だけで許可範囲は増やさない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">調査結果</td>
+<td data-label="条件と入力">対象、変更箇所、根拠、検証方法を実装側からも確認できる。</td>
+<td data-label="結果と次の操作">結果の反映前は受領不可。追加の判断や契約変更が必要なら理由を表示。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">変更不要</td>
+<td data-label="条件と入力">変更が要らない根拠と確かめ方を表示する。</td>
+<td data-label="結果と次の操作">担当者が実装を受領し検証・評価する。調査だけで完了にしない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p45" title="データベース設計書 45ページ">DB p.45</a> / API p.12 / シーケンス p.15 / 要件17 承認後の初期計画 / AC-07 / AC-16 / AC-19</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>16  /  37</b></footer></section>
+<section tabindex="-1" id="p17" class="system" data-part="1-16" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-07 チケットボードと優先度</h2><div class="prose"><p>全参加者が公開されたチケットを確認できます。次に受領できる候補は本人の条件で絞り、一覧の表示と区別します。</p>
+<figure data-key="10" style="--diagram:281px"><svg aria-label="チケットボードと優先度" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-board-title" aria-describedby="fig-view-board-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-board-title">チケットボードと優先度</title>
+  <desc id="fig-view-board-desc">プロジェクト全体。本人の担当は配送予定日を表示 ・ 優先度 中。未割当は表示文言を統一 ・ 優先度 高。待機中は納期の計算を修正 ・ 依頼者の再承認待ち。操作は「依存先を確認」と「受領候補を見る」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">注文管理  /  チケットボード</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">プロジェクト全体</text>
+  <rect x="24" y="72" width="732" height="54" rx="6" fill="#e1f3ed" stroke="#75aa9f" stroke-width="1.4"></rect>
+  <text x="45" y="106" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">本人の担当</text>
+  <text x="248" y="106" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">配送予定日を表示 ・ 優先度 中</text>
+  <rect x="24" y="133" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="167" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">未割当</text>
+  <text x="248" y="167" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">表示文言を統一 ・ 優先度 高</text>
+  <rect x="24" y="194" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="228" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">待機中</text>
+  <text x="248" y="228" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">納期の計算を修正 ・ 依頼者の再承認待ち</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">依存先を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">受領候補を見る</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-07 チケットボードと優先度の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">表示</td>
+<td data-label="条件と入力">担当、グループ、状態、優先度、待機理由、次の判断者を示す。</td>
+<td data-label="結果と次の操作">本人が再承認する対象から、元の相談経路を確認できる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">優先度の変更</td>
+<td data-label="条件と入力">高・中・低から選択。新規は中。管理者は全件、Memberは自分の担当だけ。</td>
+<td data-label="結果と次の操作">保存時に参加・役割・担当を再照合。Viewerは変更不可。拒否時は最新値を表示。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">候補の順序</td>
+<td data-label="条件と入力">本人の担当、未割当の順。区分内は優先度、他者の後続作業の有無、先着順。</td>
+<td data-label="結果と次の操作">依存待ち、競合、同じ変更対象の順番待ちは優先度で追い越せない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / API p.13 / シーケンス p.16 / 要件17 次に着手するチケットの提案 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>17  /  37</b></footer></section>
+<section tabindex="-1" id="p18" class="system" data-part="1-17" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-08 実行先の選択と受領</h2><div class="prose"><p>未割当を引き受ける例です。本人に割り当てることと、選んだRunnerで実行を始めることを操作の近くに明示します。</p>
+<figure data-key="11" style="--diagram:281px"><svg aria-label="実行先の選択と受領" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-select-title" aria-describedby="fig-view-select-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-select-title">実行先の選択と受領</title>
+  <desc id="fig-view-select-desc">未割当。今回の実行先は注文Web用コンテナ ・ 選択中。ほかの候補は開発用Mac。確定後は選んだ端末でこの作業を開始。操作は「選び直す」と「自分に割り当てて受領」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">表示文言を統一  /  受領</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">未割当</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">今回の実行先</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web用コンテナ ・ 選択中</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">ほかの候補</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">開発用Mac</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">確定後</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">選んだ端末でこの作業を開始</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">選び直す</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">自分に割り当てて受領</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-08 実行先の選択と受領の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">実行先</td>
+<td data-label="条件と入力">本人が所有する実行可能な端末を名前で選択。1台なら選択を省略。</td>
+<td data-label="結果と次の操作">0台なら理由と接続・実行許可の確認先を表示。選択は今回の1件だけ。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">受領</td>
+<td data-label="条件と入力">本人の担当か未割当を選ぶ。本人の意思と対象が明確なら再確認を必須にしない。</td>
+<td data-label="結果と次の操作">成功後に担当、実行先、状態を反映。先に他者が受領したら最新の担当を表示。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">直前の切断</td>
+<td data-label="条件と入力">確定時に選択先と作業範囲を再確認する。</td>
+<td data-label="結果と次の操作">失敗時は割当だけを残さず選び直す。対話からの受領は操作中のRunnerに限定。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / API p.13 / シーケンス p.16 / 要件17 次に着手するチケットの提案 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>18  /  37</b></footer></section>
+<section tabindex="-1" id="p19" class="system" data-part="1-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-09 チケット詳細と関係図</h2><div class="prose"><p>担当者と着手可否を確認し、待機中なら判断者と解除条件を依存先ごとに確認します。関係図では一つの線が一つの依存を示し、関連するチケットを相互に開けます。</p>
+<figure data-key="12" style="--diagram:313px"><svg aria-label="チケット詳細と関係図" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 370" role="img" aria-labelledby="fig-view-relations-title" aria-describedby="fig-view-relations-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-relations-title">チケット詳細と関係図</title>
+  <desc id="fig-view-relations-desc">待機中。先行する調査は配送情報の取得元を確認 ・ 完了。解除条件は調査結果を実装内容に反映。後続の作業は注文履歴の表示を確認 ・ 着手不可。操作は「調査結果を見る」と「先行チケットを開く」。</desc>
+  <defs>
+    <marker id="fig-view-relations-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
+    </marker>
+  </defs>
+  <rect width="780" height="370" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日を表示  /  関係</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">待機中</text>
+  <text x="53" y="106" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">先行する調査</text>
+  <rect x="220" y="72" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="474.5" y="104" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">配送情報の取得元を確認 ・ 完了</text>
+  <path d="M474 124 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-relations-next)"></path>
+  <text x="53" y="186" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">解除条件</text>
+  <rect x="220" y="152" width="509" height="52" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="474.5" y="184" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">調査結果を実装内容に反映</text>
+  <path d="M474 204 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-relations-next)"></path>
+  <text x="53" y="266" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">後続の作業</text>
+  <rect x="220" y="232" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="474.5" y="264" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文履歴の表示を確認 ・ 着手不可</text>
+  <rect x="281" y="305" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="334" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">調査結果を見る</text>
+  <rect x="500" y="305" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="335" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">先行チケットを開く</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-09 チケット詳細と関係図の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">関係を開く</td>
+<td data-label="条件と入力">先行と後続のチケットごとに状態、担当者、着手可否と解除条件を表示。</td>
+<td data-label="結果と次の操作">各チケットの詳細で検証結果や成果物を確認。グループ内の担当者は個別に示す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再調査</td>
+<td data-label="条件と入力">調査中止後に同じ範囲で続ける場合、新しい調査と元の実装を結ぶ。</td>
+<td data-label="結果と次の操作">実装のIDは維持する。再調査の完了と反映まで受領を無効にする。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">競合</td>
+<td data-label="条件と入力">同じ対象を使う先行作業と、解消に必要な判断を確認する。</td>
+<td data-label="結果と次の操作">解除時に最新の条件を再確認。ほかの独立した候補は引き続き選べる。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p45" title="データベース設計書 45ページ">DB p.45</a> / API p.12 / シーケンス p.15 / 要件17 承認後の初期計画 / AC-07 / AC-16 / AC-19</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>19  /  37</b></footer></section>
+<section tabindex="-1" id="p20" class="system" data-part="1-19" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-10 コメントと追加範囲の承認</h2><div class="prose"><p>参加者はViewerを含めてコメントできます。追加ファイルを変更する前に、担当者は対象のコメントと結び付いた承認依頼をWebで開きます。</p>
+<figure data-key="13" style="--diagram:281px"><svg aria-label="コメントと追加範囲の承認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-comments-title" aria-describedby="fig-view-comments-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-comments-title">コメントと追加範囲の承認</title>
+  <desc id="fig-view-comments-desc">担当者の判断。現状は一覧に予定日が渡っていない。追加対象は注文Web ・ src/order.ts。必要な変更は一覧へ予定日の値を渡す。操作は「コメントを確認」と「承認依頼を開く」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日を表示  /  追加修正</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">担当者の判断</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">現状</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">一覧に予定日が渡っていない</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">追加対象</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web ・ src/order.ts</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">必要な変更</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">一覧へ予定日の値を渡す</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">コメントを確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">承認依頼を開く</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-10 コメントと追加範囲の承認の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">コメント投稿</td>
+<td data-label="条件と入力">投稿者、時刻、本文を表示。空白だけなら入力欄で理由を示す。</td>
+<td data-label="結果と次の操作">失敗時は再試行できる。コメント投稿自体で承認や再開はしない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">追加の理由</td>
+<td data-label="条件と入力">現状、現範囲で対応できない理由、各リポジトリ・相対パス・変更内容を読む。</td>
+<td data-label="結果と次の操作">契約内なら担当者が判断。契約外なら全体を止め、依頼者の再承認へ進む。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">判断後</td>
+<td data-label="条件と入力">承認時は競合と追加範囲の確保を再確認。却下時は次の指示まで当該案と代案を止める。</td>
+<td data-label="結果と次の操作">独立作業が続く間は作業中。承認を待つ作業だけなら待機理由と解除条件を示す。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.15 / シーケンス p.19・シーケンス p.20・シーケンス p.21 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>20  /  37</b></footer></section>
+<section tabindex="-1" id="p21" class="system" data-part="1-20" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-11 承認の受信箱と判断</h2><div class="prose"><p>承認者本人の案件を優先して表示します。対象を選ぶと、判断に使う資料と現在の承認者、実行できる操作が同じ場所に並びます。</p>
+<figure data-key="14" style="--diagram:281px"><svg aria-label="承認の受信箱と判断" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-gate-title" aria-describedby="fig-view-gate-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-gate-title">承認の受信箱と判断</title>
+  <desc id="fig-view-gate-desc">現在の承認者。対象は注文履歴の表示条件。確認事項は配送予定日が不明な場合の扱い。判断材料は調査結果と契約版。操作は「根拠を開く」と「判断を確認」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">承認の受信箱  /  判断</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">現在の承認者</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">対象</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文履歴の表示条件</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">確認事項</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送予定日が不明な場合の扱い</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">判断材料</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">調査結果と契約版</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">根拠を開く</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">判断を確認</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-11 承認の受信箱と判断の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">詳細の閲覧</td>
+<td data-label="条件と入力">現在の承認者と対象の担当者に限定。未割当で開いている案件は割当を行う管理者も閲覧可。</td>
+<td data-label="結果と次の操作">直接URLから開いても同じ条件。担当者として読めるだけで判断権は得ない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">判断</td>
+<td data-label="条件と入力">種別と権限に応じて承認、却下、差し戻し、別の承認者への引き継ぎを扱う。</td>
+<td data-label="結果と次の操作">判断対象が変わったら再取得し、古い状態で確定しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再提出</td>
+<td data-label="条件と入力">差し戻し後は必要な調査等の根拠を添えて同じ案件を同じ承認者に戻す。</td>
+<td data-label="結果と次の操作">履歴を保持し、再提出だけで承認済みにしない。中止確認の二択とは分ける。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p26" title="データベース設計書 26ページ">DB p.26</a> / API p.14 / シーケンス p.18 / 要件07 判定までの流れ / AC-04 / AC-05 / AC-15 / AC-23 / AC-11 / AC-22</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>21  /  37</b></footer></section>
+<section tabindex="-1" id="p22" class="system" data-part="1-21" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-12 自動修正の上限と再指示</h2><div class="prose"><p>3回目の修正も不合格なら担当者本人がWebのチケット詳細で判断します。受領時に使った対話が終了していても操作できます。</p>
+<figure data-key="15" style="--diagram:281px"><svg aria-label="自動修正の上限と再指示" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-retry-title" aria-describedby="fig-view-retry-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-retry-title">自動修正の上限と再指示</title>
+  <desc id="fig-view-retry-desc">待機中。未達の条件は未定の場合に空欄が残る。これまでの修正は初回と各修正後の結果を確認。次の案は日付がない場合の表示を統一。操作は「質問する」と「修正の実行を指示」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日を表示  /  修正履歴</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">待機中</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">未達の条件</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">未定の場合に空欄が残る</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">これまでの修正</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">初回と各修正後の結果を確認</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">次の案</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">日付がない場合の表示を統一</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">質問する</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">修正の実行を指示</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-12 自動修正の上限と再指示の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">履歴</td>
+<td data-label="条件と入力">初回の検証、各回の変更と検証結果、未達項目と理由を示す。</td>
+<td data-label="結果と次の操作">指摘内容が変わっても上限を戻さない。初回実装は修正回数に含めない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">判断材料</td>
+<td data-label="条件と入力">原因の見立て、方針と根拠、次の箇所・方法、前回との違いと検証方法を示す。</td>
+<td data-label="結果と次の操作">判定できない点は未確認と表示。閲覧、質問、訂正だけでは待機を維持。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再指示</td>
+<td data-label="条件と入力">本人が修正の実行を指示し、必要な承認と再開条件がそろったら続行。</td>
+<td data-label="結果と次の操作">直後の修正を1回目として最大3回。再送で枠を増やさず、再び不合格なら待機。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.15 / シーケンス p.20 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>22  /  37</b></footer></section>
+<section tabindex="-1" id="p23" class="system compact" data-part="1-22" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-13 成果物と検証結果の確認</h2><div class="prose"><p>担当者は検証済みの変更が基準ブランチに取り込まれたかを確認します。根拠と成果物は閲覧権限の範囲で開けます。</p>
+<figure data-key="16" style="--diagram:281px"><svg aria-label="成果物と検証結果の確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-validation-title" aria-describedby="fig-view-validation-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-validation-title">成果物と検証結果の確認</title>
+  <desc id="fig-view-validation-desc">検証またはレビュー中。対象は注文Web ・ 注文履歴の変更。検証と評価は検証合格 ・ 評価合格。統合はドラフトPR作成済み ・ 統合未確認。操作は「根拠を開く」と「統合結果を確認」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日を表示  /  検証</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">検証またはレビュー中</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">対象</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web ・ 注文履歴の変更</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">検証と評価</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">検証合格 ・ 評価合格</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">統合</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">ドラフトPR作成済み ・ 統合未確認</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">根拠を開く</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">統合結果を確認</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-13 成果物と検証結果の確認の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">変更がある場合</td>
+<td data-label="条件と入力">検証結果、評価結果、対象の版、実行、成果物と未解決の判断を照合。</td>
+<td data-label="結果と次の操作">本人の明示操作で検証、Commit、Push、ドラフトPR作成へ進める。失敗時は後続操作を止める。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">統合を確認</td>
+<td data-label="条件と入力">ドラフトPR作成後はレビュー中（<code>REVIEW</code>）。Runnerがオフラインならこの状態を維持する。</td>
+<td data-label="結果と次の操作">再接続後に確認を再実行。全条件がそろえばマップの更新を待たずに完了する。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">追跡中のPRで確認できない</td>
+<td data-label="条件と入力">待機中（<code>WAITING</code>）に切り替え、担当者が対象リポジトリとPR番号またはコミットSHAを指定する。</td>
+<td data-label="結果と次の操作">候補は自動探索しない。指定しない場合はリモートの再取得、根拠の追加、中止を選べる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">指定した統合先を照合</td>
+<td data-label="条件と入力">Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消されていないことを確認する。</td>
+<td data-label="結果と次の操作">指定だけでは完了しない。不一致なら待機中のまま理由を示す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">変更がない場合</td>
+<td data-label="条件と入力">受領後に変更不要の根拠を確かめ、検証と評価の結果を確認する。</td>
+<td data-label="結果と次の操作">両方合格し未解決の承認待ちがなければGit操作なしで完了できる。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / API p.17 / シーケンス p.6 / 要件17 実装Taskの完了と構成マップの更新 / AC-02 / AC-13 / AC-14 / AC-18 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>23  /  37</b></footer></section>
+<section tabindex="-1" id="p24" class="system" data-part="1-23" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-14 中止処理と変更の扱い</h2><div class="prose"><p>外部でのGit操作の結果が不明な場合や、検証時の内容と差がある場合に、担当者が対象の変更を確認します。</p>
+<figure data-key="17" style="--diagram:281px"><svg aria-label="中止処理と変更の扱い" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-cancel-title" aria-describedby="fig-view-cancel-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-cancel-title">中止処理と変更の扱い</title>
+  <desc id="fig-view-cancel-desc">中止処理中。確認理由は検証後に変更あり。リモートはドラフトPRあり ・ 未統合。保護中の範囲は注文履歴の表示。操作は「変更を残す」と「キャンセルする」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">中止の確認  /  配送予定日を表示</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">中止処理中</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">確認理由</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">検証後に変更あり</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">リモート</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">ドラフトPRあり ・ 未統合</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">保護中の範囲</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文履歴の表示</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">変更を残す</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#704126" stroke="#704126" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">キャンセルする</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-14 中止処理と変更の扱いの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">変更を残す</td>
+<td data-label="条件と入力">中止を取り消す。未統合なら通常の作業に戻す。</td>
+<td data-label="結果と次の操作">統合済みならリモートの内容を再検証する。判断画面に別の選択肢を加えない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">キャンセルする</td>
+<td data-label="条件と入力">未統合なら開いたPRを閉じて専用ブランチを削除。統合済みなら打ち消しの依頼へ。</td>
+<td data-label="結果と次の操作">リモートを確認できるまで予約を維持。統合済みの場合、打ち消しの統合後に中止を確定。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">端末での整理失敗</td>
+<td data-label="条件と入力">別画面で段階、理由、試行数、最終日時、チケットIDとRunner名を示す。</td>
+<td data-label="結果と次の操作">操作は「再試行」と「手順を表示」。全段階完了まで利用可能に戻さない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / API p.17 / シーケンス p.23 / 要件17 実装Taskの完了と構成マップの更新 / AC-02 / AC-13 / AC-14 / AC-18 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>24  /  37</b></footer></section>
+<section tabindex="-1" id="p25" class="system" data-part="1-24" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-15 本人のRunnerと登録</h2><div class="prose"><p>本人メニューから、本人が所有する端末ごとの接続、受領設定、実行枠と利用できるリポジトリを確認します。</p>
+<figure data-key="18" style="--diagram:281px"><svg aria-label="本人のRunnerと登録" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-runners-title" aria-describedby="fig-view-runners-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-runners-title">本人のRunnerと登録</title>
+  <desc id="fig-view-runners-desc">接続中。新しい作業の受領は一時停止中。実行中は配送予定日を表示 ・ 継続中。実行許可は注文Web。操作は「導入手順を開く」と「受領を再開」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">本人のRunner  /  開発用Mac</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">接続中</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">新しい作業の受領</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">一時停止中</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">実行中</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送予定日を表示 ・ 継続中</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">実行許可</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">導入手順を開く</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">受領を再開</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-15 本人のRunnerと登録の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">登録</td>
+<td data-label="条件と入力">本人が登録コードを発行し、対象のアプリまたはコンテナで使用する。</td>
+<td data-label="結果と次の操作">端末の登録後も、対象の実行許可と接続・実行準備が整うまで受領させない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">一時停止と再開</td>
+<td data-label="条件と入力">Runnerを指定して新しい受領を制御する。</td>
+<td data-label="結果と次の操作">進行中の処理は維持する。再開後も本人が受領するまで作業は始まらない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">Mac版の更新</td>
+<td data-label="条件と入力">通知からアプリを開き「更新する」を押す。実行中は更新も予約もしない。</td>
+<td data-label="結果と次の操作">終了後にもう一度操作する。更新後は準備を再確認。失敗時は旧版と設定を残して停止。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / API p.10 / シーケンス p.12・シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>25  /  37</b></footer></section>
+<section tabindex="-1" id="p26" class="system" data-part="1-25" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-16 開発コンテナの登録と置き換え</h2><div class="prose"><p>Webで手順と登録コードを確認し、Linux開発コンテナの端末で操作します。図は作り直したときの確認項目です。</p>
+<figure data-key="19" style="--diagram:281px"><svg aria-label="開発コンテナの登録と置き換え" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-container-title" aria-describedby="fig-view-container-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-container-title">開発コンテナの登録と置き換え</title>
+  <desc id="fig-view-container-desc">本人の端末。対象は注文Webの新しいコンテナ。置き換える登録は自分の旧コンテナ。登録後は実行許可を改めて設定。操作は「登録内容を確認」と「端末で登録」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">開発コンテナ  /  登録の確認</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">本人の端末</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">対象</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Webの新しいコンテナ</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">置き換える登録</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">自分の旧コンテナ</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">登録後</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">実行許可を改めて設定</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">登録内容を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">端末で登録</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-16 開発コンテナの登録と置き換えの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">個人・チーム</td>
+<td data-label="条件と入力">個人で導入するか共通設定に組み込み、各自が登録する。初期状態は受領停止。</td>
+<td data-label="結果と次の操作">本人がコンテナ内のRunner CLIで対象を選んで実行を許可。設定保存と接続・準備の確認後に受領可能。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再起動・更新</td>
+<td data-label="条件と入力">同じコンテナは同じIDで接続し、中断した作業を照合する。</td>
+<td data-label="結果と次の操作">受領の一時停止を維持。更新は同じ登録・許可のまま。起動だけで受領や重い解析はしない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">作り直し</td>
+<td data-label="条件と入力">本人が指定した旧登録だけを置換。別の端末を追加する場合と区別する。</td>
+<td data-label="結果と次の操作">新IDとし、旧作業を自動移管しない。削除は登録解除の確認後に対象のRunnerだけ行う。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / API p.10 / シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>26  /  37</b></footer></section>
+<section tabindex="-1" id="p27" class="system" data-part="1-26" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-17 プロジェクトの参加者と役割</h2><div class="prose"><p>Project Adminが設定から招待し、参加者ごとに管理用の役割を割り当てます。図の入力例は新しい招待です。</p>
+<figure data-key="20" style="--diagram:281px"><svg aria-label="プロジェクトの参加者と役割" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-members-title" aria-describedby="fig-view-members-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-members-title">プロジェクトの参加者と役割</title>
+  <desc id="fig-view-members-desc">Project Admin。宛先は招待先のメールアドレス。役割はMember。参加条件はGitHubログインとメールの確認。操作は「参加者に戻る」と「招待を発行」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">設定  /  参加者を招待</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">Project Admin</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">宛先</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">招待先のメールアドレス</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">役割</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">Member</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">参加条件</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">GitHubログインとメールの確認</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">参加者に戻る</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">招待を発行</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-17 プロジェクトの参加者と役割の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">招待</td>
+<td data-label="条件と入力">メールアドレスと役割を指定。未登録の相手にも発行できる。</td>
+<td data-label="結果と次の操作">同一宛先への再発行で以前の未処理分を失効。管理者は未処理の招待を取り消せる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">役割を変更</td>
+<td data-label="条件と入力">Project Admin、Member、Viewerから選ぶ。作成者の管理者権限は固定。</td>
+<td data-label="結果と次の操作">役割ごとの操作権限は固定。個別の権限編集や作成権限の切り替えを設けない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">参加を解除</td>
+<td data-label="条件と入力">対象者の表示名を確認ダイアログに示す。最後の有効な管理者を失う変更は拒否。</td>
+<td data-label="結果と次の操作">解除後はWebとRunnerからの権限を失効し、進行中の作業を安全に停止する。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p3" title="データベース設計書 3ページ">DB p.3</a> / API p.9 / シーケンス p.10 / 要件17 GitHub認証と非公開リポジトリの連携 / AC-20 / AC-23 / AC-31 / AC-10</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>27  /  37</b></footer></section>
+<section tabindex="-1" id="p28" class="system" data-part="1-27" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-18 リポジトリの連携と自動操作</h2><div class="prose"><p>新規プロジェクト作成時と、管理者が既存プロジェクトへリポジトリを追加するときの確認項目です。</p>
+<figure data-key="21" style="--diagram:281px"><svg aria-label="リポジトリの連携と自動操作" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-repo-title" aria-describedby="fig-view-repo-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-repo-title">リポジトリの連携と自動操作</title>
+  <desc id="fig-view-repo-desc">連携の確認。対象は注文Web ・ 非公開。基準ブランチはmain。確認する権限はGitHub App と操作する本人。操作は「連携条件を見る」と「登録する」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">設定  /  リポジトリ</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">連携の確認</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">対象</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web ・ 非公開</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">基準ブランチ</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">main</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">確認する権限</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">GitHub App と操作する本人</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">連携条件を見る</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">登録する</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-18 リポジトリの連携と自動操作の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">連携</td>
+<td data-label="条件と入力">URLと基準ブランチを指定。組織の非公開リポジトリの初回連携では本人の対象管理権限も確認。</td>
+<td data-label="結果と次の操作">確認できなければ登録・解析を始めない。App設定や本人の再認可を案内する。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">登録後</td>
+<td data-label="条件と入力">初回解析を予約。実行許可、接続先フォルダ、権限が整うと読み取り専用で開始。</td>
+<td data-label="結果と次の操作">解析結果は下書き。管理者が確定するまで現行版にはしない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">自動操作</td>
+<td data-label="条件と入力">Commit、Push、ドラフトPR作成の設定を確認。</td>
+<td data-label="結果と次の操作">自動操作が無効でも条件を満たす担当者は手動で開始可能。PushとPR作成は受領者本人の権限で行う。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p3" title="データベース設計書 3ページ">DB p.3</a> / API p.9 / シーケンス p.11 / 要件17 GitHub認証と非公開リポジトリの連携 / AC-20 / AC-23 / AC-31 / AC-10</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>28  /  37</b></footer></section>
+<section tabindex="-1" id="p29" class="system" data-part="1-28" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-19 初回解析と一括再解析</h2><div class="prose"><p>リポジトリの行から構成画面を開きます。一括再解析でも結果と確定操作はリポジトリごとに扱います。</p>
+<figure data-key="22" style="--diagram:281px"><svg aria-label="初回解析と一括再解析" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-analysis-title" aria-describedby="fig-view-analysis-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-analysis-title">初回解析と一括再解析</title>
+  <desc id="fig-view-analysis-desc">Project Admin。注文Webは確定版あり ・ 再解析可能。配送APIは確定版あり ・ 再解析可能。帳票は初回解析の準備待ち。操作は「対象を確認」と「再解析を依頼」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">プロジェクト構成  /  解析</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">Project Admin</text>
+  <rect x="24" y="72" width="732" height="54" rx="6" fill="#e1f3ed" stroke="#75aa9f" stroke-width="1.4"></rect>
+  <text x="45" y="106" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">注文Web</text>
+  <text x="248" y="106" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">確定版あり ・ 再解析可能</text>
+  <rect x="24" y="133" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="167" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">配送API</text>
+  <text x="248" y="167" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">確定版あり ・ 再解析可能</text>
+  <rect x="24" y="194" width="732" height="54" rx="6" fill="#fff" stroke="#ccdadc" stroke-width="1.4"></rect>
+  <text x="45" y="228" fill="#09746b" font-size="17" font-weight="700" text-anchor="start">帳票</text>
+  <text x="248" y="228" fill="#143c4d" font-size="18" font-weight="550" text-anchor="start">初回解析の準備待ち</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">対象を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">再解析を依頼</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-19 初回解析と一括再解析の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">初回のやり直し</td>
+<td data-label="条件と入力">確定版なし、実行中でない、下書きなしを確認できたら再解析を表示。</td>
+<td data-label="結果と次の操作">自動開始と競合しても重複させない。進捗が60秒以上途絶えたら最終段階と時刻を残す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">一括再解析</td>
+<td data-label="条件と入力">確定版のある対象だけを複数選択。基準ブランチ、実行者、読み取り専用の範囲を確認。</td>
+<td data-label="結果と次の操作">一部が失敗しても成功した対象の下書きは確認できる。別の対象の結果で上書きしない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">下書き</td>
+<td data-label="条件と入力">選択中の対象の下書きを取得し、確認後に管理者が個別に確定する。</td>
+<td data-label="結果と次の操作">別の下書きが届いたら右上に対象名を表示。閲覧中の下書きと位置を保ち、取得失敗なら再取得できる。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / API p.18 / シーケンス p.26 / 要件17 構成マップの一括再解析 / 要件17 多言語の解析 / AC-09 / AC-12 / AC-34 / AC-38</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>29  /  37</b></footer></section>
+<section tabindex="-1" id="p30" class="system" data-part="1-29" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-20 構成マップとコードグラフ</h2><div class="prose"><p>閲覧できるリポジトリを選びます。最新版を初期表示とし、過去の確定版に切り替えて当時の構成も確認できます。</p>
+<figure data-key="23" style="--diagram:313px"><svg aria-label="構成マップとコードグラフ" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 370" role="img" aria-labelledby="fig-view-graph-title" aria-describedby="fig-view-graph-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-graph-title">構成マップとコードグラフ</title>
+  <desc id="fig-view-graph-desc">確定版を表示。呼び出し元は注文履歴の表示。選択した関数は配送予定日の取得。呼び出し先は配送情報の読み込み。操作は「影響範囲を見る」と「構成からファイルを開く」。</desc>
+  <defs>
+    <marker id="fig-view-graph-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
+    </marker>
+  </defs>
+  <rect width="780" height="370" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">注文Web  /  コードグラフ</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">確定版を表示</text>
+  <text x="53" y="106" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">呼び出し元</text>
+  <rect x="220" y="72" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="474.5" y="104" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">注文履歴の表示</text>
+  <path d="M474 124 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-graph-next)"></path>
+  <text x="53" y="186" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">選択した関数</text>
+  <rect x="220" y="152" width="509" height="52" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"></rect>
+  <text x="474.5" y="184" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">配送予定日の取得</text>
+  <path d="M474 204 v27" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-view-graph-next)"></path>
+  <text x="53" y="266" fill="#204a60" font-size="16" font-weight="550" text-anchor="start">呼び出し先</text>
+  <rect x="220" y="232" width="509" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="474.5" y="264" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">配送情報の読み込み</text>
+  <rect x="281" y="305" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="334" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">影響範囲を見る</text>
+  <rect x="500" y="305" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="335" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">構成からファイルを開く</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-20 構成マップとコードグラフの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">全体と選択</td>
+<td data-label="条件と入力">全体を表示。「読み込み」はファイル、「呼び出し」は関数を選ぶ。</td>
+<td data-label="結果と次の操作">選択項目と直接の元・先、該当する矢印を強調し、関係の方向を確認できる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">影響範囲</td>
+<td data-label="条件と入力">対象の変更と影響先を対応するマップ版、チケットの根拠とともにたどる。</td>
+<td data-label="結果と次の操作">改名後の同一性が確定した場合はIDを維持。対応不明なら既存のマップを維持。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">ファイルを開く</td>
+<td data-label="条件と入力">構成でファイル名を選び、対象版のコミットと相対パスでGitHubを別タブに開く。</td>
+<td data-label="結果と次の操作">元の選択と版を維持。閲覧可否はGitHubで決まる。全階層の .env と .env.* を除外。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / API p.18 / シーケンス p.28 / 要件17 構成マップの一括再解析 / 要件17 多言語の解析 / AC-09 / AC-12 / AC-34 / AC-38</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>30  /  37</b></footer></section>
+<section tabindex="-1" id="p31" class="system" data-part="1-30" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-21 過去の作業の改善解析</h2><div class="prose"><p>顧客プロジェクトの管理者が期間を指定し、本人のRunnerで手戻りの原因と改善案を読み取り専用で調べます。</p>
+<figure data-key="24" style="--diagram:281px"><svg aria-label="過去の作業の改善解析" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-study-title" aria-describedby="fig-view-study-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-study-title">過去の作業の改善解析</title>
+  <desc id="fig-view-study-desc">Project Admin。対象期間は開始日から終了日まで。判定に使う日は手戻りが発生した日。実行先は開発用Mac ・ 別の作業を実行中。操作は「対象を確認」と「改善解析を依頼」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">AIからの提案  /  改善解析</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">Project Admin</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">対象期間</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">開始日から終了日まで</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">判定に使う日</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">手戻りが発生した日</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">実行先</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">開発用Mac ・ 別の作業を実行中</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">対象を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">改善解析を依頼</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-21 過去の作業の改善解析の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">期間と端末</td>
+<td data-label="条件と入力">開始日・終了日と本人の利用可能な端末を確認。複数なら1台を選択。</td>
+<td data-label="結果と次の操作">全台がオフラインなら本人のRunner起動を案内。実行中なら予約し、空いたら開始。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">実行前</td>
+<td data-label="条件と入力">管理権限、対象すべての実行許可・接続を再確認する。</td>
+<td data-label="結果と次の操作">一つでも必要な許可を失えば解析全体を停止。削除保留中は開始しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">中断と失敗</td>
+<td data-label="条件と入力">同じ端末で途中から続けられるときだけ再接続後に自動再開。</td>
+<td data-label="結果と次の操作">AIの失敗は箇所と判明した理由を示し、管理者が再実行する。既存の提案を重複させない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p42" title="データベース設計書 42ページ">DB p.42</a> / API p.19 / シーケンス p.29 / 要件15 手動の改善解析 / AC-32</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>31  /  37</b></footer></section>
+<section tabindex="-1" id="p32" class="system" data-part="1-31" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-22 改善提案の採用と見送り</h2><div class="prose"><p>「AIからの提案」は参加者全員が読めます。顧客側で変更する提案を、管理者が採用する場合の例です。</p>
+<figure data-key="25" style="--diagram:281px"><svg aria-label="改善提案の採用と見送り" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-proposals-title" aria-describedby="fig-view-proposals-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-proposals-title">改善提案の採用と見送り</title>
+  <desc id="fig-view-proposals-desc">判断前。発生箇所と問題は移行試験で既存の注文が未確認。改善案は既存の注文を含めて試験する。確認方法は移行後も同じ注文を参照できる。操作は「見送り理由を入力」と「採用する」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">AIからの提案  /  既存データの検証</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">判断前</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">発生箇所と問題</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">移行試験で既存の注文が未確認</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">改善案</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">既存の注文を含めて試験する</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">確認方法</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">移行後も同じ注文を参照できる</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">見送り理由を入力</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">採用する</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-22 改善提案の採用と見送りの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">提案を開く</td>
+<td data-label="条件と入力">発生箇所、問題、改善案、確認方法と出典を表示。元のチケットは元の閲覧条件に従う。</td>
+<td data-label="結果と次の操作">同一原因と修正の事例をまとめる。提案自体は受領候補に含めない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">採用・見送り</td>
+<td data-label="条件と入力">先に採用を確定した管理者が依頼者。見送り時は理由を参加者に示す。</td>
+<td data-label="結果と次の操作">通常の依頼は1件。承認前は他の管理者に「採用済み」とだけ表示。見送り後も再判断できる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">実施後</td>
+<td data-label="条件と入力">契約承認後の改善チケットから確認結果を開く。</td>
+<td data-label="結果と次の操作">改訂版を使った同じ原因の手戻りだけ「改善後に再発」と表示。版が不明ならリンクだけを残す。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p42" title="データベース設計書 42ページ">DB p.42</a> / API p.19 / シーケンス p.29 / 要件15 手動の改善解析 / AC-32</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>32  /  37</b></footer></section>
+<section tabindex="-1" id="p33" class="system" data-part="1-32" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-23 AWOPへの報告と取消し</h2><div class="prose"><p>原因がAWOP本体にある場合、管理者が元のチケットに記載された3項目と報告元を確認します。この確認を開いてもまだ報告されません。</p>
+<figure data-key="26" style="--diagram:281px"><svg aria-label="AWOPへの報告と取消し" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-report-title" aria-describedby="fig-view-report-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-report-title">AWOPへの報告と取消し</title>
+  <desc id="fig-view-report-desc">送信前の確認。手順名は検証結果の引き継ぎ。症状は次の計画で検証結果を参照できない。改善案は直前の検証結果を計画に引き継ぐ。操作は「元の提案に戻る」と「AWOPに報告」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">AWOPへの報告  /  注文管理</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">送信前の確認</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">手順名</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">検証結果の引き継ぎ</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">症状</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">次の計画で検証結果を参照できない</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">改善案</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">直前の検証結果を計画に引き継ぐ</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">元の提案に戻る</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">AWOPに報告</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-23 AWOPへの報告と取消しの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">内容を確認</td>
+<td data-label="条件と入力">元の手順名、症状、改善案とプロジェクト名だけを確認。顧客情報があれば元を修正。</td>
+<td data-label="結果と次の操作">専用の別原稿は作らない。内容変更後は再確認が必要。顧客側に採用・見送りを出さない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">報告する</td>
+<td data-label="条件と入力">現管理者か照合し、確認した内容と一致したら収集待ちにする。</td>
+<td data-label="結果と次の操作">確認方法を含む元の本文4項目を固定。確認方法や報告者、会話、出典は送らない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">収集前に取り消す</td>
+<td data-label="条件と入力">現管理者なら他の管理者の報告も取り消せる。</td>
+<td data-label="結果と次の操作">取消し後は編集と再報告が可能。受付後は取消不可。顧客には受付までを表示する。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p43" title="データベース設計書 43ページ">DB p.43</a> / API p.20 / シーケンス p.30・シーケンス p.31 / 要件16 取消しと受付 / AC-33</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>33  /  37</b></footer></section>
+<section tabindex="-1" id="p34" class="system" data-part="1-33" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-24 お問い合わせと本体の改善</h2><div class="prose"><p>AWOP開発プロジェクトの現管理者が管理画面で開きます。報告元への参加権限は得られません。</p>
+<figure data-key="27" style="--diagram:281px"><svg aria-label="お問い合わせと本体の改善" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-inquiries-title" aria-describedby="fig-view-inquiries-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-inquiries-title">お問い合わせと本体の改善</title>
+  <desc id="fig-view-inquiries-desc">開発プロジェクト管理者。報告元は注文管理。手順名と症状は検証結果が次の計画に渡らない。改善案は結果の引き継ぎを確認する。操作は「紐付けを変更」と「対応する提案を見る」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">管理画面  /  お問い合わせ</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">開発プロジェクト管理者</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">報告元</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文管理</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">手順名と症状</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">検証結果が次の計画に渡らない</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">改善案</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">結果の引き継ぎを確認する</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">紐付けを変更</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">対応する提案を見る</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-24 お問い合わせと本体の改善の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">閲覧</td>
+<td data-label="条件と入力">開くたびに開発プロジェクトのIDと現権限を照合する。</td>
+<td data-label="結果と次の操作">同名の別プロジェクト、運用権限だけの人、権限喪失後の人には表示しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">集約と移動</td>
+<td data-label="条件と入力">類似するお問い合わせをまとめ、誤った関連付けは管理者が別の提案へ移す。</td>
+<td data-label="結果と次の操作">再処理しても移動を維持。提案に顧客名や元チケットを転記しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">確認方法と採用</td>
+<td data-label="条件と入力">新規提案は確認方法が空欄。本人のRunnerで案を作り、管理者が確認後に採用。</td>
+<td data-label="結果と次の操作">既存の確認方法を上書きしない。開発・検証はローカルで行い、顧客側に進捗を送らない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p43" title="データベース設計書 43ページ">DB p.43</a> / API p.20 / シーケンス p.31 / 要件16 取消しと受付 / AC-33</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>34  /  37</b></footer></section>
+<section tabindex="-1" id="p35" class="system" data-part="1-34" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-25 プロジェクト削除の確認と保留</h2><div class="prose"><p>設定から削除を選び、削除の意思を確認した後に正式名を入力します。図は最終確認です。参加者を外す操作とは分けます。</p>
+<figure data-key="28" style="--diagram:281px"><svg aria-label="プロジェクト削除の確認と保留" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-delete-title" aria-describedby="fig-view-delete-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-delete-title">プロジェクト削除の確認と保留</title>
+  <desc id="fig-view-delete-desc">Project Admin。正式名は注文管理。入力する内容は現在の正式名と完全一致。削除対象はAWOPの関連データと保存ファイル。操作は「削除をやめる」と「削除を確定」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">設定  /  削除の最終確認</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">Project Admin</text>
+  <text x="47" y="106" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">正式名</text>
+  <rect x="243" y="75" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文管理</text>
+  <text x="47" y="167" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">入力する内容</text>
+  <rect x="243" y="136" width="490" height="48" rx="6" fill="#ffffff" stroke="#6b979a" stroke-width="1.4"></rect>
+  <text x="263" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">現在の正式名と完全一致</text>
+  <text x="47" y="228" fill="#204a60" font-size="17" font-weight="650" text-anchor="start">削除対象</text>
+  <rect x="243" y="197" width="490" height="48" rx="6" fill="#ecf3f3" stroke="#dae5e4" stroke-width="1.4"></rect>
+  <text x="263" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">AWOPの関連データと保存ファイル</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">削除をやめる</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#704126" stroke="#704126" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">削除を確定</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-25 プロジェクト削除の確認と保留の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">確定前</td>
+<td data-label="条件と入力">元に戻せないことと対象を示す。名前と管理権限、作業・予約・未完了のGit操作を再確認。</td>
+<td data-label="結果と次の操作">名前不一致や削除条件不成立なら状態は変えない。実リポジトリやGitHub上のPRは残す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">削除保留</td>
+<td data-label="条件と入力">台帳への記録が未確認でプロジェクトが残っていれば、保留理由を表示。</td>
+<td data-label="結果と次の操作">従来の範囲で閲覧可能。新規作業や設定変更を止める。現管理者が条件を満たせば再試行できる。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">結果</td>
+<td data-label="条件と入力">台帳と実際の削除の両方を確認して管理者に完了を知らせる。</td>
+<td data-label="結果と次の操作">既に削除済みで記録が未確定なら運営が照合する。未完了時は顧客が運営に対応を申請できる。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p51" title="データベース設計書 51ページ">DB p.51</a> / API p.21 / シーケンス p.32・シーケンス p.33 / 要件02 Projectの削除保留 / AC-35 / AC-17</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>35  /  37</b></footer></section>
+<section tabindex="-1" id="p36" class="system" data-part="1-35" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-26 契約の再承認と計画の見直し</h2><div class="prose"><p>目的や受け入れ条件を変える場合は、チケット全体を停止します。依頼者が再承認した後の、担当者のWeb画面を示します。</p>
+<figure data-key="29" style="--diagram:281px"><svg aria-label="契約の再承認と計画の見直し" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-reapproval-title" aria-describedby="fig-view-reapproval-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-reapproval-title">契約の再承認と計画の見直し</title>
+  <desc id="fig-view-reapproval-desc">担当者本人。状態は待機中 ・ 契約の再承認済み。承認された版は第3版 ・ 予定日の計算を変更。次の判断は停止した作業と新しい計画の対応を確認。操作は「契約版を確認」と「計画を見直す」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">配送予定日を表示  /  計画の見直し</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">担当者本人</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">状態</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">待機中 ・ 契約の再承認済み</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">承認された版</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">第3版 ・ 予定日の計算を変更</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">次の判断</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">停止した作業と新しい計画の対応を確認</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">契約版を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">計画を見直す</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-26 契約の再承認と計画の見直しの表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">再承認前</td>
+<td data-label="条件と入力">依頼者のボードに再承認待ちを表示。相談を始めた入口で新しい版を確認。</td>
+<td data-label="結果と次の操作">会話と回答は本人だけに表示。旧版で続けず、停止時の作業を保持する。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再承認後</td>
+<td data-label="条件と入力">担当者は詳細または受領時の対話から自分のRunnerで見直し、同じ入口で結果を確認。</td>
+<td data-label="結果と次の操作">ほかの人の作業は変更しない。承認だけでは再開しない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">再開</td>
+<td data-label="条件と入力">同じ端末で停止状態、権限、予約などを照合。条件が整えば自動で再開。</td>
+<td data-label="結果と次の操作">手動だけ可能なら待機中に「再開可能」を表示。成否不明なら先に実行を照合。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.16 / シーケンス p.4 / 要件09 担当者への通知と既読 / AC-28 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>36  /  37</b></footer></section>
+<section tabindex="-1" id="p37" class="system" data-part="1-36" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-27 未読の表示とチケットを開く操作</h2><div class="prose"><p>受領者本人がWebを開いている場合の例です。一時表示が消えても、対象チケットを開くまで未読の印は残ります。</p>
+<figure data-key="30" style="--diagram:281px"><svg aria-label="未読の表示とチケットを開く操作" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-unread-title" aria-describedby="fig-view-unread-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-view-unread-title">未読の表示とチケットを開く操作</title>
+  <desc id="fig-view-unread-desc">担当者のWeb。対象は配送予定日を表示 ・ 未読。追加修正の依頼は注文Webの一覧に予定日の受け渡しが必要。追加ファイルは注文Web ・ src/order.ts。操作は「一覧を確認」と「対象を開く」。</desc>
+  <defs>
+
+  </defs>
+  <rect width="780" height="333" fill="#f7faf9"></rect>
+  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">チケットボード  /  注文管理</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">担当者のWeb</text>
+  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">対象</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">配送予定日を表示 ・ 未読</text>
+  <path d="M236 128h508" stroke="#ccdadc"></path>
+  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">追加修正の依頼</text>
+  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Webの一覧に予定日の受け渡しが必要</text>
+  <path d="M236 189h508" stroke="#ccdadc"></path>
+  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
+  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">追加ファイル</text>
+  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web ・ src/order.ts</text>
+  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">一覧を確認</text>
+  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">対象を開く</text>
+</svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
+
+<div class="scrolltable" role="region" aria-label="UI-27 未読の表示とチケットを開く操作の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 18%;">操作・状態</th>
+<th scope="col" style="width: 39%;">条件と入力</th>
+<th scope="col" style="width: 43%;">結果と次の操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作・状態">表示する内容</td>
+<td data-label="条件と入力">追加修正は該当コメント、再承認後は計画の見直し、修正上限では判断が必要と表示。</td>
+<td data-label="結果と次の操作">新着はトーストと未読の印。閉じていた端末では次に開いたとき未読の印だけを表示。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">詳細を開く</td>
+<td data-label="条件と入力">担当者本人が開いたときまでの通知を本人の全端末で既読にする。</td>
+<td data-label="結果と次の操作">他人の閲覧では変えない。遅れて届いた既読操作で後続の通知を消さない。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">既読後</td>
+<td data-label="条件と入力">新しい通知があれば再び未読。参加や担当を失った場合は本人向け表示を止める。</td>
+<td data-label="結果と次の操作">既読を承認、作業の再開、計画の見直しと扱わない。</td>
+</tr>
+</tbody></table></div>
+<div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.16 / シーケンス p.22 / 要件09 担当者への通知と既読 / AC-28 / AC-29</div></div><a href="#cover" class="end screen">目次に戻る <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>37  /  37</b></footer></section></main>
+<dialog id="menu" aria-label="章を選択"><button class="close" type="button" aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12m0-12L6 18"/></svg></button></dialog><dialog id="find" aria-label="本文検索"><div class="modalbar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5"/></svg><input type="search" id="query" aria-label="検索語" placeholder="本文・見出し・AC番号を検索" autocomplete="off" maxlength="100"><button class="close" type="button" aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div><div id="count" role="status"></div><div id="results"></div></dialog><dialog id="zoom" aria-labelledby="figtitle"><div class="modalbar"><strong id="figtitle"></strong><button id="minus" aria-label="縮小">−</button><span id="factor" aria-live="polite">100%</span><button id="plus" aria-label="拡大">＋</button><button class="close" type="button" aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div><div id="pan" tabindex="0"><div id="canvas"></div></div></dialog>
+<script>"use strict";
+(() => {
+    const pick = (selector) => document.querySelector(selector);
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const root = document.documentElement;
+    const nav = pick('#rail');
+    const menu = pick('#menu');
+    const find = pick('#find');
+    const zoom = pick('#zoom');
+    const query = pick('#query');
+    const results = pick('#results');
+    const sections = all('#book section');
+    const chapters = all('#chapters a');
+    const small = matchMedia('(max-width: 900px)');
+    const size = pick('#scale');
+    const tip = pick('#where');
+    const number = pick('#folio');
+    const current = { page: -1 };
+    let pending = false;
+    function update() {
+        pending = false;
+        const bottom = scrollY + innerHeight >= root.scrollHeight - 2;
+        let i = sections.length - 1;
+        if (!bottom)
+            while (i > 0 && sections[i].getBoundingClientRect().top > 123)
+                i--;
+        if (i === current.page)
+            return;
+        current.page = i;
+        const s = sections[i];
+        const chapter = s.dataset.part || '0';
+        for (const link of chapters) {
+            const on = link.dataset.n === chapter;
+            if (on)
+                link.setAttribute('aria-current', 'location');
+            else
+                link.removeAttribute('aria-current');
+            if (on && !small.matches) {
+                const scroller = pick('#chapters');
+                const rect = link.getBoundingClientRect();
+                if (rect.top < scroller.getBoundingClientRect().top || rect.bottom > scroller.getBoundingClientRect().bottom)
+                    scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top - 66;
+            }
+        }
+        tip.textContent = s.querySelector('h2')?.textContent || '目次';
+        number.textContent = String(i + 1).padStart(2, '0') + ' / ' + sections.length;
+        root.classList.toggle('in-example', s.classList.contains('example'));
+    }
+    function schedule() { if (!pending) {
+        pending = true;
+        requestAnimationFrame(update);
+    } }
+    addEventListener('scroll', schedule, { passive: true });
+    addEventListener('resize', schedule);
+    addEventListener('pageshow', schedule);
+    addEventListener('hashchange', schedule);
+    for (const dialog of [menu, find, zoom]) {
+        dialog.querySelector('.close').onclick = () => dialog.close();
+        dialog.addEventListener('click', event => {
+            if (event.target !== dialog)
+                return;
+            const r = dialog.getBoundingClientRect();
+            if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)
+                dialog.close();
+        });
+    }
+    pick('#openNav').onclick = () => {
+        menu.append(nav);
+        menu.showModal();
+        nav.querySelector('a[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    };
+    function restoreNav() { if (nav.parentElement === menu)
+        pick('#dock').append(nav); }
+    menu.onclose = restoreNav;
+    small.addEventListener('change', () => { if (!small.matches && menu.open)
+        menu.close(); });
+    nav.addEventListener('click', e => {
+        if (menu.open && e.target.closest('a')) {
+            menu.close();
+            restoreNav();
+        }
+    });
+    size.onclick = () => {
+        const now = sections[current.page];
+        const factor = now.getBoundingClientRect().top / now.offsetHeight;
+        size.setAttribute('aria-pressed', String(root.classList.toggle('large')));
+        scrollBy(0, now.getBoundingClientRect().top - factor * now.offsetHeight);
+        schedule();
+    };
+    pick('#print').onclick = () => window.print();
+    const searchable = sections.slice(1).map((s, i) => {
+        const label = s.querySelector('.pre').textContent.replace(/場面.*/, '').trim().replace(/^(\d\d)/, '$1 ');
+        const title = s.querySelector('h2').textContent;
+        const copy = s.querySelector('.prose').cloneNode(true);
+        copy.querySelectorAll('style,button,defs').forEach(el => el.remove());
+        const data = label + ' ' + title + ' ' + copy.textContent.replace(/\s+/g, ' ');
+        return { s, label, title, data, page: i + 2 };
+    });
+    let first;
+    function search() {
+        const term = query.value.trim().toLowerCase();
+        results.replaceChildren();
+        first = undefined;
+        let hits = 0;
+        for (const { s, label, title, data, page } of searchable) {
+            const i = data.toLowerCase().indexOf(term);
+            if (i === -1)
+                continue;
+            hits++;
+            const link = document.createElement('a');
+            link.href = '#' + s.id;
+            if (!first)
+                first = link;
+            const small = document.createElement('small');
+            small.textContent = label + '  ·  p. ' + page;
+            const text = document.createElement('b');
+            text.textContent = title;
+            link.append(small, text);
+            if (term) {
+                const excerpt = document.createElement('span');
+                const hit = document.createElement('mark');
+                hit.textContent = data.slice(i, i + term.length);
+                excerpt.append((i > 16 ? '…' : '') + data.slice(Math.max(i - 16, 0), i), hit, data.slice(i + term.length, i + term.length + 35) + (i + term.length + 35 < data.length ? '…' : ''));
+                link.append(excerpt);
+            }
+            link.onclick = () => { find.close(); if (term) s.querySelectorAll('details.sql').forEach(d => { if (d.textContent.toLowerCase().includes(term)) d.open = true; }); requestAnimationFrame(() => { s.focus({ preventScroll: true }); s.scrollIntoView(); schedule(); }); };
+            results.append(link);
+        }
+        pick('#count').textContent = term ? (hits ? hits + '件の節が見つかりました' : '一致する節がありません。別の言葉で検索してください。') : '全' + hits + '節';
+        results.scrollTop = 0;
+    }
+    function openSearch() {
+        if (menu.open || zoom.open)
+            return;
+        if (!find.open)
+            find.showModal();
+        search();
+        query.focus();
+        query.select();
+    }
+    pick('#openFind').onclick = openSearch;
+    query.oninput = search;
+    query.onkeydown = e => {
+        if (e.isComposing)
+            return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            find.close();
+            return;
+        }
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            first?.click();
+        }
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            first?.focus();
+        }
+    };
+    results.onkeydown = e => {
+        const el = e.target;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const next = e.key === 'ArrowDown' ? el.nextElementSibling : el.previousElementSibling;
+            if (next instanceof HTMLElement)
+                next.focus();
+            else if (e.key === 'ArrowUp')
+                query.focus();
+        }
+    };
+    addEventListener('keydown', e => {
+        if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !find.open && !e.altKey && !e.metaKey && !e.ctrlKey)) {
+            e.preventDefault();
+            openSearch();
+        }
+    });
+    const canvas = pick('#canvas');
+    const minus = pick('#minus'), plus = pick('#plus');
+    let magnification = 100;
+    let origin = null;
+    const scaleDiagram = (p) => {
+        magnification = Math.min(400, Math.max(100, p));
+        canvas.style.width = magnification + '%';
+        pick('#factor').textContent = magnification + '%';
+        minus.disabled = magnification <= 100;
+        plus.disabled = magnification >= 400;
+    };
+    plus.onclick = () => scaleDiagram(magnification + 50);
+    minus.onclick = () => scaleDiagram(magnification - 50);
+    zoom.onclose = () => { if (origin && canvas.firstElementChild)
+        origin.prepend(canvas.firstElementChild); origin = null; };
+    for (const button of all('.expand')) {
+        button.onclick = () => {
+            origin = button.closest('figure');
+            const graphic = origin.querySelector('svg');
+            pick('#figtitle').textContent = graphic.getAttribute('aria-label');
+            canvas.append(graphic);
+            zoom.showModal();
+            scaleDiagram(small.matches ? 200 : 100);
+            pick('#pan').scrollTo(0, 0);
+        };
+    }
+    addEventListener('beforeprint', () => { if (zoom.open) {
+        zoom.close();
+        if (origin && canvas.firstElementChild)
+            origin.prepend(canvas.firstElementChild);
+    } });
+    root.classList.add('ready');
+    update();
+})();</script></body></html>

@@ -1,0 +1,318 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="741" viewBox="0 0 780 741" role="img" aria-labelledby="fig-reservation-er-title" aria-describedby="fig-reservation-er-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-reservation-er-title">物理ER図 実行枠と変更範囲の予約</title>
+  <desc id="fig-reservation-er-desc">実行枠の使用権と変更範囲の予約は、チケットと受領の双方を参照する。 各線は子のproject_idと図示した参照列を、親のproject_idと主キーの組に結ぶ。疑問符はNULL許可を示す。</desc>
+  <rect x="0" y="0" width="780" height="741" rx="0" fill="#f6faf9" stroke="none" stroke-width="1.4"/>
+  <rect x="9" y="12" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="24" y="26.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="47" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">主キー</text>
+  <rect x="116" y="12" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="131" y="26.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="154" y="27" font-size="14.4" font-weight="600" fill="#15384c" text-anchor="start">外部キー</text>
+  <text x="237" y="27" font-size="14.5" font-weight="600" fill="#15384c" text-anchor="start">?  NULL可</text>
+  <path d="M337 10 V33" stroke="#b0c8ca" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+  <text x="356" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="376" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">必ず1件</text>
+  <text x="470" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..1</text>
+  <text x="517" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0か1件</text>
+  <text x="615" y="27" font-size="15" font-weight="700" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="662" y="27" font-size="14.3" font-weight="550" fill="#15384c" text-anchor="start">0件以上</text>
+  <g data-entity="tasks">
+  <rect x="8" y="49" width="330" height="268" rx="6" fill="white" stroke="#acc3c9" stroke-width="1.4"/>
+  <path d="M8 89 v-34 q0 -6 6 -6 h318 q6 0 6 6 v34Z" fill="#183f55"/>
+  <text x="21" y="75" font-size="18" font-weight="700" fill="#ffffff" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">tasks</text>
+  <text x="326" y="75" font-size="14.8" font-weight="550" fill="#d7eef5" text-anchor="end">チケット</text>
+  <g data-column="task_id" data-key-role="PK" data-type="TEXT!">
+  <rect x="25" y="93" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="107.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="71" y="108.3" font-size="15.4" font-weight="700" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_id</text>
+  <text x="328" y="107.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 117 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="project_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="121" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="135.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="136.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="328" y="135.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 145 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="task_plan_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="149" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="163.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="164.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_plan_id</text>
+  <text x="328" y="163.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 173 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="task_group_id" data-key-role="FK" data-type="TEXT">
+  <rect x="25" y="177" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="191.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="192.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_group_id</text>
+  <text x="328" y="191.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  <path d="M18 201 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="assignee_user_id" data-key-role="FK" data-type="TEXT">
+  <rect x="25" y="205" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="219.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="220.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">assignee_user_id</text>
+  <text x="328" y="219.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT?</text>
+  </g>
+  <path d="M18 229 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="created_by_user_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="233" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="247.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="248.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">created_by_user_id</text>
+  <text x="328" y="247.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 257 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="display_state" data-key-role="" data-type="TEXT!">
+  <text x="71" y="276.3" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">display_state</text>
+  <text x="328" y="275.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 285 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="version" data-key-role="" data-type="INTEGER!">
+  <text x="71" y="304.3" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">version</text>
+  <text x="328" y="303.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">INTEGER</text>
+  </g>
+  </g>
+  <g data-entity="leases">
+  <rect x="442" y="49" width="330" height="269" rx="6" fill="white" stroke="#acc3c9" stroke-width="1.4"/>
+  <path d="M442 89 v-34 q0 -6 6 -6 h318 q6 0 6 6 v34Z" fill="#0f7068"/>
+  <text x="455" y="75" font-size="18" font-weight="700" fill="#ffffff" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">leases</text>
+  <text x="760" y="75" font-size="14.8" font-weight="550" fill="#d4faf0" text-anchor="end">実行枠の使用権</text>
+  <g data-column="lease_id" data-key-role="PK" data-type="TEXT!">
+  <rect x="459" y="91.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="106.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="505" y="106.8" font-size="15.4" font-weight="700" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">lease_id</text>
+  <text x="762" y="106.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 114 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="project_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="116.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="131.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="131.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="762" y="131.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 139 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="task_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="141.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="156.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="156.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_id</text>
+  <text x="762" y="156.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 164 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="claim_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="166.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="181.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="181.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">claim_id</text>
+  <text x="762" y="181.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 189 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="runner_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="191.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="206.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="206.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">runner_id</text>
+  <text x="762" y="206.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 214 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="runner_session_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="216.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="231.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="231.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">runner_session_id</text>
+  <text x="762" y="231.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 239 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="restore_generation" data-key-role="FK" data-type="BIGINT!">
+  <rect x="459" y="241.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="256.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="256.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">restore_generation</text>
+  <text x="762" y="256.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">BIGINT</text>
+  </g>
+  <path d="M452 264 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="status" data-key-role="" data-type="TEXT!">
+  <text x="505" y="281.8" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">status</text>
+  <text x="762" y="281.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 289 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="expires_at" data-key-role="" data-type="TIMESTAMPTZ(3)!">
+  <text x="505" y="306.8" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">expires_at</text>
+  <text x="762" y="306.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TIMESTAMPTZ(3)</text>
+  </g>
+  </g>
+  <g data-entity="change_reservations">
+  <rect x="8" y="417" width="330" height="269" rx="6" fill="white" stroke="#acc3c9" stroke-width="1.4"/>
+  <path d="M8 457 v-34 q0 -6 6 -6 h318 q6 0 6 6 v34Z" fill="#0f7068"/>
+  <text x="21" y="443" font-size="18" font-weight="700" fill="#ffffff" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">change_reservations</text>
+  <text x="326" y="443" font-size="14.8" font-weight="550" fill="#d4faf0" text-anchor="end">変更予約</text>
+  <g data-column="change_reservation_id" data-key-role="PK" data-type="TEXT!">
+  <rect x="25" y="459.5" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="474.2" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="71" y="474.8" font-size="15.4" font-weight="700" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">change_reservation_id</text>
+  <text x="328" y="474.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 482 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="project_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="484.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="499.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="499.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="328" y="499.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 507 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="claim_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="509.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="524.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="524.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">claim_id</text>
+  <text x="328" y="524.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 532 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="task_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="534.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="549.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="549.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_id</text>
+  <text x="328" y="549.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 557 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="repository_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="25" y="559.5" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="40" y="574.2" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="71" y="574.8" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">repository_id</text>
+  <text x="328" y="574.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 582 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="reservation_kind" data-key-role="" data-type="TEXT!">
+  <text x="71" y="599.8" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">reservation_kind</text>
+  <text x="328" y="599.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 607 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="range" data-key-role="" data-type="JSONB!">
+  <text x="71" y="624.8" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">range</text>
+  <text x="328" y="624.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">JSONB</text>
+  </g>
+  <path d="M18 632 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="status" data-key-role="" data-type="TEXT!">
+  <text x="71" y="649.8" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">status</text>
+  <text x="328" y="649.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M18 657 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="released_at" data-key-role="" data-type="TIMESTAMPTZ(3)">
+  <text x="71" y="674.8" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">released_at</text>
+  <text x="328" y="674.4" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TIMESTAMPTZ(3)?</text>
+  </g>
+  </g>
+  <g data-entity="claims">
+  <rect x="442" y="417" width="330" height="268" rx="6" fill="white" stroke="#acc3c9" stroke-width="1.4"/>
+  <path d="M442 457 v-34 q0 -6 6 -6 h318 q6 0 6 6 v34Z" fill="#183f55"/>
+  <text x="455" y="443" font-size="18" font-weight="700" fill="#ffffff" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">claims</text>
+  <text x="760" y="443" font-size="14.8" font-weight="550" fill="#d7eef5" text-anchor="end">受領</text>
+  <g data-column="claim_id" data-key-role="PK" data-type="TEXT!">
+  <rect x="459" y="461" width="30" height="20" rx="4" fill="#f7e8ca" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="475.7" font-size="13.4" font-weight="700" fill="#76400b" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">PK</text>
+  <text x="505" y="476.3" font-size="15.4" font-weight="700" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">claim_id</text>
+  <text x="762" y="475.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 485 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="project_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="489" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="503.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="504.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">project_id</text>
+  <text x="762" y="503.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 513 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="task_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="517" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="531.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="532.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_id</text>
+  <text x="762" y="531.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 541 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="assignee_user_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="545" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="559.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="560.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">assignee_user_id</text>
+  <text x="762" y="559.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 569 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="runner_id" data-key-role="FK" data-type="TEXT!">
+  <rect x="459" y="573" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="587.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="588.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">runner_id</text>
+  <text x="762" y="587.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 597 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="restore_generation" data-key-role="FK" data-type="BIGINT!">
+  <rect x="459" y="601" width="30" height="20" rx="4" fill="#ddf2ed" stroke="none" stroke-width="1.4"/>
+  <text x="474" y="615.7" font-size="13.4" font-weight="700" fill="#0b6b63" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">FK</text>
+  <text x="505" y="616.3" font-size="15.4" font-weight="500" fill="#105952" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">restore_generation</text>
+  <text x="762" y="615.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">BIGINT</text>
+  </g>
+  <path d="M452 625 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="status" data-key-role="" data-type="TEXT!">
+  <text x="505" y="644.3" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">status</text>
+  <text x="762" y="643.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TEXT</text>
+  </g>
+  <path d="M452 653 h310" stroke="#dfe8eb" stroke-width="1" fill="none" stroke-linejoin="round"/>
+  <g data-column="released_at" data-key-role="" data-type="TIMESTAMPTZ(3)">
+  <text x="505" y="672.3" font-size="15.4" font-weight="500" fill="#15384c" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">released_at</text>
+  <text x="762" y="671.9" font-size="13.6" font-weight="500" fill="#435f70" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace">TIMESTAMPTZ(3)?</text>
+  </g>
+  </g>
+  <g data-fk="leases_project_id_task_id_fkey" data-parent="1" data-child="0..N">
+  <title>leases (project_id, task_id) → tasks (project_id, task_id)</title>
+  <path d="M338 103 H390 V151.5 H442" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round" data-edge="1"/>
+  <g transform="translate(338 103) rotate(0)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(442 151.5) rotate(180)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="360" y="88" font-size="15" font-weight="700" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="417" y="136.5" font-size="15" font-weight="700" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <g data-fk="change_reservations_project_id_task_id_fkey" data-parent="1" data-child="0..N">
+  <title>change_reservations (project_id, task_id) → tasks (project_id, task_id)</title>
+  <path d="M132 317 V417" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round" data-edge="1"/>
+  <g transform="translate(132 317) rotate(90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(132 417) rotate(-90)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="146" y="341" font-size="15" font-weight="700" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="146" y="403" font-size="15" font-weight="700" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="146" y="372" font-size="15.5" font-weight="650" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">task_id</text>
+  </g>
+  <g data-fk="leases_project_id_claim_id_fkey" data-parent="1" data-child="0..N">
+  <title>leases (project_id, claim_id) → claims (project_id, claim_id)</title>
+  <path d="M569 417 V318" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round" data-edge="1"/>
+  <g transform="translate(569 417) rotate(-90)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(569 318) rotate(90)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="583" y="403" font-size="15" font-weight="700" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="583" y="342" font-size="15" font-weight="700" fill="#24536a" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  <text x="583" y="372.5" font-size="15.5" font-weight="650" fill="#0b6b63" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace">claim_id</text>
+  </g>
+  <g data-fk="change_reservations_project_id_claim_id_fkey" data-parent="1" data-child="0..N">
+  <title>change_reservations (project_id, claim_id) → claims (project_id, claim_id)</title>
+  <path d="M442 471 H390 V519.5 H338" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round" data-edge="1"/>
+  <g transform="translate(442 471) rotate(180)">
+  <path d="M9 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  <path d="M16 -8 V8" stroke="#24536a" stroke-width="2" fill="none" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(338 519.5) rotate(0)">
+  <path d="M0 -8 L16 0 L0 8" stroke="#24536a" stroke-width="2.1" fill="none" stroke-linejoin="round"/>
+  <circle cx="24" cy="0" r="5.6" fill="#f6faf9" stroke="#24536a" stroke-width="2"/>
+  </g>
+  <text x="420" y="456" font-size="15" font-weight="700" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">1</text>
+  <text x="363" y="504.5" font-size="15" font-weight="700" fill="#24536a" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace">0..N</text>
+  </g>
+  <path d="M9 697 H771" stroke="#bcd2d2" stroke-width="1.1" fill="none" stroke-linejoin="round"/>
+  <text x="12" y="725" font-size="14.2" font-weight="650" fill="#0b6b63" text-anchor="start">複合外部キー</text>
+  <text x="129" y="725" font-size="15" font-weight="550" fill="#15384c" text-anchor="start">子の (project_id, 参照列) と親の (project_id, 主キー) を組で照合</text>
+</svg>
