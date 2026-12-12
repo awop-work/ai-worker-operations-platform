@@ -10,4 +10,4 @@
 
 統合後のソースと検証済みの内容が一致し、担当作業ツリーがクリーンであることを確認した。
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

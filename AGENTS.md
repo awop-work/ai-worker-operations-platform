@@ -1,12 +1,12 @@
 # AWOP Agent作業規約
 
-このRepositoryはAWOPの要件・設計・正式Ticketと、プロジェクト固有のSkill・Workflowを所有する。開発Agentの入口はホームの `cd ~ && make awop codex` または `cd ~ && make awop claude` とする。状態確認は `cd ~ && make awop status`、停止は `cd ~ && make awop stop` を使う。アプリケーション・通信契約・業務ライブラリの実装先は[リポジトリ境界](docs/architecture/system-architecture.md#2-物理repository境界)で確認する。
+このRepositoryはAWOPの要件・設計・正式Ticketと、プロジェクト固有のSkill・Workflowを所有する。開発Agentの入口はホームの `cd ~ && make awop codex` または `cd ~ && make awop claude` とする。状態確認は `cd ~ && make awop status`、停止は `cd ~ && make awop stop` を使う。アプリケーション・通信契約・業務ライブラリの実装先は[リポジトリ境界](detailed-design/architecture/system-architecture.md#2-物理repository境界)で確認する。
 
 ## 判断根拠と読込先
 
 要件・確定済みADR・正式Ticketを根拠とし、Summaryやレビューコメントだけで仕様を変更しない。依頼に必要な範囲を読む。
 
-- 仕様・責務境界の変更: `requirements/`と`docs/architecture/`の該当文書。
+- 仕様・責務境界の変更: `requirements/`と`detailed-design/architecture/`の該当文書。
 - Ticketの分解・依存・受入: [Ticket規約](implementation-tasks/README.md)、対象Ticket、[実行順](implementation-tasks/EXECUTION_ORDER.md)の該当箇所。
 - 引継ぎ・retry: 対象Ticketの[Summary](implementation-tasks/summaries/README.md)、前回Reportと現在の差分。
 - 実装・PRレビュー・指摘修正・品質改善: [共通Workflow](.agents/skills/README.md)から該当Skillだけを使う。

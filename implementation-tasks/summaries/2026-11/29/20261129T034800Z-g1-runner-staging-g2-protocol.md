@@ -1,8 +1,8 @@
-# G1・G2　Staging Runnerの更新・切戻しと配布版の照合
+# G1・G2 Staging Runnerの更新・切戻しと配布版の照合
 
-2026-11-29 UTC。Coordinatorによる実機検証。G1-Aは一部確認、G1-BとG2の受入は保留。[前回の検証](20261129T030158Z-g1-g2-verification.md)・[互換行列](../../../../docs/migrations/rust/compatibility-matrix.md)
+2026-11-29 UTC。Coordinatorによる実機検証。G1-Aは一部確認、G1-BとG2の受入は保留。[前回の検証](20261129T030158Z-g1-g2-verification.md)・[互換行列](../../../../research/migrations/rust/compatibility-matrix.md)
 
-## G1-A　同じMacでの更新と切戻し
+## G1-A 同じMacでの更新と切戻し
 
 | 操作 | 実測結果 |
 | --- | --- |
@@ -16,7 +16,7 @@
 
 通常のタスク作成画面はAIとの仕様決定から始まる。一方、配布版Runnerの試験経路は、専用ゲストと固定コマンドを要求する。この端末の既定の場所に実行可能な形式の試験ゲストはなく、Stagingの通常操作でこのコマンドを投入する経路も確認できなかった。既存のC6結合試験は専用DBにProjectやTaskを直接作るため、共有Stagingでの実行には使用しなかった。[Runnerの試験条件](../../../05-local-runner/tickets/AWOP-05-11-C6-R12-installed-service-test-vm-bridge.md)・[Staging側のタスク生成](https://github.com/awop-work/awop-control-plane/blob/c19e46df24b8c4e3fd3fe1fe3c016cc68a52ed99/src/control-server/workflow/task-workflow-production-continuation.ts#L126)
 
-## G2　実際の配布版との比較
+## G2 実際の配布版との比較
 
 - 0.1.55のRunner本体のJavaScript 154ファイルすべてが、ソース `7ca261c` をTypeScript 6.0.3でビルドした結果とバイト単位で一致した。`e5335b7` も同一のソースツリーを持つため、配布時のコミットは一意に特定できない。0.2.0の配布物にはRust実行ファイルとTypeScript解析器用のNodeが含まれ、旧版のサービスの起動ファイルはなかった。
 - 0.1.55に同梱されたProtocol（`4d3c33f`）に共通の35ケースを適用した。既存比較器の期待値とそのまま一致したのは14件。11件は旧版の関数名、10件は戻り値または例外の表現が異なった。旧版の公開関数を使って戻り値・エラーコード・対象フィールドを照合し直すと31件が一致し、残る4件も拒否理由とメッセージが一致した。4件の例外名は旧版が `OperationValidationError`、期待値が `Error`。入力と期待値は全ケースで元のfixtureを使った。

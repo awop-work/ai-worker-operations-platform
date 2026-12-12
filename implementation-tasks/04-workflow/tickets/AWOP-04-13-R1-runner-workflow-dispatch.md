@@ -134,4 +134,4 @@ Runner HTTP transportは外側resultIdをresult-<sha256(operationId)先頭48桁>
 
 ## Coordinator Phase 1 2026-10-09
 
-[統合後の結果](../../../docs/dev/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。
+[統合後の結果](../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。

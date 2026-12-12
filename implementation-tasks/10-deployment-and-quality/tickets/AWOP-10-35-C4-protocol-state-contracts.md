@@ -3,7 +3,7 @@
 - 状態：DONE
 - 優先度：P1
 - 見積もり：3人日
-- 対応要件：利用者指定計画フェーズ2、親AWOP-10-35、`requirements/09-interface-and-artifacts.md` §14.3・15.1、`requirements/05-local-runner.md` のCLI受領・再送、`docs/architecture/system-architecture.md` の共有Contract境界、`requirements/13-decisions.md` のMap Phase 1例外
+- 対応要件：利用者指定計画フェーズ2、親AWOP-10-35、`requirements/09-interface-and-artifacts.md` §14.3・15.1、`requirements/05-local-runner.md` のCLI受領・再送、`detailed-design/architecture/system-architecture.md` の共有Contract境界、`requirements/13-decisions.md` のMap Phase 1例外
 - 対応AC：該当なし（公開動作を変えない利用者依頼）
 - 依存：AWOP-10-36の登録／Finalizer抽出済みSource。C2の追加CI変更とは実装依存なし。同じSourceを変更する別作業とは直列化する
 

@@ -14,9 +14,9 @@ Rust／Cargo 1.99.1 を基準に固定した。macOS arm64 で使用した検証
 
 ## 変更Path
 
-- [基準コミット・稼働版・ツールチェーン](../../../../docs/migrations/rust/baseline.json)
-- [互換性と検証](../../../../docs/migrations/rust/compatibility-matrix.md)
-- [P1 の調査](../../../../docs/migrations/rust/contract-probe.md)
+- [基準コミット・稼働版・ツールチェーン](../../../../research/migrations/rust/baseline.json)
+- [互換性と検証](../../../../research/migrations/rust/compatibility-matrix.md)
+- [P1 の調査](../../../../research/migrations/rust/contract-probe.md)
 - [実装上の前提](../../../../requirements/10-deployment-and-quality.md#172-実装上の前提) と [作業規約](../../../../AGENTS.md)
 
 ## 検証

@@ -10,4 +10,4 @@ Project Access、Repository Map、Workflowの3つを内部Crateに分け、本�
 
 Cargoの整形、Clippy、workspaceテスト、配布ビルドと3Crateの単体テストが通過した。
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

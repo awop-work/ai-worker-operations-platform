@@ -1,10 +1,10 @@
 # 既存Mapの引継ぎと旧試験専用の処理の移植調査
 
-- Worker　Coordinator
-- Attempt　旧版と配布版の挙動比較
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T08:56:21Z
+- Worker Coordinator
+- Attempt 旧版と配布版の挙動比較
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T08:56:21Z
 
 ## 実行結果
 

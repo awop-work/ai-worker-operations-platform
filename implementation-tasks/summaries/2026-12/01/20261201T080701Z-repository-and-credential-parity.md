@@ -1,10 +1,10 @@
 # リポジトリ登録と端末資格の移植調査
 
-- Worker　Coordinator
-- Attempt　旧版・配布比較版の照合
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T08:07:01Z
+- Worker Coordinator
+- Attempt 旧版・配布比較版の照合
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T08:07:01Z
 
 ## 実行結果
 

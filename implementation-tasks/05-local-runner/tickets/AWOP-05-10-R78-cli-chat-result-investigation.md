@@ -13,7 +13,7 @@
 
 ## Write Scope
 
-- docs/dev/runner-cli-chat-result-investigation-20261008.md
+- research/investigations/runner-cli-chat-result-investigation-20261008.md
 
 ## Coordinator受入記録（調査継続へ訂正）
 

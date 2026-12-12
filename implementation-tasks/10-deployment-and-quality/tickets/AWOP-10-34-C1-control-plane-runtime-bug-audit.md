@@ -3,7 +3,7 @@
 - 状態：DONE
 - 優先度：P1
 - 見積もり：1人日
-- 対応要件：requirements/02-project-access.md、requirements/03-request-contract.md、requirements/04-workflow.md、requirements/09-interface-and-artifacts.md、docs/adr/0005-auth-session-boundary.md
+- 対応要件：requirements/02-project-access.md、requirements/03-request-contract.md、requirements/04-workflow.md、requirements/09-interface-and-artifacts.md、decisions/0005-auth-session-boundary.md
 - 対応AC：該当機能の既存要件。今回は調査報告の受入であり機能実装のDONE判定は変更しない。
 - 依存：なし
 - 親チケット：AWOP-10-34

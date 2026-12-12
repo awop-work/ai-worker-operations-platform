@@ -23,7 +23,7 @@
 ## Findings
 
 - 既存の試験経路には、対応したHost・Guest・専用Worktreeと合成コマンドの条件がある。導入済みの配布物に試験入口があることを確認した。旧試験の成功だけでは、現行Stagingでの適合やGuestの準備完了は判断できない。
-- Stagingの固定Task配信経路と `awop-demo` の固定コマンドは[撤去済み](../../../2026-11/30/20261130T093433Z-remove-staging-fixed-task.md)。通常Runnerの一般Task受領は、[ADR 0003](../../../../../docs/adr/0003-local-runner-safety-boundary.md) と [AWOP-05-11](../../../../05-local-runner/tickets/AWOP-05-11-production-task-transport.md) に定める安全条件が未成立のため無効。
+- Stagingの固定Task配信経路と `awop-demo` の固定コマンドは[撤去済み](../../../2026-11/30/20261130T093433Z-remove-staging-fixed-task.md)。通常Runnerの一般Task受領は、[ADR 0003](../../../../../decisions/0003-local-runner-safety-boundary.md) と [AWOP-05-11](../../../../05-local-runner/tickets/AWOP-05-11-production-task-transport.md) に定める安全条件が未成立のため無効。
 
 ## Follow-up
 

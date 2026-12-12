@@ -35,7 +35,7 @@
 
 ## 実装メモ
 
-既存Test Runnerの分類と追跡表を使う。登録のためだけのTest Frameworkは作らない。既存`TRACEABILITY.md`の24 canonical Test Case IDを唯一のRegistry Identityとし、`Execution Class`、`Execution Entry`、`Pass Criteria`、`Test Data`、`Preconditions`、`Cleanup`、`Retest Scope`、`Failure Impact`、`Result`を追加する。`NOT_RUN`、`ERROR`、`FAIL`、Evidence欠落はPASSへ昇格させず、AC-01の2 Entryは両方の受入を要求する。基準は[ADR 0007](../../../docs/adr/0007-w5-access-pairing-acceptance-baselines.md)に記録する。
+既存Test Runnerの分類と追跡表を使う。登録のためだけのTest Frameworkは作らない。既存`TRACEABILITY.md`の24 canonical Test Case IDを唯一のRegistry Identityとし、`Execution Class`、`Execution Entry`、`Pass Criteria`、`Test Data`、`Preconditions`、`Cleanup`、`Retest Scope`、`Failure Impact`、`Result`を追加する。`NOT_RUN`、`ERROR`、`FAIL`、Evidence欠落はPASSへ昇格させず、AC-01の2 Entryは両方の受入を要求する。基準は[ADR 0007](../../../decisions/0007-w5-access-pairing-acceptance-baselines.md)に記録する。
 
 ## Coordinator受入記録（2026-08-29）
 

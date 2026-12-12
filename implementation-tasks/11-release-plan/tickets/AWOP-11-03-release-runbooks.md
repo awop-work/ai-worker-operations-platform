@@ -17,7 +17,7 @@ AWOP-10-09は未完了。既存のDeploy、Rollback／Recovery判断、Backup Re
 
 ## Write Scope
 
-- `docs/dev/release-operations.md`
+- `operations/deployment/release-operations.md`
 
 ## 継続割当（2026-10-01）
 

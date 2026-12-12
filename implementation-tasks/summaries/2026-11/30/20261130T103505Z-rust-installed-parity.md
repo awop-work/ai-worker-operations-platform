@@ -1,9 +1,9 @@
 # 通常起動したRust Runnerの移植差分
 
-- 担当　Coordinator
-- 記録時刻　2026-11-30 10:35 UTC
-- 対象　Runner、Control Plane、Protocol
-- 状態　G1・G2は部分検証。全機能の移植受入は未完了。
+- 担当 Coordinator
+- 記録時刻 2026-11-30 10:35 UTC
+- 対象 Runner、Control Plane、Protocol
+- 状態 G1・G2は部分検証。全機能の移植受入は未完了。
 
 ## 比較した配布版
 

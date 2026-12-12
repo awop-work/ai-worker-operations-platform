@@ -19,7 +19,7 @@
 ## 対象
 
 - [x] Credential/Keychain/Journal/ログ、外部通信/redirect/HTTPS、Protocol入力サイズ/Identity/パーサ、Git/CLI/子Processの入力注入、Artifact/ファイルPath traversalとnative IPC境界を代表経路で調査する
-- [x] 前回Report `docs/audits/2026-10-02/AWOP-10-34-C3.md`を参照し、既存指摘の重複を避けて追加Evidenceを記録する
+- [x] 前回Report `research/audits/2026-10-02/AWOP-10-34-C3.md`を参照し、既存指摘の重複を避けて追加Evidenceを記録する
 - [x] 既知の未実装Ticket、想定した権限内の操作、外部設定依存を欠陥と混同しない
 
 ## 対象外

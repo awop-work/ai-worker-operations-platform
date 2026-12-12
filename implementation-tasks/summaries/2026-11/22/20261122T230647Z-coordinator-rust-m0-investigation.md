@@ -12,10 +12,10 @@
 
 ## 変更Path
 
-- [基準コミットと配布結果](../../../../docs/migrations/rust/baseline.json)
-- [現行機能・契約の台帳](../../../../docs/migrations/rust/feature-inventory.md)
-- [互換性と検証](../../../../docs/migrations/rust/compatibility-matrix.md)
-- [契約生成の調査](../../../../docs/migrations/rust/contract-probe.md)
+- [基準コミットと配布結果](../../../../research/migrations/rust/baseline.json)
+- [現行機能・契約の台帳](../../../../research/migrations/rust/feature-inventory.md)
+- [互換性と検証](../../../../research/migrations/rust/compatibility-matrix.md)
+- [契約生成の調査](../../../../research/migrations/rust/contract-probe.md)
 
 ## 検証
 

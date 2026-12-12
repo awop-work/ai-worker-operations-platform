@@ -216,7 +216,7 @@ manifest 7e727a4c1fd5b001e5a533067fd9e390bf53cd636678f19def4bc8e0bbdef766でnorm
 
 固定iteration-01（manifest 10332e96f74b53e4921a3a7941de5dec56bf5fc8d339a5e30b8e707ac90e49fb）をCoordinatorが実DBで確認。normal 0/1、negativeはValidation失敗1 pass／Remote未確認1 fail、Explore0/1。全Migration／所有schema cleanup PASS。初回ImplementationとValidation、結果再送とstale拒否は通過した。normal EVALUATIONとExplore SUPERVISIONの共通根因は後続AI_CLI Resultにprovider実行factsがないこと。CP captureProviderExecutionAuditがrequest=nullで拒否する。Execution STARTINGは既存有限guardで許容済み。
 
-修正正本は[Explore診断](../../../docs/dev/task-workflow-v1-explore-handoff-20261009.md)。workerはtests/fixtures/task-workflow-runner-process.tsの明示localProcessTestかつ固定Node Providerだけで、実工程結果に既存fixtureProviderとGateに結んだproviderExecution {providerId, adapterId, cliAuthenticated}を許容containerへ渡し、変更後payload digestを公開関数で再計算する最小修正を行う。accountId／Permission snapshot全体をResultへ混ぜない。全工程のtrace／nonce／内容と実process結果を保ち、認可や監査を省略しない。これはTest doubleのfactsであり実CLI認証／実AIの成立を主張しない。localProcessTestなしの製品配送は変更しない。
+修正正本は[Explore診断](../../../archive/handoffs/task-workflow-v1-explore-handoff-20261009.md)。workerはtests/fixtures/task-workflow-runner-process.tsの明示localProcessTestかつ固定Node Providerだけで、実工程結果に既存fixtureProviderとGateに結んだproviderExecution {providerId, adapterId, cliAuthenticated}を許容containerへ渡し、変更後payload digestを公開関数で再計算する最小修正を行う。accountId／Permission snapshot全体をResultへ混ぜない。全工程のtrace／nonce／内容と実process結果を保ち、認可や監査を省略しない。これはTest doubleのfactsであり実CLI認証／実AIの成立を主張しない。localProcessTestなしの製品配送は変更しない。
 
 変更境界の型／Lintと必要な局所正負検証後、iteration-02へFixture／Test生成物だけをoverlayし、manifestとreadyを保存する。独立Validation失敗の既存成功は再利用でき、次のDB対象はnormal、Explore、Remote未確認の3件。DB実行はCoordinatorとペイン5。通知失敗だけでpartial終了しない。Coordinatorがこの正式TicketへDB feedbackを保存するまで30秒以下の間隔で読み直し、Source／Artifactを同じ作業内で修正・検証する。新しい手書きmjs driverを追加せず既存Coordinator TS driverを使用する。過去の失敗履歴の再読込や成功済み全体Testの反復は不要。
 
@@ -228,7 +228,7 @@ manifest 7e727a4c1fd5b001e5a533067fd9e390bf53cd636678f19def4bc8e0bbdef766でnorm
 
 固定Workerは既存V1 Write Scopeだけを所有し、normal／Explore／Validation失敗／Remote未確認の4ケースを同じ作業内で修正・検証する。成功済みPlan・C7本人受領・無関係な全体Testは反復しない。DBはCoordinatorが実行する。固定Workerはready artifactを新distへ保存し、Coordinator DB feedbackを受けて失敗を同じattemptで修正する。compileや一件の失敗だけでpartial Reportを返さない。真の製品Source原因は最初の固定境界と最小Pathを返し、製品ガードをFixtureで緩めない。全成功後にReportを返す。
 
-移管正本は[ペイン5引継ぎ](../../../docs/dev/task-workflow-continuity-p5-handoff-20261009.md)。Source3fileのhashと編集中断・cleanup済みを確認済み。私有compile出力は/private/tmp/awop-v1-p5-compiledでImport alias変換済み。attempt-11の固定製品／Prisma／Protocolを保全し、必要なFixture／Test生成物だけを新Artifactへoverlayする。現Source／compileが一致すれば不要な再compileをしない。新Artifactと全payload hash manifest、source hash、実行可能Test Pathを含むready.jsonを保存してCoordinatorへ通知し、その後のDB feedbackを待つ。ready.jsonは実行Artifact引渡し用でありTask JSONではない。
+移管正本は[ペイン5引継ぎ](../../../archive/handoffs/task-workflow-continuity-p5-handoff-20261009.md)。Source3fileのhashと編集中断・cleanup済みを確認済み。私有compile出力は一時ディレクトリでImport alias変換済み。attempt-11の固定製品／Prisma／Protocolを保全し、必要なFixture／Test生成物だけを新Artifactへoverlayする。現Source／compileが一致すれば不要な再compileをしない。新Artifactと全payload hash manifest、source hash、実行可能Test Pathを含むready.jsonを保存してCoordinatorへ通知し、その後のDB feedbackを待つ。ready.jsonは実行Artifact引渡し用でありTask JSONではない。
 
 ### 現在の非重複分担（利用者による追加指示）
 
@@ -405,4 +405,4 @@ TASK_ASSIGN修正後のC1 7ケースは全件seedContinuityのprojectAutomationS
 
 ## Coordinator Phase 1 2026-10-09
 
-[統合後の結果](../../../docs/dev/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。
+[統合後の結果](../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md)に正常DB1pass／0fail／0skip、公開確認HTTP200／DONE、所有schema cleanup、Protocol依存と次フェーズの範囲を記録した。既存ローカル差分を保持して各Repository本体へ反映した。旧全機能ACと進行中attemptの状態を今回の結果へ偽装しない。

@@ -19,7 +19,7 @@
 ## 対象
 
 - [x] 認証・OAuth/Session/Restore世代、全APIの認可分類とProject境界の代表経路、CSRF/Origin、Artifact参照と保持/削除、URL/SSRFと秘密情報の記録を代表経路で調査する
-- [x] 前回Report `docs/audits/2026-10-02/AWOP-10-34-C1.md`を参照し、既存指摘の重複を避けて追加Evidenceを記録する
+- [x] 前回Report `research/audits/2026-10-02/AWOP-10-34-C1.md`を参照し、既存指摘の重複を避けて追加Evidenceを記録する
 - [x] 既知の未実装Ticket、想定した権限内の操作、外部設定依存を欠陥と混同しない
 
 ## 対象外

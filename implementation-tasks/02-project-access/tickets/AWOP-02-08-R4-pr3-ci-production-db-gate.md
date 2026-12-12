@@ -5,7 +5,7 @@
 - 見積もり：2人日（PRレビュー修正。親Ticketの標準工数へ二重計上しない）
 - 種別：PRレビュー修正Follow-up（CI／Integration Gate）
 - 対応要件：[02 Project、認証、権限](../../../requirements/02-project-access.md) §4.5、[12 Acceptance Scenarios](../../../requirements/12-acceptance-scenarios.md) §20.1
-- 対応ADR：[ADR 0002](../../../docs/adr/0002-database-table-definitions.md)、[ADR 0004](../../../docs/adr/0004-correlation-transport-contract.md)
+- 対応ADR：[ADR 0002](../../../decisions/0002-database-table-definitions.md)、[ADR 0004](../../../decisions/0004-correlation-transport-contract.md)
 - 対応AC：AWOP-02-08のAPI／Event Integration Test、20.1共通安全確認
 - 親チケット：AWOP-02-08
 - 先行Follow-up：AWOP-02-08-R1、AWOP-02-08-R2（ともにDONE）

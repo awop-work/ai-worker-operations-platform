@@ -3,7 +3,7 @@
 - 状態：DONE
 - 優先度：P0
 - 見積もり：3人日（D3実行基盤追補。AWOP-05-03標準工数とは別枠）
-- 対応要件：`requirements/05-local-runner.md` 8.1、8.7、`requirements/13-decisions.md` B-06、`docs/adr/0003-local-runner-safety-boundary.md`
+- 対応要件：`requirements/05-local-runner.md` 8.1、8.7、`requirements/13-decisions.md` B-06、`decisions/0003-local-runner-safety-boundary.md`
 - 対応AC：AC-17、20.1共通安全確認
 - 親チケット：AWOP-05-03
 - 対象Ticket：AWOP-05-03-D3

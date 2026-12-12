@@ -51,7 +51,7 @@ Release Candidateごとの受け入れ結果とEvidence欠落を一つのReport�
 
 ## Write Scope
 
-- `docs/dev/acceptance-evidence-report.md`
+- `archive/releases/acceptance-evidence-report.md`
 
 ## Coordinator回収・限定同期（2026-10-03）
 

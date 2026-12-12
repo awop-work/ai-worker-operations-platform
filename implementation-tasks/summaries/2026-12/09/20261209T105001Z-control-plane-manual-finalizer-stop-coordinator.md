@@ -10,4 +10,4 @@
 
 専用PostgreSQLで既存の手動Finalizer・復旧、停止・取消・結果受付、Browser・RunnerのHTTPテストが通過した。
 
-[分離計画と実施結果](../../../../docs/superpowers/plans/2026-12-09-control-plane-crate-separation.md)
+[分離計画と実施結果](../../../../archive/plans/2026-12-09-control-plane-crate-separation.md)

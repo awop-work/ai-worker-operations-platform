@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="210" viewBox="0 0 780 210" role="img" aria-labelledby="fig-02-screen-navigation-title" aria-describedby="fig-02-screen-navigation-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-02-screen-navigation-title">チケット詳細を開く経路と確認できる内容</title>
+  <desc id="fig-02-screen-navigation-desc">利用中のプロジェクトの概要またはタスクボードからチケット詳細を開きます。関連する調査・実装、判断・再承認、検証結果と変更内容を確認できます。</desc>
+  <defs>
+    <marker id="fig-02-screen-navigation-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="210" fill="#f7faf9"/>
+  <rect x="8" y="66" width="140" height="78" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="78" y="100" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">利用中の</text>
+  <text x="78" y="124" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">プロジェクト</text>
+  <rect x="200" y="29" width="138" height="54" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="269" y="63" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">概要</text>
+  <rect x="200" y="127" width="138" height="54" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="269" y="161" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">タスクボード</text>
+  <rect x="390" y="72" width="134" height="66" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="457" y="112" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">チケット詳細</text>
+  <rect x="576" y="6" width="196" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="674" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">関連する調査・実装</text>
+  <rect x="576" y="79" width="196" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="674" y="111" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">判断・再承認</text>
+  <rect x="576" y="152" width="196" height="52" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="674" y="184" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">検証結果・変更の確認</text>
+  <path d="M149 90H166Q174 90 174 82V64Q174 56 182 56H197" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+  <path d="M149 120H166Q174 120 174 128V146Q174 154 182 154H197" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+  <path d="M339 56H356Q364 56 364 64V82Q364 90 372 90H387" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+  <path d="M339 154H356Q364 154 364 146V128Q364 120 372 120H387" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+  <path d="M525 86H542Q550 86 550 78V40Q550 32 558 32H573" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+  <path d="M525 105H573" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+  <path d="M525 124H542Q550 124 550 132V170Q550 178 558 178H573" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-02-screen-navigation-next)"/>
+</svg>

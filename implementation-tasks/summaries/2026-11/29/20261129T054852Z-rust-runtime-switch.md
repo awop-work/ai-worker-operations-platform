@@ -10,7 +10,7 @@
 
 ## Control Plane
 
-`make dev` と `make dev-control-plane` はRust実行ファイルの `--local-dev` を、`make db-migrate` はRust版 `awop-db apply-dev` を使用する。開発用のDB資格情報、HMAC設定、ループバックの接続先を検証する。開発DBの既存のSQL履歴を引き継ぎ、Webは従来のNext.jsを使用する。移行期間中のローカル切戻し用に `make dev-control-plane-legacy` を残した。[起動手順](../../../../README.md)・[DB移行手順](../../../../docs/dev/local-postgresql.md)
+`make dev` と `make dev-control-plane` はRust実行ファイルの `--local-dev` を、`make db-migrate` はRust版 `awop-db apply-dev` を使用する。開発用のDB資格情報、HMAC設定、ループバックの接続先を検証する。開発DBの既存のSQL履歴を引き継ぎ、Webは従来のNext.jsを使用する。移行期間中のローカル切戻し用に `make dev-control-plane-legacy` を残した。[起動手順](../../../../README.md)・[DB移行手順](../../../../development/setup/local-postgresql.md)
 
 使い捨てPostgreSQLの空DBで `make db-migrate` を2回実行し、初回80件、2回目0件の適用を確認した。成功した履歴行は80件。HTTPとHTTPSの各公開Originで `make dev-control-plane` から起動し、内部のヘルスチェックはどちらも200、未認証の本人照会は401、プロジェクト一覧は403だった。Runner接続のPOST専用経路はHTTP設定で未登録、HTTPS設定で登録されていた。配布サービスの `--serve` は従来どおりHTTP設定を拒否した。
 
@@ -22,4 +22,4 @@
 
 当該SQLが扱う2テーブルについて、正規SQLを適用した参照DBと既存DBの列・制約・索引の定義を各67件照合した。既存DBでは `baseline_drafts.updated_at` の既定値が `CURRENT_TIMESTAMP` で、正規SQLには既定値がない。また、`baseline_draft_history` の索引1件の名前が異なる。差が特定できたのはこの2テーブルの範囲である。
 
-StagingではRust Runnerの接続まで確認した。G1-Aの `awop-demo` でのタスク受領、実行直前のLease照会、結果返送、取消し、処理後の再接続は未検証。StagingのControl Planeは従来の互換版が稼働しており、G1-Bの切替とG2の旧実装撤去は未実施。[切替の受入条件](../../../../docs/migrations/rust/compatibility-matrix.md)
+StagingではRust Runnerの接続まで確認した。G1-Aの `awop-demo` でのタスク受領、実行直前のLease照会、結果返送、取消し、処理後の再接続は未検証。StagingのControl Planeは従来の互換版が稼働しており、G1-Bの切替とG2の旧実装撤去は未実施。[切替の受入条件](../../../../research/migrations/rust/compatibility-matrix.md)

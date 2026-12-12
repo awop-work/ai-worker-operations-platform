@@ -39,7 +39,7 @@ Control Planeが発行するSTARTとRunnerが既存Worktreeへ導出するbranch
 
 ## 実行Context
 
-Tooling所有protocol WorktreeはRoot配置（src/ではない）。P1の既存dirty Sourceと公開exportを保持する。R1 Reportはdocs/dev/task-workflow-runner-implementation-20261008.md。C1／R1のconsumer移管と最終結合は後続SnapshotでCoordinatorが担当する。全体Protocol suiteを無条件に反復せず、helperの変更境界と必須build／public importを検証する。
+Tooling所有protocol WorktreeはRoot配置（src/ではない）。P1の既存dirty Sourceと公開exportを保持する。R1 Reportはresearch/investigations/task-workflow-runner-implementation-20261008.md。C1／R1のconsumer移管と最終結合は後続SnapshotでCoordinatorが担当する。全体Protocol suiteを無条件に反復せず、helperの変更境界と必須build／public importを検証する。
 
 ## Coordinator受入Evidence
 

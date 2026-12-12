@@ -16,4 +16,4 @@ PostgreSQL 16 で、2つの Project を含む世代の手動・定期バック�
 
 通常処理用の DB 接続をすべて占有しても、認証済みの Heartbeat、取消し要求の取得、停止結果の受付が成功した。Project の行をロックした間は停止結果が保留され、取消し側は処理を継続できた。ロック解放後の再処理で Lease を一度だけ解放した。
 
-Staging の基準版には実行直前の Lease 照会がない。G1-A では互換対応済みの TypeScript Control Plane の稼働コミットを照合する。Rust Control Plane への切替と切戻しは C10・O2 後の G1-B で実施する。実 Staging での受入は未実施。[互換性検証記録](../../../../docs/migrations/rust/compatibility-matrix.md)
+Staging の基準版には実行直前の Lease 照会がない。G1-A では互換対応済みの TypeScript Control Plane の稼働コミットを照合する。Rust Control Plane への切替と切戻しは C10・O2 後の G1-B で実施する。実 Staging での受入は未実施。[互換性検証記録](../../../../research/migrations/rust/compatibility-matrix.md)

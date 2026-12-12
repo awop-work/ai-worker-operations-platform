@@ -9,7 +9,7 @@
 
 ## 目的
 
-既存のWeb画面を[AWOP Console v7 Design Reference](../../../docs/design/references/awop-console-v7/README.md)の情報階層と視覚表現に合わせ、現在の機能・認可・状態遷移を保ったまま読み取りやすく操作しやすくする。
+既存のWeb画面を[AWOP Console v7 Design Reference](../../../detailed-design/ui/references/awop-console-v7/README.md)の情報階層と視覚表現に合わせ、現在の機能・認可・状態遷移を保ったまま読み取りやすく操作しやすくする。
 
 ## 対象
 

@@ -3,7 +3,7 @@
 - 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
-- 対応要件：`requirements-draft.md` 1、`requirements/01-overview.md` 1、`requirements/11-release-plan.md` 19.5〜19.6、`requirements/12-acceptance-scenarios.md` 20、`requirements/13-decisions.md` 21〜22
+- 対応要件：`requirements/README.md` 1、`requirements/01-overview.md` 1、`requirements/11-release-plan.md` 19.5〜19.6、`requirements/12-acceptance-scenarios.md` 20、`requirements/13-decisions.md` 21〜22
 - 対応AC：AC-01〜AC-22、20.1
 - 依存：AWOP-13-01〜AWOP-13-07
 

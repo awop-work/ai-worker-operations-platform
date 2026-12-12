@@ -5,7 +5,7 @@
 - 状態：DONE
 - 優先度：P1
 - 見積もり：2人日
-- 対応要件：利用者指定 `awop-refactoring-ci-optimization-plan.md`（2026-10-22）フェーズ2、`requirements/05-local-runner.md` のRunner登録、`requirements/09-interface-and-artifacts.md` の操作再送、`requirements/13-decisions.md` のFinalizer順序、`docs/architecture/system-architecture.md` §2
+- 対応要件：利用者指定 `awop-refactoring-ci-optimization-plan.md`（2026-10-22）フェーズ2、`requirements/05-local-runner.md` のRunner登録、`requirements/09-interface-and-artifacts.md` の操作再送、`requirements/13-decisions.md` のFinalizer順序、`detailed-design/architecture/system-architecture.md` §2
 - 対応AC：該当なし（公開動作を変更しない利用者依頼）
 - 依存：AWOP-10-35-C2の局所CI改善は受入済み。新しいProtocol VersionやConsumer移行を前提としない。
 

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="336" viewBox="0 0 780 336" role="img" aria-labelledby="fig-05-claim-sequence-title" aria-describedby="fig-05-claim-sequence-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-05-claim-sequence-title">チケットの受領から実行結果の確定まで</title>
+  <desc id="fig-05-claim-sequence-desc">利用者がWebでチケットと実行先を指定します。Control Planeが本人・権限・依存・競合・空き枠を再確認し、担当と実行枠、変更範囲を確保してWebに担当と状態を返します。本人のRunnerに操作ID付きで実行を指示し、返された操作ID、結果、検証の根拠を有効な実行と照合して状態を確定します。</desc>
+  <defs>
+    <marker id="fig-05-claim-sequence-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+    <marker id="fig-05-claim-sequence-back" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#09746b" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="336" fill="#f7faf9"/>
+  <rect x="25" y="6" width="176" height="42" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="113" y="34" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">利用者のWeb</text>
+  <rect x="287" y="6" width="212" height="42" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="393" y="34" fill="#ffffff" font-size="19" font-weight="700" text-anchor="middle">Control Plane</text>
+  <rect x="585" y="6" width="170" height="42" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="670" y="34" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">本人のRunner</text>
+  <path d="M113 49V328" stroke="#8ba7ae" stroke-width="1.6" stroke-dasharray="4 5"/>
+  <path d="M393 49V328" stroke="#8ba7ae" stroke-width="1.6" stroke-dasharray="4 5"/>
+  <path d="M670 49V328" stroke="#8ba7ae" stroke-width="1.6" stroke-dasharray="4 5"/>
+  <path d="M114 84H390" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-claim-sequence-next)"/>
+  <text x="253" y="74" fill="#204a60" font-size="16.5" font-weight="600" text-anchor="middle">チケットと実行先を指定して受領</text>
+  <rect x="199" y="94" width="388" height="34" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="393" y="117" fill="#143c4d" font-size="16.5" font-weight="700" text-anchor="middle">本人・権限・依存・競合・空き枠を再確認</text>
+  <rect x="199" y="138" width="388" height="34" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="393" y="161" fill="#143c4d" font-size="16.5" font-weight="700" text-anchor="middle">担当と実行枠、変更範囲を確保</text>
+  <path d="M392 205H116" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-05-claim-sequence-back)"/>
+  <text x="253" y="195" fill="#08685f" font-size="16.5" font-weight="600" text-anchor="middle">確定した担当と状態</text>
+  <path d="M394 245H667" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-claim-sequence-next)"/>
+  <text x="532" y="235" fill="#204a60" font-size="16.5" font-weight="600" text-anchor="middle">操作IDを付けて実行を指示</text>
+  <path d="M669 285H396" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-05-claim-sequence-back)"/>
+  <text x="532" y="275" fill="#08685f" font-size="16.5" font-weight="600" text-anchor="middle">操作ID、実行結果、検証の根拠</text>
+  <rect x="199" y="295" width="388" height="34" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="393" y="318" fill="#143c4d" font-size="16.5" font-weight="700" text-anchor="middle">有効な実行と照合し、状態を確定</text>
+</svg>

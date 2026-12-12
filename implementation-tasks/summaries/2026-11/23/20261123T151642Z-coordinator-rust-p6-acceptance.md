@@ -31,4 +31,4 @@ Protocol を `codex/rust-protocol-contracts` にコミット・Push し、GitHub
 
 ## Follow-up
 
-- R／C の製品移植では [互換性マトリクス](../../../../docs/migrations/rust/compatibility-matrix.md) の固定リビジョンを用いる。旧 TypeScript 比較器の撤去は G2 に含める。
+- R／C の製品移植では [互換性マトリクス](../../../../research/migrations/rust/compatibility-matrix.md) の固定リビジョンを用いる。旧 TypeScript 比較器の撤去は G2 に含める。

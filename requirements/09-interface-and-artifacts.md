@@ -1,10 +1,10 @@
 # Dashboard、内部API、Artifact
 
+[要件定義目次](README.md)
+
 ## Project／参加者の削除操作
 
-管理者のProject設定にProject削除ボタンを設置する。確認モーダルから正式なProject名の入力を求める最終確認モーダルへ進む。最終入力が一致しない間は削除ボタンを無効にする。参加者一覧には管理者用の削除ボタンと対象名を示す確認モーダルを設ける。日本語で対象と削除の影響を示し、処理中、拒否、失敗、実際の完了を区別する。成功後はProject切替と参加者一覧を最新のServer状態に合わせる。削除の認可と安全条件はrequirements/02-project-access.md §4.6による。
-
-[要件定義目次](../requirements-draft.md)
+管理者のProject設定にProject削除ボタンを設置する。確認モーダルから正式なProject名の入力を求める最終確認モーダルへ進む。最終入力が一致しない間は削除ボタンを無効にする。参加者一覧には管理者用の削除ボタンと対象名を示す確認モーダルを設ける。日本語で対象と削除の影響を示し、処理中、拒否、削除保留、失敗、実際の完了を区別する。成功後はProject切替と参加者一覧を最新のServer状態に合わせる。削除の認可と安全条件は[Project削除](./02-project-access.md#46-project削除と管理者による参加者削除)に従う。[削除保留中](./02-project-access.md#48-projectの削除保留)は保留理由を表示し、制限対象の操作を無効にする。
 
 ## Artifact送信フロー
 
@@ -33,7 +33,9 @@ flowchart TB
 - 自分の非公開Request
 - Projectへ公開されたTask Board
 - Web ChatからのRequest・作業計画の相談とTask Contract承認。Local RunnerのAI CLIから開始した会話も同じProjectのRequest・Task Planへ反映する
-- 本人に割り当てられたTaskをAI CLIで確認・受領する操作。受領後のWorker結果と追加判断は同じCLIへ返し、Taskの正式状態と成果はWebにも反映する
+- 本人の担当と引き受けられる未割当Taskの照会・受領。対話からの指示はLocal Runnerが取り次ぎ、受領後のWorker結果と追加判断は同じ対話に返す。正式状態と成果はWebにも反映する
+- [Markdownのプレビューと候補選択](./03-request-contract.md#markdownからの依頼作成)、[優先度と実行先の選択](./06-task-assignment.md#95-次に着手するチケットの提案)
+- [AIからの提案と改善解析](./15-improvement-proposals.md)、[AWOPへの報告と管理画面](./16-awop-feedback.md)
 - Task DetailとTask関係図（利用者向けTask状態、依存関係、着手可能性、解除条件だけを示す）
 - Taskの着手可能性、Task Assignee、Task Group
 - Runner状態と実行枠
@@ -56,7 +58,7 @@ Dashboardの概要は認証済み本人が担当するTaskに絞り、次の実�
 - RunnerのAVAILABLE、PAUSED、OFFLINE
 - Human Gate
 - 自分が承認者となっているHuman Gateの優先表示
-- Integration ConfirmationとMap Change Approvalの区別
+- リモート統合の確認が必要な理由と、構成マップの確定版・更新状況
 - WAITINGの理由、次に操作するユーザー、再開可否
 - 最新Artifact、検証結果、Runner再接続の状態
 - 権限とTask状態に応じたCancel操作と影響確認
@@ -82,11 +84,15 @@ TaskをAI CLIで受領したTask Assigneeは、同じ対話Sessionから前段�
 
 工程数だけで機械的に百分率を出すと誤解を招くため、利用者向けTask状態と完了条件を先に表示する。
 
+Webでチケットを開いたとき、そのチケットと、そこに紐づいているチケットをひと目で把握できるようにする。[追加調査が必要な場合](./03-request-contract.md#67-追加調査と実装チケットの受領条件)は、実装チケットから調査チケットとその結果を確認でき、調査チケットからも対象の実装チケットを開ける。複数のチケットが紐づいている場合も、どのチケット同士がつながっているかを画面上で見分けられるようにする。[Task詳細とTask関係図](./09-interface-and-artifacts.md#141-主要画面)
+
+Task Boardには依頼者本人の再承認を待つTaskを示す。Task詳細から[追加修正のコメントと承認](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)や[自動修正後の判断](./04-workflow.md#710-自動修正と担当者の判断)に進める。
+
 ### 14.3 Baseline Map初期解析画面
 
 WebのProject設定でRepositoryと基準Branchを登録した時点で、そのRepositoryの初期解析を永続的に予約する。登録したProject Adminの現在の権限、Runner所有者の現在のProject権限、Repositoryへの実行許可、ローカルフォルダ接続、現在のRunner Session・CLIの利用可能状態が揃ってから、既存の読み取り専用初期解析を自動で開始する。Runnerが未接続または利用不可の場合は予約を保持し、本人が停止したRunnerを自動再開しない。既存Repositoryを変更の導入だけで一斉に解析せず、同じRepositoryへの重複受付と不確定な委譲結果による自動再実行を防ぐ。
 
-プロジェクト構成画面には初期分析の開始ボタンを表示しない。初期解析の準備待ち・進捗は、構成画面へのアクセスと表示Repositoryの切り替え時に進捗専用モーダルで確認できるようにする。開始条件・Runner選択・開始操作はモーダルに表示しない。閉じた後は同じRepositoryの進捗更新や再取得だけでは開き直さず、「解析の進捗」から再表示できる。構成画面を開いたことや表示Repositoryを切り替えたことを解析開始の契機にしない。作成された下書きの提出・確定は既存の権限に従う明示操作とする。
+初期解析は自動で予約する。[確定マップ・実行中の解析・下書きがない場合](./08-maps.md#137-既存repositoryの初期解析)は構成画面で再解析を選べる。初期解析の準備待ち・進捗は、構成画面へのアクセスと表示Repositoryの切り替え時に進捗専用モーダルで確認できるようにする。開始条件・Runner選択・開始操作はモーダルに表示しない。閉じた後は同じRepositoryの進捗更新や再取得だけでは開き直さず、「解析の進捗」から再表示できる。構成画面を開いたことや表示Repositoryを切り替えたことを解析開始の契機にしない。作成された下書きの提出・確定は既存の権限に従う明示操作とする。
 
 確定Mapの再分析は手動操作を維持する。開始前に対象Repository、基準Branch、実行ユーザー、読み取り専用であることを確認し、AI利用量を表示しない。Runner状態と開始確認にはプロフィールと同じ本人Runner Availability APIと表示判定を使う。モーダルを開いている間は5秒間隔を目安に確認し、本人による停止・再開・手動再取得後も再取得する。状態不明・取得失敗・利用不可時は開始を許可せず、状態変更で古い確認と取得応答を無効にする。Projectとの連携状態は現在の稼働状態と区別する。
 
@@ -102,6 +108,26 @@ WebのProject設定でRepositoryと基準Branchを登録した時点で、その
 
 Runnerは処理中の進捗を10秒間隔を目安に報告する。最後の報告から60秒以上経過した場合は、最後に確認した段階と時刻を示して「進捗を確認できません」と表示する。報告途絶だけで解析停止や失敗を断定しない。画面は自動解析の準備待ちまたは進行中の選択対象だけ5秒間隔を目安に再取得し、ページ移動後も永続記録から状態を確認できる。Browser離脱による解析取消、自動再実行、進捗率と残り時間予測、部分Draftの保存・承認は追加しない。
 
+[一括再解析](./08-maps.md#1314-一括再解析)では閲覧中の下書きと位置を維持し、別のリポジトリの下書きが届いたことを通知する。構成画面から[コードグラフ](./08-maps.md#1315-コードグラフ)と[確定版ごとのファイル](./08-maps.md#1316-構成マップからファイルを読む)を確認できる。
+
+### 14.4 担当者への通知と既読
+
+追加修正の承認依頼、仕様の再承認後の計画見直し、自動修正の上限に達した後の判断依頼は、いずれもそのTaskを受領した担当者本人だけに通知する。
+
+通知のたびに対象チケットに未読の印を付ける。AWOPのWebを開いている端末では、トーストに対象Taskと次の内容を表示する。
+
+- 追加修正の承認依頼では、追加ファイルと理由を記載したコメント本文を表示する。
+- 仕様の再承認が済んだときは、担当者が計画を見直せるようになったことを知らせる。依頼者とSupervisorの会話は表示しない。[会話の公開範囲](./03-request-contract.md#63-公開範囲)
+- 3回目の修正後も不合格なら、上限に達し、担当者の判断が必要なことを知らせる。
+
+Webを閉じていた端末では、次に開いたときに未読の印だけを表示する。閉じている間に届いた分のトーストは表示しない。
+
+Control Serverは、担当者ごとに各チケットのどの通知まで既読かを記録する。担当者がいずれかの端末で対象チケットを開くと、その時点までの通知が本人の全端末で既読になる。後からWebを開いた端末にも既読を反映する。トーストが消えたり、ほかの人が同じチケットを開いたりしても、担当者の未読の印は消えない。
+
+Control Serverは通知の配信時と未読の表示・既読の記録時に、担当者本人であることとProjectへの参加を確認する。Projectを外れた人に通知や未読の印を表示しない。[Projectの権限](./02-project-access.md#45-project-scopeの強制)
+
+同じチケットに次の通知が届けば、再び未読の印を付ける。以前の通知に対する既読の反映が遅れても、新しい通知は未読のままにする。既読にしても承認状況は変わらず、計画の見直しや作業の再開も始まらない。
+
 ## 15. 内部APIと外部連携 <!-- awop-requirement-id: REQ-09-15 -->
 
 ### 15.1 内部API
@@ -110,7 +136,7 @@ Web BrowserとControl Server、Local RunnerとControl Serverの通信には内�
 
 BrowserはSession Cookieを使い、Local RunnerはRunner Tokenを使う。
 
-Runnerとの通信はRequestの会話とTask Contract承認、承認済みTask Contractに沿った作業計画の相談、Task受領、Heartbeat、状態通知、Artifact転送、Map Version通知を扱う。CLIからの作成・承認・計画操作はRunner経由でControl Serverへ送信し、Control Serverが本人とProjectの権限を再確認して永続化する。
+Runnerとの通信はRequestの会話とTask Contract承認、承認済みTask Contractに沿った作業計画の相談、候補照会とTask受領、改善解析、通知と既読、Heartbeat、状態通知、Artifact転送、Map Version通知を扱う。CLIからの作成・承認・計画操作はRunner経由でControl Serverへ送信し、Control Serverが本人とProjectの権限を再確認して永続化する。
 
 CLIからのTask受領もRunner経由でControl Serverへ送信し、Web受領と同じ認可・競合・Claim・Lease・Change Reservationの判定を使う。Runnerは受領、実行開始、WAITINGと解除条件、再開、検証、Commit／Push／Draft PR、完了・中止の正式な結果をControl Serverへ送り、Webに反映する。CLIに表示した会話全文、許可画面、未加工Session出力はWebへ自動転送しない。
 
@@ -131,27 +157,27 @@ Task表示と手動FinalizerのRuntime実装に入る前に、後続Runtime Tick
 
 ### 15.2 外部向けAPI
 
-初期リリースでは、外部プログラムがAPI Tokenを使ってRequestを作成する機能を提供しない。
+外部プログラムがAPI Tokenを使ってRequestを作成する機能を提供しない。
 
 Request作成、質問回答、Task Contract承認、承認済みTask Contractに沿った作業計画の相談はWeb ChatとLocal Runner上のAI CLIの両方で扱う。会話を始めた入口でチケット化まで進める。Human Gateの判断はWebアプリケーションで扱う。
 
 ### 15.3 GitHubとRepository
 
-GitHub LoginとRepositoryアクセスを分離する。
+ログインとリポジトリ連携には[同じGitHub App](./02-project-access.md#47-github-appとセッション)を使う。利用者はリポジトリのURLを指定してProjectを作成できる。個人所有とOrganization所有の非公開リポジトリを扱う。
 
-GitHub Loginはユーザー本人の識別だけに使う。
+連携には、GitHub Appと本人の両方に対象リポジトリへのアクセスが許可されている必要がある。既存Projectへの追加は、そのProjectのProject Adminが行う。[認証と参加](./02-project-access.md#42-認証と参加)・[Project管理用Role](./02-project-access.md#43-project管理用role)
 
 Private Repositoryを含むGit操作は、Local Runner上のCloneとローカルのGit、SSH、GitHub CLI認証を使う。
 
-Control ServerはRepositoryをCloneせず、Git認証情報を保存しない。
+Control ServerはRepositoryをCloneせず、RunnerのGit認証情報を保存しない。
 
 Control Serverは、正規化したRepository識別子、基準Branch、Commit SHA、Map、Taskの読み書き範囲を保存する。
 
 ### 15.4 AI CLI
 
-初期の必須AdapterはCodex CLIとClaude Codeとする。RunnerとControl Server間の会話・Task・Execution結果は共通の契約を使い、各CLI固有の起動方法と入出力はLocal Runner内のAdapterで吸収する。両CLIの実接続を初期リリースの受け入れで検証する。
+必須AdapterはCodex CLIとClaude Codeとする。RunnerとControl Server間の会話・Task・Execution結果は共通の契約を使い、各CLI固有の起動方法と入出力はLocal Runner内のAdapterで吸収する。受け入れ時に両CLIへの実接続を検証する。
 
-Runner Ownerは自分のLocal Runnerに設定した認証済みCLIを選択する。Project AdminによるAI ProviderまたはAdapterのProject単位の個別許可と、Runner OwnerによるProvider AccountのProject単位の追加許可は要求しない。対応するAdapter、ローカル認証、Runner／Repository Binding、Taskの実行権限を満たさない場合はAI CLIを起動しない。
+Runner Ownerは自分のLocal Runnerに設定した認証済みCLIを選択する。Project AdminによるAI ProviderまたはAdapterのProject単位の個別許可と、Runner OwnerによるProvider AccountのProject単位の追加許可は要求しない。Taskを実行する場合、対応するAdapter、ローカル認証、Runner／Repository Binding、Taskの実行権限を満たさない場合はAI CLIを起動しない。Task受領前の操作には[操作別の権限と実行範囲](./05-local-runner.md#87-local-runnerの実行境界)を適用する。
 
 AI CLIのLogin情報とAPI KeyはLocal Runner側に保持し、Control Serverへ送信しない。
 
@@ -163,7 +189,35 @@ Local Runnerは、Providerとの暗号化通信を後から検査する方式に
 
 ### 15.5 メール配信
 
-メール配信サービスへ送る情報は、招待先メールアドレス、招待URL、招待Token、確認コードに限る。Project名とProject内データは送らない。
+招待メールで配信サービスへ送る情報は、招待先メールアドレス、招待URL、招待Token、確認コードに限る。Project名とProject内データは送らない。
+
+運営宛てには[本番の定期バックアップ失敗](./10-deployment-and-quality.md#189-定期バックアップと復元)を通知する。運用通知の本文にProject名、Project内のデータ、個人情報、秘密情報、内部ログを含めない。
+
+### 15.6 リポジトリの連携条件
+
+Organization所有の非公開リポジトリをAWOPに初めて連携するときは、新規Projectの作成時も既存Projectへの追加時も、操作する本人にGitHub側で対象リポジトリの管理権限を求める。Organization全体の管理権限は不要とする。連携に必要な権限を確認できない場合、AWOPはリポジトリを登録せず、初期解析も予約しない。
+
+リポジトリの管理者が自分でGitHub Appを導入できるように、AWOPのGitHub AppはOrganizationの権限とリポジトリのAdministration権限を要求しない。Organizationがリポジトリ管理者によるGitHub Appの導入を制限している場合は、GitHub側でOrganizationのオーナーが導入または承認するまで連携できない。
+
+連携後、担当者は通常の受領条件を満たせば自分のRunnerでTaskを受領できる。個々のTaskの受領にGitHub側のリポジトリ管理権限や管理者による再承認は求めない。[Taskの担当と受領条件](./02-project-access.md#44-taskの担当と受領条件)
+
+対象リポジトリと基準ブランチの登録時に初期解析を予約する。Runnerが利用可能になり、必要な権限、リポジトリの実行許可、ローカルフォルダとの接続が確認できたら、Runnerが読み取り専用の解析を開始する。解析結果は構成マップの下書きとして保存し、Project Adminが確定する。すでに連携済みのリポジトリを別のProjectへ重複登録することはできない。[ProjectとRepositoryの境界](./02-project-access.md#41-管理階層)・[初期解析の予約と開始](./09-interface-and-artifacts.md#143-baseline-map初期解析画面)
+
+#### GitHub Appがアクセスを失った場合
+
+連携済みの非公開リポジトリからGitHub Appが外れた場合や、Appが必要な権限を失った場合、AWOPのWebではそのAppの権限を必要とする操作を停止する。既存の連携情報と保存済みの構成マップは維持する。AWOPでマップの閲覧権限を持つ人は、引き続きマップを見られる。
+
+Control Serverは、リポジトリ連携時に必要な権限を確認できなければ、理由と対処方法を表示する。Appの導入や対象リポジトリへの許可が必要な場合は、その設定を確認するよう案内する。次の連携操作で権限を再確認し、条件を満たせば操作を再開できる。Appのアクセスが失われても、[GitHub上での閲覧](./08-maps.md#1316-構成マップからファイルを読む)には利用者自身の権限が適用される。
+
+Appのアクセス喪失だけを理由にRunnerの作業は止めない。コミットには手元のGitを使う。PushとドラフトPR作成では、[担当者本人の認証と権限](./09-interface-and-artifacts.md#157-pushとドラフトpr作成)を操作ごとに確認する。AWOPのProjectから外れた利用者には、[Projectの権限失効](./02-project-access.md#45-project-scopeの強制)を適用する。
+
+### 15.7 PushとドラフトPR作成
+
+RunnerがTaskの変更をPushしてドラフトPRを作成するときは、AWOPにログインしてそのTaskを受領した担当者本人のGitHub権限を使う。手動実行でもProject設定による自動実行でも、Pushには本人のGit認証を、ドラフトPR作成には本人として認証されたGitHub CLIを使う。
+
+各操作の前に、Runnerが使う認証が担当者本人に対応することを確認する。別アカウントで認証されている場合、本人の認証を確認できない場合、または必要な権限が不足する場合は、その操作で停止し、Taskを待機中にする。担当者は理由と再開条件を確認できる。Push済みであれば、再開時にリモートの状態を照合し、未完了の段階から進める。[Finalizerの実行と再開](./04-workflow.md#77-finalizer)
+
+GitHubでドラフトPRの作成に成功し、Control Serverに成功通知が届かなかった場合、再接続後にRunnerが対象リポジトリ・ブランチ・コミットと既存のPRを照合して結果を再送する。GitHub上の該当PRは1件のまま、AWOPの対象TaskにそのPRの作成成功が記録される。[結果通知の再送](./09-interface-and-artifacts.md#151-内部api)
 
 ## 16. Artifact、State、監査 <!-- awop-requirement-id: REQ-09-16 -->
 
@@ -209,11 +263,11 @@ Taskが既存のコード要素へ与える影響は、Artifact内へ相対Path�
 
 Control Serverへ保存するのは構造化ArtifactとUser確認済み添付だけとする。Project合計Quotaは`1 GiB`、User確認済み添付は1件`25 MiB`、構造化Artifactは1件`1 MiB`とする。上限到達時は新規保存を拒否し、自動削除せず、完了必須Artifactを保存できないTaskは完了させない。
 
-構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持し、60日目に`PENDING_DELETION`、60〜90日は30日の猶予とし、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、削除済みと記録せず翌日に再試行する。強制削除機能は初期リリースに含めない。
+構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持し、60日目に`PENDING_DELETION`、60〜90日は30日の猶予とし、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、削除済みと記録せず翌日に再試行する。強制削除機能は対象外とする。
 
 添付本体を削除した後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する。Download／Exportなど未定義の利用機能、個別Artifact復元、User向け復元、自動復元、復元UIは追加しない。
 
-DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、BackupはVPS外送信前に別鍵で暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。初期リリースでは運用者のmacOS KeychainとOffline recovery copyで管理し、Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない。
+DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化し、BackupはVPS外送信前に別鍵で暗号化する。鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存しない。添付の暗号化鍵は運用者のmacOS KeychainとOffline recovery copyで管理し、Backup専用鍵は[17.1の管理条件](./10-deployment-and-quality.md#171-初期構成)に従う。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない。
 
 Artifactを作成できるユーザーは、選択したCode Snippet、Diff抜粋、Log抜粋、Screenshotを明示操作で共有できる。
 
@@ -242,10 +296,19 @@ Control Serverへ保存した添付内容は、Artifact閲覧権限を持つProj
 - Task実行に使ったAI CLI、Adapter、Provider
 - Repository由来Commandの外部通信許可
 - Secret検査による送信拒否、隔離、再送
-- 参加者の管理用Roleと追加Roleの割当・解除
+- 参加者の管理用Roleの割当・解除
 - Mapの作成、編集、確定、Version更新
 - Commit、Push、PRなどのGit操作
 - Artifactの作成、変更、削除
 - 添付本体の削除予定、予定解除、削除成功、削除失敗、翌日再試行
 - Runnerの登録、失効
 - Cancelと恒久Runner喪失時の処理
+- AWOP管理画面でお問い合わせを閲覧した人、日時、対象
+
+### 16.5 Git操作の監査と保存失敗
+
+対象Taskから、Finalizerが行ったコミット、Push、ドラフトPR作成の監査記録と、担当者のLocal Runnerが行った統合確認の監査記録をそれぞれたどれるようにする。Finalizerは自動マージを行わない。[Finalizerの役割](./04-workflow.md#77-finalizer)・[統合の確認](./04-workflow.md#79-doneへの遷移)
+
+Git操作や統合確認が成功し、監査記録の保存だけに失敗した場合は、実際の結果と保存の失敗を区別する。存在しない監査イベントIDを返さず、すでに満たしたTaskの完了条件は維持する。[監査対象のGit操作](./09-interface-and-artifacts.md#164-監査対象)
+
+Control PlaneがDBへの保存に失敗した場合、APIを呼ぶWebやCLIは、一時的な利用不能とほかの保存失敗をHTTPステータスとエラーコードで区別できる。同じ種類の失敗には同じコードを返し、DB内部のエラー本文や秘密値は応答から除く。

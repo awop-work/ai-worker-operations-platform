@@ -1,14 +1,12 @@
-# 初回リリース後の将来要件
+# 将来要件
 
-[要件定義目次](../requirements-draft.md)
+[要件定義目次](README.md)
 
-この文書は、2026年9月30日の公開ベータに必須ではない将来要件を整理するための補助文書である。初回リリースの正本は`11-release-plan.md`の「19.2 公開ベータの基準機能」とし、同文書の「19.3 進捗が良い場合の実装順」に記載済みの追加機能は引き続きそちらを参照する。
-
-ここに記載した内容は将来設計の方向性であり、実装時期、優先順位、受け入れ条件を確定するものではない。正式に着手する場合は、関連する要件、Protocol、Data Model、受け入れシナリオを改めて定義する。
+この文書は、提供時期や受け入れ条件を確定していない機能を扱う。第2リリースの提供範囲と公開条件は[公開条件](./11-release-plan.md)、判断が残る詳細は[決定事項](./13-decisions.md)で確認できる。
 
 ## Execution Integrity / Alignment Monitoring
 
-AI Workerが最終結果だけでなく、結果へ至る実行過程でもTask Contract、Execution Policy、許可された操作範囲に従っていたかを検証できる仕組みを、初回リリース後の拡張候補とする。
+AI Workerが最終結果だけでなく、結果へ至る実行過程でもTask Contract、Execution Policy、許可された操作範囲に従っていたかを検証できる仕組みを、将来の拡張候補とする。
 
 想定する構成は次の通り。
 
@@ -22,4 +20,24 @@ AI Workerが最終結果だけでなく、結果へ至る実行過程でもTask 
 
 段階的に導入する場合は、まずAction Traceを記録するObservability、次にExecution終了後のAlignment Evaluation、最後に高確度な違反の自動停止やIncident処理へ進める。
 
-この機能は公開ベータの必須要件には含めない。初回リリースで既に持つExecution、Artifact、Audit、Task Contract、Task Impact、ExecutionPolicySnapshot、Runner実行境界を土台として、第2リリース以降で追加することを想定する。
+### 検証の前提
+
+実行過程の検証には、Execution、Artifact、Audit、Task Contract、Task Impact、ExecutionPolicySnapshotとRunnerの実行境界を使う。提供時期は未定とする。
+
+## 専門性の適用範囲
+
+将来は、Supervisorを含む4種類の担当が、次の15の専門分野をそれぞれ利用できることを目指す。表の「主」はその担当での主な利用場面、「選択」はTaskの内容・リスク・許可された情報に応じて適用する組み合わせを示す。たとえば同じSecurityでも、Supervisorは計画時に権限への影響を検討し、Evaluatorは実装がその権限を守るかを評価する。
+
+| 専門分野 | Supervisor | Explore Worker | Implementation Worker | Evaluator |
+| --- | --- | --- | --- | --- |
+| Architecture、Impact | 主 | 主 | 選択 | 主 |
+| Security | 主 | 主 | 主 | 主 |
+| Database、Concurrency、Performance、Infrastructure | 選択 | 主 | 主 | 主 |
+| API、Reliability、UX | 主 | 選択 | 主 | 主 |
+| Testing、Frontend、Backend、Rust、TypeScript | 選択 | 選択 | 主 | 主 |
+
+独立したSpecialistによる2回目のレビューは、[既存の工程に専門性を付与](./04-workflow.md#711-工程ごとの専門性)しても同じ種類の重大な見落としが繰り返された場合に検討する。
+
+## その他の保留項目
+
+Cloudflareの導入、Runnerとリポジトリの個別の連携解除、JevによるWorkerの振り分け、開発用CI Runnerのサーバー移行は保留とする。

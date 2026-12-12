@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="216" viewBox="0 0 780 216" role="img" aria-labelledby="fig-01-protocol-title" aria-describedby="fig-01-protocol-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-01-protocol-title">3つのアプリケーションとProtocolの依存関係</title>
+  <desc id="fig-01-protocol-desc">Webはブラウザ向けAPI、Local RunnerはRunner向けAPI、Control Planeは両方のAPIをビルド時にProtocolから参照します。</desc>
+  <defs>
+    <marker id="fig-01-protocol-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="216" fill="#f7faf9"/>
+  <rect x="8" y="8" width="244" height="72" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="130" y="39" fill="#143c4d" font-size="20" font-weight="700" text-anchor="middle">Web</text>
+  <text x="130" y="62" fill="#143c4d" font-size="16" font-weight="550" text-anchor="middle">ブラウザ向けAPI</text>
+  <rect x="268" y="8" width="244" height="72" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="390" y="39" fill="#143c4d" font-size="20" font-weight="700" text-anchor="middle">Control Plane</text>
+  <text x="390" y="62" fill="#143c4d" font-size="16" font-weight="550" text-anchor="middle">両方のAPI</text>
+  <rect x="528" y="8" width="244" height="72" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="650" y="39" fill="#143c4d" font-size="20" font-weight="700" text-anchor="middle">Local Runner</text>
+  <text x="650" y="62" fill="#143c4d" font-size="16" font-weight="550" text-anchor="middle">Runner向けAPI</text>
+  <rect x="8" y="134" width="764" height="74" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="390" y="166" fill="#ffffff" font-size="20" font-weight="700" text-anchor="middle">Protocol（awop-protocol）</text>
+  <text x="390" y="189" fill="#c7f3e8" font-size="17" font-weight="550" text-anchor="middle">共通定義・ブラウザ向けAPI・Runner向けAPI</text>
+  <path d="M130 81V131" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-protocol-next)"/>
+  <path d="M390 81V131" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-protocol-next)"/>
+  <path d="M650 81V131" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-protocol-next)"/>
+  <text x="405" y="113" fill="#204a60" font-size="15.5" font-weight="600" text-anchor="start">ビルド時に参照</text>
+</svg>

@@ -10,7 +10,7 @@
 
 ## 目的
 
-PR #76のレビューコメントを、`requirements/05-local-runner.md` 8.4／8.6、`docs/adr/0004-correlation-transport-contract.md`、親TicketのAcceptance Criteriaと照合する。仕様矛盾が確認された場合だけ、Operation Journalの最小修正と回帰Testを追加する。
+PR #76のレビューコメントを、`requirements/05-local-runner.md` 8.4／8.6、`decisions/0004-correlation-transport-contract.md`、親TicketのAcceptance Criteriaと照合する。仕様矛盾が確認された場合だけ、Operation Journalの最小修正と回帰Testを追加する。
 
 ## Write Scope
 

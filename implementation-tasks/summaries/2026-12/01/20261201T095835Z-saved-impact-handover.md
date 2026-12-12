@@ -1,10 +1,10 @@
 # 保存済み影響分析とマップ証拠の移植調査
 
-- Worker　Coordinator
-- Attempt　新旧Control Planeの保存結果を相互に公開GETで照会し、依頼のマップ証拠を比較
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T09:58:35Z
+- Worker Coordinator
+- Attempt 新旧Control Planeの保存結果を相互に公開GETで照会し、依頼のマップ証拠を比較
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T09:58:35Z
 
 契約草案と同時に保存した影響分析は、新旧どちらが保存しても両版の公開GETで同じ結果を返した。27条件・108回の照会で表示内容と更新要否が一致した。証拠を収録する条件を調べ、採用5件・除外15件、返却する全7項目、128行の上限を確認した。この証拠抽出は照合済みとして以後の調査から外した。残る部分照合は521ソース。
 

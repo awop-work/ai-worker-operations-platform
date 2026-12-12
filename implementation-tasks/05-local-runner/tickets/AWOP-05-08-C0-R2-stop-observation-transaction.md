@@ -5,7 +5,7 @@
 - 見積もり：3人日（PR #64レビュー追補）
 - 種別：受け入れレビュー追補
 - 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7
-- 対応ADR：[ADR 0003](../../../docs/adr/0003-local-runner-safety-boundary.md)
+- 対応ADR：[ADR 0003](../../../decisions/0003-local-runner-safety-boundary.md)
 - 対応AC：AC-21、20.1共通安全確認
 - 親チケット：AWOP-05-08
 - 対象Ticket：AWOP-05-08-C0、AWOP-05-08-C3

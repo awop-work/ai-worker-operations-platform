@@ -1,0 +1,188 @@
+# 決定事項と設計開始条件
+
+[要件定義目次](../requirements-draft.md)
+
+## 21. 決定時期別の整理 <!-- awop-requirement-id: REQ-13-21 -->
+
+決定が必要な事項は、決定を遅らせた場合の影響で三つに分ける。
+
+- 実装開始前：後から変更するとData Model、Security境界、Workflowの作り直しが発生する
+- 実装中：該当機能または公開作業へ着手する前に決めれば、基盤の作り直しは発生しない
+- ハッカソン後：初期リリースでは安全側の代替動作を採用できる
+
+### 21.1 実装開始前に決定する項目
+
+| ID | 状態 | 決定項目 | 実装前に必要な理由 |
+| --- | --- | --- | --- |
+| A-01 | 確定（廃止／置換済み） | 旧決定で扱ったWork Area／Capabilityを廃止し、Taskの明示AssigneeとRole／Permission境界へ置換 | 技術領域の設定を持たず、Membership、Role／Permission、明示Assignee、現在の実行条件で受領を判定する |
+| A-02 | 確定 | Task、Task Group、Execution、Claim、Lease、Change Reservation、Human Gate、Checkpointの区別 | 担当関係、実行枠、未統合の変更範囲、再開情報を分けて扱う |
+| A-03 | 確定 | Impact Map、Code Graph、Task Impact、Map Version、Evidenceの最小構成 | 言語やFrameworkに依存しない共通形式とGeneric Analyzerを採用する |
+| A-04 | 確定 | Conflict Engineの機械判定範囲、Supervisorへ渡す条件、Human Gateへ送る条件 | 要件はTask化前に質問し、技術範囲はExplore Taskで調査する。残る意味上の関係をConflict Review、仕様と優先順位の決定をHuman Gateで扱う |
+| A-05 | 確定 | Private Repositoryから共有するArtifactの境界 | 構造化情報は自動送信し、Code Snippet、Diff抜粋、Log抜粋、Screenshotはユーザーが確認した場合だけ共有する。完全なDiffとRaw出力はLocal Runnerへ保持する |
+| A-06 | 確定 | Remoteの基準Branchを統合状態の正とし、Control ServerがDONE条件を検査して状態を更新する | Runnerによる統合確認とServerによる状態更新の責務を確定済み |
+| A-07 | 確定 | 公開ベータの実装順、週単位の工程、Release Readinessまでの完了条件 | 2026年8月20日開始、9月24日Feature Freeze、9月27日Release Readiness Gate、9月30日を主期限、10月7日を予備期限とする |
+| A-08 | 確定 | 公開ベータのP0と除外範囲 | 19.2の基準機能を維持し、Demo専用構成への縮小は要件変更として扱う |
+| A-09 | 確定 | Task停止、Runner切断、再開時の担当者と未統合変更の扱い | 同じRunnerがCheckpointとWorktreeを引き継ぎ、新しいExecutionとして再開する |
+| A-10 | 確定 | Runner通信の再送と、再起動後の状態照合 | 操作IDで再送を識別し、Git操作はRepositoryとRemoteの実状態で完了を確認する |
+| A-11 | 確定 | Project間の分離範囲 | Project参加前の招待、Browser、Runner、Queue、Artifactに同じ分離規則を適用する |
+| A-12 | 確定 | Local Runnerの実行制限と信頼済みRepositoryの境界 | Project AdminのRepository登録とRunner Ownerの実行許可を分け、第三者の未知のRepositoryを初期リリース対象外とする |
+| A-13 | 確定 | Cancelと恒久Runner喪失時の安全な終了 | Executionを無効化して中央側の占有を解放し、Runner再接続時にローカル処理を終了する |
+| A-14 | 確定 | 検証した変更からCommit、Remote統合、Map更新、DONEまでの一致 | 未検証の差分をDONEまたはBaseline Mapへ反映しないため |
+| A-15 | 確定 | Repositoryをまたぐ競合と解析範囲の扱い | 同じProjectに属する登録済みRepositoryをまたいで判定し、異なるProjectは比較しない。別Canonical IdentityのForkは同じProjectに属する場合だけRepository横断の対象とする。未登録Repositoryへの依存は判定を保留し、具体的な未確認事項がある場合だけExplore Taskを作成する |
+| A-16 | 確定 | ApprovalとHuman Gateの区別 | Task作成前のContract承認とTask作成後の判断待ちを分けるため |
+| A-17 | 確定 | Explore Taskの独立LifecycleとDONE条件 | 調査TaskをGit統合条件で滞留させず、Supervisorが調査結果を受理して次の処理を決定した時点で完了させる |
+| A-18 | 確定 | 通信断とBackup復元をまたぐExecutionの失効と再開 | Local Runnerが失効した処理を自律停止し、CheckpointとWorktreeから新しいExecutionとして再開する。Backup復元前のSession、Credential、Command、Resultを拒否する |
+| A-19 | 確定 | Cancel時に差異がある場合の二択Review | Task Assigneeが変更を残すかキャンセルするかだけを選び、Remoteの状態を確認するまでChange Reservationを維持する |
+| A-20 | 確定 | Supervisorの実行場所と担当切替 | 各ユーザーのLocal RunnerにSupervisorを含め、Claim前はRequester、Claim後はTask AssigneeのRunnerで実行する。承認前のRequestを他ユーザーのRunnerへ自動転送しない |
+| A-21 | 確定 | メール招待の対象IdentityとLifecycle | 未登録ユーザーもメールで招待し、GitHub OAuthと招待先メールの確認後に一回だけ参加させる。期限、取消し、再発行、発行者権限を受諾時に検査する |
+| A-22 | 確定 | Control Server、AI Provider、メール配信サービス、Repository由来Commandの送信境界 | Secret検査をLocal Runner内の別枠で送信前に実行し、AI CLIはRunner Ownerがローカルで設定した認証済みCLIを使う。Project単位のProvider／Adapter個別許可は設けず、Task権限、Repository Binding、送信範囲を確認する。未検査データと許可していないRepository由来Commandの通信を外部へ送らない |
+| A-23 | 確定 | Finalizerの自動実行をOFFにした場合の完了経路 | Task AssigneeがWebから同じFinalizerを手動実行し、自動実行と同じ検証、操作ID、再送規則、Auditを適用する |
+| A-24 | 確定 | Human Gateの条件付き承認を差し戻しへ統一する | 条件付き承認を設けず、必要なTaskとEvidenceを差し戻し時に指定する。対応後は同じHuman Gateを同じ承認者へ再提出する |
+| A-25 | 確定 | Project単位のRepository所有境界とControl Serverの負荷境界 | Canonical Repository Identityのサービス全体一意性、登録競争の非開示、移動前安全条件、別Canonical IdentityのForkの同一／別Project独立所属と同一ProjectだけのRepository横断Conflict／FIFO、Project・サービス全体のbounded admission、予約安全容量、Project公平Schedulerを実装開始前に固定するため |
+
+### 21.2 実装中に決定する項目
+
+| ID | 決定項目 | 決定期限 |
+| --- | --- | --- |
+| B-01 | サービス名と実際に取得するDomain名 | 画面のBrandingと公開環境の構築前 |
+| B-02 | Capabilityを設けない方針 | AWOP-13-14で廃止方針を反映済み |
+| B-03 | Cancel後に再接続したRunnerで後処理に失敗した場合の再試行回数と画面文言 | 複数ユーザーでのEnd-to-End Test前 |
+| B-04 | Artifactの容量上限、保持期間、削除手順、保存時暗号化の具体方式 | Artifact保存機能と本番DBの構築前 |
+| B-05 | 通常Projectにおける自動Commit、自動Push、Draft PR作成の初期値 | Project設定画面の実装前 |
+| B-06 | macOS Runnerの配布方法とCode Signing | 公開ベータの配布テスト前 |
+| B-07 | VPS、Domain、外部バックアップ先の契約先と最新料金 | 公開環境の構築前 |
+| B-08 | Heartbeat、OFFLINE判定、Lease失効、停止猶予の初期値を実測結果から見直すか | 複数ユーザーでのEnd-to-End Test前 |
+| B-09 | Runnable／高負荷Job QueueのProject・サービス全体上限、同時実行数、安全処理Workerの分離・Concurrency・Batch Size・Poll Interval、Project公平Schedulerの初期値とProduction判断条件 | Revision 1でSafety Worker部分を2026-10-01に確定。残るProduction上限・容量判断はProduction開始前 |
+
+#### B-02 廃止決定
+
+B-02は、AWOP-13-14でCapabilityを設けない方針として承認済みである。User、Task、Task GroupにCapabilityまたはrequired Work Areaを保存せず、技術領域を担当候補、割当、受領条件に使わない。
+
+TaskはProject AdminまたはMemberが明示Assigneeを設定した後に受領できる。未割当Taskは受領できず、ViewerはRequest／Taskの作成、割当、受領、実行ができない。Task Groupは枠として扱い、子TaskごとにAssigneeを設定する。
+
+#### B-01 承認済み決定
+
+B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運用担当が必須Reviewを完了した。
+
+- Service表示名：`AWOP`
+- 正式展開名：`AI Worker Operations Platform`
+- CLI名：`awop`。本決定では名称だけを予約し、CLIは実装しない
+- Production origin：`https://awop.app`
+- URL構成：Landing、Login、認証後の画面を`https://awop.app/`の同一Origin配下のRouteで提供し、初期リリースに別Application subdomainを設けない
+- 招待URL：`https://awop.app`配下
+- TLSのDomain：`awop.app`
+- 取得不能または取得価格が受容できない場合：代替Domainへ自動移行せず、B-01を`OPEN`へ戻して再決定する
+
+`awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
+Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。
+B-07 Revision 3で、`awop.app`のRegistrar、VPS事業者、料金、Data地域、Backup先、VPS OSなどの外部Resource条件を承認した。ただし、購入直前の登録可能性・非Premium・価格確認、および契約・Resource作成・Data Uploadの個別承認は別に必要である。条件不一致時はB-01とB-07を`OPEN`へ戻して再決定する。
+
+#### B-03 承認済み決定
+
+B-03 Revision 1は、Product責任者が2026-08-30T19:23:00Zに決定し、Local Runner実装担当と運用担当が必須Reviewを完了した。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+
+- 対象：Cancel済みTaskを持つRunnerが再接続した際のローカル後処理。旧ExecutionのAI CLI、Test、Build、Repository由来Commandのprocess groupを終了して消滅を確認し、stale Resultと再開を拒否し、Task用Worktreeを破棄対象として記録する
+- 実行回数：再接続直後に1回実行し、失敗時は5秒固定間隔で3回再試行する。合計4 attemptとする
+- 失敗時：再試行中と上限到達後はRunner接続を維持してAvailabilityを`PAUSED`にし、新しいTask受領と`AVAILABLE`遷移を拒否する。上限後の理由Codeは`CANCEL_CLEANUP_FAILED`とする。Heartbeat、状態表示、手動再試行は許可し、全段階の完了確認後だけ`AVAILABLE`へ戻せる
+- 画面：Titleは「Cancel後のローカル整理を完了できませんでした」とする。失敗段階、安全な理由Code、attempt数、最終試行日時、Task ID、Runner表示名を示し、絶対Path、Raw Log、Command出力、Secretを表示しない。操作は「再試行」と「手順を表示」に限定する
+- 解除手順：process終了失敗ではRunner再起動、必要ならMac再起動、Worktree破棄対象化失敗ではDisk、Repository access、Permission確認を案内する。解消しなければ診断IDとVersionを運用担当へ渡す
+- 対象外：Worktree自動削除、PR Close、Remote Branch削除、Revert、Task retry、新しいCheckpoint・Test・Diff作成
+
+#### B-04 承認済み決定
+
+B-04 Revision 2は、運用担当が2026-09-24T17:25:00ZにBackup cadence、成功世代保持数、外部Backup暗号化境界の改訂を決定し、Security担当とProduct責任者が必須Reviewを完了した。Revision 1の容量、Artifact lifecycle、添付暗号化、Backup用AES-256-GCM暗号化・復号、手動復元は維持し、Backupを12時間ごと、RPO最大12時間、直近5成功世代保持、6世代目成功後の最古削除へ改訂する。VPS外Backupは既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、保存先側の保存時暗号化も併用する。Decision Hashは、管理簿の現在値および最新承認履歴と一致させる。
+
+- 保存対象：Control Serverへ保存するのは構造化ArtifactとUser確認済み添付だけとする。完全Diff、Raw Log、Build Artifact、未加工SessionはLocal Runnerに置き、QuotaとBackup対象から除外する
+- Quota：Project合計`1 GiB`、User確認済み添付1件`25 MiB`、構造化Artifact1件`1 MiB`。上限到達時は新規保存を拒否して自動削除せず、完了必須Artifactを保存できないTaskは完了させない
+- 保持と削除：構造化Artifact MetadataとArtifact lifecycle AuditはProject存続中に自動削除しない。添付本体の保持起点は、関連Taskが終端状態になり、かつTask、Human Gate、Decision、Release Evidence等の有効参照がなくなった時点の遅い方とする。0〜60日は通常保持、60日目に`PENDING_DELETION`、60〜90日は30日の猶予、90日目に有効参照を再確認して削除する。猶予中に有効参照が戻れば削除予定を自動解除する。削除失敗は`DELETE_FAILED`として本体を保持し、翌日に再試行する。予定化、解除、成功、失敗、再試行をAuditへ追記し、添付本体削除後もArtifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、Audit Eventを保持する
+- 暗号化と鍵：DBとArtifact Volumeは暗号化Storageを使う。添付本体はArtifactごとのrandom IVと認証Tagを持つAES-256-GCMで暗号化する。Artifact暗号化鍵はVersionを持ち、Repository、DB、Artifact、Backupへ保存せず、初期リリースでは運用担当のmacOS KeychainとOffline recovery copyで管理する。VPS外Backupは送信前に既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、Artifact暗号化鍵とは分離したBackup専用鍵で暗号化する。Backup専用鍵は初期リリースでは一つのactive keyだけを使用する。Control PlaneはVPS上のRepository外Secret file `/etc/awop/secrets/backup-encryption-key.json`から鍵を読み込み、fileは`version`と`keyBase64`だけを持ち、`keyBase64`はBase64 decode後32 bytesでなければならない。Secret directoryはControl Plane実行ユーザーだけがアクセスできる`0700`、fileは同じ実行ユーザー所有の`0600`とし、Repository、DB、Artifact、Backup、Log、Auditへ内容を保存・出力しない。VPS消失時の復旧用として同じkey/versionのOffline recovery copyを別保管し、初期リリースでは鍵ローテーションを行わない。Secret fileが欠落、読取不能、形式不正、32 bytes不一致の場合は未暗号化でS3へ送信せずBackupを失敗させる。外部Backup保存先側でも保存時暗号化を有効にし、TLSで送受信し、公開状態にしない。Secret、鍵、IV、認証Tagその他の暗号化内部値を画面・Log・Auditへ出さない
+- Backupと復元：DBとArtifactを同じ整合点で12時間ごとにBackupし、RPOは最大12時間とする。直近5回の成功世代を保持し、6世代目の成功後に最古を削除する。Backup失敗時は既存の最終成功世代を削除せず異常を通知する。古いBackupを部分書換えせず、削除済みArtifactを新世代へ含めず、削除記録をBackupへ含め、復元時はArtifactを提供する前に削除記録を再適用する。復元は障害復旧時に運用者が手動実行し、本番公開前に復元Testを一度行う
+- 対象外：Download／Export、個別Artifact復元、User向け復元、自動復元、強制削除、外部KMS。外部Backup先、契約先、配置地域、実際に使うStorage／Backup製品はB-07に残す
+
+#### B-05 承認済み決定
+
+B-05 Revision 1は、Product責任者が2026-08-30T20:24:35Zに決定し、Workflow・Git実装担当とSecurity担当が必須Reviewを完了した。単独で開発を進める同一の開発責任者が各役割を記録上分離して完了したものであり、人数を増やしたものではない。
+
+- 通常Project作成時の自動Commit、自動Push、Draft PR自動作成はすべてOFFとする
+- Demo Projectは自動Commit、自動Push、Draft PR自動作成をすべてONとする
+- 三つの設定はProject単位の独立したON／OFFとして保持し、OFFは操作禁止を意味しない。Task AssigneeはWebから同じFinalizerを手動実行できる
+- 自動／手動を問わず、Commit完了後だけPush、Push完了後だけDraft PRを許可し、後段だけをONにしても前段未完了を自動補完または迂回しない。自動／手動のどちらにもTaskごとの追加Human Gateを設けず、既存のSnapshot照合、Operation ID、再送、Audit、安全停止を共通利用する
+- 通常Projectの初期値は三操作が無効で、必要に応じてProject設定で有効化でき、無効のままでも手動実行できると説明する
+- Force Push、自動Merge、Git CredentialのControl Server保存、GitHub操作の新規実行、外部Repository接続は本決定に含めない
+
+#### B-06 承認済み決定
+
+B-06 Revision 1は、運用担当が2026-08-30T20:53:20Zに決定し、Local Runner実装担当とSecurity担当が必須Reviewを完了した。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+
+- 正式な配布入口：`awop.app`と同一OriginにあるRunner設定・CLI利用手順ページ。現行Version、対応環境、SHA-256 checksum、署名・notarization確認方法、Version付きDMGへのDownload Link、install・手動更新・uninstall手順を掲載する
+- 初期配布物：Apple Silicon上のmacOS 26.x向けの署名・notarization済みRunner Host bundleと、RepositoryのNode.js engine条件を満たす固定VersionのNode.js 24 runtimeを含むVersion付きDMG。利用者はAWOP Runner.appをApplicationsへドラッグして起動し、Appの初回設定から導入・登録する。利用者にNode.js事前導入やinstallコマンドの手入力を要求しない
+- 対応環境：Apple Silicon上のmacOS 26.xのみ。Intel Mac、macOS 25以前、Windows、Linuxは対応済みと表示せず、別の実機EvidenceとDecision改訂なしに対象を広げない
+- 署名：Runner Hostと同梱実行物をDeveloper ID Applicationで署名し、各VersionをApple notarizationへ提出して成功を確認し、取得物でGatekeeper検証可能にする
+- Key管理：Code Signing証明書とPrivate Keyは運用担当が管理する。Private Keyは運用担当のmacOS KeychainとOffline recovery copy以外へ保存せず、Repository、Control Server、配布物、Log、Audit、Summaryへ含めない
+- install・更新：User scopeのみとし、管理者権限やSystem-wide installを要求しない。検証後にAWOP所有のVersion付きDirectoryへ展開し、current Versionを原子的に切り替え、User LaunchAgent登録とTerminalからのPairingを案内する。手動更新の失敗時は旧Versionと旧stateを保持して安全停止し、自動Updateや無確認の上書きを行わない
+- uninstall：対象Runnerを停止し、User LaunchAgent、AWOP配布物、AWOP所有local state、対象Runner Device Credentialを対象確認して削除する。Repository、通常Worktree、Git／AI CLI Credential、他Runnerの状態は削除しない。Server側のRunner失効を確認できなければ利用可能状態として扱わず、Ownerによる削除・失効を要求する
+- 安全側：未署名、notarization未成功、checksum不一致、未対応OS／CPU、migration失敗を成功扱いにせず、Production Runnerを`DISABLED`／`RELEASE_BLOCKER`に保つ。PKG Installer、Homebrew、GitHub Releases、自動Update、差分Update、System-wide daemon、root実行は初期リリースに含めない
+- 本Decisionで実行しない操作：署名証明書の取得・Import、Apple notarization、配布物Upload、実Keychain操作、LaunchAgent永続登録、実macOS試験、外部Service接続。これらは後続Ticketで対象、送信Data、副作用を確認し、別途明示承認を得てから行う
+
+Decision Hash: `sha256:df24e588fcb6c00af71e29cadf02ae6c722862b344fce4bd2d16b399afcd6b39`
+
+#### B-07 承認済み決定
+
+B-07 Revision 3は、運用担当が2026-09-26T07:44:00ZにVPS OSをUbuntu Server 24.04 LTSからUbuntu Server 26.04 LTSへ更新した。KAGOYA CLOUD VPSのInstance作成画面で26.04 LTSを選択でき、現行AWOPのNode.js 24.14.0、Next.js、Prisma、sharp、PostgreSQL 16、Caddyについて26.04 LTSとの互換性を確認し、阻害要因が見つからなかったことを変更根拠とする。Security担当とProduct責任者のReviewを完了し、Revision 2のVPS事業者、2 GB／4 GB構成、料金、国内Data配置、Domain、Amazon S3 Standard東京、Backup暗号化・保持条件は変更しない。同一の開発責任者が各役割を記録上分離してReviewを完了したものであり、人数を増やしたものではない。Decision Hashは管理簿の現在値および最新承認履歴と一致させる。
+
+- VPS：KAGOYA CLOUD VPSのUbuntu Server 26.04 LTS、2 vCPU、2 GB memory、NVMe SSD 200 GBを初期採用する。初期費用は無料、日額28円、月額上限770円で、日額・月額契約を使い、途中返金のない年額契約は使わない
+- VPSの再検証：`AWOP-10-08`のLoad・Soak・再起動・Backup容量試験で2 GBが不合格の場合、B-04のQuotaを変更せず、同じKAGOYA CLOUD VPSの4 vCPU、4 GB memory、NVMe SSD 600 GB、日額63円、月額上限1,760円へ変更して再検証する。4 GBでも不合格、または同一Instanceを安全に変更できない場合はB-07を`OPEN`へ戻して再決定する
+- Data配置：Application、PostgreSQL、Artifact VolumeのData配置国は日本とする。契約直前に国内配置、価格、構成を確認し、不一致なら契約しない
+- Domain：Production Domain `awop.app`はPorkbun LLCで1年登録する。購入直前に登録可能、非Premium、初年度8.75 USD以下、更新・移管14.93 USD以下を再確認し、一つでも満たさなければ購入せずB-01とB-07を`OPEN`へ戻して再決定する。自動更新、Registrar Lock、2要素認証を有効にし、登録者Emailと支払方法を更新可能に保つ。更新価格と支払方法は更新日の60日前までに再確認し、RegistrarとAuthoritative DNSを固定結合せず、移管用Authorization Codeを取得できる契約を維持する
+- 外部Backup：Amazon S3 StandardのAsia Pacific (Tokyo)、Region code `ap-northeast-1`を使う。Backup BucketはS3 Block Public Accessの4設定を有効にして公開せず、SSE-S3による保存時暗号化を使う。Backupの送受信はTLSを使い、Backup用IAMは対象Bucketへの必要最小限の権限だけを与える。VPS外送信前には既存のApplication側AES-256-GCM Backup暗号化を必須で使用し、Artifact暗号化鍵とは分離したBackup専用鍵をVersion付きで管理する。DB、Artifact、Checksum、削除記録を同じ整合点の一世代として保存し、直近5回の成功世代を保持し、6世代目成功後だけ最古を削除する。S3 Versioning、Object Lock、追加Replication、Glacier、複数Backend、SSE-KMSは初期構成へ追加しない。S3料金、Data transfer、復元時Request費用は契約直前と運用中にAWS公式Pricingで確認する。
+- 運用と移行：契約、支払、自動更新、月次請求確認、解約・移行の責任者は運用担当とする。専用Account、2要素認証、最小権限、Offline recovery情報を使う。VPS移行は最終Backup、Checksum、隔離環境での復元、DNS切替、旧VPSからの書込み停止、新VPSの受入確認後だけ旧VPSを削除する。Domain移管は登録状態、移管Lock、DNSSEC、Authorization Code、更新期限を確認する。Backup先移行は暗号化済み5成功世代を新規S3 Bucketへ移し、Checksumと復元成功を確認した後だけ旧Bucketと旧契約を削除する
+- 実行境界：契約、Account作成、Domain購入・移管、VPS・S3・DNS・TLS Resource作成、支払情報登録、Credential発行、Data Upload、削除、外部設定変更は本Decisionで実行しない。各操作は後続Ticketで対象Resource、送信Data、費用、副作用を示し、別途明示承認を得る。Password、API Key、支払情報、個人情報、SecretはRepository、Ticket、Summary、Log、Auditへ保存しない
+
+Decision Hash: `sha256:9c233cafc54b40a6e794a8ecca6451fe690b16b769ca1e19cba2b52b17264860`
+
+#### B-09 Revision 1：Safety Worker分離と初期値
+
+Control Serverの安全処理は、受付容量で外部操作を拒否する一つの共通Safety Queueではなく、認証・入力検証後に永続化して受付を完了し、その後の処理を同一Control Plane Process内の常駐Workerへ分離する。WorkerはLiveness（Heartbeat／Lease失効）、Cancel（Cancel／safe stop）、Result（Execution Result／Report）の3系統とし、系統間のHead-of-line blockingを避ける。Cancel／Resultの候補選択はProject公平とし、受付済み操作を混雑だけを理由に破棄または外部再送へ戻さない。
+
+初期リリースの設定値を次で固定する。
+
+- `AWOP_LIVENESS_CONCURRENCY=2`
+- `AWOP_LIVENESS_BATCH_SIZE=50`
+- `AWOP_CANCEL_CONCURRENCY=2`
+- `AWOP_CANCEL_BATCH_SIZE=10`
+- `AWOP_RESULT_CONCURRENCY=2`
+- `AWOP_RESULT_BATCH_SIZE=20`
+- `AWOP_SAFETY_POLL_INTERVAL_MS=100`
+
+Batch Sizeは一度のDB取得上限、Concurrencyは同時処理上限とする。個々のTask／Execution状態変更は原則として操作単位のTransactionで確定し、Batch Size件を一つの巨大Transactionへまとめない。Worker失敗時は未完了状態をDBへ残し、Control Plane内部で再試行する。Control Plane停止時は新規取得を止め、未完了操作を永続状態から再開できることを必須とする。
+
+Revision 1の採用時点では、初期リリースでTypeScript Runtimeを使い、Worker RuntimeのRust化や別Process化は第2フェーズ以降の性能計測で判断する方針だった。実施したRust移行の範囲と受け入れ結果は、互換性検証記録を参照する。 [Rust移行の受け入れ結果](../../../../research/migrations/rust/compatibility-matrix.md)
+
+本Revisionで確定するのはSafety Workerの処理境界と上記7値だけであり、Runnable Queue／高負荷Job QueueのProduction上限、2 GB／4 GB構成の容量合否、4 GB切替判断などB-09の残項目は未決定のまま維持する。容量不足が判明した場合はB-07の条件に従う。
+
+### 21.3 ハッカソン後に決定する項目
+
+| ID | 決定項目 | 初期リリースの代替動作 |
+| --- | --- | --- |
+| C-01 | Map推定の確度ごとの自動判定閾値 | 機械的に確定できない判断はSupervisorまたはHuman Gateへ送る |
+| C-02 | Dashboardの進捗率 | Task状態、内部工程、完了済み工程を表示する |
+| C-03 | Project AdminによるTask Assigneeの強制引き継ぎ | 自動移行せず、元のTask AssigneeとRunnerの復帰を待つ |
+| C-04 | Task AssigneeがいないTaskを再ReviewするRunnerの自動選択 | Task作成元または最後にReviewしたRunnerが再接続するまでWAITINGにする |
+| C-05 | GitHub CI結果の取得範囲とDashboard表示 | Commit、Push、PRとAuditだけを記録する |
+| C-06 | macOS Runnerの自動Update | 新しい版を手動で再配布する |
+| C-07 | 他のRequesterのTask変更やProject全体の優先順位判断をMemberへ委任する機能 | 要件・仕様チケットのRequesterが自分のTaskを判断し、他者のTask変更やProject全体の優先順位はProject Adminへエスカレーションする |
+| C-08 | Project AdminによるHuman Gateの担当者変更 | 指定された承認者の対応または再エスカレーションを待つ |
+
+## 22. レビュー後の実装前確認 <!-- awop-requirement-id: REQ-13-22 -->
+
+A-01からA-25は確定済みとする。Data ModelとSecurity境界は、この確定事項に基づいて設計する。
+
+21.2の項目は、該当機能へ着手する前に決定する。
+
+Runner配布形式は2026-10-02の利用者決定によりZIPからDMGへ変更（AWOP-05-10-R7）。AppとApplicationsへの導線を含むDMGを正式配布とし、公証送信用の内部ZIPと区別する。署名・公証・checksumのGateは維持する。
+
+## 2026-10-09 Phase 1
+
+利用者の確定指示によりMap同期とFinalizer監査保存の拡充を次フェーズへ送る。今回のImplementation DONEは、Verifier・Evaluator、検証した変更とCommit／Remote変更の一致、必要なFinalizer操作、基準Branchへの統合Evidence、未解決Human Gateなしを必須とする。Map未同期だけではDONEを止めず、`baselineMapUpdated=false`と既存Map Versionを保持する。存在しない監査Event IDを返さない。DB保存エラーを503に変換する分類修正は今回の対象外。
+
+[Phase 1引渡し](../../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md)を今回の範囲とし、Map同期を含む最終構成は後続Gateとして残す。

@@ -8,7 +8,7 @@
 
 ## 実行結果
 
-[機能台帳](../../../../docs/migrations/rust/feature-inventory.md) に従い、Control Plane `26d945574c212d03804845a25b5774eaf7e9a23f`、旧 Protocol `11c5bc6ea5aac5b6b335536417daa01259e966be`、Runner `84ab9b88b281af2aac237c1239f0b1e0951f273a` に対して、現行ソースとローカル配布候補を比較した。両 Rust 製品の共有契約は `529b0604741e1a0a2aecc2216fad9d601eb772d6`。旧版との機能差が残る。
+[機能台帳](../../../../research/migrations/rust/feature-inventory.md) に従い、Control Plane `26d945574c212d03804845a25b5774eaf7e9a23f`、旧 Protocol `11c5bc6ea5aac5b6b335536417daa01259e966be`、Runner `84ab9b88b281af2aac237c1239f0b1e0951f273a` に対して、現行ソースとローカル配布候補を比較した。両 Rust 製品の共有契約は `529b0604741e1a0a2aecc2216fad9d601eb772d6`。旧版との機能差が残る。
 
 | 対象 | 差分と証拠 |
 | --- | --- |

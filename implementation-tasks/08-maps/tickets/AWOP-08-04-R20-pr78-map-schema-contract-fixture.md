@@ -4,7 +4,7 @@
 - 優先度：P1
 - 見積もり：0.5人日
 - 種別：Integration Follow-up
-- 対応要件：`requirements/08-maps.md` §13.3、§13.10〜§13.12、`docs/adr/0006-w4-project-membership-and-map-version-boundaries.md` §2
+- 対応要件：`requirements/08-maps.md` §13.3、§13.10〜§13.12、`decisions/0006-w4-project-membership-and-map-version-boundaries.md` §2
 - 対応AC：AWOP-08-04親TicketのAC-09、R17のRepository-scoped Canonical Node契約
 - 親チケット：AWOP-08-04
 - 対象PR：#78

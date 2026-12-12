@@ -55,7 +55,7 @@ AWOP-11-01の4 Runtime Source、R7親の受入記録、各所有Repositoryの利
 
 ## Write Scope
 
-- `docs/dev/new-user-rehearsal.md`
+- `development/testing/new-user-rehearsal.md`
 
 ## Coordinator回収（2026-10-03）
 

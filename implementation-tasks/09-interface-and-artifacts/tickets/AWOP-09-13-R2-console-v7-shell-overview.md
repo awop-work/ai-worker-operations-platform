@@ -23,7 +23,7 @@
 
 ## 目的
 
-現行Webの独自解釈をやめ、`docs/design/references/awop-console-v7/AWOP Console v7.dc.html`の既存機能に対応するNavigation・概要・TaskのUIを、実Componentで原本にできる限り忠実に再現する。
+現行Webの独自解釈をやめ、`detailed-design/ui/references/awop-console-v7/AWOP Console v7.dc.html`の既存機能に対応するNavigation・概要・TaskのUIを、実Componentで原本にできる限り忠実に再現する。
 
 ## 対象
 

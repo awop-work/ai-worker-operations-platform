@@ -25,8 +25,8 @@
 
 ## 検証
 
-- M0の機能台帳と公開入口、Protocolの生成・適合検査、既存の認証・永続化・復旧の試験を、最終版の必須CIと配布記録に照合した。StagingへのRust切替では受付再開とHTTP 200を記録し、稼働版と直前版の保管を最終照合した。[機能台帳](../../../../docs/migrations/rust/feature-inventory.md) [配布記録](../../tickets/10-deployment-and-quality/AWOP-10-02-C0/20261209T032047Z-coordinator-rust-retirement-staging-release.md)
-- MacのRunnerは既存の登録を引き継ぎ、配布後にStagingへ接続した。RunnerのCIはWorktreeと状態・外部操作の復旧を含む。解析器本体のblobと `CodeGraphSnapshot v1` の型定義は移動前後で一致した。[Runner配布記録](../../tickets/05-local-runner/AWOP-05-10-C0/20261209T030837Z-coordinator-runner-028-staging-release.md) [互換行列](../../../../docs/migrations/rust/compatibility-matrix.md)
+- M0の機能台帳と公開入口、Protocolの生成・適合検査、既存の認証・永続化・復旧の試験を、最終版の必須CIと配布記録に照合した。StagingへのRust切替では受付再開とHTTP 200を記録し、稼働版と直前版の保管を最終照合した。[機能台帳](../../../../research/migrations/rust/feature-inventory.md) [配布記録](../../tickets/10-deployment-and-quality/AWOP-10-02-C0/20261209T032047Z-coordinator-rust-retirement-staging-release.md)
+- MacのRunnerは既存の登録を引き継ぎ、配布後にStagingへ接続した。RunnerのCIはWorktreeと状態・外部操作の復旧を含む。解析器本体のblobと `CodeGraphSnapshot v1` の型定義は移動前後で一致した。[Runner配布記録](../../tickets/05-local-runner/AWOP-05-10-C0/20261209T030837Z-coordinator-runner-028-staging-release.md) [互換行列](../../../../research/migrations/rust/compatibility-matrix.md)
 
 ## Findings
 

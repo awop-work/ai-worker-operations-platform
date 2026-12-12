@@ -1,10 +1,10 @@
 # 統合確認とDB保存処理の移植調査
 
-- Worker　Coordinator
-- Attempt　旧版と配布版の挙動比較
-- Outcome　partial
-- Execution Repository　spec
-- Updated At　2026-12-01T09:14:10Z
+- Worker Coordinator
+- Attempt 旧版と配布版の挙動比較
+- Outcome partial
+- Execution Repository spec
+- Updated At 2026-12-01T09:14:10Z
 
 ## 実行結果
 

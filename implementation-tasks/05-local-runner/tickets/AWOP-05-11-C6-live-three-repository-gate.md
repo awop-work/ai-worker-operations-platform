@@ -18,7 +18,7 @@
 
 FixtureのRepository Binding Rootを`realpath`へ正規化した。Workerはsymlink経由Rootの局所回帰を修正前失敗・修正後成功で確認し、対象局所Testは20 pass／0 fail／必須ライブCase 1 skip、Typecheck・Test Build・Lintが成功した。Coordinatorは同じ局所署名済みRunner・専用`awop_test`・実loopback TLSで対象ライブ1ケースだけを再実行し、0 pass／1 fail／skip 0。Taskは`DISABLED`・`os-boundary-unavailable`・`started=no`、Journalは`FAILED`・Result Object、Worktreeは`created`、Repository Bindingは`matching`だった。先の`UNKNOWN`／`result:null`はFixtureのPath不一致で解消し、残る停止はRunnerのOS実行境界不足と切り分けた。
 
-[ADR 0003](../../../docs/adr/0003-local-runner-safety-boundary.md)の「Coordinator承認済み決定」は、現在のMacでOS隔離方式を採用せず、適用不能なRunnerを`DISABLED`に保つと定める。installed serviceの既定`boundaryOptions`は空である。実証済みのmacOS OS境界方式またはHostと採用判断がないままTaskを開始させない。実境界とchild継承のEvidenceが揃い、採用可否を再評価できるまで本Ticketの実Task開始・Heartbeat・正常Result条件は前提待ちとする。既存のfail-closed条件やTest期待値は緩めない。
+[ADR 0003](../../../decisions/0003-local-runner-safety-boundary.md)の「Coordinator承認済み決定」は、現在のMacでOS隔離方式を採用せず、適用不能なRunnerを`DISABLED`に保つと定める。installed serviceの既定`boundaryOptions`は空である。実証済みのmacOS OS境界方式またはHostと採用判断がないままTaskを開始させない。実境界とchild継承のEvidenceが揃い、採用可否を再評価できるまで本Ticketの実Task開始・Heartbeat・正常Result条件は前提待ちとする。既存のfail-closed条件やTest期待値は緩めない。
 
 本Ticketの実Taskは、合成Worktree内のRepository Command一件とし、外部通信は既定拒否に固定する。AI Providerの許可先通信と全対応OS／権限行列はこのCaseの入力ではないため、本Ticketを待たせる条件にはしない。現在の試験ホストでFile／Credential／子孫継承、実行に必要なResourceと停止・共有解除が成立するまでTaskは開始させない。通常の製品RunnerやAI_CLI Taskの`DISABLED`は維持し、C6のpassを一般提供の解除Evidenceへ流用しない。局所修正後は対象ライブCaseを先に実行し、最終Snapshotで残る拒否・再接続Caseを確認する。
 

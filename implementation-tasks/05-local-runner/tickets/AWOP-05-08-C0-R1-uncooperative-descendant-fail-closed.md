@@ -4,7 +4,7 @@
 - 優先度：P0
 - 見積もり：2人日（PRレビュー追補）
 - 種別：受入レビュー追補
-- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7、[ADR 0003](../../../docs/adr/0003-local-runner-safety-boundary.md)
+- 対応要件：[05 Local Runner](../../../requirements/05-local-runner.md) 節8.7、[ADR 0003](../../../decisions/0003-local-runner-safety-boundary.md)
 - 対応AC：AC-21、20.1共通安全確認
 - 親チケット：AWOP-05-08
 - 対象Ticket：AWOP-05-08-C0

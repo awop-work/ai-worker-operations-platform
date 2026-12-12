@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="322" viewBox="0 0 780 322" role="img" aria-labelledby="fig-01-runtime-title" aria-describedby="fig-01-runtime-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
+  <title id="fig-01-runtime-title">実行時の通信経路</title>
+  <desc id="fig-01-runtime-desc">Caddyはブラウザの要求を画面とAPIに分け、WebとControl Planeへ送ります。Control PlaneはPostgreSQLと成果物の保管領域にデータを保存し、Local Runnerと通信します。両者はGitHubと連携し、Runnerは必要な入力をAIサービスへ送ります。</desc>
+  <defs>
+    <marker id="fig-01-runtime-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
+      <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
+    </marker>
+  </defs>
+  <rect width="780" height="322" fill="#f7faf9"/>
+  <rect x="8" y="8" width="172" height="60" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="94" y="45" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">利用者のブラウザ</text>
+  <rect x="258" y="8" width="174" height="60" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="345" y="45" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">公開入口 Caddy</text>
+  <rect x="556" y="8" width="216" height="60" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="664" y="33" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Web</text>
+  <text x="664" y="56" fill="#143c4d" font-size="16" font-weight="550" text-anchor="middle">Next.js</text>
+  <path d="M181 38H255" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="219" y="27" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">HTTPS</text>
+  <path d="M433 38H553" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="494" y="27" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">画面</text>
+  <rect x="258" y="109" width="174" height="100" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
+  <text x="345" y="154" fill="#ffffff" font-size="20" font-weight="700" text-anchor="middle">Control Plane</text>
+  <text x="345" y="177" fill="#c7f3e8" font-size="16" font-weight="550" text-anchor="middle">Rust</text>
+  <path d="M345 69V106" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="358" y="95" fill="#204a60" font-size="16" font-weight="600" text-anchor="start">API</text>
+  <rect x="8" y="105" width="172" height="48" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="94" y="136" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">PostgreSQL</text>
+  <rect x="8" y="165" width="172" height="48" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="94" y="196" fill="#143c4d" font-size="18" font-weight="700" text-anchor="middle">成果物の保管領域</text>
+  <path d="M257 129H183" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <path d="M257 189H183" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <rect x="556" y="109" width="216" height="100" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
+  <text x="664" y="144" fill="#143c4d" font-size="19" font-weight="700" text-anchor="middle">Local Runner</text>
+  <text x="664" y="165" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">Rust</text>
+  <text x="664" y="187" fill="#143c4d" font-size="15" font-weight="550" text-anchor="middle">計画・AI CLI・Git・テスト</text>
+  <path d="M435 159H553" fill="none" stroke="#204a60" stroke-width="2.4" marker-start="url(#fig-01-runtime-next)" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="494" y="147" fill="#204a60" font-size="14.5" font-weight="600" text-anchor="middle">HTTPS / WSS</text>
+  <rect x="258" y="266" width="174" height="48" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="345" y="297" fill="#843f10" font-size="18" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="556" y="266" width="216" height="48" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
+  <text x="664" y="297" fill="#843f10" font-size="18" font-weight="700" text-anchor="middle">AIサービス</text>
+  <path d="M301 210V263" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="288" y="242" fill="#204a60" font-size="15.5" font-weight="600" text-anchor="end">本人確認・連携権限</text>
+  <path d="M586 210V232Q586 240 578 240H397Q389 240 389 248V263" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="488" y="230" fill="#204a60" font-size="15.5" font-weight="600" text-anchor="middle">担当者の認証</text>
+  <path d="M664 210V263" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-01-runtime-next)"/>
+  <text x="678" y="244" fill="#204a60" font-size="15.5" font-weight="600" text-anchor="start">必要な入力</text>
+</svg>

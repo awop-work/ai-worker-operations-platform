@@ -12,8 +12,8 @@
 
 ## 変更Path
 
-- [P1 の調査結果](../../../../docs/migrations/rust/contract-probe.md)
-- [M0 の互換性台帳](../../../../docs/migrations/rust/compatibility-matrix.md)
+- [P1 の調査結果](../../../../research/migrations/rust/contract-probe.md)
+- [M0 の互換性台帳](../../../../research/migrations/rust/compatibility-matrix.md)
 
 ## 検証
 
