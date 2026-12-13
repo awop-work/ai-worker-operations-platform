@@ -2,15 +2,10 @@
 name: typesafe-ai
 license: MIT
 description: >
-  Build AI-powered software with TypeSafe: small units of AI intelligence you
-  can use like programming primitives. Its System One models, including Jev,
-  turn natural language and application state into typed judgments and
-  probabilities that code can combine. Use when a feature needs programmable
-  common sense, when brainstorming what AI could make possible in an app, or
-  when an LLM prompt-and-parse step could become a structured decision.
-  Applications include routing, ranking, extraction, verification, and
-  interactive experiences; these are starting points, not the limits.
-  Read live docs and cookbooks to find useful patterns and discover new combinations.
+  Design or evaluate a TypeSafe integration, including typed semantic judgments
+  with Jev for routing, ranking, extraction or verification. Use for product
+  features or explicit TypeSafe exploration. Skip routine development tasks
+  that happen to be coordinated by Jev.
 ---
 
 # Build with TypeSafe
@@ -25,9 +20,9 @@ supplies programmable common sense where ordinary code needs semantic understand
 
 ## Read the live docs
 
-**The live TypeSafe docs are the source of truth. Read them as part of the task.**
-This skill gives direction; the docs carry current concepts, prompting guidance,
-API contracts, SDK usage, models, limits, and worked examples.
+For version-specific behavior, check the official TypeSafe documentation within the
+authorized scope. Keep project data out of queries. This skill grants no permission
+to connect to a service, install an SDK or send data.
 
 - Start with the [documentation index](https://docs.typesafe.ai/llms.txt) to discover
   relevant pages and cookbooks. Use targeted reads rather than loading the entire site.
