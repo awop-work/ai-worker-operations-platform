@@ -407,7 +407,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="対象">Runner</td>
-<td data-label="保存単位と制約">登録と接続を分ける。同じ端末の再接続では登録を引き継ぐ。別の登録に置き換えた後も、過去の実行が参照する端末は書き換えない。</td>
+<td data-label="保存単位と制約">第2リリースでは本人の有効な登録間で名前を一意にする。オフラインでも重複を防ぎ、失効後は再利用を許す。改名や置き換えで過去の実行が参照するIDを変更しない。</td>
 </tr>
 </tbody></table></div>
 <h3>状態と履歴</h3>
@@ -2719,7 +2719,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
   <text x="770" y="636" font-size="14" font-weight="500" fill="#435f70" text-anchor="end">主な列と参照を抜粋  ·  複合外部キーは組ごとに1本の線で表示</text>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
-<p>登録が済む前のコードでは、登録先のRunnerを示す registered_runner_id は空です。</p>
+<p>照合版の <code>registered_runner_id</code> は登録完了まで空です。第2リリースではコード発行時に本人、名前、置き換え時の旧IDを対応付けます。旧IDと新しい登録先を区別し、新登録と旧登録の失効を同時に確定します。</p>
 <div class="ref"><b>参照</b><a href="#p6">図の一覧</a> / <a href="./awop-table-definitions-release-2.html#p16" title="テーブル定義書 16ページ">Runner p.16</a> / <a href="./awop-table-definitions-release-2.html#p17" title="テーブル定義書 17ページ">ペアリングコード p.17</a> / <a href="./awop-table-definitions-release-2.html#p18" title="テーブル定義書 18ページ">端末の認証情報 p.18</a> / <a href="./awop-table-definitions-release-2.html#p3" title="テーブル定義書 3ページ">利用者 p.3</a> （表名のページは別冊）</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>15  /  51</b></footer></section>
 <section tabindex="-1" id="p16" class="system" data-part="2-15" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>05</b>データベース設計書  ／  第5章</div><h2>物理ER図 Runnerの接続と利用可能なCLI</h2><div class="prose"><p>どの接続で報告されたCLIの利用状況かは、Runnerのセッションから確認できます。</p>
 <figure data-key="10" style="--diagram:548px"><svg aria-label="物理ER図 Runnerの接続と利用可能なCLI" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 648" role="img" aria-labelledby="fig-er-runner-session-title" aria-describedby="fig-er-runner-session-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
@@ -7540,7 +7540,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>再調査時の依存関係</h3>
 <p>調査が中止されても実装チケットと調査履歴を残します。同じ契約で再調査するときは、新しい調査と元の実装の依存関係を記録します。調査の完了と実装への結果反映は別々に判定します。</p>
 <div class="ref"><b>参照</b>要件17 優先度 / 要件03 依頼と計画 / 要件06 依存関係 / AC-01 / AC-07 / AC-16</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>45  /  51</b></footer></section>
-<section tabindex="-1" id="p46" class="system" data-part="2-45" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>受領を確定するトランザクション</h2><div class="prose"><p>担当者、利用するRunner、変更対象が決まった時点で、実行に必要な記録をまとめて確定します。途中で一つでも条件を満たせなければ、新しい割当や予約だけを残しません。</p>
+<section tabindex="-1" id="p46" class="system" data-part="2-45" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>受領を確定するトランザクション</h2><div class="prose"><p>未割当からの受領と本人の担当の受領には同じ処理を使います。指定したRunner IDを照合し、必要な自己割当、受領、実行先と予約をまとめて確定します。失敗時はこの操作による変更を残しません。他の人への割当と解除だけでは、新しい受領を作りません。</p>
 <div class="scrolltable" role="region" aria-label="受領を確定するトランザクションの表" tabindex="0"><table>
 <thead>
 <tr>
@@ -7573,7 +7573,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <p>複合外部キーで各レコードの所属先を制限し、処理側で受領とチケットの対応を照合します。競合の判定には対象範囲、競合相手、判断の根拠と解除条件を関連付けます。</p>
 <p>パスの完全一致に加え、書き込みが関係する場合は対象リポジトリをロックし、ディレクトリと配下のファイルの重なりも調べます。実行枠を解放した後も、未確認のGit操作が残る場合は変更範囲を予約したままにします。</p>
 <div class="ref"><b>参照</b>シーケンス p.3 / 要件07 競合判定 / AC-03 / AC-15 / AC-23</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>46  /  51</b></footer></section>
-<section tabindex="-1" id="p47" class="system" data-part="2-46" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>実行指示と結果の突き合わせ</h2><div class="prose"><p>同じチケットを再開するたびに実行IDを新しくします。古い実行の結果を現在の実行に適用しないよう、保存した指示と現在の実行の両方を照合します。</p>
+<section tabindex="-1" id="p47" class="system" data-part="2-46" style="--font: 16.2px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>06</b>データベース設計書  ／  第6章</div><h2>実行指示と結果の突き合わせ</h2><div class="prose"><p>同じチケットを再開するたびに実行IDを新しくします。古い実行の結果を現在の実行に適用しないよう、保存した指示と現在の実行の両方を照合します。 保存結果が不明な場合は、再送前に元の操作と保存済みの実行を照合します。</p>
 <div class="scrolltable" role="region" aria-label="実行指示と結果の突き合わせの表" tabindex="0"><table>
 <thead>
 <tr>
@@ -7727,7 +7727,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="状態">削除保留</td>
-<td data-label="データベースと削除台帳の扱い">条件を満たした後に台帳への記録を確認できず、DBに対象が残る場合は理由と保留状態を保持。再試行では現在の状態と削除条件を再照合する。</td>
+<td data-label="データベースと削除台帳の扱い">条件を満たした後に台帳への記録を確認できず、DBに対象が残る場合は理由と保留状態を保持。参加者が開き直しても状態と理由を取得できる。再試行では現在の状態と削除条件を再照合する。</td>
 </tr>
 <tr>
 <td data-label="状態">DBから削除済み</td>

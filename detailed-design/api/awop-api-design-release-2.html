@@ -454,14 +454,33 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>表示した版を承認する</h3>
 <p><code>approveProjectRequestContract</code> には、依頼の <code>expectedVersion</code> と承認する <code>contractVersionId</code> を送ります。Origin、CSRF用Cookieと <code>X-CSRF-Token</code> が必要です。<code>Idempotency-Key</code> はこの操作では任意です。409のときは内容を取り直し、変更後の版を本人が確認します。</p>
 <div class="ref"><b>参照</b>要件09 内部APIの要件 / 画面 p.3 / AC-01 / AC-22</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>03  /  57</b></footer></section>
-<section tabindex="-1" id="p4" class="system" data-part="3-3" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>担当変更と受領</h2><div class="prose"><p><code>/api/projects/{projectId}/tasks/{taskId}/assignment</code> に対するGETで現在の割当を読み、POSTで変更を求めます。管理者による担当指定だけで、別の人のRunnerを起動することはできません。</p>
-<h3>契約にある入力と応答</h3>
+<section tabindex="-1" id="p4" class="system compact" data-part="3-3" style="--font: 15.200000000000003px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>担当変更と受領</h2><div class="prose"><p>第2リリースのWebでは、担当を決める操作と本人が実行を始める操作でAPIを分けます。</p>
 <div class="scrolltable" role="region" aria-label="担当変更と受領の表" tabindex="0"><table>
 <thead>
 <tr>
-<th scope="col" style="width: 26%;">項目</th>
-<th scope="col" style="width: 32%;">形式</th>
-<th scope="col" style="width: 42%;">読み方</th>
+<th scope="col" style="width: 26%;">操作</th>
+<th scope="col" style="width: 32%;">Webから送る情報</th>
+<th scope="col" style="width: 42%;">確定する内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="操作">担当者変更API</td>
+<td data-label="Webから送る情報">対象の版と他の人のID。解除は null。Runner IDは送らない</td>
+<td data-label="確定する内容">割当または解除。相手の作業は開始しない</td>
+</tr>
+<tr>
+<td data-label="操作">受領専用API</td>
+<td data-label="Webから送る情報">対象の版と実行先のRunner ID。本人はセッションで特定</td>
+<td data-label="確定する内容">必要な自己割当、受領、実行先を同時に確定</td>
+</tr>
+</tbody></table></div>
+<h3>照合版の担当者変更API</h3>
+<div class="scrolltable" role="region" aria-label="担当変更と受領の表" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col" style="width: 24%;">項目</th>
+<th scope="col" style="width: 36%;">形式</th>
+<th scope="col" style="width: 40%;">読み方</th>
 </tr>
 </thead>
 <tbody><tr>
@@ -485,10 +504,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="読み方">担当者の指定と実行の受領は別々に確認。受領結果の状態と実行IDを照合</td>
 </tr>
 </tbody></table></div>
-<p>版7で担当を指定する例は <code>{"expectedVersion":7,"assigneeUserId":"user-A"}</code> です。200の <code>TaskAssignmentView</code> で受領結果が <code>ACCEPTED</code> なら新規受領、<code>DUPLICATE</code> なら確定済みの実行です。</p>
-<p>受領を拒否した409の <code>TASK_ASSIGNMENT_RECEIPT_REJECTED</code> では、理由や再試行できる時刻があれば表示し、最新状態を取り直します。担当者だけを先に変更済みとして表示しません。</p>
-<h3>複数台から選ぶ要件</h3>
-<p>第2リリースでは利用可能なRunnerが複数あれば本人が選びます。照合版の <code>TaskAssignmentChange</code> が許可する入力は表の先頭2項目だけです。選択したRunnerをどう送るかはこの定義からは決まらず、<code>runnerId</code> を追加して送ると契約外です。</p>
+<p>照合版の <code>/api/projects/{projectId}/tasks/{taskId}/assignment</code> はGETで割当を読み、POSTで担当変更と本人の受領を扱います。例は <code>{"expectedVersion":7,"assigneeUserId":"user-A"}</code> です。</p>
+<p>受領結果の <code>ACCEPTED</code> は新規受領、<code>DUPLICATE</code> は確定済みの実行です。409の <code>TASK_ASSIGNMENT_RECEIPT_REJECTED</code> では理由と再試行時刻を確認し、最新状態を取得します。</p>
+<h3>受領専用APIの範囲</h3>
+<p>照合版の <code>TaskAssignmentChange</code> は表の先頭2項目だけを受け付けます。Runner IDは受領専用APIで扱います。受領専用APIのパスと形式は照合版の97操作に含まれません。</p>
 <div class="ref"><b>参照</b>受領処理と通信の契約 / <a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>04  /  57</b></footer></section>
 <section tabindex="-1" id="p5" class="system" data-part="3-4" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>Runnerの接続と実行指示</h2><div class="prose"><p>表は <code>/api/runner/v1/</code> 配下のPOSTです。本人のLocal Runnerがチケットを受領する操作と、受領済みの実行に対する指示の取得は別の操作です。</p>
 <div class="scrolltable" role="region" aria-label="Runnerの接続と実行指示の表" tabindex="0"><table>
@@ -501,7 +520,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="パス"><code>pairing-codes</code></td>
-<td data-label="送る内容・目的">Webから本人用の登録コードを要求</td>
+<td data-label="送る内容・目的">Webから本人用の登録コードを要求（照合版）</td>
 <td data-label="成功時の扱い">201。登録にだけ使用。パスの接頭辞だけで認証方式を決めない</td>
 </tr>
 <tr>
@@ -538,50 +557,60 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>実行の境界</h3>
 <p>Local Runnerが本人の指示と作業環境を確認し、実行します。非公開リポジトリのソースコードとGit認証情報は端末で管理し、差分全体や実行ログの原文は自動送信しません。</p>
 <div class="ref"><b>参照</b>要件05 Runnerの認証とメッセージの認可 / 要件09 送信フロー / AC-08 / AC-10 / AC-27</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  57</b></footer></section>
-<section tabindex="-1" id="p6" class="system compact" data-part="3-5" style="--font: 15.000000000000004px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>エラーと再送の判断</h2><div class="prose"><p>応答が届かなくても操作が終わっている場合があります。送信した操作の識別子、対象、内容の照合値と、Control Planeが保存した結果を突き合わせてから再実行の可否を決めます。</p>
+<section tabindex="-1" id="p6" class="system compact" data-part="3-5" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>エラーと再送の判断</h2><div class="prose"><p>DBの一時的な利用不能、保存失敗、保存結果が不明な場合を安定したエラーコードで区別します。<strong>500・503とコード名は設計案です。</strong> 内部情報や秘密値は返しません。</p>
 <div class="scrolltable" role="region" aria-label="エラーと再送の判断の表" tabindex="0"><table>
 <thead>
 <tr>
-<th scope="col" style="width: 24%;">観測した結果</th>
-<th scope="col" style="width: 36%;">確認すること</th>
+<th scope="col" style="width: 24%;">HTTP</th>
+<th scope="col" style="width: 36%;">判定条件・コード案</th>
 <th scope="col" style="width: 40%;">呼び出し側の動作</th>
 </tr>
 </thead>
 <tbody><tr>
-<td data-label="観測した結果">400・422</td>
-<td data-label="確認すること">形式や操作ごとの入力条件</td>
-<td data-label="呼び出し側の動作">対象の項目を示す。入力を直して再確認</td>
+<td data-label="HTTP">400・422</td>
+<td data-label="判定条件・コード案">形式や入力条件</td>
+<td data-label="呼び出し側の動作">該当項目を示し、修正後に再確認</td>
 </tr>
 <tr>
-<td data-label="観測した結果">401・403</td>
-<td data-label="確認すること">認証情報の有効性、操作権限、CSRFの条件</td>
-<td data-label="呼び出し側の動作">必要に応じて再認証。権限を取り直すまで更新しない</td>
+<td data-label="HTTP">401・403</td>
+<td data-label="判定条件・コード案">認証、権限、CSRF</td>
+<td data-label="呼び出し側の動作">必要な認証や権限を得るまで更新しない</td>
 </tr>
 <tr>
-<td data-label="観測した結果">404</td>
-<td data-label="確認すること">存在しない、または閲覧できない</td>
-<td data-label="呼び出し側の動作">利用できない旨を表示し、他プロジェクトの存在を明かさない</td>
+<td data-label="HTTP">404</td>
+<td data-label="判定条件・コード案">対象なし・閲覧不可</td>
+<td data-label="呼び出し側の動作">他のプロジェクトの存在を明かさない</td>
 </tr>
 <tr>
-<td data-label="観測した結果">409</td>
-<td data-label="確認すること">版の不一致、受領競合、失効した実行など</td>
-<td data-label="呼び出し側の動作">最新版と自分の操作結果を照合。古い版で再送しない</td>
+<td data-label="HTTP">409</td>
+<td data-label="判定条件・コード案">版の不一致、競合、実行の失効</td>
+<td data-label="呼び出し側の動作">最新の状態を照合。旧版で再送しない</td>
 </tr>
 <tr>
-<td data-label="観測した結果">DB保存のエラー応答</td>
-<td data-label="確認すること">HTTPステータスと安定したエラーコードの組み合わせ</td>
-<td data-label="呼び出し側の動作">WebとCLIは、DBの一時的な利用不能とその他の保存失敗を区別する</td>
+<td data-label="HTTP">503</td>
+<td data-label="判定条件・コード案"><code>DB_TEMPORARILY_UNAVAILABLE</code></td>
+<td data-label="呼び出し側の動作">一時的に利用不可。未保存を確認し、復旧後に再試行を判断</td>
 </tr>
 <tr>
-<td data-label="観測した結果">応答なし</td>
-<td data-label="確認すること">保存済みの結果と外部操作の成否</td>
-<td data-label="呼び出し側の動作">失敗と決めつけずに状態を再取得。結果不明のGit操作は止める</td>
+<td data-label="HTTP">500</td>
+<td data-label="判定条件・コード案"><code>DB_WRITE_FAILED</code></td>
+<td data-label="呼び出し側の動作">その他の保存失敗が確定。保存できなかったことを伝える</td>
+</tr>
+<tr>
+<td data-label="HTTP">500</td>
+<td data-label="判定条件・コード案"><code>DB_WRITE_OUTCOME_UNKNOWN</code></td>
+<td data-label="呼び出し側の動作">保存結果が不明。確認できるまで再送しない</td>
+</tr>
+<tr>
+<td data-label="HTTP">応答なし</td>
+<td data-label="判定条件・コード案">保存結果、外部操作の成否</td>
+<td data-label="呼び出し側の動作">状態を再取得。結果不明のGit操作は止める</td>
 </tr>
 </tbody></table></div>
-<p>Control Planeは同種の失敗に同じコードを返し、DB内部のエラー本文や秘密値を除きます。503だけでは保存失敗の種類を判別できません。照合版では、判別に使うステータスとコードの組み合わせは未定義です。失効したセッションや復元世代からの結果、同じ操作IDで内容が異なる結果は取り込みません。</p>
+<p>操作ID、対象、内容を保存済みの結果と照合し、受領済みなら元の実行を表示します。内容が異なる再送や、失効したセッション・復元世代の結果は拒否します。</p>
 <h3>外部への書き込み</h3>
-<p>PushやPR作成の成否は、対象のブランチ、コミット、PRを照会して確認します。Git操作の成功後に監査記録だけが失敗した場合、実際の結果を保存し、監査の未記録を明示します。新たなPushで監査をやり直すことはありません。</p>
-<p>照合版の <code>operateProjectTaskFinalizer</code> でWebが送るのは <code>operation</code> と <code>expectedVersion</code> です。第2リリースでの進捗表示や移行方法は、この入力定義だけでは決まりません。</p>
+<p>ブランチ、コミット、PRを照合します。Git操作が成功し監査記録だけが失敗したら、成功結果を残し監査の未記録を示します。Pushは繰り返しません。</p>
+<p>照合版の <code>operateProjectTaskFinalizer</code> の入力は <code>operation</code> と <code>expectedVersion</code> です。進捗表示と移行方法はこの定義に含まれません。</p>
 <div class="ref"><b>参照</b>要件09 保存失敗の判別 / 再送とエラー / 要件09 監査対象 / 要件09 外部向けAPI / 要件09 GitHub連携 / AC-37 / 目次</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  57</b></footer></section>
 <section tabindex="-1" id="p7" class="system" data-part="3-6" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>機能別の入出力</h2><div class="prose"><p>操作の目的から、誰が何を指定し、結果をどう判断するかを引けます。パスやパラメーター名を調べる場合は、Protocolの照合版から整理した付録Bを参照してください。</p>
 <div class="scrolltable" role="region" aria-label="機能別の入出力の表" tabindex="0"><table>
@@ -717,7 +746,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p27">issueProjectInvite</a>、<a href="#p30">registerProjectRepository</a>、<a href="#p31">changeProjectAutomationSetting</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-17 p.27・UI-18 p.28 / <a href="../database/awop-database-design-release-2.html#p3" title="データベース設計書 3ページ">DB p.3</a> / シーケンス p.11 / 要件17 GitHub認証と非公開リポジトリの連携 / AC-20 / AC-23 / AC-31 / AC-10</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>09  /  57</b></footer></section>
-<section tabindex="-1" id="p10" class="system" data-part="3-9" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 Runnerの登録と入れ替え</h2><div class="prose"><p>登録・再接続・更新・置き換えを区別します。利用者が指定していない別の端末は変更しません。</p>
+<section tabindex="-1" id="p10" class="system compact" data-part="3-9" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 Runnerの登録と入れ替え</h2><div class="prose"><p>Webで本人が登録コードを発行します。新規登録ではRunner名を入力し、置き換えでは選んだ旧Runnerの名前を維持または変更します。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 Runnerの登録と入れ替えの表" tabindex="0"><table>
 <thead>
 <tr>
@@ -727,9 +756,19 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
+<td data-label="操作">コード発行</td>
+<td data-label="入力と前提条件">本人、Runner名、置き換え時だけ旧Runner IDを結び付ける。</td>
+<td data-label="応答と失敗時の扱い">空欄や本人が使用中の名前を拒否。置き換える旧名は使える。</td>
+</tr>
+<tr>
 <td data-label="操作">ペアリング</td>
-<td data-label="入力と前提条件">Webで発行した本人のコードを端末から照合。開発コンテナでは本人がRunner CLIで対象を選んで実行を許可する。</td>
-<td data-label="応答と失敗時の扱い">登録直後は受領停止。ローカル設定の保存、接続と実行準備を確認して受領可能にする。</td>
+<td data-label="入力と前提条件">端末から接続先とコードを指定。名前と所有者を再確認。</td>
+<td data-label="応答と失敗時の扱い">初期状態は受領停止。実行許可、設定保存、接続と準備を確認。</td>
+</tr>
+<tr>
+<td data-label="操作">改名</td>
+<td data-label="入力と前提条件">本人がWebで対象のRunnerと新しい名前を指定。</td>
+<td data-label="応答と失敗時の扱い">重複を拒否。ID、権限、実行中の作業と履歴を維持。</td>
 </tr>
 <tr>
 <td data-label="操作">再接続</td>
@@ -738,8 +777,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作">置き換え</td>
-<td data-label="入力と前提条件">新規登録時に本人が選んだ旧Runnerを指定。所有を再確認。</td>
-<td data-label="応答と失敗時の扱い">新登録と指定した旧登録の削除を同時に確定。新IDで改めて実行許可を求める。</td>
+<td data-label="入力と前提条件">コード発行時に指定された旧Runnerの所有者と有効性を再確認。</td>
+<td data-label="応答と失敗時の扱い">新登録と旧登録の失効を同時に確定。新IDで再度実行許可を求める。</td>
 </tr>
 <tr>
 <td data-label="操作">更新・削除</td>
@@ -747,10 +786,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">登録解除に成功したと確認できてから専用の設定と本体を削除。未確認なら停止を維持。</td>
 </tr>
 </tbody></table></div>
-<p>第2リリースでは新規登録が失敗した場合、旧登録を維持します。登録解除を別に呼び出す方法では、置き換えを同時に確定できません。</p>
+<p>置き換えに失敗しても旧登録は有効です。別のコンテナの追加には新規登録を使います。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p48">registerRunner</a>、<a href="#p49">connectRunnerSession</a>、<a href="#p49">unregisterRunner</a>。操作ごとの定義は付録Bで確認できます。</p>
-<p>照合版では<a href="#p47">コード発行</a>の要求は空で、登録時の入力は <code>serverUrl</code> と <code>pairingCode</code> だけです。旧Runnerの指定を新規登録と結び付ける通信方法は未定義です。</p>
+<p>照合版では<a href="#p47">コード発行</a>の要求は空です。名前と旧Runner IDはWebのコード発行時に扱い、端末側は <code>serverUrl</code> と <code>pairingCode</code> のままです。</p>
 <div class="ref"><b>参照</b>UI-15 p.25・UI-16 p.26 / <a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / シーケンス p.12・シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>10  /  57</b></footer></section>
 <section tabindex="-1" id="p11" class="system" data-part="3-10" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 依頼候補の保存と承認</h2><div class="prose"><p>Webはファイルを受け取り、本人のLocal Runnerでは手元のパスを指定します。どちらの入口でも候補を確認してから依頼を進めます。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 依頼候補の保存と承認の表" tabindex="0"><table>
@@ -841,8 +880,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作">Webで受領</td>
-<td data-label="入力と前提条件">対象、本人の受領意思、対象の版、端末を照合。複数なら選択した1台、1台ならその端末。</td>
-<td data-label="応答と失敗時の扱い">切断や先取りなら本人に理由と最新の状態を返す。自動で別の端末へ振り替えない。</td>
+<td data-label="入力と前提条件">実行可能な候補を名前で表示。1台ならそのID、複数なら本人が選んだ1台のIDを送る。</td>
+<td data-label="応答と失敗時の扱い">所有、実行許可、接続、空き枠を再確認。切断や先取りなら理由と最新状態を返す。</td>
 </tr>
 <tr>
 <td data-label="操作">対話から受領</td>
@@ -850,7 +889,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">同じチケットのWeb操作と重複しても実行は1件。端末認証だけで受領を認めない。</td>
 </tr>
 </tbody></table></div>
-<p>照合版のTaskAssignmentChangeの入力はexpectedVersionとassigneeUserIdです。選択した端末の伝達は第2リリースで必要な情報として区別します。</p>
+<p>未割当と本人の担当は同じ受領専用APIを1回呼びます。先に担当者を変更しません。IDが失効したら同名のRunnerにも振り替えません。再送時は指定IDと元の実行先を照合します。確定後、Runnerは <code>commands/claim</code> で実行指示を取得します。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p44">changeTaskAssignment</a>、<a href="#p50">claimRunnerCliTask</a>、<a href="#p50">claimRunnerTaskCommand</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-07 p.17・UI-08 p.18 / <a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / シーケンス p.16 / 要件17 次に着手するチケットの提案 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>13  /  57</b></footer></section>
@@ -1113,8 +1152,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作">保留を表示</td>
-<td data-label="入力と前提条件">台帳への記録を確認できず対象が残れば、参加者が別の端末で開いたときも状態と保留理由を返す。</td>
-<td data-label="応答と失敗時の扱い">権限内の閲覧は可能。新規依頼・チケット、受領と実行、設定変更、改善解析、報告収集を停止。</td>
+<td data-label="入力と前提条件">プロジェクトを開く際に参加者の閲覧権限を確認して現在の状態と保留理由を返す。</td>
+<td data-label="応答と失敗時の扱い">メニューは名前のみ。別端末から直接開いても各画面の上部に状態と理由を示す。</td>
 </tr>
 <tr>
 <td data-label="操作">再試行</td>
@@ -1127,10 +1166,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">削除済みの対象を戻さない。復元前の認証情報や未確定の実行結果は新しい処理に適用しない。</td>
 </tr>
 </tbody></table></div>
-<p>削除未完了の申請と本番バックアップ失敗時の通知は別の扱いです。削除保留を理由とした運営への自動通知は設けません。</p>
+<p>保留中も権限内で閲覧できます。依頼・チケットの作成、受領・実行、設定変更、改善解析、報告収集は止めます。運営に自動通知せず、顧客が対応を申請できます。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p29">getProjectDeletionConfirmation</a>、<a href="#p30">deleteProjectWithConfirmation</a>。操作ごとの定義は付録Bで確認できます。</p>
-<p>照合版の削除確認の応答には、削除保留の状態と理由が含まれません。削除要求へのエラー応答だけでは再表示できず、状態と理由を再取得する照会は未定義です。</p>
+<p>照合版の削除確認は管理者専用です。参加者向けの照会で状態と理由を再取得できるようにします。削除を要求した端末のエラー表示だけに依存しません。</p>
 <div class="ref"><b>参照</b>UI-25 p.35 / <a href="../database/awop-database-design-release-2.html#p51" title="データベース設計書 51ページ">DB p.51</a> / シーケンス p.32・シーケンス p.33 / 要件02 Projectの削除保留 / AC-35 / AC-17</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>21  /  57</b></footer></section>
 <section tabindex="-1" id="p22" class="system" data-part="7-1" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>付録B  操作別API一覧</span></header><div class="pre"><b>B</b>操作別API一覧  ／  Protocolの照合版</div><h2>操作の索引</h2><div class="prose"><p>ブラウザ用67操作とRunner用31操作に共通する issueRunnerPairingCode を1回だけ数えた97操作です。認証は「+」が併用、パラメーター名の末尾の「?」は任意です。エラー欄には成功・リダイレクト以外の応答を示します。</p>
 <div class="scrolltable" role="region" aria-label="操作の索引の表" tabindex="0"><table>
