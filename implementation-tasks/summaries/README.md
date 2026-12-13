@@ -37,6 +37,8 @@ Hostを使わない調査やレビューで引継ぎが必要になったら、�
 
 検証は実行Command、pass／fail／skip／未実行と理由を要約する。Raw Log、完全Diff、Credential、Token、秘密環境値、接続URL、ローカル絶対Pathを転載しない。
 
-Coordinatorは対象Ticketの最新記録と、その前提・未解決事項に関係する過去記録を確認する。無関係な全Summaryの読込を毎回要求しない。
+引継ぎ・retryでは、対象Attemptの `project_log_ref` があればそのファイルを開く。参照がない場合や移動済みの場合は、上の保存規則に沿ってTicket ID・作業ID・日付から候補のファイル名を絞る。
+
+Coordinatorは対象Ticketの最新記録を確認する。検証結果なら「検証」、未解決事項なら「Findings」「Follow-up」から読み、判断に必要な節と関連する過去記録をたどる。複数Ticketにまたがる調査では、関係する章や期間に絞って本文を検索する。
 
 共通基盤の内部状態・診断情報と、ここに保存する要約は区別する。自動記録の保存失敗時は内部状態の `project_log_error` を確認する。
