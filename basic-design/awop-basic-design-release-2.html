@@ -618,7 +618,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </thead>
 <tbody><tr>
 <td data-label="入口">Web</td>
-<td data-label="対象と実行先の確定条件">未割当の場合は自己割当と受領を同時に扱う。本人の実行可能なRunnerが複数あれば、名前で1台を指定する必要がある</td>
+<td data-label="対象と実行先の確定条件">未割当でも自分の担当でも、本人が受領する。使えるRunnerが1台なら名前を表示し、複数なら名前で1台を選ぶ</td>
 </tr>
 <tr>
 <td data-label="入口">Local Runner上の対話</td>
@@ -987,10 +987,10 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <p>手動のGit操作や進行状況を返すAPIの詳細な項目と移行方法は未決です。</p>
 </blockquote>
 <div class="ref"><b>参照</b><a href="#p3">第1章 AWOPを構成する4つの要素</a>　/　要件10 実装の前提　/　要件09 内部API　/　ADR 0008 通信契約の版　/　Protocolの責務</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>16　 /　 32</b></footer></section>
-<section tabindex="-1" id="p17" class="system" data-part="5-4" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>05</b>データとインターフェース</div><h2>受領処理と通信の契約</h2><div class="prose"><p>Webが送る受領要求の項目と形式はProtocolが定めます。受領の可否はControl Planeが判断します。形式が正しくても、別の担当者が先に受領していれば、後の要求を拒否します。</p>
+<section tabindex="-1" id="p17" class="system compact" data-part="5-4" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>05</b>データとインターフェース</div><h2>受領処理と通信の契約</h2><div class="prose"><p>Protocolは担当者変更と本人の受領を別のAPIで扱います。他の人への割当と解除には担当者変更APIを使います。未割当でも自分の担当でも、本人が引き受けるときはWebがRunner IDを添えて受領専用APIを1回呼びます。Control Planeが受領条件を確認します。</p>
 <figure data-key="5" style="--diagram:281px"><svg aria-label="Webから受領した場合の通信順序" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 336" role="img" aria-labelledby="fig-05-claim-sequence-title" aria-describedby="fig-05-claim-sequence-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-05-claim-sequence-title">チケットの受領から実行結果の確定まで</title>
-  <desc id="fig-05-claim-sequence-desc">利用者がWebでチケットと実行先を指定します。Control Planeが本人・権限・依存・競合・空き枠を再確認し、担当と実行枠、変更範囲を確保してWebに担当と状態を返します。本人のRunnerに操作ID付きで実行を指示し、返された操作ID、結果、検証の根拠を有効な実行と照合して状態を確定します。</desc>
+  <desc id="fig-05-claim-sequence-desc">利用者がWebでチケットを選び、受領専用APIにRunner IDを送ります。Control Planeが本人・権限・依存・競合・空き枠を再確認し、担当と実行枠、変更範囲を確保してWebに担当と状態を返します。本人のRunnerに操作ID付きで実行を指示し、返された操作ID、結果、検証の根拠を有効な実行と照合して状態を確定します。</desc>
   <defs>
     <marker id="fig-05-claim-sequence-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
@@ -1010,7 +1010,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
   <path d="M393 49V328" stroke="#8ba7ae" stroke-width="1.6" stroke-dasharray="4 5"></path>
   <path d="M670 49V328" stroke="#8ba7ae" stroke-width="1.6" stroke-dasharray="4 5"></path>
   <path d="M114 84H390" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-05-claim-sequence-next)"></path>
-  <text x="253" y="74" fill="#204a60" font-size="16.5" font-weight="600" text-anchor="middle">チケットと実行先を指定して受領</text>
+  <text x="253" y="74" fill="#204a60" font-size="16.5" font-weight="600" text-anchor="middle">受領専用APIにRunner IDを送信</text>
   <rect x="199" y="94" width="388" height="34" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
   <text x="393" y="117" fill="#143c4d" font-size="16.5" font-weight="700" text-anchor="middle">本人・権限・依存・競合・空き枠を再確認</text>
   <rect x="199" y="138" width="388" height="34" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
@@ -1031,7 +1031,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <ul>
 <li>Runnerは同じ操作IDで同じ内容を受け取ったら、保存済みの結果を返します。同じIDで内容が違えば拒否します。期限切れの実行や復元前の結果は適用しません。</li>
 <li>ドラフトPR作成後に応答が途切れたら、リポジトリ、ブランチ、コミットと既存のPRを照合し、結果だけを再送します。</li>
-<li>保存失敗はHTTPステータスとエラーコードで区別し、DB内部のエラー本文を返しません。監査の保存だけが失敗した場合、Git操作の成否は維持し、存在しない監査IDを返しません。</li>
+<li>DBが一時的に使えない場合、保存失敗が確定した場合、保存結果が不明な場合を区別します。結果が不明なら、保存状況が分かるまで同じ操作を繰り返しません。監査記録だけの保存失敗でGit操作の成否を変えず、架空の監査IDも返しません。</li>
 </ul>
 <div class="ref"><b>参照</b>要件09 内部API　/　要件09 監査　/　AC-03、AC-37</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>17　 /　 32</b></footer></section>
 <section tabindex="-1" id="p18" class="system" data-part="5-5" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>05</b>データとインターフェース</div><h2>保存場所と外部サービスに渡す情報</h2><div class="prose"><p>サーバーにはチームが作業を引き継ぐための記録を集めます。リポジトリの複製や実行中の作業ツリーは利用者の端末に残します。</p>
@@ -1071,7 +1071,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <p>検証結果や判断根拠は構造化して共有します。コードやログの抜粋、画面の画像は本人が内容を確認して共有します。Runnerは送信前に機密情報を検査し、疑いがある場合や検査できない場合は端末に隔離します。完全な差分やAIとの未加工のやり取りは自動送信しません。</p>
 <p>容量はプロジェクト合計1 GiB、構造化成果物1件1 MiB、確認済み添付1件25 MiBです。容量不足で必須の記録を保存できない場合、チケットは完了できません。関連作業が終わり有効な参照もなくなった時点から60日で添付を削除予定にし、90日目に再確認します。参照が戻れば予定を解除し、削除後も識別情報と監査記録を残します。</p>
 <div class="ref"><b>参照</b>要件02 認証情報　/　要件09 AIへの入力　/　要件09 成果物　/　AC-10、AC-21、AC-31</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>18　 /　 32</b></footer></section>
-<section tabindex="-1" id="p19" class="system" data-part="6-1" style="--font: 16.2px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>06　実行環境と構成マップ</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>06</b>実行環境と構成マップ</div><h2>Runnerの登録と実行範囲</h2><div class="prose"><p>RunnerはWebで発行する使い切りの登録コードで本人のアカウントに紐づきます。リポジトリ別の実行許可、設定の保存、接続、実行準備が受領の前提です。受領の一時停止は進行中の作業に影響せず、再接続後も有効です。</p>
+<section tabindex="-1" id="p19" class="system compact" data-part="6-1" style="--font: 15.400000000000002px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>06　実行環境と構成マップ</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>06</b>実行環境と構成マップ</div><h2>Runnerの登録と実行範囲</h2><div class="prose"><p>本人がWebでRunner名を入力し、使い切りの登録コードを発行します。自分の登録中の名前はオフラインでも重複できません。登録後の改名でIDや権限、作業、履歴は変わりません。実行許可、設定の保存、接続と準備を確認して受領できます。一時停止は新しい受領だけに適用し、再接続後も維持します。</p>
 <div class="scrolltable" role="region" aria-label="Runnerの登録と実行範囲の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -1093,10 +1093,10 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <tr>
 <td data-label="項目">再起動</td>
 <td data-label="Mac版アプリ">登録を保持し、設定と実行準備を再確認する</td>
-<td data-label="Linux開発コンテナ版">同じコンテナなら自動起動して同じ登録で接続する。作り直した場合は新規に登録する</td>
+<td data-label="Linux開発コンテナ版">同じコンテナなら自動起動して同じ登録で接続する。作り直した場合は旧登録を置き換える</td>
 </tr>
 </tbody></table></div>
-<p>コンテナを作り直すときは、本人が指定した旧Runnerだけを新規登録の成功と同時に失効させます。実行履歴を残し、作業を新しいRunnerへ自動で移しません。アンインストールでは登録解除を確認してから専用ファイルを削除し、利用者のコードを残します。</p>
+<p>コンテナを作り直すときはWebで旧Runnerの「置き換え」を選び、名前を引き継ぐか変更してコードを発行します。登録成功と同時に旧登録を失効させ、履歴を残します。新しいIDへ作業は移さず、実行許可を取り直します。アンインストールでは登録解除後に専用ファイルだけを削除します。</p>
 <h3 id="作業を隔離する仕組み">作業を隔離する仕組み</h3>
 <ul>
 <li>重い実行はRunner 1台につき同時に1件です。1人が複数のRunnerを使う場合、競合しない別々のチケットを並行して実行できます。</li>
@@ -1348,7 +1348,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </thead>
 <tbody><tr>
 <td data-label="状況">削除台帳への記録を確認できず、DBにプロジェクトが残る</td>
-<td data-label="動作">削除保留とし理由を表示。権限内の閲覧と管理者の再試行を認める。依頼・作業の作成、受領、実行、設定変更、改善解析、報告の収集を止める</td>
+<td data-label="動作">メニューは名前のみ。開いた各画面の上部に「削除保留」と理由を表示。権限内の閲覧と管理者の再試行を認める。依頼・作業の作成、受領、実行、設定変更、改善解析、報告の収集を止める</td>
 </tr>
 <tr>
 <td data-label="状況">DBから削除済みで、台帳が未確定</td>
@@ -1448,7 +1448,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </tr>
 <tr>
 <td data-label="操作する人">依頼者・担当者</td>
-<td data-label="操作する場所と内容">各自がWebで登録コードを取得し、手元のMacのRunner設定画面で登録する</td>
+<td data-label="操作する場所と内容">各自がWebでRunner名を入力して登録コードを発行し、手元のMacのRunner設定画面で登録する</td>
 <td data-label="確認すること">自分のRunnerが接続済みになる</td>
 </tr>
 </tbody></table></div>

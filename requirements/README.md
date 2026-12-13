@@ -1,6 +1,6 @@
 # AWOP 要件の目次
 
-**第2リリース** [公開条件](./11-release-plan.md)・[受け入れシナリオ](./12-acceptance-scenarios.md)・[決定事項と未決の詳細](./13-decisions.md)・[第1リリースの要件](./versions/v1/requirements-draft.md)
+**第2リリース** [公開条件](./11-release-plan.md)・[受け入れシナリオ](./12-acceptance-scenarios.md)・[決定事項と未決の詳細](./13-decisions.md)・[第1リリースの要件](./versions/v1/requirements-draft.md)・[要件書 v2](./versions/v2/README.md)
 
 ## ドキュメント構成
 

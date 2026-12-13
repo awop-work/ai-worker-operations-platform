@@ -470,7 +470,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tbody></table></div>
 <p>承認後は参加者が契約とチケットを閲覧できます。元の会話と質問への回答は引き続き本人だけに見せます。承認応答が届くまでは、計画や実装が始まったように表示しません。</p>
 <div class="ref"><b>参照</b>要件03 依頼の要件 / シーケンス p.2 / AC-01 / AC-24</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>03  /  37</b></footer></section>
-<section tabindex="-1" id="p4" class="system" data-part="1-3" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>ボードからチケットを引き受ける</h2><div class="prose"><p>本人が担当する作業を先に、次に引き受け可能な未割当の作業を並べます。各区分では優先度、ほかの担当者の後続作業を待たせているか、待ち行列に入った時刻の順で比較します。</p>
+<section tabindex="-1" id="p4" class="system" data-part="1-3" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>ボードからチケットを引き受ける</h2><div class="prose"><p>本人が担当する作業を先に、次に引き受け可能な未割当の作業を並べます。各区分では優先度、ほかの担当者の後続作業を待たせているか、待ち行列に入った時刻の順で比較します。</p>
 <figure data-key="2" style="--diagram:275px"><svg aria-label="受領直前のチケット詳細" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 326" role="img" aria-labelledby="fig-task-layout-title" aria-describedby="fig-task-layout-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-task-layout-title">受領直前のチケット詳細</title>
   <desc id="fig-task-layout-desc">先行する調査の反映状況、変更範囲、検証条件、実行先を確認し、未割当のチケットを受領する場合の配置例です。</desc>
@@ -527,7 +527,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="確定時の表示">二重に実行せず、先に確定した担当を維持</td>
 </tr>
 </tbody></table></div>
-<p>未割当の受領では自己割当と実行開始をボタンの近くに明示します。本人の意思と対象が明確なら、追加の最終確認は必須ではありません。</p>
+<p>未割当なら「自分に割り当てて受領」、自分が担当なら「受領して開始」を使います。実行先と作業が始まることを示し、対象と意思が明確なら再確認は不要です。他の人への割当と解除では作業を始めません。</p>
 <div class="ref"><b>参照</b>要件06 実行先の選択 / API p.4 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>04  /  37</b></footer></section>
 <section tabindex="-1" id="p5" class="system" data-part="1-4" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>チケット詳細と承認の受信箱</h2><div class="prose"><p>詳細の先頭にタイトル、利用者向けの状態、担当者、着手可否を表示します。判断待ちなら、誰の判断が必要で、何がそろえば進めるかを示します。内部工程の名称と工程ごとの状態は、どの利用者向け画面にも表示しません。</p>
 <div class="scrolltable" role="region" aria-label="チケット詳細と承認の受信箱の表" tabindex="0"><table>
@@ -578,7 +578,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <p>契約内の追加修正は担当者がWebで判断し、契約変更は依頼者が元の相談経路で再承認します。判断できない場合の引き継ぎと再提出条件は同じ判断履歴に残します。</p>
 <p>追加修正、再承認後の見直し、自動修正の上限到達は受領者本人に通知します。詳細を開いた時点までを全端末で既読にします。既読や質問だけで実行は再開しません。</p>
 <div class="ref"><b>参照</b>状態遷移 / シーケンス p.4 / AC-11 / AC-18 / AC-22 / AC-26 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  37</b></footer></section>
-<section tabindex="-1" id="p6" class="system" data-part="1-5" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>管理画面と閲覧範囲</h2><div class="prose"><p>プロジェクトの管理者、AWOP開発プロジェクトの管理者、本番の運用担当者で、開ける情報と操作が異なります。</p>
+<section tabindex="-1" id="p6" class="system" data-part="1-5" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>管理画面と閲覧範囲</h2><div class="prose"><p>プロジェクトの管理者、AWOP開発プロジェクトの管理者、本番の運用担当者で、開ける情報と操作が異なります。</p>
 <div class="scrolltable" role="region" aria-label="管理画面と閲覧範囲の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -618,9 +618,9 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="保存時の確認">開発プロジェクトの管理者にも運用権限が必要</td>
 </tr>
 </tbody></table></div>
-<p>削除保留中は権限内の閲覧と管理者の削除再試行を残し、新規作業、設定変更、改善解析、報告の収集を止めます。</p>
+<p>プロジェクトを開いたら、削除保留中は各画面の上部に状態と理由を表示します。削除保留中は権限内の閲覧と管理者の削除再試行を残し、新規作業、設定変更、改善解析、報告の収集を止めます。</p>
 <div class="ref"><b>参照</b>要件15 顧客側の改善 / 要件16 AWOPへの報告 / AC-09 / AC-30 / AC-32 / AC-33 / AC-34 / AC-35</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  37</b></footer></section>
-<section tabindex="-1" id="p7" class="system" data-part="1-6" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>画面の状態と入力エラー</h2><div class="prose"><p>操作の可否は対象の版や本人の役割によって変わります。画面を開いてから確定するまでに他の人が操作した場合にも、利用者が次の行動を選べる表示にします。</p>
+<section tabindex="-1" id="p7" class="system compact" data-part="1-6" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>画面の状態と入力エラー</h2><div class="prose"><p>操作の可否は対象の版や本人の役割によって変わります。画面を開いてから確定するまでに他の人が操作した場合にも、利用者が次の行動を選べる表示にします。</p>
 <div class="scrolltable" role="region" aria-label="画面の状態と入力エラーの表" tabindex="0"><table>
 <thead>
 <tr>
@@ -658,6 +658,11 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="状況">通信失敗</td>
 <td data-label="画面での扱い">確定したか不明な操作と、拒否された操作を区別</td>
 <td data-label="確認例">結果を照合してから再実行の可否を判断</td>
+</tr>
+<tr>
+<td data-label="状況">DB保存</td>
+<td data-label="画面での扱い">「一時的に利用不可」「保存失敗」「保存結果が不明」を区別</td>
+<td data-label="確認例">結果が不明なら確認が必要と伝え、照合前の再送を防ぐ</td>
 </tr>
 <tr>
 <td data-label="状況">権限の失効</td>
@@ -938,7 +943,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p14" title="データベース設計書 14ページ">DB p.14</a> / API p.8 / シーケンス p.10 / 要件02 認証と参加 / AC-20 / AC-31 / AC-36</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>11  /  37</b></footer></section>
-<section tabindex="-1" id="p12" class="system" data-part="1-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-02 本人メニューと参加先の切り替え</h2><div class="prose"><p>画面下部の利用者名から開きます。本人のRunnerと切り替え可能な参加先を同じメニューで確認します。</p>
+<section tabindex="-1" id="p12" class="system" data-part="1-11" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-02 本人メニューと参加先の切り替え</h2><div class="prose"><p>画面下部の利用者名から開きます。本人のRunnerと切り替え可能な参加先を同じメニューで確認します。 切り替えメニューの各プロジェクトには名前だけを表示します。</p>
 <figure data-key="5" style="--diagram:281px"><svg aria-label="本人メニューと参加先の切り替え" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-switch-title" aria-describedby="fig-view-switch-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-view-switch-title">本人メニューと参加先の切り替え</title>
   <desc id="fig-view-switch-desc">利用者本人。現在の参加先は注文管理。切り替え先は配送管理。本人のRunnerは開発用Mac ・ 接続中。操作は「Runnerを確認」と「配送管理へ切り替え」。</desc>
@@ -981,7 +986,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作・状態">参加先を選ぶ</td>
-<td data-label="条件と入力">現在の所属を照合し、選んだプロジェクトの概要を取り直す。</td>
+<td data-label="条件と入力">現在の所属を照合し、選んだプロジェクトの状態と保留理由を取り直す。</td>
 <td data-label="結果と次の操作">切り替え前の応答が遅れても表示しない。参加先がなければ空の状態を示す。</td>
 </tr>
 <tr>
@@ -1289,13 +1294,13 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作・状態">受領</td>
-<td data-label="条件と入力">本人の担当か未割当を選ぶ。本人の意思と対象が明確なら再確認を必須にしない。</td>
+<td data-label="条件と入力">未割当からでも本人の担当からでも、実行先のIDを添えて受領専用APIを1回呼ぶ。</td>
 <td data-label="結果と次の操作">成功後に担当、実行先、状態を反映。先に他者が受領したら最新の担当を表示。</td>
 </tr>
 <tr>
-<td data-label="操作・状態">直前の切断</td>
+<td data-label="操作・状態">直前の切断・置き換え</td>
 <td data-label="条件と入力">確定時に選択先と作業範囲を再確認する。</td>
-<td data-label="結果と次の操作">失敗時は割当だけを残さず選び直す。対話からの受領は操作中のRunnerに限定。</td>
+<td data-label="結果と次の操作">同名の別端末に切り替えず、本人が選び直す。対話からの受領は操作中のRunnerに限定。</td>
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p46" title="データベース設計書 46ページ">DB p.46</a> / API p.13 / シーケンス p.16 / 要件17 次に着手するチケットの提案 / AC-03 / AC-06 / AC-25</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>18  /  37</b></footer></section>
@@ -1627,7 +1632,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / API p.17 / シーケンス p.23 / 要件17 実装Taskの完了と構成マップの更新 / AC-02 / AC-13 / AC-14 / AC-18 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>24  /  37</b></footer></section>
-<section tabindex="-1" id="p25" class="system" data-part="1-24" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-15 本人のRunnerと登録</h2><div class="prose"><p>本人メニューから、本人が所有する端末ごとの接続、受領設定、実行枠と利用できるリポジトリを確認します。</p>
+<section tabindex="-1" id="p25" class="system" data-part="1-24" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-15 本人のRunnerと登録</h2><div class="prose"><p>本人のRunnerの接続、受領設定、空き枠、許可先を表示します。Mac版とコンテナ版を通じて、自分のほかのRunnerと同じ名前は、相手がオフラインでも使えません。失効した名前は再利用できます。</p>
 <figure data-key="18" style="--diagram:281px"><svg aria-label="本人のRunnerと登録" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-runners-title" aria-describedby="fig-view-runners-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-view-runners-title">本人のRunnerと登録</title>
   <desc id="fig-view-runners-desc">接続中。新しい作業の受領は一時停止中。実行中は配送予定日を表示 ・ 継続中。実行許可は注文Web。操作は「導入手順を開く」と「受領を再開」。</desc>
@@ -1664,9 +1669,14 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
-<td data-label="操作・状態">登録</td>
-<td data-label="条件と入力">本人が登録コードを発行し、対象のアプリまたはコンテナで使用する。</td>
-<td data-label="結果と次の操作">端末の登録後も、対象の実行許可と接続・実行準備が整うまで受領させない。</td>
+<td data-label="操作・状態">新規登録</td>
+<td data-label="条件と入力">WebのRunner名欄は空欄。プレースホルダーに「開発用Mac」などの例を表示。</td>
+<td data-label="結果と次の操作">本人が名前を入力してコードを発行。アプリまたはコンテナで登録し、実行許可と準備を確認。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">改名</td>
+<td data-label="条件と入力">本人がWebのRunner設定で名前を変更する。</td>
+<td data-label="結果と次の操作">再登録は不要。ID、権限、実行中の作業、履歴は維持。</td>
 </tr>
 <tr>
 <td data-label="操作・状態">一時停止と再開</td>
@@ -1680,32 +1690,34 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / API p.10 / シーケンス p.12・シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>25  /  37</b></footer></section>
-<section tabindex="-1" id="p26" class="system" data-part="1-25" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-16 開発コンテナの登録と置き換え</h2><div class="prose"><p>Webで手順と登録コードを確認し、Linux開発コンテナの端末で操作します。図は作り直したときの確認項目です。</p>
+<section tabindex="-1" id="p26" class="system" data-part="1-25" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-16 開発コンテナの登録と置き換え</h2><div class="prose"><p>1コンテナにつきRunnerは1台です。別のコンテナを増やす場合は「新規登録」、作り直した場合はWebの一覧で旧Runnerの「置き換え」を選びます。</p>
 <figure data-key="19" style="--diagram:281px"><svg aria-label="開発コンテナの登録と置き換え" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-container-title" aria-describedby="fig-view-container-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-view-container-title">開発コンテナの登録と置き換え</title>
-  <desc id="fig-view-container-desc">本人の端末。対象は注文Webの新しいコンテナ。置き換える登録は自分の旧コンテナ。登録後は実行許可を改めて設定。操作は「登録内容を確認」と「端末で登録」。</desc>
+  <desc id="fig-view-container-desc">本人のWeb。旧Runner「注文Web用コンテナ」を選択。入力済みのRunner名を維持または変更して登録コードを発行。登録後に実行許可を取り直す。</desc>
   <defs>
 
   </defs>
   <rect width="780" height="333" fill="#f7faf9"></rect>
   <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"></rect>
-  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">開発コンテナ  /  登録の確認</text>
-  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">本人の端末</text>
+  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">開発コンテナ  /  置き換え</text>
+  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">本人のWeb</text>
   <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
-  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">対象</text>
-  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Webの新しいコンテナ</text>
+  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">置き換えるRunner</text>
+  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web用コンテナ</text>
   <path d="M236 128h508" stroke="#ccdadc"></path>
   <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
-  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">置き換える登録</text>
-  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">自分の旧コンテナ</text>
+  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">Runner名</text>
+  <rect x="235" y="140" width="253" height="39" rx="5" fill="#ffffff" stroke="#668894" stroke-width="1.4"></rect>
+  <text x="247" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文Web用コンテナ</text>
+  <text x="514" y="167" fill="#306361" font-size="16" font-weight="600">変更できます</text>
   <path d="M236 189h508" stroke="#ccdadc"></path>
   <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"></rect>
   <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">登録後</text>
   <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">実行許可を改めて設定</text>
   <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"></rect>
-  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">登録内容を確認</text>
+  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">キャンセル</text>
   <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"></rect>
-  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">端末で登録</text>
+  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">登録コードを発行</text>
 </svg><button type="button" class="expand screen" aria-label="図を拡大"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg><span>拡大</span></button></figure>
 
 <div class="scrolltable" role="region" aria-label="UI-16 開発コンテナの登録と置き換えの表" tabindex="0"><table>
@@ -1728,8 +1740,13 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作・状態">作り直し</td>
-<td data-label="条件と入力">本人が指定した旧登録だけを置換。別の端末を追加する場合と区別する。</td>
-<td data-label="結果と次の操作">新IDとし、旧作業を自動移管しない。削除は登録解除の確認後に対象のRunnerだけ行う。</td>
+<td data-label="条件と入力">入力済みの旧名を維持または変更してコードを発行。新しいコンテナでは接続先とコードだけを入力。</td>
+<td data-label="結果と次の操作">成功時だけ旧登録を失効。新IDに作業を移さず、実行許可を取り直す。</td>
+</tr>
+<tr>
+<td data-label="操作・状態">削除</td>
+<td data-label="条件と入力">対象のRunnerの登録解除を確認する。</td>
+<td data-label="結果と次の操作">解除後にそのRunnerだけを削除する。</td>
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p15" title="データベース設計書 15ページ">DB p.15</a> / API p.10 / シーケンス p.13 / 要件17 devコンテナ内のRunner / AC-30 / AC-08</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>26  /  37</b></footer></section>
@@ -2190,8 +2207,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作・状態">削除保留</td>
-<td data-label="条件と入力">台帳への記録が未確認でプロジェクトが残っていれば、保留理由を表示。</td>
-<td data-label="結果と次の操作">従来の範囲で閲覧可能。新規作業や設定変更を止める。現管理者が条件を満たせば再試行できる。</td>
+<td data-label="条件と入力">台帳への記録が未確認で対象が残る場合、別端末から直接開いても各画面の上部に「削除保留」と理由を表示。</td>
+<td data-label="結果と次の操作">権限内の閲覧を維持。新規作業や設定変更を止め、現管理者だけが条件を満たせば再試行できる。</td>
 </tr>
 <tr>
 <td data-label="操作・状態">結果</td>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="518" viewBox="0 0 780 518" role="img" aria-labelledby="fig-seq-r2-pending-title" aria-describedby="fig-seq-r2-pending-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-seq-r2-pending-title">削除保留と管理者の再試行</title>
-  <desc id="fig-seq-r2-pending-desc">管理者のWebからControl Planeへ、正式名と対象を指定し確定。Control Plane、現在の権限と削除条件を確認。Control Planeから削除台帳へ、削除記録の照合。削除台帳からControl Planeへ、台帳への記録が未確認。Control Plane、対象が残るため削除保留。Control Planeから管理者のWebへ、状態と理由を表示。管理者のWebからControl Planeへ、現在の管理者が再試行。Control Plane、通常の条件と処理状況を再確認。Control Planeから削除台帳へ、最新の削除記録を照合。Control Plane、台帳とDBの両方で完了を確認。</desc>
+  <desc id="fig-seq-r2-pending-desc">管理者のWebからControl Planeへ、正式名と対象を指定し確定。Control Plane、現在の権限と削除条件を確認。Control Planeから削除台帳へ、削除記録の照合。削除台帳からControl Planeへ、台帳への記録が未確認。Control Plane、対象が残るため削除保留。Control Planeから管理者のWebへ、画面上部に状態と理由を表示。管理者のWebからControl Planeへ、現在の管理者が再試行。Control Plane、通常の条件と処理状況を再確認。Control Planeから削除台帳へ、最新の削除記録を照合。Control Plane、台帳とDBの両方で完了を確認。</desc>
   <defs>
     <marker id="fig-seq-r2-pending-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -29,7 +29,7 @@
   <path d="M677 229 H392" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-pending-hold)"/>
   <rect x="197.5" y="246" width="385" height="35" rx="6" fill="#fff0df" stroke="#bb682f" stroke-width="1.6"/>
   <text x="390" y="269" fill="#843f10" font-size="16" font-weight="700" text-anchor="middle">対象が残るため削除保留</text>
-  <text x="245.5" y="308" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">状態と理由を表示</text>
+  <text x="245.5" y="308" fill="#924511" font-size="16" font-weight="600" text-anchor="middle">画面上部に状態と理由を表示</text>
   <path d="M388 319 H103" fill="none" stroke="#a95419" stroke-width="2.4" marker-end="url(#fig-seq-r2-pending-hold)"/>
   <text x="245.5" y="353" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">現在の管理者が再試行</text>
   <path d="M103 364 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-pending-next)"/>
