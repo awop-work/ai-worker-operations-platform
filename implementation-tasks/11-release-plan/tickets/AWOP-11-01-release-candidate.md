@@ -1,11 +1,15 @@
 # AWOP-11-01: Release CandidateとFeature Freeze
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.1、19.5
 - 対応AC：Release Readiness
 - 依存：AWOP-01〜AWOP-10の基準機能
+
+## 第1フェーズの終了（2026-12-14）
+
+第1リリース向けの候補固定と機能凍結の追跡を終了した。第2リリースの候補は[AWOP-17-25-C1](../../17-phase-2/tickets/AWOP-17-25-C1.md)で改めて固定する。
 
 ## 目的
 

@@ -6,7 +6,7 @@
 
 ## 2026-10-22 CI改善
 
-[AWOP-10-35](./tickets/AWOP-10-35-ci-optimization.md)の子チケット全21件を受け入れた。親は `IN_PROGRESS` で、最終統合と GitHub Actions 上の比較を追跡する。[現行の受け入れ記録](../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+[AWOP-10-35](./tickets/AWOP-10-35-ci-optimization.md)の子チケット全21件を受け入れた。2026-12-14に第1フェーズの追加対応を終了し、親も `DONE` とした。[子チケットの受け入れ記録](../summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
 
 ## 2026-10-02 Runtime潜在バグ調査
 
@@ -53,6 +53,10 @@
 | AWOP-10-08 | [負荷境界のコード検証](./tickets/AWOP-10-08-capacity-test.md) | 8 | AWOP-10-01、AWOP-13-07 |
 | AWOP-10-09 | [Security、Recovery試験と技術Runbook](./tickets/AWOP-10-09-security-recovery.md) | 8 | AWOP-10-03〜08 |
 | **合計** |  | **75** |  |
+
+## 復旧試験の状況
+
+2026-12-14に[復旧試験の親と子2件](./tickets/AWOP-10-09-security-recovery.md#分割済み子チケット)を `DONE` にした。C0の実環境での復旧演習は[第2フェーズへ引き継いだ](../PHASE_1.md#第2フェーズへの引き継ぎ)。C1の第三者再現は追加対応を終了した。
 
 ## 着手状況（2026-09-15）
 

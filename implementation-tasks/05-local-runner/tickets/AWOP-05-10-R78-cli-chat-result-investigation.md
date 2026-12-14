@@ -1,11 +1,19 @@
 # AWOP-05-10-R78: CLI新規chatの送信結果未確認の調査
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
 - 対応要件：requirements/03-request-contract.md、requirements/05-local-runner.md
 - 依存：なし
 - 所有Repository：spec
+
+## 調査の終了（2026-12-14）
+
+利用者の判断により、10月8日の送信失敗は原因未確定のまま追加調査を終了した。当時のサーバー記録の取得や再送は行わない。以下の調査継続の記述は終了前の経緯として残す。
+
+[10月8日の調査](../../../research/investigations/runner-cli-chat-result-investigation-20261008.md#coordinator継続調査)で、開始応答の検証を通過する前に止まったと分かっている。保存されたHTTP 200と後日の接続拒否は、どちらも対象の送信と対応付けられない。調査資料に対象の送信を特定できるサーバー記録がなく、当時の到達・受理を判定できない。
+
+現行Runner `9e82198` の `crates/awop-runner/src/runtime/conversation_cli.rs` は開始要求と応答検査を区別し、模擬通信の3試験が成功した。[第2フェーズの保存結果照合](../../17-phase-2/tickets/AWOP-17-01-C4.md)では現行版の動作を扱う。
 
 ## 目的
 
@@ -40,6 +48,7 @@ attempt-01の実Reportと文書Scopeを確認して回収。Installed／通常Ch
 
 - [x] 確定した失敗境界・根因または不足する具体的記録・最小修正ScopeがReportへ記載される
 - [x] Source参照・Installed／通常／Worktree差分の区別とdiff checkが確認でき、再送や秘密値表示をしていない
+- [ ] [原因特定の継続](#原因特定の継続)に従い、当時の送信記録と照合して失敗原因を特定する（2026-12-14に追加調査を終了。原因未確定）
 
 ## 検証
 

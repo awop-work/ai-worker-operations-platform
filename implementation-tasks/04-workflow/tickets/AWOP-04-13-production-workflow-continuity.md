@@ -1,11 +1,19 @@
 # AWOP-04-13: Task作成からDONEまでの通常経路接続
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：54人日
 - 対応要件：`requirements/04-workflow.md` 7.2〜7.9、`requirements/07-conflict-and-gates.md` 11〜12、`requirements/12-acceptance-scenarios.md` AC-02、AC-03、AC-08、AC-16、AC-19
 - 対応AC：AC-02、AC-03、AC-08、AC-16、AC-19
 - 依存：なし
+
+## 第1フェーズの終了と引き継ぎ（2026-12-14）
+
+第1フェーズの結合試験を受け入れ、計画見直しと再開の残作業を第2フェーズへ引き継いだため、親チケットを終了した。
+
+[V1](./AWOP-04-13-V1-production-continuity-test.md)で第1フェーズの通常経路を確認した。子25件のうち、第2フェーズへ引き継ぐのは[C5の再承認後の計画見直し](./AWOP-04-13-C5-reapproved-task-plan-handoff.md)と[C2の再開・再試行](./AWOP-04-13-C2-recovery-controller.md)。第2フェーズで依頼者と担当者を分け、同じ停止Taskに新計画を反映してから、条件が揃った場合に限り新しいExecutionを1件作るところまで確認する。
+
+[Rust移行時の確認範囲](../../../research/migrations/rust/compatibility-matrix.md#rust移行の受入結果2026-12-09)を踏まえ、製品版の通し試験、監査保存、マップの増分反映は[第2フェーズの対応先](../../PHASE_1.md#第2フェーズへの引き継ぎ)で追跡する。
 
 ## 目的
 
@@ -15,7 +23,7 @@
 
 - [ ] 通常起動／公開Routeからの経路を調査し、未接続の実処理を特定する
 - [ ] 接続済みの代替実装を保持し、必要なControl Plane／Runner接続を実装する
-- [ ] 通常Production compositionと実Runner process、専用Local DB、隔離Worktree／local Git remoteによる作成からDONEまでの結合検証を行う
+- [x] 通常Production compositionと実Runner process、専用Local DB、隔離Worktree／local Git remoteによる作成からDONEまでの結合検証を行う
 
 ## 対象外
 
@@ -29,7 +37,7 @@
 - [ ] ExploreはEvidenceとSupervisor受理／次処理決定を満たしてDONEとなり、Git統合を要求しない
 - [ ] Evaluator／Verifier失敗はAssigneeのRunner上のSupervisorへ戻り、再計画またはWAITINGを反映する
 - [ ] Scope再承認・復旧・Retryは本人／Project境界、最新Version、Lease／Reservation、上限、旧結果・重複拒否を守る
-- [ ] 外部GitHubや実AIサービスを使わないLocal結合Evidenceと、未実施の実サービス／実画面の受入を明確に区別する
+- [x] 外部GitHubや実AIサービスを使わないLocal結合Evidenceと、未実施の実サービス／実画面の受入を明確に区別する
 
 ## 子Ticket
 
@@ -49,7 +57,7 @@
 | AWOP-04-13-R3 | 通常Checkpoint CommandとP1中断結果のHost接続 | DONE |
 | AWOP-04-13-C3 | Checkpoint Receiptの正本照合・保存 | DONE |
 | AWOP-04-13-C4 | 初期PlanのPlanned Impact・Conflict・Queue接続 | DONE |
-| AWOP-04-13-C5 | Requester再承認とAssignee停止Task計画の接続 | IN_PROGRESS |
+| AWOP-04-13-C5 | Requester再承認とAssignee停止Task計画の接続 | DONE |
 | AWOP-04-13-C6 | 初期意味提案と同一Baseline Versionの正規保存 | DONE |
 | AWOP-04-13-C8 | Finalizer継続情報のJSONB再読込整合 | DONE |
 | AWOP-04-13-C9 | Finalizer監査保存による継続停止の解消 | DONE |
@@ -57,9 +65,9 @@
 | AWOP-04-13-C11 | 監査保存停止後の既存テスト整合 | DONE |
 | AWOP-04-13-C7 | Admin割当後の本人受領の整合 | DONE |
 | AWOP-04-13-C1 | Control Plane結果から検証・再計画への接続 | DONE |
-| AWOP-04-13-C2 | Scope・Blocker・Timeout／RetryのController接続 | IN_PROGRESS |
+| AWOP-04-13-C2 | Scope・Blocker・Timeout／RetryのController接続 | DONE |
 | AWOP-04-13-R1 | 追加CodexのRunner工程実行と結果配送 | DONE |
-| AWOP-04-13-V1 | 作成→DONE通常経路の実結合試験 | IN_PROGRESS |
+| AWOP-04-13-V1 | 作成→DONE通常経路の実結合試験 | DONE |
 
 ## Group実行Context
 

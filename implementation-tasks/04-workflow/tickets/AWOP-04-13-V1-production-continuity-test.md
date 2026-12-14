@@ -1,6 +1,6 @@
 # AWOP-04-13-V1: Task作成からDONEまでの通常経路結合試験
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：`requirements/12-acceptance-scenarios.md` AC-02、AC-03、AC-08、AC-16、AC-19
@@ -9,7 +9,17 @@
 - 依存：AWOP-04-13-V0
 - 所有Repository：`awop-control-plane`
 
+## 第1フェーズの受け入れ（2026-12-14）
 
+[10月9日の決定](../../../requirements/versions/v1/requirements/13-decisions.md#2026-10-09-phase-1)に基づき、隔離環境での結合試験を受け入れた。以下の実行指示と試行記録は当時の履歴。実行前に停止したWorkerのattempt 23は変更していない。
+
+- [最終版の記録](../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md#最終snapshot)で、専用DB、実プロセス、ローカルGitを使った通常経路は1件成功、失敗・スキップ各0件。公開確認APIがHTTP 200を返し、Taskは `DONE`。マップは未同期のまま。
+- 本文のattempt 9・10、本人受領、独立検証失敗、iteration 12の記録で、無効なSession、旧契約、別人、重複、検証失敗、リモート統合未確認の各結果を照合した。別々の版で確認したケースを最終版の通過件数に合算しない。
+- Control Plane `7da79c91` の `tests/integration/awop-04-13-continuity-validation.test.ts` で、旧Execution・未承認契約・内容識別子欠落の拒否と結果再送時の件数を確認した。型検査対象、子プロセスと作業ツリーの後片付け、[CIの結果](../../../archive/handoffs/task-workflow-phase1-delivery-20261009.md#最終ciとcleanup)も照合した。
+
+実AIと製品のOS隔離は試験用の代替を使った。現行Rust版の[通し確認](../../17-phase-2/tickets/AWOP-17-25-C2.md)と[通常起動したMacでの復旧](../../17-phase-2/tickets/AWOP-17-25-C4.md)は別途確認する。
+
+## 第1フェーズの実行履歴
 
 ### Coordinator iteration13実DB実行開始
 
@@ -101,7 +111,7 @@ iteration26正常0pass1fail、cleanupPASS。Web confirm入口にもWAITING専用
 
 利用者が「次のフェーズにしましょう」と明示。今回のDONEは承認済みSnapshotによる独立検証／Evaluator、真正なCommit／Push、Remote統合、権限／世代／契約／人間Gateの確認を条件とする。Map同期は今回の必須ACから外し、baselineMapUpdated=falseのまま保存・表示する。既存DONE条件をtrueと捏造せず、初期NULL条件はC10の検証済みSnapshotと全Git Result再照合後だけserver-owned factとして初期化する。通常Integration Evidenceの受理／選択／再検証は必須のまま。Map Baselineを進めたとする旧期待は削除し、未同期と旧Baseline保持を確認する。検証成功後、今回差分のローカル取込・Commit／Push／PR作成も利用者が明示依頼した。Main merge／deployは含まない。
 
-## 現在の実行指示（以下の過去記録より優先）
+## 受け入れ前の実行指示
 
 利用者の最新指示により残る実装・検証・差分整理・受入判断はRootが全て担当する。worker-1はこれ以上Source／Test／Artifactを変更せず、DB／compile／lintも実行しない。既存attemptの処理終了に必要な事実Report以外の作業を止める。新しい実装・検証の割当はしない。Rootは正常iteration23の受理境界code／fieldを確認し、具体的な失敗だけを最小修正してDONE到達まで継続する。既成功のPlan／受領／Explore／独立Validation失敗／Remote未確認Evidenceを無条件反復せず、監査保存・503分類・復旧Controller拡充は今回へ追加しない。
 
@@ -351,10 +361,12 @@ Production OSが未接続でDISABLEDの場合は正しく停止する既存Evide
 
 ## 対象
 
-- [ ] V0で整理した既存DB／Request／Runner Fixtureを最小限再利用し、public RouteとProduction CompositionからRequest作成／Contract承認／Task生成／明示受領を実行する
-- [ ] 別processで実Runner production entryのCommand／Result処理を使い、synthetic providerとlocal bare remote／WorktreeでWorker変更・独立検証・Evaluator・Integration Evidence／Baseline／DONEを検査する
-- [ ] 状態をFixtureがDONEやSUCCEEDEDへ直接書換えることで工程の未接続を隠さず、通常入口の現在の失敗を再現し、C1／R1受入Snapshotで成功まで進める
-- [ ] 別本人／旧Execution／重複Result／検証失敗／Remote統合未確認の否定系を追加し、未承認Scope・Blocker・Timeout／Retryの接続は後続Controller実装後に必要ケースを加える
+- [x] V0で整理した既存DB／Request／Runner Fixtureを最小限再利用し、public RouteとProduction CompositionからRequest作成／Contract承認／Task生成／明示受領を実行する
+- [x] 別processで実Runner production entryのCommand／Result処理を使い、synthetic providerとlocal bare remote／WorktreeでWorker変更・独立検証・Evaluator・Integration Evidence／Baseline／DONEを検査する
+- [x] 状態をFixtureがDONEやSUCCEEDEDへ直接書換えることで工程の未接続を隠さず、通常入口の現在の失敗を再現し、C1／R1受入Snapshotで成功まで進める
+- [x] 別本人／旧Execution／重複Result／検証失敗／Remote統合未確認の否定系を追加する
+
+後続Controllerの実装後に必要な未承認Scope・Blocker・Timeout／Retryの結合試験は[C2](./AWOP-04-13-C2-recovery-controller.md)に残る。
 
 ## 対象外
 
@@ -364,16 +376,16 @@ Production OSが未接続でDISABLEDの場合は正しく停止する既存Evide
 
 ## 受け入れ条件
 
-- [ ] 認証済みRequest作成→承認→Task生成→本人の明示受領→実process→独立Verifier／Evaluator→Remote基準Branchへのlocal統合→Evidence→DONE（Map同期は次フェーズ）が一つのTestで成功する
-- [ ] 権限・Version・Session・Execution・Contract・内容・Remote統合が欠ける場合、Snapshot／Finalizer／DONEを進めない
-- [ ] 実DB・child process・local bare remoteを使い、skip 0で必要な正常・否定ケースを実行できる
-- [ ] Test／FixtureがTypeScriptで既存compileへ含まれ、process／schema／Worktreeのcleanupが失敗すれば成功にしない
-- [ ] 未接続Production OS境界が残る場合は具体的な失敗としてReportし、fakeの成功で親ACを完了としない
+- [x] 認証済みRequest作成→承認→Task生成→本人の明示受領→実process→独立Verifier／Evaluator→Remote基準Branchへのlocal統合→Evidence→DONE（Map同期は次フェーズ）が一つのTestで成功する
+- [x] 権限・Version・Session・Execution・Contract・内容・Remote統合が欠ける場合、Snapshot／Finalizer／DONEを進めない
+- [x] 実DB・child process・local bare remoteを使い、skip 0で必要な正常・否定ケースを実行できる
+- [x] Test／FixtureがTypeScriptで既存compileへ含まれ、process／schema／Worktreeのcleanupが失敗すれば成功にしない
+- [x] 未接続Production OS境界が残る場合は具体的な失敗としてReportし、fakeの成功で親ACを完了としない
 
 ## 検証
 
-- [ ] 専用loopback awop_testの隔離schema、対象TypeScript／compile／Lint／差分チェック
-- [ ] 一連の正常系と否定系の実行、pass／fail／skipと実SnapshotをReport
+- [x] 専用loopback awop_testの隔離schema、対象TypeScript／compile／Lint／差分チェック
+- [x] 一連の正常系と否定系の実行、pass／fail／skipと実SnapshotをReport
 
 ## 実行Context
 

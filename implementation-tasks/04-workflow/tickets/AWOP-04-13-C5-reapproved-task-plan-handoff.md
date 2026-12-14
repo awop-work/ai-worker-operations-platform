@@ -1,6 +1,6 @@
 # AWOP-04-13-C5: Requester再承認からAssigneeの停止Task計画への接続
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：requirements/03-request-contract.md 6.5、requirements/04-workflow.md 7.3〜7.9、requirements/07-conflict-and-gates.md
@@ -8,6 +8,14 @@
 - 親チケット：AWOP-04-13
 - 依存：AWOP-04-13-X1、AWOP-04-13-P1
 - 所有Repository：control-plane
+
+## 第1フェーズの終了と引き継ぎ（2026-12-14）
+
+再承認後の計画見直しを第2フェーズの[AWOP-17-11-C3](../../17-phase-2/tickets/AWOP-17-11-C3.md)・[C4](../../17-phase-2/tickets/AWOP-17-11-C4.md)へ引き継ぎ、第1フェーズの作業を終了した。
+
+[旧版の実装記録](../../summaries/tickets/04-workflow/AWOP-04-13-C5/20261008T130913Z-worker-3-attempt-01.md)では停止Taskの選択と本人確認まで進んだ。現行のWorkflow `09de478` では、`src/contract_reapproval.rs` の新規申請時の抽出条件は `IN_PROGRESS`。Control Plane `3383236` の `request_plan_revision.rs` と `request_specification_change.rs` の計画変更は依頼者向けで、割当済みなら拒否する。
+
+停止済みの `WAITING` を選び、依頼者とは別の担当者が自分のTaskだけを見直す経路は未確認。第2フェーズでは、旧Task・Plan・Claim・Executionと新契約・計画の対応を照合する。新計画で影響範囲と競合を再評価した結果を再開判定に渡す。以降のTypeScriptのパスは当時の調査記録として扱う。
 
 ## 目的
 

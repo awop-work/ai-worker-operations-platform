@@ -1,5 +1,13 @@
 # チケット開始順
 
+**第1フェーズ（01〜13）** ｜ [領域一覧](./PHASE_1.md) ｜ [第2フェーズの着手順はこちら](./17-phase-2/EXECUTION_ORDER.md)
+
+## 第1フェーズの終了状況（2026-12-14）
+
+正式チケット1,106件のうち `DONE` が1,096件、`CANCELED` が10件で、未完了は0件。[今回整理した15件](./PHASE_1.md#第2フェーズへの引き継ぎ)のうち、5件は第2フェーズへ引き継ぎ、9件は追加対応を終了し、1件は結合試験を受け入れた。以降の日付付き集計は当時の記録。
+
+[第2フェーズの着手順](./17-phase-2/EXECUTION_ORDER.md)に沿い、再承認後の計画見直しは17-11、再接続と再試行は17-23、復旧手順と実地検証は17-20・17-25で進める。
+
 ## 2026-10-02 Runtime潜在バグ調査
 
 この一覧は、正式チケットと分割済み子チケットを着手可能になる順へ並べたものだ。チケットの要件、対象、受け入れ条件は変更しない。
@@ -325,13 +333,13 @@ Runner GroupのPR準備：[AWOP-05-10-R39](./05-local-runner/tickets/AWOP-05-10-
 
 ## Task作成からDONEまでの通常経路（2026-10-08）
 
-[AWOP-04-13](./04-workflow/tickets/AWOP-04-13-production-workflow-continuity.md)：IN_PROGRESS。利用者依頼により、既存のTask作成・実行・結果受入・再計画・再開・復旧・Timeout／Retryを通常経路へ接続し、一連の作成→DONEを検証する。
+[AWOP-04-13](./04-workflow/tickets/AWOP-04-13-production-workflow-continuity.md) は `DONE`。通常経路の結合試験を受け入れ、計画見直しと再開は第2フェーズへ引き継いだ。
 
 - [C0](./04-workflow/tickets/AWOP-04-13-C0-control-plane-paths.md)、[R0](./04-workflow/tickets/AWOP-04-13-R0-runner-paths.md)、[V0](./04-workflow/tickets/AWOP-04-13-V0-continuity-validation.md)：DONE。非重複の調査文書Scopeで固定Worker 3体へ並行Dispatchし、現在Sourceとの照合・参照・差分を確認してDONE。
 - [X0](./04-workflow/tickets/AWOP-04-13-X0-execution-result-review.md)：DONE。利用者が追加したCodexペインで実行結果→検証・完了の接続を独立Reviewし、内容・参照・差分を確認してDONE。
 - 調査後に必要最小の所有Repository別実装と実DB・実Runner process・隔離Gitの通常経路受入を確定する。Backup／S3・運用Alert・Workflow図は対象外。未実施の実AIサービス／GitHub／実画面の成功へLocal Evidenceを読み替えない。
 
-P1（共有契約）→C1（結果続行）／R1（Runner工程）／V1（通常経路結合）の固定Contract先行実装を並行し、非重複ScopeのC2（復旧Controller）も開始した。P1とC1はDONE、R1／V1／C2はIN_PROGRESS。既存の専用awop_test Guardを使い、実DBをMockへ置き換えない。DB接続不可の固定Hostでは同作業のArtifactとCoordinator feedbackを使い、診断compileだけの再割当を反復しない。
+P1（共有契約）→C1（結果続行）／R1（Runner工程）／V1（通常経路結合）の固定Contract先行実装を並行し、非重複ScopeのC2（復旧Controller）も開始した。当時はP1とC1がDONE、R1／V1／C2がIN_PROGRESSだった。既存の専用awop_test Guardを使い、実DBをMockへ置き換えない。DB接続不可の固定Hostでは同作業のArtifactとCoordinator feedbackを使い、診断compileだけの再割当を反復しない。
 
 [P2](./04-workflow/tickets/AWOP-04-13-P2-task-worktree-identity.md)：DONE。P1／R0の固定成果後、既存branch／worktreeIdを変更しない共有導出。C1／R1はArtifact配置後にconsumerを移管する。
 
@@ -359,9 +367,9 @@ P1（共有契約）→C1（結果続行）／R1（Runner工程）／V1（通常
 
 handoff-17でparent／merge／status保持を修正し回帰1pass。Source／compiled計81 hash一致とworker-3の最終照合を確認し受入済み。実Ownerモデル／Production OSは別途未検証。
 
-[C5](./04-workflow/tickets/AWOP-04-13-C5-reapproved-task-plan-handoff.md)：IN_PROGRESS。新Requester承認とAssignee提案から停止Taskの正式Plan対応を保存する。旧Plan直接seedを通常接続の証拠にしない。
+[C5](./04-workflow/tickets/AWOP-04-13-C5-reapproved-task-plan-handoff.md) は `DONE`。新契約と停止Taskの計画の対応付けは第2フェーズの17-11で確認する。
 
-[R78](./05-local-runner/tickets/AWOP-05-10-R78-cli-chat-result-investigation.md)：IN_PROGRESS。失敗境界のみでの完了判断を訂正し、接続先と稼働記録から原因特定を継続。
+[R78](./05-local-runner/tickets/AWOP-05-10-R78-cli-chat-result-investigation.md) は `DONE`。10月8日の送信失敗は原因未確定のまま追加調査を終了した。
 
 [C8](./04-workflow/tickets/AWOP-04-13-C8-finalizer-continuation-jsonb.md)：DONE。Finalizerの永続継続情報をJSONB再読込へ整合する。V1の実COMMIT成功後のPUSH停止を修正し、正常／Remote未確認を結合検証する。
 
@@ -374,7 +382,7 @@ handoff-17でparent／merge／status保持を修正し回帰1pass。Source／com
 2026-10-09現在: R1は差分・型・関連Unit・実process18件を確認し正式受入DONE。今回の正常経路はRootがHTTP200／DONEまで実証した。V1の旧attemptは工程前preflightで停止したReportを回収し、業務BLOCKEDへ変更していない。C2／C5は次フェーズの未完了Scopeを保持する。[Phase 1引渡し](../archive/handoffs/task-workflow-phase1-delivery-20261009.md)に結果を記録する。
 ## 2026-10-22 CI改善の追加作業
 
-[AWOP-10-35](./10-deployment-and-quality/tickets/AWOP-10-35-ci-optimization.md)は元計画0〜5を追跡する親。子チケット全21件を受け入れた。親の最終統合と GitHub Actions 上の比較は継続する。[現行の受け入れ記録](./summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
+[AWOP-10-35](./10-deployment-and-quality/tickets/AWOP-10-35-ci-optimization.md)は元計画0〜5を追跡する親。子チケット全21件を受け入れた。第1フェーズでは追加の統合・比較作業を終了し、親を `DONE` とした。[子チケットの受け入れ記録](./summaries/tickets/10-deployment-and-quality/AWOP-10-35/20261118T080535Z-coordinator-acceptance.md)
 
 [AWOP-10-35-C5](./10-deployment-and-quality/tickets/AWOP-10-35-C5-runner-installed-vm-boundary.md)はDONE。Installed VM capability・private registry・停止観測の所有者を整理し、30対象Test・原本比較・独立レビューを確認した。[C6](./10-deployment-and-quality/tickets/AWOP-10-35-C6-runner-finalizer-outcome.md)もDONE。Finalizerの動的安全停止分類を局所化し、33対象Test・現生成物照合・独立レビューを確認した。Main全体・実Guest・最終配布と横断統合は親へ残す。
 

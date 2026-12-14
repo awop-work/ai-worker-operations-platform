@@ -88,9 +88,9 @@
 | [AWOP-04-13-V0](./tickets/AWOP-04-13-V0-continuity-validation.md) | 通常経路の結合検証準備 | DONE |
 | [AWOP-04-13-X0](./tickets/AWOP-04-13-X0-execution-result-review.md) | 追加Codexによる実行結果の独立Review | DONE |
 
-親はIN_PROGRESS。3調査は独立した文書Scopeで並行し、結果から最小の所有Repository別実装と最終受入試験へ進む。Backup／S3・運用Alert・Workflow図・外部サービス操作は対象外。
+当初は調査を並行し、結果から実装と結合試験の範囲を決めた。Backup／S3・運用Alert・Workflow図・外部サービス操作は対象外。
 
-P1（共有契約）とC1（結果続行）はDONE。C2（復旧Controller）、R1（Runner工程）、V1（通常経路結合試験）はIN_PROGRESS。詳細は親Ticketの子表を正本とする。
+2026-12-14に親と子25件がすべて `DONE` になった。V1の結合試験は受け入れ済み。C5の計画見直しとC2の再開・再試行は[第2フェーズで検証する](../PHASE_1.md#第2フェーズへの引き継ぎ)。[子チケット一覧](./tickets/AWOP-04-13-production-workflow-continuity.md#子ticket)
 
 ## 既存の領域外
 
@@ -126,7 +126,7 @@ P1（共有契約）とC1（結果続行）はDONE。C2（復旧Controller）、
 
 [C6](./tickets/AWOP-04-13-C6-initial-impact-baseline.md)はDONE。Taskless意味提案の正規Admin確定と同一Version保存、参照保持の実DB回帰まで受入。実Ownerモデル／Production OSは未検証として保持する。
 
-[C5](./tickets/AWOP-04-13-C5-reapproved-task-plan-handoff.md)はIN_PROGRESS。Requester再承認後のAssignee本人の計画と停止Task対応を正規入口へ接続する。
+[C5](./tickets/AWOP-04-13-C5-reapproved-task-plan-handoff.md)は第2フェーズへの引き継ぎにより `DONE`。依頼者の再承認後に担当者が停止Taskの計画を見直す処理は17-11で追跡する。
 
 [C8](./tickets/AWOP-04-13-C8-finalizer-continuation-jsonb.md)はDONE。V1で実COMMIT後のPUSHが出ないJSONB継続digest境界を最小修正する。V1の正常／Remote未確認2ケースで結合受入する。
 
