@@ -3,7 +3,7 @@
 - 状態：DONE
 - 優先度：P0
 - 見積もり：1人日
-- 対応要件：[10 デプロイ構成と非機能要件](../../../requirements/10-deployment-and-quality.md) 17.1、[Staging開始Gate](../../EXECUTION_ORDER.md#staging開始gate)
+- 対応要件：[10 デプロイ構成と非機能要件](../../../requirements/10-deployment-and-quality.md) 17.1、[Staging開始Gate](../../phase-1/EXECUTION_ORDER.md#staging開始gate)
 - 対応AC：Release Readiness
 - 関連チケット：AWOP-10-10
 - 依存：AWOP-01-01、AWOP-09-11、AWOP-12-04、AWOP-12-06（いずれも受入済み）

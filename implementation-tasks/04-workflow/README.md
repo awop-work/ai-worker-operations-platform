@@ -90,7 +90,7 @@
 
 当初は調査を並行し、結果から実装と結合試験の範囲を決めた。Backup／S3・運用Alert・Workflow図・外部サービス操作は対象外。
 
-2026-12-14に親と子25件がすべて `DONE` になった。V1の結合試験は受け入れ済み。C5の計画見直しとC2の再開・再試行は[第2フェーズで検証する](../PHASE_1.md#第2フェーズへの引き継ぎ)。[子チケット一覧](./tickets/AWOP-04-13-production-workflow-continuity.md#子ticket)
+2026-12-14に親と子25件がすべて `DONE` になった。V1の結合試験は受け入れ済み。C5の計画見直しとC2の再開・再試行は[第2フェーズで検証する](../phase-1/PHASE_1.md#第2フェーズへの引き継ぎ)。[子チケット一覧](./tickets/AWOP-04-13-production-workflow-continuity.md#子ticket)
 
 ## 既存の領域外
 

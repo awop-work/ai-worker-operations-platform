@@ -13,7 +13,7 @@
 
 [V1](./AWOP-04-13-V1-production-continuity-test.md)で第1フェーズの通常経路を確認した。子25件のうち、第2フェーズへ引き継ぐのは[C5の再承認後の計画見直し](./AWOP-04-13-C5-reapproved-task-plan-handoff.md)と[C2の再開・再試行](./AWOP-04-13-C2-recovery-controller.md)。第2フェーズで依頼者と担当者を分け、同じ停止Taskに新計画を反映してから、条件が揃った場合に限り新しいExecutionを1件作るところまで確認する。
 
-[Rust移行時の確認範囲](../../../research/migrations/rust/compatibility-matrix.md#rust移行の受入結果2026-12-09)を踏まえ、製品版の通し試験、監査保存、マップの増分反映は[第2フェーズの対応先](../../PHASE_1.md#第2フェーズへの引き継ぎ)で追跡する。
+[Rust移行時の確認範囲](../../../research/migrations/rust/compatibility-matrix.md#rust移行の受入結果2026-12-09)を踏まえ、製品版の通し試験、監査保存、マップの増分反映は[第2フェーズの対応先](../../phase-1/PHASE_1.md#第2フェーズへの引き継ぎ)で追跡する。
 
 ## 目的
 

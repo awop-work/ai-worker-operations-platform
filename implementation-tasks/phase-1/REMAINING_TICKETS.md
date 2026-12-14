@@ -1,4 +1,6 @@
-# 残作業の整理（2026-10-07）
+# 第1フェーズの残作業（2026-10-07時点）
+
+この一覧は当時の記録です。第1フェーズは[2026-12-14に未完了0件](./PHASE_1.md)で終了しました。引き継いだ作業の進捗は[第2フェーズのチケット](../PHASE_2.md)で確認してください。
 
 2026-10-07の利用者確認に基づく残作業9件の記録。現在の状態は各正式チケットの本文を参照する。当時の調査で追加したTicketと修正候補を除き、親子・Gateを独立した実装件数として合算していない。
 
@@ -8,30 +10,30 @@
 
 | Ticket | 正式状態 | 残る作業・閉じる条件 |
 | --- | --- | --- |
-| [AWOP-10-09-C0](./10-deployment-and-quality/tickets/AWOP-10-09-C0-security-recovery-regression.md) | IN_PROGRESS | 非DB57件成功。69 Migration適用・checksum一致。Fixture Cleanup修正後、Integration15成功・失敗/skip 0。実復旧・RPO/RTOは未確認。実Backup取得・復元演習は10/9終了後へ延期済み |
-| [AWOP-10-09-C1](./10-deployment-and-quality/tickets/AWOP-10-09-C1-technical-runbook-repro.md) | TODO | C0の結果と技術Runbookを照合し、実装担当以外が実行・再現する |
-| [AWOP-10-09](./10-deployment-and-quality/tickets/AWOP-10-09-security-recovery.md) | IN_PROGRESS | C0局所試験は回収済み。C0→C1の親受入と、本番RPO/RTO・復旧条件は未確認 |
-| [AWOP-12-07](./12-acceptance-scenarios/tickets/AWOP-12-07-security-recovery.md) | IN_PROGRESS | 採用Runner Sourceの既存Secret/Egress37件成功。追加局所DB22件成功（Project Scope2・Role変更1・Artifact19）、失敗／skip 0。現Fixture契約への補足と型検査を確認。現RunnerのJournal／再接続拒否3件も成功。実通信・招待受諾・Project越境・Restore横断E2Eは未確認 |
-| [AWOP-12-08](./12-acceptance-scenarios/tickets/AWOP-12-08-evidence-report.md) | IN_PROGRESS | 25 Registry Entryと過去受入の索引を準備。局所Evidenceと同一Candidateの全面受入を区別して集約済み |
-| [AWOP-11-01](./11-release-plan/tickets/AWOP-11-01-release-candidate.md) | IN_PROGRESS | 4 Runtime Source・lockfile hash・Freeze条件を記録。69 Migrationの隔離DB適用・checksum一致。Protocolは2回44 File一致、Runnerは2回135 File一致。Webは2回Build成功、Next生成物に差あり。Control Plane compiled入口各2回と隔離Clientによる標準wrapper1回成功。旧出力復元・共有依存内容不変とManifest形式の訂正を確認済み。設定Version、配布実体照合と全体受入は未確認 |
-| [AWOP-11-03](./11-release-plan/tickets/AWOP-11-03-release-runbooks.md) | IN_PROGRESS | 採用Sourceと現行CommandへRunbookを同期。実Staging/別端末の再現・初期解析・全工程時間は未確認 |
-| [AWOP-11-04](./11-release-plan/tickets/AWOP-11-04-new-user-rehearsal.md) | IN_PROGRESS | 現行App/画面の演習手順と記録欄を準備済み。新規macOS利用者による実演習と測定は未実施 |
-| [AWOP-11-06](./11-release-plan/tickets/AWOP-11-06-rerelease.md) | TODO | Freeze後の修正をRelease Blockerに限定し、新Candidateで関連AC/Rollback/Demoを再判定する |
+| [AWOP-10-09-C0](../10-deployment-and-quality/tickets/AWOP-10-09-C0-security-recovery-regression.md) | IN_PROGRESS | 非DB57件成功。69 Migration適用・checksum一致。Fixture Cleanup修正後、Integration15成功・失敗/skip 0。実復旧・RPO/RTOは未確認。実Backup取得・復元演習は10/9終了後へ延期済み |
+| [AWOP-10-09-C1](../10-deployment-and-quality/tickets/AWOP-10-09-C1-technical-runbook-repro.md) | TODO | C0の結果と技術Runbookを照合し、実装担当以外が実行・再現する |
+| [AWOP-10-09](../10-deployment-and-quality/tickets/AWOP-10-09-security-recovery.md) | IN_PROGRESS | C0局所試験は回収済み。C0→C1の親受入と、本番RPO/RTO・復旧条件は未確認 |
+| [AWOP-12-07](../12-acceptance-scenarios/tickets/AWOP-12-07-security-recovery.md) | IN_PROGRESS | 採用Runner Sourceの既存Secret/Egress37件成功。追加局所DB22件成功（Project Scope2・Role変更1・Artifact19）、失敗／skip 0。現Fixture契約への補足と型検査を確認。現RunnerのJournal／再接続拒否3件も成功。実通信・招待受諾・Project越境・Restore横断E2Eは未確認 |
+| [AWOP-12-08](../12-acceptance-scenarios/tickets/AWOP-12-08-evidence-report.md) | IN_PROGRESS | 25 Registry Entryと過去受入の索引を準備。局所Evidenceと同一Candidateの全面受入を区別して集約済み |
+| [AWOP-11-01](../11-release-plan/tickets/AWOP-11-01-release-candidate.md) | IN_PROGRESS | 4 Runtime Source・lockfile hash・Freeze条件を記録。69 Migrationの隔離DB適用・checksum一致。Protocolは2回44 File一致、Runnerは2回135 File一致。Webは2回Build成功、Next生成物に差あり。Control Plane compiled入口各2回と隔離Clientによる標準wrapper1回成功。旧出力復元・共有依存内容不変とManifest形式の訂正を確認済み。設定Version、配布実体照合と全体受入は未確認 |
+| [AWOP-11-03](../11-release-plan/tickets/AWOP-11-03-release-runbooks.md) | IN_PROGRESS | 採用Sourceと現行CommandへRunbookを同期。実Staging/別端末の再現・初期解析・全工程時間は未確認 |
+| [AWOP-11-04](../11-release-plan/tickets/AWOP-11-04-new-user-rehearsal.md) | IN_PROGRESS | 現行App/画面の演習手順と記録欄を準備済み。新規macOS利用者による実演習と測定は未実施 |
+| [AWOP-11-06](../11-release-plan/tickets/AWOP-11-06-rerelease.md) | TODO | Freeze後の修正をRelease Blockerに限定し、新Candidateで関連AC/Rollback/Demoを再判定する |
 
 ## 完了状態の同期（2026-10-07）
 
 利用者が以下10件は完了済みと明示確認したため、正式TicketをDONEへ同期し、残作業・再Dispatch候補から除外した。今回の変更は状態記録の訂正であり、新しい実装やテストを行ったという記録ではない。
 
-- [AWOP-02-11](./02-project-access/tickets/AWOP-02-11-task-scoped-plan-revision.md)：DONE
-- [AWOP-04-11-R1](./04-workflow/tickets/AWOP-04-11-R1-auto-integration-waiting-ingress.md)：DONE
-- [AWOP-05-10-R63](./05-local-runner/tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：DONE
-- [AWOP-05-10-R64](./05-local-runner/tickets/AWOP-05-10-R64-interactive-cli-chat.md)：DONE
-- [AWOP-05-10-R67](./05-local-runner/tickets/AWOP-05-10-R67-approved-plan-runner-result.md)：DONE
-- [AWOP-05-10-R77](./05-local-runner/tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：DONE
-- [AWOP-05-10-R77-C](./05-local-runner/tickets/AWOP-05-10-R77-C-control-plane-pr-validation.md)：DONE
-- [AWOP-05-10-R77-R](./05-local-runner/tickets/AWOP-05-10-R77-R-runner-pr-validation.md)：DONE
-- [AWOP-09-19-C19-R5](./09-interface-and-artifacts/tickets/AWOP-09-19-C19-R5-proxy-reset-diagnosis.md)：DONE
-- [AWOP-11-05](./11-release-plan/tickets/AWOP-11-05-demo-evidence.md)：DONE
+- [AWOP-02-11](../02-project-access/tickets/AWOP-02-11-task-scoped-plan-revision.md)：DONE
+- [AWOP-04-11-R1](../04-workflow/tickets/AWOP-04-11-R1-auto-integration-waiting-ingress.md)：DONE
+- [AWOP-05-10-R63](../05-local-runner/tickets/AWOP-05-10-R63-cli-chat-intake-and-resume.md)：DONE
+- [AWOP-05-10-R64](../05-local-runner/tickets/AWOP-05-10-R64-interactive-cli-chat.md)：DONE
+- [AWOP-05-10-R67](../05-local-runner/tickets/AWOP-05-10-R67-approved-plan-runner-result.md)：DONE
+- [AWOP-05-10-R77](../05-local-runner/tickets/AWOP-05-10-R77-retained-source-pr-delivery.md)：DONE
+- [AWOP-05-10-R77-C](../05-local-runner/tickets/AWOP-05-10-R77-C-control-plane-pr-validation.md)：DONE
+- [AWOP-05-10-R77-R](../05-local-runner/tickets/AWOP-05-10-R77-R-runner-pr-validation.md)：DONE
+- [AWOP-09-19-C19-R5](../09-interface-and-artifacts/tickets/AWOP-09-19-C19-R5-proxy-reset-diagnosis.md)：DONE
+- [AWOP-11-05](../11-release-plan/tickets/AWOP-11-05-demo-evidence.md)：DONE
 
 以降の日付付き記録・集計は過去時点の履歴。現在の残作業は上記9件とする。
 

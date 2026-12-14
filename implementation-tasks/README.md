@@ -1,27 +1,31 @@
 # 実装タスク
 
-このディレクトリでAWOPの正式チケットを管理する。 [要件の目次](../requirements/README.md)
+## 第2フェーズ
 
-外部のIssue管理サービスには同期していない。外部サービスへ登録する場合は、対象サービス、Repository、送信内容、作成するIssueを確認してから実施する。
+**[チケット一覧](./PHASE_2.md) ｜ [着手順と依存関係](./EXECUTION_ORDER.md) ｜ [要件・受け入れ条件とチケットの対応](./TRACEABILITY.md)**
 
-## ディレクトリ
+第2フェーズの進捗は [`AWOP-17` の正式チケット](./17-phase-2/tickets/) で管理する。先行チケットのない [R2-W00 の12件](./EXECUTION_ORDER.md#r2-w00) から候補を選び、[判断が残る項目](./PHASE_2.md#判断が残る項目)と[着手条件](#着手条件)を確認する。
 
-| フェーズ | 正式チケット | 実行順 | 判定に使う要件 |
-| --- | --- | --- | --- |
-| **第2フェーズ** | [17-phase-2 の一覧](./17-phase-2/README.md) | [第2フェーズの着手順](./17-phase-2/EXECUTION_ORDER.md) | [第2リリース](../requirements/17-second-release.md) |
-| 第1フェーズ | [01〜13 の領域一覧と当初見積もり](./PHASE_1.md) | [第1フェーズの着手順](./EXECUTION_ORDER.md) | [第1リリースの保存版](../requirements/versions/v1/requirements-draft.md) |
+| 目的 | 確認先 |
+| --- | --- |
+| 機能から作業を探す | [第2リリースの要件](../requirements/17-second-release.md)・[要件書の節別の担当チケット](./TRACEABILITY.md#第2リリース要件書から探す) |
+| 既存機能との整合を確認する | [機能別要件](../requirements/README.md#機能から探す)・[基本設計](../basic-design/README.md)・[操作別の詳細設計](../detailed-design/README.md#操作から設計を引く)・[既存機能の決定事項](./EXECUTION_ORDER.md#既存機能の決定事項) |
+| 受け入れ条件と実行結果を照合する | [AC別の担当チケット](./TRACEABILITY.md#acから探す)・[検証記録](./17-phase-2/README.md#検証記録)・[統合と公開の判定](./EXECUTION_ORDER.md#統合と公開の判定) |
+| チケットを追加する | [テンプレート](./_TICKET_TEMPLATE.md)・[記載方法と保存先](./17-phase-2/README.md)・[チケットの単位](#チケットの単位) |
 
-## 実行順
+## 第1フェーズの記録
 
-フェーズごとに依存関係と着手順を管理する。状態は各チケット本文で確認する。同じAC番号でもリリースによって合格条件が異なるため、[要件IDと版](./13-decisions/TRACEABILITY.md)を照合する。
+第1フェーズは未完了0件で終了した。[終了状況と引き継ぎ先](./phase-1/PHASE_1.md)・[当時の着手順](./phase-1/EXECUTION_ORDER.md)・[2026-10-07時点の残作業](./phase-1/REMAINING_TICKETS.md)は `phase-1/` に保存した。引き継いだ作業は[第2フェーズの着手順](./EXECUTION_ORDER.md#第1フェーズから引き継いだ作業)で追う。同じAC番号でも[要件の版](./13-decisions/TRACEABILITY.md)ごとに合否を判定する。
 
-第1フェーズで終了した作業の[引き継ぎ先と終了理由](./PHASE_1.md#第2フェーズへの引き継ぎ)を記録する。第2フェーズの実装と検証は `AWOP-17-` で始まるチケットで管理する。文書検査と実行記録が章番号を参照するため、各章はこのディレクトリの直下に置く。
+文書検査と実行記録の保存処理が章番号で参照するため、[01〜13の各章](./phase-1/PHASE_1.md#ディレクトリ)と [17-phase-2](./17-phase-2/) は `implementation-tasks/` 直下に置く。
 
 ## Task実行Summary
 
 [Task実行Summary](./summaries/README.md)に、Agentごとの実行結果、検証、共有事項、Blocker、次のActionを保存する。Task IDとAgent実行ごとに別ファイルを使う。保存先、自動保存、手動記録のルールは同READMEに定める。
 
 ## チケットの単位
+
+外部のIssue管理サービスには同期していない。外部サービスへ登録する場合は、対象サービス、Repository、送信内容、作成するIssueを確認してから実施する。
 
 各Markdownファイルを一つのチケットとして扱う。親チケットは、独立した成果物と受け入れ条件を持つ範囲を定義し、子チケットは親の対象と受け入れ条件を分割した実行単位とする。子チケットは親の範囲を拡張せず、親チケットは全子チケットの完了と親の受け入れ条件確認後に完了とする。
 
