@@ -1,11 +1,15 @@
 # AWOP-11-03: Release Runbook一式
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.5
 - 対応AC：Release Readiness
 - 依存：AWOP-10-09
+
+## 第1フェーズの終了（2026-12-14）
+
+第1リリース向けの運用手順書は既存の記録で作業を終了した。実Stagingや別端末での未確認項目はそのまま残す。
 
 ## 先行着手範囲（2026-09-28）
 

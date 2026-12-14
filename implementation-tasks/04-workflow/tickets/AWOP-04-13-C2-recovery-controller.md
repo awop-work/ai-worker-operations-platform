@@ -1,6 +1,6 @@
 # AWOP-04-13-C2: Scope再承認・Blocker復旧・Timeout／Retryの通常Controller接続
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：5人日
 - 対応要件：`requirements/04-workflow.md` 7.2、7.8、`requirements/07-conflict-and-gates.md` 11〜12、`requirements/05-local-runner.md` 8.4、8.6〜8.7
@@ -8,6 +8,15 @@
 - 親チケット：AWOP-04-13
 - 依存：AWOP-04-13-C0
 - 所有Repository：`awop-control-plane`
+
+## 第1フェーズの終了と引き継ぎ（2026-12-14）
+
+新契約での再開は[AWOP-17-11-C4](../../17-phase-2/tickets/AWOP-17-11-C4.md)、停止・再接続・再試行の結合確認は[AWOP-17-23-C1](../../17-phase-2/tickets/AWOP-17-23-C1.md)へ引き継ぎ、第1フェーズの作業を終了した。
+
+旧版で確認した範囲拡張後の通常pollに加え、現行Control Plane `3383236` の `main.rs` には保存済み結果の復旧とLease失効処理の起動がある。`runner_task_resume.rs` とWorkflow `09de478` の `src/resume_persistence.rs` は、旧Leaseの解放、最新Execution、未解決の依存・Blockerを確認する。既存の再開処理は停止前のExecutionの契約と承認済み計画の契約が一致することを求める。
+
+- [C5](./AWOP-04-13-C5-reapproved-task-plan-handoff.md)の新契約に切り替わる場合は、再開条件と再接続の試験で、最新の承認対象・予約の再検査と一度だけの再開を確認する。旧結果の拒否、競合時のロールバックを含める。
+- 通常起動からのタイムアウト判定、停止確認、再試行上限、並行処理・再起動時の重複防止を第2フェーズで確認する。[実行失敗の再試行上限](../../../requirements/04-workflow.md)と、評価で差し戻されたときの修正回数は別に検証する。旧版のTypeScriptのパスは現行版の変更先に使わない。
 
 ## 目的
 

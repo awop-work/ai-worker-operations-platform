@@ -1,12 +1,20 @@
 # AWOP-10-09-C0: Security・Recovery横断回帰
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 18
 - 対応AC：AC-17、20.1、Release Readiness
 - 親チケット：AWOP-10-09
 - 依存：AWOP-10-03〜AWOP-10-08
+
+## 第1フェーズの終了と引き継ぎ（2026-12-14）
+
+実環境での復旧演習を[AWOP-17-25-C5](../../17-phase-2/tickets/AWOP-17-25-C5.md)・[C6](../../17-phase-2/tickets/AWOP-17-25-C6.md)へ引き継ぎ、第1フェーズの作業を終了した。
+
+10月の非DB 57件・隔離DB 15件は旧版の確認結果。Control Plane `3383236` の `.github/workflows/ci.yml` には専用DBの復元試験があり、`tests/restore_database.rs` は競合時のロールバックと旧世代の失効を検査する。今回はバックアップの内容検証・重複・不整合を扱う単体試験3件が成功。[Rust移行の受け入れ](../../../research/migrations/rust/compatibility-matrix.md#rust移行の受入結果2026-12-09)では実S3からの復元を除外している。
+
+第2フェーズではバックアップ取得、隔離復元、切り戻し、VPS再起動を同じ演習で追い、旧Executionと旧資格情報の拒否を確認する。DB内のロールバック試験と運用上の切り戻しを区別する。[復旧手順](../../../operations/backup/control-plane-recovery.md)に従い、[RPO最大12時間](../../../requirements/10-deployment-and-quality.md)と、安全化の開始から再認証・照合を終えて新規実行を許可できるまでのRTOを記録する。RTOの合否は目標値の承認後に判断する。
 
 ## 目的
 

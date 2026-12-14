@@ -1,11 +1,15 @@
 # AWOP-11-04: 新規macOS利用者のRehearsal
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：4人日
 - 対応要件：[11](../../../requirements/11-release-plan.md) 19.5
 - 対応AC：AC-19、AC-20、Release Readiness
 - 依存：AWOP-05、AWOP-09
+
+## 第1フェーズの終了（2026-12-14）
+
+第1リリース向けの追加リハーサルは不要と判断して終了した。新規macOS利用者による実演習と所要時間は未測定のまま扱う。
 
 ## 目的
 

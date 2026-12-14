@@ -6,28 +6,16 @@
 
 ## ディレクトリ
 
-| 領域 | ディレクトリ | 標準工数 |
-| --- | --- | ---: |
-| 01 システム境界と共通基盤 | [01-system-boundary](./01-system-boundary/) | 35人日 |
-| 02 Project、認証、権限 | [02-project-access](./02-project-access/) | 60人日 |
-| 03 RequestとTask Contract | [03-request-contract](./03-request-contract/) | 45人日 |
-| 04 開発Workflow | [04-workflow](./04-workflow/) | 160人日 |
-| 05 Local Runner | [05-local-runner](./05-local-runner/) | 156人日 |
-| 06 Task受領とTask Group | [06-task-assignment](./06-task-assignment/) | 45人日 |
-| 07 競合、範囲変更、Human Gate | [07-conflict-and-gates](./07-conflict-and-gates/) | 125人日 |
-| 08 MapとRepository解析 | [08-maps](./08-maps/) | 80人日 |
-| 09 Dashboard、内部API、Artifact | [09-interface-and-artifacts](./09-interface-and-artifacts/) | 115人日 |
-| 10 デプロイと非機能要件 | [10-deployment-and-quality](./10-deployment-and-quality/) | 75人日 |
-| 11 公開ベータ計画 | [11-release-plan](./11-release-plan/) | 25人日 |
-| 12 受け入れシナリオ | [12-acceptance-scenarios](./12-acceptance-scenarios/) | 25人日 |
-| 13 決定事項と設計開始条件 | [13-decisions](./13-decisions/) | 30人日 |
-| **合計** |  | **976人日** |
+| フェーズ | 正式チケット | 実行順 | 判定に使う要件 |
+| --- | --- | --- | --- |
+| **第2フェーズ** | [17-phase-2 の一覧](./17-phase-2/README.md) | [第2フェーズの着手順](./17-phase-2/EXECUTION_ORDER.md) | [第2リリース](../requirements/17-second-release.md) |
+| 第1フェーズ | [01〜13 の領域一覧と当初見積もり](./PHASE_1.md) | [第1フェーズの着手順](./EXECUTION_ORDER.md) | [第1リリースの保存版](../requirements/versions/v1/requirements-draft.md) |
 
 ## 実行順
 
-着手・完了の状態は各チケット本文で確認する。 [2026-10-07時点の残作業記録](./REMAINING_TICKETS.md)
+フェーズごとに依存関係と着手順を管理する。状態は各チケット本文で確認する。同じAC番号でもリリースによって合格条件が異なるため、[要件IDと版](./13-decisions/TRACEABILITY.md)を照合する。
 
-[チケット開始順](./EXECUTION_ORDER.md)に、既存チケットと継続的Repository衛生のFollow-upを含む並行開始Wave、決定Gate、契約Gateをまとめている。Waveは一斉開始日ではなく、各チケットの依存が揃う相対順として扱う。
+第1フェーズで終了した作業の[引き継ぎ先と終了理由](./PHASE_1.md#第2フェーズへの引き継ぎ)を記録する。第2フェーズの実装と検証は `AWOP-17-` で始まるチケットで管理する。文書検査と実行記録が章番号を参照するため、各章はこのディレクトリの直下に置く。
 
 ## Task実行Summary
 

@@ -1,11 +1,19 @@
 # AWOP-10-09: Security、Recovery試験と技術Runbook
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：8人日
 - 対応要件：[10](../../../requirements/10-deployment-and-quality.md) 18
 - 対応AC：AC-17、20.1、Release Readiness
 - 依存：AWOP-10-03〜AWOP-10-08
+
+## 第1フェーズの終了と引き継ぎ（2026-12-14）
+
+復旧演習を第2フェーズへ引き継ぎ、技術手順書は第1フェーズでの追加対応を終了したため、親チケットを閉じた。
+
+[C0](./AWOP-10-09-C0-security-recovery-regression.md)の局所試験は確認済み。バックアップからVPS再起動までの一連の復旧時間と、復旧後に旧実行・旧資格情報を拒否した記録が揃っていない。[C1](./AWOP-10-09-C1-technical-runbook-repro.md)の別担当者による実環境での再現も未確認。
+
+[第2フェーズの実S3復元](../../17-phase-2/tickets/AWOP-17-25-C5.md)と[運用条件の照合](../../17-phase-2/tickets/AWOP-17-25-C6.md)で、同一候補の確認結果を記録する。
 
 ## 目的
 
@@ -42,8 +50,8 @@ Security、整合性、復旧性の横断条件を試験し、運用者が再現
 
 | 子 | 人日 | 依存 | 状態 |
 | --- | ---: | --- | --- |
-| [AWOP-10-09-C0](./AWOP-10-09-C0-security-recovery-regression.md) | 4 | 親の先行依存 | TODO |
-| [AWOP-10-09-C1](./AWOP-10-09-C1-technical-runbook-repro.md) | 4 | C0 | TODO |
+| [AWOP-10-09-C0](./AWOP-10-09-C0-security-recovery-regression.md) | 4 | 親の先行依存 | DONE |
+| [AWOP-10-09-C1](./AWOP-10-09-C1-technical-runbook-repro.md) | 4 | C0 | DONE |
 
 合計8人日。C0→C1の順で進め、既存Testを再利用する。
 ## 2026-10-03の局所確認追記

@@ -1,11 +1,15 @@
 # AWOP-12-07: Backup、Security、Egress否定試験
 
-- 状態：IN_PROGRESS
+- 状態：DONE
 - 優先度：P0
 - 見積もり：3人日
 - 対応要件：[12](../../../requirements/12-acceptance-scenarios.md) AC-10、AC-17、AC-20、AC-21、20.1
 - 対応AC：AC-10、AC-17、AC-20、AC-21、20.1
 - 依存：AWOP-09、AWOP-10
+
+## 第1フェーズの終了（2026-12-14）
+
+第1リリース向けの追加試験を終了した。既存の局所試験の結果を保存し、未実施の横断試験は未実施のまま扱う。
 
 ## 目的
 
