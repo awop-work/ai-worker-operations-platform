@@ -4,14 +4,14 @@
 
 ## 進捗
 
-**143件中27件完了（18.9%）**。残りは116件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
+**143件中28件完了（19.6%）**。残りは115件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
 
 [正式チケット](./README.md#チケットの単位)の状態が `DONE` の実行単位を数えます。親チケットは含めません。PRの作成やマージは別に扱います。各作業の検証範囲は、チケットの確認結果と検証記録に記載します。
 
 | 区切り | 完了 / 全件 | 残り |
 | --- | ---: | ---: |
 | [R2-W00](#r2-w00) | 12 / 12 | 0 |
-| [R2-W01](#r2-w01) | 15 / 17 | 2 |
+| [R2-W01](#r2-w01) | 16 / 17 | 1 |
 | [R2-W02](#r2-w02) | 0 / 15 | 15 |
 | [R2-W03](#r2-w03) | 0 / 23 | 23 |
 | [R2-W04](#r2-w04) | 0 / 12 | 12 |
@@ -29,7 +29,7 @@
 
 R2-W00の[Mac配布物の事前検証](./17-phase-2/tickets/AWOP-17-07-C1.md)は実装と自動試験を完了しました。R2-W01の[更新ボタンと登録状態の引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md)では、手動更新とタスク受領の競合を隔離環境で確認しました。署名・公証済みDMGでの[初回起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新](./17-phase-2/tickets/AWOP-17-07-C5.md)が済むまで、配布と親チケットの受け入れは保留します。
 
-[R2-W01の検証記録とPR](./summaries/2026-12/14/20261214T141706Z-R2-W01-coordinator-attempt-01.md)で、実装した範囲と後続の確認先を参照できます。
+[R2-W01の検証記録とPR](./summaries/2026-12/14/20261214T141706Z-R2-W01-coordinator-attempt-01.md)と、追加で実施した[開発コンテナの結合試験](./summaries/tickets/17-phase-2/AWOP-17-08-C3/20261214T150132Z-coordinator-attempt-01.md)に検証範囲を記載しました。R2-W01で残るのは署名・公証済みDMGでの初回起動です。
 
 正式チケットの状態を更新したら、下の一覧の「状態」と、この集計を合わせて更新します。
 
@@ -82,7 +82,7 @@ PRと[検証記録](./17-phase-2/README.md#検証記録)には、組み合わせ
 | 候補から依頼を作成 | 候補ID・版の契約と下書きの保持期限を検証 | [保存](./17-phase-2/tickets/AWOP-17-04-C3.md)後に[画面から再開](./17-phase-2/tickets/AWOP-17-04-C5.md)し、古い版で確定できないこと |
 | Runnerを登録・置き換え | 現行Webの発行要求からサーバー、専用DB、状態再取得、登録解除まで確認。新しい名前付き要求は現行サーバーが拒否。所有者判定と連携失効は別途検証 | [Webから指定した旧IDだけがMacでの登録成功時に失効することをDBと照合](./17-phase-2/tickets/AWOP-17-06-C6.md) |
 | Mac版を導入・更新 | 通知からの手動操作、起動前の照合、受領と更新の競合を合成データで確認 | [署名・公証済みDMGでのFinder起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新と登録引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C5.md)を同じ版で確認 |
-| コンテナ版を使う | GNU版の両CPUのビルドとARM64のTLS、登録保護、隔離できない場合の拒否 | [Mac版未導入機での起動とTLS](./17-phase-2/tickets/AWOP-17-08-C9.md)、許可先への実行制限と[2人での受領・再接続・結果返送](./17-phase-2/tickets/AWOP-17-08-C7.md)を確認 |
+| コンテナ版を使う | GNU版の両CPUのビルド、ARM64のTLSと登録保護。[別コンテナでAIとテストの許可先・書き込み範囲を分離](./17-phase-2/tickets/AWOP-17-08-C3.md)し、通常起動から模擬先への接続と拒否を確認 | [Mac版未導入機での起動とTLS](./17-phase-2/tickets/AWOP-17-08-C9.md)と[2人での受領・再接続・結果返送](./17-phase-2/tickets/AWOP-17-08-C7.md)を確認 |
 | AIに調査・実装を依頼 | 6分野の選択と理由を記録する設計 | [両CLIの実機照合](./17-phase-2/tickets/AWOP-17-13-C6.md)で選択、実行、運営用記録を突合 |
 | 一括再解析を依頼して履歴を開く | 予約処理と画面を個別に試験。画面には合成応答を使用 | [予約の確定直後に応答を失った場合](./17-phase-2/tickets/AWOP-17-15-C3.md)に[元のIDで照会](./17-phase-2/tickets/AWOP-17-15-C5.md)し、予約が重複せず[履歴](./17-phase-2/tickets/AWOP-17-15-C6.md)に同じ対象・版が表示されること |
 | 改善を報告・採用 | 重複報告の保存と集約の設計、Web 8操作・Runner 4操作の公開契約 | [集約](./17-phase-2/tickets/AWOP-17-18-C6.md)後の[画面](./17-phase-2/tickets/AWOP-17-18-C8.md)と[採用結果](./17-phase-2/tickets/AWOP-17-18-C7.md)を照合し、依頼が一度だけ作られること |
@@ -134,7 +134,7 @@ PRと[検証記録](./17-phase-2/README.md#検証記録)には、組み合わせ
 | [AWOP-17-05-C1 計画の根拠と調査依存の契約](./17-phase-2/tickets/AWOP-17-05-C1.md) | awop-protocol | 3 | [AWOP-17-04-C1](./17-phase-2/tickets/AWOP-17-04-C1.md)、[AWOP-17-06-C1](./17-phase-2/tickets/AWOP-17-06-C1.md) | `DONE` |
 | [AWOP-17-07-C2 更新ボタンと登録状態の引継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md) | awop-runner | 3 | [AWOP-17-07-C1](./17-phase-2/tickets/AWOP-17-07-C1.md) | `DONE` |
 | [AWOP-17-07-C4 署名・公証済みDMGの事前検証とFinder起動](./17-phase-2/tickets/AWOP-17-07-C4.md) | ai-worker-operations-platform | 1 | [AWOP-17-07-C1](./17-phase-2/tickets/AWOP-17-07-C1.md) | `BLOCKED` |
-| [AWOP-17-08-C3 登録情報と工程別の実行制限](./17-phase-2/tickets/AWOP-17-08-C3.md) | awop-runner | 5 | [AWOP-17-08-C1](./17-phase-2/tickets/AWOP-17-08-C1.md)、[AWOP-17-06-C1](./17-phase-2/tickets/AWOP-17-06-C1.md) | `IN_PROGRESS` |
+| [AWOP-17-08-C3 登録情報と工程別の実行制限](./17-phase-2/tickets/AWOP-17-08-C3.md) | awop-runner | 5 | [AWOP-17-08-C1](./17-phase-2/tickets/AWOP-17-08-C1.md)、[AWOP-17-06-C1](./17-phase-2/tickets/AWOP-17-06-C1.md) | `DONE` |
 | [AWOP-17-08-C8 Linux CLIの起動・信頼ストアとビルド環境](./17-phase-2/tickets/AWOP-17-08-C8.md) | awop-runner | 4 | [AWOP-17-08-C1](./17-phase-2/tickets/AWOP-17-08-C1.md) | `DONE` |
 | [AWOP-17-15-C2 解析予約・下書き・履歴の分離](./17-phase-2/tickets/AWOP-17-15-C2.md) | awop-repository-map | 4 | [AWOP-17-15-C1](./17-phase-2/tickets/AWOP-17-15-C1.md) | `DONE` |
 | [AWOP-17-15-C5 進捗不明と対象ごとの下書き確定](./17-phase-2/tickets/AWOP-17-15-C5.md) | awop-web | 4 | [AWOP-17-15-C1](./17-phase-2/tickets/AWOP-17-15-C1.md) | `DONE` |

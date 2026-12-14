@@ -189,6 +189,7 @@ Finalizerは自動マージしません。ドラフトPRの作成後はレビュ
 | 条件 | 分岐と確定する結果 |
 | --- | --- |
 | 初回の許可と受領の切り替え | ローカル設定の保存と接続・実行準備の確認が済むまで受領停止。以後はWebで新規受領を一時停止・再開できる。 |
+| 開発コンテナの実行準備 | [Runner・AI・テストを分けて起動](../infrastructure/README.md#開発コンテナでの実行制限)し、登録の一致と工程別の読み書き・通信制限を確認する。隔離できない場合は受領を開始しない。 |
 | 同じ設定を使う別の開発者 | 本人ごとにペアリングし、所有者の違う端末として扱う。ほかの人の作業は引き受けられない。 |
 
 **参照** [UI-15](../ui/README.md#ui-15-本人のrunnerと登録)・[UI-16](../ui/README.md#ui-16-開発コンテナの登録と置き換え) ｜ [Runnerの登録](../database/README.md#物理er図-runnerの登録と所有者) ｜ [入出力](../api/README.md#操作設計-runnerの登録と入れ替え) ｜ [devコンテナ内のRunner](../../requirements/17-second-release.md#devコンテナ内のrunner) ｜ [AC-30](../../requirements/12-acceptance-scenarios.md#ac-30-runnerの導入と更新) ｜ [AC-08](../../requirements/12-acceptance-scenarios.md#ac-08-runner切断)
