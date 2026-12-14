@@ -23,7 +23,7 @@ Control Planeの中で、権限管理、マップ管理、作業の進行を別�
 
 Runnerは作業に応じて、データの互換性やセキュリティに関する確認手順を追加します。専門的な確認を加えても、各担当の書き込み権限は変わりません。
 
-第2リリースではCodex CLIとClaude Codeの両方で、調査・実装・評価にDatabaseとSecurityを適用できることを目標とします。分析用には実際のAI、モデル、工程、専門性、結果を紐づけ、人間の担当者情報は含めません。
+第2リリースでは、Codex CLIとClaude Codeの調査・実装・評価でDatabase、Security、Architecture、Impact、API、Testingを使います。主分野を優先し、該当しない場合は通常手順（`general`）を使います。運営は実際のCLI、モデル、工程、適用した全分野、選択理由の定型コードを実行結果と対応付けます。人間の担当者情報は含めず、分析用の情報を顧客リポジトリに書き込みません。
 
 **参照** [業務ライブラリの責務](../decisions/0009-control-plane-crate-ownership.md) ｜ [専門性](../requirements/04-workflow.md#711-工程ごとの専門性) ｜ [AC-19](../requirements/12-acceptance-scenarios.md#ac-19-supervisorの実行先)、[AC-27](../requirements/12-acceptance-scenarios.md#ac-27-専門性と実行権限)
 
