@@ -7,7 +7,7 @@
 - Release責任者は操作対象、Release ID、対象Commit、担当者、承認済みEvidence保存先を開始前に記録する。Evidence保存先が決まっていなければDeployを始めない。
 - 対象環境の配布手順で、通知されたRepositoryとマージコミットを確認する。運用記録に候補を指定する場合は、その記録と配布対象を照合する。[Staging配布](https://github.com/awop-work/awop-ops/blob/main/deployment/staging/README.md)・[本番配布](https://github.com/awop-work/awop-ops/blob/main/deployment/production/README.md)
 - 各工程の開始・終了時刻、判定、停止理由を記録する。Demo用Fixtureと実環境の記録は区別し、復旧時間は復旧Runbookの測定区間に従う。
-- Secret、Credential、接続URL、Raw Log、個人情報はRunbookやEvidenceへ複写しない。結果、対象Release／Commit、時刻、検査項目、判定、停止理由だけを残す。
+- Secret、Credential、接続URL、Raw Log、個人情報はRunbookやEvidenceへ複写しない。結果、対象Release／Commit、時刻、検査項目、判定、停止理由と、[配布一式の照合](#配布一式の照合)に必要な識別情報とダイジェストだけを残す。
 - 対象、Database状態、Schema互換性、承認、またはEvidence保存先が不明なら停止する。停止は安全な結果であり、推測で続行しない。
 - この手順の証跡は、Release IDに紐づくAWOP Projectの承認済みRelease Evidence記録へ保存する。Restore演習では復旧Runbook所定の安全な項目も同じ記録へ転記する。正式な保存先が未設定ならCoordinatorが指定するまで実操作を開始しない。
 
@@ -37,7 +37,7 @@
 
 ### 対象と事前確認
 
-環境別のDeploy手順は `awop-ops` で管理する。対象Release／Commit、component、承認済みStaging環境、Workflow実行者、Evidence保存先を照合する。マージ通知の対象コミットをStagingの配布元として照合する。GitHub上の操作は対象Repositoryと操作権限が別途承認された担当者が行う。
+環境別のDeploy手順は `awop-ops` で管理する。対象Release／Commit、component、承認済みの対象環境（Stagingまたは本番）、Workflow実行者、Evidence保存先を照合する。マージ通知の対象コミットを対象環境の配布元として照合する。GitHub上の操作は対象Repositoryと操作権限が別途承認された担当者が行う。
 
 WebまたはControl PlaneのPRをマージすると、`develop` はStaging、`main` は本番のワークフローにマージコミットを通知する。本番のビルド・配布は `awop-ops` の `AWOP_PRODUCTION_DEPLOY_ENABLED` が `true` のときに実行する。事前のローカル検証は `awop-ops` のルートで行う。
 
@@ -47,6 +47,20 @@ npm run test:deployment
 ```
 
 本番相当の公開操作は、Stagingの結果だけで成功と判定しない。要件のReadiness Gateと承認を満たし、正式な本番手順と対象が別途確定している場合だけ、その手順へ進む。
+
+### 配布一式の照合
+
+配布担当と運用担当は、環境ごとに[書き込み権限表](../../detailed-design/infrastructure/README.md#webとcontrol-planeの配布権限)と下記の停止手順を確認する。CIと導入処理の実行主体、非担当からの書き込み拒否、検証記録の保護を確認し、判断者と未確認事項をRelease Evidenceに残す。担当者や検証記録の項目・保存先が未定、または保護を確認できない場合は、保護済みとせず配布を始めない。
+
+配布用CIは、Stagingと本番、WebとControl Planeを分けて、次の各時点の値と判定をRelease Evidenceに記録する。同じ版でも別環境の記録は流用しない。
+
+| 時点 | 照合する内容 |
+| --- | --- |
+| 検証時 | 環境、component、版（Release ID・Repository・full SHA）を承認対象と照合し、CI実行IDとともに記録する。成果物とサービス定義の全ファイルについて相対パス、ダイジェストの方式と値を記録し、検証に合格した一覧を照合の基準として固定する。 |
+| 導入直前 | 導入先の環境、component、版、CI実行IDを検証記録と照合する。導入処理が使う実物からファイル一覧とダイジェストを取り直し、サービス定義を含めて基準と一致した場合だけ導入する。 |
+| 導入後 | 実際の導入先の環境、component、版、導入に使ったCI実行IDを検証記録と照合する。導入先の成果物とサービス定義を読み戻し、ファイル一覧と再計算したダイジェストが基準と一致するまで有効化せず、導入完了と判定しない。 |
+
+改変、過不足、不一致、記録の欠落、保護の中断があれば、その時点で導入・有効化と後続配布を止める。停止箇所と理由を記録し、部分適用の可能性があれば[障害判断](#4-障害判断rollbackrestore)に進む。配布担当と運用担当が権限と承認対象を再確認し、再試行は対象環境のCI検証からやり直す。失敗時の記録は上書きしない。
 
 ### 停止条件
 

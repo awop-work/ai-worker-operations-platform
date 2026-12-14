@@ -65,7 +65,7 @@ WebとControl PlaneはCIで検証した配布物と導入した内容を照合�
 
 ### 詳細が未決の項目
 
-コンテナの署名・認証情報の保護方式、専門性の選択条件、配布時の検証記録、性能の合否基準は未決です。報告への顧客情報混入を防ぐ追加策は実際の動作を確認して判断します。削除されていないプロジェクトの復元後に収集を保留する案も未決です。
+コンテナでの登録情報の保護と署名検証、専門性の選択、配布時の照合方法は[第22章](../requirements/13-decisions.md#22-設計と公開の前に確認する事項)に従います。性能の合否基準は実測後に決めます。報告への顧客情報混入を防ぐ追加策は実際の動作を確認して判断します。削除されていないプロジェクトの復元後に収集を保留する案も未決です。
 
 **参照** [公開の判定](../requirements/11-release-plan.md#195-feature-freezeとrelease-readiness) ｜ [未決事項](../requirements/13-decisions.md#22-設計と公開の前に確認する事項) ｜ [将来要件](../requirements/14-post-first-release.md) ｜ [AC-08](../requirements/12-acceptance-scenarios.md#ac-08-runner切断)、[AC-17](../requirements/12-acceptance-scenarios.md#ac-17-backup復元後の旧実行拒否)、[AC-35](../requirements/12-acceptance-scenarios.md#ac-35-削除保留とバックアップ)、[AC-36](../requirements/12-acceptance-scenarios.md#ac-36-配布とセッションの失効)、[AC-38](../requirements/12-acceptance-scenarios.md#ac-38-解析の集中とproject間の公平性)
 

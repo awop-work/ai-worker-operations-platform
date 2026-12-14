@@ -463,6 +463,47 @@ Runnerの識別子は端末を、セッションの識別子は接続を表し�
 
 提案と採用先の依頼は1対0または1です。採用を最初に確定した管理者が依頼者になります。見送り後も出典を追加し、判断の履歴を保持します。
 
+#### 改善解析と採用の物理設計案
+
+[AWOP-17-18-C1](../../implementation-tasks/17-phase-2/tickets/AWOP-17-18-C1.md) で決定したのは、報告を個別に受け付けて管理者の一覧でまとめることです。以下のテーブル構成は移行前の設計案で、照合版 `82266bea7c` の84表に含まれません。各表の `project_id` は `projects` を参照します。表中の主キー、一意キー、プロジェクト内の複合外部キーは `project_id` を先頭に補って読みます。IDは既存表と同じTEXT型です。
+
+| 追加する表 | 主キー | 記録と制約 |
+| --- | --- | --- |
+| `improvement_analyses` | `analysis_id` | 操作者と実行先は `memberships`、`runner_bindings` を参照。開始日・終了日、時間帯、状態、版、復元世代、再開地点、停止箇所と理由を保存。接続時は `(runner_id, runner_session_id)` で `runner_sessions` を参照。 |
+| `improvement_operations` | `operation_id, sequence` | 操作の種類、主体、対象、入力の照合値、確定結果の参照を保存。単発は連番0。Runnerへの指示は `analysis_id` で解析、または `execution_id` で実行を参照。 |
+| `improvement_submissions` | `operation_id, sequence` | 提案を送った操作と集約先の `proposal_id` を参照し、各報告の公開可能な本文4項目を保存。再送時は同じ行を使う。 |
+| `improvement_submission_events` | `operation_id, sequence, execution_event_id` | 報告と個別の発生記録を結び付ける。出典が重なっても、どの報告から届いたかをたどれる。 |
+| `improvement_occurrences` | `execution_event_id` | `execution_events` の元の出来事を参照。やり直した工程、当時の検証・評価の根拠（`evidence_id`）、手順・設定の対象と使用版（`target_key, used_revision`）を記録。版不明はNULL。 |
+| `improvement_proposals` | `proposal_id` | 対象区分、現在の本文版、採否、更新用の版を保持。原因と必要な修正を識別する `(cause_key, fix_key)` を一意にする。両列はNOT NULL。対象をキーに含め、原因未確定なら元の事例IDを仮キーにする。 |
+| `improvement_proposal_versions` | `proposal_id, body_version` | 提案を参照し、発生箇所、問題、改善案、確認方法を空欄不可で追記保存。出典の追加では本文を変えない。 |
+| `improvement_sources` | `proposal_id, task_id` | 提案と `tasks` を参照。開発中の検出と手動解析で同じリンクを使う。 |
+| `improvement_source_events` | `proposal_id, execution_event_id` | 発生記録と、`task_id` を含む出典の組を参照。元の実行のTaskと一致することを確認し、同じTaskの別の手戻りも残す。 |
+| `improvement_decisions` | `proposal_id, decision_no` | `(proposal_id, body_version)` で本文版、`user_id` で管理者の所属を参照し、判断と日時を記録。見送りは理由必須・依頼なし、採用は `requests` への参照必須とするCHECKを置く。`request_id` はNULL可で一意、採用行だけ `proposal_id` にも一意索引を置く。 |
+| `improvement_checks` | `contract_version_id, check_id` | 採用行の `request_id` と `contract_versions` を参照。承認版の `validation_requirements` 内で、確認手順と期待結果を特定する項目IDを固定。 |
+| `improvement_check_assignments` | `contract_version_id, check_id, task_id` | 承認版の検証項目と、その項目を担当する `tasks` を参照。計画の検証時に対応を決め、Taskと同時に保存。 |
+| `improvement_check_results` | `execution_id, check_id, evidence_id` | `executions`、担当の組 `(contract_version_id, check_id, task_id)`、`evidence` を参照。担当Runnerの実測内容、合否、失敗理由を `evidence.safe_summary` に保存。 |
+| `improvement_applications` | `proposal_id, target_key, applied_revision` | 採用した提案と改善Taskの統合根拠（`evidence_id`）を参照。適用を確認した対象、版、適用日時（`applied_at`）を記録。 |
+
+**期間と予約**　`execution_events` に索引 `(project_id, occurred_at)` を追加し、予約時の時間帯で開始日零時以上、終了日の翌日零時未満の発生を検索します。受信日時は使いません。作成日の古いTaskも含め、翌日の再送は同じ実行・イベント連番で元の1件を参照します。単なる不合格や通信再開は数えません。当時の実行から `executions.contract_version_id` をたどり、検証根拠のTask・実行・契約版も照合します。
+
+通常の[受領](#受領を確定するトランザクション)と解析開始は同じ `runners` 行をロックし、保持中の `leases` と解析の使用枠を双方から確認します。枠を保持する解析にはプロジェクトをまたいで `runner_id` 単独の部分一意索引を置きます。使用中なら予約のまま待ち、空いたら権限を再確認して開始します。終了・停止時は枠を解放します。元のTaskの受領や実行は作りません。
+
+**同時更新**　[操作ごと](../api/README.md#操作設計-手戻りの解析と改善提案)に対象と現在の権限・世代を照合し、操作キーの確保から結果の保存までを一つのトランザクションにします。失効処理と同じ所属・許可行をロックし、確定時にも再確認します。同じ操作キーの再送は主体・対象・内容の一致を条件に、現在の閲覧権限で元の結果を返します。失敗時はその回の変更だけを戻します。
+
+1. 2台がA・BとB・Cを送ったら、Control Planeが両方の原因と修正を同じ規則で正規化します。同じ原因・修正の提案を `ON CONFLICT DO NOTHING` で挿入し、次の文で対象行をロックします。出典をTask ID順に追加し、重複したリンクだけを飛ばします。Bのリンクが既にあっても別の発生記録は追加します。別の操作として届いた2件の報告はそれぞれ保存し、同じ送信の再試行なら保存済みの結果を返します。管理者の一覧には提案1件、詳細には報告2件とA・B・C各1件のリンクが残り、見送り理由も消えません。別プロジェクトや修正の異なる事例は別の提案です。
+2. 採否は提案行をロックし、採用済みなら新規作成を止めます。未採用なら表示時の本文版と更新用の版を照合します。管理者Aが先に確定した場合、Aを `requester_user_id` とする非公開の `requests` 1件、採用行、提案の状態更新が一緒に残ります。Bには「採用済み」だけを返します。見送り後の再検討は最新の版で行います。
+3. 取消し（依頼の取り下げ）と承認は同じ依頼行をロックし、本人・状態・期待版を再確認します。取り下げが先なら `withdrawn_at` を記録して承認を拒み、採用行を残して再送での再作成を防ぎます。承認が先なら取り下げを拒みます。
+
+**承認から再発まで**　採用行が参照する本文4項目を依頼の初期内容とし、契約案の検証項目に提案ID・本文版・確認方法を対応付けます。`requests → contract_roots → contract_versions` で同じ依頼の契約案かを確認します。確認方法が欠落したり別の提案版の項目に替わったりした場合は承認を拒否します。本人の `approvals`、検証項目との対応、依頼の更新を同時に確定します。再承認では新しい版に対応を追加し、過去の版は残します。
+
+計画の検証時に `task_plans` の依頼と承認版（`request_id, approved_contract_version_id`）を照合し、各検証項目を実行範囲に含む担当Taskに割り当てます。担当のない項目や範囲外の割り当てがあれば計画を拒否します。再承認後も以前の対応は残します。結果の保存時は実行と根拠が同じ担当Task・契約版・項目に属することを確かめ、別の試行の結果を流用しません。照会は担当の組を起点に実行と結果をたどります。たとえば実装だけに割り当てた項目に結果がなければ、実装Taskは未実施、同じ計画の調査Taskは対象外です。
+
+再発は `improvement_source_events` から発生時の原因と対象を特定し、同じプロジェクトの同じ `cause_key` と `target_key` を持つ改善の適用記録を探します。新たな修正案が異なっても、元の改善との照合には `fix_key` や提案IDの一致を求めません。原因が確定し、発生時刻が適用後であり、当時の実行記録の `used_revision` が `applied_revision` と一致した場合だけ元の改善に「改善後に再発」と表示します。旧版・不明・適用の裏付けがない場合はリンクだけです。
+
+**移行**　DB・API担当が公表済みの契約と[操作案](../api/README.md#改善提案の操作案)を照合し、設計承認後に親表から順に追加します。既存行は書き換えず、過去分は共有記録から発生と当時の根拠を特定できる分だけ対応付けます。重複、孤立、別プロジェクト参照がなく、旧版の通常依頼も扱えることを確認してから有効化します。DDLの失敗はロールバックします。
+
+**復旧**　有効化後の異常時は改善の受付と配信を止め、追加表と作成済み依頼を保全します。採用由来の依頼がある間は検証項目の照合を省く旧処理に戻さず、修正後に操作記録と依頼・承認を突き合わせます。[復元](#データの保持と削除)時は削除済みの対象を除外し、旧世代の予約・指示・結果を再利用しません。復元世代の更新と同じトランザクションで、旧世代の未終了の解析を失効させ、使用枠を解放します。履歴は残します。旧世代の終了通知を待たず、保持枠が残っていないことと通常の復元条件を確認してから受付を再開します。失敗時は受付を停止したままにします。
+
 **参照** [図の一覧](#機能別の物理er図) ｜ [提案の集約](../../requirements/15-improvement-proposals.md#233-aiからの提案) ｜ [採用と見送り](../../requirements/15-improvement-proposals.md#235-採用と見送り) ｜ [報告とお問い合わせ](#論理er図-報告とお問い合わせ)
 
 ### 論理ER図 報告とお問い合わせ

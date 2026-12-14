@@ -62,7 +62,7 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 
 - Service表示名：`AWOP`
 - 正式展開名：`AI Worker Operations Platform`
-- サービスのCLI名は `awop` とする。devコンテナ版Runnerの各コマンド名は設計時に決める。
+- サービスのCLI名は `awop` とする。devコンテナ版Runnerの操作には [pair、allow、status、update、uninstall](../detailed-design/ui/README.md#ui-16-開発コンテナの登録と置き換え) を使う。
 - Production origin：`https://awop.app`
 - URL構成：Landing、Login、認証後の画面を`https://awop.app/`の同一Origin配下のRouteで提供し、別Application subdomainを設けない
 - 招待URL：`https://awop.app`配下
@@ -187,11 +187,11 @@ Rustの適用範囲は[17.2 実装上の前提](./10-deployment-and-quality.md#1
 
 ## 22. 設計と公開の前に確認する事項 <!-- awop-requirement-id: REQ-13-22 -->
 
-| 対象 | 未決事項と判断の時期 |
+| 対象 | 設計上の決定と残る確認事項 |
 | --- | --- |
-| devコンテナ版 | 実行制限の実現方式、登録情報を保護する具体的な保存方法、署名方式、コマンド名を設計時に決める。 |
-| 専門性 | 各分野の詳しい適用条件、選択理由を記録する範囲、顧客リポジトリにSummaryを追加するかは未決。 |
-| 配布 | SEC-01の「配布を担当しない利用者」の範囲とCIの検証記録の項目を定める。 |
+| devコンテナ版 | [専用ユーザーでの情報保護、工程別の読み書き・通信の分離、固定公開鍵での署名検証](../detailed-design/infrastructure/README.md#配布物の確認)を採用。再作成時は再登録する。分離できなければ実装を受領しない。 |
+| 専門性 | [6分野の適用条件](../detailed-design/sequence/README.md#工程ごとの確認手順と実行結果)に従う。最大の比重で並ぶときはSecurityを優先し、同率の候補にSecurityがなければ表の順で決める。選択理由は運営用の定型コードだけで記録する。顧客リポジトリにSummaryを追加しない。 |
+| 配布 | 環境ごとに承認した配布用CIと導入処理だけに書き込みを許す。成果物・サービス定義のダイジェスト、版、環境、CI実行IDを[検証時、導入直前、導入後に照合](../operations/deployment/release-operations.md#配布一式の照合)する。 |
 | 負荷 | 検証環境での実測後に性能の合否基準を決める。B-09の本番上限と同時実行数などは本番開始前に判断する。 |
 | 報告と運用記録 | 顧客情報が混入する状況を実際に確認した後に追加対策を判断する。存続するProjectの復元後に報告収集を保留する案は未決。障害調査用の追加ログの要否も運用後に判断する。 |
 

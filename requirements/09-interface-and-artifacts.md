@@ -169,7 +169,7 @@ Request作成、質問回答、Task Contract承認、承認済みTask Contract�
 
 ログインとリポジトリ連携には[同じGitHub App](./02-project-access.md#47-github-appとセッション)を使う。利用者はリポジトリのURLを指定してProjectを作成できる。個人所有とOrganization所有の非公開リポジトリを扱う。
 
-連携には、GitHub Appと本人の両方に対象リポジトリへのアクセスが許可されている必要がある。既存Projectへの追加は、そのProjectのProject Adminが行う。[認証と参加](./02-project-access.md#42-認証と参加)・[Project管理用Role](./02-project-access.md#43-project管理用role)
+連携には、GitHub Appと本人の両方に対象リポジトリへのアクセスが許可されている必要がある。個人所有の場合、この条件を満たす共同作業者も連携できる。ログイン本人と対象リポジトリはそれぞれGitHubの数値IDで照合する。既存Projectへの追加は、そのProjectのProject Adminが行う。[認証と参加](./02-project-access.md#42-認証と参加)・[Project管理用Role](./02-project-access.md#43-project管理用role)
 
 Private Repositoryを含むGit操作は、Local Runner上のCloneとローカルのGit、SSH、GitHub CLI認証を使う。
 
