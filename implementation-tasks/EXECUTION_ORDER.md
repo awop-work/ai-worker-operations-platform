@@ -4,14 +4,14 @@
 
 ## 進捗
 
-**143件中26件完了（18.2%）**。残りは117件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
+**143件中27件完了（18.9%）**。残りは116件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
 
 [正式チケット](./README.md#チケットの単位)の状態が `DONE` の実行単位を数えます。親チケットは含めません。PRの作成やマージは別に扱います。各作業の検証範囲は、チケットの確認結果と検証記録に記載します。
 
 | 区切り | 完了 / 全件 | 残り |
 | --- | ---: | ---: |
 | [R2-W00](#r2-w00) | 12 / 12 | 0 |
-| [R2-W01](#r2-w01) | 14 / 17 | 3 |
+| [R2-W01](#r2-w01) | 15 / 17 | 2 |
 | [R2-W02](#r2-w02) | 0 / 15 | 15 |
 | [R2-W03](#r2-w03) | 0 / 23 | 23 |
 | [R2-W04](#r2-w04) | 0 / 12 | 12 |
@@ -135,7 +135,7 @@ PRと[検証記録](./17-phase-2/README.md#検証記録)には、組み合わせ
 | [AWOP-17-07-C2 更新ボタンと登録状態の引継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md) | awop-runner | 3 | [AWOP-17-07-C1](./17-phase-2/tickets/AWOP-17-07-C1.md) | `DONE` |
 | [AWOP-17-07-C4 署名・公証済みDMGの事前検証とFinder起動](./17-phase-2/tickets/AWOP-17-07-C4.md) | ai-worker-operations-platform | 1 | [AWOP-17-07-C1](./17-phase-2/tickets/AWOP-17-07-C1.md) | `BLOCKED` |
 | [AWOP-17-08-C3 登録情報と工程別の実行制限](./17-phase-2/tickets/AWOP-17-08-C3.md) | awop-runner | 5 | [AWOP-17-08-C1](./17-phase-2/tickets/AWOP-17-08-C1.md)、[AWOP-17-06-C1](./17-phase-2/tickets/AWOP-17-06-C1.md) | `IN_PROGRESS` |
-| [AWOP-17-08-C8 Linux CLIの起動・信頼ストアとビルド環境](./17-phase-2/tickets/AWOP-17-08-C8.md) | awop-runner | 4 | [AWOP-17-08-C1](./17-phase-2/tickets/AWOP-17-08-C1.md) | `IN_PROGRESS` |
+| [AWOP-17-08-C8 Linux CLIの起動・信頼ストアとビルド環境](./17-phase-2/tickets/AWOP-17-08-C8.md) | awop-runner | 4 | [AWOP-17-08-C1](./17-phase-2/tickets/AWOP-17-08-C1.md) | `DONE` |
 | [AWOP-17-15-C2 解析予約・下書き・履歴の分離](./17-phase-2/tickets/AWOP-17-15-C2.md) | awop-repository-map | 4 | [AWOP-17-15-C1](./17-phase-2/tickets/AWOP-17-15-C1.md) | `DONE` |
 | [AWOP-17-15-C5 進捗不明と対象ごとの下書き確定](./17-phase-2/tickets/AWOP-17-15-C5.md) | awop-web | 4 | [AWOP-17-15-C1](./17-phase-2/tickets/AWOP-17-15-C1.md) | `DONE` |
 | [AWOP-17-18-C2 改善解析と提案の操作契約](./17-phase-2/tickets/AWOP-17-18-C2.md) | awop-protocol | 3 | [AWOP-17-18-C1](./17-phase-2/tickets/AWOP-17-18-C1.md) | `DONE` |
