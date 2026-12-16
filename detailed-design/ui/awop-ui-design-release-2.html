@@ -578,7 +578,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <p>契約内の追加修正は担当者がWebで判断し、契約変更は依頼者が元の相談経路で再承認します。判断できない場合の引き継ぎと再提出条件は同じ判断履歴に残します。</p>
 <p>追加修正、再承認後の見直し、自動修正の上限到達は受領者本人に通知します。詳細を開いた時点までを全端末で既読にします。既読や質問だけで実行は再開しません。</p>
 <div class="ref"><b>参照</b>状態遷移 / シーケンス p.4 / AC-11 / AC-18 / AC-22 / AC-26 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  37</b></footer></section>
-<section tabindex="-1" id="p6" class="system" data-part="1-5" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>管理画面と閲覧範囲</h2><div class="prose"><p>プロジェクトの管理者、AWOP開発プロジェクトの管理者、本番の運用担当者で、開ける情報と操作が異なります。</p>
+<section tabindex="-1" id="p6" class="system" data-part="1-5" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>管理画面と閲覧範囲</h2><div class="prose"><p>プロジェクトへの参加状況と役割に応じて、閲覧できる情報と操作できる範囲が変わります。</p>
 <div class="scrolltable" role="region" aria-label="管理画面と閲覧範囲の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -614,8 +614,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="画面">運用通知</td>
-<td data-label="閲覧と入力">本番の運用担当者だけにバックアップの失敗を表示</td>
-<td data-label="保存時の確認">開発プロジェクトの管理者にも運用権限が必要</td>
+<td data-label="閲覧と入力">AWOP本体の開発プロジェクトの現参加者全員に失敗を通知</td>
+<td data-label="保存時の確認">運用担当者も参加が必要。離脱後は非表示</td>
 </tr>
 </tbody></table></div>
 <p>プロジェクトを開いたら、削除保留中は各画面の上部に状態と理由を表示します。削除保留中は権限内の閲覧と管理者の削除再試行を残し、新規作業、設定変更、改善解析、報告の収集を止めます。</p>

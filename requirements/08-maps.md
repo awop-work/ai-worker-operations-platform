@@ -225,7 +225,7 @@ Local RunnerはMap Metadata、解析範囲、Evidenceを送信し、解析対象
 
 ### 13.13 多言語の静的解析
 
-TypeScript、JavaScript、Rust、Go、Python、Java、C#、C、C++、PHP、Kotlin、Swiftの12言語で、コードの宣言と静的に解決できる依存関係を解析できることを目標とする。一部の言語への対応が残っていても、第2リリースは公開できる。各言語で解析できた範囲と未解決の参照を区別して記録する。
+TypeScript、JavaScript、Rust、Go、Python、Java、C#、C、C++、PHP、Kotlin、Swift、Rubyの13言語で、コードの宣言と静的に解決できる依存関係を解析できることを目標とする。一部の言語への対応が残っていても、第2リリースは公開できる。各言語で解析できた範囲と未解決の参照を区別して記録する。
 
 ### 13.14 一括再解析
 

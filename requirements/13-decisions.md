@@ -180,7 +180,7 @@ Rustの適用範囲は[17.2 実装上の前提](./10-deployment-and-quality.md#1
 | 認証とGit | GitHub Appはログインと連携時の権限確認に使う。PushとドラフトPR作成は受領者本人のローカル認証を使う。 | [セッション](./02-project-access.md#47-github-appとセッション)・[Git操作](./09-interface-and-artifacts.md#157-pushとドラフトpr作成) |
 | マップ | 統合後に根拠が一致した変更だけを反映する。マップ更新をTask完了の条件に含めない。 | [増分更新](./08-maps.md#135-増分更新) |
 | 改善 | 顧客の改善提案を同時採用しても依頼は1件。AWOP本体の改善は管理画面で扱い、顧客のTaskを作らない。 | [顧客側](./15-improvement-proposals.md)・[AWOP側](./16-awop-feedback.md) |
-| 運用 | 削除保留中はProjectを開いた後に理由と操作制限を示す。本番の定期バックアップ失敗は運営にメールし、管理画面では本番運用担当者だけに知らせる。 | [削除保留](./02-project-access.md#48-projectの削除保留)・[復旧](./10-deployment-and-quality.md#189-定期バックアップと復元) |
+| 運用 | 削除保留中はProjectを開いた後に理由と操作制限を示す。本番の定期バックアップ失敗は運営にメールし、管理画面ではAWOP本体の開発Projectの現参加者全員に限って知らせる。 | [削除保留](./02-project-access.md#48-projectの削除保留)・[復旧](./10-deployment-and-quality.md#189-定期バックアップと復元) |
 | DB保存 | 一時的な利用不能、保存失敗、保存結果が不明な場合を区別する。結果が不明なら再試行の前に照合する。 | [保存結果の判別](./09-interface-and-artifacts.md#165-git操作の監査と保存失敗) |
 
 <a id="2026-10-09-phase-1"></a>

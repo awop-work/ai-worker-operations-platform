@@ -56,7 +56,7 @@ Stagingで通常起動したMacのRunnerが、通信断で停止した一般Task
 | 項目 | 判定 |
 | --- | --- |
 | ドラフトPR作成直後の通信断 | [成功結果の再送](./09-interface-and-artifacts.md#157-pushとドラフトpr作成)をStagingで確認する。この試験の未完了だけで公開は止めない。 |
-| 多言語の静的解析 | [12言語](./08-maps.md#1313-多言語の静的解析)を提供目標とする。一部が未対応でも公開できる。 |
+| 多言語の静的解析 | [13言語](./08-maps.md#1313-多言語の静的解析)を提供目標とする。一部が未対応でも公開できる。 |
 | devコンテナ版 | ARM64版とAMD64版を作成する。動作検証はApple Silicon Mac上のARM64版に限り、AMD64版には未検証と明記する。Windowsの検証範囲と時期はMacでの検証後に決める。 |
 | 専門性 | Codex CLIとClaude Codeで調査・実装・評価を実行し、Database、Security、Architecture、Impact、API、Testingの6分野を適用する。[将来の全分野](./14-post-first-release.md#専門性の適用範囲)は対象外とする。 |
 | 負荷 | [実測する項目](./10-deployment-and-quality.md#1810-システム全体の負荷対策)を記録する。数値基準と本番の上限は[決定事項](./13-decisions.md)に従う。 |
