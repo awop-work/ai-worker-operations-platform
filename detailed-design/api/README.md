@@ -495,6 +495,8 @@ readProjectMapの照合版ではプロジェクト、表示方法、リポジト
 
 保留中も権限内で閲覧できます。依頼・チケットの作成、受領・実行、設定変更、改善解析、報告収集は止めます。運営に自動通知せず、顧客が対応を申請できます。
 
+**本番の定期バックアップ失敗通知**　`GET /api/admin/backup-failure-notification` は、通知を読み出す前に毎回、サーバーに設定したAWOP開発プロジェクトのIDと本人の現在の所属を照合します。参加中の管理者・メンバー・閲覧者に、200で通知または `NONE` を返します。未参加の運用担当者、離脱した人、同名の別プロジェクトだけに参加する人には、通知の有無を明かさず403を返します。応答は `Cache-Control: no-store` とし、問い合わせの閲覧や復元・削除の権限は変えません。
+
 ### 照合したProtocolとの対応
 
 関連する操作は[getProjectDeletionConfirmation](./operations.md#getprojectdeletionconfirmation)、[deleteProjectWithConfirmation](./operations.md#deleteprojectwithconfirmation)。操作ごとの定義は付録Bで確認できます。

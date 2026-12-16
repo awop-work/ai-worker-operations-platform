@@ -1136,7 +1136,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>照合版には報告・取消し・受付専用の操作IDはありません。</p>
 <div class="ref"><b>参照</b>UI-23 p.33・UI-24 p.34 / <a href="../database/awop-database-design-release-2.html#p43" title="データベース設計書 43ページ">DB p.43</a> / シーケンス p.30・シーケンス p.31 / 要件16 取消しと受付 / AC-33</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>20  /  57</b></footer></section>
-<section tabindex="-1" id="p21" class="system" data-part="3-20" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 削除保留と復元対象</h2><div class="prose"><p>現在の管理者がWebで意思と正式名を確認します。ブラウザで操作を無効にするだけで終わらず、Control Planeでも現在の状態を照合します。</p>
+<section tabindex="-1" id="p21" class="system" data-part="3-20" style="--font: 15.7px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 削除保留と復元対象</h2><div class="prose"><p>現在の管理者がWebで意思と正式名を確認します。ブラウザで操作を無効にするだけで終わらず、Control Planeでも現在の状態を照合します。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 削除保留と復元対象の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -1166,6 +1166,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">削除済みの対象を戻さない。復元前の認証情報や未確定の実行結果は新しい処理に適用しない。</td>
 </tr>
 </tbody></table></div>
+<p>本番のバックアップ通知は開発プロジェクトの所属を毎回照合し、参加者には200で失敗かNONE、非参加者には403を返します。応答はno-storeです。</p>
 <p>保留中も権限内で閲覧できます。依頼・チケットの作成、受領・実行、設定変更、改善解析、報告収集は止めます。運営に自動通知せず、顧客が対応を申請できます。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p29">getProjectDeletionConfirmation</a>、<a href="#p30">deleteProjectWithConfirmation</a>。操作ごとの定義は付録Bで確認できます。</p>

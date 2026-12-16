@@ -91,7 +91,7 @@ Web ChatとLocal Runner上のAI CLIから行う作成・見直し操作の両方
 
 Project Adminより上位のアプリ内Roleは設けない。
 
-デプロイ、認証方式、サーバー、アプリケーション更新はProject Roleの外側で運用者が管理する。[お問い合わせの閲覧](./16-awop-feedback.md#243-お問い合わせの閲覧)にはAWOPの開発Projectの管理権限、[バックアップ失敗の通知](./10-deployment-and-quality.md#189-定期バックアップと復元)には本番の運用担当者であることが必要になる。
+デプロイ、認証方式、サーバー、アプリケーション更新はProject Roleの外側で運用者が管理する。[お問い合わせの閲覧](./16-awop-feedback.md#243-お問い合わせの閲覧)にはAWOPの開発Projectの管理権限、[バックアップ失敗の通知](./10-deployment-and-quality.md#189-定期バックアップと復元)にはAWOP本体の開発Projectへの現在の参加が必要になる。運用担当者も同じ条件で確認し、通知の閲覧用に別の担当者一覧は設けない。
 
 ### 4.4 Taskの担当と受領条件
 
