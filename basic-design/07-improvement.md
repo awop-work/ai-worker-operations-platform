@@ -39,9 +39,17 @@
 
 ### 閲覧できる人と内容
 
-お問い合わせに含めるのは**AWOPの手順名、症状、改善案、報告時点のプロジェクト名**です。確認方法、報告者情報、コード、会話、元のチケットへのリンクは渡しません。AWOP開発プロジェクトの現管理者だけが閲覧でき、閲覧を監査に記録します。
+お問い合わせに含めるのは**AWOPの手順名、症状、改善案、報告時点のプロジェクト名**です。確認方法、報告者情報、コード、会話、元のチケットへのリンクは渡しません。システム管理者と開発管理者が閲覧できます。閲覧を監査記録に残します。
 
-類似の問い合わせを改善案ごとにまとめ、管理者が誤った紐づけを修正できます。新規提案では、管理者本人のRunnerでAIが検証方法を提示します。管理者は内容を確認してから採用できます。開発者がローカルで修正・検証します。顧客への連絡は受付までで、個別返信や採否の通知はありません。
+`https://admin.awop.app` を開き、[管理者専用アカウントでログイン](../detailed-design/ui/awop-web-redesign.html#admin-login)します。通常のAWOPアカウントもGitHubも使いません。管理者専用のパスキーで本人確認を済ませると[AWOPの改善](../detailed-design/ui/awop-web-redesign.html#inbox)に提案が並びます。提案名か報告件数を選ぶと、[提案の詳細](../detailed-design/ui/awop-web-redesign.html#grouped)で元の報告を1件ずつ開けます。開発プロジェクトの参加者全員が読めるバックアップ通知は、通常のアカウント画面から直接開きます。
+
+最初の1人の登録と緊急復旧は、運用責任者が[専用コマンド](../detailed-design/sequence/README.md#管理者の初回登録と復旧)で行います。2人目以降は、システム管理者が[管理者設定](../detailed-design/ui/awop-web-redesign.html#admin-list)で相手と権限を選び、自分のパスキーで承認して[登録リンクを発行](../detailed-design/ui/awop-web-redesign.html#admin-issued)します。リンクを受け取った本人が自分のPCで[パスキーを登録](../detailed-design/ui/awop-web-redesign.html#admin-enroll)すると、その権限が有効になります。システム管理者だけが権限を解除し、変更履歴を確認できます。最後のシステム管理者は解除できません。両管理者が各報告の「履歴を見る」でその報告の閲覧と移動を確認できます。
+
+同じ問題の報告は一つの提案にまとめます。提案の新規作成時にGitHub Issueを1件作り、開発側のAIが判断できた場合だけ初回の優先度をラベルで付けます。追加報告や報告の移動ではIssueを増やしません。採用時はIssueを開いたまま開発者が手元で修正・検証します。見送り時は該当Issueと関連する報告チケットを閉じ、管理者は一覧に戻ります。利用者の表示は「受付済み」のままで、採否の通知や返信はありません。
+
+[AIからの提案](../detailed-design/ui/awop-web-redesign.html#project-ideas)では、システム管理者と開発管理者が、AWOPに報告されていない提案も含めて要約と対応状況を確認できます。要約を選ぶと、[提案の詳細](../detailed-design/ui/awop-web-redesign.html#project-ideas-refund)に発生箇所、問題の内容、改善案、改善の確認方法が表示されます。プロジェクト名や元のチケットは表示しません。採用や見送りは各プロジェクトの管理者が決めます。
+
+開発チームがAWOPの開発・運用中に見つけた問題は、普段の開発チケットで管理します。
 
 **参照** [報告](../requirements/16-awop-feedback.md#241-報告の確認と確定) ｜ [閲覧](../requirements/16-awop-feedback.md#243-お問い合わせの閲覧) ｜ [採用と検証](../requirements/16-awop-feedback.md#245-採用と検証) ｜ [AC-33](../requirements/12-acceptance-scenarios.md#ac-33-報告の取消しと受付)
 

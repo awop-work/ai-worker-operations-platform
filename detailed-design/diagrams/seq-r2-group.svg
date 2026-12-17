@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="473" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-group-title" aria-describedby="fig-seq-r2-group-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
-  <title id="fig-seq-r2-group-title">お問い合わせを本体の改善に結び付ける</title>
-  <desc id="fig-seq-r2-group-desc">開発側の管理者からControl Planeへ、受付済みの内容を確認。Control Plane、提案と既存の紐付けを照合。Control Planeから開発側の管理者へ、関係する提案と出典を表示。開発側の管理者からControl Planeへ、間違った紐付けを訂正。Control Plane、管理者が移した先を保持。Control Planeから管理者のRunnerへ、手順名・症状・改善案を渡す。管理者のRunnerからControl Planeへ、確認方法の案。Control Planeから開発側の管理者へ、管理者が内容を確認。開発側の管理者からControl Planeへ、確認方法を補って採用。</desc>
+  <title id="fig-seq-r2-group-title">お問い合わせをAWOPの改善に結び付ける</title>
+  <desc id="fig-seq-r2-group-desc">新しい提案に対してだけ、開発側のAIが優先度を判断し、Control PlaneがGitHub Issueを1件作成する。採用時は開いたままにし、見送り時は対応するIssueと報告チケットを閉じる。</desc>
   <defs>
     <marker id="fig-seq-r2-group-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -12,29 +12,29 @@
   <rect width="780" height="473" fill="#f7faf9"/>
   <path d="M101 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="11" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
-  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">開発側の管理者</text>
+  <text x="101" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">AWOP管理者</text>
   <path d="M390 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="300" y="10" width="180" height="43" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
   <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
   <path d="M679 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">管理者のRunner</text>
-  <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">受付済みの内容を確認</text>
-  <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
-  <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="390" y="134" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">提案と既存の紐付けを照合</text>
-  <text x="245.5" y="173" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">関係する提案と出典を表示</text>
-  <path d="M388 184 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
-  <text x="245.5" y="218" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">間違った紐付けを訂正</text>
-  <path d="M103 229 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
-  <rect x="197.5" y="246" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="390" y="269" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">管理者が移した先を保持</text>
-  <text x="534.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">手順名・症状・改善案を渡す</text>
-  <path d="M392 319 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
-  <text x="534.5" y="353" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">確認方法の案</text>
-  <path d="M677 364 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
-  <text x="245.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">管理者が内容を確認</text>
-  <path d="M388 409 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
-  <text x="245.5" y="443" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">確認方法を補って採用</text>
-  <path d="M103 454 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="197.5" y="63" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="86" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">受付後に集約し、新しい提案に限り作成を予約</text>
+  <rect x="197.5" y="107" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
+  <text x="390" y="130" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">顧客情報を除外し、AIが初回の優先度を判定</text>
+  <text x="534.5" y="171" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">Issueを作成（未判定ならラベルなし）</text>
+  <path d="M392 182 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
+  <text x="534.5" y="217" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">作成先・Issue IDと番号</text>
+  <path d="M677 228 H392" fill="none" stroke="#08685f" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
+  <text x="245.5" y="263" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">未決定の提案とIssueを表示</text>
+  <path d="M388 274 H103" fill="none" stroke="#08685f" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
+  <text x="245.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">採用または見送りを確定</text>
+  <path d="M103 319 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
+  <text x="534.5" y="353" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">見送り時だけ該当Issueを閉じる</text>
+  <path d="M392 364 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-group-next)"/>
+  <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">対象と終了を照合</text>
+  <path d="M677 409 H392" fill="none" stroke="#08685f" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
+  <text x="245.5" y="443" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">採用済み、または一覧に見送りを表示</text>
+  <path d="M388 454 H103" fill="none" stroke="#08685f" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-group-back)"/>
 </svg>

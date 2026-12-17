@@ -1102,7 +1102,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p40">createProjectRequest</a>。照合版には改善解析・採用専用の操作IDはありません。</p>
 <div class="ref"><b>参照</b>UI-21 p.31・UI-22 p.32 / <a href="../database/awop-database-design-release-2.html#p42" title="データベース設計書 42ページ">DB p.42</a> / シーケンス p.29 / 要件15 手動の改善解析 / AC-32</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>19  /  57</b></footer></section>
-<section tabindex="-1" id="p20" class="system" data-part="3-19" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 報告の確定とお問い合わせ</h2><div class="prose"><p>顧客側は確認した内容を明示的に報告します。管理画面でお問い合わせを閲覧する権限は、報告元のプロジェクトに参加する権限と別です。</p>
+<section tabindex="-1" id="p20" class="system" data-part="3-19" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 報告の確定とお問い合わせ</h2><div class="prose"><p>システム管理者が再認証して<a href="../ui/awop-web-redesign.html#admin-issued">登録リンクを発行</a>します。本人の<a href="../ui/awop-web-redesign.html#admin-enroll">パスキー登録</a>と同時に承認済みの権限を有効にします。報告の履歴は両管理者に対象の1件分だけを返します。初回の権限付与・復旧には専用コマンドを使います。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 報告の確定とお問い合わせの表" tabindex="0"><table>
 <thead>
 <tr>
@@ -1123,16 +1123,16 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作">閲覧と移動</td>
-<td data-label="入力と前提条件">AWOP開発プロジェクトのIDと現在の管理権限を毎回照合。</td>
+<td data-label="入力と前提条件">システム管理者または開発管理者か毎回確認し、閲覧を記録。</td>
 <td data-label="応答と失敗時の扱い">受付の4項目だけを返す。管理者が別の提案へ移した結果を再処理後も維持。</td>
 </tr>
 <tr>
-<td data-label="操作">本体の改善</td>
-<td data-label="入力と前提条件">開発管理者本人のRunnerで手順名・症状・改善案から確認方法を提案。管理者が確認する。</td>
-<td data-label="応答と失敗時の扱い">採用で製品の依頼やチケットを作らない。修正はローカルで行い、顧客には受付以降の進捗を返さない。</td>
+<td data-label="操作">AWOPの改善</td>
+<td data-label="入力と前提条件">新規提案と一緒にIssueを作成。AIが判断できれば初回の優先度を付ける。管理者、操作ID、提案の版を照合。</td>
+<td data-label="応答と失敗時の扱い">採用時は変更せず、見送り時は対象Issueと関連する報告を閉じる。結果不明なら再送しない。利用者には「受付済み」と返す。</td>
 </tr>
 </tbody></table></div>
-<p>既存のプロジェクトと所属は権限確認の前提です。問い合わせの本文を顧客側の一覧や監査の参照操作から取得する設計にはしません。</p>
+<p>両管理者は「AIからの提案」で要約と対応状況を確認し、選んだ提案の詳細4項目を読めます。取得のたびに登録を確認し、プロジェクト名や元のチケットは返しません。顧客側の一覧や監査からは問い合わせ本文を取得できません。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>照合版には報告・取消し・受付専用の操作IDはありません。</p>
 <div class="ref"><b>参照</b>UI-23 p.33・UI-24 p.34 / <a href="../database/awop-database-design-release-2.html#p43" title="データベース設計書 43ページ">DB p.43</a> / シーケンス p.30・シーケンス p.31 / 要件16 取消しと受付 / AC-33</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>20  /  57</b></footer></section>

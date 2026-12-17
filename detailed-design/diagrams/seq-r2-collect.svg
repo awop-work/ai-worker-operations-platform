@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="473" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-collect-title" aria-describedby="fig-seq-r2-collect-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
   <title id="fig-seq-r2-collect-title">報告の取消しと受付が重なった場合</title>
-  <desc id="fig-seq-r2-collect-desc">報告元の管理者からControl Planeへ、報告内容を確認して確定。Control Plane、元の本文を固定して収集待ち。Control Plane、対象の状態を照合し受付を確定。報告元の管理者からControl Planeへ、取消しを要求。Control Planeから報告元の管理者へ、受付済みのため取消し不可。AWOPの管理者からControl Planeへ、お問い合わせを開く。Control Plane、現在の管理権限を照合し閲覧を記録。Control PlaneからAWOPの管理者へ、受付した4項目だけを表示。AWOPの管理者からControl Planeへ、関連する改善提案を確認。</desc>
+  <desc id="fig-seq-r2-collect-desc">報告元の管理者からControl Planeへ、報告内容を確認して確定。Control Plane、元の本文を固定して収集待ち。Control Plane、対象の状態を照合し受付を確定。報告元の管理者からControl Planeへ、取消しを要求。Control Planeから報告元の管理者へ、受付済みのため取消し不可。AWOP管理者からControl Planeへ、お問い合わせを開く。Control Plane、管理者登録を照合し閲覧を記録。Control PlaneからAWOP管理者へ、受付した4項目だけを表示。AWOP管理者からControl Planeへ、関連する改善提案を確認。</desc>
   <defs>
     <marker id="fig-seq-r2-collect-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -21,7 +21,7 @@
   <text x="390" y="38" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">Control Plane</text>
   <path d="M679 53 V463" stroke="#9ab4b6" stroke-width="1.8" stroke-dasharray="4 5"/>
   <rect x="589" y="10" width="180" height="43" rx="6" fill="#e1f3ed" stroke="#338478" stroke-width="1.6"/>
-  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">AWOPの管理者</text>
+  <text x="679" y="38" fill="#143c4d" font-size="17" font-weight="700" text-anchor="middle">AWOP管理者</text>
   <text x="245.5" y="83" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">報告内容を確認して確定</text>
   <path d="M103 94 H388" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-collect-next)"/>
   <rect x="197.5" y="111" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
@@ -35,7 +35,7 @@
   <text x="534.5" y="308" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">お問い合わせを開く</text>
   <path d="M677 319 H392" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-r2-collect-next)"/>
   <rect x="197.5" y="336" width="385" height="35" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">現在の管理権限を照合し閲覧を記録</text>
+  <text x="390" y="359" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">管理者登録を照合し閲覧を記録</text>
   <text x="534.5" y="398" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">受付した4項目だけを表示</text>
   <path d="M392 409 H677" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-r2-collect-back)"/>
   <text x="534.5" y="443" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">関連する改善提案を確認</text>

@@ -158,7 +158,7 @@ Project AdminはProjectで使用するRepositoryと基準Branchを登録する�
 
 Project Adminは、他ユーザーのPC上でRepositoryの実行を一方的に許可できない。Public RepositoryとPrivate Repositoryのどちらも登録できる。
 
-Taskの実行に使うAI CLIとRepository由来CommandはTask単位で実行し、Task取消しやTimeout時に停止できるようにする。[依頼作成](./03-request-contract.md#61-request作成)、[候補の照会](./06-task-assignment.md#95-次に着手するチケットの提案)、[改善解析](./15-improvement-proposals.md#232-手動の改善解析)、[AWOP本体の改善の確認方法の提案](./16-awop-feedback.md#245-採用と検証)では、それぞれの操作権限と入力範囲を確認する。これらの操作にTaskの受領は必要ない。
+Taskの実行に使うAI CLIとRepository由来CommandはTask単位で実行し、Task取消しやTimeout時に停止できるようにする。[依頼作成](./03-request-contract.md#61-request作成)、[候補の照会](./06-task-assignment.md#95-次に着手するチケットの提案)、[改善解析](./15-improvement-proposals.md#232-手動の改善解析)では、それぞれの操作権限と入力範囲を確認する。これらの操作にTaskの受領は必要ない。
 
 Task AssigneeがAI CLIから受領したTaskでは、RunnerがWorkerの実行と結果通知を管理し、受領した対話Sessionを利用者向けCoordinatorとして維持する。Workerが追加判断を要する場合は結果をそのCLIへ返し、Runnerが利用者の許可を代行しない。CLI Sessionが切断された場合は判断待ちの作業を停止し、Control Serverへ安全な待機理由を通知する。Runnerは正式Task状態をCLI Sessionだけに保持しない。
 

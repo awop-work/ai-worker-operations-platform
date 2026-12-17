@@ -64,10 +64,12 @@ B-01 Revision 1は、Product責任者が2026-08-30T13:07:46Zに決定し、運�
 - 正式展開名：`AI Worker Operations Platform`
 - サービスのCLI名は `awop` とする。devコンテナ版Runnerの操作には [pair、allow、status、update、uninstall](../detailed-design/ui/README.md#ui-16-開発コンテナの登録と置き換え) を使う。
 - Production origin：`https://awop.app`
-- URL構成：Landing、Login、認証後の画面を`https://awop.app/`の同一Origin配下のRouteで提供し、別Application subdomainを設けない
+- URL構成：初期リリースではLanding、Login、認証後の画面を`https://awop.app/`の同一Origin配下のRouteで提供し、別Application subdomainを設けない
 - 招待URL：`https://awop.app`配下
 - TLSのDomain：`awop.app`
 - 取得不能または取得価格が受容できない場合：代替Domainへ自動移行せず、B-01を`OPEN`へ戻して再決定する
+
+**第2フェーズの追加決定（2026年12月17日）**　[AWOP管理](./16-awop-feedback.md#243-お問い合わせの閲覧)のログイン、画面と管理用APIを `https://admin.awop.app` に分ける。管理者は通常のAWOPやGitHubと独立したアカウントを使う。通常のログイン、招待、Runnerの接続・配布先は従来どおりとする。同じ本番VPSのCaddyで両ホストのTLSを扱う。初期の承認記録は維持し、[本番DNSの準備](../detailed-design/infrastructure/README.md#管理画面の公開準備)と公開操作の承認を分ける。
 
 `awop.app`の取得可否と価格は契約時にRegistrarで再確認する。
 Domain調査の承認Evidenceは、2026-08-30時点でGoogle Registry RDAPの`awop.app`照会がnot foundだったことである。

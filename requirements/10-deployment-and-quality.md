@@ -62,11 +62,11 @@ Caddy
         └─ Artifact Volume
 ```
 
-Production originは`https://awop.app`とする。
-Landing、Login、認証後の画面は同一Origin配下のRouteで提供し、別Application subdomainを設けない。
-招待URLは`https://awop.app`配下、TLSのDomainは`awop.app`とする。
+本番では、案内、通常のログイン、利用者向け画面とAPI、招待URLを `https://awop.app` にまとめる。AWOP管理者向けのログイン、画面、管理用APIは `https://admin.awop.app` に分ける。各画面は同じオリジンのAPIだけを呼び出し、[管理用のセッション](./02-project-access.md#47-github-appとセッション)を通常画面と共有しない。
 
-Stagingの公開Hostは`stg.awop.app`とする。これはProduction Applicationの別subdomainを設ける方針ではなく、Production切替前の検証環境を分離するためのStaging専用Hostである。実Stagingでは`https://stg.awop.app`を使用し、HTTPは同一HostのHTTPSへRedirectする。
+同じ本番VPS・IPを使い、Caddyでホストごとに接続先を制限する。両ホストをTLSの対象とする。[管理画面の公開準備](../detailed-design/infrastructure/README.md#管理画面の公開準備)に沿って、隔離試験を終え、本番でHTTPSと管理者ログインを確認する前にDNSの設定を依頼する。
+
+Stagingの公開Hostは`stg.awop.app`とする。本番の管理画面の検証にStagingの接続先や認証情報を流用しない。実Stagingでは`https://stg.awop.app`を使用し、HTTPは同一HostのHTTPSへRedirectする。
 
 TLS証明書はCaddyを使って取得、更新する。
 
@@ -94,7 +94,7 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 
 ### 18.1 Security
 
-- Web、Runner、Queue、Artifactの全操作で[Project間の分離](./02-project-access.md#45-project-scopeの強制)を守り、参加していないProjectの存在も推測させない。例外は[受付済みのお問い合わせ](./16-awop-feedback.md#243-お問い合わせの閲覧)で、AWOP開発Projectの現管理者に限り、手順名、症状、改善案、報告時点のProject名の4項目を開示する。閲覧のたびに権限を確認し、監査記録を残す
+- Web、Runner、Queue、Artifactの全操作で[Project間の分離](./02-project-access.md#45-project-scopeの強制)を守り、参加していないProjectの存在も推測させない。例外は[受付済みのお問い合わせ](./16-awop-feedback.md#243-お問い合わせの閲覧)で、システム管理者と開発管理者に限り、手順名、症状、改善案、報告時点のProject名の4項目を開示する。閲覧のたびに権限を確認し、監査記録を残す
 - RepositoryのCanonical Identityはサービス全体で一意にし、Branch、表示名、SSH／HTTPS aliasを使ったProject越境登録を許可しない。登録競争の拒否は他Projectの情報を開示しない
 - 登録時に発行するRunnerの認証情報は、[Mac版](./05-local-runner.md#81-導入)ではmacOS Keychainに、[devコンテナ版](./05-local-runner.md#89-devコンテナ内のrunner)ではコンテナ内のAWOP専用領域に保存する。devコンテナ版ではTask中のAI CLIやリポジトリのコマンドから読み取れないようにする。両環境で[登録から失効まで](./05-local-runner.md#86-runner-credentialとmessage認可)を管理し、GitとAI CLIの認証情報はControl Serverへ送らない
 - Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
@@ -181,7 +181,7 @@ B-09 Revision 1として上記Safety Worker初期値を承認する。これはB
 
 運用者は、保存した世代とチェックサムをS3上のバックアップと照合できる。直近5回の成功分を保持し、6回目以降は新しい世代の保存が成功してから最も古い成功分を削除する。保存に失敗した場合は直前の成功分を残し、運用者に知らせる。[保存先と暗号化](./10-deployment-and-quality.md#171-初期構成)・[バックアップと復元の受け入れ条件](./12-acceptance-scenarios.md#ac-17-backup復元後の旧実行拒否)
 
-本番の定期バックアップに失敗した場合、AWOPは運営宛てにメールを送り、管理画面ではAWOP本体の開発Projectに現在参加している全員（Project Admin、Member、Viewer）に通知を表示する。通知を取得するたびに、サーバーで指定した開発ProjectのIDとログイン中の本人の所属を照合する。運用担当者も参加が必要で、退会・除外後は閲覧できない。通知を閲覧できても本番の操作権限は増えない。[お問い合わせの閲覧条件](./16-awop-feedback.md#243-お問い合わせの閲覧)は変えない。
+本番の定期バックアップに失敗した場合、AWOPは運営宛てにメールを送り、アカウントの「バックアップ通知」ではAWOP本体の開発Projectに現在参加している全員（Project Admin、Member、Viewer）に通知を表示する。通知を取得するたびに、サーバーで指定した開発ProjectのIDとログイン中の本人の所属を照合する。運用担当者も参加が必要で、退会・除外後は閲覧できない。通知を閲覧できても本番の操作権限は増えない。[お問い合わせの閲覧条件](./16-awop-feedback.md#243-お問い合わせの閲覧)は変えない。
 
 [招待メール](./09-interface-and-artifacts.md#155-メール配信)に加えて、この運用通知を配信する。運営宛てのメール本文には本番の定期バックアップが失敗したことを記載し、Project名、Project内のデータ、個人情報、秘密情報、内部ログを含めない。
 

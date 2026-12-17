@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TB
     User["User"] --> Browser["Browser"]
-    Browser -->|HTTPS| Proxy["Caddy / awop.app"]
+    Browser -->|HTTPS| Proxy["Caddy / awop.app・admin.awop.app"]
     Proxy -->|UI / assets| Web["awop-web\nNext.js Browser UI"]
     Proxy -->|same-origin /api/*| Control["awop-control-plane\nHTTP API / Workflow Controller"]
     Control --> DB[(PostgreSQL)]
@@ -17,7 +17,7 @@ flowchart TB
     Runner --> Provider["AI Provider"]
 ```
 
-BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl PlaneのDBへ直接アクセスしない。Productionの公開Originは`https://awop.app`を維持する。物理Repository分離後のProductionでは、CaddyがUI / asset Routeを`awop-web`へ、`/api` / `/api/*`を`awop-control-plane`へ振り分け、Browserからは同一Originとして見える。Control Planeの内部Listen PortはBrowserへ直接公開しない。
+BrowserはLocal Runnerへ直接接続しない。Local RunnerはControl PlaneのDBへ直接アクセスしない。本番の同じVPS上で、Caddyが通常用の `awop.app` と管理専用の `admin.awop.app` を区別する。ホストごとに許可した画面と静的ファイルは `awop-web` へ、許可したAPIは `awop-control-plane` へ転送する。各画面は自分と同じオリジンのAPIを呼ぶ。[ホストごとの経路](../infrastructure/README.md#管理画面の公開準備)を参照。Control Planeの内部Listen PortはBrowserへ直接公開しない。
 
 Web ChatからのRequest会話はControl Planeを介してRequesterのLocal Runner上のSupervisorへ渡す。Local RunnerのAI CLIから開始した会話と作業計画の相談は、Runner向けAPIを介してControl Planeの認可と永続状態へ接続する。どちらの入口でもRunnerからDBへ直接書き込まない。
 
@@ -112,8 +112,8 @@ awop-repository-map -> awop-protocol, awop-project-access
 - BrowserはLocal Runnerへ直接命令しない
 - Local RunnerはSupervisor、AI CLI、Git、Worktree、TestをユーザーPC上で実行する
 - 初期リリースでは状態変更を行うWorkflow Controllerを一台だけActiveにする
-- Production originは`https://awop.app`とする
-- Repository分割とRuntime Process分割は別の判断とする。ただし物理分離したProcessを別々に起動する構成では、公開OriginをCaddyで統合する
+- 通常画面は `https://awop.app`、第2フェーズのAWOP管理画面は `https://admin.awop.app` とする。管理者の本人確認と復旧は管理者専用アカウントで行い、通常用のGitHub認証と利用者テーブルに依存しない
+- Repository分割とRuntime Process分割は別の判断とする。ただし物理分離したProcessを別々に起動する構成では、各ホストの画面とAPIをCaddyで同じオリジンにまとめる
 
 ## 6. 変更時の判断基準
 
