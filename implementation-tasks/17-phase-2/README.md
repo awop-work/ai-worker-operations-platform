@@ -18,6 +18,8 @@
 
 ## 検証記録
 
+[R2-W04のレビュー後の修正](../EXECUTION_ORDER.md#r2-w04の確認結果と引き継ぎ)は、[添付の保護](./tickets/AWOP-17-03-C7.md)、[停止した実行の再利用防止](./tickets/AWOP-17-10-C8.md)、[報告元の再取得](./tickets/AWOP-17-19-C11.md)で確認した。[新しい実行への履歴の引き継ぎ](./tickets/AWOP-17-10-C9.md)は実機検証に先立つ実装として追跡する。
+
 | 記録 | 保存先（仕様リポジトリのルートから） | 内容 |
 | --- | --- | --- |
 | 実行ごとのSummary | `implementation-tasks/summaries/tickets/17-phase-2/<Ticket ID>/` | [共通の保存規約](../summaries/README.md)に従い、試行ごとの結果と未確認事項を残します。 |
