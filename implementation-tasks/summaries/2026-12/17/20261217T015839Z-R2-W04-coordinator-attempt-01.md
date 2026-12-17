@@ -4,7 +4,7 @@
 - Attempt: 手動記録／R2-W04 01
 - Outcome: `completed`
 - Execution Repository: `spec`
-- Updated At: 2026-12-17T01:58:39Z
+- Updated At: 2026-12-17T02:26:53Z
 
 ## 実行結果
 
@@ -12,9 +12,9 @@
 
 - [awop-protocol #32](https://github.com/awop-work/awop-protocol/pull/32)　`88ab57d222dc` → `main`
 - [awop-workflow #7](https://github.com/awop-work/awop-workflow/pull/7)　`3b44563da373` → `main`
-- [awop-runner #84](https://github.com/awop-work/awop-runner/pull/84)　`fdc4d396e308` → `main`
+- [awop-runner #84](https://github.com/awop-work/awop-runner/pull/84)　`e3e0945090ee` → `main`
 - [awop-web #70](https://github.com/awop-work/awop-web/pull/70)　`666a4b4e224b` → `develop`
-- [awop-control-plane #204](https://github.com/awop-work/awop-control-plane/pull/204)　`c35c39f2aeef` → `develop`
+- [awop-control-plane #204](https://github.com/awop-work/awop-control-plane/pull/204)　`9dd244de8cbb` → `develop`
 
 ## 変更Path
 
@@ -33,6 +33,9 @@
 | 修正の繰り返し | 通常の実行処理、履歴、返送に模擬結果を渡し、途中合格、修正3回の上限、本人の再指示、送信失敗後の再送を確認した。 |
 
 ## Findings
+
+- [Runnerの配布用の版](../../../17-phase-2/tickets/AWOP-17-10-C4.md)が共通契約の固定版と一致せず、Mac用の照合試験が失敗した。生成と検証に使う定数を揃え、Rustのワークスペース全体で通常試験が通った。
+- [プロジェクトの削除保留](../../../17-phase-2/tickets/AWOP-17-03-C3.md)を確認するために加えたロックに合わせて、同時送信の試験で2つの接続が何を待っているかを調べるようにした。専用DBで修正前の失敗を再現し、修正後は同時送信を含む5件が通った。製品のロックと保存件数の判定は維持した。
 
 - Linux向けの共通テストがMac専用の補助関数を参照していた。補助関数を共通化し、Linuxの `cargo check --tests` と `cargo test` で確認した。検査、実行、成果物、CLIの対象試験は一部重複する。
 - 受領試験だけで使っていた工程の起動構成を通常用と共通にした。工程ごとに専用の読み取り専用ファイルを渡す。登録領域を別マウントにすると起動できないことも確認した。
