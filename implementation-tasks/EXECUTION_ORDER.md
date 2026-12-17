@@ -4,7 +4,7 @@
 
 ## 進捗
 
-**172件中98件完了（57.0%）**。残りは通常作業59件と実機検証15件の計74件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
+**173件中99件完了（57.2%）**。残りは通常作業59件と実機検証15件の計74件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
 
 [正式チケット](./README.md#チケットの単位)の状態が `DONE` の実行単位を数えます。親チケットは含めません。PRの作成やマージは別に扱います。各作業の検証範囲は、チケットの確認結果と検証記録に記載します。
 
@@ -16,7 +16,7 @@
 | [R2-W03](#r2-w03) | 30 / 30 | 0 |
 | [R2-W04](#r2-w04) | 13 / 13 | 0 |
 | [R2-W05](#r2-w05) | 3 / 13 | 10 |
-| [R2-W06](#r2-w06) | 0 / 9 | 9 |
+| [R2-W06](#r2-w06) | 1 / 10 | 9 |
 | [R2-W07](#r2-w07) | 0 / 6 | 6 |
 | [R2-W08](#r2-w08) | 0 / 6 | 6 |
 | [R2-W09](#r2-w09) | 0 / 7 | 7 |
@@ -26,9 +26,9 @@
 | [R2-W13](#r2-w13) | 0 / 1 | 1 |
 | [R2-W14](#r2-w14) | 0 / 4 | 4 |
 | [R2-W15](#r2-w15) | 0 / 1 | 1 |
-| **通常作業の小計** | **98 / 157** | **59** |
+| **通常作業の小計** | **99 / 158** | **59** |
 | [実機検証](#実機検証) | 0 / 15 | 15 |
-| **全体** | **98 / 172** | **74** |
+| **全体** | **99 / 173** | **74** |
 
 R2-W00の[Mac配布物の事前検証](./17-phase-2/tickets/AWOP-17-07-C1.md)は実装と自動試験を完了しました。R2-W01の[更新ボタンと登録状態の引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md)では、手動更新とタスク受領の競合を隔離環境で確認しました。署名・公証済みDMGでの[初回起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新](./17-phase-2/tickets/AWOP-17-07-C5.md)が済むまで、配布と親チケットの受け入れは保留します。
 
@@ -94,6 +94,8 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 同じ版の公開契約からサーバーの `crates/awop-control-plane/contracts/operations.json` を更新し、`crates/awop-control-plane/tests/http_contract.rs` で既存117操作と追加20操作を照合しました。[受領・候補・優先度](./17-phase-2/tickets/AWOP-17-09-C1.md)と[顧客報告・受付](./17-phase-2/tickets/AWOP-17-19-C2.md)の追加分は、処理の実装までHTTP 501を返します。依存更新だけで後続の機能を完了にはしません。
 
 ### R2-W04の確認結果と引き継ぎ
+
+[運用コマンドの確認](./17-phase-2/tickets/AWOP-17-03-C8.md)では、添付の消去待ちが残る間は台帳を確定せず、復旧後に同じコマンドで確定できることを確認しました。[復元先の世代と添付の検査](./17-phase-2/tickets/AWOP-17-20-C5.md)は後続です。
 
 [レビュー後の確認](./summaries/2026-12/17/20261217T065241Z-R2-W04-review-coordinator-attempt-01.md)では、[AWOP-17-03-C7](./17-phase-2/tickets/AWOP-17-03-C7.md)で削除中の添付を保護し、[AWOP-17-10-C8](./17-phase-2/tickets/AWOP-17-10-C8.md)で停止した実行の再利用を防ぎ、[AWOP-17-19-C11](./17-phase-2/tickets/AWOP-17-19-C11.md)で問い合わせの表示を更新しました。先行成果に基づき、3件は[R2-W05](#r2-w05)に計上しています。
 
@@ -329,6 +331,7 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
+| [AWOP-17-03-C8 添付の消去完了を運用コマンドでも確認する](./17-phase-2/tickets/AWOP-17-03-C8.md) | awop-control-plane | 2 | [AWOP-17-03-C7](./17-phase-2/tickets/AWOP-17-03-C7.md) | `DONE` |
 | [AWOP-17-05-C4 調査結果の検証と同一IDへの反映](./17-phase-2/tickets/AWOP-17-05-C4.md) | awop-control-plane | 5 | [AWOP-17-05-C3](./17-phase-2/tickets/AWOP-17-05-C3.md)、[AWOP-17-04-C3](./17-phase-2/tickets/AWOP-17-04-C3.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md)、[AWOP-17-06-C3](./17-phase-2/tickets/AWOP-17-06-C3.md) | `BACKLOG` |
 | [AWOP-17-10-C5 Task詳細での訂正と実行指示](./17-phase-2/tickets/AWOP-17-10-C5.md) | awop-web | 2 | [AWOP-17-10-C1](./17-phase-2/tickets/AWOP-17-10-C1.md)、[AWOP-17-09-C5](./17-phase-2/tickets/AWOP-17-09-C5.md) | `BACKLOG` |
 | [AWOP-17-11-C2 契約内で続行できる作業と承認待ち](./17-phase-2/tickets/AWOP-17-11-C2.md) | awop-workflow | 4 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md)、[AWOP-17-10-C2](./17-phase-2/tickets/AWOP-17-10-C2.md) | `BACKLOG` |
