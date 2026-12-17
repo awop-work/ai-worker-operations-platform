@@ -191,7 +191,7 @@ Heartbeat、Cancel、Lease失効、safe stop、Execution Result／Report受領�
 
 受領時にControl Serverは、競合判定に使ったマップの版、Task、待ち順、受領状況、変更範囲の予約を再確認する。マップの確定版が変わっていれば、以前の判定を使い回さず、現在の版で競合を再判定する。
 
-基準ブランチに統合されて完了したTaskの変更記録は、マップに未反映でも後続Taskの競合判定には使い続けない。完了したTaskの検証記録、統合の根拠、監査記録は保持する。
+指定した提出先に統合されて完了したTaskの変更記録は、マップに未反映でも後続Taskの競合判定には使い続けない。完了したTaskの検証記録、統合の根拠、監査記録は保持する。
 
 後続Taskでは、参照が許された現在のコードや解析結果、最新の確定マップ、進行中のTaskの変更範囲、依存関係、未統合の変更を照合する。マップの更新完了を受領条件には加えない。変更箇所や影響範囲を特定できないときは、[追加調査が必要な場合](./03-request-contract.md#67-追加調査と実装チケットの受領条件)の手順に従う。ほかのTaskとの競合が解消していない間は受領できない。[競合判定の材料](./07-conflict-and-gates.md#103-判定情報と排他規則)・[未統合の変更](./08-maps.md#134-mapの状態)
 
@@ -355,13 +355,13 @@ Cancel操作を受け付けたControl ServerはTaskをCANCELINGへ移し、現�
 
 Control ServerはClaimとLeaseを解放する。未確認のGit外部操作と検証Snapshotとの差異がなければChange Reservationも解放し、TaskをCANCELEDへ移す。依存Taskには中止を通知する。
 
-Push、PR作成、基準Branchへの統合結果が未確認の場合、または検証SnapshotとWorktree、Commit、Remote Branch、PR、基準Branchの内容に差異がある場合は、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Cancel ReviewはRunnerの実行枠を消費しない。
+Push、PR作成、PRの提出先への統合結果が未確認の場合、または検証SnapshotとWorktree、Commit、Remote Branch、PR、提出先の内容に差異がある場合は、Change Reservationを維持してTask AssigneeへCancel Reviewを表示する。Cancel ReviewはRunnerの実行枠を消費しない。
 
 Cancel Reviewの選択肢は「変更を残す」と「キャンセルする」の二つだけとする。
 
 「変更を残す」を選ぶとCancel処理を取り消し、Taskを通常のWorkflowへ戻す。未統合の変更は必要な工程から新しいExecutionで再開し、統合済みの変更はRemote上の内容を再検証する。Task Contractの変更が必要な場合は、通常の再承認規則を適用する。
 
-「キャンセルする」を選んだ場合、未統合ならopen PRをCloseし、Task専用Remote Branchを削除する。基準Branchへ統合済みならRevert用Requestを作成し、Revertが基準Branchへ統合された後に元TaskをCANCELEDとする。いずれもRemoteの状態を確認できるまでCANCELINGとChange Reservationを維持する。これらはCancel Reviewで選択した別Workflowであり、B-03の再接続後ローカル整理には含めない。
+「キャンセルする」を選んだ場合、未統合ならopen PRをCloseし、Task専用Remote Branchを削除する。PRの提出先へ統合済みならRevert用Requestを作成し、Revertが同じ提出先へ統合された後に元TaskをCANCELEDとする。いずれもRemoteの状態を確認できるまでCANCELINGとChange Reservationを維持する。これらはCancel Reviewで選択した別Workflowであり、B-03の再接続後ローカル整理には含めない。
 
 Cancel ReviewからHuman Gateへの分岐は設けない。Task Assigneeは必要に応じてチーム内で確認し、二つの選択肢のどちらかを選ぶ。
 
@@ -372,8 +372,8 @@ Task Contract承認前はTaskが存在しないため、RequesterがRequestを�
 | 未受領のREADY | CANCELINGを経由してQueueから外し、実行せずに履歴へ残す |
 | IN_PROGRESSまたは処理中のWAITING | Executionを無効化してClaimとLeaseを解放し、接続中のRunnerへ強制終了を指示する |
 | 停止済みのWAITING | Executionを無効化してClaimとLeaseを解放する |
-| REVIEWかつ基準Branchへの統合前 | Git外部操作の結果または検証Snapshotとの差異を確認し、差異があればCancel Reviewへ進む |
-| 基準Branchへの統合確認後、DONE確定前 | Cancel Reviewへ進み、変更を残す場合は再検証、キャンセルする場合はRevert用Requestを作成する |
+| REVIEWかつPRの提出先への統合前 | Git外部操作の結果または検証Snapshotとの差異を確認し、差異があればCancel Reviewへ進む |
+| PRの提出先への統合確認後、DONE確定前 | Cancel Reviewへ進み、変更を残す場合は再検証、キャンセルする場合はRevert用Requestを作成する |
 | DONE | Cancelを受け付けず、変更を取り消す場合は別のRevert Requestを作成する |
 
 Cancelでは差分、作業概要、Test結果、再開用Checkpointを新たに記録しない。既存のArtifactとCheckpointは保持する。

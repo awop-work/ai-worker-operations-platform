@@ -23,7 +23,7 @@ AWOPは、チームがAIに依頼した開発作業を、依頼内容の合意�
 3. **チケット**は担当者が引き受ける単位です。調査と実装を分け、先に必要な作業を紐づけます。
 4. **実行**には、作業を担当した端末、処理結果、検証の根拠を記録します。中断から再開しても同じチケットで経緯を追えます。
 
-> 変更を伴う実装の完了には、検証と評価の合格に加え、検証した変更が基準ブランチに取り込まれたことの確認が必要です。
+> 変更を伴う実装の完了には、検証と評価の合格に加え、検証した変更がPRの提出先に取り込まれたことの確認が必要です。
 
 **参照** [依頼と契約](../requirements/03-request-contract.md#61-request作成) ｜ [完了の判定](../requirements/04-workflow.md#79-doneへの遷移) ｜ [再承認](../requirements/07-conflict-and-gates.md#114-仕様の再承認と計画の見直し) ｜ [AC-02](../requirements/12-acceptance-scenarios.md#ac-02-requestからdoneまで)、[AC-16](../requirements/12-acceptance-scenarios.md#ac-16-explore-taskの正常終了)、[AC-28](../requirements/12-acceptance-scenarios.md#ac-28-範囲追加と契約変更)
 

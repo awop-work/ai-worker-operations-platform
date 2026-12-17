@@ -15,7 +15,7 @@
 | A-03 | 確定 | Impact Map、Code Graph、Task Impact、Map Version、Evidenceの最小構成 | 言語やFrameworkに依存しない共通形式とGeneric Analyzerを採用する |
 | A-04 | 確定 | Conflict Engineの機械判定範囲、Supervisorへ渡す条件、Human Gateへ送る条件 | 要件はTask化前に質問し、技術範囲はExplore Taskで調査する。残る意味上の関係をConflict Review、仕様と優先順位の決定をHuman Gateで扱う |
 | A-05 | 確定 | Private Repositoryから共有するArtifactの境界 | 構造化情報は自動送信し、Code Snippet、Diff抜粋、Log抜粋、Screenshotはユーザーが確認した場合だけ共有する。完全なDiffとRaw出力はLocal Runnerへ保持する |
-| A-06 | 確定 | Remoteの基準Branchを統合状態の正とし、Control ServerがDONE条件を検査して状態を更新する | Runnerによる統合確認とServerによる状態更新の責務を確定済み |
+| A-06 | 確定 | Runnerが統合を確認し、Control ServerがDONE条件を検査して状態を更新する | 第1リリースはリモートの基準ブランチ、第2リリースは[担当者が選んだPRの提出先](./04-workflow.md#79-doneへの遷移)で照合する。構成マップは引き続き基準ブランチで更新する |
 | A-07 | 確定 | [公開条件](./11-release-plan.md)と受け入れ結果の確認 | 通信断とバックアップからの復旧を実際の公開判定に含める |
 | A-08 | 確定 | [提供範囲と検証の範囲](./11-release-plan.md#194-提供目標と検証の範囲) | 提供目標と公開に必須の結果を区別する |
 | A-09 | 確定 | Task停止、Runner切断、再開時の担当者と未統合変更の扱い | 同じRunnerがCheckpointとWorktreeを引き継ぎ、新しいExecutionとして再開する |

@@ -807,8 +807,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="操作">選択・再開</td>
-<td data-label="入力と前提条件">本人が選んだ候補を指定。未選択分は個別に保存。</td>
-<td data-label="応答と失敗時の扱い">選択分を相談へ渡し、保存済みなら内容確認から再開。他人の下書きは返さない。</td>
+<td data-label="入力と前提条件">下書きの確認はRESUME。別の相談を始めるときだけSELECTにクエリ intent=start-consultation を付ける。</td>
+<td data-label="応答と失敗時の扱い">本人と入口、元の依頼、下書きのID・版を照合。別の相談では対象1件と新しい依頼IDを返す。再送時は同じIDを返す。</td>
 </tr>
 <tr>
 <td data-label="操作">内容確認</td>
@@ -1006,22 +1006,22 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="操作">最終処理</td>
-<td data-label="入力と前提条件">担当者が対象と版を確認。検証、Commit、Push、ドラフトPR作成を順に実行する。</td>
-<td data-label="応答と失敗時の扱い">本人のローカル認証と権限を確認。失敗時に後続を止め、理由と再開条件を表示する。</td>
+<td data-label="入力と前提条件">担当者がリポジトリ、作業ブランチ、提出先と選択の版を確認。検証、Commit、Push、ドラフトPR作成の順に進む。</td>
+<td data-label="応答と失敗時の扱い">本人の権限と提出先を確認。選択の版が古い要求は拒否し、変更後は差分、範囲、競合、検証と評価を再確認する。</td>
 </tr>
 <tr>
 <td data-label="操作">結果の再送</td>
-<td data-label="入力と前提条件">応答を失った端末が、再接続後に実際のブランチ、コミット、PRを照合する。</td>
+<td data-label="入力と前提条件">応答を失った端末が、再接続後に作業ブランチ、提出先、コミット、PRを照合する。</td>
 <td data-label="応答と失敗時の扱い">成功を確認できれば同じ結果を返す。成否が不明な間は重ねて作成しない。</td>
 </tr>
 <tr>
 <td data-label="操作">統合確認</td>
 <td data-label="入力と前提条件">ドラフトPR作成後は <code>REVIEW</code>。Runnerがオフラインなら状態を維持し、再接続後に再確認する。</td>
-<td data-label="応答と失敗時の扱い">追跡中のPRで確認できなければ <code>WAITING</code>。別の統合先を自動探索しない。</td>
+<td data-label="応答と失敗時の扱い">追跡中のPRで確認できなければ <code>WAITING</code>。別のPRを自動探索しない。</td>
 </tr>
 <tr>
-<td data-label="操作">統合先の指定</td>
-<td data-label="入力と前提条件">担当者が対象リポジトリとPR番号またはコミットSHAを指定。Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消しの有無を照合する。</td>
+<td data-label="操作">取り込みの根拠の指定</td>
+<td data-label="入力と前提条件">担当者が対象リポジトリとPR番号またはコミットSHAを指定。Runnerが同じ提出先への取り込み、検証済み変更との一致、取り消しの有無を照合する。</td>
 <td data-label="応答と失敗時の扱い">不一致なら理由を返し <code>WAITING</code> を維持。一致して取り消しがなければ根拠を記録し、完了条件を再確認する。自動マージは行わない。</td>
 </tr>
 <tr>

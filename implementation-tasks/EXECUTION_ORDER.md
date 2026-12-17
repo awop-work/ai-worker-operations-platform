@@ -4,7 +4,7 @@
 
 ## 進捗
 
-**180件中99件完了（55.0%）**。残りは通常作業66件と実機検証15件の計81件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
+**185件中116件完了（62.7%）**。残りは通常作業54件と実機検証15件の計69件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
 
 [正式チケット](./README.md#チケットの単位)の状態が `DONE` の実行単位を数えます。親チケットは含めません。PRの作成やマージは別に扱います。各作業の検証範囲は、チケットの確認結果と検証記録に記載します。
 
@@ -13,11 +13,11 @@
 | [R2-W00](#r2-w00) | 12 / 12 | 0 |
 | [R2-W01](#r2-w01) | 17 / 17 | 0 |
 | [R2-W02](#r2-w02) | 23 / 23 | 0 |
-| [R2-W03](#r2-w03) | 30 / 30 | 0 |
+| [R2-W03](#r2-w03) | 31 / 31 | 0 |
 | [R2-W04](#r2-w04) | 13 / 13 | 0 |
-| [R2-W05](#r2-w05) | 3 / 15 | 12 |
-| [R2-W06](#r2-w06) | 1 / 12 | 11 |
-| [R2-W07](#r2-w07) | 0 / 7 | 7 |
+| [R2-W05](#r2-w05) | 14 / 14 | 0 |
+| [R2-W06](#r2-w06) | 3 / 14 | 11 |
+| [R2-W07](#r2-w07) | 3 / 10 | 7 |
 | [R2-W08](#r2-w08) | 0 / 7 | 7 |
 | [R2-W09](#r2-w09) | 0 / 8 | 8 |
 | [R2-W10](#r2-w10) | 0 / 5 | 5 |
@@ -26,9 +26,9 @@
 | [R2-W13](#r2-w13) | 0 / 1 | 1 |
 | [R2-W14](#r2-w14) | 0 / 4 | 4 |
 | [R2-W15](#r2-w15) | 0 / 1 | 1 |
-| **通常作業の小計** | **99 / 165** | **66** |
+| **通常作業の小計** | **116 / 170** | **54** |
 | [実機検証](#実機検証) | 0 / 15 | 15 |
-| **全体** | **99 / 180** | **81** |
+| **全体** | **116 / 185** | **69** |
 
 R2-W00の[Mac配布物の事前検証](./17-phase-2/tickets/AWOP-17-07-C1.md)は実装と自動試験を完了しました。R2-W01の[更新ボタンと登録状態の引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md)では、手動更新とタスク受領の競合を隔離環境で確認しました。署名・公証済みDMGでの[初回起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新](./17-phase-2/tickets/AWOP-17-07-C5.md)が済むまで、配布と親チケットの受け入れは保留します。
 
@@ -40,7 +40,7 @@ R2-W02は[当初の15件](./summaries/2026-12/15/20261215T033003Z-R2-W02-coordin
 
 ## 開始の判断
 
-[通常作業165件](#実行単位の一覧)をR2-W00以降の区切りに並べ、[実機検証15件](#実機検証)は別に管理します。R2-W00は先行チケットのない作業です。以降の着手順は実機検証を含む依存関係から計算し、各作業を最も遅い先行チケットの次の段階に置きます。通常作業には段階に応じたR2-W番号を付けます。依存関係のない作業の完了を待つ必要はありません。依存欄に親IDがある場合は子の全成果と親の受け入れ確認が必要です。
+[通常作業170件](#実行単位の一覧)をR2-W00以降の区切りに並べ、[実機検証15件](#実機検証)は別に管理します。R2-W00は先行チケットのない作業です。以降の着手順は実機検証を含む依存関係から計算し、各作業を最も遅い先行チケットの次の段階に置きます。通常作業には段階に応じたR2-W番号を付けます。依存関係のない作業の完了を待つ必要はありません。依存欄に親IDがある場合は子の全成果と親の受け入れ確認が必要です。
 
 着手時は[共通規約](./README.md#着手条件)に従い、未決事項、環境、先行成果、実際の差分と予約を確認します。各チケットの「対応要件」「設計」「対応AC」と既存の動作・テストを照合し、維持する動作と今回変更する範囲を確認します。固定した契約で先行できる試験と、実物が必要な結合・受け入れを分けます。
 
@@ -101,6 +101,23 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 同じ版の公開契約からサーバーの `crates/awop-control-plane/contracts/operations.json` を更新し、`crates/awop-control-plane/tests/http_contract.rs` で既存117操作と追加20操作を照合しました。[受領・候補・優先度](./17-phase-2/tickets/AWOP-17-09-C1.md)と[顧客報告・受付](./17-phase-2/tickets/AWOP-17-19-C2.md)の追加分は、処理の実装までHTTP 501を返します。依存更新だけで後続の機能を完了にはしません。
 
+### R2-W05の確認結果と引き継ぎ
+
+R2-W05で確認した15件のうち、[報告前の元提案を訂正するAPI](./17-phase-2/tickets/AWOP-17-19-C18.md)は、[報告・受付の契約](./17-phase-2/tickets/AWOP-17-19-C2.md)だけに依存します。着手順ではR2-W03に1件、R2-W05に残り14件を計上しました。
+
+[各PRの対象版と検証記録](./summaries/2026-12/17/20261217T163300Z-R2-W05-integration-coordinator-attempt-01.md)には、先行して対応した下書きと一括再解析の5件も含みます。依存順の一覧では、このうち2件をR2-W06、3件をR2-W07に計上しています。
+
+| 利用者の操作 | 確認した結果 | 次の確認 |
+| --- | --- | --- |
+| Markdownの残りの下書きから相談する | [専用DBとWebの通信処理](./summaries/tickets/17-phase-2/AWOP-17-04-C7/20261217T163042Z-coordinator-attempt-01.md)で、下書きの確認後に「この内容で相談する」を押すと、元の依頼を保って新しい相談が1件だけできることを確認。両CLIでは模擬通信で再送と拒否を照合 | [依頼の承認から計画まで](./17-phase-2/tickets/AWOP-17-04.md)を、Webと両CLIから同じサーバーに接続して確認 |
+| 2つのリポジトリを一括再解析する | [両順序での確定](./summaries/tickets/17-phase-2/AWOP-17-15-C11/20261217T163042Z-coordinator-attempt-01.md)に成功。途中で対象自身が変わった下書き、古い版と権限失効時は拒否 | [構成マップの履歴](./17-phase-2/tickets/AWOP-17-15.md)を開いたまま、別の対象を確定したときの表示を照合 |
+| チケットの優先度を変え、実行先を選んで引き受ける | ブラウザーと模擬APIで並びの更新、権限失効、応答消失後の照会を確認 | [サーバーでの受領](./17-phase-2/tickets/AWOP-17-09-C4.md)と[2人・2台での同時操作](./17-phase-2/tickets/AWOP-17-09-C7.md) |
+| 追加の変更を申請し、承認後に作業を再開する | [Runner](./17-phase-2/tickets/AWOP-17-11-C5.md)の停止と再起動後の照合、[両CLIの工程実行](./17-phase-2/tickets/AWOP-17-13-C3.md)を模擬環境で確認 | [申請の受付と再開](./17-phase-2/tickets/AWOP-17-11.md)を実際の認可と照合 |
+| 自動修正が上限に達する | [専用DB](./17-phase-2/tickets/AWOP-17-10-C2.md)で検証と評価の失敗を通算し、3回修正した後は次を予約しないことを確認 | [再指示の確定](./17-phase-2/tickets/AWOP-17-10-C3.md)と[別の実行への引き継ぎ](./17-phase-2/tickets/AWOP-17-10-C9.md) |
+| AWOPへの報告を訂正・取消しする | [専用画面](./17-phase-2/tickets/AWOP-17-19-C7.md)から模擬APIで報告内容を再確認し、取消しと受付が重なった場合を確認 | [報告の保存、収集と取消し](./17-phase-2/tickets/AWOP-17-19-C3.md)を実際のDBで照合 |
+
+[PRの提出先](./summaries/tickets/17-phase-2/AWOP-17-14-C1/20261217T163300Z-coordinator-attempt-01.md)、[担当者への通知](./17-phase-2/tickets/AWOP-17-12-C1.md)、[管理用アカウント](./17-phase-2/tickets/AWOP-17-19-C12.md)は共通APIの定義と入力検査を確認しました。サーバーでの保存、配信、本人確認は後続です。
+
 ### R2-W04の確認結果と引き継ぎ
 
 [運用コマンドの確認](./17-phase-2/tickets/AWOP-17-03-C8.md)では、添付の消去待ちが残る間は台帳を確定せず、復旧後に同じコマンドで確定できることを確認しました。[復元先の世代と添付の検査](./17-phase-2/tickets/AWOP-17-20-C5.md)は後続です。
@@ -111,11 +128,13 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 [通常作業13件](#r2-w04)の確認を終えました。[対象PRと結合試験](./summaries/2026-12/17/20261217T015839Z-R2-W04-coordinator-attempt-01.md)に使用した版と確認範囲を記録しています。Runnerの重い作業は1台1件、秘密情報の検査は初期値2件で、所有者が1〜4件に設定します。Linuxの常駐受領は[起動処理](./17-phase-2/tickets/AWOP-17-08-C5.md)で接続します。
 
+[6件のPRをマージして取り込み、サーバーとWebのStaging配布を確認しました](./summaries/2026-12/17/20261217T113905Z-R2-W04-merge-coordinator-attempt-01.md)。
+
 [Stagingでのログイン復帰と失効](./17-phase-2/tickets/AWOP-17-22-C4.md)は実機検証で追跡します。通常作業の完了数には含めていません。
 
 ### R2-W03の確認結果と引き継ぎ
 
-当初の27件に[レビュー後の修正3件](./summaries/2026-12/16/20261216T083207Z-R2-W03-review-coordinator-attempt-01.md)を加え、計30件を確認しました。組み合わせた版と試験条件は[結合確認の記録](./summaries/2026-12/15/20261215T170533Z-R2-W03-integration-coordinator-attempt-01.md)にまとめました。[Macでの調査用の隔離と進捗の再確認](./summaries/2026-12/16/20261216T001834Z-R2-W03-integration-coordinator-attempt-02.md)も行いました。以下の実機検証と後続の結合確認は残っています。
+当初の27件に[レビュー後の修正3件](./summaries/2026-12/16/20261216T083207Z-R2-W03-review-coordinator-attempt-01.md)を加え、計30件を確認しました。組み合わせた版と試験条件は[結合確認の記録](./summaries/2026-12/15/20261215T170533Z-R2-W03-integration-coordinator-attempt-01.md)にまとめました。[Macでの調査用の隔離と進捗の再確認](./summaries/2026-12/16/20261216T001834Z-R2-W03-integration-coordinator-attempt-02.md)も行いました。以下の実機検証と後続の結合確認は残っています。 上の進捗表には、[R2-W05で対応した訂正API](#r2-w05の確認結果と引き継ぎ)も依存順で加えています。
 
 3件とも元の作業が終わった後に、同じPRで修正・再検証しました。[着手順の一覧](#r2-w03)では元の作業と同じ先行成果を示し、修正対象の版と確認結果を各チケットに記載しています。
 
@@ -145,7 +164,7 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 | 利用者の操作 | 今回確かめた範囲 | 次に実際の操作で確認する区間 |
 | --- | --- | --- |
 | GitHubと連携し、ログアウトする | 模擬認証で本人の照合と再認可を確認。[Chromeの2タブからサーバーと専用DBまで](./summaries/tickets/17-phase-2/AWOP-17-02-C5/20261215T040106Z-coordinator-attempt-01.md)を通し、ログアウトしたセッションの連携情報だけが消え、両タブで再取得が止まることを確認 | [登録と初回解析](./17-phase-2/tickets/AWOP-17-02-C4.md)で、本人とAppの権限が両方有効なときだけ登録と解析予約が残ること |
-| Markdownから依頼を作る | 両CLIから模擬サーバーまで、選択、訂正、再開を確認。選択だけでは開始せず、ファイルの保存場所も送らない | [候補の保存](./17-phase-2/tickets/AWOP-17-04-C3.md)と[Webでの再開](./17-phase-2/tickets/AWOP-17-04-C5.md)で同じ版を照合 |
+| Markdownから依頼を作る | 両CLIから模擬サーバーまで選択、訂正、再開を確認。選択だけでは作業を始めず、ファイルの保存場所も送らない | [R2-W05の結合確認](./summaries/tickets/17-phase-2/AWOP-17-04-C7/20261217T163042Z-coordinator-attempt-01.md)まで進行。両CLIとWebから同じサーバーまで通して照合 |
 | 調査と実装を依頼する | 専用DBで両方の初期割当が残り、調査待ちの実装が実行対象に入らないことを確認 | [調査結果の反映](./17-phase-2/tickets/AWOP-17-05-C4.md)後、[受領の再判定](./17-phase-2/tickets/AWOP-17-09-C3.md)で正しい対象だけを予約できること |
 | 構成マップの履歴からファイルを開く | 専用DB、履歴API、Webを通し、5版のリンクを照合。別の試験で関数とモジュールを含む初回確定、改名、再更新、変更なしの4版を保存し、各版の読み込み・呼び出しと出典を確認。関係不明と確認済み0件を区別。改名前の版では当時のパスを使い、根拠がない版と削除後にはリンクを表示しない | [再解析を再開](./17-phase-2/tickets/AWOP-17-15-C3.md)し、[増分反映](./17-phase-2/tickets/AWOP-17-16-C4.md)と競合しても履歴に重複や取り違えがないこと |
 | Linux版を導入・更新する | 試験用署名でARM64の個人導入、コンテナ2種への組み込み、手動更新を確認。全経路で改変を拒否。AMD64はビルドと形式の確認まで | [Mac版未導入機](./17-phase-2/tickets/AWOP-17-08-C9.md)と[登録・再接続](./17-phase-2/tickets/AWOP-17-08-C7.md)は実機検証に残す |
@@ -159,12 +178,12 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 | Web・RunnerでTaskを受領した直後に通信が切れる | [専用DBとHTTP処理](./17-phase-2/tickets/AWOP-17-01.md)の応答をWebとRunnerに渡し、元の実行だけを表示・復元。解除後の再割り当てと権限失効も確認 | [通常起動したMac](./17-phase-2/tickets/AWOP-17-23-C4.md)と[ARM64コンテナ](./17-phase-2/tickets/AWOP-17-08-C7.md)で、実際の受領からWebへの結果返送までを追跡 |
 | 担当変更・解除の応答が届かない | [専用DB・HTTP応答と担当者欄の描画試験](./summaries/tickets/17-phase-2/AWOP-17-01/20261214T162015Z-coordinator-attempt-02.md)で、保存済み・未保存・失効を照合。先に照会が確定した後の遅延要求を拒否し、再読み込みでも変更は1回。[再ログイン時](./summaries/tickets/17-phase-2/AWOP-17-01/20261214T172601Z-coordinator-attempt-03.md)は旧認証の失効と遅延変更の拒否を確認して現在の担当者を表示 | [実ブラウザと稼働サーバーでの通し試験](./17-phase-2/tickets/AWOP-17-01-C6.md)で同一タブでの再ログインから次の手動操作まで確認 |
 | 非公開リポジトリを追加 | 本人とAppの権限、旧登録との重複判定、再認可とログイン失効の契約 | [連携と初期解析](./17-phase-2/tickets/AWOP-17-02-C4.md)。保留時は登録も解析予約も残さないこと |
-| 候補から依頼を作成 | 候補ID・版の契約と下書きの保持期限を検証 | [保存](./17-phase-2/tickets/AWOP-17-04-C3.md)後に[画面から再開](./17-phase-2/tickets/AWOP-17-04-C5.md)し、古い版で確定できないこと |
+| 候補から依頼を作成 | [別の相談の開始と保持期限](./summaries/tickets/17-phase-2/AWOP-17-04-C7/20261217T163042Z-coordinator-attempt-01.md)を専用DBで確認。古い版は拒否 | [承認後の計画作成](./17-phase-2/tickets/AWOP-17-04.md)と両CLIからの操作を照合 |
 | Runnerを登録・置き換え | 現行Webの発行要求からサーバー、専用DB、状態再取得、登録解除まで確認。新しい名前付き要求は現行サーバーが拒否。所有者判定と連携失効は別途検証 | [Webから指定した旧IDだけがMacでの登録成功時に失効することをDBと照合](./17-phase-2/tickets/AWOP-17-06-C6.md) |
 | Mac版を導入・更新 | 通知からの手動操作、起動前の照合、受領と更新の競合を合成データで確認 | [署名・公証済みDMGでのFinder起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新と登録引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C5.md)を同じ版で確認 |
 | コンテナ版を使う | GNU版の両CPUのビルド、ARM64のTLSと登録保護。[別コンテナでAIとテストの許可先・書き込み範囲を分離](./17-phase-2/tickets/AWOP-17-08-C3.md)し、通常起動から模擬先への固定HTTPS GETと拒否を確認。[登録・許可・状態照会](./17-phase-2/tickets/AWOP-17-08-C4.md)は隔離した2台と模擬HTTPSで、[本人メニュー・設定と日本語ヘルプ](./17-phase-2/tickets/AWOP-17-08-C6.md)は模擬APIで検証 | [通常Taskの実行制限](./17-phase-2/tickets/AWOP-17-08-C10.md)と[両CLIの通常手順](./17-phase-2/tickets/AWOP-17-13-C3.md)を実装し、[Mac版未導入機での起動とTLS](./17-phase-2/tickets/AWOP-17-08-C9.md)と[2人での受領・再接続・結果返送](./17-phase-2/tickets/AWOP-17-08-C7.md)を確認 |
 | AIに調査・実装を依頼 | 6分野の選択と理由を記録する設計 | [両CLIの実機照合](./17-phase-2/tickets/AWOP-17-13-C6.md)で選択、実行、運営用記録を突合 |
-| 一括再解析を依頼して履歴を開く | 予約処理と画面を個別に試験。画面には合成応答を使用 | [予約の確定直後に応答を失った場合](./17-phase-2/tickets/AWOP-17-15-C3.md)に[元のIDで照会](./17-phase-2/tickets/AWOP-17-15-C5.md)し、予約が重複せず[履歴](./17-phase-2/tickets/AWOP-17-15-C6.md)に同じ対象・版が表示されること |
+| 一括再解析を依頼して履歴を開く | [専用DBの応答とWebの読み取り処理](./summaries/tickets/17-phase-2/AWOP-17-15-C3/20261217T155254Z-coordinator-attempt-01.md)で応答消失後の元の予約、下書き・履歴・確定版を照合 | [どちらの順でも確定できること](./summaries/tickets/17-phase-2/AWOP-17-15-C11/20261217T163042Z-coordinator-attempt-01.md)を確認済み。履歴を閲覧中の画面で選択位置を照合 |
 | 改善を報告・採用 | 重複報告の保存と集約の設計、Web 8操作・Runner 4操作の公開契約 | [集約](./17-phase-2/tickets/AWOP-17-18-C6.md)後の[画面](./17-phase-2/tickets/AWOP-17-18-C8.md)と[採用結果](./17-phase-2/tickets/AWOP-17-18-C7.md)を照合し、依頼が一度だけ作られること。[2台のRunnerから同時に報告](./17-phase-2/tickets/AWOP-17-18-C10.md)しても出典が失われないこと |
 | バックアップ失敗を確認 | 従来の通知画面と権限の再確認を合成応答で検証 | [障害発生](./17-phase-2/tickets/AWOP-17-20-C3.md)から[通知表示](./17-phase-2/tickets/AWOP-17-20-C9.md)まで。開発チーム全員と非参加者の違い、退会後の非表示 |
 | 検証済みの版を導入 | 検証・導入前後の照合と誤った書き込みの拒否を隔離環境で確認 | [配布物の保護](./17-phase-2/tickets/AWOP-17-22-C2.md)から[運用確認](./17-phase-2/tickets/AWOP-17-25-C6.md)まで。版や環境が異なれば停止すること |
@@ -195,7 +214,7 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 ## 実行単位の一覧
 
-通常作業165件（554人日）の着手順です。先行チケットが[実機検証](#実機検証)にある場合は、その結果も確認します。
+通常作業170件（567人日）の着手順です。先行チケットが[実機検証](#実機検証)にある場合は、その結果も確認します。
 
 ### R2-W00
 
@@ -293,6 +312,7 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 | [AWOP-17-17-C10 Rubyの宣言と参照](./17-phase-2/tickets/AWOP-17-17-C10.md) | awop-runner | 4 | [AWOP-17-15-C4](./17-phase-2/tickets/AWOP-17-15-C4.md) | `DONE` |
 | [AWOP-17-19-C6 本体改善の確認方法だけを提案する](./17-phase-2/tickets/AWOP-17-19-C6.md) | awop-runner | 3 | [AWOP-17-19-C2](./17-phase-2/tickets/AWOP-17-19-C2.md) | `DONE` |
 | [AWOP-17-19-C10 本体提案の記録と見送り・優先順位の契約](./17-phase-2/tickets/AWOP-17-19-C10.md) | awop-protocol | 3 | [AWOP-17-19-C2](./17-phase-2/tickets/AWOP-17-19-C2.md) | `DONE` |
+| [AWOP-17-19-C18 報告前の元提案を訂正するAPI契約](./17-phase-2/tickets/AWOP-17-19-C18.md) | awop-protocol | 2 | [AWOP-17-19-C2](./17-phase-2/tickets/AWOP-17-19-C2.md) | `DONE` |
 | [AWOP-17-20-C3 本番スケジュール、世代保持と失敗通知](./17-phase-2/tickets/AWOP-17-20-C3.md) | awop-control-plane | 4 | [AWOP-17-20-C1](./17-phase-2/tickets/AWOP-17-20-C1.md)、[AWOP-17-20-C2](./17-phase-2/tickets/AWOP-17-20-C2.md) | `DONE` |
 | [AWOP-17-20-C10 削除の応答を失ったバックアップの世代整理を再開する](./17-phase-2/tickets/AWOP-17-20-C10.md) | awop-control-plane | 2 | [AWOP-17-20-C1](./17-phase-2/tickets/AWOP-17-20-C1.md)、[AWOP-17-20-C2](./17-phase-2/tickets/AWOP-17-20-C2.md) | `DONE` |
 | [AWOP-17-20-C8 開発チーム全員へのバックアップ通知の閲覧契約](./17-phase-2/tickets/AWOP-17-20-C8.md) | awop-protocol | 1 | [AWOP-17-20-C1](./17-phase-2/tickets/AWOP-17-20-C1.md)、[AWOP-17-20-C2](./17-phase-2/tickets/AWOP-17-20-C2.md) | `DONE` |
@@ -321,33 +341,34 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
-| [AWOP-17-03-C5 削除が確定しない場合の運営手順](./17-phase-2/tickets/AWOP-17-03-C5.md) | ai-worker-operations-platform | 2 | [AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md)、[AWOP-17-03-C4](./17-phase-2/tickets/AWOP-17-03-C4.md) | `BACKLOG` |
+| [AWOP-17-03-C5 削除が確定しない場合の運営手順](./17-phase-2/tickets/AWOP-17-03-C5.md) | ai-worker-operations-platform | 2 | [AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md)、[AWOP-17-03-C4](./17-phase-2/tickets/AWOP-17-03-C4.md) | `DONE` |
 | [AWOP-17-03-C7 プロジェクト削除の中断時に添付を保護する](./17-phase-2/tickets/AWOP-17-03-C7.md) | awop-control-plane | 3 | [AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md) | `DONE` |
-| [AWOP-17-04-C3 候補の永続化と自動削除](./17-phase-2/tickets/AWOP-17-04-C3.md) | awop-control-plane | 4 | [AWOP-17-04-C2](./17-phase-2/tickets/AWOP-17-04-C2.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md) | `BACKLOG` |
-| [AWOP-17-09-C5 候補・優先度編集と実行先の選択](./17-phase-2/tickets/AWOP-17-09-C5.md) | awop-web | 4 | [AWOP-17-09-C1](./17-phase-2/tickets/AWOP-17-09-C1.md)、[AWOP-17-05-C5](./17-phase-2/tickets/AWOP-17-05-C5.md)、[AWOP-17-06-C4](./17-phase-2/tickets/AWOP-17-06-C4.md)、[AWOP-17-01-C3](./17-phase-2/tickets/AWOP-17-01-C3.md) | `BACKLOG` |
-| [AWOP-17-10-C2 修正回数と待機の遷移](./17-phase-2/tickets/AWOP-17-10-C2.md) | awop-workflow | 4 | [AWOP-17-10-C1](./17-phase-2/tickets/AWOP-17-10-C1.md)、[AWOP-17-09-C3](./17-phase-2/tickets/AWOP-17-09-C3.md) | `BACKLOG` |
+| [AWOP-17-04-C3 候補の永続化と自動削除](./17-phase-2/tickets/AWOP-17-04-C3.md) | awop-control-plane | 4 | [AWOP-17-04-C2](./17-phase-2/tickets/AWOP-17-04-C2.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md) | `DONE` |
+| [AWOP-17-09-C5 候補・優先度編集と実行先の選択](./17-phase-2/tickets/AWOP-17-09-C5.md) | awop-web | 4 | [AWOP-17-09-C1](./17-phase-2/tickets/AWOP-17-09-C1.md)、[AWOP-17-05-C5](./17-phase-2/tickets/AWOP-17-05-C5.md)、[AWOP-17-06-C4](./17-phase-2/tickets/AWOP-17-06-C4.md)、[AWOP-17-01-C3](./17-phase-2/tickets/AWOP-17-01-C3.md) | `DONE` |
+| [AWOP-17-10-C2 修正回数と待機の遷移](./17-phase-2/tickets/AWOP-17-10-C2.md) | awop-workflow | 4 | [AWOP-17-10-C1](./17-phase-2/tickets/AWOP-17-10-C1.md)、[AWOP-17-09-C3](./17-phase-2/tickets/AWOP-17-09-C3.md) | `DONE` |
 | [AWOP-17-10-C8 自動修正の停止後に同じ実行での再開を防ぐ](./17-phase-2/tickets/AWOP-17-10-C8.md) | awop-runner | 1 | [AWOP-17-10-C4](./17-phase-2/tickets/AWOP-17-10-C4.md) | `DONE` |
-| [AWOP-17-11-C5 追加修正の申請と作業状態の照合](./17-phase-2/tickets/AWOP-17-11-C5.md) | awop-runner | 5 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md)、[AWOP-17-10-C4](./17-phase-2/tickets/AWOP-17-10-C4.md)、[AWOP-17-09-C6](./17-phase-2/tickets/AWOP-17-09-C6.md) | `BACKLOG` |
-| [AWOP-17-12-C1 通知種別と既読位置の契約](./17-phase-2/tickets/AWOP-17-12-C1.md) | awop-protocol | 2 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md) | `BACKLOG` |
-| [AWOP-17-13-C3 両CLIの通常手順と読み書きの制限](./17-phase-2/tickets/AWOP-17-13-C3.md) | awop-runner | 4 | [AWOP-17-13-C2](./17-phase-2/tickets/AWOP-17-13-C2.md)、[AWOP-17-08-C3](./17-phase-2/tickets/AWOP-17-08-C3.md)、[AWOP-17-10-C4](./17-phase-2/tickets/AWOP-17-10-C4.md)、[AWOP-17-04-C4](./17-phase-2/tickets/AWOP-17-04-C4.md)、[AWOP-17-08-C10](./17-phase-2/tickets/AWOP-17-08-C10.md)、[AWOP-17-08-C4](./17-phase-2/tickets/AWOP-17-08-C4.md) | `BACKLOG` |
-| [AWOP-17-14-C1 Git操作・統合確認・監査状態の契約](./17-phase-2/tickets/AWOP-17-14-C1.md) | awop-protocol | 2 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md) | `BACKLOG` |
-| [AWOP-17-15-C3 解析の再開判定と一括処理の制御](./17-phase-2/tickets/AWOP-17-15-C3.md) | awop-control-plane | 4 | [AWOP-17-15-C2](./17-phase-2/tickets/AWOP-17-15-C2.md)、[AWOP-17-02-C4](./17-phase-2/tickets/AWOP-17-02-C4.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md) | `BACKLOG` |
+| [AWOP-17-11-C5 追加修正の申請と作業状態の照合](./17-phase-2/tickets/AWOP-17-11-C5.md) | awop-runner | 5 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md)、[AWOP-17-10-C4](./17-phase-2/tickets/AWOP-17-10-C4.md)、[AWOP-17-09-C6](./17-phase-2/tickets/AWOP-17-09-C6.md) | `DONE` |
+| [AWOP-17-12-C1 通知種別と既読位置の契約](./17-phase-2/tickets/AWOP-17-12-C1.md) | awop-protocol | 2 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md) | `DONE` |
+| [AWOP-17-13-C3 両CLIの通常手順と読み書きの制限](./17-phase-2/tickets/AWOP-17-13-C3.md) | awop-runner | 4 | [AWOP-17-13-C2](./17-phase-2/tickets/AWOP-17-13-C2.md)、[AWOP-17-08-C3](./17-phase-2/tickets/AWOP-17-08-C3.md)、[AWOP-17-10-C4](./17-phase-2/tickets/AWOP-17-10-C4.md)、[AWOP-17-04-C4](./17-phase-2/tickets/AWOP-17-04-C4.md)、[AWOP-17-08-C10](./17-phase-2/tickets/AWOP-17-08-C10.md)、[AWOP-17-08-C4](./17-phase-2/tickets/AWOP-17-08-C4.md) | `DONE` |
+| [AWOP-17-14-C1 Git操作・統合確認・監査状態の契約](./17-phase-2/tickets/AWOP-17-14-C1.md) | awop-protocol | 2 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md) | `DONE` |
+| [AWOP-17-15-C3 解析の再開判定と一括処理の制御](./17-phase-2/tickets/AWOP-17-15-C3.md) | awop-control-plane | 4 | [AWOP-17-15-C2](./17-phase-2/tickets/AWOP-17-15-C2.md)、[AWOP-17-02-C4](./17-phase-2/tickets/AWOP-17-02-C4.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md) | `DONE` |
 | [AWOP-17-19-C11 開いている問い合わせの報告元を再取得する](./17-phase-2/tickets/AWOP-17-19-C11.md) | awop-web | 1 | [AWOP-17-19-C8](./17-phase-2/tickets/AWOP-17-19-C8.md) | `DONE` |
-| [AWOP-17-19-C18 報告前の元提案を訂正するAPI契約](./17-phase-2/tickets/AWOP-17-19-C18.md) | awop-protocol | 2 | [AWOP-17-19-C2](./17-phase-2/tickets/AWOP-17-19-C2.md) | `BACKLOG` |
-| [AWOP-17-19-C7 顧客側の報告確認と取消し](./17-phase-2/tickets/AWOP-17-19-C7.md) | awop-web | 3 | [AWOP-17-19-C2](./17-phase-2/tickets/AWOP-17-19-C2.md)、[AWOP-17-18-C8](./17-phase-2/tickets/AWOP-17-18-C8.md)、[AWOP-17-19-C18](./17-phase-2/tickets/AWOP-17-19-C18.md) | `BACKLOG` |
-| [AWOP-17-19-C12 AWOP管理者の権限と管理者設定のAPI契約](./17-phase-2/tickets/AWOP-17-19-C12.md) | awop-protocol | 3 | [AWOP-17-19-C8](./17-phase-2/tickets/AWOP-17-19-C8.md)、[AWOP-17-19-C10](./17-phase-2/tickets/AWOP-17-19-C10.md) | `BACKLOG` |
+| [AWOP-17-19-C7 顧客側の報告確認と取消し](./17-phase-2/tickets/AWOP-17-19-C7.md) | awop-web | 3 | [AWOP-17-19-C2](./17-phase-2/tickets/AWOP-17-19-C2.md)、[AWOP-17-18-C8](./17-phase-2/tickets/AWOP-17-18-C8.md)、[AWOP-17-19-C18](./17-phase-2/tickets/AWOP-17-19-C18.md) | `DONE` |
+| [AWOP-17-19-C12 AWOP管理者の権限と管理者設定のAPI契約](./17-phase-2/tickets/AWOP-17-19-C12.md) | awop-protocol | 3 | [AWOP-17-19-C8](./17-phase-2/tickets/AWOP-17-19-C8.md)、[AWOP-17-19-C10](./17-phase-2/tickets/AWOP-17-19-C10.md) | `DONE` |
 
 ### R2-W06
 
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
 | [AWOP-17-03-C8 添付の消去完了を運用コマンドでも確認する](./17-phase-2/tickets/AWOP-17-03-C8.md) | awop-control-plane | 2 | [AWOP-17-03-C7](./17-phase-2/tickets/AWOP-17-03-C7.md) | `DONE` |
+| [AWOP-17-04-C6 下書きから別の相談を始める操作の定義](./17-phase-2/tickets/AWOP-17-04-C6.md) | awop-protocol | 2 | [AWOP-17-04-C1](./17-phase-2/tickets/AWOP-17-04-C1.md)、[AWOP-17-04-C3](./17-phase-2/tickets/AWOP-17-04-C3.md)、[AWOP-17-04-C4](./17-phase-2/tickets/AWOP-17-04-C4.md)、[AWOP-17-04-C5](./17-phase-2/tickets/AWOP-17-04-C5.md) | `DONE` |
 | [AWOP-17-05-C4 調査結果の検証と同一IDへの反映](./17-phase-2/tickets/AWOP-17-05-C4.md) | awop-control-plane | 5 | [AWOP-17-05-C3](./17-phase-2/tickets/AWOP-17-05-C3.md)、[AWOP-17-04-C3](./17-phase-2/tickets/AWOP-17-04-C3.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md)、[AWOP-17-06-C3](./17-phase-2/tickets/AWOP-17-06-C3.md) | `BACKLOG` |
 | [AWOP-17-10-C5 Task詳細での訂正と実行指示](./17-phase-2/tickets/AWOP-17-10-C5.md) | awop-web | 2 | [AWOP-17-10-C1](./17-phase-2/tickets/AWOP-17-10-C1.md)、[AWOP-17-09-C5](./17-phase-2/tickets/AWOP-17-09-C5.md) | `BACKLOG` |
 | [AWOP-17-11-C2 契約内で続行できる作業と承認待ち](./17-phase-2/tickets/AWOP-17-11-C2.md) | awop-workflow | 4 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md)、[AWOP-17-10-C2](./17-phase-2/tickets/AWOP-17-10-C2.md) | `BACKLOG` |
 | [AWOP-17-13-C4 Evaluatorから調査・実装へ確認手順を展開](./17-phase-2/tickets/AWOP-17-13-C4.md) | awop-runner | 4 | [AWOP-17-13-C1](./17-phase-2/tickets/AWOP-17-13-C1.md)、[AWOP-17-13-C3](./17-phase-2/tickets/AWOP-17-13-C3.md)、[AWOP-17-11-C5](./17-phase-2/tickets/AWOP-17-11-C5.md) | `BACKLOG` |
 | [AWOP-17-14-C2 本人のGit認証と通知欠落後の照合](./17-phase-2/tickets/AWOP-17-14-C2.md) | awop-runner | 5 | [AWOP-17-14-C1](./17-phase-2/tickets/AWOP-17-14-C1.md)、[AWOP-17-01-C4](./17-phase-2/tickets/AWOP-17-01-C4.md) | `BACKLOG` |
 | [AWOP-17-14-C6 自動操作の設定と手動の統合確認](./17-phase-2/tickets/AWOP-17-14-C6.md) | awop-web | 3 | [AWOP-17-14-C1](./17-phase-2/tickets/AWOP-17-14-C1.md) | `BACKLOG` |
+| [AWOP-17-15-C11 一括再解析した下書きを続けて確定する](./17-phase-2/tickets/AWOP-17-15-C11.md) | awop-control-plane | 3 | [AWOP-17-15-C2](./17-phase-2/tickets/AWOP-17-15-C2.md)、[AWOP-17-15-C3](./17-phase-2/tickets/AWOP-17-15-C3.md) | `DONE` |
 | [AWOP-17-18-C3 手戻りの発生日と出典の判定](./17-phase-2/tickets/AWOP-17-18-C3.md) | awop-workflow | 4 | [AWOP-17-18-C2](./17-phase-2/tickets/AWOP-17-18-C2.md)、[AWOP-17-10-C2](./17-phase-2/tickets/AWOP-17-10-C2.md) | `BACKLOG` |
 | [AWOP-17-18-C5 開発中の検出と読取専用の改善解析](./17-phase-2/tickets/AWOP-17-18-C5.md) | awop-runner | 4 | [AWOP-17-18-C2](./17-phase-2/tickets/AWOP-17-18-C2.md)、[AWOP-17-13-C3](./17-phase-2/tickets/AWOP-17-13-C3.md)、[AWOP-17-15-C4](./17-phase-2/tickets/AWOP-17-15-C4.md)、[AWOP-17-11-C5](./17-phase-2/tickets/AWOP-17-11-C5.md) | `BACKLOG` |
 | [AWOP-17-19-C13 管理者登録の保存と初回登録・復旧コマンド](./17-phase-2/tickets/AWOP-17-19-C13.md) | awop-control-plane | 5 | [AWOP-17-19-C12](./17-phase-2/tickets/AWOP-17-19-C12.md) | `BACKLOG` |
@@ -358,11 +379,14 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
+| [AWOP-17-04-C7 下書きから新しい相談を一度だけ保存する](./17-phase-2/tickets/AWOP-17-04-C7.md) | awop-control-plane | 4 | [AWOP-17-04-C3](./17-phase-2/tickets/AWOP-17-04-C3.md)、[AWOP-17-04-C6](./17-phase-2/tickets/AWOP-17-04-C6.md) | `DONE` |
+| [AWOP-17-04-C8 確認した下書きから別の相談を開く](./17-phase-2/tickets/AWOP-17-04-C8.md) | awop-web | 2 | [AWOP-17-04-C5](./17-phase-2/tickets/AWOP-17-04-C5.md)、[AWOP-17-04-C6](./17-phase-2/tickets/AWOP-17-04-C6.md) | `DONE` |
+| [AWOP-17-04-C9 両CLIで確認した下書きから別の相談を始める](./17-phase-2/tickets/AWOP-17-04-C9.md) | awop-runner | 2 | [AWOP-17-04-C4](./17-phase-2/tickets/AWOP-17-04-C4.md)、[AWOP-17-04-C6](./17-phase-2/tickets/AWOP-17-04-C6.md) | `DONE` |
 | [AWOP-17-08-C5 自動起動・更新・解除のライフサイクル](./17-phase-2/tickets/AWOP-17-08-C5.md) | awop-runner | 5 | [AWOP-17-08-C8](./17-phase-2/tickets/AWOP-17-08-C8.md)、[AWOP-17-08-C4](./17-phase-2/tickets/AWOP-17-08-C4.md)、[AWOP-17-23-C2](./17-phase-2/tickets/AWOP-17-23-C2.md)、[AWOP-17-08-C10](./17-phase-2/tickets/AWOP-17-08-C10.md)、[AWOP-17-13-C3](./17-phase-2/tickets/AWOP-17-13-C3.md) | `BACKLOG` |
 | [AWOP-17-09-C4 候補照会と受領のサーバー処理](./17-phase-2/tickets/AWOP-17-09-C4.md) | awop-control-plane | 5 | [AWOP-17-09-C3](./17-phase-2/tickets/AWOP-17-09-C3.md)、[AWOP-17-06-C3](./17-phase-2/tickets/AWOP-17-06-C3.md)、[AWOP-17-05-C4](./17-phase-2/tickets/AWOP-17-05-C4.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md)、[AWOP-17-01-C2](./17-phase-2/tickets/AWOP-17-01-C2.md)、[AWOP-17-04-C3](./17-phase-2/tickets/AWOP-17-04-C3.md) | `BACKLOG` |
 | [AWOP-17-11-C3 再承認時の全停止と再開の一意性](./17-phase-2/tickets/AWOP-17-11-C3.md) | awop-workflow | 4 | [AWOP-17-11-C2](./17-phase-2/tickets/AWOP-17-11-C2.md) | `BACKLOG` |
 | [AWOP-17-11-C6 追加修正の判断と計画見直し画面](./17-phase-2/tickets/AWOP-17-11-C6.md) | awop-web | 4 | [AWOP-17-11-C1](./17-phase-2/tickets/AWOP-17-11-C1.md)、[AWOP-17-10-C5](./17-phase-2/tickets/AWOP-17-10-C5.md) | `BACKLOG` |
-| [AWOP-17-14-C3 リモート基準ブランチの統合証明](./17-phase-2/tickets/AWOP-17-14-C3.md) | awop-runner | 4 | [AWOP-17-14-C2](./17-phase-2/tickets/AWOP-17-14-C2.md) | `BACKLOG` |
+| [AWOP-17-14-C3 PRの提出先への統合確認](./17-phase-2/tickets/AWOP-17-14-C3.md) | awop-runner | 4 | [AWOP-17-14-C2](./17-phase-2/tickets/AWOP-17-14-C2.md) | `BACKLOG` |
 | [AWOP-17-18-C4 本人のRunnerへの解析予約と停止](./17-phase-2/tickets/AWOP-17-18-C4.md) | awop-control-plane | 5 | [AWOP-17-18-C3](./17-phase-2/tickets/AWOP-17-18-C3.md)、[AWOP-17-03-C3](./17-phase-2/tickets/AWOP-17-03-C3.md)、[AWOP-17-06-C3](./17-phase-2/tickets/AWOP-17-06-C3.md)、[AWOP-17-15-C3](./17-phase-2/tickets/AWOP-17-15-C3.md) | `BACKLOG` |
 | [AWOP-17-19-C14 管理者設定の受付と管理操作の認可](./17-phase-2/tickets/AWOP-17-19-C14.md) | awop-control-plane | 4 | [AWOP-17-19-C12](./17-phase-2/tickets/AWOP-17-19-C12.md)、[AWOP-17-19-C13](./17-phase-2/tickets/AWOP-17-19-C13.md)、[AWOP-17-19-C16](./17-phase-2/tickets/AWOP-17-19-C16.md) | `BACKLOG` |
 

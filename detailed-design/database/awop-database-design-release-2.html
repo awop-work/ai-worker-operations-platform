@@ -7664,7 +7664,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="記録">統合結果</td>
-<td data-label="保存・照合する条件">検証した変更と基準ブランチに取り込まれた変更を対応付ける。監査記録の保存に失敗しても成立済みの結果を取り消さず、架空の監査IDを記録しない。</td>
+<td data-label="保存・照合する条件">チケットとリポジトリごとにPRの提出先、選択の版、検証記録と取り込み結果を対応付ける。以前の版では完了にしない。監査記録の保存に失敗しても成立済みの結果を取り消さず、架空の監査IDを記録しない。</td>
 </tr>
 <tr>
 <td data-label="記録">構成マップ</td>
@@ -7695,7 +7695,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="対象">未選択の依頼候補</td>
-<td data-label="起算点と保持条件">候補ごとに保存時点と依頼者を対応付け、保存から30日後に削除する。承認した契約とその版は削除対象に含めない。</td>
+<td data-label="起算点と保持条件">未選択分は保存から30日後に削除する。別の相談を始めたら、元の依頼と下書きのID・版に新しい依頼を一意に対応付ける。承認済みの契約とその版は残す。</td>
 </tr>
 <tr>
 <td data-label="対象">根拠と添付</td>

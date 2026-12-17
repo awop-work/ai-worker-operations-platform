@@ -287,7 +287,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <li><strong>実行</strong>には、作業を担当した端末、処理結果、検証の根拠を記録します。中断から再開しても同じチケットで経緯を追えます。</li>
 </ol>
 <blockquote>
-<p>変更を伴う実装の完了には、検証と評価の合格に加え、検証した変更が基準ブランチに取り込まれたことの確認が必要です。</p>
+<p>変更を伴う実装の完了には、検証と評価の合格に加え、検証した変更がPRの提出先に取り込まれたことの確認が必要です。</p>
 </blockquote>
 <div class="ref"><b>参照</b>要件03 依頼と契約　/　要件04 完了の判定　/　要件07 再承認　/　AC-02、AC-16、AC-28</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>02　 /　 32</b></footer></section>
 <section tabindex="-1" id="p3" class="system compact" data-part="1-2" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>01</b>システムの全体像</div><h2>AWOPを構成する4つの要素</h2><div class="prose"><p><strong>Protocolは、Web、Control Plane、Local Runnerに共通する通信契約を定めるレイヤーです。</strong> たとえば、Local Runnerが返した実行結果をWebで元のチケットに紐づけて表示するには、3つのアプリケーションで識別子の扱いをそろえる必要があります。</p>
@@ -567,7 +567,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <div class="ref"><b>参照</b>要件09 画面　/　要件09 通知　/　AC-22、AC-29</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>07　 /　 32</b></footer></section>
 <section tabindex="-1" id="p8" class="system compact" data-part="3-1" style="--font: 15.400000000000002px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>03　依頼とチケットの受領</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>03</b>依頼とチケットの受領</div><h2>非公開の相談から実行計画へ</h2><div class="prose"><p>相談を<strong>依頼（Request）</strong>、実行してよい範囲と完了条件の合意を<strong>作業契約（Task Contract）</strong>、担当者が引き受ける一つの作業を<strong>チケット（Task）</strong>と呼びます。調査と実装には別々のチケットを使います。</p>
 <h3 id="入力と承認の範囲">入力と承認の範囲</h3>
-<p>WebチャットはMarkdownのアップロード、Runner上の対話はローカルパスの指定に対応します。書式は自由です。複数の要望は候補ごとに下書きを管理し、本人が訂正・選択できます。未選択の候補は本人だけが再開でき、未選択のまま保存から30日で削除されます。</p>
+<p>WebチャットはMarkdownのアップロード、Runner上の対話はローカルパスの指定に対応します。書式は自由です。複数の要望は候補ごとに下書きを管理し、本人が訂正・選択できます。残りの下書きは本人だけが開けます。内容を確認して相談を始めると、先の依頼を残して別の相談ができます。未選択のまま保存から30日で削除されます。</p>
 <p>依頼者のRunnerで計画を立てるAIをSupervisorと呼びます。Supervisorは不明点を質問し、目的、受け入れ条件、対象、許可・除外範囲、制約、検証方法、リスクと根拠をまとめます。依頼者は相談を始めた入口で契約の版を承認します。</p>
 <blockquote>
 <p>承認前は依頼の存在も本人だけに見えます。承認後は契約、チケット、依存関係、共有した成果物を参加者が確認できます。元の相談や質問への回答は非公開のままです。</p>
@@ -785,15 +785,15 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </tr>
 <tr>
 <td data-label="作業">実装・変更あり</td>
-<td data-label="完了の根拠">検証と評価が合格。必要なGit操作が完了し、検証対象、コミット、リモートの基準ブランチへの統合結果が一致。未解決のHuman Gateがない</td>
+<td data-label="完了の根拠">検証と評価が合格。必要なGit操作が完了し、検証対象、コミット、選んだPRの提出先への統合結果が一致。未解決のHuman Gateがない</td>
 </tr>
 </tbody></table></div>
-<p>通常のプロジェクトではコミット、Push、ドラフトPR（変更の取り込み依頼）作成の自動実行を個別に設定でき、初期値はすべてオフです。手動実行の権限は担当者本人に限り、Webと受領時の対話で同じ条件を適用します。最終処理を担うFinalizerは自動マージを行いません。PR作成時点ではレビュー中です。</p>
+<p>通常はコミット、Push、ドラフトPR作成の自動実行を個別に設定でき、初期値はすべてオフです。WebとCLIの手動実行は担当者本人に限ります。受領時にリポジトリごとにPRの提出先を選びます。初期値は基準ブランチです。作成前に変更したら差分、範囲、競合を確認し、検証と評価をやり直します。自動マージはせず、PR作成後もレビュー中です。</p>
 <h3 id="中止時の扱い">中止時の扱い</h3>
 <p>中止できるのは、受領前は依頼者と管理者、受領後は担当者と管理者です。実行を無効化し、未確認のGit操作や差異があれば変更範囲の予約を残します。担当者が変更を残すか取り消すかを判断します。統合済みの変更を取り消す場合は、元に戻すための依頼を作成し、その変更の統合を確認して中止を確定します。完了済みのチケットは中止できません。</p>
 <div class="ref"><b>参照</b>要件04 修正　/　要件04 最終処理　/　要件07 中止　/　AC-13、AC-14、AC-18、AC-26</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>12　 /　 32</b></footer></section>
-<section tabindex="-1" id="p13" class="system compact" data-part="4-4" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>検証記録と変更の統合条件</h2><div class="prose"><p>検証対象と統合結果を照合できるように、リポジトリ、基準コミット、契約の版、変更内容の識別子、実行した検証、確認済みの影響範囲の版を記録します。</p>
-<h3 id="基準ブランチに取り込まれるまで">基準ブランチに取り込まれるまで</h3>
+<section tabindex="-1" id="p13" class="system compact" data-part="4-4" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>検証記録と変更の統合条件</h2><div class="prose"><p>検証対象と統合結果を照合できるように、リポジトリ、基準コミット、PRの提出先と選択の版、契約の版、変更内容の識別子、実行した検証、確認済みの影響範囲の版を記録します。</p>
+<h3 id="PRの提出先に取り込まれるまで">PRの提出先に取り込まれるまで</h3>
 <div class="scrolltable" role="region" aria-label="検証記録と変更の統合条件の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -805,7 +805,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <tbody><tr>
 <td data-label="段階">検証・評価</td>
 <td data-label="実行する処理">テスト結果と契約への適合を確認する</td>
-<td data-label="先へ進める条件">両方が合格。コード、契約、影響範囲が変われば検証と評価をやり直す</td>
+<td data-label="先へ進める条件">両方が合格。コード、契約、影響範囲、提出先が変われば検証と評価をやり直す</td>
 </tr>
 <tr>
 <td data-label="段階">コミット</td>
@@ -824,7 +824,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </tr>
 <tr>
 <td data-label="段階">統合確認</td>
-<td data-label="実行する処理">担当者のRunnerがリモートの基準ブランチを取得する</td>
+<td data-label="実行する処理">担当者のRunnerがPRの提出先をリモートから取得する</td>
 <td data-label="先へ進める条件">検証した変更が取り込まれ、その後で取り消されていない</td>
 </tr>
 </tbody></table></div>
@@ -832,7 +832,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <p>手動実行は1回の指示で開始し、各段階の完了を個別に記録します。途中で失敗すると後続の処理を止めます。原因の解消と担当者の再開指示を受けて作業ツリーとリモートを照合し、最初の未完了段階から進めます。</p>
 <p>追跡中のPRから統合を判定できない場合は、担当者が指定した別のPR番号やコミットの識別子を照合に使います。Runnerが対象と変更内容を確認できるまで待機します。複数のコミットをまとめて統合した場合も、変更内容の一致を確認します。</p>
 <blockquote>
-<p>変更を取り込んだ事実を確認してから、Control Planeが完了条件を再判定します。構成マップの更新処理は、チケットの完了を待たせません。</p>
+<p>変更を取り込んだ事実を確認してから、Control Planeが完了条件を再判定します。構成マップは基準ブランチに取り込まれた後に更新します。チケットの完了は待たせません。</p>
 </blockquote>
 <div class="ref"><b>参照</b>要件04 検証記録　/　要件04 統合確認　/　要件09 Git操作　/　AC-13、AC-14、AC-37</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>13　 /　 32</b></footer></section>
 <section tabindex="-1" id="p14" class="system compact" data-part="5-1" style="--font: 15.200000000000003px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>05　データとインターフェース</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>05</b>データとインターフェース</div><h2>ソフトウェアの分担と実行権限</h2><div class="prose"><p>Control Planeの中で、権限管理、マップ管理、作業の進行を別々の業務ライブラリが担当します。リポジトリは分かれていますが、一つのサーバープロセスと一つのPostgreSQLを使います。</p>
@@ -1593,7 +1593,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <ol>
 <li>今回はGit操作の自動実行がオフです。担当者はWebから、検証、コミット、Push、ドラフトPR作成までをまとめて指示します。</li>
 <li>作成されたPRを開き、チームで変更をレビューします。この時点でチケットはまだ「検証またはレビュー中」です。</li>
-<li>チームがGitHubで基準ブランチに変更を取り込みます。担当者はタスクボードで「完了」を確認し、チケット詳細で検証結果と取り込まれた変更を照合します。</li>
+<li>チームがGitHubで、担当者が選んだPRの提出先に変更を取り込みます。担当者はタスクボードで「完了」を確認し、チケット詳細で検証結果と取り込まれた変更を照合します。</li>
 </ol>
 <div class="ref"><b>関連する設計</b><a href="#p10">第4章 修正の上限と統合の条件</a></div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>31　 /　 32</b></footer></section>
 <section tabindex="-1" id="p32" class="example" data-part="10-3" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第2部　操作例</span></header><div class="pre"><b>10</b>判断から完了・改善まで<small>場面　6 / 6</small></div><h2>管理者がテストの見落としを改善する</h2><div class="prose"><p>今回の改修では、最初のテストが日付のある注文だけを対象にしていたため、評価後に実装へ戻りました。管理者は、次の改修でも同じ見落としが起きないようテスト手順を見直します。</p>

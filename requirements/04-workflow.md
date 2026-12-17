@@ -134,13 +134,17 @@ Evaluatorは要求適合性、変更理由、不要変更、品質上の妥当�
 
 合格時には、検証した変更内容、Task Contract、実行したValidation、Verified Impactをひとまとまりの検証記録としてControl Serverへ送る。
 
-検証記録には、Repository、基準Commit、Task Contract Version、検証対象の内容識別子、Validation、Verified Impact Versionを含める。以後はこの検証SnapshotとWorktree、Commit、Remoteの内容を比較する。
+検証記録には、Repository、基準Commit、変更を伴う実装のPR提出先と選択時の版、Task Contract Version、検証対象の内容識別子、Validation、Verified Impact Versionを含める。以後はこの検証SnapshotとWorktree、Commit、Remoteの内容を比較する。
 
-検証後にコード、Task Contract、Verified Impactが変わった場合は、VerifierとEvaluatorを再実行する。
+検証後にコード、Task Contract、Verified Impact、PRの提出先のいずれかが変わった場合は、VerifierとEvaluatorを再実行する。
 
 ### 7.7 Finalizer
 
 FinalizerはCommit、Push、PR、CI連携、完了報告を担当する。
+
+第2リリースでは、担当者が実装Taskを受領するときに、リポジトリごとにPRの提出先を選ぶ。初期値は登録済みの基準ブランチとする。担当者がそのリポジトリでPRを提出できる既存のリモートブランチを選べる。作業ブランチ自身は指定できない。選択はそのTaskの対象リポジトリにだけ適用し、基準ブランチやGitHubの既定ブランチは変更しない。
+
+担当者はPRを作成する前に提出先を選び直せる。変更すると選択の版を進め、新しい提出先との差分、承認範囲、競合を確認し、検証と評価をやり直す。元の提出先に戻しても以前の検証結果は使えない。承認範囲を超える場合は既存の承認手順に従う。手動・自動ともPR作成直前に提出先の存在と本人の権限を確認する。確認できなければ作成を止め、担当者に選び直しを求める。別のブランチへ自動では切り替えない。
 
 Project設定には次のON／OFFを用意する。
 
@@ -188,34 +192,34 @@ Run ControllerはTask Contract、明示Assignee、Membership、Role／Permission
 
 以下のDONE条件は、Repositoryへ変更を加えるImplementation Taskに適用する。Explore Taskには7.4のDONE条件を適用する。
 
-Repositoryの統合状態は、Remoteの基準Branchを正とする。
+変更を加えた各リポジトリで、今回のPRの提出先に検証済みの変更が取り込まれたかを判定する。たとえば基準ブランチが `main` でも、提出先が `develop` なら `develop` への統合を確認する。構成マップの更新には従来どおり基準ブランチへの統合が必要である。
 
 Local Branchだけへ統合された状態は、Repositoryへの統合完了として扱わない。
 
-VerifierとEvaluatorの合格後も、Remoteの基準Branchへの統合を確認するまでTaskはREVIEWに留める。
+VerifierとEvaluatorの合格後も、指定したリモートの提出先への統合を確認するまでTaskはREVIEWに留める。
 
-Task AssigneeのLocal RunnerはRemoteの基準Branchを取得し、次の情報をIntegration EvidenceとしてControl Serverへ送る。
+Task AssigneeのLocal Runnerは提出先のリモートブランチを取得し、次の情報をIntegration EvidenceとしてControl Serverへ送る。
 
 - Repository識別子
-- 基準Branch名と確認時のRemote Commit SHA
+- 提出先のブランチ名、選択の版、検証記録の識別子と確認時のリモートのコミットSHA
 - Taskの実装を識別するCommit SHAまたはPR番号
 - 統合方法
 - 統合を確認した日時と結果
 
-Local Runnerは、CommitまたはPRとRemoteの基準Branchを照合して統合を確認する。
+Local Runnerは、CommitまたはPRと今回の提出先を照合して統合を確認する。
 
 追跡中のPRから自動で統合を確定できない場合は、TaskをWAITINGにしてIntegration Confirmationを求める。別のPRやCommitを自動探索して候補表示しない。Task Assigneeが、実際に変更を取り込んだPR番号またはCommit SHAを対象Repositoryとともに手動指定する。指定がない場合はRemote再取得、追加Evidenceの提出、Task取消しを選べる。Evidenceなしで統合済みにする操作は用意しない。
 
-手動指定されたPRまたはCommitは、対象Repository、Remoteの基準Branchへの到達、検証済みの変更との一致、RevertされていないことをLocal Runnerが確認する。番号やSHAの指定だけで統合済みとせず、照合できなければWAITINGを維持して不一致理由を示す。Control Serverは照合結果をIntegration Evidenceとして記録し、DONE条件を改めて検査する。
+手動指定されたPRまたはCommitは、対象Repository、同じ提出先への到達、検証済みの変更との一致、RevertされていないことをLocal Runnerが確認する。番号やSHAの指定だけで統合済みとせず、照合できなければWAITINGを維持して不一致理由を示す。Control Serverは照合結果をIntegration Evidenceとして記録し、DONE条件を改めて検査する。
 
 SquashやCherry-pickでCommit SHAが変わった場合も、検証済みの変更とRemote上の変更が一致し、Revertされていないことを確認する。
 
 Control ServerのRun Controllerだけが、次の条件を検査してTaskをREVIEWからDONEへ遷移させる。
 
 - VerifierとEvaluatorが合格している
-- 検証した変更、Commit対象、Remoteへ統合された変更が一致している
+- 対象リポジトリ、提出先と選択の版が最新の検証記録と一致し、検証した変更、Commit対象、リモートへ統合された変更が一致している
 - Project設定にあるFinalizer操作が、自動またはTask Assigneeの手動実行で完了している
-- Remoteの基準Branchへの統合をIntegration Evidenceで確認できる
+- 指定したリモートの提出先への統合をIntegration Evidenceで確認できる
 - 未解決のHuman Gateがない
 
 Draft PRを作成しただけではDONEにせず、REVIEWのままとする。
