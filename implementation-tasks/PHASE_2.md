@@ -8,7 +8,7 @@
 
 ## チケット一覧
 
-親24件の下に子184件があり、[AWOP-17-24](./17-phase-2/tickets/AWOP-17-24.md)は単独で実行します。**実行単位は計185件、見積もりは590人日**です。親の工数は子の合計です。[通常作業170件](./EXECUTION_ORDER.md#実行単位の一覧)に567人日、[実機検証15件](./EXECUTION_ORDER.md#実機検証)に23人日を割り当てました。[R2-W01で実機検証に移した5件](./summaries/2026-12/14/20261214T174904Z-R2-W01-physical-verification-coordinator-attempt-01.md)は各1人日を実装の見積もりから移し、合計は変えていません。[Stagingでのログイン確認](./17-phase-2/tickets/AWOP-17-22-C4.md)の2人日も実機検証に集計します。実装済みの範囲と差分を着手時に確認し、見積もりを見直します。
+親24件の下に子187件があり、[AWOP-17-24](./17-phase-2/tickets/AWOP-17-24.md)は単独で実行します。**実行単位は計188件、見積もりは597人日**です。親の工数は子の合計です。[通常作業173件](./EXECUTION_ORDER.md#実行単位の一覧)に574人日、[実機検証15件](./EXECUTION_ORDER.md#実機検証)に23人日を割り当てました。[R2-W01で実機検証に移した5件](./summaries/2026-12/14/20261214T174904Z-R2-W01-physical-verification-coordinator-attempt-01.md)は各1人日を実装の見積もりから移し、合計は変えていません。[Stagingでのログイン確認](./17-phase-2/tickets/AWOP-17-22-C4.md)の2人日も実機検証に集計します。実装済みの範囲と差分を着手時に確認し、見積もりを見直します。
 
 初期の490人日に[担当変更の照会契約](./17-phase-2/tickets/AWOP-17-01-C5.md)の1人日、[通常Taskへの実行制限の適用](./17-phase-2/tickets/AWOP-17-08-C10.md)の5人日、[版別のパス保存と構成マップの履歴API](./17-phase-2/tickets/AWOP-17-15-C7.md)の4人日を追加しました。[R2-W02](./EXECUTION_ORDER.md#r2-w02)のレビューを受け、構成マップの保存から履歴表示までに10人日、改善の確認項目とテスト実行の接続に5人日を加えました。再レビューで[移行前の確定版の保護](./17-phase-2/tickets/AWOP-17-16-C6.md)に1人日を追加しました。[Rubyの静的解析](./17-phase-2/tickets/AWOP-17-17-C10.md)に4人日を見込みました。プロジェクト作成時のURL指定について、[共通契約](./17-phase-2/tickets/AWOP-17-02-C7.md)と[作成画面](./17-phase-2/tickets/AWOP-17-02-C8.md)に計5人日を見込みます。[本体提案を管理するAPIの追補](./17-phase-2/tickets/AWOP-17-19-C10.md)に3人日を追加しました。バックアップ通知の[閲覧契約](./17-phase-2/tickets/AWOP-17-20-C8.md)と[画面の確認](./17-phase-2/tickets/AWOP-17-20-C9.md)の変更を各1人日と見込みます。[Runnerごとの実行枠と秘密情報の並列検査](./17-phase-2/tickets/AWOP-17-08-C11.md)に5人日を加えました。
 
@@ -22,19 +22,21 @@ AWOP管理者の[共通契約](./17-phase-2/tickets/AWOP-17-19-C12.md)、[登録
 
 R2-W04の再レビューで、[削除台帳を確定する運用コマンドの修正と復旧試験](./17-phase-2/tickets/AWOP-17-03-C8.md)に2人日を追加しました。
 
+[R2-W05のレビュー](./EXECUTION_ORDER.md#r2-w05の確認結果と引き継ぎ)で、[Runnerの再接続と下書きの復元](./17-phase-2/tickets/AWOP-17-04-C10.md)に3人日、[別の相談の承認](./17-phase-2/tickets/AWOP-17-04-C11.md)と[追加変更申請の再送](./17-phase-2/tickets/AWOP-17-11-C7.md)に各2人日を追加しました。
+
 | チケット | 成果 | 実行単位 | 人日 | 主な受け入れシナリオ |
 | --- | --- | ---: | ---: | --- |
 | [AWOP-17-01](./17-phase-2/tickets/AWOP-17-01.md) | 保存の失敗と結果不明を区別する | 6 | 12 | AC-37 |
 | [AWOP-17-02](./17-phase-2/tickets/AWOP-17-02.md) | GitHub Appによる本人確認と非公開リポジトリ連携 | 8 | 25 | AC-10、AC-20、AC-23、AC-31、AC-36 |
 | [AWOP-17-03](./17-phase-2/tickets/AWOP-17-03.md) | Projectの削除保留と削除台帳 | 8 | 20 | AC-35 |
-| [AWOP-17-04](./17-phase-2/tickets/AWOP-17-04.md) | Markdownから選んだ依頼だけを承認する | 9 | 27 | AC-01、AC-19、AC-24 |
+| [AWOP-17-04](./17-phase-2/tickets/AWOP-17-04.md) | Markdownから選んだ依頼だけを承認する | 11 | 32 | AC-01、AC-19、AC-24 |
 | [AWOP-17-05](./17-phase-2/tickets/AWOP-17-05.md) | 初期計画から調査結果を実装チケットに反映する | 5 | 21 | AC-02、AC-04、AC-05、AC-15、AC-16、AC-19 |
 | [AWOP-17-06](./17-phase-2/tickets/AWOP-17-06.md) | 本人のRunnerの登録・改名・置き換え | 6 | 16 | AC-25、AC-30 |
 | [AWOP-17-07](./17-phase-2/tickets/AWOP-17-07.md) | Mac版Runnerの通知と手動更新 | 5 | 10 | AC-30、AC-36 |
 | [AWOP-17-08](./17-phase-2/tickets/AWOP-17-08.md) | Mac上のLinux devコンテナでRunnerを使う | 11 | 42 | AC-08、AC-21、AC-25、AC-30、AC-36 |
 | [AWOP-17-09](./17-phase-2/tickets/AWOP-17-09.md) | 次の候補を並べ、本人が指定したRunnerで受領する | 8 | 25 | AC-03、AC-06、AC-07、AC-15、AC-25、AC-37 |
 | [AWOP-17-10](./17-phase-2/tickets/AWOP-17-10.md) | 検証結果を引き継いで同じTaskを修正する | 9 | 24 | AC-02、AC-26 |
-| [AWOP-17-11](./17-phase-2/tickets/AWOP-17-11.md) | 範囲追加の承認と契約変更後の再開 | 6 | 25 | AC-04、AC-07、AC-11、AC-22、AC-28 |
+| [AWOP-17-11](./17-phase-2/tickets/AWOP-17-11.md) | 範囲追加の承認と契約変更後の再開 | 7 | 27 | AC-04、AC-07、AC-11、AC-22、AC-28 |
 | [AWOP-17-12](./17-phase-2/tickets/AWOP-17-12.md) | 受領者への通知と端末間の既読同期 | 4 | 9 | AC-26、AC-28、AC-29 |
 | [AWOP-17-13](./17-phase-2/tickets/AWOP-17-13.md) | 両CLIの調査・実装・評価に専門性を適用する | 6 | 18 | AC-19、AC-21、AC-27 |
 | [AWOP-17-14](./17-phase-2/tickets/AWOP-17-14.md) | Git操作の本人確認・監査とTask完了 | 7 | 26 | AC-02、AC-12、AC-13、AC-14、AC-18、AC-37 |
@@ -49,7 +51,7 @@ R2-W04の再レビューで、[削除台帳を確定する運用コマンドの�
 | [AWOP-17-23](./17-phase-2/tickets/AWOP-17-23.md) | 一般Taskの通信断からの復旧 | 4 | 10 | AC-08、AC-18 |
 | [AWOP-17-24](./17-phase-2/tickets/AWOP-17-24.md) | ドラフトPR作成直後の通信断をStagingで確認する | 1 | 2 | AC-13、AC-37 |
 | [AWOP-17-25](./17-phase-2/tickets/AWOP-17-25.md) | 第2リリース候補の固定と公開可否の判定 | 7 | 22 | AC-01〜38・20.1 |
-| **合計** | 親を重複計上しない | 185 | 590 | |
+| **合計** | 親を重複計上しない | 188 | 597 | |
 
 親を開くと、子ごとの成果、担当先、工数、依存を確認できます。実行する順番は[着手順](./EXECUTION_ORDER.md)から確認します。見積もりは、契約や局所変更を中心に1〜3人日、複数の状態・移行・競合を扱う変更を中心に4〜5人日とした概算です。承認や環境の準備を待つ日数は含めていません。
 
