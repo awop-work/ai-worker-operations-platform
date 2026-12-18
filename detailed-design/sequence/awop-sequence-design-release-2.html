@@ -622,10 +622,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tbody></table></div>
 <p>同じRunnerで作業ツリー、保存した進捗、手元とリモートのGit状態を照合します。安全ならチケットとRunnerのIDを維持し、セッションと実行のIDを更新します。成否不明のテストはやり直せますが、Pushの成否が不明なら照合まで先に進めません。</p>
 <div class="ref"><b>関連する設計</b>再開条件 / <a href="../database/awop-database-design-release-2.html#p47" title="データベース設計書 47ページ">DB p.47</a> / AC-08 / AC-17 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  33</b></footer></section>
-<section tabindex="-1" id="p6" class="example compact" data-part="4-5" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>検証した変更の統合</h2><div class="prose"><p>担当者のRunnerが、検証と評価に合格した変更の取り込みを確認します。通常のプロジェクトではコミット、Push、ドラフトPR作成の自動実行を個別に設定でき、初期値はすべてオフです。</p>
-<figure data-key="4" style="--diagram:390px"><svg aria-label="検証から基準ブランチへの統合確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 461" role="img" aria-labelledby="fig-seq-integration-title" aria-describedby="fig-seq-integration-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
-  <title id="fig-seq-integration-title">検証から基準ブランチへの統合確認</title>
-  <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、基準ブランチを取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更と取り消しの有無を報告。RunnerがオフラインならREVIEWのまま再接続後に再確認。追跡中のPRで確認できなければWAITINGとし、担当者が対象リポジトリとPR番号またはコミットSHAを指定。</desc>
+<section tabindex="-1" id="p6" class="example compact" data-part="4-5" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>検証した変更の統合</h2><div class="prose"><p>担当者のRunnerが、検証と評価に合格した変更を、選択したPRの提出先で照合します。通常のプロジェクトではコミット、Push、ドラフトPR作成の自動実行を個別に設定でき、初期値はすべてオフです。</p>
+<figure data-key="4" style="--diagram:390px"><svg aria-label="検証からPRの提出先への統合確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 461" role="img" aria-labelledby="fig-seq-integration-title" aria-describedby="fig-seq-integration-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+  <title id="fig-seq-integration-title">検証からPRの提出先への統合確認</title>
+  <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、PRの提出先を取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更と取り消しの有無を報告。RunnerがオフラインならREVIEWのまま再接続後に再確認。追跡中のPRで確認できなければWAITINGとし、担当者が対象リポジトリとPR番号またはコミットSHAを指定。</desc>
   <defs>
     <marker id="fig-seq-integration-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"></path>
@@ -654,7 +654,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
   <path d="M392 212 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
   <text x="245.5" y="242" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">PRを記録・レビュー待ち</text>
   <path d="M388 252 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
-  <text x="534.5" y="282" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">基準ブランチを取得</text>
+  <text x="534.5" y="282" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">PRの提出先を取得</text>
   <path d="M392 292 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"></path>
   <text x="534.5" y="322" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">取り込み後の履歴と内容</text>
   <path d="M677 332 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"></path>
@@ -677,7 +677,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="確認点">コミット前</td>
-<td data-label="先へ進めない場合">コード、契約、影響範囲が検証時と異なれば検証と評価をやり直す</td>
+<td data-label="先へ進めない場合">コード、契約、影響範囲、提出先が変われば検証と評価をやり直す</td>
 </tr>
 <tr>
 <td data-label="確認点">Push・PR作成後</td>
@@ -693,10 +693,10 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 <tr>
 <td data-label="確認点">指定後</td>
-<td data-label="先へ進めない場合">Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消しの有無を確認。照合できなければ待機を維持し、理由を示す</td>
+<td data-label="先へ進めない場合">Runnerが同じ提出先への取り込み、検証済み変更との一致、取り消しの有無を確認。照合できなければ待機を維持し、理由を示す</td>
 </tr>
 </tbody></table></div>
-<p>Finalizerは自動マージしません。ドラフトPRの作成後はレビュー中です。統合確認後、差分、検証記録、確認済みの影響範囲が一致する箇所だけ構成マップを更新します。</p>
+<p>Finalizerは自動マージしません。ドラフトPRの作成後はレビュー中です。構成マップは基準ブランチへの統合後に、差分、検証記録、確認済みの影響範囲が一致する箇所だけ更新します。</p>
 <div class="ref"><b>関連する設計</b>完了条件 / 要件08 構成マップの更新 / AC-02 / AC-12 / AC-13 / AC-14 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>06  /  33</b></footer></section>
 <section tabindex="-1" id="p7" class="example compact" data-part="4-6" style="--font: 15.000000000000004px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>改善提案の採用と報告</h2><div class="prose"><p>採用すると自分たちのプロジェクトに依頼ができます。AWOPへの報告は別の操作です。図は運営が問い合わせを受け付ける場合です。</p>
 <figure data-key="5" style="--diagram:362px"><svg aria-label="顧客からの報告を受け付ける場合" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-feedback-title" aria-describedby="fig-seq-feedback-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
@@ -1164,7 +1164,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="条件">未選択の候補</td>
-<td data-label="分岐と確定する結果">計画を作らない。本人だけが後から相談を再開できる。保存から30日後に削除し、承認済みの契約には影響させない。</td>
+<td data-label="分岐と確定する結果">本人が下書きを開くだけでは相談を作らない。開始を指示したときだけ別の相談を1件作る。先の依頼は維持し、未選択分は保存から30日後に削除する。</td>
 </tr>
 <tr>
 <td data-label="条件">Runnerで相談を開始</td>

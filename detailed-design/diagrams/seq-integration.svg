@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="461" viewBox="0 0 780 461" role="img" aria-labelledby="fig-seq-integration-title" aria-describedby="fig-seq-integration-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
-  <title id="fig-seq-integration-title">検証から基準ブランチへの統合確認</title>
-  <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、基準ブランチを取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更と取り消しの有無を報告。RunnerがオフラインならREVIEWのまま再接続後に再確認。追跡中のPRで確認できなければWAITINGとし、担当者が対象リポジトリとPR番号またはコミットSHAを指定。</desc>
+  <title id="fig-seq-integration-title">検証からPRの提出先への統合確認</title>
+  <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、PRの提出先を取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更と取り消しの有無を報告。RunnerがオフラインならREVIEWのまま再接続後に再確認。追跡中のPRで確認できなければWAITINGとし、担当者が対象リポジトリとPR番号またはコミットSHAを指定。</desc>
   <defs>
     <marker id="fig-seq-integration-next" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="11" refY="6" orient="auto-start-reverse">
       <path fill="#204a60" d="M0 0 11 6 0 12Z"/>
@@ -29,7 +29,7 @@
   <path d="M392 212 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"/>
   <text x="245.5" y="242" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">PRを記録・レビュー待ち</text>
   <path d="M388 252 H103" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"/>
-  <text x="534.5" y="282" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">基準ブランチを取得</text>
+  <text x="534.5" y="282" fill="#204a60" font-size="16" font-weight="600" text-anchor="middle">PRの提出先を取得</text>
   <path d="M392 292 H677" fill="none" stroke="#204a60" stroke-width="2.4" marker-end="url(#fig-seq-integration-next)"/>
   <text x="534.5" y="322" fill="#08685f" font-size="16" font-weight="600" text-anchor="middle">取り込み後の履歴と内容</text>
   <path d="M677 332 H392" fill="none" stroke="#09746b" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#fig-seq-integration-back)"/>

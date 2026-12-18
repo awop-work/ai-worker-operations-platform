@@ -218,11 +218,13 @@ Appのアクセス喪失だけを理由にRunnerの作業は止めない。コ�
 
 ### 15.7 PushとドラフトPR作成
 
+Webと受領時のCLIで、対象リポジトリ、作業ブランチ、[今回のPRの提出先](./04-workflow.md#77-finalizer)を区別して表示する。提出先を変更する要求には、対象Task、リポジトリと変更前の選択の版を含める。古い版からの上書きは拒否する。
+
 RunnerがTaskの変更をPushしてドラフトPRを作成するときは、AWOPにログインしてそのTaskを受領した担当者本人のGitHub権限を使う。手動実行でもProject設定による自動実行でも、Pushには本人のGit認証を、ドラフトPR作成には本人として認証されたGitHub CLIを使う。
 
 各操作の前に、Runnerが使う認証が担当者本人に対応することを確認する。別アカウントで認証されている場合、本人の認証を確認できない場合、または必要な権限が不足する場合は、その操作で停止し、Taskを待機中にする。担当者は理由と再開条件を確認できる。Push済みであれば、再開時にリモートの状態を照合し、未完了の段階から進める。[Finalizerの実行と再開](./04-workflow.md#77-finalizer)
 
-GitHubでドラフトPRの作成に成功し、Control Serverに成功通知が届かなかった場合、再接続後にRunnerが対象リポジトリ・ブランチ・コミットと既存のPRを照合して結果を再送する。GitHub上の該当PRは1件のまま、AWOPの対象TaskにそのPRの作成成功が記録される。[結果通知の再送](./09-interface-and-artifacts.md#151-内部api)
+GitHubでドラフトPRの作成に成功し、Control Serverに成功通知が届かなかった場合、再接続後にRunnerが対象リポジトリ・作業ブランチ・提出先・コミットと既存のPRを照合して結果を再送する。GitHub上の該当PRは1件のまま、AWOPの対象TaskにそのPRの作成成功が記録される。[結果通知の再送](./09-interface-and-artifacts.md#151-内部api)
 
 ## 16. Artifact、State、監査 <!-- awop-requirement-id: REQ-09-16 -->
 

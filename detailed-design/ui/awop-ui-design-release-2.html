@@ -1087,9 +1087,9 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="結果と次の操作">選択したプロジェクトで本人を依頼者とする。会話は他の参加者に返さない。</td>
 </tr>
 <tr>
-<td data-label="操作・状態">候補を再開</td>
-<td data-label="条件と入力">保存から30日以内の本人の候補を指定する。</td>
-<td data-label="結果と次の操作">元のMarkdownを読み込まず、内容確認から再開。削除済みなら再開しない。</td>
+<td data-label="操作・状態">下書きを開く</td>
+<td data-label="条件と入力">保存から30日が経つ前に本人が内容を確認する。</td>
+<td data-label="結果と次の操作">「この内容で相談する」を押すと別の相談が開く。再送しても同じ相談に戻る。</td>
 </tr>
 <tr>
 <td data-label="操作・状態">依頼を開く</td>
@@ -1518,7 +1518,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>参照</b><a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.15 / シーケンス p.20 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>22  /  37</b></footer></section>
-<section tabindex="-1" id="p23" class="system compact" data-part="1-22" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-13 成果物と検証結果の確認</h2><div class="prose"><p>担当者は検証済みの変更が基準ブランチに取り込まれたかを確認します。根拠と成果物は閲覧権限の範囲で開けます。</p>
+<section tabindex="-1" id="p23" class="system compact" data-part="1-22" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>操作と表示</span></header><div class="pre"><b>01</b>画面設計書</div><h2>UI-13 成果物と検証結果の確認</h2><div class="prose"><p>担当者は受領時にリポジトリごとにPRの提出先を選び、作成前に変更できます。作成後はその提出先で取り込みを確認します。根拠と成果物は閲覧権限の範囲で開けます。</p>
 <figure data-key="16" style="--diagram:281px"><svg aria-label="成果物と検証結果の確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-validation-title" aria-describedby="fig-view-validation-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-view-validation-title">成果物と検証結果の確認</title>
   <desc id="fig-view-validation-desc">検証またはレビュー中。対象は注文Web ・ 注文履歴の変更。検証と評価は検証合格 ・ 評価合格。統合はドラフトPR作成済み ・ 統合未確認。操作は「根拠を開く」と「統合結果を確認」。</desc>
@@ -1570,8 +1570,8 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="結果と次の操作">候補は自動探索しない。指定しない場合はリモートの再取得、根拠の追加、中止を選べる。</td>
 </tr>
 <tr>
-<td data-label="操作・状態">指定した統合先を照合</td>
-<td data-label="条件と入力">Runnerが基準ブランチへの取り込み、検証済み変更との一致、取り消されていないことを確認する。</td>
+<td data-label="操作・状態">指定したPR・コミットを照合</td>
+<td data-label="条件と入力">Runnerが同じ提出先への取り込み、検証済み変更との一致、取り消されていないことを確認する。</td>
 <td data-label="結果と次の操作">指定だけでは完了しない。不一致なら待機中のまま理由を示す。</td>
 </tr>
 <tr>

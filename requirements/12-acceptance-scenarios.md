@@ -20,7 +20,7 @@ Supervisorが初期計画を提案し、Control Serverが検証してTask Group�
 
 Task AssigneeがWebまたは認証済みAI CLIからTaskを明示的に受領し、Local Runner上で選択したCodex CLIまたはClaude CodeがWorktreeを変更する。CLIで受領した場合は同じ対話SessionがWorker結果と追加判断を受け取り、WebにもTaskの正式状態と成果が反映される。両CLIについて実接続から検証済み変更の統合までの受け入れを実施する。
 
-VerifierとEvaluatorの合格後、Local RunnerがRemoteの基準Branchへの統合を確認し、Integration Evidenceを送信する。
+VerifierとEvaluatorの合格後、Local Runnerが今回のPRの提出先への統合を確認し、Integration Evidenceを送信する。
 
 Control ServerがDONE条件を検査し、TaskをDONEへ遷移させる。マップの更新中や更新失敗でも完了が妨げられない。
 
@@ -177,13 +177,19 @@ Project設定で自動Commit、自動Push、Draft PR作成を有効にすると�
 
 FinalizerはForce Pushと自動Mergeを行わない。
 
-### AC-14 Remote基準BranchとDONE <!-- awop-requirement-id: REQ-12-20-14 -->
+<a id="ac-14-remote基準branchとdone"></a>
+
+### AC-14 PRの提出先とDONE <!-- awop-requirement-id: REQ-12-20-14 -->
+
+担当者が受領時にリポジトリごとに提出先を選び、PR作成前に選び直せる。初期値は登録済みの基準ブランチ。作業ブランチ自身、削除されたブランチ、本人の権限を確認できない提出先には手動・自動とも作成せず、別の提出先に切り替えない。
+
+提出先を変更した場合は差分、承認範囲、競合、検証と評価を再確認する。変更前の検証結果、別の提出先のPRや統合記録では完了しない。基準が `main`、提出先が `develop` の場合は、検証済みの変更が `develop` に取り込まれ、ほかの完了条件も満たせばDONEになる。`main` とその構成マップは変更しない。
 
 Draft PRを作成した時点ではTaskをREVIEWに留める。
 
-Task AssigneeのLocal RunnerがRemoteの基準Branchへの統合を確認し、Integration EvidenceをControl Serverへ送る。
+Task AssigneeのLocal Runnerが今回のPRの提出先への統合を確認し、Integration EvidenceをControl Serverへ送る。
 
-追跡中のPRから自動確認できない場合はIntegration Confirmationを表示する。Task Assigneeが別のPR番号またはCommit SHAを手動指定でき、候補を自動探索しない。Runnerが対象Repository、Remote基準Branch、検証済み変更との一致、Revertの有無を照合し、指定のみまたは不一致の状態では統合済みにできない。
+追跡中のPRから自動確認できない場合はIntegration Confirmationを表示する。Task Assigneeが別のPR番号またはCommit SHAを手動指定でき、候補を自動探索しない。Runnerが対象Repository、同じ提出先、検証済み変更との一致、Revertの有無を照合し、指定のみまたは不一致の状態では統合済みにできない。
 
 Control Serverは検証した変更、Commit対象、Remoteへ統合された変更の一致、VerifierとEvaluatorの合格、必要なFinalizer操作と統合確認の完了、未解決のHuman Gateがないことを確認してDONEにする。構成マップの更新は待たない。
 
@@ -269,7 +275,7 @@ Cancel Reviewには「変更を残す」と「キャンセルする」だけを�
 
 「変更を残す」を選ぶとCancel処理を取り消し、未統合の変更は通常のWorkflowへ戻し、統合済みの変更はRemote上の内容を再検証する。
 
-「キャンセルする」を選ぶと、未統合のopen PRをCloseしてTask専用Remote Branchを削除する。基準Branchへ統合済みの場合はRevert用Requestを作成し、Revert統合後に元TaskをCANCELEDとする。
+「キャンセルする」を選ぶと、未統合のopen PRをCloseしてTask専用Remote Branchを削除する。PRの提出先へ統合済みの場合はRevert用Requestを作成し、同じ提出先へのRevert統合後に元TaskをCANCELEDとする。
 
 Remoteの状態を確認できるまで、TaskをCANCELINGに保ってChange Reservationを解放しない。Cancel ReviewからHuman Gateへの選択肢は表示しない。
 
@@ -329,7 +335,7 @@ AWOP-10-08では、サービス・Project上限、予約容量、拒否理由・
 
 [6.1 Request作成](./03-request-contract.md#61-request作成)
 
-WebとLocal Runner上の対話で、書式が異なるMarkdownを読み込む。依頼者が目的、受け入れ条件、変更範囲を確認・訂正し、複数の候補から1件だけを選んで承認すると、選んだ依頼だけが計画作成に進む。未選択の下書きは本人だけが再開でき、未選択のまま保存から30日たつと自動削除される。
+WebとLocal Runner上の対話で、書式が異なるMarkdownを読み込む。依頼者が目的、受け入れ条件、変更範囲を確認・訂正し、複数の候補から1件だけを選んで承認すると、選んだ依頼だけが計画作成に進む。本人だけが残りの下書きを開ける。開閉や訂正だけでは相談が増えず、本人が確認して開始したときだけ別の相談が1件できる。同時操作や応答消失後の再送でも同じ相談に戻る。先の依頼や承認は変わらず、新しい相談も個別に承認するまで計画は始まらない。残りの下書きは保存から30日で自動削除される。
 
 ### AC-25 候補の順序と実行先 <!-- awop-requirement-id: REQ-12-20-26 -->
 
@@ -524,7 +530,7 @@ Stagingと本番で、CIが検証したWeb・Control Plane・サービス定義�
 
 [16.5 Git操作の監査と保存失敗](./09-interface-and-artifacts.md#165-git操作の監査と保存失敗)
 
-Push後に別人のGitHub CLI認証を検出した場合はPR作成を止める。本人が認証を直して再開したら、Push済みの変更を照合してPR作成から進める。PR作成の成功通知を失っても既存のPRを照合して結果だけを再送し、PRは1件のままとする。
+Push後に別人のGitHub CLI認証を検出した場合はPR作成を止める。本人が認証を直して再開したら、Push済みの変更を照合してPR作成から進める。PR作成の成功通知を失っても対象リポジトリ・作業ブランチ・提出先・コミットが一致する既存のPRを照合して結果だけを再送し、PRは1件のままとする。
 
 TaskからFinalizerの各操作と担当者による統合確認を別々に追跡できる。監査記録だけを保存できなかった場合に架空のIDを返さず、成立済みの完了条件を保つ。
 
