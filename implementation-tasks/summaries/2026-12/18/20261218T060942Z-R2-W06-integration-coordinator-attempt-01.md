@@ -4,13 +4,13 @@
 - Attempt: 手動記録／01
 - Outcome: `completed`
 - Execution Repository: `spec`、`protocol`、`workflow`、`runner`、`control-plane`、`web`
-- Updated At: 2026-12-18T06:09:42Z
+- Updated At: 2026-12-18T06:58:54Z
 
 ## 実行結果
 
 今回の16件のうち13件はR2-W06、CLIでの受領をつなぐ3件はR2-W07に計上した。R2-W06は前回までの4件を含めて17件完了。R2-W07は6件完了。第2フェーズ全体では193件中135件を確認した。マージと配布は別途判断する。
 
-[Protocol #34](https://github.com/awop-work/awop-protocol/pull/34)（`e815b0e7627c`）、[Workflow #9](https://github.com/awop-work/awop-workflow/pull/9)（`35fd951057e7`）、[Runner #86](https://github.com/awop-work/awop-runner/pull/86)（`ecdcb550f13d`）、[Control Plane #206](https://github.com/awop-work/awop-control-plane/pull/206)（`290e39008412`）、[Web #72](https://github.com/awop-work/awop-web/pull/72)（`b8700164ebaf`）を組み合わせた。
+[Protocol #34](https://github.com/awop-work/awop-protocol/pull/34)（`e815b0e7627c`）、[Workflow #9](https://github.com/awop-work/awop-workflow/pull/9)（`35fd951057e7`）、[Runner #86](https://github.com/awop-work/awop-runner/pull/86)（`ecdcb550f13d`）、[Control Plane #206](https://github.com/awop-work/awop-control-plane/pull/206)（`e21348c24028`）、[Web #72](https://github.com/awop-work/awop-web/pull/72)（`b8700164ebaf`）を組み合わせた。
 
 ## 変更Path
 
@@ -27,11 +27,15 @@
 
 ## Findings
 
+- [作業中止の試験データ](../../tickets/17-phase-2/AWOP-17-19-C13/20261218T062717Z-coordinator-attempt-01.md)を修正した。管理者台帳が参照する世代番号を変更せずに現在の世代を切り替え、関連7件が専用DBで通った。
+- [自動修正の専用DB](../../tickets/17-phase-2/AWOP-17-10-C2/20261218T064709Z-coordinator-attempt-01.md)をCIに用意した。受領と自動修正の5件をまとめて実行し、全件の合格を確認した。
 - 受領済みの実行が取り消された後の再送を、別の操作と誤判定していた。本人・実行先・操作を照合してから失効と判定するようWorkflowを修正し、サーバーの固定版を更新した。専用DBで旧経路の7件が通った。
 - 専門分野は日英の定型表現で確認項目を数える。未確認の言い回しでは選択に差が出る可能性がある。改善解析の再接続は同じプロセス内で確認した。手戻りの元の失敗時刻が記録されていない場合は、最初の確定結果の記録時刻を使う。
 
-- 第2フェーズの実行単位193件でID、状態、依存と着手順が一致した。変更資料の参照2,267件とPDFの相対リンク47件も確認した。
+- 第2フェーズの実行単位193件でID、状態、依存と着手順が一致した。変更資料の参照2,271件とPDFの相対リンク47件も確認した。
 - awop-opsの `npm run check:traceability`、`npm run check:decision-mapping`、`npm run check:open-decisions` はいずれも失敗した。基準版 `10725ed8b923` でも同じ3本を実行した。従来の件数を前提とする検査、A-25、B-09などの指摘は、対象ディレクトリの表記を除いて全件一致した。
+
+- 5件の実装PRでGitHubのCIが成功した。サーバーは固定したRunnerを使う初回解析とDB試験を通過した。macOSで実行したため、Linuxに限る配布アーカイブの再現性検査は対象外だった。
 
 ## Follow-up
 
