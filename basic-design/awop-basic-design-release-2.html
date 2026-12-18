@@ -599,7 +599,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </tbody></table></div>
 <p>調査したRunnerのSupervisorが更新案を作り、Control Planeが契約と照合して同じ実装チケットに反映します。実装の開始には担当者の受領が必要です。</p>
 <div class="ref"><b>参照</b>要件03 依頼の公開範囲　/　要件03 追加調査　/　AC-01、AC-16、AC-24</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>08　 /　 32</b></footer></section>
-<section tabindex="-1" id="p9" class="system" data-part="3-2" style="--font: 15.600000000000001px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>03</b>依頼とチケットの受領</div><h2>候補の提示と受領の確定</h2><div class="prose"><p><strong>担当の割当は、誰が担当するかの指定です。受領は、本人がその作業を引き受け、実行を開始する操作です。</strong> 他人に割り当てただけでは相手のRunnerは動きません。</p>
+<section tabindex="-1" id="p9" class="system" data-part="3-2" style="--font: 15px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>03</b>依頼とチケットの受領</div><h2>候補の提示と受領の確定</h2><div class="prose"><p><strong>担当の割当は、誰が担当するかの指定です。受領は、本人がその作業を引き受け、実行を開始する操作です。</strong> 他人に割り当てただけでは相手のRunnerは動きません。</p>
 <h3 id="次に着手できるチケット">次に着手できるチケット</h3>
 <p>Control Planeは、本人の権限、依存関係、競合、変更順、実行できるRunnerを確認します。着手可能な候補だけを次の順に並べます。</p>
 <ol>
@@ -626,8 +626,9 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <td data-label="対象と実行先の確定条件">実行先はそのRunnerに限定する。対象と本人の受領意思が明確なら追加の最終確認は不要。いずれかが曖昧なら受領しない</td>
 </tr>
 </tbody></table></div>
-<p>Control Planeは確定直前に本人、所属、担当、最新の構成マップ、競合、実行枠を再確認します。未割当なら自己割当と受領、実行枠や変更範囲の確保をまとめて確定します。</p>
-<p>2人が同じ作業を同時に選んでも、確定するのは1人です。もう1人には理由と現在の担当者を示します。選んだRunnerが確定前に切れた場合、割当だけを残したり、別のRunnerで自動的に始めたりしません。</p>
+<p>CLIでは本人がWebでプロジェクト、Runner、CLIと照合コードを確認し、5分以内に許可します。利用は最長30分で、いつでも取り消せます。許可だけでは受領しません。</p>
+<p>確定直前に本人、所属、担当、構成マップの最新版、競合、空き枠を再確認し、受領と実行枠・変更範囲の確保をまとめて確定します。未割当なら同時に本人を担当者にします。</p>
+<p>同じチケットを受領できるのは1人です。他の人には理由と担当者を示します。確定前に切断した場合は、割当を残さず、別のRunnerにも切り替えません。</p>
 <div class="ref"><b>参照</b>要件06 手動受領　/　要件06 候補の順序　/　要件07 受領時の再判定　/　AC-03、AC-25</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>09　 /　 32</b></footer></section>
 <section tabindex="-1" id="p10" class="system compact" data-part="4-1" style="--font: 14.600000000000005px; --d: .91;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>04　開発の進行と判断</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>チケットの状態と待機理由</h2><div class="prose"><p>利用者が見る状態は7種類です。Control PlaneのRun Controllerが最新の状態と実行条件を確認して更新します。計画やテストなどの内部工程を、画面上の状態として増やしません。</p>
 <figure data-key="3" style="--diagram:186px"><svg aria-label="実装チケットの主な状態遷移" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 216" role="img" aria-labelledby="ticket-title" aria-describedby="ticket-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">

@@ -859,7 +859,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p43">readRequestTaskPlan</a>、<a href="#p43">requestTaskPlanRevision</a>、<a href="#p44">getProjectTask</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-06 p.16・UI-09 p.19 / <a href="../database/awop-database-design-release-2.html#p45" title="データベース設計書 45ページ">DB p.45</a> / シーケンス p.15 / 要件17 承認後の初期計画 / AC-07 / AC-16 / AC-19</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>12  /  57</b></footer></section>
-<section tabindex="-1" id="p13" class="system" data-part="3-12" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 受領候補と実行先</h2><div class="prose"><p>候補を見る操作、本人が受領する操作、Runnerが確定済みの指示を取得する操作を分けます。</p>
+<section tabindex="-1" id="p13" class="system" data-part="3-12" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 受領候補と実行先</h2><div class="prose"><p>CLIの利用申請と照会は <code>POST /api/runner/v1/cli-authorizations</code> です。端末の認証とは別に申請専用の秘密値をヘッダーで渡します。本人がWebで確認し、許可または取消しを行います。許可や候補の照会では受領しません。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 受領候補と実行先の表" tabindex="0"><table>
 <thead>
 <tr>
