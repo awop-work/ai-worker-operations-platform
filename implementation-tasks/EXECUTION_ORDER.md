@@ -26,9 +26,9 @@
 | [R2-W13](#r2-w13) | 0 / 1 | 1 |
 | [R2-W14](#r2-w14) | 0 / 4 | 4 |
 | [R2-W15](#r2-w15) | 0 / 1 | 1 |
-| **通常作業の小計** | **143 / 186** | **43** |
+| **通常作業の小計** | **150 / 186** | **36** |
 | [実機検証](#実機検証) | 0 / 15 | 15 |
-| **全体** | **143 / 201** | **58** |
+| **全体** | **150 / 201** | **51** |
 
 R2-W00の[Mac配布物の事前検証](./17-phase-2/tickets/AWOP-17-07-C1.md)は実装と自動試験を完了しました。R2-W01の[更新ボタンと登録状態の引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md)では、手動更新とタスク受領の競合を隔離環境で確認しました。署名・公証済みDMGでの[初回起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新](./17-phase-2/tickets/AWOP-17-07-C5.md)が済むまで、配布と親チケットの受け入れは保留します。
 
@@ -103,15 +103,15 @@ Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、
 
 ### R2-W07の確認結果と引き継ぎ
 
-[結合試験と対象PR](./summaries/2026-12/18/20261218T160704Z-R2-W07-integration-coordinator-attempt-01.md)に、各試験で使った版と未確認の区間を記録しました。
+[結合試験と対象PR](./summaries/2026-12/18/20261218T160704Z-R2-W07-integration-coordinator-attempt-01.md)に、各試験で使った版と未確認の区間を記録しました。[レビュー後の修正と再検証](./summaries/2026-12/18/20261218T165441Z-R2-W07-review-coordinator-attempt-01.md)では、連携を解除した後の停止と、再開位置を失った場合の再予約を確認しました。
 
 | 操作 | 確認できたこと | 次に確認すること |
 | --- | --- | --- |
 | WebやCLIでチケットを引き受ける | 本人と実行枠を確認し、同時受領や応答消失の後も保存した結果を照会できる | [実機での受領から結果表示まで](./17-phase-2/tickets/AWOP-17-08-C7.md) |
 | コンテナを再起動する | 個人導入と共通イメージで、登録と作業状態が一致したときだけ再開。停止中の更新や登録解除の再試行でも新規受領はない | [翌日に同じコンテナを起動したときのWeb表示](./17-phase-2/tickets/AWOP-17-08-C7.md) |
-| 変更範囲を再承認する | 同じ停止記録からの再開は1回。画面は開始結果が分かるまで再操作を受け付けない | [サーバーと画面をつなぎ、再読み込み後に照会](./17-phase-2/tickets/AWOP-17-11-C4.md) |
-| PRを選んだ提出先に取り込む | Runnerがリモートの差分と取り消しの有無を照合。オフラインの間は確認待ち | [完了条件](./17-phase-2/tickets/AWOP-17-14-C4.md)と[サーバーでの結果記録](./17-phase-2/tickets/AWOP-17-14-C5.md) |
-| 改善解析を予約する | 開始応答の消失後に一部の接続を失っても全体を止め、対象と理由を照会できる | [重複する提案と出典の保存](./17-phase-2/tickets/AWOP-17-18-C6.md) |
+| 変更範囲を再承認する | 同じ停止記録からの再開は1回。画面は開始結果が分かるまで再操作を受け付けない | [新しい実行の本人と提出先を確認し、別タブや再読み込み後も同じ停止記録を照会](./17-phase-2/tickets/AWOP-17-11-C4.md) |
+| PRを選んだ提出先に取り込む | ローカルのGitと模擬HTTPで差分や取り消しを照合。実際のサーバーでは対話用CLIの認証が必要なため、自動照会は通らない | [専用の照会とRunnerの接続](./17-phase-2/tickets/AWOP-17-14-C5.md)から[完了判定](./17-phase-2/tickets/AWOP-17-14-C4.md)までを実HTTPで確認 |
+| 改善解析を予約する | 応答が消えた場合も、連携が失効してRunnerから報告できない場合も、停止理由を保存。停止を確認してから別の作業を開始 | [重複する提案と出典の保存](./17-phase-2/tickets/AWOP-17-18-C6.md) |
 | 管理者がAI提案を閲覧する | 管理用パスキーでログインし、権限を外すと一覧も詳細も取得できないことを専用DBと仮想認証器で確認 | [管理画面](./17-phase-2/tickets/AWOP-17-19-C15.md)から[通常用と管理用の接続先を分けて試験](./17-phase-2/tickets/AWOP-17-19-C17.md) |
 
 ### R2-W06の確認結果と引き継ぎ
@@ -464,7 +464,7 @@ R2-W05で確認した15件のうち、[報告前の元提案を訂正するAPI](
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
 | [AWOP-17-12-C2 本人だけへの配信と既読位置の保存](./17-phase-2/tickets/AWOP-17-12-C2.md) | awop-control-plane | 4 | [AWOP-17-12-C1](./17-phase-2/tickets/AWOP-17-12-C1.md)、[AWOP-17-11-C4](./17-phase-2/tickets/AWOP-17-11-C4.md) | `BACKLOG` |
-| [AWOP-17-14-C5 Git操作と統合確認を個別に記録する](./17-phase-2/tickets/AWOP-17-14-C5.md) | awop-control-plane | 4 | [AWOP-17-14-C4](./17-phase-2/tickets/AWOP-17-14-C4.md)、[AWOP-17-01-C2](./17-phase-2/tickets/AWOP-17-01-C2.md)、[AWOP-17-11-C4](./17-phase-2/tickets/AWOP-17-11-C4.md) | `BACKLOG` |
+| [AWOP-17-14-C5 Git操作と統合確認を個別に記録する](./17-phase-2/tickets/AWOP-17-14-C5.md) | awop-control-plane、awop-protocol、awop-runner | 4 | [AWOP-17-14-C4](./17-phase-2/tickets/AWOP-17-14-C4.md)、[AWOP-17-01-C2](./17-phase-2/tickets/AWOP-17-01-C2.md)、[AWOP-17-11-C4](./17-phase-2/tickets/AWOP-17-11-C4.md)、[AWOP-17-14-C3](./17-phase-2/tickets/AWOP-17-14-C3.md)、[AWOP-17-14-C8](./17-phase-2/tickets/AWOP-17-14-C8.md) | `BACKLOG` |
 | [AWOP-17-14-C18 受領記録を使って認証後の自動処理の復旧を試験する](./17-phase-2/tickets/AWOP-17-14-C18.md) | awop-control-plane | 1 | [AWOP-17-14-C16](./17-phase-2/tickets/AWOP-17-14-C16.md) | `DONE` |
 | [AWOP-17-14-C20 停止した作業の再開時に本人とPR提出先を新しい実行に引き継ぐ](./17-phase-2/tickets/AWOP-17-14-C20.md) | awop-control-plane | 5 | [AWOP-17-14-C16](./17-phase-2/tickets/AWOP-17-14-C16.md) | `DONE` |
 | [AWOP-17-19-C4 問い合わせの閲覧、監査、削除時の処理](./17-phase-2/tickets/AWOP-17-19-C4.md) | awop-control-plane | 5 | [AWOP-17-19-C3](./17-phase-2/tickets/AWOP-17-19-C3.md)、[AWOP-17-19-C14](./17-phase-2/tickets/AWOP-17-19-C14.md) | `BACKLOG` |
