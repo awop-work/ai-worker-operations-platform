@@ -11,6 +11,7 @@
 | 設計書 | 内容 | 形式 |
 | --- | --- | --- |
 | [画面設計書](./ui/README.md) | 27の画面・メニュー・確認操作 | [HTML](./ui/awop-ui-design-release-2.html) ・ [PDF](./ui/awop-ui-design-release-2.pdf) |
+| [第2リリースのWeb画面設計書](./ui/web-redesign.md) | 作業を選び、上部のボタンで操作前後や役割ごとの画面を切り替える | [作業別の目次](./ui/awop-web-redesign.html) ・ [PDF版](./ui/awop-web-redesign.pdf) |
 | [データベース設計書](./database/README.md) | 全体図、物理ER図35枚、論理ER図2枚、整合性と保持条件 | [HTML](./database/awop-database-design-release-2.html) ・ [PDF](./database/awop-database-design-release-2.pdf) |
 | [別冊 テーブル定義書](./database/tables.md) | 84表の列、主キー・外部キー、索引と制約 | [HTML](./database/awop-table-definitions-release-2.html) ・ [PDF](./database/awop-table-definitions-release-2.pdf) |
 | [API設計書](./api/README.md) | 14分野の入出力とProtocolの97操作 | [HTML](./api/awop-api-design-release-2.html) ・ [PDF](./api/awop-api-design-release-2.pdf) |
@@ -35,7 +36,7 @@
 | 検証、統合と中止の確定 | [UI-13](./ui/README.md#ui-13-成果物と検証結果の確認)・[UI-14](./ui/README.md#ui-14-中止処理と変更の扱い) | [検証と統合](./database/README.md#検証結果とマップの整合性) | [入出力](./api/README.md#操作設計-検証統合と中止の確定) | [検証した変更の統合](./sequence/README.md#検証した変更の統合) ・ [中止処理でリモートに変更が残る場合](./sequence/README.md#中止処理でリモートに変更が残る場合) ・ [ドラフトPR作成の結果を受け取れない場合](./sequence/README.md#ドラフトpr作成の結果を受け取れない場合) |
 | 構成マップの解析と更新 | [UI-19](./ui/README.md#ui-19-初回解析と一括再解析)・[UI-20](./ui/README.md#ui-20-構成マップとコードグラフ) | [マップの版](./database/README.md#検証結果とマップの整合性) | [入出力](./api/README.md#操作設計-構成マップの解析と更新) | [初回解析の開始とやり直し](./sequence/README.md#初回解析の開始とやり直し) ・ [二つのリポジトリを一括再解析する](./sequence/README.md#二つのリポジトリを一括再解析する) ・ [統合後のマップの増分更新](./sequence/README.md#統合後のマップの増分更新) ・ [過去のマップからファイルを開く](./sequence/README.md#過去のマップからファイルを開く) |
 | 手戻りの解析と改善提案 | [UI-21](./ui/README.md#ui-21-過去の作業の改善解析)・[UI-22](./ui/README.md#ui-22-改善提案の採用と見送り) | [提案と出典](./database/README.md#論理er図-顧客プロジェクトの改善提案) | [入出力](./api/README.md#操作設計-手戻りの解析と改善提案) | [改善提案の採用と報告](./sequence/README.md#改善提案の採用と報告) ・ [過去のチケットをまとめて改善解析する](./sequence/README.md#過去のチケットをまとめて改善解析する) |
-| 報告の確定とお問い合わせ | [UI-23](./ui/README.md#ui-23-awopへの報告と取消し)・[UI-24](./ui/README.md#ui-24-お問い合わせと本体の改善) | [受付と紐付け](./database/README.md#論理er図-報告とお問い合わせ) | [入出力](./api/README.md#操作設計-報告の確定とお問い合わせ) | [報告の取消しと受付が重なった場合](./sequence/README.md#報告の取消しと受付が重なった場合) ・ [お問い合わせを本体の改善に結び付ける](./sequence/README.md#お問い合わせを本体の改善に結び付ける) |
+| 報告の確定とお問い合わせ | [UI-23](./ui/README.md#ui-23-awopへの報告と取消し)・[UI-24](./ui/README.md#ui-24-お問い合わせと本体の改善) | [受付と紐付け](./database/README.md#論理er図-報告とお問い合わせ) | [入出力](./api/README.md#操作設計-報告の確定とお問い合わせ) | [報告の取消しと受付が重なった場合](./sequence/README.md#報告の取消しと受付が重なった場合) ・ [お問い合わせを本体の改善に結び付ける](./sequence/README.md#お問い合わせをawopの改善に結び付ける) |
 | 削除保留と復元対象 | [UI-25](./ui/README.md#ui-25-プロジェクト削除の確認と保留) | [削除と復元](./database/README.md#プロジェクトの削除と復元) | [入出力](./api/README.md#操作設計-削除保留と復元対象) | [削除保留と管理者の再試行](./sequence/README.md#削除保留と管理者の再試行) ・ [削除前の保存世代から復元する](./sequence/README.md#削除前の保存世代から復元する) |
 
 ## データの関係を調べる

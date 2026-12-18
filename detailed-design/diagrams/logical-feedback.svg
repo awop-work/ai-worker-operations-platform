@@ -59,7 +59,7 @@
   <path d="M14 374 h310 v8 h-310 Z" fill="#86511c"/>
   <text x="30" y="368" font-size="17.8" font-weight="650" fill="white" text-anchor="start">AWOP側の改善提案</text>
   <text x="30" y="408" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">手順名、症状、改善案</text>
-  <text x="30" y="437" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">採用の前に確認方法を補う</text>
+  <text x="30" y="437" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">作成時にIssue番号を記録</text>
   <text x="30" y="466" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">顧客のプロジェクト名は転記しない</text>
   <text x="30" y="495" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">顧客のチケットは転記しない</text>
   <path d="M324 424 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"/>

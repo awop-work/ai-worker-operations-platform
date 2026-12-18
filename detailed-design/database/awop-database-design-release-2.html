@@ -7373,7 +7373,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 
 <p>提案と採用先の依頼は1対0または1です。採用を最初に確定した管理者が依頼者になります。見送り後も出典を追加し、判断の履歴を保持します。</p>
 <div class="ref"><b>参照</b><a href="#p6">図の一覧</a> / 要件15 提案の集約 / 要件15 採用と見送り / <a href="#p43">報告とお問い合わせ</a></div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>42  /  51</b></footer></section>
-<section tabindex="-1" id="p43" class="system" data-part="2-42" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>05</b>データベース設計書  ／  第5章</div><h2>論理ER図 報告とお問い合わせ</h2><div class="prose"><p>報告元の改善チケット1件に対して、受付済みのお問い合わせは最大1件です。報告確定時に元の本文4項目を固定し、受付側には手順名・症状・改善案と報告時のプロジェクト名を保持します。</p>
+<section tabindex="-1" id="p43" class="system" data-part="2-42" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>データと制約</span></header><div class="pre"><b>05</b>データベース設計書  ／  第5章</div><h2>論理ER図 報告とお問い合わせ</h2><div class="prose"><p>報告元の改善チケット1件に対して、受付済みのお問い合わせは最大1件です。報告確定時に元の本文4項目を固定し、受付側には手順名・症状・改善案と報告時のプロジェクト名を保持します。管理者IDは通常の利用者と分けます。追加時はパスキー登録、リンクの使用、権限付与と監査を同時に確定します。最後のシステム管理者を保護し、閲覧記録と変更履歴を分けます。</p>
 <figure data-key="37" style="--diagram:524px"><svg aria-label="論理ER図 報告とお問い合わせ" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 620" role="img" aria-labelledby="fig-logical-feedback-title" aria-describedby="fig-logical-feedback-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-logical-feedback-title">論理ER図 報告とお問い合わせ</title>
   <desc id="fig-logical-feedback-desc">1回の報告に対する受付は最大1件。集約後、複数のお問い合わせを一つの提案にまとめる。</desc>
@@ -7435,7 +7435,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
   <path d="M14 374 h310 v8 h-310 Z" fill="#86511c"></path>
   <text x="30" y="368" font-size="17.8" font-weight="650" fill="white" text-anchor="start">AWOP側の改善提案</text>
   <text x="30" y="408" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">手順名、症状、改善案</text>
-  <text x="30" y="437" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">採用の前に確認方法を補う</text>
+  <text x="30" y="437" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">作成時にIssue番号を記録</text>
   <text x="30" y="466" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">顧客のプロジェクト名は転記しない</text>
   <text x="30" y="495" font-size="15.6" font-weight="500" fill="#15384c" text-anchor="start">顧客のチケットは転記しない</text>
   <path d="M324 424 h132" stroke="#24536a" stroke-width="2.2" fill="none" stroke-linejoin="round"></path>

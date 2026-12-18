@@ -470,7 +470,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </thead>
 <tbody><tr>
 <td data-label="操作">Webからの連携</td>
-<td data-label="確認する権限">本人とGitHub Appのアクセス。既存プロジェクトへの追加にはAWOPの管理権限も必要</td>
+<td data-label="確認する権限">本人とGitHub Appのアクセス。既存プロジェクトへの追加にはそのプロジェクトの管理権限も必要</td>
 <td data-label="確認できないとき">連携を保留し、必要な許可を案内。初期解析は予約しない</td>
 </tr>
 <tr>
@@ -495,7 +495,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <p><strong>プロジェクトからの退出。</strong> そのプロジェクトでのWebとRunnerの権限を失効させます。実行中の作業は安全に停止して待機とし、ほかの人に自動で移しません。</p>
 <div class="ref"><b>参照</b>要件02 所属と認可　/　要件02 セッション　/　要件09 GitHub連携　/　AC-10、AC-31、AC-36</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>06　 /　 32</b></footer></section>
 <section tabindex="-1" id="p7" class="system compact" data-part="2-3" style="--font: 14.800000000000004px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>02</b>参加者の権限と画面</div><h2>画面構成と通知の範囲</h2><div class="prose"><p>画面下部の利用者メニューで選択したプロジェクトを表示対象とします。概要には本人の担当作業と次の判断に必要な情報を、タスクボードにはチームに公開された作業全体を表示します。</p>
-<figure data-key="2" style="--diagram:185px"><svg aria-label="概要とタスクボードから開ける画面" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 210" role="img" aria-labelledby="fig-02-screen-navigation-title" aria-describedby="fig-02-screen-navigation-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
+<figure data-key="2" style="--diagram:151px"><svg aria-label="概要とタスクボードから開ける画面" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 210" role="img" aria-labelledby="fig-02-screen-navigation-title" aria-describedby="fig-02-screen-navigation-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-02-screen-navigation-title">チケット詳細を開く経路と確認できる内容</title>
   <desc id="fig-02-screen-navigation-desc">利用中のプロジェクトの概要またはタスクボードからチケット詳細を開きます。関連する調査・実装、判断・再承認、検証結果と変更内容を確認できます。</desc>
   <defs>
@@ -558,7 +558,8 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </tr>
 <tr>
 <td data-label="画面">プロジェクト設定</td>
-<td data-label="表示対象と機能">参加者、権限、リポジトリ、Gitの自動操作の管理。管理者だけが閲覧・変更できる</td>
+<td data-label="表示対象と機能">参加者、権限、リポジトリ、Gitの自動操作の管理。管理者だけが閲覧・変更できる</td></tr>
+<tr><td data-label="画面">AWOP管理</td><td data-label="表示対象と機能">admin.awop.app に管理者専用パスキーでログイン。管理者設定はシステム管理者のみ</td>
 </tr>
 </tbody></table></div>
 <h3 id="通知と既読">通知と既読</h3>
@@ -1293,8 +1294,8 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 </tbody></table></div>
 <p>取消しと収集が重なれば先に確定した操作だけが有効です。報告者が管理者を外れても報告は有効ですが、プロジェクトの削除保留中は収集を止めます。</p>
 <h3 id="閲覧できる人と内容">閲覧できる人と内容</h3>
-<p>お問い合わせに含めるのは<strong>AWOPの手順名、症状、改善案、報告時点のプロジェクト名</strong>です。確認方法、報告者情報、コード、会話、元のチケットへのリンクは渡しません。AWOP開発プロジェクトの現管理者だけが閲覧でき、閲覧を監査に記録します。</p>
-<p>類似の問い合わせを改善案ごとにまとめ、管理者が誤った紐づけを修正できます。新規提案では、管理者本人のRunnerでAIが検証方法を提示します。管理者は内容を確認してから採用できます。開発者がローカルで修正・検証します。顧客への連絡は受付までで、個別返信や採否の通知はありません。</p>
+<p>お問い合わせに含めるのは<strong>AWOPの手順名、症状、改善案、報告時点のプロジェクト名</strong>です。確認方法、報告者情報、コード、会話、元のチケットへのリンクは渡しません。管理者は専用アカウントで閲覧します。初回登録・復旧は運用責任者が専用コマンド、以後の追加・解除は<a href="../detailed-design/ui/awop-web-redesign.html#admin-list">管理者設定</a>で行います。</p>
+<p>同じ問題の報告をまとめ、新しい提案に限りGitHub Issueを1件作ります。AIが初回の優先度を判断できなければラベルは付けません。採用時は対応方針をIssue、修正内容と検証結果をPRに記録します。見送り時は該当Issueと関連する報告チケットを閉じます。利用者には「受付済み」とだけ表示し、採否を通知しません。</p>
 <div class="ref"><b>参照</b>要件16 報告　/　要件16 閲覧　/　要件16 採用と検証　/　AC-33</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>23　 /　 32</b></footer></section>
 <section tabindex="-1" id="p24" class="system" data-part="8-1" style="--font: 15.400000000000002px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>08　運用と公開条件</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>08</b>運用と公開条件</div><h2>サービスの運用と定期処理</h2><div class="prose"><p>国内の仮想サーバーで複数のプロジェクトを扱います。公開入口のCaddyがHTTPSを受け、画面はWebへ、APIはControl Planeへ振り分けます。アプリケーション、PostgreSQL、添付などの保管領域を国内に置き、状態を書き換える制御処理は1台だけを有効にします。</p>
 <h3 id="処理が集中したとき">処理が集中したとき</h3>
@@ -1444,7 +1445,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <tr>
 <td data-label="操作する人">依頼者・担当者</td>
 <td data-label="操作する場所と内容">それぞれGitHubでログインし、招待先に届いた確認コードで参加する</td>
-<td data-label="確認すること">画面下部の本人メニューで対象のプロジェクトを選べる</td>
+<td data-label="確認すること">アカウントで参加先を選ぶと、そのプロジェクトのホームが開く</td>
 </tr>
 <tr>
 <td data-label="操作する人">依頼者・担当者</td>

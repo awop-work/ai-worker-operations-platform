@@ -1,26 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="333" viewBox="0 0 780 333" role="img" aria-labelledby="fig-view-inquiries-title" aria-describedby="fig-view-inquiries-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif">
-  <title id="fig-view-inquiries-title">お問い合わせと本体の改善</title>
-  <desc id="fig-view-inquiries-desc">開発プロジェクト管理者。報告元は注文管理。手順名と症状は検証結果が次の計画に渡らない。改善案は結果の引き継ぎを確認する。操作は「紐付けを変更」と「対応する提案を見る」。</desc>
-  <defs>
-
-  </defs>
-  <rect width="780" height="333" fill="#f7faf9"/>
-  <rect x="15" y="12" width="750" height="45" rx="6" fill="#173f52" stroke="#173f52" stroke-width="1.4"/>
-  <text x="32" y="42" fill="#ffffff" font-size="19" font-weight="700" text-anchor="start">管理画面  /  お問い合わせ</text>
-  <text x="745" y="41" fill="#c1f2e3" font-size="16" font-weight="600" text-anchor="end">開発プロジェクト管理者</text>
-  <rect x="24" y="72" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
-  <text x="44" y="106" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">報告元</text>
-  <text x="241" y="106" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">注文管理</text>
-  <path d="M236 128h508" stroke="#ccdadc"/>
-  <rect x="24" y="133" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
-  <text x="44" y="167" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">手順名と症状</text>
-  <text x="241" y="167" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">検証結果が次の計画に渡らない</text>
-  <path d="M236 189h508" stroke="#ccdadc"/>
-  <rect x="24" y="194" width="192" height="53" rx="6" fill="#e8f1f1" stroke="#e8f1f1" stroke-width="1.4"/>
-  <text x="44" y="228" fill="#204a60" font-size="17" font-weight="700" text-anchor="start">改善案</text>
-  <text x="241" y="228" fill="#143c4d" font-size="17" font-weight="550" text-anchor="start">結果の引き継ぎを確認する</text>
-  <rect x="281" y="268" width="202" height="47" rx="6" fill="#ffffff" stroke="#6d8e9b" stroke-width="1.6"/>
-  <text x="382" y="297" fill="#143c4d" font-size="16" font-weight="700" text-anchor="middle">紐付けを変更</text>
-  <rect x="500" y="268" width="246" height="47" rx="6" fill="#1a4659" stroke="#1a4659" stroke-width="1.6"/>
-  <text x="623" y="298" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle">対応する提案を見る</text>
+  <title id="fig-view-inquiries-title">AWOPの改善　提案の詳細</title>
+  <desc id="fig-view-inquiries-desc">提案 P-041 と利用者からの報告2件を同じ画面に表示。どちらの報告も、開くと報告元、手順名、症状、改善案と「別の提案に移す」が表示される。図は報告 2 を開いた例。</desc>
+  <rect width="780" height="333" fill="#f2f6f6"/>
+  <rect x="12" y="10" width="756" height="48" rx="7" fill="#173f52"/>
+  <g font-size="18" font-weight="600">
+    <text x="30" y="41" fill="#fff">AWOPの改善　/　提案の詳細</text>
+    <text x="744" y="41" text-anchor="end" fill="#c1f2e3">P-041</text>
+  </g>
+  <g fill="#fff" stroke="#c7d8da">
+    <rect x="12" y="72" width="342" height="248" rx="9"/>
+    <rect x="366" y="72" width="402" height="248" rx="9"/>
+  </g>
+  <g fill="#143c4d" font-size="17">
+    <text x="30" y="102" font-size="18" font-weight="700">次の計画にテストの失敗理由が</text>
+    <text x="30" y="129" font-size="18" font-weight="700">残らない</text>
+    <path d="M30 144H336M385 116H749M385 152H749" stroke="#c7d8da"/>
+    <text x="30" y="173" fill="#456374">手順名</text>
+    <text x="118" y="173">検証後の再計画</text>
+    <text x="30" y="209" fill="#456374">改善案</text>
+    <text x="118" y="209">直前のテスト結果を</text>
+    <text x="118" y="234">次の計画に引き継ぐ。</text>
+    <rect x="30" y="262" width="120" height="40" rx="7" fill="#00695f"/><text x="90" y="288" text-anchor="middle" fill="#fff">採用する</text>
+    <rect x="164" y="262" width="104" height="40" rx="7" fill="#fff" stroke="#6d8e9b"/><text x="216" y="288" text-anchor="middle">見送る</text>
+    <text x="385" y="101" font-size="18" font-weight="700">利用者からの報告　2件</text>
+    <path d="M390 128l6 6-6 6M387 168l6 6 6-6" stroke="#00695f" stroke-width="2.5" fill="none"/>
+    <text x="413" y="140" font-weight="700" fill="#00695f">報告 1</text>
+    <text x="413" y="178" font-weight="700" fill="#00695f">報告 2</text>
+    <g font-size="15">
+      <text x="386" y="201" fill="#456374">報告元</text><text x="463" y="201">出荷管理</text>
+      <text x="386" y="223" fill="#456374">手順名</text><text x="463" y="223">検証後の再計画</text>
+      <text x="386" y="245" fill="#456374">症状</text><text x="463" y="245">詳細画面で失敗理由が空欄になる。</text>
+      <text x="386" y="267" fill="#456374">改善案</text><text x="463" y="267">開き直しても失敗理由を表示する。</text>
+      <rect x="581" y="277" width="168" height="33" rx="6" stroke="#6d8e9b" fill="#fff"/>
+      <text x="665" y="299" text-anchor="middle" font-weight="600">別の提案に移す</text>
+    </g>
+  </g>
 </svg>
