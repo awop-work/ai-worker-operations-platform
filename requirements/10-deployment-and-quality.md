@@ -94,7 +94,9 @@ Repository構成、Process分割、排他方式、Docker Composeの使用範囲�
 
 ### 18.1 Security
 
-- Web、Runner、Queue、Artifactの全操作で[Project間の分離](./02-project-access.md#45-project-scopeの強制)を守り、参加していないProjectの存在も推測させない。例外は[受付済みのお問い合わせ](./16-awop-feedback.md#243-お問い合わせの閲覧)で、システム管理者と開発管理者に限り、手順名、症状、改善案、報告時点のProject名の4項目を開示する。閲覧のたびに権限を確認し、監査記録を残す
+- Web、Runner、Queue、Artifactの全操作で[Project間の分離](./02-project-access.md#45-project-scopeの強制)を守り、参加していないProjectの存在も推測させない。例外は[管理画面で閲覧できる次の2種類](./16-awop-feedback.md#243-お問い合わせの閲覧)に限る。取得のたびに管理者専用セッションと、システム管理者または開発管理者としての現在の権限を確認する。元のProject、Task、会話へのアクセス権は付与しない
+  - 受付済みのお問い合わせでは、AWOPの手順名、症状、改善案、報告時点のProject名だけを表示する。報告元の削除後は名前を「削除済みのProject」に置き換える。閲覧と移動の監査記録を残す
+  - 「AIからの提案」では、未報告の提案も含め、要約と対応状況を表示する。詳細には発生箇所（工程や操作）、問題の内容、改善案、改善の確認方法を管理画面向けにまとめて加える。一覧にも詳細にもProject名・ID、元のチケットの識別子やリンク、原文、非公開の会話、コード、ファイルパス、個人情報を含めない。安全に表示できない項目は原文で補わない。管理者の権限で採用・見送りはできない
 - RepositoryのCanonical Identityはサービス全体で一意にし、Branch、表示名、SSH／HTTPS aliasを使ったProject越境登録を許可しない。登録競争の拒否は他Projectの情報を開示しない
 - 登録時に発行するRunnerの認証情報は、[Mac版](./05-local-runner.md#81-導入)ではmacOS Keychainに、[devコンテナ版](./05-local-runner.md#89-devコンテナ内のrunner)ではコンテナ内のAWOP専用領域に保存する。devコンテナ版ではTask中のAI CLIやリポジトリのコマンドから読み取れないようにする。両環境で[登録から失効まで](./05-local-runner.md#86-runner-credentialとmessage認可)を管理し、GitとAI CLIの認証情報はControl Serverへ送らない
 - Project Adminが登録し、Runner Ownerが許可した信頼済みRepositoryだけをTask用Worktreeで実行する
