@@ -18,6 +18,8 @@
 
 ## 検証記録
 
+[再接続時の再試験](../summaries/2026-12/21/20261221T152515Z-R2-W10-reconnect-review-coordinator-attempt-01.md)で、[Runnerの停止報告](./tickets/AWOP-17-23-C6.md)と[サーバーの再開処理](./tickets/AWOP-17-23-C1.md)を再確認しました。[公開用の設定と検査](./tickets/AWOP-17-22-C5.md)は未完了です。
+
 R2-W10では、[管理画面から報告の詳細を開いて移動する操作](./tickets/AWOP-17-19-C21.md)を管理用APIの定義と照合します。閲覧と履歴は[問い合わせの受付後の処理](./tickets/AWOP-17-19-C4.md)、移動の確定と記録は[本体提案への集約](./tickets/AWOP-17-19-C5.md)で確認します。
 
 作成済みPRの取り込み確認は、[共通API](./tickets/AWOP-17-14-C23.md)、[複数リポジトリの受領と命令発行](./tickets/AWOP-17-14-C24.md)、[Runnerからの照会](./tickets/AWOP-17-14-C25.md)、[作業場所の分離](./tickets/AWOP-17-14-C26.md)を[サーバーの完了判定](./tickets/AWOP-17-14-C5.md)で結合します。2件目の命令や審査結果を試験で直接作らず、通常の操作から確認します。
