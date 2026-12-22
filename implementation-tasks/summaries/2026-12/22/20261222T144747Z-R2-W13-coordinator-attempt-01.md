@@ -4,7 +4,7 @@
 - Attempt: 01
 - Outcome: completed
 - Execution Repository: spec
-- Updated At: 2026-12-22T14:47:47Z
+- Updated At: 2026-12-22T15:45:59Z
 
 ## 実行結果
 
@@ -13,13 +13,15 @@
 
 ## 変更Path
 
-- [Control Plane #213](https://github.com/awop-work/awop-control-plane/pull/213)（4cc1fa3df21e）。条件別の履歴、検査計画と由来、再実行の応答、完了時の照合と対応試験。移行2件、Workflowの固定・同梱版、Protocolの固定版とAPI契約一覧、CIの競合試験用DBを更新した。
-- [Runner #93](https://github.com/awop-work/awop-runner/pull/93)（f318da86a847）。独立検証の報告、再実行時の許可確認と再送・再起動処理。[Workflow #16](https://github.com/awop-work/awop-workflow/pull/16)（4b253c1dde34）。独立検証の集計と完了済みの検査記録の照合。
+- [Control Plane #213](https://github.com/awop-work/awop-control-plane/pull/213)（43ad8ad9a3b3）。条件別の履歴、検査計画と由来、再実行の応答、完了時の照合と対応試験。移行2件、Workflowの固定・同梱版、Protocolの固定版とAPI契約一覧、CIの競合試験用DBを更新した。
+- [Runner #93](https://github.com/awop-work/awop-runner/pull/93)（f318da86a847）。独立検証の報告、再実行時の許可確認と再送・再起動処理。[Workflow #16](https://github.com/awop-work/awop-workflow/pull/16)（2c293a1a424b）。独立検証の集計と完了済みの検査記録の照合。
 - 仕様の正式チケット、着手順、検証記録。[Ops #12](https://github.com/awop-work/awop-ops/pull/12)（cc65f9deac4d）の配布ビルド修正は前の区切りの配布失敗に対する独立したPR。
 
 ## 検証
 
-- Control Planeの通常試験203件、Runnerの通常試験580件、Workflowの単体試験125件が成功した。通常の実行対象外となった試験は成功数に含めていない。Control Planeの最終版で判断待ち、検査の再利用、影響不明、再計画、手動・自動の完了後の再送を専用DBで確認した。
+- PR作成前にControl Planeの通常試験203件、Runnerの通常試験580件、Workflowの単体試験125件が成功した。通常の実行対象外となった試験は成功数に含めていない。Control Planeでは判断待ち、検査の再利用、影響不明、再計画、手動・自動の完了後の再送を専用DBで確認した。
+- Control PlaneのHTTP試験は検証結果に対応する命令を使い、合格と不合格を別のDBで確認した。タスクの閲覧権限を外すと再計画を取得できず、戻すと元の判定が届いた。Workflowの受領試験は30件すべて成功した。
+- GitHub Actionsで[Control Plane](https://github.com/awop-work/awop-control-plane/actions/runs/51094495198)、[Workflow](https://github.com/awop-work/awop-workflow/actions/runs/51093717689)、[Runner](https://github.com/awop-work/awop-runner/actions/runs/51085686237/attempts/2)、[Ops](https://github.com/awop-work/awop-ops/actions/runs/51051118553)の検査が成功した。RunnerのLinux版はARM64とAMD64のビルドとELFヘッダーを確認した。実機では動かしていない。
 - 隔離したPostgreSQL 16.13で、旧履歴の移行、保存直後の応答消失と再送、再承認と旧報告の競合、権限失効、手動・自動の開始・再取得・復旧を検証した。30分を経過した試験用の実行は拒否されたため、CIと同じデータを新しく作り、同じソースで9件すべての成功を確認した。
 - 固定Runner d1c4f2ceb725の報告をサーバーに渡し、未達・未確認・合格の履歴と再送応答を照合した。初回の未達には変更ファイルがある例を使用した。検査Aの合格後にBだけを直した例では、Aを1回、Bと必須の結合試験を各2回実行した。合格の参照先と新しい検証記録を照合した。影響不明、提出先の往復、元の合格の失効も確認した。
 - 同一の完了報告を並行送信し、計画あり・なしの手動・自動の4通りで各1件の受理、残りは同じ記録の再送として扱うことを確認した。変更した再送は拒否した。Gitは隔離したリモートと模擬GitHubを使用した。
@@ -30,6 +32,8 @@
 - 隔離環境で見つかった検査元の照合漏れと、完了後に実行版が増えた際の再送拒否を修正した。通常の受付条件と失効確認は維持した。
 - 4件の実装を横断して確認し、指摘6件を修正した。通常の再計画での履歴取得と、提出先の再選択後の評価は修正前にHTTP 409、実測付き報告の受信はHTTP 400になった。修正後はすべて受理した。追加調査の最終報告と照合値を一致させ、再選択後も受理済みの判定を集計対象に残した。同梱したWorkflowの競合試験には専用DBを用意した。
 - 追加調査で根拠が増えなかった場合、Control Planeが次の評価命令を要求して判断待ちの確定に失敗した。その結果と結び付いた根拠不足の判断待ちを確認したときだけ、提出用の差分を作らずに報告の受理を記録する。HTTPの試験で次の命令が0件、同一内容の再送で保存件数が変わらず、変更した内容の再送が拒否されることを確認した。
+- HTTP試験で独自に作った2件目の命令は、検証結果とIDが一致せず拒否された。試験ではサーバーが発行した命令を使い、試験用の命令と結果を削除して実行状態を戻す処理を省いた。別の競合試験では、確定した中止要求がキューに残り、後続の3件で通常処理が進まなかった。中止要求が残る試験を専用DBに移した。
+- Runnerの受領試験は初回のCIで解放確認の記録を取得できなかった。同じ版でローカルの再試験2回とCIの再実行が成功した。初回の失敗原因は特定できていない。
 - Control PlaneとWorkflowのClippyは警告拒否で成功。Runnerの同じ検査は未変更のlinux.rs 64行目、Ops全体の整形検査は未変更のrelease.rsで失敗した。今回の対象に限った検査の結果は各作業記録に記載した。
 - 仕様の3検査（`check:traceability`、`check:decision-mapping`、`check:open-decisions`）は失敗した。Opsの同じ版でR2-W12のマージ直後（63cf802395fd）と比較し、各検査のエラー内容が一致した。検査側はA-24、B-08までを想定しており、A-25、B-09などを対象外としている。今回の変更文書では参照先と状態の不一致は検出されなかった。
 

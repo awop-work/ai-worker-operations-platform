@@ -18,7 +18,7 @@
 
 ## 検証記録
 
-[R2-W13の検証記録](../summaries/2026-12/22/20261222T144747Z-R2-W13-coordinator-attempt-01.md)では、[Runner f318da86a847](https://github.com/awop-work/awop-runner/pull/93)、[Control Plane 4cc1fa3df21e](https://github.com/awop-work/awop-control-plane/pull/213)、[Workflow 4b253c1dde34](https://github.com/awop-work/awop-workflow/pull/16)を照合しました。条件別の判定と検査元の参照、手動・自動の完了確認を専用DBで検証しました。独立検証の送信は模擬サーバーで、観測付き報告の受付はControl PlaneのHTTP試験で確認しました。観測付き報告を保存して照会する経路は[17-18-C17](./tickets/AWOP-17-18-C17.md)で確認します。
+[R2-W13の検証記録](../summaries/2026-12/22/20261222T144747Z-R2-W13-coordinator-attempt-01.md)では、[Runner f318da86a847](https://github.com/awop-work/awop-runner/pull/93)、[Control Plane 43ad8ad9a3b3](https://github.com/awop-work/awop-control-plane/pull/213)、[Workflow 2c293a1a424b](https://github.com/awop-work/awop-workflow/pull/16)を照合しました。条件別の判定と検査元の参照、手動・自動の完了確認を専用DBで検証しました。独立検証の送信は模擬サーバーで、観測付き報告の受付はControl PlaneのHTTP試験で確認しました。観測付き報告を保存して照会する経路は[17-18-C17](./tickets/AWOP-17-18-C17.md)で確認します。
 
 [再接続時の再試験](../summaries/2026-12/21/20261221T152515Z-R2-W10-reconnect-review-coordinator-attempt-01.md)で、[Runnerの停止報告](./tickets/AWOP-17-23-C6.md)と[サーバーの再開処理](./tickets/AWOP-17-23-C1.md)を再確認しました。[公開用の設定と検査](./tickets/AWOP-17-22-C5.md)では、隔離環境で5経路の転送と拒否を確認しました。[対象版と結果](./tickets/AWOP-17-22.md#公開用の5経路の検証)を公開候補の固定時に照合します。
 
