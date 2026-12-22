@@ -11,6 +11,7 @@ Backup Restoreを選んだ後の具体的な復元操作は [Control Plane Backu
 - 新しいExecution
 - Commit / Push / PR作成
 - Artifact登録
+- 改善提案のIssue作成・終了と、結果を確認できない操作の再送
 - Migrationの追加適用
 - その他の外部書込み
 
@@ -163,6 +164,8 @@ Forward修正の途中で状態が不明になった場合は停止継続へ戻�
 Backup Restoreを選んだら、本Runbookで個別操作を続けず [Control Plane Backup復旧Runbook](../backup/control-plane-recovery.md) のStep 1から実行する。
 
 ## 8. 各分岐の終了条件
+
+Issue連携を利用していた場合は、切り戻し・修正・復元のいずれでも、[DBから独立して保全した送信台帳](../backup/control-plane-recovery.md#改善提案のissue送信台帳)を使う。VPS喪失後や集約前の世代への復元でも、元の提案・操作とIssueの対応、作成・終了の結果を照合できるまで外部送信を停止する。新しい提案IDの発行や送信予約の期限切れだけでは再開を認めない。
 
 ### 停止継続
 
