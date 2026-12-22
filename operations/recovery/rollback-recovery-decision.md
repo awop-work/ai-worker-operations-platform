@@ -6,15 +6,16 @@ Backup Restoreを選んだ後の具体的な復元操作は [Control Plane Backu
 
 ## 1. 最初に行うこと
 
-障害原因の推測より先に、次を停止する。
+運用担当者は最初の安全確保に着手した時刻を `recovery_started_at` として記録する。障害原因の推測より先に、次を停止する。
 
 - 新しいExecution
 - Commit / Push / PR作成
 - Artifact登録
+- 改善提案のIssue作成・終了と、結果を確認できない操作の再送
 - Migrationの追加適用
 - その他の外部書込み
 
-実行中Taskは安全確認が終わるまで再開しない。
+実行中Taskは安全確認が終わるまで再開しない。元環境の書き込み停止を確認した時刻を `writes_blocked_at` として記録し、復元手順へ移っても両時刻を引き継ぐ。
 
 Rust Release では `bin/awop-db status-local prisma/migrations` で履歴を読み、`bin/awop-db check-local prisma/migrations` で同梱 SQL の checksum と照合する。新規受付を閉じた後は `bin/awop-db check-drain-local` で実行、Lease、Finalizer、Remote Cancel、結果不明の指示、安全キューの残件を確認する。これらはサービスと同じ DB 資格情報設定で実行する。終了コード1は未適用、不整合、残件、検査失敗のいずれかを示すため、各コマンドの診断に従う。
 
@@ -71,10 +72,10 @@ DB / Migration状態を安全に確認できる？
              +-- NO
                   |
                   v
-             検証済みRestore Candidateがあり、
-             Backup整合点までDataを戻すことが復旧要件に合う？
+             現行の削除台帳と復元候補を確認し、
+             §7の条件をすべて満たす？
                   |
-                  +-- NO --> 停止継続
+                  +-- NO / 不明 --> 停止継続
                   |
                   +-- YES --> Backup Restore
                                control-plane-recovery.mdへ移る
@@ -108,6 +109,8 @@ DB / Migration状態を安全に確認できる？
 
 - Migrationの途中まで適用された可能性があるが範囲が不明
 - DB状態が確認できない
+
+  元のDBを失った場合も、移行履歴と実際の変更状態を確認できるまで停止を続ける。復元用の暗号化したProject一覧と現行の削除台帳は、移行履歴の代わりには使えない。
 - Migration履歴と実Schemaの対応が不明
 - 未完了のMigration履歴がある
 - 適用済みMigrationのChecksum不一致
@@ -146,19 +149,23 @@ Forward修正の途中で状態が不明になった場合は停止継続へ戻�
 
 ## 7. 判断4: Backup Restoreを選ぶ条件
 
-Backup Restoreは、次をすべて満たす場合だけ選ぶ。
+運用担当者は、次をすべて満たす場合だけ手動復元を選ぶ。`backup-gate` の結果だけでは現行の削除台帳や保存後の削除状況を判定できない。
 
 - DB / ArtifactをBackup整合点まで戻す必要がある
 - AWOP-10-03のRestore Candidate検証を通過したBackup世代がある
-- DB Snapshot、Artifact Payload、Checksum、削除記録が同じ世代に揃っている
-- 復元によって失われるBackup取得後の変更を許容する復旧判断がある
+- 対象環境の暗号化済み成功世代に、同じ整合点のDB Snapshot、Artifact Payload、Checksum、削除記録が揃っている
+- 同じインスタンスのS3の現行削除台帳と照合でき、保存後も含めてProjectの削除に未確定分がない
+- [RPOの確認](../backup/control-plane-recovery.md#復元候補のrpo確認)で失われ得る時間幅を算出し、本番の目標（最大12時間）と照らして、失われる変更の影響を許容できると判断した
+- 元環境の書き込み停止を維持し、別の空DBと新しい隔離Volumeへ復元できる
 - Application Rollbackだけ、またはForward修正だけでは安全な整合状態へ戻せない
 
-Restore Candidateがない、Integrity検証が失敗する、復元影響が判断できない場合は **停止継続** とする。
+台帳の取得失敗、対象の不一致、削除保留・処理中を含め、条件を確認できなければ **停止継続** とする。保存時の削除記録やProject一覧で現行台帳を代用しない。削除が未確定なら[削除依頼と主DBの照合](../backup/control-plane-recovery.md#rust-版の-project-削除台帳)に戻り、確定後に再判定する。
 
 Backup Restoreを選んだら、本Runbookで個別操作を続けず [Control Plane Backup復旧Runbook](../backup/control-plane-recovery.md) のStep 1から実行する。
 
 ## 8. 各分岐の終了条件
+
+Issue連携を利用していた場合は、切り戻し・修正・復元のいずれでも、[DBから独立して保全した送信台帳](../backup/control-plane-recovery.md#改善提案のissue送信台帳)を使う。VPS喪失後や集約前の世代への復元でも、元の提案・操作とIssueの対応、作成・終了の結果を照合できるまで外部送信を停止する。新しい提案IDの発行や送信予約の期限切れだけでは再開を認めない。
 
 ### 停止継続
 
@@ -179,7 +186,7 @@ Backup Restoreを選んだら、本Runbookで個別操作を続けず [Control P
 - Application HealthとMigration statusが正常
 - 未確認の外部操作がない
 
-Rollback後も必要なRunner / Worktree / Remote照合が残る場合は、それが終わるまで新Executionを許可しない。
+切り戻し後は、RunnerのCheckpoint、Worktree、Local Git、Remoteの照合がすべて終わるまで、新しいExecutionと外部書き込みを止める。Issueの対応が確認済みでも、照合が一つでも残っていれば作成・終了を再開しない。
 
 ### Forward修正
 
@@ -193,7 +200,7 @@ Rollback後も必要なRunner / Worktree / Remote照合が残る場合は、そ�
 
 ### Backup Restore
 
-[Control Plane Backup復旧Runbook](../backup/control-plane-recovery.md) の再開Gateをすべて満たすまで完了扱いにしない。
+運用担当者は隔離先で削除済みProjectの除外と存続Projectのデータ・添付の読み取りを確認する。復元世代の更新、旧実行の拒否、Webへの再ログイン、同じRunner IDでの再認証、手元とRemoteの照合を含む[再開Gate](../backup/control-plane-recovery.md#4-再開gate)をすべて確認し、運用担当者が新しいExecutionを許可できると判断した時刻を `resume_ready_at` とする。旧実行は再開せず、新しいExecutionだけを許可する。
 
 ## 9. Evidence
 
@@ -203,9 +210,9 @@ Rollback後も必要なRunner / Worktree / Remote照合が残る場合は、そ�
 - 現在のMigration Version
 - DB / Migration状態を確認できたか
 - 直前ReleaseとのSchema互換性
-- 選択した分岐
+- 判断者、判断時刻、選択した分岐、未確認事項と次の確認担当者
 - 分岐理由
-- Restoreを選ぶ場合はBackup Generation ID
+- Restore検討時はBackup Generation ID、整合点と障害時刻、RPO判定、現行台帳の照合結果、隔離可否
 - Forward修正を選ぶ場合は新しいMigration / 修正の識別子
 - 再開Gateの結果
 
