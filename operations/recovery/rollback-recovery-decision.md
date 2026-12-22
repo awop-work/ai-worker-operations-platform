@@ -186,7 +186,7 @@ Issue連携を利用していた場合は、切り戻し・修正・復元のい
 - Application HealthとMigration statusが正常
 - 未確認の外部操作がない
 
-Rollback後も必要なRunner / Worktree / Remote照合が残る場合は、それが終わるまで新Executionを許可しない。
+切り戻し後は、RunnerのCheckpoint、Worktree、Local Git、Remoteの照合がすべて終わるまで、新しいExecutionと外部書き込みを止める。Issueの対応が確認済みでも、照合が一つでも残っていれば作成・終了を再開しない。
 
 ### Forward修正
 
