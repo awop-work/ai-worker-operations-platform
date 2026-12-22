@@ -927,7 +927,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p43">readRequestTaskPlan</a>、<a href="#p44">getProjectTask</a>、<a href="#p39">decideHumanGate</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-07 p.17・UI-09 p.19・UI-11 p.21 / <a href="../database/awop-database-design-release-2.html#p26" title="データベース設計書 26ページ">DB p.26</a> / シーケンス p.17・シーケンス p.18 / 要件07 判定までの流れ / AC-04 / AC-05 / AC-15 / AC-23 / AC-11 / AC-22</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>14  /  57</b></footer></section>
-<section tabindex="-1" id="p15" class="system" data-part="3-14" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 修正の履歴と再指示</h2><div class="prose"><p>検証や評価で差し戻された作業を同じチケットで継続します。自動修正の上限に達した後は、本人からの質問と実行指示を別々に受け付けます。</p>
+<section tabindex="-1" id="p15" class="system compact" data-part="3-14" style="--font: 15.8px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 修正の履歴と再指示</h2><div class="prose"><p>検証や評価で差し戻された作業を同じチケットで継続します。自動修正の上限に達した後は、本人からの質問と実行指示を別々に受け付けます。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 修正の履歴と再指示の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -937,9 +937,14 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
+<td data-label="操作">評価の受け付け</td>
+<td data-label="入力と前提条件">実行、契約版、検証結果を照合。条件・観点ごとに判定、理由と根拠の参照を受け取る。</td>
+<td data-label="応答と失敗時の扱い">欠落・重複や条件文の不一致は拒否。未確認には調査済みの事実、不足する根拠と次の確認方法が必要。</td>
+</tr>
+<tr>
 <td data-label="操作">結果の引き継ぎ</td>
-<td data-label="入力と前提条件">対象の実行と工程、前回の検証結果、未達項目と理由を渡す。</td>
-<td data-label="応答と失敗時の扱い">初回を含む最大4回の検証で上限に達し、不合格なら本人の判断待ちにする。</td>
+<td data-label="入力と前提条件">次の実行指示に元の結果IDと未達・未確認の全項目を含める。</td>
+<td data-label="応答と失敗時の扱い">Task詳細でも同じ内容を返す。上限で未解決なら本人の判断を待つ。</td>
 </tr>
 <tr>
 <td data-label="操作">質問・訂正</td>
@@ -957,7 +962,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="応答と失敗時の扱い">独立した作業だけ続行可能。契約変更時はチケット全体を安全に停止する。</td>
 </tr>
 </tbody></table></div>
-<p>実行結果を返す操作と、担当者の再指示を受け付ける操作を取り違えないようにします。</p>
+<p>受け付ける判定は <code>PASS</code>、<code>FAIL</code>、<code>INCONCLUSIVE</code> の3種類です。条件は契約版内の <code>criterionId</code> と本文、観点は <code>kind</code> で照合します。調べた記録がない応答を未確認として受理しません。同じ結果IDで内容が違う場合は拒否し、再送や照会を担当者の再指示として扱いません。</p>
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p39">decideHumanGate</a>、<a href="#p45">getTaskComments</a>、<a href="#p50">receiveRunnerTaskMessage</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-10 p.20・UI-11 p.21・UI-12 p.22・UI-26 p.36 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / シーケンス p.19・シーケンス p.20・シーケンス p.21 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>15  /  57</b></footer></section>
@@ -995,7 +1000,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p39">listHumanGates</a>、<a href="#p43">readRequestTaskPlan</a>、<a href="#p43">requestTaskPlanRevision</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-26 p.36・UI-27 p.37 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / シーケンス p.22 / 要件09 担当者への通知と既読 / AC-28 / AC-29</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>16  /  57</b></footer></section>
-<section tabindex="-1" id="p17" class="system compact" data-part="3-16" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 検証、統合と中止の確定</h2><div class="prose"><p>手動の最終処理、統合の確認、中止の判断は別々の操作です。どの処理も検証した対象と実際の対象を照合します。</p>
+<section tabindex="-1" id="p17" class="system compact" data-part="3-16" style="--font: 14.2px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 検証、統合と中止の確定</h2><div class="prose"><p>手動の最終処理、統合の確認、中止の判断は別々の操作です。どの処理も検証した対象と実際の対象を照合します。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 検証、統合と中止の確定の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -1005,6 +1010,11 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </thead>
 <tbody><tr>
+<td data-label="操作">検証結果の報告</td>
+<td data-label="入力と前提条件">検査ごとに実行か再利用かを明示。再利用時は元の結果ID、入力の照合値と理由を付ける。</td>
+<td data-label="応答と失敗時の扱い">必須検査の欠落、再利用元の不一致や失効を検出したら合格を認めず、再実行が必要な検査を返す。</td>
+</tr>
+<tr>
 <td data-label="操作">最終処理</td>
 <td data-label="入力と前提条件">担当者がリポジトリ、作業ブランチ、提出先と選択の版を確認。検証、Commit、Push、ドラフトPR作成の順に進む。</td>
 <td data-label="応答と失敗時の扱い">本人の権限と提出先を確認。選択の版が古い要求は拒否し、変更後は差分、範囲、競合、検証と評価を再確認する。</td>
@@ -1068,7 +1078,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <h3>照合したProtocolとの対応</h3>
 <p>関連する操作は<a href="#p36">startBaselineAnalysis</a>、<a href="#p37">readBaselineDraft</a>、<a href="#p38">readProjectMap</a>。操作ごとの定義は付録Bで確認できます。</p>
 <div class="ref"><b>参照</b>UI-19 p.29・UI-20 p.30 / <a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / シーケンス p.25・シーケンス p.26・シーケンス p.27・シーケンス p.28 / 要件17 構成マップの一括再解析 / 要件17 多言語の解析 / AC-09 / AC-12 / AC-34 / AC-38</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>18  /  57</b></footer></section>
-<section tabindex="-1" id="p19" class="system" data-part="3-18" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 手戻りの解析と改善提案</h2><div class="prose"><p>管理者が手動で行う改善解析と、開発中に自動で見つけた事例は、同じプロジェクト内で同じ提案にまとめられます。</p>
+<section tabindex="-1" id="p19" class="system" data-part="3-18" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>通信と入出力</span></header><div class="pre"><b>03</b>API設計書</div><h2>操作設計 手戻りの解析と改善提案</h2><div class="prose"><p>管理者が手動で行う改善解析と、開発中に自動で見つけた事例は、同じプロジェクト内で同じ提案にまとめられます。</p>
 <div class="scrolltable" role="region" aria-label="操作設計 手戻りの解析と改善提案の表" tabindex="0"><table>
 <thead>
 <tr>
@@ -1086,6 +1096,11 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="操作">解析</td>
 <td data-label="入力と前提条件">共有された契約、構造化したテスト結果と評価理由を必要な範囲で読み取る。</td>
 <td data-label="応答と失敗時の扱い">元の担当者がオフラインでも実施可能。許可喪失時は全体を止め、失敗箇所と理由を返す。</td>
+</tr>
+<tr>
+<td data-label="操作">評価の集計</td>
+<td data-label="入力と前提条件">解析結果の照会時に本人の管理権限と対象プロジェクトを再確認。</td>
+<td data-label="応答と失敗時の扱い">元の評価期間、集計時点、各指標の分子・分母と割合を返す。分母が0件の割合は <code>null</code>。他のプロジェクトの根拠は返さない。</td>
 </tr>
 <tr>
 <td data-label="操作">事例を保存</td>

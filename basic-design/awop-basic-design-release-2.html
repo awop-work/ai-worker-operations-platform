@@ -764,9 +764,9 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <p>再承認後は、以前の実行の停止、作業ツリー、権限、変更範囲と競合を照合します。すべての条件がそろえば新しい実行を1件だけ開始します。手動でのみ再開できる場合は「再開可能」と表示します。</p>
 </blockquote>
 <div class="ref"><b>参照</b>要件07 競合　/　要件07 範囲追加　/　要件07 再承認後の再開　/　AC-04、AC-05、AC-11、AC-15、AC-22、AC-28</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>11　 /　 32</b></footer></section>
-<section tabindex="-1" id="p12" class="system compact" data-part="4-3" style="--font: 15.000000000000004px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>修正の上限と作業の終了条件</h2><div class="prose"><p>実装担当のAIが許可された範囲を変更し、Verifierがビルドやテストを、Evaluatorが成果と受け入れ条件の一致を確認します。どちらかが不合格ならSupervisorが理由を引き継いで再計画します。</p>
+<section tabindex="-1" id="p12" class="system compact" data-part="4-3" style="--font: 14.6px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>修正の上限と作業の終了条件</h2><div class="prose"><p>実装担当のAIが許可された範囲を変更し、Verifierがビルドやテストを行います。Evaluatorは条件ごとに達成、未達、未確認を区別します。Supervisorは未達の理由と、未確認の条件に足りない根拠、次の確認方法を再開後も引き継ぎます。</p>
 <h3 id="修正の上限">修正の上限</h3>
-<p>初回の実装を除き、同じチケットで最大3回まで自動修正します。指摘内容が変わっても回数を戻しません。3回目も不合格なら待機し、担当者に未達の条件、各回の結果、次の修正案を示します。</p>
+<p>初回の実装を除き、自動修正は同じチケットで最大3回です。追加調査だけでは回数を消費せず、指摘が変わっても回数を戻しません。根拠を得られないときや3回目も合格しないときは、残った条件と各回の結果、次の案を示して担当者の判断を待ちます。</p>
 <p>担当者がWebの詳細で質問や訂正をしただけでは再開しません。本人が修正を指示し、承認や再開の条件がそろうと、指示直後の修正を1回目として改めて最大3回を認めます。指示の再送で回数を増やしません。通信などの実行失敗に対する再試行は別に数えます。</p>
 <h3 id="作業ごとの完了条件">作業ごとの完了条件</h3>
 <div class="scrolltable" role="region" aria-label="修正の上限と作業の終了条件の表" tabindex="0"><table>
@@ -793,7 +793,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <h3 id="中止時の扱い">中止時の扱い</h3>
 <p>中止できるのは、受領前は依頼者と管理者、受領後は担当者と管理者です。実行を無効化し、未確認のGit操作や差異があれば変更範囲の予約を残します。担当者が変更を残すか取り消すかを判断します。統合済みの変更を取り消す場合は、元に戻すための依頼を作成し、その変更の統合を確認して中止を確定します。完了済みのチケットは中止できません。</p>
 <div class="ref"><b>参照</b>要件04 修正　/　要件04 最終処理　/　要件07 中止　/　AC-13、AC-14、AC-18、AC-26</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>12　 /　 32</b></footer></section>
-<section tabindex="-1" id="p13" class="system compact" data-part="4-4" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>検証記録と変更の統合条件</h2><div class="prose"><p>検証対象と統合結果を照合できるように、リポジトリ、基準コミット、PRの提出先と選択の版、契約の版、変更内容の識別子、実行した検証、確認済みの影響範囲の版を記録します。</p>
+<section tabindex="-1" id="p13" class="system compact" data-part="4-4" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>04</b>開発の進行と判断</div><h2>検証記録と変更の統合条件</h2><div class="prose"><p>リポジトリ、基準コミット、PR提出先と選択の版、契約と影響範囲の版、変更内容の識別子を検証結果に結び付けます。同じ実行で入力・依存先・環境が変わらず、影響が及ばない検査だけ元の合格を参照します。必須の結合試験と全条件の評価は毎回行います。</p>
 <h3 id="PRの提出先に取り込まれるまで">PRの提出先に取り込まれるまで</h3>
 <div class="scrolltable" role="region" aria-label="検証記録と変更の統合条件の表" tabindex="0"><table>
 <thead>
@@ -1220,7 +1220,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <p>コードグラフは関数の呼び出し元と呼び出し先を表示します。同名の関数はファイルとパスで区別します。</p>
 <p>マップの版に対応したコミットとパスからGitHubへのリンクを組み立てます。リンク先は別タブで開き、閲覧可否はその時点のGitHubの権限で決まります。AWOPはファイル本文を取得しません。<code>.env</code> と <code>.env.*</code> は解析対象から除外し、リンクも作りません。</p>
 <div class="ref"><b>参照</b>要件08 増分更新　/　要件08 一括再解析　/　要件08 ファイルの閲覧　/　AC-09、AC-12、AC-34</div></div><footer><a href="#cover">AWOP　　基本設計書　　／　　目次</a><b>21　 /　 32</b></footer></section>
-<section tabindex="-1" id="p22" class="system" data-part="7-1" style="--font: 15.600000000000001px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>07　改善提案とお問い合わせ</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>07</b>改善提案とお問い合わせ</div><h2>改善提案の作成と採用</h2><div class="prose"><p>一度済ませた工程を不備のためにやり直すことを「手戻り」と呼びます。失敗の記録だけで手戻りとは判定しません。改善提案は、チームの手順を見直すために、問題とその根拠をまとめた記録です。</p>
+<section tabindex="-1" id="p22" class="system compact" data-part="7-1" style="--font: 15.2px;"><div class="sectHead screen"><span>第1部　システム設計</span><strong>07　改善提案とお問い合わせ</strong></div><header><a href="#cover"><strong>AWOP</strong><span class="label">基本設計書</span></a><span>第1部　システム設計</span></header><div class="pre"><b>07</b>改善提案とお問い合わせ</div><h2>改善提案の作成と採用</h2><div class="prose"><p>一度済ませた工程を不備のためにやり直すことを「手戻り」と呼びます。失敗の記録だけで手戻りとは判定しません。改善提案は、チームの手順を見直すために、問題とその根拠をまとめた記録です。</p>
 <figure data-key="7" style="--diagram:155px"><svg aria-label="改善提案の検出から採否まで" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 176" role="img" aria-labelledby="fig-07-improvement-title" aria-describedby="fig-07-improvement-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-07-improvement-title">改善提案の作成と採用・見送り</title>
   <desc id="fig-07-improvement-desc">開発中に検出した問題や期間を指定した解析から、AIが改善を提案します。採用すると非公開の依頼を作り、承認と計画を経て改善を実施します。見送る場合は理由を記録します。</desc>
@@ -1258,6 +1258,7 @@ figure{padding:16px 10px}.ready .expand{margin:6px 0 -5px auto}#zoom .modalbar{g
 <h3 id="検出と解析">検出と解析</h3>
 <p>開発中にAIが問題を見つけたときと、管理者が手動で「改善解析」を始めたときに提案を作ります。期間指定には手戻りの発生日を使い、契約やテスト結果、評価理由を調べます。管理者本人が選んだRunnerで読み取り専用の解析を行います。</p>
 <p>実行枠が埋まっていれば予約し、本人のRunnerがすべてオフラインなら起動を案内します。対象の一つでも実行許可や接続を確認できなければ全体を止めます。保存済みの提案と出典は再実行時も重複させません。</p>
+<p>管理者は、期間内の評価にどれだけ見逃しや誤った差し戻しがあったかも確認できます。当時の条件とコードで正誤を確かめた件数と、元の評価で未確認だった件数を分けて示します。</p>
 <h3 id="採用と効果の確認">採用と効果の確認</h3>
 <p>提案には発生箇所、問題、改善案、確認方法を記載します。原因と必要な修正が同じなら提案をまとめ、根拠となる各チケットに一度ずつ紐づけます。提案は参加者全員が閲覧でき、受領候補には出ません。</p>
 <p>複数の管理者が同時に採用した場合、最初に確定した人を依頼者として非公開の依頼を1件だけ作ります。他の管理者には「採用済み」とだけ表示します。契約承認後に作成する改善チケットを元の提案に紐づけます。手順の改訂後は、その手順を使って同じ問題が起きたと確認できる場合だけ再発と表示します。</p>
