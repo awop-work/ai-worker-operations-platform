@@ -65,7 +65,7 @@ User / Request / Approval / Review Comment / CI Event
   │                 │                            │
   │          ┌──────┴──────┐                     │
   │          │             │                     │
-  │        合格          不合格                   │
+  │        合格          不合格・未確認           │
   │          ▼             └──→ Supervisor       │
   │ ┌──────────────────────────────────────────┐ │
   │ │ Finalizer                               │ │
@@ -114,6 +114,8 @@ User / Request / Approval / Review Comment / CI Event
 
 `Verifier`はLint、Typecheck、Test、Buildなどの機械的な検証を行う。`Evaluator`は要求適合性、不要変更、変更理由、根本原因への対応を確認する。両方が合格した後、`Finalizer`が検証Snapshotと実状態を照合して、Commit、Push、Draft PR、CI連携を行う。
 
+実装Taskでは[条件ごとの判定と根拠](./04-workflow.md#76-verifierとevaluator)を次の実行へ引き継ぐ。個別の検査に以前の合格結果を使った場合も、Evaluatorは今回の変更に対して全条件を判定する。
+
 ### Local Execution StateとSafety
 
 共有状態と、Runner端末だけが持つ実行状態を分離する。Branch、Worktree、Diff、Operation Journal、CheckpointはLocal Runner側で保持し、Task、Artifact、Evidence、Map、AuditはControl Server側で管理する。
@@ -132,7 +134,7 @@ Supervisorが初期計画を提案し、Control ServerがTaskを作成
         担当者が受領
              ↓
        Verifier / Evaluator
-         ├─ 不合格 → 同じTaskで再計画、上限で本人の判断待ち
+         ├─ 不合格・未確認 → 同じTaskで修正・調査を再計画、上限で本人の判断待ち
          ├─ 合格・変更不要 → 完了条件を確認
          └─ 合格・変更あり → Finalizer → Remote統合を確認
                               ├─ 完了条件を確認

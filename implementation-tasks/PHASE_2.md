@@ -8,7 +8,9 @@
 
 ## チケット一覧
 
-親24件の下に子237件があり、[AWOP-17-24](./17-phase-2/tickets/AWOP-17-24.md)は単独で実行します。**実行単位は計238件、見積もりは739人日**です。親の工数は子の合計です。[通常作業223件](./EXECUTION_ORDER.md#実行単位の一覧)に716人日、[実機検証15件](./EXECUTION_ORDER.md#実機検証)に23人日を割り当てました。[R2-W01で実機検証に移した5件](./summaries/2026-12/14/20261214T174904Z-R2-W01-physical-verification-coordinator-attempt-01.md)は各1人日を実装の見積もりから移し、合計は変えていません。[Stagingでのログイン確認](./17-phase-2/tickets/AWOP-17-22-C4.md)の2人日も実機検証に集計します。実装済みの範囲と差分を着手時に確認し、見積もりを見直します。
+親24件の下に子251件があり、[AWOP-17-24](./17-phase-2/tickets/AWOP-17-24.md)は単独で実行します。**実行単位は計252件、見積もりは791人日**です。親の工数は子の合計です。[通常作業237件](./EXECUTION_ORDER.md#実行単位の一覧)に768人日、[実機検証15件](./EXECUTION_ORDER.md#実機検証)に23人日を割り当てました。[R2-W01で実機検証に移した5件](./summaries/2026-12/14/20261214T174904Z-R2-W01-physical-verification-coordinator-attempt-01.md)は各1人日を実装の見積もりから移し、合計は変えていません。[Stagingでのログイン確認](./17-phase-2/tickets/AWOP-17-22-C4.md)の2人日も実機検証に集計します。実装済みの範囲と差分を着手時に確認し、見積もりを見直します。
+
+優先度「高」の3項目に、[未確認の条件の引き継ぎ](./17-phase-2/tickets/AWOP-17-10-C14.md)5件（18人日）、[合格した検査結果の再利用](./17-phase-2/tickets/AWOP-17-14-C33.md)4件（17人日）、[評価の見逃しと誤った差し戻しの測定](./17-phase-2/tickets/AWOP-17-18-C14.md)5件（17人日）を追加しました。計14件、52人日です。[R2-W11](./EXECUTION_ORDER.md#r2-w11)から[R2-W15](./EXECUTION_ORDER.md#r2-w15)で実装と結合試験を行い、公開候補でもAC-26・AC-13・AC-32を確認します。
 
 R2-W08のレビューで、複数リポジトリの完了判定、増分解析の参照解決、再指示の処理順、通知の既読位置に確認漏れがありました。[修正と回帰試験](./EXECUTION_ORDER.md#r2-w08)の4件（12人日）を上の合計に含めています。その後、[未解決参照の扱い](./17-phase-2/tickets/AWOP-17-16-C8.md)に3人日、[Rustの標準名とローカル定義の区別](./17-phase-2/tickets/AWOP-17-16-C9.md)に2人日を加えました。
 
@@ -56,15 +58,15 @@ CLIの利用許可は、[AWOP-17-14-C10](./17-phase-2/tickets/AWOP-17-14-C10.md)
 | [AWOP-17-07](./17-phase-2/tickets/AWOP-17-07.md) | Mac版Runnerの通知と手動更新 | 5 | 10 | AC-30、AC-36 |
 | [AWOP-17-08](./17-phase-2/tickets/AWOP-17-08.md) | Mac上のLinux devコンテナでRunnerを使う | 11 | 42 | AC-08、AC-21、AC-25、AC-30、AC-36 |
 | [AWOP-17-09](./17-phase-2/tickets/AWOP-17-09.md) | 次の候補を並べ、本人が指定したRunnerで受領する | 8 | 25 | AC-03、AC-06、AC-07、AC-15、AC-25、AC-37 |
-| [AWOP-17-10](./17-phase-2/tickets/AWOP-17-10.md) | 検証結果を引き継いで同じTaskを修正する | 13 | 34 | AC-02、AC-26 |
+| [AWOP-17-10](./17-phase-2/tickets/AWOP-17-10.md) | 検証結果を引き継いで同じTaskを修正する | 18 | 52 | AC-02、AC-26 |
 | [AWOP-17-11](./17-phase-2/tickets/AWOP-17-11.md) | 範囲追加の承認と契約変更後の再開 | 9 | 35 | AC-04、AC-07、AC-11、AC-22、AC-28 |
 | [AWOP-17-12](./17-phase-2/tickets/AWOP-17-12.md) | 受領者への通知と端末間の既読同期 | 5 | 11 | AC-26、AC-28、AC-29 |
 | [AWOP-17-13](./17-phase-2/tickets/AWOP-17-13.md) | 両CLIの調査・実装・評価に専門性を適用する | 6 | 18 | AC-19、AC-21、AC-27 |
-| [AWOP-17-14](./17-phase-2/tickets/AWOP-17-14.md) | Git操作の本人確認・監査とTask完了 | 32 | 102 | AC-02、AC-08、AC-12、AC-13、AC-14、AC-18、AC-37 |
+| [AWOP-17-14](./17-phase-2/tickets/AWOP-17-14.md) | Git操作の本人確認・監査とTask完了 | 36 | 119 | AC-02、AC-08、AC-12、AC-13、AC-14、AC-18、AC-37 |
 | [AWOP-17-15](./17-phase-2/tickets/AWOP-17-15.md) | 初回解析の復旧、一括再解析と履歴閲覧 | 11 | 36 | AC-09、AC-10、AC-21、AC-34 |
 | [AWOP-17-16](./17-phase-2/tickets/AWOP-17-16.md) | 統合後の増分更新と後続Taskの競合判定 | 10 | 31 | AC-12、AC-14、AC-15 |
 | [AWOP-17-17](./17-phase-2/tickets/AWOP-17-17.md) | 13言語の静的解析と未解決参照 | 10 | 41 | AC-34 |
-| [AWOP-17-18](./17-phase-2/tickets/AWOP-17-18.md) | 顧客の手戻りを解析し、改善を別Taskで検証する | 13 | 46 | AC-01、AC-19、AC-21、AC-32、AC-35 |
+| [AWOP-17-18](./17-phase-2/tickets/AWOP-17-18.md) | 顧客の手戻りを解析し、改善を別Taskで検証する | 18 | 63 | AC-01、AC-19、AC-21、AC-32、AC-35 |
 | [AWOP-17-19](./17-phase-2/tickets/AWOP-17-19.md) | 顧客からの報告を受け付け、AWOP本体の改善につなぐ | 21 | 71 | AC-21、AC-33、AC-35 |
 | [AWOP-17-20](./17-phase-2/tickets/AWOP-17-20.md) | 本番の定期バックアップと削除済みProjectを除外する復元 | 10 | 27 | AC-17、AC-35 |
 | [AWOP-17-21](./17-phase-2/tickets/AWOP-17-21.md) | 解析集中時の公平性と性能の実測 | 6 | 18 | AC-23、AC-38 |
@@ -72,7 +74,7 @@ CLIの利用許可は、[AWOP-17-14-C10](./17-phase-2/tickets/AWOP-17-14-C10.md)
 | [AWOP-17-23](./17-phase-2/tickets/AWOP-17-23.md) | 一般Taskの通信断からの復旧 | 11 | 29 | AC-08、AC-18 |
 | [AWOP-17-24](./17-phase-2/tickets/AWOP-17-24.md) | ドラフトPR作成直後の通信断をStagingで確認する | 1 | 2 | AC-13、AC-37 |
 | [AWOP-17-25](./17-phase-2/tickets/AWOP-17-25.md) | 第2リリース候補の固定と公開可否の判定 | 7 | 22 | AC-01〜38・20.1 |
-| **合計** | 親を重複計上しない | 238 | 739 | |
+| **合計** | 親を重複計上しない | 252 | 791 | |
 
 親を開くと、子ごとの成果、担当先、工数、依存を確認できます。実行する順番は[着手順](./EXECUTION_ORDER.md)から確認します。見積もりは、契約や局所変更を中心に1〜3人日、複数の状態・移行・競合を扱う変更を中心に4〜5人日とした概算です。承認や環境の準備を待つ日数は含めていません。
 

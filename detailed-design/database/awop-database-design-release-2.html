@@ -7626,7 +7626,15 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="情報">修正履歴</td>
-<td data-label="対応先と整合条件">初回実装と各回の修正を分け、修正内容、未達項目、検証・評価の結果を関連付ける。実行の試行番号を修正回数に流用しない。</td>
+<td data-label="対応先と整合条件">初回実装と各回の修正を分け、修正内容、未達・未確認の項目、検証・評価の結果を関連付ける。実行の試行番号を修正回数に流用しない。</td>
+</tr>
+<tr>
+<td data-label="情報">条件別の判定</td>
+<td data-label="対応先と整合条件">同じプロジェクト、チケット、実行、評価結果IDの中で、契約版と条件IDの組または評価観点を一意にする。対象の内容識別子、判定、理由、根拠の参照、不足する根拠と次の確認方法を保存する。</td>
+</tr>
+<tr>
+<td data-label="情報">判定の正誤</td>
+<td data-label="対応先と整合条件">元の判定に独立した検証結果のID、確認した達成状況と確認日時を関連付ける。訂正・失効は履歴に追記し、集計時点の有効な根拠を使う。元の判定は変更しない。</td>
 </tr>
 <tr>
 <td data-label="情報">再指示</td>
@@ -7660,7 +7668,11 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="記録">検証記録</td>
-<td data-label="保存・照合する条件"><code>verification_snapshots</code> に実行、契約版、基準コミット、内容の識別子、検証・評価結果と影響範囲の版を関連付ける。変更があれば以前の合格を流用しない。</td>
+<td data-label="保存・照合する条件"><code>verification_snapshots</code> に実行、契約版、基準コミット、内容の識別子、検証・評価結果と影響範囲の版を関連付ける。変更後は今回の結果で新しい記録を作る。</td>
+</tr>
+<tr>
+<td data-label="記録">個別の検査</td>
+<td data-label="保存・照合する条件">実行、リポジトリ、検証結果IDと検査IDで識別。検査の定義、入力・依存先、環境の照合値を保持する。再利用時は同じ実行で実際に合格した検査を直接参照し、変更の影響を受けない理由を残す。</td>
 </tr>
 <tr>
 <td data-label="記録">統合結果</td>

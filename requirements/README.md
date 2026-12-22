@@ -32,6 +32,8 @@
 | Markdownを読み込んで依頼を作る | [Markdownからの依頼作成](./03-request-contract.md#markdownからの依頼作成) | [AC-24](./12-acceptance-scenarios.md#ac-24-markdownからの依頼作成) |
 | 調査結果を待つ実装チケットを受領する | [6.7 追加調査と実装チケットの受領条件](./03-request-contract.md#67-追加調査と実装チケットの受領条件) | [AC-16](./12-acceptance-scenarios.md#ac-16-explore-taskの正常終了) |
 | 次のチケットを選び、本人のRunnerで受領する | [9.5 次に着手するチケットの提案](./06-task-assignment.md#95-次に着手するチケットの提案)・[9.6 実行先の選択](./06-task-assignment.md#96-実行先の選択) | [AC-25](./12-acceptance-scenarios.md#ac-25-候補の順序と実行先) |
+| 未確認の条件と不足する根拠を引き継ぐ | [7.6 未確認の条件を次の実行に引き継ぐ](./04-workflow.md#未確認の条件を次の実行に引き継ぐ) | [AC-26](./12-acceptance-scenarios.md#ac-26-自動修正と担当者の再指示) |
+| 修正後にどの検査をやり直すか決める | [7.6 合格した検査結果の再利用](./04-workflow.md#合格した検査結果の再利用) | [AC-13](./12-acceptance-scenarios.md#ac-13-finalizer) |
 | 自動修正の上限に達したTaskを再開する | [7.10 自動修正と担当者の判断](./04-workflow.md#710-自動修正と担当者の判断) | [AC-26](./12-acceptance-scenarios.md#ac-26-自動修正と担当者の再指示) |
 | 調査・実装・評価に専門性を適用する | [7.11 工程ごとの専門性](./04-workflow.md#711-工程ごとの専門性) | [AC-27](./12-acceptance-scenarios.md#ac-27-専門性と実行権限) |
 | 追加の修正範囲を承認する、契約を再承認する | [11.1 同じ責務内の範囲変更](./07-conflict-and-gates.md#111-同じ責務内の範囲変更)・[11.4 仕様の再承認と計画の見直し](./07-conflict-and-gates.md#114-仕様の再承認と計画の見直し) | [AC-28](./12-acceptance-scenarios.md#ac-28-範囲追加と契約変更) |
@@ -39,6 +41,7 @@
 | Macアプリを更新する、devコンテナを登録する | [8.8 Mac版Runnerアプリの更新](./05-local-runner.md#88-mac版runnerアプリの更新)・[8.9 devコンテナ内のRunner](./05-local-runner.md#89-devコンテナ内のrunner) | [AC-30](./12-acceptance-scenarios.md#ac-30-runnerの導入と更新) |
 | GitHubにログインして非公開リポジトリを連携する | [4.7 GitHub Appとセッション](./02-project-access.md#47-github-appとセッション)・[15.6 リポジトリの連携条件](./09-interface-and-artifacts.md#156-リポジトリの連携条件) | [AC-31](./12-acceptance-scenarios.md#ac-31-github-appと本人の権限) |
 | 手戻りを解析し、改善提案を採用する | [23.2 手動の改善解析](./15-improvement-proposals.md#232-手動の改善解析) | [AC-32](./12-acceptance-scenarios.md#ac-32-改善解析と提案の採用) |
+| 評価の正誤を確かめる | [23.2 評価の見逃しと誤った差し戻し](./15-improvement-proposals.md#評価の見逃しと誤った差し戻し) | [AC-32](./12-acceptance-scenarios.md#ac-32-改善解析と提案の採用) |
 | AWOPに報告し、管理画面で受け付ける | [24.1 報告の確認と確定](./16-awop-feedback.md#241-報告の確認と確定) | [AC-33](./12-acceptance-scenarios.md#ac-33-報告の取消しと受付) |
 | 構成マップを再解析し、履歴からファイルを開く | [13.14 一括再解析](./08-maps.md#1314-一括再解析)・[13.16 構成マップからファイルを読む](./08-maps.md#1316-構成マップからファイルを読む) | [AC-34](./12-acceptance-scenarios.md#ac-34-構成マップの再解析と閲覧) |
 | 統合を確認してTaskを完了する | [7.9 DONEへの遷移](./04-workflow.md#79-doneへの遷移) | [AC-14](./12-acceptance-scenarios.md#ac-14-remote基準branchとdone) |

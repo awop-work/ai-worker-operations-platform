@@ -551,7 +551,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <h3>評価で不合格が続く場合</h3>
-<p>初回実装を除く自動修正は3回までです。再び不合格なら待機します。担当者本人がWebで修正を指示すると、直後の修正を含めて新たに最大3回進められます。質問、同じ指示の再送、指摘内容の変更では回数を戻しません。</p>
+<p>初回実装を除く自動修正は3回までです。未達・未確認が残れば上限で待機します。担当者本人がWebで修正を指示すると、直後の修正を含めて新たに最大3回進められます。質問、同じ指示の再送、指摘内容の変更では回数を戻しません。</p>
 <div class="ref"><b>関連する設計</b>要件07 範囲追加 / 要件04 自動修正 / AC-04 / AC-05 / AC-11 / AC-22 / AC-26 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>04  /  33</b></footer></section>
 <section tabindex="-1" id="p5" class="example compact" data-part="4-4" style="--font: 15.400000000000002px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>通信断からの再開</h2><div class="prose"><p>サーバーが通信断を検知する時刻と、端末が実行を止める時刻は一致しません。図は通信が戻らず、端末側でも処理を止めた後に同じRunnerが接続する場合です。</p>
 <figure data-key="3" style="--diagram:362px"><svg aria-label="通信断後に同じRunnerで再開" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-reconnect-title" aria-describedby="fig-seq-reconnect-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
@@ -622,7 +622,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tbody></table></div>
 <p>同じRunnerで作業ツリー、保存した進捗、手元とリモートのGit状態を照合します。安全ならチケットとRunnerのIDを維持し、セッションと実行のIDを更新します。成否不明のテストはやり直せますが、Pushの成否が不明なら照合まで先に進めません。</p>
 <div class="ref"><b>関連する設計</b>再開条件 / <a href="../database/awop-database-design-release-2.html#p47" title="データベース設計書 47ページ">DB p.47</a> / AC-08 / AC-17 / AC-37</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>05  /  33</b></footer></section>
-<section tabindex="-1" id="p6" class="example compact" data-part="4-5" style="--font: 14.600000000000005px; --d: .91;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>検証した変更の統合</h2><div class="prose"><p>担当者のRunnerが、検証と評価に合格した変更を、選択したPRの提出先で照合します。通常のプロジェクトではコミット、Push、ドラフトPR作成の自動実行を個別に設定でき、初期値はすべてオフです。</p>
+<section tabindex="-1" id="p6" class="example compact" data-part="4-5" style="--font: 14px; --d: .86;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>検証した変更の統合</h2><div class="prose"><p>担当者のRunnerが、検証と評価に合格した変更を、選択したPRの提出先で照合します。通常のプロジェクトではコミット、Push、ドラフトPR作成の自動実行を個別に設定でき、初期値はすべてオフです。</p>
 <figure data-key="4" style="--diagram:390px"><svg aria-label="検証からPRの提出先への統合確認" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 461" role="img" aria-labelledby="fig-seq-integration-title" aria-describedby="fig-seq-integration-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-integration-title">検証からPRの提出先への統合確認</title>
   <desc id="fig-seq-integration-desc">Control Planeから担当者のRunnerへ、許可された最終処理を指示。担当者のRunner、検証対象と変更を照合してコミット。担当者のRunnerからGitHubへ、作業ブランチをPush。担当者のRunnerからGitHubへ、ドラフトPRを作成。担当者のRunnerからControl Planeへ、PRを記録・レビュー待ち。担当者のRunnerからGitHubへ、PRの提出先を取得。GitHubから担当者のRunnerへ、取り込み後の履歴と内容。担当者のRunnerからControl Planeへ、変更と取り消しの有無を報告。RunnerがオフラインならREVIEWのまま再接続後に再確認。追跡中のPRで確認できなければWAITINGとし、担当者が対象リポジトリとPR番号またはコミットSHAを指定。</desc>
@@ -677,7 +677,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </thead>
 <tbody><tr>
 <td data-label="確認点">コミット前</td>
-<td data-label="先へ進めない場合">コード、契約、影響範囲、提出先が変われば検証と評価をやり直す</td>
+<td data-label="先へ進めない場合">変更後は再検証。再利用は同じ実行で影響のない検査の合格に限る。必須の結合試験と全条件の評価は毎回行う。</td>
 </tr>
 <tr>
 <td data-label="確認点">Push・PR作成後</td>
@@ -1472,7 +1472,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>関連する設計</b>UI-10 p.20・UI-11 p.21・UI-12 p.22・UI-26 p.36 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.15 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>19  /  33</b></footer></section>
-<section tabindex="-1" id="p20" class="example" data-part="4-19" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>自動修正の上限と本人の再指示</h2><div class="prose"><p>初回の実装が検証で不合格となり、その後の修正も3回続けて不合格になった例です。最初の実装は修正回数に含めません。</p>
+<section tabindex="-1" id="p20" class="example" data-part="4-19" style="--font: 16px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>自動修正の上限と本人の再指示</h2><div class="prose"><p>初回の実装が検証で不合格となり、その後の修正も3回続けて不合格になった例です。最初の実装は修正回数に含めません。</p>
 <figure data-key="16" style="--diagram:400px"><svg aria-label="自動修正の上限と本人の再指示" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-retry-title" aria-describedby="fig-seq-r2-retry-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-r2-retry-title">自動修正の上限と本人の再指示</title>
   <desc id="fig-seq-r2-retry-desc">担当者のRunnerからControl Planeへ、自動修正3回目も不合格。Control Plane、同じチケットを待機にする。Control Planeから担当者のWebへ、未達項目と各回の結果を提示。担当者のWebからControl Planeへ、原因について質問・訂正。Control Planeから担当者のWebへ、次の案を提示、待機を維持。担当者のWebからControl Planeへ、本人が修正の実行を指示。Control Plane、承認・競合・再開条件を確認。Control Planeから担当者のRunnerへ、指示後の1回目を実行。担当者のRunnerからControl Planeへ、修正内容と再検証の結果。</desc>
@@ -1533,6 +1533,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="分岐と確定する結果">合格時は残りの回数を使わず次の工程へ進む。新しい変更範囲や契約の承認が必要なら、それを飛ばして再開しない。</td>
 </tr>
 </tbody></table></div>
+<p>未達と未確認は理由、根拠と次の確認方法を分けて記録します。再開時も未解決の条件を引き継ぎ、現在の契約と変更内容で確かめます。調査だけでは修正回数を増やしません。</p>
 <div class="ref"><b>関連する設計</b>UI-10 p.20・UI-11 p.21・UI-12 p.22・UI-26 p.36 / <a href="../database/awop-database-design-release-2.html#p48" title="データベース設計書 48ページ">DB p.48</a> / API p.15 / 要件17 受領したTask内で開発を継続する / 要件17 工程の専門性 / AC-26 / AC-27 / AC-28</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>20  /  33</b></footer></section>
 <section tabindex="-1" id="p21" class="example" data-part="4-20" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>工程ごとの確認手順と実行結果</h2><div class="prose"><p>調査・実装・評価の各工程で、Runnerが作業に応じて確認手順を選びます。例として、既存データの互換性を評価の中で確認する場合を示します。</p>
 <figure data-key="17" style="--diagram:362px"><svg aria-label="工程ごとの確認手順と実行結果" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-labelledby="fig-seq-r2-expertise-title" aria-describedby="fig-seq-r2-expertise-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
@@ -2007,7 +2008,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 </tr>
 </tbody></table></div>
 <div class="ref"><b>関連する設計</b>UI-19 p.29・UI-20 p.30 / <a href="../database/awop-database-design-release-2.html#p49" title="データベース設計書 49ページ">DB p.49</a> / API p.18 / 要件17 構成マップの一括再解析 / 要件17 多言語の解析 / AC-09 / AC-12 / AC-34 / AC-38 / 要件17 ファイルの閲覧</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>28  /  33</b></footer></section>
-<section tabindex="-1" id="p29" class="example" data-part="4-28" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>過去のチケットをまとめて改善解析する</h2><div class="prose"><p>元の担当者がオフラインでも、管理者は自分のRunnerで共有済みの記録を読み取れます。対象期間はチケットの作成日ではなく手戻りの発生日で決まります。</p>
+<section tabindex="-1" id="p29" class="example" data-part="4-28" style="--font: 15.6px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>過去のチケットをまとめて改善解析する</h2><div class="prose"><p>元の担当者がオフラインでも、管理者は自分のRunnerで共有済みの記録を読み取れます。手戻りの解析には手戻りの発生日を使います。</p>
 <figure data-key="25" style="--diagram:400px"><svg aria-label="過去のチケットをまとめて改善解析する" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-study-title" aria-describedby="fig-seq-r2-study-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">
   <title id="fig-seq-r2-study-title">過去のチケットをまとめて改善解析する</title>
   <desc id="fig-seq-r2-study-desc">管理者のWebからControl Planeへ、期間と本人の実行先を指定。Control Plane、管理権限・対象すべての許可を確認。Control Planeから管理者のRunnerへ、対象の共有記録を渡す。管理者のRunner、読み取り専用で解析。管理者のRunnerからControl Planeへ、原因・修正案・出典を報告。Control Plane、同じ提案と重複する出典を照合。Control Planeから管理者のWebへ、提案と元チケットを表示。管理者のWebからControl Planeへ、提案の採用を確定。Control Planeから管理者のWebへ、採用した本人の依頼を開く。</desc>
@@ -2065,6 +2066,7 @@ code{white-space:normal;overflow-wrap:anywhere;word-break:normal}td,th,.prose,.r
 <td data-label="分岐と確定する結果">先に確定した人の通常の依頼を1件だけ作る。もう一人には「採用済み」だけを表示。契約承認後に作られた改善チケットは提案から開ける。</td>
 </tr>
 </tbody></table></div>
+<p>評価は元の判定日で集計します。当時の契約・コード・環境と一致する独立した検証で正誤を確かめます。再送は一度だけ数え、根拠が失効した場合や矛盾した場合は正誤を未確定に戻します。</p>
 <div class="ref"><b>関連する設計</b>UI-21 p.31・UI-22 p.32 / <a href="../database/awop-database-design-release-2.html#p42" title="データベース設計書 42ページ">DB p.42</a> / API p.19 / 要件15 手動の改善解析 / AC-32</div></div><footer><a href="#cover">AWOP  詳細設計書  ／  目次</a><b>29  /  33</b></footer></section>
 <section tabindex="-1" id="p30" class="example" data-part="4-29" style="--font: 16.4px;"><header><a href="#cover"><strong>AWOP</strong><span class="label">詳細設計書</span></a><span>処理の流れ</span></header><div class="pre"><b>04</b>シーケンス図</div><h2>報告の取消しと受付が重なった場合</h2><div class="prose"><p>受付が先に確定した例です。初回と復旧は運用責任者の専用コマンドで行います。2人目以降はシステム管理者が権限を選んで<a href="../ui/awop-web-redesign.html#admin-issued">リンクを発行</a>し、本人の<a href="../ui/awop-web-redesign.html#admin-enroll">パスキー登録</a>と同時に権限が付きます。</p>
 <figure data-key="26" style="--diagram:400px"><svg aria-label="報告の取消しと受付が重なった場合" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 473" role="img" aria-labelledby="fig-seq-r2-collect-title" aria-describedby="fig-seq-r2-collect-desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif" style="max-width: 100%;">

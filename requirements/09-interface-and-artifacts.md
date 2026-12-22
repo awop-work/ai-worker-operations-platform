@@ -119,7 +119,7 @@ Runnerは処理中の進捗を10秒間隔を目安に報告する。最後の報
 
 - 追加修正の承認依頼では、追加ファイルと理由を記載したコメント本文を表示する。
 - 仕様の再承認が済んだときは、担当者が計画を見直せるようになったことを知らせる。依頼者とSupervisorの会話は表示しない。[会話の公開範囲](./03-request-contract.md#63-公開範囲)
-- 3回目の修正後も不合格なら、上限に達し、担当者の判断が必要なことを知らせる。
+- 3回目の修正後も合格に至らなければ、上限に達し、担当者の判断が必要なことを知らせる。
 
 Webを閉じていた端末では、次に開いたときに未読の印だけを表示する。閉じている間に届いた分のトーストは表示しない。
 
@@ -239,7 +239,8 @@ GitHubでドラフトPRの作成に成功し、Control Serverに成功通知が�
 - Repository識別子、Branch名、Commit SHA、PR番号などのGit MetadataとIntegration Evidence
 - ArtifactのMetadataと、ユーザーが共有を確定した添付内容
 - Artifact ID、種別、容量、Hash、作成者、作成日時、削除日時、削除理由、body stateなどのArtifact lifecycle Metadata
-- Validation結果
+- Validation結果（今回実行した検査と再利用元の区別、照合に使った識別子と理由）
+- [条件ごとの評価と次の確認内容](./04-workflow.md#未確認の条件を次の実行に引き継ぐ)、[判定の正誤を確かめた根拠](./15-improvement-proposals.md#評価の見逃しと誤った差し戻し)への参照
 - Audit Event。Artifact lifecycleの予定化、解除、削除成功、削除失敗、再試行を含む
 
 ### 16.2 Local Runnerへ保持する情報
