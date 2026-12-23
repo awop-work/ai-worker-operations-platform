@@ -18,6 +18,14 @@
 
 ## 検証記録
 
+[R2-W13の検証記録](../summaries/2026-12/22/20261222T144747Z-R2-W13-coordinator-attempt-01.md)では、[Runner f318da86a847](https://github.com/awop-work/awop-runner/pull/93)、[Control Plane b96b87d4dae6](https://github.com/awop-work/awop-control-plane/pull/213)、[Workflow 2c293a1a424b](https://github.com/awop-work/awop-workflow/pull/16)を照合しました。専用DBで2リポジトリの判定履歴、未解決項目の引き継ぎ、検査元の参照、手動・自動の完了を確認しました。独立検証の送信は模擬サーバーで、観測付き報告の受付はControl PlaneのHTTP試験で確認しました。観測付き報告を保存して照会する経路は[17-18-C17](./tickets/AWOP-17-18-C17.md)で確認します。
+
+[R2-W13の修正上限の再試験](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T003306Z-coordinator-attempt-02.md)では、2つのリポジトリにまたがる修正をチケット全体で3回までとし、提出先を変更した後も上限で停止することを確認しました。[再指示から提出完了までの試験](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T014837Z-coordinator-attempt-03.md)では、両方のリポジトリを再検証し、手動・自動の両経路で[17-10-C17](./tickets/AWOP-17-10-C17.md)の完了条件を確認しました。[両方に未解決項目が残る場合の再試験](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T031048Z-coordinator-attempt-04.md)でも、本人の指示1件で両方を再開し、未達・未確認の条件を再評価して提出を完了しました。
+
+[評価が終わる前に別のリポジトリが上限に達した3例](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T052300Z-coordinator-attempt-05.md)でも、再開後に両方のリポジトリを検証・評価して提出を完了しました。[修正実装が完了し、次の検証結果を待っている場合](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T063104Z-coordinator-attempt-06.md)も、実装の完了記録とRunnerの通知・解放記録を照合し、前回の未達項目を引き継いで再開できました。
+
+[検証待ちにPRの提出先を選び直した2例](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T073703Z-coordinator-attempt-07.md)では、元のブランチに戻した場合も最後に選んだ版を使い、両方のリポジトリの検証・評価と提出を完了しました。
+
 [再接続時の再試験](../summaries/2026-12/21/20261221T152515Z-R2-W10-reconnect-review-coordinator-attempt-01.md)で、[Runnerの停止報告](./tickets/AWOP-17-23-C6.md)と[サーバーの再開処理](./tickets/AWOP-17-23-C1.md)を再確認しました。[公開用の設定と検査](./tickets/AWOP-17-22-C5.md)では、隔離環境で5経路の転送と拒否を確認しました。[対象版と結果](./tickets/AWOP-17-22.md#公開用の5経路の検証)を公開候補の固定時に照合します。
 
 R2-W11のレビューで、[改善提案の一覧・詳細と問い合わせの移動](./tickets/AWOP-17-22-C6.md)を管理ホストに追加しました。[公開候補の固定](./tickets/AWOP-17-25-C1.md)時にも、対象版で許可と拒否の両方を確認します。
