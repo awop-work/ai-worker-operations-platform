@@ -4,7 +4,7 @@
 
 ## 進捗
 
-**259件中234件完了（90.3%）**。残りは通常作業10件と実機検証15件の計25件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
+**259件中237件完了（91.5%）**。残りは通常作業7件と実機検証15件の計22件です。利用者が一連の操作を完了できるかは、[機能間の結合確認](#機能間の結合確認)で追います。
 
 [正式チケット](./README.md#チケットの単位)の状態が `DONE` の実行単位を数えます。親チケットは含めません。PRの作成やマージは別に扱います。各作業の検証範囲は、チケットの確認結果と検証記録に記載します。
 
@@ -24,14 +24,14 @@
 | [R2-W11](#r2-w11) | 16 / 16 | 0 |
 | [R2-W12](#r2-w12) | 8 / 8 | 0 |
 | [R2-W13](#r2-w13) | 4 / 4 | 0 |
-| [R2-W14](#r2-w14) | 0 / 3 | 3 |
-| [R2-W15](#r2-w15) | 0 / 1 | 1 |
+| [R2-W14](#r2-w14) | 2 / 3 | 1 |
+| [R2-W15](#r2-w15) | 1 / 1 | 0 |
 | [R2-W16](#r2-w16) | 0 / 1 | 1 |
 | [R2-W17](#r2-w17) | 0 / 4 | 4 |
 | [R2-W18](#r2-w18) | 0 / 1 | 1 |
-| **通常作業の小計** | **234 / 244** | **10** |
+| **通常作業の小計** | **237 / 244** | **7** |
 | [実機検証](#実機検証) | 0 / 15 | 15 |
-| **全体** | **234 / 259** | **25** |
+| **全体** | **237 / 259** | **22** |
 
 R2-W00の[Mac配布物の事前検証](./17-phase-2/tickets/AWOP-17-07-C1.md)は実装と自動試験を完了しました。R2-W01の[更新ボタンと登録状態の引き継ぎ](./17-phase-2/tickets/AWOP-17-07-C2.md)では、手動更新とタスク受領の競合を隔離環境で確認しました。署名・公証済みDMGでの[初回起動](./17-phase-2/tickets/AWOP-17-07-C4.md)と[手動更新](./17-phase-2/tickets/AWOP-17-07-C5.md)が済むまで、配布と親チケットの受け入れは保留します。
 
@@ -111,6 +111,12 @@ PRと[検証記録](./17-phase-2/README.md#検証記録)には、組み合わせ
 Control Planeではルートと `crates/awop-control-plane/` の `Cargo.toml`、ルートの `Cargo.lock`、`.cargo/config.toml`、`vendor/` の3ライブラリの生成スナップショットを作業ブランチで揃えました。履歴の移行を適用した専用DBで、マップの保存から履歴API、画面のリンク表示まで再確認しました。
 
 同じ版の公開契約からサーバーの `crates/awop-control-plane/contracts/operations.json` を更新し、`crates/awop-control-plane/tests/http_contract.rs` で既存117操作と追加20操作を照合しました。[受領・候補・優先度](./17-phase-2/tickets/AWOP-17-09-C1.md)と[顧客報告・受付](./17-phase-2/tickets/AWOP-17-19-C2.md)の追加分は、処理の実装までHTTP 501を返します。依存更新だけで後続の機能を完了にはしません。
+
+### R2-W14とR2-W15の確認結果と引き継ぎ
+
+[R2-W14の2件とR2-W15の1件の検証記録](./summaries/2026-12/23/20261223T092328Z-R2-W14-W15-coordinator-attempt-01.md)に、Task詳細と次の指示の照合、修正指示の再送、改善解析の集計と表示、復元試験の結果をまとめました。検証の根拠を1件取り消すと、正誤を確認できた判定は5件中4件から3件に変わり、元の未確認は6件中1件のままでした。
+
+R2-W14の[ドラフトPR作成直後の通信断](./17-phase-2/tickets/AWOP-17-24.md)は、[Git操作とTask完了](./17-phase-2/tickets/AWOP-17-14.md)の受け入れと[セッション失効の実環境確認](./17-phase-2/tickets/AWOP-17-22-C4.md)を待っています。R2-W16の[候補版の固定](./17-phase-2/tickets/AWOP-17-25-C1.md)も先行チケットの完了まで保留します。
 
 ### R2-W13の確認結果と引き継ぎ
 
@@ -644,14 +650,14 @@ R2-W04時点では、停止後の追加3回の修正は未確認でした。[本
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
 | [AWOP-17-24 ドラフトPR作成直後の通信断をStagingで確認する](./17-phase-2/tickets/AWOP-17-24.md) | ai-worker-operations-platform | 2 | [AWOP-17-14](./17-phase-2/tickets/AWOP-17-14.md)、[AWOP-17-22-C4](./17-phase-2/tickets/AWOP-17-22-C4.md)、[AWOP-17-23-C2](./17-phase-2/tickets/AWOP-17-23-C2.md) | `BACKLOG` |
-| [AWOP-17-10-C18 Task詳細で未達の条件と未確認の理由を見分けられるようにする](./17-phase-2/tickets/AWOP-17-10-C18.md) | awop-web | 2 | [AWOP-17-10-C17](./17-phase-2/tickets/AWOP-17-10-C17.md)、[AWOP-17-10-C5](./17-phase-2/tickets/AWOP-17-10-C5.md) | `BACKLOG` |
-| [AWOP-17-18-C17 独立した根拠の履歴を保存し、改善解析の照会時に集計する](./17-phase-2/tickets/AWOP-17-18-C17.md) | awop-control-plane | 5 | [AWOP-17-18-C15](./17-phase-2/tickets/AWOP-17-18-C15.md)、[AWOP-17-18-C16](./17-phase-2/tickets/AWOP-17-18-C16.md)、[AWOP-17-18-C4](./17-phase-2/tickets/AWOP-17-18-C4.md)、[AWOP-17-10-C17](./17-phase-2/tickets/AWOP-17-10-C17.md)、[AWOP-17-14-C36](./17-phase-2/tickets/AWOP-17-14-C36.md) | `BACKLOG` |
+| [AWOP-17-10-C18 Task詳細で未達の条件と未確認の理由を見分けられるようにする](./17-phase-2/tickets/AWOP-17-10-C18.md) | awop-web | 2 | [AWOP-17-10-C17](./17-phase-2/tickets/AWOP-17-10-C17.md)、[AWOP-17-10-C5](./17-phase-2/tickets/AWOP-17-10-C5.md) | `DONE` |
+| [AWOP-17-18-C17 独立した根拠の履歴を保存し、改善解析の照会時に集計する](./17-phase-2/tickets/AWOP-17-18-C17.md) | awop-control-plane | 5 | [AWOP-17-18-C15](./17-phase-2/tickets/AWOP-17-18-C15.md)、[AWOP-17-18-C16](./17-phase-2/tickets/AWOP-17-18-C16.md)、[AWOP-17-18-C4](./17-phase-2/tickets/AWOP-17-18-C4.md)、[AWOP-17-10-C17](./17-phase-2/tickets/AWOP-17-10-C17.md)、[AWOP-17-14-C36](./17-phase-2/tickets/AWOP-17-14-C36.md) | `DONE` |
 
 ### R2-W15
 
 | 実行単位 | 担当 | 人日 | 先行チケット | 状態 |
 | --- | --- | ---: | --- | --- |
-| [AWOP-17-18-C18 改善解析の結果に評価の見逃しと確認できた件数を表示する](./17-phase-2/tickets/AWOP-17-18-C18.md) | awop-web | 2 | [AWOP-17-18-C17](./17-phase-2/tickets/AWOP-17-18-C17.md)、[AWOP-17-18-C8](./17-phase-2/tickets/AWOP-17-18-C8.md) | `BACKLOG` |
+| [AWOP-17-18-C18 改善解析の結果に評価の見逃しと確認できた件数を表示する](./17-phase-2/tickets/AWOP-17-18-C18.md) | awop-web | 2 | [AWOP-17-18-C17](./17-phase-2/tickets/AWOP-17-18-C17.md)、[AWOP-17-18-C8](./17-phase-2/tickets/AWOP-17-18-C8.md) | `DONE` |
 
 ### R2-W16
 

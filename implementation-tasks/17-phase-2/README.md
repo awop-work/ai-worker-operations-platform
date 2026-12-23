@@ -18,7 +18,9 @@
 
 ## 検証記録
 
-[R2-W13の検証記録](../summaries/2026-12/22/20261222T144747Z-R2-W13-coordinator-attempt-01.md)では、[Runner f318da86a847](https://github.com/awop-work/awop-runner/pull/93)、[Control Plane b96b87d4dae6](https://github.com/awop-work/awop-control-plane/pull/213)、[Workflow 2c293a1a424b](https://github.com/awop-work/awop-workflow/pull/16)を照合しました。専用DBで2リポジトリの判定履歴、未解決項目の引き継ぎ、検査元の参照、手動・自動の完了を確認しました。独立検証の送信は模擬サーバーで、観測付き報告の受付はControl PlaneのHTTP試験で確認しました。観測付き報告を保存して照会する経路は[17-18-C17](./tickets/AWOP-17-18-C17.md)で確認します。
+[R2-W14とR2-W15の検証記録](../summaries/2026-12/23/20261223T092328Z-R2-W14-W15-coordinator-attempt-01.md)では、[Web #80](https://github.com/awop-work/awop-web/pull/80)で未達と未確認の表示、応答消失後の再送を確認しました。[Control Plane #214](https://github.com/awop-work/awop-control-plane/pull/214)で独立した検証結果を保存し、改善解析の4指標を根拠の取消し前後で画面と照合しました。新しい履歴2表を含むバックアップと移行前のバックアップを隔離DBで復元し、削除済みプロジェクトの記録が残らないことも確認しました。
+
+[R2-W13の検証記録](../summaries/2026-12/22/20261222T144747Z-R2-W13-coordinator-attempt-01.md)では、[Runner f318da86a847](https://github.com/awop-work/awop-runner/pull/93)、[Control Plane b96b87d4dae6](https://github.com/awop-work/awop-control-plane/pull/213)、[Workflow 2c293a1a424b](https://github.com/awop-work/awop-workflow/pull/16)を照合しました。専用DBで2リポジトリの判定履歴、未解決項目の引き継ぎ、検査元の参照、手動・自動の完了を確認しました。独立検証の送信は模擬サーバーで、観測付き報告の受付はControl PlaneのHTTP試験で確認しました。観測付き報告を保存して照会する経路は、続く[17-18-C17](./tickets/AWOP-17-18-C17.md)で確認しました。
 
 [R2-W13の修正上限の再試験](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T003306Z-coordinator-attempt-02.md)では、2つのリポジトリにまたがる修正をチケット全体で3回までとし、提出先を変更した後も上限で停止することを確認しました。[再指示から提出完了までの試験](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T014837Z-coordinator-attempt-03.md)では、両方のリポジトリを再検証し、手動・自動の両経路で[17-10-C17](./tickets/AWOP-17-10-C17.md)の完了条件を確認しました。[両方に未解決項目が残る場合の再試験](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T031048Z-coordinator-attempt-04.md)でも、本人の指示1件で両方を再開し、未達・未確認の条件を再評価して提出を完了しました。
 
