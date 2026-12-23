@@ -24,6 +24,8 @@
 
 [評価が終わる前に別のリポジトリが上限に達した3例](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T052300Z-coordinator-attempt-05.md)でも、再開後に両方のリポジトリを検証・評価して提出を完了しました。[修正実装が完了し、次の検証結果を待っている場合](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T063104Z-coordinator-attempt-06.md)も、実装の完了記録とRunnerの通知・解放記録を照合し、前回の未達項目を引き継いで再開できました。
 
+[検証待ちにPRの提出先を選び直した2例](../summaries/tickets/17-phase-2/AWOP-17-10-C17/20261223T073703Z-coordinator-attempt-07.md)では、元のブランチに戻した場合も最後に選んだ版を使い、両方のリポジトリの検証・評価と提出を完了しました。
+
 [再接続時の再試験](../summaries/2026-12/21/20261221T152515Z-R2-W10-reconnect-review-coordinator-attempt-01.md)で、[Runnerの停止報告](./tickets/AWOP-17-23-C6.md)と[サーバーの再開処理](./tickets/AWOP-17-23-C1.md)を再確認しました。[公開用の設定と検査](./tickets/AWOP-17-22-C5.md)では、隔離環境で5経路の転送と拒否を確認しました。[対象版と結果](./tickets/AWOP-17-22.md#公開用の5経路の検証)を公開候補の固定時に照合します。
 
 R2-W11のレビューで、[改善提案の一覧・詳細と問い合わせの移動](./tickets/AWOP-17-22-C6.md)を管理ホストに追加しました。[公開候補の固定](./tickets/AWOP-17-25-C1.md)時にも、対象版で許可と拒否の両方を確認します。
