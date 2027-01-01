@@ -13,6 +13,7 @@
 | PRを要件・Ticket・実装・CIと照合してレビューする | [awop-pr-review](awop-pr-review/SKILL.md) |
 | PRレビュー指摘を検証し、必要な修正を進める | [awop-pr-review-correction](awop-pr-review-correction/SKILL.md) |
 | テスト追加の要否、適切なテスト層・ケース、実行する検証範囲を変更リスクから判断する | [choose-effective-tests](choose-effective-tests/SKILL.md) |
+| CI長時間化、重い回帰試験・CI設定の変更、検証コストの増加を防ぐ | [awop-ci-efficiency](awop-ci-efficiency/SKILL.md) |
 | コードを実装・改修・レビューし、変更箇所の構成や読みやすさを判断する | [readable-maintainable-code](readable-maintainable-code/SKILL.md) |
 | 分岐の散在、暗黙の状態遷移、互換入力などで判断が複雑になった実装を調べる | [decision-state-maintainability](decision-state-maintainability/SKILL.md) |
 | TypeScriptの型・外部入力・状態・Import／Compile境界、Frontend Coding Rules、module／layer Architectureを実装／レビューする | [awop-typescript](awop-typescript/SKILL.md) |
