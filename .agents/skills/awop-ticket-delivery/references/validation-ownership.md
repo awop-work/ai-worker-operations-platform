@@ -1,6 +1,6 @@
 # Validation Ownership
 
-変更に直接対応する検証は実装担当者、Repository全体の回帰確認は最終統合Snapshot／PR CIが所有する。このReferenceを共通方針の正本とし、実在するCommand・環境条件は各所有Repositoryの `package.json`、README、CIで確認する。
+変更に直接対応する検証は実装担当者、Repository全体の回帰確認は最終統合Snapshot／PR CIが所有する。重いTest・CI設定の追加や変更では[CIの実行時間と検証コスト](../../awop-ci-efficiency/SKILL.md)を確認する。このReferenceを共通方針の正本とし、実在するCommand・環境条件は各所有Repositoryの `package.json`、README、CIで確認する。
 
 ## 実装担当者
 
